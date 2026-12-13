@@ -746,11 +746,14 @@ static func _work_of(t: String) -> int:
 	return 2 if t == SoldierTask.STRETCHER else (1 if t in _TASKS_HEAVY_WORK else 0)
 
 
-## When he is low on rounds, for his flags (-1: his gun never runs dry).
+## When he is low on rounds, for his flags (-1: his gun never runs dry), and
+## how far it reaches (as _weapon_tick_work tests his squad's covering fire;
+## -1 with none).
 func _sync_weapon() -> void:
 	var w := cur_weapon()
 	var ammo := float(w.get("ammo", 9999))
 	body.ammo_low = int(ammo * 0.3) if not w.is_empty() and int(ammo) < 9000 else -1
+	body.reach = -1.0 if w.is_empty() else float(w.range) * 1.1
 
 
 func _sync_moving() -> void:
@@ -764,7 +767,7 @@ func _sync_special() -> void:
 ## What his own tick changes on nearly every tick goes to his body once, at
 ## the end of it (a setter on each would cost more than the copy saves).
 func _push_own() -> void:
-	body.own(posture, cover_type, cover_mat, peek_t, fire_t, reload_t, door_wait, slide_t, last_shot_t, act,
+	body.own(posture, cover_type, cover_mat, peek_t, fire_t, reload_t, door_wait, slide_t, last_shot_t, position, act,
 			int(at_cover) | int(peek_up) << 1 | int(vaulting) << 2
 			| int(_prone_back_goal != Vector3.INF or _prone_settle > 0.0) << 3 | int(blind) << 4 | int(cover_h > 0.0) << 5)
 
@@ -2114,8 +2117,9 @@ func _fight_dt(dt: float) -> float:
 ## of contact and nothing has come near him either), or at a halt and sure
 ## not to fire for the next two ticks - ducked below his cover till his next
 ## look over it, his gun not ready for another round, or nothing he would
-## shoot at (no target and no enemy in view to take on, no covering fire, no
-## machine gun raking where they were last seen). Most men in a firefight
+## shoot at (no target and no enemy in view to take on, no covering fire on
+## a spot his weapon reaches, no machine gun raking where they were last
+## seen). Most men in a firefight
 ## are like this most of the time, and on every tick they cost as much as
 ## the men firing. Every second tick, on the time gathered meanwhile, the
 ## round still goes when it's due; he only comes up, settles or turns a tick

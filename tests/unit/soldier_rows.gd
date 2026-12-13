@@ -24,6 +24,7 @@ func test_a_man_doesnt_read_his_old_squads_row() -> void:
 	var man := SoldierBody.new()
 	var squad := SquadBody.new()
 	squad.cover_fire_until = TIME + 10.0
+	man.reach = 300.0  # (the fire goes where he stands)
 	man.set_squad(squad)
 	eq(man.fight_every(TIME), 1, "his squad's covering fire keeps him on every tick")
 	squad = null

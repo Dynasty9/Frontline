@@ -29,7 +29,8 @@ export default function RanksPage() {
             <h2 className="font-display text-2xl font-bold uppercase">How progression works</h2>
             <p className="mt-4 leading-relaxed text-muted-foreground">
               Play online battles signed in to earn experience. You earn one XP for every six seconds of battle, with a
-              50% bonus for a win. Your rank unlocks insignia to wear beside your callsign.
+              50% bonus for a win, up to 4,500 XP in any 24 hours. Your rank unlocks insignia to wear beside your
+              callsign.
             </p>
             <p className="mt-4 leading-relaxed text-muted-foreground">
               Ranks record experience, not a skill rating. You can play every mission and join battles without an

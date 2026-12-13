@@ -45,7 +45,10 @@ func test_anything_happening_puts_him_back_on_every_tick_at_once() -> void:
 		"just fired": func(m: Soldier) -> void: m.last_shot_t = m.world.time,
 		"rounds in the dirt": func(m: Soldier) -> void: m.hit_dirt_t = 0.5,
 		"covering fire": func(m: Soldier) -> void: m.cf_until = m.world.time + 5.0,
-		"squad covering fire": func(m: Soldier) -> void: m.squad.cover_fire_until = m.world.time + 5.0,
+		"squad covering fire": func(m: Soldier) -> void:
+			m.wdef = {"range": 300.0}  # (on a spot in his reach: see holding_fire.gd)
+			m.squad.cover_fire_pos = Vector3(100.0, 0.0, 0.0)
+			m.squad.cover_fire_until = m.world.time + 5.0,
 		"moving off": func(m: Soldier) -> void: m._path_pending = true,
 	}
 	# a man at a halt with nobody to shoot at and his rifle out of action

@@ -82,6 +82,11 @@ struct Man {
     vaulting: bool,
     /// a machine gunner, or on a gun not his own
     gunner: bool,
+    /// how far his weapon reaches (its range and a tenth), or -1 with none
+    reach: f64,
+    /// where he stood at his last full tick, flat (x, z)
+    x: f64,
+    z: f64,
     dazed_t: f64,
     dive_t: f64,
     act_t: f64,
@@ -148,6 +153,9 @@ impl Default for Man {
             sees_any: false,
             vaulting: false,
             gunner: false,
+            reach: -1.0,
+            x: 0.0,
+            z: 0.0,
             dazed_t: 0.0,
             dive_t: 0.0,
             act_t: 0.0,
@@ -188,6 +196,9 @@ impl Default for Man {
 /// from an earlier tick asks the squad, as Soldier did.
 struct SquadRow {
     cover_fire_until: f64,
+    /// where its covering fire goes, flat (x, z)
+    cover_fire_x: f64,
+    cover_fire_z: f64,
     /// the world time `combat` is good for (else ask the squad)
     combat_t: f64,
     combat: bool,
@@ -200,6 +211,8 @@ impl Default for SquadRow {
     fn default() -> Self {
         Self {
             cover_fire_until: 0.0,
+            cover_fire_x: 0.0,
+            cover_fire_z: 0.0,
             combat_t: -1.0,
             combat: false,
             owner: None,
@@ -312,7 +325,16 @@ impl Table {
         let sq = self.squad_of(m);
         let squad_cf = sq.map_or(f64::NEG_INFINITY, |s| s.cover_fire_until);
         if !m.waiting(time, squad_cf) {
-            return Ok(if m.holding(time, squad_cf) {
+            // (covering fire on a spot out of his reach he never fires at)
+            let hold_cf = match sq {
+                Some(s)
+                    if s.cover_fire_until > time && !m.reaches(s.cover_fire_x, s.cover_fire_z) =>
+                {
+                    f64::NEG_INFINITY
+                }
+                _ => squad_cf,
+            };
+            return Ok(if m.holding(time, hold_cf) {
                 ALERT_EVERY
             } else {
                 1
@@ -381,6 +403,13 @@ impl Table {
 }
 
 impl Man {
+    /// His weapon reaches the spot (the test Soldier._weapon_tick_work makes
+    /// before he aims at his squad's covering fire).
+    fn reaches(&self, x: f64, z: f64) -> bool {
+        let (dx, dz) = (x - self.x, z - self.z);
+        self.reach >= 0.0 && dx * dx + dz * dz < self.reach * self.reach
+    }
+
     /// As Soldier._is_waiting.
     fn waiting(&self, time: f64, squad_cf: f64) -> bool {
         !self.mounted
@@ -656,6 +685,17 @@ row_api!(SquadBody, squads, [
         TABLE.with_borrow_mut(|t| t.squads[slot].leader = row);
     }
 
+    /// Where its covering fire goes (Squad.cover_fire_pos).
+    #[func]
+    fn set_cover_fire_pos(&mut self, pos: Vector3) {
+        let slot = self.row.slot;
+        TABLE.with_borrow_mut(|t| {
+            let s = &mut t.squads[slot];
+            s.cover_fire_x = f64::from(pos.x);
+            s.cover_fire_z = f64::from(pos.z);
+        });
+    }
+
     /// The squad to ask when the copy is out of date.
     #[func]
     fn set_owner(&mut self, owner: Gd<Object>) {
@@ -726,6 +766,8 @@ pub struct SoldierBody {
     vaulting: PhantomVar<bool>,
     #[var(get = get_gunner, set = set_gunner)]
     gunner: PhantomVar<bool>,
+    #[var(get = get_reach, set = set_reach)]
+    reach: PhantomVar<f64>,
     #[var(get = get_dazed_t, set = set_dazed_t)]
     dazed_t: PhantomVar<f64>,
     #[var(get = get_dive_t, set = set_dive_t)]
@@ -818,6 +860,7 @@ impl IRefCounted for SoldierBody {
             sees_any: PhantomVar::default(),
             vaulting: PhantomVar::default(),
             gunner: PhantomVar::default(),
+            reach: PhantomVar::default(),
             dazed_t: PhantomVar::default(),
             dive_t: PhantomVar::default(),
             act_t: PhantomVar::default(),
@@ -884,6 +927,7 @@ row_api!(SoldierBody, men, [
     sees_any, get_sees_any, set_sees_any: bool;
     vaulting, get_vaulting, set_vaulting: bool;
     gunner, get_gunner, set_gunner: bool;
+    reach, get_reach, set_reach: f64;
     dazed_t, get_dazed_t, set_dazed_t: f64;
     dive_t, get_dive_t, set_dive_t: f64;
     act_t, get_act_t, set_act_t: f64;
@@ -920,7 +964,9 @@ row_api!(SoldierBody, men, [
         self.row.slot as i32
     }
 
-    /// What his own tick changes on nearly every tick, once at the end of it.
+    /// What his own tick changes on nearly every tick, once at the end of it:
+    /// `bits` packs at_cover, peek_up, vaulting, proning, blind and cover_up
+    /// (OWN_*), and `pos` is where he stands.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn own(
@@ -934,6 +980,7 @@ row_api!(SoldierBody, men, [
         door_wait: f64,
         slide_t: f64,
         last_shot_t: f64,
+        pos: Vector3,
         act: i32,
         bits: i32,
     ) {
@@ -956,6 +1003,8 @@ row_api!(SoldierBody, men, [
             m.proning = bits & OWN_PRONING != 0;
             m.blind = bits & OWN_BLIND != 0;
             m.cover_up = bits & OWN_COVER_UP != 0;
+            m.x = f64::from(pos.x);
+            m.z = f64::from(pos.z);
         });
     }
 
