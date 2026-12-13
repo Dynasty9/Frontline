@@ -8,7 +8,8 @@ const U := Vector3.UP
 const NAMES := {"os2u":"Vought OS2U Kingfisher", "sc1":"Curtiss SC-1 Seahawk",
 	"ar196":"Arado Ar 196", "e13a":"Aichi E13A1", "e8n":"Nakajima E8N2",
 	"f1m":"Mitsubishi F1M2", "ro43":"IMAM Ro.43", "ro43_fold":"IMAM Ro.43   ·   Folded",
-	"re2000":"Reggiane Re.2000"}
+	"re2000":"Reggiane Re.2000", "walrus":"Supermarine Walrus", "loire":"Loire 130M",
+	"swordfish":"Fairey Swordfish", "cxi":"Fokker C.XI-W"}
 const BADGES := {"US":1,"JP":3,"DE":4,"NL":5,"FR":6,"IT":7,"SU":8}
 const SHADER := preload("res://scripts/game/sea/scout.gdshader")
 const MARKINGS := preload("res://assets/sea/air_badges.svg")
@@ -60,6 +61,19 @@ func _init(equipment: String, size: Vector3, year: int) -> void:
 	var blades := 2
 	var glazing := Vector2(.294,.665)
 	match plane:
+		"walrus","loire":
+			_flying_boat(plane=="walrus")
+			return
+		"swordfish","cxi":
+			coat = Color("576367") if plane=="swordfish" else Color("8798ab")
+			middle = coat.lightened(.136)
+			lower = Color("b6c4c8")
+			blades = 3
+			twin = true
+			wing_z = .373
+			chord = 2.124 if plane=="swordfish" else 1.774
+			tip = .963 if plane=="swordfish" else .784
+			radius = .649
 		"os2u":
 			if early:
 				coat = Color("778b94")
@@ -123,13 +137,15 @@ func _init(equipment: String, size: Vector3, year: int) -> void:
 				chord = 2.31
 				tip = .54
 				glazing = Vector2(.338,.512)
-	var open := plane in ["f1m","e8n","ro43"]
+	var open := plane in ["f1m","e8n","ro43","swordfish","cxi"]
 	_hull(open)
 	_cowl(at(.042 if plane=="re2000" else .112,axis),blades)
 	if plane=="ro43":
 		_gull()
 	elif open:
 		_biplane(chord,tip)
+		if plane=="cxi":
+			_canopy(.319,.483)
 	else:
 		_canopy(glazing.x,glazing.y)
 		_wings(chord,tip)
@@ -275,16 +291,20 @@ func _cowl(hub: Vector3, blades: int) -> void:
 				rod(valve-.124*F,valve-.355*F,.084,middle,9,.58)
 	rod(p,hub+.019*F,r*.34,RIM,18,.63)
 	rod(hub-.077*F,hub+.183*F,r*.314,middle,18,.24)
+	_propeller(hub,blades,2.25*r,.55)
+	if plane in ["ar196","f1m","re2000"]:
+		rod(hub-.044*F,hub+.101*F,.231,coat,16,.83)
+		rod(hub+.1*F,hub+.321*F,.192,coat,16,.22)
+
+
+func _propeller(hub: Vector3, blades: int, sweep: float, phase: float) -> void:
 	for j: int in blades:
-		var reach := U.rotated(F,j*TAU/blades+.55)*(2.25*r)
+		var reach := U.rotated(F,j*TAU/blades+phase)*sweep
 		var edge := reach.cross(F)*.065+.027*F
 		var mid := hub+.51*reach
 		var end := hub+.93*reach
 		face([hub+.06*reach,mid-edge,end-.73*edge,end+.79*edge,mid+edge],DARK,F)
 		face([end-.73*edge,hub+reach-.29*edge,hub+reach+.51*edge,end+.79*edge],DARK if plane=="ar196" else YELLOW,F)
-	if plane in ["ar196","f1m","re2000"]:
-		rod(hub-.044*F,hub+.101*F,.231,coat,16,.83)
-		rod(hub+.1*F,hub+.321*F,.192,coat,16,.22)
 
 
 func _canopy(front: float, back: float) -> void:
@@ -334,7 +354,7 @@ func _biplane(chord: float, tip: float) -> void:
 	var upper_root := at(wing_z-.045,height*.93)
 	for side: int in [-1,1]:
 		var out := side*R
-		_foil(lower_root,side,.475*span,chord*.97,tip,.072)
+		_foil(lower_root,side,(.398 if plane=="cxi" else .475)*span,chord*.97,tip,.072)
 		_foil(upper_root,side,span*.50,chord,tip,.028,true)
 		var foot := lower_root+(out+.072*U)*(.292*span)
 		var cap := upper_root+(out+.028*U)*(.297*span)
@@ -345,6 +365,12 @@ func _biplane(chord: float, tip: float) -> void:
 				var forward := F*s*.223*chord
 				rod(foot+forward,cap+forward,.048,middle,8,1,1.74)
 				rod(foot+forward,cap-forward,.012,DARK)
+				if plane=="swordfish":
+					var end := lower_root+(out+.072*U)*(.416*span)+forward
+					var top := upper_root+(out+.028*U)*(.416*span)+forward
+					rod(end,top,.047,middle,8,1,1.74)
+					rod(foot+forward,top,.012,DARK,5)
+					rod(end,cap+forward,.012,DARK,5)
 		for s: int in [-1,1]:
 			var tie := s*.20*F*chord
 			var root := lower_root+out*radius*.86+tie
@@ -413,6 +439,11 @@ func _foil(root: Vector3, side: int, wide: float, chord: float, tip: float, rise
 		var taper := lerpf(1.0,tip,maxf(0.0,(f-.22)/.78))
 		var round_tip := sqrt(1.0-pow(maxf(0.0,(f-.91)/.094),2))
 		var section := chord*taper*round_tip
+		if plane=="walrus" and wide>span*.25:
+			p.z += .123*maxf(0.0,wide*f-.91)
+			if f==0:
+				section *= .86
+				p.z -= .12
 		var ring := PackedVector3Array()
 		for i: int in 24:
 			var t := .5-.5*cos(i*TAU/24.0)
@@ -432,8 +463,177 @@ func _foil(root: Vector3, side: int, wide: float, chord: float, tip: float, rise
 			rings = [ring]
 			first = vertices.size()
 	var mark := root+R*wide*(.816 if gull else .689)*side
+	if plane=="walrus": mark.z += .497
 	_skin(rings,coat,lower,side,"wing" if painted else "",mark,minf(1.43,chord*tip*.85))
 	if gull: _fold(first,side)
+
+
+## On a flying boat the fuselage itself planes on the water. The second
+## section steps up just behind the trolley. Both engines drive a pusher.
+func _flying_boat(biplane: bool) -> void:
+	coat = Color("556263") if biplane else Color("788795")
+	middle = coat.lightened(.17)
+	lower = Color("c4cec8") if biplane else Color("526376")
+	var a := .823 if biplane else .836
+	var tail_y := 1.39 if biplane else .981
+	var hull: Array[PackedVector3Array] = []
+	for row: Vector4 in [
+		Vector4(0,.066,.933,1.286),Vector4(.032,.38,.48,1.29),Vector4(.091,.68,.264,1.338),
+		Vector4(.217,.974,.081,1.371),Vector4(.319,1,.012,1.439),Vector4(.42,.971,0,1.419),
+		Vector4(.423,.968,.14,1.419),Vector4(.618,.82,.46*tail_y,1.485),
+		Vector4(.806,.472,.767*tail_y,tail_y+.348),Vector4(.947,.15,tail_y,tail_y+.305),
+		Vector4(.976,.036,tail_y+.176,tail_y+.211)]:
+		var outline := PackedVector3Array()
+		for pt: Vector2 in [Vector2(1,.83),Vector2(.913,.952),Vector2(.61,1),Vector2(-.61,1),
+				Vector2(-.913,.952),Vector2(-1,.83),Vector2(-.992,.343),Vector2(-.921,.232),
+				Vector2(0,0),Vector2(.921,.232),Vector2(.992,.343)]:
+			outline.append(at(row.x,lerpf(row.z,row.w,pt.y))+R*pt.x*row.y*a)
+		if not hull.is_empty():
+			for j: int in [7,9]:
+				rod(hull[-1][j],outline[j],.018,DARK,6)
+		hull.append(outline)
+	_skin(hull,coat,lower,1,"side",at(.635,1.166 if biplane else 1.023),.621)
+	_cabin(biplane)
+	_pusher(biplane)
+	for side: int in [-1,1]:
+		_boat_wing(biplane,side)
+	_boat_tail(biplane,tail_y)
+	_carriage(0.0)
+
+
+func _cabin(biplane: bool) -> void:
+	var front := .135 if biplane else .094
+	var prev := PackedVector3Array()
+	for i: int in 6:
+		var t := front+.032*i
+		var floor_at := at(t,1.299)
+		var crown := at(t+.019 if i==0 else t,1.778 if i==0 else 1.91)
+		var rim := PackedVector3Array([floor_at-R*.723,crown-R*.612,crown+U*.04,crown+R*.612,floor_at+R*.723])
+		for j: int in range(1,5):
+			rod(rim[j-1],rim[j],.028,middle,7)
+			if i>0:
+				var tint := GLASS if (j in [1,4] and i<5) or i<2 else coat
+				face([prev[j-1],prev[j],rim[j],rim[j-1]],tint,rim[j-1]+rim[j]-2*floor_at)
+				rod(prev[j],rim[j],.019,middle,6)
+		if i==0:
+			face([rim[0],rim[1],rim[2],floor_at],GLASS,F)
+			face([floor_at,rim[2],rim[3],rim[4]],GLASS,F)
+			rod(floor_at,rim[2],.026,middle,6)
+		prev = rim
+	face(prev,coat,-F)
+	for p: Vector3 in [at(.055,1.336),at(.584,1.469)] if biplane else [at(.602,1.469)]:
+		post(p-U*.09,.104,.381,DARK,24)
+		hoop(p+.034*U,R*.398,F*.398,.039,middle,22)
+		var aim := F if p.z<0 else -F
+		var gun := p+.26*aim+.188*U
+		rod(p+.366*aim,gun,.035,coat,8)
+		box(gun,Vector3(.068,.096,.334),DARK)
+		post(gun+.048*U,.057,.091,DARK,9)
+		rod(gun,gun+.621*aim,.019,DARK,6)
+
+
+func _pusher(radial: bool) -> void:
+	var y := 3.081 if radial else 3.163
+	var hub := at(.528,y)
+	if radial:
+		_skin(_rings([Vector4(.274,y,.087,.079),Vector4(.32,y,.38,.383),
+			Vector4(.39,y,.514,.511),Vector4(.449,y,.462,.453)]),coat,middle)
+		rod(at(.424,y),hub,.368,DARK,19,.387)
+		var centre := at(.464,y)
+		for j: int in 9:
+			var spoke := U.rotated(F,TAU*j/9)
+			rod(centre+.271*spoke,centre+.697*spoke,.114,DARK,10,1.097)
+			for i: int in 5:
+				var fin := centre+spoke*(.366+.058*i)
+				rod(fin,fin+.024*spoke,.131,RIM,9)
+			rod(centre-.161*F+.21*spoke,centre-.14*F+.618*spoke,.022,RIM,7)
+		hoop(at(.447,y),U*.626,R*.626,.038,DARK,20)
+	else:
+		var front := at(.303,y)
+		rod(at(.49,y),front,.359,coat,18,1.21,1.173,DARK)
+		rod(hub,at(.487,y),.106,coat,16,3.404)
+		for j: int in range(-6,7):
+			var row := front+U*.067*j+.011*F
+			var edge := .406*sqrt(1.0-pow(j/7.0,2))*R
+			rod(row-edge,row+edge,.012,RIM,6)
+		for side: int in [-1,1]:
+			for k: int in 6:
+				var foot := at(.343+.019*k,y)+R*side*.343
+				rod(foot,foot+side*R*.159-F*.082,.05,DARK,8)
+	rod(hub+.118*F,hub-.163*F,.161,RIM,15,.466)
+	_propeller(hub,4 if radial else 3,1.44 if radial else 1.341,PI*.25 if radial else PI)
+	for side: int in [-1,1]:
+		for t: float in [.327,.424]:
+			var lug := at(t,y)+R*side*.321
+			var base := at(t,1.397)+R*side*.581
+			rod(base,lug,.049,coat,9)
+			rod(base-F*(1.14 if t<.4 else -1.14),lug,.021,RIM,7)
+			if radial: rod(lug,at(t,4.004)+R*side*.652,.041,coat,9)
+
+
+func _boat_wing(biplane: bool, side: int) -> void:
+	var out := side*R
+	var wide := span*.5
+	var gap := wide*(.669 if biplane else .462)
+	var root := at(.383,1.511 if biplane else 2.098)
+	var reach := out*gap+.028*U*gap
+	_foil(root,side,wide,2.077 if biplane else 2.871,.93 if biplane else .78,.028,not biplane)
+	if biplane:
+		var rise := U*2.436
+		_foil(root+rise,side,wide,2.077,.93,.028,true)
+		for offset: float in [.148,-.86]:
+			var strut := root+reach+F*offset
+			rod(strut,strut+rise,.041,coat,7)
+			rod(strut+rise,root+.712*out+F*(offset+.367),.012,DARK,5)
+			rod(strut,root+.712*out+F*(offset+.367)+rise,.012,DARK,5)
+		# Wheels fold up flush with the bottom of the lower wings.
+		var tyre := root+out*1.574-.091*U+.398*F
+		rod(tyre+.079*U,tyre-.094*U,.407,DARK,25)
+		rod(tyre-.092*U,tyre-.124*U,.246,RIM,20)
+		rod(root+out*.639-.228*U,tyre-.128*U,.044,middle,8)
+	else:
+		for dz: float in [-.721,.852]:
+			var stub := root+.612*out+F*dz-1.351*U
+			rod(stub,root+out*2.24+F*dz,.051,coat,9)
+			rod(stub,root+out*.693+F*dz,.054,coat,9)
+	var offset_z := .018 if biplane else .0
+	_float(side*gap,.566 if biplane else .416,.299+offset_z,.511+offset_z,.271)
+	for along: float in [.354,.445]:
+		for lean: int in [-1,1]:
+			var strut := at(along+offset_z,root.y)+reach+lean*out*(.336 if biplane else 1.447)
+			rod(at(along+offset_z,.981 if biplane else .83)+gap*out,strut,.031,coat,7)
+
+
+func _boat_tail(biplane: bool, heel: float) -> void:
+	var top := heel+(2.251 if biplane else 2.315)
+	var tail := at(.905,top-(.681 if biplane else 1.512))
+	var rudder := PackedVector3Array([at(.76,heel+.176),at(.837,top-.453),
+		at(.865,top-.178),at(.896,top),at(.945,top-.078),at(.991,top-.464),
+		at(.999,heel+.691),at(.967,heel+.339),at(.923,heel+.167)])
+	var flash := [Color("ac302e"),Color("eae9e0"),Color("344e74")]
+	for side: int in [-1,1]:
+		var out := R*side
+		_foil(tail,side,2.69,1.684,.709,.015)
+		var plate := Transform3D(Basis.IDENTITY,out*.05)*rudder
+		face(plate,coat,out)
+		var p := at(.884 if biplane else .954,heel+1.066)+out*.059
+		for j: int in 3:
+			var panel := p+(1-j)*.169*F
+			box(panel,Vector3(.006,.626 if biplane else 1.234,.169),flash[j if biplane else 2-j])
+		rod(at(.917,top-.131)+out*.06,at(.917,heel+.219)+out*.06,.012,DARK,6)
+		rod(at(.86,heel)+.213*out,tail+1.64*out+.412*F,.044,coat,7)
+		if not biplane:
+			var end := tail+2.257*out
+			rod(end+.042*R,end-.042*R,.419,coat,19,1,1.29)
+	if biplane:
+		var post_at := at(.91,top-.101)
+		rod(post_at,post_at+.584*U,.023,RIM,7)
+		rod(post_at+.532*U,at(.338,4.037),.008,DARK,5)
+		var wheel := at(.947,heel-.249)
+		rod(at(.911,heel),wheel,.051,RIM,7)
+		rod(wheel-R*.069,wheel+.069*R,.191,DARK,16)
+	for i: int in rudder.size():
+		rod(rudder[i-1],rudder[i],.05,coat,7)
 
 
 func _tail() -> void:
@@ -457,6 +657,14 @@ func _tail() -> void:
 			var white := Color("edeadf")
 			box(cross,Vector3(.008,.204,1.04),white)
 			box(cross,Vector3(.009,1.181,.209),white)
+		elif plane=="swordfish":
+			for j: int in 3:
+				var stripe := at(.849+.016*j,axis+.658)+R*side*.049
+				box(stripe,Vector3(.006,.619,.016*length_m),[Color("ac302e"),Color("eae9e0"),Color("344e74")][j])
+		elif plane=="cxi":
+			var stripe := at(.94,axis+.651)+R*side*.047
+			box(stripe,Vector3(.007,.938,.538),DARK,.002)
+			box(stripe+R*side*.006,Vector3(.006,.884,.489),Color("db7123"))
 		rod(at(.917,top-.085)+offset,tail+offset,.012,middle,6)
 	for i: int in rim.size():
 		rod(rim[i-1],rim[i],.043,coat,6)

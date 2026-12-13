@@ -82,10 +82,20 @@ static func landmarks(model: SeaModel) -> Dictionary[String,Array]:
 			if row.size()>10:
 				pos = model.mount_nodes[row[10]].transform*pos
 			var side := 1 if pos.x>.01 else -1
-			var yaw := side*(1.11 if absf(sin(deg_to_rad(row[7])))>.59 else 2.19)
+			var across := absf(sin(deg_to_rad(row[7])))>.59
+			var view := Vector2(side*(1.11 if across else 2.19),.45)
+			# Look down the launch lane, past the cranes, toward the pilot.
+			if across and equipment in ["walrus","swordfish","cxi"]:
+				view = Vector2(-side*2.11,.48)
+				if s.family=="King George V" or s.id=="warspite":
+					view = Vector2(-side*.902,.685)
+				elif s.id=="perth":
+					view = Vector2(-side*1.128,.565)
+			elif equipment=="loire" and is_zero_approx(pos.x):
+				view = Vector2(2.17,.36)
 			var spot := "   ·   "+("Starboard" if side==1 else "Port") if absf(pos.x)>4 else ""
 			var nameplate := str(SeaScout.NAMES[equipment])+spot
-			sights["scout%d" % count] = [nameplate,pos,Vector2(yaw,.45),1.65*maxf(row[4],row[6])/s.length]
+			sights["scout%d" % count] = [nameplate,pos,view,1.65*maxf(row[4],row[6])/s.length]
 	return sights
 
 

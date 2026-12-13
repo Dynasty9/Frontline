@@ -25,6 +25,11 @@ void fragment() {
 	bool painted = wing_skin || fuselage;
 	int badge = fuselage ? side : wing;
 	vec2 q = vec2(UV.x, UV.y+(fuselage ? 8.0 : -8.0));
+	if (wing==2 && painted) {
+		float edge = sin(q.x*5.27 + sin(q.y*2.73)) - .3*sin(q.x*3.2+q.y*5.014);
+		float blend = max(.026,fwidth(edge));
+		c *= mix(vec3(1.0),vec3(.742,.824,.751),smoothstep(-blend,blend,edge)*(1.0-smoothstep(.53,.67,c.g)));
+	}
 	if (wing == 4 && COLOR.g < .35 && COLOR.b < .33 && painted) {
 		float edge = fract(q.x*1.15+0.64*abs(q.y-0.35))-0.5;
 		float blend = max(0.002, fwidth(edge));

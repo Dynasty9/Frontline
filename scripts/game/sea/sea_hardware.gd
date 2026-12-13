@@ -779,7 +779,7 @@ static func _crane(g: SeaMesh, size: Vector3, heavy: bool, navy: String) -> void
 	var normal := axis.cross(R)
 	var spine := U*size.y*.57
 	g.rod(foot,spine,w*.34,STEEL,12,.43)
-	if heavy and navy!="DE":
+	if heavy and navy not in ["DE","FR"]:
 		for k: int in [-1,1]:
 			for j: int in [-1,1]:
 				var edge := (.31*k*R+.42*j*normal)*w
@@ -839,6 +839,8 @@ static func _track(g: SeaMesh, size: Vector3, navy: String, fixed: bool) -> void
 	var mid := F*(2.55 if not fixed and navy in ["US","JP"] else 0.0)
 	if not fixed and navy=="IT":
 		mid = F*9.61
+	if not fixed and navy=="FR":
+		mid = F*(l-6.0)
 	var foot := -size.y*.49*U
 	var bays := roundi(l/1.22)*2
 	if fixed:

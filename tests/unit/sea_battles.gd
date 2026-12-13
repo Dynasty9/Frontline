@@ -241,6 +241,27 @@ func test_search_antennas_scan_at_sea_and_wing_directors_follow_their_own_batter
 		model.free()
 
 
+func test_rodneys_walrus_travels_with_the_third_turret() -> void:
+	var ship := SeaPort.docked("rodney")
+	var port := SeaModel.new(ship,true)
+	var plane := port.art.parts["@roof2/@scouts"]
+	var turret := port.mount_nodes[2]
+	var point: Vector3 = SeaOrbit.landmarks(port)["scout1"][1]
+	var mount := turret.transform.affine_inverse()*point
+	ship.train[2] = PI*.5
+	port.animate(0,Transform3D.IDENTITY,0,24)
+	var turned: Vector3 = SeaOrbit.landmarks(port)["scout1"][1]
+	check(turned.distance_to(point)>1.0 and turned.is_equal_approx(turret.transform*mount),"Track the aircraft")
+	var battle := SeaModel.new(ship)
+	for model: SeaModel in [port,battle]:
+		var parked := false
+		for part: MeshInstance3D in model.mount_nodes[2].get_children():
+			if part.mesh==plane:
+				parked = true
+		eq(parked,model==port,"Clear the turret roof before firing")
+		model.free()
+
+
 func test_action_stations_clear_the_catapult_but_keep_the_folded_reserve() -> void:
 	var port := SeaModel.new(SeaPort.docked("roma"),true,"service")
 	var battle := SeaModel.new(SeaPort.docked("roma"),false,"service")
