@@ -836,6 +836,8 @@ func _register(e: Entity) -> void:
 
 
 func refresh_smoke_projectile(e: Projectile) -> void:
+	if combat:
+		combat.smoke_changed()
 	if e.ptype == ProjectileKind.SMOKE and not e.gone:
 		if not e in smoke_projectiles:
 			smoke_projectiles.append(e)
@@ -877,6 +879,8 @@ func despawn(e: Entity) -> void:
 			terrain.structure_changed(e, false)
 	elif e is Projectile:
 		projectiles.erase(e)
+		if e.ptype == ProjectileKind.SMOKE and combat:
+			combat.smoke_changed()
 		smoke_projectiles.erase(e)
 	elif e is Drone:
 		drones.erase(e)
@@ -1132,6 +1136,7 @@ func _simulate(dt: float) -> void:
 			e.sim(dt)
 	tp = _p("structures", tp)
 	fires.tick(dt)
+	combat.smoke_changed()  # (the smoke rolling off the fires is drawn afresh)
 	if leftovers:
 		leftovers.tick(dt)
 	flares.tick()

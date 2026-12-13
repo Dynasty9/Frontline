@@ -28,10 +28,14 @@ func space() -> PhysicsDirectSpaceState3D:
 
 var _q := PhysicsRayQueryParameters3D.new()
 var _no_ex: Array[RID] = []
+## Where the last ray stopped. One query object and one answer, reused for
+## every ray (hundreds a tick): the physics fills this in place
+## (intersect_ray_into) rather than building a Dictionary for each line, and
+## most lines asked about are only ever asked "is it open?".
+var _hit := PhysicsIntersectRayResult3D.new()
 
 
-func ray(from: Vector3, to: Vector3, ex: Array = []) -> Dictionary:
-	# one query object reused for every ray (hundreds a tick)
+func _aim(from: Vector3, to: Vector3, ex: Array) -> void:
 	_q.from = from
 	_q.to = to
 	_q.collision_mask = MASK
@@ -41,9 +45,43 @@ func ray(from: Vector3, to: Vector3, ex: Array = []) -> Dictionary:
 		var t: Array[RID] = []
 		t.assign(ex)
 		_q.exclude = t
-	var hit := space().intersect_ray(_q)
-	var ground: Dictionary = world.terrain.ray_ground(from, hit.position if not hit.is_empty() else to) if world.terrain != null else {}
-	return ground if not ground.is_empty() else hit
+
+
+## What stops a line from `from` to `to`: the ground's answer if a hill or a
+## trench's lip comes first, else the body it strikes (position, normal,
+## collider, shape), else {}. A caller that only wants to know whether the
+## line is open asks `line_blocked`, which builds no answer at all.
+func ray(from: Vector3, to: Vector3, ex: Array = []) -> Dictionary:
+	_aim(from, to, ex)
+	var struck := space().intersect_ray_into(_q, _hit)
+	if world.terrain != null:
+		var ground: Dictionary = world.terrain.ray_ground(from, _hit.position if struck else to)
+		if not ground.is_empty():
+			return ground
+	if not struck:
+		return {}
+	return {"position": _hit.position, "normal": _hit.normal, "collider": _hit.collider, "shape": _hit.collider_shape}
+
+
+## Is anything (a wall, a vehicle, the ground) in the way? The same answer as
+## `not ray(...).is_empty()`: a body struck closes the line whether or not the
+## ground rises before it, and only an open line has the ground to ask about.
+func line_blocked(from: Vector3, to: Vector3, ex: Array = []) -> bool:
+	_aim(from, to, ex)
+	return space().intersect_ray_into(_q, _hit) or ground_blocks(from, to)
+
+
+## Where a line from `from` to `to` stops (ray's position), or Vector3.INF if
+## it is open.
+func ray_stop(from: Vector3, to: Vector3, ex: Array = []) -> Vector3:
+	_aim(from, to, ex)
+	var struck := space().intersect_ray_into(_q, _hit)
+	var end := _hit.position if struck else to
+	if world.terrain != null:
+		var ground: Dictionary = world.terrain.ray_ground(from, end)
+		if not ground.is_empty():
+			return ground.position
+	return end if struck else Vector3.INF
 
 
 func ent_of(col: Variant) -> Entity:
@@ -60,53 +98,66 @@ func ground_blocks(a: Vector3, b: Vector3) -> bool:
 ## Every sight line asks this, a few hundred a tick in a big fight with a
 ## dozen screens out, so the test is written out here (Defs.seg_sphere's sums,
 ## in the same order) and a cloud nowhere near the line's box is passed over
-## on a few comparisons. Most lines asked about in a smoky fight are closed by
-## the same cloud as the last one (a screen across the front hides every man
-## behind it from every man in front), so that cloud is tried first: the answer
-## is the same whichever cloud is found to close the line.
-var _smoke_hit := -1  # the cloud that closed the last closed line: a smoke round's place in the list, or -2 - a fire's
+## on a few comparisons. The clouds are copied out of the smoke rounds and the
+## fires into flat lists the first time a line is asked about after one of them
+## changed (a round's cloud grows or thins once a tick, on its own step; see
+## smoke_changed), so a line asks no round for its place or its size: in a
+## smoky fight that was most of the cost. Most lines asked about in a smoky
+## fight are closed by the same cloud as the last one (a screen across the
+## front hides every man behind it from every man in front), so that cloud is
+## tried first: the answer is the same whichever cloud is found to close it.
+var _smoke_hit := -1  # the cloud that closed the last closed line, as its place in the lists below
+var _smoke_c := PackedVector3Array()  # each cloud's middle
+var _smoke_r := PackedFloat32Array()  # and its radius
+var _smoke_stale := true
+var _smoke_tick := -1  # the sim tick and the physics frame the lists were made on
+var _smoke_frame := -1
+
+
+## A smoke round's cloud or a fire's smoke has grown, thinned, moved, come or
+## gone: the next line asked about copies the clouds out afresh.
+func smoke_changed() -> void:
+	_smoke_stale = true
+
+
+func _smoke_lists() -> void:
+	_smoke_stale = false
+	_smoke_tick = world.sim_ticks
+	_smoke_frame = Engine.get_physics_frames()
+	_smoke_c.clear()
+	_smoke_r.clear()
+	for p: Projectile in world.smoke_projectiles:
+		var r := p.smoke_r
+		if r > 0.8:
+			_smoke_c.append(p.position + Vector3(0, 1.4, 0))
+			_smoke_r.append(r)
+	# the smoke rolling off a big fire is as good as a screen
+	for sm: Array in world.fires.smokes:
+		_smoke_c.append(sm[0])
+		_smoke_r.append(sm[1])
 
 
 func smoke_blocks(a: Vector3, b: Vector3) -> bool:
+	if _smoke_stale or _smoke_tick != world.sim_ticks or _smoke_frame != Engine.get_physics_frames():
+		_smoke_lists()
 	var ab := b - a
 	var l2 := ab.length_squared()
 	var lo := a.min(b)
 	var hi := a.max(b)
-	var rounds: Array = world.smoke_projectiles
-	var smokes: Array = world.fires.smokes
+	var n := _smoke_r.size()
 	var first := _smoke_hit
-	if first >= 0 and first < rounds.size():
-		var p: Projectile = rounds[first]
-		var r := p.smoke_r
-		if r > 0.8:
-			var c := p.position + Vector3(0, 1.4, 0)
-			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
-				return true
-	elif first <= -2 and -2 - first < smokes.size():
-		var sm: Array = smokes[-2 - first]
-		var c: Vector3 = sm[0]
-		var r: float = sm[1]
+	if first >= 0 and first < n:
+		var c := _smoke_c[first]
+		var r := _smoke_r[first]
 		if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
 			return true
 	var i := 0
-	for p: Projectile in rounds:
-		var r := p.smoke_r
-		if r > 0.8 and i != first:
-			var c := p.position + Vector3(0, 1.4, 0)
-			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
-				_smoke_hit = i
-				return true
+	for c: Vector3 in _smoke_c:
+		var r := _smoke_r[i]
+		if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and i != first and _seg_dist(c, a, ab, l2) < r:
+			_smoke_hit = i
+			return true
 		i += 1
-	# the smoke rolling off a big fire is as good as a screen
-	i = -2
-	for sm: Array in smokes:
-		if i != first:
-			var c: Vector3 = sm[0]
-			var r: float = sm[1]
-			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
-				_smoke_hit = i
-				return true
-		i -= 1
 	return false
 
 
@@ -123,7 +174,7 @@ func clear_line(a: Vector3, b: Vector3, ex: Array = []) -> bool:
 	# world, and either one closes the line.
 	if smoke_blocks(a, b):
 		return false
-	return ray(a, b, ex).is_empty()
+	return not line_blocked(a, b, ex)
 
 
 ## The nearest hostile man standing in a sight line, nearer than `far`: a
@@ -153,6 +204,7 @@ func man_on_line(from: Vector3, dir: Vector3, far: float, team: int, assist: flo
 func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true) -> bool:
 	var ex2 := ex + e.get_exclude()
 	var pts := e.exposed_points()
+	var sight_space := space()
 	# Walking changes the exact sight line every tick; recording those misses costs more than casting.
 	if not cache_obstruction:
 		# One target shares the origin and exclusions across all exposed points.
@@ -161,14 +213,13 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 		var excluded: Array[RID] = []
 		excluded.assign(ex2)
 		_q.exclude = excluded
-		var sight_space := space()
 		for pt: Vector3 in pts:
 			if smoke_blocks(eye, pt):
 				continue
 			_q.to = pt
 			# (the ground as well as what stands on it: a walking man can't
 			# see through a hill any more than a standing one, see ray)
-			if sight_space.intersect_ray(_q).is_empty() and not ground_blocks(eye, pt):
+			if not sight_space.intersect_ray_into(_q, _hit) and not ground_blocks(eye, pt):
 				return true
 		return false
 	var key := [eye, e.get_instance_id()]
@@ -180,6 +231,8 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 		return false
 	var blockers := {}
 	var cacheable := true
+	# (one target: the origin and exclusions are the same for every point)
+	_aim(eye, eye, ex2)
 	for pt: Variant in pts:
 		# A line through smoke is closed whatever stands along it, so it costs
 		# no ray. (In a firefight most closed lines are smoke: a screen thrown
@@ -188,16 +241,23 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 		if smoke_blocks(eye, pt):
 			cacheable = false
 			continue
-		var hit := ray(eye, pt, ex2)
-		if hit.is_empty():
+		# ray(), written out so that no answer is built for the line: the
+		# ground first (a hill is nothing a wall's cache can vouch for), then
+		# whatever body the line struck
+		_q.to = pt
+		var struck := sight_space.intersect_ray_into(_q, _hit)
+		if world.terrain != null and not world.terrain.ray_ground(eye, _hit.position if struck else pt).is_empty():
+			cacheable = false
+			continue
+		if not struck:
 			_blocked_sight.erase(key)
 			return true
 		if cacheable:
-			var body = hit.collider
+			var body: Variant = _hit.collider
 			if not body is StaticBody3D:
 				cacheable = false
 				continue
-			var shape: Variant = body.shape_owner_get_owner(body.shape_find_owner(hit.shape))
+			var shape: Variant = body.shape_owner_get_owner(body.shape_find_owner(_hit.collider_shape))
 			if not shape is CollisionShape3D or not shape.shape is BoxShape3D:
 				cacheable = false
 				continue
@@ -760,8 +820,8 @@ func prot_at(p: Vector3, threats: Array, h: float) -> float:
 	var g := world.ground_y(p)
 	var n := 0
 	for th: Variant in threats:
-		var r := ray(p + Vector3(0, g + h, 0), th)
-		if not r.is_empty() and p.distance_to(r.position) < 3.5:
+		var stop := ray_stop(p + Vector3(0, g + h, 0), th)
+		if stop != Vector3.INF and p.distance_to(stop) < 3.5:
 			n += 1
 	return float(n) / threats.size()
 
