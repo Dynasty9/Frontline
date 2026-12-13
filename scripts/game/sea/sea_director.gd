@@ -3,7 +3,7 @@ extends SeaMesh
 ## A trainable station measured from the bearing. The transverse
 ## dimension is the optical baseline between objective centres.
 const TYPES := ["seetakt","seetakt_top","seetakt_dd","type98_top","type98","pagoda_top",
-	"director_top","type94","stereo","dd_optics"]
+	"director_top","type94","stereo","dd_optics","annular_top","telemetro","telemetro_top","collar"]
 const U := Vector3.UP
 const F := Vector3.FORWARD
 const R := Vector3.RIGHT
@@ -17,6 +17,32 @@ func _init(kind: String, size: Vector3, s: SeaSpec) -> void:
 	var top := kind=="seetakt_top"
 	var axis := size.y*U
 	var radius := size.z*.5
+	if kind=="coffa":
+		_coffa(size.x*.5,size.y)
+		return
+	if kind=="collar":
+		# Regolo has a fixed shaft through the moving rangefinder.
+		_telemetro(axis,radius,size.x*.5,axis.y,false,true)
+		return
+	if kind=="annular_top":
+		_telemetro(1.14*U,radius,3.60,1.08,false)
+		_telemetro(axis,radius*.986,3.60,1.32,true)
+		if s.id=="littorio":
+			_gufo(axis+(radius+.02)*F,false)
+		elif s.id=="roma":
+			_gufo(10.27*U,true)
+		return
+	if kind in ["telemetro","telemetro_top","duplex"]:
+		var half := minf(axis.y-.061,clampf(size.x*.201,.806,1.46))
+		post(-.059*U,axis.y-half+.084,radius*.658,STEEL,28)
+		_telemetro(axis,radius,size.x*.5,half,size.x>=4.8)
+		if s.id=="giulio_cesare":
+			var mast := axis+half*U
+			post(mast,2.74,.044,PIPE,8)
+			post(mast+2.64*U,.436,.127,IRON,11,.814)
+			hoop(mast+.39*U+.514*R,.266*R,.328*U,.026,IRON,14)
+			rod(mast+.51*R,mast+.655*U+.512*R,.032,PIPE,7)
+		return
 	if kind=="hoiban":
 		_hoiban(Vector3.ZERO,size.x*.5,size.y,size.z)
 		return
@@ -87,6 +113,116 @@ func _init(kind: String, size: Vector3, s: SeaSpec) -> void:
 	else:
 		box(roof+U*.06,Vector3(.89,.146,.64),STEEL,.11)
 	ladder(axis-F*(radius+.172),roof-F*(w+.16),.213*R)
+
+
+## The two annular hoods train below the fixed upper lookout.
+func _telemetro(axis: Vector3, r: float, reach: float, h: float, duplex: bool, hollow := false) -> void:
+	var low := axis-h*U
+	if hollow:
+		var high := axis+h*U
+		for j: int in 32:
+			var a := r*F.rotated(U,TAU*j/32)
+			var b := a.rotated(U,TAU/32)
+			face([low+a,low+b,high+b,high+a],STEEL,a,3)
+			face([low+a,low+b,low+.59*b,low+.59*a],DARK,-U)
+			face([high+a,high+b,high+.59*b,high+.59*a],PIPE,U)
+			rod(low+a,low+b,.058,DARK,7)
+			rod(high+a,high+b,.037,PIPE,7)
+	else:
+		post(low-.072*U,.154,.894*r,DARK,28)
+		post(low+.068*U,.097,.912*r,PIPE,32,1.098)
+		rod(low+.147*U,axis+(h-.107)*U,r,STEEL,32,.996,1,Color.TRANSPARENT,3)
+		post(axis+(h-.115)*U,.113,r*1.016,PIPE,32,.971)
+	for j: int in range(-2,3):
+		var ray := F.rotated(U,j*.433)
+		var p := axis+.373*h*U+ray*.984*r
+		rod(p-.062*ray,p+.071*ray,.129*h,PIPE,14,1.09,1,SeaColors.HOLE)
+		rod(p+.073*ray,p+.078*ray,.09*h,SeaColors.GLASS,14,1,1,SeaColors.GLASS,8)
+	for side: int in [-1,1]:
+		var arm := R*side
+		var sleeve := axis+arm*(r-h*.246)
+		var end := axis+arm*reach
+		var tall := .64 if duplex else .415
+		rod(sleeve,end,.69*h,STEEL,8,.628,tall*2.05)
+		box(end,h*Vector3(.654,2*tall,.796),STEEL,.109*h)
+		var hood := end+h*.412*F
+		box(hood,h*Vector3(.568,1.73*tall,.075),DARK,.068*h)
+		for j: int in (2 if duplex else 1):
+			var p := hood+U*h*(.242*(j*2-1) if duplex else 0.0)
+			rod(p,p+.091*h*F,.219*h,PIPE,16,.928,1,SeaColors.HOLE)
+			rod(p+.092*h*F,p+.099*h*F,.159*h,SeaColors.GLASS,16,1,1,SeaColors.GLASS,8)
+		box(hood+h*tall*U,h*Vector3(.72,.06,.374),PIPE,.041)
+		var back := -F.rotated(U,side*.685)
+		var door := axis+r*back
+		rod(door-.074*back,door+.017*back,h*.278,PIPE,14,1,1.926)
+		var handle := door+.095*back
+		rod(handle-.129*U,handle+.129*U,.026,IRON,6)
+
+
+func _coffa(r: float, h: float) -> void:
+	post(Vector3.ZERO,.17,r*.83,DARK,28)
+	post(.156*U,h*.616,r,STEEL,32,.985)
+	var top := (.13+h*.616)*U
+	post(top,.134,r*1.023,PIPE,32)
+	rod(top+.129*U,h*U,r*.786,STEEL,28,.967)
+	post((h-.093)*U,.09,r*.851,PIPE,28,.947)
+	for j: int in range(-4,5):
+		var ray := F.rotated(U,j*.371)
+		var p := top+h*.183*U+.756*r*ray
+		rod(p,p+.145*ray,.211,IRON,12,1,.684,SeaColors.HOLE)
+		rod(p+.146*ray,p+.149*ray,.161,SeaColors.GLASS,12,1,.529,SeaColors.GLASS,8)
+		rod(p+.14*U,p+.244*ray+.14*U,.264,STEEL,10,1,.101)
+	for side: int in [-1,1]:
+		var eye := F.rotated(U,side*1.123)
+		var q := top*.731+r*eye*.976
+		rod(q,q+.118*eye,.122,PIPE,14,1,1,SeaColors.HOLE)
+		rod(q+.121*eye,q+.128*eye,.084,SeaColors.GLASS,14,1,1,SeaColors.GLASS,8)
+		var hatch := h*U+r*(.539*side*R+.198*F)
+		box(hatch,Vector3(.587,.063,.739),PIPE,.058)
+		box(hatch+.053*U,Vector3(.531,.042,.687),STEEL,.048)
+		rod(hatch+.085*U-.081*R,hatch+.085*U+.081*R,.022,IRON,7)
+	ladder(-F*(r+.099)+.245*U,top-(r+.095)*F,.168*R)
+
+
+## Stacked transmitter/receiver horns and the balancing screen behind
+## the rotating production set. The trial installation rode on the hood.
+func _gufo(at: Vector3, rotary: bool) -> void:
+	if rotary:
+		post(at-2.01*U,.129,.461,PIPE,16)
+		post(at-1.94*U,1.66,.276,STEEL,16,.731)
+		post(at-1.46*U,.122,.359,IRON,16)
+		box(at-.169*U,Vector3(.46,1.22,.48),PIPE,.084)
+		var tip := at-2.09*F
+		for i: int in range(-7,8):
+			var z := U*(.097*i)
+			rod(at+z*.282,tip+z,.027 if absi(i)==7 else .011,IRON,5)
+		for j: int in 11:
+			var p := at.lerp(tip,j*.1)
+			var y := U*(.192+.0485*j)
+			rod(p-y,p+y,.029 if j==10 else .013,PIPE,6)
+	for side: int in [-1,1]:
+		var centre := at+.621*U*side
+		rod(at-.316*F,centre+.368*F,.097,IRON,9)
+		var rim := centre+2.038*F
+		var corners := [1.25*R+.597*U,-1.25*R+.597*U,-1.25*R-.597*U,1.25*R-.597*U]
+		box(centre+.223*F,Vector3(.247,.849,.247),IRON,.047)
+		for j: int in 4:
+			var a: Vector3 = corners[j]
+			var b: Vector3 = corners[(j+1)%4]
+			var neck := centre+.32*F
+			var u := neck+a*Vector3(.095,.678,1)
+			var v := neck+b*Vector3(.095,.678,1)
+			var x := rim+a
+			var y := rim+b
+			var m := u.lerp(x,.279)
+			var n := v.lerp(y,.279)
+			face([u,v,n,m],PIPE,a+b)
+			rod(u,x,.024,PIPE,5)
+			rod(x,y,.025,IRON,6)
+			for k: int in 16:
+				rod(m.lerp(x,k/16.0),n.lerp(y,k/16.0),.017 if k%5==0 else .006,PIPE,5)
+			for k: int in range(1,15):
+				rod(m.lerp(n,k/15.0),x.lerp(y,k/15.0),.006,IRON,5)
 
 
 ## Sighting ports round the drum, covered objectives at the ends

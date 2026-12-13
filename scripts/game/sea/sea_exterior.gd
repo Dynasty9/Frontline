@@ -62,7 +62,7 @@ class Preview:
 		if dock:
 			for key: String in batch:
 				var weapon := not key.begins_with("@") and not key.ends_with("/projectile")
-				if weapon or key.ends_with("@scouts") or key.begins_with("@station/") or key.begins_with("@roof"):
+				if weapon or key.begins_with("@scouts") or key.begins_with("@station/") or key.begins_with("@roof"):
 					var part: SeaMesh = batch[key]
 					if not part.indices.is_empty():
 						part.prepare_pick()
@@ -132,17 +132,21 @@ static func light_site(site: Dictionary) -> Transform3D:
 	return Transform3D(basis,SeaLayout.vec(site.pos))
 
 
-func equip(model: SeaModel) -> void:
+func equip(model: SeaModel, moored: bool) -> void:
 	var spec := model.ship.spec
 	for key: String in parts:
 		if not key.begins_with("@"):
+			continue
+		# At action stations the launch rails are clear of aircraft.
+		# Folded reserves on their deck trolleys can remain in place.
+		if not moored and key.ends_with("@scouts"):
 			continue
 		var parent := model.detailed
 		if key in ["@hull","@tops"]:
 			parent = model.bare
 		elif key.begins_with("@roof"):
 			parent = model.mount_nodes[key.trim_prefix("@roof").get_slice("/",0).to_int()]
-		var material := SeaScout.finish(spec) if key.ends_with("@scouts") else model.material
+		var material := SeaScout.finish(spec) if key.contains("@scouts") else model.material
 		var instance := SeaMesh.mount(parent,parts[key],material)
 		if key.begins_with("@station/"):
 			var site: Array = plan.gear[key.get_slice("/",1).to_int()]

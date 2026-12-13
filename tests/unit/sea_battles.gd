@@ -207,6 +207,23 @@ func test_fire_control_follows_the_battery_and_aircraft_keep_their_paint() -> vo
 	model.free()
 
 
+func test_action_stations_clear_the_catapult_but_keep_the_folded_reserve() -> void:
+	var port := SeaModel.new(SeaPort.docked("roma"),true,"service")
+	var battle := SeaModel.new(SeaPort.docked("roma"),false,"service")
+	eq(port.art,battle.art,"Use the same hull and paint")
+	var launch := port.art.parts["@scouts"]
+	var reserve := port.art.parts["@scouts/parked"]
+	for view: SeaModel in [port,battle]:
+		var shown := []
+		for fitting: Node in view.detailed.get_children():
+			if fitting is MeshInstance3D:
+				shown.append(fitting.mesh)
+		check(shown.has(reserve),"Reserve stays on the trolley")
+		eq(shown.has(launch),view==port,"Clear the firing lane in battle")
+	port.free()
+	battle.free()
+
+
 func test_mounts_keep_individual_armor_and_pitch_limits() -> void:
 	var s := SeaSpec.of("richelieu")
 	eq(s.mounts[0].model, s.mounts[1].model)
@@ -504,13 +521,15 @@ func test_all_ships_build_their_own_exterior_and_fitted_weapons() -> void:
 			if SeaScout.NAMES.has(row[0]):
 				var aboard := false
 				for rail: Array in plan.gear:
-					if rail[0] not in ["catapult","fixedrail"]:
+					if rail[0] not in ["catapult","fixedrail","guide"]:
 						continue
 					var offset := Vector3(row[1]-rail[1],row[2]-rail[2],row[3]-rail[3])
-					offset = offset.rotated(Vector3.UP,-deg_to_rad(rail[7]))
-					if absf(offset.x)<.03 and absf(offset.z)<rail[6]*.5 and absf(offset.y-(rail[5]*.225+.75))<.02:
+					if rail.size()>7:
+						offset = offset.rotated(Vector3.UP,-deg_to_rad(rail[7]))
+					var lift: float = rail[5]*.5+.67 if rail[0]=="guide" else rail[5]*.225+.75
+					if absf(offset.x)<.03 and absf(offset.z)<rail[6]*.5 and absf(offset.y-lift)<.02:
 						aboard = true
-				check(aboard,id+" "+str(row[0])+" sits on its launch rail")
+				check(aboard,id+" "+str(row[0])+" sits on a launch or stowage rail")
 		var aa := SeaOrdnance.stations(s)
 		hulls[s.layout.drawing] = true
 		var number := 0

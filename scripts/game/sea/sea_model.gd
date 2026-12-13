@@ -53,7 +53,7 @@ func _init(s: SeaShip, moored := false, finish := SeaPaint.STANDARD) -> void:
 			cradle = SeaMesh.mount(pivot,art.parts[m.model+"/tubes"],material)
 			cradle.position = m.cradle()
 		barrels.append(cradle)
-	art.equip(self)
+	art.equip(self,moored)
 	repaint(finish)
 	recoil.resize(mount_nodes.size())
 	transform = ship.pose

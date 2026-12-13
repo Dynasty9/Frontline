@@ -17,7 +17,7 @@ const R := Vector3.RIGHT
 const U := Vector3.UP
 const F := Vector3.FORWARD
 const O := Vector3.ZERO
-const LARGE := ["dome","finder","director","hoiban","type21","catapult","fixedrail","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns","floatplane"]
+const LARGE := ["dome","finder","director","hoiban","type21","coffa","duplex","catapult","fixedrail","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns"]
 
 
 static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) -> void:
@@ -38,7 +38,7 @@ static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) 
 		if not source:
 			if scout:
 				source = SeaScout.new(part,dims,s.year)
-			elif part in ["hoiban","type21"]:
+			elif part in ["hoiban","type21","coffa","duplex"]:
 				source = SeaDirector.new(part,dims,s)
 			else:
 				source = SeaMesh.new()
@@ -56,7 +56,7 @@ static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) 
 			t.basis *= Basis(U,PI)
 		var key := "@equipment" if large else "@fittings"
 		if scout:
-			key = "@scouts"
+			key = "@scouts/parked" if part.ends_with("_fold") else "@scouts"
 		if row.size()>10:
 			key = "@roof%d/%s" % [row[10],key]
 		if not batch.has(key):
@@ -432,8 +432,6 @@ static func _hangar(g: SeaMesh, size: Vector3, peaked: bool) -> void:
 
 static func _appliance(g: SeaMesh, size: Vector3, part: String, navy: String) -> void:
 	match part:
-		"floatplane":
-			_floatplane(g,size)
 		"launch","cutter":
 			_boat(g,size,part=="launch",navy)
 		"davit","crane":
@@ -852,40 +850,6 @@ static func _crane(g: SeaMesh, size: Vector3, heavy: bool, navy: String) -> void
 			g.rod(wire,wire+side*.09*R,w*.077,STEEL,10,1,1,IRON)
 
 
-## Single-float scout carried aft on the Littorio class.
-static func _floatplane(g: SeaMesh, size: Vector3) -> void:
-	var x := R*size.x*.5
-	var y := U*size.y*.5
-	var z := F*size.z*.5
-	var stern := -.86*z+.23*y
-	var motor := .81*z+.33*y
-	var olive := Color("727d64")
-	var red := Color("972b21")
-	g.rod(motor,stern,.59,olive,18,.21)
-	g.rod(motor+.31*F,motor-.77*F,.61,IRON,18)
-	g.rod(motor,motor+.68*F,.23,BRASS,13,.46)
-	g.rod(motor+F*.52-U*.97,motor+F*.52+U*.97,.061,DARK,7)
-	g.rod(y*.48,y*.48+.48*z,.39,GLASS,12,.65)
-	g.box(stern,Vector3(size.x*.29,.09,1.1),olive,.26)
-	g.block(stern-.12*U,Vector3(.11,1.02,.92),olive,.049,.68)
-	var float_y := -y*.74
-	g.rod(float_y+z*.76,float_y-.58*z,.48,STEEL,12,.48,.74)
-	g.rod(float_y+z*.76,float_y+.96*z+.18*y,.48,STEEL,12,.041,.74)
-	for side: int in [-1,1]:
-		for k: float in [-.21,.43]:
-			g.rod(float_y+k*z,k*z+.35*side*R,.062,PIPE)
-		var reach := x*side
-		for tier: int in 2:
-			var p := z*(.25+.052*tier)+y*(.06+.85*tier)
-			g.box(p+reach*.497,Vector3(x.x,.095,1.31),olive,.36)
-			g.box(p+.052*U+reach*.7,Vector3(.28,.022,1.25),red,.01)
-		var at := reach*.65+.31*z
-		g.rod(at-.52*F,at+.84*y+.57*F,.055,PIPE)
-		g.rod(at+.5*F,at+.84*y-.41*F,.046,PIPE)
-		g.rod(at,at-.38*y,.034,PIPE)
-		g.rod(at-.47*y-.6*F,at-.47*y+.47*F,.2,STEEL,12,.53)
-
-
 ## Measure from the bearing on the deck. The powder catapult's longer
 ## arm points in the direction of launch. Fixed rails span a deck or roof.
 static func _track(g: SeaMesh, size: Vector3, navy: String, fixed: bool) -> void:
@@ -893,6 +857,8 @@ static func _track(g: SeaMesh, size: Vector3, navy: String, fixed: bool) -> void
 	var h := size.y*.225
 	var l := size.z*.5
 	var mid := F*(2.55 if not fixed and navy in ["US","JP"] else 0.0)
+	if not fixed and navy=="IT":
+		mid = F*9.61
 	var foot := -size.y*.49*U
 	var bays := roundi(l/1.22)*2
 	if fixed:

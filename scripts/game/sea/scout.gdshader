@@ -5,6 +5,7 @@ uniform sampler2D markings : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform int wing;
 uniform int side;
+uniform bool striped;
 varying vec3 skin;
 
 void vertex() {
@@ -20,14 +21,24 @@ void fragment() {
 	// Wrap the paint on the curved skin. Airframe UVs outside the
 	// insignia land on the transparent margin of the same cell.
 	bool fuselage = UV.y < -4.0;
+	bool wing_skin = UV.y > 4.0;
+	bool painted = wing_skin || fuselage;
 	int badge = fuselage ? side : wing;
-	vec2 q = vec2(UV.x, UV.y+(fuselage ? 8.0 : 0.0));
-	if (wing == 4 && COLOR.g < .35 && COLOR.b < .33 && UV.x!=0.0) {
+	vec2 q = vec2(UV.x, UV.y+(fuselage ? 8.0 : -8.0));
+	if (wing == 4 && COLOR.g < .35 && COLOR.b < .33 && painted) {
 		float edge = fract(q.x*1.15+0.64*abs(q.y-0.35))-0.5;
 		float blend = max(0.002, fwidth(edge));
 		c *= mix(1.0,.69,smoothstep(.17-blend,.17+blend,abs(edge)));
 	}
-	if (COLOR.a>0.94 && q.x>0.0 && q.x<1.0 && q.y>0.0 && q.y<1.0) {
+	if (wing==7 && painted) {
+		if (striped && wing_skin) {
+			float d = q.x*3.96-q.y*1.28;
+			c = mix(c,vec3(.67,.126,.11),seam(fract(d)-.5,.209,max(.001,fwidth(d))));
+		} else if (!striped && fuselage) {
+			c = mix(c,vec3(.871,.874,.84),seam(q.x-.438,.182,max(.001,fwidth(q.x))));
+		}
+	}
+	if (painted && COLOR.a>0.94 && q.x>0.0 && q.x<1.0 && q.y>0.0 && q.y<1.0) {
 		vec2 size = vec2(4.0,3.0);
 		vec2 tile = vec2(float(badge % 4),float(badge / 4));
 		vec4 pigment = textureGrad(markings,(q+tile)/size,dFdx(UV)/size,dFdy(UV)/size);
@@ -42,7 +53,7 @@ void fragment() {
 		float paint = seam(along-.12,.017,pixel)+seam(along-.31,.004,pixel)+seam(along-.57,.004,pixel);
 		c = mix(c,vec3(.85,.84,.77),0.84*paint);
 	}
-	if (COLOR.a>0.72 && (fuselage || pontoon || (UV.x!=0.0 && abs(q.x)<6.9))) {
+	if (painted || pontoon) {
 		vec2 p = pontoon ? vec2((UV.x-16.0)*10.0,UV.y) : q*vec2(2.1,1.05);
 		vec2 gap = vec2(fuselage ? .61 : .407,.52);
 		vec2 edge = (fract(p/gap+.5)-.5)*gap;
