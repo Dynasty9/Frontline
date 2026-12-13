@@ -582,6 +582,40 @@ func test_packaged_sections_match_the_replay_and_network_fingerprint() -> void:
 	eq(SeaLayout.key(), "fl1-" + (SeaLayout.ORIGINAL if book == SeaLayout.RELABELED else book))
 
 
+func test_blyskawica_bow_shades_continuously_across_split_plate_edges() -> void:
+	var s := SeaSpec.of("blyskawica")
+	var parts := {}
+	SeaFittings.skin(s,s.hull(),{"funnels":[]},parts)
+	var hull: SeaMesh = parts["@hull"]
+	for side: int in [-1,1]:
+		var a := Vector3(side*2.838,5.361,-51.343)
+		var cut := Vector3(side*2.838,5.351,-51.313)
+		var b := Vector3(side*2.828,4.448,-48.554)
+		var i := hull.vertices.find(a)
+		var j := hull.vertices.find(b)
+		check(i >= 0 and j >= 0 and hull.vertices.has(cut),"Split bow plate")
+		var expected := hull.normals[i].lerp(hull.normals[j],a.distance_to(cut)/a.distance_to(b))
+		for k: int in hull.vertices.size():
+			if hull.vertices[k] == cut:
+				check(hull.normals[k].angle_to(expected) < 0.001,"Bow flare on side %d" % side)
+
+
+func test_bismarck_belt_lip_stays_sharp_above_a_smooth_side() -> void:
+	var s := SeaSpec.of("bismarck")
+	var parts := {}
+	SeaFittings.skin(s,s.hull(),{"funnels":[]},parts)
+	var hull: SeaMesh = parts["@hull"]
+	var sides := {}
+	var lip := false
+	for i: int in hull.vertices.size():
+		if hull.vertices[i] == Vector3(-14.687,2.648,-48.597):
+			if hull.normals[i].y > 0.56:
+				lip = true
+			else:
+				sides[hull.normals[i]] = true
+	check(lip and sides.size()==1,"Only the ledge should break the reflection")
+
+
 func test_sister_ships_reuse_weapons_and_have_distinct_detailed_exteriors() -> void:
 	var b := SeaSpec.of("bismarck")
 	var t := SeaSpec.of("tirpitz")

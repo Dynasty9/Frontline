@@ -156,17 +156,40 @@ static func foundations(s: SeaSpec, shape: SeaArmor, parts: Dictionary) -> void:
 ## deck edge and chines sharp. Shot traces still use the flat plate normal.
 static func _fair(hull: SeaMesh, shape: SeaArmor) -> void:
 	var normals: Dictionary[Vector3,Vector3] = {}
-	for i: int in hull.vertices.size():
-		if hull.uv[i].x != 1:
+	var ends: Dictionary[Vector3,Array] = {}
+	for p: SeaArmor.Plate in shape.fixed:
+		# Raised belt edges and bulkheads must not tip the sides skyward.
+		if p.group != SeaArmor.HULL or p.tag.is_empty() or p.normal.y > 0.56:
 			continue
-		var v := hull.vertices[i]
-		var n := hull.normals[i]
-		var sum: Vector3 = normals.get(v,Vector3.ZERO)
-		normals[v] = sum + n
-		hull.uv[i].y = shape.sheer(v.z).y
+		for j: int in p.v.size():
+			var v := p.v[j]
+			var a := p.v[j-1]
+			var b := p.v[(j+1)%p.v.size()]
+			var sum: Vector3 = normals.get(v,Vector3.ZERO)
+			normals[v] = sum + p.normal*(a-v).angle_to(b-v)
+			var open: Array = ends.get_or_add(v,[])
+			for edge: Vector3 in [a,b]:
+				if edge in open:
+					open.erase(edge)
+				else:
+					open.append(edge)
+	# Station cuts can split one side of a shared edge. Match the normal
+	# interpolated on the unsplit side, allowing for millimetre rounding.
+	for v: Vector3 in ends:
+		var open: Array = ends[v]
+		if open.size() != 2:
+			continue
+		var a: Vector3 = open[0]
+		var b: Vector3 = open[1]
+		if v.distance_to(Geometry3D.get_closest_point_to_segment(v,a,b)) < 0.002:
+			normals[v] = normals[a].normalized().lerp(normals[b].normalized(),v.distance_to(a)/a.distance_to(b))
 	for i: int in hull.vertices.size():
 		if hull.uv[i].x == 1:
-			var n := normals[hull.vertices[i]].normalized()
+			var v := hull.vertices[i]
+			hull.uv[i].y = shape.sheer(v.z).y
+			if not normals.has(v):
+				continue
+			var n := normals[v].normalized()
 			if hull.normals[i].dot(n) > 0.86:
 				hull.normals[i] = n
 
