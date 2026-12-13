@@ -721,7 +721,8 @@ func _preview(id: String) -> void:
 	var coats := SeaPaint.choices(id)
 	for key: String in coats:
 		var coat: Dictionary = coats[key]
-		paint_picker.add_icon_item(SeaPaint.swatch(coat),str(coat.name))
+		var label := str(coat.name)+("   ·   Default" if key==SeaPaint.STANDARD else "")
+		paint_picker.add_icon_item(SeaPaint.swatch(coat),label)
 		paint_picker.set_item_metadata(paint_picker.item_count-1,key)
 	paint_picker.select(coats.keys().find(model.paint.key))
 	recent[id] = model

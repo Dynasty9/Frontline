@@ -253,6 +253,22 @@ func test_port_closeups_follow_the_selected_fit() -> void:
 	dd.free()
 
 
+func test_port_can_see_stowed_launchers_below_boat_decks() -> void:
+	for id: String in ["attilio_regolo","belfast","perth","kirov"]:
+		var model := SeaModel.new(SeaPort.docked(id),true)
+		var s := model.ship.spec
+		var sights := SeaOrbit.landmarks(model)
+		var orbit := SeaOrbit.new()
+		for i: int in range(s.torpedo_start,s.mounts.size()):
+			var mark: Array = sights["tube%d" % (i-s.torpedo_start+1)]
+			orbit.preset(mark[2],true)
+			var eye: Vector3 = mark[1]+orbit.direction()*mark[3]*s.length*1.3
+			for key: String in ["@tops","@equipment","@fittings"]:
+				var decks := model.art.parts[key].generate_triangle_mesh()
+				check(decks.intersect_segment(eye,mark[1]).is_empty(),id+" stowed bank hidden by "+key)
+		model.free()
+
+
 func test_recessed_tubes_open_only_the_fitted_ports() -> void:
 	for id: String in ["atago","takao","myoko","nachi","ashigara","haguro","maya"]:
 		var model := SeaModel.new(SeaPort.docked(id),true)

@@ -52,14 +52,11 @@ static func landmarks(model: SeaModel) -> Dictionary[String,Array]:
 		tube += 1
 		var box := model.art.parts[m.housing()].get_aabb()
 		var centre := model.mount_nodes[i].transform*box.get_center()
-		var view := tube_view(m,model.ship.train[i])
+		var view := tube_view(s,m,model.ship.train[i])
 		var width := 1.56*box.size.length()
 		if s.family in ["Takao","Myōkō"]:
-			# These banks sit a deck down. Look in through the side port.
-			var out := absf(sin(model.ship.train[i]))>.78
-			view = Vector2(signf(m.pos.x)*(1.82 if out else 1.56),.074 if out else .026)
 			centre.y = m.pos.y+m.fire[0].y
-			width = m.tube_length*1.176
+			width = m.tube_length*1.24
 		var caption := "Torpedoes   ·   Bank %d   /   %d × %d mm" % [tube,m.barrels,m.mm]
 		sights["tube%d" % tube] = [caption,centre,view,width/s.length]
 	var count := 0
@@ -133,12 +130,31 @@ static func landmarks(model: SeaModel) -> Dictionary[String,Array]:
 	return sights
 
 
-static func tube_view(m: SeaSpec.Mount, train: float) -> Vector2:
-	# Stowed, show the mechanism from above. Look under the cutaway
-	# muzzles when the bank points out to sea.
-	if absf(sin(train))>.78:
-		return Vector2(-signf(sin(train))*1.88,.138)
-	return Vector2(1.96 if m.pos.x>.4 else -1.96,.66)
+static func tube_view(s: SeaSpec, m: SeaSpec.Mount, train: float) -> Vector2:
+	var trained := absf(sin(train))>.78
+	var side := -signf(sin(train)) if trained else (1.0 if m.pos.x>.4 else -1.0)
+	# Look along the opening on the Japanese cruisers and under
+	# the boat deck above the two Italian double-tier banks.
+	if s.family in ["Takao","Myōkō"]:
+		if trained:
+			return Vector2(side*1.38,.08)
+		return Vector2(side*(1.91 if m.pos.z<0 else 1.26),.031)
+	if s.family=="Capitani Romani":
+		return Vector2(side*1.31,.08) if trained else Vector2(side*1.46,.10)
+	if trained:
+		if s.family in ["Kagerō","Yūgumo","Canadian Tribal"]:
+			return Vector2(side*1.38,.22 if s.family=="Canadian Tribal" else .138)
+		return Vector2(side*1.88,.138)
+	# Clear the cranes and floats above wing mounts. On a destroyer
+	# keep the controls in view between the funnels and gun platforms.
+	if absf(m.pos.x)>.4 or s.family=="J class":
+		return Vector2(side*1.94,.32)
+	if s.family=="Soldati" or (s.family in ["Kagerō","Yūgumo"] and m.pos.z<0):
+		return Vector2(-1.46,.217)
+	match s.family:
+		"Canadian Tribal","Le Fantasque": return Vector2(-1.91,.49)
+		"Type 1936A": return Vector2(-1.46,.43)
+	return Vector2(-1.41,.62)
 
 
 func preset(view: Vector2, immediate := false) -> void:
