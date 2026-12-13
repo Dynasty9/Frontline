@@ -3,7 +3,7 @@ extends SeaMesh
 ## Search aerials turn about the drive shaft independently of gun directors.
 ## The plan gives the width, shaft-to-centre height and reflector height.
 const RPM := {"sk":4.0,"sk-2":4.0,"sc-1":4.0,"sc-2":4.0,"sp":4.0,"sr":4.0,"sg":8.0,
-	"279":3.0,"279m":3.0,"281":4.0,"281b":4.0,"291":4.0}
+	"sa-2":4.0,"279":3.0,"279m":3.0,"281":4.0,"281b":4.0,"291":4.0}
 const F := Vector3.FORWARD
 const U := Vector3.UP
 const R := Vector3.RIGHT
@@ -75,14 +75,17 @@ func _screen(at: Vector3, w: float, h: float, kind: String) -> void:
 	for j: int in stacks*6+1:
 		var p := face_at+(float(j)/(stacks*3)-1.0)*top
 		rod(p-edge,p+edge,.034 if j%6==0 else .008,PIPE,6)
-	var rows := stacks if kind in ["sk","sc-1"] else 1
-	for i: int in 6:
-		var centre := face_at+edge*((i-2.5)/3)
+	var compact := kind in ["sc-1","sa-2"]
+	var rows := stacks if kind=="sk" or compact else 1
+	var columns := 3 if compact else 6
+	for i: int in columns:
+		var centre := face_at+edge*((2*i+1.0)/columns-1)
 		for j: int in rows:
 			var foot := centre+top*((2*j+1.0)/rows-1)
 			var tip := foot+F*.376
 			rod(foot,tip,.023,PIPE,7)
-			rod(tip-edge*.136,tip+edge*.136,.018,STEEL,6)
+			var length_m := edge*(.816/columns)
+			rod(tip-length_m,tip+length_m,.018,STEEL,6)
 		for side: int in [-1,1]:
 			var q := centre+.164*edge+(.59*side)*top
 			rod(q,q+.249*F,.017,IRON,6)

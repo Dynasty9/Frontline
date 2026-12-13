@@ -139,6 +139,9 @@ void fragment() {
 			kind = lino>0.5 ? 9 : 10;
 			c = mix(vec3(0.42,0.44,0.45),vec3(0.55,0.32,0.22),lino);
 		}
+	} else if (kind>=16) {
+		// Local stencil coordinates on range dials.
+		c = mix(c,vec3(0.94),texture(stencil,vec2(UV.x/16.0-1.0,UV.y)).a);
 	} else if (kind==0 || kind==3 || kind==4) {
 		// Retain the workshop's darker shades, brass, canvas and glass.
 		float value = dot(c,vec3(0.30,0.59,0.11));

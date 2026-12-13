@@ -121,6 +121,10 @@ static func skin(s: SeaSpec, shape: SeaArmor, plan: Dictionary, parts: Dictionar
 			if site.n>1:
 				_well(roof,roof,p,radius,true)
 			continue
+		# This pair stands on the platform above the after director.
+		# A pedestal to the armored deck would pierce the revolving hood.
+		if s.id=="richelieu" and site.mm==20 and absf(p.z-41.82)<.1:
+			continue
 		var lift := p.y - _floor(shape,p)
 		if lift > 0.25:
 			var foot := p - Vector3.UP*minf(lift+0.15,2.48)
@@ -659,7 +663,8 @@ static func _rig(body: SeaMesh, rails: SeaMesh, s: SeaSpec, plan: Dictionary, st
 		var training := rotating and mast==high
 		if point.y < .54*mast.y or absf(point.z-mast.z)>9.0 or absf(point.x)<1.25:
 			continue
-		if training and point.z < mast.z-1.0:
+		var tower_brace := s.navy=="FR" and s.role!=SeaRegister.DD and absf(point.x)<4.22
+		if training and (point.z < mast.z-1.0 or tower_brace):
 			continue
 		var anchor_point := Vector3(point.x*.57,point.y*.59,mast.z)
 		for row: Array in plan.decks:
@@ -671,6 +676,11 @@ static func _rig(body: SeaMesh, rails: SeaMesh, s: SeaSpec, plan: Dictionary, st
 				if absf(float(row[i])-point.x*.58)<1.71 and absf(float(row[i+1])-mast.z)<2.9:
 					anchor_point = Vector3(row[i],float(row[0])+.82,row[i+1])
 		var interval := Vector3.BACK*.23
+		# Tie off outboard of the revolving gunsights.
+		if training and s.family=="Le Fantasque":
+			anchor_point = Vector3(4.25*signf(point.x),10.04,-23.62)
+		if s.id=="richelieu" and mast==stern:
+			anchor_point = Vector3(4.96*signf(point.x),26.75,29.59)
 		if s.family=="Yamato" and mast==stern:
 			# Tie off on the lower yard above the aft rangefinder.
 			if point.y<30:

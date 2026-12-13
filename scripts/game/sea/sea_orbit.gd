@@ -77,6 +77,18 @@ static func landmarks(model: SeaModel) -> Dictionary[String,Array]:
 				yaw = -1.85
 			elif equipment in ["spotting_top","dct284"]:
 				width = 12.36
+			elif equipment=="opl_152":
+				site = "152 mm"
+			elif equipment=="opl_top" and s.family in ["Dunkerque","Richelieu"]:
+				pos.y += 2.177
+			elif equipment=="opl_top" and s.id=="algerie":
+				# Keep the range dial below the director in the frame.
+				pos.y -= 1.38
+				yaw = -2.962
+				width = 19.43
+			elif equipment=="opl" and s.family=="Dunkerque":
+				pos.y += .855
+				width = 16.73
 			sights[site] = ["Fire control   ·   "+site,pos,Vector2(yaw,.27),width/s.length]
 		elif equipment in ["hacs","hacs285"] and not sights.has("hacs"):
 			var pos := Vector3(row[1],row[2]+row[5],row[3])

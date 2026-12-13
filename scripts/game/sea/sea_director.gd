@@ -5,7 +5,7 @@ extends SeaMesh
 const TYPES := ["seetakt","seetakt_top","seetakt_dd","type98_top","type98","pagoda_top",
 	"director_top","type94","stereo","dd_optics","annular_top","telemetro","telemetro_top","collar",
 	"mk38_top","mk38","mk34","mk37","mk35","open_rf",
-	"dct","dct284","spotting_top","dct_dd","mk3w"]
+	"dct","dct284","spotting_top","dct_dd","mk3w","opl_top","opl","opl_152"]
 const U := Vector3.UP
 const F := Vector3.FORWARD
 const R := Vector3.RIGHT
@@ -19,6 +19,9 @@ func _init(kind: String, size: Vector3, s: SeaSpec) -> void:
 	var top := kind=="seetakt_top"
 	var axis := size.y*U
 	var radius := size.z*.5
+	if kind in ["opl_top","opl","opl_152","opl_aa"]:
+		_opl(axis,radius,size.x*.5,kind,s)
+		return
 	if kind in ["dct","dct284","spotting_top","dct_dd"]:
 		_dct(axis,radius,size.x*.5,kind)
 		return
@@ -136,6 +139,12 @@ func _init(kind: String, size: Vector3, s: SeaSpec) -> void:
 ## director follows the nearest five-inch mount on its own side.
 static func gun(s: SeaSpec, row: Array) -> int:
 	var i := 0 if row[7]==0 else s.main_count-1
+	if row[7]==180 and s.family in ["Dunkerque","Richelieu"]:
+		# Both main turrets face forward. The after tower trains with
+		# the centreline battery immediately abaft it.
+		for j: int in range(s.main_count,s.torpedo_start):
+			if absf(s.mounts[j].pos.x)<.15 and s.mounts[j].pos.z>0:
+				return j
 	if row[0]=="mk37" and absf(row[1])>1.0:
 		var station := Vector3(row[1],row[2],row[3])
 		var near := INF
@@ -398,19 +407,130 @@ func _high_angle(axis: Vector3, r: float, reach: float, radar: bool) -> void:
 		hoop(p-.217*U-.114*F,.107*U,.107*F,.018,IRON,11)
 	ladder(deck-(r+.053)*F,rim-(r+.053)*F,.176*R)
 	if radar:
-		# The Type 285 carries six parallel Yagis on a common elevating frame.
-		var at := axis+U*1.08
-		for k: int in [-1,1]:
-			var foot := axis+k*(r+.06)*R
-			rod(foot,at+R*k,.045,PIPE,7)
-			rod(foot+F*.284,at+R*k,.039,IRON,7)
-		rod(at-R*1.16,at+R*1.16,.071,STEEL,9)
-		for i: int in 6:
-			var p := at+R*((i-2.5)*.451)-F*.532
-			rod(p,p+F*1.22,.032,PIPE,6)
-			for j: int in 11:
-				var feed := p+F*(j*.119)
-				rod(feed-.136*R,feed+.136*R,.009,IRON,5)
+		_yagis(axis+U*1.08,axis,r+.06)
+
+
+## Six Type 285 Yagis on a common elevating frame.
+func _yagis(at: Vector3, root: Vector3, spacing: float) -> void:
+	for k: int in [-1,1]:
+		var foot := root+k*spacing*R
+		rod(foot,at+R*k,.045,PIPE,7)
+		rod(foot+F*.284,at+R*k,.039,IRON,7)
+	rod(at-R*1.16,at+R*1.16,.071,STEEL,9)
+	for i: int in 6:
+		var p := at+R*((i-2.5)*.451)-F*.532
+		rod(p,p+F*1.22,.032,PIPE,6)
+		for j: int in 11:
+			var feed := p+F*(j*.119)
+			rod(feed-.136*R,feed+.136*R,.009,IRON,5)
+
+
+## French stacked directors. The after pair on Dunkerque trains
+## around the fixed mainmast. Richelieu lost the third tier in 1943.
+func _opl(axis: Vector3, r: float, reach: float, kind: String, s: SeaSpec) -> void:
+	var top := kind=="opl_top"
+	if s.family=="Dunkerque":
+		if top:
+			_opl_tier(axis,r,reach,1.476,2)
+			_opl_tier(4.316*U,2.193,3.0,1.19,2)
+			_opl_tier(6.797*U,1.631,2.5,1.229,1)
+			_lookout_rail(8.018,1.24)
+		else:
+			_opl_tier(axis,r,reach,1.516,2,true)
+			_opl_tier(4.472*U,2.294,3.0,1.227,2,true)
+		return
+	if s.id=="richelieu":
+		if top:
+			_opl_tier(axis,r,reach,1.424,3)
+			var arm := axis-.104*U+F*(r+.394)
+			_reflector(arm,3.2,.262,24)
+			for k: int in [-1,1]:
+				var end := arm+2.572*k*R
+				rod(axis+r*k*R,end,.081,STEEL,8)
+				rod(axis-U+F*(r-.283),end,.063,PIPE,7)
+			_opl_tier(4.743*U,2.54,4.0,1.651,1)
+			_yagis(5.726*U+F*3.087,4.517*U+1.974*F,1.0)
+			_lookout_rail(6.389,1.819)
+		elif kind=="opl_152":
+			_opl_tier(axis,r,reach,1.515,1)
+			_yagis(axis+1.091*U+F*(r+.55),axis+(r-.58)*F,.758)
+		else:
+			_opl_tier(axis,r,reach,1.273,2)
+		return
+	var half := minf(axis.y-.08,1.265 if top else .953)
+	_opl_tier(axis,r,reach,half,1)
+	if s.id=="algerie" and top:
+		_telescopes(axis+1.247*F+.468*U,r*.618,1.5,.141)
+		var crown := axis+(half-.017)*U
+		post(crown,.617,r*.759,STEEL,24)
+		hoop(crown+.662*U,r*.794*R,r*.794*F,.056,PIPE,24)
+		_observer(crown+.589*U,r*.802)
+
+
+func _opl_tier(axis: Vector3, r: float, reach: float, h: float, eyes: int, hollow := false) -> void:
+	var low := axis-h*U
+	var high := axis+h*U
+	if not hollow and low.y<1.7:
+		post(-.034*U,low.y+.082,.714*r,STEEL,24)
+	_drum(low,high,r,1.885 if hollow else 0.0)
+	var count := 4 if eyes==3 else 3
+	for j: int in count:
+		var ray := F.rotated(U,(j-(count-1)*.5)*.245)
+		var p := axis+h*.468*U+ray*1.006*r
+		var edge := ray.cross(U)*r*.09
+		var up := U*h*.178
+		face([p-up-edge,p+up-edge,p+up+edge,p-up+edge],SeaColors.GLASS,ray,8)
+		rod(p-up-edge,p-up+edge,.027,IRON,7)
+		for side: int in [-1,1]:
+			rod(p-up+side*edge,p+up+side*edge,.032,PIPE,7)
+		var lid := p+.891*up
+		var tip := lid+.217*ray-.048*U
+		face([lid-edge,tip-edge,tip+edge,lid+edge],STEEL,U)
+		rod(tip-edge,tip+edge,.024,PIPE,6)
+	for k: int in [-1,1]:
+		var arm := R*k
+		var start := axis+arm*r
+		var end := axis+arm*reach
+		var t := clampf(.083*r,.128,.228)
+		box(start,Vector3(.454,1.41*h,h*.886),PIPE,.071)
+		var collar := start+arm*.194
+		for s: int in [-1,1]:
+			var seam := collar+.031*arm+.354*h*F*s
+			for j: int in 5:
+				var bolt := seam+h*(j-2)*.284*U
+				rod(bolt,bolt+.047*arm,.032,IRON,6)
+		rod(collar,collar+.21*arm,t*1.73,STEEL,18,.935,eyes*.817)
+		rod(collar,end,t*1.12,STEEL,18,.984,eyes*.788+.273)
+		for u: float in [.311,.714]:
+			var band := collar.lerp(end,u)
+			rod(band,band+.041*arm,t*1.251,PIPE,16,1,eyes*.788+.273)
+		box(end,Vector3(t*2.14,t*(1.68*eyes+.319),t*2.642),STEEL,.089)
+		for j: int in eyes:
+			_lens(end+F*t*1.273+U*((j-(eyes-1)*.5)*t*1.61),F,t*.691)
+		var back := (-F).rotated(U,k*.47)
+		var hatch := axis+r*back
+		rod(hatch-.057*back,hatch+.063*back,.289,PIPE,20,1,2.28)
+		rod(hatch+.063*back,hatch+.139*back,.271,STEEL,20,1,2.24)
+		for j: int in [-1,1]:
+			var dog := hatch+.139*back+U*.321*j
+			rod(dog,dog+.059*back,.056,IRON,8)
+			rod(dog+.04*back,dog+.048*back+.115*arm,.022,PIPE,7)
+	ladder(low-(r+.097)*F,high-(r+.097)*F,.176*R)
+	if r>2.15:
+		for i: int in range(8):
+			var p := -F.rotated(U,(i-4)*.273)
+			var q := p.rotated(U,.273)
+			var rim := low+.112*U
+			face([rim+p*r,rim+q*r,rim+q*(r+.418),rim+p*(r+.418)],PIPE,U)
+			rail(rim+p*(r+.401),rim+q*(r+.401),.838)
+
+
+func _lookout_rail(y: float, r: float) -> void:
+	for j: int in 14:
+		var p := y*U+(r*F).rotated(U,j*TAU/14)
+		post(p,.764,.029,STEEL,7)
+	hoop((y+.752)*U,r*F,r*R,.024,PIPE,28)
+	hoop((y+.344)*U,r*F,r*R,.013,IRON,28)
 
 
 func _open_rf(axis: Vector3, reach: float) -> void:
@@ -431,24 +551,27 @@ func _open_rf(axis: Vector3, reach: float) -> void:
 		hoop(axis+.407*arm-.314*U,.169*U,.169*F,.02,IRON,14)
 
 
-## The two annular hoods train below the fixed upper lookout.
-func _telemetro(axis: Vector3, r: float, reach: float, h: float, duplex: bool, hollow := false) -> void:
-	var low := axis-h*U
-	if hollow:
-		var high := axis+h*U
+func _drum(low: Vector3, high: Vector3, r: float, shaft: float) -> void:
+	if shaft>0:
+		var inside := shaft/r
 		for j: int in 32:
 			var a := r*F.rotated(U,TAU*j/32)
 			var b := a.rotated(U,TAU/32)
 			face([low+a,low+b,high+b,high+a],STEEL,a,3)
-			face([low+a,low+b,low+.59*b,low+.59*a],DARK,-U)
-			face([high+a,high+b,high+.59*b,high+.59*a],PIPE,U)
+			face([low+a,low+b,low+inside*b,low+inside*a],DARK,-U)
+			face([high+a,high+b,high+inside*b,high+inside*a],PIPE,U)
 			rod(low+a,low+b,.058,DARK,7)
 			rod(high+a,high+b,.037,PIPE,7)
 	else:
 		post(low-.072*U,.154,.894*r,DARK,28)
 		post(low+.068*U,.097,.912*r,PIPE,32,1.098)
-		rod(low+.147*U,axis+(h-.107)*U,r,STEEL,32,.996,1,Color.TRANSPARENT,3)
-		post(axis+(h-.115)*U,.113,r*1.016,PIPE,32,.971)
+		rod(low+.147*U,high-.107*U,r,STEEL,32,.996,1,Color.TRANSPARENT,3)
+		post(high-.115*U,.113,r*1.016,PIPE,32,.971)
+
+
+## The two annular hoods train below the fixed upper lookout.
+func _telemetro(axis: Vector3, r: float, reach: float, h: float, duplex: bool, hollow := false) -> void:
+	_drum(axis-h*U,axis+h*U,r,r*.59 if hollow else 0.0)
 	for j: int in range(-2,3):
 		var ray := F.rotated(U,j*.433)
 		var p := axis+.373*h*U+ray*.984*r

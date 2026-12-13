@@ -17,7 +17,7 @@ const R := Vector3.RIGHT
 const U := Vector3.UP
 const F := Vector3.FORWARD
 const O := Vector3.ZERO
-const LARGE := ["dome","finder","director","hoiban","type21","coffa","duplex","hacs","hacs285","lantern","catapult","fixedrail","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns"]
+const LARGE := ["dome","finder","director","hoiban","type21","coffa","duplex","hacs","hacs285","opl_aa","lantern","dial","catapult","fixedrail","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns"]
 
 
 static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) -> void:
@@ -42,7 +42,7 @@ static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) 
 		if not source:
 			if scout:
 				source = SeaScout.new(part,dims,s.year)
-			elif part in ["hoiban","type21","coffa","duplex","hacs","hacs285"]:
+			elif part in ["hoiban","type21","coffa","duplex","hacs","hacs285","opl_aa"]:
 				source = SeaDirector.new(part,dims,s)
 			else:
 				source = SeaMesh.new()
@@ -459,6 +459,8 @@ static func _appliance(g: SeaMesh, size: Vector3, part: String, navy: String) ->
 			_optics(g,size,part,navy)
 		"lamp":
 			_searchlight(g,size)
+		"dial":
+			_dial(g,size.x*.5)
 		"lantern":
 			# The surface-search aerial turned behind a faceted Perspex cover.
 			var r := .5*size.x
@@ -485,6 +487,31 @@ static func _appliance(g: SeaMesh, size: Vector3, part: String, navy: String) ->
 				var v := U.rotated(F,j*TAU/blades)*w
 				var across := F.cross(v)+F*.44*w
 				g.face([v*.12,v*.62+across*.3,v*.91+across*.27,v,v*.94-across*.13,v*.5-across*.22],BRASS,F)
+
+
+## Algérie's bridge dial. A ship looking back from the bow sees +X to the left.
+static func _dial(g: SeaMesh, r: float) -> void:
+	g.rod(-F*.179,F*.082,r,IRON,48,1,1,HOLE)
+	g.hoop(F*.094,R*r,U*r,.031,PIPE,48)
+	for i: int in 12:
+		var spoke := U.rotated(-F,i*TAU/12)
+		var p := spoke*.745*r+.094*F
+		var number := str(12 if i==0 else i)
+		for j: int in number.length():
+			var at := p+(.5*(number.length()-1)-j)*.16*r*R
+			var w := -.08*r*R
+			var h := .119*r*U
+			var u := 16+number[j].to_int()
+			g.face([at-w+h,at+w+h,at+w-h,at-w-h],HOLE,F)
+			g.uv[-4] = Vector2(u,0)
+			g.uv[-3] = Vector2(u+1,0)
+			g.uv[-2] = Vector2(u+1,1)
+			g.uv[-1] = Vector2(u,1)
+	var hand := F*.153
+	g.rod(.061*F,hand+.065*F,.099*r,PIPE,14,1,1,CREAM)
+	g.rod(hand-.202*r*U,hand+.736*r*U,.04*r,CREAM,7)
+	g.rod(hand+.693*r*U,hand+.937*r*U,.074*r,CREAM,8,.091)
+	g.rod(hand-.217*r*U,hand-.134*r*U,.061*r,CREAM,10)
 
 
 static func _optics(g: SeaMesh, size: Vector3, kind: String, navy: String) -> void:
