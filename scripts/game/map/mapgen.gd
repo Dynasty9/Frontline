@@ -2660,13 +2660,14 @@ func _forest_blocks(tg: TownGen, area: float) -> void:
 
 
 ## What kind of tree a wood plants in this country: as everywhere (a third of
-## them pines, by each tree's id), but in the pine forest most are pines.
+## them pines, by each tree's id), but in the pine forest nearly all are tall
+## forest spruces, whose crowns close overhead, with the odd birch or oak.
 ## (Elsewhere it draws nothing, so the valley's woods come out as they
 ## always have.)
 func _tree_kind() -> Dictionary:
 	if biome != Biomes.FOREST:
 		return {}
-	return {"variant": 2 if rng.randf() < Biomes.FOREST_PINES else 0}
+	return {"variant": 3 if rng.randf() < Biomes.FOREST_PINES else 0}
 
 
 func _contour(p: Vector3) -> Vector3:

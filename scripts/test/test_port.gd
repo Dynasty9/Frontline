@@ -378,7 +378,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 			for st in w.structures:
 				if st.skind == StructureKind.TREE:
 					trees += 1
-					if (int(st.variant) & 15) == 2:
+					if (int(st.variant) & 15) in [2, 3]:
 						pines += 1
 			return {"biome": Biomes.of(w.settings), "bog": bog, "mud": mud, "trees": trees, "pines": pines, "peak": snappedf(tm.landform.peak, 0.1),
 				"ponds": w.water.ponds.size(), "rivers": w.water.rivers.size(), "bogs": w.water.bogs.size(), "lowland": Atmosphere.is_lowland(w.settings)}

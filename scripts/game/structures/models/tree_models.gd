@@ -7,7 +7,7 @@ class_name TreeModels
 
 ## the tree that falls when it is felled is the one that stood: broadleaf
 ## (a third are conifers); variant 1 is an orchard tree, 2 an alpine conifer,
-## 4 a street tree (always a broadleaf: a town plants limes and planes). With 16 set the
+## 3 a tall forest spruce (the pine forest's), 4 a street tree (always a broadleaf: a town plants limes and planes). With 16 set the
 ## fire has been through it: the same tree as a bare black snag. Every part
 ## of it is merged, so the parts go straight into the merged meshes (a
 ## battlefield has over a thousand trees, of twenty-odd parts each); `root`
@@ -23,7 +23,7 @@ class_name TreeModels
 static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var snag := (v & 16) != 0
 	var kind := v & 15
-	var conifer := kind == 2 or (kind == 0 and (id * 2654435761) % 100 < 34)
+	var conifer := kind == 2 or kind == 3 or (kind == 0 and (id * 2654435761) % 100 < 34)
 	var shape := posmod(hash(id * 92821 + 5), TREE_SHAPES)
 	var template := _tree_shape(kind, conifer, snag, shape)
 	# its own turn about the trunk, up to a sixth bigger or smaller, and its
@@ -93,7 +93,9 @@ static func _tree_shape(kind: int, conifer: bool, snag: bool, shape: int) -> Nod
 		var rng := RandomNumberGenerator.new()
 		rng.seed = (shape + 1) * 7919 + kind + (100 if conifer else 0)
 		var bake := Mats.Bake.new()
-		if conifer:
+		if kind == 3:
+			_forest_spruce(bake, rng)
+		elif conifer:
 			_conifer(bake, rng)
 		else:
 			_broadleaf(bake, rng, kind == 1)
@@ -105,7 +107,7 @@ static func _tree_shape(kind: int, conifer: bool, snag: bool, shape: int) -> Nod
 
 ## The kinds of living tree a map plants (tree_model: a kind, and whether it
 ## came out a conifer), each in TREE_SHAPES shapes.
-const TREE_KINDS: Array[Array] = [[0, false], [0, true], [1, false], [2, true]]
+const TREE_KINDS: Array[Array] = [[0, false], [0, true], [1, false], [2, true], [3, true]]
 static var _trees_warmed := 0
 
 
@@ -307,6 +309,56 @@ static func _conifer(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
 	_bark_part(bake, _scan_lod(path + "trunk.res", 0), pose, C_CHAR if _snag else Color(0.32, 0.26, 0.19))
 	if not _snag:
 		bake.part(_scan(path + "leaves.res"), Mats.leaf_cards(true), pose, Res.vary(Color(0.13, 0.21, 0.14), 0.08, rng))
+
+
+## A forest spruce: grown tall and straight among its neighbours, its lower
+## trunk bare where the shade killed the boughs, then a full, dense cone of
+## drooping sprays to a narrow spire. Its crown is broad enough that a stand
+## of them closes overhead (a dark roof of needles from above, a wall of
+## trunks and low boughs from inside), as the scanned fir's open crown never
+## does. Built of whorls of fir-card sprays, about as many cards as the scan.
+static func _forest_spruce(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
+	var height := rng.randf_range(16.0, 23.0)
+	var base := height * rng.randf_range(0.22, 0.34)  # the lowest live boughs
+	var reach := rng.randf_range(3.3, 4.2)  # the crown's widest
+	var bark := C_CHAR if _snag else Res.vary(Color(0.27, 0.2, 0.15), 0.06, rng)
+	var lean := Vector3(rng.randf_range(-0.012, 0.012), 1.0, rng.randf_range(-0.012, 0.012)).normalized()
+	_bark(bake, Vector3.ZERO, lean * height * 0.55, 0.24, 0.15, bark)
+	_bark(bake, lean * height * 0.55, lean * height, 0.15, 0.03, bark)
+	_bark_part(bake, Res.cyl(0.24, 0.36, 0.5, 8), Mats.place(Vector3(0, 0.25, 0)), bark)
+	# the dead stubs of the shaded-out lower boughs
+	for i in rng.randi_range(4, 7):
+		var stub_y := rng.randf_range(2.5, base)
+		var a := rng.randf() * TAU
+		var at := lean * stub_y
+		_bark(bake, at, at + Vector3(cos(a), -0.25, sin(a)) * rng.randf_range(0.5, 1.2), 0.035, 0.01, bark)
+	if _snag:
+		return
+	var needle := Res.vary(Color(0.055, 0.1, 0.075), 0.04, rng)
+	var sprays := Res.foliage_cards(true)
+	var cards := Mats.leaf_cards(true)
+	var y := base
+	var spin := rng.randf() * TAU
+	while y < height - 0.6:
+		var t := (y - base) / (height - base)
+		# a spruce's cone: widest a little above the lowest boughs
+		var r := reach * minf(1.0, 0.75 + t * 2.5) * pow(1.0 - t, 0.95)
+		var n := clampi(int(round(3.0 + 6.0 * r / reach)), 3, 9)
+		spin += 2.399963
+		var at := lean * y
+		for i in n:
+			var a := spin + TAU * i / n + rng.randf_range(-0.25, 0.25)
+			var out := Vector3(cos(a), 0, sin(a))
+			var s := maxf(0.55, r * rng.randf_range(0.5, 0.62))
+			var p := at + out * maxf(0.2, r - s * 0.75) + Vector3(0, -0.12 * r + rng.randf_range(-0.35, 0.35), 0)
+			var shade := needle.darkened(0.25 * (1.0 - t)) if t < 0.5 else needle.lightened(0.06 * t)
+			bake.part(sprays, cards, Transform3D(Basis(Vector3.UP, -a).scaled(Vector3(s, s * 0.72, s)), p), Res.vary(shade, 0.025, rng))
+			# a second, inner spray filling the crown towards the trunk
+			if r > 1.4 and i % 2 == 0:
+				bake.part(sprays, cards, Transform3D(Basis(Vector3.UP, -a + 1.1).scaled(Vector3(s * 0.75, s * 0.65, s * 0.75)), at + out * r * 0.35 + Vector3(0, 0.4, 0)), Res.vary(needle.darkened(0.3), 0.02, rng))
+		y += rng.randf_range(0.75, 1.0) * lerpf(1.0, 0.7, t)
+	# the spire
+	bake.part(sprays, cards, Transform3D(Basis.from_scale(Vector3(0.45, 1.1, 0.45)), lean * (height - 0.7)), needle.lightened(0.05))
 
 
 static func _bark(bake: Mats.Bake, a: Vector3, b: Vector3, r0: float, r1: float, col: Color) -> void:
