@@ -508,7 +508,12 @@ void fragment() {
 		rock_damp = smoothstep(0.12, 0.7, flow) * 0.7;
 		rock_damp *= mix(0.42, 1.0, shelter) * smoothstep(0.35, 1.0, slope);
 		rock_damp *= 1.0 - smoothstep(snow_line * 0.75, snow_line * 1.1, geology);
+		rock_damp *= 1.0 - land_dry;
 		rock *= mix(vec3(1.0), vec3(0.27, 0.34, 0.38), rock_damp);
+		// (a desert's rock is sun-baked sandstone and desert-varnished, warm
+		// against its sand, never the valley's cold wet granite)
+		float rock_l = dot(rock, vec3(0.2126, 0.7152, 0.0722));
+		rock = mix(rock, vec3(rock_l) * vec3(1.62, 1.12, 0.7) * mix(1.15, 0.8, weathered), land_sand * 0.85);
 		float rock_height = mix(rock_sample.a, scree_sample.a, scree * 0.7);
 		float grass_detail = dot(moss_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
 		float alpine_dry = smoothstep(0.25, 0.85, 1.0 - alpine_soil + (patch - 0.5) * 0.12);
@@ -567,8 +572,10 @@ void fragment() {
 			float fringe = smoothstep(0.0, 0.5, bog_m + (d2 - 0.5) * 0.3 + (d3 - 0.5) * 0.15);
 			vec3 peat = vec3(0.03, 0.025, 0.017) * (0.8 + 0.4 * d3);
 			float litter = smoothstep(0.35, 0.7, d1 * 0.5 + d2 * 0.3 + texture(detail_tex, p / 3.3 + 0.19).r * 0.2);
-			vec3 sedge = mix(vec3(0.07, 0.08, 0.03), vec3(0.21, 0.155, 0.07), litter) * (0.75 + 0.5 * d3);
-			vec3 fen = mix(peat, sedge, 0.55 + 0.35 * smoothstep(0.4, 0.9, d2));
+			// (from afar a reed bed is a sea of last year's tawny stems over
+			// olive sedge, the peat showing only where it's trodden or wet)
+			vec3 sedge = mix(vec3(0.11, 0.11, 0.045), vec3(0.34, 0.25, 0.11), litter) * (0.8 + 0.4 * d3);
+			vec3 fen = mix(peat, sedge, 0.72 + 0.26 * smoothstep(0.35, 0.85, d2));
 			moss = mix(moss, fen, fringe * turf * 0.92);
 			float pool_n = texture(detail_tex, p / 23.0 + 0.31).r * 0.65 + texture(detail_tex, p / 6.7 + 0.77).r * 0.35;
 			float pool = smoothstep(BOG_POOL, BOG_POOL + 0.035, pool_n) * smoothstep(0.45, 0.6, bog_m) * (1.0 - smoothstep(0.04, 0.12, slope));
@@ -639,6 +646,9 @@ void fragment() {
 		float sky = baked.r;
 		float cover = smoothstep(0.18, 1.05, slope + elevation * 0.32 + (0.5 - alpine_soil) * 0.32
 			+ (patch - 0.5) * 0.24 + (rock_height - 0.5) * 0.35);
+		// (the desert's gentle swells are sand over the rock, not bare pavement:
+		// flat outcrops there read as dark stains in the dunes)
+		cover -= land_sand * 0.18 * (1.0 - smoothstep(0.25, 0.7, slope));
 		cover = max(cover, talus * 0.95);
 		float exposed = height_blend(moss_sample.a, rock_height, cover);
 		// Turf thins into rock over a few metres rather than stopping at a line.

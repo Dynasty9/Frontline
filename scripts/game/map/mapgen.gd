@@ -436,10 +436,10 @@ func _fen(tg: TownGen) -> void:
 		return
 	var area := (half / 512.0) * (half / 512.0)
 	var meres := 0
-	for attempt in roundi(80 * area):
-		if meres >= roundi(10 * area):
+	for attempt in roundi(120 * area):
+		if meres >= roundi(16 * area):
 			break
-		var r := rng.randf_range(12.0, 30.0)
+		var r := rng.randf_range(14.0, 38.0)
 		var c := Vector3(rng.randf_range(-half + 70.0, half - 70.0), 0, rng.randf_range(-half + 110.0, half - 110.0))
 		if not _wet_ok(tg, c, r + 20.0, r + 26.0):
 			continue
@@ -449,11 +449,11 @@ func _fen(tg: TownGen) -> void:
 		meres += 1
 	var lie := rng.randf() * PI  # (the way the fen drains: its bogs run mostly one way)
 	var bogs := 0
-	for attempt in roundi(220 * area):
-		if bogs >= roundi(32 * area):
+	for attempt in roundi(300 * area):
+		if bogs >= roundi(46 * area):
 			break
-		var r := rng.randf_range(24.0, 58.0)
-		var k := rng.randf_range(1.2, 2.4)
+		var r := rng.randf_range(30.0, 72.0)
+		var k := rng.randf_range(1.2, 2.6)
 		var c := Vector3(rng.randf_range(-half + 40.0, half - 40.0), 0, rng.randf_range(-half + 80.0, half - 80.0))
 		# (a road may cross a bog: it runs over on its causeway, the bog's
 		# painting keeps off it)
@@ -2643,7 +2643,8 @@ func _forest_blocks(tg: TownGen, area: float) -> void:
 	while z < half and budget > 0:
 		var x := -half
 		while x < half and budget > 0:
-			var p := Vector3(x + rng.randf_range(-3.0, 3.0), 0.0, z + rng.randf_range(-3.0, 3.0))
+			# (anywhere in its cell: no rows to see from above)
+			var p := Vector3(x + rng.randf_range(-3.75, 3.75), 0.0, z + rng.randf_range(-3.75, 3.75))
 			x += step
 			var n := noise.get_noise_2d(p.x, p.z)
 			# (thinning out over the last few metres of a stand's edge)

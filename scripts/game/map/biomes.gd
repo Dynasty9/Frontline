@@ -58,21 +58,23 @@ const LOWLAND := {MARSH: 0.45, STEPPE: 0.7, FOREST: 1.15, DESERT: 1.25}
 ## How much of the country beyond the map is wooded, against the valley's.
 const DISTANT_WOODS := {VALLEY: 1.0, MARSH: 0.45, STEPPE: 0.12, FOREST: 1.8, DESERT: 0.0}
 ## How many woods, hedgerows and fields there are, against the valley's.
-const WOODS := {VALLEY: 1.0, MARSH: 0.55, STEPPE: 0.12, FOREST: 1.0, DESERT: 0.0}
-const HEDGES := {VALLEY: 1.0, MARSH: 0.35, STEPPE: 0.25, FOREST: 0.5, DESERT: 0.0}
-const FIELDS := {VALLEY: 1.0, MARSH: 0.6, STEPPE: 1.5, FOREST: 0.55, DESERT: 0.25}
+const WOODS := {VALLEY: 1.0, MARSH: 0.3, STEPPE: 0.12, FOREST: 1.0, DESERT: 0.0}
+const HEDGES := {VALLEY: 1.0, MARSH: 0.12, STEPPE: 0.25, FOREST: 0.5, DESERT: 0.0}
+const FIELDS := {VALLEY: 1.0, MARSH: 0.25, STEPPE: 1.5, FOREST: 0.55, DESERT: 0.25}
 ## How dry the turf is: how far the ground shader's moisture is pushed (+ wetter,
 ## - drier), and the grass's own colours (blade base, middle, tip, cured).
-const MOISTURE := {VALLEY: 0.0, MARSH: 0.25, STEPPE: -0.4, FOREST: 0.08, DESERT: -1.0}
+## (The marsh is drier than its name: its wet is in the bogs and meres, and the
+## firm ground between is tussocky fen meadow gone tawny, not lush pasture.)
+const MOISTURE := {VALLEY: 0.0, MARSH: -0.12, STEPPE: -0.4, FOREST: 0.08, DESERT: -1.0}
 const GRASS := {
 	VALLEY: [Color(0.14, 0.19, 0.07), Color(0.24, 0.32, 0.14), Color(0.38, 0.45, 0.23), Color(0.55, 0.49, 0.3)],
-	MARSH: [Color(0.12, 0.14, 0.06), Color(0.26, 0.27, 0.12), Color(0.44, 0.41, 0.21), Color(0.58, 0.48, 0.3)],
+	MARSH: [Color(0.13, 0.13, 0.06), Color(0.3, 0.27, 0.13), Color(0.5, 0.43, 0.24), Color(0.62, 0.5, 0.3)],
 	STEPPE: [Color(0.19, 0.19, 0.1), Color(0.38, 0.36, 0.2), Color(0.6, 0.56, 0.38), Color(0.68, 0.62, 0.45)],
 	FOREST: [Color(0.11, 0.16, 0.06), Color(0.2, 0.27, 0.11), Color(0.32, 0.37, 0.19), Color(0.5, 0.45, 0.28)],
 	DESERT: [Color(0.24, 0.21, 0.12), Color(0.44, 0.39, 0.23), Color(0.62, 0.55, 0.36), Color(0.7, 0.62, 0.42)],
 }
 ## How much more of the meadow is cured to straw (0 none, 1 all of it).
-const STRAW := {VALLEY: 0.0, MARSH: 0.3, STEPPE: 0.6, FOREST: 0.1, DESERT: 1.0}
+const STRAW := {VALLEY: 0.0, MARSH: 0.55, STEPPE: 0.6, FOREST: 0.1, DESERT: 1.0}
 ## How much of the ground is sand rather than turf (the ground shader).
 const SAND := {DESERT: 1.0}
 ## How much grass grows at all, against the valley's: the desert's few dry tufts.

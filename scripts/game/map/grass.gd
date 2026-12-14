@@ -1329,7 +1329,7 @@ class ChunkJob:
 				# (out to where it's knee deep; the tallest at the outer edge of the bed)
 				tall *= lerpf(0.9, 1.2, clampf(mask(p, 0) / 40.0, 0.0, 1.0))
 			var dead := noise.get_noise_2d(p.x * 1.7 - 400.0, p.z * 1.7 + 90.0)
-			var green := clampf(0.75 + dead * 1.6 + (fresh - 0.5) * 0.5, 0.05, 1.0)
+			var green := clampf(0.55 + dead * 1.6 + (fresh - 0.5) * 0.6, 0.05, 1.0)
 			reed_xf.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sr, sr * tall, sr)), p))
 			reed_cd.append(Color(1.0, tone, green, 0.0))
 		_bog_reeds(origin, count)
@@ -1387,7 +1387,7 @@ class ChunkJob:
 				# (reed: from shoulder high to well over a man's head in the thick of a bed)
 				tall_v *= lerpf(1.0, 1.55, smoothstep(0.45, 0.9, deep)) * lerpf(0.85, 1.15, smoothstep(-0.3, 0.4, bed))
 			var dead := noise.get_noise_2d(p.x * 1.1 + 300.0, p.z * 1.1 - 60.0)
-			var green := clampf(0.7 + dead * 1.4 + (fresh - 0.5) * 0.5, 0.05, 1.0)
+			var green := clampf(0.45 + dead * 1.4 + (fresh - 0.5) * 0.6, 0.05, 1.0)
 			reed_xf.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sr, sr * tall_v, sr)), p))
 			reed_cd.append(Color(1.0, tone, green, 0.0))
 
@@ -1592,15 +1592,15 @@ func _make_reed() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9917
-	for blade in 26:
+	for blade in 34:
 		var angle := rng.randf() * TAU
-		var radius := sqrt(rng.randf()) * 0.4
+		var radius := sqrt(rng.randf()) * 0.55
 		var base := Vector3(cos(angle) * radius, -0.25, sin(angle) * radius)
 		var yaw := rng.randf() * TAU
-		var side := Vector3(cos(yaw), 0, sin(yaw)) * rng.randf_range(0.018, 0.034)
+		var side := Vector3(cos(yaw), 0, sin(yaw)) * rng.randf_range(0.011, 0.024)
 		var bent := blade % 3 == 0  # a leaf arching over, among the upright stems
-		var lean := Vector3(cos(angle), 0, sin(angle)) * (rng.randf_range(0.3, 0.55) if bent else rng.randf_range(0.03, 0.16))
-		var height := rng.randf_range(0.55, 0.9) if bent else rng.randf_range(0.9, 1.55)
+		var lean := Vector3(cos(angle), 0, sin(angle)) * (rng.randf_range(0.3, 0.6) if bent else rng.randf_range(0.04, 0.26))
+		var height := rng.randf_range(0.5, 0.9) if bent else rng.randf_range(0.75, 1.65)
 		var middle := base + lean * 0.2 + Vector3(0, (height + 0.25) * 0.55, 0)
 		var top := base + lean + Vector3(0, height + 0.25, 0)
 		var points := [base - side, base + side, middle - side * 0.8, middle + side * 0.8, top]

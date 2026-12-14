@@ -318,9 +318,9 @@ static func _conifer(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
 ## trunks and low boughs from inside), as the scanned fir's open crown never
 ## does. Built of whorls of fir-card sprays, about as many cards as the scan.
 static func _forest_spruce(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
-	var height := rng.randf_range(16.0, 23.0)
+	var height := rng.randf_range(13.0, 25.0)
 	var base := height * rng.randf_range(0.22, 0.34)  # the lowest live boughs
-	var reach := rng.randf_range(3.3, 4.2)  # the crown's widest
+	var reach := rng.randf_range(2.7, 4.4) * clampf(height / 19.0, 0.8, 1.15)  # the crown's widest
 	var bark := C_CHAR if _snag else Res.vary(Color(0.27, 0.2, 0.15), 0.06, rng)
 	var lean := Vector3(rng.randf_range(-0.012, 0.012), 1.0, rng.randf_range(-0.012, 0.012)).normalized()
 	# (the thick of the trunk stops inside the crown's top: a distant tree's thinned
