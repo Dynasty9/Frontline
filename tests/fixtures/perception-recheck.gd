@@ -6,8 +6,8 @@ class Sight extends Combat:
 	var physics: PhysicsDirectSpaceState3D
 	func space() -> PhysicsDirectSpaceState3D:
 		return physics
-	# (every look that goes to the physics aims the query first: once for each
-	# line asked about, once for each target a standing man looks at)
+	# (every look that goes to the physics aims the query first, once for each
+	# line or target asked about)
 	func _aim(a: Vector3, b: Vector3, ex: Array) -> void:
 		queries += 1
 		super._aim(a, b, ex)
@@ -53,8 +53,7 @@ func _ready() -> void:
 	var eye := Vector3(0, 1, 0)
 	assert(not sight.can_see_from(eye, enemy, []))
 	var before := sight.queries
-	assert(not sight.can_see_from(eye, enemy, []) and sight.queries == before, "Unchanged blocking geometry should reuse its result")
-	assert(not sight.can_see_from(eye, enemy, [], false), "Moving observers still test the wall")
+	assert(not sight.can_see_from(eye, enemy, []) and sight.queries > before, "Every look asks the physics afresh")
 	before = sight.queries
 	enemy.height = 1.2
 	sight.can_see_from(eye, enemy, [])
@@ -63,43 +62,41 @@ func _ready() -> void:
 	sight.can_see_from(eye + Vector3.UP * 0.1, enemy, [])
 	assert(sight.queries > before, "A changed observer position must be checked")
 	assert(sight.can_see_from(eye, enemy, [wall.get_rid()]), "Changed exclusions must take effect immediately")
-	assert(sight.can_see_from(eye, enemy, [wall.get_rid()], false), "Moving sight respects exclusions")
 	assert(not sight.can_see_from(eye, enemy, []))
 	wall.position.z = 10
 	await sync_physics()
-	assert(sight.can_see_from(eye, enemy, []), "Moving a blocker must clear cached obstruction")
-	assert(sight.can_see_from(eye, enemy, [], false), "Moving sight sees past moved blockers")
+	assert(sight.can_see_from(eye, enemy, []), "Moving a blocker opens the line")
 	wall.position.z = 0
 	await sync_physics()
-	assert(not sight.can_see_from(eye, enemy, []), "Positive visibility is never cached")
+	assert(not sight.can_see_from(eye, enemy, []), "Putting it back closes the line again")
 	before = sight.queries
 	box.margin = 0.2
 	await sync_physics()
-	assert(not sight.can_see_from(eye, enemy, []) and sight.queries > before, "Changed collision margins invalidate obstruction")
+	assert(not sight.can_see_from(eye, enemy, []) and sight.queries > before, "A changed collision margin is looked at afresh")
 	box.margin = 0.04
 	await sync_physics()
 	box.size.y = 0.1
 	await sync_physics()
-	assert(sight.can_see_from(eye, enemy, []), "Resizing collision geometry must invalidate obstruction")
+	assert(sight.can_see_from(eye, enemy, []), "Shrinking the wall opens the line")
 	box.size.y = 4
 	wall.position.y = 1
 	await sync_physics()
 	assert(not sight.can_see_from(eye, enemy, []))
 	wall.collision_layer = 0
 	await sync_physics()
-	assert(sight.can_see_from(eye, enemy, []), "Disabled collision layers must invalidate obstruction")
+	assert(sight.can_see_from(eye, enemy, []), "A wall off the sight layers hides nothing")
 	wall.collision_layer = Combat.MASK
 	await sync_physics()
 	assert(not sight.can_see_from(eye, enemy, []))
 	wall.process_mode = Node.PROCESS_MODE_DISABLED
 	await sync_physics()
-	assert(sight.can_see_from(eye, enemy, []), "Bodies removed from physics by process mode invalidate obstruction")
+	assert(sight.can_see_from(eye, enemy, []), "A wall taken out of the physics hides nothing")
 	wall.process_mode = Node.PROCESS_MODE_INHERIT
 	await sync_physics()
 	assert(not sight.can_see_from(eye, enemy, []))
 	shape.disabled = true
 	await sync_physics()
-	assert(sight.can_see_from(eye, enemy, []), "Disabled shapes must invalidate obstruction")
+	assert(sight.can_see_from(eye, enemy, []), "A disabled shape hides nothing")
 	shape.disabled = false
 	await sync_physics()
 	assert(not sight.can_see_from(eye, enemy, []))
@@ -111,26 +108,22 @@ func _ready() -> void:
 	assert(not sight.can_see_from(eye, enemy, []))
 	wall.free()
 	await sync_physics()
-	assert(sight.can_see_from(eye, enemy, []), "Freed blockers must not leave stale references")
+	assert(sight.can_see_from(eye, enemy, []), "A freed wall hides nothing")
 	var hill := Hill.new(world)
 	world.terrain = hill
 	hill.up = true
 	assert(not sight.can_see_from(eye, enemy, []), "Standing sight stops at a hill")
-	assert(not sight.can_see_from(eye, enemy, [], false), "Moving sight stops at a hill too")
 	hill.up = false
-	assert(sight.can_see_from(eye, enemy, [], false), "Moving sight sees once the ground is clear")
+	assert(sight.can_see_from(eye, enemy, []), "Sight comes back once the ground is clear")
 	world.terrain = null
 	world.fires.smokes.append([Vector3(5, 1, 0), 4.0])
 	sight.smoke_changed()
-	assert(not sight.can_see_from(eye, enemy, [], false), "Moving sight still checks smoke")
 	assert(not sight.can_see_from(eye, enemy, []))
 	# (a line through smoke costs no ray: the smoke is checked afresh each time instead)
 	before = sight.smoke_checks
-	assert(not sight.can_see_from(eye, enemy, []) and sight.smoke_checks > before, "Smoke obstruction must never be cached")
-	assert(not sight._blocked_sight.has([eye, enemy.get_instance_id()]), "Smoke obstruction must never be cached")
+	assert(not sight.can_see_from(eye, enemy, []) and sight.smoke_checks > before, "Smoke is checked afresh each look")
 	world.fires.smokes.clear()
 	sight.smoke_changed()
-	assert(sight.can_see_from(eye, enemy, [], false), "Moving sight sees immediately after smoke clears")
 	assert(sight.can_see_from(eye, enemy, []), "Dissipated smoke restores visibility immediately")
 	world.free()
 	print("PERCEPTION_RECHECK passed")

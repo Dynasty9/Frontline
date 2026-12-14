@@ -8,6 +8,8 @@ var eid := 0
 var team := -1:
 	set(value):
 		team = value
+		if self is Soldier:
+			(self as Soldier).body.team = value  # (his row: the spatial hash reads it)
 		if world != null and self is Structure:
 			world.refresh_owned_structure(self)
 var owner_peer := 0
