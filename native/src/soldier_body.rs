@@ -5,6 +5,7 @@ use godot::prelude::*;
 // as Soldier
 const LIFE_ALIVE: i32 = 0;
 const LIFE_DOWNED: i32 = 1;
+const LIFE_HIDDEN: i32 = 5;
 const POST_STAND: i32 = 0;
 const POST_CROUCH: i32 = 1;
 const POST_PRONE: i32 = 2;
@@ -142,6 +143,15 @@ struct Man {
     /// where he stood at the end of his last tick (Soldier._sim_prev), flat
     prev_x: f32,
     prev_z: f32,
+    /// his side, and his posture, whether he is at cover and when he last
+    /// fired as they stand this moment: the Soldier's setters write these
+    /// whenever the fields change, whoever changes them (posture, at_cover
+    /// and last_shot_t above are as his own() last left them). The spatial
+    /// hash reads them (grid_rows).
+    team: i32,
+    posture_now: i32,
+    at_cover_now: bool,
+    last_shot_now: f64,
 }
 
 impl Default for Man {
@@ -208,6 +218,10 @@ impl Default for Man {
             squad: None,
             prev_x: 0.0,
             prev_z: 0.0,
+            team: -1,
+            posture_now: POST_STAND,
+            at_cover_now: false,
+            last_shot_now: -99.0,
         }
     }
 }
@@ -885,6 +899,14 @@ pub struct SoldierBody {
     cover_up: PhantomVar<bool>,
     #[var(get = get_flags, set = set_flags)]
     flags: PhantomVar<i32>,
+    #[var(get = get_team, set = set_team)]
+    team: PhantomVar<i32>,
+    #[var(get = get_posture_now, set = set_posture_now)]
+    posture_now: PhantomVar<i32>,
+    #[var(get = get_at_cover_now, set = set_at_cover_now)]
+    at_cover_now: PhantomVar<bool>,
+    #[var(get = get_last_shot_now, set = set_last_shot_now)]
+    last_shot_now: PhantomVar<f64>,
 }
 
 #[godot_api]
@@ -949,6 +971,10 @@ impl IRefCounted for SoldierBody {
             blind: PhantomVar::default(),
             cover_up: PhantomVar::default(),
             flags: PhantomVar::default(),
+            team: PhantomVar::default(),
+            posture_now: PhantomVar::default(),
+            at_cover_now: PhantomVar::default(),
+            last_shot_now: PhantomVar::default(),
         }
     }
 }
@@ -1016,6 +1042,10 @@ row_api!(SoldierBody, men, [
     blind, get_blind, set_blind: bool;
     cover_up, get_cover_up, set_cover_up: bool;
     flags, get_flags, set_flags: i32;
+    team, get_team, set_team: i32;
+    posture_now, get_posture_now, set_posture_now: i32;
+    at_cover_now, get_at_cover_now, set_at_cover_now: bool;
+    last_shot_now, get_last_shot_now, set_last_shot_now: f64;
 ]
     /// His row in the table, for the world's list of rows to run.
     #[func]
@@ -1171,6 +1201,67 @@ row_api!(SoldierBody, men, [
                 t.finish(slot as usize, time);
             }
         });
+    }
+
+    /// The men's part of the spatial hash and the sight search, built as
+    /// World._rebuild_grid built it in script, in the same order (slots as
+    /// for upkeep_all, `men` the Soldiers they belong to, in the same order).
+    /// Where each man stands is read from him afresh; the rest is his row as
+    /// his setters keep it. A man out of sight of everyone (hidden) is left
+    /// out. Answers [men, x and z in pairs, sides, 1 for each (a soldier),
+    /// then for each who can be seen: eid, side and 0, then x, z and how
+    /// easily he is seen (0.7 lying still in cover with no shot fired for 8
+    /// seconds, else 1), before the ground's concealment].
+    #[func]
+    fn grid_rows(slots: PackedInt32Array, men: VarArray, time: f64) -> VarArray {
+        let slots = slots.as_slice();
+        let n = slots.len().min(men.len());
+        let mut ents = VarArray::new();
+        let mut xz: Vec<f64> = Vec::with_capacity(n * 2);
+        let mut team: Vec<i32> = Vec::with_capacity(n);
+        let mut meta: Vec<i32> = Vec::with_capacity(n * 3);
+        let mut values: Vec<f64> = Vec::with_capacity(n * 3);
+        TABLE.with_borrow(|t| {
+            for (k, &slot) in slots.iter().enumerate().take(n) {
+                let m = &t.men[slot as usize];
+                if m.life == LIFE_HIDDEN {
+                    continue;
+                }
+                let v = men.at(k);
+                let Ok(e) = v.try_to::<Gd<Node3D>>() else {
+                    continue;
+                };
+                let pos = e.get_position();
+                ents.push(&v);
+                xz.push(pos.x as f64);
+                xz.push(pos.z as f64);
+                team.push(m.team);
+                if m.team >= 0
+                    && (m.life == LIFE_ALIVE
+                        || (m.life == LIFE_DOWNED && time - m.last_shot_now <= 2.0))
+                {
+                    let factor = if time - m.last_shot_now > 8.0
+                        && !m.moving
+                        && (m.at_cover_now || m.posture_now == POST_PRONE)
+                    {
+                        0.7
+                    } else {
+                        1.0
+                    };
+                    meta.extend_from_slice(&[m.eid, m.team, 0]);
+                    values.extend_from_slice(&[pos.x as f64, pos.z as f64, factor]);
+                }
+            }
+        });
+        let count = team.len();
+        let mut out = VarArray::new();
+        out.push(&ents.to_variant());
+        out.push(&PackedFloat64Array::from(xz.as_slice()).to_variant());
+        out.push(&PackedInt32Array::from(team.as_slice()).to_variant());
+        out.push(&PackedByteArray::from(vec![1u8; count].as_slice()).to_variant());
+        out.push(&PackedInt32Array::from(meta.as_slice()).to_variant());
+        out.push(&PackedFloat64Array::from(values.as_slice()).to_variant());
+        out
     }
 
     /// Every man's upkeep for this tick, in order, before any man's

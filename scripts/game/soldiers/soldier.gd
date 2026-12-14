@@ -73,7 +73,11 @@ var life: int = Life.ALIVE:
 	set(v):
 		life = v
 		body.life = v
-var posture: int = Post.STAND
+var posture: int = Post.STAND:
+	set(v):
+		if v != posture:  # (most writes leave it as it was: no call to the table then)
+			posture = v
+			body.posture_now = v
 var act: int = Act.IDLE
 ## What shows of him (F_*): his body works it out at the end of the tick.
 var flags: int:
@@ -186,7 +190,11 @@ var _last_dir := Vector3.FORWARD
 # cover
 var cover_type: int = Cov.NONE
 var cover_pos := Vector3.ZERO
-var at_cover := false
+var at_cover := false:
+	set(v):
+		if v != at_cover:  # (most writes leave it as it was: no call to the table then)
+			at_cover = v
+			body.at_cover_now = v
 var lean_dir := Vector3.ZERO
 var cover_threat := Vector3.FORWARD
 var next_cover_eval := 0.0
@@ -340,7 +348,11 @@ var los_ent: Entity = null
 var fire_t := 0.0
 var burst_left := 0
 var reload_t := 0.0
-var last_shot_t := -99.0
+var last_shot_t := -99.0:
+	set(v):
+		if v != last_shot_t:  # (most writes leave it as it was: no call to the table then)
+			last_shot_t = v
+			body.last_shot_now = v
 var grenade_cd := 0.0
 var rocket_cd := 0.0
 var drone_cd := 4.0
@@ -712,6 +724,10 @@ func _sync_body() -> void:
 	body.frozen = not debug_pose.is_empty()
 	body.life = life
 	body.posture = posture
+	body.team = team
+	body.posture_now = posture
+	body.at_cover_now = at_cover
+	body.last_shot_now = last_shot_t
 	body.on_task = not task.is_empty()
 	body.ctl = ctl_peer != 0
 	body.mounted = mounted != null

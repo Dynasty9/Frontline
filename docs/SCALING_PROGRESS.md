@@ -1103,3 +1103,34 @@ checks each look follows; it no longer checks that a look was reused.
 
 The fights do not change: the attack, breach, tank, tactics and stress
 fingerprints are identical to stage 5.
+
+## The spatial hash's men, from the native table (14 December 2026)
+
+Every tick `World._rebuild_grid` went over every man in script to build the
+spatial hash and the sight search's list of contacts: where he stands, his
+side, and, for one who can be seen, how easily (0.7 lying still in cover with
+no shot fired for 8 seconds, else 1). In the 480-man combat run that pass
+took about 0.68 ms of the hash's 1.07 ms a tick, nearly all of it reading a
+handful of fields off each Soldier.
+
+`SoldierBody.grid_rows` now builds the men's part from their rows in the
+native table, in the same order, and World adds the vehicles after it as
+before. Where each man stands is still read from him afresh. His side,
+posture, whether he is at cover and when he last fired are copied to his row
+by their setters when they change (new row fields, apart from the ones his
+end-of-tick `own()` writes, so his upkeep reads exactly what it read before).
+`World._grid_soldier_rows` keeps the script pass, and the unit test
+`grid_rows_native` holds the two side by side over 800 men in every state.
+
+| combat, 480 men, Godot 4.8, timers off | stage 6 | this |
+| --- | --- | --- |
+| spatial hash, seeds 1 to 6, three paired runs each (order alternated) | 1.20 ms | 0.86 ms (faster in 18 of 18 pairs; mean -0.34, SE 0.03) |
+| soldiers relative to squads (unchanged), same runs | 1 | 1.015 (SE 0.009) |
+| total sim per tick, same runs | 25.2 ms | 23.3 ms (machine ran faster for the second tree in most pairs) |
+
+The copies cost little: the script profiler counts about 440 posture writes,
+17 last-shot writes and 11 cover writes a tick, about 0.06 ms in all, and
+most of them change nothing and skip the call to the table.
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 6.
