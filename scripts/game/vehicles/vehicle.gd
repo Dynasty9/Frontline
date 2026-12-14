@@ -1107,140 +1107,12 @@ func _max_steer() -> float:
 
 
 var _avoid_cap := INF
-## (scratch for _scan, kept to spare an allocation each look round)
-var _scan_cands: Array[Entity] = []
-## What _scan found hidden, and until when it passes them over: eid -> time.
-var _scan_blocked := {}
-const SCAN_RAYS := 8
-const SCAN_BLOCKED_HOLD := 1.0
+var gunnery := VehicleGunnery.new(self)  # (host) the crew choosing a target and working the weapons
 
 
+## The crew look round for the best thing to shoot at (VehicleGunnery.scan).
 func _scan() -> void:
-	if vdef.has("radar"):
-		# a missile launcher under its own radar: aircraft are all it looks for
-		target = AirDefence.of(world).radar_scan(self)
-		_report_self()
-		return
-	var best: Entity = null
-	var bs := -1e9
-	var eye := turret_pos()
-	var ex := get_exclude()
-	var sight := float(vdef.get("sight", 50.0))
-	var night := 1.0 if is_air() else Vision.night_share(world, team, true)
-	var night_r := sight * night
-	var shoots_air: bool = vdef.get("aa", false) or sam_left > 0
-	var heavy_mg: bool = Defs.WEAPONS.get(String(vdef.get("mg", "")), {}).get("ap", false)
-	var vs_vehicle := 110.0 if vdef.cannon else (70.0 if base() == "attack_heli" else 40.0)
-	# The crew score everything in sight range first, then look at them best
-	# first: the first one they can actually see is the one they'd have picked
-	# had they looked at every one in turn (the highest score, the earliest
-	# found on a tie), and the ones they'd never have chosen cost no sight
-	# line. A crew looks at a handful a time (SCAN_RAYS), as a soldier does;
-	# one that something was in the way of a moment ago they pass over until
-	# it's worth another look (SCAN_BLOCKED_HOLD), so the next look round
-	# gets to the ones further down. In a crowded fight most are hidden:
-	# they cost a ray each, at every look, every half second.
-	var found := world.units_near(position, maxf(72.0, sight + 20.0), team)
-	var cands: Array[Entity] = _scan_cands
-	var scores := PackedFloat64Array()
-	cands.clear()
-	for e: Entity in found:
-		if e.team < 0:
-			continue
-		if e is Soldier and e.life != Soldier.Life.ALIVE:
-			continue
-		var d: float = Defs.flat(e.position - position).length()
-		if night < 1.0 and e is Soldier and d > night_r and not world.rules.seen_in_dark(e):
-			continue  # at night the thermal sight finds a man only so far, unless he's lit or firing
-		var sc := 0.0
-		if e is Vehicle and e.is_air():
-			if shoots_air:
-				sc = 160.0 - d
-			elif heavy_mg:
-				sc = 20.0 - d  # a heavy MG or a cannon will have a go at a helicopter
-			else:
-				continue
-		elif e is Vehicle:
-			sc = vs_vehicle - d
-			if prio == Prio.ARMOUR:
-				sc += 80.0
-			elif prio == Prio.INFANTRY:
-				sc -= 60.0
-		else:
-			sc = 50.0 - d
-			if e.rockets > 0:
-				sc += 25.0
-			if prio == Prio.INFANTRY:
-				sc += 70.0
-			elif prio == Prio.ARMOUR:
-				sc -= 30.0
-		if e == target:
-			sc += 8.0
-		cands.append(e)
-		scores.append(sc)
-	var left := cands.size()
-	var rays := 0
-	var now := world.time
-	if _scan_blocked.size() > 96:
-		for k: int in _scan_blocked.keys():
-			if float(_scan_blocked[k]) <= now:
-				_scan_blocked.erase(k)
-	while left > 0 and rays < SCAN_RAYS:
-		var top := -1
-		var top_sc := -INF
-		for i in cands.size():
-			if scores[i] > top_sc:
-				top_sc = scores[i]
-				top = i
-		if top < 0 or top_sc <= bs:
-			break
-		scores[top] = -INF
-		left -= 1
-		var e: Entity = cands[top]
-		if e != target and float(_scan_blocked.get(e.eid, -1.0)) > now:
-			continue  # (looked at a moment ago, and something was in the way)
-		rays += 1
-		if world.combat.can_see_from(eye, e, ex):
-			bs = top_sc
-			best = e
-			_scan_blocked.erase(e.eid)
-			break
-		_scan_blocked[e.eid] = now + SCAN_BLOCKED_HOLD
-	cands.clear()
-	if vdef.get("aa", false) or sam_left > 0:
-		# a transport on its drop run (Paradrop): slow, low and full of men
-		var plane := Paradrop.plane_for(self, eye, ex, float(vdef.get("sam_range", 160.0)) if sam_left > 0 else 105.0)
-		if plane != null and 160.0 - Defs.flat(plane.position - position).length() > bs:
-			best = plane
-	if best == null and vdef.cannon:
-		for st: Variant in world.structures_near(position, 55.0):
-			# (an HQ can't be shot down, only overrun: a gun that shelled it
-			# would shell it for ever. A wrecked FOB it carries on at, to raze it.)
-			if st.team < 0 or st.team == team or st.indestructible or not st.is_player_building() or st.skind in [StructureKind.MINES, StructureKind.WIRE, StructureKind.TANK_TRAP, StructureKind.TRENCH, StructureKind.CAMO_NET, StructureKind.HESCO, StructureKind.BARRICADE]:
-				continue
-			if not st.visible_to_team(team):
-				continue
-			if world.combat.sees_structure(eye, st):
-				best = st
-				break
-	if forced_target and not forced_target.gone:
-		var fd := Defs.flat(forced_target.position - position).length()
-		if fd < 75.0:
-			best = forced_target
-	if (best == null or not (best is Vehicle and best.is_air())) and (sam_left > 0 or vdef.get("aa", false)) and not is_air():
-		# nothing flying near: an anti-aircraft crew looks up for a jet or a gunship overhead
-		var sortie := AirDefence.of(world).sortie_for(self)
-		if sortie != null:
-			best = sortie
-	target = best
-	_report_self()
-
-
-## Enemy infantry close by know it's there (their squads are told).
-func _report_self() -> void:
-	for s in world.soldiers_near(position, 30.0):
-		if s.team != team and s.team >= 0 and s.squad and s.life == Soldier.Life.ALIVE:
-			s.squad.report(self)
+	gunnery.scan()
 
 
 func _target_ok() -> bool:
@@ -1296,66 +1168,9 @@ func cannon_interval() -> float:
 	return float(vdef.get("gun", {}).get("cd", 5.5))
 
 
+## The weapons that are ready fire on the target (VehicleGunnery.fire_tick).
 func _fire_tick() -> void:
-	if not _target_ok():
-		return
-	if not may_engage(target):
-		if world.time > float(bt_cd.get("held", 0.0)):
-			bt_cd["held"] = world.time + 2.0
-			world.stat("veh_held_fire")
-		return
-	var err := _aim_err()
-	var dist := Defs.flat(target.position - position).length()
-	if _try_missiles(err, dist):
-		return
-	if vdef.cannon and cannon_t <= 0.0 and err < 0.05 and (base() != "tank" or _aim_time >= 0.3):
-		var worth := target is Vehicle or target is Structure
-		if target is Soldier:
-			var n := 0
-			for o in world.soldiers_near(target.position, 5.0):
-				if o.team == target.team and o.life == Soldier.Life.ALIVE:
-					n += 1
-			worth = n >= 2 or target.rockets > 0 or target.mounted != null or world.rng.randf() < 0.25
-			if prio != Prio.AUTO:
-				# infantry first: high explosive on any of them; armour first: the
-				# main gun is saved for vehicles (the machine gun takes the men)
-				worth = prio == Prio.INFANTRY or (worth and (target.rockets > 0 or target.mounted != null))
-		if worth:
-			_fire_cannon()
-			cannon_t = cannon_interval()
-			return
-	var mg: String = vdef.mg
-	var gs := base() == "attack_heli"
-	var mg_range := 70.0 if not (gs or base() == "spaa" or AirDefence.flies(target)) else 105.0
-	if mg != "" and mg_t <= 0.0 and err < 0.15 and dist < mg_range and not (target is Structure and not gs) and not (target is Vehicle and vdef.armor >= 2 and target.vdef.armor >= 2 and mg != "chaingun"):
-		var w: Dictionary = Defs.WEAPONS[mg]
-		if mg_burst <= 0:
-			mg_burst = world.rng.randi_range(w.burst.x, w.burst.y)
-		mg_burst -= 1
-		var muzzle := weapon_muzzle("mg")
-		var aim: Vector3 = target.exposed_points()[0] if target is Soldier else target.center_point()
-		world.combat.fire_bullet(self, muzzle, aim, target, w, 1.0)
-		last_fire_t = world.time
-		mg_t = float(w.interval) if mg_burst > 0 else world.rng.randf_range(0.6, 1.3)
-
-
-## Guided missiles: an ATGM at armour or a bunker, a SAM at anything flying.
-func _try_missiles(err: float, dist: float) -> bool:
-	if AirDefence.flies(target):
-		if sam_left > 0 and world.time > sam_t and AirDefence.may_launch(self, dist, err):
-			_launch("sam", target)
-			sam_left -= 1
-			sam_t = world.time + float((vdef.sam as Array)[1])
-			return true
-		return false
-	if atgm_left > 0 and world.time > atgm_t and err < 0.4 and dist > 22.0 and dist < float(vdef.get("atgm_range", 125.0)):
-		var worth: bool = target is Vehicle or (target is Structure and target.skind in [StructureKind.BUNKER, StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.AT_POST, StructureKind.WATCHTOWER])
-		if worth:
-			_launch("atgm", target)
-			atgm_left -= 1
-			atgm_t = world.time + float((vdef.atgm as Array)[1])
-			return true
-	return false
+	gunnery.fire_tick()
 
 
 ## A missile truck's raised canister pack: [where its mouth is, which way it
@@ -1378,31 +1193,6 @@ func pack_mouth() -> Array:
 	var rounded := Basis(Vector3.UP, turret_yaw)
 	var pose := Basis(Vector3.UP, rotation.y)
 	return [position + pose * (pivot + rounded * (local - pivot)), (pose * rounded * up * Vector3.FORWARD).normalized()]
-
-
-func _launch(kind: String, t: Entity) -> void:
-	var fwd := Defs.dir_of(rotation.y + turret_yaw)
-	var from := turret_pos() + fwd * 1.0 + Vector3(0, 0.45, 0)
-	var aim := t.center_point()
-	var mk := String(vdef.get("sam_seeker", "")) if kind == "sam" else ""
-	var md: Dictionary = AirDefence.missile(mk) if kind == "sam" else {}
-	var v := ((aim - from).normalized() + Vector3(0, 0.3 if kind == "atgm" else 0.5, 0)).normalized() * (26.0 if kind == "atgm" else float(md.eject))
-	var mouth := pack_mouth() if kind == "sam" else []
-	if not mouth.is_empty():
-		# out of its canister the way the pack points, then it turns for the target
-		from = mouth[0]
-		v = (mouth[1] as Vector3) * float(md.eject)
-	world.spawn("projectile", {"ptype": kind, "team": team, "pos": from, "vel": v, "thrower": eid, "tgt": t.eid, "target": aim, "mk": mk})
-	if kind == "sam" and float(md.ignite) > 0.0:
-		# thrown out cold: no flame at the launcher (the missile shows its own puff of gas)
-		world.fx_event([Fx.SOUND, "thud", from])
-	else:
-		world.fx_event([Fx.LAUNCH, from, v.normalized()])
-		if not mouth.is_empty():
-			# a canister's motor blows out of its back end, onto the blast plate
-			world.fx_event([Fx.LAUNCH, from - v.normalized() * (float(md.len) + 0.5), -v.normalized()])
-	world.stat("veh_" + kind)
-	last_fire_t = world.time
 
 
 # --- self-propelled artillery ---------------------------------------------------------
