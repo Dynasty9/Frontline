@@ -97,7 +97,7 @@ func test_a_man_who_sees_an_enemy_is_on_every_tick() -> void:
 	var man := _man(world, 1)
 	var enemy: Soldier = man.target
 	man.target = null
-	man.vis_targets.append(enemy)
+	man.vis_targets = [enemy]
 	eq(man._fight_every(), 1, "an enemy in view")
 	man.free()
 	enemy.free()
