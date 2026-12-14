@@ -18,7 +18,7 @@ void fragment() {
 	vec3 col = textureLod(screen_tex, uv, blur).rgb;
 	col = mix(col, textureLod(screen_tex, uv + drift, blur * 0.35).rgb, 0.45 * smoothstep(0.0, 0.4, amount));
 	float grey = dot(col, vec3(0.299, 0.587, 0.114));
-	col = mix(col, vec3(grey), amount * (0.3 + 0.5 * edge));
-	col *= 1.0 - amount * edge * 0.6;
+	col = mix(col, vec3(grey), amount * (0.15 + 0.35 * edge));
+	col *= 1.0 - amount * edge * 0.35;
 	COLOR = vec4(col, 1.0);
 }

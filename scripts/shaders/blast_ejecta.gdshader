@@ -8,6 +8,7 @@ varying vec4 tint;
 varying float progress;
 varying float seed;
 varying float hold;
+varying float facing;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define NDC_Z(d) ((d) * 2.0 - 1.0)
 #else
@@ -28,6 +29,7 @@ void vertex() {
 	tint = COLOR;
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
 	vec3 point = cam + INV_VIEW_MATRIX[2].xyz;
+	facing = 1.0;
 	if (age >= 0.0 && age < life) {
 		float along = 1.0 - UV.y;
 		// The dense fast head pulls ahead of finer earth, which loses speed
@@ -39,6 +41,14 @@ void vertex() {
 		point.y -= 4.9 * t * t;
 		vec3 tangent = velocity * exp(-drag * t) - vec3(0.0, 9.8 * t, 0.0);
 		vec3 side = cross(tangent, point - cam);
+		// A ribbon is drawn flat to the eye across its line of flight. Seen
+		// end on (flying at or away from a man on foot beside it) that side
+		// swings round as the line passes the eye, and the sheet spins like
+		// a black blade: fade it as it turns end on, and as it comes so near
+		// that one sheet would fill his view.
+		float run = length(tangent) * length(point - cam);
+		facing = run > 0.0001 ? smoothstep(0.25, 0.6, length(side) / run) : 0.0;
+		facing *= smoothstep(1.5, 5.0, length(point - cam));
 		side = length(side) > 0.0001 ? normalize(side) : INV_VIEW_MATRIX[0].xyz;
 		float width = params.x * (0.25 + age * mix(1.8, 0.75, step(0.001, hold))) * mix(0.9, 0.50, along);
 		point += side * ((UV.x - 0.5) * width * 2.0);
@@ -59,7 +69,7 @@ void fragment() {
 	// thin to rags as they fall; a jet's spray breaks up at once)
 	float torn = hold > 0.0 ? smoothstep(0.2, 0.95, progress) : smoothstep(0.02, 0.48, progress);
 	shape *= mix(0.55 + 0.45 * noise.r, breakup, torn);
-	float opacity = shape * tint.a * smoothstep(0.0, 0.035, progress) * (1.0 - smoothstep(max(0.25, hold), 1.0, progress));
+	float opacity = facing * shape * tint.a * smoothstep(0.0, 0.035, progress) * (1.0 - smoothstep(max(0.25, hold), 1.0, progress));
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(texture(depth_tex, SCREEN_UV).r), 1.0);
 	opacity *= clamp((-scene.z / scene.w + VERTEX.z) / 0.15, 0.0, 1.0);
 	ALBEDO = tint.rgb * light * mix(0.65, 1.15, noise.g);

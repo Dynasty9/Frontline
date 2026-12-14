@@ -527,7 +527,9 @@ func blast_near(p: Vector3, size: float) -> void:
 	if Settings.get_v("shake"):
 		var away := Defs.flat(eye - p).normalized()
 		var side := Defs.flat(aim_dir()).normalized().cross(Vector3.UP).dot(away)
-		_punch += Vector3(0.09 * k, side * 0.05 * k, side * 0.12 * k + randf_range(-0.03, 0.03) * k)
+		_punch += Vector3(0.07 * k, side * 0.04 * k, side * 0.04 * k)
+		# (a barrage's bursts mustn't add up into a spin: he's knocked, not rolled over)
+		_punch = Vector3(clampf(_punch.x, -0.12, 0.12), clampf(_punch.y, -0.08, 0.08), clampf(_punch.z, -0.06, 0.06))
 	shock = minf(1.0, maxf(shock, k))
 	Sfx.shell_shock(k)
 
