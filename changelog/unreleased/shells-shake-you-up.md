@@ -2,6 +2,11 @@
 title = "Shells that stun you, glow from inside and throw up what they land in"
 summary = "A shell bursting close to your commander on foot knocks his head, blurs and drains his sight and leaves his ears ringing. Bursts throw up the ground they land in, from black mud to white snow, and their dust glows from the fire inside it for a moment."
 kind = "improved"
+
+[[videos]]
+file = "shells-shake-you-up.webm"
+poster = "shells-shake-you-up.jpg"
+caption = "Shells on snow, in rain and at night, before (left) and after (right): white and grey spray, dark wet earth, dust lit orange from inside. Then a close burst on foot blurs the commander's view until his head clears."
 +++
 
 - **Stunned by a near miss.** On foot, a shell or grenade going off close by knocks your view, blurs it and drains its
