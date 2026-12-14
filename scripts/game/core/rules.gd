@@ -1344,43 +1344,57 @@ func _danger_maps() -> void:
 	for t in 2:
 		var dm := PackedFloat32Array()
 		dm.resize(HNav.NC * HNav.NC)
+		var hot := PackedInt32Array()  # the clusters any threat reaches, each once
 		for s in world.soldiers:
 			if s.team == t or s.team < 0 or s.life != Soldier.Life.ALIVE or not s.visible_to_team(t):
 				continue
 			var w := 2.0 if s.utype in ["mg_gunner", "pkm"] else 1.0
-			_threat(dm, s.position, 42.0, w)
+			_threat(dm, hot, s.position, 42.0, w)
 		for v in world.vehicles:
 			if v.team == t or v.team < 0 or v.is_auto() or not v.visible_to_team(t):
 				continue
-			_threat(dm, v.position, 60.0, 3.0 if v.vdef.get("cannon", false) else 2.0)
+			_threat(dm, hot, v.position, 60.0, 3.0 if v.vdef.get("cannon", false) else 2.0)
 		for st in world.owned_structures:
 			if st.team == t or st.team < 0 or not st.built or not ((st.seen_mask >> t) & 1):
 				continue
 			if st.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.BUNKER, StructureKind.AT_POST]:
-				_threat(dm, st.position, 55.0, 3.0)
+				_threat(dm, hot, st.position, 55.0, 3.0)
 		# a nuclear strike coming down, or the ground it has poisoned: as bad as it gets
 		for z: Array in nuke.zones:
-			_threat(dm, z[0], float(z[1]) + 15.0, 8.0)
-		for i in dm.size():
+			_threat(dm, hot, z[0], float(z[1]) + 15.0, 8.0)
+		# (the rest of the map is nought, which needs no cap; the graphs
+		# look only at the clusters hot now or last time)
+		for i in hot:
 			dm[i] = minf(dm[i], 4.0)
-		nav.hnav_i.set_danger(t, dm)
-		nav.hnav_v.set_danger(t, dm)
-		nav.hnav_t.set_danger(t, dm)
+		nav.hnav_i.set_danger(t, dm, hot)
+		nav.hnav_v.set_danger(t, dm, hot)
+		nav.hnav_t.set_danger(t, dm, hot)
 
 
-func _threat(dm: PackedFloat32Array, p: Vector3, r: float, w: float) -> void:
+## Adds a threat's weight to the clusters within r of p (more nearer it), and
+## puts each cluster it is the first to reach on `hot`.
+func _threat(dm: PackedFloat32Array, hot: PackedInt32Array, p: Vector3, r: float, w: float) -> void:
 	var cs := float(HNav.C)
 	var hh := MapDims.HALF
 	var x0 := clampi(floori((p.x + hh - r) / cs), 0, HNav.NC - 1)
 	var x1 := clampi(floori((p.x + hh + r) / cs), 0, HNav.NC - 1)
 	var z0 := clampi(floori((p.z + hh - r) / cs), 0, HNav.NC - 1)
 	var z1 := clampi(floori((p.z + hh + r) / cs), 0, HNav.NC - 1)
+	# (the cells' centres and the distance in the vector's own precision, as
+	# a Vector3 with its height left out would give them: the map comes out
+	# bit for bit the same)
+	var at := Vector2(p.x, p.z)
+	var nc := HNav.NC
 	for cz in range(z0, z1 + 1):
+		var row := cz * nc
+		var z := cz * cs - hh + cs * 0.5
 		for cx in range(x0, x1 + 1):
-			var c := Vector3(cx * cs - hh + cs * 0.5, 0, cz * cs - hh + cs * 0.5)
-			var d := Defs.flat(c - p).length()
+			var d := (Vector2(cx * cs - hh + cs * 0.5, z) - at).length()
 			if d < r:
-				dm[cz * HNav.NC + cx] += w * (1.0 - 0.5 * d / r)
+				var ci := row + cx
+				if dm[ci] == 0.0:
+					hot.append(ci)
+				dm[ci] += w * (1.0 - 0.5 * d / r)
 
 
 # --- fog of war ------------------------------------------------------------------------
@@ -1584,24 +1598,28 @@ func team_summary() -> Array:
 			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == SquadOrder.MOVE else ("bound" if s.technique == "bound" else s.order))
 			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(s.morale) if s.morale >= 0.0 else -1, s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
+		# (every squad of a side knows most of the same enemies: the freshest
+		# report of each is found first, from the squads' flat copies of what
+		# they know, and only those few are looked at. A man's or a vehicle's
+		# reports all name the same one, so whether he still counts is the
+		# same for each)
 		var intel := {}
+		var fresh_age := {}  # eid -> the freshest report's age
+		var fresh_pos := {}  # eid -> where it put him
+		var fresh_e := {}  # eid -> him
 		for s: Variant in world.squads.values():
-			if s.team != t:
+			if s.team == t:
+				s.freshest_contacts(world.time, 90.0, fresh_age, fresh_pos, fresh_e)
+		for id: Variant in fresh_e:
+			var e: Variant = fresh_e[id]
+			if e == null or e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
 				continue
-			for id: Variant in s.known:
-				var k: Dictionary = s.known[id]
-				var e: Variant = k.e
-				if e == null or e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
-					continue
-				var age: float = world.time - float(k.t)
-				if age > 90.0 or (intel.has(id) and float(intel[id][2]) <= age):
-					continue
-				var kind := "inf"
-				if e is Vehicle:
-					kind = String(MapSymbols.vehicle_symbol(e.vkind)[0])
-				elif e is Structure:
-					kind = "post"
-				intel[id] = [k.pos, kind, age]
+			var kind := "inf"
+			if e is Vehicle:
+				kind = String(MapSymbols.vehicle_symbol(e.vkind)[0])
+			elif e is Structure:
+				kind = "post"
+			intel[id] = [fresh_pos[id], kind, fresh_age[id]]
 		# and everything the side's eyes have seen - its towers, drones and
 		# recon flights as much as its men - where it was last seen
 		var sg: Dictionary = sighted[t]
