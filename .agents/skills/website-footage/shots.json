@@ -716,7 +716,7 @@
     "vehicles": {
       "use": "The separate vehicle roster film in the footage player.",
       "size": [1280, 720],
-      "kbps": 3700,
+      "kbps": 3400,
       "max_kb": 9700,
       "fade": 0,
       "cuts": [{"take": "vehicle-roll-call", "from": 0.566667}]
@@ -824,8 +824,7 @@
         {"take": "trailer-sling-liftoff", "from": 17.63333, "to": 18.93333, "gain_db": -1, "caption": "[Rotors beat as the tracked vehicle lifts]"},
         {"take": "trailer-sling", "from": 39.86667, "to": 40.9, "gain_db": 0, "caption": "[Helicopter rotors over the suspended vehicle]"},
         {"take": "trailer-cargo-door", "from": 40.9, "to": 41.6, "gain_db": 0},
-        {"take": "trailer-bridge-follow", "from": 193.96667, "to": 194.83333, "gain_db": 0, "caption": "[Tank tracks approach along the village road]"},
-        {"take": "trailer-bridge-column", "from": 194.83333, "to": 196.36667, "gain_db": 0},
+        {"take": "trailer-bridge-follow", "from": 188.1, "to": 190.5, "gain_db": 0, "caption": "[Tank tracks grind along the road]"},
         {"take": "trailer-convoy-cab", "from": 196.36667, "to": 197.06667, "gain_db": 0, "caption": "[Tank tracks rumble]"},
         {"take": "trailer-trench-close", "from": 49.43333, "to": 51.13333, "gain_db": -2, "caption": "[Fire cracks beside the trench]"},
         {"take": "trailer-pit-round", "from": 33.16667, "to": 34.26667, "gain_db": 1, "caption": "[Mortar fires from the sandbag pit]"},
@@ -1030,24 +1029,24 @@
       "use": "Mission card: Bridgehead (the big tile)"
     },
     "m-beachhead": {
-      "take": "beachhead-low",
-      "at": 32.2,
+      "take": "trailer-beach-landing",
+      "at": 26.9,
       "use": "Mission card: Beachhead"
     },
     "m-skyhook": {
-      "take": "skyhook-low",
-      "at": 3.4,
+      "take": "trailer-sling",
+      "at": 40.2,
       "use": "Mission card: Sky Hook"
     },
     "m-ambush": {
       "take": "ambush-low",
-      "at": 118.6,
+      "at": 131.5,
       "brightness": 1.15,
       "use": "Mission card: Ambush Alley"
     },
     "m-kingpin": {
       "take": "night-barrage",
-      "at": 14.4,
+      "at": 16.1,
       "brightness": 1.05,
       "use": "Mission card: Kingpin"
     },
