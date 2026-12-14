@@ -32,17 +32,7 @@ var _path_revision := 0
 var path_pending := false
 var path_destination := Vector3.INF
 var _path_care := 0.0  # (how wide the last route asked for gave known enemy fire)
-## Driving in column (see order_column): the column's head, whose route it
-## joins, the vehicle ahead of it in the order of march, and its own spot
-## at the end of the move.
-var col_head: Vehicle = null
-var col_ahead: Vehicle = null
-var col_dest := Vector3.INF
-var col_end := Vector3.INF  # where the column's route ends (the middle of the spots)
-var col_face := INF  # the facing its own spot was ordered with (INF: none)
-var col_route := PackedVector3Array()  # the head's route, once it has one
-var col_k := -1  # the head's route from here on is to be driven (-1: not joined yet)
-var _col_cap := INF  # the speed that keeps its interval behind the one ahead
+var column := ColumnMarch.new(self)  # (host) driving in column (see order_column)
 var target: Entity = null
 var forced_target: Entity = null
 var cannon_t := 2.0
@@ -580,8 +570,7 @@ func order_move(p: Vector3, foot_mode := -1, face := INF) -> void:
 	_approach_face = INF if _brain_order else order_face
 	approach = ""
 	_route_retries = 0
-	col_head = null  # (any other order takes it out of a column)
-	_col_cap = INF
+	column.leave()  # (any other order takes it out of a column)
 	assault = false
 	if base() == "supply":
 		return
@@ -631,13 +620,7 @@ func order_column(ahead: Vehicle, head: Vehicle, dest: Vector3, end: Vector3, fa
 	order_move(end)
 	if _crew_busy():
 		return
-	col_face = face
-	col_head = head
-	col_ahead = ahead
-	col_dest = dest
-	col_end = end
-	col_route = PackedVector3Array()
-	col_k = -1
+	column.join(head, dest, end, face)
 	if ahead == null:
 		return  # (the head drives its own route to the end)
 	# (it holds where it is until the head's route is known)
@@ -645,56 +628,6 @@ func order_column(ahead: Vehicle, head: Vehicle, dest: Vector3, end: Vector3, fa
 	path_pending = false
 	path = PackedVector3Array()
 	path_i = 0
-
-
-## Driving in column (see order_column).
-func _column_tick() -> void:
-	var h := col_head
-	var near := Defs.flat(col_end - position).length() < 30.0 or Defs.flat(col_dest - position).length() < 30.0
-	if not is_instance_valid(h) or h.gone or h.hp <= 0.0 or near:
-		# the column's broken up (the head's knocked out), or it's near
-		# enough: off to its own spot
-		var d := col_dest
-		col_head = null
-		_col_cap = INF
-		world.stat("convoy_peel")
-		order_move(d, -1, col_face)
-		return
-	if h == self:
-		return
-	if col_k < 0:
-		if h.path_pending or h.path.is_empty():
-			return
-		# join the head's route at its nearest point ahead of the head's
-		# own place on it (or the last point, if it's further on already)
-		col_route = h.path.duplicate()
-		var best := col_route.size() - 1
-		var bd := INF
-		for k in range(mini(h.path_i, col_route.size() - 1), col_route.size()):
-			var dq := Defs.flat(col_route[k] - position).length_squared()
-			if dq < bd:
-				bd = dq
-				best = k
-		col_k = best + 1
-		_request_ground_path(col_route[best], 0.0)
-		return
-	if not path_pending and col_k < col_route.size():
-		path.append_array(col_route.slice(col_k))
-		col_k = col_route.size()
-	# keep a march interval behind whichever of the column is in front of it
-	# (not only the one it fell in behind: a quicker one may join the route
-	# further on)
-	_col_cap = INF
-	var fwd := Defs.dir_of(rotation.y)
-	for a: Vehicle in world.vehicles_near(position + fwd * 10.0, 14.0):
-		if a == self or a.gone or a.hp <= 0.0 or a.col_head != h:
-			continue
-		var rel := Defs.flat(a.position - position)
-		var dist := rel.length()
-		if dist < 0.1 or rel.dot(fwd) < dist * 0.7:
-			continue  # (not in front of it)
-		var gap := (_hull_size().z + a._hull_size().z) * 0.5 + 6.0
-		_col_cap = minf(_col_cap, maxf(0.0, dist - gap + maxf(0.0, a.speed)))
 
 
 ## Attack-move: drive on, but halt for a steady shot whenever there's something in range.
@@ -833,8 +766,7 @@ func order_attack(t: Entity) -> void:
 	_foot_mode = -1
 	order_face = INF
 	_approach_face = INF
-	col_head = null
-	_col_cap = INF
+	column.leave()
 	forced_target = t
 	if base() == "attack_heli":
 		gunship.dest = Vector3(t.position.x, 0.0, t.position.z)
@@ -852,8 +784,7 @@ func order_stop() -> void:
 	_foot_mode = -1
 	order_face = INF
 	_approach_face = INF
-	col_head = null
-	_col_cap = INF
+	column.leave()
 	_path_revision += 1
 	path_pending = false
 	path_destination = Vector3.INF
