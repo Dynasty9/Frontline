@@ -2,6 +2,11 @@
 title = "Fire missions you aim like a real fire direction centre"
 summary = "Mortars, howitzers, rocket trucks and the batteries behind the lines now fire by real firing tables: converge on a spot, open over an area or drag a line, set the rounds, see range, bearing, charge and time of flight as you aim, and hear the shot and the splash called."
 kind = "new"
+
+[[videos]]
+file = "fire-missions.webm"
+poster = "fire-missions.jpg"
+caption = "The 155s are laid open over a field, a howitzer converged on a bunker and a mortar pit dragged along a trench; the rings count each round down until it lands."
 +++
 
 - **Aim with the numbers in front of you:** aiming a fire mission shows each gun's reach, its line to the target,
