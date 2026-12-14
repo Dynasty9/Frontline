@@ -301,7 +301,7 @@ func _assault_or_defend() -> void:
 			sqs[i].order_defend(sp, aface)
 	# several squads attacking together: one fixes the enemy, the rest flank
 	if t == "assault" and an >= 2 and not plain:
-		AttackPlan.make(self, sqs, apos, aface)
+		AttackPlan.make(w, sqs, apos, aface)
 	var am := vehs.size()
 	for i in am:
 		var vp_v: Vector3 = apos + aside * (i - (am - 1) / 2.0) * 9.0 - aface * (6.0 if an > 0 else 0.0)
