@@ -101,7 +101,7 @@ func _ready() -> void:
 	_ld = _ring(quad, PUFF_SHADER, int(900 * maxf(fx, 0.5)), true, -0.05)
 	var mark_shader: Shader = load("res://scripts/shaders/bullet_mark.gdshader")
 	_mk = _ring(quad, mark_shader.code, int(600 * maxf(fx, 0.5)), true, -0.2)
-	for m in [_fl, _pf, _ld]:
+	for m: Variant in [_fl, _pf, _ld]:
 		(m.mi.material_override as ShaderMaterial).set_shader_parameter("noise_tex", vfx.noise_tex)
 	copy_lighting()
 	for i in (0 if Vfx.gl else 10):  # (no lights in the browser build: see Fx)

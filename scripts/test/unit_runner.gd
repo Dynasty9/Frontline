@@ -77,6 +77,7 @@ func _tests(script: GDScript) -> Array[String]:
 func _run(script: GDScript, method: String, nm: String) -> bool:
 	var errors0 := TestRun.script_errors
 	var at_root := get_tree().root.get_children()
+	var orphans := Node.get_orphan_node_ids()
 	var t0 := Time.get_ticks_usec()
 	print("UNIT run  %s" % nm)  # (the last one printed, if a test hangs)
 	var t: Node = script.new()
@@ -92,6 +93,7 @@ func _run(script: GDScript, method: String, nm: String) -> bool:
 	for n in get_tree().root.get_children():
 		if not n in at_root:
 			n.free()
+	_free_left_behind(orphans)
 	var errors := TestRun.script_errors - errors0
 	_restore()
 	print("UNIT %s %s %d ms" % ["ok  " if errors == 0 else "FAIL", nm, (Time.get_ticks_usec() - t0) / 1000])
@@ -100,6 +102,21 @@ func _run(script: GDScript, method: String, nm: String) -> bool:
 			# (a failed check names its own line: drop where it was raised)
 			print("UNIT !    %s" % (e.substr(e.find(": ") + 2) if e.begins_with("res://scripts/test/unit_test.gd") else e))
 	return errors == 0
+
+
+## Frees the battles and men a test made and left out of the tree (a World,
+## a Soldier, a Squad's members): nothing else would, and each was reported
+## as leaked when the run ended. Only those: a cache's own nodes stay.
+func _free_left_behind(before: Array[int]) -> void:
+	var known := {}
+	for id: int in before:
+		known[id] = true
+	for id: int in Node.get_orphan_node_ids():
+		if known.has(id):
+			continue
+		var n := instance_from_id(id) as Node
+		if is_instance_valid(n) and n.get_parent() == null and (n is World or n is Entity):
+			n.free()
 
 
 ## Remembers every global class's small static vars as they start out.

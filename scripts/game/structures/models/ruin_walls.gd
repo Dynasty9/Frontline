@@ -548,9 +548,7 @@ static func render_strip(k: BuildingKit, segs: Array, z0: float, dz: float, kind
 	arrays[Mesh.ARRAY_VERTEX] = v
 	arrays[Mesh.ARRAY_NORMAL] = n
 	arrays[Mesh.ARRAY_COLOR] = c
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(mesh, arrays, true)
+	var mesh := MeshArrays.kept_mesh(arrays, true)
 	k.part_with(mesh, Mats.vc_variant(Mats.get_mat(kind)), Transform3D.IDENTITY, Color(1, 1, 1), false)
 
 
@@ -1323,9 +1321,7 @@ static func build_lining(ruin: Structure, k: BuildingKit, wall_len: float, gaps:
 		arrays[Mesh.ARRAY_VERTEX] = v
 		arrays[Mesh.ARRAY_NORMAL] = n
 		arrays[Mesh.ARRAY_COLOR] = c
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		MeshArrays.keep_arrays(mesh, arrays, true)
+		var mesh := MeshArrays.kept_mesh(arrays, true)
 		k.part_with(mesh, Mats.vc_variant(Mats.get_mat(kind)), Transform3D.IDENTITY, Color(1, 1, 1), false)
 	# the skirting, grimed
 	for run: Vector2 in BuildingWalls.runs(-wall_len * 0.5, wall_len * 0.5, 0.0, 0.1, room_gaps):
@@ -1616,9 +1612,7 @@ static func build_timber(ruin: Structure, k: BuildingKit, wall_len: float, mater
 		arrays[Mesh.ARRAY_VERTEX] = group[0]
 		arrays[Mesh.ARRAY_NORMAL] = group[1]
 		arrays[Mesh.ARRAY_COLOR] = group[2]
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		MeshArrays.keep_arrays(mesh, arrays, true)
+		var mesh := MeshArrays.kept_mesh(arrays, true)
 		k.part_with(mesh, Mats.vc_variant(Mats.get_mat(group[3])), Transform3D.IDENTITY, Color(1, 1, 1), false)
 
 

@@ -225,7 +225,7 @@ func alive(eid: int) -> bool:
 
 ## Where a man really is: in the vehicle he's riding, if he's riding.
 func where(s: Soldier) -> Vector3:
-	if s.riding != null and is_instance_valid(s.riding):
+	if is_instance_valid(s.riding):
 		return s.riding.position
 	return s.position
 

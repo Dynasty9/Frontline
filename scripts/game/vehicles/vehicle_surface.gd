@@ -111,10 +111,7 @@ static func _mesh(data: Array) -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(data[1])
 	if not data[2].is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(data[2])
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(mesh, arrays)
-	return mesh
+	return MeshArrays.kept_mesh(arrays)
 
 ## A rectangular domain with rectangular apertures. Split only at authored
 ## opening edges; generate front/back skins and jambs without runtime CSG.

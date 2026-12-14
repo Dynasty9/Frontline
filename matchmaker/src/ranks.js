@@ -76,3 +76,17 @@ export function battleXp(result, openSeconds, reportedSeconds) {
 	if (!(seconds >= MIN_BATTLE_S)) return 0;
 	return Math.floor(Math.floor(seconds / 6) * RESULTS[result]);
 }
+
+// The most XP a player earns in any 24 hours: five hours of straight victories.
+// No game server referees a battle, so nothing proves one was played; the
+// battle clock bounds XP by time, and this bounds the time, so a script that
+// opens and closes battles all day earns no more than the keenest player. A
+// battle past it earns what room is left.
+export const XP_PER_DAY = 4500;
+
+// What a battle worth `xp` earns after the `earnedToday` already in the last 24
+// hours: {gained, capped}.
+export function dailyCapped(xp, earnedToday) {
+	if (!(xp > 0) || earnedToday + xp <= XP_PER_DAY) return { gained: xp, capped: false };
+	return { gained: Math.max(0, XP_PER_DAY - earnedToday), capped: true };
+}

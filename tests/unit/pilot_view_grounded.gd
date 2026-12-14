@@ -61,8 +61,10 @@ func test_the_climb_key_lifts_a_helicopter_off_the_ground() -> void:
 		_key(climb as Key, false)
 		eq(pilot.controls.lift, 1.0, "%s: the climb key raises the collective on the ground" % kind)
 		var keys := []
-		for group: Array in PilotHud.make(view).controls():
+		var hud := PilotHud.make(view)
+		for group: Array in hud.controls():
 			for row: Array in group[1]:
 				keys.append(row[0])
+		hud.free()
 		check("fly_up" in keys and not "drive_fwd" in keys, "%s: the controls card shows the flying keys" % kind)
 		_leave()

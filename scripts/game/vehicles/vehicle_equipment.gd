@@ -406,9 +406,7 @@ static func _grating(size: Vector2, depth: float) -> ArrayMesh:
 	for x: float in [-0.3, 0.0, 0.3]:
 		st.append_from(rod, 0, Transform3D(Basis.IDENTITY, Vector3(x * size.x, depth * 0.4, 0)))
 	var arrays := st.commit_to_arrays()
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(mesh, arrays)
+	var mesh := MeshArrays.kept_mesh(arrays)
 	_gratings[key] = mesh
 	return mesh
 

@@ -2439,10 +2439,7 @@ static func _apache(k: VehicleModels, team: int) -> void:
 	# their pylons, the dark intakes, the exhaust suppressors turned out
 	var eng := VmHeli.Hull.new([[-1.45, 2.58, 0.24, 0.24, 0.24], [-1.25, 2.58, 0.36, 0.36, 0.36], [0.9, 2.58, 0.38, 0.38, 0.36], [1.5, 2.58, 0.3, 0.3, 0.28]], 12, 2.2)
 	for s: float in [-1.0, 1.0]:
-		var cowling_rings := []
-		for station: Array in eng.st:
-			cowling_rings.append(eng.ring(float(station[0])))
-		VehicleAircraft.cowling(k, b, cowling_rings, Vector3(s * 0.98, 0, 0), mat, col)
+		VehicleAircraft.cowling(k, b, eng.sections(), Vector3(s * 0.98, 0, 0), mat, col)
 		VehicleAircraft.intake_face(k, b, Vector3(s * 0.98, 2.58, -1.47), 0.25, Vector3.FORWARD, 0.08)
 		_bx(k, b, Vector3(0.5, 0.26, 2.0), Vector3(s * 0.68, 2.42, -0.15), mat, col)
 		VehicleAircraft.turbine_exhaust(k, b, Vector3(s * 0.98, 2.56, 1.4), Vector3(s * 1.3, 2.38, 2.05), 0.28, 0.22, mat, col)
@@ -2559,10 +2556,7 @@ static func _blackhawk(k: VehicleModels, team: int) -> void:
 		[-0.42, -3.2, 0.42, -3.2, 0.58, -2.7, 0.58, 0.5, 0.34, 1.3, -0.34, 1.3, -0.58, 0.5, -0.58, -2.7], 2.45, 3.1), mat, col, Vector3.ZERO)
 	var eng := VmHeli.Hull.new([[-2.85, 2.82, 0.22, 0.22, 0.22], [-2.65, 2.82, 0.36, 0.34, 0.32], [0.2, 2.82, 0.38, 0.36, 0.32], [0.7, 2.82, 0.3, 0.28, 0.26]], 12, 2.4)
 	for s: float in [-1.0, 1.0]:
-		var cowling_rings := []
-		for station: Array in eng.st:
-			cowling_rings.append(eng.ring(float(station[0])))
-		VehicleAircraft.cowling(k, b, cowling_rings, Vector3(s * 0.9, 0, 0), mat, col)
+		VehicleAircraft.cowling(k, b, eng.sections(), Vector3(s * 0.9, 0, 0), mat, col)
 		VehicleAircraft.intake_face(k, b, Vector3(s * 0.9, 2.82, -2.87), 0.25, Vector3.FORWARD, 0.08)
 		k._add(b, VehicleModels.loft("core_uh_hirss", [-0.22, 0.0, 0.22, 0.0, 0.2, 1.1, -0.2, 1.1], [-0.16, 0.06, 0.16, 0.06, 0.13, 1.0, -0.13, 1.0], 0.0, 0.42), mat, col, Vector3(s * 0.95, 2.6, 0.62), Vector3(0, s * 0.42, 0))
 		_bx(k, b, Vector3(0.28, 0.03, 0.7), Vector3(s * 1.2, 3.03, 1.25), "plain", dark, Vector3(0, s * 0.42, 0), false)

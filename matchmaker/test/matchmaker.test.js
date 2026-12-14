@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { createAuth } from '../src/auth.js';
 import { ErrorLog, MAX_ENTRIES } from '../src/errors.js';
 import { Lobbies } from '../src/lobbies.js';
-import { battleXp, insignia, MAX_RANK, progress, rankOf, xpFor } from '../src/ranks.js';
+import { battleXp, dailyCapped, insignia, MAX_RANK, progress, rankOf, XP_PER_DAY, xpFor } from '../src/ranks.js';
 import { createServer } from '../src/server.js';
 
 async function start(env, authOptions) {
@@ -526,6 +526,34 @@ const pub = await start({ AUTH_BACKEND: 'memory', TRUST_PROXY: '1' }, { now: () 
 		minutes(20);
 		r = await p.battle('win', 0, 1200);
 		assert.deepEqual([r.gained, r.user.battles], [0, 5]);
+	});
+
+	test('a day holds at most XP_PER_DAY of XP, as the database has it', async () => {
+		const p = await player();
+		const full = 675; // a 45-minute win, the most a battle earns
+		let total = 0;
+		while (total + full <= XP_PER_DAY) {
+			const r = await p.battle('win', 45);
+			assert.deepEqual([r.gained, r.capped], [full, false]);
+			total += full;
+		}
+		let r = await p.battle('win', 45);
+		assert.deepEqual([r.gained, r.capped, r.user.xp], [XP_PER_DAY - total, true, XP_PER_DAY]);
+		const counted = r.user.battles;
+		r = await p.battle('loss', 30);
+		assert.deepEqual([r.gained, r.capped, r.user.xp, r.user.battles], [0, true, XP_PER_DAY, counted]);
+		// a day on, the room is back
+		minutes(24 * 60);
+		r = await p.battle('win', 20);
+		assert.deepEqual([r.gained, r.capped], [300, false]);
+	});
+
+	test("the day's ceiling: a battle that fits is untouched, one past it gets the room left", () => {
+		assert.deepEqual(dailyCapped(300, 0), { gained: 300, capped: false });
+		assert.deepEqual(dailyCapped(300, XP_PER_DAY - 300), { gained: 300, capped: false });
+		assert.deepEqual(dailyCapped(300, XP_PER_DAY - 100), { gained: 100, capped: true });
+		assert.deepEqual(dailyCapped(300, XP_PER_DAY + 50), { gained: 0, capped: true });
+		assert.deepEqual(dailyCapped(0, XP_PER_DAY + 50), { gained: 0, capped: false });
 	});
 
 	test('a bad battle report is refused and leaves the battle open', async () => {

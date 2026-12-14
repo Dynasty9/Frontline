@@ -40,7 +40,7 @@ func tick(dt: float) -> void:
 	var face := INF
 	if has_t and Defs.flat(want - v.position).length() < 30.0:
 		face = Defs.yaw_of(Defs.flat(v.target.position - v.position))
-	v._fly_to(want, dt, face)
+	v.heli_pilot.fly_to(want, dt, face)
 	v._turret_tick(dt)
 	v._fire_tick()
 	v.rockets.tick()

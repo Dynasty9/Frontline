@@ -76,8 +76,8 @@ func _ready() -> void:
 	var v: Vfx = field.fx.vfx
 	v.set_process(false)
 	v.scorch(Vector3.ZERO, 8.0)
-	v.crater(Vector3.ZERO, 3.0)
-	var marks: Array[Decal] = [v._decals[-1][0], v._craters[-1]]
+	v.craters.add(Vector3.ZERO, 3.0)
+	var marks: Array[Decal] = [v._decals[-1][0], v.craters._craters[-1]]
 	for mark in marks:
 		if "--legacy-ground-masks" in OS.get_cmdline_user_args(): mark.cull_mask = 1
 		mark.visible = false
