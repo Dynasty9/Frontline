@@ -1034,6 +1034,126 @@ The fights do not change: the attack, breach, tank, tactics and stress
 fingerprints are identical to stage 2. tests/unit/soldier_rows.gd covers the
 posture check.
 
+## The weapon tick's setup, trimmed (14 December 2026)
+
+Timed step by step, each man's weapon tick came to about 4 ms a tick in the
+480-man combat run, 2.3 ms of it before any shot: working out whether he is
+pinned and in danger, and which posture he wants. Four cuts there, none of
+which changes what he decides:
+
+- **Water**: `Water.depth_at` was asked for every man every tick (0.34 ms).
+  Dry ground, where nearly every man stands, is now answered by
+  `Soldier._on_water_cell`, one look at the ground map; `_alive`'s deep-water
+  check uses the same look.
+- **Prone reset**: `_cancel_prone_backstep` ran for every man not lying down;
+  it now runs only when there is a backstep to cancel.
+- **Pin level**: `Squad.pin_at` is kept from one change of the squad's
+  morale, rank or drill to the next instead of worked out for each man.
+- **Suppression** is read from the man's row once per weapon tick, and
+  `cur_weapon` and `_danger` are written out where it asks them.
+
+| combat, 480 men, Godot 4.8, timers off | stage 3 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, two paired runs each | 16.8 ms | 16.3 ms (faster in 8 of 12 pairs; mean -0.54, SE 0.23) |
+| total sim per tick, same runs | 25.2 ms | 24.6 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 3.
+
+## A round's flight, asked about natively (14 December 2026)
+
+Timed step by step, each round fired cost about 145 µs, close to 1.4 ms a
+tick in the 480-man combat run. Most of it went on asking who was near its
+flight and which squads heard it, and every sight line and round also asked
+the smoke whether it closed the line (about 0.4 ms a tick, 14 clouds). Three
+cuts, none of which changes what anyone does:
+
+- **Suppression**: `World.soldiers_near_line` has the native grid drop the
+  men it can see are more than 3 m from the round's line from above (a gap
+  seen from above is never longer than it is), so `Combat._suppress` measures
+  about 11 men a round instead of 35.
+- **Squad reports**: `World.enemy_squads_near` asks the grid for the squads
+  themselves (`UnitGrid.enemy_squads`), each once, in the order their men
+  come, instead of handing every man in 75 m to the script.
+- **Smoke**: the clouds go to a native `SmokeSet` when they are copied out,
+  and `Combat.smoke_blocks` puts each line to it. It works the same sums in
+  the same widths as the script (a Vector3's sums in floats, the rest in
+  doubles), so a line that only grazes a cloud gets the same answer.
+
+| combat, 480 men, Godot 4.8, timers off | stage 4 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, three paired runs each | 15.2 ms | 14.6 ms (faster in 13 of 18 pairs; mean -0.57, SE 0.24) |
+| total sim per tick, same runs | 22.9 ms | 22.4 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 4.
+
+Each read a native class makes of a man (where he stands, his squad) costs
+0.2 to 0.4 µs here, so moving a loop native only pays when it cuts how many
+men are read.
+
+## One kind of look at a man (14 December 2026)
+
+`Combat.can_see_from` had two ways of looking. A man on the move cast his
+rays plainly. A man standing still also remembered each line a wall had
+closed, with the wall's body, shape, place and size, so that the next time
+he asked the same question from the same spot he could check that the wall
+had not changed instead of casting again.
+
+Counted in the 480-man combat run, about 94 looks a tick went through
+`can_see_from`. Some 13 a tick were written to that memory, and only about 4
+a tick were ever answered from it: an eye moves a few centimetres, a man
+changes posture, or the list of men worth a look moves on, and the
+remembered line is never asked about again. Proving a wall unchanged takes
+about as many reads of the engine as the rays it saves, so the memory cost
+more than it saved.
+
+Every look now takes the one path: smoke first, then the ray, then the
+ground if the ray struck nothing. A wall that closed a line closes it again,
+so the answers are the same. The fixture `perception-recheck` still moves,
+shrinks, disables and frees a wall, and raises a hill and a smoke cloud, and
+checks each look follows; it no longer checks that a look was reused.
+
+| combat, 480 men, Godot 4.8, timers off | stage 5 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, three paired runs each (order alternated) | 15.5 ms | 15.0 ms (faster in 13 of 18 pairs; mean -0.49, SE 0.32) |
+| soldiers relative to squads and spatial hash (unchanged systems), same runs | 1 | 0.965 (SE 0.007) |
+| total sim per tick, same runs | 23.7 ms | 23.2 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 5.
+
+## The spatial hash's men, from the native table (14 December 2026)
+
+Every tick `World._rebuild_grid` went over every man in script to build the
+spatial hash and the sight search's list of contacts: where he stands, his
+side, and, for one who can be seen, how easily (0.7 lying still in cover with
+no shot fired for 8 seconds, else 1). In the 480-man combat run that pass
+took about 0.68 ms of the hash's 1.07 ms a tick, nearly all of it reading a
+handful of fields off each Soldier.
+
+`SoldierBody.grid_rows` now builds the men's part from their rows in the
+native table, in the same order, and World adds the vehicles after it as
+before. Where each man stands is still read from him afresh. His side,
+posture, whether he is at cover and when he last fired are copied to his row
+by their setters when they change (new row fields, apart from the ones his
+end-of-tick `own()` writes, so his upkeep reads exactly what it read before).
+`World._grid_soldier_rows` keeps the script pass, and the unit test
+`grid_rows_native` holds the two side by side over 800 men in every state.
+
+| combat, 480 men, Godot 4.8, timers off | stage 6 | this |
+| --- | --- | --- |
+| spatial hash, seeds 1 to 6, three paired runs each (order alternated) | 1.20 ms | 0.86 ms (faster in 18 of 18 pairs; mean -0.34, SE 0.03) |
+| soldiers relative to squads (unchanged), same runs | 1 | 1.015 (SE 0.009) |
+| total sim per tick, same runs | 25.2 ms | 23.3 ms (machine ran faster for the second tree in most pairs) |
+
+The copies cost little: the script profiler counts about 440 posture writes,
+17 last-shot writes and 11 cover writes a tick, about 0.06 ms in all, and
+most of them change nothing and skip the call to the table.
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 6.
+
 ## The side's map intel reads the squads' flat contact lists (14 December 2026)
 
 Twice a second the host sums up each side for the map (`Rules.team_summary`):
@@ -1081,3 +1201,24 @@ updates of a 60 s stress battle, and two 240 s AI battles (seeds 3 and 7)
 recorded the same 120 fingerprints each. `tests/unit/danger_hot.gd` checks the
 map and the list against the old way. What is left is the graphs' real work:
 re-weighting the clusters whose danger did change.
+
+## Every man's "doing" label comes due on a tick of his own (14 December 2026)
+
+What each man is doing ("Bandaging Doyle", "Pinned"), shown to the players
+and sent in the snapshots, is worked out again every 0.25 s
+(`SoldierBody.doing_t`). Every man started that timer at nought, so all of them
+came due on the same tick: in the 480-man combat battle that tick took every
+man through `sim_after_upkeep` (about 480 against the usual 300) and
+`_update_doing` cost about 8 ms instead of 0.3. Each man now starts it at one of
+eight ticks, from his eid (`Soldier.on_spawned`), so the dice are left alone.
+
+| combat, 480 men, Godot 4.8, 50 s measured | main | this |
+| --- | --- | --- |
+| tick p95, seeds 3 / 5 | 54.5 / 54.3 ms | 51.1 / 50.4 ms |
+| tick p99, seeds 3 / 5 | 82.0 / 74.1 ms | 77.1 / 71.4 ms |
+| worst tick, seeds 3 / 5 | 176 / 111 ms | 97 / 85 ms |
+
+The label is only shown and sent: two 240 s AI battles (seeds 3 and 7) hashed
+every 2 s on every entity's place, health, life, posture and act, every squad
+and the dice came out the same 120 times each. (The replay's own `@sum` does
+change, as it hashes the snapshots and the label is in them.)

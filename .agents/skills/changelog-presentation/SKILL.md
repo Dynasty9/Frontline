@@ -56,8 +56,18 @@ renderer (browser build, OpenGL machines) is recorded with Compatibility, on the
 GPU, with the reason stated.
 
 Record with Godot's movie writer (`--write-movie`), then encode:
-`ffmpeg -i take.avi -an -c:v libvpx-vp9 -crf 34 -b:v 0 clip.webm` and take the poster
-from a frame that explains the change. Check the encoded clip plays and reads when paused.
+`python tools/machine_queue.py run encode --label "<entry> clip" -- ffmpeg -i take.avi -an -c:v libvpx-vp9 -crf 34 -b:v 0 clip.webm`
+and take the poster from a frame that explains the change. Check the encoded clip plays
+and reads when paused.
+
+**Take your turn on the PC.** Several sessions record on the reference PC (and the Mac) at
+once, and side-by-side renders have locked it up. Every render goes through
+`tools/launch.py` (or the footage recorder / `tools/showcase/capture.py`, which queue the
+same way), and every encode, import or build you start yourself through
+`python tools/machine_queue.py run KIND --label "..." -- COMMAND` (KIND: render, encode,
+build, sim). They wait for a machine-wide slot, one render at a time, printing
+`queued behind <who>`; let them wait, and never bypass it with a bare `godot`/`ffmpeg`
+or `FL_QUEUE=off`. `python tools/machine_queue.py status` shows who holds the PC.
 
 If no GPU is available, ship the entry as text, and say in the pull request that the
 clip is still to be recorded on the PC. Don't substitute a software render.
