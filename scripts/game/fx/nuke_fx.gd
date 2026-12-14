@@ -86,7 +86,7 @@ func _ready() -> void:
 		world.atmo.heat.blast(gz, 8.0)
 	if world.fx and world.fx.vfx:
 		var vfx: Vfx = world.fx.vfx
-		vfx.crater(gz, 6.0)
+		vfx.craters.add(gz, 6.0)
 		# earth and wreckage thrown up at its foot, under the fireball
 		vfx.explode(gz + Vector3(0, 0.5, 0), 3.0, "he")
 		for i in 6:

@@ -151,7 +151,7 @@ func _step_out(peer: int, v: Vehicle) -> void:
 	var height := v.position.y - world.ground_y(v.position)
 	var beside := v.position + Basis(Vector3.UP, v.rotation.y) * Vector3(v._hull_size().x * 0.5 + 1.2, 0.0, 0.0)
 	if v.is_boat():
-		var shore := v._shore()
+		var shore := v.carrier.shore_near()
 		beside = shore if shore != Vector3.INF else v.position
 	s.unhide(beside)
 	s.rotation.y = v.rotation.y
@@ -175,7 +175,7 @@ func can_leave(peer: int) -> bool:
 	var s: Soldier = bodies.get(peer)
 	if v == null or s == null or not is_instance_valid(v) or not is_instance_valid(s) or s.riding != v:
 		return true
-	return not v.is_boat() or v._shore() != Vector3.INF
+	return not v.is_boat() or v.carrier.shore_near() != Vector3.INF
 
 
 # --- the host: commanders ----------------------------------------------------------------

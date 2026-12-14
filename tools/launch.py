@@ -52,6 +52,8 @@ Options (before `--`):
     --engine=ARG        an extra engine argument (repeatable): --engine=--write-movie --engine=out.avi
     --priority P        low (default but for live) or normal
     --import            import the checkout first (needed after adding a class_name)
+    --setting KEY=VALUE a project setting for this run only (repeatable), written to the
+                        shadow's override.cfg: --setting rendering/lights_and_shadows/contact_shadow/enabled=true
     --timeout S         stop the game after S seconds of wall-clock time (exit 124)
     --window W          how a rendered profile hides its window: hidden (default) or
                         minimized (the fallback above, on any system)
@@ -194,6 +196,19 @@ def _write_if_changed(path: Path, data: bytes) -> None:
 	tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
 	tmp.write_bytes(data)
 	os.replace(tmp, path)
+
+
+def settings_override(settings: list[str]) -> str:
+	"""override.cfg lines for --setting KEY=VALUE pairs, one section each (a section
+	given twice carries on where it left off)."""
+	out = []
+	for kv in settings:
+		key, sep, value = kv.partition("=")
+		section, slash, rest = key.strip().partition("/")
+		if not sep or not slash or not rest:
+			raise SystemExit(f"--setting wants SECTION/KEY=VALUE, not {kv!r}")
+		out.append(f"[{section}]\n\n{rest}={value.strip()}\n")
+	return "\n".join(out)
 
 
 def shadow(override: str) -> Path:
@@ -448,6 +463,7 @@ def _parse_args() -> tuple[argparse.Namespace, list[str]]:
 	ap.add_argument("--engine", action="append", default=[])
 	ap.add_argument("--priority", choices=["low", "normal"])
 	ap.add_argument("--import", dest="do_import", action="store_true")
+	ap.add_argument("--setting", action="append", default=[])
 	ap.add_argument("--timeout", type=float)
 	ap.add_argument("--window", choices=["hidden", "minimized"], default="hidden")
 	ap.add_argument("--dry-run", action="store_true")
@@ -486,6 +502,9 @@ def _command(a: argparse.Namespace, prof: dict, godot: str, game: list[str]) -> 
 			minimized = True
 	if minimized:
 		override, offscreen_flag = MINIMIZED_OVERRIDE + "\n" + override, True
+	extra = settings_override(getattr(a, "setting", []))
+	if extra:
+		override = (override + "\n" + extra) if override else extra
 	project = shadow(override) if override else REPO
 
 	cwd = Path.cwd()

@@ -293,7 +293,7 @@ func _gather() -> void:
 			var tall := (4.0 + 3.0 * big) * float(look.plume[3])
 			puff(at + Vector3.UP * tall + w3 * tall * 0.7, 1.5 + 1.3 * big, 1.2 + 0.9 * big, 1.5 + 1.0 * big, _wind_theta, (0.35 + 0.5 * heat) * float(look.shade), at.x * 0.13 + at.z * 0.07)
 		# a strike's pillar of black smoke
-		for c: Variant in vfx.plume_columns():
+		for c: Variant in vfx.strike_plumes.columns():
 			var at: Vector3 = c[0]
 			var t: float = c[1]
 			var amount: float = c[2]

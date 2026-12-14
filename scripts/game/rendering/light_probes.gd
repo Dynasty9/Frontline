@@ -782,59 +782,9 @@ func _bake_some() -> void:
 		# the heights the columns stand on, once, and every column open sky
 		_base_drawn = true
 		fill_rects.append(Rect2(Vector2.ZERO, Vector2(ATLAS)))
-	if _tile_queue.is_empty() and not _brick_queue.is_empty():
-		_sort_bricks(_brick_queue)
-		var n := BAKES_PER_FRAME_WEB if OS.has_feature("web") else BAKES_PER_FRAME
-		if not world.loaded:
-			n *= LOADING_BAKES  # (behind the loading screen: the frames are long anyway)
-		while not _brick_queue.is_empty():
-			var b: int = _brick_queue.pop_front()
-			_brick_dirty[b] = 0
-			var traced_now := _in_reach(b)
-			var bx := (b % TILES) * BRICK
-			var bz := (b / TILES) * BRICK
-			for block in 2:
-				for layer in LAYERS:
-					var r := Rect2(layer * P + bx, block * P + bz, BRICK, BRICK)
-					if traced_now:
-						bake_rects.append(r)
-					else:
-						fill_rects.append(r)
-			# and the heights its columns stand on (a crater or trench may have moved them)
-			(bake_rects if traced_now else fill_rects).append(Rect2(bx, 2 * P + bz, BRICK, BRICK))
-			if traced_now:
-				traced += 1
-				n -= 1
-				# (the cubes round it changed: so may what its lights reach)
-				if _lit_near(b):
-					_queue_local(b)
-				if n <= 0:
-					break
-	if _tile_queue.is_empty() and _brick_queue.is_empty() and _base_drawn:
-		var m := BAKES_PER_FRAME_WEB if OS.has_feature("web") else RELIGHT_PER_FRAME
-		while not _light_queue.is_empty() and m > 0:
-			var b: int = _light_queue.pop_front()
-			_light_dirty[b] = 0
-			if not _in_reach(b):
-				continue
-			relit += 1
-			m -= 1
-			for layer in LAYERS:
-				bake_rects.append(Rect2(layer * P + (b % TILES) * BRICK, P + (b / TILES) * BRICK, BRICK, BRICK))
-	var local_rects: Array[Rect2] = []
-	# The local pass reads the same occluders, not the sky/bounce atlas.
-	# During deployment don't make a lamp at the FOB wait for the far coast.
-	if _tile_queue.is_empty() and (_brick_queue.is_empty() or not world.loaded) and _base_drawn:
-		if not world.loaded:
-			_sort_bricks(_local_queue)
-		var m := 0
-		while not _local_queue.is_empty() and m < LOCAL_PER_FRAME:
-			var b: int = _local_queue.pop_front()
-			_local_dirty[b] = 0
-			lit_bricks += 1
-			m += 1
-			for layer in range(1, LAYERS):
-				local_rects.append(Rect2(layer * P + (b % TILES) * BRICK, 2 * P + (b / TILES) * BRICK, BRICK, BRICK))
+	_queue_bricks(fill_rects, bake_rects)
+	_queue_relights(bake_rects)
+	var local_rects := _queue_locals()
 	if fill_rects.is_empty() and bake_rects.is_empty() and local_rects.is_empty():
 		if OS.has_environment("FL_DEBUG_PROBES") and _brick_queue.is_empty() and not has_meta("dumped"):
 			# FL_DEBUG_PROBES=<png>: the atlas, once everything is traced
@@ -849,6 +799,76 @@ func _bake_some() -> void:
 	_bake.queue_redraw()
 	_local.queue_redraw()
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## The next bricks to trace near the camera (their sky and bounce, and the
+## heights their columns stand on) into `bake_rects`; those out of reach are
+## only filled as open sky (`fill_rects`).
+func _queue_bricks(fill_rects: Array[Rect2], bake_rects: Array[Rect2]) -> void:
+	if not _tile_queue.is_empty() or _brick_queue.is_empty():
+		return
+	_sort_bricks(_brick_queue)
+	var n := BAKES_PER_FRAME_WEB if OS.has_feature("web") else BAKES_PER_FRAME
+	if not world.loaded:
+		n *= LOADING_BAKES  # (behind the loading screen: the frames are long anyway)
+	while not _brick_queue.is_empty():
+		var b: int = _brick_queue.pop_front()
+		_brick_dirty[b] = 0
+		var traced_now := _in_reach(b)
+		var bx := (b % TILES) * BRICK
+		var bz := (b / TILES) * BRICK
+		for block in 2:
+			for layer in LAYERS:
+				var r := Rect2(layer * P + bx, block * P + bz, BRICK, BRICK)
+				if traced_now:
+					bake_rects.append(r)
+				else:
+					fill_rects.append(r)
+		# and the heights its columns stand on (a crater or trench may have moved them)
+		(bake_rects if traced_now else fill_rects).append(Rect2(bx, 2 * P + bz, BRICK, BRICK))
+		if traced_now:
+			traced += 1
+			n -= 1
+			# (the cubes round it changed: so may what its lights reach)
+			if _lit_near(b):
+				_queue_local(b)
+			if n <= 0:
+				break
+
+
+## Bricks whose lights changed, relit (the bounce layer only) into `bake_rects`.
+func _queue_relights(bake_rects: Array[Rect2]) -> void:
+	if not _tile_queue.is_empty() or not _brick_queue.is_empty() or not _base_drawn:
+		return
+	var m := BAKES_PER_FRAME_WEB if OS.has_feature("web") else RELIGHT_PER_FRAME
+	while not _light_queue.is_empty() and m > 0:
+		var b: int = _light_queue.pop_front()
+		_light_dirty[b] = 0
+		if not _in_reach(b):
+			continue
+		relit += 1
+		m -= 1
+		for layer in LAYERS:
+			bake_rects.append(Rect2(layer * P + (b % TILES) * BRICK, P + (b / TILES) * BRICK, BRICK, BRICK))
+
+
+## Bricks to relight by the lamps near them (the local pass): their rects.
+func _queue_locals() -> Array[Rect2]:
+	var local_rects: Array[Rect2] = []
+	# The local pass reads the same occluders, not the sky/bounce atlas.
+	# During deployment don't make a lamp at the FOB wait for the far coast.
+	if _tile_queue.is_empty() and (_brick_queue.is_empty() or not world.loaded) and _base_drawn:
+		if not world.loaded:
+			_sort_bricks(_local_queue)
+		var m := 0
+		while not _local_queue.is_empty() and m < LOCAL_PER_FRAME:
+			var b: int = _local_queue.pop_front()
+			_local_dirty[b] = 0
+			lit_bricks += 1
+			m += 1
+			for layer in range(1, LAYERS):
+				local_rects.append(Rect2(layer * P + (b % TILES) * BRICK, 2 * P + (b / TILES) * BRICK, BRICK, BRICK))
+	return local_rects
 
 
 # --- vehicles and men: the occlusion map round the camera -----------------------------

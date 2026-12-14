@@ -4,7 +4,7 @@ extends RefCounted
 ## thaws the ground round it to bare, wet earth with a rim of grey slush, and
 ## a vehicle standing with its engine running works the snow behind its
 ## exhaust to a small patch of slush (the engine's own warmth clears its deck:
-## Vehicle._snow_view). The heat is the heat haze's (Vfx's fires and the
+## VehicleSnow.tick). The heat is the heat haze's (Vfx's fires and the
 ## vehicles' exhausts). Thawed ground stays thawed after the fire is out, and
 ## whitens again only slowly, while the snow keeps falling on it. Looks only:
 ## each view keeps its own, and nothing here reaches the simulation.
@@ -86,7 +86,7 @@ func tick(dt: float) -> void:
 
 ## A vehicle's engine, running while it stands: once it's been still a while,
 ## the snow its exhaust blows on goes to slush, in a small patch just beyond
-## the outlet. The engine's warmth goes up through its deck (Vehicle._snow_view),
+## the outlet. The engine's warmth goes up through its deck (VehicleSnow.tick),
 ## not down into the snow under the hull: a vehicle with no outlet of its own
 ## on its model leaves the ground as it was.
 func _idling(v: Vehicle) -> void:
