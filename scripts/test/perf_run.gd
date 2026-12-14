@@ -323,6 +323,51 @@ func _ground_profile(path: String) -> void:
 const GROUND_PROFILE_ROUNDS := 3
 
 
+## --settings-profile: what each graphics setting costs the graphics card in
+## this battle: each is turned down (SETTINGS_TRIALS) and back, a few rounds,
+## and the difference timed as _census_frames does. Never saved: the player's
+## settings file is left as it was (Settings.set_v would write it).
+func _settings_profile(path: String) -> void:
+	await main.get_tree().create_timer(4.0).timeout
+	RenderingServer.viewport_set_measure_render_time(main.get_viewport().get_viewport_rid(), true)
+	var diffs := {}
+	for _pass in GROUND_PROFILE_ROUNDS:
+		for t: Array in SETTINGS_TRIALS:
+			var key: String = t[0]
+			var was: Variant = Settings.v.get(key)
+			if was == t[1]:
+				continue
+			var with := await _census_frames()
+			Settings.v[key] = t[1]
+			Settings.apply_global()
+			Settings.changed.emit()
+			var without := await _census_frames()
+			Settings.v[key] = was
+			Settings.apply_global()
+			Settings.changed.emit()
+			var label := "%s %s -> %s" % [key, str(was), str(t[1])]
+			if not diffs.has(label):
+				diffs[label] = []
+			(diffs[label] as Array).append(with - without)
+	var rows := []
+	for label: String in diffs:
+		var d: Array = diffs[label]
+		d.sort()
+		rows.append({"setting": label, "gpu_ms": snappedf(float(d[d.size() / 2]), 0.01), "rounds": d.map(func(x: float) -> float: return snappedf(x, 0.01))})
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.gpu_ms) > float(b.gpu_ms))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "settings": rows}, "\t"))
+	print("SETTINGS PROFILE ", JSON.stringify(rows))
+
+
+## [setting, the value it's turned down to] (--settings-profile)
+const SETTINGS_TRIALS := [["aa", 0], ["ssao", false], ["ssil", false], ["ssgi", 0], ["ssr", false],
+	["vol_fog", false], ["glow", false], ["shadows", 1], ["contact_shadows", false], ["cloud_shadows", false],
+	["alpine_haze", false], ["water", 1], ["post", false], ["mountain_clouds", 1], ["aniso", 1],
+	["effects", 1], ["decals", false]]
+
+
 ## A few frames let pass for a change to reach the renderer, then the
 ## graphics card's mean time a frame over the next few (ms).
 func _census_frames() -> float:
@@ -457,6 +502,8 @@ func _report() -> void:
 			_draw_census(String(args["perf-json"]).get_basename() + ".draws.json")
 		elif args.has("ground-profile") and world.has_view:
 			_ground_profile(String(args["perf-json"]).get_basename() + ".ground.json")
+		elif args.has("settings-profile") and world.has_view:
+			_settings_profile(String(args["perf-json"]).get_basename() + ".settings.json")
 	var samples: Array[float] = world.measured_ticks
 	if not samples.is_empty():
 		samples.sort()
