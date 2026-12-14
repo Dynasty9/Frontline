@@ -95,6 +95,65 @@ func test_the_native_search_turns_down_what_does_not_fit_together() -> void:
 	eq((search.call("pair_costs", solid, weight, 64, 16, corners, counts, PackedInt32Array([3, 3, 4, 4, 20, 5])) as PackedFloat64Array).size(), 0, "a map of another size")
 
 
+## A repair search remembers each pair it costed and the cells its search
+## read, and answers that pair again without searching while none of those
+## cells' ground has changed. Over a run of changes, small and large, near a
+## pair's way and far from it, and changed back again, every answer must be
+## what a search of its own on the ground as it stands gives, to the bit.
+func test_repair_costs_reused_only_while_the_ground_searched_is_unchanged() -> void:
+	if not ClassDB.class_exists("ClusterCosts"):
+		return
+	var side := 64
+	var c := 32
+	var solid := PackedByteArray()
+	solid.resize(side * side)
+	var weight := PackedFloat32Array()
+	weight.resize(side * side)
+	weight.fill(1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4410
+	var kept: RefCounted = ClassDB.instantiate("ClusterCosts")
+	# each cluster's entrances: cells round its edge
+	var corners: Array[Vector2i] = [Vector2i(0, 0), Vector2i(32, 0), Vector2i(0, 32), Vector2i(32, 32)]
+	var asked := 0
+	var ways := 0
+	for turn in 400:
+		# some ground changes: a cell or a patch, a wall or mud, or put back
+		for change in rng.randi_range(0, 3):
+			var at := Vector2i(rng.randi_range(0, side - 1), rng.randi_range(0, side - 1))
+			var size := rng.randi_range(1, 4)
+			var kind := rng.randi_range(0, 3)
+			for z in range(at.y, mini(side, at.y + size)):
+				for x in range(at.x, mini(side, at.x + size)):
+					var i := z * side + x
+					if kind == 0:
+						solid[i] = 1 - solid[i]
+					elif kind == 1:
+						weight[i] = [0.6, 1.0, 2.4, 4.0, 9.0][rng.randi_range(0, 4)]
+					else:
+						solid[i] = 0
+						weight[i] = 1.0
+		var o := corners[rng.randi_range(0, 3)]
+		var cells := PackedInt32Array()
+		for p in rng.randi_range(1, 12):
+			for e in 2:
+				var edge := rng.randi_range(0, 3)
+				var t := rng.randi_range(0, c - 1)
+				var q: Vector2i = [Vector2i(t, 0), Vector2i(c - 1, t), Vector2i(t, c - 1), Vector2i(0, t)][edge]
+				cells.append(o.x + q.x)
+				cells.append(o.y + q.y)
+		var fresh: RefCounted = ClassDB.instantiate("ClusterCosts")
+		var want: PackedFloat64Array = fresh.call("costs_between", solid, weight, side, c, o.x, o.y, cells)
+		var got: PackedFloat64Array = kept.call("costs_between", solid, weight, side, c, o.x, o.y, cells)
+		if got != want:
+			eq(got, want, "round %d's costs, remembered and searched afresh" % turn)
+			return
+		asked += want.size()
+		for w in want:
+			ways += int(w > 0.0)
+	check(asked > 1500 and ways > 1000, "the rounds asked for costs: %d, %d with a way" % [asked, ways])
+
+
 ## Ground changing in play (walls raised and knocked down, craters, mud) has
 ## each cluster it touches costed again. The native search does that in one
 ## call per cluster, the scripts a search at a time; the graphs that come out
