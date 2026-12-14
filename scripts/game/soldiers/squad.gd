@@ -10,6 +10,17 @@ var owner := 0
 var kind := ""
 var members: Array[Soldier] = []
 var known := {}  # eid -> {"e": Entity, "pos": Vector3, "t": float}
+# threat_points' copy of `known`, in the same order: each contact's man, where
+# he was last seen and when. report() adds a new contact at the end and
+# updates one seen again in place; a forgotten one has it built again at the
+# next ask. So
+# `known` changes only through report() and _forget_stale_contacts(), or
+# whatever changes it calls contacts_changed().
+var _tp_idx := {}  # eid -> index
+var _tp_e: Array[Entity] = []
+var _tp_pos := PackedVector3Array()
+var _tp_t := PackedFloat64Array()
+var _tp_stale := true
 var _combat_cache_t := -1.0
 var _combat_cache := false
 var _centroid_t := -1.0
@@ -184,12 +195,26 @@ func centroid() -> Vector3:
 func report(e: Entity) -> void:
 	if e == null or e.gone:
 		return
-	if not known.has(e.eid):
+	var fresh := not known.has(e.eid)
+	if fresh:
 		_briefing_t = -1.0
 		_buildings_t = -1.0
 	known[e.eid] = {"e": e, "pos": e.position, "t": world.time}
 	_combat_cache_t = world.time
 	_combat_cache = true
+	if _tp_stale:
+		return
+	# (a new contact goes last in `known`, as here; one seen again keeps its place)
+	if fresh:
+		_tp_idx[e.eid] = _tp_t.size()
+		_tp_e.append(e)
+		_tp_pos.append(e.position)
+		_tp_t.append(world.time)
+	else:
+		var i: int = _tp_idx[e.eid]
+		_tp_e[i] = e
+		_tp_pos[i] = e.position
+		_tp_t[i] = world.time
 
 
 func report_pos(p: Vector3) -> void:
@@ -257,23 +282,35 @@ func threat_points(origin: Vector3, n: int) -> Array:
 	if n <= 0:
 		return arr
 	# (Every man's sector check asks this, and a squad in a fight knows of
-	# dozens: one too far off, or no nearer than the n already found, is passed
-	# over before its man is looked at, as _insert_threat would pass it over.)
+	# dozens: it goes over its flat copy of them rather than `known`'s
+	# dictionaries, and one too far off, or no nearer than the n already found,
+	# is passed over before its man is looked at, as _insert_threat would pass
+	# it over.)
+	if _tp_stale:
+		_copy_contacts()
 	var now := world.time
-	for k: Dictionary in known.values():
-		if now - float(k.t) > 15.0:
+	var seen := _tp_t
+	var where := _tp_pos
+	var ox := origin.x
+	var oz := origin.z
+	var worst := 120.0 * 120.0
+	for i in seen.size():
+		if now - seen[i] > 15.0:
 			continue
-		var p: Vector3 = k.pos
-		var diff := p - origin
-		var distance := diff.x * diff.x + diff.z * diff.z
-		if distance > 120.0 * 120.0 or (arr.size() >= n and distance >= float(arr.back()[0])):
+		var p := where[i]
+		var dx := p.x - ox
+		var dz := p.z - oz
+		var distance := dx * dx + dz * dz
+		if distance > worst:
 			continue
-		var e: Entity = k.e
+		var e := _tp_e[i]
 		if e.gone:
 			continue
 		if e is Soldier and e.life != Soldier.Life.ALIVE:
 			continue
 		_insert_threat(arr, n, distance, p)
+		if arr.size() >= n:
+			worst = float(arr.back()[0])
 	for h: Variant in heard:
 		if world.time - float(h[1]) < 8.0:
 			var diff: Vector3 = h[0] - origin
@@ -284,6 +321,28 @@ func threat_points(origin: Vector3, n: int) -> Array:
 			break
 		out.append(arr[i][1] + Vector3(0, 1.5, 0))
 	return out
+
+
+## `known` was changed other than through report() or _forget_stale_contacts().
+func contacts_changed() -> void:
+	_tp_stale = true
+
+
+func _copy_contacts() -> void:
+	var n := known.size()
+	_tp_idx.clear()
+	_tp_e.resize(n)
+	_tp_pos.resize(n)
+	_tp_t.resize(n)
+	var i := 0
+	for id: Variant in known:
+		var k: Dictionary = known[id]
+		_tp_idx[id] = i
+		_tp_e[i] = k.e
+		_tp_pos[i] = k.pos
+		_tp_t[i] = k.t
+		i += 1
+	_tp_stale = false
 
 
 func _insert_threat(out: Array, n: int, distance: float, point: Vector3) -> void:
@@ -925,6 +984,7 @@ func _forget_stale_contacts() -> void:
 		if world.time - float(k.t) > 20.0 or k.e.gone:
 			known.erase(id)
 			_combat_cache_t = -1.0
+			_tp_stale = true
 	if not known.is_empty() or (not heard.is_empty() and world.time - float(heard.back()[1]) < 10.0):
 		alert_t = world.time
 
