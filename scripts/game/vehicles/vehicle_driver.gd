@@ -416,7 +416,7 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 		# A wheeled hull cannot pivot as its speed crosses zero.
 		veh.yaw_rate = clampf(veh.yaw_rate, -kmax * absf(veh.speed), kmax * absf(veh.speed))
 	if not veh._rev:
-		v_t = minf(minf(v_t, minf(veh._avoid_cap, veh._col_cap)), traffic_limit(Defs.dir_of(veh.rotation.y), v_t))
+		v_t = minf(minf(v_t, minf(veh._avoid_cap, veh.column.cap)), traffic_limit(Defs.dir_of(veh.rotation.y), v_t))
 	var want := -v_t if veh._rev else v_t
 	var rate: float = float(h[0]) if absf(want) > absf(veh.speed) and signf(want) == signf(veh.speed + want * 0.001) else float(h[1])
 	veh.speed = move_toward(veh.speed, want, rate * dt)
@@ -440,8 +440,8 @@ func _coast(dt: float) -> void:
 ## threat where it stands.
 func drive(dt: float) -> void:
 	var veh := _v
-	if veh.col_head != null:
-		veh._column_tick()
+	if veh.column.head != null:
+		veh.column.tick()
 	if veh._route_retry_t > 0.0 and veh.path.is_empty() and not veh.path_pending and not veh.track_broken:
 		veh._route_retry_t -= dt
 		if veh._route_retry_t <= 0.0:

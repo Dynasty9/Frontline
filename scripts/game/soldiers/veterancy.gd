@@ -73,7 +73,7 @@ static func gain(q: Squad, xp: float) -> void:
 		return
 	q.world.stat("vet_up_%d" % q.vet)
 	q.world.send_msg(q.team, "info", "%s is now %s." % [q.display_name(), NAMES[q.vet]])
-	var ld: Soldier = q.leader if q.leader != null and is_instance_valid(q.leader) and not q.leader.gone and q.leader.life == Soldier.Life.ALIVE else null
+	var ld: Soldier = q.leader if is_instance_valid(q.leader) and not q.leader.gone and q.leader.life == Soldier.Life.ALIVE else null
 	if ld != null:
 		var lines: Array = RANK_UP_LINES[1 if q.team == 1 else 0]
 		ld.say(String(lines[(q.sid + q.vet) % lines.size()]), true)

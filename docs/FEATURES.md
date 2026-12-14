@@ -2228,7 +2228,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   trunk stands in a well of bare needles its crown kept the snow off, ferns and nettles go to winter brown with snow
   in clumps on their upper fronds (the pine saplings keep their green), and deadwood and mossy stones
   carry it on their tops. A vehicle
-  (`Vehicle._snow_view`, the `snow_k` instance value) keeps it only on its flat tops (deck, turret roof, fenders,
+  (`VehicleSnow.tick`, the `snow_k` instance value) keeps it only on its flat tops (deck, turret roof, fenders,
   stowage), in patches of its own, while the glacis and sides shed it and the warm engine deck stays bare and wet;
   standing still it gathers a full load, and driving or swinging its turret shakes most of it off, faster the
   faster it goes, so a parked or wrecked hull carries far more than one in the fight. Its engine's warmth comes up

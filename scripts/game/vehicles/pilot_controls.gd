@@ -213,11 +213,11 @@ func _missile(dir: Vector3) -> void:
 	if best == null:
 		return
 	if best is Vehicle and (best as Vehicle).is_air() or best is Drone:
-		v._launch("sam", best)
+		v.gunnery.launch("sam", best)
 		v.sam_left -= 1
 		v.sam_t = v.world.time + float((v.vdef.sam as Array)[1])
 	else:
-		v._launch("atgm", best)
+		v.gunnery.launch("atgm", best)
 		v.atgm_left -= 1
 		v.atgm_t = v.world.time + float((v.vdef.atgm as Array)[1])
 	v.world.stat("pilot_missile")

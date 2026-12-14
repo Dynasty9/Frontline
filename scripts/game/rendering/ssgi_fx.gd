@@ -162,12 +162,10 @@ func _compile(pass_name: String, body: String) -> bool:
 func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	if callback_type != EFFECT_CALLBACK_TYPE_POST_TRANSPARENT or not _ready_rd:
 		return
-	var buffers := render_data.get_render_scene_buffers() as RenderSceneBuffersRD
+	var buffers := _scene_buffers(render_data)
 	if buffers == null:
 		return
 	var size: Vector2i = buffers.get_internal_size()
-	if size.x < 16 or size.y < 16:
-		return
 	var p: PackedFloat32Array = params
 	if p.size() != PARAMS:
 		return
@@ -282,12 +280,10 @@ func _textures(buffers: RenderSceneBuffersRD, hs: Vector2i, size: Vector2i) -> D
 func _snap(render_data: RenderData) -> void:
 	if not _ready_rd or not enabled:
 		return
-	var buffers := render_data.get_render_scene_buffers() as RenderSceneBuffersRD
+	var buffers := _scene_buffers(render_data)
 	if buffers == null:
 		return
 	var size: Vector2i = buffers.get_internal_size()
-	if size.x < 16 or size.y < 16:
-		return
 	var tex := _textures(buffers, Vector2i((size.x + 1) >> 1, (size.y + 1) >> 1), size)
 	var us := _uniforms("snap", [_smp(1, buffers.get_color_layer(0), true), _img(2, tex["opaque"])])
 	var cl := rd.compute_list_begin()

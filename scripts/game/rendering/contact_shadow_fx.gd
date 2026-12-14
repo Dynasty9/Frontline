@@ -105,12 +105,10 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 		if int(_old[i][1]) <= 0:
 			rd.free_rid(_old[i][0])
 			_old.remove_at(i)
-	var buffers := render_data.get_render_scene_buffers() as RenderSceneBuffersRD
+	var buffers := _scene_buffers(render_data)
 	if buffers == null:
 		return
 	var size: Vector2i = buffers.get_internal_size()
-	if size.x < 16 or size.y < 16:
-		return
 	if size != _mask_size:
 		_resize(size)
 	var depth: RID = buffers.get_depth_layer(0)

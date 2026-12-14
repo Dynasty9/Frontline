@@ -41,7 +41,7 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	assert(Mats.get_mat("alpine_stone").get_shader_parameter("stone_texture") is Texture2D, "Natural stones bind their photographic surface in merged batches")
 	var Surveyed: Resource = preload("res://assets/terrain/surveyed_alps.res")
 	assert(int(Surveyed.get_meta("width")) == 512)
-	for nm in ["mont_blanc", "matterhorn", "jungfrau"]:
+	for nm: String in ["mont_blanc", "matterhorn", "jungfrau"]:
 		var heights2: PackedFloat32Array = Surveyed.get_meta(nm)
 		assert(heights2.size() == 512 * 512)
 		for value in heights2:
@@ -126,7 +126,7 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	gen._alpine_scatter(scatter_b, 1.0)
 	assert(not scatter_a.is_empty() and scatter_a.size() <= 65, "Dressing is bounded and populated")
 	assert(scatter_a == scatter_b, "Dressing placement is seeded independently of simulation RNG")
-	for entry in scatter_a:
+	for entry: Array in scatter_a:
 		assert(is_equal_approx(entry[1].y, 7.92), "Dressing follows the authoritative ground")
 	for z in world.terrain.landform.n:
 		for x in world.terrain.landform.n:
@@ -148,11 +148,11 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	assert(World._unpack(World._pack(town.decor)) == town.decor, "Town elevations survive map transfer and replay serialization")
 	town.decor.clear()
 	town._front_fence(Vector3.ZERO, Vector3.BACK, Vector3.RIGHT, 14.0, 1.0, -4.0, 0)
-	for entry in town.decor:
+	for entry: Array in town.decor:
 		var center: Vector3 = entry[1]
 		var size: Vector3 = entry[3]
 		assert(size.x <= 2.2, "Fences have bounded breakable sections")
-		for opening in [Vector2(0.2, 1.8), Vector2(-5.4, -2.6)]:
+		for opening: Vector2 in [Vector2(0.2, 1.8), Vector2(-5.4, -2.6)]:
 			assert(center.x + size.x * 0.5 <= opening.x + 0.001 or center.x - size.x * 0.5 >= opening.y - 0.001, "Fences leave paths and drives open")
 	town.decor.clear()
 	var gate := town._approach(Vector3.ZERO, Vector3.BACK, Vector3.RIGHT, Vector3(4, 0, 5), 0.0, 2.0, 12.0)
@@ -274,11 +274,11 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	assert(forms_a.heights == forms_b.heights, "Baked rock forms place deterministically")
 	assert(Array(forms_a.heights).min() < 75.0 and Array(forms_a.heights).max() > 85.0, "Forms carve valleys and build rock masses, not just recolour ground")
 	assert(Landform.valid(forms_a.heights, 256))
-	for nm in ["buttress", "cirque", "saddle"]:
+	for nm: String in ["buttress", "cirque", "saddle"]:
 		var form: PackedFloat32Array = Landform.FORMS.get_meta(nm)
 		assert(form.size() == 33 * 33 and Array(form).min() >= 0.0 and Array(form).max() <= 1.0)
-	for nm in ["rock_face_03", "aerial_rocks_02", "aerial_grass_rock"]:
-		for suffix in ["color_height", "surface"]:
+	for nm: String in ["rock_face_03", "aerial_rocks_02", "aerial_grass_rock"]:
+		for suffix: String in ["color_height", "surface"]:
 			var tex: Texture2D = load("res://assets/terrain/%s_%s.png" % [nm, suffix])
 			var img := tex.get_image()
 			assert(img.get_size() == Vector2i(1024, 1024) and img.has_mipmaps(), "Packed relief textures keep distance filtering")
@@ -425,14 +425,14 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	heli.position = Vector3(-24, 16, 0)
 	var crossed := false
 	for i in 30 * 45:
-		heli._fly_to(Vector3(24, 16, 0), 1.0 / 30.0)
+		heli.heli_pilot.fly_to(Vector3(24, 16, 0), 1.0 / 30.0)
 		assert(heli.position.y >= world.ground_y(heli.position) + 0.14, "Rotorcraft must stay above a crossed ridge")
 		crossed = crossed or heli.position.x > 20.0
 	assert(crossed, "Terrain clearance must not strand a helicopter in its climb")
 	heli.position = Vector3(0, 25, 0)
 	heli.velocity = Vector3.ZERO
 	for i in 30 * 12:
-		heli._fly_to(Vector3(0, world.ground_y(Vector3.ZERO) + 0.15, 0), 1.0 / 30.0)
+		heli.heli_pilot.fly_to(Vector3(0, world.ground_y(Vector3.ZERO) + 0.15, 0), 1.0 / 30.0)
 	assert(absf(heli.position.y - world.ground_y(heli.position) - 0.15) < 0.02, "Touchdown is relative to elevated terrain")
 	heli.free()
 	var trench := Structure.new()
@@ -474,7 +474,7 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	var restored: PackedFloat32Array = World._unpack(World._pack(heights))
 	assert(restored == heights)
 	world.free()
-	for kind in ["asphalt", "pavement", "turf", "roof_tile", "roof_concrete", "fence_wood", "fence_rail", "brick", "plaster", "bark", "concrete", "concrete_floor", "wood", "wood_dark", "curbstone"]:
+	for kind: String in ["asphalt", "pavement", "turf", "roof_tile", "roof_concrete", "fence_wood", "fence_rail", "brick", "plaster", "bark", "concrete", "concrete_floor", "wood", "wood_dark", "curbstone"]:
 		var photo: Texture2D = Mats.get_mat(kind).get_shader_parameter("photo_color")
 		var surface: Texture2D = Mats.get_mat(kind).get_shader_parameter("photo_surface")
 		assert(photo != null and surface != null, "Town scans ship with colour and normal/roughness maps")
@@ -487,7 +487,7 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 ## A crossroads corner's kerb turns on a radius: the corner's paving stays
 ## out of the quarter circle by the road, lies on the slope, and faces up;
 ## the asphalt fills exactly that bite; and grass keeps off the whole corner.
-func check_rounded_corners(world, gen: MapGen) -> void:
+func check_rounded_corners(world: World, gen: MapGen) -> void:
 	var w := TownGen.WALK - TownGen.CURB
 	var r := TownGen.CORNER_R
 	var paving := Decor.new()
@@ -509,7 +509,7 @@ func check_rounded_corners(world, gen: MapGen) -> void:
 		outline.append(Vector2(0.0, w))
 		var bite := PackedVector2Array([Vector2.ZERO])
 		bite.append_array(arc)
-		for piece in [[outline, 0.12, w, true], [bite, 0.04, -1.0, false]]:
+		for piece: Array in [[outline, 0.12, w, true], [bite, 0.04, -1.0, false]]:
 			var mesh: ArrayMesh = paving._fan_mesh(piece[0], piece[1], at, piece[2])
 			var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 			var normals: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
@@ -547,7 +547,7 @@ func check_rounded_corners(world, gen: MapGen) -> void:
 	paving.free()
 
 
-func check_driveway_crossings(world, gen: MapGen) -> void:
+func check_driveway_crossings(world: World, gen: MapGen) -> void:
 	for yaw: float in [0.0, 0.7, PI]:
 		var along := Basis(Vector3.UP, yaw).x
 		var away := Basis(Vector3.UP, yaw).z
@@ -561,7 +561,7 @@ func check_driveway_crossings(world, gen: MapGen) -> void:
 		assert(town._curb_crossing(away * TownGen.FRONT + along, away, along, 2.6))
 		assert(town.decor[2] == untouched[0] and town.decor[3] == untouched[1], "Crossings preserve the opposite and perpendicular sidewalks")
 		assert(gen.rng.state == rng_before, "Driveway presentation must not change the generated battle")
-		for kind in ["walk", "curb"]:
+		for kind: String in ["walk", "curb"]:
 			var length := 0.0
 			var spans: Array[Vector2] = []
 			for entry: Array in town.decor:

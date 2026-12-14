@@ -211,7 +211,7 @@ func _nearest_free(engs: Array, p: Vector3, reach: float) -> Squad:
 	var best: Squad = null
 	var bd := reach
 	for sq: Squad in engs:
-		if sq.build_target != null and is_instance_valid(sq.build_target) and not sq.build_target.gone \
+		if is_instance_valid(sq.build_target) and not sq.build_target.gone \
 				and (sq.build_target.needs_work() or blowing(sq)):
 			continue
 		var d := Defs.flat(sq.centroid() - p).length()
