@@ -1007,6 +1007,16 @@ func _gather_lights() -> void:
 	if _local_mat == null or _ready_size < 0:
 		return
 	var f: Vector3 = world.cam.focus_pos if world and world.cam else Vector3.ZERO
+	var now := _nearest_lights(f)
+	_queue_changed(now)
+	_lights = now
+	_send_lights()
+
+
+## The nearest LOCAL_MAX lights in the probe_light group to `f`, at their
+## steady brightness (the flicker averaged out), by instance id:
+## [position, brightness, colour, reach, clear radius].
+func _nearest_lights(f: Vector3) -> Dictionary:
 	var found: Array = []
 	for n: Node in get_tree().get_nodes_in_group(&"probe_light"):
 		var l := n as OmniLight3D
@@ -1036,6 +1046,12 @@ func _gather_lights() -> void:
 	for id: int in _light_ema.keys():
 		if not is_instance_id_valid(id):
 			_light_ema.erase(id)
+	return now
+
+
+## Queues the tiles round every light that came, went, moved or changed since
+## the last look; a light near enough the same keeps what the tracer has.
+func _queue_changed(now: Dictionary) -> void:
 	# what changed: lights gone, come, moved a metre, or a quarter brighter or dimmer
 	for id: int in _lights:
 		if not now.has(id):
@@ -1049,7 +1065,11 @@ func _gather_lights() -> void:
 				continue
 			_queue_lit(o)
 		_queue_lit(a)
-	_lights = now
+
+
+## The lights as the local pass reads them (positions with reach, colours
+## times brightness with the clear radius).
+func _send_lights() -> void:
 	var pos := PackedVector4Array()
 	var col := PackedVector4Array()
 	pos.resize(LOCAL_MAX)

@@ -88,8 +88,8 @@ func test_trenches_excavate_collapse_repair_and_replicate_consistently() -> void
 	st.add_work(60.0)
 	check(st.hp == st.max_hp and is_equal_approx(st.trench_depth(), 1.2), "Clearing restores the damaged section")
 	var peer := make_trench(w, 3, Vector3(20, 0, 0))
-	for finished in [false, true]:
-		for fraction in [0.0, 0.124, 0.125, 0.2498, 0.25, 0.2501, 0.5, 0.75, 0.99, 1.0]:
+	for finished: bool in [false, true]:
+		for fraction: float in [0.0, 0.124, 0.125, 0.2498, 0.25, 0.2501, 0.5, 0.75, 0.99, 1.0]:
 			st.built = finished
 			st.progress = fraction
 			st.hp = st.max_hp * fraction if finished else st.max_hp
@@ -173,7 +173,7 @@ func test_trenches_excavate_collapse_repair_and_replicate_consistently() -> void
 	add_child(network)
 	network.rebuild()
 	var terrain_layers := Atmosphere.terrain_materials()
-	for material in [network.wall_mat, network.berm_mat, network.floor_mat, TrenchNet.bank_material()]:
+	for material: ShaderMaterial in [network.wall_mat, network.berm_mat, network.floor_mat, TrenchNet.bank_material()]:
 		check(material.get_shader_parameter("earth_colors") == terrain_layers[0], "Earthworks reuse the battlefield's photographic colour layers")
 		check(material.get_shader_parameter("earth_surfaces") == terrain_layers[1], "Earthworks retain packed normal, occlusion and roughness data")
 	for i in 100:
@@ -185,10 +185,10 @@ func test_trenches_excavate_collapse_repair_and_replicate_consistently() -> void
 	for i in 100:
 		var sample := Vector3(i * 0.37, 30.0, i * -0.29)
 		check(is_zero_approx(TrenchNet.cut_relief(sample, 0.0)) and is_zero_approx(TrenchNet.cut_relief(sample, 1.0)), "Cut relief meets the rim and authoritative floor without seams")
-		for depth in [0.2, 0.4, 0.6, 0.8]:
+		for depth: float in [0.2, 0.4, 0.6, 0.8]:
 			var relief := TrenchNet.cut_relief(sample, depth)
 			check(relief >= 0.0 and relief <= 0.081, "Earth clods stay within eight centimetres of the cut and clear of the walking route")
-	for heading in [0.0, 0.7, 2.2]:
+	for heading: float in [0.0, 0.7, 2.2]:
 		var shoring := Node3D.new()
 		var shoring_rng := RandomNumberGenerator.new()
 		shoring_rng.seed = 37
@@ -202,7 +202,7 @@ func test_trenches_excavate_collapse_repair_and_replicate_consistently() -> void
 			check(bounds.position.x >= -st.size.x * 0.5 and bounds.end.x <= st.size.x * 0.5, "Retaining panels stay between the end traverses")
 		st.yaw = original_yaw
 		shoring.free()
-	for rear_bank in [false, true]:
+	for rear_bank: bool in [false, true]:
 		var bank := WorksModels._bank_mesh(2.8, 1.0, 2.0, rear_bank)
 		var bank_arrays := bank.surface_get_arrays(0)
 		var bank_points: PackedVector3Array = bank_arrays[Mesh.ARRAY_VERTEX]
@@ -210,13 +210,13 @@ func test_trenches_excavate_collapse_repair_and_replicate_consistently() -> void
 		check(bank_points.size() > 1500 and bank_points.size() <= 3072, "Continuous bunker banks have a bounded triangle budget")
 		for i in bank_points.size():
 			check(bank_points[i].is_finite() and bank_normals[i].y > 0.0, "Bank corners keep finite upward-facing normals")
-		for t in [0.0, 0.25, 0.5, 0.75, 1.0]:
+		for t: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
 			check(WorksModels._bank_point(0.0, t, 2.8, 1.0, 2.0, rear_bank).y < 0.0, "The bunker approach stays clear of its bank")
 	check(TrenchNet.bank_material(true).get_shader_parameter("trench_mask") == network.tex, "Ground banks share the current world trench mask")
 	check(TrenchNet.bank_material(true).get_shader_parameter("cut_trench") and not TrenchNet.bank_material().get_shader_parameter("cut_trench"), "Excavation cuts bank toes but leaves roof soil intact")
 	var bank_center := Vector3(30, 0, 30)
 	bank_center.y = geology.height(bank_center)
-	for heading in [0.0, 0.7, 2.2]:
+	for heading: float in [0.0, 0.7, 2.2]:
 		var foundation := Transform3D(Basis(Vector3.UP, heading), bank_center)
 		for i in 64:
 			var angle := i * TAU / 64.0
@@ -254,7 +254,7 @@ func test_trenches_excavate_collapse_repair_and_replicate_consistently() -> void
 	samples.seed = 19
 	for i in 600:
 		var point := Vector3(samples.randf_range(-4, 10), 0, samples.randf_range(-3, 3))
-		for margin in [-0.3, -0.1]:
+		for margin: float in [-0.3, -0.1]:
 			check(is_equal_approx(network._draw_depth(point, margin), w.trench_depth(point, margin)), "Cached mesh depths agree with gameplay after local damage")
 	network.free()
 	var actor := SkinnedRifleman.new()
@@ -276,8 +276,8 @@ func test_trenches_excavate_collapse_repair_and_replicate_consistently() -> void
 	check(seam_normal.is_equal_approx(TrenchNet._berm_normal(mound_ring, 4, Vector3(-1,0.2,-1), true)), "Closed spoil strips share their lighting across the seam")
 	check(seam_normal.y > 0.0 and is_equal_approx(seam_normal.length(), 1.0), "Spoil lighting follows an upward unit surface normal")
 	check(TrenchNet._berm_normal([Vector3.ZERO,Vector3.ZERO], 0, Vector3.ZERO, false) == Vector3.UP, "Collapsed mound spans keep a finite normal")
-	for kind in ["trench", "bunker"]:
-		for side in [0, 1]:
+	for kind: String in ["trench", "bunker"]:
+		for side: int in [0, 1]:
 			var preview := Structure.preview_model(kind, side)
 			check(preview.get_child_count() > 0, "Standalone defense previews build without a battlefield")
 			preview.free()
