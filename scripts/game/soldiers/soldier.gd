@@ -305,7 +305,6 @@ var cf_until := 0.0:
 		body.cf_until = v
 var cf_pos := Vector3.ZERO
 var fteam := 0  # which fire team he's in (0 Alpha, 1 Bravo)
-var _sim_prev := Vector3.ZERO
 static var _prone_shape: BoxShape3D
 var _prone_query: PhysicsShapeQueryParameters3D
 # (_prone_check_t, how long his last look for room to lie down holds: SoldierBody.prone_check_t)
@@ -766,10 +765,12 @@ func _sync_special() -> void:
 
 ## What his own tick changes on nearly every tick goes to his body once, at
 ## the end of it (a setter on each would cost more than the copy saves).
-func _push_own() -> void:
-	body.own(posture, cover_type, cover_mat, peek_t, fire_t, reload_t, door_wait, slide_t, last_shot_t, position, act,
+## (`end` and `dt`: at the end of his tick, see _posture_sanity)
+func _push_own(end := 0, dt := 0.0) -> int:
+	return body.own(posture, cover_type, cover_mat, peek_t, fire_t, reload_t, door_wait, slide_t, last_shot_t, position, act,
 			int(at_cover) | int(peek_up) << 1 | int(vaulting) << 2
-			| int(_prone_back_goal != Vector3.INF or _prone_settle > 0.0) << 3 | int(blind) << 4 | int(cover_h > 0.0) << 5)
+			| int(_prone_back_goal != Vector3.INF or _prone_settle > 0.0) << 3 | int(blind) << 4 | int(cover_h > 0.0) << 5
+			| end, dt)
 
 
 
@@ -1158,8 +1159,7 @@ func sim_after_upkeep(dt: float, bits: int) -> void:
 	if bits & 2:
 		_update_doing()
 	if not bits & 1:
-		_sim_prev = position
-		motion_velocity = Vector3.ZERO
+		motion_velocity = Vector3.ZERO  # (where he stands his body noted as it settled him)
 		return
 	if roped != null:
 		_rope_hang()
@@ -1179,9 +1179,8 @@ func sim_after_upkeep(dt: float, bits: int) -> void:
 				SoldierCaptivity.captive_tick(self, dt)
 			Life.HIDDEN:
 				_hidden(dt)
-	_posture_sanity(dt)
 	motion_velocity = ((position - motion_start) / maxf(dt, 0.001)).limit_length(15.0)
-	_push_own()  # (and his body works out his flags once every man has had his tick)
+	_posture_sanity(dt)  # (and his body works out his flags once every man has had his tick)
 
 
 ## A man settled where he is (at a halt, on no task, nothing on his hands)
@@ -1194,35 +1193,38 @@ func _settled_tick(dt: float) -> bool:
 	_push_own()
 	if not body.settled_tick(dt, world.time):
 		return false
-	_sim_prev = position
 	motion_velocity = Vector3.ZERO
 	return true
 
 
 ## Nobody glides across the ground: a man who is moving is on his feet (or
-## crawling, deliberately) and moving his legs.
+## crawling, deliberately) and moving his legs. At the end of his tick, with
+## what his tick changed going to his body: a man lying down is checked for
+## room to lie there (a physics query), and his body checks the rest against
+## how far he went (SoldierBody.own, OWN_END).
 func _posture_sanity(dt: float) -> void:
-	if life != Life.ALIVE or dt <= 0.0:
-		_sim_prev = position
+	var end := OWN_END
+	if posture == Post.PRONE and life == Life.ALIVE and dt > 0.0:
+		body.prone_check_t -= dt
+		end |= OWN_ROOM_ASKED
+		if not _room_for_prone():
+			posture = Post.CROUCH
+	var was_posture := posture
+	var was_act := act
+	var fixed := _push_own(end, dt)
+	if fixed < 0:
 		return
-	body.prone_check_t -= dt
-	if posture == Post.PRONE and not _room_for_prone():
-		posture = Post.CROUCH
-	var sp := Defs.flat(position - _sim_prev).length() / dt
-	if posture == Post.CROUCH and act == Act.CRAWL:
-		act = Act.WALK if sp > 0.01 else Act.IDLE
-	_sim_prev = position
-	if sp < 0.3 or act in _ACTS_LOW_WHILE_MOVING:
-		return
-	var fixed := ""
-	if posture == Post.PRONE:
-		posture = Post.CROUCH if sp < 3.2 else Post.STAND
-		fixed = "prone"
-	if act in _ACTS_STANDING_STILL:
-		act = Act.RUN if sp > 3.2 else Act.WALK
-		fixed += "idle"
-	if fixed != "" and OS.has_environment("FL_DEBUG_PRONE"):
-		world.stat("posture_fix_%s_%s_%s" % [fixed, task, goal_kind])
+	posture = fixed & 0xff
+	act = fixed >> 8
+	if OS.has_environment("FL_DEBUG_PRONE"):
+		var what := ("prone" if posture != was_posture else "") + ("idle" if act != was_act and was_act in _ACTS_STANDING_STILL else "")
+		if what != "":
+			world.stat("posture_fix_%s_%s_%s" % [what, task, goal_kind])
+
+
+## SoldierBody.own's bits for the end of his tick (see _posture_sanity).
+const OWN_END := 64
+const OWN_ROOM_ASKED := 128
 
 
 func _room_for_prone() -> bool:
@@ -1338,7 +1340,13 @@ func _fatigue_tick(dt: float) -> void:
 func _alive(dt: float) -> void:
 	if _down != null and _descend_tick(dt):
 		return
-	_keep_out_of_deep_water()
+	if world.water != null:
+		# (dry ground, where nearly every man stands, answered here: Water.wet_at
+		# and TerrainMap.idx_of written out, as every man asks every tick)
+		var b: int = world.terrain.base[clampi(floori(position.z + TerrainMap.H), 0, TerrainMap.N - 1) * TerrainMap.N
+				+ clampi(floori(position.x + TerrainMap.H), 0, TerrainMap.N - 1)]
+		if b == TerrainMap.WATER or b == TerrainMap.SHALLOW:
+			_keep_out_of_deep_water()
 	if body.special:
 		_fatigue_tick(dt)
 	if dazed_t > 0.0:
@@ -1409,7 +1417,10 @@ func _task_tick(dt: float) -> void:
 		"":
 			var fight_dt := _fight_dt(dt)
 			if fight_dt > 0.0:
-				_fight_tick(fight_dt)
+				if world.measure_details:
+					_fight_tick(fight_dt)
+				else:
+					_fight_tick_work(fight_dt)  # (see _fight_tick_work)
 		SoldierTask.RESCUE:
 			SoldierCasualtyCare.rescue_tick(self, dt)
 		SoldierTask.ESCORT:
@@ -2140,11 +2151,19 @@ func _fight_tick(dt: float) -> void:
 		world.detail("_fight_tick", stamp)
 
 
+## (Each step here is a wrapper that times its _work when the world's
+## detail timers are on. Most men run this every tick, so with the timers
+## off each step's _work is called straight: a call less per step, some
+## 1,500 a tick in a 480-man fight.)
 func _fight_tick_work(dt: float) -> void:
-	var moving := _move_tick(dt, _speed())
+	var timed: bool = world.measure_details
+	var moving := _move_tick(dt, _speed()) if timed else _move_tick_work(dt, _speed())
 	if not moving and _prone_back_goal == Vector3.INF and _prone_settle <= 0.0:
 		_apply_sep(dt)
-		_settle_y(dt)
+		if timed:
+			_settle_y(dt)
+		else:
+			_settle_y_work(dt)
 		if at_cover and cover_n != Vector3.ZERO:
 			# tight to the barrier on his spot, watching across it
 			var off := Defs.flat(cover_pos - position)
@@ -2158,8 +2177,12 @@ func _fight_tick_work(dt: float) -> void:
 			_face(_sector, dt, 3.0)
 	else:
 		_shuffle = false
-	_weapon_tick(dt, moving, FireMode.NORMAL)
-	_choose_act(moving or _shuffle)
+	if timed:
+		_weapon_tick(dt, moving, FireMode.NORMAL)
+		_choose_act(moving or _shuffle)
+	else:
+		_weapon_tick_work(dt, moving, FireMode.NORMAL)
+		_choose_act_work(moving or _shuffle)
 	if _prone_back_goal != Vector3.INF or _prone_settle > 0.0:
 		act = Act.WALK if _prone_back_speed > 0.0 else Act.IDLE
 	SoldierDowntime.tick(self, dt, moving)

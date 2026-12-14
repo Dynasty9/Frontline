@@ -2,8 +2,8 @@ extends UnitTest
 ## Each man's and squad's upkeep data lives in one native table (see
 ## SoldierBody); a handle's row goes back to the table when the handle goes.
 ## A reused row starts afresh, and a man still pointing at a squad's old row
-## no longer reads it. Its flags show what its row holds, and a running
-## man gets out of breath.
+## no longer reads it. Its flags show what its row holds, a running man
+## gets out of breath, and nobody glides across the ground.
 
 const TIME := 50.0
 
@@ -80,3 +80,30 @@ func test_a_running_man_tires() -> void:
 	man.work = 2  # (carrying a stretcher)
 	man.upkeep_one(World.SIMULATION_STEP, TIME)
 	check(is_equal_approx(man.stamina, 1.0 - 0.07 * World.SIMULATION_STEP), "stamina %f, the stretcher's weight too" % man.stamina)
+
+
+## At the end of his tick his body checks his posture against how far he
+## went since his last (Soldier._posture_sanity): nobody glides across the
+## ground lying down or standing idle.
+func test_his_posture_is_checked_against_how_far_he_went() -> void:
+	var man := SoldierBody.new()
+	var dt := 1.0 / 30.0
+	const END := 64  # (OWN_END)
+	const CROUCH := 1
+	const PRONE := 2
+	const IDLE := 0
+	const WALK := 1
+	const RUN := 2
+	const CRAWL := 11
+	eq(man.own(PRONE, 0, -1, 0.0, 0.0, 0.0, 0.0, 0.0, -99.0, Vector3.ZERO, IDLE, END, dt), -1, "at a halt: as he was")
+	var fixed: int = man.own(PRONE, 0, -1, 0.0, 0.0, 0.0, 0.0, 0.0, -99.0, Vector3(0.05, 0.0, 0.0), IDLE, END, dt)
+	eq(fixed & 0xff, CROUCH, "moving at a walk: not lying down")
+	eq(fixed >> 8, WALK, "and walking, not idle")
+	fixed = man.own(CROUCH, 0, -1, 0.0, 0.0, 0.0, 0.0, 0.0, -99.0, Vector3(0.25, 5.0, 0.0), IDLE, END, dt)
+	eq(fixed >> 8, RUN, "faster than a walk: running (however far he climbed)")
+	eq(man.own(CROUCH, 0, -1, 0.0, 0.0, 0.0, 0.0, 0.0, -99.0, Vector3(0.25, 5.0, 0.0), CRAWL, END, dt), CROUCH | IDLE << 8,
+			"a crouching man not crawling anywhere is idle")
+	eq(man.own(CROUCH, 0, -1, 0.0, 0.0, 0.0, 0.0, 0.0, -99.0, Vector3(9.0, 0.0, 0.0), IDLE, 0, dt), -1,
+			"not the end of his tick: nothing checked")
+	man.life = 2  # (dead)
+	eq(man.own(PRONE, 0, -1, 0.0, 0.0, 0.0, 0.0, 0.0, -99.0, Vector3(20.0, 0.0, 0.0), IDLE, END, dt), -1, "a dead man is left lying")
