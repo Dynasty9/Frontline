@@ -88,7 +88,7 @@ var _route_retries := 0
 var assault := false  # attack-move: halt to shoot whenever there's a target
 var passengers: Array = []  # soldiers riding inside
 var assault_dest := Vector3.INF
-var _dis_t := 0.0
+var carrier := TroopCarrier.new(self)  # (host) the men in the back: in, out, and when
 # helicopters
 var heli_home: Structure = null
 var rotor: Node3D
@@ -744,119 +744,23 @@ func _aboard() -> Array:
 	return passengers
 
 
-## A soldier climbs in (he's hidden inside until it dismounts him).
+## A soldier climbs in (TroopCarrier.board).
 func board(s: Soldier) -> bool:
-	if seats_free() <= 0 or (is_heli() and (position.y - world.ground_y(position)) > 1.0) or gone:
-		return false
-	passengers.append(s)
-	s.riding = self
-	s.hide_in("vehicle", 9999.0, null)
-	world.stat("boarded")
-	_pax_changed()
-	return true
+	return carrier.board(s)
 
 
-## Fill the troop compartment with a fresh squad (IFVs and APCs come with one).
+## Fill the troop compartment with a fresh squad (TroopCarrier.embark_new_squad).
 func embark_new_squad() -> void:
-	var key := String(vdef.get("carry", ""))
-	if key == "" or not Defs.SQUADS.has(key):
-		return
-	var sq: Squad = world.rules.spawn_squad(key, team, owner_peer, position)
-	for s in sq.members:
-		passengers.append(s)
-		s.riding = self
-		s.hide_in("vehicle", 9999.0, null)
-	_pax_changed()
+	carrier.embark_new_squad()
 
 
-## The bank or beach a boat is lying off (within reach of wading), or INF.
-func _shore() -> Vector3:
-	var s := world.nav.nearest_walkable(position)
-	return s if Defs.flat(s - position).length() < 15.0 else Vector3.INF
-
-
-## Ramp down: the section piles out behind the vehicle and goes to work.
-## The player can drop only some of them: `n` men (the last in, so a squad's
-## leader stays with the rest of it), or squad `sid`; the rest stay aboard
-## until they're dismounted too, or it moves on and stops again.
+## Ramp down: `n` men (the last in), squad `sid`, or all of them (TroopCarrier.dismount).
 func dismount(n := 0, sid := 0) -> void:
-	if passengers.is_empty():
-		return
-	var out := []
-	for s: Variant in passengers:
-		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN and (sid == 0 or s.sid == sid):
-			out.append(s)
-	if n > 0 and n < out.size():
-		out = out.slice(out.size() - n)
-	if out.is_empty():
-		return
-	var partial := out.size() < passengers.size()
-	var back := -Defs.dir_of(rotation.y)
-	var side := back.cross(Vector3.UP)
-	if is_boat():
-		# over the side and up the beach
-		var shore := _shore()
-		if shore == Vector3.INF:
-			return
-		var up := Defs.flat(shore - position).normalized()
-		back = up
-		side = up.cross(Vector3.UP)
-	var sqs := []
-	var i := 0
-	for s: Variant in out:
-		s.riding = null
-		var at := position + back * 3.6 + side * (i - 1.5) * 1.3
-		if is_boat():
-			at = world.nav.nearest_walkable(_shore() + side * (i - 1.5) * 1.3)
-		s.unhide(at)
-		passengers.erase(s)
-		if s.squad and not s.squad in sqs:
-			sqs.append(s.squad)
-		i += 1
-	# (men who died aboard, or were freed, go from the list too)
-	for s: Variant in passengers.duplicate():
-		if not is_instance_valid(s) or s.gone or s.life != Soldier.Life.HIDDEN:
-			passengers.erase(s)
-	keep_aboard = partial and not passengers.is_empty()
-	_pax_changed()
-	world.stat("dismount_part" if partial else "dismount")
-	var fwd := Defs.dir_of(rotation.y)
-	for sq: Variant in sqs:
-		var lead: Soldier = sq.get_leader()
-		if lead:
-			if partial:
-				lead.say("Dismount! You lot, with me!" if team == 0 else "Out! You, you, with me!", true)
-			else:
-				lead.say("Dismount! Go, go, go!" if team == 0 else "Out! Everybody out!", true)
-		if (assault or is_boat()) and assault_dest != Vector3.INF:
-			sq.order_assault(assault_dest, fwd)
-		else:
-			sq.order_defend(position + fwd * 8.0, fwd)
+	carrier.dismount(n, sid)
 
 
 func _dismount_check(dt: float) -> void:
-	if passengers.is_empty() or base() == "lift_heli":
-		return
-	_dis_t -= dt
-	if _dis_t > 0.0:
-		return
-	_dis_t = 0.5
-	if is_boat():
-		# boats put their men ashore where they stop by a bank or a beach -
-		# at the end of a trip, not the moment they've climbed aboard
-		if _landing and path_i >= path.size() and absf(speed) < 0.8 and _shore() != Vector3.INF:
-			_landing = false
-			dismount()
-		return
-	var arrived := path_i >= path.size() and speed < 0.6
-	var close := false
-	if assault:
-		for e: Variant in world.units_near(position, 70.0):
-			if e.team != team and e.team >= 0 and e.visible_to_team(team) and (not (e is Soldier) or e.life == Soldier.Life.ALIVE):
-				close = true
-				break
-	if hp < max_hp * 0.4 or (not keep_aboard and (arrived or close)):
-		dismount()
+	carrier.check(dt)
 
 
 ## Can this helicopter lift that vehicle on its sling? (See SlingLoad.)
