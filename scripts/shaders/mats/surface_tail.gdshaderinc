@@ -7,10 +7,10 @@ uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disabl
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 instance uniform vec4 tint : source_color = vec4(1.0);
 instance uniform vec3 pofs = vec3(0.0);
-// A vehicle's own snow (Vehicle._snow_view): how much it carries (a parked or
+// A vehicle's own snow (VehicleSnow.tick): how much it carries (a parked or
 // wrecked hull all of it, one on the move far less), a seed so no two match
 // (the fraction) and how long its engine has run (the whole part, in quarters
-// of Vehicle.ENGINE_WARM), and where its warm engine deck lies (x, z in the
+// of VehicleSnow.ENGINE_WARM), and where its warm engine deck lies (x, z in the
 // hull's frame). A burning structure's carry falls as its fire melts the snow
 // off it (Structure.melt_snow).
 instance uniform vec4 snow_k = vec4(1.0, 0.0, 10000.0, 10000.0);
@@ -2052,7 +2052,7 @@ void fragment() {
 		// it slides off the glacis and the sides but for their ledges; the engine
 		// deck is warm and stays bare and wet, the warmth spreading the longer the
 		// engine runs, and a hull on the move shakes and blows most of it off
-		// (Vehicle._snow_view: snow_k). The pattern rides with the hull, so its
+		// (VehicleSnow.tick: snow_k). The pattern rides with the hull, so its
 		// snow keeps its place. (Running gear churns it straight off, glass is
 		// wiped or warm, a burnt hull is still too hot; a burning roof or wreck
 		// melts its own, SnowMelt and Structure.melt_snow.)

@@ -179,6 +179,7 @@ func test_a_hit_knocks_his_head_away_from_it() -> void:
 	from_left.pilot = cv.pilot
 	from_left.flinch(Vector3(-1.0, 0.0, 0.0))
 	check(from_left._punch.y < 0.0, "from the left, turned right (%.3f)" % from_left._punch.y)
+	cv.pilot.free()
 	cv.free()
 	from_left.free()
 
@@ -229,6 +230,7 @@ func test_the_keyboard_is_his_hands() -> void:
 	_key_ev(KEY_W, false)
 	cv._read()
 	near(c.throttle, 0.0, 0.001, "let go: still")
+	cv.pilot.free()
 	cv.free()
 
 

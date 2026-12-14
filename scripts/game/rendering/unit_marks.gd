@@ -115,6 +115,25 @@ func _process(dt: float) -> void:
 		_ticks.multimesh.visible_instance_count = 0
 		return
 	var lt := world.local_team
+	var hover := _hover_target(inp)
+	var hover_sid := hover.x
+	var hover_veh := hover.y
+	_follow_hover(hover_sid if hover_sid != 0 else -hover_veh, dt)
+	var hover_a := hover_alpha
+	if _theme_rev != UiKit.theme_rev:
+		_theme_rev = UiKit.theme_rev  # (the theme's accent and text, as the HUD has them)
+		_set_col("sel_col", UiKit.ACCENT)
+		_set_col("hover_col", UiKit.TEXT)
+	var hostile_team := _mark_soldiers(inp, hover_sid, lt, hover_a)
+	hostile_team = maxi(hostile_team, _mark_vehicles(inp, hover_veh, lt, hover_a))
+	if hostile_team >= 0 and hostile_team != _hostile_team:
+		_hostile_team = hostile_team
+		_set_col("hostile_col", Defs.TEAM_COLORS[hostile_team])
+
+
+## The squad (x: its sid) or vehicle (y: its eid) under the hand, as the HUD
+## has it, else as the input does; 0 for none.
+func _hover_target(inp: PlayerInput) -> Vector2i:
 	var hover_sid := 0
 	var hover_veh := 0
 	if world.hud:
@@ -125,7 +144,12 @@ func _process(dt: float) -> void:
 			hover_sid = (inp.hover as Soldier).sid
 		elif inp.hover is Vehicle:
 			hover_veh = inp.hover.eid
-	var key := hover_sid if hover_sid != 0 else -hover_veh
+	return Vector2i(hover_sid, hover_veh)
+
+
+## How long the hand has been on the same thing (`key`), and so how strongly
+## its marks show (hover_alpha).
+func _follow_hover(key: int, dt: float) -> void:
 	if key != _hover_key:
 		_hover_key = key
 		_hover_age = 0.0
@@ -133,13 +157,12 @@ func _process(dt: float) -> void:
 		_hover_age += dt
 	# the flicker as the hand arrives: off, on, off, then held
 	hover_alpha = 1.0 if _hover_age >= FLICKER or int(_hover_age / FLICKER * 4.0) % 2 == 1 else 0.25
-	var hover_a := hover_alpha
-	var hostile_team := -1
-	if _theme_rev != UiKit.theme_rev:
-		_theme_rev = UiKit.theme_rev  # (the theme's accent and text, as the HUD has them)
-		_set_col("sel_col", UiKit.ACCENT)
-		_set_col("hover_col", UiKit.TEXT)
 
+
+## The rings under the selected men, then under the squad the hand is on if
+## it isn't selected too. Returns the highest enemy team marked (-1 for none).
+func _mark_soldiers(inp: PlayerInput, hover_sid: int, lt: int, hover_a: float) -> int:
+	var hostile_team := -1
 	# the selection (PlayerInput keeps its men: no pass over the whole army),
 	# then the squad under the hand if it isn't selected too
 	_n = 0
@@ -159,7 +182,13 @@ func _process(dt: float) -> void:
 	_flush(_rings.multimesh)
 	_ring_buf = _buf
 	_buf = PackedFloat32Array()
+	return hostile_team
 
+
+## The corner ticks round the selected vehicles, then round the vehicle the
+## hand is on. Returns the highest enemy team marked (-1 for none).
+func _mark_vehicles(inp: PlayerInput, hover_veh: int, lt: int, hover_a: float) -> int:
+	var hostile_team := -1
 	_n = 0
 	_buf = _tick_buf
 	_tick_buf = PackedFloat32Array()
@@ -173,10 +202,7 @@ func _process(dt: float) -> void:
 	_flush(_ticks.multimesh)
 	_tick_buf = _buf
 	_buf = PackedFloat32Array()
-	if hostile_team >= 0 and hostile_team != _hostile_team:
-		_hostile_team = hostile_team
-		_set_col("hostile_col", Defs.TEAM_COLORS[hostile_team])
-
+	return hostile_team
 
 func _set_col(param: StringName, c: Color) -> void:
 	for m: ShaderMaterial in [_ring_mat, _tick_mat]:
