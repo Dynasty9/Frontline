@@ -305,7 +305,7 @@ static func plane_for(v: Vehicle, eye: Vector3, ex: Array, reach: float) -> Proj
 		if p.drop == "" or p.gone or p.team == v.team or p.team < 0:
 			continue
 		var d := Defs.flat(p.position - v.position).length()
-		if d < bd and w.combat.can_see_from(eye, p, ex, false):
+		if d < bd and w.combat.can_see_from(eye, p, ex):
 			bd = d
 			best = p
 	return best
