@@ -1014,3 +1014,61 @@ cuts in each man's every-tick steps:
 The fights do not change: the attack, breach, tank, tactics and stress
 fingerprints are identical to stage 2. tests/unit/soldier_rows.gd covers the
 posture check.
+
+## The weapon tick's setup, trimmed (14 December 2026)
+
+Timed step by step, each man's weapon tick came to about 4 ms a tick in the
+480-man combat run, 2.3 ms of it before any shot: working out whether he is
+pinned and in danger, and which posture he wants. Four cuts there, none of
+which changes what he decides:
+
+- **Water**: `Water.depth_at` was asked for every man every tick (0.34 ms).
+  Dry ground, where nearly every man stands, is now answered by
+  `Soldier._on_water_cell`, one look at the ground map; `_alive`'s deep-water
+  check uses the same look.
+- **Prone reset**: `_cancel_prone_backstep` ran for every man not lying down;
+  it now runs only when there is a backstep to cancel.
+- **Pin level**: `Squad.pin_at` is kept from one change of the squad's
+  morale, rank or drill to the next instead of worked out for each man.
+- **Suppression** is read from the man's row once per weapon tick, and
+  `cur_weapon` and `_danger` are written out where it asks them.
+
+| combat, 480 men, Godot 4.8, timers off | stage 3 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, two paired runs each | 16.8 ms | 16.3 ms (faster in 8 of 12 pairs; mean -0.54, SE 0.23) |
+| total sim per tick, same runs | 25.2 ms | 24.6 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 3.
+
+## A round's flight, asked about natively (14 December 2026)
+
+Timed step by step, each round fired cost about 145 µs, close to 1.4 ms a
+tick in the 480-man combat run. Most of it went on asking who was near its
+flight and which squads heard it, and every sight line and round also asked
+the smoke whether it closed the line (about 0.4 ms a tick, 14 clouds). Three
+cuts, none of which changes what anyone does:
+
+- **Suppression**: `World.soldiers_near_line` has the native grid drop the
+  men it can see are more than 3 m from the round's line from above (a gap
+  seen from above is never longer than it is), so `Combat._suppress` measures
+  about 11 men a round instead of 35.
+- **Squad reports**: `World.enemy_squads_near` asks the grid for the squads
+  themselves (`UnitGrid.enemy_squads`), each once, in the order their men
+  come, instead of handing every man in 75 m to the script.
+- **Smoke**: the clouds go to a native `SmokeSet` when they are copied out,
+  and `Combat.smoke_blocks` puts each line to it. It works the same sums in
+  the same widths as the script (a Vector3's sums in floats, the rest in
+  doubles), so a line that only grazes a cloud gets the same answer.
+
+| combat, 480 men, Godot 4.8, timers off | stage 4 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, three paired runs each | 15.2 ms | 14.6 ms (faster in 13 of 18 pairs; mean -0.57, SE 0.24) |
+| total sim per tick, same runs | 22.9 ms | 22.4 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 4.
+
+Each read a native class makes of a man (where he stands, his squad) costs
+0.2 to 0.4 µs here, so moving a loop native only pays when it cuts how many
+men are read.

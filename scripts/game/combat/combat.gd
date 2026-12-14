@@ -112,6 +112,8 @@ var _smoke_r := PackedFloat32Array()  # and its radius
 var _smoke_stale := true
 var _smoke_tick := -1  # the sim tick and the physics frame the lists were made on
 var _smoke_frame := -1
+## (with the native library) the clouds again, and the test put to them there
+var _smoke_set: RefCounted = ClassDB.instantiate("SmokeSet") if ClassDB.class_exists("SmokeSet") else null
 
 
 ## A smoke round's cloud or a fire's smoke has grown, thinned, moved, come or
@@ -135,11 +137,23 @@ func _smoke_lists() -> void:
 	for sm: Array in world.fires.smokes:
 		_smoke_c.append(sm[0])
 		_smoke_r.append(sm[1])
+	if _smoke_set:
+		_smoke_set.set_clouds(_smoke_c, _smoke_r)
 
 
 func smoke_blocks(a: Vector3, b: Vector3) -> bool:
 	if _smoke_stale or _smoke_tick != world.sim_ticks or _smoke_frame != Engine.get_physics_frames():
 		_smoke_lists()
+	if _smoke_r.is_empty():
+		return false
+	if _smoke_set:
+		return _smoke_set.blocks(a, b)
+	return _smoke_blocks_script(a, b)
+
+
+## smoke_blocks' test in script: what the native SmokeSet does (the same sums
+## in the same widths), and what is done without it.
+func _smoke_blocks_script(a: Vector3, b: Vector3) -> bool:
 	var ab := b - a
 	var l2 := ab.length_squared()
 	var lo := a.min(b)
@@ -463,7 +477,7 @@ func _through_hits(shooter: Entity, hp: Vector3, end: Vector3, w: Dictionary, dm
 
 func _suppress(a: Vector3, b: Vector3, team: int, amount: float, hit_tgt: Entity) -> void:
 	# (a man within 3 m of the line is within 3 m of it on the ground too)
-	for s in world.soldiers_by_line(a, b, 3.0):
+	for s: Soldier in world.soldiers_near_line(a, b, 3.0):
 		if s.team == team or s.life != Soldier.Life.ALIVE or s == hit_tgt:
 			continue
 		var d := Defs.dist_point_segment(s.position + Vector3(0, 1.0, 0), a, b)

@@ -1337,16 +1337,20 @@ func _fatigue_tick(dt: float) -> void:
 		body.stamina = minf(1.0, body.stamina + (0.06 if posture != Post.STAND else 0.045) * dt)
 
 
+## He stands on a cell of water or shallows: anywhere else he is on dry
+## ground and has no depth to mind (Water.depth_at, too_deep). TerrainMap.idx_of
+## written out, as every man asks every tick.
+func _on_water_cell() -> bool:
+	var b: int = world.terrain.base[clampi(floori(position.z + TerrainMap.H), 0, TerrainMap.N - 1) * TerrainMap.N
+			+ clampi(floori(position.x + TerrainMap.H), 0, TerrainMap.N - 1)]
+	return b == TerrainMap.WATER or b == TerrainMap.SHALLOW
+
+
 func _alive(dt: float) -> void:
 	if _down != null and _descend_tick(dt):
 		return
-	if world.water != null:
-		# (dry ground, where nearly every man stands, answered here: Water.wet_at
-		# and TerrainMap.idx_of written out, as every man asks every tick)
-		var b: int = world.terrain.base[clampi(floori(position.z + TerrainMap.H), 0, TerrainMap.N - 1) * TerrainMap.N
-				+ clampi(floori(position.x + TerrainMap.H), 0, TerrainMap.N - 1)]
-		if b == TerrainMap.WATER or b == TerrainMap.SHALLOW:
-			_keep_out_of_deep_water()
+	if world.water != null and _on_water_cell():
+		_keep_out_of_deep_water()
 	if body.special:
 		_fatigue_tick(dt)
 	if dazed_t > 0.0:
@@ -2320,11 +2324,13 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		reload_t -= dt
 		if reload_t <= 0.0:
 			_finish_reload()
-	var w := cur_weapon()
+	var w := gun_override if not gun_override.is_empty() else wdef  # (cur_weapon)
+	# (read once: nothing in this tick changes it before he fires)
+	var supp: float = body.suppression
 	# a shaken squad is pinned sooner; a man who'll take a risk comes up
 	# under fire a cautious one would wait out
-	var pinned := body.suppression >= (squad.pin_at() if squad else 60.0) + 8.0 * drive
-	var danger := _danger()
+	var pinned := supp >= (squad.pin_at() if squad else 60.0) + 8.0 * drive
+	var danger := supp > 5.0 or not vis_targets.is_empty() or (squad != null and squad.in_combat())  # (_danger)
 	var have_target := _target_valid(target)
 	var own_cf := cf_until > world.time
 	var cf := own_cf or (squad != null and squad.cover_fire_until > world.time)
@@ -2341,7 +2347,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		# behind the gun: kneeling in a nest, standing on the fire step of a
 		# trench bay; under fire too heavy to work the gun he gets down
 		var bay: bool = mounted != null and mounted.variant == 1
-		var down := body.suppression >= 88.0
+		var down := supp >= 88.0
 		want = (Post.CROUCH if bay else Post.PRONE) if down else (Post.STAND if bay else Post.CROUCH)
 		shoot_ok = not down
 		peek_up = false
@@ -2353,7 +2359,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		elif goal_kind == MoveGoal.COVER and danger and Defs.flat(goal - position).length() < 4.0:
 			want = Post.CROUCH  # the last few metres to the wall, or along it: bent double
 		else:
-			want = Post.CROUCH if (move_mode == 0 and danger and body.suppression > 20.0) else Post.STAND
+			want = Post.CROUCH if (move_mode == 0 and danger and supp > 20.0) else Post.STAND
 		shoot_ok = move_mode == 0 and want != Post.PRONE and not _shifting
 		peek_up = false
 		blind = false
@@ -2381,7 +2387,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		if pinned:
 			want = Post.PRONE
 		elif danger:
-			want = Post.PRONE if body.suppression > 35.0 else Post.CROUCH
+			want = Post.PRONE if supp > 35.0 else Post.CROUCH
 		elif _sector != Vector3.ZERO:
 			# out in the open at a halt: take a knee; the gun goes down on its bipod
 			want = Post.PRONE if utype in _MG_TYPES else Post.CROUCH
@@ -2399,7 +2405,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	if body.hit_dirt_t > 0.0 and mode != FireMode.ESCORT and not moving:
 		want = Post.PRONE
 		shoot_ok = false
-	if world.water and world.water.depth_at(position) > 0.15:
+	if world.water != null and _on_water_cell() and world.water.depth_at(position) > 0.15:
 		want = Post.STAND
 	# A brief duck should not abandon a useful firing position.
 	if want == Post.PRONE and not moving and mode == FireMode.NORMAL and (not at_cover or pinned):
@@ -2407,12 +2413,13 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 			want = Post.CROUCH
 			if _prone_back_goal != Vector3.INF or _prone_settle > 0.0: shoot_ok = false
 	else:
-		_cancel_prone_backstep()
+		if _prone_back_goal != Vector3.INF or _prone_back_speed != 0.0 or _prone_settle != 0.0:
+			_cancel_prone_backstep()
 		if want == Post.PRONE and not _room_for_prone(): want = Post.CROUCH
 	posture = want
 	if not shoot_ok or reload_t > 0.0 or w.is_empty() or (fire_t > 0.0 and crew_mount() == null):
 		return
-	if body.suppression >= 88.0 and mode != FireMode.ESCORT:
+	if supp >= 88.0 and mode != FireMode.ESCORT:
 		return
 	if squad and squad.ambush and mode == FireMode.NORMAL and forced_target == null:
 		return  # holding fire till the leader springs it
