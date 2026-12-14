@@ -13,7 +13,7 @@ extends Node3D
 ## plane comes in to suit). It's view only: what the rifle hits is the host's.
 
 const SCALE := 0.25
-const NEAR := 0.02
+const NEAR := 0.01
 
 ## Poses in the camera's frame, at full size: [where the gun's grip is, its turn
 ## (pitch, yaw, roll)]. Forward is -z. The aimed pose is worked out from the
@@ -28,10 +28,19 @@ const JAB := [Vector3(-0.1, 0.06, -0.2), Vector3(0.25, 0.9, -0.5)]
 const LOWERED := [Vector3(0.12, -0.3, 0.12), Vector3(-0.7, 0.5, 0.4)]
 
 var sight_y := 0.115  # the sight line above the grip (m): the ACOG's
+## The poses this rifle is held in (`HIP`, `SPRINT`, `AIM_Z`): the character's
+## carbine has a shorter stock behind its grip than the simple one, and is
+## held further out so the butt stays clear of the lens.
+var hip_pose: Array = HIP
+var sprint_pose: Array = SPRINT
+var aim_z := AIM_Z
+var reload_dip: Array = RELOAD_DIP
+var jab_pose: Array = JAB
 ## A magnified optic (the M4's ACOG): looking through it the view is the
 ## scope's picture (`CommanderView.scoped`), not the back of its body.
 var optic := true
 var muzzle := Vector3(0.0, 0.02, -0.52)
+var reticle: MeshInstance3D  # the reflex sight's dot, when the rifle has one
 var rig: Node3D
 var gun: Node3D
 var flash: MeshInstance3D
@@ -44,15 +53,17 @@ var jab := 0.0  # 0 .. 1, how far into a stroke with the butt (`JAB`)
 
 
 ## The hands for a commander of `team` carrying `weapon` (a unit's weapon key:
-## "rifle" for the M4, "ak").
-static func make(team: int, weapon: String) -> CommanderHands:
+## "rifle" for the M4, "ak"). `look`, his character on the field, if he wears
+## one: his sleeves are printed in its camouflage. `host`, a node in the scene
+## tree, to pose the character's arms under once a game (FirstPersonArms).
+static func make(team: int, weapon: String, look: SkinnedRifleman = null, host: Node = null) -> CommanderHands:
 	var h := CommanderHands.new()
 	h.name = "CommanderHands"
-	h._build(team, weapon)
+	h._build(team, weapon, look, host)
 	return h
 
 
-func _build(team: int, weapon: String) -> void:
+func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> void:
 	rig = Node3D.new()
 	rig.scale = Vector3.ONE * SCALE
 	add_child(rig)
@@ -61,7 +72,14 @@ func _build(team: int, weapon: String) -> void:
 	var dark := Color(0.1, 0.1, 0.1)
 	var steel := Color(0.15, 0.15, 0.15)
 	var fore := -0.3
-	if weapon == "ak":
+	var real: Dictionary = FirstPersonArms.baked(host) if host != null else {}
+	if not real.is_empty():
+		_real_arms(real, look)
+		if weapon == "ak":
+			_real_akm()
+		else:
+			_real_carbine(real)
+	elif weapon == "ak":
 		SoldierModel.akm(gun, dark, Color(0.3, 0.2, 0.12), steel)
 		sight_y = 0.064  # the notch of the rear sight and the tip of the front post
 		_iron_sights(dark)
@@ -70,12 +88,13 @@ func _build(team: int, weapon: String) -> void:
 		fore = -0.25
 	else:
 		SoldierModel.m4(gun, dark, dark, steel, false, fore)
-	# the hands on it, and his sleeves going back to where his arms are:
-	# the right on the grip, the left round the handguard
-	var sleeve := Color(0.4, 0.38, 0.28) if team == 0 else Color(0.33, 0.35, 0.26)
-	var glove := Color(0.16, 0.15, 0.13) if team == 0 else Color(0.22, 0.19, 0.15)
-	_hand(Vector3(0.0, -0.085, 0.065), Vector3(0.13, -0.27, 0.36), sleeve, glove)
-	_hand(Vector3(-0.012, -0.035, fore), Vector3(-0.2, -0.22, 0.02), sleeve, glove)
+	if real.is_empty():
+		# the hands on it, and his sleeves going back to where his arms are:
+		# the right on the grip, the left round the handguard
+		var sleeve := Color(0.4, 0.38, 0.28) if team == 0 else Color(0.33, 0.35, 0.26)
+		var glove := Color(0.16, 0.15, 0.13) if team == 0 else Color(0.22, 0.19, 0.15)
+		_hand(Vector3(0.0, -0.085, 0.065), Vector3(0.13, -0.27, 0.36), sleeve, glove)
+		_hand(Vector3(-0.012, -0.035, fore), Vector3(-0.2, -0.22, 0.02), sleeve, glove)
 	for m in rig.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the muzzle flash: a star of light at the muzzle for a frame or two
@@ -103,6 +122,108 @@ func _build(team: int, weapon: String) -> void:
 	light.shadow_enabled = false
 	light.position = Vector3(0.05, -0.05, -0.3)
 	add_child(light)
+
+
+## The character's own forearms and gloved hands, posed on the grip and the
+## handguard, in his uniform's camouflage where he wears one.
+func _real_arms(real: Dictionary, look: SkinnedRifleman) -> void:
+	var arms := MeshInstance3D.new()
+	arms.name = "Arms"
+	arms.mesh = real["arms"]
+	var mats: Array = real["arm_mats"]
+	for i in mats.size():
+		var original := mats[i] as StandardMaterial3D
+		if original == null:
+			continue
+		if look != null and (look.camo_pattern != "" or look.camo_gear != null):
+			arms.set_surface_override_material(i, Camo.swat_material(original, i, look.camo_pattern, look.camo_gear, look.side_key))
+			if not Mats.per_material:
+				arms.set_instance_shader_parameter(&"camo_seed", look.camo_seed)
+		else:
+			var m: StandardMaterial3D = original.duplicate()
+			# (as the character on the field: FBX imports its normal maps flat)
+			m.normal_scale = 1.0
+			m.metallic = 0.0
+			m.roughness = 0.85
+			m.metallic_specular = 0.25
+			arms.set_surface_override_material(i, m)
+	gun.add_child(arms)
+
+
+## The textured carbine the character carries, with its holographic sight.
+func _real_carbine(real: Dictionary) -> void:
+	for part: Array in real["rifle"]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = part[0]
+		mi.transform = part[1]
+		mi.material_override = part[2]
+		gun.add_child(mi)
+	sight_y = (real["sight"] as Vector3).y
+	muzzle = real["muzzle"]
+	# a reflex sight: aimed through, the view stays the eye's own (no scope picture)
+	optic = false
+	_reticle()
+	_real_poses()
+	# aimed, his cheek on the stock with its short butt just behind the eye
+	aim_z = -0.2
+
+
+## The AKM in the character's hands: its grip under the trigger hand, its lower
+## handguard in the other.
+func _real_akm() -> void:
+	ViewmodelAkm.build(gun)
+	sight_y = ViewmodelAkm.SIGHT
+	muzzle = ViewmodelAkm.MUZZLE
+	optic = false
+	_real_poses()
+	aim_z = -0.2
+
+
+## How the character's arms carry a rifle, kept so the cut ends of his sleeves
+## (at the elbows) stay below the edge of the view: low at his right hip, turned
+## in so the receiver shows its side and the muzzle is on the middle of the
+## view; across him and low to run; dipped and rolled to his left to change the
+## magazine; thrust out for a stroke with the butt.
+func _real_poses() -> void:
+	hip_pose = [Vector3(0.15, -0.26, -0.42), Vector3(0.05, 0.2, -0.06)]
+	sprint_pose = [Vector3(0.16, -0.34, -0.44), Vector3(-0.3, 0.45, 0.25)]
+	reload_dip = [Vector3(-0.03, -0.07, 0.02), Vector3(0.08, -0.05, -0.45)]
+	jab_pose = [Vector3(0.03, -0.04, -0.16), Vector3(-0.05, 0.05, 0.15)]
+
+
+## The holographic sight's reticle, a red dot in a ring, lit in its window:
+## seen only along the line through the window (aimed).
+func _reticle() -> void:
+	reticle = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.03, 0.03)
+	reticle.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(1.0, 0.12, 0.08)
+	m.albedo_texture = _ring_dot()
+	m.no_depth_test = true
+	reticle.material_override = m
+	reticle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	reticle.position = Vector3(0.0, sight_y, -0.12)
+	reticle.visible = false
+	gun.add_child(reticle)
+
+
+## A dot in a ring, white on clear, for the holographic sight.
+static func _ring_dot() -> ImageTexture:
+	var n := 64
+	var img := Image.create(n, n, true, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var r := ((Vector2(x, y) + Vector2(0.5, 0.5)) / float(n) * 2.0 - Vector2.ONE).length()
+			var dot := clampf(1.0 - r / 0.07, 0.0, 1.0)
+			var ring := clampf(1.0 - absf(r - 0.82) / 0.05, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, clampf(dot * 1.6 + ring, 0.0, 1.0)))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 ## An AK's open sights as the eye behind them sees them: the rear leaf with
@@ -175,23 +296,23 @@ func fired() -> void:
 ## 1 a walk, more at a run); `turn` how fast his head is turning (rad/s, left
 ## and up positive).
 func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stride: float, turn: Vector2) -> void:
-	var at: Vector3 = HIP[0]
-	var rot: Vector3 = HIP[1]
-	var aimed := Vector3(0.0, -sight_y, AIM_Z)
+	var at: Vector3 = hip_pose[0]
+	var rot: Vector3 = hip_pose[1]
+	var aimed := Vector3(0.0, -sight_y, aim_z)
 	at = at.lerp(aimed, aim)
 	rot = rot.lerp(Vector3.ZERO, aim)
-	at = at.lerp(SPRINT[0], sprint)
-	rot = rot.lerp(SPRINT[1], sprint)
+	at = at.lerp(sprint_pose[0], sprint)
+	rot = rot.lerp(sprint_pose[1], sprint)
 	if reload >= 0.0:
 		# down and rolled to bring the magazine well up to his other hand,
 		# and back up as it seats
 		var dip := sin(clampf(reload, 0.0, 1.0) * PI)
-		at += RELOAD_DIP[0] * dip
-		rot += RELOAD_DIP[1] * dip
+		at += reload_dip[0] * dip
+		rot += reload_dip[1] * dip
 	at = at.lerp(LOWERED[0], lowered)
 	rot = rot.lerp(LOWERED[1], lowered)
-	at += JAB[0] * jab
-	rot += JAB[1] * jab
+	at += jab_pose[0] * jab
+	rot += jab_pose[1] * jab
 	# the stride: a figure of eight at the hip, almost nothing at the eye
 	var bob := stride * (1.0 - aim * 0.85)
 	at += Vector3(sin(step) * 0.011, -absf(cos(step)) * 0.013, 0.0) * bob
@@ -207,4 +328,6 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	gun.transform = Transform3D(Basis.from_euler(rot), at)
 	_flash_t -= dt
 	flash.visible = _flash_t > 0.0
+	if reticle != null:
+		reticle.visible = aim > 0.85
 	light.light_energy = 2.5 if _flash_t > 0.0 else 0.0

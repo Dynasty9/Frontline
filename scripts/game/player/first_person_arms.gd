@@ -1,0 +1,183 @@
+class_name FirstPersonArms
+extends RefCounted
+## The commander's own arms and carbine for the first-person view, taken from
+## the infantry character every man on foot wears: his sleeves, gloves and
+## fingers posed round the grip and the handguard as the character holds its
+## rifle to aim, and the textured carbine in them.
+##
+## The character is posed once, in the aiming idle, and its skin worked out
+## on the processor (bone by bone, as the graphics card would each frame), and
+## only what hangs from the arms is kept: a still mesh of the forearms and
+## hands, a few thousand triangles, no skeleton to animate, no shadow. It's
+## given in the frame `CommanderHands` poses its gun in: forward is -z, the
+## origin the knuckle of the trigger hand on the grip, and where the sight and
+## muzzle are in it.
+##
+## Without the infantry pack (the browser build leaves it out) there's nothing
+## to bake and the hands build their own simple rifle as before.
+
+const Assets := preload("res://scripts/autoload/infantry_assets.gd")
+## The bones whose flesh is kept: from the elbow to the fingertips (the upper
+## arm runs back to a shoulder behind the lens, and carries the straps of the
+## character's kit).
+const ARM_BONES: Array[String] = ["ForeArm", "Hand"]
+## On the carbine (its own frame: forward +z): the middle of the reflex
+## sight's window, and the muzzle.
+const SIGHT := Vector3(0.0, 0.155, 0.14)
+const MUZZLE := Vector3(0.0, 0.03, 0.6)
+
+## The baked pose, once a game: {} without the assets.
+static var _baked: Dictionary = {}
+static var _tried := false
+
+
+## {"arms": ArrayMesh (the character's two surfaces, in its own materials),
+## "arm_mats": [Material], "rifle": [[Mesh, Transform3D, Material]], "sight":
+## Vector3, "muzzle": Vector3}, all in the gun's frame; {} if the character
+## or the carbine isn't there.
+## `host` is any node in the scene tree, to pose the character under (hidden,
+## and gone again before the frame is drawn).
+static func baked(host: Node) -> Dictionary:
+	if not _tried and host.is_inside_tree():
+		_tried = true
+		_baked = _bake(host)
+	return _baked
+
+
+static func _bake(host: Node) -> Dictionary:
+	if not ResourceLoader.exists(Assets.SWAT) or not ResourceLoader.exists(Assets.Rifle.SCENE):
+		return {}
+	var mc := MocapCharacter.new()
+	var holder := Node3D.new()  # (posed and read, never drawn)
+	holder.visible = false
+	holder.add_child(mc)
+	host.add_child(holder)
+	var t0 := Time.get_ticks_usec()
+	if not mc.build(MocapCharacter.MIXAMO_CLIPS, true):
+		holder.free()
+		return {}
+	mc.advance(0.0, 0.0, "idle")
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		print("FIRST PERSON ARMS character posed in %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	var skel := mc.skeleton
+	var weapon_at := mc.weapon.global_transform
+	# The gun's frame: the carbine's own (forward +z) turned to face -z, its
+	# origin on the carbine's centre line level with the trigger hand's knuckle.
+	var knuckle := weapon_at.affine_inverse() * (skel.global_transform * skel.get_bone_global_pose(mc.hand).origin)
+	var grip := Vector3(0.0, knuckle.y, knuckle.z)
+	var to_gun := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -grip) * weapon_at.affine_inverse()
+	var out := {}
+	out["rifle"] = _rifle(mc.weapon, to_gun)
+	out["muzzle"] = to_gun * (weapon_at * MUZZLE)
+	out["sight"] = to_gun * (weapon_at * SIGHT)
+	# where the support hand's knuckles close round the handguard
+	out["support"] = to_gun * (skel.global_transform * skel.get_bone_global_pose(int(mc.bone_map["LeftHandMiddle1"])).origin)
+	for mesh: Node in mc.character.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh as MeshInstance3D
+		if mi.skin == null:
+			continue
+		var am := ArrayMesh.new()
+		var mats: Array[Material] = []
+		for surface in mi.mesh.get_surface_count():
+			var arrays := _skin_arms(mi, surface, skel, mc.bone_map, to_gun)
+			if arrays.is_empty():
+				continue
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			mats.append(mi.mesh.surface_get_material(surface))
+		out["arms"] = am
+		out["arm_mats"] = mats
+		out["surfaces"] = mi.mesh.get_surface_count()
+		break
+	holder.free()
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		print("FIRST PERSON ARMS baked in %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	return out if out.has("arms") else {}
+
+
+## The carbine's meshes, each with its place in the gun's frame.
+static func _rifle(weapon: Node3D, to_gun: Transform3D) -> Array:
+	var parts: Array = []
+	for m: Node in weapon.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		parts.append([mi.mesh, to_gun * mi.global_transform, mi.material_override])
+	return parts
+
+
+## One surface of the character, skinned to the pose and cut down to the arms,
+## as mesh arrays in the gun's frame ([] if none of it is arm).
+static func _skin_arms(mi: MeshInstance3D, surface: int, skel: Skeleton3D, bone_map: Dictionary, to_gun: Transform3D) -> Array:
+	var src := mi.mesh.surface_get_arrays(surface)
+	var verts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
+	var tangents: PackedFloat32Array = src[Mesh.ARRAY_TANGENT] if src[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+	var uvs: PackedVector2Array = src[Mesh.ARRAY_TEX_UV]
+	var bones: PackedInt32Array = src[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = src[Mesh.ARRAY_WEIGHTS]
+	var index: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+	var per := bones.size() / verts.size()
+	# each bind's matrix: the bone's posed place times its bind pose, and
+	# whether it's one of the arm's
+	var skin := mi.skin
+	var bind_xf: Array[Transform3D] = []
+	var bind_arm: Array[bool] = []
+	for b in skin.get_bind_count():
+		var bone_name := String(skin.get_bind_name(b)).replace("mixamorig_", "").replace("mixamorig:", "")
+		var bone: int = int(bone_map.get(bone_name, skin.get_bind_bone(b)))
+		bind_xf.append(skel.global_transform * skel.get_bone_global_pose(bone) * skin.get_bind_pose(b))
+		var arm := false
+		for side: String in ["Left", "Right"]:
+			for part: String in ARM_BONES:
+				if bone_name == side + part or (part == "Hand" and bone_name.begins_with(side + "Hand")):
+					arm = true
+		bind_arm.append(arm)
+	var keep := PackedInt32Array()
+	keep.resize(verts.size())
+	var out_v := PackedVector3Array()
+	var out_n := PackedVector3Array()
+	var out_t := PackedFloat32Array()
+	var out_uv := PackedVector2Array()
+	for v in verts.size():
+		keep[v] = -1
+		var arm_w := 0.0
+		var p := Vector3.ZERO
+		var n := Vector3.ZERO
+		var t := Vector3.ZERO
+		var has_t := tangents.size() >= (v + 1) * 4
+		var tv := Vector3(tangents[v * 4], tangents[v * 4 + 1], tangents[v * 4 + 2]) if has_t else Vector3.ZERO
+		for k in per:
+			var w: float = weights[v * per + k]
+			if w <= 0.0:
+				continue
+			var b: int = bones[v * per + k]
+			var xf := bind_xf[b]
+			p += xf * verts[v] * w
+			n += xf.basis * norms[v] * w
+			t += xf.basis * tv * w
+			if bind_arm[b]:
+				arm_w += w
+		if arm_w < 0.5:
+			continue
+		keep[v] = out_v.size()
+		out_v.append(to_gun * p)
+		out_n.append((to_gun.basis * n).normalized())
+		var tg := (to_gun.basis * t).normalized()
+		out_t.append_array([tg.x, tg.y, tg.z, tangents[v * 4 + 3] if has_t else 1.0])
+		out_uv.append(uvs[v])
+	var out_i := PackedInt32Array()
+	for i in range(0, index.size(), 3):
+		var a := keep[index[i]]
+		var b := keep[index[i + 1]]
+		var c := keep[index[i + 2]]
+		if a >= 0 and b >= 0 and c >= 0:
+			out_i.append_array([a, b, c])
+	if out_i.is_empty():
+		return []
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = out_v
+	arrays[Mesh.ARRAY_NORMAL] = out_n
+	arrays[Mesh.ARRAY_TANGENT] = out_t
+	arrays[Mesh.ARRAY_TEX_UV] = out_uv
+	arrays[Mesh.ARRAY_INDEX] = out_i
+	return arrays
+

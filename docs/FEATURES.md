@@ -3575,8 +3575,13 @@ paratroopers', `paradrop.gd`).
   hands in front of the lens (`CommanderHands`, drawn a quarter size a quarter as far off so it never pokes
   through a wall), held at the hip, brought to the eye with the right button (the sight on the line of the lens,
   the view narrowing to 0.62 of the field), swung across him to sprint, dipped to reload, kicked by each round
-  with a flash. Aimed through the M4's ACOG the view becomes the scope's eyepiece at 0.27 of the field; the AK
-  aims over its iron sights. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
+  with a flash. The hands are the infantry character's own (`FirstPersonArms`): posed once in its aiming idle,
+  skinned on the processor and cut down to the forearms, gloves and fingers, a still mesh in his uniform's
+  camouflage round the textured carbine every rifleman carries, whose holographic sight lights its ring and dot
+  when aimed. The rebels' commander holds a detailed AKM (`ViewmodelAkm`: stamped receiver, laminated wood,
+  gas tube, slant brake, curved ribbed magazine) and aims over its iron sights. Without the infantry pack (the
+  browser build) the simple rifle and hands stand in, the M4's ACOG aiming as the scope's eyepiece at 0.27 of
+  the field. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
   bobs and rolls a little with his stride, and his own shots are shown at once on his computer (recoil, the
   crosshair opening) ahead of the host's word on what they hit. Over his right shoulder is the other view (V);
   aiming brings it in close. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the

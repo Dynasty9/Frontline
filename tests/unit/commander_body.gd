@@ -166,6 +166,54 @@ func test_the_rifle_comes_up_to_his_eye() -> void:
 		h.queue_free()
 
 
+## With the infantry pack, his hands are the character's own, posed round the
+## textured carbine (or the AKM), the sight still on the line of the eye when
+## aimed, and the sleeves' cut ends (the elbows) below the edge of the view in
+## every way he holds the rifle.
+func test_the_characters_arms_hold_the_rifle() -> void:
+	var real := FirstPersonArms.baked(self)
+	if real.is_empty():
+		return  # (no infantry pack in this build: the simple hands, checked above)
+	check((real["arms"] as ArrayMesh).get_surface_count() > 0, "the arms baked")
+	var support: Vector3 = real["support"]
+	check(support.z < -0.2 and support.z > -0.4, "the other hand forward on the handguard (%s)" % support)
+	var cam := Camera3D.new()
+	cam.fov = 62.0
+	cam.near = CommanderHands.NEAR
+	add_child(cam)
+	for weapon: String in ["rifle", "ak"]:
+		var h := CommanderHands.make(0, weapon, null, self)
+		cam.add_child(h)
+		check(h.gun.get_node_or_null(^"Arms") != null, "%s: the character's arms on it" % weapon)
+		h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		var sight := h.rig.transform * h.gun.transform * Vector3(0.0, h.sight_y, 0.0)
+		near(sight.y, 0.0, 0.002, "%s aimed: the sight on the line of the eye" % weapon)
+		# each sleeve's cut end: the arm vertex furthest back behind the grip
+		# on each side, and it must be off the picture in each way he holds it
+		var faces := (h.gun.get_node(^"Arms") as MeshInstance3D).mesh.get_faces()
+		for pose: Array in [["hip", 0.0, 0.0, -1.0], ["sprinting", 0.0, 1.0, -1.0], ["reloading", 0.0, 0.0, 0.5]]:
+			h.pose(1.0, pose[1], pose[2], pose[3], 0.0, 0.0, Vector2.ZERO)
+			var xf := cam.global_transform.affine_inverse() * h.gun.global_transform
+			var worst := 0.0
+			for v: Vector3 in [_elbow(faces, -1.0), _elbow(faces, 1.0)]:
+				var c := xf * v
+				if c.z < -cam.near:
+					# how far into the picture, 1 at its bottom edge
+					worst = maxf(worst, 1.0 - absf(c.y / c.z) / tan(deg_to_rad(cam.fov * 0.5)))
+			check(worst <= 0.05, "%s %s: the sleeves' ends are out of the picture (%.2f in)" % [weapon, pose[0], worst])
+		h.free()
+	cam.free()
+
+
+## The arm vertex furthest behind the grip on one side (-1 left, 1 right).
+func _elbow(faces: PackedVector3Array, side: float) -> Vector3:
+	var best := Vector3(0.0, 0.0, -INF)
+	for v: Vector3 in faces:
+		if signf(v.x) == side and v.z > best.z:
+			best = v
+	return best
+
+
 ## Shot from his right, his head is knocked to the left (turned and tilted
 ## away from it), and it springs back.
 func test_a_hit_knocks_his_head_away_from_it() -> void:
