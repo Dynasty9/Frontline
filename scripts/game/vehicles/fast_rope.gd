@@ -58,7 +58,7 @@ func order(p: Vector3, assault_to := Vector3.INF) -> void:
 
 
 func hover() -> Vector3:
-	return Vector3(_at.x, _v._flight_ground(_at) + AGL, _at.z)
+	return Vector3(_at.x, _v.heli_pilot.ground(_at) + AGL, _at.z)
 
 
 ## Where rope `i` is made fast on a helicopter of that hull: the bar over the
@@ -148,7 +148,7 @@ func work(dt: float) -> void:
 		v.lift_phase = TroopLift.Phase.CLIMB
 		var home := v.troop_lift.home_pad()
 		if home:
-			v.lift_dest = v._landing_spot(home.position)
+			v.lift_dest = v.heli_pilot.landing_spot(home.position)
 			v.lift_phase = TroopLift.Phase.CRUISE
 	else:
 		v.flight_hold = v.position

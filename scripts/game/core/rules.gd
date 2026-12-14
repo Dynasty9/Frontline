@@ -31,10 +31,13 @@ var support_ready := [{}, {}]  # per side: kind -> world time it is available ag
 
 func support_left(team: int, kind: String) -> float:
 	return float((support_ready[team] as Dictionary).get(kind, Defs.support_from(kind))) - world.time
-var _support_q: Array = []  # [time, kind, team, pos, spread, back, called by]
+var _support_q: Array = []  # [time, kind, team, pos, spread, back, called by] or, for a battery's round, [time, kind, team, aim, [range PE, deflection PE], back, called by, bias, splash]
+var _battery_last: Dictionary = {}  # "team:kind" -> [where, when, aiming error] of that battery's last mission (FireMission.mission_bias)
 
 
-func call_support(peer: int, team: int, kind: String, pos: Vector3, dir := Vector3.ZERO) -> bool:
+## `fm`: for a battery (FireMission.BATTERIES), how to lay it: "sheaf" and,
+## for a line, "to" where the line ends.
+func call_support(peer: int, team: int, kind: String, pos: Vector3, dir := Vector3.ZERO, fm: Dictionary = {}) -> bool:
 	if not Defs.SUPPORT.has(kind) or int(Defs.SUPPORT[kind].team) != team:
 		return false
 	var d: Dictionary = Defs.SUPPORT[kind]
@@ -54,21 +57,21 @@ func call_support(peer: int, team: int, kind: String, pos: Vector3, dir := Vecto
 	world.battle.support_called(peer, team, kind)
 	if dir.length() < 0.1:
 		dir = Vector3(0, 0, -1) if team == 0 else Vector3(0, 0, 1)
-	_launch(kind, team, pos, Defs.flat(dir).normalized(), peer)
+	_launch(kind, team, pos, Defs.flat(dir).normalized(), peer, fm)
 	return true
 
 
 ## An observer setting off any support anywhere, for show (no side, no cost).
-func demo_support(kind: String, pos: Vector3, dir: Vector3) -> void:
+func demo_support(kind: String, pos: Vector3, dir: Vector3, fm: Dictionary = {}) -> void:
 	if not Defs.SUPPORT.has(kind):
 		return
 	if dir.length() < 0.1:
 		dir = Vector3(1, 0, 0)
-	_launch(kind, -1, pos, Defs.flat(dir).normalized())
+	_launch(kind, -1, pos, Defs.flat(dir).normalized(), 0, fm)
 
 
 ## by: who called it (whose the kills are).
-func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> void:
+func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0, fm: Dictionary = {}) -> void:
 	pos.y = 0.0
 	world.fx_event([Fx.SUPPORT, pos, float(Defs.SUPPORT[kind].get("r", 14.0))])
 	world.stat("support_" + kind)
@@ -134,23 +137,45 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 			_support_q.append([world.time + 2.0 + i * 5.0, "mortar_illum", team, pos, float(sd.r) * 0.6, back4 * 160.0, by])
 		_sup_msg(team, foe, "Illumination going up over %s." % gr, "", pos)
 		return
-	match kind:
-		"artillery":
-			var back := Vector3(0, 0, 1) if team == 0 else (Vector3(0, 0, -1) if team == 1 else -dir)
-			for i in 8:
-				_support_q.append([world.time + 2.0 + i * 0.7, "arty", team, pos, 22.0, back * 380.0, by])
-			_sup_msg(team, foe, "Shot, over. 155 on %s, eight rounds." % gr, "Incoming artillery!", pos)
-		"barrage":
-			var back2 := Vector3(0, 0, -1) if team == 1 else (Vector3(0, 0, 1) if team == 0 else -dir)
-			for i in 16:
-				_support_q.append([world.time + 1.5 + i * 0.28, "grad", team, pos, 20.0, back2 * 300.0, by])
-			_sup_msg(team, foe, "Rocket barrage on %s. Keep your heads down." % gr, "Incoming rockets!", pos)
-		"mortars", "smoke":
-			var back3 := (Vector3(0, 0, -1) if team == 1 else Vector3(0, 0, 1)) if team >= 0 else -dir
-			var n := 12 if kind == "mortars" else 6
-			for i in n:
-				_support_q.append([world.time + 1.0 + i * 0.45, "mortar" if kind == "mortars" else "mortar_smoke", team, pos, 15.0 if kind == "mortars" else 10.0, back3 * 130.0, by])
-			_sup_msg(team, foe, ("Mortars firing on %s." if kind == "mortars" else "Smoke going down on %s.") % gr, "Incoming mortars!", pos)
+	if FireMission.BATTERIES.has(kind):
+		_battery_mission(kind, team, foe, pos, dir, by, fm)
+
+
+## A fire mission from one of the batteries behind our lines: each gun fires
+## its rounds in volleys, laid in the sheaf asked for, all the rounds of a
+## volley arriving together; the battery's aiming error is fresh on new
+## ground and mostly gone on ground it has just fired on. The radio calls the
+## shot and, five seconds out, the splash.
+func _battery_mission(kind: String, team: int, foe: int, pos: Vector3, dir: Vector3, by: int, fm: Dictionary) -> void:
+	var b: Dictionary = FireMission.BATTERIES[kind]
+	var r := float(Defs.SUPPORT[kind].get("r", 14.0))
+	# the guns are behind our own lines (an observer's show: behind the camera's run-in)
+	var back := (Vector3(0, 0, 1) if team == 0 else Vector3(0, 0, -1)) if team >= 0 else -dir
+	var gr := Defs.grid_ref(pos)
+	var sheaf := String(fm.get("sheaf", b.sheaf))
+	if kind == "barrage" and sheaf == FireMission.POINT:
+		sheaf = FireMission.AREA  # (rockets can't be converged)
+	var to: Vector3 = fm.get("to", pos) if fm.get("to", pos) is Vector3 else pos
+	if sheaf == FireMission.LINE and Defs.flat(to - pos).length() < 2.0:
+		to = pos + Vector3(-back.z, 0, back.x) * r  # (a line asked for with no length: across the line of fire)
+	var guns := int(b.guns)
+	var per := int(b.rounds)
+	var n := guns * per
+	var aims := FireMission.sheaf_points(sheaf, pos, to, n, r * 0.75, r * 2.8)
+	var along := -back
+	var key := "%d:%s" % [team, kind]
+	var bias := FireMission.mission_bias(world.rng, _battery_last.get(key, []), pos, world.time, float(b.bias), along)
+	_battery_last[key] = [pos, world.time, bias]
+	var pe := Vector2(float(b.rpe), float(b.dpe))
+	var first := world.time + 2.0
+	var tof := float(b.tof)
+	for i in n:
+		# volley by volley: every gun's round of a volley lands within a second of the rest
+		var t := first + float(i / guns) * float(b.volley) + float(i % guns) * float(b.get("ripple", 0.18)) + world.rng.randf() * 0.25
+		_support_q.append([t, String(b.shell), team, aims[i], pe, back * 380.0, by, bias, tof, i == 0 and team >= 0])
+	var sh := {FireMission.POINT: "converged", FireMission.LINE: "linear", FireMission.AREA: "open"}.get(sheaf, "open") as String
+	_sup_msg(team, foe, String(b.shot) % [gr, n, sh, int(tof)],
+		"Incoming %s!" % {"artillery": "artillery", "mortars": "mortars", "smoke": "mortars", "barrage": "rockets"}.get(kind, "artillery"), pos)
 
 
 func _sup_msg(team: int, foe: int, mine: String, theirs: String, pos: Vector3) -> void:
@@ -171,19 +196,29 @@ func _support_tick() -> void:
 		var pt: String = q[1]
 		var team: int = q[2]
 		var pos: Vector3 = q[3]
-		var rad: float = q[4]
 		var back: Vector3 = q[5]
-		var a := world.rng.randf() * TAU
-		var r := sqrt(world.rng.randf()) * rad
-		var tgt := pos + Vector3(cos(a) * r, 0.0, sin(a) * r)
 		var side := back.normalized().cross(Vector3.UP)
 		var origin := pos + back + side * world.rng.randf_range(-40, 40)
 		origin.y = 3.0
-		var speed: float = float({"grad": 140.0, "arty": 110.0}.get(pt, 60.0))
-		var T: float = (4.5 if pt != "arty" else 6.0) + Defs.flat(tgt - origin).length() / float(speed)
+		var tgt: Vector3
+		var T: float
+		var splash := false
+		if q.size() > 7:
+			# a battery's round: its aim point, the battery's aiming error and the
+			# gun's own dispersion, flown for the battery's time of flight
+			tgt = FireMission.fall(world.rng, pos, -back, q[4] as Vector2, q[7] as Vector3)
+			T = float(q[8]) + world.rng.randf_range(-0.2, 0.2)
+			splash = bool(q[9])
+		else:
+			var rad: float = q[4]
+			var a := world.rng.randf() * TAU
+			var r := sqrt(world.rng.randf()) * rad
+			tgt = pos + Vector3(cos(a) * r, 0.0, sin(a) * r)
+			var speed: float = float({"grad": 140.0, "arty": 110.0}.get(pt, 60.0))
+			T = (4.5 if pt != "arty" else 6.0) + Defs.flat(tgt - origin).length() / float(speed)
 		if pt == "mortar_illum":
 			tgt = world.flares.burst_point(tgt)  # (fuzed to burst high over the spot)
-		world.spawn("projectile", {"ptype": pt, "team": team, "pos": origin, "origin": origin, "target": tgt, "T": T, "thrower": 0, "by": int(q[6])})
+		world.spawn("projectile", {"ptype": pt, "team": team, "pos": origin, "origin": origin, "target": tgt, "T": T, "thrower": 0, "by": int(q[6]), "aim": pos, "splash": splash})
 		if pt in ["mortar", "mortar_smoke", "mortar_illum", "arty"] and world.rng.randf() < 0.5:
 			world.fx_event([Fx.FAR_SOUND, "mortar" if pt != "arty" else "cannon", -14.0, pos])
 
@@ -1309,43 +1344,57 @@ func _danger_maps() -> void:
 	for t in 2:
 		var dm := PackedFloat32Array()
 		dm.resize(HNav.NC * HNav.NC)
+		var hot := PackedInt32Array()  # the clusters any threat reaches, each once
 		for s in world.soldiers:
 			if s.team == t or s.team < 0 or s.life != Soldier.Life.ALIVE or not s.visible_to_team(t):
 				continue
 			var w := 2.0 if s.utype in ["mg_gunner", "pkm"] else 1.0
-			_threat(dm, s.position, 42.0, w)
+			_threat(dm, hot, s.position, 42.0, w)
 		for v in world.vehicles:
 			if v.team == t or v.team < 0 or v.is_auto() or not v.visible_to_team(t):
 				continue
-			_threat(dm, v.position, 60.0, 3.0 if v.vdef.get("cannon", false) else 2.0)
+			_threat(dm, hot, v.position, 60.0, 3.0 if v.vdef.get("cannon", false) else 2.0)
 		for st in world.owned_structures:
 			if st.team == t or st.team < 0 or not st.built or not ((st.seen_mask >> t) & 1):
 				continue
 			if st.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.BUNKER, StructureKind.AT_POST]:
-				_threat(dm, st.position, 55.0, 3.0)
+				_threat(dm, hot, st.position, 55.0, 3.0)
 		# a nuclear strike coming down, or the ground it has poisoned: as bad as it gets
 		for z: Array in nuke.zones:
-			_threat(dm, z[0], float(z[1]) + 15.0, 8.0)
-		for i in dm.size():
+			_threat(dm, hot, z[0], float(z[1]) + 15.0, 8.0)
+		# (the rest of the map is nought, which needs no cap; the graphs
+		# look only at the clusters hot now or last time)
+		for i in hot:
 			dm[i] = minf(dm[i], 4.0)
-		nav.hnav_i.set_danger(t, dm)
-		nav.hnav_v.set_danger(t, dm)
-		nav.hnav_t.set_danger(t, dm)
+		nav.hnav_i.set_danger(t, dm, hot)
+		nav.hnav_v.set_danger(t, dm, hot)
+		nav.hnav_t.set_danger(t, dm, hot)
 
 
-func _threat(dm: PackedFloat32Array, p: Vector3, r: float, w: float) -> void:
+## Adds a threat's weight to the clusters within r of p (more nearer it), and
+## puts each cluster it is the first to reach on `hot`.
+func _threat(dm: PackedFloat32Array, hot: PackedInt32Array, p: Vector3, r: float, w: float) -> void:
 	var cs := float(HNav.C)
 	var hh := MapDims.HALF
 	var x0 := clampi(floori((p.x + hh - r) / cs), 0, HNav.NC - 1)
 	var x1 := clampi(floori((p.x + hh + r) / cs), 0, HNav.NC - 1)
 	var z0 := clampi(floori((p.z + hh - r) / cs), 0, HNav.NC - 1)
 	var z1 := clampi(floori((p.z + hh + r) / cs), 0, HNav.NC - 1)
+	# (the cells' centres and the distance in the vector's own precision, as
+	# a Vector3 with its height left out would give them: the map comes out
+	# bit for bit the same)
+	var at := Vector2(p.x, p.z)
+	var nc := HNav.NC
 	for cz in range(z0, z1 + 1):
+		var row := cz * nc
+		var z := cz * cs - hh + cs * 0.5
 		for cx in range(x0, x1 + 1):
-			var c := Vector3(cx * cs - hh + cs * 0.5, 0, cz * cs - hh + cs * 0.5)
-			var d := Defs.flat(c - p).length()
+			var d := (Vector2(cx * cs - hh + cs * 0.5, z) - at).length()
 			if d < r:
-				dm[cz * HNav.NC + cx] += w * (1.0 - 0.5 * d / r)
+				var ci := row + cx
+				if dm[ci] == 0.0:
+					hot.append(ci)
+				dm[ci] += w * (1.0 - 0.5 * d / r)
 
 
 # --- fog of war ------------------------------------------------------------------------
@@ -1549,24 +1598,28 @@ func team_summary() -> Array:
 			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == SquadOrder.MOVE else ("bound" if s.technique == "bound" else s.order))
 			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(s.morale) if s.morale >= 0.0 else -1, s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
+		# (every squad of a side knows most of the same enemies: the freshest
+		# report of each is found first, from the squads' flat copies of what
+		# they know, and only those few are looked at. A man's or a vehicle's
+		# reports all name the same one, so whether he still counts is the
+		# same for each)
 		var intel := {}
+		var fresh_age := {}  # eid -> the freshest report's age
+		var fresh_pos := {}  # eid -> where it put him
+		var fresh_e := {}  # eid -> him
 		for s: Variant in world.squads.values():
-			if s.team != t:
+			if s.team == t:
+				s.freshest_contacts(world.time, 90.0, fresh_age, fresh_pos, fresh_e)
+		for id: Variant in fresh_e:
+			var e: Variant = fresh_e[id]
+			if e == null or e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
 				continue
-			for id: Variant in s.known:
-				var k: Dictionary = s.known[id]
-				var e: Variant = k.e
-				if e == null or e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
-					continue
-				var age: float = world.time - float(k.t)
-				if age > 90.0 or (intel.has(id) and float(intel[id][2]) <= age):
-					continue
-				var kind := "inf"
-				if e is Vehicle:
-					kind = String(MapSymbols.vehicle_symbol(e.vkind)[0])
-				elif e is Structure:
-					kind = "post"
-				intel[id] = [k.pos, kind, age]
+			var kind := "inf"
+			if e is Vehicle:
+				kind = String(MapSymbols.vehicle_symbol(e.vkind)[0])
+			elif e is Structure:
+				kind = "post"
+			intel[id] = [fresh_pos[id], kind, fresh_age[id]]
 		# and everything the side's eyes have seen - its towers, drones and
 		# recon flights as much as its men - where it was last seen
 		var sg: Dictionary = sighted[t]

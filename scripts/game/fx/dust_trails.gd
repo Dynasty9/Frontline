@@ -78,7 +78,8 @@ func feed(movers: Array) -> void:
 ## The shade each stretch of dust throws (SmokeShadow): a long low blob
 ## along the road. Dust is pale and thin: a strip a little darker, no more.
 func shadow_casters(sh: SmokeShadow) -> void:
-	for sg: Variant in _s:
+	for i in _s.size():
+		var sg: Array = _s[i]
 		var v: FogVolume = sg[0]
 		if not v.visible:
 			continue
@@ -87,7 +88,7 @@ func shadow_casters(sh: SmokeShadow) -> void:
 			continue
 		var sz := v.size
 		var c := v.position + Vector3.UP * (sz.y * (0.3 - 0.5))
-		sh.puff(c, sz.x * 0.3, sz.z * 0.2, sz.y * 0.2, -v.rotation.y, dens * 0.6 * sz.y * 0.5, float(_s.find(sg)) * 0.53)
+		sh.puff(c, sz.x * 0.3, sz.z * 0.2, sz.y * 0.2, -v.rotation.y, dens * 0.6 * sz.y * 0.5, float(i) * 0.53)
 
 
 ## How far p is from the stretch a..b (flat), or a long way past its ends.

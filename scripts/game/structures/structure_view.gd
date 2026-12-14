@@ -392,7 +392,7 @@ func _load_focus() -> Vector2:
 
 
 ## (loading) The pieces still waiting, nearest the camera first: since the
-## camera goes to the base as soon as it's there (World._load_tick), they're
+## camera goes to the base as soon as it's there (ClientLoad.tick), they're
 ## asked for as the host's entities come in, in no order, and a block is
 ## merged only once all of it is built.
 func _sort_waiting() -> void:

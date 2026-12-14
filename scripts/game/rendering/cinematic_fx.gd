@@ -198,12 +198,10 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	if not (use_shafts or use_lens or use_local or use_eye or use_film or heat_haze or use_blur):
 		_prev_ok = false
 		return
-	var buffers := render_data.get_render_scene_buffers() as RenderSceneBuffersRD
+	var buffers := _scene_buffers(render_data)
 	if buffers == null:
 		return
 	var size: Vector2i = buffers.get_internal_size()
-	if size.x < 16 or size.y < 16:
-		return
 	var p: PackedFloat32Array = params
 	if p.size() != PARAMS:
 		return

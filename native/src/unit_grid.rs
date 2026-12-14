@@ -1,0 +1,276 @@
+use std::collections::HashMap;
+
+use godot::classes::Node3D;
+use godot::prelude::*;
+
+/// Every soldier (not hidden) and vehicle, filed in square cells by where it
+/// stood at the start of a tick: what World asks "who is near here" of all
+/// through the tick. It answers with the units themselves, in the order the
+/// world's own cell lookups gave (cells by x then z, and within a cell in the
+/// order the units came), each measured from where it stands now, as the
+/// world measured them (a man who has moved since is found in the cell he
+/// started the tick in, as he was in the world's cells). A unit the world
+/// takes off the field during the tick is forgotten and never touched again.
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+pub struct UnitGrid {
+    base: Base<RefCounted>,
+    cell: f64,
+    units: Vec<Option<Gd<Node3D>>>,
+    // every unit met so far, by instance id, with the last build it was in
+    // and its place in that build's list: most are the same from one tick to
+    // the next, so each is checked to be a Node3D only the first time
+    known: HashMap<i64, (Gd<Node3D>, u32, u32)>,
+    build: u32,
+    team: Vec<i32>,
+    soldier: Vec<bool>,
+    // the cells over the units' bounding box, x-major: cell i holds
+    // items[start[i]..start[i + 1]]
+    cx0: i64,
+    cz0: i64,
+    w: i64,
+    h: i64,
+    start: Vec<u32>,
+    items: Vec<i32>,
+}
+
+impl UnitGrid {
+    fn key(&self, v: f64) -> i64 {
+        (v / self.cell).floor() as i64
+    }
+
+    fn cell_items(&self, cx: i64, cz: i64) -> &[i32] {
+        if cx < self.cx0 || cz < self.cz0 || cx >= self.cx0 + self.w || cz >= self.cz0 + self.h {
+            return &[];
+        }
+        let i = ((cx - self.cx0) * self.h + (cz - self.cz0)) as usize;
+        &self.items[self.start[i] as usize..self.start[i + 1] as usize]
+    }
+
+    /// The units in the cells round (x, z) out to r, not on `enemy_of`'s side
+    /// nor on none when it is 0 or more, soldiers only if asked, standing
+    /// within r of it now (the world's sum: dx * dx + dz * dz <= r * r, in
+    /// doubles from the units' floats), and on another side than `not_team`
+    /// and on a side when that is 0 or more.
+    fn near_impl(
+        &self,
+        x: f64,
+        z: f64,
+        r: f64,
+        enemy_of: i32,
+        soldiers_only: bool,
+        not_team: i32,
+    ) -> VarArray {
+        let mut out = VarArray::new();
+        if self.start.is_empty() {
+            return out;
+        }
+        let r2 = r * r;
+        for cx in self.key(x - r)..=self.key(x + r) {
+            for cz in self.key(z - r)..=self.key(z + r) {
+                for &i in self.cell_items(cx, cz) {
+                    let u = i as usize;
+                    if soldiers_only && !self.soldier[u] {
+                        continue;
+                    }
+                    let t = self.team[u];
+                    if enemy_of >= 0 && (t == enemy_of || t < 0) {
+                        continue;
+                    }
+                    if not_team >= 0 && (t == not_team || t < 0) {
+                        continue;
+                    }
+                    let Some(e) = &self.units[u] else { continue };
+                    let p = e.get_position();
+                    let dx = p.x as f64 - x;
+                    let dz = p.z as f64 - z;
+                    if dx * dx + dz * dz <= r2 {
+                        out.push(&e.to_variant());
+                    }
+                }
+            }
+        }
+        out
+    }
+}
+
+#[godot_api]
+impl UnitGrid {
+    /// The units (soldiers and vehicles), their x and z in pairs, their
+    /// sides, and whether each is a soldier (1) or not (0). False (and an
+    /// empty grid) if the arrays don't agree; a unit that isn't a Node3D, or
+    /// stands somewhere that isn't finite, is in no cell.
+    #[func]
+    fn rebuild(
+        &mut self,
+        cell: f64,
+        units: AnyArray,
+        xz: PackedFloat64Array,
+        team: PackedInt32Array,
+        soldier: PackedByteArray,
+    ) -> bool {
+        let xz = xz.as_slice();
+        let team = team.as_slice();
+        let soldier = soldier.as_slice();
+        let n = team.len();
+        self.start.clear();
+        self.items.clear();
+        self.units.clear();
+        self.team.clear();
+        self.soldier.clear();
+        if units.len() != n
+            || xz.len() != n * 2
+            || soldier.len() != n
+            || cell.is_nan()
+            || cell <= 0.0
+        {
+            return false;
+        }
+        self.cell = cell;
+        self.team.extend_from_slice(team);
+        self.soldier.extend(soldier.iter().map(|&s| s != 0));
+        self.build = self.build.wrapping_add(1);
+        let build = self.build;
+        for (u, v) in units.iter_shared().enumerate() {
+            let e = match v.object_id_unchecked() {
+                Some(id) => match self.known.get_mut(&id.to_i64()) {
+                    Some((e, seen, at)) => {
+                        *seen = build;
+                        *at = u as u32;
+                        Some(e.clone())
+                    }
+                    None => v.try_to::<Gd<Node3D>>().ok().inspect(|e| {
+                        self.known.insert(id.to_i64(), (e.clone(), build, u as u32));
+                    }),
+                },
+                None => None,
+            };
+            self.units.push(e);
+        }
+        // (the units gone from the field: not kept past a few builds' worth)
+        if self.known.len() > 2 * n + 64 {
+            self.known.retain(|_, (_, seen, _)| *seen == build);
+        }
+        let mut keys: Vec<Option<(i64, i64)>> = Vec::with_capacity(n);
+        let (mut x0, mut z0, mut x1, mut z1) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
+        for u in 0..n {
+            let (x, z) = (xz[u * 2], xz[u * 2 + 1]);
+            if self.units[u].is_none() || !x.is_finite() || !z.is_finite() {
+                keys.push(None);
+                continue;
+            }
+            let k = (self.key(x), self.key(z));
+            x0 = x0.min(k.0);
+            z0 = z0.min(k.1);
+            x1 = x1.max(k.0);
+            z1 = z1.max(k.1);
+            keys.push(Some(k));
+        }
+        if x0 > x1 {
+            self.w = 0;
+            self.h = 0;
+            return true;
+        }
+        self.cx0 = x0;
+        self.cz0 = z0;
+        self.w = x1 - x0 + 1;
+        self.h = z1 - z0 + 1;
+        let cells = (self.w * self.h) as usize;
+        // a count of each cell, then where each starts, then the units in the
+        // order they came (a counting sort keeps that order within a cell)
+        let mut start = vec![0u32; cells + 1];
+        let index = |k: (i64, i64)| ((k.0 - x0) * (z1 - z0 + 1) + (k.1 - z0)) as usize;
+        for k in keys.iter().flatten() {
+            start[index(*k) + 1] += 1;
+        }
+        for i in 0..cells {
+            start[i + 1] += start[i];
+        }
+        let mut fill = start.clone();
+        self.items = vec![0; start[cells] as usize];
+        for (u, k) in keys.iter().enumerate() {
+            if let Some(k) = k {
+                let c = index(*k);
+                self.items[fill[c] as usize] = u as i32;
+                fill[c] += 1;
+            }
+        }
+        self.start = start;
+        true
+    }
+
+    /// This unit has left the field: it is never named or touched again
+    /// (nothing, if it wasn't in the list the grid was last built from).
+    #[func]
+    fn forget(&mut self, unit: Variant) {
+        let Some(id) = unit.object_id_unchecked() else {
+            return;
+        };
+        if let Some((_, seen, at)) = self.known.remove(&id.to_i64()) {
+            if seen == self.build {
+                if let Some(u) = self.units.get_mut(at as usize) {
+                    *u = None;
+                }
+            }
+        }
+    }
+
+    /// The units within r of (x, z) now, not on `enemy_of`'s side nor on
+    /// none when it's 0 or more (World.units_near).
+    #[func]
+    fn near(&self, x: f64, z: f64, r: f64, enemy_of: i32) -> VarArray {
+        self.near_impl(x, z, r, enemy_of, false, -1)
+    }
+
+    /// The soldiers within r of (x, z) now (World.soldiers_near).
+    #[func]
+    fn soldiers(&self, x: f64, z: f64, r: f64) -> VarArray {
+        self.near_impl(x, z, r, -1, true, -1)
+    }
+
+    /// The soldiers within r of (x, z) now, on another side than `team` and
+    /// on a side (World.enemy_squads_near).
+    #[func]
+    fn enemy_soldiers(&self, x: f64, z: f64, r: f64, team: i32) -> VarArray {
+        self.near_impl(x, z, r, -1, true, team)
+    }
+
+    /// The soldiers in the cells within w of the line a-b (World.soldiers_by_line):
+    /// the same cells, by the same sums, as the world's own walk along it.
+    #[func]
+    fn by_line(&self, ax: f64, az: f64, bx: f64, bz: f64, w: f64) -> VarArray {
+        let mut out = VarArray::new();
+        if self.start.is_empty() {
+            return out;
+        }
+        let pad = w + 0.01;
+        let dx = bx - ax;
+        for x in self.key(ax.min(bx) - pad)..=self.key(ax.max(bx) + pad) {
+            let mut t0 = 0.0;
+            let mut t1 = 1.0;
+            if dx.abs() > 0.000001 {
+                let u0 = (x as f64 * self.cell - pad - ax) / dx;
+                let u1 = ((x + 1) as f64 * self.cell + pad - ax) / dx;
+                t0 = f64::max(0.0, u0.min(u1));
+                t1 = f64::min(1.0, u0.max(u1));
+                if t0 > t1 {
+                    continue;
+                }
+            }
+            let za = az + (bz - az) * t0;
+            let zb = az + (bz - az) * t1;
+            for z in self.key(za.min(zb) - pad)..=self.key(za.max(zb) + pad) {
+                for &i in self.cell_items(x, z) {
+                    let u = i as usize;
+                    if !self.soldier[u] {
+                        continue;
+                    }
+                    if let Some(e) = &self.units[u] {
+                        out.push(&e.to_variant());
+                    }
+                }
+            }
+        }
+        out
+    }
+}

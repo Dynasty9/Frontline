@@ -187,8 +187,8 @@ static func _act_one(w: World, team: int, o: Variant) -> Dictionary:
 	if d.get("items") is Array:
 		d["items"] = (d["items"] as Array).map(func(it: Variant) -> Variant: return [_v3(it[0])] + it.slice(1) if it is Array and not it.is_empty() and it[0] is Array else it)
 	var res := {"ok": true}
-	var sqs: Array = w._command_squads(peer, d.get("squads", []))
-	var vehs: Array = w._command_vehicles(peer, d.get("vehicles", []))
+	var sqs: Array = UnitOrders.squads_of(w, peer, d.get("squads", []))
+	var vehs: Array = UnitOrders.vehicles_of(w, peer, d.get("vehicles", []))
 	if d.has("squads") or d.has("vehicles"):
 		res["squads"] = sqs.size()
 		res["vehicles"] = vehs.size()

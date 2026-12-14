@@ -210,7 +210,7 @@ static func set_melt(spots: PackedVector4Array) -> void:
 
 
 ## The parts of `root` drawn with the surface shader, so the ones that take its
-## snow_k (Vehicle._snow_view, Structure.melt_snow).
+## snow_k (VehicleSnow.tick, Structure.melt_snow).
 static func snow_parts(root: Node) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	var stack: Array[Node] = [root]
