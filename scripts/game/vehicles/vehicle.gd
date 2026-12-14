@@ -93,6 +93,7 @@ var _dis_t := 0.0
 var heli_home: Structure = null
 var rotor: Node3D
 var flight: HelicopterFlight
+var heli_pilot := HeliPilot.new(self)  # (host, heli) flying her where each phase wants her
 # a player at the controls (see Pilot): he drives, lays and fires; the crew's
 # own judgement stands down until he lets go
 var piloted := false  # (replicated)
@@ -158,10 +159,8 @@ var sling_eid := 0  # (heli, replicated) the load's entity, for the cables
 var sling := SlingLoad.new(self)  # (heli, host) hooking, carrying and setting down the load
 var _sling_view: SlingView = null
 # the rotor (host): its speed as a share of flight rpm, and how long it's sat
-# with nothing to do (see _spool)
+# with nothing to do (see HeliPilot.spool)
 var rotor_rpm := 0.35
-var _rotor_idle := 20.0
-var _rotor_want := false
 # suspension (view): pitch, roll, heave and how fast each is changing
 var _sus := Vector3.ZERO
 var _sus_v := Vector3.ZERO
@@ -185,14 +184,7 @@ var _engine_sound: AudioStreamPlayer3D
 var _track_sound: AudioStreamPlayer3D
 var _drive_load := 0.0
 var _last_pos := Vector3.ZERO
-## (view) How much snow it carries (see _snow_view), as last drawn, and its parts.
-var _snow := -1.0
-var _snow_drawn := Vector3(-1, -1, -1)  # (as last drawn: the hull's, the gun's, the engine's run)
-var _snow_yaw := 0.0
-var _barrel_snow := -1.0
-var _barrel_hot := 0.0  # (view) 1 just fired, cooling to 0
-var _engine_run := 0.0  # (view) s its engine has been running, for the warmth on its deck
-var _snow_meshes: Array[MeshInstance3D] = []
+var snow := VehicleSnow.new(self)  # (view) the snow it carries, shaken off, melted and warmed bare
 var _rotor_spd := 0.0
 var engine_exhaust: GeometryInstance3D
 var _rotor_snd: AudioStreamPlayer3D
@@ -349,7 +341,7 @@ func on_spawned() -> void:
 		flight = HelicopterFlight.new()
 		if position.y - world.ground_y(position) > 0.3:
 			rotor_rpm = 1.0  # (put in the air, as by a scenario: already flying)
-			_rotor_idle = 0.0
+			heli_pilot.rotor_idle = 0.0
 	if srv:
 		if base() == "supply":
 			position = world.nav.nearest_walkable(position, true)
@@ -1071,7 +1063,7 @@ func sim(dt: float) -> void:
 		# by the time it may fire and the missile leaves the way it points
 		laid = sam_left > 0 and world.time - halted_t >= float(vdef.sam_setup) - PACK_RISE
 	var grounded := is_heli() and (position.y - world.ground_y(position)) < 0.6
-	var spooled := is_heli() and (_rotor_want or not grounded)
+	var spooled := is_heli() and (heli_pilot.rotor_want or not grounded)
 	flags = (F_TRACK if track_broken else 0) | (F_FIRE if world.time - last_fire_t < 0.3 else 0) | (F_BLOCKED if blocked_t > 2.0 else 0) \
 		| (F_ELEV if laid else 0) | (F_GROUND if grounded else 0) | (F_SPOOL if spooled else 0) | (F_BURNING if on_fire else 0)
 
@@ -1107,140 +1099,12 @@ func _max_steer() -> float:
 
 
 var _avoid_cap := INF
-## (scratch for _scan, kept to spare an allocation each look round)
-var _scan_cands: Array[Entity] = []
-## What _scan found hidden, and until when it passes them over: eid -> time.
-var _scan_blocked := {}
-const SCAN_RAYS := 8
-const SCAN_BLOCKED_HOLD := 1.0
+var gunnery := VehicleGunnery.new(self)  # (host) the crew choosing a target and working the weapons
 
 
+## The crew look round for the best thing to shoot at (VehicleGunnery.scan).
 func _scan() -> void:
-	if vdef.has("radar"):
-		# a missile launcher under its own radar: aircraft are all it looks for
-		target = AirDefence.of(world).radar_scan(self)
-		_report_self()
-		return
-	var best: Entity = null
-	var bs := -1e9
-	var eye := turret_pos()
-	var ex := get_exclude()
-	var sight := float(vdef.get("sight", 50.0))
-	var night := 1.0 if is_air() else Vision.night_share(world, team, true)
-	var night_r := sight * night
-	var shoots_air: bool = vdef.get("aa", false) or sam_left > 0
-	var heavy_mg: bool = Defs.WEAPONS.get(String(vdef.get("mg", "")), {}).get("ap", false)
-	var vs_vehicle := 110.0 if vdef.cannon else (70.0 if base() == "attack_heli" else 40.0)
-	# The crew score everything in sight range first, then look at them best
-	# first: the first one they can actually see is the one they'd have picked
-	# had they looked at every one in turn (the highest score, the earliest
-	# found on a tie), and the ones they'd never have chosen cost no sight
-	# line. A crew looks at a handful a time (SCAN_RAYS), as a soldier does;
-	# one that something was in the way of a moment ago they pass over until
-	# it's worth another look (SCAN_BLOCKED_HOLD), so the next look round
-	# gets to the ones further down. In a crowded fight most are hidden:
-	# they cost a ray each, at every look, every half second.
-	var found := world.units_near(position, maxf(72.0, sight + 20.0), team)
-	var cands: Array[Entity] = _scan_cands
-	var scores := PackedFloat64Array()
-	cands.clear()
-	for e: Entity in found:
-		if e.team < 0:
-			continue
-		if e is Soldier and e.life != Soldier.Life.ALIVE:
-			continue
-		var d: float = Defs.flat(e.position - position).length()
-		if night < 1.0 and e is Soldier and d > night_r and not world.rules.seen_in_dark(e):
-			continue  # at night the thermal sight finds a man only so far, unless he's lit or firing
-		var sc := 0.0
-		if e is Vehicle and e.is_air():
-			if shoots_air:
-				sc = 160.0 - d
-			elif heavy_mg:
-				sc = 20.0 - d  # a heavy MG or a cannon will have a go at a helicopter
-			else:
-				continue
-		elif e is Vehicle:
-			sc = vs_vehicle - d
-			if prio == Prio.ARMOUR:
-				sc += 80.0
-			elif prio == Prio.INFANTRY:
-				sc -= 60.0
-		else:
-			sc = 50.0 - d
-			if e.rockets > 0:
-				sc += 25.0
-			if prio == Prio.INFANTRY:
-				sc += 70.0
-			elif prio == Prio.ARMOUR:
-				sc -= 30.0
-		if e == target:
-			sc += 8.0
-		cands.append(e)
-		scores.append(sc)
-	var left := cands.size()
-	var rays := 0
-	var now := world.time
-	if _scan_blocked.size() > 96:
-		for k: int in _scan_blocked.keys():
-			if float(_scan_blocked[k]) <= now:
-				_scan_blocked.erase(k)
-	while left > 0 and rays < SCAN_RAYS:
-		var top := -1
-		var top_sc := -INF
-		for i in cands.size():
-			if scores[i] > top_sc:
-				top_sc = scores[i]
-				top = i
-		if top < 0 or top_sc <= bs:
-			break
-		scores[top] = -INF
-		left -= 1
-		var e: Entity = cands[top]
-		if e != target and float(_scan_blocked.get(e.eid, -1.0)) > now:
-			continue  # (looked at a moment ago, and something was in the way)
-		rays += 1
-		if world.combat.can_see_from(eye, e, ex):
-			bs = top_sc
-			best = e
-			_scan_blocked.erase(e.eid)
-			break
-		_scan_blocked[e.eid] = now + SCAN_BLOCKED_HOLD
-	cands.clear()
-	if vdef.get("aa", false) or sam_left > 0:
-		# a transport on its drop run (Paradrop): slow, low and full of men
-		var plane := Paradrop.plane_for(self, eye, ex, float(vdef.get("sam_range", 160.0)) if sam_left > 0 else 105.0)
-		if plane != null and 160.0 - Defs.flat(plane.position - position).length() > bs:
-			best = plane
-	if best == null and vdef.cannon:
-		for st: Variant in world.structures_near(position, 55.0):
-			# (an HQ can't be shot down, only overrun: a gun that shelled it
-			# would shell it for ever. A wrecked FOB it carries on at, to raze it.)
-			if st.team < 0 or st.team == team or st.indestructible or not st.is_player_building() or st.skind in [StructureKind.MINES, StructureKind.WIRE, StructureKind.TANK_TRAP, StructureKind.TRENCH, StructureKind.CAMO_NET, StructureKind.HESCO, StructureKind.BARRICADE]:
-				continue
-			if not st.visible_to_team(team):
-				continue
-			if world.combat.sees_structure(eye, st):
-				best = st
-				break
-	if forced_target and not forced_target.gone:
-		var fd := Defs.flat(forced_target.position - position).length()
-		if fd < 75.0:
-			best = forced_target
-	if (best == null or not (best is Vehicle and best.is_air())) and (sam_left > 0 or vdef.get("aa", false)) and not is_air():
-		# nothing flying near: an anti-aircraft crew looks up for a jet or a gunship overhead
-		var sortie := AirDefence.of(world).sortie_for(self)
-		if sortie != null:
-			best = sortie
-	target = best
-	_report_self()
-
-
-## Enemy infantry close by know it's there (their squads are told).
-func _report_self() -> void:
-	for s in world.soldiers_near(position, 30.0):
-		if s.team != team and s.team >= 0 and s.squad and s.life == Soldier.Life.ALIVE:
-			s.squad.report(self)
+	gunnery.scan()
 
 
 func _target_ok() -> bool:
@@ -1296,66 +1160,9 @@ func cannon_interval() -> float:
 	return float(vdef.get("gun", {}).get("cd", 5.5))
 
 
+## The weapons that are ready fire on the target (VehicleGunnery.fire_tick).
 func _fire_tick() -> void:
-	if not _target_ok():
-		return
-	if not may_engage(target):
-		if world.time > float(bt_cd.get("held", 0.0)):
-			bt_cd["held"] = world.time + 2.0
-			world.stat("veh_held_fire")
-		return
-	var err := _aim_err()
-	var dist := Defs.flat(target.position - position).length()
-	if _try_missiles(err, dist):
-		return
-	if vdef.cannon and cannon_t <= 0.0 and err < 0.05 and (base() != "tank" or _aim_time >= 0.3):
-		var worth := target is Vehicle or target is Structure
-		if target is Soldier:
-			var n := 0
-			for o in world.soldiers_near(target.position, 5.0):
-				if o.team == target.team and o.life == Soldier.Life.ALIVE:
-					n += 1
-			worth = n >= 2 or target.rockets > 0 or target.mounted != null or world.rng.randf() < 0.25
-			if prio != Prio.AUTO:
-				# infantry first: high explosive on any of them; armour first: the
-				# main gun is saved for vehicles (the machine gun takes the men)
-				worth = prio == Prio.INFANTRY or (worth and (target.rockets > 0 or target.mounted != null))
-		if worth:
-			_fire_cannon()
-			cannon_t = cannon_interval()
-			return
-	var mg: String = vdef.mg
-	var gs := base() == "attack_heli"
-	var mg_range := 70.0 if not (gs or base() == "spaa" or AirDefence.flies(target)) else 105.0
-	if mg != "" and mg_t <= 0.0 and err < 0.15 and dist < mg_range and not (target is Structure and not gs) and not (target is Vehicle and vdef.armor >= 2 and target.vdef.armor >= 2 and mg != "chaingun"):
-		var w: Dictionary = Defs.WEAPONS[mg]
-		if mg_burst <= 0:
-			mg_burst = world.rng.randi_range(w.burst.x, w.burst.y)
-		mg_burst -= 1
-		var muzzle := weapon_muzzle("mg")
-		var aim: Vector3 = target.exposed_points()[0] if target is Soldier else target.center_point()
-		world.combat.fire_bullet(self, muzzle, aim, target, w, 1.0)
-		last_fire_t = world.time
-		mg_t = float(w.interval) if mg_burst > 0 else world.rng.randf_range(0.6, 1.3)
-
-
-## Guided missiles: an ATGM at armour or a bunker, a SAM at anything flying.
-func _try_missiles(err: float, dist: float) -> bool:
-	if AirDefence.flies(target):
-		if sam_left > 0 and world.time > sam_t and AirDefence.may_launch(self, dist, err):
-			_launch("sam", target)
-			sam_left -= 1
-			sam_t = world.time + float((vdef.sam as Array)[1])
-			return true
-		return false
-	if atgm_left > 0 and world.time > atgm_t and err < 0.4 and dist > 22.0 and dist < float(vdef.get("atgm_range", 125.0)):
-		var worth: bool = target is Vehicle or (target is Structure and target.skind in [StructureKind.BUNKER, StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.AT_POST, StructureKind.WATCHTOWER])
-		if worth:
-			_launch("atgm", target)
-			atgm_left -= 1
-			atgm_t = world.time + float((vdef.atgm as Array)[1])
-			return true
-	return false
+	gunnery.fire_tick()
 
 
 ## A missile truck's raised canister pack: [where its mouth is, which way it
@@ -1378,31 +1185,6 @@ func pack_mouth() -> Array:
 	var rounded := Basis(Vector3.UP, turret_yaw)
 	var pose := Basis(Vector3.UP, rotation.y)
 	return [position + pose * (pivot + rounded * (local - pivot)), (pose * rounded * up * Vector3.FORWARD).normalized()]
-
-
-func _launch(kind: String, t: Entity) -> void:
-	var fwd := Defs.dir_of(rotation.y + turret_yaw)
-	var from := turret_pos() + fwd * 1.0 + Vector3(0, 0.45, 0)
-	var aim := t.center_point()
-	var mk := String(vdef.get("sam_seeker", "")) if kind == "sam" else ""
-	var md: Dictionary = AirDefence.missile(mk) if kind == "sam" else {}
-	var v := ((aim - from).normalized() + Vector3(0, 0.3 if kind == "atgm" else 0.5, 0)).normalized() * (26.0 if kind == "atgm" else float(md.eject))
-	var mouth := pack_mouth() if kind == "sam" else []
-	if not mouth.is_empty():
-		# out of its canister the way the pack points, then it turns for the target
-		from = mouth[0]
-		v = (mouth[1] as Vector3) * float(md.eject)
-	world.spawn("projectile", {"ptype": kind, "team": team, "pos": from, "vel": v, "thrower": eid, "tgt": t.eid, "target": aim, "mk": mk})
-	if kind == "sam" and float(md.ignite) > 0.0:
-		# thrown out cold: no flame at the launcher (the missile shows its own puff of gas)
-		world.fx_event([Fx.SOUND, "thud", from])
-	else:
-		world.fx_event([Fx.LAUNCH, from, v.normalized()])
-		if not mouth.is_empty():
-			# a canister's motor blows out of its back end, onto the blast plate
-			world.fx_event([Fx.LAUNCH, from - v.normalized() * (float(md.len) + 0.5), -v.normalized()])
-	world.stat("veh_" + kind)
-	last_fire_t = world.time
 
 
 # --- self-propelled artillery ---------------------------------------------------------
@@ -1529,82 +1311,9 @@ func _service_tick(dt: float) -> void:
 
 # --- troop-carrying helicopters -------------------------------------------------------
 
-## Every rotorcraft phase flies the same way (see HelicopterFlight): given
-## only where to be, the pilot works out the height to cross the ground at
-## and the speed, climbing out after lift-off and down a glide path to goal.
-func _fly_to(goal: Vector3, dt: float, face := INF) -> bool:
-	flight.step(self, goal, dt, face)
-	position.y = maxf(position.y, _flight_ground(position))
-	flight_pitch = flight.pitch
-	flight_roll = flight.roll
-	return flight.settled(self, goal)
-
-
 ## How far a load on the sling hangs below the helicopter (0 without one).
 func sling_hang() -> float:
 	return sling.hang()
-
-
-## A low hover over the spot, where she stops before setting down (with a
-## load, a few metres clear of the ground before lowering it).
-func _hover_over(p: Vector3) -> Vector3:
-	return Vector3(p.x, _flight_ground(p) + (sling_hang() + 3.0 if sling_cargo != null else HelicopterFlight.HOVER_AGL), p.z)
-
-
-const ROTOR_IDLE := 0.35
-
-
-## The rotor winds up to flight speed before she lifts, and stays there on
-## the ground while she's busy (troops piling out, a quick turnaround); left
-## sitting with nothing to do, the crew throttle back to ground idle.
-func _spool(dt: float, wanted: bool) -> bool:
-	if position.y - world.ground_y(position) > 0.3:
-		rotor_rpm = 1.0
-		_rotor_idle = 0.0
-		_rotor_want = true
-		return true
-	_rotor_idle = 0.0 if wanted else _rotor_idle + dt
-	_rotor_want = wanted or _rotor_idle < 20.0
-	var target_v := 1.0 if _rotor_want else ROTOR_IDLE
-	rotor_rpm = move_toward(rotor_rpm, target_v, dt * (0.3 if target_v > rotor_rpm else 0.08))
-	return rotor_rpm >= 0.999
-
-
-## Lift into the hover check, a couple of metres up (and the load clear of
-## the ground): rotor at flight speed first, then up, steady, ready to go.
-## True once she's there (at once if she's already flying).
-func _lift_off(dt: float) -> bool:
-	var agl := position.y - world.ground_y(position)
-	var hover := HelicopterFlight.HOVER_AGL + sling_hang()
-	if not _spool(dt, true):
-		_fly_to(Vector3(position.x, _flight_ground(position), position.z), dt)
-		return false
-	if agl > hover + 1.0:
-		return true
-	_fly_to(Vector3(position.x, _flight_ground(position) + hover, position.z), dt)
-	return agl >= hover - 0.35 and absf(velocity.y) < 0.6
-
-
-func _flight_ground(p: Vector3) -> float:
-	return maxf(0.0, world.ground_y(p)) + 0.15
-
-
-## Somewhere to put down near p: open ground, nothing built on it.
-func _landing_spot(p: Vector3) -> Vector3:
-	for ring: float in [0.0, 6.0, 11.0, 16.0]:
-		var n := 1 if ring == 0.0 else 8
-		for i in n:
-			var q: Vector3 = Vector3(p.x, 0.0, p.z) + Vector3(cos(i * TAU / n), 0, sin(i * TAU / n)) * ring
-			if not Defs.in_map(q, 8.0) or world.nav.vkind_at(q, is_tracked()) != Nav.FREE or not world.terrain.landform.fits(q, Vector2(5, 5), 0.0):
-				continue
-			var clear := true
-			for st: Variant in world.structures_near(q, 6.0):
-				if not st.gone and st.skind != StructureKind.FLOOR and Defs.flat(st.position - q).length() < st.radius + 4.0:
-					clear = false
-					break
-			if clear:
-				return q
-	return Vector3(p.x, 0.0, p.z)
 
 
 # --- fast-roping ---------------------------------------------------------------------
@@ -2417,9 +2126,7 @@ func breech_world() -> Vector3:
 ## The main gun's kick rocks the hull back from the shot.
 func recoil(dir: Vector3) -> void:
 	_cradle_age = 0.0
-	# (the blast throws the snow off the barrel, and it's too hot to hold more a while)
-	_barrel_hot = 1.0
-	_barrel_snow = 0.0
+	snow.gun_fired()
 	var fwd := Defs.dir_of(rotation.y)
 	var side := fwd.cross(Vector3.UP)
 	var k := 0.9 if weight() >= 2 else 0.5
@@ -2754,7 +2461,7 @@ func _view_process(dt: float) -> void:
 		var camera := get_viewport().get_camera_3d()
 		var near := v and camera != null and camera.global_position.distance_squared_to(global_position) < 10000.0
 		_vm.update_antennas((position - _last_pos) / dt, dt, near)
-	_snow_view(dt, Defs.flat(position - _last_pos).length())
+	snow.tick(dt, Defs.flat(position - _last_pos).length())
 	_last_pos = position
 	if burner:
 		var hf := health_frac()
@@ -2812,88 +2519,6 @@ func _on_screen() -> bool:
 		if plane.distance_to(at) > ON_SCREEN_MARGIN:
 			return false
 	return true
-
-
-## (view) The snow it carries, in the snow weather (Mats' snow_k). A fresh fall
-## settles on a vehicle standing still as on everything else; one on the move
-## is shaken and blown clear of most of it, faster the faster it goes, and a
-## turret swinging round throws off what lay on it. A battle that opens in snow
-## finds them dusted from a night parked, some more and some less. Each hull
-## has its own drifts (a seed), and its engine deck stays warm and bare, the
-## bare patch spreading the longer the engine runs. A vehicle on fire melts
-## its snow off, and a gun that has fired is bare until its barrel cools.
-const SNOW_SHED := 20.0  # (s for one at 5 m/s to shake off most of it)
-const SNOW_KEPT := 0.25  # (what's left in the corners however far it drives)
-const SNOW_BURN := 15.0  # (s for a fire to melt it all off)
-const BARREL_COOL := 180.0  # (s a fired barrel stays too warm to hold snow)
-const ENGINE_WARM := 240.0  # (s for an engine's warmth to spread through its deck)
-
-
-func _snow_view(dt: float, moved: float) -> void:
-	var cover: float = world.atmo.snow_cover if world.atmo else 0.0
-	if cover <= 0.0 or dt <= 0.0 or model == null:
-		return
-	var own := float(absi(hash(eid)) % 997) / 997.0
-	if _snow < 0.0:
-		_snow = 0.5 + 0.4 * fmod(own * 7.31, 1.0)
-		_snow_yaw = turret_yaw
-		if _barrel_snow < 0.0:
-			_barrel_snow = _snow
-		# (its engine has been running a while before the battle opens)
-		_engine_run = 30.0 + 60.0 * fmod(own * 3.17, 1.0)
-	var swing := absf(wrapf(turret_yaw - _snow_yaw, -PI, PI)) / dt
-	_snow_yaw = turret_yaw
-	_snow = snow_carry(_snow, cover, moved / dt, swing, dt)
-	if burner and float(burner.get_meta("fire", 0.0)) > 0.02:
-		_snow = maxf(0.0, _snow - dt / SNOW_BURN)
-	_barrel_hot = maxf(0.0, _barrel_hot - dt / BARREL_COOL)
-	if _barrel_hot <= 0.0:
-		_barrel_snow += dt * cover / Atmosphere.SNOW_IN
-	_barrel_snow = clampf(_barrel_snow, 0.0, _snow)
-	_engine_run += dt
-	# (in steps, so a part's values change seldom: in the browser each new
-	# value is a material of its own, so fewer steps and seeds there)
-	var steps := 4.0 if Mats.per_material else 8.0
-	var run := engine_spread(_engine_run)
-	if Mats.per_material:
-		run = floorf(run / 2.0) * 2.0
-	var drawn := Vector3(roundf(_snow * steps) / steps, roundf(_barrel_snow * steps) / steps, run)
-	if drawn == _snow_drawn:
-		return
-	if _snow_drawn.x < 0.0 or (not _snow_meshes.is_empty() and not is_instance_valid(_snow_meshes[0])):
-		_snow_meshes = Mats.snow_parts(model)
-	_snow_drawn = drawn
-	# (the seed in snow_k.y's fraction, the engine's run in its whole part)
-	var sq := (floorf(own * 4.0) + 0.5) / 4.0 if Mats.per_material else 0.02 + own * 0.96
-	var deck := Vector2(10000.0, 10000.0)
-	if _vm and _vm.engine_deck.is_finite():
-		# (the engine bay spans the hull: its warmth is centred on the hull's
-		# line, at the deck's end; engine_deck itself is where a fire breaks
-		# through, over one grille)
-		deck = Vector2(0.0, _vm.engine_deck.z)
-	var gun: Node3D = _vm.gun_mount if _vm else null
-	for mi in _snow_meshes:
-		if is_instance_valid(mi):
-			var on_hull := turret == null or not turret.is_ancestor_of(mi)
-			var on_gun := gun != null and (gun == mi or gun.is_ancestor_of(mi))
-			Mats.set_inst(mi, &"snow_k", Vector4(drawn.y if on_gun else drawn.x, run + sq, deck.x if on_hull else 10000.0, deck.y if on_hull else 10000.0))
-
-
-## How far an engine's warmth has spread through its deck after `secs`
-## running, in quarters (0 just started, 4 as far as it goes).
-static func engine_spread(secs: float) -> float:
-	return clampf(floorf(secs / ENGINE_WARM * 4.0), 0.0, 4.0)
-
-
-## The snow a vehicle carries after `dt` more seconds: gathering at the pace
-## it settles on everything (Atmosphere.SNOW_IN) while it stands, shaken off by
-## driving (`speed`, m/s) and by its turret swinging (`swing`, rad/s), down to
-## what stays in the corners.
-static func snow_carry(was: float, cover: float, speed_v: float, swing: float, dt: float) -> float:
-	if speed_v > 0.3 or swing > 0.05:
-		var shake := minf(speed_v / 5.0, 2.0) + minf(swing, 0.5)
-		return maxf(minf(was, SNOW_KEPT), was - dt * shake / SNOW_SHED)
-	return minf(1.0, was + dt * cover / Atmosphere.SNOW_IN)
 
 
 ## (view) A helicopter's attitude, as the host flies it, and what a pilot
@@ -3091,7 +2716,7 @@ func sink_view() -> void:
 		remove_child(b)
 	if spray:
 		Vfx.set_emitting(spray, false)
-	world.fx.vfx.sink(m, b, transform, _hull_size())
+	world.fx.vfx.sinking.start(m, b, transform, _hull_size())
 
 
 var _vm: VehicleModels = null

@@ -425,14 +425,14 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	heli.position = Vector3(-24, 16, 0)
 	var crossed := false
 	for i in 30 * 45:
-		heli._fly_to(Vector3(24, 16, 0), 1.0 / 30.0)
+		heli.heli_pilot.fly_to(Vector3(24, 16, 0), 1.0 / 30.0)
 		assert(heli.position.y >= world.ground_y(heli.position) + 0.14, "Rotorcraft must stay above a crossed ridge")
 		crossed = crossed or heli.position.x > 20.0
 	assert(crossed, "Terrain clearance must not strand a helicopter in its climb")
 	heli.position = Vector3(0, 25, 0)
 	heli.velocity = Vector3.ZERO
 	for i in 30 * 12:
-		heli._fly_to(Vector3(0, world.ground_y(Vector3.ZERO) + 0.15, 0), 1.0 / 30.0)
+		heli.heli_pilot.fly_to(Vector3(0, world.ground_y(Vector3.ZERO) + 0.15, 0), 1.0 / 30.0)
 	assert(absf(heli.position.y - world.ground_y(heli.position) - 0.15) < 0.02, "Touchdown is relative to elevated terrain")
 	heli.free()
 	var trench := Structure.new()
