@@ -703,7 +703,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   carry carbines with optics; Rebels wear balaclavas, berets, field caps and mismatched field jackets and trousers
   in surplus camouflage of every kind (or plain), with chest rigs or bandoliers, and carry AKs.
 
-**Standing orders** (`soldier.gd`, `squad.gd`, `vehicle.gd`; `World.execute_cmd` "stance", "roe", "prio",
+**Standing orders** (`soldier.gd`, `squad.gd`, `vehicle.gd`; `UnitOrders` "stance", "roe", "prio",
 "pop_smoke", "dismount")
 - Orders that stick until changed, through every move and attack, for a whole squad (each man gets it), one
   picked-out soldier (he stays in his squad's formation for it) or a vehicle's crew. They replicate as each
