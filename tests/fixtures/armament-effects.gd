@@ -100,9 +100,9 @@ func _ready() -> void:
 				check(view_difference > 1.0, "Shipping atlases contain distinct elevation views, not duplicated previews")
 	field.floor_height = 40.0
 	var p := Vector3(0, 40.1, 0)
-	v.crater(p, 1.4)
-	check(is_equal_approx((v._craters[-1] as Decal).global_position.y, 40.0), "Fallback crater decals follow elevated ground")
-	check((v._craters[-1] as Decal).cull_mask == Res.GROUND_DECAL_LAYER, "Crater marks project only onto terrain receivers")
+	v.craters.add(p, 1.4)
+	check(is_equal_approx((v.craters._craters[-1] as Decal).global_position.y, 40.0), "Fallback crater decals follow elevated ground")
+	check((v.craters._craters[-1] as Decal).cull_mask == Res.GROUND_DECAL_LAYER, "Crater marks project only onto terrain receivers")
 	v.scorch(p, 3.0)
 	check((v._decals[-1][0] as Decal).cull_mask == Res.GROUND_DECAL_LAYER, "Scorch marks cannot project onto default-layer walls or effects")
 	v.explode(p, 1.0, "frag")
