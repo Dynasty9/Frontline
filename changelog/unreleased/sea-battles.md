@@ -4,8 +4,8 @@ summary = "Explore 93 detailed battleships, cruisers and destroyers in Port, all
 kind = "new"
 +++
 
-- **Build both fleets.** Choose a flagship and two escorts for each side. Auto picks ships of similar tiers and fills the battleship, cruiser and destroyer roles.
-- **Examine the weapons and armor.** Swing the guns and torpedo banks to either side. Expand an outlined mount, rotate it and scrub through a launch. Overlay the armor, isolate the plates or slide a cross section from bow to stern.
+- **Build both fleets.** Pick a flagship and two escorts per side or let Auto balance the fleets. Play solo, watch the crews or host on your LAN. The host can replay the last battle.
+- **Examine the weapons and armor.** Swing the guns and torpedo banks to either side. Expand an outlined mount, rotate it and scrub through a launch. Hover a rectangular section to read the armor under the pointer, or slide a cross section from bow to stern.
 - **Pick paint for each ship.** All 93 start in Standard. Change the finish in Port and keep the same equipment, camera angle and zoom. Each ship remembers your choice.
 - **Aim through the sight.** Zoom in on a plate, lock your aim and fire one turret or a salvo. Set a torpedo spread and follow the shot to impact. Read the path of each hit.
-- **Play solo, watch the crews or host on your LAN.** The host can replay the last completed battle from Port.
+- **Watch a ship go down.** See sparks glance off the armor, holes at both ends of a through-shot and spray from a torpedo hit. If the last ship sinks, choose Watch sinking to orbit the wreck or open Results immediately.

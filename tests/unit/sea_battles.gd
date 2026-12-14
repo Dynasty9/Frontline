@@ -463,6 +463,92 @@ func test_trace_uses_rotating_plates_and_inner_layers() -> void:
 	eq(b.hull().trace(b, start, Vector3.LEFT, [-PI * 0.5], SeaArmor.GUNS)[0].plate.mm, 360)
 
 
+func test_strike_keeps_the_turret_contact_and_the_original_hit_report() -> void:
+	var b := SeaBattle.new("hood","bismarck",false,7)
+	var target := b.ships[1]
+	var m := target.spec.mounts[0]
+	target.train[0] = -PI*.5
+	target.previous = target.pose
+	var start := m.pos+Vector3(34,1,0)
+	var events: Array = []
+	b.effect.connect(events.append)
+	var r := b.guns._round(b.ships[0],target.pose*start)
+	r.shell = b.ships[0].spec.shells[0]
+	check(b.guns._intersect(b,r,target.pose*(start+Vector3.LEFT*38)),"Hit the turned gun house")
+	var e: Array = events[0]
+	eq(e[0],SeaBattle.Fx.STRIKE)
+	eq(e[3],target.logbook[0])
+	eq(e[3].size(),8,"No cosmetic coordinates in the public hit report")
+	eq(e[7],0)
+	check(Vector3(e[5]).x>0.9,"Outward normal in the ship's frame")
+	var model := SeaModel.new(target)
+	model.scar(e[4],0,1.4)
+	var mark := model.scars[0]
+	var painted := Vector3(mark.x,mark.y,mark.z)-m.pos
+	var contact := painted.rotated(Vector3.UP,target.train[0]-m.rest)+m.pos
+	check(contact.distance_to(e[4])<.001,"Turret paint stays with the struck plate")
+	for i: int in 23:
+		model.scar(Vector3.BACK*i,-1,-.44)
+	eq(model.scars.size(),16)
+	eq(model.scars[-1].z,22.0)
+	model.free()
+
+
+func test_internal_burst_damages_only_the_matching_wreck_structure() -> void:
+	var s := SeaPort.docked("hood")
+	s.hp = 0
+	s.sunk_at = 10
+	s.velocity = Vector3.FORWARD*30
+	var shape := s.spec.hull()
+	var before := var_to_bytes(s.state(true))
+	for side: int in [-1,1]:
+		var model := SeaModel.new(s)
+		model.breach = Vector3(13,0,65)*side
+		model.burst = shape.boilers.get_center() if side<0 else shape.magazines[-1].get_center()
+		var rupture := model.rupture()
+		var age := .44*model.sink_duration
+		model.animate(.1,Transform3D.IDENTITY,s.sunk_at+age,40)
+		check(model.position.z<0 and model.position.y<0,"Coast forward and settle")
+		check(side*model.basis.x.y<0 and side*model.basis.z.y<0,"List and trim toward the entry hole")
+		if side<0:
+			check(rupture in model.outlets,"Crumple a boiler uptake")
+			eq(model.blown_mount,-1)
+		else:
+			eq(model.blown_mount,s.spec.main_count-1)
+			check(model.mount_nodes[model.blown_mount].position.distance_to(rupture)>1,"Gun house off its seat")
+		model.animate(.1,Transform3D.IDENTITY,s.sunk_at+model.sink_duration,40)
+		for end: int in [-1,1]:
+			check((model.transform*Vector3(0,s.spec.freeboard,.5*s.spec.length*end)).y<0,"Both ends submerged")
+		model.free()
+	eq(var_to_bytes(s.state(true)),before,"Wreck animation does not write to the fight")
+
+
+func test_final_wreck_can_be_watched_or_skipped_without_changing_captain() -> void:
+	var mode := SeaMode.new()
+	add_child(mode)
+	mode.battle = SeaBattle.new("bismarck","hood",false,8)
+	var view := SeaView.new()
+	mode.add_child(view)
+	view.engage(mode)
+	var s := view.current()
+	mode.battle.ships[1].hp = 0
+	mode.battle.ships[1].sunk_at = mode.battle.time
+	mode.battle.winner = 0
+	view.finish()
+	view._process(.02)
+	view.hud.result()
+	check(is_inf(view.results_at),"Opening results cancels the automatic popup")
+	view.watch_wreck()
+	view._zoom(true,5)
+	check(view.watching and not view.hud.modal and not view.hud.chart.visible,"Clear view of the loss")
+	eq(view.lens,SeaView.Lens.HELM,"Zoom cannot switch a wreck into the sight")
+	eq(view.fx.streaks.visible_instance_count,0,"No frozen rounds")
+	view._process(view.wreck.sink_duration)
+	check(not view.watching and view.hud.modal and not view.wreck.visible,"Results after the plunge")
+	eq(view.current(),s,"Keep the player's hit report")
+	mode.free()
+
+
 func test_battle_commands_fire_from_independent_mounts() -> void:
 	var b := SeaBattle.new("bismarck", "prince_of_wales", false, 7)
 	var ship := b.ships[0]

@@ -80,6 +80,7 @@ func _click(key: String, shift: bool) -> void:
 	match key:
 		"menu": pause()
 		"score": result()
+		"wreck": view.watch_wreck()
 		"frame": view.frame_aim()
 		"rate":
 			view.mode.rate = 1.0 if view.mode.rate >= 4.0 else view.mode.rate * 2.0
@@ -103,6 +104,9 @@ func _click(key: String, shift: bool) -> void:
 func _draw() -> void:
 	keys.clear()
 	hints.clear()
+	if view.watching:
+		_wreck()
+		return
 	status = readiness()
 	if chart.full:
 		draw_rect(Rect2(Vector2.ZERO,size),UiKit.fa(INK,0.9))
@@ -110,11 +114,12 @@ func _draw() -> void:
 	else:
 		SeaPort.shade(self,0,size.x,0,120)
 		SeaPort.shade(self,0,size.x,size.y,-192)
-		_contacts()
-		if view.lens != SeaView.Lens.SALVO:
-			_sight()
-		_ship()
-		_weapons()
+		if view.ending == 0:
+			_contacts()
+			if view.lens != SeaView.Lens.SALVO:
+				_sight()
+			_ship()
+			_weapons()
 		_reports()
 	_score()
 	if view.timer > 0:
@@ -186,7 +191,9 @@ func _score() -> void:
 		_key(Vector2(edge,32),w,item[1],item[0],item[0]=="tactical" and chart.full)
 		edge -= 4
 	if view.ending > 0:
-		_key(Vector2(18,45),120,"Results","score",true)
+		_key(Vector2(18,45),159,_outcome()+"   ·   Results","score",true)
+		if view.wreck and view.wreck.visible:
+			_key(Vector2(181,45),126,"Watch sinking","wreck",false,"Orbit the last ship sunk")
 
 
 static func hp_color(s: SeaShip) -> Color:
@@ -868,14 +875,35 @@ func logbook() -> void:
 		box.add_child(HSeparator.new())
 
 
+func _wreck() -> void:
+	var spec := view.wreck.ship.spec
+	SeaPort.shade(self,0,size.x,0,124)
+	SeaPort.shade(self,0,size.x,size.y,-94)
+	draw_texture_rect(SeaColors.flag(spec.navy),Rect2(27,23,66,38),false)
+	UiKit.caps_at(self,Vector2(109,32),"%s   /   SUNK" % spec.role_text(),13,UiKit.ACCENT)
+	UiKit.caps_at(self,Vector2(109,60),spec.full_name(),23,UiKit.TEXT)
+	_key(Vector2(size.x-198,26),170,_outcome()+"   ·   Results","score",true)
+	UiKit.text(self,Vector2(28,size.y-30),"Drag to orbit    ·    Scroll to zoom    ·    Esc for results",14,UiKit.TEXT)
+
+
+func _outcome() -> String:
+	var won := view.mode.battle.winner
+	if won == SeaBattle.DRAW:
+		return "Draw"
+	if view.mode.side < 0:
+		return "Blue wins" if won == 0 else "Red wins"
+	return "Victory" if won == view.mode.side else "Defeat"
+
+
 func result() -> void:
+	view.results_at = INF
+	if view.watching:
+		view.watching = false
+		chart.show()
+		view.select_ship(view.focus)
 	var mode := view.mode
 	var b := mode.battle
-	var won := b.winner
-	var title := "Draw" if won == SeaBattle.DRAW else ("Victory" if won==mode.side else "Defeat")
-	if mode.side<0 and won != SeaBattle.DRAW:
-		title = ("Blue" if won==0 else "Red") + " fleet wins"
-	var page := _page(title, Vector2(778,438 if b.fleet else 297))
+	var page := _page(_outcome(), Vector2(778,438 if b.fleet else 297))
 	var team := maxi(mode.side,0)
 	page.add_child(UiKit.label("%s   ·   %s elapsed   ·   %d to %d" % [b.reason,UiKit.clock(b.time),b.score[team],b.score[1-team]],16))
 	var box := VBoxContainer.new()
@@ -897,6 +925,8 @@ func result() -> void:
 	var actions := HBoxContainer.new()
 	page.add_child(actions)
 	SeaPort._button(actions,"Hit report",logbook)
+	if view.wreck and view.ending < view.wreck.sink_duration:
+		SeaPort._button(actions,"Watch sinking",view.watch_wreck)
 	if mode.server and not mode.listening and mode.recorded:
 		SeaPort._button(actions,"Watch replay",func() -> void: mode.watch_last())
 	var port := UiKit.primary_button("Return to Port",157,38)

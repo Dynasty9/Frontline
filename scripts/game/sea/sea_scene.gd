@@ -27,6 +27,11 @@ func _ready() -> void:
 	env.background_color = Color("172836")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.58
+	# The dark lower hemisphere of the sky hides waterline hits in
+	# Compatibility. Blend in cool light reflected off the water.
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		env.ambient_light_color = Color("cdd8df")
+		env.ambient_light_sky_contribution = .48
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.82
 	env.fog_enabled = true
@@ -115,11 +120,12 @@ func animate(focus: Vector3, models: Array[SeaModel], time: float, fx: SeaFx = n
 	var n := 0
 	for model: SeaModel in models:
 		var s := model.ship
-		if not model.visible or s.hp <= 0.0:
+		if not model.visible:
 			continue
-		var f := -model.basis.z
+		var f := s.heading_vector()
 		headings[n] = Vector4(model.position.x, model.position.z, f.x, f.z)
-		shapes[n] = Vector4(s.spec.length, s.spec.beam, absf(s.knots) / s.spec.speed, s.rudder / s.spec.radius)
+		var wake := absf(s.knots)/s.spec.speed if s.sunk_at < 0 else -maxf(.001,model.sink_age/model.sink_duration)
+		shapes[n] = Vector4(s.spec.length,s.spec.beam,wake,s.rudder/s.spec.radius)
 		n += 1
 	sea.set_shader_parameter("count", n)
 	sea.set_shader_parameter("heading", headings)
@@ -128,6 +134,9 @@ func animate(focus: Vector3, models: Array[SeaModel], time: float, fx: SeaFx = n
 	sea.set_shader_parameter("track_count", fx.track_count if fx else 0)
 	if fx and fx.track_count > 0:
 		sea.set_shader_parameter("tracks", fx.tracks)
+	sea.set_shader_parameter("boil_count", fx.boils.size() if fx else 0)
+	if fx and not fx.boils.is_empty():
+		sea.set_shader_parameter("boils", fx.boils)
 
 
 func load_chart(chart: SeaChart) -> void:

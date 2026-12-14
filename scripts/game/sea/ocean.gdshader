@@ -23,6 +23,8 @@ uniform vec4 heading[6]; // x, z, forward.x, forward.z
 uniform vec4 hull[6];    // length, beam, speed fraction, curvature
 uniform int track_count;
 uniform vec4 tracks[32]; // torpedo head XZ and heading * distance of visible trail
+uniform int boil_count;
+uniform vec4 boils[8]; // XZ, fraction of lifetime, radius in metres
 uniform vec4 launcher;   // bank XZ and outgoing heading
 uniform vec3 torp_fan;   // reach, tangent of half spread, loaded
 uniform vec3 sun;
@@ -54,6 +56,18 @@ vec3 wake(vec2 p, float chop) {
 		vec2 delta = p - heading[i].xy;
 		if (dot(delta, delta) > h.x * h.x * 7.0) { continue; }
 		vec2 dir = heading[i].zw;
+		if (h.z < 0.0) {
+			// Water closes over the wreck. Spread the churn along the
+			// keel, then let the last bubbles and the hull shadow die away.
+			float fall = -h.z;
+			vec2 local = vec2(dot(dir,delta),dot(vec2(-dir.y,dir.x),delta));
+			float r = length(local / vec2(h.x*0.52,h.y*(0.53+fall*0.64)));
+			float fade = 1.0-smoothstep(0.75,1.0,fall);
+			float wash = (1.0-smoothstep(0.67,1.18,r+0.15*chop))*fade;
+			w.z = max(w.z,(1.0-smoothstep(0.55,1.0,r))*fade);
+			w.xy = max(w.xy,wash*vec2(0.33,0.31));
+			continue;
+		}
 		float run = 0.5 * h.x - dot(dir,delta);
 		if (run < -6.0) { continue; }
 		float v = run / h.x;
@@ -81,6 +95,17 @@ vec3 wake(vec2 p, float chop) {
 		float bubbles = 1.0 - smoothstep(0.0,spread,lateral);
 		bubbles *= smoothstep(-1.0,3.0,aft) * (1.0-smoothstep(0.0,span,aft));
 		w.xy = max(w.xy, bubbles * vec2(1.57,0.92));
+	}
+	for (int i = 0; i < boil_count; i++) {
+		vec4 hit = boils[i];
+		vec2 d = (p-hit.xy) / hit.w;
+		if (dot(d,d) > 1.4) { continue; }
+		// Foam left on the waves as spray falls back. The crest slows as it spreads.
+		float r = length(d) + 0.044 * chop;
+		float front = sqrt(hit.z);
+		float crest = 1.0-smoothstep(0.0,0.092,abs(r-front));
+		float pool = 1.0-smoothstep(0.0,0.10 + front*0.69,r);
+		w.xy = max(w.xy, (1.0-hit.z) * (0.87*crest + pool) * vec2(1.4,0.85));
 	}
 	return w;
 }

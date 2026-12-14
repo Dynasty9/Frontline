@@ -129,13 +129,13 @@ func dress(material: ShaderMaterial, s: SeaSpec) -> void:
 
 ## Paint is laid down with a gun stowed. It turns and recoils with that
 ## gun afterwards, including in the isolated armament preview.
-func register_mount(part: MeshInstance3D, m: SeaSpec.Mount, tube := false) -> void:
+func register_mount(part: MeshInstance3D, m: SeaSpec.Mount, tube := false, underway := false) -> void:
 	if not tube and m.type == SeaSpec.Battery.MAIN:
 		var crown: String = fit.crowns[m.number-1] if fit.has("crowns") else ""
 		if crown or Mats.get_inst(part,&"crown") != null:
 			var c := Color(crown) if crown else Color.BLACK
 			Mats.set_inst(part,&"crown",Vector3(c.r,c.g,c.b))
-	if not pattern or Mats.get_inst(part,&"stowed") != null:
+	if (not pattern and not underway) or Mats.get_inst(part,&"stowed") != null:
 		return
 	var at := m.pos
 	if tube:

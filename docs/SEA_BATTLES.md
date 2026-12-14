@@ -23,7 +23,7 @@ Search for a class to see its sisters. For example, `Iowa`, `Kongo` and `Myoko` 
 - **Choose its paint.** Open Exterior → Paint. All 93 ships start in **Standard**. Hover or use the arrows to preview a finish. Click or press Enter to keep it for that ship, or Escape to cancel. Paint leaves the equipment year, armor, weapon stations and handling alone. The host's choices also appear in LAN battles and replays. See [Finishes and fittings](SEA_EXTERIORS.md) for the references and limits.
 - **Move around it.** Drag to orbit, Shift-drag or middle-drag to pan, and scroll or pinch to zoom toward the cursor. Double-click a fitting to center it. Choose Bridge, Turrets, Deck or **More views** for close-ups of individual launchers, fire-control stations and aircraft. Click the zoom ratio to fit the hull at the current angle. Reset or Home restores the starting view. Reduce Motion removes the camera glide.
 - **Inspect armament.** Pick a category to outline those weapons. Hover for the firing sector, coordinates, reload and a rotatable preview. Click to pin. The arrows reach obstructed mounts. Expand with ↗ for preset angles and **Locate on ship**. For a deck launcher, try **Bores**, **Loaded** or **Launch**. Scrub the launch slider to see individual rounds leave their guides. The demonstration leaves the ship loaded.
-- **Read the armor.** Armor overlays the rated plates on the visible ship in dry dock. Inner shows the internal protection. Move the slider to change opacity or choose Isolate to hide the exterior. Hover a plate for its thickness and angle from the surface normal. Rooms shows illustrative magazine, engine, boiler and steering spaces.
+- **Read the armor.** Armor overlays the rated plates on the visible ship in dry dock. Inner shows the internal protection. Move the slider to change opacity or choose Isolate to hide the exterior. Hover to highlight a rectangular section. The grid is a visual guide. The marker reads the thickness, layer and sight angle at that exact point, including where the rating changes within a rectangle. Rooms shows illustrative magazine, engine, boiler and steering spaces.
 - **Take a section.** Drag the cut along the small plan, or scroll a metre at a time. Hover a line or its label to highlight the matching cross section.
 
 Try **Shimakaze → More views → Torpedoes · Bank 1**. Change **Train** from **Stowed** to **Port beam** to look into the launch tubes. Each weapon respects its firing sectors and training limits. Switch to Armor to see the plates at the new angle. Port keeps that bearing when you switch ships and leaves the battle setup untouched.
@@ -56,6 +56,14 @@ The sight tracks a point on the hull. At the helm the lead mark shows where the 
 **Guns.** Right-click a plate to put a ring around the reticle. **Lock** reads the visible outer plate there. Hover another plate to compare it in the **Pointer** row. Q fires at Lock. Clicking the other plate moves the lock and fires there. Each row shows thickness and the angle of the selected shell from the plate normal. The estimate uses the current aspect, range and shell drop. **Can pierce** applies to that plate alone. Shell spread, a turn, another plate or the fuse can change the result. The sight brackets span one standard deviation of spread on either side of the aim.
 
 **Tubes.** The water shows the next bank that bears. In the sight, a chevron marks each projected track at intercept range. Numbers at the edges count tracks outside the view. The width is the distance between the outer tracks. Tab shows the arcs and tracks of every bank.
+
+## Hits and sinking
+
+Look for a streak off the plate on a ricochet and fragments at both entry and exit on a through-shot. Torpedoes throw water up along the struck side. Each ship shows up to 16 recent scars that move with the hull or gunhouse. Press **L** for the actual armor path and damage.
+
+A sinking ship coasts and lists toward its last breach. A fatal burst in a magazine can unseat the turret above it. One in the machinery spaces can buckle a funnel. These effects illustrate the hit and leave the combat calculations and replay orders unchanged.
+
+When a sinking ends the battle, select **Watch sinking** from the battle view or the results page. Drag to orbit and scroll to zoom. The camera follows the rising end of the hull. **Esc** brings up results immediately. The hit report stays with your ship.
 
 ## Multiplayer and replay
 

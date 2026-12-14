@@ -40,6 +40,9 @@ var linger := 0.0
 var message := ""
 var timer := 0.0
 var ending := 0.0
+var results_at := INF
+var wreck: SeaModel
+var watching := false
 var helm := 0
 var correcting := false
 var panning := MOUSE_BUTTON_NONE
@@ -73,6 +76,8 @@ func _ready() -> void:
 
 func _reset(m: SeaMode) -> void:
 	mode = m
+	wreck = null
+	watching = false
 	if stage:
 		remove_child(stage)
 		stage.queue_free()
@@ -196,15 +201,38 @@ func event(e: Array) -> void:
 	if e[0]==SeaBattle.Fx.STRIKE and int(e[3][1])==focus and not e[3][7] and hud:
 		hud.hit_feedback(e[3])
 	if e[0] == SeaBattle.Fx.SINK:
-		note(models[n].ship.spec.title + " sunk",4.0)
+		var loss := models[n].ship.spec.title + " sunk"
+		if hud.hit_pair == Vector2i(focus,n) and mode.elapsed-hud.hit_at < .4 and hud.hit_total > 0:
+			loss += "   ·   %s   −%s HP" % [hud.last_result,UiKit.fmt_num(hud.hit_total)]
+		note(loss,4.0)
 		if n == focus:
 			lens = Lens.HELM
 
 
 func finish() -> void:
 	ending = 0.01
+	for model: SeaModel in models:
+		if is_equal_approx(model.ship.sunk_at,mode.battle.time):
+			wreck = model
+	results_at = 7.0 if wreck and not UiMotion.reduced() else 3.0
 	hud.chart.expand(false)
 	Sfx.ui("objective_done" if mode.side == mode.battle.winner else "objective_failed")
+
+
+## Orbit the last loss without taking the helm or changing whose
+## damage and hit report the results page will show.
+func watch_wreck() -> void:
+	if not wreck or not wreck.visible:
+		return
+	hud.dismiss()
+	hud.chart.expand(false)
+	hud.chart.hide()
+	watching = true
+	results_at = wreck.sink_duration
+	select_ship(focus)
+	drift = -1.96 if wreck.breach.x < 0.0 else 1.96
+	angle = .098
+	distance = maxf(.92,1.65*hud.size.y/hud.size.x)
 
 
 func note(text: String, duration := 2.3) -> void:
@@ -247,21 +275,21 @@ func _process(dt: float) -> void:
 		last_tick = b.tick
 	var s := current()
 	timer -= dt
-	if ending > 0:
-		if ending < 3.0 and ending + dt >= 3.0:
-			hud.result()
+	if ending > 0 and not hud.modal:
 		ending += dt
+		if ending >= results_at:
+			hud.result()
 	if driving() and not hud.modal:
 		var rudder := int(Keys.held("drive_left")) - int(Keys.held("drive_right"))
 		if rudder != helm:
 			order(SeaBattle.Cmd.RUDDER,Vector3(rudder,0,0))
 			helm = rudder
-	var time := b.time + ending
+	var time := b.time + (ending if ending > 0 else mode.acc)
 	var ratio := camera.size/camera.near if camera.projection==Camera3D.PROJECTION_FRUSTUM else 2.0*tan(deg_to_rad(camera.fov*.5))
 	var apparent := minf(1.0,ratio/.83)
 	for model: SeaModel in models:
 		var vessel := model.ship
-		model.visible = b.visible_to(vessel,mode.side) and (vessel.sunk_at < 0 or time < vessel.sunk_at + 44)
+		model.visible = b.visible_to(vessel,mode.side) and (vessel.sunk_at < 0 or time < vessel.sunk_at+model.sink_duration)
 		if not model.visible:
 			continue
 		var pose := vessel.pose
@@ -269,13 +297,18 @@ func _process(dt: float) -> void:
 			pose.origin += vessel.velocity * mode.acc
 		var span := pose.origin.distance_to(camera.position) * apparent
 		model.animate(dt,pose,time,span)
-	var eye := models[focus].position
+	var subject := wreck if watching else models[focus]
+	var eye := subject.position
+	if watching:
+		# Follow the end that stays above the water as the hull pitches.
+		var raised := -.43 if wreck.breach.z > 0 else .43
+		eye += wreck.basis.z*raised*wreck.ship.spec.length*smoothstep(.18,.95,ending/wreck.sink_duration)
 	eye.y = 0.0
-	eye = _frame(s,eye,dt)
+	eye = _frame(subject.ship,eye,dt)
 	var in_scope := lens==Lens.SIGHT and optical>=.96 and not s.free_aim and s.target>=0
 	scene.light_target(camera,models[s.target] if in_scope else null)
-	fx.animate(mode,models,s,dt)
-	scene.animate(eye,models,time + mode.acc,fx)
+	fx.animate(mode,models,subject.ship,dt)
+	scene.animate(eye,models,time,fx)
 	if fx.violent > 0.00006 and not UiMotion.reduced():
 		var scale_fov := camera.size/camera.near if camera.projection == Camera3D.PROJECTION_FRUSTUM else camera.fov/45.0
 		camera.rotate_object_local(Vector3.RIGHT,cos(time*47.0) * fx.violent * scale_fov)
@@ -287,7 +320,7 @@ func _process(dt: float) -> void:
 				bank = i
 				if s.ready(i):
 					break
-	var on_water := bank if lens==Lens.HELM else -1
+	var on_water := bank if lens==Lens.HELM and not watching else -1
 	scene.torpedo_lane(s,on_water,b.guns.solution(b,s,true) if on_water>=0 else Vector3.ZERO)
 	hud.update()
 
@@ -295,7 +328,7 @@ func _process(dt: float) -> void:
 func _frame(s: SeaShip, eye: Vector3, dt: float) -> Vector3:
 	var instant := UiMotion.reduced() or previous_lens < 0
 	var blend := 1.0 if instant else 1.0-exp(-25.0*dt)
-	var contact := -2 if s.free_aim else s.target
+	var contact := -1 if watching else (-2 if s.free_aim else s.target)
 	if contact != tracked:
 		if tracked >= 0 and contact == -1:
 			# Keep looking at the last bearing when a ship enters smoke.
@@ -314,7 +347,7 @@ func _frame(s: SeaShip, eye: Vector3, dt: float) -> Vector3:
 		_release()
 		tracked = contact
 	sweep = 1.0 if instant else move_toward(sweep,1.0,dt/.31)
-	var yaw := _bearing(s,eye)+drift
+	var yaw := (s.yaw if watching else _bearing(s,eye))+drift
 	framing.x = lerp_angle(framing.x,yaw,blend)
 	framing.y = lerpf(framing.y,angle,blend)
 	framing.z = lerpf(framing.z,distance,blend)
@@ -364,11 +397,13 @@ func _orbit(s: SeaShip, eye: Vector3) -> void:
 	var span := s.spec.length * framing.z * 1.055
 	var pos := eye + back * cos(framing.y) * span + Vector3.UP * (s.spec.freeboard*1.9 + sin(framing.y)*span)
 	var at := eye + Vector3.UP * (s.spec.freeboard * 1.85 + span * 0.075)
+	if watching:
+		at.y = s.spec.freeboard+span*.029
 	# Prevent the chase camera from disappearing into a headland.
 	for land: SeaChart.Island in mode.battle.chart.islands:
 		if land.center.distance_squared_to(pos) < land.radius * land.radius:
 			pos.y = maxf(pos.y,land.elevation(pos) + 16.0)
-	camera.set_perspective(46.0, 2.0, camera.far)
+	camera.set_perspective(39.0 if watching else 46.0, 2.0, camera.far)
 	camera.look_at_from_position(pos,at)
 
 
@@ -381,6 +416,8 @@ func _sight(s: SeaShip, eye: Vector3) -> Vector3:
 		var rival := models[s.target]
 		length_m = rival.ship.spec.length
 		at = rival.position + Vector3.UP * rival.ship.spec.freeboard * 0.9
+		if rival.ship.sunk_at >= 0:
+			at.y = rival.ship.spec.freeboard
 	var pos := eye + Vector3.UP * (s.spec.freeboard + s.spec.hull().bridge_height + 16.0)
 	var dist := pos.distance_to(at)
 	# An elevated gunnery director keeps the fall of shot readable.
@@ -657,6 +694,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			hud.dismiss()
 		elif hud.chart.full:
 			hud.chart.expand(false)
+		elif ending > 0:
+			hud.result()
 		else:
 			hud.pause()
 		get_viewport().set_input_as_handled()
@@ -676,7 +715,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				return
 			panning = e.button_index
 			return
-	if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_RIGHT and not hud.chart.full:
+	var buttons := MOUSE_BUTTON_MASK_RIGHT | (MOUSE_BUTTON_MASK_LEFT if watching else 0)
+	if e is InputEventMouseMotion and e.button_mask & buttons and not hud.chart.full:
 		if correcting and can_point():
 			drag = e.position
 		elif lens == Lens.HELM:
@@ -702,6 +742,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		_zoom(e.button_index == MOUSE_BUTTON_WHEEL_UP,e.factor,e.position)
+		return
+	if watching:
 		return
 	var action := Keys.action_for(e,ACTIONS)
 	if action in ["pilot_fire","sea_fire"] and driving() and not hud.chart.full:
@@ -731,7 +773,9 @@ func _zoom(closer: bool, steps := 1.0, px := Vector2.INF) -> void:
 	if hud.chart.full:
 		return
 	var motion := clampf(steps,0,5) * (1.0 if closer else -1.0)
-	if lens == Lens.HELM:
+	if watching:
+		distance = clampf(distance*pow(.87,motion),.36,2.4)
+	elif lens == Lens.HELM:
 		distance *= pow(0.87,motion)
 		if distance < 0.68:
 			distance = 0.72

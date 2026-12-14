@@ -25,6 +25,9 @@ uniform bool feet;
 instance uniform vec4 stowed = vec4(0.0);
 instance uniform vec3 crown = vec3(0.0);
 uniform float damage = 0.0;
+uniform int scar_count;
+uniform vec4 scars[16]; // XYZ in the paint's frame, signed inverse radius
+uniform vec4 rupture; // centre and signed radius of a collapsed funnel
 varying vec3 p;
 varying vec3 local_n;
 varying vec3 station;
@@ -46,6 +49,17 @@ void vertex() {
 	local_n = NORMAL;
 	float a = cos(stowed.w), b = sin(stowed.w);
 	station = stowed.xyz + vec3(a*p.x+b*p.z, p.y, a*p.z-b*p.x);
+	if (rupture.w!=0.0) {
+		// Move the casing, rim and pipes together, folding the throat
+		// above the boiler room without pulling the adjacent deck apart.
+		vec3 q = (station-rupture.xyz)/abs(rupture.w);
+		float core = 1.0-smoothstep(1.02,1.28,length(q.xz));
+		float h = core*smoothstep(-1.86,.17,q.y)*(1.0-smoothstep(.24,1.18,q.y));
+		float fold = .086*sin(q.z*11.8+q.x*8.2);
+		VERTEX.x += rupture.w*h*(.82+fold);
+		VERTEX.y -= abs(rupture.w)*h*(.63+.42*q.x*sign(rupture.w)+fold);
+		NORMAL.y -= h*NORMAL.x*.42*sign(rupture.w);
+	}
 	if (UV.x == 7.0 && PROJECTION_MATRIX[3][3] == 0.0) {
 		float depth = -(MODELVIEW_MATRIX * vec4(VERTEX,1.0)).z;
 		float pixel = 2.0*depth / (abs(PROJECTION_MATRIX[1][1])*VIEWPORT_SIZE.y);
@@ -267,7 +281,38 @@ void fragment() {
 	}
 	c = mix(c,vec3(0.47,0.236,0.089),clamp(weather,0.0,0.78));
 	shade *= 1.0 + 0.086*broad + 0.059*brush + 0.05*fleck + 0.055*chip;
-	c *= shade*(1.0-damage*0.31);
+	c *= shade*(1.0-damage*0.17);
+	// Work on the skin itself so the spall follows the curvature of the
+	// hull. The nearest mark supplies the torn lip even in a tight salvo.
+	if (scar_count>0) {
+		float nearest = 1.6;
+		float cut = 0.0;
+		for (int i=0; i<scar_count; i++) {
+			vec4 hit = scars[i];
+			vec3 d = (station-hit.xyz)*hit.w;
+			if (hit.w<0.0) d.y *= 2.6;
+			float r2 = dot(d,d);
+			if (r2<nearest) {
+				nearest = r2;
+				cut = hit.w;
+			}
+		}
+		if (cut!=0.0) {
+			float r = sqrt(nearest);
+			float soot = 1.0-smoothstep(.10,1.08,r+.32*brush+.36*fleck);
+			c *= 1.0-.69*soot;
+			polish = mix(polish,.96,soot);
+			float tear = r-.14+(.056*fleck+.031*chip)*fine;
+			float aa = max(.003,abs(cut)*pixel*.48);
+			float lip = seam(tear-.017,.021,aa*2.0);
+			float pit = 1.0-smoothstep(-aa,aa,tear);
+			vec3 iron = vec3(.54,.48,.39)*(.92+.48*fleck);
+			c = mix(c,iron,lip);
+			c = mix(c,cut>0.0 ? vec3(.022,.017,.015) : iron*.81,pit);
+			metal = mix(metal,.52,lip);
+			relief += (.025*lip-.044*pit)/abs(cut);
+		}
+	}
 	ALBEDO = OUTPUT_IS_SRGB ? c : pow(max(c,vec3(0.0)),vec3(2.2));
 	METALLIC = metal;
 	ROUGHNESS = clamp(polish+weather*.31,0.14,0.92);

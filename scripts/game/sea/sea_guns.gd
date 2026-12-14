@@ -290,7 +290,22 @@ func _intersect(b: SeaBattle, r: Round, dest: Vector3) -> bool:
 	var report := [b.time, source.index, struck.index, "TORP" if tube else r.shell.kind, hit.result, roundi(damage), hit.report(), r.secondary]
 	record(source, report)
 	record(struck, report)
-	b.effect.emit([SeaBattle.Fx.STRIKE, struck.index, point, report])
+	# Cosmetic contacts follow the moving hull. The report and orders stay
+	# independent of the renderer, including on hosts without a view.
+	var face := hits[0].plate
+	var gun := face.mount if face.group == SeaArmor.GUNS else -1
+	var normal := face.normal.rotated(Vector3.UP,struck.train[gun]) if gun >= 0 else face.normal
+	if normal.dot(dir) > 0.0:
+		normal = -normal
+	var spray := dir.bounce(normal) if hit.result == SeaArmor.BOUNCE else normal
+	var contact := [SeaBattle.Fx.STRIKE, struck.index, point, report, hit.entry, spray,
+		0.0 if tube else r.shell.caliber, gun]
+	if hit.result == SeaArmor.OVER:
+		var exit := hits[-1].plate
+		contact.append_array([hit.end,exit.mount if exit.group == SeaArmor.GUNS else -1])
+	elif hit.result == SeaArmor.VITAL:
+		contact.append(hit.end)
+	b.effect.emit(contact)
 	return true
 
 
