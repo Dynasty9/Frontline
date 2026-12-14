@@ -8,7 +8,7 @@ static var _skins := {}
 static func skin(mesh: ArrayMesh, key: String, crease := 55.0) -> ArrayMesh:
 	if _skins.has(key):
 		return _skins[key]
-	var arrays := Mats._arrays(mesh, 0).duplicate(true)
+	var arrays := MeshArrays.of(mesh, 0).duplicate(true)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var groups := {}
@@ -27,9 +27,7 @@ static func skin(mesh: ArrayMesh, key: String, crease := 55.0) -> ArrayMesh:
 					total += normals[j]
 			softened[i] = total.normalized() if not total.is_zero_approx() else normals[i]
 	arrays[Mesh.ARRAY_NORMAL] = softened
-	var result := ArrayMesh.new()
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(result, arrays)
+	var result := MeshArrays.kept_mesh(arrays)
 	_skins[key] = result
 	return result
 
@@ -229,9 +227,7 @@ static func paint_mesh(mesh: Mesh) -> Mesh:
 	arrays[Mesh.ARRAY_TEX_UV] = uv
 	if flat[2] != null:
 		arrays[Mesh.ARRAY_COLOR] = flat[2]
-	var result := ArrayMesh.new()
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(result, arrays)
+	var result := MeshArrays.kept_mesh(arrays)
 	mesh.set_meta(&"paint_mesh", result)
 	return result
 

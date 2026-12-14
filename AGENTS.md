@@ -4,7 +4,7 @@ Notes for AI coding agents (Claude Code, Codex, Copilot and the like) working on
 
 ## The project in one paragraph
 
-Frontline is a squad-level military RTS written entirely in **GDScript for Godot 4.7** (standard build, not .NET). Models and sounds are generated in code at runtime. Explosion clouds use baked CC0 fluid simulations (credits in `assets/vfx/LICENSE.md`, offline tools in `tools/vfx/`); ground materials use bundled CC0 photographs (credits in `assets/terrain/LICENSE.md`). Multiplayer is server-authoritative. The host simulates everything, including the AI, and clients only draw what they're sent.
+Frontline is a squad-level military RTS written entirely in **GDScript for Godot 4.8** (standard build, not .NET). Models and sounds are generated in code at runtime. Explosion clouds use baked CC0 fluid simulations (credits in `assets/vfx/LICENSE.md`, offline tools in `tools/vfx/`); ground materials use bundled CC0 photographs (credits in `assets/terrain/LICENSE.md`). Multiplayer is server-authoritative. The host simulates everything, including the AI, and clients only draw what they're sent.
 
 ## Where things are
 
@@ -20,19 +20,22 @@ scripts/game/                  the game itself, one folder per part of it (a new
   soldiers/                    the soldier (soldier*.gd: simulation, behaviour tree soldier_brain.gd, procedural model), squads
                                (squad_brain.gd: drills, morale; tactics.gd), rigs, mocap, ragdolls, personality, veterancy
   vehicles/                    vehicles: driving, crews (vehicle_brain.gd), models (vehicle_models.gd + vm_*.gd), flight models
-  structures/                  structure.gd and its views; building_*.gd shared building construction: BuildingKit, materials, walls,
+  structures/                  structure.gd and its views; models/ what each kind looks like (StructureModels maps kind to builder);
+                               building_*.gd shared building construction: BuildingKit, materials, walls,
                                roofs, openings, fittings, wire (docs/building-components.md); trenches, bridges, docks, vantage points
-  ai/                          commander_ai.gd the AI commander; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans;
+  ai/                          commander_ai.gd the AI commander; commander_economy.gd its base building, commander_bridges.gd
+                               its bridges and river crossings, commander_air.gd its air operations, commander_illumination.gd
+                               its star shells, commander_pings.gd its answers to allies' pings; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans;
                                delegation, behaviour trees (bt.gd), cover
   nav/                         nav.gd, hnav.gd, nav_raster.gd, foot_grid.gd: pathfinding grids (HPA*) and where a man can step
   map/                         mapgen.gd map generation and the --scenario test setups; towngen.gd the town; terrain.gd ground kinds
                                and cover map; water.gd the water (water_view.gd how it looks); woodland, grass, wildlife
   weather/                     atmosphere (sky, ground, rain, snow), time of day, clouds, fog, lightning, weather grid
-  fx/                          effects: vfx.gd, fx.gd (GunFx), fires, flares, smoke, battle scars
-  rendering/                   mats.gd (materials), res.gd (shared meshes), LOD, light probes, post effects, unit shading
+  fx/                          effects: vfx.gd, fx.gd (GunFx), fires (ground_fires.gd draws grass fires), craters (craters.gd), strike smoke (strike_plumes.gd), sinking boats, flares, smoke, battle scars
+  rendering/                   mats.gd (materials), material_presets.gd (each surface kind's look), res.gd (shared meshes), LOD, light probes, post effects, unit shading
   player/                      the player's hands on the battle: input, RTS camera, piloting, commander view, god mode, photo mode;
                                co_command.gd co-commanders (each player's view, cursor and plans, relayed to their side only)
-  missions/                    missions.gd the missions (content); mission_director.gd runs them; Holdout, tutorial, adviser
+  missions/                    missions.gd picks the mission, *_mission.gd one operation each (MissionScript); mission_director.gd runs them; Holdout, tutorial, adviser
   bots/                        the bot API and what a bot sees
 scripts/ui/                    HUD, minimap, Field Manual, menus
 scripts/test/                  test runs: their exit code (test_run.gd), the test port (test_port.gd), the camera and key tests
@@ -40,11 +43,13 @@ tests/                         the tests (Node, no dependencies): unit/ logic ch
                                scenes that check themselves, the rest drive the game through its test port (lib/game.mjs)
 scripts/autoload/online.gd     the matchmaker client: battle list, Find Match, hole punching, LAN beacons, optional account
 scripts/autoload/links.gd      frontline:// links from the website: registering the scheme, handing a link to a running copy
-scripts/autoload/updater.gd    the game's version, and updating itself to the latest release
+scripts/autoload/updater.gd    the game's version, and updating itself to the latest release: by patch (update_patch.gd, from the
+                               pieces tools/patch_pack.mjs cuts every release into), else the whole download
 scripts/autoload/errors.gd     error reports from release builds (and crashes, at the next launch) to the matchmaker
 changelog/                     one entry per change, filed under its version at release; CHANGELOG.md is generated
 matchmaker/                    the matchmaking service (Node, no runtime dependencies; deployed on Railway, accounts via Supabase)
 matchmaker/supabase/migrations/   the accounts database's schema, one migration per change; database.yml applies new ones as they merge
+matchmaker/src/routes/         its HTTP routes by area (lobbies, accounts, players, reports, admin); server.js serves them
 web/                           the website (React + Vite + shadcn + React Router, on Railway): src/pages/ its pages (Home,
                                Play, the Field Manual read from the game's tables, live battles with Join links,
                                leaderboards, every player's page and battles, ranks, your profile, the changelog, the developers' /admin), on the
@@ -61,7 +66,7 @@ Data lives in tables: units, weapons, squads, buildings and upgrades in `scripts
 
 ## Checking your work
 
-Run every command from the repository root. `godot` means your Godot 4.7.x executable; on Windows use the `_console.exe` build so output reaches the terminal.
+Run every command from the repository root. `godot` means your Godot 4.8.x executable; on Windows use the `_console.exe` build so output reaches the terminal.
 
 **Launch the game for a test with `tools/launch.py`** (the `game-launch` skill) rather than calling `godot` yourself: it picks the cheapest setup for the kind of test and keeps out of the way of whoever is using the computer. `sim` is headless (logic, scenarios, missions, the test port); `shot` (Low graphics), `look` (High) and `web` (the browser's renderer) render on a hidden desktop that never appears or takes the focus; `live` is a normal window. All but `live` play no sound and run below normal CPU priority. Everything after `--` goes to the game, e.g. `python tools/launch.py sim -- --scenario=attack --seed=3 --stats=60 --quit-after=60`. The raw `godot` lines below are what `sim` runs.
 
@@ -75,7 +80,7 @@ Run every command from the repository root. `godot` means your Godot 4.7.x execu
    godot --headless --fixed-fps 30 --path . -- --aivai --seed=3 --stats=300 --quit-after=600
    ```
    A small scenario runs several times faster than real time; a full AI-vs-AI battle about at real time. `--timescale=N` gets through a battle faster, but coarser: every tick covers N/30 s instead of 1/30, so it isn't the game as played (fine for a look at the late game, not for judging behaviour). Scenarios include `attack`, `breach`, `trenches`, `tank`, `tactics`, `naval`, `sling`, `roster`, `gdrill` and `fire`; [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has the full list. Missions play themselves headless: `--mission=bridgehead --verbose --quit-on-win --timescale=4` prints the radio traffic and objectives as they happen, and ends with `Mission accomplished` or `Mission failed`. `--stats=N` prints a state summary every N seconds and, at the end, the behaviour counters (`world.stat("key")`). Those counters are the cheapest way to confirm a behaviour actually fired: add one, run, grep for it.
-3. **Tests.** `tests/` drives the game through its test port (`--test-port`): load a scenario, mission or battle with a seed, give orders as a commander would, step time, ask what happened. Run them with `npm test` in `tests/` (set `GODOT` to your Godot executable), after building the native extension as CI does (`python tools/build_native.py`, then `--import`; Windows and Linux only): without it close fights can go another way and scenario counters fall short. When you add or fix a behaviour, add a test that shows it, of the cheapest kind that can ("The test port" in DEVELOPMENT.md): logic checked on its own classes is a unit test, a `test_*` method in `tests/unit/` (they run in two Godots, `unit.test.mjs` and `unit-slow.test.mjs`, each in about a minute; `FL_UNIT=file node --test unit.test.mjs` runs one file); a scene that needs a Godot of its own and checks itself is one row in a `tests/scenes-*.test.mjs` table; a test that gives orders follows [tests/attack.test.mjs](tests/attack.test.mjs): one game per file (`sharedGame`), loaded afresh for each test, on a small arena where the scenario allows (`sharedGame({ arena: 512 })`: a load in a few hundred milliseconds rather than seconds). `tests/determinism.test.mjs` catches gameplay that has escaped the seed. Every scenario has an expectation, a row in `tests/scenarios-*.test.mjs`: add one when you add a scenario, and update it when you change what one shows ("Scenario expectations" in DEVELOPMENT.md). `FL_TEST_LONG=1` also plays every mission to the end and expects it won (`tests/missions.test.mjs`, a few minutes; CI leaves it out).
+3. **Tests.** `tests/` drives the game through its test port (`--test-port`): load a scenario, mission or battle with a seed, give orders as a commander would, step time, ask what happened. Run them with `npm test` in `tests/` (set `GODOT` to your Godot executable), after building the native extension as CI does (`python tools/build_native.py`, then `--import`; Windows and Linux only): without it close fights can go another way and scenario counters fall short. When you add or fix a behaviour, add a test that shows it, of the cheapest kind that can ("The test port" in DEVELOPMENT.md): logic checked on its own classes is a unit test, a `test_*` method in `tests/unit/` (they run in three Godots, `unit.test.mjs`, `unit-slow.test.mjs` and `unit-sliced.test.mjs` (the files that check building in slices, which need the render thread), each in about a minute; `FL_UNIT=file node --test unit.test.mjs` runs one file); a scene that needs a Godot of its own and checks itself is one row in a `tests/scenes-*.test.mjs` table; a test that gives orders follows [tests/attack.test.mjs](tests/attack.test.mjs): one game per file (`sharedGame`), loaded afresh for each test, on a small arena where the scenario allows (`sharedGame({ arena: 512 })`: a load in a few hundred milliseconds rather than seconds). `tests/determinism.test.mjs` catches gameplay that has escaped the seed. Every scenario has an expectation, a row in `tests/scenarios-*.test.mjs`: add one when you add a scenario, and update it when you change what one shows ("Scenario expectations" in DEVELOPMENT.md). `FL_TEST_LONG=1` also plays every mission to the end and expects it won (`tests/missions.test.mjs`, a few minutes; CI leaves it out).
 4. **Multiplayer**, if you touched anything replicated: run a host and a client (see "Host / client" in DEVELOPMENT.md). The client prints `CLIENT entities=...` when it quits. If you touched matchmaking, run `npm test` in `matchmaker/` and the Find Match pair under "Matchmaker" in DEVELOPMENT.md. Bump `Net.NET_VERSION` when host and client stop understanding each other, so the matchmaker won't pair old and new builds.
 5. **Visuals**: render off-screen and look at the image rather than guessing: `python tools/launch.py shot` (or `look` to judge quality, `web` for the browser build) `-- --scenario=... --screenshot=build/x.png --shot-at=8 --quit-after=9`. On macOS the launcher uses the Godot editor binary's `--embedded --debug --ignore-error-breaks`. Use `sim` (headless) for simulation-only tests. Open a visible window (`live`) only when the user wants to watch. Use `--screenshot=out.png --shot-at=SECONDS`, frame the shot with `--focus=X,Z --zoom=M --pitch=DEG --cam-yaw=RAD`, and add `--nohud` to hide the interface. `--manual=category,key,side` opens a Field Manual page.
 

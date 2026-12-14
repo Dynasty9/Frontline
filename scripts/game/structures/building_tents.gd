@@ -16,21 +16,21 @@ const WHITE := Color(0.9, 0.9, 0.87)
 ## oxygen cylinders, a flag with the cross on a pole. A regular army's (`team`
 ## 0) canvas is olive drab and new; a militia's an old tent, faded and patched.
 static func field_hospital(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberGenerator) -> void:
-	var L := size.x
-	var W := size.z
+	var span := size.x
+	var width := size.z
 	var eave := 1.8
 	var ridge := 2.85
 	var canvas := Color(0.4, 0.41, 0.31) if team != 1 else Color(0.6, 0.53, 0.38)
 	var seam := canvas.darkened(0.22)
-	var hz := W * 0.5
-	var hx := L * 0.5
+	var hz := width * 0.5
+	var hx := span * 0.5
 	# the floor, a groundsheet a little proud of the walls
-	k.box(Vector3(L + 0.3, 0.04, W + 0.3), Vector3(0, 0.02, 0), "canvas", Color(0.28, 0.27, 0.23), Vector3.ZERO, false)
+	k.box(Vector3(span + 0.3, 0.04, width + 0.3), Vector3(0, 0.02, 0), "canvas", Color(0.28, 0.27, 0.23), Vector3.ZERO, false)
 	# the long walls, with windows; the end walls, with the door at -x
-	var bays := maxi(2, roundi(L / 1.75))
-	var bay := L / bays
+	var bays := maxi(2, roundi(span / 1.75))
+	var bay := span / bays
 	for sz: float in [-1.0, 1.0]:
-		k.box(Vector3(L, eave, 0.04), Vector3(0, eave * 0.5, sz * hz), "canvas", canvas)
+		k.box(Vector3(span, eave, 0.04), Vector3(0, eave * 0.5, sz * hz), "canvas", canvas)
 		for i in bays:
 			var x := -hx + (i + 0.5) * bay
 			if i == 0 or i == bays - 1:
@@ -47,7 +47,7 @@ static func field_hospital(k: BuildingKit, size: Vector3, team: int, rng: Random
 	var ang := atan2(ridge - eave, hz)
 	for sz: float in [-1.0, 1.0]:
 		var mid := Vector3(0, (eave + ridge) * 0.5, sz * hz * 0.5)
-		k.box(Vector3(L + 0.3, 0.04, slope + 0.1), mid, "canvas", canvas.lightened(0.04), Vector3(sz * ang, 0, 0))
+		k.box(Vector3(span + 0.3, 0.04, slope + 0.1), mid, "canvas", canvas.lightened(0.04), Vector3(sz * ang, 0, 0))
 		for i in bays + 1:
 			var x := -hx + i * bay
 			k.box(Vector3(0.06, 0.02, slope + 0.1), mid + Vector3(x, 0.025, 0), "canvas", seam, Vector3(sz * ang, 0, 0), false)
@@ -61,8 +61,8 @@ static func field_hospital(k: BuildingKit, size: Vector3, team: int, rng: Random
 	# the end walls, gabled to the ridge
 	for sx: float in [-1.0, 1.0]:
 		var end := k.at_point(Vector3(sx * hx, 0, 0), Vector3(0, sx * PI * 0.5, 0))
-		end.box(Vector3(W, eave, 0.04), Vector3(0, eave * 0.5, 0), "canvas", canvas.darkened(0.03))
-		end.prism(Vector3(W, ridge - eave, 0.04), Vector3(0, eave + (ridge - eave) * 0.5, 0), "canvas", canvas.darkened(0.03))
+		end.box(Vector3(width, eave, 0.04), Vector3(0, eave * 0.5, 0), "canvas", canvas.darkened(0.03))
+		end.prism(Vector3(width, ridge - eave, 0.04), Vector3(0, eave + (ridge - eave) * 0.5, 0), "canvas", canvas.darkened(0.03))
 		if sx < 0.0:
 			# the door: the dark inside through it, the flap rolled up over it, step boards
 			end.box(Vector3(1.4, 1.95, 0.02), Vector3(0, 0.975, 0.03), "plain_dark", Color(0.05, 0.05, 0.045), Vector3.ZERO, false)

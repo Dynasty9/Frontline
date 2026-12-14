@@ -154,7 +154,7 @@ func _prepare_movement(dt: float, input: Vector2) -> void:
 	clearance.global_transform = body.global_transform
 	if clearance._prone_back_goal != Vector3.INF:
 		clearance._prone_back_goal.y = body.global_position.y
-	clearance._prone_check_t = 0.0
+	clearance.body.prone_check_t = 0.0
 	var is_ready := clearance._prepare_prone(dt)
 	var step := clearance.global_position - body.global_position
 	if absf(_floor_height(body.global_position + step) - body.position.y) > 0.25:

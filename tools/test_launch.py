@@ -60,3 +60,18 @@ class ProfileTest(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class SettingTest(unittest.TestCase):
+	def test_a_setting_goes_into_the_override(self):
+		self.assertEqual(launch.settings_override(["rendering/lights_and_shadows/contact_shadow/enabled=true"]),
+			"[rendering]\n\nlights_and_shadows/contact_shadow/enabled=true\n")
+
+	def test_a_bad_setting_is_refused(self):
+		with self.assertRaises(SystemExit):
+			launch.settings_override(["enabled=true"])
+
+	def test_a_setting_runs_from_a_shadow(self):
+		cmd = dry("look", "--dry-run", "--setting", "rendering/lights_and_shadows/contact_shadow/enabled=true", "--", "--seed=3")
+		self.assertNotIn(str(launch.REPO) + " ", cmd)
+		self.assertIn("frontline-launch", cmd)

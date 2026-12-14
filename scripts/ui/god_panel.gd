@@ -143,7 +143,7 @@ func _ready() -> void:
 	res.tooltip_text = "Every step of this side's doctrine tree, done at once (console: research all)."
 	res.pressed.connect(func() -> void: god.research_all())
 	side_row.add_child(res)
-	var sup := UiKit.button("+%d supply" % GodMode.SUPPLY_DEFAULT, "secondary", 0.0, 26.0)
+	var sup := UiKit.button("+%d supply" % GodOrders.SUPPLY_DEFAULT, "secondary", 0.0, 26.0)
 	sup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sup.tooltip_text = "Shared out among this side's FOBs (console: supply AMOUNT)."
 	sup.pressed.connect(func() -> void: god.supply_side())
@@ -176,12 +176,12 @@ func _fill() -> void:
 	var keys := GodMode.catalog(god.team, god.cat)
 	var order := GROUPS.keys()
 	var sorted_keys := []
-	for g in [""] + order:
-		for k in keys:
+	for g: Variant in [""] + order:
+		for k: Variant in keys:
 			if GodMode.group_of(god.cat, k) == g or (g == "" and not GodMode.group_of(god.cat, k) in order):
 				sorted_keys.append(k)
 	var group := "-"
-	for k in sorted_keys:
+	for k: Variant in sorted_keys:
 		var g := GodMode.group_of(god.cat, k)
 		if g != group:
 			group = g
@@ -218,7 +218,7 @@ func _sync() -> void:
 		_side.select(god.team)
 	if _cat.selected != GodMode.CATS.find(god.cat):
 		_cat.select(GodMode.CATS.find(god.cat))
-	for k in _btns:
+	for k: Variant in _btns:
 		(_btns[k] as Button).set_pressed_no_signal(k == god.key)
 	if god.key == "":
 		_pick.text = "NOTHING PICKED"

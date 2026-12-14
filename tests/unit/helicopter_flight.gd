@@ -88,26 +88,26 @@ func _dynamics(hz: int) -> void:
 	for i in hz * 3:
 		var old := v.velocity
 		var yaw := v.rotation.y
-		v._fly_to(Vector3(0, 16, -500), dt)
+		v.heli_pilot.fly_to(Vector3(0, 16, -500), dt)
 		bounds = bounds and Defs.flat(v.velocity - old).length() <= 8.0 * dt + 0.0001
 		bounds = bounds and absf(wrapf(v.rotation.y - yaw, -PI, PI)) <= 1.8 * dt + 0.0001
 	_check("acceleration and yaw bounds", bounds)
 	_check("forward acceleration pitches nose down", v.flight_pitch < -0.05)
 	var before := v.velocity
-	v._fly_to(Vector3(0, 16, 500), dt)
+	v.heli_pilot.fly_to(Vector3(0, 16, 500), dt)
 	_check("reversal preserves forward momentum", v.velocity.dot(before) > 0.0)
 	_check("reversal acceleration bounded", (v.velocity - before).length() <= 8.0 * dt + 0.0001)
 	for i in hz * 3 / 2:
-		v._fly_to(v.position, dt, 0.0)
+		v.heli_pilot.fly_to(v.position, dt, 0.0)
 	_check("braking flares nose up", v.flight_pitch > 0.05)
 	v.free()
 	v = _vehicle()
 	v.velocity = Vector3(0, 0, -15)
 	before = v.velocity
-	v._fly_to(Vector3(100, 16, 0), dt)
+	v.heli_pilot.fly_to(Vector3(100, 16, 0), dt)
 	_check("side turn preserves momentum", v.velocity.z < -14.0)
 	for i in hz:
-		v._fly_to(Vector3(100, 16, 0), dt, 0.0)
+		v.heli_pilot.fly_to(Vector3(100, 16, 0), dt, 0.0)
 	_check("sideways acceleration banks", absf(v.flight_roll) > 0.05)
 	v.free()
 	v = _vehicle()
@@ -116,7 +116,7 @@ func _dynamics(hz: int) -> void:
 	var last_rate := 0.0
 	for i in hz * 10:
 		var yaw := v.rotation.y
-		v._fly_to(goal, dt, PI)
+		v.heli_pilot.fly_to(goal, dt, PI)
 		bounds = bounds and absf(wrapf(v.rotation.y - yaw, -PI, PI)) <= 1.8 * dt + 0.0001
 		bounds = bounds and absf(v.flight.yaw_rate - last_rate) <= 4.0 * dt + 0.0001
 		last_rate = v.flight.yaw_rate
@@ -124,7 +124,7 @@ func _dynamics(hz: int) -> void:
 	_check("stationary hover has no orbit or drift", v.position == goal and v.velocity == Vector3.ZERO)
 	_check("stationary yaw does not bank", is_zero_approx(v.flight_roll) and is_zero_approx(v.flight_pitch))
 	var previous_yaw := v.rotation.y
-	v._fly_to(Vector3(999, 99, 999), 0.0)
+	v.heli_pilot.fly_to(Vector3(999, 99, 999), 0.0)
 	_check("zero time does not move helicopter", v.position == goal and v.rotation.y == previous_yaw)
 	_check("stationary yaw reaches requested heading", absf(wrapf(v.rotation.y - PI, -PI, PI)) < 0.01)
 	v.free()
@@ -132,7 +132,7 @@ func _dynamics(hz: int) -> void:
 	bounds = true
 	for i in hz * 12:
 		var old := v.velocity.y
-		v._fly_to(Vector3(0, 16, 0), dt)
+		v.heli_pilot.fly_to(Vector3(0, 16, 0), dt)
 		bounds = bounds and absf(v.velocity.y - old) <= 4.0 * dt + 0.0001 and absf(v.velocity.y) <= 6.0001
 	_check("climb acceleration and speed bounded", bounds)
 	_check("climb settles without teleport", v.flight.settled(v, Vector3(0, 16, 0)))
@@ -141,7 +141,7 @@ func _dynamics(hz: int) -> void:
 	for i in hz * 14:
 		var old := v.velocity.y
 		var airborne := v.position.y > 0.15001
-		v._fly_to(Vector3(0, 0.15, 0), dt)
+		v.heli_pilot.fly_to(Vector3(0, 0.15, 0), dt)
 		if airborne and v.position.y <= 0.15001:
 			contact = maxf(contact, -old)
 		elif airborne:
@@ -152,13 +152,13 @@ func _dynamics(hz: int) -> void:
 	_check("touchdown settles", v.flight.settled(v, Vector3(0, 0.15, 0)))
 	field.floor_height = -5.0
 	for i in hz:
-		v._fly_to(Vector3(0, -5, 0), dt)
+		v.heli_pilot.fly_to(Vector3(0, -5, 0), dt)
 	_check("crater cannot pull helicopter below sea level", v.position.y >= 0.15)
 	field.floor_height = 2.0
 	v.position.y = 2.15
 	v.velocity = Vector3.ZERO
 	for i in hz:
-		v._fly_to(Vector3(0, 0, 0), dt)
+		v.heli_pilot.fly_to(Vector3(0, 0, 0), dt)
 	_check("raised landing ground respected", v.position.y >= 2.15)
 	field.floor_height = 0.0
 	v.free()
@@ -167,12 +167,12 @@ func _dynamics(hz: int) -> void:
 	var cargo := _vehicle("tank", 0.0)
 	loaded.sling_cargo = cargo
 	for i in hz * 2:
-		light._fly_to(Vector3(0, 16, -500), dt)
-		loaded._fly_to(Vector3(0, 16, -500), dt)
+		light.heli_pilot.fly_to(Vector3(0, 16, -500), dt)
+		loaded.heli_pilot.fly_to(Vector3(0, 16, -500), dt)
 	_check("sling load reduces acceleration", loaded.speed < light.speed * 0.6)
 	for i in hz * 15:
-		light._fly_to(Vector3(0, 16, -1000), dt)
-		loaded._fly_to(Vector3(0, 16, -1000), dt)
+		light.heli_pilot.fly_to(Vector3(0, 16, -1000), dt)
+		loaded.heli_pilot.fly_to(Vector3(0, 16, -1000), dt)
 	_check("sling load reduces cruise speed", loaded.speed <= float(loaded.vdef.speed) * 0.65 + 0.05)
 	light.free()
 	loaded.free()
@@ -185,12 +185,12 @@ func _dynamics(hz: int) -> void:
 func _piloting(hz: int) -> void:
 	var dt := 1.0 / hz
 	var v := _vehicle()
-	v._fly_to(Vector3(0, 16, -500), dt)
+	v.heli_pilot.fly_to(Vector3(0, 16, -500), dt)
 	_check("first tick tilts the disc rather than jumping to speed", Defs.flat(v.velocity).length() < 0.05)
 	var dipped_at := -1.0
 	var moving_at := -1.0
 	for i in hz * 2:
-		v._fly_to(Vector3(0, 16, -500), dt)
+		v.heli_pilot.fly_to(Vector3(0, 16, -500), dt)
 		if dipped_at < 0.0 and v.flight_pitch < -0.05:
 			dipped_at = i * dt
 		if moving_at < 0.0 and Defs.flat(v.velocity).length() > 1.0:
@@ -205,7 +205,7 @@ func _piloting(hz: int) -> void:
 	var slowest := vmax
 	var slip := 0.0
 	for i in hz * 10:
-		v._fly_to(Vector3(260, 16, -160), dt)
+		v.heli_pilot.fly_to(Vector3(260, 16, -160), dt)
 		bank = minf(bank, v.flight_roll)
 		var spd := Defs.flat(v.velocity).length()
 		slowest = minf(slowest, spd)
@@ -220,7 +220,7 @@ func _piloting(hz: int) -> void:
 	v.velocity = Vector3(0, 0, -vmax)
 	var backwards := 0.0
 	for i in hz * 12:
-		v._fly_to(Vector3(0, 16, 300), dt)
+		v.heli_pilot.fly_to(Vector3(0, 16, 300), dt)
 		backwards = maxf(backwards, -Defs.flat(v.velocity).dot(Defs.dir_of(v.rotation.y)))
 	_check("a reversal at speed is flown as a turn", backwards < 3.0 and v.velocity.z > vmax * 0.8)
 	v.free()
@@ -239,8 +239,8 @@ func _piloting(hz: int) -> void:
 func _profile(hz: int) -> void:
 	var dt := 1.0 / hz
 	var v := _vehicle("ghosthawk", 0.15)
-	v.rotor_rpm = Vehicle.ROTOR_IDLE
-	v._rotor_idle = 30.0
+	v.rotor_rpm = HeliPilot.ROTOR_IDLE
+	v.heli_pilot.rotor_idle = 30.0
 	v.lift_dest = Vector3(0, 0, -300)
 	var t := 0.0
 	var lifted := -1.0
@@ -304,22 +304,22 @@ func _phases(hz: int) -> void:
 	var visited := {}
 	for i in hz * 60:
 		visited[lift.lift_phase] = true
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 	_check("lift completes climb cruise and landing", visited.has_all([0, 1, 2, 3]) and lift.lift_phase == 0)
 	_check("lift lands at destination", lift.position.distance_to(Vector3(45, 0.15, -30)) < 0.2)
 	lift.position.y = 16.0
 	lift.velocity = Vector3(10, 0, 0)
 	lift.order_stop()
-	var hold := lift._flight_hold
+	var hold := lift.flight_hold
 	for i in hz * 20:
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 	_check("stop order settles in hover", lift.lift_phase == 7 and lift.position.distance_to(hold) < 0.1 and lift.velocity.length() < 0.01)
 	lift.free()
 	var attack := _vehicle("pawnee", 22.0)
-	attack.gs_dest = Vector3(50, 0, 30)
+	attack.gunship.dest = Vector3(50, 0, 30)
 	for i in hz * 30:
-		attack._gunship_tick(dt)
-	_check("attack helicopter reaches and holds destination", Defs.flat(attack.position - attack.gs_dest).length() < 0.1 and attack.speed < 0.01)
+		attack.gunship.tick(dt)
+	_check("attack helicopter reaches and holds destination", Defs.flat(attack.position - attack.gunship.dest).length() < 0.1 and attack.speed < 0.01)
 	attack.free()
 	var supply := _vehicle("huron", 0.15)
 	var home := Structure.new()
@@ -335,23 +335,23 @@ func _phases(hz: int) -> void:
 	var initial_supply := fob.supply
 	visited = {}
 	for i in hz * 100:
-		visited[supply.heli_phase] = true
-		supply._heli_tick(dt)
-		if visited.has(6) and supply.heli_phase == 0:
+		visited[supply.supply_heli.phase] = true
+		supply.supply_heli.tick(dt)
+		if visited.has(SupplyHeli.Phase.LAND_HOME) and supply.supply_heli.phase == SupplyHeli.Phase.ON_PAD:
 			break
-	_check("supply flies all eight mission phases", visited.has_all([0, 1, 2, 3, 4, 5, 6, 7]))
-	_check("supply delivers once and returns home", fob.supply == initial_supply + int(supply.vdef.get("load", 80)) and supply.heli_phase == 0 and supply.position.distance_to(Vector3(0, 0.15, 0)) < 0.7)
+	_check("supply flies all eight mission phases", visited.has_all(SupplyHeli.Phase.values()))
+	_check("supply delivers once and returns home", fob.supply == initial_supply + int(supply.vdef.get("load", 80)) and supply.supply_heli.phase == SupplyHeli.Phase.ON_PAD and supply.position.distance_to(Vector3(0, 0.15, 0)) < 0.7)
 	# A blast can raise the lip under a pad after the descent was planned.
 	supply.position = Vector3(9, 5, 0)
 	supply.velocity = Vector3.ZERO
-	supply.heli_phase = 3
-	supply._flight_hold = Vector3(9, 0.15, 0)
+	supply.supply_heli.phase = SupplyHeli.Phase.LAND_OUT
+	supply.flight_hold = Vector3(9, 0.15, 0)
 	field.floor_height = 0.8
 	for i in hz * 20:
-		supply._heli_tick(dt)
-		if supply.heli_phase == 7:
+		supply.supply_heli.tick(dt)
+		if supply.supply_heli.phase == SupplyHeli.Phase.UNLOAD:
 			break
-	_check("supply landing adapts to newly raised ground", supply.heli_phase == 7 and supply.position.y >= 0.94999)
+	_check("supply landing adapts to newly raised ground", supply.supply_heli.phase == SupplyHeli.Phase.UNLOAD and supply.position.y >= 0.94999)
 	field.floor_height = 0.0
 	rules.destinations.clear()
 	supply.free()
@@ -366,7 +366,7 @@ func _phases(hz: int) -> void:
 ## autorotating down to a heavy landing, and the wreck lies where she hit.
 func _crashes() -> void:
 	var dt := 1.0 / 30.0
-	for mode: int in [Vehicle.CRASH_SPIN, Vehicle.CRASH_AUTOROTATE]:
+	for mode: int in [HeliCrash.SPIN, HeliCrash.AUTOROTATE]:
 		var v := _vehicle("ghosthawk", 16.0, true)
 		v.eid = 900 + mode
 		v.velocity = Vector3(0, 0, -15)
@@ -396,7 +396,7 @@ func _crashes() -> void:
 		var down := not is_instance_valid(v) or v.gone
 		_check("she comes down within seconds (mode %d)" % mode, down and t > 1.0 and t < 8.0)
 		_check("she carries her speed down with her (mode %d)" % mode, Defs.flat(last - shot_at).length() > 8.0)
-		if mode == Vehicle.CRASH_SPIN:
+		if mode == HeliCrash.SPIN:
 			_check("with the tail gone she spins against the rotor's torque", spin > 3.0)
 		else:
 			_check("autorotating, she glides down steeply rather than dropping", sink < 9.5 and spin < 1.0)
@@ -407,7 +407,7 @@ func _crashes() -> void:
 				wreck = st
 		_check("her wreck lies where she hit, not under where she was shot (mode %d)" % mode, wreck != null)
 		if wreck:
-			_check("a spin-in leaves her on her side, a heavy landing slumped upright (mode %d)" % mode, absf(wreck.tilt.y) > 1.1 if mode == Vehicle.CRASH_SPIN else absf(wreck.tilt.y) < 0.3)
+			_check("a spin-in leaves her on her side, a heavy landing slumped upright (mode %d)" % mode, absf(wreck.tilt.y) > 1.1 if mode == HeliCrash.SPIN else absf(wreck.tilt.y) < 0.3)
 			_check("her wreck keeps her paint, to burn and blacken (mode %d)" % mode, not wreck.wreck_finish.is_empty())
 			_check("and the clients are sent it, to build her the same (mode %d)" % mode, wreck.get_props().get("wreck_finish", {}) == wreck.wreck_finish)
 			field.despawn(wreck)
@@ -448,7 +448,7 @@ func _replication() -> void:
 func _trajectory(hz: int) -> Vector3:
 	var v := _vehicle()
 	for i in hz * 8:
-		v._fly_to(Vector3(70, 25, -80), 1.0 / hz)
+		v.heli_pilot.fly_to(Vector3(70, 25, -80), 1.0 / hz)
 	var result := v.position
 	v.free()
 	return result
@@ -457,13 +457,13 @@ func _trajectory(hz: int) -> Vector3:
 func _retask(hz: int) -> void:
 	var dt := 1.0 / hz
 	var lift := _vehicle("ghosthawk", 6.0)
-	lift.lift_phase = 3
+	lift.lift_phase = TroopLift.Phase.LAND
 	lift.lift_dest = Vector3.ZERO
 	lift.velocity = Vector3(0, -3, 0)
 	var old := lift.velocity
 	lift.order_move(Vector3(50, 0, 50))
 	_check("new order cancels landing without changing momentum", lift.lift_phase == 2 and lift.velocity == old)
-	lift._lift_tick(dt)
+	lift.troop_lift.tick(dt)
 	_check("landing retask climbs smoothly", absf(lift.velocity.y - old.y) <= 4.0 * dt + 0.0001)
 	lift.free()
 	lift = _vehicle("ghosthawk", 16.0)
@@ -474,27 +474,27 @@ func _retask(hz: int) -> void:
 	var visited := {}
 	for i in hz * 40:
 		visited[lift.lift_phase] = true
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 		if lift.sling_cargo == cargo and lift.position.y > 15.9:
 			break
 	_check("sling pickup approaches and hooks from hover", visited.has_all([5, 6]) and lift.sling_cargo == cargo and cargo.slung_by == lift)
 	var swing := 0.0
 	for i in hz * 3:
-		lift._fly_to(lift.position + Vector3(0, 0, -200), dt)
-		lift._sling_tick(dt)
-		swing = maxf(swing, lift._swing.length())
-	_check("the load lags behind on its cable as she accelerates", swing > 0.2 and lift._swing.z > 0.0)
+		lift.heli_pilot.fly_to(lift.position + Vector3(0, 0, -200), dt)
+		lift.sling.tick(dt)
+		swing = maxf(swing, lift.sling.swing.length())
+	_check("the load lags behind on its cable as she accelerates", swing > 0.2 and lift.sling.swing.z > 0.0)
 	lift.velocity = Vector3(5, 0, 0)
 	lift.order_stop()
-	var hold := lift._flight_hold
+	var hold := lift.flight_hold
 	for i in hz * 20:
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 	_check("stop retains live sling cargo in stable hover", lift.sling_cargo == cargo and cargo.slung_by == lift and lift.position.distance_to(hold) < 0.1 and lift.velocity.length() < 0.01)
 	lift.order_move(Vector3(50, 0, 50))
 	var swing_at_release := 99.0
 	for i in hz * 60:
-		var before := lift._swing.length()
-		lift._lift_tick(dt)
+		var before := lift.sling.swing.length()
+		lift.troop_lift.tick(dt)
 		if lift.sling_cargo == null:
 			swing_at_release = before
 			break

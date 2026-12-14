@@ -99,7 +99,7 @@ func brief(rng_seed: int, what: String, lines: Array, op := "", story := "") -> 
 	if op != "":
 		_title = op.to_upper()
 	_lines = [["MISSION", what, _born()]]
-	for l in lines:
+	for l: Variant in lines:
 		_lines.append([String(l[0]), String(l[1]), _born()])
 	_tip = _with_keys(TIPS[r.randi() % TIPS.size()])
 	if OS.has_feature("web"):
@@ -120,7 +120,7 @@ static func _with_keys(t: String) -> String:
 
 
 func add_line(label: String, value: String) -> void:
-	for l in _lines:
+	for l: Variant in _lines:
 		if l[0] == label:
 			if l[1] != value:
 				l[1] = value
@@ -289,7 +289,7 @@ func _draw_loading(vs: Vector2) -> void:
 	UiKit.text_f(self, UiKit.cond(700, 2), m + Vector2(0, 92), _title, 44, UiKit.TEXT)
 	UiKit.rule(self, Vector2(m.x, m.y + 110.5), Vector2(m.x + cw, m.y + 110.5), UiKit.RULE2)
 	var y := m.y + 150.0
-	for l in _lines:
+	for l: Variant in _lines:
 		UiKit.caps_at(self, Vector2(m.x, y), String(l[0]), 11, UiKit.FAINT)
 		UiKit.mono_at(self, Vector2(vx, y), _typed(String(l[1]).to_upper(), float(l[2])), 13, UiKit.TEXT)
 		UiKit.rule(self, Vector2(m.x, y + 12.5), Vector2(m.x + cw, y + 12.5))

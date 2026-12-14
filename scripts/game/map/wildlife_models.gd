@@ -52,7 +52,7 @@ static func _loft(st: SurfaceTool, secs: Array, seg: int, top: int, under: int, 
 		var r1: Array = rings[si + 1]
 		for k in seg:
 			var k2 := (k + 1) % seg
-			for v in [r0[k], r1[k], r1[k2], r0[k], r1[k2], r0[k2]]:
+			for v: Variant in [r0[k], r1[k], r1[k2], r0[k], r1[k2], r0[k2]]:
 				st.set_uv(Vector2(uvx, 0.0))
 				st.set_uv2(v[2])
 				st.set_normal(v[1])
@@ -63,7 +63,7 @@ static func _loft(st: SurfaceTool, secs: Array, seg: int, top: int, under: int, 
 ## wing's (shoulder >= 0) carries how far out from the shoulder each corner
 ## is, which folding it draws in by.
 static func _flat(st: SurfaceTool, pts: Array, nrm: Vector3, shoulder := -1.0) -> void:
-	for v in pts:
+	for v: Variant in pts:
 		st.set_uv(Vector2(maxf(absf((v[0] as Vector3).x) - shoulder, 0.0) if shoulder >= 0.0 else 0.0, 0.0))
 		st.set_uv2(Vector2(float(v[2]), float(v[1]) / 8.0))
 		st.set_normal(nrm)
@@ -86,19 +86,19 @@ static func _stick(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float
 		var d0 := dirs[k]
 		var d1 := dirs[(k + 1) % sides]
 		var quad := [[a + d0 * r0, pa, ua, d0], [b + d0 * r1, pb, ub, d0], [b + d1 * r1, pb, ub, d1], [a + d0 * r0, pa, ua, d0], [b + d1 * r1, pb, ub, d1], [a + d1 * r0, pa, ua, d1]]
-		for q in quad:
+		for q: Variant in quad:
 			st.set_uv(q[2])
 			st.set_uv2(Vector2(w, float(q[1]) / 8.0))
 			st.set_normal(q[3])
 			st.add_vertex(q[0])
 	# the ends
-	for e in [[b, r1, pb, ax, ub], [a, r0, pa, -ax, ua]]:
+	for e: Variant in [[b, r1, pb, ax, ub], [a, r0, pa, -ax, ua]]:
 		var c: Vector3 = e[0]
 		var r: float = e[1]
 		var out: Vector3 = e[3]
 		var tip := c + out * r * 0.45
 		for k in sides:
-			for v in [[c + dirs[k] * r, dirs[k]], [c + dirs[(k + 1) % sides] * r, dirs[(k + 1) % sides]], [tip, out]]:
+			for v: Variant in [[c + dirs[k] * r, dirs[k]], [c + dirs[(k + 1) % sides] * r, dirs[(k + 1) % sides]], [tip, out]]:
 				st.set_uv(e[4])
 				st.set_uv2(Vector2(w, float(e[2]) / 8.0))
 				st.set_normal(((v[1] as Vector3) + out).normalized())
@@ -133,7 +133,7 @@ static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: flo
 		_stick(st, Vector3(0.0, y + bw * 0.4, -h * 0.4), Vector3(0.0, hy - head * 0.3, hz + head * 0.2), bw * 0.42, head * 0.6, P_HEAD, P_HEAD)
 	_loft(st, [[hz - head, 0.0, 0.0, hy - head * 0.1], [hz - head * 0.7, head * 0.7, head * 0.68, hy], [hz, head, head, hy],
 		[hz + head * 0.7, head * 0.72, head * 0.72, hy], [hz + head, 0.0, 0.0, hy]], 7, P_HEAD, P_HEAD)
-	for sx in ([1.0, -1.0] if lod == 0 else []):
+	for sx: Variant in ([1.0, -1.0] if lod == 0 else []):
 		var e := Vector3(sx * head * 0.8, hy + head * 0.2, hz - head * 0.38)
 		_stick(st, e - Vector3(sx * head * 0.08, 0.0, 0.0), e + Vector3(sx * head * 0.1, 0.0, 0.0), head * 0.2, head * 0.17, P_TIP, P_TIP)
 	var bz := hz - head * 0.75
@@ -173,7 +173,7 @@ static func rat_mesh() -> ArrayMesh:
 		if lod == 0:
 			_stick(st, Vector3(sx * 0.017, 0.058, -0.112), Vector3(sx * 0.02, 0.058, -0.115), 0.005, 0.0045, P_TIP, P_TIP)
 		# the little legs, pink feet forward
-		for z in ([-0.06, 0.06] if lod < 2 else []):
+		for z: Variant in ([-0.06, 0.06] if lod < 2 else []):
 			_stick(st, Vector3(sx * 0.026, 0.04, z), Vector3(sx * 0.03, 0.006, z - 0.012), 0.009, 0.006, P_BACK, P_HEAD)
 			_stick(st, Vector3(sx * 0.03, 0.006, z - 0.012), Vector3(sx * 0.031, 0.004, z - 0.03), 0.006, 0.004, P_HEAD, P_HEAD)
 	# the tail, as a thin strip

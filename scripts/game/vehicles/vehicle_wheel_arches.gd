@@ -97,7 +97,7 @@ static func _xprism(k: VehicleModels, parent: Node3D, key: String, p: PackedVect
 ## _xprism's mesh (`key` caches an unrolled one).
 static func _xprism_mesh(p: PackedVector2Array, f: Array, x0: float, x1: float, ch: float, rnd: Array, roll: float, crown: float, span: Vector2, key: String) -> ArrayMesh:
 	var d := []
-	for fl in f:
+	for fl: Variant in f:
 		d.append(ch if fl else 0.0)
 	var pin := _inset(p, d)
 	var rings := [_xring(pin, x0, 1.0, rnd), _xring(p, x0 + ch, 1.0, rnd), _xring(p, x1 - ch, -1.0, rnd), _xring(pin, x1, -1.0, rnd)]
@@ -212,7 +212,7 @@ static func _xbody(k: VehicleModels, parent: Node3D, key: String, prof: Array, x
 	# strips: plain between the arches, one per chord over them, and a few
 	# more where the corners round off
 	var cuts := []
-	for a in arches:
+	for a: Variant in arches:
 		var zc: float = a[0]
 		var r: float = a[2]
 		for i in segs + 1:
@@ -228,7 +228,7 @@ static func _xbody(k: VehicleModels, parent: Node3D, key: String, prof: Array, x
 				cuts.append(zmax - float(rnd[2]) * fr)
 	cuts.sort()
 	var bounds := [zmin]
-	for z in cuts:
+	for z: Variant in cuts:
 		if z > float(bounds[bounds.size() - 1]) + 0.015 and z < zmax - 0.015:
 			bounds.append(z)
 	bounds.append(zmax)
@@ -251,7 +251,7 @@ static func _xbody(k: VehicleModels, parent: Node3D, key: String, prof: Array, x
 			fl = r1[1]
 		# over an arch: keep what's above the chord
 		var zm := (za + zb) * 0.5
-		for a in arches:
+		for a: Variant in arches:
 			var zc: float = a[0]
 			var yc: float = a[1]
 			var r: float = a[2]
@@ -452,7 +452,7 @@ static func _outline(pc: Array, rnd: Array) -> Array:
 ## the outline's neighbouring points (true on a side rounded in plan).
 static func _extrude(p: PackedVector2Array, f: Array, x0: float, x1: float, ch: float, rnd: Array, roll: float) -> Array:
 	var d := []
-	for fl in f:
+	for fl: Variant in f:
 		d.append(ch if fl else 0.0)
 	var pin := _inset(p, d)
 	var rings := [_xring(pin, x0, 1.0, rnd), _xring(p, x0 + ch, 1.0, rnd), _xring(p, x1 - ch, -1.0, rnd), _xring(pin, x1, -1.0, rnd)]
@@ -497,7 +497,7 @@ static func _extrude(p: PackedVector2Array, f: Array, x0: float, x1: float, ch: 
 				nd = VehicleProfiles.smooth_normal(fn, nb + 1, n, i + 1, j, fc, cs)
 			VehicleProfiles.tri(vs, ns, r0[j], r0[j1], r1[j1], na, nn, nc, fc)
 			VehicleProfiles.tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, fc)
-	for e in [0, nb]:
+	for e: Variant in [0, nb]:
 		_zip(vs, ns, pin, rings[e], Vector3(-1.0 if e == 0 else 1.0, 0.0, 0.0))
 	return [vs, ns]
 

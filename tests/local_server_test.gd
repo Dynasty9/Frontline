@@ -62,7 +62,7 @@ func _ready() -> void:
 			mine += 1
 	check(mine > 0, "Reconnect must restore command ownership")
 	LocalServer.stop()
-	check(not OS.is_process_running(old_pid), "Leaving must stop the owned child")
+	check(_gone(old_pid), "Leaving must stop the owned child")
 	check(not error_seen, "The healthy session must not report a network error")
 	check(LocalServer.launch({"scenario": "stress", "stress_units": 2, "stress_scenery": 0, "stress_mode": "idle", "ai_fill": false}, -1) == OK, "A new session must launch after leaving")
 	deadline = Time.get_ticks_msec() + 120000
@@ -71,7 +71,7 @@ func _ready() -> void:
 	var crash_pid := LocalServer.pid
 	check(crash_pid > 0, "The replacement child must exist")
 	if crash_pid > 0:
-		OS.kill(crash_pid)
+		_crash(crash_pid)
 		deadline = Time.get_ticks_msec() + 5000
 		while not error_seen and Time.get_ticks_msec() < deadline:
 			await get_tree().process_frame
@@ -94,8 +94,27 @@ func _ready() -> void:
 		await get_tree().process_frame
 	check(starts == 4 and not world.client_loading() and not world.soldiers.is_empty() and not error_seen, "The standby must lay out and replicate its battle")
 	LocalServer.stop()
-	check(not OS.is_process_running(standby), "Leaving must stop the standby's battle too")
+	check(_gone(standby), "Leaving must stop the standby's battle too")
 	_finish()
+
+
+## Whether a child has gone. OS.kill has already waited for it, so asking
+## Godot again whether it runs is an error on Linux (it is no longer a
+## child): look for it among the running processes instead.
+func _gone(id: int) -> bool:
+	if DirAccess.dir_exists_absolute("/proc/self"):
+		return not DirAccess.dir_exists_absolute("/proc/%d" % id)
+	return not OS.is_process_running(id)
+
+
+## A crash the parent hasn't caused: on Linux killed from outside, so the
+## game finds it dead by itself (OS.kill would also reap it, leaving the game
+## nothing to ask about).
+func _crash(id: int) -> void:
+	if DirAccess.dir_exists_absolute("/proc/self"):
+		OS.execute("kill", ["-KILL", str(id)])
+	else:
+		OS.kill(id)
 
 
 func _started(settings: Dictionary) -> void:

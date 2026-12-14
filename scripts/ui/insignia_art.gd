@@ -79,16 +79,16 @@ static func _patch(spec: Dictionary) -> void:
 		_out.append('<g clip-path="url(#%s-c)">' % _id)
 		_field(spec.get("f", ["plain", "od"]), box)
 		_out.append("</g>")
-	for c in spec.get("c", []):
+	for c: Variant in spec.get("c", []):
 		_charge(c, centre)
-	for t in spec.get("t", []):
+	for t: Variant in spec.get("t", []):
 		if String(t[0]) != "scroll":
 			_text_item(t, box)
 	if shape != "none":
 		_sheen(outline)
 		_border(shape, box, String(spec.get("b", "black")), float(spec.get("bw", 6.0)))
 	# a scroll is sewn on over the edge
-	for t in spec.get("t", []):
+	for t: Variant in spec.get("t", []):
 		if String(t[0]) == "scroll":
 			_text_item(t, box)
 	if not tab.is_empty():
@@ -764,7 +764,7 @@ static func _scroll(text: String, y: float, tc: String, sc: String) -> void:
 	var ends := _d(["M", 22, y - 5, "L", 7, y - 5, "L", 13, y + 3, "L", 7, y + 11, "L", 22, y + 11, "Z",
 		"M", 106, y - 5, "L", 121, y - 5, "L", 115, y + 3, "L", 121, y + 11, "L", 106, y + 11, "Z"])
 	var band := _d(["M", 18, y - 9, "Q", 64, y - 2, 110, y - 9, "L", 110, y + 8, "Q", 64, y + 15, 18, y + 8, "Z"])
-	for d in [ends, band]:
+	for d: Variant in [ends, band]:
 		_out.append('<path d="%s" fill="%s" stroke="%s" stroke-width="2.6" stroke-linejoin="round"/>' % [d, INK, INK])
 	_out.append('<path d="%s" fill="%s"/>' % [ends, dark])
 	_out.append('<path d="%s" fill="%s"/>' % [band, sc])
@@ -790,7 +790,7 @@ static func _medal(spec: Dictionary) -> void:
 	var metal := col(spec.get("metal", "@gold"))
 	_out.append('<path d="M64 47A5 5 0 1 0 64.1 47Z" fill="none" stroke="%s" stroke-width="5"/>' % INK)
 	_out.append('<path d="M64 47A5 5 0 1 0 64.1 47Z" fill="none" stroke="%s" stroke-width="2.6"/>' % metal)
-	for c in spec.get("c", []):
+	for c: Variant in spec.get("c", []):
 		_charge(c, Vector2(64, 88))
 
 
@@ -799,7 +799,7 @@ static func _medal(spec: Dictionary) -> void:
 static func _stripes(stripes: Array, x: float, y: float, w: float, h: float) -> void:
 	var total := 0.0
 	var parts := []
-	for s in stripes:
+	for s: Variant in stripes:
 		var bits := String(s).split(":")
 		var wt := float(bits[1]) if bits.size() > 1 else 1.0
 		parts.append([bits[0], wt])
@@ -873,7 +873,7 @@ static func _n(v: float) -> String:
 ## A path from commands and numbers: ["M", 10, 20, "L", 30, 40, "Z"].
 static func _d(a: Array) -> String:
 	var parts := PackedStringArray()
-	for v in a:
+	for v: Variant in a:
 		parts.append(v if v is String else _n(float(v)))
 	return " ".join(parts)
 

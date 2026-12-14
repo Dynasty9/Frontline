@@ -35,7 +35,7 @@ const TAIL_COLOR := Color(1.0, 0.08, 0.04)  # (a red lens over a small bulb)
 ## How strongly a beam shows in clear air, against through mist, dust or smoke (1).
 const BEAM_CLEAR := 0.5
 
-var world
+var world: Variant
 ## How dark it is (Atmosphere's LAMPLIGHT for the mood): the lights burn above 0.4.
 var level := 0.0
 var _lights: Array[SpotLight3D] = []
@@ -51,7 +51,7 @@ var _last := {}  # eid -> where it was at the last pick
 var _moved := {}  # eid -> _t it last moved
 
 
-func setup(w) -> void:
+func setup(w: Variant) -> void:
 	world = w
 	name = "Headlights"
 	var beam_mesh := _beam_mesh()
@@ -143,7 +143,7 @@ func _process(dt: float) -> void:
 	if int(Settings.get_v("shadows")) > 0 and not (world.atmo and world.atmo.debug_off == &"headlight_shadows"):
 		shadowed = int(SHADOWED[clampi(int(Settings.get_v("light_shadows")), 0, 2)])
 	for i in SLOTS:
-		var v = _on[i]
+		var v: Variant = _on[i]
 		if v == null or not is_instance_valid(v):
 			_on[i] = null
 			_lights[i * 2].visible = false
@@ -199,7 +199,7 @@ func wet_sources(wet: WetLights, cam: Vector3, fwd: Vector3) -> void:
 
 ## How much a beam shows at p, by what the weather grid holds there (AirLayers).
 func _air_k(p: Vector3) -> float:
-	var air = world.atmo.air if world.get("atmo") and world.atmo else null
+	var air: Variant = world.atmo.air if world.get("atmo") and world.atmo else null
 	if air == null or air.grid == null:
 		return 1.0
 	var a: Vector4 = air.grid.sample(p)
@@ -213,7 +213,7 @@ func _pick(on: bool) -> void:
 	if on and world.cam and world.cam.cam:
 		cam = world.cam.cam.global_position
 	var seen := {}
-	for v in world.vehicles:
+	for v: Variant in world.vehicles:
 		if not is_instance_valid(v) or v.is_air() or v.is_boat():
 			continue
 		var p: Vector3 = v.position
@@ -227,11 +227,11 @@ func _pick(on: bool) -> void:
 		var d := cam.distance_to(p)
 		if d < REACH:
 			near.append([d, v])
-	for eid in _last.keys():
+	for eid: Variant in _last.keys():
 		if not seen.has(eid):
 			_last.erase(eid)
 			_moved.erase(eid)
-	near.sort_custom(func(a, b) -> bool: return a[0] < b[0])
+	near.sort_custom(func(a: Variant, b: Variant) -> bool: return a[0] < b[0])
 	for i in SLOTS:
 		_on[i] = near[i][1] if i < near.size() else null
 

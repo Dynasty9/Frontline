@@ -7,7 +7,7 @@ static func polygons(k: VehicleModels, parent: Node3D, outlines: Array, project:
 	if omit_wreck and k.wreck:
 		return
 	var surface := VehicleSurface.new(project, outward)
-	for points in outlines:
+	for points: Variant in outlines:
 		var outline := PackedVector2Array(points)
 		if outline.size() < 3 or Geometry2D.triangulate_polygon(outline).is_empty():
 			continue
@@ -511,7 +511,7 @@ static func cross_outline(span: float, bar: float) -> PackedVector2Array:
 ## bars were. `material` finishes the ground (a "plain" board for a removable
 ## panel), `bolts` fixes it with a screw in each corner. Markings are gone on a
 ## wreck unless `omit_wreck` is false (then everything is burnt).
-static func cross(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rotation := Vector3.ZERO, ground = CROSS_GROUND, red := CROSS_RED, arm := 0.7, bar := 0.22, depth := 0.02, material := "paint", bolts := false, omit_wreck := true) -> void:
+static func cross(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rotation := Vector3.ZERO, ground: Variant = CROSS_GROUND, red := CROSS_RED, arm := 0.7, bar := 0.22, depth := 0.02, material := "paint", bolts := false, omit_wreck := true) -> void:
 	if omit_wreck and k.wreck:
 		return
 	var basis := Basis.from_euler(rotation)

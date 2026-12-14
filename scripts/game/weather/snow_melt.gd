@@ -4,7 +4,7 @@ extends RefCounted
 ## thaws the ground round it to bare, wet earth with a rim of grey slush, and
 ## a vehicle standing with its engine running works the snow behind its
 ## exhaust to a small patch of slush (the engine's own warmth clears its deck:
-## Vehicle._snow_view). The heat is the heat haze's (Vfx's fires and the
+## VehicleSnow.tick). The heat is the heat haze's (Vfx's fires and the
 ## vehicles' exhausts). Thawed ground stays thawed after the fire is out, and
 ## whitens again only slowly, while the snow keeps falling on it. Looks only:
 ## each view keeps its own, and nothing here reaches the simulation.
@@ -38,7 +38,7 @@ const SPREAD := 0.08
 ## at `p` has melted, 0 (lying) to 1 (bare).
 static var GLSL: String = Mats.MELT_GLSL
 
-var atmo  # Atmosphere (null in a test)
+var atmo: Variant  # Atmosphere (null in a test)
 ## [x, z, reach, melt, reach it spreads to, key (0: left behind), owner, warmed
 ## this step, as drawn on its owner, as painted on the grass (melt, reach), core]
 var spots: Array = []
@@ -50,7 +50,7 @@ var _paint: Array = []  # spots to repaint on the grass
 var _paved := PackedVector4Array()  # as everything standing has them (Mats.set_melt)
 
 
-func _init(a = null) -> void:
+func _init(a: Variant = null) -> void:
 	atmo = a
 
 
@@ -86,7 +86,7 @@ func tick(dt: float) -> void:
 
 ## A vehicle's engine, running while it stands: once it's been still a while,
 ## the snow its exhaust blows on goes to slush, in a small patch just beyond
-## the outlet. The engine's warmth goes up through its deck (Vehicle._snow_view),
+## the outlet. The engine's warmth goes up through its deck (VehicleSnow.tick),
 ## not down into the snow under the hull: a vehicle with no outlet of its own
 ## on its model leaves the ground as it was.
 func _idling(v: Vehicle) -> void:
@@ -229,7 +229,7 @@ func _show(world: World) -> void:
 		_paved = few
 		Mats.set_melt(few)
 	if not _paint.is_empty() and atmo.grass:
-		for s in _paint:
+		for s: Variant in _paint:
 			_paint_grass(atmo.grass, s)
 		_paint.clear()
 
@@ -243,7 +243,7 @@ func _paint_grass(grass: Grass, s: Array) -> void:
 	var lo := Vector2(float(s[0]) - r, float(s[1]) - r)
 	var hi := Vector2(float(s[0]) + r, float(s[1]) + r)
 	var near: Array = []
-	for o in spots:
+	for o: Variant in spots:
 		var orr := float(o[2])
 		if float(o[0]) + orr > lo.x and float(o[0]) - orr < hi.x and float(o[1]) + orr > lo.y and float(o[1]) - orr < hi.y:
 			near.append(o)
@@ -256,7 +256,7 @@ func _paint_grass(grass: Grass, s: Array) -> void:
 			var pz := z + 0.5 - half
 			var rag := (fposmod(sin(px * 12.9898 + pz * 78.233) * 43758.5453, 1.0) - 0.5) * 0.2
 			var m := 0.0
-			for o in near:
+			for o: Variant in near:
 				var d := Vector2(px - float(o[0]), pz - float(o[1])).length()
 				if d < float(o[2]):
 					m = maxf(m, amount(d, float(o[2]), float(o[3]), rag, floorf(minf(float(o[11]), float(o[2])))))

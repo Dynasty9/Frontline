@@ -28,7 +28,7 @@ static func valid(data: Variant, size: int) -> bool:
 	var width := int(size / STEP) + 1
 	if data.size() != width * width:
 		return false
-	for h in data:
+	for h: Variant in data:
 		if not is_finite(h) or h < 0.0 or h > 512.0:
 			return false
 	return true
@@ -118,14 +118,14 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 			heights[i] += delta[i]
 	if fractured:
 		_aprons()
-	for group in roads:
-		for path in group:
+	for group: Variant in roads:
+		for path: Variant in group:
 			_note_path(path, 15.0, 110.0)
-	for river in water.rivers:
+	for river: Variant in water.rivers:
 		_note_path(river.pts, float(river.w) * 0.5 + 18.0, 125.0, 125.0)
-	for pond in water.ponds:
+	for pond: Variant in water.ponds:
 		_note_disc(pond.c, float(pond.r) + 12.0, 45.0, 110.0)
-	for site in settlements:
+	for site: Variant in settlements:
 		_note_disc(site[0], site[1], 100.0, 100.0)
 	_reserve_noted()
 	# Till and old river terraces leave a valley floor rolling, not planed: a few

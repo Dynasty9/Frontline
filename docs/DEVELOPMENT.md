@@ -36,7 +36,23 @@ on the workers (`HNav._cost_by_script`, used where there's no extension; `FL_GD_
 Install Rust 1.94.0 (`rustup toolchain install 1.94.0 --profile minimal`), then run
 `python tools/build_native.py` from the root. Re-import Godot afterward. A checkout
 without the generated extension uses GDScript perception and Godot AStar3D routes. Release CI builds
-and includes native Windows/Linux libraries. Do not commit generated binaries.
+and includes native Windows, Linux and macOS libraries. For a local Apple Silicon
+build, use `python3 tools/build_native.py --target aarch64-apple-darwin`, then
+`godot --headless --import`. Do not commit generated binaries.
+
+Macs use Forward+ on Metal. The root viewport and the project sample count used
+for pipeline preparation follow the same anti-aliasing setting.
+For the visible Black Crossing deployment check, run from the project root:
+
+```sh
+FL_DEBUG_LOAD=1 godot --resolution 1600x900 -- --local-server --team=0 --seed=1076499724 --map-size=1024 --curtain --prewarm=10 --deploy-test=/tmp/frontline --stall-limit-ms=250 --load-stall-limit-ms=1000 --no-draw-compiles
+```
+
+Keep the window visible. The check measures wall-clock frame gaps, sends a move
+order, uses the engineer command card to place a barracks, and checks construction
+and the opening road. The two optional limits check command and loading gaps
+separately. `--no-draw-compiles` rejects synchronous 3D pipeline misses. Screenshots are saved outside those phases. Use `--prewarm=ready`
+to wait for the map before Deploy.
 
 `--local-server` launches a private headless child using the current executable.
 Desktop solo menu actions do this automatically; `--host` retains the public host
@@ -197,7 +213,7 @@ game/terrain.gd         ground types, cover map, craters, speed / hit / concealm
 game/trench_net.gd      the dug trench network (mask, walls, spoil, duckboards)
 game/mapgen.gd          procedural battlefield + test scenarios
 game/mission_director.gd   a mission on the server: objectives, scripted events, the end, co-op ownership
-game/missions.gd        the missions' content: placing each by the map's features, its objectives and events
+game/missions/*_mission.gd each operation's content: placing it by the map's features, its objectives and events
 game/mission_list.gd    the missions' catalogue (names, sides, briefings), apart so the menu needn't compile the game
 ui/hud_objectives.gd    a mission's objectives panel, clock and banners
 game/towngen.gd         the town's street plan and lots, hamlet, farms, fields, power lines
@@ -226,6 +242,8 @@ game/vehicle_roster.gd  the Arma 3 roster (stats, behaviour, tiers, patterns) an
 game/director.gd        observer camera and time controls
 game/battle_stats.gd    the after-action record: kills, losses, supply and production credited to each commander
 ui/stats_panel.gd       the battle statistics / after-action report (Summary, Commanders, Units, Timeline tabs)
+                        ui/stats_page.gd draws a tab; stats_summary, stats_commanders, stats_units and
+                        stats_timeline are the four tabs, stats_tab_bar the tab row
 game/co_command.gd      co-commanders: each player's presence (view, cursor, selection, what's being lined up),
                         pings, sketches and committed actions, relayed by the host to that side only
 ui/hud_coop.gd          co-commanders drawn over the battlefield; ui/hud_coop_roster.gd the Command Net
@@ -258,7 +276,7 @@ per material, each part's tint carried as vertex colour. A model merged whole pu
 merged meshes (`Mats.Bake`: trees, house and garden walls, floors, rubble, crates, the street furniture, and every
 vehicle, whose builders' `_add` only notes a part down for its moving piece) without making them as nodes first; a
 part a model goes on to use (a flag that changes colour, a door that swings) stays a node, out of the merge. A mesh
-built in script keeps the arrays it was made from (`Mats.keep_arrays`), so merging never reads one back from the
+built in script keeps the arrays it was made from (`MeshArrays.keep_arrays`), so merging never reads one back from the
 graphics card, which waits on it each time. Merged-away parts let go of their meshes at once (a part deleted with
 its mesh had the renderer bring it up to date first: tens of thousands at once froze the first frame of a battle
 for ten seconds and more).
@@ -451,6 +469,9 @@ FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z)
 --scenario=aps                                        a Slammer UP and an Angara shot at with rockets and missiles: singles are shot
                                                       down, a volley, the Angara's rear and roof and an empty tray get through,
                                                       and an ammo truck reloads the Slammer (aps_intercept, aps_leak_*)
+--scenario=firemission                                fire missions aimed through the player's own controls: a mortar pit's linear
+                                                      sheaf on a trench, a howitzer converged on a bunker, the 155s open over a field
+                                                      (fm_splash, fm_complete; headless, the same missions as orders)
 --scenario=cram                                       a Praetorian and a Kashtan under mortars, 155s, a rocket barrage and a rocket
                                                       truck's ripples (cram_intercept, cram_leak), then an ammo truck
 --scenario=sling                                      a Mohawk carries a Humvee and a Taru a BTR on their slings
@@ -510,7 +531,7 @@ FL_DEBUG_FIRE=1 (env)                                 print who the fires burn, 
 FL_DEBUG_AA=1 (env)                                   every anti-aircraft missile launch, flare decoy and warhead hit as it happens
 --scenario=recon                                      a manned watchtower, a recon pass over Rebel cells, a Rebel spotter plane and drone over the Coalition
 FL_DEBUG_VISION=1 (env)                               every 2 s, what each side has eyes on (eyes, aircraft, recon photos, manned towers, enemies seen, intel)
---mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot in missions.gd)
+--mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot: each mission's drive())
 --mission=tutorial                                    First Command, on its own small map (tutorial_mission.gd). With --play alone it
                                                       waits at step one; the test port's "tut" order ({did: pan|turn|zoom|select})
                                                       reports what a player's screen would
@@ -654,11 +675,15 @@ a `push_error`, or a script error. After each test the runner frees what it left
 `Engine.time_scale`, and puts back every global class's small static settings it changed (`MapDims`, `Nav.N`,
 `HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own. The
 slow few files (`SLOW` in `tests/lib/unit.mjs`: every vehicle's materials, every gun's crew...) run in a second Godot,
-`tests/unit-slow.test.mjs`, beside the rest; a file that grows slow joins them (`--skip=` keeps it out of the first):
+`tests/unit-slow.test.mjs`, beside the rest; a file that grows slow joins them (`--skip=` keeps it out of the first).
+Both run with the renderer on the main thread (`--render-thread safe`): headless, Godot's stand-in renderer keeps its
+meshes in lists that two threads can't share, and with a render thread a test now and then lost a mesh or crashed.
+That turns building in slices off, so the files that check it (`SLICED`) run in a third Godot with the render thread
+on, `tests/unit-sliced.test.mjs`:
 
 ```
-cd tests && node --test unit.test.mjs unit-slow.test.mjs   # all of them, under a minute each side
-FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named (slow or not)
+cd tests && node --test unit.test.mjs unit-slow.test.mjs unit-sliced.test.mjs   # all of them
+FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named (slow or not; SLICED: unit-sliced.test.mjs)
 FL_UNIT_GREP=corridor node --test unit.test.mjs         # the tests whose names have that in them
 godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=landform --grep=crater   # (straight)
 ```
@@ -959,7 +984,23 @@ aside and puts the new one in its place, then offers a restart (the old file is 
 it does the same with the whole app: the new `Frontline.app` is unpacked beside the old one, the folders are
 swapped, and the restart goes through `open -n`. Where it can't (a folder it can't write to, or a Mac app run
 straight from Downloads, which macOS runs from a read-only copy), the menu links to the website instead.
-`--platform-test` checks the installing, both ways, on any system. To try an update from source without touching
+`--platform-test` checks the installing, both ways, on any system.
+
+An update is a patch whenever it can be (`scripts/autoload/update_patch.gd`). Every release also publishes each
+platform's zip cut into pieces, `Frontline-<platform>.manifest.json` and `Frontline-<platform>.pack`
+(`tools/patch_pack.mjs`, run by the release workflow; `release.json` lists them under `patches`). The pieces are cut
+where the content says (a rolling hash), so a game that grew in one place still shares everything else with the
+release before. The updater reads the manifest of the release it is and of the one it wants, checks its own files
+against the first (SHA-256), copies the pieces it has from disk and fetches the others out of the pack with ranged
+requests, then puts them together into a zip like the release's own, checks every file against the new manifest, and
+installs that as it would the download. From v2.5.0 to v2.6.0 that was 10 MB in 7 requests rather than 358 MB. Any
+release with a manifest patches to any later one; nothing is built per pair of versions. It takes the whole zip
+instead when the release it is has no manifest (those from before patches), its files aren't the released ones, the
+patch would be nearly as big as the download, a request fails or a rebuilt file's checksum is wrong.
+`FL_DEBUG_ONLINE=1` prints which it did and how much it fetched, `--update-whole` never patches, and
+`node tools/patch_pack.mjs compare OLD_MANIFEST NEW_MANIFEST` says what an update between two releases fetches (the
+Release run's summary shows it for the release before). `tests/update-patch.test.mjs` has the game go through whole
+updates against a local stand-in for GitHub. To try an update from source without touching
 Godot itself: `--game-version=0.0.1` pretends to be an old release, `--update-target=PATH` swaps a stand-in
 file instead of the running executable, and `--update-api=URL` reads the release from elsewhere (a local JSON file
 with a higher `tag_name`). `--menu-update=0.1.2,ready` shows the notice for screenshots (`available`, `downloading`,

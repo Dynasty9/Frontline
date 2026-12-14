@@ -205,11 +205,11 @@ static func _cone(b: Build, top: Vector3, rad: float, long: float) -> void:
 ## A flat roof's drifts against its parapets (BuildingRoofs.flat: the deck's
 ## top 0.2 above the walls, parapets 0.18 thick inside its edge).
 static func _parapets(b: Build, form: Dictionary, wind: Vector3, rng: RandomNumberGenerator) -> void:
-	var L: float = form.L
-	var W: float = form.W
+	var length: float = form.L
+	var width: float = form.W
 	var deck := float(form.h) + 0.2
-	var ix := L * 0.5 - 0.13
-	var iz := W * 0.5 - 0.13
+	var ix := length * 0.5 - 0.13
+	var iz := width * 0.5 - 0.13
 	var prof: Array[Vector2] = [Vector2(0.0, 1.0), Vector2(0.25, 0.92), Vector2(0.55, 0.62), Vector2(0.8, 0.25), Vector2(1.0, 0.0)]
 	for q in 4:
 		var o := Basis(Vector3.UP, q * PI * 0.5) * Vector3(0, 0, 1)  # out through this parapet

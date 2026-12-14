@@ -62,6 +62,7 @@ func _draw() -> void:
 	var cpos := cam.global_position
 	var zoom: float = w.cam.dist
 	_nuke_rings(w, cam)
+	_fire_mission_marks(w, cam)
 	# Three levels of detail. Close up: each man's name, what he's doing, what
 	# he says and who he's dealing with. Further out: an icon per man. Zoomed
 	# out: one symbol per squad with its orders, and new orders as they come
@@ -166,7 +167,7 @@ func _draw() -> void:
 		_bar(sp2 + Vector2(-24, 0), Vector2(48, 4), v.health_frac(), UiKit.GOOD)
 		if (v.flags & Vehicle.F_TRACK) != 0:
 			UiKit.caps_at(self, sp2 + Vector2(-24, -5), "Track hit", 11, UiKit.BAD)
-	for st in _team_structs:
+	for st: Variant in _team_structs:
 		if st.gone or (st.team < 0 and st.skind != "town") or not st.visible:
 			continue
 		var capturable: bool = st.skind == "fob" or st.skind == "town" or st.skind == "depot"
@@ -223,7 +224,7 @@ const RECON_COL := Color(0.5, 0.88, 1.0, 0.9)  # what recon will see (sight ring
 func _ground_poly(pts: Array, col: Color) -> void:
 	var cam := hud.world.cam.cam
 	var out := PackedVector2Array()
-	for p in pts:
+	for p: Variant in pts:
 		var q: Vector3 = p + Vector3(0, 0.1, 0)
 		if cam.is_position_behind(q):
 			return
@@ -231,6 +232,62 @@ func _ground_poly(pts: Array, col: Color) -> void:
 	out.append(out[0])
 	draw_polyline(out, col, 2.0, true)
 	MapSymbols.poly(self, out, Color(col.r, col.g, col.b, 0.12))
+
+## A point on the ground itself (hills included), a little above it.
+func _on_ground(p: Vector3) -> Vector3:
+	return Vector3(p.x, hud.world.ground_y(p) + 0.15, p.z)
+
+
+## An ellipse on the ground round `c`: `a` metres along `fwd`, `b` across it;
+## `fill` > 0 shades it in.
+func _ground_ellipse(c: Vector3, fwd: Vector3, a: float, b: float, col: Color, width := 1.6, fill := 0.0) -> void:
+	var cam := hud.world.cam.cam
+	var f := Vector3(fwd.x, 0.0, fwd.z).normalized() if Vector3(fwd.x, 0.0, fwd.z).length() > 0.001 else Vector3(0, 0, -1)
+	var sd := Vector3(-f.z, 0.0, f.x)
+	var pts := PackedVector2Array()
+	for i in 41:
+		var t := TAU * i / 40.0
+		var q := _on_ground(c + f * cos(t) * a + sd * sin(t) * b)
+		if cam.is_position_behind(q):
+			return
+		pts.append(cam.unproject_position(q))
+	if fill > 0.0:
+		MapSymbols.poly(self, pts, Color(col.r, col.g, col.b, fill))
+	draw_polyline(pts, Color(0, 0, 0, col.a * 0.45), width + 2.0, true)
+	draw_polyline(pts, col, width, true)
+
+
+## A dashed line over the ground from `a` to `b`.
+func _ground_dashes(a: Vector3, b: Vector3, col: Color, dash := 4.0) -> void:
+	var cam := hud.world.cam.cam
+	var ln := Defs.flat(b - a).length()
+	var n := clampi(int(ln / dash), 1, 120)
+	var seg := PackedVector2Array()
+	for i in range(0, n, 2):
+		var p := _on_ground(a.lerp(b, float(i) / float(n)))
+		var q := _on_ground(a.lerp(b, float(mini(i + 1, n)) / float(n)))
+		if cam.is_position_behind(p) or cam.is_position_behind(q):
+			continue
+		seg.append(cam.unproject_position(p))
+		seg.append(cam.unproject_position(q))
+	if seg.size() >= 2:
+		draw_multiline(seg, col, 1.6, true)
+
+
+## A ring of `r` metres round `c`, dashed, following the ground.
+func _ground_dashed_ring(c: Vector3, r: float, col: Color) -> void:
+	var cam := hud.world.cam.cam
+	var seg := PackedVector2Array()
+	var n := clampi(int(TAU * r / 5.0), 24, 96)
+	for i in range(0, n, 2):
+		var p := _on_ground(c + Vector3(cos(TAU * i / n) * r, 0.0, sin(TAU * i / n) * r))
+		var q := _on_ground(c + Vector3(cos(TAU * (i + 1) / n) * r, 0.0, sin(TAU * (i + 1) / n) * r))
+		if cam.is_position_behind(p) or cam.is_position_behind(q):
+			return
+		seg.append(cam.unproject_position(p))
+		seg.append(cam.unproject_position(q))
+	draw_multiline(seg, col, 1.4, true)
+
 
 func _ground_arrow(a: Vector3, b: Vector3, col: Color) -> void:
 	var cam := hud.world.cam.cam
@@ -245,9 +302,9 @@ func _ground_arrow(a: Vector3, b: Vector3, col: Color) -> void:
 
 # --- levels of detail -------------------------------------------------------
 
-func _build_groups(inp) -> void:
+func _build_groups(inp: Variant) -> void:
 	_sel_sids.clear()
-	for sid in inp.sel_squads:
+	for sid: Variant in inp.sel_squads:
 		_sel_sids[sid] = true
 	# Membership and squad markers are an overview; selection stays immediate.
 	var now := Time.get_ticks_msec()
@@ -265,7 +322,7 @@ func _build_groups(inp) -> void:
 		if mem.is_empty():
 			members[s.sid] = mem
 		mem.append(s)
-	for sid in members:
+	for sid: Variant in members:
 		var mem: Array = members[sid]
 		var c := Vector3.ZERO
 		var n := 0
@@ -316,7 +373,7 @@ func _men_on_screen(cam: Camera3D, vs: Vector2) -> Array:
 		if sp0.x < -40 or sp0.y < -20 or sp0.x > vs.x + 40 or sp0.y > vs.y + 20:
 			continue
 		out.append([sp0.distance_squared_to(center), s, sp0])
-	out.sort_custom(func(a, b) -> bool: return a[0] < b[0])
+	out.sort_custom(func(a: Variant, b: Variant) -> bool: return a[0] < b[0])
 	return out
 
 static func _head_h(e: Entity) -> float:
@@ -343,7 +400,7 @@ static func _glyph_of(s: Soldier) -> String:
 ## smoke can never cover them.
 func _structure_labels(cam: Camera3D, vs: Vector2, zoom: float) -> void:
 	var fs := 13 if zoom < 30.0 else (12 if zoom < 70.0 else 11)
-	for st in _team_structs:
+	for st: Variant in _team_structs:
 		if st.gone or st.label_h <= 0.0 or not st.visible:
 			continue
 		var p: Vector3 = st.position + Vector3(0, st.label_h, 0)
@@ -378,7 +435,7 @@ func _structure_labels(cam: Camera3D, vs: Vector2, zoom: float) -> void:
 ## points the way, so a zoomed-out map stays readable.
 func _order_graphics(lt: int, a_far: float) -> void:
 	var now := Time.get_ticks_msec()
-	for sid in hud.orders:
+	for sid: Variant in hud.orders:
 		var o: Array = hud.orders[sid]
 		var g: Dictionary = _groups.get(sid, {})
 		if g.is_empty() or int(g["n"]) == 0:
@@ -451,17 +508,17 @@ func _intent_graphics(lt: int, a_far: float) -> void:
 		return
 	var cam := w.cam.cam
 	var tc: Color = Defs.TEAM_COLORS[lt].lightened(0.35)
-	for it in (w.team_info[lt] as Dictionary).get("dg", []):
+	for it: Variant in (w.team_info[lt] as Dictionary).get("dg", []):
 		var kind := String(it[1])
 		var pos: Vector3 = it[2]
 		var face: Vector3 = it[3]
 		var sids: Array = it[4]
 		var sel := false
-		for sid in sids:
+		for sid: Variant in sids:
 			_xo_sq[int(sid)] = kind
 			if _sel_sids.has(sid) or int(sid) == hud.focus_sid:
 				sel = true
-		for eid in it[5]:
+		for eid: Variant in it[5]:
 			var v := w.entity(int(eid))
 			if v and (v.selected or v.eid == hud.focus_veh):
 				sel = true
@@ -497,7 +554,7 @@ func _intent_graphics(lt: int, a_far: float) -> void:
 				_ground_path(pos - lat * 22.0, pos + lat * 22.0, Color(1.0, 0.5, 0.35), a * 0.85, 1.0, true, 2.5, false)
 				_ground_path(pos - face * 26.0, pos - face * 4.0, tc, a * 0.7, 1.0, false, 2.0)
 		# tethers: who's carrying it out
-		for sid in sids:
+		for sid: Variant in sids:
 			var g: Dictionary = _groups.get(sid, {})
 			if g.is_empty() or int(g["n"]) == 0:
 				continue
@@ -594,6 +651,36 @@ func _dashed_ring(c3: Vector3, r: float, col: Color, alpha: float) -> void:
 	draw_multiline(segments, Color(0, 0, 0, alpha * 0.4), 4.0, true)
 	draw_multiline(segments, c, 2.0, true)
 
+## Our own artillery in the air: where each round was aimed, a ring that
+## closes as it comes down and the seconds to splash, so a commander can
+## hold his men back and watch the fall of shot (the real impact isn't shown:
+## nobody knows that till it lands).
+func _fire_mission_marks(w: World, cam: Camera3D) -> void:
+	var lt := w.local_team
+	var shown := {}
+	for p: Projectile in w.projectiles:
+		if not is_instance_valid(p) or p.aim_at == Vector3.INF or (p.team != lt and lt >= 0) or not p.is_shell():
+			continue
+		var left := p.shell_t - p.life_t
+		if left <= 0.0:
+			continue
+		var c := _on_ground(p.aim_at)
+		if cam.is_position_behind(c):
+			continue
+		var k := clampf(left / maxf(p.shell_t, 0.1), 0.0, 1.0)
+		var col := UiKit.BAD if left <= FireMission.SPLASH_LEAD else UiKit.WARN
+		_ground_ellipse(p.aim_at, Vector3(0, 0, -1), 1.2 + 4.0 * k, 1.2 + 4.0 * k, Color(col.r, col.g, col.b, 0.75), 1.4)
+		# one countdown to a cluster: the soonest round there
+		var cell := Vector2i(floori(p.aim_at.x / 14.0), floori(p.aim_at.z / 14.0))
+		if not shown.has(cell) or float((shown[cell] as Array)[0]) > left:
+			shown[cell] = [left, c]
+	for cell: Vector2i in shown:
+		var left2 := float((shown[cell] as Array)[0])
+		var sp := cam.unproject_position((shown[cell] as Array)[1] as Vector3)
+		var hot := left2 <= FireMission.SPLASH_LEAD
+		UiKit.mono_at(self, sp + Vector2(10, -10), "SPLASH" if hot else "%d S" % ceili(left2), 11, UiKit.BAD if hot else UiKit.WARN)
+
+
 ## A nuclear strike's ground on the ground itself: the ring it's coming down
 ## in (red, with the seconds left), then the poisoned ground (amber), so a
 ## commander sees where not to send his men without looking at the map.
@@ -633,7 +720,7 @@ func _town_marks() -> void:
 	var w := hud.world
 	var f: Vector3 = w.cam.focus_pos
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 220.0)
-	for st in _team_structs:
+	for st: Variant in _team_structs:
 		if st.gone or st.skind != "town" or st.zone_r <= 0.0:
 			continue
 		var taking: bool = st.cap_team >= 0 and st.cap_prog > 0.0
@@ -651,7 +738,7 @@ func _town_marks() -> void:
 func _mission_marks(cam: Camera3D, vs: Vector2) -> void:
 	var w := hud.world
 	var t := Time.get_ticks_msec() / 1000.0
-	for o in HudObjectives.shown(w).get("objs", []):
+	for o: Variant in HudObjectives.shown(w).get("objs", []):
 		if int(o[2]) != MissionDirector.ACTIVE or o[4] == null:
 			continue
 		var p: Vector3 = o[4]
@@ -721,7 +808,7 @@ func _defend_arc(c3: Vector3, face: Vector3, col: Color, alpha: float) -> void:
 ## a guard and his prisoner.
 func _interactions(cam: Camera3D, men: Array, a: float) -> void:
 	var w := hud.world
-	for m in men:
+	for m: Variant in men:
 		var s: Soldier = m[1]
 		if s.doing_ent == 0:
 			continue
@@ -764,7 +851,7 @@ func _link(cam: Camera3D, s: Soldier, o: Soldier, col: Color, alpha: float, dash
 ## radio, the set lights up next to them.
 func _leader_marks(men: Array, a: float) -> void:
 	var now := Time.get_ticks_msec()
-	for m in men:
+	for m: Variant in men:
 		var s: Soldier = m[1]
 		if (s.flags & Soldier.F_LEADER) == 0 or s.life != Soldier.Life.ALIVE:
 			continue
@@ -840,14 +927,14 @@ func _speech(cam: Camera3D, vs: Vector2, a_close: float, a_mid: float) -> void:
 	var now := Time.get_ticks_msec()
 	var items := []
 	if w.fx:
-		for b in w.fx.talk:
+		for b: Variant in w.fx.talk:
 			var e: Entity = w.entity(int(b[0]))
 			if e == null or not e.visible:
 				continue
 			var age := (now - int(b[2])) / 1000.0
 			var f := clampf((float(b[3]) - age) * 3.0, 0.0, 1.0) * clampf(age * 10.0, 0.0, 1.0)
 			items.append([e, String(b[1]), f, _talk_kind(e, String(b[1])), age])
-	for sid in hud.orders:
+	for sid: Variant in hud.orders:
 		var o: Array = hud.orders[sid]
 		if int(o[5]) < 0:
 			continue
@@ -864,17 +951,17 @@ func _speech(cam: Camera3D, vs: Vector2, a_close: float, a_mid: float) -> void:
 	# nearest the middle of the view. Further out, fewer still.
 	if items.size() > 1:
 		var mid := vs * 0.5
-		for it in items:
+		for it: Variant in items:
 			var e0: Entity = it[0]
 			var p0: Vector3 = e0.position + Vector3(0, _head_h(e0), 0)
 			var d0 := 1e9 if cam.is_position_behind(p0) else cam.unproject_position(p0).distance_to(mid)
 			var sel0: bool = e0 is Soldier and (_sel_sids.has((e0 as Soldier).sid) or (e0 as Soldier).sid == hud.focus_sid)
 			it.append(float(TALK_RANK.get(String(it[3]), 3)) * 2000.0 + d0 - (3000.0 if sel0 else 0.0))
-		items.sort_custom(func(x, y) -> bool: return float(x[5]) < float(y[5]))
+		items.sort_custom(func(x: Variant, y: Variant) -> bool: return float(x[5]) < float(y[5]))
 		var cap := TALK_CLOSE if a_close > 0.0 else TALK_MID
 		if items.size() > cap:
 			items.resize(cap)
-	for it in items:
+	for it: Variant in items:
 		var e: Entity = it[0]
 		var kind: String = it[3]
 		# a squad leader shouting orders: you see the word go out to his men
@@ -905,7 +992,7 @@ func _moods(cam: Camera3D, vs: Vector2, a: float) -> void:
 		return
 	var now := Time.get_ticks_msec()
 	var shown := 0
-	for m in w.fx.moods:
+	for m: Variant in w.fx.moods:
 		var e: Entity = w.entity(int(m[0]))
 		if e == null or not e.visible:
 			continue
@@ -966,7 +1053,7 @@ func _command_fan(cam: Camera3D, lead: Soldier, a: float) -> void:
 		return
 	var s0 := cam.unproject_position(p0)
 	var k := clampf(1.0 - a, 0.0, 1.0)
-	for s in g["mem"]:
+	for s: Variant in g["mem"]:
 		if s == lead or s.life != Soldier.Life.ALIVE:
 			continue
 		var p1: Vector3 = s.position + Vector3(0, _head_h(s) - 0.3, 0)
@@ -982,7 +1069,7 @@ func _bubble(anchor: Vector2, text: String, kind: String, a: float, fs: int, wma
 	var weight := 600 if kind != "chat" else 400
 	var lines := MapSymbols.wrap(text, fs, weight, wmax)
 	var lw := 0.0
-	for l in lines:
+	for l: Variant in lines:
 		lw = maxf(lw, UiKit.text_width(l, fs, weight))
 	var icon := 15.0 if kind == "radio" else 0.0
 	var lh := fs + 3.0
@@ -1022,7 +1109,7 @@ func _bubble(anchor: Vector2, text: String, kind: String, a: float, fs: int, wma
 		MapSymbols.glyph(self, "radio", Vector2(x0 + 5, r.position.y + r.size.y * 0.5), 6.0, fg, a, false)
 		x0 += icon
 	var y := r.position.y + 3.0 + fs
-	for l in lines:
+	for l: Variant in lines:
 		if kind == "chat":
 			draw_string(UiKit.font(weight), Vector2(x0, y), l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, fg)
 		else:
@@ -1094,7 +1181,6 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 	_hits.clear()
 	if a <= 0.0:
 		return
-	var w := hud.world
 	var now := Time.get_ticks_msec()
 	var vsz := get_viewport().get_visible_rect().size
 	var subtle := not hud.tactical
@@ -1103,9 +1189,21 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 	# themselves in one draw call a kind (SymbolBatch); then what's drawn over
 	# and around them, squad by squad.
 	_symbols.begin(MapSymbols.atlas)
+	var squads := _place_squads(cam, lt, a, vsz, subtle)
+	var vehicles := _place_vehicles(cam, lt, a, vsz, subtle)
+	_symbols.draw_symbols(self)
+	_mark_squads(squads, lt, a, now, subtle)
+	_symbols.draw_rects(self)
+	_mark_vehicles(vehicles, a, subtle)
+
+
+## Where each squad's symbol goes (crowded ones nudged apart, with a leader
+## line down to the squad; each one's patch of screen noted for the cursor),
+## the symbol into the batch: [sid, screen point, size, batched] a squad.
+func _place_squads(cam: Camera3D, lt: int, a: float, vsz: Vector2, subtle: bool) -> Array:
 	var squads: Array = _marker_squads
 	squads.clear()
-	for sid in _groups:
+	for sid: Variant in _groups:
 		var g: Dictionary = _groups[sid]
 		if int(g["n"]) == 0:
 			continue
@@ -1135,6 +1233,13 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 		_hits.append([Rect2(sp - Vector2(hw + 6.0, hw + 4.0), Vector2(sz + 12.0, sz + 18.0)), "sq", int(sid)])
 		var batched := _batch_symbol(sp, sz, mine, tm, sym[0], a, subtle)
 		squads.append([sid, sp, sz, batched])
+	return squads
+
+
+## The same for the vehicles (not trucks), each one stepped aside if its place
+## is taken: [vehicle, screen point, size, batched, ours, symbol] a vehicle.
+func _place_vehicles(cam: Camera3D, lt: int, a: float, vsz: Vector2, subtle: bool) -> Array:
+	var w := hud.world
 	var vehicles: Array = _marker_vehicles
 	vehicles.clear()
 	for v in w.vehicles:
@@ -1161,9 +1266,16 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 		var vmine: bool = v.team == lt or lt < 0
 		var vbatched := _batch_symbol(vp, vsz2, vmine, v.team, vs3[0], a, subtle)
 		vehicles.append([v, vp, vsz2, vbatched, vmine, vs3])
-	_symbols.draw_symbols(self)
+	return vehicles
+
+
+## What's drawn over and around each squad's symbol: its order pulse,
+## selection, focus, co-commander and XO tabs, contact and suppression, the
+## order glyph, veterancy, a pip per man, its callsign and order tag.
+func _mark_squads(squads: Array, lt: int, a: float, now: int, subtle: bool) -> void:
+	var w := hud.world
 	for row: Array in squads:
-		var sid = row[0]
+		var sid: Variant = row[0]
 		var sp: Vector2 = row[1]
 		var sz: float = row[2]
 		var g: Dictionary = _groups[sid]
@@ -1239,7 +1351,12 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 			var ta := oa * a
 			var tcol := UiKit.ACCENT
 			_map_text(Vector2i(int(sid), 1), Vector2(sp.x, ty), tag, UiKit.mono(400), 10, Color(tcol.r, tcol.g, tcol.b, ta))
-	_symbols.draw_rects(self)
+
+
+## Each vehicle's symbol (when it wasn't batched), its focus ticks and whose
+## hand it's in.
+func _mark_vehicles(vehicles: Array, a: float, subtle: bool) -> void:
+	var w := hud.world
 	for row: Array in vehicles:
 		var v: Vehicle = row[0]
 		var vp: Vector2 = row[1]
@@ -1341,10 +1458,10 @@ func _map_text(key: Vector2i, anchor: Vector2, text: String, face: Font, pixels:
 
 
 func _finish_map_labels() -> void:
-	for sid in _marker_offsets.keys():
+	for sid: Variant in _marker_offsets.keys():
 		if not _groups.has(sid):
 			_marker_offsets.erase(sid)
-	for key in _map_labels.keys():
+	for key: Variant in _map_labels.keys():
 		var label: MapLabel = _map_labels[key]
 		label.visible = label.epoch == _label_epoch
 		if not _groups.has(key.x):
@@ -1378,7 +1495,7 @@ func _command_links(cam: Camera3D, a: float) -> void:
 	for st in hud.world.owned_structures:
 		if st.skind == "depot" and st.team >= 0:
 			hq[st.team] = st.position
-	for sid in hud.orders:
+	for sid: Variant in hud.orders:
 		var o: Array = hud.orders[sid]
 		if int(o[5]) < 0 or not hq.has(int(o[4])):
 			continue
@@ -1456,7 +1573,7 @@ func _place_rect(r: Rect2) -> void:
 	for cx in range(floori(r.position.x / PGRID), floori(r.end.x / PGRID) + 1):
 		for cy in range(floori(r.position.y / PGRID), floori(r.end.y / PGRID) + 1):
 			var k := Vector2i(cx, cy)
-			var a = _pgrid.get(k)
+			var a: Variant = _pgrid.get(k)
 			if a == null:
 				_pgrid[k] = [r]
 			else:
@@ -1466,10 +1583,10 @@ func _place_rect(r: Rect2) -> void:
 func _overlaps(r: Rect2) -> bool:
 	for cx in range(floori(r.position.x / PGRID), floori(r.end.x / PGRID) + 1):
 		for cy in range(floori(r.position.y / PGRID), floori(r.end.y / PGRID) + 1):
-			var a = _pgrid.get(Vector2i(cx, cy))
+			var a: Variant = _pgrid.get(Vector2i(cx, cy))
 			if a == null:
 				continue
-			for o in a:
+			for o: Variant in a:
 				if (o as Rect2).intersects(r):
 					return true
 	return false
@@ -1521,7 +1638,7 @@ func _plan_graphics(pl: Array, team: int, a: float, _sel: bool) -> void:
 			_tag(sp + Vector2(0, 16), "SBF", fire, a)
 	# assault route: out to the flank, then in
 	var cpts := []
-	for sid in hud.orders:
+	for sid: Variant in hud.orders:
 		var o2: Array = hud.orders[sid]
 		if o2.size() > 6 and o2[6] != null and (o2[6][1] as Vector3).distance_to(obj) < 0.5:
 			var gr: Dictionary = _groups.get(sid, {})
@@ -1530,7 +1647,7 @@ func _plan_graphics(pl: Array, team: int, a: float, _sel: bool) -> void:
 	if phase in ["plan", "move", "fix"]:
 		var start: Vector3 = sbf
 		var bd := -1.0
-		for c in cpts:
+		for c: Variant in cpts:
 			var dd: float = Defs.flat(c - sbf).length()
 			if dd > bd:
 				bd = dd
@@ -1568,11 +1685,11 @@ func _intel(cam: Camera3D, vs: Vector2, lt: int) -> void:
 	var teams: Array = [lt] if lt >= 0 else []
 	if lt < 0 and w.view_team >= 0:
 		teams = [w.view_team]
-	for t in teams:
+	for t: Variant in teams:
 		if t >= w.team_info.size():
 			continue
 		var il: Array = (w.team_info[t] as Dictionary).get("intel", [])
-		for it in il:
+		for it: Variant in il:
 			var age := float(it[2])
 			if age < 3.0:
 				continue  # in sight: drawn as a unit
@@ -1597,11 +1714,11 @@ func _intel(cam: Camera3D, vs: Vector2, lt: int) -> void:
 ## wedge on the ground from where he kneels, so you can see the squad's
 ## all-round cover (and the gap if a man goes down).
 func _sectors(cam: Camera3D, a: float) -> void:
-	for sid in _sel_sids:
+	for sid: Variant in _sel_sids:
 		var g: Dictionary = _groups.get(sid, {})
 		if g.is_empty():
 			continue
-		for s in g["mem"]:
+		for s: Variant in g["mem"]:
 			if s.life != Soldier.Life.ALIVE or not s.visible or s._view_speed > 0.4:
 				continue
 			var p: Vector3 = s.position + Vector3(0, 0.08, 0)
@@ -1627,20 +1744,20 @@ func _sectors(cam: Camera3D, a: float) -> void:
 ## How far the selected units can reach.
 func _ranges(_cam: Camera3D) -> void:
 	var w := hud.world
-	for sid in _sel_sids:
+	for sid: Variant in _sel_sids:
 		var g: Dictionary = _groups.get(sid, {})
 		if g.is_empty() or int(g["n"]) == 0:
 			continue
 		var r := 0.0
-		for s in g["mem"]:
+		for s: Variant in g["mem"]:
 			if s.life == Soldier.Life.ALIVE:
 				var wpn: Dictionary = s.cur_weapon()
 				if not wpn.is_empty():
 					r = maxf(r, float(wpn.get("range", 0.0)))
 		if r > 0.0:
 			_dashed_ring(g["c"], r, Color(1.0, 0.85, 0.5), 0.55)
-	for id in w.input.sel_vehicles:
-		var v = w.entity(id)
+	for id: Variant in w.input.sel_vehicles:
+		var v := w.entity(id)
 		if v and not v.gone:
 			var vr := 95.0 if v.vdef.get("cannon", false) else 80.0
 			_dashed_ring(v.position, vr, Color(1.0, 0.85, 0.5), 0.55)
@@ -1651,20 +1768,20 @@ func _ranges(_cam: Camera3D) -> void:
 ## weapon ranges layer adds every selected vehicle's.
 func _sight_rings() -> void:
 	var w := hud.world
-	var inp = w.input
+	var inp := w.input
 	if inp.place_kind == "watchtower" and inp.ghost:
 		var gp: Vector3 = inp.ghost.position
 		gp.y = 0.0
 		_dashed_ring(gp, Vision.TOWER, RECON_COL, 0.6)
 		_dashed_ring(gp, Vision.TOWER_MANNED, RECON_COL, 0.3)
 	if inp.sel_structure != 0:
-		var st = w.entity(inp.sel_structure)
+		var st := w.entity(inp.sel_structure)
 		if st is Structure and not st.gone and st.built and st.team >= 0 and (st.skind == "watchtower" or hud.map_layer("ranges")):
 			var r := Vision.structure_sight(st)
 			if r > 0.0:
 				_dashed_ring(st.position, r, RECON_COL, 0.6)
-	for id in inp.sel_vehicles:
-		var v = w.entity(id)
+	for id: Variant in inp.sel_vehicles:
+		var v := w.entity(id)
 		if v is Vehicle and not v.gone and (v.base() == "uav" or (v.vdef.has("sight") and (hud.map_layer("ranges") or float(v.vdef.sight) >= 75.0))):
 			_dashed_ring(v.position, float(v.vdef.get("sight", Vision.VEHICLE)), RECON_COL, 0.55)
 

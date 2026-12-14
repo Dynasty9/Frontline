@@ -474,10 +474,10 @@ func _build_inspection_ui() -> void:
 	bone_picker.item_selected.connect(func(index: int): inspector.selected_bone = index - 1)
 	column.add_child(bone_picker)
 	model_stats = _label(column, "", 15)
-	_label(column, "Character mesh only / base LOD
+	_label(column, """Character mesh only / base LOD
 Cyan: left / Pink: right
 Gold: selected bone
-Weapon and stage excluded from counts", 12)
+Weapon and stage excluded from counts""", 12)
 
 func _refresh_inspector() -> void:
 	if inspector == null or bone_picker == null: return

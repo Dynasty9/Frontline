@@ -148,6 +148,13 @@ def release_files(build_dir: str) -> list[Path]:
                   for p in Path(build_dir).glob(pattern))
 
 
+def patch_files(build_dir: str) -> list[Path]:
+    """The same release cut into pieces, which the game's updater patches itself
+    from (tools/patch_pack.mjs): a manifest and a pack for each platform."""
+    return sorted(p for pattern in ("Frontline-*.manifest.json", "Frontline-*.pack")
+                  for p in Path(build_dir).glob(pattern))
+
+
 def draft(version: str, baked: str, build_dir: str) -> None:
     tag = f"v{version}"
     if any(not r["draft"] for r in releases_tagged(tag)):
@@ -156,6 +163,7 @@ def draft(version: str, baked: str, build_dir: str) -> None:
     files = [str(p) for p in release_files(build_dir)]
     if not any(f.endswith(".zip") for f in files):
         fail(f"no Frontline-*.zip in {build_dir}")
+    files += [str(p) for p in patch_files(build_dir)]
     # the screenshots from the baked commit, so the draft shows them; publishing
     # rewrites the notes to take them from the tag
     gh("release", "create", tag, *files, "--draft", "--target", baked,
@@ -284,7 +292,8 @@ def check_downloads(version: str, rel: dict) -> list[str]:
     if web.get("version") != version:
         problems.append(f"release.json is for {web.get('version')}, not {version}")
     assets = {a["name"]: a for a in rel.get("assets", [])}
-    for want in [*web.get("assets", {}).values(), *web.get("installers", {}).values()]:
+    patches = [part for p in web.get("patches", {}).values() for part in (p["manifest"], p["pack"])]
+    for want in [*web.get("assets", {}).values(), *web.get("installers", {}).values(), *patches]:
         got = assets.get(want["name"])
         if not got:
             problems.append(f"the draft has no {want['name']}")

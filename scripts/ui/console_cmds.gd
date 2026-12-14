@@ -92,7 +92,7 @@ func _init(c: Console) -> void:
 
 func names() -> Array:
 	var out := []
-	for c in LIST:
+	for c: Variant in LIST:
 		out.append(c[0])
 	return out
 
@@ -100,7 +100,7 @@ func names() -> Array:
 ## The command's row in LIST ([] if there's none by that name).
 func find(name: String) -> Array:
 	var n := String(ALIASES.get(name, name))
-	for c in LIST:
+	for c: Variant in LIST:
 		if c[0] == n:
 			return c
 	return []
@@ -171,7 +171,7 @@ func c_help(a: PackedStringArray) -> void:
 		con.out("  " + String(c[2]))
 		return
 	con.head("Commands (Tab completes; help COMMAND for one):")
-	for c in LIST:
+	for c: Variant in LIST:
 		con.out("  %s %s" % [(String(c[0]) + " " + String(c[1])).rpad(34), c[2]])
 	con.dim("Lag? Start with why. Then bench measures each graphics setting, graph shows every frame, hitches lists the stutters.")
 
@@ -226,66 +226,10 @@ func c_why(_a: PackedStringArray) -> void:
 	var rest := maxf(0.0, ms - cpu)
 	con.head("The last %.0f seconds: %.0f FPS on average (%.1f ms a frame), 1%% low %.0f FPS, the worst frame %.0f ms." % [ms * float(r.frames) / 1000.0, fps, ms, r.low1, r.worst])
 	con.out("  Each frame: game logic %.1f ms, view scripts %.1f ms, the renderer %.1f ms, the rest %.1f ms (engine, waiting on the GPU or the screen). GPU %s." % [sim, view, rcpu, rest, ("%.1f ms" % gpu) if p.measuring else "not measured"])
-	var refresh := DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else -1.0
-	var vsync := bool(Settings.get_v("vsync"))
-	var capped := false
-	if Engine.max_fps > 0 and fps >= Engine.max_fps * 0.93:
-		capped = true
-		con.good("- Held at %d FPS by the frame rate limit in Settings (set fps_cap 0 lifts it)." % Engine.max_fps)
-	elif vsync and refresh > 0.0 and absf(fps - refresh) < refresh * 0.06:
-		capped = true
-		con.good("- Held at your screen's %.0f Hz by vsync: the most it can show. Any lag you feel is stutters or the network (below)." % refresh)
-	elif vsync and refresh > 0.0 and absf(fps - refresh * 0.5) < refresh * 0.04:
-		con.warn("- Vsync halves the frame rate when a frame misses the screen's refresh (%.0f Hz down to %.0f): set vsync off and it would run at whatever the frames take." % [refresh, fps])
-	# what holds it back
-	if not capped:
-		if p.measuring and gpu > cpu and gpu > ms * 0.7:
-			var vs := _win_px()
-			var sc := float(Settings.get_v("scale"))
-			con.bad("- The graphics card is the limit: %.1f ms to draw each frame. Lower graphics settings help; bench measures which saves the most." % gpu)
-			con.out("  It draws %d x %d pixels (the window at %d%% render scale)%s." % [vs.x * sc, vs.y * sc, roundi(sc * 100.0), "; set scale 0.77 renders fewer and scales up" if sc > 0.8 else ""])
-		else:
-			var parts := [["game logic", sim], ["view scripts", view], ["the renderer (CPU)", rcpu], ["the rest", rest]]
-			parts.sort_custom(func(x, y) -> bool: return float(x[1]) > float(y[1]))
-			var top: String = parts[0][0]
-			con.bad("- The processor is the limit, and the biggest share of it is %s: %.1f ms of each %.1f ms frame." % [top, parts[0][1], ms])
-			match top:
-				"game logic":
-					con.out("  " + _sim_line(w, r))
-				"view scripts":
-					con.out("  Most of it: %s." % _top_text(p.view_avg, 4))
-				"the renderer (CPU)":
-					con.out("  %d draw calls, %d of them for shadows. Shadows, grass and effects multiply them (render has the detail)." % [_draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE) + _draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW) + _draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS), _draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW)])
-				_:
-					con.out("  Time outside the game's own measures: the engine's physics and animation, the driver, or waiting for the GPU. bench shows whether the graphics settings move it.")
-	# the battle's simulation, which has to keep up with the clock
-	if w and w.srv:
-		var share: float = w.tick_ms * w.sim_hz() / 1000.0
-		if share > 0.9:
-			con.bad("- The battle's simulation can't keep up: %.1f ms a tick, %d ticks a second, %.0f%% of real time. The game slows and stutters to catch up." % [w.tick_ms, roundi(w.sim_hz()), share * 100.0])
-		elif share > 0.4:
-			con.warn("- The battle's simulation takes %.0f%% of real time (%.1f ms a tick): %s." % [share * 100.0, w.tick_ms, _top_text(_no_total(w.prof), 3)])
-		if float(r.ticks) > 1.5:
-			con.warn("- %.1f simulation ticks a frame: each frame catches up on more than one tick, which makes frames uneven." % r.ticks)
-	# stutters
-	var recent := []
-	var now := Time.get_ticks_msec()
-	for h in p.hitches:
-		if now - int(h.at) < 60000:
-			recent.append(h)
-	if not recent.is_empty():
-		var worst := 0.0
-		var kinds := {}
-		for h in recent:
-			worst = maxf(worst, float(h.ms))
-			var k := _hitch_kind(h)
-			kinds[k] = int(kinds.get(k, 0)) + 1
-		var ks := kinds.keys()
-		ks.sort_custom(func(x, y) -> bool: return int(kinds[x]) > int(kinds[y]))
-		var txt := []
-		for k in ks:
-			txt.append("%d %s" % [kinds[k], k])
-		con.warn("- %d stutter%s in the last minute (the worst %.0f ms): %s. hitches lists each one." % [recent.size(), "" if recent.size() == 1 else "s", worst, ", ".join(txt)])
+	if not _why_capped(fps):
+		_why_limit(p, w, r)
+	_why_sim(w, r)
+	_why_stutters(p)
 	if p.err_rate >= 1.0:
 		con.bad("- The engine is logging %.0f errors and warnings a second, and each one is slow to write. errors lists them." % p.err_rate)
 	if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
@@ -298,6 +242,90 @@ func c_why(_a: PackedStringArray) -> void:
 	con.dim("bench measures each graphics setting (about a minute), graph shows every frame, top the costliest parts, report writes it all to a file.")
 
 
+## Whether the frame rate is held by a cap (the limit in Settings, or vsync),
+## saying which; or vsync halving it.
+func _why_capped(fps: float) -> bool:
+	var refresh := DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else -1.0
+	var vsync := bool(Settings.get_v("vsync"))
+	var capped := false
+	if Engine.max_fps > 0 and fps >= Engine.max_fps * 0.93:
+		capped = true
+		con.good("- Held at %d FPS by the frame rate limit in Settings (set fps_cap 0 lifts it)." % Engine.max_fps)
+	elif vsync and refresh > 0.0 and absf(fps - refresh) < refresh * 0.06:
+		capped = true
+		con.good("- Held at your screen's %.0f Hz by vsync: the most it can show. Any lag you feel is stutters or the network (below)." % refresh)
+	elif vsync and refresh > 0.0 and absf(fps - refresh * 0.5) < refresh * 0.04:
+		con.warn("- Vsync halves the frame rate when a frame misses the screen's refresh (%.0f Hz down to %.0f): set vsync off and it would run at whatever the frames take." % [refresh, fps])
+	return capped
+
+
+## What holds the frame rate back: the graphics card, or the processor and
+## which part of the frame takes most of it.
+func _why_limit(p: PerfProbe, w: Node3D, r: Dictionary) -> void:
+	var ms: float = r.ms
+	var sim: float = r.sim
+	var view: float = r.view
+	var rcpu: float = r.rcpu
+	var gpu: float = r.gpu
+	var cpu := sim + view + rcpu
+	var rest := maxf(0.0, ms - cpu)
+	if p.measuring and gpu > cpu and gpu > ms * 0.7:
+		var vs := _win_px()
+		var sc := float(Settings.get_v("scale"))
+		con.bad("- The graphics card is the limit: %.1f ms to draw each frame. Lower graphics settings help; bench measures which saves the most." % gpu)
+		con.out("  It draws %d x %d pixels (the window at %d%% render scale)%s." % [vs.x * sc, vs.y * sc, roundi(sc * 100.0), "; set scale 0.77 renders fewer and scales up" if sc > 0.8 else ""])
+	else:
+		var parts := [["game logic", sim], ["view scripts", view], ["the renderer (CPU)", rcpu], ["the rest", rest]]
+		parts.sort_custom(func(x: Variant, y: Variant) -> bool: return float(x[1]) > float(y[1]))
+		var top: String = parts[0][0]
+		con.bad("- The processor is the limit, and the biggest share of it is %s: %.1f ms of each %.1f ms frame." % [top, parts[0][1], ms])
+		match top:
+			"game logic":
+				con.out("  " + _sim_line(w, r))
+			"view scripts":
+				con.out("  Most of it: %s." % _top_text(p.view_avg, 4))
+			"the renderer (CPU)":
+				con.out("  %d draw calls, %d of them for shadows. Shadows, grass and effects multiply them (render has the detail)." % [_draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE) + _draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW) + _draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS), _draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW)])
+			_:
+				con.out("  Time outside the game's own measures: the engine's physics and animation, the driver, or waiting for the GPU. bench shows whether the graphics settings move it.")
+
+
+## The battle's simulation, which has to keep up with the clock.
+func _why_sim(w: Node3D, r: Dictionary) -> void:
+	if w == null or not w.srv:
+		return
+	var share: float = w.tick_ms * w.sim_hz() / 1000.0
+	if share > 0.9:
+		con.bad("- The battle's simulation can't keep up: %.1f ms a tick, %d ticks a second, %.0f%% of real time. The game slows and stutters to catch up." % [w.tick_ms, roundi(w.sim_hz()), share * 100.0])
+	elif share > 0.4:
+		con.warn("- The battle's simulation takes %.0f%% of real time (%.1f ms a tick): %s." % [share * 100.0, w.tick_ms, _top_text(_no_total(w.prof), 3)])
+	if float(r.ticks) > 1.5:
+		con.warn("- %.1f simulation ticks a frame: each frame catches up on more than one tick, which makes frames uneven." % r.ticks)
+
+
+## The stutters of the last minute, counted by kind.
+func _why_stutters(p: PerfProbe) -> void:
+	var recent := []
+	var now := Time.get_ticks_msec()
+	for h: Variant in p.hitches:
+		if now - int(h.at) < 60000:
+			recent.append(h)
+	if recent.is_empty():
+		return
+	var worst := 0.0
+	var kinds := {}
+	for h: Variant in recent:
+		worst = maxf(worst, float(h.ms))
+		var k := _hitch_kind(h)
+		kinds[k] = int(kinds.get(k, 0)) + 1
+	var ks := kinds.keys()
+	ks.sort_custom(func(x: Variant, y: Variant) -> bool: return int(kinds[x]) > int(kinds[y]))
+	var txt := []
+	for k: Variant in ks:
+		txt.append("%d %s" % [kinds[k], k])
+	con.warn("- %d stutter%s in the last minute (the worst %.0f ms): %s. hitches lists each one." % [recent.size(), "" if recent.size() == 1 else "s", worst, ", ".join(txt)])
+
+
 func _sim_line(w: Node3D, r: Dictionary) -> String:
 	if w == null:
 		return "No battle running."
@@ -308,7 +336,7 @@ func _sim_line(w: Node3D, r: Dictionary) -> String:
 
 func _units(w: Node3D) -> String:
 	var alive := 0
-	for s in w.soldiers:
+	for s: Variant in w.soldiers:
 		if s.life == s.Life.ALIVE:
 			alive += 1
 	return "(%d soldiers alive, %d vehicles, %d projectiles in flight.)" % [alive, w.vehicles.size(), w.projectiles.size()]
@@ -323,9 +351,9 @@ static func _no_total(d: Dictionary) -> Dictionary:
 ## "fx 3.1 ms, soldiers 2.0 ms" from {name: ms}, the biggest first.
 static func _top_text(d: Dictionary, n: int) -> String:
 	var ks := d.keys()
-	ks.sort_custom(func(x, y) -> bool: return float(d[x]) > float(d[y]))
+	ks.sort_custom(func(x: Variant, y: Variant) -> bool: return float(d[x]) > float(d[y]))
 	var out := []
-	for k in ks.slice(0, n):
+	for k: Variant in ks.slice(0, n):
 		out.append("%s %.1f ms" % [k, d[k]])
 	return ", ".join(out) if not out.is_empty() else "nothing measured"
 
@@ -370,8 +398,8 @@ func c_top(_a: PackedStringArray) -> void:
 
 func _table(d: Dictionary, peaks: Dictionary, scale: float) -> void:
 	var ks := d.keys()
-	ks.sort_custom(func(x, y) -> bool: return float(d[x]) > float(d[y]))
-	for k in ks:
+	ks.sort_custom(func(x: Variant, y: Variant) -> bool: return float(d[x]) > float(d[y]))
+	for k: Variant in ks:
 		var v: float = float(d[k]) * scale
 		var bar := "#".repeat(clampi(roundi(v * 4.0), 0, 30))
 		var line := "  %s %6.2f  %s" % [String(k).rpad(24), v, ("worst %6.2f  " % PerfProbe.peak(peaks, String(k))) if not peaks.is_empty() else ""] + bar
@@ -403,13 +431,13 @@ func c_hitches(a: PackedStringArray) -> void:
 		con.good("No stutters in a battle yet (frames %s)." % rule)
 		return
 	con.head("The latest stutters (%d in all; frames %s):" % [p.hitch_total, rule])
-	for h in p.hitches.slice(maxi(0, p.hitches.size() - 15)):
+	for h: Variant in p.hitches.slice(maxi(0, p.hitches.size() - 15)):
 		con.warn("  %s  %4.0f ms (usually %.0f): %s" % [_clock(float(h.t)), h.ms, h.median, h.cause])
 		var views := []
-		for v in h.views:
+		for v: Variant in h.views:
 			views.append("%s %.1f" % [v[0], v[1]])
 		var sims := []
-		for s in h.sims:
+		for s: Variant in h.sims:
 			sims.append("%s %.1f" % [s[0], s[1]])
 		con.dim("         logic %.1f%s  scripts %.1f%s  renderer %.1f  GPU %.1f  ticks %d" % [h.sim, (" (" + ", ".join(sims) + ")") if not sims.is_empty() else "",
 			h.view, (" (" + ", ".join(views) + ")") if not views.is_empty() else "", h.rcpu, h.gpu, h.ticks])
@@ -429,7 +457,7 @@ func c_render(_a: PackedStringArray) -> void:
 	var rid := con.get_viewport().get_viewport_rid()
 	con.head("What the last frame drew        objects   triangles   draw calls")
 	var tot := [0, 0, 0]
-	for row in [["the scene", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadows", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW],
+	for row: Variant in [["the scene", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadows", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW],
 			["the interface", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS]]:
 		var o := RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME)
 		var pr := RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
@@ -466,9 +494,9 @@ func c_errors(_a: PackedStringArray) -> void:
 	if kinds.is_empty():
 		con.good("No engine errors or warnings logged since the game started.")
 		return
-	kinds.sort_custom(func(x, y) -> bool: return int(x.count) > int(y.count))
+	kinds.sort_custom(func(x: Variant, y: Variant) -> bool: return int(x.count) > int(y.count))
 	con.head("Logged since the game started: %d errors, %d warnings (%.1f a second lately). The most frequent:" % [e.errors, e.warnings, con.probe.err_rate])
-	for k in kinds.slice(0, 12):
+	for k: Variant in kinds.slice(0, 12):
 		var line := "  %6dx  %s%s  (%s)" % [k.count, "warning: " if k.warning else "", String(k.text).left(110), k.where]
 		if k.warning:
 			con.warn(line)
@@ -576,7 +604,7 @@ func c_pause(_a: PackedStringArray) -> void:
 
 
 ## The battle, if the console's cheats may touch it: any but a replay (the host
-## checks again: GodMode.allowed). Says why not, and null, if not.
+## checks again: GodOrders.allowed). Says why not, and null, if not.
 func _solo_battle() -> Node3D:
 	var w := con.probe.world()
 	if w == null or w.get("god_peers") == null:
@@ -747,7 +775,7 @@ func c_draw(a: PackedStringArray) -> void:
 func _values_of(key: String) -> Array:
 	if Settings.LABELS.has(key):
 		var out := []
-		for l in Settings.LABELS[key]:
+		for l: Variant in Settings.LABELS[key]:
 			out.append(String(l).to_lower().replace(" ", "_"))
 		return out
 	if Settings.v.get(key) is bool:
@@ -822,7 +850,7 @@ func c_settings(a: PackedStringArray) -> void:
 	var keys := Settings.v.keys()
 	keys.sort()
 	con.head("Settings (preset %s)%s:" % [Settings.preset, (" matching \"%s\"" % f) if f != "" else ""])
-	for k in keys:
+	for k: Variant in keys:
 		if f != "" and not f in String(k):
 			continue
 		var opts := _values_of(k)
@@ -864,7 +892,7 @@ func c_bench(a: PackedStringArray) -> void:
 		return
 	var quick := arg == "quick"
 	var tries := []
-	for b in BENCH:
+	for b: Variant in BENCH:
 		var cur: Variant = Settings.v.get(b[0])
 		if b[0] == "scale":
 			if float(cur) > 0.55:
@@ -975,7 +1003,7 @@ func _bench_undo() -> void:
 static func _base_at(bases: Array, t: float) -> Vector2:
 	var before: Dictionary = bases[0]
 	var after: Dictionary = bases[bases.size() - 1]
-	for b in bases:
+	for b: Variant in bases:
 		if float(b.at) <= t:
 			before = b
 		else:
@@ -989,22 +1017,22 @@ static func _base_at(bases: Array, t: float) -> Vector2:
 func _bench_done() -> void:
 	var bases := []
 	var tried := []
-	for r in _bench.results:
+	for r: Variant in _bench.results:
 		if r.key == "":
 			bases.append(r)
 		else:
 			tried.append(r)
-	for r in tried:
+	for r: Variant in tried:
 		var b := _base_at(bases, float(r.at))
 		r.save = b.x - float(r.ms)
 		r.gsave = b.y - float(r.gpu)
 		r.base = b.x
-	tried.sort_custom(func(x, y) -> bool: return float(x.save) > float(y.save))
+	tried.sort_custom(func(x: Variant, y: Variant) -> bool: return float(x.save) > float(y.save))
 	var lo := INF
 	var hi := 0.0
 	var sum := 0.0
 	var gsum := 0.0
-	for b in bases:
+	for b: Variant in bases:
 		lo = minf(lo, b.ms)
 		hi = maxf(hi, b.ms)
 		sum += b.ms
@@ -1015,7 +1043,7 @@ func _bench_done() -> void:
 	con.head("What each saves, the most first (your settings: %.1f ms a frame, %.0f FPS, GPU %.1f ms):" % [base, 1000.0 / maxf(0.01, base), gsum / bases.size()])
 	var worth := []
 	var insights := []
-	for r in tried:
+	for r: Variant in tried:
 		var save: float = r.save
 		var pct := save / maxf(0.01, float(r.base)) * 100.0
 		var line := "  %s %s   GPU %+.1f ms" % [String(r.label).rpad(28), ("saves %5.1f ms a frame (%3.0f%%)" % [save, pct]) if save > 0.05 else "no saving".rpad(29), -float(r.gsave)]
@@ -1034,7 +1062,7 @@ func _bench_done() -> void:
 			worth.append(r.label)
 	if hi - lo > base * 0.15:
 		con.warn("Your settings measured between %.1f and %.1f ms over the run: the battle changed as it went, so differences under a millisecond or two are noise. bench again with the camera still for a firmer answer." % [lo, hi])
-	for r in insights:
+	for r: Variant in insights:
 		if r.key == "(pause)":
 			con.out("Pausing saved %.1f ms: that much of each frame is the battle itself, its logic and everything moving in it (why and top say what)." % r.save)
 		else:
@@ -1047,7 +1075,7 @@ func _bench_done() -> void:
 
 func _bench_end(msg: String) -> void:
 	_bench_undo()
-	for k in _bench.orig:
+	for k: Variant in _bench.orig:
 		Settings.v[k] = _bench.orig[k]
 	Settings.no_save = bool(_bench.no_save)
 	Settings.apply_global()
@@ -1068,7 +1096,7 @@ func c_report(_a: PackedStringArray) -> void:
 	if not _bench_last.is_empty():
 		text.append("== the last bench ==")
 		text.append("Your settings: %.1f ms a frame, GPU %.1f ms" % [_bench_last[0], _bench_last[1]])
-		for r in _bench_last[2]:
+		for r: Variant in _bench_last[2]:
 			text.append("  %s saves %.1f ms a frame, GPU %.1f ms" % [String(r.label).rpad(28), r.save, r.gsave])
 	var all := "\n".join(text)
 	var f := FileAccess.open(REPORT_PATH, FileAccess.WRITE)
