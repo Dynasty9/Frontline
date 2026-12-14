@@ -52,24 +52,24 @@ func test_navigation_connects_clusters_shares_corridors_and_keeps_routes() -> vo
 	unit.eid = 1
 	unit.position = from
 	var short_goal := from + Vector3(2, 0, 0)
-	nav.request_path(unit, short_goal, false, -1, 0.0, func(p): delivered.append(p))
+	nav.request_path(unit, short_goal, false, -1, 0.0, func(p: PackedVector3Array) -> void: delivered.append(p))
 	check(delivered.size() == 1 and delivered[0] == PackedVector3Array([short_goal]), "A short clear move must not wait behind graph searches")
 	delivered.clear()
 	var fire_cell := nav.cell_of(from + Vector3(1, 0, 0))
 	nav.heat[fire_cell.y * Nav.N + fire_cell.x] = 1
-	nav.request_path(unit, short_goal, false, -1, 0.0, func(_p): delivered.append("fire shortcut"))
+	nav.request_path(unit, short_goal, false, -1, 0.0, func(_p: PackedVector3Array) -> void: delivered.append("fire shortcut"))
 	check(delivered.is_empty(), "A short move must not bypass routing around fire")
 	nav.cancel_path(unit.eid)
 	nav.heat[fire_cell.y * Nav.N + fire_cell.x] = 0
-	nav.request_path(unit, to, false, -1, 0.0, func(_p): delivered.append("old"))
-	nav.request_path(unit, to, false, -1, 0.0, func(p): delivered.append(p))
+	nav.request_path(unit, to, false, -1, 0.0, func(_p: PackedVector3Array) -> void: delivered.append("old"))
+	nav.request_path(unit, to, false, -1, 0.0, func(p: PackedVector3Array) -> void: delivered.append(p))
 	nav.process_paths()
 	check(delivered.is_empty(), "Orders must wait for a rebuilding graph")
 	while nav.hnav_i.has_work():
 		nav.hnav_i.update(1)
 	nav.process_paths(100000)
 	check(delivered.size() == 1 and delivered[0] is PackedVector3Array and not delivered[0].is_empty(), "Only the latest order must run after the gate opens")
-	nav.request_path(unit, to, false, -1, 0.0, func(_p): delivered.append("cancelled"))
+	nav.request_path(unit, to, false, -1, 0.0, func(_p: PackedVector3Array) -> void: delivered.append("cancelled"))
 	nav.cancel_path(unit.eid)
 	nav.process_paths(100000)
 	check(delivered.size() == 1, "Cancelled orders must not call back")

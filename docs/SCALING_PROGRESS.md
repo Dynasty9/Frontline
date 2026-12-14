@@ -1153,3 +1153,51 @@ most of them change nothing and skip the call to the table.
 
 The fights do not change: the attack, breach, tank, tactics and stress
 fingerprints are identical to stage 6.
+
+## The side's map intel reads the squads' flat contact lists (14 December 2026)
+
+Twice a second the host sums up each side for the map (`Rules.team_summary`):
+among other things, every enemy the side knows of, at its freshest report. It
+went over every squad's `known`, about 6,000 dictionaries a side in the combat
+stress battle (47 squads knowing much the same 230 enemies), and checked each
+report's man before it looked at how old the report was. It now asks each
+squad for its freshest reports (`Squad.freshest_contacts`), which goes over the
+flat copy of `known` that `threat_points` already keeps (with the contacts'
+eids beside it), and checks only the one freshest report of each enemy. A
+man's reports all name the same man, so the same enemies come out, at the same
+places and ages, in the same order.
+
+| combat, 480 men, Godot 4.8, seed 3, 30 s measured | before | after |
+| --- | --- | --- |
+| `team_summary`, p50 | 8.9 ms | 3.9 ms |
+| `team_summary`, p90 | 19.3 ms | 5.2 ms |
+| `team_summary`, worst | 23.7 ms | 8.3 ms |
+
+The whole summary compared equal to the old one in all 115 summaries of a
+60 s stress battle (seeds 3 and 5), and two 240 s AI battles (seeds 3 and 7)
+recorded the same 120 fingerprints each. `tests/unit/side_intel.gd` checks the
+gathering against the old way over shared, stale, fallen, gone and tied
+reports.
+
+## The danger maps hand the route graphs only the clusters under threat (14 December 2026)
+
+Once a second each side's danger map (`Rules._danger_maps`) is rebuilt and
+handed to the three route graphs (infantry, vehicles, tracked), and each went
+over every cluster of the map (16,384 on a 2 km map) comparing the new map with
+the old: about 100,000 steps a second, almost all over open ground nobody
+threatens. `_threat` now lists each cluster it is the first to reach, and
+`HNav.set_danger` compares only those and the ones hot last time, in the same
+order; everywhere else both maps are nought. `_threat` also works its distances
+on a `Vector2` rather than through `Defs.flat`, in the same precision, so the
+map comes out bit for bit the same.
+
+| combat, 480 men, Godot 4.8, seed 3, 40 s measured | before | after |
+| --- | --- | --- |
+| danger maps, total | 178 ms | 110 ms |
+| danger maps, worst | 8.6 ms | 5.7 ms |
+
+A check run beside it found every changed cluster on the list in all 354
+updates of a 60 s stress battle, and two 240 s AI battles (seeds 3 and 7)
+recorded the same 120 fingerprints each. `tests/unit/danger_hot.gd` checks the
+map and the list against the old way. What is left is the graphs' real work:
+re-weighting the clusters whose danger did change.

@@ -10,6 +10,8 @@ const ABILITY_LABELS := {
 	"mortar_illum": "Mortar illum", "pit_illum": "Mortar illum",
 	"arty_he": "Artillery salvo",
 }
+## What the cover preview's ground readout leads with for a pending order mode.
+const ORDER_MODE_LABELS := {"assault": "Attack-move · ", "defend": "Defend · ", "rope": "Fast-rope · "}
 
 func _draw() -> void:
 	var w := hud.world
@@ -87,44 +89,22 @@ func _cover_preview(inp: Variant, cam: Camera3D, mp: Vector2) -> void:
 		var lvl: int = int(sl[1])
 		var info: Dictionary = sl[2] if sl.size() > 2 else {}
 		var col: Color = cols[clampi(lvl + 1, 0, 3)]
-		if info.has("trench"):
-			# on a trench's fire step: a firing position, facing the order's way
-			col = mat_cols[2]
-			var tip := cam.unproject_position(p + inp.preview_face * 0.8)
-			var tv := (tip - sp).limit_length(17.0)
-			draw_line(sp, sp + tv, Color(0, 0, 0, 0.6), 4.5, true)
-			draw_line(sp, sp + tv, col, 2.2, true)
-			var d := Defs.flat((sl[0] as Vector3) - gp).length()
-			if d < near_d:
-				near_d = d
-				near_info = info
-		elif not info.is_empty():
-			col = mat_cols[int(info.mat)]
-			# a tick towards the barrier: the way he'll face and fire over it
-			var tip := cam.unproject_position(p + (info.n as Vector3) * 0.8)
-			var tv := (tip - sp).limit_length(17.0)
-			draw_line(sp, sp + tv, Color(0, 0, 0, 0.6), 4.5, true)
-			draw_line(sp, sp + tv, col, 2.2, true)
+		if not info.is_empty():
+			# on a trench's fire step: a firing position, facing the order's way;
+			# behind a barrier: a tick towards it, the way he'll face and fire over it
+			var trench := info.has("trench")
+			col = mat_cols[2] if trench else mat_cols[int(info.mat)]
+			_facing_tick(cam, p, sp, inp.preview_face if trench else info.n as Vector3, col, true)
 			var d := Defs.flat((sl[0] as Vector3) - gp).length()
 			if d < near_d:
 				near_d = d
 				near_info = info
 		elif inp.rmb:
 			# open ground: a tick the way he'll face
-			var tip := cam.unproject_position(p + inp.preview_face * 0.8)
-			var tv := (tip - sp).limit_length(14.0)
-			draw_line(sp, sp + tv, Color(0, 0, 0, 0.5), 4.0, true)
-			draw_line(sp, sp + tv, col, 1.8, true)
+			_facing_tick(cam, p, sp, inp.preview_face, col, false)
 		_shield(sp, col, lvl)
 	if inp.hover == null or not inp.hover.is_hostile_to(w.local_team):
-		var lbl := ""
-		match inp.order_mode:
-			"assault":
-				lbl = "Attack-move · "
-			"defend":
-				lbl = "Defend · "
-			"rope":
-				lbl = "Fast-rope · "
+		var lbl: String = ORDER_MODE_LABELS.get(inp.order_mode, "")
 		var cs: String = w.terrain.describe(gp, gp + inp.preview_face * 40.0) if w.terrain else ""
 		if near_info.has("trench"):
 			cs = "Heavy cover  -  Trench fire step"
@@ -133,6 +113,14 @@ func _cover_preview(inp: Variant, cam: Camera3D, mp: Vector2) -> void:
 		var pos: Vector2 = (inp.rmb_start if inp.rmb else mp) + Vector2(18, 44)
 		var x := pos.x + UiKit.caps_at(self, pos, lbl, 11, UiKit.ACCENT)
 		UiKit.caps_at(self, Vector2(x, pos.y), cs, 11, UiKit.TEXT)
+
+
+## A short tick from a man's cover pip the way he'll face: bold where he has
+## cover to fire from, finer on open ground.
+func _facing_tick(cam: Camera3D, p: Vector3, sp: Vector2, dir: Vector3, col: Color, bold: bool) -> void:
+	var tv := (cam.unproject_position(p + dir * 0.8) - sp).limit_length(17.0 if bold else 14.0)
+	draw_line(sp, sp + tv, Color(0, 0, 0, 0.6 if bold else 0.5), 4.5 if bold else 4.0, true)
+	draw_line(sp, sp + tv, col, 2.2 if bold else 1.8, true)
 
 
 ## The facing being dragged out: a broad arrow laid flat on the ground from
