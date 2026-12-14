@@ -76,3 +76,42 @@ func test_every_scene_shader_keeps_to_compatibility_s_texture_units() -> void:
 	var ground := ShaderBudget.preprocess(CloudShadow.shader(Atmosphere.ground_source(), Atmosphere.GROUND_FLAGS, true), 2)
 	for k in ["material_surfaces", "meadow_grass", "forest_cover", "contact_shadow", "smoke_shadow", "probe_occ"]:
 		assert(ground.contains("sampler2D") and RegEx.create_from_string("\\b%s\\b" % k).search(ground) != null, "Forward+ lost %s" % k)
+
+
+func test_units_are_given_out_in_the_order_samplers_are_declared() -> void:
+	var src := """
+shader_type spatial;
+uniform sampler2D a;
+uniform sampler2D unused;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+uniform sampler2D desktop_only;
+#endif
+uniform sampler2D screen : hint_screen_texture;
+uniform sampler2D pair[2];
+global uniform sampler2D g;
+void fragment() {
+	ALBEDO = texture(a, UV).rgb + texture(pair[1], UV).rgb + texture(g, UV).rgb + texture(screen, UV).rgb;
+}
+"""
+	eq(",".join(ShaderBudget.unit_order(src)), "a,unused,pair,pair,g", "a unit each, unread ones too, in declaration order")
+	eq(ShaderBudget.decal_atlas_unit(), 4, "the decal atlas sits 12 units below a browser's 16")
+
+
+func test_ground_decals_land_on_a_unit_nothing_reads_in_the_browser() -> void:
+	# With a scorch mark, crater or burnt patch on it, Compatibility (Godot 4.8)
+	# binds its decal atlas to unit 4, in place of the shader's fifth texture:
+	# that must be ShaderBudget.DECAL_SLOT, or the ground loses its soil detail
+	# (and its bare earth) round every mark.
+	var unit := ShaderBudget.decal_atlas_unit()
+	for clouds: bool in [true, false]:
+		var on_decal_layer := {
+			"ground": CloudShadow.shader(Atmosphere.ground_source(), Atmosphere.GROUND_FLAGS, clouds),
+			"roads and paving": CloudShadow.shader(Atmosphere.road_source(), CloudShadow.PROBES, clouds),
+		}
+		for nm: String in on_decal_layer:
+			var order := ShaderBudget.unit_order(on_decal_layer[nm])
+			var at: String = order[unit] if order.size() > unit else ""
+			eq(at, ShaderBudget.DECAL_SLOT_NAME, "the %s shader's unit %d (clouds %s): %s" % [nm, unit, clouds, ",".join(order)])
+			check(not ShaderBudget.samplers(on_decal_layer[nm]).has(ShaderBudget.DECAL_SLOT_NAME), "the %s shader never reads the slot" % nm)
+			# and Forward+, where decals have their own bindings, goes without it
+			check(not ShaderBudget.preprocess(on_decal_layer[nm], 2).contains(ShaderBudget.DECAL_SLOT_NAME), "Forward+ keeps the %s shader as it was" % nm)
