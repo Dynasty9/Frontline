@@ -9,27 +9,27 @@ func test_loading_shows_its_progress_and_client_construction_follows() -> void:
 	world.build_stage.connect(func(text: String, frac: float): stages.append([text, frac]))
 	LocalServer.pid = 1
 	LocalServer.build_progress = {"text": "Laying out the town", "frac": 0.26}
-	world._load_tick()
+	world.client_load.tick()
 	var town: float = stages[-1][1]
 	LocalServer.build_progress = {"text": "Deploying forces", "frac": 0.7}
-	world._load_tick()
+	world.client_load.tick()
 	check(stages[-1][0] == "Deploying forces" and stages[-1][1] > town, "Local generation must advance the loading screen")
 	check(is_equal_approx(stages[-1][1], 0.4), "Local generation must reserve progress for client construction")
-	world._join_ground = true
-	world._load_stage("Moving in", 0.5)
+	world.client_load._join_ground = true
+	world.client_load._load_stage("Moving in", 0.5)
 	check(is_equal_approx(stages[-1][1], 0.56), "Local client construction must follow generation without moving backwards")
 	LocalServer.pid = -1
 	LocalServer.build_progress.clear()
-	world._load_stage("Moving in", 0.5)
+	world.client_load._load_stage("Moving in", 0.5)
 	check(is_equal_approx(stages[-1][1], 0.43), "Remote joins must retain their own progress range")
-	world._join_ground = false
+	world.client_load._join_ground = false
 	world.terrain = TerrainMap.new(world)
 	var batch := []
 	for id in range(1, 19):
 		batch.append([id, "soldier", {"utype": "rifleman", "team": 0, "owner": 2, "pos": Vector3.ZERO, "name": "Before"}])
 	world._rpc_spawn(batch)
 	world._rpc_join_end()
-	world._load_step = 3
+	world.client_load._load_step = 3
 	check(world.entities.is_empty() and world.client_loading(), "Receiving spawn batches must not build every object immediately")
 	world._rpc_props({1: {"name": "After", "owner": 3}})
 	world._rpc_despawn([18])

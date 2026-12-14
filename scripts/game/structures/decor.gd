@@ -304,7 +304,15 @@ func _lay_out(n: Node3D, items: Array, until := -1) -> void:
 
 ## Whether pieces are laid out in slices now (see _cur_slice).
 func _slices() -> bool:
-	return world != null and world.loaded and not world.srv and SlicedBuild.allowed()
+	var yes: bool = world != null and world.loaded and not world.srv and SlicedBuild.allowed()
+	if _debug and world != null and world.loaded and not _said_slices:
+		_said_slices = true
+		print("DECOR slices %s (server %s, sliced builds enabled %s, on the render thread %s, thread model %d, %s)" % [yes, world.srv, SlicedBuild.enabled,
+			RenderingServer.is_on_render_thread(), int(ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1)), Engine.get_version_info().string])
+	return yes
+
+
+var _said_slices := false
 
 
 func _exit_tree() -> void:

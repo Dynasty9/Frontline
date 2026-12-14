@@ -153,7 +153,7 @@ Each order is an object with `t`, the order, and its fields. `squads` and `vehic
 | `enter`, `board`, `dismount` | squads, target / vehicles | into a building or vehicle; out of a vehicle |
 | `throw` | squads, pos, kind (frag, smoke) | grenades |
 | `stance`, `roe`, `prio` | squads, vehicles, v | standing orders: posture, fire discipline, target priority |
-| `pop_smoke`, `sling`, `rope`, `unit` | see `World.execute_cmd` | smoke screens, helicopter lifts, one soldier's order |
+| `pop_smoke`, `sling`, `rope`, `unit` | see `UnitOrders` | smoke screens, helicopter lifts, one soldier's order |
 
 Buildings go up only within `build_radius` of one of your FOBs (a new FOB within `fob_expand_radius`), and are
 paid from the FOBs near them. Leave room round a site for the engineers to walk to it: a site boxed in by other

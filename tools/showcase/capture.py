@@ -9,6 +9,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+import machine_queue  # noqa: E402  (one render, one encode at a time on the whole machine)
 
 
 def main():
@@ -49,7 +51,8 @@ def main():
     if stage.get('engine_fixed_fps'):
         command[1:1] = ['--fixed-fps', str(stage['engine_fixed_fps'])]
     with (out / 'capture.log').open('w') as log:
-        subprocess.run(command, stdout=log, stderr=log, check=True, env=env, timeout=stage.get("timeout", 300))
+        machine_queue.run(command, 'render', f'showcase {args.stage}', stdout=log, stderr=log, check=True, env=env,
+                          timeout=stage.get("timeout", 300))
     log = (out / 'capture.log').read_text()
     if any(error in log for error in ['SCRIPT ERROR', 'SHADER ERROR', 'Shader compilation failed', 'TESTRUN failed']):
         raise SystemExit('Capture has script or shader errors; inspect capture.log.')
@@ -60,9 +63,9 @@ def main():
         width, height = struct.unpack('>II', first.read(24)[16:24])
     if f'{width}x{height}' != resolution:
         raise SystemExit(f'Expected {resolution} frames, captured {width}x{height}.')
-    subprocess.run([ffmpeg, '-y', '-loglevel', 'error', '-framerate', str(stage['fps']),
+    machine_queue.run([ffmpeg, '-y', '-loglevel', 'error', '-framerate', str(stage['fps']),
                     '-i', str(frames / '%04d.png'), '-c:v', 'libvpx-vp9', '-crf', str(stage.get('crf', 30)),
-                    '-b:v', str(stage.get('bitrate', '0')), '-pix_fmt', 'yuv420p', '-an', str(out / 'clip.webm')], check=True)
+                    '-b:v', str(stage.get('bitrate', '0')), '-pix_fmt', 'yuv420p', '-an', str(out / 'clip.webm')], 'encode', f'showcase {args.stage}', check=True)
     subprocess.run([ffmpeg, '-y', '-loglevel', 'error', '-ss', '3', '-i', str(out / 'clip.webm'),
                     '-frames:v', '1', '-q:v', '2', str(out / 'poster.jpg')], check=True)
     changes = subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True).splitlines()
