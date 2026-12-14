@@ -2,6 +2,11 @@
 title = "Torpedo boats, cruisers and battleships"
 summary = "Each side's navy now goes up to torpedo boats, guided-missile cruisers and battleships. Torpedoes run under the water and home on a ship's hull, cruisers shoot down aircraft and shells, and a battleship's nine-gun broadside flattens a beach. The AI builds and fights them too."
 kind = "new"
+
+[[videos]]
+file = "warships-and-torpedoes.webm"
+poster = "warships-and-torpedoes.jpg"
+caption = "Torpedo boats trade torpedoes off the beach while a battleship and a cruiser shell the shore."
 +++
 
 - **Torpedo Boat:** a fast attack craft with four torpedo tubes and a quick-firing gun. She fires a spread of two
