@@ -69,16 +69,19 @@ const MOISTURE := {VALLEY: 0.0, MARSH: -0.12, STEPPE: -0.4, FOREST: 0.08, DESERT
 const GRASS := {
 	VALLEY: [Color(0.14, 0.19, 0.07), Color(0.24, 0.32, 0.14), Color(0.38, 0.45, 0.23), Color(0.55, 0.49, 0.3)],
 	MARSH: [Color(0.13, 0.13, 0.06), Color(0.3, 0.27, 0.13), Color(0.5, 0.43, 0.24), Color(0.62, 0.5, 0.3)],
-	STEPPE: [Color(0.19, 0.19, 0.1), Color(0.38, 0.36, 0.2), Color(0.6, 0.56, 0.38), Color(0.68, 0.62, 0.45)],
+	STEPPE: [Color(0.19, 0.19, 0.1), Color(0.38, 0.36, 0.2), Color(0.5, 0.45, 0.28), Color(0.57, 0.5, 0.33)],
 	FOREST: [Color(0.11, 0.16, 0.06), Color(0.2, 0.27, 0.11), Color(0.32, 0.37, 0.19), Color(0.5, 0.45, 0.28)],
 	DESERT: [Color(0.24, 0.21, 0.12), Color(0.44, 0.39, 0.23), Color(0.62, 0.55, 0.36), Color(0.7, 0.62, 0.42)],
 }
 ## How much more of the meadow is cured to straw (0 none, 1 all of it).
-const STRAW := {VALLEY: 0.0, MARSH: 0.55, STEPPE: 0.6, FOREST: 0.1, DESERT: 1.0}
+const STRAW := {VALLEY: 0.0, MARSH: 0.55, STEPPE: 0.6, FOREST: 0.3, DESERT: 1.0}
 ## How much of the ground is sand rather than turf (the ground shader).
 const SAND := {DESERT: 1.0}
 ## How much grass grows at all, against the valley's: the desert's few dry tufts.
 const GRASS_AMOUNT := {DESERT: 0.06}
+## How thick the grass stands on its driest ground (0..1, the valley 0.55): the
+## steppe's and the fen's own grasses don't need the damp a pasture does.
+const GRASS_DRY := {MARSH: 0.75, STEPPE: 1.0}
 ## How tall the grass grows against the valley's pasture.
 const GRASS_TALL := {VALLEY: 1.0, MARSH: 1.15, STEPPE: 1.35, FOREST: 0.9, DESERT: 0.7}
 ## Of the pine forest's trees, the share planted as tall forest spruces (of the rest, a
@@ -87,7 +90,7 @@ const FOREST_PINES := 0.92
 ## Where no mud lies about the country (the biome map's wet patches dry out).
 const DRY := {STEPPE: true, DESERT: true}
 ## How many shrubs dot the open grass against the valley's.
-const SHRUBS := {MARSH: 0.35, STEPPE: 0.06, FOREST: 0.5, DESERT: 0.05}
+const SHRUBS := {MARSH: 0.5, STEPPE: 0.06, FOREST: 0.5, DESERT: 0.05}
 
 
 ## The country a battle with these settings is fought over: its "biome" setting,

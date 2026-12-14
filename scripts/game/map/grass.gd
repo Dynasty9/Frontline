@@ -97,6 +97,14 @@ func _ready() -> void:
 	reed_mat.set_shader_parameter("tip_col", Color(0.26, 0.31, 0.16))
 	reed_mat.set_shader_parameter("dry_col", Color(0.4, 0.33, 0.19))
 	reed_mat.set_shader_parameter("wind", 0.2)
+	if country == Biomes.MARSH:
+		# (a fen's common reed stands tawny most of the year, this summer's
+		# shoots a dull grey green among last year's bleached stems)
+		reed_mat.set_shader_parameter("base_col", Color(0.2, 0.17, 0.09))
+		reed_mat.set_shader_parameter("mid_col", Color(0.3, 0.29, 0.15))
+		reed_mat.set_shader_parameter("tip_col", Color(0.42, 0.39, 0.22))
+		reed_mat.set_shader_parameter("dry_col", Color(0.6, 0.49, 0.31))
+		reed_mat.set_shader_parameter("head_col", Color(0.2, 0.15, 0.1))
 	bush_mat = ShaderMaterial.new()
 	bush_mat.shader = CloudShadow.make(MapDims.shader(BUSH_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
 	bush_mat.set_shader_parameter("leaf_texture", preload("res://assets/foliage/broadleaf.png"))
@@ -514,6 +522,7 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 	var country := Biomes.of(w.settings)
 	j.damper = float(Biomes.MOISTURE.get(country, 0.0))
 	j.grow_tall = float(Biomes.GRASS_TALL.get(country, 1.0))
+	j.dry_thick = float(Biomes.GRASS_DRY.get(country, 0.55))
 	j.sparse = float(Biomes.GRASS_AMOUNT.get(country, 1.0))
 	j.shrubs = float(Biomes.SHRUBS.get(country, 1.0))
 	j.noise = FastNoiseLite.new()
@@ -1030,11 +1039,13 @@ const REEDY := 2
 static func bog_pool(detail: Image, p: Vector3) -> float:
 	if detail == null:
 		return -1.0
-	var n := Atmosphere._detail_of(detail, p.x / 23.0 + 0.31, p.z / 23.0 + 0.31) * 0.65 + Atmosphere._detail_of(detail, p.x / 6.7 + 0.77, p.z / 6.7 + 0.77) * 0.35
-	return n - BOG_POOL
+	var pool := Atmosphere._detail_of(detail, p.x / 57.0 + 0.31, p.z / 57.0 + 0.31) * 0.7 + Atmosphere._detail_of(detail, p.x / 13.0 + 0.77, p.z / 13.0 + 0.77) * 0.3 - BOG_POOL
+	var lead := BOG_LEAD - absf(Atmosphere._detail_of(detail, p.x / 130.0 + 0.63, p.z / 130.0 + 0.63) * 0.8 + Atmosphere._detail_of(detail, p.x / 21.0 + 0.17, p.z / 21.0 + 0.17) * 0.2 - 0.5)
+	return maxf(pool, lead)
 
 
-const BOG_POOL := 0.56  # (the ground shader's too)
+const BOG_POOL := 0.585  # (the ground shader's too)
+const BOG_LEAD := 0.014  # (half the width of the leads winding through it, in the noise's own measure)
 
 
 static func reedy_in(blocked: PackedByteArray, p: Vector3) -> bool:
@@ -1147,6 +1158,7 @@ class ChunkJob:
 	var ponds := PackedVector3Array()  # the ponds: x, radius, z
 	var damper := 0.0  # how much wetter (or drier, below 0) the country is than the valley (Biomes.MOISTURE)
 	var grow_tall := 1.0  # how tall its grass grows against the valley's (Biomes.GRASS_TALL)
+	var dry_thick := 0.55  # how thick its grass stands on the driest ground (Biomes.GRASS_DRY)
 	var sparse := 1.0  # how much of it grows at all (Biomes.GRASS_AMOUNT)
 	var shrubs := 1.0  # how many shrubs dot it (Biomes.SHRUBS)
 	# what it worked out
@@ -1246,6 +1258,8 @@ class ChunkJob:
 		var count := int(CHUNK * CHUNK * density)
 		var grown := town.grow(12.0)
 		var bushes: Array[Vector3] = []
+		# (in country with few shrubs they grow in thickets, not dotted evenly about)
+		var scrub_from := lerpf(0.3, 0.08, minf(shrubs, 1.0))
 		var stones: Array[Vector3] = []
 		# The ground's moisture on an 8 m lattice over the chunk, read between its
 		# corners for each clump (one lookup per clump would cost a frame).
@@ -1275,7 +1289,7 @@ class ChunkJob:
 			m *= 1.0 - scoured * 0.95
 			# Damp ground grows thick, tall grass; a dry crest keeps thin short tufts.
 			var shade := Grass.canopy_in(canopy, p)
-			var lush := g * lerpf(0.55, 1.15, m) * lerpf(1.0, 0.16, shade)
+			var lush := g * lerpf(dry_thick, 1.15, m) * lerpf(1.0, 0.16, shade)
 			if lush <= 0.001 or rng.randf() > lush * 0.92 + 0.04:
 				if rng.randf() < 0.004:
 					stones.append(p)
@@ -1290,7 +1304,7 @@ class ChunkJob:
 			if not on_rut(p) and debris(p) < 0.45 and boggy(p) < 0.55 and Grass._wet_at(sunk, (p.x - origin.x) / CHUNK, (p.z - origin.z) / CHUNK) < 0.6:
 				xf.append(Transform3D(basis, p))
 				cd.append(cdata)
-			if rng.randf() < 0.035 * shrubs and g > 0.6 and noise.get_noise_2d(p.x, p.z) > 0.08:
+			if rng.randf() < 0.035 * shrubs and g > 0.6 and noise.get_noise_2d(p.x, p.z) > scrub_from:
 				# grass grows up to a track's edge; a shrub would be cut back from it
 				if not _near_bare(p, 1.5):
 					bushes.append(p)
@@ -1603,22 +1617,33 @@ func _make_reed() -> ArrayMesh:
 		var height := rng.randf_range(0.5, 0.9) if bent else rng.randf_range(0.75, 1.65)
 		var middle := base + lean * 0.2 + Vector3(0, (height + 0.25) * 0.55, 0)
 		var top := base + lean + Vector3(0, height + 0.25, 0)
-		var points := [base - side, base + side, middle - side * 0.8, middle + side * 0.8, top]
+		var headed := not bent and blade % 5 == 1
+		# (a stem that bears a head runs on through it, thinning to a spike above)
+		var tip := top + (top - middle) * 0.35 if headed else top
+		var points := [base - side, base + side, middle - side * 0.8, middle + side * 0.8, tip]
 		var heights := [0.0, 0.0, 0.5, 0.5, 1.0]
+		# (UV2: how far each corner stands out from the stem's middle, which the
+		# shader draws in to a real reed's width under the eye)
+		var edges := [-side, side, side * -0.8, side * 0.8, Vector3.ZERO]
 		for index: int in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
+			var off: Vector3 = edges[index]
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(0.5, heights[index]))
+			st.set_uv2(Vector2(off.x, off.z))
 			st.add_vertex(points[index])
-		if not bent and blade % 5 == 1:
+		if headed:
 			# a seed head on the tallest stems: the reed's brown plume, the
 			# bulrush's dark club (UV.x 1 tells the shader it's no leaf)
-			var wide := side.normalized() * rng.randf_range(0.014, 0.022)
-			var long := Vector3(0, rng.randf_range(0.1, 0.17), 0)
+			var wide := side.normalized() * rng.randf_range(0.012, 0.019)
+			var long := Vector3(0, rng.randf_range(0.07, 0.12), 0)
 			for cross: Vector3 in [wide, Vector3(-wide.z, 0, wide.x)]:
 				var quad := [top - cross - long, top + cross - long, top + cross * 0.6, top - cross * 0.6]
+				var wide_at := [-cross, cross, cross * 0.6, cross * -0.6]
 				for index: int in [0, 1, 2, 0, 2, 3]:
 					st.set_normal(Vector3.UP)
-					st.set_uv(Vector2(1.0, 1.0))
+					st.set_uv(Vector2(1.0, 0.9))  # (as far as its stem bends there)
+					var off: Vector3 = wide_at[index]
+					st.set_uv2(Vector2(off.x, off.z) * 0.6)
 					st.add_vertex(quad[index])
 	st.index()  # (as the grass clump)
 	return st.commit()
@@ -1709,6 +1734,9 @@ void vertex() {
 #ifdef CLOUD_PATTERN
 	cloud_v = cloud_sun(o);
 #endif
+	// (a reed is broader than life to show from a commander's height: close by
+	// it would be a lath, so there it thins to a stem. Grass has no UV2.)
+	VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(8.0, 50.0, distance(o, CAMERA_POSITION_WORLD)));
 	// shell holes and blast scars flatten and scorch the grass
 	vec4 marks = terrain_texel(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
 	float burnt = marks.r;

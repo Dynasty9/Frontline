@@ -7,6 +7,7 @@ uniform float wind = 1.0;
 uniform bool leaf_cards = false;
 uniform bool vertex_lit = false;
 uniform float leaf_tone = 1.0;
+uniform float leaf_warmth = 1.0;  // how far a crown on dry ground yellows (a conifer's needles hardly do)
 uniform sampler2D leaf_texture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool use_vcolor = false;
 // on fire (a burning tree's own copy, see Structure._apply_char): the leaves
@@ -87,7 +88,7 @@ void fragment() {
 		if (OUTPUT_IS_SRGB) { photo.rgb = mix(photo.rgb / 12.92, pow((photo.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), photo.rgb)); }
 		c = photo.rgb * leaf_tone * mix(vec3(0.75), vec3(1.15), clamp(c * 12.0, vec3(0.0), vec3(1.0)));
 		float warm = clamp((tone.y - 0.5) * 3.4 + (tone.x - 0.5) * 2.0, -1.0, 1.0);
-		c *= mix(vec3(1.0), warm > 0.0 ? vec3(1.22, 1.08, 0.7) : vec3(0.78, 0.9, 0.92), abs(warm));
+		c *= mix(vec3(1.0), warm > 0.0 ? mix(vec3(1.0), vec3(1.22, 1.08, 0.7), leaf_warmth) : vec3(0.78, 0.9, 0.92), abs(warm));
 		c *= 0.72 + 0.56 * tone.x;
 	}
 	c = mix(c, c * vec3(1.15, 1.1, 0.7), smoothstep(0.55, 0.8, gaps) * 0.5);

@@ -45,7 +45,8 @@ uniform float land_damp = 0.0;  // how much wetter (or drier, below 0) the count
 uniform float land_straw = 0.0;  // how far its cured grass goes to gold (Biomes.STRAW)
 uniform float land_sand = 0.0;  // how much of its ground is sand rather than turf (Biomes.SAND)
 uniform float land_dry = 0.0;  // 1: no mud lies about it, nor water in its hollows (Biomes.DRY)
-const float BOG_POOL = 0.56;  // (Grass.BOG_POOL)
+const float BOG_POOL = 0.585;  // (Grass.BOG_POOL)
+const float BOG_LEAD = 0.014;  // (Grass.BOG_LEAD)
 global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
