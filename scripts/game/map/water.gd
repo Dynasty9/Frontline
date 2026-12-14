@@ -590,7 +590,7 @@ var _carved := PackedInt32Array()
 ## tenths of a second of a joining player's loading screen. The texture's
 ## other half, the undisturbed geology, stays as the landform wrote it. On
 ## the main thread only, which reads the image as it draws: a carve on a
-## worker (World._ground_job) leaves this for whoever takes its work over.
+## worker (ClientLoad._ground_job) leaves this for whoever takes its work over.
 func show_carved() -> void:
 	var tm: Variant = world.terrain
 	var img: Image = tm.deform_img if tm != null else null
