@@ -10,7 +10,6 @@ var world: World
 var _space: PhysicsDirectSpaceState3D
 var _space_frame := -1
 var _reveal := {}  # eid -> time
-var _blocked_sight := {}
 var _cannon_rounds: Array[Dictionary] = []
 
 
@@ -215,94 +214,28 @@ func man_on_line(from: Vector3, dir: Vector3, far: float, team: int, assist: flo
 	return [] if what == null else [best, what]
 
 
-func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true) -> bool:
-	var ex2 := ex + e.get_exclude()
-	var pts := e.exposed_points()
+## Can a man with his eye at `eye` see any part of `e` that shows (its
+## exposed points)? `ex`: the bodies the line passes through (the looker's own
+## vehicle). Smoke first, as clear_line asks it: a few sums, where a ray is a
+## trip into the physics world, and either one closes the line. Then the body
+## the line strikes, and only if it strikes none, the ground.
+##
+## Nothing is remembered between looks. A wall that closed a line last time
+## would close it again, but proving the wall unmoved (its body, its shape,
+## its place, its size, still in the physics) took more reads than the rays it
+## saved: in a big fight most lines are asked about once, from a moving eye or
+## at a moving man.
+func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
+	var own := e.get_exclude()
+	_aim(eye, eye, own if ex.is_empty() else (ex if own.is_empty() else ex + own))
 	var sight_space := space()
-	# Walking changes the exact sight line every tick; recording those misses costs more than casting.
-	if not cache_obstruction:
-		# One target shares the origin and exclusions across all exposed points.
-		_q.from = eye
-		_q.collision_mask = MASK
-		var excluded: Array[RID] = []
-		excluded.assign(ex2)
-		_q.exclude = excluded
-		for pt: Vector3 in pts:
-			if smoke_blocks(eye, pt):
-				continue
-			_q.to = pt
-			# (the ground as well as what stands on it: a walking man can't
-			# see through a hill any more than a standing one, see ray)
-			if not sight_space.intersect_ray_into(_q, _hit) and not ground_blocks(eye, pt):
-				return true
-		return false
-	var key := [eye, e.get_instance_id()]
-	var previous: Array = _blocked_sight.get(key, [])
-	if not previous.is_empty() and pts == previous[0] and ex2 == previous[1] and _blockers_unchanged(previous[2]):
-		_blocked_sight.erase(key)
-		_blocked_sight[key] = previous
-		world.stat("perception_blocked_reused")
-		return false
-	var blockers := {}
-	var cacheable := true
-	# (one target: the origin and exclusions are the same for every point)
-	_aim(eye, eye, ex2)
-	for pt: Variant in pts:
-		# A line through smoke is closed whatever stands along it, so it costs
-		# no ray. (In a firefight most closed lines are smoke: a screen thrown
-		# across the front hides every man behind it from every man in front.)
-		# Smoke drifts and thins, so such a line is never remembered.
+	for pt: Vector3 in e.exposed_points():
 		if smoke_blocks(eye, pt):
-			cacheable = false
 			continue
-		# ray(), written out so that no answer is built for the line: the
-		# ground first (a hill is nothing a wall's cache can vouch for), then
-		# whatever body the line struck
 		_q.to = pt
-		var struck := sight_space.intersect_ray_into(_q, _hit)
-		if world.terrain != null and not world.terrain.ray_ground(eye, _hit.position if struck else pt).is_empty():
-			cacheable = false
-			continue
-		if not struck:
-			_blocked_sight.erase(key)
+		if not sight_space.intersect_ray_into(_q, _hit) and not ground_blocks(eye, pt):
 			return true
-		if cacheable:
-			var body: Variant = _hit.collider
-			if not body is StaticBody3D:
-				cacheable = false
-				continue
-			var shape: Variant = body.shape_owner_get_owner(body.shape_find_owner(_hit.collider_shape))
-			if not shape is CollisionShape3D or not shape.shape is BoxShape3D:
-				cacheable = false
-				continue
-			if not blockers.has(shape):
-				blockers[shape] = [body, shape, shape.global_transform, shape.shape, shape.shape.size, shape.shape.margin]
-	# An unchanged wall crossing every ray proves obstruction without a timeout.
-	# Smoke still needs fresh checks as its clouds grow and drift.
-	if cacheable and not blockers.is_empty():
-		if not _blocked_sight.has(key) and _blocked_sight.size() >= 4096:
-			var oldest: Variant = null
-			for old: Variant in _blocked_sight:
-				oldest = old
-				break
-			_blocked_sight.erase(oldest)
-		_blocked_sight[key] = [pts, ex2, blockers.values()]
-	else:
-		_blocked_sight.erase(key)
 	return false
-
-
-func _blockers_unchanged(blockers: Array) -> bool:
-	for blocker: Array in blockers:
-		var body: Variant = blocker[0]
-		var shape: Variant = blocker[1]
-		if not is_instance_valid(body) or not is_instance_valid(shape) or not shape.is_inside_tree():
-			return false
-		if not body.can_process() or (body.collision_layer & MASK) == 0 or shape.disabled or shape.get_parent() != body:
-			return false
-		if shape.global_transform != blocker[2] or shape.shape != blocker[3] or shape.shape.size != blocker[4] or shape.shape.margin != blocker[5]:
-			return false
-	return true
 
 
 func sees_structure(eye: Vector3, st: Entity) -> bool:

@@ -1543,7 +1543,6 @@ func _scan_work() -> void:
 	var checked := 0
 	var eye := scan_eye()
 	var exclude := get_exclude()
-	var cache_sight := _path_pending or not is_moving()
 	_near_d2 = INF
 	for it: Variant in arr:
 		_near_d2 = minf(_near_d2, float(it[0]))
@@ -1552,7 +1551,7 @@ func _scan_work() -> void:
 			break
 		checked += 1
 		var e: Entity = it[1]
-		if world.combat.can_see_from(eye, e, exclude, cache_sight):
+		if world.combat.can_see_from(eye, e, exclude):
 			vis_targets.append(e)
 			if squad:
 				squad.report(e)
@@ -1685,7 +1684,7 @@ func _has_los_now(e: Entity) -> bool:
 		elif e is Drone:
 			los_ok = world.combat.clear_line(eye_pos(), e.position)
 		else:
-			los_ok = world.combat.can_see_from(eye_pos(), e, get_exclude(), _path_pending or not is_moving())
+			los_ok = world.combat.can_see_from(eye_pos(), e, get_exclude())
 	return los_ok
 
 

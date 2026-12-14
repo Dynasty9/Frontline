@@ -1072,3 +1072,34 @@ fingerprints are identical to stage 4.
 Each read a native class makes of a man (where he stands, his squad) costs
 0.2 to 0.4 µs here, so moving a loop native only pays when it cuts how many
 men are read.
+
+## One kind of look at a man (14 December 2026)
+
+`Combat.can_see_from` had two ways of looking. A man on the move cast his
+rays plainly. A man standing still also remembered each line a wall had
+closed, with the wall's body, shape, place and size, so that the next time
+he asked the same question from the same spot he could check that the wall
+had not changed instead of casting again.
+
+Counted in the 480-man combat run, about 94 looks a tick went through
+`can_see_from`. Some 13 a tick were written to that memory, and only about 4
+a tick were ever answered from it: an eye moves a few centimetres, a man
+changes posture, or the list of men worth a look moves on, and the
+remembered line is never asked about again. Proving a wall unchanged takes
+about as many reads of the engine as the rays it saves, so the memory cost
+more than it saved.
+
+Every look now takes the one path: smoke first, then the ray, then the
+ground if the ray struck nothing. A wall that closed a line closes it again,
+so the answers are the same. The fixture `perception-recheck` still moves,
+shrinks, disables and frees a wall, and raises a hill and a smoke cloud, and
+checks each look follows; it no longer checks that a look was reused.
+
+| combat, 480 men, Godot 4.8, timers off | stage 5 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, three paired runs each (order alternated) | 15.5 ms | 15.0 ms (faster in 13 of 18 pairs; mean -0.49, SE 0.32) |
+| soldiers relative to squads and spatial hash (unchanged systems), same runs | 1 | 0.965 (SE 0.007) |
+| total sim per tick, same runs | 23.7 ms | 23.2 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 5.
