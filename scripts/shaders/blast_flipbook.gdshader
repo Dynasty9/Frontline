@@ -260,12 +260,15 @@ void fragment() {
 		// they stay dark rather than drawing an orange outline round it),
 		// fading as the fire goes out and the cloud climbs away from it.
 		float t = max(age - lead, 0.0);
-		float k = inner_glow * exp(-t * 4.5) * smoothstep(0.0, 0.12, t);
+		// (it rises as the flash dies, so it never shows as a cut-out shape
+		// round the fireball in the first frames)
+		float k = inner_glow * exp(-t * 3.5) * smoothstep(0.06, 0.3, t);
 		if (k > 0.01) {
 			float low = 1.0 - smoothstep(0.0, span * world_scale * 0.35, relative_pos.y);
-			float thick = smoothstep(0.3, 0.95, alpha);
-			float hot = k * low * thick * thick;
-			color += mix(vec3(0.85, 0.22, 0.04), vec3(1.0, 0.55, 0.18), hot) * hot * 1.2;
+			// (graded softly with thickness, so the glow has no edge of its own)
+			float thick = smoothstep(0.1, 1.0, alpha);
+			float hot = k * low * thick * thick * thick;
+			color += mix(vec3(0.85, 0.22, 0.04), vec3(1.0, 0.55, 0.18), hot) * hot * 1.1;
 		}
 	}
 	// (a charge: how much of this point is fire, and how much of its smoke shows yet)
