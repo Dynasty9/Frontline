@@ -328,8 +328,8 @@ func _order(w: World, req: Dictionary) -> Dictionary:
 	for k: String in ["cmd", "id", "peer", "team"]:
 		d.erase(k)
 	# what the order reaches: enemy, neutral or unknown squads and vehicles are ignored
-	var sqs: int = w._command_squads(peer, d.get("squads", [])).size()
-	var vehs: int = w._command_vehicles(peer, d.get("vehicles", [])).size()
+	var sqs: int = UnitOrders.squads_of(w, peer, d.get("squads", [])).size()
+	var vehs: int = UnitOrders.vehicles_of(w, peer, d.get("vehicles", [])).size()
 	w.log_input(peer, d)
 	w.execute_cmd(peer, d)
 	return {"t": w.time, "squads": sqs, "vehicles": vehs}
