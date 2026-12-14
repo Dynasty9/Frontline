@@ -1,6 +1,9 @@
 """Encode reviewed environment motion frames without altering the native scene."""
 import argparse, hashlib, json, os, shutil, subprocess
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import machine_queue  # noqa: E402  (one encode at a time on the whole machine)
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--entry',required=True)
@@ -24,7 +27,7 @@ for i,view in enumerate(meta['views']):
     label.write_text(view['label']+'   |   Native camera capture',encoding='utf-8')
     part=capture/f'part-{i}.webm'
     filters=f"pad=1280:768:0:48:color=0x101518,drawtext=fontfile='{font}':textfile='build/media-review/label-{i}.txt':fontcolor=white:fontsize=21:x=22:y=13"
-    subprocess.run([ff,'-y','-v','error','-framerate','30','-i',str(capture/f'view-{i}/%04d.png'),'-vf',filters,'-c:v','libvpx-vp9','-crf','29','-b:v','0','-deadline','good','-cpu-used','4','-pix_fmt','yuv420p','-an',str(part)],check=True)
+    machine_queue.run([ff,'-y','-v','error','-framerate','30','-i',str(capture/f'view-{i}/%04d.png'),'-vf',filters,'-c:v','libvpx-vp9','-crf','29','-b:v','0','-deadline','good','-cpu-used','4','-pix_fmt','yuv420p','-an',str(part)],'encode','environment motion',check=True)
     parts.append(part)
 concat=capture/'concat.txt'; concat.write_text(''.join("file '"+p.as_posix()+"'\n" for p in parts))
 clip=out/'native-tour.webm'
@@ -39,7 +42,7 @@ if meta['stage'] == 'clouds':
         previous=f'v{i}'
     seconds-=0.75*(len(parts)-1)
     filters.append(f'[{previous}][loopstill]xfade=transition=fade:duration=0.75:offset={seconds-0.75}[looped]')
-    subprocess.run([ff,'-y','-v','error',*inputs,'-filter_complex', ';'.join(filters),'-map','[looped]','-t',str(seconds),'-c:v','libvpx-vp9','-crf','29','-b:v','0','-cpu-used','4','-pix_fmt','yuv420p','-an',str(clip)],check=True)
+    subprocess.run([ff,'-y','-v','error',*inputs,'-filter_complex', ';'.join(filters),'-map','[looped]','-t',str(seconds),'-c:v','libvpx-vp9','-crf','29','-b:v','0','-cpu-used','4','-pix_fmt','yuv420p','-an',str(clip)],'encode','environment motion',check=True)
     meta['editing']='0.75-second cross-dissolves between native captures of existing weather moods, returning to the opening frame for looping; not continuous weather simulation.'
 else:
     subprocess.run([ff,'-y','-v','error','-f','concat','-safe','0','-i',str(concat),'-c','copy',str(clip)],check=True)

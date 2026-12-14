@@ -29,7 +29,7 @@ func proxies(n: Node) -> Array:
 func check_shadow_proxies(w: World, view: StructureView) -> void:
 	var house := Node3D.new()
 	w.add_child(house)
-	for kind in ["concrete", "brick", "steel"]:
+	for kind: String in ["concrete", "brick", "steel"]:
 		var part := MeshInstance3D.new()
 		part.mesh = BoxMesh.new()
 		part.material_override = Mats.get_mat(kind)
@@ -46,7 +46,7 @@ func check_shadow_proxies(w: World, view: StructureView) -> void:
 	assert(proxies(house).size() == 1, "Merging again replaces the proxy")
 	# a block waits for the last of its pieces, then merges with one shadow
 	var walls: Array[Structure] = []
-	for id in [40, 41]:
+	for id: int in [40, 41]:
 		var st := wall(w, id, Vector3(id - 30, 0, 330))
 		var extra := MeshInstance3D.new()
 		extra.mesh = BoxMesh.new()
@@ -94,7 +94,7 @@ func test_static_structure_batches_preserve_placement_and_restore_originals() ->
 	var a := wall(w, 1, Vector3(2, 0, 3))
 	var b := wall(w, 2, Vector3(5, 0, 3))
 	var c := wall(w, 3, Vector3(70, 0, 3))
-	for st in [a, b, c]:
+	for st: Structure in [a, b, c]:
 		view._queue_draw_batch(st)
 	view.request(a)
 	view.request(a)
@@ -129,7 +129,7 @@ func test_static_structure_batches_preserve_placement_and_restore_originals() ->
 	view._build_draw_batch(Vector2i(1, 0))
 	assert(view._draw_batches.is_empty(), "A queued structure may despawn before its batch is built")
 	var trees: Array[Structure] = []
-	for id in [10, 11]:
+	for id: int in [10, 11]:
 		var tree := wall(w, id, Vector3(id * 2, 12, 20))
 		tree.skind = "tree"
 		tree.model.get_child(0).free()
@@ -229,7 +229,7 @@ func test_static_structure_batches_preserve_placement_and_restore_originals() ->
 	assert(DistantForest._hedge(fields, Vector2(0, -MapDims.HALF - 1000.0), 1000.0) == 0.0, "No hedges in the far haze")
 	var original_tree_count := forest.tree_count
 	var original_material := forest.material
-	for direction in [Vector3.UP, Vector3.RIGHT, Vector3.LEFT]:
+	for direction: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3.LEFT]:
 		forest.set_lighting(atmosphere.backdrop_tex, direction)
 		assert(forest.material == original_material and forest.tree_count == original_tree_count, "Lighting changes reuse forest geometry")
 		assert(forest.material.get_shader_parameter("sun_direction") == direction)
@@ -257,7 +257,7 @@ func test_a_block_given_up_while_its_meshes_are_made_is_merged_again() -> void:
 	w.add_child(view)
 	var a := wall(w, 1, Vector3(2, 0, 3))
 	var b := wall(w, 2, Vector3(5, 0, 3))
-	for st in [a, b]:
+	for st: Structure in [a, b]:
 		view._queue_draw_batch(st)
 	var job := view._begin_batch(Vector2i.ZERO)
 	view._step_batch(job, Time.get_ticks_usec())
@@ -279,7 +279,7 @@ func test_a_block_given_up_while_its_meshes_are_made_is_merged_again() -> void:
 	# a view going while a block's meshes are being made waits for the worker
 	var c := wall(w, 3, Vector3(70, 0, 3))
 	var d := wall(w, 4, Vector3(74, 0, 3))
-	for st in [c, d]:
+	for st: Structure in [c, d]:
 		view._queue_draw_batch(st)
 	view._step_batch(view._begin_batch(Vector2i(1, 0)), Time.get_ticks_usec())
 	view._exit_tree()
@@ -295,12 +295,12 @@ func test_late_pieces_merge_into_a_further_block() -> void:
 	view.world = w
 	w.structure_view = view
 	w.add_child(view)
-	for id in [1, 2]:
+	for id: int in [1, 2]:
 		view._queue_draw_batch(wall(w, id, Vector3(id * 4, 0, 3)))
 	view._build_draw_batch(Vector2i.ZERO)
 	assert(view._draw_members.size() == 2)
 	var late: Array[Structure] = []
-	for id in [3, 4, 5]:
+	for id: int in [3, 4, 5]:
 		var st := wall(w, id, Vector3(id * 4, 0, 9))
 		late.append(st)
 		view._queue_draw_batch(st)
@@ -334,14 +334,14 @@ func test_changed_pieces_merge_again_once_they_settle() -> void:
 	w.structure_view = view
 	w.add_child(view)
 	var walls: Array[Structure] = []
-	for id in [1, 2, 3, 4, 5]:
+	for id: int in [1, 2, 3, 4, 5]:
 		var st := wall(w, id, Vector3(id * 4, 0, 3))
 		w.entities[id] = st
 		walls.append(st)
 		view._queue_draw_batch(st)
 	view._build_draw_batch(Vector2i.ZERO)
 	assert(view._draw_members.size() == 5)
-	for st in walls.slice(0, 3):
+	for st: Structure in walls.slice(0, 3):
 		view.unbatch(st)  # (holed by a shell)
 	assert(view._draw_broken.size() == 3 and walls[0].model.get_child(0).visible)
 	view._requeue_settled()
