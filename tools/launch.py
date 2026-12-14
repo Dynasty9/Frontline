@@ -19,6 +19,12 @@ Profiles:
 Every profile but `live` runs below normal CPU priority (so whatever else the
 machine is doing comes first) and plays no sound.
 
+Every run takes its turn in the machine-wide queue (tools/machine_queue.py):
+rendered profiles one at a time on the whole computer, `sim` two at a time, each
+capped to a share of the CPU and memory, waiting first for free memory and video
+memory. It prints "queued behind ..." while another session's run has the turn.
+`live` runs aren't queued (someone is watching).
+
 The hidden window: Godot can't draw without a window, so on Windows the game is
 started on a desktop of its own that is never switched to (CreateDesktop). The
 graphics card draws it as usual, screenshots and movies come out whole, but
@@ -54,7 +60,9 @@ Options (before `--`):
     --import            import the checkout first (needed after adding a class_name)
     --setting KEY=VALUE a project setting for this run only (repeatable), written to the
                         shadow's override.cfg: --setting rendering/lights_and_shadows/contact_shadow/enabled=true
-    --timeout S         stop the game after S seconds of wall-clock time (exit 124)
+    --timeout S         stop the game after S seconds of wall-clock time (exit 124;
+                        the clock starts once the run has its turn)
+    --no-queue          don't wait for a turn in the machine-wide queue, nor cap the run
     --window W          how a rendered profile hides its window: hidden (default) or
                         minimized (the fallback above, on any system)
     --dry-run           print the command and exit
@@ -72,6 +80,7 @@ The exit code is the game's (a test run exits 1 when a script error happened).
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import os
 import shutil
@@ -83,6 +92,8 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import machine_queue  # noqa: E402
 
 # the fallback hidden window: start minimized and unfocusable (main.gd's --offscreen moves it away)
 MINIMIZED_OVERRIDE = """[display]
@@ -248,7 +259,7 @@ class DesktopProcess:
 	nor does --wid: the window shows for a second or so before it's parented.) The
 	game's output comes through on this process's own stdout and stderr."""
 
-	def __init__(self, cmd: list[str], cwd: str, priority_class: int) -> None:
+	def __init__(self, cmd: list[str], cwd: str, priority_class: int, slot: machine_queue.Slot | None = None) -> None:
 		import ctypes
 		from ctypes import wintypes
 		self._k32 = k32 = ctypes.windll.kernel32
@@ -298,13 +309,18 @@ class DesktopProcess:
 		si.hStdInput, si.hStdOutput, si.hStdError = inherit
 		pi = ProcessInfo()
 		line = ctypes.create_unicode_buffer(subprocess.list2cmdline(cmd))
-		ok = k32.CreateProcessW(None, line, None, None, True, 0x08000000 | priority_class, None, cwd,
+		suspended = 0x4 if slot is not None else 0  # CREATE_SUSPENDED: into the queue's caps before it runs
+		ok = k32.CreateProcessW(None, line, None, None, True, 0x08000000 | priority_class | suspended, None, cwd,
 			ctypes.byref(si), ctypes.byref(pi))  # CREATE_NO_WINDOW
 		for dup in inherit:
 			if dup:
 				k32.CloseHandle(dup)
 		if not ok:
 			raise OSError(ctypes.GetLastError(), f"CreateProcess failed: {cmd[0]}")
+		if slot is not None:
+			slot.adopt(process_handle=pi.hProcess)
+			k32.ResumeThread.argtypes = [wintypes.HANDLE]
+			k32.ResumeThread(pi.hThread)
 		k32.CloseHandle(pi.hThread)
 		self._handle = pi.hProcess
 		self.pid = int(pi.dwProcessId)
@@ -392,8 +408,10 @@ def _hold_below_normal(proc) -> None:
 		time.sleep(0.5)
 
 
-def _kill_tree(proc) -> None:
-	if os.name == "nt":
+def _kill_tree(proc, s: machine_queue.Slot | None = None) -> None:
+	if s is not None and s.job() is not None:
+		s.kill(proc)
+	elif os.name == "nt":
 		subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
 	else:
 		proc.kill()
@@ -430,16 +448,27 @@ def main() -> int:
 		return 0
 
 	low = (a.priority or prof.get("priority", "low")) == "low"
-	proc = _start(cmd, project, hidden and os.name == "nt" and not offscreen_flag, low)
-	try:
-		return proc.wait(timeout=a.timeout)
-	except subprocess.TimeoutExpired:
-		_kill_tree(proc)
-		print(f"launch.py: stopped after {a.timeout:g} s", file=sys.stderr)
-		return 124
-	except KeyboardInterrupt:
-		_kill_tree(proc)
-		return 130
+	kind = queue_kind(a)
+	label = f"launch.py {a.profile} " + " ".join(game)[:120]
+	turn = machine_queue.slot(kind, label.strip(), low) if kind else contextlib.nullcontext()
+	with turn as s:
+		proc = _start(cmd, project, hidden and os.name == "nt" and not offscreen_flag, low, s)
+		try:
+			return proc.wait(timeout=a.timeout)
+		except subprocess.TimeoutExpired:
+			_kill_tree(proc, s)
+			print(f"launch.py: stopped after {a.timeout:g} s", file=sys.stderr)
+			return 124
+		except KeyboardInterrupt:
+			_kill_tree(proc, s)
+			return 130
+
+
+def queue_kind(a: argparse.Namespace) -> str | None:
+	"""Which machine-wide queue a run waits in (None: not queued)."""
+	if a.no_queue or a.profile == "live":
+		return None
+	return "sim" if a.profile == "sim" else "render"
 
 
 def _parse_args() -> tuple[argparse.Namespace, list[str]]:
@@ -467,6 +496,7 @@ def _parse_args() -> tuple[argparse.Namespace, list[str]]:
 	ap.add_argument("--timeout", type=float)
 	ap.add_argument("--window", choices=["hidden", "minimized"], default="hidden")
 	ap.add_argument("--dry-run", action="store_true")
+	ap.add_argument("--no-queue", action="store_true")
 	a = ap.parse_args(argv)
 	return a, game
 
@@ -474,7 +504,8 @@ def _parse_args() -> tuple[argparse.Namespace, list[str]]:
 def _import_checkout(godot: str) -> bool:
 	"""Imports the checkout's assets; False (the errors printed) if a script doesn't parse."""
 	print("importing the checkout ...", flush=True)
-	r = subprocess.run([godot, "--headless", "--path", str(REPO), "--import"], capture_output=True, text=True)
+	r = machine_queue.run([godot, "--headless", "--path", str(REPO), "--import"], "build", f"import {REPO.name}",
+		capture_output=True, text=True)
 	bad = [ln for ln in (r.stdout + r.stderr).splitlines() if "SCRIPT ERROR" in ln or "Parse Error" in ln]
 	if bad:
 		print("\n".join(bad), file=sys.stderr)
@@ -531,11 +562,17 @@ def _command(a: argparse.Namespace, prof: dict, godot: str, game: list[str]) -> 
 	return cmd, project, offscreen_flag
 
 
-def _start(cmd: list[str], project: Path, on_hidden_desktop: bool, low: bool) -> subprocess.Popen | DesktopProcess:
-	"""Starts the game: on a hidden Windows desktop when asked, below normal priority when low."""
+def _start(cmd: list[str], project: Path, on_hidden_desktop: bool, low: bool,
+		s: machine_queue.Slot | None = None) -> subprocess.Popen | DesktopProcess:
+	"""Starts the game: on a hidden Windows desktop when asked, below normal priority when low,
+	inside the machine-wide queue's caps when it has a turn."""
 	proc: subprocess.Popen | DesktopProcess
 	if on_hidden_desktop:
-		proc = DesktopProcess(cmd, str(project), subprocess.BELOW_NORMAL_PRIORITY_CLASS if low else 0)
+		if s is not None:
+			os.environ["FL_QUEUE_HELD"] = s.env()["FL_QUEUE_HELD"]  # (the game inherits this process's environment)
+		proc = DesktopProcess(cmd, str(project), subprocess.BELOW_NORMAL_PRIORITY_CLASS if low else 0, s)
+	elif s is not None:
+		proc = s.popen(cmd, cwd=str(project))
 	else:
 		kw: dict = {}
 		if low and os.name == "nt":
