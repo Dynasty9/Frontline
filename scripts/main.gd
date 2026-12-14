@@ -829,7 +829,7 @@ const MINIMAP_WAIT_MS := 5000  # the longest the loading screen waits for the mi
 
 ## What the menu read ahead for the battle's view is let go once the view
 ## has loaded, not as soon as build() returns: a client builds most of its
-## view after that (World._load_tick), the first soldier drawn in full
+## view after that (ClientLoad.tick), the first soldier drawn in full
 ## included (World._view_warm_up), and let go of so soon his character, rifle
 ## and clips were read from disk again, most of a second of one frame of the
 ## loading screen.

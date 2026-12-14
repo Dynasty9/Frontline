@@ -704,7 +704,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   carry carbines with optics; Rebels wear balaclavas, berets, field caps and mismatched field jackets and trousers
   in surplus camouflage of every kind (or plain), with chest rigs or bandoliers, and carry AKs.
 
-**Standing orders** (`soldier.gd`, `squad.gd`, `vehicle.gd`; `World.execute_cmd` "stance", "roe", "prio",
+**Standing orders** (`soldier.gd`, `squad.gd`, `vehicle.gd`; `UnitOrders` "stance", "roe", "prio",
 "pop_smoke", "dismount")
 - Orders that stick until changed, through every move and attack, for a whole squad (each man gets it), one
   picked-out soldier (he stays in his squad's formation for it) or a vehicle's crew. They replicate as each
@@ -2206,7 +2206,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   trunk stands in a well of bare needles its crown kept the snow off, ferns and nettles go to winter brown with snow
   in clumps on their upper fronds (the pine saplings keep their green), and deadwood and mossy stones
   carry it on their tops. A vehicle
-  (`Vehicle._snow_view`, the `snow_k` instance value) keeps it only on its flat tops (deck, turret roof, fenders,
+  (`VehicleSnow.tick`, the `snow_k` instance value) keeps it only on its flat tops (deck, turret roof, fenders,
   stowage), in patches of its own, while the glacis and sides shed it and the warm engine deck stays bare and wet;
   standing still it gathers a full load, and driving or swinging its turret shakes most of it off, faster the
   faster it goes, so a parked or wrecked hull carries far more than one in the fight. Its engine's warmth comes up
