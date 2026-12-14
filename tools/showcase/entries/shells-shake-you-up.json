@@ -3,18 +3,18 @@
   "summary": "Near misses stun the commander on foot; bursts throw up the ground they land in and glow from inside.",
   "medium": "motion",
   "rendered_on": "NVIDIA GeForce RTX 3090, Forward+ (High preset), Windows",
-  "stage": "Game capture, tools/launch.py look (High preset, Forward+, hidden desktop, 1600x900 movie writer at 30 fps) on an RTX 3090, Godot 4.8; before at main 5d2c05d6, after at 3c435cad. --scenario=shelling --seed=3 --nohud --focus=-2,-20 --zoom=28 --pitch=-11 --set=shake:true, seconds 18-25, with --mood=snow, --mood=rain and --mood=night in turn; halves scaled to 800x450 side by side (before left). Then after only, full frame: --scenario=shelling --play --seed=3 --nohud --drop=-2,6 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=pitch:0.1 --set=shake:true, seconds 22-31. VP9, no audio; poster is the snow pair at 19.1 s.",
+  "stage": "Game capture, tools/launch.py look (High preset, Forward+, hidden desktop, 1600x900 movie writer at 30 fps) on an RTX 3090, Godot 4.8; before at main 5d2c05d6, after at 9f9cdf43. --scenario=shelling --seed=3 --nohud --focus=-2,-20 --zoom=28 --pitch=-11 --set=shake:true, seconds 18-25, with --mood=snow, --mood=rain and --mood=night in turn; halves scaled to 800x450 side by side (before left). Then after only, full frame: --scenario=shelling --play --seed=3 --nohud --drop=-2,6 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=pitch:0.1 --set=shake:true, seconds 22-31. VP9, no audio; poster is the snow pair at 19.1 s.",
   "rationale": "Snow, rain and night side by side, from the same seed and camera, show how the thrown earth and the glow in the dust changed. The on-foot part shows the stun coming and clearing. The muffling and the ear ringing are sound, which a silent clip can't show, and are described in the text.",
   "source_ref": "claude/project-thread-cwgngv",
   "sources": [
     {
       "file": "changelog/unreleased/shells-shake-you-up/shells-shake-you-up.webm",
-      "sha256": "f8ea1cc938eb8cdf9ff3035734115019793aece99286a8f60de7d303c4f8d889",
+      "sha256": "49739dbf5163d4a17054a6e8a5921340c35e40f6798230a625b3a3e5a620a6e4",
       "caption": "Snow, rain and night, before (left) and after (right), then the stun on foot"
     },
     {
       "file": "changelog/unreleased/shells-shake-you-up/shells-shake-you-up.jpg",
-      "sha256": "2cb883a1e41debe004c514691e65c787027a420e55e43a1168e0a1e377ce88ad",
+      "sha256": "32776cc60fd23e7ffbc8966204ed15fa9c9cecda4f209ec4314669fe95dcc683",
       "caption": "Bursts on snow, before (left) and after (right)"
     }
   ],
