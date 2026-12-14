@@ -323,8 +323,10 @@ static func _forest_spruce(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
 	var reach := rng.randf_range(3.3, 4.2)  # the crown's widest
 	var bark := C_CHAR if _snag else Res.vary(Color(0.27, 0.2, 0.15), 0.06, rng)
 	var lean := Vector3(rng.randf_range(-0.012, 0.012), 1.0, rng.randf_range(-0.012, 0.012)).normalized()
+	# (the stem ends inside the crown's top: a distant tree's thinned crown
+	# would leave its tip standing out of the canopy as a bare stick)
 	_bark(bake, Vector3.ZERO, lean * height * 0.55, 0.24, 0.15, bark)
-	_bark(bake, lean * height * 0.55, lean * height, 0.15, 0.03, bark)
+	_bark(bake, lean * height * 0.55, lean * height * 0.8, 0.15, 0.05, bark)
 	_bark_part(bake, Res.cyl(0.24, 0.36, 0.5, 8), Mats.place(Vector3(0, 0.25, 0)), bark)
 	# the dead stubs of the shaded-out lower boughs
 	for i in rng.randi_range(4, 7):
@@ -336,6 +338,7 @@ static func _forest_spruce(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
 		return
 	var needle := Res.vary(Color(0.055, 0.1, 0.075), 0.04, rng)
 	var sprays := Res.foliage_cards(true)
+	var tips := _tip_sprays()
 	var cards := Mats.leaf_cards(true)
 	var y := base
 	var spin := rng.randf() * TAU
@@ -352,13 +355,42 @@ static func _forest_spruce(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
 			var s := maxf(0.55, r * rng.randf_range(0.5, 0.62))
 			var p := at + out * maxf(0.2, r - s * 0.75) + Vector3(0, -0.12 * r + rng.randf_range(-0.35, 0.35), 0)
 			var shade := needle.darkened(0.25 * (1.0 - t)) if t < 0.5 else needle.lightened(0.06 * t)
-			bake.part(sprays, cards, Transform3D(Basis(Vector3.UP, -a).scaled(Vector3(s, s * 0.72, s)), p), Res.vary(shade, 0.025, rng))
+			bake.part(tips if t > 0.7 else sprays, cards, Transform3D(Basis(Vector3.UP, -a).scaled(Vector3(s, s * 0.72, s)), p), Res.vary(shade, 0.025, rng))
 			# a second, inner spray filling the crown towards the trunk
 			if r > 1.4 and i % 2 == 0:
 				bake.part(sprays, cards, Transform3D(Basis(Vector3.UP, -a + 1.1).scaled(Vector3(s * 0.75, s * 0.65, s * 0.75)), at + out * r * 0.35 + Vector3(0, 0.4, 0)), Res.vary(needle.darkened(0.3), 0.02, rng))
 		y += rng.randf_range(0.75, 1.0) * lerpf(1.0, 0.7, t)
 	# the spire
-	bake.part(sprays, cards, Transform3D(Basis.from_scale(Vector3(0.45, 1.1, 0.45)), lean * (height - 0.7)), needle.lightened(0.05))
+	bake.part(tips, cards, Transform3D(Basis.from_scale(Vector3(0.5, 1.3, 0.5)), lean * (height - 0.9)), needle.lightened(0.05))
+	bake.part(tips, cards, Transform3D(Basis(Vector3.UP, 1.3).scaled(Vector3(0.7, 1.0, 0.7)), lean * (height - 1.8)), needle)
+
+
+## A spruce's top sprays: a few cards each, too few to be thinned out in the
+## distance (MergeLods.card_chain leaves a part of under six cards whole), so
+## a far stand keeps its pointed tops instead of losing them first.
+static func _tip_sprays() -> ArrayMesh:
+	if _tips != null:
+		return _tips
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 5:
+		var angle := i * TAU / 5.0
+		var out := Vector3(cos(angle), 0, sin(angle))
+		var side := Vector3(-out.z, 0, out.x)
+		var along := (out + Vector3(0, -0.6, 0)).normalized()
+		var center := out * 0.45 + Vector3(0, 0.1 * float(i % 2), 0)
+		var normal := side.cross(along).normalized()
+		var quad: Array[Vector3] = [center - side * 0.5 - along * 0.7, center + side * 0.5 - along * 0.7, center + side * 0.5 + along * 0.7, center - side * 0.5 + along * 0.7]
+		var coords: Array[Vector2] = [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
+		for j: int in [0, 2, 1, 0, 3, 2]:
+			st.set_normal(normal)
+			st.set_uv(coords[j])
+			st.add_vertex(quad[j])
+	_tips = MeshArrays.kept_mesh(st.commit_to_arrays())
+	return _tips
+
+
+static var _tips: ArrayMesh
 
 
 static func _bark(bake: Mats.Bake, a: Vector3, b: Vector3, r0: float, r1: float, col: Color) -> void:
