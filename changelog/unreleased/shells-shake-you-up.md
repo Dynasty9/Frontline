@@ -18,3 +18,6 @@ caption = "Shells on snow, in rain and at night, before (left) and after (right)
 - **Lit from inside.** For the first moments a shell's dust glows orange from the fire inside it, most of all at night.
 - **Earth that falls like earth.** Sheets of earth no longer twist into dark, turning stars at the top of their climb, and
   under a heavy barrage the columns no longer blink out while they still stand.
+- **No more spinning dark stars.** Earth thrown up by a shell no longer folds at the top of its climb into dark
+  shapes that turn in the air; a column ends in a ragged crown, and under a heavy barrage whole columns no longer
+  vanish in mid-air.
