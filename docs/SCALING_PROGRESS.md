@@ -1014,3 +1014,29 @@ cuts in each man's every-tick steps:
 The fights do not change: the attack, breach, tank, tactics and stress
 fingerprints are identical to stage 2. tests/unit/soldier_rows.gd covers the
 posture check.
+
+## The weapon tick's setup, trimmed (14 December 2026)
+
+Timed step by step, each man's weapon tick came to about 4 ms a tick in the
+480-man combat run, 2.3 ms of it before any shot: working out whether he is
+pinned and in danger, and which posture he wants. Four cuts there, none of
+which changes what he decides:
+
+- **Water**: `Water.depth_at` was asked for every man every tick (0.34 ms).
+  Dry ground, where nearly every man stands, is now answered by
+  `Soldier._on_water_cell`, one look at the ground map; `_alive`'s deep-water
+  check uses the same look.
+- **Prone reset**: `_cancel_prone_backstep` ran for every man not lying down;
+  it now runs only when there is a backstep to cancel.
+- **Pin level**: `Squad.pin_at` is kept from one change of the squad's
+  morale, rank or drill to the next instead of worked out for each man.
+- **Suppression** is read from the man's row once per weapon tick, and
+  `cur_weapon` and `_danger` are written out where it asks them.
+
+| combat, 480 men, Godot 4.8, timers off | stage 3 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, two paired runs each | 16.8 ms | 16.3 ms (faster in 8 of 12 pairs; mean -0.54, SE 0.23) |
+| total sim per tick, same runs | 25.2 ms | 24.6 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 3.
