@@ -122,10 +122,7 @@ static func _crowned(mesh: ArrayMesh) -> ArrayMesh:
 			ns[i] = (ns[i] + (d - ns[i] * d.dot(ns[i])) / reach * CROWN).normalized()
 	var arrays := src.duplicate()
 	arrays[Mesh.ARRAY_NORMAL] = ns
-	var result := ArrayMesh.new()
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(result, arrays)
-	return result
+	return MeshArrays.kept_mesh(arrays)
 
 
 static func _at(q: Vector2, z: float) -> Vector3:

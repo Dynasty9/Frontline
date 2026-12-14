@@ -57,7 +57,7 @@ const OrdersSyncScript := preload("res://scripts/autoload/orders_sync.gd")
 
 signal account_changed  # signed in or out, renamed, or the rank or insignia changed
 signal listing_changed  # listed, unlisted, or failed to list
-signal battle_reported(report: Dictionary)  # {gained, rank_before, rank}: what the last battle earned
+signal battle_reported(report: Dictionary)  # {gained, capped, rank_before, rank}: what the last battle earned
 signal join_progress(stage: String)  # a listed battle being joined: what's happening now
 signal lan_changed  # a battle on this network appeared, changed or went away
 signal record_changed  # the latest battle saved, or battles waiting to be
@@ -427,7 +427,8 @@ func battle_end(result: String, seconds: float) -> void:
 	_take_user(r.data.get("user", {}))
 	_save_account()
 	account_changed.emit()
-	battle_reported.emit({"gained": int(r.data.get("gained", 0)), "rank_before": int(r.data.get("rank_before", before)), "rank": rank})
+	battle_reported.emit({"gained": int(r.data.get("gained", 0)), "capped": bool(r.data.get("capped", false)),
+		"rank_before": int(r.data.get("rank_before", before)), "rank": rank})
 
 
 func battle_open() -> bool:

@@ -1502,10 +1502,7 @@ static func _smooth_skin(verts: PackedVector3Array, uvs: PackedVector2Array, idx
 	arrays[Mesh.ARRAY_NORMAL] = norms
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = idx
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(mesh, arrays)
-	return mesh
+	return MeshArrays.kept_mesh(arrays)
 
 
 ## Where a point `p` on the box `size` spans (centred) lies on that size's
