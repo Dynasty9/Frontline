@@ -255,20 +255,27 @@ void fragment() {
 	}
 	if (inner_glow > 0.0) {
 		// For a breath after the burst the dust round it is lit through from
-		// inside by the fireball it hides: orange in its low heart, deepest
-		// where the cloud is thickest (its thin edges let the light out, so
-		// they stay dark rather than drawing an orange outline round it),
-		// fading as the fire goes out and the cloud climbs away from it.
+		// inside by the fireball it hides. The dust stays opaque right to its
+		// edge, so its thickness can't shape the glow: the light falls off with
+		// distance from the heart of the burst and comes through the cloud's
+		// baked lobes from the inside, so the billows facing the fire catch it
+		// and the folds and far edges stay dark, as with any light in the cloud.
 		float t = max(age - lead, 0.0);
-		// (it rises as the flash dies, so it never shows as a cut-out shape
-		// round the fireball in the first frames)
+		// (it rises as the flash dies and fades as the fire goes out)
 		float k = inner_glow * exp(-t * 3.5) * smoothstep(0.06, 0.3, t);
 		if (k > 0.01) {
-			float low = 1.0 - smoothstep(0.0, span * world_scale * 0.35, relative_pos.y);
-			// (graded softly with thickness, so the glow has no edge of its own)
-			float thick = smoothstep(0.1, 1.0, alpha);
-			float hot = k * low * thick * thick * thick;
-			color += mix(vec3(0.85, 0.22, 0.04), vec3(1.0, 0.55, 0.18), hot) * hot * 1.1;
+			float reach = span * world_scale * 0.3;
+			vec3 heart = vec3(0.0, reach * 0.35, 0.0);
+			vec3 from_heart = relative_pos - heart;
+			float r2 = dot(from_heart, from_heart) / (reach * reach);
+			float near = exp(-r2 * 2.2);
+			vec3 lv = normalize(mat3(VIEW_MATRIX) * -from_heart + vec3(0.0, 0.0, 1e-4));
+			float a = heading * elevation;
+			lv.xy = lv.xy * mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
+			lv.x *= mirror;
+			float lobe = dot(mix(n.rgb, p.rgb, step(vec3(0.0), lv)), lv * lv) / max(alpha, 0.003);
+			float hot = k * near * clamp(0.15 + lobe, 0.0, 1.5);
+			color += mix(vec3(0.85, 0.22, 0.04), vec3(1.0, 0.5, 0.16), clamp(hot, 0.0, 1.0)) * hot * animation.z;
 		}
 	}
 	// (a charge: how much of this point is fire, and how much of its smoke shows yet)

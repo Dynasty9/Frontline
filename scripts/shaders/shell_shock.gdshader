@@ -11,7 +11,6 @@ void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 c = uv - 0.5;
 	float edge = smoothstep(0.15, 0.75, length(c) * 1.45);
-	// (his eyes don't hold still: the doubled picture drifts)
 	// (his eyes don't hold still: the second picture sits off to one side of
 	// the first and drifts, sharp enough to read as a ghost, not more blur)
 	vec2 drift = (vec2(0.016, 0.004) + vec2(sin(clock * 2.3), cos(clock * 1.7)) * 0.008) * amount;
