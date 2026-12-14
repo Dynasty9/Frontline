@@ -289,6 +289,7 @@ func test_the_keyboard_flies_and_drives_her() -> void:
 	for k: int in [KEY_W, KEY_D, KEY_SPACE, KEY_R]:
 		_key_ev(k, false)
 	_mouse_ev(MOUSE_BUTTON_LEFT, false)
+	pv.pilot.free()
 	pv.free()
 	_done()
 
