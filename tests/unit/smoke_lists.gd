@@ -74,3 +74,44 @@ func test_a_changed_cloud_counts_at_once() -> void:
 	w.smoke_projectiles.clear()
 	p.free()
 	w.free()
+
+
+## With the native library the clouds go to a SmokeSet, which puts each line
+## to them with the script's own sums in the same widths: it must give the
+## script's answer for every line, the ones that only graze a cloud included.
+func test_the_native_test_gives_the_scripts_answer() -> void:
+	var w := _world()
+	if w.combat._smoke_set == null:
+		w.free()
+		return  # (no native library here: the script is all there is)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	for i in 10:
+		_round(w, Vector3(rng.randf_range(-60, 60), rng.randf_range(-1, 2), rng.randf_range(-60, 60)), rng.randf_range(0.5, 6.5))
+	for i in 5:
+		w.fires.smokes.append([Vector3(rng.randf_range(-60, 60), 1.3, rng.randf_range(-60, 60)), rng.randf_range(1.2, 8.0)])
+	w.combat.smoke_blocks(Vector3.ZERO, Vector3.ONE)  # (the lists made)
+	var clouds: PackedVector3Array = w.combat._smoke_c
+	var radii: PackedFloat32Array = w.combat._smoke_r
+	var closed := 0
+	for i in 4000:
+		var a := Vector3(rng.randf_range(-70, 70), rng.randf_range(0.3, 2.0), rng.randf_range(-70, 70))
+		var b := a + Vector3(rng.randf_range(-60, 60), rng.randf_range(-1, 1), rng.randf_range(-60, 60))
+		match i % 4:
+			0:
+				b = a + Vector3(rng.randf_range(-0.005, 0.005), 0, rng.randf_range(-0.005, 0.005))  # next to no length
+			1:
+				# just grazing a cloud: across it at its radius, give or take a hair
+				var k := rng.randi() % clouds.size()
+				var side := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
+				var mid := clouds[k] + side * (radii[k] + rng.randf_range(-0.0005, 0.0005))
+				var along := side.cross(Vector3.UP) * rng.randf_range(2.0, 30.0)
+				a = mid - along
+				b = mid + along
+		var want: bool = w.combat._smoke_blocks_script(a, b)
+		eq(w.combat._smoke_set.blocks(a, b), want, "line %d" % i)
+		closed += int(want)
+	check(closed > 500 and closed < 3500, "the lines are a mix of closed and open (%d closed)" % closed)
+	for p: Projectile in w.smoke_projectiles:
+		p.free()
+	w.free()

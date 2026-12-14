@@ -2608,9 +2608,7 @@ func units_near(p: Vector3, r: float, enemy_of := -1) -> Array:
 func enemy_squads_near(p: Vector3, r: float, team: int) -> Array[Squad]:
 	var out: Array[Squad] = []
 	if grid:
-		for s: Soldier in grid.enemy_soldiers(p.x, p.z, r, team):
-			if s.squad != null and s.life == Soldier.Life.ALIVE and not out.has(s.squad):
-				out.append(s.squad)
+		out.assign(grid.enemy_squads(p.x, p.z, r, team, Soldier.Life.ALIVE))
 		return out
 	var x0 := floori((p.x - r) / HCELL)
 	var x1 := floori((p.x + r) / HCELL)
@@ -2645,6 +2643,17 @@ func soldiers_near(p: Vector3, r: float) -> Array[Soldier]:
 		if e is Soldier:
 			out.append(e)
 	return out
+
+
+## Of soldiers_by_line's men, in its order, those who could be within `w` of
+## the line a-b itself (in the air, not just on the ground): the native grid
+## drops the ones it can see are farther off than that from above (a gap
+## seen from above is never longer than it is), so the caller measures only
+## the few left.
+func soldiers_near_line(a: Vector3, b: Vector3, w: float) -> Array:
+	if grid:
+		return grid.by_line_within(a.x, a.z, b.x, b.z, w, w + 0.05)
+	return soldiers_by_line(a, b, w)
 
 
 ## Soldiers (not hidden) in the cells within `w` of the line a-b on the ground:

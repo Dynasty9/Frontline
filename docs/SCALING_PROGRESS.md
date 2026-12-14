@@ -1040,3 +1040,35 @@ which changes what he decides:
 
 The fights do not change: the attack, breach, tank, tactics and stress
 fingerprints are identical to stage 3.
+
+## A round's flight, asked about natively (14 December 2026)
+
+Timed step by step, each round fired cost about 145 µs, close to 1.4 ms a
+tick in the 480-man combat run. Most of it went on asking who was near its
+flight and which squads heard it, and every sight line and round also asked
+the smoke whether it closed the line (about 0.4 ms a tick, 14 clouds). Three
+cuts, none of which changes what anyone does:
+
+- **Suppression**: `World.soldiers_near_line` has the native grid drop the
+  men it can see are more than 3 m from the round's line from above (a gap
+  seen from above is never longer than it is), so `Combat._suppress` measures
+  about 11 men a round instead of 35.
+- **Squad reports**: `World.enemy_squads_near` asks the grid for the squads
+  themselves (`UnitGrid.enemy_squads`), each once, in the order their men
+  come, instead of handing every man in 75 m to the script.
+- **Smoke**: the clouds go to a native `SmokeSet` when they are copied out,
+  and `Combat.smoke_blocks` puts each line to it. It works the same sums in
+  the same widths as the script (a Vector3's sums in floats, the rest in
+  doubles), so a line that only grazes a cloud gets the same answer.
+
+| combat, 480 men, Godot 4.8, timers off | stage 4 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, three paired runs each | 15.2 ms | 14.6 ms (faster in 13 of 18 pairs; mean -0.57, SE 0.24) |
+| total sim per tick, same runs | 22.9 ms | 22.4 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 4.
+
+Each read a native class makes of a man (where he stands, his squad) costs
+0.2 to 0.4 µs here, so moving a loop native only pays when it cuts how many
+men are read.
