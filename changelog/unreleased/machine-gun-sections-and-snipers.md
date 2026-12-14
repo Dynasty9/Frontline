@@ -7,7 +7,7 @@ headline = true
 [[videos]]
 file = "gunners.webm"
 poster = "gunners.jpg"
-caption = "A machine-gun section sweeps a wall with fire, then a sniper drops a patrol's gunner from 90 m"
+caption = "A machine-gun section sets its gun up on sandbags and pins a patrol in the open, then a sniper drops a patrol's gunner from 90 m"
 +++
 
 - **Machine-gun section** (Coalition M240, Rebel PKM crew): a gunner, an assistant gunner with the spare belts and
