@@ -3,13 +3,13 @@
   "summary": "Four new countries to fight in besides the mountain valley (marsh, steppe, pine forest, desert), picked in battle setup, host setup and the lobby. Marsh bogs slow vehicles and hide men; herons, cranes and eagles join the wildlife.",
   "medium": "motion",
   "stage": "AI vs AI battles on seed 3 by day, one per country, filmed in the game with slow camera pans",
-  "rationale": "Each country is a whole landscape, so one clip cuts between them: the marsh's meres and bogs, a heron in its reeds, the steppe and the desert coast. The pine forest is not shown yet: it needs another look pass before it is filmed.",
-  "source_ref": "8106f0328 (claude/project-thread-m7k1pk); Godot 4.7.2",
+  "rationale": "Each country is a whole landscape, so one clip cuts between them: the marsh's meres and bogs, a heron in its reeds, the steppe, the pine forest's closed stands of tall spruces from above and from a road among them, and the desert coast.",
+  "source_ref": "Pine forest shots: 8d8358f71, Godot 4.8. Marsh, heron, steppe and desert shots: 8106f0328, Godot 4.7.2 (both claude/project-thread-m7k1pk)",
   "sources": [
     {
       "file": "changelog/unreleased/new-countries/new-countries.webm",
-      "sha256": "32745eb4a087a9411356daccf24ca3e6945bb3ce881104dd67d0db1abbeb543b",
-      "caption": "The marsh from above and a heron among its reeds, then the open steppe and the desert coast."
+      "sha256": "e4749a4f8e23d0b123fb23277aa3fdfd92b4156d3451e71ce1a71d1554c3d783",
+      "caption": "The marsh from above and a heron among its reeds, the open steppe, the pine forest from above and along a road through it, and the desert coast."
     },
     {
       "file": "changelog/unreleased/new-countries/new-countries.jpg",
@@ -20,16 +20,18 @@
   "output": null,
   "rendered_on": "RTX 3090, Forward+, High",
   "capture": {
-    "renderer": "Godot 4.7.2 Forward+ (Vulkan) on the RTX 3090, High preset, 1600x900 at 30 fps",
+    "renderer": "Forward+ (Vulkan) on the RTX 3090, High preset, 1600x900 at 30 fps; Godot 4.8 for the pine forest, Godot 4.7.2 for the rest",
     "command": "python tools/launch.py look --res 1600x900 --engine=--write-movie --engine=build/takes/TAKE.avi --engine=--fixed-fps --engine=30 -- --aivai --seed=3 --nohud --mood=day ",
-    "marsh": "--biome=marsh --focus=120,-200 --zoom=150 --pitch=-24 --pan=8,0 --quit-after=26; 8.5-12 s used",
-    "heron": "FL_DEBUG_WILDLIFE=1 FL_WILDLIFE_FOLLOW=heron FL_WILDLIFE_LOOK=5,2.5,6, --biome=marsh --focus=135,-369 --zoom=35 --quit-after=16; 11.5-14.5 s used",
-    "steppe": "--biome=steppe --focus=150,250 --zoom=130 --pitch=-20 --pan=8,0 --quit-after=24; 1.5-5 s used",
-    "desert": "--biome=desert --focus=400,-150 --zoom=90 --pitch=-18 --pan=-6,0 --quit-after=16; 12.5-16 s used",
-    "video": "13.5 s, straight cuts, VP9 CRF 40, no audio; the poster is the marsh take at 11.8 s"
+    "marsh": "--biome=marsh --focus=120,-200 --zoom=150 --pitch=-24 --pan=8,0 --quit-after=26; 9.5-12 s used",
+    "heron": "FL_DEBUG_WILDLIFE=1 FL_WILDLIFE_FOLLOW=heron FL_WILDLIFE_LOOK=5,2.5,6, --biome=marsh --focus=135,-369 --zoom=35 --quit-after=16; 12.7-15 s used",
+    "steppe": "--biome=steppe --focus=150,250 --zoom=130 --pitch=-20 --pan=8,0 --quit-after=24; 2-4.3 s used",
+    "forest_canopy": "--biome=forest --focus=-440,230 --zoom=90 --pitch=-32 --pan=6,0 --quit-after=18; 8.5-11.2 s used",
+    "forest_road": "--biome=forest --follow=0,1 --zoom=38 --pitch=-14 --quit-after=64; 47.4-50 s used",
+    "desert": "--biome=desert --focus=400,-150 --zoom=90 --pitch=-18 --pan=-6,0 --quit-after=16; 13-15.4 s used",
+    "video": "14.8 s, straight cuts, VP9 CRF 43, no audio; the poster is the marsh take at 11.8 s"
   },
   "limitations": [
-    "The pine forest is not shown.",
-    "No vehicle is seen crossing a bog."
+    "No vehicle is seen crossing a bog.",
+    "Spruces some 300 m off and further lose the needles at their tips and show bare trunk there; the shots are framed on nearer stands."
   ]
 }

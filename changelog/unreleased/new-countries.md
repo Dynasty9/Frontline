@@ -7,7 +7,7 @@ headline = true
 [[videos]]
 file = "new-countries.webm"
 poster = "new-countries.jpg"
-caption = "The marsh from above and a heron among its reeds, then the open steppe and the desert coast."
+caption = "The marsh from above and a heron among its reeds, the open steppe, the pine forest from above and along a road through it, and the desert coast."
 +++
 
 - **Pick a country** under Country when you set up a battle, host a game or wait in the lobby: Mountain valley (as
