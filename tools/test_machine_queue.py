@@ -77,6 +77,20 @@ class QueueTest(unittest.TestCase):
 			holder.kill()
 			holder.communicate()
 
+	def test_jobs_together_keep_to_the_machines_cpu_budget(self):
+		extra = {"FL_QUEUE_BUILD_FREE_GB": "0"}
+		render = self.job("render", "render", 2.0)
+		time.sleep(0.6)
+		build = self.job("build", "build", 0, extra)  # 50 + 40 > 80: waits for the render
+		time.sleep(0.3)
+		sim = self.job("sim", "sim", 0)  # but a build is waiting longer: the sim waits behind it
+		out_r = render.communicate(timeout=60)[0]
+		out_b, err_b = build.communicate(timeout=60)
+		out_s = sim.communicate(timeout=60)[0]
+		self.assertIn("waiting for CPU", err_b)
+		self.assertGreaterEqual(started_at(out_b, "build") - started_at(out_r, "render"), 1.8)
+		self.assertGreaterEqual(started_at(out_s, "sim"), started_at(out_b, "build"))
+
 	def test_the_child_knows_its_turn(self):
 		code = "import os; print(os.environ.get('FL_QUEUE_HELD'))"
 		r = subprocess.run([sys.executable, QUEUE, "run", "encode", "--", sys.executable, "-c", code], env=self.env,

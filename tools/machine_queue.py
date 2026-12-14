@@ -18,7 +18,10 @@ What a job gets:
   temp folder that the operating system unlocks when the holder exits, however
   it exits, so a crashed or killed job never leaves the queue stuck.
 - **Room to run.** Before it starts, a job also waits until the machine has
-  enough free memory (and free video memory for renders, from nvidia-smi).
+  enough free memory (and free video memory for renders, from nvidia-smi), and
+  until the CPU caps of the jobs already running, with its own, come to no more
+  than 80 % of the machine (a render and an encode together, say, but not a
+  render and a build): the rest stays free for whoever is using the computer.
 - **A share, on Windows.** The job runs in a job object: below-normal priority
   that the game can't raise, a hard cap on how much of the CPU it may use, a cap
   on the memory it may commit, and the whole process tree is killed when the
@@ -36,6 +39,7 @@ Settings (environment):
     FL_QUEUE_<KIND>_CPU=PERCENT      CPU cap of one job, % of the whole machine (0: none)
     FL_QUEUE_<KIND>_MEM_GB=N         commit cap of one job in GB (0: none)
     FL_QUEUE_<KIND>_FREE_GB=N        free RAM needed before it starts
+    FL_QUEUE_TOTAL_CPU=PERCENT       what all running jobs' CPU caps may add up to (80)
     FL_QUEUE_MEM_WAIT=SECONDS        how long to wait for memory before giving up (900)
     FL_QUEUE_DIR=PATH                where the slot files live (the system temp folder)
 """
@@ -199,8 +203,39 @@ def free_vram() -> int | None:
 	return max(values) * 1024 * 1024 if values else None
 
 
+def total_cpu() -> float:
+	try:
+		return float(os.environ.get("FL_QUEUE_TOTAL_CPU", "80"))
+	except ValueError:
+		return 80.0
+
+
+def cpu_in_use() -> tuple[float, list[dict]]:
+	"""The CPU caps of the jobs running now, added up, and the jobs."""
+	busy = [h for kind in KINDS for h in holders(kind)]
+	return sum(float(h.get("cpu", 0)) for h in busy), busy
+
+
+def cpu_short(mine: float, me: dict | None = None) -> str:
+	"""Why a job capped at `mine` % can't start yet for want of CPU ('' when it can): the
+	running jobs' caps and its own would pass the machine's total, or an older job of
+	another kind is already waiting for CPU (so a stream of small jobs can't starve it)."""
+	if mine <= 0:
+		return ""
+	used, busy = cpu_in_use()
+	if busy and used + mine > total_cpu():
+		who = ", ".join(f"{h.get('label', 'a job')} ({float(h.get('cpu', 0)):.0f} %)" for h in busy)
+		return f"{used:.0f} % of the CPU is taken by {who}; all jobs together get {total_cpu():.0f} % at most"
+	if me is not None:
+		for kind in KINDS:
+			for w in waiters(kind):
+				if w.get("cpu_blocked") and (w["since"], w["pid"]) < (me["since"], me["pid"]):
+					return f"{w.get('label', 'a job')} has been waiting longer for CPU"
+	return ""
+
+
 def room_for(kind: str) -> str:
-	"""Why the machine hasn't room for a job of this kind now ('' when it has)."""
+	"""Why the machine hasn't the memory for a job of this kind now ('' when it has)."""
 	need = setting(kind, "free_gb") * GB
 	have = free_ram()
 	if need and have is not None and have < need:
@@ -419,7 +454,9 @@ class Slot:
 		if not enabled() or self.nested:
 			return
 		d = queue_dir()
-		me = {"pid": os.getpid(), "label": self.label, "cwd": os.getcwd(), "since": time.time(), "kind": self.kind}
+		cpu = setting(self.kind, "cpu") if self.low and self.caps else 0.0
+		me = {"pid": os.getpid(), "label": self.label, "cwd": os.getcwd(), "since": time.time(), "kind": self.kind,
+			"cpu": cpu}
 		self._wait_file = d / f"wait-{self.kind}-{os.getpid()}-{id(self)}.json"
 		_write_json(self._wait_file, me)
 		said = ""
@@ -430,13 +467,20 @@ class Slot:
 			while True:
 				ahead = [w for w in waiters(self.kind) if (w["since"], w["pid"]) < (me["since"], me["pid"])]
 				slots = max(1, int(setting(self.kind, "slots")))
-				if len(ahead) < slots:
+				if len(ahead) < slots - len(holders(self.kind)):
 					short = room_for(self.kind)
-					if short:
+					busy_cpu = "" if short else cpu_short(cpu, me)
+					if bool(busy_cpu) != bool(me.get("cpu_blocked")):
+						me["cpu_blocked"] = bool(busy_cpu)
+						_write_json(self._wait_file, me)
+					if busy_cpu:
+						mem_wait_since = None
+						msg = f"{self.label}: waiting for CPU: {busy_cpu}"
+					elif short:
 						mem_wait_since = mem_wait_since or time.time()
 						if time.time() - mem_wait_since > mem_wait_limit:
 							raise SystemExit(f"machine_queue: gave up after {mem_wait_limit:.0f} s waiting for room: {short}")
-						msg = f"waiting for room to start {self.label}: {short}"
+						msg = f"{self.label}: waiting for room: {short}"
 					else:
 						mem_wait_since = None
 						for i in range(slots):

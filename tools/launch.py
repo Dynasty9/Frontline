@@ -61,7 +61,9 @@ Options (before `--`):
     --setting KEY=VALUE a project setting for this run only (repeatable), written to the
                         shadow's override.cfg: --setting rendering/lights_and_shadows/contact_shadow/enabled=true
     --timeout S         stop the game after S seconds of wall-clock time (exit 124;
-                        the clock starts once the run has its turn)
+                        the clock starts once the run has its turn). Queued runs
+                        default to 1800, so a hung game can't hold the machine's
+                        turn; --timeout 0 for none
     --no-queue          don't wait for a turn in the machine-wide queue, nor cap the run
     --window W          how a rendered profile hides its window: hidden (default) or
                         minimized (the fallback above, on any system)
@@ -155,6 +157,7 @@ PROFILES: dict[str, dict] = {
 SKIP = {"web", "matchmaker", "docs", "design", "changelog", "installer",
 	"node_modules", "export", "build", "native"}
 OWN = {"project.godot", "override.cfg"}
+QUEUED_TIMEOUT_S = 1800.0  # a queued run with no --timeout of its own is stopped after this
 OUTPUT_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".exr", ".json", ".avi", ".ogv", ".wav", ".csv", ".txt", ".log"}
 
 
@@ -438,17 +441,26 @@ def main() -> int:
 		return 0
 	prof = PROFILES[a.profile]
 	godot = find_godot(a.godot)
-	if (a.do_import or not (REPO / ".godot").exists()) and not _import_checkout(godot):
-		return 1
-
 	hidden = bool(prof.get("hidden"))
 	cmd, project, offscreen_flag = _command(a, prof, godot, game)
 	if a.dry_run:
 		print(subprocess.list2cmdline(cmd) if os.name == "nt" else " ".join(cmd))
 		return 0
+	if not (REPO / "frontline_sim.gdextension").exists():
+		# without it the game stops at a parse error and never quits, holding its turn
+		print("launch.py: this checkout has no native extension (frontline_sim.gdextension): "
+			"build it with `python tools/build_native.py`, then `--import`", file=sys.stderr)
+		return 2
+	if (a.do_import or not (REPO / ".godot").exists()) and not _import_checkout(godot):
+		return 1
+	_make_output_folders(cmd)
 
 	low = (a.priority or prof.get("priority", "low")) == "low"
 	kind = queue_kind(a)
+	if a.timeout is None and kind:
+		a.timeout = QUEUED_TIMEOUT_S  # a hung run would hold the machine's turn for ever
+	elif a.timeout is not None and a.timeout <= 0:
+		a.timeout = None
 	label = f"launch.py {a.profile} " + " ".join(game)[:120]
 	turn = machine_queue.slot(kind, label.strip(), low) if kind else contextlib.nullcontext()
 	with turn as s:
@@ -462,6 +474,19 @@ def main() -> int:
 		except KeyboardInterrupt:
 			_kill_tree(proc, s)
 			return 130
+
+
+def _make_output_folders(cmd: list[str]) -> None:
+	"""Godot won't write a screenshot or movie into a folder that isn't there (and the game
+	still says it saved it): make the folders of the run's output files."""
+	for arg in cmd:
+		value = arg.split("=", 1)[1] if arg.startswith("--") and "=" in arg else arg
+		path = Path(value)
+		if path.is_absolute() and path.suffix.lower() in OUTPUT_EXTS:
+			try:
+				path.parent.mkdir(parents=True, exist_ok=True)
+			except OSError:
+				pass
 
 
 def queue_kind(a: argparse.Namespace) -> str | None:

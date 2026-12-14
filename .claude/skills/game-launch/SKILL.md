@@ -43,7 +43,12 @@ happen", that's `sim` (a counter in `--stats`, or the test port), never a render
   <who>`: that is normal, let it wait. `python tools/machine_queue.py status` shows the queue.
   On Windows the run sits in a job object: below normal priority it can't raise, a hard CPU
   cap (render 50 % of the machine, sim 15 %), a memory cap, and it dies with the launcher, so
-  no game is ever left running. `--timeout` counts from the start of the turn. `live` runs
+  no game is ever left running. All running jobs' caps together stay under 80 % of the
+  machine, so a job can also wait `for CPU`. `--timeout` counts from the start of the turn,
+  and a queued run without one is stopped after 30 minutes (`--timeout 0`: never), so a
+  hung game can't hold everyone's turn. The launcher refuses a checkout without the native
+  extension (`python tools/build_native.py`), where the game would hang at a parse error,
+  and makes the folders of `--screenshot`/movie paths. `live` runs
   aren't queued; `--no-queue` skips the queue and caps (timing runs on a quiet machine only).
 - **`--max-fps 60`** on rendered profiles (`--max-fps 0` to lift it, e.g. for GPU timing).
 - Rendered profiles add `--perf=0` (the user's settings may show the FPS overlay) and their
