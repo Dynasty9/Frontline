@@ -323,10 +323,12 @@ static func _forest_spruce(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
 	var reach := rng.randf_range(3.3, 4.2)  # the crown's widest
 	var bark := C_CHAR if _snag else Res.vary(Color(0.27, 0.2, 0.15), 0.06, rng)
 	var lean := Vector3(rng.randf_range(-0.012, 0.012), 1.0, rng.randf_range(-0.012, 0.012)).normalized()
-	# (the stem ends inside the crown's top: a distant tree's thinned crown
-	# would leave its tip standing out of the canopy as a bare stick)
+	# (the bark stops inside the crown's top: a distant tree's thinned crown
+	# would leave it standing out of the canopy as a bare brown stick)
 	_bark(bake, Vector3.ZERO, lean * height * 0.55, 0.24, 0.15, bark)
 	_bark(bake, lean * height * 0.55, lean * height * 0.8, 0.15, 0.05, bark)
+	# and on up, the leader: green shoot, not bark, joining the top sprays
+	_bark(bake, lean * height * 0.8, lean * height * 0.98, 0.05, 0.012, bark if _snag else Res.vary(Color(0.07, 0.12, 0.07), 0.03, rng))
 	_bark_part(bake, Res.cyl(0.24, 0.36, 0.5, 8), Mats.place(Vector3(0, 0.25, 0)), bark)
 	# the dead stubs of the shaded-out lower boughs
 	for i in rng.randi_range(4, 7):
@@ -378,7 +380,7 @@ static func _tip_sprays() -> ArrayMesh:
 		var out := Vector3(cos(angle), 0, sin(angle))
 		var side := Vector3(-out.z, 0, out.x)
 		var along := (out + Vector3(0, -0.6, 0)).normalized()
-		var center := out * 0.45 + Vector3(0, 0.1 * float(i % 2), 0)
+		var center := out * 0.3 + Vector3(0, 0.12 * float(i % 2), 0)
 		var normal := side.cross(along).normalized()
 		var quad: Array[Vector3] = [center - side * 0.5 - along * 0.7, center + side * 0.5 - along * 0.7, center + side * 0.5 + along * 0.7, center - side * 0.5 + along * 0.7]
 		var coords: Array[Vector2] = [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
