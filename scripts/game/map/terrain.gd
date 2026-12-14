@@ -133,7 +133,7 @@ func _every_cell_changed() -> void:
 ## Whether install_landform runs its passes in the native extension: when it's
 ## loaded, and only on the main thread (its bindings belong to that thread; a
 ## client laying its ground out on a worker does them first, see
-## World._lay_ground).
+## ClientLoad._lay_ground).
 static func native_landform() -> bool:
 	return ClassDB.class_exists("LandformRowsNative") and not OS.has_environment("FL_GD_LANDFORM") and OS.get_thread_caller_id() == OS.get_main_thread_id()
 

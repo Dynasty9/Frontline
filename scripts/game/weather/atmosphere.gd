@@ -3207,7 +3207,7 @@ const ROAD_QUAD: Array[int] = [0, 2, 1, 0, 3, 2]
 ## A kind of road's ribbons as the arrays of its mesh (road_mesh makes the
 ## mesh of them). It reads nothing but what it's given, so a joining player's
 ## roads are worked out on a worker while the ground is still being shaped
-## (World._roads_job): the town's streets were half a second of the loading
+## (ClientLoad._roads_job): the town's streets were half a second of the loading
 ## screen in one frame.
 static func road_arrays(polys: Array, team: int, wides: Array, bridges: Array) -> Array:
 	var st := SurfaceTool.new()

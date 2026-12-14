@@ -157,7 +157,7 @@ func apply_settings() -> void:
 
 
 ## (the world, loading) Grown before the loading screen lifts: the last
-## thing the load waits for (World._load_done).
+## thing the load waits for (ClientLoad._load_done).
 var early := false
 
 
