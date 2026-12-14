@@ -11,7 +11,7 @@ static func loft(rings: Array, crease := 40.0, caps := true, inward := false) ->
 	var nr := rings.size()
 	var n := (rings[0] as PackedVector3Array).size()
 	var cen: Array[Vector3] = []
-	for r in rings:
+	for r: Variant in rings:
 		cen.append(VehicleModels._centroid(r))
 	# the outward normal of every quad, for the smoothing
 	var fn := PackedVector3Array()
@@ -45,7 +45,7 @@ static func loft(rings: Array, crease := 40.0, caps := true, inward := false) ->
 			var nd := smooth_normal(fn, nr, n, i + 1, j, f, cs)
 			tri(vs, ns, r0[j], r0[j1], r1[j1], na, nb, nc, f)
 			tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, f)
-	for e in ([0, nr - 1] if caps else []):
+	for e: Variant in ([0, nr - 1] if caps else []):
 		var r: PackedVector3Array = rings[e]
 		var out: Vector3 = cen[e] - cen[1 if e == 0 else nr - 2]
 		var pn := Vector3.ZERO
@@ -66,10 +66,10 @@ static func loft(rings: Array, crease := 40.0, caps := true, inward := false) ->
 ## The smoothed normal at ring vi, point vj, as seen from the quad facing f.
 static func smooth_normal(fn: PackedVector3Array, nr: int, n: int, vi: int, vj: int, f: Vector3, cs: float) -> Vector3:
 	var s := Vector3.ZERO
-	for qi in [vi - 1, vi]:
+	for qi: Variant in [vi - 1, vi]:
 		if qi < 0 or qi > nr - 2:
 			continue
-		for qj in [(vj - 1 + n) % n, vj]:
+		for qj: Variant in [(vj - 1 + n) % n, vj]:
 			var g := fn[qi * n + qj]
 			if g.dot(f) >= cs:
 				s += g

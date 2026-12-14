@@ -28,11 +28,11 @@ static func think(v: Vehicle) -> void:
 
 static func _build() -> BT.Branch:
 	return BT.sel("crew", [
-		BT.seq("pull back", [BT.cond("badly damaged", func(v): return should_withdraw(v)), BT.act("back to a FOB for repairs", func(v): return withdraw(v))]),
-		BT.seq("pulling back", [BT.cond("pulling back", func(v) -> bool: return v.brain_state == "withdraw"), BT.act("get there, get fixed", func(v): return withdraw_tick(v))]),
-		BT.seq("evading", [BT.cond("evading", func(v) -> bool: return v.brain_state == "evade"), BT.act("back out of the line of fire", func(v): return evade_tick(v))]),
-		BT.seq("wait for the infantry", [BT.cond("anti-tank ahead, alone", func(v): return should_wait(v)), BT.act("hold back and overwatch", func(v): return hold(v))]),
-		BT.act("carry on", func(v): return carry_on(v)),
+		BT.seq("pull back", [BT.cond("badly damaged", func(v: Variant) -> Variant: return should_withdraw(v)), BT.act("back to a FOB for repairs", func(v: Variant) -> Variant: return withdraw(v))]),
+		BT.seq("pulling back", [BT.cond("pulling back", func(v: Variant) -> bool: return v.brain_state == "withdraw"), BT.act("get there, get fixed", func(v: Variant) -> Variant: return withdraw_tick(v))]),
+		BT.seq("evading", [BT.cond("evading", func(v: Variant) -> bool: return v.brain_state == "evade"), BT.act("back out of the line of fire", func(v: Variant) -> Variant: return evade_tick(v))]),
+		BT.seq("wait for the infantry", [BT.cond("anti-tank ahead, alone", func(v: Variant) -> Variant: return should_wait(v)), BT.act("hold back and overwatch", func(v: Variant) -> Variant: return hold(v))]),
+		BT.act("carry on", func(v: Variant) -> Variant: return carry_on(v)),
 	])
 
 
@@ -63,7 +63,7 @@ static func _resume(v: Vehicle) -> void:
 static func _threat_near(v: Vehicle, r: float) -> Entity:
 	var best: Entity = null
 	var bd := r
-	for e in v.world.units_near(v.position, r):
+	for e: Variant in v.world.units_near(v.position, r):
 		if e.team == v.team or e.team < 0 or e.gone:
 			continue
 		var dangerous := false
@@ -197,7 +197,7 @@ static func carry_on(v: Vehicle) -> int:
 
 
 ## At a halt with armour or anti-tank weapons about: the thick front plate
-## towards the nearest of them (Vehicle._face turns the hull).
+## towards the nearest of them (VehicleDriver._face turns the hull).
 static func _watch(v: Vehicle) -> void:
 	# told which way to face: that's the commander's call, not the crew's
 	v.face_yaw = v.order_face

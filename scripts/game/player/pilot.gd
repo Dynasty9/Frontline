@@ -6,7 +6,7 @@ extends Node
 ## himself (the "pilot" order; "unpilot" hands it back to its crew). The host
 ## still moves it, as it moves everything: his computer sends what his hands
 ## are doing, thirty times a second, each tick numbered, and the host flies
-## those ticks in turn (`Vehicle._pilot_tick`).
+## those ticks in turn (`PilotControls.tick`).
 ##
 ## So that the vehicle answers at once whatever the line is like, his own
 ## computer flies the same ticks itself as he makes them (`PilotDrive`, the
@@ -96,8 +96,7 @@ func take(peer: int, v: Vehicle) -> bool:
 	v.pilot_in.aim_yaw = v.rotation.y + v.turret_yaw
 	v.pilot_in.buttons = PilotInput.HOVER
 	v.pilot_lock = null
-	v._pilot_starve = 0.0
-	v._pilot_bank = 0.0
+	v.pilot_controls.reset()
 	# whatever the crew were about is dropped: the route, the target, the plan
 	v.path = PackedVector3Array()
 	v.path_i = 0
@@ -152,7 +151,7 @@ func _step_out(peer: int, v: Vehicle) -> void:
 	var height := v.position.y - world.ground_y(v.position)
 	var beside := v.position + Basis(Vector3.UP, v.rotation.y) * Vector3(v._hull_size().x * 0.5 + 1.2, 0.0, 0.0)
 	if v.is_boat():
-		var shore := v._shore()
+		var shore := v.carrier.shore_near()
 		beside = shore if shore != Vector3.INF else v.position
 	s.unhide(beside)
 	s.rotation.y = v.rotation.y
@@ -176,7 +175,7 @@ func can_leave(peer: int) -> bool:
 	var s: Soldier = bodies.get(peer)
 	if v == null or s == null or not is_instance_valid(v) or not is_instance_valid(s) or s.riding != v:
 		return true
-	return not v.is_boat() or v._shore() != Vector3.INF
+	return not v.is_boat() or v.carrier.shore_near() != Vector3.INF
 
 
 # --- the host: commanders ----------------------------------------------------------------
@@ -228,7 +227,7 @@ func drop(peer: int, pos: Vector3) -> bool:
 	if world.water != null and world.water.too_deep(pos):
 		world.send_msg_to(peer, "alert", "Can't drop there: deep water.")
 		return false
-	var pl = Net.players.get(peer)
+	var pl: Variant = Net.players.get(peer)
 	var who := String(pl.get("name", "")) if pl is Dictionary else ""
 	# He jumps as the paratroopers do, from their height (Paradrop.fall flies
 	# him down), with no aircraft to throw him forward: straight out over the
@@ -469,7 +468,7 @@ func _weapons(v: Vehicle) -> PackedFloat32Array:
 	t[3] = 1.0 if now > v.atgm_t else 0.0
 	t[4] = v.sam_left
 	t[5] = 1.0 if now > v.sam_t else 0.0
-	t[6] = 1.0 - clampf(v.rocket_t / 9.0, 0.0, 1.0) if int(v.vdef.get("rockets", 0)) > 0 else -1.0
+	t[6] = 1.0 - clampf(v.rockets.ready_in / RocketPods.RELOAD, 0.0, 1.0) if int(v.vdef.get("rockets", 0)) > 0 else -1.0
 	t[7] = v.smoke_left
 	t[8] = (1.0 - clampf((v.arty_t - now) / maxf(float(v.vdef.art.get("cd", 18.0)), 0.01), 0.0, 1.0) if v._salvo <= 0 else 0.0) if v.vdef.has("art") else -1.0
 	t[9] = v.health_frac()
@@ -498,7 +497,7 @@ func body_telemetry() -> Dictionary:
 
 @rpc("authority", "call_remote", "unreliable_ordered", CHANNEL)
 func _rpc_body(eid: int, kit: PackedFloat32Array) -> void:
-	if not world.srv and body != null and is_instance_valid(body) and body.eid == eid:
+	if not world.srv and is_instance_valid(body) and body.eid == eid:
 		_body_tele = kit
 
 
@@ -527,7 +526,7 @@ func body_changed(s: Soldier) -> void:
 func _sync_view() -> void:
 	if cview == null:
 		return
-	var want: Soldier = body if vehicle == null and body != null and is_instance_valid(body) and not body.gone else null
+	var want: Soldier = body if vehicle == null and is_instance_valid(body) and not body.gone else null
 	if cview.s == want:
 		return
 	if cview.s != null:

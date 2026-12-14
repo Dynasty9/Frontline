@@ -44,10 +44,10 @@ func _ready() -> void:
 	# CURRENT_RENDERER: the browser's renderer has no texture unit to spare for them)
 	var wear := Atmosphere.GROUND_SHADER.count("uniform sampler2D ground_wear") + Atmosphere.GROUND_SHADER.count("uniform sampler2DArray battle_scars")
 	assert(Atmosphere.GROUND_SHADER.count("uniform sampler") - wear == 12, "Beach detail must reuse the existing terrain sampler budget")
-	var asphalt: Texture2D = preload("res://assets/town/road_damaged_clean_surface.png")
+	var Asphalt: Texture2D = preload("res://assets/town/road_damaged_clean_surface.png")
 	var original := Image.new()
 	assert(original.load_png_from_buffer(FileAccess.get_file_as_bytes("res://assets/town/road_damaged_clean_surface.png")) == OK)
-	var imported := asphalt.get_image()
+	var imported := Asphalt.get_image()
 	assert(imported.has_mipmaps() and imported.get_size() == Vector2i(1024, 1024))
 	for p in [Vector2i(9, 23), Vector2i(511, 800), Vector2i(901, 107)]:
 		assert(original.get_pixelv(p) == imported.get_pixelv(p), "Asphalt roughness in alpha must survive import")
@@ -144,7 +144,7 @@ func check_batched_tints() -> void:
 		var before := view.get_texture().get_image()
 		var groups := {}
 		var parts := []
-		Mats._collect(holder, holder.transform, groups, parts, [], true, true)
+		Mats.collect(holder, holder.transform, groups, parts, [], true, true)
 		holder.free()
 		holder = Node3D.new()
 		view.add_child(holder)
@@ -238,7 +238,7 @@ void fragment() { float tar; ALBEDO = street_surface(scan, noise, vec2(0.0), tar
 	assert(track.is_equal_approx(bare), "Outside town the road ribbon leaves the ground to draw the road: %s vs %s" % [track, bare])
 	for kind in ["roof_tile", "roof_concrete", "wood_dark", "bark"]:
 		var photographed := Mats.get_mat(kind).duplicate() as ShaderMaterial
-		assert(photographed.get_shader_parameter("pattern") == Mats.WEATHERED_PHOTO)
+		assert(photographed.get_shader_parameter("pattern") == MaterialPresets.WEATHERED_PHOTO)
 		var unlit := Shader.new()
 		unlit.code = photographed.shader.code.replace("render_mode specular_schlick_ggx;", "render_mode unshaded;")
 		photographed.shader = unlit
@@ -613,7 +613,7 @@ func check_rain_splashes() -> void:
 	mesh.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 100, 2))
 	view.add_child(mesh)
 	var shader := Shader.new()
-	shader.code = MapDims.shader(Atmosphere.SPLASH_SHADER)
+	shader.code = MapDims.shader(Rainfall.SPLASH_SHADER)
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("water_level", WaterMap.LEVEL)

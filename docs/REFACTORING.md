@@ -23,7 +23,8 @@ plays exactly as before, and determinism holds.
    menu backdrop (#614). What is left are short strings (under ~30 lines).
 2. **Split the grab-bag scripts by the sections they already have** (started:
    the flares moved out of atmosphere.gd into flare_views.gd, #477; the animal
-   meshes out of wildlife.gd into wildlife_models.gd, #478).
+   meshes out of wildlife.gd into wildlife_models.gd, #478; the rain's
+   streaks, splashes and sound out of atmosphere.gd into rainfall.gd).
    atmosphere.gd (sky, ground, rain, snow, flares, the clock, cinematic
    lighting, roads), wildlife.gd (each kind of animal), vfx.gd (explosions,
    pooled emitters, fire). Their `# --- section ---` headers are the seams.

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-works-going-up.md",
+  "summary": "A big mesh built in slices is packed for the renderer with the main thread let go, so a barricade going up no longer holds a frame.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix: nothing to see in a clip. Found on the MacBook with --hitch-log and FL_DEBUG_SLOW_BUILD on a 240 s 2048 m AI battle, seed 3: a barricade finishing was a 33 ms scenery frame, all of it packing its merged mesh.",
+  "source_ref": "claude/project-thread-p2fdeq",
+  "sources": [],
+  "output": null
+}

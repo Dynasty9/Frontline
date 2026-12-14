@@ -74,7 +74,7 @@ func _exit_tree() -> void:
 
 
 func clear() -> void:
-	for a in [physics_us, process_us, flush_us, draw_us, between_us, physics_steps]:
+	for a: Variant in [physics_us, process_us, flush_us, draw_us, between_us, physics_steps]:
 		a.clear()
 	worst.clear()
 	if world:
@@ -139,8 +139,8 @@ func _keep_if_worst() -> void:
 	var views := {}
 	if world:
 		var keys: Array = world.frame_views.keys()
-		keys.sort_custom(func(a, b) -> bool: return float(world.frame_views[a]) > float(world.frame_views[b]))
-		for k in keys.slice(0, 10):
+		keys.sort_custom(func(a: Variant, b: Variant) -> bool: return float(world.frame_views[a]) > float(world.frame_views[b]))
+		for k: Variant in keys.slice(0, 10):
 			views[k] = snappedf(float(world.frame_views[k]), 0.01)
 	var entry := {"total_ms": snappedf(total, 0.01), "frame": Engine.get_process_frames(),
 		"world_time": snappedf(float(world.get("time")), 0.01) if world else 0.0,
@@ -158,7 +158,7 @@ func _keep_if_worst() -> void:
 ## {phase: {mean_ms, p50_ms, p95_ms}}, and the physics steps a frame.
 func report() -> Dictionary:
 	var out := {}
-	for pair in [["physics", physics_us], ["process", process_us], ["flush", flush_us], ["draw", draw_us], ["between", between_us]]:
+	for pair: Variant in [["physics", physics_us], ["process", process_us], ["flush", flush_us], ["draw", draw_us], ["between", between_us]]:
 		out[pair[0]] = _stats(pair[1], 0.001)
 	out["physics_steps"] = _stats(physics_steps, 1.0)
 	return out
@@ -170,6 +170,6 @@ static func _stats(a: Array[float], scale: float) -> Dictionary:
 	var s := a.duplicate()
 	s.sort()
 	var total := 0.0
-	for v in s:
+	for v: Variant in s:
 		total += v
 	return {"count": s.size(), "mean": total / s.size() * scale, "p50": s[s.size() / 2] * scale, "p95": s[mini(s.size() - 1, int(s.size() * 0.95))] * scale}

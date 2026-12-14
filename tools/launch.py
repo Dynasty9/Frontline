@@ -41,7 +41,7 @@ A relative output path after `--` (`--screenshot=build/x.png`) is made absolute
 against the folder you ran this from, since Godot changes into the project folder.
 
 Options (before `--`):
-    --godot PATH        the Godot 4.7 executable (else $GODOT, `godot` on the PATH,
+    --godot PATH        the Godot 4.8 executable (else $GODOT, `godot` on the PATH,
                         or build/tools/godot here or in the main checkout)
     --res WxH           window size for rendered profiles
     --preset NAME       graphics preset (low, medium, high, ultra, cinematic)
@@ -52,6 +52,8 @@ Options (before `--`):
     --engine=ARG        an extra engine argument (repeatable): --engine=--write-movie --engine=out.avi
     --priority P        low (default but for live) or normal
     --import            import the checkout first (needed after adding a class_name)
+    --setting KEY=VALUE a project setting for this run only (repeatable), written to the
+                        shadow's override.cfg: --setting rendering/lights_and_shadows/contact_shadow/enabled=true
     --timeout S         stop the game after S seconds of wall-clock time (exit 124)
     --window W          how a rendered profile hides its window: hidden (default) or
                         minimized (the fallback above, on any system)
@@ -157,12 +159,12 @@ def find_godot(arg: str | None) -> str:
 			roots.append((REPO / common).resolve().parent)
 	except OSError:
 		pass
-	pattern = "Godot_v4.7*_console.exe" if os.name == "nt" else "Godot_v4.7*"
+	pattern = "Godot_v4.8*_console.exe" if os.name == "nt" else "Godot_v4.8*"
 	for root in roots:
 		found = sorted((root / "build" / "tools" / "godot").glob(pattern))
 		if found:
 			return str(found[-1])
-	sys.exit("No Godot: pass --godot PATH or set GODOT to your Godot 4.7 executable (the _console.exe on Windows).")
+	sys.exit("No Godot: pass --godot PATH or set GODOT to your Godot 4.8 executable (the _console.exe on Windows).")
 
 
 # -- the shadow project ------------------------------------------------------
@@ -194,6 +196,19 @@ def _write_if_changed(path: Path, data: bytes) -> None:
 	tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
 	tmp.write_bytes(data)
 	os.replace(tmp, path)
+
+
+def settings_override(settings: list[str]) -> str:
+	"""override.cfg lines for --setting KEY=VALUE pairs, one section each (a section
+	given twice carries on where it left off)."""
+	out = []
+	for kv in settings:
+		key, sep, value = kv.partition("=")
+		section, slash, rest = key.strip().partition("/")
+		if not sep or not slash or not rest:
+			raise SystemExit(f"--setting wants SECTION/KEY=VALUE, not {kv!r}")
+		out.append(f"[{section}]\n\n{rest}={value.strip()}\n")
+	return "\n".join(out)
 
 
 def shadow(override: str) -> Path:
@@ -398,6 +413,37 @@ def absolutize(arg: str, cwd: Path) -> str:
 
 
 def main() -> int:
+	a, game = _parse_args()
+	if a.list or not a.profile:
+		for name, p in PROFILES.items():
+			print(f"{name:6} {p['about']}")
+		return 0
+	prof = PROFILES[a.profile]
+	godot = find_godot(a.godot)
+	if (a.do_import or not (REPO / ".godot").exists()) and not _import_checkout(godot):
+		return 1
+
+	hidden = bool(prof.get("hidden"))
+	cmd, project, offscreen_flag = _command(a, prof, godot, game)
+	if a.dry_run:
+		print(subprocess.list2cmdline(cmd) if os.name == "nt" else " ".join(cmd))
+		return 0
+
+	low = (a.priority or prof.get("priority", "low")) == "low"
+	proc = _start(cmd, project, hidden and os.name == "nt" and not offscreen_flag, low)
+	try:
+		return proc.wait(timeout=a.timeout)
+	except subprocess.TimeoutExpired:
+		_kill_tree(proc)
+		print(f"launch.py: stopped after {a.timeout:g} s", file=sys.stderr)
+		return 124
+	except KeyboardInterrupt:
+		_kill_tree(proc)
+		return 130
+
+
+def _parse_args() -> tuple[argparse.Namespace, list[str]]:
+	"""This script's options, and the game's own after a "--"."""
 	argv = sys.argv[1:]
 	game: list[str] = []
 	if "--" in argv:
@@ -417,24 +463,28 @@ def main() -> int:
 	ap.add_argument("--engine", action="append", default=[])
 	ap.add_argument("--priority", choices=["low", "normal"])
 	ap.add_argument("--import", dest="do_import", action="store_true")
+	ap.add_argument("--setting", action="append", default=[])
 	ap.add_argument("--timeout", type=float)
 	ap.add_argument("--window", choices=["hidden", "minimized"], default="hidden")
 	ap.add_argument("--dry-run", action="store_true")
 	a = ap.parse_args(argv)
-	if a.list or not a.profile:
-		for name, p in PROFILES.items():
-			print(f"{name:6} {p['about']}")
-		return 0
-	prof = PROFILES[a.profile]
-	godot = find_godot(a.godot)
-	if a.do_import or not (REPO / ".godot").exists():
-		print("importing the checkout ...", flush=True)
-		r = subprocess.run([godot, "--headless", "--path", str(REPO), "--import"], capture_output=True, text=True)
-		bad = [ln for ln in (r.stdout + r.stderr).splitlines() if "SCRIPT ERROR" in ln or "Parse Error" in ln]
-		if bad:
-			print("\n".join(bad), file=sys.stderr)
-			return 1
+	return a, game
 
+
+def _import_checkout(godot: str) -> bool:
+	"""Imports the checkout's assets; False (the errors printed) if a script doesn't parse."""
+	print("importing the checkout ...", flush=True)
+	r = subprocess.run([godot, "--headless", "--path", str(REPO), "--import"], capture_output=True, text=True)
+	bad = [ln for ln in (r.stdout + r.stderr).splitlines() if "SCRIPT ERROR" in ln or "Parse Error" in ln]
+	if bad:
+		print("\n".join(bad), file=sys.stderr)
+		return False
+	return True
+
+
+def _command(a: argparse.Namespace, prof: dict, godot: str, game: list[str]) -> tuple[list[str], Path, bool]:
+	"""The command line for a profile; the project to run in (a shadow of the checkout
+	when the profile overrides settings); whether the game draws offscreen."""
 	hidden = bool(prof.get("hidden"))
 	res = a.res or prof.get("res")
 	w, h = (int(v) for v in (res or "1280x720").lower().split("x"))
@@ -452,6 +502,9 @@ def main() -> int:
 			minimized = True
 	if minimized:
 		override, offscreen_flag = MINIMIZED_OVERRIDE + "\n" + override, True
+	extra = settings_override(getattr(a, "setting", []))
+	if extra:
+		override = (override + "\n" + extra) if override else extra
 	project = shadow(override) if override else REPO
 
 	cwd = Path.cwd()
@@ -475,13 +528,13 @@ def main() -> int:
 		defaults.append("--offscreen")
 	# the profile's settings first: the game's switches are last-wins, so the caller's own win
 	cmd += ["--", *defaults, *[absolutize(g, cwd) for g in game]]
-	if a.dry_run:
-		print(subprocess.list2cmdline(cmd) if os.name == "nt" else " ".join(cmd))
-		return 0
+	return cmd, project, offscreen_flag
 
-	low = (a.priority or prof.get("priority", "low")) == "low"
+
+def _start(cmd: list[str], project: Path, on_hidden_desktop: bool, low: bool) -> subprocess.Popen | DesktopProcess:
+	"""Starts the game: on a hidden Windows desktop when asked, below normal priority when low."""
 	proc: subprocess.Popen | DesktopProcess
-	if hidden and os.name == "nt" and not offscreen_flag:
+	if on_hidden_desktop:
 		proc = DesktopProcess(cmd, str(project), subprocess.BELOW_NORMAL_PRIORITY_CLASS if low else 0)
 	else:
 		kw: dict = {}
@@ -492,15 +545,7 @@ def main() -> int:
 		proc = subprocess.Popen(cmd, cwd=str(project), **kw)
 	if low and os.name == "nt":
 		threading.Thread(target=_hold_below_normal, args=(proc,), daemon=True).start()
-	try:
-		return proc.wait(timeout=a.timeout)
-	except subprocess.TimeoutExpired:
-		_kill_tree(proc)
-		print(f"launch.py: stopped after {a.timeout:g} s", file=sys.stderr)
-		return 124
-	except KeyboardInterrupt:
-		_kill_tree(proc)
-		return 130
+	return proc
 
 
 if __name__ == "__main__":

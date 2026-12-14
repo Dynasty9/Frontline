@@ -64,7 +64,7 @@ func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() ->
 	for spec: Array in [["hatchback", 11, false], ["mb4wd", 12, false], ["tank", 13, true], ["tank", 14, false, 0, true], ["btr", 15, false, 1, true]]:
 		var team: int = spec[3] if spec.size() > 3 else -1
 		var is_wreck: bool = spec[4] if spec.size() > 4 else false
-		Mats._baked.clear()  # (each distant mesh made afresh: on the worker, then at once)
+		DistantMeshes._baked.clear()  # (each distant mesh made afresh: on the worker, then at once)
 		var b := VehicleModels.start(spec[0], team, spec[1], spec[2], is_wreck)
 		var frames := 0
 		while true:
@@ -77,7 +77,7 @@ func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() ->
 			if frames > 20000:
 				return fail("a piecewise %s never finishes" % spec[0])
 			await get_tree().process_frame
-		Mats._baked.clear()
+		DistantMeshes._baked.clear()
 		var whole := VehicleModels.build(spec[0], team, spec[1], spec[2], is_wreck)
 		if signature(b.k.root) != signature(whole.root):
 			return fail("%s built in pieces isn't the model built at once" % spec[0])
@@ -87,12 +87,12 @@ func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() ->
 	# 4. Begun in slices and then wanted at once (VehicleModels.finish_spares
 	# as a battle starts): the slice's thread finishes it, and it's the model
 	# built at once, not its parts listed twice over.
-	Mats._baked.clear()
+	DistantMeshes._baked.clear()
 	var half := VehicleModels.start("tank", -1, 16, false)
 	if half.step(300):
 		return fail("a tank's parts listed in 0.3 ms: the test needs a slower start")
 	half.step(-1)
-	Mats._baked.clear()
+	DistantMeshes._baked.clear()
 	var at_once := VehicleModels.build("tank", -1, 16, false)
 	if signature(half.k.root) != signature(at_once.root):
 		return fail("a tank begun in slices and finished at once isn't the model built at once")

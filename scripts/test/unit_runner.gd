@@ -96,7 +96,7 @@ func _run(script: GDScript, method: String, nm: String) -> bool:
 	_restore()
 	print("UNIT %s %s %d ms" % ["ok  " if errors == 0 else "FAIL", nm, (Time.get_ticks_usec() - t0) / 1000])
 	if errors > 0:
-		for e in TestRun.recent.slice(-mini(errors, TestRun.recent.size())):
+		for e: Variant in TestRun.recent.slice(-mini(errors, TestRun.recent.size())):
 			# (a failed check names its own line: drop where it was raised)
 			print("UNIT !    %s" % (e.substr(e.find(": ") + 2) if e.begins_with("res://scripts/test/unit_test.gd") else e))
 	return errors == 0
@@ -121,7 +121,7 @@ func _snapshot() -> void:
 
 func _restore() -> void:
 	Engine.time_scale = 1.0
-	for s in _statics:
+	for s: Variant in _statics:
 		var script: GDScript = s[0]
 		var now: Variant = script.get(s[1])
 		# A static that now holds objects is a cache (materials, textures)
@@ -145,11 +145,11 @@ static func _holds_objects(v: Variant) -> bool:
 	if v is Object:
 		return true
 	if v is Array:
-		for x in v:
+		for x: Variant in v:
 			if _holds_objects(x):
 				return true
 	elif v is Dictionary:
-		for k in v:
+		for k: Variant in v:
 			if _holds_objects(k) or _holds_objects(v[k]):
 				return true
 	return false

@@ -32,8 +32,8 @@ const BASE := 380.0
 ## showers, glowing by comparison).
 const SHADE := {"rain_dusk": 0.12, "rain_night": 0.0}
 
-var world
-var atmo
+var world: Variant
+var atmo: Variant
 ## How much it's raining (0..1).
 var level := 0.0
 var enabled := true  # (AirLayers' off/on flips)
@@ -43,7 +43,7 @@ var _seed: Array[Vector4] = []  # per curtain: where in the tile (x, z: 0..1), h
 var _t := 0.0
 
 
-func setup(w, a) -> void:
+func setup(w: Variant, a: Variant) -> void:
 	world = w
 	atmo = a
 	name = "RainCurtains"

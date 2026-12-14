@@ -84,7 +84,7 @@ func _facts_line() -> String:
 		parts.append("T+%02d:%02d" % [s / 60, s % 60] if s < 3600 else "T+%d:%02d:%02d" % [s / 3600, (s / 60) % 60, s % 60])
 	var need := 0
 	var met := 0
-	for o in info.get("objs", []):
+	for o: Variant in info.get("objs", []):
 		if not bool(o[7]):  # (the optional ones aren't counted)
 			need += 1
 			if int(o[2]) == MissionDirector.DONE:

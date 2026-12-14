@@ -808,14 +808,14 @@ static func _running_gear(k: VehicleModels, p: Node3D, x: float, w: float, f: Ve
 	var top_y := maxf(f.y + f.z, r.y + r.z)
 	# (the return run rests on the rollers' tops and hangs between them)
 	var tops: Array = []
-	for z in rollers:
+	for z: Variant in rollers:
 		tops.append(Vector3(z, top_y - 0.09, 0.09))
 	var outline := VehicleTracks.on_rollers(k, PackedVector2Array(pts), tops, t)
 	for s: float in [-1.0, 1.0]:
 		VehicleTracks.shoes(k, p, s * x, w, outline, t, 0.20, false, false, t * 0.5)
-		for z in road:
+		for z: Variant in road:
 			_rwheel(k, p, Vector3(s * x, rr + t, z), rr, w * 0.72)
-		for z in rollers:
+		for z: Variant in rollers:
 			VehicleWheels.roller(k, p, Vector3(s * x, top_y - 0.09, z), 0.09, w * 0.5)
 		if sprocket_front:
 			_sprocket(k, p, Vector3(s * x, f.y, f.x), f.z, w)

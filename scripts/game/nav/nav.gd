@@ -23,9 +23,9 @@ var tkind := PackedByteArray()
 var cell_objs := {}  # idx -> Array of [eid, ikind, vkind]
 var heat := PackedByteArray()  # per cell: how many fires burn close enough to hurt (see Fires); routes go round
 var terrain: TerrainMap
-var hnav_i = null  # hierarchical graphs over the three grids (see hnav.gd)
-var hnav_v = null
-var hnav_t = null
+var hnav_i: Variant = null  # hierarchical graphs over the three grids (see hnav.gd)
+var hnav_v: Variant = null
+var hnav_t: Variant = null
 var _hier_next := 0
 var _path_jobs := {}
 var _path_order: Array[int] = []
@@ -122,7 +122,7 @@ func _init() -> void:
 	# keep vehicles off the outer rim (every cell set is passed on to the
 	# hierarchical graphs, which keep their own copy: see HNav._solid)
 	for i in N:
-		for j in [0, 1, 2, N - 3, N - 2, N - 1]:
+		for j: Variant in [0, 1, 2, N - 3, N - 2, N - 1]:
 			for c: Vector2i in [Vector2i(i, j), Vector2i(j, i)]:
 				veh.set_point_solid(c, true)
 				tracked.set_point_solid(c, true)
@@ -142,7 +142,7 @@ var boat_body := PackedInt32Array()  # which stretch of water each cell is (-1 l
 ## Open water for boats, 2 m cells (built once the water's laid): deep water
 ## is open; shallows are open but dear (a boat only noses in to put men
 ## ashore); land and bridges (too low to pass under) are not.
-func build_boat_grid(w) -> void:
+func build_boat_grid(w: Variant) -> void:
 	if w == null or w.is_empty():
 		return
 	boat_n = N / BR
@@ -262,7 +262,7 @@ func nearest_boat(p: Vector3, r := 60.0, body := -1) -> Vector3:
 		var best := Vector2i(-1, -1)
 		var bd := 1e9
 		for dz in range(-k, k + 1):
-			for dx in [-k, k] if absi(dz) != k else range(-k, k + 1):
+			for dx: Variant in [-k, k] if absi(dz) != k else range(-k, k + 1):
 				var q := c + Vector2i(dx, dz)
 				if q.x < 0 or q.y < 0 or q.x >= boat_n or q.y >= boat_n or boat.is_point_solid(q):
 					continue
@@ -362,16 +362,16 @@ func walkable(p: Vector3) -> bool:
 
 
 func add_structure(st: Structure) -> void:
-	for part in st.nav_parts():
+	for part: Variant in st.nav_parts():
 		_raster(st, part)
 
 
 func remove_structure(st: Structure) -> void:
 	var touched := {}
-	for idx in st.nav_cells:
+	for idx: Variant in st.nav_cells:
 		touched[idx] = true
 	st.nav_cells.clear()
-	for idx in touched:
+	for idx: Variant in touched:
 		var a: Array = cell_objs.get(idx, [])
 		for i in range(a.size() - 1, -1, -1):
 			if a[i][0] == st.eid:
@@ -425,7 +425,7 @@ func _raster(st: Structure, part: Dictionary) -> void:
 			if not in_i and not in_v:
 				continue
 			var idx := z * N + x
-			var a = cell_objs.get(idx)
+			var a: Variant = cell_objs.get(idx)
 			if a == null:
 				a = []
 				cell_objs[idx] = a
@@ -447,7 +447,7 @@ func _recompute(idx: int) -> void:
 		var footprint: float = terrain.vehicle_slopes[idx] if not terrain.vehicle_slopes.is_empty() else slope
 		vk = SOLID if footprint > WHEEL_SLOPE else FREE
 		tk = SOLID if footprint > TRACK_SLOPE else FREE
-	for o in cell_objs.get(idx, []):
+	for o: Variant in cell_objs.get(idx, []):
 		ik = maxi(ik, o[1])
 		vk = maxi(vk, o[2])
 		tk = maxi(tk, o[2])
@@ -499,10 +499,10 @@ const _INF_COST: Array[float] = [1.0, 4.0, 7.0, 1.0]
 func recompute_all() -> void:
 	var n := N * N
 	var mirrors: Array = []
-	for h in [hnav_i, hnav_v, hnav_t]:
+	for h: Variant in [hnav_i, hnav_v, hnav_t]:
 		if h != null:
 			mirrors.append(h)
-	var settled := mirrors.any(func(h) -> bool: return h.built or not h._local.is_empty())
+	var settled := mirrors.any(func(h: Variant) -> bool: return h.built or not h._local.is_empty())
 	if not inf.regions.is_empty() or not veh.regions.is_empty() or not tracked.regions.is_empty() or settled:
 		for idx in n:
 			_recompute(idx)
@@ -511,10 +511,10 @@ func recompute_all() -> void:
 	# AGENTS.md on worker threads): the objects standing in cells, and which wet
 	# cells are too deep, worked out here first.
 	var job := NavRows.new(self)
-	for idx in cell_objs:
+	for idx: Variant in cell_objs:
 		var ik := 0
 		var vk := 0
-		for o in cell_objs[idx]:
+		for o: Variant in cell_objs[idx]:
 			ik = maxi(ik, o[1])
 			vk = maxi(vk, o[2])
 		job.obj_i[idx] = ik
@@ -524,7 +524,7 @@ func recompute_all() -> void:
 	# million cells asked one by one was most of a second of a host's loading.
 	# Deep water off a deck is too deep whatever its bed, WaterMap.cell_too_deep's
 	# first answers; a ford's cell hangs on its bed: WaterMap.fords_too_deep.)
-	var water = terrain.world.water if terrain != null else null
+	var water: Variant = terrain.world.water if terrain != null else null
 	if water != null and not job.base.is_empty():
 		var decked: bool = not water.deck.is_empty()
 		var idx := job.base.find(TerrainMap.WATER)
@@ -551,7 +551,7 @@ func recompute_all() -> void:
 	tracked.solid = job.t_solid
 	tracked.weight = job.t_weight
 	# (a hierarchy not built yet only mirrors its grid's cells: see HNav.mark_dirty)
-	for h in mirrors:
+	for h: Variant in mirrors:
 		h._solid = (h.grid as NavRaster).solid
 		h._weight = (h.grid as NavRaster).weight
 
@@ -575,7 +575,7 @@ func stamp_heat(p: Vector3, r: float, d: int) -> void:
 func _nearest_free(g: NavRaster, c: Vector2i, radius := 9) -> Vector2i:
 	for r in range(1, radius + 1):
 		for dx in range(-r, r + 1):
-			for dz in [-r, r]:
+			for dz: Variant in [-r, r]:
 				var a := Vector2i(c.x + dx, c.y + dz)
 				if g.is_in_boundsv(a) and not g.is_point_solid(a) and (not terrain or not terrain.world.water or not terrain.world.water.too_deep(center(a))):
 					return a
@@ -888,7 +888,7 @@ func _line_free(a: Vector3, b: Vector3, vehicle: bool, tracks := false) -> bool:
 
 ## Debug: compare hierarchical and flat routes on random trips.
 func benchmark(rng: RandomNumberGenerator) -> void:
-	for vehicle in [false, true]:
+	for vehicle: Variant in [false, true]:
 		var g := veh if vehicle else inf
 		var flat := g.reference_grid()
 		var h: HNav = hnav_v if vehicle else hnav_i
@@ -1046,7 +1046,7 @@ func _foot_clear(p: Vector3) -> bool:
 	var objects: Array = cell_objs.get(c.y * N + c.x, [])
 	if objects.is_empty():
 		return false
-	for object in objects:
+	for object: Variant in objects:
 		if object[1] != SOLID:
 			continue
 		var st: Structure = terrain.world.entities.get(object[0])

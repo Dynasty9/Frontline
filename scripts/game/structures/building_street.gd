@@ -215,17 +215,17 @@ static func pram(k: BuildingKit, col: Color) -> void:
 ## and the stop's flag on a pole beside it, its route numbers on a white tile.
 static func bus_shelter(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	var frame := Color(0.28, 0.33, 0.36)
-	var L := 3.2
-	var D := 1.3
-	var H := 2.3
+	var length := 3.2
+	var depth := 1.3
+	var height := 2.3
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
-			k.box(Vector3(0.07, H, 0.07), Vector3(sx * L * 0.5, H * 0.5, sz * D * 0.5), "metal_dark", frame)
-	k.box(Vector3(L, 0.06, 0.06), Vector3(0, 0.15, D * 0.5), "metal_dark", frame, Vector3.ZERO, false)
-	k.box(Vector3(L, 0.06, 0.06), Vector3(0, H - 0.05, D * 0.5), "metal_dark", frame, Vector3.ZERO, false)
+			k.box(Vector3(0.07, height, 0.07), Vector3(sx * length * 0.5, height * 0.5, sz * depth * 0.5), "metal_dark", frame)
+	k.box(Vector3(length, 0.06, 0.06), Vector3(0, 0.15, depth * 0.5), "metal_dark", frame, Vector3.ZERO, false)
+	k.box(Vector3(length, 0.06, 0.06), Vector3(0, height - 0.05, depth * 0.5), "metal_dark", frame, Vector3.ZERO, false)
 	# the glazing: two panes in the back, one in each end
-	var panes := [[Vector3(-L * 0.25, 0, D * 0.5), Vector2(L * 0.5 - 0.08, H - 0.35), 0.0], [Vector3(L * 0.25, 0, D * 0.5), Vector2(L * 0.5 - 0.08, H - 0.35), 0.0],
-		[Vector3(-L * 0.5, 0, D * 0.15), Vector2(D * 0.7 - 0.08, H - 0.35), PI * 0.5], [Vector3(L * 0.5, 0, D * 0.15), Vector2(D * 0.7 - 0.08, H - 0.35), PI * 0.5]]
+	var panes := [[Vector3(-length * 0.25, 0, depth * 0.5), Vector2(length * 0.5 - 0.08, height - 0.35), 0.0], [Vector3(length * 0.25, 0, depth * 0.5), Vector2(length * 0.5 - 0.08, height - 0.35), 0.0],
+		[Vector3(-length * 0.5, 0, depth * 0.15), Vector2(depth * 0.7 - 0.08, height - 0.35), PI * 0.5], [Vector3(length * 0.5, 0, depth * 0.15), Vector2(depth * 0.7 - 0.08, height - 0.35), PI * 0.5]]
 	for pn: Array in panes:
 		var roll := rng.randf()
 		var sz: Vector2 = pn[1]
@@ -240,21 +240,21 @@ static func bus_shelter(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	# the roof: a shallow curve of sheet, the fascia along its front
 	for i in 5:
 		var t := (i + 0.5) / 5.0
-		var z := lerpf(-D * 0.5 - 0.15, D * 0.5 + 0.1, t)
-		var y := H + 0.06 + 0.1 * sin(t * PI)
-		k.box(Vector3(L + 0.25, 0.03, (D + 0.25) / 5.0 + 0.01), Vector3(0, y, z), "metal_dark", frame.lightened(0.08), Vector3(-(cos(t * PI) * 0.32), 0, 0))
-	k.box(Vector3(L + 0.25, 0.2, 0.04), Vector3(0, H + 0.02, -D * 0.5 - 0.15), "paint", Color(0.15, 0.32, 0.55))
+		var z := lerpf(-depth * 0.5 - 0.15, depth * 0.5 + 0.1, t)
+		var y := height + 0.06 + 0.1 * sin(t * PI)
+		k.box(Vector3(length + 0.25, 0.03, (depth + 0.25) / 5.0 + 0.01), Vector3(0, y, z), "metal_dark", frame.lightened(0.08), Vector3(-(cos(t * PI) * 0.32), 0, 0))
+	k.box(Vector3(length + 0.25, 0.2, 0.04), Vector3(0, height + 0.02, -depth * 0.5 - 0.15), "paint", Color(0.15, 0.32, 0.55))
 	# the bench of slats on its brackets, against the back
 	for i in 3:
-		k.box(Vector3(L * 0.7, 0.03, 0.08), Vector3(0, 0.48, D * 0.5 - 0.12 - i * 0.1), "wood", Color(0.46, 0.34, 0.22))
+		k.box(Vector3(length * 0.7, 0.03, 0.08), Vector3(0, 0.48, depth * 0.5 - 0.12 - i * 0.1), "wood", Color(0.46, 0.34, 0.22))
 	for sx: float in [-1.0, 1.0]:
-		k.box(Vector3(0.04, 0.48, 0.3), Vector3(sx * L * 0.3, 0.24, D * 0.5 - 0.2), "metal_dark", frame, Vector3.ZERO, false)
+		k.box(Vector3(0.04, 0.48, 0.3), Vector3(sx * length * 0.3, 0.24, depth * 0.5 - 0.2), "metal_dark", frame, Vector3.ZERO, false)
 	# the timetable case on the back, the flag on its pole
-	k.box(Vector3(0.6, 0.8, 0.04), Vector3(L * 0.5 - 0.5, 1.45, D * 0.5 - 0.04), "metal_dark", frame)
-	k.plate(Vector3(0.52, 0.72, 0.005), Vector3(L * 0.5 - 0.5, 1.45, D * 0.5 - 0.065), "paint", Color(0.9, 0.9, 0.86))
-	k.cyl(0.035, 0.035, 2.7, Vector3(-L * 0.5 - 0.6, 1.35, -D * 0.5 + 0.2), "metal_dark", Color(0.5, 0.5, 0.5), Vector3.ZERO, 6)
-	k.cyl(0.25, 0.25, 0.03, Vector3(-L * 0.5 - 0.6, 2.55, -D * 0.5 + 0.2), "paint", Color(0.15, 0.32, 0.55), Vector3(PI * 0.5, 0, 0), 14)
-	k.plate(Vector3(0.36, 0.18, 0.035), Vector3(-L * 0.5 - 0.6, 2.18, -D * 0.5 + 0.2), "paint", Color(0.92, 0.92, 0.88))
+	k.box(Vector3(0.6, 0.8, 0.04), Vector3(length * 0.5 - 0.5, 1.45, depth * 0.5 - 0.04), "metal_dark", frame)
+	k.plate(Vector3(0.52, 0.72, 0.005), Vector3(length * 0.5 - 0.5, 1.45, depth * 0.5 - 0.065), "paint", Color(0.9, 0.9, 0.86))
+	k.cyl(0.035, 0.035, 2.7, Vector3(-length * 0.5 - 0.6, 1.35, -depth * 0.5 + 0.2), "metal_dark", Color(0.5, 0.5, 0.5), Vector3.ZERO, 6)
+	k.cyl(0.25, 0.25, 0.03, Vector3(-length * 0.5 - 0.6, 2.55, -depth * 0.5 + 0.2), "paint", Color(0.15, 0.32, 0.55), Vector3(PI * 0.5, 0, 0), 14)
+	k.plate(Vector3(0.36, 0.18, 0.035), Vector3(-length * 0.5 - 0.6, 2.18, -depth * 0.5 + 0.2), "paint", Color(0.92, 0.92, 0.88))
 
 
 ## A litter bin on its post: the open-topped drum with its rim, the bag

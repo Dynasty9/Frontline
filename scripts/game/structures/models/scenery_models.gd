@@ -1,0 +1,207 @@
+class_name SceneryModels
+extends RefCounted
+## The models of the scenery that stands about a map (Structure): low garden
+## walls and compound walls, floors, rubble heaps, parked cars, stone fords.
+## (view) The ford's stones: blocks of quarry stone packed across the bed and
+## up the aprons, their tops graded level just under the water, a ragged
+## edge of bigger ones up- and downstream holding the rest in place.
+static func stone_ford(job: StructureModelJob) -> void:
+	var st := job.st
+	var rng := job.rng
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = Res.box(Vector3.ONE)
+	var xfs: Array[Transform3D] = []
+	var cols: Array[Color] = []
+	var hx := st.size.x * 0.5
+	var hz := st.size.z * 0.5
+	var top := WaterMap.LEVEL - 0.12  # (graded just under the surface)
+	var b := Basis(Vector3.UP, st.yaw)
+	var z := -hz
+	while z <= hz:
+		var x := -hx
+		while x <= hx:
+			var edge := absf(x) > hx - 0.9
+			var s := rng.randf_range(0.45, 0.75) * (1.35 if edge else 1.0)
+			var lp := Vector3(x + rng.randf_range(-0.12, 0.12), 0.0, z + rng.randf_range(-0.12, 0.12))
+			var wp := st.position + b * lp
+			var gy: float = st.world.ground_y(wp) if st.world != null else st.position.y
+			# (on the bed a stone's top is the graded level; up the bank, it
+			# sits on the ground)
+			var cy := maxf(gy, minf(top, gy + s)) - s * 0.5 + (0.1 if edge else 0.0)
+			var orient := Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.25, 0.25))).scaled(Vector3(s, s * 0.7, s * rng.randf_range(0.8, 1.2)))
+			xfs.append(Transform3D(orient, Vector3(lp.x, cy - st.position.y, lp.z)))
+			var g := rng.randf_range(0.28, 0.5)
+			cols.append(Color(g, g * rng.randf_range(0.93, 1.0), g * rng.randf_range(0.85, 0.97)))
+			x += 0.55
+		z += 0.55
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+		mm.set_instance_color(i, cols[i])
+	mm.custom_aabb = Structure.bounds_of(mm.mesh, xfs)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.95
+	mi.material_override = mat
+	# (stone under a few inches of water: lost in the river's own colour from
+	# a few hundred metres, and casting nothing worth a shadow)
+	mi.visibility_range_end = 300.0
+	mi.visibility_range_end_margin = 30.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	st.model.add_child(mi)
+
+
+# --- bridges: brought down, mended, thrown across -------------------------------------
+#
+# A bridge that takes enough shells or bombs drops its middle spans into the
+# river: a stub is left out from each bank, and the crossing is gone until
+# engineers mend it, working from the banks (any side's engineers: a bridge
+# is nobody's). A side's engineers can also throw a field bridge across a
+# river (Defs "field_bridge"), launched from one bank until it reaches the
+# other. What a man or a vehicle can cross is the deck on the water map
+# (WaterMap.deck), which every peer lays or lifts for itself as the bridge's
+# state comes to it (_sync_deck).
+
+## Less than this in one hit (a rifle round, a grenade) only chips the stone.
+
+
+## A compound wall: cast in panels, capped, wire along the top.
+static func tall_wall(job: StructureModelJob) -> void:
+	var st := job.st
+	var rng := job.rng
+	# a compound wall: cast in panels, capped, wire along the top
+	var p: Dictionary = st.parts[0]
+	var tk := st._kit(rng)
+	var top := BuildingWalls.coping(tk, p.s.x, p.s.z, p.s.y, "concrete", p.color)
+	for sd: float in [-1.0, 1.0]:
+		BuildingWalls.joints(tk.at_point(Vector3(0, 0, sd * p.s.z * 0.5), Vector3(0, 0.0 if sd > 0.0 else PI, 0)), p.s.x, p.s.y, 2.0, p.color)
+	# new bright wire on some compounds, rusted brown on the older ones
+	BuildingWire.topping(tk, p.s.x, top, 1.0, 3, "clean" if rng.randf() < 0.5 else "rust")
+
+
+## The radar mast, its antenna on a piece of its own that turns.
+
+
+## A heap of broken masonry where a house's wall came down.
+static func rubble(job: StructureModelJob) -> void:
+	var st := job.st
+	var rng := job.rng
+	# a heap of broken masonry over the boxes it covers with: where a
+	# house's wall came down (its colour index one up in size.y, see
+	# _rubble_of), what that wall was built of
+	var made := ""
+	var brick := Color(0.5, 0.29, 0.22)
+	var face: Variant = null
+	if st.size.y >= 1.0:
+		var hci := int(st.size.y) - 1
+		var hmat := BuildingMaterials.house(hci)
+		var hcol := BuildingMaterials.house_color(hci, Structure.HOUSE_COLORS[hci % Structure.HOUSE_COLORS.size()])
+		made = BuildingMaterials.value(hmat, "finish", "")
+		brick = MaterialPresets.COMMON_BRICK if made == "render" else hcol
+		face = hcol if made == "render" else (null as Variant)
+	BuildingWeathering.heap(st._kit(rng), st.size.x, maxf(1.0, st.size.z), rng, made, brick, face)
+
+
+## A parked car (or a farm's tractor), burnt out from variant 6 on.
+
+
+## A parked car (or a farm's tractor), burnt out from variant 6 on.
+static func car(job: StructureModelJob) -> void:
+	var st := job.st
+	# parked cars: the island's own (hatchbacks, SUVs, pickups, 4x4s)
+	# (variant 5: a farm's tractor, parked in its yard; 6 on, burnt out)
+	var civ_key: String = "tractor" if st.variant % 6 == 5 else ["hatchback", "suv", "offroad", "mb4wd", "hatchback_sport"][st._car_kind()]
+	if civ_key in VmCiv.KEYS:
+		st._vehicle_model(civ_key, -1, st.eid, st.variant >= 6)
+	else:
+		var ck := VehicleModels.build_car(st._car_kind(), st.parts[0].color, st.variant >= 6)
+		st.model.add_child(ck.root)
+
+
+## A side's headquarters: containers round a yard under a net.
+
+
+## A low wall's model (_build_model).
+static func low_wall(job: StructureModelJob) -> void:
+	var st := job.st
+	var rng := job.rng
+	var p: Dictionary = st.parts[0]
+	if st.variant % 3 == 1:
+		# a hedge: one continuous mass of overlapping leaf lumps, a little
+		# uneven along the top, the odd shoot sticking up
+		var n := maxi(3, int(st.size.x / 0.45))
+		var hc := Res.vary(p.color, 0.06, rng)
+		for i in n:
+			var x := (float(i) + 0.5) / n * st.size.x - st.size.x * 0.5
+			var r := rng.randf_range(0.5, 0.6)
+			# (drawn in this order: the colour, then where it sits)
+			var lmesh := Res.sphere(0.55, 8)
+			var lmat := Res.mat(Res.vary(hc, 0.05, rng))
+			st._skinned(lmesh, lmat, Vector3(x, 0.6 + rng.randf_range(-0.04, 0.07), rng.randf_range(-0.05, 0.05)), Vector3.ZERO, Vector3(1.15, 1.12, 0.84) * (r / 0.55), true)
+			if rng.randf() < 0.18:
+				var smesh := Res.sphere(0.3, 6)
+				var smat := Res.mat(Res.vary(hc, 0.05, rng).lightened(0.06))
+				st._skinned(smesh, smat, Vector3(x, 1.2, rng.randf_range(-0.15, 0.15)), Vector3.ZERO, Vector3(0.8, 1.3, 0.8), true)
+	else:
+		# a garden wall of field stone finished with stones on edge, or
+		# of brick on a darker base course under a brick-on-edge coping
+		st._bx(p.p, p.s, p.color)
+		var lk := st._kit(rng)
+		var lm := "brick" if st.variant % 3 == 2 else "fieldstone"
+		BuildingWalls.coping(lk, p.s.x, p.s.z, p.s.y, lm, p.color)
+		var wear := RandomNumberGenerator.new()
+		wear.seed = rng.seed ^ 0x77ea7e12
+		if wear.randf() < 0.5:
+			for sd: float in [-1.0, 1.0]:
+				BuildingWeathering.weeds(lk.at_point(Vector3(0, 0, sd * p.s.z * 0.5), Vector3(0, 0.0 if sd > 0.0 else PI, 0)), p.s.x, [], wear, 0.06)
+		if lm == "brick":
+			for sd: float in [-1.0, 1.0]:
+				BuildingWalls.plinth(lk.at_point(Vector3(0, 0, sd * p.s.z * 0.5), Vector3(0, 0.0 if sd > 0.0 else PI, 0)), p.s.x, 0.22, lm, p.color)
+
+
+## A floor slab's model (_build_model).
+
+
+## A floor slab's model (_build_model).
+static func floor_slab(job: StructureModelJob) -> void:
+	var st := job.st
+	var rng := job.rng
+	# a rug in most houses' main room, lying flat
+	# (a ruin's charred, under what fell on it)
+	if st.size.x > 3.0 and st.size.z > 3.0 and rng.randf() < 0.65 and st.variant != 2 and st.variant != 3:
+		var fabric: Color = BuildingFurnishings.FABRICS[rng.randi() % BuildingFurnishings.FABRICS.size()]
+		BuildingFurnishings.rug(st._kit(rng), Vector3(rng.randf_range(-0.6, 0.6), 0.06, rng.randf_range(-0.5, 0.5)),
+			Vector2(minf(st.size.x * 0.4, 3.0), minf(st.size.z * 0.4, 2.2)), fabric.lerp(Color(0.1, 0.09, 0.08), 0.72) if st.variant == 1 else fabric)
+	# a ruin: its roof burned and fell in on the floor
+	if st.variant == 1 and st.size.x > 3.0 and st.size.z > 3.0:
+		BuildingWeathering.ruin(st._kit(rng), st.size, 0.06, rng)
+	# a barn: straw over its floor
+	if st.variant == 2:
+		BuildingWeathering.straw(st._kit(rng), st.size, 0.06, rng)
+	# a church: flagstones, pews, the altar
+	if st.variant == 3:
+		ChurchModel.nave_floor(st, rng)
+	# a lived-in room big enough for it: the table and its chairs (a
+	# stream of its own, so the rug lies where it did)
+	var home := RandomNumberGenerator.new()
+	home.seed = rng.seed ^ 0x7ab1e5
+	if st.variant == 0 and st.size.x > 4.5 and st.size.z > 4.5 and home.randf() < 0.75:
+		BuildingInteriors.table(st._kit(home), st.size, BuildingInteriors.WOODS[home.randi() % BuildingInteriors.WOODS.size()], home)
+	# a shop's: its shelving, its counter, its stock
+	if st.variant == 3:
+		BuildingInteriors.shop(st._kit(home), st.size, home, st.entry)
+	# a barn's: the hay, the stalls, the cart, the bench (clear of the
+	# wall its door is in)
+	if st.variant == 2:
+		BuildingFarm.barn(st._kit(home), st.size, st.entry, home)
+
+
+## Stores stacked as they came off the lorry: framed crates and ammunition
+## boxes, each load on its pallet, inside the boxes the parts give for cover.
+static func crates(job: StructureModelJob) -> void:
+	BuildingCargo.stack(job.st._kit(job.rng), job.st.variant, job.rng)

@@ -21,7 +21,7 @@ func _process(dt: float) -> void:
 		start_time = world.time
 		unstick0 = int(world.stats.get("veh_unstick", 0))
 	for r in runs:
-		var backing: bool = r[0]._unstick_t > 0.0
+		var backing: bool = r[0].driver.unstick_t > 0.0
 		if backing and not r[6]:
 			r[4] += 1
 		r[6] = backing

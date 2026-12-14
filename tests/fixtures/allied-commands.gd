@@ -177,7 +177,7 @@ func _local_checks() -> void:
 	field.ready_peers = [2]
 	field.execute_cmd(2, {"t": "unit", "soldier": 203, "o": "stop"})
 	_check("individual command hands AI squad to humans", sq.owner == 2 and field.entities[203].owner_peer == 2)
-	_check("AI handoff is replicated", field._pend_props.get(203, {}).get("owner", 0) == 2)
+	_check("AI handoff is replicated", field.replication.pend_props.get(203, {}).get("owner", 0) == 2)
 	field.ready_peers.clear()
 	_selection_checks()
 	_builder_checks()

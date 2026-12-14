@@ -7,6 +7,8 @@ mod landform_erosion;
 mod landform_reserve;
 mod landform_rows;
 mod route_graph;
+mod soldier_body;
+mod unit_grid;
 
 struct FrontlineSimulation;
 #[gdextension]

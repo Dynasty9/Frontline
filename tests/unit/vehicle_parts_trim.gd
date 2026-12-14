@@ -316,7 +316,8 @@ func sparse_side(k: VehicleModels, center: Vector3, across: Vector3) -> float:
 func test_trim_parts_fold_register_nothing_keep_their_old_envelopes_and() -> void:
 	lettering()
 	var olive := Color(0.3, 0.33, 0.22)
-	assert(VehicleMarkings._registration(Vector3(0, 0.62, -2.5), Vector2(0.52, 0.12)) == VehicleMarkings._registration(Vector3(0, 0.62, -2.5), Vector2(0.52, 0.12)), "a plate's registration is fixed by where it is")
+	var registration := VehicleMarkings._registration(Vector3(0, 0.62, -2.5), Vector2(0.52, 0.12))
+	assert(VehicleMarkings._registration(Vector3(0, 0.62, -2.5), Vector2(0.52, 0.12)) == registration, "a plate's registration is fixed by where it is")
 	# A rear plate reads left to right from behind: its "1" on the left (-x),
 	# a front plate's on its left seen from ahead (+x).
 	var k := kit()

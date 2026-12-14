@@ -11,7 +11,37 @@ float dfm(vec2 p) {
 	return terrain_height(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
 }
 
+// GROUND_LOD_BAND: the share of a grid's reach over which its vertices slide onto the next grid
+const float LOD_BAND = 0.3;
+
 void vertex() {
+	// A battlefield chunk's grid (UV2: its level and spacing; UV: the vertex's
+	// index on it). Over the last part of each grid's reach every other vertex
+	// slides onto its neighbour (odd columns back, odd rows on), which folds
+	// the grid's triangles into the next grid's, exactly: a chunk drawn on the
+	// coarser grid then looks the same (Atmosphere._ground_lod).
+	if (UV2.y > 0.0) {
+		vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		at.y = dfm(at.xz);
+		float d = distance(lod_eye, at);
+		vec2 idx = UV;
+		float spacing = UV2.y;
+		for (int level = int(UV2.x + 0.5); level < 3; level++) {
+			float reach = lod_ranges[level];
+			float m = clamp((d - reach * (1.0 - LOD_BAND)) / (reach * LOD_BAND), 0.0, 1.0);
+			if (m <= 0.0) {
+				break;
+			}
+			vec2 odd = mod(idx, 2.0);
+			vec2 slide = vec2(-odd.x, odd.y);
+			VERTEX.xz += slide * spacing * m;
+			if (m < 1.0) {
+				break;
+			}
+			idx = (idx + slide) * 0.5;
+			spacing *= 2.0;
+		}
+	}
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// The browser lights vertices, so displaced mountains need their slope here too.
 	if (vertex_lit) {

@@ -31,10 +31,13 @@ var support_ready := [{}, {}]  # per side: kind -> world time it is available ag
 
 func support_left(team: int, kind: String) -> float:
 	return float((support_ready[team] as Dictionary).get(kind, Defs.support_from(kind))) - world.time
-var _support_q: Array = []  # [time, kind, team, pos, spread, back, called by]
+var _support_q: Array = []  # [time, kind, team, pos, spread, back, called by] or, for a battery's round, [time, kind, team, aim, [range PE, deflection PE], back, called by, bias, splash]
+var _battery_last: Dictionary = {}  # "team:kind" -> [where, when, aiming error] of that battery's last mission (FireMission.mission_bias)
 
 
-func call_support(peer: int, team: int, kind: String, pos: Vector3, dir := Vector3.ZERO) -> bool:
+## `fm`: for a battery (FireMission.BATTERIES), how to lay it: "sheaf" and,
+## for a line, "to" where the line ends.
+func call_support(peer: int, team: int, kind: String, pos: Vector3, dir := Vector3.ZERO, fm: Dictionary = {}) -> bool:
 	if not Defs.SUPPORT.has(kind) or int(Defs.SUPPORT[kind].team) != team:
 		return false
 	var d: Dictionary = Defs.SUPPORT[kind]
@@ -54,21 +57,21 @@ func call_support(peer: int, team: int, kind: String, pos: Vector3, dir := Vecto
 	world.battle.support_called(peer, team, kind)
 	if dir.length() < 0.1:
 		dir = Vector3(0, 0, -1) if team == 0 else Vector3(0, 0, 1)
-	_launch(kind, team, pos, Defs.flat(dir).normalized(), peer)
+	_launch(kind, team, pos, Defs.flat(dir).normalized(), peer, fm)
 	return true
 
 
 ## An observer setting off any support anywhere, for show (no side, no cost).
-func demo_support(kind: String, pos: Vector3, dir: Vector3) -> void:
+func demo_support(kind: String, pos: Vector3, dir: Vector3, fm: Dictionary = {}) -> void:
 	if not Defs.SUPPORT.has(kind):
 		return
 	if dir.length() < 0.1:
 		dir = Vector3(1, 0, 0)
-	_launch(kind, -1, pos, Defs.flat(dir).normalized())
+	_launch(kind, -1, pos, Defs.flat(dir).normalized(), 0, fm)
 
 
 ## by: who called it (whose the kills are).
-func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> void:
+func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0, fm: Dictionary = {}) -> void:
 	pos.y = 0.0
 	world.fx_event([Fx.SUPPORT, pos, float(Defs.SUPPORT[kind].get("r", 14.0))])
 	world.stat("support_" + kind)
@@ -134,23 +137,45 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 			_support_q.append([world.time + 2.0 + i * 5.0, "mortar_illum", team, pos, float(sd.r) * 0.6, back4 * 160.0, by])
 		_sup_msg(team, foe, "Illumination going up over %s." % gr, "", pos)
 		return
-	match kind:
-		"artillery":
-			var back := Vector3(0, 0, 1) if team == 0 else (Vector3(0, 0, -1) if team == 1 else -dir)
-			for i in 8:
-				_support_q.append([world.time + 2.0 + i * 0.7, "arty", team, pos, 22.0, back * 380.0, by])
-			_sup_msg(team, foe, "Shot, over. 155 on %s, eight rounds." % gr, "Incoming artillery!", pos)
-		"barrage":
-			var back2 := Vector3(0, 0, -1) if team == 1 else (Vector3(0, 0, 1) if team == 0 else -dir)
-			for i in 16:
-				_support_q.append([world.time + 1.5 + i * 0.28, "grad", team, pos, 20.0, back2 * 300.0, by])
-			_sup_msg(team, foe, "Rocket barrage on %s. Keep your heads down." % gr, "Incoming rockets!", pos)
-		"mortars", "smoke":
-			var back3 := (Vector3(0, 0, -1) if team == 1 else Vector3(0, 0, 1)) if team >= 0 else -dir
-			var n := 12 if kind == "mortars" else 6
-			for i in n:
-				_support_q.append([world.time + 1.0 + i * 0.45, "mortar" if kind == "mortars" else "mortar_smoke", team, pos, 15.0 if kind == "mortars" else 10.0, back3 * 130.0, by])
-			_sup_msg(team, foe, ("Mortars firing on %s." if kind == "mortars" else "Smoke going down on %s.") % gr, "Incoming mortars!", pos)
+	if FireMission.BATTERIES.has(kind):
+		_battery_mission(kind, team, foe, pos, dir, by, fm)
+
+
+## A fire mission from one of the batteries behind our lines: each gun fires
+## its rounds in volleys, laid in the sheaf asked for, all the rounds of a
+## volley arriving together; the battery's aiming error is fresh on new
+## ground and mostly gone on ground it has just fired on. The radio calls the
+## shot and, five seconds out, the splash.
+func _battery_mission(kind: String, team: int, foe: int, pos: Vector3, dir: Vector3, by: int, fm: Dictionary) -> void:
+	var b: Dictionary = FireMission.BATTERIES[kind]
+	var r := float(Defs.SUPPORT[kind].get("r", 14.0))
+	# the guns are behind our own lines (an observer's show: behind the camera's run-in)
+	var back := (Vector3(0, 0, 1) if team == 0 else Vector3(0, 0, -1)) if team >= 0 else -dir
+	var gr := Defs.grid_ref(pos)
+	var sheaf := String(fm.get("sheaf", b.sheaf))
+	if kind == "barrage" and sheaf == FireMission.POINT:
+		sheaf = FireMission.AREA  # (rockets can't be converged)
+	var to: Vector3 = fm.get("to", pos) if fm.get("to", pos) is Vector3 else pos
+	if sheaf == FireMission.LINE and Defs.flat(to - pos).length() < 2.0:
+		to = pos + Vector3(-back.z, 0, back.x) * r  # (a line asked for with no length: across the line of fire)
+	var guns := int(b.guns)
+	var per := int(b.rounds)
+	var n := guns * per
+	var aims := FireMission.sheaf_points(sheaf, pos, to, n, r * 0.75, r * 2.8)
+	var along := -back
+	var key := "%d:%s" % [team, kind]
+	var bias := FireMission.mission_bias(world.rng, _battery_last.get(key, []), pos, world.time, float(b.bias), along)
+	_battery_last[key] = [pos, world.time, bias]
+	var pe := Vector2(float(b.rpe), float(b.dpe))
+	var first := world.time + 2.0
+	var tof := float(b.tof)
+	for i in n:
+		# volley by volley: every gun's round of a volley lands within a second of the rest
+		var t := first + float(i / guns) * float(b.volley) + float(i % guns) * float(b.get("ripple", 0.18)) + world.rng.randf() * 0.25
+		_support_q.append([t, String(b.shell), team, aims[i], pe, back * 380.0, by, bias, tof, i == 0 and team >= 0])
+	var sh := {FireMission.POINT: "converged", FireMission.LINE: "linear", FireMission.AREA: "open"}.get(sheaf, "open") as String
+	_sup_msg(team, foe, String(b.shot) % [gr, n, sh, int(tof)],
+		"Incoming %s!" % {"artillery": "artillery", "mortars": "mortars", "smoke": "mortars", "barrage": "rockets"}.get(kind, "artillery"), pos)
 
 
 func _sup_msg(team: int, foe: int, mine: String, theirs: String, pos: Vector3) -> void:
@@ -171,19 +196,29 @@ func _support_tick() -> void:
 		var pt: String = q[1]
 		var team: int = q[2]
 		var pos: Vector3 = q[3]
-		var rad: float = q[4]
 		var back: Vector3 = q[5]
-		var a := world.rng.randf() * TAU
-		var r := sqrt(world.rng.randf()) * rad
-		var tgt := pos + Vector3(cos(a) * r, 0.0, sin(a) * r)
 		var side := back.normalized().cross(Vector3.UP)
 		var origin := pos + back + side * world.rng.randf_range(-40, 40)
 		origin.y = 3.0
-		var speed: float = float({"grad": 140.0, "arty": 110.0}.get(pt, 60.0))
-		var T: float = (4.5 if pt != "arty" else 6.0) + Defs.flat(tgt - origin).length() / float(speed)
+		var tgt: Vector3
+		var T: float
+		var splash := false
+		if q.size() > 7:
+			# a battery's round: its aim point, the battery's aiming error and the
+			# gun's own dispersion, flown for the battery's time of flight
+			tgt = FireMission.fall(world.rng, pos, -back, q[4] as Vector2, q[7] as Vector3)
+			T = float(q[8]) + world.rng.randf_range(-0.2, 0.2)
+			splash = bool(q[9])
+		else:
+			var rad: float = q[4]
+			var a := world.rng.randf() * TAU
+			var r := sqrt(world.rng.randf()) * rad
+			tgt = pos + Vector3(cos(a) * r, 0.0, sin(a) * r)
+			var speed: float = float({"grad": 140.0, "arty": 110.0}.get(pt, 60.0))
+			T = (4.5 if pt != "arty" else 6.0) + Defs.flat(tgt - origin).length() / float(speed)
 		if pt == "mortar_illum":
 			tgt = world.flares.burst_point(tgt)  # (fuzed to burst high over the spot)
-		world.spawn("projectile", {"ptype": pt, "team": team, "pos": origin, "origin": origin, "target": tgt, "T": T, "thrower": 0, "by": int(q[6])})
+		world.spawn("projectile", {"ptype": pt, "team": team, "pos": origin, "origin": origin, "target": tgt, "T": T, "thrower": 0, "by": int(q[6]), "aim": pos, "splash": splash})
 		if pt in ["mortar", "mortar_smoke", "mortar_illum", "arty"] and world.rng.randf() < 0.5:
 			world.fx_event([Fx.FAR_SOUND, "mortar" if pt != "arty" else "cannon", -14.0, pos])
 
@@ -242,7 +277,7 @@ func tier_needed(team: int, item: String) -> String:
 func can_research(team: int, key: String) -> bool:
 	if not Defs.UPGRADES.has(key) or has_upgrade(team, key) or not team in Defs.UPGRADES[key].teams:
 		return false
-	for r in Defs.requires_of(key):
+	for r: Variant in Defs.requires_of(key):
 		if not has_upgrade(team, String(r)):
 			return false
 	return true
@@ -267,7 +302,7 @@ func apply_upgrade(team: int, key: String) -> void:
 	var got := ""
 	if u.has("unlocks"):
 		var names := []
-		for it in u.unlocks:
+		for it: Variant in u.unlocks:
 			names.append(Defs.item_name(String(it)))
 		got = " Now available: %s." % ", ".join(names)
 	world.send_msg(team, "info", "Research complete: %s.%s" % [u.name, got])
@@ -292,7 +327,7 @@ func fobs(team: int, include_wrecked := true) -> Array:
 func nearest_fob(team: int, pos: Vector3) -> Structure:
 	var best: Structure = null
 	var bd := 1e9
-	for f in fobs(team):
+	for f: Variant in fobs(team):
 		var d: float = Defs.flat(f.position - pos).length() + (60.0 if f.wrecked else 0.0)
 		if d < bd:
 			bd = d
@@ -302,7 +337,7 @@ func nearest_fob(team: int, pos: Vector3) -> Structure:
 
 func supply_total(team: int) -> int:
 	var n := 0
-	for f in fobs(team):
+	for f: Variant in fobs(team):
 		n += int(f.supply)
 	return n
 
@@ -312,7 +347,7 @@ func towns(team := -2) -> Array:
 	if team == -2:
 		return town_list
 	var out := []
-	for tn in town_list:
+	for tn: Variant in town_list:
 		if tn.team == team:
 			out.append(tn)
 	return out
@@ -330,7 +365,7 @@ func income(team: int) -> int:
 	while not l.is_empty() and world.time - float(l[0][0]) > 120.0:
 		l.pop_front()
 	var n := 0
-	for it in l:
+	for it: Variant in l:
 		n += int(it[1])
 	return int(n * 60.0 / clampf(world.time, 30.0, 120.0))
 
@@ -340,19 +375,19 @@ func income(team: int) -> int:
 func spend(team: int, pos: Vector3, amount: int) -> bool:
 	var arr := []
 	var total := 0
-	for f in fobs(team, false):
+	for f: Variant in fobs(team, false):
 		arr.append([Defs.flat(f.position - pos).length(), f])
 		total += int(f.supply)
 	if total < amount:
 		return false
-	arr.sort_custom(func(a, b) -> bool: return a[0] < b[0])
-	for it in arr:
+	arr.sort_custom(func(a: Variant, b: Variant) -> bool: return a[0] < b[0])
+	for it: Variant in arr:
 		if it[1].supply >= amount:
 			it[1].supply -= amount
 			it[1].net_dirty = true
 			return true
 	var left := amount
-	for it in arr:
+	for it: Variant in arr:
 		var take := mini(left, int(it[1].supply))
 		if take <= 0:
 			continue
@@ -402,7 +437,7 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 		return null
 	var bay := 0
 	if kind in ["mg_nest", "hmg_nest"]:
-		var spot := world.trench_mount_spot(pos, yaw)
+		var spot := TrenchSpots.trench_mount_spot(world, pos, yaw)
 		if not spot.is_empty():
 			pos = spot.pos
 			yaw = float(spot.yaw)
@@ -419,14 +454,14 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 	if kind == "field_bridge":
 		# a Bailey launched across (the Coalition's) or a pontoon bridge
 		# floated across (the Rebels'), from bank to bank
-		var sp := world.field_bridge_span(pos, yaw)
+		var sp := BuildSites.field_bridge_span(world, pos, yaw)
 		var v := BridgeModels.BAILEY if team == 0 else BridgeModels.PONTOON
 		pos = sp[0]
 		# (launched from the bank our side holds: its near end, -z, toward our FOBs)
 		var out := Defs.dir_of(yaw) * (float(sp[1]) * 0.5)
 		var near := INF
 		var far := INF
-		for f in fobs(team, false):
+		for f: Variant in fobs(team, false):
 			near = minf(near, Defs.flat(f.position - (pos + out)).length())
 			far = minf(far, Defs.flat(f.position - (pos - out)).length())
 		if far < near:
@@ -437,7 +472,7 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 		props["size"] = Vector3(BridgeModels.HALF_WIDTH[v] * 2.0, 0.0, float(sp[1]))
 	if kind == "stone_ford":
 		# (laid on the ford nearest the click, square across the stream)
-		var sf := world.stone_ford_at(pos)
+		var sf := BuildSites.stone_ford_at(world, pos)
 		pos = sf[0]
 		yaw = sf[1]
 		props["yaw"] = yaw
@@ -456,11 +491,11 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 	var builders := sqs
 	if builders.is_empty():
 		var bd := 1e9
-		for sq in world.squads.values():
+		for sq: Variant in world.squads.values():
 			if not world.can_command_unit(peer, sq.team, sq.owner) or sq.order == SquadOrder.BUILD:
 				continue
 			var eng := false
-			for m in sq.members:
+			for m: Variant in sq.members:
 				if m.udef.get("engineer", false):
 					eng = true
 			if not eng:
@@ -470,7 +505,7 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 				bd = d
 				builders = [sq]
 	world.take_command(peer, builders, [])
-	for sq in builders:
+	for sq: Variant in builders:
 		sq.order_work(st)
 	return st
 
@@ -553,13 +588,13 @@ func rebuild_network(team: int) -> void:
 	if depot == null:
 		return
 	var list := fobs(team)
-	list.sort_custom(func(a, b) -> bool: return a.completed_order < b.completed_order)
+	list.sort_custom(func(a: Variant, b: Variant) -> bool: return a.completed_order < b.completed_order)
 	var nodes := [depot]
 	var polys := []
-	for f in list:
+	for f: Variant in list:
 		var best: Structure = depot
 		var bd := 1e9
-		for n in nodes:
+		for n: Variant in nodes:
 			var d: float = Defs.flat(n.position - f.position).length()
 			if d < bd:
 				bd = d
@@ -574,7 +609,7 @@ func rebuild_network(team: int) -> void:
 		_bulldoze(poly)
 		polys.append(poly)
 		nodes.append(f)
-	for tn in town_list:
+	for tn: Variant in town_list:
 		if tn.team == team:
 			_town_road(tn, polys)
 	world.set_roads(team, polys)
@@ -584,7 +619,7 @@ func rebuild_network(team: int) -> void:
 func _town_road(tn: Structure, polys: Array) -> void:
 	var best: Structure = null
 	var bd := 1e9
-	for f in fobs(tn.team, false):
+	for f: Variant in fobs(tn.team, false):
 		var d: float = Defs.flat(f.position - tn.position).length()
 		if d < bd:
 			bd = d
@@ -613,7 +648,7 @@ func _bulldoze(poly: PackedVector3Array) -> void:
 	for i in range(poly.size() - 1):
 		var a := poly[i]
 		var b := poly[i + 1]
-		for st in world.structures_near((a + b) * 0.5, a.distance_to(b) * 0.5 + 4.0):
+		for st: Variant in world.structures_near((a + b) * 0.5, a.distance_to(b) * 0.5 + 4.0):
 			if st.team >= 0 or not st.smashable or st.gone:
 				continue
 			if Defs.dist_point_segment(Defs.flat(st.position), Defs.flat(a), Defs.flat(b)) < 2.6 + st.foot.length() * 0.5:
@@ -631,7 +666,7 @@ func route_to(f: Structure) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	if cur == null or cur.skind != StructureKind.DEPOT:
 		return out
-	for c in chain:
+	for c: Variant in chain:
 		var leg: PackedVector3Array = c.road
 		# Each FOB's road runs from just outside the one before it, and that
 		# one's own road ends at its near side: put end to end, the two were
@@ -657,7 +692,7 @@ func _poly_len(poly: PackedVector3Array) -> float:
 ## seed's battle was decided by the map. A long road still costs: a lorry that
 ## isn't back in time holds up the next.
 func _trucks(dt: float) -> void:
-	for tn in town_list:
+	for tn: Variant in town_list:
 		_town_truck(tn, dt)
 	for t in 2:
 		_resurvey_t[t] = float(_resurvey_t[t]) - dt
@@ -897,12 +932,12 @@ func _fire_the_dump(st: Structure) -> int:
 ## whoever fights beside him.
 func ai_supply(team: int) -> float:
 	var ai := false
-	for c in world.commanders:
+	for c: Variant in world.commanders:
 		if c.team == team:
 			ai = true
 	if not ai:
 		return 1.0
-	for id in Net.players:
+	for id: Variant in Net.players:
 		if int(Net.players[id].get("team", -1)) == team:
 			return 1.0
 	return float(Defs.AI_LEVELS[Defs.ai_level_of(world.settings, team)].supply)
@@ -953,7 +988,7 @@ func spawn_squad(key: String, team: int, owner: int, pos: Vector3, dest := Vecto
 	if dest != Vector3.INF and Defs.flat(dest - pos).length() > 1.0:
 		face = Defs.flat(dest - pos).normalized()
 	var i := 0
-	for ut in def.members:
+	for ut: Variant in def.members:
 		var off := Vector3((i % 3 - 1) * 1.4, 0, (i / 3) * 1.4)
 		var p := world.nav.nearest_walkable(pos + off)
 		var s: Soldier = world.spawn("soldier", {"utype": ut, "team": team, "owner": owner, "pos": p, "yaw": Defs.yaw_of(face), "squad": sq.sid, "name": random_name(team)})
@@ -969,12 +1004,12 @@ func spawn_squad(key: String, team: int, owner: int, pos: Vector3, dest := Vecto
 func rejoin_squad(s: Soldier) -> void:
 	var owner := s.owner_peer
 	if owner > 0 and not Net.players.has(owner):
-		owner = world.acting_owner(owner, s.team)
+		owner = world.players.acting_owner(owner, s.team)
 		s.owner_peer = owner
 		world.push_props(s, {"owner": owner})
 	var best: Squad = null
 	var bd := 90.0
-	for sq in world.squads.values():
+	for sq: Variant in world.squads.values():
 		if sq.owner != owner or sq.team != s.team or sq.members.size() >= 6:
 			continue
 		var d: float = Defs.flat(sq.centroid() - s.position).length()
@@ -1051,7 +1086,7 @@ func tunnel_exit(st: Structure, ex: Structure, peer: int) -> void:
 	var dist := Defs.flat(ex.position - st.position).length()
 	var tt := 1.0 if st == ex else 3.0 + dist / (28.0 if has_upgrade(st.team, "deep_tunnels") else 14.0)
 	var moved := 0
-	for s in st.inside.duplicate():
+	for s: Variant in st.inside.duplicate():
 		if s.gone or not world.can_command_unit(peer, s.team, s.owner_peer):
 			continue
 		s.hidden_reason = "tunnel_travel"
@@ -1088,7 +1123,7 @@ func _reserves() -> void:
 		_reserve_t[t] = world.time + 75.0
 		# to the side's first commander still in the battle (or the AI)
 		var owner := -1 - t
-		for id in Net.players:
+		for id: Variant in Net.players:
 			if int(Net.players[id].team) == t:
 				owner = int(id)
 				break
@@ -1116,7 +1151,7 @@ func _prisoners() -> void:
 						c = null
 					if c:
 						s.captor = c
-						c.start_captor(s)
+						SoldierCaptivity.start_captor(c, s)
 			Soldier.Life.CAPTIVE:
 				if not _captor_ok(s):
 					s.captor = null
@@ -1228,7 +1263,7 @@ func _give_intel(p: Soldier, mode: String) -> void:
 	var to_team := 1 - p.team
 	var facts := []
 	var fl := fobs(about)
-	for f in fl:
+	for f: Variant in fl:
 		var n := 0
 		for s in world.soldiers_near(f.position, 25.0):
 			if s.team == about and s.life == Soldier.Life.ALIVE:
@@ -1263,10 +1298,10 @@ func _give_intel(p: Soldier, mode: String) -> void:
 					facts.append(["pq%d_%s" % [st.eid, st.queue[0].item], "They're making %s at the %s %s." % [Defs.item_name(String(st.queue[0].item)), st.display_name().to_lower(), where], st.position])
 			StructureKind.MEDIC_TENT:
 				facts.append(["mt%d" % st.eid, "Our medic tent is %s." % where, st.position])
-	for f in fl:
+	for f: Variant in fl:
 		if f.truck and not f.truck.gone:
 			facts.append(["tr%d" % f.truck.eid, "A supply truck is driving to %s right now. It's at %s." % [f.display_name(), Defs.grid_ref(f.truck.position)], f.truck.position])
-	for tn in towns(about):
+	for tn: Variant in towns(about):
 		facts.append(["tn%d" % tn.eid, "We hold %s. There's %d supply in the dump there." % [tn.sname, int(tn.supply)], tn.zone_c])
 		if tn.truck and not tn.truck.gone:
 			facts.append(["tt%d" % tn.truck.eid, "A truck is bringing supply from %s. It's at %s." % [tn.sname, Defs.grid_ref(tn.truck.position)], tn.truck.position])
@@ -1279,12 +1314,12 @@ func _give_intel(p: Soldier, mode: String) -> void:
 		if v.team == about and v.vkind != "truck":
 			veh += 1
 	facts.append(["army", "We've only got about %d men and %d vehicles left." % [men, veh], null])
-	for c in world.commanders:
+	for c: Variant in world.commanders:
 		if c.team == about and c.attack_target and not c.attack_target.gone:
 			facts.append(["plan%d" % c.attack_target.eid, "They're planning to hit %s." % c.attack_target.display_name(), c.attack_target.position])
 	var given: Array = p.get_meta("given", [])
 	var pool := []
-	for fct in facts:
+	for fct: Variant in facts:
 		if not fct[0] in given:
 			pool.append(fct)
 	if pool.is_empty():
@@ -1391,7 +1426,7 @@ func _visibility() -> void:
 		_vis_ent(s, cells)
 	for v in world.vehicles:
 		_vis_ent(v, cells)
-	for d in world.drones:
+	for d: Variant in world.drones:
 		_vis_ent(d, cells)
 	for st in world.owned_structures:
 		if st.team >= 0:
@@ -1415,7 +1450,7 @@ func _debug_vision() -> void:
 			if p.team == t and p.ptype in [ProjectileKind.JET, ProjectileKind.A10, ProjectileKind.AC130]:
 				air += 1
 		var sees := 0
-		for e in world.soldiers + world.vehicles:
+		for e: Variant in world.soldiers + world.vehicles:
 			if e.team >= 0 and e.team != t and ((e.vis_mask >> t) & 1) == 1 and (not (e is Soldier) or e.life == Soldier.Life.ALIVE):
 				sees += 1
 		var towers := 0
@@ -1478,11 +1513,11 @@ func _vis_ent(e: Entity, cells: Array) -> void:
 		if e.team == t:
 			m |= 1 << t
 			continue
-		var obs = cells[t].get(k)
+		var obs: Variant = cells[t].get(k)
 		if obs == null:
 			continue
 		var lit := -1  # (worked out once, the first time an eye needs it)
-		for o in obs:
+		for o: Variant in obs:
 			var d2 := Defs.flat(o[0] - e.position).length_squared()
 			if d2 > o[1] * hide * hide:
 				continue
@@ -1510,7 +1545,7 @@ func _vis_ent(e: Entity, cells: Array) -> void:
 		# what each side has seen, and where: the intel picture it keeps
 		for t in 2:
 			if t != e.team and ((m >> t) & 1) == 1:
-				var sg = sighted[t].get(e.eid)
+				var sg: Variant = sighted[t].get(e.eid)
 				if sg == null:
 					sighted[t][e.eid] = [e, e.position, world.time]
 				else:
@@ -1530,19 +1565,19 @@ func team_summary() -> Array:
 	for t in 2:
 		var fl := []
 		var sup := 0
-		for f in fobs(t):
+		for f: Variant in fobs(t):
 			var status: String = "Wrecked" if f.wrecked else f.supply_status
 			fl.append([f.eid, f.sname, int(f.supply), status])
 			sup += int(f.supply)
 		# every squad's current orders, for the map graphics: sid -> [order, where, facing, order number]
 		var sq := {}
-		for s in world.squads.values():
+		for s: Variant in world.squads.values():
 			if s.team != t or not s.has_alive_members():
 				continue
-			var pl = null
+			var pl: Variant = null
 			if s.plan != null:
 				var role := "assault"
-				for e in s.plan.support:
+				for e: Variant in s.plan.support:
 					if e.sq == s and int(e.team) < 0:
 						role = "support"
 				pl = s.plan.info() + [role]
@@ -1550,12 +1585,12 @@ func team_summary() -> Array:
 			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(s.morale) if s.morale >= 0.0 else -1, s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
 		var intel := {}
-		for s in world.squads.values():
+		for s: Variant in world.squads.values():
 			if s.team != t:
 				continue
-			for id in s.known:
+			for id: Variant in s.known:
 				var k: Dictionary = s.known[id]
-				var e = k.e
+				var e: Variant = k.e
 				if e == null or e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
 					continue
 				var age: float = world.time - float(k.t)
@@ -1570,9 +1605,9 @@ func team_summary() -> Array:
 		# and everything the side's eyes have seen - its towers, drones and
 		# recon flights as much as its men - where it was last seen
 		var sg: Dictionary = sighted[t]
-		for id in sg.keys():
+		for id: Variant in sg.keys():
 			var it: Array = sg[id]
-			var e2 = it[0]
+			var e2: Variant = it[0]
 			var age2: float = world.time - float(it[2])
 			if not is_instance_valid(e2) or e2.gone or (e2 is Soldier and e2.life != Soldier.Life.ALIVE) or age2 > 90.0:
 				sg.erase(id)
@@ -1582,11 +1617,11 @@ func team_summary() -> Array:
 			intel[id] = [it[1], String(MapSymbols.vehicle_symbol(e2.vkind)[0]) if e2 is Vehicle else "inf", age2]
 		var il := intel.values()
 		if il.size() > 80:
-			il.sort_custom(func(a, b) -> bool: return float(a[2]) < float(b[2]))
+			il.sort_custom(func(a: Variant, b: Variant) -> bool: return float(a[2]) < float(b[2]))
 			il = il.slice(0, 80)
 		# the towns held: [eid, name, in the dump, status, supply a minute, the FOB its trucks run to]
 		var tl := []
-		for tn in town_list:
+		for tn: Variant in town_list:
 			if tn.team == t:
 				var to: String = tn.supply_parent.sname if tn.supply_parent and not tn.supply_parent.gone else ""
 				tl.append([tn.eid, tn.sname, int(tn.supply), tn.supply_status, int(round(tn.town_rate())), to])

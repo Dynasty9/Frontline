@@ -62,7 +62,7 @@ static func pull(k: VehicleModels, parent: Node3D, at: Vector3, normal: Vector3,
 	# under 2.5 mm is less than a pixel, so a pad that small is a plain plate.
 	var pad := Vector3(radius * 3.2, radius * 0.45, radius * 3.2)
 	var plate: Mesh = BevelMesh.make(pad, radius * 0.12) if radius * 0.12 >= 0.0025 else Res.box(pad)
-	for p in [a, b]:
+	for p: Variant in [a, b]:
 		k._add(parent, plate, mat, col, p, basis.get_euler())
 		VehicleBody.rod(k, parent, p, p + rise, radius, mat, col, 6, false, -1.0, false, true)
 	VehicleBody.rod(k, parent, a + rise, b + rise, radius, mat, col, 8, false)
