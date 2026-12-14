@@ -1081,3 +1081,24 @@ updates of a 60 s stress battle, and two 240 s AI battles (seeds 3 and 7)
 recorded the same 120 fingerprints each. `tests/unit/danger_hot.gd` checks the
 map and the list against the old way. What is left is the graphs' real work:
 re-weighting the clusters whose danger did change.
+
+## Every man's "doing" label comes due on a tick of his own (14 December 2026)
+
+What each man is doing ("Bandaging Doyle", "Pinned"), shown to the players
+and sent in the snapshots, is worked out again every 0.25 s
+(`SoldierBody.doing_t`). Every man started that timer at nought, so all of them
+came due on the same tick: in the 480-man combat battle that tick took every
+man through `sim_after_upkeep` (about 480 against the usual 300) and
+`_update_doing` cost about 8 ms instead of 0.3. Each man now starts it at one of
+eight ticks, from his eid (`Soldier.on_spawned`), so the dice are left alone.
+
+| combat, 480 men, Godot 4.8, 50 s measured | main | this |
+| --- | --- | --- |
+| tick p95, seeds 3 / 5 | 54.5 / 54.3 ms | 51.1 / 50.4 ms |
+| tick p99, seeds 3 / 5 | 82.0 / 74.1 ms | 77.1 / 71.4 ms |
+| worst tick, seeds 3 / 5 | 176 / 111 ms | 97 / 85 ms |
+
+The label is only shown and sent: two 240 s AI battles (seeds 3 and 7) hashed
+every 2 s on every entity's place, health, life, posture and act, every squad
+and the dice came out the same 120 times each. (The replay's own `@sum` does
+change, as it hashes the snapshots and the label is in them.)
