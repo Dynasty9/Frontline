@@ -11,9 +11,6 @@ const CLASSES := {
 }
 const MAX_RIGS := {"s": 22, "m": 16, "l": 10}
 const RIG_LIFE := 2.6
-## Lingering plumes: [scale, column particles, column life, haze particles, haze life, seconds of emission]
-const PLUMES := {"M": [1.0, 30, 13.0, 6, 16.0, 7.0], "L": [1.7, 52, 20.0, 10, 24.0, 16.0]}
-const MAX_PLUMES := {"M": 8, "L": 6}
 const SMALL_KINDS := ["dust", "smoke", "fire", "spark", "dirt_spurt", "brass", "water_spurt"]
 
 ## FL_DEBUG_SMOKE_HIDE: smoke screens not drawn (their shadows still are), for measuring.
@@ -55,7 +52,8 @@ var _tread_prints: MultiMesh
 var _next_print := 0
 var _decals: Array = []  # [decal, t, life, initial strength]
 var _burners: Array = []  # [node, target, t, life]
-var _plumes := {"M": [], "L": []}  # [node, t, emit seconds, life] - smoke that hangs over a strike
+
+
 var _late_clods: Array = []  # [pos, size, t] clods that land once the debris comes down
 var _rig_check_t := 0.0
 var _rig_clock := 0.0
@@ -97,8 +95,8 @@ func prewarm(at: Vector3) -> void:
 			_fire_layer(rig.get_meta("layers")[key], 1.0, 0.0)
 	for kind: Variant in SMALL_KINDS:
 		puff(kind, p)
-	plume(p, 1.0)
-	plume(p + Vector3(20, 0, 0), 2.4)
+	strike_plumes.start(p, 1.0)
+	strike_plumes.start(p + Vector3(20, 0, 0), 2.4)
 	var b := make_burner(1.0)
 	# Shader warm-up is not a battlefield heat source: it must not thaw snow.
 	_burners.erase(b)
@@ -136,13 +134,7 @@ func prewarm(at: Vector3) -> void:
 		for kind: Variant in SMALL_KINDS:
 			for e: Variant in _small[kind][0]:
 				(e as GeometryInstance3D).visible = false
-		for cls: Variant in _plumes:
-			for e: Variant in _plumes[cls]:
-				e[1] = 9999.0
-				for key: String in ["col", "haze"]:
-					var ps: GeometryInstance3D = (e[0] as Node3D).get_meta(key)
-					set_emitting(ps, false)
-					ps.visible = false
+		strike_plumes.stop_all()
 		b.queue_free()
 		ss.queue_free()
 		cm.queue_free()
@@ -857,7 +849,7 @@ func _blast_on_ground(p: Vector3, size: float, kind: String, gy: float, layers: 
 	if layers.has("afterburn") and kind == "fuel" and size >= 1.3:
 		_fire_layer(layers.afterburn, fx, sv + 5.0)
 	if kind == "fuel" and size >= 0.9 and detail > 0.35 and not OS.has_environment("FL_NO_PLUMES"):
-		plume(p, size)
+		strike_plumes.start(p, size)
 	if Settings.get_v("decals") and not BattleScars.on_ground():
 		# (where the ground keeps its scars the burst's soot is in them: BattleScars.blast)
 		# HE exposes soil; it does not leave the broad black soot of a fuel
@@ -1089,6 +1081,10 @@ var _char_shader: Shader
 var _smoulders: Array = []  # [holder, t, secs]
 ## The grass fires and the embers they leave (GroundFires).
 var ground_fires := GroundFires.new(self)
+## Boats going down and their wreckage (SinkingBoats).
+var sinking := SinkingBoats.new(self)
+## The smoke left standing over strikes (StrikePlumes).
+var strike_plumes := StrikePlumes.new(self)
 var ember_tex: ImageTexture  # the glow: hot cracks and spots in a ragged disc
 var ember_mask: ImageTexture  # where it glows (the decal's albedo alpha: black ash under the glow)
 
@@ -2212,109 +2208,6 @@ func make_bow_sheets(size: float) -> Array:
 	return out
 
 
-# --- a boat going down ---------------------------------------------------------------
-
-var _sinking: Array = []  # [holder, model, its transform afloat, t, seconds, hull, roll, pitch, burner, next boil]
-var _flotsam: Array = []  # [node, drift, spin, t, life, size]
-
-
-## A boat sunk: her model (handed over by the vehicle as it's cleared away)
-## floods and settles, lists over and goes down by the head or the stern,
-## burning till the water closes over the fire; foam boils up along her as
-## the air comes out, and she leaves a slick of oil with wreckage in it. A
-## small boat swamps and rolls; a ship takes longer, her bow or stern rising
-## as she goes.
-func sink(model: Node3D, burner: Node3D, xf: Transform3D, hull: Vector3) -> void:
-	var h := Node3D.new()
-	add_child(h)
-	h.transform = xf
-	h.add_child(model)
-	var big := hull.z > 14.0
-	if burner:
-		model.add_child(burner)
-		burner.transform = model.transform.affine_inverse() * burner.transform
-		set_burning(burner, 1.0, 1.0)
-	var roll := (1.0 if randf() < 0.5 else -1.0) * (randf_range(0.22, 0.4) if big else randf_range(0.6, 1.4))
-	var pitch := (1.0 if randf() < 0.5 else -1.0) * (randf_range(0.2, 0.4) if big else randf_range(0.08, 0.22))
-	_sinking.append([h, model, model.transform, 0.0, 9.0 + hull.z * 0.6, hull, roll, pitch, burner, 0.0])
-	var wv := water_view()
-	if wv:
-		wv.foam(xf.origin, hull.z * 0.5 + 2.0, 8.0, WaterView.BOIL)
-		wv.foam(xf.origin, hull.z * 0.7 + 3.0, 6.0, WaterView.RING)
-
-
-func _tick_sinking(dt: float) -> void:
-	var wv := water_view()
-	for i in range(_sinking.size() - 1, -1, -1):
-		var sk: Array = _sinking[i]
-		var h: Node3D = sk[0]
-		var m: Node3D = sk[1]
-		sk[3] += dt
-		var u: float = sk[3] / float(sk[4])
-		var hull: Vector3 = sk[5]
-		# she settles fast as she floods, hangs a while listing over, then goes
-		var deep := hull.y + 3.5
-		var y := -0.6 * smoothstep(0.0, 0.2, u) - (deep - 0.6) * pow(smoothstep(0.2, 1.0, u), 2.0)
-		var roll: float = float(sk[6]) * smoothstep(0.0, 0.55, u)
-		var pitch: float = float(sk[7]) * pow(smoothstep(0.15, 0.95, u), 1.4)
-		if is_instance_valid(m):
-			m.transform = Transform3D(Basis.from_euler(Vector3(pitch, 0.0, roll)), Vector3(0, y, 0)) * (sk[2] as Transform3D)
-		# the fire burns till the water reaches it
-		var b: Variant = sk[8]
-		if b != null and is_instance_valid(b) and (b as Node3D).global_position.y < WaterMap.LEVEL + 0.4:
-			set_burning(b, 0.0, 0.0)
-			sk[8] = null
-		# the air coming out of her: foam boiling up along her length
-		sk[9] -= dt
-		if wv and sk[9] <= 0.0 and u < 0.97:
-			sk[9] = randf_range(0.3, 0.6)
-			var at := h.transform * Vector3(randf_range(-0.4, 0.4) * hull.x, 0, randf_range(-0.45, 0.45) * hull.z)
-			wv.foam(at, randf_range(1.4, 2.4) * maxf(1.0, hull.x * 0.45), randf_range(3.0, 5.0), WaterView.BOIL)
-		if u >= 1.0:
-			if wv:
-				wv.foam(h.position, hull.z * 0.45 + 2.5, 9.0, WaterView.BOIL)
-				wv.foam(h.position, hull.z * 1.1 + 6.0, 150.0, WaterView.OIL)
-			_wreckage(h.position, hull)
-			h.queue_free()
-			_sinking.remove_at(i)
-	for i in range(_flotsam.size() - 1, -1, -1):
-		var f: Array = _flotsam[i]
-		var n: Node3D = f[0]
-		f[3] += dt
-		var age: float = f[3]
-		var life: float = f[4]
-		f[1] = (f[1] as Vector3) * exp(-dt * 0.08)
-		n.position += (f[1] as Vector3) * dt
-		n.rotation.y += float(f[2]) * dt
-		# bobbing on the swell, waterlogged in the end and gone
-		var swell := wv.height_at(n.position) if wv else 0.0
-		var sunk := smoothstep(life - 8.0, life, age) * float(f[5]) * 1.5
-		n.position.y = WaterMap.LEVEL + swell + 0.03 * sin(age * 1.7 + float(i)) - sunk
-		n.rotation.x = 0.12 * sin(age * 1.3 + float(i) * 2.1)
-		n.rotation.z = 0.1 * sin(age * 1.1 + float(i))
-		if age >= life:
-			n.queue_free()
-			_flotsam.remove_at(i)
-
-
-## What floats up from a wreck: planks, crates, cushions, a life jacket,
-## drifting apart on the slick.
-func _wreckage(p: Vector3, hull: Vector3) -> void:
-	var cols := [Color(0.55, 0.44, 0.3), Color(0.46, 0.37, 0.26), Color(0.62, 0.62, 0.6), Color(0.9, 0.4, 0.08), Color(0.75, 0.73, 0.68)]
-	var big := 1.0 if hull.z < 14.0 else 1.5
-	for i in int(clampf(hull.z * 0.6, 6.0, 16.0)):
-		var b := MeshInstance3D.new()
-		var sz := randf_range(0.25, 0.8) * big
-		b.mesh = Res.box(Vector3(sz, sz * 0.22, sz * randf_range(0.6, 2.8)))
-		b.material_override = Res.mat(cols[i % cols.size()])
-		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(b)
-		b.position = p + Vector3(randf_range(-0.6, 0.6) * hull.x, 0, randf_range(-0.4, 0.4) * hull.z)
-		b.rotation.y = randf() * TAU
-		var drift := Vector3(randf_range(-1.0, 1.0), 0, randf_range(-1.0, 1.0)) * randf_range(0.2, 0.8)
-		_flotsam.append([b, drift, randf_range(-0.25, 0.25), 0.0, randf_range(50.0, 90.0), sz * 0.3])
-
-
 ## Dust kicked up behind a moving vehicle (continuous; emitting follows speed):
 ## a low skirt of it thrown off the wheels or the tracks, on every setting.
 func make_dust(size: float, track := false) -> GeometryInstance3D:
@@ -2531,11 +2424,11 @@ func _process(dt: float) -> void:
 
 func _view_process(dt: float) -> void:
 	_rig_clock += dt
-	_tick_plumes(dt)
+	strike_plumes.tick(dt)
 	if not _brands_flying.is_empty():
 		_tick_brands(dt)
-	if not _sinking.is_empty() or not _flotsam.is_empty():
-		_tick_sinking(dt)
+	if sinking.busy():
+		sinking.tick(dt)
 	_tick_late_clods(dt)
 	_tick_waves(dt)
 	_tick_decals(dt)
@@ -2730,7 +2623,7 @@ void fragment() {
 static var FLAME_SHADER: String = preload("res://scripts/shaders/vfx/flame.gdshaderinc").code
 
 
-## The ground a grass fire has burnt over (Vfx._burn_disc). A real grass fire
+## The ground a grass fire has burnt over (GroundFires._burn_disc). A real grass fire
 ## is a thin line of flame working out across the field, bright where the
 ## grass is going up, black ground behind it with embers winking out in the
 ## ash, the line itself ragged where the grass grew thicker or thinner.
@@ -2744,157 +2637,3 @@ static var CHAR_SHADER: String = preload("res://scripts/shaders/vfx/char.gdshade
 
 
 static var ROOF_CHAR_SHADER: String = preload("res://scripts/shaders/vfx/roof_char.gdshaderinc").code
-
-
-# --- lingering plumes ------------------------------------------------------------------
-# A strike leaves smoke behind: a column that keeps billowing up out of the
-# crater for a while, swelling and leaning downwind as it rises, and a haze of
-# dust and smoke that rolls out along the ground and hangs there. Several hits
-# close together feed the same plume, so a barrage builds one great drifting
-# cloud over the target instead of a row of puffs. The emitters work in world
-# space, so moving one to a new strike never cuts off the smoke already up.
-
-func _build_plume(cls: String) -> Node3D:
-	var spec: Array = PLUMES[cls]
-	var k: float = spec[0]
-	var h := Node3D.new()
-	add_child(h)
-	var pm := _pm(Vector3.UP, 24.0, 0.9 * k, 2.6 * k, Vector3(0.2, 0.22, 0.08), 2.0 * k, 3.4 * k)
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pm.emission_sphere_radius = 1.1 * k
-	pm.damping_min = 0.16
-	pm.damping_max = 0.26
-	pm.angular_velocity_min = -7.0
-	pm.angular_velocity_max = 7.0
-	pm.turbulence_enabled = true
-	pm.turbulence_noise_strength = 1.6
-	pm.turbulence_noise_scale = 9.0
-	pm.turbulence_influence_min = 0.02
-	pm.turbulence_influence_max = 0.06
-	pm.scale_curve = _curve([Vector2(0, 0.45), Vector2(0.2, 1.0), Vector2(0.6, 1.9), Vector2(1, 2.7)])
-	pm.color_ramp = _ramp([0.0, 0.06, 0.25, 0.6, 1.0], [Color(0.12, 0.105, 0.09, 0.0), Color(0.13, 0.115, 0.1, 0.78), Color(0.21, 0.2, 0.19, 0.56), Color(0.32, 0.315, 0.31, 0.28), Color(0.42, 0.42, 0.41, 0.0)])
-	pm.color_initial_ramp = _ramp([0.0, 1.0], [Color(0.82, 0.82, 0.82), Color(1.18, 1.14, 1.1)])
-	var col := _sys(spec[1], spec[2], pm, smoke_mat)
-	col.one_shot = false
-	col.explosiveness = 0.0
-	col.randomness = 0.6
-	col.visibility_aabb = AABB(Vector3(-45, -5, -45), Vector3(90, 70, 90))
-	Mats.set_inst(col, &"density", 0.85)
-	Mats.set_inst(col, &"erode", 1.2)
-	pm = _pm(Vector3(1, 0, 0), 180.0, 0.4 * k, 1.5 * k, Vector3(0.12, 0.012, 0.05), 3.0 * k, 5.0 * k)
-	pm.flatness = 1.0
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
-	pm.emission_ring_axis = Vector3.UP
-	pm.emission_ring_radius = 2.4 * k
-	pm.emission_ring_inner_radius = 0.6 * k
-	pm.emission_ring_height = 0.3
-	pm.damping_min = 0.12
-	pm.damping_max = 0.2
-	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(0.3, 1.0), Vector2(1, 1.8)])
-	pm.color_ramp = _ramp([0.0, 0.1, 0.6, 1.0], [Color(0.32, 0.29, 0.25, 0.0), Color(0.33, 0.3, 0.26, 0.24), Color(0.38, 0.36, 0.33, 0.14), Color(0.42, 0.41, 0.39, 0.0)])
-	var hz := _sys(spec[3], spec[4], pm, smoke_mat)
-	hz.one_shot = false
-	hz.explosiveness = 0.0
-	hz.randomness = 0.5
-	hz.visibility_aabb = AABB(Vector3(-45, -5, -45), Vector3(90, 20, 90))
-	Mats.set_inst(hz, &"density", 0.6)
-	Mats.set_inst(hz, &"erode", 0.8)
-	hz.position = Vector3(0, 0.6, 0)
-	var cn := part(col)
-	var hn := part(hz)
-	h.add_child(cn)
-	h.add_child(hn)
-	h.set_meta("col", cn)
-	h.set_meta("haze", hn)
-	return h
-
-
-func plume(p: Vector3, size: float) -> void:
-	var cls := "L" if size >= 1.8 else "M"
-	var spec: Array = PLUMES[cls]
-	var emit: float = spec[5] * clampf(size / (2.3 if cls == "L" else 1.3), 0.6, 1.3)
-	var life: float = spec[2]
-	var ground := Vector3(p.x, world.ground_y(p) + 0.4 if world and p.y > -5.0 else p.y, p.z)
-	# another hit right next to a plume still going: feed that one
-	for e: Variant in _plumes.L + _plumes.M:
-		if float(e[1]) < float(e[2]) and (e[0] as Node3D).global_position.distance_to(ground) < 7.0:
-			e[1] = minf(float(e[1]), float(e[2]) * 0.25)
-			e[2] = maxf(float(e[2]), emit)
-			return
-	var arr: Array = _plumes[cls]
-	var pick: Variant = null
-	var oldest: Variant = null
-	for e: Variant in arr:
-		if float(e[1]) > float(e[2]) + float(e[3]):
-			pick = e
-			break
-		if oldest == null or float(e[1]) > float(oldest[1]):
-			oldest = e
-	if pick == null and arr.size() < int(MAX_PLUMES[cls]):
-		pick = [_build_plume(cls), 0.0, emit, life]
-		arr.append(pick)
-	elif pick == null:
-		pick = oldest  # its smoke already up keeps drifting: the emitters work in world space
-	var node: Node3D = pick[0]
-	node.global_position = ground
-	pick[1] = 0.0
-	# Sample once per activation, including when this holder is recycled.
-	var strength := randf_range(0.42, 1.0)
-	node.set_meta("strength", strength)
-	pick[2] = emit * lerpf(0.65, 1.1, strength)
-	pick[3] = life
-	var fx := Settings.fx_mult()
-	for key: String in ["col", "haze"]:
-		var ps: GeometryInstance3D = node.get_meta(key)
-		ps.visible = true
-		if key == "col":
-			var scale_k := float(spec[0]) * strength
-			pm_set(ps, &"scale_min", 2.0 * scale_k)
-			pm_set(ps, &"initial_velocity_max", 2.6 * scale_k)
-			pm_set(ps, &"scale_max", 3.4 * scale_k)
-		set_ratio(ps, clampf(fx * strength, 0.1, 1.0))
-		Mats.set_inst(ps, &"seed", randf() * 100.0)
-		set_emitting(ps, true)
-
-
-## (view) The strikes' pillars of smoke still standing, as [where, seconds
-## since it went up, how much smoke (0..1), how big]: the shade each throws
-## (SmokeShadow).
-func plume_columns() -> Array:
-	var out := []
-	for cls: Variant in _plumes:
-		var big := float(PLUMES[cls][0])
-		for e: Variant in _plumes[cls]:
-			var node: Node3D = e[0]
-			var t := float(e[1])
-			var emit := float(e[2])
-			var life := float(e[3])
-			var col: GeometryInstance3D = node.get_meta("col")
-			if not col.visible or t > emit + life:
-				continue
-			var amount := float(node.get_meta("strength", 1.0)) * smoothstep(0.0, 1.5, t) * (1.0 - smoothstep(emit * 0.6, emit + life * 0.6, t))
-			if amount > 0.02:
-				out.append([node.global_position, t, amount, big])
-	return out
-
-
-func _tick_plumes(dt: float) -> void:
-	var fx := clampf(Settings.fx_mult(), 0.1, 1.0)
-	for cls: Variant in _plumes:
-		for e: Variant in _plumes[cls]:
-			e[1] = float(e[1]) + dt
-			var t: float = e[1]
-			var emit: float = e[2]
-			var node: Node3D = e[0]
-			var col: GeometryInstance3D = node.get_meta("col")
-			var hz: GeometryInstance3D = node.get_meta("haze")
-			if t < emit:
-				# thick at first, thinning to a wisp before it stops
-				set_ratio(col, clampf(fx * float(node.get_meta("strength")) * maxf(0.12, exp(-t / (emit * 0.45))), 0.05, 1.0))
-				set_emitting(hz, t < emit * 0.4)
-			elif is_emitting(col):
-				set_emitting(col, false)
-				set_emitting(hz, false)
-			elif t > emit + float(e[3]) + 1.0 and col.visible:
-				col.visible = false
-				hz.visible = false

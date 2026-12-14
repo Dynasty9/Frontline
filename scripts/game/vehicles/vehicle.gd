@@ -2716,7 +2716,7 @@ func sink_view() -> void:
 		remove_child(b)
 	if spray:
 		Vfx.set_emitting(spray, false)
-	world.fx.vfx.sink(m, b, transform, _hull_size())
+	world.fx.vfx.sinking.start(m, b, transform, _hull_size())
 
 
 var _vm: VehicleModels = null
