@@ -275,7 +275,9 @@ void fragment() {
 			lv.x *= mirror;
 			float lobe = dot(mix(n.rgb, p.rgb, step(vec3(0.0), lv)), lv * lv) / max(alpha, 0.003);
 			float hot = k * near * clamp(0.15 + lobe, 0.0, 1.5);
-			color += mix(vec3(0.85, 0.22, 0.04), vec3(1.0, 0.5, 0.16), clamp(hot, 0.0, 1.0)) * hot * animation.z;
+			// (three times over: any less and it can't be told from the flash's own
+			// light on the cloud; at five the dust itself looks alight)
+			color += mix(vec3(0.85, 0.22, 0.04), vec3(1.0, 0.5, 0.16), clamp(hot, 0.0, 1.0)) * hot * 3.0 * animation.z;
 		}
 	}
 	// (a charge: how much of this point is fire, and how much of its smoke shows yet)
