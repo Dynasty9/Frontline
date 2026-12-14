@@ -107,11 +107,12 @@ func _ready() -> void:
 
 func _process(_dt: float) -> void:
 	var world: World = main.get("world")
-	if hooked and not (world and is_instance_valid(world)):
-		# (back at the menu: this battle is over)
-		queue_free()
+	if not is_instance_valid(world):
+		if hooked:
+			# (back at the menu: this battle is over)
+			queue_free()
 		return
-	if not (world and is_instance_valid(world)) or not world.srv:
+	if not world.srv:
 		return
 	if not hooked:
 		hooked = true
@@ -129,7 +130,7 @@ func _process(_dt: float) -> void:
 ## --fixed-fps the frames come as fast as the computer goes.
 func _physics_process(_dt: float) -> void:
 	var world: World = main.get("world")
-	if not hooked or not drive or done or not (world and is_instance_valid(world)) or world.building or not world.loaded:
+	if not hooked or not drive or done or not is_instance_valid(world) or world.building or not world.loaded:
 		return
 	if idle > 0:
 		# (the ticks the battle's host ran holding the battle for its player to load)

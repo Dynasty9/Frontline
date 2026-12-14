@@ -920,7 +920,7 @@ func _view_process(dt: float) -> void:
 				_motor_view()
 		if _beacon:
 			_beacon.scale = Vector3.ONE * _beacon_r * (0.8 + 0.4 * randf())
-		if _wire and is_instance_valid(_wire):
+		if is_instance_valid(_wire):
 			_wire.pay_out(_beacon.global_position if _beacon else model.global_position)
 		if not srv:
 			net_pos += vel * dt
@@ -929,18 +929,18 @@ func _view_process(dt: float) -> void:
 
 
 func on_despawn() -> void:
-	if _wire and is_instance_valid(_wire):
+	if is_instance_valid(_wire):
 		_wire.cut(_beacon.global_position if _beacon and model and model.is_inside_tree() else position)
 		_wire = null
 	if srv and ptype == ProjectileKind.SAM and world.air_defence:
 		world.air_defence.missile_gone(self)
-	if _gun_smoke and is_instance_valid(_gun_smoke):
+	if is_instance_valid(_gun_smoke):
 		Vfx.set_emitting(_gun_smoke, false)
 		var gs := _gun_smoke
 		get_tree().create_timer(3.0).timeout.connect(gs.queue_free)
 		_gun_smoke = null
 	# let the exhaust trail drift away instead of vanishing with the rocket
-	if trail and is_instance_valid(trail) and world.fx and world.fx.vfx:
+	if is_instance_valid(trail) and world.fx and world.fx.vfx:
 		var gp := trail.global_position
 		trail.reparent(world.fx.vfx)
 		trail.global_position = gp
@@ -1925,7 +1925,7 @@ func _a10_view(dt: float) -> void:
 	var firing := el >= 0.0 and el < A10_BURST
 	var fw := model.global_basis * Vector3.FORWARD
 	var nose := position + fw * 7.6 + Vector3(0, -0.3, 0)
-	if _vm and _vm.mg_tip and is_instance_valid(_vm.mg_tip) and _vm.mg_tip.is_inside_tree():
+	if _vm and is_instance_valid(_vm.mg_tip) and _vm.mg_tip.is_inside_tree():
 		nose = _vm.mg_tip.global_position  # the model's own gun muzzle
 	if _gun_smoke:
 		Vfx.set_emitting(_gun_smoke, firing)
