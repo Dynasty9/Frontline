@@ -4,7 +4,7 @@ Notes for AI coding agents (Claude Code, Codex, Copilot and the like) working on
 
 ## The project in one paragraph
 
-Frontline is a squad-level military RTS written entirely in **GDScript for Godot 4.7** (standard build, not .NET). Models and sounds are generated in code at runtime. Explosion clouds use baked CC0 fluid simulations (credits in `assets/vfx/LICENSE.md`, offline tools in `tools/vfx/`); ground materials use bundled CC0 photographs (credits in `assets/terrain/LICENSE.md`). Multiplayer is server-authoritative. The host simulates everything, including the AI, and clients only draw what they're sent.
+Frontline is a squad-level military RTS written entirely in **GDScript for Godot 4.8** (standard build, not .NET). Models and sounds are generated in code at runtime. Explosion clouds use baked CC0 fluid simulations (credits in `assets/vfx/LICENSE.md`, offline tools in `tools/vfx/`); ground materials use bundled CC0 photographs (credits in `assets/terrain/LICENSE.md`). Multiplayer is server-authoritative. The host simulates everything, including the AI, and clients only draw what they're sent.
 
 ## Where things are
 
@@ -31,7 +31,7 @@ scripts/game/                  the game itself, one folder per part of it (a new
   map/                         mapgen.gd map generation and the --scenario test setups; towngen.gd the town; terrain.gd ground kinds
                                and cover map; water.gd the water (water_view.gd how it looks); woodland, grass, wildlife
   weather/                     atmosphere (sky, ground, rain, snow), time of day, clouds, fog, lightning, weather grid
-  fx/                          effects: vfx.gd, fx.gd (GunFx), fires, flares, smoke, battle scars
+  fx/                          effects: vfx.gd, fx.gd (GunFx), fires (ground_fires.gd draws grass fires), flares, smoke, battle scars
   rendering/                   mats.gd (materials), material_presets.gd (each surface kind's look), res.gd (shared meshes), LOD, light probes, post effects, unit shading
   player/                      the player's hands on the battle: input, RTS camera, piloting, commander view, god mode, photo mode;
                                co_command.gd co-commanders (each player's view, cursor and plans, relayed to their side only)
@@ -66,7 +66,7 @@ Data lives in tables: units, weapons, squads, buildings and upgrades in `scripts
 
 ## Checking your work
 
-Run every command from the repository root. `godot` means your Godot 4.7.x executable; on Windows use the `_console.exe` build so output reaches the terminal.
+Run every command from the repository root. `godot` means your Godot 4.8.x executable; on Windows use the `_console.exe` build so output reaches the terminal.
 
 **Launch the game for a test with `tools/launch.py`** (the `game-launch` skill) rather than calling `godot` yourself: it picks the cheapest setup for the kind of test and keeps out of the way of whoever is using the computer. `sim` is headless (logic, scenarios, missions, the test port); `shot` (Low graphics), `look` (High) and `web` (the browser's renderer) render on a hidden desktop that never appears or takes the focus; `live` is a normal window. All but `live` play no sound and run below normal CPU priority. Everything after `--` goes to the game, e.g. `python tools/launch.py sim -- --scenario=attack --seed=3 --stats=60 --quit-after=60`. The raw `godot` lines below are what `sim` runs.
 

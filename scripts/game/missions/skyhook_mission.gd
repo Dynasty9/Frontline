@@ -17,7 +17,7 @@ func setup(d: MissionDirector) -> void:
 	var west := Vector3(-1, 0, 0)
 	var op := fv
 	var pad := _walk(d, nv + e * 70.0)
-	ctx = {"op": op, "pad": pad, "c": c, "e": e}
+	ctx = {"op": op, "pad": pad}
 	d.focus = pad + Vector3(-30, 0, 0)
 	d.focus_yaw = Defs.yaw_of(west)
 	# the lift: the Mohawk on its pad, the Nyx beside it, a reserve squad
@@ -41,8 +41,6 @@ func setup(d: MissionDirector) -> void:
 	# the column, forming up to the north
 	var c0 := op + north * 240.0
 	ctx.c0 = c0
-	var col := []
-	ctx.col = col
 	_support(d, ["artillery"], 320.0)
 
 	d.add("deliver", "Sling the Nyx to Outpost Kilo", "deliver", {"eids": [nyx.eid], "pos": op, "r": 34.0,

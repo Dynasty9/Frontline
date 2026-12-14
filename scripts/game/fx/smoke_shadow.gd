@@ -134,7 +134,7 @@ static func map_span(distance: float) -> float:
 	return lerpf(SPANS[1], SPANS[2], smoothstep(160.0, 200.0, distance))
 
 
-func tick(_dt: float) -> void:
+func tick(dt: float) -> void:
 	if world.cam == null or air.atmo == null or air.atmo.sun == null:
 		return
 	var to_sun: Vector3 = air.atmo.sun.global_transform.basis.z.normalized()
@@ -170,22 +170,30 @@ func tick(_dt: float) -> void:
 		gpu_sum += RenderingServer.viewport_get_measured_render_time_gpu(viewport.get_viewport_rid())
 		gpu_n += 1
 	if _dump != "":
-		_dump_t += _dt
-		if _dump_t >= 1.0:
-			_dump_t = 0.0
-			var img := viewport.get_texture().get_image()
-			if img:
-				img.save_exr(_dump)
-				var lo := 1e9
-				var hi := 0.0
-				var sum := 0.0
-				for y in range(0, MAP, 4):
-					for x in range(0, MAP, 4):
-						var v := img.get_pixel(x, y).r
-						lo = minf(lo, v)
-						hi = maxf(hi, v)
-						sum += v
-				print("SMOKE SHADOW map: %d blobs, depth min %.4f mean %.4f max %.3f, corner %s" % [_n, lo, sum / float((MAP / 4) * (MAP / 4)), hi, img.get_pixel(0, 0)])
+		_dump_map(dt)
+
+
+## Debug (FL_DEBUG_SMOKE_SHADOW=<file.exr>): once a second, saves the shadow
+## map there and prints how deep its shade runs.
+func _dump_map(dt: float) -> void:
+	_dump_t += dt
+	if _dump_t < 1.0:
+		return
+	_dump_t = 0.0
+	var img := viewport.get_texture().get_image()
+	if img == null:
+		return
+	img.save_exr(_dump)
+	var lo := 1e9
+	var hi := 0.0
+	var sum := 0.0
+	for y in range(0, MAP, 4):
+		for x in range(0, MAP, 4):
+			var v := img.get_pixel(x, y).r
+			lo = minf(lo, v)
+			hi = maxf(hi, v)
+			sum += v
+	print("SMOKE SHADOW map: %d blobs, depth min %.4f mean %.4f max %.3f, corner %s" % [_n, lo, sum / float((MAP / 4) * (MAP / 4)), hi, img.get_pixel(0, 0)])
 
 
 ## A blob of smoke: centred at c, sa metres along `theta` (the angle of its

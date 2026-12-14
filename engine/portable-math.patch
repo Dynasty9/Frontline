@@ -1,5 +1,5 @@
 diff --git a/core/math/basis.cpp b/core/math/basis.cpp
-index 48bba25..f1efe4a 100644
+index 4c6834a..2306866 100644
 --- a/core/math/basis.cpp
 +++ b/core/math/basis.cpp
 @@ -476,7 +476,7 @@ Vector3 Basis::get_euler(EulerOrder p_order) const {
@@ -41,7 +41,7 @@ index 48bba25..f1efe4a 100644
  			}
  
 diff --git a/core/math/math_funcs.h b/core/math/math_funcs.h
-index 43e4aac..df33109 100644
+index 438521b..f0ee1bf 100644
 --- a/core/math/math_funcs.h
 +++ b/core/math/math_funcs.h
 @@ -34,36 +34,38 @@
@@ -228,7 +228,7 @@ index 43e4aac..df33109 100644
 +	return (decltype(p_x))PortableMath::exp(p_x);
  }
  
- _ALWAYS_INLINE_ bool is_nan(double p_val) {
+ constexpr double abs(double p_value) {
 diff --git a/core/math/portable_math.h b/core/math/portable_math.h
 new file mode 100644
 index 0000000..9230d95
