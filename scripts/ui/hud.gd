@@ -1728,41 +1728,19 @@ static func fire_mission_text(inp: PlayerInput) -> String:
 
 func _update_card() -> void:
 	var inp := world.input
-	var key := ""
-	var st: Structure = null
 	var soldiers := inp.selected_soldiers() if inp.has_units() else []
+	var st := _selected_structure(inp)
+	var key := _selection_key(inp, soldiers, st)
 	var stance := -2
 	var roe := -2
 	var prio := -2
-	if inp.sel_unit != 0:
-		key = "unit:%d" % inp.sel_unit
-	elif inp.has_units():
-		key = "units:%s" % ("inf" if not inp.sel_squads.is_empty() else "veh")
-		if PlayerInput.has_mortar(soldiers):
-			key += ":mortar"
-		if selection_delegated():
-			key += ":xo"
-	elif inp.sel_structure != 0:
-		st = world.entity(inp.sel_structure) as Structure
-		if st:
-			key = "st:%d:%s:%s:%d" % [st.eid, st.skind, str(st.built), st.team]
-			if st.skind == "research":
-				key += str(world.team_info[world.local_team].get("up", []) if world.local_team >= 0 else [])
-			if st.skind == "tunnel":
-				for t in world.structures:
-					if t.skind == "tunnel" and t.team == st.team and t.built:
-						key += ":%d" % t.eid
 	if key.begins_with("unit:") or key.begins_with("units:"):
 		stance = inp.standing_for("stance", soldiers)
 		roe = inp.standing_for("roe", soldiers)
 		prio = inp.standing_for("prio", soldiers)
 		key += ":%d,%d,%d" % [stance, roe, prio]
 		if key.begins_with("units:veh"):
-			for id: Variant in inp.sel_vehicles:
-				var sv := world.entity(int(id)) as Vehicle
-				if sv:
-					key += ":%d%s" % [sv.smoke_left if sv.has_smoke() else -1, str(sv.pax)]
-					key += ":%d,%d" % [sv.aps_left, sv.cram_left]
+			key += _vehicles_key(inp)
 	if st and Defs.BUILDINGS.get(st.skind, {}).has("produces") and world.local_team >= 0:
 		key += str(world.team_info[world.local_team].get("up", []))  # research unlocks vehicle tiers
 	if not key.begins_with("units:inf") and not (_card_page.begins_with("prod:") and key == _page_base) and not (_card_page == "intent" and key.begins_with("units:")):
@@ -1781,145 +1759,237 @@ func _update_card() -> void:
 	if lt < 0:
 		return
 	if key.begins_with("unit:"):
-		var su: Soldier = world.entity(inp.sel_unit) as Soldier
-		card_title.text = "Orders · %s" % (su.sname if su else "")
-		_button("Grenade", Keys.label("grenade"), "Throw a frag grenade at a spot.", func() -> void: inp.ability = "frag")
-		_button("Smoke", Keys.label("smoke"), "Throw smoke to block line of sight.", func() -> void: inp.ability = "smoke")
-		_button("Hold", Keys.label("hold"), "Stop right here.", func() -> void: inp.hold())
-		_button("Fall back", Keys.label("retreat"), "Run back to the nearest FOB.", func() -> void: inp.retreat())
-		_button("Squad", "", "Select his whole squad again (any squad order brings him back in).", func() -> void:
-			var s2: Soldier = world.entity(inp.sel_unit) as Soldier
-			if s2 and s2.sid != 0:
-				inp.clear_selection()
-				inp.sel_squads.append(s2.sid))
-		_infantry_standing(inp, stance, roe)
+		_card_soldier(inp, stance, roe)
 	elif key.begins_with("units:") and _card_page == "intent":
-		card_title.text = "Delegate · the XO carries it out"
-		_button("Back", "‹", "Back to orders.", func() -> void: _card_page = "main")
-		for ik: Variant in INTENTS:
-			if ik == "ambush" and inp.sel_squads.is_empty():
-				continue
-			var row: Array = INTENTS[ik]
-			var mode: String = "intent:" + ik
-			_button(String(row[0]), Keys.label(String(row[1])), String(row[2]) + "\nAny order of your own to one of them takes it back.", func() -> void: inp.cancel_modes(); inp.order_mode = mode)
-		if key.contains(":xo"):
-			_button("Take back", Keys.label("take_back"), "Take the selected units back from the XO: they carry on with what they were last doing until you give them an order.", func() -> void: inp.take_back())
+		_card_intent(inp, key)
 	elif key.begins_with("units:inf"):
 		if _card_page == "main":
-			card_title.text = "Orders"
-			_button("Attack-move", Keys.label("attack_move"), "Push to a spot in bounds, one fire team moving while the other covers. They stop to fight anything they meet, then dig in at the objective. (Ctrl+right-click)", func() -> void: inp.cancel_modes(); inp.order_mode = "assault")
-			_button("Defend", Keys.label("defend"), "Hold an area: the squad spreads into the best cover there facing the way you drag, and stays put.", func() -> void: inp.cancel_modes(); inp.order_mode = "defend")
-			_button("Delegate", Keys.label("delegate"), "Command by intent: hand the selection to your XO to hold a sector, take an objective, screen, wait in reserve or ambush a road. He places them, orders them and reports.", func() -> void: _card_page = "intent")
-			if key.contains(":xo"):
-				_button("Take back", Keys.label("take_back"), "Take the selected units back from the XO: they carry on with what they were last doing until you give them an order.", func() -> void: inp.take_back())
-			_button("Base", "Build", "FOBs, barracks, factory, medic tent, research...", func() -> void: _card_page = "base")
-			_button("Defenses", "Build", "Trenches, sandbags, wire, mines, nests, mortar pits, bunkers...", func() -> void: _card_page = "def")
-			if key.contains(":mortar"):
-				_button("Mortar HE", Keys.label("fire_mission"), "Fire mission: 4 high-explosive rounds, 25-140 m. Click for one spot, drag for a line; while aiming, %s again spreads them over an area and Shift+wheel sets the rounds. The crew call the shot and, five seconds out, the splash." % Keys.label("fire_mission"), func() -> void: inp.ability = "mortar_he")
-				_button("Mortar smoke", "", "Fire mission: 4 smoke rounds to screen an advance or a rescue.", func() -> void: inp.ability = "mortar_smoke")
-				_button("Mortar illum", "", "Fire mission: 2 star shells, one after the other, over a spot: flares on parachutes that light the ground for most of a minute. At night whoever is in their light is seen as far as by day, on both sides.", func() -> void: inp.ability = "mortar_illum")
-			if inp.selection_can_demolish():
-				_button("Blow bridge", Keys.label("demolish"), "Engineers: click a bridge, anybody's. They go out onto it and lay charges under its middle spans (longer for stone), then everyone pulls back up the road before it goes. A bridge your side has rigged goes at once.", func() -> void: inp.ability = "blow_bridge")
-				_button("Rig bridge", Keys.label("rig_bridge"), "Engineers: click a bridge. They lay the charges and pull back, leaving them ready: Blow bridge on it fires them in a moment, when the enemy comes.", func() -> void: inp.ability = "rig_bridge")
-			_button("Grenade", Keys.label("grenade"), "Throw a frag grenade at a spot.", func() -> void: inp.ability = "frag")
-			_button("Smoke", Keys.label("smoke"), "Throw smoke to block line of sight.", func() -> void: inp.ability = "smoke")
-			_button("Retreat", Keys.label("retreat"), "Run back to the nearest FOB, keeping clear of known enemy fire. Retreating men shrug off half the suppression.", func() -> void: inp.retreat())
-			_button("Hold", Keys.label("hold"), "Stop and hold position here.", func() -> void: inp.hold())
-			_infantry_standing(inp, stance, roe)
+			_card_infantry(inp, key, stance, roe)
 		else:
-			card_title.text = "Build %s" % ("base" if _card_page == "base" else "defences")
-			_button("Back", "‹", "Back to orders.", func() -> void: _card_page = "main")
-			for kind: Variant in Defs.BUILD_MENU[lt]:
-				if (kind in BASE_KINDS) != (_card_page == "base"):
-					continue
-				var d: Dictionary = Defs.BUILDINGS[kind]
-				var where := " Goes up anywhere: no FOB needed." if kind in Defs.FIELD_DEFENCES else ""
-				_button(d.name, str(d.cost), "%s\nCost %d supply. Build time %ds (engineers are twice as fast).%s" % [d.desc, d.cost, int(d.time), where], func() -> void: inp.start_place(kind))
+			_card_build(inp, lt)
 	elif key.begins_with("units:veh"):
-		card_title.text = "Vehicle orders"
-		_button("Attack-move", Keys.label("attack_move"), "Drive to a spot, halting for a steady shot at anything in range on the way. Troops inside dismount when the enemy is close.", func() -> void: inp.cancel_modes(); inp.order_mode = "assault")
-		_button("Delegate", Keys.label("delegate"), "Command by intent: hand the selection to your XO to hold a sector, take an objective, screen or wait in reserve.", func() -> void: _card_page = "intent")
-		if key.contains(":xo"):
-			_button("Take back", Keys.label("take_back"), "Take the selected vehicles back from the XO.", func() -> void: inp.take_back())
-		if inp.selection_has_arty():
-			_button("Fire mission", Keys.label("fire_mission"), "Artillery: click a spot in range for a salvo there, or drag a line to spread it along one; while aiming, %s again opens the sheaf over an area and Shift+wheel sets the rounds. They also fire on their own at anything your side has spotted." % Keys.label("fire_mission"), func() -> void: inp.ability = "arty_he")
-		_button("Hold", Keys.label("hold"), "Stop moving.", func() -> void: inp.hold())
-		_button("Retreat", Keys.label("retreat"), "Drive back to the nearest FOB.", func() -> void: inp.retreat())
-		_vehicle_orders(inp)
-		_standing_row("Fire", "fire_discipline", ["Free", "Return", "Hold"], roe,
-			"Fire at will; return fire only once shot at; or hold fire - not a round unless the enemy is on top of it (within 22 m) or is the target you gave. Smoke and getting out of a missile's way are the crew's own.",
-			func(i: int) -> void: inp.set_standing("roe", i))
-		_standing_row("Target", "target_priority", ["Auto", "Armour", "Infantry"], prio,
-			"What the crew shoots at first: their own judgement; armour (the main gun saved for vehicles); or infantry (high explosive on men in the open).",
-			func(i: int) -> void: inp.set_standing("prio", i))
+		_card_vehicles(inp, key, roe, prio)
 	elif st and st.team == lt and st.built:
-		var def: Dictionary = Defs.BUILDINGS.get(st.skind, {})
-		if def.has("produces"):
-			var items: Array = def.produces[lt]
-			var have: Array = world.team_info[lt].get("up", [])
-			var cats := []
-			for item: Variant in items:
-				var c := _prod_cat(item)
-				if not c in cats:
-					cats.append(c)
-			var page := _card_page.trim_prefix("prod:") if _card_page.begins_with("prod:") else ""
-			if cats.size() > 1 and items.size() > 9 and page == "":
-				# a long list: pick a category first
-				card_title.text = "Train · RMB sets the rally point"
-				for c: Variant in cats:
-					var n := 0
-					var open_n := 0
-					for item: Variant in items:
-						if _prod_cat(item) == c:
-							n += 1
-							if Defs.locked_by(lt, item, have) == "":
-								open_n += 1
-					var cc: String = c
-					_button(PROD_CATS[cc][0], "%d/%d" % [open_n, n], "%s\n%d of %d unlocked; the doctrine tree (%s) opens the rest." % [PROD_CATS[cc][1], open_n, n, Keys.label("doctrine")], func() -> void: _card_page = "prod:" + cc)
-			else:
-				card_title.text = ("Train %s · RMB sets the rally point" % String(PROD_CATS[page][0]).to_lower()) if page != "" else "Train · RMB sets the rally point"
-				if page != "":
-					_button("Back", "‹", "Back to the categories.", func() -> void: _card_page = "main")
-				for item: Variant in items:
-					if page != "" and _prod_cat(item) != page:
-						continue
-					var d2: Dictionary = Defs.SQUADS[item] if Defs.SQUADS.has(item) else Defs.VEHICLES[item]
-					var sid := st.eid
-					var research := Defs.locked_by(lt, item, have)
-					if research != "":
-						var lb := _button(d2.name, "locked", "%s\nLocked: research %s in the doctrine tree (%s)." % [d2.desc, research, Keys.label("doctrine")], func() -> void: toggle_doctrine())
-						lb.disabled = true
-					else:
-						_button(d2.name, str(d2.cost), "%s\nCost %d, %ds." % [d2.desc, d2.cost, int(d2.time)], func() -> void: world.send_cmd({"t": "train", "building": sid, "item": item}))
-			_button("Cancel", "", "Cancel the last item in the queue (refunded).", func() -> void: world.send_cmd({"t": "cancel", "building": st.eid}))
-		elif st.skind == "research":
-			card_title.text = "Research · the doctrine tree"
-			_button("Doctrine", Keys.label("doctrine"), "The whole tree: land, air, sea and the infantry's kit, what each step needs and what it unlocks.", func() -> void: toggle_doctrine())
-			var have: Array = world.team_info[lt].get("up", [])
-			for k: Variant in Defs.UPGRADES:
-				var u: Dictionary = Defs.UPGRADES[k]
-				if not lt in u.teams or k in have:
-					continue
-				var is_ready := true
-				for rq: Variant in Defs.requires_of(k):
-					if not rq in have:
-						is_ready = false
-				if not is_ready:
-					continue
-				var sid2 := st.eid
-				_button(u.name, str(u.cost), "%s\nCost %d, %ds." % [u.desc, u.cost, int(u.time)], func() -> void: world.send_cmd({"t": "research", "building": sid2, "item": k}))
-		elif st.skind == "mortar_pit":
-			card_title.text = "Mortar pit · fires on spotted enemies"
-			_button("Fire HE", "", "Fire mission: 6 high-explosive rounds, 30-160 m. Click for one spot, drag for a line; while aiming, %s again spreads them over an area and Shift+wheel sets the rounds." % Keys.label("fire_mission"), func() -> void: inp.ability = "pit_he")
-			_button("Fire smoke", "", "Fire mission: 6 smoke rounds. Drag a line to lay a screen along it.", func() -> void: inp.ability = "pit_smoke")
-			_button("Fire illum", "", "Fire mission: 2 star shells over a spot, flares that light the ground for most of a minute. At night whoever is under them is seen as far as by day.", func() -> void: inp.ability = "pit_illum")
-		elif st.skind == "tunnel":
-			card_title.text = "Tunnel network"
-			_button("Exit here", "", "Bring everyone inside back out at this entrance.", func() -> void: world.send_cmd({"t": "tunnel_exit", "building": st.eid, "exit": st.eid}))
+		_card_structure(inp, st, lt)
+
+
+## The structure picked out, when no men or vehicles are.
+func _selected_structure(inp: PlayerInput) -> Structure:
+	if inp.sel_unit != 0 or inp.has_units() or inp.sel_structure == 0:
+		return null
+	return world.entity(inp.sel_structure) as Structure
+
+
+## What the selection is, as the start of the card's key: the card is only
+## rebuilt when the key changes.
+func _selection_key(inp: PlayerInput, soldiers: Array, st: Structure) -> String:
+	var key := ""
+	if inp.sel_unit != 0:
+		return "unit:%d" % inp.sel_unit
+	if inp.has_units():
+		key = "units:%s" % ("inf" if not inp.sel_squads.is_empty() else "veh")
+		if PlayerInput.has_mortar(soldiers):
+			key += ":mortar"
+		if selection_delegated():
+			key += ":xo"
+		return key
+	if st:
+		key = "st:%d:%s:%s:%d" % [st.eid, st.skind, str(st.built), st.team]
+		if st.skind == "research":
+			key += str(world.team_info[world.local_team].get("up", []) if world.local_team >= 0 else [])
+		if st.skind == "tunnel":
 			for t in world.structures:
-				if t.skind == "tunnel" and t.team == lt and t.built and t != st:
-					var ex: int = t.eid
-					_button("Exit " + Defs.grid_ref(t.position), "", "Move everyone inside to the entrance at %s." % Defs.grid_ref(t.position), func() -> void: world.send_cmd({"t": "tunnel_exit", "building": st.eid, "exit": ex}))
+				if t.skind == "tunnel" and t.team == st.team and t.built:
+					key += ":%d" % t.eid
+	return key
+
+
+## Smoke, passengers and active protection of each picked vehicle, for the key.
+func _vehicles_key(inp: PlayerInput) -> String:
+	var key := ""
+	for id: Variant in inp.sel_vehicles:
+		var sv := world.entity(int(id)) as Vehicle
+		if sv:
+			key += ":%d%s" % [sv.smoke_left if sv.has_smoke() else -1, str(sv.pax)]
+			key += ":%d,%d" % [sv.aps_left, sv.cram_left]
+	return key
+
+
+## One soldier picked out of his squad.
+func _card_soldier(inp: PlayerInput, stance: int, roe: int) -> void:
+	var su: Soldier = world.entity(inp.sel_unit) as Soldier
+	card_title.text = "Orders · %s" % (su.sname if su else "")
+	_button("Grenade", Keys.label("grenade"), "Throw a frag grenade at a spot.", func() -> void: inp.ability = "frag")
+	_button("Smoke", Keys.label("smoke"), "Throw smoke to block line of sight.", func() -> void: inp.ability = "smoke")
+	_button("Hold", Keys.label("hold"), "Stop right here.", func() -> void: inp.hold())
+	_button("Fall back", Keys.label("retreat"), "Run back to the nearest FOB.", func() -> void: inp.retreat())
+	_button("Squad", "", "Select his whole squad again (any squad order brings him back in).", func() -> void:
+		var s2: Soldier = world.entity(inp.sel_unit) as Soldier
+		if s2 and s2.sid != 0:
+			inp.clear_selection()
+			inp.sel_squads.append(s2.sid))
+	_infantry_standing(inp, stance, roe)
+
+
+## Delegating the selection to the XO: one button per intent.
+func _card_intent(inp: PlayerInput, key: String) -> void:
+	card_title.text = "Delegate · the XO carries it out"
+	_button("Back", "‹", "Back to orders.", func() -> void: _card_page = "main")
+	for ik: Variant in INTENTS:
+		if ik == "ambush" and inp.sel_squads.is_empty():
+			continue
+		var row: Array = INTENTS[ik]
+		var mode: String = "intent:" + ik
+		_button(String(row[0]), Keys.label(String(row[1])), String(row[2]) + "\nAny order of your own to one of them takes it back.", func() -> void: inp.cancel_modes(); inp.order_mode = mode)
+	if key.contains(":xo"):
+		_button("Take back", Keys.label("take_back"), "Take the selected units back from the XO: they carry on with what they were last doing until you give them an order.", func() -> void: inp.take_back())
+
+
+## Whole squads: the main orders page.
+func _card_infantry(inp: PlayerInput, key: String, stance: int, roe: int) -> void:
+	card_title.text = "Orders"
+	_button("Attack-move", Keys.label("attack_move"), "Push to a spot in bounds, one fire team moving while the other covers. They stop to fight anything they meet, then dig in at the objective. (Ctrl+right-click)", func() -> void: inp.cancel_modes(); inp.order_mode = "assault")
+	_button("Defend", Keys.label("defend"), "Hold an area: the squad spreads into the best cover there facing the way you drag, and stays put.", func() -> void: inp.cancel_modes(); inp.order_mode = "defend")
+	_button("Delegate", Keys.label("delegate"), "Command by intent: hand the selection to your XO to hold a sector, take an objective, screen, wait in reserve or ambush a road. He places them, orders them and reports.", func() -> void: _card_page = "intent")
+	if key.contains(":xo"):
+		_button("Take back", Keys.label("take_back"), "Take the selected units back from the XO: they carry on with what they were last doing until you give them an order.", func() -> void: inp.take_back())
+	_button("Base", "Build", "FOBs, barracks, factory, medic tent, research...", func() -> void: _card_page = "base")
+	_button("Defenses", "Build", "Trenches, sandbags, wire, mines, nests, mortar pits, bunkers...", func() -> void: _card_page = "def")
+	if key.contains(":mortar"):
+		_button("Mortar HE", Keys.label("fire_mission"), "Fire mission: 4 high-explosive rounds, 25-140 m. Click for one spot, drag for a line; while aiming, %s again spreads them over an area and Shift+wheel sets the rounds. The crew call the shot and, five seconds out, the splash." % Keys.label("fire_mission"), func() -> void: inp.ability = "mortar_he")
+		_button("Mortar smoke", "", "Fire mission: 4 smoke rounds to screen an advance or a rescue.", func() -> void: inp.ability = "mortar_smoke")
+		_button("Mortar illum", "", "Fire mission: 2 star shells, one after the other, over a spot: flares on parachutes that light the ground for most of a minute. At night whoever is in their light is seen as far as by day, on both sides.", func() -> void: inp.ability = "mortar_illum")
+	if inp.selection_can_demolish():
+		_button("Blow bridge", Keys.label("demolish"), "Engineers: click a bridge, anybody's. They go out onto it and lay charges under its middle spans (longer for stone), then everyone pulls back up the road before it goes. A bridge your side has rigged goes at once.", func() -> void: inp.ability = "blow_bridge")
+		_button("Rig bridge", Keys.label("rig_bridge"), "Engineers: click a bridge. They lay the charges and pull back, leaving them ready: Blow bridge on it fires them in a moment, when the enemy comes.", func() -> void: inp.ability = "rig_bridge")
+	_button("Grenade", Keys.label("grenade"), "Throw a frag grenade at a spot.", func() -> void: inp.ability = "frag")
+	_button("Smoke", Keys.label("smoke"), "Throw smoke to block line of sight.", func() -> void: inp.ability = "smoke")
+	_button("Retreat", Keys.label("retreat"), "Run back to the nearest FOB, keeping clear of known enemy fire. Retreating men shrug off half the suppression.", func() -> void: inp.retreat())
+	_button("Hold", Keys.label("hold"), "Stop and hold position here.", func() -> void: inp.hold())
+	_infantry_standing(inp, stance, roe)
+
+
+## Whole squads: the base or defences build page.
+func _card_build(inp: PlayerInput, lt: int) -> void:
+	card_title.text = "Build %s" % ("base" if _card_page == "base" else "defences")
+	_button("Back", "‹", "Back to orders.", func() -> void: _card_page = "main")
+	for kind: Variant in Defs.BUILD_MENU[lt]:
+		if (kind in BASE_KINDS) != (_card_page == "base"):
+			continue
+		var d: Dictionary = Defs.BUILDINGS[kind]
+		var where := " Goes up anywhere: no FOB needed." if kind in Defs.FIELD_DEFENCES else ""
+		_button(d.name, str(d.cost), "%s\nCost %d supply. Build time %ds (engineers are twice as fast).%s" % [d.desc, d.cost, int(d.time), where], func() -> void: inp.start_place(kind))
+
+
+## Vehicles: their orders and standing orders.
+func _card_vehicles(inp: PlayerInput, key: String, roe: int, prio: int) -> void:
+	card_title.text = "Vehicle orders"
+	_button("Attack-move", Keys.label("attack_move"), "Drive to a spot, halting for a steady shot at anything in range on the way. Troops inside dismount when the enemy is close.", func() -> void: inp.cancel_modes(); inp.order_mode = "assault")
+	_button("Delegate", Keys.label("delegate"), "Command by intent: hand the selection to your XO to hold a sector, take an objective, screen or wait in reserve.", func() -> void: _card_page = "intent")
+	if key.contains(":xo"):
+		_button("Take back", Keys.label("take_back"), "Take the selected vehicles back from the XO.", func() -> void: inp.take_back())
+	if inp.selection_has_arty():
+		_button("Fire mission", Keys.label("fire_mission"), "Artillery: click a spot in range for a salvo there, or drag a line to spread it along one; while aiming, %s again opens the sheaf over an area and Shift+wheel sets the rounds. They also fire on their own at anything your side has spotted." % Keys.label("fire_mission"), func() -> void: inp.ability = "arty_he")
+	_button("Hold", Keys.label("hold"), "Stop moving.", func() -> void: inp.hold())
+	_button("Retreat", Keys.label("retreat"), "Drive back to the nearest FOB.", func() -> void: inp.retreat())
+	_vehicle_orders(inp)
+	_standing_row("Fire", "fire_discipline", ["Free", "Return", "Hold"], roe,
+		"Fire at will; return fire only once shot at; or hold fire - not a round unless the enemy is on top of it (within 22 m) or is the target you gave. Smoke and getting out of a missile's way are the crew's own.",
+		func(i: int) -> void: inp.set_standing("roe", i))
+	_standing_row("Target", "target_priority", ["Auto", "Armour", "Infantry"], prio,
+		"What the crew shoots at first: their own judgement; armour (the main gun saved for vehicles); or infantry (high explosive on men in the open).",
+		func(i: int) -> void: inp.set_standing("prio", i))
+
+
+## One of our own finished buildings.
+func _card_structure(inp: PlayerInput, st: Structure, lt: int) -> void:
+	if Defs.BUILDINGS.get(st.skind, {}).has("produces"):
+		_card_production(st, lt)
+	elif st.skind == "research":
+		_card_research(st, lt)
+	elif st.skind == "mortar_pit":
+		_card_mortar_pit(inp)
+	elif st.skind == "tunnel":
+		_card_tunnel(st, lt)
+
+
+## A building that trains squads or vehicles: by category when the list is long.
+func _card_production(st: Structure, lt: int) -> void:
+	var def: Dictionary = Defs.BUILDINGS.get(st.skind, {})
+	var items: Array = def.produces[lt]
+	var have: Array = world.team_info[lt].get("up", [])
+	var cats := []
+	for item: Variant in items:
+		var c := _prod_cat(item)
+		if not c in cats:
+			cats.append(c)
+	var page := _card_page.trim_prefix("prod:") if _card_page.begins_with("prod:") else ""
+	if cats.size() > 1 and items.size() > 9 and page == "":
+		# a long list: pick a category first
+		card_title.text = "Train · RMB sets the rally point"
+		for c: Variant in cats:
+			var n := 0
+			var open_n := 0
+			for item: Variant in items:
+				if _prod_cat(item) == c:
+					n += 1
+					if Defs.locked_by(lt, item, have) == "":
+						open_n += 1
+			var cc: String = c
+			_button(PROD_CATS[cc][0], "%d/%d" % [open_n, n], "%s\n%d of %d unlocked; the doctrine tree (%s) opens the rest." % [PROD_CATS[cc][1], open_n, n, Keys.label("doctrine")], func() -> void: _card_page = "prod:" + cc)
+	else:
+		card_title.text = ("Train %s · RMB sets the rally point" % String(PROD_CATS[page][0]).to_lower()) if page != "" else "Train · RMB sets the rally point"
+		if page != "":
+			_button("Back", "‹", "Back to the categories.", func() -> void: _card_page = "main")
+		for item: Variant in items:
+			if page != "" and _prod_cat(item) != page:
+				continue
+			var d2: Dictionary = Defs.SQUADS[item] if Defs.SQUADS.has(item) else Defs.VEHICLES[item]
+			var sid := st.eid
+			var research := Defs.locked_by(lt, item, have)
+			if research != "":
+				var lb := _button(d2.name, "locked", "%s\nLocked: research %s in the doctrine tree (%s)." % [d2.desc, research, Keys.label("doctrine")], func() -> void: toggle_doctrine())
+				lb.disabled = true
+			else:
+				_button(d2.name, str(d2.cost), "%s\nCost %d, %ds." % [d2.desc, d2.cost, int(d2.time)], func() -> void: world.send_cmd({"t": "train", "building": sid, "item": item}))
+	_button("Cancel", "", "Cancel the last item in the queue (refunded).", func() -> void: world.send_cmd({"t": "cancel", "building": st.eid}))
+
+
+## The research post: every upgrade that can start now.
+func _card_research(st: Structure, lt: int) -> void:
+	card_title.text = "Research · the doctrine tree"
+	_button("Doctrine", Keys.label("doctrine"), "The whole tree: land, air, sea and the infantry's kit, what each step needs and what it unlocks.", func() -> void: toggle_doctrine())
+	var have: Array = world.team_info[lt].get("up", [])
+	for k: Variant in Defs.UPGRADES:
+		var u: Dictionary = Defs.UPGRADES[k]
+		if not lt in u.teams or k in have:
+			continue
+		var is_ready := true
+		for rq: Variant in Defs.requires_of(k):
+			if not rq in have:
+				is_ready = false
+		if not is_ready:
+			continue
+		var sid2 := st.eid
+		_button(u.name, str(u.cost), "%s\nCost %d, %ds." % [u.desc, u.cost, int(u.time)], func() -> void: world.send_cmd({"t": "research", "building": sid2, "item": k}))
+
+
+## A mortar pit's fire missions.
+func _card_mortar_pit(inp: PlayerInput) -> void:
+	card_title.text = "Mortar pit · fires on spotted enemies"
+	_button("Fire HE", "", "Fire mission: 6 high-explosive rounds, 30-160 m. Click for one spot, drag for a line; while aiming, %s again spreads them over an area and Shift+wheel sets the rounds." % Keys.label("fire_mission"), func() -> void: inp.ability = "pit_he")
+	_button("Fire smoke", "", "Fire mission: 6 smoke rounds. Drag a line to lay a screen along it.", func() -> void: inp.ability = "pit_smoke")
+	_button("Fire illum", "", "Fire mission: 2 star shells over a spot, flares that light the ground for most of a minute. At night whoever is under them is seen as far as by day.", func() -> void: inp.ability = "pit_illum")
+
+
+## A tunnel entrance: come out here or at any other.
+func _card_tunnel(st: Structure, lt: int) -> void:
+	card_title.text = "Tunnel network"
+	_button("Exit here", "", "Bring everyone inside back out at this entrance.", func() -> void: world.send_cmd({"t": "tunnel_exit", "building": st.eid, "exit": st.eid}))
+	for t in world.structures:
+		if t.skind == "tunnel" and t.team == lt and t.built and t != st:
+			var ex: int = t.eid
+			_button("Exit " + Defs.grid_ref(t.position), "", "Move everyone inside to the entrance at %s." % Defs.grid_ref(t.position), func() -> void: world.send_cmd({"t": "tunnel_exit", "building": st.eid, "exit": ex}))
 
 
 ## The standing orders for men (one picked out, or whole squads): stance and
