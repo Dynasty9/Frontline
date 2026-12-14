@@ -93,7 +93,9 @@ func _ready() -> void:
 	curtain.size = Vector2.ONE
 	curtain.subdivide_depth = 8
 	var ejecta_shader: Shader = load("res://scripts/shaders/blast_ejecta.gdshader")
-	_ej = _ring(curtain, ejecta_shader.code, int(180 * maxf(fx, 0.5)), true, 0.15)
+	# (room for a barrage's: each shell throws some seventeen sheets that stand up
+	# to three seconds, and with fewer a column vanished whole while it still stood)
+	_ej = _ring(curtain, ejecta_shader.code, int(320 * maxf(fx, 0.5)), true, 0.15)
 	(_ej.mi.material_override as ShaderMaterial).set_shader_parameter("noise_tex", vfx.noise_tex)
 	_br = _ring(box, "", 700, false, 0.0, box, (_ch.mi.material_override as ShaderMaterial))
 	# (a ring of its own: a barrage's flying earth and smoke would overwrite
