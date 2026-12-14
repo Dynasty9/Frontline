@@ -801,6 +801,11 @@ func on_spawned() -> void:
 		mortar_rounds = int(udef.get("mortar", 0))
 		drones_left = int(udef.get("drones", 0))
 		body.think_t = world.rng.randf() * 0.3
+		# (his "doing" label, which only the players see, comes due on a tick
+		# of his own among eight: all on one tick, they made it four times a
+		# second about 8 ms heavier in a 480-man fight. From his eid, not the
+		# dice, so the battle's draws are left as they were)
+		body.doing_t = float(eid % 8) / 30.0
 		if pers == Personality.NONE and not Personality.off:
 			pers = Personality.roll(int(world.settings.get("seed", 1)), eid, team)
 			_unpack_pers()
