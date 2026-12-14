@@ -6,6 +6,11 @@ use godot::prelude::*;
 const LIFE_ALIVE: i32 = 0;
 const LIFE_DOWNED: i32 = 1;
 const POST_STAND: i32 = 0;
+const POST_CROUCH: i32 = 1;
+const POST_PRONE: i32 = 2;
+const ACT_IDLE: i32 = 0;
+const ACT_WALK: i32 = 1;
+const ACT_RUN: i32 = 2;
 const ACT_DRAG: i32 = 9;
 const ACT_CARRY: i32 = 10;
 const ACT_CRAWL: i32 = 11;
@@ -46,6 +51,18 @@ const OWN_VAULTING: i32 = 4;
 const OWN_PRONING: i32 = 8;
 const OWN_BLIND: i32 = 16;
 const OWN_COVER_UP: i32 = 32;
+/// the end of his tick: own() checks his posture against how fast he went
+/// (Soldier._posture_sanity)
+const OWN_END: i32 = 64;
+/// (with OWN_END) a man lying down has had his room to lie down looked at
+/// (a physics query, left to his script), his prone_check_t counted down first
+const OWN_ROOM_ASKED: i32 = 128;
+/// as Soldier._ACTS_LOW_WHILE_MOVING: CRAWL, DIVE, FLUNG, SLIDE, DRAGGED,
+/// CARRIED, VAULT, SMOTHER
+const ACTS_LOW_WHILE_MOVING: [i32; 8] = [11, 15, 17, 16, 12, 13, 14, 34];
+/// as Soldier._ACTS_STANDING_STILL: IDLE, IDLE_CHAT, IDLE_LOOK, IDLE_CHECK,
+/// FLINCH
+const ACTS_STANDING_STILL: [i32; 5] = [0, 26, 32, 31, 19];
 
 /// The part of a soldier's state his every-tick upkeep needs: the timers
 /// that count down every tick (owned here; Soldier reads them through his
@@ -122,6 +139,9 @@ struct Man {
     flags: i32,
     /// his squad's row, if he has one
     squad: Option<Row>,
+    /// where he stood at the end of his last tick (Soldier._sim_prev), flat
+    prev_x: f32,
+    prev_z: f32,
 }
 
 impl Default for Man {
@@ -186,6 +206,8 @@ impl Default for Man {
             cover_up: false,
             flags: 0,
             squad: None,
+            prev_x: 0.0,
+            prev_z: 0.0,
         }
     }
 }
@@ -395,6 +417,9 @@ impl Table {
         m.quiet_dt += dt;
         m.think_t -= dt;
         m.prone_check_t -= dt;
+        // (where he stood: as Soldier._sim_prev, for his next full tick)
+        m.prev_x = m.x as f32;
+        m.prev_z = m.z as f32;
         // (at a halt: as _fatigue_tick, and his posture holds till his next full tick)
         let rest = if m.posture != POST_STAND { 0.06 } else { 0.045 };
         m.stamina = (m.stamina + rest * dt).min(1.0);
@@ -462,6 +487,40 @@ impl Man {
             && self.cf_until <= time
             && squad_cf <= time
             && !self.gunner
+    }
+
+    /// As Soldier._posture_sanity, at the end of his tick, after his script
+    /// has looked at his room to lie down (OWN_ROOM_ASKED; prone_check_t is
+    /// counted down here otherwise): nobody glides across the ground, a man
+    /// who is moving is on his feet (or crawling, deliberately) and moving
+    /// his legs. `pos` is where he stands now.
+    fn check_posture(&mut self, dt: f64, pos: Vector3, bits: i32) {
+        if self.life != LIFE_ALIVE || dt <= 0.0 {
+            self.prev_x = pos.x;
+            self.prev_z = pos.z;
+            return;
+        }
+        if bits & OWN_ROOM_ASKED == 0 {
+            self.prone_check_t -= dt;
+        }
+        // (as Defs.flat(position - _sim_prev).length(), in its single
+        // precision, then over the tick's time)
+        let (dx, dz) = (pos.x - self.prev_x, pos.z - self.prev_z);
+        let sp = f64::from((dx * dx + dz * dz).sqrt()) / dt;
+        if self.posture == POST_CROUCH && self.act == ACT_CRAWL {
+            self.act = if sp > 0.01 { ACT_WALK } else { ACT_IDLE };
+        }
+        self.prev_x = pos.x;
+        self.prev_z = pos.z;
+        if sp < 0.3 || ACTS_LOW_WHILE_MOVING.contains(&self.act) {
+            return;
+        }
+        if self.posture == POST_PRONE {
+            self.posture = if sp < 3.2 { POST_CROUCH } else { POST_STAND };
+        }
+        if ACTS_STANDING_STILL.contains(&self.act) {
+            self.act = if sp > 3.2 { ACT_RUN } else { ACT_WALK };
+        }
     }
 
     /// As Soldier._fatigue_tick: rushes, sprints and dragging a man wear
@@ -966,7 +1025,10 @@ row_api!(SoldierBody, men, [
 
     /// What his own tick changes on nearly every tick, once at the end of it:
     /// `bits` packs at_cover, peek_up, vaulting, proning, blind and cover_up
-    /// (OWN_*), and `pos` is where he stands.
+    /// (OWN_*), and `pos` is where he stands. With OWN_END (at the end of his
+    /// tick, `dt` its time) his posture is checked against how fast he went
+    /// (Man::check_posture): the result is his posture and act as they must
+    /// be (posture | act << 8), or -1 when they stand.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn own(
@@ -983,7 +1045,8 @@ row_api!(SoldierBody, men, [
         pos: Vector3,
         act: i32,
         bits: i32,
-    ) {
+        dt: f64,
+    ) -> i32 {
         let slot = self.row.slot;
         TABLE.with_borrow_mut(|t| {
             let m = &mut t.men[slot];
@@ -1005,7 +1068,16 @@ row_api!(SoldierBody, men, [
             m.cover_up = bits & OWN_COVER_UP != 0;
             m.x = f64::from(pos.x);
             m.z = f64::from(pos.z);
-        });
+            if bits & OWN_END == 0 {
+                return -1;
+            }
+            m.check_posture(dt, pos, bits);
+            if m.posture == posture && m.act == act {
+                -1
+            } else {
+                m.posture | m.act << 8
+            }
+        })
     }
 
     #[func]

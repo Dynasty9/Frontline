@@ -1008,3 +1008,28 @@ fingerprints are identical to stage 1, and each seed replays exactly. A man
 who sat out his tick (settled) now has his flags refreshed too, so a stale
 "firing" mark clears on time. tests/unit/soldier_rows.gd covers the flags,
 a freed leader's row, and breath on the move and under a stretcher.
+
+## A man's end-of-tick posture check in the native table (14 December 2026)
+
+The third stage of moving the soldier fight step to Rust, with two smaller
+cuts in each man's every-tick steps:
+
+- **Posture check** (`Soldier._posture_sanity`: nobody glides across the
+  ground lying down or standing idle): worked out by `SoldierBody.own` at the
+  end of his tick, in the same call that copies what his tick changed. His
+  last spot (`_sim_prev`) lives in his row; a settled man's is noted as he is
+  settled. The physics look for room to lie down stays in script, for a man
+  lying down only.
+- **Deep water**: dry ground, where nearly every man stands, is answered in
+  `_alive` with one look at the ground map instead of two calls.
+- **Timing wrappers**: with the detail timers off, the fight tick calls each
+  step's `_work` straight (about 1,500 calls a tick fewer).
+
+| combat, 480 men, Godot 4.8, timers off | stage 2 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, two paired runs each | 16.3 ms | 15.7 ms (faster in 9 of 12 pairs; mean -0.54, SE 0.28) |
+| total sim per tick, same runs | 24.0 ms | 23.4 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 2. tests/unit/soldier_rows.gd covers the
+posture check.
