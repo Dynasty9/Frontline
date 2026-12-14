@@ -1584,24 +1584,28 @@ func team_summary() -> Array:
 			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == SquadOrder.MOVE else ("bound" if s.technique == "bound" else s.order))
 			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(s.morale) if s.morale >= 0.0 else -1, s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
+		# (every squad of a side knows most of the same enemies: the freshest
+		# report of each is found first, from the squads' flat copies of what
+		# they know, and only those few are looked at. A man's or a vehicle's
+		# reports all name the same one, so whether he still counts is the
+		# same for each)
 		var intel := {}
+		var fresh_age := {}  # eid -> the freshest report's age
+		var fresh_pos := {}  # eid -> where it put him
+		var fresh_e := {}  # eid -> him
 		for s: Variant in world.squads.values():
-			if s.team != t:
+			if s.team == t:
+				s.freshest_contacts(world.time, 90.0, fresh_age, fresh_pos, fresh_e)
+		for id: Variant in fresh_e:
+			var e: Variant = fresh_e[id]
+			if e == null or e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
 				continue
-			for id: Variant in s.known:
-				var k: Dictionary = s.known[id]
-				var e: Variant = k.e
-				if e == null or e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
-					continue
-				var age: float = world.time - float(k.t)
-				if age > 90.0 or (intel.has(id) and float(intel[id][2]) <= age):
-					continue
-				var kind := "inf"
-				if e is Vehicle:
-					kind = String(MapSymbols.vehicle_symbol(e.vkind)[0])
-				elif e is Structure:
-					kind = "post"
-				intel[id] = [k.pos, kind, age]
+			var kind := "inf"
+			if e is Vehicle:
+				kind = String(MapSymbols.vehicle_symbol(e.vkind)[0])
+			elif e is Structure:
+				kind = "post"
+			intel[id] = [fresh_pos[id], kind, fresh_age[id]]
 		# and everything the side's eyes have seen - its towers, drones and
 		# recon flights as much as its men - where it was last seen
 		var sg: Dictionary = sighted[t]

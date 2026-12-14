@@ -1033,3 +1033,28 @@ cuts in each man's every-tick steps:
 The fights do not change: the attack, breach, tank, tactics and stress
 fingerprints are identical to stage 2. tests/unit/soldier_rows.gd covers the
 posture check.
+
+## The side's map intel reads the squads' flat contact lists (14 December 2026)
+
+Twice a second the host sums up each side for the map (`Rules.team_summary`):
+among other things, every enemy the side knows of, at its freshest report. It
+went over every squad's `known`, about 6,000 dictionaries a side in the combat
+stress battle (47 squads knowing much the same 230 enemies), and checked each
+report's man before it looked at how old the report was. It now asks each
+squad for its freshest reports (`Squad.freshest_contacts`), which goes over the
+flat copy of `known` that `threat_points` already keeps (with the contacts'
+eids beside it), and checks only the one freshest report of each enemy. A
+man's reports all name the same man, so the same enemies come out, at the same
+places and ages, in the same order.
+
+| combat, 480 men, Godot 4.8, seed 3, 30 s measured | before | after |
+| --- | --- | --- |
+| `team_summary`, p50 | 8.9 ms | 3.9 ms |
+| `team_summary`, p90 | 19.3 ms | 5.2 ms |
+| `team_summary`, worst | 23.7 ms | 8.3 ms |
+
+The whole summary compared equal to the old one in all 115 summaries of a
+60 s stress battle (seeds 3 and 5), and two 240 s AI battles (seeds 3 and 7)
+recorded the same 120 fingerprints each. `tests/unit/side_intel.gd` checks the
+gathering against the old way over shared, stale, fallen, gone and tied
+reports.
