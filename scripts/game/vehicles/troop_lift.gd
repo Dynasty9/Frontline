@@ -52,7 +52,7 @@ func home_pad() -> Structure:
 ## broken off for the new spot; the ropes are waved off.
 func order_move(p: Vector3) -> void:
 	var v := _v
-	v.lift_dest = v._landing_spot(p)
+	v.lift_dest = v.heli_pilot.landing_spot(p)
 	v.fast_rope.wave_off()
 	if v.lift_phase in [Phase.LAND, Phase.UNLOAD, Phase.HOLD]:
 		v.lift_phase = Phase.CRUISE if (v.position.y - v.world.ground_y(v.position)) > 3.0 else Phase.CLIMB
@@ -89,7 +89,7 @@ func tick(dt: float) -> void:
 		Phase.CRUISE:
 			# out over the ground at cruise height, then down the approach
 			# into a low hover over the spot (or the drop height for a load)
-			if v._fly_to(v._hover_over(v.lift_dest), dt):
+			if v.heli_pilot.fly_to(v.heli_pilot.hover_over(v.lift_dest), dt):
 				v.sling.hold_t = 0.0
 				v.lift_phase = Phase.LAND
 		Phase.LAND:
@@ -101,25 +101,25 @@ func tick(dt: float) -> void:
 		Phase.UNLOAD:
 			_unload(dt)
 		Phase.HOLD:
-			v._fly_to(v.flight_hold, dt)
+			v.heli_pilot.fly_to(v.flight_hold, dt)
 		Phase.TO_ROPES:
 			# in to the hover the ropes go out from
 			if v.fast_rope.dest == Vector3.INF or not v.can_rope():
 				v.fast_rope.dest = Vector3.INF
 				v.lift_phase = Phase.CLIMB
-			elif v._fly_to(v.fast_rope.hover(), dt):
+			elif v.heli_pilot.fly_to(v.fast_rope.hover(), dt):
 				v.fast_rope.ropes_out()
 		Phase.ROPING, Phase.ROPES_IN:
-			v._fly_to(v.fast_rope.hover(), dt)
+			v.heli_pilot.fly_to(v.fast_rope.hover(), dt)
 			v.fast_rope.work(dt)
 
 
 ## Sitting on the ground: the rotor winds up when she's given somewhere to go.
 func _grounded(dt: float) -> void:
 	var v := _v
-	v._fly_to(Vector3(v.position.x, v._flight_ground(v.position), v.position.z), dt)
+	v.heli_pilot.fly_to(Vector3(v.position.x, v.heli_pilot.ground(v.position), v.position.z), dt)
 	var tasked := v.lift_dest != Vector3.INF and Defs.flat(v.lift_dest - v.position).length() > 0.7
-	v._spool(dt, tasked)
+	v.heli_pilot.spool(dt, tasked)
 	if tasked:
 		v.lift_phase = Phase.CLIMB
 
@@ -128,9 +128,9 @@ func _climb(dt: float) -> void:
 	var v := _v
 	if v.sling_target == null and v.lift_dest == Vector3.INF and v.fast_rope.dest == Vector3.INF:
 		# nowhere to go yet: climb out and wait up there
-		v._spool(dt, true)
-		v._fly_to(Vector3(v.position.x, v.world.ground_y(v.position) + CLIMB_OUT, v.position.z), dt)
-	elif v._lift_off(dt):
+		v.heli_pilot.spool(dt, true)
+		v.heli_pilot.fly_to(Vector3(v.position.x, v.world.ground_y(v.position) + CLIMB_OUT, v.position.z), dt)
+	elif v.heli_pilot.lift_off(dt):
 		if v.sling_target != null:
 			v.lift_phase = Phase.TO_LOAD
 		else:
@@ -142,15 +142,15 @@ func _land(dt: float) -> void:
 	if v.sling_cargo != null:
 		# lower the load onto the ground, hold it there until it has
 		# stopped swinging, then let go
-		if v._fly_to(Vector3(v.lift_dest.x, v._flight_ground(v.lift_dest) + v.sling_hang(), v.lift_dest.z), dt):
+		if v.heli_pilot.fly_to(Vector3(v.lift_dest.x, v.heli_pilot.ground(v.lift_dest) + v.sling_hang(), v.lift_dest.z), dt):
 			v.sling.hold_t += dt
 			if (v.sling.hold_t > 1.2 and v.sling.swing.length() < 0.4) or v.sling.hold_t > 6.0:
 				v.sling.release()
 				v.lift_dest = Vector3.INF
 				v.lift_phase = Phase.CLIMB
 		return
-	var touchdown := Vector3(v.lift_dest.x, v._flight_ground(v.lift_dest), v.lift_dest.z)
-	if v._fly_to(touchdown, dt):
+	var touchdown := Vector3(v.lift_dest.x, v.heli_pilot.ground(v.lift_dest), v.lift_dest.z)
+	if v.heli_pilot.fly_to(touchdown, dt):
 		v.lift_dest = Vector3.INF
 		if not v.passengers.is_empty():
 			v.dismount()
@@ -163,14 +163,14 @@ func _land(dt: float) -> void:
 ## The troops pile out with the rotor turning; then home to the pad.
 func _unload(dt: float) -> void:
 	var v := _v
-	v._fly_to(Vector3(v.position.x, v._flight_ground(v.position), v.position.z), dt)
-	v._spool(dt, true)
+	v.heli_pilot.fly_to(Vector3(v.position.x, v.heli_pilot.ground(v.position), v.position.z), dt)
+	v.heli_pilot.spool(dt, true)
 	_unload_t -= dt
 	if _unload_t <= 0.0:
 		v.lift_phase = Phase.GROUNDED
 		var home := home_pad()
 		if home:
-			v.lift_dest = v._landing_spot(home.position)
+			v.lift_dest = v.heli_pilot.landing_spot(home.position)
 
 
 ## The vehicle to lift, if it can still be lifted (else she gives it up).
@@ -190,7 +190,7 @@ func _to_load(dt: float) -> void:
 	if tv == null:
 		return
 	# straight in and down the approach to a hover over the load
-	if v._fly_to(tv.position + Vector3(0, tv._hull_size().y + SlingLoad.ROPE + 3.0, 0), dt):
+	if v.heli_pilot.fly_to(tv.position + Vector3(0, tv._hull_size().y + SlingLoad.ROPE + 3.0, 0), dt):
 		v.sling.hold_t = 0.0
 		v.lift_phase = Phase.HOOK
 
@@ -201,7 +201,7 @@ func _hook(dt: float) -> void:
 	if tv == null:
 		return
 	var hover := tv.position + Vector3(0, tv._hull_size().y + SlingLoad.ROPE, 0)
-	if v._fly_to(hover, dt):
+	if v.heli_pilot.fly_to(hover, dt):
 		v.sling.hold_t += dt
 		if v.sling.hold_t > 1.5:
 			v.sling.hook(tv)

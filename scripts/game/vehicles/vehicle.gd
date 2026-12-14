@@ -93,6 +93,7 @@ var _dis_t := 0.0
 var heli_home: Structure = null
 var rotor: Node3D
 var flight: HelicopterFlight
+var heli_pilot := HeliPilot.new(self)  # (host, heli) flying her where each phase wants her
 # a player at the controls (see Pilot): he drives, lays and fires; the crew's
 # own judgement stands down until he lets go
 var piloted := false  # (replicated)
@@ -158,10 +159,8 @@ var sling_eid := 0  # (heli, replicated) the load's entity, for the cables
 var sling := SlingLoad.new(self)  # (heli, host) hooking, carrying and setting down the load
 var _sling_view: SlingView = null
 # the rotor (host): its speed as a share of flight rpm, and how long it's sat
-# with nothing to do (see _spool)
+# with nothing to do (see HeliPilot.spool)
 var rotor_rpm := 0.35
-var _rotor_idle := 20.0
-var _rotor_want := false
 # suspension (view): pitch, roll, heave and how fast each is changing
 var _sus := Vector3.ZERO
 var _sus_v := Vector3.ZERO
@@ -342,7 +341,7 @@ func on_spawned() -> void:
 		flight = HelicopterFlight.new()
 		if position.y - world.ground_y(position) > 0.3:
 			rotor_rpm = 1.0  # (put in the air, as by a scenario: already flying)
-			_rotor_idle = 0.0
+			heli_pilot.rotor_idle = 0.0
 	if srv:
 		if base() == "supply":
 			position = world.nav.nearest_walkable(position, true)
@@ -1064,7 +1063,7 @@ func sim(dt: float) -> void:
 		# by the time it may fire and the missile leaves the way it points
 		laid = sam_left > 0 and world.time - halted_t >= float(vdef.sam_setup) - PACK_RISE
 	var grounded := is_heli() and (position.y - world.ground_y(position)) < 0.6
-	var spooled := is_heli() and (_rotor_want or not grounded)
+	var spooled := is_heli() and (heli_pilot.rotor_want or not grounded)
 	flags = (F_TRACK if track_broken else 0) | (F_FIRE if world.time - last_fire_t < 0.3 else 0) | (F_BLOCKED if blocked_t > 2.0 else 0) \
 		| (F_ELEV if laid else 0) | (F_GROUND if grounded else 0) | (F_SPOOL if spooled else 0) | (F_BURNING if on_fire else 0)
 
@@ -1312,82 +1311,9 @@ func _service_tick(dt: float) -> void:
 
 # --- troop-carrying helicopters -------------------------------------------------------
 
-## Every rotorcraft phase flies the same way (see HelicopterFlight): given
-## only where to be, the pilot works out the height to cross the ground at
-## and the speed, climbing out after lift-off and down a glide path to goal.
-func _fly_to(goal: Vector3, dt: float, face := INF) -> bool:
-	flight.step(self, goal, dt, face)
-	position.y = maxf(position.y, _flight_ground(position))
-	flight_pitch = flight.pitch
-	flight_roll = flight.roll
-	return flight.settled(self, goal)
-
-
 ## How far a load on the sling hangs below the helicopter (0 without one).
 func sling_hang() -> float:
 	return sling.hang()
-
-
-## A low hover over the spot, where she stops before setting down (with a
-## load, a few metres clear of the ground before lowering it).
-func _hover_over(p: Vector3) -> Vector3:
-	return Vector3(p.x, _flight_ground(p) + (sling_hang() + 3.0 if sling_cargo != null else HelicopterFlight.HOVER_AGL), p.z)
-
-
-const ROTOR_IDLE := 0.35
-
-
-## The rotor winds up to flight speed before she lifts, and stays there on
-## the ground while she's busy (troops piling out, a quick turnaround); left
-## sitting with nothing to do, the crew throttle back to ground idle.
-func _spool(dt: float, wanted: bool) -> bool:
-	if position.y - world.ground_y(position) > 0.3:
-		rotor_rpm = 1.0
-		_rotor_idle = 0.0
-		_rotor_want = true
-		return true
-	_rotor_idle = 0.0 if wanted else _rotor_idle + dt
-	_rotor_want = wanted or _rotor_idle < 20.0
-	var target_v := 1.0 if _rotor_want else ROTOR_IDLE
-	rotor_rpm = move_toward(rotor_rpm, target_v, dt * (0.3 if target_v > rotor_rpm else 0.08))
-	return rotor_rpm >= 0.999
-
-
-## Lift into the hover check, a couple of metres up (and the load clear of
-## the ground): rotor at flight speed first, then up, steady, ready to go.
-## True once she's there (at once if she's already flying).
-func _lift_off(dt: float) -> bool:
-	var agl := position.y - world.ground_y(position)
-	var hover := HelicopterFlight.HOVER_AGL + sling_hang()
-	if not _spool(dt, true):
-		_fly_to(Vector3(position.x, _flight_ground(position), position.z), dt)
-		return false
-	if agl > hover + 1.0:
-		return true
-	_fly_to(Vector3(position.x, _flight_ground(position) + hover, position.z), dt)
-	return agl >= hover - 0.35 and absf(velocity.y) < 0.6
-
-
-func _flight_ground(p: Vector3) -> float:
-	return maxf(0.0, world.ground_y(p)) + 0.15
-
-
-## Somewhere to put down near p: open ground, nothing built on it.
-func _landing_spot(p: Vector3) -> Vector3:
-	for ring: float in [0.0, 6.0, 11.0, 16.0]:
-		var n := 1 if ring == 0.0 else 8
-		for i in n:
-			var q: Vector3 = Vector3(p.x, 0.0, p.z) + Vector3(cos(i * TAU / n), 0, sin(i * TAU / n)) * ring
-			if not Defs.in_map(q, 8.0) or world.nav.vkind_at(q, is_tracked()) != Nav.FREE or not world.terrain.landform.fits(q, Vector2(5, 5), 0.0):
-				continue
-			var clear := true
-			for st: Variant in world.structures_near(q, 6.0):
-				if not st.gone and st.skind != StructureKind.FLOOR and Defs.flat(st.position - q).length() < st.radius + 4.0:
-					clear = false
-					break
-			if clear:
-				return q
-	return Vector3(p.x, 0.0, p.z)
 
 
 # --- fast-roping ---------------------------------------------------------------------

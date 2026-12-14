@@ -64,9 +64,9 @@ static func _ground(v: Vehicle, inp: PilotInput, dt: float) -> void:
 
 
 static func _fly(v: Vehicle, inp: PilotInput, dt: float) -> void:
-	v._spool(dt, true)
+	v.heli_pilot.spool(dt, true)
 	v.flight.step_manual(v, inp, dt)
-	v.position.y = maxf(v.position.y, v._flight_ground(v.position))
+	v.position.y = maxf(v.position.y, v.heli_pilot.ground(v.position))
 	v.flight_pitch = v.flight.pitch
 	v.flight_roll = v.flight.roll
 
