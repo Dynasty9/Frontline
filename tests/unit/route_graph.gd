@@ -8,23 +8,23 @@ func cost(graph: AStar3D, path: PackedInt64Array) -> float:
 
 func test_contracted_route_search_preserves_costs_through_edits_and_danger() -> void:
 	assert(ClassDB.class_exists("RouteGraph"))
-	var native = ClassDB.instantiate("RouteGraph")
+	var native: Object = ClassDB.instantiate("RouteGraph")
 	var reference := AStar3D.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 731
 	var width := 24
 	for i in width * width:
 		var p := Vector3(i % width, 0, i / width) * 16.0
-		for graph in [reference, native]:
+		for graph: Object in [reference, native]:
 			graph.add_point(i, p, 1.0)
 	var mid := width * width
 	for i in width * width:
-		for other in [i + 1 if i % width + 1 < width else -1, i + width if i + width < width * width else -1]:
+		for other: int in [i + 1 if i % width + 1 < width else -1, i + width if i + width < width * width else -1]:
 			if other < 0:
 				continue
 			var p := reference.get_point_position(i).lerp(reference.get_point_position(other), 0.5)
 			var weight := rng.randf_range(1.0, 6.0)
-			for graph in [reference, native]:
+			for graph: Object in [reference, native]:
 				graph.add_point(mid, p, weight)
 				graph.connect_points(i, mid)
 				graph.connect_points(mid, other)
@@ -36,11 +36,11 @@ func test_contracted_route_search_preserves_costs_through_edits_and_danger() -> 
 	for phase in 3:
 		if phase == 1:
 			for id in range(width * width, mid, 7):
-				for graph in [reference, native]:
+				for graph: Object in [reference, native]:
 					graph.set_point_weight_scale(id, 11.0)
 		elif phase == 2:
 			for id in range(width * width, mid, 9):
-				for graph in [reference, native]:
+				for graph: Object in [reference, native]:
 					graph.remove_point(id)
 		for query: Vector2i in queries:
 			if not reference.has_point(query.x) or not reference.has_point(query.y):
@@ -52,7 +52,7 @@ func test_contracted_route_search_preserves_costs_through_edits_and_danger() -> 
 				assert(actual[0] == query.x and actual[-1] == query.y)
 				assert(absf(cost(reference, expected) - cost(reference, actual)) < 0.01, "Contraction must retain direction-dependent route costs")
 	# Recycled slots, moving existing points, duplicate links and disconnected goals.
-	for graph in [reference, native]:
+	for graph: Object in [reference, native]:
 		graph.add_point(mid + 1, Vector3.ZERO, 1.0)
 		graph.add_point(mid + 2, Vector3.ONE, 2.0)
 		graph.connect_points(mid + 1, mid + 2)
@@ -65,9 +65,9 @@ func test_contracted_route_search_preserves_costs_through_edits_and_danger() -> 
 
 func test_a_graph_handed_over_whole_and_its_copy_route_as_one_built_call_by_call() -> void:
 	assert(ClassDB.class_exists("RouteGraph"))
-	var by_call = ClassDB.instantiate("RouteGraph")
-	var whole = ClassDB.instantiate("RouteGraph")
-	var copy = ClassDB.instantiate("RouteGraph")
+	var by_call: Object = ClassDB.instantiate("RouteGraph")
+	var whole: Object = ClassDB.instantiate("RouteGraph")
+	var copy: Object = ClassDB.instantiate("RouteGraph")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 55
 	var width := 20
@@ -81,7 +81,7 @@ func test_a_graph_handed_over_whole_and_its_copy_route_as_one_built_call_by_call
 		weights.append(1.0)
 	var mid := width * width
 	for i in width * width:
-		for other in [i + 1 if i % width + 1 < width else -1, i + width if i + width < width * width else -1]:
+		for other: int in [i + 1 if i % width + 1 < width else -1, i + width if i + width < width * width else -1]:
 			if other < 0:
 				continue
 			ids.append(mid)
@@ -99,7 +99,7 @@ func test_a_graph_handed_over_whole_and_its_copy_route_as_one_built_call_by_call
 	copy.copy_from(whole)
 	whole.add_points(ids, places.slice(1), weights)  # (lists that don't match add nothing)
 	for phase in 3:
-		for graph in [by_call, whole, copy]:
+		for graph: Object in [by_call, whole, copy]:
 			if phase == 1:
 				# (a copy is its own graph: what's changed in one stays out of the others)
 				for id in range(width * width, mid, 5):

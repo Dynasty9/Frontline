@@ -70,7 +70,7 @@ func _check_snow() -> void:
 	assert(AirLayers.MOOD.has("snow") and WeatherGrid.MOOD_AIR.has("snow"), "the air knows the snow")
 	check(float(WeatherGrid.MOOD_AIR.snow[3]) == 0.0, "no dust off the snow")
 	var d: Dictionary = Atmosphere.MOODS.snow
-	for k in Atmosphere.MOODS.overcast:
+	for k: String in Atmosphere.MOODS.overcast:
 		assert(d.has(k), "the snow mood leaves out %s" % k)
 	# flat, cold light: a weak sun and soft shadows under a pale sky
 	assert(float(d.energy) < float(Atmosphere.MOODS.overcast.energy) and float(d.soft) >= float(Atmosphere.MOODS.overcast.soft))
@@ -118,9 +118,9 @@ func _check_snow() -> void:
 	fresh.free()
 	RenderingServer.global_shader_parameter_set(&"snow_cover", 0.0)
 	# what stands out in it reads the cover
-	for code in [Atmosphere.GROUND_SHADER, Atmosphere.ROAD_SHADER, Mats.SURFACE_SHADER, Mats.FOLIAGE_SHADER, Mats.NETTING_SHADER,
+	for code: String in [Atmosphere.GROUND_SHADER, Atmosphere.ROAD_SHADER, Mats.SURFACE_SHADER, Mats.FOLIAGE_SHADER, Mats.NETTING_SHADER,
 			Grass.GRASS_SHADER, Grass.BUSH_SHADER, DistantForest.SHADER, TrenchNet.BERM_SHADER, Woodland.SHADER]:
-		assert(String(code).contains("global uniform float snow_cover;"))
+		assert(code.contains("global uniform float snow_cover;"))
 	assert(ProjectSettings.has_setting("shader_globals/snow_cover"), "snow_cover is a project shader global")
 	# a floor indoors and a windscreen hold none; a man only a dusting
 	assert(float(MaterialPresets.of("floor_tiles").get("snow_hold", 1.0)) == 0.0)
@@ -293,8 +293,8 @@ func _check_snow_melt() -> void:
 	add_child(warmup)
 	warmup.prewarm(Vector3.ZERO)
 	assert(warmup.burning().is_empty(), "shader warm-up fires must never reach snow melting")
-	for code in [Atmosphere.GROUND_SHADER, Atmosphere.ROAD_SHADER]:
-		assert(String(code).contains("uniform vec4 melt_spots[") and String(code).contains("snow_melted("))
+	for code: String in [Atmosphere.GROUND_SHADER, Atmosphere.ROAD_SHADER]:
+		assert(code.contains("uniform vec4 melt_spots[") and code.contains("snow_melted("))
 	assert(not SnowMelt.GLSL.contains("sampler"))
 	assert(Grass.GRASS_SHADER.contains("thawed"), "the grass stands up where it's thawed")
 	assert(Grass.BUSH_SHADER.contains("uniform sampler2DArray scar") and Grass.BUSH_SHADER.contains("(1.0 - lies)"), "and the snow melts off the bushes")
@@ -343,7 +343,7 @@ func _check_snow_melt() -> void:
 	# the snowfall follows the effects setting, and the browser gets fewer flakes
 	var saved := int(Settings.v.effects)
 	var counts := []
-	for fx in [0, 2]:
+	for fx: int in [0, 2]:
 		Settings.v.effects = fx
 		var fall := Snowfall.new()
 		add_child(fall)
@@ -359,7 +359,7 @@ func _check_snow_melt() -> void:
 func _check_motion_blur() -> void:
 	assert(Settings.LABELS.motion_blur.size() == 3)
 	check(int(Settings.PRESETS.cinematic.motion_blur) == 1, "Cinematic blurs moving things, not the commander's pans")
-	for p in ["low", "medium", "high", "ultra"]:
+	for p: String in ["low", "medium", "high", "ultra"]:
 		assert(int(Settings.PRESETS[p].motion_blur) == 0)
 	var fx := CinematicFx.new()
 	assert(not fx.motion_blur and not fx.needs_motion_vectors)
@@ -368,28 +368,28 @@ func _check_motion_blur() -> void:
 
 func _check_presets() -> void:
 	assert(Settings.PRESET_KEYS.size() == Settings.PRESETS.size())
-	for p in Settings.PRESET_KEYS:
+	for p: String in Settings.PRESET_KEYS:
 		assert(Settings.PRESETS.has(p))
-		for k in Settings.PRESETS[p]:
+		for k: String in Settings.PRESETS[p]:
 			assert(Settings.v.has(k), "preset %s sets %s, which isn't a setting" % [p, k])
-		for k in Settings.CINEMATIC_KEYS:
+		for k: String in Settings.CINEMATIC_KEYS:
 			assert(Settings.PRESETS[p].has(k), "preset %s leaves out %s" % [p, k])
 	# Cinematic is Ultra with all of the cinematic lighting on top
 	var ultra: Dictionary = Settings.PRESETS.ultra
 	var cine: Dictionary = Settings.PRESETS.cinematic
-	for k in ultra:
+	for k: String in ultra:
 		if not k in Settings.CINEMATIC_KEYS and k != "terrain_reflections":
 			assert(cine[k] == ultra[k], "Cinematic differs from Ultra in %s" % k)
-	for k in Settings.CINEMATIC_KEYS:
+	for k: String in Settings.CINEMATIC_KEYS:
 		assert(bool(cine[k]), "Cinematic leaves %s off" % k)
 		if k != "shadow_fit":
 			assert(not bool(ultra[k]), "Ultra already has %s" % k)
 	# the browser build hides what its renderer can't draw
-	for k in ["light_shadows", "phys_sky", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur", "ssgi"]:
+	for k: String in ["light_shadows", "phys_sky", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur", "ssgi"]:
 		assert(k in SettingsPanel.NOT_ON_WEB)
 	# bounce light: off up to Medium, then more of it the higher the preset
 	var last := -1
-	for p in Settings.PRESET_KEYS:
+	for p: String in Settings.PRESET_KEYS:
 		var q := int(Settings.PRESETS[p].ssgi)
 		assert(q >= last and q <= 2, "bounce light goes up with the presets (%s: %d)" % [p, q])
 		last = q
@@ -400,21 +400,21 @@ func _check_presets() -> void:
 func _check_saved_settings() -> void:
 	var saved := Settings.v.duplicate()
 	var saved_preset := Settings.preset
-	for preset in ["low", "cinematic"]:
+	for preset: String in ["low", "cinematic"]:
 		var cf := ConfigFile.new()
 		cf.set_value("main", "preset", preset)
 		cf.set_value("main", "cfg_version", 2)
 		cf.set_value("main", "shadows", 2)
 		var path := "user://cinematic_lighting_test.cfg"
 		cf.save(path)
-		for k in Settings.CINEMATIC_KEYS:
+		for k: String in Settings.CINEMATIC_KEYS:
 			Settings.v[k] = Settings.PRESETS.high[k]
 		Settings._load(path)
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-		for k in Settings.CINEMATIC_KEYS:
+		for k: String in Settings.CINEMATIC_KEYS:
 			assert(Settings.v[k] == Settings.PRESETS[preset][k], "a saved %s setup gets %s = %s" % [preset, k, Settings.v[k]])
 	# a setup saved before bounce light takes its preset's; a custom one stays without
-	for preset in ["high", "ultra", "custom"]:
+	for preset: String in ["high", "ultra", "custom"]:
 		var cf := ConfigFile.new()
 		cf.set_value("main", "preset", preset)
 		cf.set_value("main", "cfg_version", 2)
@@ -455,7 +455,7 @@ func _check_shadow_fit() -> void:
 
 func _check_light_picking() -> void:
 	var lights: Array[OmniLight3D] = []
-	for spec in [[8.0, 14.0, Vector3(5, 1, 0)], [2.0, 14.0, Vector3(10, 1, 0)], [9.0, 14.0, Vector3(400, 1, 0)],
+	for spec: Array in [[8.0, 14.0, Vector3(5, 1, 0)], [2.0, 14.0, Vector3(10, 1, 0)], [9.0, 14.0, Vector3(400, 1, 0)],
 			[0.1, 14.0, Vector3(1, 1, 0)], [6.0, 5.0, Vector3(2, 1, 0)], [7.0, 14.0, Vector3(3, 1, 0)]]:
 		var l := OmniLight3D.new()
 		l.light_energy = spec[0]
@@ -489,12 +489,12 @@ func _check_light_picking() -> void:
 
 
 func _check_sky() -> void:
-	for m in PhysicalSky.MOODS:
+	for m: String in PhysicalSky.MOODS:
 		assert(Atmosphere.MOODS.has(m))
 		var mat := PhysicalSky.make(m)
 		assert(float(mat.get_shader_parameter("sky_energy")) > 1.0)
 	# midday keeps its photographed sky; cloud, rain and night their painted ones
-	for m in ["day", "overcast", "rain", "night"]:
+	for m: String in ["day", "overcast", "rain", "night"]:
 		assert(not PhysicalSky.MOODS.has(m))
 
 
@@ -506,7 +506,7 @@ func _check_passes() -> void:
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	var fx := CinematicFx.new()
-	for k in ["shafts", "lens", "local_exposure", "eye", "film", "heat_haze"]:
+	for k: String in ["shafts", "lens", "local_exposure", "eye", "film", "heat_haze"]:
 		fx.set(k, true)
 	# a column of hot air in front of the box
 	var hh := HeatHaze.new()

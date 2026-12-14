@@ -70,7 +70,7 @@ func start(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	if _ground_fires.size() >= 24:
 		var old: Array = _ground_fires.pop_front()
 		vfx.smoulder(old[0], 8.0, false)
-		if old[5] != null and is_instance_valid(old[5]):
+		if is_instance_valid(old[5]):
 			embers.append([old[5], 0.0, randf(), EMBER_LIFE])
 	# (burning fuel run out over the grass from a wreck smokes as black as
 	# the wreck does: Fires.fuel_spill)
@@ -114,10 +114,11 @@ func _ground_fire_bed(h: Node3D, p: Vector3, r: float, fuel: float, flames: bool
 	# the flames, flecks and the grass it clears lean that way with it)
 	var drive := _fire_drive(p)
 	var burn := _burn_disc(r * 1.4, h.global_position)
-	(burn.material_override as ShaderMaterial).set_shader_parameter(&"fuel", fuel)
-	(burn.material_override as ShaderMaterial).set_shader_parameter(&"bed", 0.0 if flames else 1.0)
-	(burn.material_override as ShaderMaterial).set_shader_parameter(&"pool", 1.0 if fuel >= SPILL_FUEL else 0.0)
-	(burn.material_override as ShaderMaterial).set_shader_parameter(&"drive", drive)
+	var bm := burn.material_override as ShaderMaterial
+	bm.set_shader_parameter(&"fuel", fuel)
+	bm.set_shader_parameter(&"bed", 0.0 if flames else 1.0)
+	bm.set_shader_parameter(&"pool", 1.0 if fuel >= SPILL_FUEL else 0.0)
+	bm.set_shader_parameter(&"drive", drive)
 	h.set_meta(&"drive", drive)
 	# (and each at its own pace: some take hold at once and run, some smoulder
 	# a while before they get going; scrub and brush slower than dry grass)
@@ -280,7 +281,7 @@ func tick(dt: float, clock: float) -> void:
 		gf[1] = float(gf[1]) + dt
 		var u := float(gf[1]) / float(gf[2])
 		var r: float = gf[3]
-		var ember: Decal = gf[5] if gf[5] != null and is_instance_valid(gf[5]) else null
+		var ember: Decal = gf[5] if is_instance_valid(gf[5]) else null
 		if u >= 1.0 or not is_instance_valid(hg):
 			_ground_fires.remove_at(i)
 			if is_instance_valid(hg):
@@ -297,7 +298,6 @@ func tick(dt: float, clock: float) -> void:
 			# the burnt ground behind the front glows, coming up as it's burnt over
 			ember.size = Vector3(ring * 2.2, 1.0, ring * 2.2)
 			ember.emission_energy = EMBER_GLOW * smoothstep(0.0, 0.25, u) * ember_flicker(clock, float(i) * 0.37)
-		Vfx.pm_set(gfl, &"emission_ring_radius", ring)
 		var burn: MeshInstance3D = hg.get_meta(&"burn", null)
 		if burn:
 			var bm := burn.material_override as ShaderMaterial

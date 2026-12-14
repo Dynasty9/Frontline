@@ -12,13 +12,13 @@ extends UnitTest
 ## west of the middle, a pond in it, nothing burning or driving.
 class FakeWorld:
 	extends RefCounted
-	var water = null
-	var fx = null
+	var water: Object = null
+	var fx: Object = null
 	var smoke_projectiles: Array = []
 	var vehicles: Array = []
-	var terrain = null
-	var atmo = null
-	var cam = null
+	var terrain: FakeTerrain = null
+	var atmo: FakeAtmo = null
+	var cam: FakeCam = null
 	var town_rect := Rect2(200, -100, 100, 200)
 
 	func ground_y(p: Vector3) -> float:
@@ -101,7 +101,7 @@ func _grid(mood: String) -> WeatherGrid:
 
 
 func _check_size() -> void:
-	for m in [[1024, 32], [2048, 64], [3072, 64]]:
+	for m: Array in [[1024, 32], [2048, 64], [3072, 64]]:
 		MapDims.configure(m[0])
 		var g := WeatherGrid.new(FakeWorld.new())
 		assert(g.n == m[1], "a %d m map gets %d cells across, not %d" % [m[0], m[1], g.n])
@@ -174,7 +174,7 @@ func _check_drift() -> void:
 ## CPU samples alone miss a stale texture, which makes the rendered air jump
 ## back one cell until the staggered sweep reaches its last row.
 func _check_texture_drift() -> void:
-	for wind in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+	for wind: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
 		var g := _grid("day")
 		g.blast(Vector3.ZERO, 3.0, false, 0.0)
 		g._upload_all()
@@ -210,7 +210,6 @@ func _check_plumes() -> void:
 	# a fire's plume stands as long as it burns (each look pushes its life on),
 	# and a burst close by flashes it
 	var fire: Array = pl._start(Vector3(50, 0, 50), 1.5, 8.0, 0.4, true)
-	fire[8] = 0.8
 	for i in 40:
 		fire[5] = float(fire[4]) + 6.0
 		pl.tick(1.0, true)
@@ -230,7 +229,7 @@ func _check_plumes() -> void:
 ## the rain, none parked.
 func _check_vehicle_dust() -> void:
 	var dirt := 0.0
-	for case in [[Vector3(0, 0, 0), "day", 1.0], [Vector3(250, 0, 0), "day", 0.5], [Vector3(-200, 0, 0), "day", 0.0], [Vector3(60, 0, 0), "day", 0.0], [Vector3(0, 0, 0), "rain", 0.0]]:
+	for case: Array in [[Vector3(0, 0, 0), "day", 1.0], [Vector3(250, 0, 0), "day", 0.5], [Vector3(-200, 0, 0), "day", 0.0], [Vector3(60, 0, 0), "day", 0.0], [Vector3(0, 0, 0), "rain", 0.0]]:
 		var w := FakeWorld.new()
 		w.terrain = FakeTerrain.new()
 		w.atmo = FakeAtmo.new()
@@ -323,7 +322,7 @@ func _check_headlights() -> void:
 	hl.level = 0.0
 	hl._process(0.3)
 	assert(hl._on.count(null) == Headlights.SLOTS, "none by day")
-	for n in [hl, moving, parked, cam]:
+	for n: Node in [hl, moving, parked, cam]:
 		n.queue_free()
 
 
@@ -421,7 +420,7 @@ func _check_air_lights() -> void:
 	al.tick(0.0, 3.0)
 	assert(al.count == 0, "switched off, nothing lights the air")
 	Settings.v.effects = effects
-	for n in [al, cam]:
+	for n: Node in [al, cam]:
 		n.queue_free()
 
 
@@ -431,9 +430,9 @@ func _check_shaders() -> void:
 	assert(not air.contains("__MAP_"), "the map's size is filled in")
 	assert(SmokePlumes.SHADER.contains("shader_type fog;") and SmokePlumes.SHADER.contains("UVW") and SmokePlumes.SHADER.contains("EMISSION"), "the plumes' fog shader, glowing")
 	var flipbooks: Array[String] = []
-	for f in ["blast_flipbook", "flare_smoke"]:
+	for f: String in ["blast_flipbook", "flare_smoke"]:
 		flipbooks.append((load("res://scripts/shaders/%s.gdshader" % f) as Shader).code)
-	for code in [AirLayers.AIR_SHADER, SmokePlumes.SHADER, Vfx.SMOKE_SHADER, GunFx.PUFF_SHADER] + flipbooks:
+	for code: String in [AirLayers.AIR_SHADER, SmokePlumes.SHADER, Vfx.SMOKE_SHADER, GunFx.PUFF_SHADER] + flipbooks:
 		assert(code.contains('#include "%s"' % AirLights.INCLUDE) and code.contains("air_light(") and code.contains("air_light_info"), "every smoke and fog shader takes the battle's lights")
 	var inc := FileAccess.get_file_as_string(AirLights.INCLUDE)
 	assert(inc.contains("vec3 air_light(vec3 p, int n, out vec3 dir)") and inc.contains("global uniform sampler2D air_lights") and inc.contains("float air_light_glow("), "the lights' shader code")
