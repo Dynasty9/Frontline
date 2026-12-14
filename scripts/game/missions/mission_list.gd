@@ -8,7 +8,7 @@ extends RefCounted
 const LIST := [
 	# the tutorial: on a small hand-laid map of its own ("arena": its size; see
 	# TutorialMission.ground), for one player ("solo"), and not to be lost ("safe")
-	{"key": "tutorial", "title": "First Command", "op": "Operation First Light", "side": 0, "seed": 7, "mood": "day", "mins": 10,
+	{"key": "tutorial", "title": "First Command", "op": "Operation First Light", "side": 0, "seed": 9, "mood": "day", "mins": 10,
 		"solo": true, "safe": true, "arena": 512,
 		"blurb": "New to Frontline? Take a rifle squad through its first fight, one order at a time.",
 		"force": "A rifle squad, then a second, and a battery on call",

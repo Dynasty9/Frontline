@@ -237,10 +237,15 @@ static func stock(look_key: String, k: VehicleModels) -> void:
 	if look_key == "" or look_key.begins_with("#") or _stock.has(look_key):
 		return  # ("#eid": one vehicle's own model, see Structure._vehicle_model)
 	if _stock.size() >= STOCK_KEEP:
-		for kept: VehicleModels in _stock.values():
-			kept.root.free()
-		_stock.clear()  # (a long run's worth of looks: start again)
+		clear_stock()  # (a long run's worth of looks: start again)
 	_stock[look_key] = k.copy()
+
+
+## Lets every kept model go (their roots are in no tree: nothing else frees them).
+static func clear_stock() -> void:
+	for kept: VehicleModels in _stock.values():
+		kept.root.free()
+	_stock.clear()
 
 
 ## A copy to stand as scenery (a parked car, a hulk) sharing this one's meshes

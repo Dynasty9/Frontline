@@ -230,6 +230,16 @@ func _xp_row(parent: Control) -> void:
 	_xp_box.add_child(UiKit.label("Counting your XP...", 13, UiKit.DIM))
 
 
+## The XP line under the rank: what the battle earned, and why it earned less
+## than it might have (the matchmaker caps a day's XP; see its README, Ranks).
+static func _xp_line(gained: int, capped: bool, nxt: String) -> String:
+	if gained > 0:
+		return ("+%d XP (the day's limit)  \u00b7  %s" if capped else "+%d XP  \u00b7  %s") % [gained, nxt]
+	if capped:
+		return "No XP: you've earned the most XP a day allows. Battles count again as the day goes on"
+	return "No XP: battles under two minutes don't count"
+
+
 func _on_battle_reported(rep: Dictionary) -> void:
 	if not is_instance_valid(_xp_box):
 		return
@@ -263,7 +273,7 @@ func _on_battle_reported(rep: Dictionary) -> void:
 	var rname := Insignia.rank_name(Online.rank).to_upper()
 	v.add_child(_spaced_label(("PROMOTED: " + rname) if promoted else rname, 12, UiKit.GOOD if promoted else UiKit.ACCENT, 2))
 	var nxt := ("%s / %s XP" % [Insignia.thousands(Online.xp - Online.rank_xp), Insignia.thousands(Online.next_xp - Online.rank_xp)]) if Online.next_xp > 0 else "Top rank"
-	v.add_child(UiKit.label(("+%d XP  \u00b7  %s" % [gained, nxt]) if gained > 0 else "No XP: battles under two minutes don't count", 14, UiKit.TEXT, 600))
+	v.add_child(UiKit.label(_xp_line(gained, bool(rep.get("capped", false)), nxt), 14, UiKit.TEXT, 600))
 	if promoted:
 		var more: int = Online.rank - before - 1
 		v.add_child(UiKit.label("New insignia: %s%s" % [String(Insignia.find(id).get("n", "")), (" and %d more" % more) if more > 0 else ""], 12, UiKit.DIM))

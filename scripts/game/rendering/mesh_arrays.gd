@@ -18,6 +18,15 @@ static func keep_arrays(mesh: ArrayMesh, arrays: Array, stored := false) -> void
 		mesh.set_meta(&"stored", true)
 
 
+## A one-surface triangle mesh made from `arrays`, keeping them (keep_arrays:
+## `stored` as there), the way every model builder makes its own meshes.
+static func kept_mesh(arrays: Array, stored := false) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	keep_arrays(mesh, arrays, stored)
+	return mesh
+
+
 ## The meshes of `pieces` ([mesh, Transform3D] each: one-surface triangle
 ## lists, unindexed, made in script) joined into one, as SurfaceTool's
 ## append_from and commit() join them, but from the arrays they keep
@@ -78,10 +87,7 @@ static func joined(pieces: Array) -> ArrayMesh:
 	if with_uv:
 		uvs.resize(vs.size())
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	keep_arrays(out, arrays)
-	return out
+	return kept_mesh(arrays)
 
 
 static func _read_back(mesh: Mesh) -> Array:
@@ -98,10 +104,7 @@ static func commit(st: SurfaceTool) -> ArrayMesh:
 	var arrays := st.commit_to_arrays()
 	if arrays.size() != Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 		return st.commit()
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	keep_arrays(m, arrays)
-	return m
+	return kept_mesh(arrays)
 
 
 ## A primitive mesh's arrays as the renderer gives them back, worked out

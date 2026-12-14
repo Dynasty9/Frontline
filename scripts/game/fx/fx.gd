@@ -494,7 +494,7 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 	if wet or on_hull:
 		pass  # Neither burst opens the soil.
 	elif above_ground < 1.6 and size >= 0.9 and kind != "frag":
-		vfx.crater(p, size)  # permanent, wherever it lands: the ground remembers
+		vfx.craters.add(p, size)  # permanent, wherever it lands: the ground remembers
 	elif above_ground < 1.6 and size >= 0.35 and world.atmo and world.atmo.grass:
 		world.atmo.grass.scar(p, 0.8 + size * 1.5, 0.5)
 	if world.cam and Settings.get_v("shake"):

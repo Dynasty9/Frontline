@@ -15,12 +15,14 @@ extends RefCounted
 
 ## The turn plan: how it sets about the route it has (decided once a route,
 ## as Company of Heroes 3 does, rather than tick by tick, so it never flips
-## between going forward and backing up). "fwd" drives off (a tracked hull
-## pivots for a sharp turn), "rev" backs into a spot close behind it, and
-## "kturn" turns a wheeled vehicle round where there isn't room for one
+## between going forward and backing up). FWD drives off (a tracked hull
+## pivots for a sharp turn), REV backs into a spot close behind it, and
+## KTURN turns a wheeled vehicle round where there isn't room for one
 ## sweep: back with the wheel over so the nose swings round, then forward
-## on full lock, as many times as it takes.
-var _plan := "fwd"
+## on full lock, as many times as it takes. (Only this driver reads it, and
+## it's read every tick: a number, not text.)
+enum TurnPlan { FWD, REV, KTURN }
+var _plan := TurnPlan.FWD
 var _plan_sig := Vector4.INF  # (the route it was made for: its ends)
 var _kt_back := false  # backing, in a turn
 var _kt_d := 0.0  # how far this leg has backed
@@ -85,26 +87,26 @@ func traffic_limit(fwd: Vector3, vmax: float) -> float:
 
 
 ## The turn plan for a route (see _plan): which way round it sets off.
-func _plan_turn(pts: PackedVector3Array, i: int) -> String:
+func _plan_turn(pts: PackedVector3Array, i: int) -> TurnPlan:
 	var veh := _v
 	if veh.approach == VehicleApproach.REV:
-		return "rev"  # backing in, front plate towards the facing it was given
+		return TurnPlan.REV  # backing in, front plate towards the facing it was given
 	var off := wrapf(Defs.yaw_of(lookahead(pts, i, 6.0) - Defs.flat(veh.position)) - veh.rotation.y, -PI, PI)
 	if absf(off) < 1.4:
-		return "fwd"
+		return TurnPlan.FWD
 	# close behind (the whole route, not just the spot): back into it, as a
 	# driver would, rather than drive round in a loop. Further off, it turns
 	# round and drives there: backing a long way is slow and blind. (Told
 	# which way to face, that's been weighed already: see _approach_route.)
 	if absf(off) > 1.9 and _route_left(pts, i) <= 15.0 and veh.approach == "":
-		return "rev"
+		return TurnPlan.REV
 	if veh.is_tracked() or _sweep_clear(signf(off), absf(off)):
-		return "fwd"  # (a tracked hull pivots; a wheeled one has room to come round)
+		return TurnPlan.FWD  # (a tracked hull pivots; a wheeled one has room to come round)
 	if _room_across() < _ground_turn_radius():
 		# a lane or a bridge too narrow to turn in at all: back along it
 		# (until there's room: see _follow)
-		return "rev"
-	return "kturn"
+		return TurnPlan.REV
+	return TurnPlan.KTURN
 
 
 ## How much room it has across its heading (m): how far its centre could
@@ -137,11 +139,11 @@ func _turn_legs(err: float, dt: float) -> void:
 			_kt_d = 0.0
 			veh._stuck_t = 0.0  # (each leg of a turn is the turn going on, not stuck)
 	elif absf(err) < 0.8:
-		_plan = "fwd"
+		_plan = TurnPlan.FWD
 	elif not veh.world.nav.can_step(veh.position, veh.position + fwd * (half + 0.5), true, veh.is_tracked()):
 		_kt_legs += 1
 		if _kt_legs > 4:
-			_plan = "rev"
+			_plan = TurnPlan.REV
 		else:
 			veh.world.stat("veh_kturn_leg")
 			_kt_back = true
@@ -356,13 +358,13 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 			_kt_d = 0.0
 			_kt_legs = 0
 	else:
-		_plan = "fwd"
-	veh._rev = _plan == "rev" or (_plan == "kturn" and _kt_back)
+		_plan = TurnPlan.FWD
+	veh._rev = _plan == TurnPlan.REV or (_plan == TurnPlan.KTURN and _kt_back)
 	if not veh._rev:
 		la = avoid(la, Defs.dir_of(veh.rotation.y))
 	var to := la - Defs.flat(veh.position)
 	var err := wrapf(Defs.yaw_of(to) - veh.rotation.y, -PI, PI)
-	if _plan == "rev" and may_reverse and _route_left(pts, i) > 15.0 and veh.approach != VehicleApproach.REV:
+	if _plan == TurnPlan.REV and may_reverse and _route_left(pts, i) > 15.0 and veh.approach != VehicleApproach.REV:
 		# backing out of somewhere too tight to turn: turn round as soon as
 		# there's room (looked for once a second)
 		_kt_d += dt
@@ -371,10 +373,10 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 			_plan = _plan_turn(pts, i)
 			_kt_back = false
 			_kt_legs = 0
-	if _plan == "kturn":
+	if _plan == TurnPlan.KTURN:
 		_turn_legs(err, dt)
-	veh._rev = _plan == "rev" or (_plan == "kturn" and _kt_back)
-	var swing := _plan == "kturn" and _kt_back  # (backing with the nose swinging round)
+	veh._rev = _plan == TurnPlan.REV or (_plan == TurnPlan.KTURN and _kt_back)
+	var swing := _plan == TurnPlan.KTURN and _kt_back  # (backing with the nose swinging round)
 	var e := wrapf(err - PI, -PI, PI) if veh._rev else err  # measured from the way it's travelling
 	# the arc that runs through the point it's steering for - but a point
 	# abaft the beam is steered for as hard as one abeam: sin(e) dwindles
@@ -414,7 +416,7 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 		# A wheeled hull cannot pivot as its speed crosses zero.
 		veh.yaw_rate = clampf(veh.yaw_rate, -kmax * absf(veh.speed), kmax * absf(veh.speed))
 	if not veh._rev:
-		v_t = minf(minf(v_t, minf(veh._avoid_cap, veh._col_cap)), traffic_limit(Defs.dir_of(veh.rotation.y), v_t))
+		v_t = minf(minf(v_t, minf(veh._avoid_cap, veh.column.cap)), traffic_limit(Defs.dir_of(veh.rotation.y), v_t))
 	var want := -v_t if veh._rev else v_t
 	var rate: float = float(h[0]) if absf(want) > absf(veh.speed) and signf(want) == signf(veh.speed + want * 0.001) else float(h[1])
 	veh.speed = move_toward(veh.speed, want, rate * dt)
@@ -438,8 +440,8 @@ func _coast(dt: float) -> void:
 ## threat where it stands.
 func drive(dt: float) -> void:
 	var veh := _v
-	if veh.col_head != null:
-		veh._column_tick()
+	if veh.column.head != null:
+		veh.column.tick()
 	if veh._route_retry_t > 0.0 and veh.path.is_empty() and not veh.path_pending and not veh.track_broken:
 		veh._route_retry_t -= dt
 		if veh._route_retry_t <= 0.0:

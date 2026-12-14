@@ -148,14 +148,33 @@ static func _armour_threat(q: Squad, alive: Array) -> bool:
 	return false
 
 
+## Friends about it: its own team's squads (not routed, someone still
+## standing) whose middle is within r, and tanks. Morale only asks whether
+## there are none and how many up to three, so it stops looking at three.
 static func _friends_near(q: Squad, r: float) -> int:
 	var c := q.centroid()
+	var now := q.world.time
 	var n := 0
-	for o: Variant in q.world.squads.values():
-		if o == q or o.team != q.team or o.drill == SquadDrill.ROUT or not o.has_alive_members():
+	for o: Squad in q.world.team_squads(q.team):
+		if o == q:
 			continue
-		if Defs.flat(o.centroid() - c).length() < r:
+		if o._centroid_t == now:
+			# its middle is already worked out this tick: a squad too far off, or
+			# past the three that count, is passed over without looking at its men
+			if n >= 3 or Defs.flat(o._centroid - c).length() >= r:
+				continue
+			if o.drill != SquadDrill.ROUT and o.has_alive_members():
+				n += 1
+			continue
+		if o.drill == SquadDrill.ROUT or not o.has_alive_members():
+			continue
+		# working out its middle keeps it for the rest of the tick, so this is
+		# done for the same squads as before, three friends or not
+		var oc := o.centroid()
+		if n < 3 and Defs.flat(oc - c).length() < r:
 			n += 1
+	if n >= 3:
+		return n
 	for v in q.world.vehicles_near(c, r):
 		if v.team == q.team and not v.gone and int(v.vdef.get("armor", 0)) >= 1:
 			n += 1  # a tank alongside steadies anyone

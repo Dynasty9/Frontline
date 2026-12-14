@@ -143,7 +143,7 @@ func shot(shooter: Entity, hit: bool) -> void:
 ## Who gets the credit for what src did: [owner, team, unit key, soldier eid],
 ## or [] for nobody (a falling wall, the wreck of his own truck).
 func _who(src: Variant) -> Array:
-	if src != null and is_instance_valid(src) and src is Entity:
+	if is_instance_valid(src) and src is Entity:
 		var e: Entity = src
 		if e.team < 0 or e.team > 1:
 			return []
