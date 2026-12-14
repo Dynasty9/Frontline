@@ -1,10 +1,35 @@
 {
   "entry": "changelog/unreleased/new-countries.md",
   "summary": "Four new countries to fight in besides the mountain valley (marsh, steppe, pine forest, desert), picked in battle setup, host setup and the lobby. Marsh bogs slow vehicles and hide men; herons, cranes and eagles join the wildlife.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "Text for now: the clip is being recorded on the reference PC (RTX 3090, Forward+, High) after three rounds of review stills there; it will replace this record as a video when it lands.",
-  "source_ref": "HEAD",
-  "sources": [],
-  "output": null
+  "medium": "motion",
+  "stage": "AI vs AI battles on seed 3 by day, one per country, filmed in the game with slow camera pans",
+  "rationale": "Each country is a whole landscape, so one clip cuts between them: the marsh's meres and bogs, a heron in its reeds, the steppe and the desert coast. The pine forest is not shown yet: it needs another look pass before it is filmed.",
+  "source_ref": "8106f0328 (claude/project-thread-m7k1pk); Godot 4.7.2",
+  "sources": [
+    {
+      "file": "changelog/unreleased/new-countries/new-countries.webm",
+      "sha256": "32745eb4a087a9411356daccf24ca3e6945bb3ce881104dd67d0db1abbeb543b",
+      "caption": "The marsh from above and a heron among its reeds, then the open steppe and the desert coast."
+    },
+    {
+      "file": "changelog/unreleased/new-countries/new-countries.jpg",
+      "sha256": "9afb3e18c716e9223d40eb688f950226d2194bb80a44710fb034dbc5049dd478",
+      "caption": "The marsh: meres ringed by bog, near the coast."
+    }
+  ],
+  "output": null,
+  "rendered_on": "RTX 3090, Forward+, High",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+ (Vulkan) on the RTX 3090, High preset, 1600x900 at 30 fps",
+    "command": "python tools/launch.py look --res 1600x900 --engine=--write-movie --engine=build/takes/TAKE.avi --engine=--fixed-fps --engine=30 -- --aivai --seed=3 --nohud --mood=day ",
+    "marsh": "--biome=marsh --focus=120,-200 --zoom=150 --pitch=-24 --pan=8,0 --quit-after=26; 8.5-12 s used",
+    "heron": "FL_DEBUG_WILDLIFE=1 FL_WILDLIFE_FOLLOW=heron FL_WILDLIFE_LOOK=5,2.5,6, --biome=marsh --focus=135,-369 --zoom=35 --quit-after=16; 11.5-14.5 s used",
+    "steppe": "--biome=steppe --focus=150,250 --zoom=130 --pitch=-20 --pan=8,0 --quit-after=24; 1.5-5 s used",
+    "desert": "--biome=desert --focus=400,-150 --zoom=90 --pitch=-18 --pan=-6,0 --quit-after=16; 12.5-16 s used",
+    "video": "13.5 s, straight cuts, VP9 CRF 40, no audio; the poster is the marsh take at 11.8 s"
+  },
+  "limitations": [
+    "The pine forest is not shown.",
+    "No vehicle is seen crossing a bog."
+  ]
 }
