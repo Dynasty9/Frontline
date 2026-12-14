@@ -16,3 +16,5 @@ caption = "Shells on snow, in rain and at night, before (left) and after (right)
   throws pale dust and leaves much more of it; snow goes up white over a dark core of frozen earth; roads and rubble
   throw grey grit and masonry dust. Rain soaks the ground and makes it throw mud.
 - **Lit from inside.** For the first moments a shell's dust glows orange from the fire inside it, most of all at night.
+- **Earth that falls like earth.** Sheets of earth no longer twist into dark, turning stars at the top of their climb, and
+  under a heavy barrage the columns no longer blink out while they still stand.
