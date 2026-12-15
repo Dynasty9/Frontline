@@ -32,7 +32,8 @@ const NEAR := 20.0  # m: nearer than this the ground is worked out every frame
 const PASSES := 4
 const TILES_A_FRAME := 1
 ## the ground's settings that only its lighting and haze read, which change
-## as the day goes by: never a reason to bake again
+## as the day goes by: never a reason to bake again (nor the unit_shade_*
+## arrays, which UnitShade fills in place as the men move)
 const LIVE := ["lod_eye", "lod_ranges", "sun_direction", "air_color", "terrain_air", "air_max", "air_inside", "air_glow", "sun_tint", "vertex_lit", "unit_shade_grid"]
 const FORMAT := RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 
@@ -402,10 +403,12 @@ func _copy_params() -> void:
 func _params_hash() -> int:
 	var h := hash(snow)
 	for nm in _param_names:
-		if nm not in LIVE:
+		if nm not in LIVE and not nm.begins_with("unit_shade"):
 			var v: Variant = ground_mat.get_shader_parameter(nm)
 			h = hash([h, v])
-			if debug and _last_vals.get(nm) != v:
-				print("GROUND CACHE: %s changed" % nm)
-				_last_vals[nm] = v
+			if debug:
+				var vh := hash(v)
+				if _last_vals.get(nm, 0) != vh:
+					print("GROUND CACHE: %s changed" % nm)
+					_last_vals[nm] = vh
 	return h
