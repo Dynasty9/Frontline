@@ -32,6 +32,25 @@ static func disc_material(nb: int, hub: float, tint := Color(0.15, 0.155, 0.16))
 	return m
 
 
+## A "Blur" disc under p: a flat quad `size` across, facing `face`, at `at`,
+## drawn with `mat` and casting no shadow (it stands for blades that already
+## cast theirs). Hidden unless `shown`: most rotors show it only at speed.
+## Per-object shader values go on after (Mats.set_inst).
+static func blur_disc(p: Node3D, size: Vector2, mat: Material, face := PlaneMesh.FACE_Y, at := Vector3.ZERO, shown := false) -> MeshInstance3D:
+	var disc := MeshInstance3D.new()
+	disc.name = "Blur"
+	var pm := PlaneMesh.new()
+	pm.size = size
+	pm.orientation = face
+	disc.mesh = pm
+	disc.material_override = mat
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disc.position = at
+	disc.visible = shown
+	p.add_child(disc)
+	return disc
+
+
 ## One propeller blade along d (unit, in the disc plane of a shaft along local
 ## z), from radius r0 to r1: `prof` is [span fraction, chord] pairs, root to
 ## tip; twisted from blade angle p0 at the root to p1 at the tip, `th` its
@@ -84,15 +103,7 @@ static func build(k: VehicleModels, p: Node3D, key: String, pos: Vector3, rot: V
 		var d := Vector3(sin(a), cos(a), 0)
 		k._add(bl, blade("%s_b%d" % [key, i], d, spin_r * 0.7, r, prof, p0, p1, th, fw), "paint", bcol, Vector3.ZERO)
 	if not k.burnt:
-		var disc := MeshInstance3D.new()
-		disc.name = "Blur"
-		var pm := PlaneMesh.new()
-		pm.size = Vector2(r, r) * 2.0
-		pm.orientation = PlaneMesh.FACE_Z
-		disc.mesh = pm
-		disc.material_override = disc_material(nb, spin_r / r, bcol)
-		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pv.add_child(disc)
+		blur_disc(pv, Vector2(r, r) * 2.0, disc_material(nb, spin_r / r, bcol), PlaneMesh.FACE_Z, Vector3.ZERO, true)
 	k.wheels.append(pv)
 	return pv
 
