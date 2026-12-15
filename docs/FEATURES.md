@@ -1599,7 +1599,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Trawler** (a converted steel fishing boat with a ZU-23-2 on the foredeck). Boats find their way on their own
   grid of open water (shallows only to nose in to a beach; the low bridge stops them), sit in the water at
   their draft, pitch and roll over the swell, lift their bows as they get on the plane, heel into turns and
-  throw spray off the bow going hard, and any boat whose bow meets a wave faster than she can lift to it (`Vfx.bow_slam`: the sea standing above where she holds her bow, by her weight and speed) throws a sheet out either side and leaves foam round her stem. Each leaves a wake on the water: white water churned up astern in streaks
+  throw spray off the bow going hard, and any boat whose bow meets a wave faster than she can lift to it (`VehicleFx.bow_slam`: the sea standing above where she holds her bow, by her weight and speed) throws a sheet out either side and leaves foam round her stem. Each leaves a wake on the water: white water churned up astern in streaks
   that spread and fade into a smooth streak, and the bow wave running out in a V at the Kelvin angle (a wake
   hides with a boat hidden in the fog of war).
   Each boat has a tuned cruise cap, thrust, engine/helm response and turning profile;
@@ -2403,7 +2403,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   fog volumes, each a stretch of the route up to 36 m long): a low, pale bank that billows up behind it, spreads,
   drifts off downwind and settles over about half a minute, so a column's route stays marked; a vehicle behind on the
   same road thickens the stretch rather than laying another. Without volumetric fog (the Low setting, the browser)
-  the same plume is particles instead (`Vfx.make_dust`'s billow, switched by `Vfx.set_dust`), rising and spreading
+  the same plume is particles instead (`VehicleFx.make_dust`'s billow, switched by `VehicleFx.set_dust`), rising and spreading
   behind the vehicle and drifting off downwind; with volumetric fog it stays off. A vehicle's dust, the skirt at its
   wheels and the plume alike, is drawn with a dust shader of its own (`DUST_HAZE_SHADER`), not the baked smoke: a fine
   warm haze with faint wisps drawn out sideways, wide and low seen from low down, thickest near the ground, glowing

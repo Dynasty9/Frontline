@@ -2275,7 +2275,7 @@ func _view_process(dt: float) -> void:
 		var spd2 := Defs.flat(position - _last_pos).length() / dt
 		var want_dust := on_ground and spd2 > 2.0 and position.y <= world.ground_y(position) + 0.35
 		if want_dust != Vfx.is_emitting(dust):
-			Vfx.set_dust(dust, want_dust)
+			VehicleFx.set_dust(dust, want_dust)
 	if is_boat() and model:
 		_boat_view(dt)
 	elif not rotor and not flight and model and shown:
@@ -2415,7 +2415,7 @@ func _flight_view(dt: float) -> void:
 			strength = 0.0
 		var wet := bed < -0.1 or (world.water != null and world.terrain != null and world.water.wet_at(position) and not world.water.on_deck(position))
 		_wash.global_position = Vector3(position.x, ground + 0.1, position.z)
-		Vfx.set_rotor_wash(_wash, strength, wet)
+		VehicleFx.set_rotor_wash(_wash, strength, wet)
 
 
 ## (view) The heat its engines put into the air, for the heat haze (HeatHaze):
@@ -2506,7 +2506,7 @@ func _boat_view(dt: float) -> void:
 		wv.wake(eid, lv - fwd * hs.z * 0.46, lv + fwd * hs.z * 0.42, hs.x * 0.5, sp, k, visible)
 	# spray thrown off the bows of a light boat going hard
 	if spray == null and weight() < 2 and world.fx and world.fx.vfx:
-		spray = world.fx.vfx.make_spray(clampf(hs.x / 2.6, 0.8, 1.4))
+		spray = world.fx.vfx.vehicles.make_spray(clampf(hs.x / 2.6, 0.8, 1.4))
 		spray.position = Vector3(0, -position.y + WaterMap.LEVEL + 0.15, -hs.z * 0.22)
 		add_child(spray)
 	if spray:
@@ -2517,13 +2517,13 @@ func _boat_view(dt: float) -> void:
 	# it throws a sheet of spray out either side and leaves the water white
 	_slam_wait -= dt
 	if _slam_wait <= 0.0 and visible and wv and world.fx and world.fx.vfx:
-		var hit := Vfx.bow_slam(dig, k, weight())
+		var hit := VehicleFx.bow_slam(dig, k, weight())
 		if OS.has_environment("FL_DEBUG_SLAM"):
 			hit = 1.0  # (every bow, as often as it may: to look at the sheets)
 		if hit > 0.2:
 			_slam_wait = lerpf(1.7, 0.8, hit) * (1.0 + 0.5 * weight())
 			if _sheets.is_empty():
-				_sheets = world.fx.vfx.make_bow_sheets(clampf(hs.x / 2.6, 0.8, 2.4))
+				_sheets = world.fx.vfx.vehicles.make_bow_sheets(clampf(hs.x / 2.6, 0.8, 2.4))
 				for i in _sheets.size():
 					# (at her shoulders, where the stem's flare turns the water out)
 					var e: GeometryInstance3D = _sheets[i]
@@ -2715,19 +2715,19 @@ func _build_model() -> void:
 		_rotor_snd = Sfx.make_loop_player("rotor", 18.0, _rotor_vol)
 		add_child(_rotor_snd)
 		if flight and world.fx and world.fx.vfx:
-			_wash = world.fx.vfx.make_rotor_wash(_hull_size().z * 0.5)
+			_wash = world.fx.vfx.vehicles.make_rotor_wash(_hull_size().z * 0.5)
 			_wash.top_level = true
 			add_child(_wash)
 	elif is_boat():
 		pass  # (a wake, not dust: see _boat_view)
 	elif world.fx and world.fx.vfx:
 		if k.belts.is_empty():
-			dust = world.fx.vfx.make_dust(1.3 if weight() >= 2 else 1.0)
+			dust = world.fx.vfx.vehicles.make_dust(1.3 if weight() >= 2 else 1.0)
 			dust.position = Vector3(0, 0.2, _hull_size().z * 0.5)
 			add_child(dust)
 		else:
 			for belt: Variant in k.belts:
-				belt.dust = world.fx.vfx.make_dust(0.80, true)
+				belt.dust = world.fx.vfx.vehicles.make_dust(0.80, true)
 				belt.add_child(belt.dust)
 	if world.fx and world.fx.vfx:
 		burner = world.fx.vfx.make_burner(1.0 if weight() >= 2 else 0.7, k.engine_deck.is_finite())
