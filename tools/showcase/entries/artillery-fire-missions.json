@@ -2,23 +2,23 @@
   "entry": "changelog/unreleased/artillery-fire-missions.md",
   "summary": "FireMission firing tables: high-angle charges, real times of flight, range/deflection dispersion with a shared mission bias and registration; point, open and line sheaves, rounds per mission, an aiming preview and splash countdown rings for mortars, pits, howitzers, rocket artillery and support batteries.",
   "medium": "motion",
-  "stage": "main.gd --scenario=firemission --play --seed=1, which aims and fires the three missions through the player's own controls; movie writer at 1600x900, fixed 30 fps, High, Forward+",
+  "stage": "main.gd --scenario=firemission --play --seed=1, which aims and fires the three missions through the player's own controls; movie writer at 1600x900, fixed 30 fps, Cinematic, Forward+",
   "rationale": "Aiming, the countdown and the fall of shot happen over time, so one clip carries them: the 155 battery's open sheaf (fired at 1.0 s), the howitzer converged on the bunker (2.3 s) and the mortar pit's line dragged along the trench (3.2-4.2 s), then the first rounds of each landing. Frames 24-473 of the take (0.8-15.8 s), silent, VP9 at crf 34. The poster is frame 470: the first 155 volley bursting, with the rings of the second counting down.",
   "source_ref": "be675a5ab; Godot 4.8",
   "sources": [
     {
       "file": "changelog/unreleased/artillery-fire-missions/fire-missions.webm",
-      "sha256": "9ef0d8ab1382dea85a7fc632114c3c806e836d59eca10157da46fda518de64db"
+      "sha256": "1c549a1eca2157938ef4bbc837f0957366c03236b40f2aa10130cec5aeb85d5f"
     },
     {
       "file": "changelog/unreleased/artillery-fire-missions/fire-missions.jpg",
-      "sha256": "fe572e3ae6de80b5cf3f6bbed3c7210a89b56c63f17c696d648dcafb3604c3e9"
+      "sha256": "3354b773317cbded655d10d4d7d2c887fac89ff6df53d89342f224002f0cb7fe"
     }
   ],
   "output": null,
   "capture": {
-    "renderer": "Godot 4.8 Forward+ (Vulkan), RTX 3090, High preset (tools/launch.py look)",
-    "video": "python tools/launch.py look --engine=--write-movie --engine=take.avi -- --scenario=firemission --play --seed=1 --focus=-21.5,-81 --zoom=105 --pitch=-55 --cam-yaw=-0.6 --quit-after=18"
+    "renderer": "Godot 4.8 Forward+ (Vulkan), RTX 3090, Cinematic preset (tools/launch.py film)",
+    "video": "python tools/launch.py film --engine=--write-movie --engine=take.avi -- --scenario=firemission --play --seed=1 --focus=-21.5,-81 --zoom=105 --pitch=-55 --cam-yaw=-0.6 --quit-after=18; frames 24-473, VP9 crf 32 capped at 6 Mbit/s; poster is frame 470 of the take"
   },
-  "rendered_on": "RTX 3090, Forward+, High"
+  "rendered_on": "RTX 3090, Forward+, Cinematic"
 }
