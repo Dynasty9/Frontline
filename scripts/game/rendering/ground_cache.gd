@@ -121,6 +121,10 @@ func setup(mat: ShaderMaterial, baker: String) -> void:
 	ground_mat.set_shader_parameter("ground_cache_ready", _ready_tex)
 	ground_mat.set_shader_parameter("ground_cache_size", float(SIZE))
 	ground_mat.set_shader_parameter("ground_cache_near", NEAR)
+	# (measuring: FL_GROUND_CACHE_SHARP=texels, FL_GROUND_CACHE_TINT=1)
+	if OS.has_environment("FL_GROUND_CACHE_SHARP"):
+		ground_mat.set_shader_parameter("ground_cache_sharp", OS.get_environment("FL_GROUND_CACHE_SHARP").to_float())
+	ground_mat.set_shader_parameter("ground_cache_tint", OS.has_environment("FL_GROUND_CACHE_TINT"))
 	_set_rings()
 	# the bakery: a world of its own with a plane of ground in it, drawn from
 	# above by a camera a pass, each on a layer of its own

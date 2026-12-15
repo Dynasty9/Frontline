@@ -13,8 +13,6 @@ varying float rock_damp;
 // onto is baked again. Steep faces, the water's edges and anything nearer
 // than ground_cache_near are worked out every frame as before.
 const float GROUND_CACHE_STEEP = 0.7;
-// the most a cache texel may be across, in pixels' footprints on the ground
-const float GROUND_CACHE_SHARP = 1.25;
 #ifdef GROUND_BAKE
 // where the camera was as the tile was baked (GroundCache keeps tiles baked
 // from a camera near where it is now): the fades with distance below
@@ -81,7 +79,7 @@ bool ground_cache_read(vec2 p, float dist, float footprint, out vec3 col, out fl
 		// (nor much coarser than one: there the bake would blur what the
 		// pixels can still show, the grain of the soil and the shapes of the
 		// stones, so it's worked out as before)
-		if (ring.z > footprint * GROUND_CACHE_SHARP) {
+		if (ring.z > footprint * ground_cache_sharp) {
 			return false;
 		}
 		float span = ring.z * ground_cache_size;
@@ -444,7 +442,6 @@ void fragment() {
 		fc = fwidthFine(fc) > 0.0 ? 0.0 : fc;
 		fc = fwidthFine(fc) > 0.0 ? 0.0 : fc;
 		from_cache = fc > 0.5;
-#endif
 		if (from_cache && ground_cache_tint) {
 			g_col = mix(g_col, vec3(0.6, 0.0, 0.0), 0.6);
 		}
