@@ -49,6 +49,21 @@ func _ready() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	add_child(vb)
+	_build_title(vb)
+	_build_presets(vb)
+	_build_tabs(vb)
+	_build_stack(vb)
+	_show_tab("graphics")
+	Settings.changed.connect(_sync)
+	# a new window size changes how far the interface can grow
+	get_viewport().size_changed.connect(_sync)
+	visibility_changed.connect(func() -> void:
+		if visible:
+			_sync())
+
+
+## The heading, and Done.
+func _build_title(vb: VBoxContainer) -> void:
 	var title := HBoxContainer.new()
 	vb.add_child(title)
 	var tl := UiKit.caps("Settings", 18, UiKit.TEXT, 600, 2)
@@ -57,7 +72,11 @@ func _ready() -> void:
 	var close := UiKit.button("Done", "secondary", 90, 30)
 	close.pressed.connect(func() -> void: closed.emit())
 	title.add_child(close)
-	# quality presets
+
+
+## The quality presets, whether the settings are custom, and Detect (the
+## preset this computer suggests, checked again in the next battle).
+func _build_presets(vb: VBoxContainer) -> void:
 	var pr := HBoxContainer.new()
 	_presets_row = pr
 	pr.add_theme_constant_override("separation", 14)
@@ -72,7 +91,6 @@ func _ready() -> void:
 	var custom := UiKit.mono_label("", 11, UiKit.WARN)
 	custom.name = "Custom"
 	pr.add_child(custom)
-	# the preset this computer suggests, checked again in the next battle
 	var detect := UiKit.button("Detect", "secondary", 80, 26)
 	detect.focus_mode = Control.FOCUS_ALL
 	detect.add_theme_stylebox_override("focus", UiKit.box(Color(0, 0, 0, 0), 0, UiKit.TEXT, 2, 0.0))
@@ -82,7 +100,10 @@ func _ready() -> void:
 	var auto := UiKit.mono_label("", 11, UiKit.FAINT)
 	auto.name = "Auto"
 	pr.add_child(auto)
-	# tabs: capitals, the open one underlined in the accent
+
+
+## The tabs: capitals, the open one underlined in the accent.
+func _build_tabs(vb: VBoxContainer) -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 18)
 	vb.add_child(tabs)
@@ -111,6 +132,10 @@ func _ready() -> void:
 		b2.pressed.connect(func() -> void: _show_tab(key))
 		tabs.add_child(b2)
 		_tab_btns[key] = b2
+
+
+## A rule, then the space the open tab's page fills.
+func _build_stack(vb: VBoxContainer) -> void:
 	var sep := ColorRect.new()
 	sep.color = UiKit.LINE
 	sep.custom_minimum_size = Vector2(0, 1)
@@ -120,13 +145,6 @@ func _ready() -> void:
 	_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_stack.custom_minimum_size = Vector2(0, 200)  # the pages scroll when the window is short
 	vb.add_child(_stack)
-	_show_tab("graphics")
-	Settings.changed.connect(_sync)
-	# a new window size changes how far the interface can grow
-	get_viewport().size_changed.connect(_sync)
-	visibility_changed.connect(func() -> void:
-		if visible:
-			_sync())
 
 
 func _tab_rows(key: String) -> Array:
