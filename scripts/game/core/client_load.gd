@@ -287,7 +287,8 @@ func _steps() -> void:
 				var took := maxi(1, Time.get_ticks_usec() - c0)
 				_cover_batch = clampi(int(_cover_batch * (LOAD_SLICE_US / 3.0) / took), 128, 1 << 16)
 			var left: int = w.terrain._queue.size() - w.terrain._qhead
-			_load_stage("Taking cover", 0.9 + 0.1 * (1.0 - float(left) / _load_cells))
+			if left > 0:
+				_load_stage("Taking cover", 0.9 + 0.1 * (1.0 - float(left) / _load_cells))
 			if w.terrain._queue.is_empty():
 				_load_done()
 
@@ -478,6 +479,10 @@ var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last
 func _held(what: String, waits: bool) -> bool:
 	if waits:
 		_load_held[what] = Time.get_ticks_msec()
+		var label := "Preparing " + what.get_slice(":", 0)
+		if what == "light probes":
+			label = "Lighting terrain · %d tiles prepared" % w.atmo.light_probes.laid
+		_load_stage(label, 1.0)
 	return waits
 
 
