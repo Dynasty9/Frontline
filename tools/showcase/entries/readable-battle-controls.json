@@ -1,23 +1,23 @@
 {
   "entry": "changelog/unreleased/readable-battle-controls.md",
   "medium": "still",
-  "stage": "New operation, Coalition vs Regular AI",
+  "stage": "New operation, Coalition vs Regular AI, on the title screen",
   "rationale": "The same settings and window size show the difference in text and target size.",
   "source_ref": "codex/frontline-readable-controls",
-  "rendered_on": "Apple M5 Max, Forward+ on Metal, High",
+  "rendered_on": "RTX 3090, Forward+, Cinematic",
   "capture": {
-    "baseline": "b2a3e4e2",
-    "after": "370d2b1a",
-    "method": "Godot 4.7.2 --resolution 1600x900 -- --perf=0 --menu-op=0 --menu-cursor=0.45,0.55 --menu-shot=/tmp/setup.png --shot-at=4"
+    "baseline": "main",
+    "after": "this branch with main merged in",
+    "method": "python tools/launch.py film -- --perf=0 --menu-op=0 --menu-cursor=0.45,0.55 --menu-shot=PATH --shot-at=20 --quit-after=40 (Godot 4.8, Forward+, Cinematic, 1600x900, RTX 3090)"
   },
   "sources": [
     {
       "file": "changelog/unreleased/readable-battle-controls/after.jpg",
-      "sha256": "1e63dfe08694e40288de846df82a161d9bb5facde56afe91b11e132473169078"
+      "sha256": "bd7da53e59b78b217ac39ad7ac9e9f4282eefd7e15c527731eb1adcd7bd22a57"
     },
     {
       "file": "changelog/unreleased/readable-battle-controls/before.jpg",
-      "sha256": "5f76e9705c8b4d5542097e6cdd477df08c4096e5b6f6cb6b35304d880a1f306f"
+      "sha256": "3f82d84354a5aecf17caa7f7cb5f2d2ebb76e35fcaff618b505204501a828277"
     }
   ],
   "output": null
