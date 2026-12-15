@@ -1,6 +1,285 @@
 {
   "releases": [
     {
+      "version": "2.8.0",
+      "tag": "v2.8.0",
+      "name": "Fire missions you aim like a real fire direction centre",
+      "date": "2026-12-15",
+      "summary": "Mortars, howitzers, rocket trucks and the batteries behind the lines now fire by real firing tables: converge on a spot, open over an area or drag a line, set the rounds, see range, bearing, charge and time of flight as you aim, and hear the shot and the splash called.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.8.0",
+      "pull_requests": [
+        630,
+        632,
+        640,
+        643,
+        672,
+        715,
+        738,
+        780,
+        781,
+        782,
+        783,
+        800,
+        827,
+        832,
+        836,
+        838,
+        839,
+        850
+      ],
+      "entries": [
+        {
+          "slug": "artillery-fire-missions",
+          "title": "Fire missions you aim like a real fire direction centre",
+          "kind": "new",
+          "summary": "Mortars, howitzers, rocket trucks and the batteries behind the lines now fire by real firing tables: converge on a spot, open over an area or drag a line, set the rounds, see range, bearing, charge and time of flight as you aim, and hear the shot and the splash called.",
+          "body": "- **Aim with the numbers in front of you:** aiming a fire mission shows each gun's reach, its line to the target,\n  where every round is aimed and the ground most of them will fall in, with the range, bearing in mils, charge,\n  elevation and time of flight beside the cursor. Out of range turns red before you click.\n- **Choose the sheaf:** click to put every round on one spot, press F again to spread them over an area, or drag\n  to lay them along a line: a trench, a treeline, a smoke screen. Shift+wheel sets how many rounds a mortar team,\n  pit or howitzer fires. The 155s, mortars and rockets behind the lines take a dragged line too.\n- **Realistic fall of shot:** shells fly high-angle on the charge a real crew would pick, so near targets take longer.\n  Rounds scatter in an ellipse, longer in range than across, and the first mission on new ground can be off by\n  a few metres; fire again on the same spot and the crew have corrected.\n- **Volleys:** a battery's guns now fire together, so each volley lands at once instead of a steady patter.\n- **Shot, over. Splash, over:** the radio calls the shot with its time of flight and the splash five seconds out,\n  and every round in the air shows where it's coming down with a countdown.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "browser-scorch-marks",
+          "title": "Scorch marks in the browser",
+          "kind": "new",
+          "summary": "Playing in the browser, explosions and fires now leave burn marks on the ground when Scorch marks & craters is on in Settings.",
+          "body": "- The browser version used to skip these marks. It now draws them, keeping fewer at once than the desktop game\n  so that every one still shows.\n- Scorch marks & craters is off on the browser's default graphics setting, so turn it on in Settings to see them.\n- The ground keeps its bare earth and soil detail round every mark. Before, in the browser, the earth around a crater,\n  a burning patch or a wreck's scorched ground lost them.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "warships-and-torpedoes",
+          "title": "Torpedo boats, cruisers and battleships",
+          "kind": "new",
+          "summary": "Each side's navy now goes up to torpedo boats, guided-missile cruisers and battleships. Torpedoes run under the water and home on a ship's hull, cruisers shoot down aircraft and shells, and a battleship's nine-gun broadside flattens a beach. The AI builds and fights them too.",
+          "body": "- **Torpedo Boat:** a fast attack craft with four torpedo tubes and a quick-firing gun. She fires a spread of two\n  at a ship within about 360 m, aimed where the target is going, then heads home to the dock to reload.\n- **Guided-Missile Cruiser:** a 5-inch gun fore and aft for ships and the shore, missiles against helicopters and\n  jets, a Phalanx (Kashtan for CSAT) that shoots down incoming rockets and shells, and six torpedoes.\n- **Battleship:** three turrets of three 16-inch guns. Her broadside lands nine heavy shells at once on the shore\n  out to 380 m, and the turrets turn and lift their guns as they lay.\n- **Torpedoes:** a torpedo drops from its tube, runs a couple of metres down with a trail of bubbles on the\n  surface, and homes on the hull it hears. It hits anything in its way, a friend's ship too. One sinks a torpedo\n  boat or a patrol ship, and three break a cruiser. Cruisers and battleships tow a noisemaker that can pull a\n  torpedo off course.\n- Warships rearm and repair alongside their own dock. Research them on the Sea branch: torpedo boats after the first\n  gunboats, then cruisers, then battleships.\n- **The AI navy** builds the biggest warship it can afford, gets a torpedo boat when it sees an enemy cruiser\n  or battleship, and keeps its big ships off the coast to shell what its side can see ashore.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/warships-and-torpedoes/warships-and-torpedoes.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/warships-and-torpedoes/warships-and-torpedoes.jpg",
+              "caption": "Torpedo boats trade torpedoes off the beach while a battleship and a cruiser shell the shore."
+            }
+          ]
+        },
+        {
+          "slug": "daily-xp-limit",
+          "title": "XP has a daily limit",
+          "kind": "improved",
+          "summary": "A player now earns at most 4,500 XP in any 24 hours, five hours of straight victories, so nobody can climb the ranks by leaving a script running. If you play less than that, every battle earns exactly what it did.",
+          "body": "- **The end screen says so:** a battle that reaches the limit shows \"(the day's limit)\" beside its XP, and one past\n  it says it earned nothing because of the limit, not because it was too short.\n- **Room comes back as the day goes on:** the limit counts the last 24 hours, so XP from yesterday's battles stops\n  counting against it one battle at a time.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "distant-leaves-stay-open",
+          "title": "Distant trees keep the shape of their leaves",
+          "kind": "improved",
+          "summary": "Seen from far off, fir and broadleaf crowns, ferns, nettles and long grass no longer fill in into solid blobs: they stay as open as they look up close.",
+          "body": "- Tree crowns, bushes and the woodland floor keep the gaps between their leaves as the camera pulls back, so a\n  forest edge reads as trees rather than a green wall.\n- Costs nothing while you play: the change is in how the leaf pictures are prepared, not in how they are drawn.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "first-person-rifle-and-arms",
+          "title": "Real hands and rifles in first person",
+          "kind": "improved",
+          "summary": "Dropped in as your commander, you now see your own camouflaged sleeves and gloved hands gripping a fully modelled, textured carbine (or a detailed AKM for the rebels) instead of blocks and a tan tube.",
+          "body": "- **Your own arms:** the sleeves, gloves and fingers are the same ones your soldiers wear, printed in your side's\n  camouflage, wrapped round the pistol grip and the handguard.\n- **The real carbine:** the Coalition commander carries the textured M4 the riflemen carry, with its holographic\n  sight: aim and its red ring and dot light up in the window.\n- **A proper AKM:** the rebels' commander holds a modelled AKM with its stamped receiver, laminated wood stock and\n  handguards, gas tube, slant brake and curved magazine, and aims over its iron sights.\n- **Held like a soldier holds it:** low at the hip with the receiver turned towards you, across the chest at a\n  sprint, rolled to the side to change the magazine, and cheek to the stock when aimed.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/first-person-rifle-and-arms/first-person.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/first-person-rifle-and-arms/first-person.jpg",
+              "caption": "Walking at the hip with the camouflaged sleeves and gloved hands on the M4, then aiming through the holographic sight's red ring and dot and firing a few rounds."
+            }
+          ],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/first-person-rifle-and-arms/coalition-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/first-person-rifle-and-arms/coalition-after.jpg",
+              "caption": "The Coalition commander's blocky rifle and tan tube of an arm are now the textured M4 with its holographic sight, held in camouflaged sleeves and gloved hands."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/first-person-rifle-and-arms/rebels-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/first-person-rifle-and-arms/rebels-after.jpg",
+              "caption": "The rebel commander now holds a modelled AKM with wooden furniture and a curved magazine in gloved hands instead of a blocky rifle and a plain green arm."
+            }
+          ]
+        },
+        {
+          "slug": "godot-4-8",
+          "title": "Big battles run faster on the newer engine",
+          "kind": "improved",
+          "summary": "The game now runs on Godot 4.8. In a 480-soldier battle the simulation takes about 7% less time each step in a firefight and 6% less when the armies wait, with every fight playing out exactly as before.",
+          "body": "- **Firefights:** each simulation step took 35.3 ms and now takes 32.9 ms (480 soldiers and 20 vehicles fighting).\n- **Waiting armies:** 17.1 ms a step before, 16.3 ms now.\n- Battles and replays play out move for move as they did, and saved replays still play.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "grass-without-stutter",
+          "title": "No stutter as grass fills in around you",
+          "kind": "improved",
+          "summary": "Moving across open ground no longer costs a stutter each time a new stretch of grass, reeds and stones comes into view, most noticeably on Macs.",
+          "body": "- Each patch of grass, reeds, bushes and stones is now handed to the graphics card in one go rather than a blade at a time, so a dozen patches appearing together no longer hold up a frame.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "high-temporal-aa",
+          "title": "Grass and wires stop shimmering on High",
+          "kind": "improved",
+          "summary": "High now smooths edges over several frames, as Ultra does, so grass, reeds, power lines and fences hold still while the camera moves instead of crawling. It costs about 1.3 ms a frame at 1080p on an RTX 3090.",
+          "body": "- **High:** antialiasing now comes from FSR 2 at full resolution, as on Ultra and Cinematic. Thin grass blades,\n  reeds, wires and fence rails no longer flicker and crawl as you pan.\n- **Cost:** about 1.3 ms more of the graphics card's time a frame at 1080p on an RTX 3090 (around 105 frames a\n  second became 90 in a full battle).\n- **Saved settings:** a setup saved on High moves to the new antialiasing. A custom setup keeps whatever it chose,\n  and SMAA and MSAA are still in the list. The browser version keeps its own.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/high-temporal-aa/high-temporal-aa.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/high-temporal-aa/high-temporal-aa.jpg",
+              "caption": "A slow pan along a country road on High: first with the old antialiasing, where the grass and the power lines crawl, then the new, where they hold still."
+            }
+          ]
+        },
+        {
+          "slug": "readable-battle-controls",
+          "title": "Larger battle controls and a way back from deployment",
+          "kind": "improved",
+          "summary": "Squad orders and objectives are easier to read, and you can cancel a solo deployment.",
+          "body": "- Command cards and objectives have darker backgrounds. Setup choices, buttons and tooltips are larger.\n- The loading screen shows the current task and elapsed time. Choose Cancel or press Esc to go back to the menu.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/readable-battle-controls/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/readable-battle-controls/after.jpg",
+              "caption": "At the same window size, the side, weather and opponent choices are larger, with more room between the map size and Deploy."
+            }
+          ]
+        },
+        {
+          "slug": "shade-keeps-its-colour",
+          "title": "Shaded corners keep their colour",
+          "kind": "improved",
+          "summary": "The shade under ledges and awnings and along kerbs and walls is a little lighter and takes the colour of what is there, rather than going grey-black.",
+          "body": "- On Medium graphics and up, where the game darkens creases and corners, it now allows for the light that would\n  bounce around inside them, so brick stays red and paving keeps its tone in the shade. It's a subtle change,\n  easiest to see on town streets close up.\n- A small extra cost for the graphics card.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/shade-keeps-its-colour/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/shade-keeps-its-colour/after.jpg",
+              "caption": "The foot of a brick wall, its window recesses and the shade round the awning stay a little lighter and keep the brick's red."
+            }
+          ]
+        },
+        {
+          "slug": "shells-shake-you-up",
+          "title": "Shells that stun you, glow from inside and throw up what they land in",
+          "kind": "improved",
+          "summary": "A shell bursting close to your commander on foot knocks his head, blurs and drains his sight and leaves his ears ringing. Bursts throw up the ground they land in, from black mud to white snow, and their dust glows from the fire inside it for a moment.",
+          "body": "- **Stunned by a near miss.** On foot, a shell or grenade going off close by knocks your view, blurs it and drains its\n  colour (worst at the edges), muffles the battle as if through cotton and leaves a ringing in your ears that fades\n  over a few seconds. The closer and heavier the burst, the worse. Turning off camera shake also turns off the blur.\n- **What the ground is made of.** A burst in mud throws black, wet earth and leaves little dust hanging; dry ground\n  throws pale dust and leaves much more of it; snow goes up white over a dark core of frozen earth; roads and rubble\n  throw grey grit and masonry dust. Rain soaks the ground and makes it throw mud.\n- **Lit from inside.** For the first moments a shell's dust glows orange from the fire inside it, most of all at night.\n- **Earth that falls like earth.** Sheets of earth no longer twist into dark, turning stars at the top of their climb, and\n  under a heavy barrage the columns no longer blink out while they still stand.\n- **No more spinning dark stars.** Earth thrown up by a shell no longer folds at the top of its climb into dark\n  shapes that turn in the air; a column ends in a ragged crown, and under a heavy barrage whole columns no longer\n  vanish in mid-air.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/shells-shake-you-up/shells-shake-you-up.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/shells-shake-you-up/shells-shake-you-up.jpg",
+              "caption": "Shells on snow, in rain and at night, before (left) and after (right): white and grey spray, dark wet earth, dust lit orange from inside. Then a close burst on foot blurs the commander's view until his head clears."
+            }
+          ]
+        },
+        {
+          "slug": "clear-horizon-on-foot",
+          "title": "No more dark band along the horizon on foot",
+          "kind": "fixed",
+          "summary": "Looking through your commander's eyes or from a vehicle's seat, the ground beyond what your men can see is no longer shaded, so the far fields and treeline sit in the light like the rest of the view. The map's view still shades it.",
+          "body": "- **On foot and in a seat:** the fog of war's darker shading of ground out of sight fades away as you take over\n  your commander or a vehicle, and comes back as you return to the map.\n- **From above, nothing changes:** the map's view and the minimap still shade what your side can't see.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/clear-horizon-on-foot/on-foot-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/clear-horizon-on-foot/on-foot-after.jpg",
+              "caption": "Through the commander's eyes: the dark stripe across the far fields and treeline is gone."
+            }
+          ]
+        },
+        {
+          "slug": "clearer-deployment",
+          "title": "Smoother first orders and a supply road ready at deployment",
+          "kind": "fixed",
+          "summary": "The game prepares graphics for your selected anti-aliasing level before the first orders and checks the supply road to your starting base before you take command.",
+          "body": "Macs keep their lighting, fog and reflections.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/clearer-deployment/after.jpg",
+              "caption": "The supply road outside the Coalition base on Black Crossing is already laid in the opening second."
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "far-trees-and-reflections",
+          "title": "Trees reflect whole in rivers and stay full far off",
+          "kind": "fixed",
+          "summary": "Trees along a river are mirrored as whole crowns instead of loose dark flakes, and fir trees on far hillsides keep their needles instead of breaking up into specks.",
+          "body": "- Reflections of trees hold together however far up the river you look.\n- Firs fill in gently with distance. Close up they look just as they did, and broadleaf trees, ferns and grass\n  haven't changed.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/far-trees-and-reflections/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.8.0/far-trees-and-reflections/after.jpg",
+              "caption": "Part of a wide view of the valley, enlarged: the firs on the far slopes have their crowns back, and the trees show whole in the river."
+            }
+          ]
+        },
+        {
+          "slug": "first-command-offer-retry",
+          "title": "First Command can start from its welcome card",
+          "kind": "fixed",
+          "summary": "Begin works before opening Missions, and a rejected start leaves the welcome card available to retry.",
+          "body": "Begin no longer depends on having opened the Missions panel first. The offer is remembered after its start request is accepted, or when you choose Skip. Browsing another menu panel does not dismiss it permanently. Repeated activation while a request is pending does not start another request.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "grass-kinds-warmed",
+          "title": "No freeze the first time reeds or lily pads come into view",
+          "kind": "fixed",
+          "summary": "The first reeds, lily pads, driftwood or woodland floor to appear in a battle could freeze the game for a quarter of a second while the graphics card got ready to draw them. That now happens while the battle loads.",
+          "body": "- Every kind of ground cover is drawn once, a speck's size, behind the loading screen, so nothing is left to prepare when it first appears in play.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "street-furniture-no-gpu-wait",
+          "title": "Fewer stutters as fences, lamps and benches appear on a Mac",
+          "kind": "fixed",
+          "summary": "Street furniture with round parts (posts, poles, lamps, bollards, rings) no longer makes the game wait for the graphics card while it is built, which on a Mac cost up to a frame for each new shape.",
+          "body": "- Rounded parts are now worked out by the game itself instead of being asked of the graphics card, so a new fence or garden coming into view no longer holds up the frame. In a minute of battle the game waited on the card 3 times instead of 85.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        }
+      ]
+    },
+    {
       "version": "2.7.0",
       "tag": "v2.7.0",
       "name": "Attack helicopters see the battlefield through their helmet sight and radar",
