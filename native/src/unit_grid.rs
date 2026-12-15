@@ -32,6 +32,8 @@ pub struct UnitGrid {
     h: i64,
     start: Vec<u32>,
     items: Vec<i32>,
+    // (the names enemy_squads reads off each soldier, made once)
+    names: Option<(StringName, StringName)>,
 }
 
 impl UnitGrid {
@@ -51,8 +53,9 @@ impl UnitGrid {
     /// nor on none when it is 0 or more, soldiers only if asked, standing
     /// within r of it now (the world's sum: dx * dx + dz * dz <= r * r, in
     /// doubles from the units' floats), and on another side than `not_team`
-    /// and on a side when that is 0 or more.
-    fn near_impl(
+    /// and on a side when that is 0 or more: each handed to `f` in turn.
+    #[allow(clippy::too_many_arguments)]
+    fn near_each(
         &self,
         x: f64,
         z: f64,
@@ -60,10 +63,10 @@ impl UnitGrid {
         enemy_of: i32,
         soldiers_only: bool,
         not_team: i32,
-    ) -> VarArray {
-        let mut out = VarArray::new();
+        mut f: impl FnMut(&Gd<Node3D>),
+    ) {
         if self.start.is_empty() {
-            return out;
+            return;
         }
         let r2 = r * r;
         for cx in self.key(x - r)..=self.key(x + r) {
@@ -85,13 +88,85 @@ impl UnitGrid {
                     let dx = p.x as f64 - x;
                     let dz = p.z as f64 - z;
                     if dx * dx + dz * dz <= r2 {
-                        out.push(&e.to_variant());
+                        f(e);
                     }
                 }
             }
         }
+    }
+
+    fn near_impl(
+        &self,
+        x: f64,
+        z: f64,
+        r: f64,
+        enemy_of: i32,
+        soldiers_only: bool,
+        not_team: i32,
+    ) -> VarArray {
+        let mut out = VarArray::new();
+        self.near_each(x, z, r, enemy_of, soldiers_only, not_team, |e| {
+            out.push(&e.to_variant())
+        });
         out
     }
+
+    /// The soldiers in the cells within w of the line a-b, as the world's own
+    /// walk along it finds them, each handed to `f` in turn.
+    fn line_each(
+        &self,
+        ax: f64,
+        az: f64,
+        bx: f64,
+        bz: f64,
+        w: f64,
+        mut f: impl FnMut(&Gd<Node3D>),
+    ) {
+        if self.start.is_empty() {
+            return;
+        }
+        let pad = w + 0.01;
+        let dx = bx - ax;
+        for x in self.key(ax.min(bx) - pad)..=self.key(ax.max(bx) + pad) {
+            let mut t0 = 0.0;
+            let mut t1 = 1.0;
+            if dx.abs() > 0.000001 {
+                let u0 = (x as f64 * self.cell - pad - ax) / dx;
+                let u1 = ((x + 1) as f64 * self.cell + pad - ax) / dx;
+                t0 = f64::max(0.0, u0.min(u1));
+                t1 = f64::min(1.0, u0.max(u1));
+                if t0 > t1 {
+                    continue;
+                }
+            }
+            let za = az + (bz - az) * t0;
+            let zb = az + (bz - az) * t1;
+            for z in self.key(za.min(zb) - pad)..=self.key(za.max(zb) + pad) {
+                for &i in self.cell_items(x, z) {
+                    let u = i as usize;
+                    if !self.soldier[u] {
+                        continue;
+                    }
+                    if let Some(e) = &self.units[u] {
+                        f(e);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// How far (x, z) is from the segment a-b on the ground, in doubles.
+fn flat_dist_to_segment(x: f64, z: f64, ax: f64, az: f64, bx: f64, bz: f64) -> f64 {
+    let (abx, abz) = (bx - ax, bz - az);
+    let l2 = abx * abx + abz * abz;
+    let t = if l2 > 0.0 {
+        (((x - ax) * abx + (z - az) * abz) / l2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let (qx, qz) = (ax + abx * t - x, az + abz * t - z);
+    (qx * qx + qz * qz).sqrt()
 }
 
 #[godot_api]
@@ -240,37 +315,48 @@ impl UnitGrid {
     #[func]
     fn by_line(&self, ax: f64, az: f64, bx: f64, bz: f64, w: f64) -> VarArray {
         let mut out = VarArray::new();
-        if self.start.is_empty() {
-            return out;
-        }
-        let pad = w + 0.01;
-        let dx = bx - ax;
-        for x in self.key(ax.min(bx) - pad)..=self.key(ax.max(bx) + pad) {
-            let mut t0 = 0.0;
-            let mut t1 = 1.0;
-            if dx.abs() > 0.000001 {
-                let u0 = (x as f64 * self.cell - pad - ax) / dx;
-                let u1 = ((x + 1) as f64 * self.cell + pad - ax) / dx;
-                t0 = f64::max(0.0, u0.min(u1));
-                t1 = f64::min(1.0, u0.max(u1));
-                if t0 > t1 {
-                    continue;
-                }
+        self.line_each(ax, az, bx, bz, w, |e| out.push(&e.to_variant()));
+        out
+    }
+
+    /// Those of by_line's soldiers, in its order, who stand within `reach`
+    /// of the line a-b on the ground now (World.soldiers_near_line). Every
+    /// man within reach of the line in the air is among them: seen from
+    /// above, the gap between a point and a line only ever looks shorter.
+    #[func]
+    fn by_line_within(&self, ax: f64, az: f64, bx: f64, bz: f64, w: f64, reach: f64) -> VarArray {
+        let mut out = VarArray::new();
+        self.line_each(ax, az, bx, bz, w, |e| {
+            let p = e.get_position();
+            if flat_dist_to_segment(p.x as f64, p.z as f64, ax, az, bx, bz) <= reach {
+                out.push(&e.to_variant());
             }
-            let za = az + (bz - az) * t0;
-            let zb = az + (bz - az) * t1;
-            for z in self.key(za.min(zb) - pad)..=self.key(za.max(zb) + pad) {
-                for &i in self.cell_items(x, z) {
-                    let u = i as usize;
-                    if !self.soldier[u] {
-                        continue;
-                    }
-                    if let Some(e) = &self.units[u] {
-                        out.push(&e.to_variant());
-                    }
-                }
+        });
+        out
+    }
+
+    /// The squads, each once and in the order their men come, of the soldiers
+    /// within r of (x, z) now on another side than `team` and on a side, who
+    /// are in a squad and whose life is `alive` (World.enemy_squads_near).
+    #[func]
+    fn enemy_squads(&mut self, x: f64, z: f64, r: f64, team: i32, alive: i32) -> VarArray {
+        let (squad_n, life_n) = self
+            .names
+            .get_or_insert_with(|| (StringName::from("squad"), StringName::from("life")))
+            .clone();
+        let mut out = VarArray::new();
+        let mut seen: Vec<InstanceId> = Vec::new();
+        self.near_each(x, z, r, -1, true, team, |e| {
+            let sq = e.get(&squad_n);
+            let Some(id) = sq.object_id_unchecked() else {
+                return;
+            };
+            if e.get(&life_n).try_to::<i32>().ok() != Some(alive) || seen.contains(&id) {
+                return;
             }
-        }
+            seen.push(id);
+            out.push(&sq);
+        });
         out
     }
 }

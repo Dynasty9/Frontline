@@ -795,6 +795,12 @@ func _view_hooks() -> void:
 				world.input.set_standing(kv.get_slice(":", 0), int(kv.get_slice(":", 1)))
 	if args.has("nohud") and world.hud and world.hud.root.visible:
 		world.hud.root.visible = false
+	# (and the instruments of a vehicle or a commander on foot in the player's hands)
+	if args.has("nohud") and world.pilot:
+		if world.pilot.view != null and world.pilot.view.hud != null and world.pilot.view.hud.visible:
+			world.pilot.view.hud.visible = false
+		if world.pilot.cview != null and world.pilot.cview.hud != null and world.pilot.cview.hud.visible:
+			world.pilot.cview.hud.visible = false
 
 
 ## The GPU benchmark and photo mode's shots (--gpu-bench, --photo-at).
