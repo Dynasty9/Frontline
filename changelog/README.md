@@ -74,16 +74,18 @@ game as a player will see it.
 
 ### Render it on a real graphics card
 
-Every clip and picture a player sees is rendered on a real graphics card with Forward+ at High (or the preset the
-change is about), at 1600×900: on the reference PC (RTX 3090) with `python tools/launch.py look`, never in the
+Every clip and picture a player sees is rendered on a real graphics card with Forward+ at **Cinematic** (or the preset
+the change is about, with the reason in `preset_reason`), at 1600×900: on the reference PC (RTX 3090) with
+`python tools/launch.py film`, never in the
 cloud, on a software rasterizer (llvmpipe, lavapipe, SwiftShader) or with the Compatibility renderer. Cloud and
 software renders are for checking your own work only. The one exception is a change that only shows on the
 Compatibility renderer (the browser build, OpenGL machines): render that on the real GPU with Compatibility and say
 why in the presentation record.
 
 The entry's presentation record (`tools/showcase/entries/<slug>.json`) says what rendered it, in `rendered_on`
-(for example `"RTX 3090, Forward+, High"`), and `tools/showcase/audit.py` fails a new entry whose media has none,
-names software or a cloud machine, or names Compatibility without a `compatibility_reason`.
+(for example `"RTX 3090, Forward+, Cinematic"`), and `tools/showcase/audit.py` fails a new entry whose media has none,
+names software or a cloud machine, names Compatibility without a `compatibility_reason`, or names a preset other
+than Cinematic without a `preset_reason`.
 
 ### Clips
 

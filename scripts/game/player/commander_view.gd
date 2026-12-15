@@ -104,7 +104,8 @@ func enter(soldier: Soldier) -> void:
 	_was_chute = false  # (_process looks down the descent once he's known to be under his canopy)
 	var cam := world.cam.cam
 	_saved = PilotView.take_camera(world)
-	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")))
+	var worn: SkinnedRifleman = s.model.skinned if s.model != null else null
+	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")), worn, cam)
 	cam.add_child(hands)
 	s.view_muzzle = hands.flash
 	hud = CommanderHud.new()

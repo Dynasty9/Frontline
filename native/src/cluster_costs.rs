@@ -20,7 +20,26 @@ struct ClusterCosts {
     known: HashMap<Vec<u8>, usize>, // a cluster's cells and entrances -> its table, in `tables`
     tables: Vec<Vec<f64>>,
     grid: Option<Grid>, // (costs_between's, kept from one call to the next)
+    repairs: HashMap<(usize, usize), Repaired>, // (costs_between's: each cluster's, by its first cell)
+    remembered: usize,                          // pairs kept in `repairs`, all told
 }
+
+/// What costs_between last saw of a cluster, and the pairs it searched there
+/// that its ground hasn't changed under since: each pair's cost and the cells
+/// its search read. A search reads nothing but those cells' ground, so while
+/// none of them has changed it would go the same way again, to the bit.
+struct Repaired {
+    solid: Vec<bool>,
+    weight: Vec<f32>,
+    pairs: HashMap<(u16, u16), Searched>,
+}
+
+/// A pair's cost, and the cells (a bit each) its search read.
+type Searched = (f64, Box<[u64]>);
+
+/// The most pairs costs_between keeps, all clusters told, before it forgets
+/// them all and starts again (a few megabytes on the biggest maps).
+const REMEMBER: usize = 60_000;
 
 const UNKNOWN: f64 = -2.0; // (HNav.UNKNOWN: a cost not worked out)
 const NO_WAY: f64 = -1.0;
@@ -41,6 +60,8 @@ struct Grid {
     open: Vec<u16>,
     slot: Vec<u16>, // where in `open` each cell on it is (Godot looks for it; the same place, found at once)
     path: Vec<u16>,
+    read: Vec<u64>, // the last search's cells whose ground it looked at (a bit each), when `watch` is on
+    watch: bool,
 }
 
 /// (heuristic_octile: Godot works F out in doubles and keeps it as a float)
@@ -74,7 +95,14 @@ impl Grid {
             open: Vec::with_capacity(n),
             slot: vec![0; n],
             path: Vec::with_capacity(n),
+            read: vec![0; n.div_ceil(64)],
+            watch: false,
         }
+    }
+
+    #[inline(always)]
+    fn mark(&mut self, i: usize) {
+        self.read[i >> 6] |= 1u64 << (i & 63);
     }
 
     /// SortPoints: whether a is worse than b (a dearer way, or as dear and
@@ -138,6 +166,11 @@ impl Grid {
     /// The cost of the way AStarGrid2D finds from a to b (cells of this
     /// cluster, numbered row by row), or NO_WAY.
     fn cost(&mut self, a: usize, b: usize) -> f64 {
+        if self.watch {
+            self.read.fill(0);
+            self.mark(a);
+            self.mark(b);
+        }
         if a == b {
             return 0.0;
         }
@@ -163,6 +196,14 @@ impl Grid {
             self.pop_heap();
             self.closed[p] = pass;
             let (px, py) = (self.xs[p], self.ys[p]);
+            if self.watch {
+                // (all the ground of p's neighbours is looked at from here, if any)
+                for y in (py - 1).max(0)..=(py + 1).min(c - 1) {
+                    for x in (px - 1).max(0)..=(px + 1).min(c - 1) {
+                        self.mark((y * c + x) as usize);
+                    }
+                }
+            }
             // (_get_nbors: up, right, down, left, then the corners between
             // each two of those that are open)
             let mut count = 0;
@@ -428,6 +469,14 @@ impl ClusterCosts {
     /// across from (x0, z0); `pairs` is each pair's two cells (x, z, x, z) in
     /// map cells, the way searched from the first. Returns each pair's cost,
     /// or an empty array if the inputs don't fit together.
+    ///
+    /// A cluster is repaired again and again as fighting changes its ground,
+    /// mostly a few cells at a time, and each time every pair of its
+    /// entrances is asked for. So each pair searched is remembered with the
+    /// cells its search read (see `Repaired`), and asked for again it is
+    /// answered without searching unless one of those cells has changed:
+    /// the same cost a search would find, to the bit. One of these should
+    /// serve one graph's ground (HNav keeps its own).
     #[func]
     fn costs_between(
         &mut self,
@@ -471,6 +520,8 @@ impl ClusterCosts {
         }
         if self.grid.as_ref().is_none_or(|g| g.c != c) {
             self.grid = Some(Grid::new(c));
+            self.repairs.clear();
+            self.remembered = 0;
         }
         let grid = self.grid.as_mut().unwrap();
         let (solid, weight) = (solid.as_slice(), weight.as_slice());
@@ -481,7 +532,52 @@ impl ClusterCosts {
                 grid.weight[z * c + x] = weight[row + x];
             }
         }
-        let out: Vec<f64> = at.chunks_exact(2).map(|p| grid.cost(p[0], p[1])).collect();
+        // What's known of this cluster from before, less the pairs whose
+        // searches read ground that has changed since
+        if self.remembered + at.len() / 2 > REMEMBER {
+            self.repairs.clear();
+            self.remembered = 0;
+        }
+        let known = self.repairs.entry((x0, z0)).or_insert_with(|| Repaired {
+            solid: grid.solid.clone(),
+            weight: grid.weight.clone(),
+            pairs: HashMap::new(),
+        });
+        let mut changed = vec![0u64; grid.read.len()];
+        let mut any = false;
+        for i in 0..c * c {
+            if known.solid[i] != grid.solid[i]
+                || known.weight[i].to_bits() != grid.weight[i].to_bits()
+            {
+                changed[i >> 6] |= 1u64 << (i & 63);
+                any = true;
+            }
+        }
+        if any {
+            let before = known.pairs.len();
+            known
+                .pairs
+                .retain(|_, (_, read)| read.iter().zip(&changed).all(|(r, d)| r & d == 0));
+            self.remembered -= before - known.pairs.len();
+            known.solid.copy_from_slice(&grid.solid);
+            known.weight.copy_from_slice(&grid.weight);
+        }
+        grid.watch = true;
+        let mut out = Vec::with_capacity(at.len() / 2);
+        for p in at.chunks_exact(2) {
+            let key = (p[0] as u16, p[1] as u16);
+            if let Some((cost, _)) = known.pairs.get(&key) {
+                out.push(*cost);
+                continue;
+            }
+            let cost = grid.cost(p[0], p[1]);
+            known
+                .pairs
+                .insert(key, (cost, grid.read.clone().into_boxed_slice()));
+            self.remembered += 1;
+            out.push(cost);
+        }
+        grid.watch = false;
         PackedFloat64Array::from(out.as_slice())
     }
 }

@@ -12,11 +12,12 @@ changelog = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(changelog)
 
 
-# Footage for players is rendered on a real graphics card at High, never on a software rasterizer (llvmpipe,
+# Footage for players is rendered on a real graphics card at Cinematic (tools/launch.py film), never on a software rasterizer (llvmpipe,
 # lavapipe, SwiftShader) or a cloud machine without a GPU, and not with the Compatibility renderer unless the
 # change only shows there (the browser build, OpenGL machines): see changelog/README.md, "Pictures and clips".
 SOFTWARE = re.compile(r'llvmpipe|lavapipe|swiftshader|software|mesa|xvfb|no gpu|cloud|headless', re.I)
 COMPATIBILITY = re.compile(r'compatibility|opengl|gl_compat|webgl', re.I)
+CINEMATIC = re.compile(r'cinematic', re.I)
 
 
 def render_problems(key, item, entry):
@@ -30,9 +31,14 @@ def render_problems(key, item, entry):
         return [f'Say which graphics card rendered the media in "rendered_on" (e.g. "RTX 3090, Forward+, High"): {key}']
     if SOFTWARE.search(rendered_on):
         return [f'Media rendered in software or in the cloud; re-record it on a real graphics card: {key}']
-    if COMPATIBILITY.search(rendered_on) and not str(item.get('compatibility_reason', '')).strip():
-        return [f'Media rendered with the Compatibility renderer; record it with Forward+, or say in '
-                f'"compatibility_reason" why the change only shows there: {key}']
+    if COMPATIBILITY.search(rendered_on):
+        if not str(item.get('compatibility_reason', '')).strip():
+            return [f'Media rendered with the Compatibility renderer; record it with Forward+, or say in '
+                    f'"compatibility_reason" why the change only shows there: {key}']
+        return []
+    if not CINEMATIC.search(rendered_on) and not str(item.get('preset_reason', '')).strip():
+        return [f'Record player-facing media at the Cinematic preset (python tools/launch.py film) and name it in '
+                f'"rendered_on", or say in "preset_reason" why the change has to be shown on another preset: {key}']
     return []
 
 
