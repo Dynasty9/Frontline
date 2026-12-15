@@ -272,8 +272,8 @@ func _gather() -> void:
 
 
 ## Smoke screens: the roll laid downwind of the canister (the shape
-## smoke_screen.gdshader traces through its box, Vfx.set_smoke_screen), as
-## two blobs fitted to that shader's density: its depth straight down
+## smoke_screen.gdshader traces through its box, ProjectileFx.set_smoke_screen),
+## as two blobs fitted to that shader's density: its depth straight down
 ## integrated over the box and averaged over the rolls and the noise, then
 ## matched blob by blob (the upwind and downwind halves) in total, centre and
 ## spread. All of it scales with the screen's size r: a full screen (r 6.5)
