@@ -31,6 +31,7 @@ var step_cells := NavCells.new()
 ## script's check too, and any that differ are counted and reported)
 static var check_steps := OS.has_environment("FL_CHECK_STEPS")
 static var steps_differing := 0
+static var lines_differing := 0
 var terrain: TerrainMap:
 	set(value):
 		terrain = value
@@ -676,6 +677,35 @@ func _find_path(from: Vector3, to: Vector3, vehicle: bool, team: int, care: floa
 	return out
 
 
+## How far a vehicle (or a man) would go from `from` to `to`, by the
+## hierarchy's way between them without working out every cell of it: its
+## turning points joined up, a little short of the route find_path would
+## give (which keeps to the same points), and where it ends (its free cell
+## nearest `to`). [-1.0, Vector3.INF] where there's no way. A fifth or less
+## of what the whole route costs across the map: for a question such as
+## "is there a way at all, and about how long".
+func way_length(from: Vector3, to: Vector3, vehicle := false, team := -1) -> Array:
+	var g := veh if vehicle else inf
+	var h: HNav = hnav_v if vehicle else hnav_i
+	var a := cell_of(from)
+	var b := cell_of(to)
+	if g.is_point_solid(a):
+		a = _nearest_free(g, a)
+	if g.is_point_solid(b):
+		b = _nearest_free(g, b)
+	if g.is_point_solid(a) or g.is_point_solid(b) or g.disconnected(a, b) or h == null or not h.built:
+		return [-1.0, Vector3.INF]
+	if a == b:
+		return [0.0, center(b)]
+	var wps: Array[Vector2i] = h.route(a, b, team, 0.0)
+	if wps.size() < 2:
+		return [-1.0, Vector3.INF]
+	var length := 0.0
+	for i in wps.size() - 1:
+		length += Defs.flat(center(wps[i + 1]) - center(wps[i])).length()
+	return [length, center(b)]
+
+
 ## The route from `from`, setting off from its free cell `a`.
 func _route(from: Vector3, to: Vector3, vehicle: bool, team: int, care: float, tracks: bool, a: Vector2i) -> PackedVector3Array:
 	var g := tracked if tracks else (veh if vehicle else inf)
@@ -792,12 +822,12 @@ func _hier_path(h: HNav, g: NavRaster, a: Vector2i, b: Vector2i, team: int, care
 		else:
 			var cp := h.cluster_of(p)
 			if cp == h.cluster_of(q):
-				seg = h.local_grid(cp).get_id_path(p, q)
+				seg = h.leg_path(cp, p, q)
 				# (a cluster's grid not yet told of a building just put up
 				# would lead the route through it)
 				for c in seg:
 					if g.is_point_solid(c):
-						seg.clear()
+						seg = []
 						break
 		if seg.is_empty():
 			# The graph's way and the grid's disagree here: the graph's costs
@@ -861,9 +891,6 @@ func _window_path(g: NavRaster, p: Vector2i, q: Vector2i, margin: int) -> Array[
 
 
 func _line_free(a: Vector3, b: Vector3, vehicle: bool, tracks := false) -> bool:
-	var d := b - a
-	var steps := int(d.length() / 0.5) + 1
-	var arr := tkind if tracks else (vkind if vehicle else ikind)
 	# (smoothing mustn't cut back through a fire the route went round - unless
 	# it starts in one, when the way out is the way out)
 	var ca := cell_of(a)
@@ -871,6 +898,24 @@ func _line_free(a: Vector3, b: Vector3, vehicle: bool, tracks := false) -> bool:
 	# (nor climb out over the parapet where the route keeps to a trench: a
 	# man going along the line goes round the traverses, under cover)
 	var mind_trench: bool = not vehicle and terrain != null and terrain.trench[terrain.idx_of(a)] > 0 and terrain.trench[terrain.idx_of(b)] > 0
+	# (the walk below, natively, unless it meets water or keeps to a trench:
+	# a route's smoothing asks this a few hundred times, NavCells.line)
+	if not mind_trench:
+		var plain := step_cells.line(a, b, vehicle, tracks, mind_fire)
+		if plain != 2:
+			if check_steps and (plain == 1) != _line_walk(a, b, vehicle, tracks, mind_fire, false):
+				lines_differing += 1
+				push_error("Nav._line_free: the native check says %s for %s -> %s (vehicle %s, tracks %s)" % [plain == 1, a, b, vehicle, tracks])
+			return plain == 1
+	return _line_walk(a, b, vehicle, tracks, mind_fire, mind_trench)
+
+
+## _line_free, worked out by walking the line half a metre at a time.
+func _line_walk(a: Vector3, b: Vector3, vehicle: bool, tracks: bool, mind_fire: bool, mind_trench: bool) -> bool:
+	var d := b - a
+	var steps := int(d.length() / 0.5) + 1
+	var arr := tkind if tracks else (vkind if vehicle else ikind)
+	var ca := cell_of(a)
 	var previous := ca
 	var previous_point := a
 	# (the far end is checked only for the corner it's reached across: the
@@ -986,11 +1031,11 @@ func _plen(p: Array[Vector2i]) -> float:
 ## wet) to `step_cells`. _recompute does; anything that writes those arrays
 ## directly calls it after.
 func sync_cell(idx: int) -> void:
-	step_cells.set_cell(idx, ikind[idx], vkind[idx], tkind[idx], terrain.base[idx] if terrain and not terrain.base.is_empty() else -1)
+	step_cells.set_cell(idx, ikind[idx], vkind[idx], tkind[idx], terrain.base[idx] if terrain and not terrain.base.is_empty() else -1, heat[idx] > 0)
 
 
 func _reset_cells() -> void:
-	step_cells.reset(N, H, ikind, vkind, tkind, terrain.base if terrain else PackedByteArray())
+	step_cells.reset(N, H, ikind, vkind, tkind, terrain.base if terrain else PackedByteArray(), heat)
 
 
 ## Swept checks prevent fast steps, sliding and old routes from crossing a blocked strip.

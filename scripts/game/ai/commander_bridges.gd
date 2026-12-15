@@ -182,12 +182,12 @@ func cross_river(sqs: Array, goal: Vector3) -> void:
 	var key := _way_between(front, goal)
 	if key == _way_key and world.time - _way_t < CROSS_KEEP:
 		return  # (there was a way, and nothing on the river has changed)
-	var route := world.nav.find_path(from, goal, true, team)
-	if not route.is_empty():
-		var length := 0.0
-		for i in route.size() - 1:
-			length += Defs.flat(route[i + 1] - route[i]).length()
-		var end_gap := Defs.flat(route[route.size() - 1] - goal).length()
+	# (the hierarchy's way, not every cell of it: the whole route across the
+	# map was 20-40 ms in the commander's first look at the battle)
+	var way := world.nav.way_length(from, goal, true, team)
+	var length: float = way[0]
+	if length >= 0.0:
+		var end_gap := Defs.flat((way[1] as Vector3) - goal).length()
 		if length < straight * CROSS_DETOUR and end_gap < 40.0:
 			_way_key = key
 			_way_t = world.time
