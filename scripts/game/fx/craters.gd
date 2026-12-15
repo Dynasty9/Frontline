@@ -50,7 +50,7 @@ static func paint(out: Dictionary) -> void:
 			nrm.set_pixel(x, y, Color(nv.x * 0.5 + 0.5, nv.y * 0.5 + 0.5, nv.z * 0.5 + 0.5))
 			var nz2 := fn.get_noise_2d(x * 2.0 + 50.0, y * 2.0)
 			var inner := 1.0 - smoothstep(0.55, 0.8, r2)
-			var a := clampf((1.0 - smoothstep(0.82, 1.0, r2 + nz2 * 0.15)), 0.0, 1.0)
+			var a := 1.0 - smoothstep(0.82, 1.0, r2 + nz2 * 0.15)
 			var v := lerpf(0.2, 0.11, inner) + nz2 * 0.03
 			img.set_pixel(x, y, Color(v * 1.15, v * 0.95, v * 0.72, a * (0.75 + 0.25 * inner)))
 	img.generate_mipmaps()
@@ -61,12 +61,17 @@ static func paint(out: Dictionary) -> void:
 
 ## A permanent crater where a shell hit open ground, with clods of earth thrown around it.
 func add(p: Vector3, size: float) -> void:
-	if vfx.world and vfx.world.terrain and vfx.world.terrain.deform_img:
-		# the ground mesh is dug out by the terrain heights: just the thrown clods and the scorched grass
-		_late_clods.append([p, size, 0.9 + 0.35 * size])
-		if vfx.world.atmo and vfx.world.atmo.grass:
-			vfx.world.atmo.grass.scar(p, 0.9 + 0.95 * size, 1.0)
-		return
+	# where the terrain digs the bowl itself, the ground mesh shows it: no decal
+	if not (vfx.world and vfx.world.terrain and vfx.world.terrain.deform_img):
+		_decal(p, size)
+	# the clods land once the thrown earth has come back down
+	_late_clods.append([p, size, 0.9 + 0.35 * size])
+	if vfx.world and vfx.world.atmo and vfx.world.atmo.grass:
+		vfx.world.atmo.grass.scar(p, 0.9 + 0.95 * size, 1.0)
+
+
+## The crater decal, on ground the terrain can't dig (the oldest go past 260).
+func _decal(p: Vector3, size: float) -> void:
 	var d := 1.4 + 1.5 * size
 	var dc := Decal.new()
 	dc.texture_albedo = vfx.crater_tex
@@ -85,10 +90,6 @@ func add(p: Vector3, size: float) -> void:
 	_craters.append(dc)
 	if _craters.size() > 260:
 		_craters.pop_front().queue_free()
-	# the clods land once the thrown earth has come back down
-	_late_clods.append([p, size, 0.9 + 0.35 * size])
-	if vfx.world and vfx.world.atmo and vfx.world.atmo.grass:
-		vfx.world.atmo.grass.scar(p, 0.9 + 0.95 * size, 1.0)
 
 
 ## A crater's clods round p (`size` its blast), in one shared MultiMesh.
@@ -127,7 +128,6 @@ func _add_clods(p: Vector3, size: float) -> void:
 	mm2.visible_instance_count = mini(_clod_n, MAX_CLODS)
 
 
-## Clods thrown up by a blast land once the debris comes down.
 ## Thrown earth comes down: each crater's clods land when their time is up.
 func tick(dt: float) -> void:
 	for i in range(_late_clods.size() - 1, -1, -1):
