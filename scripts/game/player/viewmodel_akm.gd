@@ -22,11 +22,11 @@ const SIGHT := BORE + 0.05
 const MUZZLE := Vector3(0.0, BORE, -0.655)
 const REAR_SIGHT_Z := -0.175
 const FRONT_SIGHT_Z := -0.565
-const METAL := "gunmetal"
+const METAL := "weapon"
 const TIMBER := "wood_l"
-const STEEL := Color(0.13, 0.13, 0.13)
-const BLUED := Color(0.09, 0.09, 0.1)
-const WOOD := Color(0.36, 0.17, 0.08)  # the red-brown of laminated birch under varnish
+const STEEL := Color(0.16, 0.16, 0.155)  # the receiver's worn phosphate, lighter at the edges
+const BLUED := Color(0.1, 0.1, 0.105)
+const WOOD := Color(0.3, 0.15, 0.08)  # the red-brown of laminated birch under varnish
 const GRIP := Color(0.3, 0.12, 0.06)
 
 
@@ -45,7 +45,7 @@ static func build(gun: Node3D) -> Node3D:
 	return root
 
 
-## One part in the surface `kind` (the gunmetal or the wood), in `tint`.
+## One part in the surface `kind` (the gun steel or the wood), in `tint`.
 static func _part(root: Node3D, mesh: Mesh, kind: String, tint: Color, at: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mi := Res.mi(root, mesh, null, at, rot, false)
 	Mats.apply(mi, kind, Mats.tint_for(kind, tint))
@@ -62,10 +62,8 @@ static func _receiver(root: Node3D) -> void:
 	# the stamped box, its lower edge a little narrower (the magazine well)
 	_part(root, Res.box(Vector3(0.044, 0.056, 0.27)), METAL, STEEL, Vector3(0.0, b - 0.024, -0.06))
 	_part(root, Res.box(Vector3(0.04, 0.02, 0.07)), METAL, STEEL, Vector3(0.0, b - 0.06, -0.1))
-	# the dust cover, rounded on top, and the rear of the recoil spring's
-	# guide through the back of it
+	# the dust cover, rounded on top
 	_part(root, Res.cyl(0.021, 0.021, 0.24, 16), METAL, BLUED, Vector3(0.0, b + 0.006, -0.045), Vector3(PI / 2, 0.0, 0.0))
-	_part(root, Res.box(Vector3(0.012, 0.008, 0.012)), METAL, STEEL, Vector3(0.0, b + 0.024, 0.07))
 	# the front trunnion and the rear sight block on it
 	_part(root, Res.box(Vector3(0.046, 0.05, 0.035)), METAL, STEEL, Vector3(0.0, b - 0.006, REAR_SIGHT_Z + 0.005))
 	# the charging handle, on the right, and the selector lever's long blade
@@ -138,12 +136,16 @@ static func _magazine(root: Node3D) -> void:
 static func _sights(root: Node3D) -> void:
 	var top := SIGHT
 	var floor_y := top - 0.0028
-	var base := BORE + 0.02
-	_part(root, Res.box(Vector3(0.032, floor_y - base, 0.006)), METAL, BLUED, Vector3(0.0, (floor_y + base) * 0.5, REAR_SIGHT_Z))
+	# (the leaf is a thin strip lying back towards the eye, not a wall: only
+	# its upper edge, with the notch, stands up in the line of sight)
+	var base := top - 0.009
+	_part(root, Res.box(Vector3(0.03, floor_y - base, 0.005)), METAL, BLUED, Vector3(0.0, (floor_y + base) * 0.5, REAR_SIGHT_Z))
 	for side: float in [-1.0, 1.0]:
 		_part(root, Res.box(Vector3(0.0145, 0.0068, 0.006)), METAL, BLUED, Vector3(side * 0.00875, top + 0.0006, REAR_SIGHT_Z))
-	# the leaf's ramp back to the block
-	_part(root, Res.box(Vector3(0.026, 0.006, 0.05)), METAL, BLUED, Vector3(0.0, base + 0.004, REAR_SIGHT_Z + 0.028), Vector3(-0.2, 0.0, 0.0))
+	# the leaf's ramp, lying back from the notch to its hinge on the block
+	var hinge := BORE + 0.022
+	var ramp := Vector2(0.06, base - hinge)
+	_part(root, Res.box(Vector3(0.024, 0.004, ramp.length())), METAL, BLUED, Vector3(0.0, (base + hinge) * 0.5, REAR_SIGHT_Z + ramp.x * 0.5), Vector3(-atan2(ramp.y, ramp.x), 0.0, 0.0))
 	var post_base := BORE + 0.012
 	_part(root, Res.box(Vector3(0.0042, top - post_base, 0.004)), METAL, BLUED, Vector3(0.0, (top + post_base) * 0.5, FRONT_SIGHT_Z))
 	for side: float in [-1.0, 1.0]:

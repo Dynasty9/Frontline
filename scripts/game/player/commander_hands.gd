@@ -185,10 +185,10 @@ func _real_akm() -> void:
 ## view; across him and low to run; dipped and rolled to his left to change the
 ## magazine; thrust out for a stroke with the butt.
 func _real_poses() -> void:
-	hip_pose = [Vector3(0.15, -0.26, -0.42), Vector3(0.05, 0.2, -0.06)]
+	hip_pose = [Vector3(0.15, -0.31, -0.38), Vector3(0.05, 0.2, -0.06)]
 	sprint_pose = [Vector3(0.16, -0.34, -0.44), Vector3(-0.3, 0.45, 0.25)]
-	reload_dip = [Vector3(-0.03, -0.07, 0.02), Vector3(0.08, -0.05, -0.45)]
-	jab_pose = [Vector3(0.03, -0.04, -0.16), Vector3(-0.05, 0.05, 0.15)]
+	reload_dip = [Vector3(-0.03, -0.1, 0.02), Vector3(0.08, -0.05, -0.25)]
+	jab_pose = [Vector3(0.03, -0.06, -0.12), Vector3(-0.05, 0.05, 0.15)]
 
 
 ## The holographic sight's reticle, a red dot in a ring, lit in its window:
@@ -196,7 +196,7 @@ func _real_poses() -> void:
 func _reticle() -> void:
 	reticle = MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.03, 0.03)
+	q.size = Vector2(0.022, 0.022)
 	reticle.mesh = q
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

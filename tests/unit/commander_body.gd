@@ -188,30 +188,34 @@ func test_the_characters_arms_hold_the_rifle() -> void:
 		h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 		var sight := h.rig.transform * h.gun.transform * Vector3(0.0, h.sight_y, 0.0)
 		near(sight.y, 0.0, 0.002, "%s aimed: the sight on the line of the eye" % weapon)
-		# each sleeve's cut end: the arm vertex furthest back behind the grip
-		# on each side, and it must be off the picture in each way he holds it
-		var faces := (h.gun.get_node(^"Arms") as MeshInstance3D).mesh.get_faces()
-		for pose: Array in [["hip", 0.0, 0.0, -1.0], ["sprinting", 0.0, 1.0, -1.0], ["reloading", 0.0, 0.0, 0.5]]:
+		# where the sleeves were cut (at the elbows) must be off the picture,
+		# on a wide screen, in every way he holds it
+		var cut: Array[Vector3] = real["cut_ends"]
+		check(not cut.is_empty(), "%s: the sleeves' cut ends are known" % weapon)
+		for pose: Array in [["at the hip", 0.0, 0.0, -1.0, 0.0], ["aimed", 1.0, 0.0, -1.0, 0.0], ["sprinting", 0.0, 1.0, -1.0, 0.0],
+				["reloading", 0.0, 0.0, 0.5, 0.0], ["with the butt", 0.0, 0.0, -1.0, 1.0]]:
+			h.jab = pose[4]
 			h.pose(1.0, pose[1], pose[2], pose[3], 0.0, 0.0, Vector2.ZERO)
 			var xf := cam.global_transform.affine_inverse() * h.gun.global_transform
-			var worst := 0.0
-			for v: Vector3 in [_elbow(faces, -1.0), _elbow(faces, 1.0)]:
-				var c := xf * v
-				if c.z < -cam.near:
-					# how far into the picture, 1 at its bottom edge
-					worst = maxf(worst, 1.0 - absf(c.y / c.z) / tan(deg_to_rad(cam.fov * 0.5)))
-			check(worst <= 0.05, "%s %s: the sleeves' ends are out of the picture (%.2f in)" % [weapon, pose[0], worst])
+			var into := _into_picture(cut, xf, 62.0 * lerpf(1.0, 0.62, pose[1]), 16.0 / 9.0)
+			check(into <= -0.03, "%s %s: the sleeves' cut ends are out of the picture (%.2f in)" % [weapon, pose[0], into])
+		h.jab = 0.0
 		h.free()
 	cam.free()
 
 
-## The arm vertex furthest behind the grip on one side (-1 left, 1 right).
-func _elbow(faces: PackedVector3Array, side: float) -> Vector3:
-	var best := Vector3(0.0, 0.0, -INF)
-	for v: Vector3 in faces:
-		if signf(v.x) == side and v.z > best.z:
-			best = v
-	return best
+## How far the nearest of `points` (in the gun's frame, `xf` to the camera's)
+## comes into a picture `fov` degrees high and `aspect` wide: 0 at its edge,
+## 1 in the middle, below 0 outside.
+func _into_picture(points: Array[Vector3], xf: Transform3D, fov: float, aspect: float) -> float:
+	var half := tan(deg_to_rad(fov * 0.5))
+	var most := -INF
+	for p: Vector3 in points:
+		var c := xf * p
+		if c.z > -0.005:
+			continue  # behind the near plane
+		most = maxf(most, 1.0 - maxf(absf(c.y / -c.z) / half, absf(c.x / -c.z) / (half * aspect)))
+	return most
 
 
 ## Shot from his right, his head is knocked to the left (turned and tilted

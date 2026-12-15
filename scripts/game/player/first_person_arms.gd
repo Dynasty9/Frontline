@@ -25,6 +25,12 @@ const ARM_BONES: Array[String] = ["ForeArm", "Hand"]
 ## sight's window, and the muzzle.
 const SIGHT := Vector3(0.0, 0.155, 0.14)
 const MUZZLE := Vector3(0.0, 0.03, 0.6)
+## The reflex sight's window (in the gun's frame: x across, y up, z along),
+## painted on the carbine's housing as if solid: its faces are taken out so
+## the eye looks through it; and whatever stands inside the window's frame
+## (the painted inner housing) goes too.
+const WINDOW := AABB(Vector3(-0.0125, 0.168, -0.185), Vector3(0.025, 0.036, 0.1))
+const WINDOW_INSIDE := AABB(Vector3(-0.0095, 0.166, -0.185), Vector3(0.019, 0.03, 0.1))
 
 ## The baked pose, once a game: {} without the assets.
 static var _baked: Dictionary = {}
@@ -78,14 +84,16 @@ static func _bake(host: Node) -> Dictionary:
 			continue
 		var am := ArrayMesh.new()
 		var mats: Array[Material] = []
+		var cut: Array[Vector3] = []
 		for surface in mi.mesh.get_surface_count():
-			var arrays := _skin_arms(mi, surface, skel, mc.bone_map, to_gun)
+			var arrays := _skin_arms(mi, surface, skel, mc.bone_map, to_gun, cut)
 			if arrays.is_empty():
 				continue
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			mats.append(mi.mesh.surface_get_material(surface))
 		out["arms"] = am
 		out["arm_mats"] = mats
+		out["cut_ends"] = cut
 		out["surfaces"] = mi.mesh.get_surface_count()
 		break
 	holder.free()
@@ -99,13 +107,47 @@ static func _rifle(weapon: Node3D, to_gun: Transform3D) -> Array:
 	var parts: Array = []
 	for m: Node in weapon.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
-		parts.append([mi.mesh, to_gun * mi.global_transform, mi.material_override])
+		var xf := to_gun * mi.global_transform
+		parts.append([_open_window(mi.mesh, xf), xf, mi.material_override])
 	return parts
 
 
+## The carbine's mesh with the faces of its sight's window (those facing the
+## eye or the target, inside `WINDOW`) cut out.
+static func _open_window(mesh: Mesh, xf: Transform3D) -> Mesh:
+	var out := ArrayMesh.new()
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if index.is_empty():
+			index.resize(verts.size())
+			for i in verts.size():
+				index[i] = i
+		var kept := PackedInt32Array()
+		for i in range(0, index.size(), 3):
+			var a := xf * verts[index[i]]
+			var b := xf * verts[index[i + 1]]
+			var c := xf * verts[index[i + 2]]
+			var n := (b - a).cross(c - a).normalized()
+			var mid := (a + b + c) / 3.0
+			if (absf(n.z) > 0.7 and WINDOW.has_point(mid)) or WINDOW_INSIDE.has_point(mid):
+				continue
+			kept.append_array([index[i], index[i + 1], index[i + 2]])
+		arrays[Mesh.ARRAY_INDEX] = kept
+		# (the importer's extra channels, unused by the rifle's material, need
+		# their packing flags to go back in: left out)
+		for extra: int in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+			arrays[extra] = null
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(surface, mesh.surface_get_material(surface))
+	return out
+
+
 ## One surface of the character, skinned to the pose and cut down to the arms,
-## as mesh arrays in the gun's frame ([] if none of it is arm).
-static func _skin_arms(mi: MeshInstance3D, surface: int, skel: Skeleton3D, bone_map: Dictionary, to_gun: Transform3D) -> Array:
+## as mesh arrays in the gun's frame ([] if none of it is arm). Where the
+## sleeve was cut (a kept corner of a triangle not kept) goes in `cut`.
+static func _skin_arms(mi: MeshInstance3D, surface: int, skel: Skeleton3D, bone_map: Dictionary, to_gun: Transform3D, cut: Array[Vector3]) -> Array:
 	var src := mi.mesh.surface_get_arrays(surface)
 	var verts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
 	var norms: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
@@ -170,6 +212,10 @@ static func _skin_arms(mi: MeshInstance3D, surface: int, skel: Skeleton3D, bone_
 		var c := keep[index[i + 2]]
 		if a >= 0 and b >= 0 and c >= 0:
 			out_i.append_array([a, b, c])
+		else:
+			for k: int in [a, b, c]:
+				if k >= 0:
+					cut.append(out_v[k])
 	if out_i.is_empty():
 		return []
 	var arrays := []
