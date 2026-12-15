@@ -24,6 +24,7 @@ const AWAY := Vector2(80.0, 200.0)
 const HOME_ODDS := 70
 
 var nests: Array[Nest] = []
+var _flush_at := float(OS.get_environment("FL_NEST_FLUSH")) if OS.has_environment("FL_NEST_FLUSH") else -1.0
 
 
 class Nest:
@@ -63,6 +64,12 @@ func tick(w: Wildlife, dt: float) -> void:
 	if nests.is_empty():
 		return
 	var b: Wildlife.Batch = w._b[Wildlife.EAGLE_M]
+	# (FL_NEST_FLUSH=seconds: every bird on its nest is put up then, for a look at it going)
+	if _flush_at >= 0.0 and w.t >= _flush_at:
+		_flush_at = -1.0
+		for n: Nest in nests:
+			if n.home:
+				_put_up(w, n, n.at.origin + Basis(Vector3.UP, n.yaw).x * 30.0)
 	for n: Nest in nests:
 		var p := n.at.origin
 		if w.cam_pos.distance_squared_to(p) > SEE * SEE:

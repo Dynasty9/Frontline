@@ -323,7 +323,7 @@ func _debug_report(t0: int, dt: float) -> void:
 	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin crab deer coyote bear heron crane eagle)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
 	_dbg_fright.clear()
 	var at := ""
-	for k: String in ["birds", "waders", "heron", "cranes", "eagle", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
+	for k: String in ["birds", "waders", "heron", "cranes", "eagle", "nest", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
 		var q := _one_of(k)
 		if q.x != INF:
 			at += "  %s %d,%d" % [k, int(q.x), int(q.z)]
