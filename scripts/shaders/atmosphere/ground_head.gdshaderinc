@@ -18,6 +18,10 @@ uniform sampler2D surface_bake : hint_default_white, filter_linear_mipmap, repea
 uniform sampler2D scenery_bake : hint_default_white, filter_linear, repeat_disable;
 uniform sampler2DArray material_colors : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D biome_tex : filter_linear, repeat_enable;
+// (fifth, before anything the ground reads: see ShaderBudget.DECAL_SLOT)
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+uniform sampler2D decal_atlas_slot;  // never read: the decals' atlas lands here (ShaderBudget.DECAL_SLOT)
+#endif
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 // Compatibility (the browser) gives a shader 16 textures, the engine's own
 // among them (ShaderBudget), and the ground would want 17. There it goes

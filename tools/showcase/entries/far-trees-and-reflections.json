@@ -1,0 +1,32 @@
+{
+  "entry": "changelog/unreleased/far-trees-and-reflections.md",
+  "summary": "The water's screen-space mirror allows a deeper gap behind a surface the farther the water is from the eye, so tree crowns are no longer rejected as silhouettes; fir leaf cards use a lower alpha cut where a pixel covers more than about 0.15 m, so far firs keep their crowns.",
+  "medium": "still",
+  "rendered_on": "RTX 3090, Forward+, High",
+  "stage": "Off-screen game render (tools/launch.py look) of an AI battle in the valley, seed 3, held still 8 s in: the same frozen frame with and without the change",
+  "rationale": "Both changes are how one view looks from the command camera. One matched pair shows the river and the far slopes together; the part of the frame they fill is enlarged so they read on the website's card.",
+  "source_ref": "this change on main at 88543d15a (after); Godot 4.8 Forward+, High preset, NVIDIA RTX 3090",
+  "before_ref": "the same run and frame with main's (88543d15a) two shader lines put back in the live materials",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+, High preset, 1600x900, RTX 3090",
+    "view": "--aivai --seed=3 --mood=day --focus=-250,150 --zoom=110 --pitch=-24 --nohud, at 8 s",
+    "crop": "x 370-946, y 24-348 of the 1600x900 frame, enlarged to 1600x900 (Lanczos), both alike"
+  },
+  "validation": [
+    "Also compared in the same way: a gunboat close to and far off, a shore and jetty, two low river views, and a fir 20 m away: no thick false reflections, close firs unchanged but for the wind"
+  ],
+  "limitations": [
+    "The pair is an enlarged part of a frame, so it is softer than the game."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/far-trees-and-reflections/before.jpg",
+      "sha256": "5b383f91225d19a0ddcc2b1a9edaec4088731853a2038c20203d95a3f468c762"
+    },
+    {
+      "file": "changelog/unreleased/far-trees-and-reflections/after.jpg",
+      "sha256": "d8531cf5da407541df96a0f4234bfd42d9a0b349a3bccff954ba7ad6ca83dff6"
+    }
+  ],
+  "output": null
+}

@@ -18,6 +18,7 @@ var manual: Control  # the Field Manual (FieldManual), built the first time it's
 var backdrop: TopoBackdrop
 var op_panel: PanelContainer
 var ms_panel: PanelContainer  # the missions
+var _mission_pending := false  # one accepted request until the menu is shown again
 var offer_panel: PanelContainer  # the tutorial, offered on a first launch (built then)
 var _ms_coop: Button  # hosting the chosen mission for friends (hidden for one that's played alone)
 var _ms_key := ""
@@ -522,10 +523,9 @@ func _close_panels() -> void:
 			p.visible = false
 	if replays:
 		replays.visible = false
-	# going somewhere else in the menu is an answer to the tutorial's offer too
+	# Browsing another panel hides the offer without answering it.
 	if offer_panel and offer_panel.visible:
 		offer_panel.visible = false
-		Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
 
 
 func _open_op(side: int) -> void:
@@ -643,11 +643,14 @@ func _offer_tutorial() -> void:
 
 
 func _answer_tutorial(begin: bool) -> void:
-	Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
-	offer_panel.visible = false
+	if _mission_pending:
+		return
 	if begin:
 		_ms_key = "tutorial"
 		_mission_solo()
+	else:
+		Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
+		offer_panel.visible = false
 
 
 # --- missions ------------------------------------------------------------------------------
@@ -803,24 +806,39 @@ func _open_perks() -> void:
 
 
 func _mission_solo() -> void:
-	var m := MissionList.find(String(_mission_options().mission))
-	ms_panel.visible = false
+	if _mission_pending:
+		return
+	_mission_pending = true
+	var options := _mission_options()
+	var m := MissionList.find(String(options.mission))
 	if not OS.has_feature("web"):
-		var local_err := LocalServer.launch(_mission_options(), int(m.side))
+		var local_err := LocalServer.launch(options, int(m.side))
 		status.text = "Starting simulation..." if local_err == OK else "Could not start the mission (error %d)." % local_err
-		return
-	var port := Net.DEFAULT_PORT
-	var err: int = ERR_CANT_CREATE
-	for i in 5:
-		err = Net.host_game(port + i, int(m.side))
-		if err == OK:
-			break
-	if err != OK:
-		status.text = "Could not start the mission (error %d)." % err
-		return
-	for k: String in _mission_options():
-		Net.set_setting(k, _mission_options()[k])
-	Net.start_game()
+		if local_err != OK:
+			_mission_pending = false
+			return
+	else:
+		var port := Net.DEFAULT_PORT
+		var err: int = ERR_CANT_CREATE
+		for i in 5:
+			err = Net.host_game(port + i, int(m.side))
+			if err == OK:
+				break
+		if err != OK:
+			status.text = "Could not start the mission (error %d)." % err
+			_mission_pending = false
+			return
+		for k: String in options:
+			Net.set_setting(k, options[k])
+		Net.start_game()
+	# Acceptance answers the offer; it does not mean the mission has loaded.
+	if ms_panel:
+		ms_panel.visible = false
+	if String(options.mission) == "tutorial":
+		if int(Settings.get_v("tutorial")) == Settings.TUTORIAL_NEW:
+			Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
+		if offer_panel:
+			offer_panel.visible = false
 
 
 ## Host the chosen mission for friends: the host setup, on that mission.
@@ -872,6 +890,7 @@ func _over_menu(p: Control) -> void:
 ## Back to the menu: after a battle, leaving a lobby, or being disconnected
 ## (`msg` says why, in the dialog where it can't be missed).
 func show_menu(msg: String) -> void:
+	_mission_pending = false
 	visible = true
 	var was_lobby := _in_lobby()
 	if lobby:
