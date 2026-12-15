@@ -25,8 +25,8 @@ extends Node3D
 ## Wildlife sets how much there is, or turns it off.
 
 ## The meshes, one MultiMesh each, and how many each can draw.
-enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN, CRAB, DEER, COYOTE, BEAR, HERON_M, CRANE_M, EAGLE_M}
-const CAPS := [160, 16, 24, 32, 12, 112, 16, 40, 16, 8, 6, 8, 24, 6]  # (the living and the dead)
+enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN, CRAB, DEER, COYOTE, BEAR, HERON_M, CRANE_M, EAGLE_M, PERCH_M}
+const CAPS := [160, 16, 24, 32, 12, 112, 16, 40, 16, 8, 6, 8, 24, 6, 4]  # (the living and the dead)
 
 ## The bird shader's palette rows (and the small birds' kinds).
 enum {SPARROW, STARLING, CROW, GULL, BUZZARD, BAT, DRAKE, HEN, PIGEON, SANDERLING, EAGLE, SEA_EAGLE, CRANE, HERON, BLUE_HERON, BALD_EAGLE}
@@ -76,15 +76,16 @@ const EAGLE_ODDS := {Biomes.VALLEY: 0.12, Biomes.MARSH: 0.1, Biomes.STEPPE: 0.2,
 
 ## How big each soaring bird (and bat) is against its mesh.
 const SOAR_SIZE := [1.0, 1.0, 1.0, 1.15, 1.35, 1.25, 1.0, 1.0, 1.0, 1.0, 1.0, 1.1, 1.0, 1.0, 1.0, 1.05]  # (an eagle has a mesh of its own, life size)
+const HEAVE_TIME := 3.5  # (seconds) a bald eagle put off its nest takes to get under way
 
 ## How close a round has to pass to hit one (m, at its own size): a small
 ## bird, a crow, a duck, a rat, a hare, a fish, a dolphin - a mesh each - and
 ## (three along the body) a deer, a coyote, a bear.
-const HIT_R := [0.1, 0.3, 0.22, 0.1, 0.18, 0.14, 0.4, 0.1, 0.22, 0.14, 0.32, 0.2, 0.24, 0.5]
+const HIT_R := [0.1, 0.3, 0.22, 0.1, 0.18, 0.14, 0.4, 0.1, 0.22, 0.14, 0.32, 0.2, 0.24, 0.5, 0.3]
 ## How high above its origin each lies when it's down on its side (m, at its
 ## own size), and how it lies: on its side, or (fish, dolphins) belly up.
-const REST_Y := [0.03, 0.07, 0.02, 0.05, 0.1, -0.02, -0.12, 0.03, 0.17, 0.11, 0.3, 0.1, 0.12, 0.1]
-const REST_ROLL := [PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI, PI * 0.6, PI, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5]
+const REST_Y := [0.03, 0.07, 0.02, 0.05, 0.1, -0.02, -0.12, 0.03, 0.17, 0.11, 0.3, 0.1, 0.12, 0.1, 0.1]
+const REST_ROLL := [PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI, PI * 0.6, PI, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5]
 ## How many dead lie about at most (the oldest out of sight go first), and for how long.
 const DEAD_MAX := 30
 const DEAD_LIFE := 150.0
@@ -126,7 +127,7 @@ const BEAST_NAME := ["deer", "coyote", "bear"]
 ## a few metres off and a deer a hundred - times Batch.reach (the Detail
 ## distance setting).
 const LEVELS := 3
-const LOD_LEN := [0.15, 0.46, 0.52, 0.28, 0.5, 0.4, 2.2, 0.3, 1.8, 1.1, 1.6, 0.95, 1.1, 2.1]
+const LOD_LEN := [0.15, 0.46, 0.52, 0.28, 0.5, 0.4, 2.2, 0.3, 1.8, 1.1, 1.6, 0.95, 1.1, 2.1, 0.8]
 const LOD_NEAR := 50.0
 const LOD_MID := 160.0
 ## They're big: made out from further off.
@@ -195,7 +196,8 @@ func _ready() -> void:
 			WildlifeModels.bird_mesh(0.52, 0.1, 0.86, 0.16, 0.05, 0.055, Vector2(0.03, 0.12), 0.06, 0.085),
 			WildlifeModels.rat_mesh(), WildlifeModels.hare_mesh(), WildlifeModels.fish_mesh(), WildlifeModels.dolphin_mesh(), WildlifeModels.crab_mesh(), WildlifeModels.deer_mesh(), WildlifeModels.coyote_mesh(), WildlifeModels.bear_mesh(),
 			WildlifeModels.wader_mesh(false), WildlifeModels.wader_mesh(true),
-			WildlifeModels.bird_mesh(0.85, 0.11, 2.1, 0.5, 0.055, 0.075, Vector2(0.03, 0.05), 0.3, 0.0, 0.1, 7)])
+			WildlifeModels.bird_mesh(0.85, 0.11, 2.1, 0.5, 0.055, 0.075, Vector2(0.03, 0.05), 0.3, 0.0, 0.1, 7),
+			WildlifeModels.perched_raptor_mesh()])
 		var m: Array = []
 		for sh in shaders:
 			var mat := ShaderMaterial.new()
@@ -226,7 +228,7 @@ func _shader(code: String) -> Shader:
 func apply_settings() -> void:
 	# soaring birds' shadows sweep over the ground (the rest are too small to bother)
 	if not _b.is_empty():
-		for k: int in [BIG, HERON_M, CRANE_M, EAGLE_M]:
+		for k: int in [BIG, HERON_M, CRANE_M, EAGLE_M, PERCH_M]:
 			for mi: MultiMeshInstance3D in (_b[k] as Batch).mi:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if int(Settings.get_v("shadows")) > 0 \
 					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -325,7 +327,7 @@ func _debug_report(t0: int, dt: float) -> void:
 	var drawn: Array = []
 	for b in _b:
 		drawn.append((b as Batch).drawn())
-	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin crab deer coyote bear heron crane eagle)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
+	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin crab deer coyote bear heron crane eagle perched)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
 	_dbg_fright.clear()
 	var at := ""
 	for k: String in ["birds", "waders", "heron", "cranes", "eagle", "nest", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
@@ -1295,6 +1297,7 @@ class Soarer:
 	var alt0 := 25.0  # its height when it came
 	var thermal := 20.0  # how much longer it circles in this current of air
 	var lift := 0.0  # put up off its nest: how far below its height it still is, climbing
+	var heave := 1.0  # and how far it is through its take-off (0 just off the nest, 1 under way)
 	var glide := 0.0  # gliding straight on to the next for this much longer
 	var pend := false  # about to glide: coming round to face the way
 	var gdir := Vector3.ZERO  # the way it means to glide
@@ -1329,13 +1332,22 @@ func _soar(s: Soarer, dt: float) -> void:
 				break
 	if not bat and s.want and s.scared <= 0.0:
 		_thermal(s, dt)
-	s.c += s.drift * dt
+	# a big bird off its nest is slow to get going: it drops off the edge,
+	# then gathers way and height with deep, heavy beats
+	var go := 1.0
+	if s.heave < 1.0:
+		s.heave = minf(1.0, s.heave + dt / HEAVE_TIME)
+		go = 0.18 + 0.82 * smoothstep(0.0, 1.0, s.heave)
+	s.c += s.drift * dt * go
 	var spin := 1.0 + (0.7 * sin(t * 2.7 + s.k) if bat else 0.0)
 	if s.glide <= 0.0:
-		s.a += s.w * spin * dt
+		s.a += s.w * spin * dt * go
 	var rr := s.r * ((0.55 + 0.45 * sin(t * 1.3 + s.k * 3.0)) if bat else 1.0)
 	s.climb = maxf(0.0, s.climb - dt * 0.08)
-	s.lift = maxf(0.0, s.lift - dt * (0.8 + s.lift * 0.05))
+	if s.heave < 0.15:
+		s.lift += dt * 1.4  # (the drop)
+	else:
+		s.lift = maxf(0.0, s.lift - dt * (0.8 + s.lift * 0.05) * go * go)
 	var h := s.alt + (1.6 * sin(t * 2.1 + s.k) if bat else 2.5 * sin(t * 0.13 + s.k)) + s.climb * 22.0 - s.lift
 	var np := s.c + Vector3(cos(s.a) * rr, h, sin(s.a) * rr)
 	var v := (np - s.p) / maxf(dt, 0.001)
@@ -1357,6 +1369,9 @@ func _soar(s: Soarer, dt: float) -> void:
 			rate = 3.0
 		EAGLE, SEA_EAGLE, BALD_EAGLE:
 			rate = 2.1
+	if s.heave < 1.0:
+		s.flap = maxf(s.flap, 0.6)
+		rate = lerpf(1.5, rate, s.heave)  # (slow, deep beats to begin with)
 	if s.flap > 0.0:
 		s.flap -= dt
 		s.ph += dt * TAU * rate
@@ -1548,6 +1563,8 @@ func _spawn_soarer(s: Soarer) -> void:
 	s.drift = Vector3.ZERO if bat else _wind_drift()
 	s.climb = 0.0
 	s.scared = 0.0
+	s.lift = 0.0
+	s.heave = 1.0
 	s.flap = 0.0
 	s.rest = rng.randf_range(0.5, 4.0)
 	# somewhere it isn't seen arriving (a bat over open ground or the trees)
@@ -1616,6 +1633,7 @@ func launch_eagle(p: Vector3, from_p: Vector3) -> void:
 	s.alt = p.y + rng.randf_range(35.0, 55.0)
 	s.alt0 = s.alt
 	s.lift = s.alt + 2.5 * sin(t * 0.13 + s.k) - p.y
+	s.heave = 0.0
 
 
 ## The mesh a soaring bird (or a bat) is drawn with.

@@ -69,7 +69,7 @@ func _init(decor: Array) -> void:
 func tick(w: Wildlife, dt: float) -> void:
 	if nests.is_empty():
 		return
-	var b: Wildlife.Batch = w._b[Wildlife.EAGLE_M]
+	var b: Wildlife.Batch = w._b[Wildlife.PERCH_M]
 	# (FL_NEST_FLUSH=seconds: every bird on its nest is put up then, for a look at it going)
 	if _flush_at >= 0.0 and w.t >= _flush_at:
 		_flush_at = -1.0
@@ -96,10 +96,9 @@ func tick(w: Wildlife, dt: float) -> void:
 			_put_up(w, n, w._threats[near])
 			continue
 		_idle(w, n, dt)
-		# sat up on the nest's rim, body tilted up, wings folded
+		# sat up on the nest's rim (a model of its own, in that pose)
 		var face := n.at.basis.rotated(Vector3.UP, n.look + n.turn)
-		var bas := face * Basis(Vector3.RIGHT, 0.55)
-		b.put(p, bas, Wildlife.SOAR_SIZE[Wildlife.BALD_EAGLE], Color(0.5, Wildlife.BALD_EAGLE / Wildlife.BIRD_ROWS, 1.0, 0.0))
+		b.put(p, face, 1.0, Color(0.5, Wildlife.BALD_EAGLE / Wildlife.BIRD_ROWS, 1.0, 0.0))
 
 
 ## Looking about: its head and body turn this way and that, now and then it

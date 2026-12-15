@@ -71,3 +71,37 @@ func test_a_nest_bakes_without_reading_back_from_the_renderer() -> void:
 	check(a.get_child_count() > 0 and b.get_child_count() > 0, "The heap in the chunk, the loose sticks in its fine detail")
 	a.free()
 	b.free()
+
+
+## Put off its nest, a bald eagle is slow to get going: it drops off the edge
+## first, gathers way with heavy beats, and only then climbs away like any
+## soaring bird.
+func test_an_eagle_off_its_nest_drops_then_climbs_away_slowly() -> void:
+	var wl := Wildlife.new()
+	var mat := StandardMaterial3D.new()
+	var box := BoxMesh.new()
+	for k in Wildlife.PERCH_M + 1:
+		wl._b.append(Wildlife.Batch.new([box], [mat], 4, 1.0))
+	var s := Wildlife.Soarer.new()
+	wl._soarers = [s]
+	var nest := Vector3(0.0, 9.0, 0.0)
+	wl.launch_eagle(nest, Vector3(60.0, 0.0, 0.0))
+	check(s.on and s.kind == Wildlife.BALD_EAGLE, "A bald eagle goes up")
+	eq(s.p, nest, "From its nest")
+	var low := nest.y
+	for i in 5:
+		wl._soar(s, 0.1)
+		low = minf(low, s.p.y)
+	check(low < nest.y - 0.3, "It drops off the edge first (%.2f m)" % (nest.y - low))
+	var at1 := s.p
+	var off1 := Vector2(at1.x - nest.x, at1.z - nest.z).length()
+	check(off1 < 3.0, "Barely under way in its first half second (%.1f m)" % off1)
+	check(s.flap > 0.0, "Beating its wings")
+	for i in 55:
+		wl._soar(s, 0.1)
+	check(s.p.y > nest.y + 2.0, "Climbing away in six seconds (%.1f m up)" % (s.p.y - nest.y))
+	check(s.heave >= 1.0, "And under way")
+	for b: Wildlife.Batch in wl._b:
+		for m: MultiMeshInstance3D in b.mi:
+			m.free()
+	wl.free()
