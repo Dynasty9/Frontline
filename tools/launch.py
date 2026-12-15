@@ -11,6 +11,8 @@ Profiles:
     shot   a quick look: screenshots, interface layout, camera and key tests.
            Rendered in a hidden window, Low graphics, 1280x720, no sound, no FPS overlay.
     look   judging how something looks: as shot, but High graphics at 1600x900.
+    film   footage players see (changelog, pull requests, the website): as look,
+           but Cinematic graphics. Record every clip and picture with this.
     web    the browser build's look: the Compatibility renderer with per-vertex
            lighting (what a WebGL 2 browser draws; on Windows through ANGLE, as
            browsers there do), hidden window.
@@ -74,7 +76,7 @@ Examples:
     python tools/launch.py shot -- --scenario=roster --seed=3 --focus=-84,24 --zoom=34 --screenshot=build/roster.png --shot-at=6 --quit-after=7
     python tools/launch.py look --res 1920x1080 -- --aivai --seed=3 --nohud --screenshot=build/a.png --shot-at=20 --quit-after=21
     python tools/launch.py web -- --scenario=naval --screenshot=build/naval-web.png --shot-at=10 --quit-after=11
-    python tools/launch.py shot --engine=--write-movie --engine=build/clip.avi --engine=--quit-after --engine=300 -- --scenario=roster
+    python tools/launch.py film --engine=--write-movie --engine=build/clip.avi --engine=--quit-after --engine=300 -- --scenario=roster
 
 The exit code is the game's (a test run exits 1 when a script error happened).
 """
@@ -130,6 +132,14 @@ PROFILES: dict[str, dict] = {
 		"hidden": True,
 		"res": "1600x900",
 		"preset": "high",
+		"engine": ["--fixed-fps", "30", "--audio-driver", "Dummy"],
+		"game": ["--perf=0"],
+	},
+	"film": {
+		"about": "footage for the changelog, pull requests and the website: Cinematic graphics, 1600x900, no sound",
+		"hidden": True,
+		"res": "1600x900",
+		"preset": "cinematic",
 		"engine": ["--fixed-fps", "30", "--audio-driver", "Dummy"],
 		"game": ["--perf=0"],
 	},
