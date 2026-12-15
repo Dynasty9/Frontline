@@ -368,12 +368,12 @@ func animate(m: SeaMode, models: Array[SeaModel], focus: SeaShip, dt: float) -> 
 			screens.erase(key)
 	for key: Vector4 in m.battle.screens:
 		if not screens.has(key):
-			var h := fx.make_smoke_screen()
+			var h := fx.projectiles.make_smoke_screen()
 			h.scale = Vector3(40,6,40)
 			add_child(h)
 			h.position = Vector3(key.x,0,key.y)
 			screens[key] = h
-			fx.set_smoke_screen(h,SeaBattle.SCREEN/40.0)
+			fx.projectiles.set_smoke_screen(h,SeaBattle.SCREEN/40.0)
 		var d := camera.position.distance_to(screens[key].position)
 		# Inside the bank the lookout still sees his own deck.
 		screens[key].visible = d > SeaBattle.SCREEN * 1.12
