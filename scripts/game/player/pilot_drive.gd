@@ -23,7 +23,7 @@ static func step(v: Vehicle, inp: PilotInput, dt: float) -> void:
 		"boat":
 			# (the helm is put over to port to turn her to port: a positive
 			# rudder swings her bow left, a positive wheel steers right)
-			v._hull_tick(dt, inp.throttle, -inp.steer)
+			v.boat_hull.tick(dt, inp.throttle, -inp.steer)
 		_:
 			_ground(v, inp, dt)
 	_lay(v, inp, dt)
@@ -129,9 +129,9 @@ static func capture(v: Vehicle) -> PackedFloat32Array:
 	s[8] = v.velocity.z
 	s[9] = v.turret_yaw
 	s[10] = v._traverse
-	s[11] = v._throttle
-	s[12] = v._rudder
-	s[13] = v._sway
+	s[11] = v.boat_hull.throttle
+	s[12] = v.boat_hull.rudder
+	s[13] = v.boat_hull.sway
 	s[14] = v.rotor_rpm
 	if v.flight:
 		s[15] = v.flight.pitch
@@ -153,9 +153,9 @@ static func restore(v: Vehicle, s: PackedFloat32Array) -> void:
 	v.velocity = Vector3(s[6], s[7], s[8])
 	v.turret_yaw = s[9]
 	v._traverse = s[10]
-	v._throttle = s[11]
-	v._rudder = s[12]
-	v._sway = s[13]
+	v.boat_hull.throttle = s[11]
+	v.boat_hull.rudder = s[12]
+	v.boat_hull.sway = s[13]
 	v.rotor_rpm = s[14]
 	if v.flight:
 		v.flight.pitch = s[15]

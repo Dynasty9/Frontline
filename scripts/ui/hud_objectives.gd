@@ -174,92 +174,113 @@ func _draw_panel(info: Dictionary) -> void:
 		var clock := UiKit.clock(el)
 		UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(clock, 13), y0 + 12), clock, 13, UiKit.TEXT)
 	else:
-		# a faint × to close it for this battle; with the pointer over the
-		# panel, "don't show again" beside it
-		var mp := get_local_mouse_position()
-		var c := Vector2(x0 + W - 5.0, y0 + 8.0)
-		_close = Rect2(c - Vector2(11, 11), Vector2(22, 22))
-		var xc := UiKit.TEXT if _close.has_point(mp) else (UiKit.DIM if _over else UiKit.FAINT)
-		draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), xc, 1.4, true)
-		draw_line(c + Vector2(4, -4), c + Vector2(-4, 4), xc, 1.4, true)
-		_never = Rect2()
-		if _over:
-			var nt := "DON'T SHOW AGAIN"
-			var nw := UiKit.mono_w(nt, 10)
-			_never = Rect2(Vector2(x0 + W - 22.0 - nw - 4.0, y0), Vector2(nw + 8.0, 18.0))
-			UiKit.mono_at(self, Vector2(x0 + W - 22.0 - nw, y0 + 12), nt, 10, UiKit.TEXT if _never.has_point(mp) else UiKit.FAINT)
+		_adviser_close(x0, y0)
 	UiKit.caps_at(self, Vector2(x0, y0 + 34), String(info.get("title", "")), 17, UiKit.TEXT)
 	UiKit.rule(self, Vector2(x0, y0 + 43.5), Vector2(x0 + W, y0 + 43.5))
 	var y := y0 + 58.0
 	if folded > 0:
-		var ft := "%d DONE" % (folded - lost) + (" · %d LOST" % lost if lost > 0 else "")
-		draw_polyline(PackedVector2Array([Vector2(x0 + 4, y - 4), Vector2(x0 + 7, y), Vector2(x0 + 15, y - 9)]), UiKit.fa(UiKit.GOOD, 0.6), 1.4, true)
-		UiKit.mono_at(self, Vector2(x0 + 26, y), ft, 11, UiKit.FAINT)
+		_done_line(x0, y, folded, lost)
 		y += 22.0
 	for i in objs.size():
-		var o: Array = objs[i]
-		var st := int(o[2])
 		var lines: Array = rows[i]
 		if lines.is_empty():
 			continue
-		var col := UiKit.TEXT
-		var mark_col := UiKit.ACCENT
-		match st:
-			MissionDirector.DONE:
-				col = UiKit.FAINT
-				mark_col = UiKit.GOOD
-			MissionDirector.FAILED:
-				col = UiKit.BAD
-				mark_col = UiKit.BAD
-		if bool(o[7]) and st == MissionDirector.ACTIVE and not adv:
-			col = UiKit.DIM
-		# the mark: its letter in a diamond, a tick when it's done, a cross when lost
-		var mc := Vector2(x0 + 9, y - 4)
-		match st:
-			MissionDirector.DONE:
-				draw_polyline(PackedVector2Array([mc + Vector2(-5, 0), mc + Vector2(-2, 4), mc + Vector2(6, -5)]), mark_col, 1.6, true)
-			MissionDirector.FAILED:
-				draw_line(mc + Vector2(-4, -4), mc + Vector2(4, 4), mark_col, 1.6, true)
-				draw_line(mc + Vector2(4, -4), mc + Vector2(-4, 4), mark_col, 1.6, true)
-			_:
-				if String(o[0]) != "":
-					diamond(self, mc, 8.0, String(o[0]), mark_col, 1.0)
-				else:
-					# nowhere in particular (keep something alive, a timer): a square
-					draw_rect(Rect2(mc - Vector2(4, 4), Vector2(8, 8)), mark_col, false, 1.2)
-		var ly := y
-		for ln in lines:
-			UiKit.text(self, Vector2(x0 + 26, ly), String(ln), 15, col, 500 if st == MissionDirector.ACTIVE else 400)
-			ly += 20.0
-		if st == MissionDirector.DONE or st == MissionDirector.FAILED:
-			# struck through, faintly
-			var tw := minf(UiKit.text_width(String(lines[0]), 15, 500), W - 110.0)
-			draw_line(Vector2(x0 + 26, y - 4), Vector2(x0 + 26 + tw, y - 4), UiKit.fa(col, 0.6), 1.0)
-		var pt := String(o[6])
-		if pt == "" and bool(o[7]) and st == MissionDirector.ACTIVE and not adv:
-			UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w("OPTIONAL", 10), y), "OPTIONAL", 10, UiKit.FAINT)
-		if pt != "" and st == MissionDirector.ACTIVE:
-			var pu := pt.to_upper()
-			var contested := pt.ends_with("contested") or pt == "clear area"
-			UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(pu, 12), y), pu, 12, UiKit.WARN if contested else UiKit.ACCENT)
+		_objective_row(objs[i], lines, x0, y, adv)
 		y += 6.0 + lines.size() * 20.0
 	if left >= 0.0:
-		left = maxf(0.0, left)
-		var lc := UiKit.WARN if left > 60.0 else UiKit.BAD
-		UiKit.caps_at(self, Vector2(x0, y + 8), "Time left", 11, lc)
-		var tl := UiKit.clock(left)
-		UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(tl, 13), y + 8), tl, 13, lc)
+		_time_left(x0, y, maxf(0.0, left))
 		y += 24.0
 	if not word_lines.is_empty():
-		# a quiet word: ruled off from the suggestions as the title is, and set
-		# in line with their text, an accent bar beside it in the marks' column
-		var ry := y - 8.5
-		UiKit.rule(self, Vector2(x0, ry), Vector2(x0 + W, ry))
-		var wy := ry + 20.0
-		draw_rect(Rect2(x0 + 8, wy - 11.0, 2, word_lines.size() * 20.0 - 2.0), UiKit.ACCENT)
-		for ln: Variant in word_lines:
-			UiKit.text(self, Vector2(x0 + 26, wy), String(ln), 15, UiKit.DIM, 400)
-			wy += 20.0
+		_adviser_word(x0, y, word_lines)
+
+
+## A faint × to close the adviser for this battle; with the pointer over the
+## panel, "don't show again" beside it.
+func _adviser_close(x0: float, y0: float) -> void:
+	var mp := get_local_mouse_position()
+	var c := Vector2(x0 + W - 5.0, y0 + 8.0)
+	_close = Rect2(c - Vector2(11, 11), Vector2(22, 22))
+	var xc := UiKit.TEXT if _close.has_point(mp) else (UiKit.DIM if _over else UiKit.FAINT)
+	draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), xc, 1.4, true)
+	draw_line(c + Vector2(4, -4), c + Vector2(-4, 4), xc, 1.4, true)
+	_never = Rect2()
+	if _over:
+		var nt := "DON'T SHOW AGAIN"
+		var nw := UiKit.mono_w(nt, 10)
+		_never = Rect2(Vector2(x0 + W - 22.0 - nw - 4.0, y0), Vector2(nw + 8.0, 18.0))
+		UiKit.mono_at(self, Vector2(x0 + W - 22.0 - nw, y0 + 12), nt, 10, UiKit.TEXT if _never.has_point(mp) else UiKit.FAINT)
+
+
+## How many objectives are done (and lost), folded into one line.
+func _done_line(x0: float, y: float, folded: int, lost: int) -> void:
+	var ft := "%d DONE" % (folded - lost) + (" · %d LOST" % lost if lost > 0 else "")
+	draw_polyline(PackedVector2Array([Vector2(x0 + 4, y - 4), Vector2(x0 + 7, y), Vector2(x0 + 15, y - 9)]), UiKit.fa(UiKit.GOOD, 0.6), 1.4, true)
+	UiKit.mono_at(self, Vector2(x0 + 26, y), ft, 11, UiKit.FAINT)
+
+
+## One objective: its mark, its wrapped text, and what is happening there.
+func _objective_row(o: Array, lines: Array, x0: float, y: float, adv: bool) -> void:
+	var st := int(o[2])
+	var col := UiKit.TEXT
+	var mark_col := UiKit.ACCENT
+	match st:
+		MissionDirector.DONE:
+			col = UiKit.FAINT
+			mark_col = UiKit.GOOD
+		MissionDirector.FAILED:
+			col = UiKit.BAD
+			mark_col = UiKit.BAD
+	if bool(o[7]) and st == MissionDirector.ACTIVE and not adv:
+		col = UiKit.DIM
+	# the mark: its letter in a diamond, a tick when it's done, a cross when lost
+	var mc := Vector2(x0 + 9, y - 4)
+	match st:
+		MissionDirector.DONE:
+			draw_polyline(PackedVector2Array([mc + Vector2(-5, 0), mc + Vector2(-2, 4), mc + Vector2(6, -5)]), mark_col, 1.6, true)
+		MissionDirector.FAILED:
+			draw_line(mc + Vector2(-4, -4), mc + Vector2(4, 4), mark_col, 1.6, true)
+			draw_line(mc + Vector2(4, -4), mc + Vector2(-4, 4), mark_col, 1.6, true)
+		_:
+			if String(o[0]) != "":
+				diamond(self, mc, 8.0, String(o[0]), mark_col, 1.0)
+			else:
+				# nowhere in particular (keep something alive, a timer): a square
+				draw_rect(Rect2(mc - Vector2(4, 4), Vector2(8, 8)), mark_col, false, 1.2)
+	var ly := y
+	for ln in lines:
+		UiKit.text(self, Vector2(x0 + 26, ly), String(ln), 15, col, 500 if st == MissionDirector.ACTIVE else 400)
+		ly += 20.0
+	if st == MissionDirector.DONE or st == MissionDirector.FAILED:
+		# struck through, faintly
+		var tw := minf(UiKit.text_width(String(lines[0]), 15, 500), W - 110.0)
+		draw_line(Vector2(x0 + 26, y - 4), Vector2(x0 + 26 + tw, y - 4), UiKit.fa(col, 0.6), 1.0)
+	var pt := String(o[6])
+	if pt == "" and bool(o[7]) and st == MissionDirector.ACTIVE and not adv:
+		UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w("OPTIONAL", 10), y), "OPTIONAL", 10, UiKit.FAINT)
+	if pt != "" and st == MissionDirector.ACTIVE:
+		var pu := pt.to_upper()
+		var contested := pt.ends_with("contested") or pt == "clear area"
+		UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(pu, 12), y), pu, 12, UiKit.WARN if contested else UiKit.ACCENT)
+
+
+## The mission's time left, red in the last minute.
+func _time_left(x0: float, y: float, left: float) -> void:
+	var lc := UiKit.WARN if left > 60.0 else UiKit.BAD
+	UiKit.caps_at(self, Vector2(x0, y + 8), "Time left", 11, lc)
+	var tl := UiKit.clock(left)
+	UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(tl, 13), y + 8), tl, 13, lc)
+
+
+## The adviser's word: ruled off from the suggestions as the title is, and set
+## in line with their text, an accent bar beside it in the marks' column.
+func _adviser_word(x0: float, y: float, word_lines: Array) -> void:
+	var ry := y - 8.5
+	UiKit.rule(self, Vector2(x0, ry), Vector2(x0 + W, ry))
+	var wy := ry + 20.0
+	draw_rect(Rect2(x0 + 8, wy - 11.0, 2, word_lines.size() * 20.0 - 2.0), UiKit.ACCENT)
+	for ln: Variant in word_lines:
+		UiKit.text(self, Vector2(x0 + 26, wy), String(ln), 15, UiKit.DIM, 400)
+		wy += 20.0
 
 
 ## A finished objective that has had its moment: off the list.

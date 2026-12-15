@@ -58,6 +58,20 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = UiKit.theme()
 	add_child(root)
+	var vb := _build_sheet()
+	_build_head(vb)
+	_build_list(vb)
+	_build_pick(vb)
+	_build_weather(vb)
+	_build_side_buttons(vb)
+	_build_controls(vb)
+	_make_tip()
+	god.changed.connect(_sync)
+	_sync()
+
+
+## The sheet down the right. Returns the column everything goes in.
+func _build_sheet() -> VBoxContainer:
 	var sheet := PanelContainer.new()
 	sheet.add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 12.0))
 	sheet.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -74,7 +88,12 @@ func _ready() -> void:
 	vb.add_theme_constant_override("separation", 7)
 	vb.custom_minimum_size = Vector2(W, 0)
 	sheet.add_child(vb)
-	# the title: GOD MODE, and whether the battle is held (PAUSED) or goes on (LIVE)
+	return vb
+
+
+## The title: GOD MODE, and whether the battle is held (PAUSED) or goes on
+## (LIVE); then which side's units are listed, and of what kind.
+func _build_head(vb: VBoxContainer) -> void:
 	var head := HBoxContainer.new()
 	var tl := UiKit.caps("God mode", 15, UiKit.TEXT, 600, 2)
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -90,6 +109,11 @@ func _ready() -> void:
 	_cat = UiSeg.make(GodMode.CAT_NAMES, GodMode.CATS.find(god.cat), 10)
 	_cat.changed.connect(func(i: int) -> void: god.set_cat(GodMode.CATS[i]))
 	vb.add_child(_cat)
+
+
+## The scrolling list of units, with a hairline under it, so a row cut off by
+## its edge reads as more to scroll, not as one under the pick's name.
+func _build_list(vb: VBoxContainer) -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -98,14 +122,15 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 1)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
-	# a hairline under the list, so a row cut off by its edge reads as more to
-	# scroll, not as one under the pick's name
 	var under := Control.new()
 	under.custom_minimum_size = Vector2(0, 9)
 	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	under.draw.connect(func() -> void: UiKit.rule(under, Vector2(0, 4.5), Vector2(under.size.x, 4.5)))
 	vb.add_child(under)
-	# the pick: its name and heading, what it is, or why it can't go there
+
+
+## The pick: its name and heading, what it is, or why it can't go there.
+func _build_pick(vb: VBoxContainer) -> void:
 	var pick_row := HBoxContainer.new()
 	_pick = UiKit.caps("", 12, UiKit.ACCENT, 600)
 	_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -118,7 +143,10 @@ func _ready() -> void:
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc.custom_minimum_size = Vector2(W, 30)
 	vb.add_child(_desc)
-	# the battle's weather, everyone's (the host's: World.set_mood)
+
+
+## The battle's weather, everyone's (the host's: World.set_mood).
+func _build_weather(vb: VBoxContainer) -> void:
 	var wx_row := HBoxContainer.new()
 	wx_row.add_theme_constant_override("separation", 6)
 	var wl := UiKit.caps("Weather", 10, UiKit.FAINT, 600, 1)
@@ -135,7 +163,10 @@ func _ready() -> void:
 	vb.add_child(wx_row)
 	god.world.mood_changed.connect(_sync_weather)
 	_sync_weather()
-	# the side's own: everything researched, supply in its FOBs
+
+
+## The side's own: everything researched, supply in its FOBs.
+func _build_side_buttons(vb: VBoxContainer) -> void:
 	var side_row := HBoxContainer.new()
 	side_row.add_theme_constant_override("separation", 6)
 	var res := UiKit.button("Research all", "secondary", 0.0, 26.0)
@@ -149,6 +180,10 @@ func _ready() -> void:
 	sup.pressed.connect(func() -> void: god.supply_side())
 	side_row.add_child(sup)
 	vb.add_child(side_row)
+
+
+## Pause and close, and the keys.
+func _build_controls(vb: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	_pause = UiKit.button("Pause", "secondary", 0.0, 26.0)
@@ -162,9 +197,6 @@ func _ready() -> void:
 	vb.add_child(row)
 	vb.add_child(UiKit.mono_label("CLICK place   R-CLICK / %s remove\nDRAG walls, wire, trenches in a line\n%s / SHIFT+WHEEL turn   %s side   ESC drop" % [
 		Keys.label("god_remove").to_upper(), Keys.label("god_turn").to_upper(), Keys.label("god_side").to_upper()], 10, UiKit.FAINT))
-	_make_tip()
-	god.changed.connect(_sync)
-	_sync()
 
 
 ## The list for the side and kind chosen, under a heading for each group.

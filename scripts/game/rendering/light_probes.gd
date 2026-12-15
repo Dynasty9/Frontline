@@ -439,55 +439,59 @@ func _build() -> void:
 	_tile_full.resize(TILES * TILES)
 	_tile_dirty.resize(TILES * TILES)
 	_brick_dirty.resize(TILES * TILES)
-	_vp = SubViewport.new()
-	_vp.name = "ProbeAtlas"
-	_vp.size = ATLAS
-	_vp.disable_3d = true
-	_vp.transparent_bg = true
-	_vp.use_hdr_2d = false
-	_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
-	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_vp = _atlas_viewport()
 	add_child(_vp)
 	var sh := Shader.new()
 	sh.code = BAKE_SHADER.replace("__TILE__", "%d.0" % TerrainTexture.TILE).replace("__ROOF_SUN__", "%.2f" % ROOF_SUN)
-	_bake_mat = ShaderMaterial.new()
-	_bake_mat.shader = sh
-	_fill_mat = ShaderMaterial.new()
-	_fill_mat.shader = sh
-	for m: ShaderMaterial in [_bake_mat, _fill_mat]:
-		m.set_shader_parameter("voxels", _voxels)
-		m.set_shader_parameter("map_half", MapDims.HALF)
-		m.set_shader_parameter("vsz", _vsz)
-	_fill_mat.set_shader_parameter("mode", 0.0)
-	for m: ShaderMaterial in [_bake_mat, _fill_mat]:
-		m.set_shader_parameter("trench_floor", TrenchNet.FLOOR_Y)
-		if _trench_tex:
-			m.set_shader_parameter("trench_mask", _trench_tex)
-	_bake_mat.set_shader_parameter("mode", 1.0)
-	_fill = _Rects.new()
-	_fill.material = _fill_mat
-	_vp.add_child(_fill)
-	_bake = _Rects.new()
-	_bake.material = _bake_mat
-	_vp.add_child(_bake)
-	_local_mat = ShaderMaterial.new()
-	_local_mat.shader = sh
-	_local_mat.set_shader_parameter("voxels", _voxels)
-	_local_mat.set_shader_parameter("map_half", MapDims.HALF)
-	_local_mat.set_shader_parameter("vsz", _vsz)
-	_local_mat.set_shader_parameter("mode", 2.0)
-	_local_mat.set_shader_parameter("trench_floor", TrenchNet.FLOOR_Y)
-	if _trench_tex:
-		_local_mat.set_shader_parameter("trench_mask", _trench_tex)
-	_local = _Rects.new()
-	_local.material = _local_mat
-	_vp.add_child(_local)
+	_fill_mat = _pass_mat(sh, 0.0)
+	_bake_mat = _pass_mat(sh, 1.0)
+	_local_mat = _pass_mat(sh, 2.0)
+	_fill = _pass_rects(_fill_mat)
+	_bake = _pass_rects(_bake_mat)
+	_local = _pass_rects(_local_mat)
 	_local_dirty.resize(TILES * TILES)
 	_light_dirty.resize(TILES * TILES)
 	_tile_dug.resize(TILES * TILES)
 	_build_occ()
 	_set_light()
 	_publish()
+
+
+## The atlas the probes are baked into: drawn only when a pass asks, never
+## cleared, so tiles not redrawn keep what they hold.
+func _atlas_viewport() -> SubViewport:
+	var vp := SubViewport.new()
+	vp.name = "ProbeAtlas"
+	vp.size = ATLAS
+	vp.disable_3d = true
+	vp.transparent_bg = true
+	vp.use_hdr_2d = false
+	vp.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	return vp
+
+
+## One pass of the bake shader: `mode` 0 lays blank probes, 1 traces the sun
+## and sky, 2 adds the fires' and lamps' light.
+func _pass_mat(sh: Shader, mode: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("voxels", _voxels)
+	m.set_shader_parameter("map_half", MapDims.HALF)
+	m.set_shader_parameter("vsz", _vsz)
+	m.set_shader_parameter("mode", mode)
+	m.set_shader_parameter("trench_floor", TrenchNet.FLOOR_Y)
+	if _trench_tex:
+		m.set_shader_parameter("trench_mask", _trench_tex)
+	return m
+
+
+## The rects one pass draws into the atlas, in the order the passes run.
+func _pass_rects(mat: ShaderMaterial) -> _Rects:
+	var r := _Rects.new()
+	r.material = mat
+	_vp.add_child(r)
+	return r
 
 
 ## Starts over: every tile with something in it laid, every column written.

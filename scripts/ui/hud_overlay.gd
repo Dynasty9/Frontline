@@ -59,7 +59,6 @@ func _draw() -> void:
 	var cam := w.cam.cam
 	var vs := get_viewport().get_visible_rect().size
 	var lt := w.local_team
-	var cpos := cam.global_position
 	var zoom: float = w.cam.dist
 	_nuke_rings(w, cam)
 	_fire_mission_marks(w, cam)
@@ -86,15 +85,7 @@ func _draw() -> void:
 	elif not hud.map_layer("units"):
 		a_units = 0.0
 	_pt = Time.get_ticks_usec()
-	# the few structures that carry a name or a progress bar (HQs, FOBs, anything
-	# being built): picked out of the hundreds of walls and trees twice a second
-	_ts_t -= 1
-	if _ts_t <= 0:
-		_ts_t = 30
-		_team_structs.assign(w.owned_structures)
-		for st2 in w.sim_structures:
-			if st2.team < 0 and st2.label_h > 0.0:
-				_team_structs.append(st2)
+	_refresh_team_structs()
 	_clear_placed()
 	_build_groups(inp)
 	_mark("groups")
@@ -133,7 +124,30 @@ func _draw() -> void:
 	_mark("symbols")
 	_command_links(cam, a_units)
 	_mark("command links")
-	# health bars: selected, wounded or downed friendlies
+	_soldier_bars(cam, lt, zoom)
+	_vehicle_bars(cam, lt)
+	_structure_bars(cam, lt)
+	_pings(cam, vs)
+	_follow_caption(vs)
+
+
+## The few structures that carry a name or a progress bar (HQs, FOBs, anything
+## being built): picked out of the hundreds of walls and trees twice a second.
+func _refresh_team_structs() -> void:
+	var w := hud.world
+	_ts_t -= 1
+	if _ts_t <= 0:
+		_ts_t = 30
+		_team_structs.assign(w.owned_structures)
+		for st2 in w.sim_structures:
+			if st2.team < 0 and st2.label_h > 0.0:
+				_team_structs.append(st2)
+
+
+## Health bars: selected, wounded or downed friendlies.
+func _soldier_bars(cam: Camera3D, lt: int, zoom: float) -> void:
+	var w := hud.world
+	var cpos := cam.global_position
 	for s in w.soldiers:
 		if not s.visible or s.life == Soldier.Life.HIDDEN or s.life == Soldier.Life.DEAD:
 			continue
@@ -157,6 +171,11 @@ func _draw() -> void:
 		_bar(sp + Vector2(-11, 2), Vector2(22, 3), hf, Color(1.0, 0.25, 0.2).lerp(Color(0.4, 0.95, 0.4), hf))
 		if s.selected:
 			_bar(sp + Vector2(-11, 6), Vector2(22, 2), s.ammo_fraction(), Color(0.45, 0.7, 1.0))
+
+
+## Health bars of selected or damaged vehicles, and a thrown track.
+func _vehicle_bars(cam: Camera3D, lt: int) -> void:
+	var w := hud.world
 	for v in w.vehicles:
 		if not v.visible or not (v.selected or (v.team == lt and v.health_frac() < 0.99)):
 			continue
@@ -167,6 +186,11 @@ func _draw() -> void:
 		_bar(sp2 + Vector2(-24, 0), Vector2(48, 4), v.health_frac(), UiKit.GOOD)
 		if (v.flags & Vehicle.F_TRACK) != 0:
 			UiKit.caps_at(self, sp2 + Vector2(-24, -5), "Track hit", 11, UiKit.BAD)
+
+
+## Build, capture and damage bars over structures.
+func _structure_bars(cam: Camera3D, lt: int) -> void:
+	var cpos := cam.global_position
 	for st: Variant in _team_structs:
 		if st.gone or (st.team < 0 and st.skind != "town") or not st.visible:
 			continue
@@ -185,6 +209,11 @@ func _draw() -> void:
 			UiKit.caps_at(self, sp3 + Vector2(-40, -5), "Capturing", 11, UiKit.TEXT)
 		else:
 			_bar(sp3 + Vector2(-30, 0), Vector2(60, 3), st.hp / maxf(1.0, st.max_hp), UiKit.GOOD)
+
+
+## Map pings: a pulsing ring until each runs out.
+func _pings(cam: Camera3D, vs: Vector2) -> void:
+	var w := hud.world
 	var now := w.time
 	for i in range(w.pings.size() - 1, -1, -1):
 		var pg: Array = w.pings[i]
@@ -200,7 +229,11 @@ func _draw() -> void:
 		var rr := 8.0 + fmod(now * 1.5, 1.0) * 10.0
 		draw_arc(spp, rr, 0, TAU, 24, Color(col2.r, col2.g, col2.b, 1.0 - fmod(now * 1.5, 1.0) * 0.7), 2.0)
 		draw_circle(spp, 3.0, col2)
-	# follow caption (observer director)
+
+
+## Follow caption (observer director): who the camera is following and what he is doing.
+func _follow_caption(vs: Vector2) -> void:
+	var w := hud.world
 	var d := w.director
 	if d and d.active and d._subject and not d._subject.gone and d._subject is Soldier:
 		var sj: Soldier = d._subject
