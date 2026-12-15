@@ -731,6 +731,12 @@ var _view_staged := false
 
 func _view_breath(after := "") -> void:
 	if _view_staged and is_inside_tree():
+		match after:
+			"sky": build_stage.emit("Preparing terrain materials", 0.10)
+			"ground": build_stage.emit("Preparing light and vegetation", 0.11)
+			"sky and ground": build_stage.emit("Preparing units", 0.12)
+			"unit shade": build_stage.emit("Preparing controls", 0.13)
+			"hud": build_stage.emit("Requesting battlefield", 0.14)
 		if _debug_load and after != "":
 			print("LOAD view: %-24s %5d ms" % [after, (Time.get_ticks_usec() - _breath_us) / 1000])
 		await get_tree().process_frame
