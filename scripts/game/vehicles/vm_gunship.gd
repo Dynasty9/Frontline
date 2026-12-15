@@ -350,7 +350,7 @@ static func _ac130(k: VehicleModels, team: int) -> void:
 		[-0.5, 4.78, 1.15, 0.6, 0.3, 2.5, 2.0], [1.9, 4.75, 1.05, 0.5, 0.3, 2.4, 2.0], [3.4, 4.65, 0.55, 0.22, 0.2, 2.2, 2.0], [4.4, 4.6, 0.0, 0.0, 0.0]], AIR, c, 20)
 	# the engines: long T56 nacelles slung under the wing, four-blade props
 	var engines := [[5.0, 0.4], [10.0, 1.7]]
-	for e in engines:
+	for e: Variant in engines:
 		var nx: float = e[0]
 		var w := VmPlane.surf_at(ws, nx)
 		var le: Vector3 = w[0]
@@ -425,7 +425,7 @@ static func _ac130_cockpit(k: VehicleModels, m: Node3D, st: Array, c: Color) -> 
 		var left := s < 0.0
 		var sfx := "L" if left else ""
 		# two side windows each side, the eyebrow windows over them
-		for zz in [[-12.36, -11.84], [-11.74, -11.2]]:
+		for zz: Variant in [[-12.36, -11.84], [-11.74, -11.2]]:
 			var z0: float = zz[0]
 			var z1: float = zz[1]
 			var sa := VmPlane.st_at(st, (z0 + z1) * 0.5)
@@ -589,7 +589,7 @@ static func _ac130_guns(k: VehicleModels, m: Node3D, st: Array, c: Color) -> voi
 	# the AN/AAQ-117 infrared turret under the nose, the ALLTV turret in the
 	# front of the left sponson: balls on their necks, the windows turned out
 	# to port and down at the target the guns train on
-	for tp in [[Vector3(-0.95, 0.66, -9.15), 0.36], [Vector3(-2.18, 0.86, -5.25), 0.3]]:
+	for tp: Variant in [[Vector3(-0.95, 0.66, -9.15), 0.36], [Vector3(-2.18, 0.86, -5.25), 0.3]]:
 		var tc: Vector3 = tp[0]
 		var tr_v: float = tp[1]
 		VehicleEquipment.sensor(k, m, tc, Vector3.ONE * tr_v * 2.0, "paint", Color(0.42, 0.43, 0.44), "ball", Vector3(tr_v * 0.85, tr_v * 0.8, tr_v * 0.55 + 0.08), 2, Vector3(-0.57, PI / 2, 0))
@@ -937,7 +937,7 @@ static func _under(k: VehicleModels, p: Node3D, key: String, secs: Array, x0: fl
 			for i in 4:
 				for j in fs.size() - 1:
 					var q := []
-					for e in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
+					for e: Variant in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
 						var x := lerpf(x0, x1, float(e[0]) / 4.0)
 						var f: float = fs[e[1]]
 						var w := VmPlane.surf_at(secs, x)

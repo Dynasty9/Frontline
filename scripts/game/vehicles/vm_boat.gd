@@ -83,7 +83,7 @@ static func _station(p: Dictionary, u: float) -> Array:
 	else:
 		# extra points on the topsides at "marks" (depths below the sheer), so a
 		# painted stripe there lies on flat faces of the hull, not across them
-		for d in p.get("marks", []):
+		for d: Variant in p.get("marks", []):
 			var y := clampf(ys - float(d), cy, ys)
 			side.append_array([lerpf(bc, bs, (y - cy) / maxf(ys - cy, 1e-5)), y])
 		side.append_array([bs, ys])
@@ -119,7 +119,7 @@ static func _u(p: Dictionary, z: float) -> float:
 ## The stations between u0 and u1 (both ends included).
 static func _hull(p: Dictionary, u0 := 0.0, u1 := 1.0) -> Array:
 	var out := [_station(p, u0)]
-	for u in US:
+	for u: Variant in US:
 		if u > u0 + 0.004 and u < u1 - 0.004:
 			out.append(_station(p, u))
 	out.append(_station(p, u1))
@@ -162,7 +162,7 @@ static func _band(st: Array, y0: float, y1: float, crown := 0.0, inset := 0.0) -
 	for i in n:
 		ys.append(clampf(side[i * 2 + 1], a, b))
 	var r := PackedVector3Array()
-	for y in ys:
+	for y: Variant in ys:
 		r.append(Vector3(maxf(_hw(side, y) - inset, 0.0), y, z))
 	r.append(Vector3(0, b + crown, z))
 	for i in range(n - 1, -1, -1):
@@ -185,7 +185,7 @@ static func _skin(st: Array, y0: float, y1: float, out: float, inn: float, s: fl
 
 static func _band_mesh(sts: Array, y0: float, y1: float, crown := 0.0, inset := 0.0) -> ArrayMesh:
 	var rings := []
-	for st in sts:
+	for st: Variant in sts:
 		rings.append(_band(st, y0, y1, crown, inset))
 	return _faired(rings)
 
@@ -213,7 +213,7 @@ static func _slab(p: Dictionary, key: String, za: float, zb: float, y0: float, y
 ## A non-skid deck overlay `t` thick, `inset` in from the sheer.
 static func _deck_mesh(key: String, sts: Array, inset: float, t: float) -> ArrayMesh:
 	var rings := []
-	for st in sts:
+	for st: Variant in sts:
 		var ys := _top(st)
 		var x := maxf(_beam(st) - inset, 0.02)
 		rings.append(VmCore.ring_z([x, ys - 0.03, x, ys + t, -x, ys + t, -x, ys - 0.03], st[0]))
@@ -224,7 +224,7 @@ static func _deck_mesh(key: String, sts: Array, inset: float, t: float) -> Array
 ## rectangle across each point, the points in order along z.
 static func _strip(key: String, pts: Array, hw: float, hh: float) -> ArrayMesh:
 	var rings := []
-	for q in pts:
+	for q: Variant in pts:
 		var c: Vector3 = q
 		rings.append(PackedVector3Array([Vector3(c.x - hw, c.y - hh, c.z), Vector3(c.x + hw, c.y - hh, c.z), Vector3(c.x + hw, c.y + hh, c.z), Vector3(c.x - hw, c.y + hh, c.z)]))
 	return VehicleModels.solid(rings, key)
@@ -251,7 +251,7 @@ static func _rnd(w: float, l: float, zc: float, rf: float, rb: float, k := 3) ->
 	var x := w * 0.5
 	var f := zc - l * 0.5
 	var b := zc + l * 0.5
-	for c in [[x - rf, f + rf, rf, -PI / 2], [x - rb, b - rb, rb, 0.0], [-x + rb, b - rb, rb, PI / 2], [-x + rf, f + rf, rf, PI]]:
+	for c: Variant in [[x - rf, f + rf, rf, -PI / 2], [x - rb, b - rb, rb, 0.0], [-x + rb, b - rb, rb, PI / 2], [-x + rf, f + rf, rf, PI]]:
 		for i in k:
 			var a: float = float(c[3]) + (PI / 2) * i / (k - 1)
 			out.append_array([float(c[0]) + cos(a) * float(c[2]), float(c[1]) + sin(a) * float(c[2])])
@@ -382,7 +382,7 @@ static func _offset(pts: Array, out: float, up: float, cz: float) -> Array:
 ## the inboard side. `ax` is the tube's centreline (one side, aft to bow).
 static func _tube_kit(k: VehicleModels, parent: Node3D, ax: Array, r: float, cz: float, mat: String, col: Color, s: float) -> void:
 	var side := []
-	for q in ax:
+	for q: Variant in ax:
 		var v: Vector3 = q
 		side.append(Vector3(v.x * s, v.y, v.z))
 	# (the strake is solid black rubber, darker than the coated cloth it's
@@ -475,7 +475,7 @@ static func _prop(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, n: i
 ## anti-ventilation plate; `s` scales it (0.75 a 55 hp tiller motor, 1 a
 ## 150 hp, 1.15 a 250 hp). It's trimmed up just far enough that the skeg and
 ## propeller clear the ground. Returns the tilting motor (-z toward the boat).
-static func _outboard(k: VehicleModels, parent: Node3D, pos: Vector3, s: float, leg: float, cowl: String, ccol, low: String, lcol, key: String) -> Node3D:
+static func _outboard(k: VehicleModels, parent: Node3D, pos: Vector3, s: float, leg: float, cowl: String, ccol: Variant, low: String, lcol: Variant, key: String) -> Node3D:
 	# the clamp bracket on the transom and its tilt tube
 	k._box(parent, Vector3(0.26 * s, 0.3 * s, 0.07), pos + Vector3(0, -0.13 * s, -0.02), "gunmetal_w")
 	k._cyl(parent, 0.028 * s, 0.028 * s, 0.32 * s, pos + Vector3(0, 0, 0.02), Vector3(0, 0, PI / 2), "gunmetal_w", null, 8, false)
@@ -568,7 +568,7 @@ static func _zodiac(k: VehicleModels, team: int) -> void:
 	k._cyl(m, 0.035, 0.035, 0.03, Vector3(0.0, 0.42 + r, -2.1), Vector3.ZERO, "plain", Color(0.3, 0.3, 0.29), 8, false)
 	# the hull: a shallow V of fabric under a flat floor, rising into the bow
 	var rings := []
-	for z in [zt, 1.0, 0.0, -0.55, -0.95, -1.3, -1.6, -1.82, -1.98]:
+	for z: Variant in [zt, 1.0, 0.0, -0.55, -0.95, -1.3, -1.6, -1.82, -1.98]:
 		var f := clampf((-0.55 - z) / 1.55, 0.0, 1.0)
 		var hw := 0.7 * sqrt(1.0 - f * f) - 0.08
 		var ky := 0.2 * f * f
@@ -579,7 +579,7 @@ static func _zodiac(k: VehicleModels, team: int) -> void:
 	# and boots, a shade lighter than the black of the tubes (in the tubes'
 	# grey they read as more fabric; at 0.4 the diamond plate shone pale
 	# inside the dark boat from above; a wreck's as before)
-	for zz in [[1.88, 0.94], [0.9, -0.06], [-0.1, -1.0]]:
+	for zz: Variant in [[1.88, 0.94], [0.9, -0.06], [-0.1, -1.0]]:
 		k._box(m, Vector3(0.84, 0.02, zz[0] - zz[1]), Vector3(0, 0.218, (zz[0] + zz[1]) * 0.5), "plain_dark" if k.wreck else "tread", Color(0.2, 0.2, 0.2) if k.wreck else Color(0.26, 0.27, 0.26))
 	# the transom with its knees and the motor pad
 	k._box(m, Vector3(1.02, 0.5, 0.07), Vector3(0, 0.38, zt + 0.02), "paint", Color(0.12, 0.12, 0.12), Vector3(0.1, 0, 0))
@@ -723,7 +723,7 @@ static func _motorboat(k: VehicleModels, rng_seed: int, team := -1) -> void:
 		# topsides round the cockpit, in two runs so they keep the chine
 		var lo := []
 		var hi := []
-		for st in aft:
+		for st: Variant in aft:
 			var side: Array = st[1]
 			var cy := maxf(float(side[3]), sole)
 			lo.append(_skin(st, sole, cy, 0.0, t, s))
@@ -736,7 +736,7 @@ static func _motorboat(k: VehicleModels, rng_seed: int, team := -1) -> void:
 		var chine := []
 		var sp1 := []
 		var sp2 := []
-		for st in all:
+		for st: Variant in all:
 			var side: Array = st[1]
 			var ys := _top(st)
 			var z: float = st[0]
@@ -806,7 +806,7 @@ static func _motorboat(k: VehicleModels, rng_seed: int, team := -1) -> void:
 		_bimini(k, m, p, rng_seed, stripe)
 	# the bow rail on its stanchions
 	var rp := []
-	for u in [uf + 0.03, 0.8, 0.86, 0.91, 0.95, 0.98]:
+	for u: Variant in [uf + 0.03, 0.8, 0.86, 0.91, 0.95, 0.98]:
 		var st := _station(p, u)
 		rp.append(Vector3(maxf(_beam(st) - 0.08, 0.0), _top(st) + 0.38, st[0]))
 	var tip := _station(p, 0.995)
@@ -828,7 +828,7 @@ static func _motorboat(k: VehicleModels, rng_seed: int, team := -1) -> void:
 	var lz := float(bst[0]) + 0.3
 	VehicleMarine.line_coil(k, m, Vector3(0.04, _top(bst) + 0.07, bst[0]), Vector3(0.26, _top(_station(p, _u(p, lz))) + 0.025, lz), 0.12, 0.008, Color(0.82, 0.8, 0.74))
 	for s: float in [-1.0, 1.0]:
-		for z in [zt - 0.3, 0.2]:
+		for z: Variant in [zt - 0.3, 0.2]:
 			var st := _station(p, _u(p, z))
 			_cleat(k, m, Vector3(s * (_beam(st) - 0.035), _top(st), z), 0.0, 0.8)
 	var nst := _station(p, 0.965)
@@ -842,12 +842,12 @@ static func _motorboat(k: VehicleModels, rng_seed: int, team := -1) -> void:
 	VehicleMarine.ensign(k, m, Vector3(lx, _top(lst) + 0.97, zt - 0.18), team, 0.45, 0.28)
 	# a non-skid sole between the topsides
 	var sr := []
-	for st in aft:
+	for st: Variant in aft:
 		var x := maxf(_hw(st[1], sole) - t - 0.012, 0.02)
 		sr.append(VmCore.ring_z([x, sole - 0.01, x, sole + 0.01, -x, sole + 0.01, -x, sole - 0.01], st[0]))
 	k._add(m, VehicleModels.solid(sr, "boat_mb_sole"), "nonslip", Color(0.7, 0.7, 0.68), Vector3.ZERO)
 	# two fenders stowed on the sole, a VHF whip on the console
-	for f in [[-0.62, 1.45, 0.25], [-0.46, 1.5, 0.0]]:
+	for f: Variant in [[-0.62, 1.45, 0.25], [-0.46, 1.5, 0.0]]:
 		var fz: float = f[1]
 		VehicleMarine.fender(k, m, Vector3(f[0], sole + 0.085, fz), 0.075, 0.46, Vector3(PI / 2, f[2], 0), white, stripe)
 	k._cyl(m, 0.025, 0.03, 0.08, Vector3(-0.39, 1.0, -0.05), Vector3.ZERO, "gunmetal_w", null, 8, false)
@@ -899,7 +899,7 @@ static func _rhib(k: VehicleModels, team: int) -> void:
 	for s: float in [-1.0, 1.0]:
 		var sp1 := []
 		var sp2 := []
-		for st in _hull(p, 0.0, 0.85):
+		for st: Variant in _hull(p, 0.0, 0.85):
 			var side: Array = st[1]
 			var kp := Vector2(side[0], side[1])
 			var cp := Vector2(side[2], side[3])
@@ -994,7 +994,7 @@ static func _rhib(k: VehicleModels, team: int) -> void:
 	var seat_z := cz + 1.3
 	k.helm_seat = Vector3(0.31, _top(_station(p, _u(p, seat_z))) + 0.69, seat_z - 0.26)
 	# two rows of jockey seats, each with a grab bar
-	for zr in [cz + 1.3, cz + 2.15]:
+	for zr: Variant in [cz + 1.3, cz + 2.15]:
 		var sy := _top(_station(p, _u(p, zr)))
 		for s: float in [-1.0, 1.0]:
 			var x: float = s * 0.38
@@ -1045,7 +1045,7 @@ static func _sdv(k: VehicleModels, team: int) -> void:
 		[-2.78, 0.67, 0.56, 3.0], [-2.48, 0.73, 0.6, 3.2], [-2.15, 0.75, 0.62, 3.3], [1.3, 0.75, 0.62, 3.3],
 		[1.75, 0.71, 0.59, 3.1], [2.15, 0.61, 0.51, 2.8], [2.5, 0.46, 0.4, 2.5], [2.8, 0.31, 0.28, 2.3], [3.02, 0.18, 0.17, 2.0]]
 	var rings := []
-	for q in secs:
+	for q: Variant in secs:
 		rings.append(_sring(q[1], q[2], yc, q[0], q[3], 24))
 	k._add(m, _faired(rings), bm, bc, Vector3.ZERO)
 	# the raised hatch deck over the crew compartment, and its four hatches
@@ -1057,10 +1057,10 @@ static func _sdv(k: VehicleModels, team: int) -> void:
 	var ct := _rr(0.84, 0.84, -1.24, 0.16, 0.06)
 	k._add(m, VehicleModels.solid([_ry(cb, 1.43), _ry(ct, 1.62)], "boat_sdv_canopy", false, 0.03), bm, bc.lightened(0.08), Vector3.ZERO)
 	var cin := Vector3(0, 1.45, -1.3)
-	for tt in [[0.08, 0.44], [0.56, 0.92]]:
+	for tt: Variant in [[0.08, 0.44], [0.56, 0.92]]:
 		_panel(k, m, _pt(cb, 0, 1.43).lerp(_pt(cb, 1, 1.43), tt[0]), _pt(cb, 0, 1.43).lerp(_pt(cb, 1, 1.43), tt[1]),
 			_pt(ct, 0, 1.62).lerp(_pt(ct, 1, 1.62), tt[1]), _pt(ct, 0, 1.62).lerp(_pt(ct, 1, 1.62), tt[0]), cin, 0.03, 0.012, "glass", null, 0.0)
-	for f in [[2, 3], [7, 6]]:
+	for f: Variant in [[2, 3], [7, 6]]:
 		_panel(k, m, _pt(cb, f[0], 1.43).lerp(_pt(cb, f[1], 1.43), 0.08), _pt(cb, f[0], 1.43).lerp(_pt(cb, f[1], 1.43), 0.45),
 			_pt(ct, f[0], 1.62).lerp(_pt(ct, f[1], 1.62), 0.45), _pt(ct, f[0], 1.62).lerp(_pt(ct, f[1], 1.62), 0.08), cin, 0.03, 0.012, "glass", null, 0.0)
 	_rod(k, m, Vector3(0, 1.625, -1.64), Vector3(0, 1.625, -0.84), 0.016, "gunmetal_w")
@@ -1131,7 +1131,7 @@ static func _surc(k: VehicleModels, team: int, csat: bool) -> void:
 	var m := k.root
 	var p := SURC
 	var hm := "camo_tank_rebel" if csat else "plain"
-	var hc = (null as Variant) if csat else Color(0.4, 0.42, 0.43)
+	var hc: Variant = (null as Variant) if csat else Color(0.4, 0.42, 0.43)
 	var dc := Color(0.33, 0.3, 0.23) if csat else Color(0.27, 0.28, 0.29)
 	var zt: float = p["z0"]
 	var all := _hull(p)
@@ -1141,7 +1141,7 @@ static func _surc(k: VehicleModels, team: int, csat: bool) -> void:
 		var kn := []
 		var sp1 := []
 		var sp2 := []
-		for st in all:
+		for st: Variant in all:
 			var side: Array = st[1]
 			var z: float = st[0]
 			if float(side[4]) > 0.05:
@@ -1165,7 +1165,7 @@ static func _surc(k: VehicleModels, team: int, csat: bool) -> void:
 	for s: float in [-1.0, 1.0]:
 		var wr := []
 		var cap := []
-		for st in aft:
+		for st: Variant in aft:
 			var ys := _top(st)
 			var x := _beam(st)
 			wr.append(VmCore.ring_z([s * x, ys - 0.03, s * (x - 0.09), ys + 0.6, s * (x - 0.16), ys + 0.6, s * (x - 0.07), ys - 0.03], st[0]))
@@ -1198,10 +1198,10 @@ static func _surc(k: VehicleModels, team: int, csat: bool) -> void:
 		k._add(m, VehicleModels.solid([_ry(rm, y2), _ry(rm, y2 + 0.012)], "boat_surc_roofmat"), "nonslip", dc, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 	k._add(m, VehicleModels.solid([_ry(_scale_xz(sill, 1.012, -0.4), y1 - 0.035), _ry(_scale_xz(sill, 1.012, -0.4), y1 + 0.01)], "boat_surc_sill"), "gunmetal_w", null, Vector3.ZERO)
 	var inside := Vector3(0, 1.9, -0.5)
-	for f in [[2, 3], [3, 4], [4, 5]]:
+	for f: Variant in [[2, 3], [3, 4], [4, 5]]:
 		_panel(k, m, _pt(sill, f[0], y1), _pt(sill, f[1], y1), _pt(roof, f[1], y2), _pt(roof, f[0], y2), inside, 0.13, 0.03, "glass", null, 0.0)
-	for f in [[1, 2], [5, 0]]:
-		for tt in [[0.06, 0.46], [0.52, 0.94]]:
+	for f: Variant in [[1, 2], [5, 0]]:
+		for tt: Variant in [[0.06, 0.46], [0.52, 0.94]]:
 			var a0 := _pt(sill, f[0], y1).lerp(_pt(sill, f[1], y1), tt[0])
 			var a1 := _pt(sill, f[0], y1).lerp(_pt(sill, f[1], y1), tt[1])
 			var b1 := _pt(roof, f[0], y2).lerp(_pt(roof, f[1], y2), tt[1])
@@ -1383,14 +1383,14 @@ static func _scooter(k: VehicleModels, rng_seed: int) -> void:
 	for s: float in [-1.0, 1.0]:
 		var rail := []
 		var band := []
-		for st in all:
+		for st: Variant in all:
 			rail.append(Vector3(s * (_beam(st) + 0.01), _top(st) - 0.015, st[0]))
 			band.append(_skin(st, _top(st) - 0.12, _top(st) - 0.075, 0.004, 0.02, s))
 		k._add(m, _strip("boat_pwc_rail%d" % int(s), rail, 0.018, 0.022), "plain_dark", dark, Vector3.ZERO)
 		k._add(m, _faired(band), hm, liv, Vector3.ZERO)
 		# low gunwale lips round the footwells
 		var lip := []
-		for st in _hull(p, _u(p, 1.2), _u(p, -0.45)):
+		for st: Variant in _hull(p, _u(p, 1.2), _u(p, -0.45)):
 			var ys := _top(st)
 			var x := _beam(st)
 			lip.append(VmCore.ring_z([s * (x + 0.002), ys - 0.01, s * (x - 0.01), ys + 0.05, s * (x - 0.05), ys + 0.05, s * (x - 0.05), ys - 0.01], st[0]))
@@ -1401,7 +1401,7 @@ static func _scooter(k: VehicleModels, rng_seed: int) -> void:
 		k._box(m, Vector3(0.035, 0.045, 0.4), Vector3(s * (float(side[2]) + 0.018), float(side[3]) + 0.03, float(sst[0])), "plain_dark", dark)
 	# the hood: a rounded dome rising from the bow to the handlebar pod
 	var hood := []
-	for zq in [[-0.42, 0.9], [-0.55, 0.92], [-0.75, 0.905], [-0.98, 0.85], [-1.2, 0.775], [-1.38, 0.705], [-1.52, 0.645], [-1.62, 0.6], [-1.67, 0.572], [-1.695, 0.555]]:
+	for zq: Variant in [[-0.42, 0.9], [-0.55, 0.92], [-0.75, 0.905], [-0.98, 0.85], [-1.2, 0.775], [-1.38, 0.705], [-1.52, 0.645], [-1.62, 0.6], [-1.67, 0.572], [-1.695, 0.555]]:
 		var st := _station(p, _u(p, zq[0]))
 		var by := _top(st) - 0.01
 		var hw := _beam(st) + 0.012 - 0.05 * clampf((float(zq[0]) + 1.6) / 0.6, 0.0, 1.0)
@@ -1411,12 +1411,12 @@ static func _scooter(k: VehicleModels, rng_seed: int) -> void:
 	k._add(m, _moulded(hood, "boat_pwc_hood", 40.0), hm, liv, Vector3.ZERO)
 	# the pedestal and the stepped three-place saddle on it
 	var ped := []
-	for q in [[-0.5, 0.26, 0.66], [-0.2, 0.27, 0.68], [0.6, 0.27, 0.68], [0.98, 0.24, 0.64], [1.1, 0.18, 0.56]]:
+	for q: Variant in [[-0.5, 0.26, 0.66], [-0.2, 0.27, 0.68], [0.6, 0.27, 0.68], [0.98, 0.24, 0.64], [1.1, 0.18, 0.56]]:
 		var w: float = q[1]
 		ped.append(VmCore.ring_z([w, 0.36, w + 0.01, 0.5, w - 0.04, q[2], -w + 0.04, q[2], -w - 0.01, 0.5, -w, 0.36], q[0]))
 	k._add(m, _moulded(ped, "boat_pwc_ped", 40.0), hm, liv, Vector3.ZERO)
 	var seat1 := []
-	for q in [[-0.47, 0.15, 0.74], [-0.39, 0.215, 0.785], [0.12, 0.225, 0.795], [0.24, 0.2, 0.775]]:
+	for q: Variant in [[-0.47, 0.15, 0.74], [-0.39, 0.215, 0.785], [0.12, 0.225, 0.795], [0.24, 0.2, 0.775]]:
 		seat1.append(_cushion(q[1], 0.63, q[2], q[0]))
 	# (the saddles are padded vinyl: shaded round across their crowns and
 	# ends, the coated cloth's soft sheen, not the hull's hard plastic; a
@@ -1424,7 +1424,7 @@ static func _scooter(k: VehicleModels, rng_seed: int) -> void:
 	var saddle := "plain_dark" if k.wreck else "coated"
 	k._add(m, _moulded(seat1, "boat_pwc_seat1", 50.0), saddle, dark, Vector3.ZERO)
 	var seat2 := []
-	for q in [[0.16, 0.2, 0.815], [0.28, 0.23, 0.85], [0.86, 0.23, 0.85], [0.99, 0.17, 0.805]]:
+	for q: Variant in [[0.16, 0.2, 0.815], [0.28, 0.23, 0.85], [0.86, 0.23, 0.85], [0.99, 0.17, 0.805]]:
 		seat2.append(_cushion(q[1], 0.63, q[2], q[0]))
 	k._add(m, _moulded(seat2, "boat_pwc_seat2", 50.0), saddle, dark, Vector3.ZERO)
 	for s: float in [-1.0, 1.0]:

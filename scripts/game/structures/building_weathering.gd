@@ -90,11 +90,11 @@ static func stain(k: BuildingKit, rect: Rect2, surface: String, tone: Callable, 
 			at.append(Vector3(p.x, p.y, z))
 			# (as the renderer will keep it, once a corner: the bake takes it as
 			# it is rather than working out each corner of each cell again)
-			shade.append(Mats.stored_color(Color(c.r / Mats.VC_K, c.g / Mats.VC_K, c.b / Mats.VC_K)))
+			shade.append(MeshArrays.stored_color(Color(c.r / Mats.VC_K, c.g / Mats.VC_K, c.b / Mats.VC_K)))
 	var v3 := PackedVector3Array()
 	var n3 := PackedVector3Array()
 	var c3 := PackedColorArray()
-	var facing := Mats.stored_normal(Vector3.BACK)
+	var facing := MeshArrays.stored_normal(Vector3.BACK)
 	for j in rows:
 		for i in cols:
 			var a0 := j * (cols + 1) + i
@@ -109,9 +109,7 @@ static func stain(k: BuildingKit, rect: Rect2, surface: String, tone: Callable, 
 	arrays[Mesh.ARRAY_VERTEX] = v3
 	arrays[Mesh.ARRAY_NORMAL] = n3
 	arrays[Mesh.ARRAY_COLOR] = c3
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays, true)
+	var mesh := MeshArrays.kept_mesh(arrays, true)
 	k.part_with(mesh, Mats.vc_variant(Mats.get_mat(surface)), Transform3D.IDENTITY, Color(1, 1, 1), false)
 
 
@@ -313,14 +311,14 @@ static func straw(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGe
 ## and studs burned to charcoal, on ash, a few tiles from its roof among them.
 ## Without it, brick and stone and concrete. Its mound is lumpy, pieces lying
 ## down its slopes and out round its foot as well as on top.
-static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator, made := "", brick := Color(0.5, 0.29, 0.22), face: Variant = null) -> void:
+static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberGenerator, made := "", brick := Color(0.5, 0.29, 0.22), face: Variant = null) -> void:
 	var bricky := made in ["brick", "render"]
 	var stony := made == "stone"
 	var burned := made == "boards"
-	var nx := maxi(10, int(L / 0.16))
-	var nz := maxi(7, int(D / 0.15))
+	var nx := maxi(10, int(length / 0.16))
+	var nz := maxi(7, int(depth / 0.15))
 	var ph := rng.randf() * TAU
-	var cx := L * 0.15
+	var cx := length * 0.15
 	var lumps := PackedFloat32Array()
 	for i in (nx + 1) * (nz + 1):
 		lumps.append(rng.randf_range(-0.12, 0.12))
@@ -328,14 +326,14 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator,
 	# their own on its flanks)
 	var humps: Array[Vector4] = []
 	for i in rng.randi_range(4, 7):
-		humps.append(Vector4(rng.randf_range(-L * 0.42, L * 0.42), rng.randf_range(-D * 0.34, D * 0.34), rng.randf_range(0.16, 0.38), rng.randf_range(0.22, 0.5)))
+		humps.append(Vector4(rng.randf_range(-length * 0.42, length * 0.42), rng.randf_range(-depth * 0.34, depth * 0.34), rng.randf_range(0.16, 0.38), rng.randf_range(0.22, 0.5)))
 	var at := func(i: int, j: int) -> Vector3:
-		var x := -L * 0.5 + L * i / nx
-		var z := -D * 0.5 + D * j / nz
-		var ex := absf(x) / (L * 0.5)
-		var ez := absf(z) / (D * 0.5)
+		var x := -length * 0.5 + length * i / nx
+		var z := -depth * 0.5 + depth * j / nz
+		var ex := absf(x) / (length * 0.5)
+		var ez := absf(z) / (depth * 0.5)
 		var body := 0.62 * (1.0 - pow(ex, 3.0)) * (1.0 - pow(ez, 2.5))
-		var crown := 0.85 * exp(-(pow((x - cx) / (L * 0.32), 2.0) + pow((z - 0.1) / 0.6, 2.0))) * (1.0 - pow(ez, 2.5))
+		var crown := 0.85 * exp(-(pow((x - cx) / (length * 0.32), 2.0) + pow((z - 0.1) / 0.6, 2.0))) * (1.0 - pow(ez, 2.5))
 		for hp: Vector4 in humps:
 			body = maxf(body, hp.w * exp(-(pow(x - hp.x, 2.0) + pow(z - hp.y, 2.0)) / (hp.z * hp.z)) * (1.0 - pow(ez, 2.5)) * (1.0 - pow(ex, 3.0)))
 		var rough := 0.0 if i == 0 or j == 0 or i == nx or j == nz else lumps[j * (nx + 1) + i] + 0.04 * sin(x * 6.0 + ph)
@@ -371,15 +369,15 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator,
 					n.append_array([nrm[tri[0]], nrm[tri[1]], nrm[tri[2]]])
 	k.part(BuildingKit._commit(v, n), "concrete", Transform3D.IDENTITY, Color(0.24, 0.23, 0.22) if burned else (brick.lerp(MORTAR, 0.35) if bricky or stony else Color(0.5, 0.46, 0.41)))
 	var top := func(x: float, z: float) -> float:
-		var p: Vector3 = at.call(clampi(roundi((x / L + 0.5) * nx), 0, nx), clampi(roundi((z / D + 0.5) * nz), 0, nz))
+		var p: Vector3 = at.call(clampi(roundi((x / length + 0.5) * nx), 0, nx), clampi(roundi((z / depth + 0.5) * nz), 0, nz))
 		return p.y
 	# lumps of brick (some still mortared together) and of concrete and stone
 	# (a brick wall's in bricks: half as many again, as they're smaller than
 	# lumps, for as much brick on the heap)
 	var lumps_n := rng.randi_range(22, 32)
 	for i in lumps_n + (lumps_n >> 1) if bricky else lumps_n:
-		var x := rng.randf_range(-L * 0.5, L * 0.5)
-		var z := rng.randf_range(-D * 0.47, D * 0.47)
+		var x := rng.randf_range(-length * 0.5, length * 0.5)
+		var z := rng.randf_range(-depth * 0.47, depth * 0.47)
 		var s := rng.randf_range(0.8, 2.0)
 		var roll := rng.randf()
 		if burned:
@@ -419,8 +417,8 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator,
 			col.darkened(rng.randf_range(0.0, 0.3)).lerp(Color(0.5, 0.48, 0.44), 0.25), Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)), false)
 	# slabs of plaster, still painted on one side (a burned barn has none)
 	for i in rng.randi_range(3, 6) if not burned else 0:
-		var x := rng.randf_range(-L * 0.4, L * 0.4)
-		var z := rng.randf_range(-D * 0.35, D * 0.35)
+		var x := rng.randf_range(-length * 0.4, length * 0.4)
+		var z := rng.randf_range(-depth * 0.35, depth * 0.35)
 		# (outside, the render, painted on its face, where the wall had it)
 		var slab: Color = face if face is Color and rng.randf() < 0.5 else Color(0.74, 0.69, 0.6)
 		k.plate(Vector3(rng.randf_range(0.35, 0.8), 0.035, rng.randf_range(0.25, 0.55)), Vector3(x, float(top.call(x, z)) + 0.03, z), "plaster",
@@ -429,22 +427,22 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator,
 	# (lying on the heap, one end buried in it and the other resting on it
 	# or on the ground at its foot: nothing holds a joist up in the air)
 	for i in rng.randi_range(1, 2):
-		var x := rng.randf_range(-L * 0.3, L * 0.3)
-		var z := rng.randf_range(-D * 0.2, D * 0.2)
+		var x := rng.randf_range(-length * 0.3, length * 0.3)
+		var z := rng.randf_range(-depth * 0.2, depth * 0.2)
 		var base := Vector3(x, float(top.call(x, z)) - 0.05, z)
 		var yaw := rng.randf() * TAU
 		var rise := rng.randf_range(0.25, 0.6)
 		var ln := rng.randf_range(1.1, 1.9)
 		var tip := base + Vector3(cos(yaw), 0.0, sin(yaw)) * ln * cos(rise)
-		tip.x = clampf(tip.x, -L * 0.5 - 0.2, L * 0.5 + 0.2)
-		tip.z = clampf(tip.z, -D * 0.5 - 0.2, D * 0.5 + 0.2)
-		tip.y = float(top.call(clampf(tip.x, -L * 0.5, L * 0.5), clampf(tip.z, -D * 0.5, D * 0.5))) + 0.05
+		tip.x = clampf(tip.x, -length * 0.5 - 0.2, length * 0.5 + 0.2)
+		tip.z = clampf(tip.z, -depth * 0.5 - 0.2, depth * 0.5 + 0.2)
+		tip.y = float(top.call(clampf(tip.x, -length * 0.5, length * 0.5), clampf(tip.z, -depth * 0.5, depth * 0.5))) + 0.05
 		var charred := rng.randf() < 0.5 or burned
 		k.bar(base, tip, 0.14, 0.09, "charred" if charred else "wood_dark", Color(0.12, 0.11, 0.1) if charred else Color(0.36, 0.27, 0.18))
 	# reinforcing rods bent out of a lump of concrete (none in timber)
 	for i in rng.randi_range(0, 3) if not burned else 0:
-		var x := rng.randf_range(-L * 0.35, L * 0.35)
-		var z := rng.randf_range(-D * 0.3, D * 0.3)
+		var x := rng.randf_range(-length * 0.35, length * 0.35)
+		var z := rng.randf_range(-depth * 0.3, depth * 0.3)
 		var a := Vector3(x, float(top.call(x, z)), z)
 		var b := a + Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(0.3, 0.55), rng.randf_range(-0.2, 0.2))
 		var c := b + Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(-0.1, 0.15), rng.randf_range(-0.35, 0.35))
@@ -553,6 +551,7 @@ static func tarp(k: BuildingKit, rng: RandomNumberGenerator, eave := 0.0, room :
 			nrow.append(Vector3(-dx / (2.0 * e), 1.0, -dz / (2.0 * e)).normalized())
 		pts.append(row)
 		nrm.append(nrow)
+		Mats.breathe()  # (a sheet is some 600 points: a slice may hand back between rows)
 	var body_v := PackedVector3Array()
 	var body_n := PackedVector3Array()
 	var hem_v := PackedVector3Array()
@@ -835,13 +834,13 @@ static func ash(k: BuildingKit, c: Vector3, r: Vector2, col: Color, rng: RandomN
 		var t := Mats.tint_for("concrete", cc)
 		if not Mats.per_material:
 			t = t.srgb_to_linear()
-		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+		return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
 	var inner: Color = pack.call(col)
 	var outer: Color = pack.call(under)
 	var v := PackedVector3Array()
 	var nm := PackedVector3Array()
 	var cs := PackedColorArray()
-	var up := Mats.stored_normal(Vector3.UP)
+	var up := MeshArrays.stored_normal(Vector3.UP)
 	for i in n:
 		var j := i + 1 if i + 1 < n else 0
 		var m0: Vector3 = rim[i] * 0.5
@@ -862,9 +861,7 @@ static func ash(k: BuildingKit, c: Vector3, r: Vector2, col: Color, rng: RandomN
 	arrays[Mesh.ARRAY_VERTEX] = v
 	arrays[Mesh.ARRAY_NORMAL] = nm
 	arrays[Mesh.ARRAY_COLOR] = cs
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays, true)
+	var mesh := MeshArrays.kept_mesh(arrays, true)
 	k.part_with(mesh, Mats.vc_variant(Mats.get_mat("concrete")), Mats.place(c, Vector3(0, rng.randf() * TAU, 0)), Color(1, 1, 1), false)
 
 

@@ -69,7 +69,7 @@ static func nato_vec(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team:
 ## men once with no allocation, and hands back shared read-only answers.)
 static func squad_symbol(mem: Array) -> Array:
 	var kinds := 0
-	for s in mem:
+	for s: Variant in mem:
 		kinds |= int(_SQUAD_KIND_BITS.get(s.utype, 0))
 	if kinds & 1:
 		return _SYM_MORT
@@ -279,8 +279,8 @@ static func poly(ci: CanvasItem, pts: PackedVector2Array, col: Color) -> void:
 		area += a.x * b.y - b.x * a.y
 	if absf(area) < 0.5:
 		if OS.has_environment("FL_DEBUG_POLY"):
-			print("degenerate polygon ", pts, "
-", get_stack())
+			print("degenerate polygon ", pts, """
+""", get_stack())
 		return
 	ci.draw_colored_polygon(pts, col)
 
@@ -343,13 +343,13 @@ static func build_atlas(parent: Node, k := 1) -> void:
 	atlas = null  # vector symbols until the new one has drawn
 	atlas_k = k
 	var keys := []
-	for f in [true, false]:
+	for f: Variant in [true, false]:
 		for t: int in [0, 1, -1]:
-			for g in NATO_GLYPHS:
-				for subtle in [false, true]:
+			for g: Variant in NATO_GLYPHS:
+				for subtle: Variant in [false, true]:
 					keys.append(["n", f, t, g, subtle])
-	for kind in GLYPH_KINDS:
-		for b in [true, false]:
+	for kind: Variant in GLYPH_KINDS:
+		for b: Variant in [true, false]:
 			keys.append(["g", kind, b])
 	var rows := ceili(keys.size() / float(COLS))
 	var vp := SubViewport.new()
@@ -393,7 +393,7 @@ class AtlasPainter extends Control:
 
 
 static func nato(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team: int, glyph_v: String, tag := "", alpha := 1.0, subtle := false) -> void:
-	var r = _cells.get(_nato_key(friendly, team, glyph_v, subtle)) if atlas else null
+	var r: Variant = _cells.get(_nato_key(friendly, team, glyph_v, subtle)) if atlas else null
 	if r == null:
 		nato_vec(ci, c, w, friendly, team, glyph_v, tag, alpha, subtle)
 		return
@@ -407,7 +407,7 @@ static func nato(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team: int
 ## its key; an empty Rect2 while there's no atlas yet (draw it with nato then).
 static func nato_cell(friendly: bool, team: int, glyph_kind: String, subtle := false) -> Array:
 	var key := _nato_key(friendly, team, glyph_kind, subtle)
-	var r = _cells.get(key) if atlas else null
+	var r: Variant = _cells.get(key) if atlas else null
 	return [key, r if r != null else Rect2()]
 
 
@@ -425,7 +425,7 @@ static func nato_tag(ci: CanvasItem, c: Vector2, w: float, tag: String, alpha: f
 static func glyph(ci: CanvasItem, kind: String, c: Vector2, r: float, col: Color, a := 1.0, badge := true) -> void:
 	if a <= 0.01:
 		return
-	var cell = _cells.get(_glyph_key(kind, badge)) if atlas and kind != "dazed" else null
+	var cell: Variant = _cells.get(_glyph_key(kind, badge)) if atlas and kind != "dazed" else null
 	if cell == null:
 		glyph_vec(ci, kind, c, r, col, a, badge)
 		return

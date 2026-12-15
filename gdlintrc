@@ -4,6 +4,10 @@
 # declarations. What's left catches unused arguments, comparisons with
 # itself, a preload repeated, a pass that does nothing, mixed indents,
 # trailing whitespace and names out of the GDScript style.
+# A class variable may also be in CONSTANT_CASE: the game keeps values that are
+# worked out once, at load or per world, in static vars named like constants
+# (a shader's code read from its .gdshaderinc, MapDims' sizes, Defs' tables).
+class-variable-name: (_?[a-z][a-z0-9]*(_[a-z0-9]+)*|_?[A-Z][A-Z0-9]*(_[A-Z0-9]+)*)
 disable:
 - max-line-length
 - max-file-lines

@@ -20,7 +20,7 @@ The front page (web/) shows the game with footage recorded in the game itself, a
 
 ## What you need
 
-- Use the **Godot 4.7 editor binary** from `--godot PATH` or `GODOT`. On macOS, record natively with `--embedded --debug --ignore-error-breaks`. Use `--headless` for imports and simulation-only tests. Open a visible window for live viewing or input tests that need one.
+- Use the **Godot 4.8 editor binary** from `--godot PATH` or `GODOT`. On macOS, record natively with `--embedded --debug --ignore-error-breaks`. Use `--headless` for imports and simulation-only tests. Open a visible window for live viewing or input tests that need one.
 - **Python 3** with Pillow and numpy; **Node 22.12+** for the website's checks.
 - **An encoder**: ffmpeg on the PATH, or Windows (Media Foundation via `scripts/encode_mf.ps1`; nothing to install).
 - **The takes folder**: `--work DIR`, else `FRONTLINE_FOOTAGE_DIR`, else `<system temp>/frontline-footage`. Takes live in `WORK/takes/` (100-500 MB each, about 3 GB in all) and are kept between sessions on purpose: an output can only be rebuilt from the takes it was cut from, and each take's `NAME.json` records when and at which commit it was recorded. Don't put them in a session scratchpad, and don't delete them because they look stale. If they're gone, rebuilding any output means re-recording its takes and choosing all its cuts again.
@@ -33,13 +33,13 @@ On a machine with a GPU (the High-quality movie writer times out on software ren
 python3 .agents/skills/website-footage/scripts/site_media.py refresh --pr
 ```
 
-It fixes the counts (`check_intel.py --fix`), re-renders every clip and still that is in `web/public/media` with the cuts in `shots.json` (`record.py --render ... --install`), writes `rendered.json` (the game commit it rendered from, and when), checks the copy again, then commits that on a `site-media/DATE` branch and opens a draft pull request. `--if-changed` skips it all when the game hasn't changed since `rendered.json`. It takes about an hour. Watch the clips in the pull request before merging: when the game's timing changes, a fixed cut can land on a camera glide or empty ground; fix that cut's `from`/`to` (steps 3 and 4 below) and run it again.
+It fixes the counts (`check_intel.py --fix`), re-renders every clip and still that is in `web/public/media` with the cuts in `shots.json` (`record.py --render ... --install`), writes `rendered.json` (the game commit it rendered from, and when), checks the copy again, then commits that on a `site-media/DATE` branch and opens a draft pull request. `--if-changed` skips it all when the game hasn't changed since `rendered.json`. It takes about an hour, more when other sessions are rendering: every take and encode waits its turn in the machine-wide queue (`tools/machine_queue.py`; one render at a time on the computer, printed as `queued behind ...`, `python tools/machine_queue.py status` shows who has it), so `--jobs` no longer means takes render side by side. Don't work round the queue. Watch the clips in the pull request before merging: when the game's timing changes, a fixed cut can land on a camera glide or empty ground; fix that cut's `from`/`to` (steps 3 and 4 below) and run it again.
 
 `site_media.py status` says how many game commits have landed since the footage was rendered. The Guards workflow prints it in its job summary and fails when the site's copy no longer matches the game (`check_intel.py`). The **Release workflow won't start** while the footage is older than the game or the copy is stale; tick "Release with out-of-date website footage" to release anyway.
 
 ## Re-render a finished clip
 
-From the repository root with Godot 4.7 on PATH or in `GODOT`:
+From the repository root with Godot 4.8 on PATH or in `GODOT`:
 
 ```sh
 python3 .agents/skills/website-footage/scripts/record.py --render reel

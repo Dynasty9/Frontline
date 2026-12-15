@@ -25,7 +25,7 @@ inside `execute_cmd`, which the AI, missions and the tutorial also call); a
 player's hands on a vehicle or his commander (`Pilot.take_input`; the host's own
 player's ticks are given after the vehicles' own, `World.late_hook`, where he
 gave them); pings an AI ally answers (`CoCommand.take_ping`, after the wall-clock
-rate limit); players joining, leaving and coming back (`World.player_joined` and
+rate limit); players joining, leaving and coming back (`BattlePlayers.joined` and
 the rest, with a local battle's reclaim); the length of each tick when the
 battle's speed changes (`@dt`); the ticks a local battle held before it began
 (`@idle`); a note every 5 s (`@at`), and the end (`@end`). The AI commanders and

@@ -1,5 +1,5 @@
 extends UnitTest
-## Merged meshes keep levels of detail made of their parts' own (Mats.LOD_LADDER):
+## Merged meshes keep levels of detail made of their parts' own (MergeLods.LOD_LADDER):
 ## a scanned trunk's lighter versions, a crown thinned card by card, a kit
 ## part too thin to see dropped. Each level draws only corners of the merged
 ## mesh, lighter than the one before it, and survives being merged again.
@@ -30,7 +30,7 @@ func _levels(mesh: ArrayMesh, si: int) -> Array:
 func test_a_merged_tree_has_levels_for_its_bark_and_crown() -> void:
 	var kept := Mats.keep_flat
 	Mats.keep_flat = true
-	var tree: Node3D = Structure._tree_shape(0, false, false, 5)
+	var tree: Node3D = TreeModels._tree_shape(0, false, false, 5)
 	Mats.keep_flat = kept
 	var surfaces := 0
 	for c in tree.get_children():
@@ -47,7 +47,7 @@ func test_a_merged_tree_has_levels_for_its_bark_and_crown() -> void:
 func test_levels_survive_a_second_merge() -> void:
 	var kept := Mats.keep_flat
 	Mats.keep_flat = true
-	var tree: Node3D = Structure._tree_shape(0, true, false, 7)
+	var tree: Node3D = TreeModels._tree_shape(0, true, false, 7)
 	var block := Node3D.new()
 	for x: float in [0.0, 20.0]:
 		for c in tree.get_children():
@@ -91,8 +91,8 @@ func test_a_thin_kit_part_goes_from_the_distant_levels() -> void:
 
 
 func test_a_part_thick_enough_is_never_dropped() -> void:
-	eq(Mats._small_part(Res.box(Vector3(3, 3, 0.3)), Transform3D.IDENTITY, 36), null, "a wall 3 m high stays at every level")
-	check(Mats._small_part(Res.box(Vector3(6, 0.1, 0.1)), Transform3D.IDENTITY, 36) != null, "a gutter goes once it's under half a pixel")
+	eq(MergeLods.small_part(Res.box(Vector3(3, 3, 0.3)), Transform3D.IDENTITY, 36), null, "a wall 3 m high stays at every level")
+	check(MergeLods.small_part(Res.box(Vector3(6, 0.1, 0.1)), Transform3D.IDENTITY, 36) != null, "a gutter goes once it's under half a pixel")
 
 
 ## An all-trim material group must disappear without an empty GPU index buffer.

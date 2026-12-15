@@ -107,11 +107,12 @@ func _ready() -> void:
 
 func _process(_dt: float) -> void:
 	var world: World = main.get("world")
-	if hooked and not (world and is_instance_valid(world)):
-		# (back at the menu: this battle is over)
-		queue_free()
+	if not is_instance_valid(world):
+		if hooked:
+			# (back at the menu: this battle is over)
+			queue_free()
 		return
-	if not (world and is_instance_valid(world)) or not world.srv:
+	if not world.srv:
 		return
 	if not hooked:
 		hooked = true
@@ -129,7 +130,7 @@ func _process(_dt: float) -> void:
 ## --fixed-fps the frames come as fast as the computer goes.
 func _physics_process(_dt: float) -> void:
 	var world: World = main.get("world")
-	if not hooked or not drive or done or not (world and is_instance_valid(world)) or world.building or not world.loaded:
+	if not hooked or not drive or done or not is_instance_valid(world) or world.building or not world.loaded:
 		return
 	if idle > 0:
 		# (the ticks the battle's host ran holding the battle for its player to load)
@@ -202,13 +203,13 @@ func _give(world: World, peer: int, d: Dictionary) -> void:
 			world.coop.take_ping(peer, String(d.kind), d.pos, int(d.eid))
 		"@joined":
 			Net.players[peer] = (d.get("player", {}) as Dictionary).duplicate(true)
-			world.player_joined(peer, int(d.team), String(d.name), int(d.get("reclaim", 0)))
+			world.players.joined(peer, int(d.team), String(d.name), int(d.get("reclaim", 0)))
 		"@left":
 			Net.players.erase(peer)
-			world.player_left(peer, int(d.team), String(d.name))
+			world.players.left(peer, int(d.team), String(d.name))
 		"@rejoined":
 			Net.players[peer] = (d.get("player", {}) as Dictionary).duplicate(true)
-			world.player_rejoined(peer, int(d.old), int(d.team), String(d.name))
+			world.players.rejoined(peer, int(d.old), int(d.team), String(d.name))
 		"@name":
 			BotView.name_side(world, int(d.side), String(d.name))
 		_:
@@ -265,7 +266,7 @@ func _compare(world: World, recorded: Dictionary) -> void:
 	for e: Entity in world.soldiers + world.vehicles:
 		if not e.gone:
 			live.append(e)
-	var now := _records(world._build_snapshot(live, -1))
+	var now := _records(world.replication.build_snapshot(live, -1))
 	var same := 0
 	var differ := 0
 	var missing := 0
@@ -282,7 +283,7 @@ func _compare(world: World, recorded: Dictionary) -> void:
 	print("ORDERFEED checkpoint t=%.1f same=%d differ=%d missing=%d" % [world.time, same, differ, missing])
 
 
-## Per-entity snapshot bytes from observer packets (World._build_snapshot).
+## Per-entity snapshot bytes from observer packets (Replication.build_snapshot).
 func _records(packets: Array) -> Dictionary:
 	var result := {}
 	for packet: PackedByteArray in packets:

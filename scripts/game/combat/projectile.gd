@@ -21,13 +21,21 @@ var smothered_by: Soldier = null  # a man lying on it (see SoldierBrain)
 var handler: Soldier = null  # the one man dealing with it (throwing it back, kicking it, lying on it)
 var flying := true
 var thrown_back := 0
-var smoke_r := 0.0
+## How far its cloud reaches round it (m); sight lines ask Combat's copy of it,
+## so a change is told to Combat (smoke_changed).
+var smoke_r := 0.0:
+	set(v):
+		smoke_r = v
+		if world != null and world.combat != null:
+			world.combat.smoke_changed()
 var smoke_t := 0.0
 var life_t := 0.0
 var origin := Vector3.ZERO
 var target := Vector3.ZERO
 var shell_t := 3.0
 var tgt_id := 0
+var aim_at := Vector3.INF  # an artillery round: the spot it was aimed at (its sheaf's), for the firing side's impact marks
+var splash_call := false  # (host) the first round of a fire mission: the radio calls "splash" as it comes down
 var shot_down := false  # (server) broken up in the air by a defence (MissileDefence), not by what it hit
 var _whistled := false
 # aircraft
@@ -61,6 +69,8 @@ var _lure_t := 0.0
 var _aborted := false  # (host, a sortie) hit too hard to go on: heading home
 var _visual_launch_offset := Vector3.ZERO
 var _visual_launch_bound := false
+
+var _bubble_t := 0.0  # (view) a torpedo: when its track next boils up
 
 var model: Node3D
 var smoke_fx: Node3D
@@ -109,17 +119,24 @@ func apply_props(d: Dictionary) -> void:
 		drop = d.drop
 	if d.has("land"):
 		land = d.land
+	if d.has("aim"):
+		aim_at = d.aim
+	if d.has("splash"):
+		splash_call = d.splash
 
 
 func get_props() -> Dictionary:
-	return {"ptype": ptype, "team": team, "pos": position, "vel": vel, "thrower": thrower_id, "fuse": fuse,
+	var d := {"ptype": ptype, "team": team, "pos": position, "vel": vel, "thrower": thrower_id, "fuse": fuse,
 		"origin": origin, "target": target, "T": shell_t, "tgt": tgt_id, "mk": mk, "guns": guns, "sight": sight, "stay": stay, "fire": fire_at, "drop": drop}
+	if aim_at != Vector3.INF:
+		d["aim"] = aim_at  # (only an artillery round has one: replays can't keep an infinite vector)
+	return d
 
 
 func on_spawned() -> void:
 	if srv and is_shell():
 		target.y = maxf(target.y, world.ground_y(target))
-	if ptype in [ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25, ProjectileKind.NUKE]:
+	if ptype in [ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.NAVAL, ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25, ProjectileKind.NUKE]:
 		position = origin
 	if ptype == ProjectileKind.AC130:
 		position = _ac_pos(life_t)  # where its run-in starts
@@ -176,8 +193,10 @@ func sim(dt: float) -> void:
 			_atgm(dt)
 		ProjectileKind.SAM:
 			_sam(dt)
-		ProjectileKind.MORTAR, ProjectileKind.MORTAR_SMOKE, ProjectileKind.MORTAR_ILLUM, ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25, ProjectileKind.NUKE:
+		ProjectileKind.MORTAR, ProjectileKind.MORTAR_SMOKE, ProjectileKind.MORTAR_ILLUM, ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.NAVAL, ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25, ProjectileKind.NUKE:
 			_shell()
+		ProjectileKind.TORPEDO:
+			_torpedo(dt)
 		ProjectileKind.JET:
 			_jet(dt)
 		ProjectileKind.A10:
@@ -363,7 +382,7 @@ func _drop_run(dt: float) -> void:
 
 ## (server) Anti-aircraft fire finding a transport: it is a marked aircraft
 ## like any sortie (air_hit), and Paradrop counts what went down with it.
-func aircraft_hit(dmg: float, src) -> void:
+func aircraft_hit(dmg: float, src: Variant) -> void:
 	air_hit(dmg, src if src is Entity else null)
 
 
@@ -479,17 +498,24 @@ func _rocket(dt: float) -> void:
 func shell_pos(k: float) -> Vector3:
 	if ptype in [ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25]:
 		return origin.lerp(target, k)  # straight down from the gunship
-	var apex := 10.0 + Defs.flat(target - origin).length() * (0.25 if ptype != ProjectileKind.ARTY else 0.32)
+	# a shell flies under gravity alone, so how long it's up says how high it
+	# went (FireMission: a naval gun's flat fire stays low); a rocket's motor and a missile fly their own arcs
+	var apex := 10.0 + Defs.flat(target - origin).length() * 0.25 if ptype == ProjectileKind.GRAD or ptype == ProjectileKind.NUKE else FireMission.apex_of(shell_t)
 	return origin.lerp(target, k) + Vector3(0, apex * 4.0 * k * (1.0 - k), 0)
 
 
 func is_shell() -> bool:
-	return ptype in [ProjectileKind.MORTAR, ProjectileKind.MORTAR_SMOKE, ProjectileKind.MORTAR_ILLUM, ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25, ProjectileKind.NUKE]
+	return ptype in [ProjectileKind.MORTAR, ProjectileKind.MORTAR_SMOKE, ProjectileKind.MORTAR_ILLUM, ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.NAVAL, ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25, ProjectileKind.NUKE]
 
 
 ## Mortar shells follow a fixed high arc to their (already scattered) impact point.
 func _shell() -> void:
 	var k := life_t / maxf(0.1, shell_t)
+	if splash_call and shell_t - life_t <= FireMission.SPLASH_LEAD:
+		# the fire direction centre's warning to the observer: watch for it now
+		splash_call = false
+		world.send_msg(team, "info", "Splash, over.", aim_at if aim_at != Vector3.INF else target)
+		world.stat("fm_splash")
 	if k < 1.0:
 		var next := shell_pos(k)
 		var ground := world.terrain.ray_ground(position, next)
@@ -515,6 +541,12 @@ func _shell() -> void:
 			return
 		ProjectileKind.ARTY:
 			world.combat.explode(target, {"dmg": 230.0, "radius": 10.0, "fling": 14.0, "at": 220.0, "top": true, "src": src, "team": team, "by": by, "size": 2.3, "struct_mult": 3.0})
+			world.despawn(self)
+			return
+		ProjectileKind.NAVAL:
+			# a 16-inch shell: nearly a tonne, most of it steel - a crater you
+			# could hide a truck in, houses flattened round it
+			world.combat.explode(target, {"dmg": 380.0, "radius": 13.0, "fling": 18.0, "at": 420.0, "top": true, "src": src, "team": team, "by": by, "size": 2.6, "struct_mult": 4.0})
 			world.despawn(self)
 			return
 		ProjectileKind.AC105:
@@ -574,6 +606,69 @@ func _atgm(dt: float) -> void:
 		boom = np
 	if boom != Vector3.INF:
 		world.combat.explode(boom, {"dmg": 90.0, "radius": 3.5, "fling": 7.0, "at": 520.0, "dir": vel.normalized(), "top": vel.y < -0.3, "track": 0.25, "src": src, "team": team, "by": by, "size": 1.1, "struct_mult": 2.0})
+		world.despawn(self)
+		return
+	position = np
+
+
+## Torpedo. Fired from a tube on deck it drops into the sea with a splash,
+## settles a couple of metres down and runs out on the course it was set
+## (a gyro angle: the tube needn't point at the target), out to where it was
+## aimed to meet its target - the point he'll have steamed to by then. From
+## there its seeker is awake: it turns, slowly, onto the nearest hull it hears
+## ahead of it. It runs until it strikes a hull (it bursts under her keel:
+## see Warship.torpedo_hit), runs into the shallows, or runs out of fuel and
+## sinks. It strikes whatever hull is in its way, a friend's too, once it's
+## clear of the ship that fired it.
+## (host, torpedo) The hull the seeker last heard, and whether a decoy has
+## drawn it off: it runs on blind, straight, till it hits or runs out.
+var _heard_id := -1
+var _decoyed := false
+
+
+func _torpedo(dt: float) -> void:
+	var lv := WaterMap.LEVEL
+	if position.y > lv - 0.1:
+		# still falling from the tube
+		vel.y -= 9.8 * dt
+		position += vel * dt
+		if position.y <= lv:
+			position.y = lv - 0.2
+			vel = Defs.flat(vel).normalized() * Warship.TORPEDO_SPEED * 0.5
+			world.fx_event([Fx.SOUND, "splash", position])
+		return
+	var run := Defs.flat(position - origin).length()
+	var fwd := Defs.flat(vel).normalized()
+	var spd := minf(Warship.TORPEDO_SPEED, vel.length() + 8.0 * dt)
+	# the seeker: awake past the point it was set to run to, it homes on a
+	# hull in its cone - the one it was fired at, if it can still hear her
+	if run > Defs.flat(target - origin).length() - 30.0 or run > 160.0:
+		var tgt: Vehicle = null if _decoyed else Warship.torpedo_seek(self, fwd)
+		if tgt != null and _heard_id != tgt.eid:
+			# a new hull in the seeker's ear: a warship that tows a noisemaker
+			# (Warship.decoyed) may pull it off for good
+			_heard_id = tgt.eid
+			if Warship.decoyed(self, tgt):
+				_decoyed = true
+				tgt = null
+		if tgt != null:
+			var want := Defs.flat(tgt.position - position).normalized()
+			var turn := clampf(fwd.signed_angle_to(want, Vector3.UP), -0.45 * dt, 0.45 * dt)
+			fwd = fwd.rotated(Vector3.UP, turn)
+	vel = fwd * spd
+	var np := position + vel * dt
+	np.y = move_toward(position.y, lv - Warship.TORPEDO_DEPTH, 1.5 * dt)
+	var hit := Warship.torpedo_strikes(self, position, np)
+	if hit != null:
+		Warship.torpedo_hit(self, hit, np)
+		world.despawn(self)
+		return
+	if not world.nav.boat_ok(np) or run > Warship.TORPEDO_RANGE:
+		# into the shallows (it buries itself in the bank and goes off) or out
+		# of fuel (it sinks, as a spent torpedo is made to)
+		if not world.nav.boat_ok(np):
+			world.combat.explode(Vector3(np.x, lv, np.z), {"dmg": 90.0, "radius": 5.0, "fling": 6.0, "at": 0.0, "src": world.entity(thrower_id), "team": team, "by": by, "size": 1.6})
+		world.stat("torpedo_miss")
 		world.despawn(self)
 		return
 	position = np
@@ -652,11 +747,11 @@ func lure(at: Vector3) -> void:
 ## 200, a SAM truck's 420: AirDefence.MISSILES), `flares` how many salvoes of
 ## decoy flares it carries, `abort` the share of its hp below which it breaks
 ## off its run and goes home (0: it presses on until it's shot down).
-func mark_air_target(hp_: float, flares := 0, abort := 0.5) -> void:
-	if not srv or hp_ <= 0.0:
+func mark_air_target(hp_frac: float, flares := 0, abort := 0.5) -> void:
+	if not srv or hp_frac <= 0.0:
 		return
-	air_hp = hp_
-	air_max = hp_
+	air_hp = hp_frac
+	air_max = hp_frac
 	air_abort = abort
 	flares_left = flares
 	var ad := AirDefence.of(world)
@@ -687,7 +782,7 @@ func air_hit(dmg: float, src: Entity = null) -> bool:
 
 ## What the radio calls it: the aircraft's name from the support it flies.
 func air_name() -> String:
-	for k in Defs.SUPPORT:
+	for k: Variant in Defs.SUPPORT:
 		var sd: Dictionary = Defs.SUPPORT[k]
 		if mk != "" and String(sd.get("model", "")) == mk:
 			return String(sd.name).get_slice(" ", 0) + " " + String(sd.name).get_slice(" ", 1)
@@ -810,10 +905,10 @@ func _read_flight() -> void:
 
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("projectiles", _t0)
+		world.vp("projectiles", t0)
 
 
 func _view_process(dt: float) -> void:
@@ -834,7 +929,7 @@ func _view_process(dt: float) -> void:
 			if _ballute:
 				_ballute_view(dt)
 		if _vm:
-			for pv in _vm.wheels:
+			for pv: Variant in _vm.wheels:
 				(pv as Node3D).rotate_object_local(Vector3(0, 0, 1), dt * 40.0)  # the propeller
 		return
 	if ptype == ProjectileKind.A10:
@@ -843,10 +938,13 @@ func _view_process(dt: float) -> void:
 	if ptype == ProjectileKind.AC130:
 		_ac130_view(dt)
 		return
+	if ptype == ProjectileKind.TORPEDO:
+		_torpedo_view(dt)
+		return
 	if is_shell():
 		if ptype in [ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25] and not _visual_launch_bound:
 			_visual_launch_bound = true
-			var aircraft = world.entity(thrower_id)
+			var aircraft := world.entity(thrower_id)
 			if aircraft is Projectile:
 				var muzzle: Vector3 = aircraft.muzzle_world(ptype)
 				if muzzle != Vector3.INF:
@@ -854,9 +952,11 @@ func _view_process(dt: float) -> void:
 		if not srv:
 			life_t += dt
 			position = shell_pos(clampf(life_t / maxf(0.1, shell_t), 0.0, 1.0))
-		if not _whistled and shell_t - life_t < (2.0 if ptype == ProjectileKind.ARTY else (4.0 if ptype == ProjectileKind.NUKE else 1.4)) and ptype in [ProjectileKind.MORTAR, ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.NUKE]:
+		if not _whistled and shell_t - life_t < (2.0 if ptype in [ProjectileKind.ARTY, ProjectileKind.NAVAL] else (4.0 if ptype == ProjectileKind.NUKE else 1.4)) and ptype in [ProjectileKind.MORTAR, ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.NAVAL, ProjectileKind.NUKE]:
 			_whistled = true
-			if ptype == ProjectileKind.NUKE:
+			if ptype == ProjectileKind.NAVAL:
+				Sfx.play("arty_whistle", target, 9.0, 0.72)  # (a heavier shell, a deeper rush: "like a freight train")
+			elif ptype == ProjectileKind.NUKE:
 				Sfx.play("arty_whistle", target, 14.0, 0.55)  # (the warhead's shriek coming down, deeper and longer)
 			elif ptype == ProjectileKind.ARTY:
 				Sfx.play("arty_whistle", target, 6.0, 1.0)
@@ -898,7 +998,7 @@ func _view_process(dt: float) -> void:
 				_motor_view()
 		if _beacon:
 			_beacon.scale = Vector3.ONE * _beacon_r * (0.8 + 0.4 * randf())
-		if _wire and is_instance_valid(_wire):
+		if is_instance_valid(_wire):
 			_wire.pay_out(_beacon.global_position if _beacon else model.global_position)
 		if not srv:
 			net_pos += vel * dt
@@ -907,18 +1007,18 @@ func _view_process(dt: float) -> void:
 
 
 func on_despawn() -> void:
-	if _wire and is_instance_valid(_wire):
+	if is_instance_valid(_wire):
 		_wire.cut(_beacon.global_position if _beacon and model and model.is_inside_tree() else position)
 		_wire = null
 	if srv and ptype == ProjectileKind.SAM and world.air_defence:
 		world.air_defence.missile_gone(self)
-	if _gun_smoke and is_instance_valid(_gun_smoke):
+	if is_instance_valid(_gun_smoke):
 		Vfx.set_emitting(_gun_smoke, false)
 		var gs := _gun_smoke
 		get_tree().create_timer(3.0).timeout.connect(gs.queue_free)
 		_gun_smoke = null
 	# let the exhaust trail drift away instead of vanishing with the rocket
-	if trail and is_instance_valid(trail) and world.fx and world.fx.vfx:
+	if is_instance_valid(trail) and world.fx and world.fx.vfx:
 		var gp := trail.global_position
 		trail.reparent(world.fx.vfx)
 		trail.global_position = gp
@@ -958,16 +1058,16 @@ func _build_model() -> void:
 			_build_bomb()
 		ProjectileKind.GRAD:
 			_build_grad()
-		ProjectileKind.MORTAR, ProjectileKind.MORTAR_SMOKE, ProjectileKind.MORTAR_ILLUM, ProjectileKind.ARTY:
-			# drawn a little larger than life, trailing wisps, so the arc reads from the air
-			var big := ptype == ProjectileKind.ARTY
-			if big:
-				_build_shell(1.7)
+		ProjectileKind.MORTAR, ProjectileKind.MORTAR_SMOKE, ProjectileKind.MORTAR_ILLUM, ProjectileKind.ARTY, ProjectileKind.NAVAL:
+			# drawn a little larger than life so the arc reads from the air;
+			# neither a mortar bomb nor a shell leaves smoke behind it (a trail
+			# at a shell's speed piles up into a thick white streak)
+			if ptype == ProjectileKind.ARTY or ptype == ProjectileKind.NAVAL:
+				_build_shell(2.4 if ptype == ProjectileKind.NAVAL else 1.7)
 			else:
 				_build_mortar_bomb(Color(0.2, 0.23, 0.15) if ptype == ProjectileKind.MORTAR else Color(0.55, 0.58, 0.52))
-			if world.fx and world.fx.vfx:
-				trail = world.fx.vfx.make_shell_trail(big)
-				model.add_child(trail)
+		ProjectileKind.TORPEDO:
+			_build_torpedo()
 		ProjectileKind.NUKE:
 			# the re-entry vehicle: a long cone, drawn big, glowing from the way down
 			_build_shell(5.0)
@@ -1209,6 +1309,50 @@ func _build_mortar_bomb(paint: Color) -> void:
 	_add_streak(0.11)
 
 
+## A heavyweight torpedo, nose -Z, drawn true to size (533 mm, 6 m): a
+## dark-green steel tube, a round nose holding the seeker, the warhead's band,
+## the tail cone, four control fins and the pump-jet shroud. It runs a couple
+## of metres down, so what's seen is a dark shape under the surface and the
+## track it leaves (_torpedo_view).
+func _build_torpedo() -> void:
+	var body := Res.mat(Color(0.14, 0.17, 0.15), 0.5)
+	var nose := Res.mat(Color(0.32, 0.33, 0.3), 0.55)
+	var band := Res.mat(Color(0.5, 0.42, 0.15), 0.5)
+	var aft := Vector3(PI / 2, 0, 0)
+	var r := 0.266
+	Res.mi(model, Res.sphere(r, 12), nose, Vector3(0, 0, -2.6), Vector3.ZERO, false)
+	Res.mi(model, Res.cyl(r, r, 1.2, 14), nose, Vector3(0, 0, -2.0), aft, false)
+	Res.mi(model, Res.cyl(r * 1.01, r * 1.01, 0.12, 14), band, Vector3(0, 0, -1.36), aft, false)
+	Res.mi(model, Res.cyl(r, r, 3.6, 14), body, Vector3(0, 0, 0.4), aft, false)
+	Res.mi(model, Res.cyl(r, r * 0.42, 0.8, 14), body, Vector3(0, 0, 2.6), aft, false)
+	for a: float in [0.0, PI * 0.5]:
+		Res.mi(model, Res.box(Vector3(0.9, 0.02, 0.36)), body, Vector3(0, 0, 2.7), Vector3(0, 0, a), false)
+	Res.mi(model, Res.cyl(0.17, 0.17, 0.26, 14), body, Vector3(0, 0, 3.05), aft, false)
+
+
+## (view) The torpedo's track on the surface: the exhaust and the churn of its
+## screws come up as a line of bubbles, white water drawn out behind it for a
+## hundred metres - what a lookout sees coming, too late to turn.
+func _torpedo_view(dt: float) -> void:
+	if not srv:
+		position = position.lerp(net_pos, 1.0 - exp(-dt * 12.0)) if position.distance_to(net_pos) < 15.0 else net_pos
+		net_pos += vel * dt
+	var fwd := Defs.flat(vel)
+	if fwd.length() > 0.5:
+		model.look_at(model.global_position + fwd.normalized(), Vector3.UP)
+	var wv: WaterView = world.fx.vfx.water_view() if world.fx and world.fx.vfx else null
+	if wv == null or position.y > WaterMap.LEVEL - 0.1:
+		return
+	var lv := Vector3(position.x, WaterMap.LEVEL, position.z)
+	var f := fwd.normalized() if fwd.length() > 0.1 else Vector3.FORWARD
+	# (the bubbles rise a little astern of where the torpedo is by the time they surface)
+	wv.wake(eid, lv - f * 7.0, lv - f * 1.0, 0.35, maxf(fwd.length(), 1.0), 0.55, visible)
+	_bubble_t -= dt
+	if _bubble_t <= 0.0:
+		_bubble_t = 0.12
+		wv.foam(lv - f * 4.0, 0.9, 6.0, WaterView.BOIL)
+
+
 ## A gun's shell, nose down -Z: the long ogive, the body, the copper driving
 ## band near its base.
 func _build_shell(k: float) -> void:
@@ -1275,7 +1419,7 @@ static func _flame_mat(i: int) -> ShaderMaterial:
 		var sh := Shader.new()
 		sh.code = Mats.code(FLAME_SHADER)
 		# the white-hot core, and the orange plume round it
-		for c in [[Color(1.0, 0.82, 0.55), 9.0], [Color(1.0, 0.5, 0.16), 3.5]]:
+		for c: Variant in [[Color(1.0, 0.82, 0.55), 9.0], [Color(1.0, 0.5, 0.16), 3.5]]:
 			var m := ShaderMaterial.new()
 			m.shader = sh
 			m.set_shader_parameter("col", c[0])
@@ -1905,7 +2049,7 @@ func _a10_view(dt: float) -> void:
 	var firing := el >= 0.0 and el < A10_BURST
 	var fw := model.global_basis * Vector3.FORWARD
 	var nose := position + fw * 7.6 + Vector3(0, -0.3, 0)
-	if _vm and _vm.mg_tip and is_instance_valid(_vm.mg_tip) and _vm.mg_tip.is_inside_tree():
+	if _vm and is_instance_valid(_vm.mg_tip) and _vm.mg_tip.is_inside_tree():
 		nose = _vm.mg_tip.global_position  # the model's own gun muzzle
 	if _gun_smoke:
 		Vfx.set_emitting(_gun_smoke, firing)
@@ -2007,7 +2151,7 @@ func _ac130(_dt: float) -> void:
 			world.despawn(self)
 		return
 	var gset: Dictionary = GUNSETS.get(guns, AC_GUNS)
-	for g in gset:
+	for g: Variant in gset:
 		var gd: Dictionary = gset[g]
 		if not _next.has(g):
 			_next[g] = [life_t + world.rng.randf_range(0.0, float(gd.every)), 0]
@@ -2075,7 +2219,7 @@ func muzzle_world(weapon: String) -> Vector3:
 ## sight, faster than the frame rate can show a blade: each shows its blur
 ## disc alone, as the eye sees a running propeller (the blades would strobe).
 static func _blur_props(vm: VehicleModels) -> void:
-	for pv in vm.wheels:
+	for pv: Variant in vm.wheels:
 		var blades := (pv as Node3D).get_node_or_null("Blades") as Node3D
 		if blades and (pv as Node3D).get_node_or_null("Blur") != null:
 			blades.visible = false
@@ -2088,7 +2232,7 @@ func _ac130_view(dt: float) -> void:
 	# banked left into the turn, the guns on the target
 	model.global_basis = flight_basis(_ac_pos(life_t + 0.1) - _ac_pos(life_t), _ac_bank(life_t))
 	if _vm:
-		for w in _vm.wheels:
+		for w: Variant in _vm.wheels:
 			(w as Node3D).rotate_object_local(Vector3(0, 0, 1), dt * 40.0)
 	if _drone:
 		var d := world.cam.cam.global_position.distance_to(position) if world.cam else 200.0

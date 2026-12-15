@@ -12,6 +12,13 @@ extends Node3D
 ## view finds where each pixel lies on the ground (from the depth buffer) and
 ## darkens it if that ground is out of sight; aircraft high overhead are left
 ## alone. The minimap lays a dark copy of the same picture over its map.
+##
+## The shading is the map's, not the eye's: through the eyes of the player's
+## commander, or from a vehicle's seat, there is no map to read. Out of sight
+## ground there is simply where his sight ends, and darkening it drew a dark
+## stripe along the horizon (the ground and treeline past his reach, between
+## the bright field before him and the sky). So the shading fades out as he
+## goes into a body or a seat, and back as he comes out to the map.
 
 const N := 256  # the sight map's pixels across
 const MARGIN := 128.0  # how far past the map's edge it reaches (m)
@@ -25,6 +32,9 @@ const EDGE := 1.1  # the soft edge runs from 0.9 to 1.1 of each eye's reach
 ## ground's colour.
 const SHADE := Color(0.8, 0.81, 0.85)
 const SHADE_NIGHT := Color(0.86, 0.87, 0.9)
+## How long the shading takes to fade out going into a body or a seat, and back
+## coming out (s).
+const PERSON_FADE := 0.35
 
 var world: World
 var sight_tex: Texture2D  # white where your side sees, black where it doesn't
@@ -33,6 +43,9 @@ var active := false
 ## Photo mode can take the shading off the ground for its picture (only the
 ## drawing: who sees what is the host's, and stays as it was).
 var hidden := false
+## How far the view is through someone's eyes (0 the map's camera .. 1 a
+## commander's eyes or a vehicle's seat), as it's drawn.
+var person := 0.0
 
 var _vp: SubViewport
 var _vp_dark: SubViewport
@@ -134,8 +147,28 @@ func _make_disc() -> Texture2D:
 
 func set_hidden(h: bool) -> void:
 	hidden = h
+	_sync_shown()
+
+
+## The pass is drawn while there is any shading to draw (it costs a full-screen
+## pass even where it changes nothing).
+func _sync_shown() -> void:
 	if _mi:
-		_mi.visible = active and not hidden
+		_mi.visible = active and not hidden and person < 1.0
+
+
+## Whether the player here sees the field through someone's eyes: his
+## commander's on foot, or from the seat of a vehicle he has.
+static func in_person(w: World) -> bool:
+	var p := w.pilot
+	if p == null:
+		return false
+	return p.vehicle != null or (p.cview != null and p.cview.s != null)
+
+
+## The next `person` after dt: towards 1 in person, towards 0 on the map.
+static func person_after(now: float, seeing: bool, dt: float) -> float:
+	return move_toward(now, 1.0 if seeing else 0.0, dt / PERSON_FADE)
 
 
 var _light_rev := -1  # the atmosphere's light the shade was last set for
@@ -147,7 +180,7 @@ func _process(dt: float) -> void:
 	if on != active or (on and world.atmo and world.atmo.light_rev != _light_rev):
 		if on != active:
 			active = on
-			_mi.visible = on and not hidden
+			_sync_shown()
 			_t = 0.0
 		if on and world.atmo:
 			_light_rev = world.atmo.light_rev
@@ -156,6 +189,11 @@ func _process(dt: float) -> void:
 			_mat.set_shader_parameter("shade", SHADE.lerp(SHADE_NIGHT, night2) if night2 < 1.0 else SHADE_NIGHT)
 	if not on:
 		return
+	var p := person_after(person, in_person(world), dt)
+	if p != person:
+		person = p
+		_mat.set_shader_parameter("strength", 1.0 - person)
+		_sync_shown()
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -214,51 +252,60 @@ func _update_terrain_mask(k: float, o: float) -> void:
 		used[key] = true
 		if not _visibility_cache.has(key):
 			changed = true
-			var pixels := {}
-			var center := Vector2((eye.x + o) * k, (eye.z + o) * k)
-			var radius := ceili(eye.w * k)
-			var origin := Vector2i(center)
-			if Rect2i(0, 0, N, N).has_point(origin):
-				pixels[origin.y * N + origin.x] = true
-			# Sweep the horizon once per bearing; testing every pixel with a
-			# full ray would repeat the same terrain thousands of times.
-			var bearings := maxi(32, ceili(TAU * radius))
-			for bearing in bearings:
-				var direction := Vector2.from_angle(bearing * TAU / bearings)
-				var horizon := -INF
-				for step in range(1, radius + 1):
-					var pixel := Vector2i(center + direction * step)
-					if pixel.x < 0 or pixel.y < 0 or pixel.x >= N or pixel.y >= N:
-						break
-					var target := Vector3((pixel.x + 0.5) / k - o, 0, (pixel.y + 0.5) / k - o)
-					var distance := Vector2(target.x - eye.x, target.z - eye.z).length()
-					if distance > eye.w or distance < 0.1:
-						continue
-					var index := pixel.y * N + pixel.x
-					if _pixel_heights[index] == INF:
-						_pixel_heights[index] = world.terrain.deform_at(target)
-					var height := _pixel_heights[index] - eye.y
-					if (height + 1.5) / distance >= horizon:
-						pixels[index] = true
-					horizon = maxf(horizon, height / distance)
-			_visibility_cache[key] = PackedInt32Array(pixels.keys())
+			_visibility_cache[key] = _sight_of(eye, k, o)
 	if used.size() != _visibility_cache.size():
 		changed = true
-		for key in _visibility_cache.keys():
+		for key: Variant in _visibility_cache.keys():
 			if not used.has(key):
 				_visibility_cache.erase(key)
 	if changed or _terrain_mask == null:
-		# All eyes paint white. Overlaps can write the same byte directly.
-		var mask := PackedByteArray()
-		mask.resize(N * N)
-		for cells: PackedInt32Array in _visibility_cache.values():
-			for index in cells:
-				mask[index] = 255
-		var image := Image.create_from_data(N, N, false, Image.FORMAT_L8, mask)
-		if _terrain_mask == null:
-			_terrain_mask = ImageTexture.create_from_image(image)
-		else:
-			_terrain_mask.update(image)
+		_paint_terrain_mask()
+
+
+## The sight-map pixels an eye (x, y, z, range) sees over the ground.
+func _sight_of(eye: Vector4, k: float, o: float) -> PackedInt32Array:
+	var pixels := {}
+	var center := Vector2((eye.x + o) * k, (eye.z + o) * k)
+	var radius := ceili(eye.w * k)
+	var origin := Vector2i(center)
+	if Rect2i(0, 0, N, N).has_point(origin):
+		pixels[origin.y * N + origin.x] = true
+	# Sweep the horizon once per bearing; testing every pixel with a
+	# full ray would repeat the same terrain thousands of times.
+	var bearings := maxi(32, ceili(TAU * radius))
+	for bearing in bearings:
+		var direction := Vector2.from_angle(bearing * TAU / bearings)
+		var horizon := -INF
+		for step in range(1, radius + 1):
+			var pixel := Vector2i(center + direction * step)
+			if pixel.x < 0 or pixel.y < 0 or pixel.x >= N or pixel.y >= N:
+				break
+			var target := Vector3((pixel.x + 0.5) / k - o, 0, (pixel.y + 0.5) / k - o)
+			var distance := Vector2(target.x - eye.x, target.z - eye.z).length()
+			if distance > eye.w or distance < 0.1:
+				continue
+			var index := pixel.y * N + pixel.x
+			if _pixel_heights[index] == INF:
+				_pixel_heights[index] = world.terrain.deform_at(target)
+			var height := _pixel_heights[index] - eye.y
+			if (height + 1.5) / distance >= horizon:
+				pixels[index] = true
+			horizon = maxf(horizon, height / distance)
+	return PackedInt32Array(pixels.keys())
+
+
+## All eyes paint white. Overlaps can write the same byte directly.
+func _paint_terrain_mask() -> void:
+	var mask := PackedByteArray()
+	mask.resize(N * N)
+	for cells: PackedInt32Array in _visibility_cache.values():
+		for index in cells:
+			mask[index] = 255
+	var image := Image.create_from_data(N, N, false, Image.FORMAT_L8, mask)
+	if _terrain_mask == null:
+		_terrain_mask = ImageTexture.create_from_image(image)
+	else:
+		_terrain_mask.update(image)
 
 
 const INVERT_SHADER := """
@@ -291,6 +338,7 @@ uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform vec3 shade : source_color = vec3(0.8, 0.81, 0.85);
 uniform float origin = -500.0;  // the sight map's corner (m)
 uniform float span = 1000.0;  // and how much ground it covers
+uniform float strength = 1.0;  // 0 through someone's eyes: no shading
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);  // the whole screen, in front of everything
@@ -311,7 +359,7 @@ void fragment() {
 		// out of sight is darker; anything high in the air (aircraft) is left alone
 		float ground = terrain_height(deform_tex, (wp.xz + __MAP_HALF__) / __MAP_SIZE__);
 		float dark = (1.0 - smoothstep(0.1, 0.9, seen)) * (1.0 - smoothstep(16.0, 34.0, wp.y - ground));
-		k = mix(vec3(1.0), shade, dark);
+		k = mix(vec3(1.0), shade, dark * strength);
 	}
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ALBEDO = vec3(0.0);

@@ -67,7 +67,7 @@ const EDGE := 60.0
 const LENGTH := Vector2(260.0, 760.0)
 
 var atmo: Atmosphere
-var world
+var world: Variant
 var grid: WeatherGrid
 var plumes: SmokePlumes  # the smoke hanging close up (volumetric fog only)
 var trails: DustTrails  # the dust vehicles raise close up (volumetric fog only)

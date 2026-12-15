@@ -79,7 +79,7 @@ func _gui_input(ev: InputEvent) -> void:
 
 
 func _spot_changes(info: Dictionary) -> void:
-	for o in info.get("objs", []):
+	for o: Variant in info.get("objs", []):
 		var key := String(o[1])
 		var st := int(o[2])
 		var was := int(_states.get(key, -1))
@@ -143,7 +143,7 @@ func _draw_panel(info: Dictionary) -> void:
 	var h := 50.0
 	var folded := 0
 	var lost := 0
-	for o in objs:
+	for o: Variant in objs:
 		if not adv and _folded(o):  # (the adviser shows its own done a moment, then drops it)
 			folded += 1
 			if int(o[2]) == MissionDirector.FAILED:

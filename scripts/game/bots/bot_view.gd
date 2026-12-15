@@ -40,6 +40,17 @@ static func name_side(w: World, team: int, bot_name: String) -> void:
 func observe(w: World, team: int) -> Dictionary:
 	var r := w.rules
 	var enemy := 1 - team
+	var mine := _own_structures(w, team)
+	var hq: Structure = r.depots[team]
+	var ehq: Structure = r.depots[enemy]
+	return {"t": snappedf(w.time, 0.1), "winner": w.winner, "team": team, "side": Defs.TEAM_NAMES[team], "map_half": MapDims.HALF,
+		"supply": r.supply_total(team), "income": r.income(team), "hq": (_xz(hq.position) as Variant) if hq else null,
+		"enemy_hq": (_xz(ehq.position) as Variant) if ehq else null, "upgrades": r.upgrades[team].keys(),
+		"squads": _own_squads(w, team), "vehicles": _own_vehicles(w, team), "structures": mine, "towns": _towns(r), "support": _support(r, team),
+		"enemy": {"soldiers": _seen_soldiers(w, team), "vehicles": _seen_vehicles(w, team), "structures": _seen[team].values()}}
+
+
+static func _own_squads(w: World, team: int) -> Array:
 	var squads := []
 	for sq: Squad in w.squads.values():
 		if sq.team != team or sq.members.is_empty():
@@ -55,12 +66,22 @@ func observe(w: World, team: int) -> Dictionary:
 		squads.append({"id": sq.sid, "kind": sq.kind, "men": alive.size(), "of": sq.members.size(), "pos": _xz(sq.centroid()),
 			"order": sq.order, "goal": _xz(sq.order_pos), "drill": sq.drill, "morale": roundi(sq.morale), "riding": riding,
 			"building": sq.build_target.eid if is_instance_valid(sq.build_target) and not sq.build_target.gone else 0})
+	return squads
+
+
+static func _own_vehicles(w: World, team: int) -> Array:
 	var vehicles := []
 	for v in w.vehicles:
 		if v.team != team or v.gone or v.hp <= 0.0:
 			continue
 		vehicles.append({"id": v.eid, "kind": v.vkind, "hp": roundi(v.hp), "max_hp": roundi(v.max_hp), "pos": _xz(v.position),
 			"pax": v.passengers.size(), "auto": v.is_auto()})
+	return vehicles
+
+
+## This side's buildings; the enemy's it can see now are noted in _seen.
+func _own_structures(w: World, team: int) -> Array:
+	var enemy := 1 - team
 	var mine := []
 	var seen_now := {}
 	for st in w.structures:
@@ -84,28 +105,40 @@ func observe(w: World, team: int) -> Dictionary:
 		var e: Entity = w.entities.get(eid)
 		if (e == null or e.gone) and not seen_now.has(eid) and _could_see(w, team, _seen[team][eid].pos):
 			_seen[team].erase(eid)
+	return mine
+
+
+static func _seen_soldiers(w: World, team: int) -> Array:
+	var enemy := 1 - team
 	var foes := []
 	for s in w.soldiers:
 		if s.team == enemy and s.life in [Soldier.Life.ALIVE, Soldier.Life.DOWNED] and s.visible_to_team(team):
 			foes.append({"id": s.eid, "type": s.utype, "pos": _xz(s.position), "squad": s.sid})
+	return foes
+
+
+static func _seen_vehicles(w: World, team: int) -> Array:
+	var enemy := 1 - team
 	var foe_veh := []
 	for v in w.vehicles:
 		if v.team == enemy and not v.gone and v.hp > 0.0 and v.visible_to_team(team):
 			foe_veh.append({"id": v.eid, "kind": v.vkind, "pos": _xz(v.position), "hp": roundi(v.hp)})
+	return foe_veh
+
+
+static func _towns(r: Rules) -> Array:
 	var towns := []
 	for tn: Variant in r.towns():
 		towns.append({"id": tn.eid, "name": tn.sname, "pos": _xz(tn.zone_c if tn.zone_c != Vector3.INF else tn.position),
 			"r": snappedf(tn.zone_r, 0.1), "owner": tn.team})
+	return towns
+
+
+static func _support(r: Rules, team: int) -> Array:
 	var support := []
 	for k: Variant in Defs.supports_for(team):
 		support.append({"kind": k, "cost": int(Defs.SUPPORT[k].cost), "ready_in": maxi(0, ceili(r.support_left(team, k)))})
-	var hq: Structure = r.depots[team]
-	var ehq: Structure = r.depots[enemy]
-	return {"t": snappedf(w.time, 0.1), "winner": w.winner, "team": team, "side": Defs.TEAM_NAMES[team], "map_half": MapDims.HALF,
-		"supply": r.supply_total(team), "income": r.income(team), "hq": (_xz(hq.position) as Variant) if hq else null,
-		"enemy_hq": (_xz(ehq.position) as Variant) if ehq else null, "upgrades": r.upgrades[team].keys(),
-		"squads": squads, "vehicles": vehicles, "structures": mine, "towns": towns, "support": support,
-		"enemy": {"soldiers": foes, "vehicles": foe_veh, "structures": _seen[team].values()}}
+	return support
 
 
 ## Whether side `team` has eyes on a spot now (any of its men or vehicles
@@ -121,85 +154,90 @@ func _could_see(w: World, team: int, xz: Array) -> bool:
 ## Gives side `team`'s orders, in turn, and says what came of each.
 static func act(w: World, team: int, orders: Array) -> Array:
 	var out := []
-	var peer := -1 - team
 	for i in orders.size():
 		if i >= MAX_ORDERS:
-			out.append({"ok": false, "error": "more than %d orders in one act" % MAX_ORDERS})
-			continue
-		var o: Variant = orders[i]
-		if not o is Dictionary:
-			out.append({"ok": false, "error": "an order is an object: {t: ..., ...}"})
-			continue
-		var d: Dictionary = o.duplicate(true)
-		var t := String(d.get("t", ""))
-		if not t in ORDERS:
-			out.append({"ok": false, "error": "unknown order %s (one of %s)" % [t, ", ".join(ORDERS)]})
-			continue
-		for k: String in ["team", "peer"]:
-			d.erase(k)
-		var bad := _bad_fields(d)
-		if bad != "":
-			out.append({"ok": false, "error": bad})
-			continue
-		# places come as [x, z] (or {v3: ...}, as the test port has them)
-		for k: String in ["pos", "face", "dir", "assault"]:
-			if d.get(k) is Array:
-				d[k] = _v3(d[k])
-		if d.get("items") is Array:
-			d["items"] = (d["items"] as Array).map(func(it: Variant) -> Variant: return [_v3(it[0])] + it.slice(1) if it is Array and not it.is_empty() and it[0] is Array else it)
-		var res := {"ok": true}
-		var sqs: Array = w._command_squads(peer, d.get("squads", []))
-		var vehs: Array = w._command_vehicles(peer, d.get("vehicles", []))
-		if d.has("squads") or d.has("vehicles"):
-			res["squads"] = sqs.size()
-			res["vehicles"] = vehs.size()
-			if sqs.is_empty() and vehs.is_empty() and not t in ["fire_mission"]:
-				res = {"ok": false, "error": "none of those squads or vehicles are yours to command"}
-				out.append(res)
-				continue
-		if d.has("pos") and not d.pos is Vector3:
-			out.append({"ok": false, "error": "pos is [x, z]"})
-			continue
-		# what an order can be checked for before it's given: a building's
-		# ground, a queue's room and price, a support's cooldown
-		var st: Variant = w.entities.get(int(d.get("building", 0)))
-		match t:
-			"build":
-				# "search": R - anywhere within R m of pos that will take it
-				# (spot: the same search for everyone)
-				if d.has("search") and d.get("pos") is Vector3:
-					var found: Variant = spot(w, team, String(d.get("kind", "")), d.pos, float(d.get("yaw", 0.0)), clampf(float(d.search), 3.0, 60.0))
-					d.erase("search")
-					if found == null:
-						out.append({"ok": false, "error": "nowhere within that search of pos takes it"})
-						continue
-					d["pos"] = _v3(found)
-					res["pos"] = found
-				var err := w.placement_error(team, String(d.get("kind", "")), d.get("pos", Vector3.INF), float(d.get("yaw", 0.0)))
-				if err != "":
-					out.append({"ok": false, "error": err})
-					continue
-			"train", "research":
-				if not st is Structure or st.team != team:
-					out.append({"ok": false, "error": "building %s isn't one of yours" % str(d.get("building"))})
-					continue
-		var supply0 := w.rules.supply_total(team)
-		var n0 := w.structures.size()
-		var q0: int = st.queue.size() if st is Structure else 0
-		w.log_input(peer, d)
-		w.execute_cmd(peer, d)
-		match t:
-			"build":
-				if w.structures.size() <= n0:
-					res = {"ok": false, "error": "not placed (not enough supply near it, or outside the build radius of a FOB)"}
-			"train", "research":
-				if st.queue.size() <= q0:
-					res = {"ok": false, "error": "not queued (queue full, not enough supply at a FOB near it, research needed first, or not made there)"}
-			"support":
-				if w.rules.supply_total(team) >= supply0:
-					res = {"ok": false, "error": "not called (cooldown, or not enough supply)"}
-		out.append(res)
+			out.append(_fail("more than %d orders in one act" % MAX_ORDERS))
+		else:
+			out.append(_act_one(w, team, orders[i]))
 	return out
+
+
+static func _fail(error: String) -> Dictionary:
+	return {"ok": false, "error": error}
+
+
+## Checks one order, gives it, and says what came of it.
+static func _act_one(w: World, team: int, o: Variant) -> Dictionary:
+	var peer := -1 - team
+	if not o is Dictionary:
+		return _fail("an order is an object: {t: ..., ...}")
+	var d: Dictionary = o.duplicate(true)
+	var t := String(d.get("t", ""))
+	if not t in ORDERS:
+		return _fail("unknown order %s (one of %s)" % [t, ", ".join(ORDERS)])
+	for k: String in ["team", "peer"]:
+		d.erase(k)
+	var bad := _bad_fields(d)
+	if bad != "":
+		return _fail(bad)
+	# places come as [x, z] (or {v3: ...}, as the test port has them)
+	for k: String in ["pos", "face", "dir", "assault"]:
+		if d.get(k) is Array:
+			d[k] = _v3(d[k])
+	if d.get("items") is Array:
+		d["items"] = (d["items"] as Array).map(func(it: Variant) -> Variant: return [_v3(it[0])] + it.slice(1) if it is Array and not it.is_empty() and it[0] is Array else it)
+	var res := {"ok": true}
+	var sqs: Array = UnitOrders.squads_of(w, peer, d.get("squads", []))
+	var vehs: Array = UnitOrders.vehicles_of(w, peer, d.get("vehicles", []))
+	if d.has("squads") or d.has("vehicles"):
+		res["squads"] = sqs.size()
+		res["vehicles"] = vehs.size()
+		if sqs.is_empty() and vehs.is_empty() and not t in ["fire_mission"]:
+			return _fail("none of those squads or vehicles are yours to command")
+	if d.has("pos") and not d.pos is Vector3:
+		return _fail("pos is [x, z]")
+	var st: Variant = w.entities.get(int(d.get("building", 0)))
+	var err := _before(w, team, t, d, st, res)
+	if err != "":
+		return _fail(err)
+	var supply0 := w.rules.supply_total(team)
+	var n0 := w.structures.size()
+	var q0: int = st.queue.size() if st is Structure else 0
+	w.log_input(peer, d)
+	w.execute_cmd(peer, d)
+	match t:
+		"build":
+			if w.structures.size() <= n0:
+				return _fail("not placed (not enough supply near it, or outside the build radius of a FOB)")
+		"train", "research":
+			if st.queue.size() <= q0:
+				return _fail("not queued (queue full, not enough supply at a FOB near it, research needed first, or not made there)")
+		"support":
+			if w.rules.supply_total(team) >= supply0:
+				return _fail("not called (cooldown, or not enough supply)")
+	return res
+
+
+## What an order can be checked for before it's given ("" if it's fine): a
+## building's ground, a queue's building. A build's "search" is settled here,
+## into d's pos (and res's).
+static func _before(w: World, team: int, t: String, d: Dictionary, st: Variant, res: Dictionary) -> String:
+	match t:
+		"build":
+			# "search": R - anywhere within R m of pos that will take it
+			# (spot: the same search for everyone)
+			if d.has("search") and d.get("pos") is Vector3:
+				var found: Variant = spot(w, team, String(d.get("kind", "")), d.pos, float(d.get("yaw", 0.0)), clampf(float(d.search), 3.0, 60.0))
+				d.erase("search")
+				if found == null:
+					return "nowhere within that search of pos takes it"
+				d["pos"] = _v3(found)
+				res["pos"] = found
+			return w.placement_error(team, String(d.get("kind", "")), d.get("pos", Vector3.INF), float(d.get("yaw", 0.0)))
+		"train", "research":
+			if not st is Structure or st.team != team:
+				return "building %s isn't one of yours" % str(d.get("building"))
+	return ""
 
 
 ## What's wrong with an order's fields, as far as can be told before it's

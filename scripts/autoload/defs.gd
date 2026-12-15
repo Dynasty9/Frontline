@@ -332,7 +332,7 @@ const DEMO_SUPPORT := ["a10", "wipeout", "ac130", "blackfish", "airstrike", "buz
 func _init() -> void:
 	var roster := VehicleRoster.table()
 	VEHICLES.merge(roster)
-	for k in roster:
+	for k: Variant in roster:
 		var d: Dictionary = roster[k]
 		var team := int(d.team)
 		if team < 0 or team > 1:
@@ -354,7 +354,7 @@ func supports_open(team: int, have: Array) -> Array:
 
 func supports_for(team: int) -> Array:
 	var out := []
-	for k in SUPPORT:
+	for k: Variant in SUPPORT:
 		if int(SUPPORT[k].team) == team and team >= 0:
 			out.append(k)
 	return out
@@ -462,6 +462,15 @@ var UPGRADES := {
 	"c_coastal": {"name": "Coastal Patrol", "cost": 220, "time": 50.0, "teams": [0], "branch": "sea", "col": 1, "tier": 3, "requires": "c_riverine",
 		"unlocks": ["patrol_ship"],
 		"desc": "A patrol ship with a stabilised cannon: it owns the coast and shoots up anything on the shore."},
+	"c_torpedo": {"name": "Torpedo Boats", "cost": 200, "time": 45.0, "teams": [0], "branch": "sea", "col": 1, "tier": 2, "requires": "c_riverine",
+		"unlocks": ["torpedo_boat"],
+		"desc": "Fast attack craft with four heavyweight torpedoes: one hit sinks a patrol ship, three a cruiser."},
+	"c_cruisers": {"name": "Surface Fleet", "cost": 320, "time": 70.0, "teams": [0], "branch": "sea", "col": 2, "tier": 3, "requires": "c_coastal",
+		"unlocks": ["cruiser"],
+		"desc": "A guided-missile cruiser: 5-inch guns that shell the shore, missiles for anything flying, a Phalanx and torpedoes."},
+	"c_battleships": {"name": "Battleship", "cost": 480, "time": 100.0, "teams": [0], "branch": "sea", "col": 2, "tier": 4, "requires": "c_cruisers",
+		"unlocks": ["battleship"],
+		"desc": "A modernised battleship brought out of reserve: nine 16-inch guns that flatten anything spotted 380 m inland."},
 	# ---------------------------------------------------------------- Rebels: land
 	"r_advisers": {"name": "Foreign Advisers", "cost": 150, "time": 40.0, "teams": [1], "branch": "land", "col": 0, "tier": 2,
 		"unlocks": ["btr", "marid", "kamysh", "qilin_at", "btr82a", "bmp3"],
@@ -498,6 +507,15 @@ var UPGRADES := {
 	"r_navy": {"name": "CSAT Riverine Craft", "cost": 200, "time": 45.0, "teams": [1], "branch": "sea", "col": 1, "tier": 3, "requires": "r_gunboats",
 		"unlocks": ["speedboat_hmg"],
 		"desc": "CSAT's armoured riverine craft: a grenade launcher, a heavy machine gun and a squad aboard."},
+	"r_torpedo": {"name": "CSAT Torpedo Boats", "cost": 200, "time": 45.0, "teams": [1], "branch": "sea", "col": 1, "tier": 2, "requires": "r_gunboats",
+		"unlocks": ["torpedo_boat_csat"],
+		"desc": "CSAT's fast torpedo boats, four torpedoes each: one hit sinks a patrol ship, three a cruiser."},
+	"r_cruisers": {"name": "CSAT Surface Fleet", "cost": 320, "time": 70.0, "teams": [1], "branch": "sea", "col": 2, "tier": 3, "requires": "r_navy",
+		"unlocks": ["cruiser_csat"],
+		"desc": "A CSAT missile cruiser: twin 130 mm guns that shell the shore, missiles for anything flying, 30 mm guns against rockets, and torpedoes."},
+	"r_battleships": {"name": "CSAT Battleship", "cost": 480, "time": 100.0, "teams": [1], "branch": "sea", "col": 2, "tier": 4, "requires": "r_cruisers",
+		"unlocks": ["battleship_csat"],
+		"desc": "CSAT's battleship: nine 406 mm guns that flatten anything spotted 380 m inland."},
 	# ---------------------------------------------------------------- the last step: special weapons
 	"c_nuke": {"name": "Nuclear Release", "cost": 600, "time": 120.0, "teams": [0], "branch": "land", "col": 2, "tier": 4, "requires": "c_armour",
 		"unlocks": ["nuke"],
@@ -516,16 +534,16 @@ func unlocked_by(team: int, item: String) -> String:
 	if team < 0 or team > 1:
 		return ""
 	if (_unlocks[0] as Dictionary).is_empty() and (_unlocks[1] as Dictionary).is_empty():
-		for k in UPGRADES:
-			for t in UPGRADES[k].teams:
-				for it in UPGRADES[k].get("unlocks", []):
+		for k: Variant in UPGRADES:
+			for t: Variant in UPGRADES[k].teams:
+				for it: Variant in UPGRADES[k].get("unlocks", []):
 					_unlocks[int(t)][String(it)] = k
 	return String((_unlocks[team] as Dictionary).get(item, ""))
 
 
 ## What a step of the tree needs researched first ([] if nothing).
 func requires_of(key: String) -> Array:
-	var r = UPGRADES.get(key, {}).get("requires", [])
+	var r: Variant = UPGRADES.get(key, {}).get("requires", [])
 	if r is String:
 		return [r]
 	return r as Array
@@ -584,7 +602,7 @@ func obb_overlap(c1: Vector2, h1: Vector2, r1: float, c2: Vector2, h2: Vector2, 
 	var a1 := _axes(r1)
 	var a2 := _axes(r2)
 	var d := c2 - c1
-	for ax in [a1[0], a1[1], a2[0], a2[1]]:
+	for ax: Variant in [a1[0], a1[1], a2[0], a2[1]]:
 		var p1: float = h1.x * absf(a1[0].dot(ax)) + h1.y * absf(a1[1].dot(ax))
 		var p2: float = h2.x * absf(a2[0].dot(ax)) + h2.y * absf(a2[1].dot(ax))
 		if absf(d.dot(ax)) > p1 + p2:

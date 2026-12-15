@@ -232,17 +232,17 @@ static func chair(k: BuildingKit, p: Vector3, yaw: float, col: Color, fallen := 
 static func table(k: BuildingKit, size: Vector3, wood: Color, rng: RandomNumberGenerator) -> void:
 	var c := Vector3(rng.randf_range(-0.4, 0.4), FLOOR, rng.randf_range(-0.3, 0.3))
 	var t := k.at_point(c, Vector3(0, rng.randf_range(-0.12, 0.12) + (PI * 0.5 if size.z > size.x else 0.0), 0))
-	var L := 1.4
-	var W := 0.85
+	var length := 1.4
+	var width := 0.85
 	var h := 0.75
 	t.part(BuildingKit.shape("table", func() -> Array:
-		var pieces := [BuildingKit.piece(Vector3(L, 0.04, W), Vector3(0, h - 0.02, 0))]
+		var pieces := [BuildingKit.piece(Vector3(length, 0.04, width), Vector3(0, h - 0.02, 0))]
 		for sx: float in [-1.0, 1.0]:
 			for sz: float in [-1.0, 1.0]:
-				pieces.append(BuildingKit.piece(Vector3(0.055, h - 0.04, 0.055), Vector3(sx * (L * 0.5 - 0.06), (h - 0.04) * 0.5, sz * (W * 0.5 - 0.06))))
+				pieces.append(BuildingKit.piece(Vector3(0.055, h - 0.04, 0.055), Vector3(sx * (length * 0.5 - 0.06), (h - 0.04) * 0.5, sz * (width * 0.5 - 0.06))))
 		return pieces), "wood", Transform3D.IDENTITY, wood)
 	if rng.randf() < 0.5:
-		t.box(Vector3(L * 0.72, 0.006, W + 0.08), Vector3(0, h + 0.003, 0), "canvas", [Color(0.88, 0.86, 0.8), Color(0.62, 0.2, 0.16), Color(0.32, 0.42, 0.56)][rng.randi() % 3], Vector3.ZERO, false)
+		t.box(Vector3(length * 0.72, 0.006, width + 0.08), Vector3(0, h + 0.003, 0), "canvas", [Color(0.88, 0.86, 0.8), Color(0.62, 0.2, 0.16), Color(0.32, 0.42, 0.56)][rng.randi() % 3], Vector3.ZERO, false)
 	for i in rng.randi_range(1, 3):
 		t.cyl(0.11, 0.1, 0.015, Vector3(rng.randf_range(-0.5, 0.5), h + 0.012, rng.randf_range(-0.25, 0.25)), "paint", Color(0.9, 0.89, 0.85), Vector3.ZERO, 10, false)
 	if rng.randf() < 0.6:
@@ -252,7 +252,7 @@ static func table(k: BuildingKit, size: Vector3, wood: Color, rng: RandomNumberG
 		for sz: float in [-1.0, 1.0]:
 			var back := rng.randf_range(0.0, 0.25)
 			var fallen := rng.randf() < 0.08
-			chair(t, Vector3(sx, 0, sz * (W * 0.5 + 0.12 + back)), 0.0 if sz < 0.0 else PI, chair_col, fallen)
+			chair(t, Vector3(sx, 0, sz * (width * 0.5 + 0.12 + back)), 0.0 if sz < 0.0 else PI, chair_col, fallen)
 
 
 # --- a shop ----------------------------------------------------------------------------

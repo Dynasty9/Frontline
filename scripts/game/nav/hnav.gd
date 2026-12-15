@@ -74,6 +74,9 @@ var terrain_revision := 0
 var danger_revision := [0, 0]
 var built := false
 var danger: Array = [PackedFloat32Array(), PackedFloat32Array()]
+## Per side, the clusters its danger may be above nought in (set_danger's
+## `hot`), or null where that isn't known and every cluster is looked at.
+var _danger_hot: Array = [PackedInt32Array(), PackedInt32Array()]
 # What a rebuild needs to tell what changed:
 var ver := PackedInt32Array()  # per cluster: goes up whenever one of its cells really changes
 var edge_ver := PackedInt32Array()  # per cluster side (left, right, top, bottom): the same, for the cells along that edge
@@ -437,12 +440,12 @@ func _link_all() -> void:
 ## again, so it's copied rather than built a second and third time.
 func _flush() -> void:
 	_bulk = false
-	var g0 = graphs[PLAIN]
+	var g0: Variant = graphs[PLAIN]
 	var whole: bool = g0.has_method("add_points") and g0.has_method("copy_from")
 	var fresh: bool = g0.get_point_count() == 0
 	_fill(g0, _b_w, whole)
 	for t in 2:
-		var g = g_team[t]
+		var g: Variant = g_team[t]
 		var d: PackedFloat32Array = danger[t]
 		if whole and fresh and g.get_point_count() == 0 and d.count(0.0) == d.size():
 			g.copy_from(g0)
@@ -458,7 +461,7 @@ func _flush() -> void:
 	_b_pairs = PackedInt64Array()
 
 
-func _fill(g, weights: PackedFloat64Array, whole: bool) -> void:
+func _fill(g: Variant, weights: PackedFloat64Array, whole: bool) -> void:
 	if whole:
 		g.add_points(_b_ids, _b_pos, weights)
 		g.connect_pairs(_b_pairs)
@@ -640,7 +643,7 @@ func _relink(k: int, before: Array) -> bool:
 		basis[k] = bas
 	cost_ver[k] = ver[k]
 	var nbas := bas.size()
-	var search := native_costs()
+	var search := _repair_costs()
 	if search != null:
 		cm = _cost_unknown(search, k, nodes, at, bp, cm, nbas)
 		if _unfinished:
@@ -704,6 +707,21 @@ static func native_costs() -> RefCounted:
 		if ClassDB.class_exists("ClusterCosts") and not OS.has_environment("FL_GD_COSTS"):
 			_native_costs = ClassDB.instantiate("ClusterCosts")
 	return _native_costs if OS.get_thread_caller_id() == OS.get_main_thread_id() else null
+
+
+## This graph's own native search for repairs (one a graph: it remembers
+## what it searched on this graph's ground, and reuses a cost for as long as
+## none of the ground that search looked at has changed), where the game has
+## the native search at all.
+var _repairs: RefCounted = null
+
+
+func _repair_costs() -> RefCounted:
+	if native_costs() == null:
+		return null
+	if _repairs == null:
+		_repairs = ClassDB.instantiate("ClusterCosts")
+	return _repairs
 
 
 ## Fills in the costs the loop in _relink is about to search for, all in one
@@ -784,7 +802,7 @@ func _fresh_danger(k: int) -> void:
 		if mid_f[t * NCC + k] == f:
 			continue
 		mid_f[t * NCC + k] = f
-		var g = g_team[t]
+		var g: Variant = g_team[t]
 		for m: int in cl_mids[k]:
 			g.set_point_weight_scale(m, float(node_base[m]) * f)
 
@@ -818,14 +836,14 @@ func _g_connect(a: int, b: int) -> void:
 func _g_remove(id: int) -> void:
 	node_cl.erase(id)
 	node_base.erase(id)
-	for g in graphs:
+	for g: Variant in graphs:
 		if g.has_point(id):
 			g.remove_point(id)
 
 
 ## Joins a and b through a mid node so that walking a -> mid -> b costs `c`.
-func _link(a: int, b: int, c: float, ci: int, temp) -> void:
-	var g0 = graphs[PLAIN]
+func _link(a: int, b: int, c: float, ci: int, temp: Variant) -> void:
+	var g0: Variant = graphs[PLAIN]
 	var pa: Vector3 = g0.get_point_position(a)
 	var pb: Vector3 = g0.get_point_position(b)
 	var l := pa.distance_to(pb)
@@ -868,11 +886,11 @@ func _danger_ns(a: int, b: int) -> Vector4i:
 
 func _clear_border(a: int, b: int) -> void:
 	var k := _bkey(a, b)
-	for id in border_nodes.get(k, []):
+	for id: Variant in border_nodes.get(k, []):
 		# its intra links go with it
 		var ci: int = node_cl.get(id, -1)
 		if ci >= 0:
-			for other in cl_nodes[ci]:
+			for other: Variant in cl_nodes[ci]:
 				var mk := _key(id, other)
 				if mids.has(mk):
 					var m: int = mids[mk]
@@ -881,7 +899,7 @@ func _clear_border(a: int, b: int) -> void:
 					_g_remove(m)
 		_g_remove(id)
 		node_cell.erase(id)
-		for cj in [a, b]:
+		for cj: Variant in [a, b]:
 			(cl_nodes[cj] as Array).erase(id)
 	border_nodes.erase(k)
 
@@ -936,13 +954,13 @@ func _border_picks(a: int, b: int) -> PackedInt32Array:
 				elif not cheap and cheap_start >= 0:
 					var mid := (cheap_start + j - 1) >> 1
 					var near := false
-					for q in picks:
+					for q: Variant in picks:
 						if absi(int(q) - mid) < 3:
 							near = true
 					if not near:
 						picks.append(mid)
 					cheap_start = -1
-			for p in picks:
+			for p: Variant in picks:
 				out.append(p)
 			run_start = -1
 	return out
@@ -1061,24 +1079,45 @@ func _local_cost(lg: AStarGrid2D, a: Vector2i, b: Vector2i) -> float:
 # --- danger ------------------------------------------------------------------------------
 
 ## Each side's danger map (0..4 per cluster); reweights only the clusters that changed.
-func set_danger(team: int, values: PackedFloat32Array) -> void:
+## A side's new danger map. `hot` lists every cluster where it is above
+## nought, each once (Rules._danger_maps): then only those, and the ones hot
+## last time, are compared with the old map, the rest being nought in both.
+## Without it, every cluster is.
+func set_danger(team: int, values: PackedFloat32Array, hot: Variant = null) -> void:
 	var old: PackedFloat32Array = danger[team]
 	danger[team] = values
+	var was: Variant = _danger_hot[team]
+	_danger_hot[team] = hot
 	if not built:
 		return
-	var g = graphs[team + 1]
-	for ci in NCC:
-		if old[ci] != values[ci]:
-			danger_n[team * NCC + ci] += 1
-		if absf(old[ci] - values[ci]) < 0.05:
-			continue
-		danger_revision[team] += 1
-		var f := 1.0 + values[ci]
-		for id in cl_nodes[ci]:
-			g.set_point_weight_scale(id, f)
-		for m in cl_mids[ci]:
-			g.set_point_weight_scale(m, float(node_base.get(m, 1.0)) * f)
-		mid_f[team * NCC + ci] = f
+	if was == null or hot == null:
+		for ci in NCC:
+			_danger_cell(team, ci, old, values)
+		return
+	# hot now or last time, in the order a pass over every cluster takes
+	var look := PackedInt32Array(was as PackedInt32Array)
+	look.append_array(hot)
+	look.sort()
+	var last := -1
+	for ci: int in look:
+		if ci != last:
+			_danger_cell(team, ci, old, values)
+			last = ci
+
+
+func _danger_cell(team: int, ci: int, old: PackedFloat32Array, values: PackedFloat32Array) -> void:
+	if old[ci] != values[ci]:
+		danger_n[team * NCC + ci] += 1
+	if absf(old[ci] - values[ci]) < 0.05:
+		return
+	danger_revision[team] += 1
+	var f := 1.0 + values[ci]
+	var g: Variant = graphs[team + 1]
+	for id: Variant in cl_nodes[ci]:
+		g.set_point_weight_scale(id, f)
+	for m: Variant in cl_mids[ci]:
+		g.set_point_weight_scale(m, float(node_base.get(m, 1.0)) * f)
+	mid_f[team * NCC + ci] = f
 
 
 # --- queries -----------------------------------------------------------------------------
@@ -1091,7 +1130,7 @@ func route(a: Vector2i, b: Vector2i, team: int, care: float) -> Array[Vector2i]:
 	if not built:
 		build()
 	var gi := team + 1 if care > 0.0 and team >= 0 and team < 2 else PLAIN
-	var g = graphs[gi]
+	var g: Variant = graphs[gi]
 	var ca := cluster_of(a)
 	var cb := cluster_of(b)
 	var s_id := next_id
@@ -1102,11 +1141,11 @@ func route(a: Vector2i, b: Vector2i, team: int, care: float) -> Array[Vector2i]:
 	_g_add(g_id, Vector3(b.x + 0.5, 0, b.y + 0.5), cb)
 	var la := local_grid(ca)
 	var lb := local_grid(cb)
-	for id in cl_nodes[ca]:
+	for id: Variant in cl_nodes[ca]:
 		var c := _local_cost(la, a, node_cell[id])
 		if c >= 0.0:
 			_link(s_id, id, c, ca, temp)
-	for id in cl_nodes[cb]:
+	for id: Variant in cl_nodes[cb]:
 		var c2 := _local_cost(lb, b, node_cell[id])
 		if c2 >= 0.0:
 			_link(g_id, id, c2, cb, temp)
@@ -1122,7 +1161,7 @@ func route(a: Vector2i, b: Vector2i, team: int, care: float) -> Array[Vector2i]:
 			out.append(b)
 		elif node_cell.has(id):
 			out.append(node_cell[id])
-	for m in temp:
+	for m: Variant in temp:
 		_g_remove(m)
 	_g_remove(s_id)
 	_g_remove(g_id)

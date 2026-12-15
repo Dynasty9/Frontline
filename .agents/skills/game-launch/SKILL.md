@@ -36,6 +36,20 @@ happen", that's `sim` (a counter in `--stats`, or the test port), never a render
 - **No sound** (`--audio-driver Dummy`; the movie writer still records the game's audio).
 - **Below-normal CPU priority**, held for the whole run (windowed Godot raises itself to
   above normal as it starts; the launcher lowers it again).
+- **One turn at a time on the machine** (`tools/machine_queue.py`): rendered profiles wait
+  for the machine-wide render slot (one on the whole computer, whichever session asks),
+  `sim` for one of two sim slots, and both first for free memory (and video memory). While
+  another session has the turn it prints `machine_queue: ... queued for the render slot behind
+  <who>`: that is normal, let it wait. `python tools/machine_queue.py status` shows the queue.
+  On Windows the run sits in a job object: below normal priority it can't raise, a hard CPU
+  cap (render 50 % of the machine, sim 15 %), a memory cap, and it dies with the launcher, so
+  no game is ever left running. All running jobs' caps together stay under 80 % of the
+  machine, so a job can also wait `for CPU`. `--timeout` counts from the start of the turn,
+  and a queued run without one is stopped after 30 minutes (`--timeout 0`: never), so a
+  hung game can't hold everyone's turn. The launcher refuses a checkout without the native
+  extension (`python tools/build_native.py`), where the game would hang at a parse error,
+  and makes the folders of `--screenshot`/movie paths. `live` runs
+  aren't queued; `--no-queue` skips the queue and caps (timing runs on a quiet machine only).
 - **`--max-fps 60`** on rendered profiles (`--max-fps 0` to lift it, e.g. for GPU timing).
 - Rendered profiles add `--perf=0` (the user's settings may show the FPS overlay) and their
   `--preset`; your own switches after `--` win (they come last).
@@ -74,6 +88,12 @@ The exit code is the game's: a test run exits 1 if a script error happened anywh
 (`TESTRUN failed`, with `SCRIPT ERROR` lines in the output).
 
 ## Gotchas
+
+- Anything heavy you run without the launcher (an encode, an import, a build, a tool's own
+  Godot) goes through the same queue: `python tools/machine_queue.py run encode --label
+  "hero clip" -- ffmpeg ...`, or `machine_queue.run(cmd, "render", "what it is", ...)` from
+  Python (a drop-in for `subprocess.run`). Never start several renders side by side to save
+  time: they queue anyway, and that's what kept locking the reference PC up.
 
 - Relative output paths after `--` (`--screenshot=build/x.png`) are made absolute against
   the folder you ran the launcher from: Godot changes into the project folder (for `web`, a

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/grass-without-stutter.md",
+  "summary": "Grass patches fill their MultiMesh with one buffer instead of a render-thread command per instance.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix with no visible change: nothing to show in a clip. Measured on the MacBook with --hitch-log on a 240 s 2048 m AI battle, seed 3.",
+  "source_ref": "claude/project-thread-p2fdeq",
+  "sources": [],
+  "output": null
+}

@@ -213,6 +213,7 @@ func _recipes() -> Array:
 		["boom_sub_1", _boom_sub],
 		["debris_rain_0", _debris_rain],
 		["debris_rain_1", _debris_rain],
+		["ear_ring", _ear_ring],  # (shell_shock)
 		["snap_0", _snap],
 		["snap_1", _snap],
 		["snap_2", _snap],
@@ -271,7 +272,7 @@ func _make(i: int, recipes: Array, made: Array) -> void:
 
 
 func _setup_buses() -> void:
-	for b in BUSES:
+	for b: Variant in BUSES:
 		if AudioServer.get_bus_index(b) >= 0:
 			continue
 		var i := AudioServer.bus_count
@@ -309,10 +310,10 @@ func dump_dir() -> String:
 
 func dump(dir: String) -> void:
 	_ensure()
-	for sname in RECORDINGS:
+	for sname: Variant in RECORDINGS:
 		stream(sname)
 	DirAccess.make_dir_recursive_absolute(dir)
-	for k in streams:
+	for k: Variant in streams:
 		(streams[k] as AudioStreamWAV).save_to_wav(dir.path_join(String(k) + ".wav"))
 
 
@@ -408,6 +409,51 @@ func blast_layers(pos: Vector3, size: float, bus := &"Effects") -> void:
 	var reach := 45.0 + 35.0 * heavy
 	if d < reach:
 		duck(lerpf(5.0, 12.0, heavy) * (1.0 - d / reach))
+
+
+var _shock_filters := {}
+var _shock_tw: Tween
+
+
+## A shell close to the commander's own ears (CommanderView.blast_near): the
+## battle goes dull and far away, as through cotton, and comes back over a
+## few seconds, while a high ring sounds in his ears over it (on the
+## interface's bus: the muffling doesn't touch it). `k` 0..1, how bad.
+func shell_shock(k: float) -> void:
+	if not enabled or k < 0.05:
+		return
+	for bus_name: StringName in [&"Effects", &"Ambience"]:
+		if not _shock_filters.has(bus_name):
+			var bi := AudioServer.get_bus_index(bus_name)
+			if bi < 0:
+				continue
+			var filter := AudioEffectLowPassFilter.new()
+			filter.cutoff_hz = 20000.0
+			AudioServer.add_bus_effect(bi, filter)
+			_shock_filters[bus_name] = filter
+	var start := lerpf(2600.0, 380.0, clampf(k, 0.0, 1.0))
+	var first: AudioEffectLowPassFilter = _shock_filters.values()[0] if not _shock_filters.is_empty() else null
+	if first and first.cutoff_hz < start:
+		start = first.cutoff_hz  # (already deafer from the last one)
+	if _shock_tw:
+		_shock_tw.kill()
+	_shock_tw = create_tween().set_parallel(true)
+	for f: AudioEffectLowPassFilter in _shock_filters.values():
+		f.cutoff_hz = start
+		_shock_tw.tween_property(f, "cutoff_hz", 20000.0, 1.0 + 3.5 * k).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	# (the ringing comes from a really close one, and one ringing doesn't start
+	# again for every burst after it: only for a louder one, once it has faded)
+	var now := Time.get_ticks_msec()
+	if k >= 0.3 and (now >= _ring_until or k > _ring_k + 0.25):
+		_ring_until = now + 6000
+		_ring_k = k
+		ui("ear_ring", lerpf(-30.0, -13.0, clampf(k, 0.0, 1.0)))
+	elif now >= _ring_until:
+		_ring_k = 0.0
+
+
+var _ring_until := 0
+var _ring_k := 0.0
 
 
 var _duck_fx: AudioEffectAmplify
@@ -741,7 +787,7 @@ func _wind_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	for k: int in [1, 2, 3, 5, 8]:
 		parts.append([float(k), rng.randf() * TAU, rng.randf_range(0.5, 1.0) / pow(float(k), 0.6)])
 	var top := 0.0
-	for p in parts:
+	for p: Variant in parts:
 		top += float(p[2])
 	var g := 0.0
 	var f := 0.0
@@ -753,7 +799,7 @@ func _wind_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:
 		if i % 32 == 0:
 			var t := float(i) / RATE
 			var v := 0.0
-			for p in parts:
+			for p: Variant in parts:
 				v += float(p[2]) * sin(TAU * float(p[0]) * t / secs + float(p[1]))
 			g = 0.5 + 0.5 * v / top
 			f = 2.0 * sin(PI * (230.0 + 420.0 * g) / RATE)
@@ -857,6 +903,23 @@ func _boom_sub(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	for i in n:
 		s[i] *= clampf(float(n - 1 - i) / (0.15 * RATE), 0.0, 1.0)
 	return _wav(_peak(s, 0.95))
+
+
+## The ringing in a man's ears after a blast close by: a thin high tone,
+## two near pitches beating slowly against each other, there at once and
+## fading over four seconds.
+func _ear_ring(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var dur := 4.5
+	var n := int(dur * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var f := rng.randf_range(3300.0, 3900.0)
+	var beat := rng.randf_range(4.0, 7.0)
+	for i in n:
+		var t := float(i) / RATE
+		var env := (1.0 - exp(-t * 60.0)) * exp(-t * 0.75) * clampf((dur - t) / 0.4, 0.0, 1.0)
+		s[i] = (sin(TAU * f * t) + 0.6 * sin(TAU * (f + beat) * t)) * env
+	return _wav(_peak(s, 0.5))
 
 
 ## The earth a shell threw coming back down round you: a patter of clods
@@ -1681,7 +1744,7 @@ func _coo(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	var s := PackedFloat32Array()
 	s.resize(n)
 	var lp := 0.0
-	for c in [[0.03, 0.22, 400.0, 470.0], [0.32, 0.42, 470.0, 380.0], [0.82, 0.36, 430.0, 360.0]]:
+	for c: Variant in [[0.03, 0.22, 400.0, 470.0], [0.32, 0.42, 470.0, 380.0], [0.82, 0.36, 430.0, 360.0]]:
 		var at: float = c[0]
 		var dur: float = c[1]
 		var ph := 0.0
@@ -1721,7 +1784,7 @@ func _gull(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	var n := int(1.1 * RATE)
 	var s := PackedFloat32Array()
 	s.resize(n)
-	for c in [[0.02, 0.42, 1500.0, 2300.0, 1300.0], [0.55, 0.16, 1700.0, 2000.0, 1500.0], [0.78, 0.16, 1650.0, 1950.0, 1450.0]]:
+	for c: Variant in [[0.02, 0.42, 1500.0, 2300.0, 1300.0], [0.55, 0.16, 1700.0, 2000.0, 1500.0], [0.78, 0.16, 1650.0, 1950.0, 1450.0]]:
 		var at: float = c[0]
 		var dur: float = c[1]
 		var ph := 0.0

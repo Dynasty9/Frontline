@@ -51,6 +51,8 @@ func _ready() -> void:
 	_chart_shallows()
 	_water_view()
 	atmo.sun.rotation.x = deg_to_rad(-39)
+	# the battle sets its haze every frame, and this stage runs none: without it the air stays solid fog
+	atmo._apply_haze(Atmosphere.HAZE_DISTANCE)
 	_headland()
 	_stage_traffic()
 	add_child(rig)
@@ -283,7 +285,7 @@ func _headland() -> void:
 		tree.position = ORIGIN + p
 		tree.rotation.y = a
 		tree.scale *= 0.63 + 0.24 * sin(a)
-		Structure.tree_model(tree, i + 27, 2)
+		TreeModels.tree_model(tree, i + 27, 2)
 
 ## Stage the background along the actual route so traffic passes behind the subject between cuts.
 func _stage_traffic() -> void:

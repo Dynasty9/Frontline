@@ -27,9 +27,9 @@ const SHUTTERS := [Color(0.24, 0.36, 0.27), Color(0.31, 0.39, 0.46), Color(0.36,
 ## the house is dark (`lamps` false: hit, or a ruin). True if a lamp is lit.
 ## `party`: the ends it shares with the house next door in a terrace (1 the
 ## -x end, 2 the +x end), blind walls with no window in them.
-static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, material: String, col: Color, trim: Color, rng: RandomNumberGenerator, lamps := true, party := 0) -> bool:
+static func upper(k: BuildingKit, span: float, width: float, y0: float, y1: float, material: String, col: Color, trim: Color, rng: RandomNumberGenerator, lamps := true, party := 0) -> bool:
 	var h := y1 - y0
-	k.box(Vector3(L - 0.4, 0.22, W - 0.4), Vector3(0, y0 - 0.1, 0), "plaster", Color(0.8, 0.78, 0.74))
+	k.box(Vector3(span - 0.4, 0.22, width - 0.4), Vector3(0, y0 - 0.1, 0), "plaster", Color(0.8, 0.78, 0.74))
 	var lit := false
 	var curtains: String = ["drapes", "drapes", "blind", "nets", ""][rng.randi() % 5]
 	var fabric: Color = BuildingFurnishings.FABRICS[rng.randi() % BuildingFurnishings.FABRICS.size()]
@@ -43,8 +43,8 @@ static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, mate
 	var guards := dress.randf() < 0.3
 	# (the long walls run across the corners, the ends fit between them, as
 	# the walls under them are laid)
-	var sides := [[Vector3(0, y0, -(W * 0.5 + 0.2)), PI, L], [Vector3(0, y0, W * 0.5 + 0.2), 0.0, L],
-		[Vector3(-(L * 0.5 + 0.2), y0, 0), -PI * 0.5, W - 0.4], [Vector3(L * 0.5 + 0.2, y0, 0), PI * 0.5, W - 0.4]]
+	var sides := [[Vector3(0, y0, -(width * 0.5 + 0.2)), PI, span], [Vector3(0, y0, width * 0.5 + 0.2), 0.0, span],
+		[Vector3(-(span * 0.5 + 0.2), y0, 0), -PI * 0.5, width - 0.4], [Vector3(span * 0.5 + 0.2, y0, 0), PI * 0.5, width - 0.4]]
 	for si in 4:
 		var s: Array = sides[si]
 		var fk := k.at_point(s[0], Vector3(0, s[1], 0))
@@ -73,7 +73,7 @@ static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, mate
 			var opts := {"material": material, "wall": col, "frame": trim, "curtains": curtains, "curtain": fabric}
 			# (a room front or back reaches halfway through the house; one at
 			# an end, halfway along it: what the glass shows of it, WindowRooms)
-			opts["room"] = clampf((W if si < 2 else L) * 0.5, 2.5, 4.5)
+			opts["room"] = clampf((width if si < 2 else span) * 0.5, 2.5, 4.5)
 			if rng.randf() < 0.3:
 				opts["glazing"] = 0.85
 				if lamps:

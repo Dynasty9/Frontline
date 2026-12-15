@@ -49,7 +49,7 @@ func push(text: String) -> void:
 	if not _cur.is_empty() and String(_cur[1]) == String(parts[1]):
 		_age = minf(_age, 0.5)
 		return
-	for q in _queue:
+	for q: Variant in _queue:
 		if String(q[1]) == String(parts[1]):
 			return
 	_queue.append([String(parts[0]), String(parts[1])])
@@ -103,7 +103,7 @@ func _draw() -> void:
 	UiKit.caps_at(self, Vector2(cx - fw * 0.5 + 12.0, y), from, 11, UiKit.fa(UiKit.ACCENT, a))
 	y += 20.0
 	var left := shown
-	for ln in lines:
+	for ln: Variant in lines:
 		var s := String(ln)
 		var part := s.substr(0, clampi(left, 0, s.length()))
 		left -= s.length() + 1

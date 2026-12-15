@@ -13,7 +13,7 @@ Open an issue with the **Bug report** template. The most useful reports include:
 
 ## Running the game from source
 
-You need **Godot 4.7** (the standard build, not .NET). Open `project.godot` and press F5, or:
+You need **Godot 4.8** (the standard build, not .NET). Open `project.godot` and press F5, or:
 
 ```
 godot --path .
