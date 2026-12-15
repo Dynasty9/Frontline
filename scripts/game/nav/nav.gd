@@ -676,6 +676,35 @@ func _find_path(from: Vector3, to: Vector3, vehicle: bool, team: int, care: floa
 	return out
 
 
+## How far a vehicle (or a man) would go from `from` to `to`, by the
+## hierarchy's way between them without working out every cell of it: its
+## turning points joined up, a little short of the route find_path would
+## give (which keeps to the same points), and where it ends (its free cell
+## nearest `to`). [-1.0, Vector3.INF] where there's no way. A fifth or less
+## of what the whole route costs across the map: for a question such as
+## "is there a way at all, and about how long".
+func way_length(from: Vector3, to: Vector3, vehicle := false, team := -1) -> Array:
+	var g := veh if vehicle else inf
+	var h: HNav = hnav_v if vehicle else hnav_i
+	var a := cell_of(from)
+	var b := cell_of(to)
+	if g.is_point_solid(a):
+		a = _nearest_free(g, a)
+	if g.is_point_solid(b):
+		b = _nearest_free(g, b)
+	if g.is_point_solid(a) or g.is_point_solid(b) or g.disconnected(a, b) or h == null or not h.built:
+		return [-1.0, Vector3.INF]
+	if a == b:
+		return [0.0, center(b)]
+	var wps: Array[Vector2i] = h.route(a, b, team, 0.0)
+	if wps.size() < 2:
+		return [-1.0, Vector3.INF]
+	var length := 0.0
+	for i in wps.size() - 1:
+		length += Defs.flat(center(wps[i + 1]) - center(wps[i])).length()
+	return [length, center(b)]
+
+
 ## The route from `from`, setting off from its free cell `a`.
 func _route(from: Vector3, to: Vector3, vehicle: bool, team: int, care: float, tracks: bool, a: Vector2i) -> PackedVector3Array:
 	var g := tracked if tracks else (veh if vehicle else inf)

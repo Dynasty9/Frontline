@@ -1321,3 +1321,23 @@ fade, and the last step always lands on the parts' own transparency.
 | --- | --- | --- |
 | scenery construction, worst frame | 17.4 ms | 9.9 ms |
 | its frames over 16 ms | 5 | 0 |
+
+## The commanders ask "is there a way over?" without working out the route (15 December 2026)
+
+A commander's first look at the battle (3 and 4 s in) was its slowest: 35 to
+60 ms in the cloud, 20 to 36 ms on the Mac. Most of it was
+`CommanderBridges.cross_river` asking whether rivers cut the way from its front
+FOB to where it means to attack: it worked out the whole vehicle route, some
+2 km and 180 points, every cell of every leg of it (20 to 42 ms), only to add
+up its length. `Nav.way_length` answers from the hierarchy's way alone (its
+turning points joined up), which is all the question needs.
+
+| cloud, AI battle seed 3, first looks | before | this |
+| --- | --- | --- |
+| the river question, team 0 / team 1 | 28-48 ms / 19-34 ms | 10.4 ms / 8.6 ms |
+| whole first look, team 0 / team 1 | 38-63 ms / 27-44 ms | 26.9 ms / 18.2 ms |
+
+The AI battles on seeds 3 and 7 come out the same as before (240 of 240
+fingerprints each), and the six bridge scenarios pass. What's left of the first
+look is the hierarchy's own search across the map (about 8 ms), the economy
+(4-7 ms) and the military orders (4-9 ms).
