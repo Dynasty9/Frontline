@@ -1003,7 +1003,7 @@ func _view_process(dt: float) -> void:
 		if not srv:
 			net_pos += vel * dt
 	if smoke_fx:
-		world.fx.vfx.set_smoke_screen(smoke_fx, smoke_r)
+		world.fx.vfx.projectiles.set_smoke_screen(smoke_fx, smoke_r)
 
 
 func on_despawn() -> void:
@@ -1036,7 +1036,7 @@ func _build_model() -> void:
 		ProjectileKind.SMOKE:
 			_build_grenade(true)
 			if world.fx and world.fx.vfx:
-				smoke_fx = world.fx.vfx.make_smoke_screen()
+				smoke_fx = world.fx.vfx.projectiles.make_smoke_screen()
 				smoke_fx.position = Vector3(0, 0.6, 0)
 				add_child(smoke_fx)
 		ProjectileKind.JET:
@@ -1072,13 +1072,13 @@ func _build_model() -> void:
 			# the re-entry vehicle: a long cone, drawn big, glowing from the way down
 			_build_shell(5.0)
 			if world.fx and world.fx.vfx:
-				trail = world.fx.vfx.make_shell_trail(true)
+				trail = world.fx.vfx.projectiles.make_shell_trail(true)
 				model.add_child(trail)
 			Sfx.play_far("jet", 2.0, 0.6)
 		ProjectileKind.AC105:
 			_build_shell(1.5)
 			if world.fx and world.fx.vfx:
-				trail = world.fx.vfx.make_shell_trail(true)
+				trail = world.fx.vfx.projectiles.make_shell_trail(true)
 				model.add_child(trail)
 		ProjectileKind.AC40, ProjectileKind.AC25:
 			# tracer: a glowing streak raining down from the orbit
@@ -1095,7 +1095,7 @@ func _build_model() -> void:
 			model.add_child(_vm.root)
 			Sfx.play_far("jet", -2.0, 0.82)
 			if world.fx and world.fx.vfx:
-				_gun_smoke = world.fx.vfx.make_gun_smoke()
+				_gun_smoke = world.fx.vfx.projectiles.make_gun_smoke()
 				world.fx.vfx.add_child(_gun_smoke)
 		ProjectileKind.AC130:
 			_vm = VehicleModels.build(mk if mk != "" else "ac130", team if team >= 0 else 0, eid)
@@ -1589,7 +1589,7 @@ func _add_motor(nozzle: float, sz: float, ground_light: bool, side := 0.0) -> vo
 		return
 	var vfx: Vfx = world.fx.vfx
 	if world.fx.gunfx == null:
-		trail = vfx.make_trail(maxf(vel.length(), ROCKET_TOP.get(ptype, 60.0)), true)
+		trail = vfx.projectiles.make_trail(maxf(vel.length(), ROCKET_TOP.get(ptype, 60.0)), true)
 		trail.position = Vector3(0, 0, nozzle + 0.15)
 		model.add_child(trail)
 		return
