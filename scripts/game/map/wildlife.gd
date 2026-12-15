@@ -179,6 +179,7 @@ var _look_xf := Transform3D.IDENTITY  # (FL_WILDLIFE_LOOK) the camera, as last p
 var _look_eye := Vector3.INF  # (FL_WILDLIFE_LOOK) where the camera is, eased behind a bird put off its nest
 var _launched: Soarer = null  # (FOLLOW=nest) the last bird put off its nest, followed up as it climbs away
 var _launched_t := 0.0  # and how long ago
+var _followed_nest := Vector3.INF  # (FOLLOW=nest) the nest the camera keeps on (the first found with its bird home)
 
 
 func _ready() -> void:
@@ -383,10 +384,12 @@ func _one_of(kind: String) -> Vector3:
 	if kind == "dead":
 		return (_dead[0] as Carcass).p if not _dead.is_empty() else Vector3.INF
 	if kind == "nest":
-		var home := _nests.one_home() if _nests != null else Vector3.INF
-		if home.x == INF and _launched != null and _launched.on:
+		# (the one nest, then its bird once it's put up: never another's)
+		if _launched != null and _launched.on:
 			return _launched.p
-		return home
+		if _followed_nest.x == INF and _nests != null:
+			_followed_nest = _nests.one_home()
+		return _followed_nest
 	var groups: Array = {"birds": _flocks, "ducks": _ducks, "soarer": _soarers, "bat": _bats, "rat": _runners, "hare": _runners,
 		"fish": _schools, "dolphins": _pods, "crab": _crabs, "deer": _herds, "coyote": _herds, "bear": _herds}.get(kind, [])
 	var flying := Vector3.INF
@@ -1651,8 +1654,9 @@ func launch_eagle(p: Vector3, from_p: Vector3) -> void:
 	s.alt0 = s.alt
 	s.lift = s.alt + 2.5 * sin(t * 0.13 + s.k) - p.y
 	s.heave = 0.0
-	_launched = s
-	_launched_t = 0.0
+	if _followed_nest.x == INF or p.distance_to(_followed_nest) < 1.0:
+		_launched = s
+		_launched_t = 0.0
 
 
 ## The mesh a soaring bird (or a bat) is drawn with.
