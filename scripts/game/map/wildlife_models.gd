@@ -630,3 +630,136 @@ static func bear_mesh() -> ArrayMesh:
 	_legs(st, [Vector3(0.15, 0.55, -0.38), Vector3(0.14, 0.28, -0.37), Vector3(0.14, 0.0, -0.42)],
 		[Vector3(0.16, 0.58, 0.36), Vector3(0.15, 0.28, 0.4), Vector3(0.14, 0.0, 0.34)], Vector3(0.12, 0.085, 0.07), Vector3(0.14, 0.09, 0.075), P_TIP)
 	return st.commit()
+
+
+# --- a big bird of prey sitting up (WildlifeNests' bald eagle) ------------------------------------
+
+## A bald eagle sitting up on its nest, modelled in that pose (not the flying
+## bird folded): feet at the origin, facing -z. Its body stands steeply up
+## from the tail to a deep breast; the folded wings lie along its sides from
+## the shoulder, the wrist standing out a little at the front, down to the
+## long primaries crossing over the tail; the white tail fans out below them,
+## a wedge; the white head on a thick neck, a heavy yellow hooked bill; the
+## legs feathered to the toes ("trousers"), yellow feet gripping with dark
+## talons. About 0.8 m from the feet to the crown. Nothing moves in the shader
+## (UV2.x 0): it turns as a whole.
+static func perched_raptor_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ring: int = [10, 8, 6][lod]
+	# the body: up its axis from the vent to the base of the neck [centre, half
+	# width, half depth (front to back)]
+	_tube(st, [[Vector3(0.0, 0.1, 0.1), 0.0, 0.0], [Vector3(0.0, 0.115, 0.08), 0.07, 0.065], [Vector3(0.0, 0.16, 0.06), 0.1, 0.09], [Vector3(0.0, 0.24, 0.04), 0.12, 0.105],
+		[Vector3(0.0, 0.34, 0.01), 0.13, 0.12], [Vector3(0.0, 0.44, -0.015), 0.12, 0.115], [Vector3(0.0, 0.52, -0.025), 0.09, 0.09],
+		[Vector3(0.0, 0.57, -0.03), 0.065, 0.07]], ring, P_BACK, P_BELLY)
+	# the neck and the head, white: a thick neck into a flat-crowned head
+	# with the brow jutting over the eye
+	_tube(st, [[Vector3(0.0, 0.53, -0.025), 0.075, 0.075], [Vector3(0.0, 0.6, -0.04), 0.06, 0.062], [Vector3(0.0, 0.655, -0.06), 0.058, 0.07],
+		[Vector3(0.0, 0.69, -0.08), 0.052, 0.07], [Vector3(0.0, 0.715, -0.09), 0.032, 0.05], [Vector3(0.0, 0.725, -0.095), 0.0, 0.0]], ring, P_HEAD, P_HEAD)
+	# the bill: deep at the base, hooked down at the tip
+	_tube(st, [[Vector3(0.0, 0.675, -0.135), 0.022, 0.026], [Vector3(0.0, 0.67, -0.17), 0.017, 0.022], [Vector3(0.0, 0.66, -0.195), 0.011, 0.016],
+		[Vector3(0.0, 0.638, -0.205), 0.006, 0.008], [Vector3(0.0, 0.625, -0.198), 0.0, 0.0]], maxi(4, ring - 4), P_BILL, P_BILL)
+	if lod < 2:
+		# the eyes, under the brow
+		for sx: float in [1.0, -1.0]:
+			var e := Vector3(sx * 0.047, 0.685, -0.115)
+			_stick(st, e - Vector3(sx * 0.006, 0.0, 0.0), e + Vector3(sx * 0.006, 0.0, 0.0), 0.011, 0.009, P_TIP, P_TIP)
+	# the folded wings, wrapped round its sides and back: each row an arc of
+	# an ellipse a little wider than the body [height, centre z, half width,
+	# half depth, front angle, back angle] (0 the side, PI/2 straight behind),
+	# from the shoulder down to the crossed primaries over the tail
+	var wing := [[0.56, -0.025, 0.095, 0.085, -0.15, 1.2], [0.47, -0.012, 0.137, 0.13, -0.4, 1.38], [0.37, 0.012, 0.148, 0.138, -0.42, 1.42],
+		[0.27, 0.048, 0.134, 0.13, -0.3, 1.46], [0.17, 0.1, 0.1, 0.108, -0.08, 1.5], [0.07, 0.19, 0.048, 0.06, 0.35, 1.55]]
+	for sx: float in [1.0, -1.0]:
+		_folded_wing(st, wing, sx)
+	# the tail: a white wedge below the wingtips, angled down and back
+	var tb := Vector3(0.0, 0.15, 0.12)
+	var tt := Vector3(0.0, 0.0, 0.3)
+	for side: float in [1.0, -1.0]:
+		var n := (tt - tb).cross(Vector3(1, 0, 0)).normalized() * side
+		var off := n * 0.008
+		_flat(st, [[tb + Vector3(0.04, 0, 0) + off, P_HEAD, 0.0], [tt + Vector3(0.075, 0.0, -0.005) + off, P_HEAD, 0.0], [tt + Vector3(-0.075, 0.0, -0.005) + off, P_HEAD, 0.0]], n)
+		_flat(st, [[tb + Vector3(0.04, 0, 0) + off, P_HEAD, 0.0], [tt + Vector3(-0.075, 0.0, -0.005) + off, P_HEAD, 0.0], [tb + Vector3(-0.04, 0, 0) + off, P_HEAD, 0.0]], n)
+		_flat(st, [[tt + Vector3(0.075, 0.0, -0.005) + off, P_HEAD, 0.0], [tt + Vector3(0.0, -0.01, 0.025) + off, P_HEAD, 0.0], [tt + Vector3(-0.075, 0.0, -0.005) + off, P_HEAD, 0.0]], n)
+	# the legs, feathered dark down to the feet, and the feet
+	for sx: float in [1.0, -1.0]:
+		var hip := Vector3(sx * 0.05, 0.17, 0.0)
+		var ankle := Vector3(sx * 0.055, 0.045, -0.01)
+		_stick(st, hip, ankle, 0.036, 0.024, P_BELLY, P_BELLY)
+		_stick(st, ankle, ankle + Vector3(0.0, -0.03, -0.005), 0.016, 0.014, P_BILL, P_BILL)
+		var foot := ankle + Vector3(0.0, -0.035, -0.005)
+		# three toes forward, spread, and one back; each ends in a dark talon
+		for t: Vector3 in [Vector3(-0.035, 0.0, -0.07), Vector3(0.0, 0.0, -0.08), Vector3(0.035, 0.0, -0.07), Vector3(0.0, 0.0, 0.055)]:
+			var to := foot + Vector3(t.x * sx, -0.005, t.z)
+			_stick(st, foot, to, 0.011, 0.008, P_BILL, P_BILL)
+			if lod == 0:
+				_stick(st, to, to + (to - foot).normalized() * 0.02 + Vector3(0.0, -0.012, 0.0), 0.006, 0.002, P_TIP, P_TIP)
+	return st.commit()
+
+
+## A smooth tube through rings [centre, half width (x), half depth (z)]: a
+## body standing up its own axis. Above/front of each ring's middle is
+## `front` (its breast), behind it `back`.
+static func _tube(st: SurfaceTool, secs: Array, seg: int, back: int, front: int) -> void:
+	var rings: Array = []
+	var n := secs.size()
+	for i in n:
+		var s: Array = secs[i]
+		var c: Vector3 = s[0]
+		var ax := ((secs[mini(i + 1, n - 1)][0] as Vector3) - (secs[maxi(i - 1, 0)][0] as Vector3)).normalized()
+		var side := Vector3.RIGHT
+		var fwd := ax.cross(side).normalized()  # (toward -z for an axis going up)
+		var ring: Array = []
+		for k in seg:
+			var a := TAU * k / seg
+			var dir := side * cos(a) * float(s[1]) + fwd * sin(a) * float(s[2])
+			var nrm := (side * cos(a) * maxf(float(s[2]), 1e-4) + fwd * sin(a) * maxf(float(s[1]), 1e-4)).normalized()
+			var part := front if fwd.dot(Vector3.FORWARD) * sin(a) > 0.15 else back
+			ring.append([c + dir, nrm, part])
+		rings.append(ring)
+	for i in n - 1:
+		var r0: Array = rings[i]
+		var r1: Array = rings[i + 1]
+		for k in seg:
+			var k2 := (k + 1) % seg
+			for v: Variant in [r0[k], r1[k], r1[k2], r0[k], r1[k2], r0[k2]]:
+				st.set_uv(Vector2.ZERO)
+				st.set_uv2(Vector2(0.0, float(v[2]) / 8.0))
+				st.set_normal(v[1])
+				st.add_vertex(v[0])
+
+
+## One folded wing on the side `sx`: a shell wrapped round the body from the
+## wrist at the front to its back, where the two wings almost meet, from the
+## shoulder down to the crossed primaries (rows of `wing`, see above); the
+## hand's long feathers part into three at the end.
+static func _folded_wing(st: SurfaceTool, wing: Array, sx: float) -> void:
+	var across: int = [5, 4, 3][lod]
+	var rows: Array = []
+	for w: Array in wing:
+		var row: Array = []
+		for j in across:
+			var ang := lerpf(float(w[4]), float(w[5]), float(j) / (across - 1))
+			var p := Vector3(sx * float(w[2]) * cos(ang), float(w[0]), float(w[1]) + float(w[3]) * sin(ang))
+			var nrm := Vector3(sx * cos(ang) / float(w[2]), 0.0, sin(ang) / float(w[3])).normalized()
+			row.append([p, nrm])
+		rows.append(row)
+	for i in rows.size() - 1:
+		var a: Array = rows[i]
+		var b: Array = rows[i + 1]
+		for j in across - 1:
+			for v: Variant in [a[j], b[j], b[j + 1], a[j], b[j + 1], a[j + 1]]:
+				st.set_uv(Vector2.ZERO)
+				st.set_uv2(Vector2(0.0, float(P_WING) / 8.0))
+				st.set_normal(v[1])
+				st.add_vertex(v[0])
+	if lod < 2:
+		# the primaries' tips, splayed a little past the wing's end
+		var end: Array = rows[rows.size() - 1]
+		var base: Vector3 = end[across / 2][0]
+		for k in 3:
+			var f := float(k - 1)
+			var tip := base + Vector3(-sx * 0.012 * (k + 1), -0.03 - 0.012 * (2 - k), 0.06 + 0.012 * f)
+			var w0 := base + Vector3(0.0, 0.012, -0.012 + 0.012 * f)
+			var w1 := base + Vector3(0.0, -0.012, 0.012 * f + 0.004)
+			_flat(st, [[w0, P_WING, 0.0], [tip, P_WING, 0.0], [w1, P_WING, 0.0]], Vector3(sx, 0.0, 0.0))

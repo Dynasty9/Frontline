@@ -1128,6 +1128,11 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			# the overhead line's timber pole, now and then with its transformer
 			# (BuildingUtility; the wires are strung from its insulators below)
 			BuildingUtility.pole(BuildingKit.baked(_bake, rng, _at), ex == 1, rng)
+			if ex is int and ex == BuildingNest.ON_POLE:
+				# out in the country a big bird has built on its crossarm
+				# (BuildingNest): the heap in the chunk, the loose sticks in
+				# its fine detail, which fades out a little way off
+				BuildingNest.nest(BuildingKit.baked(_bake, rng, _at), BuildingKit.baked(_fine_bake, rng, _at), _at.origin)
 		"hydrant":
 			# (BuildingKerbside)
 			BuildingKerbside.hydrant(BuildingKit.baked(_bake, rng, _at))

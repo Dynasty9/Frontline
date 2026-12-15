@@ -4,8 +4,8 @@ render_mode cull_disabled;
 
 // each species' colours (as picked: sRGB): back, belly, wing, wing tip and tail, head, bill and feet.
 // Sparrow, starling, crow, gull, buzzard, bat, mallard drake and duck, pigeon, sanderling,
-// golden eagle, white-tailed eagle, common crane, grey heron, great blue heron
-const vec3 PAL[90] = {
+// golden eagle, white-tailed eagle, common crane, grey heron, great blue heron, bald eagle
+const vec3 PAL[96] = {
 	vec3(0.47, 0.34, 0.22), vec3(0.72, 0.66, 0.56), vec3(0.44, 0.31, 0.2), vec3(0.22, 0.17, 0.13), vec3(0.42, 0.38, 0.35), vec3(0.3, 0.26, 0.22),
 	vec3(0.1, 0.11, 0.1), vec3(0.16, 0.15, 0.14), vec3(0.13, 0.13, 0.12), vec3(0.08, 0.08, 0.08), vec3(0.09, 0.12, 0.1), vec3(0.78, 0.64, 0.22),
 	vec3(0.07, 0.07, 0.08), vec3(0.09, 0.09, 0.1), vec3(0.08, 0.08, 0.09), vec3(0.05, 0.05, 0.06), vec3(0.07, 0.07, 0.08), vec3(0.05, 0.05, 0.05),
@@ -20,7 +20,8 @@ const vec3 PAL[90] = {
 	vec3(0.4, 0.32, 0.22), vec3(0.33, 0.25, 0.17), vec3(0.36, 0.28, 0.19), vec3(0.11, 0.09, 0.07), vec3(0.62, 0.55, 0.42), vec3(0.9, 0.8, 0.32),
 	vec3(0.4, 0.41, 0.43), vec3(0.45, 0.46, 0.47), vec3(0.37, 0.38, 0.4), vec3(0.08, 0.08, 0.09), vec3(0.07, 0.07, 0.07), vec3(0.3, 0.29, 0.27),
 	vec3(0.33, 0.355, 0.395), vec3(0.6, 0.6, 0.59), vec3(0.25, 0.275, 0.31), vec3(0.08, 0.08, 0.1), vec3(0.62, 0.62, 0.605), vec3(0.45, 0.385, 0.25),
-	vec3(0.3, 0.36, 0.46), vec3(0.42, 0.42, 0.46), vec3(0.28, 0.34, 0.44), vec3(0.09, 0.1, 0.14), vec3(0.56, 0.52, 0.5), vec3(0.74, 0.58, 0.24)
+	vec3(0.3, 0.36, 0.46), vec3(0.42, 0.42, 0.46), vec3(0.28, 0.34, 0.44), vec3(0.09, 0.1, 0.14), vec3(0.56, 0.52, 0.5), vec3(0.74, 0.58, 0.24),
+	vec3(0.35, 0.24, 0.15), vec3(0.3, 0.2, 0.12), vec3(0.33, 0.22, 0.135), vec3(0.15, 0.11, 0.075), vec3(0.95, 0.94, 0.9), vec3(0.96, 0.75, 0.2)
 };
 // where a wader's neck leaves its body (WildlifeModels.NECK_HERON, NECK_CRANE: y, z)
 const vec2 NECK_HERON = vec2(0.73, -0.13);
@@ -58,9 +59,9 @@ void vertex() {
 	lp = VERTEX * 60.0 / max(length(MODEL_MATRIX[0].xyz), 0.01);
 	mp = VERTEX;
 	mnz = NORMAL.z;
-	int species = clamp(int(INSTANCE_CUSTOM.g * 16.0 + 0.5), 0, 14);
+	int species = clamp(int(INSTANCE_CUSTOM.g * 16.0 + 0.5), 0, 15);
 	float aloft = 1.0 - INSTANCE_CUSTOM.b;
-	if (species >= 12) {
+	if (species >= 12 && species <= 14) {
 		// a wader: in the air its long legs trail straight out behind (UV y the
 		// hip's height); a heron draws its neck back onto its shoulders, a crane
 		// stretches its own out ahead (UV x how far along the neck)
@@ -105,7 +106,7 @@ void vertex() {
 		float c = cos(th);
 		float s = sin(th);
 		// (about the shoulder: a wader's stands high above its feet)
-		float pivot = species == 12 ? WING_CRANE : (species >= 13 ? WING_HERON : 0.0);
+		float pivot = species == 12 ? WING_CRANE : (species == 13 || species == 14 ? WING_HERON : 0.0);
 		VERTEX.y -= pivot;
 		VERTEX.xy = vec2(VERTEX.x * c - VERTEX.y * s, VERTEX.x * s + VERTEX.y * c);
 		VERTEX.y += pivot;
@@ -145,14 +146,24 @@ void fragment() {
 	if (detail >= 1 && spf > 10.5 && spf < 11.5 && pt > 2.5 && pt < 3.5 && abs(mp.x) < 0.1) {
 		c = vec3(0.93, 0.92, 0.88);  // a white-tailed eagle's tail
 	}
-	if (spf > 11.5 && pt > 1.5 && pt < 3.5 && abs(mp.x) > 0.1) {
+	if (spf > 14.5) {
+		// a bald eagle: the white of its head runs down the neck onto its
+		// shoulders, and its whole fan of a tail is white (at every distance:
+		// it's what tells one from far off, white at both ends of a dark bird)
+		if (pt < 1.5) {
+			c = mix(c, PAL[15 * 6 + 4], smoothstep(-0.19, -0.23, mp.z));
+		} else if (pt > 2.5 && pt < 3.5 && abs(mp.x) < 0.35 && mp.z > 0.15) {
+			c = vec3(0.94, 0.93, 0.89);
+		}
+	}
+	if (spf > 11.5 && spf < 14.5 && pt > 1.5 && pt < 3.5 && abs(mp.x) > 0.1) {
 		// a crane's flight feathers are black, the long secondaries along the
 		// trailing edge and the primaries at the tip; a heron's primaries too
 		float trail = smoothstep(0.0, 0.08, mp.z) * smoothstep(0.25, 0.4, abs(mp.x));
 		float tip = smoothstep(0.62, 0.8, abs(mp.x));
 		c = mix(c, vec3(0.07, 0.07, 0.08), spf < 12.5 ? max(trail, tip) : tip * 0.85);
 	}
-	if (detail >= 1 && spf > 11.5 && pt > 3.5 && pt < 4.5) {
+	if (detail >= 1 && spf > 11.5 && spf < 14.5 && pt > 3.5 && pt < 4.5) {
 		if (spf < 12.5) {
 			// a crane: the white stripe from behind the eye down the back of its
 			// black neck, and the red skin on its crown

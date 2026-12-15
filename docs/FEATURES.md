@@ -1307,6 +1307,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   fields in flocks and cross over in V formations, calling; golden eagles and, near the sea or over the marshes,
   white-tailed sea eagles circle high in thermals. How often each is seen depends on the country (no cranes in the
   desert). They're wary, going up long before a man is close.
+- Bald eagles soar mostly near water (rivers, lakes, marshes, the coast), and keep big stick nests on the crossarms
+  of a few country power poles, well away from the town and every village (at most four on a map, never two close
+  together; picked from where each pole stands, so the map is otherwise unchanged). A bird often sits on its nest,
+  looking about; men, vehicles, gunfire or a shell nearby put it up to soar, and it's back later when nobody's looking.
 - Capturing towns updates only changed supply-road geometry; unchanged roads and their drawings are retained. Road terrain painting checks the strip beside each segment, preserving the same ground and cover cells.
 - Country roads wind from HQ to HQ through the town, with a crossroad through the middle. On a road you're
   fast (vehicles +35%) but exposed. Mud slows everyone (vehicles badly) and leaves you exposed. Woods conceal you
