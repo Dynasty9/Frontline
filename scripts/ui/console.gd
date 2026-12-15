@@ -61,6 +61,17 @@ func _ready() -> void:
 
 
 func _build() -> void:
+	_build_backdrop()
+	var box := _build_box()
+	_build_tools(box)
+	_build_find_row(box)
+	_build_log(box)
+	_build_input_row(box)
+	_build_suggestions()
+
+
+## The hidden panel, its ink backdrop and the rule along its bottom edge.
+func _build_backdrop() -> void:
 	_panel = Control.new()
 	_panel.anchor_right = 1.0
 	_panel.anchor_bottom = HEIGHT
@@ -83,6 +94,10 @@ func _build() -> void:
 	edge.offset_top = -1.0
 	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(edge)
+
+
+## The column every row of the console stacks in.
+func _build_box() -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 14
@@ -91,6 +106,11 @@ func _build() -> void:
 	box.offset_bottom = -8
 	box.add_theme_constant_override("separation", 6)
 	_panel.add_child(box)
+	return box
+
+
+## Copy, save, find, latest, clear and text-size buttons along the top.
+func _build_tools(box: VBoxContainer) -> void:
 	var tools := HFlowContainer.new()
 	tools.add_theme_constant_override("h_separation", 8)
 	box.add_child(tools)
@@ -99,6 +119,10 @@ func _build() -> void:
 		button.text = entry[0]
 		button.pressed.connect(entry[1])
 		tools.add_child(button)
+
+
+## The find-in-output row, hidden until Find is pressed.
+func _build_find_row(box: VBoxContainer) -> void:
 	_find_row = HBoxContainer.new()
 	_find_row.visible = false
 	box.add_child(_find_row)
@@ -109,6 +133,10 @@ func _build() -> void:
 	_find_row.add_child(_find)
 	_find_status = UiKit.mono_label("", 12, UiKit.DIM)
 	_find_row.add_child(_find_status)
+
+
+## The scrolling output log.
+func _build_log(box: VBoxContainer) -> void:
 	_log = RichTextLabel.new()
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
@@ -123,6 +151,10 @@ func _build() -> void:
 	_log.add_theme_font_size_override("bold_font_size", 13)
 	_log.add_theme_color_override("default_color", UiKit.TEXT)
 	box.add_child(_log)
+
+
+## The ">" prompt, the command line and the hint under it.
+func _build_input_row(box: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
@@ -144,6 +176,10 @@ func _build() -> void:
 	row.add_child(_edit)
 	_hint = UiKit.mono_label(_hint_for(""), 12, UiKit.DIM)
 	box.add_child(_hint)
+
+
+## The suggestion list that pops up under the command line.
+func _build_suggestions() -> void:
 	_suggest = ConsoleSuggestions.new()
 	_suggest.console = self
 	_panel.add_child(_suggest)
