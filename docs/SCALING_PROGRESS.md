@@ -1278,3 +1278,29 @@ A reused cost is the one a search would find, to the bit:
 `tests/unit/cluster_costs.gd` checks 400 rounds of changes against a fresh
 search each time (and fails if a changed cell is ever let through), and the
 five fingerprinted fights come out the same as main.
+
+## The AI commanders find their bridges without walking the whole map (15 December 2026)
+
+On the Mac, the worst frames of an AI battle that weren't the graphics card
+were the AI commanders: 10 to 40 ms in one tick. Each commander thinks every
+two seconds or so, and every time it looked over its bridges it walked all of
+`World.structures` (12,330 on seed 3's 2048 m map, trees and walls included)
+to find the five bridges: about 7.5 ms a look. The world now keeps its bridges
+in their own list (`World.bridge_structures`, in the order they came, as
+`fob_structures` does), and `CommanderBridges` reads that.
+
+Every half minute a commander also searched a route across the map to see if
+a river cut the way to what it's attacking (15-30 ms). A way found is now kept
+(`CommanderBridges._way_between`) while the front FOB, the goal and every
+bridge's built and wrecked state stay as they were, for up to five minutes.
+
+| AI battle, seed 3, 2048 m map, 240 s, a commander's think | main | this |
+| --- | --- | --- |
+| median | 8.7 ms | 1.1 ms |
+| 90th percentile | 10.2 ms | 1.9 ms |
+| worst | 52.0 ms | 33.6 ms (the first look, at 3 s) |
+| all thinks together | 2,233 ms | 342 ms |
+
+The AI battles on seeds 3 and 7 come out the same as main (120 of 120
+fingerprints each), and the bridge scenarios (`bridge_ai`, `bridge_cross`)
+pass.
