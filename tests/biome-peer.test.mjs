@@ -23,6 +23,8 @@ test("an ENet client fights in the host's country, with the same bogs", { timeou
       client = spawn(executable, [...args, "--join=127.0.0.1", "--team=-1"]);
       client.stdout.on("data", (data) => { clientOutput += data; });
       client.stderr.on("data", (data) => { clientOutput += data; });
+      // (the host stays up till the client has loaded and answered, or gone)
+      client.on("exit", () => host.kill());
     }
   });
   host.stderr.on("data", (data) => { hostOutput += data; });

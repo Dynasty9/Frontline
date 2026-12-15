@@ -14,15 +14,20 @@ func run() -> void:
 	if game.args.has("land-host"):
 		print("LAND HOST ready")
 		print("LAND HOST ", JSON.stringify(land(world)))
-		while world.ready_peers.is_empty():
-			await process_frame
-		var end: float = world.time + 6.0
-		while world.time < end:
+		# (kept up until the test has the client's answer and stops it: a host
+		# that left a few seconds after the client connected took the battle
+		# away from a client still loading on a busy machine)
+		var until := Time.get_ticks_msec() + 200000
+		while Time.get_ticks_msec() < until:
 			await process_frame
 	else:
-		while world.client_loading():
+		while game.world != null and game.world.client_loading():
 			await process_frame
-		print("LAND CLIENT ", JSON.stringify(land(world)))
+		if game.world == null:
+			print("CLIENT lost the battle while loading")
+			quit(1)
+			return
+		print("LAND CLIENT ", JSON.stringify(land(game.world)))
 	quit()
 
 
