@@ -1375,7 +1375,24 @@ void fragment() {
 
 static func build_entries() -> Array:
 	var out := []
-	# who carries / mounts each weapon
+	var users := _weapon_users()
+	var squads_of := _unit_squads()
+	_weapon_entries(out, users)
+	_infantry_entries(out, squads_of)
+	_squad_entries(out)
+	_vehicle_entries(out)
+	_garage_entries(out)
+	_building_entries(out)
+	_town_entry(out)
+	_support_entries(out)
+	_cover_entries(out)
+	_drill_entries(out)
+	_upgrade_entries(out)
+	return out
+
+
+## Who carries or mounts each weapon: weapon key -> names.
+static func _weapon_users() -> Dictionary:
 	var users := {}
 	for u: Variant in Defs.UNITS:
 		var w: String = Defs.UNITS[u].weapon
@@ -1387,22 +1404,32 @@ static func build_entries() -> Array:
 			users[vw] = users.get(vw, []) + [String(Defs.VEHICLES[v].name)]
 	users["mmg"] = users.get("mmg", []) + ["MG Nest"]
 	users["m2"] = users.get("m2", []) + [".50 Cal Nest"]
+	return users
+
+
+## The squads each man serves in: unit key -> squad names.
+static func _unit_squads() -> Dictionary:
 	var squads_of := {}
 	for sq: Variant in Defs.SQUADS:
 		for m: Variant in Defs.SQUADS[sq].members:
 			if not String(Defs.SQUADS[sq].name) in squads_of.get(m, []):
 				squads_of[m] = squads_of.get(m, []) + [String(Defs.SQUADS[sq].name)]
-	# category maxima for the bars
-	var mx := func(table: Dictionary, f: Callable) -> float:
-		var best := 0.001
-		for k: Variant in table:
-			best = maxf(best, float(f.call(table[k])))
-		return best
+	return squads_of
 
-	# weapons
-	var wmax := {"dmg": mx.call(Defs.WEAPONS, func(w: Variant) -> Variant: return w.dmg), "range": mx.call(Defs.WEAPONS, func(w: Variant) -> Variant: return w.range),
-		"rpm": mx.call(Defs.WEAPONS, func(w: Variant) -> Variant: return 60.0 / float(w.interval)), "supp": mx.call(Defs.WEAPONS, func(w: Variant) -> Variant: return w.supp),
-		"dps": mx.call(Defs.WEAPONS, func(w: Variant) -> Variant: return _dps(w)), "acc": mx.call(Defs.WEAPONS, func(w: Variant) -> Variant: return w.acc)}
+
+## The largest of f over a table's entries (a category maximum for the bars).
+static func _max_of(table: Dictionary, f: Callable) -> float:
+	var best := 0.001
+	for k: Variant in table:
+		best = maxf(best, float(f.call(table[k])))
+	return best
+
+
+## The manual's entries for the weapons, each with who carries or mounts it.
+static func _weapon_entries(out: Array, users: Dictionary) -> void:
+	var wmax := {"dmg": _max_of(Defs.WEAPONS, func(w: Variant) -> Variant: return w.dmg), "range": _max_of(Defs.WEAPONS, func(w: Variant) -> Variant: return w.range),
+		"rpm": _max_of(Defs.WEAPONS, func(w: Variant) -> Variant: return 60.0 / float(w.interval)), "supp": _max_of(Defs.WEAPONS, func(w: Variant) -> Variant: return w.supp),
+		"dps": _max_of(Defs.WEAPONS, func(w: Variant) -> Variant: return _dps(w)), "acc": _max_of(Defs.WEAPONS, func(w: Variant) -> Variant: return w.acc)}
 	for k: Variant in Defs.WEAPONS:
 		if not users.has(k):
 			continue  # nothing in the game carries it
@@ -1446,8 +1473,10 @@ static func build_entries() -> Array:
 			],
 			"rel": ["Used by: " + ", ".join(users.get(k, []))]})
 
-	# infantry
-	var hmax: float = mx.call(Defs.UNITS, func(u: Variant) -> Variant: return u.hp)
+
+## The manual's entries for the men, each with the squads he serves in.
+static func _infantry_entries(out: Array, squads_of: Dictionary) -> void:
+	var hmax: float = _max_of(Defs.UNITS, func(u: Variant) -> Variant: return u.hp)
 	for k: Variant in Defs.UNITS:
 		var u: Dictionary = Defs.UNITS[k]
 		var wk: String = u.weapon
@@ -1480,9 +1509,11 @@ static func build_entries() -> Array:
 			"desc": _unit_desc(u), "stats": st,
 			"rel": (["In: " + ", ".join(squads_of.get(k, []))] if squads_of.has(k) else [])})
 
-	# squads
-	var cmax: float = mx.call(Defs.SQUADS, func(s: Variant) -> Variant: return s.cost)
-	var fmax: float = mx.call(Defs.SQUADS, func(s: Variant) -> Variant: return _squad_fire(s))
+
+## The manual's entries for the squads.
+static func _squad_entries(out: Array) -> void:
+	var cmax: float = _max_of(Defs.SQUADS, func(s: Variant) -> Variant: return s.cost)
+	var fmax: float = _max_of(Defs.SQUADS, func(s: Variant) -> Variant: return _squad_fire(s))
 	for k: Variant in Defs.SQUADS:
 		var s: Dictionary = Defs.SQUADS[k]
 		var names := []
@@ -1503,10 +1534,12 @@ static func build_entries() -> Array:
 				["Training time", ("%d s" % int(s.time)) if not free else "-", -1.0],
 			], "rel": ["Members: " + ", ".join(names), ("Dropped by: the " + dropped) if dropped != "" else "Trained at: " + ("the Barracks" if not free else ("an IFV (Factory)" if int(s.team) == 0 else "a BTR (Factory)"))]})
 
-	# vehicles
-	var vhp: float = mx.call(Defs.VEHICLES, func(v: Variant) -> Variant: return v.hp)
-	var vsp: float = mx.call(Defs.VEHICLES, func(v: Variant) -> Variant: return v.speed)
-	var vco: float = mx.call(Defs.VEHICLES, func(v: Variant) -> Variant: return v.cost)
+
+## The manual's entries for the vehicles the game fields.
+static func _vehicle_entries(out: Array) -> void:
+	var vhp: float = _max_of(Defs.VEHICLES, func(v: Variant) -> Variant: return v.hp)
+	var vsp: float = _max_of(Defs.VEHICLES, func(v: Variant) -> Variant: return v.speed)
+	var vco: float = _max_of(Defs.VEHICLES, func(v: Variant) -> Variant: return v.cost)
 	for k: Variant in Defs.VEHICLES:
 		var v: Dictionary = Defs.VEHICLES[k]
 		var arm: String = ["none (soft-skinned)", "light (stops rifle fire)", "heavy (small arms bounce off)"][clampi(int(v.armor), 0, 2)]
@@ -1565,7 +1598,10 @@ static func build_entries() -> Array:
 			"role": String(v.get("faction", "aircraft" if v.get("air", false) else ("tracked" if v.get("tracked", false) else "wheeled"))),
 			"sub": "%d hp · %s" % [int(v.hp), ", ".join(guns) if not guns.is_empty() else "unarmed"], "pattern": String(v.get("pattern", PATTERN.get(k, ""))),
 			"desc": String(v.desc), "stats": st2, "rel": rel})
-	# the rest of the Arma 3 garage: aircraft, boats, civilian vehicles
+
+
+## The manual's entries for the rest of the garage.
+static func _garage_entries(out: Array) -> void:
 	for g: Variant in VehicleRoster.garage():
 		var gteam := -1
 		var gf: String = g[3]
@@ -1578,9 +1614,11 @@ static func build_entries() -> Array:
 			"stats": [["Role", g[4], -1.0], ["Crew / passengers", g[6], -1.0], ["Top speed", "%d km/h" % int(g[7]), clampf(float(g[7]) / 1500.0, 0.0, 1.0)], ["Armament", g[8], -1.0]],
 			"rel": ["Faction: " + gf]})
 
-	# buildings and defences
-	var bhp: float = mx.call(Defs.BUILDINGS, func(b: Variant) -> Variant: return b.hp)
-	var bco: float = mx.call(Defs.BUILDINGS, func(b: Variant) -> Variant: return b.cost)
+
+## The manual's entries for the buildings and defences.
+static func _building_entries(out: Array) -> void:
+	var bhp: float = _max_of(Defs.BUILDINGS, func(b: Variant) -> Variant: return b.hp)
+	var bco: float = _max_of(Defs.BUILDINGS, func(b: Variant) -> Variant: return b.cost)
 	for k: Variant in Defs.BUILDINGS:
 		var b: Dictionary = Defs.BUILDINGS[k]
 		var tms: Array = b.teams
@@ -1616,7 +1654,9 @@ static func build_entries() -> Array:
 			"sub": "%d supply · %d hp" % [int(b.cost), int(b.hp)], "pattern": PATTERN.get(k, ""),
 			"desc": String(b.desc), "stats": st3, "rel": rel})
 
-	# the towns: taken, not built
+
+## The manual's entries for the town supply dumps.
+static func _town_entry(out: Array) -> void:
 	out.append({"cat": "bases", "key": "town", "name": "Town supply dump", "team": -1, "both": true,
 		"sub": "taken, not built · %d-%d supply a minute" % [int(Defs.TOWN_YIELD[0]), int(Defs.TOWN_YIELD[1])],
 		"pattern": "a town's stores: crated goods on pallets, fuel drums, the flag of whoever holds it",
@@ -1628,10 +1668,12 @@ static func build_entries() -> Array:
 			["Ground to hold", "%d m / %d m ring" % [int(Defs.TOWN_RADIUS[0]), int(Defs.TOWN_RADIUS[1])], -1.0],
 		], "rel": ["On every map: the town in the middle, a village on each country road", "Trucks to the holder's nearest FOB"]})
 
-	# fire support
-	var sco: float = mx.call(Defs.SUPPORT, func(s: Variant) -> Variant: return s.cost)
-	var scd: float = mx.call(Defs.SUPPORT, func(s: Variant) -> Variant: return s.cooldown)
-	var srr: float = mx.call(Defs.SUPPORT, func(s: Variant) -> Variant: return 0.0 if s.get("recon", false) else s.r)  # (a recon flight's sight is on another scale)
+
+## The manual's entries for the fire support.
+static func _support_entries(out: Array) -> void:
+	var sco: float = _max_of(Defs.SUPPORT, func(s: Variant) -> Variant: return s.cost)
+	var scd: float = _max_of(Defs.SUPPORT, func(s: Variant) -> Variant: return s.cooldown)
+	var srr: float = _max_of(Defs.SUPPORT, func(s: Variant) -> Variant: return 0.0 if s.get("recon", false) else s.r)  # (a recon flight's sight is on another scale)
 	for k: Variant in Defs.SUPPORT:
 		var s2: Dictionary = Defs.SUPPORT[k]
 		if int(s2.team) < 0:
@@ -1649,7 +1691,9 @@ static func build_entries() -> Array:
 			] + ([["Drops", "%s (%d men)" % [String(Defs.SQUADS[String(s2.drop)].name), (Defs.SQUADS[String(s2.drop)].members as Array).size()], -1.0],
 				["Jumps from", "%d m, about %d s coming down" % [int(Defs.PARA.alt), int(Defs.PARA.alt / Defs.PARA.fall)], -1.0]] if s2.has("drop") else []), "rel": ["Called from the support panel or Z, from minute %s" % ["one", "two", "three", "four", "five", "six"][clampi(from_min - 1, 0, 5)]]})
 
-	# battlefield cover
+
+## The manual's entries for the battlefield cover.
+static func _cover_entries(out: Array) -> void:
 	for c: Variant in COVER:
 		var m := Cover.FORT if c[2] == "trench" else (Cover.mat_of({"skind": c[2], "variant": c[3]}) if c[2] != "" else (Cover.HARD if c[0] == "c_crater" else -1))
 		var h: float = c[5]
@@ -1668,7 +1712,9 @@ static func build_entries() -> Array:
 			"sub": "%s · %s" % [(Cover.MAT_NAMES[m] if m >= 0 else "Concealment"), how], "desc": c[7], "stats": cst,
 			"rel": ["Found: " + c[6]]})
 
-	# drills and reflexes
+
+## The manual's entries for the drills and reflexes.
+static func _drill_entries(out: Array) -> void:
 	for di in DRILLS.size():
 		var dr: Array = DRILLS[di]
 		out.append({"cat": "drills", "key": dr[0], "name": dr[1], "team": -1, "both": true,
@@ -1677,7 +1723,9 @@ static func build_entries() -> Array:
 			"rel": ["Every squad, both sides" if String(dr[0]).begins_with("s_") else (("The vehicles fitted with it" if String(dr[0]) in ["v_aps", "v_cram"] else "Every tank, IFV, APC and armed car") if String(dr[0]).begins_with("v_") else "Every soldier, both sides"),
 				"It fires on its own (see docs/FEATURES.md)" if String(dr[0]) in ["v_aps", "v_cram"] else "A behaviour tree decides it (see README)"]})
 
-	# upgrades
+
+## The manual's entries for the upgrades.
+static func _upgrade_entries(out: Array) -> void:
 	for k: Variant in Defs.UPGRADES:
 		var up: Dictionary = Defs.UPGRADES[k]
 		var ut: Array = up.teams
@@ -1685,7 +1733,6 @@ static func build_entries() -> Array:
 			"sub": "%d supply · %d s" % [int(up.cost), int(up.time)], "desc": String(up.desc), "stats": [
 				["Cost", "%d supply" % int(up.cost), -1.0], ["Research time", "%d s" % int(up.time), -1.0]],
 			"rel": ["Researched at the Research Post"]})
-	return out
 
 
 ## A man's job on his entry's role line: the first of these that fits him.
