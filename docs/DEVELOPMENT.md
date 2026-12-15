@@ -594,6 +594,7 @@ FL_WILDLIFE_FOLLOW=KIND (env)                         the camera keeps on one an
                                                       dolphins, dead, heron, cranes, eagle, nest: a bald eagle sitting on its
                                                       nest), for a close look with --zoom / --pitch (windowed only)
 FL_NEST_FLUSH=SECONDS (env)                           every bald eagle sitting on its nest is put up that long into the battle
+                                                      (with FOLLOW=nest they sit tight till then, whatever comes near)
 --menu-shot=menu.png --shot-at=6                      screenshot of the main menu (with --curtain --intro-at=0 at
                                                       1920x1080 it is the boot splash: save it as assets/splash.png
                                                       whenever the title or the map changes)

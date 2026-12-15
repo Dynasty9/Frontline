@@ -21,11 +21,11 @@ const WHITEWASH := Color(0.62, 0.61, 0.57)  # (weathered, never fresh paint)
 ## The crossarm's top, in the pole's frame: what the heap is built on.
 const BED := BuildingUtility.ARM + 0.055
 ## Where the nest's cup is, in the pole's frame: what a bird stands in.
-const CUP := Vector3(0.0, BED + 0.26, 0.0)
+const CUP := Vector3(0.0, BED + 0.3, 0.0)
 const R := 0.8  # the heap's reach from the pole
 ## The heap's outline from its underside up and over into the cup: [how far
 ## out (share of R), how high above the crossarm].
-const PROFILE := [[0.18, -0.34], [0.5, -0.2], [0.86, 0.02], [1.0, 0.2], [0.9, 0.33], [0.62, 0.34], [0.42, 0.27], [0.0, 0.24]]
+const PROFILE := [[0.18, -0.34], [0.5, -0.2], [0.86, 0.02], [1.0, 0.2], [0.9, 0.33], [0.62, 0.35], [0.42, 0.31], [0.0, 0.28]]  # (a shallow cup: a bird stands up on it, not down in it)
 
 
 static func nest(coarse: BuildingKit, fine: BuildingKit, seed_from: Vector3) -> void:
@@ -125,5 +125,5 @@ static func _stick(k: BuildingKit, c: Vector3, d: Vector3, ln: float, r: float, 
 ## one way or the other, off to the side of the pole's top.
 static func perch(pos: Vector3, yaw: float, side: float) -> Transform3D:
 	var b := Basis(Vector3.UP, yaw)
-	var at := pos + b * (CUP + Vector3(0.0, -0.04, 0.36 * side))
+	var at := pos + b * (CUP + Vector3(0.0, 0.02, 0.4 * side))
 	return Transform3D(Basis(Vector3.UP, yaw - PI * 0.5 * side), at)

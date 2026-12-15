@@ -24,6 +24,9 @@ const AWAY := Vector2(80.0, 200.0)
 const HOME_ODDS := 70
 
 var nests: Array[Nest] = []
+## (FL_WILDLIFE_FOLLOW=nest: for a look at one, the birds sit tight however
+## near the fighting is, and go only when FL_NEST_FLUSH says)
+var _sit_tight := OS.get_environment("FL_WILDLIFE_FOLLOW") == "nest"
 var _flush_at := float(OS.get_environment("FL_NEST_FLUSH")) if OS.has_environment("FL_NEST_FLUSH") else -1.0
 
 
@@ -84,7 +87,7 @@ func tick(w: Wildlife, dt: float) -> void:
 			if n.away <= 0.0 and w._unseen(p, SEE):
 				n.home = true
 			continue
-		var near := w._threat(p, SHY.x, SHY.y) if w._scanned else -1
+		var near := w._threat(p, SHY.x, SHY.y) if w._scanned and not _sit_tight else -1
 		if near >= 0:
 			w._fright("eagle", "near")
 			_put_up(w, n, w._threats[near])
@@ -136,7 +139,7 @@ func _put_up(w: Wildlife, n: Nest, from_p: Vector3) -> void:
 ## (from a little further: it's sat up high, and wary).
 func startle(w: Wildlife, p: Vector3, r: float) -> void:
 	for n: Nest in nests:
-		if n.home and Wildlife._d2(n.at.origin, p) < r * r * 2.0 and w.cam_pos.distance_squared_to(n.at.origin) < SEE * SEE:
+		if n.home and not _sit_tight and Wildlife._d2(n.at.origin, p) < r * r * 2.0 and w.cam_pos.distance_squared_to(n.at.origin) < SEE * SEE:
 			w._fright("eagle", "fire")
 			_put_up(w, n, p)
 
