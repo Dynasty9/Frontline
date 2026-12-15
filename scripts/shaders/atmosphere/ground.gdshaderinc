@@ -13,8 +13,6 @@ varying float rock_damp;
 // onto is baked again. Steep faces, the water's edges and anything nearer
 // than ground_cache_near are worked out every frame as before.
 const float GROUND_CACHE_STEEP = 0.7;
-// the most a cache texel may be across, in pixels' footprints on the ground
-const float GROUND_CACHE_SHARP = 1.25;
 #ifdef GROUND_BAKE
 // where the camera was as the tile was baked (GroundCache keeps tiles baked
 // from a camera near where it is now): the fades with distance below
@@ -59,6 +57,10 @@ uniform sampler2DArray ground_cache_ready : filter_nearest, repeat_enable;
 uniform vec4 ground_cache_rings[GROUND_CACHE_RINGS];
 uniform float ground_cache_size = 1024.0;  // texels across a ring
 uniform float ground_cache_near = 20.0;
+// the most a cache texel may be across, in pixels' footprints on the ground
+uniform float ground_cache_sharp = 1.25;
+// (measuring: what's read from the cache tinted red)
+uniform bool ground_cache_tint = false;
 
 bool ground_cache_read(vec2 p, float dist, float footprint, out vec3 col, out float ao, out vec3 n, out float rough, out float spec, out float pud, out float damp, out float wet_k, out float ring_on, out float grey) {
 	col = vec3(0.0); ao = 1.0; n = vec3(0.0, 1.0, 0.0); rough = 1.0; spec = 0.5; pud = 0.0; damp = 0.0; wet_k = 0.0; ring_on = 0.0; grey = 0.0;
@@ -77,7 +79,7 @@ bool ground_cache_read(vec2 p, float dist, float footprint, out vec3 col, out fl
 		// (nor much coarser than one: there the bake would blur what the
 		// pixels can still show, the grain of the soil and the shapes of the
 		// stones, so it's worked out as before)
-		if (ring.z > footprint * GROUND_CACHE_SHARP) {
+		if (ring.z > footprint * ground_cache_sharp) {
 			return false;
 		}
 		float span = ring.z * ground_cache_size;
@@ -416,6 +418,9 @@ void fragment() {
 		fc = fwidthFine(fc) > 0.0 ? 0.0 : fc;
 		fc = fwidthFine(fc) > 0.0 ? 0.0 : fc;
 		from_cache = fc > 0.5;
+		if (from_cache && ground_cache_tint) {
+			g_col = mix(g_col, vec3(0.6, 0.0, 0.0), 0.6);
+		}
 		if (from_cache) {
 			puddle = c_puddle;
 			rock_damp = c_damp;
