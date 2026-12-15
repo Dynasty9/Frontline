@@ -904,39 +904,13 @@ func despawn(e: Entity) -> void:
 	for pending: Dictionary in replication.unrevealed.values():
 		pending.erase(e.eid)
 	if e is Soldier:
-		soldiers.erase(e)
-		var row := _rows.find(e.body.slot())
-		if row >= 0:
-			_rows.remove_at(row)
-		# out of his squad now: nothing may touch him once he's freed
-		if e.squad and is_instance_valid(e.squad):
-			e.squad.members.erase(e)
+		_forget_soldier(e as Soldier)
 	elif e is Vehicle:
 		vehicles.erase(e)
 	elif e is Structure:
-		if structure_view:
-			structure_view.remove(e)
-		structures.erase(e)
-		if MINIMAP_KINDS.has(e.skind):
-			minimap_rev += 1
-		if e.skind in [StructureKind.BUNKER, StructureKind.HELIPAD] and not building and atmo and atmo.grass:
-			atmo.grass.request_rebuild(0.2)
-		if recording:
-			recording.dirty_static(e.eid)
-		owned_structures.erase(e)
-		replication.dirty_static.erase(e.eid)
-		sim_structures.erase(e)
-		fob_structures.erase(e)
-		bridge_structures.erase(e)
-		vantages.erase(e)
-		_shash_remove(e)
-		if terrain:
-			terrain.structure_changed(e, false)
+		_forget_structure(e as Structure)
 	elif e is Projectile:
-		projectiles.erase(e)
-		if e.ptype == ProjectileKind.SMOKE and combat:
-			combat.smoke_changed()
-		smoke_projectiles.erase(e)
+		_forget_projectile(e as Projectile)
 	elif e is Drone:
 		drones.erase(e)
 	elif e is Pet:
@@ -952,6 +926,48 @@ func despawn(e: Entity) -> void:
 	e.set_process(false)
 	_graveyard.append([e, time + 240.0])
 	remove_child.call_deferred(e)
+
+
+## (despawn) A man out of the battle's lists, his row and his squad.
+func _forget_soldier(e: Soldier) -> void:
+	soldiers.erase(e)
+	var row := _rows.find(e.body.slot())
+	if row >= 0:
+		_rows.remove_at(row)
+	# out of his squad now: nothing may touch him once he's freed
+	if e.squad and is_instance_valid(e.squad):
+		e.squad.members.erase(e)
+
+
+## (despawn) A structure out of the views, the lists, the static state
+## kept for replays and joins, the hash and the cover map.
+func _forget_structure(e: Structure) -> void:
+	if structure_view:
+		structure_view.remove(e)
+	structures.erase(e)
+	if MINIMAP_KINDS.has(e.skind):
+		minimap_rev += 1
+	if e.skind in [StructureKind.BUNKER, StructureKind.HELIPAD] and not building and atmo and atmo.grass:
+		atmo.grass.request_rebuild(0.2)
+	if recording:
+		recording.dirty_static(e.eid)
+	owned_structures.erase(e)
+	replication.dirty_static.erase(e.eid)
+	sim_structures.erase(e)
+	fob_structures.erase(e)
+	bridge_structures.erase(e)
+	vantages.erase(e)
+	_shash_remove(e)
+	if terrain:
+		terrain.structure_changed(e, false)
+
+
+## (despawn) A projectile out of the lists (smoke clears the sight lines).
+func _forget_projectile(e: Projectile) -> void:
+	projectiles.erase(e)
+	if e.ptype == ProjectileKind.SMOKE and combat:
+		combat.smoke_changed()
+	smoke_projectiles.erase(e)
 
 
 var _graveyard: Array = []
