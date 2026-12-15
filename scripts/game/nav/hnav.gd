@@ -74,6 +74,9 @@ var terrain_revision := 0
 var danger_revision := [0, 0]
 var built := false
 var danger: Array = [PackedFloat32Array(), PackedFloat32Array()]
+## Per side, the clusters its danger may be above nought in (set_danger's
+## `hot`), or null where that isn't known and every cluster is looked at.
+var _danger_hot: Array = [PackedInt32Array(), PackedInt32Array()]
 # What a rebuild needs to tell what changed:
 var ver := PackedInt32Array()  # per cluster: goes up whenever one of its cells really changes
 var edge_ver := PackedInt32Array()  # per cluster side (left, right, top, bottom): the same, for the cells along that edge
@@ -640,7 +643,7 @@ func _relink(k: int, before: Array) -> bool:
 		basis[k] = bas
 	cost_ver[k] = ver[k]
 	var nbas := bas.size()
-	var search := native_costs()
+	var search := _repair_costs()
 	if search != null:
 		cm = _cost_unknown(search, k, nodes, at, bp, cm, nbas)
 		if _unfinished:
@@ -704,6 +707,21 @@ static func native_costs() -> RefCounted:
 		if ClassDB.class_exists("ClusterCosts") and not OS.has_environment("FL_GD_COSTS"):
 			_native_costs = ClassDB.instantiate("ClusterCosts")
 	return _native_costs if OS.get_thread_caller_id() == OS.get_main_thread_id() else null
+
+
+## This graph's own native search for repairs (one a graph: it remembers
+## what it searched on this graph's ground, and reuses a cost for as long as
+## none of the ground that search looked at has changed), where the game has
+## the native search at all.
+var _repairs: RefCounted = null
+
+
+func _repair_costs() -> RefCounted:
+	if native_costs() == null:
+		return null
+	if _repairs == null:
+		_repairs = ClassDB.instantiate("ClusterCosts")
+	return _repairs
 
 
 ## Fills in the costs the loop in _relink is about to search for, all in one
@@ -1061,24 +1079,45 @@ func _local_cost(lg: AStarGrid2D, a: Vector2i, b: Vector2i) -> float:
 # --- danger ------------------------------------------------------------------------------
 
 ## Each side's danger map (0..4 per cluster); reweights only the clusters that changed.
-func set_danger(team: int, values: PackedFloat32Array) -> void:
+## A side's new danger map. `hot` lists every cluster where it is above
+## nought, each once (Rules._danger_maps): then only those, and the ones hot
+## last time, are compared with the old map, the rest being nought in both.
+## Without it, every cluster is.
+func set_danger(team: int, values: PackedFloat32Array, hot: Variant = null) -> void:
 	var old: PackedFloat32Array = danger[team]
 	danger[team] = values
+	var was: Variant = _danger_hot[team]
+	_danger_hot[team] = hot
 	if not built:
 		return
+	if was == null or hot == null:
+		for ci in NCC:
+			_danger_cell(team, ci, old, values)
+		return
+	# hot now or last time, in the order a pass over every cluster takes
+	var look := PackedInt32Array(was as PackedInt32Array)
+	look.append_array(hot)
+	look.sort()
+	var last := -1
+	for ci: int in look:
+		if ci != last:
+			_danger_cell(team, ci, old, values)
+			last = ci
+
+
+func _danger_cell(team: int, ci: int, old: PackedFloat32Array, values: PackedFloat32Array) -> void:
+	if old[ci] != values[ci]:
+		danger_n[team * NCC + ci] += 1
+	if absf(old[ci] - values[ci]) < 0.05:
+		return
+	danger_revision[team] += 1
+	var f := 1.0 + values[ci]
 	var g: Variant = graphs[team + 1]
-	for ci in NCC:
-		if old[ci] != values[ci]:
-			danger_n[team * NCC + ci] += 1
-		if absf(old[ci] - values[ci]) < 0.05:
-			continue
-		danger_revision[team] += 1
-		var f := 1.0 + values[ci]
-		for id: Variant in cl_nodes[ci]:
-			g.set_point_weight_scale(id, f)
-		for m: Variant in cl_mids[ci]:
-			g.set_point_weight_scale(m, float(node_base.get(m, 1.0)) * f)
-		mid_f[team * NCC + ci] = f
+	for id: Variant in cl_nodes[ci]:
+		g.set_point_weight_scale(id, f)
+	for m: Variant in cl_mids[ci]:
+		g.set_point_weight_scale(m, float(node_base.get(m, 1.0)) * f)
+	mid_f[team * NCC + ci] = f
 
 
 # --- queries -----------------------------------------------------------------------------

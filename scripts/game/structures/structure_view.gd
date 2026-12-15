@@ -344,7 +344,7 @@ func _warming() -> bool:
 const FADE_MS := 600.0
 ## FL_NO_FADE=1: pieces appear at once, as they used to (to compare).
 static var _fade_on := not OS.has_environment("FL_NO_FADE")
-var _fading := {}  # eid -> [structure, when it began (msec), its draw cell, [part, its own transparency]...]
+var _fading := {}  # eid -> [structure, when it began (msec), its draw cell, [part, its own transparency]..., how far in it's shown]
 
 
 func _fade_in(st: Structure) -> void:
@@ -361,16 +361,29 @@ func _fade_in(st: Structure) -> void:
 			gi.transparency = 1.0
 	var cell := _draw_cell(st)
 	_pending_cells[cell] = int(_pending_cells.get(cell, 0)) + 1
-	_fading[st.eid] = [st, Time.get_ticks_msec(), cell, parts]
+	_fading[st.eid] = [st, Time.get_ticks_msec(), cell, parts, 0.0]
 
 
 func _fade_step() -> void:
 	var now := Time.get_ticks_msec()
-	for id: int in _fading.keys():
+	var started := Time.get_ticks_usec()
+	var ids: Array = _fading.keys()
+	var count := ids.size()
+	# (a few pieces a frame at most, taking turns: a building is hundreds of
+	# parts, and setting each one's transparency every frame was 7-9 ms of a
+	# frame on the Mac whenever a few faded in at once. A piece a frame or two
+	# behind in its fade still reads as a fade.)
+	for i in count:
+		var id: int = ids[(_fade_turn + i) % count]
 		var entry: Array = _fading[id]
 		var f := clampf((now - int(entry[1])) / FADE_MS, 0.0, 1.0)
 		var done := f >= 1.0 or not is_instance_valid(entry[0]) or (entry[0] as Structure).gone or (entry[0] as Structure).model == null
 		var shown := 1.0 if done else f * f * (3.0 - 2.0 * f)
+		# (in steps of a twentieth: finer than that can't be seen, and each
+		# step is every part's transparency set again)
+		if not done and shown - float(entry[4]) < FADE_STEP:
+			continue
+		entry[4] = shown
 		for part: Array in entry[3]:
 			# (a part the piece has since dropped is gone: test it before typing it)
 			if is_instance_valid(part[0]):
@@ -383,6 +396,16 @@ func _fade_step() -> void:
 				_pending_cells[cell] = waiting
 			else:
 				_pending_cells.erase(cell)
+		if Time.get_ticks_usec() - started > FADE_BUDGET_US and i + 1 < count:
+			_fade_turn = (_fade_turn + i + 1) % count
+			return
+	_fade_turn = 0
+
+
+## The time fading pieces in may take of a frame (_fade_step), in µs.
+const FADE_BUDGET_US := 1500
+const FADE_STEP := 0.05
+var _fade_turn := 0  # where the next frame's fading starts, round the pieces
 
 
 ## Where the camera looks as the battle loads (on the ground, x and z).
@@ -392,7 +415,7 @@ func _load_focus() -> Vector2:
 
 
 ## (loading) The pieces still waiting, nearest the camera first: since the
-## camera goes to the base as soon as it's there (World._load_tick), they're
+## camera goes to the base as soon as it's there (ClientLoad.tick), they're
 ## asked for as the host's entities come in, in no order, and a block is
 ## merged only once all of it is built.
 func _sort_waiting() -> void:

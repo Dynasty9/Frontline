@@ -22,6 +22,20 @@ const UNITS := 16
 ## lightmaps (-4, -5).
 const ENGINE := 4
 const BUDGET := UNITS - ENGINE
+## Since Godot 4.8 Compatibility draws decals too, and on a mesh one lands on it
+## binds their atlas (scene.glsl's decal_atlas, texunit -12) 12 units from the
+## top: unit 4 of a browser's 16. A material's own textures take units 0, 1,
+## 2... in the order they're declared, read or not, so whatever a shader
+## declares fifth is swapped for the atlas wherever a mark lies (the ground lost
+## its soil detail, and with it the bare earth, round every scorch). A shader
+## that ground decals land on (Res.GROUND_DECAL_LAYER) declares DECAL_SLOT
+## fifth: a texture nothing reads, so the atlas takes a unit nobody wants.
+const DECAL_ATLAS_FROM_TOP := 12
+const DECAL_SLOT_NAME := "decal_atlas_slot"
+const DECAL_SLOT := """#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+uniform sampler2D decal_atlas_slot;  // never read: the decals' atlas lands here (ShaderBudget.DECAL_SLOT)
+#endif
+"""
 
 const _COMPAT := 0
 const _MOBILE := 1
@@ -60,6 +74,32 @@ static func samplers(code: String) -> Dictionary:
 
 static func count(code: String) -> int:
 	return _units(samplers(code))
+
+
+## The texture unit the engine's decal atlas takes on a browser's 16.
+static func decal_atlas_unit() -> int:
+	return UNITS - DECAL_ATLAS_FROM_TOP
+
+
+## The shader's own texture units on the Compatibility path, in the order Godot
+## gives them out: a name for each unit, every sampler left declared, read or
+## not, an array's name once for each element. (Screen and depth textures take
+## none of these units; nor does anything in the ground's and the roads' first
+## five, where it matters.)
+static func unit_order(code: String) -> PackedStringArray:
+	_init_regex()
+	var out := PackedStringArray()
+	for line: String in preprocess(code).split("\n"):
+		var m := _decl.search(line)
+		if m == null or m.get_string(1).strip_edges() == "instance":
+			continue
+		var hint := m.get_string(5)
+		if hint.contains("hint_screen_texture") or hint.contains("hint_depth_texture") or hint.contains("hint_normal_roughness_texture"):
+			continue
+		var units := int(m.get_string(4)) if m.get_string(4) != "" else 1
+		for _i: int in units:
+			out.append(m.get_string(3))
+	return out
 
 
 ## The texture units a samplers() result takes in all.

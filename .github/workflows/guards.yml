@@ -41,6 +41,9 @@ jobs:
       - name: Check square benches against supply-dump stays
         if: ${{ !cancelled() }}
         run: python3 -m unittest discover -s tools -p 'test_town_bench_clearance.py' -v
+      - name: The machine-wide queue for renders and encodes
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s tools -p 'test_machine_queue.py' -v
       - name: The browser viewer's manifest and pack loader
         if: ${{ !cancelled() }}
         run: python3 -m unittest discover -s .github/scripts -p 'test_viewer_manifest.py' -v

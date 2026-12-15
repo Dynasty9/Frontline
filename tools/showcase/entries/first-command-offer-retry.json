@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/first-command-offer-retry.md",
+  "summary": "The first-run welcome card safely requests First Command without requiring the lazy Missions panel; rejected requests remain retryable.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Menu routing and preference persistence, checked with the real menu on disposable profiles and inert launch boundaries. These checks establish request acceptance, not mission loading or gameplay.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

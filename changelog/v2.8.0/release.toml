@@ -1,0 +1,4 @@
+version = "2.8.0"
+name = "Fire missions you aim like a real fire direction centre"
+date = "2026-12-15"
+pull_requests = [630, 632, 640, 643, 672, 715, 738, 780, 781, 782, 783, 800, 827, 832, 836, 838, 839, 850]

@@ -703,7 +703,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   carry carbines with optics; Rebels wear balaclavas, berets, field caps and mismatched field jackets and trousers
   in surplus camouflage of every kind (or plain), with chest rigs or bandoliers, and carry AKs.
 
-**Standing orders** (`soldier.gd`, `squad.gd`, `vehicle.gd`; `World.execute_cmd` "stance", "roe", "prio",
+**Standing orders** (`soldier.gd`, `squad.gd`, `vehicle.gd`; `UnitOrders` "stance", "roe", "prio",
 "pop_smoke", "dismount")
 - Orders that stick until changed, through every move and attack, for a whole squad (each man gets it), one
   picked-out soldier (he stays in his squad's formation for it) or a vehicle's crew. They replicate as each
@@ -1101,7 +1101,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the lines would be finer than the eye picks out and only brighten the shore), and the sky and
   its clouds are reflected, more the flatter you look across it. Where something stands above the water on screen
   - a bank, trees, a bridge, a boat (not flames or smoke: they're drawn after) - it's mirrored instead (a ray marched over the screen; looked down on
-  steeply, where calm water mirrors only a couple of percent, none is marched). Rivers run: a flow map baked from
+  steeply, where calm water mirrors only a couple of percent, none is marched; how far behind a surface the ray may come out and still count grows with distance, 0.6 m close to and up to 8 m, so far crowns are mirrored whole). Rivers run: a flow map baked from
   their courses carries the ripples down the stream and round its bends, quick in mid-stream and slack under the
   banks, with lanes of glassy water and strings of bubbles drifting with the current; ponds lie still. A river's or a pond's bank is uneven: reeds stand in beds along the edge and out into the shallows under it (Grass, its REEDY cells; never across a ford, none at Grass Off), in stretches the meadow grows down to within a stride of the water, and the bare bank between is pale silt with drifts of gravel, dark only where it's wet; the bed is silt and weed that shows through the shallows. The water's edge is dressed (`waterside.gd`, laid out with the grass chunks on the workers, view only, the same on every peer; none at Grass Off): the reeds are sedge up the bank and taller stems in the shallows, some carrying seed heads, some beds dead and straw-coloured; cobbles lie in nests on the gravel bars with a boulder or a stranded branch here and there, dark and slick where the water laps them; lily pads raft on a pond's shallows with a few flowers among them, and a film of duckweed gathers on still water under the banks; over a ford the river breaks into short ripples flecked with white. A carved bank runs down through the waterline in one slope, so the water's edge wanders and never steps. A beach is sand from the sea to where the turf begins, with no grass on it: the tide leaves a line of weed (tangles of straps, a mesh of Waterside's own), shells and driftwood along it and a fainter storm line above, both stained into the sand; shingle lies below; and each wave's run-up comes in lobes, with a thin line of froth along its edge, which the sand draws (`swash_edge`, in the ground shader) so that it follows the wave and not the water surface's facets. The sea's bed has weed and stones on it in dark patches, and its colour deepens evenly out from the beach. The sun
   shines green through the thin tops of the sea's waves when it's behind them, and the bed is dimmed by the water
@@ -1632,6 +1632,33 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the fire, foam boiling up along her as the air comes out, and leaves a rainbowed oil slick with wreckage
   drifting in it; whoever's aboard swims for the nearest bank. Shells landing in the water throw up a column of
   spray and leave a ring of foam spreading on the surface instead of a crater; bullets kick up white spouts.
+- **Warships and torpedoes** (`vehicles/warship.gd`, models in `vehicles/vm_warships.gd`; the sea branch's top
+  steps). Three bigger hulls for each side, scaled down to the battle's sea (a cruiser 66 m, a battleship 92 m)
+  with their fittings at full size:
+  - **Torpedo Boat** (Coalition: a Norrköping-type fast attack craft with a 40 mm; CSAT: a Shershen with a 30 mm):
+    four 533 mm tubes. She fires a spread of two at a ship in reach (35-360 m), aimed at where the target will
+    be (`Warship.intercept`), never with a friend in the line or land in the way, then runs home to the dock
+    to load again.
+  - **Guided-Missile Cruiser** (Ticonderoga / Slava): a 5-inch (130 mm) gun fore and aft that duel other ships
+    and shell the shore (a four-round salvo, 50-300 m), missiles against aircraft (radar-guided, out to 320 m),
+    a Phalanx/Kashtan that shoots down rockets and shells near her, six torpedoes, and a towed decoy.
+  - **Battleship** (an Iowa, modernised / Project 24): three triple 16-inch turrets. A broadside of nine
+    shells, 70-380 m, each bursting like a heavy bomb (`ProjectileKind.NAVAL`), the deck guns turning and
+    lifting to it in the view; close-in guns and missiles for defence; 8,200 hit points of armour belt.
+  A torpedo (`ProjectileKind.TORPEDO`) drops from its tube, runs at 24 m/s two metres down with a thin trail
+  of bubbles and foam on the surface over it, and from near where it was set to run its seeker listens for a
+  hull in a 40° cone ahead and turns onto her. It strikes any hull across its path, a friend's too, once it is
+  clear of its own ship: a column of water beside her and 1,700 damage, enough to sink a torpedo boat or a
+  patrol ship outright and break a cruiser's back with three. A cruiser or battleship streams a noisemaker:
+  a seeker that hears her may be drawn off by it (vehicle "decoy", 30-40%), and runs on blind. Past 560 m
+  it sinks; into the shallows it goes off on the bank. A blast near a big ship is measured to the nearest
+  point of her hull, not her middle (`Warship.blast_dist`). Any warship alongside her own side's dock is
+  rearmed and repaired (1% every 3 s). The big guns' muzzle blast (`GunFx.naval_blast`: a long flame,
+  cordite smoke, a ring blown flat on the sea) and the shells' fall shake the camera near them.
+  The AI's navy builds the biggest warship it can afford, a torpedo boat first against an enemy cruiser or
+  battleship, sends torpedo boats home to reload, and keeps a cruiser or battleship standing off the coast to
+  shell what its side can see ashore. Scenarios: `fleet` (a torpedo action and a bombardment), `navy` (the
+  AI's navies alone, each with a dock and the sea branch researched).
 - **Driving.** A driver steers for a point some way down the road (pure pursuit: further ahead the faster he
   goes), slows for the bends he can see coming - as fast as the tyres or tracks hold the curve - and brakes to
   stop where he's sent. Wheeled vehicles steer like cars: a real turning circle from their wheelbase and
@@ -1759,8 +1786,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   - Air: Army Aviation (Pawnee, Ghost Hawk, Hellcat), then Attack Aviation (the gunship, Blackfoot, the stub-wing
     Ghost Hawk) and Unmanned Aircraft (Falcon); the Rebels' Armed Helicopters (armed Orca), then CSAT Attack
     Aviation (Kajman) and the Drone Programme (Fenghuang).
-  - Sea: Riverine Squadron (the armed SURC), then Coastal Patrol (the patrol ship); the Rebels' Gunboats (gun
-    trawler), then CSAT Riverine Craft.
+  - Sea: Riverine Squadron (the armed SURC), then Coastal Patrol (the patrol ship), Torpedo Boats, Cruisers and
+    Battleships; the Rebels' Gunboats (gun trawler), then CSAT Riverine Craft, and CSAT's own torpedo boats,
+    cruisers and battleships.
   - Infantry: Body Armor and Grenade Pouches, then Field Medicine and Optics, and for the Rebels FPV Warheads and
     Deep Tunnels after those.
   A step needs the one before it in its branch, and a side may run as many Research Posts as it can pay for, a
@@ -3575,8 +3603,13 @@ paratroopers', `paradrop.gd`).
   hands in front of the lens (`CommanderHands`, drawn a quarter size a quarter as far off so it never pokes
   through a wall), held at the hip, brought to the eye with the right button (the sight on the line of the lens,
   the view narrowing to 0.62 of the field), swung across him to sprint, dipped to reload, kicked by each round
-  with a flash. Aimed through the M4's ACOG the view becomes the scope's eyepiece at 0.27 of the field; the AK
-  aims over its iron sights. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
+  with a flash. The hands are the infantry character's own (`FirstPersonArms`): posed once in its aiming idle,
+  skinned on the processor and cut down to the forearms, gloves and fingers, a still mesh in his uniform's
+  camouflage round the textured carbine every rifleman carries, whose holographic sight lights its ring and dot
+  when aimed. The rebels' commander holds a detailed AKM (`ViewmodelAkm`: stamped receiver, laminated wood,
+  gas tube, slant brake, curved ribbed magazine) and aims over its iron sights. Without the infantry pack (the
+  browser build) the simple rifle and hands stand in, the M4's ACOG aiming as the scope's eyepiece at 0.27 of
+  the field. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
   bobs and rolls a little with his stride, and his own shots are shown at once on his computer (recoil, the
   crosshair opening) ahead of the host's word on what they hit. Over his right shoulder is the other view (V);
   aiming brings it in close. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the
@@ -3680,7 +3713,7 @@ Generated towns have distinct garden plots, narrow foundation aprons and paths l
 
 Town entrances blend gravel into asphalt through irregular edges. Local repair patches, staining, aged tile roofs, concrete roof slabs and weathered timber fences use bundled CC0 scans with mipmapped relief; metal fences retain rust and worn paint.
 
-Trees, hedges and shrubs use photographed needle/leaf cards, preserving batched rendering, burning and destruction. Broadleaf crowns use smaller cards with open gaps at the same triangle count; photographs blend in linear light and both sides receive skylight. Beyond the playable boundary, patchy hillside forests use a four-variant, five-elevation prebaked fir atlas and two triangles per tree; slope, height and coast masks keep cliffs and water clear. The two nearest elevation views blend around the physical crown centre as the camera tilts; isolated texture-array mipmaps keep neighbouring views from bleeding together. Shared seeded density masks connect trees with woodland ground cover. High/Ultra shadows also ground those trees with cast shadows; Low/Off avoids that pass. These scenery-only trees add no combat cover. Setting View distance / detail to Near disables distant forests.
+Trees, hedges and shrubs use photographed needle/leaf cards, preserving batched rendering, burning and destruction. Broadleaf crowns use smaller cards with open gaps at the same triangle count; photographs blend in linear light and both sides receive skylight. A fir's card is only a fifth needles, so its cut-out loosens with distance (`leaf_far_cut`) and a far crown stays a crown rather than a few specks. Beyond the playable boundary, patchy hillside forests use a four-variant, five-elevation prebaked fir atlas and two triangles per tree; slope, height and coast masks keep cliffs and water clear. The two nearest elevation views blend around the physical crown centre as the camera tilts; isolated texture-array mipmaps keep neighbouring views from bleeding together. Shared seeded density masks connect trees with woodland ground cover. High/Ultra shadows also ground those trees with cast shadows; Low/Off avoids that pass. These scenery-only trees add no combat cover. Setting View distance / detail to Near disables distant forests.
 
 Scenery terrain and forests share a cached sky-visibility and sun-shadow map generated from the same height field as their geometry. It renders once when the map or lighting mood changes; switching moods reuses the forest batches. Ridge shadows continue across the playable boundary, while gameplay heights and visibility rules remain authoritative. Rain puddles are limited to gentle slopes.
 

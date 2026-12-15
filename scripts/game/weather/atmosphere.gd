@@ -820,6 +820,10 @@ const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
 ## ShaderBudget's test).
 static func ground_source() -> String:
 	var code := MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL))
+	# FL_GROUND_NO_WET_STREAKS (measuring only): the ground built without the
+	# wet lights' reflections, to time what their code alone costs it dry
+	if OS.has_environment("FL_GROUND_NO_WET_STREAKS"):
+		code = code.replace("EMISSION += wet_light_streaks(wpos, n, CAMERA_POSITION_WORLD, ROUGHNESS, wet_k);", "")
 	return profiled_ground(code) if OS.has_environment("FL_GROUND_PROFILE") else code
 
 
@@ -873,6 +877,13 @@ const GROUND_CUT_BIT := 16
 
 ## Cut points at even steps down the colour block's own statements (not inside
 ## its inner blocks or #if sections), each behind a bit of ground_skip.
+static func _line_with(lines: PackedStringArray, text: String, after: int) -> int:
+	for i in range(after, lines.size()):
+		if lines[i].contains(text):
+			return i
+	return lines.size()
+
+
 static func _ground_cuts(code: String) -> String:
 	ground_cuts = []
 	var lines := code.split("\n")
@@ -903,6 +914,11 @@ static func _ground_cuts(code: String) -> String:
 			break
 		if not code_part.strip_edges().is_empty():
 			ended = code_part.strip_edges().ends_with(";") or code_part.strip_edges().ends_with("}") or code_part.strip_edges().ends_with("{")
+	# FL_GROUND_CUT_FROM: only from the statement that holds this text on, for
+	# a finer look at one stretch (e.g. "float e = 0.12", the normals)
+	var from := OS.get_environment("FL_GROUND_CUT_FROM")
+	if from != "":
+		spots = spots.filter(func(i: int) -> bool: return i >= _line_with(lines, from, start))
 	if spots.size() < 2 or end < 0:
 		return code
 	var picks: Array[int] = []
@@ -3207,7 +3223,7 @@ const ROAD_QUAD: Array[int] = [0, 2, 1, 0, 3, 2]
 ## A kind of road's ribbons as the arrays of its mesh (road_mesh makes the
 ## mesh of them). It reads nothing but what it's given, so a joining player's
 ## roads are worked out on a worker while the ground is still being shaped
-## (World._roads_job): the town's streets were half a second of the loading
+## (ClientLoad._roads_job): the town's streets were half a second of the loading
 ## screen in one frame.
 static func road_arrays(polys: Array, team: int, wides: Array, bridges: Array) -> Array:
 	var st := SurfaceTool.new()
@@ -3432,7 +3448,7 @@ uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
 instance uniform float country = 0.0;
 uniform sampler2D paving_noise : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D street_noise : filter_linear_mipmap_anisotropic, repeat_enable;
+""" + ShaderBudget.DECAL_SLOT + """uniform sampler2D street_noise : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D paving_surface : filter_linear_mipmap_anisotropic, repeat_enable;
 """ + SnowMelt.GLSL + UnitShade.GLSL + preload("res://scripts/shaders/atmosphere/road.gdshaderinc").code
 

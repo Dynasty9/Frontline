@@ -18,6 +18,7 @@ var known := {}  # eid -> {"e": Entity, "pos": Vector3, "t": float}
 # whatever changes it calls contacts_changed().
 var _tp_idx := {}  # eid -> index
 var _tp_e: Array[Entity] = []
+var _tp_id := PackedInt64Array()  # their eids (the keys of `known`)
 var _tp_pos := PackedVector3Array()
 var _tp_t := PackedFloat64Array()
 var _tp_stale := true
@@ -65,13 +66,22 @@ var final_slots := {}  # eid -> where each man ends up
 var plan: Variant = null  # AttackPlan this squad is part of (untyped: shared between squads)
 var breach_by: Soldier = null  # the man clearing a house for the squad (see SoldierBrain)
 # battle drills and morale (see SquadBrain)
-var morale := -1.0  # 0-100 (set from the side's base on the first tick)
+var morale := -1.0:  # 0-100 (set from the side's base on the first tick)
+	set(v):
+		morale = v
+		_pin_at = -1.0
 var _keep_up: Structure = null  # (go_up) the tower its men stay up as the order's given
 var vantage_t := 0.0  # (AI) when it next looks for a tower to put a man up (Vantage.squad_tick)
-var vet := 0  # its rank: 0 green .. Veterancy.TOP (Veterancy)
+var vet := 0:  # its rank: 0 green .. Veterancy.TOP (Veterancy)
+	set(v):
+		vet = v
+		_pin_at = -1.0
 var vet_xp := 0.0  # (host) the experience it has earned
 var _in_fight := false  # (host) in a firefight since it was last quiet (Veterancy.XP_FIGHT when it comes out)
-var drill := ""  # under way: "contact", "displace", "dugout", "withdraw", "rout", "nuke" (or "")
+var drill := "":  # under way: "contact", "displace", "dugout", "withdraw", "rout", "nuke" (or "")
+	set(v):
+		drill = v
+		_pin_at = -1.0
 var nuke_cd := 0.0  # not back out of a nuclear strike zone before this (SquadBrain.nuke_tick)
 var drill_t := 0.0
 var drill_pos := Vector3.ZERO
@@ -222,6 +232,7 @@ func report(e: Entity) -> void:
 	if fresh:
 		_tp_idx[e.eid] = _tp_t.size()
 		_tp_e.append(e)
+		_tp_id.append(e.eid)
 		_tp_pos.append(e.position)
 		_tp_t.append(world.time)
 	else:
@@ -349,10 +360,33 @@ func contacts_changed() -> void:
 	_tp_stale = true
 
 
+## For the side's map summary (Rules.team_summary): every contact this squad
+## has had word of within max_age seconds, kept where its report is fresher
+## than any found before (an equal one keeps the first). Keyed by the
+## contact's eid, as `known` is.
+func freshest_contacts(now: float, max_age: float, age_of: Dictionary, pos_of: Dictionary, who: Dictionary) -> void:
+	if _tp_stale:
+		_copy_contacts()
+	var seen := _tp_t
+	var ids := _tp_id
+	for i in seen.size():
+		var age := now - seen[i]
+		if age > max_age:
+			continue
+		var id := ids[i]
+		var had: Variant = age_of.get(id)
+		if had != null and float(had) <= age:
+			continue
+		age_of[id] = age
+		pos_of[id] = _tp_pos[i]
+		who[id] = _tp_e[i]
+
+
 func _copy_contacts() -> void:
 	var n := known.size()
 	_tp_idx.clear()
 	_tp_e.resize(n)
+	_tp_id.resize(n)
 	_tp_pos.resize(n)
 	_tp_t.resize(n)
 	var i := 0
@@ -360,6 +394,7 @@ func _copy_contacts() -> void:
 		var k: Dictionary = known[id]
 		_tp_idx[id] = i
 		_tp_e[i] = k.e
+		_tp_id[i] = id
 		_tp_pos[i] = k.pos
 		_tp_t[i] = k.t
 		i += 1
@@ -1036,9 +1071,16 @@ func acc_mult() -> float:
 	return ACC_BY_MORALE[morale_state()] * Veterancy.acc_mult(vet)
 
 
-## How much fire it takes to pin a man of it.
+## How much fire it takes to pin a man of it. Every man asks every tick and
+## it changes only with the squad's morale, rank or drill, so it is kept from
+## one change of those to the next (-1: worked out afresh when next asked).
 func pin_at() -> float:
-	return PIN_BY_MORALE[morale_state()] + Veterancy.pin_bonus(vet)
+	if _pin_at < 0.0:
+		_pin_at = PIN_BY_MORALE[morale_state()] + Veterancy.pin_bonus(vet)
+	return _pin_at
+
+
+var _pin_at := -1.0
 
 
 func _pick(arr: Array) -> String:

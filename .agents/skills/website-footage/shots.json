@@ -1,5 +1,5 @@
 {
-  "common_args": ["--nohud", "--perf=0", "--preset=ultra"],
+  "common_args": ["--nohud", "--perf=0", "--preset=cinematic"],
   "takes": {
     "vehicle-roll-call": {
       "scene": "res://tools/showcase/vehicle-circuit.tscn",
