@@ -955,6 +955,7 @@ func despawn(e: Entity) -> void:
 
 
 var _graveyard: Array = []
+var _timers: Array[SceneTreeTimer] = []  # (see timer)
 var _grave_t := 0.0
 
 
@@ -981,7 +982,22 @@ func _sweep_graveyard() -> void:
 				e.free()
 
 
+## A timer for this battle's own scripted moments (the scenarios' waves and
+## strikes): the tree's timer, so it runs exactly as one asked of the tree, but
+## let go of when the battle ends, so a timer still running then doesn't call
+## into a battle that's gone.
+func timer(sec: float, process_always := true, process_in_physics := false, ignore_time_scale := false) -> SceneTreeTimer:
+	var t := get_tree().create_timer(sec, process_always, process_in_physics, ignore_time_scale)
+	_timers.append(t)
+	return t
+
+
 func _exit_tree() -> void:
+	# the scripted moments still to come won't: they'd act on a battle that's gone
+	for t: SceneTreeTimer in _timers:
+		for c: Dictionary in t.timeout.get_connections():
+			t.timeout.disconnect(c.callable)
+	_timers.clear()
 	if orders:
 		orders.end(self, -1)  # (left before the end: the battle stops here)
 	# (the trees' shapes stay for the next battle: TreeModels.warm_tree_shapes)
