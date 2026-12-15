@@ -1253,3 +1253,28 @@ main. `traversal.test_native_step_check_agrees_with_the_sweep` compares the two
 over 20,000 random steps on a map with water and cells blocked for some movers;
 code that writes `ikind`, `vkind` or `tkind` directly calls `Nav.sync_cell`
 after.
+
+## Route repairs reuse a cost while the ground it searched is unchanged (14 December 2026)
+
+Fighting changes a cluster's ground a few cells at a time (fire, craters,
+wrecks), and each time the route graph is repaired every pair of the
+cluster's entrances is searched again (`HNav._relink`, natively through
+`ClusterCosts.costs_between`): on a 2048 m map a search over a 32 m cluster is
+about 33 µs, and those searches were most of "navigation rebuild". Only about
+one in five comes back to exactly the same ground, so remembering whole
+clusters would not do much. A search only ever reads the ground of the cells
+round the ones it steps through, though, so `costs_between` now remembers each
+pair it searched with those cells, and when asked again reuses the cost unless
+one of them has changed since. Each graph (on foot, wheeled, tracked) keeps its
+own (`HNav._repair_costs`). In the 480-man combat battle 37 to 48% of the
+searches are answered this way.
+
+| combat, 480 men, 2048 m map, seeds 1-6 three times, order alternated | main | this |
+| --- | --- | --- |
+| navigation rebuild, per tick | 2.20 ms | 1.84 ms (faster in 17 of 17) |
+| everything, per tick | 26.3 ms | 26.4 ms (the machine's drift, ±0.3) |
+
+A reused cost is the one a search would find, to the bit:
+`tests/unit/cluster_costs.gd` checks 400 rounds of changes against a fresh
+search each time (and fails if a changed cell is ever let through), and the
+five fingerprinted fights come out the same as main.
