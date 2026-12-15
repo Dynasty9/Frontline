@@ -86,6 +86,11 @@ func cancel_path(id: int) -> void:
 const PATHS_PER_TICK := 4
 const PATHS_PER_TICK_MAX := 16
 const PATHS_BACKLOG_STEP := 8  # one more a tick for every this many waiting
+## A route found afresh counts one more for every this many metres it runs:
+## one across the map (two kilometres, 15 to 35 ms) counts as fifteen, so a
+## tick plans one of those, not three or four together, while the short
+## ones and those reused from the cache count one each.
+const PATH_COST_METRES := 128.0
 
 
 func process_paths(max_jobs := -1) -> void:
@@ -106,8 +111,11 @@ func process_paths(max_jobs := -1) -> void:
 		if unit == null or unit.gone:
 			continue
 		path_wait_max_ms = maxf(path_wait_max_ms, Time.get_ticks_msec() - int(job[6]))
+		var hits := path_cache_hits
 		var result := find_path(unit.position, job[1], job[2], job[3], job[4], job[7])
 		count += 1
+		if path_cache_hits == hits:
+			count += int(Defs.flat(unit.position - (job[1] as Vector3)).length() / PATH_COST_METRES)
 		var hierarchy: HNav = hnav_t if job[7] else (hnav_v if job[2] else hnav_i)
 		if result.is_empty() and hierarchy.has_work():
 			# Missing edges during rebuilding do not mean unreachable. Retry
