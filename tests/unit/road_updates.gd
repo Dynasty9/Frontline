@@ -191,10 +191,10 @@ func test_roads_worked_out_ahead_are_the_roads_made_at_once() -> void:
 	w.atmo = view
 	w.roads = [[PackedVector3Array([Vector3(-30, 0, 0), Vector3(30, 0, 0)])], [],
 		[PackedVector3Array([Vector3(-40, 0, 10), Vector3(40, 0, 10)]), PackedVector3Array([Vector3(0, 0, 10), Vector3(0, 0, 40)])]]
-	eq(Atmosphere.street_wides(w.decor).size(), 1, "wide streets in the decor")
+	eq(RoadRibbons.street_wides(w.decor).size(), 1, "wide streets in the decor")
 	w.client_load._roads_asked = w.roads.duplicate(true)
 	w.client_load._roads_made = [[], [], []]
-	w.client_load._roads_wides = Atmosphere.street_wides(w.decor)
+	w.client_load._roads_wides = RoadRibbons.street_wides(w.decor)
 	w.client_load._roads_bridges = w.water.bridges.duplicate(true)
 	w.client_load._roads_task = WorkerThreadPool.add_task(w.client_load._roads_job)
 	for t in [0, 2]:
