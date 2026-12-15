@@ -604,6 +604,27 @@ static func photo_rotation(elev: float, azim: float) -> Basis:
 func _build_env() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
+	env.sky = _make_sky()
+	_apply_sky()
+	_set_env_look()
+	we = WorldEnvironment.new()
+	we.environment = env
+	cam_attr = CameraAttributesPractical.new()
+	we.camera_attributes = cam_attr
+	add_child(we)
+
+	sun = _make_sun()
+	add_child(sun)
+	# cool fill from the opposite side so silhouettes read against the ground
+	rim = _make_rim()
+	add_child(rim)
+	if _phys_on:
+		PhysicalSky.set_sun(_phys_sky, sun)
+	_apply_vclouds()
+
+
+## The sky dome: its shader, set for this battle's mood.
+func _make_sky() -> Sky:
 	var sky := Sky.new()
 	sky_mat = ShaderMaterial.new()
 	var sh := Shader.new()
@@ -623,8 +644,13 @@ func _build_env() -> void:
 	sky_mat.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	env.sky = sky
-	_apply_sky()
+	return sky
+
+
+## How the scene is lit and finished: ambient and reflected light from the
+## sky, the tonemap, glow, fog and haze, the screen-space and global
+## illumination effects' tuning, the volumetric fog and the colour grade.
+func _set_env_look() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = float(_d.ambient)
 	env.ambient_light_sky_contribution = 0.85
@@ -674,40 +700,38 @@ func _build_env() -> void:
 	env.adjustment_brightness = 1.0
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = by_mood(SATURATION, 1.1)
-	we = WorldEnvironment.new()
-	we.environment = env
-	cam_attr = CameraAttributesPractical.new()
-	we.camera_attributes = cam_attr
-	add_child(we)
 
-	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
-	sun.light_color = _d.sun
-	sun.light_energy = float(_d.energy)
-	sun.light_angular_distance = float(_d.soft)
-	sun.light_specular = _sun_specular()
-	sun.shadow_enabled = true
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.2
-	sun.shadow_blur = 1.2
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 800.0
-	sun.directional_shadow_blend_splits = true
-	sun.directional_shadow_fade_start = 0.85
-	sun.light_volumetric_fog_energy = 0.8
-	add_child(sun)
-	# cool fill from the opposite side so silhouettes read against the ground
-	rim = DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
-	rim.light_color = Color(0.6, 0.72, 0.95)
-	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
-	rim.shadow_enabled = false
-	rim.light_specular = 0.3
-	rim.light_volumetric_fog_energy = 0.0
-	add_child(rim)
-	if _phys_on:
-		PhysicalSky.set_sun(_phys_sky, sun)
-	_apply_vclouds()
+
+## The sun, placed and coloured for the mood, with its shadow cascades.
+func _make_sun() -> DirectionalLight3D:
+	var s := DirectionalLight3D.new()
+	s.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
+	s.light_color = _d.sun
+	s.light_energy = float(_d.energy)
+	s.light_angular_distance = float(_d.soft)
+	s.light_specular = _sun_specular()
+	s.shadow_enabled = true
+	s.shadow_bias = 0.04
+	s.shadow_normal_bias = 1.2
+	s.shadow_blur = 1.2
+	s.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	s.directional_shadow_max_distance = 800.0
+	s.directional_shadow_blend_splits = true
+	s.directional_shadow_fade_start = 0.85
+	s.light_volumetric_fog_energy = 0.8
+	return s
+
+
+## The cool fill from the opposite side.
+func _make_rim() -> DirectionalLight3D:
+	var r := DirectionalLight3D.new()
+	r.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
+	r.light_color = Color(0.6, 0.72, 0.95)
+	r.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
+	r.shadow_enabled = false
+	r.light_specular = 0.3
+	r.light_volumetric_fog_energy = 0.0
+	return r
 
 
 var trench_net: TrenchNet
