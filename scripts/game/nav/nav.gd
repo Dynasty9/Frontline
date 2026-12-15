@@ -821,12 +821,12 @@ func _hier_path(h: HNav, g: NavRaster, a: Vector2i, b: Vector2i, team: int, care
 		else:
 			var cp := h.cluster_of(p)
 			if cp == h.cluster_of(q):
-				seg = h.local_grid(cp).get_id_path(p, q)
+				seg = h.leg_path(cp, p, q)
 				# (a cluster's grid not yet told of a building just put up
 				# would lead the route through it)
 				for c in seg:
 					if g.is_point_solid(c):
-						seg.clear()
+						seg = []
 						break
 		if seg.is_empty():
 			# The graph's way and the grid's disagree here: the graph's costs
