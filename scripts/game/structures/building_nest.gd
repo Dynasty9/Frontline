@@ -50,10 +50,10 @@ static func nest(coarse: BuildingKit, fine: BuildingKit, seed_from: Vector3) -> 
 		var w := f - int(f)
 		var rr := lerpf(float(lo[0]), float(hi[0]), w) * R * _wobble(a, rng.seed) + rng.randf_range(-0.03, 0.05)
 		var c := Vector3(cos(a) * rr, BED + lerpf(float(lo[1]), float(hi[1]), w), sin(a) * rr)
-		var round_ := Vector3(-sin(a), 0.0, cos(a))
+		var around := Vector3(-sin(a), 0.0, cos(a))
 		var slope := Vector3(cos(a) * (float(hi[0]) - float(lo[0])) * R, float(hi[1]) - float(lo[1]), sin(a) * (float(hi[0]) - float(lo[0])) * R).normalized()
 		var tilt := rng.randf_range(-1.1, 1.1)
-		var along := (round_ * cos(tilt) + slope * sin(tilt)).normalized()
+		var along := (around * cos(tilt) + slope * sin(tilt)).normalized()
 		_stick(fine, c, along, rng.randf_range(0.45, 1.05), rng.randf_range(0.008, 0.02), rng)
 	for i in 22:
 		var a := rng.randf() * TAU
@@ -84,13 +84,13 @@ static func _heap(rng: RandomNumberGenerator) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var seg := 14
 	var rings: Array = []
-	for pi_ in PROFILE.size():
+	for ri in PROFILE.size():
 		var ring: Array[Vector3] = []
 		for k in seg:
 			var a := TAU * k / seg
-			var pr: Array = PROFILE[pi_]
+			var pr: Array = PROFILE[ri]
 			var out := float(pr[0]) * R * _wobble(a, rng.seed)
-			var y := float(pr[1]) + (rng.randf_range(-0.04, 0.04) if pi_ > 0 and pi_ < PROFILE.size() - 1 else 0.0)
+			var y := float(pr[1]) + (rng.randf_range(-0.04, 0.04) if ri > 0 and ri < PROFILE.size() - 1 else 0.0)
 			ring.append(Vector3(cos(a) * out, y, sin(a) * out))
 		rings.append(ring)
 	for ri in rings.size() - 1:
