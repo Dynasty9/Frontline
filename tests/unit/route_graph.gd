@@ -117,3 +117,64 @@ func test_a_graph_handed_over_whole_and_its_copy_route_as_one_built_call_by_call
 			var expected: PackedInt64Array = by_call.get_id_path(a, b)
 			assert(whole.get_id_path(a, b) == expected, "Handed over whole, the same graph")
 			assert(copy.get_id_path(a, b) == expected, "and so is its copy")
+
+
+class Plain extends AStar3D:
+	func _estimate_cost(_from: int, _to: int) -> float:
+		return 0.0
+
+
+func test_cheap_links_still_route_by_the_cheapest_way_round() -> void:
+	# Mid points as light as the map's road links (0.05), a few points with
+	# three links or one, and edits: the search's distance estimate must never
+	# overrate what's left, so every route costs what a plain search finds.
+	assert(ClassDB.class_exists("RouteGraph"))
+	var native: Object = ClassDB.instantiate("RouteGraph")
+	var reference := Plain.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2024
+	var width := 22
+	for i in width * width:
+		var p := Vector3(i % width, 0, i / width) * 16.0 + Vector3(rng.randf_range(-4, 4), 0, rng.randf_range(-4, 4))
+		for graph: Object in [reference, native]:
+			graph.add_point(i, p, 1.0)
+	var mid := width * width
+	for i in width * width:
+		for other: int in [i + 1 if i % width + 1 < width else -1, i + width if i + width < width * width else -1]:
+			if other < 0:
+				continue
+			var p := reference.get_point_position(i).lerp(reference.get_point_position(other), rng.randf_range(0.3, 0.7))
+			var weight := 0.05 if rng.randf() < 0.3 else rng.randf_range(0.05, 4.0)
+			var third := rng.randf() < 0.05
+			for graph: Object in [reference, native]:
+				graph.add_point(mid, p, weight)
+				graph.connect_points(i, mid)
+				graph.connect_points(mid, other)
+				if third:
+					graph.connect_points(mid, (i + width + 1) % (width * width))
+			mid += 1
+	for phase in 4:
+		for graph: Object in [reference, native]:
+			if phase == 1:
+				for id in range(width * width, mid, 6):
+					graph.set_point_weight_scale(id, 0.05)
+			elif phase == 2:
+				for id in range(0, width * width, 13):
+					graph.set_point_weight_scale(id, 0.3)
+			elif phase == 3:
+				for id in range(width * width, mid, 10):
+					graph.remove_point(id)
+				graph.add_point(mid + 1, Vector3(40, 0, 40), 0.05)
+				graph.connect_points(mid + 1, 5)
+		var r2 := RandomNumberGenerator.new()
+		r2.seed = 77 + phase
+		for q in 250:
+			var a := r2.randi_range(0, mid + 1)
+			var b := r2.randi_range(0, mid + 1)
+			if not reference.has_point(a) or not reference.has_point(b):
+				continue
+			var expected := reference.get_id_path(a, b)
+			var actual: PackedInt64Array = native.get_id_path(a, b)
+			assert(expected.is_empty() == actual.is_empty())
+			if not actual.is_empty():
+				assert(absf(cost(reference, expected) - cost(reference, actual)) < 0.001, "A route must still be the cheapest (phase %d)" % phase)
