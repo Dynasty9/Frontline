@@ -186,6 +186,43 @@ scenarioTests([
     },
   },
   {
+    scenario: "fleet",
+    seed: 1,
+    secs: 90,
+    arena: false, // (the ships' runs reach the whole length of the sea)
+    does: "warships close: torpedoes run and sink ships, and the cruiser and battleship shell the Rebel cell on the beach",
+    check: async (f, t) => {
+      await t.test("torpedoes are fired and they sink ships", async () => {
+        f.atLeast("torpedo_away", 4, "fish in the water");
+        f.atLeast("torpedo_hit", 2, "some of them hit");
+        f.atLeast("boat_sunk", 2, "and sent ships to the bottom");
+      });
+      await t.test("the big guns shell the beach and break the cell", async () => {
+        f.atLeast("arty_round", 6, "the cruiser and battleship fired on the shore");
+        const cell = await f.soldiers({ team: 1 });
+        assert.ok(cell.filter(out).length >= 4, `the cell on the beach is broken (${cell.filter(out).length} out of the fight)`);
+      });
+      await t.test("the battleship comes through", async () => {
+        const [bb] = await f.vehicles({ kind: "battleship" });
+        assert.ok(bb && bb.hp > 0, "she's afloat");
+      });
+    },
+  },
+  {
+    scenario: "navy",
+    seed: 2,
+    secs: 420,
+    arena: false,
+    does: "each side's AI navy builds warships at its dock, and against the enemy's big ships a torpedo boat too, then hunts and torpedoes them",
+    check: async (f) => {
+      const built = (await f.vehicles({})).map((v) => v.kind);
+      f.atLeast("ai_boat_hunt", 2, "the ships went after each other");
+      f.atLeast("torpedo_away", 2, "and fired torpedoes");
+      f.atLeast("torpedo_hit", 1, "which hit");
+      assert.ok(f.n("boat_sunk") >= 1 || built.some((k) => k.startsWith("torpedo_boat")), `a ship went down or a torpedo boat was built (${built})`);
+    },
+  },
+  {
     scenario: "tunnel",
     seed: 1,
     secs: 25,
