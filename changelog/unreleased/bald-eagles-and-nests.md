@@ -2,6 +2,11 @@
 title = "Bald eagles nest on the power poles out in the country"
 summary = "Out along the country roads, far from the town and villages, a few power poles carry a big stick nest on the crossarm, often with a bald eagle sitting on it. Bald eagles also soar over rivers, lakes and marshes."
 kind = "new"
+
+[[videos]]
+file = "bald-eagles-and-nests.webm"
+poster = "bald-eagles-and-nests.jpg"
+caption = "A country road with its line of power poles, a bald eagle sitting on its stick nest on top of one, and the eagle taking off from it."
 +++
 
 - **Nests:** a bulky heap of sticks on a pole's crossarm, with the wires running through it, sticks trailing
