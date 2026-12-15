@@ -434,6 +434,18 @@ func _fill_list(preferred: String) -> void:
 			vis.append(e)
 			if e.key == preferred:
 				selected = e
+	_show_counts(counts, vis.size())
+	for e in vis:
+		_list.add_child(_list_row(e))
+	if not vis.is_empty():
+		if selected.is_empty():
+			selected = vis[0]
+		if selected.key != _sel:
+			_select(selected)
+
+
+## The categories' counts on their buttons, and the list's heading.
+func _show_counts(counts: Dictionary, shown: int) -> void:
 	for k: Variant in _cat_btns:
 		var cb: Button = _cat_btns[k]
 		var cn: int = counts.get(k, 0)
@@ -445,49 +457,47 @@ func _fill_list(preferred: String) -> void:
 		if c[0] == _cat:
 			cname = String(c[1])
 	(_list_head.get_node("Text") as Label).text = cname
-	(_list_head.get_node("Count") as Label).text = "%d" % vis.size()
-	for e in vis:
-		var b := _row_button(44)
-		var row := _row_box(b)
-		row.add_theme_constant_override("separation", 10)
-		var mk := SideMark.new()
-		mk.team = int(e.team)
-		mk.both = bool(e.get("both", false))
-		mk.dy = -8.0  # level with the name, the first of the two lines
-		mk.custom_minimum_size = Vector2(8, 0)
-		mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(mk)
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 1)
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.alignment = BoxContainer.ALIGNMENT_CENTER
-		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(col)
-		var n := UiKit.caps(String(e.name), 13, UiKit.TEXT)
-		n.clip_text = true
-		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(n)
-		# its figures as a code (a drill's is when it happens, which is a sentence)
-		var sub := String(e.get("sub", ""))
-		var s2 := UiKit.label(sub, 11, UiKit.FAINT) if e.cat == "drills" else UiKit.mono_label(sub.to_upper(), 11, UiKit.FAINT)
-		s2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		s2.clip_text = true
-		s2.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		col.add_child(s2)
-		var k: String = e.key
-		b.set_meta("key", k)
-		b.set_meta("name", n)
-		b.set_meta("rest", UiKit.TEXT)
-		b.set_pressed_no_signal(e.key == _sel)
-		_paint(b)
-		b.pressed.connect(_select.bind(e))
-		_list.add_child(b)
-	if not vis.is_empty():
-		if selected.is_empty():
-			selected = vis[0]
-		if selected.key != _sel:
-			_select(selected)
+	(_list_head.get_node("Count") as Label).text = "%d" % shown
+
+
+## One entry's row in the list: side mark, name, its figures.
+func _list_row(e: Dictionary) -> Button:
+	var b := _row_button(44)
+	var row := _row_box(b)
+	row.add_theme_constant_override("separation", 10)
+	var mk := SideMark.new()
+	mk.team = int(e.team)
+	mk.both = bool(e.get("both", false))
+	mk.dy = -8.0  # level with the name, the first of the two lines
+	mk.custom_minimum_size = Vector2(8, 0)
+	mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(mk)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 1)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(col)
+	var n := UiKit.caps(String(e.name), 13, UiKit.TEXT)
+	n.clip_text = true
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(n)
+	# its figures as a code (a drill's is when it happens, which is a sentence)
+	var sub := String(e.get("sub", ""))
+	var s2 := UiKit.label(sub, 11, UiKit.FAINT) if e.cat == "drills" else UiKit.mono_label(sub.to_upper(), 11, UiKit.FAINT)
+	s2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s2.clip_text = true
+	s2.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	col.add_child(s2)
+	var k: String = e.key
+	b.set_meta("key", k)
+	b.set_meta("name", n)
+	b.set_meta("rest", UiKit.TEXT)
+	b.set_pressed_no_signal(e.key == _sel)
+	_paint(b)
+	b.pressed.connect(_select.bind(e))
+	return b
 
 
 func _select(e: Dictionary) -> void:
@@ -678,6 +688,19 @@ func _make_view() -> Control:
 	_view.add_child(_stage)
 	# A survey bay: soft light on the model, measured floor markings below it.
 	# The same procedural stage serves the game and the browser without textures.
+	_stage.add_child(_bay_environment())
+	_add_bay_lights()
+	_add_floor()
+	_turn = Node3D.new()
+	_stage.add_child(_turn)
+	_cam = Camera3D.new()
+	_cam.fov = 28.0  # a longer lens: less of the toy-like close-up distortion
+	_stage.add_child(_cam)
+	return svc
+
+
+## The survey bay's sky, ambient light and grading, as a WorldEnvironment.
+func _bay_environment() -> WorldEnvironment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -708,7 +731,11 @@ func _make_view() -> Control:
 	env.adjustment_contrast = 1.06
 	var we := WorldEnvironment.new()
 	we.environment = env
-	_stage.add_child(we)
+	return we
+
+
+## Key, rim and fill lights on the model.
+func _add_bay_lights() -> void:
 	var key := DirectionalLight3D.new()
 	key.rotation = Vector3(deg_to_rad(-52), deg_to_rad(-38), 0)
 	key.light_energy = 1.4
@@ -727,6 +754,10 @@ func _make_view() -> Control:
 	fill.light_energy = 0.85
 	fill.light_color = Color(0.85, 0.88, 0.95)
 	_stage.add_child(fill)
+
+
+## The measured floor under the model.
+func _add_floor() -> void:
 	_floor = MeshInstance3D.new()
 	var fm := PlaneMesh.new()
 	fm.size = Vector2(2000, 2000)  # no visible platform edge when inspecting a large aircraft
@@ -737,12 +768,6 @@ func _make_view() -> Control:
 	_floor_mat.shader = fsh
 	_floor.material_override = _floor_mat
 	_stage.add_child(_floor)
-	_turn = Node3D.new()
-	_stage.add_child(_turn)
-	_cam = Camera3D.new()
-	_cam.fov = 28.0  # a longer lens: less of the toy-like close-up distortion
-	_stage.add_child(_cam)
-	return svc
 
 
 func _view_input(ev: InputEvent) -> void:
