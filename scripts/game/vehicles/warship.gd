@@ -8,7 +8,7 @@ extends RefCounted
 ##     runs out on its gyro, wakes its seeker near the end of its set run and
 ##     homes on what it hears (Projectile._torpedo); a hit bursts under her
 ##     keel and breaks her back (torpedo_hit);
-##   - a gun battery that bombards the shore (vdef "art", Vehicle._arty_tick:
+##   - a gun battery that bombards the shore (vdef "art", VehicleArtillery.tick:
 ##     a ship fires on the move, unlike a howitzer), its salvo coming from
 ##     each turret in turn (vdef art.mounts), and a battleship's turrets all
 ##     training round together on the one bearing (lay_turrets);
