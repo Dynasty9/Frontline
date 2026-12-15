@@ -418,7 +418,7 @@ func _suppress(a: Vector3, b: Vector3, team: int, amount: float, hit_tgt: Entity
 			s.add_suppression(amount * (1.0 - d / 3.0), a)
 
 
-func melee_hit(a: Soldier, b) -> void:
+func melee_hit(a: Soldier, b: Variant) -> void:
 	if b == null or not (b is Soldier) or b.gone or b.life != Soldier.Life.ALIVE:
 		return
 	if Defs.flat(b.position - a.position).length() > 2.4:
@@ -665,7 +665,7 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 		radius = minf(radius, 3.0)
 	var cands := []
 	var r2 := radius * radius
-	for st in world.structures_near(anchor, radius + 4.0):
+	for st: Variant in world.structures_near(anchor, radius + 4.0):
 		if not st.provides_cover() or st.burn > 0.0:
 			continue  # (nobody gets down behind something that's on fire)
 		for i: Variant in st.anc_p.size():

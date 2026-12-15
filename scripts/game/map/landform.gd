@@ -41,7 +41,7 @@ func _init(size: int) -> void:
 
 ## `biome`: the country (Biomes): how high its hills stand and how its low
 ## ground rolls. A fen is level and the steppe all long swells.
-func generate(seed_value: int, roads: Array, water, settlements: Array, fractured := true, biome := Biomes.VALLEY) -> void:
+func generate(seed_value: int, roads: Array, water: Variant, settlements: Array, fractured := true, biome := Biomes.VALLEY) -> void:
 	var relief := Biomes.relief(biome)
 	var rolling := Biomes.roll(biome)
 	drainage.clear()

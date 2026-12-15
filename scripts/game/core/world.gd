@@ -498,7 +498,7 @@ func _lay_out_scenario() -> void:
 		await MapGen.new(self).generate()
 		for unit: Entity in soldiers.duplicate() + vehicles.duplicate():
 			despawn(unit)
-		for squad in squads.values():
+		for squad: Variant in squads.values():
 			remove_squad(squad)
 		StressBattle.populate(self)
 	else:
@@ -580,7 +580,7 @@ func _finish_held_joins() -> void:
 func _start_commanders() -> void:
 	if OS.has_environment("FL_DEBUG_HPA"):
 		nav.benchmark(rng)
-	for t in settings.get("ai_teams", []):
+	for t: Variant in settings.get("ai_teams", []):
 		commanders.append(CommanderAI.new(self, int(t)))
 		if bool(settings.get("verbose", false)) or OS.has_environment("FL_DEBUG_AI"):
 			print("AI %s: %s" % [Defs.TEAM_NAMES[int(t)], commanders[-1].level])

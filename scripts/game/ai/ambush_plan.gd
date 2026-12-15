@@ -110,7 +110,7 @@ func _occupy(alive: Array) -> void:
 	var gun: Array = []
 	var line: Array = []
 	var guard: Soldier = null
-	for m in alive:
+	for m: Variant in alive:
 		if not m.can_take_orders() or m.mounted != null:
 			continue
 		if m.utype in ["mg_gunner", "pkm"] and gun.is_empty():

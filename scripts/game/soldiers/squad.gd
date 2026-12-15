@@ -119,7 +119,7 @@ var cleared := {}  # house (floor) eid -> when it was cleared
 var clearing := {}  # house (floor) eid -> when a pair was sent to clear it (till it's called clear)
 var bt_clear: Array = []
 var clear_call: Array = []  # [man, time, house]: he calls "Clear!" once he's had a look
-var ambush_plan = null  # AmbushPlan it's carrying out (untyped: may be dropped)
+var ambush_plan: Variant = null  # AmbushPlan it's carrying out (untyped: may be dropped)
 var halt_then: Array = []
 
 const CALLSIGNS := [["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"],
