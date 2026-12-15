@@ -43,7 +43,7 @@ const BREAKABLE := {
 	"sign_park": [Vector3(0.5, 2.6, 0.15), 25.0], "pay_station": [Vector3(0.5, 1.75, 0.4), 120.0],
 }
 
-var world
+var world: Variant
 var _entries: Array = []  # [kind, pos, yaw, extra, chunk key, broken]
 var _chunks := {}  # key -> Node3D
 var _chunk_items := {}  # key -> [entry index]
@@ -1051,7 +1051,7 @@ func _beam(a: Vector3, b: Vector3, t: float, kind: String, col: Variant = null, 
 	_m(Res.box(Vector3(t, span, t)), kind, Vector3.ZERO, col, Vector3.ZERO, shadow, false, Transform3D(Basis(x, y, z), (a + b) * 0.5))
 
 
-func _make(h: Node3D, kind: String, ex) -> void:
+func _make(h: Node3D, kind: String, ex: Variant) -> void:
 	match kind:
 		"road_gravel":
 			_make_road_gravel()

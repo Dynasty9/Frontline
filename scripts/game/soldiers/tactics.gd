@@ -189,7 +189,7 @@ static func _recon_by_fire(q: Squad, cover: Array) -> void:
 		if o.team == q.team and o.life == Soldier.Life.ALIVE:
 			return  # friends over there
 	var gunner: Soldier = null
-	for m in cover:
+	for m: Variant in cover:
 		if m.wdef.is_empty() or m.utype in ["medic", "r_medic"] or m.suppression > 30.0:
 			continue
 		if gunner == null or m.utype in Soldier.MG_TYPES:
