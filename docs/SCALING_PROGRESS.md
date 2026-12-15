@@ -1380,3 +1380,33 @@ answer against the script's: none differ. Smoothing a 2 km route now takes
 0.6 to 1.3 ms instead of 6.4 to 11 ms, and the long routes of an attack
 14 to 17 ms instead of 15 to 37 ms (the hierarchy's search, 6 to 9 ms, is
 most of what's left).
+
+## One cross-map route a tick (15 December 2026)
+
+The host plans a few routes a tick, more while men wait (`Nav.process_paths`:
+4 to 16), counted rather than timed so a battle plays out the same on every
+computer. The count treated every route alike, but a route across the map is
+15 to 35 ms (cloud) and a short one a tenth of a millisecond: when an attack
+went out across the map, a tick could take three or four long ones together
+(40 ms in the cloud, the "pathing" hitch rows on the Mac at 52.5 s). A route
+found afresh now counts one more for every 128 m it runs
+(`PATH_COST_METRES`): one across the map counts fifteen, so a tick plans one
+of those, plus the short ones and those the cache answers, which count one
+each. Still counted, not timed.
+
+| cloud, AI battle seed 3, first 110 s | before | this |
+| --- | --- | --- |
+| worst "pathing" tick | 40.1 ms | 29.1 ms (the attack's first route, alone) |
+| other ticks over 8 ms | 21-25 ms | 11-20 ms |
+
+| cloud, stress (480 men, 20 vehicles), 40 s window | before | this |
+| --- | --- | --- |
+| ticks over 33 ms / 50 ms | 716 / 142 | 646 / 127 |
+| worst tick | 85.3 ms | 81.1 ms |
+
+Men wait a little longer for their routes when a whole attack sets off at once:
+ticks in which a man stood still for want of a route went from 26 to 52 (seed
+3) and 33 to 91 (seed 7) over 240 s of battle, a second or two in all, spread
+over a few hundred men. The battles otherwise go the same way (the same waves,
+attacks, buildings and deliveries), but they're no longer tick-for-tick the
+same as before, as routes arrive a tick or two later.
