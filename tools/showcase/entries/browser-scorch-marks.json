@@ -1,10 +1,21 @@
 {
   "entry": "changelog/unreleased/browser-scorch-marks.md",
   "summary": "Godot 4.8 draws Decal nodes in the Compatibility renderer, so the browser build's scorch decals now show. The browser keeps at most 40 scorch decals and 6 per 64 m ground chunk, inside Compatibility's 64 per view and 8 per mesh.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "A clip of a barrage leaving marks in the browser build is the right evidence, but it has to be recorded on the reference PC (RTX 3090), which was not reachable when this was made. Text until that clip is recorded.",
+  "medium": "motion",
+  "stage": "python tools/launch.py web --preset low -- --scenario=shelling --seed=3 --mood=day --nohud --focus=-2,-20 --zoom=45 --pitch=-40 --set=decals:true --quit-after=34 (movie writer 1600x900, 30 fps; frames 360-999 kept, VP9, no audio; poster is frame 760 of the take)",
+  "rationale": "Marks building up under a barrage are motion, so a clip of the shelling scenario in the browser renderer shows them laid as the shells land.",
   "source_ref": "HEAD",
-  "sources": [],
-  "output": null
+  "sources": [
+    {
+      "file": "changelog/unreleased/browser-scorch-marks/scorch-marks.webm",
+      "sha256": "34db203a81d4ed9d2884a54c4df648ae8a3c6b5bda426287a2a2ce04bc8c6c80"
+    },
+    {
+      "file": "changelog/unreleased/browser-scorch-marks/scorch-marks.jpg",
+      "sha256": "7799d80b0edca97739c4cf8ae1b01a4540d2f69c9d5c44e217d94b683f891b36"
+    }
+  ],
+  "output": null,
+  "rendered_on": "RTX 3090, Compatibility (ANGLE), Low with Scorch marks & craters on",
+  "compatibility_reason": "The change is to the browser build: it caps the scorch decals Godot 4.8 now draws in the Compatibility renderer, so only Compatibility shows it."
 }
