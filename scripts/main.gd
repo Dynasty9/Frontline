@@ -842,6 +842,12 @@ func _apply_camera_args() -> void:
 	if args.has("zoom") and world.cam:
 		world.cam.target_dist = float(args.zoom)
 		world.cam.dist = float(args.zoom)
+	# --cam-path=t,x,z,zoom,pitch,yaw;...: a camera move for footage (CameraPath)
+	if args.has("cam-path") and world.cam:
+		world.cam.set("path", load("res://scripts/game/player/camera_path.gd").call("parse", String(args["cam-path"])))
+		world.focused = true
+		if world.director:
+			world.director.active = false
 
 
 ## --keys-test and --cam-test: the controls' own tests, run in the battle.

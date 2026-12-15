@@ -122,6 +122,7 @@ var clear_call: Array = []  # [man, time, house]: he calls "Clear!" once he's ha
 var ambush_plan = null  # AmbushPlan it's carrying out (untyped: may be dropped)
 var halt_then: Array = []
 
+
 const CALLSIGNS := [["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"],
 	["Lion", "Hawk", "Wolf", "Viper", "Scorpion", "Falcon", "Jackal", "Cobra"]]
 
