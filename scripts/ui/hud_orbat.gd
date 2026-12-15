@@ -175,6 +175,25 @@ func _draw_content() -> void:
 	var lt: int = w.local_team
 	var teams: Array = [lt] if lt >= 0 else [0, 1]
 	# gather: squads by sid, vehicles
+	var by_sid := _squads_by_sid(w, teams)
+	var sqs := _living_squads(by_sid)
+	var vehs := _listed_vehicles(w, teams)
+	_draw_head(sqs.size() + vehs.size())
+	if not open:
+		return
+	# body (scrolling, clipped)
+	var y := HEAD_H + 2.0 - _scroll
+	var top := HEAD_H
+	var bottom := size.y - 2.0
+	for t: int in teams:
+		y = _team_rows(y, t, teams.size() > 1, sqs, vehs, by_sid, top, bottom)
+	_content_h = y + _scroll + 4.0
+	if _content_h > size.y:
+		_scroll_bar()
+
+
+## The sides' soldiers in squads, by squad id.
+func _squads_by_sid(w: World, teams: Array) -> Dictionary:
 	var by_sid := {}
 	for s in w.soldiers:
 		if s.sid == 0 or s.team < 0 or not s.team in teams:
@@ -182,6 +201,11 @@ func _draw_content() -> void:
 		if not by_sid.has(s.sid):
 			by_sid[s.sid] = []
 		by_sid[s.sid].append(s)
+	return by_sid
+
+
+## The squads with someone still in the fight.
+func _living_squads(by_sid: Dictionary) -> Array:
 	var sqs := []
 	for sid: int in by_sid:
 		var mem: Array = by_sid[sid]
@@ -191,14 +215,24 @@ func _draw_content() -> void:
 				alive += 1
 		if alive > 0:
 			sqs.append(sid)
+	return sqs
+
+
+## The sides' vehicles, trucks left out.
+func _listed_vehicles(w: World, teams: Array) -> Array:
 	var vehs := []
 	for v in w.vehicles:
 		if v.team in teams and v.vkind != "truck" and not v.gone:
 			vehs.append(v)
-	# header: the word, the count, a rule; the key (and whether it's open) at the end
+	return vehs
+
+
+## The header: the word, the count, a rule; the key (and whether it's open)
+## at the end.
+func _draw_head(count: int) -> void:
 	_head = Rect2(0, 0, W, HEAD_H)
 	var x := UiKit.caps_at(self, Vector2(0, 15), "Orbat", 11, UiKit.DIM)
-	x += 8.0 + UiKit.mono_at(self, Vector2(x + 8.0, 15), "%02d" % (sqs.size() + vehs.size()), 11, UiKit.FAINT)
+	x += 8.0 + UiKit.mono_at(self, Vector2(x + 8.0, 15), "%02d" % count, 11, UiKit.FAINT)
 	# the key in its hairline box (docs/UI.md, Keys), then open or folded
 	var ok := Keys.label("orbat")
 	var end := "-" if open else "+"
@@ -209,55 +243,55 @@ func _draw_content() -> void:
 		UiKit.key(self, Vector2(W - ew - 6.0 - kw, 4.0), ok.to_upper(), false, 10)
 		ew += kw + 6.0
 	UiKit.rule(self, Vector2(x + 8.0, 11.5), Vector2(W - ew - 8.0, 11.5))
-	if not open:
-		return
-	# body (scrolling, clipped)
-	var y := HEAD_H + 2.0 - _scroll
-	var top := HEAD_H
-	var bottom := size.y - 2.0
-	for t: int in teams:
-		var mine_sqs := []
-		var support := []
-		for sid: int in sqs:
-			var mem: Array = by_sid[sid]
-			if mem[0].team != t:
-				continue
-			var sym: Array = MapSymbols.squad_symbol(mem)
-			if String(sym[1]) != "" or mem.size() <= 2:
-				support.append(sid)
-			else:
-				mine_sqs.append(sid)
-		var by_dom := {"land": [], "air": [], "sea": []}
-		for v: Vehicle in vehs:
-			if v.team == t:
-				(by_dom[domain_of(String(v.vkind))] as Array).append(v)
-		if teams.size() > 1:
-			y = _team_header(y, t, top, bottom)
-		if not mine_sqs.is_empty():
-			_add_section(y, mine_sqs, [], by_sid)
-			y = _section(y, "Infantry", top, bottom, mine_sqs.size())
-			for sid: int in mine_sqs:
-				y = _squad_row(y, int(sid), by_sid[sid], top, bottom)
-		if not support.is_empty():
-			_add_section(y, support, [], by_sid)
-			y = _section(y, "Support", top, bottom, support.size())
-			for sid: int in support:
-				y = _squad_row(y, int(sid), by_sid[sid], top, bottom)
-		for dom: Array in DOMAINS:
-			var dv: Array = by_dom[dom[0]]
-			if dv.is_empty():
-				continue
-			_add_section(y, [], dv, by_sid)
-			y = _section(y, String(dom[1]), top, bottom, dv.size())
-			for v: Vehicle in dv:
-				y = _vehicle_row(y, v, top, bottom)
-	_content_h = y + _scroll + 4.0
-	if _content_h > size.y:
-		# scroll bar: a hairline at the edge
-		var frac := size.y / _content_h
-		var bh := maxf(24.0, (size.y - HEAD_H - 4.0) * frac)
-		var by := HEAD_H + 2.0 + (_scroll / maxf(1.0, _content_h - size.y)) * (size.y - HEAD_H - 4.0 - bh)
-		draw_rect(Rect2(W + 3, by, 2, bh), UiKit.RULE2)
+
+
+## One side's rows: infantry squads, support teams, then its vehicles by
+## where they fight. Returns the y under them.
+func _team_rows(y: float, t: int, header: bool, sqs: Array, vehs: Array, by_sid: Dictionary, top: float, bottom: float) -> float:
+	var mine_sqs := []
+	var support := []
+	for sid: int in sqs:
+		var mem: Array = by_sid[sid]
+		if mem[0].team != t:
+			continue
+		var sym: Array = MapSymbols.squad_symbol(mem)
+		if String(sym[1]) != "" or mem.size() <= 2:
+			support.append(sid)
+		else:
+			mine_sqs.append(sid)
+	var by_dom := {"land": [], "air": [], "sea": []}
+	for v: Vehicle in vehs:
+		if v.team == t:
+			(by_dom[domain_of(String(v.vkind))] as Array).append(v)
+	if header:
+		y = _team_header(y, t, top, bottom)
+	if not mine_sqs.is_empty():
+		_add_section(y, mine_sqs, [], by_sid)
+		y = _section(y, "Infantry", top, bottom, mine_sqs.size())
+		for sid: int in mine_sqs:
+			y = _squad_row(y, int(sid), by_sid[sid], top, bottom)
+	if not support.is_empty():
+		_add_section(y, support, [], by_sid)
+		y = _section(y, "Support", top, bottom, support.size())
+		for sid: int in support:
+			y = _squad_row(y, int(sid), by_sid[sid], top, bottom)
+	for dom: Array in DOMAINS:
+		var dv: Array = by_dom[dom[0]]
+		if dv.is_empty():
+			continue
+		_add_section(y, [], dv, by_sid)
+		y = _section(y, String(dom[1]), top, bottom, dv.size())
+		for v: Vehicle in dv:
+			y = _vehicle_row(y, v, top, bottom)
+	return y
+
+
+## The scroll bar: a hairline at the edge.
+func _scroll_bar() -> void:
+	var frac := size.y / _content_h
+	var bh := maxf(24.0, (size.y - HEAD_H - 4.0) * frac)
+	var by := HEAD_H + 2.0 + (_scroll / maxf(1.0, _content_h - size.y)) * (size.y - HEAD_H - 4.0 - bh)
+	draw_rect(Rect2(W + 3, by, 2, bh), UiKit.RULE2)
 
 
 const DOMAINS := [["land", "Land"], ["air", "Air"], ["sea", "Sea"]]
