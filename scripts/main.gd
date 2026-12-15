@@ -715,6 +715,12 @@ func _on_game_start(s: Dictionary) -> void:
 	if args.has("zoom") and world.cam:
 		world.cam.target_dist = float(args.zoom)
 		world.cam.dist = float(args.zoom)
+	# --cam-path=t,x,z,zoom,pitch,yaw;...: a camera move for footage (CameraPath)
+	if args.has("cam-path") and world.cam:
+		world.cam.set("path", load("res://scripts/game/player/camera_path.gd").call("parse", String(args["cam-path"])))
+		world.focused = true
+		if world.director:
+			world.director.active = false
 	# --coop-demo[=N]: N made-up co-commanders on your side, at work beside you;
 	# --bot-presence: this (test) client's presence is made up and really sent
 	if args.has("coop-demo"):
