@@ -140,6 +140,17 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 	# (a bomb or a heavy shell: enough smoke that it does stand up in a column)
 	var heavy := kind == "core" and size >= 2.0
 	var key := "fuel" if kind == "fuel" or core or not ground else "dust"
+	var b := _take(key)
+	var roll := _place(b, p, size, kind, key, ground, core, heavy)
+	var lead := _start_frames(b, size, kind, key, core)
+	_shape(b, size, kind, key, ground, core, heavy, lead, roll, detail, with)
+	_colour(b, p, size, kind, key, ground, core, roll, with)
+	return b
+
+
+## A cloud from `key`'s pool for a new burst: a spent one, a new one while the
+## pool is under its budget, else the oldest still showing.
+func _take(key: String) -> Blast:
 	var pool: Array = _pools[key]
 	var budget := maxi(4, int(CAPACITY[key] * Settings.fx_mult()))
 	# Retain allocations when quality changes, but don't keep drawing or
@@ -163,6 +174,13 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 			pool.append(b)
 		else:
 			b = oldest
+	return b
+
+
+## Sizes the cloud, sets how long it lasts and puts it at `p`, with the cover
+## round it that it must not draw through. Returns the cosmetic roll the rest
+## of its look is drawn from.
+func _place(b: Blast, p: Vector3, size: float, kind: String, key: String, ground: bool, core: bool, heavy: bool) -> float:
 	var scale_k := (0.26 if kind == "frag" else (0.60 if kind == "fuel" else 0.72)) * sqrt(maxf(size, 0.1))
 	if kind == "he" and ground and size >= 2.0:
 		scale_k *= 1.25  # (a bomb's dust: far more of it than a shell lifts)
@@ -193,6 +211,12 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 	b.mesh.global_position = p
 	b.mesh.scale = Vector3.ONE * scale_k
 	b.mesh.visible = true
+	return roll
+
+
+## Which flipbook plays and from which frame: a charge's fire starts a few
+## frames in. Returns that lead (s).
+func _start_frames(b: Blast, size: float, kind: String, key: String, core: bool) -> float:
 	b.material.set_shader_parameter("fuel", 1.0 if kind == "fuel" or core else 0.0)
 	b.material.set_shader_parameter("ground_dust", 1.0 if key == "dust" else 0.0)
 	# (drawn over its own dust: the fire shows through it, the smoke climbs out)
@@ -209,6 +233,11 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 		b.life += lead
 	b.material.set_shader_parameter("burn", (0.28 if kind == "core_frag" else 0.7 * sqrt(maxf(size, 0.4))) if core else 0.0)
 	b.material.set_shader_parameter("lead", lead)
+	return lead
+
+
+## How the cloud glows, turns, leans and thins as it plays.
+func _shape(b: Blast, size: float, kind: String, key: String, ground: bool, core: bool, heavy: bool, lead: float, roll: float, detail: float, with: Blast) -> void:
 	# (a shell's dust on the ground glows from the burst in it for a moment;
 	# more after dark, when there is nothing to swamp it)
 	var glow := 0.0
@@ -243,6 +272,13 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 			_textures[key][2] = load("res://assets/vfx/%s_motion.png" % key)
 		b.material.set_shader_parameter("motion_map", _textures[key][2])
 	b.material.set_shader_parameter("motion_enabled", use_motion)
+
+
+## Its colour and thickness: the ground it was thrown up from, the weather,
+## or the charge's own smoke.
+func _colour(b: Blast, p: Vector3, size: float, kind: String, key: String, ground: bool, core: bool, roll: float, with: Blast) -> void:
+	var loose_soil := smoothstep(0.25, 0.92, roll)
+	var small_soil := ground and kind == "he" and size < 0.75
 	var tint := Color(0.12, 0.115, 0.11) if kind == "fuel" else Color(0.55, 0.49, 0.40)
 	if core:
 		tint = Color(0.43, 0.39, 0.34) if kind == "core" else Color(0.37, 0.355, 0.33)
@@ -289,7 +325,6 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 	b.material.set_shader_parameter("opacity", density)
 	b.opacity = density
 	b.fuel = key == "fuel" and not core  # (a charge's smoke throws a puff's shade, not a burning wreck's long one)
-	return b
 
 ## (view) The clouds hanging now, as [where, scale, age, life, opacity, fuel,
 ## a seed]: the shade each throws (SmokeShadow).
