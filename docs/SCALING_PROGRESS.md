@@ -1222,3 +1222,34 @@ The label is only shown and sent: two 240 s AI battles (seeds 3 and 7) hashed
 every 2 s on every entity's place, health, life, posture and act, every squad
 and the dice came out the same 120 times each. (The replay's own `@sum` does
 change, as it hashes the snapshots and the label is in them.)
+
+## A short step over open dry ground is checked natively (15 December 2026)
+
+Every man asks `Nav.can_step` several times a tick (about 2,700 steps a tick in
+the 480-man combat battle), and each answer walked the step half a metre at a
+time in GDScript, looking up the cells, the water and the corners it passes:
+about 6 µs a step. Rust now keeps its own copy of what that walk reads
+(`NavCells`, `native/src/nav_cells.rs`: whether each 1 m cell is blocked for
+men, wheels or tracks, and whether its ground is water or shallows), set
+wherever Nav sets its own arrays (`_recompute` through `sync_cell`,
+`recompute_all`, and when the map is handed over). A step whose box, a
+centimetre wider, holds only cells open to the mover and dry is clear: every
+point and corner the walk would test lies in that box and passes. Any other
+step (a blocked or wet cell anywhere near it, or one more than five cells
+long) goes to the walk as before (`_sweep`). About 82% of the battle's steps
+are answered natively.
+
+| combat, 480 men, Godot 4.8, whole battle | before | this |
+| --- | --- | --- |
+| time in `can_step`, seed 3 (two runs) | 0.51 / 0.61 s | 0.27 / 0.31 s |
+| time in `can_step`, seed 5 (two runs) | 0.58 / 0.61 s | 0.31 / 0.30 s |
+| tick mean, 18 paired runs over seeds 1-6 | 31.80 ms | 31.45 ms (SE 0.78) |
+
+The answer is the walk's, step for step: with `FL_CHECK_STEPS` set, every step
+answered natively is also walked and any difference reported, and there were
+none in the unit tests, the boat, bridge, ford, routing and determinism
+scenarios, or the combat battles on seeds 1-6. The fight fingerprints match
+main. `traversal.test_native_step_check_agrees_with_the_sweep` compares the two
+over 20,000 random steps on a map with water and cells blocked for some movers;
+code that writes `ikind`, `vkind` or `tkind` directly calls `Nav.sync_cell`
+after.

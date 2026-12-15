@@ -37,6 +37,7 @@ func test_navigation_connects_clusters_shares_corridors_and_keeps_routes() -> vo
 		var cell := Vector2i(32, z)
 		nav.inf.set_point_solid(cell, true)
 		nav.ikind[cell.y * Nav.N + cell.x] = Nav.SOLID
+		nav.sync_cell(cell.y * Nav.N + cell.x)
 		nav.hnav_i.mark_dirty(cell)
 	var steps := 0
 	while nav.hnav_i.has_work() and steps < 10000:
@@ -47,6 +48,7 @@ func test_navigation_connects_clusters_shares_corridors_and_keeps_routes() -> vo
 	var gate := Vector2i(32, 32)
 	nav.inf.set_point_solid(gate, false)
 	nav.ikind[gate.y * Nav.N + gate.x] = Nav.FREE
+	nav.sync_cell(gate.y * Nav.N + gate.x)
 	nav.hnav_i.mark_dirty(gate)
 	var unit := Entity.new()
 	unit.eid = 1
