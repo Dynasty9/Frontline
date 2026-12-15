@@ -316,11 +316,56 @@ func _ground_profile(path: String) -> void:
 	# (in the order they were taken: the cuts read down the shader)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "parts": rows}, "\t"))
+		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "measured": "frame time (no GPU timer)" if _census_by_frame else "GPU time", "parts": rows}, "\t"))
 	print("GROUND PROFILE ", JSON.stringify(rows))
 
 
 const GROUND_PROFILE_ROUNDS := 3
+
+
+## --settings-profile: what each graphics setting costs the graphics card in
+## this battle: each is turned down (SETTINGS_TRIALS) and back, a few rounds,
+## and the difference timed as _census_frames does. Never saved: the player's
+## settings file is left as it was (Settings.set_v would write it).
+func _settings_profile(path: String) -> void:
+	await main.get_tree().create_timer(4.0).timeout
+	RenderingServer.viewport_set_measure_render_time(main.get_viewport().get_viewport_rid(), true)
+	var diffs := {}
+	for _pass in GROUND_PROFILE_ROUNDS:
+		for t: Array in SETTINGS_TRIALS:
+			var key: String = t[0]
+			var was: Variant = Settings.v.get(key)
+			if was == t[1]:
+				continue
+			var with := await _census_frames()
+			Settings.v[key] = t[1]
+			Settings.apply_global()
+			Settings.changed.emit()
+			var without := await _census_frames()
+			Settings.v[key] = was
+			Settings.apply_global()
+			Settings.changed.emit()
+			var label := "%s %s -> %s" % [key, str(was), str(t[1])]
+			if not diffs.has(label):
+				diffs[label] = []
+			(diffs[label] as Array).append(with - without)
+	var rows := []
+	for label: String in diffs:
+		var d: Array = diffs[label]
+		d.sort()
+		rows.append({"setting": label, "gpu_ms": snappedf(float(d[d.size() / 2]), 0.01), "rounds": d.map(func(x: float) -> float: return snappedf(x, 0.01))})
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.gpu_ms) > float(b.gpu_ms))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "measured": "frame time (no GPU timer)" if _census_by_frame else "GPU time", "settings": rows}, "\t"))
+	print("SETTINGS PROFILE ", JSON.stringify(rows))
+
+
+## [setting, the value it's turned down to] (--settings-profile)
+const SETTINGS_TRIALS := [["aa", 0], ["ssao", false], ["ssil", false], ["ssgi", 0], ["ssr", false],
+	["vol_fog", false], ["glow", false], ["shadows", 1], ["contact_shadows", false], ["cloud_shadows", false],
+	["alpine_haze", false], ["water", 1], ["post", false], ["mountain_clouds", 1], ["aniso", 1],
+	["effects", 1], ["decals", false]]
 
 
 ## A few frames let pass for a change to reach the renderer, then the
@@ -329,13 +374,25 @@ func _census_frames() -> float:
 	for i in 3:
 		await main.get_tree().process_frame
 	var sum := 0.0
-	for i in CENSUS_GPU_FRAMES:
+	var frames := CENSUS_WALL_FRAMES if _census_by_frame else CENSUS_GPU_FRAMES
+	var began := Time.get_ticks_usec()
+	for i in frames:
 		await main.get_tree().process_frame
 		sum += RenderingServer.viewport_get_measured_render_time_gpu(main.get_viewport().get_viewport_rid())
-	return sum / CENSUS_GPU_FRAMES
+	if sum <= 0.0:
+		# Metal (a Mac) has no GPU timer: there the game waits on the graphics
+		# card, so the whole frame's time stands in for it, over more frames
+		# for its noise
+		if not _census_by_frame:
+			_census_by_frame = true
+			return await _census_frames()
+		return (Time.get_ticks_usec() - began) / 1000.0 / frames
+	return sum / frames
 
 
 const CENSUS_GPU_FRAMES := 8
+const CENSUS_WALL_FRAMES := 40
+var _census_by_frame := false
 
 
 static func frame_change_report(values: Array[float]) -> Dictionary:
@@ -457,6 +514,8 @@ func _report() -> void:
 			_draw_census(String(args["perf-json"]).get_basename() + ".draws.json")
 		elif args.has("ground-profile") and world.has_view:
 			_ground_profile(String(args["perf-json"]).get_basename() + ".ground.json")
+		elif args.has("settings-profile") and world.has_view:
+			_settings_profile(String(args["perf-json"]).get_basename() + ".settings.json")
 	var samples: Array[float] = world.measured_ticks
 	if not samples.is_empty():
 		samples.sort()
