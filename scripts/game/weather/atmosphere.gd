@@ -239,7 +239,7 @@ func _make_noise() -> void:
 	# takes it once it's there (_take_backdrop).
 	backdrop_tex = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGF))
 	var country_seed := n.seed
-	var job := func() -> void: _backdrop_img = lowland_image(country_seed, flatness) if lowland else backdrop_image(country_seed)
+	var job := func() -> void: _backdrop_img = BackdropCountry.lowland_image(country_seed, flatness) if lowland else BackdropCountry.backdrop_image(country_seed)
 	if OS.has_feature("nothreads"):
 		job.call()
 		_take_backdrop(true)
@@ -264,216 +264,19 @@ func _take_backdrop(wait: bool) -> void:
 		_backdrop_img = null
 
 
-## Surveyed ridge groups are composed around the battle with gaps between their massifs.
-static func backdrop_image(seed_value: int) -> Image:
-	var Forms: Resource = preload("res://assets/terrain/surveyed_alps.res")
-	var names := ["mont_blanc", "matterhorn", "jungfrau"]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value + 1907
-	var massifs: Array[Dictionary] = []
-	var count := rng.randi_range(5, 7)
-	var phase := rng.randf() * TAU
-	for i in count:
-		var angle := phase + float(i) * TAU / count + rng.randf_range(-0.15, 0.15)
-		var radius := rng.randf_range(700.0, 1100.0)
-		var direction := Vector2(cos(angle), sin(angle))
-		var reach := (MapDims.HALF + rng.randf_range(650.0, 1050.0)) / maxf(absf(direction.x), absf(direction.y))
-		massifs.append({"center": direction * reach, "radius": radius, "angle": rng.randf() * TAU,
-			"height": rng.randf_range(240.0, 370.0), "data": Forms.get_meta(names[rng.randi_range(0, 2)])})
-	# Lower overlapping ranges close the horizon without joining the main peaks into a wall.
-	for i in 10:
-		var angle := phase + (float(i) + 0.5) * TAU / 10.0
-		var direction := Vector2(cos(angle), sin(angle))
-		var reach := (MapDims.HALF + 1450.0) / maxf(absf(direction.x), absf(direction.y))
-		massifs.append({"center": direction * reach, "radius": rng.randf_range(600.0, 950.0), "angle": rng.randf() * TAU,
-			"height": rng.randf_range(100.0, 190.0), "data": Forms.get_meta(names[rng.randi_range(0, 2)])})
-	var noise := FastNoiseLite.new()
-	noise.seed = seed_value + 1907
-	noise.frequency = 0.025
-	var values := PackedFloat32Array()
-	values.resize(512 * 512)
-	var span := MapDims.SIZE + 3600.0
-	var origin := Vector2.ONE * (MapDims.HALF + 1800.0)
-	# Touch only each stamp's footprint, rather than testing every mountain at every pixel.
-	for massif: Dictionary in massifs:
-		var center: Vector2 = massif.center
-		var radius: float = massif.radius
-		var angle: float = massif.angle
-		var amplitude: float = massif.height
-		var data: PackedFloat32Array = massif.data
-		var lo := Vector2i(((center - Vector2.ONE * radius + origin) / span * 512.0).floor()).clamp(Vector2i.ZERO, Vector2i(511, 511))
-		var hi := Vector2i(((center + Vector2.ONE * radius + origin) / span * 512.0).ceil()).clamp(Vector2i.ZERO, Vector2i(511, 511))
-		for z in range(lo.y, hi.y + 1):
-			for x in range(lo.x, hi.x + 1):
-				var p := (Vector2(x, z) + Vector2.ONE * 0.5) / 512.0 * span - origin
-				var q := ((p - center) / radius).rotated(angle)
-				if q.length_squared() >= 1.0:
-					continue
-				var uv := (q * 0.5 + Vector2.ONE * 0.5) * 511.0
-				var sx := int(uv.x)
-				var sz := int(uv.y)
-				var h := lerpf(lerpf(data[sz * 512 + sx], data[sz * 512 + sx + 1], uv.x - sx),
-					lerpf(data[(sz + 1) * 512 + sx], data[(sz + 1) * 512 + sx + 1], uv.x - sx), uv.y - sz) * amplitude
-				values[z * 512 + x] += h * h * h * h
-	for z in 512:
-		for x in 512:
-			var h := clampf((pow(values[z * 512 + x], 0.25) + (noise.get_noise_2d(x, z) * 0.5 + 0.5) * 18.0) / 440.0, 0.0, 1.0)
-			# Invert the shader's elevation curve to preserve the surveyed ridge profiles.
-			var curved := pow(h, 1.0 / 2.2)
-			values[z * 512 + x] = 0.18 + 0.70 * (0.5 - sin(asin(1.0 - 2.0 * curved) / 3.0))
-	var img := Image.create_from_data(512, 512, false, Image.FORMAT_RF, values.to_byte_array())
-	var catchment: Image = img.duplicate()
-	catchment.resize(256, 256, Image.INTERPOLATE_BILINEAR)
-	var elevations := catchment.get_data().to_float32_array()
-	for i in elevations.size():
-		elevations[i] = pow(smoothstep(0.18, 0.88, elevations[i]), 2.2) * 440.0
-	return _with_drainage(values, elevations)
-
-
-## Lowland country round a level field (see backdrop() in BACKDROP_HEIGHT): low
-## swells past the boundary, a belt of hills behind them, a ridge against the sky,
-## each layer taller and broader than the one in front, as a lowland horizon is
-## built. The heights (metres / LOWLAND_SPAN) are baked here once, so the ground's
-## shader reads one texel for them as it does for the mountains.
-## `rise_scale`: how tall the hills and the ridge stand (a fen's horizon is lower).
-static func lowland_image(seed_value: int, rise_scale := 1.0) -> Image:
-	var layers: Array[FastNoiseLite] = []
-	for i in 4:
-		var noise := FastNoiseLite.new()
-		noise.seed = seed_value + 2311 + i * 97
-		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		noise.fractal_type = FastNoiseLite.FRACTAL_NONE
-		noise.frequency = [1.0 / 260.0, 1.0 / 620.0, 1.0 / 900.0, 1.0 / 1500.0][i]
-		layers.append(noise)
-	# A second octave on the ridge so its crest line breaks into tops and saddles.
-	layers[2].fractal_type = FastNoiseLite.FRACTAL_FBM
-	layers[2].fractal_octaves = 3
-	var span := MapDims.SIZE + 3600.0
-	var elevations := PackedFloat32Array()
-	elevations.resize(256 * 256)
-	for z in 256:
-		for x in 256:
-			var p := (Vector2(x, z) + Vector2.ONE * 0.5) / 256.0 * span - Vector2.ONE * (MapDims.HALF + 1800.0)
-			var edge := maxf(absf(p.x), absf(p.y)) - MapDims.HALF
-			if edge <= 0.0:
-				continue
-			var rise := smoothstep(-0.4, 0.5, layers[3].get_noise_2d(p.x, p.y))
-			var swell := (layers[0].get_noise_2d(p.x, p.y) * 0.5 + 0.5) * 9.0 * smoothstep(20.0, 260.0, edge)
-			var hills := smoothstep(-0.4, 0.75, layers[1].get_noise_2d(p.x, p.y)) * 48.0 * lerpf(0.7, 1.3, rise) * smoothstep(120.0, 650.0, edge)
-			var crest := 1.0 - absf(layers[2].get_noise_2d(p.x, p.y))
-			var ridge := crest * crest * lerpf(50.0, 115.0, rise) * smoothstep(550.0, 1150.0, edge)
-			elevations[z * 256 + x] = swell + (hills + ridge) * rise_scale
-	var fine := Image.create_from_data(256, 256, false, Image.FORMAT_RF, elevations.to_byte_array())
-	fine.resize(512, 512, Image.INTERPOLATE_BILINEAR)
-	var values := fine.get_data().to_float32_array()
-	for i in values.size():
-		values[i] /= LOWLAND_SPAN
-	return _with_drainage(values, elevations)
-
-
-## How tall the lowland's heights can run (m): its texels hold height / this.
-const LOWLAND_SPAN := 200.0
-
-
-## The scenery's map: heights (0..1) in red, and in green how much water drains
-## through each place (from `elevations`, 256 x 256 metres), so the woods can climb its gullies.
-static func _with_drainage(values: PackedFloat32Array, elevations: PackedFloat32Array) -> Image:
-	var drainage := Landform.bake_drainage(elevations, 256, 4.0)
-	var catchment := Image.create_from_data(256, 256, false, Image.FORMAT_RF, drainage.to_byte_array())
-	catchment.resize(512, 512, Image.INTERPOLATE_BILINEAR)
-	drainage = catchment.get_data().to_float32_array()
-	var packed := PackedFloat32Array()
-	packed.resize(values.size() * 2)
-	for i in values.size():
-		packed[i * 2] = values[i]
-		packed[i * 2 + 1] = drainage[i]
-	var img := Image.create_from_data(512, 512, false, Image.FORMAT_RGF, packed.to_byte_array())
-	img.generate_mipmaps()
-	return img
-
-
 ## 0..1 biome value at a world position (same data the ground shader uses).
 func biome_at(p: Vector3) -> float:
-	return biome_of(biome_img, p)
-
-
-## These lookups are static and take what they read, so that Grass can place a
-## chunk's plants on a worker thread from its own copies (Grass.ChunkJob) while
-## the main thread asks the same of the live ones. Lines two threads run at once
-## keep to typed values and never divide whole numbers (AGENTS.md, Worker threads).
-static func biome_of(img: Image, p: Vector3) -> float:
-	return img.get_pixel(posmod(floori(p.x + MapDims.BIOME * 0.5), img.get_width()), posmod(floori(p.z + MapDims.BIOME * 0.5), img.get_height())).r
+	return GroundCover.biome_of(biome_img, p)
 
 
 func grass_amount(p: Vector3) -> float:
-	return grass_amount_of(world.terrain.landform, world.terrain.slopes, biome_img, p)
-
-
-static func grass_amount_of(landform: Landform, slopes: PackedFloat32Array, biome: Image, p: Vector3) -> float:
-	var habitat := 1.0
-	if landform.peak > 1.0:
-		var height := landform.height(p)
-		var peak := landform.peak
-		habitat *= 1.0 - smoothstep(peak * 0.36, peak * 0.52, height)
-		# (TerrainMap.slope_at)
-		var slope := 0.0
-		if not slopes.is_empty():
-			slope = slopes[clampi(floori(p.z + TerrainMap.H), 0, TerrainMap.N - 1) * TerrainMap.N + clampi(floori(p.x + TerrainMap.H), 0, TerrainMap.N - 1)]
-		habitat *= 1.0 - smoothstep(0.25, 0.5, slope)
-	return (1.0 - smoothstep(0.62, 0.74, biome_of(biome, p))) * habitat
+	return GroundCover.grass_amount_of(world.terrain.landform, world.terrain.slopes, biome_img, p)
 
 
 ## The ground shader's meadow_moisture() on the CPU, for the grass clumps: 0 a
 ## dry crest, 1 a damp hollow or river bank. Before the surface is baked, 0.5.
 func meadow_moisture(p: Vector3) -> float:
-	return moisture_of(_surface_img, _detail_img, world.terrain.landform, _habitat, p)
-
-
-static func moisture_of(surface: Image, detail: Image, landform: Landform, toward: Vector3, p: Vector3) -> float:
-	if surface == null or detail == null:
-		return 0.5
-	var size := surface.get_width()
-	var s := _bilinear(surface, (p.x + MapDims.HALF) / MapDims.SIZE * size - 0.5, (p.z + MapDims.HALF) / MapDims.SIZE * size - 0.5, false)
-	var hollow := clampf((s.g - 0.5) * 5.0, -1.0, 1.0)
-	var damp := smoothstep(0.04, 0.5, s.a)
-	var gx := (landform.height(p + Vector3.RIGHT) - landform.height(p - Vector3.RIGHT)) * 0.5
-	var gz := (landform.height(p + Vector3.BACK) - landform.height(p - Vector3.BACK)) * 0.5
-	var normal := Vector3(-gx, 1.0, -gz).normalized()
-	var toward_sun := Vector2(toward.x, toward.z)
-	var sunward := Vector2(normal.x, normal.z).dot(toward_sun / maxf(toward_sun.length(), 0.001))
-	var warp := Vector2(_detail_of(detail, p.x / 5000.0, p.z / 5000.0), _detail_of(detail, p.x / 5000.0 + 0.43, p.z / 5000.0 + 0.43))
-	var q := Vector2(p.x, p.z) + (warp - Vector2(0.5, 0.5)) * 260.0
-	var soil := _detail_of(detail, q.x / 1900.0 + 0.27, q.y / 1900.0 + 0.27) * 0.65 + _detail_of(detail, q.x / 560.0 + 0.61, q.y / 560.0 + 0.61) * 0.35
-	var thin := smoothstep(10.0, 55.0, landform.height(p)) * 0.35
-	return clampf(0.62 + hollow * 0.32 + damp * 0.42 - sunward * 1.5 - Vector2(gx, gz).length() * 0.2 + (soil - 0.5) * 1.3 - thin, 0.0, 1.0)
-
-
-## The shader's repeating detail noise at a UV, filtered as a texture is.
-static func _detail_of(img: Image, u: float, v: float) -> float:
-	var w := img.get_width()
-	return _bilinear(img, u * w - 0.5, v * w - 0.5, true).r
-
-
-static func _bilinear(img: Image, x: float, y: float, wrapped: bool) -> Color:
-	var w := img.get_width()
-	var h := img.get_height()
-	var x0 := floori(x)
-	var y0 := floori(y)
-	var fx := x - x0
-	var fy := y - y0
-	var x1 := x0 + 1
-	var y1 := y0 + 1
-	if wrapped:
-		x0 = posmod(x0, w)
-		x1 = posmod(x1, w)
-		y0 = posmod(y0, h)
-		y1 = posmod(y1, h)
-	else:
-		x0 = clampi(x0, 0, w - 1)
-		x1 = clampi(x1, 0, w - 1)
-		y0 = clampi(y0, 0, h - 1)
-		y1 = clampi(y1, 0, h - 1)
-	return img.get_pixel(x0, y0).lerp(img.get_pixel(x1, y0), fx).lerp(img.get_pixel(x0, y1).lerp(img.get_pixel(x1, y1), fx), fy)
+	return GroundCover.moisture_of(_surface_img, _detail_img, world.terrain.landform, _habitat, p)
 
 
 ## Grass stays green along the river and around the ponds: the drainage channel
