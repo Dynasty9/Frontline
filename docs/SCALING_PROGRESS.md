@@ -1304,3 +1304,20 @@ bridge's built and wrecked state stay as they were, for up to five minutes.
 The AI battles on seeds 3 and 7 come out the same as main (120 of 120
 fingerprints each), and the bridge scenarios (`bridge_ai`, `bridge_cross`)
 pass.
+
+## New scenery fades in a few pieces a frame (15 December 2026)
+
+Scenery built once a battle is under way fades in over 600 ms
+(`StructureView._fade_in`). Every frame, every fading piece had every one of
+its parts' transparency set again, and a building is hundreds of parts: on the
+Mac, a frame where a few pieces faded in together spent 7 to 9 ms of it on
+"fading", and those frames were the worst of the scenery's (16 to 17 ms).
+`_fade_step` now takes turns round the fading pieces within 1.5 ms a frame
+(`FADE_BUDGET_US`), and only sets a piece's parts again once its fade has moved
+on a twentieth (`FADE_STEP`). A piece a frame or two behind still reads as a
+fade, and the last step always lands on the parts' own transparency.
+
+| Mac (M4 Pro), AI battle seed 3, High, 1728x1080, 240 s | main | this |
+| --- | --- | --- |
+| scenery construction, worst frame | 17.4 ms | 9.9 ms |
+| its frames over 16 ms | 5 | 0 |
