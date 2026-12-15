@@ -3,6 +3,7 @@
   "summary": "The water's screen-space mirror allows a deeper gap behind a surface the farther the water is from the eye, so tree crowns are no longer rejected as silhouettes; fir leaf cards use a lower alpha cut where a pixel covers more than about 0.15 m, so far firs keep their crowns.",
   "medium": "still",
   "rendered_on": "RTX 3090, Forward+, High",
+  "preset_reason": "Rendered at High before the Cinematic rule landed (both fixes are in shaders every preset shares, so High shows them the same way); a Cinematic re-render of the pair follows.",
   "stage": "Off-screen game render (tools/launch.py look) of an AI battle in the valley, seed 3, held still 8 s in: the same frozen frame with and without the change",
   "rationale": "Both changes are how one view looks from the command camera. One matched pair shows the river and the far slopes together; the part of the frame they fill is enlarged so they read on the website's card.",
   "source_ref": "this change on main at 88543d15a (after); Godot 4.8 Forward+, High preset, NVIDIA RTX 3090",
