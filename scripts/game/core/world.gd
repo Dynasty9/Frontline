@@ -453,6 +453,29 @@ func build() -> void:
 ## (a stage of build, on the host) The ground and all that stands on it, the
 ## routes and the AI commanders. False if the battle was abandoned meanwhile.
 func _build_host() -> bool:
+	_make_systems()
+	if String(settings.get("scenario", "")) != "":
+		await _lay_out_scenario()
+	elif String(settings.get("mission", "")) != "":
+		if not await _lay_out_mission():
+			return false
+	elif not await _lay_out_battle():
+		return false
+	_load_mark("map generated")
+	if String(settings.get("scenario", "")) == "":
+		Pet.populate(self)
+	_send_battlefield_early()
+	if not _routed:
+		await _ground_and_routes()
+	_finish_held_joins()
+	_start_commanders()
+	await _breathe("Deploying forces", 0.7)
+	return true
+
+
+## (_build_host) The battle's own systems: perception, navigation, combat,
+## the rules, the stats, fires and what a battle leaves lying about.
+func _make_systems() -> void:
 	if ClassDB.class_exists("PerceptionSearch") and not settings.get("gdscript_perception", false):
 		perception = ClassDB.instantiate("PerceptionSearch")
 		if ClassDB.class_exists("UnitGrid"):
@@ -465,70 +488,94 @@ func _build_host() -> bool:
 	battle = BattleStats.new(self)
 	fires = Fires.new(self)
 	leftovers = Leftovers.new(self)
-	if String(settings.get("scenario", "")) != "":
-		if settings.scenario == "stress" and settings.get("stress_generated", false):
-			await MapGen.new(self).generate()
-			for unit: Entity in soldiers.duplicate() + vehicles.duplicate():
-				despawn(unit)
-			for squad in squads.values():
-				remove_squad(squad)
-			StressBattle.populate(self)
-		else:
-			MapGen.new(self).scenario(String(settings.scenario))
-	elif String(settings.get("mission", "")) != "":
-		var mgen := MapGen.new(self)
-		if MissionList.arena(String(settings.mission)) > 0:
-			Missions.ground(String(settings.mission), mgen)
-		else:
-			await mgen.generate()
-		if ahead:
-			# (a mission's forces and works go onto its ground before the
-			# routes are worked out round them: it's held with the ground
-			# laid out, and the rest follows its battle)
-			if abandoned:
-				return false
-			await _hold_for_battle()
-		mission = MissionDirector.new(self, String(settings.mission), mgen)
-		mission.setup()
-		set_mission_info(mission.info())
+
+
+## (_build_host) A scenario's ground and forces (a generated stress battle's too).
+func _lay_out_scenario() -> void:
+	if settings.scenario == "stress" and settings.get("stress_generated", false):
+		await MapGen.new(self).generate()
+		for unit: Entity in soldiers.duplicate() + vehicles.duplicate():
+			despawn(unit)
+		for squad in squads.values():
+			remove_squad(squad)
+		StressBattle.populate(self)
 	else:
-		var gen := MapGen.new(self)
-		await gen.generate()
-		if ahead:
-			if not abandoned:
-				await _ground_and_routes()
-			if abandoned:
-				return false  # (main.gd frees it: see _lay_out_ahead)
-			await _hold_for_battle()
-			gen.muster()
-	_load_mark("map generated")
-	if String(settings.get("scenario", "")) == "":
-		Pet.populate(self)
-	if not _staged and LocalServer.child:
-		# A local server's player is sent the battlefield now, as it was laid
-		# out, and lays out its own ground and builds its view while this one
-		# settles the ground and works out the routes: seconds the copy has
-		# no use for, that it waited out before. Everything it's sent is
-		# final by now (the rest is the host's own: cover, routes, the AI),
-		# and the battle stays held till it has loaded (_local_loading).
-		_pump = multiplayer.poll
+		MapGen.new(self).scenario(String(settings.scenario))
+
+
+## (_build_host) A mission's ground and its director. False if the battle
+## was abandoned while it was held, laid out ahead.
+func _lay_out_mission() -> bool:
+	var mgen := MapGen.new(self)
+	if MissionList.arena(String(settings.mission)) > 0:
+		Missions.ground(String(settings.mission), mgen)
+	else:
+		await mgen.generate()
+	if ahead:
+		# (a mission's forces and works go onto its ground before the
+		# routes are worked out round them: it's held with the ground
+		# laid out, and the rest follows its battle)
+		if abandoned:
+			return false
+		await _hold_for_battle()
+	mission = MissionDirector.new(self, String(settings.mission), mgen)
+	mission.setup()
+	set_mission_info(mission.info())
+	return true
+
+
+## (_build_host) A battle's generated map and, laid out ahead, its routes
+## and muster once it's claimed. False if it was abandoned meanwhile.
+func _lay_out_battle() -> bool:
+	var gen := MapGen.new(self)
+	await gen.generate()
+	if ahead:
+		if not abandoned:
+			await _ground_and_routes()
+		if abandoned:
+			return false  # (main.gd frees it: see _lay_out_ahead)
+		await _hold_for_battle()
+		gen.muster()
+	return true
+
+
+## (_build_host, a local server) The battlefield sent to its player now,
+## as it was laid out, while this copy settles the ground and the routes.
+func _send_battlefield_early() -> void:
+	if _staged or not LocalServer.child:
+		return
+	# A local server's player is sent the battlefield now, as it was laid
+	# out, and lays out its own ground and builds its view while this one
+	# settles the ground and works out the routes: seconds the copy has
+	# no use for, that it waited out before. Everything it's sent is
+	# final by now (the rest is the host's own: cover, routes, the AI),
+	# and the battle stays held till it has loaded (_local_loading).
+	_pump = multiplayer.poll
+	multiplayer.poll()
+	# Then it stays on the line until the player has all of it. A reliable
+	# message waits on the other end's word that it came, and a host busy
+	# with the routes for a second or more at a time had its unanswered
+	# pieces sent again later and later each time, until the map came
+	# in seconds after the routes were done.
+	var until := Time.get_ticks_msec() + 3000
+	while not _join_held.is_empty() and _join_had.size() < _join_held.size() and Time.get_ticks_msec() < until:
 		multiplayer.poll()
-		# Then it stays on the line until the player has all of it. A reliable
-		# message waits on the other end's word that it came, and a host busy
-		# with the routes for a second or more at a time had its unanswered
-		# pieces sent again later and later each time, until the map came
-		# in seconds after the routes were done.
-		var until := Time.get_ticks_msec() + 3000
-		while not _join_held.is_empty() and _join_had.size() < _join_held.size() and Time.get_ticks_msec() < until:
-			multiplayer.poll()
-			OS.delay_msec(1)
-	if not _routed:
-		await _ground_and_routes()
+		OS.delay_msec(1)
+
+
+## (_build_host) The players the battlefield was sent to mid-build: their
+## join finished now.
+func _finish_held_joins() -> void:
 	_pump = Callable()
 	for p in _join_held:
 		if p in ready_peers:
 			_join_finish(p)
 	_join_held.clear()
+
+
+## (_build_host) The AI commanders and the XO, and the players' comings
+## and goings heard.
+func _start_commanders() -> void:
 	if OS.has_environment("FL_DEBUG_HPA"):
 		nav.benchmark(rng)
 	for t in settings.get("ai_teams", []):
@@ -539,8 +586,6 @@ func _build_host() -> bool:
 	Net.player_left.connect(players.on_left)
 	Net.player_joined.connect(players.on_joined)
 	Net.player_rejoined.connect(players.on_rejoined)
-	await _breathe("Deploying forces", 0.7)
-	return true
 
 
 ## (a stage of build, with a window) The camera, the scenery and unit views,
