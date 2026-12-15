@@ -85,6 +85,9 @@ var _g_pos := [Vector3.ZERO, Vector3.ZERO]
 var _g_yaw := [0.0, 0.0]
 var _g_tilt := [0.0, 0.0]
 var _g_moves := false
+## a camera move for footage (--cam-path), and how far into it the camera is
+var path: CameraPath = null
+var _path_t := 0.0
 
 ## Following the selection (Ctrl+F): the camera keeps the selected units in view until you pan away.
 var mount_label: StringName
@@ -501,6 +504,7 @@ func _view_process(scaled_dt: float) -> void:
 		target_dist = clampf(target_dist * exp(zoom * dt * 1.8), MIN_DIST, MAX_DIST)
 		_zoom_anchor = Vector3.INF
 	_step_glide(dt)
+	_step_path(dt)
 	_step_follow(dt)
 	_step_shadow(dt)
 	focus_pos = _clamp_map(focus_pos)
@@ -541,6 +545,20 @@ func _step_glide(dt: float) -> void:
 		yaw = lerpf(_g_yaw[0], _g_yaw[1], e)
 		tilt = lerpf(_g_tilt[0], _g_tilt[1], e)
 		_gliding = _g_t < 1.0
+
+
+## Flies the footage move (--cam-path) on movie time, so every frame of a clip
+## moves the camera by the same amount.
+func _step_path(dt: float) -> void:
+	if path == null:
+		return
+	_path_t += dt
+	var pose := path.sample(_path_t)
+	focus_pos = Vector3(pose[0], 0.0, pose[1])
+	target_dist = pose[2]
+	dist = pose[2]
+	pitch_deg = pose[3]
+	yaw = pose[4]
 
 
 ## Easing after the selection while following it.

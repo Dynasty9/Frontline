@@ -41,6 +41,8 @@ const CARTRIDGES := {
 	"pistol": [360.0, 0.0018, 25.0, 0.0, 40.0, 200.0, 15.0],
 	# 7.62 x 51 mm from a belt-fed gun: the long-range work of a section's gun
 	"7.62": [840.0, 0.00095, 300.0, 900.0, 450.0, 1100.0, 200.0],
+	# a sniper's magnum (.300 Win Mag, M2010) or the SVD's 7.62x54R: match rounds, no tracer, the scope set by a laser rangefinder
+	".300": [869.0, 0.0007, 100.0, 0.0, 1000.0, 1500.0, 600.0],
 	# 12.7 mm (.50 BMG, the DShK's): heavy, holds its speed
 	"12.7": [890.0, 0.00055, 500.0, 1600.0, 800.0, 1800.0, 500.0],
 	# 14.5 mm (KPV)
@@ -52,7 +54,7 @@ const CARTRIDGES := {
 ## A gun's table row names its cartridge (`cart`); one that doesn't, or a
 ## screen that only knows how a shot sounded, goes by its sound.
 const SOUND_CART := {
-	"pistol": "pistol", "rifle": "5.56", "smg": "9mm", "mg": "7.62", "minigun": "7.62", "hmg": "12.7", "ac": "cannon",
+	"pistol": "pistol", "rifle": "5.56", "smg": "9mm", "mg": "7.62", "minigun": "7.62", "hmg": "12.7", "ac": "cannon", "sniper": ".300",
 }
 ## A round keeps this share of its punch however spent it is (a hit still
 ## wounds), the rest going with the energy it has left.

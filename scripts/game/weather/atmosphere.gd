@@ -631,17 +631,9 @@ func _make_sky() -> Sky:
 	sh.code = with_photo(SKY_SHADER)
 	_sky_shader = sh
 	sky_mat.shader = sh
-	sky_mat.set_shader_parameter("zenith", _d.zenith)
-	sky_mat.set_shader_parameter("horizon", _d.horizon)
-	sky_mat.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
 	sky_mat.set_shader_parameter("ground_col", Color(0.24, 0.23, 0.2))
 	sky_mat.set_shader_parameter("night_cloud", Color(0.06, 0.06, 0.06).linear_to_srgb())
-	sky_mat.set_shader_parameter("sun_col", _d.sun)
-	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
-	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
-	sky_mat.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
-	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
-	sky_mat.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
+	_set_sky_mood(sky_mat, _d.sun)
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	return sky
@@ -705,11 +697,8 @@ func _set_env_look() -> void:
 ## The sun, placed and coloured for the mood, with its shadow cascades.
 func _make_sun() -> DirectionalLight3D:
 	var s := DirectionalLight3D.new()
-	s.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
-	s.light_color = _d.sun
-	s.light_energy = float(_d.energy)
+	_place_sun(s)
 	s.light_angular_distance = float(_d.soft)
-	s.light_specular = _sun_specular()
 	s.shadow_enabled = true
 	s.shadow_bias = 0.04
 	s.shadow_normal_bias = 1.2
@@ -725,13 +714,40 @@ func _make_sun() -> DirectionalLight3D:
 ## The cool fill from the opposite side.
 func _make_rim() -> DirectionalLight3D:
 	var r := DirectionalLight3D.new()
-	r.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
+	_place_rim(r)
 	r.light_color = Color(0.6, 0.72, 0.95)
-	r.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
 	r.shadow_enabled = false
 	r.light_specular = 0.3
 	r.light_volumetric_fog_energy = 0.0
 	return r
+
+
+## A painted sky's colours, clouds, stars and sun for the mood, the sun's
+## colour as given.
+func _set_sky_mood(m: ShaderMaterial, sun_col: Color) -> void:
+	m.set_shader_parameter("zenith", _d.zenith)
+	m.set_shader_parameter("horizon", _d.horizon)
+	m.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
+	m.set_shader_parameter("sun_col", sun_col)
+	m.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
+	m.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	m.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
+	m.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
+	m.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
+
+
+## The sun where the mood puts it, its colour and strength.
+func _place_sun(s: DirectionalLight3D) -> void:
+	s.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
+	s.light_color = _d.sun
+	s.light_energy = float(_d.energy)
+	s.light_specular = _sun_specular()
+
+
+## The fill light opposite the sun, dimmer under a grey sky.
+func _place_rim(r: DirectionalLight3D) -> void:
+	r.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
+	r.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
 
 
 var trench_net: TrenchNet
@@ -1384,15 +1400,7 @@ func apply_mood(m: String) -> void:
 	RenderingServer.global_shader_parameter_set("window_glow", lamplight(mood))
 	RenderingServer.global_shader_parameter_set("room_day", room_daylight(_d))
 	_surface_baked = false
-	sky_mat.set_shader_parameter("zenith", _d.zenith)
-	sky_mat.set_shader_parameter("horizon", _d.horizon)
-	sky_mat.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
-	sky_mat.set_shader_parameter("sun_col", _d.sun)
-	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
-	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
-	sky_mat.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
-	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
-	sky_mat.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
+	_set_sky_mood(sky_mat, _d.sun)
 	sky_mat.set_shader_parameter("photo_mix", 0.0)
 	_apply_sky()
 	env.ambient_light_energy = float(_d.ambient)
@@ -1405,14 +1413,10 @@ func apply_mood(m: String) -> void:
 	_apply_haze(world.cam.dist if world.cam else HAZE_DISTANCE)
 	env.volumetric_fog_albedo = (_d.fog as Color).lerp(Color(0.9, 0.9, 0.9), 0.55)
 	_apply_look()
-	sun.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
-	sun.light_color = _d.sun
-	sun.light_energy = float(_d.energy)
-	sun.light_specular = _sun_specular()
+	_place_sun(sun)
 	if _phys_on:
 		PhysicalSky.set_sun(_phys_sky, sun)
-	rim.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
-	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
+	_place_rim(rim)
 	CloudShadow.set_strength(float(_d.clouds))
 	_apply_vclouds()  # (after the sun has moved: the clouds are lit from it)
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
@@ -1733,15 +1737,7 @@ func _vclouds_step(dt: float) -> void:
 ## night layer of the physical one).
 func _set_painted(m: ShaderMaterial) -> void:
 	var up := float(_clock.up)
-	m.set_shader_parameter("zenith", _d.zenith)
-	m.set_shader_parameter("horizon", _d.horizon)
-	m.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
-	m.set_shader_parameter("sun_col", (_d.sun as Color) * up if up < 1.0 else _d.sun)
-	m.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
-	m.set_shader_parameter("stars", by_mood(STARS, 0.0))
-	m.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
-	m.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
-	m.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
+	_set_sky_mood(m, (_d.sun as Color) * up if up < 1.0 else _d.sun)
 	if m != sky_mat:
 		m.set_shader_parameter("ground_col", sky_mat.get_shader_parameter("ground_col"))
 		m.set_shader_parameter("night_cloud", sky_mat.get_shader_parameter("night_cloud"))

@@ -2095,9 +2095,11 @@ func _rebuild_uhash() -> void:
 				_scan_teams[k] = _scan_teams.get(k, 0) | (1 << team)
 		elif team >= 0 and (life == Soldier.Life.ALIVE or (life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
 			# (his ground's concealment comes in after the loop: conceal_contacts;
-			# Soldier.is_moving written out)
+			# Soldier.is_moving written out; a man in a ghillie: Soldier.hide_k)
 			var factor := 1.0
-			if time - s.last_shot_t > 8.0 and not (s._path_pending or s.path_i < s.path.size()) and (s.at_cover or s.posture == Soldier.Post.PRONE):
+			if s.ghillie:
+				factor = s.hide_k()
+			elif time - s.last_shot_t > 8.0 and not (s._path_pending or s.path_i < s.path.size()) and (s.at_cover or s.posture == Soldier.Post.PRONE):
 				factor = 0.7
 			contact_meta[contact_count] = s.eid
 			contact_meta[contact_count + 1] = team

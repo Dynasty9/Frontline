@@ -242,7 +242,8 @@ static func _role(s: Soldier) -> String:
 		return "MED"
 	var u := String(s.utype)
 	return {"rifleman": "RFL", "engineer": "ENG", "mg_gunner": "MG", "at_soldier": "AT", "fighter": "FTR", "digger": "DIG", "pkm": "MG",
-		"rpg": "RPG", "fpv_op": "FPV", "mortar_gunner": "MOR", "r_mortar": "MOR", "crewman": "CRW", "r_crewman": "CRW", "bearer": "STR", "commander": "CDR", "r_commander": "CDR", "aa_soldier": "AA", "igla": "AA"}.get(u, u.substr(0, 3).to_upper())
+		"rpg": "RPG", "fpv_op": "FPV", "mortar_gunner": "MOR", "r_mortar": "MOR", "crewman": "CRW", "r_crewman": "CRW", "bearer": "STR", "commander": "CDR", "r_commander": "CDR", "aa_soldier": "AA", "igla": "AA",
+		"gpmg_gunner": "MG", "pk_gunner": "MG", "gpmg_ag": "AG", "pk_ag": "AG", "sniper": "SNP", "r_sniper": "SNP", "spotter": "SPT", "r_spotter": "SPT"}.get(u, u.substr(0, 3).to_upper())
 
 
 ## PLAN › MOVE › ASSAULT › SECURE, the current step in the accent.
