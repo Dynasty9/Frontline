@@ -1368,5 +1368,15 @@ by place and slot, never by id), and a kept leg is the same cells as working it
 out again: the AI battles on seeds 3 and 7 come out the same (240 of 240
 fingerprints each).
 
-Still to do: the smoothing's line checks (`Nav._line_free`, ~250 of them for a
-2 km route, 6 to 11 ms in script).
+The smoothing's line checks (`Nav._line_free`, ~250 of them for a 2 km
+route, 6 to 11 ms in script) are now walked natively (`NavCells.line`), the
+same way: half a metre at a time, the points in single precision as Vector3
+has them and the rest in double, cell for cell and corner for corner. A line
+that meets water, or keeps to a trench, is still walked by the scripts, which
+know how deep the water is. The `traversal` unit test compares the two over
+20,000 random lines (men, wheels, tracks, every kind of cell, fires,
+corners), and a 240 s battle with `FL_CHECK_STEPS=1` checks every native
+answer against the script's: none differ. Smoothing a 2 km route now takes
+0.6 to 1.3 ms instead of 6.4 to 11 ms, and the long routes of an attack
+14 to 17 ms instead of 15 to 37 ms (the hierarchy's search, 6 to 9 ms, is
+most of what's left).

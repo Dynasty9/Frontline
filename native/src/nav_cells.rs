@@ -24,7 +24,13 @@ const INF_SOLID: u8 = 1;
 const VEH_SOLID: u8 = 2;
 const TRACK_SOLID: u8 = 4;
 const WET: u8 = 8;
+// (for `line`: a cell not FREE to men, wheels or tracks, and one a fire heats)
+const INF_UNFREE: u8 = 16;
+const VEH_UNFREE: u8 = 32;
+const TRACK_UNFREE: u8 = 64;
+const HOT: u8 = 128;
 
+const FREE: u8 = 0; // (Nav.FREE)
 const SOLID: u8 = 3; // (Nav.SOLID)
 const WATER: u8 = 7; // (TerrainMap.WATER and SHALLOW)
 const SHALLOW: u8 = 8;
@@ -38,8 +44,20 @@ const ASK_SCRIPTS: i32 = 2;
 /// cell or two; a vehicle's look ahead can be longer, and goes to the scripts).
 const MOST: usize = 6;
 
-fn flags(ik: u8, vk: u8, tk: u8, base: u8) -> u8 {
+fn flags(ik: u8, vk: u8, tk: u8, base: u8, hot: bool) -> u8 {
     let mut f = 0;
+    if ik != FREE {
+        f |= INF_UNFREE;
+    }
+    if vk != FREE {
+        f |= VEH_UNFREE;
+    }
+    if tk != FREE {
+        f |= TRACK_UNFREE;
+    }
+    if hot {
+        f |= HOT;
+    }
     if ik == SOLID {
         f |= INF_SOLID;
     }
@@ -77,6 +95,7 @@ impl NavCells {
         vkind: PackedByteArray,
         tkind: PackedByteArray,
         base: PackedByteArray,
+        heat: PackedByteArray,
     ) {
         let n = n.max(0) as usize;
         let size = n * n;
@@ -86,14 +105,16 @@ impl NavCells {
             || vkind.len() != size
             || tkind.len() != size
             || !(base.is_empty() || base.len() == size)
+            || !(heat.is_empty() || heat.len() == size)
         {
             return; // (left empty: every step goes to the scripts)
         }
-        let (ik, vk, tk, base) = (
+        let (ik, vk, tk, base, heat) = (
             ikind.as_slice(),
             vkind.as_slice(),
             tkind.as_slice(),
             base.as_slice(),
+            heat.as_slice(),
         );
         self.cells = (0..size)
             .map(|i| {
@@ -102,6 +123,7 @@ impl NavCells {
                     vk[i],
                     tk[i],
                     if base.is_empty() { 0 } else { base[i] },
+                    !heat.is_empty() && heat[i] > 0,
                 )
             })
             .collect();
@@ -110,11 +132,11 @@ impl NavCells {
     }
 
     /// One cell, as Nav._recompute has just worked it out (`base` the
-    /// ground's kind there, or -1 with no ground).
+    /// ground's kind there, or -1 with no ground; `hot`: a fire heats it).
     #[func]
-    fn set_cell(&mut self, idx: i64, ik: i64, vk: i64, tk: i64, base: i64) {
+    fn set_cell(&mut self, idx: i64, ik: i64, vk: i64, tk: i64, base: i64, hot: bool) {
         if idx >= 0 && (idx as usize) < self.cells.len() {
-            self.cells[idx as usize] = flags(ik as u8, vk as u8, tk as u8, base.max(0) as u8);
+            self.cells[idx as usize] = flags(ik as u8, vk as u8, tk as u8, base.max(0) as u8, hot);
         }
     }
 
@@ -153,5 +175,81 @@ impl NavCells {
             }
         }
         CLEAR
+    }
+
+    /// Nav._line_free(a, b, vehicle, tracks) where the scripts need not be
+    /// asked: walked the same way, half a metre at a time and the same
+    /// sums in the same precision (the points in single precision, as
+    /// Vector3 is; the rest in double, as GDScript's floats are). BLOCKED
+    /// (0) where a cell on the line, or a side cell at a corner it crosses,
+    /// isn't FREE to the mover, or (`mind_fire`) a fire heats one; CLEAR (1)
+    /// where none is and none is wet; otherwise ASK_SCRIPTS (2), as only the
+    /// scripts know how deep the water is there. (A trench the line keeps
+    /// to is the scripts' to check: they don't ask then.)
+    #[func]
+    fn line(&self, a: Vector3, b: Vector3, vehicle: bool, tracks: bool, mind_fire: bool) -> i32 {
+        if self.n == 0 {
+            return ASK_SCRIPTS;
+        }
+        let unfree = if tracks {
+            TRACK_UNFREE
+        } else if vehicle {
+            VEH_UNFREE
+        } else {
+            INF_UNFREE
+        };
+        let n = self.n;
+        let d = (b.x - a.x, b.y - a.y, b.z - a.z);
+        let length: f32 = (d.0 * d.0 + d.1 * d.1 + d.2 * d.2).sqrt();
+        let steps = (length as f64 / 0.5) as i64 + 1;
+        let (mut px, mut pz) = (self.cell(a.x as f64), self.cell(a.z as f64));
+        let (mut ppx, mut ppz) = (a.x, a.z);
+        let mut wet = false;
+        for s in 1..=steps {
+            let (x, z) = if s == steps {
+                (b.x, b.z)
+            } else {
+                let t = (s as f64 / steps as f64) as f32;
+                (a.x + d.0 * t, a.z + d.2 * t)
+            };
+            let (cx, cz) = (self.cell(x as f64), self.cell(z as f64));
+            if cx != px && cz != pz {
+                // (Nav._corner_side)
+                let tx = (px.max(cx) as f64 - self.h - ppx as f64) / (x as f64 - ppx as f64);
+                let tz = (pz.max(cz) as f64 - self.h - ppz as f64) / (z as f64 - ppz as f64);
+                let side = if (tx - tz).abs() < 0.0001 {
+                    2
+                } else if tx < tz {
+                    0
+                } else {
+                    1
+                };
+                if side != 1 && self.cells[pz * n + cx] & unfree != 0 {
+                    return BLOCKED;
+                }
+                if side != 0 && self.cells[cz * n + px] & unfree != 0 {
+                    return BLOCKED;
+                }
+            }
+            if s == steps {
+                break;
+            }
+            px = cx;
+            pz = cz;
+            ppx = x;
+            ppz = z;
+            let f = self.cells[cz * n + cx];
+            if f & unfree != 0 || (mind_fire && f & HOT != 0) {
+                return BLOCKED;
+            }
+            if f & WET != 0 {
+                wet = true;
+            }
+        }
+        if wet {
+            ASK_SCRIPTS
+        } else {
+            CLEAR
+        }
     }
 }
