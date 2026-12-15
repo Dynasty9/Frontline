@@ -1341,3 +1341,32 @@ The AI battles on seeds 3 and 7 come out the same as before (240 of 240
 fingerprints each), and the six bridge scenarios pass. What's left of the first
 look is the hierarchy's own search across the map (about 8 ms), the economy
 (4-7 ms) and the military orders (4-9 ms).
+
+### Routes: the graph's bookkeeping, and legs reused
+
+Timing every route across the same battle (cloud, seed 3) showed what a long
+infantry route (about 1.9 km) costs: 6 to 9 ms for the search over the
+hierarchy's graph (183,000 nodes), 10 to 16 ms to work out its ~70 legs on the
+clusters' own grids, and 6 to 11 ms to smooth the ~1,950 cells into ~150
+points. Two one-off costs came on top:
+
+- A route's own nodes (its ends and their links into the graph) took new ids
+  every time. The native graph's table of ids filled up with the gaps the old
+  ones left and was rebuilt whole every so often: 30 to 80 ms in one route.
+  They now come from a pool (`HNav._temp_id`).
+- A new map's graph filled its lists to the brim, so the battle's first route
+  grew them all (a copy of every node): 10 to 20 ms. The pool is warmed while
+  the map is built (`HNav._warm_temp`), so that happens behind the loading
+  screen.
+
+Legs inside a cluster are now kept while none of its cells changes
+(`HNav.leg_path`, keyed by the two ends and the cluster's `ver`). Routes along
+the same roads share most of their legs: after the first long route of an
+attack, the next ones work out their legs in 0.1 to 2.5 ms instead of 10 to
+16 ms. The ids of a route's own nodes change no route (the search orders nodes
+by place and slot, never by id), and a kept leg is the same cells as working it
+out again: the AI battles on seeds 3 and 7 come out the same (240 of 240
+fingerprints each).
+
+Still to do: the smoothing's line checks (`Nav._line_free`, ~250 of them for a
+2 km route, 6 to 11 ms in script).
