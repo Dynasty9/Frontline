@@ -77,6 +77,7 @@
 		{"kind": "billboard", "c": [-15, 300], "pair": true},
 		{"kind": "billboard", "c": [-765, 470], "pair": true}
 	],
+	"farmland": {"cell": 95, "hedges": 0.4},
 	"farms": 14,
 	"fields": 18,
 	"trees": 34,

@@ -82,7 +82,7 @@ static func canopy(k: BuildingKit, brand: int, w: float, d: float, rng: RandomNu
 
 
 ## The brands' names, spelt in the letters BuildingShops.GLYPHS can draw.
-const NAMES := ["HELIO", "ATLAC", "CALEF", "TOLEA"]
+const NAMES := ["HELIO", "TOLCO", "FIOLE", "LUCET"]
 const ALPHABET := "ILEHOUTACF"
 
 

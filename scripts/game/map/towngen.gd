@@ -41,7 +41,7 @@ const PARK_OUT := CURB + PARK_LANE - BAY_W * 0.5  # a car parked in one: its mid
 const BUILD_L := 2.6  # a kerb build-out between runs of bays: its length along the kerb
 ## The decor that lies flat on the ground or hangs overhead: nothing stands
 ## on it, nothing need keep clear of it.
-const FLAT_DECOR := ["yard", "walk", "curb", "walk_crossing", "curb_crossing", "junction", "zebra", "bays", "lane_edge", "street_wide", "stop_line", "tactile", "buildout", "drive", "path", "pave", "lot_pave", "forecourt", "wire", "drop", "garden", "soft"]
+const FLAT_DECOR := ["yard", "walk", "curb", "walk_crossing", "curb_crossing", "junction", "zebra", "bays", "lane_edge", "street_wide", "stop_line", "tactile", "buildout", "drive", "path", "pave", "lot_pave", "forecourt", "road_seal", "crop", "wire", "drop", "garden", "soft"]
 
 var mg  # MapGen
 var world

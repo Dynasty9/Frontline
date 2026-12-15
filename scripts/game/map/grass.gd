@@ -478,6 +478,9 @@ static func _run_jobs(jobs: Array[ChunkJob]) -> void:
 
 ## A job with its own copies of all it reads (the main thread may change or
 ## replace the originals while it runs).
+var _crops: Array = []  # [centre, half size, yaw, kind] of the fields whose crop grows as the grass does (wheat, a green crop)
+
+
 func _job_for(cell: Vector2i) -> ChunkJob:
 	var j := ChunkJob.new()
 	var w := atmo.world
@@ -505,6 +508,14 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 		for pond: Dictionary in w.water.ponds:
 			var pc: Vector3 = pond.c
 			j.ponds.append(Vector3(pc.x, float(pond.r), pc.z))
+	var lo := Vector2(cell.x * CHUNK, cell.y * CHUNK)
+	var box := Rect2(lo, Vector2(CHUNK, CHUNK))
+	for cr: Array in _crops:
+		var cc: Vector2 = cr[0]
+		var ch: Vector2 = cr[1]
+		var r := ch.length()
+		if box.grow(r).has_point(cc):
+			j.crops.append(cr)
 	j.noise = FastNoiseLite.new()
 	j.noise.seed = _shrub_noise.seed
 	j.noise.frequency = _shrub_noise.frequency
@@ -578,9 +589,22 @@ func _blocked_job() -> BlockedJob:
 					var at: Vector3 = st.position + Basis(Vector3.UP, float(st.yaw)) * (pit[0] as Vector3)
 					j.boxes.append([Vector2(at.x, at.z), pit[1], float(st.yaw)])
 			j.boxes.append([Vector2(st.position.x, st.position.z), cleared, float(st.yaw)])
+	# the fields under the plough: the ground's their crop's, no meadow; the
+	# wheat and the green crops grow up out of theirs (ChunkJob.crops)
+	_crops = []
+	for e: Variant in w.decor:
+		if String(e[0]) != "crop":
+			continue
+		var fd: Vector3 = e[3]
+		var fc: Vector3 = e[1]
+		var kind := int(fd.y)
+		if kind == PremadeGround.WHEAT or kind == PremadeGround.GREEN:
+			_crops.append([Vector2(fc.x, fc.z), Vector2(fd.x * 0.5, fd.z * 0.5), float(e[2]), kind])
+		else:
+			j.boxes.append([Vector2(fc.x, fc.z), Vector2(fd.x * 0.5, fd.z * 0.5), float(e[2])])
 	# sidewalks, squares, gardens and the like
 	for e: Variant in w.decor:
-		if not String(e[0]) in ["walk", "walk_corner", "walk_crossing", "pave", "junction", "soft", "lot_pave", "forecourt", "drive", "path", "garden", "yard", "street_wide"]:
+		if not String(e[0]) in ["walk", "walk_corner", "walk_crossing", "pave", "junction", "soft", "lot_pave", "forecourt", "road_seal", "drive", "path", "garden", "yard", "street_wide"]:
 			continue
 		var s3: Vector3 = e[3][0] if e[0] == "walk_crossing" else e[3]
 		if e[0] == "walk_corner":
@@ -1115,6 +1139,7 @@ class ChunkJob:
 	var wear: PackedByteArray  # the wear map (BlockedJob.wear)
 	var water: PackedByteArray  # the water's mask, a texel a metre: R depth, G shore, B sea, A water
 	var ponds := PackedVector3Array()  # the ponds: x, radius, z
+	var crops: Array = []  # the fields of wheat and green crops over the chunk (Grass._crops)
 	# what it worked out
 	var xf: Array = []
 	var cd: Array = []
@@ -1174,6 +1199,21 @@ class ChunkJob:
 	func is_blocked(p: Vector3) -> bool:
 		return Grass.blocked_in(blocked, p)
 
+	## The crop at p, if a field of one is there: [kind, metres across its
+	## rows from the field's edge], else [].
+	func crop_at(p: Vector3) -> Array:
+		for cr: Array in crops:
+			var c: Vector2 = cr[0]
+			var h: Vector2 = cr[1]
+			var yaw: float = cr[2]
+			var d := Vector2(p.x, p.z) - c
+			# (Defs.point_in_obb: the field's own x and z)
+			var lx := d.dot(Vector2(cos(yaw), -sin(yaw)))
+			var lz := d.dot(Vector2(sin(yaw), cos(yaw)))
+			if absf(lx) < h.x and absf(lz) < h.y:
+				return [int(cr[3]), lz + h.y]
+		return []
+
 	## The water's mask at p, one channel of it (0 depth, 1 shore, 2 sea, 3
 	## water), 0..255, read between the texels round p.
 	func mask(p: Vector3, channel: int) -> float:
@@ -1193,6 +1233,27 @@ class ChunkJob:
 
 	func moisture(p: Vector3) -> float:
 		return Atmosphere.moisture_of(surface, detail, landform, habitat, p)
+
+	## A stem of the crop in a field: wheat stands even and knee high, gone
+	## gold (the shader cures a blade with no moisture to straw), but for the
+	## sprayer's tramlines; a green crop grows in drills with the bare earth
+	## between them. (The field's ground, Decor "crop", is under both.)
+	func _crop_blade(rng: RandomNumberGenerator, p: Vector3, kind: int, across: float) -> void:
+		if kind == PremadeGround.WHEAT:
+			var k := absf(fposmod(across, 18.0) - 9.0)
+			if k > 0.35 and k < 0.85:
+				return
+			var s := rng.randf_range(0.9, 1.15)
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * 0.8, s * rng.randf_range(1.5, 1.8), s * 0.8))
+			xf.append(Transform3D(basis, p))
+			cd.append(Color(1.0, rng.randf(), 0.0, 0.0))
+		else:
+			if fposmod(across, 0.75) > 0.32:
+				return
+			var s2 := rng.randf_range(0.7, 0.95)
+			var basis2 := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s2, s2 * rng.randf_range(0.5, 0.7), s2))
+			xf.append(Transform3D(basis2, p))
+			cd.append(Color(1.0, rng.randf(), 1.0, 0.0))
 
 	func run() -> void:
 		var rng := RandomNumberGenerator.new()
@@ -1222,6 +1283,11 @@ class ChunkJob:
 				continue
 			if p.x > half - 1.0 and coast:
 				continue  # the sea, past the edge
+			if not crops.is_empty():
+				var crop := crop_at(p)
+				if not crop.is_empty():
+					_crop_blade(rng, p, int(crop[0]), float(crop[1]))
+					continue
 			var g := amount(p)
 			var m := Grass._wet_at(wet, (p.x - origin.x) / CHUNK, (p.z - origin.z) / CHUNK)
 			# Round a helipad the downwash has thinned the grass, dried it to

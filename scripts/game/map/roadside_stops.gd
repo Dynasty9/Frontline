@@ -22,7 +22,16 @@ static func lay(tg: TownGen, stops: Array, seed_value: int) -> void:
 		if at.is_empty():
 			continue
 		var q: Vector3 = at[0]
-		var t: Vector3 = TrenchNet.snap_dir(at[1])
+		# (square to the road's own line where it stands, a stretch either
+		# side, and for a station a straight stretch: a forecourt can't bend
+		# with the road, so along a curve it moves to where the road runs
+		# straight)
+		var t: Vector3 = at[1]
+		var line := _straight(tg, q, t, 0.0 if String(e.get("kind", "fuel")) == "fuel" else 1.0)
+		if line.is_empty():
+			continue
+		q = line[0]
+		t = line[1]
 		var n := TownGen._perp(t)
 		if (c - q).dot(n) < 0.0:
 			n = -n
@@ -39,6 +48,29 @@ static func lay(tg: TownGen, stops: Array, seed_value: int) -> void:
 			"billboard":
 				_billboard(tg, base, n, t)
 	tg.rng = keep
+
+
+## Where along the road near `q` (running `d`) it runs straightest within
+## 48 m either way: [point, its way] ([] if nowhere bends less than
+## `slack`, 0 for a station's forecourt and 1 to take the nearest place as it
+## is). Straight means the 16 m before and after it turn by under 4 degrees.
+static func _straight(tg: TownGen, q: Vector3, d: Vector3, slack: float) -> Array:
+	for off: float in [0.0, 8.0, -8.0, 16.0, -16.0, 24.0, -24.0, 32.0, -32.0, 40.0, -40.0, 48.0, -48.0]:
+		var here := _nearest(tg, q + d * off)
+		if here.is_empty():
+			continue
+		var p: Vector3 = here[0]
+		var dir: Vector3 = here[1]
+		var a := _nearest(tg, p - dir * 16.0)
+		var b := _nearest(tg, p + dir * 16.0)
+		if a.is_empty() or b.is_empty():
+			continue
+		var pa: Vector3 = a[0]
+		var pb: Vector3 = b[0]
+		var turn := (p - pa).normalized().dot((pb - p).normalized())
+		if turn > cos(deg_to_rad(4.0)) or slack >= 1.0:
+			return [p, (pb - pa).normalized()]
+	return []
 
 
 ## The nearest point on any road to c, and the road's way there: [point,
@@ -69,7 +101,7 @@ static func _nearest(tg: TownGen, c: Vector3) -> Array:
 ## round its plot. All of it or none: no room, no station. Laid out in the
 ## station's own frame: x along the road, z away from it, from `base` on the
 ## verge line (see BuildingRoadside.APRON_Z).
-static func _fuel(tg: TownGen, base: Vector3, n: Vector3, _t: Vector3, brand: int) -> bool:
+static func _fuel(tg: TownGen, base: Vector3, n: Vector3, road: Vector3, brand: int) -> bool:
 	var mg: MapGen = tg.mg
 	var axis := atan2(n.x, n.z)
 	# (the frame's +x: the road's way as seen standing on the forecourt facing
@@ -80,7 +112,7 @@ static func _fuel(tg: TownGen, base: Vector3, n: Vector3, _t: Vector3, brand: in
 	var fc := base + n * 11.0
 	if not mg._is_free(fc, Vector2(14.0, 11.0), axis, 0.5) or tg._road_dist(fc, 12.0) < 12.0:
 		return false
-	var shop: Vector3 = at.call(5.0, 18.2)
+	var shop: Vector3 = at.call(7.0, 18.2)
 	var entrances: Array[Vector3] = []
 	var plan := tg._plan(shop, 10.0, 7.0, 0.0, true)
 	plan.erase("storeys")
@@ -93,6 +125,9 @@ static func _fuel(tg: TownGen, base: Vector3, n: Vector3, _t: Vector3, brand: in
 	var apron := base + n * BuildingRoadside.APRON_Z
 	tg._d("forecourt", apron, axis, Vector3(28.0, 0, 23.5))
 	tg._pave(apron, axis, Vector3(28.0, 0, 23.5))
+	# the road past it sealed along its frontage and a way either side, as a
+	# station's owner has it done: no dust over the pumps
+	tg._d("road_seal", base - n * (ROAD_HALF + 1.5), TownGen.yaw_along(road), Vector3(48.0, 0, ROAD_HALF * 2.0 + 0.4))
 	var cc: Vector3 = at.call(-2.0, 7.0)
 	tg._d("fuel_canopy", cc, axis, Vector3(brand, 15.0, 9.0))
 	for z: float in [-1.9, 1.9]:
@@ -102,11 +137,11 @@ static func _fuel(tg: TownGen, base: Vector3, n: Vector3, _t: Vector3, brand: in
 	# and ice chest on the shop's pavement, the vent stack at the back, tyres
 	# by the shop's end
 	tg._d("fuel_kit", at.call(-12.5, 13.0), axis + PI * 0.5, Vector2(brand, 0))
-	tg._d("fuel_kit", at.call(1.3, 14.15), axis, Vector2(brand, 1))
-	tg._d("fuel_kit", at.call(8.8, 14.2), axis, Vector2(brand, 2))
-	tg._d("fuel_kit", at.call(-0.5, 18.0), axis - PI * 0.5, Vector2(brand, 3))
-	tg._d("fuel_kit", at.call(10.9, 19.5), axis - PI * 0.5, Vector2(brand, 4))
-	tg._d("bins", at.call(-0.8, 20.5), axis - PI * 0.5, 21)
+	tg._d("fuel_kit", at.call(3.2, 14.15), axis, Vector2(brand, 1))
+	tg._d("fuel_kit", at.call(11.2, 14.2), axis, Vector2(brand, 2))
+	tg._d("fuel_kit", at.call(1.5, 18.0), axis - PI * 0.5, Vector2(brand, 3))
+	tg._d("fuel_kit", at.call(12.9, 19.5), axis - PI * 0.5, Vector2(brand, 4))
+	tg._d("bins", at.call(1.2, 20.5), axis - PI * 0.5, 21)
 	tg._reserve(fc, Vector2(14.0, 11.0), axis)
 	tg.keep_clear.append([apron, Vector2(14.0, 11.75), axis])
 	# a car at the pumps, now and then a second; one or two in the bays

@@ -3,6 +3,9 @@ shader_type spatial;
 render_mode specular_schlick_ggx;
 
 uniform bool vertex_lit = false;
+// how much of the bare, trodden ground the biome's noise lays out shows (a
+// farmed premade map keeps its fields and grazing in better heart: 0.25)
+uniform float bare_ground = 1.0;
 // The camera and the reaches of the 0.5, 1 and 2 m grids (Atmosphere._ground_lod):
 // the main camera's, in the shadow passes too, so the ground casts as it's drawn.
 uniform vec3 lod_eye = vec3(1e9);

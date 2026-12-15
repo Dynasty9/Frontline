@@ -1279,6 +1279,10 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			_m(Res.box(Vector3(pv.x, 0.1, pv.z)), "square_paving", Vector3(0, 0.05, 0), Color(0.56, 0.535, 0.49), Vector3.ZERO, false, true)
 		"lot_pave":
 			_make_lot_pave(ex)
+		"road_seal":
+			_make_road_seal(ex)
+		"crop":
+			_make_crop(ex)
 
 
 func _make_road_gravel() -> void:
@@ -1495,6 +1499,133 @@ func _make_farm_item(kind: String, ex: Variant) -> void:
 			BuildingFarm.hen_house(fk, rng)
 		"barrow":
 			BuildingFarm.barrow(fk, int(ex) if ex != null else 0)
+
+
+## A field's crop seen from above (PremadeGround._crop): `ex.x` long by
+## `ex.z` across, `ex.y` the crop. Its ground in the crop's colour, laid over
+## the land a vertex every 4 m, shaded a little from place to place (a crop
+## doesn't grow evenly: wetter and drier, a richer patch), with the sprayer's
+## tramlines down a sown field, the rows a plough or a baler leaves.
+const CROP_COLS := {
+	1: [Color(0.33, 0.25, 0.17), Color(0.24, 0.18, 0.12)],  # ploughed: turned earth, its furrows' shade
+	2: [Color(0.72, 0.6, 0.33), Color(0.6, 0.48, 0.25)],  # ripe wheat
+	3: [Color(0.25, 0.36, 0.14), Color(0.19, 0.27, 0.11)],  # a green crop in its rows
+	4: [Color(0.68, 0.62, 0.44), Color(0.58, 0.52, 0.36)],  # stubble, cut and baled
+	5: [Color(0.82, 0.72, 0.12), Color(0.6, 0.58, 0.14)],  # rapeseed in flower
+}
+
+
+func _make_crop(ex: Variant) -> void:
+	var fd: Vector3 = ex
+	var kind := int(fd.y)
+	var cols: Array = CROP_COLS.get(kind, CROP_COLS[1])
+	var a: Color = cols[0]
+	var b: Color = cols[1]
+	var nx := maxi(2, ceili(fd.x / 4.0))
+	var nz := maxi(2, ceili(fd.z / 4.0))
+	var land: Landform = world.terrain.landform
+	var shade := FastNoiseLite.new()
+	shade.seed = rng.randi()
+	shade.frequency = 0.035
+	var verts := PackedVector3Array()
+	var cols_out := PackedColorArray()
+	# (the row stripes: ploughed furrows and the baler's windrows every couple
+	# of metres, from right overhead a texture, so drawn as the colour of the
+	# vertices along each band; a sown crop shows its tramlines)
+	var band := 2.0 if kind == 1 or kind == 4 else 0.0
+	var tram := 18.0 if kind == 2 or kind == 3 or kind == 5 else 0.0
+	var zs: Array[float] = []
+	for j in nz + 1:
+		zs.append(-fd.z * 0.5 + fd.z * j / nz)
+	if band > 0.0 or tram > 0.0:
+		zs.clear()
+		var step := band * 0.5 if band > 0.0 else 4.0
+		var z := -fd.z * 0.5
+		while z < fd.z * 0.5:
+			zs.append(z)
+			if tram > 0.0:
+				var k := fposmod(z + fd.z * 0.5, tram)
+				for edge: float in [tram * 0.5 - 0.8, tram * 0.5 - 0.4, tram * 0.5 + 0.4, tram * 0.5 + 0.8]:
+					if edge > k and edge < k + step:
+						zs.append(z + edge - k)
+			z += step
+		zs.append(fd.z * 0.5)
+	var xf := _at
+	var mat := Mats.vc_variant(Mats.paving("earth"))
+	var kv: Variant = mat.get_shader_parameter("vcolor_k")
+	var k_vc := float(kv) if kv != null else 1.0
+	var colour := func(p: Vector3) -> Color:
+		var t := clampf(0.5 + shade.get_noise_2d(p.x, p.z) * 0.9, 0.0, 1.0)
+		var c := a.lerp(b, t)
+		var zl := p.z + fd.z * 0.5
+		if band > 0.0 and fposmod(zl, band) < band * 0.5:
+			c = c.darkened(0.12)
+		if tram > 0.0:
+			var k := absf(fposmod(zl, tram) - tram * 0.5)
+			if k > 0.4 and k < 0.8:
+				c = c.lerp(Color(0.3, 0.25, 0.17), 0.7)
+		var tn := Mats.tint_for("earth", c)
+		if not Mats.per_material:
+			tn = tn.srgb_to_linear()
+		# (stored as the merge stores a colour: read back times vcolor_k)
+		return Color(tn.r / k_vc, tn.g / k_vc, tn.b / k_vc, 1.0)
+	var at := func(x: float, z: float) -> Vector3:
+		var v := Vector3(x, 0.0, z)
+		v.y = land.height(xf * v) - _at.origin.y + 0.03
+		return v
+	for j in zs.size() - 1:
+		var z0 := zs[j]
+		var z1 := zs[j + 1]
+		if z1 - z0 < 0.01:
+			continue
+		# (one colour across a band: its middle's)
+		var mid_z := (z0 + z1) * 0.5
+		for i in nx:
+			var x0 := -fd.x * 0.5 + fd.x * i / nx
+			var x1 := -fd.x * 0.5 + fd.x * (i + 1) / nx
+			var p00: Vector3 = at.call(x0, z0)
+			var p10: Vector3 = at.call(x1, z0)
+			var p01: Vector3 = at.call(x0, z1)
+			var p11: Vector3 = at.call(x1, z1)
+			var c0: Color = colour.call(Vector3(x0, 0, mid_z))
+			var c1: Color = colour.call(Vector3(x1, 0, mid_z))
+			verts.append_array([p00, p10, p11, p00, p11, p01])
+			cols_out.append_array([c0, c1, c1, c0, c1, c0])
+	var normals := PackedVector3Array()
+	normals.resize(verts.size())
+	normals.fill(Vector3.UP)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = cols_out
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	MeshArrays.keep_arrays(mesh, arrays)
+	_bake.part(mesh, mat, Transform3D.IDENTITY, null, false, _at)
+
+
+## A country road sealed where it passes a filling station: asphalt over the
+## gravel `ex.x` long and `ex.z` wide, its ends ragged where the gravel takes
+## over again, a dashed centre line and the edge lines.
+func _make_road_seal(ex: Variant) -> void:
+	# (along the road its local x, TownGen.yaw_along)
+	var rs: Vector3 = ex
+	var white := Color(0.92, 0.92, 0.88)
+	_m(Res.box(Vector3(rs.x - 4.0, 0.035, rs.z)), "asphalt", Vector3(0, 0.02, 0), null, Vector3.ZERO, false, true)
+	# (its ends laid in short, uneven tongues: the seal gave out unevenly)
+	for e: float in [-1.0, 1.0]:
+		var bands := 5
+		for i: int in bands:
+			var z := -rs.z * 0.5 + (i + 0.5) * rs.z / bands
+			var reach := rng.randf_range(0.4, 2.0)
+			_m(Res.box(Vector3(reach, 0.034, rs.z / bands + 0.05)), "asphalt", Vector3(e * ((rs.x - 4.0) * 0.5 + reach * 0.5 - 0.02), 0.019, z), null, Vector3.ZERO, false, true)
+	var dashes := int((rs.x - 8.0) / 6.0)
+	for i: int in dashes:
+		var x := -(rs.x - 8.0) * 0.5 + (i + 0.5) * (rs.x - 8.0) / dashes
+		_m(Res.box(Vector3(3.0, 0.01, 0.12)), "road_paint", Vector3(x, 0.042, 0), white, Vector3.ZERO, false, true)
+	for sz: float in [-1.0, 1.0]:
+		_m(Res.box(Vector3(rs.x - 8.0, 0.01, 0.1)), "road_paint", Vector3(0, 0.042, sz * (rs.z * 0.5 - 0.35)), white, Vector3.ZERO, false, true)
 
 
 func _make_lot_pave(ex: Variant) -> void:

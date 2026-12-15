@@ -297,6 +297,7 @@ void fragment() {
 		// (the edge of bare ground frays: the turf creeps out over it in tongues
 		// and tussocks and gives up in scabs and hoof-sized holes, not a clean line)
 		float dirt_m = smoothstep(0.62, 0.74, b + (d1 - 0.5) * 0.18 + (d2 - 0.5) * 0.09 + (d3 - 0.5) * 0.05);
+		dirt_m *= bare_ground;
 		float dry_m = smoothstep(0.42, 0.66, d1 * 0.55 + b * 0.55);
 		vec3 grass = mix(grass_a, grass_b, smoothstep(0.25, 0.75, d2));
 		vec3 col = mix(grass, dry, dry_m * 0.7);

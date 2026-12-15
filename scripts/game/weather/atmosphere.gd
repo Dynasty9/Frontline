@@ -1047,6 +1047,10 @@ func _build_ground(staged := false) -> void:
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
+	# a premade place is farmed and grazed: little of the bare earth a
+	# generated map's scrub shows through
+	var premade := world != null and (String(world.settings.get("map", "")) != "" or String(world.settings.get("mission", "")).begins_with("holdout"))
+	ground_mat.set_shader_parameter("bare_ground", 0.25 if premade else 1.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
 	var ring: Node3D = await _ground_ring_staged(GROUND_HALF, MapDims.HALF + 1800.0) if staged else _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
 	add_child(ring)
