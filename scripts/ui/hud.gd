@@ -193,7 +193,28 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = UiKit.theme()
 	add_child(root)
+	_build_map_layers()
+	_build_scrims()
+	_build_top_info()
+	_build_observer_bar()
+	_build_feeds()
+	_build_mission_layers()
+	_build_alert()
+	_build_minimap()
+	_build_orbat()
+	_build_support_box()
+	_build_chat()
+	_watch_layout()
+	_build_sel_panel()
+	_build_card()
+	_build_log()
+	_build_panels()
+	_greet()
+	_keys_changed()
 
+
+## The tactical map's tint, its cached drawing, the pointer marks and the co-commanders' marks.
+func _build_map_layers() -> void:
 	# the tactical map: the battlefield dims under the symbols
 	tint = ColorRect.new()
 	tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -236,13 +257,18 @@ func _ready() -> void:
 	coop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(coop)
 
-	# the edge scrims: the ink fading in from the screen's edges, so the HUD
-	# reads over the battlefield without a box round anything
+
+## The edge scrims: the ink fading in from the screen's edges, so the HUD
+## reads over the battlefield without a box round anything.
+func _build_scrims() -> void:
 	for e: Variant in [["top", 96.0, 0.0], ["left", 400.0, 640.0], ["right", 560.0, 320.0], ["bottom", 250.0, 0.0]]:
 		var sc := UiScrim.make(e[0], e[1], e[2])
 		_scrims[e[0]] = sc
 		root.add_child(sc)
 
+
+## The clock, supply and score, top left.
+func _build_top_info() -> void:
 	top = HudTopInfo.new()
 	top.hud = self
 	top.position = Vector2(14, 12)
@@ -250,8 +276,9 @@ func _ready() -> void:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top)
 
-	_build_observer_bar()
 
+## The notifications, top right, and the radio traffic, bottom centre.
+func _build_feeds() -> void:
 	toasts = HudToasts.new()
 	toasts.hud = self
 	toasts.anchor_left = 1.0
@@ -276,6 +303,9 @@ func _ready() -> void:
 	radio.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(radio)
 
+
+## The mission layers: objectives, holdout waves, the coach and the command net.
+func _build_mission_layers() -> void:
 	# a mission's objectives, top right (the notifications move down under them)
 	objectives = HudObjectives.new()
 	objectives.hud = self
@@ -306,6 +336,9 @@ func _ready() -> void:
 	coop_roster.size = Vector2(HudCoopRoster.W, 40)
 	root.add_child(coop_roster)
 
+
+## The one-line alert, top centre.
+func _build_alert() -> void:
 	alert_label = Label.new()
 	alert_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	alert_label.offset_top = 92
@@ -321,7 +354,9 @@ func _ready() -> void:
 	alert_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(alert_label)
 
-	# minimap, bottom-left (sized by the settings: see layout_minimap)
+
+## The minimap, bottom left (sized by the settings: see layout_minimap), and its layer toggles.
+func _build_minimap() -> void:
 	minimap_panel = PanelContainer.new()
 	minimap_panel.add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), MINIMAP_PAD))
 	minimap_panel.anchor_top = 1.0
@@ -339,7 +374,9 @@ func _ready() -> void:
 	layers_ui.anchor_bottom = 1.0
 	root.add_child(layers_ui)
 
-	# order of battle, down the left
+
+## The order of battle down the left, and the alarms that stand in for it.
+func _build_orbat() -> void:
 	orbat = HudOrbat.new()
 	orbat.hud = self
 	orbat.position = Vector2(14, 100)
@@ -351,7 +388,9 @@ func _ready() -> void:
 	alarms.size = Vector2(HudOrbat.W, (HudOrbat.ROW_H + 2.0) * HudAlarms.MAX_ROWS)
 	root.add_child(alarms)
 
-	# off-map support: one button per power, stacked above the minimap
+
+## Off-map support: one button per power, stacked above the minimap.
+func _build_support_box() -> void:
 	support_box = VBoxContainer.new()
 	support_box.anchor_top = 1.0
 	support_box.anchor_bottom = 1.0
@@ -361,6 +400,9 @@ func _ready() -> void:
 	support_box.add_theme_constant_override("separation", 0)
 	root.add_child(support_box)
 
+
+## The chat line, opened by the chat key.
+func _build_chat() -> void:
 	chat_edit = LineEdit.new()
 	chat_edit.anchor_top = 1.0
 	chat_edit.anchor_bottom = 1.0
@@ -374,6 +416,10 @@ func _ready() -> void:
 	chat_edit.text_submitted.connect(_on_chat)
 	chat_edit.focus_exited.connect(func() -> void: _close_chat())
 	root.add_child(chat_edit)
+
+
+## Lay the minimap out now and again whenever the settings or the window change.
+func _watch_layout() -> void:
 	layout_minimap()
 	Settings.changed.connect(layout_minimap)
 	_theme_rev = UiKit.theme_rev
@@ -388,7 +434,9 @@ func _ready() -> void:
 		if k != MapSymbols.atlas_k:
 			MapSymbols.build_atlas(self, k))
 
-	# selection details, bottom-centre (hidden when nothing is selected)
+
+## Selection details, bottom-centre (hidden when nothing is selected).
+func _build_sel_panel() -> void:
 	sel_panel = PanelContainer.new()
 	sel_panel.anchor_left = 0.5
 	sel_panel.anchor_right = 0.5
@@ -407,7 +455,9 @@ func _ready() -> void:
 	sel_info.mouse_filter = Control.MOUSE_FILTER_STOP
 	sel_panel.add_child(sel_info)
 
-	# command card, bottom-right
+
+## Command card, bottom-right.
+func _build_card() -> void:
 	card_panel = PanelContainer.new()
 	card_panel.anchor_left = 1.0
 	card_panel.anchor_right = 1.0
@@ -440,8 +490,10 @@ func _ready() -> void:
 	standing.add_theme_constant_override("separation", 3)
 	cv.add_child(standing)
 
-	# message history (L): it opens in place of the latest lines, top right,
-	# on a lighter ink rather than in a box
+
+## Message history (L): it opens in place of the latest lines, top right,
+## on a lighter ink rather than in a box.
+func _build_log() -> void:
 	log_panel = PanelContainer.new()
 	log_panel.anchor_left = 1.0
 	log_panel.anchor_right = 1.0
@@ -470,6 +522,9 @@ func _ready() -> void:
 	log_box.add_theme_constant_override("line_separation", 3)
 	lv.add_child(log_box)
 
+
+## The veil and the panels that open over the battle: after-action, controls, pause menu, doctrine.
+func _build_panels() -> void:
 	veil = TopoBackdrop.new()
 	veil.see_through = 0.5
 	veil.visible = false
@@ -491,13 +546,16 @@ func _ready() -> void:
 	doctrine.theme = root.theme
 	doctrine.closed.connect(func() -> void: doctrine.visible = false)
 	root.add_child(doctrine)
+
+
+## The first line in the message feed.
+func _greet() -> void:
 	var hk := Keys.label("help")
 	var how := ("%s for controls, " % hk) if hk != "" else ""
 	if String(world.settings.get("mission", "")) != "":
 		add_message("system", "Mission started. %sEsc for the menu." % how)
 	else:
 		add_message("system", "Battle started. You command the %s. %sEsc for the menu." % [Defs.TEAM_NAMES[world.local_team] if world.local_team >= 0 else "camera (observer)", how])
-	_keys_changed()
 
 
 func _build_observer_bar() -> void:

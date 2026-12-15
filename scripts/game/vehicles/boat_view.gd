@@ -54,7 +54,7 @@ func tick(dt: float) -> void:
 		wv.wake(v.eid, lv - fwd * hs.z * 0.46, lv + fwd * hs.z * 0.42, hs.x * 0.5, sp, k, v.visible)
 	# spray thrown off the bows of a light boat going hard
 	if spray == null and v.weight() < 2 and v.world.fx and v.world.fx.vfx:
-		spray = v.world.fx.vfx.make_spray(clampf(hs.x / 2.6, 0.8, 1.4))
+		spray = v.world.fx.vfx.vehicles.make_spray(clampf(hs.x / 2.6, 0.8, 1.4))
 		spray.position = Vector3(0, -v.position.y + WaterMap.LEVEL + 0.15, -hs.z * 0.22)
 		v.add_child(spray)
 	if spray:
@@ -65,13 +65,13 @@ func tick(dt: float) -> void:
 	# it throws a sheet of spray out either side and leaves the water white
 	_slam_wait -= dt
 	if _slam_wait <= 0.0 and v.visible and wv and v.world.fx and v.world.fx.vfx:
-		var hit := Vfx.bow_slam(dig, k, v.weight())
+		var hit := VehicleFx.bow_slam(dig, k, v.weight())
 		if OS.has_environment("FL_DEBUG_SLAM"):
 			hit = 1.0  # (every bow, as often as it may: to look at the sheets)
 		if hit > 0.2:
 			_slam_wait = lerpf(1.7, 0.8, hit) * (1.0 + 0.5 * v.weight())
 			if _sheets.is_empty():
-				_sheets = v.world.fx.vfx.make_bow_sheets(clampf(hs.x / 2.6, 0.8, 2.4))
+				_sheets = v.world.fx.vfx.vehicles.make_bow_sheets(clampf(hs.x / 2.6, 0.8, 2.4))
 				for i in _sheets.size():
 					# (at her shoulders, where the stem's flare turns the water out)
 					var e: GeometryInstance3D = _sheets[i]

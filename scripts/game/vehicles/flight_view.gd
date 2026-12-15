@@ -46,4 +46,4 @@ func tick(dt: float) -> void:
 			strength = 0.0
 		var wet := bed < -0.1 or (v.world.water != null and v.world.terrain != null and v.world.water.wet_at(v.position) and not v.world.water.on_deck(v.position))
 		v._wash.global_position = Vector3(v.position.x, ground + 0.1, v.position.z)
-		Vfx.set_rotor_wash(v._wash, strength, wet)
+		VehicleFx.set_rotor_wash(v._wash, strength, wet)

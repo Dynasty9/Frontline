@@ -1657,7 +1657,7 @@ func _view_process(dt: float) -> void:
 		var spd2 := Defs.flat(position - _last_pos).length() / dt
 		var want_dust := on_ground and spd2 > 2.0 and position.y <= world.ground_y(position) + 0.35
 		if want_dust != Vfx.is_emitting(dust):
-			Vfx.set_dust(dust, want_dust)
+			VehicleFx.set_dust(dust, want_dust)
 	if is_boat() and model:
 		boat_view.tick(dt)
 	elif not rotor and not flight and model and shown:
@@ -2084,19 +2084,19 @@ func _build_model() -> void:
 		_rotor_snd = Sfx.make_loop_player("rotor", 18.0, _rotor_vol)
 		add_child(_rotor_snd)
 		if flight and world.fx and world.fx.vfx:
-			_wash = world.fx.vfx.make_rotor_wash(_hull_size().z * 0.5)
+			_wash = world.fx.vfx.vehicles.make_rotor_wash(_hull_size().z * 0.5)
 			_wash.top_level = true
 			add_child(_wash)
 	elif is_boat():
 		pass  # (a wake, not dust: see BoatView)
 	elif world.fx and world.fx.vfx:
 		if k.belts.is_empty():
-			dust = world.fx.vfx.make_dust(1.3 if weight() >= 2 else 1.0)
+			dust = world.fx.vfx.vehicles.make_dust(1.3 if weight() >= 2 else 1.0)
 			dust.position = Vector3(0, 0.2, _hull_size().z * 0.5)
 			add_child(dust)
 		else:
 			for belt: Variant in k.belts:
-				belt.dust = world.fx.vfx.make_dust(0.80, true)
+				belt.dust = world.fx.vfx.vehicles.make_dust(0.80, true)
 				belt.add_child(belt.dust)
 	if world.fx and world.fx.vfx:
 		burner = world.fx.vfx.make_burner(1.0 if weight() >= 2 else 0.7, k.engine_deck.is_finite())
