@@ -30,7 +30,6 @@ import json
 import os
 import shutil
 import struct
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -44,6 +43,9 @@ REPO = SKILL.parents[2]
 MEDIA = REPO / "web" / "public" / "media"
 sys.path.insert(0, str(HERE))
 from avi import FPS, Avi, sheet  # noqa: E402
+
+sys.path.insert(0, str(REPO / "tools"))
+import machine_queue  # noqa: E402  (one encode at a time on the whole machine, across sessions)
 
 RATE = 48000
 SPF = RATE // FPS  # audio sample frames per video frame
@@ -193,14 +195,14 @@ def encode(avi: Path, mp4: Path, spec: dict, how: str) -> None:
                "-pix_fmt", "yuv420p", "-preset", "slow", "-b:v", f"{kbps}k", "-maxrate", f"{kbps * 3 // 2}k",
                "-bufsize", f"{kbps * 2}k", "-movflags", "+faststart"]
         cmd += ["-c:a", "aac", "-b:a", f"{akbps}k"] if akbps else ["-an"]
-        subprocess.run(cmd + [str(mp4)], check=True)
+        machine_queue.run(cmd + [str(mp4)], "encode", f"encode {mp4.name}", check=True)
         return
     if how != "mf":
         sys.exit("No encoder: install ffmpeg (or run on Windows, which has Media Foundation).")
     raw = mp4.with_suffix(".raw.mp4")
     ps = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "encode_mf.ps1"),
           str(avi), str(raw.parent), raw.name, str(w), str(h), str(kbps), str(FPS), str(akbps)]
-    r = subprocess.run(ps, capture_output=True, text=True)
+    r = machine_queue.run(ps, "encode", f"encode {mp4.name}", capture_output=True, text=True)
     if r.returncode != 0 or not raw.exists():
         sys.exit(f"Media Foundation couldn't encode {avi}:\n{r.stdout}{r.stderr}")
     faststart(raw, mp4)

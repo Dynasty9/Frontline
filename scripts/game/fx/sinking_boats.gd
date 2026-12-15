@@ -63,7 +63,7 @@ func tick(dt: float) -> void:
 			m.transform = Transform3D(Basis.from_euler(Vector3(pitch, 0.0, roll)), Vector3(0, y, 0)) * (sk[2] as Transform3D)
 		# the fire burns till the water reaches it
 		var b: Variant = sk[8]
-		if b != null and is_instance_valid(b) and (b as Node3D).global_position.y < WaterMap.LEVEL + 0.4:
+		if is_instance_valid(b) and (b as Node3D).global_position.y < WaterMap.LEVEL + 0.4:
 			vfx.set_burning(b, 0.0, 0.0)
 			sk[8] = null
 		# the air coming out of her: foam boiling up along her length

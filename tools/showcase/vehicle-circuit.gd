@@ -51,6 +51,8 @@ func _ready() -> void:
 	_chart_shallows()
 	_water_view()
 	atmo.sun.rotation.x = deg_to_rad(-39)
+	# the battle sets its haze every frame, and this stage runs none: without it the air stays solid fog
+	atmo._apply_haze(Atmosphere.HAZE_DISTANCE)
 	_headland()
 	_stage_traffic()
 	add_child(rig)

@@ -26,6 +26,9 @@ const OVERRIDES := {
 	"slammer": [36.0, 48.0], "slammer_up": [34.0, 45.0], "kuma": [40.0, 55.0],
 	"mora": [32.0, 48.0], "btr": [30.0, 50.0], "kamysh": [45.0, 70.0], "angara": [38.0, 52.0], "angara_k": [36.0, 48.0],
 	"futura": [42.0, 60.0], "rhino": [28.0, 40.0], "rhino_up": [26.0, 38.0],
+	# (a cruiser's 5-inch mounts swing round briskly; a battleship's turrets,
+	# 1,700 tonnes each, at a few degrees a second)
+	"cruiser": [30.0, 40.0], "cruiser_csat": [30.0, 40.0], "battleship": [14.0, 16.0], "battleship_csat": [14.0, 16.0],
 }
 
 static func profile(kind: String, definition: Dictionary) -> Dictionary:
