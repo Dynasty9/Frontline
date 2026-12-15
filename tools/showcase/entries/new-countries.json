@@ -3,35 +3,38 @@
   "summary": "Four new countries to fight in besides the mountain valley (marsh, steppe, pine forest, desert), picked in battle setup, host setup and the lobby. Marsh bogs slow vehicles and hide men; herons, cranes and eagles join the wildlife.",
   "medium": "motion",
   "stage": "AI vs AI battles on seed 3 by day, one per country, filmed in the game with slow camera pans",
-  "rationale": "Each country is a whole landscape, so one clip cuts between them: the marsh's meres and bogs, a heron in its reeds, the steppe, the pine forest's closed stands of tall spruces from above and from a road among them, and the desert coast.",
-  "source_ref": "Pine forest shots: 8d8358f71, Godot 4.8. Marsh, heron, steppe and desert shots: 8106f0328, Godot 4.7.2 (both claude/project-thread-m7k1pk)",
+  "rationale": "Each country is a whole landscape, so one clip cuts between them: the fen's open water, reed beds and tawny sedge, a heron in the reeds, the steppe, the forest's uneven stands of spruce and Scots pine from above and from a road among them, and the desert coast.",
+  "source_ref": "dd70b48c7 (claude/project-thread-1ntb97, the look pass on top of claude/project-thread-m7k1pk with main merged), Godot 4.8; every take filmed on that one commit",
   "sources": [
     {
       "file": "changelog/unreleased/new-countries/new-countries.webm",
-      "sha256": "e4749a4f8e23d0b123fb23277aa3fdfd92b4156d3451e71ce1a71d1554c3d783",
-      "caption": "The marsh from above and a heron among its reeds, the open steppe, the pine forest from above and along a road through it, and the desert coast."
+      "sha256": "aabca04f6f54192ac8e05a5eb7a80d5ae38b3fb3975b14eb9613e25845c33773",
+      "caption": "The fen from above, a grey heron in its reed beds, the open steppe, the mixed spruce and Scots pine forest from above and along a road through it, and the desert coast."
     },
     {
       "file": "changelog/unreleased/new-countries/new-countries.jpg",
-      "sha256": "9afb3e18c716e9223d40eb688f950226d2194bb80a44710fb034dbc5049dd478",
-      "caption": "The marsh: meres ringed by bog, near the coast."
+      "sha256": "e77deb7ac13fe5fab063f36fe9735c1d556bd4e373aac51a4da45b451ac68d5e",
+      "caption": "The fen: open pools among reed beds and bleached sedge."
     }
   ],
   "output": null,
   "rendered_on": "RTX 3090, Forward+, High",
   "capture": {
-    "renderer": "Forward+ (Vulkan) on the RTX 3090, High preset, 1600x900 at 30 fps; Godot 4.8 for the pine forest, Godot 4.7.2 for the rest",
+    "renderer": "Forward+ (Vulkan) on the RTX 3090, High preset, 1600x900 at 30 fps, Godot 4.8",
     "command": "python tools/launch.py look --res 1600x900 --engine=--write-movie --engine=build/takes/TAKE.avi --engine=--fixed-fps --engine=30 -- --aivai --seed=3 --nohud --mood=day ",
-    "marsh": "--biome=marsh --focus=120,-200 --zoom=150 --pitch=-24 --pan=8,0 --quit-after=26; 9.5-12 s used",
-    "heron": "FL_DEBUG_WILDLIFE=1 FL_WILDLIFE_FOLLOW=heron FL_WILDLIFE_LOOK=5,2.5,6, --biome=marsh --focus=135,-369 --zoom=35 --quit-after=16; 12.7-15 s used",
-    "steppe": "--biome=steppe --focus=150,250 --zoom=130 --pitch=-20 --pan=8,0 --quit-after=24; 2-4.3 s used",
-    "forest_canopy": "--biome=forest --focus=-440,230 --zoom=90 --pitch=-32 --pan=6,0 --quit-after=18; 8.5-11.2 s used",
-    "forest_road": "--biome=forest --follow=0,1 --zoom=38 --pitch=-14 --quit-after=64; 47.4-50 s used",
-    "desert": "--biome=desert --focus=400,-150 --zoom=90 --pitch=-18 --pan=-6,0 --quit-after=16; 13-15.4 s used",
-    "video": "14.8 s, straight cuts, VP9 CRF 43, no audio; the poster is the marsh take at 11.8 s"
+    "marsh": "--biome=marsh --focus=110,-330 --zoom=105 --pitch=-20 --pan=8,0 --quit-after=14; 3-5.4 s used",
+    "heron": "FL_DEBUG_WILDLIFE=1 FL_WILDLIFE_FOLLOW=heron FL_WILDLIFE_LOOK=-3,1.9,2.7 --biome=marsh --focus=135,-369 --zoom=35 --quit-after=17; 10.6-13 s used",
+    "steppe": "--biome=steppe --focus=110,235 --zoom=62 --pitch=-15 --pan=8,0 --quit-after=11; 2.2-4.6 s used",
+    "forest_canopy": "--biome=forest --focus=-440,230 --zoom=90 --pitch=-32 --pan=6,0 --quit-after=12; 8.6-11 s used",
+    "forest_road": "--biome=forest --follow=0,1 --zoom=38 --pitch=-14 --quit-after=53; 49-51.4 s used",
+    "desert": "--biome=desert --focus=390,-150 --zoom=90 --pitch=-18 --pan=-6,0 --quit-after=14; 10-12.4 s used",
+    "video": "14.4 s, six 2.4 s straight cuts, VP9 constrained quality (CRF 44, 7.5 Mb/s cap), no audio; the poster is the marsh take at 4.4 s"
   },
   "limitations": [
     "No vehicle is seen crossing a bog.",
-    "The forest shots were filmed before a later fix to distant spruce tops (which showed bare stems from about 300 m), so they are framed on nearer stands."
+    "The heron stands half hidden in the reeds, and the follow camera's near ground is soft and shows a dark shadow at the bottom of the frame.",
+    "Ground textures are soft at close range; the look comes from colour and plants rather than fine ground detail.",
+    "The ducks and heron are still simple low-poly birds; only their colours were toned down.",
+    "The forest canopy from above still reads as dense conifer stands; the spruces now vary in shape and Scots pines are mixed in, but there is no undergrowth of broadleaf trees."
   ]
 }
