@@ -3,48 +3,48 @@
   "summary": "Three battlefields laid out by hand for Play vs AI (Port Ilan, Dravik Valley, Halmen Pass), and Holdout now fought at Ostrevo Bend.",
   "medium": "motion",
   "rendered_on": "NVIDIA GeForce RTX 3090 (Vulkan), Forward+ (Cinematic preset), Windows 11",
-  "stage": "Filmed on the reference PC (RTX 3090). Game capture with python tools/launch.py look --preset cinematic (Cinematic, Forward+, 1600x900, fixed 30 fps, hidden desktop) and --engine=--write-movie, --nohud --quit-after=14, one take per place: --aivai --seed=3 --mood=day --map=port_ilan --focus=0,0 --zoom=330 --pitch=-35 --cam-yaw=-0.8 --pan=4,0; --map=dravik_valley --focus=380,480 --zoom=190 --pitch=-30 --cam-yaw=0.9 --pan=4,0; --map=halmen_pass --focus=90,-60 --zoom=330 --pitch=-22 --cam-yaw=3.14 --pan=3,0; --mission=holdout --seed=3 --focus=0,185 --zoom=230 --pitch=-30 --cam-yaw=0.7 --pan=3,0 (the mission sets its own weather). Frames 256-387 of each take joined with 12-frame crossfades (16.4 s), VP9 CRF 36 yuv420p BT.709, no audio, through ffmpeg 7.1; the poster is frame 316 of the Port Ilan take. The six stills are --screenshot renders (--shot-at=11) from the same takes, shown in the pull request only; the fifth is a filling station outside Port Ilan (--map=port_ilan --focus=-36,339 --zoom=45 --pitch=-25 --cam-yaw=2.4), the sixth the same station from the road (--focus=-40,335 --zoom=32 --pitch=-14 --cam-yaw=1.0).",
+  "stage": "Filmed on the reference PC (RTX 3090). Game capture with python tools/launch.py film (Cinematic, Forward+, 1600x900, fixed 30 fps, hidden desktop) and --engine=--write-movie, --nohud --quit-after=14, one take per place: --aivai --seed=3 --mood=day --map=port_ilan --focus=0,0 --zoom=330 --pitch=-35 --cam-yaw=-0.8 --pan=4,0; --map=dravik_valley --focus=380,480 --zoom=190 --pitch=-30 --cam-yaw=0.9 --pan=4,0; --map=halmen_pass --focus=90,-60 --zoom=330 --pitch=-22 --cam-yaw=3.14 --pan=3,0; --mission=holdout --seed=3 --focus=0,185 --zoom=230 --pitch=-30 --cam-yaw=0.7 --pan=3,0 (the mission sets its own weather). Frames 256-387 of each take joined with 12-frame crossfades (16.4 s), VP9 CRF 36 yuv420p BT.709, no audio, through ffmpeg 7.1; the poster is frame 316 of the Port Ilan take. The six stills are --screenshot renders (--shot-at=11) from the same takes, saved as JPEG (quality 90), shown in the pull request only; the fifth is the filling station outside Port Ilan, which stands on the nearest straight stretch of its road (python tools/launch.py film -- --aivai --seed=3 --mood=day --map=port_ilan --focus=-38,334 --zoom=45 --pitch=-25 --cam-yaw=2.1 --shot-at=11), the sixth the same station from the road (--focus=-38,334 --zoom=32 --pitch=-14 --cam-yaw=1.27).",
   "rationale": "New places are best shown as a player first sees them: one clip moving through all four from a high oblique view, each long enough to read its layout (the city on both canal banks and its bridges, a village among hedged fields, the town in the pass, the old-town street behind Holdout's HQ).",
-  "source_ref": "claude/project-thread-5lv6vo after ee380d5 (main merged in; Godot 4.8, Windows 11, RTX 3090, Forward+ Cinematic, 1600x900)",
+  "source_ref": "claude/project-thread-5lv6vo after 5ee5c8455 (Godot 4.8, Windows 11, RTX 3090, Cinematic via tools/launch.py film, Forward+, 1600x900)",
   "sources": [
     {
       "file": "changelog/unreleased/premade-battlefields/premade-battlefields.webm",
-      "sha256": "18d71fe549d65decc9acb98d158ab256baf7366076895a2d98ac84e144fadc43",
+      "sha256": "f56a3777bceee13bb7dba63517cf85cca97e8bcb9769f9022720f3df846076c4",
       "caption": "The four places one after another: Port Ilan, Dravik Valley, Halmen Pass, Ostrevo Bend"
     },
     {
       "file": "changelog/unreleased/premade-battlefields/premade-battlefields.jpg",
-      "sha256": "c041480566c4f0b119cb11d348a3dc252b6b034bb4952f485997166878f62fbb",
+      "sha256": "f91a30ba0114cafde96d9d19147470ccd4fe0ace7797f1b9f8e2233ab85874bb",
       "caption": "Port Ilan's city on both banks of the canal (poster, a frame of the clip)"
     },
     {
       "file": "changelog/unreleased/premade-battlefields/port-ilan.jpg",
-      "sha256": "ad400a779e2f22e762e79a508081d6a2ff4a3af338f01fda13eae0b75f9f57ab",
+      "sha256": "96e53088644d566925545fd5b2e79f524920b2bceda199e536dd0e9575b15be3",
       "caption": "Port Ilan: a street grid on each bank of the canal, its road bridges and footbridges, the sea beyond (pull request still)"
     },
     {
       "file": "changelog/unreleased/premade-battlefields/dravik-valley.jpg",
-      "sha256": "0ac81cd3e8940fc6d032cc2b33c6b550b30941fb52884856d4632008a62e09be",
-      "caption": "Dravik Valley: a village along the road among hedged fields, the river beyond (pull request still)"
+      "sha256": "3bc375e1a8f0ea731d17966fc9d5e2cb4625b1e18cc03733d97c8c77704bbc9f",
+      "caption": "Dravik Valley: a village along the road among farmed fields (ploughed, wheat, green and rapeseed) with hedges and hedgerow trees, the river beyond (pull request still)"
     },
     {
       "file": "changelog/unreleased/premade-battlefields/halmen-pass.jpg",
-      "sha256": "4c125b6bf3189342d9cb58bf9faac9f8aabe94b09bf9eed5e7e23d9d3540c54c",
+      "sha256": "7274081eacffc36241c9ea24d1a22791dd30a051424692e77aa7443923390efd",
       "caption": "Halmen Pass: the town and its church in the pass (pull request still)"
     },
     {
       "file": "changelog/unreleased/premade-battlefields/ostrevo-bend.jpg",
-      "sha256": "8c71ef7523569d8ed32844275bbf2a7beb95895fb6edf047d2157a6146e397a4",
+      "sha256": "1839195919ad4330429c409fed05f81862a6ebc30f24d20c9373081014b7d1c0",
       "caption": "Ostrevo Bend: the old-town street behind Holdout's HQ and the three ways over the river (pull request still)"
     },
     {
       "file": "changelog/unreleased/premade-battlefields/filling-station.jpg",
-      "sha256": "b7c09f4b2e883c6bfc19d46e433698041663c397677352d68d4464f89dabf25d",
+      "sha256": "4ae123c5c47eda473967c35a668228518911aa69f33248fc0d8aff4a40c5bad7",
       "caption": "A filling station on the road out of Port Ilan from above: canopy over the pumps, the shop and its bays behind, the price sign on the verge island (pull request still)"
     },
     {
       "file": "changelog/unreleased/premade-battlefields/filling-station-front.jpg",
-      "sha256": "e3b63bfc6072835ce35848e32167930af444f4ee2b28ec6e1635dd82d41af9d8",
+      "sha256": "d18199443c8a52d2193501800deaecd01acb8d6f3481642cf10a898d2cb2763a",
       "caption": "The same filling station from the road: the ways in and out, the pumps, the shop's front (pull request still)"
     }
   ],
