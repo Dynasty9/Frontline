@@ -314,13 +314,18 @@ func _process(dt: float) -> void:
 					_look_q = _look_q.lerp(q, minf(1.0, dt * 4.0)) if _look_q.x != INF else q
 					var eye := _look_q + Vector3(o[0], o[1], o[2])
 					if _launched != null and _launched.on:
-						# (a bird off its nest: the camera first turns to watch it go,
-						# then drifts after it, falling back and rising a little, so the
-						# climb stays in shot with the country below)
+						# (a bird off its nest: the camera holds and turns to watch it go,
+						# then keeps 9-20 m off it, below it, so it climbs against the sky)
 						_launched_t += dt
-						var back := 1.0 + minf(_launched_t / 6.0, 1.0) * 1.6
-						var want := _look_q + Vector3(o[0], o[1], o[2]) * back + Vector3(0.0, minf(_launched_t, 6.0) * 0.6, 0.0)
-						_look_eye = _look_eye.lerp(want, minf(1.0, dt * (0.25 + minf(_launched_t / 4.0, 1.0) * 0.9)))
+						var bird := _launched.p
+						var off := Vector3(_look_eye.x - bird.x, 0.0, _look_eye.z - bird.z)
+						var dist := off.length()
+						var want := bird + (off / maxf(dist, 0.01)) * clampf(dist, 9.0, 20.0)
+						want.y = maxf(_gy(want) + 1.8, bird.y - 4.0)
+						var rate := 0.0 if _launched_t < 1.2 else minf(1.4, (_launched_t - 1.2) * 0.6)
+						if dist < 7.0:
+							rate = 3.0  # (never so close it fills the frame)
+						_look_eye = _look_eye.lerp(want, minf(1.0, dt * rate))
 						eye = _look_eye
 					else:
 						_look_eye = eye
@@ -1367,7 +1372,7 @@ func _soar(s: Soarer, dt: float) -> void:
 	if s.heave < 0.15:
 		s.lift += dt * 1.4  # (the drop)
 	else:
-		s.lift = maxf(0.0, s.lift - dt * (0.8 + s.lift * 0.05) * go * go)
+		s.lift = maxf(0.0, s.lift - dt * (1.0 + s.lift * 0.07) * go * go)
 	var h := s.alt + (1.6 * sin(t * 2.1 + s.k) if bat else 2.5 * sin(t * 0.13 + s.k)) + s.climb * 22.0 - s.lift
 	var np := s.c + Vector3(cos(s.a) * rr, h, sin(s.a) * rr)
 	var v := (np - s.p) / maxf(dt, 0.001)
