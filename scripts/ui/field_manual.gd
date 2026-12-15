@@ -1112,62 +1112,93 @@ func _cover_diorama(key: String, side: int) -> Node3D:
 		return null
 	var g := Node3D.new()
 	var h: float = c[5]
-	var ut := "rifleman" if side != 1 else "fighter"
 	var man_z := 0.0
 	var man_x := 0.0
 	var man_y := 0.0
 	match String(c[2]):
 		"":
-			if key == "c_crater":
-				# a shallow bowl: a ring of thrown-up earth
-				for i in 18:
-					var a := TAU * i / 18.0
-					var lump := MeshInstance3D.new()
-					lump.mesh = Res.sphere(0.5, 8)
-					lump.scale = Vector3(1.25, 0.42 + 0.08 * sin(i * 2.3), 1.0)
-					lump.position = Vector3(cos(a) * 1.75, 0.0, sin(a) * 1.75)
-					lump.rotation.y = -a
-					Mats.apply(lump, "earth")
-					g.add_child(lump)
-				man_z = 0.55
-			else:
-				for i in 3:
-					var pivot := Node3D.new()
-					TreeModels.tree_model(pivot, 11 + i * 5, 0)
-					pivot.position = Vector3(-1.6 + i * 1.9, 0, -1.2 - (i % 2) * 1.3)
-					g.add_child(pivot)
-				man_z = 0.4
+			man_z = _cover_ground(g, key)
 		"trench":
 			g.add_child(_trench_diorama())
 			man_z = TrenchNet.HALF_W - 0.34
 			h = 1.52  # the diorama's sandbags sit a little higher than the game's parapet
 		_:
-			var st := Structure.preview_model(String(c[2]), -1, int(c[3]), c[4] as Vector3)
-			if c[2] in ["car", "wreck"]:
-				st.rotation.y = PI * 0.5  # broadside on
-			g.add_child(st)
-			var half := 0.25
-			match String(c[2]):
-				"sandbags", "barricade":
-					half = 0.45
-				"hesco":
-					half = 0.53
-				"car":
-					half = 0.9
-				"crates":
-					half = 0.62
-				"wreck":
-					half = 1.7
-				"rubble":
-					half = 0.7
-				"house_wall":
-					half = 0.2
-				"low_wall":
-					half = float((c[4] as Vector3).z) * 0.5
-			man_z = half + Cover.offset(h)
-			if h >= Cover.STAND_MAX:
-				man_z = half + 0.5
-				man_x = float((c[4] as Vector3).x) * 0.5 - 0.35
+			var at := _cover_piece(g, c, h)
+			man_x = at.x
+			man_z = at.y
+	var sm := _fighting_man("rifleman" if side != 1 else "fighter", side, h)
+	if key == "c_trench":
+		var hold := g.get_child(0) as Node3D
+		sm.position = Vector3(0.6, TrenchNet.FLOOR_Y + 0.025, -man_z)
+		hold.add_child(sm)
+		return g
+	sm.position = Vector3(man_x, man_y, man_z)
+	g.add_child(sm)
+	return g
+
+
+## Natural cover into g: a crater's ring of thrown-up earth, or a stand of
+## trees. Returns how far in front of it the man lies.
+func _cover_ground(g: Node3D, key: String) -> float:
+	if key == "c_crater":
+		# a shallow bowl: a ring of thrown-up earth
+		for i in 18:
+			var a := TAU * i / 18.0
+			var lump := MeshInstance3D.new()
+			lump.mesh = Res.sphere(0.5, 8)
+			lump.scale = Vector3(1.25, 0.42 + 0.08 * sin(i * 2.3), 1.0)
+			lump.position = Vector3(cos(a) * 1.75, 0.0, sin(a) * 1.75)
+			lump.rotation.y = -a
+			Mats.apply(lump, "earth")
+			g.add_child(lump)
+		return 0.55
+	for i in 3:
+		var pivot := Node3D.new()
+		TreeModels.tree_model(pivot, 11 + i * 5, 0)
+		pivot.position = Vector3(-1.6 + i * 1.9, 0, -1.2 - (i % 2) * 1.3)
+		g.add_child(pivot)
+	return 0.4
+
+
+## A built piece of cover (COVER entry c, h high) into g. Returns where the man
+## goes: x along it (round its end when it is too tall to fire over), y out in
+## front of it.
+func _cover_piece(g: Node3D, c: Array, h: float) -> Vector2:
+	var st := Structure.preview_model(String(c[2]), -1, int(c[3]), c[4] as Vector3)
+	if c[2] in ["car", "wreck"]:
+		st.rotation.y = PI * 0.5  # broadside on
+	g.add_child(st)
+	var half := _cover_half(String(c[2]), c[4] as Vector3)
+	if h >= Cover.STAND_MAX:
+		return Vector2(float((c[4] as Vector3).x) * 0.5 - 0.35, half + 0.5)
+	return Vector2(0.0, half + Cover.offset(h))
+
+
+## Half a piece of cover's depth, from its middle to the side the man is on.
+static func _cover_half(kind: String, dims: Vector3) -> float:
+	match kind:
+		"sandbags", "barricade":
+			return 0.45
+		"hesco":
+			return 0.53
+		"car":
+			return 0.9
+		"crates":
+			return 0.62
+		"wreck":
+			return 1.7
+		"rubble":
+			return 0.7
+		"house_wall":
+			return 0.2
+		"low_wall":
+			return dims.z * 0.5
+	return 0.25
+
+
+## A man fighting from cover h high: kneeling or lying over it, standing at a
+## chest-high one, leaning round a tall one, or kneeling in the open.
+func _fighting_man(ut: String, side: int, h: float) -> SoldierModel:
 	var sm := SoldierModel.new()
 	sm.build(ut, side, 17)
 	var post := Soldier.Post.CROUCH
@@ -1181,14 +1212,7 @@ func _cover_diorama(key: String, side: int) -> Node3D:
 		post = [Soldier.Post.PRONE, Soldier.Post.CROUCH, Soldier.Post.STAND][Cover.stance(h)]
 	for i in 8:
 		sm.pose(0.5, 0, post, Soldier.Act.SHOOT, 0.0, false, false)
-	if key == "c_trench":
-		var hold := g.get_child(0) as Node3D
-		sm.position = Vector3(0.6, TrenchNet.FLOOR_Y + 0.025, -man_z)
-		hold.add_child(sm)
-		return g
-	sm.position = Vector3(man_x, man_y, man_z)
-	g.add_child(sm)
-	return g
+	return sm
 
 
 ## A soldier mid-drill, with what it's about: a grenade on the ground, the
