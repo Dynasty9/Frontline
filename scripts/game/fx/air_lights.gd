@@ -233,25 +233,38 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 			var p := num.global_position
 			_offer(p, p, float(m[3]), m[1], float(m[2]), false, false, cam, fwd)
 	for t: Variant in _tracers:
-		var age := gun_now - float(t[5])
-		var run := float(t[4]) * age
-		var total := float(t[2])
-		var lit := float(t[3])
-		var ign := minf(float(t[6]), total)
-		if age < 0.0 or run < ign:
-			continue
-		# the air round the burning streak itself, a little longer (the eye
-		# holds it a moment), dimming as it goes into what it hit
-		var head := minf(total, run)
-		var tail := clampf(run - lit * 1.3, ign, total)
-		var fade := clampf((total - clampf(run - lit, ign, total)) / maxf(lit, 1.0), 0.0, 1.0)
-		if head - tail < 0.5 or fade <= 0.0:
-			continue
-		var from: Vector3 = t[0]
-		var dir: Vector3 = t[1]
-		var c: Color = t[7]
-		_offer(from + dir * head, from + dir * tail, 2.5, c * (0.04 * fade), 0.6 * fade, true, true, cam, fwd)
-	# fog-lit first (the best FOG of them), then the best of the rest
+		_offer_tracer(t, gun_now, cam, fwd)
+	var picked := _choose()
+	_upload(picked.x, picked.y)
+
+
+## A tracer's streak: the air round the burning stretch of it, once it has
+## lit and until it has gone into what it hit.
+func _offer_tracer(t: Array, gun_now: float, cam: Vector3, fwd: Vector3) -> void:
+	var age := gun_now - float(t[5])
+	var run := float(t[4]) * age
+	var total := float(t[2])
+	var lit := float(t[3])
+	var ign := minf(float(t[6]), total)
+	if age < 0.0 or run < ign:
+		return
+	# the air round the burning streak itself, a little longer (the eye
+	# holds it a moment), dimming as it goes into what it hit
+	var head := minf(total, run)
+	var tail := clampf(run - lit * 1.3, ign, total)
+	var fade := clampf((total - clampf(run - lit, ign, total)) / maxf(lit, 1.0), 0.0, 1.0)
+	if head - tail < 0.5 or fade <= 0.0:
+		return
+	var from: Vector3 = t[0]
+	var dir: Vector3 = t[1]
+	var c: Color = t[7]
+	_offer(from + dir * head, from + dir * tail, 2.5, c * (0.04 * fade), 0.6 * fade, true, true, cam, fwd)
+
+
+## Copies the best candidates into the upload buffer: the fog-lit first (the
+## best FOG of them), then the best of the rest. Returns how many in all, and
+## how many of them light the fog.
+func _choose() -> Vector2i:
 	_taken.fill(0)
 	var n := 0
 	var nf := 0
@@ -270,7 +283,7 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 			n += 1
 			if pass_fog == 1:
 				nf += 1
-	_upload(n, nf)
+	return Vector2i(n, nf)
 
 
 ## Where value k (0..11: three texels of four) of light n goes in the image.

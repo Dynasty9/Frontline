@@ -150,10 +150,7 @@ func _cell_text(ck: String, cm: Dictionary, key: String, d: float) -> String:
 
 ## The picked commander: their rating taken apart, and everything they did.
 func _detail(y0: float, w: float) -> float:
-	var cm: Dictionary = {}
-	for pc: Dictionary in p.report.get("players", []):
-		if int(pc.id) == p.pick:
-			cm = pc
+	var cm := _picked()
 	if cm.is_empty():
 		return y0
 	var side: Dictionary = (p.report.sides as Array)[int(cm.team)]
@@ -165,10 +162,33 @@ func _detail(y0: float, w: float) -> float:
 	var box := Rect2(0, y, w, 214)
 	UiKit.ticks(self, box.grow(-1.0), c(UiKit.RULE2), UiKit.TICK_ARM, 0.0)
 	var key := "d%d" % int(cm.id)
+	_rating_dial(cm, side, y, key, d)
+	# what the rating is made of
+	var mx := 200.0
+	var mw := clampf(w * 0.32, 230.0, 330.0)
+	_rating_parts(cm, side, y, key, d, mx, mw)
+	# everything they did
+	var gx := mx + mw + 36.0
+	var gw := (w - gx - 16.0) / 3.0
+	_tallies(cm, y, key, d, a, gx, gw)
+	settle()
+	return y + box.size.y
+
+
+## The commander whose breakdown is open (empty if they're not in the report).
+func _picked() -> Dictionary:
+	var cm: Dictionary = {}
+	for pc: Dictionary in p.report.get("players", []):
+		if int(pc.id) == p.pick:
+			cm = pc
+	return cm
+
+
+## The rating on a dial, its word, the score under it and whose they are.
+func _rating_dial(cm: Dictionary, side: Dictionary, y: float, key: String, d: float) -> void:
 	var rv := BattleStats.rating(cm, side)
 	var shown := p.num(key + "r", rv, d + 0.15, 1.4)
 	var rc := UiKit.rating_col(shown)
-	# the rating on a dial
 	var dc := Vector2(86, y + 100)
 	UiFx.ring(self, dc, 54.0, 4.0, shown / 100.0, rc, ink)
 	big(dc.x - 60, dc.y + 14, "%d" % int(round(shown)), 44, rc, HORIZONTAL_ALIGNMENT_CENTER, 120)
@@ -181,9 +201,11 @@ func _detail(y0: float, w: float) -> float:
 	fig(dc.x + sw * 0.5 - scw, y + 186, sc, 13, UiKit.TEXT)
 	var tag := p.who_tag(cm)
 	cap(dc.x - 70, y + 203, String(Defs.TEAM_NAMES[int(cm.team)]) + (("  ·  " + tag) if tag != "" else ""), 10, UiKit.FAINT, HORIZONTAL_ALIGNMENT_CENTER, 140, 1)
-	# what the rating is made of
-	var mx := 200.0
-	var mw := clampf(w * 0.32, 230.0, 330.0)
+
+
+## What the rating weighs: exchange, marksmanship and share of the fight, a
+## bar each with what it came from.
+func _rating_parts(cm: Dictionary, side: Dictionary, y: float, key: String, d: float, mx: float, mw: float) -> void:
 	cap(mx, y + 30, "What the rating weighs", 11, UiKit.DIM)
 	var vk := float(cm.val_killed)
 	var vl := float(cm.val_lost)
@@ -205,9 +227,11 @@ func _detail(y0: float, w: float) -> float:
 		UiFx.bar(self, Rect2(mx, py + 8, mw, 7), fk, UiKit.rating_col(float(pt[2]) * 100.0), ink)
 		fig(mx, py + 30, String(pt[3]).to_upper(), 11, UiKit.DIM, HORIZONTAL_ALIGNMENT_LEFT, mw)
 		py += 50.0
-	# everything they did
-	var gx := mx + mw + 36.0
-	var gw := (w - gx - 16.0) / 3.0
+
+
+## Everything they did, in three columns (combat, losses, logistics) when
+## there's room for them.
+func _tallies(cm: Dictionary, y: float, key: String, d: float, a: float, gx: float, gw: float) -> void:
 	var groups := [
 		["Combat", [["Killed", cm.kills], ["Wounded", cm.downs], ["Vehicles", cm.veh_kills], ["Buildings", cm.bld_kills], ["Prisoners", cm.prisoners], ["FOBs / towns", "%d / %d" % [int(cm.captures), int(cm.get("towns", 0))]]]],
 		["Losses", [["Killed", cm.lost], ["Wounded", cm.wounded], ["Captured", cm.captured], ["Vehicles", cm.veh_lost], ["Buildings", cm.bld_lost], ["Saved", cm.revived]]],
@@ -232,8 +256,6 @@ func _detail(y0: float, w: float) -> float:
 				fig(gxi, ly, vs, 14, UiKit.TEXT, HORIZONTAL_ALIGNMENT_RIGHT, gw - 18.0)
 				ly += 24.0
 			ink = a
-	settle()
-	return y + box.size.y
 
 func _gui_input(ev: InputEvent) -> void:
 	super(ev)

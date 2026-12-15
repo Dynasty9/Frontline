@@ -1,14 +1,14 @@
 class_name Warship
 extends RefCounted
 ## The big ships' own weapons and ways, beside what every boat does
-## (Vehicle._boat_drive, the guns it shares with the army's vehicles):
+## (Coxswain.drive, the guns it shares with the army's vehicles):
 ##   - torpedoes, from a torpedo boat's or a cruiser's tubes: the crew wait
 ##     for a hull in reach, work out where she'll be when a torpedo gets
 ##     there, and fire a spread of two at that point (_launch_tick); each
 ##     runs out on its gyro, wakes its seeker near the end of its set run and
 ##     homes on what it hears (Projectile._torpedo); a hit bursts under her
 ##     keel and breaks her back (torpedo_hit);
-##   - a gun battery that bombards the shore (vdef "art", Vehicle._arty_tick:
+##   - a gun battery that bombards the shore (vdef "art", VehicleArtillery.tick:
 ##     a ship fires on the move, unlike a howitzer), its salvo coming from
 ##     each turret in turn (vdef art.mounts), and a battleship's turrets all
 ##     training round together on the one bearing (lay_turrets);

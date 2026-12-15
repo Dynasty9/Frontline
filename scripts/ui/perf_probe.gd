@@ -290,16 +290,7 @@ func _process(_dt: float) -> void:
 		ticks = t - _ticks0
 		_ticks0 = t
 	if log_file != null and (w == null or w.building or not w.loaded or w.time < 1.0) and ms >= maxf(hitch_ms, 1.0):
-		# (--hitch-log) A slow frame of the loading screen, one line each: the
-		# loading screen should never hold still, so these are stutters too
-		# ("load": true; `at` is ms since the probe began)
-		var lrec := {"load": true, "at": _now_ms, "ms": ms, "compiles": _compiles() - _compiles0, "world": w != null}
-		if w:
-			lrec["building"] = bool(w.building)
-			lrec["loaded"] = bool(w.loaded)
-			lrec["frac"] = snappedf(float(w.get("load_frac")), 0.01)
-		log_file.store_line(JSON.stringify(lrec))
-		log_file.flush()
+		_log_loading_frame(w, ms)
 	if w and (w.building or not w.loaded or w.time < 1.0):
 		# (the battle is still being built (or, joining, still coming in from the
 		# host), or has only just been: leave its costs for later)
@@ -318,23 +309,10 @@ func _process(_dt: float) -> void:
 		w.vp_usec = 0
 		if detail:
 			_take(w, ticks, hitch)
+	_refresh_render_times()
 	var rcpu := _rcpu
 	var gpu := _gpu
-	if measuring and Engine.get_process_frames() % RENDER_TIME_EVERY == 0:
-		request_render_times(get_viewport().get_viewport_rid())
-		rcpu = render_cpu_ms
-		gpu = render_gpu_ms
-		_rcpu = rcpu
-		_gpu = gpu
-	f_ms[_fi] = ms
-	f_sim[_fi] = sim
-	f_view[_fi] = view
-	f_rcpu[_fi] = rcpu
-	f_gpu[_fi] = gpu
-	f_ticks[_fi] = mini(ticks, 255)
-	_fi = (_fi + 1) % RING
-	count = mini(count + 1, RING)
-	frames += 1
+	_record_frame(ms, sim, view, rcpu, gpu, ticks)
 	var comp := _compiles()
 	var errs := errors.total()
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
@@ -352,6 +330,49 @@ func _process(_dt: float) -> void:
 		_added.clear()
 		_added_by.clear()
 		_removed.clear()
+	_add_to_window(ms, sim, view, rcpu, gpu, ticks)
+	if _win_t >= WINDOW_S:
+		if w:
+			_take(w, -1, false)  # (each system's time this window, when it wasn't taken frame by frame)
+		_close_window()
+
+
+## (--hitch-log) A slow frame of the loading screen, one line each: the loading
+## screen should never hold still, so these are stutters too ("load": true;
+## `at` is ms since the probe began).
+func _log_loading_frame(w: Node3D, ms: float) -> void:
+	var lrec := {"load": true, "at": _now_ms, "ms": ms, "compiles": _compiles() - _compiles0, "world": w != null}
+	if w:
+		lrec["building"] = bool(w.building)
+		lrec["loaded"] = bool(w.loaded)
+		lrec["frac"] = snappedf(float(w.get("load_frac")), 0.01)
+	log_file.store_line(JSON.stringify(lrec))
+	log_file.flush()
+
+
+## The renderer's CPU and GPU times, asked for every few frames (in measuring).
+func _refresh_render_times() -> void:
+	if measuring and Engine.get_process_frames() % RENDER_TIME_EVERY == 0:
+		request_render_times(get_viewport().get_viewport_rid())
+		_rcpu = render_cpu_ms
+		_gpu = render_gpu_ms
+
+
+## Writes one frame into the ring.
+func _record_frame(ms: float, sim: float, view: float, rcpu: float, gpu: float, ticks: int) -> void:
+	f_ms[_fi] = ms
+	f_sim[_fi] = sim
+	f_view[_fi] = view
+	f_rcpu[_fi] = rcpu
+	f_gpu[_fi] = gpu
+	f_ticks[_fi] = mini(ticks, 255)
+	_fi = (_fi + 1) % RING
+	count = mini(count + 1, RING)
+	frames += 1
+
+
+## Adds one frame to the half-second window's sums.
+func _add_to_window(ms: float, sim: float, view: float, rcpu: float, gpu: float, ticks: int) -> void:
 	_acc_ms += ms
 	_acc_sim += sim
 	_acc_view += view
@@ -360,10 +381,6 @@ func _process(_dt: float) -> void:
 	_acc_ticks += ticks
 	_win_n += 1
 	_win_t += ms / 1000.0
-	if _win_t >= WINDOW_S:
-		if w:
-			_take(w, -1, false)  # (each system's time this window, when it wasn't taken frame by frame)
-		_close_window()
 
 
 ## Moves what each system has cost since last time out of the world: into the
