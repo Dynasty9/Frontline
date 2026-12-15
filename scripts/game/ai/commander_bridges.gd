@@ -21,6 +21,10 @@ const BRIDGE_RIG_GAP := 120.0
 const CROSS_EVERY := 30.0
 ## A road round that's this much longer than the straight line is no road.
 const CROSS_DETOUR := 1.6
+## A way found is taken as still there, while the bridges stand as they did
+## and it runs between the same places, for up to this long: a route across
+## the map is a 15-30 ms search, and it was made every half minute.
+const CROSS_KEEP := 300.0
 
 var ai: CommanderAI
 var world: World
@@ -32,6 +36,10 @@ var _bridge_hot := {}
 var _bridge_rig_t := -1e9
 ## When the way to the enemy was last looked at for a river in it.
 var _cross_t := -1e9
+## The last way found to the enemy (CROSS_KEEP): what it ran between and
+## the bridges as they stood, and when.
+var _way_key := ""
+var _way_t := -1e9
 
 
 func _init(commander: CommanderAI) -> void:
@@ -76,8 +84,8 @@ func tick(sqs: Array) -> void:
 	var rigging := false
 	for sq: Variant in engs:
 		rigging = rigging or blowing(sq)
-	for st: Structure in world.structures:
-		if st.skind != StructureKind.BRIDGE or st.gone or st.variant == BridgeModels.QUAY or not st.built:
+	for st: Structure in world.bridge_structures:
+		if st.gone or st.variant == BridgeModels.QUAY or not st.built:
 			continue
 		var home := 1e9
 		var home_p := Vector3.ZERO
@@ -157,8 +165,8 @@ func cross_river(sqs: Array, goal: Vector3) -> void:
 	var cost := int(Defs.BUILDINGS.field_bridge.cost)
 	if world.rules.supply_total(team) < cost + ai.economy.fob_reserve():
 		return
-	for st: Structure in world.structures:
-		if st.skind == StructureKind.BRIDGE and st.team == team and not st.built:
+	for st: Structure in world.bridge_structures:
+		if st.team == team and not st.built:
 			return  # (one going up already)
 	var engs := []
 	for sq: Variant in sqs:
@@ -171,6 +179,9 @@ func cross_river(sqs: Array, goal: Vector3) -> void:
 	var straight := Defs.flat(goal - from).length()
 	if straight < 150.0:
 		return
+	var key := _way_between(front, goal)
+	if key == _way_key and world.time - _way_t < CROSS_KEEP:
+		return  # (there was a way, and nothing on the river has changed)
 	var route := world.nav.find_path(from, goal, true, team)
 	if not route.is_empty():
 		var length := 0.0
@@ -178,7 +189,10 @@ func cross_river(sqs: Array, goal: Vector3) -> void:
 			length += Defs.flat(route[i + 1] - route[i]).length()
 		var end_gap := Defs.flat(route[route.size() - 1] - goal).length()
 		if length < straight * CROSS_DETOUR and end_gap < 40.0:
+			_way_key = key
+			_way_t = world.time
 			return  # (there's a way)
+	_way_key = ""
 	# the narrowest water near the FOB, the crossing that leads most nearly
 	# towards the goal
 	var best := Vector3.INF
@@ -204,6 +218,16 @@ func cross_river(sqs: Array, goal: Vector3) -> void:
 		return
 	world.stat("ai_field_bridge")
 	ai.economy.place("field_bridge", best, best_yaw, engs)
+
+
+## What a way to the enemy runs between, and the bridges as they stand:
+## while these are the same, so is the way.
+func _way_between(front: Structure, goal: Vector3) -> String:
+	var parts := PackedStringArray([str(front.eid), str(floori(goal.x / 32.0)), str(floori(goal.z / 32.0))])
+	for st: Structure in world.bridge_structures:
+		if not st.gone:
+			parts.append("%d%s%s" % [st.eid, "b" if st.built else "", "w" if st.wrecked else ""])
+	return ",".join(parts)
 
 
 ## The nearest engineers within reach not already on a job of their own.

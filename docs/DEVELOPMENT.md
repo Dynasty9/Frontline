@@ -139,8 +139,8 @@ prints each verdict (`TUNER high: frame 41.0 ms, drawing 6.2, sim 3.1, gpu 35.4 
   texture filtering (anisotropic), view distance / detail (LOD), vegetation,
   effects quality, scorch marks and craters, ambient occlusion and its quality, screen-space indirect light,
   SDFGI global illumination, physical sky, screen-space reflections (wet ground), volumetric fog and smoke,
-  anti-aliasing (FXAA / SMAA / MSAA / MSAA + SMAA / TAA; High uses MSAA + SMAA; Ultra and Cinematic use
-  FSR 2 at full resolution, which stops thin edges crawling as the camera moves and stays as sharp as MSAA
+  anti-aliasing (FXAA / SMAA / MSAA / MSAA + SMAA / TAA; Low and Medium use FXAA and MSAA; High, Ultra and
+  Cinematic use FSR 2 at full resolution, which stops grass, wires and thin edges crawling as the camera moves and stays as sharp as MSAA
   even in a fast pan, with MSAA 4x in its place on OpenGL - TAA smears the procedural surfaces in motion), upscaler
   (bilinear / AMD FSR 1 / AMD FSR 2), render scale, sharpening.
 - **Lighting & Look:** time of day and weather (midday, golden hour, dawn, dusk, overcast, hazy, night with
