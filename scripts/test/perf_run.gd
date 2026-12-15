@@ -316,7 +316,7 @@ func _ground_profile(path: String) -> void:
 	# (in the order they were taken: the cuts read down the shader)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "parts": rows}, "\t"))
+		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "measured": "frame time (no GPU timer)" if _census_by_frame else "GPU time", "parts": rows}, "\t"))
 	print("GROUND PROFILE ", JSON.stringify(rows))
 
 
@@ -357,7 +357,7 @@ func _settings_profile(path: String) -> void:
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.gpu_ms) > float(b.gpu_ms))
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "settings": rows}, "\t"))
+		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "measured": "frame time (no GPU timer)" if _census_by_frame else "GPU time", "settings": rows}, "\t"))
 	print("SETTINGS PROFILE ", JSON.stringify(rows))
 
 
@@ -374,13 +374,25 @@ func _census_frames() -> float:
 	for i in 3:
 		await main.get_tree().process_frame
 	var sum := 0.0
-	for i in CENSUS_GPU_FRAMES:
+	var frames := CENSUS_WALL_FRAMES if _census_by_frame else CENSUS_GPU_FRAMES
+	var began := Time.get_ticks_usec()
+	for i in frames:
 		await main.get_tree().process_frame
 		sum += RenderingServer.viewport_get_measured_render_time_gpu(main.get_viewport().get_viewport_rid())
-	return sum / CENSUS_GPU_FRAMES
+	if sum <= 0.0:
+		# Metal (a Mac) has no GPU timer: there the game waits on the graphics
+		# card, so the whole frame's time stands in for it, over more frames
+		# for its noise
+		if not _census_by_frame:
+			_census_by_frame = true
+			return await _census_frames()
+		return (Time.get_ticks_usec() - began) / 1000.0 / frames
+	return sum / frames
 
 
 const CENSUS_GPU_FRAMES := 8
+const CENSUS_WALL_FRAMES := 40
+var _census_by_frame := false
 
 
 static func frame_change_report(values: Array[float]) -> Dictionary:
