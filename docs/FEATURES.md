@@ -1604,7 +1604,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   hides with a boat hidden in the fog of war).
   Each boat has a tuned cruise cap, thrust, engine/helm response and turning profile;
   matching riverine hulls share their handling (see [the naval audit](VEHICLE_HANDLING.md#boat-movement-audit)).
-  **A boat handles like a boat, not a car** (`Vehicle._hull_tick`, the coxswain in `_con`): nothing grips the
+  **A boat handles like a boat, not a car** (`BoatHull.tick`, the coxswain in `Coxswain._con`): nothing grips the
   road, so her hull slides through the water - in a hard turn she skids, bow inside the circle she's making
   and stern swinging out, and the skid costs her way. There are no brakes: the water's drag takes her way off,
   hard when she's fast and hardly at all once she's slow, and to stop she goes astern (an RHIB needs some 40 m
