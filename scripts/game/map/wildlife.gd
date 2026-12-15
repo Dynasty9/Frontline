@@ -176,6 +176,9 @@ var _dbg_fright := {}  # (FL_DEBUG_WILDLIFE) what took fright at what, since the
 var _dbg := OS.has_environment("FL_DEBUG_WILDLIFE")
 var _look_q := Vector3.INF  # (FL_WILDLIFE_LOOK) where the camera looks, eased
 var _look_xf := Transform3D.IDENTITY  # (FL_WILDLIFE_LOOK) the camera, as last placed
+var _look_eye := Vector3.INF  # (FL_WILDLIFE_LOOK) where the camera is, eased behind a bird put off its nest
+var _launched: Soarer = null  # (FOLLOW=nest) the last bird put off its nest, followed up as it climbs away
+var _launched_t := 0.0  # and how long ago
 
 
 func _ready() -> void:
@@ -309,6 +312,17 @@ func _process(dt: float) -> void:
 				if o.size() == 3:
 					_look_q = _look_q.lerp(q, minf(1.0, dt * 4.0)) if _look_q.x != INF else q
 					var eye := _look_q + Vector3(o[0], o[1], o[2])
+					if _launched != null and _launched.on:
+						# (a bird off its nest: the camera first turns to watch it go,
+						# then drifts after it, falling back and rising a little, so the
+						# climb stays in shot with the country below)
+						_launched_t += dt
+						var back := 1.0 + minf(_launched_t / 6.0, 1.0) * 1.6
+						var want := _look_q + Vector3(o[0], o[1], o[2]) * back + Vector3(0.0, minf(_launched_t, 6.0) * 0.6, 0.0)
+						_look_eye = _look_eye.lerp(want, minf(1.0, dt * (0.25 + minf(_launched_t / 4.0, 1.0) * 0.9)))
+						eye = _look_eye
+					else:
+						_look_eye = eye
 					_look_xf = Transform3D(Basis.looking_at(_look_q - eye), eye)
 		if _look_xf != Transform3D.IDENTITY:
 			# (and once it's gone - put up, flown off - the camera stays where it
@@ -369,7 +383,10 @@ func _one_of(kind: String) -> Vector3:
 	if kind == "dead":
 		return (_dead[0] as Carcass).p if not _dead.is_empty() else Vector3.INF
 	if kind == "nest":
-		return _nests.one_home() if _nests != null else Vector3.INF
+		var home := _nests.one_home() if _nests != null else Vector3.INF
+		if home.x == INF and _launched != null and _launched.on:
+			return _launched.p
+		return home
 	var groups: Array = {"birds": _flocks, "ducks": _ducks, "soarer": _soarers, "bat": _bats, "rat": _runners, "hare": _runners,
 		"fish": _schools, "dolphins": _pods, "crab": _crabs, "deer": _herds, "coyote": _herds, "bear": _herds}.get(kind, [])
 	var flying := Vector3.INF
@@ -1634,6 +1651,8 @@ func launch_eagle(p: Vector3, from_p: Vector3) -> void:
 	s.alt0 = s.alt
 	s.lift = s.alt + 2.5 * sin(t * 0.13 + s.k) - p.y
 	s.heave = 0.0
+	_launched = s
+	_launched_t = 0.0
 
 
 ## The mesh a soaring bird (or a bat) is drawn with.
