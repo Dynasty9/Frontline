@@ -1380,3 +1380,129 @@ answer against the script's: none differ. Smoothing a 2 km route now takes
 0.6 to 1.3 ms instead of 6.4 to 11 ms, and the long routes of an attack
 14 to 17 ms instead of 15 to 37 ms (the hierarchy's search, 6 to 9 ms, is
 most of what's left).
+
+## One cross-map route a tick (15 December 2026)
+
+The host plans a few routes a tick, more while men wait (`Nav.process_paths`:
+4 to 16), counted rather than timed so a battle plays out the same on every
+computer. The count treated every route alike, but a route across the map is
+15 to 35 ms (cloud) and a short one a tenth of a millisecond: when an attack
+went out across the map, a tick could take three or four long ones together
+(40 ms in the cloud, the "pathing" hitch rows on the Mac at 52.5 s). A route
+found afresh now counts one more for every 128 m it runs
+(`PATH_COST_METRES`): one across the map counts fifteen, so a tick plans one
+of those, plus the short ones and those the cache answers, which count one
+each. Still counted, not timed.
+
+| cloud, AI battle seed 3, first 110 s | before | this |
+| --- | --- | --- |
+| worst "pathing" tick | 40.1 ms | 29.1 ms (the attack's first route, alone) |
+| other ticks over 8 ms | 21-25 ms | 11-20 ms |
+
+| cloud, stress (480 men, 20 vehicles), 40 s window | before | this |
+| --- | --- | --- |
+| ticks over 33 ms / 50 ms | 716 / 142 | 646 / 127 |
+| worst tick | 85.3 ms | 81.1 ms |
+
+Men wait a little longer for their routes when a whole attack sets off at once:
+ticks in which a man stood still for want of a route went from 26 to 52 (seed
+3) and 33 to 91 (seed 7) over 240 s of battle, a second or two in all, spread
+over a few hundred men. The battles otherwise go the same way (the same waves,
+attacks, buildings and deliveries), but they're no longer tick-for-tick the
+same as before, as routes arrive a tick or two later.
+
+## Route searches guess the distance left closer to the truth (15 December 2026)
+
+The route graph's A* search scaled the straight distance to the goal by the
+lightest point weight anywhere in the graph to estimate what was left. Road
+links weigh 0.05, so the estimate was a twentieth of a typical route's real
+cost and the search spread out almost like a plain Dijkstra: a 2 km route
+took 5-10 ms in the cloud.
+
+The search never stops on a two-link point (it folds a -> mid -> b into one
+step), so what a step can cost per metre it closes is the folded step's cost
+over the a-b distance, not the mid point's weight alone. For a road link that
+is (0.05 + 1) / 2 = 0.525 at the least. `RouteGraph` now keeps that ratio per
+point (redone wherever a weight, place or link changes, with the neighbours
+whose folded steps end there) and the least of them, the floor; the estimate
+is the straight distance times the floor (or the goal's own weight, if
+lighter, since the last step onto the goal is never folded). It still never
+overrates what's left, so every route costs exactly what it did. A route's
+own start, goal and links come and go every search, so the floor is looked
+for afresh only once no point sits at it.
+
+Measured on the map's graph (~181k points) the floor is 0.6-0.85 against 0.05
+before. 240 s AI battles, all searches' time (cloud): seed 7 95 -> 58 ms,
+worst 10.4 -> 5.0 ms, same battle tick for tick; seed 3 63 -> 47 ms, worst
+8.2 -> 6.3 ms (equal-cost routes can now be chosen the other way round, so
+that battle goes differently). What's left is memory traffic: a long route
+still looks at ~70k links in ~6.5k steps. Test: `route_graph.gd` checks every
+route's cost against a plain search over light links, points with three links
+or one, and edits.
+
+## A route's legs without building the clusters' grids, and the graph sees the ground change again (15 December 2026)
+
+The first order of the battle to cross the map (seed 3, t=52 s) took 27 ms
+in one tick: 6 ms for the graph's search and 15 ms building some 65 of the
+clusters' own AStarGrid2D grids in script (`HNav._local_from`, ~230 us each in
+play) just to walk one leg through each. `ClusterCosts.leg` walks a leg
+natively, over HNav's own copy of the cells: the same search as Godot's
+(already copied for the clusters' costs), so the same cells, ties and all.
+Godot 4.8 gives no way from or to a solid cell, not even when the two are
+the same cell, and neither does this. Test: `cluster_costs.gd` compares 2,400
+legs with the grid's own on random ground.
+
+Comparing the two in a battle showed the cached grids disagreed with HNav's
+copy of the cells, and that copy was wrong too. `Nav.recompute_all` (the
+whole map released at once while loading) gave each hierarchy the grid's own
+arrays. In Godot 4 a packed array held by two objects is one array, so each
+later change of a cell was already in HNav's copy when `mark_dirty` looked:
+it saw nothing change, and the graph was never told of a wall going up, a
+trench dug or ground churned to mud in battle (the legs' own checks caught
+some of it). HNav now takes copies. Test: `nav_mirror.gd`.
+
+Battles go differently now (routes see the ground as it is; seeds 3 and 7
+@sum differ), and the graph's relinking is real work again ("navigation
+rebuild", up to ~5 ms a tick). 240 s AI battles, cloud, two at once:
+
+| | seed 3 before | after | seed 7 before | after |
+|---|---|---|---|---|
+| sim time, all ticks | 26.6 s | 25.2 s | 26.7 s | 24.3 s |
+| worst pathing tick | 24.2 ms | 11.5 ms | 23.5 ms | 10.6 ms |
+| ticks over 16 ms | 6 | 3 | 5 | 2 |
+
+## The soldiers' walking step in Rust (15 December 2026)
+
+The first stage of moving each soldier's whole tick to Rust. `SoldierBody.walk`
+does `Soldier._move_tick_work`: the hesitation and stuck watchdogs, the next
+waypoint, the ground's speed under him (`GroundView`, the same sums as
+`TerrainMap.speed_mul`), the step check against the nav cells, his height and
+his turn, and sliding into cover. It's the script's step sum for sum (points
+in single precision as Vector3 is, the rest in double as GDScript's floats
+are), so fights don't change. The script is still asked what only it can
+answer (a low wall ahead, a step the native cells can't decide, the ground's
+height when his is out of date, his turn on a gun post), and a step near a
+door, trench works or trench ground is still walked by the script.
+
+Handing the step its arguments cost more than the step: a first version that
+took the nav cells, the ground, the soldier and his route each call, and read
+the map's arrays as Variants, took 4.7 us a call, slower than the script. Now
+the soldier loop hands the native side typed copies of the map's cell arrays
+once a tick (`World.bind_ground`) and lets them go after; the map doesn't write
+them in the loop (counted: none in three battles), and if it ever does its
+writers (`_nav_refresh`, `refresh_cells`, `_tree_woods`) let them go and the
+rest of that loop's steps are the script's. Debug builds check after the loop
+that nothing wrote them unseen. Each body keeps its soldier and his route
+(set as `Soldier.path` is), so the call takes only numbers: 1.2 us.
+
+Stress battle (480 units, combat, map 2048, seed 3), script profiler, per
+tick: `_move_tick_work` 1.86 -> 0.75 ms. Without the profiler the gain is
+small next to the noise: 12 paired runs over seeds 1-6, soldiers 17.1 ms on
+main and 17.2 ms here (one run of this branch 2.4 ms high), median pair
+-0.1 ms. The call into the script per soldier per tick
+stays until the brain, posture and sight move too. Five fingerprinted battles
+(attack s3, breach s2, tank s1, tactics s5, stress 160) are identical to
+main. Test: `native_walk.gd` walks twin worlds (native and script) tick for
+tick on flat ground, over hills and sliding into cover, comparing position,
+rotation, route and flags bit for bit, and checks the held ground against the
+map's own.

@@ -35,6 +35,14 @@ const LOT_D := 14.5  # lot depth
 ## back. Cars park there and the traffic gets by; the side streets have no
 ## room for it.
 const PARK_LANE := 2.2
+## Nests on the country power poles: at most this many on a map, on about
+## this many poles in a hundred of those out in the open country, this far
+## from the town's middle and a village's, and this far apart.
+const NEST_MOST := 4
+const NEST_ODDS := 30
+const NEST_FROM_TOWN := 240.0
+const NEST_FROM_VILLAGE := 130.0
+const NEST_APART := 180.0
 const BAY_L := 5.8  # a parking bay marked out in a parking lane: its length along it (room to pull in and out)
 const BAY_W := PARK_LANE  # and its width: the lane's
 const PARK_OUT := CURB + PARK_LANE - BAY_W * 0.5  # a car parked in one: its middle from the middle of the road
@@ -1795,7 +1803,10 @@ func _post_room(p: Vector3) -> bool:
 
 
 ## A power line along each country road on the verge, pole every ~34 m.
+## Out in the country, well away from the town and the villages, a few of
+## its poles carry a big bird's stick nest on the crossarm (BuildingNest).
 func country_power() -> void:
+	var nests: Array[Vector3] = []
 	for poly: Variant in [main_road, cross_road]:
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var along := 0.0
@@ -1813,12 +1824,35 @@ func country_power() -> void:
 				prev = null
 				continue
 			var pole := [p, yaw_along(t), _perp(t) * side]
-			_d("pole", p, pole[1])
+			var nest: Variant = null
+			if nest_pole(p, nests, center, hamlets):
+				nest = BuildingNest.ON_POLE
+			_d("pole", p, pole[1], nest)
 			_reserve(p, Vector2(0.3, 0.3), 0.0)
 			poles.append(pole)
 			if prev != null and (prev[0] as Vector3).distance_to(p) < 46.0:
 				_d("wire", prev[0], prev[1], [p, pole[1]])
 			prev = pole
+
+
+## Whether the country pole at `p` carries a nest (and if so, notes it in
+## `nests`): only out in the open country, well clear of the town (its middle
+## `town`) and every village (`villages`, TownGen.hamlets), never two within sight of each other, and only a few on a map.
+## Decided from where the pole stands rather than the map's generator, so
+## the rest of the map comes out the same with nests or without.
+static func nest_pole(p: Vector3, nests: Array[Vector3], town: Vector3, villages: Array) -> bool:
+	if nests.size() >= NEST_MOST or posmod(hash(Vector2i(roundi(p.x), roundi(p.z))), 100) >= NEST_ODDS:
+		return false
+	if Defs.flat(p - town).length() < NEST_FROM_TOWN:
+		return false
+	for hm: Dictionary in villages:
+		if Defs.flat(p - (hm.c as Vector3)).length() < NEST_FROM_VILLAGE:
+			return false
+	for q: Vector3 in nests:
+		if Defs.flat(p - q).length() < NEST_APART:
+			return false
+	nests.append(p)
+	return true
 
 
 ## Hedged fields along the roads: a hedge parallel to the road a little way

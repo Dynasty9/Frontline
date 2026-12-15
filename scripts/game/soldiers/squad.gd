@@ -546,37 +546,43 @@ func order_move(pos: Vector3, face: Vector3, mode := 0, tactical_v := true) -> v
 		# the leader heads for his spot; the others fall in on him in a
 		# marching formation (see SquadMarch.follow_tick)
 		ld.cmd_move(final_slots[ld.eid], mode, facing)
-		_rank.clear()
-		_leap.clear()
-		var head := SquadMarch.travel_heading(self, ld)
-		var side := head.cross(Vector3.UP)
-		var followers := mems.duplicate()
-		followers.erase(ld)
-		_shape = SquadMarch.ground_shape(self, ld.position, head)
-		_shape_vote = _shape
-		var places := []
-		for k in followers.size():
-			var o := SquadMarch.march_offset(_shape, k)
-			places.append(ld.position + side * o.x - head * o.y)
-		# Each takes the place nearest him, so nobody runs across the group to
-		# reach his (and keeps that rank, whatever shape the ground calls for).
-		var free := range(places.size())
-		for m: Variant in followers:
-			var bi := 0
-			var bd := INF
-			for j in free.size():
-				var dq: float = Defs.flat(places[free[j]] - m.position).length_squared()
-				if dq < bd:
-					bd = dq
-					bi = j
-			_rank[m.eid] = free[bi]
-			free.remove_at(bi)
+		_rank_march(ld, mems)
 		SquadMarch.follow_tick(self)
 	else:
 		for i in mems.size():
 			mems[i].cmd_move(slots[i], mode, facing)
 	var sayer: Soldier = ld if ld else mems[0]
 	sayer.say(_pick(Barks.MOVE) if owner >= 0 else _pick(Barks.MOVE_TO) % Defs.grid_ref(pos), true)
+
+
+## Setting off on the march behind the leader `ld`: the shape the ground
+## calls for, and each of the others (`mems`) given the place in it nearest
+## him, so nobody runs across the group to reach his (he keeps that rank,
+## whatever shape the ground calls for later).
+func _rank_march(ld: Soldier, mems: Array) -> void:
+	_rank.clear()
+	_leap.clear()
+	var head := SquadMarch.travel_heading(self, ld)
+	var side := head.cross(Vector3.UP)
+	var followers := mems.duplicate()
+	followers.erase(ld)
+	_shape = SquadMarch.ground_shape(self, ld.position, head)
+	_shape_vote = _shape
+	var places := []
+	for k in followers.size():
+		var o := SquadMarch.march_offset(_shape, k)
+		places.append(ld.position + side * o.x - head * o.y)
+	var free := range(places.size())
+	for m: Variant in followers:
+		var bi := 0
+		var bd := INF
+		for j in free.size():
+			var dq: float = Defs.flat(places[free[j]] - m.position).length_squared()
+			if dq < bd:
+				bd = dq
+				bi = j
+		_rank[m.eid] = free[bi]
+		free.remove_at(bi)
 
 
 ## A standing order for every man in it (Soldier.set_standing): his stance

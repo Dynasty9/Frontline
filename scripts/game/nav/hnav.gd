@@ -151,7 +151,14 @@ func leg_path(ci: int, p: Vector2i, q: Vector2i) -> Array[Vector2i]:
 	var hit: Variant = _legs.get(key)
 	if hit != null and (hit as Array)[0] == ver[ci]:
 		return (hit as Array)[1]
-	var path: Array[Vector2i] = local_grid(ci).get_id_path(p, q)
+	var path: Array[Vector2i]
+	var search := native_costs()
+	if search != null:
+		# (the same cells as the cluster's grid gives, without making one: a
+		# route across the map passes a hundred clusters it hasn't been near)
+		path = search.leg(_solid, _weight, MapDims.N, _corner[ci], C, p, q)
+	else:
+		path = local_grid(ci).get_id_path(p, q)
 	if _legs.size() >= LEG_CACHE:
 		_legs.clear()
 	_legs[key] = [ver[ci], path]
