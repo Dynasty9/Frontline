@@ -142,12 +142,21 @@ func scar(p: Vector3, r: float, strength := 1.0) -> void:
 			if v > cur.r:
 				scar_img.set_pixel(x, z, Color(v, cur.g, cur.b, cur.a))
 	scar_tiles.mark_dirty(Rect2i(cx - ri, cz - ri, ri * 2 + 1, ri * 2 + 1))
+	_ground_changed(Rect2i(cx - ri, cz - ri, ri * 2 + 1, ri * 2 + 1))
 
 
 ## The scar map's been painted round `rect` (SnowMelt, in its pixels):
 ## uploaded over the next frames.
 func scar_changed(rect: Rect2i) -> void:
 	scar_tiles.mark_dirty(rect)
+	_ground_changed(rect)
+
+
+## The ground's colour cache told (GroundCache): a part of the scar or wear
+## map (its pixels, a metre each) changed, so the ground's colour there did.
+func _ground_changed(rect: Rect2i) -> void:
+	if atmo and atmo.ground_cache:
+		atmo.ground_cache.invalidate(Rect2(Vector2(rect.position) - Vector2.ONE * (HALF + 1.0), Vector2(rect.size) + Vector2.ONE * 2.0))
 
 
 func apply_settings() -> void:
@@ -374,6 +383,13 @@ func _lay_out() -> void:
 	_running.clear()
 	_queue.clear()
 	_bounds.clear()
+	if atmo and atmo.ground_cache:
+		# (the bare ground, worn tracks and roads under the grass: where they changed)
+		if partial:
+			for c: Vector2i in dirty:
+				atmo.ground_cache.invalidate(Rect2(Vector2(c) * CHUNK, Vector2.ONE * CHUNK))
+		else:
+			atmo.ground_cache.invalidate_all()
 	for c: Vector2i in dirty:
 		if _built.has(c):
 			_stale[c] = _built[c]
