@@ -114,7 +114,7 @@ static var _presets := {}
 static var _maps := {}
 
 static func family(model: String) -> String:
-	if model in VmBoat.KEYS or model in VmShips.KEYS:
+	if model in VmBoat.KEYS or model in VmShips.KEYS or model in VmWarships.KEYS:
 		return "marine"
 	if model in VmHeli.KEYS or model in VmPlane.KEYS or model in VmGunship.KEYS or model in VmAttack.KEYS or model in VmFighter.KEYS or model in ["heli", "gunship"]:
 		return "aircraft"

@@ -20,6 +20,7 @@ uniform float fuel = 0.0;
 uniform float ground_dust = 0.0;
 uniform float burn = 0.0; // a charge going off: how many seconds its fire lasts (0: as the fuel burns)
 uniform float lead = 0.0; // seconds of the simulation skipped at the start
+uniform float inner_glow = 0.0; // a shell's dust: how hot its heart glows from the burst inside it, for the first moments
 uniform float fade_start = 0.84; // how far through its life it starts to thin away
 uniform float relief = 0.0; // how much its billows are picked out by the sky's light
 uniform float relief_dark = 0.03;
@@ -251,6 +252,33 @@ void fragment() {
 	if (v_air.r + v_air.g + v_air.b > 1e-3) {
 		float air_lit = dot(mix(n.rgb, p.rgb, step(vec3(0.0), v_al)), v_al * v_al) / max(alpha, 0.003);
 		color += tint * v_air * (0.2 + air_lit) * animation.z;
+	}
+	if (inner_glow > 0.0) {
+		// For a breath after the burst the dust round it is lit through from
+		// inside by the fireball it hides. The dust stays opaque right to its
+		// edge, so its thickness can't shape the glow: the light falls off with
+		// distance from the heart of the burst and comes through the cloud's
+		// baked lobes from the inside, so the billows facing the fire catch it
+		// and the folds and far edges stay dark, as with any light in the cloud.
+		float t = max(age - lead, 0.0);
+		// (it rises as the flash dies and fades as the fire goes out)
+		float k = inner_glow * exp(-t * 3.5) * smoothstep(0.06, 0.3, t);
+		if (k > 0.01) {
+			float reach = span * world_scale * 0.3;
+			vec3 heart = vec3(0.0, reach * 0.35, 0.0);
+			vec3 from_heart = relative_pos - heart;
+			float r2 = dot(from_heart, from_heart) / (reach * reach);
+			float near = exp(-r2 * 2.2);
+			vec3 lv = normalize(mat3(VIEW_MATRIX) * -from_heart + vec3(0.0, 0.0, 1e-4));
+			float a = heading * elevation;
+			lv.xy = lv.xy * mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
+			lv.x *= mirror;
+			float lobe = dot(mix(n.rgb, p.rgb, step(vec3(0.0), lv)), lv * lv) / max(alpha, 0.003);
+			float hot = k * near * clamp(0.15 + lobe, 0.0, 1.5);
+			// (three times over: any less and it can't be told from the flash's own
+			// light on the cloud; at five the dust itself looks alight)
+			color += mix(vec3(0.85, 0.22, 0.04), vec3(1.0, 0.5, 0.16), clamp(hot, 0.0, 1.0)) * hot * 3.0 * animation.z;
+		}
 	}
 	// (a charge: how much of this point is fire, and how much of its smoke shows yet)
 	float fire_k = 0.0;

@@ -1,7 +1,7 @@
 extends UnitTest
 ## Combat's rays ask the physics through one reused query and one reused answer
-## (Godot 4.8's intersect_ray_into): ray, line_blocked, ray_stop, clear_line and the
-## two ways can_see_from looks must answer exactly as a fresh intersect_ray did,
+## (Godot 4.8's intersect_ray_into): ray, line_blocked, ray_stop, clear_line and
+## can_see_from must answer exactly as a fresh intersect_ray did,
 ## the wall a line strikes, where, and which way it faces included.
 
 
@@ -98,7 +98,7 @@ func test_rays_answer_as_a_fresh_query_did() -> void:
 	c.world.free()
 
 
-func test_both_ways_of_looking_agree_and_a_wall_is_remembered() -> void:
+func test_a_look_answers_as_the_rays_do() -> void:
 	var bodies := _walls()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -117,13 +117,11 @@ func test_both_ways_of_looking_agree_and_a_wall_is_remembered() -> void:
 			if _reference(c.test_space, eye, p, ex).is_empty():
 				want = true
 				break
-		eq(c.can_see_from(eye, target, ex, false), want, "walking look %d" % i)
-		eq(c.can_see_from(eye, target, ex, true), want, "standing look %d" % i)
-		# asked again, a closed line comes from the wall remembered
-		eq(c.can_see_from(eye, target, ex, true), want, "standing look %d again" % i)
+		eq(c.can_see_from(eye, target, ex), want, "look %d" % i)
+		# asked again, the same answer (nothing is remembered between looks)
+		eq(c.can_see_from(eye, target, ex), want, "look %d again" % i)
 		if want:
 			seen += 1
 	check(seen > 20 and seen < 180, "the looks should be a mix of seen and hidden (%d seen)" % seen)
-	check(not c._blocked_sight.is_empty(), "a line closed by an unmoved wall should be remembered")
 	target.free()
 	c.world.free()

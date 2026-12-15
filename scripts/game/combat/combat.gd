@@ -12,7 +12,6 @@ var world: World
 var _space: PhysicsDirectSpaceState3D
 var _space_frame := -1
 var _reveal := {}  # eid -> time
-var _blocked_sight := {}
 var _cannon_rounds: Array[Dictionary] = []
 
 
@@ -114,6 +113,8 @@ var _smoke_r := PackedFloat32Array()  # and its radius
 var _smoke_stale := true
 var _smoke_tick := -1  # the sim tick and the physics frame the lists were made on
 var _smoke_frame := -1
+## (with the native library) the clouds again, and the test put to them there
+var _smoke_set: RefCounted = ClassDB.instantiate("SmokeSet") if ClassDB.class_exists("SmokeSet") else null
 
 
 ## A smoke round's cloud or a fire's smoke has grown, thinned, moved, come or
@@ -137,11 +138,23 @@ func _smoke_lists() -> void:
 	for sm: Array in world.fires.smokes:
 		_smoke_c.append(sm[0])
 		_smoke_r.append(sm[1])
+	if _smoke_set:
+		_smoke_set.set_clouds(_smoke_c, _smoke_r)
 
 
 func smoke_blocks(a: Vector3, b: Vector3) -> bool:
 	if _smoke_stale or _smoke_tick != world.sim_ticks or _smoke_frame != Engine.get_physics_frames():
 		_smoke_lists()
+	if _smoke_r.is_empty():
+		return false
+	if _smoke_set:
+		return _smoke_set.blocks(a, b)
+	return _smoke_blocks_script(a, b)
+
+
+## smoke_blocks' test in script: what the native SmokeSet does (the same sums
+## in the same widths), and what is done without it.
+func _smoke_blocks_script(a: Vector3, b: Vector3) -> bool:
 	var ab := b - a
 	var l2 := ab.length_squared()
 	var lo := a.min(b)
@@ -203,94 +216,28 @@ func man_on_line(from: Vector3, dir: Vector3, far: float, team: int, assist: flo
 	return [] if what == null else [best, what]
 
 
-func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true) -> bool:
-	var ex2 := ex + e.get_exclude()
-	var pts := e.exposed_points()
+## Can a man with his eye at `eye` see any part of `e` that shows (its
+## exposed points)? `ex`: the bodies the line passes through (the looker's own
+## vehicle). Smoke first, as clear_line asks it: a few sums, where a ray is a
+## trip into the physics world, and either one closes the line. Then the body
+## the line strikes, and only if it strikes none, the ground.
+##
+## Nothing is remembered between looks. A wall that closed a line last time
+## would close it again, but proving the wall unmoved (its body, its shape,
+## its place, its size, still in the physics) took more reads than the rays it
+## saved: in a big fight most lines are asked about once, from a moving eye or
+## at a moving man.
+func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
+	var own := e.get_exclude()
+	_aim(eye, eye, own if ex.is_empty() else (ex if own.is_empty() else ex + own))
 	var sight_space := space()
-	# Walking changes the exact sight line every tick; recording those misses costs more than casting.
-	if not cache_obstruction:
-		# One target shares the origin and exclusions across all exposed points.
-		_q.from = eye
-		_q.collision_mask = MASK
-		var excluded: Array[RID] = []
-		excluded.assign(ex2)
-		_q.exclude = excluded
-		for pt: Vector3 in pts:
-			if smoke_blocks(eye, pt):
-				continue
-			_q.to = pt
-			# (the ground as well as what stands on it: a walking man can't
-			# see through a hill any more than a standing one, see ray)
-			if not sight_space.intersect_ray_into(_q, _hit) and not ground_blocks(eye, pt):
-				return true
-		return false
-	var key := [eye, e.get_instance_id()]
-	var previous: Array = _blocked_sight.get(key, [])
-	if not previous.is_empty() and pts == previous[0] and ex2 == previous[1] and _blockers_unchanged(previous[2]):
-		_blocked_sight.erase(key)
-		_blocked_sight[key] = previous
-		world.stat("perception_blocked_reused")
-		return false
-	var blockers := {}
-	var cacheable := true
-	# (one target: the origin and exclusions are the same for every point)
-	_aim(eye, eye, ex2)
-	for pt: Variant in pts:
-		# A line through smoke is closed whatever stands along it, so it costs
-		# no ray. (In a firefight most closed lines are smoke: a screen thrown
-		# across the front hides every man behind it from every man in front.)
-		# Smoke drifts and thins, so such a line is never remembered.
+	for pt: Vector3 in e.exposed_points():
 		if smoke_blocks(eye, pt):
-			cacheable = false
 			continue
-		# ray(), written out so that no answer is built for the line: the
-		# ground first (a hill is nothing a wall's cache can vouch for), then
-		# whatever body the line struck
 		_q.to = pt
-		var struck := sight_space.intersect_ray_into(_q, _hit)
-		if world.terrain != null and not world.terrain.ray_ground(eye, _hit.position if struck else pt).is_empty():
-			cacheable = false
-			continue
-		if not struck:
-			_blocked_sight.erase(key)
+		if not sight_space.intersect_ray_into(_q, _hit) and not ground_blocks(eye, pt):
 			return true
-		if cacheable:
-			var body: Variant = _hit.collider
-			if not body is StaticBody3D:
-				cacheable = false
-				continue
-			var shape: Variant = body.shape_owner_get_owner(body.shape_find_owner(_hit.collider_shape))
-			if not shape is CollisionShape3D or not shape.shape is BoxShape3D:
-				cacheable = false
-				continue
-			if not blockers.has(shape):
-				blockers[shape] = [body, shape, shape.global_transform, shape.shape, shape.shape.size, shape.shape.margin]
-	# An unchanged wall crossing every ray proves obstruction without a timeout.
-	# Smoke still needs fresh checks as its clouds grow and drift.
-	if cacheable and not blockers.is_empty():
-		if not _blocked_sight.has(key) and _blocked_sight.size() >= 4096:
-			var oldest: Variant = null
-			for old: Variant in _blocked_sight:
-				oldest = old
-				break
-			_blocked_sight.erase(oldest)
-		_blocked_sight[key] = [pts, ex2, blockers.values()]
-	else:
-		_blocked_sight.erase(key)
 	return false
-
-
-func _blockers_unchanged(blockers: Array) -> bool:
-	for blocker: Array in blockers:
-		var body: Variant = blocker[0]
-		var shape: Variant = blocker[1]
-		if not is_instance_valid(body) or not is_instance_valid(shape) or not shape.is_inside_tree():
-			return false
-		if not body.can_process() or (body.collision_layer & MASK) == 0 or shape.disabled or shape.get_parent() != body:
-			return false
-		if shape.global_transform != blocker[2] or shape.shape != blocker[3] or shape.shape.size != blocker[4] or shape.shape.margin != blocker[5]:
-			return false
-	return true
 
 
 func sees_structure(eye: Vector3, st: Entity) -> bool:
@@ -470,7 +417,7 @@ func _through_hits(shooter: Entity, hp: Vector3, end: Vector3, w: Dictionary, dm
 ## `amount` of suppression, the more the nearer it went by.
 func _suppress(a: Vector3, b: Vector3, team: int, amount: float, hit_tgt: Entity, r := SUPP_R) -> void:
 	# (a man within r of the line is within r of it on the ground too)
-	for s in world.soldiers_by_line(a, b, r):
+	for s: Soldier in world.soldiers_near_line(a, b, r):
 		if s.team == team or s.life != Soldier.Life.ALIVE or s == hit_tgt:
 			continue
 		var d := Defs.dist_point_segment(s.position + Vector3(0, 1.0, 0), a, b)
