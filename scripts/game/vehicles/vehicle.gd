@@ -1180,40 +1180,14 @@ func explosion_hit(pos: Vector3, d: Dictionary) -> void:
 	_last_blast = [pos, bsize, world.time]
 	# a big blast close by shoves it bodily - a pickup a lot, a tank hardly at all
 	if not is_air() and bsize >= 1.2:
-		var pw := bsize * clampf(1.0 - dist / (4.0 + bsize * 3.0), 0.0, 1.0)
-		if pw > 0.0:
-			var away := Defs.flat(position - pos)
-			away = away.normalized() if away.length() > 0.1 else Defs.dir_of(world.rng.randf() * TAU)
-			knock_v += away * pw * float(knockout.toss_class()[0])
+		_blast_shove(pos, dist, bsize)
 	var at: float = d.get("at", 0.0)
 	var armor := int(vdef.armor)
 	var dmg := 0.0
 	if at > 0.0 and dist < 4.5:
-		var dir: Vector3 = d.get("dir", Defs.flat(position - pos).normalized())
-		var fwd := Defs.dir_of(rotation.y)
-		var facing := -Defs.flat(dir).normalized().dot(fwd)
-		var mult := 1.0
-		var top: bool = d.get("top", false)
-		world.stat("at_hit")
-		if armor >= 2 and not top:
-			if facing > 0.7:
-				mult = 0.6
-				if world.rng.randf() < 0.25:
-					world.stat("at_bounce")
-					world.fx_event([Fx.RICOCHET, pos, Vector3.UP])
-					world.send_msg(team, "info", "Round bounced off the %s's armour!" % display_name().to_lower())
-					return
-			elif facing < -0.6:
-				mult = 1.35
-		elif armor < 2:
-			mult = 1.5
-		dmg = at * mult
-		var side_hit := absf(facing) < 0.6
-		if base() != "supply" and not is_heli() and not is_boat() and not track_broken and world.rng.randf() < float(d.get("track", 0.3)) * (1.5 if side_hit else 1.0):
-			track_broken = true
-			world.stat("track_broken")
-			world.fx_event([Fx.DEBRIS, position + Vector3(0, 0.5, 0), Color(0.1, 0.1, 0.1), 8])
-			world.send_msg(team, "alert", "Our %s %s at %s! It's stuck until engineers repair it." % [display_name().to_lower(), "threw a track" if is_tracked() else "lost a wheel", Defs.grid_ref(position)], position)
+		dmg = _at_hit(pos, d, at)
+		if dmg < 0.0:
+			return  # (it bounced)
 	else:
 		var r: float = float(d.get("radius", 5.0)) + 2.0
 		dmg = float(d.get("dmg", 100.0)) * maxf(0.0, 1.0 - dist / r) * (0.12 if armor >= 2 else 0.8) * float(d.get("veh_mult", 1.0))
@@ -1224,6 +1198,48 @@ func explosion_hit(pos: Vector3, d: Dictionary) -> void:
 			var side := 2 if to_local(pos).x > 0.0 else 1
 			_set_bent_skirts(bent_skirts | side)
 		take_damage(dmg, d.get("src"))
+
+
+## A big blast `dist` m off shoves it bodily away.
+func _blast_shove(pos: Vector3, dist: float, bsize: float) -> void:
+	var pw := bsize * clampf(1.0 - dist / (4.0 + bsize * 3.0), 0.0, 1.0)
+	if pw > 0.0:
+		var away := Defs.flat(position - pos)
+		away = away.normalized() if away.length() > 0.1 else Defs.dir_of(world.rng.randf() * TAU)
+		knock_v += away * pw * float(knockout.toss_class()[0])
+
+
+## An anti-tank round (`at` damage) striking it: thick frontal armour may
+## turn it (and a lucky glancing hit bounces off: -1), the sides and the
+## rear are weaker, light armour weaker still; and it may break a track.
+## Returns the damage done.
+func _at_hit(pos: Vector3, d: Dictionary, at: float) -> float:
+	var armor := int(vdef.armor)
+	var dir: Vector3 = d.get("dir", Defs.flat(position - pos).normalized())
+	var fwd := Defs.dir_of(rotation.y)
+	var facing := -Defs.flat(dir).normalized().dot(fwd)
+	var mult := 1.0
+	var top: bool = d.get("top", false)
+	world.stat("at_hit")
+	if armor >= 2 and not top:
+		if facing > 0.7:
+			mult = 0.6
+			if world.rng.randf() < 0.25:
+				world.stat("at_bounce")
+				world.fx_event([Fx.RICOCHET, pos, Vector3.UP])
+				world.send_msg(team, "info", "Round bounced off the %s's armour!" % display_name().to_lower())
+				return -1.0
+		elif facing < -0.6:
+			mult = 1.35
+	elif armor < 2:
+		mult = 1.5
+	var side_hit := absf(facing) < 0.6
+	if base() != "supply" and not is_heli() and not is_boat() and not track_broken and world.rng.randf() < float(d.get("track", 0.3)) * (1.5 if side_hit else 1.0):
+		track_broken = true
+		world.stat("track_broken")
+		world.fx_event([Fx.DEBRIS, position + Vector3(0, 0.5, 0), Color(0.1, 0.1, 0.1), 8])
+		world.send_msg(team, "alert", "Our %s %s at %s! It's stuck until engineers repair it." % [display_name().to_lower(), "threw a track" if is_tracked() else "lost a wheel", Defs.grid_ref(position)], position)
+	return at * mult
 
 
 func _set_bent_skirts(mask: int) -> void:
@@ -2037,11 +2053,7 @@ func _build_model() -> void:
 	model = k.root
 	add_child(model)
 	if k.helm_seat.is_finite() and team >= 0:
-		var crew_scene := load("res://assets/infantry/rhib-helm.scn") as PackedScene
-		if crew_scene:
-			var helm := crew_scene.instantiate() as Node3D
-			model.add_child(helm)
-			helm.position = k.helm_seat
+		_seat_helmsman(k.helm_seat)
 	turret = k.turret
 	_vm = k
 	mounted_guns.build_gunners()
@@ -2050,6 +2062,31 @@ func _build_model() -> void:
 	_belt_yaw = rotation.y
 	_belt_origin = global_position
 	_last_pos = position
+	_take_rotors(k)
+	wheels = k.wheels
+	if not k.belts.is_empty() and Sfx.enabled:
+		_make_track_sounds()
+	if rotor:
+		_make_rotor_noise()
+	elif is_boat():
+		pass  # (a wake, not dust: see BoatView)
+	elif world.fx and world.fx.vfx:
+		_make_dust(k)
+	if world.fx and world.fx.vfx:
+		_make_burner(k)
+
+
+## (view) The coxswain at the helm of a small boat, at `seat`.
+func _seat_helmsman(seat: Vector3) -> void:
+	var crew_scene := load("res://assets/infantry/rhib-helm.scn") as PackedScene
+	if crew_scene:
+		var helm := crew_scene.instantiate() as Node3D
+		model.add_child(helm)
+		helm.position = seat
+
+
+## (view) The rotors from the model, main and tail, and how they're shown.
+func _take_rotors(k: VehicleModels) -> void:
 	rotor = k.rotor
 	tail_rotor = k.tail_rotor
 	if tail_rotor:
@@ -2069,42 +2106,51 @@ func _build_model() -> void:
 			if xb and xbl:
 				xb.visible = true
 				xbl.visible = false
-	wheels = k.wheels
-	if not k.belts.is_empty() and Sfx.enabled:
-		var abrams: bool = vdef.get("model", vkind) in ["tank", "m1a2_sepv3"]
-		_engine_sound = Sfx.make_loop_player("turbine_engine" if abrams else "tracked_engine", 13.0, -7.0)
-		_track_sound = Sfx.make_loop_player("abrams_tracks" if abrams else "track_links", 10.0 if abrams else 9.0, -12.0)
-		for player: AudioStreamPlayer3D in [_engine_sound, _track_sound]:
-			player.autoplay = false
-			player.max_distance = 100.0
-			add_child(player)
-		_engine_sound.position.z = _hull_size().z * 0.32
-	if rotor:
-		_rotor_vol = 0.0 if base() == "attack_heli" else -3.0
-		_rotor_snd = Sfx.make_loop_player("rotor", 18.0, _rotor_vol)
-		add_child(_rotor_snd)
-		if flight and world.fx and world.fx.vfx:
-			_wash = world.fx.vfx.vehicles.make_rotor_wash(_hull_size().z * 0.5)
-			_wash.top_level = true
-			add_child(_wash)
-	elif is_boat():
-		pass  # (a wake, not dust: see BoatView)
-	elif world.fx and world.fx.vfx:
-		if k.belts.is_empty():
-			dust = world.fx.vfx.vehicles.make_dust(1.3 if weight() >= 2 else 1.0)
-			dust.position = Vector3(0, 0.2, _hull_size().z * 0.5)
-			add_child(dust)
-		else:
-			for belt: Variant in k.belts:
-				belt.dust = world.fx.vfx.vehicles.make_dust(0.80, true)
-				belt.add_child(belt.dust)
-	if world.fx and world.fx.vfx:
-		burner = world.fx.vfx.make_burner(1.0 if weight() >= 2 else 0.7, k.engine_deck.is_finite())
-		burner.position = Vector3(0, 1.6, 1.2) if base() != "lift_heli" else Vector3(0, 2.3, 0.6)
-		if k.engine_deck.is_finite():
-			burner.position = k.engine_deck
-		if k.engine_vent.is_finite():
-			engine_exhaust = world.fx.vfx.make_engine_exhaust(vkind == "old_tank")
-			engine_exhaust.position = k.engine_vent
-			add_child(engine_exhaust)
-		add_child(burner)
+
+
+## (view) A tracked hull's engine and the clatter of its tracks.
+func _make_track_sounds() -> void:
+	var abrams: bool = vdef.get("model", vkind) in ["tank", "m1a2_sepv3"]
+	_engine_sound = Sfx.make_loop_player("turbine_engine" if abrams else "tracked_engine", 13.0, -7.0)
+	_track_sound = Sfx.make_loop_player("abrams_tracks" if abrams else "track_links", 10.0 if abrams else 9.0, -12.0)
+	for player: AudioStreamPlayer3D in [_engine_sound, _track_sound]:
+		player.autoplay = false
+		player.max_distance = 100.0
+		add_child(player)
+	_engine_sound.position.z = _hull_size().z * 0.32
+
+
+## (view) A helicopter's rotor beat, and the downwash under her.
+func _make_rotor_noise() -> void:
+	_rotor_vol = 0.0 if base() == "attack_heli" else -3.0
+	_rotor_snd = Sfx.make_loop_player("rotor", 18.0, _rotor_vol)
+	add_child(_rotor_snd)
+	if flight and world.fx and world.fx.vfx:
+		_wash = world.fx.vfx.vehicles.make_rotor_wash(_hull_size().z * 0.5)
+		_wash.top_level = true
+		add_child(_wash)
+
+
+## (view) The dust thrown up behind it: off its tracks, or its wheels.
+func _make_dust(k: VehicleModels) -> void:
+	if k.belts.is_empty():
+		dust = world.fx.vfx.vehicles.make_dust(1.3 if weight() >= 2 else 1.0)
+		dust.position = Vector3(0, 0.2, _hull_size().z * 0.5)
+		add_child(dust)
+	else:
+		for belt: Variant in k.belts:
+			belt.dust = world.fx.vfx.vehicles.make_dust(0.80, true)
+			belt.add_child(belt.dust)
+
+
+## (view) Where it smokes and burns when hit, and its engine's exhaust.
+func _make_burner(k: VehicleModels) -> void:
+	burner = world.fx.vfx.make_burner(1.0 if weight() >= 2 else 0.7, k.engine_deck.is_finite())
+	burner.position = Vector3(0, 1.6, 1.2) if base() != "lift_heli" else Vector3(0, 2.3, 0.6)
+	if k.engine_deck.is_finite():
+		burner.position = k.engine_deck
+	if k.engine_vent.is_finite():
+		engine_exhaust = world.fx.vfx.make_engine_exhaust(vkind == "old_tank")
+		engine_exhaust.position = k.engine_vent
+		add_child(engine_exhaust)
+	add_child(burner)
