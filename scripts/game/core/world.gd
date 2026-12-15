@@ -201,6 +201,8 @@ const SCELL := 16.0
 var _shash := {}
 var _house_hash := {}
 var _trench_hash := {}
+## The ground as the soldiers' native walking step reads it (bind_ground).
+var ground_view := GroundView.new()
 
 
 func _ready() -> void:
@@ -832,7 +834,38 @@ func _make(kind: String) -> Entity:
 ## GDScript tick of each man it leaves one to: a man settled where he is
 ## with nothing to do this tick (most men in a firefight, most ticks) has
 ## none.
+## Hands the soldiers' native walking step (SoldierBody.walk) its own copies
+## of the map's cell arrays for the soldier loop: the map doesn't write them
+## there (a battle's ground changes between loops, by the cover jobs, shells
+## and builders), and if it ever does, TerrainMap lets them go
+## (ground_written) and the step after it is the script's. The trench works
+## are read from their table as it stands.
+func bind_ground() -> void:
+	var t := terrain
+	if t == null or nav == null:
+		ground_view.release()
+		SoldierBody.walk_on(null)
+		return
+	ground_view.hold(TerrainMap.N, TerrainMap.H, t.base, t.ford, t.trench, t.crater, t.rubble, t.riprap, t.woods, t.slopes,
+			not t.landform.heights.is_empty(), _trench_hash, SCELL, nav.step_cells)
+	SoldierBody.walk_on(ground_view)
+
+
+## The map's cells changed: the soldiers' step lets its copies go.
+func ground_written() -> void:
+	if ground_view.is_held():
+		ground_view.release()
+
+
+func _check_ground() -> void:
+	var t := terrain
+	if ground_view.is_held() and not ground_view.still_the_maps(t.base, t.ford, t.trench, t.crater, t.rubble, t.riprap,
+			t.woods, t.slopes):
+		push_error("the map's cells changed in the soldier loop without TerrainMap.ground_written")
+
+
 func _soldiers_tick(dt: float) -> void:
+	bind_ground()
 	var men := soldiers.duplicate()
 	if _rows.size() != men.size():  # (soldiers added or dropped other than by _register)
 		_rows.resize(men.size())
@@ -849,6 +882,10 @@ func _soldiers_tick(dt: float) -> void:
 		if has_view:
 			e.ip_capture()
 	SoldierBody.finish_all(_rows, time)  # (what shows of each man: his flags)
+	if OS.is_debug_build():
+		_check_ground()
+	ground_view.release()
+	SoldierBody.walk_on(null)
 
 
 func spawn(kind: String, props: Dictionary) -> Entity:
