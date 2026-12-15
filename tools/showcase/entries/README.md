@@ -20,7 +20,7 @@ An entry with a clip, a before and after or a picture also says what rendered it
 
 ```json
   "medium": "motion",
-  "rendered_on": "RTX 3090, Forward+, High",
+  "rendered_on": "RTX 3090, Forward+, Cinematic",
 ```
 
 It must be a real graphics card: the audit fails a new entry whose `rendered_on` is

@@ -1,0 +1,75 @@
+extends Control
+var menu:Control
+func buttons(n:Node)->Array[Button]:
+ var out:Array[Button]=[]
+ if n is Button and n.is_visible_in_tree(): out.append(n)
+ for child in n.get_children(): out.append_array(buttons(child))
+ return out
+func find_button(label:String)->Button:
+ for b in buttons(menu):
+  if b.text.to_lower()==label.to_lower(): return b
+  if b.has_meta('name') and b.get_meta('name') is Label and (b.get_meta('name') as Label).text.to_lower()==label.to_lower(): return b
+ return null
+func click(label:String)->void:
+ var b:=find_button(label)
+ assert(b!=null,'Missing visible button '+label)
+ print('CLICK ',label,' ',b.get_global_rect())
+ var p:=b.get_global_rect().get_center()
+ get_viewport().warp_mouse(p)
+ var m:=InputEventMouseMotion.new()
+ m.position=p
+ get_viewport().push_input(m,true)
+ for down in [true,false]:
+  var e:=InputEventMouseButton.new()
+  e.position=p
+  e.button_index=MOUSE_BUTTON_LEFT
+  e.pressed=down
+  get_viewport().push_input(e,true)
+  await get_tree().process_frame
+ await get_tree().create_timer(0.25).timeout
+func _ready()->void:
+ get_window().size=Vector2i(1600,900)
+ set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ get_viewport().notify_mouse_entered()
+ menu=load('res://scripts/ui/menu.gd').new()
+ add_child(menu)
+ await get_tree().create_timer(0.7).timeout
+ print('INITIAL state=',Settings.v.tutorial,' offer=',is_instance_valid(menu.offer_panel) and menu.offer_panel.visible,' ms_null=',menu.ms_panel==null,' user=',OS.get_user_data_dir())
+ var initial_state:=int(Settings.v.tutorial)
+ var mode:=OS.get_environment('QA_MODE')
+ var clicked:Button
+ if mode=='begin' or mode=='retry':
+  assert(menu.ms_panel==null, 'Begin must work before the lazy Missions panel exists')
+  clicked=find_button('Begin')
+  await click('Begin')
+ elif mode=='skip': await click('Skip, I know the drill')
+ elif mode=='alternate':
+  await click('Missions')
+  await click('First Command')
+  clicked=find_button('Play solo')
+  await click('Play solo')
+ elif mode=='browse': await click('Missions')
+ var accepted:=int(OS.get_environment('QA_OUTCOME'))==0
+ if mode in ['begin','alternate','retry']:
+  assert(int(Settings.v.tutorial)==(initial_state if initial_state!=0 else (1 if accepted else 0)))
+  assert(menu._mission_pending==accepted)
+  if mode!='alternate': assert(menu.offer_panel.visible==not accepted)
+  else: assert(menu.ms_panel.visible==not accepted)
+  if accepted:
+   var count:=LocalServer.qa_calls+Net.qa_starts
+   clicked.pressed.emit() # supplemental callback re-entry control, not a pointer claim
+   assert(LocalServer.qa_calls+Net.qa_starts==count)
+   if OS.get_environment('QA_RETURN')=='1':
+    menu.show_menu('')
+    assert(not menu._mission_pending)
+    print('PASS pending guard resets when actual menu is shown')
+  if mode=='retry':
+   assert(not accepted)
+   OS.set_environment('QA_OUTCOME','0')
+   await click('Begin')
+   assert(Settings.v.tutorial==1 and menu._mission_pending)
+ elif mode=='skip': assert(Settings.v.tutorial==1 and not menu.offer_panel.visible)
+ elif mode=='browse': assert(Settings.v.tutorial==0)
+ print('RESULT state=',Settings.v.tutorial,' offer=',is_instance_valid(menu.offer_panel) and menu.offer_panel.visible,' native_calls=',LocalServer.qa_calls,' web_hosts=',Net.qa_hosts,' web_starts=',Net.qa_starts,' status=',menu.status.text)
+ print('PASS assertions ',mode)
+ get_tree().quit()

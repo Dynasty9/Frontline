@@ -2,16 +2,16 @@
   "entry": "changelog/unreleased/first-person-rifle-and-arms.md",
   "summary": "Dropped in as your commander, you see your own camouflaged sleeves and gloved hands on a textured M4 with a holographic sight, or a modelled AKM for the rebels, instead of blocks and a tan tube.",
   "medium": "motion",
-  "rendered_on": "RTX 3090, Forward+, High",
-  "stage": "Off-screen game renders on the reference PC (tools/launch.py look, High, Forward+ on an RTX 3090): --scenario=attack --seed=3 --play, the player's commander dropped by parachute behind his own side's lines and seen through his eyes, looking up the field at the fight round the walled farmyard",
+  "rendered_on": "RTX 3090, Forward+, Cinematic",
+  "stage": "Off-screen game renders on the reference PC (tools/launch.py film, Cinematic, Forward+ on an RTX 3090): --scenario=attack --seed=3 --play, the player's commander dropped by parachute behind his own side's lines and seen through his eyes, looking up the field at the fight round the walled farmyard",
   "rationale": "Holding, aiming and firing are motion, so a short clip shows the new arms and carbine walking at the hip, coming up to the holographic sight and firing; a matched before and after per side shows the change in the resting hip view at the same moment of the same battle.",
-  "source_ref": "claude/project-thread-urg897 at edf40442 (before: main at 7b774e85, the commit the branch starts from)",
+  "source_ref": "main with the change, at 59b4bed12 (before: 7b774e85, the commit the change started from)",
   "before_ref": "7b774e858f6280bee0c84188d93291b5ee97cf9f",
   "capture": {
-    "renderer": "Godot 4.8 Forward+, High preset, 1600x900",
-    "coalition": "python tools/launch.py look -- --scenario=attack --play --seed=3 --nohud --drop-after=0.5 --pilot-view=Eyes --drop=-2,48 --screenshot=PATH --shot-at=22 --quit-after=23",
-    "rebels": "python tools/launch.py look -- --scenario=attack --play --seed=3 --nohud --drop-after=0.5 --pilot-view=Eyes --team=1 --drop=-4,-78 \"--pilot-keys=16@throttle:1;21@\" --screenshot=PATH --shot-at=24 --quit-after=25 (walks a few steps past his parachute, then stands)",
-    "clip": "python tools/launch.py look --engine=--write-movie --engine=clip.avi -- --scenario=attack --play --seed=3 --nohud --drop-after=0.5 --pilot-view=Eyes --drop=-2,48 \"--pilot-keys=16@throttle:0.6;21@ads:1;23@ads:1,fire;24@ads:1;25@ads:1,fire;25.6@ads:1;27@throttle:0.6\" --quit-after=30; 17.2 to 29.0 s at 30 fps, 1280x720 VP9 crf 34, silent; poster is its frame at 24.4 s"
+    "renderer": "Godot 4.8 Forward+, Cinematic preset, 1600x900",
+    "coalition": "python tools/launch.py film -- --scenario=attack --play --seed=3 --nohud --drop-after=0.5 --pilot-view=Eyes --drop=-2,48 --screenshot=PATH --shot-at=22 --quit-after=23",
+    "rebels": "python tools/launch.py film -- --scenario=attack --play --seed=3 --nohud --drop-after=0.5 --pilot-view=Eyes --team=1 --drop=-4,-78 \"--pilot-keys=16@throttle:1;21@\" --screenshot=PATH --shot-at=24 --quit-after=25",
+    "clip": "python tools/launch.py film --engine=--write-movie --engine=clip.avi -- --scenario=attack --play --seed=3 --nohud --drop-after=0.5 --pilot-view=Eyes --drop=-2,48 \"--pilot-keys=16@throttle:0.6;21@ads:1;23@ads:1,fire;24@ads:1;25@ads:1,fire;25.6@ads:1;27@throttle:0.6\" --quit-after=30; 17.2 to 29.0 s at 30 fps, 1600x900 VP9, silent; poster is its frame at 24.4 s"
   },
   "validation": [
     "Godot 4.8 import: no SCRIPT ERROR or Parse Error; no SHADER ERROR in any render",
@@ -24,27 +24,27 @@
   "sources": [
     {
       "file": "changelog/unreleased/first-person-rifle-and-arms/coalition-before.jpg",
-      "sha256": "98f18c2b107941f6c317ee7a20b7db638ebc4a760db850bdf3d502d312ea6c68"
+      "sha256": "f9a8ca9fa190453f329767054ccd14ce9223015eb336c10864f78f32ebfeb4c8"
     },
     {
       "file": "changelog/unreleased/first-person-rifle-and-arms/coalition-after.jpg",
-      "sha256": "4a7592dc093b54ad86b2d59759ef517ea767150884ca3c697506bb9d0bda52a5"
+      "sha256": "3442c072a1f982328cfe9a5f11a1c9ca0f6cdba8147bafceaefb62809c1d2fba"
     },
     {
       "file": "changelog/unreleased/first-person-rifle-and-arms/rebels-before.jpg",
-      "sha256": "cd03230008e54dc22ce0b698584eb814a9f96f1f407f44faf16a590f6941b2f9"
+      "sha256": "1bc9936191ed616b4c27a93f16126653afe9f270b84cf26d9e53b87a8e4e1b54"
     },
     {
       "file": "changelog/unreleased/first-person-rifle-and-arms/rebels-after.jpg",
-      "sha256": "b401130f6fd21ca70a9c43d618e4352582b384fb3ce3efd28f5b88b5e1320efb"
+      "sha256": "37b2ec11a574b1656c9d6bb75d268f350cf6c226a35dcd65ded0394bfc57f279"
     },
     {
       "file": "changelog/unreleased/first-person-rifle-and-arms/first-person.webm",
-      "sha256": "2f82b8b790c9622915148c2954d03c7190ddbc0258b217039b2c84179c2c39ef"
+      "sha256": "5ccacbebf212da6ad8b92d9b87de44e384ee7857a6e1b8c33a56ce48bd82addd"
     },
     {
       "file": "changelog/unreleased/first-person-rifle-and-arms/first-person.jpg",
-      "sha256": "acb7c150b49363b0c99c7dfc4de382626227b424f79f9bbfdd0ae198c820ef8c"
+      "sha256": "eae3914a4112e6471a957c3891d1649c11f0019ebd63632b1b9ee9297d480641"
     }
   ],
   "output": null

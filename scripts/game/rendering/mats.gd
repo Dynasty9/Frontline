@@ -498,6 +498,10 @@ static func leaf_cards(conifer: bool) -> ShaderMaterial:
 		var material := foliage().duplicate() as ShaderMaterial
 		material.set_shader_parameter("leaf_cards", true)
 		material.set_shader_parameter("leaf_tone", 0.65 if conifer else 0.85)
+		# (only a fifth of a fir's card is needles: kept that sparse at every
+		# distance, a far crown came down to a few dark specks)
+		if conifer:
+			material.set_shader_parameter("leaf_far_cut", 0.14)
 		material.set_shader_parameter("leaf_texture", preload("res://assets/foliage/fir.png") if conifer else preload("res://assets/foliage/broadleaf.png"))
 		_leaf_cards[conifer] = material
 	return _leaf_cards[conifer]

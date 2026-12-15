@@ -52,6 +52,12 @@ class ProfileTest(unittest.TestCase):
 		self.assertIn("window/size/no_focus=true", (shadow / "override.cfg").read_text())
 		self.assertTrue((shadow / "scripts" / "main.gd").exists())
 
+	def test_film_records_at_cinematic(self):
+		cmd = dry("film", "--dry-run", "--", "--x")
+		self.assertIn("--preset=cinematic", cmd)
+		self.assertIn("--resolution 1600x900", cmd)
+		self.assertIn("--audio-driver Dummy", cmd)
+
 	def test_live_has_a_window_and_sound(self):
 		cmd = dry("live", "--dry-run")
 		self.assertNotIn("Dummy", cmd)
