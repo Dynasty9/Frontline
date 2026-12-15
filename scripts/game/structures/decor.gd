@@ -1128,6 +1128,11 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			# the overhead line's timber pole, now and then with its transformer
 			# (BuildingUtility; the wires are strung from its insulators below)
 			BuildingUtility.pole(BuildingKit.baked(_bake, rng, _at), ex == 1, rng)
+			if ex is int and ex == BuildingNest.ON_POLE:
+				# out in the country a big bird has built on its crossarm
+				# (BuildingNest): the heap in the chunk, the loose sticks in
+				# its fine detail, which fades out a little way off
+				BuildingNest.nest(BuildingKit.baked(_bake, rng, _at), BuildingKit.baked(_fine_bake, rng, _at), _at.origin)
 		"hydrant":
 			# (BuildingKerbside)
 			BuildingKerbside.hydrant(BuildingKit.baked(_bake, rng, _at))
@@ -1544,6 +1549,12 @@ func _lines_mi(v: PackedVector3Array) -> MeshInstance3D:
 		_line_mat = StandardMaterial3D.new()
 		_line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_line_mat.albedo_color = Color(0.03, 0.03, 0.03)
+		# (a line is drawn a pixel wide however far off: a distant street's wires
+		# ran together into one thick black band across the country, where a real
+		# wire is long gone from sight)
+		_line_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		_line_mat.distance_fade_min_distance = 260.0
+		_line_mat.distance_fade_max_distance = 50.0
 	mi.material_override = _line_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi

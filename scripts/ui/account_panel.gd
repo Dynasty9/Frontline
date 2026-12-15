@@ -56,15 +56,38 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	add_child(v)
+	_build_head(v)
+	_build_web_steps(v)
+	_build_fields(v)
+	v.add_child(UiKit.spacer(4))
+	_build_buttons(v)
+	msg = UiKit.label("", 13, UiKit.DIM)
+	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(msg)
+	# the website's parts wait hidden until it's the way in (open)
+	for c: Control in [_status, _steps, _hint]:
+		c.visible = false
+	Online.account_changed.connect(_on_account_changed)
+	Online.web_sign_in_received.connect(_on_web_received)
+	Online.web_sign_in_failed.connect(_on_web_failed)
+	set_process(false)
+
+
+## The label, the title, and what an account is for, in a line (the whole of
+## it under the cursor).
+func _build_head(v: VBoxContainer) -> void:
 	v.add_child(UiKit.caps("Account", 12, UiKit.ACCENT))
 	_title = UiKit.caps("", 22, UiKit.TEXT, 600, 2)
 	v.add_child(_title)
-	# what an account is for, in a line (the whole of it under the cursor)
 	_blurb = UiKit.label("Not needed to play: it keeps your callsign and your battles.", 13, UiKit.DIM)
 	_blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_blurb.mouse_filter = Control.MOUSE_FILTER_PASS
 	_blurb.tooltip_text = "You don't need an account to play. One keeps your callsign yours (no one else can register it, and battles you host show a tick) and keeps a service record of every battle you fight: your rating, kills and losses, and each battle's after-action report."
 	v.add_child(_blurb)
+
+
+## Signing in on the website: its status, the numbered steps and a hint.
+func _build_web_steps(v: VBoxContainer) -> void:
 	_status = UiKit.label("", 14, UiKit.ACCENT, 600)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_status)
@@ -86,6 +109,10 @@ func _ready() -> void:
 	_hint = UiKit.label("No page in your browser? Press Open it again. Signed in there, but nothing happened here? Press Open Frontline on the page: the game has to be running to take it.", 12, UiKit.FAINT)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_hint)
+
+
+## Email, password and callsign, each a labelled line.
+func _build_fields(v: VBoxContainer) -> void:
 	email = LineEdit.new()
 	email.placeholder_text = "you@example.com"
 	password = LineEdit.new()
@@ -98,7 +125,11 @@ func _ready() -> void:
 	callsign.text_submitted.connect(func(_t: Variant) -> void: _submit())
 	for f: Variant in [[email, "Email"], [password, "Password"], [callsign, "Callsign"]]:
 		v.add_child(_field(f[0], String(f[1])))
-	v.add_child(UiKit.spacer(4))
+
+
+## Close, then (on the right) the switch between signing in and creating an
+## account, and the button that goes ahead.
+func _build_buttons(v: VBoxContainer) -> void:
 	_row = HBoxContainer.new()
 	_row.add_theme_constant_override("separation", 10)
 	v.add_child(_row)
@@ -115,16 +146,6 @@ func _ready() -> void:
 	_go = UiKit.primary_button("", 170, 36, 13)
 	_go.pressed.connect(func() -> void: Sfx.ui("click"); _submit())
 	_row.add_child(_go)
-	msg = UiKit.label("", 13, UiKit.DIM)
-	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(msg)
-	# the website's parts wait hidden until it's the way in (open)
-	for c: Control in [_status, _steps, _hint]:
-		c.visible = false
-	Online.account_changed.connect(_on_account_changed)
-	Online.web_sign_in_received.connect(_on_web_received)
-	Online.web_sign_in_failed.connect(_on_web_failed)
-	set_process(false)
 
 
 ## A field and its label: faint capitals beside a mono line over a rule.

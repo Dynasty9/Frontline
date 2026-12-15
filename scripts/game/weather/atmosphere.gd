@@ -229,15 +229,17 @@ func _make_noise() -> void:
 	_detail_img = di.duplicate()
 	di.generate_mipmaps()
 	detail_tex = ImageTexture.create_from_image(di)
-	# (a scenario's level field: the land round it is lowland, not mountains)
-	var lowland := String(world.settings.get("scenario", "")) != ""
+	# (a scenario's level field, a fen or the steppe: the land round it is
+	# lowland, not mountains)
+	var lowland := is_lowland(world.settings)
+	var flatness := Biomes.horizon(Biomes.of(world.settings))
 	# The country beyond the map is most of a second to work out, and nothing
 	# is drawn of it under the loading screen: a worker makes it while the rest
 	# of the view is put together, and the texture everything already holds
 	# takes it once it's there (_take_backdrop).
 	backdrop_tex = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGF))
 	var country_seed := n.seed
-	var job := func() -> void: _backdrop_img = lowland_image(country_seed) if lowland else backdrop_image(country_seed)
+	var job := func() -> void: _backdrop_img = lowland_image(country_seed, flatness) if lowland else backdrop_image(country_seed)
 	if OS.has_feature("nothreads"):
 		job.call()
 		_take_backdrop(true)
@@ -333,7 +335,8 @@ static func backdrop_image(seed_value: int) -> Image:
 ## each layer taller and broader than the one in front, as a lowland horizon is
 ## built. The heights (metres / LOWLAND_SPAN) are baked here once, so the ground's
 ## shader reads one texel for them as it does for the mountains.
-static func lowland_image(seed_value: int) -> Image:
+## `rise_scale`: how tall the hills and the ridge stand (a fen's horizon is lower).
+static func lowland_image(seed_value: int, rise_scale := 1.0) -> Image:
 	var layers: Array[FastNoiseLite] = []
 	for i in 4:
 		var noise := FastNoiseLite.new()
@@ -359,7 +362,7 @@ static func lowland_image(seed_value: int) -> Image:
 			var hills := smoothstep(-0.4, 0.75, layers[1].get_noise_2d(p.x, p.y)) * 48.0 * lerpf(0.7, 1.3, rise) * smoothstep(120.0, 650.0, edge)
 			var crest := 1.0 - absf(layers[2].get_noise_2d(p.x, p.y))
 			var ridge := crest * crest * lerpf(50.0, 115.0, rise) * smoothstep(550.0, 1150.0, edge)
-			elevations[z * 256 + x] = swell + hills + ridge
+			elevations[z * 256 + x] = swell + (hills + ridge) * rise_scale
 	var fine := Image.create_from_data(256, 256, false, Image.FORMAT_RF, elevations.to_byte_array())
 	fine.resize(512, 512, Image.INTERPOLATE_BILINEAR)
 	var values := fine.get_data().to_float32_array()
@@ -601,6 +604,27 @@ static func photo_rotation(elev: float, azim: float) -> Basis:
 func _build_env() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
+	env.sky = _make_sky()
+	_apply_sky()
+	_set_env_look()
+	we = WorldEnvironment.new()
+	we.environment = env
+	cam_attr = CameraAttributesPractical.new()
+	we.camera_attributes = cam_attr
+	add_child(we)
+
+	sun = _make_sun()
+	add_child(sun)
+	# cool fill from the opposite side so silhouettes read against the ground
+	rim = _make_rim()
+	add_child(rim)
+	if _phys_on:
+		PhysicalSky.set_sun(_phys_sky, sun)
+	_apply_vclouds()
+
+
+## The sky dome: its shader, set for this battle's mood.
+func _make_sky() -> Sky:
 	var sky := Sky.new()
 	sky_mat = ShaderMaterial.new()
 	var sh := Shader.new()
@@ -620,8 +644,13 @@ func _build_env() -> void:
 	sky_mat.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	env.sky = sky
-	_apply_sky()
+	return sky
+
+
+## How the scene is lit and finished: ambient and reflected light from the
+## sky, the tonemap, glow, fog and haze, the screen-space and global
+## illumination effects' tuning, the volumetric fog and the colour grade.
+func _set_env_look() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = float(_d.ambient)
 	env.ambient_light_sky_contribution = 0.85
@@ -671,40 +700,38 @@ func _build_env() -> void:
 	env.adjustment_brightness = 1.0
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = by_mood(SATURATION, 1.1)
-	we = WorldEnvironment.new()
-	we.environment = env
-	cam_attr = CameraAttributesPractical.new()
-	we.camera_attributes = cam_attr
-	add_child(we)
 
-	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
-	sun.light_color = _d.sun
-	sun.light_energy = float(_d.energy)
-	sun.light_angular_distance = float(_d.soft)
-	sun.light_specular = _sun_specular()
-	sun.shadow_enabled = true
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.2
-	sun.shadow_blur = 1.2
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 800.0
-	sun.directional_shadow_blend_splits = true
-	sun.directional_shadow_fade_start = 0.85
-	sun.light_volumetric_fog_energy = 0.8
-	add_child(sun)
-	# cool fill from the opposite side so silhouettes read against the ground
-	rim = DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
-	rim.light_color = Color(0.6, 0.72, 0.95)
-	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
-	rim.shadow_enabled = false
-	rim.light_specular = 0.3
-	rim.light_volumetric_fog_energy = 0.0
-	add_child(rim)
-	if _phys_on:
-		PhysicalSky.set_sun(_phys_sky, sun)
-	_apply_vclouds()
+
+## The sun, placed and coloured for the mood, with its shadow cascades.
+func _make_sun() -> DirectionalLight3D:
+	var s := DirectionalLight3D.new()
+	s.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
+	s.light_color = _d.sun
+	s.light_energy = float(_d.energy)
+	s.light_angular_distance = float(_d.soft)
+	s.light_specular = _sun_specular()
+	s.shadow_enabled = true
+	s.shadow_bias = 0.04
+	s.shadow_normal_bias = 1.2
+	s.shadow_blur = 1.2
+	s.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	s.directional_shadow_max_distance = 800.0
+	s.directional_shadow_blend_splits = true
+	s.directional_shadow_fade_start = 0.85
+	s.light_volumetric_fog_energy = 0.8
+	return s
+
+
+## The cool fill from the opposite side.
+func _make_rim() -> DirectionalLight3D:
+	var r := DirectionalLight3D.new()
+	r.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
+	r.light_color = Color(0.6, 0.72, 0.95)
+	r.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
+	r.shadow_enabled = false
+	r.light_specular = 0.3
+	r.light_volumetric_fog_energy = 0.0
+	return r
 
 
 var trench_net: TrenchNet
@@ -1047,6 +1074,11 @@ func _build_ground(staged := false) -> void:
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
+	var country := Biomes.of(world.settings)
+	ground_mat.set_shader_parameter("land_damp", float(Biomes.MOISTURE.get(country, 0.0)))
+	ground_mat.set_shader_parameter("land_straw", float(Biomes.STRAW.get(country, 0.0)))
+	ground_mat.set_shader_parameter("land_sand", float(Biomes.SAND.get(country, 0.0)))
+	ground_mat.set_shader_parameter("land_dry", 1.0 if Biomes.dry(country) else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
 	var ring: Node3D = await _ground_ring_staged(GROUND_HALF, MapDims.HALF + 1800.0) if staged else _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
 	add_child(ring)
@@ -1471,7 +1503,7 @@ func apply_settings() -> void:
 	post_layer.visible = s.get_v("post")
 	cam_attr.dof_blur_far_enabled = s.get_v("dof")
 	cam_attr.dof_blur_near_enabled = s.get_v("dof")
-	cam_attr.dof_blur_amount = 0.06
+	cam_attr.dof_blur_amount = 0.035  # (a hint of depth: at 0.06 the far ground and the town behind went to mush)
 	if grass:
 		grass.apply_settings()
 	if wildlife:
@@ -2191,12 +2223,15 @@ func _view_process(_dt: float) -> void:
 		_cine_ab(real_dt)
 	if not Settings.get_v("dof"):
 		return
-	# gentle tilt-shift: keep the focus plane at the camera's target
+	# a gentle depth of field about the camera's target: the far blur begins
+	# well behind it and comes in slowly, so the middle distance stays sharp
+	# and only the horizon softens; the near blur only takes what's right at
+	# the lens (a branch, a blade of grass)
 	var d := world.cam.dist
-	cam_attr.dof_blur_far_distance = d * 1.35
-	cam_attr.dof_blur_far_transition = d * 0.9
-	cam_attr.dof_blur_near_distance = d * 0.55
-	cam_attr.dof_blur_near_transition = d * 0.3
+	cam_attr.dof_blur_far_distance = d * 2.2
+	cam_attr.dof_blur_far_transition = d * 2.5
+	cam_attr.dof_blur_near_distance = d * 0.35
+	cam_attr.dof_blur_near_transition = d * 0.25
 
 
 # --- cinematic lighting -------------------------------------------------------
@@ -3052,7 +3087,14 @@ func build_water(w: WaterMap, air_later := false) -> void:
 ## with no mountains, where the scenery is lowland hills instead (see backdrop()).
 func snow_line() -> float:
 	var form: Landform = world.terrain.landform
-	return maxf(150.0, form.peak * 0.55) if form.peak > 1.0 else 10000.0
+	return maxf(150.0, form.peak * 0.55) if form.peak > 1.0 and not is_lowland(world.settings) else 10000.0
+
+
+## Whether the country round the battlefield is lowland rather than mountains:
+## a scenario's level field, a fen, the steppe. (The ground's shader reads the
+## backdrop as one or the other by snow_line, so the two must agree.)
+static func is_lowland(settings: Dictionary) -> bool:
+	return String(settings.get("scenario", "")) != "" or Biomes.LOWLAND.has(Biomes.of(settings))
 
 
 ## A cached horizon map lets distant cliffs shade their valleys without shadow-map draw calls.
@@ -3144,7 +3186,7 @@ func _update_deform(dt: float) -> void:
 			# (a battle still loading: the woods beyond the map are planted on a
 			# worker while the rest comes in, see _forest_tick)
 			if _forest_planting == null:
-				_forest_planting = DistantForest.plant_later(int(world.settings.get("seed", 1)), snow_line() >= 9999.0)
+				_forest_planting = DistantForest.plant_later(int(world.settings.get("seed", 1)), snow_line() >= 9999.0, Biomes.distant_woods(world.settings))
 		elif forest == null:
 			forest = DistantForest.new()
 			add_child(forest)

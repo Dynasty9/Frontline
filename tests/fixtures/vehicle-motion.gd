@@ -161,7 +161,7 @@ func _ready() -> void:
 
 func _boat_profiles() -> void:
 	var results := {}
-	for kind: String in Vehicle.BOAT_HULLS:
+	for kind: String in BoatHull.HULLS:
 		var samples := []
 		for hz in [30, 60]:
 			var boat := OpenWaterBoat.new()
@@ -170,32 +170,32 @@ func _boat_profiles() -> void:
 			var dt: float = 1.0 / hz
 			var t90 := 0.0
 			for tick in hz * 120:
-				boat._hull_tick(dt, 1.0, 0.0, false)
+				boat.boat_hull.tick(dt, 1.0, 0.0, false)
 				if t90 == 0.0 and boat.speed >= float(boat.vdef.speed) * 0.9:
 					t90 = (tick + 1) * dt
 			check(t90 > 0.0 and boat.speed <= float(boat.vdef.speed) * 1.001, kind + " reaches but does not exceed cruise cap")
 			var start := boat.position
 			for tick in hz * 3:
-				boat._hull_tick(dt, 0.0, 0.0, false)
+				boat.boat_hull.tick(dt, 0.0, 0.0, false)
 			check(boat.position.distance_to(start) > float(boat.vdef.speed), kind + " carries momentum at idle")
 			boat.speed = float(boat.vdef.speed)
-			boat._throttle = 1.0
+			boat.boat_hull.throttle = 1.0
 			for tick in hz * 10:
-				boat._hull_tick(dt, 1.0, 1.0, false)
+				boat.boat_hull.tick(dt, 1.0, 1.0, false)
 			check(boat.yaw_rate > 0.0 and boat.speed < float(boat.vdef.speed) * 0.99, kind + " turns with speed loss")
 			samples.append([t90, boat.yaw_rate, boat.speed])
-			boat._rudder = 0.0
+			boat.boat_hull.rudder = 0.0
 			for tick in hz * 120:
-				boat._lie_to(dt)
+				boat.boat_hull.lie_to(dt)
 			check(absf(boat.speed) < 0.1, kind + " can stop using astern thrust")
 			for tick in hz * 120:
-				boat._hull_tick(dt, -1.0, 0.0, false)
+				boat.boat_hull.tick(dt, -1.0, 0.0, false)
 			check(boat.speed < -0.5 and absf(boat.speed) < float(boat.vdef.speed) * 0.5, kind + " astern speed stays below half cruise")
 			boat.speed = 0.0
 			boat.yaw_rate = 0.0
-			boat._sway = 0.0
-			boat._throttle = 0.0
-			boat._hull_tick(dt, 0.0, 1.0, false)
+			boat.boat_hull.sway = 0.0
+			boat.boat_hull.throttle = 0.0
+			boat.boat_hull.tick(dt, 0.0, 1.0, false)
 			check(boat.yaw_rate == 0.0, kind + " cannot pivot without water flow")
 			boat.free()
 		check(absf(samples[0][0] - samples[1][0]) < 0.1, kind + " acceleration stable at 30/60 Hz")

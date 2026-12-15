@@ -26,16 +26,29 @@ func show_result(w: int) -> void:
 	for c in get_children():
 		c.queue_free()
 	UiKit.fit_center(self, Vector2(1180, 840), 30.0)
-	# the report sits on the same glass as the statistics
+	_set_glass()
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	add_child(vb)
+	_result_head(vb, w)
+	_report_tabs(vb)
+	_footer(vb)
+	_end_sequence(w)
+
+
+## The report sits on the same glass as the statistics.
+func _set_glass() -> void:
 	var glass := StyleBoxEmpty.new()
 	glass.set_content_margin_all(26.0)
 	glass.content_margin_top = 22.0
 	add_theme_stylebox_override("panel", glass)
 	if not draw.is_connected(_draw_over):
 		draw.connect(_draw_over)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
-	add_child(vb)
+
+
+## The header: the mission's or battle's result, what it was worth to the
+## rank, and the battle's facts at the right.
+func _result_head(vb: VBoxContainer, w: int) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 16)
 	vb.add_child(head)
@@ -47,41 +60,58 @@ func show_result(w: int) -> void:
 	if not world.mission_info.is_empty():
 		facts = _mission_head(hv)
 		if String(world.mission_info.get("key", "")) == "tutorial" and int(world.mission_info.get("over", 0)) == 1:
-			# the tutorial, played to the end: remembered, and a word on what
-			# it left out and where that's to be found
-			if world.local_team >= 0:
-				Settings.set_v("tutorial", Settings.TUTORIAL_DONE)
-			var more := UiKit.label(Keys.fill("Not covered here: vehicles, engineers and building, your XO, doctrine, control groups and the tactical map. The Field Manual ({manual}) has them all, and Play vs AI is the place to try them."), 14, UiKit.DIM)
-			more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			more.custom_minimum_size = Vector2(520, 0)
-			hv.add_child(more)
+			_tutorial_done(hv)
 	else:
-		hv.add_child(UiKit.caps("After-action report", 11, UiKit.FAINT, 600, 2))
-		var t := UiKit.caps("", 34, UiKit.TEXT, 600, 4)
-		if world.local_team < 0:
-			t.text = "%s VICTORY" % Defs.TEAM_NAMES[w].to_upper()
-			t.add_theme_color_override("font_color", Defs.TEAM_COLORS[w].lightened(0.3))
-		elif w == world.local_team:
-			t.text = "VICTORY"
-			t.add_theme_color_override("font_color", UiKit.GOOD)
-		else:
-			t.text = "DEFEAT"
-			t.add_theme_color_override("font_color", UiKit.BAD)
-		hv.add_child(t)
-		hv.add_child(UiKit.label("%s have taken the battlefield." % Defs.TEAM_NAMES[w], 14, UiKit.DIM))
-		facts = "T+%s" % UiKit.fmt_time(world.time)
-		Music.sting("defeat" if world.local_team >= 0 and w != world.local_team else "victory")
+		facts = _battle_head(hv, w)
 	if world.local_team >= 0 and Online.signed_in():
 		_xp_row(head)
 	var fl := UiKit.mono_label(facts, 12, UiKit.DIM)
 	fl.size_flags_vertical = Control.SIZE_SHRINK_END
 	fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(fl)
+
+
+## The tutorial, played to the end: remembered, and a word on what it left
+## out and where that's to be found.
+func _tutorial_done(hv: VBoxContainer) -> void:
+	if world.local_team >= 0:
+		Settings.set_v("tutorial", Settings.TUTORIAL_DONE)
+	var more := UiKit.label(Keys.fill("Not covered here: vehicles, engineers and building, your XO, doctrine, control groups and the tactical map. The Field Manual ({manual}) has them all, and Play vs AI is the place to try them."), 14, UiKit.DIM)
+	more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	more.custom_minimum_size = Vector2(520, 0)
+	hv.add_child(more)
+
+
+## A battle's result: who won, from the player's side. Returns the facts line.
+func _battle_head(hv: VBoxContainer, w: int) -> String:
+	hv.add_child(UiKit.caps("After-action report", 11, UiKit.FAINT, 600, 2))
+	var t := UiKit.caps("", 34, UiKit.TEXT, 600, 4)
+	if world.local_team < 0:
+		t.text = "%s VICTORY" % Defs.TEAM_NAMES[w].to_upper()
+		t.add_theme_color_override("font_color", Defs.TEAM_COLORS[w].lightened(0.3))
+	elif w == world.local_team:
+		t.text = "VICTORY"
+		t.add_theme_color_override("font_color", UiKit.GOOD)
+	else:
+		t.text = "DEFEAT"
+		t.add_theme_color_override("font_color", UiKit.BAD)
+	hv.add_child(t)
+	hv.add_child(UiKit.label("%s have taken the battlefield." % Defs.TEAM_NAMES[w], 14, UiKit.DIM))
+	Music.sting("defeat" if world.local_team >= 0 and w != world.local_team else "victory")
+	return "T+%s" % UiKit.fmt_time(world.time)
+
+
+## The whole battle's figures, both sides', in the stats tabs.
+func _report_tabs(vb: VBoxContainer) -> void:
 	report = hud._new_stats_panel()
 	report.embedded = true
 	report.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(report)
 	report.set_report(world.report)
+
+
+## The footer: the service record note, and the way on.
+func _footer(vb: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	vb.add_child(row)
@@ -104,7 +134,6 @@ func show_result(w: int) -> void:
 		row.add_child(_cta("Play Again" if int(world.mission_info.get("over", 0)) == 1 else "Try Again", false, func() -> void: visible = false; Net.start_game()))
 	row.add_child(_cta("Return to Menu", true, hud._leave))
 	_over_row = row
-	_end_sequence(w)
 
 
 ## The report's buttons: the one to press next is the primary (docs/UI.md).

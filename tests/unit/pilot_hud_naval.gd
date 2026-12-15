@@ -67,8 +67,8 @@ func _ashore() -> void:
 ## Under way and turning to port, the gun trained to starboard.
 func _under_way() -> void:
 	boat.speed = float(boat.vdef.speed) * 0.6
-	boat._throttle = 0.7
-	boat._rudder = 0.5
+	boat.boat_hull.throttle = 0.7
+	boat.boat_hull.rudder = 0.5
 	boat.yaw_rate = 0.1
 	boat.turret_yaw = -0.6
 	pilot.controls.steer = -1.0
@@ -90,8 +90,8 @@ func test_every_vessel_gets_the_naval_set_and_every_view_draws() -> void:
 			check(draws > before, "%s draws from %s" % [kind, view.view_name()])
 		# and going astern with the helm the other way, lying stopped
 		boat.speed = -1.0
-		boat._throttle = -0.5
-		boat._rudder = -1.0
+		boat.boat_hull.throttle = -0.5
+		boat.boat_hull.rudder = -1.0
 		var again := draws
 		glass.queue_redraw()
 		await get_tree().process_frame

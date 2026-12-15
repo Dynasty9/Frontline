@@ -64,6 +64,15 @@ var node_base := {}  # mid id -> base weight (before danger)
 var mids := {}  # pair key -> mid id
 var cl_mids: Array = []  # per cluster: Dictionary of its mid ids
 var next_id := 1
+## A route's own nodes (its two ends and their links into the graph) come and
+## go with every route asked for: their ids are handed round again rather
+## than new each time, as the graph's index of ids (a hash table) filled up
+## with the gaps the old ones left and was rebuilt whole every so often, all
+## its few hundred thousand nodes: 30 to 80 ms in one route. (Which ids
+## they are changes no route: the search orders nodes by place, not id.)
+const TEMP_IDS := 1 << 50
+var _temp_free: Array[int] = []
+var _temp_next := TEMP_IDS
 var dirty := {}
 var _relink_q := {}  # cluster -> its entrances as listed when its links were last worked out: links to bring up to date (update)
 var _searched := 0  # pairs the last _relink costed afresh (update's work points)
@@ -126,6 +135,34 @@ func _init(g: Object, is_vehicle: bool) -> void:
 	_solid.resize(MapDims.N * MapDims.N)
 	_weight.resize(MapDims.N * MapDims.N)
 	_weight.fill(1.0)
+
+
+## The way from p to q inside cluster ci, by its own grid, as local_grid's
+## get_id_path finds it: kept, while none of the cluster's cells changes
+## (ver), as many routes run between the same two entrances of a cluster
+## (along the same roads, over the same bridges), and a route across the map
+## is two hundred of these. The same cells as finding it again.
+const LEG_CACHE := 32768
+var _legs := {}
+
+
+func leg_path(ci: int, p: Vector2i, q: Vector2i) -> Array[Vector2i]:
+	var key := p.x | (p.y << 12) | (q.x << 24) | (q.y << 36)
+	var hit: Variant = _legs.get(key)
+	if hit != null and (hit as Array)[0] == ver[ci]:
+		return (hit as Array)[1]
+	var path: Array[Vector2i]
+	var search := native_costs()
+	if search != null:
+		# (the same cells as the cluster's grid gives, without making one: a
+		# route across the map passes a hundred clusters it hasn't been near)
+		path = search.leg(_solid, _weight, MapDims.N, _corner[ci], C, p, q)
+	else:
+		path = local_grid(ci).get_id_path(p, q)
+	if _legs.size() >= LEG_CACHE:
+		_legs.clear()
+	_legs[key] = [ver[ci], path]
+	return path
 
 
 ## Cluster ci's own grid, its cells as the full grid has them now.
@@ -431,6 +468,7 @@ func _link_all() -> void:
 	_flush()
 	built = true
 	dirty.clear()
+	_warm_temp()
 
 
 ## The points and links listed since _prepare, into the three graphs: the
@@ -853,7 +891,10 @@ func _link(a: int, b: int, c: float, ci: int, temp: Variant) -> void:
 	# a -> m costs (l/2) * w_m, m -> b costs (l/2) * w_b (entrances weigh 1)
 	var w := clampf(2.0 * c / l - 1.0, 0.05, 60.0)
 	var m := next_id
-	next_id += 1
+	if temp != null:
+		m = _temp_id()
+	else:
+		next_id += 1
 	node_base[m] = w
 	_g_add(m, (pa + pb) * 0.5, ci, w)
 	_g_connect(a, m)
@@ -1133,9 +1174,8 @@ func route(a: Vector2i, b: Vector2i, team: int, care: float) -> Array[Vector2i]:
 	var g: Variant = graphs[gi]
 	var ca := cluster_of(a)
 	var cb := cluster_of(b)
-	var s_id := next_id
-	var g_id := next_id + 1
-	next_id += 2
+	var s_id := _temp_id()
+	var g_id := _temp_id()
 	var temp := []
 	_g_add(s_id, Vector3(a.x + 0.5, 0, a.y + 0.5), ca)
 	_g_add(g_id, Vector3(b.x + 0.5, 0, b.y + 0.5), cb)
@@ -1163,9 +1203,38 @@ func route(a: Vector2i, b: Vector2i, team: int, care: float) -> Array[Vector2i]:
 			out.append(node_cell[id])
 	for m: Variant in temp:
 		_g_remove(m)
+		_temp_free.append(m)
 	_g_remove(s_id)
 	_g_remove(g_id)
+	_temp_free.append(g_id)
+	_temp_free.append(s_id)
 	return out
+
+
+## A route's own nodes put in and taken out once while the map is built: the
+## graph's lists, filled to the brim by a new map's graph, grow then (a copy
+## of all of them), not in the battle's first route (10 to 20 ms). Those
+## slots are the ones routes use from then on.
+const TEMP_WARM := 64
+
+
+func _warm_temp() -> void:
+	var ids: Array[int] = []
+	for i in TEMP_WARM:
+		ids.append(_temp_id())
+	for id in ids:
+		_g_add(id, Vector3.ZERO, 0)
+	for id in ids:
+		_g_remove(id)
+	ids.reverse()
+	_temp_free.append_array(ids)
+
+
+func _temp_id() -> int:
+	if not _temp_free.is_empty():
+		return _temp_free.pop_back()
+	_temp_next += 1
+	return _temp_next
 
 
 func stats() -> String:

@@ -187,7 +187,7 @@ braking, missing-shooter fallbacks, and separate banked gunship barrel origins.
 ## Boat movement audit
 
 Boat rows above omit car-style hull yaw/acceleration/brake values: boats use
-`Vehicle.BOAT_HULLS` and hydrodynamic forces rather than the land profiles.
+`BoatHull.HULLS` and hydrodynamic forces rather than the land profiles.
 The two armed riverine craft have the same hull and propulsion, so their movement
 matches despite different faction names. These are loaded tactical cruise caps,
 not guaranteed maximum speeds in ideal conditions. All handling values are tuning

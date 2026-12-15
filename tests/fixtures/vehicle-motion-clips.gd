@@ -150,9 +150,9 @@ func _tick(t: float) -> void:
 		var v := vehicles[i]
 		for step in 5:
 			if mode == "boats":
-				if t < 6.0: v._hull_tick(1.0 / 60.0, 1.0, 0.0, false)
-				elif t < 10.0: v._hull_tick(1.0 / 60.0, 1.0, -1.0, false)
-				else: v._lie_to(1.0 / 60.0)
+				if t < 6.0: v.boat_hull.tick(1.0 / 60.0, 1.0, 0.0, false)
+				elif t < 10.0: v.boat_hull.tick(1.0 / 60.0, 1.0, -1.0, false)
+				else: v.boat_hull.lie_to(1.0 / 60.0)
 			elif t >= 0.5:
 				v._turret_tick(1.0 / 60.0)
 		if mode == "tanks":

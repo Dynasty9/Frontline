@@ -14,6 +14,7 @@ var _v: Vehicle
 var _scan_cands: Array[Entity] = []
 ## What scan found hidden, and until when it passes them over: eid -> time.
 var _scan_blocked := {}
+var _seen_score := -1e9  # (_first_seen) the score of the one it found
 
 
 func _init(v: Vehicle) -> void:
@@ -27,16 +28,8 @@ func scan() -> void:
 		veh.target = AirDefence.of(veh.world).radar_scan(veh)
 		_report_self()
 		return
-	var best: Entity = null
-	var bs := -1e9
 	var eye := veh.turret_pos()
 	var ex := veh.get_exclude()
-	var sight := float(veh.vdef.get("sight", 50.0))
-	var night := 1.0 if veh.is_air() else Vision.night_share(veh.world, veh.team, true)
-	var night_r := sight * night
-	var shoots_air: bool = veh.vdef.get("aa", false) or veh.sam_left > 0
-	var heavy_mg: bool = Defs.WEAPONS.get(String(veh.vdef.get("mg", "")), {}).get("ap", false)
-	var vs_vehicle := 110.0 if veh.vdef.cannon else (70.0 if veh.base() == "attack_heli" else 40.0)
 	# The crew score everything in sight range first, then look at them best
 	# first: the first one they can actually see is the one they'd have picked
 	# had they looked at every one in turn (the highest score, the earliest
@@ -46,9 +39,43 @@ func scan() -> void:
 	# it's worth another look (SCAN_BLOCKED_HOLD), so the next look round
 	# gets to the ones further down. In a crowded fight most are hidden:
 	# they cost a ray each, at every look, every half second.
+	var scores := PackedFloat64Array()
+	var cands := _candidates(scores)
+	var best := _first_seen(cands, scores, eye, ex)
+	var bs := _seen_score
+	cands.clear()
+	if veh.vdef.get("aa", false) or veh.sam_left > 0:
+		# a transport on its drop run (Paradrop): slow, low and full of men
+		var plane := Paradrop.plane_for(veh, eye, ex, float(veh.vdef.get("sam_range", 160.0)) if veh.sam_left > 0 else 105.0)
+		if plane != null and 160.0 - Defs.flat(plane.position - veh.position).length() > bs:
+			best = plane
+	if best == null and veh.vdef.cannon:
+		best = _structure_target(eye)
+	if veh.forced_target and not veh.forced_target.gone:
+		var fd := Defs.flat(veh.forced_target.position - veh.position).length()
+		if fd < 75.0:
+			best = veh.forced_target
+	if (best == null or not (best is Vehicle and best.is_air())) and (veh.sam_left > 0 or veh.vdef.get("aa", false)) and not veh.is_air():
+		# nothing flying near: an anti-aircraft crew looks up for a jet or a gunship overhead
+		var sortie := AirDefence.of(veh.world).sortie_for(veh)
+		if sortie != null:
+			best = sortie
+	veh.target = best
+	_report_self()
+
+
+## Everything in sight range it might shoot at, each scored for how much
+## the crew want it (`scores`, filled in alongside).
+func _candidates(scores: PackedFloat64Array) -> Array[Entity]:
+	var veh := _v
+	var sight := float(veh.vdef.get("sight", 50.0))
+	var night := 1.0 if veh.is_air() else Vision.night_share(veh.world, veh.team, true)
+	var night_r := sight * night
+	var shoots_air: bool = veh.vdef.get("aa", false) or veh.sam_left > 0
+	var heavy_mg: bool = Defs.WEAPONS.get(String(veh.vdef.get("mg", "")), {}).get("ap", false)
+	var vs_vehicle := 110.0 if veh.vdef.cannon else (70.0 if veh.base() == "attack_heli" else 40.0)
 	var found := veh.world.units_near(veh.position, maxf(72.0, sight + 20.0), veh.team)
 	var cands: Array[Entity] = _scan_cands
-	var scores := PackedFloat64Array()
 	cands.clear()
 	for e: Entity in found:
 		if e.team < 0:
@@ -84,6 +111,16 @@ func scan() -> void:
 			sc += 8.0
 		cands.append(e)
 		scores.append(sc)
+	return cands
+
+
+## The best of `cands` the crew can actually see from `eye`, a few sight
+## lines at a time (see scan): null if none. Its score is left in _seen_score
+## (-1e9 with none).
+func _first_seen(cands: Array[Entity], scores: PackedFloat64Array, eye: Vector3, ex: Array) -> Entity:
+	var veh := _v
+	var best: Entity = null
+	var bs := -1e9
 	var left := cands.size()
 	var rays := 0
 	var now := veh.world.time
@@ -112,34 +149,23 @@ func scan() -> void:
 			_scan_blocked.erase(e.eid)
 			break
 		_scan_blocked[e.eid] = now + SCAN_BLOCKED_HOLD
-	cands.clear()
-	if veh.vdef.get("aa", false) or veh.sam_left > 0:
-		# a transport on its drop run (Paradrop): slow, low and full of men
-		var plane := Paradrop.plane_for(veh, eye, ex, float(veh.vdef.get("sam_range", 160.0)) if veh.sam_left > 0 else 105.0)
-		if plane != null and 160.0 - Defs.flat(plane.position - veh.position).length() > bs:
-			best = plane
-	if best == null and veh.vdef.cannon:
-		for st: Variant in veh.world.structures_near(veh.position, 55.0):
-			# (an HQ can't be shot down, only overrun: a gun that shelled it
-			# would shell it for ever. A wrecked FOB it carries on at, to raze it.)
-			if st.team < 0 or st.team == veh.team or st.indestructible or not st.is_player_building() or st.skind in [StructureKind.MINES, StructureKind.WIRE, StructureKind.TANK_TRAP, StructureKind.TRENCH, StructureKind.CAMO_NET, StructureKind.HESCO, StructureKind.BARRICADE]:
-				continue
-			if not st.visible_to_team(veh.team):
-				continue
-			if veh.world.combat.sees_structure(eye, st):
-				best = st
-				break
-	if veh.forced_target and not veh.forced_target.gone:
-		var fd := Defs.flat(veh.forced_target.position - veh.position).length()
-		if fd < 75.0:
-			best = veh.forced_target
-	if (best == null or not (best is Vehicle and best.is_air())) and (veh.sam_left > 0 or veh.vdef.get("aa", false)) and not veh.is_air():
-		# nothing flying near: an anti-aircraft crew looks up for a jet or a gunship overhead
-		var sortie := AirDefence.of(veh.world).sortie_for(veh)
-		if sortie != null:
-			best = sortie
-	veh.target = best
-	_report_self()
+	_seen_score = bs
+	return best
+
+
+## (a gun) An enemy building in sight to shell: null if none.
+func _structure_target(eye: Vector3) -> Entity:
+	var veh := _v
+	for st: Variant in veh.world.structures_near(veh.position, 55.0):
+		# (an HQ can't be shot down, only overrun: a gun that shelled it
+		# would shell it for ever. A wrecked FOB it carries on at, to raze it.)
+		if st.team < 0 or st.team == veh.team or st.indestructible or not st.is_player_building() or st.skind in [StructureKind.MINES, StructureKind.WIRE, StructureKind.TANK_TRAP, StructureKind.TRENCH, StructureKind.CAMO_NET, StructureKind.HESCO, StructureKind.BARRICADE]:
+			continue
+		if not st.visible_to_team(veh.team):
+			continue
+		if veh.world.combat.sees_structure(eye, st):
+			return st
+	return null
 
 
 ## Enemy infantry close by know it's there (their squads are told).

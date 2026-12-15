@@ -113,7 +113,7 @@ func _occupy(alive: Array) -> void:
 	for m in alive:
 		if not m.can_take_orders() or m.mounted != null:
 			continue
-		if m.utype in ["mg_gunner", "pkm"] and gun.is_empty():
+		if m.utype in Soldier.MG_TYPES and gun.is_empty():
 			gun.append(m)
 		else:
 			line.append(m)

@@ -470,7 +470,7 @@ func _weapons(v: Vehicle) -> PackedFloat32Array:
 	t[5] = 1.0 if now > v.sam_t else 0.0
 	t[6] = 1.0 - clampf(v.rockets.ready_in / RocketPods.RELOAD, 0.0, 1.0) if int(v.vdef.get("rockets", 0)) > 0 else -1.0
 	t[7] = v.smoke_left
-	t[8] = (1.0 - clampf((v.arty_t - now) / maxf(float(v.vdef.art.get("cd", 18.0)), 0.01), 0.0, 1.0) if v._salvo <= 0 else 0.0) if v.vdef.has("art") else -1.0
+	t[8] = (1.0 - clampf((v.arty_t - now) / maxf(float(v.vdef.art.get("cd", 18.0)), 0.01), 0.0, 1.0) if v.artillery.salvo <= 0 else 0.0) if v.vdef.has("art") else -1.0
 	t[9] = v.health_frac()
 	t[10] = v.pilot_lock.eid if is_instance_valid(v.pilot_lock) and not v.pilot_lock.gone else 0
 	return t

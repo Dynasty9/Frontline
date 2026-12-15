@@ -139,7 +139,13 @@ var fights := 0  # (host) firefights he has come through
 var _fought := false  # (host) he's been in one since things were last quiet
 var lost_in_fight := 0  # (host) friends killed beside him in it
 var _fear_t := 0.0  # (host) no fear mark over him again before then
-var _hesit_t := 0.0  # (host) a nervous man's beat of hesitation before he moves out under fire
+## (host) a nervous man's beat of hesitation before he moves out under fire
+## (his body's: his walking step counts it down there)
+var _hesit_t: float:
+	get:
+		return body.hesit_t
+	set(v):
+		body.hesit_t = v
 var hesit_next := 0.0  # (host) no hesitating again before then
 var mourn_id := -1  # (host) a friend killed beside him he means to go and see in the first quiet
 var aid_by: Soldier = null  # (host) downed: an enemy medic patching him up (he holds his fire)
@@ -151,6 +157,7 @@ var _vs := 0  # (host) his own little stream of random numbers (what he says, hi
 var path := PackedVector3Array():
 	set(v):
 		path = v
+		body.set_path(v)
 		_sync_moving()
 var path_i := 0:
 	set(v):
@@ -163,6 +170,20 @@ var door_kick := false
 const LADDER_SECONDS := 4.0
 ## How far a man on the ground sees (Vision; up a tower further: Vantage.sight).
 const SIGHT := 56.0
+const GHILLIE_HIDE := 0.42
+const GHILLIE_SHOT := 0.8
+## A tripod gun: a burst from the hip at a man this near before it's set up
+## (m), and how much surer it is from the hip than off the tripod.
+const HIP_FIRE := 18.0
+const HIP_ACC := 0.4
+## The beaten zone a tripod gun sweeps when laid on an area (half-width and
+## half-depth, m).
+const BEATEN_W := 5.0
+const BEATEN_D := 2.5
+## How much sooner a sniper fires on a new mark with his spotter calling it.
+const SPOTTED_AIM := 0.6
+const LK_SUPPRESS := 12.0  # how long a tripod gun keeps firing on where men went to ground (s)
+const FLANKED_DOT := -0.2  # fire from further round than this (cos) comes past his cover, not into it: well behind the line of his wall
 const LADDER_EXIT_SECONDS := 1.4
 const LADDER_TRANSFER_SECONDS := 0.8
 var door_st: Structure = null
@@ -182,10 +203,25 @@ var vaulting := false
 var _view_vault := false
 var _view_vault_lift := 0.0
 var _trench_step_hold := 0.0
-var slide_t := 0.0
-var slide_cd := 0.0
+## sliding into cover, and no new slide till slide_cd (his body's: his
+## walking step keeps them)
+var slide_t: float:
+	get:
+		return body.slide_t
+	set(v):
+		body.slide_t = v
+var slide_cd: float:
+	get:
+		return body.slide_cd
+	set(v):
+		body.slide_cd = v
 var _sep := Vector3.ZERO
-var _last_dir := Vector3.FORWARD
+## which way his last step went (his body's)
+var _last_dir: Vector3:
+	get:
+		return body.last_dir
+	set(v):
+		body.last_dir = v
 
 # cover
 var cover_type: int = Cov.NONE
@@ -211,8 +247,18 @@ var _up_supp := 0.0  # suppression when he came up (drew fire: move along before
 var _stayed := false  # stayed up a little longer because nobody else was firing
 var _watching := false  # up over the top keeping watch: nothing to shoot, nobody shooting at him
 var _shifting := false  # moving along the barrier to a new spot
-var _stuck_p := Vector3.ZERO
-var _stuck_t := 0.0
+## the walking step's stuck watchdog: where it last saw him get somewhere,
+## and for how long since (his body's)
+var _stuck_p: Vector3:
+	get:
+		return body.stuck_p
+	set(v):
+		body.stuck_p = v
+var _stuck_t: float:
+	get:
+		return body.stuck_t
+	set(v):
+		body.stuck_t = v
 var _pose_dt := 0.0
 var _pose_skip := 0
 var view_lod := false
@@ -313,6 +359,11 @@ var cf_until := 0.0:
 		body.cf_until = v
 var cf_pos := Vector3.ZERO
 var fteam := 0  # which fire team he's in (0 Alpha, 1 Bravo)
+var belts := 0  # an assistant gunner's: the gun's spare rounds he carries
+var ghillie := false  # a sniper or spotter in his ghillie suit (see hide_k)
+var set_up := 0.0  # a tripod gun's: how long it has been set up where he halted (s; 0 on the move)
+var _aim_on: Entity = null  # a sniper's: the mark he's laying his sights on
+var _aim_ready := 0.0  # (and when the shot will be ready)
 static var _prone_shape: BoxShape3D
 var _prone_query: PhysicsShapeQueryParameters3D
 # (_prone_check_t, how long his last look for room to lie down holds: SoldierBody.prone_check_t)
@@ -715,6 +766,7 @@ func get_props() -> Dictionary:
 
 
 func _init() -> void:
+	body.set_me(self)
 	_sync_body()
 
 
@@ -752,7 +804,7 @@ func _sync_body() -> void:
 
 
 func _sync_gunner() -> void:
-	body.gunner = not gun_override.is_empty() or utype in _MG_TYPES
+	body.gunner = not gun_override.is_empty() or utype in MG_TYPES
 
 
 ## What a task asks of his breath, for his body: 2 heavy going even at a
@@ -783,7 +835,7 @@ func _sync_special() -> void:
 ## the end of it (a setter on each would cost more than the copy saves).
 ## (`end` and `dt`: at the end of his tick, see _posture_sanity)
 func _push_own(end := 0, dt := 0.0) -> int:
-	return body.own(posture, cover_type, cover_mat, peek_t, fire_t, reload_t, door_wait, slide_t, last_shot_t, position, act,
+	return body.own(posture, cover_type, cover_mat, peek_t, fire_t, reload_t, door_wait, last_shot_t, position, act,
 			int(at_cover) | int(peek_up) << 1 | int(vaulting) << 2
 			| int(_prone_back_goal != Vector3.INF or _prone_settle > 0.0) << 3 | int(blind) << 4 | int(cover_h > 0.0) << 5
 			| end, dt)
@@ -816,6 +868,8 @@ func on_spawned() -> void:
 		manpads = int(udef.get("manpads", 0))
 		mortar_rounds = int(udef.get("mortar", 0))
 		drones_left = int(udef.get("drones", 0))
+		belts = int(udef.get("belts", 0))
+		ghillie = bool(udef.get("ghillie", false))
 		body.think_t = world.rng.randf() * 0.3
 		# (his "doing" label, which only the players see, comes due on a tick
 		# of his own among eight: all on one tick, they made it four times a
@@ -856,7 +910,20 @@ func sight_range() -> float:
 			return 75.0
 		if perch >= 0:
 			return Vantage.sight_from(mounted)
-	return SIGHT
+	return float(udef.get("sight", SIGHT))
+
+
+## How near the enemy has to come to make him out, as a share of how far they
+## see: a man lying still and quiet in cover or flat on the ground is seen at
+## 0.7 of it, a sniper's pair in their ghillies at GHILLIE_HIDE (and at
+## GHILLIE_SHOT once a shot has gone off, if they keep still).
+func hide_k() -> float:
+	var still := not is_moving()
+	if world.time - last_shot_t > 8.0 and still and (at_cover or posture == Post.PRONE):
+		return GHILLIE_HIDE if ghillie else 0.7
+	if still and ghillie:
+		return GHILLIE_SHOT
+	return 1.0
 
 
 func say(text: String, force := false) -> void:
@@ -1562,6 +1629,7 @@ func _scan_work() -> void:
 		phase = Time.get_ticks_usec()
 	var best_s := -1e9
 	var checked := 0
+	var marksman := cur_weapon().has("aim")
 	var eye := scan_eye()
 	var exclude := get_exclude()
 	_near_d2 = INF
@@ -1580,10 +1648,14 @@ func _scan_work() -> void:
 			if task == SoldierTask.MAN and task_phase == 2 and mounted and mounted.skind in _MG_NESTS and not mounted.mg_covers(e.position - position):
 				continue
 			var s := -sqrt(it[0])
-			if e is Soldier:
+			if marksman:
+				if not (e is Soldier):
+					continue  # (a rifle round off armour only gives him away)
+				s = _mark_worth(e, s)
+			elif e is Soldier:
 				if e.life == Life.DOWNED:
 					s -= 35.0
-				if e.utype in _MG_TYPES:
+				if e.utype in MG_TYPES:
 					s += 5.0
 			elif e is Vehicle:
 				if rockets > 0:
@@ -1615,6 +1687,28 @@ func _scan_work() -> void:
 		elif forced_target is Structure and Defs.flat(forced_target.position - position).length() < cur_weapon().get("range", 50.0):
 			best = forced_target
 	target = best
+
+
+## What a sniper makes of a man in his sights (`s`: minus how far off he is):
+## a sniper picks the men who matter - the other side's sniper, the gunner,
+## the man with the rocket, the one giving the orders, the medic - and range
+## matters little through his scope. A vehicle he leaves alone.
+func _mark_worth(e: Soldier, s: float) -> float:
+	var o := e as Soldier
+	var v := s * 0.25
+	if o.life == Life.DOWNED:
+		return v - 60.0
+	if o.cur_weapon().has("aim") or o.udef.get("spotter", false):
+		v += 40.0
+	elif o.utype in MG_TYPES:
+		v += 30.0
+	elif o.rockets > 0 or o.manpads > 0:
+		v += 25.0
+	elif o.squad and o.squad.leader == o:
+		v += 20.0
+	elif o.udef.get("medic", false):
+		v += 10.0
+	return v
 
 
 ## Visit nearby cells first. Once seven eligible contacts are found, entire
@@ -1664,9 +1758,7 @@ func scan_candidates() -> Array:
 					continue
 				if s.life == Life.DOWNED and world.time - s.last_shot_t > 2.0:
 					continue
-				var rr := r * world.terrain.concealment(ep)
-				if world.time - s.last_shot_t > 8.0 and not s.is_moving() and (s.at_cover or s.posture == Post.PRONE):
-					rr *= 0.7
+				var rr := r * world.terrain.concealment(ep) * s.hide_k()
 				if d2 > rr * rr:
 					continue
 				if night < 1.0 and d2 > rr * rr * night * night and not world.rules.seen_in_dark(s):
@@ -1899,7 +1991,7 @@ func _speed() -> float:
 	if _crawling():
 		return 0.95
 	var s: float = SPEEDS[clampi(move_mode, 0, 2)]
-	if utype in _MG_TYPES:
+	if utype in MG_TYPES:
 		s *= 0.9
 	if move_mode == 0 and posture == Post.CROUCH:
 		s *= 0.8
@@ -1923,7 +2015,74 @@ func _move_tick(dt: float, speed: float) -> bool:
 	return result
 
 
+## (FL_GD_WALK set: the walking step runs in GDScript, all of it, as it did
+## before SoldierBody.walk; for comparing the two)
+static var native_walk := not OS.has_environment("FL_GD_WALK")
+## SoldierBody.walk's flags and answers (as there)
+const _WALK_PENDING := 1
+const _WALK_COVER := 2
+const _WALK_BACKWARDS := 4
+const _WALK_DOORS := 8
+const _WALKED_FALSE := 0
+const _WALKED_TRUE := 1
+const _WALKED_PATH_WAIT := 2
+const _WALKED_STUCK := 3
+const _WALKED_ARRIVED := 4
+const _WALKED_SCRIPTS := 5
+const _WALKED_BLOCKED := 6
+const _WALKED_VAULT_SET := 16
+const _WALKED_VAULTING := 32
+const _WALKED_SLIDE := 64
+const _WALKED_PATH_I := 128
+
+
+## One tick of his walk along his route: whether he's travelling (false: no
+## route, or he's arrived). His body walks it (SoldierBody.walk, the same
+## sums as _walk_script), asking this script only what it must; here is what
+## it found that changes the script's side of him.
 func _move_tick_work(dt: float, speed: float) -> bool:
+	if not native_walk:
+		return _walk_script(dt, speed)
+	var r: int = body.walk(path_i,
+			int(_path_pending) | int(goal_kind == MoveGoal.COVER) << 1 | int(backwards) << 2
+			| int(door_wait > 0.0 or (not world.door_cells.is_empty() and world.time > _door_t)) << 3,
+			dt, speed, world.time, base_y, _gy, _gy_t)
+	if r & _WALKED_PATH_I:
+		path_i = r >> 8
+	if r & _WALKED_VAULT_SET:
+		vaulting = r & _WALKED_VAULTING != 0
+	if r & _WALKED_SLIDE:
+		world.stat("slide")
+	match r & 15:
+		_WALKED_FALSE:
+			return false
+		_WALKED_PATH_WAIT:
+			world.stat("path_wait")  # (a tick stood still for want of a route)
+		_WALKED_STUCK:
+			world.stat("repath")
+			var g2 := path[path.size() - 1]
+			path = PackedVector3Array()  # (a fresh route from here, not more of this one)
+			go_to(g2, goal_kind, move_mode)
+		_WALKED_ARRIVED:
+			_arrived()
+			return false
+		_WALKED_SCRIPTS:
+			return _walk_rest(dt, speed)
+		_WALKED_BLOCKED:
+			var g3 := path[path.size() - 1]
+			path = PackedVector3Array()
+			go_to(g3, goal_kind, move_mode)
+	return true
+
+
+## (for SoldierBody.walk) Whether he can step from where he stands to `b`.
+func _step_ok(b: Vector3) -> bool:
+	return world.nav.can_step(position, b)
+
+
+## The walking step in GDScript (what SoldierBody.walk does): the route's
+## bookkeeping here, the step itself in _walk_rest.
+func _walk_script(dt: float, speed: float) -> bool:
 	if _hesit_t > 0.0:
 		_hesit_t -= dt
 		return true
@@ -1958,6 +2117,17 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 		d = to.length()
 		if d < 0.001:
 			return true
+	return _walk_rest(dt, speed)
+
+
+## The walking step itself, from his route's next point on (path_i moved on
+## to it, the stuck watchdog seen to): his speed on the ground there, a
+## trench, a door, the step, his height and his facing, and sliding into
+## cover. SoldierBody.walk hands the step back here where it needs the
+## scripts (a door, trench works or trench ground near him).
+func _walk_rest(dt: float, speed: float) -> bool:
+	var to := Defs.flat(path[path_i] - position)
+	var d := to.length()
 	var k := world.nav.kind_at(position)
 	vaulting = k == Nav.LOW and life == Life.ALIVE and _barrier_ahead(to / d)
 	var mul := 1.0
@@ -2289,6 +2459,11 @@ func _cover_cycle(dt: float, w: Dictionary, want_fire: bool, pinned: bool) -> vo
 		var drew := body.suppression - _up_supp > 28.0 and world.time - _peek_from > 1.1
 		# (a pinned man's snap shot is short already: it's peek_t that ends it)
 		var done := peek_t <= 0.0 or reload_t > 0.0 or not want_fire or drew or body.suppression >= 88.0
+		var gun := w.has("deploy")
+		if gun:
+			# a tripod gun stays up on the wall firing for as long as there's
+			# something to fire at: it's down only when it draws too much fire
+			done = reload_t > 0.0 or not want_fire or drew or pinned or body.suppression >= 88.0
 		if done and peek_t <= 0.0 and not drew and not pinned and want_fire and reload_t <= 0.0 and not _stayed and not _buddy_up():
 			_stayed = true
 			peek_t = world.rng.randf_range(0.8, 1.6)
@@ -2300,6 +2475,8 @@ func _cover_cycle(dt: float, w: Dictionary, want_fire: bool, pinned: bool) -> vo
 			blind = false
 			# they had him zeroed: give it a moment before trying again
 			peek_t = world.rng.randf_range(0.6, 1.4) * (1.8 if body.suppression > 30.0 else 1.0) * (2.2 if drew else 1.0)
+			if gun:
+				return  # (the gun stays where it's set up: the belt runs out on its own)
 			# a fresh magazine while he's down - and someone else up meanwhile
 			if not w.is_empty() and int(w.ammo) < 9000 and mag < int(w.get("mag", 30)) * 0.5 and reserve > 0:
 				_start_reload()
@@ -2410,7 +2587,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 			want = Post.PRONE if supp > 35.0 else Post.CROUCH
 		elif _sector != Vector3.ZERO:
 			# out in the open at a halt: take a knee; the gun goes down on its bipod
-			want = Post.PRONE if utype in _MG_TYPES else Post.CROUCH
+			want = Post.PRONE if utype in MG_TYPES else Post.CROUCH
 		else:
 			want = Post.STAND
 		# pinned flat in the open he mostly hugs the ground: now and then he
@@ -2441,8 +2618,14 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		return
 	if supp >= 88.0 and mode != FireMode.ESCORT:
 		return
-	if squad and squad.ambush and mode == FireMode.NORMAL and forced_target == null:
-		return  # holding fire till the leader springs it
+	if squad and squad.ambush and mode == FireMode.NORMAL and forced_target == null and not w.has("aim") and not w.has("deploy"):
+		return  # holding fire till the leader springs it (a sniper's shot doesn't spring it: they can't tell where it came from;
+		# a tripod gun is there to pin them at range, not to wait for them)
+	var tripod := w.has("deploy") and mode == FireMode.NORMAL
+	if tripod and not _gun_ready(w, dt, moving, want_fire):
+		# (still getting the gun down and the belt on: only a man on top of him gets a burst from the hip)
+		if not (target_ok and Defs.flat(target.position - position).length() < HIP_FIRE):
+			return
 	var aim_ent: Entity = null
 	var aim_pt := Vector3.INF
 	if blind and target_ok:
@@ -2453,12 +2636,24 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		aim_pt = _aim_point(target)
 	elif not fire_free:
 		return  # holding his fire: no covering fire, no shots at where they were
+	elif w.has("aim"):
+		return  # (a sniper fires at a man he has in his sights, never at ground)
 	elif cf and Defs.flat(cfp - position).length() < float(w.range) * 1.1:
-		aim_pt = cfp + Vector3(world.rng.randf_range(-2.5, 2.5), world.rng.randf_range(0.6, 1.4), world.rng.randf_range(-2.5, 2.5))
-	elif squad and (utype in _MG_TYPES or not gun_override.is_empty()):
-		var lk: Dictionary = squad.last_known_near(position, float(w.range), 5.0)
+		if w.has("supp_r"):
+			aim_pt = _beaten_zone(cfp)
+		else:
+			aim_pt = cfp + Vector3(world.rng.randf_range(-2.5, 2.5), world.rng.randf_range(0.6, 1.4), world.rng.randf_range(-2.5, 2.5))
+	elif squad and (utype in MG_TYPES or not gun_override.is_empty()):
+		# a machine gun keeps firing on where they went to ground: that's how
+		# it pins them (a tripod gun longer, sweeping the ground round the spot)
+		var lk: Dictionary = squad.last_known_near(position, float(w.range), LK_SUPPRESS if tripod else 5.0)
 		if not lk.is_empty():
-			aim_pt = lk.pos + Vector3(world.rng.randf_range(-1.5, 1.5), 1.0, world.rng.randf_range(-1.5, 1.5))
+			if tripod:
+				aim_pt = _beaten_zone(lk.pos)
+				if world.time - float(lk.t) > 1.5:
+					remark(Personality.SUPPRESS, Barks.SUPPRESS)
+			else:
+				aim_pt = lk.pos + Vector3(world.rng.randf_range(-1.5, 1.5), 1.0, world.rng.randf_range(-1.5, 1.5))
 	if aim_pt == Vector3.INF:
 		return
 	var aim_dir := Defs.flat(aim_pt - position).normalized()
@@ -2475,7 +2670,78 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 			_face_now(aim_dir)
 	if fire_t > 0.0:
 		return
-	_shoot(aim_pt, aim_ent, moving, cf)
+	if w.has("aim") and not _sights_on(aim_ent, w):
+		return
+	_shoot(aim_pt, aim_ent, moving, cf, 1.0 if not tripod or set_up >= float(w.deploy) else HIP_ACC)
+
+
+## A tripod gun (a section's GPMG) fires only once it's down: the legs out, the
+## gun on its cradle, the belt fed and the sights set. True once it's ready
+## where he's stopped; moving packs it up again.
+func _gun_ready(w: Dictionary, dt: float, moving: bool, want_fire: bool) -> bool:
+	if moving:
+		set_up = 0.0
+		return false
+	var was := set_up
+	set_up += dt
+	var need := float(w.deploy)
+	if was < need and set_up >= need and want_fire:
+		world.stat("mg_set_up")
+		remark(Personality.GUN_UP, Barks.GUN_UP)
+	return set_up >= need
+
+
+## Where a tripod gun's next burst goes when it's laid on an area: the gunner
+## traverses the gun steadily across the beaten zone and works it up and down
+## the slope, so every yard of it gets rounds in turn (and every man in it
+## hears them crack past).
+func _beaten_zone(c: Vector3) -> Vector3:
+	var to := Defs.flat(c - position)
+	var fwd := to.normalized() if to.length() > 0.5 else Defs.dir_of(rotation.y)
+	var across := fwd.cross(Vector3.UP)
+	var t := world.time * 0.55 + float(eid % 17) * 0.7
+	var sweep := sin(t) * BEATEN_W + world.rng.randf_range(-0.8, 0.8)
+	var depth := sin(t * 2.3) * BEATEN_D + world.rng.randf_range(-1.0, 1.0)
+	return c + across * sweep + fwd * depth + Vector3(0, world.rng.randf_range(0.3, 1.1), 0)
+
+
+## A sniper lays his sights on a new mark before he fires (his spotter beside
+## him calling the range and the wind cuts it short); the rounds after the
+## first follow on at the rifle's pace. True once the shot is ready.
+func _sights_on(e: Entity, w: Dictionary) -> bool:
+	if e == null:
+		return false
+	if e != _aim_on:
+		_aim_on = e
+		var aim := float(w.aim) * world.rng.randf_range(0.8, 1.25)
+		var sp := spotter_near()
+		if sp:
+			aim *= SPOTTED_AIM
+			if world.rng.randf() < 0.5:
+				sp.remark(Personality.SPOT, Barks.SPOTTER_CALL, false)
+		_aim_ready = world.time + aim
+	return world.time >= _aim_ready
+
+
+## A sniper's round has found its mark: his spotter (or he) says so, and
+## he picks the next.
+func sniped(o: Soldier) -> void:
+	if o.life == Life.ALIVE:
+		return
+	_aim_on = null
+	world.stat("sniper_kill")
+	var sp := spotter_near()
+	(sp if sp else self).remark(Personality.SNIPE, Barks.SNIPE)
+
+
+## His spotter, if he's alive and lying beside him.
+func spotter_near() -> Soldier:
+	if squad == null:
+		return null
+	for m in squad.alive_members():
+		if m != self and m.udef.get("spotter", false) and m.position.distance_squared_to(position) < 64.0:
+			return m
+	return null
 
 
 ## `steady`: how much surer the shot is than a rifleman's on the move or at
@@ -2961,6 +3227,15 @@ func _retreat_tick(dt: float) -> void:
 
 # --- damage / states ---------------------------------------------------------------------
 
+## Fire coming from round the side of his wall (or from behind it) passes his
+## cover by: it shelters him only from the front.
+func _flanked(from_pos: Vector3) -> bool:
+	if cover_type != Cov.LOW or cover_n == Vector3.ZERO or from_pos == Vector3.ZERO:
+		return false  # (a wall in the open: indoors, round a corner or in a hide, every side counts)
+	var to := Defs.flat(from_pos - position)
+	return to.length() > 1.0 and to.normalized().dot(cover_n) < FLANKED_DOT
+
+
 func add_suppression(amount: float, from_pos: Vector3) -> void:
 	if life != Life.ALIVE:
 		return
@@ -2972,14 +3247,14 @@ func add_suppression(amount: float, from_pos: Vector3) -> void:
 	var cap := 100.0
 	if mounted and mounted.skind != StructureKind.WATCHTOWER:
 		m = 0.5
-	elif at_cover and cover_type != Cov.NONE:
+	elif at_cover and cover_type != Cov.NONE and not _flanked(from_pos):
 		# rounds cracking overhead rattle anyone; rounds thumping into sandbags
 		# a foot from your face rattle you less than ones coming through a hedge
 		m = Cover.SUPP[cover_mat] if cover_mat >= 0 else 0.62
 		if cover_mat >= 0 and not peek_up:
 			cap = Cover.SUPP_CAP[cover_mat]
-	if world.in_trench(position):
-		m *= 0.5  # dug into a trench: the parapet takes it
+	if world.in_trench(position) and not TrenchSpots.trench_enfiladed(world, position, from_pos):
+		m *= 0.5  # dug into a trench: the parapet takes it (unless the gun's firing straight down the bay)
 	# the same fire rattles a nervous man more than a steady one, and a man
 	# the fight has worn down most of all
 	m *= clampf(1.0 - 0.15 * nerve_now(), 0.82, 1.25)
@@ -4347,7 +4622,7 @@ const _ACTS_LOW_WHILE_MOVING := [Act.CRAWL, Act.DIVE, Act.FLUNG, Act.SLIDE, Act.
 const _ACTS_STANDING_STILL := [Act.IDLE, Act.IDLE_CHAT, Act.IDLE_LOOK, Act.IDLE_CHECK, Act.FLINCH]
 const _TASKS_HEAVY_WORK := ["rescue", "stretcher", "smother"]
 const _ACTS_HAULING := [Act.DRAG, Act.CARRY]
-const _MG_TYPES := ["mg_gunner", "pkm"]
+const MG_TYPES := ["mg_gunner", "pkm", "gpmg_gunner", "pk_gunner"]
 const _LIVES_IN_FIGHT := [Life.ALIVE, Life.DOWNED]
 const _TASKS_HANDS_FULL := ["stretcher", "captor"]
 const _TASKS_CANT_FLEE := ["smother", "stretcher", "tunnel"]
