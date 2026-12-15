@@ -254,7 +254,7 @@ func _ready() -> void:
 	add_child(burner_without_grille)
 	v.set_burning(burner_without_grille, 0.5, 0.0)
 	check(Vfx.is_emitting(burner_without_grille.get_node("Fire")), "Other fires retain their own flames")
-	var trail := v.make_flare_trail()
+	var trail := v.projectiles.make_flare_trail()
 	add_child(trail)
 	check(trail.get_child_count() == 2, "Flares have separate smoke and spark emitters")
 	for emitter: GeometryInstance3D in trail.get_children():
