@@ -1523,7 +1523,6 @@ func _make_crop(ex: Variant) -> void:
 	var b: Color = cols[1]
 	var nx := maxi(2, ceili(fd.x / 4.0))
 	var nz := maxi(2, ceili(fd.z / 4.0))
-	var land: Landform = world.terrain.landform
 	var shade := FastNoiseLite.new()
 	shade.seed = rng.randi()
 	shade.frequency = 0.035
@@ -1569,9 +1568,16 @@ func _make_crop(ex: Variant) -> void:
 			tn = tn.srgb_to_linear()
 		# (stored as the merge stores a colour: read back times vcolor_k)
 		return Color(tn.r / k_vc, tn.g / k_vc, tn.b / k_vc, 1.0)
+	# (on the ground as it's drawn, weathered rills and all, and over its
+	# little humps between the field's vertices, or it shows through)
+	var terr: TerrainMap = world.terrain
 	var at := func(x: float, z: float) -> Vector3:
 		var v := Vector3(x, 0.0, z)
-		v.y = land.height(xf * v) - _at.origin.y + 0.03
+		var w := xf * v
+		var top: float = terr.deform_at(w)
+		for o: Vector3 in [Vector3(2.0, 0, 0), Vector3(-2.0, 0, 0), Vector3(0, 0, 2.0), Vector3(0, 0, -2.0)]:
+			top = maxf(top, terr.deform_at(w + o))
+		v.y = top - _at.origin.y + 0.12
 		return v
 	for j in zs.size() - 1:
 		var z0 := zs[j]

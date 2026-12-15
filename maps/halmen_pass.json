@@ -51,7 +51,7 @@
 		{"kind": "fuel", "c": [62, 325], "pair": true},
 		{"kind": "billboard", "c": [-140, 130], "pair": true}
 	],
-	"farmland": {"cell": 75, "hedges": 0.3},
+	"farmland": {"cell": 75, "hedges": 0.75},
 	"farms": 3,
 	"fields": 3,
 	"trees": 30,

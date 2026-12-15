@@ -300,6 +300,8 @@ static func ground(mg: MapGen, side: int) -> void:
 		if _near_lane(p, 16.0) or Defs.flat(p - HQ).length() < 60.0:
 			continue
 		mg._try("tree", p, mg.rng.randf_range(0.0, TAU), -1)
+	# and the country round it farmed, last, round all of that
+	PremadeGround.farm(mg, PremadeMap.find(MAP))
 	r.rebuild_network(0)
 	r.rebuild_network(1)
 

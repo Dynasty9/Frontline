@@ -271,6 +271,18 @@ static func dress(mg: MapGen, def: Dictionary, kinds: Array, sites: Array) -> vo
 		mg.rng = theirs
 
 
+## A mission's ground farmed as its file says ("farmland"), once the mission
+## has put down everything of its own: fields only where none of it stands.
+static func farm(mg: MapGen, def: Dictionary) -> void:
+	if not def.has("farmland"):
+		return
+	var world := mg.world
+	var tg := TownGen.new(mg)
+	tg.decor = world.decor.duplicate()
+	_farmland(mg, tg, [] as Array[TownGen], def)
+	world.set_decor(tg.decor, world.town_rect)
+
+
 ## The sea, the rivers, the fords and the ponds, as the file draws them.
 static func _water(mg: MapGen, def: Dictionary) -> void:
 	var w: WaterMap = mg.world.water
@@ -425,6 +437,8 @@ static func _farmland(mg: MapGen, tg: TownGen, towns: Array[TownGen], def: Dicti
 	var cell := float(fl.get("cell", 85.0))
 	var hedged := float(fl.get("hedges", 0.35))
 	var mirror := String(def.get("symmetry", "rotate")) == "mirror"
+	# (a mission's ground, Holdout's, isn't two sides' halves: farmed whole)
+	var paired := bool(fl.get("paired", true))
 	var half := MapDims.HALF - 12.0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(def.get("seed", 1)) * 7 + 4513
@@ -444,11 +458,13 @@ static func _farmland(mg: MapGen, tg: TownGen, towns: Array[TownGen], def: Dicti
 	while xs.back() < half - cell * 0.6:
 		xs.append(minf(half, float(xs.back()) + cell * rng.randf_range(0.7, 1.35)))
 	xs[xs.size() - 1] = half
-	var zs: Array[float] = [0.0]
+	var zs: Array[float] = [0.0 if paired else -half]
 	while zs.back() < half - cell * 0.6:
 		zs.append(minf(half, float(zs.back()) + cell * rng.randf_range(0.7, 1.3)))
 	zs[zs.size() - 1] = half
 	var twin := func(r: Rect2) -> Rect2:
+		if not paired:
+			return r
 		var a := PremadeMap.turned(r.position, mirror)
 		var b := PremadeMap.turned(r.end, mirror)
 		return Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (b - a).abs())
@@ -475,13 +491,13 @@ static func _farmland(mg: MapGen, tg: TownGen, towns: Array[TownGen], def: Dicti
 		# now and then a copse or a spinney instead: a farm's woodlot
 		if rng.randf() < copses and minf(r.size.x, r.size.y) >= 30.0:
 			var n := clampi(int(r.size.x * r.size.y / 75.0), 10, 60)
-			for rr: Rect2 in [r, twin.call(r)]:
+			for rr: Rect2 in ([r, twin.call(r)] if paired else [r]):
 				_copse(mg, rr, n)
 			continue
-		fields += 2
+		fields += 2 if paired else 1
 		var kind := _pick_crop(rng)
 		var along_x := rng.randf() < 0.5
-		for rr: Rect2 in [r, twin.call(r)]:
+		for rr: Rect2 in ([r, twin.call(r)] if paired else [r]):
 			_lay_crop(mg, tg, rr, kind, along_x)
 		# its hedges: the sides it shares with the field to its left and the
 		# one below it, and the map's edge
@@ -492,7 +508,7 @@ static func _farmland(mg: MapGen, tg: TownGen, towns: Array[TownGen], def: Dicti
 			var b := Vector3(r.position.x, 0, r.end.y) if side == 0 else Vector3(r.end.x, 0, r.position.y)
 			var gate := rng.randf_range(0.2, 0.8)
 			var trees := rng.randf() < 0.8
-			for pair: Array in [[a, b], [_twin3(a, mirror), _twin3(b, mirror)]]:
+			for pair: Array in ([[a, b], [_twin3(a, mirror), _twin3(b, mirror)]] if paired else [[a, b]]):
 				_field_hedge(mg, pair[0], pair[1], gate, trees)
 	mg.world.stats["farmland_fields"] = fields
 
@@ -533,7 +549,7 @@ static func _farmable(mg: MapGen, tg: TownGen, r: Rect2, keep_out: Array[Rect2])
 	for st: Structure in world.structures_near(c, half.length()):
 		if st.skind == StructureKind.TREE and absf(st.position.x - c.x) < half.x and absf(st.position.z - c.z) < half.y:
 			trees += 1
-	return trees <= 3
+	return trees <= 10
 
 
 ## A field's crop laid in `r` (PremadeGround._crop's, with its kind given).
