@@ -1,7 +1,7 @@
 class_name Warship
 extends RefCounted
 ## The big ships' own weapons and ways, beside what every boat does
-## (Vehicle._boat_drive, the guns it shares with the army's vehicles):
+## (Coxswain.drive, the guns it shares with the army's vehicles):
 ##   - torpedoes, from a torpedo boat's or a cruiser's tubes: the crew wait
 ##     for a hull in reach, work out where she'll be when a torpedo gets
 ##     there, and fire a spread of two at that point (_launch_tick); each

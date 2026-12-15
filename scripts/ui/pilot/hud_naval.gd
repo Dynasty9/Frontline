@@ -19,7 +19,7 @@ extends PilotHud
 ## reads like every other vehicle's: who she is bottom left, the console
 ## bottom middle, the radar bottom right, the keys along the foot.
 ##
-## Port and starboard: the hull's `_rudder` and `yaw_rate` are positive to
+## Port and starboard: the hull's `rudder` and `yaw_rate` are positive to
 ## the left, which is port, which is red and on the left of every gauge here.
 
 const KNOTS := 1.943844  # knots to a metre a second
@@ -119,7 +119,7 @@ func top_knots() -> float:
 
 ## Her rudder as it lies, in degrees: positive to port.
 func rudder_deg() -> float:
-	return v._rudder * RUDDER_MOST
+	return v.boat_hull.rudder * RUDDER_MOST
 
 
 ## The helm as the man has it (-1 hard a-starboard .. 1 hard a-port): the
@@ -139,7 +139,7 @@ func rate_of_turn() -> float:
 
 
 func rate_most() -> float:
-	return rad_to_deg(sqrt(float(v._hull_k()[5]) / maxf(v._turn_radius(), 1.0)))
+	return rad_to_deg(sqrt(float(v.boat_hull.handling()[5]) / maxf(v.boat_hull.turn_radius(), 1.0)))
 
 
 ## Engine revolutions: an outboard screams, a ship's diesels turn slower and
@@ -153,7 +153,7 @@ func rpm_most() -> float:
 func rpm() -> float:
 	var most := rpm_most()
 	var idle := most * 0.12
-	return idle + (most * 0.96 - idle) * absf(v._throttle)
+	return idle + (most * 0.96 - idle) * absf(v.boat_hull.throttle)
 
 
 ## The angle an open boat runs at, bow up: she climbs her own bow wave as
@@ -322,13 +322,13 @@ func _marks(ci: CanvasItem, size: Vector2) -> void:
 
 
 func _engine_text() -> String:
-	if absf(v._throttle) < 0.02:
+	if absf(v.boat_hull.throttle) < 0.02:
 		return "NEUTRAL"
-	return "%s %3d" % ["AHD" if v._throttle > 0.0 else "AST", roundi(absf(v._throttle) * 100.0)]
+	return "%s %3d" % ["AHD" if v.boat_hull.throttle > 0.0 else "AST", roundi(absf(v.boat_hull.throttle) * 100.0)]
 
 
 func _engine_col() -> Color:
-	return UiKit.WARN if v._throttle < -0.02 else UiKit.DIM
+	return UiKit.WARN if v.boat_hull.throttle < -0.02 else UiKit.DIM
 
 
 ## The top of a speed log's scale: the next ten knots over her best.
@@ -386,10 +386,10 @@ func _draw_seat(ci: CanvasItem, size: Vector2) -> void:
 ## An open boat's helm, engine and trim: three meters, one under another.
 func _draw_helm_column(ci: CanvasItem, r: Rect2) -> void:
 	var at := r.position + Vector2(0.0, 12.0 * k)
-	_side_bar(ci, _meter(ci, at, r.size.x, "helm", _side_text(rudder_deg()), _side_col(rudder_deg())), v._rudder)
+	_side_bar(ci, _meter(ci, at, r.size.x, "helm", _side_text(rudder_deg()), _side_col(rudder_deg())), v.boat_hull.rudder)
 	at.y += 40.0 * k
-	part_centre_bar(ci, _meter(ci, at, r.size.x, "engine", _engine_text(), _engine_col()), v._throttle,
-		UiKit.WARN if v._throttle < 0.0 else UiKit.ACCENT)
+	part_centre_bar(ci, _meter(ci, at, r.size.x, "engine", _engine_text(), _engine_col()), v.boat_hull.throttle,
+		UiKit.WARN if v.boat_hull.throttle < 0.0 else UiKit.ACCENT)
 	# the trim she's running at: level in the middle, bow up to the right
 	at.y += 40.0 * k
 	var trim := trim_deg()
@@ -475,7 +475,7 @@ func _draw_telegraph(ci: CanvasItem, c: Vector2, r: float) -> void:
 		if r >= 34.0 * k:
 			mono_c(ci, _brg(c, r - 18.0 * k, mid) + Vector2(0.0, 4.0 * k), String(ORDERS[i]).left(1) if i != 3 else "0", fs(9), UiKit.TEXT if on else UiKit.DIM)
 	_ordered(ci, c, r, order * TELEGRAPH_SWEEP, UiKit.TEXT)
-	part_needle(ci, c, r - 12.0 * k, v._throttle * TELEGRAPH_SWEEP - 90.0)
+	part_needle(ci, c, r - 12.0 * k, v.boat_hull.throttle * TELEGRAPH_SWEEP - 90.0)
 	var text: String = ORDERS[rung + 3]
 	if rung != 0:
 		text += " AHD" if rung > 0 else " AST"
@@ -488,20 +488,20 @@ func _draw_telegraph(ci: CanvasItem, c: Vector2, r: float) -> void:
 func _draw_levers(ci: CanvasItem, c: Vector2, r: float) -> void:
 	var half := r - 4.0 * k
 	var ordered := c.y - engine_order() * half
-	var lies := c.y - v._throttle * half
+	var lies := c.y - v.boat_hull.throttle * half
 	for side: float in [-1.0, 1.0]:
 		var x := c.x + side * 14.0 * k
 		var slot := Rect2(x - 3.0 * k, c.y - half, 6.0 * k, half * 2.0)
 		ci.draw_rect(slot, UiKit.panel_shade(0.0, 0.55))
 		ci.draw_rect(slot, UiKit.RULE2, false, 1.0)
 		ci.draw_line(Vector2(x + side * 6.0 * k, ordered), Vector2(x + side * 12.0 * k, ordered), UiKit.TEXT, 3.0 * k)
-		ci.draw_line(Vector2(x, c.y), Vector2(x, lies), UiKit.WARN if v._throttle < 0.0 else UiKit.ACCENT, 4.0 * k)
+		ci.draw_line(Vector2(x, c.y), Vector2(x, lies), UiKit.WARN if v.boat_hull.throttle < 0.0 else UiKit.ACCENT, 4.0 * k)
 		ci.draw_rect(Rect2(x - 8.0 * k, lies - 3.0 * k, 16.0 * k, 6.0 * k), UiKit.TEXT)
 	ci.draw_line(Vector2(c.x - 28.0 * k, c.y), Vector2(c.x + 28.0 * k, c.y), UiKit.DIM, 1.0)
 	var lx := c.x + 34.0 * k
-	UiKit.caps_at(ci, Vector2(lx, c.y - half + 8.0 * k), "ahead", fs(9), UiKit.TEXT if v._throttle > 0.02 else UiKit.FAINT)
-	UiKit.caps_at(ci, Vector2(lx, c.y + half), "astern", fs(9), UiKit.WARN if v._throttle < -0.02 else UiKit.FAINT)
-	var pct := "%3d%%" % roundi(absf(v._throttle) * 100.0)
+	UiKit.caps_at(ci, Vector2(lx, c.y - half + 8.0 * k), "ahead", fs(9), UiKit.TEXT if v.boat_hull.throttle > 0.02 else UiKit.FAINT)
+	UiKit.caps_at(ci, Vector2(lx, c.y + half), "astern", fs(9), UiKit.WARN if v.boat_hull.throttle < -0.02 else UiKit.FAINT)
+	var pct := "%3d%%" % roundi(absf(v.boat_hull.throttle) * 100.0)
 	UiKit.mono_at(ci, Vector2(c.x - 32.0 * k - UiKit.mono_w(pct, fs(13)), c.y + 5.0 * k), pct, fs(13), UiKit.TEXT)
 	caps_c(ci, c + Vector2(0.0, r + 16.0 * k), "engines", fs(10), UiKit.FAINT)
 
@@ -745,7 +745,7 @@ func _draw_strip_foot(ci: CanvasItem, size: Vector2, place: String) -> void:
 	part_readout(ci, at, "astern" if reversing() else "speed", "%4.1f" % knots(), "kn", 22.0, UiKit.WARN if reversing() else UiKit.TEXT)
 	at.x += 124.0 * k
 	var w := 124.0 * k
-	_side_bar(ci, _meter(ci, at + Vector2(0.0, 12.0 * k), w, "rudder", _side_text(rudder_deg()), _side_col(rudder_deg())), v._rudder)
+	_side_bar(ci, _meter(ci, at + Vector2(0.0, 12.0 * k), w, "rudder", _side_text(rudder_deg()), _side_col(rudder_deg())), v.boat_hull.rudder)
 	at.x += w + 24.0 * k
-	part_centre_bar(ci, _meter(ci, at + Vector2(0.0, 12.0 * k), w, "engines", _engine_text(), _engine_col()), v._throttle,
-		UiKit.WARN if v._throttle < 0.0 else UiKit.ACCENT)
+	part_centre_bar(ci, _meter(ci, at + Vector2(0.0, 12.0 * k), w, "engines", _engine_text(), _engine_col()), v.boat_hull.throttle,
+		UiKit.WARN if v.boat_hull.throttle < 0.0 else UiKit.ACCENT)

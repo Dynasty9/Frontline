@@ -268,7 +268,7 @@ func _clear_lookahead(pts: PackedVector3Array, i: int, ld: float) -> Vector3:
 ## while it passes.
 func avoid(la: Vector3, fwd: Vector3) -> Vector3:
 	var veh := _v
-	veh._avoid_cap = INF
+	veh.avoid_cap = INF
 	var side := fwd.cross(Vector3.UP)  # (to the right)
 	var me := veh._hull_size()
 	var look := 8.0 + absf(veh.speed) * 1.5
@@ -295,7 +295,7 @@ func avoid(la: Vector3, fwd: Vector3) -> Vector3:
 			# (a boat's room is open water - which is no way at all for anything on wheels)
 			if (not veh.world.nav.boat_ok(past)) if veh.is_boat() else veh.world.nav.vkind_at(past, veh.is_tracked()) == Nav.SOLID:
 				go = -go
-			veh._avoid_cap = 3.0
+			veh.avoid_cap = 3.0
 		best = ahead
 		out = Defs.flat(veh.position) + fwd * maxf(ahead, 4.0) + side * (lat + go * clear)
 	return out
@@ -330,7 +330,7 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 		# the spot's within its turning circle and off to the side: steering
 		# for it on full lock only circles it for ever. A driver stops where
 		# he is, near enough.
-		var off_end := absf(wrapf(Defs.yaw_of(Defs.flat(pts[n - 1] - veh.position)) - veh.rotation.y - (PI if veh._rev else 0.0), -PI, PI))
+		var off_end := absf(wrapf(Defs.yaw_of(Defs.flat(pts[n - 1] - veh.position)) - veh.rotation.y - (PI if veh.rev else 0.0), -PI, PI))
 		if off_end > 1.1:
 			_coast(dt)
 			return n if absf(veh.speed) < 0.4 else i
@@ -359,8 +359,8 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 			_kt_legs = 0
 	else:
 		_plan = TurnPlan.FWD
-	veh._rev = _plan == TurnPlan.REV or (_plan == TurnPlan.KTURN and _kt_back)
-	if not veh._rev:
+	veh.rev = _plan == TurnPlan.REV or (_plan == TurnPlan.KTURN and _kt_back)
+	if not veh.rev:
 		la = avoid(la, Defs.dir_of(veh.rotation.y))
 	var to := la - Defs.flat(veh.position)
 	var err := wrapf(Defs.yaw_of(to) - veh.rotation.y, -PI, PI)
@@ -375,19 +375,19 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 			_kt_legs = 0
 	if _plan == TurnPlan.KTURN:
 		_turn_legs(err, dt)
-	veh._rev = _plan == TurnPlan.REV or (_plan == TurnPlan.KTURN and _kt_back)
+	veh.rev = _plan == TurnPlan.REV or (_plan == TurnPlan.KTURN and _kt_back)
 	var swing := _plan == TurnPlan.KTURN and _kt_back  # (backing with the nose swinging round)
-	var e := wrapf(err - PI, -PI, PI) if veh._rev else err  # measured from the way it's travelling
+	var e := wrapf(err - PI, -PI, PI) if veh.rev else err  # measured from the way it's travelling
 	# the arc that runs through the point it's steering for - but a point
 	# abaft the beam is steered for as hard as one abeam: sin(e) dwindles
 	# back to nothing as it comes round dead astern, and a driver (or a
 	# coxswain) with where he's going right behind him puts the wheel over
 	# and comes round, rather than keep on away from it
 	var kappa := 2.0 * (sin(e) if absf(e) < PI * 0.5 else signf(e)) / maxf(to.length(), 1.0)
-	var v_t: float = vmax * (float(h[3]) if veh._rev else 1.0)
+	var v_t: float = vmax * (float(h[3]) if veh.rev else 1.0)
 	# slow for the bend ahead, and to stop where it's going
 	var far := lookahead(pts, i, 18.0) - Defs.flat(veh.position)
-	var bend := absf(wrapf(Defs.yaw_of(far) - veh.rotation.y - (PI if veh._rev else 0.0), -PI, PI))
+	var bend := absf(wrapf(Defs.yaw_of(far) - veh.rotation.y - (PI if veh.rev else 0.0), -PI, PI))
 	var k_ahead := maxf(absf(kappa), 2.0 * sin(minf(bend, PI * 0.5)) / 18.0)
 	v_t = minf(v_t, sqrt(float(h[2]) / maxf(k_ahead, 0.0005)))
 	v_t = minf(v_t, sqrt(2.0 * float(h[1]) * maxf(0.0, to_end - 1.5)) + 0.3)
@@ -415,9 +415,9 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 		veh.yaw_rate = move_toward(veh.yaw_rate, turn, float(veh.motion_profile().hull_accel) * dt)
 		# A wheeled hull cannot pivot as its speed crosses zero.
 		veh.yaw_rate = clampf(veh.yaw_rate, -kmax * absf(veh.speed), kmax * absf(veh.speed))
-	if not veh._rev:
-		v_t = minf(minf(v_t, minf(veh._avoid_cap, veh.column.cap)), traffic_limit(Defs.dir_of(veh.rotation.y), v_t))
-	var want := -v_t if veh._rev else v_t
+	if not veh.rev:
+		v_t = minf(minf(v_t, minf(veh.avoid_cap, veh.column.cap)), traffic_limit(Defs.dir_of(veh.rotation.y), v_t))
+	var want := -v_t if veh.rev else v_t
 	var rate: float = float(h[0]) if absf(want) > absf(veh.speed) and signf(want) == signf(veh.speed + want * 0.001) else float(h[1])
 	veh.speed = move_toward(veh.speed, want, rate * dt)
 	veh.rotation.y += veh.yaw_rate * dt
@@ -504,7 +504,7 @@ func drive(dt: float) -> void:
 			_unstick_from = veh.position
 			# (backing in, hung up, it pulls forward out of it: backing off
 			# further only presses it harder into what it's backed against)
-			_unstick_way = 1.0 if veh._rev else -1.0
+			_unstick_way = 1.0 if veh.rev else -1.0
 		veh._stuck_t = 0.0
 		veh._stuck_p = veh.position
 		_stuck_yaw = veh.rotation.y
