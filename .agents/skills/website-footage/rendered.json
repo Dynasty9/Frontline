@@ -1,0 +1,24 @@
+{
+  "commit": "314863590",
+  "rendered": "2026-12-15",
+  "outputs": [
+    "vehicles",
+    "hero",
+    "infantry",
+    "squads",
+    "armour",
+    "fires",
+    "sea",
+    "reel",
+    "look"
+  ],
+  "stills": [
+    "m-bridgehead",
+    "m-beachhead",
+    "m-skyhook",
+    "m-ambush",
+    "m-kingpin",
+    "reel",
+    "look"
+  ]
+}
