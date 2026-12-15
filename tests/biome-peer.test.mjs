@@ -9,7 +9,10 @@ test("an ENet client fights in the host's country, with the same bogs", { timeou
   await new Promise((resolve) => socket.bind(0, "127.0.0.1", resolve));
   const port = socket.address().port;
   await new Promise((resolve) => socket.close(resolve));
-  const args = ["--headless", "--path", ROOT, "--script", "tests/fixtures/biome-peer.gd", "--", "--no-stun", `--port=${port}`];
+  // (the render thread safe, as the unit tests run: headless Godot's dummy
+  // meshes aren't thread-safe, and a client streaming the map in raced the
+  // render thread into a crash on CI)
+  const args = ["--headless", "--render-thread", "safe", "--path", ROOT, "--script", "tests/fixtures/biome-peer.gd", "--", "--no-stun", `--port=${port}`];
   const executable = process.env.GODOT || "godot";
   let hostOutput = "", clientOutput = "", client;
   const host = spawn(executable, [...args, "--aivai", "--seed=3", "--biome=marsh", "--listen", "--land-host"]);
