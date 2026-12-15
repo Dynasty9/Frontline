@@ -119,3 +119,31 @@ func test_fog_horizon_reads_new_ground_after_terrain_changes() -> void:
 	assert(fog._visibility_cache[key].size() < flat.size())
 	fog.free()
 	w.free()
+
+
+func test_fog_shading_fades_out_through_the_commanders_eyes() -> void:
+	var w := World.new()
+	assert(not FogView.in_person(w))
+	var p := Pilot.new()
+	w.pilot = p
+	assert(not FogView.in_person(w))
+	var cv := CommanderView.new()
+	p.cview = cv
+	assert(not FogView.in_person(w))
+	var s := Soldier.new()
+	cv.s = s
+	assert(FogView.in_person(w))
+	cv.s = null
+	assert(not FogView.in_person(w))
+	# eased, not snapped: gone after PERSON_FADE, back after as long again
+	var k := 0.0
+	k = FogView.person_after(k, true, FogView.PERSON_FADE * 0.5)
+	assert(is_equal_approx(k, 0.5))
+	k = FogView.person_after(k, true, FogView.PERSON_FADE)
+	assert(k == 1.0)
+	k = FogView.person_after(k, false, FogView.PERSON_FADE)
+	assert(k == 0.0)
+	s.free()
+	cv.free()
+	p.free()
+	w.free()

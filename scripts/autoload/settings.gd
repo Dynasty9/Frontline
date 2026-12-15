@@ -12,10 +12,11 @@ const PATH := "user://settings.cfg"
 ## the shadow fit, which costs next to nothing and sharpens close-up shadows.
 const CINEMATIC_KEYS := ["shadow_fit", "light_shadows", "phys_sky", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur", "time_passes", "vol_clouds"]
 
-# Ultra and Cinematic anti-alias with FSR 2 at full resolution (aa 0, upscaler
-# 2): it resolves over several frames, so wires, fences, poles and roof edges
-# stop crawling as the camera moves, which MSAA + SMAA can't do, and it keeps
-# the procedural surfaces as sharp as MSAA does even in a fast pan.
+# High, Ultra and Cinematic anti-alias with FSR 2 at full resolution (aa 0,
+# upscaler 2): it resolves over several frames, so grass, reeds, wires, fences,
+# poles and roof edges stop crawling as the camera moves, which MSAA + SMAA
+# can't do, and it keeps the procedural surfaces as sharp as MSAA does even in
+# a fast pan.
 # High keeps models at full detail out to Medium distance (lod 1: a mesh LOD
 # threshold of 2 pixels): Far, as Ultra has it, costs about 3 ms a frame at
 # 1080p for detail too far off to tell apart.
@@ -26,8 +27,8 @@ const PRESETS := {
 	"medium": {"shadows": 2, "ssao": true, "ao_q": 1, "ssil": false, "ssgi": 0, "gi": false, "vol_fog": false, "glow": true, "aa": 2, "scale": 1.0,
 		"upscaler": 1, "dyn_res": false, "grass": 1, "wildlife": 1, "effects": 1, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": false, "terrain_reflections": false, "alpine_haze": false, "lod": 1, "aniso": 2, "water": 1, "mountain_clouds": 2, "cloud_shadows": false, "contact_shadows": false,
 		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
-	"high": {"shadows": 2, "ssao": true, "ao_q": 2, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 5, "scale": 1.0,
-		"upscaler": 1, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
+	"high": {"shadows": 2, "ssao": true, "ao_q": 2, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
+		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
 		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
 	"ultra": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
 		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 4, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
@@ -84,10 +85,10 @@ const FPS_CAPS := [0, 60, 120, 144, 240]
 
 var preset := "high"
 var v := {
-	"shadows": 2, "ssao": true, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 5, "scale": 1.0,
+	"shadows": 2, "ssao": true, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
 	"grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false,
 	"vsync": true, "fps_cap": 0, "perf": 1, "ping": false, "shake": true, "ui_scale": 1.0, "mood": "random", "biome": "valley", "ai_difficulty": "regular", "labels": true, "lyr_units": true, "lyr_orders": false, "lyr_intel": true, "lyr_vision": true, "lyr_ranges": false, "orbat": true,
-	"ao_q": 2, "upscaler": 1, "dyn_res": false, "sharpen": 0.2, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
+	"ao_q": 2, "upscaler": 2, "dyn_res": false, "sharpen": 0.2, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
 	"window": 0, "resolution": 2, "brightness": 1.0, "contrast": 1.0, "look": 0, "tonemap": 0, "fov": 48.0,
 	"fov_fps": 62.0, "look_sens": 1.0, "look_invert": false,
 	"bubbles": true, "hud_calm": true, "hud_hide": true, "cover_preview": true, "edge_pan": true, "cam_speed": 1.0, "adviser": true,
@@ -119,6 +120,10 @@ func _ready() -> void:
 		v.water = 1  # (a browser starts on Medium water, until the player picks)
 		v.wildlife = 1  # (and on Some wildlife: the game's scripts run slower there)
 		v.light_probes = 1  # (and the light probes' cheap version: per-vertex lighting, a slower GPU)
+		# (and without antialiasing: OpenGL has no FSR 2, and the MSAA 4x it gets
+		# in its place costs a browser too much to start with)
+		v.aa = 5
+		v.upscaler = 1
 	var fresh := not FileAccess.file_exists(PATH)
 	_load()
 	# A first launch starts on the preset this computer's hardware suggests
@@ -462,7 +467,7 @@ func save() -> void:
 		return
 	var cf := ConfigFile.new()
 	cf.set_value("main", "preset", preset)
-	cf.set_value("main", "cfg_version", 3)
+	cf.set_value("main", "cfg_version", 4)
 	for k: Variant in v:
 		cf.set_value("main", k, v[k])
 	cf.save(PATH)
@@ -496,12 +501,6 @@ func _load(path := PATH) -> void:
 	for k in CINEMATIC_KEYS:
 		if not cf.has_section_key("main", k) and PRESETS.has(preset):
 			v[k] = PRESETS[preset][k]
-	# High drew with MSAA 2x under its SMAA until December 2026: some 2 ms a
-	# frame at 1440p on an RTX 3090 for edges SMAA alone keeps nearly as clean.
-	# A saved High takes the new antialiasing (a High with MSAA 2x can only be
-	# from before: choosing it since makes the setup custom).
-	if preset == "high" and int(v.aa) == 6:
-		v.aa = PRESETS.high.aa
 	# cloud shadows on everything came later too: a preset takes its own, a
 	# custom setup the default
 	if not cf.has_section_key("main", "cloud_shadows") and PRESETS.has(preset):
@@ -533,4 +532,14 @@ func _load(path := PATH) -> void:
 	if int(cf.get_value("main", "cfg_version", 1)) < 3 and (preset == "ultra" or preset == "cinematic"):
 		v.aa = int(PRESETS[preset].aa)
 		v.upscaler = int(PRESETS[preset].upscaler)
+		save()
+	# v4: High drew with MSAA 2x under SMAA, then SMAA alone, until December
+	# 2026: neither resolves grass blades, reeds and wires thinner than a pixel,
+	# so they crawled whenever the camera moved. A High saved before v4 takes
+	# FSR 2 at full resolution like Ultra (a setup on High matches High, so its
+	# antialiasing is the old preset's: choosing other antialiasing makes the
+	# setup custom). A browser keeps its own: it has no FSR 2.
+	if int(cf.get_value("main", "cfg_version", 1)) < 4 and preset == "high" and not OS.has_feature("web"):
+		v.aa = int(PRESETS.high.aa)
+		v.upscaler = int(PRESETS.high.upscaler)
 		save()

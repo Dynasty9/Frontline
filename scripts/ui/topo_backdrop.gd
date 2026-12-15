@@ -406,8 +406,13 @@ func _shown(mk: Mark, p: Vector2, aspect: float) -> float:
 
 ## 0 in the middle of the calm patch behind a title or a briefing, 1 clear of it.
 func _calm(p: Vector2, aspect: float) -> float:
+	return clampf(1.0 - quiet.z * 1.6 * _quiet_falloff(p, aspect), 0.0, 1.0)
+
+
+## 1 in the middle of the calm patch, falling away to 0 clear of it.
+func _quiet_falloff(p: Vector2, aspect: float) -> float:
 	var dq := (p - (Vector2(quiet.x, quiet.y) - Vector2(0.5, 0.5)) * Vector2(aspect, 1.0)) / Vector2(0.6, 0.27)
-	return clampf(1.0 - quiet.z * 1.6 * exp(-dq.dot(dq)), 0.0, 1.0)
+	return exp(-dq.dot(dq))
 
 
 ## How much of the map's light reaches a point on the screen (screen heights
@@ -422,8 +427,7 @@ func _lit(p: Vector2, aspect: float) -> Vector2:
 	var sx := clampf(uv.x * aspect / 0.75, 0.0, 1.0)
 	var dark := lerpf(0.82, 0.5, sx / 0.55) if sx < 0.55 else lerpf(0.5, 0.0, (sx - 0.55) / 0.45)
 	k *= 1.0 - dark * shade
-	var dq := (p - (Vector2(quiet.x, quiet.y) - Vector2(0.5, 0.5)) * Vector2(aspect, 1.0)) / Vector2(0.6, 0.27)
-	k *= 1.0 - quiet.z * awake * exp(-dq.dot(dq))
+	k *= 1.0 - quiet.z * awake * _quiet_falloff(p, aspect)
 	return Vector2(k, awake)
 
 
@@ -527,89 +531,139 @@ static func _grid_ref(g: Vector2) -> String:
 	return "%03d %03d" % [e, n]
 
 
+## The survey's finds as drawn this frame: where a point on the sheet lands on
+## the screen, and the canvas, scale and lettering to draw them with.
+class TactPen:
+	var ci: Control
+	var font: Font
+	var fs := 0
+	var u := 1.0  # pixels per 1080th of the screen's height
+	var hgt := 1.0
+	var mid := Vector2.ZERO
+	var cam := Vector2.ZERO
+	var zoom := 1.0
+	var lean := Vector2.ZERO
+
+	## A point on the sheet, in pixels on the screen.
+	func px(q: Vector2) -> Vector2:
+		return ((q - cam) * zoom + lean) * hgt + mid
+
+
 ## What the survey turns up, drawn faint: a contact (a hostile frame, a ring as
 ## it's found, its grid square bracketed for a moment and its reference), a unit
 ## moving off along a track, and an axis of advance pencilled in to an
 ## objective. They fade in as the band finds them and out after a few seconds,
 ## and drift left with the sheet as the view pans.
 func _draw_tactics(ci: Control, vs: Vector2, aspect: float, lean: Vector2, font: Font, fs: int) -> void:
-	var hgt := maxf(vs.y, 1.0)
-	var u := hgt / 1080.0
-	var mid := vs * 0.5
-	var acc := UiKit.ACCENT
-	var cam := camera()
+	var pen := TactPen.new()
+	pen.ci = ci
+	pen.font = font
+	pen.fs = fs
+	pen.hgt = maxf(vs.y, 1.0)
+	pen.u = pen.hgt / 1080.0
+	pen.mid = vs * 0.5
+	pen.cam = camera()
+	pen.zoom = zoom
+	pen.lean = lean
 	for ev: Variant in _tactics(aspect):
 		var g: Vector2 = ev[1]
 		var age: float = ev[2]
-		var p := (g - cam) * zoom + lean
+		var p := (g - pen.cam) * zoom + lean
 		var lit := _lit(p, aspect)
 		var a := TACT_INK * lit.x * lit.y * _calm(p, aspect) * smoothstep(0.0, 0.35, age) * (1.0 - smoothstep(TACT_LIFE - 1.6, TACT_LIFE, age))
 		if a <= 0.01:
 			continue
-		var at := p * hgt + mid
+		var at := p * pen.hgt + pen.mid
 		var ink := _ink_colour(p, aspect, lean, 0.0, 2.2)
 		ink.a = a / TACT_INK
 		match int(ev[0]):
 			Tact.CONTACT:
-				var red := Defs.TEAM_COLORS[1] as Color
-				var s := 7.0 * u
-				var dia := PackedVector2Array([at + Vector2(0, -s), at + Vector2(s, 0), at + Vector2(0, s), at + Vector2(-s, 0), at + Vector2(0, -s)])
-				ci.draw_colored_polygon(dia, Color(red.r, red.g, red.b, a * 0.18))
-				ci.draw_polyline(dia, Color(red.r, red.g, red.b, a), 1.5 * u, true)
-				var e := age / 1.4
-				if e < 1.0:
-					ci.draw_arc(at, (9.0 + 30.0 * UiFx.out_cubic(e)) * u, 0.0, TAU, 48, Color(red.r, red.g, red.b, a * (1.0 - e)), 1.2 * u, true)
-				# its grid square, bracketed while it's fresh
-				var b := a * (1.0 - smoothstep(1.0, 2.6, age))
-				if b > 0.01:
-					var sq0 := ((Vector2(floorf(g.x * GRID), floorf(g.y * GRID)) / GRID - cam) * zoom + lean) * hgt + mid
-					var side := hgt / GRID * zoom
-					var arm := 9.0 * u
-					var lines := PackedVector2Array()
-					for cx: float in [0.0, 1.0]:
-						for cy: float in [0.0, 1.0]:
-							var o: Vector2 = sq0 + Vector2(cx, cy) * side
-							var dx: float = 1.0 - 2.0 * cx
-							var dy: float = 1.0 - 2.0 * cy
-							lines.append_array([o, o + Vector2(arm * dx, 0.0), o, o + Vector2(0.0, arm * dy)])
-					ci.draw_multiline(lines, Color(acc.r, acc.g, acc.b, b), 1.5 * u)
-				ci.draw_string(font, at + Vector2(12.0 * u, -1.0 * u), "CONTACT", HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1, Color(red.r, red.g, red.b, a))
-				ci.draw_string(font, at + Vector2(12.0 * u, fs + 1.0 * u), _grid_ref(g), HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1, ink)
+				_draw_contact(pen, g, at, age, a, ink)
 			Tact.UNIT:
-				var blue := Defs.TEAM_COLORS[0] as Color
-				var dir := Vector2(cos(float(ev[3])), sin(float(ev[3])))
-				var now := ((g + dir * 0.045 * UiFx.in_out((age - 0.6) / (TACT_LIFE - 2.0)) - cam) * zoom + lean) * hgt + mid
-				if at.distance_to(now) > 2.0 * u:
-					ci.draw_dashed_line(at, now, Color(blue.r, blue.g, blue.b, a * 0.7), 1.2 * u, 4.0 * u)
-				var r := Rect2(now - Vector2(8.0, 5.5) * u, Vector2(16.0, 11.0) * u)
-				ci.draw_rect(r, Color(blue.r, blue.g, blue.b, a * 0.18))
-				ci.draw_rect(r, Color(blue.r, blue.g, blue.b, a), false, 1.5 * u)
-				ci.draw_multiline(PackedVector2Array([r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]), Color(blue.r, blue.g, blue.b, a), 1.2 * u)
-				ci.draw_string(font, now + Vector2(12.0 * u, 4.0 * u), String(ev[5]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1, ink)
+				_draw_unit(pen, ev, at, age, a, ink)
 			Tact.AXIS:
-				# pencilled in as it's planned: the line grows to its objective
-				var dir := Vector2(cos(float(ev[3])), sin(float(ev[3])))
-				var length: float = ev[4]
-				var bend := Vector2(-dir.y, dir.x) * length * 0.18
-				var drawn := UiFx.out_cubic((age - 0.2) / 2.4)
-				var pen := Color(acc.r, acc.g, acc.b, a)
-				var pts := PackedVector2Array()
-				for i in 19:
-					var t := drawn * float(i) / 18.0
-					var q := g + dir * length * t + bend * 4.0 * t * (1.0 - t)
-					pts.append(((q - cam) * zoom + lean) * hgt + mid)
-				if drawn > 0.02:
-					ci.draw_polyline(pts, pen, 2.0 * u, true)
-				if drawn > 0.97:
-					var tip := pts[pts.size() - 1]
-					var back := (pts[pts.size() - 3] - tip).normalized() * 10.0 * u
-					ci.draw_polyline(PackedVector2Array([tip + back.rotated(0.45), tip, tip + back.rotated(-0.45)]), pen, 2.0 * u, true)
-					# the objective it's aimed at, ringed and named
-					var obj := ((g + dir * length * 1.12 - cam) * zoom + lean) * hgt + mid
-					for i in 8:
-						var a0 := float(i) / 8.0 * TAU
-						ci.draw_arc(obj, 13.0 * u, a0, a0 + TAU / 16.0, 6, pen, 1.5 * u, true)
-					ci.draw_string(font, obj + Vector2(17.0 * u, 4.0 * u), String(ev[5]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1, pen)
+				_draw_axis(pen, ev, age, a)
+
+
+## A contact: a hostile frame, a ring going out as it's found, its grid square
+## bracketed while it's fresh, and its grid reference.
+static func _draw_contact(pen: TactPen, g: Vector2, at: Vector2, age: float, a: float, ink: Color) -> void:
+	var ci := pen.ci
+	var u := pen.u
+	var red := Defs.TEAM_COLORS[1] as Color
+	var s := 7.0 * u
+	var dia := PackedVector2Array([at + Vector2(0, -s), at + Vector2(s, 0), at + Vector2(0, s), at + Vector2(-s, 0), at + Vector2(0, -s)])
+	ci.draw_colored_polygon(dia, Color(red, a * 0.18))
+	ci.draw_polyline(dia, Color(red, a), 1.5 * u, true)
+	var e := age / 1.4
+	if e < 1.0:
+		ci.draw_arc(at, (9.0 + 30.0 * UiFx.out_cubic(e)) * u, 0.0, TAU, 48, Color(red, a * (1.0 - e)), 1.2 * u, true)
+	var b := a * (1.0 - smoothstep(1.0, 2.6, age))
+	if b > 0.01:
+		_bracket_square(pen, g, b)
+	ci.draw_string(pen.font, at + Vector2(12.0 * u, -1.0 * u), "CONTACT", HORIZONTAL_ALIGNMENT_LEFT, -1, pen.fs - 1, Color(red, a))
+	ci.draw_string(pen.font, at + Vector2(12.0 * u, pen.fs + 1.0 * u), _grid_ref(g), HORIZONTAL_ALIGNMENT_LEFT, -1, pen.fs - 1, ink)
+
+
+## The corners of the grid square a point on the sheet is in, bracketed.
+static func _bracket_square(pen: TactPen, g: Vector2, alpha: float) -> void:
+	var sq0 := pen.px(Vector2(floorf(g.x * GRID), floorf(g.y * GRID)) / GRID)
+	var side := pen.hgt / GRID * pen.zoom
+	var arm := 9.0 * pen.u
+	var lines := PackedVector2Array()
+	for cx: float in [0.0, 1.0]:
+		for cy: float in [0.0, 1.0]:
+			var o: Vector2 = sq0 + Vector2(cx, cy) * side
+			var dx: float = 1.0 - 2.0 * cx
+			var dy: float = 1.0 - 2.0 * cy
+			lines.append_array([o, o + Vector2(arm * dx, 0.0), o, o + Vector2(0.0, arm * dy)])
+	pen.ci.draw_multiline(lines, Color(UiKit.ACCENT, alpha), 1.5 * pen.u)
+
+
+## A unit moving off along a track from where it was found, with its callsign.
+static func _draw_unit(pen: TactPen, ev: Array, at: Vector2, age: float, a: float, ink: Color) -> void:
+	var ci := pen.ci
+	var u := pen.u
+	var blue := Defs.TEAM_COLORS[0] as Color
+	var dir := Vector2(cos(float(ev[3])), sin(float(ev[3])))
+	var g: Vector2 = ev[1]
+	var now := pen.px(g + dir * 0.045 * UiFx.in_out((age - 0.6) / (TACT_LIFE - 2.0)))
+	if at.distance_to(now) > 2.0 * u:
+		ci.draw_dashed_line(at, now, Color(blue, a * 0.7), 1.2 * u, 4.0 * u)
+	var r := Rect2(now - Vector2(8.0, 5.5) * u, Vector2(16.0, 11.0) * u)
+	ci.draw_rect(r, Color(blue, a * 0.18))
+	ci.draw_rect(r, Color(blue, a), false, 1.5 * u)
+	ci.draw_multiline(PackedVector2Array([r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]), Color(blue, a), 1.2 * u)
+	ci.draw_string(pen.font, now + Vector2(12.0 * u, 4.0 * u), String(ev[5]), HORIZONTAL_ALIGNMENT_LEFT, -1, pen.fs - 1, ink)
+
+
+## An axis of advance, pencilled in as it's planned: the line grows to its
+## objective, which is then ringed and named.
+static func _draw_axis(pen: TactPen, ev: Array, age: float, a: float) -> void:
+	var ci := pen.ci
+	var u := pen.u
+	var g: Vector2 = ev[1]
+	var dir := Vector2(cos(float(ev[3])), sin(float(ev[3])))
+	var length: float = ev[4]
+	var bend := Vector2(-dir.y, dir.x) * length * 0.18
+	var drawn := UiFx.out_cubic((age - 0.2) / 2.4)
+	var col := Color(UiKit.ACCENT, a)
+	var pts := PackedVector2Array()
+	for i in 19:
+		var t := drawn * float(i) / 18.0
+		pts.append(pen.px(g + dir * length * t + bend * 4.0 * t * (1.0 - t)))
+	if drawn > 0.02:
+		ci.draw_polyline(pts, col, 2.0 * u, true)
+	if drawn <= 0.97:
+		return
+	var tip := pts[pts.size() - 1]
+	var back := (pts[pts.size() - 3] - tip).normalized() * 10.0 * u
+	ci.draw_polyline(PackedVector2Array([tip + back.rotated(0.45), tip, tip + back.rotated(-0.45)]), col, 2.0 * u, true)
+	var obj := pen.px(g + dir * length * 1.12)
+	for i in 8:
+		var a0 := float(i) / 8.0 * TAU
+		ci.draw_arc(obj, 13.0 * u, a0, a0 + TAU / 16.0, 6, col, 1.5 * u, true)
+	ci.draw_string(pen.font, obj + Vector2(17.0 * u, 4.0 * u), String(ev[5]), HORIZONTAL_ALIGNMENT_LEFT, -1, pen.fs - 1, col)
 
 
 ## The lettering: the grid's numbers in the margins, the heights along the
