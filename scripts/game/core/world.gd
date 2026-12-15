@@ -1214,15 +1214,7 @@ func _simulate(dt: float) -> void:
 		_grave_t = 5.0
 		_sweep_graveyard()
 	if not srv:
-		if not settings.get("replay", false):
-			time = minf(time + dt, _snapshot_time + 0.1)
-		_net_in_t += dt
-		if _net_in_t >= 1.0:
-			net_in_bps = _net_in / _net_in_t
-			_net_in = 0.0
-			_net_in_t = 0.0
-		if pilot:
-			pilot.local_tick(dt)
+		_client_tick(dt)
 		return
 	# A private battle begins once its renderer has built the initial world.
 	# Network flushing continues, so loading never advances combat unseen.
@@ -1295,6 +1287,32 @@ func _simulate(dt: float) -> void:
 		_snap_t = 1.0 / 15.0
 		replication.send_snapshots()
 	tp = _p("snapshots", tp)
+	_send_team_info(dt)
+	_reveal_t -= dt
+	if _reveal_t <= 0.0:
+		_reveal_t = 0.4
+		replication.reveal_pass()
+	tp = _p("team + reveal", tp)
+	_note_tick_cost(t0, dt)
+
+
+## (_simulate, a client) Its clock follows the host's snapshots; what
+## came in is counted; its own hands on a vehicle are ticked.
+func _client_tick(dt: float) -> void:
+	if not settings.get("replay", false):
+		time = minf(time + dt, _snapshot_time + 0.1)
+	_net_in_t += dt
+	if _net_in_t >= 1.0:
+		net_in_bps = _net_in / _net_in_t
+		_net_in = 0.0
+		_net_in_t = 0.0
+	if pilot:
+		pilot.local_tick(dt)
+
+
+## (_simulate, host) Each side's summary to the players, twice a second
+## (an observer gets both, a player his own side's).
+func _send_team_info(dt: float) -> void:
 	_team_t -= dt
 	if _team_t <= 0.0:
 		_team_t = 0.5
@@ -1307,11 +1325,11 @@ func _simulate(dt: float) -> void:
 				var mine := [{}, {}]
 				mine[view] = team_info[view]
 				rpc_id(p, "_rpc_team", mine)
-	_reveal_t -= dt
-	if _reveal_t <= 0.0:
-		_reveal_t = 0.4
-		replication.reveal_pass()
-	tp = _p("team + reveal", tp)
+
+
+## (_simulate, host) What the tick cost, smoothed and measured, and the
+## bytes it sent.
+func _note_tick_cost(t0: int, dt: float) -> void:
 	tick_ms = lerpf(tick_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 	prof["TOTAL"] = tick_ms
 	sim_usec += Time.get_ticks_usec() - t0
