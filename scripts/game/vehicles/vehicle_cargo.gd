@@ -618,6 +618,7 @@ static func roof_rack(k: VehicleModels, parent: Node3D, base: Vector3, size: Vec
 ## a loose wooden crate stands a little out of line within its gaps.
 static func crate_stack(k: VehicleModels, parent: Node3D, base: Vector3, size: Vector3, grid := Vector3i.ONE, mat := "paint", col: Variant = null, pallet_height := 0.0, straps: Array = [], shade := 0.12, strap := Color(0.28, 0.26, 0.2), yaw := 0.0) -> void:
 	var rng := kit(k, parent, base, 6)
+	var wood := VehicleMaterials.profile(mat, k.surface_family) == "wood"
 	# Now and then a crew has thrown a PVC tarp over one strapped pallet of
 	# painted boxes against the rain and lashed it down, so a bed of pallets
 	# seen from above isn't rows of one lid (on the bed itself: the tarp is
@@ -625,7 +626,7 @@ static func crate_stack(k: VehicleModels, parent: Node3D, base: Vector3, size: V
 	# (It takes the boxes' shape, see VehicleCloth.load_cover's `boxes`, in
 	# one of the issue tarpaulin drabs, TARP_DRAB: the kit's faded greens go
 	# teal-grey under a PVC sheen.)
-	if rng != null and not k.wreck and not straps.is_empty() and is_same(parent, k.root) and VehicleMaterials.profile(mat, k.surface_family) != "wood" and rng.randf() < 0.2:
+	if rng != null and not k.wreck and not straps.is_empty() and is_same(parent, k.root) and not wood and rng.randf() < 0.2:
 		VehicleCloth.load_cover(k, base, size, kit_colour(rng, TARP_DRAB[0], TARP_DRAB, 0.0), false, "coated", grid, straps)
 		return
 	var m := k._pivot(parent, base)
@@ -641,7 +642,7 @@ static func crate_stack(k: VehicleModels, parent: Node3D, base: Vector3, size: V
 	# second draws of the generators of one bed's pallets, seeded from places
 	# a step apart, run alike, so a truck went nearly all long crates or
 	# none.)
-	if rng != null and not k.wreck and not straps.is_empty() and nx > 1 and nz > 1 and VehicleMaterials.profile(mat, k.surface_family) != "wood" and float(hash(rng.randi()) & 1023) / 1024.0 < 0.17:
+	if rng != null and not k.wreck and not straps.is_empty() and nx > 1 and nz > 1 and not wood and float(hash(rng.randi()) & 1023) / 1024.0 < 0.17:
 		nx = 1
 		ny = maxi(2, ny)
 	var lift := maxf(0.0, pallet_height)
@@ -654,7 +655,6 @@ static func crate_stack(k: VehicleModels, parent: Node3D, base: Vector3, size: V
 	var bw := px - gx
 	var bd := pz - gz
 	var ph := (size.y - lift) / ny
-	var wood := VehicleMaterials.profile(mat, k.surface_family) == "wood"
 	# Handles sit on the boxes' short ends, reaching half way across the gap.
 	var ends_z := bd <= bw
 	var reach := minf(0.011, (gz if ends_z else gx) * 0.45)
@@ -724,64 +724,13 @@ static func crate_stack(k: VehicleModels, parent: Node3D, base: Vector3, size: V
 				# the lid without lifting the stack's top)
 				var sink := 0.002 if stencil or planks else 0.0
 				if planks:
-					# (sawn boards: their edges eased 7 mm, not moulded round)
-					k._add(m, BevelMesh.make(Vector3(bw, ph - sink, bd), 0.007), mat, tint, at - Vector3(0, sink * 0.5, 0))
-					# the joints between the lid's three planks, along its length
-					var long := bd >= bw
-					for f: float in [-1.0, 1.0]:
-						var o := Vector3(f * bw / 6.0, ph * 0.5 - sink + 0.0005, 0) if long else Vector3(0, ph * 0.5 - sink + 0.0005, f * bd / 6.0)
-						var seam := Vector3(0.004, 0.002, bd - 0.03) if long else Vector3(bw - 0.03, 0.002, 0.004)
-						k._box(m, seam, at + o, "plain_dark", Color(0.1, 0.08, 0.06), Vector3.ZERO, false)
+					_plank_crate(k, m, at, bw, ph, bd, sink, mat, tint)
 				else:
 					k._box(m, Vector3(bw, ph - sink, bd), at - Vector3(0, sink * 0.5, 0), mat, tint)
 				if stencil:
-					# The lot's stencil on the lid, toward one end (black on a
-					# wooden crate, pale on a painted box, a lot band in the
-					# filling's yellow), so from above a box reads as a box of
-					# stores: [across, along, width, length] as shares of the lid,
-					# and a fifth for a lot band's yellow.
-					# A crew's lots are stencilled as the depots do it: a lot
-					# band across one end with the lot's number beside it, the
-					# band alone, or two lines of text run in from one edge (the
-					# store's name in two words over its lot number), ragged
-					# where each line ends; never equal bars side by side, which
-					# read from the battle camera as a "II" painted on the lid.
-					var long_z := bd >= bw
-					var length := bd if long_z else bw
-					var across := bw if long_z else bd
-					var marks: Array = [[-0.12, 0.12, 0.07, 0.42], [0.08, 0.12, 0.07, 0.42]]
-					match style:
-						1:
-							marks = [[0.0, 0.36, 0.86, 0.05, 1], [-0.2, 0.14, 0.04, 0.3]]
-						2:
-							marks = [[0.0, 0.32, 0.86, 0.06]]
-						3:
-							marks = [[-0.04, 0.12, 0.035, 0.2], [-0.04, 0.345, 0.035, 0.13], [0.04, 0.16, 0.035, 0.28]]
-					var flip := -1.0 if style > 0 and rng != null and rng.randf() < 0.5 else 1.0
-					var ink: Variant = (null as Variant) if wood else (Color(0.6, 0.5, 0.2) if style == 2 else Color(0.72, 0.69, 0.58))
-					# (a crew's lot text a duller white than the builders' bars:
-					# small stencilled lettering, worn, not a painted sign)
-					if not wood and (style == 1 or style == 3):
-						ink = Color(0.6, 0.58, 0.5)
-					for q: Array in marks:
-						var o := Vector3(across * float(q[0]), ph * 0.5 - 0.001, length * float(q[1]) * flip)
-						var mark := Vector3(across * float(q[2]), 0.002, length * float(q[3]))
-						if not long_z:
-							o = Vector3(o.z, o.y, o.x)
-							mark = Vector3(mark.z, mark.y, mark.x)
-						var mark_ink: Variant = Color(0.6, 0.5, 0.2) if q.size() > 4 and not wood else ink
-						k._box(m, mark, at + o, "plain_dark" if wood else mat, mark_ink, Vector3.ZERO, false)
+					_lot_stencil(k, m, at, bw, ph, bd, style, wood, mat, rng)
 				if wood:
-					for e: float in [-1.0, 1.0]:
-						k._box(m, Vector3(bw + 0.016, band, bd + 0.016), at + Vector3(0, e * (ph * 0.5 - band * 0.5 - minf(0.04, ph * 0.1)), 0), "wood_dark")
-					if planks and ph > band * 2.0 + 0.1 and (ends_z or straps.is_empty()):
-						# A cleat across each short end between the battens, the
-						# crate's handle: a board nailed on, held under its lip
-						# (clear of the straps, which run down the long sides).
-						for e: float in [-1.0, 1.0]:
-							var o := Vector3(0, ph * 0.06, e * (bd * 0.5 + 0.006)) if ends_z else Vector3(e * (bw * 0.5 + 0.006), ph * 0.06, 0)
-							var cleat := Vector3(minf(0.16, bw * 0.55), 0.035, 0.012) if ends_z else Vector3(0.012, 0.035, minf(0.16, bd * 0.55))
-							k._box(m, cleat, at + o, "wood_dark")
+					_crate_battens(k, m, at, bw, ph, bd, band, planks and (ends_z or straps.is_empty()), ends_z)
 				else:
 					k._box(m, Vector3(bw + 0.004, 0.008, bd + 0.004), at + Vector3(0, ph * 0.5 - minf(0.05, ph * 0.22), 0), "plain_dark", null, Vector3.ZERO, false)
 					for e: float in [-1.0, 1.0]:
@@ -799,6 +748,75 @@ static func crate_stack(k: VehicleModels, parent: Node3D, base: Vector3, size: V
 		# proud of its boards, rather than running through them)
 		restraints(k, m, Vector3(0, lift, 0), Vector3(size.x - gx + (0.016 if wood else 0.0), ph * layers, size.z), straps, 0.045, strap, clampf(minf(bw, minf(ph, bd)) * 0.16, 0.0025, 0.035))
 	k._fold(m)
+
+
+## A wooden crate of sawn boards (`bw` wide, `ph` high, `bd` deep), its
+## top `sink` down so the lid's paint stands clear, and the joints between
+## the lid's three planks along its length.
+static func _plank_crate(k: VehicleModels, m: Node3D, at: Vector3, bw: float, ph: float, bd: float, sink: float, mat: String, tint: Variant) -> void:
+	# (sawn boards: their edges eased 7 mm, not moulded round)
+	k._add(m, BevelMesh.make(Vector3(bw, ph - sink, bd), 0.007), mat, tint, at - Vector3(0, sink * 0.5, 0))
+	var long := bd >= bw
+	for f: float in [-1.0, 1.0]:
+		var o := Vector3(f * bw / 6.0, ph * 0.5 - sink + 0.0005, 0) if long else Vector3(0, ph * 0.5 - sink + 0.0005, f * bd / 6.0)
+		var seam := Vector3(0.004, 0.002, bd - 0.03) if long else Vector3(bw - 0.03, 0.002, 0.004)
+		k._box(m, seam, at + o, "plain_dark", Color(0.1, 0.08, 0.06), Vector3.ZERO, false)
+
+
+## The lot's stencil on a top box's lid (`bw` wide, `ph` high, `bd` deep),
+## toward one end, in the stack's `style` (see crate_stack).
+static func _lot_stencil(k: VehicleModels, m: Node3D, at: Vector3, bw: float, ph: float, bd: float, style: int, wood: bool, mat: String, rng: RandomNumberGenerator) -> void:
+	# The lot's stencil on the lid, toward one end (black on a
+	# wooden crate, pale on a painted box, a lot band in the
+	# filling's yellow), so from above a box reads as a box of
+	# stores: [across, along, width, length] as shares of the lid,
+	# and a fifth for a lot band's yellow.
+	# A crew's lots are stencilled as the depots do it: a lot
+	# band across one end with the lot's number beside it, the
+	# band alone, or two lines of text run in from one edge (the
+	# store's name in two words over its lot number), ragged
+	# where each line ends; never equal bars side by side, which
+	# read from the battle camera as a "II" painted on the lid.
+	var long_z := bd >= bw
+	var length := bd if long_z else bw
+	var across := bw if long_z else bd
+	var marks: Array = [[-0.12, 0.12, 0.07, 0.42], [0.08, 0.12, 0.07, 0.42]]
+	match style:
+		1:
+			marks = [[0.0, 0.36, 0.86, 0.05, 1], [-0.2, 0.14, 0.04, 0.3]]
+		2:
+			marks = [[0.0, 0.32, 0.86, 0.06]]
+		3:
+			marks = [[-0.04, 0.12, 0.035, 0.2], [-0.04, 0.345, 0.035, 0.13], [0.04, 0.16, 0.035, 0.28]]
+	var flip := -1.0 if style > 0 and rng != null and rng.randf() < 0.5 else 1.0
+	var ink: Variant = (null as Variant) if wood else (Color(0.6, 0.5, 0.2) if style == 2 else Color(0.72, 0.69, 0.58))
+	# (a crew's lot text a duller white than the builders' bars:
+	# small stencilled lettering, worn, not a painted sign)
+	if not wood and (style == 1 or style == 3):
+		ink = Color(0.6, 0.58, 0.5)
+	for q: Array in marks:
+		var o := Vector3(across * float(q[0]), ph * 0.5 - 0.001, length * float(q[1]) * flip)
+		var mark := Vector3(across * float(q[2]), 0.002, length * float(q[3]))
+		if not long_z:
+			o = Vector3(o.z, o.y, o.x)
+			mark = Vector3(mark.z, mark.y, mark.x)
+		var mark_ink: Variant = Color(0.6, 0.5, 0.2) if q.size() > 4 and not wood else ink
+		k._box(m, mark, at + o, "plain_dark" if wood else mat, mark_ink, Vector3.ZERO, false)
+
+
+## A wooden crate's two battens round it (`band` high) and, where `cleats`,
+## a cleat across each short end between them.
+static func _crate_battens(k: VehicleModels, m: Node3D, at: Vector3, bw: float, ph: float, bd: float, band: float, cleats: bool, ends_z: bool) -> void:
+	for e: float in [-1.0, 1.0]:
+		k._box(m, Vector3(bw + 0.016, band, bd + 0.016), at + Vector3(0, e * (ph * 0.5 - band * 0.5 - minf(0.04, ph * 0.1)), 0), "wood_dark")
+	if cleats and ph > band * 2.0 + 0.1:
+		# A cleat across each short end between the battens, the
+		# crate's handle: a board nailed on, held under its lip
+		# (clear of the straps, which run down the long sides).
+		for e: float in [-1.0, 1.0]:
+			var o := Vector3(0, ph * 0.06, e * (bd * 0.5 + 0.006)) if ends_z else Vector3(e * (bw * 0.5 + 0.006), ph * 0.06, 0)
+			var cleat := Vector3(minf(0.16, bw * 0.55), 0.035, 0.012) if ends_z else Vector3(0.012, 0.035, minf(0.16, bd * 0.55))
+			k._box(m, cleat, at + o, "wood_dark")
 
 
 ## A box's carrying handle on the stack's strapped side (its middle at `z`,

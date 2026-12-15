@@ -6,7 +6,10 @@ mod formation_ground;
 mod landform_erosion;
 mod landform_reserve;
 mod landform_rows;
+mod nav_cells;
 mod route_graph;
+mod smoke_set;
+mod soldier_body;
 mod unit_grid;
 
 struct FrontlineSimulation;

@@ -2444,8 +2444,10 @@ func _apply_ssgi() -> void:
 
 ## Contact shadows: a compositor pass, so Forward+ only, and the light model
 ## that applies them is Cloud shadows on everything's (CloudShadow).
+## FL_NO_CONTACT_FX leaves them off whatever the setting, to set Godot's own
+## (rendering/lights_and_shadows/contact_shadow/enabled) against them.
 func _apply_contact() -> void:
-	var want := bool(Settings.get_v("contact_shadows")) and CloudShadow.wanted()
+	var want := bool(Settings.get_v("contact_shadows")) and CloudShadow.wanted() and not OS.has_environment("FL_NO_CONTACT_FX")
 	if want and contact == null and world.has_view and ContactShadowFx.supported():
 		contact = ContactShadowFx.new()
 		_add_effect(contact)
@@ -3205,7 +3207,7 @@ const ROAD_QUAD: Array[int] = [0, 2, 1, 0, 3, 2]
 ## A kind of road's ribbons as the arrays of its mesh (road_mesh makes the
 ## mesh of them). It reads nothing but what it's given, so a joining player's
 ## roads are worked out on a worker while the ground is still being shaped
-## (World._roads_job): the town's streets were half a second of the loading
+## (ClientLoad._roads_job): the town's streets were half a second of the loading
 ## screen in one frame.
 static func road_arrays(polys: Array, team: int, wides: Array, bridges: Array) -> Array:
 	var st := SurfaceTool.new()

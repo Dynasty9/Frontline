@@ -100,9 +100,9 @@ func _ready() -> void:
 				check(view_difference > 1.0, "Shipping atlases contain distinct elevation views, not duplicated previews")
 	field.floor_height = 40.0
 	var p := Vector3(0, 40.1, 0)
-	v.crater(p, 1.4)
-	check(is_equal_approx((v._craters[-1] as Decal).global_position.y, 40.0), "Fallback crater decals follow elevated ground")
-	check((v._craters[-1] as Decal).cull_mask == Res.GROUND_DECAL_LAYER, "Crater marks project only onto terrain receivers")
+	v.craters.add(p, 1.4)
+	check(is_equal_approx((v.craters._craters[-1] as Decal).global_position.y, 40.0), "Fallback crater decals follow elevated ground")
+	check((v.craters._craters[-1] as Decal).cull_mask == Res.GROUND_DECAL_LAYER, "Crater marks project only onto terrain receivers")
 	v.scorch(p, 3.0)
 	check((v._decals[-1][0] as Decal).cull_mask == Res.GROUND_DECAL_LAYER, "Scorch marks cannot project onto default-layer walls or effects")
 	v.explode(p, 1.0, "frag")
@@ -114,7 +114,7 @@ func _ready() -> void:
 	check(not fl.has("flaming"), "Grenades must not use burning fragment layers")
 	v.explode(p, 1.4, "fuel")
 	if not OS.has_environment("FL_NO_PLUMES"):
-		check(is_equal_approx((v._plumes.M[-1][0] as Node3D).global_position.y, 40.4), "Fuel smoke originates at the elevated wreck")
+		check(is_equal_approx((v.strike_plumes._plumes.M[-1][0] as Node3D).global_position.y, 40.4), "Fuel smoke originates at the elevated wreck")
 	var shell: Node3D = v._rigs.m[0]
 	var layers: Dictionary = shell.get_meta("layers")
 	check(layers.flaming.visible and layers.afterburn.visible, "Fuel burns after the blast")

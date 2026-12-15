@@ -97,8 +97,30 @@ func test_a_man_who_sees_an_enemy_is_on_every_tick() -> void:
 	var man := _man(world, 1)
 	var enemy: Soldier = man.target
 	man.target = null
-	man.vis_targets.append(enemy)
+	man.vis_targets = [enemy]
 	eq(man._fight_every(), 1, "an enemy in view")
+	man.free()
+	enemy.free()
+	world.free()
+
+
+## His squad lays covering fire: on a spot in his weapon's reach he may join
+## in on any tick, so he stays on every tick; on one out of reach he never
+## fires at it, so it doesn't keep him there.
+func test_covering_fire_out_of_reach_does_not_keep_him_on_every_tick() -> void:
+	var world := World.new()
+	world.time = 50.0
+	var man := _man(world, 1)
+	var enemy: Soldier = man.target
+	man.target = null
+	man.wdef = {"range": 300.0}
+	var squad := Squad.new()
+	man.squad = squad
+	squad.cover_fire_until = world.time + 5.0
+	squad.cover_fire_pos = Vector3(200.0, 0.0, 0.0)
+	eq(man._fight_every(), 1, "covering fire on a spot he reaches")
+	squad.cover_fire_pos = Vector3(400.0, 0.0, 0.0)
+	eq(man._fight_every(), Soldier.ALERT_EVERY, "covering fire on a spot out of his reach")
 	man.free()
 	enemy.free()
 	world.free()

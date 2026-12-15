@@ -117,10 +117,29 @@ static func stored_arrays(pm: PrimitiveMesh) -> Array:
 	# (get_mesh_arrays is the renderer's copy, read back: it waits for the
 	# render thread, up to a frame on the MacBook. A slice lets the main
 	# thread go on meanwhile, as packing does: see apart)
+	var made: Array = []
+	if pm is CylinderMesh:
+		made = cylinder_made(pm as CylinderMesh)
+	elif pm is SphereMesh:
+		made = sphere_made(pm as SphereMesh)
+	elif pm is TorusMesh:
+		made = torus_made(pm as TorusMesh)
+	if not made.is_empty():
+		return made
+	var t0 := Time.get_ticks_usec()
 	var arrays: Array = Mats.apart(pm.get_mesh_arrays)
+	primitive_reads += 1
+	if _readback_debug or SlicedBuild._debug_gaps:
+		print("PRIMITIVE READ %.1f ms %s %s" % [(Time.get_ticks_usec() - t0) / 1000.0, pm.get_class(), _shape_of(pm)])
 	if arrays.size() != Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null:
 		readbacks += 1
 		return pm.surface_get_arrays(0)
+	return as_stored(arrays)
+
+
+## A primitive's arrays with their normals and tangents packed and unpacked
+## as the renderer stores them (what reading them back gives).
+static func as_stored(arrays: Array) -> Array:
 	if arrays[Mesh.ARRAY_NORMAL] != null:
 		var ns: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		for i in ns.size():
@@ -139,6 +158,273 @@ static func stored_arrays(pm: PrimitiveMesh) -> Array:
 			ts[i + 3] = t.w
 		arrays[Mesh.ARRAY_TANGENT] = ts
 	return arrays
+
+
+## A cylinder's (or cone's) arrays worked out here as the engine's
+## CylinderMesh makes them, so they needn't be asked of the renderer: that
+## waits for the graphics card, and on a Mac (which draws on the game's own
+## thread) it was most of a 20-28 ms frame for each new shape a piece of
+## street furniture used. Empty for what's not worked out here (a second
+## UV set): that is still read back. Checked against
+## the engine's own in tests/unit/primitive_arrays.gd.
+static func cylinder_made(cm: CylinderMesh) -> Array:
+	if cm == null or cm.add_uv2:
+		return []
+	var top := cm.top_radius
+	var bottom := cm.bottom_radius
+	var height := cm.height
+	var segs := cm.radial_segments
+	var rings := cm.rings
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var ts := PackedFloat32Array()
+	var uvs := PackedVector2Array()
+	var ids := PackedInt32Array()
+	var f := PackedFloat32Array([0.0])  # (sums rounded to single precision, as the engine's)
+	var point := 0
+	var thisrow := 0
+	var prevrow := 0
+	f[0] = (bottom - top) / height
+	var side_y := f[0]
+	for j in rings + 2:
+		f[0] = float(j) / float(rings + 1)
+		var v := f[0]
+		f[0] = top + (bottom - top) * v
+		var radius := f[0]
+		f[0] = height * 0.5 - height * v
+		var y := f[0]
+		for i in segs + 1:
+			f[0] = float(i) / float(segs)
+			var u := f[0]
+			var x := 0.0
+			var z := 1.0
+			if i != segs:
+				f[0] = sin(u * TAU)
+				x = f[0]
+				f[0] = cos(u * TAU)
+				z = f[0]
+			vs.append(Vector3(x * radius, y, z * radius))
+			ns.append(Vector3(x, side_y, z).normalized())
+			ts.append_array([z, 0.0, -x, 1.0])
+			uvs.append(Vector2(u, v * 0.5))
+			point += 1
+			if i > 0 and j > 0:
+				ids.append_array([prevrow + i - 1, prevrow + i, thisrow + i - 1, prevrow + i, thisrow + i, thisrow + i - 1])
+		prevrow = thisrow
+		thisrow = point
+	for cap: int in [1, -1]:
+		var r := top if cap > 0 else bottom
+		if not (cm.cap_top if cap > 0 else cm.cap_bottom) or r <= 0.0:
+			continue
+		var y := height * 0.5 * cap
+		thisrow = point
+		vs.append(Vector3(0.0, y, 0.0))
+		ns.append(Vector3(0.0, cap, 0.0))
+		ts.append_array([1.0, 0.0, 0.0, 1.0])
+		uvs.append(Vector2(0.25, 0.75) if cap > 0 else Vector2(0.75, 0.75))
+		point += 1
+		for i in segs + 1:
+			f[0] = float(i) / float(segs)
+			var rr := f[0]
+			var x := 0.0
+			var z := 1.0
+			if i != segs:
+				f[0] = sin(rr * TAU)
+				x = f[0]
+				f[0] = cos(rr * TAU)
+				z = f[0]
+			vs.append(Vector3(x * r, y, z * r))
+			ns.append(Vector3(0.0, cap, 0.0))
+			ts.append_array([1.0, 0.0, 0.0, 1.0])
+			if cap > 0:
+				uvs.append(Vector2((x + 1.0) * 0.25, 0.5 + (z + 1.0) * 0.25))
+			else:
+				uvs.append(Vector2(0.5 + (x + 1.0) * 0.25, 1.0 - (z + 1.0) * 0.25))
+			point += 1
+			if i > 0:
+				if cap > 0:
+					ids.append_array([thisrow, point - 1, point - 2])
+				else:
+					ids.append_array([thisrow, point - 2, point - 1])
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	return _packed(vs, ns, ts, uvs, ids, cm.flip_faces)
+
+
+## A primitive's arrays as the engine stores them: turned inside out as
+## PrimitiveMesh does it with `flip` (normals reversed, each triangle's
+## first two corners swapped), its normals and tangents packed and unpacked
+## as the renderer packs a mesh's (both truncated).
+static func _packed(vs: PackedVector3Array, ns: PackedVector3Array, ts: PackedFloat32Array, uvs: PackedVector2Array, ids: PackedInt32Array, flip: bool) -> Array:
+	if flip:
+		for k in ns.size():
+			ns[k] = -ns[k]
+		for k in range(0, ids.size(), 3):
+			var first := ids[k]
+			ids[k] = ids[k + 1]
+			ids[k + 1] = first
+	for k in ns.size():
+		ns[k] = stored_normal(ns[k])
+	for k in range(0, ts.size(), 4):
+		var e := Vector3(ts[k], ts[k + 1], ts[k + 2]).octahedron_encode()
+		e.y = maxf(e.y, 1.0 / 32767.0) * 0.5 + 0.5
+		if ts[k + 3] < 0.0:
+			e.y = 1.0 - e.y
+		e *= 65535.0
+		var ex := int(clampf(e.x, 0.0, 65535.0))
+		var ey := int(clampf(e.y, 0.0, 65535.0))
+		var oy := ey / 65535.0 * 2.0 - 1.0
+		var d := Vector3.octahedron_decode(Vector2(ex / 65535.0, absf(oy)))
+		ts[k] = d.x
+		ts[k + 1] = d.y
+		ts[k + 2] = d.z
+		ts[k + 3] = 1.0 if oy >= 0.0 else -1.0
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = vs
+	out[Mesh.ARRAY_NORMAL] = ns
+	out[Mesh.ARRAY_TANGENT] = ts
+	out[Mesh.ARRAY_TEX_UV] = uvs
+	out[Mesh.ARRAY_INDEX] = ids
+	return out
+
+
+## A sphere's (or hemisphere's) arrays worked out here as the engine's
+## SphereMesh makes them (see cylinder_made). Empty with a second UV set.
+static func sphere_made(sm: SphereMesh) -> Array:
+	if sm == null or sm.add_uv2:
+		return []
+	var radius := sm.radius
+	var hemi := sm.is_hemisphere
+	var f := PackedFloat32Array([0.0])
+	f[0] = sm.height / radius
+	f[0] = f[0] * (1.0 if hemi else 0.5)
+	var scale := f[0]
+	var segs := sm.radial_segments
+	var rings := sm.rings
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var ts := PackedFloat32Array()
+	var uvs := PackedVector2Array()
+	var ids := PackedInt32Array()
+	var point := 0
+	var thisrow := 0
+	var prevrow := 0
+	for j in rings + 2:
+		f[0] = float(j) / float(rings + 1)
+		var v := f[0]
+		var w := 0.0
+		var y := -1.0
+		if j != rings + 1:
+			f[0] = sin(PI * v)
+			w = f[0]
+			f[0] = cos(PI * v)
+			y = f[0]
+		for i in segs + 1:
+			f[0] = float(i) / float(segs)
+			var u := f[0]
+			var x := 0.0
+			var z := 1.0
+			if i != segs:
+				f[0] = sin(u * TAU)
+				x = f[0]
+				f[0] = cos(u * TAU)
+				z = f[0]
+			# (each product rounded to single precision, as the engine's)
+			f[0] = x * w
+			var xw := f[0]
+			f[0] = z * w
+			var zw := f[0]
+			if hemi and y < 0.0:
+				f[0] = x * radius
+				f[0] = f[0] * w
+				var px := f[0]
+				f[0] = z * radius
+				f[0] = f[0] * w
+				vs.append(Vector3(px, 0.0, f[0]))
+				ns.append(Vector3(0.0, -1.0, 0.0))
+			else:
+				f[0] = y * scale
+				vs.append(Vector3(xw, f[0], zw) * radius)
+				f[0] = xw * scale
+				var nx := f[0]
+				f[0] = zw * scale
+				ns.append(Vector3(nx, y, f[0]).normalized())
+			ts.append_array([z, 0.0, -x, 1.0])
+			uvs.append(Vector2(u, v))
+			point += 1
+			if i > 0 and j > 0:
+				ids.append_array([prevrow + i - 1, prevrow + i, thisrow + i - 1, prevrow + i, thisrow + i, thisrow + i - 1])
+		prevrow = thisrow
+		thisrow = point
+	return _packed(vs, ns, ts, uvs, ids, sm.flip_faces)
+
+
+## A ring's arrays worked out here as the engine's TorusMesh makes them (see
+## cylinder_made). Empty with a second UV set, or equal radii (which the
+## engine refuses).
+static func torus_made(tm: TorusMesh) -> Array:
+	if tm == null or tm.add_uv2 or tm.inner_radius == tm.outer_radius:
+		return []
+	var f := PackedFloat32Array([0.0])  # (each sum rounded to single precision, as the engine's)
+	var min_r := minf(tm.inner_radius, tm.outer_radius)
+	var max_r := maxf(tm.inner_radius, tm.outer_radius)
+	f[0] = max_r - min_r
+	f[0] = f[0] * 0.5
+	var radius := f[0]
+	f[0] = min_r + radius
+	var mid := f[0]
+	var rings := tm.rings
+	var segs := tm.ring_segments
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var ts := PackedFloat32Array()
+	var uvs := PackedVector2Array()
+	var ids := PackedInt32Array()
+	for i in rings + 1:
+		var prevrow := (i - 1) * (segs + 1)
+		var thisrow := i * (segs + 1)
+		f[0] = float(i) / float(rings)
+		var inci := f[0]
+		f[0] = inci * TAU
+		var angi := f[0]
+		var nix := 0.0
+		var niy := -1.0
+		if i != rings:
+			f[0] = -sin(angi)
+			nix = f[0]
+			f[0] = -cos(angi)
+			niy = f[0]
+		for j in segs + 1:
+			f[0] = float(j) / float(segs)
+			var incj := f[0]
+			f[0] = incj * TAU
+			var angj := f[0]
+			var njx := -1.0
+			var njy := 0.0
+			if j != segs:
+				f[0] = -cos(angj)
+				njx = f[0]
+				f[0] = sin(angj)
+				njy = f[0]
+			f[0] = njx * radius
+			f[0] = f[0] + mid
+			var nkx := f[0]
+			f[0] = njy * radius
+			var nky := f[0]
+			f[0] = nix * nkx
+			var px := f[0]
+			f[0] = niy * nkx
+			vs.append(Vector3(px, nky, f[0]))
+			f[0] = nix * njx
+			var qx := f[0]
+			f[0] = niy * njx
+			ns.append(Vector3(qx, njy, f[0]))
+			ts.append_array([niy, 0.0, -nix, 1.0])
+			uvs.append(Vector2(inci, incj))
+			if i > 0 and j > 0:
+				ids.append_array([thisrow + j - 1, prevrow + j, prevrow + j - 1, thisrow + j - 1, thisrow + j, prevrow + j])
+	return _packed(vs, ns, ts, uvs, ids, tm.flip_faces)
 
 
 ## A primitive's tangent (and its sign) as the renderer stores it and gives
@@ -381,6 +667,9 @@ static func _tapered_arrays(cm: CylinderMesh) -> Array:
 static var _readback_debug := OS.has_environment("FL_DEBUG_READBACK")
 static var _readbacks := {}
 static var readbacks := 0  # every read-back so far (PerfProbe's --hitch-log summary)
+## A primitive's arrays asked of the renderer (stored_arrays): a wait for it
+## too, once per shape (each shape's are kept after), not in readbacks.
+static var primitive_reads := 0
 static var _readback_t := 0
 
 
@@ -510,3 +799,12 @@ static func stored_color(c: Color) -> Color:
 ## A colour channel as the renderer stores it: a byte, truncated.
 static func _byte(v: float) -> int:
 	return 0 if is_nan(v) else int(clampf(v * 255.0, 0.0, 255.0))
+
+
+## (FL_DEBUG_READBACK) A primitive's shape, as its stored properties say it.
+static func _shape_of(pm: PrimitiveMesh) -> String:
+	var out: Array[String] = []
+	for p: Dictionary in pm.get_property_list():
+		if p.usage & PROPERTY_USAGE_STORAGE and p.name in ["size", "top_radius", "bottom_radius", "height", "radius", "inner_radius", "outer_radius", "radial_segments", "rings", "ring_segments", "cap_top", "cap_bottom", "is_hemisphere", "left_to_right", "add_uv2"]:
+			out.append("%s=%s" % [p.name, pm.get(p.name)])
+	return " ".join(out)

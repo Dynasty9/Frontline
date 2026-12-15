@@ -848,3 +848,408 @@ On its own it is within run-to-run noise (28.4 -> 27.8 ms over seeds 3, 5 and
 keeping them on every tick. A settled man's flags and posture checks catch
 up a tick later, so the stress fight changes slightly; the attack, breach,
 tank and tactics fingerprints match `main`.
+
+## Squad morale counts friends from its own team's squads (13 December 2026)
+
+Twice a second each squad's morale counts the friendly squads about it
+(`SquadBrain._friends_near`, 45 m). It went over every squad in the world, both
+teams (about 90 in the combat stress battle), and for each friendly one looked
+at its men before its distance. The world now keeps each team's squads in a
+list (built again when a squad comes or goes), a squad whose middle is already
+worked out this tick is passed over on distance before its men are looked at,
+and since morale only asks for none or up to three, the count stops at three.
+A squad whose middle isn't worked out yet still gets it worked out, as before,
+since the first one in a tick is kept for the rest of it. Fights are unchanged
+(the same fingerprints over five seeded fights).
+
+| combat, 480 men | before | after |
+| --- | --- | --- |
+| `_friends_near` (nested, 3 runs) | 0.74 / 0.72 / 0.70 ms | 0.43 / 0.40 / 0.42 ms |
+| squad morale (same runs) | 0.93 / 0.90 / 0.88 ms | 0.62 / 0.58 / 0.60 ms |
+
+Timed on the code just before the Godot 4.8 physics queries (#785), which
+don't touch this path; `squad_brain.gd` and the world's squad list are the
+same on main.
+
+## Covering fire out of a man's reach no longer keeps him on every tick (13 December 2026)
+
+A man at a halt with nothing to shoot runs his fight tick every second tick
+(`Soldier._holding_fire`), but his squad's covering fire kept him on every
+tick, whether or not it was on a spot he could reach. In a big fight most
+men of a squad laying covering fire are down behind cover too far off to
+join in: in the 480-man combat stress fight about 94 men a tick were on
+every tick for that reason alone. `_weapon_tick_work` only aims at covering
+fire within 1.1 times his weapon's range, so `_cover_fire_in_reach` makes the
+same test and, out of reach, the covering fire no longer counts.
+
+| combat, 480 men, Godot 4.8, timers off | main | this |
+| --- | --- | --- |
+| fight ticks a tick (profiled, seed 3) | 381 | 303 |
+| total, mean of seeds 3, 5, 7, 11, 13, 17, 19, 23 | 30.2 ms | 29.8 ms |
+
+The timings per seed go both ways, because the fights differ; the fewer
+fight ticks don't. Such a man now comes up, turns or settles a tick later
+at most, so fights change slightly: over 12 seeded stress fights the
+averages are close (shots 2392 / 3206 -> 2302 / 3228, hits 104 / 91 ->
+108 / 86, killed 32.1 -> 31.2, downed 35.2 -> 36.4, routs 5.2 -> 5.4), and
+5 of 6 seeded attacks are unchanged. tests/unit/holding_fire.gd checks it.
+
+## The native grid measures the units in reach itself (13 December 2026)
+
+`UnitGrid` now holds the units themselves and answers each lookup with the
+units in reach, measured from where they stand now (read from the node, with
+the world's sum in the same precision), instead of naming candidates for
+GDScript to measure. The cells are the same, filed by where each unit stood
+at the start of the tick, so the answers are what the world's own cells
+give however far a man has moved in the tick (no more `GRID_SLACK`). A unit
+despawned during the tick is forgotten by the grid and never touched again.
+The grid keeps the units it has met by instance id, so each is checked to be
+a node only once. The rebuild also goes back to the ground concealment in
+one pass (`TerrainMap.conceal_contacts`), as the cells' pass has it.
+
+| combat, 480 men, Godot 4.8, side by side | grid naming candidates | this |
+| --- | --- | --- |
+| lookups (`units_near`, `soldiers_near`, `enemy_squads_near`, `soldiers_by_line`, nested) | 1.00 / 0.98 / 1.00 ms | 0.81 / 0.85 / 0.78 ms |
+| spatial hash (same runs) | 1.27 / 1.30 / 1.29 ms | 1.33 / 1.38 / 1.26 ms |
+
+Fights are unchanged (the same fingerprints over five seeded fights). What
+is left of a lookup is mostly the call from GDScript and copying the answer
+into a typed array.
+
+## A squad's threat points read a flat copy of its contacts (13 December 2026)
+
+`Squad.threat_points` (a man's sector check, `_sector_dir`, and the squad's
+briefing) went over `known.values()` on every ask: a fresh array of about 40
+dictionaries a squad in the combat stress battle, each read by name. The squad
+now keeps a flat copy of `known` in the same order (each contact's man, where
+he was last seen and when), which `report()` appends a new contact to or
+updates in place, and which is built again only after contacts are forgotten.
+The points, and their order, are the same as before, so fights are unchanged
+(the same fingerprints over five seeded fights).
+
+| combat, 480 men | before | after |
+| --- | --- | --- |
+| `threat_points` (nested, 3 runs) | 1.02 / 1.00 / 1.01 ms | 0.56 / 0.54 / 0.57 ms |
+| `_sector_dir` (same runs) | 1.02 / 1.00 / 1.01 ms | 0.73 / 0.71 / 0.74 ms |
+
+Timed on the code just before the Godot 4.8 physics queries (#785), which
+don't touch this path; `squad.gd` is the same on main.
+
+## Soldiers' upkeep in one native pass over a packed table (13 December 2026)
+
+The first stage of moving the soldier fight step to Rust. The top of
+`Soldier.sim` (his nerves settling, his timers running down) and the choice of
+whether a settled man runs his tick at all (`_settled_tick`, `_fight_every`)
+now run for every man at once, in `SoldierBody.upkeep_all`, before any man's
+GDScript tick; a man it settles costs no GDScript call. The world then calls
+`Soldier.sim_after_upkeep` only for the men it leaves a tick to.
+
+The data lives in one native table (`native/src/soldier_body.rs`): a row per
+man and per squad, side by side in memory. `Soldier.body` and `Squad.body`
+are handles onto their rows. The timers the upkeep counts down
+(`suppression`, `think_t`, `say_cd`, `hit_dirt_t`, `stamina`, and the
+prone-room check's timer) are owned there and read through the handle; what
+the rate choice reads is copied there by each field's setter, or once at the
+end of the man's own tick for the fields his tick changes nearly every tick
+(`_push_own`). A squad's "in contact" answer is copied there when the squad
+works it out; a man who needs it when the copy is from an earlier tick has
+the squad work it out, as before. `World._rows` lists the men's rows in the
+order of `soldiers`.
+
+A first version with a native object per man was slower than `main`: walking
+480 objects from Rust cost 0.7 us a man even with everything in cache (1.5-2
+us from a cold cache), more than the upkeep itself, and refreshing every
+squad's contact every tick cost about 0.9 ms. With the packed table the
+whole pass takes 0.04-0.2 ms for 480 men.
+
+| combat, 480 men, Godot 4.8, timers off | main | this |
+| --- | --- | --- |
+| soldiers, mean of seeds 3, 5, 7, 11, 13, 17, 19, 23 (one run each) | 22.3 ms | 21.5 ms (faster on 6 of 8) |
+| soldiers, mean of seeds 3, 5, 7, 11 (two runs each) | 23.5 ms | 22.3 ms |
+| the upkeep and settling pass, all men | (in each man's tick) | 0.04-0.2 ms |
+
+Every man's upkeep now runs before any man's tick, where before each man's
+ran just before his own tick, so a man shot at by a man ticked earlier in
+the same tick now feels it a tick later: the fights change slightly (the
+attack and stress fingerprints differ from `main`; breach, tank and tactics
+match). Each seed still replays exactly, and battle outcomes over stress
+seeds 1-6 and attack seeds 1-4 are in line with `main`.
+tests/unit/soldier_rows.gd covers a row going back to the table.
+
+## Breath and status flags in the native pass (13 December 2026)
+
+The second stage of moving the soldier fight step to Rust. Two per-man calls
+that ran on every man's every tick now run in the native table:
+
+- **Breath** (`Soldier._fatigue_tick`): worked out in `SoldierBody.upkeep_all`
+  for each man whose tick runs, before his GDScript tick, as it was at the top
+  of `_alive`. A man coming down a tower still has it done by his script.
+- **Status flags** (`Soldier.flags`: pinned, low on rounds, firing, leading,
+  over the wall...): worked out for every man in one pass,
+  `SoldierBody.finish_all`, after every man's tick. `flags` reads them from
+  his body.
+
+What these read is copied to his row: his weapon's low-ammo mark, rounds,
+move mode and what his task asks of him by setters; his act, `blind` and
+whether his barrier has height with the rest of `_push_own` (its flags now go
+as one bit field); and each squad's leader, by `Squad.leader`'s setter.
+
+| combat, 480 men, Godot 4.8, timers off | stage 1 | this |
+| --- | --- | --- |
+| soldiers, seeds 3, 5, 7, 11, 13, 17, 19, 23, two runs each | 22.7 ms | 20.9 ms (faster on all 8 seeds) |
+| total sim per tick, same runs | 32.5 ms | 30.4 ms |
+
+The host was noisy during the second round; the first round alone gave
+21.8 -> 20.8 ms. The profiler put the two calls at about 2.4 ms a tick
+(profiler-inflated) before.
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 1, and each seed replays exactly. A man
+who sat out his tick (settled) now has his flags refreshed too, so a stale
+"firing" mark clears on time. tests/unit/soldier_rows.gd covers the flags,
+a freed leader's row, and breath on the move and under a stretcher.
+
+## A man's end-of-tick posture check in the native table (14 December 2026)
+
+The third stage of moving the soldier fight step to Rust, with two smaller
+cuts in each man's every-tick steps:
+
+- **Posture check** (`Soldier._posture_sanity`: nobody glides across the
+  ground lying down or standing idle): worked out by `SoldierBody.own` at the
+  end of his tick, in the same call that copies what his tick changed. His
+  last spot (`_sim_prev`) lives in his row; a settled man's is noted as he is
+  settled. The physics look for room to lie down stays in script, for a man
+  lying down only.
+- **Deep water**: dry ground, where nearly every man stands, is answered in
+  `_alive` with one look at the ground map instead of two calls.
+- **Timing wrappers**: with the detail timers off, the fight tick calls each
+  step's `_work` straight (about 1,500 calls a tick fewer).
+
+| combat, 480 men, Godot 4.8, timers off | stage 2 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, two paired runs each | 16.3 ms | 15.7 ms (faster in 9 of 12 pairs; mean -0.54, SE 0.28) |
+| total sim per tick, same runs | 24.0 ms | 23.4 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 2. tests/unit/soldier_rows.gd covers the
+posture check.
+
+## The weapon tick's setup, trimmed (14 December 2026)
+
+Timed step by step, each man's weapon tick came to about 4 ms a tick in the
+480-man combat run, 2.3 ms of it before any shot: working out whether he is
+pinned and in danger, and which posture he wants. Four cuts there, none of
+which changes what he decides:
+
+- **Water**: `Water.depth_at` was asked for every man every tick (0.34 ms).
+  Dry ground, where nearly every man stands, is now answered by
+  `Soldier._on_water_cell`, one look at the ground map; `_alive`'s deep-water
+  check uses the same look.
+- **Prone reset**: `_cancel_prone_backstep` ran for every man not lying down;
+  it now runs only when there is a backstep to cancel.
+- **Pin level**: `Squad.pin_at` is kept from one change of the squad's
+  morale, rank or drill to the next instead of worked out for each man.
+- **Suppression** is read from the man's row once per weapon tick, and
+  `cur_weapon` and `_danger` are written out where it asks them.
+
+| combat, 480 men, Godot 4.8, timers off | stage 3 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, two paired runs each | 16.8 ms | 16.3 ms (faster in 8 of 12 pairs; mean -0.54, SE 0.23) |
+| total sim per tick, same runs | 25.2 ms | 24.6 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 3.
+
+## A round's flight, asked about natively (14 December 2026)
+
+Timed step by step, each round fired cost about 145 µs, close to 1.4 ms a
+tick in the 480-man combat run. Most of it went on asking who was near its
+flight and which squads heard it, and every sight line and round also asked
+the smoke whether it closed the line (about 0.4 ms a tick, 14 clouds). Three
+cuts, none of which changes what anyone does:
+
+- **Suppression**: `World.soldiers_near_line` has the native grid drop the
+  men it can see are more than 3 m from the round's line from above (a gap
+  seen from above is never longer than it is), so `Combat._suppress` measures
+  about 11 men a round instead of 35.
+- **Squad reports**: `World.enemy_squads_near` asks the grid for the squads
+  themselves (`UnitGrid.enemy_squads`), each once, in the order their men
+  come, instead of handing every man in 75 m to the script.
+- **Smoke**: the clouds go to a native `SmokeSet` when they are copied out,
+  and `Combat.smoke_blocks` puts each line to it. It works the same sums in
+  the same widths as the script (a Vector3's sums in floats, the rest in
+  doubles), so a line that only grazes a cloud gets the same answer.
+
+| combat, 480 men, Godot 4.8, timers off | stage 4 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, three paired runs each | 15.2 ms | 14.6 ms (faster in 13 of 18 pairs; mean -0.57, SE 0.24) |
+| total sim per tick, same runs | 22.9 ms | 22.4 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 4.
+
+Each read a native class makes of a man (where he stands, his squad) costs
+0.2 to 0.4 µs here, so moving a loop native only pays when it cuts how many
+men are read.
+
+## One kind of look at a man (14 December 2026)
+
+`Combat.can_see_from` had two ways of looking. A man on the move cast his
+rays plainly. A man standing still also remembered each line a wall had
+closed, with the wall's body, shape, place and size, so that the next time
+he asked the same question from the same spot he could check that the wall
+had not changed instead of casting again.
+
+Counted in the 480-man combat run, about 94 looks a tick went through
+`can_see_from`. Some 13 a tick were written to that memory, and only about 4
+a tick were ever answered from it: an eye moves a few centimetres, a man
+changes posture, or the list of men worth a look moves on, and the
+remembered line is never asked about again. Proving a wall unchanged takes
+about as many reads of the engine as the rays it saves, so the memory cost
+more than it saved.
+
+Every look now takes the one path: smoke first, then the ray, then the
+ground if the ray struck nothing. A wall that closed a line closes it again,
+so the answers are the same. The fixture `perception-recheck` still moves,
+shrinks, disables and frees a wall, and raises a hill and a smoke cloud, and
+checks each look follows; it no longer checks that a look was reused.
+
+| combat, 480 men, Godot 4.8, timers off | stage 5 | this |
+| --- | --- | --- |
+| soldiers, seeds 1 to 6, three paired runs each (order alternated) | 15.5 ms | 15.0 ms (faster in 13 of 18 pairs; mean -0.49, SE 0.32) |
+| soldiers relative to squads and spatial hash (unchanged systems), same runs | 1 | 0.965 (SE 0.007) |
+| total sim per tick, same runs | 23.7 ms | 23.2 ms |
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 5.
+
+## The spatial hash's men, from the native table (14 December 2026)
+
+Every tick `World._rebuild_grid` went over every man in script to build the
+spatial hash and the sight search's list of contacts: where he stands, his
+side, and, for one who can be seen, how easily (0.7 lying still in cover with
+no shot fired for 8 seconds, else 1). In the 480-man combat run that pass
+took about 0.68 ms of the hash's 1.07 ms a tick, nearly all of it reading a
+handful of fields off each Soldier.
+
+`SoldierBody.grid_rows` now builds the men's part from their rows in the
+native table, in the same order, and World adds the vehicles after it as
+before. Where each man stands is still read from him afresh. His side,
+posture, whether he is at cover and when he last fired are copied to his row
+by their setters when they change (new row fields, apart from the ones his
+end-of-tick `own()` writes, so his upkeep reads exactly what it read before).
+`World._grid_soldier_rows` keeps the script pass, and the unit test
+`grid_rows_native` holds the two side by side over 800 men in every state.
+
+| combat, 480 men, Godot 4.8, timers off | stage 6 | this |
+| --- | --- | --- |
+| spatial hash, seeds 1 to 6, three paired runs each (order alternated) | 1.20 ms | 0.86 ms (faster in 18 of 18 pairs; mean -0.34, SE 0.03) |
+| soldiers relative to squads (unchanged), same runs | 1 | 1.015 (SE 0.009) |
+| total sim per tick, same runs | 25.2 ms | 23.3 ms (machine ran faster for the second tree in most pairs) |
+
+The copies cost little: the script profiler counts about 440 posture writes,
+17 last-shot writes and 11 cover writes a tick, about 0.06 ms in all, and
+most of them change nothing and skip the call to the table.
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 6.
+
+## The side's map intel reads the squads' flat contact lists (14 December 2026)
+
+Twice a second the host sums up each side for the map (`Rules.team_summary`):
+among other things, every enemy the side knows of, at its freshest report. It
+went over every squad's `known`, about 6,000 dictionaries a side in the combat
+stress battle (47 squads knowing much the same 230 enemies), and checked each
+report's man before it looked at how old the report was. It now asks each
+squad for its freshest reports (`Squad.freshest_contacts`), which goes over the
+flat copy of `known` that `threat_points` already keeps (with the contacts'
+eids beside it), and checks only the one freshest report of each enemy. A
+man's reports all name the same man, so the same enemies come out, at the same
+places and ages, in the same order.
+
+| combat, 480 men, Godot 4.8, seed 3, 30 s measured | before | after |
+| --- | --- | --- |
+| `team_summary`, p50 | 8.9 ms | 3.9 ms |
+| `team_summary`, p90 | 19.3 ms | 5.2 ms |
+| `team_summary`, worst | 23.7 ms | 8.3 ms |
+
+The whole summary compared equal to the old one in all 115 summaries of a
+60 s stress battle (seeds 3 and 5), and two 240 s AI battles (seeds 3 and 7)
+recorded the same 120 fingerprints each. `tests/unit/side_intel.gd` checks the
+gathering against the old way over shared, stale, fallen, gone and tied
+reports.
+
+## The danger maps hand the route graphs only the clusters under threat (14 December 2026)
+
+Once a second each side's danger map (`Rules._danger_maps`) is rebuilt and
+handed to the three route graphs (infantry, vehicles, tracked), and each went
+over every cluster of the map (16,384 on a 2 km map) comparing the new map with
+the old: about 100,000 steps a second, almost all over open ground nobody
+threatens. `_threat` now lists each cluster it is the first to reach, and
+`HNav.set_danger` compares only those and the ones hot last time, in the same
+order; everywhere else both maps are nought. `_threat` also works its distances
+on a `Vector2` rather than through `Defs.flat`, in the same precision, so the
+map comes out bit for bit the same.
+
+| combat, 480 men, Godot 4.8, seed 3, 40 s measured | before | after |
+| --- | --- | --- |
+| danger maps, total | 178 ms | 110 ms |
+| danger maps, worst | 8.6 ms | 5.7 ms |
+
+A check run beside it found every changed cluster on the list in all 354
+updates of a 60 s stress battle, and two 240 s AI battles (seeds 3 and 7)
+recorded the same 120 fingerprints each. `tests/unit/danger_hot.gd` checks the
+map and the list against the old way. What is left is the graphs' real work:
+re-weighting the clusters whose danger did change.
+
+## Every man's "doing" label comes due on a tick of his own (14 December 2026)
+
+What each man is doing ("Bandaging Doyle", "Pinned"), shown to the players
+and sent in the snapshots, is worked out again every 0.25 s
+(`SoldierBody.doing_t`). Every man started that timer at nought, so all of them
+came due on the same tick: in the 480-man combat battle that tick took every
+man through `sim_after_upkeep` (about 480 against the usual 300) and
+`_update_doing` cost about 8 ms instead of 0.3. Each man now starts it at one of
+eight ticks, from his eid (`Soldier.on_spawned`), so the dice are left alone.
+
+| combat, 480 men, Godot 4.8, 50 s measured | main | this |
+| --- | --- | --- |
+| tick p95, seeds 3 / 5 | 54.5 / 54.3 ms | 51.1 / 50.4 ms |
+| tick p99, seeds 3 / 5 | 82.0 / 74.1 ms | 77.1 / 71.4 ms |
+| worst tick, seeds 3 / 5 | 176 / 111 ms | 97 / 85 ms |
+
+The label is only shown and sent: two 240 s AI battles (seeds 3 and 7) hashed
+every 2 s on every entity's place, health, life, posture and act, every squad
+and the dice came out the same 120 times each. (The replay's own `@sum` does
+change, as it hashes the snapshots and the label is in them.)
+
+## A short step over open dry ground is checked natively (15 December 2026)
+
+Every man asks `Nav.can_step` several times a tick (about 2,700 steps a tick in
+the 480-man combat battle), and each answer walked the step half a metre at a
+time in GDScript, looking up the cells, the water and the corners it passes:
+about 6 µs a step. Rust now keeps its own copy of what that walk reads
+(`NavCells`, `native/src/nav_cells.rs`: whether each 1 m cell is blocked for
+men, wheels or tracks, and whether its ground is water or shallows), set
+wherever Nav sets its own arrays (`_recompute` through `sync_cell`,
+`recompute_all`, and when the map is handed over). A step whose box, a
+centimetre wider, holds only cells open to the mover and dry is clear: every
+point and corner the walk would test lies in that box and passes. Any other
+step (a blocked or wet cell anywhere near it, or one more than five cells
+long) goes to the walk as before (`_sweep`). About 82% of the battle's steps
+are answered natively.
+
+| combat, 480 men, Godot 4.8, whole battle | before | this |
+| --- | --- | --- |
+| time in `can_step`, seed 3 (two runs) | 0.51 / 0.61 s | 0.27 / 0.31 s |
+| time in `can_step`, seed 5 (two runs) | 0.58 / 0.61 s | 0.31 / 0.30 s |
+| tick mean, 18 paired runs over seeds 1-6 | 31.80 ms | 31.45 ms (SE 0.78) |
+
+The answer is the walk's, step for step: with `FL_CHECK_STEPS` set, every step
+answered natively is also walked and any difference reported, and there were
+none in the unit tests, the boat, bridge, ford, routing and determinism
+scenarios, or the combat battles on seeds 1-6. The fight fingerprints match
+main. `traversal.test_native_step_check_agrees_with_the_sweep` compares the two
+over 20,000 random steps on a map with water and cells blocked for some movers;
+code that writes `ikind`, `vkind` or `tkind` directly calls `Nav.sync_cell`
+after.

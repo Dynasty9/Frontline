@@ -1,9 +1,11 @@
 extends UnitTest
 ## With the native library the world's "who is near here" lookups (units_near,
-## soldiers_near, enemy_squads_near, soldiers_by_line) ask the UnitGrid it
-## builds once a tick which units may be in reach, instead of going through
-## its own cells. They must give just what the cells give, in the same order,
-## before anyone moves and after men (and vehicles) have moved in the tick.
+## soldiers_near, enemy_squads_near, soldiers_by_line, soldiers_near_line) ask the UnitGrid it
+## builds once a tick, which measures the units in reach from where they are
+## now, instead of going through its own cells. They must give just what the
+## cells give, in the same order: before anyone moves, after men (and
+## vehicles) have moved in the tick, however far, and after units have been
+## taken off the field in the tick.
 
 
 func _world() -> World:
@@ -23,7 +25,6 @@ func _world() -> World:
 			at = (at / World.HCELL).round() * World.HCELL
 		s.position = at
 		s.life = [Soldier.Life.ALIVE, Soldier.Life.ALIVE, Soldier.Life.DOWNED, Soldier.Life.DEAD, Soldier.Life.HIDDEN][i % 5]
-		s.gone = i % 23 == 0
 		if i % 4 != 0:
 			var sq := Squad.new()
 			sq.sid = i / 8
@@ -66,6 +67,12 @@ func _asks(w: World) -> Array:
 		if i % 9 == 0:
 			b = Vector3(p.x, 0, b.z)  # (straight along z)
 		out.append(_ids(w.soldiers_by_line(p, b, [0.5, 2.0, 7.0][i % 3])))
+		# a round's flight, as Combat._suppress asks along it and measures
+		# the men it brings (the grid hands it only those who might be near)
+		var a3 := p + Vector3(0, rng.randf_range(0.3, 2.0), 0)
+		var b3 := b + Vector3(0, rng.randf_range(-1.0, 3.0), 0)
+		var near_flight := func(s: Soldier) -> bool: return Defs.dist_point_segment(s.position + Vector3(0, 1.0, 0), a3, b3) < 3.0
+		out.append(_ids(w.soldiers_near_line(a3, b3, 3.0).filter(near_flight)))
 	return out
 
 
@@ -101,15 +108,19 @@ func _step_all(w: World, step: float, way: float) -> void:
 func test_men_who_moved_in_the_tick_are_measured_where_they_are_now() -> void:
 	if not ClassDB.class_exists("UnitGrid"):
 		return
+	# (two worlds alike: stepping back would not land every man exactly where
+	# he stood, and one on a cell's edge would change cells)
+	var wc := _world()
+	wc.perception = ClassDB.instantiate("PerceptionSearch")
+	wc._rebuild_uhash()
+	_step_all(wc, 6.0, 1.0)
+	var by_cells := _asks(wc)
+	wc.free()
 	var w := _world()
 	w.perception = ClassDB.instantiate("PerceptionSearch")
-	w._rebuild_uhash()
-	_step_all(w, 2.0, 1.0)
-	var by_cells := _asks(w)
-	_step_all(w, 2.0, -1.0)
 	w.grid = ClassDB.instantiate("UnitGrid")
 	w._rebuild_uhash()
-	_step_all(w, 2.0, 1.0)
+	_step_all(w, 6.0, 1.0)
 	var by_grid := _asks(w)
 	for i in by_cells.size():
 		eq(by_grid[i], by_cells[i], "ask %d" % i)
@@ -119,7 +130,41 @@ func test_men_who_moved_in_the_tick_are_measured_where_they_are_now() -> void:
 
 ## The answers had nobody moved (the grid rebuilt where they stand).
 func _asks_from_start(w: World) -> Array:
-	_step_all(w, 2.0, -1.0)
+	_step_all(w, 6.0, -1.0)
 	var out := _asks(w)
-	_step_all(w, 2.0, 1.0)
+	_step_all(w, 6.0, 1.0)
 	return out
+
+
+## The same world, cells or grid, with every ninth unit despawned after the
+## tick's grid was built.
+func _asks_after_despawns(use_grid: bool) -> Array:
+	var w := _world()
+	w.perception = ClassDB.instantiate("PerceptionSearch")
+	if use_grid:
+		w.grid = ClassDB.instantiate("UnitGrid")
+	w._rebuild_uhash()
+	var units: Array[Entity] = []
+	units.append_array(w.soldiers)
+	units.append_array(w.vehicles)
+	var n := 0
+	for i in units.size():
+		if i % 9 == 4 and not units[i].gone:
+			w.despawn(units[i])
+			n += 1
+	check(n > 30, "units despawned (%d)" % n)
+	var out := _asks(w)
+	for e: Entity in units:
+		if e.is_inside_tree():
+			e.free()
+	w.free()
+	return out
+
+
+func test_units_taken_off_in_the_tick_are_never_named() -> void:
+	if not ClassDB.class_exists("UnitGrid"):
+		return
+	var by_cells := _asks_after_despawns(false)
+	var by_grid := _asks_after_despawns(true)
+	for i in by_cells.size():
+		eq(by_grid[i], by_cells[i], "ask %d" % i)

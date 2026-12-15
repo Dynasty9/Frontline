@@ -49,13 +49,16 @@ func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() ->
 			return fail("a copy of %s lost its engine deck" % spec[0])
 		k.root.free()
 		c.root.free()
-	VehicleModels.stock("test/look", VehicleModels.build("suv", -1, 2))
+	var kept := VehicleModels.build("suv", -1, 2)
+	VehicleModels.stock("test/look", kept)
+	kept.root.free()  # (the stock keeps a copy of its own)
 	var s1 := VehicleModels.stocked("test/look")
 	var s2 := VehicleModels.stocked("test/look")
 	if s1 == null or s1.root == s2.root or signature(s1.root) != signature(s2.root):
 		return fail("the stock doesn't hand out copies")
 	s1.root.free()
 	s2.root.free()
+	VehicleModels.clear_stock()
 
 	# 3. Built a piece at a time, a frame apart, it's the model built at once
 	# (its parts listed in slices too: VehicleModels.Sliced), a side's battle
@@ -98,6 +101,7 @@ func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() ->
 		return fail("a tank begun in slices and finished at once isn't the model built at once")
 	half.k.root.free()
 	at_once.root.free()
+	VehicleModels.clear_stock()  # (the models it kept along the way)
 
 
 ## Everything about a model that draws: its nodes in order, where they are,
