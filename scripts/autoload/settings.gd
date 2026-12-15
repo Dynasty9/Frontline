@@ -500,7 +500,7 @@ func _load(path := PATH) -> void:
 		v.wildlife = mini(int(v.wildlife), int(PRESETS[preset].wildlife) if PRESETS.has(preset) else int(v.grass))
 	# the cinematic lighting came later: a saved setup takes its preset's
 	# (a custom one keeps the defaults: the shadow fit on, the rest off)
-	for k in CINEMATIC_KEYS:
+	for k: Variant in CINEMATIC_KEYS:
 		if not cf.has_section_key("main", k) and PRESETS.has(preset):
 			v[k] = PRESETS[preset][k]
 	# cloud shadows on everything came later too: a preset takes its own, a

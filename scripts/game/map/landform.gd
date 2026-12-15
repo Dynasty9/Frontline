@@ -39,7 +39,7 @@ func _init(size: int) -> void:
 	half = size * 0.5
 
 
-func generate(seed_value: int, roads: Array, water, settlements: Array, fractured := true) -> void:
+func generate(seed_value: int, roads: Array, water: Variant, settlements: Array, fractured := true) -> void:
 	drainage.clear()
 	rocky = PackedFloat32Array()  # (the new heights get theirs when installed)
 	heights.resize(n * n)

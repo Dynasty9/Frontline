@@ -359,7 +359,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 	var team := int(req.get("team", -9))
 	var kind := String(req.get("kind", ""))
 	var ids := {}
-	for id in req.get("ids", []):
+	for id: Variant in req.get("ids", []):
 		ids[int(id)] = true
 	var out := []
 	match what:

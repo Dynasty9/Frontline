@@ -2939,19 +2939,19 @@ func _vents_view() -> void:
 		var rf := _roof_form
 		if not rf.has("pitch") or rf.has("flat"):
 			return
-		var L := float(rf.L)
-		var W := float(rf.W)
+		var length := float(rf.L)
+		var width := float(rf.W)
 		var slope := tan(deg_to_rad(float(rf.pitch)))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = eid * 2654435761 + 17
-		var n := clampi(int(L * W / 18.0), 2, 4)
+		var n := clampi(int(length * width / 18.0), 2, 4)
 		for i in n:
 			# spread along the roof, on either slope, between eaves and ridge
-			var along := (float(i) + 0.5) / float(n) * L * 0.8 - L * 0.4 + rng.randf_range(-0.4, 0.4)
-			var across := (1.0 if (i + int(eid)) % 2 == 0 else -1.0) * W * 0.5 * rng.randf_range(0.25, 0.6)
-			var y := float(rf.h) + slope * (W * 0.5 - absf(across))
+			var along := (float(i) + 0.5) / float(n) * length * 0.8 - length * 0.4 + rng.randf_range(-0.4, 0.4)
+			var across := (1.0 if (i + int(eid)) % 2 == 0 else -1.0) * width * 0.5 * rng.randf_range(0.25, 0.6)
+			var y := float(rf.h) + slope * (width * 0.5 - absf(across))
 			if rf.hipped:
-				y = minf(y, float(rf.h) + slope * (L * 0.5 - absf(along)))
+				y = minf(y, float(rf.h) + slope * (length * 0.5 - absf(along)))
 			var at := Basis(Vector3.UP, float(rf.ang)) * Vector3(along, 0.0, across)
 			at.y = y
 			_vents.append([null, 0.05 + 0.6 * float(i) / float(n) + rng.randf_range(0.0, 0.08), at, rng.randf_range(0.7, 1.15)])

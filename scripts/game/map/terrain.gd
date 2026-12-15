@@ -58,10 +58,10 @@ var vehicle_slopes := PackedFloat32Array()
 var landform_progress := 0.0
 
 
-func _init(w) -> void:
+func _init(w: Variant) -> void:
 	world = w
 	landform = Landform.new(N)
-	for a in [base, crater, rubble, woods, cdir, solid, trench, netted, riprap, ford]:
+	for a: Variant in [base, crater, rubble, woods, cdir, solid, trench, netted, riprap, ford]:
 		a.resize(N * N)
 	cov.resize(N * N)
 	cov.fill(1)

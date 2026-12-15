@@ -63,19 +63,19 @@ func _init(w: World) -> void:
 
 func generate() -> void:
 	var r := world.rules
-	var H := MapDims.HALF
-	var k := H / 128.0  # how much bigger than the original 256 m field each way
+	var half := MapDims.HALF
+	var k := half / 128.0  # how much bigger than the original 256 m field each way
 	var area := k * k
 	# nothing asks the way until the ground's laid out: the routes hear of
 	# each cell it changes once, when it's done (see TerrainMap.hold_nav)
 	world.terrain.hold_nav()
-	var d0 := _spawn("depot", Vector3(0, 0, H - 12.0), 0.0, 0)
-	var d1 := _spawn("depot", Vector3(0, 0, -(H - 12.0)), PI, 1)
+	var d0 := _spawn("depot", Vector3(0, 0, half - 12.0), 0.0, 0)
+	var d1 := _spawn("depot", Vector3(0, 0, -(half - 12.0)), PI, 1)
 	r.depots = [d0, d1]
 	var fx0 := roundf(rng.randf_range(-40.0, 40.0) * k)
 	var fx1 := roundf(rng.randf_range(-40.0, 40.0) * k)
-	var f0 := _spawn("fob", Vector3(fx0, 0, H - 42.0), 0.0, 0, {"sname": r.next_fob_name(0), "supply": float(Defs.START_SUPPLY)})
-	var f1 := _spawn("fob", Vector3(fx1, 0, -(H - 42.0)), PI, 1, {"sname": r.next_fob_name(1), "supply": float(Defs.START_SUPPLY)})
+	var f0 := _spawn("fob", Vector3(fx0, 0, half - 42.0), 0.0, 0, {"sname": r.next_fob_name(0), "supply": float(Defs.START_SUPPLY)})
+	var f1 := _spawn("fob", Vector3(fx1, 0, -(half - 42.0)), PI, 1, {"sname": r.next_fob_name(1), "supply": float(Defs.START_SUPPLY)})
 	r.register_start_fob(f0)
 	r.register_start_fob(f1)
 	_fobs = [f0, f1]
@@ -153,16 +153,16 @@ func generate() -> void:
 	for i in int(rng.randi_range(3, 4) * area * 0.6):
 		_hedgerow()
 	for i in int(rng.randi_range(1, 2) * k):
-		_try("wreck", Vector3(rng.randf_range(-(H - 28.0), H - 28.0), 0, rng.randf_range(-(H - 68.0), H - 68.0)), rng.randf() * TAU, -1)
+		_try("wreck", Vector3(rng.randf_range(-(half - 28.0), half - 28.0), 0, rng.randf_range(-(half - 68.0), half - 68.0)), rng.randf() * TAU, -1)
 	for i in int(rng.randi_range(2, 3) * k):
-		_crate_cluster(Vector3(rng.randf_range(-(H - 23.0), H - 23.0), 0, rng.randf_range(-(H - 58.0), H - 58.0)))
+		_crate_cluster(Vector3(rng.randf_range(-(half - 23.0), half - 23.0), 0, rng.randf_range(-(half - 58.0), half - 58.0)))
 	# old fighting positions across the middle, where the line has run before
 	for i in int(rng.randi_range(3, 5) * k):
-		_old_position(Vector3(rng.randf_range(-(H - 38.0), H - 38.0), 0, rng.randf_range(-35.0, 35.0) * k))
+		_old_position(Vector3(rng.randf_range(-(half - 38.0), half - 38.0), 0, rng.randf_range(-35.0, 35.0) * k))
 	for i in int(rng.randi_range(7, 10) * area * 0.85):
-		_woods(Vector3(rng.randf_range(-(H - 13.0), H - 13.0), 0, rng.randf_range(-(H - 28.0), H - 28.0)), rng.randi_range(6, 14) if String(world.settings.get("mission", "")) != "" else rng.randi_range(12, 26))
+		_woods(Vector3(rng.randf_range(-(half - 13.0), half - 13.0), 0, rng.randf_range(-(half - 28.0), half - 28.0)), rng.randi_range(6, 14) if String(world.settings.get("mission", "")) != "" else rng.randi_range(12, 26))
 	for i in int(40 * area * 0.75):
-		var p := Vector3(rng.randf_range(-(H - 8.0), H - 8.0), 0, rng.randf_range(-(H - 10.0), H - 10.0))
+		var p := Vector3(rng.randf_range(-(half - 8.0), half - 8.0), 0, rng.randf_range(-(half - 10.0), half - 10.0))
 		# Open valley ground stays meadow; isolated trees belong to sheltered mountain pockets.
 		if String(world.settings.get("mission", "")) == "" and (world.terrain.landform.height(p) < 6.0 or _habitat(p) < 0.6):
 			continue
@@ -240,17 +240,17 @@ func muster() -> void:
 ## on the west side the lane runs on over the river to a farming village on
 ## the far bank (the bridge comes with it - see _roads_meet_water).
 func _lanes(tg: Variant) -> void:
-	var H := MapDims.HALF
-	if H < 300.0:
+	var half := MapDims.HALF
+	if half < 300.0:
 		return
 	var w: WaterMap = world.water
 	var main: PackedVector3Array = tg.main_road
-	var river_x := -H * 0.48
+	var river_x := -half * 0.48
 	if not w.rivers.is_empty():
 		var pts: PackedVector3Array = w.rivers[0].pts
 		river_x = pts[pts.size() / 2].x
-	var east_x := (w.coast_x(0.0) - 70.0) if not w.coast.is_empty() else H - 90.0
-	var zs := rng.randf_range(H * 0.36, H * 0.58)
+	var east_x := (w.coast_x(0.0) - 70.0) if not w.coast.is_empty() else half - 90.0
+	var zs := rng.randf_range(half * 0.36, half * 0.58)
 	for side: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			var z: float = sz * (zs + rng.randf_range(-25.0, 25.0))
@@ -272,7 +272,7 @@ func _lanes(tg: Variant) -> void:
 				pts.append(v + d * o)
 			if side < 0.0 and not w.rivers.is_empty():
 				# on across the river to a farming village on the far bank
-				var v2 := TrenchNet.snap_pos(Vector3(lerpf(river_x, -H, 0.5), 0, v.z + rng.randf_range(-30.0, 30.0)))
+				var v2 := TrenchNet.snap_pos(Vector3(lerpf(river_x, -half, 0.5), 0, v.z + rng.randf_range(-30.0, 30.0)))
 				_wobble(pts, pts.back(), v2 - d * 30.0)
 				for o: float in [-30.0, -20.0, -7.0, 7.0, 20.0, 34.0]:
 					pts.append(v2 + d * o)
@@ -352,21 +352,21 @@ func _dump_spot(tg: Variant, c: Vector3, d: Vector3) -> Array:
 ## that neither starts behind a moat. (The small map stays dry.)
 func _lay_water() -> void:
 	var w: WaterMap = world.water
-	var H := MapDims.HALF
-	if H < 300.0 or world.settings.get("dry", false):
+	var half := MapDims.HALF
+	if half < 300.0 or world.settings.get("dry", false):
 		return
-	w.coast = {"x": H - rng.randf_range(150.0, 172.0), "s": rng.randf() * 100.0}
-	var x0 := -H * rng.randf_range(0.44, 0.52)
+	w.coast = {"x": half - rng.randf_range(150.0, 172.0), "s": rng.randf() * 100.0}
+	var x0 := -half * rng.randf_range(0.44, 0.52)
 	var ph := rng.randf() * TAU
 	var amp := rng.randf_range(24.0, 36.0)
 	var pts := PackedVector3Array()
-	var z := -H - 24.0
-	while z <= H + 24.0:
+	var z := -half - 24.0
+	while z <= half + 24.0:
 		pts.append(Vector3(x0 + amp * sin(z * 0.0125 + ph) + 11.0 * sin(z * 0.033 + ph * 2.0), 0, z))
 		z += 10.0
 	w.rivers = [{"pts": pts, "w": rng.randf_range(18.0, 24.0)}]
 	for s: float in [-1.0, 1.0]:
-		var fz: float = s * H * rng.randf_range(0.32, 0.55)
+		var fz: float = s * half * rng.randf_range(0.32, 0.55)
 		var best := pts[0]
 		for p in pts:
 			if absf(p.z - fz) < absf(best.z - fz):
@@ -377,13 +377,13 @@ func _lay_water() -> void:
 		var px := rng.randf_range(90.0, 190.0) * side
 		if side < 0.0:
 			px = maxf(px, x0 + 80.0)
-		w.ponds.append({"c": Vector3(px, 0, s * rng.randf_range(H * 0.32, H * 0.55)), "r": rng.randf_range(15.0, 24.0), "s": rng.randf() * 50.0})
+		w.ponds.append({"c": Vector3(px, 0, s * rng.randf_range(half * 0.32, half * 0.55)), "r": rng.randf_range(15.0, 24.0), "s": rng.randf() * 50.0})
 	w.paint_kinds()
 
 
 ## The roads stop at the sea (with a harbour quay out into it) and cross the
 ## river on bridges.
-func _roads_meet_water(tg) -> void:
+func _roads_meet_water(tg: Variant) -> void:
 	var w: WaterMap = world.water
 	if w.is_empty():
 		return
@@ -506,7 +506,7 @@ func _footbridges(kinds: RandomNumberGenerator) -> void:
 	if w.rivers.is_empty():
 		return
 	var pts: PackedVector3Array = w.rivers[0].pts
-	var H := MapDims.HALF
+	var half := MapDims.HALF
 	var taken: Array[Vector3] = []
 	taken.assign(w.fords)
 	for br: Variant in w.bridges:
@@ -516,7 +516,7 @@ func _footbridges(kinds: RandomNumberGenerator) -> void:
 		for attempt in 24:
 			var i := kinds.randi_range(2, pts.size() - 3)
 			var c: Vector3 = pts[i]
-			if signf(c.z) != side or absf(c.z) > H - 70.0 or absf(c.z) < 40.0:
+			if signf(c.z) != side or absf(c.z) > half - 70.0 or absf(c.z) < 40.0:
 				continue
 			var clear_v := true
 			for t: Vector3 in taken:
@@ -1021,7 +1021,7 @@ func scenario(sname: String) -> void:
 			sqa.append(r.spawn_squad("mg_team", 0, a, Vector3(0, 0, 34)))
 			if not world.settings.get("static", false):
 				var ids := []
-				for sq in sqa:
+				for sq: Variant in sqa:
 					ids.append(sq.sid)
 				world.execute_cmd(a, {"t": "assault", "squads": ids, "pos": Vector3(-2, 0, -42), "face": Vector3(0, 0, -1)})
 		"solo":
@@ -1042,8 +1042,8 @@ func scenario(sname: String) -> void:
 			# the gun and the coax laid on them by hand (tests/pilot.test.mjs)
 			var gun: Vehicle = world.spawn("vehicle", {"vkind": "tank", "team": 0, "owner": a, "pos": Vector3(0, 0, 0), "yaw": 0.0})
 			gun.order_stop()
-			var GP := Soldier.Post
-			var poses := [GP.STAND, GP.CROUCH, GP.PRONE]
+			var post := Soldier.Post
+			var poses := [post.STAND, post.CROUCH, post.PRONE]
 			var ranges := [25.0, 45.0, 65.0, 120.0]
 			for ri in ranges.size():
 				for pi in poses.size():
@@ -1080,24 +1080,24 @@ func scenario(sname: String) -> void:
 			# every kind of man on foot, side by side and standing easy: the
 			# Coalition's in a row in front, the Rebels' behind (how each job
 			# is dressed and what he carries, for screenshots)
-			var P2 := Soldier.Post
-			var A2 := Soldier.Act
+			var post2 := Soldier.Post
+			var act2 := Soldier.Act
 			var rows2 := [["rifleman", "mg_gunner", "at_soldier", "aa_soldier", "engineer", "medic", "mortar_gunner", "commander"],
 				["fighter", "pkm", "rpg", "igla", "digger", "r_medic", "r_mortar", "fpv_op"]]
 			for team in 2:
 				var row: Array = rows2[team]
 				for i in row.size():
 					world.spawn("soldier", {"utype": row[i], "team": team, "owner": a if team == 0 else b, "pos": Vector3(-8.75 + i * 2.5, 0, 4.0 - team * 4.0),
-						"yaw": 0.0, "name": "L%d%d" % [team, i], "dpose": [P2.STAND, A2.IDLE, 0, 0.0]})
+						"yaw": 0.0, "name": "L%d%d" % [team, i], "dpose": [post2.STAND, act2.IDLE, 0, 0.0]})
 		"poses":
 			# animation gallery: every stance frozen in a row, three-quarter view
-			var P := Soldier.Post
-			var A := Soldier.Act
+			var posts := Soldier.Post
+			var act := Soldier.Act
 			var rows := [
-				[[P.STAND, A.IDLE, 0, 0.0], [P.STAND, A.SHOOT, 0, 0.0], [P.STAND, A.RELOAD, 0, 0.0], [P.STAND, A.WALK, 0, 1.6], [P.STAND, A.RUN, 0, 4.8], [P.STAND, A.THROW, 0, 0.0]],
-				[[P.CROUCH, A.IDLE, 0, 0.0], [P.CROUCH, A.SHOOT, 0, 0.0], [P.CROUCH, A.WALK, 0, 1.5], [P.LEAN_L, A.SHOOT, 0, 0.0], [P.LEAN_R, A.SHOOT, 0, 0.0], [P.CROUCH, A.RELOAD, 0, 0.0]],
-				[[P.PRONE, A.IDLE, 0, 0.0], [P.PRONE, A.SHOOT, 0, 0.0], [P.PRONE, A.CRAWL, 0, 1.0], [P.STAND, A.IDLE, 2, 0.0], [P.STAND, A.IDLE, 2, 0.0], [P.STAND, A.IDLE, 2, 0.0]],
-				[[P.STAND, A.SHOOT, 0, 0.0, Soldier.F_OVERWALL], [P.STAND, A.IDLE, 0, 0.0, Soldier.F_OVERWALL], [P.PRONE, A.CRAWL, 0, 0.75], [P.CROUCH, A.IDLE, 0, 0.0], [P.STAND, A.SHOOT, 0, 0.0, Soldier.F_OVERWALL], [P.PRONE, A.CRAWL, 0, 0.75, 0, 0, 1.57]],
+				[[posts.STAND, act.IDLE, 0, 0.0], [posts.STAND, act.SHOOT, 0, 0.0], [posts.STAND, act.RELOAD, 0, 0.0], [posts.STAND, act.WALK, 0, 1.6], [posts.STAND, act.RUN, 0, 4.8], [posts.STAND, act.THROW, 0, 0.0]],
+				[[posts.CROUCH, act.IDLE, 0, 0.0], [posts.CROUCH, act.SHOOT, 0, 0.0], [posts.CROUCH, act.WALK, 0, 1.5], [posts.LEAN_L, act.SHOOT, 0, 0.0], [posts.LEAN_R, act.SHOOT, 0, 0.0], [posts.CROUCH, act.RELOAD, 0, 0.0]],
+				[[posts.PRONE, act.IDLE, 0, 0.0], [posts.PRONE, act.SHOOT, 0, 0.0], [posts.PRONE, act.CRAWL, 0, 1.0], [posts.STAND, act.IDLE, 2, 0.0], [posts.STAND, act.IDLE, 2, 0.0], [posts.STAND, act.IDLE, 2, 0.0]],
+				[[posts.STAND, act.SHOOT, 0, 0.0, Soldier.F_OVERWALL], [posts.STAND, act.IDLE, 0, 0.0, Soldier.F_OVERWALL], [posts.PRONE, act.CRAWL, 0, 0.75], [posts.CROUCH, act.IDLE, 0, 0.0], [posts.STAND, act.SHOOT, 0, 0.0, Soldier.F_OVERWALL], [posts.PRONE, act.CRAWL, 0, 0.75, 0, 0, 1.57]],
 			]
 			# a low wall in front of the over-the-wall men
 			for wx: float in [-7.5, -4.5, 4.5]:
@@ -1105,9 +1105,9 @@ func scenario(sname: String) -> void:
 			# fighting from cover, each man behind a wall of the height he's posed
 			# for: kneeling over it, ducked behind it, standing over a chest-high
 			# one, prone behind a low one, firing blind, reloading down behind it
-			var F := Soldier.F_OVERWALL
-			var cov := [[P.CROUCH, A.SHOOT, 0, 0.0, F, 0.92, 1], [P.CROUCH, A.IDLE, 0, 0.0, 0, 0.92, 1], [P.STAND, A.SHOOT, 0, 0.0, F, 1.32, 1],
-				[P.PRONE, A.SHOOT, 0, 0.0, F, 0.48, 1], [P.CROUCH, A.SHOOT, 0, 0.0, 0, 1.0, 2], [P.CROUCH, A.RELOAD, 0, 0.0, 0, 1.0, 1]]
+			var overwall := Soldier.F_OVERWALL
+			var cov := [[posts.CROUCH, act.SHOOT, 0, 0.0, overwall, 0.92, 1], [posts.CROUCH, act.IDLE, 0, 0.0, 0, 0.92, 1], [posts.STAND, act.SHOOT, 0, 0.0, overwall, 1.32, 1],
+				[posts.PRONE, act.SHOOT, 0, 0.0, overwall, 0.48, 1], [posts.CROUCH, act.SHOOT, 0, 0.0, 0, 1.0, 2], [posts.CROUCH, act.RELOAD, 0, 0.0, 0, 1.0, 1]]
 			for ci in cov.size():
 				var c: Array = cov[ci]
 				var h: float = c[5]
@@ -1120,8 +1120,8 @@ func scenario(sname: String) -> void:
 			# firing off to the side) and the grenade reflexes (kick, lying on
 			# it, cooking it standing and kneeling, the throw)
 			var gaits := [
-				[[P.STAND, A.WALK, 0, 1.5], [P.STAND, A.RUN, 0, 3.4], [P.STAND, A.RUN, 0, 5.3], [P.CROUCH, A.WALK, 0, 1.6], [P.CROUCH, A.RUN, 0, 3.6], [P.STAND, A.SHOOT, 0, 1.5, Soldier.F_SHOOTING, 0, 1.4]],
-				[[P.STAND, A.KICK, 0, 0.0], [P.PRONE, A.SMOTHER, 0, 0.0], [P.STAND, A.COOK, 0, 0.0], [P.CROUCH, A.COOK, 0, 0.0], [P.STAND, A.THROW, 0, 0.0], [P.CROUCH, A.SHOOT, 0, 1.2, Soldier.F_SHOOTING, 0, -1.4]],
+				[[posts.STAND, act.WALK, 0, 1.5], [posts.STAND, act.RUN, 0, 3.4], [posts.STAND, act.RUN, 0, 5.3], [posts.CROUCH, act.WALK, 0, 1.6], [posts.CROUCH, act.RUN, 0, 3.6], [posts.STAND, act.SHOOT, 0, 1.5, Soldier.F_SHOOTING, 0, 1.4]],
+				[[posts.STAND, act.KICK, 0, 0.0], [posts.PRONE, act.SMOTHER, 0, 0.0], [posts.STAND, act.COOK, 0, 0.0], [posts.CROUCH, act.COOK, 0, 0.0], [posts.STAND, act.THROW, 0, 0.0], [posts.CROUCH, act.SHOOT, 0, 1.2, Soldier.F_SHOOTING, 0, -1.4]],
 			]
 			for gi in gaits.size():
 				for ci: Variant in gaits[gi].size():
@@ -2368,9 +2368,9 @@ func _wing(c: Vector3, b: Basis, axis: float, w: float, d: float, k0: int, n: in
 		var flush := (e == 0 and k0 == 0) or (e == 1 and k0 + n == bays)
 		var z0 := d * 0.5 - 0.2 if flush else d * 0.5 + 0.2
 		var z1 := d * 0.5 + wd - 0.2
-		var L := z1 - z0
-		var segs := maxi(1, int(round(L / 2.8)))
-		var seg_len := L / segs
+		var length := z1 - z0
+		var segs := maxi(1, int(round(length / 2.8)))
+		var seg_len := length / segs
 		var yaw := axis + PI * 0.5 + (PI if e == 0 else 0.0)
 		for k in segs:
 			var wp := c + b * Vector3(x, 0, z0 + (k + 0.5) * seg_len)

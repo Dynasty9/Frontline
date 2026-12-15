@@ -21,7 +21,7 @@ extends RefCounted
 ## attacks on its own. If the assault is cut up or pinned it falls back to the
 ## assault position and fights from there until it can go again.
 
-var world
+var world: Variant
 var team := 0
 var objective := Vector3.ZERO
 var axis := Vector3.FORWARD  # direction of the attack
@@ -69,20 +69,20 @@ static func make(w: Variant, sqs: Array, obj: Vector3, face: Vector3) -> AttackP
 		# the squad with the most firepower (or the one nearest the axis) is the base of fire
 		var best: Variant = live[0]
 		var bs := -1e9
-		for sq in live:
+		for sq: Variant in live:
 			var sc := 0.0
-			for m in sq.alive_members():
+			for m: Variant in sq.alive_members():
 				sc += 3.0 if m.utype in ["mg_gunner", "pkm"] else 1.0
 			sc -= Defs.flat(sq.centroid() - c).length() * 0.02
 			if sc > bs:
 				bs = sc
 				best = sq
 		p.support.append({"sq": best, "team": -1})
-		for sq in live:
+		for sq: Variant in live:
 			if sq != best:
 				p.assault.append({"sq": sq, "team": -1})
 	else:
-		var sq = live[0]
+		var sq: Variant = live[0]
 		var alive: Array = sq.alive_members()
 		if alive.size() < 4:
 			return null
@@ -103,7 +103,7 @@ static func _split_fire_teams(sq: Variant) -> void:
 	var ld: Variant = sq.get_leader()
 	var a := []
 	var b := []
-	for m in alive:
+	for m: Variant in alive:
 		if m.utype in ["mg_gunner", "pkm"]:
 			a.append(m)
 		elif m == ld or m.utype in ["medic", "r_medic", "at_soldier", "rpg"]:

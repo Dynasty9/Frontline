@@ -162,7 +162,7 @@ func _ready() -> void:
 			WildlifeModels.bird_mesh(0.52, 0.1, 0.86, 0.16, 0.05, 0.055, Vector2(0.03, 0.12), 0.06, 0.085),
 			WildlifeModels.rat_mesh(), WildlifeModels.hare_mesh(), WildlifeModels.fish_mesh(), WildlifeModels.dolphin_mesh(), WildlifeModels.crab_mesh(), WildlifeModels.deer_mesh(), WildlifeModels.coyote_mesh(), WildlifeModels.bear_mesh()])
 		var m: Array = []
-		for sh in shaders:
+		for sh: Variant in shaders:
 			var mat := ShaderMaterial.new()
 			mat.shader = sh
 			mat.set_shader_parameter("detail", LEVELS - 1 - lv)
@@ -212,7 +212,7 @@ func apply_settings() -> void:
 	_herds.clear()
 	_dead.clear()
 	_fires.clear()
-	for b in _b:
+	for b: Variant in _b:
 		(b as Batch).clear()
 	_first = true
 	if level == 0:
@@ -238,7 +238,7 @@ func apply_settings() -> void:
 		_schools.append(School.new())
 	for i: Variant in PODS[li]:
 		_pods.append(Pod.new())
-	for i in DEER_HERDS[li]:
+	for i: Variant in DEER_HERDS[li]:
 		_herds.append(Herd.new(DEER))
 	_herds.append(Herd.new(COYOTE))
 	_herds.append(Herd.new(BEAR))
@@ -270,7 +270,7 @@ func _debug_report(t0: int, dt: float) -> void:
 	if _dbg_t < 5.0:
 		return
 	var drawn: Array = []
-	for b in _b:
+	for b: Variant in _b:
 		drawn.append((b as Batch).drawn())
 	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin crab deer coyote bear)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
 	_dbg_fright.clear()
@@ -369,9 +369,9 @@ func _tick(dt: float) -> void:
 		_crab(c, dt)
 	for s: Variant in _schools:
 		_swim(s, dt)
-	for p in _pods:
+	for p: Variant in _pods:
 		_pod(p, dt)
-	for h in _herds:
+	for h: Variant in _herds:
 		_herd(h, dt)
 	_carcasses(dt)
 	if _first:
@@ -414,9 +414,9 @@ func _plan() -> void:
 		c.want = true
 	for s: Variant in _schools:
 		s.want = true
-	for p in _pods:
+	for p: Variant in _pods:
 		p.want = true
-	for h in _herds:
+	for h: Variant in _herds:
 		h.want = not (h.kind == BEAR and mood == "snow")  # (a bear sleeps the winter through)
 
 
@@ -491,12 +491,12 @@ func startle(p: Vector3, r: float) -> void:
 	for sc: Variant in _schools:
 		if sc.on and _d2(sc.c, p) < r2 * 0.2:
 			_dart(sc, p)
-	for pd in _pods:
+	for pd: Variant in _pods:
 		if pd.on and _d2(pd.c, p) < r2 * 0.5:
 			pd.aim = _yaw_away(pd.c, p)  # (turning away, not snapping round)
 			pd.hurry = 8.0
 	# (big game hears a shot from further off than a hare does)
-	for h in _herds:
+	for h: Variant in _herds:
 		if h.on and h.mode != Herd.FLEE and _d2(h.c, p) < r2 * 2.0:
 			_fright(BEAST_NAME[h.kind - DEER], "fire")
 			_bolt(h, p)

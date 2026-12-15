@@ -151,7 +151,7 @@ static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: flo
 		var eb := Vector3(sx * span * 0.27, wy, chord * 0.62)
 		var tip := Vector3(sx * span * 0.5, wy, chord * 0.2)
 		var tb := Vector3(sx * span * 0.45, wy, chord * 0.7)
-		for tri in [[[rf, P_WING], [ef, P_WING], [rb, P_WING]], [[ef, P_WING], [eb, P_WING], [rb, P_WING]],
+		for tri: Variant in [[[rf, P_WING], [ef, P_WING], [rb, P_WING]], [[ef, P_WING], [eb, P_WING], [rb, P_WING]],
 				[[ef, P_WING], [tip, P_TIP], [eb, P_WING]], [[tip, P_TIP], [tb, P_TIP], [eb, P_WING]]]:
 			_flat(st, [[tri[0][0], tri[0][1], 1.0], [tri[1][0], tri[1][1], 1.0], [tri[2][0], tri[2][1], 1.0]], Vector3.UP, bw * 0.6)
 	return st.commit()

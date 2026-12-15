@@ -682,7 +682,7 @@ func _mission_text(s: Dictionary) -> Array:
 	var rows := [["SIDE", side], ["AREA", "Mountain valleys, rivers and towns, %d x %d m" % [int(s.get("map_size", 1024)), int(s.get("map_size", 1024))]]]
 	if String(s.get("scenario", "")) == "" and not (s.get("ai_teams", []) as Array).is_empty():
 		var lv := []
-		for t in s.get("ai_teams", []):
+		for t: Variant in s.get("ai_teams", []):
 			var n := String(Defs.AI_LEVELS[Defs.ai_level_of(s, int(t))].name)
 			if not n in lv:
 				lv.append(n)

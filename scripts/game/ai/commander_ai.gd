@@ -864,9 +864,9 @@ func _military(sqs: Array) -> void:
 				# the squad with a gun or rockets, nearest the site
 				var best: Squad = null
 				var bs := -1e9
-				for sq in free:
+				for sq: Variant in free:
 					var s := -Defs.flat(sq.centroid() - site[0]).length() * 0.05
-					for m in sq.alive_members():
+					for m: Variant in sq.alive_members():
 						if m.utype in ["mg_gunner", "pkm"]:
 							s += 6.0
 						elif m.rockets > 0:
