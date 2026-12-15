@@ -1,6 +1,6 @@
 extends UnitTest
 ## With the native library the world's "who is near here" lookups (units_near,
-## soldiers_near, enemy_squads_near, soldiers_by_line) ask the UnitGrid it
+## soldiers_near, enemy_squads_near, soldiers_by_line, soldiers_near_line) ask the UnitGrid it
 ## builds once a tick, which measures the units in reach from where they are
 ## now, instead of going through its own cells. They must give just what the
 ## cells give, in the same order: before anyone moves, after men (and
@@ -67,6 +67,12 @@ func _asks(w: World) -> Array:
 		if i % 9 == 0:
 			b = Vector3(p.x, 0, b.z)  # (straight along z)
 		out.append(_ids(w.soldiers_by_line(p, b, [0.5, 2.0, 7.0][i % 3])))
+		# a round's flight, as Combat._suppress asks along it and measures
+		# the men it brings (the grid hands it only those who might be near)
+		var a3 := p + Vector3(0, rng.randf_range(0.3, 2.0), 0)
+		var b3 := b + Vector3(0, rng.randf_range(-1.0, 3.0), 0)
+		var near_flight := func(s: Soldier) -> bool: return Defs.dist_point_segment(s.position + Vector3(0, 1.0, 0), a3, b3) < 3.0
+		out.append(_ids(w.soldiers_near_line(a3, b3, 3.0).filter(near_flight)))
 	return out
 
 
