@@ -63,6 +63,7 @@ var cross_road := PackedVector3Array()  # edge to edge through the town
 var hamlet := {}  # the first of the hamlets
 var hamlets: Array = []  # {"c": centre, "d": road direction} of every village on the country roads
 var poles: Array = []  # [base, yaw] of every utility pole (town and country)
+var keep_clear: Array = []  # [centre, half, yaw] of each place the country power line keeps off (a filling station's apron)
 var _fronts: Array = []  # front wall tops of houses, for the service drops
 var _fence_keys := {}
 var _depth := LOT_D  # depth of the lot being built (shallower where the block is crowded)
@@ -1925,16 +1926,32 @@ func country_power() -> void:
 			next = along + 34.0
 			var t: Vector3 = Defs.flat(poly[mini(i + 1, poly.size() - 1)] - poly[maxi(i - 1, 0)]).normalized()
 			var p: Vector3 = poly[i] + _perp(t) * side * 4.6
-			if rect.grow(2.0).has_point(Vector2(p.x, p.z)) or not Defs.in_map(p, 3.0) or not mg._is_free(p, Vector2(0.3, 0.3), 0.0, 0.3, true):
+			if _kept_clear(p, 4.0):
+				# (a line doesn't run across a filling station's forecourt: it
+				# crosses the road ahead of it and carries on along the other side)
+				side = -side
+				p = poly[i] + _perp(t) * side * 4.6
+				prev = null
+			if rect.grow(2.0).has_point(Vector2(p.x, p.z)) or not Defs.in_map(p, 3.0) or _kept_clear(p, 4.0) or not mg._is_free(p, Vector2(0.3, 0.3), 0.0, 0.3, true):
 				prev = null
 				continue
 			var pole := [p, yaw_along(t), _perp(t) * side]
 			_d("pole", p, pole[1])
 			_reserve(p, Vector2(0.3, 0.3), 0.0)
 			poles.append(pole)
-			if prev != null and (prev[0] as Vector3).distance_to(p) < 46.0:
+			if prev != null and (prev[0] as Vector3).distance_to(p) < 46.0 and not _kept_clear(((prev[0] as Vector3) + p) * 0.5, 4.0):
 				_d("wire", prev[0], prev[1], [p, pole[1]])
 			prev = pole
+
+
+## Whether `p` is within `grow` of a place the power line keeps off.
+func _kept_clear(p: Vector3, grow: float) -> bool:
+	for k: Array in keep_clear:
+		var local := Basis(Vector3.UP, float(k[2])).inverse() * (p - (k[0] as Vector3))
+		var half: Vector2 = k[1]
+		if absf(local.x) < half.x + grow and absf(local.z) < half.y + grow:
+			return true
+	return false
 
 
 ## Hedged fields along the roads: a hedge parallel to the road a little way

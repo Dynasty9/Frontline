@@ -42,6 +42,7 @@ const BREAKABLE := {
 	"hen_house": [Vector3(3.6, 1.6, 3.0), 40.0], "barrow": [Vector3(0.7, 0.7, 1.5), 20.0],
 	"sign_park": [Vector3(0.5, 2.6, 0.15), 25.0], "pay_station": [Vector3(0.5, 1.75, 0.4), 120.0],
 	"fuel_island": [Vector3(5.2, 2.2, 1.2), 600.0], "fuel_pylon": [Vector3(1.8, 6.5, 0.5), 500.0],
+	"fuel_kit": [Vector3(1.6, 1.6, 0.8), 60.0],
 }
 
 var world
@@ -1153,15 +1154,22 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			BuildingRoadside.canopy(BuildingKit.baked(_bake, rng, _at), int(fc.x), fc.y, fc.z, rng)
 		"fuel_island":
 			BuildingRoadside.island(BuildingKit.baked(_bake, rng, _at), int(ex), rng)
+			# (where the cars stand to fill up, the drips of years)
+			for z: float in [-1.9, 1.9]:
+				for i: int in rng.randi_range(1, 2):
+					_stain(Vector3(rng.randf_range(-2.0, 2.0), 0, z + rng.randf_range(-0.3, 0.3)), Vector2(rng.randf_range(0.5, 1.0), rng.randf_range(0.35, 0.6)), rng.randf_range(0.3, 0.6))
 		"fuel_pylon":
 			BuildingRoadside.pylon(BuildingKit.baked(_bake, rng, _at), int(ex), rng)
+		"fuel_shopfront":
+			# the station shop's brand fascia and door canopy: its brand, its width
+			var sf: Vector2 = ex
+			BuildingRoadside.shopfront(BuildingKit.baked(_bake, rng, _at), int(sf.x), sf.y)
+		"fuel_kit":
+			# a forecourt's odds and ends: its brand, which
+			var fk2: Vector2 = ex
+			BuildingRoadside.kit(BuildingKit.baked(_bake, rng, _at), int(fk2.x), int(fk2.y), rng)
 		"forecourt":
-			# a filling station's apron: asphalt, kerbed along the back and sides
-			var fo: Vector3 = ex
-			_m(Res.box(Vector3(fo.x, 0.04, fo.z)), "asphalt", Vector3(0, 0.025, 0), null, Vector3.ZERO, false, true)
-			for side: float in [-1.0, 1.0]:
-				_m(Res.box(Vector3(0.15, 0.12, fo.z)), "curbstone", Vector3(side * (fo.x * 0.5 - 0.075), 0.06, 0), null, Vector3.ZERO, false, true)
-			_m(Res.box(Vector3(fo.x, 0.12, 0.15)), "curbstone", Vector3(0, 0.06, fo.z * 0.5 - 0.075), null, Vector3.ZERO, false, true)
+			_make_forecourt(ex)
 		"planter":
 			# (BuildingStreet)
 			BuildingStreet.planter(BuildingKit.baked(_bake, rng, _at), rng)
@@ -1500,6 +1508,53 @@ func _make_lot_pave(ex: Variant) -> void:
 	for side: float in [-1.0, 1.0]:
 		_m(Res.box(Vector3(0.15, 0.12, lp.z)), "curbstone", Vector3(side * (lp.x * 0.5 - 0.075), 0.06, 0), null, Vector3.ZERO, false, true)
 	_m(Res.box(Vector3(lp.x, 0.12, 0.15)), "curbstone", Vector3(0, 0.06, lp.y * (lp.z * 0.5 - 0.075)), null, Vector3.ZERO, false, true)
+
+
+## A filling station's apron (RoadsideStops._fuel lays the station out; the
+## apron is BuildingRoadside.APRON_Z in from the road's verge line, which is
+## `b` here): asphalt, kerbed along the back and sides, the kerbed verge
+## islands along the road with the ways in and out between them, their
+## arrows, the parking bays, the drain across it, the tank fills.
+func _make_forecourt(ex: Variant) -> void:
+	var fo: Vector3 = ex
+	var b := Vector3(0, 0, -BuildingRoadside.APRON_Z)
+	var white := Color(0.94, 0.94, 0.9)
+	var yellow := Color(0.9, 0.72, 0.12)
+	_m(Res.box(Vector3(fo.x, 0.04, fo.z)), "asphalt", Vector3(0, 0.025, 0), null, Vector3.ZERO, false, true)
+	for side: float in [-1.0, 1.0]:
+		_m(Res.box(Vector3(0.15, 0.12, fo.z)), "curbstone", Vector3(side * (fo.x * 0.5 - 0.075), 0.06, 0), null, Vector3.ZERO, false, true)
+	_m(Res.box(Vector3(fo.x, 0.12, 0.15)), "curbstone", Vector3(0, 0.06, fo.z * 0.5 - 0.075), null, Vector3.ZERO, false, true)
+	# the verge islands along the road, grassed inside their kerbs: a way in
+	# on the left, out on the right
+	for isl: Vector2 in [Vector2(-14.0, -10.0), Vector2(-3.0, 3.0), Vector2(11.0, 14.0)]:
+		var cx := (isl.x + isl.y) * 0.5
+		var wd := isl.y - isl.x
+		_m(Res.box(Vector3(wd, 0.16, 1.4)), "curbstone", b + Vector3(cx, 0.08, -0.8), null, Vector3.ZERO, false, true)
+		_m(Res.box(Vector3(wd - 0.3, 0.02, 1.1)), "turf", b + Vector3(cx, 0.165, -0.8), Color(0.42, 0.5, 0.26), Vector3.ZERO, false)
+	for arrow: Vector3 in [Vector3(-6.6, 2.4, 1.0), Vector3(7.2, 2.4, -1.0)]:
+		var tip := b + Vector3(arrow.x, 0.045, arrow.y + arrow.z * 1.2)
+		_m(Res.box(Vector3(0.18, 0.01, 2.0)), "road_paint", b + Vector3(arrow.x, 0.044, arrow.y - arrow.z * 0.1), white, Vector3.ZERO, false, true)
+		for s2: float in [-1.0, 1.0]:
+			var r := Vector3(0, s2 * 0.6 * arrow.z, 0)
+			_m(Res.box(Vector3(0.18, 0.01, 0.9)), "road_paint", tip - Basis.from_euler(r) * Vector3(0, 0, 0.4 * arrow.z), white, r, false, true)
+	# the bays: before the shop's front, along the back
+	for i: int in 4:
+		_m(Res.box(Vector3(0.1, 0.01, 4.6)), "road_paint", b + Vector3(6.0 + i * 2.5, 0.044, 10.9), white, Vector3.ZERO, false, true)
+		_m(Res.box(Vector3(0.1, 0.01, 4.6)), "road_paint", b + Vector3(-11.0 + i * 2.5, 0.044, 19.5), white, Vector3.ZERO, false, true)
+	# the pavement along the shop's front
+	_m(Res.box(Vector3(11.0, 0.12, 1.5)), "pavement", b + Vector3(5.0, 0.06, 13.95), null, Vector3.ZERO, false, true)
+	_m(Res.box(Vector3(11.0, 0.13, 0.15)), "curbstone", b + Vector3(5.0, 0.065, 13.25), null, Vector3.ZERO, false, true)
+	# the drain across the apron between the canopy and the shop
+	_m(Res.box(Vector3(19.0, 0.012, 0.32)), "metal_dark", b + Vector3(-4.0, 0.046, 12.3), Color(0.12, 0.12, 0.12), Vector3.ZERO, false)
+	# the tank fills beside the canopy, boxed in yellow
+	BuildingRoadside.fills(BuildingKit.baked(_bake, rng, _at).at_point(b + Vector3(-12.2, 0, 7.5)), 4)
+	for z: float in [5.0, 10.0]:
+		_m(Res.box(Vector3(1.6, 0.01, 0.12)), "road_paint", b + Vector3(-12.2, 0.044, z), yellow, Vector3.ZERO, false, true)
+	for x: float in [-13.0, -11.4]:
+		_m(Res.box(Vector3(0.12, 0.01, 5.0)), "road_paint", b + Vector3(x, 0.044, 7.5), yellow, Vector3.ZERO, false, true)
+	# stains where the cars wait to park
+	for i: int in 3:
+		_stain(b + Vector3(7.25 + i * 2.5, 0, 11.5), Vector2(0.6, 0.9), rng.randf_range(0.15, 0.4))
 
 
 func _bench(o: Vector3) -> void:

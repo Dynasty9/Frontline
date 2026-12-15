@@ -64,41 +64,76 @@ static func _nearest(tg: TownGen, c: Vector3) -> Array:
 
 
 ## A filling station: the forecourt off the road, the canopy over two pump
-## islands nearest it, the shop behind, the price sign at the road's edge
-## where the traffic sees it coming. All of it or none: no room, no station.
-static func _fuel(tg: TownGen, base: Vector3, n: Vector3, t: Vector3, brand: int) -> bool:
+## islands nearest it, the shop behind with its parking bays, the price sign
+## on the verge island where the traffic sees it coming, the hedge and trees
+## round its plot. All of it or none: no room, no station. Laid out in the
+## station's own frame: x along the road, z away from it, from `base` on the
+## verge line (see BuildingRoadside.APRON_Z).
+static func _fuel(tg: TownGen, base: Vector3, n: Vector3, _t: Vector3, brand: int) -> bool:
 	var mg: MapGen = tg.mg
 	var axis := atan2(n.x, n.z)
+	# (the frame's +x: the road's way as seen standing on the forecourt facing
+	# the shop, whichever way the road was drawn)
+	var t := Vector3(n.z, 0, -n.x)
+	var at := func(x: float, z: float) -> Vector3:
+		return base + t * x + n * z
 	var fc := base + n * 11.0
 	if not mg._is_free(fc, Vector2(14.0, 11.0), axis, 0.5) or tg._road_dist(fc, 12.0) < 12.0:
 		return false
-	var shop := base + n * 18.2 + t * 5.0
+	var shop: Vector3 = at.call(5.0, 18.2)
 	var entrances: Array[Vector3] = []
 	var plan := tg._plan(shop, 10.0, 7.0, 0.0, true)
 	plan.erase("storeys")
 	plan["flat"] = true
 	if not mg._house(shop, 10.0, 7.0, axis, 1.0, false, 0.15, entrances, false, plan):
 		return false
-	tg._d("awning", shop - n * 3.5, axis, Vector3(9.4, int(plan.get("color", -1)) + 1, tg.rng.randi() % 5))
+	tg._d("fuel_shopfront", shop - n * 3.5, axis, Vector2(brand, 10.0))
 	# (the apron runs on up to the road's edge, as a station's does: no verge
-	# between the pumps and the traffic)
-	var apron := fc - n * 0.75
+	# between the pumps and the traffic but the kerbed islands)
+	var apron := base + n * BuildingRoadside.APRON_Z
 	tg._d("forecourt", apron, axis, Vector3(28.0, 0, 23.5))
 	tg._pave(apron, axis, Vector3(28.0, 0, 23.5))
-	var cc := base + n * 7.0 - t * 2.0
+	var cc: Vector3 = at.call(-2.0, 7.0)
 	tg._d("fuel_canopy", cc, axis, Vector3(brand, 15.0, 9.0))
 	for z: float in [-1.9, 1.9]:
 		tg._d("fuel_island", cc + n * z, axis, brand)
-	tg._d("fuel_pylon", base + n * 0.6 - t * 12.5, TownGen.yaw_along(n), brand)
+	tg._d("fuel_pylon", at.call(-12.0, -0.8), TownGen.yaw_along(n), brand)
+	# its odds and ends: the air and water post by the way in, the gas cage
+	# and ice chest on the shop's pavement, the vent stack at the back, tyres
+	# by the shop's end
+	tg._d("fuel_kit", at.call(-12.5, 13.0), axis + PI * 0.5, Vector2(brand, 0))
+	tg._d("fuel_kit", at.call(1.3, 14.15), axis, Vector2(brand, 1))
+	tg._d("fuel_kit", at.call(8.8, 14.2), axis, Vector2(brand, 2))
+	tg._d("fuel_kit", at.call(-13.3, 21.4), axis + PI * 0.5, Vector2(brand, 3))
+	tg._d("fuel_kit", at.call(10.9, 19.5), axis - PI * 0.5, Vector2(brand, 4))
+	tg._d("bins", at.call(-0.8, 20.5), axis - PI * 0.5, 21)
 	tg._reserve(fc, Vector2(14.0, 11.0), axis)
-	# a car or two left at the pumps, one by the shop
+	tg.keep_clear.append([apron, Vector2(14.0, 11.75), axis])
+	# a car at the pumps, now and then a second; one or two in the bays
 	var car_yaw := axis + PI * 0.5
-	for z: float in [-3.8, 0.0, 3.8]:
-		if tg.rng.randf() < 0.4:
-			mg._try("car", cc + n * z + t * tg.rng.randf_range(-3.0, 3.0), car_yaw + (PI if tg.rng.randf() < 0.5 else 0.0), -1, {"variant": tg.rng.randi() % 5})
+	var lanes: Array[float] = [3.2, 7.0, 10.8]
+	var first := tg.rng.randi() % 3
+	for i: int in 3:
+		if i == first or tg.rng.randf() < 0.3:
+			mg._spawn("car", at.call(-2.0 + tg.rng.randf_range(-1.5, 1.5), lanes[i]), car_yaw + (PI if tg.rng.randf() < 0.5 else 0.0), -1, {"variant": tg.rng.randi() % 5})
+	var bays: Array[float] = [7.25, 9.75, 12.25]
+	var free := tg.rng.randi() % 3
+	for i: int in 3:
+		if i != free and (i == (free + 1) % 3 or tg.rng.randf() < 0.5):
+			mg._spawn("car", at.call(bays[i], 11.2), axis + tg.rng.randf_range(-0.04, 0.04), -1, {"variant": tg.rng.randi() % 5})
 	if tg.rng.randf() < 0.6:
-		mg._try("car", base + n * 18.0 - t * 8.5, axis + PI, -1, {"variant": tg.rng.randi() % 5})
-	tg._d("bins", shop - n * 2.2 + t * 6.2, axis, 21)
+		mg._spawn("car", at.call(-9.75 + (tg.rng.randi() % 3) * 2.5, 19.3), axis + PI + tg.rng.randf_range(-0.04, 0.04), -1, {"variant": tg.rng.randi() % 5})
+	# a hedge round the back and sides of its plot, trees behind it
+	for x: int in range(-12, 16, 4):
+		mg._try("low_wall", at.call(float(x), 23.6), axis, -1, {"size": Vector3(4.0, 1.0, 0.6), "variant": 1})
+	for sx: float in [-1.0, 1.0]:
+		for z: int in range(6, 24, 4):
+			mg._try("low_wall", at.call(sx * 15.4, float(z)), axis + PI * 0.5, -1, {"size": Vector3(4.0, 1.0, 0.6), "variant": 1})
+	for i: int in 4:
+		mg._try("tree", at.call(tg.rng.randf_range(-16.0, 16.0), tg.rng.randf_range(26.0, 30.0)), tg.rng.randf() * TAU, -1)
+	for sx: float in [-1.0, 1.0]:
+		if tg.rng.randf() < 0.7:
+			mg._try("tree", at.call(sx * tg.rng.randf_range(18.0, 21.0), tg.rng.randf_range(4.0, 20.0)), tg.rng.randf() * TAU, -1)
 	return true
 
 
