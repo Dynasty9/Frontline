@@ -3,7 +3,7 @@
   "summary": "Three battlefields laid out by hand for Play vs AI (Port Ilan, Dravik Valley, Halmen Pass), and Holdout now fought at Ostrevo Bend.",
   "medium": "motion",
   "rendered_on": "NVIDIA GeForce RTX 3090 (Vulkan), Forward+ (Cinematic preset), Windows 11",
-  "stage": "Filmed on the reference PC (RTX 3090). Game capture with python tools/launch.py look --preset cinematic (Cinematic, Forward+, 1600x900, fixed 30 fps, hidden desktop) and --engine=--write-movie, --nohud --quit-after=14, one take per place: --aivai --seed=3 --mood=day --map=port_ilan --focus=0,0 --zoom=330 --pitch=-35 --cam-yaw=-0.8 --pan=4,0; --map=dravik_valley --focus=380,480 --zoom=190 --pitch=-30 --cam-yaw=0.9 --pan=4,0; --map=halmen_pass --focus=90,-60 --zoom=330 --pitch=-22 --cam-yaw=3.14 --pan=3,0; --mission=holdout --seed=3 --focus=0,185 --zoom=230 --pitch=-30 --cam-yaw=0.7 --pan=3,0 (the mission sets its own weather). Frames 256-387 of each take joined with 12-frame crossfades (16.4 s), VP9 CRF 36 yuv420p BT.709, no audio, through ffmpeg 7.1; the poster is frame 316 of the Port Ilan take. The five stills are --screenshot renders (--shot-at=11) from the same takes, shown in the pull request only; the fifth is a filling station outside Port Ilan (--map=port_ilan --focus=-36,339 --zoom=45 --pitch=-25 --cam-yaw=2.4).",
+  "stage": "Filmed on the reference PC (RTX 3090). Game capture with python tools/launch.py look --preset cinematic (Cinematic, Forward+, 1600x900, fixed 30 fps, hidden desktop) and --engine=--write-movie, --nohud --quit-after=14, one take per place: --aivai --seed=3 --mood=day --map=port_ilan --focus=0,0 --zoom=330 --pitch=-35 --cam-yaw=-0.8 --pan=4,0; --map=dravik_valley --focus=380,480 --zoom=190 --pitch=-30 --cam-yaw=0.9 --pan=4,0; --map=halmen_pass --focus=90,-60 --zoom=330 --pitch=-22 --cam-yaw=3.14 --pan=3,0; --mission=holdout --seed=3 --focus=0,185 --zoom=230 --pitch=-30 --cam-yaw=0.7 --pan=3,0 (the mission sets its own weather). Frames 256-387 of each take joined with 12-frame crossfades (16.4 s), VP9 CRF 36 yuv420p BT.709, no audio, through ffmpeg 7.1; the poster is frame 316 of the Port Ilan take. The six stills are --screenshot renders (--shot-at=11) from the same takes, shown in the pull request only; the fifth is a filling station outside Port Ilan (--map=port_ilan --focus=-36,339 --zoom=45 --pitch=-25 --cam-yaw=2.4), the sixth the same station from the road (--focus=-40,335 --zoom=32 --pitch=-14 --cam-yaw=1.0).",
   "rationale": "New places are best shown as a player first sees them: one clip moving through all four from a high oblique view, each long enough to read its layout (the city on both canal banks and its bridges, a village among hedged fields, the town in the pass, the old-town street behind Holdout's HQ).",
   "source_ref": "claude/project-thread-5lv6vo after ee380d5 (main merged in; Godot 4.8, Windows 11, RTX 3090, Forward+ Cinematic, 1600x900)",
   "sources": [
@@ -39,8 +39,13 @@
     },
     {
       "file": "changelog/unreleased/premade-battlefields/filling-station.jpg",
-      "sha256": "cf52202059ce939a15876c8c2225c2d36937c00113432ad3be372a62ea371db1",
-      "caption": "A filling station on the road out of Port Ilan: canopy over the pumps, the shop behind, the price sign at the road (pull request still)"
+      "sha256": "b7c09f4b2e883c6bfc19d46e433698041663c397677352d68d4464f89dabf25d",
+      "caption": "A filling station on the road out of Port Ilan from above: canopy over the pumps, the shop and its bays behind, the price sign on the verge island (pull request still)"
+    },
+    {
+      "file": "changelog/unreleased/premade-battlefields/filling-station-front.jpg",
+      "sha256": "e3b63bfc6072835ce35848e32167930af444f4ee2b28ec6e1635dd82d41af9d8",
+      "caption": "The same filling station from the road: the ways in and out, the pumps, the shop's front (pull request still)"
     }
   ],
   "output": null
