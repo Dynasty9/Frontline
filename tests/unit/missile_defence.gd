@@ -79,7 +79,8 @@ func test_the_roster_gives_the_top_tanks_protection_and_each_side_a_gun_truck() 
 	for k: String in Defs.VEHICLES:
 		var d: Dictionary = Defs.VEHICLES[k]
 		if d.has("cram"):
-			guns[int(d.team)] += 1
+			if String(d.base) != "boat":  # (a warship's close-in guns guard her, not a position ashore)
+				guns[int(d.team)] += 1
 			var c: Dictionary = d.cram
 			check(float(c.r) >= 40.0 and float(c.r) <= 90.0, "%s guards a position, not the map (%d m)" % [k, int(c.r)])
 			check(float(c.p) > 0.3 and float(c.p) < 0.95, "%s misses now and then" % k)

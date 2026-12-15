@@ -166,6 +166,58 @@ func test_the_rifle_comes_up_to_his_eye() -> void:
 		h.queue_free()
 
 
+## With the infantry pack, his hands are the character's own, posed round the
+## textured carbine (or the AKM), the sight still on the line of the eye when
+## aimed, and the sleeves' cut ends (the elbows) below the edge of the view in
+## every way he holds the rifle.
+func test_the_characters_arms_hold_the_rifle() -> void:
+	var real := FirstPersonArms.baked(self)
+	if real.is_empty():
+		return  # (no infantry pack in this build: the simple hands, checked above)
+	check((real["arms"] as ArrayMesh).get_surface_count() > 0, "the arms baked")
+	var support: Vector3 = real["support"]
+	check(support.z < -0.2 and support.z > -0.4, "the other hand forward on the handguard (%s)" % support)
+	var cam := Camera3D.new()
+	cam.fov = 62.0
+	cam.near = CommanderHands.NEAR
+	add_child(cam)
+	for weapon: String in ["rifle", "ak"]:
+		var h := CommanderHands.make(0, weapon, null, self)
+		cam.add_child(h)
+		check(h.gun.get_node_or_null(^"Arms") != null, "%s: the character's arms on it" % weapon)
+		h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		var sight := h.rig.transform * h.gun.transform * Vector3(0.0, h.sight_y, 0.0)
+		near(sight.y, 0.0, 0.002, "%s aimed: the sight on the line of the eye" % weapon)
+		# where the sleeves were cut (at the elbows) must be off the picture,
+		# on a wide screen, in every way he holds it
+		var cut: Array[Vector3] = real["cut_ends"]
+		check(not cut.is_empty(), "%s: the sleeves' cut ends are known" % weapon)
+		for pose: Array in [["at the hip", 0.0, 0.0, -1.0, 0.0], ["aimed", 1.0, 0.0, -1.0, 0.0], ["sprinting", 0.0, 1.0, -1.0, 0.0],
+				["reloading", 0.0, 0.0, 0.5, 0.0], ["with the butt", 0.0, 0.0, -1.0, 1.0]]:
+			h.jab = pose[4]
+			h.pose(1.0, pose[1], pose[2], pose[3], 0.0, 0.0, Vector2.ZERO)
+			var xf := cam.global_transform.affine_inverse() * h.gun.global_transform
+			var into := _into_picture(cut, xf, 62.0 * lerpf(1.0, 0.62, pose[1]), 16.0 / 9.0)
+			check(into <= -0.03, "%s %s: the sleeves' cut ends are out of the picture (%.2f in)" % [weapon, pose[0], into])
+		h.jab = 0.0
+		h.free()
+	cam.free()
+
+
+## How far the nearest of `points` (in the gun's frame, `xf` to the camera's)
+## comes into a picture `fov` degrees high and `aspect` wide: 0 at its edge,
+## 1 in the middle, below 0 outside.
+func _into_picture(points: Array[Vector3], xf: Transform3D, fov: float, aspect: float) -> float:
+	var half := tan(deg_to_rad(fov * 0.5))
+	var most := -INF
+	for p: Vector3 in points:
+		var c := xf * p
+		if c.z > -0.005:
+			continue  # behind the near plane
+		most = maxf(most, 1.0 - maxf(absf(c.y / -c.z) / half, absf(c.x / -c.z) / (half * aspect)))
+	return most
+
+
 ## Shot from his right, his head is knocked to the left (turned and tilted
 ## away from it), and it springs back.
 func test_a_hit_knocks_his_head_away_from_it() -> void:
