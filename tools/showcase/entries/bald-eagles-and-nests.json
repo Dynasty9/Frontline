@@ -3,17 +3,17 @@
   "summary": "Out along the country roads, far from the town and villages, a few power poles carry a big stick nest on the crossarm, often with a bald eagle sitting on it; bald eagles also soar over water.",
   "medium": "motion",
   "stage": "An AI vs AI battle on seed 3 by day, filmed in the game at the country-road nest at (-12,-439), well away from the fighting",
-  "rationale": "The nest and its bird only make sense in their setting and in motion: the clip opens wide on the road and its pole line, then holds on one nest with the eagle sitting on it, looking about, until it launches and flies off.",
-  "source_ref": "69041dbe3 (claude/project-thread-5259ea), Godot 4.8; every take filmed on that one commit",
+  "rationale": "The nest and its bird only make sense in their setting and in motion: the clip opens wide on the road and its pole line, then a close look at the eagle sitting on its nest looking about, then a wider one as it drops off the nest and beats away.",
+  "source_ref": "766f000f0 (claude/project-thread-5259ea), Godot 4.8; every take filmed on that one commit",
   "sources": [
     {
       "file": "changelog/unreleased/bald-eagles-and-nests/bald-eagles-and-nests.webm",
-      "sha256": "4a812c7a73cd5ffb79c75e2a21c5b2719778932b45f989e531659c69ff4d5c03",
+      "sha256": "5c64db76fe7354a2e9966c1e7549715ea609cff740b994eed711da23f202f628",
       "caption": "A country road with its line of power poles, a bald eagle sitting on its stick nest on top of one, and the eagle taking off from it."
     },
     {
       "file": "changelog/unreleased/bald-eagles-and-nests/bald-eagles-and-nests.jpg",
-      "sha256": "e48db06118d8158f0af000f7196db89f9d0ae3e31146836730595ccf6c000337",
+      "sha256": "79fd7dc5b8c758190fc27acd14e57d151df30a2589dc85bb3c8d1422a2449f2d",
       "caption": "A bald eagle sitting on its stick nest on a country power pole."
     }
   ],
@@ -22,15 +22,16 @@
   "capture": {
     "renderer": "Forward+ (Vulkan) on the RTX 3090, Cinematic preset with depth of field off, 1600x900 at 30 fps, Godot 4.8",
     "command": "FL_DEBUG_WILDLIFE=1 python tools/launch.py look --preset cinematic --res 1600x900 --engine=--write-movie --engine=build/takes/TAKE.avi --engine=--fixed-fps --engine=30 -- --aivai --seed=3 --nohud --mood=day --set=dof:false ",
-    "context": "FL_WILDLIFE_FOLLOW=nest FL_WILDLIFE_LOOK=30,5,26 --focus=-12,-439 --zoom=45 --quit-after=14; 1.5-4.5 s used",
-    "perched": "FL_WILDLIFE_FOLLOW=nest FL_WILDLIFE_LOOK=6,1.6,5.5 --focus=-464,-11 --zoom=30 --quit-after=16; 2-7 s used (the poster is 5 s)",
-    "takeoff": "FL_WILDLIFE_FOLLOW=nest FL_WILDLIFE_LOOK=6,1.6,5.5 FL_NEST_FLUSH=9 --focus=-464,-11 --zoom=30 --quit-after=18; 7.5-11 s used",
-    "video": "11.5 s, three straight cuts (3 s, 5 s, 3.5 s), VP9 constrained quality (CRF 34, 7.5 Mb/s cap), no audio"
+    "context": "FL_WILDLIFE_FOLLOW=nest FL_WILDLIFE_LOOK=30,5,26 --focus=-12,-439 --zoom=45 --quit-after=8; 1.5-4.5 s used",
+    "perched": "FL_WILDLIFE_FOLLOW=nest FL_WILDLIFE_LOOK=3.5,1.2,3.5 --focus=-12,-439 --zoom=30 --quit-after=12; 2-7 s used (the poster is 5 s); a wider LOOK 6,1.6,5.5 take was also filmed and not used",
+    "takeoff": "FL_WILDLIFE_FOLLOW=nest FL_WILDLIFE_LOOK=6,1.6,5.5 FL_NEST_FLUSH=5 --focus=-12,-439 --zoom=30 --quit-after=15; 3.5-8.5 s used (it leaves the nest at about 5.6 s)",
+    "video": "13 s, three continuous takes with straight cuts between them (3 s, 5 s, 5 s), VP9 constrained quality (CRF 34, 6.5 Mb/s cap), no audio"
   },
   "limitations": [
-    "FOLLOW=nest picks the first nest with its bird at home, which on seed 3 is the one at (-12,-439), whatever --focus says.",
+    "FOLLOW=nest picks the first nest with its bird at home, which on seed 3 is the one at (-12,-439).",
     "The take-off is put on cue with FL_NEST_FLUSH, not by men or vehicles coming near.",
-    "The eagle is small in frame and simple low-poly like the other wildlife; in the take-off it is out of shot in well under a second.",
+    "In the take-off the eagle drops away low to the left and is out of frame about 1.5 s after it leaves; it isn't seen climbing.",
+    "In the wide opening shot the nest is small, on the pole beside the tree.",
     "No soaring bald eagle is shown."
   ]
 }
