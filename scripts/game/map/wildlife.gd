@@ -608,6 +608,7 @@ class Flock:
 	var dst := PackedVector3Array()  # on the ground: where a short flight to the front of the flock ends
 	var bh := PackedFloat32Array()  # each one's heading in the air last frame (how hard it's turning)
 	var bank := PackedFloat32Array()  # how far each is banked over
+	var aim := PackedFloat32Array()  # a duck afloat: the heading it's turning onto
 	var fdir := 0.0  # on the ground: the way the flock works across the field as it feeds
 	var k := 0.0  # its own offset in time
 
@@ -630,6 +631,7 @@ class Flock:
 		dst.remove_at(i)
 		bh.remove_at(i)
 		bank.remove_at(i)
+		aim.remove_at(i)
 		n -= 1
 		if n <= 0:
 			on = false
@@ -650,6 +652,7 @@ class Flock:
 		dst.resize(k_v)
 		bh.resize(k_v)
 		bank.resize(k_v)
+		aim.resize(k_v)
 
 
 func _flock(f: Flock, dt: float) -> void:
@@ -915,19 +918,21 @@ func _paddle(f: Flock, i: int, dt: float) -> void:
 		f.hop[i] = minf(1.0, f.hop[i] + dt / 2.6)  # (upended)
 	else:
 		f.p[i] += fw * 0.16 * dt
-		f.yaw[i] += sin(t * 0.37 + i * 1.9) * 0.25 * dt
+		f.aim[i] += sin(t * 0.37 + i * 1.9) * 0.25 * dt
+	# (a duck comes round slowly onto a new heading, it never spins on the spot)
+	f.yaw[i] += clampf(wrapf(f.aim[i] - y, -PI, PI), -0.9 * dt, 0.9 * dt)
 	f.act[i] -= dt
 	if f.act[i] <= 0.0:
 		f.act[i] = rng.randf_range(1.5, 5.0)
 		var to := f.c - f.p[i]
 		if not _fresh(f.p[i] + fw * 1.2) or Vector2(to.x, to.z).length() > 4.5:
-			f.yaw[i] = atan2(-to.x, -to.z) + rng.randf_range(-0.4, 0.4)
+			f.aim[i] = atan2(-to.x, -to.z) + rng.randf_range(-0.4, 0.4)
 		elif i > 0 and rng.randf() < 0.45:
 			# ducks swim one after another: in behind the next one along
 			var ly := f.yaw[i - 1]
 			var go := f.p[i - 1] + Vector3(sin(ly), 0.0, cos(ly)) * 0.9 - f.p[i]
 			if Vector2(go.x, go.z).length() > 0.4:
-				f.yaw[i] = atan2(-go.x, -go.z)
+				f.aim[i] = atan2(-go.x, -go.z)
 		elif rng.randf() < 0.3:
 			f.peck[i] = 1
 			f.hop[i] = 0.0
@@ -1136,6 +1141,7 @@ func _land(f: Flock) -> void:
 		f.lag[i] = clampf((sl.z / deep + 1.0) * 0.15, 0.0, 0.3) + rng.randf_range(0.0, 0.05)
 		# (birds on the ground stand mostly into the wind, which keeps their feathers flat)
 		f.yaw[i] = (_upwind() if rng.randf() < 0.7 else f.hd) + rng.randf_range(-0.9, 0.9)
+		f.aim[i] = f.yaw[i]
 		f.act[i] = rng.randf_range(0.5, 2.0)
 		f.hop[i] = 1.0
 		f.peck[i] = 0
@@ -1623,6 +1629,7 @@ class Wader:
 	var sz := PackedFloat32Array()
 	var row := PackedFloat32Array()  # its palette row
 	var lift := PackedFloat32Array()  # 0 on the ground, 1 up and in its place (each goes a moment after the last)
+	var bow := PackedFloat32Array()  # how far each leans into a stab or a peck (eased, so it never snaps)
 
 	func _init(cr: bool) -> void:
 		crane = cr
@@ -1636,6 +1643,7 @@ class Wader:
 		sz.clear()
 		row.clear()
 		lift.clear()
+		bow.clear()
 
 	func add(q: Vector3, y: float, s: float, r: int) -> void:
 		n += 1
@@ -1646,6 +1654,7 @@ class Wader:
 		sz.append(s)
 		row.append(r)
 		lift.append(0.0)
+		bow.append(0.0)
 
 	func remove(i: int) -> void:
 		n -= 1
@@ -1656,6 +1665,7 @@ class Wader:
 		sz.remove_at(i)
 		row.remove_at(i)
 		lift.remove_at(i)
+		bow.remove_at(i)
 		if n <= 0:
 			on = false
 
@@ -1684,13 +1694,20 @@ func _wade(w: Wader, dt: float) -> void:
 		var flap := 0.5
 		var up := 0.0
 		var pitch := 0.0
+		# a stab at something in the water, a crane's peck at the ground: a
+		# lean down and back up again, eased so that walking off mid-stab (or
+		# taking fright) never jerks the bird upright from one frame to the next
+		var bow_to := 0.0
+		var st := fposmod(t * 0.37 + i * 1.7, 4.0)
+		if lf <= 0.0 and w.tmr[i] > 0.0 and w.p[i].distance_squared_to(w.go[i]) < 0.01 and st < 0.6:
+			bow_to = sin(st / 0.6 * PI)
+		w.bow[i] = lerpf(w.bow[i], bow_to, minf(1.0, dt * 6.0))
 		if lf > 0.0:
 			var ph: float = w.ph + i * 0.9
 			flap = 0.5 + 0.5 * sin(ph)
 			up = clampf(cos(ph), 0.0, 1.0) * 0.5
 			pitch = 0.12 * (1.0 - lf)  # (beating hard up off the ground)
-		elif w.tmr[i] > 0.0 and w.p[i].distance_squared_to(w.go[i]) < 0.01 and fposmod(t * 0.37 + i * 1.7, 4.0) < 0.6:
-			pitch = -0.22  # (a stab at something in the water, a crane's peck at the ground)
+		pitch -= 0.22 * w.bow[i]
 		b.put(w.p[i], Basis.from_euler(Vector3(pitch, w.yaw[i], 0.0)), w.sz[i], Color(flap, w.row[i] / BIRD_ROWS, 1.0 - lf, up))
 
 

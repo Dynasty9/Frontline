@@ -1479,7 +1479,7 @@ func apply_settings() -> void:
 	post_layer.visible = s.get_v("post")
 	cam_attr.dof_blur_far_enabled = s.get_v("dof")
 	cam_attr.dof_blur_near_enabled = s.get_v("dof")
-	cam_attr.dof_blur_amount = 0.06
+	cam_attr.dof_blur_amount = 0.035  # (a hint of depth: at 0.06 the far ground and the town behind went to mush)
 	if grass:
 		grass.apply_settings()
 	if wildlife:
@@ -2199,12 +2199,15 @@ func _view_process(_dt: float) -> void:
 		_cine_ab(real_dt)
 	if not Settings.get_v("dof"):
 		return
-	# gentle tilt-shift: keep the focus plane at the camera's target
+	# a gentle depth of field about the camera's target: the far blur begins
+	# well behind it and comes in slowly, so the middle distance stays sharp
+	# and only the horizon softens; the near blur only takes what's right at
+	# the lens (a branch, a blade of grass)
 	var d := world.cam.dist
-	cam_attr.dof_blur_far_distance = d * 1.35
-	cam_attr.dof_blur_far_transition = d * 0.9
-	cam_attr.dof_blur_near_distance = d * 0.55
-	cam_attr.dof_blur_near_transition = d * 0.3
+	cam_attr.dof_blur_far_distance = d * 2.2
+	cam_attr.dof_blur_far_transition = d * 2.5
+	cam_attr.dof_blur_near_distance = d * 0.35
+	cam_attr.dof_blur_near_transition = d * 0.25
 
 
 # --- cinematic lighting -------------------------------------------------------
