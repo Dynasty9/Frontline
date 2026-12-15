@@ -1,0 +1,24 @@
+{
+  "entry": "changelog/unreleased/readable-battle-controls.md",
+  "medium": "still",
+  "stage": "New operation, Coalition vs Regular AI, on the title screen",
+  "rationale": "The same settings and window size show the difference in text and target size.",
+  "source_ref": "codex/frontline-readable-controls",
+  "rendered_on": "RTX 3090, Forward+, Cinematic",
+  "capture": {
+    "baseline": "main",
+    "after": "this branch with main merged in",
+    "method": "python tools/launch.py film -- --perf=0 --menu-op=0 --menu-cursor=0.45,0.55 --menu-shot=PATH --shot-at=20 --quit-after=40 (Godot 4.8, Forward+, Cinematic, 1600x900, RTX 3090)"
+  },
+  "sources": [
+    {
+      "file": "changelog/unreleased/readable-battle-controls/after.jpg",
+      "sha256": "bd7da53e59b78b217ac39ad7ac9e9f4282eefd7e15c527731eb1adcd7bd22a57"
+    },
+    {
+      "file": "changelog/unreleased/readable-battle-controls/before.jpg",
+      "sha256": "3f82d84354a5aecf17caa7f7cb5f2d2ebb76e35fcaff618b505204501a828277"
+    }
+  ],
+  "output": null
+}
