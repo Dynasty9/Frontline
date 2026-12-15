@@ -41,6 +41,7 @@ var _ally_seg: UiSeg
 var _drop_seg: UiSeg
 var _seats: UiSeg
 var _mood: OptionButton
+var _biome: OptionButton  # the country (Biomes), in the menu's order (Menu.BIOMES)
 var _access_seg: UiSeg
 var _access_note: Label
 var _pw: LineEdit
@@ -97,6 +98,11 @@ func _ready() -> void:
 		_mood.add_item(SettingsPanel.MOOD_NAMES[i], i)
 	_mood.custom_minimum_size = Vector2(240, 28)
 	_row(v, "mood", "Time of day", _mood)
+	_biome = OptionButton.new()
+	for b: String in Biomes.ORDER:
+		_biome.add_item(String(Biomes.NAMES[b]))
+	_biome.custom_minimum_size = Vector2(240, 28)
+	_row(v, "biome", "Country", _biome)
 
 	# who can find it, and where they connect
 	v.add_child(UiKit.spacer(6))
@@ -197,6 +203,7 @@ func open(preset := {}) -> void:
 	_name.placeholder_text = "%s's battle" % Net.my_name
 	var mi := SettingsPanel.MOODS.find(String(Settings.get_v("mood")))
 	_mood.select(maxi(0, mi))
+	_biome.select(maxi(0, Biomes.ORDER.find(String(Settings.get_v("biome")))))
 	_err.text = ""
 	_pick_mode(_mode)
 
@@ -258,6 +265,7 @@ func _go() -> void:
 		"mission": _mission if _mode == "mission" else "",
 		"max_players": 2 + maxi(0, _seats.selected),
 		"mood": SettingsPanel.MOODS[maxi(0, _mood.selected)],
+		"biome": Biomes.ORDER[maxi(0, _biome.selected)],
 		"access": _access,
 		"password": _pw.text.strip_edges() if _access == "password" else "",
 		"drop_in": _drop_seg.selected == 1,

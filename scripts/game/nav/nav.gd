@@ -1167,6 +1167,7 @@ class NavRows:
 	var rubble: PackedByteArray
 	var riprap: PackedByteArray
 	var ford: PackedByteArray
+	var bog: PackedByteArray
 	var base: PackedByteArray
 	var woods: PackedByteArray
 	var hot: PackedByteArray
@@ -1196,6 +1197,7 @@ class NavRows:
 			rubble = t.rubble
 			riprap = t.riprap
 			ford = t.ford
+			bog = t.bog
 			base = t.base
 			woods = t.woods
 		hot = nav.heat
@@ -1253,6 +1255,9 @@ class NavRows:
 					elif riprap[idx] > 0 and base[idx] != TerrainMap.ROAD:
 						sv = 3.2
 						si = 1.45
+					elif bog[idx] >= TerrainMap.BOG_SOFT and base[idx] != TerrainMap.ROAD:
+						sv = 6.0
+						si = 1.6
 					else:
 						var kind: int = base[idx]
 						if kind == TerrainMap.ROAD:
