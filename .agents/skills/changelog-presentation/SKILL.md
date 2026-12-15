@@ -50,17 +50,13 @@ Every clip and picture for the changelog and the pull request is recorded on a r
 graphics card at the **Cinematic** preset: the reference PC (RTX 3090, Forward+,
 Cinematic), with `python tools/launch.py film` (the game-launch skill), through Remote Control or by
 asking Alexander. Never the cloud container, a software rasterizer (llvmpipe,
-lavapipe, SwiftShader) or the Compatibility renderer. Cloud, `shot` and `look` renders
-are for checking your own work only.
-
-Compatibility (`tools/launch.py web`, `--rendering-method gl_compatibility`, a stage
-whose `renderer` is `gl_compatibility`) is used for footage **only when the
-Compatibility renderer is what the change fixes**: the browser build or OpenGL
-machines look or behave differently and the pull request changes that. Then record it
-on the real GPU and say so in `compatibility_reason`. A change that also shows on
-Forward+ is filmed on Forward+ at Cinematic, even if you checked it in the browser
-too. Re-recording an older take that was made with Compatibility means recording it
-again with `film`, not copying its renderer.
+lavapipe, SwiftShader) or the Compatibility renderer (`web`, `--rendering-method
+gl_compatibility`, `capture.py --renderer gl_compatibility`). Cloud, `shot` and `look`
+renders are for checking your own work only. The **only** exception: a change that is
+itself a fix or feature of the Compatibility renderer (the browser build, OpenGL
+machines) is recorded with Compatibility, on the real GPU, with the reason in
+`compatibility_reason`. Anything else that happens to also show in the browser is still
+recorded with Forward+ at Cinematic.
 
 Record with Godot's movie writer (`--write-movie`), then encode:
 `python tools/machine_queue.py run encode --label "<entry> clip" -- ffmpeg -i take.avi -an -c:v libvpx-vp9 -crf 34 -b:v 0 clip.webm`
