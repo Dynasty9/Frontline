@@ -59,13 +59,7 @@ static func work_spot(s: Soldier, st: Entity) -> Vector3:
 
 static func build_tick(s: Soldier, dt: float) -> void:
 	var st := s.task_ent
-	var done := not is_instance_valid(st) or st.gone
-	if not done:
-		if st is Structure:
-			done = not st.needs_work()
-		elif st is Vehicle:
-			done = not st.needs_repair()
-	if done:
+	if _work_finished(st):
 		s.task = ""
 		if s.squad:
 			s.squad.on_build_done(st)
@@ -97,6 +91,24 @@ static func build_tick(s: Soldier, dt: float) -> void:
 		s._weapon_tick(dt, false, Soldier.FireMode.NORMAL)
 		s._choose_act(false)
 		return
+	_do_work(s, st, dt)
+
+
+## The job's over: the work gone, or nothing left to do on it (built,
+## or mended).
+static func _work_finished(st: Entity) -> bool:
+	var done := not is_instance_valid(st) or st.gone
+	if not done:
+		if st is Structure:
+			done = not st.needs_work()
+		elif st is Vehicle:
+			done = not st.needs_repair()
+	return done
+
+
+## At the work: face it (along a trench, square to it) and dig, build or
+## mend, with the sound of it now and then.
+static func _do_work(s: Soldier, st: Entity, dt: float) -> void:
 	s._settle_y(dt)
 	var work_face := Defs.flat(st.position - s.position)
 	if st is Structure and st.skind == StructureKind.TRENCH:
