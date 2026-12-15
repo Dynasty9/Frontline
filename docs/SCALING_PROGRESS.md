@@ -1410,3 +1410,32 @@ ticks in which a man stood still for want of a route went from 26 to 52 (seed
 over a few hundred men. The battles otherwise go the same way (the same waves,
 attacks, buildings and deliveries), but they're no longer tick-for-tick the
 same as before, as routes arrive a tick or two later.
+
+## Route searches guess the distance left closer to the truth (15 December 2026)
+
+The route graph's A* search scaled the straight distance to the goal by the
+lightest point weight anywhere in the graph to estimate what was left. Road
+links weigh 0.05, so the estimate was a twentieth of a typical route's real
+cost and the search spread out almost like a plain Dijkstra: a 2 km route
+took 5-10 ms in the cloud.
+
+The search never stops on a two-link point (it folds a -> mid -> b into one
+step), so what a step can cost per metre it closes is the folded step's cost
+over the a-b distance, not the mid point's weight alone. For a road link that
+is (0.05 + 1) / 2 = 0.525 at the least. `RouteGraph` now keeps that ratio per
+point (redone wherever a weight, place or link changes, with the neighbours
+whose folded steps end there) and the least of them, the floor; the estimate
+is the straight distance times the floor (or the goal's own weight, if
+lighter, since the last step onto the goal is never folded). It still never
+overrates what's left, so every route costs exactly what it did. A route's
+own start, goal and links come and go every search, so the floor is looked
+for afresh only once no point sits at it.
+
+Measured on the map's graph (~181k points) the floor is 0.6-0.85 against 0.05
+before. 240 s AI battles, all searches' time (cloud): seed 7 95 -> 58 ms,
+worst 10.4 -> 5.0 ms, same battle tick for tick; seed 3 63 -> 47 ms, worst
+8.2 -> 6.3 ms (equal-cost routes can now be chosen the other way round, so
+that battle goes differently). What's left is memory traffic: a long route
+still looks at ~70k links in ~6.5k steps. Test: `route_graph.gd` checks every
+route's cost against a plain search over light links, points with three links
+or one, and edits.
