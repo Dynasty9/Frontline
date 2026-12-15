@@ -18,8 +18,9 @@ python tools/launch.py PROFILE [options] -- GAME SWITCHES
 | --- | --- | --- |
 | `sim` | game logic: AI, scenarios, missions, `--stats` counters, `--test-port`, host/client | headless: no window, no graphics card, no sound; `--fixed-fps 30` |
 | `shot` | a quick look: screenshots, UI layout, `--cam-test`, `--keys-test`, "does it draw at all" | hidden window, **Low** preset, 1280x720 |
-| `look` | judging visuals: lighting, materials, effects, before/after shots | hidden window, **High** preset, 1600x900 |
-| `web` | the browser build's look (WebGL 2) | hidden window, Compatibility renderer, per-vertex lighting, ANGLE on Windows |
+| `look` | judging visuals for yourself: lighting, materials, effects | hidden window, **High** preset, 1600x900 |
+| `film` | anything a player or reviewer will see: changelog and pull request clips, before/after pairs, website footage | hidden window, **Cinematic** preset, 1600x900 |
+| `web` | the browser build's look (WebGL 2); footage with it only when the browser's renderer is what the change fixes | hidden window, Compatibility renderer, per-vertex lighting, ANGLE on Windows |
 | `live` | the user wants to watch it themselves | normal window with sound, normal priority |
 
 Pick the cheapest one that can show what you need: if the question is "did the behaviour
@@ -78,8 +79,8 @@ python tools/launch.py look --res 1920x1080 -- --scenario=roster --seed=3 --nohu
 python tools/launch.py web -- --scenario=naval --seed=3 --screenshot=build/naval-web.png --shot-at=10 --quit-after=11
 # a showcase stage (a scene of its own)
 python tools/launch.py look --scene tools/showcase/building-surfaces.tscn -- --building-out=build/buildings --building-single
-# a 10 s clip with the game's sound
-python tools/launch.py look --engine=--write-movie --engine=build/clip.avi --engine=--quit-after --engine=300 -- --scenario=roster --seed=3
+# a 10 s clip for the changelog or a pull request (always film: Cinematic)
+python tools/launch.py film --engine=--write-movie --engine=build/clip.avi --engine=--quit-after --engine=300 -- --scenario=roster --seed=3
 # camera test (needs a rendered window, not headless)
 python tools/launch.py shot -- --mission=bridgehead --play --cam-test --shot-at=120
 ```

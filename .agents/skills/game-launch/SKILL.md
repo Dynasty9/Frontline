@@ -20,7 +20,7 @@ python tools/launch.py PROFILE [options] -- GAME SWITCHES
 | `shot` | a quick look: screenshots, UI layout, `--cam-test`, `--keys-test`, "does it draw at all" | hidden window, **Low** preset, 1280x720 |
 | `look` | judging visuals for yourself: lighting, materials, effects | hidden window, **High** preset, 1600x900 |
 | `film` | anything a player or reviewer will see: changelog and pull request clips, before/after pairs, website footage | hidden window, **Cinematic** preset, 1600x900 |
-| `web` | the browser build's look (WebGL 2) | hidden window, Compatibility renderer, per-vertex lighting, ANGLE on Windows |
+| `web` | the browser build's look (WebGL 2); footage with it only when the browser's renderer is what the change fixes | hidden window, Compatibility renderer, per-vertex lighting, ANGLE on Windows |
 | `live` | the user wants to watch it themselves | normal window with sound, normal priority |
 
 Pick the cheapest one that can show what you need: if the question is "did the behaviour

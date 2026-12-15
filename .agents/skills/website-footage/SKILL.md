@@ -27,7 +27,7 @@ The front page (web/) shows the game with footage recorded in the game itself, a
 
 ## Refresh everything the site shows, in one command
 
-On a machine with a GPU (the High-quality movie writer times out on software rendering, so GitHub's runners can't do this), from an up-to-date checkout of `main` with nothing else in it:
+On the reference PC's GPU (Forward+ at the Cinematic preset, which `shots.json`'s `common_args` set; never software, the cloud or the Compatibility renderer, and the movie writer times out on software rendering anyway, so GitHub's runners can't do this), from an up-to-date checkout of `main` with nothing else in it:
 
 ```sh
 python3 .agents/skills/website-footage/scripts/site_media.py refresh --pr
