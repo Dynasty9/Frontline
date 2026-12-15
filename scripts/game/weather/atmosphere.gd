@@ -114,8 +114,6 @@ var rim: DirectionalLight3D
 var sky_mat: ShaderMaterial
 var _photo_sky: ShaderMaterial
 var ground_mat: ShaderMaterial
-## the ground's colour baked round the camera (Forward+): null where it's worked out every frame
-var ground_cache: GroundCache
 var post_layer: CanvasLayer
 var post_rect: ColorRect
 var cam_attr: CameraAttributesPractical
@@ -1037,8 +1035,7 @@ func ground_shadow_trial(on: bool) -> void:
 func _build_ground(staged := false) -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground_mat = ShaderMaterial.new()
-	var cached := GroundCache.usable()
-	ground_mat.shader = CloudShadow.make(GroundCache.with_defines(ground_source(), GroundCache.defines()) if cached else ground_source(), GROUND_FLAGS)
+	ground_mat.shader = CloudShadow.make(ground_source(), GROUND_FLAGS)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
 	ground_mat.set_shader_parameter("biome_tex", biome_tex)
 	ground_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -1063,11 +1060,6 @@ func _build_ground(staged := false) -> void:
 		_deform_tiles = TerrainTexture.new(Image.create(TerrainTexture.TILE, TerrainTexture.TILE, false, Image.FORMAT_RH))
 	deform_tex = _deform_tiles.texture
 	ground_mat.set_shader_parameter("deform_tex", deform_tex)
-	if cached:
-		ground_cache = GroundCache.new()
-		ground_cache.name = "GroundCache"
-		add_child(ground_cache)
-		ground_cache.setup(ground_mat, GroundCache.bake_source(CloudShadow.shader(ground_source(), GROUND_FLAGS, false)))
 	Mats.set_ground_maps(deform_tex, null)
 	_lod_min = 0 if int(Settings.get_v("lod")) >= 1 else 1
 	var cs := GROUND_HALF * 2.0 / GROUND_CHUNKS
@@ -2034,11 +2026,6 @@ func _process(_dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
 	_ground_lod()
-	if ground_cache:
-		var cam := get_viewport().get_camera_3d()
-		if cam:
-			ground_cache.snow = maxf(snow_cover, 0.0)
-			ground_cache.step(cam.global_position)
 	if _vc_on:
 		_vclouds_step(_dt)
 	if world:
@@ -3177,10 +3164,6 @@ func _update_deform(dt: float) -> void:
 		_deform_t = 0.22
 		for rect: Rect2i in tm.deform_dirty:
 			_deform_tiles.mark_dirty(rect)
-			if ground_cache:
-				# (deform cells to metres, and a cell over for the normals' reach)
-				var d := float(TerrainMap.DRES)
-				ground_cache.invalidate(Rect2(Vector2(rect.position) / d - Vector2.ONE * (MapDims.HALF + 1.0), Vector2(rect.size) / d + Vector2.ONE * 2.0))
 			if world.phys:
 				world.phys.update_deform(rect)
 			if light_probes:
