@@ -174,6 +174,7 @@ var _dbg_t := 0.0
 var _dbg_fright := {}  # (FL_DEBUG_WILDLIFE) what took fright at what, since the last report
 var _dbg := OS.has_environment("FL_DEBUG_WILDLIFE")
 var _look_q := Vector3.INF  # (FL_WILDLIFE_LOOK) where the camera looks, eased
+var _look_xf := Transform3D.IDENTITY  # (FL_WILDLIFE_LOOK) the camera, as last placed
 
 
 func _ready() -> void:
@@ -306,7 +307,11 @@ func _process(dt: float) -> void:
 				if o.size() == 3:
 					_look_q = _look_q.lerp(q, minf(1.0, dt * 4.0)) if _look_q.x != INF else q
 					var eye := _look_q + Vector3(o[0], o[1], o[2])
-					world.cam.cam.global_transform = Transform3D(Basis.looking_at(_look_q - eye), eye)
+					_look_xf = Transform3D(Basis.looking_at(_look_q - eye), eye)
+		if _look_xf != Transform3D.IDENTITY:
+			# (and once it's gone - put up, flown off - the camera stays where it
+			# was rather than going back to the battle's)
+			world.cam.cam.global_transform = _look_xf
 
 
 ## (FL_DEBUG_WILDLIFE) Every five seconds: what it costs, how many of each are

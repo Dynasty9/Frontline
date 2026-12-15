@@ -12,7 +12,10 @@ extends RefCounted
 ##
 ## Like the rest of Wildlife it's only for the eye, made up on each player's
 ## game. A nest is a few numbers; only those within sight of the camera are
-## looked at each frame, and a far one costs one distance check.
+## looked at each frame, and a far one costs one distance check. A sitting
+## bird within sight is always drawn (a few at most): the frustum test
+## Wildlife's groups use is taken before a look camera moves, and a perched
+## bird has no flock to share it.
 
 ## How far off a sitting bird is drawn at all.
 const SEE := 420.0
@@ -93,8 +96,6 @@ func tick(w: Wildlife, dt: float) -> void:
 			_put_up(w, n, w._threats[near])
 			continue
 		_idle(w, n, dt)
-		if not w._seen(p, 2.0, SEE):
-			continue
 		# sat up on the nest's rim, body tilted up, wings folded (or rousing:
 		# half-opened and shaken, the shader's flap and fold)
 		var face := n.at.basis.rotated(Vector3.UP, n.look)

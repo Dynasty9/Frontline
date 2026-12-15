@@ -98,13 +98,13 @@ static func _heap(rng: RandomNumberGenerator) -> ArrayMesh:
 		var r1: Array[Vector3] = rings[ri + 1]
 		for k in seg:
 			var k1 := (k + 1) % seg
-			for v: Vector3 in [r0[k], r1[k], r1[k1], r0[k], r1[k1], r0[k1]]:
+			for v: Vector3 in [r0[k], r1[k1], r1[k], r0[k], r0[k1], r1[k1]]:  # (wound to face out)
 				st.set_uv(Vector2(atan2(v.z, v.x) * 0.4, v.y))
 				st.add_vertex(v)
 	# (and its underside closed)
 	var bottom: Array[Vector3] = rings[0]
 	for k in seg:
-		for v: Vector3 in [Vector3(0.0, float(PROFILE[0][1]) - 0.04, 0.0), bottom[(k + 1) % seg], bottom[k]]:
+		for v: Vector3 in [Vector3(0.0, float(PROFILE[0][1]) - 0.04, 0.0), bottom[k], bottom[(k + 1) % seg]]:
 			st.set_uv(Vector2(v.x, v.z))
 			st.add_vertex(v)
 	st.generate_normals()
