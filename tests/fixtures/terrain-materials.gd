@@ -613,7 +613,7 @@ func check_rain_splashes() -> void:
 	mesh.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 100, 2))
 	view.add_child(mesh)
 	var shader := Shader.new()
-	shader.code = MapDims.shader(Atmosphere.SPLASH_SHADER)
+	shader.code = MapDims.shader(Rainfall.SPLASH_SHADER)
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("water_level", WaterMap.LEVEL)

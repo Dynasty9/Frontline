@@ -230,6 +230,15 @@ structures, then every soldier and vehicle each tick, as exact bits) and
 4. Physics (Jolt), in its cross-platform deterministic mode or around it.
 5. Mac.
 
+**Our own build of Godot** (`engine/portable-math.patch`, `.github/workflows/portable-engine.yml`)
+does pieces 2 to 4 at once, in the engine rather than the game: every `Math::` function from one
+portable library, and Jolt in its cross-platform deterministic mode. Measured in CI (10 Dec 2026):
+the fixture played on Linux and on Windows with it is identical to the bit, map included, and a
+10-minute 2 km AI battle played on Linux replayed on Windows at 299 of 299 fingerprints. The sim
+runs at the same speed as stock Godot built the same way (480 men and 20 vehicles in combat, four
+runs each in turn: tick p50 35.99 ms against 35.87, inside the runs' own spread). The game's
+releases don't use it yet.
+
 To compare two computers by hand: play the same file on each with
 `--play-orders=FILE --state-dump=DIR --quit-after=12`, then
 `python3 tools/xplat/compare.py DIR_A DIR_B`.

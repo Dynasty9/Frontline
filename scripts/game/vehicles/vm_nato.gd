@@ -1850,20 +1850,12 @@ static func _cheetah(k: VehicleModels, team: int, rng_seed := 0) -> void:
 
 # --- HEMTT: Oshkosh M977 family ----------------------------------------------------------
 
-## A ring in the XY plane (a cross-section) at z.
-static func _ring_z(pts: Array, z: float) -> PackedVector3Array:
-	var r := PackedVector3Array()
-	for i in range(0, pts.size(), 2):
-		r.append(Vector3(pts[i], pts[i + 1], z))
-	return r
-
-
 ## A cross-section (x, y pairs, convex) extruded along z from z0 to z1;
 ## `bevel` chamfers the edges round both end faces (as VehicleModels.solid
 ## does a roof's), so a pressed or cut end doesn't meet its sides at a
 ## dead-sharp CG edge. Without it the mesh is what it always was.
 static func _extrude_z(key: String, sec: Array, z0: float, z1: float, bevel := 0.0) -> ArrayMesh:
-	return VehicleModels.solid([_ring_z(sec, z0), _ring_z(sec, z1)], key, false, bevel, bevel)
+	return VehicleModels.solid([VmCore.ring_z(sec, z0), VmCore.ring_z(sec, z1)], key, false, bevel, bevel)
 
 
 ## The HEMTT's cab and chassis: the wide flat-fronted cab over the front

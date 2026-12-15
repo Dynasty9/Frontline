@@ -62,6 +62,9 @@ var _expires_at := 0.0
 const POSE_BUDGET_US := 3000
 var _pose_spent := 0
 var _pose_from := 0
+## FL_DEBUG_DISTANT: the distant men's frame cost split into its steps, as
+## extra rows beside "distant soldiers" (bake, place, hide test, send).
+static var debug_split := OS.get_environment("FL_DEBUG_DISTANT") != ""
 
 
 func prepare(unit: String, team: int) -> void:
@@ -135,6 +138,11 @@ func _process(dt: float) -> void:
 	# Bake one pose per frame while loading, rather than baking a whole new
 	# stance for hundreds of men on the frame they first take cover.
 	_bake_poses()
+	var split := debug_split
+	var t0 := Time.get_ticks_usec() if split else 0
+	var hide_us := 0
+	if split:
+		world.vp("distant soldiers/bake", started)
 	var previous_groups := _active
 	_active = []
 	for group: DrawGroup in previous_groups:
@@ -161,7 +169,13 @@ func _process(dt: float) -> void:
 			continue
 		var life := s.life
 		# (a man riding is drawn sitting in his vehicle, and the dead lie as they fell)
-		var shape := shapes and life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
+		var shape := false
+		if split:
+			var th := Time.get_ticks_usec()
+			shape = shapes and life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
+			hide_us += Time.get_ticks_usec() - th
+		else:
+			shape = shapes and life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
 		if not s.view_lod and not shape:
 			continue
 		var at := s.position
@@ -206,6 +220,10 @@ func _process(dt: float) -> void:
 			if outline.count == 0:
 				_shapes_active.append(outline)
 			_place(outline, xform)
+	if split:
+		world.vp("distant soldiers/place", t0 + hide_us)
+		world.vp("distant soldiers/hide test", Time.get_ticks_usec() - hide_us)
+		t0 = Time.get_ticks_usec()
 	for group: DrawGroup in previous_groups:
 		if group.count == 0:
 			group.mm.visible_instance_count = 0
@@ -216,6 +234,10 @@ func _process(dt: float) -> void:
 			group.mm.visible_instance_count = 0
 	for group: DrawGroup in _shapes_active:
 		_send(group)
+	if split:
+		world.vp("distant soldiers/send", t0)
+		if Engine.get_process_frames() % 300 == 0:
+			print("DISTANT groups %d shapes %d cached %d men %d" % [_active.size(), _shapes_active.size(), groups.size() + shape_groups.size(), world.soldiers.size()])
 	# Old walking poses stay cached briefly, but need no per-frame visits.
 	if world.time >= _expires_at:
 		_expires_at = world.time + 1.0

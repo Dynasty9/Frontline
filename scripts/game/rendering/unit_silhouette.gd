@@ -187,7 +187,8 @@ static func dress(model: Node3D, mat: ShaderMaterial) -> bool:
 	var any := false
 	for part: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var coarse := part as MeshInstance3D
-		if coarse.visibility_range_begin <= 0.0 or coarse.mesh == null:
+		# (not the far model's shadow, which is never seen: Mats.attach_distance_lod)
+		if coarse.visibility_range_begin <= 0.0 or coarse.mesh == null or coarse.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 			continue
 		var shape := MeshInstance3D.new()
 		shape.name = SHAPE_NODE

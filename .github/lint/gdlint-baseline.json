@@ -3,9 +3,12 @@
     "class-variable-name": 8
   },
   "scripts/game/weather/atmosphere.gd": {
-    "class-variable-name": 11,
+    "class-variable-name": 9,
     "function-preload-variable-name": 1,
     "function-variable-name": 1
+  },
+  "scripts/game/weather/rainfall.gd": {
+    "class-variable-name": 2
   },
   "scripts/game/structures/bridge_models.gd": {
     "function-argument-name": 16,

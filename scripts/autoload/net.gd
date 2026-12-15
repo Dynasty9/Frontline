@@ -159,6 +159,7 @@ func _hosting(team: int) -> void:
 	settings = DEFAULT_SETTINGS.duplicate()
 	password = ""
 	_turned_away.clear()
+	_waiting_for_host.clear()
 	_arriving.clear()
 	arriving = 0
 	_tokens.clear()
@@ -404,7 +405,12 @@ func _on_connected() -> void:
 	_dbg("connected to the host, registering as %s" % my_name)
 	# (players pick their side in the lobby; only a test client says one now.
 	# The token says who we are if we've been here before)
-	_register.rpc_id(1, my_name, join_password, join_team, my_icon, my_rank, token, LocalServer.token, NET_VERSION)
+	var offer := join_password
+	if LocalServer.relaying:
+		# (our own battle's simulation: the password chosen while it started
+		# goes with us, so it's there before anyone else can be let in)
+		offer = String(LocalServer.relay_pending.get("password", ""))
+	_register.rpc_id(1, my_name, offer, join_team, my_icon, my_rank, token, LocalServer.token, NET_VERSION)
 
 
 func _on_conn_failed() -> void:
@@ -442,14 +448,42 @@ func _rejoin_host() -> String:
 func _register(pname: String, pw: String, team := -2, icon := "", rank := -1, tok := "", private_token := "", version := NET_VERSION) -> void:
 	if not multiplayer.is_server():
 		return
-	var id := multiplayer.get_remote_sender_id()
+	_admit(multiplayer.get_remote_sender_id(), pname, pw, team, icon, rank, tok, private_token, version)
+
+
+## (the host, a hosted battle's simulation: LocalServer.relay) Those who came
+## through the host's port before the host's own game had: [id, then
+## _register's arguments], let in (or asked for the password) once it has.
+var _waiting_for_host: Array[Array] = []
+
+
+func _let_in_waiting() -> void:
+	var waiting := _waiting_for_host
+	_waiting_for_host = []
+	var peers := multiplayer.get_peers()
+	for w: Array in waiting:
+		if int(w[0]) in peers:
+			callv("_admit", w)
+
+
+## `id` asks to be let in, as _register.
+func _admit(id: int, pname: String, pw: String, team := -2, icon := "", rank := -1, tok := "", private_token := "", version := NET_VERSION) -> void:
 	if version != NET_VERSION or not LocalServer.authorize(private_token, version):
 		_turn_away(id, "Incompatible game version or private session.")
 		return
 	if LocalServer.relay and private_token != "" and private_token == LocalServer.token:
-		# the host's own game: the lobby is theirs, and no password asked
+		# the host's own game: the lobby is theirs, and no password asked;
+		# the one it brings (chosen while this simulation started) is the lobby's
 		settings["host_peer"] = id
+		if pw.strip_edges() != "":
+			password = pw
 		pw = password
+		_let_in_waiting.call_deferred()
+	elif LocalServer.relay and int(settings.get("host_peer", 0)) == 0:
+		# someone through the host's port before the host's own game: they
+		# wait for it, and for the password it brings
+		_waiting_for_host.append([id, pname, pw, team, icon, rank, tok, private_token, version])
+		return
 	if LocalServer.child:
 		team = LocalServer.requested_team()
 	_arriving.erase(id)

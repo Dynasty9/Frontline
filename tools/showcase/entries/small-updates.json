@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/small-updates.md",
+  "summary": "Every release also publishes each platform's download cut into pieces; the updater fetches only the pieces a player's copy lacks and falls back to the whole download if anything doesn't check out.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A smaller download: nothing to see in a clip. Measured on the real Windows builds: updating v2.5.0 to v2.6.0 fetches 10 MB in 7 requests instead of the 358 MB zip, and the installed files match the release's byte for byte.",
+  "source_ref": "claude/project-thread-gey7dt",
+  "sources": [],
+  "output": null
+}

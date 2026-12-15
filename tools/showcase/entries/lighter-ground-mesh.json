@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/lighter-ground-mesh.md",
+  "summary": "The battlefield ground is drawn on 0.5, 1, 2 and 4 m grids by distance from the camera, the finer grid's vertices sliding onto the coarser one over the last 30% of its reach so chunks change grid without a visible change or a crack. Wheels cast a 44-triangle drum shadow and distant vehicle meshes a shadows-only twin.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A speed-up meant to look the same. On the reference PC (RTX 3090, 1440p High, 480 units, seed 3) the ground profiler showed drawing the half-metre grid only out to 90 m instead of 170 m saved 3.1 ms of a 17.1 ms GPU frame, and a 2 m grid out to 170 m saved 2.6 ms; ground shadow casting cost nothing measurable. tests/unit/ground_grids.gd checks that each grid, fully slid, is exactly the next grid's triangles. Vehicle shadows: wheel shadows went from 2,916 triangles to 44 each; shadow primitives from vehicles fell about 10% in the cloud census.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
