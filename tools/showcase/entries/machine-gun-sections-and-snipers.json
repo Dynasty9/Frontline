@@ -1,22 +1,10 @@
 {
   "entry": "changelog/unreleased/machine-gun-sections-and-snipers.md",
   "summary": "New machine-gun sections that set up and suppress an area, and sniper teams that pick off key men unseen.",
-  "medium": "motion",
-  "stage": "gameplay clip",
-  "rationale": "Suppression and sniping are motion: a 14.2 s silent clip from tools/launch.py look (Forward+, High, 1600x900 movie writer, 30 fps), --seed=1 --nohud. --scenario=mgsection: the M240 crew from behind and beside as the gunner sets the gun up on the sandbags and opens fire unordered (--focus=3,36 --zoom=6 --pitch=-14 --cam-yaw=0.4, frames 120-269), then the fighter patrol caught in the open going to ground as tracers strike around them (--focus=15,-44 --zoom=6.5 --pitch=-11 --cam-yaw=3.0, frames 240-359). --scenario=snipers: the sniper pair at the wood edge firing (--focus=-1,50.5 --zoom=11.5 --pitch=-36 --cam-yaw=2.75, frames 22-56), then the patrol's PKM gunner dropping and a comrade dragging him to a bush (--focus=-45,-50 --zoom=13 --pitch=-30 --cam-yaw=0.3, frames 40-159). VP9 CRF 37, no audio; poster is the patrol take's frame 330.",
-  "source_ref": "claude/project-thread-kyzggu",
-  "sources": [
-    {
-      "file": "changelog/unreleased/machine-gun-sections-and-snipers/gunners.webm",
-      "sha256": "18734d8b0c37b2c75223dd910325b36f6f82dd70f73a16dcdf2cf9779bca5742",
-      "caption": "A machine-gun section sets its gun up on sandbags and pins a patrol in the open, then a sniper drops a patrol's gunner from 90 m"
-    },
-    {
-      "file": "changelog/unreleased/machine-gun-sections-and-snipers/gunners.jpg",
-      "sha256": "ba0337e5cb76771c20f0287d7cd18571245e59e14a01c078ba0061c766c860e5",
-      "caption": "The patrol pinned flat in the open grass as a tracer comes in"
-    }
-  ],
-  "output": null,
-  "rendered_on": "Apple M4 Pro, Metal, Forward+, High"
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Shipped as text until its clip is re-filmed at the Cinematic preset on the reference PC (tools/launch.py film, one continuous --cam-path take each of the gun section and the sniper pair). The behaviour is shown by the scenarios-gunners rows (mgsection: the gun set up on the sandbags, the patrol pinned; snipers) and the suppression_cover unit test.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
 }
