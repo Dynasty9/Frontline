@@ -61,7 +61,12 @@ class RenderedOnARealGraphicsCard(unittest.TestCase):
             return audit.audit()[1]
 
     def test_a_before_and_after_is_a_still_entry_s_picture(self):
-        self.assertEqual(self.errors(rendered_on='RTX 3090, Forward+, High'), [])
+        self.assertEqual(self.errors(rendered_on='RTX 3090, Forward+, Cinematic'), [])
+
+    def test_media_is_recorded_at_cinematic(self):
+        self.assertTrue(any('Cinematic' in e for e in self.errors(rendered_on='RTX 3090, Forward+, High')))
+        self.assertEqual(self.errors(rendered_on='RTX 3090, Forward+, Medium',
+                                     preset_reason='The change is to the Medium preset.'), [])
 
     def test_new_media_names_a_real_graphics_card(self):
         self.assertTrue(any('rendered_on' in e for e in self.errors()))

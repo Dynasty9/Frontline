@@ -161,7 +161,12 @@ vec4 mirror(vec3 o, vec3 dir, float dist, float previous, mat4 pr, mat4 ip) {
 			// A silhouette is a depth discontinuity, not a surface crossing.
 			// Reject its residual after refinement; never grow this thickness
 			// with the march stride or distant banks become thick mirrors.
-			float confidence = 1.0 - smoothstep(0.15, 0.6, gap);
+			// (It does grow with the water's distance from the eye: a tree's
+			// crown is metres deep, full of gaps the ray slips through, and
+			// held to a hull's thickness far off only loose flakes of it were
+			// left. Close to it stays tight, where a false edge would show.)
+			float thick = clamp(0.6 + (dist - 25.0) * 0.035, 0.6, 8.0);
+			float confidence = 1.0 - smoothstep(0.25 * thick, thick, gap);
 			if (confidence > 0.0) {
 				vec2 e = smoothstep(vec2(0.0), vec2(0.07), uv) * (vec2(1.0) - smoothstep(vec2(0.93), vec2(1.0), uv));
 				return vec4(textureLod(screen_tex, uv, 0.0).rgb, confidence * e.x * e.y * (1.0 - smoothstep(0.5, 1.0, float(i) / float(MIRROR_STEPS))));

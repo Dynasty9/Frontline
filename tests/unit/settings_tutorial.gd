@@ -68,11 +68,22 @@ func test_offered_only_on_a_plain_first_launch() -> void:
 
 
 ## (and one more setting that came from a saved file: High's antialiasing)
-func test_a_saved_high_drops_msaa_under_smaa() -> void:
-	_write("high_msaa.cfg", {"aa": 6})
-	eq(int(_read("high_msaa.cfg").v.aa), int(SettingsScript.PRESETS.high.aa), "a High saved with MSAA 2x + SMAA takes High's SMAA only")
+func test_a_saved_high_takes_fsr_2() -> void:
+	for aa: int in [5, 6]:
+		var file := "high_%d.cfg" % aa
+		_write(file, {"aa": aa, "upscaler": 1, "cfg_version": 3})
+		var s := _read(file)
+		eq(int(s.v.aa), int(SettingsScript.PRESETS.high.aa), "a High saved with AA %d takes High's antialiasing" % aa)
+		eq(int(s.v.upscaler), int(SettingsScript.PRESETS.high.upscaler), "and its FSR 2 (AA %d)" % aa)
+	_write("high_v1.cfg", {"aa": 5, "upscaler": 1})
+	eq(int(_read("high_v1.cfg").v.upscaler), 2, "a High from before v2 ends on FSR 2 as well")
 	var cf := ConfigFile.new()
 	cf.set_value("main", "preset", "custom")
 	cf.set_value("main", "aa", 6)
+	cf.set_value("main", "upscaler", 1)
+	cf.set_value("main", "cfg_version", 3)
 	cf.save(_dir.path_join("custom_msaa.cfg"))
 	eq(int(_read("custom_msaa.cfg").v.aa), 6, "a custom setup keeps the MSAA it chose")
+	eq(int(_read("custom_msaa.cfg").v.upscaler), 1, "and its upscaler")
+	_write("high_v4.cfg", {"aa": 5, "upscaler": 1, "cfg_version": 4})
+	eq(int(_read("high_v4.cfg").v.aa), 5, "a setup saved since is left alone")

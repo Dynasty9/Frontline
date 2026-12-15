@@ -20,11 +20,11 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--label', default='CURRENT BUILD')
     parser.add_argument('--renderer', choices=['gl_compatibility', 'forward_plus'], default=None,
-                        help="Defaults to the stage's own renderer, else gl_compatibility")
+                        help="Defaults to the stage's own renderer, else forward_plus (Compatibility only for browser-only changes)")
     parser.add_argument('--legacy-effects', action='store_true', help='Use the historical two-argument explosion API')
     args = parser.parse_args()
     stage = stages[args.stage]
-    renderer = args.renderer or stage.get('renderer', 'gl_compatibility')
+    renderer = args.renderer or stage.get('renderer', 'forward_plus')
     out = args.output.resolve()
     if out.exists() and any(out.iterdir()):
         parser.error('Use a new or empty output directory to avoid mixing captures.')
