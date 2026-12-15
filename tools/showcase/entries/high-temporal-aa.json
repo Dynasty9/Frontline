@@ -19,6 +19,7 @@
   ],
   "output": null,
   "rendered_on": "RTX 3090, Forward+, High",
+  "preset_reason": "The change is to the High preset's antialiasing, so it has to be shown on High.",
   "capture": {
     "renderer": "Forward+ (Vulkan) on the RTX 3090, High preset, 1600x900 at 30 fps, Godot 4.8",
     "command": "python tools/launch.py look --res 1600x900 --engine=--write-movie --engine=TAKE.avi --engine=--fixed-fps --engine=30 -- --aivai --seed=3 --nohud --mood=day --focus=-4,300 --zoom=28 --pitch=-14 --pan=1.5,0 --quit-after=12 [before: --set=aa:5,upscaler:1]",
