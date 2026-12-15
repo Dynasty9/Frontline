@@ -601,7 +601,32 @@ func _draw_director(ci: CanvasItem, size: Vector2) -> void:
 	_draw_strip_foot(ci, size, "gun director")
 	_draw_train(ci, Vector2(size.x - (MARGIN + 36.0) * k, size.y - (FOOT + 30.0 + 34.0) * k), 34.0 * k)
 	part_heading(ci, size)
-	# the cross: open at the middle, a dot on the gun's line
+	_director_cross(ci, c, col, arm, drop, gap)
+	# lead marks: how far ahead of a vessel crossing at so many knots to lay
+	# (the angle is her speed over the round's, whatever the range)
+	_lead_marks(ci, size, c, col, mg, arm, gap)
+	UiKit.ticks(ci, Rect2(c - Vector2(arm, drop), Vector2(arm, drop) * 2.0), UiKit.fa(col, 0.7), 14.0 * k, 0.0)
+	# where the sight is laid, while the mounting is still training onto it
+	var on := _laying_marks(ci, c)
+	# the magnification, in the frame's top right corner
+	_magnifications(ci, c, arm, drop)
+	# the mounting: bearing, off the bow, elevation
+	var ly := c.y + 164.0 * k
+	var lx := c.x - arm + 16.0 * k
+	_mounting(ci, lx, ly)
+	# the range along the gun's line to the water, against what the gun reaches
+	var rx := c.x + gap + 34.0 * k
+	var reach := float(w.get("range", 0.0))
+	var rng := _range()
+	var in_reach := rng <= reach
+	_range_readouts(ci, rx, ly, rng, reach, in_reach)
+	# the gun, and what it's doing
+	_gun_state(ci, c, drop, mg, w, on, rng, in_reach)
+
+
+## The cross: open at the middle, a dot on the gun's line, a ring round it and
+## steps down the drop.
+func _director_cross(ci: CanvasItem, c: Vector2, col: Color, arm: float, drop: float, gap: float) -> void:
 	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT]:
 		ln(ci, c + d * gap, c + d * arm, col)
 	ln(ci, c + Vector2(0.0, gap), c + Vector2(0.0, drop), col)
@@ -612,8 +637,11 @@ func _draw_director(ci: CanvasItem, size: Vector2) -> void:
 		var y := c.y + gap + i * 36.0 * k
 		var half := (8.0 if i % 2 == 0 else 4.0) * k
 		ln(ci, Vector2(c.x - half, y), Vector2(c.x + half, y), col, 1.0)
-	# lead marks: how far ahead of a vessel crossing at so many knots to lay
-	# (the angle is her speed over the round's, whatever the range)
+
+
+## A pair of lead marks for each speed that fits between the cross's gap and
+## its arms, and their caption if any did.
+func _lead_marks(ci: CanvasItem, size: Vector2, c: Vector2, col: Color, mg: String, arm: float, gap: float) -> void:
 	var fov := float(PilotView.SIGHT_FOV[view.zoom_i])
 	var per_rad := size.y * 0.5 / tan(deg_to_rad(fov) * 0.5)
 	var muzzle := float(MUZZLE.get(mg, 900.0))
@@ -629,8 +657,11 @@ func _draw_director(ci: CanvasItem, size: Vector2) -> void:
 			mono_c(ci, Vector2(x, c.y + 22.0 * k), "%d" % roundi(kn), fs(9), UiKit.fa(col, 0.8))
 	if marked:
 		UiKit.caps_at(ci, c + Vector2(arm - UiKit.caps_w("lead  kn", fs(9)), -8.0 * k), "lead  kn", fs(9), UiKit.fa(col, 0.7))
-	UiKit.ticks(ci, Rect2(c - Vector2(arm, drop), Vector2(arm, drop) * 2.0), UiKit.fa(col, 0.7), 14.0 * k, 0.0)
-	# where the sight is laid, while the mounting is still training onto it
+
+
+## Where the sight is laid while the mounting trains onto it, and the locked
+## target. Returns whether the gun is on the sight's line.
+func _laying_marks(ci: CanvasItem, c: Vector2) -> bool:
 	var on := true
 	if _has_cam():
 		var want := project(view.drawn().origin + (v.turret_pos() - v.position) + view.aim_dir() * 400.0)
@@ -645,7 +676,11 @@ func _draw_director(ci: CanvasItem, size: Vector2) -> void:
 			var p := project(lock.center_point())
 			if p.is_finite():
 				UiKit.ticks(ci, Rect2(p - Vector2(16, 16) * k, Vector2(32, 32) * k), UiKit.BAD, 8.0 * k, 0.0)
-	# the magnification, in the frame's top right corner
+	return on
+
+
+## The sight's magnifications, the one in use picked out.
+func _magnifications(ci: CanvasItem, c: Vector2, arm: float, drop: float) -> void:
 	var names := []
 	var fields_w := -4.0 * k
 	for f: float in PilotView.SIGHT_FOV:
@@ -653,22 +688,26 @@ func _draw_director(ci: CanvasItem, size: Vector2) -> void:
 		names.append(field)
 		fields_w += UiKit.mono_w(field, fs(10)) + 14.0 * k
 	part_fields(ci, Vector2(c.x + arm - 12.0 * k - fields_w, c.y - drop + 24.0 * k), names)
-	# the mounting: bearing, off the bow, elevation
-	var ly := c.y + 164.0 * k
-	var lx := c.x - arm + 16.0 * k
+
+
+## Bearing, off the bow (green to starboard, red to port) and elevation.
+func _mounting(ci: CanvasItem, lx: float, ly: float) -> void:
 	var true_brg := fposmod(-rad_to_deg(v.rotation.y + v.turret_yaw), 360.0)
 	var rel := gun_relative()
 	part_readout(ci, Vector2(lx, ly), "bearing", "%03d" % (roundi(true_brg) % 360), "", 18.0)
 	part_readout(ci, Vector2(lx + 82.0 * k, ly), "off bow", "%s %03d" % ["G" if rel > -0.5 else "R", roundi(absf(rel))], "", 18.0, STARBOARD if rel > -0.5 else PORT)
 	part_readout(ci, Vector2(lx + 178.0 * k, ly), "elev", "%+05.1f°" % rad_to_deg(asin(clampf(v.pilot_aim_dir().y, -1.0, 1.0))), "", 18.0)
-	# the range along the gun's line to the water, against what the gun reaches
-	var rx := c.x + gap + 34.0 * k
-	var reach := float(w.get("range", 0.0))
-	var rng := _range()
-	var in_reach := rng <= reach
+
+
+## The range to the water along the gun's line, and the gun's reach.
+func _range_readouts(ci: CanvasItem, rx: float, ly: float, rng: float, reach: float, in_reach: bool) -> void:
 	part_readout(ci, Vector2(rx, ly), "range", "%04d" % roundi(rng) if rng < 9999.0 else "----", "m", 18.0, UiKit.TEXT if in_reach else UiKit.DIM)
 	part_readout(ci, Vector2(rx + 120.0 * k, ly), "reach", "%04d" % roundi(reach), "m", 18.0, UiKit.DIM)
-	# the gun, and what it's doing
+
+
+## The gun's name, whether it's on target and loaded, out of range, and the
+## missiles under it.
+func _gun_state(ci: CanvasItem, c: Vector2, drop: float, mg: String, w: Dictionary, on: bool, rng: float, in_reach: bool) -> void:
 	var t := tele()
 	var nm := String(w.get("name", "gun")) if mg != "" else "main gun"
 	var is_ready := float(t.mg) >= 1.0 if mg != "" else float(t.cannon) >= 1.0
