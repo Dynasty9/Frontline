@@ -1626,80 +1626,15 @@ func _view_process(dt: float) -> void:
 	# fire carry on regardless.)
 	var shown := _vis and _on_screen()
 	if turret and shown:
-		var facing := turret.rotation
-		facing.y = turret_yaw
-		if turret.rotation != facing:
-			turret.rotation = facing
-		if _vm and _vm.gun_mount:
-			var mount := _vm.gun_mount
-			var cradle := turret.global_basis
-			var direction := Defs.dir_of(rotation.y + turret_yaw)
-			var aim := aim_point()
-			if aim.is_finite():
-				direction = aim - mount.global_position
-			var local := cradle.inverse() * direction
-			var pitch := clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.16, 0.31)
-			# The cradle eases into a change of elevation and brakes as it settles.
-			var pose := VehicleMotion.slew(mount.rotation.x - _cradle_rise, _barrel_pitch_rate, pitch, 0.9, 3.2, dt, false)
-			_cradle_age = minf(0.95, _cradle_age + dt)
-			_cradle_rise = deg_to_rad(2.6) * sin(_cradle_age * PI / 0.95) * exp(-1.6 * _cradle_age) if _cradle_age < 0.95 else 0.0
-			mount.rotation.x = pose.x + _cradle_rise
-			_barrel_pitch_rate = pose.y
-		if _gun_kick > 0.0:
-			_gun_kick = maxf(0.0, _gun_kick * exp(-dt * 7.0) - dt * 0.01)
-			if _vm and _vm.gun_mount:
-				var slide := _vm.gun_tip.get_parent() as Node3D
-				slide.position.z = -_vm.gun_mount.position.z + _gun_kick
-			else:
-				if _turret_rest == Vector3.INF:
-					_turret_rest = turret.position
-				turret.position = _turret_rest + Basis(Vector3.UP, turret_yaw) * Vector3(0, 0, _gun_kick)
+		_lay_gun_view(dt)
 	if _vm and not _vm.mg_mounts.is_empty() and shown:
 		mounted_guns.tick(dt)
 	if _vm and _vm.elev:
-		# laid for indirect fire: the barrel (or the launcher) goes up
-		var want_e := float(vdef.get("elev", 0.6)) if (flags & F_ELEV) != 0 else 0.0
-		_elev_v = move_toward(_elev_v, want_e, dt * 0.5)
-		var elevation := _vm.elev.rotation
-		elevation.x = _elev_v
-		if _vm.elev.rotation != elevation:
-			_vm.elev.rotation = elevation
+		_elevate_view(dt)
 	if _vm and not _vm.turrets.is_empty() and shown:
 		Warship.lay_turrets(self, _vm, _elev_v)
 	if rotor:
-		# flight rpm in the air and whenever the crew have her wound up on the
-		# ground (about to lift, troops getting out); ground idle otherwise
-		var want := 30.0 if (position.y - world.ground_y(position)) > 0.3 or (flags & (F_FIRE | F_SPOOL)) != 0 else 9.0
-		if (flags & F_CRASH) != 0:
-			want = 21.0  # (shot down: the rotor runs down as she falls)
-		_rotor_spd = move_toward(_rotor_spd, want, dt * 12.0)
-		if _rotor_snd:
-			# the beat follows the rotor; pulling hard (a flare, a steep bank)
-			# loads the blades and they slap louder
-			var load_v := clampf(absf(flight_roll) * 1.1 + maxf(0.0, flight_pitch) * 1.4, 0.0, 0.45)
-			var rpm := _rotor_spd / 30.0
-			_rotor_snd.pitch_scale = (0.55 + 0.45 * rpm) * (1.0 + load_v * 0.08)
-			_rotor_snd.volume_db = _rotor_vol + (rpm - 1.0) * 9.0 + load_v * 6.0
-		rotor.rotation.y += dt * _rotor_spd
-		var fast := _rotor_spd > 18.0
-		if tail_rotor:
-			tail_rotor.rotation.x += dt * _rotor_spd * 2.6
-			# (the tail rotor's blades turn 2.6 times as fast: they blur with the main ones)
-			if _tail_blur:
-				_tail_blur.visible = fast
-				_tail_blades.visible = not fast
-		for i in _vm.rotors.size():
-			var xr: Node3D = _vm.rotors[i]
-			xr.rotation.y += dt * _rotor_spd * (-1.0 if i % 2 == 0 else 1.0)
-			var xb := xr.get_node_or_null("Blur")
-			if xb:
-				xb.visible = fast
-				var xbl := xr.get_node_or_null("Blades")
-				if xbl:
-					xbl.visible = not xb.visible
-		if blur:
-			blur.visible = fast
-			blades.visible = not fast
+		_rotor_view(dt)
 	if not rotor and _vm and not _vm.rotors.is_empty():
 		for i in _vm.rotors.size():
 			(_vm.rotors[i] as Node3D).rotation.y += dt * 30.0 * (-1.0 if i % 2 == 0 else 1.0)
@@ -1728,67 +1663,168 @@ func _view_process(dt: float) -> void:
 	elif not rotor and not flight and model and shown:
 		_suspension(dt, on_ground)
 	if _vm and not _vm.belts.is_empty():
-		# Use the drawn hull: the host can render several frames per simulation tick.
-		var drawn := global_transform * draw_offset()
-		var yaw := Defs.yaw_of(-drawn.basis.z)
-		var dyaw := wrapf(yaw - _belt_yaw, -PI, PI)
-		var delta_pos := drawn.origin - _belt_origin
-		var forward := delta_pos.dot(Defs.dir_of(yaw - dyaw * 0.5))
-		var distance := signf(forward) * Vector2(forward, delta_pos.y).length()
-		var camera := get_viewport().get_camera_3d()
-		var nearby := visible and (not camera or camera.global_position.distance_squared_to(drawn.origin) < 100.0 * 100.0)
-		var continuous := on_ground and delta_pos.length_squared() < 4.0
-		for belt: Variant in _vm.belts:
-			var step: float = distance + dyaw * belt.position.x if continuous else 0.0
-			if nearby or always_animate_tracks:
-				belt.advance(step, world.ground_y)
-			if nearby and continuous and world.terrain and world.fx and world.fx.vfx:
-				belt.print_ground(world.fx.vfx, step)
-			else:
-				belt.printed_end = -1
-			belt.stir_dust(step / dt if nearby and dt > 0.0 else 0.0)
-		if _engine_sound and dt > 0.0:
-			var travel := maxf(absf(distance), absf(dyaw * float(_vm.belts[0].position.x)))
-			var belt_speed := travel / dt if continuous else 0.0
-			_track_audio(dt, nearby and camera != null, belt_speed, signf(forward) * _sus.x)
-		if engine_exhaust:
-			burner.position = model.transform * _vm.engine_deck
-			engine_exhaust.position = model.transform * _vm.engine_vent
-			var running := nearby and continuous and absf(distance) > dt * 0.45 and health_frac() >= 0.4
-			if Vfx.is_emitting(engine_exhaust) != running:
-				Vfx.set_emitting(engine_exhaust, running)
-		_belt_yaw = yaw
-		_belt_origin = drawn.origin
+		_tracks_view(dt, on_ground)
 	elif on_ground and not wheels.is_empty() and shown:
-		var mv := position - _last_pos
-		var fwd := Defs.dir_of(rotation.y)
-		var spd := mv.dot(fwd)
-		if spd != 0.0 and absf(spd) < 2.0:
-			for w: Variant in wheels:
-				w.rotation.x -= spd / 0.42
-		_steer_wheels(dt, spd)
+		_wheels_view(dt)
 	if _vm and not _vm.antennas.is_empty() and dt > 0.0 and shown:
-		var camera := get_viewport().get_camera_3d()
-		var near := v and camera != null and camera.global_position.distance_squared_to(global_position) < 10000.0
-		_vm.update_antennas((position - _last_pos) / dt, dt, near)
+		_vm.update_antennas((position - _last_pos) / dt, dt, _antennas_near())
 	snow.tick(dt, Defs.flat(position - _last_pos).length())
 	_last_pos = position
 	if burner:
-		var hf := health_frac()
-		var st := 0
-		# (flames only while it's on fire: a hull that's badly hurt but not
-		# burning pours smoke)
-		if (flags & F_BURNING) != 0:
-			st = 3
-		elif hf < 0.4:
-			st = 2
-		elif (flags & F_TRACK) != 0 or hf < 0.6:
-			st = 1
-		if st != _burn_state:
-			_burn_state = st
-			world.fx.vfx.set_burning(burner, [0.0, 0.0, 0.0, 0.8][st], [0.0, 0.25, 0.6, 1.0][st])
+		_burning_view()
 	_sling_cables()
 	_fast_ropes(dt)
+
+
+## (view) The gun laid where the turret points: the cradle easing into its
+## elevation, and the kick of a shot running out.
+func _lay_gun_view(dt: float) -> void:
+	var facing := turret.rotation
+	facing.y = turret_yaw
+	if turret.rotation != facing:
+		turret.rotation = facing
+	if _vm and _vm.gun_mount:
+		var mount := _vm.gun_mount
+		var cradle := turret.global_basis
+		var direction := Defs.dir_of(rotation.y + turret_yaw)
+		var aim := aim_point()
+		if aim.is_finite():
+			direction = aim - mount.global_position
+		var local := cradle.inverse() * direction
+		var pitch := clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.16, 0.31)
+		# The cradle eases into a change of elevation and brakes as it settles.
+		var pose := VehicleMotion.slew(mount.rotation.x - _cradle_rise, _barrel_pitch_rate, pitch, 0.9, 3.2, dt, false)
+		_cradle_age = minf(0.95, _cradle_age + dt)
+		_cradle_rise = deg_to_rad(2.6) * sin(_cradle_age * PI / 0.95) * exp(-1.6 * _cradle_age) if _cradle_age < 0.95 else 0.0
+		mount.rotation.x = pose.x + _cradle_rise
+		_barrel_pitch_rate = pose.y
+	if _gun_kick > 0.0:
+		_gun_kick = maxf(0.0, _gun_kick * exp(-dt * 7.0) - dt * 0.01)
+		if _vm and _vm.gun_mount:
+			var slide := _vm.gun_tip.get_parent() as Node3D
+			slide.position.z = -_vm.gun_mount.position.z + _gun_kick
+		else:
+			if _turret_rest == Vector3.INF:
+				_turret_rest = turret.position
+			turret.position = _turret_rest + Basis(Vector3.UP, turret_yaw) * Vector3(0, 0, _gun_kick)
+
+
+## (view) Laid for indirect fire: the barrel (or the launcher) goes up.
+func _elevate_view(dt: float) -> void:
+	var want_e := float(vdef.get("elev", 0.6)) if (flags & F_ELEV) != 0 else 0.0
+	_elev_v = move_toward(_elev_v, want_e, dt * 0.5)
+	var elevation := _vm.elev.rotation
+	elevation.x = _elev_v
+	if _vm.elev.rotation != elevation:
+		_vm.elev.rotation = elevation
+
+
+## (view) The rotors turning at the rpm the crew have them at, blurred
+## when fast, and their beat.
+func _rotor_view(dt: float) -> void:
+	# flight rpm in the air and whenever the crew have her wound up on the
+	# ground (about to lift, troops getting out); ground idle otherwise
+	var want := 30.0 if (position.y - world.ground_y(position)) > 0.3 or (flags & (F_FIRE | F_SPOOL)) != 0 else 9.0
+	if (flags & F_CRASH) != 0:
+		want = 21.0  # (shot down: the rotor runs down as she falls)
+	_rotor_spd = move_toward(_rotor_spd, want, dt * 12.0)
+	if _rotor_snd:
+		# the beat follows the rotor; pulling hard (a flare, a steep bank)
+		# loads the blades and they slap louder
+		var load_v := clampf(absf(flight_roll) * 1.1 + maxf(0.0, flight_pitch) * 1.4, 0.0, 0.45)
+		var rpm := _rotor_spd / 30.0
+		_rotor_snd.pitch_scale = (0.55 + 0.45 * rpm) * (1.0 + load_v * 0.08)
+		_rotor_snd.volume_db = _rotor_vol + (rpm - 1.0) * 9.0 + load_v * 6.0
+	rotor.rotation.y += dt * _rotor_spd
+	var fast := _rotor_spd > 18.0
+	if tail_rotor:
+		tail_rotor.rotation.x += dt * _rotor_spd * 2.6
+		# (the tail rotor's blades turn 2.6 times as fast: they blur with the main ones)
+		if _tail_blur:
+			_tail_blur.visible = fast
+			_tail_blades.visible = not fast
+	for i in _vm.rotors.size():
+		var xr: Node3D = _vm.rotors[i]
+		xr.rotation.y += dt * _rotor_spd * (-1.0 if i % 2 == 0 else 1.0)
+		var xb := xr.get_node_or_null("Blur")
+		if xb:
+			xb.visible = fast
+			var xbl := xr.get_node_or_null("Blades")
+			if xbl:
+				xbl.visible = not xb.visible
+	if blur:
+		blur.visible = fast
+		blades.visible = not fast
+
+
+## (view) The tracks run on as far as the hull moved, printing the ground,
+## the engine's sound and exhaust with them.
+func _tracks_view(dt: float, on_ground: bool) -> void:
+	# Use the drawn hull: the host can render several frames per simulation tick.
+	var drawn := global_transform * draw_offset()
+	var yaw := Defs.yaw_of(-drawn.basis.z)
+	var dyaw := wrapf(yaw - _belt_yaw, -PI, PI)
+	var delta_pos := drawn.origin - _belt_origin
+	var forward := delta_pos.dot(Defs.dir_of(yaw - dyaw * 0.5))
+	var distance := signf(forward) * Vector2(forward, delta_pos.y).length()
+	var camera := get_viewport().get_camera_3d()
+	var nearby := visible and (not camera or camera.global_position.distance_squared_to(drawn.origin) < 100.0 * 100.0)
+	var continuous := on_ground and delta_pos.length_squared() < 4.0
+	for belt: Variant in _vm.belts:
+		var step: float = distance + dyaw * belt.position.x if continuous else 0.0
+		if nearby or always_animate_tracks:
+			belt.advance(step, world.ground_y)
+		if nearby and continuous and world.terrain and world.fx and world.fx.vfx:
+			belt.print_ground(world.fx.vfx, step)
+		else:
+			belt.printed_end = -1
+		belt.stir_dust(step / dt if nearby and dt > 0.0 else 0.0)
+	if _engine_sound and dt > 0.0:
+		var travel := maxf(absf(distance), absf(dyaw * float(_vm.belts[0].position.x)))
+		var belt_speed := travel / dt if continuous else 0.0
+		_track_audio(dt, nearby and camera != null, belt_speed, signf(forward) * _sus.x)
+	if engine_exhaust:
+		burner.position = model.transform * _vm.engine_deck
+		engine_exhaust.position = model.transform * _vm.engine_vent
+		var running := nearby and continuous and absf(distance) > dt * 0.45 and health_frac() >= 0.4
+		if Vfx.is_emitting(engine_exhaust) != running:
+			Vfx.set_emitting(engine_exhaust, running)
+	_belt_yaw = yaw
+	_belt_origin = drawn.origin
+
+
+## (view) The wheels rolled as far as it moved, and the front ones steered.
+func _wheels_view(dt: float) -> void:
+	var mv := position - _last_pos
+	var fwd := Defs.dir_of(rotation.y)
+	var spd := mv.dot(fwd)
+	if spd != 0.0 and absf(spd) < 2.0:
+		for w: Variant in wheels:
+			w.rotation.x -= spd / 0.42
+	_steer_wheels(dt, spd)
+
+
+## (view) Close enough to the camera that the aerials sway in full.
+func _antennas_near() -> bool:
+	var camera := get_viewport().get_camera_3d()
+	return _vis and camera != null and camera.global_position.distance_squared_to(global_position) < 10000.0
+
+
+## (view) Smoke, then flames, as it's hurt and burns.
+func _burning_view() -> void:
+	var hf := health_frac()
+	var st := 0
+	# (flames only while it's on fire: a hull that's badly hurt but not
+	# burning pours smoke)
+	if (flags & F_BURNING) != 0:
+		st = 3
+	elif hf < 0.4:
+		st = 2
+	elif (flags & F_TRACK) != 0 or hf < 0.6:
+		st = 1
+	if st != _burn_state:
+		_burn_state = st
+		world.fx.vfx.set_burning(burner, [0.0, 0.0, 0.0, 0.8][st], [0.0, 0.25, 0.6, 1.0][st])
 
 
 ## (view) The sling's cables, once she's carried a load (see SlingView).
