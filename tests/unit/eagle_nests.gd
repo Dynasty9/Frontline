@@ -50,3 +50,24 @@ func test_the_bald_eagle_has_its_place_among_the_birds() -> void:
 	check(Wildlife.BIRD_SHADER.contains("PAL[%d]" % (kinds * 6)) and Wildlife.BIRD_SHADER.contains("0, %d);" % Wildlife.BALD_EAGLE), "And a row in the bird shader's palette")
 	check(Wildlife.BIRD_SHADER.contains("species >= 12 && species <= 14"), "It's no wader: its legs and neck aren't folded like a heron's")
 	check(float(Wildlife.BALD_EAGLE) / Wildlife.BIRD_ROWS < 1.0, "Its row fits the palette's rows")
+
+
+## A nest is baked into its chunk like the rest of the scenery: every part of
+## it joins the bake without being read back from the renderer (a stall the
+## hitch guard counts), and its loose sticks go in the fine detail that fades.
+func test_a_nest_bakes_without_reading_back_from_the_renderer() -> void:
+	var coarse := Mats.Bake.new()
+	var fine := Mats.Bake.new()
+	var at := Transform3D(Basis.IDENTITY, Vector3(5, 0, 5))
+	var before := MeshArrays.readbacks
+	BuildingNest.nest(BuildingKit.baked(coarse, null, at), BuildingKit.baked(fine, null, at), Vector3(40, 3, 80))
+	var a := Node3D.new()
+	var b := Node3D.new()
+	add_child(a)
+	add_child(b)
+	coarse.commit(a)
+	fine.commit(b)
+	eq(MeshArrays.readbacks, before, "Nothing read back from the renderer")
+	check(a.get_child_count() > 0 and b.get_child_count() > 0, "The heap in the chunk, the loose sticks in its fine detail")
+	a.free()
+	b.free()

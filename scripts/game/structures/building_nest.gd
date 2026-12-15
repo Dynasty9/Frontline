@@ -108,7 +108,9 @@ static func _heap(rng: RandomNumberGenerator) -> ArrayMesh:
 			st.set_uv(Vector2(v.x, v.z))
 			st.add_vertex(v)
 	st.generate_normals()
-	return st.commit()
+	# (kept with its arrays: the chunk's bake joins it without reading it back
+	# from the renderer, a stall)
+	return MeshArrays.kept_mesh(st.commit_to_arrays())
 
 
 ## A stick `ln` long and `r` thick centred on `c`, lying along `d`: one unit
