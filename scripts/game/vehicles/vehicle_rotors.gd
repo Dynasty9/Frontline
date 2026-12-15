@@ -227,21 +227,11 @@ static func tail(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 		blade(k, mount, 0.07, r, c, 0, Color(0.15, 0.155, 0.16))
 		k._fold(mount)
 	if not k.wreck:
-		var blur := MeshInstance3D.new()
-		blur.name = "Blur"
-		var disc := PlaneMesh.new()
-		disc.size = Vector2(r, r) * 2.0
-		disc.orientation = PlaneMesh.FACE_X
-		blur.mesh = disc
-		blur.material_override = VehicleModels._blur_mat()
+		var blur := VehiclePropellers.blur_disc(pivot, Vector2(r, r) * 2.0, VehicleModels._blur_mat(), PlaneMesh.FACE_X, Vector3(side * 0.07, 0, 0))
 		# (four blades and the blades' dark paint are the disc's own defaults:
 		# no per-object values, so no material copy in the browser's renderer)
 		if nb != 4:
 			Mats.set_inst(blur, &"blade_count", float(nb))
-		blur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		blur.position = Vector3(side * 0.07, 0, 0)
-		blur.visible = false
-		pivot.add_child(blur)
 	k.tail_rotor = pivot
 	return pivot
 

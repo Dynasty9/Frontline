@@ -25,7 +25,7 @@ static func transport(v: Vehicle) -> bool:
 
 # --- the dock ---------------------------------------------------------------------------
 
-static func dock_wanted(c: Variant, sup: int) -> bool:
+static func dock_wanted(c: CommanderAI, sup: int) -> bool:
 	var w: WaterMap = c.world.water
 	if w.coast.is_empty() or not c._my_structs("dock").is_empty() or c._my_structs("factory").is_empty():
 		return false
@@ -33,7 +33,7 @@ static func dock_wanted(c: Variant, sup: int) -> bool:
 
 
 ## A spot on our stretch of the coast, the jetty out into the sea: [pos, yaw] or [].
-static func dock_spot(c) -> Array:
+static func dock_spot(c: CommanderAI) -> Array:
 	var w: WaterMap = c.world.water
 	var front: Structure = c._front_fob()
 	var half := MapDims.HALF
@@ -41,7 +41,7 @@ static func dock_spot(c) -> Array:
 	var best := []
 	var bd := 1e9
 	var zs := range(int(half * 0.12), int(half - 70.0), 12)
-	for zi in zs:
+	for zi: int in zs:
 		var z := float(zi) * (1.0 if c.team == 0 else -1.0)
 		var p := TrenchNet.snap_pos(Vector3(w.coast_x(z) - 10.0, 0, z))
 		var err: String = c.world.placement_error(c.team, "dock", p, yaw)
@@ -57,7 +57,7 @@ static func dock_spot(c) -> Array:
 # --- production -----------------------------------------------------------------------------
 
 ## What to hold back from the barracks for the first boat out of an idle dock.
-static func saving(c: Variant) -> int:
+static func saving(c: CommanderAI) -> int:
 	for dk: Variant in c._my_structs("dock", true):
 		if not dk.queue.is_empty():
 			return 0
@@ -72,7 +72,7 @@ static func saving(c: Variant) -> int:
 
 
 ## Queues boats at idle docks; returns the supply spent.
-static func produce(c: Variant, sup: int, saving_v: int) -> int:
+static func produce(c: CommanderAI, sup: int, saving_v: int) -> int:
 	var spent := 0
 	for dk: Variant in c._my_structs("dock", true):
 		if not dk.queue.is_empty():
@@ -102,11 +102,11 @@ static func produce(c: Variant, sup: int, saving_v: int) -> int:
 ## can build: it builds what it can rather than save for ever. Against an
 ## enemy cruiser or battleship, with no torpedo boat of its own yet, the
 ## torpedo boat comes first: guns don't sink them, torpedoes do.
-static func _pick(c, gun: bool, sup := 1 << 30) -> String:
+static func _pick(c: CommanderAI, gun: bool, sup := 1 << 30) -> String:
 	var best := ""
 	var bs := -1.0
 	var torpedo_wanted := gun and _big_enemy(c) and not _have(c, "torpedo", 3000.0)
-	for k in Defs.BUILDINGS.dock.produces[c.team]:
+	for k: String in Defs.BUILDINGS.dock.produces[c.team]:
 		if c.world.rules.tier_needed(c.team, k) != "":
 			continue
 		var d: Dictionary = Defs.VEHICLES[k]
@@ -127,7 +127,7 @@ static func _pick(c, gun: bool, sup := 1 << 30) -> String:
 
 
 ## A warship of theirs has been seen on our water: a cruiser or a battleship.
-static func _big_enemy(c: Variant) -> bool:
+static func _big_enemy(c: CommanderAI) -> bool:
 	for v: Vehicle in c.world.vehicles:
 		if v.team != c.team and v.team >= 0 and not v.gone and v.is_boat() and float(v.vdef.hp) >= 3000.0 and v.visible_to_team(c.team):
 			return true
@@ -136,7 +136,7 @@ static func _big_enemy(c: Variant) -> bool:
 
 ## One of our boats carries this weapon (its vdef has the key), one smaller
 ## than `max_hp` if given (a torpedo boat, not a cruiser's tubes).
-static func _have(c: Variant, what: String, max_hp := INF) -> bool:
+static func _have(c: CommanderAI, what: String, max_hp := INF) -> bool:
 	for v: Vehicle in c.world.vehicles:
 		if v.team == c.team and not v.gone and v.is_boat() and v.vdef.has(what) and float(v.vdef.hp) < max_hp:
 			return true
@@ -145,7 +145,7 @@ static func _have(c: Variant, what: String, max_hp := INF) -> bool:
 
 # --- at sea ------------------------------------------------------------------------------------
 
-static func tick(c, boats: Array) -> void:
+static func tick(c: CommanderAI, boats: Array) -> void:
 	if c.world.time < float(c.get_meta("naval_t", 0.0)):
 		return
 	c.set_meta("naval_t", c.world.time + TICK)
@@ -171,7 +171,7 @@ static func tick(c, boats: Array) -> void:
 
 ## A gunboat: after anything of theirs it can see near the water, else off
 ## the front on patrol.
-static func _patrol(c, v: Vehicle, roles: Dictionary) -> void:
+static func _patrol(c: CommanderAI, v: Vehicle, roles: Dictionary) -> void:
 	var w: World = c.world
 	if v.vdef.has("torpedo") and v.torp_left == 0 and not v.vdef.has("art"):
 		# a torpedo boat with her tubes empty is no use out there: back to the
@@ -182,7 +182,7 @@ static func _patrol(c, v: Vehicle, roles: Dictionary) -> void:
 		return
 	var best: Entity = null
 	var bd := 260.0
-	for e in w.units_near(v.position, 260.0):
+	for e: Entity in w.units_near(v.position, 260.0):
 		if e.team == c.team or e.team < 0 or e.gone or not e.visible_to_team(c.team):
 			continue
 		if e is Soldier and e.life != Soldier.Life.ALIVE:
@@ -239,7 +239,7 @@ static func _patrol(c, v: Vehicle, roles: Dictionary) -> void:
 
 
 ## A transport: load an idle squad at the shore, land it on the enemy's flank.
-static func _raid(c: Variant, v: Vehicle, roles: Dictionary) -> void:
+static func _raid(c: CommanderAI, v: Vehicle, roles: Dictionary) -> void:
 	var w: World = c.world
 	var r: Dictionary = roles.get(v.eid, {"role": "idle", "t": 0.0})
 	var phase := String(r.get("role", "idle"))
@@ -314,7 +314,7 @@ static func _raid(c: Variant, v: Vehicle, roles: Dictionary) -> void:
 ## Away with them: to a beach near something worth hitting - what we're
 ## attacking, or an enemy FOB or village near the water - not right under
 ## his guns; the men go in on it once ashore.
-static func _launch(c: Variant, v: Vehicle, roles: Dictionary, sq: Squad) -> void:
+static func _launch(c: CommanderAI, v: Vehicle, roles: Dictionary, sq: Squad) -> void:
 	var w: World = c.world
 	var body: int = w.nav.water_body(v.position)
 	var goals := []
@@ -354,7 +354,7 @@ static func _launch(c: Variant, v: Vehicle, roles: Dictionary, sq: Squad) -> voi
 
 
 ## Back to lie off our dock (`role` what she's doing there).
-static func _home(c: Variant, v: Vehicle, roles: Dictionary, role: String) -> void:
+static func _home(c: CommanderAI, v: Vehicle, roles: Dictionary, role: String) -> void:
 	var w: World = c.world
 	if String(roles.get(v.eid, {}).get("role", "")) == role and v.path_i < v.path.size():
 		return
