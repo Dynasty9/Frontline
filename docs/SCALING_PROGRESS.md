@@ -1470,3 +1470,39 @@ rebuild", up to ~5 ms a tick). 240 s AI battles, cloud, two at once:
 | sim time, all ticks | 26.6 s | 25.2 s | 26.7 s | 24.3 s |
 | worst pathing tick | 24.2 ms | 11.5 ms | 23.5 ms | 10.6 ms |
 | ticks over 16 ms | 6 | 3 | 5 | 2 |
+
+## The soldiers' walking step in Rust (15 December 2026)
+
+The first stage of moving each soldier's whole tick to Rust. `SoldierBody.walk`
+does `Soldier._move_tick_work`: the hesitation and stuck watchdogs, the next
+waypoint, the ground's speed under him (`GroundView`, the same sums as
+`TerrainMap.speed_mul`), the step check against the nav cells, his height and
+his turn, and sliding into cover. It's the script's step sum for sum (points
+in single precision as Vector3 is, the rest in double as GDScript's floats
+are), so fights don't change. The script is still asked what only it can
+answer (a low wall ahead, a step the native cells can't decide, the ground's
+height when his is out of date, his turn on a gun post), and a step near a
+door, trench works or trench ground is still walked by the script.
+
+Handing the step its arguments cost more than the step: a first version that
+took the nav cells, the ground, the soldier and his route each call, and read
+the map's arrays as Variants, took 4.7 us a call, slower than the script. Now
+the soldier loop hands the native side typed copies of the map's cell arrays
+once a tick (`World.bind_ground`) and lets them go after; the map doesn't write
+them in the loop (counted: none in three battles), and if it ever does its
+writers (`_nav_refresh`, `refresh_cells`, `_tree_woods`) let them go and the
+rest of that loop's steps are the script's. Debug builds check after the loop
+that nothing wrote them unseen. Each body keeps its soldier and his route
+(set as `Soldier.path` is), so the call takes only numbers: 1.2 us.
+
+Stress battle (480 units, combat, map 2048, seed 3), script profiler, per
+tick: `_move_tick_work` 1.86 -> 0.75 ms. Without the profiler the gain is
+small next to the noise: 12 paired runs over seeds 1-6, soldiers 17.1 ms on
+main and 17.2 ms here (one run of this branch 2.4 ms high), median pair
+-0.1 ms. The call into the script per soldier per tick
+stays until the brain, posture and sight move too. Five fingerprinted battles
+(attack s3, breach s2, tank s1, tactics s5, stress 160) are identical to
+main. Test: `native_walk.gd` walks twin worlds (native and script) tick for
+tick on flat ground, over hills and sliding into cover, comparing position,
+rotation, route and flags bit for bit, and checks the held ground against the
+map's own.

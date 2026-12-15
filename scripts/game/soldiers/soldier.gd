@@ -139,7 +139,13 @@ var fights := 0  # (host) firefights he has come through
 var _fought := false  # (host) he's been in one since things were last quiet
 var lost_in_fight := 0  # (host) friends killed beside him in it
 var _fear_t := 0.0  # (host) no fear mark over him again before then
-var _hesit_t := 0.0  # (host) a nervous man's beat of hesitation before he moves out under fire
+## (host) a nervous man's beat of hesitation before he moves out under fire
+## (his body's: his walking step counts it down there)
+var _hesit_t: float:
+	get:
+		return body.hesit_t
+	set(v):
+		body.hesit_t = v
 var hesit_next := 0.0  # (host) no hesitating again before then
 var mourn_id := -1  # (host) a friend killed beside him he means to go and see in the first quiet
 var aid_by: Soldier = null  # (host) downed: an enemy medic patching him up (he holds his fire)
@@ -151,6 +157,7 @@ var _vs := 0  # (host) his own little stream of random numbers (what he says, hi
 var path := PackedVector3Array():
 	set(v):
 		path = v
+		body.set_path(v)
 		_sync_moving()
 var path_i := 0:
 	set(v):
@@ -182,10 +189,25 @@ var vaulting := false
 var _view_vault := false
 var _view_vault_lift := 0.0
 var _trench_step_hold := 0.0
-var slide_t := 0.0
-var slide_cd := 0.0
+## sliding into cover, and no new slide till slide_cd (his body's: his
+## walking step keeps them)
+var slide_t: float:
+	get:
+		return body.slide_t
+	set(v):
+		body.slide_t = v
+var slide_cd: float:
+	get:
+		return body.slide_cd
+	set(v):
+		body.slide_cd = v
 var _sep := Vector3.ZERO
-var _last_dir := Vector3.FORWARD
+## which way his last step went (his body's)
+var _last_dir: Vector3:
+	get:
+		return body.last_dir
+	set(v):
+		body.last_dir = v
 
 # cover
 var cover_type: int = Cov.NONE
@@ -211,8 +233,18 @@ var _up_supp := 0.0  # suppression when he came up (drew fire: move along before
 var _stayed := false  # stayed up a little longer because nobody else was firing
 var _watching := false  # up over the top keeping watch: nothing to shoot, nobody shooting at him
 var _shifting := false  # moving along the barrier to a new spot
-var _stuck_p := Vector3.ZERO
-var _stuck_t := 0.0
+## the walking step's stuck watchdog: where it last saw him get somewhere,
+## and for how long since (his body's)
+var _stuck_p: Vector3:
+	get:
+		return body.stuck_p
+	set(v):
+		body.stuck_p = v
+var _stuck_t: float:
+	get:
+		return body.stuck_t
+	set(v):
+		body.stuck_t = v
 var _pose_dt := 0.0
 var _pose_skip := 0
 var view_lod := false
@@ -715,6 +747,7 @@ func get_props() -> Dictionary:
 
 
 func _init() -> void:
+	body.set_me(self)
 	_sync_body()
 
 
@@ -783,7 +816,7 @@ func _sync_special() -> void:
 ## the end of it (a setter on each would cost more than the copy saves).
 ## (`end` and `dt`: at the end of his tick, see _posture_sanity)
 func _push_own(end := 0, dt := 0.0) -> int:
-	return body.own(posture, cover_type, cover_mat, peek_t, fire_t, reload_t, door_wait, slide_t, last_shot_t, position, act,
+	return body.own(posture, cover_type, cover_mat, peek_t, fire_t, reload_t, door_wait, last_shot_t, position, act,
 			int(at_cover) | int(peek_up) << 1 | int(vaulting) << 2
 			| int(_prone_back_goal != Vector3.INF or _prone_settle > 0.0) << 3 | int(blind) << 4 | int(cover_h > 0.0) << 5
 			| end, dt)
@@ -1923,7 +1956,74 @@ func _move_tick(dt: float, speed: float) -> bool:
 	return result
 
 
+## (FL_GD_WALK set: the walking step runs in GDScript, all of it, as it did
+## before SoldierBody.walk; for comparing the two)
+static var native_walk := not OS.has_environment("FL_GD_WALK")
+## SoldierBody.walk's flags and answers (as there)
+const _WALK_PENDING := 1
+const _WALK_COVER := 2
+const _WALK_BACKWARDS := 4
+const _WALK_DOORS := 8
+const _WALKED_FALSE := 0
+const _WALKED_TRUE := 1
+const _WALKED_PATH_WAIT := 2
+const _WALKED_STUCK := 3
+const _WALKED_ARRIVED := 4
+const _WALKED_SCRIPTS := 5
+const _WALKED_BLOCKED := 6
+const _WALKED_VAULT_SET := 16
+const _WALKED_VAULTING := 32
+const _WALKED_SLIDE := 64
+const _WALKED_PATH_I := 128
+
+
+## One tick of his walk along his route: whether he's travelling (false: no
+## route, or he's arrived). His body walks it (SoldierBody.walk, the same
+## sums as _walk_script), asking this script only what it must; here is what
+## it found that changes the script's side of him.
 func _move_tick_work(dt: float, speed: float) -> bool:
+	if not native_walk:
+		return _walk_script(dt, speed)
+	var r: int = body.walk(path_i,
+			int(_path_pending) | int(goal_kind == MoveGoal.COVER) << 1 | int(backwards) << 2
+			| int(door_wait > 0.0 or (not world.door_cells.is_empty() and world.time > _door_t)) << 3,
+			dt, speed, world.time, base_y, _gy, _gy_t)
+	if r & _WALKED_PATH_I:
+		path_i = r >> 8
+	if r & _WALKED_VAULT_SET:
+		vaulting = r & _WALKED_VAULTING != 0
+	if r & _WALKED_SLIDE:
+		world.stat("slide")
+	match r & 15:
+		_WALKED_FALSE:
+			return false
+		_WALKED_PATH_WAIT:
+			world.stat("path_wait")  # (a tick stood still for want of a route)
+		_WALKED_STUCK:
+			world.stat("repath")
+			var g2 := path[path.size() - 1]
+			path = PackedVector3Array()  # (a fresh route from here, not more of this one)
+			go_to(g2, goal_kind, move_mode)
+		_WALKED_ARRIVED:
+			_arrived()
+			return false
+		_WALKED_SCRIPTS:
+			return _walk_rest(dt, speed)
+		_WALKED_BLOCKED:
+			var g3 := path[path.size() - 1]
+			path = PackedVector3Array()
+			go_to(g3, goal_kind, move_mode)
+	return true
+
+
+## (for SoldierBody.walk) Whether he can step from where he stands to `b`.
+func _step_ok(b: Vector3) -> bool:
+	return world.nav.can_step(position, b)
+
+
+## The walking step in GDScript (what SoldierBody.walk does): the route's
+## bookkeeping here, the step itself in _walk_rest.
+func _walk_script(dt: float, speed: float) -> bool:
 	if _hesit_t > 0.0:
 		_hesit_t -= dt
 		return true
@@ -1958,6 +2058,17 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 		d = to.length()
 		if d < 0.001:
 			return true
+	return _walk_rest(dt, speed)
+
+
+## The walking step itself, from his route's next point on (path_i moved on
+## to it, the stuck watchdog seen to): his speed on the ground there, a
+## trench, a door, the step, his height and his facing, and sliding into
+## cover. SoldierBody.walk hands the step back here where it needs the
+## scripts (a door, trench works or trench ground near him).
+func _walk_rest(dt: float, speed: float) -> bool:
+	var to := Defs.flat(path[path_i] - position)
+	var d := to.length()
 	var k := world.nav.kind_at(position)
 	vaulting = k == Nav.LOW and life == Life.ALIVE and _barrier_ahead(to / d)
 	var mul := 1.0
