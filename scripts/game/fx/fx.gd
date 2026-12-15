@@ -245,7 +245,7 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 		BURNT_OUT:
 			Sfx.play("thud", ev[1], -2.0, 0.7)
 			if _visible_at(ev[1]):
-				vfx.collapse(ev[1], ev[2])
+				vfx.collapses.fall_in(ev[1], ev[2])
 		SINK:
 			# (on a client the boat's already been cleared away by now)
 			var sv: Variant = world.entity(int(ev[1]))
@@ -549,15 +549,15 @@ func _autocannon_burst(p: Vector3, above_ground: float, sound_bus: StringName) -
 
 
 ## A wall, a storey or a building coming down: the rumble of it, the ground
-## shaking under the camera if it's close, and its dust (Vfx.collapse_dust),
+## shaking under the camera if it's close, and its dust (CollapseFx.raise_dust),
 ## which also drifts off into the battle's air as a blast's does.
 func _collapse(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
-	var k := Vfx.collapse_size(ext)
+	var k := CollapseFx.size_of(ext)
 	Sfx.play("collapse", p, -4.0 + 3.0 * k, 1.15 - 0.1 * k)
 	if world.atmo and world.atmo.air:
 		world.atmo.air.grid.blast(p, 0.6 * k, false, 0.0)
 	if _visible_at(p):
-		vfx.collapse_dust(p, ext, yaw, col)
+		vfx.collapses.raise_dust(p, ext, yaw, col)
 	if world.cam:
 		var d := world.cam.focus_pos.distance_to(p)
 		if d < 35.0 and Settings.get_v("shake"):
@@ -565,14 +565,14 @@ func _collapse(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 
 
 ## A round cooking off in a burning hull: the crack and a flash, and close
-## to, the sparks and the flame (Vfx.cook_off).
+## to, the sparks and the flame (CookOffFx.start).
 func _cook_off(p: Vector3, k: float, jet: float) -> void:
 	Sfx.play("cook_off", p, -4.0 + 6.0 * k, randf_range(0.85, 1.15))
 	if jet > 0.0:
 		Sfx.play("launch", p, 2.0, 0.55)
 	_light(p, 2.0 + 3.0 * k, 6.0 + 6.0 * k, 0.3)
 	if _visible_at(p):
-		vfx.cook_off(p, k, jet)
+		vfx.cook_offs.start(p, k, jet)
 
 
 ## A blast against a boat's hull (it burns, it doesn't splash).
