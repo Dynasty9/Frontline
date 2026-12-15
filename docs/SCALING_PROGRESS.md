@@ -1222,3 +1222,102 @@ The label is only shown and sent: two 240 s AI battles (seeds 3 and 7) hashed
 every 2 s on every entity's place, health, life, posture and act, every squad
 and the dice came out the same 120 times each. (The replay's own `@sum` does
 change, as it hashes the snapshots and the label is in them.)
+
+## A short step over open dry ground is checked natively (15 December 2026)
+
+Every man asks `Nav.can_step` several times a tick (about 2,700 steps a tick in
+the 480-man combat battle), and each answer walked the step half a metre at a
+time in GDScript, looking up the cells, the water and the corners it passes:
+about 6 µs a step. Rust now keeps its own copy of what that walk reads
+(`NavCells`, `native/src/nav_cells.rs`: whether each 1 m cell is blocked for
+men, wheels or tracks, and whether its ground is water or shallows), set
+wherever Nav sets its own arrays (`_recompute` through `sync_cell`,
+`recompute_all`, and when the map is handed over). A step whose box, a
+centimetre wider, holds only cells open to the mover and dry is clear: every
+point and corner the walk would test lies in that box and passes. Any other
+step (a blocked or wet cell anywhere near it, or one more than five cells
+long) goes to the walk as before (`_sweep`). About 82% of the battle's steps
+are answered natively.
+
+| combat, 480 men, Godot 4.8, whole battle | before | this |
+| --- | --- | --- |
+| time in `can_step`, seed 3 (two runs) | 0.51 / 0.61 s | 0.27 / 0.31 s |
+| time in `can_step`, seed 5 (two runs) | 0.58 / 0.61 s | 0.31 / 0.30 s |
+| tick mean, 18 paired runs over seeds 1-6 | 31.80 ms | 31.45 ms (SE 0.78) |
+
+The answer is the walk's, step for step: with `FL_CHECK_STEPS` set, every step
+answered natively is also walked and any difference reported, and there were
+none in the unit tests, the boat, bridge, ford, routing and determinism
+scenarios, or the combat battles on seeds 1-6. The fight fingerprints match
+main. `traversal.test_native_step_check_agrees_with_the_sweep` compares the two
+over 20,000 random steps on a map with water and cells blocked for some movers;
+code that writes `ikind`, `vkind` or `tkind` directly calls `Nav.sync_cell`
+after.
+
+## Route repairs reuse a cost while the ground it searched is unchanged (14 December 2026)
+
+Fighting changes a cluster's ground a few cells at a time (fire, craters,
+wrecks), and each time the route graph is repaired every pair of the
+cluster's entrances is searched again (`HNav._relink`, natively through
+`ClusterCosts.costs_between`): on a 2048 m map a search over a 32 m cluster is
+about 33 µs, and those searches were most of "navigation rebuild". Only about
+one in five comes back to exactly the same ground, so remembering whole
+clusters would not do much. A search only ever reads the ground of the cells
+round the ones it steps through, though, so `costs_between` now remembers each
+pair it searched with those cells, and when asked again reuses the cost unless
+one of them has changed since. Each graph (on foot, wheeled, tracked) keeps its
+own (`HNav._repair_costs`). In the 480-man combat battle 37 to 48% of the
+searches are answered this way.
+
+| combat, 480 men, 2048 m map, seeds 1-6 three times, order alternated | main | this |
+| --- | --- | --- |
+| navigation rebuild, per tick | 2.20 ms | 1.84 ms (faster in 17 of 17) |
+| everything, per tick | 26.3 ms | 26.4 ms (the machine's drift, ±0.3) |
+
+A reused cost is the one a search would find, to the bit:
+`tests/unit/cluster_costs.gd` checks 400 rounds of changes against a fresh
+search each time (and fails if a changed cell is ever let through), and the
+five fingerprinted fights come out the same as main.
+
+## The AI commanders find their bridges without walking the whole map (15 December 2026)
+
+On the Mac, the worst frames of an AI battle that weren't the graphics card
+were the AI commanders: 10 to 40 ms in one tick. Each commander thinks every
+two seconds or so, and every time it looked over its bridges it walked all of
+`World.structures` (12,330 on seed 3's 2048 m map, trees and walls included)
+to find the five bridges: about 7.5 ms a look. The world now keeps its bridges
+in their own list (`World.bridge_structures`, in the order they came, as
+`fob_structures` does), and `CommanderBridges` reads that.
+
+Every half minute a commander also searched a route across the map to see if
+a river cut the way to what it's attacking (15-30 ms). A way found is now kept
+(`CommanderBridges._way_between`) while the front FOB, the goal and every
+bridge's built and wrecked state stay as they were, for up to five minutes.
+
+| AI battle, seed 3, 2048 m map, 240 s, a commander's think | main | this |
+| --- | --- | --- |
+| median | 8.7 ms | 1.1 ms |
+| 90th percentile | 10.2 ms | 1.9 ms |
+| worst | 52.0 ms | 33.6 ms (the first look, at 3 s) |
+| all thinks together | 2,233 ms | 342 ms |
+
+The AI battles on seeds 3 and 7 come out the same as main (120 of 120
+fingerprints each), and the bridge scenarios (`bridge_ai`, `bridge_cross`)
+pass.
+
+## New scenery fades in a few pieces a frame (15 December 2026)
+
+Scenery built once a battle is under way fades in over 600 ms
+(`StructureView._fade_in`). Every frame, every fading piece had every one of
+its parts' transparency set again, and a building is hundreds of parts: on the
+Mac, a frame where a few pieces faded in together spent 7 to 9 ms of it on
+"fading", and those frames were the worst of the scenery's (16 to 17 ms).
+`_fade_step` now takes turns round the fading pieces within 1.5 ms a frame
+(`FADE_BUDGET_US`), and only sets a piece's parts again once its fade has moved
+on a twentieth (`FADE_STEP`). A piece a frame or two behind still reads as a
+fade, and the last step always lands on the parts' own transparency.
+
+| Mac (M4 Pro), AI battle seed 3, High, 1728x1080, 240 s | main | this |
+| --- | --- | --- |
+| scenery construction, worst frame | 17.4 ms | 9.9 ms |
+| its frames over 16 ms | 5 | 0 |

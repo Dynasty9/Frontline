@@ -823,6 +823,10 @@ const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
 ## ShaderBudget's test).
 static func ground_source() -> String:
 	var code := MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL))
+	# FL_GROUND_NO_WET_STREAKS (measuring only): the ground built without the
+	# wet lights' reflections, to time what their code alone costs it dry
+	if OS.has_environment("FL_GROUND_NO_WET_STREAKS"):
+		code = code.replace("EMISSION += wet_light_streaks(wpos, n, CAMERA_POSITION_WORLD, ROUGHNESS, wet_k);", "")
 	return profiled_ground(code) if OS.has_environment("FL_GROUND_PROFILE") else code
 
 
@@ -876,6 +880,13 @@ const GROUND_CUT_BIT := 16
 
 ## Cut points at even steps down the colour block's own statements (not inside
 ## its inner blocks or #if sections), each behind a bit of ground_skip.
+static func _line_with(lines: PackedStringArray, text: String, after: int) -> int:
+	for i in range(after, lines.size()):
+		if lines[i].contains(text):
+			return i
+	return lines.size()
+
+
 static func _ground_cuts(code: String) -> String:
 	ground_cuts = []
 	var lines := code.split("\n")
@@ -906,6 +917,11 @@ static func _ground_cuts(code: String) -> String:
 			break
 		if not code_part.strip_edges().is_empty():
 			ended = code_part.strip_edges().ends_with(";") or code_part.strip_edges().ends_with("}") or code_part.strip_edges().ends_with("{")
+	# FL_GROUND_CUT_FROM: only from the statement that holds this text on, for
+	# a finer look at one stretch (e.g. "float e = 0.12", the normals)
+	var from := OS.get_environment("FL_GROUND_CUT_FROM")
+	if from != "":
+		spots = spots.filter(func(i: int) -> bool: return i >= _line_with(lines, from, start))
 	if spots.size() < 2 or end < 0:
 		return code
 	var picks: Array[int] = []
@@ -1463,7 +1479,7 @@ func apply_settings() -> void:
 	post_layer.visible = s.get_v("post")
 	cam_attr.dof_blur_far_enabled = s.get_v("dof")
 	cam_attr.dof_blur_near_enabled = s.get_v("dof")
-	cam_attr.dof_blur_amount = 0.06
+	cam_attr.dof_blur_amount = 0.035  # (a hint of depth: at 0.06 the far ground and the town behind went to mush)
 	if grass:
 		grass.apply_settings()
 	if wildlife:
@@ -2183,12 +2199,15 @@ func _view_process(_dt: float) -> void:
 		_cine_ab(real_dt)
 	if not Settings.get_v("dof"):
 		return
-	# gentle tilt-shift: keep the focus plane at the camera's target
+	# a gentle depth of field about the camera's target: the far blur begins
+	# well behind it and comes in slowly, so the middle distance stays sharp
+	# and only the horizon softens; the near blur only takes what's right at
+	# the lens (a branch, a blade of grass)
 	var d := world.cam.dist
-	cam_attr.dof_blur_far_distance = d * 1.35
-	cam_attr.dof_blur_far_transition = d * 0.9
-	cam_attr.dof_blur_near_distance = d * 0.55
-	cam_attr.dof_blur_near_transition = d * 0.3
+	cam_attr.dof_blur_far_distance = d * 2.2
+	cam_attr.dof_blur_far_transition = d * 2.5
+	cam_attr.dof_blur_near_distance = d * 0.35
+	cam_attr.dof_blur_near_transition = d * 0.25
 
 
 # --- cinematic lighting -------------------------------------------------------
@@ -3447,7 +3466,7 @@ uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
 instance uniform float country = 0.0;
 uniform sampler2D paving_noise : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D street_noise : filter_linear_mipmap_anisotropic, repeat_enable;
+""" + ShaderBudget.DECAL_SLOT + """uniform sampler2D street_noise : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D paving_surface : filter_linear_mipmap_anisotropic, repeat_enable;
 """ + SnowMelt.GLSL + UnitShade.GLSL + preload("res://scripts/shaders/atmosphere/road.gdshaderinc").code
 

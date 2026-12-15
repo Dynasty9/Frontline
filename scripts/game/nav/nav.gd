@@ -22,7 +22,19 @@ var vkind := PackedByteArray()
 var tkind := PackedByteArray()
 var cell_objs := {}  # idx -> Array of [eid, ikind, vkind]
 var heat := PackedByteArray()  # per cell: how many fires burn close enough to hurt (see Fires); routes go round
-var terrain: TerrainMap
+## What can_step looks up of each cell (blocked for men, wheels or tracks; wet
+## or dry), kept natively beside ikind, vkind and tkind: set wherever they
+## are (_recompute, recompute_all), so that the native check decides the
+## plain steps (see NavCells).
+var step_cells := NavCells.new()
+## (FL_CHECK_STEPS set: every step the native check decides is decided by the
+## script's check too, and any that differ are counted and reported)
+static var check_steps := OS.has_environment("FL_CHECK_STEPS")
+static var steps_differing := 0
+var terrain: TerrainMap:
+	set(value):
+		terrain = value
+		_reset_cells()  # (its ground decides which cells are wet)
 var hnav_i: Variant = null  # hierarchical graphs over the three grids (see hnav.gd)
 var hnav_v: Variant = null
 var hnav_t: Variant = null
@@ -116,6 +128,7 @@ func _init() -> void:
 	vkind.resize(N * N)
 	tkind.resize(N * N)
 	heat.resize(N * N)
+	_reset_cells()
 	hnav_i = HNav.new(inf, false)
 	hnav_v = HNav.new(veh, true)
 	hnav_t = HNav.new(tracked, true)
@@ -458,6 +471,7 @@ func _recompute(idx: int) -> void:
 	ikind[idx] = ik
 	vkind[idx] = vk
 	tkind[idx] = tk
+	sync_cell(idx)
 	var c := Vector2i(idx % N, idx / N)
 	var ti := terrain.nav_weight(idx, false) if terrain else 1.0
 	var tv := terrain.nav_weight(idx, true) if terrain else 1.0
@@ -544,6 +558,7 @@ func recompute_all() -> void:
 	ikind = job.iks
 	vkind = job.vks
 	tkind = job.tks
+	_reset_cells()
 	inf.solid = job.i_solid
 	inf.weight = job.i_weight
 	veh.solid = job.v_solid
@@ -967,8 +982,32 @@ func _plen(p: Array[Vector2i]) -> float:
 	return l
 
 
+## Copies cell idx (its ikind, vkind and tkind, and whether its ground is
+## wet) to `step_cells`. _recompute does; anything that writes those arrays
+## directly calls it after.
+func sync_cell(idx: int) -> void:
+	step_cells.set_cell(idx, ikind[idx], vkind[idx], tkind[idx], terrain.base[idx] if terrain and not terrain.base.is_empty() else -1)
+
+
+func _reset_cells() -> void:
+	step_cells.reset(N, H, ikind, vkind, tkind, terrain.base if terrain else PackedByteArray())
+
+
 ## Swept checks prevent fast steps, sliding and old routes from crossing a blocked strip.
+## (Every man asks this several times a tick: a short step over open dry
+## ground is answered natively, from `step_cells`; the rest by _sweep.)
 func can_step(a: Vector3, b: Vector3, vehicle := false, tracks := false) -> bool:
+	var plain := step_cells.step(a, b, vehicle, tracks)
+	if plain == 2:
+		return _sweep(a, b, vehicle, tracks)
+	if check_steps and (plain == 1) != _sweep(a, b, vehicle, tracks):
+		steps_differing += 1
+		push_error("Nav.can_step: the native check says %s for %s -> %s (vehicle %s, tracks %s)" % [plain == 1, a, b, vehicle, tracks])
+	return plain == 1
+
+
+## can_step, worked out by walking the step half a metre at a time.
+func _sweep(a: Vector3, b: Vector3, vehicle := false, tracks := false) -> bool:
 	if absf(b.x) >= H or absf(b.z) >= H:
 		return false
 	var distance := Vector2(b.x - a.x, b.z - a.z).length()

@@ -18,6 +18,7 @@ var manual: Control  # the Field Manual (FieldManual), built the first time it's
 var backdrop: TopoBackdrop
 var op_panel: PanelContainer
 var ms_panel: PanelContainer  # the missions
+var _mission_pending := false  # one accepted request until the menu is shown again
 var offer_panel: PanelContainer  # the tutorial, offered on a first launch (built then)
 var _ms_coop: Button  # hosting the chosen mission for friends (hidden for one that's played alone)
 var _ms_key := ""
@@ -372,30 +373,32 @@ func _section(text: String) -> Control:
 ## The operation panel (docs/UI.md, the work area): which side (or just
 ## watch), the time of day and weather, and Deploy.
 func _build_op_panel() -> void:
-	op_panel = _side_panel(1260, -190, 190)
+	op_panel = _side_panel(1260, -320, 320)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	op_panel.add_child(v)
-	v.add_child(UiKit.caps("New operation", 12, UiKit.ACCENT))
+	v.add_child(UiKit.caps("New operation", 18, UiKit.ACCENT))
 	v.add_child(UiKit.spacer(18))
-	v.add_child(UiKit.header("Side"))
+	v.add_child(UiKit.header("Side", "", 15))
 	v.add_child(UiKit.spacer(4))
 	for sd in SIDES:
 		var sv: int = sd[0]
 		var row := _choice_row(String(sd[1]), String(sd[3]), Defs.TEAM_COLORS[sv] if sv >= 0 else UiKit.DIM)
+		row.custom_minimum_size.y = 42
 		row.tooltip_text = String(sd[2])
 		row.pressed.connect(func() -> void: _pick_side(sv))
 		v.add_child(row)
 		_side_cards[sv] = row
 	v.add_child(UiKit.spacer(26))
-	v.add_child(UiKit.header("Time and weather"))
+	v.add_child(UiKit.header("Time and weather", "", 15))
 	v.add_child(UiKit.spacer(12))
 	# (two rows, one choice: picking in one row clears the other)
 	for r in range(0, MOODS.size(), MOOD_ROW):
 		var names := []
 		for m in MOODS.slice(r, r + MOOD_ROW):
 			names.append(m[1])
-		var seg := UiSeg.make(names, 0 if r == 0 else -1, 11)
+		var seg := UiSeg.make(names, 0 if r == 0 else -1, 15)
+		seg.custom_minimum_size.y = 36
 		seg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		for i in names.size():
 			var mk: String = MOODS[r + i][0]
@@ -406,31 +409,33 @@ func _build_op_panel() -> void:
 		v.add_child(seg)
 		_mood_segs.append(seg)
 	v.add_child(UiKit.spacer(26))
-	v.add_child(UiKit.header("Country"))
+	v.add_child(UiKit.header("Country", "", 15))
 	v.add_child(UiKit.spacer(12))
 	var lands := []
 	for b: String in BIOMES:
 		lands.append(String(Biomes.NAMES[b]))
-	_biome_seg = UiSeg.make(lands, 0, 11)
+	_biome_seg = UiSeg.make(lands, 0, 15)
+	_biome_seg.custom_minimum_size.y = 36
 	_biome_seg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	for i in BIOMES.size():
 		(_biome_seg.get_child(i) as Button).tooltip_text = String(Biomes.BLURBS[BIOMES[i]])
 	_biome_seg.changed.connect(func(i: int) -> void: _pick_biome(BIOMES[i]))
 	v.add_child(_biome_seg)
 	v.add_child(UiKit.spacer(26))
-	v.add_child(UiKit.header("Opponent"))
+	v.add_child(UiKit.header("Opponent", "", 15))
 	v.add_child(UiKit.spacer(12))
 	var lv := []
 	for k in Defs.AI_LEVEL_KEYS:
 		lv.append(String(Defs.AI_LEVELS[k].name))
-	_ai_seg = UiSeg.make(lv, 1, 11)
+	_ai_seg = UiSeg.make(lv, 1, 15)
+	_ai_seg.custom_minimum_size.y = 36
 	_ai_seg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	for i in Defs.AI_LEVEL_KEYS.size():
 		(_ai_seg.get_child(i) as Button).tooltip_text = String(Defs.AI_LEVELS[Defs.AI_LEVEL_KEYS[i]].blurb)
 	_ai_seg.changed.connect(func(i: int) -> void: _pick_ai(String(Defs.AI_LEVEL_KEYS[i])))
 	v.add_child(_ai_seg)
 	v.add_child(UiKit.spacer(8))
-	_ai_note = UiKit.label("", 12, UiKit.DIM)
+	_ai_note = UiKit.label("", 15, UiKit.DIM)
 	_ai_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ai_note.custom_minimum_size = Vector2(360, 0)
 	v.add_child(_ai_note)
@@ -438,12 +443,15 @@ func _build_op_panel() -> void:
 	if not OS.has_feature("web"):
 		v.add_child(UiKit.label("Battlefield size", 15, UiKit.DIM, 600))
 		var dimensions := OptionButton.new()
+		dimensions.custom_minimum_size.y = 38
+		dimensions.add_theme_font_size_override("font_size", 17)
 		for metres: int in [1024, 2048, 3072]:
 			dimensions.add_item("%d x %d m" % [metres, metres], metres)
 		dimensions.item_selected.connect(func(index: int) -> void:
 			_map_size = dimensions.get_item_id(index)
 			_hint_battle())
 		v.add_child(dimensions)
+		v.add_child(UiKit.spacer(12))
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(fill)
@@ -483,7 +491,7 @@ func _choice_row(title: String, code: String, mark: Color, tail := "") -> Button
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(nm)
-	var cl := UiKit.mono_label(code, 11, UiKit.DIM)
+	var cl := UiKit.mono_label(code, 13, UiKit.DIM)
 	cl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cl.clip_text = true
@@ -522,10 +530,9 @@ func _close_panels() -> void:
 			p.visible = false
 	if replays:
 		replays.visible = false
-	# going somewhere else in the menu is an answer to the tutorial's offer too
+	# Browsing another panel hides the offer without answering it.
 	if offer_panel and offer_panel.visible:
 		offer_panel.visible = false
-		Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
 
 
 func _open_op(side: int) -> void:
@@ -595,6 +602,12 @@ func _deploy() -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if not (visible and ev is InputEventKey and ev.pressed and (ev as InputEventKey).keycode == KEY_ESCAPE):
 		return
+	if LocalServer.starting and not LocalServer.relaying:
+		LocalServer.stop()
+		Net.leave()
+		show_menu("Deployment cancelled.")
+		get_viewport().set_input_as_handled()
+		return
 	if ins_panel and ins_panel.visible and ins_panel.renaming():
 		ins_panel.show_rename(false)  # (Esc backs out of the rename before it shuts the page)
 		get_viewport().set_input_as_handled()
@@ -643,11 +656,14 @@ func _offer_tutorial() -> void:
 
 
 func _answer_tutorial(begin: bool) -> void:
-	Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
-	offer_panel.visible = false
+	if _mission_pending:
+		return
 	if begin:
 		_ms_key = "tutorial"
 		_mission_solo()
+	else:
+		Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
+		offer_panel.visible = false
 
 
 # --- missions ------------------------------------------------------------------------------
@@ -803,24 +819,39 @@ func _open_perks() -> void:
 
 
 func _mission_solo() -> void:
-	var m := MissionList.find(String(_mission_options().mission))
-	ms_panel.visible = false
+	if _mission_pending:
+		return
+	_mission_pending = true
+	var options := _mission_options()
+	var m := MissionList.find(String(options.mission))
 	if not OS.has_feature("web"):
-		var local_err := LocalServer.launch(_mission_options(), int(m.side))
-		status.text = "Starting simulation..." if local_err == OK else "Could not start the mission (error %d)." % local_err
-		return
-	var port := Net.DEFAULT_PORT
-	var err: int = ERR_CANT_CREATE
-	for i in 5:
-		err = Net.host_game(port + i, int(m.side))
-		if err == OK:
-			break
-	if err != OK:
-		status.text = "Could not start the mission (error %d)." % err
-		return
-	for k: String in _mission_options():
-		Net.set_setting(k, _mission_options()[k])
-	Net.start_game()
+		var local_err := LocalServer.launch(options, int(m.side))
+		status.text = "Starting simulation…  Esc to cancel" if local_err == OK else "Could not start the mission (error %d)." % local_err
+		if local_err != OK:
+			_mission_pending = false
+			return
+	else:
+		var port := Net.DEFAULT_PORT
+		var err: int = ERR_CANT_CREATE
+		for i in 5:
+			err = Net.host_game(port + i, int(m.side))
+			if err == OK:
+				break
+		if err != OK:
+			status.text = "Could not start the mission (error %d)." % err
+			_mission_pending = false
+			return
+		for k: String in options:
+			Net.set_setting(k, options[k])
+		Net.start_game()
+	# Acceptance answers the offer; it does not mean the mission has loaded.
+	if ms_panel:
+		ms_panel.visible = false
+	if String(options.mission) == "tutorial":
+		if int(Settings.get_v("tutorial")) == Settings.TUTORIAL_NEW:
+			Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
+		if offer_panel:
+			offer_panel.visible = false
 
 
 ## Host the chosen mission for friends: the host setup, on that mission.
@@ -872,6 +903,7 @@ func _over_menu(p: Control) -> void:
 ## Back to the menu: after a battle, leaving a lobby, or being disconnected
 ## (`msg` says why, in the dialog where it can't be missed).
 func show_menu(msg: String) -> void:
+	_mission_pending = false
 	visible = true
 	var was_lobby := _in_lobby()
 	if lobby:
@@ -966,7 +998,7 @@ func _mission_options() -> Dictionary:
 func _single_player(side := 0) -> void:
 	if not OS.has_feature("web"):
 		var local_err := LocalServer.launch(_battle_options(), side)
-		status.text = "Starting simulation..." if local_err == OK else "Could not start a local game (error %d)." % local_err
+		status.text = "Starting simulation…  Esc to cancel" if local_err == OK else "Could not start a local game (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT
 	var err: int = ERR_CANT_CREATE
@@ -985,7 +1017,7 @@ func _single_player(side := 0) -> void:
 func _observe() -> void:
 	if not OS.has_feature("web"):
 		var local_err := LocalServer.launch(_battle_options(), -1)
-		status.text = "Starting simulation..." if local_err == OK else "Could not start (error %d)." % local_err
+		status.text = "Starting simulation…  Esc to cancel" if local_err == OK else "Could not start (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT
 	var err: int = ERR_CANT_CREATE

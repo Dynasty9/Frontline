@@ -47,13 +47,16 @@ size where it reads on the website's card.
 ## Render on the reference PC, never in software
 
 Every clip and picture for the changelog and the pull request is recorded on a real
-graphics card: the reference PC (RTX 3090, Forward+, High), with
-`python tools/launch.py look` (the game-launch skill), through Remote Control or by
+graphics card at the **Cinematic** preset: the reference PC (RTX 3090, Forward+,
+Cinematic), with `python tools/launch.py film` (the game-launch skill), through Remote Control or by
 asking Alexander. Never the cloud container, a software rasterizer (llvmpipe,
-lavapipe, SwiftShader) or the Compatibility renderer. Cloud and `shot` renders are for
-checking your own work only. Only a change that exists solely on the Compatibility
-renderer (browser build, OpenGL machines) is recorded with Compatibility, on the real
-GPU, with the reason stated.
+lavapipe, SwiftShader) or the Compatibility renderer (`web`, `--rendering-method
+gl_compatibility`, `capture.py --renderer gl_compatibility`). Cloud, `shot` and `look`
+renders are for checking your own work only. The **only** exception: a change that is
+itself a fix or feature of the Compatibility renderer (the browser build, OpenGL
+machines) is recorded with Compatibility, on the real GPU, with the reason in
+`compatibility_reason`. Anything else that happens to also show in the browser is still
+recorded with Forward+ at Cinematic.
 
 Record with Godot's movie writer (`--write-movie`), then encode:
 `python tools/machine_queue.py run encode --label "<entry> clip" -- ffmpeg -i take.avi -an -c:v libvpx-vp9 -crf 34 -b:v 0 clip.webm`
@@ -76,7 +79,8 @@ clip is still to be recorded on the PC. Don't substitute a software render.
 
 Add `tools/showcase/entries/<slug>.json` (format in that folder's README). For an
 entry with media, `rendered_on` names the card, renderer and preset
-(`"RTX 3090, Forward+, High"`); add `compatibility_reason` if it had to be
+(`"RTX 3090, Forward+, Cinematic"`); a change that is about another preset (say,
+Medium shadows) is recorded at that preset with the reason in `preset_reason`; add `compatibility_reason` if it had to be
 Compatibility. Keep the capture command, seed, camera and source revisions in the
 record so the take can be repeated. `python3 tools/showcase/audit.py` and
 `python3 .github/scripts/changelog.py check` must pass.

@@ -20,3 +20,5 @@ caption = "The fen from above, a grey heron in its reed beds, the open steppe, t
 - **Birds:** grey herons fish in the shallows and on the bogs, now and then a rare great blue heron. Flocks of
   cranes walk the bogs and fields and fly over in a V, calling. Golden eagles and white-tailed sea eagles circle high
   overhead. They're wary, and are up and away long before anyone gets close.
+- **Gentler depth of field** on Ultra and Cinematic: the middle distance stays sharp and only the horizon softens. Ducks
+  come round slowly instead of spinning on the spot, and a heron's stab at the water no longer snaps.

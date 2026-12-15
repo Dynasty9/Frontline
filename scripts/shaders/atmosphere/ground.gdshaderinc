@@ -298,6 +298,7 @@ vec3 track_normal(vec3 base, vec2 outward, float slope, float coverage) {
 
 void fragment() {
 	vec2 p = wpos.xz;
+	float bog_still = 0.0;  // a bog's open pool: still water, glassy (set with the fen below)
 	if (texture(trench_mask, (p + __MAP_HALF__) / __MAP_SIZE__).r > 0.5) {
 		discard;
 	}
@@ -594,13 +595,20 @@ void fragment() {
 			sedge *= (0.55 + grass_detail * 1.8) * (0.8 + 0.4 * d3);
 			vec3 fen = mix(peat, sedge, 0.66 + 0.3 * smoothstep(0.3, 0.7, d2));
 			moss = mix(moss, fen, fringe * turf * 0.92);
-			float pool = smoothstep(0.0, 0.025, bog_pool(p)) * smoothstep(0.4, 0.6, bog_m) * (1.0 - smoothstep(0.04, 0.12, slope));
+			float pool_d = bog_pool(p);
+			float pool = smoothstep(0.0, 0.025, pool_d) * smoothstep(0.4, 0.6, bog_m) * (1.0 - smoothstep(0.04, 0.12, slope));
+			// (round each pool a margin of wet black peat, so the water's edge
+			// isn't a hard cut-out laid on the sedge)
+			float margin = smoothstep(-0.06, 0.0, pool_d) * smoothstep(0.35, 0.55, bog_m) * (1.0 - pool);
+			moss = mix(moss, peat * 1.6, margin * 0.75);
+			puddle = max(puddle, margin * 0.35);
 			// (black looking down into it; towards the horizon it takes the sky)
 			float skim = pow(1.0 - clamp(normalize(CAMERA_POSITION_WORLD - wpos).y, 0.0, 1.0), 3.0);
 			// (and from far off the reeds standing round it half hide it)
 			pool *= 1.0 - 0.6 * skim * smoothstep(120.0, 300.0, distance(CAMERA_POSITION_WORLD, wpos));
 			moss = mix(moss, vec3(0.014, 0.016, 0.013) + vec3(0.17, 0.2, 0.225) * skim, pool * 0.92);
 			puddle = max(puddle, pool * 0.95);
+			bog_still = pool;
 		}
 		// The desert (Biomes.SAND): no turf, but sand, pale where the wind has
 		// sorted it fine and ribbed it into ripples, and between the drifts
@@ -1269,6 +1277,7 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.45, max(wm.a * 0.8, wet_sand * 0.6));
 		ROUGHNESS = mix(ROUGHNESS, 0.07, film);
 		ROUGHNESS = mix(ROUGHNESS, 0.16, puddle);
+		ROUGHNESS = mix(ROUGHNESS, 0.04, bog_still);  // (calm enough to mirror the reeds and the sky)
 		ROUGHNESS = mix(ROUGHNESS, 0.5, slush);
 		ROUGHNESS = mix(ROUGHNESS, 0.45, road_slush);
 		ROUGHNESS = mix(ROUGHNESS, 0.42, thawed);

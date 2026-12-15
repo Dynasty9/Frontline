@@ -209,6 +209,12 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 		b.life += lead
 	b.material.set_shader_parameter("burn", (0.28 if kind == "core_frag" else 0.7 * sqrt(maxf(size, 0.4))) if core else 0.0)
 	b.material.set_shader_parameter("lead", lead)
+	# (a shell's dust on the ground glows from the burst in it for a moment;
+	# more after dark, when there is nothing to swamp it)
+	var glow := 0.0
+	if ground and not core and kind != "fuel" and vfx.world and vfx.world.fx and vfx.world.fx.gunfx:
+		glow = clampf(0.35 + 0.35 * size, 0.3, 1.2) * lerpf(0.55, 1.2, vfx.world.fx.gunfx.darkness()) * (0.5 if kind == "frag" else 1.0)
+	b.material.set_shader_parameter("inner_glow", glow)
 	# From the height a commander watches from, the view from above flattens
 	# a burst into a stain on the ground: nothing in it stands up. Fire and
 	# smoke keep their side view, rising up the screen, until the camera is
@@ -268,6 +274,15 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 		if vfx.world.atmo and Atmosphere.is_rain(vfx.world.atmo.mood):
 			tint = tint.darkened(0.18)
 			density *= 0.65
+		# (snow thrown up is white; dry ground throws a paler, thicker dust)
+		var gunfx: GunFx = vfx.world.fx.gunfx if vfx.world.fx else null
+		if gunfx:
+			var ground_kind := gunfx.ground_kind(p)
+			if ground_kind == GunFx.SNOW:
+				tint = Color(0.8, 0.82, 0.85)
+			elif ground_kind == GunFx.DRY:
+				tint = Color(0.66, 0.58, 0.45)
+				density *= 1.1
 	b.tint = tint
 	b.material.set_shader_parameter("tint", tint)
 	b.material.set_shader_parameter("thin_tint", tint.lerp(with.tint, 0.8) if with else tint)

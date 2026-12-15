@@ -8,6 +8,9 @@ uniform bool leaf_cards = false;
 uniform bool vertex_lit = false;
 uniform float leaf_tone = 1.0;
 uniform float leaf_warmth = 1.0;  // how far a crown on dry ground yellows (a conifer's needles hardly do)
+// how solid a leaf has to be to be drawn far off (close to it's 0.22, the cut
+// its distant versions are prepared for): lower fills the crown in
+uniform float leaf_far_cut = 0.22;
 uniform sampler2D leaf_texture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool use_vcolor = false;
 // on fire (a burning tree's own copy, see Structure._apply_char): the leaves
@@ -84,7 +87,10 @@ void fragment() {
 	c *= 0.7 + 0.5 * leaves;
 	if (leaf_cards) {
 		vec4 photo = texture(leaf_texture, UV);
-		if (photo.a < 0.22) { discard; }
+		// (how many metres a pixel covers, the lesser way across a card, so one
+		// seen edge on close by doesn't count as far)
+		float reach = min(length(dFdx(lpos)), length(dFdy(lpos)));
+		if (photo.a < mix(0.22, leaf_far_cut, smoothstep(0.15, 0.45, reach))) { discard; }
 		if (OUTPUT_IS_SRGB) { photo.rgb = mix(photo.rgb / 12.92, pow((photo.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), photo.rgb)); }
 		c = photo.rgb * leaf_tone * mix(vec3(0.75), vec3(1.15), clamp(c * 12.0, vec3(0.0), vec3(1.0)));
 		float warm = clamp((tone.y - 0.5) * 3.4 + (tone.x - 0.5) * 2.0, -1.0, 1.0);

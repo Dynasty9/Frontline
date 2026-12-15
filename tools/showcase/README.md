@@ -202,8 +202,8 @@ They are controlled visual demonstrations, not performance benchmarks or a blast
 physics reference. To render a matched historical comparison, use the same fixture
 and `--legacy-effects` against the source revision; record that revision and the
 fixture revision separately. Capture both sides with the same renderer.
-`capture.py --renderer forward_plus` checks the desktop path; Compatibility is
-the default. `--legacy-effects` selects the historical two-argument explosion API.
+Forward+ is the default (`--renderer forward_plus`); use `--renderer gl_compatibility`
+only when the change being shown is to the Compatibility renderer itself. `--legacy-effects` selects the historical two-argument explosion API.
 In the armament and battlefield fixtures it also holds shown legacy rig timestamps:
 slow offline image readback must not let the old wall-clock pool cleanup truncate
 particle programs advancing at fixed simulation Hz. The original particle
