@@ -197,96 +197,124 @@ func _input(ev: InputEvent) -> void:
 		return
 	if _log.is_menu_visible() or _edit.is_menu_visible() or _find.is_menu_visible():
 		return
+	var handled := false
+	if k.keycode == KEY_ESCAPE or Keys.is_event(k, "console"):
+		handled = _escape_key(k)
+	elif k.ctrl_pressed or k.meta_pressed:
+		handled = _ctrl_key(k)
+	elif _find.has_focus():
+		handled = _find_key(k)
+	else:
+		handled = _suggestion_key(k) or _line_key(k)
+	if handled:
+		get_viewport().set_input_as_handled()
+
+
+## Esc closes the find bar, then the suggestions, then the console; the
+## console's own key closes it.
+func _escape_key(k: InputEventKey) -> bool:
 	if k.keycode == KEY_ESCAPE and _find_row.visible:
 		_find_row.hide()
 		_edit.grab_focus()
-		get_viewport().set_input_as_handled()
-		return
+		return true
 	if k.keycode == KEY_ESCAPE and _suggest.visible:
 		_suggest.dismiss()
-		get_viewport().set_input_as_handled()
-		return
-	if Keys.is_event(k, "console") or k.keycode == KEY_ESCAPE:
-		if not k.echo:
-			close()
-		get_viewport().set_input_as_handled()
-		return
-	if k.ctrl_pressed or k.meta_pressed:
-		match k.keycode:
-			KEY_UP, KEY_DOWN:
-				if not _edit.has_focus():
-					return
-				_browse(1 if k.keycode == KEY_UP else -1)
-				_suggest.dismiss()
-			KEY_C:
-				if (_edit.has_focus() and _edit.has_selection()) or _find.has_focus():
-					return
-				if not _log.get_selected_text().is_empty():
-					DisplayServer.clipboard_set(_log.get_selected_text())
-				elif k.shift_pressed:
-					_copy_all()
-				else:
-					_set_line("")
-					_hist_i = -1
-					cmds.cancel()
-					_edit.grab_focus()
-			KEY_V:
-				if _find.has_focus():
-					return
+		return true
+	if not k.echo:
+		close()
+	return true
+
+
+## Ctrl (or Cmd) and a key: history, copy and paste, find, clear, scrolling
+## and the text size. Returns whether the key was used.
+func _ctrl_key(k: InputEventKey) -> bool:
+	match k.keycode:
+		KEY_UP, KEY_DOWN:
+			if not _edit.has_focus():
+				return false
+			_browse(1 if k.keycode == KEY_UP else -1)
+			_suggest.dismiss()
+		KEY_C:
+			if (_edit.has_focus() and _edit.has_selection()) or _find.has_focus():
+				return false
+			if not _log.get_selected_text().is_empty():
+				DisplayServer.clipboard_set(_log.get_selected_text())
+			elif k.shift_pressed:
+				_copy_all()
+			else:
+				_set_line("")
+				_hist_i = -1
+				cmds.cancel()
 				_edit.grab_focus()
-				_edit.menu_option(LineEdit.MENU_PASTE)
-			KEY_F:
-				_show_find()
-			KEY_L:
-				clear()
-			KEY_HOME:
-				_log.get_v_scroll_bar().value = 0
-			KEY_END:
-				_latest()
-			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
-				_zoom(1)
-			KEY_MINUS, KEY_KP_SUBTRACT:
-				_zoom(-1)
-			KEY_0:
-				_zoom(13 - _font_size)
-			_:
-				return
-		get_viewport().set_input_as_handled()
-		return
-	if _find.has_focus():
-		if k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER:
-			_find_next(k.shift_pressed)
-			get_viewport().set_input_as_handled()
-		return
-	if _edit.has_focus() and _suggest.visible and not _suggest.options.is_empty():
-		if k.keycode == KEY_UP or k.keycode == KEY_DOWN:
-			_suggest.move_selection(1 if k.keycode == KEY_DOWN else -1)
-			get_viewport().set_input_as_handled()
-			return
-		if (k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER) and _suggest.chosen:
-			_suggest.complete()
-			get_viewport().set_input_as_handled()
-			return
+		KEY_V:
+			if _find.has_focus():
+				return false
+			_edit.grab_focus()
+			_edit.menu_option(LineEdit.MENU_PASTE)
+		KEY_F:
+			_show_find()
+		KEY_L:
+			clear()
+		KEY_HOME:
+			_log.get_v_scroll_bar().value = 0
+		KEY_END:
+			_latest()
+		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+			_zoom(1)
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			_zoom(-1)
+		KEY_0:
+			_zoom(13 - _font_size)
+		_:
+			return false
+	return true
+
+
+## In the find bar, Enter finds the next match (Shift+Enter the one before).
+func _find_key(k: InputEventKey) -> bool:
+	if k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER:
+		_find_next(k.shift_pressed)
+		return true
+	return false
+
+
+## With the suggestions open: Up and Down move through them, Enter takes the
+## one picked.
+func _suggestion_key(k: InputEventKey) -> bool:
+	if not (_edit.has_focus() and _suggest.visible and not _suggest.options.is_empty()):
+		return false
+	if k.keycode == KEY_UP or k.keycode == KEY_DOWN:
+		_suggest.move_selection(1 if k.keycode == KEY_DOWN else -1)
+		return true
+	if (k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER) and _suggest.chosen:
+		_suggest.complete()
+		return true
+	return false
+
+
+## The typing line's keys: Tab completes, Up and Down browse the history,
+## Page Up and Down scroll the log.
+func _line_key(k: InputEventKey) -> bool:
 	match k.keycode:
 		KEY_TAB:
 			if not _edit.has_focus() or k.shift_pressed:
-				return
+				return false
 			_complete()
 		KEY_UP:
 			if not _edit.has_focus():
-				return
+				return false
 			_browse(1)
 		KEY_DOWN:
 			if not _edit.has_focus():
-				return
+				return false
 			_browse(-1)
 		KEY_PAGEUP:
 			_log.get_v_scroll_bar().value -= _log.size.y * 0.8
 		KEY_PAGEDOWN:
 			_log.get_v_scroll_bar().value += _log.size.y * 0.8
 		_:
-			return
-	get_viewport().set_input_as_handled()
+			return false
+	return true
 
 
 func _process(_dt: float) -> void:
