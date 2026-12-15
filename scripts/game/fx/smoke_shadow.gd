@@ -307,7 +307,7 @@ func _blast_clouds(blasts: Variant) -> void:
 
 ## What's burning: the column of smoke rising off it, leaning downwind.
 func _fire_columns(vfx: Variant, w3: Vector3) -> void:
-	for f: Variant in vfx.fire_sources():
+	for f: Variant in vfx.fire_views.fire_sources():
 		var at: Vector3 = f[0]
 		var heat: float = f[1]
 		var big: float = minf(float(f[2]), 2.6)

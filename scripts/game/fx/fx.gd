@@ -239,7 +239,7 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			_cook_off(ev[1], float(ev[2]), float(ev[3]))
 		FIREBRAND:
 			if _visible_at(ev[2]):
-				vfx.firebrand(ev[1], ev[2])
+				vfx.fire_views.firebrand(ev[1], ev[2])
 		COLLAPSE:
 			_collapse(ev[1], ev[2], float(ev[3]), ev[4])
 		BURNT_OUT:

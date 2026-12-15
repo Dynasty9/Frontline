@@ -521,10 +521,10 @@ func on_despawn() -> void:
 		world.remove_door(self)
 	if _fire_fx:
 		# blown apart or burnt away: what was alight smoulders where it stood
-		world.fx.vfx.smoulder(_fire_fx, 25.0 if burn > 0.0 else 10.0)
+		world.fx.vfx.fire_views.smoulder(_fire_fx, 25.0 if burn > 0.0 else 10.0)
 		_fire_fx = null
 	for wf: Variant in _window_fires:
-		world.fx.vfx.smoulder(wf, 20.0, false)
+		world.fx.vfx.fire_views.smoulder(wf, 20.0, false)
 	_window_fires.clear()
 	_vents_out()
 
@@ -2675,11 +2675,11 @@ func _damage_view() -> void:
 		return
 	_dmg_state = st
 	if st > 0 and _damage_fx == null and world.fx and world.fx.vfx:
-		_damage_fx = world.fx.vfx.make_burner(1.2 if skind in [StructureKind.FACTORY, StructureKind.BARRACKS, StructureKind.FOB, StructureKind.DEPOT] else 0.8)
+		_damage_fx = world.fx.vfx.fire_views.make_burner(1.2 if skind in [StructureKind.FACTORY, StructureKind.BARRACKS, StructureKind.FOB, StructureKind.DEPOT] else 0.8)
 		_damage_fx.position = Vector3(foot.x * 0.3, minf(_vis_height() * 0.8, 4.5), -foot.y * 0.2)
 		add_child(_damage_fx)
 	if _damage_fx:
-		world.fx.vfx.set_burning(_damage_fx, 0.0, [0.0, 0.45, 1.0][st])
+		world.fx.vfx.fire_views.set_burning(_damage_fx, 0.0, [0.0, 0.45, 1.0][st])
 
 
 # --- fire --------------------------------------------------------------------------
@@ -2888,7 +2888,7 @@ func _burn_view() -> void:
 		if _fire_fx == null:
 			var box := _fire_box()
 			var smoke := Vfx.SMOKE_FUEL if skind in [StructureKind.CAR, StructureKind.WRECK, StructureKind.RUBBLE, StructureKind.BARRICADE] else (Vfx.SMOKE_LEAVES if skind == StructureKind.TREE or (skind == StructureKind.LOW_WALL) else Vfx.SMOKE_WOOD)
-			_fire_fx = world.fx.vfx.make_fire(box[1], smoke, skind == StructureKind.WRECK and _wreck_engine_deck.is_finite())
+			_fire_fx = world.fx.vfx.fire_views.make_fire(box[1], smoke, skind == StructureKind.WRECK and _wreck_engine_deck.is_finite())
 			world.fx.vfx.add_child(_fire_fx)
 			_fire_fx.global_transform = Transform3D(Basis(Vector3.UP, yaw), to_global(box[0]))
 			_fire_fx.set_meta(&"melts", self)  # (its heat melts the snow off it: SnowMelt)
@@ -2905,16 +2905,16 @@ func _burn_view() -> void:
 				fl.set(&"amount", n)
 				fl.set_meta(&"amount", n)
 				_draw_over_roof(_fire_fx)
-		world.fx.vfx.set_fire(_fire_fx, burn)
+		world.fx.vfx.fire_views.set_fire(_fire_fx, burn)
 		if skind == StructureKind.ROOF:
 			_window_fires_view()
 	elif _fire_fx and was > 0:
 		_vents_out()
 		# out: it smoulders a while, then the smoke thins away
-		world.fx.vfx.smoulder(_fire_fx, 150.0 if skind == StructureKind.WRECK else (45.0 if skind in [StructureKind.RUBBLE, StructureKind.CAR] else 30.0))
+		world.fx.vfx.fire_views.smoulder(_fire_fx, 150.0 if skind == StructureKind.WRECK else (45.0 if skind in [StructureKind.RUBBLE, StructureKind.CAR] else 30.0))
 		_fire_fx = null
 		for wf: Variant in _window_fires:
-			world.fx.vfx.smoulder(wf, 25.0, false)
+			world.fx.vfx.fire_views.smoulder(wf, 25.0, false)
 		_window_fires.clear()
 
 
@@ -2961,7 +2961,7 @@ func _vents_view() -> void:
 			continue
 		if v[0] == null:
 			var r: float = v[3]
-			var vf: Node3D = world.fx.vfx.make_fire(Vector3(r * 0.8, 0.45, r * 0.8), Vfx.SMOKE_WOOD)
+			var vf: Node3D = world.fx.vfx.fire_views.make_fire(Vector3(r * 0.8, 0.45, r * 0.8), Vfx.SMOKE_WOOD)
 			vf.set_meta(&"unlit", true)
 			world.fx.vfx.add_child(vf)
 			vf.global_transform = Transform3D(Basis(Vector3.UP, yaw), to_global(v[2] + Vector3(0, 0.25, 0)))
@@ -2969,7 +2969,7 @@ func _vents_view() -> void:
 			_draw_over_roof(vf)
 			v[0] = vf
 		if is_instance_valid(v[0]):
-			world.fx.vfx.set_fire(v[0], clampf(burn * (0.3 + 0.9 * open), 0.0, 1.0))
+			world.fx.vfx.fire_views.set_fire(v[0], clampf(burn * (0.3 + 0.9 * open), 0.0, 1.0))
 
 
 ## (view) Where the roof has burnt through, in the world, for the char:
@@ -3003,7 +3003,7 @@ func _roof_burns() -> bool:
 func _vents_out() -> void:
 	for v: Variant in _vents:
 		if v[0] != null and is_instance_valid(v[0]):
-			world.fx.vfx.smoulder(v[0], 25.0, false)
+			world.fx.vfx.fire_views.smoulder(v[0], 25.0, false)
 	_vents.clear()
 
 
@@ -3020,14 +3020,14 @@ func _window_fires_view() -> void:
 		found.sort_custom(func(a: Structure, b: Structure) -> bool: return absi(hash(a.eid * 31 + eid)) < absi(hash(b.eid * 31 + eid)))
 		for st: Structure in found.slice(0, WINDOW_FIRES):
 			var head := 1.75 if st.variant == 2 else 1.85
-			var wf: Node3D = world.fx.vfx.make_fire(Vector3(0.45, 0.3, 0.1), Vfx.SMOKE_WOOD)
+			var wf: Node3D = world.fx.vfx.fire_views.make_fire(Vector3(0.45, 0.3, 0.1), Vfx.SMOKE_WOOD)
 			wf.set_meta(&"unlit", true)
 			world.fx.vfx.add_child(wf)
 			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, head, 0.32)))
 			_window_fires.append(wf)
 	for wf: Variant in _window_fires:
 		if is_instance_valid(wf):
-			world.fx.vfx.set_fire(wf, clampf((burn - 0.3) * 1.4, 0.0, 1.0))
+			world.fx.vfx.fire_views.set_fire(wf, clampf((burn - 0.3) * 1.4, 0.0, 1.0))
 
 
 ## (view) In the snow, the heat of its own fire melting the snow off it
