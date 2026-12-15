@@ -75,14 +75,14 @@ func test_shade_is_taken_below_the_surface() -> void:
 
 
 func test_bow_slams_by_weight_and_speed() -> void:
-	assert(Vfx.bow_slam(0.0, 1.0, 0) == 0.0, "Level water throws nothing")
-	assert(Vfx.bow_slam(0.3, 0.1, 0) == 0.0, "Nor does a boat dawdling, whatever the sea")
-	assert(Vfx.bow_slam(0.05, 0.6, 0) > 0.0, "A light boat slaps into a small wave")
-	assert(Vfx.bow_slam(0.05, 0.6, 2) == 0.0, "A ship shoulders it aside")
-	assert(Vfx.bow_slam(0.12, 0.6, 2) > 0.0, "and plunges into a big one")
-	assert(Vfx.bow_slam(0.06, 0.6, 1) < Vfx.bow_slam(0.09, 0.6, 1), "The more water, the harder")
-	assert(Vfx.bow_slam(0.06, 0.25, 1) < Vfx.bow_slam(0.06, 0.6, 1), "The faster, the harder")
-	assert(Vfx.bow_slam(5.0, 1.0, 0) == 1.0, "Never more than all of it")
+	assert(VehicleFx.bow_slam(0.0, 1.0, 0) == 0.0, "Level water throws nothing")
+	assert(VehicleFx.bow_slam(0.3, 0.1, 0) == 0.0, "Nor does a boat dawdling, whatever the sea")
+	assert(VehicleFx.bow_slam(0.05, 0.6, 0) > 0.0, "A light boat slaps into a small wave")
+	assert(VehicleFx.bow_slam(0.05, 0.6, 2) == 0.0, "A ship shoulders it aside")
+	assert(VehicleFx.bow_slam(0.12, 0.6, 2) > 0.0, "and plunges into a big one")
+	assert(VehicleFx.bow_slam(0.06, 0.6, 1) < VehicleFx.bow_slam(0.09, 0.6, 1), "The more water, the harder")
+	assert(VehicleFx.bow_slam(0.06, 0.25, 1) < VehicleFx.bow_slam(0.06, 0.6, 1), "The faster, the harder")
+	assert(VehicleFx.bow_slam(5.0, 1.0, 0) == 1.0, "Never more than all of it")
 
 
 func test_sand_follows_the_same_breakers() -> void:

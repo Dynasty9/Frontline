@@ -316,41 +316,68 @@ func _step() -> void:
 	_mat.set_shader_parameter("fall_a", smoothstep(12.0, 30.0, t) * fade)
 	_mat.set_shader_parameter("fall_dir", Fires.WIND.normalized())
 	_radiation(t)
-	# FL_DEBUG_NUKE_CAM: the changelog clip's camera - on the hamlet for the
-	# flash, pulled back for the cloud, in again over the ruins
+	_film_camera(t)
+	_fit_box(t)
+	_haze(t)
+	_mat.set_shader_parameter("glow_gain", 9.0 if t > 0.3 else 40.0)
+	_light_up(t, cap_h, drift, heat)
+	_fade_flash(t)
+	_shake_when_heard(t)
+	_volume.visible = fade > 0.01 or _hot(t) > 0.01
+
+
+## FL_DEBUG_NUKE_CAM: the changelog clip's camera - on the hamlet for the
+## flash, pulled back for the cloud, in again over the ruins.
+func _film_camera(t: float) -> void:
 	if world.cam and OS.has_environment("FL_DEBUG_NUKE_CAM"):
 		var cd := lerpf(lerpf(230.0, 650.0, smoothstep(2.5, 11.0, t)), 320.0, smoothstep(17.0, 28.0, t))
 		world.cam.dist = cd
 		world.cam.target_dist = cd
 		world.cam.pitch_deg = lerpf(lerpf(9.0, 7.0, smoothstep(2.5, 11.0, t)), -14.0, smoothstep(17.0, 28.0, t))
-	# (once it's gone, the box drawn in round the cloud: every pixel of it is marched)
+
+
+## The box the cloud is marched in: wide while the shock's ring runs, then
+## drawn in round the cloud (every pixel of it is marched).
+func _fit_box(t: float) -> void:
 	var box := SHOCK_BOX if t < 3.3 else BOX
 	if not _volume.scale.is_equal_approx(box):
 		_volume.scale = box
 		_mat.set_shader_parameter("box_size", box)
-	# and the dust it leaves hanging over the whole field, browning the light
+
+
+## The dust it leaves hanging over the whole field, browning the light.
+func _haze(t: float) -> void:
 	if world.atmo:
 		var near := 1.0
 		if world.cam:
 			near = clampf(1.3 - world.cam.focus_pos.distance_to(gz) / 1500.0, 0.25, 1.0)
 		world.atmo.fallout_haze = smoothstep(0.5, 12.0, t) * (1.0 - smoothstep(60.0, 120.0, t)) * near
-	_mat.set_shader_parameter("glow_gain", 9.0 if t > 0.3 else 40.0)
-	# the light: a flash brighter than day, then the glow of the fireball
+
+
+## The light: a flash brighter than day, then the glow of the fireball.
+func _light_up(t: float, cap_h: float, drift: Vector3, heat: float) -> void:
 	_light.position = Vector3(drift.x * 0.5, cap_h, drift.z * 0.5)
 	_light.light_energy = 120.0 * exp(-t * 3.0) + 10.0 * heat * heat
 	_light.omni_range = lerpf(300.0, 800.0, exp(-t * 0.7))
 	_light.light_color = Color(1.0, 0.96, 0.88).lerp(Color(1.0, 0.42, 0.12), clampf(t / 2.5, 0.0, 1.0))
 	_light.visible = t < 25.0
 	_light.shadow_enabled = t < 4.0
+
+
+## The white of the flash, fading off the screen.
+func _fade_flash(t: float) -> void:
 	if _flash:
 		var a := float(_flash.get_meta("k")) * exp(-t * 2.6)
 		_flash.color.a = a
 		if a < 0.01 and t > 0.5:
 			_flash_layer.queue_free()
 			_flash = null
+
+
+## The ground shaking, once the sound of it gets here.
+func _shake_when_heard(t: float) -> void:
 	if not _shook and t >= _shake_at:
 		_shook = true
 		if world.cam and Settings.get_v("shake"):
 			var d := world.cam.focus_pos.distance_to(gz)
 			world.cam.shake(clampf(1.4 - d / 900.0, 0.2, 1.2))
-	_volume.visible = fade > 0.01 or _hot(t) > 0.01

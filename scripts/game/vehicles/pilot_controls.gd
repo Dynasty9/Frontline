@@ -64,7 +64,7 @@ func tick(dt: float) -> void:
 			_move(v.pilot_in, dt)
 	if not v.is_air() and not v.is_boat():
 		if v.vdef.has("art"):
-			v._arty_tick(dt)
+			v.artillery.tick(dt)
 		if v.vdef.has("service"):
 			v._service_tick(dt)
 	_fire(v.pilot_in)
@@ -124,7 +124,7 @@ func _fire(inp: PilotInput) -> void:
 	var gunship := v.base() == "attack_heli"
 	if inp.has(PilotInput.FIRE):
 		if v.vdef.has("art"):
-			if v._salvo <= 0 and v.world.time >= v.arty_t and v.fire_queue.is_empty():
+			if v.artillery.salvo <= 0 and v.world.time >= v.arty_t and v.fire_queue.is_empty():
 				v.fire_queue.append(v.pilot_fall_of_shot())
 				v.world.stat("pilot_arty")
 		elif has_cannon:

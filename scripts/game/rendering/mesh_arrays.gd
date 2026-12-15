@@ -708,28 +708,10 @@ static func _note_readback(mesh: Mesh, si: int) -> void:
 ## coordinates, colours a byte a channel), so they're packed and unpacked here
 ## the way it does it, to come out exactly as it would give them back.
 static func of(mesh: Mesh, si: int) -> Array:
-	if si == 0 and mesh is BoxMesh:
-		var bm := mesh as BoxMesh
-		if bm.subdivide_width == 0 and bm.subdivide_height == 0 and bm.subdivide_depth == 0:
-			return _box_arrays(bm.size)
-	if si == 0 and mesh is CylinderMesh:
-		var cm := mesh as CylinderMesh
-		if cm.top_radius == cm.bottom_radius and cm.top_radius > 0.0 and cm.height > 0.0 and cm.rings <= 1 and not cm.add_uv2:
-			return _cylinder_arrays(cm)
-		if cm.top_radius > 0.0 and cm.bottom_radius > 0.0 and cm.height > 0.0 and not cm.add_uv2:
-			return _tapered_arrays(cm)
-	if si == 0 and mesh is SphereMesh:
-		var sm := mesh as SphereMesh
-		if not sm.is_hemisphere and sm.radius > 0.0 and is_equal_approx(sm.height, sm.radius * 2.0):
-			return _sphere_arrays(sm)
-	if si == 0 and mesh is PrismMesh:
-		var prism := mesh as PrismMesh
-		if prism.size.x > 0.0 and prism.size.y > 0.0 and prism.size.z > 0.0 and not prism.add_uv2:
-			return _prism_arrays(prism)
-	if si == 0 and mesh is TorusMesh:
-		var tm := mesh as TorusMesh
-		if tm.inner_radius != tm.outer_radius:
-			return _torus_arrays(tm)
+	if si == 0:
+		var made := _made_here(mesh)
+		if not made.is_empty():
+			return made
 	if si == 0 and mesh is PrimitiveMesh and not mesh.has_meta(&"src"):
 		return stored_arrays(mesh as PrimitiveMesh)
 	if si != 0 or not mesh.has_meta(&"src"):
@@ -744,41 +726,78 @@ static func of(mesh: Mesh, si: int) -> Array:
 		mesh.remove_meta(&"stored")
 		return out  # (its normals and colours made as the renderer keeps them: see keep_arrays)
 	if src[Mesh.ARRAY_NORMAL] != null:
-		var sn: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
-		var pn := PackedVector3Array()
-		pn.resize(sn.size())
-		# (a face's corners share its normal and a part's its colour: each is
-		# worked out again only when it changes)
-		var last_n := Vector3.INF
-		var stored_n := Vector3.ZERO
-		for i in sn.size():
-			var sv := sn[i]
-			if sv != last_n:
-				last_n = sv
-				stored_n = stored_normal(sv)
-			pn[i] = stored_n
-			if i & 2047 == 2047:
-				Mats.breathe()  # (a big part first merged in a slice: SlicedBuild)
-		out[Mesh.ARRAY_NORMAL] = pn
+		out[Mesh.ARRAY_NORMAL] = _stored_normals(src[Mesh.ARRAY_NORMAL])
 	if src[Mesh.ARRAY_COLOR] != null:
-		var sc: PackedColorArray = src[Mesh.ARRAY_COLOR]
-		var pc := PackedColorArray()
-		pc.resize(sc.size())
-		var last_c := Color(INF, INF, INF, INF)
-		var stored_c := Color()
-		for i in sc.size():
-			var c := sc[i]
-			if c != last_c:
-				last_c = c
-				stored_c = stored_color(c)
-			pc[i] = stored_c
-			if i & 2047 == 2047:
-				Mats.breathe()
-		out[Mesh.ARRAY_COLOR] = pc
+		out[Mesh.ARRAY_COLOR] = _stored_colors(src[Mesh.ARRAY_COLOR])
 	# (flattened once, and kept: see _flat; let go of only now, as the main
 	# thread may merge the same part while a slice hands back above)
 	mesh.remove_meta(&"src")
 	return out
+
+
+## A primitive's arrays worked out here, without asking the renderer: the
+## shapes this knows how to make, as the engine makes them. Empty for any
+## other.
+static func _made_here(mesh: Mesh) -> Array:
+	if mesh is BoxMesh:
+		var bm := mesh as BoxMesh
+		if bm.subdivide_width == 0 and bm.subdivide_height == 0 and bm.subdivide_depth == 0:
+			return _box_arrays(bm.size)
+	if mesh is CylinderMesh:
+		var cm := mesh as CylinderMesh
+		if cm.top_radius == cm.bottom_radius and cm.top_radius > 0.0 and cm.height > 0.0 and cm.rings <= 1 and not cm.add_uv2:
+			return _cylinder_arrays(cm)
+		if cm.top_radius > 0.0 and cm.bottom_radius > 0.0 and cm.height > 0.0 and not cm.add_uv2:
+			return _tapered_arrays(cm)
+	if mesh is SphereMesh:
+		var sm := mesh as SphereMesh
+		if not sm.is_hemisphere and sm.radius > 0.0 and is_equal_approx(sm.height, sm.radius * 2.0):
+			return _sphere_arrays(sm)
+	if mesh is PrismMesh:
+		var prism := mesh as PrismMesh
+		if prism.size.x > 0.0 and prism.size.y > 0.0 and prism.size.z > 0.0 and not prism.add_uv2:
+			return _prism_arrays(prism)
+	if mesh is TorusMesh:
+		var tm := mesh as TorusMesh
+		if tm.inner_radius != tm.outer_radius:
+			return _torus_arrays(tm)
+	return []
+
+
+## Normals packed and unpacked as the renderer keeps them (stored_normal).
+static func _stored_normals(sn: PackedVector3Array) -> PackedVector3Array:
+	var pn := PackedVector3Array()
+	pn.resize(sn.size())
+	# (a face's corners share its normal and a part's its colour: each is
+	# worked out again only when it changes)
+	var last_n := Vector3.INF
+	var stored_n := Vector3.ZERO
+	for i in sn.size():
+		var sv := sn[i]
+		if sv != last_n:
+			last_n = sv
+			stored_n = stored_normal(sv)
+		pn[i] = stored_n
+		if i & 2047 == 2047:
+			Mats.breathe()  # (a big part first merged in a slice: SlicedBuild)
+	return pn
+
+
+## Vertex colours as the renderer keeps them (stored_color).
+static func _stored_colors(sc: PackedColorArray) -> PackedColorArray:
+	var pc := PackedColorArray()
+	pc.resize(sc.size())
+	var last_c := Color(INF, INF, INF, INF)
+	var stored_c := Color()
+	for i in sc.size():
+		var c := sc[i]
+		if c != last_c:
+			last_c = c
+			stored_c = stored_color(c)
+		pc[i] = stored_c
+		if i & 2047 == 2047:
+			Mats.breathe()
+	return pc
 
 
 ## A normal as the renderer stores it and gives it back: scaled in single

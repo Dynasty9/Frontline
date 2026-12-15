@@ -296,7 +296,7 @@ static func table() -> Dictionary:
 	# ---------------------------------------------------------------- naval (the Boat Dock)
 	# draft: how deep the hull sits; seats: men it carries (they land on any shore);
 	# displacement: a deep hull that ploughs through the water rather than planing over it
-	# (slow to answer, a wide turning circle, heels out of a turn: see Vehicle._hull_k)
+	# (slow to answer, a wide turning circle, heels out of a turn: see BoatHull.HULLS)
 	t["rhib"] = _v("RHIB", 0, 1, "naval", "NATO", "Rigid-hulled inflatable", "Centre-console RHIB", 90, 10.0, 260.0, 0, 18.0, 1.7, "boat",
 		Vector3(2.6, 1.6, 7.8), 0, {"mg": "", "seats": 6, "cap": 1, "draft": 0.35,
 		"desc": "Fast, open and unarmed: six men up the river or along the coast, landed on any beach or bank."})

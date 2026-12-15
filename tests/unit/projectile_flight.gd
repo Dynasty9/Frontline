@@ -15,7 +15,7 @@ func _round(ptype: String, team: int) -> Projectile:
 
 func test_a_grad_burns_out_before_the_shortest_flight_lands() -> void:
 	# a launcher's rockets are in the air 2.6 s plus a second for every 45 m
-	# (Vehicle._fire_shell), a fire mission's at least 4.5 s (Rules)
+	# (VehicleArtillery._fire_shell), a fire mission's at least 4.5 s (Rules)
 	var shortest := 4.5
 	for k: String in Defs.VEHICLES:
 		var art: Dictionary = Defs.VEHICLES[k].get("art", {})
