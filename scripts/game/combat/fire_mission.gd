@@ -51,6 +51,14 @@ const GUNS := {
 	# a self-propelled howitzer firing the upper register at battle ranges
 	"howitzer": {"name": "Howitzer", "min": 45.0, "max": 240.0, "charges": [36.0, 44.0, 50.5], "rpe": [1.2, 0.018], "dpe": [0.6, 0.007], "bias": [1.0, 0.012],
 		"rounds": 3, "most": 6, "sheaf": POINT, "open": 18.0, "line": 70.0},
+	# a warship's guns (Warship): they fire flat, as naval guns do, on the
+	# low-angle solution (`flat`), their shells coming in low and fast. The
+	# cruiser's 5-inch, then the battleship's 16-inch, whose broadside falls
+	# in a wide pattern
+	"naval5": {"name": "5-inch gun", "min": 50.0, "max": 300.0, "charges": [62.0, 76.0], "flat": true, "rpe": [1.0, 0.016], "dpe": [0.5, 0.006], "bias": [1.0, 0.012],
+		"rounds": 4, "most": 8, "sheaf": POINT, "open": 14.0, "line": 60.0},
+	"naval16": {"name": "16-inch gun", "min": 70.0, "max": 380.0, "charges": [72.0, 86.0], "flat": true, "rpe": [2.2, 0.02], "dpe": [0.9, 0.008], "bias": [1.5, 0.012],
+		"rounds": 9, "most": 9, "sheaf": AREA, "open": 20.0, "line": 90.0},
 	# a multiple rocket launcher: area fire, nothing else
 	"rockets": {"name": "Rocket launcher", "min": 60.0, "max": 250.0, "rocket": [2.6, 1.0 / 45.0], "rpe": [2.5, 0.02], "dpe": [1.6, 0.014], "bias": [1.5, 0.01],
 		"rounds": 8, "most": 8, "sheaf": AREA, "open": 10.0, "line": 90.0},
@@ -75,6 +83,8 @@ static func gun(id: String) -> Dictionary:
 
 ## The gun a vehicle's artillery row shoots by.
 static func gun_of_art(art: Dictionary) -> String:
+	if art.has("gun"):
+		return String(art.gun)
 	return "rockets" if String(art.get("shell", "arty")) == "grad" else "howitzer"
 
 
@@ -98,7 +108,8 @@ static func charge_for(id: String, r: float) -> int:
 
 
 ## Elevation (radians) of the high-angle solution at range `r` with charge
-## `ch`: the upper of the two angles that reach (mortars never fire the lower).
+## `ch`: the upper of the two angles that reach (mortars never fire the
+## lower), but for a gun that fires `flat`.
 static func elevation(id: String, r: float, ch := -2) -> float:
 	var g := gun(id)
 	if not g.has("charges"):
@@ -107,6 +118,8 @@ static func elevation(id: String, r: float, ch := -2) -> float:
 		ch = charge_for(id, r)
 	var v := float((g.charges as Array)[ch])
 	var x := clampf(r * G / (v * v), 0.0, 1.0)
+	if g.get("flat", false):
+		return asin(x) * 0.5  # (a naval gun: the lower of the two)
 	return (PI - asin(x)) * 0.5
 
 
