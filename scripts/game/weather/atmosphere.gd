@@ -3238,108 +3238,12 @@ func _forest_tick() -> void:
 
 
 func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
-	var wides: Array = street_wides(world.decor) if team == 2 and world != null else []
+	var wides: Array = RoadRibbons.street_wides(world.decor) if team == 2 and world != null else []
 	var bridges: Array = world.water.bridges if world != null and world.water != null else []
-	return road_mesh(road_arrays(polys, team, wides, bridges), team)
+	return road_mesh(RoadRibbons.road_arrays(polys, team, wides, bridges), team)
 
 
-## The town's main streets in `decor` (its "street_wide" entries): they're
-## wider than a country road by a parking lane down each side, how much the
-## decor says (TownGen._lane_lines).
-static func street_wides(decor: Array) -> Array:
-	var wides: Array = []
-	for e: Array in decor:
-		if String(e[0]) == "street_wide":
-			wides.append(e)
-	return wides
-
-
-## The corners of a road panel's two triangles, of its four.
-const ROAD_QUAD: Array[int] = [0, 2, 1, 0, 3, 2]
-
-
-## A kind of road's ribbons as the arrays of its mesh (road_mesh makes the
-## mesh of them). It reads nothing but what it's given, so a joining player's
-## roads are worked out on a worker while the ground is still being shaped
-## (ClientLoad._roads_job): the town's streets were half a second of the loading
-## screen in one frame.
-static func road_arrays(polys: Array, team: int, wides: Array, bridges: Array) -> Array:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var road_hw := 2.9 if team == 2 else 2.4
-	var y := Vector3(0, 0.02 if team == 2 else 0.026 + team * 0.004, 0)
-	var q: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
-	var uv: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
-	var wide: Array[float] = [0.0, 0.0, 0.0, 0.0]
-	var any := false
-	for poly: Variant in polys:
-		var src: PackedVector3Array = poly
-		# drop near-duplicate points
-		var pts := PackedVector3Array()
-		for p in src:
-			if pts.is_empty() or Defs.flat(p - pts[pts.size() - 1]).length() > 0.3:
-				# Short panels follow the terrain instead of bridging over its folds.
-				var end := Vector3(p.x, 0, p.z)
-				if not pts.is_empty():
-					var start := pts[pts.size() - 1]
-					var steps := ceili(start.distance_to(end) / 2.0)
-					for step in range(1, steps):
-						pts.append(start.lerp(end, float(step) / steps))
-				pts.append(end)
-		if pts.size() < 2:
-			continue
-		# one continuous strip with mitred joints (no gaps or spikes on curves)
-		var lefts := PackedVector3Array()
-		var rights := PackedVector3Array()
-		var vs := PackedFloat32Array()
-		var halves := PackedFloat32Array()  # (kerb to middle, at each point)
-		var along := 0.0
-		for i in pts.size():
-			var d_in := (pts[i] - pts[maxi(i - 1, 0)]).normalized() if i > 0 else (pts[1] - pts[0]).normalized()
-			var d_out := (pts[mini(i + 1, pts.size() - 1)] - pts[i]).normalized() if i < pts.size() - 1 else d_in
-			var tang := (d_in + d_out).normalized()
-			if tang.length() < 0.01:
-				tang = d_out
-			var side := tang.cross(Vector3.UP).normalized()
-			var miter := 1.0 / maxf(0.5, side.dot(d_out.cross(Vector3.UP).normalized()))
-			if i > 0:
-				along += Defs.flat(pts[i] - pts[i - 1]).length()
-			var half := _street_half(pts[i], tang, road_hw, wides)
-			lefts.append(pts[i] - side * (half + 1.5) * miter + y)
-			rights.append(pts[i] + side * (half + 1.5) * miter + y)
-			vs.append(along)
-			halves.append(half)
-		for i in pts.size() - 1:
-			# (UV.x runs 0 to 1 kerb to kerb, the shoulders beyond; UV2.y is how
-			# wide that is)
-			var e0 := 1.5 / (halves[i] * 2.0)
-			var e1 := 1.5 / (halves[i + 1] * 2.0)
-			wide[0] = halves[i] * 2.0
-			wide[1] = wide[0]
-			wide[2] = halves[i + 1] * 2.0
-			wide[3] = wide[2]
-			# Crosswise panels follow the camber and the ground beneath both shoulders.
-			for strip in 8:
-				var u0 := float(strip) / 8.0
-				var u1 := float(strip + 1) / 8.0
-				q[0] = lefts[i].lerp(rights[i], u0)
-				q[1] = lefts[i].lerp(rights[i], u1)
-				q[2] = lefts[i + 1].lerp(rights[i + 1], u1)
-				q[3] = lefts[i + 1].lerp(rights[i + 1], u0)
-				uv[0] = Vector2(lerpf(-e0, 1.0 + e0, u0), vs[i])
-				uv[1] = Vector2(lerpf(-e0, 1.0 + e0, u1), vs[i])
-				uv[2] = Vector2(lerpf(-e1, 1.0 + e1, u1), vs[i + 1])
-				uv[3] = Vector2(lerpf(-e1, 1.0 + e1, u0), vs[i + 1])
-				for idx: int in ROAD_QUAD:
-					st.set_normal(Vector3.UP)
-					st.set_uv(uv[idx])
-					st.set_uv2(Vector2(deck_distance(q[idx], bridges), wide[idx]))
-					st.add_vertex(q[idx])
-					any = true
-	return st.commit_to_arrays() if any else []
-
-
-## The mesh of a kind of road's ribbons, from road_arrays.
+## The mesh of a kind of road's ribbons, from RoadRibbons.road_arrays.
 func road_mesh(arrays: Array, team: int) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	if not arrays.is_empty():
@@ -3353,46 +3257,11 @@ func road_mesh(arrays: Array, team: int) -> MeshInstance3D:
 	return mi
 
 
-## How wide a road is at `p` (kerb to middle) running along `tang`: a town's
-## main street (one of `wides`, its "street_wide" decor) a parking lane wider
-## each side, narrowing back to the country road's `base` over the few metres
-## past the edge of town. (Only a road running along the street: a side street
-## starts on a main street's middle.)
-static func _street_half(p: Vector3, tang: Vector3, base: float, wides: Array) -> float:
-	var half := base
-	for e: Array in wides:
-		var b := Basis(Vector3.UP, float(e[2]))
-		var r := Defs.flat(p - (e[1] as Vector3))
-		if absf(r.dot(b.z)) > 1.0 or absf(tang.dot(b.x)) < 0.9:
-			continue
-		var size: Vector3 = e[3]
-		half = maxf(half, lerpf(size.z * 0.5, base, smoothstep(0.0, 6.0, absf(r.dot(b.x)) - size.x * 0.5)))
-	return half
-
-
 ## A signed deck boundary keeps the gravel ribbon out of the bridge's own paving.
 func _road_deck_distance(p: Vector3) -> float:
 	if world == null or world.water == null:
 		return 10000.0
-	return deck_distance(p, world.water.bridges)
-
-
-## How far `p` is outside the nearest of `bridges`' decks (WaterMap.bridges).
-static func deck_distance(p: Vector3, bridges: Array) -> float:
-	var distance := 10000.0
-	for bridge: Array in bridges:
-		var a: Vector3 = bridge[0]
-		var b: Vector3 = bridge[1]
-		var axis := Defs.flat(b - a)
-		var length := axis.length()
-		if length < 0.001:
-			continue
-		axis /= length
-		var offset := p - (a + b) * 0.5
-		var across := absf(offset.dot(axis.cross(Vector3.UP))) - float(bridge[2])
-		var along := absf(offset.dot(axis)) - length * 0.5
-		distance = minf(distance, maxf(across, along))
-	return distance
+	return RoadRibbons.deck_distance(p, world.water.bridges)
 
 
 ## The photographed midday sky (Atmosphere._apply_sky turns it to the sun).
