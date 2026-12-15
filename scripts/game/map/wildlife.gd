@@ -29,7 +29,7 @@ enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN, CRAB, DEER, COYOTE, BEAR, HERON
 const CAPS := [160, 16, 24, 32, 12, 112, 16, 40, 16, 8, 6, 8, 24, 6]  # (the living and the dead)
 
 ## The bird shader's palette rows (and the small birds' kinds).
-enum {SPARROW, STARLING, CROW, GULL, BUZZARD, BAT, DRAKE, HEN, PIGEON, SANDERLING, EAGLE, SEA_EAGLE, CRANE, HERON, BLUE_HERON}
+enum {SPARROW, STARLING, CROW, GULL, BUZZARD, BAT, DRAKE, HEN, PIGEON, SANDERLING, EAGLE, SEA_EAGLE, CRANE, HERON, BLUE_HERON, BALD_EAGLE}
 ## How the bird shader is told the palette row: row / this, in the green of
 ## each bird's custom data.
 const BIRD_ROWS := 16.0
@@ -70,11 +70,12 @@ const HERON_ODDS := {Biomes.VALLEY: 0.6, Biomes.MARSH: 1.0, Biomes.STEPPE: 0.4, 
 const CRANE_ODDS := {Biomes.VALLEY: 0.25, Biomes.MARSH: 0.85, Biomes.STEPPE: 0.6, Biomes.FOREST: 0.1, Biomes.DESERT: 0.0}
 const WADER_BODY := 0.66
 ## How often a soaring bird that comes is an eagle, in each country (one at a
-## time; a white-tailed sea eagle near the sea or out over the marshes).
+## time; a white-tailed sea eagle or a bald eagle near water or out over the
+## marshes, a golden eagle or now and then a bald one over dry country).
 const EAGLE_ODDS := {Biomes.VALLEY: 0.12, Biomes.MARSH: 0.1, Biomes.STEPPE: 0.2, Biomes.FOREST: 0.1, Biomes.DESERT: 0.2}
 
 ## How big each soaring bird (and bat) is against its mesh.
-const SOAR_SIZE := [1.0, 1.0, 1.0, 1.15, 1.35, 1.25, 1.0, 1.0, 1.0, 1.0, 1.0, 1.1, 1.0, 1.0, 1.0]  # (an eagle has a mesh of its own, life size)
+const SOAR_SIZE := [1.0, 1.0, 1.0, 1.15, 1.35, 1.25, 1.0, 1.0, 1.0, 1.0, 1.0, 1.1, 1.0, 1.0, 1.0, 1.05]  # (an eagle has a mesh of its own, life size)
 
 ## How close a round has to pass to hit one (m, at its own size): a small
 ## bird, a crow, a duck, a rat, a hare, a fish, a dolphin - a mesh each - and
@@ -90,7 +91,7 @@ const DEAD_LIFE := 150.0
 ## Feathers knocked out of a bird hit, by its palette row.
 const FEATHER := [Color(0.5, 0.38, 0.26), Color(0.12, 0.12, 0.12), Color(0.08, 0.08, 0.09), Color(0.92, 0.93, 0.94),
 	Color(0.42, 0.3, 0.2), Color(0.0, 0.0, 0.0, 0.0), Color(0.55, 0.52, 0.46), Color(0.5, 0.4, 0.28), Color(0.6, 0.62, 0.66), Color(0.8, 0.8, 0.78),
-	Color(0.3, 0.21, 0.13), Color(0.38, 0.3, 0.21), Color(0.55, 0.56, 0.58), Color(0.6, 0.62, 0.65), Color(0.4, 0.46, 0.55)]
+	Color(0.3, 0.21, 0.13), Color(0.38, 0.3, 0.21), Color(0.55, 0.56, 0.58), Color(0.6, 0.62, 0.65), Color(0.4, 0.46, 0.55), Color(0.24, 0.16, 0.1)]
 
 ## Beyond this far from the camera each is too small to make out, so isn't drawn.
 const SEE_SMALL := 150.0  # small birds
@@ -154,6 +155,8 @@ var _schools: Array = []
 var _pods: Array = []
 var _herds: Array = []
 var _waders: Array = []  # Wader
+var _nests: WildlifeNests = null  # (built once the map's scenery is here: see _tick)
+var _nests_of := -1  # (how many pieces of scenery there were when it was)
 var _country := Biomes.VALLEY
 var _threats := PackedVector3Array()  # men and vehicles round the camera the player can see (and fires)
 var _big := PackedByteArray()  # 1: a vehicle or a fire (heard and seen from further off), 2: an aircraft
@@ -191,7 +194,7 @@ func _ready() -> void:
 			WildlifeModels.bird_mesh(0.52, 0.1, 0.86, 0.16, 0.05, 0.055, Vector2(0.03, 0.12), 0.06, 0.085),
 			WildlifeModels.rat_mesh(), WildlifeModels.hare_mesh(), WildlifeModels.fish_mesh(), WildlifeModels.dolphin_mesh(), WildlifeModels.crab_mesh(), WildlifeModels.deer_mesh(), WildlifeModels.coyote_mesh(), WildlifeModels.bear_mesh(),
 			WildlifeModels.wader_mesh(false), WildlifeModels.wader_mesh(true),
-			WildlifeModels.bird_mesh(0.85, 0.11, 2.1, 0.5, 0.055, 0.075, Vector2(0.03, 0.05), 0.3, 0.0, 0.0, 7)])
+			WildlifeModels.bird_mesh(0.85, 0.11, 2.1, 0.5, 0.055, 0.075, Vector2(0.03, 0.05), 0.3, 0.0, 0.1, 7)])
 		var m: Array = []
 		for sh in shaders:
 			var mat := ShaderMaterial.new()
@@ -255,7 +258,7 @@ func apply_settings() -> void:
 		_flocks.append(Flock.new(false))
 	for i: Variant in DUCKS[li]:
 		_ducks.append(Flock.new(true))
-	for i: Variant in SOARERS[li]:
+	for i in int(SOARERS[li]) + 1:  # (and one for an eagle put up off its nest)
 		_soarers.append(Soarer.new())
 	for i: Variant in BATS[li]:
 		var s := Soarer.new()
@@ -290,7 +293,7 @@ func _process(dt: float) -> void:
 	world.vp("wildlife", t0)
 	if _dbg:
 		_debug_report(t0, dt)
-	# FL_WILDLIFE_FOLLOW=dolphins (birds, waders, heron, cranes, eagle, ducks, soarer, bat, rat, hare, fish, crab, deer, coyote, bear, dead): the camera keeps on one (for a look at it)
+	# FL_WILDLIFE_FOLLOW=dolphins (birds, waders, heron, cranes, eagle, nest, ducks, soarer, bat, rat, hare, fish, crab, deer, coyote, bear, dead): the camera keeps on one (for a look at it)
 	if OS.has_environment("FL_WILDLIFE_FOLLOW"):
 		var q := _one_of(OS.get_environment("FL_WILDLIFE_FOLLOW"))
 		if q.x != INF:
@@ -358,6 +361,8 @@ func _debug_report(t0: int, dt: float) -> void:
 func _one_of(kind: String) -> Vector3:
 	if kind == "dead":
 		return (_dead[0] as Carcass).p if not _dead.is_empty() else Vector3.INF
+	if kind == "nest":
+		return _nests.one_home() if _nests != null else Vector3.INF
 	var groups: Array = {"birds": _flocks, "ducks": _ducks, "soarer": _soarers, "bat": _bats, "rat": _runners, "hare": _runners,
 		"fish": _schools, "dolphins": _pods, "crab": _crabs, "deer": _herds, "coyote": _herds, "bear": _herds}.get(kind, [])
 	var flying := Vector3.INF
@@ -428,6 +433,10 @@ func _tick(dt: float) -> void:
 		_herd(h, dt)
 	for w: Wader in _waders:
 		_wade(w, dt)
+	if world.decor.size() != _nests_of:
+		_nests_of = world.decor.size()
+		_nests = WildlifeNests.new(world.decor)
+	_nests.tick(self, dt)
 	_carcasses(dt)
 	if _first:
 		# every kind drawn once, out of sight under the ground, so its shaders compile
@@ -556,6 +565,8 @@ func startle(p: Vector3, r: float) -> void:
 		if w.on and not w.air and _d2(w.c, p) < r2 * 2.5:
 			_fright("cranes" if w.crane else "heron", "fire")
 			_wader_off(w, p)
+	if _nests != null:
+		_nests.startle(self, p, r)
 	# (big game hears a shot from further off than a hare does)
 	for h in _herds:
 		if h.on and h.mode != Herd.FLEE and _d2(h.c, p) < r2 * 2.0:
@@ -1272,6 +1283,7 @@ class Soarer:
 	var dalt := 0.0  # how much higher than that one it keeps
 	var alt0 := 25.0  # its height when it came
 	var thermal := 20.0  # how much longer it circles in this current of air
+	var lift := 0.0  # put up off its nest: how far below its height it still is, climbing
 	var glide := 0.0  # gliding straight on to the next for this much longer
 	var pend := false  # about to glide: coming round to face the way
 	var gdir := Vector3.ZERO  # the way it means to glide
@@ -1312,7 +1324,8 @@ func _soar(s: Soarer, dt: float) -> void:
 		s.a += s.w * spin * dt
 	var rr := s.r * ((0.55 + 0.45 * sin(t * 1.3 + s.k * 3.0)) if bat else 1.0)
 	s.climb = maxf(0.0, s.climb - dt * 0.08)
-	var h := s.alt + (1.6 * sin(t * 2.1 + s.k) if bat else 2.5 * sin(t * 0.13 + s.k)) + s.climb * 22.0
+	s.lift = maxf(0.0, s.lift - dt * (0.8 + s.lift * 0.05))
+	var h := s.alt + (1.6 * sin(t * 2.1 + s.k) if bat else 2.5 * sin(t * 0.13 + s.k)) + s.climb * 22.0 - s.lift
 	var np := s.c + Vector3(cos(s.a) * rr, h, sin(s.a) * rr)
 	var v := (np - s.p) / maxf(dt, 0.001)
 	s.p = np
@@ -1331,7 +1344,7 @@ func _soar(s: Soarer, dt: float) -> void:
 			rate = 3.2
 		BUZZARD:
 			rate = 3.0
-		EAGLE, SEA_EAGLE:
+		EAGLE, SEA_EAGLE, BALD_EAGLE:
 			rate = 2.1
 	if s.flap > 0.0:
 		s.flap -= dt
@@ -1342,8 +1355,9 @@ func _soar(s: Soarer, dt: float) -> void:
 	else:
 		s.rest -= dt
 		# (a buzzard holds its wings up in a shallow V, a golden eagle a little
-		# less, a sea eagle out flat, a great plank of a bird)
-		flap = 0.15 if s.kind == BUZZARD else (0.11 if s.kind == EAGLE else 0.05)
+		# less, a sea eagle out flat, a great plank of a bird, a bald eagle
+		# flat too, the hand just lifted)
+		flap = 0.15 if s.kind == BUZZARD else (0.11 if s.kind == EAGLE else (0.07 if s.kind == BALD_EAGLE else 0.05))
 		if s.rest <= 0.0 or s.climb > 0.3:
 			s.flap = rng.randf_range(2.0, 4.0) if s.kind == CROW else rng.randf_range(0.8, 2.0)
 	# a cry now and then
@@ -1363,6 +1377,10 @@ func _soar(s: Soarer, dt: float) -> void:
 						_call("eagle", s.p, -10.0, rng.randf_range(1.1, 1.2))
 				SEA_EAGLE:
 					_call("eagle", s.p, -6.0, rng.randf_range(0.95, 1.05))
+				BALD_EAGLE:
+					# (a thin, high, chittering whistle: nothing like the scream films give it)
+					if rng.randf() < 0.6:
+						_call("eagle", s.p, -9.0, rng.randf_range(1.35, 1.5))
 	# (a big bird's shadow can fall in view from well outside it)
 	s.shown = _seen(s.p, 2.0, SEE_SMALL) if bat else _seen(s.p, 45.0, 400.0)
 	if bat and not s.shown:
@@ -1492,7 +1510,11 @@ func _spawn_soarer(s: Soarer) -> void:
 	if not bat:
 		s.kind = GULL if sea and rng.randf() < 0.75 else (BUZZARD if rng.randf() < 0.35 else CROW)
 		if s.kind != GULL and rng.randf() < float(EAGLE_ODDS.get(_country, 0.1)) and not _eagle_about():
-			s.kind = SEA_EAGLE if (sea or _country == Biomes.MARSH) and rng.randf() < 0.7 else EAGLE
+			var wet := sea or _country == Biomes.MARSH or _near_water(focus)
+			if wet:
+				s.kind = BALD_EAGLE if rng.randf() < 0.55 else (SEA_EAGLE if rng.randf() < 0.7 else EAGLE)
+			else:
+				s.kind = BALD_EAGLE if rng.randf() < 0.3 else EAGLE
 	match s.kind:
 		BAT:
 			s.r = rng.randf_range(4.0, 9.0)
@@ -1506,7 +1528,7 @@ func _spawn_soarer(s: Soarer) -> void:
 		BUZZARD:
 			s.r = rng.randf_range(25.0, 45.0)
 			s.alt = rng.randf_range(35.0, 60.0)
-		EAGLE, SEA_EAGLE:
+		EAGLE, SEA_EAGLE, BALD_EAGLE:
 			s.r = rng.randf_range(40.0, 70.0)
 			s.alt = rng.randf_range(60.0, 110.0)
 	var speed := 6.0 if bat else (7.0 if s.kind == BUZZARD else (9.5 if _eagle(s) else 9.0))
@@ -1535,13 +1557,63 @@ func _spawn_soarer(s: Soarer) -> void:
 		_company(s)
 
 
+## A bald eagle put up off its nest at `p` by what's at `from_p` (WildlifeNests):
+## from there it goes off away from it beating hard, climbing, and turns to
+## soar like the rest. (It takes the place of a soaring bird that's not about,
+## or one nobody is looking at.)
+func launch_eagle(p: Vector3, from_p: Vector3) -> void:
+	var s: Soarer = null
+	for o: Soarer in _soarers:
+		if not o.on:
+			s = o
+			break
+	if s == null:
+		for o: Soarer in _soarers:
+			if not o.shown and not _eagle(o):
+				s = o
+				break
+	if s == null:
+		return
+	for o: Soarer in _soarers:
+		if o.lead == s:
+			o.lead = null
+	s.kind = BALD_EAGLE
+	s.lead = null
+	s.glide = 0.0
+	s.pend = false
+	s.thermal = rng.randf_range(20.0, 40.0)
+	s.r = rng.randf_range(35.0, 55.0)
+	s.k = rng.randf() * 100.0
+	# on a circle that carries it off away from the fright at once
+	var away := Vector3(p.x - from_p.x, 0.0, p.z - from_p.z)
+	if away.length() < 0.1:
+		away = Vector3(1.0, 0.0, 0.0)
+	away = away.normalized()
+	var turn := 1.0 if rng.randf() < 0.5 else -1.0
+	s.w = 9.5 / s.r * turn
+	s.a = atan2(-away.x * turn, away.z * turn)  # (its tangent there, _tangent, points away)
+	s.c = Vector3(p.x - cos(s.a) * s.r, 0.0, p.z - sin(s.a) * s.r)
+	s.p = p
+	s.hd = atan2(-away.x, -away.z)
+	s.cry = rng.randf_range(1.0, 3.0)
+	s.on = true
+	s.shown = true
+	s.owed = 0.0
+	_scare(s, from_p, false)
+	s.climb = 0.0
+	s.drift = away * 4.0
+	s.alt = p.y + rng.randf_range(35.0, 55.0)
+	s.alt0 = s.alt
+	s.lift = s.alt + 2.5 * sin(t * 0.13 + s.k) - p.y
+
+
 ## The mesh a soaring bird (or a bat) is drawn with.
 static func _soar_mesh(s: Soarer) -> int:
 	return SONG if s.kind == BAT else (EAGLE_M if _eagle(s) else BIG)
 
 
 static func _eagle(s: Soarer) -> bool:
-	return s.kind == EAGLE or s.kind == SEA_EAGLE
+	return s.kind == EAGLE or s.kind == SEA_EAGLE or s.kind == BALD_EAGLE
 
 
 ## An eagle is about already (there's never more than a pair).
@@ -3662,6 +3734,18 @@ func _open_sea(p: Vector3) -> bool:
 	if not _in_map(p) or world.water.coast.is_empty() or p.x < world.water.coast_x(p.z) + 22.0:
 		return false
 	return world.terrain.base[world.terrain.idx_of(p)] == TerrainMap.WATER
+
+
+## Water about the camera's surroundings: a river, a pond, a lake (where a
+## fish-eating eagle hunts). A few looks round a ring, when one comes.
+func _near_water(c: Vector3) -> bool:
+	for k in 9:
+		var q := c if k == 8 else c + Vector3(WOOD_RING[k].x, 0.0, WOOD_RING[k].y) * reach * 0.06
+		if _in_map(q):
+			var b: int = world.terrain.base[world.terrain.idx_of(q)]
+			if b == TerrainMap.WATER or b == TerrainMap.SHALLOW:
+				return true
+	return false
 
 
 ## Ponds and rivers, off the bank: ducks.

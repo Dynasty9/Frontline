@@ -204,7 +204,7 @@ func test_crabs_have_their_place_among_the_wildlife() -> void:
 
 
 func test_sanderlings_have_their_feathers() -> void:
-	var kinds := Wildlife.BLUE_HERON + 1
+	var kinds := Wildlife.BALD_EAGLE + 1
 	check(Wildlife.FEATHER.size() == kinds, "Every bird sheds feathers of its own colour when it's hit")
-	check(Wildlife.BIRD_SHADER.contains("PAL[%d]" % (kinds * 6)) and Wildlife.BIRD_SHADER.contains("0, %d);" % Wildlife.BLUE_HERON), "And has its row in the bird shader's palette")
+	check(Wildlife.BIRD_SHADER.contains("PAL[%d]" % (kinds * 6)) and Wildlife.BIRD_SHADER.contains("0, %d);" % Wildlife.BALD_EAGLE), "And has its row in the bird shader's palette")
 
