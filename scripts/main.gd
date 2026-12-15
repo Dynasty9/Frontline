@@ -66,6 +66,60 @@ func _ready() -> void:
 		return
 	if "--startup-trace" in OS.get_cmdline_user_args():
 		print("STARTUP main._ready at %d ms" % Time.get_ticks_msec())
+	_read_args()
+	_set_physics_rate()
+	if OS.has_feature("web"):
+		var manual_key: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('manual') || ''")
+		if manual_key is String and not manual_key.is_empty():
+			args["web-manual"] = manual_key
+	if args.has("web-manual"):
+		await _open_web_manual()
+		return
+	if not args.is_empty():
+		# a test run: script errors fail it (its exit code; see TestRun)
+		TestRun.watch()
+	if args.has("perf-at"):
+		Engine.max_fps = 0
+		if DisplayServer.get_name() != "headless":
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	if args.has("managed-server"):
+		_run_managed_server()
+		return
+	if args.has("offscreen") and DisplayServer.get_name() != "headless":
+		_move_window_off_screen()
+	if await _run_tool():
+		return
+	_add_perf_tools()
+	_add_menu()
+	_curtains = args.is_empty() or args.has("curtain")
+	_curtain_layer = CanvasLayer.new()
+	_curtain_layer.layer = 120
+	add_child(_curtain_layer)
+	if _curtains:
+		_intro()
+	Net.game_start.connect(_on_game_start)
+	Net.net_error.connect(_on_net_error)
+	_apply_setting_args()
+	var port := int(args.get("port", Net.DEFAULT_PORT))
+	if args.has("login"):
+		await _test_login()
+	if not _add_test_drivers():
+		return
+	if OS.has_feature("web"):
+		var replay_url: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('replay') || ''")
+		if replay_url is String and not replay_url.is_empty():
+			args["replay"] = replay_url
+	if args.has("orders-test"):
+		# (a test: plays a single-player battle as a person would, for its orders to be replayed)
+		var orders_test: Node = GameScripts.load_script("res://scripts/test/orders_test.gd").new()
+		orders_test.set("main", self)
+		add_child(orders_test)
+	await _start_from_args(port)
+
+
+## The command line's switches, without their dashes, into args (and, with
+## --play-orders, the battle's own from its file).
+func _read_args() -> void:
 	for a in OS.get_cmdline_user_args():
 		var s := String(a)
 		if s.begins_with("--"):
@@ -80,82 +134,86 @@ func _ready() -> void:
 			args.merge(head.args, true)
 		else:
 			push_error("not a battle's orders: " + String(args["play-orders"]))
+
+
+## Soldiers with skinned models move at 120 physics ticks a second.
+func _set_physics_rate() -> void:
 	if args.has("skinned-units") or args.has("swat-units") or args.has("swat") or (DisplayServer.get_name() != "headless" and not InfantryAssets.gameplay_model.is_empty()):
 		Engine.physics_ticks_per_second = 120
 		Engine.max_physics_steps_per_frame = 12
 		if OS.has_environment("FL_PHYSICS_HZ"):
 			Engine.physics_ticks_per_second = int(OS.get_environment("FL_PHYSICS_HZ"))
+
+
+## --web-manual: the website's model stage, the field manual on its own.
+func _open_web_manual() -> void:
+	# The website reuses the manual's model stage, with its own HTML roster and details.
+	Settings.no_save = true
+	var manual_layer := CanvasLayer.new()
+	add_child(manual_layer)
+	var field_manual: Control = GameScripts.load_script(GameScripts.FIELD_MANUAL).new()
+	field_manual.set("embedded", true)
+	manual_layer.add_child(field_manual)
+	field_manual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# The iframe sizes its model stage directly; desktop UI scaling fights that on resize.
+	get_tree().root.size_changed.disconnect(Settings.apply_ui_scale)
+	get_tree().root.content_scale_factor = 1.0
+	await get_tree().process_frame
 	if OS.has_feature("web"):
-		var manual_key: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('manual') || ''")
-		if manual_key is String and not manual_key.is_empty():
-			args["web-manual"] = manual_key
-	if args.has("web-manual"):
-		# The website reuses the manual's model stage, with its own HTML roster and details.
-		Settings.no_save = true
-		var manual_layer := CanvasLayer.new()
-		add_child(manual_layer)
-		var field_manual: Control = GameScripts.load_script(GameScripts.FIELD_MANUAL).new()
-		field_manual.set("embedded", true)
-		manual_layer.add_child(field_manual)
-		field_manual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		# The iframe sizes its model stage directly; desktop UI scaling fights that on resize.
-		get_tree().root.size_changed.disconnect(Settings.apply_ui_scale)
-		get_tree().root.content_scale_factor = 1.0
-		await get_tree().process_frame
-		if OS.has_feature("web"):
-			_model_callback = JavaScriptBridge.create_callback(func(values: Array) -> void:
-				if values.is_empty() or not values[0] is String:
-					return
-				if values[0] == "select" and values.size() > 1 and values[1] is String:
-					var key: String = values[1]
-					await field_manual.stop_support()
-					field_manual.open("entry", key)
-					await RenderingServer.frame_post_draw
-					JavaScriptBridge.eval("parent.postMessage({type: 'frontline-model-ready', key: %s}, location.origin)" % JSON.stringify(key))
-				elif values[0] == "demo" and values.size() > 1 and values[1] is String:
-					var key: String = values[1]
-					if await field_manual.play_support(key):
-						JavaScriptBridge.eval("parent.postMessage({type: 'frontline-demo-ready', key: %s}, location.origin)" % JSON.stringify(key))
-				else:
-					field_manual.control_model(String(values[0])))
-			JavaScriptBridge.get_interface("window").frontlineModelControl = _model_callback
-			JavaScriptBridge.eval("window.addEventListener('message', function(e) { if (e.origin === location.origin && e.source === parent && e.data && e.data.type === 'frontline-model') window.frontlineModelControl(e.data.action, e.data.key); });")
-			JavaScriptBridge.eval("const motion = matchMedia('(prefers-reduced-motion: reduce)'); const syncMotion = () => window.frontlineModelControl(motion.matches ? 'reduce-motion' : 'allow-motion'); motion.addEventListener('change', syncMotion); syncMotion();")
-			JavaScriptBridge.eval("parent.postMessage({type: 'frontline-model-loaded'}, location.origin)")
-			field_manual.demo_finished.connect(func() -> void: JavaScriptBridge.eval("parent.postMessage({type: 'frontline-demo-ended'}, location.origin)"))
-		else:
-			field_manual.open("entry", String(args["web-manual"]))
-		set_process(false)
-		return
-	if not args.is_empty():
-		# a test run: script errors fail it (its exit code; see TestRun)
-		TestRun.watch()
-	if args.has("perf-at"):
-		Engine.max_fps = 0
-		if DisplayServer.get_name() != "headless":
-			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	if args.has("managed-server"):
-		Net.game_start.connect(_on_game_start)
-		LocalServer.ahead_wanted.connect(_lay_out_ahead)
-		LocalServer.recycled.connect(_stand_by_again)
-		if args.has("standby"):
-			LocalServer.wait_child(String(args["managed-server"]))
-		else:
-			LocalServer.start_child(String(args["managed-server"]))
-		return
-	if args.has("offscreen") and DisplayServer.get_name() != "headless":
-		# renders for tooling (model sheets): the window starts minimized (the
-		# render copy's override.cfg) and is moved far off-screen before it's
-		# restored, so it never appears over the desktop or takes the focus
-		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
-		DisplayServer.window_set_position(Vector2i(-12000, -12000))
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-		DisplayServer.window_set_position(Vector2i(-12000, -12000))
+		_model_callback = JavaScriptBridge.create_callback(func(values: Array) -> void:
+			if values.is_empty() or not values[0] is String:
+				return
+			if values[0] == "select" and values.size() > 1 and values[1] is String:
+				var key: String = values[1]
+				await field_manual.stop_support()
+				field_manual.open("entry", key)
+				await RenderingServer.frame_post_draw
+				JavaScriptBridge.eval("parent.postMessage({type: 'frontline-model-ready', key: %s}, location.origin)" % JSON.stringify(key))
+			elif values[0] == "demo" and values.size() > 1 and values[1] is String:
+				var key: String = values[1]
+				if await field_manual.play_support(key):
+					JavaScriptBridge.eval("parent.postMessage({type: 'frontline-demo-ready', key: %s}, location.origin)" % JSON.stringify(key))
+			else:
+				field_manual.control_model(String(values[0])))
+		JavaScriptBridge.get_interface("window").frontlineModelControl = _model_callback
+		JavaScriptBridge.eval("window.addEventListener('message', function(e) { if (e.origin === location.origin && e.source === parent && e.data && e.data.type === 'frontline-model') window.frontlineModelControl(e.data.action, e.data.key); });")
+		JavaScriptBridge.eval("const motion = matchMedia('(prefers-reduced-motion: reduce)'); const syncMotion = () => window.frontlineModelControl(motion.matches ? 'reduce-motion' : 'allow-motion'); motion.addEventListener('change', syncMotion); syncMotion();")
+		JavaScriptBridge.eval("parent.postMessage({type: 'frontline-model-loaded'}, location.origin)")
+		field_manual.demo_finished.connect(func() -> void: JavaScriptBridge.eval("parent.postMessage({type: 'frontline-demo-ended'}, location.origin)"))
+	else:
+		field_manual.open("entry", String(args["web-manual"]))
+	set_process(false)
+
+
+## --managed-server: this copy is a battle's simulation for the menu's copy.
+func _run_managed_server() -> void:
+	Net.game_start.connect(_on_game_start)
+	LocalServer.ahead_wanted.connect(_lay_out_ahead)
+	LocalServer.recycled.connect(_stand_by_again)
+	if args.has("standby"):
+		LocalServer.wait_child(String(args["managed-server"]))
+	else:
+		LocalServer.start_child(String(args["managed-server"]))
+
+
+## --offscreen: renders for tooling never appear over the desktop.
+func _move_window_off_screen() -> void:
+	# renders for tooling (model sheets): the window starts minimized (the
+	# render copy's override.cfg) and is moved far off-screen before it's
+	# restored, so it never appears over the desktop or takes the focus
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+	DisplayServer.window_set_position(Vector2i(-12000, -12000))
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_position(Vector2i(-12000, -12000))
+
+
+## A run that makes something and quits, or shows one thing: true if this is one.
+func _run_tool() -> bool:
 	if args.has("sound-dump"):
 		Sfx.dump(String(args["sound-dump"]))
 		await Music.dump(String(args["sound-dump"]))
 		TestRun.quit(get_tree())
-		return
+		return true
 	if args.has("insignia-dump") or args.has("insignia-sheet"):
 		if args.has("insignia-dump"):
 			Insignia.dump(String(args["insignia-dump"]))
@@ -163,14 +221,14 @@ func _ready() -> void:
 			var only := PackedStringArray() if not args.has("only") else String(args.only).split(",")
 			Insignia.sheet(String(args["insignia-sheet"]), int(args.get("px", 96)), 16, only)
 		TestRun.quit(get_tree())
-		return
+		return true
 	if args.has("platform-test"):
 		# installing an update and reading links, as each system does it (offline, no game)
 		var pt := _test_script("res://scripts/test/platform_test.gd")
 		if pt:
 			pt.run()
 		TestRun.quit(get_tree())
-		return
+		return true
 	if args.has("ui-gallery"):
 		# every interface component in each of its states, saved as an image (docs/UI.md)
 		var gl := CanvasLayer.new()
@@ -178,18 +236,23 @@ func _ready() -> void:
 		var gal: Control = preload("res://scripts/test/ui_gallery.gd").new()
 		gal.set("args", args)
 		gl.add_child(gal)
-		return
+		return true
 	if args.has("soldier-sheet"):
 		# a lineup of every kind of soldier, saved as an image (no menu, no game)
 		var ss := _test_script("res://scripts/ui/soldier_sheet.gd")
 		if ss == null:
 			TestRun.quit(get_tree())
-			return
+			return true
 		var sheet: Node3D = ss.new()
 		sheet.set("args", args)
 		add_child(sheet)
-		return
-	# every frame measured, for the performance overlay (F3) and the console (`)
+		return true
+	return false
+
+
+## Every frame measured, kept and shown: the probe, the run record, the
+## graphics tuner, the overlay (F3) and the console (`).
+func _add_perf_tools() -> void:
 	probe = PerfProbe.new()
 	probe.name = "PerfProbe"
 	probe.main = self
@@ -219,6 +282,11 @@ func _ready() -> void:
 	console.main = self
 	console.probe = probe
 	add_child(console)
+
+
+## The menu (not for a test driving the game through its port), and how
+## its map is held for screenshots.
+func _add_menu() -> void:
 	# a test driving the game through its port never sees the menu, so it
 	# isn't built: the menu and the screens it opens are a second or more of
 	# compiling and building at every start, and a test run starts many games
@@ -245,14 +313,10 @@ func _ready() -> void:
 	# --menu-clock=SECONDS: start the map that far into its drift and its colours
 	if args.has("menu-clock"):
 		TopoBackdrop.start_at(float(args["menu-clock"]))
-	_curtains = args.is_empty() or args.has("curtain")
-	_curtain_layer = CanvasLayer.new()
-	_curtain_layer.layer = 120
-	add_child(_curtain_layer)
-	if _curtains:
-		_intro()
-	Net.game_start.connect(_on_game_start)
-	Net.net_error.connect(_on_net_error)
+
+
+## The switches that set settings and the run's clock.
+func _apply_setting_args() -> void:
 	if args.has("name"):
 		Net.my_name = args.name
 	if args.has("mood"):
@@ -288,9 +352,11 @@ func _ready() -> void:
 		_quit_at = float(args["quit-after"])
 	if args.has("stats"):
 		_stats_every = float(args.stats)
-	var port := int(args.get("port", Net.DEFAULT_PORT))
-	if args.has("login"):
-		await _test_login()
+
+
+## What drives a test run: its port, the bot API, a battle's orders played
+## again. False if the test port was asked for but isn't in this build.
+func _add_test_drivers() -> bool:
 	# --test-port=N: a test drives the game over a local socket (0: any free port)
 	if args.has("test-port"):
 		# (exported builds leave it out: export_presets.cfg)
@@ -299,7 +365,7 @@ func _ready() -> void:
 			print("TESTPORT isn't in this build: run the game from source")
 			TestRun.fail()
 			TestRun.quit(get_tree())
-			return
+			return false
 		var tp: Node = tps.new()
 		tp.set("main", self)
 		add_child(tp)
@@ -313,15 +379,12 @@ func _ready() -> void:
 	# --play-orders=FILE: a benchmark battle played again from its settings and orders (OrderFeed)
 	if args.has("play-orders"):
 		_add_order_feed()
-	if OS.has_feature("web"):
-		var replay_url: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('replay') || ''")
-		if replay_url is String and not replay_url.is_empty():
-			args["replay"] = replay_url
-	if args.has("orders-test"):
-		# (a test: plays a single-player battle as a person would, for its orders to be replayed)
-		var orders_test: Node = GameScripts.load_script("res://scripts/test/orders_test.gd").new()
-		orders_test.set("main", self)
-		add_child(orders_test)
+	return true
+
+
+## What the command line starts: a replay, a battle on its own, a hosted
+## one or a joined one (none of them: the menu).
+func _start_from_args(port: int) -> void:
 	if args.has("replay-test"):
 		var replay_test: Node = GameScripts.load_script("res://scripts/test/replay_test.gd").new()
 		replay_test.main = self
@@ -336,85 +399,11 @@ func _ready() -> void:
 		if not why.is_empty():
 			push_error(why)
 	elif args.has("local-server"):
-		var options := {"ai_fill": not args.has("scenario"), "fixed_seed": int(args.get("seed", 3)), "stress_units": int(args.get("units", 500)), "stress_mode": String(args.get("stress-mode", "combat")), "stress_scenery": int(args.get("scenery", 200))}
-		options["map_size"] = int(args.get("map-size", 1024))
-		options["benchmark_output"] = String(args.get("perf-json", ""))
-		options["stress_generated"] = args.has("stress-generated")
-		options["stress_vehicles"] = int(args.get("vehicles", 0))
-		if args.has("record-replay"):
-			options["record_replay"] = ProjectSettings.globalize_path(String(args["record-replay"]))
-		if args.has("stress-commanders"):
-			options["ai_fill"] = true
-		if args.has("perf-at"):
-			options["perf_at"] = float(args["perf-at"])
-			options["perf_details"] = args.has("perf-details")
-			options["perf_duration"] = float(args.get("perf-duration", 10))
-		if args.has("scenario"):
-			options["scenario"] = String(args.scenario)
-			options["scenario_player"] = args.has("play")
-		if args.has("mission"):
-			options["mission"] = String(args.mission)
-			options["mission_autoplay"] = args.has("autoplay") or not args.has("play")
-			options.merge(_holdout_args(args), true)
-		if args.has("prewarm"):
-			# --prewarm=S: the battle started S seconds after the menu, as a
-			# player would, its simulation started in the meantime (and, as
-			# the menu has it, its battlefield laid out)
-			# (--prewarm=ready: as soon as that's laid out, however long this
-			# computer takes, or after two minutes)
-			LocalServer.hint(options)
-			LocalServer.want_standby()
-			if String(args.prewarm) == "ready":
-				var until := Time.get_ticks_msec() + 120000
-				while not LocalServer.standby_laid_out() and Time.get_ticks_msec() < until:
-					await get_tree().create_timer(0.2).timeout
-			else:
-				await get_tree().create_timer(float(args.prewarm)).timeout
-		if args.has("rematch"):
-			# --rematch=S: S seconds into the battle the player leaves it and
-			# starts the same one again, as from the menu (its simulation is
-			# the first battle's, kept: LocalServer.release)
-			_rematch = options
-			LocalServer.want_standby()
-		if args.has("deploy-test"):
-			add_child(GameScripts.load_script("res://scripts/test/deploy_test.gd").new())
-		var err := LocalServer.launch(options, int(args.get("team", -1)))
-		if err != OK:
-			push_error("Local server launch failed: %d" % err)
-			get_tree().quit(1)
+		await _launch_local_server()
 	elif args.has("scenario") or args.has("aivai") or (args.has("mission") and not args.has("host")):
 		start_local(args)
 	elif args.has("host"):
-		if args.has("list") or args.has("relay"):
-			# (--relay: the battle's simulation in a process of its own, as
-			# the menu hosts it)
-			await Online.host(port, int(args.get("team", 0)), false, Callable(), args.has("relay"))
-		else:
-			Net.host_game(port, int(args.get("team", 0)))
-		var cfg := {"ai_allies": args.has("ai-allies"), "verbose": args.has("verbose"), "debug_trucks": args.has("debug-trucks"),
-			"drop_in": not args.has("no-drop-in"), "bot_sides": bot_sides(args)}
-		if args.has("mission"):
-			cfg["mission"] = String(args.mission)
-			cfg["mission_autoplay"] = args.has("autoplay")
-		if args.has("battle-name"):
-			cfg["name"] = String(args["battle-name"])
-		if args.has("coop"):
-			cfg["mode"] = "coop"
-			cfg["coop_side"] = maxi(0, int(args.get("team", 0)))
-		if args.has("max-players"):
-			cfg["max_players"] = int(args["max-players"])
-		if args.has("password"):
-			Net.set_password(String(args.password))
-			cfg["locked"] = true
-		cfg["map_size"] = int(args.get("map-size", 1024))
-		Net.configure(cfg)
-		if args.has("list"):
-			Online.list_game()
-		if not args.has("players"):
-			Net.start_game()
-		else:
-			menu._show_lobby()
-			Net.lobby_updated.connect(_maybe_autostart)
+		await _host_from_args(port)
 	elif args.has("rejoin"):
 		menu._rejoin()
 	elif args.has("join") or args.has("find-match"):
@@ -426,6 +415,90 @@ func _ready() -> void:
 			menu._find_match()
 		if args.has("ready") or args.has("say"):
 			Net.lobby_updated.connect(_lobby_test_actions)
+
+
+## --local-server: a battle simulated in a process of its own, as the menu plays one.
+func _launch_local_server() -> void:
+	var options := {"ai_fill": not args.has("scenario"), "fixed_seed": int(args.get("seed", 3)), "stress_units": int(args.get("units", 500)), "stress_mode": String(args.get("stress-mode", "combat")), "stress_scenery": int(args.get("scenery", 200))}
+	options["map_size"] = int(args.get("map-size", 1024))
+	options["benchmark_output"] = String(args.get("perf-json", ""))
+	options["stress_generated"] = args.has("stress-generated")
+	options["stress_vehicles"] = int(args.get("vehicles", 0))
+	if args.has("record-replay"):
+		options["record_replay"] = ProjectSettings.globalize_path(String(args["record-replay"]))
+	if args.has("stress-commanders"):
+		options["ai_fill"] = true
+	if args.has("perf-at"):
+		options["perf_at"] = float(args["perf-at"])
+		options["perf_details"] = args.has("perf-details")
+		options["perf_duration"] = float(args.get("perf-duration", 10))
+	if args.has("scenario"):
+		options["scenario"] = String(args.scenario)
+		options["scenario_player"] = args.has("play")
+	if args.has("mission"):
+		options["mission"] = String(args.mission)
+		options["mission_autoplay"] = args.has("autoplay") or not args.has("play")
+		options.merge(_holdout_args(args), true)
+	if args.has("prewarm"):
+		# --prewarm=S: the battle started S seconds after the menu, as a
+		# player would, its simulation started in the meantime (and, as
+		# the menu has it, its battlefield laid out)
+		# (--prewarm=ready: as soon as that's laid out, however long this
+		# computer takes, or after two minutes)
+		LocalServer.hint(options)
+		LocalServer.want_standby()
+		if String(args.prewarm) == "ready":
+			var until := Time.get_ticks_msec() + 120000
+			while not LocalServer.standby_laid_out() and Time.get_ticks_msec() < until:
+				await get_tree().create_timer(0.2).timeout
+		else:
+			await get_tree().create_timer(float(args.prewarm)).timeout
+	if args.has("rematch"):
+		# --rematch=S: S seconds into the battle the player leaves it and
+		# starts the same one again, as from the menu (its simulation is
+		# the first battle's, kept: LocalServer.release)
+		_rematch = options
+		LocalServer.want_standby()
+	if args.has("deploy-test"):
+		add_child(GameScripts.load_script("res://scripts/test/deploy_test.gd").new())
+	var err := LocalServer.launch(options, int(args.get("team", -1)))
+	if err != OK:
+		push_error("Local server launch failed: %d" % err)
+		get_tree().quit(1)
+
+
+## --host: a battle hosted on this machine, listed or not.
+func _host_from_args(port: int) -> void:
+	if args.has("list") or args.has("relay"):
+		# (--relay: the battle's simulation in a process of its own, as
+		# the menu hosts it)
+		await Online.host(port, int(args.get("team", 0)), false, Callable(), args.has("relay"))
+	else:
+		Net.host_game(port, int(args.get("team", 0)))
+	var cfg := {"ai_allies": args.has("ai-allies"), "verbose": args.has("verbose"), "debug_trucks": args.has("debug-trucks"),
+		"drop_in": not args.has("no-drop-in"), "bot_sides": bot_sides(args)}
+	if args.has("mission"):
+		cfg["mission"] = String(args.mission)
+		cfg["mission_autoplay"] = args.has("autoplay")
+	if args.has("battle-name"):
+		cfg["name"] = String(args["battle-name"])
+	if args.has("coop"):
+		cfg["mode"] = "coop"
+		cfg["coop_side"] = maxi(0, int(args.get("team", 0)))
+	if args.has("max-players"):
+		cfg["max_players"] = int(args["max-players"])
+	if args.has("password"):
+		Net.set_password(String(args.password))
+		cfg["locked"] = true
+	cfg["map_size"] = int(args.get("map-size", 1024))
+	Net.configure(cfg)
+	if args.has("list"):
+		Online.list_game()
+	if not args.has("players"):
+		Net.start_game()
+	else:
+		menu._show_lobby()
+		Net.lobby_updated.connect(_maybe_autostart)
 
 
 ## Scenarios that show something only one time of day shows (unless --mood says otherwise).
@@ -631,34 +704,85 @@ func _cancel_deploy(cur: Curtain) -> void:
 func _on_game_start(s: Dictionary) -> void:
 	var cur: Curtain = null
 	if _curtains:
-		cur = _curtain("loading")
-		if LocalServer.pid > 0:
-			cur.allow_cancel(_cancel_deploy.bind(cur))
-		var mt := _mission_text(s)
-		cur.brief(int(s.get("seed", 1)), String(mt[0]), mt[1], String(mt[2]) if mt.size() > 2 else "", String(mt[3]) if mt.size() > 3 else "")
-		cur.set_stage("Loading battle scripts", 0.02)
-		await get_tree().process_frame
-		await get_tree().process_frame
-		# Starting immediately after launch must not block the curtain on script compilation.
-		while ResourceLoader.load_threaded_get_status(GameScripts.WORLD) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			if not is_instance_valid(cur):
-				return
-			await get_tree().process_frame
-		if not is_instance_valid(cur) or cur.is_queued_for_deletion():
+		cur = await _loading_curtain(s)
+		if cur == null:
 			return
-		# The battle's biome noise, on a worker while the loading screen draws
-		# (most of a second of the frame that sets the world up otherwise)
-		cur.set_stage("Sampling the terrain", 0.08)
-		var terrain_script := GameScripts.load_script(GameScripts.TERRAIN)
-		while terrain_script.call("biome_later", s):
-			await get_tree().process_frame
-			if not is_instance_valid(cur):
-				while terrain_script.call("biome_later", s):
-					OS.delay_msec(5)  # (nothing left running on a worker)
-				return
-		if cur.is_queued_for_deletion():
-			return
-		cur.set_stage("Preparing the view", 0.09)
+	var given := _new_world(s)
+	if cur:
+		world.build_stage.connect(func(text: String, frac: float) -> void:
+			if is_instance_valid(cur):
+				cur.set_stage(text, frac))
+	if OS.has_feature("web"):
+		world.visible = false
+	# (with a window, a frame of the loading screen between its stages: World._breathe)
+	if given:
+		world.give_battle(s)
+		if world.building:
+			await world.built
+	else:
+		await world.build()
+	if not is_instance_valid(world):
+		GameScripts.view_built()
+		return
+	_view_built_when_loaded(world)
+	if OS.has_feature("web"):
+		_reveal_next_frame(world)
+	world.game_ended.connect(_on_game_ended)
+	_print_client_reports()
+	# a battle the player fights in (not one they watch, nor a test setup, nor
+	# a test run unless it asks with --record-battles, like the service record)
+	# counts towards their rank, from when it's under way (_process)
+	_battle_pending = world.local_team >= 0 and not s.has("scenario") and Online.record_battles
+	if cur and is_instance_valid(cur):
+		_warm_up(cur)
+	_apply_camera_args()
+	# --coop-demo[=N]: N made-up co-commanders on your side, at work beside you;
+	# --bot-presence: this (test) client's presence is made up and really sent
+	if args.has("coop-demo"):
+		world.coop.start_demo(int(args["coop-demo"]))
+	if args.has("bot-presence"):
+		world.coop.start_bot()
+	_add_battle_tests()
+
+
+## (_on_game_start) The loading screen, its briefing up, once the battle's
+## scripts and its terrain's noise are ready; null if it was closed meanwhile.
+func _loading_curtain(s: Dictionary) -> Curtain:
+	var cur := _curtain("loading")
+	if LocalServer.pid > 0:
+		cur.allow_cancel(_cancel_deploy.bind(cur))
+	var mt := _mission_text(s)
+	cur.brief(int(s.get("seed", 1)), String(mt[0]), mt[1], String(mt[2]) if mt.size() > 2 else "", String(mt[3]) if mt.size() > 3 else "")
+	cur.set_stage("Loading battle scripts", 0.02)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	# Starting immediately after launch must not block the curtain on script compilation.
+	while ResourceLoader.load_threaded_get_status(GameScripts.WORLD) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if not is_instance_valid(cur):
+			return null
+		await get_tree().process_frame
+	if not is_instance_valid(cur) or cur.is_queued_for_deletion():
+		return null
+	# The battle's biome noise, on a worker while the loading screen draws
+	# (most of a second of the frame that sets the world up otherwise)
+	cur.set_stage("Sampling the terrain", 0.08)
+	var terrain_script := GameScripts.load_script(GameScripts.TERRAIN)
+	while terrain_script.call("biome_later", s):
+		await get_tree().process_frame
+		if not is_instance_valid(cur):
+			while terrain_script.call("biome_later", s):
+				OS.delay_msec(5)  # (nothing left running on a worker)
+			return null
+	if cur.is_queued_for_deletion():
+		return null
+	cur.set_stage("Preparing the view", 0.09)
+	return cur
+
+
+## (_on_game_start) The battle's world: the one a standby simulation laid
+## out ahead for this battle (true), or a new one; the menu and any last
+## battle put away.
+func _new_world(s: Dictionary) -> bool:
 	if menu:
 		menu.visible = false
 	Settings.set_ui_menu(false)
@@ -683,27 +807,11 @@ func _on_game_start(s: Dictionary) -> void:
 		world.name = "World"
 		world.settings = s
 		add_child(world)
-	if cur:
-		world.build_stage.connect(func(text: String, frac: float) -> void:
-			if is_instance_valid(cur):
-				cur.set_stage(text, frac))
-	if OS.has_feature("web"):
-		world.visible = false
-	# (with a window, a frame of the loading screen between its stages: World._breathe)
-	if given:
-		world.give_battle(s)
-		if world.building:
-			await world.built
-	else:
-		await world.build()
-	if not is_instance_valid(world):
-		GameScripts.view_built()
-		return
-	_view_built_when_loaded(world)
-	if OS.has_feature("web"):
-		_reveal_next_frame(world)
-	world.game_ended.connect(_on_game_ended)
-	# a headless client says which after-action report it was sent (multiplayer tests)
+	return given
+
+
+## A headless client says which after-action report it was sent (multiplayer tests).
+func _print_client_reports() -> void:
 	if not world.srv and DisplayServer.get_name() == "headless":
 		world.report_updated.connect(func() -> void:
 			var r: Dictionary = world.report
@@ -711,12 +819,10 @@ func _on_game_start(s: Dictionary) -> void:
 			print("CLIENT report t=%.0f full=%s commanders=%d units=%d samples=%d enemy_known=%s" % [float(r.get("t", 0.0)), str(r.get("full", false)),
 				(r.get("players", []) as Array).size(), (r.get("units", []) as Array).size(), (r.get("tl", []) as Array).size(),
 				str(not (sd[1 - maxi(0, world.local_team)] as Dictionary).is_empty())]))
-	# a battle the player fights in (not one they watch, nor a test setup, nor
-	# a test run unless it asks with --record-battles, like the service record)
-	# counts towards their rank, from when it's under way (_process)
-	_battle_pending = world.local_team >= 0 and not s.has("scenario") and Online.record_battles
-	if cur and is_instance_valid(cur):
-		_warm_up(cur)
+
+
+## --focus, --pitch, --cam-yaw, --zoom: where the battle's camera starts (screenshots).
+func _apply_camera_args() -> void:
 	if args.has("focus") and world.cam:
 		var f := String(args.focus).split(",")
 		world.cam.focus(Vector3(float(f[0]), 0, float(f[1])))
@@ -736,12 +842,10 @@ func _on_game_start(s: Dictionary) -> void:
 		world.focused = true
 		if world.director:
 			world.director.active = false
-	# --coop-demo[=N]: N made-up co-commanders on your side, at work beside you;
-	# --bot-presence: this (test) client's presence is made up and really sent
-	if args.has("coop-demo"):
-		world.coop.start_demo(int(args["coop-demo"]))
-	if args.has("bot-presence"):
-		world.coop.start_bot()
+
+
+## --keys-test and --cam-test: the controls' own tests, run in the battle.
+func _add_battle_tests() -> void:
 	# --keys-test: the key bindings end to end (matching, rebinding, the Controls page)
 	if args.has("keys-test") and world.cam:
 		var kts := _test_script("res://scripts/test/keys_test.gd")

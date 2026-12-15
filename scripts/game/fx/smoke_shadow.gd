@@ -252,14 +252,34 @@ func puff(c: Vector3, sa: float, sb: float, sc: float, theta: float, tau: float,
 ## Everything smoking or dusty near enough to matter, as blobs.
 func _gather() -> void:
 	var w3 := Vector3(_wind.x, 0.0, _wind.y)
-	# smoke screens: the roll laid downwind of the canister (the shape
-	# smoke_screen.gdshader traces through its box, Vfx.set_smoke_screen),
-	# as two blobs fitted to that shader's density: its depth straight down
-	# integrated over the box and averaged over the rolls and the noise, then
-	# matched blob by blob (the upwind and downwind halves) in total, centre and
-	# spread. All of it scales with the screen's size r: a full screen
-	# (r 6.5) is about 0.9 deep straight down through its thick end, so
-	# overhead it lets through about two fifths of the sun there.
+	_screens(w3)
+	# (untyped, as world and air are: naming the effects' classes here changes
+	# the order the shader strings' statics are built in)
+	var vfx: Variant = world.fx.vfx if world.fx else null
+	if vfx:
+		if vfx.blasts:
+			_blast_clouds(vfx.blasts)
+		_fire_columns(vfx, w3)
+		_strike_pillars(vfx, w3)
+	# the pall left hanging (volumetric fog's plumes) and dust down the roads
+	if air.plumes and air.plumes.visible:
+		air.plumes.shadow_casters(self)
+	if air.trails and air.trails.visible:
+		air.trails.shadow_casters(self)
+	# (not the weather grid's coarse smoke: close up it's the same smoke as
+	# the screens and plumes above, counted again, and spread over its 32 m
+	# cells it only greyed the whole view a little)
+
+
+## Smoke screens: the roll laid downwind of the canister (the shape
+## smoke_screen.gdshader traces through its box, ProjectileFx.set_smoke_screen),
+## as two blobs fitted to that shader's density: its depth straight down
+## integrated over the box and averaged over the rolls and the noise, then
+## matched blob by blob (the upwind and downwind halves) in total, centre and
+## spread. All of it scales with the screen's size r: a full screen (r 6.5)
+## is about 0.9 deep straight down through its thick end, so overhead it lets
+## through about two fifths of the sun there.
+func _screens(w3: Vector3) -> void:
 	for p: Variant in world.smoke_projectiles:
 		if not is_instance_valid(p) or p.smoke_r <= 0.3:
 			continue
@@ -269,45 +289,43 @@ func _gather() -> void:
 		var low := Vector3.UP * (-0.17 * r)
 		puff(base + low - w3 * (0.02 * r), 0.31 * r, 0.3 * r, 0.2 * r, _wind_theta, 0.144 * r, seed_v)
 		puff(base + low + w3 * (0.78 * r), 0.21 * r, 0.43 * r, 0.2 * r, _wind_theta, 0.098 * r, seed_v + 3.1)
-	var vfx: Variant = world.fx.vfx if world.fx else null
-	if vfx:
-		# a shell's cloud: thrown up at once, hanging a few seconds as it settles
-		if vfx.blasts:
-			for b: Variant in vfx.blasts.clouds():
-				var age: float = b[2]
-				var life: float = b[3]
-				var sk: float = b[1]
-				var env := smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(life * 0.35, life, age))
-				var fuel: bool = b[5]
-				var span := (21.0 if fuel else 18.0) * sk
-				var hh := (7.0 if fuel else 2.7) * sk
-				var grow := 0.6 + 0.4 * smoothstep(0.0, life * 0.5, age)
-				puff(b[0] + Vector3.UP * hh * grow, span * 0.17 * grow, span * 0.17 * grow, hh * 0.55, 0.0, (1.6 if fuel else 1.1) * float(b[4]) * env, float(b[6]))
-		# what's burning: the column of smoke rising off it, leaning downwind
-		for f: Variant in vfx.fire_sources():
-			var at: Vector3 = f[0]
-			var heat: float = f[1]
-			var big: float = minf(float(f[2]), 2.6)
-			# (a car's black column throws far more shade than a grass fire's thin haze)
-			var look: Dictionary = Vfx.SMOKE_LOOKS[int(f[3])]
-			var tall := (4.0 + 3.0 * big) * float(look.plume[3])
-			puff(at + Vector3.UP * tall + w3 * tall * 0.7, 1.5 + 1.3 * big, 1.2 + 0.9 * big, 1.5 + 1.0 * big, _wind_theta, (0.35 + 0.5 * heat) * float(look.shade), at.x * 0.13 + at.z * 0.07)
-		# a strike's pillar of black smoke
-		for c: Variant in vfx.strike_plumes.columns():
-			var at: Vector3 = c[0]
-			var t: float = c[1]
-			var amount: float = c[2]
-			var big: float = c[3]
-			var tall := minf(4.0 + t * 1.6, 22.0) * big
-			puff(at + Vector3.UP * tall * 0.6 + w3 * tall * 0.4, (2.5 + t * 0.2) * big, (2.0 + t * 0.12) * big, tall * 0.3, _wind_theta, 0.9 * amount, at.x * 0.11 + at.z * 0.05)
-	# the pall left hanging (volumetric fog's plumes) and dust down the roads
-	if air.plumes and air.plumes.visible:
-		air.plumes.shadow_casters(self)
-	if air.trails and air.trails.visible:
-		air.trails.shadow_casters(self)
-	# (not the weather grid's coarse smoke: close up it's the same smoke as
-	# the screens and plumes above, counted again, and spread over its 32 m
-	# cells it only greyed the whole view a little)
+
+
+## A shell's cloud: thrown up at once, hanging a few seconds as it settles.
+func _blast_clouds(blasts: Variant) -> void:
+	for b: Variant in blasts.clouds():
+		var age: float = b[2]
+		var life: float = b[3]
+		var sk: float = b[1]
+		var env := smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(life * 0.35, life, age))
+		var fuel: bool = b[5]
+		var span := (21.0 if fuel else 18.0) * sk
+		var hh := (7.0 if fuel else 2.7) * sk
+		var grow := 0.6 + 0.4 * smoothstep(0.0, life * 0.5, age)
+		puff(b[0] + Vector3.UP * hh * grow, span * 0.17 * grow, span * 0.17 * grow, hh * 0.55, 0.0, (1.6 if fuel else 1.1) * float(b[4]) * env, float(b[6]))
+
+
+## What's burning: the column of smoke rising off it, leaning downwind.
+func _fire_columns(vfx: Variant, w3: Vector3) -> void:
+	for f: Variant in vfx.fire_sources():
+		var at: Vector3 = f[0]
+		var heat: float = f[1]
+		var big: float = minf(float(f[2]), 2.6)
+		# (a car's black column throws far more shade than a grass fire's thin haze)
+		var look: Dictionary = Vfx.SMOKE_LOOKS[int(f[3])]
+		var tall := (4.0 + 3.0 * big) * float(look.plume[3])
+		puff(at + Vector3.UP * tall + w3 * tall * 0.7, 1.5 + 1.3 * big, 1.2 + 0.9 * big, 1.5 + 1.0 * big, _wind_theta, (0.35 + 0.5 * heat) * float(look.shade), at.x * 0.13 + at.z * 0.07)
+
+
+## A strike's pillar of black smoke.
+func _strike_pillars(vfx: Variant, w3: Vector3) -> void:
+	for c: Variant in vfx.strike_plumes.columns():
+		var at: Vector3 = c[0]
+		var t: float = c[1]
+		var amount: float = c[2]
+		var big: float = c[3]
+		var tall := minf(4.0 + t * 1.6, 22.0) * big
+		puff(at + Vector3.UP * tall * 0.6 + w3 * tall * 0.4, (2.5 + t * 0.2) * big, (2.0 + t * 0.12) * big, tall * 0.3, _wind_theta, 0.9 * amount, at.x * 0.11 + at.z * 0.05)
 
 
 ## The splat: a blob's optical depth, its height and its spread, added up.

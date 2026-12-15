@@ -286,3 +286,63 @@ func test_native_step_check_agrees_with_the_sweep() -> void:
 		clear += int(plain == 1)
 		assert((plain == 1) == w.nav._sweep(a, b, vehicle, tracks), "The native step check must agree with the sweep: %s -> %s (vehicle %s, tracks %s)" % [a, b, vehicle, tracks])
 	assert(decided > 10000 and clear > 8000, "Most plain steps are answered natively (%d of 20000, %d clear)" % [decided, clear])
+
+
+## Nav._line_free walks a route's smoothing lines natively (NavCells.line)
+## unless they meet water: wherever the native walk answers, the script's
+## walk agrees, over men, wheels and tracks, every kind of cell that isn't
+## free, fires, corners and lines up to twenty metres.
+func test_native_line_check_agrees_with_the_walk() -> void:
+	MapDims.N = 64
+	MapDims.HALF = 32.0
+	MapDims.SIZE = 64.0
+	TerrainMap.N = 64
+	TerrainMap.H = 32.0
+	TerrainMap.DN = 128
+	Nav.N = 64
+	Nav.H = 32.0
+	HNav.C = 16
+	HNav.NC = 4
+	var w := World.new()
+	w.srv = true
+	w.settings = {"seed": 7}
+	w.terrain = TerrainMap.new(w)
+	w.water = WaterMap.new(w)
+	w.nav = Nav.new()
+	w.nav.terrain = w.terrain
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 13
+	for k in 40:
+		var i := rng.randi_range(0, 64 * 64 - 1)
+		w.terrain.base[i] = TerrainMap.WATER if rng.randf() < 0.5 else TerrainMap.SHALLOW
+		w.nav.terrain_changed(i)
+	for k in 90:  # low, slow and blocked, for some movers and not others
+		var i := rng.randi_range(0, 64 * 64 - 1)
+		w.nav.ikind[i] = rng.randi_range(0, 3)
+		w.nav.vkind[i] = rng.randi_range(0, 3)
+		w.nav.tkind[i] = rng.randi_range(0, 3)
+		w.nav.sync_cell(i)
+	for k in 30:  # fires
+		var i := rng.randi_range(0, 64 * 64 - 1)
+		w.nav.heat[i] = 1
+		w.nav.sync_cell(i)
+	var decided := 0
+	var clear := 0
+	for k in 20000:
+		var a := Vector3(rng.randf_range(-31.0, 31.0), 0, rng.randf_range(-31.0, 31.0))
+		var turn := rng.randf_range(0.0, TAU)
+		var b := a + Vector3(cos(turn), 0, sin(turn)) * rng.randf_range(0.0, 20.0)
+		if k % 50 == 0:
+			b = Vector3(floorf(a.x) + 3.0, 0, floorf(a.z) + 3.0)  # (exactly through corners)
+		var vehicle := k % 3 != 0
+		var tracks := vehicle and k % 2 == 0
+		var ca := w.nav.cell_of(a)
+		var mind_fire := not vehicle and w.nav.heat[ca.y * Nav.N + ca.x] == 0
+		var plain: int = w.nav.step_cells.line(a, b, vehicle, tracks, mind_fire)
+		if plain == 2:
+			continue
+		decided += 1
+		clear += int(plain == 1)
+		assert((plain == 1) == w.nav._line_walk(a, b, vehicle, tracks, mind_fire, false), "The native line check must agree with the walk: %s -> %s (vehicle %s, tracks %s)" % [a, b, vehicle, tracks])
+	assert(decided > 8000 and clear > 2000, "Most lines are answered natively (%d of 20000, %d clear)" % [decided, clear])
+	w.free()

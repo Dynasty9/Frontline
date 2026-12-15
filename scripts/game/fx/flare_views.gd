@@ -143,7 +143,7 @@ func _make_flare() -> Array:
 	var pivot: Node3D = null
 	var smoke: GeometryInstance3D = null
 	if world.fx and world.fx.vfx:
-		pivot = world.fx.vfx.make_flare_trail()
+		pivot = world.fx.vfx.projectiles.make_flare_trail()
 		pivot.position = end
 		hang.add_child(pivot)
 		smoke = pivot.get_child(0) as GeometryInstance3D

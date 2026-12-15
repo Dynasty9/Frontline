@@ -2,7 +2,7 @@
 // ship off the coast, two Rebel boats down it and a fighter cell dug in
 // behind their beach. Both Coalition boats start lying on a boat cell (as a
 // boat built at a dock does), bows pointing up the coast. A boat handles like
-// one, not like a car (Vehicle._hull_tick): no brakes, and a skid in a turn.
+// one, not like a car (BoatHull.tick): no brakes, and a skid in a turn.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
