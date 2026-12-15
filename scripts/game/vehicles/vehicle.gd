@@ -179,8 +179,8 @@ var engine_exhaust: GeometryInstance3D
 var _rotor_snd: AudioStreamPlayer3D
 var _rotor_vol := 0.0
 var _wash: Node3D  # (view) dust or spray thrown out from under a low helicopter
-var _sway_t := 0.0  # (view) a hovering helicopter's gentle wander
-var _model_rest := Vector3.INF
+var flight_view := FlightView.new(self)  # (view) a helicopter's attitude, hover and downwash
+var boat_view := BoatView.new(self)  # (view) a boat riding the swell, her wake and spray
 var burner: Node3D
 var dust: GeometryInstance3D  # (GPU or CPU particles: see Vfx.part)
 var bent_skirts := 0
@@ -1704,7 +1704,7 @@ func _view_process(dt: float) -> void:
 		for i in _vm.rotors.size():
 			(_vm.rotors[i] as Node3D).rotation.y += dt * 30.0 * (-1.0 if i % 2 == 0 else 1.0)
 	if flight and model and dt > 0.0:
-		_flight_view(dt)
+		flight_view.tick(dt)
 	elif rotor and model and dt > 0.0:
 		# Rotary drones keep their own orbit guidance and view treatment.
 		var mv2 := position - _last_pos
@@ -1724,7 +1724,7 @@ func _view_process(dt: float) -> void:
 		if want_dust != Vfx.is_emitting(dust):
 			Vfx.set_dust(dust, want_dust)
 	if is_boat() and model:
-		_boat_view(dt)
+		boat_view.tick(dt)
 	elif not rotor and not flight and model and shown:
 		_suspension(dt, on_ground)
 	if _vm and not _vm.belts.is_empty():
@@ -1831,40 +1831,6 @@ func _on_screen() -> bool:
 	return true
 
 
-## (view) A helicopter's attitude, as the host flies it, and what a pilot
-## holding a hover looks like from outside: a slight nose-up hang and one side
-## low against the tail rotor's push, never quite still. Low over the ground
-## the downwash throws dust (or spray) out in a ring.
-func _flight_view(dt: float) -> void:
-	var bed := world.ground_y(position)
-	var ground := maxf(0.0, bed)  # (the sea's surface over deep water)
-	var agl := position.y - ground
-	var air := clampf((agl - 0.3) / 1.5, 0.0, 1.0)
-	var spd := Defs.flat(position - _last_pos).length() / dt
-	var hover := air * (1.0 - clampf(spd / 8.0, 0.0, 1.0))
-	_sway_t += dt
-	var ph := float(eid % 97) * 0.731
-	var t := _sway_t
-	if _model_rest == Vector3.INF:
-		_model_rest = model.position
-	model.position = _model_rest + Vector3(sin(t * 0.71 + ph) * 0.06, sin(t * 1.13 + ph * 1.7) * 0.05 + sin(t * 0.37 + ph) * 0.05, sin(t * 0.53 + ph * 2.3) * 0.06) * hover
-	var wobble := air * (0.4 + 0.6 * hover)
-	var pitch := flight_pitch + hover * 0.03 + sin(t * 0.9 + ph * 1.3) * 0.006 * wobble
-	var roll := flight_roll + hover * 0.025 + sin(t * 1.27 + ph * 0.6) * 0.008 * wobble
-	model.rotation.x = lerp_angle(model.rotation.x, pitch, 1.0 - exp(-dt * 10.0))
-	model.rotation.z = lerp_angle(model.rotation.z, roll, 1.0 - exp(-dt * 10.0))
-	if _wash:
-		var reach := _hull_size().z * 0.5 * 2.2
-		var rpm := clampf((_rotor_spd - 9.0) / 21.0, 0.0, 1.0)
-		var vmax := maxf(1.0, float(vdef.speed))
-		var strength := clampf(1.15 - agl / reach, 0.0, 1.0) * rpm * (1.0 - 0.6 * clampf(spd / vmax, 0.0, 1.0))
-		if not visible:
-			strength = 0.0
-		var wet := bed < -0.1 or (world.water != null and world.terrain != null and world.water.wet_at(position) and not world.water.on_deck(position))
-		_wash.global_position = Vector3(position.x, ground + 0.1, position.z)
-		Vfx.set_rotor_wash(_wash, strength, wet)
-
-
 ## (view) The heat its engines put into the air, for the heat haze (HeatHaze):
 ## over the engine deck at the back, where a tank's or a truck's radiators and
 ## grilles let it out, and out of every exhaust pipe the model has, harder
@@ -1907,85 +1873,6 @@ func heat_sources(hh: HeatHaze) -> void:
 		hh.add(ex.origin + ax * (w * 1.9), w, ax, 2.6, hot * (1.0 if rotor else 0.75), 3.0, 0.22, 1.6)
 
 
-
-
-var spray: GeometryInstance3D
-var _sheets: Array = []  # (view) the spray her bow throws out as it drives into a wave, port and starboard
-var _slam_wait := 0.0
-var _ride := Vector3.ZERO  # (view) how the swell has her: heave, pitch, roll
-
-
-## (view) Afloat: sitting at her draft and riding the swell the player sees
-## (see WaterView.height_at) - the bow lifting to each wave, rolling as it
-## passes under - the bow coming up as she gets on the plane, heeling into her
-## turns; a wake astern, spray off the bow when she's going hard.
-func _boat_view(dt: float) -> void:
-	var t := world.time + float(eid % 23) * 0.7
-	var vmax := maxf(1.0, float(vdef.speed))
-	var sp := velocity.length() if srv else (Defs.flat(position - _last_pos).length() / maxf(dt, 0.001))
-	var k := clampf(sp / vmax, 0.0, 1.0)
-	var light := 1.0 if weight() == 0 else (0.6 if weight() == 1 else 0.25)
-	var hs := _hull_size()
-	var fwd := Defs.dir_of(rotation.y)
-	var side := fwd.cross(Vector3.UP)
-	var wv: WaterView = world.atmo.water_view if world.atmo else null
-	var ride := Vector3.ZERO
-	var dig := 0.0  # how far the sea stands above where she's holding her bow
-	if wv:
-		var hb := wv.height_at(position + fwd * hs.z * 0.4)
-		var ha := wv.height_at(position - fwd * hs.z * 0.4)
-		var h_p := wv.height_at(position - side * hs.x * 0.45)
-		var hsb := wv.height_at(position + side * hs.x * 0.45)
-		ride = Vector3((hb + ha + h_p + hsb) * 0.25, atan2(hb - ha, hs.z * 0.8), atan2(hsb - h_p, hs.x * 0.9))
-		dig = hb - (_ride.x + tan(_ride.y) * hs.z * 0.4)
-	# (a heavy hull answers the waves slowly)
-	_ride = _ride.lerp(ride, 1.0 - exp(-dt * (6.0 if weight() == 0 else (4.0 if weight() == 1 else 2.2))))
-	var bob := 0.025 * sin(t * 1.25) * (1.6 - light * 0.6)  # (still water: the odd ripple)
-	model.position.y = -float(vdef.get("draft", 0.4)) + _ride.x + bob + k * 0.12 * light
-	model.rotation.x = lerpf(model.rotation.x, _ride.y + k * 0.08 * light + 0.01 * sin(t * 0.9), 1.0 - exp(-dt * 4.0))
-	var yr := wrapf(rotation.y - _last_yaw, -PI, PI) / maxf(dt, 0.001)
-	_last_yaw = rotation.y
-	# a planing hull banks into a turn; a deep displacement hull heels out of it
-	var heel := yr * k * 0.35 * light * (-0.6 if vdef.get("displacement", false) else 1.0)
-	model.rotation.z = lerpf(model.rotation.z, _ride.z + clampf(heel, -0.25, 0.25) + 0.012 * sin(t * 0.7), 1.0 - exp(-dt * 3.0))
-	if wv:
-		var lv := Vector3(position.x, WaterMap.LEVEL, position.z)
-		wv.wake(eid, lv - fwd * hs.z * 0.46, lv + fwd * hs.z * 0.42, hs.x * 0.5, sp, k, visible)
-	# spray thrown off the bows of a light boat going hard
-	if spray == null and weight() < 2 and world.fx and world.fx.vfx:
-		spray = world.fx.vfx.make_spray(clampf(hs.x / 2.6, 0.8, 1.4))
-		spray.position = Vector3(0, -position.y + WaterMap.LEVEL + 0.15, -hs.z * 0.22)
-		add_child(spray)
-	if spray:
-		var on := k > 0.45 and visible
-		if on != Vfx.is_emitting(spray):
-			Vfx.set_emitting(spray, on)
-	# and whatever she is, a bow driven into a wave faster than she can lift to
-	# it throws a sheet of spray out either side and leaves the water white
-	_slam_wait -= dt
-	if _slam_wait <= 0.0 and visible and wv and world.fx and world.fx.vfx:
-		var hit := Vfx.bow_slam(dig, k, weight())
-		if OS.has_environment("FL_DEBUG_SLAM"):
-			hit = 1.0  # (every bow, as often as it may: to look at the sheets)
-		if hit > 0.2:
-			_slam_wait = lerpf(1.7, 0.8, hit) * (1.0 + 0.5 * weight())
-			if _sheets.is_empty():
-				_sheets = world.fx.vfx.make_bow_sheets(clampf(hs.x / 2.6, 0.8, 2.4))
-				for i in _sheets.size():
-					# (at her shoulders, where the stem's flare turns the water out)
-					var e: GeometryInstance3D = _sheets[i]
-					e.position = Vector3((i * 2 - 1) * hs.x * 0.3, -position.y + WaterMap.LEVEL + 0.1, -hs.z * 0.34)
-					add_child(e)
-			for e: GeometryInstance3D in _sheets:
-				Vfx.set_ratio(e, lerpf(0.5, 1.0, hit))
-				Vfx.restart_particles(e)
-				Vfx.set_emitting(e, true)
-			var stem := Vector3(position.x, WaterMap.LEVEL, position.z) + fwd * hs.z * 0.4
-			wv.foam(stem, hs.x * 0.5 + 0.8 * hit, 2.5 + 1.5 * hit, WaterView.BOIL)
-			if OS.has_environment("FL_DEBUG_SPRAY"):
-				print("SLAM %d t=%.2f dig=%.2f k=%.2f hit=%.2f at %s" % [eid, world.time, dig, k, hit, position])
-
-
 ## (view) The shape she shows through what hides her (UnitSilhouette): her
 ## side's, as the player sees her, while a building or the trees may come
 ## between her and the camera (looked at a couple of times a second). Not on
@@ -2024,8 +1911,7 @@ func sink_view() -> void:
 	burner = null
 	if b:
 		remove_child(b)
-	if spray:
-		Vfx.set_emitting(spray, false)
+	boat_view.sink()
 	world.fx.vfx.sinking.start(m, b, transform, _hull_size())
 
 
@@ -2166,7 +2052,7 @@ func _build_model() -> void:
 			_wash.top_level = true
 			add_child(_wash)
 	elif is_boat():
-		pass  # (a wake, not dust: see _boat_view)
+		pass  # (a wake, not dust: see BoatView)
 	elif world.fx and world.fx.vfx:
 		if k.belts.is_empty():
 			dust = world.fx.vfx.make_dust(1.3 if weight() >= 2 else 1.0)

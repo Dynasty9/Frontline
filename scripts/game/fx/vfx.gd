@@ -2097,7 +2097,7 @@ static func bow_slam(dig: float, k: float, weight: int) -> float:
 
 ## The sheets of spray a bow throws out as it drives into a wave: two
 ## emitters, port and starboard, to hang at her stem (she faces -Z) and
-## restart at each slam (see Vehicle._boat_view).
+## restart at each slam (see BoatView.tick).
 func make_bow_sheets(size: float) -> Array:
 	var out: Array = []
 	var lift := sqrt(size)
