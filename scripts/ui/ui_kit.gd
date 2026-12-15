@@ -32,8 +32,8 @@ const THEME_KEYS := ["brass", "night", "thermal", "arctic", "dusk"]
 # shows at once.
 static var ACCENT := Color(0.96, 0.79, 0.43)  # the signal: selected, active, primary, live
 static var TEXT := Color(0.93, 0.93, 0.89)  # fg: names, figures, the active item
-static var DIM := Color(0.622, 0.624, 0.597)  # fg-2: codes, values, states
-static var FAINT := Color(0.477, 0.48, 0.459)  # fg-3: labels, units, timestamps, the inactive
+static var DIM := Color(0.749, 0.75, 0.718)  # fg-2: codes, values, states
+static var FAINT := Color(0.622, 0.624, 0.597)  # fg-3: labels, units, timestamps, the inactive
 static var INK := Color(0.024, 0.03, 0.028)  # what the interface sits on
 static var PANEL := Color(0.024, 0.03, 0.028, 0.9)  # a list, a dialog or a sheet on flat ink
 static var PANEL_SOFT := Color(0.024, 0.03, 0.028, 0.62)  # a lighter ink, under the HUD's lists
@@ -75,7 +75,7 @@ static func theme_names() -> Array:
 static func tokens(th: Dictionary) -> Dictionary:
 	var txt: Color = th.text
 	var ink: Color = th.ink
-	return {"accent": th.accent, "text": txt, "dim": ink.lerp(txt, 0.66), "faint": ink.lerp(txt, 0.5), "ink": ink,
+	return {"accent": th.accent, "text": txt, "dim": ink.lerp(txt, 0.8), "faint": ink.lerp(txt, 0.66), "ink": ink,
 		"panel": Color(ink.r, ink.g, ink.b, 0.9), "soft": Color(ink.r, ink.g, ink.b, 0.62), "scrim": Color(ink.r, ink.g, ink.b, 0.82),
 		"line": Color(txt.r, txt.g, txt.b, 0.14), "rule2": Color(txt.r, txt.g, txt.b, 0.3)}
 
@@ -360,7 +360,7 @@ static func _style(t: Theme) -> void:
 		t.set_color("selection_color", cls, Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.35))
 	t.set_stylebox("panel", "TooltipPanel", frame(Color(INK.r, INK.g, INK.b, 0.97), 8.0))
 	t.set_color("font_color", "TooltipLabel", TEXT)
-	t.set_font_size("font_size", "TooltipLabel", 13)
+	t.set_font_size("font_size", "TooltipLabel", 16)
 	t.set_font("font", "TooltipLabel", font(400))
 	t.set_stylebox("panel", "PopupMenu", frame(Color(INK.r, INK.g, INK.b, 0.98), 4.0))
 	t.set_stylebox("hover", "PopupMenu", box(Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.2), 0, Color(0, 0, 0, 0), 0, 4.0))
@@ -527,10 +527,10 @@ static func spacer(h: float) -> Control:
 
 ## A header: a one-word label, an optional count in mono, and a rule running
 ## to the end of its column.
-static func header(txt: String, count := "") -> HBoxContainer:
+static func header(txt: String, count := "", fs := 11) -> HBoxContainer:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
-	var l := caps(txt, 11, DIM)
+	var l := caps(txt, fs, DIM)
 	l.name = "Text"
 	hb.add_child(l)
 	if count != "":
