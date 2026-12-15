@@ -3,8 +3,7 @@ extends RefCounted
 ## (view) The stick nests out on the country power poles (BuildingNest) and
 ## the bald eagles that keep them. Most of the time one sits on its nest, or
 ## stands on the rim of it, looking about: now and then it shifts round to
-## face the other way along the line, or rouses, half-opening its wings and
-## shaking them. It sits tight longer than a small bird would, but men
+## face the other way along the line. It sits tight longer than a small bird would, but men
 ## walking up the road, a vehicle, gunfire or a shell nearby put it up, and
 ## it goes off low over the fields beating hard and climbs away to soar
 ## (one of Wildlife's soaring birds from then on). Some while later, when
@@ -41,7 +40,8 @@ class Nest:
 	var home := false
 	var away := 0.0  # time before it may come back
 	var shift := 0.0  # time before it next shifts round
-	var rouse := 0.0  # rousing (shaking out its wings) for this much longer
+	var turn := 0.0  # how far it has come round from where it first faced (eased)
+	var turn_to := 0.0
 	var look := 0.0  # its turn off straight ahead, looking about
 	var look_to := 0.0
 	var look_t := 0.0  # until it next looks somewhere else
@@ -96,21 +96,14 @@ func tick(w: Wildlife, dt: float) -> void:
 			_put_up(w, n, w._threats[near])
 			continue
 		_idle(w, n, dt)
-		# sat up on the nest's rim, body tilted up, wings folded (or rousing:
-		# half-opened and shaken, the shader's flap and fold)
-		var face := n.at.basis.rotated(Vector3.UP, n.look)
+		# sat up on the nest's rim, body tilted up, wings folded
+		var face := n.at.basis.rotated(Vector3.UP, n.look + n.turn)
 		var bas := face * Basis(Vector3.RIGHT, 0.55)
-		var fold := 1.0
-		var flap := 0.5
-		if n.rouse > 0.0:
-			var k := sin(n.rouse / 1.4 * PI)
-			fold = 1.0 - 0.55 * k
-			flap = 0.5 + 0.18 * sin(w.t * 26.0) * k
-		b.put(p, bas, Wildlife.SOAR_SIZE[Wildlife.BALD_EAGLE], Color(flap, Wildlife.BALD_EAGLE / Wildlife.BIRD_ROWS, fold, 0.0))
+		b.put(p, bas, Wildlife.SOAR_SIZE[Wildlife.BALD_EAGLE], Color(0.5, Wildlife.BALD_EAGLE / Wildlife.BIRD_ROWS, 1.0, 0.0))
 
 
 ## Looking about: its head and body turn this way and that, now and then it
-## swings round to face the other way along the line, or rouses.
+## shuffles round where it stands to face the other way along the line.
 func _idle(w: Wildlife, n: Nest, dt: float) -> void:
 	n.look_t -= dt
 	if n.look_t <= 0.0:
@@ -120,13 +113,8 @@ func _idle(w: Wildlife, n: Nest, dt: float) -> void:
 	n.shift -= dt
 	if n.shift <= 0.0:
 		n.shift = w.rng.randf_range(40.0, 90.0)
-		if w.rng.randf() < 0.5:
-			n.side = -n.side
-			n.at = BuildingNest.perch(n.pole, n.yaw, n.side)
-			n.look = 0.0
-		else:
-			n.rouse = 1.4
-	n.rouse = maxf(0.0, n.rouse - dt)
+		n.turn_to += PI
+	n.turn = move_toward(n.turn, n.turn_to, dt * 1.6)
 
 
 ## Something came too close: off the nest, away from it, and up to soar.
