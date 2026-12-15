@@ -8,7 +8,7 @@ kind = "new"
   underneath and droppings streaked down the pole. Only on country poles well away from the town and every village,
   never two close together, and a few at most on a map.
 - **Bald eagles:** dark brown with the white head and tail, a yellow bill and a two-metre wingspan. One often sits
-  on its nest, looking about, now and then turning round or shaking out its wings. Men coming up the road, a vehicle,
+  on its nest, looking about and now and then turning round. Men coming up the road, a vehicle,
   gunfire or a shell nearby put it up: it goes off low and beating hard, climbs away and soars. Later, when nobody's
   looking, it's back.
 - Bald eagles also turn up among the soaring birds, mostly near water: over rivers, lakes, marshes and the coast.
