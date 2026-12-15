@@ -19,6 +19,7 @@ func test_squad_formations_stay_compact_and_on_the_same_side_of_walls() -> void:
 			for x in range(-20, 21):
 				var cell := w.nav.cell_of(Vector3(x, 0, 0))
 				w.nav.ikind[cell.y * Nav.N + cell.x] = Nav.LOW
+				w.nav.sync_cell(cell.y * Nav.N + cell.x)
 				w.terrain.solid[w.terrain.idx_of(Vector3(x, 0, 0))] = 1
 			var wall := Structure.new()
 			wall.skind = "low_wall"
@@ -51,6 +52,7 @@ func test_squad_formations_stay_compact_and_on_the_same_side_of_walls() -> void:
 	for z in range(1, 20):
 		var cell := w.nav.cell_of(Vector3(-1, 0, z))
 		w.nav.ikind[cell.y * Nav.N + cell.x] = Nav.SOLID
+		w.nav.sync_cell(cell.y * Nav.N + cell.x)
 		w.terrain.solid[w.terrain.idx_of(Vector3(-1, 0, z))] = 1
 	for sl: Array in w.terrain.slots(c, Vector3.FORWARD, 8, true):
 		check(sl[0].x >= 0 and sl[0].z > 0.9, "an L-shaped corner keeps the squad in the same pocket")
