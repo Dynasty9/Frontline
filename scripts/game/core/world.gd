@@ -63,6 +63,10 @@ var vantages: Array[Structure] = []  # towers a man can climb and fight from (Va
 var minimap_rev := 0
 const MINIMAP_KINDS := {"floor": true, "roof": true, "bridge": true, "tall_wall": true}
 var fob_structures: Array[Structure] = []
+## The map's bridges, field bridges and quays, in the order they came (as in
+## `structures`): the AI commanders look at them every couple of seconds,
+## and walking every tree and wall on the map to find them took ~8 ms.
+var bridge_structures: Array[Structure] = []
 var owned_structures: Array[Structure] = []
 var net_out_bps := 0.0
 var net_in_bps := 0.0
@@ -863,6 +867,8 @@ func _register(e: Entity) -> void:
 			vantages.append(e)
 		if e.skind == StructureKind.FOB:
 			fob_structures.append(e)
+		elif e.skind == StructureKind.BRIDGE:
+			bridge_structures.append(e)
 	elif e is Projectile:
 		projectiles.append(e)
 		refresh_smoke_projectile(e)
@@ -915,6 +921,7 @@ func despawn(e: Entity) -> void:
 		replication.dirty_static.erase(e.eid)
 		sim_structures.erase(e)
 		fob_structures.erase(e)
+		bridge_structures.erase(e)
 		vantages.erase(e)
 		_shash_remove(e)
 		if terrain:
@@ -1982,70 +1989,78 @@ func _rebuild_uhash() -> void:
 
 
 ## _rebuild_uhash with the native library: the grid, and the perception
-## index's contacts, in one pass over every man and vehicle.
+## index's contacts, in one pass over every man and vehicle. The men's part
+## comes from their rows in SoldierBody's table (_grid_soldier_rows, the same
+## pass in script, is what it must match).
 func _rebuild_grid() -> void:
-	var n := soldiers.size() + vehicles.size()
-	_grid_ents.resize(n)
-	_grid_xz.resize(n * 2)
-	_grid_team.resize(n)
-	_grid_soldier.resize(n)
+	if _rows.size() != soldiers.size():  # (as for upkeep: soldiers added or dropped other than by _register)
+		_rows.resize(soldiers.size())
+		for k in soldiers.size():
+			_rows[k] = soldiers[k].body.slot()
+	var men := SoldierBody.grid_rows(_rows, soldiers, time)
+	var ents: Array = men[0]
+	var xz: PackedFloat64Array = men[1]
+	var team: PackedInt32Array = men[2]
+	var soldier: PackedByteArray = men[3]
+	var contact_meta: PackedInt32Array = men[4]
+	var contact_values: PackedFloat64Array = men[5]
+	for v: Vehicle in vehicles:
+		if v.gone:
+			continue  # (the cells hold one but no lookup names it)
+		var pos := v.position
+		ents.append(v)
+		xz.append(pos.x)
+		xz.append(pos.z)
+		team.append(v.team)
+		soldier.append(0)
+		var factor := 0.5 if not v.is_air() and terrain.netted[terrain.idx_of(pos)] > 0 else 1.0
+		contact_meta.append(v.eid)
+		contact_meta.append(v.team)
+		contact_meta.append(1)
+		contact_values.append(pos.x)
+		contact_values.append(pos.z)
+		contact_values.append(factor)
+	_grid_ents.assign(ents)
+	_grid_xz = xz
+	_grid_team = team
+	_grid_soldier = soldier
+	grid.rebuild(HCELL, _grid_ents, _grid_xz, _grid_team, _grid_soldier)
+	contact_values = terrain.conceal_contacts(contact_meta, contact_values)
+	perception.rebuild(contact_meta, contact_values)
+
+
+## The men's part of _rebuild_grid as script once built it: what
+## SoldierBody.grid_rows must give back, row for row (the unit tests hold the
+## two side by side).
+func _grid_soldier_rows() -> Array:
+	var ents: Array = []
+	var xz := PackedFloat64Array()
+	var team := PackedInt32Array()
+	var soldier := PackedByteArray()
 	var contact_meta := PackedInt32Array()
 	var contact_values := PackedFloat64Array()
-	contact_meta.resize(n * 3)
-	contact_values.resize(n * 3)
-	var count := 0
-	var contact_count := 0
 	for s: Soldier in soldiers:
 		var life := s.life
 		if life == Soldier.Life.HIDDEN:
 			continue
 		var pos := s.position
-		var team := s.team
-		_grid_ents[count] = s
-		_grid_xz[count * 2] = pos.x
-		_grid_xz[count * 2 + 1] = pos.z
-		_grid_team[count] = team
-		_grid_soldier[count] = 1
-		count += 1
-		if team >= 0 and (life == Soldier.Life.ALIVE or (life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
-			# (his ground's concealment comes in after the loop, as in the cells' pass)
+		ents.append(s)
+		xz.append(pos.x)
+		xz.append(pos.z)
+		team.append(s.team)
+		soldier.append(1)
+		if s.team >= 0 and (life == Soldier.Life.ALIVE or (life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
+			# (his ground's concealment comes in after, as in the cells' pass)
 			var factor := 1.0
 			if time - s.last_shot_t > 8.0 and not (s._path_pending or s.path_i < s.path.size()) and (s.at_cover or s.posture == Soldier.Post.PRONE):
 				factor = 0.7
-			contact_meta[contact_count] = s.eid
-			contact_meta[contact_count + 1] = team
-			contact_meta[contact_count + 2] = 0
-			contact_values[contact_count] = pos.x
-			contact_values[contact_count + 1] = pos.z
-			contact_values[contact_count + 2] = factor
-			contact_count += 3
-	for v: Vehicle in vehicles:
-		if v.gone:
-			continue  # (the cells hold one but no lookup names it)
-		var pos := v.position
-		_grid_ents[count] = v
-		_grid_xz[count * 2] = pos.x
-		_grid_xz[count * 2 + 1] = pos.z
-		_grid_team[count] = v.team
-		_grid_soldier[count] = 0
-		count += 1
-		var factor := 0.5 if not v.is_air() and terrain.netted[terrain.idx_of(pos)] > 0 else 1.0
-		contact_meta[contact_count] = v.eid
-		contact_meta[contact_count + 1] = v.team
-		contact_meta[contact_count + 2] = 1
-		contact_values[contact_count] = pos.x
-		contact_values[contact_count + 1] = pos.z
-		contact_values[contact_count + 2] = factor
-		contact_count += 3
-	_grid_ents.resize(count)
-	_grid_xz.resize(count * 2)
-	_grid_team.resize(count)
-	_grid_soldier.resize(count)
-	grid.rebuild(HCELL, _grid_ents, _grid_xz, _grid_team, _grid_soldier)
-	contact_meta.resize(contact_count)
-	contact_values.resize(contact_count)
-	contact_values = terrain.conceal_contacts(contact_meta, contact_values)
-	perception.rebuild(contact_meta, contact_values)
+			contact_meta.append(s.eid)
+			contact_meta.append(s.team)
+			contact_meta.append(0)
+			contact_values.append(pos.x)
+			contact_values.append(pos.z)
+			contact_values.append(factor)
+	return [ents, xz, team, soldier, contact_meta, contact_values]
 
 
 func _hadd(e: Entity) -> void:
@@ -2109,9 +2124,7 @@ func units_near(p: Vector3, r: float, enemy_of := -1) -> Array:
 func enemy_squads_near(p: Vector3, r: float, team: int) -> Array[Squad]:
 	var out: Array[Squad] = []
 	if grid:
-		for s: Soldier in grid.enemy_soldiers(p.x, p.z, r, team):
-			if s.squad != null and s.life == Soldier.Life.ALIVE and not out.has(s.squad):
-				out.append(s.squad)
+		out.assign(grid.enemy_squads(p.x, p.z, r, team, Soldier.Life.ALIVE))
 		return out
 	var x0 := floori((p.x - r) / HCELL)
 	var x1 := floori((p.x + r) / HCELL)
@@ -2146,6 +2159,17 @@ func soldiers_near(p: Vector3, r: float) -> Array[Soldier]:
 		if e is Soldier:
 			out.append(e)
 	return out
+
+
+## Of soldiers_by_line's men, in its order, those who could be within `w` of
+## the line a-b itself (in the air, not just on the ground): the native grid
+## drops the ones it can see are farther off than that from above (a gap
+## seen from above is never longer than it is), so the caller measures only
+## the few left.
+func soldiers_near_line(a: Vector3, b: Vector3, w: float) -> Array:
+	if grid:
+		return grid.by_line_within(a.x, a.z, b.x, b.z, w, w + 0.05)
+	return soldiers_by_line(a, b, w)
 
 
 ## Soldiers (not hidden) in the cells within `w` of the line a-b on the ground:
