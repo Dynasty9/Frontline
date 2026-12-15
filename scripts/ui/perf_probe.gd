@@ -69,6 +69,7 @@ var _log_ms := 0.0
 ## script's file, else their class): a stutter that frees a thousand nodes
 ## says whose they were.
 var _added := {}
+var _added_by := {}
 var _removed := {}
 ## (--hitch-log) The whole battle's tally, written as the log's last line (its
 ## "summary") when the game closes: each view system's worst single frame and
@@ -212,7 +213,7 @@ func summary() -> Dictionary:
 func _ready() -> void:
 	process_priority = 1000
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for a in [f_ms, f_sim, f_view, f_rcpu, f_gpu]:
+	for a: Variant in [f_ms, f_sim, f_view, f_rcpu, f_gpu]:
 		a.resize(RING)
 	f_ms.fill(16.7)
 	f_ticks.resize(RING)
@@ -224,8 +225,28 @@ func _ready() -> void:
 	_compiles0 = _compiles()
 	_nodes0 = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	if log_file != null:
-		get_tree().node_added.connect(func(n: Node) -> void: _count_node(_added, n))
+		get_tree().node_added.connect(func(n: Node) -> void:
+			_count_node(_added, n)
+			_count_owner(_added_by, n))
 		get_tree().node_removed.connect(func(n: Node) -> void: _count_node(_removed, n))
+
+
+## Who added it: the nearest of its first few ancestors with a script of
+## its own (by file), else its parent's name, so a row says which system
+## put tens of instances in at once, not only what they were.
+static func _count_owner(d: Dictionary, n: Node) -> void:
+	var up := n.get_parent()
+	var owner_name := String(up.name) if up != null else "?"
+	for i in 4:
+		if up == null:
+			break
+		var sc: Script = up.get_script()
+		if sc != null and sc.resource_path != "":
+			owner_name = sc.resource_path.get_file()
+			break
+		up = up.get_parent()
+	var k := "%s in %s" % [n.get_class(), owner_name]
+	d[k] = int(d.get(k, 0)) + 1
 
 
 static func _count_node(d: Dictionary, n: Node) -> void:
@@ -329,6 +350,7 @@ func _process(_dt: float) -> void:
 	_nodes0 = nodes
 	if not _added.is_empty() or not _removed.is_empty():
 		_added.clear()
+		_added_by.clear()
 		_removed.clear()
 	_acc_ms += ms
 	_acc_sim += sim
@@ -348,7 +370,7 @@ func _process(_dt: float) -> void:
 ## window's sums, and frame by frame (`detail`) into the systems' worst frames
 ## and, for a stutter, into its record.
 func _take(w: Node3D, ticks: int, hitch: bool) -> void:
-	for k in w.vprof:
+	for k: Variant in w.vprof:
 		var us: int = w.vprof[k]
 		if us == 0:
 			continue
@@ -362,7 +384,7 @@ func _take(w: Node3D, ticks: int, hitch: bool) -> void:
 				view_peaks[k] = Vector2(us / 1000.0, _now_s)
 		if hitch:
 			_fview[k] = us
-	for k in w.prof_raw:
+	for k: Variant in w.prof_raw:
 		var pm: float = w.prof_raw[k]
 		if pm == 0.0:
 			continue
@@ -401,9 +423,9 @@ func _restart() -> void:
 static func _drop(w: Node3D) -> void:
 	w.sim_usec = 0
 	w.vp_usec = 0
-	for k in w.vprof:
+	for k: Variant in w.vprof:
 		w.vprof[k] = 0
-	for k in w.prof_raw:
+	for k: Variant in w.prof_raw:
 		w.prof_raw[k] = 0.0
 
 
@@ -419,10 +441,10 @@ func _close_window() -> void:
 	err_rate = (errs - _err_win0) / maxf(0.001, _win_t)
 	_err_win0 = errs
 	view_avg.clear()
-	for k in _acc:
+	for k: Variant in _acc:
 		view_avg[k] = _acc[k] / n / 1000.0
 	sim_avg.clear()
-	for k in _sim_acc:
+	for k: Variant in _sim_acc:
 		sim_avg[k] = float(_sim_acc[k]) / maxf(1.0, _acc_ticks)
 	_acc.clear()
 	_sim_acc.clear()
@@ -452,6 +474,7 @@ func _hitch(w: Node3D, ms: float, sim: float, view: float, rcpu: float, gpu: flo
 	h.cause = cause_of(h)
 	if log_file != null:
 		h["added"] = _top(_added, 1.0)
+		h["added_by"] = _top(_added_by, 1.0)
 		h["removed"] = _top(_removed, 1.0)
 		log_file.store_line(JSON.stringify(h))
 		log_file.flush()
@@ -472,14 +495,14 @@ func _tally_view(k: String, ms: float, t: float) -> void:
 		a[2] = int(a[2]) + 1
 
 
-## Mats.readbacks (by its file: this compiles before the game's classes do).
-static var _mats: GDScript = null
+## MeshArrays.readbacks (by its file: this compiles before the game's classes do).
+static var _mesh_arrays: GDScript = null
 
 
 static func _readbacks_now() -> int:
-	if _mats == null:
-		_mats = load("res://scripts/game/rendering/mats.gd")
-	return int(_mats.get("readbacks"))
+	if _mesh_arrays == null:
+		_mesh_arrays = load("res://scripts/game/rendering/mesh_arrays.gd")
+	return int(_mesh_arrays.get("readbacks"))
 
 
 func _tally_frame(w: Node3D, ms: float, view: float) -> void:
@@ -519,9 +542,9 @@ func _log_second(w: Node3D, ms: float, compiles: int) -> void:
 ## The biggest three of {key: amount}, as [[key, ms]...] (amount * scale = ms).
 static func _top(d: Dictionary, scale: float) -> Array:
 	var out := []
-	for k in d:
+	for k: Variant in d:
 		out.append([k, float(d[k]) * scale])
-	out.sort_custom(func(a, b) -> bool: return float(a[1]) > float(b[1]))
+	out.sort_custom(func(a: Variant, b: Variant) -> bool: return float(a[1]) > float(b[1]))
 	return out.slice(0, 3)
 
 

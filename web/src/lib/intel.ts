@@ -7,7 +7,7 @@
 // with the game, and its --fix rewrites COUNTS.
 
 /** Counted from the game: Defs.VEHICLES plus the vehicle roster, Defs.SUPPORT, and the missions the menu lists. */
-export const COUNTS = { vehicles: 111, support: 22, missions: 7 }
+export const COUNTS = { vehicles: 117, support: 22, missions: 7 }
 
 /** Radio traffic, word for word, from the missions. */
 export const RADIO: [string, string][] = [
@@ -15,7 +15,7 @@ export const RADIO: [string, string][] = [
     "Overlord",
     "Clear the village at C6, then seize the bridge. Keep your AT team alive: enemy armour is across the river.",
   ],
-  ["Fire control", "Shot, over. 155 on C6, eight rounds."],
+  ["Fire control", "Shot, over. 155 on C6, open sheaf. Time of flight 12."],
   ["Overlord", "Feet dry. The AA guns are just inland of the harbour, G4."],
   ["Neptune", "Two enemy boats coming out of the harbour. Engaging."],
   ["Overlord", "AA is down! Blackfoot and a Ghost Hawk with reinforcements inbound from the sea. A-10 on call."],

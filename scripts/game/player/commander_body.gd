@@ -169,18 +169,29 @@ static func tick(s: Soldier, dt: float) -> void:
 		s.posture = Soldier.Post.CROUCH  # (no room to lie down behind a parapet)
 	var moved := false if up else _walk(s, inp, dt)
 	s.ctl_ran = moved and sprinting(inp) and s.hop_h <= 0.0
-	s.act = Soldier.Act.IDLE
+	s.act = _act(s, inp, moved)
+	_use_weapon(s, inp, moved)
+
+
+## What he's seen doing this tick, from how he moved.
+static func _act(s: Soldier, inp: PilotInput, moved: bool) -> Soldier.Act:
 	if s.ctl_slide_t > 0.0:
-		s.act = Soldier.Act.SLIDE
-	elif s.vaulting or s.hop_h > 0.0:
-		s.act = Soldier.Act.VAULT
-	elif moved and s.posture == Soldier.Post.PRONE:
+		return Soldier.Act.SLIDE
+	if s.vaulting or s.hop_h > 0.0:
+		return Soldier.Act.VAULT
+	if moved and s.posture == Soldier.Post.PRONE:
 		# flat on his belly he crawls (a man walking prone is stood back up)
-		s.act = Soldier.Act.CRAWL
-	elif moved:
-		s.act = Soldier.Act.RUN if sprinting(inp) else Soldier.Act.WALK
-	elif s.reload_t > 0.0:
-		s.act = Soldier.Act.RELOAD
+		return Soldier.Act.CRAWL
+	if moved:
+		return Soldier.Act.RUN if sprinting(inp) else Soldier.Act.WALK
+	if s.reload_t > 0.0:
+		return Soldier.Act.RELOAD
+	return Soldier.Act.IDLE
+
+
+## His weapon: reload, a rifle-butt, a grenade, or the trigger.
+static func _use_weapon(s: Soldier, inp: PilotInput, moved: bool) -> void:
+	var world := s.world
 	var w := s.cur_weapon()
 	if w.is_empty():
 		return

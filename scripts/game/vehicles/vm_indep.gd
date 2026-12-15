@@ -187,7 +187,7 @@ static func _track_belt(k: VehicleModels, p: Node3D, x: float, w: float, circles
 static func _strider(k: VehicleModels, team: int, variant: int) -> void:
 	var pc := _paint(team)
 	var cam: String = pc[0]
-	var col = pc[1]
+	var col: Variant = pc[1]
 	var m := k.root
 	var wr := 0.54
 	var wx := 1.06
@@ -207,7 +207,7 @@ static func _strider(k: VehicleModels, team: int, variant: int) -> void:
 	k._add(m, _armour([_ring(_oct(-1.25, 1.25, 0.95, 2.77, 0.12), 1.36), _ring(_oct(-1.07, 1.07, 1.0, 2.5, 0.1), 1.7)], "indep_str_deck", 0.035), cam, col, Vector3.ZERO)
 	# wheels in their dark wells, mud flaps behind the rear ones
 	for s: float in [-1.0, 1.0]:
-		for z in wz:
+		for z: Variant in wz:
 			k._box(m, Vector3(0.03, 0.5, 1.25), Vector3(s * 0.855, 0.92, z), "plain_dark", null, Vector3.ZERO, false)
 			k._wheel(m, Vector3(s * wx, wr, z), wr, 0.38, cam, col)
 			# the arch's lip
@@ -403,14 +403,14 @@ static func _running_gear(k: VehicleModels, side: float, x: float, tw: float, rw
 	var m := k.root
 	var wy := rr + th
 	var circles := []
-	for z in rw:
+	for z: Variant in rw:
 		_road_wheel(k, m, Vector3(side * x, wy, z), rr, tw * 0.86, cam, col)
 		circles.append(Vector3(z, wy, rr))
 	_sprocket(k, m, Vector3(side * x, sprocket.y, sprocket.x), sprocket.z, tw * 0.8, cam, col)
 	_idler(k, m, Vector3(side * x, idler.y, idler.x), idler.z, tw * 0.8, cam, col)
 	circles.append(sprocket)
 	circles.append(idler)
-	for z in rollers:
+	for z: Variant in rollers:
 		VehicleWheels.roller(k, m, Vector3(side * x, roller_y, z), 0.075, tw * 0.6)
 		circles.append(Vector3(z, roller_y, 0.075))
 	_track_belt(k, m, side * x, tw, circles, th)
@@ -426,7 +426,7 @@ static func _running_gear(k: VehicleModels, side: float, x: float, tw: float, rw
 static func _mora(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var pc := _paint(team)
 	var cam: String = pc[0]
-	var col = pc[1]
+	var col: Variant = pc[1]
 	var m := k.root
 	# running gear: front sprocket, six road wheels, rear idler, three rollers
 	var rw := []
@@ -528,7 +528,7 @@ static func _mora(k: VehicleModels, team: int, rng_seed := 0) -> void:
 static func _kuma(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var pc := _paint(team)
 	var cam: String = pc[0]
-	var col = pc[1]
+	var col: Variant = pc[1]
 	var m := k.root
 	# running gear: front idler, seven road wheels, rear sprocket, four rollers
 	var rw := []
@@ -701,7 +701,7 @@ const MODULE_SPARE: Array[Color] = [Color(0.28, 0.31, 0.21), Color(0.22, 0.25, 0
 static func _nyx(k: VehicleModels, team: int, kind: String, rng_seed := 0) -> void:
 	var pc := _paint(team)
 	var cam: String = pc[0]
-	var col = pc[1]
+	var col: Variant = pc[1]
 	var m := k.root
 	for s: float in [-1.0, 1.0]:
 		_running_gear(k, s, 0.72, 0.26, [-0.95, -0.38, 0.19, 0.76], 0.19, Vector3(-1.42, 0.46, 0.18), Vector3(1.38, 0.38, 0.19), [-0.1], 0.53, 0.05, cam, col)
@@ -843,7 +843,7 @@ static func _nyx_m2(k: VehicleModels, p: Node3D, pos: Vector3, cam: String, col:
 static func _gorgon(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var pc := _paint(team)
 	var cam: String = pc[0]
-	var col = pc[1]
+	var col: Variant = pc[1]
 	var m := k.root
 	var wr := 0.56
 	var axles := [-2.3, -0.92, 0.98, 2.36]
@@ -851,7 +851,7 @@ static func _gorgon(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	k._add(m, _block("indep_gorg_low", _oct(-0.6, 0.6, -3.1, 3.35, 0.1), _oct(-0.88, 0.88, -3.72, 3.7, 0.1), 0.45, 1.2, 0.04), cam, col, Vector3.ZERO)
 	k._add(m, _armour([_ring(_oct(-1.335, 1.335, -3.72, 3.72, 0.08), 1.2), _ring(_oct(-1.335, 1.335, -3.06, 3.72, 0.08), 1.85), _ring(_oct(-1.17, 1.17, -2.84, 3.66, 0.08), 2.08)], "indep_gorg_up", 0.05), cam, col, Vector3.ZERO)
 	for s: float in [-1.0, 1.0]:
-		for z in axles:
+		for z: Variant in axles:
 			k._wheel(m, Vector3(s * 1.1, wr, z), wr, 0.42, cam, col)
 			# the wheel well's dark liner under the overhang
 			k._box(m, Vector3(0.03, 0.4, 1.2), Vector3(s * 0.885, 0.95, z), "plain_dark", null, Vector3.ZERO, false)
@@ -981,7 +981,7 @@ const ZK_AXLES := [-2.45, 0.9, 2.22]
 static func _zamak(k: VehicleModels, team: int, kind: String, rng_seed: int) -> void:
 	var pc := _paint(team, true)
 	var cam: String = pc[0]
-	var col = pc[1]
+	var col: Variant = pc[1]
 	var tarp := Color(0.37, 0.39, 0.27) if team != 1 else Color(0.5, 0.46, 0.34)
 	_zamak_cab(k, team, cam, col, kind)
 	match kind:
@@ -1020,7 +1020,7 @@ static func _zamak_cab(k: VehicleModels, team: int, cam: String, col: Variant, _
 		k._box(m, Vector3(0.1, 0.08, 1.3), Vector3(s * 0.6, 0.8, -2.45), "gunmetal_w")
 		k._box(m, Vector3(0.12, 0.14, 1.9), Vector3(s * 0.62, 0.78, 1.56), "gunmetal_w")
 		k._cyl(m, 0.13, 0.13, 0.22, Vector3(s * 0.62, 0.84, 1.56), Z90, "gunmetal_w", null, 10)
-		for z in ZK_AXLES:
+		for z: Variant in ZK_AXLES:
 			k._wheel(m, Vector3(s * 1.03, 0.6, z), 0.6, 0.42, cam, col)
 		# mud flaps behind the front wheel and the bogie
 		for z: float in [-1.78, 2.9]:

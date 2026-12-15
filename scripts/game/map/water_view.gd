@@ -140,7 +140,7 @@ const DEFORM_SPANS := [128.0, 192.0, 256.0, 384.0, 512.0, 768.0, 1024.0]
 const FLOW_N := 512  # (2 m a texel on the usual map)
 const FLOW_SHOWN := 0.75
 
-var world
+var world: Variant
 var water: WaterMap
 var t := 0.0  # water_time: what the shaders run the waves by
 var mat: ShaderMaterial
@@ -178,7 +178,7 @@ var _splash_i := 0
 var _splash_until := 0.0  # when the last foam patch laid will have gone
 
 
-func _init(w) -> void:
+func _init(w: Variant) -> void:
 	world = w
 	name = "Water"
 	_set_waves(0.0)
@@ -206,7 +206,7 @@ func _set_waves(rot: float) -> void:
 ## The moving waves for height_at, flat and scaled for the sea running now.
 static func _by(weights: Dictionary, table: Dictionary, other: float) -> float:
 	var v := 0.0
-	for m in weights:
+	for m: Variant in weights:
 		v += float(weights[m]) * float(table.get(m, other))
 	return v
 
@@ -248,7 +248,7 @@ func build(w: WaterMap, detail: Texture2D) -> void:
 		# draws with the engine's plain white one, and still does once it has)
 		_make_patches()
 	_set_river_flow(w.rivers)
-	for m in [mat, patch_mat]:
+	for m: Variant in [mat, patch_mat]:
 		Mats.set_shared(m, "water_mask", mask_tex)
 		Mats.set_shared(m, "sea_x", _sea_x)
 		Mats.set_shared(m, "scenery_coast_phase", float(w.coast.s) if not w.coast.is_empty() else 0.0)
@@ -256,7 +256,7 @@ func build(w: WaterMap, detail: Texture2D) -> void:
 	var c := Vector3.ZERO
 	if not w.coast.is_empty():
 		c = Vector3(float(w.coast.x), float(w.coast.s), 1.0)
-	for m in [mat, patch_mat]:
+	for m: Variant in [mat, patch_mat]:
 		Mats.set_shared(m, "coast", c)
 	quality = -1
 	_settings_changed()
@@ -385,7 +385,7 @@ func _make_textures() -> void:
 ## Tiles of surface wherever there's water (or the sea's beach, where the
 ## surf runs up): the map's water mask boxed down to 16 m cells, four to a tile.
 func _lay_tiles() -> void:
-	for ti in _tiles:
+	for ti: Variant in _tiles:
 		ti.queue_free()
 	_tiles.clear()
 	var small := _mask.duplicate() as Image
@@ -446,7 +446,7 @@ func _lay_tiles() -> void:
 			var still := water.coast.is_empty() or (inside and r.end.x < inland_limit)
 			_add_surface(r, flat if still else pm)
 	# The detailed battlefield water must not expose a square cut through the scenery.
-	for ring in [[-x0, MapDims.HALF + 2400.0, 16.0], [MapDims.HALF + 2400.0, MapDims.HALF + 8000.0, 128.0]]:
+	for ring: Variant in [[-x0, MapDims.HALF + 2400.0, 16.0], [MapDims.HALF + 2400.0, MapDims.HALF + 8000.0, 128.0]]:
 		for r: Rect2 in sea_surround_rects(ring[0], ring[1], _sea_x):
 			_lay_distant_surface(r, float(ring[2]))
 
@@ -629,13 +629,13 @@ func apply_light(d: Dictionary, weights: Dictionary) -> void:
 	# the sea the weather brings: glassy at dawn, a storm sea in the rain (and
 	# the breeze getting up through the morning while time passes)
 	sea = Vector2.ZERO
-	for m in weights:
+	for m: Variant in weights:
 		sea += (SEA_STATE.get(m, SEA_STATE.day) as Vector2) * float(weights[m])
 	if weights.size() <= 1:
-		for m in weights:
+		for m: Variant in weights:
 			sea = SEA_STATE.get(m, SEA_STATE.day)
 	_pack()
-	for m in [mat, patch_mat]:
+	for m: Variant in [mat, patch_mat]:
 		Mats.set_shared(m, "sea", sea)
 	mat.set_shader_parameter("shoal_tint", Color(0.05, 0.155, 0.135).lerp(Color(0.07, 0.125, 0.115), dull))
 
@@ -653,14 +653,14 @@ func _process(dt: float) -> void:
 		if caustics:
 			caustics.set_sun(sun.light_color * sun.light_energy)
 	var disturbed := t < _splash_until
-	for k in _wakes.keys():
+	for k: Variant in _wakes.keys():
 		var wk: Wake = _wakes[k]
 		if t - wk.seen > Wake.LIFE:
 			wk.mi.queue_free()
 			_wakes.erase(k)
 		elif not wk.hidden:
 			disturbed = true
-	for p in _patches:
+	for p: Variant in _patches:
 		if p[0].visible and t > float(p[1]):
 			p[0].visible = false
 	_frame_deform(disturbed)
@@ -896,10 +896,10 @@ class Wake:
 		for s in CAP:
 			var a := s * PER
 			var b := ((s + 1) % CAP) * PER
-			for q in [[0, 1], [1, 2], [3, 4], [5, 6]]:
+			for q: Variant in [[0, 1], [1, 2], [3, 4], [5, 6]]:
 				var i0: int = q[0]
 				var i1: int = q[1]
-				for j in [a + i0, b + i0, a + i1, a + i1, b + i0, b + i1]:
+				for j: Variant in [a + i0, b + i0, a + i1, a + i1, b + i0, b + i1]:
 					idx.append(j)
 
 	## Every slot collapsed onto her first sample, none of it laid yet.

@@ -59,7 +59,7 @@ func _ready() -> void:
 	_pw_edit.secret = true
 	_pw_edit.placeholder_text = "Password"
 	_pw_edit.custom_minimum_size = Vector2(0, 32)
-	_pw_edit.text_submitted.connect(func(_t) -> void: _ok())
+	_pw_edit.text_submitted.connect(func(_t: Variant) -> void: _ok())
 	_pw_box.add_child(_pw_edit)
 	v.add_child(UiKit.spacer(4))
 	var row := HBoxContainer.new()

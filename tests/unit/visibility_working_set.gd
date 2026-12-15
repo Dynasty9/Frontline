@@ -13,11 +13,9 @@ class Observer extends Soldier:
 
 class Sight extends Combat:
 	var checks := 0
-	var caches := []
-	func can_see_from(eye: Vector3, e: Entity, ex: Array, _cache_obstruction := true) -> bool:
+	func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
 		assert(eye == Vector3(2, 1, 3) and ex.is_empty())
 		checks += 1
-		caches.append(_cache_obstruction)
 		return e.eid % 2 == 0
 
 func reference(w: World, a: Vector3, b: Vector3) -> bool:
@@ -58,6 +56,7 @@ func test_visibility_working_sets_preserve_smoke_lifecycle_and_scan() -> void:
 	w.despawn(changed)
 	assert(w.smoke_projectiles.size() == 10 and not w.combat.smoke_blocks(a, b))
 	w.fires.smokes.append([Vector3(0, 1.4, 100), 4.0])
+	w.combat.smoke_changed()  # (as the world does after each fire tick)
 	assert(w.combat.smoke_blocks(a, b), "Burning terrain must still screen sight")
 	await get_tree().process_frame
 	changed.free()
@@ -79,16 +78,6 @@ func test_visibility_working_sets_preserve_smoke_lifecycle_and_scan() -> void:
 	observer.target = observer.candidates[5][1]
 	observer._scan_work()
 	assert(observer.target.eid == 6, "The current target keeps its existing preference")
-	observer.path = PackedVector3Array([Vector3(10, 0, 0)])
-	observer.path_i = 0
-	observer._path_pending = false
-	sight.caches.clear()
-	observer._scan_work()
-	assert(not sight.caches.has(true), "Walking observers skip exact-position cache bookkeeping")
-	observer._path_pending = true
-	sight.caches.clear()
-	observer._scan_work()
-	assert(not sight.caches.has(false), "Men waiting for a route retain stationary obstruction caching")
 	w.free()
 
 
@@ -129,4 +118,32 @@ func test_fog_horizon_reads_new_ground_after_terrain_changes() -> void:
 	assert(fog._pixel_heights[index] == 10.0)
 	assert(fog._visibility_cache[key].size() < flat.size())
 	fog.free()
+	w.free()
+
+
+func test_fog_shading_fades_out_through_the_commanders_eyes() -> void:
+	var w := World.new()
+	assert(not FogView.in_person(w))
+	var p := Pilot.new()
+	w.pilot = p
+	assert(not FogView.in_person(w))
+	var cv := CommanderView.new()
+	p.cview = cv
+	assert(not FogView.in_person(w))
+	var s := Soldier.new()
+	cv.s = s
+	assert(FogView.in_person(w))
+	cv.s = null
+	assert(not FogView.in_person(w))
+	# eased, not snapped: gone after PERSON_FADE, back after as long again
+	var k := 0.0
+	k = FogView.person_after(k, true, FogView.PERSON_FADE * 0.5)
+	assert(is_equal_approx(k, 0.5))
+	k = FogView.person_after(k, true, FogView.PERSON_FADE)
+	assert(k == 1.0)
+	k = FogView.person_after(k, false, FogView.PERSON_FADE)
+	assert(k == 0.0)
+	s.free()
+	cv.free()
+	p.free()
 	w.free()

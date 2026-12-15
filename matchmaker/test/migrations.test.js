@@ -14,7 +14,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { before, test } from 'node:test';
-import { MAX_BATTLE_S, rankOf, xpFor } from '../src/ranks.js';
+import { MAX_BATTLE_S, rankOf, XP_PER_DAY, xpFor } from '../src/ranks.js';
 import { careerOf } from '../src/records.js';
 
 const PGlite = await import('@electric-sql/pglite').then(
@@ -467,4 +467,53 @@ test('battles kept as orders are the matchmaker secret key’s alone', NEEDS, as
 	}
 	assert.equal((await as(null, 'select key from public.battle_orders', [], 'service_role')).length, 1);
 	await refused('23514', () => db.query(`insert into public.battle_orders (key) values ('not a key')`));
+});
+
+// how many indexes lead with this column
+const indexed = async (table, column) =>
+	(
+		await db.query(
+			`select count(*)::integer n from pg_index i
+			 join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
+			 where i.indrelid = $1::regclass and a.attname = $2`,
+			[table, column],
+		)
+	).rows[0].n;
+
+test('the foreign keys that had no index have one', NEEDS, async () => {
+	assert.equal(await indexed('public.admin_keys', 'creator'), 1);
+	assert.equal(await indexed('public.battle_orders', 'uploader'), 1);
+});
+
+test('a day holds at most XP_PER_DAY of XP: a battle past it earns what room is left, then nothing', NEEDS, async () => {
+	const G = id(201);
+	await signUp(G, 'Farmer');
+	const fight = async (result) => {
+		await begin(G);
+		await openFor(G, '45 minutes');
+		return end(G, result, MAX_BATTLE_S);
+	};
+	const full = Math.floor((MAX_BATTLE_S / 6) * 1.5); // 675, the most a battle earns
+	let total = 0;
+	while (total + full <= XP_PER_DAY) {
+		const r = await fight('win');
+		assert.deepEqual([r.gained, r.capped], [full, false]);
+		total += full;
+	}
+	// the battle that reaches the ceiling earns what's left of it, and still counts
+	let r = await fight('win');
+	assert.deepEqual([r.gained, r.capped, r.xp], [XP_PER_DAY - total, true, XP_PER_DAY]);
+	const counted = r.battles;
+	// past it, a battle earns nothing, and as any battle that earns nothing, doesn't count
+	r = await fight('loss');
+	assert.deepEqual([r.gained, r.capped, r.xp, r.battles], [0, true, XP_PER_DAY, counted]);
+	// a battle too short to earn anything isn't "capped"
+	await begin(G);
+	assert.equal((await end(G, 'win', 60)).capped, false);
+	// a day on, the room is back
+	await db.query(`update public.xp_log set at = at - interval '25 hours' where user_id = $1`, [G]);
+	r = await fight('win');
+	assert.deepEqual([r.gained, r.capped, r.xp], [full, false, XP_PER_DAY + full]);
+	// the log still holds only battles that earned XP
+	assert.equal((await db.query('select count(*)::integer n from public.xp_log where gained <= 0')).rows[0].n, 0);
 });

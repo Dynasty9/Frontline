@@ -75,7 +75,7 @@ func test_every_peer_lays_the_same_stone() -> void:
 	var again := RipRap.plan(w)
 	eq(again.centres, w.riprap.centres, "patches")
 	eq(again.radii, w.riprap.radii, "their sizes")
-	# a joining player's copy of the shapes (World._lay_ground) comes out the same
+	# a joining player's copy of the shapes (ClientLoad._lay_ground) comes out the same
 	var other := WaterMap.new(world)
 	other.from_dict(w.to_dict())
 	var theirs := RipRap.plan(other)

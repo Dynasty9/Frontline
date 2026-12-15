@@ -54,7 +54,7 @@ func near(actual: Variant, expected: Variant, tolerance: float, what := "") -> v
 ## Reports a failed check at the line of the test that made it (the error
 ## itself is raised here, so the logger would name this file).
 func _fail(message: String) -> void:
-	for frame in get_stack():
+	for frame: Variant in get_stack():
 		if not String(frame.source).ends_with("unit_test.gd"):
 			push_error("%s (%s:%d)" % [message, String(frame.source).get_file(), int(frame.line)])
 			return

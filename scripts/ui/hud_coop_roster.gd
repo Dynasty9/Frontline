@@ -32,7 +32,7 @@ func _gui_input(ev: InputEvent) -> void:
 		queue_redraw()
 	elif ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var at := (ev as InputEventMouseButton).position
-		for r in _rows:
+		for r: Variant in _rows:
 			var peer := int(r[3])
 			if (r[2] as Rect2).has_point(at):
 				w.cam.toggle_shadow(peer)
@@ -58,7 +58,7 @@ func _notification(what: int) -> void:
 
 
 func _get_tooltip(at: Vector2) -> String:
-	for r in _rows:
+	for r: Variant in _rows:
 		var nm := Net.player_name(int(r[3]))
 		if (r[1] as Rect2).has_point(at):
 			return "Look at %s's view" % nm
@@ -71,7 +71,7 @@ func _get_tooltip(at: Vector2) -> String:
 
 func _look(peer: int) -> void:
 	var w := hud.world
-	var p = w.coop.peers.get(peer)
+	var p: Variant = w.coop.peers.get(peer)
 	if p and w.cam:
 		w.cam.glide_to(p.focus, p.dist, p.yaw, p.tilt)
 		if w.director:
@@ -93,11 +93,11 @@ func _status(p: CoCommand.Presence) -> Array:
 	for sid in p.sq:
 		names.append(Squad.callsign_of(maxi(0, w.local_team), int(sid)))
 	for id in p.veh:
-		var v = w.entity(id)
+		var v := w.entity(id)
 		if v is Vehicle:
 			names.append(v.display_name())
 	if p.unit != 0:
-		var u = w.entity(p.unit)
+		var u := w.entity(p.unit)
 		if u is Soldier:
 			names.append(u.sname)
 	if not names.is_empty():
@@ -106,7 +106,7 @@ func _status(p: CoCommand.Presence) -> Array:
 			s += " +%d" % (names.size() - 2)
 		return [s, Color(0.86, 0.9, 0.84)]
 	if p.st != 0:
-		var st = w.entity(p.st)
+		var st := w.entity(p.st)
 		if st is Structure:
 			return ["At %s" % st.display_name(), Color(0.86, 0.9, 0.84)]
 	if p.idle >= 60:
@@ -155,7 +155,7 @@ func _draw() -> void:
 	UiKit.rule(self, Vector2(0, HEAD_H - 0.5), Vector2(W, HEAD_H - 0.5), UiKit.RULE2)
 	var now := Time.get_ticks_msec()
 	var y := HEAD_H + 2.0
-	for p in all:
+	for p: Variant in all:
 		var peer: int = p.peer
 		var col := co.color(peer)
 		var r := Rect2(0, y, W, ROW_H - 3)

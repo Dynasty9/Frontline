@@ -162,7 +162,7 @@ class Catcher extends Logger:
 
 	func give_back(items: Array) -> void:
 		mutex.lock()
-		for it in items:
+		for it: Variant in items:
 			entries[it[0]].sent -= it[1]
 		mutex.unlock()
 
@@ -192,13 +192,13 @@ func _ready() -> void:
 	_session = Crypto.new().generate_random_bytes(6).hex_encode()  # one launch, nobody in particular
 	_next_send = POLL_S
 	var home := OS.get_environment("USERPROFILE") if OS.get_name() == "Windows" else OS.get_environment("HOME")
-	for p in [[OS.get_user_data_dir(), "<user data>"], [OS.get_executable_path().get_base_dir(), "<game>"], [home, "<home>"]]:
+	for p: Variant in [[OS.get_user_data_dir(), "<user data>"], [OS.get_executable_path().get_base_dir(), "<game>"], [home, "<home>"]]:
 		var path := String(p[0])
 		if path.length() > 3:
 			_plain.append([path, p[1]])
 			_plain.append([path.replace("\\", "/"), p[1]])
 			_plain.append([path.replace("/", "\\"), p[1]])
-	for p in [
+	for p: Variant in [
 		["(?i)([a-z]:[\\\\/]users[\\\\/])[^\\\\/\\s\"']+", "$1<name>"],
 		["/home/[^/\\s\"']+", "/home/<name>"],
 		["/Users/[^/\\s\"']+", "/Users/<name>"],  # a Mac's home folders
@@ -269,7 +269,7 @@ func _send(items: Array, version := "") -> void:
 	_sending = true
 	_sends += 1
 	var reports := []
-	for it in items:
+	for it: Variant in items:
 		var rep := _clean(it[2])
 		rep.erase("log_file")
 		rep.erase("run_file")
@@ -283,13 +283,13 @@ func _send(items: Array, version := "") -> void:
 	if _post("/errors", body):
 		# (on disk: it goes from there, however long that takes)
 		_next_send = up + SEND_EVERY_S
-		for it in items:
+		for it: Variant in items:
 			if int(it[0]) < 0:
 				_mark_crash(it[2])
 				_crash = {}
 	else:
 		# couldn't even write it down: try again later
-		var live: Array = items.filter(func(it) -> bool: return int(it[0]) >= 0)
+		var live: Array = items.filter(func(it: Variant) -> bool: return int(it[0]) >= 0)
 		_catcher.give_back(live)  # (and the crash, if it was one, stays in _crash)
 		_next_send = up + RETRY_S
 
@@ -297,21 +297,21 @@ func _send(items: Array, version := "") -> void:
 ## A report with this machine's particulars taken out.
 func _clean(r: Dictionary) -> Dictionary:
 	var out := r.duplicate()
-	for k in out:
+	for k: Variant in out:
 		if out[k] is String:
 			out[k] = _scrub(out[k])
 		elif out[k] is PackedStringArray or out[k] is Array:
 			var a := PackedStringArray()
-			for s in out[k]:
+			for s: Variant in out[k]:
 				a.append(_scrub(String(s)))
 			out[k] = a
 	return out
 
 
 func _scrub(s: String) -> String:
-	for p in _plain:
+	for p: Variant in _plain:
 		s = s.replace(p[0], p[1])
-	for p in _patterns:
+	for p: Variant in _patterns:
 		s = (p[0] as RegEx).sub(s, p[1], true)
 	return s
 

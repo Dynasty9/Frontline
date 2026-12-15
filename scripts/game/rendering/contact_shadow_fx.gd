@@ -83,16 +83,8 @@ func _setup() -> void:
 	rd = RenderingServer.get_rendering_device()
 	if rd == null:
 		return
-	var src := RDShaderSource.new()
-	src.language = RenderingDevice.SHADER_LANGUAGE_GLSL
-	src.source_compute = MARCH
-	var spirv := rd.shader_compile_spirv_from_source(src)
-	if spirv.compile_error_compute != "":
-		push_error("Contact shadows: " + spirv.compile_error_compute)
-		return
-	_shader = rd.shader_create_from_spirv(spirv, "Contact shadows")
+	_shader = _compute_shader(rd, MARCH, "Contact shadows", "Contact shadows")
 	if not _shader.is_valid():
-		push_error("Contact shadows: the driver refused the shader")
 		return
 	_pipe = rd.compute_pipeline_create(_shader)
 	var sn := RDSamplerState.new()
@@ -113,12 +105,10 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 		if int(_old[i][1]) <= 0:
 			rd.free_rid(_old[i][0])
 			_old.remove_at(i)
-	var buffers := render_data.get_render_scene_buffers() as RenderSceneBuffersRD
+	var buffers := _scene_buffers(render_data)
 	if buffers == null:
 		return
 	var size: Vector2i = buffers.get_internal_size()
-	if size.x < 16 or size.y < 16:
-		return
 	if size != _mask_size:
 		_resize(size)
 	var depth: RID = buffers.get_depth_layer(0)

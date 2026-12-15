@@ -49,7 +49,7 @@ func refresh(world: World) -> void:
 			if (e as Structure).skind == StructureKind.ROOF:
 				_houses.append(e)
 	var roofs: Array[Structure] = []
-	for e in _houses:
+	for e: Variant in _houses:
 		if is_instance_valid(e) and not (e as Structure).gone:
 			roofs.append(e)
 	for st in world.sim_structures:

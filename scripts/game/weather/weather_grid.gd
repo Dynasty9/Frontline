@@ -64,7 +64,7 @@ const MOOD_AIR := {
 	"snow": [0.06, 0.28, 0.0, 0.0],  # (the snow lies over the dust)
 }
 
-var world
+var world: Variant
 var n := 32  # cells across
 var cell := 32.0  # metres a cell
 var tex: ImageTexture  # RGBA: mist, rain, dust, smoke (0..1)
@@ -96,7 +96,7 @@ var vehicle_dust: Array = []
 var dust_fresh := false  # (vehicle_dust is new since DustTrails last took it)
 
 
-func _init(w) -> void:
+func _init(w: Variant) -> void:
 	world = w
 	n = clampi(int(MapDims.SIZE / 32.0), 32, 64)
 	cell = MapDims.SIZE / n
@@ -305,15 +305,15 @@ func _fresh(ch: int, x: int, z: int) -> float:
 ## replicated (or drawn) on every peer.
 func _sources(dt: float) -> void:
 	if world.fx and world.fx.vfx:
-		for b in world.fx.vfx.fire_sources():
+		for b: Variant in world.fx.vfx.fire_sources():
 			add(SMOKE, b[0], 0.05 * float(b[1]) * dt, 10.0 + 6.0 * float(b[1]))
-	for p in world.smoke_projectiles:
+	for p: Variant in world.smoke_projectiles:
 		if is_instance_valid(p) and p.smoke_r > 0.8:
 			add(SMOKE, p.position, 0.06 * dt * p.smoke_r / 6.5, p.smoke_r * 1.6)
 	vehicle_dust.clear()
 	dust_fresh = true
 	var seen := {}
-	for v in world.vehicles:
+	for v: Variant in world.vehicles:
 		if not is_instance_valid(v) or v.is_air() or v.is_boat():
 			continue
 		var p: Vector3 = v.position
@@ -328,7 +328,7 @@ func _sources(dt: float) -> void:
 			continue
 		add(DUST, p, 0.09 * dt * k, 10.0)
 		vehicle_dust.append([p, was, minf(k, 1.0)])
-	for eid in _was.keys():
+	for eid: Variant in _was.keys():
 		if not seen.has(eid):
 			_was.erase(eid)
 
@@ -338,7 +338,7 @@ func _sources(dt: float) -> void:
 ## leaf litter in a wood, hardly any off thick grass, none off mud or out of
 ## the water. (Rain and the ground's wetness are the caller's.)
 func dust_of(p: Vector3) -> float:
-	var t = world.terrain
+	var t: Variant = world.terrain
 	if t == null:
 		return 0.0
 	match int(t.kind_at(p)):

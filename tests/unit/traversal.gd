@@ -36,7 +36,7 @@ func test_terrain_traversal_keeps_movement_classes_and_water_crossings_safe() ->
 	tank.vkind = "tank"
 	tank.vdef = Defs.VEHICLES.tank
 	tank.position = c
-	tank._move_by(Vector3(2, 0, 0), 0.5)
+	tank.hull.move_by(Vector3(2, 0, 0), 0.5)
 	assert(tank.position.x > c.x + 0.9, "Tracked movement uses its own grid")
 	var routed := [false]
 	w.nav.request_path(tank, tank.position + Vector3(2, 0, 0), true, 0, 0, func(points: PackedVector3Array): routed[0] = not points.is_empty())
@@ -47,7 +47,7 @@ func test_terrain_traversal_keeps_movement_classes_and_water_crossings_safe() ->
 	truck.vkind = "supply"
 	truck.vdef = {"base": "supply"}
 	truck.position = c
-	truck._move_by(Vector3(2, 0, 0), 0.5)
+	truck.hull.move_by(Vector3(2, 0, 0), 0.5)
 	assert(truck.position.x == c.x, "Supply trucks cannot bypass forbidden terrain")
 	truck.free()
 	# A narrow ridge beside a flat centre still blocks a hull's footprint.
@@ -176,6 +176,7 @@ func _block(w: World, c: Vector2i) -> void:
 	w.nav.ikind[i] = Nav.SOLID
 	w.nav.vkind[i] = Nav.SOLID
 	w.nav.tkind[i] = Nav.SOLID
+	w.nav.sync_cell(i)
 	for g: NavRaster in [w.nav.inf, w.nav.veh, w.nav.tracked]:
 		g.set_point_solid(c, true)
 	for h: HNav in [w.nav.hnav_i, w.nav.hnav_v, w.nav.hnav_t]:
@@ -231,3 +232,57 @@ func _corners() -> void:
 				prev = q
 		assert(routes > 100, "Most trips across scattered obstacles find a route")
 	w.free()
+
+
+## Nav.can_step answers a plain step natively (NavCells.step) and leaves the
+## rest to its sweep: wherever the native check answers, the sweep agrees,
+## over men, wheels and tracks, blocked cells and water, long steps and short.
+func test_native_step_check_agrees_with_the_sweep() -> void:
+	MapDims.N = 64
+	MapDims.HALF = 32.0
+	MapDims.SIZE = 64.0
+	TerrainMap.N = 64
+	TerrainMap.H = 32.0
+	TerrainMap.DN = 128
+	Nav.N = 64
+	Nav.H = 32.0
+	HNav.C = 16
+	HNav.NC = 4
+	var w := World.new()
+	w.srv = true
+	w.settings = {"seed": 7}
+	w.terrain = TerrainMap.new(w)
+	w.water = WaterMap.new(w)
+	w.nav = Nav.new()
+	w.nav.terrain = w.terrain
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for k in 120:  # ponds and shallows, labelled on the ground and worked out by Nav
+		var i := rng.randi_range(0, 64 * 64 - 1)
+		w.terrain.base[i] = TerrainMap.WATER if rng.randf() < 0.5 else TerrainMap.SHALLOW
+		w.nav.terrain_changed(i)
+	for k in 260:  # blocked for some movers and not others
+		var i := rng.randi_range(0, 64 * 64 - 1)
+		var roll := rng.randi_range(0, 3)
+		w.nav.ikind[i] = Nav.SOLID if roll == 0 else Nav.FREE
+		w.nav.vkind[i] = Nav.SOLID if roll <= 1 else Nav.FREE
+		w.nav.tkind[i] = Nav.SOLID if roll <= 2 else Nav.FREE
+		w.nav.sync_cell(i)
+	var decided := 0
+	var clear := 0
+	for k in 20000:
+		var a := Vector3(rng.randf_range(-33.0, 33.0), 0, rng.randf_range(-33.0, 33.0))
+		var length := rng.randf_range(0.0, 1.5) if k % 4 != 0 else rng.randf_range(0.0, 7.0)
+		var turn := rng.randf_range(0.0, TAU)
+		var b := a + Vector3(cos(turn), 0, sin(turn)) * length
+		if k % 50 == 0:
+			b = Vector3(floorf(a.x) + 1.0, 0, floorf(a.z) + 1.0)  # (exactly through a corner)
+		var vehicle := k % 3 != 0
+		var tracks := vehicle and k % 2 == 0
+		var plain: int = w.nav.step_cells.step(a, b, vehicle, tracks)
+		if plain == 2:
+			continue
+		decided += 1
+		clear += int(plain == 1)
+		assert((plain == 1) == w.nav._sweep(a, b, vehicle, tracks), "The native step check must agree with the sweep: %s -> %s (vehicle %s, tracks %s)" % [a, b, vehicle, tracks])
+	assert(decided > 10000 and clear > 8000, "Most plain steps are answered natively (%d of 20000, %d clear)" % [decided, clear])

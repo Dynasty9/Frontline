@@ -142,8 +142,8 @@ func test_the_ground_roads_and_streets_draw_the_reflection() -> void:
 	check(Mats.SURFACE_SHADER.contains("if (wet > 0.0) {"), "whatever its pattern")
 	# the soaked grass glints dimly round a lamp that faces the eye
 	check(Grass.GRASS_SHADER.contains("EMISSION += wet_light_sheen(wp, wn, CAMERA_POSITION_WORLD, rain_wet"), "the wet grass glints")
-	check(WetLights.GLSL.contains("vec3 wet_light_sheen(vec3 p, vec3 n, vec3 eye, float wl_wet) {
-	return vec3(0.0);"), "none in the browser's renderer")
+	check(WetLights.GLSL.contains("""vec3 wet_light_sheen(vec3 p, vec3 n, vec3 eye, float wl_wet) {
+	return vec3(0.0);"""), "none in the browser's renderer")
 	var g := WetLights.GLSL
 	check(g.contains("global uniform sampler2D wet_lights") and g.contains("global uniform vec4 wet_light_info"), "the lights' globals")
 	check(g.contains("float w = wl_wet * wet_light_info.y;") and g.contains("if (count == 0 || w <= 0.001 || dot(to_eye, to_eye) > 129600.0) {\n\t\treturn vec3(0.0);"), "nothing on dry ground or with nothing lit")
@@ -159,10 +159,10 @@ func test_the_ground_roads_and_streets_draw_the_reflection() -> void:
 	# from up high a lamp in the wet is a short soft glint, not a comet
 	var streaks := WetLights.GLSL
 	check(streaks.contains("float graze = 1.0 - smoothstep(0.25, 0.75, ndv);") and streaks.contains("float stretch = 1.0 + (6.0 * (1.0 - ndv) * (1.0 - ndv) + wr * 3.0) * graze;"), "the streak draws out only for a low eye")
-	check(m.contains("#else
-vec4 wet_mirror(") and m.contains("return vec4(0.0);
+	check(m.contains("""#else
+vec4 wet_mirror(""") and m.contains("""return vec4(0.0);
 }
-#endif"), "a stub in the browser's renderer")
+#endif"""), "a stub in the browser's renderer")
 	check(g.contains("#if CURRENT_RENDERER != RENDERER_COMPATIBILITY") and g.contains("#else\nvec3 wet_light_streaks(vec3 p, vec3 n, vec3 eye, float wl_rough, float wl_wet) {\n\treturn vec3(0.0);"), "a stub in the browser's renderer")
 	check(ProjectSettings.has_setting("shader_globals/wet_lights") and ProjectSettings.has_setting("shader_globals/wet_light_info"), "the globals are declared")
 	# the surfaces' wetness follows the ground soaking and drying, so the

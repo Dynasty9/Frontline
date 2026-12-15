@@ -29,7 +29,7 @@ const HUD_PARTS := ["card:", "fires:", "top:", "minimap", "objectives", "select"
 var hud: Hud
 var current := {}  # the prompt showing ({}: none)
 var _id := ""  # the step it belongs to (its objective's text)
-var _pos = null  # that objective's place on the ground, if it has one
+var _pos: Variant = null  # that objective's place on the ground, if it has one
 var _age := 0.0  # seconds it has been up, by the clock on the wall
 var _base := {}  # the view when it came up: what "he's moved it" is measured from
 var _sent := {}  # what has been reported for it

@@ -94,7 +94,7 @@ func _build() -> void:
 	var tools := HFlowContainer.new()
 	tools.add_theme_constant_override("h_separation", 8)
 	box.add_child(tools)
-	for entry in [["Copy all", _copy_all], ["Save text", save_text], ["Find", _show_find], ["Latest", _latest], ["Clear", clear], ["A-", func() -> void: _zoom(-1)], ["A+", func() -> void: _zoom(1)]]:
+	for entry: Variant in [["Copy all", _copy_all], ["Save text", save_text], ["Find", _show_find], ["Latest", _latest], ["Clear", clear], ["A-", func() -> void: _zoom(-1)], ["A+", func() -> void: _zoom(1)]]:
 		var button := Button.new()
 		button.text = entry[0]
 		button.pressed.connect(entry[1])

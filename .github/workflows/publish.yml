@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # main with the release merged into it
           ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}

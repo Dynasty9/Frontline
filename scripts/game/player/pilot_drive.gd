@@ -60,13 +60,13 @@ static func _ground(v: Vehicle, inp: PilotInput, dt: float) -> void:
 		v.yaw_rate = move_toward(v.yaw_rate, turn, float(p.hull_accel) * dt)
 		v.yaw_rate = clampf(v.yaw_rate, -kmax * absf(v.speed), kmax * absf(v.speed))
 	v.rotation.y = wrapf(v.rotation.y + v.yaw_rate * dt, -PI, PI)
-	v._move_by(Defs.dir_of(v.rotation.y) * v.speed, dt)
+	v.hull.move_by(Defs.dir_of(v.rotation.y) * v.speed, dt)
 
 
 static func _fly(v: Vehicle, inp: PilotInput, dt: float) -> void:
-	v._spool(dt, true)
+	v.heli_pilot.spool(dt, true)
 	v.flight.step_manual(v, inp, dt)
-	v.position.y = maxf(v.position.y, v._flight_ground(v.position))
+	v.position.y = maxf(v.position.y, v.heli_pilot.ground(v.position))
 	v.flight_pitch = v.flight.pitch
 	v.flight_roll = v.flight.roll
 

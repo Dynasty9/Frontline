@@ -344,7 +344,7 @@ func _apply(mode: String) -> void:
 			OS.set_environment(e, env.get_slice("=", 1) if env.contains("=") else "1")
 		else:
 			OS.unset_environment(e)
-	for k in want:
+	for k: Variant in want:
 		if k != "view" and k != "env" and k != "light_probes":
 			Settings.v[k] = want[k]
 	Settings.changed.emit()

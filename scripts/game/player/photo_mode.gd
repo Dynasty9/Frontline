@@ -30,6 +30,12 @@ const MAX_RISE := 260.0  # ...and no further up than this
 const MAP_MARGIN := 120.0  # how far past the map's edge it may wander
 const PITCH_LIMIT := 85.0  # degrees up or down
 const ROLL_LIMIT := 45.0  # degrees either way
+# What entering saves and leaving puts back, besides the camera itself: the
+# environment's grade, the post pass's lens effects, the depth of field.
+const ADJUST_PROPS: Array[StringName] = [&"adjustment_enabled", &"adjustment_brightness", &"adjustment_contrast", &"adjustment_saturation"]
+const POST_PARAMS: Array[StringName] = [&"vignette", &"grain", &"tint"]
+const DOF_PROPS: Array[StringName] = [&"dof_blur_far_enabled", &"dof_blur_far_distance", &"dof_blur_far_transition", &"dof_blur_near_enabled",
+	&"dof_blur_near_distance", &"dof_blur_near_transition", &"dof_blur_amount"]
 const ROLL_RATE := 35.0  # degrees a second
 const LOOK_RATE := 0.0032  # radians a pixel of mouse, at a 50 degree lens (finer zoomed in)
 const NEAR := 0.1  # the lens goes close: grass and a rifle a pace off stay drawn
@@ -110,7 +116,7 @@ func can_pause() -> bool:
 
 
 func _replay() -> Node:
-	if replay != null and is_instance_valid(replay):
+	if is_instance_valid(replay):
 		return replay
 	if world.settings.get("replay", false):
 		var m := get_tree().root.get_node_or_null("Main") if is_inside_tree() else null
@@ -127,18 +133,37 @@ func enter() -> bool:
 		return false
 	if world.winner >= 0 and _replay() == null:
 		return false  # (the end of the battle has its own screen)
-	var a := world.atmo
 	var cam := world.cam.cam
-	var post := a.post_rect.material as ShaderMaterial
+	var post := world.atmo.post_rect.material as ShaderMaterial
+	_save_state(cam, post)
+	_hold_battle()
+	_hide_interface()
+	_start_lens(cam, post)
+	active = true
+	_winner0 = world.winner
+	_entered_frame = Engine.get_process_frames()
+	set_process(true)
+	panel = PhotoPanel.new()
+	panel.name = "PhotoPanel"
+	panel.photo = self
+	add_child(panel)
+	_apply_view()
+	_apply_lens()
+	changed.emit()
+	return true
+
+
+## Notes everything photo mode changes, to put back on the way out.
+func _save_state(cam: Camera3D, post: ShaderMaterial) -> void:
+	var a := world.atmo
 	var ca := a.cam_attr
 	_saved = {
 		"cam": cam.transform, "fov": cam.fov, "near": cam.near, "h": cam.h_offset, "v": cam.v_offset,
 		"mood": a.mood, "battle_mood": world.mood, "exposure": a.env.tonemap_exposure,
-		"adjust": [a.env.adjustment_enabled, a.env.adjustment_brightness, a.env.adjustment_contrast, a.env.adjustment_saturation],
+		"adjust": ADJUST_PROPS.map(func(k: StringName) -> Variant: return a.env.get(k)),
 		"post": a.post_layer.visible,
-		"shader": [post.get_shader_parameter("vignette"), post.get_shader_parameter("grain"), post.get_shader_parameter("tint")],
-		"dof": [ca.dof_blur_far_enabled, ca.dof_blur_far_distance, ca.dof_blur_far_transition, ca.dof_blur_near_enabled,
-			ca.dof_blur_near_distance, ca.dof_blur_near_transition, ca.dof_blur_amount],
+		"shader": POST_PARAMS.map(func(k: StringName) -> Variant: return post.get_shader_parameter(k)),
+		"dof": DOF_PROPS.map(func(k: StringName) -> Variant: return ca.get(k)),
 		"fog": world.fog.hidden if world.fog else false,
 		"hud": world.hud.visible if world.hud else false,
 		"director": world.director.active if world.director else false,
@@ -148,10 +173,12 @@ func enter() -> bool:
 		"layers": [],
 		"look_override": a.look_override.duplicate(),
 	}
-	# the battle holds still, the way the pause key holds it
+
+## The battle holds still, the way the pause key holds it.
+func _hold_battle() -> void:
 	held = ""
 	var rp := _replay()
-	if rp != null and rp.has_method("photo_hold"):
+	if rp != null:
 		rp.photo_hold(true)
 		held = "replay"
 	elif can_pause():
@@ -159,7 +186,9 @@ func enter() -> bool:
 		held = "director"
 	if world.director:
 		world.director.active = false
-	# the interface goes: the HUD, and the overlays the game keeps outside the battle
+
+## The interface goes: the HUD, and the overlays the game keeps outside the battle.
+func _hide_interface() -> void:
 	if world.hud:
 		world.hud.visible = false
 	var perf := get_tree().root.get_node_or_null("Main/PerfOverlay") if is_inside_tree() else null
@@ -169,7 +198,10 @@ func enter() -> bool:
 	if world.input:
 		world.input.suspend(true)
 	world.cam.suspend(true)
-	# the lens starts where the commander's camera was, looking the same way
+
+## The lens starts where the commander's camera was, looking the same way.
+func _start_lens(cam: Camera3D, post: ShaderMaterial) -> void:
+	var a := world.atmo
 	pos = cam.global_position
 	var f := -cam.global_basis.z
 	yaw = atan2(-f.x, -f.z)
@@ -189,7 +221,7 @@ func enter() -> bool:
 	grain = float(_param(post, "grain")) if a.post_layer.visible else 0.0
 	show_fog = false
 	lens_fx = {}
-	for k in LENS_KEYS:
+	for k: Variant in LENS_KEYS:
 		lens_fx[k] = bool(a.look_v(k))
 	supersample = can_supersample()
 	cam.near = NEAR
@@ -197,18 +229,6 @@ func enter() -> bool:
 		# a round, smooth bokeh for the picture (the battle's default is cheaper)
 		RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_CIRCLE)
 		RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_HIGH, true)
-	active = true
-	_winner0 = world.winner
-	_entered_frame = Engine.get_process_frames()
-	set_process(true)
-	panel = PhotoPanel.new()
-	panel.name = "PhotoPanel"
-	panel.photo = self
-	add_child(panel)
-	_apply_view()
-	_apply_lens()
-	changed.emit()
-	return true
 
 
 ## Closes photo mode and puts everything back as it was found.
@@ -219,6 +239,20 @@ func exit() -> void:
 	set_process(false)
 	_end_look()
 	_undo_capture()
+	_restore_look()
+	_restore_bokeh()
+	_restore_view()
+	_restore_interface()
+	_release_battle()
+	Input.mouse_mode = _saved.mouse
+	if is_instance_valid(panel):
+		panel.queue_free()
+	panel = null
+	changed.emit()
+
+
+## The battle's look back as photo mode found it.
+func _restore_look() -> void:
 	var a := world.atmo
 	if is_instance_valid(a):
 		# (the battle's own light back: the one it was in, or the weather god
@@ -227,33 +261,29 @@ func exit() -> void:
 		if a.mood != back:
 			a.apply_mood(back)
 		a.env.tonemap_exposure = float(_saved.exposure)
-		a.env.adjustment_enabled = bool(_saved.adjust[0])
-		a.env.adjustment_brightness = float(_saved.adjust[1])
-		a.env.adjustment_contrast = float(_saved.adjust[2])
-		a.env.adjustment_saturation = float(_saved.adjust[3])
 		a.post_layer.visible = bool(_saved.post)
 		var post := a.post_rect.material as ShaderMaterial
-		post.set_shader_parameter("vignette", _saved.shader[0])
-		post.set_shader_parameter("grain", _saved.shader[1])
-		post.set_shader_parameter("tint", _saved.shader[2])
-		var ca := a.cam_attr
-		var d2: Array = _saved.dof
-		ca.dof_blur_far_enabled = bool(d2[0])
-		ca.dof_blur_far_distance = float(d2[1])
-		ca.dof_blur_far_transition = float(d2[2])
-		ca.dof_blur_near_enabled = bool(d2[3])
-		ca.dof_blur_near_distance = float(d2[4])
-		ca.dof_blur_near_transition = float(d2[5])
-		ca.dof_blur_amount = float(d2[6])
+		for i in ADJUST_PROPS.size():
+			a.env.set(ADJUST_PROPS[i], _saved.adjust[i])
+		for i in POST_PARAMS.size():
+			post.set_shader_parameter(POST_PARAMS[i], _saved.shader[i])
+		for i in DOF_PROPS.size():
+			a.cam_attr.set(DOF_PROPS[i], _saved.dof[i])
 		a.look_override = _saved.look_override
 		a._apply_cinematic()
+
+## The battle's own bokeh back.
+func _restore_bokeh() -> void:
 	if not _compatibility():
 		RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(int(ProjectSettings.get_setting("rendering/camera/depth_of_field/depth_of_field_bokeh_shape", 1)))
 		RenderingServer.camera_attributes_set_dof_blur_quality(int(ProjectSettings.get_setting("rendering/camera/depth_of_field/depth_of_field_bokeh_quality", 1)),
 			bool(ProjectSettings.get_setting("rendering/camera/depth_of_field/depth_of_field_use_jitter", false)))
-	if world.fog and is_instance_valid(world.fog):
+
+## The commander's camera and fog of war back.
+func _restore_view() -> void:
+	if is_instance_valid(world.fog):
 		world.fog.set_hidden(bool(_saved.fog))
-	if world.cam and is_instance_valid(world.cam):
+	if is_instance_valid(world.cam):
 		var cam := world.cam.cam
 		cam.transform = _saved.cam
 		cam.fov = float(_saved.fov)
@@ -262,15 +292,21 @@ func exit() -> void:
 		cam.v_offset = float(_saved.v)
 		world.cam.suspend(false)
 		world.cam.user_moved = bool(_saved.user_moved)
-	if world.input and is_instance_valid(world.input):
+
+## The interface back.
+func _restore_interface() -> void:
+	if is_instance_valid(world.input):
 		world.input.suspend(false)
-	if world.hud and is_instance_valid(world.hud):
+	if is_instance_valid(world.hud):
 		world.hud.visible = bool(_saved.hud)
-	for lv in _saved.layers:
+	for lv: Variant in _saved.layers:
 		if is_instance_valid(lv[0]):
 			lv[0].visible = bool(lv[1])
+
+## The battle runs again if photo mode stopped it.
+func _release_battle() -> void:
 	var d := world.director
-	if d and is_instance_valid(d):
+	if is_instance_valid(d):
 		d.active = bool(_saved.director)
 	match held:
 		"replay":
@@ -279,18 +315,13 @@ func exit() -> void:
 				rp.photo_hold(false)
 		"director":
 			var i := int(_saved.speed_i)
-			if d and is_instance_valid(d):
+			if is_instance_valid(d):
 				d.set_speed_index(i)
 				if d.speed_i != i:
 					# (it can no longer say: never leave a battle stopped that we stopped)
 					d.speed_i = i
 					Engine.time_scale = maxf(0.0001, Director.SPEEDS[i]) if i > 0 else 0.0
 	held = ""
-	Input.mouse_mode = _saved.mouse
-	if panel and is_instance_valid(panel):
-		panel.queue_free()
-	panel = null
-	changed.emit()
 
 
 func toggle() -> void:
@@ -536,7 +567,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 
 func _any_look_button() -> bool:
-	for b in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+	for b: Variant in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 		if Input.is_mouse_button_pressed(b):
 			return true
 	return false
@@ -620,7 +651,7 @@ func _undo_capture() -> void:
 	if vp:
 		vp.scaling_3d_scale = float(_capture_undo[0])
 		vp.scaling_3d_mode = _capture_undo[1]
-	for cl in _capture_undo[2]:
+	for cl: Variant in _capture_undo[2]:
 		if is_instance_valid(cl):
 			cl.visible = true
 	_capture_undo = []

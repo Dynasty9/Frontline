@@ -151,11 +151,16 @@ class Hull:
 			r.append(pt(z, float(i), grow))
 		return r
 
-	func mesh(key: String, grow := 0.0) -> ArrayMesh:
-		var rings := []
+	## A ring at every station, front to back, each pushed out by grow: the
+	## hull's cross-sections, ready to loft (mesh, VehicleAircraft.cowling).
+	func sections(grow := 0.0) -> Array:
+		var out := []
 		for s: Array in st:
-			rings.append(ring(float(s[0]), grow))
-		return VehicleModels.solid(rings, key)
+			out.append(ring(float(s[0]), grow))
+		return out
+
+	func mesh(key: String, grow := 0.0) -> ArrayMesh:
+		return VehicleModels.solid(sections(grow), key)
 
 	## A panel laid on the hull between z0..z1 and t0..t1, standing grow
 	## proud and depth deep (sx = -1 mirrors it to the left).
@@ -454,7 +459,7 @@ static func _cowl_top(k: VehicleModels, p: Node3D, outline: Array, y: float, ins
 			for q in piece:
 				swapped.append(Vector2(q.y, q.x))
 			shade.append_array(VehicleAircraft._fill(swapped))
-	var base: Color = col if col is Color else Mats._preset(mat).get("col_a", Color(0.5, 0.5, 0.5))
+	var base: Color = col if col is Color else MaterialPresets.of(mat).get("col_a", Color(0.5, 0.5, 0.5))
 	var layers: Array = []
 	if shade.size() >= 3:
 		layers.append([shade, Color(base.r * 0.8, base.g * 0.8, base.b * 0.8), mat])
@@ -622,7 +627,7 @@ static func _number(k: VehicleModels, fixed: String, places: Array, salt := 0) -
 static func _weep(k: VehicleModels, p: Node3D, h: Hull, z0: float, z1: float, y: float, count: int, length: float, mat: String, col: Variant = null, lift := 0.004) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([k.kit_seed, 29, roundi(z0 * 10.0)])
-	var base: Color = col if col is Color else Mats._preset(mat).get("col_a", Color(0.5, 0.5, 0.5))
+	var base: Color = col if col is Color else MaterialPresets.of(mat).get("col_a", Color(0.5, 0.5, 0.5))
 	for sd: float in [1.0, -1.0]:
 		for i in count:
 			var z := lerpf(z0, z1, (float(i) + rng.randf_range(0.15, 0.85)) / float(count))
@@ -1332,10 +1337,7 @@ static func _huron(k: VehicleModels, team: int) -> void:
 	_cowl_top(k, m, [-0.5, 5.0, 0.5, 5.0, 0.58, 5.4, 0.58, 6.9, -0.58, 6.9, -0.58, 5.4], 5.02, 0.08, [5.55, 6.45], _patchwork(k, 3, 2), mat, col)
 	var eng := Hull.new([[3.3, 3.55, 0.32, 0.32, 0.32], [3.6, 3.55, 0.47, 0.47, 0.47], [6.25, 3.55, 0.47, 0.47, 0.47], [6.95, 3.55, 0.33, 0.33, 0.33]], 8, 2.2, PI / 8)
 	for s: float in [-1.0, 1.0]:
-		var cowling_rings := []
-		for station: Array in eng.st:
-			cowling_rings.append(eng.ring(float(station[0])))
-		VehicleAircraft.cowling(k, m, cowling_rings, Vector3(s * 1.56, 0, 0), mat, col)
+		VehicleAircraft.cowling(k, m, eng.sections(), Vector3(s * 1.56, 0, 0), mat, col)
 		VehicleAircraft.intake_face(k, m, Vector3(s * 1.56, 3.55, 3.29), 0.3, Vector3.FORWARD, 0.13)
 		k._box(m, Vector3(0.32, 0.3, 0.12), Vector3(s * 1.56, 3.55, 6.98), "plain", dark, Vector3.ZERO, false)
 		k._box(m, Vector3(0.5, 0.18, 1.6), Vector3(s * 1.12, 3.5, 4.9), mat, col)
@@ -1583,10 +1585,7 @@ static func _mohawk(k: VehicleModels, team: int) -> void:
 	_cowl_top(k, m, [-0.6, -5.05, 0.6, -5.05, 0.82, -4.35, 0.82, 0.9, 0.5, 1.8, -0.5, 1.8, -0.82, 0.9, -0.82, -4.35], 3.6, 0.22, [-4.0, -3.1, -1.9, -0.9], _patchwork(k, 5, 1), hi[0], hi[1])
 	var eng := Hull.new([[-4.75, 3.25, 0.3, 0.3, 0.3], [-4.55, 3.25, 0.38, 0.4, 0.36], [-1.9, 3.25, 0.38, 0.4, 0.36], [-1.3, 3.25, 0.3, 0.32, 0.28]], 10, 2.4)
 	for s: float in [-1.0, 1.0]:
-		var cowling_rings := []
-		for station: Array in eng.st:
-			cowling_rings.append(eng.ring(float(station[0])))
-		VehicleAircraft.cowling(k, m, cowling_rings, Vector3(s * 0.98, 0, 0), hi[0], hi[1])
+		VehicleAircraft.cowling(k, m, eng.sections(), Vector3(s * 0.98, 0, 0), hi[0], hi[1])
 		VehicleAircraft.intake_face(k, m, Vector3(s * 0.98, 3.25, -4.76), 0.27, Vector3.FORWARD, 0.1)
 		VehicleAircraft.turbine_exhaust(k, m, Vector3(s * 1.0, 3.25, -1.45), Vector3(s * 1.42, 3.3, -1.0), 0.2, 0.18)
 	k._add(m, VehicleModels.loft("heli_mo_eng2", [-0.45, -0.9, 0.45, -0.9, 0.5, 1.9, -0.5, 1.9], [-0.3, -0.75, 0.3, -0.75, 0.34, 1.6, -0.34, 1.6], 3.5, 4.0, 0.14, 0.0, true), hi[0], hi[1], Vector3.ZERO)
@@ -1834,10 +1833,7 @@ static func _kajman(k: VehicleModels, team: int) -> void:
 	_cowl_top(k, m, [-0.35, -2.6, 0.35, -2.6, 0.48, -2.0, 0.48, 0.4, 0.25, 1.0, -0.25, 1.0, -0.48, 0.4, -0.48, -2.0], 3.32, 0.08, [-1.95, -0.85, 0.3], _patchwork(k, 4, 1), mat, col)
 	var eng := Hull.new([[-3.1, 2.95, 0.3, 0.3, 0.3], [-2.85, 2.95, 0.42, 0.42, 0.42], [0.3, 2.95, 0.42, 0.42, 0.4], [0.75, 2.95, 0.34, 0.34, 0.32]], 10, 2.2)
 	for s: float in [-1.0, 1.0]:
-		var cowling_rings := []
-		for station: Array in eng.st:
-			cowling_rings.append(eng.ring(float(station[0])))
-		VehicleAircraft.cowling(k, m, cowling_rings, Vector3(s * 1.0, 0, 0), mat, col)
+		VehicleAircraft.cowling(k, m, eng.sections(), Vector3(s * 1.0, 0, 0), mat, col)
 		# the dust protector: a cone ahead of a dark annular intake
 		VehicleAircraft.intake_face(k, m, Vector3(s * 1.0, 2.95, -3.08), 0.4, Vector3.FORWARD, 0.0, 0.0, 0, 0, Vector2(0.42, 0.36), mat, col)
 		VehicleAircraft.turbine_exhaust(k, m, Vector3(s * 1.0, 2.95, 0.7), Vector3(s * 1.3, 2.75, 1.5), 0.3, 0.26, mat, col)
@@ -2094,10 +2090,7 @@ static func _taru(k: VehicleModels, team: int) -> void:
 	_cowl_top(k, m, [-0.3, -3.9, 0.3, -3.9, 0.4, -3.2, 0.4, 0.4, 0.22, 0.95, -0.22, 0.95, -0.4, 0.4, -0.4, -3.2], 4.62, 0.07, [-3.0, -1.6, -0.4], _patchwork(k, 4, 1), mat, col)
 	var eng := Hull.new([[-3.7, 4.36, 0.26, 0.26, 0.26], [-3.45, 4.36, 0.36, 0.36, 0.36], [-0.7, 4.36, 0.36, 0.36, 0.36], [-0.2, 4.36, 0.27, 0.27, 0.27]], 10, 2.2)
 	for s: float in [-1.0, 1.0]:
-		var cowling_rings := []
-		for station: Array in eng.st:
-			cowling_rings.append(eng.ring(float(station[0])))
-		VehicleAircraft.cowling(k, m, cowling_rings, Vector3(s * 0.66, 0, 0), mat, col)
+		VehicleAircraft.cowling(k, m, eng.sections(), Vector3(s * 0.66, 0, 0), mat, col)
 		VehicleAircraft.intake_face(k, m, Vector3(s * 0.66, 4.36, -3.71), 0.24, Vector3.FORWARD, 0.1)
 		VehicleAircraft.turbine_exhaust(k, m, Vector3(s * 0.66, 4.36, -0.25), Vector3(s * 0.95, 4.42, 0.25), 0.2, 0.17)
 		k._team_mark(m, team, Vector3(s * 0.4, 3.62, 5.6), Vector3(0.02, 0.24, 0.9))
@@ -2156,7 +2149,7 @@ static func _taru(k: VehicleModels, team: int) -> void:
 	for i: int in _patchwork(k, 5, 23):
 		var lane: float = [0.56, -0.86][i % 2]
 		refit.append_array(VehicleAircraft._fill(PackedVector2Array([Vector2(bounds[i], lane), Vector2(bounds[i + 1], lane), Vector2(bounds[i + 1], lane + 0.3), Vector2(bounds[i], lane + 0.3)])))
-	var pbase: Color = col if col is Color else Mats._preset(mat).get("col_a", Color(0.5, 0.5, 0.5))
+	var pbase: Color = col if col is Color else MaterialPresets.of(mat).get("col_a", Color(0.5, 0.5, 0.5))
 	var pod_layers: Array = []
 	if refit.size() >= 3:
 		pod_layers.append([refit, pbase.darkened(0.16), mat])

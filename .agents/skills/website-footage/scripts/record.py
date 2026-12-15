@@ -12,6 +12,10 @@ so a slow render never drops a frame: a take of N frames is N/30 seconds of
 game time however long it takes to draw (about 5 frames a second, slower with
 several running).
 
+Every take waits for its turn in the machine-wide render queue
+(tools/machine_queue.py), so --jobs only says how many may wait at once: by
+default one take renders at a time on the computer, whichever session asked.
+
 The game runs from a private copy of the project (WORK/project) with a
 private render surface on macOS or an off-screen window on other desktops. The copy
 is refreshed from the repo (and re-imported) before recording unless
@@ -43,6 +47,9 @@ REPO = SKILL.parents[2]
 sys.path.insert(0, str(HERE))
 from avi import Avi  # noqa: E402
 
+sys.path.insert(0, str(REPO / "tools"))
+import machine_queue  # noqa: E402  (one render at a time on the whole machine, across sessions)
+
 # what the game needs to run; everything else in the repo stays behind
 SKIP = {".git", ".github", ".claude", ".godot", "web", "matchmaker", "docs", "design", "changelog", "node_modules", "export", "build"}
 
@@ -68,7 +75,7 @@ def work_dir(arg: str | None) -> Path:
 def find_godot(arg: str | None) -> str:
     g = arg or os.environ.get("GODOT") or shutil.which("godot") or shutil.which("godot4")
     if not g or not Path(g).exists() and not shutil.which(g):
-        sys.exit("No Godot: pass --godot PATH or set GODOT to the Godot 4.7 editor binary.")
+        sys.exit("No Godot: pass --godot PATH or set GODOT to the Godot 4.8 editor binary.")
     return g
 
 
@@ -87,7 +94,8 @@ def sync(godot: str, proj: Path) -> None:
             shutil.copy2(p, proj / p.name)
     (proj / "override.cfg").write_text(OVERRIDE, newline="\n")
     print(f"importing the project copy in {proj} ...", flush=True)
-    r = subprocess.run([godot, "--headless", "--path", str(proj), "--import"], capture_output=True, text=True, timeout=900)
+    r = machine_queue.run([godot, "--headless", "--path", str(proj), "--import"], "build", f"import footage copy {proj}",
+                          capture_output=True, text=True, timeout=900)
     bad = [line for line in (r.stdout + r.stderr).splitlines() if "SCRIPT ERROR" in line or "Parse Error" in line]
     if r.returncode or bad:
         sys.exit("Godot import failed:\n" + ("\n".join(bad[:10]) or r.stderr[-1000:]))
@@ -153,8 +161,8 @@ def record(godot: str, proj: Path, out: Path, name: str, take: dict, common: lis
         f.write(" ".join(cmd) + "\n\n")
         f.flush()
         try:
-            result = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, timeout=300 + (frames or 2400) * 0.8,
-                           env={**os.environ, **take.get("env", {})})
+            result = machine_queue.run(cmd, "render", f"footage take {name}", stdout=f, stderr=subprocess.STDOUT,
+                                       timeout=300 + (frames or 2400) * 0.8, env={**os.environ, **take.get("env", {})})
         except subprocess.TimeoutExpired:
             raise RuntimeError(f"{name} timed out (see {log})") from None
     text = log.read_text(encoding="utf-8", errors="replace")
@@ -186,7 +194,7 @@ def main() -> None:
     ap.add_argument("--render", nargs="+", metavar="OUTPUT", help="record the takes and build the named clips or stills")
     ap.add_argument("--install", action="store_true", help="also copy the rendered outputs into the website")
     ap.add_argument("--list", action="store_true")
-    ap.add_argument("--jobs", type=int, default=3, help="takes recorded at once (they share the GPU)")
+    ap.add_argument("--jobs", type=int, default=3, help="takes started at once (each still waits for a turn in the machine-wide render queue)")
     ap.add_argument("--godot")
     ap.add_argument("--work")
     ap.add_argument("--recipe", type=Path, default=SKILL / "shots.json", help="use this saved capture and edit recipe")

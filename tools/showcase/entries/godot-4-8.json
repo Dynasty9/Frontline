@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/godot-4-8.md",
+  "summary": "The game moves to Godot 4.8, and the simulation takes 6-7% less time a tick with every fight unchanged.",
+  "medium": "measurement",
+  "stage": "tools/perf_ab.py stress battle",
+  "rationale": "A speed-up nobody can see: the same seeded stress battle timed on both engines in alternating pairs, so the change is told from noise.",
+  "source_ref": "65905b7438f15e4d1c5db12ba31f917ad0f6b91e on Godot 4.7.2 against this branch on Godot 4.8",
+  "capture": {
+    "command": "python tools/perf_ab.py --base <4.7.2 checkout> --base-godot <Godot 4.7.2> --godot <Godot 4.8> --mode {idle,combat} --rounds 6 --system soldiers --system 'tick total' --system 'tick p50'",
+    "conditions": "4-core Linux x86_64 VM, native extension built and copied into both trees, 480 men, 20 vehicles, map 2048, seed 3, 10 s warm-up, 15 s timed. Values are medians of 6 paired rounds in ms per tick.",
+    "combat_tick_total_ms": [35.32, 32.93],
+    "combat_soldiers_ms": [24.86, 23.23],
+    "idle_tick_total_ms": [17.13, 16.34],
+    "idle_soldiers_ms": [11.49, 10.93],
+    "same_fights": "tests/fixtures/xplat/battle.flr state dump (300 ticks) identical; --aivai --seed=11 --map-size=2048 600 s recording: all 299 fingerprints identical"
+  },
+  "sources": [],
+  "output": null
+}

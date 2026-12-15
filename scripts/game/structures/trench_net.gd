@@ -14,7 +14,7 @@ const HALF_W := 0.72  # half the trench width (m)
 const FLOOR_Y := -1.2
 const TILE := 16  # (16: _raster_into shifts by 4)
 
-var world
+var world: Variant
 var mask := PackedByteArray()
 var img: Image
 var tex: ImageTexture
@@ -34,7 +34,7 @@ var _depth_cache := {}  # shared mesh corners sample excavation once per rebuild
 var _seg_keys := {}  # what was cut last time, so only the changed ground is redone
 
 
-func _init(w) -> void:
+func _init(w: Variant) -> void:
 	world = w
 	name = "TrenchNet"
 
@@ -51,7 +51,7 @@ func _ready() -> void:
 	board_mat = _mat(BOARD_SHADER)
 	board_mat.set_shader_parameter("wood_color", load("res://assets/town/weathered_planks_color.jpg"))
 	board_mat.set_shader_parameter("wood_surface", load("res://assets/town/weathered_planks_surface.png"))
-	for material in [wall_mat, berm_mat, floor_mat]:
+	for material: Variant in [wall_mat, berm_mat, floor_mat]:
 		_bind_earth(material)
 
 	walls = _mi(wall_mat)
@@ -250,14 +250,14 @@ static func sd_seg(a: Vector3, b: Vector3, p: Vector3) -> float:
 	return Vector2(maxf(u, 0.0), maxf(v, 0.0)).length() + minf(maxf(u, v), 0.0) - CORNER
 
 
-static func inside(st, p: Vector3, margin := 0.0) -> bool:
+static func inside(st: Variant, p: Vector3, margin := 0.0) -> bool:
 	var sg := seg_of(st)
 	var recess := recess_of(st)
 	return minf(sd_seg(sg[0], sg[1], p), sd_seg(recess[0], recess[1], p) if not recess.is_empty() else INF) < -margin
 
 
 ## Exposed ends slope up to the surface; a connected end stays level through the junction.
-static func depth_at(st, p: Vector3, w, margin := 0.05) -> float:
+static func depth_at(st: Variant, p: Vector3, w: Variant, margin := 0.05) -> float:
 	if not inside(st, p, margin):
 		return 0.0
 	var depth: float = st.trench_depth()
@@ -267,7 +267,7 @@ static func depth_at(st, p: Vector3, w, margin := 0.05) -> float:
 	if absf(along) > half - 0.6:
 		var end: Vector3 = st.position + axis * half * signf(along)
 		var joined_depth := -1.0
-		for other in w._trenches_at(end):
+		for other: Variant in w._trenches_at(end):
 			if other != st and not other.gone and other.trench_depth() > 0.0 and inside(other, end, -0.1):
 				joined_depth = maxf(joined_depth, other.trench_depth())
 		if joined_depth >= 0.0:
@@ -279,7 +279,7 @@ static func depth_at(st, p: Vector3, w, margin := 0.05) -> float:
 ## Excavated trench segments as [a, b, depth] centre lines.
 func segments() -> Array:
 	var out := []
-	for st in world.structures:
+	for st: Variant in world.structures:
 		if st.gone or st.skind != StructureKind.TRENCH or st.trench_depth() <= 0.0:
 			continue
 		var seg := seg_of(st)
@@ -293,7 +293,7 @@ func segments() -> Array:
 
 
 ## Long bays have a rear recess, leaving the through route clear for passing.
-static func has_recess(st) -> bool:
+static func has_recess(st: Variant) -> bool:
 	return st.size.x >= 5.0 and st.eid % 3 == 0
 
 
@@ -305,39 +305,39 @@ const RECESS_SHELF := 2
 const DUGOUT_ROOM := 9  # a section's dugout held a section, packed in
 
 
-static func recess_kind(st) -> int:
+static func recess_kind(st: Variant) -> int:
 	return posmod(floori(st.eid / 3.0), 3)
 
 
 ## A finished section with a dugout under its back wall, its entrance still
 ## open (bombardment that brings the section in buries the stairs too).
-static func has_dugout(st) -> bool:
+static func has_dugout(st: Variant) -> bool:
 	return st.skind == StructureKind.TRENCH and not st.gone and st.built and has_recess(st) and recess_kind(st) == RECESS_DUGOUT and st.trench_depth() >= 0.85
 
 
 ## How many more the dugout takes: men freed or no longer below don't count.
-static func dugout_room(st) -> int:
+static func dugout_room(st: Variant) -> int:
 	var n := 0
-	for s in st.inside:
+	for s: Variant in st.inside:
 		if is_instance_valid(s) and not s.gone and s.hidden_reason == "dugout":
 			n += 1
 	return DUGOUT_ROOM - n
 
 
 ## Where men go down: the floor of the recess, in front of the door.
-static func dugout_door(st) -> Vector3:
+static func dugout_door(st: Variant) -> Vector3:
 	var rear: Vector3 = Basis(Vector3.UP, st.yaw) * Vector3(0, 0, -st._enemy_side())
 	return st.position + rear * 1.25
 
 
-static func recess_of(st) -> Array:
+static func recess_of(st: Variant) -> Array:
 	if not has_recess(st):
 		return []
 	var rear: Vector3 = Basis(Vector3.UP, st.yaw) * Vector3(0, 0, -st._enemy_side())
 	return [st.position + rear * 0.35, st.position + rear * 1.25]
 
 
-static func seg_of(st) -> Array:
+static func seg_of(st: Variant) -> Array:
 	var d := Basis(Vector3.UP, st.yaw) * Vector3(st.size.x * 0.5, 0, 0)
 	return [st.position - d, st.position + d]
 
@@ -346,13 +346,13 @@ static func seg_of(st) -> Array:
 ## since the last rebuild; empty the first time (everything is redone).
 func _changed_area(segs: Array) -> Rect2:
 	var keys := {}
-	for s in segs:
+	for s: Variant in segs:
 		keys[str(s)] = s
 	var first := _seg_keys.is_empty()
 	var area := Rect2()
 	var any := false
-	for pair in [[keys, _seg_keys], [_seg_keys, keys]]:
-		for k in pair[0]:
+	for pair: Variant in [[keys, _seg_keys], [_seg_keys, keys]]:
+		for k: Variant in pair[0]:
 			if pair[1].has(k):
 				continue
 			var s: Array = pair[0][k]
@@ -380,7 +380,7 @@ func rebuild() -> void:
 ## Whether the network's segments differ from those last drawn (and noted so).
 func _changed(segs: Array) -> bool:
 	var sig := str(segs.size())
-	for s in segs:
+	for s: Variant in segs:
 		sig += "|" + str(s)
 	if sig == _sig:
 		return false
@@ -464,7 +464,7 @@ func _wp(x: float, z: float) -> Vector3:
 func _prepare_depths() -> void:
 	_depth_cache.clear()
 	_depth_shapes.clear()
-	for st in world.structures:
+	for st: Variant in world.structures:
 		if st.gone or st.skind != StructureKind.TRENCH or st.trench_depth() <= 0.0:
 			continue
 		if world.has_view and st.model != null:
@@ -472,12 +472,12 @@ func _prepare_depths() -> void:
 		var ends := seg_of(st)
 		var joins := [-1.0, -1.0]
 		for i in 2:
-			for other in world._trenches_at(ends[i]):
+			for other: Variant in world._trenches_at(ends[i]):
 				if other != st and not other.gone and other.trench_depth() > 0.0 and inside(other, ends[i], -0.1):
 					joins[i] = maxf(joins[i], other.trench_depth())
 		var recess := recess_of(st)
 		var bounds := Rect2(Vector2(ends[0].x, ends[0].z), Vector2.ZERO).expand(Vector2(ends[1].x, ends[1].z))
-		for point in recess:
+		for point: Variant in recess:
 			bounds = bounds.expand(Vector2(point.x, point.z))
 		_depth_shapes[st.eid] = {"a": ends[0], "b": ends[1], "recess": recess, "bounds": bounds.grow(HALF_W + 0.31), "depth": st.trench_depth(),
 			"axis": Basis(Vector3.UP, st.yaw) * Vector3.RIGHT, "half": st.size.x * 0.5, "joins": joins}
@@ -488,7 +488,7 @@ func _draw_depth(p: Vector3, margin: float) -> float:
 	if _depth_cache.has(key):
 		return _depth_cache[key]
 	var result := 0.0
-	for st in world._trenches_at(p):
+	for st: Variant in world._trenches_at(p):
 		if not _depth_shapes.has(st.eid):
 			continue
 		var shape: Dictionary = _depth_shapes[st.eid]
@@ -524,7 +524,7 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 	bst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var nw := 0
 	var contour := []
-	for t in tiles:
+	for t: Variant in tiles:
 		var tx: int = t.x * TILE
 		var tz: int = t.y * TILE
 		for z in range(tz - 1, tz + TILE):
@@ -554,7 +554,7 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 						inside_c += corners[k]
 						ni += 1
 				inside_c /= maxf(1, ni)
-				for e in _EDGES[idx]:
+				for e: Variant in _EDGES[idx]:
 					var q0: Vector3 = em[e[0]]
 					var q1: Vector3 = em[e[1]]
 					if q0.distance_to(q1) < 0.0005:
@@ -576,7 +576,7 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 	var dst := SurfaceTool.new()
 	dst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var board_count := 0
-	for s in segs:
+	for s: Variant in segs:
 		if s[2] < 1.0:
 			continue
 		var a: Vector3 = s[0]
@@ -622,7 +622,7 @@ func _board(dst: SurfaceTool, q: Array, uv: Array, thickness: float) -> void:
 		var a: Vector3 = q[edge]
 		var b: Vector3 = q[next]
 		dst.set_normal((b - a).cross(Vector3.UP).normalized())
-		for vertex in [[a, uv[edge]], [b, uv[next]], [b - Vector3.UP * thickness, uv[next]], [a, uv[edge]], [b - Vector3.UP * thickness, uv[next]], [a - Vector3.UP * thickness, uv[edge]]]:
+		for vertex: Variant in [[a, uv[edge]], [b, uv[next]], [b - Vector3.UP * thickness, uv[next]], [a, uv[edge]], [b - Vector3.UP * thickness, uv[next]], [a - Vector3.UP * thickness, uv[edge]]]:
 			dst.set_uv(vertex[1])
 			dst.add_vertex(vertex[0])
 
@@ -677,7 +677,7 @@ func _wall(wst: SurfaceTool, p0: Vector3, p1: Vector3, inside_c: Vector3) -> voi
 		var lower_left := a + Vector3(0, lerpf(ha, -da, t1), 0) + na * cut_relief(a, t1)
 		var lower_right := b + Vector3(0, lerpf(hb, -db, t1), 0) + nb * cut_relief(b, t1)
 		var normals := [cut_normal(a, na, da, t0), cut_normal(b, nb, db, t0), cut_normal(a, na, da, t1), cut_normal(b, nb, db, t1)]
-		for v in [[left, Vector2(0, da * t0), normals[0]], [lower_right, Vector2(1, db * t1), normals[3]], [right, Vector2(1, db * t0), normals[1]],
+		for v: Variant in [[left, Vector2(0, da * t0), normals[0]], [lower_right, Vector2(1, db * t1), normals[3]], [right, Vector2(1, db * t0), normals[1]],
 				[left, Vector2(0, da * t0), normals[0]], [lower_left, Vector2(0, da * t1), normals[2]], [lower_right, Vector2(1, db * t1), normals[3]]]:
 			wst.set_uv(v[1])
 			wst.set_normal(v[2])
@@ -696,13 +696,13 @@ func _wall(wst: SurfaceTool, p0: Vector3, p1: Vector3, inside_c: Vector3) -> voi
 		var fb := sb + eb - Vector3.UP * 0.055
 		wst.set_color(Color(0, 0.5, 0.5, minf(da, db) / 1.2))
 		wst.set_normal(Vector3.UP)
-		for p in [sa, tb, sb, sa, ta, tb]:
+		for p: Variant in [sa, tb, sb, sa, ta, tb]:
 			wst.set_uv(Vector2(p.x + p.z, minf(da, db) - 0.3))
 			wst.add_vertex(p)
-		for strip in [[ta, tb, fa, fb, (n + Vector3.UP).normalized()], [fa, fb, bl + ea, br + eb, n]]:
+		for strip: Variant in [[ta, tb, fa, fb, (n + Vector3.UP).normalized()], [fa, fb, bl + ea, br + eb, n]]:
 			wst.set_normal(strip[4])
 			wst.set_color(Color(0, n.x * 0.5 + 0.5, n.z * 0.5 + 0.5, minf(da, db) / 1.2))
-			for p in [strip[0], strip[2], strip[3], strip[0], strip[3], strip[1]]:
+			for p: Variant in [strip[0], strip[2], strip[3], strip[0], strip[3], strip[1]]:
 				wst.set_uv(Vector2(p.x + p.z, (a.y + b.y) * 0.5 - p.y))
 				wst.add_vertex(p)
 
@@ -743,7 +743,7 @@ func _berms(bst: SurfaceTool, contour: Array) -> void:
 			while true:
 				var end: Vector3 = pts.back() if dirn == 0 else pts.front()
 				var nxt := -1
-				for j in at.get(_key(end), []):
+				for j: Variant in at.get(_key(end), []):
 					if not used[j]:
 						nxt = j
 						break
@@ -806,7 +806,7 @@ func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
 		if ((pts[b] as Vector3) - (pts[a] as Vector3)).cross(Vector3.UP).dot(inward) > 0.0:
 			a = i + 1
 			b = i
-		for v in [[lip[a], lip_normals[a], 0.0], [lip[b], lip_normals[b], 0.0], [crest[b], crest_normals[b], 0.5], [lip[a], lip_normals[a], 0.0], [crest[b], crest_normals[b], 0.5], [crest[a], crest_normals[a], 0.5],
+		for v: Variant in [[lip[a], lip_normals[a], 0.0], [lip[b], lip_normals[b], 0.0], [crest[b], crest_normals[b], 0.5], [lip[a], lip_normals[a], 0.0], [crest[b], crest_normals[b], 0.5], [crest[a], crest_normals[a], 0.5],
 				[crest[a], crest_normals[a], 0.5], [crest[b], crest_normals[b], 0.5], [toe[b], toe_normals[b], 1.0], [crest[a], crest_normals[a], 0.5], [toe[b], toe_normals[b], 1.0], [toe[a], toe_normals[a], 1.0]]:
 			bst.set_normal(v[1])
 			bst.set_uv(Vector2(v[2], 0))

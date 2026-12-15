@@ -1,0 +1,22 @@
+{
+  "entry": "changelog/unreleased/warships-and-torpedoes.md",
+  "summary": "Torpedo boats, cruisers and battleships join each side's navy; torpedoes home on ships; the AI uses them.",
+  "medium": "motion",
+  "stage": "python tools/launch.py look --engine=--write-movie --engine=build/warships/take.avi -- --scenario=fleet --seed=1 --nohud --perf=0 --focus=410,10 --zoom=110 --pitch=-14 --cam-yaw=2.4 --quit-after=23 (Godot 4.8, 30 fps, 1600x900; frames 270-689 kept, 14 s from t=9; VP9 CRF 34 capped at 7.5 Mbit/s, no audio; poster is frame 582) at 8b4ea6da5",
+  "rationale": "The ships, their torpedoes and the bombardment only make sense in motion: one take of the fleet scenario shows torpedo boats hitting each other while the battleship's and cruiser's shells land on the beach.",
+  "source_ref": "claude/project-thread-lvidr6",
+  "sources": [
+    {
+      "file": "changelog/unreleased/warships-and-torpedoes/warships-and-torpedoes.webm",
+      "sha256": "b2f86da9fa07f9a84031921a8cfc0dc9a2e1fb8f74c8588f71eacb1dcfd0ae43",
+      "caption": "Torpedo boats trade torpedoes off the beach while a battleship and a cruiser shell the shore."
+    },
+    {
+      "file": "changelog/unreleased/warships-and-torpedoes/warships-and-torpedoes.jpg",
+      "sha256": "5f3f51248c5f7bf58b9d8c5ca4ca887f77bf59cff7105ede0fed6ba5f81528b0",
+      "caption": "Torpedo hits on both sides' boats as the broadside lands on the beach."
+    }
+  ],
+  "output": null,
+  "rendered_on": "RTX 3090, Forward+, High"
+}

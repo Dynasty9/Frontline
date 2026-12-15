@@ -117,7 +117,7 @@ func test_a_soldier_with_a_heart_feeds_the_dog_at_his_feet() -> void:
 	var dog := _pet(world, Pet.DOG, Vector3(1.0, 0, 0))
 	var fed := false
 	for i in 20:
-		if s.maybe_feed(dog):
+		if SoldierDowntime.maybe_feed(s, dog):
 			fed = true
 			break
 	check(fed, "he gives it something")
@@ -125,7 +125,7 @@ func test_a_soldier_with_a_heart_feeds_the_dog_at_his_feet() -> void:
 	for i in 60:
 		if s.task == "":
 			break
-		s._feed_tick(0.1)
+		SoldierDowntime.feed_tick(s, 0.1)
 	eq(s.task, "", "done")
 	check(float(dog.fond.get(s.eid, 0.0)) > 0.0, "it likes him")
 	world.free()
