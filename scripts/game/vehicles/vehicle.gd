@@ -125,9 +125,6 @@ var halted_t := 0.0  # (host) when it last moved
 # artillery: fire missions queued by the player, the salvo in progress
 var fire_queue: Array = []
 var arty_t := 4.0
-var _salvo := 0
-var _salvo_t := 0.0
-var _salvo_at := Vector3.INF
 var _lay_yaw := INF  # where the gun is laid (turret yaw), INF: on the target
 var _svc_t := 0.0
 # troop-carrying helicopters and drones: where they've been sent
@@ -864,7 +861,7 @@ func sim(dt: float) -> void:
 		_dismount_check(dt)
 		# a warship's main battery bombards the shore as she steams (Warship)
 		if vdef.has("art"):
-			_arty_tick(dt)
+			artillery.tick(dt)
 		if _lay_yaw == INF or not vdef.has("art"):
 			_turret_tick(dt)
 		_fire_tick()
@@ -890,7 +887,7 @@ func sim(dt: float) -> void:
 			_stabilization_rate = absf(correction) / maxf(dt, 0.00001)
 		_dismount_check(dt)
 		if vdef.has("art"):
-			_arty_tick(dt)
+			artillery.tick(dt)
 		if _lay_yaw == INF or not vdef.has("art"):
 			_turret_tick(dt)
 		_fire_tick()
@@ -900,7 +897,7 @@ func sim(dt: float) -> void:
 		if not crushes and smash_t <= 0.0:
 			smash_t = 0.15
 			hull.smash()
-	var laid := _salvo > 0 or (vdef.has("art") and world.time - last_fire_t < 4.0)
+	var laid := artillery.salvo > 0 or (vdef.has("art") and world.time - last_fire_t < 4.0)
 	if vdef.has("sam_setup"):
 		# a missile battery raises its canisters as the last thing in setting up
 		# (the pack takes a couple of seconds to come up), so it stands raised
@@ -1033,100 +1030,7 @@ func pack_mouth() -> Array:
 
 # --- self-propelled artillery ---------------------------------------------------------
 
-## Halted, it lays its gun (or raises its launcher) on spotted enemies in
-## range - or on the player's fire missions - and fires a salvo, then reloads.
-func _arty_tick(dt: float) -> void:
-	var a: Dictionary = vdef.art
-	if _salvo > 0:
-		var want := Defs.yaw_of(Defs.flat(_salvo_at - position)) - rotation.y
-		_slew_turret(want, dt)
-		_lay_yaw = want
-		_salvo_t -= dt
-		if _salvo_t <= 0.0 and absf(wrapf(want - turret_yaw, -PI, PI)) < 0.06:
-			_fire_shell(a)
-			_salvo -= 1
-			_salvo_t = float(a.get("gap", 0.8))
-			if _salvo <= 0:
-				_lay_yaw = INF
-		return
-	if path_pending or (path_i < path.size() and not piloted and not is_boat()) or world.time < arty_t:
-		return
-	var tp := Vector3.INF
-	var gid := FireMission.gun_of_art(a)
-	_salvo_rounds = []
-	if not fire_queue.is_empty():
-		var job: Variant = fire_queue.pop_front()
-		if job is Array:
-			# a fire mission: one aim point a round, laid in its sheaf
-			_salvo_rounds = job
-			tp = Vector3.ZERO
-			for r: Array in _salvo_rounds:
-				tp += r[0] as Vector3
-			tp /= float(maxi(1, _salvo_rounds.size()))
-		else:
-			tp = job
-	elif not piloted:
-		tp = world.rules.mortar_target(team, position, float(FireMission.gun(gid).min), float(FireMission.gun(gid).max))
-	if tp == Vector3.INF:
-		# (a crew look again in a couple of seconds; a player's trigger isn't kept waiting)
-		if not piloted:
-			arty_t = world.time + 2.0
-		return
-	_salvo_at = tp
-	_salvo = int(a.get("salvo", 3)) if _salvo_rounds.is_empty() else _salvo_rounds.size()
-	_salvo_i = 0
-	_salvo_t = float(a.get("lay", 2.0))
-	# (a longer mission than one salvo takes the gun that much longer to be ready again)
-	arty_t = world.time + float(a.get("cd", 18.0)) * maxf(1.0, float(_salvo) / float(a.get("salvo", 3)))
-	world.stat("arty_mission")
-
-
-var _salvo_rounds: Array = []  # the fire mission being fired: [aim, kind, mission, first, last] a round (empty: a salvo on _salvo_at)
-var _salvo_i := 0
-
-
-func _fire_shell(a: Dictionary) -> void:
-	var fwd := Defs.dir_of(rotation.y + turret_yaw)
-	var from := position + Vector3(0, float(vdef.get("gun_h", 2.2)) + 1.2, 0) + fwd * float(a.get("muzzle", 4.0))
-	var mounts: Array = a.get("mounts", [])
-	if not mounts.is_empty():
-		# a warship's salvo leaves her turrets in turn, each where it stands on her deck
-		var z := float(mounts[_salvo % mounts.size()])
-		from = position + Defs.dir_of(rotation.y) * -z + Vector3(0, float(vdef.get("gun_h", 2.2)) + 0.6, 0) + fwd * float(a.get("muzzle", 4.0))
-	var gid := FireMission.gun_of_art(a)
-	var aim := _salvo_at
-	var mission := 0
-	var first := false
-	var last := false
-	if _salvo_i < _salvo_rounds.size():
-		var rd: Array = _salvo_rounds[_salvo_i]
-		aim = rd[0]
-		mission = int(rd[2])
-		first = bool(rd[3])
-		last = bool(rd[4])
-	_salvo_i += 1
-	var d := Defs.flat(aim - from).length()
-	var err := FireMission.errors(gid, d)
-	var bias := world.combat.lay(eid, from, aim, gid, mission)
-	var tp := FireMission.fall(world.rng, aim, Defs.flat(aim - from), Vector2(err.x, err.y), bias)
-	tp.y = 0.05
-	var shell := String(a.get("shell", "arty"))
-	var tof := FireMission.time_of_flight(gid, d)
-	world.spawn("projectile", {"ptype": shell, "team": team, "pos": from, "origin": from, "target": tp, "T": tof, "thrower": eid, "aim": Vector3(aim.x, 0.0, aim.z), "splash": first})
-	if shell == "grad":
-		world.fx_event([Fx.LAUNCH, from, (fwd + Vector3(0, 1.2, 0)).normalized()])
-	elif is_boat():
-		world.fx_event([Fx.NAVAL_GUN, from, fwd, 2.0 if shell == ProjectileKind.NAVAL else 1.0])
-		recoil(-fwd)
-	else:
-		world.fx_event([Fx.MORTAR, from])
-		recoil(-fwd)
-	last_fire_t = world.time
-	world.stat("arty_round")
-	if first:
-		world.send_msg(team, "info", "%s: shot, over. Time of flight %d." % [display_name(), int(roundf(tof))], aim)
-	if last:
-		world.stat("fm_complete")
+var artillery := VehicleArtillery.new(self)  # (host) laying the gun and firing its salvoes
 
 
 # --- support vehicles -----------------------------------------------------------------

@@ -199,7 +199,7 @@ static func _patrol(c: CommanderAI, v: Vehicle, roles: Dictionary) -> void:
 	var r: Dictionary = roles.get(v.eid, {})
 	if best and v.vdef.has("art") and not (best is Vehicle and best.is_boat()):
 		# a warship doesn't close the beach to fight what's on it: her guns
-		# reach far inland (Vehicle._arty_tick); she stands off, broadside on,
+		# reach far inland (VehicleArtillery.tick); she stands off, broadside on,
 		# out of the reach of anything ashore, and lets them work
 		var off := w.nav.nearest_boat(Vector3(w.water.coast_x(best.position.z) + 70.0, 0, best.position.z), 60.0) if not w.water.coast.is_empty() else Vector3.INF
 		if off != Vector3.INF and (String(r.get("role", "")) != "bombard" or w.time - float(r.get("t", 0.0)) > 40.0):
