@@ -1,0 +1,22 @@
+{
+  "entry": "changelog/unreleased/shells-shake-you-up.md",
+  "summary": "Near misses stun the commander on foot; bursts throw up the ground they land in and glow from inside.",
+  "medium": "motion",
+  "rendered_on": "RTX 3090, Forward+, Cinematic",
+  "stage": "Game capture, tools/launch.py film (Cinematic preset, Forward+, hidden desktop, 1600x900 movie writer at 30 fps) on an RTX 3090, Godot 4.8; before at 7b774e85, after at main 59b4bed12. --scenario=shelling --seed=3 --nohud --focus=-2,-20 --zoom=28 --pitch=-11 --set=shake:true, seconds 18-25, with --mood=snow, --mood=rain and --mood=night in turn; halves scaled to 800x450 side by side (before left). Then after only, full frame: --scenario=shelling --play --seed=3 --nohud --drop=-2,6 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=pitch:0.1 --set=shake:true, seconds 20.9-28.9. VP9, no audio; poster is the snow pair at 19.1 s.",
+  "rationale": "Snow, rain and night side by side, from the same seed and camera, show how the thrown earth and the glow in the dust changed. The on-foot part shows the stun coming and clearing. The muffling and the ear ringing are sound, which a silent clip can't show, and are described in the text.",
+  "source_ref": "claude/project-thread-cwgngv",
+  "sources": [
+    {
+      "file": "changelog/unreleased/shells-shake-you-up/shells-shake-you-up.webm",
+      "sha256": "c0cbf93769927ad5ba3d26544fd45a34c88581c7fed9201e6c3203d3fc35e23f",
+      "caption": "Snow, rain and night, before (left) and after (right), then the stun on foot"
+    },
+    {
+      "file": "changelog/unreleased/shells-shake-you-up/shells-shake-you-up.jpg",
+      "sha256": "bd0cc3ad423597419195d4f2b1878d18d9cbe7d816103850b561a2296001bdbf",
+      "caption": "Bursts on snow, before (left) and after (right)"
+    }
+  ],
+  "output": null
+}

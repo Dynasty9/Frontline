@@ -643,7 +643,7 @@ func _relink(k: int, before: Array) -> bool:
 		basis[k] = bas
 	cost_ver[k] = ver[k]
 	var nbas := bas.size()
-	var search := native_costs()
+	var search := _repair_costs()
 	if search != null:
 		cm = _cost_unknown(search, k, nodes, at, bp, cm, nbas)
 		if _unfinished:
@@ -707,6 +707,21 @@ static func native_costs() -> RefCounted:
 		if ClassDB.class_exists("ClusterCosts") and not OS.has_environment("FL_GD_COSTS"):
 			_native_costs = ClassDB.instantiate("ClusterCosts")
 	return _native_costs if OS.get_thread_caller_id() == OS.get_main_thread_id() else null
+
+
+## This graph's own native search for repairs (one a graph: it remembers
+## what it searched on this graph's ground, and reuses a cost for as long as
+## none of the ground that search looked at has changed), where the game has
+## the native search at all.
+var _repairs: RefCounted = null
+
+
+func _repair_costs() -> RefCounted:
+	if native_costs() == null:
+		return null
+	if _repairs == null:
+		_repairs = ClassDB.instantiate("ClusterCosts")
+	return _repairs
 
 
 ## Fills in the costs the loop in _relink is about to search for, all in one

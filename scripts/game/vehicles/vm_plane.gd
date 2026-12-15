@@ -554,17 +554,9 @@ static func prop(k: VehicleModels, p: Node3D, key: String, pos: Vector3, r: floa
 		if tipcol is Color:
 			k._add(bl, VehiclePropellers.blade("%s_t%d" % [key, i], direction, r * 0.9, r * 1.004, [0.0, chord * 0.64, 1.0, chord * 0.45], 0.32, 0.28, 0.15, dz), "paint", tipcol, Vector3.ZERO, srot)
 	if not k.wreck:
-		var disc := MeshInstance3D.new()
-		disc.name = "Blur"
-		var pm := PlaneMesh.new()
-		pm.size = Vector2(r, r) * 2.0
-		pm.orientation = PlaneMesh.FACE_Y if as_rotor else PlaneMesh.FACE_Z
-		disc.mesh = pm
 		# (the disc in the blades' own paint, as the rotors' are)
-		disc.material_override = VehiclePropellers.disc_material(nb, spin_r / r, bcol)
-		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		disc.visible = not as_rotor
-		pv.add_child(disc)
+		var face := PlaneMesh.FACE_Y if as_rotor else PlaneMesh.FACE_Z
+		VehiclePropellers.blur_disc(pv, Vector2(r, r) * 2.0, VehiclePropellers.disc_material(nb, spin_r / r, bcol), face, Vector3.ZERO, not as_rotor)
 	if as_rotor:
 		k.rotors.append(pv)
 	else:
@@ -1585,16 +1577,7 @@ static func lift_fan(k: VehicleModels, p: Node3D, _key: String, pos: Vector3, r:
 		var a := TAU * float(i) / 12.0
 		k._box(bl, Vector3(0.012, 0.05, r * 0.76), Vector3(sin(a) * r * 0.58, -0.02, cos(a) * r * 0.58), "gunmetal_w", null, Vector3(0, a, 0.6), false)
 	if not k.burnt:
-		var disc := MeshInstance3D.new()
-		disc.name = "Blur"
-		var pm := PlaneMesh.new()
-		pm.size = Vector2(r, r) * 2.0
-		disc.mesh = pm
-		disc.material_override = VehiclePropellers.disc_material(12, 0.22)
-		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		disc.position = Vector3(0, 0.02, 0)
-		disc.visible = false
-		rt.add_child(disc)
+		VehiclePropellers.blur_disc(rt, Vector2(r, r) * 2.0, VehiclePropellers.disc_material(12, 0.22), PlaneMesh.FACE_Y, Vector3(0, 0.02, 0))
 	k.rotors.append(rt)
 
 

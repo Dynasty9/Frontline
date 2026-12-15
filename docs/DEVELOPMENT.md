@@ -139,8 +139,8 @@ prints each verdict (`TUNER high: frame 41.0 ms, drawing 6.2, sim 3.1, gpu 35.4 
   texture filtering (anisotropic), view distance / detail (LOD), vegetation,
   effects quality, scorch marks and craters, ambient occlusion and its quality, screen-space indirect light,
   SDFGI global illumination, physical sky, screen-space reflections (wet ground), volumetric fog and smoke,
-  anti-aliasing (FXAA / SMAA / MSAA / MSAA + SMAA / TAA; High uses MSAA + SMAA; Ultra and Cinematic use
-  FSR 2 at full resolution, which stops thin edges crawling as the camera moves and stays as sharp as MSAA
+  anti-aliasing (FXAA / SMAA / MSAA / MSAA + SMAA / TAA; Low and Medium use FXAA and MSAA; High, Ultra and
+  Cinematic use FSR 2 at full resolution, which stops grass, wires and thin edges crawling as the camera moves and stays as sharp as MSAA
   even in a fast pan, with MSAA 4x in its place on OpenGL - TAA smears the procedural surfaces in motion), upscaler
   (bilinear / AMD FSR 1 / AMD FSR 2), render scale, sharpening.
 - **Lighting & Look:** time of day and weather (midday, golden hour, dawn, dusk, overcast, hazy, night with
@@ -483,6 +483,8 @@ FL_DEBUG_ROPE=1 (env)                                 every 4 s of that scenario
 --scenario=mounted                                    two halted IFVs drop only some of their men (Vehicle.dismount's n and squad)
 --scenario=convoy                                     a column of four drives down a dirt road: its dust trail by day, headlights in the air at night
 --scenario=naval                                      boats on the sea: an RHIB lands a squad under a patrol ship's guns, Rebel boats come out to fight
+--scenario=fleet                                      warships: torpedo boats, cruisers and a battleship fight a torpedo action and shell a Rebel cell on the beach
+--scenario=navy                                       the AI's navies alone: each side a dock, full FOBs and the sea branch researched
 --scenario=bridges                                    every kind of bridge over one river: a squad crosses by a footbridge, a humvee and a tank go round by road bridges
 --scenario=bridge_down                                a bridge bombed into the river (and the humvee on it), engineers mend it, a field bridge thrown across
 --scenario=bridge_blow                                engineers lay charges on a bridge, pull back up the road and blow it
