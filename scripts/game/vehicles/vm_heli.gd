@@ -716,17 +716,9 @@ static func _fan(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 		var bs := Basis.from_euler(Vector3(TAU * float(i) / float(nb) + sin(float(i) * 2.3) * 0.08, 0, 0))
 		_rbox(k, bl, bs, Vector3(0.02, r * 0.68, c), Vector3(0, r * 0.62, 0), "aircraft", Color(0.17, 0.17, 0.18), Vector3(0, 0.35, 0))
 	if not k.wreck:
-		var blur := MeshInstance3D.new()
-		blur.name = "Blur"
-		var disc := PlaneMesh.new()
-		disc.size = Vector2(r, r) * 1.92  # (inside the duct's lip)
-		disc.orientation = PlaneMesh.FACE_X
-		blur.mesh = disc
-		blur.material_override = VehicleModels._blur_mat()
+		# (inside the duct's lip)
+		var blur := VehiclePropellers.blur_disc(pivot, Vector2(r, r) * 1.92, VehicleModels._blur_mat(), PlaneMesh.FACE_X)
 		Mats.set_inst(blur, &"blade_count", float(nb))
-		blur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		blur.visible = false
-		pivot.add_child(blur)
 	k.tail_rotor = pivot
 	return pivot
 
@@ -2283,19 +2275,10 @@ static func _prop(k: VehicleModels, p: Node3D, pos: Vector3, r: float, nb := 2, 
 			continue
 		k._add(bl, blade, "plain", col, Vector3(0, r * 0.07, 0), Vector3(-PI / 2, phase + TAU * float(i) / float(nb), 0))
 	if not k.burnt:
-		var blur := MeshInstance3D.new()
-		blur.name = "Blur"
-		var disc := PlaneMesh.new()
-		disc.size = Vector2(r, r) * 2.0
-		blur.mesh = disc
 		# (a propeller's disc, in the blades' own plastic: broad blades on a
 		# small circle fill more of it than a rotor's, and one shared material
 		# per count and colour needs no per-object values)
-		blur.material_override = VehiclePropellers.disc_material(nb, 0.12, col)
-		blur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		blur.position = Vector3(0, r * 0.08, 0)
-		blur.visible = false
-		rp.add_child(blur)
+		VehiclePropellers.blur_disc(rp, Vector2(r, r) * 2.0, VehiclePropellers.disc_material(nb, 0.12, col), PlaneMesh.FACE_Y, Vector3(0, r * 0.08, 0))
 	k.rotors.append(rp)
 	return rp
 

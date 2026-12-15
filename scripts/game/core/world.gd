@@ -63,6 +63,10 @@ var vantages: Array[Structure] = []  # towers a man can climb and fight from (Va
 var minimap_rev := 0
 const MINIMAP_KINDS := {"floor": true, "roof": true, "bridge": true, "tall_wall": true}
 var fob_structures: Array[Structure] = []
+## The map's bridges, field bridges and quays, in the order they came (as in
+## `structures`): the AI commanders look at them every couple of seconds,
+## and walking every tree and wall on the map to find them took ~8 ms.
+var bridge_structures: Array[Structure] = []
 var owned_structures: Array[Structure] = []
 var net_out_bps := 0.0
 var net_in_bps := 0.0
@@ -863,6 +867,8 @@ func _register(e: Entity) -> void:
 			vantages.append(e)
 		if e.skind == StructureKind.FOB:
 			fob_structures.append(e)
+		elif e.skind == StructureKind.BRIDGE:
+			bridge_structures.append(e)
 	elif e is Projectile:
 		projectiles.append(e)
 		refresh_smoke_projectile(e)
@@ -915,6 +921,7 @@ func despawn(e: Entity) -> void:
 		replication.dirty_static.erase(e.eid)
 		sim_structures.erase(e)
 		fob_structures.erase(e)
+		bridge_structures.erase(e)
 		vantages.erase(e)
 		_shash_remove(e)
 		if terrain:
