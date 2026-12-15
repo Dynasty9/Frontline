@@ -53,7 +53,20 @@ import machine_queue  # noqa: E402  (one render at a time on the whole machine, 
 # what the game needs to run; everything else in the repo stays behind
 SKIP = {".git", ".github", ".claude", ".godot", "web", "matchmaker", "docs", "design", "changelog", "node_modules", "export", "build"}
 
-OVERRIDE = """[display]
+# The takes load their settings from a user folder of their own (USER_DIR), not
+# the player's: otherwise the time of day, the look and every other setting the
+# command line leaves alone come from whoever's computer records them, and the
+# footage changes with that person's settings. Nothing is ever saved there (the
+# game saves no settings when it is given switches), so every take starts from
+# the game's defaults plus its own switches.
+USER_DIR = "frontline-footage-settings"
+
+OVERRIDE = f"""[application]
+
+config/use_custom_user_dir=true
+config/custom_user_dir_name="{USER_DIR}"
+
+[display]
 
 window/size/mode=1
 window/size/borderless=true
@@ -64,6 +77,17 @@ window/size/no_focus=true
 movie_writer/mjpeg_quality=0.92
 movie_writer/fps=30
 """
+
+
+def footage_user_dir() -> Path:
+    """Where Godot puts user:// for the project copy (config/custom_user_dir_name)."""
+    if sys.platform == "win32":
+        base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return base / USER_DIR
 
 
 def work_dir(arg: str | None) -> Path:
@@ -93,6 +117,8 @@ def sync(godot: str, proj: Path) -> None:
         else:
             shutil.copy2(p, proj / p.name)
     (proj / "override.cfg").write_text(OVERRIDE, newline="\n")
+    # a settings file left there by hand would make the takes depend on it again
+    (footage_user_dir() / "settings.cfg").unlink(missing_ok=True)
     print(f"importing the project copy in {proj} ...", flush=True)
     r = machine_queue.run([godot, "--headless", "--path", str(proj), "--import"], "build", f"import footage copy {proj}",
                           capture_output=True, text=True, timeout=900)
@@ -152,7 +178,7 @@ def record(godot: str, proj: Path, out: Path, name: str, take: dict, common: lis
     if "scene" in take:
         cmd.append(take["scene"])
     cmd.append("--")
-    # the user's own settings.cfg is loaded: make sure the sound is up (it can be saved at 0)
+    # the takes' own settings start from the defaults (USER_DIR); the volume is set anyway
     if not embedded:
         cmd.append("--offscreen")
     cmd += ["--set=volume:0.8", f"--port={port}", *common, *take["args"]]

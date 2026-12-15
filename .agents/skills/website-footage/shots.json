@@ -9,83 +9,83 @@
     },
     "highlight-trenches": {
       "frames": 900,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=trenches", "--focus=-3,-31", "--zoom=58", "--pitch=-43", "--cam-yaw=-0.73", "--mood=golden"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=trenches", "--focus=-3,-31", "--zoom=58", "--pitch=-43", "--cam-yaw=-0.73", "--mood=golden"],
       "shows": ["trench assault"],
       "about": "A high oblique view keeps the zigzag trench, defenders and incoming fire in one frame."
     },
     "highlight-column": {
       "frames": 420,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=trenches", "--focus=0,54", "--zoom=56", "--pitch=-25", "--cam-yaw=2.72", "--mood=golden"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=trenches", "--focus=0,54", "--zoom=56", "--pitch=-25", "--cam-yaw=2.72", "--mood=golden"],
       "shows": ["armoured column"],
       "about": "Two tanks and two IFVs advance out of the assembly area with infantry following."
     },
     "highlight-mortars": {
       "frames": 210,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=defense", "--focus=2.7,16.2", "--zoom=8", "--pitch=-38", "--cam-yaw=0.9", "--mood=day"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=defense", "--focus=2.7,16.2", "--zoom=8", "--pitch=-38", "--cam-yaw=0.9", "--mood=day"],
       "shows": ["mortar team", "pit"],
       "about": "Hold on the mortar position and crew in the defensive line."
     },
     "highlight-mortar-burst": {
       "frames": 510,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=trenches", "--focus=9,-30", "--zoom=36", "--pitch=-29", "--cam-yaw=-0.85", "--demo-support=mortars", "--demo-at=2.4", "--mood=golden"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=trenches", "--focus=9,-30", "--zoom=36", "--pitch=-29", "--cam-yaw=-0.85", "--demo-support=mortars", "--demo-at=2.4", "--mood=golden"],
       "shows": ["mortar impacts", "trench line"],
       "about": "Mortar support lands around the front trench with the earthworks in frame."
     },
     "highlight-sea": {
       "frames": 1410,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus-vehicle=patrol_ship", "--vehicle-view=Behind"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus-vehicle=patrol_ship", "--vehicle-view=Behind"],
       "shows": ["sea assault", "patrol ship"],
       "about": "An exterior camera stays aboard the moving Mk VI as the Beachhead landing begins."
     },
     "trailer-patrol-pass": {
       "frames": 1140,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus-vehicle=patrol_ship", "--vehicle-view=Bow"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus-vehicle=patrol_ship", "--vehicle-view=Bow"],
       "shows": ["sea assault", "patrol ship"],
       "about": "Looking back from the bow, the whole patrol ship stays in frame while a second boat passes alongside."
     },
     "trailer-bridge-roof": {
       "frames": 1140,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus-vehicle=patrol_ship", "--vehicle-view=Bridge roof"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus-vehicle=patrol_ship", "--vehicle-view=Bridge roof"],
       "shows": ["Passing boat beside the patrol ship"],
       "about": "Continue the same pass from the bridge roof. The second bow crosses below the lens and the water between the hulls stays visible."
     },
     "highlight-flyover": {
       "scene": "res://tools/showcase/airstrike-camera.tscn",
       "frames": 510,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus=372,-10", "--zoom=67", "--pitch=-19", "--cam-yaw=1.2", "--demo-support=airstrike", "--demo-at=3"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus=372,-10", "--zoom=67", "--pitch=-19", "--cam-yaw=1.2", "--demo-support=airstrike", "--demo-at=3"],
       "shows": ["airstrike", "harbour"],
       "about": "A chase camera joins the support jet on the same seeded pass over the harbour."
     },
     "trailer-harbour-finale": {
       "scene": "res://tools/showcase/trailer-review/formation-pass.tscn",
       "frames": 450,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus=290.4156,16.97317", "--zoom=58", "--pitch=-17", "--cam-yaw=1.2", "--demo-support=airstrike", "--demo-at=3"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus=290.4156,16.97317", "--zoom=58", "--pitch=-17", "--cam-yaw=1.2", "--demo-support=airstrike", "--demo-at=3"],
       "shows": ["airstrike", "harbour"],
       "about": "Fly alongside the jet as it overtakes the camera. Carry the falling stores across the cut to the parked truck on the quay."
     },
     "trailer-quay-impact": {
       "scene": "res://tools/showcase/trailer-review/quay-impact.tscn",
       "frames": 490,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus=290.4156,16.97317", "--zoom=58", "--pitch=-17", "--cam-yaw=1.2", "--demo-support=airstrike", "--demo-at=3"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus=290.4156,16.97317", "--zoom=58", "--pitch=-17", "--cam-yaw=1.2", "--demo-support=airstrike", "--demo-at=3"],
       "shows": ["Intact harbour pickup, ground impacts and vehicle wreck"],
       "about": "Stay beside the same parked Beachhead truck before, during and after the native airstrike. Let the debris clear enough to see the burning wreck."
     },
     "trailer-quay-wreck": {
       "scene": "res://tools/showcase/trailer-review/quay-wreck.tscn",
       "frames": 490,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus=290.4156,16.97317", "--zoom=58", "--pitch=-17", "--cam-yaw=1.2", "--demo-support=airstrike", "--demo-at=3"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus=290.4156,16.97317", "--zoom=58", "--pitch=-17", "--cam-yaw=1.2", "--demo-support=airstrike", "--demo-at=3"],
       "shows": ["Burning pickup beside the harbour after the dust clears"],
       "about": "Look back towards the water from the far side of the same wreck. The sun catches the surviving paint on the cab and bed."
     },
     "convoy-hemtt": {
       "frames": 150,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_music:0,battle_music:false,vol_effects:0.85,vol_ambience:0.28,vol_ui:0,mute_bg:false,edge_pan:false,fov:35", "--scenario=roster", "--play", "--team=0", "--focus=0,0", "--focus-vehicle=hemtt", "--zoom=19", "--pitch=-15", "--pan=0,-3", "--cam-yaw=1.85", "--mood=overcast"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_music:0,battle_music:false,vol_effects:0.85,vol_ambience:0.28,vol_ui:0,mute_bg:false,edge_pan:false,fov:35", "--scenario=roster", "--play", "--team=0", "--focus=0,0", "--focus-vehicle=hemtt", "--zoom=19", "--pitch=-15", "--pan=0,-3", "--cam-yaw=1.85", "--mood=overcast"],
       "shows": ["hemtt", "vehicle fittings"],
       "about": "A low side view holds the HEMTT Transport as a second truck crosses the foreground."
     },
     "rollby-hunter": {
       "frames": 150,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_music:0,battle_music:false,vol_effects:0.85,vol_ambience:0.28,vol_ui:0,mute_bg:false,edge_pan:false,fov:35", "--scenario=roster", "--play", "--team=0", "--focus=0,0", "--focus-vehicle=hunter", "--zoom=14", "--pitch=-28", "--pan=0,-6", "--cam-yaw=2.62", "--mood=day"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_music:0,battle_music:false,vol_effects:0.85,vol_ambience:0.28,vol_ui:0,mute_bg:false,edge_pan:false,fov:35", "--scenario=roster", "--play", "--team=0", "--focus=0,0", "--focus-vehicle=hunter", "--zoom=14", "--pitch=-28", "--pan=0,-6", "--cam-yaw=2.62", "--mood=day"],
       "shows": ["hunter", "vehicle fittings"],
       "about": "The Hunter turns toward the camera, bringing its bonnet and recessed grille into view."
     },
@@ -93,7 +93,6 @@
       "scene": "res://tools/showcase/trailer-review/approaching-boats.tscn",
       "frames": 1095,
       "args": [
-        "--preset=high",
         "--seed=3",
         "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false",
         "--mission=beachhead"
@@ -107,7 +106,6 @@
       "scene": "res://tools/showcase/trailer-review/jet-and-harbour.tscn",
       "frames": 260,
       "args": [
-        "--preset=high",
         "--seed=3",
         "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false",
         "--mission=beachhead",
@@ -127,7 +125,6 @@
       "scene": "res://tools/showcase/trailer-review/underwing-release.tscn",
       "frames": 225,
       "args": [
-        "--preset=high",
         "--seed=3",
         "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false",
         "--mission=beachhead",
@@ -145,7 +142,6 @@
       "scene": "res://tools/showcase/trailer-review/armour-and-infantry.tscn",
       "frames": 495,
       "args": [
-        "--preset=high",
         "--seed=3",
         "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false",
         "--scenario=trenches",
@@ -166,7 +162,6 @@
       "scene": "res://tools/showcase/trailer-review/trench-barrage.tscn",
       "frames": 600,
       "args": [
-        "--preset=high",
         "--seed=3",
         "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false",
         "--scenario=trenches",
@@ -187,7 +182,6 @@
       "scene": "res://tools/showcase/trailer-review/trench-impact.tscn",
       "frames": 600,
       "args": [
-        "--preset=high",
         "--seed=3",
         "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false",
         "--scenario=trenches",
@@ -208,7 +202,6 @@
       "scene": "res://tools/showcase/trailer-review/trench-salvo.tscn",
       "frames": 795,
       "args": [
-        "--preset=high",
         "--seed=3",
         "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false",
         "--scenario=trenches",
@@ -235,67 +228,66 @@
     "trailer-trench-close": {
       "scene": "res://tools/showcase/trailer-review/trench-arrival.tscn",
       "frames": 1560,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=trenches", "--focus=9,-30", "--zoom=36", "--pitch=-29", "--cam-yaw=-0.85", "--demo-support=mortars", "--demo-at=2.4", "--mood=golden"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=trenches", "--focus=9,-30", "--zoom=36", "--pitch=-29", "--cam-yaw=-0.85", "--demo-support=mortars", "--demo-at=2.4", "--mood=golden"],
       "shows": ["Infantry entering a trench beside an armoured vehicle"],
       "about": "Let the squad reach the front line. The camera looks across the timber wall as the riflemen clear the rim."
     },
     "trailer-mortar-crew": {
       "scene": "res://tools/showcase/trailer-review/mortar-pit.tscn",
       "frames": 110,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=defense", "--mood=golden"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=defense", "--mood=golden"],
       "shows": ["Mortar crew at shoulder height"],
       "about": "Look across the pit. Keep the mortar on the left and the specialist visible above the sandbags as he vaults into position."
     },
     "trailer-pit-round": {
       "scene": "res://tools/showcase/trailer-review/pit-round.tscn",
       "frames": 1050,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=defense", "--mood=golden"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=defense", "--mood=golden"],
       "shows": ["Mortar crew in the occupied sandbag pit"],
       "about": "The crew reaches the sandbag pit at the start of the Defense scenario. Hold through its first shot with the rest of the field visible beyond the sandbags."
     },
     "trailer-pit-landing": {
       "scene": "res://tools/showcase/trailer-review/pit-landing.tscn",
       "frames": 1200,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=defense", "--mood=golden"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=defense", "--mood=golden"],
       "shows": ["The same round landing beyond the burning vehicle"],
       "about": "The Defense scenario plays from the same seed and start time as the pit view. Look past the wreck as the round enters the picture and dirt rises behind it."
     },
     "trailer-bridge-follow": {
       "frames": 5870,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=bridgehead", "--focus-vehicle=tank,1", "--vehicle-view=Behind"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=bridgehead", "--focus-vehicle=tank,1", "--vehicle-view=Behind"],
       "shows": ["Both Abrams following the village road"],
       "about": "Ride behind the second tank as the lead hull pulls down the lane. The next frame moves to the roadside camera on the same Bridgehead run."
     },
     "trailer-convoy-cab": {
       "frames": 5940,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=bridgehead", "--focus-vehicle=tank,1", "--vehicle-view=Periscope"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=bridgehead", "--focus-vehicle=tank,1", "--vehicle-view=Periscope"],
       "shows": ["Lead tank through the following crew’s periscope"],
       "about": "Stay with the Bridgehead column. From the second tank, see the first hull and its dust on the same stretch of road that just passed the outside camera."
     },
     "trailer-bridge-column": {
       "scene": "res://tools/showcase/trailer-review/bridge-column.tscn",
       "frames": 5970,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=bridgehead"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=bridgehead"],
       "shows": ["Two Abrams moving through the village in Bridgehead"],
       "about": "Let the Bridgehead mission run to the arrival of its armour. As the first tank crosses the roadside camera, the second emerges from the village against the mountain pass."
     },
     "trailer-beach-landing": {
       "scene": "res://tools/showcase/trailer-review/beach-landing.tscn",
       "frames": 855,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus=363,108", "--zoom=14", "--pitch=-19", "--cam-yaw=-1.97"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus=363,108", "--zoom=14", "--pitch=-19", "--cam-yaw=-1.97"],
       "shows": ["Landing squad leaving its RHIB", "Patrol ship beyond the beach"],
       "about": "The squad clears the bow and fans across the beach. Follow their movement at eye level as the patrol ship enters behind them."
     },
     "trailer-harbour-boats": {
       "frames": 540,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus-vehicle=rhib,1", "--vehicle-view=Helm"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=beachhead", "--focus-vehicle=rhib,1", "--vehicle-view=Helm"],
       "shows": ["Mountain coastline and the landing party"],
       "about": "From the playable Helm camera, look past the seated driver as a second launch crosses the bow and turns toward the beach."
     },
     "trailer-sling-liftoff": {
       "frames": 645,
       "args": [
-        "--preset=high",
         "--seed=4",
         "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false",
         "--mission=skyhook",
@@ -312,124 +304,124 @@
     },
     "trailer-sling": {
       "frames": 1275,
-      "args": ["--preset=high", "--seed=4", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=skyhook", "--play", "--team=0", "--mood=day", "--autoplay"],
+      "args": ["--seed=4", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=skyhook", "--play", "--team=0", "--mood=day", "--autoplay"],
       "shows": ["Mohawk carrying a tracked vehicle over the river"],
       "about": "Follow the Mohawk from beside the bridge rail. Its tail, nose and suspended Nyx cross the sky together before the cut to the cargo door.",
       "scene": "res://tools/showcase/trailer-review/sky-bridge.tscn"
     },
     "trailer-cargo-door": {
       "frames": 1275,
-      "args": ["--preset=high", "--seed=4", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=skyhook", "--play", "--team=0", "--focus-vehicle=mohawk", "--vehicle-view=Cargo door", "--mood=day", "--autoplay"],
+      "args": ["--seed=4", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=skyhook", "--play", "--team=0", "--focus-vehicle=mohawk", "--vehicle-view=Cargo door", "--mood=day", "--autoplay"],
       "shows": ["Nyx crossing the bridge on its sling"],
       "about": "The playable cargo-door view continues on the next frame of the same Sky Hook mission, looking past the landing gear as the bridge slips under the Nyx."
     },
     "trailer-roadside": {
       "scene": "res://tools/showcase/trailer-review/squad-order.tscn",
       "frames": 210,
-      "args": ["--preset=high", "--seed=4", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.18,vol_ui:0.35,mute_bg:false,wildlife:0,edge_pan:false", "--mission=skyhook", "--autoplay", "--play", "--team=0", "--select-first", "--zoom=14.5", "--pitch=-15", "--cam-yaw=2.84", "--mood=day", "--roadside"],
+      "args": ["--seed=4", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.18,vol_ui:0.35,mute_bg:false,wildlife:0,edge_pan:false", "--mission=skyhook", "--autoplay", "--play", "--team=0", "--select-first", "--zoom=14.5", "--pitch=-15", "--cam-yaw=2.84", "--mood=day", "--roadside"],
       "shows": ["Squad moving beside a helicopter lifting off"],
       "about": "Track the squad leader past the hedge at ground level. The Mohawk lifts over his shoulder before its flight to the river."
     },
     "trailer-order": {
       "scene": "res://tools/showcase/trailer-review/sling-order.tscn",
       "frames": 210,
-      "args": ["--preset=high", "--seed=4", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.18,vol_ui:0.35,mute_bg:false,wildlife:0,edge_pan:false", "--mission=skyhook", "--play", "--team=0", "--focus=-71,-101", "--zoom=29", "--pitch=-21", "--cam-yaw=0.87", "--mood=day"],
+      "args": ["--seed=4", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.18,vol_ui:0.35,mute_bg:false,wildlife:0,edge_pan:false", "--mission=skyhook", "--play", "--team=0", "--focus=-71,-101", "--zoom=29", "--pitch=-21", "--cam-yaw=0.87", "--mood=day"],
       "shows": ["The player selects the Mohawk and orders a sling pickup"],
       "about": "Frame the selected helicopter and its cargo together. The player clicks the Nyx, its ring flashes, and the Mohawk leaves the pad on the pickup order."
     },
     "trailer-landing": {
       "frames": 530,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.18,vol_ui:0.35,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=naval", "--play", "--team=0", "--focus-vehicle=rhib", "--vehicle-view=Behind", "--mood=golden"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.18,vol_ui:0.35,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=naval", "--play", "--team=0", "--focus-vehicle=rhib", "--vehicle-view=Behind", "--mood=golden"],
       "shows": ["Squad disembarking"],
       "about": "The same beach landing, recorded with wildlife and music off so the engine and surf carry into the next shot."
     },
     "reel-rescue": {
       "frames": 390,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=gdrill", "--play", "--focus=0,0", "--zoom=8", "--pitch=-50", "--cam-yaw=1.6", "--mood=day"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=gdrill", "--play", "--focus=0,0", "--zoom=8", "--pitch=-50", "--cam-yaw=1.6", "--mood=day"],
       "shows": ["rescue"],
       "about": "Soldiers break from a casualty as a grenade lands."
     },
     "reel-smoke": {
       "frames": 480,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=attack", "--follow=0,0", "--zoom=13", "--pitch=-36", "--cam-yaw=0.75", "--mood=day"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=attack", "--follow=0,0", "--zoom=13", "--pitch=-36", "--cam-yaw=0.75", "--mood=day"],
       "shows": ["smoke"],
       "about": "The riflemen break into movement as a smoke screen grows."
     },
     "reel-pickup": {
       "frames": 540,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=sling", "--focus=-20,16", "--zoom=47", "--pitch=-19", "--cam-yaw=1.65", "--mood=day"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=sling", "--focus=-20,16", "--zoom=47", "--pitch=-19", "--cam-yaw=1.65", "--mood=day"],
       "shows": ["pickup"],
       "about": "A ground-side camera watches the helicopter cross to its sling load."
     },
     "reel-gun": {
       "frames": 480,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=tank", "--play", "--team=0", "--focus-vehicle=tank", "--vehicle-view=Barrel"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=tank", "--mood=golden", "--play", "--team=0", "--focus-vehicle=tank", "--vehicle-view=Barrel"],
       "shows": ["gun"],
       "about": "Exterior firing and moving through the smoke."
     },
     "reel-yard-run": {
       "frames": 420,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=fire", "--focus=13,-24", "--zoom=26", "--pitch=-22", "--cam-yaw=0.95", "--mood=golden", "--demo-support=airstrike", "--demo-at=1.4"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--scenario=fire", "--focus=13,-24", "--zoom=26", "--pitch=-22", "--cam-yaw=0.95", "--mood=golden", "--demo-support=airstrike", "--demo-at=1.4"],
       "shows": ["yard-run"],
       "about": "A low view of bombs landing near the watchtower and parked cars."
     },
     "reel-crossroads": {
       "frames": 540,
-      "args": ["--preset=high", "--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=kingpin", "--focus=5,-40", "--zoom=31", "--pitch=-27", "--cam-yaw=2.6", "--demo-support=airstrike", "--demo-at=1.5"],
+      "args": ["--seed=3", "--set=volume:0.8,vol_effects:0.85,vol_music:0,battle_music:false,vol_ambience:0.28,vol_ui:0,mute_bg:false,wildlife:0,edge_pan:false", "--mission=kingpin", "--focus=5,-40", "--zoom=31", "--pitch=-27", "--cam-yaw=2.6", "--demo-support=airstrike", "--demo-at=1.5"],
       "shows": ["crossroads"],
       "about": "A night-time strike seen from above the lit town intersection."
     },
     "field-infantry": {
       "frames": 570,
-      "args": ["--preset=high", "--seed=3", "--set=edge_pan:false", "--scenario=gdrill", "--follow=0,0", "--zoom=12", "--pitch=-28", "--cam-yaw=0.85", "--mood=golden"],
+      "args": ["--seed=3", "--set=edge_pan:false", "--scenario=gdrill", "--follow=0,0", "--zoom=12", "--pitch=-28", "--cam-yaw=0.85", "--mood=golden"],
       "shows": ["Close view of individual soldiers reacting"],
       "about": "Close view of individual soldiers reacting"
     },
     "field-armour": {
       "frames": 540,
-      "args": ["--preset=high", "--seed=3", "--set=edge_pan:false", "--scenario=tank", "--play", "--team=0", "--focus-vehicle=tank", "--vehicle-view=Barrel"],
+      "args": ["--seed=3", "--set=edge_pan:false", "--scenario=tank", "--mood=golden", "--play", "--team=0", "--focus-vehicle=tank", "--vehicle-view=Barrel"],
       "shows": ["The playable Abrams from its barrel camera"],
       "about": "The playable Abrams from its barrel camera"
     },
     "field-transport": {
       "frames": 750,
-      "args": ["--preset=high", "--seed=3", "--set=edge_pan:false", "--scenario=naval", "--play", "--team=0", "--focus-vehicle=rhib", "--vehicle-view=Behind", "--mood=golden"],
+      "args": ["--seed=3", "--set=edge_pan:false", "--scenario=naval", "--play", "--team=0", "--focus-vehicle=rhib", "--vehicle-view=Behind", "--mood=golden"],
       "shows": ["RHIB carrying its squad to shore"],
       "about": "RHIB carrying its squad to shore"
     },
     "field-lift": {
       "frames": 660,
-      "args": ["--preset=high", "--seed=3", "--set=edge_pan:false", "--scenario=sling", "--play", "--team=0", "--focus-vehicle=mohawk", "--vehicle-view=Behind", "--mood=golden"],
+      "args": ["--seed=3", "--set=edge_pan:false", "--scenario=sling", "--play", "--team=0", "--focus-vehicle=mohawk", "--vehicle-view=Behind", "--mood=golden"],
       "shows": ["Helicopter lifting a vehicle"],
       "about": "Helicopter lifting a vehicle"
     },
     "field-strike": {
       "frames": 690,
-      "args": ["--preset=high", "--seed=3", "--set=edge_pan:false", "--mission=bridgehead", "--focus=-150,176", "--zoom=50", "--pitch=-30", "--cam-yaw=0.5", "--pan=0.35,0.05", "--demo-support=a10", "--demo-at=3"],
+      "args": ["--seed=3", "--set=edge_pan:false", "--mission=bridgehead", "--focus=-150,176", "--zoom=50", "--pitch=-30", "--cam-yaw=0.5", "--pan=0.35,0.05", "--demo-support=a10", "--demo-at=3"],
       "shows": ["Fire support and smoke over the village"],
       "about": "Fire support and smoke over the village"
     },
     "field-rescue-close": {
       "frames": 450,
-      "args": ["--preset=high", "--seed=3", "--scenario=gdrill", "--play", "--focus=0,0", "--zoom=8", "--pitch=-50", "--cam-yaw=1.6", "--mood=day"],
+      "args": ["--seed=3", "--scenario=gdrill", "--play", "--focus=0,0", "--zoom=8", "--pitch=-50", "--cam-yaw=1.6", "--mood=day"],
       "shows": ["infantry", "grenade reaction"],
       "about": "Ground detail of the squad gathered around a wounded soldier."
     },
     "field-sight": {
       "frames": 450,
-      "args": ["--preset=high", "--seed=3", "--scenario=tank", "--play", "--team=0", "--focus-vehicle=tank", "--vehicle-view=Periscope"],
+      "args": ["--seed=3", "--scenario=tank", "--mood=golden", "--play", "--team=0", "--focus-vehicle=tank", "--vehicle-view=Periscope"],
       "shows": ["armour", "gunner sight"],
       "about": "The gunner sight from the same playable tank used for the exterior shot."
     },
     "field-squad-close": {
       "frames": 540,
-      "args": ["--preset=high", "--seed=3", "--scenario=attack", "--follow=0,0", "--zoom=14", "--pitch=-36", "--cam-yaw=0.75", "--mood=day"],
+      "args": ["--seed=3", "--scenario=attack", "--follow=0,0", "--zoom=14", "--pitch=-36", "--cam-yaw=0.75", "--mood=day"],
       "shows": ["squad", "movement and smoke"],
       "about": "Closer follow of the same squad as riflemen move and smoke builds."
     },
     "field-fireline": {
       "frames": 540,
-      "args": ["--preset=high", "--seed=3", "--scenario=fire", "--focus=13,-26", "--zoom=37", "--pitch=-23", "--cam-yaw=0.6", "--mood=golden", "--demo-support=airstrike", "--demo-at=1.4"],
+      "args": ["--seed=3", "--scenario=fire", "--focus=13,-26", "--zoom=37", "--pitch=-23", "--cam-yaw=0.6", "--mood=golden", "--demo-support=airstrike", "--demo-at=1.4"],
       "shows": ["fire support", "burning cover"],
       "about": "Support aircraft over burning cover, with a view of the parked cars and watchtower."
     },
