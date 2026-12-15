@@ -574,10 +574,13 @@ func recompute_all() -> void:
 	veh.weight = job.v_weight
 	tracked.solid = job.t_solid
 	tracked.weight = job.t_weight
-	# (a hierarchy not built yet only mirrors its grid's cells: see HNav.mark_dirty)
+	# (a hierarchy not built yet only mirrors its grid's cells: see HNav.mark_dirty.
+	# Its own copy: a packed array held by two objects is one array, and
+	# sharing the grid's, every later change of a cell was already in the
+	# mirror when mark_dirty looked, so it never saw one)
 	for h: Variant in mirrors:
-		h._solid = (h.grid as NavRaster).solid
-		h._weight = (h.grid as NavRaster).weight
+		h._solid = (h.grid as NavRaster).solid.duplicate()
+		h._weight = (h.grid as NavRaster).weight.duplicate()
 
 
 ## A fire takes hold (d = 1) or goes out (d = -1) over the ground within r

@@ -1439,3 +1439,34 @@ that battle goes differently). What's left is memory traffic: a long route
 still looks at ~70k links in ~6.5k steps. Test: `route_graph.gd` checks every
 route's cost against a plain search over light links, points with three links
 or one, and edits.
+
+## A route's legs without building the clusters' grids, and the graph sees the ground change again (15 December 2026)
+
+The first order of the battle to cross the map (seed 3, t=52 s) took 27 ms
+in one tick: 6 ms for the graph's search and 15 ms building some 65 of the
+clusters' own AStarGrid2D grids in script (`HNav._local_from`, ~230 us each in
+play) just to walk one leg through each. `ClusterCosts.leg` walks a leg
+natively, over HNav's own copy of the cells: the same search as Godot's
+(already copied for the clusters' costs), so the same cells, ties and all.
+Godot 4.8 gives no way from or to a solid cell, not even when the two are
+the same cell, and neither does this. Test: `cluster_costs.gd` compares 2,400
+legs with the grid's own on random ground.
+
+Comparing the two in a battle showed the cached grids disagreed with HNav's
+copy of the cells, and that copy was wrong too. `Nav.recompute_all` (the
+whole map released at once while loading) gave each hierarchy the grid's own
+arrays. In Godot 4 a packed array held by two objects is one array, so each
+later change of a cell was already in HNav's copy when `mark_dirty` looked:
+it saw nothing change, and the graph was never told of a wall going up, a
+trench dug or ground churned to mud in battle (the legs' own checks caught
+some of it). HNav now takes copies. Test: `nav_mirror.gd`.
+
+Battles go differently now (routes see the ground as it is; seeds 3 and 7
+@sum differ), and the graph's relinking is real work again ("navigation
+rebuild", up to ~5 ms a tick). 240 s AI battles, cloud, two at once:
+
+| | seed 3 before | after | seed 7 before | after |
+|---|---|---|---|---|
+| sim time, all ticks | 26.6 s | 25.2 s | 26.7 s | 24.3 s |
+| worst pathing tick | 24.2 ms | 11.5 ms | 23.5 ms | 10.6 ms |
+| ticks over 16 ms | 6 | 3 | 5 | 2 |

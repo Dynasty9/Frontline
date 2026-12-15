@@ -300,3 +300,57 @@ func _diff(a: Dictionary, b: Dictionary) -> Array:
 		if not a.has(k):
 			out.append([k, "-", b[k]])
 	return out.slice(0, 6)
+
+
+## A route's leg through a cluster (HNav.leg_path) is asked of the native
+## search where the game has it, without making the cluster's grid: it must
+## be the very cells that grid's get_id_path gives, ties and all, and none
+## from or to a solid cell, as there.
+func test_a_leg_through_a_cluster_is_the_cells_its_grid_would_give() -> void:
+	if not ClassDB.class_exists("ClusterCosts"):
+		print("CLUSTER_COSTS_TEST skipped: no native extension")
+		return
+	var search: RefCounted = ClassDB.instantiate("ClusterCosts")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9091
+	var side := 64
+	var weights: Array[float] = [1.0, 1.0, 1.0, 0.6, 0.85, 1.25, 2.4, 7.0]
+	var compared := 0
+	var empty := 0
+	for trial in 60:
+		var c := 16 if trial % 3 else rng.randi_range(4, 24)
+		var solid := PackedByteArray()
+		solid.resize(side * side)
+		var weight := PackedFloat32Array()
+		weight.resize(side * side)
+		weight.fill(1.0)
+		var walls := rng.randf_range(0.0, 0.35)
+		for i in side * side:
+			if rng.randf() < walls:
+				solid[i] = 1
+			weight[i] = weights[rng.randi_range(0, weights.size() - 1)]
+		var corner := Vector2i(rng.randi_range(0, side - c), rng.randi_range(0, side - c))
+		var lg := AStarGrid2D.new()
+		lg.region = Rect2i(corner, Vector2i(c, c))
+		lg.cell_size = Vector2(1, 1)
+		lg.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		lg.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		lg.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		lg.update()
+		for z in range(corner.y, corner.y + c):
+			for x in range(corner.x, corner.x + c):
+				if solid[z * side + x] != 0:
+					lg.set_point_solid(Vector2i(x, z))
+				if weight[z * side + x] != 1.0:
+					lg.set_point_weight_scale(Vector2i(x, z), weight[z * side + x])
+		for q in 40:
+			var a := corner + Vector2i(rng.randi_range(0, c - 1), rng.randi_range(0, c - 1))
+			var b := corner + Vector2i(rng.randi_range(0, c - 1), rng.randi_range(0, c - 1))
+			var expected: Array[Vector2i] = lg.get_id_path(a, b)
+			var actual: Array[Vector2i] = search.leg(solid, weight, side, corner, c, a, b)
+			eq(actual, expected, "leg %s -> %s in the %d-cell square at %s" % [a, b, c, corner])
+			compared += 1
+			empty += int(expected.is_empty())
+	assert(empty > 20 and empty < compared - 1000, "some legs with no way, most with one")
+	var none: Array = search.leg(PackedByteArray(), PackedFloat32Array(), side, Vector2i.ZERO, 16, Vector2i.ZERO, Vector2i.ONE)
+	assert(none.is_empty(), "inputs that don't fit give nothing")
