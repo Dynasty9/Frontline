@@ -104,7 +104,7 @@ static func _fuel(tg: TownGen, base: Vector3, n: Vector3, _t: Vector3, brand: in
 	tg._d("fuel_kit", at.call(-12.5, 13.0), axis + PI * 0.5, Vector2(brand, 0))
 	tg._d("fuel_kit", at.call(1.3, 14.15), axis, Vector2(brand, 1))
 	tg._d("fuel_kit", at.call(8.8, 14.2), axis, Vector2(brand, 2))
-	tg._d("fuel_kit", at.call(-13.3, 21.4), axis + PI * 0.5, Vector2(brand, 3))
+	tg._d("fuel_kit", at.call(-0.5, 18.0), axis - PI * 0.5, Vector2(brand, 3))
 	tg._d("fuel_kit", at.call(10.9, 19.5), axis - PI * 0.5, Vector2(brand, 4))
 	tg._d("bins", at.call(-0.8, 20.5), axis - PI * 0.5, 21)
 	tg._reserve(fc, Vector2(14.0, 11.0), axis)

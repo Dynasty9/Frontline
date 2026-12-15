@@ -81,13 +81,29 @@ static func canopy(k: BuildingKit, brand: int, w: float, d: float, rng: RandomNu
 			k.plate(Vector3(1.1, 0.02, 0.6), Vector3(x, h - 0.0, z), "window_lit", Color(0.9, 0.9, 0.84))
 
 
+## The brands' names, spelt in the letters BuildingShops.GLYPHS can draw.
+const NAMES := ["HELIO", "ATLAC", "CALEF", "TOLEA"]
+const ALPHABET := "ILEHOUTACF"
+
+
 ## The brand's name in raised letters across `span`, in a kit on the face
-## it's fixed to (seen from -z): the same letters every time for one brand.
+## it's fixed to (seen from -z). (Seen from the front the kit's +x is on the
+## left, so the letters run toward -x and each is drawn mirrored in x.)
 static func _name(k: BuildingKit, span: float, col: Color, brand: int) -> void:
-	var own := RandomNumberGenerator.new()
-	own.seed = 7121 + absi(brand) * 389
-	# (letters a size up from a shop's: read from the road)
-	BuildingShops.lettering(k.moved(Transform3D(Basis.from_scale(Vector3(1.7, 1.7, 1.0)), Vector3.ZERO)), span / 1.7, col, own, 1)
+	var word: String = NAMES[absi(brand) % NAMES.size()]
+	var gap := 0.3
+	var total := word.length() + (word.length() - 1) * gap
+	var s := span / total
+	var h := minf(s * 1.5, 0.62)
+	var x := -total * s * 0.5
+	for ch: String in word.split(""):
+		var gi := ALPHABET.find(ch)
+		k.part(BuildingKit.shape("glyph|%d" % gi, func() -> Array:
+			var out: Array = []
+			for st: Array in BuildingShops.GLYPHS[gi]:
+				out.append(BuildingKit.piece(Vector3(st[2] - st[0], st[3] - st[1], 1.0), Vector3(0.5 - (st[0] + st[2]) * 0.5, (st[1] + st[3]) * 0.5 - 0.5, 0)))
+			return out), "paint", Transform3D(Basis.from_scale(Vector3(s, h, 0.02)), Vector3(-(x + s * 0.5), 0, -0.01)), col)
+		x += s * (1.0 + gap)
 
 
 ## The brand's roundel, `r` across, on a face (seen from -z).
@@ -172,11 +188,12 @@ static func kit(k: BuildingKit, brand: int, kind: int, rng: RandomNumberGenerato
 ## The tank fill points, set into the apron in a kit at their middle: a row
 ## of round steel lids, each ringed in its grade's colour.
 static func fills(k: BuildingKit, count: int) -> void:
-	const GRADES := [Color(0.1, 0.55, 0.2), Color(0.1, 0.1, 0.1), Color(0.85, 0.7, 0.1), Color(0.75, 0.15, 0.12)]
 	for i: int in count:
 		var p := Vector3(0, 0.0, (i - (count - 1) * 0.5) * 1.1)
-		k.cyl(0.42, 0.42, 0.02, p + Vector3(0, 0.045, 0), "paint", GRADES[i % GRADES.size()], Vector3.ZERO, 16, false)
-		k.cyl(0.33, 0.33, 0.025, p + Vector3(0, 0.05, 0), "steel", Color(0.4, 0.4, 0.4), Vector3.ZERO, 16, false)
+		k.cyl(0.36, 0.36, 0.02, p + Vector3(0, 0.045, 0), "concrete", Color(0.55, 0.55, 0.53), Vector3.ZERO, 16, false)
+		k.cyl(0.3, 0.3, 0.025, p + Vector3(0, 0.05, 0), "steel", Color(0.32, 0.32, 0.32), Vector3.ZERO, 16, false)
+		# (its grade in a dab of paint on the lid)
+		k.box(Vector3(0.16, 0.01, 0.06), p + Vector3(0, 0.066, -0.18), "paint", [Color(0.1, 0.5, 0.2), Color(0.12, 0.12, 0.12), Color(0.8, 0.65, 0.1), Color(0.65, 0.15, 0.12)][i % 4], Vector3.ZERO, false)
 
 
 ## A pump island: the raised concrete island along the road with a pump at
