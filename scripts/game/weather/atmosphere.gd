@@ -119,6 +119,8 @@ var post_rect: ColorRect
 var cam_attr: CameraAttributesPractical
 var biome_img: Image
 var biome_tex: ImageTexture
+## The farmland's fields (FieldMap), or null where there are none.
+var field_img: Image
 var detail_tex: ImageTexture
 var _detail_img: Image  # detail_tex's top level, for CPU lookups that must match the shader
 var _surface_img: Image  # the surface bake the ground shades with (see meadow_moisture)
@@ -1051,6 +1053,8 @@ func _build_ground(staged := false) -> void:
 	# generated map's scrub shows through
 	var premade := world != null and (String(world.settings.get("map", "")) != "" or String(world.settings.get("mission", "")).begins_with("holdout"))
 	ground_mat.set_shader_parameter("bare_ground", 0.25 if premade else 1.0)
+	if world != null:
+		set_fields(field_img if field_img != null else FieldMap.build(world.decor))
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
 	var ring: Node3D = await _ground_ring_staged(GROUND_HALF, MapDims.HALF + 1800.0) if staged else _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
 	add_child(ring)
@@ -2841,6 +2845,15 @@ func _apply_haze(distance: float) -> void:
 
 
 ## Builds the road strip mesh for a team (called by World when roads change).
+## The fields the ground paints its crops from (FieldMap.build), and the
+## grass grows its wheat by.
+func set_fields(img: Image) -> void:
+	field_img = img
+	if ground_mat == null:
+		return
+	ground_mat.set_shader_parameter("field_map", ImageTexture.create_from_image(img) if img != null else null)
+
+
 func set_town(r: Rect2) -> void:
 	Mats.set_shared(road_mat, &"town", Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
 

@@ -301,7 +301,7 @@ static func ground(mg: MapGen, side: int) -> void:
 			continue
 		mg._try("tree", p, mg.rng.randf_range(0.0, TAU), -1)
 	# and the country round it farmed, last, round all of that
-	PremadeGround.farm(mg, PremadeMap.find(MAP))
+	PremadeGround.farm(mg, PremadeMap.find(MAP), sites)
 	r.rebuild_network(0)
 	r.rebuild_network(1)
 

@@ -273,13 +273,13 @@ static func dress(mg: MapGen, def: Dictionary, kinds: Array, sites: Array) -> vo
 
 ## A mission's ground farmed as its file says ("farmland"), once the mission
 ## has put down everything of its own: fields only where none of it stands.
-static func farm(mg: MapGen, def: Dictionary) -> void:
+static func farm(mg: MapGen, def: Dictionary, sites: Array = []) -> void:
 	if not def.has("farmland"):
 		return
 	var world := mg.world
 	var tg := TownGen.new(mg)
 	tg.decor = world.decor.duplicate()
-	_farmland(mg, tg, [] as Array[TownGen], def)
+	_farmland(mg, tg, [] as Array[TownGen], def, sites)
 	world.set_decor(tg.decor, world.town_rect)
 
 
@@ -426,155 +426,285 @@ static func _patchwork(mg: MapGen, tg: TownGen, e: Dictionary) -> void:
 
 
 ## The open country between the towns, villages, woods and roads put down
-## to fields (the file's "farmland": how big a field runs, "cell" metres, and
-## how many of their sides are hedged, "hedges"): a grid of fields of uneven
-## sizes over one side's half, each with its crop, and the same fields turned
-## (or mirrored) onto the other side's, so the cover and the open ground are
-## fair. A field anything else stands in, or a road or water crosses, is left
-## as it is.
-static func _farmland(mg: MapGen, tg: TownGen, towns: Array[TownGen], def: Dictionary) -> void:
+## to fields (the file's "farmland": how big a field runs, "cell" metres, how
+## many of their sides are hedged, "hedges", and how many are left to a copse,
+## "copses"), as a farmed country is: first the long fields every road is
+## lined with, running back from its verge, then the rest of the open ground
+## in fields turned to the nearest road's line, edge to edge, so that
+## between them there's only their hedges and gateways. Laid over one side's
+## half and turned (or mirrored) onto the other's, so the cover and the open
+## ground are fair (a mission's own ground, "paired": false, is farmed whole).
+## A field anything else stands in, or a road or water crosses, is left out.
+static func _farmland(mg: MapGen, tg: TownGen, towns: Array[TownGen], def: Dictionary, sites: Array = []) -> void:
 	var fl: Dictionary = def.farmland
-	var cell := float(fl.get("cell", 85.0))
-	var hedged := float(fl.get("hedges", 0.35))
-	var mirror := String(def.get("symmetry", "rotate")) == "mirror"
-	# (a mission's ground, Holdout's, isn't two sides' halves: farmed whole)
-	var paired := bool(fl.get("paired", true))
-	var half := MapDims.HALF - 12.0
+	var f := {
+		"mg": mg, "tg": tg, "def": def,
+		"cell": float(fl.get("cell", 85.0)),
+		"hedged": float(fl.get("hedges", 0.7)),
+		"copses": float(fl.get("copses", 0.08)),
+		"paired": bool(fl.get("paired", true)),
+		"mirror": String(def.get("symmetry", "rotate")) == "mirror",
+		"occ": {},
+		"keep_out": [] as Array[Rect2],
+		"laid": 0,
+	}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(def.get("seed", 1)) * 7 + 4513
-	var keep_out: Array[Rect2] = []
+	f["rng"] = rng
+	var keep_out: Array[Rect2] = f.keep_out
 	for t: TownGen in towns:
-		keep_out.append(t.rect.grow(30.0))
+		keep_out.append(t.rect.grow(25.0))
 	for hm: Dictionary in tg.hamlets:
 		var hc: Vector3 = hm.c
-		keep_out.append(Rect2(hc.x - 55.0, hc.z - 55.0, 110.0, 110.0))
+		keep_out.append(Rect2(hc.x - 50.0, hc.z - 50.0, 100.0, 100.0))
+	# (a mission's own places, [centre, radius]: its bases and outposts)
+	for st: Array in sites:
+		var sc: Vector3 = st[0]
+		var sr: float = float(st[1]) + 20.0
+		keep_out.append(Rect2(sc.x - sr, sc.z - sr, sr * 2.0, sr * 2.0))
+	var cell: float = f.cell
+	# (the fields the file draws itself, its "patchwork", are there already)
 	for e: Array in tg.decor:
 		if String(e[0]) == "crop":
-			var cp: Vector3 = e[1]
-			var cs: Vector3 = e[3]
-			var r := maxf(cs.x, cs.z) * 0.5 + 4.0
-			keep_out.append(Rect2(cp.x - r, cp.z - r, r * 2.0, r * 2.0))
-	var xs: Array[float] = [-half]
-	while xs.back() < half - cell * 0.6:
-		xs.append(minf(half, float(xs.back()) + cell * rng.randf_range(0.7, 1.35)))
-	xs[xs.size() - 1] = half
-	var zs: Array[float] = [0.0 if paired else -half]
-	while zs.back() < half - cell * 0.6:
-		zs.append(minf(half, float(zs.back()) + cell * rng.randf_range(0.7, 1.3)))
-	zs[zs.size() - 1] = half
-	var twin := func(r: Rect2) -> Rect2:
-		if not paired:
-			return r
-		var a := PremadeMap.turned(r.position, mirror)
-		var b := PremadeMap.turned(r.end, mirror)
-		return Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (b - a).abs())
-	# a cell a road or a village cuts into splits into quarters, so the
-	# fields still run up to the lane and the houses instead of stopping a
-	# whole cell short
-	var open: Array[Rect2] = []
-	for i in xs.size() - 1:
-		for j in zs.size() - 1:
-			var cells: Array[Rect2] = [Rect2(xs[i], zs[j], xs[i + 1] - xs[i], zs[j + 1] - zs[j])]
-			for depth: int in 2:
-				var split: Array[Rect2] = []
-				for r: Rect2 in cells:
-					if _farmable(mg, tg, r, keep_out) and _farmable(mg, tg, twin.call(r), keep_out):
-						open.append(r)
-					elif depth < 1:
-						var h := r.size * 0.5
-						for q: Vector2 in [Vector2.ZERO, Vector2(h.x, 0), Vector2(0, h.y), h]:
-							split.append(Rect2(r.position + q, h))
-				cells = split
-	var copses := float(fl.get("copses", 0.12))
-	var fields := 0
-	for r: Rect2 in open:
-		# now and then a copse or a spinney instead: a farm's woodlot
-		if rng.randf() < copses and minf(r.size.x, r.size.y) >= 30.0:
-			var n := clampi(int(r.size.x * r.size.y / 75.0), 10, 60)
-			for rr: Rect2 in ([r, twin.call(r)] if paired else [r]):
-				_copse(mg, rr, n)
-			continue
-		fields += 2 if paired else 1
-		var kind := _pick_crop(rng)
-		var along_x := rng.randf() < 0.5
-		for rr: Rect2 in ([r, twin.call(r)] if paired else [r]):
-			_lay_crop(mg, tg, rr, kind, along_x)
-		# its hedges: the sides it shares with the field to its left and the
-		# one below it, and the map's edge
-		for side: int in 2:
-			if rng.randf() > hedged:
-				continue
-			var a := Vector3(r.position.x, 0, r.position.y)
-			var b := Vector3(r.position.x, 0, r.end.y) if side == 0 else Vector3(r.end.x, 0, r.position.y)
-			var gate := rng.randf_range(0.2, 0.8)
-			var trees := rng.randf() < 0.8
-			for pair: Array in ([[a, b], [_twin3(a, mirror), _twin3(b, mirror)]] if paired else [[a, b]]):
-				_field_hedge(mg, pair[0], pair[1], gate, trees)
-	mg.world.stats["farmland_fields"] = fields
+			var ec: Vector3 = e[1]
+			var ed: Vector3 = e[3]
+			_mark(f, Vector2(ec.x, ec.z), Vector2(ed.x, ed.z) * 0.5 + Vector2(3.0, 3.0), float(e[2]))
+	# the fields along the roads: a strip each side every 45-110 m, a farm's
+	# frontage, back from the verge a field or two deep
+	var roads: Array = mg.world.roads[2]
+	for poly: Variant in roads:
+		var pts: PackedVector3Array = poly
+		var along := 0.0
+		var length := 0.0
+		for i in pts.size() - 1:
+			length += Defs.flat(pts[i + 1] - pts[i]).length()
+		while along < length - 30.0:
+			var w := minf(rng.randf_range(0.55, 1.25) * cell, length - along)
+			var mid := _along(pts, along + w * 0.5)
+			var tv: Vector2 = mid[1]
+			var at: Vector2 = mid[0]
+			for side: float in [-1.0, 1.0]:
+				var nv := Vector2(-tv.y, tv.x) * side
+				var depth := rng.randf_range(1.3, 2.6) * cell
+				var cuts: Array[float] = [depth]
+				if depth >= cell * 1.8 and rng.randf() >= 0.4:
+					cuts[0] = depth * rng.randf_range(0.4, 0.6)
+					cuts.append(depth - cuts[0])
+				var start := 9.0
+				for dk: float in cuts:
+					var c := at + nv * (start + dk * 0.5)
+					var yaw := atan2(-tv.y, tv.x) + rng.randf_range(-0.04, 0.04)
+					if not _try_field(f, c, Vector2(w * 0.5, dk * 0.5), yaw):
+						# (a shallower or a narrower one, if the whole won't go)
+						var fitted := false
+						for shrink: Vector2 in [Vector2(1.0, 0.6), Vector2(0.6, 1.0), Vector2(0.6, 0.6), Vector2(1.0, 0.35)]:
+							var hs2 := Vector2(w * 0.5 * shrink.x, dk * 0.5 * shrink.y)
+							if _try_field(f, at + nv * (start + hs2.y), hs2, yaw):
+								fitted = true
+								break
+						if not fitted:
+							break
+					start += dk
+			along += w
+	# then the rest, turned to the nearest road, a pass of whole fields and a
+	# pass of smaller ones into the gaps they left
+	var half := MapDims.HALF - 10.0
+	for pass_i: int in 3:
+		var step: float = cell * float([1.0, 0.6, 0.38][pass_i])
+		var z := -half if not bool(f.paired) else -step * 0.5
+		while z < half:
+			var x := -half
+			while x < half:
+				var c := Vector2(x, z) + Vector2(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.2, 0.2)) * step
+				var tv := _road_heading(roads, c)
+				var yaw := atan2(-tv.y, tv.x) + rng.randf_range(-0.08, 0.08)
+				var hs := Vector2(rng.randf_range(0.5, 0.75), rng.randf_range(0.4, 0.6)) * step
+				if not _try_field(f, c, hs, yaw):
+					_try_field(f, c, hs * 0.6, yaw)
+				x += step
+			z += step
+	mg.world.stats["farmland_fields"] = f.laid
 
 
-static func _twin3(p: Vector3, mirror: bool) -> Vector3:
-	var t := PremadeMap.turned(Vector2(p.x, p.z), mirror)
-	return Vector3(t.x, 0, t.y)
+## The point `s` metres along the polyline and its heading there: [point, unit direction] (x, z).
+static func _along(pts: PackedVector3Array, s: float) -> Array:
+	var left := s
+	for i in pts.size() - 1:
+		var a := Vector2(pts[i].x, pts[i].z)
+		var b := Vector2(pts[i + 1].x, pts[i + 1].z)
+		var seg := (b - a).length()
+		if left <= seg or i == pts.size() - 2:
+			return [a.lerp(b, clampf(left / maxf(seg, 0.001), 0.0, 1.0)), (b - a).normalized()]
+		left -= seg
+	return [Vector2(pts[0].x, pts[0].z), Vector2.RIGHT]
 
 
-static func _pick_crop(rng: RandomNumberGenerator) -> int:
-	var roll := rng.randf()
-	for k: Array in CROP_ODDS:
-		roll -= float(k[1])
-		if roll <= 0.0:
-			return int(k[0])
-	return PASTURE
+## The heading of the road nearest c (x, z): fields are laid out to it.
+static func _road_heading(roads: Array, c: Vector2) -> Vector2:
+	var best := INF
+	var dir := Vector2.RIGHT
+	for poly: Variant in roads:
+		var pts: PackedVector3Array = poly
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i].x, pts[i].z)
+			var b := Vector2(pts[i + 1].x, pts[i + 1].z)
+			var d := Geometry2D.get_closest_point_to_segment(c, a, b).distance_squared_to(c)
+			if d < best and a != b:
+				best = d
+				dir = (b - a).normalized()
+	return dir
 
 
-## Whether the field `r` (x, z) can be farmed: nothing built in it, no town
-## or village, no road through it, no water, nor a steep bank, nor a wood.
-static func _farmable(mg: MapGen, tg: TownGen, r: Rect2, keep_out: Array[Rect2]) -> bool:
-	if r.size.x < 30.0 or r.size.y < 30.0:
+## A field (centre c, half sides hs, turned by yaw: its x along its
+## length) laid if it and its twin can be: its crop, or a copse, and its
+## hedges. False where it can't go.
+static func _try_field(f: Dictionary, c: Vector2, hs: Vector2, yaw: float) -> bool:
+	if hs.x < 14.0 or hs.y < 14.0:
 		return false
-	for k: Rect2 in keep_out:
-		if k.intersects(r):
+	var paired: bool = f.paired
+	if paired and c.y < 0.0:
+		return false
+	var mg: MapGen = f.mg
+	var tc := PremadeMap.turned(c, bool(f.mirror)) if paired else c
+	var tyaw := yaw if not paired else (yaw + PI if not bool(f.mirror) else -yaw)
+	var both: Array = [[c, yaw], [tc, tyaw]] if paired else [[c, yaw]]
+	var steep := false
+	for one: Array in both:
+		if not _farmable(f, one[0], hs, float(one[1])):
 			return false
-	var world := mg.world
-	var c := Vector3(r.get_center().x, 0, r.get_center().y)
-	var half := r.size * 0.5 - Vector2(3.5, 3.5)
-	for fx: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
-		for fz: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
-			var p := c + Vector3(fx * half.x, 0, fz * half.y)
-			if not Defs.in_map(p, 8.0) or world.water.wet_at(p) or tg._road_dist(p, 10.0) < 8.0 or world.terrain.slope_at(p) > 0.25:
-				return false
-	if _built_on(mg, c, half):
+		steep = steep or bool(f.steep)
+	if paired and _obb_overlap(c, hs, yaw, tc, hs, tyaw):
 		return false
+	var rng: RandomNumberGenerator = f.rng
+	var copse := rng.randf() < float(f.copses)
+	var kind := _pick_crop(rng)
+	if steep and kind != PASTURE:
+		kind = MEADOW if kind == WHEAT else PASTURE
+	var rows_across := rng.randf() < 0.2
+	var hedge_sides: Array[int] = []
+	for k: int in 4:
+		if rng.randf() < float(f.hedged):
+			hedge_sides.append(k)
+	var gate := rng.randf_range(0.2, 0.8)
+	var hedge_trees := rng.randf() < 0.75
+	for one: Array in both:
+		var oc: Vector2 = one[0]
+		var oy: float = one[1]
+		_mark(f, oc, hs, oy)
+		if copse:
+			_copse(mg, oc, hs, oy, clampi(int(hs.x * hs.y * 4.0 / 80.0), 10, 60))
+		else:
+			_lay_crop(mg, f.tg, oc, hs, oy, kind, rows_across)
+		var ax := Vector2(cos(oy), -sin(oy))
+		var az := Vector2(sin(oy), cos(oy))
+		var corners: Array[Vector2] = [oc - ax * hs.x - az * hs.y, oc + ax * hs.x - az * hs.y, oc + ax * hs.x + az * hs.y, oc - ax * hs.x + az * hs.y]
+		for k: int in hedge_sides:
+			var a2: Vector2 = corners[k]
+			var b2: Vector2 = corners[(k + 1) & 3]
+			_field_hedge(mg, Vector3(a2.x, 0, a2.y), Vector3(b2.x, 0, b2.y), gate, hedge_trees)
+		f.laid = int(f.laid) + 1
+	return true
+
+
+static func _obb_overlap(a: Vector2, ah: Vector2, ay: float, b: Vector2, bh: Vector2, by: float) -> bool:
+	return a.distance_to(b) < ah.length() + bh.length() and Geometry2D.intersect_polygons(_obb(a, ah, ay), _obb(b, bh, by)).size() > 0
+
+
+static func _obb(c: Vector2, hs: Vector2, yaw: float) -> PackedVector2Array:
+	var ax := Vector2(cos(yaw), -sin(yaw))
+	var az := Vector2(sin(yaw), cos(yaw))
+	return PackedVector2Array([c - ax * hs.x - az * hs.y, c + ax * hs.x - az * hs.y, c + ax * hs.x + az * hs.y, c - ax * hs.x + az * hs.y])
+
+
+## The 4 m squares a laid field covers, marked so no other overlaps it.
+static func _mark(f: Dictionary, c: Vector2, hs: Vector2, yaw: float) -> void:
+	var occ: Dictionary = f.occ
+	for key: Vector2i in _cells(c, hs + Vector2(1.0, 1.0), yaw):
+		occ[key] = true
+
+
+static func _cells(c: Vector2, hs: Vector2, yaw: float) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var ax := Vector2(cos(yaw), -sin(yaw))
+	var az := Vector2(sin(yaw), cos(yaw))
+	var r := hs.length()
+	for gz: int in range(floori((c.y - r) / 4.0), ceili((c.y + r) / 4.0) + 1):
+		for gx: int in range(floori((c.x - r) / 4.0), ceili((c.x + r) / 4.0) + 1):
+			var d := Vector2(gx * 4.0 + 2.0, gz * 4.0 + 2.0) - c
+			if absf(d.dot(ax)) <= hs.x and absf(d.dot(az)) <= hs.y:
+				out.append(Vector2i(gx, gz))
+	return out
+
+
+## Whether the field can be farmed: on the map, no other field under it, no
+## town or village, no road through it, no water, nor a steep bank, nothing
+## built in it, nor a wood.
+static func _farmable(f: Dictionary, c: Vector2, hs: Vector2, yaw: float) -> bool:
+	var mg: MapGen = f.mg
+	var tg: TownGen = f.tg
+	var world := mg.world
+	var occ: Dictionary = f.occ
+	for key: Vector2i in _cells(c, hs - Vector2(1.0, 1.0), yaw):
+		if occ.has(key):
+			return false
+	var box := Rect2(c - Vector2.ONE * hs.length(), Vector2.ONE * hs.length() * 2.0)
+	var keep_out: Array[Rect2] = f.keep_out
+	var ax := Vector2(cos(yaw), -sin(yaw))
+	var az := Vector2(sin(yaw), cos(yaw))
+	# (a field on a hillside is grazed or cut for hay: too steep to plough)
+	f["steep"] = false
+	for fx: float in [-1.0, -0.66, -0.33, 0.0, 0.33, 0.66, 1.0]:
+		for fz: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			var q2 := c + ax * fx * (hs.x - 2.0) + az * fz * (hs.y - 2.0)
+			var q := Vector3(q2.x, 0, q2.y)
+			if not Defs.in_map(q, 6.0) or world.water.wet_at(q) or tg._road_dist(q, 8.0) < 6.0:
+				return false
+			var slope := world.terrain.slope_at(q)
+			if slope > 0.45:
+				return false
+			if slope > 0.25:
+				f.steep = true
+			for k: Rect2 in keep_out:
+				if k.intersects(box) and k.has_point(q2):
+					return false
 	var trees := 0
-	for st: Structure in world.structures_near(c, half.length()):
-		if st.skind == StructureKind.TREE and absf(st.position.x - c.x) < half.x and absf(st.position.z - c.z) < half.y:
-			trees += 1
-	return trees <= 10
+	for st: Structure in world.structures_near(Vector3(c.x, 0, c.y), hs.length() + 2.0):
+		var d := Vector2(st.position.x, st.position.z) - c
+		if absf(d.dot(ax)) > hs.x + 1.0 or absf(d.dot(az)) > hs.y + 1.0:
+			continue
+		if st.skind == StructureKind.TREE:
+			# (a hedgerow tree on its edge is the field's own)
+			if absf(d.dot(ax)) < hs.x - 4.0 and absf(d.dot(az)) < hs.y - 4.0:
+				trees += 1
+		elif st.skind != StructureKind.LOW_WALL:
+			return false
+	return trees <= 6
 
 
-## A field's crop laid in `r` (PremadeGround._crop's, with its kind given).
-static func _lay_crop(mg: MapGen, tg: TownGen, r: Rect2, kind: int, along_x: bool) -> void:
-	if kind == PASTURE:
-		return
-	var c := Vector3(r.get_center().x, 0, r.get_center().y)
-	var half := r.size * 0.5 - Vector2(3.5, 3.5)
-	var dims := Vector3(half.x * 2.0, kind, half.y * 2.0) if along_x else Vector3(half.y * 2.0, kind, half.x * 2.0)
-	tg._d("crop", c, 0.0 if along_x else PI * 0.5, dims)
-	mg._place([Vector2(c.x, c.z), half, 0.0])
+## A field's crop laid (Decor "crop", FieldMap paints it into the ground):
+## its rows along its length, or now and then across it. Its ground is
+## reserved too, but for a pasture's, where a tree may stand.
+static func _lay_crop(mg: MapGen, tg: TownGen, c: Vector2, hs: Vector2, yaw: float, kind: int, rows_across: bool) -> void:
+	var inner := hs - Vector2(1.5, 1.5)
+	var c3 := Vector3(c.x, 0, c.y)
+	if rows_across:
+		tg._d("crop", c3, yaw + PI * 0.5, Vector3(inner.y * 2.0, kind, inner.x * 2.0))
+	else:
+		tg._d("crop", c3, yaw, Vector3(inner.x * 2.0, kind, inner.y * 2.0))
+	if kind != PASTURE and kind != MEADOW:
+		mg._place([c, inner, yaw])
 	mg.world.stat("field_crop")
 
 
-## A field's hedge from a to b with its gateway `gate` of the way along, and
-## (`trees`) hedgerow trees grown up out of it.
-## A farm's copse filling the field `r`: `n` trees, thickest in the middle,
-## its edge ragged.
-static func _copse(mg: MapGen, r: Rect2, n: int) -> void:
-	var c := Vector3(r.get_center().x, 0, r.get_center().y)
-	var half := r.size * 0.5 - Vector2(4.0, 4.0)
+## A farm's copse filling the field: `n` trees, its edge ragged.
+static func _copse(mg: MapGen, c: Vector2, hs: Vector2, yaw: float, n: int) -> void:
+	var ax := Vector3(cos(yaw), 0, -sin(yaw))
+	var az := Vector3(sin(yaw), 0, cos(yaw))
+	var inner := hs - Vector2(4.0, 4.0)
 	for i in n:
 		var u := Vector2(mg.rng.randf_range(-1.0, 1.0), mg.rng.randf_range(-1.0, 1.0))
 		u *= lerpf(1.0, 0.75, mg.rng.randf()) if u.length() > 0.8 else 1.0
-		mg._try("tree", c + Vector3(u.x * half.x, 0, u.y * half.y), 0.0, -1)
+		mg._try("tree", Vector3(c.x, 0, c.y) + ax * u.x * inner.x + az * u.y * inner.y, 0.0, -1)
 
 
 static func _field_hedge(mg: MapGen, a: Vector3, b: Vector3, gate: float, trees: bool) -> void:
@@ -606,13 +736,23 @@ static func _built_on(mg: MapGen, c: Vector3, half: Vector2) -> bool:
 ## its headland in (a tractor's turn of grass inside the hedge), its rows one
 ## way or the other. Some fields are left to grass and the stock, and so is
 ## one a road, a stream or a steep bank runs through.
-const PASTURE := 0
 const PLOUGHED := 1
 const WHEAT := 2
 const GREEN := 3
 const STUBBLE := 4
 const RAPESEED := 5
-const CROP_ODDS := [[PASTURE, 0.22], [PLOUGHED, 0.18], [WHEAT, 0.24], [GREEN, 0.14], [STUBBLE, 0.12], [RAPESEED, 0.1]]
+const MEADOW := 6
+const PASTURE := 7
+const CROP_ODDS := [[PASTURE, 0.1], [MEADOW, 0.08], [PLOUGHED, 0.2], [WHEAT, 0.27], [GREEN, 0.15], [STUBBLE, 0.13], [RAPESEED, 0.07]]
+
+
+static func _pick_crop(rng: RandomNumberGenerator) -> int:
+	var roll := rng.randf()
+	for k: Array in CROP_ODDS:
+		roll -= float(k[1])
+		if roll <= 0.0:
+			return int(k[0])
+	return PASTURE
 
 
 static func _crop(mg: MapGen, tg: TownGen, c: Vector3, size: Vector2) -> void:
@@ -627,8 +767,6 @@ static func _crop(mg: MapGen, tg: TownGen, c: Vector3, size: Vector2) -> void:
 			kind = int(k[0])
 			break
 	var rows_x := mg.rng.randf() < 0.5
-	if kind == PASTURE:
-		return
 	var world := mg.world
 	var lf := world.terrain.landform
 	for fx: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
@@ -645,7 +783,8 @@ static func _crop(mg: MapGen, tg: TownGen, c: Vector3, size: Vector2) -> void:
 	var dims := Vector3(half.x * 2.0, kind, half.y * 2.0) if along_x else Vector3(half.y * 2.0, kind, half.x * 2.0)
 	tg._d("crop", c, yaw, dims)
 	# (no lone tree stands in a field under the plough)
-	mg._place([Vector2(c.x, c.z), half, 0.0])
+	if kind != PASTURE and kind != MEADOW:
+		mg._place([Vector2(c.x, c.z), half, 0.0])
 	world.stat("field_crop")
 
 

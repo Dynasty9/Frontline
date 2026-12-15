@@ -58,6 +58,9 @@ uniform sampler2D water_mask : hint_default_transparent, filter_linear, repeat_d
 uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disable;  // (Grass.BlockedJob.wear)
 // (the grass's scar map: blue the earth shelling has turned over, alpha its soot, BattleScars)
 uniform sampler2DArray battle_scars : filter_linear, repeat_disable;
+// (the farmland's fields, FieldMap: red its crop, green its rows' heading,
+// blue its own shade, alpha in from its headland)
+uniform sampler2D field_map : hint_default_transparent, filter_linear, repeat_disable;
 #endif
 uniform bool scars_ready = false;
 uniform float sea_x = 1e9;

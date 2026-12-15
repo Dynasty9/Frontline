@@ -1664,6 +1664,7 @@ func set_decor(d: Array, r: Rect2) -> void:
 		_rebuild_roads()
 	if atmo:
 		atmo.set_town(town_rect)
+		atmo.set_fields(FieldMap.build(decor))
 		if atmo.grass:
 			atmo.grass.request_rebuild(1.0)
 
