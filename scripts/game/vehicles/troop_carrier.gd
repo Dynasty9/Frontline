@@ -120,8 +120,8 @@ func check(dt: float) -> void:
 	if v.is_boat():
 		# boats put their men ashore where they stop by a bank or a beach -
 		# at the end of a trip, not the moment they've climbed aboard
-		if v._landing and v.path_i >= v.path.size() and absf(v.speed) < 0.8 and shore_near() != Vector3.INF:
-			v._landing = false
+		if v.coxswain.landing and v.path_i >= v.path.size() and absf(v.speed) < 0.8 and shore_near() != Vector3.INF:
+			v.coxswain.landing = false
 			dismount()
 		return
 	var arrived := v.path_i >= v.path.size() and v.speed < 0.6

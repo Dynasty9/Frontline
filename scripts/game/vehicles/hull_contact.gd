@@ -44,13 +44,13 @@ func move_by(step: Vector3, dt: float) -> void:
 		return
 	if v.is_boat():
 		np.y = WaterMap.LEVEL
-		v._grounded = not v.world.nav.boat_ok(np)
-		if not v._grounded:
+		v.boat_hull.grounded = not v.world.nav.boat_ok(np)
+		if not v.boat_hull.grounded:
 			v.position = np
 		else:
 			# aground / against the bank: it takes the way off her
 			v.speed *= 0.4
-			v._sway *= 0.4
+			v.boat_hull.sway *= 0.4
 			v.yaw_rate *= 0.5
 		return
 	np.y = v.world.terrain.landform.height(np)

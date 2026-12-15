@@ -797,6 +797,8 @@ func _rotated_extent(half: Vector2, yaw: float) -> Vector2:
 
 
 func _tree_woods(p: Vector3, delta: int) -> void:
+	if world:
+		world.ground_written()
 	var c := idx_of(p)
 	var cx := c % N
 	var cz := c / N
@@ -1245,6 +1247,8 @@ func _refresh_cell(i: int) -> void:
 ## _refresh_cell for each of `cells`, in turn (the same, without two calls a cell).
 func refresh_cells(cells: PackedInt32Array) -> void:
 	var nav: Variant = world.nav
+	if world:
+		world.ground_written()
 	for i in cells:
 		var lvl: int = cov[i] - 1
 		var d: int = cdir[i]
@@ -1261,6 +1265,8 @@ func refresh_cells(cells: PackedInt32Array) -> void:
 
 
 func _nav_refresh(i: int) -> void:
+	if world:
+		world.ground_written()
 	if _nav_hold:
 		if _nav_held[i] == 0:
 			_nav_held[i] = 1

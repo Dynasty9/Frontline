@@ -201,6 +201,8 @@ const SCELL := 16.0
 var _shash := {}
 var _house_hash := {}
 var _trench_hash := {}
+## The ground as the soldiers' native walking step reads it (bind_ground).
+var ground_view := GroundView.new()
 
 
 func _ready() -> void:
@@ -453,6 +455,29 @@ func build() -> void:
 ## (a stage of build, on the host) The ground and all that stands on it, the
 ## routes and the AI commanders. False if the battle was abandoned meanwhile.
 func _build_host() -> bool:
+	_make_systems()
+	if String(settings.get("scenario", "")) != "":
+		await _lay_out_scenario()
+	elif String(settings.get("mission", "")) != "":
+		if not await _lay_out_mission():
+			return false
+	elif not await _lay_out_battle():
+		return false
+	_load_mark("map generated")
+	if String(settings.get("scenario", "")) == "":
+		Pet.populate(self)
+	_send_battlefield_early()
+	if not _routed:
+		await _ground_and_routes()
+	_finish_held_joins()
+	_start_commanders()
+	await _breathe("Deploying forces", 0.7)
+	return true
+
+
+## (_build_host) The battle's own systems: perception, navigation, combat,
+## the rules, the stats, fires and what a battle leaves lying about.
+func _make_systems() -> void:
 	if ClassDB.class_exists("PerceptionSearch") and not settings.get("gdscript_perception", false):
 		perception = ClassDB.instantiate("PerceptionSearch")
 		if ClassDB.class_exists("UnitGrid"):
@@ -465,70 +490,94 @@ func _build_host() -> bool:
 	battle = BattleStats.new(self)
 	fires = Fires.new(self)
 	leftovers = Leftovers.new(self)
-	if String(settings.get("scenario", "")) != "":
-		if settings.scenario == "stress" and settings.get("stress_generated", false):
-			await MapGen.new(self).generate()
-			for unit: Entity in soldiers.duplicate() + vehicles.duplicate():
-				despawn(unit)
-			for squad in squads.values():
-				remove_squad(squad)
-			StressBattle.populate(self)
-		else:
-			MapGen.new(self).scenario(String(settings.scenario))
-	elif String(settings.get("mission", "")) != "":
-		var mgen := MapGen.new(self)
-		if MissionList.arena(String(settings.mission)) > 0:
-			Missions.ground(String(settings.mission), mgen)
-		else:
-			await mgen.generate()
-		if ahead:
-			# (a mission's forces and works go onto its ground before the
-			# routes are worked out round them: it's held with the ground
-			# laid out, and the rest follows its battle)
-			if abandoned:
-				return false
-			await _hold_for_battle()
-		mission = MissionDirector.new(self, String(settings.mission), mgen)
-		mission.setup()
-		set_mission_info(mission.info())
+
+
+## (_build_host) A scenario's ground and forces (a generated stress battle's too).
+func _lay_out_scenario() -> void:
+	if settings.scenario == "stress" and settings.get("stress_generated", false):
+		await MapGen.new(self).generate()
+		for unit: Entity in soldiers.duplicate() + vehicles.duplicate():
+			despawn(unit)
+		for squad in squads.values():
+			remove_squad(squad)
+		StressBattle.populate(self)
 	else:
-		var gen := MapGen.new(self)
-		await gen.generate()
-		if ahead:
-			if not abandoned:
-				await _ground_and_routes()
-			if abandoned:
-				return false  # (main.gd frees it: see _lay_out_ahead)
-			await _hold_for_battle()
-			gen.muster()
-	_load_mark("map generated")
-	if String(settings.get("scenario", "")) == "":
-		Pet.populate(self)
-	if not _staged and LocalServer.child:
-		# A local server's player is sent the battlefield now, as it was laid
-		# out, and lays out its own ground and builds its view while this one
-		# settles the ground and works out the routes: seconds the copy has
-		# no use for, that it waited out before. Everything it's sent is
-		# final by now (the rest is the host's own: cover, routes, the AI),
-		# and the battle stays held till it has loaded (_local_loading).
-		_pump = multiplayer.poll
+		MapGen.new(self).scenario(String(settings.scenario))
+
+
+## (_build_host) A mission's ground and its director. False if the battle
+## was abandoned while it was held, laid out ahead.
+func _lay_out_mission() -> bool:
+	var mgen := MapGen.new(self)
+	if MissionList.arena(String(settings.mission)) > 0:
+		Missions.ground(String(settings.mission), mgen)
+	else:
+		await mgen.generate()
+	if ahead:
+		# (a mission's forces and works go onto its ground before the
+		# routes are worked out round them: it's held with the ground
+		# laid out, and the rest follows its battle)
+		if abandoned:
+			return false
+		await _hold_for_battle()
+	mission = MissionDirector.new(self, String(settings.mission), mgen)
+	mission.setup()
+	set_mission_info(mission.info())
+	return true
+
+
+## (_build_host) A battle's generated map and, laid out ahead, its routes
+## and muster once it's claimed. False if it was abandoned meanwhile.
+func _lay_out_battle() -> bool:
+	var gen := MapGen.new(self)
+	await gen.generate()
+	if ahead:
+		if not abandoned:
+			await _ground_and_routes()
+		if abandoned:
+			return false  # (main.gd frees it: see _lay_out_ahead)
+		await _hold_for_battle()
+		gen.muster()
+	return true
+
+
+## (_build_host, a local server) The battlefield sent to its player now,
+## as it was laid out, while this copy settles the ground and the routes.
+func _send_battlefield_early() -> void:
+	if _staged or not LocalServer.child:
+		return
+	# A local server's player is sent the battlefield now, as it was laid
+	# out, and lays out its own ground and builds its view while this one
+	# settles the ground and works out the routes: seconds the copy has
+	# no use for, that it waited out before. Everything it's sent is
+	# final by now (the rest is the host's own: cover, routes, the AI),
+	# and the battle stays held till it has loaded (_local_loading).
+	_pump = multiplayer.poll
+	multiplayer.poll()
+	# Then it stays on the line until the player has all of it. A reliable
+	# message waits on the other end's word that it came, and a host busy
+	# with the routes for a second or more at a time had its unanswered
+	# pieces sent again later and later each time, until the map came
+	# in seconds after the routes were done.
+	var until := Time.get_ticks_msec() + 3000
+	while not _join_held.is_empty() and _join_had.size() < _join_held.size() and Time.get_ticks_msec() < until:
 		multiplayer.poll()
-		# Then it stays on the line until the player has all of it. A reliable
-		# message waits on the other end's word that it came, and a host busy
-		# with the routes for a second or more at a time had its unanswered
-		# pieces sent again later and later each time, until the map came
-		# in seconds after the routes were done.
-		var until := Time.get_ticks_msec() + 3000
-		while not _join_held.is_empty() and _join_had.size() < _join_held.size() and Time.get_ticks_msec() < until:
-			multiplayer.poll()
-			OS.delay_msec(1)
-	if not _routed:
-		await _ground_and_routes()
+		OS.delay_msec(1)
+
+
+## (_build_host) The players the battlefield was sent to mid-build: their
+## join finished now.
+func _finish_held_joins() -> void:
 	_pump = Callable()
 	for p in _join_held:
 		if p in ready_peers:
 			_join_finish(p)
 	_join_held.clear()
+
+
+## (_build_host) The AI commanders and the XO, and the players' comings
+## and goings heard.
+func _start_commanders() -> void:
 	if OS.has_environment("FL_DEBUG_HPA"):
 		nav.benchmark(rng)
 	for t in settings.get("ai_teams", []):
@@ -539,8 +588,6 @@ func _build_host() -> bool:
 	Net.player_left.connect(players.on_left)
 	Net.player_joined.connect(players.on_joined)
 	Net.player_rejoined.connect(players.on_rejoined)
-	await _breathe("Deploying forces", 0.7)
-	return true
 
 
 ## (a stage of build, with a window) The camera, the scenery and unit views,
@@ -787,7 +834,38 @@ func _make(kind: String) -> Entity:
 ## GDScript tick of each man it leaves one to: a man settled where he is
 ## with nothing to do this tick (most men in a firefight, most ticks) has
 ## none.
+## Hands the soldiers' native walking step (SoldierBody.walk) its own copies
+## of the map's cell arrays for the soldier loop: the map doesn't write them
+## there (a battle's ground changes between loops, by the cover jobs, shells
+## and builders), and if it ever does, TerrainMap lets them go
+## (ground_written) and the step after it is the script's. The trench works
+## are read from their table as it stands.
+func bind_ground() -> void:
+	var t := terrain
+	if t == null or nav == null:
+		ground_view.release()
+		SoldierBody.walk_on(null)
+		return
+	ground_view.hold(TerrainMap.N, TerrainMap.H, t.base, t.ford, t.trench, t.crater, t.rubble, t.riprap, t.woods, t.slopes,
+			not t.landform.heights.is_empty(), _trench_hash, SCELL, nav.step_cells)
+	SoldierBody.walk_on(ground_view)
+
+
+## The map's cells changed: the soldiers' step lets its copies go.
+func ground_written() -> void:
+	if ground_view.is_held():
+		ground_view.release()
+
+
+func _check_ground() -> void:
+	var t := terrain
+	if ground_view.is_held() and not ground_view.still_the_maps(t.base, t.ford, t.trench, t.crater, t.rubble, t.riprap,
+			t.woods, t.slopes):
+		push_error("the map's cells changed in the soldier loop without TerrainMap.ground_written")
+
+
 func _soldiers_tick(dt: float) -> void:
+	bind_ground()
 	var men := soldiers.duplicate()
 	if _rows.size() != men.size():  # (soldiers added or dropped other than by _register)
 		_rows.resize(men.size())
@@ -804,6 +882,10 @@ func _soldiers_tick(dt: float) -> void:
 		if has_view:
 			e.ip_capture()
 	SoldierBody.finish_all(_rows, time)  # (what shows of each man: his flags)
+	if OS.is_debug_build():
+		_check_ground()
+	ground_view.release()
+	SoldierBody.walk_on(null)
 
 
 func spawn(kind: String, props: Dictionary) -> Entity:
@@ -904,39 +986,13 @@ func despawn(e: Entity) -> void:
 	for pending: Dictionary in replication.unrevealed.values():
 		pending.erase(e.eid)
 	if e is Soldier:
-		soldiers.erase(e)
-		var row := _rows.find(e.body.slot())
-		if row >= 0:
-			_rows.remove_at(row)
-		# out of his squad now: nothing may touch him once he's freed
-		if e.squad and is_instance_valid(e.squad):
-			e.squad.members.erase(e)
+		_forget_soldier(e as Soldier)
 	elif e is Vehicle:
 		vehicles.erase(e)
 	elif e is Structure:
-		if structure_view:
-			structure_view.remove(e)
-		structures.erase(e)
-		if MINIMAP_KINDS.has(e.skind):
-			minimap_rev += 1
-		if e.skind in [StructureKind.BUNKER, StructureKind.HELIPAD] and not building and atmo and atmo.grass:
-			atmo.grass.request_rebuild(0.2)
-		if recording:
-			recording.dirty_static(e.eid)
-		owned_structures.erase(e)
-		replication.dirty_static.erase(e.eid)
-		sim_structures.erase(e)
-		fob_structures.erase(e)
-		bridge_structures.erase(e)
-		vantages.erase(e)
-		_shash_remove(e)
-		if terrain:
-			terrain.structure_changed(e, false)
+		_forget_structure(e as Structure)
 	elif e is Projectile:
-		projectiles.erase(e)
-		if e.ptype == ProjectileKind.SMOKE and combat:
-			combat.smoke_changed()
-		smoke_projectiles.erase(e)
+		_forget_projectile(e as Projectile)
 	elif e is Drone:
 		drones.erase(e)
 	elif e is Pet:
@@ -954,7 +1010,50 @@ func despawn(e: Entity) -> void:
 	remove_child.call_deferred(e)
 
 
+## (despawn) A man out of the battle's lists, his row and his squad.
+func _forget_soldier(e: Soldier) -> void:
+	soldiers.erase(e)
+	var row := _rows.find(e.body.slot())
+	if row >= 0:
+		_rows.remove_at(row)
+	# out of his squad now: nothing may touch him once he's freed
+	if e.squad and is_instance_valid(e.squad):
+		e.squad.members.erase(e)
+
+
+## (despawn) A structure out of the views, the lists, the static state
+## kept for replays and joins, the hash and the cover map.
+func _forget_structure(e: Structure) -> void:
+	if structure_view:
+		structure_view.remove(e)
+	structures.erase(e)
+	if MINIMAP_KINDS.has(e.skind):
+		minimap_rev += 1
+	if e.skind in [StructureKind.BUNKER, StructureKind.HELIPAD] and not building and atmo and atmo.grass:
+		atmo.grass.request_rebuild(0.2)
+	if recording:
+		recording.dirty_static(e.eid)
+	owned_structures.erase(e)
+	replication.dirty_static.erase(e.eid)
+	sim_structures.erase(e)
+	fob_structures.erase(e)
+	bridge_structures.erase(e)
+	vantages.erase(e)
+	_shash_remove(e)
+	if terrain:
+		terrain.structure_changed(e, false)
+
+
+## (despawn) A projectile out of the lists (smoke clears the sight lines).
+func _forget_projectile(e: Projectile) -> void:
+	projectiles.erase(e)
+	if e.ptype == ProjectileKind.SMOKE and combat:
+		combat.smoke_changed()
+	smoke_projectiles.erase(e)
+
+
 var _graveyard: Array = []
+var _timers: Array[SceneTreeTimer] = []  # (see timer)
 var _grave_t := 0.0
 
 
@@ -981,7 +1080,22 @@ func _sweep_graveyard() -> void:
 				e.free()
 
 
+## A timer for this battle's own scripted moments (the scenarios' waves and
+## strikes): the tree's timer, so it runs exactly as one asked of the tree, but
+## let go of when the battle ends, so a timer still running then doesn't call
+## into a battle that's gone.
+func timer(sec: float, process_always := true, process_in_physics := false, ignore_time_scale := false) -> SceneTreeTimer:
+	var t := get_tree().create_timer(sec, process_always, process_in_physics, ignore_time_scale)
+	_timers.append(t)
+	return t
+
+
 func _exit_tree() -> void:
+	# the scripted moments still to come won't: they'd act on a battle that's gone
+	for t: SceneTreeTimer in _timers:
+		for c: Dictionary in t.timeout.get_connections():
+			t.timeout.disconnect(c.callable)
+	_timers.clear()
 	if orders:
 		orders.end(self, -1)  # (left before the end: the battle stops here)
 	# (the trees' shapes stay for the next battle: TreeModels.warm_tree_shapes)
@@ -1137,15 +1251,7 @@ func _simulate(dt: float) -> void:
 		_grave_t = 5.0
 		_sweep_graveyard()
 	if not srv:
-		if not settings.get("replay", false):
-			time = minf(time + dt, _snapshot_time + 0.1)
-		_net_in_t += dt
-		if _net_in_t >= 1.0:
-			net_in_bps = _net_in / _net_in_t
-			_net_in = 0.0
-			_net_in_t = 0.0
-		if pilot:
-			pilot.local_tick(dt)
+		_client_tick(dt)
 		return
 	# A private battle begins once its renderer has built the initial world.
 	# Network flushing continues, so loading never advances combat unseen.
@@ -1218,6 +1324,32 @@ func _simulate(dt: float) -> void:
 		_snap_t = 1.0 / 15.0
 		replication.send_snapshots()
 	tp = _p("snapshots", tp)
+	_send_team_info(dt)
+	_reveal_t -= dt
+	if _reveal_t <= 0.0:
+		_reveal_t = 0.4
+		replication.reveal_pass()
+	tp = _p("team + reveal", tp)
+	_note_tick_cost(t0, dt)
+
+
+## (_simulate, a client) Its clock follows the host's snapshots; what
+## came in is counted; its own hands on a vehicle are ticked.
+func _client_tick(dt: float) -> void:
+	if not settings.get("replay", false):
+		time = minf(time + dt, _snapshot_time + 0.1)
+	_net_in_t += dt
+	if _net_in_t >= 1.0:
+		net_in_bps = _net_in / _net_in_t
+		_net_in = 0.0
+		_net_in_t = 0.0
+	if pilot:
+		pilot.local_tick(dt)
+
+
+## (_simulate, host) Each side's summary to the players, twice a second
+## (an observer gets both, a player his own side's).
+func _send_team_info(dt: float) -> void:
 	_team_t -= dt
 	if _team_t <= 0.0:
 		_team_t = 0.5
@@ -1230,11 +1362,11 @@ func _simulate(dt: float) -> void:
 				var mine := [{}, {}]
 				mine[view] = team_info[view]
 				rpc_id(p, "_rpc_team", mine)
-	_reveal_t -= dt
-	if _reveal_t <= 0.0:
-		_reveal_t = 0.4
-		replication.reveal_pass()
-	tp = _p("team + reveal", tp)
+
+
+## (_simulate, host) What the tick cost, smoothed and measured, and the
+## bytes it sent.
+func _note_tick_cost(t0: int, dt: float) -> void:
 	tick_ms = lerpf(tick_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 	prof["TOTAL"] = tick_ms
 	sim_usec += Time.get_ticks_usec() - t0
@@ -1963,9 +2095,11 @@ func _rebuild_uhash() -> void:
 				_scan_teams[k] = _scan_teams.get(k, 0) | (1 << team)
 		elif team >= 0 and (life == Soldier.Life.ALIVE or (life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
 			# (his ground's concealment comes in after the loop: conceal_contacts;
-			# Soldier.is_moving written out)
+			# Soldier.is_moving written out; a man in a ghillie: Soldier.hide_k)
 			var factor := 1.0
-			if time - s.last_shot_t > 8.0 and not (s._path_pending or s.path_i < s.path.size()) and (s.at_cover or s.posture == Soldier.Post.PRONE):
+			if s.ghillie:
+				factor = s.hide_k()
+			elif time - s.last_shot_t > 8.0 and not (s._path_pending or s.path_i < s.path.size()) and (s.at_cover or s.posture == Soldier.Post.PRONE):
 				factor = 0.7
 			contact_meta[contact_count] = s.eid
 			contact_meta[contact_count + 1] = team

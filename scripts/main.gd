@@ -710,34 +710,85 @@ func _cancel_deploy(cur: Curtain) -> void:
 func _on_game_start(s: Dictionary) -> void:
 	var cur: Curtain = null
 	if _curtains:
-		cur = _curtain("loading")
-		if LocalServer.pid > 0:
-			cur.allow_cancel(_cancel_deploy.bind(cur))
-		var mt := _mission_text(s)
-		cur.brief(int(s.get("seed", 1)), String(mt[0]), mt[1], String(mt[2]) if mt.size() > 2 else "", String(mt[3]) if mt.size() > 3 else "")
-		cur.set_stage("Loading battle scripts", 0.02)
-		await get_tree().process_frame
-		await get_tree().process_frame
-		# Starting immediately after launch must not block the curtain on script compilation.
-		while ResourceLoader.load_threaded_get_status(GameScripts.WORLD) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			if not is_instance_valid(cur):
-				return
-			await get_tree().process_frame
-		if not is_instance_valid(cur) or cur.is_queued_for_deletion():
+		cur = await _loading_curtain(s)
+		if cur == null:
 			return
-		# The battle's biome noise, on a worker while the loading screen draws
-		# (most of a second of the frame that sets the world up otherwise)
-		cur.set_stage("Sampling the terrain", 0.08)
-		var terrain_script := GameScripts.load_script(GameScripts.TERRAIN)
-		while terrain_script.call("biome_later", s):
-			await get_tree().process_frame
-			if not is_instance_valid(cur):
-				while terrain_script.call("biome_later", s):
-					OS.delay_msec(5)  # (nothing left running on a worker)
-				return
-		if cur.is_queued_for_deletion():
-			return
-		cur.set_stage("Preparing the view", 0.09)
+	var given := _new_world(s)
+	if cur:
+		world.build_stage.connect(func(text: String, frac: float) -> void:
+			if is_instance_valid(cur):
+				cur.set_stage(text, frac))
+	if OS.has_feature("web"):
+		world.visible = false
+	# (with a window, a frame of the loading screen between its stages: World._breathe)
+	if given:
+		world.give_battle(s)
+		if world.building:
+			await world.built
+	else:
+		await world.build()
+	if not is_instance_valid(world):
+		GameScripts.view_built()
+		return
+	_view_built_when_loaded(world)
+	if OS.has_feature("web"):
+		_reveal_next_frame(world)
+	world.game_ended.connect(_on_game_ended)
+	_print_client_reports()
+	# a battle the player fights in (not one they watch, nor a test setup, nor
+	# a test run unless it asks with --record-battles, like the service record)
+	# counts towards their rank, from when it's under way (_process)
+	_battle_pending = world.local_team >= 0 and not s.has("scenario") and Online.record_battles
+	if cur and is_instance_valid(cur):
+		_warm_up(cur)
+	_apply_camera_args()
+	# --coop-demo[=N]: N made-up co-commanders on your side, at work beside you;
+	# --bot-presence: this (test) client's presence is made up and really sent
+	if args.has("coop-demo"):
+		world.coop.start_demo(int(args["coop-demo"]))
+	if args.has("bot-presence"):
+		world.coop.start_bot()
+	_add_battle_tests()
+
+
+## (_on_game_start) The loading screen, its briefing up, once the battle's
+## scripts and its terrain's noise are ready; null if it was closed meanwhile.
+func _loading_curtain(s: Dictionary) -> Curtain:
+	var cur := _curtain("loading")
+	if LocalServer.pid > 0:
+		cur.allow_cancel(_cancel_deploy.bind(cur))
+	var mt := _mission_text(s)
+	cur.brief(int(s.get("seed", 1)), String(mt[0]), mt[1], String(mt[2]) if mt.size() > 2 else "", String(mt[3]) if mt.size() > 3 else "")
+	cur.set_stage("Loading battle scripts", 0.02)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	# Starting immediately after launch must not block the curtain on script compilation.
+	while ResourceLoader.load_threaded_get_status(GameScripts.WORLD) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if not is_instance_valid(cur):
+			return null
+		await get_tree().process_frame
+	if not is_instance_valid(cur) or cur.is_queued_for_deletion():
+		return null
+	# The battle's biome noise, on a worker while the loading screen draws
+	# (most of a second of the frame that sets the world up otherwise)
+	cur.set_stage("Sampling the terrain", 0.08)
+	var terrain_script := GameScripts.load_script(GameScripts.TERRAIN)
+	while terrain_script.call("biome_later", s):
+		await get_tree().process_frame
+		if not is_instance_valid(cur):
+			while terrain_script.call("biome_later", s):
+				OS.delay_msec(5)  # (nothing left running on a worker)
+			return null
+	if cur.is_queued_for_deletion():
+		return null
+	cur.set_stage("Preparing the view", 0.09)
+	return cur
+
+
+## (_on_game_start) The battle's world: the one a standby simulation laid
+## out ahead for this battle (true), or a new one; the menu and any last
+## battle put away.
+func _new_world(s: Dictionary) -> bool:
 	if menu:
 		menu.visible = false
 	Settings.set_ui_menu(false)
@@ -762,27 +813,11 @@ func _on_game_start(s: Dictionary) -> void:
 		world.name = "World"
 		world.settings = s
 		add_child(world)
-	if cur:
-		world.build_stage.connect(func(text: String, frac: float) -> void:
-			if is_instance_valid(cur):
-				cur.set_stage(text, frac))
-	if OS.has_feature("web"):
-		world.visible = false
-	# (with a window, a frame of the loading screen between its stages: World._breathe)
-	if given:
-		world.give_battle(s)
-		if world.building:
-			await world.built
-	else:
-		await world.build()
-	if not is_instance_valid(world):
-		GameScripts.view_built()
-		return
-	_view_built_when_loaded(world)
-	if OS.has_feature("web"):
-		_reveal_next_frame(world)
-	world.game_ended.connect(_on_game_ended)
-	# a headless client says which after-action report it was sent (multiplayer tests)
+	return given
+
+
+## A headless client says which after-action report it was sent (multiplayer tests).
+func _print_client_reports() -> void:
 	if not world.srv and DisplayServer.get_name() == "headless":
 		world.report_updated.connect(func() -> void:
 			var r: Dictionary = world.report
@@ -790,12 +825,10 @@ func _on_game_start(s: Dictionary) -> void:
 			print("CLIENT report t=%.0f full=%s commanders=%d units=%d samples=%d enemy_known=%s" % [float(r.get("t", 0.0)), str(r.get("full", false)),
 				(r.get("players", []) as Array).size(), (r.get("units", []) as Array).size(), (r.get("tl", []) as Array).size(),
 				str(not (sd[1 - maxi(0, world.local_team)] as Dictionary).is_empty())]))
-	# a battle the player fights in (not one they watch, nor a test setup, nor
-	# a test run unless it asks with --record-battles, like the service record)
-	# counts towards their rank, from when it's under way (_process)
-	_battle_pending = world.local_team >= 0 and not s.has("scenario") and Online.record_battles
-	if cur and is_instance_valid(cur):
-		_warm_up(cur)
+
+
+## --focus, --pitch, --cam-yaw, --zoom: where the battle's camera starts (screenshots).
+func _apply_camera_args() -> void:
 	if args.has("focus") and world.cam:
 		var f := String(args.focus).split(",")
 		world.cam.focus(Vector3(float(f[0]), 0, float(f[1])))
@@ -809,12 +842,16 @@ func _on_game_start(s: Dictionary) -> void:
 	if args.has("zoom") and world.cam:
 		world.cam.target_dist = float(args.zoom)
 		world.cam.dist = float(args.zoom)
-	# --coop-demo[=N]: N made-up co-commanders on your side, at work beside you;
-	# --bot-presence: this (test) client's presence is made up and really sent
-	if args.has("coop-demo"):
-		world.coop.start_demo(int(args["coop-demo"]))
-	if args.has("bot-presence"):
-		world.coop.start_bot()
+	# --cam-path=t,x,z,zoom,pitch,yaw;...: a camera move for footage (CameraPath)
+	if args.has("cam-path") and world.cam:
+		world.cam.set("path", load("res://scripts/game/player/camera_path.gd").call("parse", String(args["cam-path"])))
+		world.focused = true
+		if world.director:
+			world.director.active = false
+
+
+## --keys-test and --cam-test: the controls' own tests, run in the battle.
+func _add_battle_tests() -> void:
 	# --keys-test: the key bindings end to end (matching, rebinding, the Controls page)
 	if args.has("keys-test") and world.cam:
 		var kts := _test_script("res://scripts/test/keys_test.gd")

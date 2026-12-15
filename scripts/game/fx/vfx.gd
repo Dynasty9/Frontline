@@ -13,8 +13,6 @@ const MAX_RIGS := {"s": 22, "m": 16, "l": 10}
 const RIG_LIFE := 2.6
 const SMALL_KINDS := ["dust", "smoke", "fire", "spark", "dirt_spurt", "brass", "water_spurt"]
 
-## FL_DEBUG_SMOKE_HIDE: smoke screens not drawn (their shadows still are), for measuring.
-static var _hide_screens := OS.has_environment("FL_DEBUG_SMOKE_HIDE")
 ## The browser build's renderer (OpenGL), which can't do everything Forward+ does.
 static var gl := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 
@@ -100,10 +98,10 @@ func prewarm(at: Vector3) -> void:
 	add_child(b)
 	b.global_position = p
 	burn_for(b, 1.0, 1.0)
-	var ss := make_smoke_screen()
+	var ss := projectiles.make_smoke_screen()
 	add_child(ss)
 	ss.global_position = p
-	set_smoke_screen(ss, 3.0)
+	projectiles.set_smoke_screen(ss, 3.0)
 	var cm := MeshInstance3D.new()
 	cm.mesh = Res.box(Vector3(1, 1, 1))
 	cm.material_overlay = char_material()
@@ -111,10 +109,10 @@ func prewarm(at: Vector3) -> void:
 	(cm.material_overlay as ShaderMaterial).set_shader_parameter("glow", 0.5)
 	add_child(cm)
 	cm.global_position = p
-	var trail := make_trail()
+	var trail := projectiles.make_trail()
 	add_child(trail)
 	trail.global_position = p
-	var flare := make_flare_trail()
+	var flare := projectiles.make_flare_trail()
 	add_child(flare)
 	flare.global_position = p
 	_shockwave(p, 1.0)
@@ -522,40 +520,6 @@ func _pm(dir: Vector3, spread: float, v0: float, v1: float, grav: Vector3, s0: f
 
 # --- explosion rigs ----------------------------------------------------------------
 
-## A magnesium illumination flare sheds fine sparks and pale smoke. The
-## smoke stays in world space after the parachute has carried the flare on.
-func make_flare_trail() -> Node3D:
-	var root := Node3D.new()
-	var q := Settings.fx_mult()
-	var pm := _pm(Vector3.UP, 20.0, 0.3, 0.8, WIND * 0.4 + Vector3(0, 0.3, 0), 0.55, 0.90)
-	pm.damping_min = 0.8
-	pm.damping_max = 1.2
-	pm.scale_curve = _curve([Vector2(0, 0.9), Vector2(0.15, 1.8), Vector2(1, 6.0)])
-	pm.color_ramp = _ramp([0.0, 0.04, 0.3, 1.0], [Color(0.65, 0.63, 0.58, 0), Color(0.65, 0.63, 0.58, 0.28), Color(0.65, 0.63, 0.58, 0.14), Color(0.65, 0.63, 0.58, 0)])
-	# Close spacing connects the fresh smoke as the charge descends; lower
-	# opacity avoids turning the overlapping wisps into opaque white beads.
-	# The smoke hangs a good while: a star shell leaves a long, thickening
-	# column standing over where it came down, leaning with the wind.
-	var smoke := _sys(maxi(40, int(288 * q)), 13.0, pm, flare_smoke_mat)
-	smoke.one_shot = false
-	smoke.explosiveness = 0.0
-	smoke.emitting = true
-	Mats.set_inst(smoke, &"local_light", Vector3(3.0, 2.8, 2.3))
-	root.add_child(part(smoke))
-	pm = _pm(Vector3.DOWN, 18.0, 0.3, 1.2, Vector3(0, -2.0, 0), 0.5, 1.0)
-	pm.particle_flag_align_y = true
-	pm.angle_min = 0.0
-	pm.angle_max = 0.0
-	pm.color_ramp = _ramp([0.0, 1.0], [Color(1.0, 0.88, 0.65, 0.7), Color(1.0, 0.5, 0.15, 0)])
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2(0.025, 0.13)
-	var sparks := _sys(maxi(3, int(12 * q)), 0.7, pm, spark_mat, mesh)
-	sparks.one_shot = false
-	sparks.explosiveness = 0.0
-	sparks.emitting = true
-	sparks.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
-	root.add_child(part(sparks))
-	return root
 
 func _build_rig(cls: String) -> Node3D:
 	var c: Dictionary = CLASSES[cls]
@@ -989,6 +953,10 @@ var _smoulders: Array = []  # [holder, t, secs]
 var ground_fires := GroundFires.new(self)
 ## Boats going down and their wreckage (SinkingBoats).
 var sinking := SinkingBoats.new(self)
+## The smoke rounds in flight leave and the screens smoke rounds lay (ProjectileFx).
+var projectiles := ProjectileFx.new(self)
+## Dust, bow spray and rotor wash vehicles throw up (VehicleFx).
+var vehicles := VehicleFx.new(self)
 ## The smoke left standing over strikes (StrikePlumes).
 var strike_plumes := StrikePlumes.new(self)
 var ember_tex: ImageTexture  # the glow: hot cracks and spots in a ragged disc
@@ -1825,85 +1793,6 @@ func burn_for(h: Node3D, fire_s: float, smoke_s: float) -> void:
 	set_burning(h, 1.0, 1.0)
 
 
-## The thin grey thread a mortar bomb or a shell draws behind it, so its arc
-## can be followed: a shell's base bleeding a little smoke, not a rocket's
-## plume. Its emitter is a box down its local Z, which its owner stretches
-## each frame over the way it came (Projectile._trail_along), so it lies as
-## one fine line however far a frame carries the shell, and not as a string
-## of pale discs.
-## `k` scales how thick the trail is: 1 for a gunship's round or a missile's
-## re-entry, much less for a field gun's shell (a base-bleed wisp at most).
-func make_shell_trail(heavy := false, k := 1.0) -> GeometryInstance3D:
-	var pm := _pm(Vector3.UP, 180.0, 0.02, 0.12, WIND * 0.3 + Vector3(0, 0.15, 0), 0.55 if not heavy else 0.75, 0.7 if not heavy else 0.95)
-	pm.damping_min = 1.0
-	pm.damping_max = 2.0
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(0.02, 0.02, 0.02)
-	pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(1, 2.2)])
-	pm.color_ramp = _ramp([0.0, 0.05, 1.0], [Color(0.8, 0.8, 0.79, 0.0), Color(0.78, 0.78, 0.77, (0.2 if heavy else 0.16) * k), Color(0.82, 0.82, 0.82, 0.0)])
-	var life := 1.4 if heavy else 1.0
-	var rate := (100.0 if gl else 560.0) * maxf(0.5, Settings.fx_mult())
-	var p := _sys(int(rate * life), life, pm, smoke_mat)
-	p.one_shot = false
-	p.explosiveness = 0.0
-	p.randomness = 0.1
-	p.fixed_fps = 0  # (emitted as the frames come, not in clumps)
-	p.emitting = true
-	Mats.set_inst(p, &"density", 0.9)
-	p.visibility_aabb = AABB(Vector3(-200, -60, -200), Vector3(400, 260, 400))
-	return part(p)
-
-
-## Rolling cloud left by a gun firing from an aircraft (toggle `emitting`).
-func make_gun_smoke() -> GeometryInstance3D:
-	var pm := _pm(Vector3.UP, 60.0, 0.5, 2.0, Vector3(0, 0.3, 0), 1.2, 2.2)
-	pm.damping_min = 1.0
-	pm.damping_max = 2.0
-	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 2.0)])
-	pm.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.55, 0.54, 0.52, 0.0), Color(0.5, 0.49, 0.47, 0.55), Color(0.62, 0.61, 0.6, 0.0)])
-	var p := _sys(220, 2.6, pm, smoke_mat)
-	p.one_shot = false
-	p.explosiveness = 0.0
-	p.emitting = false
-	p.visibility_aabb = AABB(Vector3(-300, -80, -300), Vector3(600, 260, 600))
-	return part(p)
-
-
-## Rocket / missile exhaust trail (continuous, world space): the dense white
-## smoke a motor pours out, a hand thick at the nozzle and swelling to a metre
-## and more as it hangs behind, then thinning away on the wind. Its first two
-## metres or so glow with the motor's heat; the flame's light on the rest of
-## it comes from AirLights (Projectile.motor). `speed` (m/s) sets how many
-## puffs it lays, about one every 20 cm (fewer in the browser, whose
-## particles are worked on the CPU), so the trail is a line and not a
-## string of beads; `along` makes its emitter a box down its local Z, which
-## its owner stretches each frame over the way it flew (emission_box_extents).
-const TRAIL_LIFE := 2.4
-
-
-func make_trail(speed := 60.0, along := false) -> GeometryInstance3D:
-	var pm := _pm(Vector3.UP, 180.0, 0.05, 0.3, WIND * 0.25 + Vector3(0, 0.25, 0), 0.9, 1.2)
-	pm.damping_min = 1.0
-	pm.damping_max = 2.0
-	pm.scale_curve = _curve([Vector2(0, 0.45), Vector2(0.1, 1.0), Vector2(1, 2.4)])
-	pm.color_ramp = _ramp([0.0, 0.01, 0.35, 1.0], [Color(0.88, 0.87, 0.85, 0.2), Color(0.88, 0.87, 0.85, 0.42), Color(0.84, 0.83, 0.81, 0.26), Color(0.8, 0.79, 0.77, 0.0)])
-	if along:
-		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		pm.emission_box_extents = Vector3(0.03, 0.03, 0.03)
-	var rate := clampf((speed if speed > 0.0 else 60.0) / 0.2, 40.0, 150.0 if gl else 360.0) * maxf(0.5, Settings.fx_mult())
-	var t := _sys(int(rate * TRAIL_LIFE), TRAIL_LIFE, pm, smoke_mat)
-	t.one_shot = false
-	t.explosiveness = 0.0
-	t.randomness = 0.1
-	t.fixed_fps = 0
-	t.visibility_aabb = AABB(Vector3(-120, -20, -120), Vector3(240, 60, 240))
-	Mats.set_inst(t, &"heat", 0.6)
-	Mats.set_inst(t, &"heat_fade", 0.035 / TRAIL_LIFE)
-	Mats.set_inst(t, &"density", 0.85)
-	t.emitting = true
-	return part(t)
-
-
 ## How much the flames light their own smoke (1; FL_DEBUG_AIR_FLIP_GLOW
 ## turns it off and on for comparisons).
 var fire_glow_k := 1.0
@@ -2070,255 +1959,6 @@ func water_view() -> WaterView:
 	return world.atmo.water_view if world.atmo else null
 
 
-## Spray thrown off the bows of a boat going hard (continuous; emitting follows speed).
-func make_spray(size: float) -> GeometryInstance3D:
-	var pm := _pm(Vector3.UP, 70.0, 1.5, 3.5, Vector3(0, -9.8, 0), 0.35 * size, 0.8 * size)
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(0.9 * size, 0.05, 0.6)
-	pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(1, 1.3)])
-	pm.color_ramp = _ramp([0.0, 0.1, 1.0], [Color(0.93, 0.95, 0.96, 0.0), Color(0.93, 0.95, 0.96, 0.6), Color(0.9, 0.92, 0.93, 0.0)])
-	var d := _sys(int(26 * size), 0.9, pm, spray_mat)
-	d.one_shot = false
-	d.explosiveness = 0.0
-	d.emitting = false
-	d.local_coords = false
-	d.visibility_aabb = AABB(Vector3(-12, -2, -12), Vector3(24, 8, 24))
-	return part(d)
-
-
-## How hard a bow drives into the water coming at it (0 to 1): `dig` is how
-## far (m) the sea stands above where she's holding her bow, `k` her speed as
-## a share of her best. A light boat slaps into every wave; a ship shoulders
-## most aside and plunges only into the big ones; none of them when dawdling.
-static func bow_slam(dig: float, k: float, weight: int) -> float:
-	var need := 0.03 if weight <= 0 else (0.045 if weight == 1 else 0.08)
-	return clampf((dig - need) / need, 0.0, 1.0) * smoothstep(0.15, 0.45, k)
-
-
-## The sheets of spray a bow throws out as it drives into a wave: two
-## emitters, port and starboard, to hang at her stem (she faces -Z) and
-## restart at each slam (see Vehicle._boat_view).
-func make_bow_sheets(size: float) -> Array:
-	var out: Array = []
-	var lift := sqrt(size)
-	for s: float in [-1.0, 1.0]:
-		var pm := _pm(Vector3(s * 0.9, 0.8, -0.25).normalized(), 24.0, 3.5 * lift, 8.5 * lift, Vector3(0, -14.0, 0), 0.5 * size, 1.3 * size)
-		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		pm.emission_box_extents = Vector3(0.15 * size, 0.1, 1.2 * size)
-		pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(0.5, 1.0), Vector2(1, 1.5)])
-		pm.color_ramp = _ramp([0.0, 0.08, 0.55, 1.0], [Color(0.95, 0.97, 0.98, 0.0), Color(0.95, 0.97, 0.98, 0.85), Color(0.9, 0.93, 0.94, 0.45), Color(0.88, 0.91, 0.92, 0.0)])
-		var d := _sys(int(30 * size), 1.1, pm, spray_mat)
-		d.explosiveness = 0.86
-		d.visibility_aabb = AABB(Vector3(-14, -3, -14), Vector3(28, 12, 28))
-		out.append(part(d))
-	return out
-
-
-## Dust kicked up behind a moving vehicle (continuous; emitting follows speed):
-## a low skirt of it thrown off the wheels or the tracks, on every setting.
-func make_dust(size: float, track := false) -> GeometryInstance3D:
-	var pm := _pm(Vector3.UP, 50.0, 0.6, 1.4, Vector3(0, 0.1, 0) + WIND * 0.4, 1.4 * size, 2.4 * size)
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(0.20, 0.07, 0.28) if track else Vector3(1.1 * size, 0.1, 0.4)
-	pm.damping_min = 0.4
-	pm.damping_max = 0.7
-	pm.scale_curve = _curve([Vector2(0, 0.45), Vector2(1, 1.4)])
-	var a0 := 0.3 if track else 0.42
-	pm.color_ramp = _ramp([0.0, 0.12, 1.0], [Color(0.7, 0.6, 0.46, 0.0), Color(0.7, 0.6, 0.46, a0), Color(0.74, 0.65, 0.52, 0.0)])
-	var d := _sys(int(16 * size) if track else int(22 * size), 1.8 if track else 2.4, pm, dust_haze_mat)
-	d.one_shot = false
-	d.explosiveness = 0.0
-	d.emitting = false
-	d.visibility_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 12, 40))
-	var near := part(d)
-	# The cloud a vehicle leaves over dry ground: thrown up hardest just
-	# behind it, then slowing, spreading and thinning into a broad band of
-	# haze that hangs along its route and drifts off downwind, seen from far
-	# off. With volumetric fog the air itself carries it (DustTrails);
-	# without (Low, the browser) this does. (Its lift must outlast its drag,
-	# or it sits flat on the ground.)
-	pm = _pm(Vector3.UP, 25.0, 0.8, 1.5, Vector3(0, 0.04, 0) + WIND * 0.6, 3.6 * size, 5.4 * size)
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(0.4, 0.3, 0.6) if track else Vector3(1.2 * size, 0.3, 0.6)
-	pm.damping_min = 0.2
-	pm.damping_max = 0.3
-	pm.scale_curve = _curve([Vector2(0, 0.35), Vector2(0.3, 1.0), Vector2(1, 2.3)])
-	pm.color_ramp = _ramp([0.0, 0.1, 0.5, 1.0], [Color(0.72, 0.61, 0.46, 0.0), Color(0.72, 0.61, 0.46, 0.36), Color(0.75, 0.65, 0.51, 0.2), Color(0.78, 0.7, 0.57, 0.0)])
-	# (many faint sprites overlapping into one band, not a few lumps)
-	var b := _sys(int(24 * size) if track else int(36 * size), 7.0, pm, dust_haze_mat)
-	b.one_shot = false
-	b.explosiveness = 0.0
-	b.randomness = 0.4
-	b.emitting = false
-	b.visibility_aabb = AABB(Vector3(-60, -4, -60), Vector3(120, 30, 120))
-	b.name = "Billow"
-	b.position.y = 0.4
-	var billow := part(b)
-	near.add_child(billow)
-	near.set_meta(&"billow", billow)
-	return near
-
-
-## Starts or stops a vehicle's dust (make_dust): the puffs at its wheels, and
-## the billow behind it where the air doesn't carry the dust itself.
-static func set_dust(d: GeometryInstance3D, on: bool) -> void:
-	set_emitting(d, on)
-	# (get_meta with a null default still complains about a missing key)
-	var b: GeometryInstance3D = d.get_meta(&"billow") if d.has_meta(&"billow") else null
-	if b:
-		set_emitting(b, on and not (Settings.get_v("vol_fog") and not gl))
-
-
-## The downwash of a helicopter low over the ground: dust blown out from
-## under the rotor in a ring, rolling up as it spreads (over water, spray
-## that falls back). A holder for both, sat on the ground under the aircraft;
-## set_rotor_wash picks which and how much.
-func make_rotor_wash(radius: float) -> Node3D:
-	var h := Node3D.new()
-	var k := clampf(radius / 5.0, 0.7, 1.6)
-	for wet: bool in [false, true]:
-		# low and outward: the air comes down, hits the ground and races out
-		# along it, curling up a little at the edge
-		var pm := _pm(Vector3.UP, 25.0, 0.3, 1.2, Vector3(0, -0.6, 0) if not wet else Vector3(0, -3.0, 0), (0.8 if wet else 1.5) * k, (1.8 if wet else 3.4) * k)
-		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
-		pm.emission_ring_axis = Vector3.UP
-		pm.emission_ring_radius = radius * 0.8
-		pm.emission_ring_inner_radius = radius * 0.2
-		pm.emission_ring_height = 0.2
-		pm.radial_accel_min = 9.0
-		pm.radial_accel_max = 16.0
-		pm.damping_min = 2.0
-		pm.damping_max = 3.5
-		pm.angular_velocity_min = -30.0
-		pm.angular_velocity_max = 30.0
-		pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.0)])
-		if wet:
-			pm.color_ramp = _ramp([0.0, 0.12, 1.0], [Color(0.92, 0.94, 0.95, 0.0), Color(0.92, 0.94, 0.95, 0.42), Color(0.9, 0.92, 0.93, 0.0)])
-		else:
-			pm.color_ramp = _ramp([0.0, 0.15, 0.6, 1.0], [Color(0.6, 0.55, 0.45, 0.0), Color(0.6, 0.55, 0.45, 0.3), Color(0.62, 0.58, 0.5, 0.18), Color(0.64, 0.6, 0.52, 0.0)])
-		# Dust leaves the rotor disc as a shallow sheet, then lifts and loses density.
-		# Spray is heavier and falls back into the water.
-		if not wet:
-			pm.emission_ring_inner_radius = radius * 0.42
-			pm.gravity = WIND * 0.46 + Vector3.UP * 0.48
-			pm.radial_accel_min = 11.0
-			pm.radial_accel_max = 18.0
-			pm.damping_min = 1.0
-			pm.damping_max = 1.75
-			pm.angle_min = -8.0
-			pm.angle_max = 8.0
-			pm.angular_velocity_min = -5.0
-			pm.angular_velocity_max = 5.0
-			pm.scale_curve = _curve([Vector2(0, 0.28), Vector2(0.26, 0.9), Vector2(1, 1.8)])
-		var sheet: Mesh = null if wet else Res.quad(Vector2(2.6, 0.69))
-		var d := _sys(int((40 if wet else 64) * k), 1.2 if wet else 2.4, pm, smoke_mat, sheet)
-		d.one_shot = false
-		d.explosiveness = 0.0
-		d.emitting = false
-		d.visibility_aabb = AABB(Vector3(-radius * 3.0, -2, -radius * 3.0), Vector3(radius * 6.0, 10, radius * 6.0))
-		Mats.set_inst(d, &"density", 0.7)
-		h.add_child(part(d))
-	return h
-
-
-## How hard the downwash is blowing (0 to 1), over water or dry ground.
-static func set_rotor_wash(h: Node3D, strength: float, wet: bool) -> void:
-	var on := strength > 0.06
-	for i in 2:
-		var p := h.get_child(i) as GeometryInstance3D
-		var want := on and wet == (i == 1)
-		if want != is_emitting(p):
-			set_emitting(p, want)
-		if want:
-			set_ratio(p, clampf(strength, 0.2, 1.0))
-
-
-## High effects trace the screen through its depth. Lower settings and the
-## browser use particles, with fog where the renderer supports it.
-func make_smoke_screen() -> Node3D:
-	var h := Node3D.new()
-	if not gl and Settings.fx_mult() > 0.65:
-		var volume := MeshInstance3D.new()
-		volume.name = "ScreenVolume"
-		volume.mesh = Res.box(Vector3.ONE)
-		volume.material_override = screen_volume_mat
-		volume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		volume.visible = false
-		h.add_child(volume)
-		return h
-	# (it hugs the ground as it rolls off downwind: the cloud is as heavy as the
-	# air round it, nothing like a fire's hot smoke)
-	var pm := _pm(Vector3.UP, 60.0, 0.35, 1.15, Fires.WIND * 0.68 + Vector3.UP * 0.08, 2.3, 4.1)
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pm.emission_sphere_radius = 1.0
-	pm.damping_min = 0.5
-	pm.damping_max = 1.0
-	pm.angular_velocity_min = -10.0
-	pm.angular_velocity_max = 10.0
-	pm.turbulence_enabled = true
-	pm.turbulence_noise_strength = 0.8
-	pm.turbulence_noise_scale = 5.0
-	pm.turbulence_influence_min = 0.01
-	pm.turbulence_influence_max = 0.04
-	pm.scale_curve = _curve([Vector2(0, 0.3), Vector2(0.3, 0.9), Vector2(1, 1.0)])
-	pm.color_ramp = _ramp([0.0, 0.1, 0.7, 1.0], [Color(0.62, 0.62, 0.6, 0.0), Color(0.5, 0.5, 0.48, 0.75), Color(0.56, 0.56, 0.54, 0.35), Color(0.6, 0.6, 0.58, 0.0)])
-	pm.scale_min *= FUEL_GROW
-	pm.scale_max *= FUEL_GROW
-	var s := _sys(60, 6.0, pm, flare_smoke_mat)
-	s.one_shot = false
-	s.explosiveness = 0.0
-	s.randomness = 0.2
-	s.name = "Smoke"
-	# (from the bake's later frames: soft billows rolling over into the rags
-	# they thin to, not the hard cauliflower of a blast's first seconds)
-	baked(s, 30.0, 60.0)
-	s.visibility_aabb = AABB(Vector3(-15, -2, -15), Vector3(30, 20, 30))
-	s.emitting = false
-	h.add_child(part(s))
-	if gl:
-		return h  # (OpenGL has no volumetric fog: the particles alone)
-	var fv := FogVolume.new()
-	fv.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
-	fv.size = Vector3(2, 2, 2)
-	var fm := FogMaterial.new()
-	fm.density = 0.0
-	fm.albedo = Color(0.9, 0.9, 0.88)
-	fm.edge_fade = 0.9
-	fm.height_falloff = 0.15
-	fv.material = fm
-	fv.name = "Fog"
-	h.add_child(fv)
-	return h
-
-
-func set_smoke_screen(h: Node3D, r: float) -> void:
-	var volume := h.get_node_or_null("ScreenVolume") as MeshInstance3D
-	if volume:
-		# (FL_DEBUG_SMOKE_HIDE: the screen not drawn, its shadow still cast, to
-		# see and measure the ground under it)
-		volume.visible = r > 0.3 and not _hide_screens
-		if volume.visible:
-			volume.scale = Vector3(3.15, 1.36, 2.7) * r
-			volume.position = (Fires.WIND * 0.58 + Vector3.UP * 0.44) * r
-		return
-	var s := h.get_node("Smoke") as GeometryInstance3D
-	var fv := h.get_node_or_null("Fog") as FogVolume
-	set_emitting(s, r > 0.3)
-	if is_emitting(s):
-		pm_set(s, &"emission_sphere_radius", maxf(0.6, r * 0.7))
-		# (a screen is what hides men from the enemy: it must read as one
-		# bank on any setting, not puffs with gaps the eye sees through)
-		set_ratio(s, clampf(Settings.fx_mult() * 1.2, 0.7, 1.0))
-	if fv == null:
-		return
-	var vol: bool = Settings.get_v("vol_fog")
-	fv.visible = vol and r > 0.3
-	if fv.visible:
-		fv.size = Vector3(r * 2.4, r * 1.3, r * 2.4)
-		fv.position = Vector3(0, r * 0.45, 0)
-		(fv.material as FogMaterial).density = clampf(r / 6.5, 0.0, 1.0) * 0.07
-
-
 # --- per-frame ---------------------------------------------------------------------
 
 func _process(dt: float) -> void:
@@ -2483,7 +2123,7 @@ const SPRAY_GRAIN := """float drops_a = texture(noise_tex, nuv * 7.0 + vec2(age 
 	float drops_b = texture(noise_tex, nuv * 19.0 + vec2(0.61, age * 0.3)).g;
 	a = min(a * smoothstep(0.4 + age * 0.12, 0.6 + age * 0.12, drops_a * 0.55 + drops_b * 0.45) * 1.7, 1.0);"""
 
-## Dust a vehicle raises (make_dust). Not smoke: no billows rolling over
+## Dust a vehicle raises (VehicleFx.make_dust). Not smoke: no billows rolling over
 ## each other, but a fine haze, smooth with faint wisps in it, wider than it
 ## is tall, thickest low down where the heavier grit falls back, and glowing
 ## where the sun is behind it, as fine dust scatters light forward. Each

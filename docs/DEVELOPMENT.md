@@ -424,6 +424,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       X,Z of "f,DX" is DX metres beside the camera's focus (or "v:KIND,DX"
                                                       beside the first vehicle of that kind)
 --pitch=-14 --cam-yaw=-0.84                           fixed camera pitch (degrees) and heading (model close-ups)
+--cam-path="0,3,36,9,-14,0.4;8,10,0,40,-22,0.2"      a smooth camera move for footage: keys of t,x,z,zoom,pitch,yaw (CameraPath)
 --keys-test                                           the key bindings end to end: names and matching, clashes, rebound
                                                       keys reaching the game, a held key panning the camera, the console
                                                       keeping the keys typed into it, the Controls

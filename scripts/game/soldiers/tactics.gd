@@ -192,7 +192,7 @@ static func _recon_by_fire(q: Squad, cover: Array) -> void:
 	for m in cover:
 		if m.wdef.is_empty() or m.utype in ["medic", "r_medic"] or m.suppression > 30.0:
 			continue
-		if gunner == null or m.utype in ["mg_gunner", "pkm"]:
+		if gunner == null or m.utype in Soldier.MG_TYPES:
 			gunner = m
 	if gunner == null or Defs.flat(spot - gunner.position).length() > float(gunner.wdef.get("range", 60.0)):
 		return
@@ -281,7 +281,7 @@ static func can_clear(q: Squad) -> bool:
 		var cands := []
 		for m in alive:
 			if m.can_take_orders() and m.task == "" and not m.detached and m.mounted == null and not m.wdef.is_empty() \
-					and not m.utype in ["mg_gunner", "pkm", "medic", "r_medic", "mortar_gunner", "r_mortar", "fpv_op"]:
+					and not m.utype in ["mg_gunner", "pkm", "gpmg_gunner", "pk_gunner", "sniper", "r_sniper", "medic", "r_medic", "mortar_gunner", "r_mortar", "fpv_op"]:
 				cands.append(m)
 		if cands.is_empty():
 			return false
