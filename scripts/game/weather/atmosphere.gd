@@ -2808,20 +2808,34 @@ const FOG_SCATTER_K := 0.12
 
 func _apply_haze(distance: float) -> void:
 	var volume_k := haze_distance_factor(distance)
-	var k := 1.0
-	var terrain_air := 0.0
 	env.fog_aerial_perspective = 0.0
 	env.fog_height_density = 0.0
+	var k := 1.0
+	var terrain_air := 0.0
 	# (round a mountain battlefield or a lowland one alike: both have scenery to fade)
 	if bool(Settings.get_v("alpine_haze")) and world != null and world.terrain:
 		var downward := absf(sin(world.cam.rotation.x)) if world.cam else 0.0
 		k += 1.5 * pow(1.0 - downward, 2.0)
-		# Sky tint separates distant ranges; keep the low valley veil out of the overhead view.
-		# (light enough that the far crags, snow and woods keep their detail)
-		env.fog_aerial_perspective = 0.26 * (1.0 - downward)
 		terrain_air = float(_d.fog_d) * 0.3 * pow(1.0 - downward, 2.0) * by_mood(RAIN_VEIL, 1.0)
-		env.fog_height = 18.0
-		env.fog_height_density = 0.0008 * pow(1.0 - downward, 2.0)
+		_alpine_fog(downward)
+	_set_ground_air(terrain_air)
+	_set_depth_fog(distance, k, volume_k)
+	_fallout_pall()
+
+
+## The sky's tint over distant ranges, more the flatter the camera looks
+## (`downward`: 0 level, 1 straight down).
+func _alpine_fog(downward: float) -> void:
+	# Sky tint separates distant ranges; keep the low valley veil out of the overhead view.
+	# (light enough that the far crags, snow and woods keep their detail)
+	env.fog_aerial_perspective = 0.26 * (1.0 - downward)
+	env.fog_height = 18.0
+	env.fog_height_density = 0.0008 * pow(1.0 - downward, 2.0)
+
+
+## The air laid over the ground and the forest: the terrain's haze and the
+## rain's veil.
+func _set_ground_air(terrain_air: float) -> void:
 	if ground_mat:
 		ground_mat.set_shader_parameter("terrain_air", terrain_air)
 		var air_max := by_mood(RAIN_VEIL_MAX, 0.48)
@@ -2834,6 +2848,11 @@ func _apply_haze(distance: float) -> void:
 			forest.material.set_shader_parameter("air_inside", inside)
 		if forest:
 			forest.set_air(ground_mat.get_shader_parameter("air_color"), terrain_air)
+
+
+## The depth fog from `distance` out, thickened by `k`, and the volumetric
+## fog's share at this distance.
+func _set_depth_fog(distance: float, k: float, volume_k: float) -> void:
 	# (the mode first: switching it resets the density)
 	if env.fog_mode != Environment.FOG_MODE_DEPTH:
 		env.fog_mode = Environment.FOG_MODE_DEPTH
@@ -2849,7 +2868,11 @@ func _apply_haze(distance: float) -> void:
 	env.volumetric_fog_density = by_mood(VOLUME_FOG, 0.0011) * VOLUME_STRENGTH * volume_k
 	if air:
 		air.apply_env(env)
-	# after a nuclear burst: a brown pall of dust over everything for a minute or two
+
+
+## After a nuclear burst: a brown pall of dust over everything for a minute
+## or two, draining the colour out of the land; put back once it's gone.
+func _fallout_pall() -> void:
 	if fallout_haze > 0.001:
 		var pall := Color(0.6, 0.47, 0.34)
 		env.fog_density += 0.00045 * fallout_haze
