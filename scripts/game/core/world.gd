@@ -1620,7 +1620,10 @@ func _rpc_fx(evs: Array) -> void:
 		fx.play(ev)
 
 
-@rpc("authority", "call_remote", "unreliable_ordered", 3)
+## (reliable, on a channel of its own: in a big battle a side's summary runs
+## past one packet, and an unreliable one that size is lost whole whenever any
+## of its pieces is; twice a second, it never queues up behind the snapshots)
+@rpc("authority", "call_remote", "reliable", 3)
 func _rpc_team(d: Array) -> void:
 	team_info = d
 
