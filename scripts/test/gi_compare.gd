@@ -69,7 +69,7 @@ const MODES := {
 	"np_none": {"ssil": false, "gi": false, "ssgi": 0, "light_probes": 0},
 	"np_ssgi2": {"ssil": false, "gi": false, "ssgi": 2, "light_probes": 0},
 	# the same with one of the bounce light's parts left out (see
-	# Atmosphere._ssgi_tick): one bounce only, the plain upsample, and the
+	# ScreenPasses._ssgi_tick): one bounce only, the plain upsample, and the
 	# bounce light laid over smoke and dust (no picture of the world before them)
 	"ssgi2_1b": {"ssil": false, "gi": false, "ssgi": 2, "env": "FL_DEBUG_SSGI_BOUNCES"},
 	"view_added_1b": {"ssil": false, "gi": false, "ssgi": 2, "view": 3, "env": "FL_DEBUG_SSGI_BOUNCES"},
