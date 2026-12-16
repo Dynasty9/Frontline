@@ -23,12 +23,15 @@ extends Node3D
 ## Forward+ only: Compatibility (the browser) works the ground out as before.
 ## FL_NO_GROUND_CACHE=1 turns it off, to compare.
 
-const RINGS := 5
-const SIZE := 1024  # texels across a ring
-const TILE := 128  # texels across a tile baked at once
-const READY_TILES := SIZE / TILE  # tiles across a ring, as the shader's ready map has them
-const FIRST_SPACING := 0.08  # m a texel, the nearest ring
-const NEAR := 20.0  # m: nearer than this the ground is worked out every frame
+## (measuring the layout: FL_GC_RINGS, FL_GC_SIZE, FL_GC_TILE, FL_GC_SPACING,
+## FL_GC_NEAR; FL_GC_ONLY=1 draws nothing but the cache)
+static var RINGS := _env_int("FL_GC_RINGS", 5)
+static var SIZE := _env_int("FL_GC_SIZE", 1024)  # texels across a ring
+static var TILE := _env_int("FL_GC_TILE", 128)  # texels across a tile baked at once
+static var READY_TILES := SIZE / TILE  # tiles across a ring, as the shader's ready map has them
+static var FIRST_SPACING := _env_float("FL_GC_SPACING", 0.08)  # m a texel, the nearest ring
+static var NEAR := _env_float("FL_GC_NEAR", 20.0)  # m: nearer than this the ground is worked out every frame
+static var ONLY := OS.has_environment("FL_GC_ONLY")
 const PASSES := 4
 const TILES_A_FRAME := 1
 ## the ground's settings that only its lighting and haze read, which change
@@ -72,13 +75,21 @@ var _hash_t := 0
 var snow := 0.0
 
 
+static func _env_int(nm: String, def: int) -> int:
+	return OS.get_environment(nm).to_int() if OS.has_environment(nm) else def
+
+
+static func _env_float(nm: String, def: float) -> float:
+	return OS.get_environment(nm).to_float() if OS.has_environment(nm) else def
+
+
 static func usable() -> bool:
 	return enabled and RenderingServer.get_rendering_device() != null and not OS.has_feature("web")
 
 
 ## The shader's defines for the ground drawn with a cache.
 static func defines() -> String:
-	return "#define GROUND_CACHE\n#define GROUND_CACHE_RINGS %d\n" % RINGS
+	return "#define GROUND_CACHE\n#define GROUND_CACHE_RINGS %d\n%s" % [RINGS, "#define GROUND_CACHE_ONLY\n" if ONLY else ""]
 
 
 ## The ground's source with `defs` put in after its render_mode.
@@ -125,6 +136,8 @@ func setup(mat: ShaderMaterial, baker: String) -> void:
 	if OS.has_environment("FL_GROUND_CACHE_SHARP"):
 		ground_mat.set_shader_parameter("ground_cache_sharp", OS.get_environment("FL_GROUND_CACHE_SHARP").to_float())
 	ground_mat.set_shader_parameter("ground_cache_tint", OS.has_environment("FL_GROUND_CACHE_TINT"))
+	if ONLY:
+		ground_mat.set_shader_parameter("ground_cache_sharp", 1e9)
 	_set_rings()
 	# the bakery: a world of its own with a plane of ground in it, drawn from
 	# above by a camera a pass, each on a layer of its own
