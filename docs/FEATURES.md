@@ -1316,7 +1316,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Country in the menu's battle setup, the host's setup and the lobby (or `--biome=valley|marsh|steppe|forest|desert|random`;
   Random picks by the seed). Missions and scenarios are always the mountain valley. Each country scales the
   relief and the rolling of the ground, the woods, hedges and fields, how damp the grass is, its colours and
-  height, and the horizon round the map (`Atmosphere.lowland_image` for the flat countries).
+  height, and the horizon round the map (`BackdropCountry.lowland_image` for the flat countries).
   - **Mountain valley**: the map as it always was.
   - **Marsh**: a level fen with meres, each ringed by bog, and long bogs lying along the wind (`WaterMap.bogs`,
     shapes sent to every client and painted into `TerrainMap.bog`, the ground kind `BOG`). Bog is soft going:
