@@ -67,6 +67,7 @@ func _ready() -> void:
 	# test, and so in another order than the game does)
 	load("res://scripts/game/structures/models/tree_models.gd").call("clear_tree_shapes")
 	load("res://scripts/game/vehicles/vehicle_models.gd").call("clear_stock")
+	load("res://scripts/game/rendering/sliced_build.gd").call("reap", true)
 	get_tree().quit(1 if failed > 0 or tests == 0 else 0)
 
 
