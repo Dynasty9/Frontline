@@ -442,6 +442,7 @@ void fragment() {
 		fc = fwidthFine(fc) > 0.0 ? 0.0 : fc;
 		fc = fwidthFine(fc) > 0.0 ? 0.0 : fc;
 		from_cache = fc > 0.5;
+#endif
 		if (from_cache && ground_cache_tint) {
 			g_col = mix(g_col, vec3(0.6, 0.0, 0.0), 0.6);
 		}
@@ -455,6 +456,10 @@ void fragment() {
 #endif
 #ifdef GROUND_CACHE_ONLY
 		// (measuring: nothing but the cache drawn; what it doesn't hold flat grey)
+		if (!from_cache) {
+			g_col = vec3(0.18);
+		}
+#else
 		if (!from_cache) {
 			g_col = vec3(0.18);
 		}
