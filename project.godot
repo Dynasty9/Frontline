@@ -9,6 +9,9 @@ config_version=5
 run/flush_stdout_on_print=true
 
 config/name="Frontline"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Frontline"
+config/use_custom_user_dir.editor=false
 config/description="Squad-based multiplayer RTS with thinking soldiers."
 config/version="0.0.0-dev"
 run/main_scene="res://main.tscn"
@@ -22,6 +25,7 @@ boot_splash/use_filter=true
 
 [autoload]
 
+DataFolder="*res://scripts/autoload/data_folder.gd"
 RenderThreadGuard="*res://scripts/autoload/render_thread_guard.gd"
 InfantryAssets="*res://scripts/autoload/infantry_assets.gd"
 Errors="*res://scripts/autoload/errors.gd"
