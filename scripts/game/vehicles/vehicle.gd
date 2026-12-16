@@ -1869,7 +1869,7 @@ func _burning_view() -> void:
 		st = 1
 	if st != _burn_state:
 		_burn_state = st
-		world.fx.vfx.set_burning(burner, [0.0, 0.0, 0.0, 0.8][st], [0.0, 0.25, 0.6, 1.0][st])
+		world.fx.vfx.fire_views.set_burning(burner, [0.0, 0.0, 0.0, 0.8][st], [0.0, 0.25, 0.6, 1.0][st])
 
 
 ## (view) The sling's cables, once she's carried a load (see SlingView).
@@ -2174,7 +2174,7 @@ func _make_dust(k: VehicleModels) -> void:
 
 ## (view) Where it smokes and burns when hit, and its engine's exhaust.
 func _make_burner(k: VehicleModels) -> void:
-	burner = world.fx.vfx.make_burner(1.0 if weight() >= 2 else 0.7, k.engine_deck.is_finite())
+	burner = world.fx.vfx.fire_views.make_burner(1.0 if weight() >= 2 else 0.7, k.engine_deck.is_finite())
 	burner.position = Vector3(0, 1.6, 1.2) if base() != "lift_heli" else Vector3(0, 2.3, 0.6)
 	if k.engine_deck.is_finite():
 		burner.position = k.engine_deck

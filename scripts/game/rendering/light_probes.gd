@@ -1034,7 +1034,7 @@ func _nearest_lights(f: Vector3) -> Dictionary:
 		if avg < 0.05:
 			continue
 		var p := l.global_position
-		# what's burning (a fire's flames fill its box: Vfx.make_fire) doesn't stand
+		# what's burning (a fire's flames fill its box: FireViews.make_fire) doesn't stand
 		# in its own light's way
 		var clear := 1.5
 		var host := l.get_parent()
