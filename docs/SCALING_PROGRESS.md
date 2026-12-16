@@ -1506,3 +1506,36 @@ main. Test: `native_walk.gd` walks twin worlds (native and script) tick for
 tick on flat ground, over hills and sliding into cover, comparing position,
 rotation, route and flags bit for bit, and checks the held ground against the
 map's own.
+
+## Light probes no longer lay whole tiles again as structures appear
+
+A Tracy capture on the RTX 3090 (Cinematic, 1440p, solo spectator battle,
+seed 3) showed the same thing in every frame where a building site went up:
+`LightProbes._lay` taking ~13-27 ms on the main thread, and it was the
+largest piece of the opening frame too. Each probe tile is 128 m across, and
+in town it gathers ~680 structures and ~1,400 boxes, rasterised voxel by
+voxel in the script: 15-23 ms a tile, and a new structure re-laid every tile
+it reached, one a frame. At 45 fps the GPU wait hid it; at any higher frame
+rate it would be a 15-25 ms hitch each time.
+
+Now:
+
+- A structure reported again with the same boxes (it came back into view,
+  StructureView) lays nothing.
+- A new structure's boxes are laid into the tiles it reaches as they stand
+  (each tile's bytes are kept), instead of the tiles being laid again.
+- A changed or removed structure still has its tiles laid again (where it
+  was and where it is), but the ground under each tile, the structures in
+  reach of it and each structure's boxes are cached, and the cubes are laid
+  natively (`ProbeVoxels`, the script's sums in the same widths: Vector3 in
+  floats, the rest in doubles).
+
+Cloud battle (Cinematic, map 2048, seed 3, 100 s): tiles laid during play
+51 -> 0 (worst 23 ms); 30 new structures laid on at 0.07 ms mean, 0.28 ms
+worst. While loading: 1,414 -> 887 ms in all, worst tile 30.6 -> 9.7 ms.
+
+Tests: `probe_voxels.gd` lays random boxes (turned, tilted, thin, overlapping,
+off the edges, over sloping ground) natively and by script and needs the same
+bytes, and the same again for a box added to a laid tile; `light_probes.gd`
+checks that an unchanged report queues nothing, a changed one queues its
+tiles and a wire queues none.
