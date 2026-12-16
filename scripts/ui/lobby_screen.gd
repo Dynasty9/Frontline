@@ -57,10 +57,7 @@ var _count_shown := -1  # the whole seconds it last showed
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 22.0, 0.0, 14.0, 0.93))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	add_child(v)
+	var v := UiKit.page(self)
 
 	_build_header(v)
 
