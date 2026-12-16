@@ -168,7 +168,8 @@ func _process(dt: float) -> void:
 	var vp := get_viewport().get_viewport_rid()
 	if _series > 0:
 		if _frames == 0:
-			var fx: Object = get_parent().get("ssgi")
+			var passes: Object = get_parent().get("passes")
+			var fx: Object = passes.get("ssgi") if passes != null else null
 			if fx != null:
 				fx.set("reset", true)
 		elif _frames > 0 and _frames % _series == 0:
