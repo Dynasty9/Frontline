@@ -201,13 +201,13 @@ func _support_tick() -> void:
 		var origin := pos + back + side * world.rng.randf_range(-40, 40)
 		origin.y = 3.0
 		var tgt: Vector3
-		var T: float
+		var t_total: float
 		var splash := false
 		if q.size() > 7:
 			# a battery's round: its aim point, the battery's aiming error and the
 			# gun's own dispersion, flown for the battery's time of flight
 			tgt = FireMission.fall(world.rng, pos, -back, q[4] as Vector2, q[7] as Vector3)
-			T = float(q[8]) + world.rng.randf_range(-0.2, 0.2)
+			t_total = float(q[8]) + world.rng.randf_range(-0.2, 0.2)
 			splash = bool(q[9])
 		else:
 			var rad: float = q[4]
@@ -215,10 +215,10 @@ func _support_tick() -> void:
 			var r := sqrt(world.rng.randf()) * rad
 			tgt = pos + Vector3(cos(a) * r, 0.0, sin(a) * r)
 			var speed: float = float({"grad": 140.0, "arty": 110.0}.get(pt, 60.0))
-			T = (4.5 if pt != "arty" else 6.0) + Defs.flat(tgt - origin).length() / float(speed)
+			t_total = (4.5 if pt != "arty" else 6.0) + Defs.flat(tgt - origin).length() / float(speed)
 		if pt == "mortar_illum":
 			tgt = world.flares.burst_point(tgt)  # (fuzed to burst high over the spot)
-		world.spawn("projectile", {"ptype": pt, "team": team, "pos": origin, "origin": origin, "target": tgt, "T": T, "thrower": 0, "by": int(q[6]), "aim": pos, "splash": splash})
+		world.spawn("projectile", {"ptype": pt, "team": team, "pos": origin, "origin": origin, "target": tgt, "T": t_total, "thrower": 0, "by": int(q[6]), "aim": pos, "splash": splash})
 		if pt in ["mortar", "mortar_smoke", "mortar_illum", "arty"] and world.rng.randf() < 0.5:
 			world.fx_event([Fx.FAR_SOUND, "mortar" if pt != "arty" else "cannon", -14.0, pos])
 
@@ -1348,7 +1348,7 @@ func _danger_maps() -> void:
 		for s in world.soldiers:
 			if s.team == t or s.team < 0 or s.life != Soldier.Life.ALIVE or not s.visible_to_team(t):
 				continue
-			var w := 2.0 if s.utype in ["mg_gunner", "pkm"] else 1.0
+			var w := 2.0 if s.utype in Soldier.MG_TYPES else 1.0
 			_threat(dm, hot, s.position, 42.0, w)
 		for v in world.vehicles:
 			if v.team == t or v.team < 0 or v.is_auto() or not v.visible_to_team(t):
@@ -1523,6 +1523,8 @@ func _vis_ent(e: Entity, cells: Array) -> void:
 	var k := Vector2i(floori(e.position.x / VC), floori(e.position.z / VC))
 	# under a camouflage net it takes a closer look (half the range) to make it out
 	var hide := 1.0 if (e is Vehicle and e.is_air()) else world.terrain.net_cover(e.position)
+	if e is Soldier and (e as Soldier).udef.get("ghillie", false):
+		hide *= (e as Soldier).hide_k()  # (a sniper's pair in their ghillies: it takes a close look)
 	for t in 2:
 		if e.team == t:
 			m |= 1 << t

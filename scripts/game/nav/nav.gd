@@ -86,6 +86,11 @@ func cancel_path(id: int) -> void:
 const PATHS_PER_TICK := 4
 const PATHS_PER_TICK_MAX := 16
 const PATHS_BACKLOG_STEP := 8  # one more a tick for every this many waiting
+## A route found afresh counts one more for every this many metres it runs:
+## one across the map (two kilometres, 15 to 35 ms) counts as fifteen, so a
+## tick plans one of those, not three or four together, while the short
+## ones and those reused from the cache count one each.
+const PATH_COST_METRES := 128.0
 
 
 func process_paths(max_jobs := -1) -> void:
@@ -106,8 +111,11 @@ func process_paths(max_jobs := -1) -> void:
 		if unit == null or unit.gone:
 			continue
 		path_wait_max_ms = maxf(path_wait_max_ms, Time.get_ticks_msec() - int(job[6]))
+		var hits := path_cache_hits
 		var result := find_path(unit.position, job[1], job[2], job[3], job[4], job[7])
 		count += 1
+		if path_cache_hits == hits:
+			count += int(Defs.flat(unit.position - (job[1] as Vector3)).length() / PATH_COST_METRES)
 		var hierarchy: HNav = hnav_t if job[7] else (hnav_v if job[2] else hnav_i)
 		if result.is_empty() and hierarchy.has_work():
 			# Missing edges during rebuilding do not mean unreachable. Retry
@@ -566,10 +574,13 @@ func recompute_all() -> void:
 	veh.weight = job.v_weight
 	tracked.solid = job.t_solid
 	tracked.weight = job.t_weight
-	# (a hierarchy not built yet only mirrors its grid's cells: see HNav.mark_dirty)
+	# (a hierarchy not built yet only mirrors its grid's cells: see HNav.mark_dirty.
+	# Its own copy: a packed array held by two objects is one array, and
+	# sharing the grid's, every later change of a cell was already in the
+	# mirror when mark_dirty looked, so it never saw one)
 	for h: Variant in mirrors:
-		h._solid = (h.grid as NavRaster).solid
-		h._weight = (h.grid as NavRaster).weight
+		h._solid = (h.grid as NavRaster).solid.duplicate()
+		h._weight = (h.grid as NavRaster).weight.duplicate()
 
 
 ## A fire takes hold (d = 1) or goes out (d = -1) over the ground within r
@@ -1156,6 +1167,7 @@ class NavRows:
 	var rubble: PackedByteArray
 	var riprap: PackedByteArray
 	var ford: PackedByteArray
+	var bog: PackedByteArray
 	var base: PackedByteArray
 	var woods: PackedByteArray
 	var hot: PackedByteArray
@@ -1185,6 +1197,7 @@ class NavRows:
 			rubble = t.rubble
 			riprap = t.riprap
 			ford = t.ford
+			bog = t.bog
 			base = t.base
 			woods = t.woods
 		hot = nav.heat
@@ -1242,6 +1255,9 @@ class NavRows:
 					elif riprap[idx] > 0 and base[idx] != TerrainMap.ROAD:
 						sv = 3.2
 						si = 1.45
+					elif bog[idx] >= TerrainMap.BOG_SOFT and base[idx] != TerrainMap.ROAD:
+						sv = 6.0
+						si = 1.6
 					else:
 						var kind: int = base[idx]
 						if kind == TerrainMap.ROAD:

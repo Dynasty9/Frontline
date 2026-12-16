@@ -30,6 +30,10 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+
+// Godot's language server may spell a Windows drive "D%3A" where Node writes
+// "D:", so two file addresses are compared decoded.
+const sameUri = (a, b) => decodeURIComponent(a).toLowerCase() === decodeURIComponent(b).toLowerCase();
 import { ROOT } from "./lib/game.mjs";
 
 const BASELINE = path.join(import.meta.dirname, "typing-baseline.json");
@@ -130,7 +134,7 @@ test("no script has a warning, or more untyped declarations than its baseline", 
       const uri = pathToFileURL(file).href;
       const text = fs.readFileSync(file, "utf8");
       lsp.send({ method: "textDocument/didOpen", params: { textDocument: { uri, languageId: "gdscript", version: 1, text } } });
-      const { params } = await lsp.wait((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === uri);
+      const { params } = await lsp.wait((m) => m.method === "textDocument/publishDiagnostics" && sameUri(m.params.uri, uri));
       lsp.send({ method: "textDocument/didClose", params: { textDocument: { uri } } });
       const other = params.diagnostics.filter((d) => !untypedDeclaration(d));
       if (other.length) others[rel] = other.map((d) => `${rel}:${d.range.start.line + 1}: ${d.severity === 1 ? "error: " : ""}${d.message}`);

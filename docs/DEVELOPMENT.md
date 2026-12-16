@@ -424,6 +424,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       X,Z of "f,DX" is DX metres beside the camera's focus (or "v:KIND,DX"
                                                       beside the first vehicle of that kind)
 --pitch=-14 --cam-yaw=-0.84                           fixed camera pitch (degrees) and heading (model close-ups)
+--cam-path="0,3,36,9,-14,0.4;8,10,0,40,-22,0.2"      a smooth camera move for footage: keys of t,x,z,zoom,pitch,yaw (CameraPath)
 --keys-test                                           the key bindings end to end: names and matching, clashes, rebound
                                                       keys reaching the game, a held key panning the camera, the console
                                                       keeping the keys typed into it, the Controls
@@ -593,7 +594,10 @@ FL_DEBUG_CINE_VIEW=N (env)                            show one cinematic buffer 
 FL_DEBUG_WILDLIFE=1 (env)                             every 5 s: the wildlife's cost, how many of each are drawn, what took
                                                       fright at what, and where one of each is (the first time, the water too)
 FL_WILDLIFE_FOLLOW=KIND (env)                         the camera keeps on one animal (birds, ducks, soarer, bat, rat, hare, fish,
-                                                      dolphins, dead), for a close look with --zoom / --pitch (windowed only)
+                                                      dolphins, dead, heron, cranes, eagle, nest: a bald eagle sitting on its
+                                                      nest), for a close look with --zoom / --pitch (windowed only)
+FL_NEST_FLUSH=SECONDS (env)                           every bald eagle sitting on its nest is put up that long into the battle
+                                                      (with FOLLOW=nest they sit tight till then, whatever comes near)
 --menu-shot=menu.png --shot-at=6                      screenshot of the main menu (with --curtain --intro-at=0 at
                                                       1920x1080 it is the boot splash: save it as assets/splash.png
                                                       whenever the title or the map changes)

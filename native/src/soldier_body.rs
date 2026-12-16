@@ -1,6 +1,9 @@
 use std::cell::RefCell;
 
+use godot::classes::Node3D;
 use godot::prelude::*;
+
+use crate::ground_view::GroundView;
 
 // as Soldier
 const LIFE_ALIVE: i32 = 0;
@@ -58,6 +61,51 @@ const OWN_END: i32 = 64;
 /// (with OWN_END) a man lying down has had his room to lie down looked at
 /// (a physics query, left to his script), his prone_check_t counted down first
 const OWN_ROOM_ASKED: i32 = 128;
+/// walk()'s `flags`: a route is on its way, he's heading for cover, he's
+/// walking backwards, a door may be in his way (Soldier._door_tick to ask)
+const WALK_PENDING: i32 = 1;
+const WALK_COVER: i32 = 2;
+const WALK_BACKWARDS: i32 = 4;
+const WALK_DOORS: i32 = 8;
+/// walk()'s answer, in its low four bits: what Soldier._move_tick_work
+/// does or returns then (see there)
+const WALKED_FALSE: i64 = 0;
+const WALKED_TRUE: i64 = 1;
+const WALKED_PATH_WAIT: i64 = 2;
+const WALKED_STUCK: i64 = 3;
+const WALKED_ARRIVED: i64 = 4;
+const WALKED_SCRIPTS: i64 = 5;
+const WALKED_BLOCKED: i64 = 6;
+/// and above them: `vaulting` is as WALKED_VAULTING says; he slid into
+/// cover; path_i moved on (to the answer's bits from 8 up)
+const WALKED_VAULT_SET: i64 = 16;
+const WALKED_VAULTING: i64 = 32;
+const WALKED_SLIDE: i64 = 64;
+const WALKED_PATH_I: i64 = 128;
+// as Nav's kinds
+const NAV_LOW: u8 = 1;
+const NAV_SLOW: u8 = 2;
+
+/// Defs.flat(v).length(), in single precision as Vector3 has it.
+#[inline(always)]
+fn flat_len(v: Vector3) -> f32 {
+    (v.x * v.x + v.z * v.z).sqrt()
+}
+
+/// Defs.flat(v)
+#[inline(always)]
+fn flat(v: Vector3) -> Vector3 {
+    Vector3::new(v.x, 0.0, v.z)
+}
+
+/// Godot's lerp_angle (in double precision, as GDScript calls it).
+#[inline(always)]
+fn lerp_angle(from: f64, to: f64, weight: f64) -> f64 {
+    let difference = (to - from) % std::f64::consts::TAU;
+    let distance = (2.0 * difference) % std::f64::consts::TAU - difference;
+    from + distance * weight
+}
+
 /// as Soldier._ACTS_LOW_WHILE_MOVING: CRAWL, DIVE, FLUNG, SLIDE, DRAGGED,
 /// CARRIED, VAULT, SMOTHER
 const ACTS_LOW_WHILE_MOVING: [i32; 8] = [11, 15, 17, 16, 12, 13, 14, 34];
@@ -152,6 +200,19 @@ struct Man {
     posture_now: i32,
     at_cover_now: bool,
     last_shot_now: f64,
+    /// his walking step's own (SoldierBody.walk): a nervous man's beat of
+    /// hesitation before he moves out, the stuck watchdog's time and where
+    /// it last saw him get somewhere, when he may next slide into cover,
+    /// and which way his last step went. slide_t above is his too.
+    hesit_t: f64,
+    stuck_t: f64,
+    stuck_p: Vector3,
+    slide_cd: f64,
+    last_dir: Vector3,
+    /// the Soldier himself, and his route (Soldier.path, as his setter
+    /// leaves it), for walk()
+    me: Option<Gd<Node3D>>,
+    path: Option<PackedVector3Array>,
 }
 
 impl Default for Man {
@@ -222,6 +283,13 @@ impl Default for Man {
             posture_now: POST_STAND,
             at_cover_now: false,
             last_shot_now: -99.0,
+            hesit_t: 0.0,
+            stuck_t: 0.0,
+            stuck_p: Vector3::ZERO,
+            slide_cd: 0.0,
+            last_dir: Vector3::FORWARD,
+            me: None,
+            path: None,
         }
     }
 }
@@ -281,6 +349,8 @@ struct Table {
 
 thread_local! {
     static TABLE: RefCell<Table> = RefCell::default();
+    /// the ground walk() reads (World.bind_ground)
+    static GROUND: RefCell<Option<Gd<GroundView>>> = const { RefCell::new(None) };
 }
 
 impl Table {
@@ -708,6 +778,29 @@ fn free_row(row: Row, men: bool) {
             };
             gen[row.slot] = gen[row.slot].wrapping_add(1);
             free.push(row.slot);
+            if men {
+                let m = &mut t.men[row.slot];
+                m.me = None;
+                m.path = None;
+            }
+        }
+    });
+}
+
+/// Lets go of what the table holds of the engine's (the men's nodes and
+/// routes, the ground), before the engine goes.
+pub(crate) fn let_go_of_the_engine() {
+    let _ = GROUND.try_with(|g| {
+        if let Ok(mut g) = g.try_borrow_mut() {
+            *g = None;
+        }
+    });
+    let _ = TABLE.try_with(|t| {
+        if let Ok(mut t) = t.try_borrow_mut() {
+            for m in t.men.iter_mut() {
+                m.me = None;
+                m.path = None;
+            }
         }
     });
 }
@@ -907,6 +1000,16 @@ pub struct SoldierBody {
     at_cover_now: PhantomVar<bool>,
     #[var(get = get_last_shot_now, set = set_last_shot_now)]
     last_shot_now: PhantomVar<f64>,
+    #[var(get = get_hesit_t, set = set_hesit_t)]
+    hesit_t: PhantomVar<f64>,
+    #[var(get = get_stuck_t, set = set_stuck_t)]
+    stuck_t: PhantomVar<f64>,
+    #[var(get = get_stuck_p, set = set_stuck_p)]
+    stuck_p: PhantomVar<Vector3>,
+    #[var(get = get_slide_cd, set = set_slide_cd)]
+    slide_cd: PhantomVar<f64>,
+    #[var(get = get_last_dir, set = set_last_dir)]
+    last_dir: PhantomVar<Vector3>,
 }
 
 #[godot_api]
@@ -975,6 +1078,11 @@ impl IRefCounted for SoldierBody {
             posture_now: PhantomVar::default(),
             at_cover_now: PhantomVar::default(),
             last_shot_now: PhantomVar::default(),
+            hesit_t: PhantomVar::default(),
+            stuck_t: PhantomVar::default(),
+            stuck_p: PhantomVar::default(),
+            slide_cd: PhantomVar::default(),
+            last_dir: PhantomVar::default(),
         }
     }
 }
@@ -1046,6 +1154,11 @@ row_api!(SoldierBody, men, [
     posture_now, get_posture_now, set_posture_now: i32;
     at_cover_now, get_at_cover_now, set_at_cover_now: bool;
     last_shot_now, get_last_shot_now, set_last_shot_now: f64;
+    hesit_t, get_hesit_t, set_hesit_t: f64;
+    stuck_t, get_stuck_t, set_stuck_t: f64;
+    stuck_p, get_stuck_p, set_stuck_p: Vector3;
+    slide_cd, get_slide_cd, set_slide_cd: f64;
+    last_dir, get_last_dir, set_last_dir: Vector3;
 ]
     /// His row in the table, for the world's list of rows to run.
     #[func]
@@ -1070,7 +1183,6 @@ row_api!(SoldierBody, men, [
         fire_t: f64,
         reload_t: f64,
         door_wait: f64,
-        slide_t: f64,
         last_shot_t: f64,
         pos: Vector3,
         act: i32,
@@ -1087,7 +1199,6 @@ row_api!(SoldierBody, men, [
             m.fire_t = fire_t;
             m.reload_t = reload_t;
             m.door_wait = door_wait;
-            m.slide_t = slide_t;
             m.last_shot_t = last_shot_t;
             m.act = act;
             m.at_cover = bits & OWN_AT_COVER != 0;
@@ -1108,6 +1219,212 @@ row_api!(SoldierBody, men, [
                 m.posture | m.act << 8
             }
         })
+    }
+
+    /// The ground every man's walk() reads from now on (World.bind_ground).
+    #[func]
+    fn walk_on(ground: Option<Gd<GroundView>>) {
+        GROUND.with_borrow_mut(|g| *g = ground);
+    }
+
+    /// The Soldier this body is (for walk()).
+    #[func]
+    fn set_me(&mut self, me: Option<Gd<Node3D>>) {
+        let slot = self.row.slot;
+        TABLE.with_borrow_mut(|t| t.men[slot].me = me);
+    }
+
+    /// His route, as Soldier.path is set.
+    #[func]
+    fn set_path(&mut self, path: PackedVector3Array) {
+        let slot = self.row.slot;
+        TABLE.with_borrow_mut(|t| t.men[slot].path = Some(path));
+    }
+
+    /// Soldier._move_tick_work: one tick of his walk along his route from
+    /// `path_i`, as the script step did it, sum for sum (the points in
+    /// single precision, as Vector3 is; the rest in double, as GDScript's
+    /// floats are). He's moved and turned here. What only the scripts can do
+    /// they're asked, with nothing of the table borrowed: whether a low wall
+    /// is in his way (_barrier_ahead), a step the native cells can't decide
+    /// (_step_ok), the ground's height when his is out of date (_ground;
+    /// `gy` and `gy_t` are Soldier._gy and _gy_t) and his turn on a gun post
+    /// (_face). Where the step needs more than that (a door may be in the
+    /// way, trench works or trench ground near him, no ground held) it's
+    /// handed back once the route's bookkeeping is done (WALKED_SCRIPTS:
+    /// Soldier._walk_rest walks it). `flags` packs WALK_*; the answer is a
+    /// WALKED_* with its bits.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn walk(
+        &mut self,
+        path_i: i64,
+        flags: i32,
+        dt: f64,
+        speed: f64,
+        time: f64,
+        base_y: f64,
+        gy: f64,
+        gy_t: f64,
+    ) -> i64 {
+        let slot = self.row.slot;
+        let mut pi = path_i;
+        // the route's bookkeeping
+        let start = TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[slot];
+            if m.hesit_t > 0.0 {
+                m.hesit_t -= dt;
+                return Err(WALKED_TRUE);
+            }
+            let pts = m.path.as_ref().map_or(&[][..], |p| p.as_slice());
+            let n = pts.len() as i64;
+            if flags & WALK_PENDING != 0 && pi >= n {
+                return Err(WALKED_PATH_WAIT);
+            }
+            if pi >= n {
+                return Err(WALKED_FALSE);
+            }
+            let Some(me) = m.me.clone() else {
+                return Err(WALKED_SCRIPTS);
+            };
+            let pos = me.get_position();
+            m.stuck_t += dt;
+            if m.stuck_t > 3.0 {
+                if f64::from(flat_len(pos - m.stuck_p)) < 0.8 && m.slide_t <= 0.0 {
+                    return Err(WALKED_STUCK);
+                }
+                m.stuck_t = 0.0;
+                m.stuck_p = pos;
+            }
+            let at = |i: i64| pts.get(i as usize).copied();
+            Ok((me, pos, n, at(pi), at(pi + 1), pts[(n - 1) as usize], m.life, m.mounted))
+        });
+        let (mut me, pos, n, here, after, last, life, mounted) = match start {
+            Ok(v) => v,
+            Err(code) => return code,
+        };
+        let mut to = flat(here.unwrap_or(last) - pos);
+        let mut d = f64::from(flat_len(to));
+        let mut moved_on = 0;
+        if d < 0.3 {
+            pi += 1;
+            moved_on = WALKED_PATH_I | pi << 8;
+            if pi >= n {
+                return moved_on
+                    | if flags & WALK_PENDING != 0 {
+                        WALKED_TRUE
+                    } else {
+                        WALKED_ARRIVED
+                    };
+            }
+            to = flat(after.unwrap_or(last) - pos);
+            d = f64::from(flat_len(to));
+            if d < 0.001 {
+                return moved_on | WALKED_TRUE;
+            }
+        }
+        let df = d as f32;
+        let dir = Vector3::new(to.x / df, to.y / df, to.z / df);
+        // what the scripts must walk: a door, trench works or trench ground
+        let Some(ground) = GROUND.with_borrow(|g| g.clone()) else {
+            return moved_on | WALKED_SCRIPTS;
+        };
+        let (look, kind, hilly, cells) = {
+            let ground = ground.bind();
+            let Some(cells) = ground.nav() else {
+                return moved_on | WALKED_SCRIPTS;
+            };
+            let k = {
+                let c = cells.bind();
+                if !c.ready() {
+                    return moved_on | WALKED_SCRIPTS;
+                }
+                c.kind_at(pos)
+            };
+            if flags & WALK_DOORS != 0 || ground.trench_works(pos) {
+                return moved_on | WALKED_SCRIPTS;
+            }
+            match ground.look(pos, pos + dir * 0.4) {
+                Some(l) if !l.trench_near => (l, k, ground.hilly(), cells),
+                _ => return moved_on | WALKED_SCRIPTS,
+            }
+        };
+        let vaulting = kind == NAV_LOW
+            && life == LIFE_ALIVE
+            && me
+                .call("_barrier_ahead", &[dir.to_variant()])
+                .try_to::<bool>()
+                .unwrap_or(false);
+        let mut out = moved_on
+            | WALKED_VAULT_SET
+            | if vaulting { WALKED_VAULTING } else { 0 };
+        let mut mul = 1.0;
+        if kind == NAV_SLOW {
+            mul = 0.3;
+        } else if vaulting {
+            mul = 0.7;
+        }
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[slot];
+            if m.slide_t > 0.0 {
+                m.slide_t -= dt;
+                mul = 1.3;
+            }
+            m.last_dir = dir;
+        });
+        mul *= look.foot_mul;
+        let step = d.min(speed * mul * dt);
+        let mut next = pos + dir * step as f32;
+        let ok = match cells.bind().step(pos, next, false, false) {
+            0 => false,
+            1 => true,
+            _ => me
+                .call("_step_ok", &[next.to_variant()])
+                .try_to::<bool>()
+                .unwrap_or(false),
+        };
+        if !ok {
+            return out | WALKED_BLOCKED;
+        }
+        let floor_y = if hilly || time > gy_t {
+            me.set_position(next);
+            me.call("_ground", &[]).try_to::<f64>().unwrap_or(gy)
+        } else {
+            gy
+        };
+        let ty = base_y + (if vaulting { 0.5 } else { 0.0 }) + floor_y;
+        let y = f64::from(next.y);
+        next.y = (y + (ty - y) * (1.0 - (-dt * 12.0).exp())) as f32;
+        me.set_position(next);
+        if flags & WALK_BACKWARDS == 0 {
+            if mounted {
+                me.call("_face", &[dir.to_variant(), dt.to_variant(), 10.0.to_variant()]);
+            } else {
+                // (_face; a step's way is never too short to face)
+                let mut r = me.get_rotation();
+                let yaw = (-f64::from(dir.x)).atan2(-f64::from(dir.z));
+                r.y = lerp_angle(f64::from(r.y), yaw, 1.0 - (-dt * 10.0).exp()) as f32;
+                me.set_rotation(r);
+            }
+        }
+        // slide into cover when dashing under fire
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[slot];
+            if flags & WALK_COVER != 0
+                && m.move_mode >= 1
+                && pi == n - 1
+                && m.slide_t <= 0.0
+                && time > m.slide_cd
+            {
+                let rem = f64::from(flat_len(last - next));
+                if rem < 2.4 && rem > 1.2 && m.suppression > 10.0 {
+                    m.slide_t = 0.45;
+                    out |= WALKED_SLIDE;
+                    m.slide_cd = time + 4.0;
+                }
+            }
+        });
+        out | WALKED_TRUE
     }
 
     #[func]

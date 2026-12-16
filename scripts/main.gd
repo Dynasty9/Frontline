@@ -423,6 +423,7 @@ func _launch_local_server() -> void:
 	options["map_size"] = int(args.get("map-size", 1024))
 	if args.has("map"):
 		options["map"] = String(args.map)  # a premade battlefield (maps/<key>.json)
+	options["biome"] = String(args.get("biome", "valley"))
 	options["benchmark_output"] = String(args.get("perf-json", ""))
 	options["stress_generated"] = args.has("stress-generated")
 	options["stress_vehicles"] = int(args.get("vehicles", 0))
@@ -495,6 +496,7 @@ func _host_from_args(port: int) -> void:
 	cfg["map_size"] = int(args.get("map-size", 1024))
 	if args.has("map"):
 		cfg["map"] = String(args.map)
+	cfg["biome"] = String(args.get("biome", "valley"))
 	Net.configure(cfg)
 	if args.has("list"):
 		Online.list_game()
@@ -554,6 +556,9 @@ func start_local(a: Dictionary) -> void:
 	# else a scenario's own (one shown best in it), else the player's setting
 	# (set every time, as the rest: one load after another in one process)
 	Net.set_setting("mood", String(a.get("mood", SCENARIO_MOODS.get(String(a.get("scenario", "")), Settings.get_v("mood")))))
+	# --biome=marsh: the country the battle's fought over (valley, marsh,
+	# steppe, forest or random; missions and scenarios keep their own)
+	Net.set_setting("biome", String(a.get("biome", "valley")))
 	if a.has("scenario"):
 		# --play: command the Coalition side yourself instead of watching
 		Net.set_setting("scenario", String(a.scenario))
@@ -685,7 +690,7 @@ func _mission_text(s: Dictionary) -> Array:
 				humans += 1
 		what = ("Command the %s against the AI" % Defs.TEAM_NAMES[team]) if humans <= 1 else ("%d commanders, %s" % [humans, "co-op" if s.get("ai_fill", true) else "head to head"])
 	side = Defs.TEAM_NAMES[team] if team >= 0 else "Observer"
-	var area := "Mountain valleys, rivers and towns, %d x %d m" % [int(s.get("map_size", 1024)), int(s.get("map_size", 1024))]
+	var area := "%s, %d x %d m" % [String(Biomes.AREA.get(Biomes.of(s), Biomes.AREA[Biomes.VALLEY])), int(s.get("map_size", 1024)), int(s.get("map_size", 1024))]
 	if String(s.get("map", "")) != "":
 		# (a premade battlefield, by its name: its file, as the menu reads it)
 		var md: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://maps/%s.json" % String(s.map)))
@@ -694,7 +699,7 @@ func _mission_text(s: Dictionary) -> Array:
 	var rows := [["SIDE", side], ["AREA", area]]
 	if String(s.get("scenario", "")) == "" and not (s.get("ai_teams", []) as Array).is_empty():
 		var lv := []
-		for t in s.get("ai_teams", []):
+		for t: Variant in s.get("ai_teams", []):
 			var n := String(Defs.AI_LEVELS[Defs.ai_level_of(s, int(t))].name)
 			if not n in lv:
 				lv.append(n)
@@ -848,6 +853,12 @@ func _apply_camera_args() -> void:
 	if args.has("zoom") and world.cam:
 		world.cam.target_dist = float(args.zoom)
 		world.cam.dist = float(args.zoom)
+	# --cam-path=t,x,z,zoom,pitch,yaw;...: a camera move for footage (CameraPath)
+	if args.has("cam-path") and world.cam:
+		world.cam.set("path", load("res://scripts/game/player/camera_path.gd").call("parse", String(args["cam-path"])))
+		world.focused = true
+		if world.director:
+			world.director.active = false
 
 
 ## --keys-test and --cam-test: the controls' own tests, run in the battle.

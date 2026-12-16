@@ -201,6 +201,8 @@ const SCELL := 16.0
 var _shash := {}
 var _house_hash := {}
 var _trench_hash := {}
+## The ground as the soldiers' native walking step reads it (bind_ground).
+var ground_view := GroundView.new()
 
 
 func _ready() -> void:
@@ -500,7 +502,7 @@ func _lay_out_scenario() -> void:
 		await MapGen.new(self).generate()
 		for unit: Entity in soldiers.duplicate() + vehicles.duplicate():
 			despawn(unit)
-		for squad in squads.values():
+		for squad: Variant in squads.values():
 			remove_squad(squad)
 		StressBattle.populate(self)
 	else:
@@ -582,7 +584,7 @@ func _finish_held_joins() -> void:
 func _start_commanders() -> void:
 	if OS.has_environment("FL_DEBUG_HPA"):
 		nav.benchmark(rng)
-	for t in settings.get("ai_teams", []):
+	for t: Variant in settings.get("ai_teams", []):
 		commanders.append(CommanderAI.new(self, int(t)))
 		if bool(settings.get("verbose", false)) or OS.has_environment("FL_DEBUG_AI"):
 			print("AI %s: %s" % [Defs.TEAM_NAMES[int(t)], commanders[-1].level])
@@ -836,7 +838,38 @@ func _make(kind: String) -> Entity:
 ## GDScript tick of each man it leaves one to: a man settled where he is
 ## with nothing to do this tick (most men in a firefight, most ticks) has
 ## none.
+## Hands the soldiers' native walking step (SoldierBody.walk) its own copies
+## of the map's cell arrays for the soldier loop: the map doesn't write them
+## there (a battle's ground changes between loops, by the cover jobs, shells
+## and builders), and if it ever does, TerrainMap lets them go
+## (ground_written) and the step after it is the script's. The trench works
+## are read from their table as it stands.
+func bind_ground() -> void:
+	var t := terrain
+	if t == null or nav == null:
+		ground_view.release()
+		SoldierBody.walk_on(null)
+		return
+	ground_view.hold(TerrainMap.N, TerrainMap.H, t.base, t.ford, t.trench, t.crater, t.rubble, t.riprap, t.woods, t.slopes,
+			not t.landform.heights.is_empty(), _trench_hash, SCELL, nav.step_cells)
+	SoldierBody.walk_on(ground_view)
+
+
+## The map's cells changed: the soldiers' step lets its copies go.
+func ground_written() -> void:
+	if ground_view.is_held():
+		ground_view.release()
+
+
+func _check_ground() -> void:
+	var t := terrain
+	if ground_view.is_held() and not ground_view.still_the_maps(t.base, t.ford, t.trench, t.crater, t.rubble, t.riprap,
+			t.woods, t.slopes):
+		push_error("the map's cells changed in the soldier loop without TerrainMap.ground_written")
+
+
 func _soldiers_tick(dt: float) -> void:
+	bind_ground()
 	var men := soldiers.duplicate()
 	if _rows.size() != men.size():  # (soldiers added or dropped other than by _register)
 		_rows.resize(men.size())
@@ -853,6 +886,10 @@ func _soldiers_tick(dt: float) -> void:
 		if has_view:
 			e.ip_capture()
 	SoldierBody.finish_all(_rows, time)  # (what shows of each man: his flags)
+	if OS.is_debug_build():
+		_check_ground()
+	ground_view.release()
+	SoldierBody.walk_on(null)
 
 
 func spawn(kind: String, props: Dictionary) -> Entity:
@@ -1218,15 +1255,7 @@ func _simulate(dt: float) -> void:
 		_grave_t = 5.0
 		_sweep_graveyard()
 	if not srv:
-		if not settings.get("replay", false):
-			time = minf(time + dt, _snapshot_time + 0.1)
-		_net_in_t += dt
-		if _net_in_t >= 1.0:
-			net_in_bps = _net_in / _net_in_t
-			_net_in = 0.0
-			_net_in_t = 0.0
-		if pilot:
-			pilot.local_tick(dt)
+		_client_tick(dt)
 		return
 	# A private battle begins once its renderer has built the initial world.
 	# Network flushing continues, so loading never advances combat unseen.
@@ -1299,6 +1328,32 @@ func _simulate(dt: float) -> void:
 		_snap_t = 1.0 / 15.0
 		replication.send_snapshots()
 	tp = _p("snapshots", tp)
+	_send_team_info(dt)
+	_reveal_t -= dt
+	if _reveal_t <= 0.0:
+		_reveal_t = 0.4
+		replication.reveal_pass()
+	tp = _p("team + reveal", tp)
+	_note_tick_cost(t0, dt)
+
+
+## (_simulate, a client) Its clock follows the host's snapshots; what
+## came in is counted; its own hands on a vehicle are ticked.
+func _client_tick(dt: float) -> void:
+	if not settings.get("replay", false):
+		time = minf(time + dt, _snapshot_time + 0.1)
+	_net_in_t += dt
+	if _net_in_t >= 1.0:
+		net_in_bps = _net_in / _net_in_t
+		_net_in = 0.0
+		_net_in_t = 0.0
+	if pilot:
+		pilot.local_tick(dt)
+
+
+## (_simulate, host) Each side's summary to the players, twice a second
+## (an observer gets both, a player his own side's).
+func _send_team_info(dt: float) -> void:
 	_team_t -= dt
 	if _team_t <= 0.0:
 		_team_t = 0.5
@@ -1311,11 +1366,11 @@ func _simulate(dt: float) -> void:
 				var mine := [{}, {}]
 				mine[view] = team_info[view]
 				rpc_id(p, "_rpc_team", mine)
-	_reveal_t -= dt
-	if _reveal_t <= 0.0:
-		_reveal_t = 0.4
-		replication.reveal_pass()
-	tp = _p("team + reveal", tp)
+
+
+## (_simulate, host) What the tick cost, smoothed and measured, and the
+## bytes it sent.
+func _note_tick_cost(t0: int, dt: float) -> void:
 	tick_ms = lerpf(tick_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 	prof["TOTAL"] = tick_ms
 	sim_usec += Time.get_ticks_usec() - t0
@@ -2045,9 +2100,11 @@ func _rebuild_uhash() -> void:
 				_scan_teams[k] = _scan_teams.get(k, 0) | (1 << team)
 		elif team >= 0 and (life == Soldier.Life.ALIVE or (life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
 			# (his ground's concealment comes in after the loop: conceal_contacts;
-			# Soldier.is_moving written out)
+			# Soldier.is_moving written out; a man in a ghillie: Soldier.hide_k)
 			var factor := 1.0
-			if time - s.last_shot_t > 8.0 and not (s._path_pending or s.path_i < s.path.size()) and (s.at_cover or s.posture == Soldier.Post.PRONE):
+			if s.ghillie:
+				factor = s.hide_k()
+			elif time - s.last_shot_t > 8.0 and not (s._path_pending or s.path_i < s.path.size()) and (s.at_cover or s.posture == Soldier.Post.PRONE):
 				factor = 0.7
 			contact_meta[contact_count] = s.eid
 			contact_meta[contact_count + 1] = team

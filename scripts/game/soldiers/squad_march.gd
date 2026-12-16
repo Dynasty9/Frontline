@@ -37,10 +37,7 @@ static func follow_tick(sq: Squad) -> void:
 		return
 	var goal: Vector3 = sq.final_slots.get(ld.eid, sq.order_pos)
 	if Defs.flat(goal - ld.position).length() < 9.0 or (not ld.is_moving() and ld.goal_kind != MoveGoal.SLOT):
-		sq.travel = false
-		for m in sq.members:
-			if m != ld and m.can_take_orders() and not m.detached and sq.final_slots.has(m.eid):
-				m.follow_to(sq.final_slots[m.eid], sq.travel_mode, sq.facing)
+		_fall_in(sq, ld)
 		return
 	var head := travel_heading(sq, ld)
 	var side := head.cross(Vector3.UP)
@@ -49,23 +46,11 @@ static func follow_tick(sq: Squad) -> void:
 	var fp: Vector3 = ahead[0]
 	var fh: Vector3 = ahead[1]
 	var fs := fh.cross(Vector3.UP)
-	var shape := ground_shape(sq, fp, fh)
-	if shape != sq._shape:
-		if shape == sq._shape_vote:
-			sq._shape = shape  # (twice running: not just a doorway or a patch of road)
-		sq._shape_vote = shape
-	else:
-		sq._shape_vote = shape
+	_vote_shape(sq, ground_shape(sq, fp, fh))
 	sq.world.stat("march_" + sq._shape)
 	var max_behind := 0.0
-	var leaping := 0
-	for k: Variant in sq._leap:
-		if sq.world.time < float(sq._leap[k][1]):
-			leaping += 1
-	var followers := 0
-	for m in sq.members:
-		if m != ld and m.can_take_orders() and not m.detached and sq._rank.has(m.eid):
-			followers += 1
+	var leaping := _leaping(sq)
+	var followers := _followers(sq, ld)
 	for m in sq.members:
 		if m == ld or not m.can_take_orders() or m.detached or not sq._rank.has(m.eid):
 			continue
@@ -95,6 +80,44 @@ static func follow_tick(sq: Squad) -> void:
 	# don't run off and leave them: ease off for a laggard, walk for a straggler
 	ld.move_mode = 0 if max_behind > 14.0 else sq.travel_mode
 	ld.set_pace(clampf(1.0 - 0.04 * maxf(0.0, max_behind - 4.0), 0.7, 1.0))
+
+
+## There (or the leader's stopped short): the march is over and each man
+## goes to his own spot.
+static func _fall_in(sq: Squad, ld: Soldier) -> void:
+	sq.travel = false
+	for m in sq.members:
+		if m != ld and m.can_take_orders() and not m.detached and sq.final_slots.has(m.eid):
+			m.follow_to(sq.final_slots[m.eid], sq.travel_mode, sq.facing)
+
+
+## The ground ahead calls for `shape`: the squad takes it up once it's
+## called for twice running (not just for a doorway or a patch of road).
+static func _vote_shape(sq: Squad, shape: String) -> void:
+	if shape != sq._shape:
+		if shape == sq._shape_vote:
+			sq._shape = shape
+		sq._shape_vote = shape
+	else:
+		sq._shape_vote = shape
+
+
+## How many of the squad are veering off to cover just now (soft_leap).
+static func _leaping(sq: Squad) -> int:
+	var leaping := 0
+	for k: Variant in sq._leap:
+		if sq.world.time < float(sq._leap[k][1]):
+			leaping += 1
+	return leaping
+
+
+## How many follow the leader `ld` on the march, in their places.
+static func _followers(sq: Squad, ld: Soldier) -> int:
+	var followers := 0
+	for m in sq.members:
+		if m != ld and m.can_take_orders() and not m.detached and sq._rank.has(m.eid):
+			followers += 1
+	return followers
 
 
 ## Soft leapfrogging, as Company of Heroes squads move (Jurney): on the

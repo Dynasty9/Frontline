@@ -18,6 +18,8 @@ pub struct NavCells {
     n: usize,
     h: f64,
     cells: Vec<u8>, // a cell's flags, below
+    /// Nav.ikind, cell for cell (the walking step reads it: Nav.kind_at)
+    ik: Vec<u8>,
 }
 
 const INF_SOLID: u8 = 1;
@@ -79,6 +81,16 @@ impl NavCells {
     fn cell(&self, x: f64) -> usize {
         ((x + self.h).floor() as i64).clamp(0, self.n as i64 - 1) as usize
     }
+
+    /// Whether the table is set (empty: everything goes to the scripts).
+    pub(crate) fn ready(&self) -> bool {
+        self.n > 0
+    }
+
+    /// Nav.kind_at(p) (the table set).
+    pub(crate) fn kind_at(&self, p: Vector3) -> u8 {
+        self.ik[self.cell(p.z as f64) * self.n + self.cell(p.x as f64)]
+    }
 }
 
 #[godot_api]
@@ -101,6 +113,7 @@ impl NavCells {
         let size = n * n;
         self.n = 0;
         self.cells.clear();
+        self.ik.clear();
         if ikind.len() != size
             || vkind.len() != size
             || tkind.len() != size
@@ -127,6 +140,7 @@ impl NavCells {
                 )
             })
             .collect();
+        self.ik = ik.to_vec();
         self.n = n;
         self.h = h;
     }
@@ -137,6 +151,7 @@ impl NavCells {
     fn set_cell(&mut self, idx: i64, ik: i64, vk: i64, tk: i64, base: i64, hot: bool) {
         if idx >= 0 && (idx as usize) < self.cells.len() {
             self.cells[idx as usize] = flags(ik as u8, vk as u8, tk as u8, base.max(0) as u8, hot);
+            self.ik[idx as usize] = ik as u8;
         }
     }
 
@@ -146,7 +161,7 @@ impl NavCells {
     /// otherwise ASK_SCRIPTS (2). Every point and corner can_step checks lies
     /// in that box, and on open dry ground each of its checks passes.
     #[func]
-    fn step(&self, a: Vector3, b: Vector3, vehicle: bool, tracks: bool) -> i32 {
+    pub(crate) fn step(&self, a: Vector3, b: Vector3, vehicle: bool, tracks: bool) -> i32 {
         if (b.x as f64).abs() >= self.h || (b.z as f64).abs() >= self.h {
             return BLOCKED;
         }

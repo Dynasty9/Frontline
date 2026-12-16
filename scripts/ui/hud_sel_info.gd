@@ -37,62 +37,16 @@ func _draw() -> void:
 			need_h = 92.0
 			return
 	if not inp.sel_squads.is_empty():
-		var by_sid := {}
-		for s in w.soldiers:
-			if s.sid in inp.sel_squads and inp.is_mine(s):
-				if not by_sid.has(s.sid):
-					by_sid[s.sid] = []
-				by_sid[s.sid].append(s)
+		var by_sid := _selected_squads()
 		if by_sid.size() == 1:
 			var mem: Array = by_sid.values()[0]
 			_squad_detail(mem)
 			need_h = 54.0 + ceili(mini(mem.size(), 12) / float(_cols())) * CELL_H
 			return
-		var y := 2.0
-		var rows := 0
-		for sid: Variant in inp.sel_squads:
-			if not by_sid.has(sid) or rows >= 6:
-				continue
-			rows += 1
-			var mem: Array = by_sid[sid]
-			var sym := MapSymbols.squad_symbol(mem)
-			MapSymbols.nato(self, Vector2(10, y + 12), 18.0, true, mem[0].team, sym[0])
-			var x := 26.0 + UiKit.caps_at(self, Vector2(26, y + 17), Squad.callsign_of(mem[0].team, int(sid)), 13, UiKit.TEXT)
-			x += 8.0 + UiKit.caps_at(self, Vector2(x + 8.0, y + 17), _squad_name(mem), 11, UiKit.FAINT)
-			var alive := 0
-			var hurt := 0
-			var mounted := false
-			for s: Variant in mem:
-				if _fit(s):
-					alive += 1
-				elif s.life == Soldier.Life.DOWNED:
-					hurt += 1
-				if s.riding != null:
-					mounted = true
-			var st: Dictionary = hud.squad_state(int(sid), mem)
-			UiKit.mono_at(self, Vector2(maxf(x + 16.0, size.x * 0.42), y + 17), String(st.code), 12, _code_col(st))
-			if mounted:
-				UiKit.mono_at(self, Vector2(size.x - 150, y + 17), "MOUNTED", 11, UiKit.FAINT)
-			UiKit.mono_at(self, Vector2(size.x - 86, y + 17), "%d/%d" % [alive, mem.size()], 12, UiKit.TEXT if alive * 2 > mem.size() else UiKit.BAD)
-			UiKit.pips(self, Vector2(size.x - 44, y + 8), alive, hurt, mem.size() - alive - hurt)
-			UiKit.rule(self, Vector2(0, y + 25.5), Vector2(size.x, y + 25.5))
-			y += 26.0
-		need_h = y + 4.0
+		need_h = _squads_list(by_sid)
 		return
 	if not inp.sel_vehicles.is_empty():
-		var y2 := 2.0
-		for id: Variant in inp.sel_vehicles:
-			var v: Vehicle = w.entity(id)
-			if v == null:
-				continue
-			var vx := UiKit.caps_at(self, Vector2(2, y2 + 17), v.display_name(), 13, UiKit.TEXT)
-			var code := "TRACK BROKEN · NEEDS ENGINEERS" if (v.flags & Vehicle.F_TRACK) != 0 else ("ENGAGING" if (v.flags & Vehicle.F_FIRE) != 0 else "")
-			if code != "":
-				UiKit.mono_at(self, Vector2(maxf(vx + 16.0, size.x * 0.42), y2 + 17), code, 12, UiKit.BAD if (v.flags & Vehicle.F_TRACK) != 0 else UiKit.WARN)
-			UiKit.steps(self, Vector2(size.x - 104, y2 + 9), v.health_frac() * 10.0, 10, _health_col(v.health_frac()), 8.0, 10.0)
-			UiKit.rule(self, Vector2(0, y2 + 25.5), Vector2(size.x, y2 + 25.5))
-			y2 += 26.0
-		need_h = y2 + 4.0
+		need_h = _vehicles_list()
 		return
 	var st2: Structure = w.entity(inp.sel_structure) as Structure
 	if st2:
@@ -102,6 +56,74 @@ func _draw() -> void:
 	var e: Entity = hud._inspect if hud._inspect_t > 0.0 and hud._inspect and not hud._inspect.gone else null
 	if e:
 		_describe(e)
+
+
+## The selected squads' men that are ours: squad id -> men.
+func _selected_squads() -> Dictionary:
+	var inp := hud.world.input
+	var by_sid := {}
+	for s in hud.world.soldiers:
+		if s.sid in inp.sel_squads and inp.is_mine(s):
+			if not by_sid.has(s.sid):
+				by_sid[s.sid] = []
+			by_sid[s.sid].append(s)
+	return by_sid
+
+
+## Several squads selected: a line each (at most six). Returns the height used.
+func _squads_list(by_sid: Dictionary) -> float:
+	var y := 2.0
+	var rows := 0
+	for sid: Variant in hud.world.input.sel_squads:
+		if not by_sid.has(sid) or rows >= 6:
+			continue
+		rows += 1
+		_squad_line(y, int(sid), by_sid[sid])
+		y += 26.0
+	return y + 4.0
+
+
+## One squad's line in the list: symbol, callsign, name, state, strength.
+func _squad_line(y: float, sid: int, mem: Array) -> void:
+	var sym := MapSymbols.squad_symbol(mem)
+	MapSymbols.nato(self, Vector2(10, y + 12), 18.0, true, mem[0].team, sym[0])
+	var x := 26.0 + UiKit.caps_at(self, Vector2(26, y + 17), Squad.callsign_of(mem[0].team, sid), 13, UiKit.TEXT)
+	x += 8.0 + UiKit.caps_at(self, Vector2(x + 8.0, y + 17), _squad_name(mem), 11, UiKit.FAINT)
+	var alive := 0
+	var hurt := 0
+	var mounted := false
+	for s: Variant in mem:
+		if _fit(s):
+			alive += 1
+		elif s.life == Soldier.Life.DOWNED:
+			hurt += 1
+		if s.riding != null:
+			mounted = true
+	var st: Dictionary = hud.squad_state(sid, mem)
+	UiKit.mono_at(self, Vector2(maxf(x + 16.0, size.x * 0.42), y + 17), String(st.code), 12, _code_col(st))
+	if mounted:
+		UiKit.mono_at(self, Vector2(size.x - 150, y + 17), "MOUNTED", 11, UiKit.FAINT)
+	UiKit.mono_at(self, Vector2(size.x - 86, y + 17), "%d/%d" % [alive, mem.size()], 12, UiKit.TEXT if alive * 2 > mem.size() else UiKit.BAD)
+	UiKit.pips(self, Vector2(size.x - 44, y + 8), alive, hurt, mem.size() - alive - hurt)
+	UiKit.rule(self, Vector2(0, y + 25.5), Vector2(size.x, y + 25.5))
+
+
+## Vehicles selected: a line each, name, state and health. Returns the height used.
+func _vehicles_list() -> float:
+	var w := hud.world
+	var y2 := 2.0
+	for id: Variant in w.input.sel_vehicles:
+		var v: Vehicle = w.entity(id)
+		if v == null:
+			continue
+		var vx := UiKit.caps_at(self, Vector2(2, y2 + 17), v.display_name(), 13, UiKit.TEXT)
+		var code := "TRACK BROKEN · NEEDS ENGINEERS" if (v.flags & Vehicle.F_TRACK) != 0 else ("ENGAGING" if (v.flags & Vehicle.F_FIRE) != 0 else "")
+		if code != "":
+			UiKit.mono_at(self, Vector2(maxf(vx + 16.0, size.x * 0.42), y2 + 17), code, 12, UiKit.BAD if (v.flags & Vehicle.F_TRACK) != 0 else UiKit.WARN)
+		UiKit.steps(self, Vector2(size.x - 104, y2 + 9), v.health_frac() * 10.0, 10, _health_col(v.health_frac()), 8.0, 10.0)
+		UiKit.rule(self, Vector2(0, y2 + 25.5), Vector2(size.x, y2 + 25.5))
+		y2 += 26.0
+	return y2 + 4.0
 
 
 ## How many men's cells fit across.
@@ -242,7 +264,8 @@ static func _role(s: Soldier) -> String:
 		return "MED"
 	var u := String(s.utype)
 	return {"rifleman": "RFL", "engineer": "ENG", "mg_gunner": "MG", "at_soldier": "AT", "fighter": "FTR", "digger": "DIG", "pkm": "MG",
-		"rpg": "RPG", "fpv_op": "FPV", "mortar_gunner": "MOR", "r_mortar": "MOR", "crewman": "CRW", "r_crewman": "CRW", "bearer": "STR", "commander": "CDR", "r_commander": "CDR", "aa_soldier": "AA", "igla": "AA"}.get(u, u.substr(0, 3).to_upper())
+		"rpg": "RPG", "fpv_op": "FPV", "mortar_gunner": "MOR", "r_mortar": "MOR", "crewman": "CRW", "r_crewman": "CRW", "bearer": "STR", "commander": "CDR", "r_commander": "CDR", "aa_soldier": "AA", "igla": "AA",
+		"gpmg_gunner": "MG", "pk_gunner": "MG", "gpmg_ag": "AG", "pk_ag": "AG", "sniper": "SNP", "r_sniper": "SNP", "spotter": "SPT", "r_spotter": "SPT"}.get(u, u.substr(0, 3).to_upper())
 
 
 ## PLAN › MOVE › ASSAULT › SECURE, the current step in the accent.
@@ -331,41 +354,16 @@ func _row(y: float, label: String, value: String, col := UiKit.DIM) -> float:
 ## A structure or a town: its name and side, its state as a counted bar, and
 ## a few label and code rows. Returns the height drawn.
 func _structure_info(st: Structure) -> float:
-	var w := hud.world
-	var lt := w.local_team
 	var x := UiKit.caps_at(self, Vector2(0, NAME_Y), st.display_name(), 17, UiKit.TEXT)
 	if st.team >= 0:
 		draw_rect(Rect2(x + 10.0, NAME_Y - 9, 7, 7), Defs.TEAM_COLORS[st.team])
 		UiKit.caps_at(self, Vector2(x + 22.0, NAME_Y), Defs.TEAM_NAMES[st.team], 11, UiKit.FAINT)
 	var y := CODE_Y
 	if st.skind == "town":
-		# a town can't be knocked down, only its houses: how much of it stands
-		var k := clampi(st.variant, 0, 1)
-		y = _row(y, "Holder", Defs.TEAM_NAMES[st.team].to_upper() if st.team >= 0 else "NOBODY")
-		y = _row(y, "Houses", "%d%% STANDING" % int(round(st.intact * 100.0)))
-		y = _row(y, "Gives", "%d/M · %d AT FULL STRENGTH" % [int(round(st.town_rate())), int(Defs.TOWN_YIELD[k])])
-		if st.team == lt and lt >= 0:
-			var to := "NO FOB IN REACH"
-			for tn: Variant in (w.team_info[lt] as Dictionary).get("towns", []):
-				if int(tn[0]) == st.eid and String(tn[5]) != "":
-					to = "TRUCKS TO " + String(tn[5]).to_upper()
-			y = _row(y, "Dump", "%d/%d · %s" % [int(st.supply), int(Defs.TOWN_STOCK[k]), to])
-		else:
-			y = _row(y, "To take", "MEN IN THE %dM RING · NONE OF THEIRS" % int(st.zone_r))
-		if st.cap_prog > 0.0 and st.cap_team >= 0:
-			var who: String = "US" if st.cap_team == lt else Defs.TEAM_NAMES[st.cap_team].to_upper()
-			y = _row(y, "Taking", "%s %d%%" % [who, int(st.cap_prog)], UiKit.GOOD if st.cap_team == lt else UiKit.BAD)
-		return y + 4.0
+		return _town_info(st, y) + 4.0
 	# (an HQ can't be knocked down, only overrun: no state bar)
 	if st.skind == "depot":
-		if st.team != lt and lt >= 0:
-			y = _row(y, "To take", "MEN WITHIN %dM · NONE OF THEIRS · WINS THE BATTLE" % int(Defs.HQ_RADIUS), UiKit.TEXT)
-		else:
-			y = _row(y, "Hold", "LOSE IT AND WE LOSE THE BATTLE", UiKit.TEXT)
-		if st.cap_prog > 0.0 and st.cap_team >= 0:
-			var by: String = "US" if st.cap_team == lt else Defs.TEAM_NAMES[st.cap_team].to_upper()
-			y = _row(y, "Taking", "%s %d%%" % [by, int(st.cap_prog)], UiKit.GOOD if st.cap_team == lt else UiKit.BAD)
-		return y + 4.0
+		return _hq_info(st, y) + 4.0
 	UiKit.caps_at(self, Vector2(0, y), "State", 11, UiKit.FAINT)
 	var f := st.hp / maxf(1.0, st.max_hp)
 	UiKit.steps(self, Vector2(96, y - 10), f * 20.0, 20, _health_col(f), 6.0, 10.0)
@@ -374,15 +372,63 @@ func _structure_info(st: Structure) -> float:
 		y = _row(y, "Building", "%d%% · SELECT MEN AND RIGHT-CLICK IT TO HELP" % int(st.progress * 100.0), UiKit.WARN)
 		return y + 4.0
 	if st.skind == "fob":
-		y = _row(y, "Supply", str(int(st.supply)), UiKit.TEXT)
-		if st.wrecked:
-			if st.team == lt or lt < 0:
-				y = _row(y, "Wrecked", "REPAIR TO 50% TO RESTORE", UiKit.BAD)
-			else:
-				y = _row(y, "Wrecked", "SHELL THE RUINS TO RAZE IT, OR TAKE IT", UiKit.GOOD)
-		if st.cap_prog > 0.0 and st.cap_team >= 0:
-			y = _row(y, "Captured", "%s %d%%" % [Defs.TEAM_NAMES[st.cap_team].to_upper(), int(st.cap_prog)], UiKit.BAD)
-		return y + 4.0
+		return _fob_info(st, y) + 4.0
+	return _works_info(st, y) + 4.0
+
+
+## A town's lines: who holds it, what stands, what it gives, who is taking it.
+func _town_info(st: Structure, y: float) -> float:
+	var w := hud.world
+	var lt := w.local_team
+	# a town can't be knocked down, only its houses: how much of it stands
+	var k := clampi(st.variant, 0, 1)
+	y = _row(y, "Holder", Defs.TEAM_NAMES[st.team].to_upper() if st.team >= 0 else "NOBODY")
+	y = _row(y, "Houses", "%d%% STANDING" % int(round(st.intact * 100.0)))
+	y = _row(y, "Gives", "%d/M · %d AT FULL STRENGTH" % [int(round(st.town_rate())), int(Defs.TOWN_YIELD[k])])
+	if st.team == lt and lt >= 0:
+		var to := "NO FOB IN REACH"
+		for tn: Variant in (w.team_info[lt] as Dictionary).get("towns", []):
+			if int(tn[0]) == st.eid and String(tn[5]) != "":
+				to = "TRUCKS TO " + String(tn[5]).to_upper()
+		y = _row(y, "Dump", "%d/%d · %s" % [int(st.supply), int(Defs.TOWN_STOCK[k]), to])
+	else:
+		y = _row(y, "To take", "MEN IN THE %dM RING · NONE OF THEIRS" % int(st.zone_r))
+	if st.cap_prog > 0.0 and st.cap_team >= 0:
+		var who: String = "US" if st.cap_team == lt else Defs.TEAM_NAMES[st.cap_team].to_upper()
+		y = _row(y, "Taking", "%s %d%%" % [who, int(st.cap_prog)], UiKit.GOOD if st.cap_team == lt else UiKit.BAD)
+	return y
+
+
+## An HQ's lines: what taking it means, who is taking it.
+func _hq_info(st: Structure, y: float) -> float:
+	var lt := hud.world.local_team
+	if st.team != lt and lt >= 0:
+		y = _row(y, "To take", "MEN WITHIN %dM · NONE OF THEIRS · WINS THE BATTLE" % int(Defs.HQ_RADIUS), UiKit.TEXT)
+	else:
+		y = _row(y, "Hold", "LOSE IT AND WE LOSE THE BATTLE", UiKit.TEXT)
+	if st.cap_prog > 0.0 and st.cap_team >= 0:
+		var by: String = "US" if st.cap_team == lt else Defs.TEAM_NAMES[st.cap_team].to_upper()
+		y = _row(y, "Taking", "%s %d%%" % [by, int(st.cap_prog)], UiKit.GOOD if st.cap_team == lt else UiKit.BAD)
+	return y
+
+
+## A FOB's lines: its supply, wreck state, capture.
+func _fob_info(st: Structure, y: float) -> float:
+	var lt := hud.world.local_team
+	y = _row(y, "Supply", str(int(st.supply)), UiKit.TEXT)
+	if st.wrecked:
+		if st.team == lt or lt < 0:
+			y = _row(y, "Wrecked", "REPAIR TO 50% TO RESTORE", UiKit.BAD)
+		else:
+			y = _row(y, "Wrecked", "SHELL THE RUINS TO RAZE IT, OR TAKE IT", UiKit.GOOD)
+	if st.cap_prog > 0.0 and st.cap_team >= 0:
+		y = _row(y, "Captured", "%s %d%%" % [Defs.TEAM_NAMES[st.cap_team].to_upper(), int(st.cap_prog)], UiKit.BAD)
+	return y
+
+
+## A finished building's working line: training queue, tunnel, cache stores or what it is for.
+func _works_info(st: Structure, y: float) -> float:
+	var lt := hud.world.local_team
 	if not st.queue_items.is_empty():
 		var q := []
 		for it: Variant in st.queue_items:
@@ -400,4 +446,4 @@ func _structure_info(st: Structure) -> float:
 	elif Defs.BUILDINGS.has(st.skind):
 		UiKit.text(self, Vector2(0, y), Defs.BUILDINGS[st.skind].desc, 13, UiKit.DIM, 400, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8)
 		y += 18.0
-	return y + 4.0
+	return y

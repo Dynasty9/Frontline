@@ -255,6 +255,20 @@ vec3 meadow_color(vec2 p, float moisture, float blend) {
 	vec3 lush = survey * vec3(0.85, 1.15, 1.8) * pow(max(blades, 0.0) / 0.2445, 0.75);
 	float grazing = dot(survey, vec3(0.2126, 0.7152, 0.0722)) / 0.0747;
 	vec3 cured = turf * vec3(0.72, 0.8, 0.74) * mix(1.0, grazing, 0.5);
+	// (the steppe's grass cures on the stem, feather grass and fescue gone to
+	// a pale gold, not the grey-brown of grazed pasture)
+	// In drifts a few hundred metres across it's paler or greyer (wormwood and
+	// sage among it), so the steppe isn't one flat colour to the horizon.
+	float straw_drift = texture(detail_tex, p / 170.0 + 0.4).r;
+	float straw = land_straw * (0.45 + 0.85 * straw_drift);
+	cured *= mix(vec3(1.0), vec3(1.26, 1.1, 0.78), straw);
+	cured = mix(cured, cured * vec3(0.86, 0.96, 0.92), land_straw * smoothstep(0.55, 0.3, straw_drift) * 0.7);
+	// (cured grass is bleached, nearer grey than yellow, and what's still green
+	// among it is a dull olive, never a lawn)
+	float cured_l = dot(cured, vec3(0.2126, 0.7152, 0.0722));
+	cured = mix(cured, cured_l * vec3(1.3, 1.04, 0.56), min(land_straw * 1.4, 0.85));
+	float lush_l = dot(lush, vec3(0.2126, 0.7152, 0.0722));
+	lush = mix(lush, lush_l * vec3(1.13, 1.0, 0.44), min(land_straw * 1.3, 0.8));
 	// Where the dry turf breaks through is the soil's doing, in drifts a metre
 	// or two across over two noises that never repeat in step; the scan's own
 	// high spots (which repeat every 2 m, a pale spot in the same place in each
@@ -262,6 +276,14 @@ vec3 meadow_color(vec2 p, float moisture, float blend) {
 	float drift = texture(detail_tex, p / 17.0 + 0.47).r * 0.6 + texture(detail_tex, turned / 41.0 + 0.13).r * 0.4;
 	float dry_height = mix(turf_relief, smoothstep(0.3, 0.7, drift), 0.7);
 	return mix(lush, cured, height_blend(blades * 1.6, dry_height, 1.0 - moisture));
+}
+
+// Where a bog opens into water: pools a few strides across, and narrow leads
+// winding between the reed beds (Grass.bog_pool() repeats it for the reeds).
+float bog_pool(vec2 p) {
+	float pool = texture(detail_tex, p / 57.0 + 0.31).r * 0.7 + texture(detail_tex, p / 13.0 + 0.77).r * 0.3 - BOG_POOL;
+	float lead = BOG_LEAD - abs(texture(detail_tex, p / 130.0 + 0.63).r * 0.8 + texture(detail_tex, p / 21.0 + 0.17).r * 0.2 - 0.5);
+	return max(pool, lead);
 }
 
 // Fine rounded grains share the sand's warm palette; mountain scree reads as giant chips here.
@@ -282,6 +304,7 @@ vec3 track_normal(vec3 base, vec2 outward, float slope, float coverage) {
 
 void fragment() {
 	vec2 p = wpos.xz;
+	float bog_still = 0.0;  // a bog's open pool: still water, glassy (set with the fen below)
 	if (texture(trench_mask, (p + __MAP_HALF__) / __MAP_SIZE__).r > 0.5) {
 		discard;
 	}
@@ -296,7 +319,7 @@ void fragment() {
 		float d3 = texture(detail_tex, p / 1.7 + 0.71).r;
 		// (the edge of bare ground frays: the turf creeps out over it in tongues
 		// and tussocks and gives up in scabs and hoof-sized holes, not a clean line)
-		float dirt_m = smoothstep(0.62, 0.74, b + (d1 - 0.5) * 0.18 + (d2 - 0.5) * 0.09 + (d3 - 0.5) * 0.05);
+		float dirt_m = smoothstep(0.62, 0.74, b + (d1 - 0.5) * 0.18 + (d2 - 0.5) * 0.09 + (d3 - 0.5) * 0.05) * (1.0 - land_dry);
 		dirt_m *= bare_ground;
 		float dry_m = smoothstep(0.42, 0.66, d1 * 0.55 + b * 0.55);
 		vec3 grass = mix(grass_a, grass_b, smoothstep(0.25, 0.75, d2));
@@ -581,7 +604,12 @@ void fragment() {
 		rock_damp = smoothstep(0.12, 0.7, flow) * 0.7;
 		rock_damp *= mix(0.42, 1.0, shelter) * smoothstep(0.35, 1.0, slope);
 		rock_damp *= 1.0 - smoothstep(snow_line * 0.75, snow_line * 1.1, geology);
+		rock_damp *= 1.0 - land_dry;
 		rock *= mix(vec3(1.0), vec3(0.27, 0.34, 0.38), rock_damp);
+		// (a desert's rock is sun-baked sandstone and desert-varnished, warm
+		// against its sand, never the valley's cold wet granite)
+		float rock_l = dot(rock, vec3(0.2126, 0.7152, 0.0722));
+		rock = mix(rock, vec3(rock_l) * vec3(1.5, 1.13, 0.76) * mix(1.75, 1.35, weathered), land_sand * 0.9);
 		float rock_height = mix(rock_sample.a, scree_sample.a, scree * 0.7);
 		float grass_detail = dot(moss_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
 		float alpine_dry = smoothstep(0.25, 0.85, 1.0 - alpine_soil + (patch - 0.5) * 0.12);
@@ -595,7 +623,7 @@ void fragment() {
 		moss *= mix(0.93, 1.07, patch);
 		float meadow_turf = turf * (1.0 - dirt_m);
 		if (meadow_turf > 0.001) {
-			float moisture = meadow_moisture(p, vec4(habitat_bake, flow), geometric, slope, warp, geology);
+			float moisture = clamp(meadow_moisture(p, vec4(habitat_bake, flow), geometric, slope, warp, geology) + land_damp, 0.0, 1.0);
 			float turn = smoothstep(0.3, 0.7, texture(detail_tex, p / 23.0 + 0.11).r);
 			moss = mix(moss, meadow_color(p, moisture, turn), meadow_turf * 0.9);
 		}
@@ -611,7 +639,7 @@ void fragment() {
 			moss = mix(moss, field_col * grain_l, field_in * turf);
 		}
 		// Mud lies where the biome map slows the men down (TerrainMap's MUD): rutted, puddled soil.
-		float mud_cover = smoothstep(0.35, 1.0, dirt_m) * turf;
+		float mud_cover = smoothstep(0.35, 1.0, dirt_m) * turf * (1.0 - land_sand);
 		// (close by it reads as a bog; from high above, as a darker patch of grass)
 		mud_cover *= 1.0 - 0.55 * smoothstep(120.0, 600.0, distance(CAMERA_POSITION_WORLD, wpos));
 		if (mud_cover > 0.001) {
@@ -633,7 +661,7 @@ void fragment() {
 			float sink = (terrain_geology(deform_tex, sink_uv + vec2(sink_r, 0.0)) + terrain_geology(deform_tex, sink_uv - vec2(sink_r, 0.0))
 				+ terrain_geology(deform_tex, sink_uv + vec2(0.0, sink_r)) + terrain_geology(deform_tex, sink_uv - vec2(0.0, sink_r))) * 0.25 - geology;
 			hollow = smoothstep(0.05, 0.16, sink + (d1 - 0.5) * 0.06 + (texture(detail_tex, p / 3.1 + 0.83).r - 0.5) * 0.04)
-				* (1.0 - smoothstep(0.04, 0.1, slope)) * turf * (1.0 - wm.g);
+				* (1.0 - smoothstep(0.04, 0.1, slope)) * turf * (1.0 - wm.g) * (1.0 - land_dry);
 		}
 		if (hollow > 0.001) {
 			vec4 sump = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 14.0 + 0.71, 8.0));
@@ -641,6 +669,52 @@ void fragment() {
 			vec3 sump_mud = vec3(0.05, 0.042, 0.03) * pow(clamp(sump_light, 0.3, 1.6), 0.5);
 			moss = mix(moss, sump_mud, height_blend(moss_sample.a, 1.0 - sump.a, hollow * 0.85));
 			puddle = max(puddle, wet * smoothstep(0.35, 0.8, hollow));
+		}
+		// A fen's bog (TerrainMap.bog, in the wear map's alpha): black peat
+		// under a mat of last year's reed and sedge, tawny and olive in patches,
+		// and, deep in, pools of dark standing water open among the reeds
+		// (Grass.bog_pool: the reeds keep out of the same places).
+		float bog_m = edge < __MAP_HALF__ ? texture(ground_wear, (p + __MAP_HALF__) / __MAP_SIZE__).a : 0.0;
+		if (bog_m > 0.002) {
+			float fringe = smoothstep(0.0, 0.5, bog_m + (d2 - 0.5) * 0.3 + (d3 - 0.5) * 0.15);
+			vec3 peat = vec3(0.03, 0.025, 0.017) * (0.8 + 0.4 * d3);
+			// (from afar a fen is a patchwork: beds of last year's tawny reed,
+			// olive sedge, and rust-brown bog where the peat shows through)
+			float beds = texture(detail_tex, p / 83.0 + 0.57).r * 0.6 + d1 * 0.4;
+			float litter = smoothstep(0.38, 0.62, beds + (d2 - 0.5) * 0.25);
+			vec3 sedge = mix(vec3(0.105, 0.098, 0.042), vec3(0.19, 0.15, 0.078), litter);
+			sedge = mix(sedge, vec3(0.115, 0.074, 0.036), smoothstep(0.5, 0.66, texture(detail_tex, p / 47.0 + 0.09).r) * 0.6);
+			sedge *= (0.55 + grass_detail * 1.8) * (0.8 + 0.4 * d3);
+			vec3 fen = mix(peat, sedge, 0.66 + 0.3 * smoothstep(0.3, 0.7, d2));
+			moss = mix(moss, fen, fringe * turf * 0.92);
+			float pool_d = bog_pool(p);
+			float pool = smoothstep(0.0, 0.025, pool_d) * smoothstep(0.4, 0.6, bog_m) * (1.0 - smoothstep(0.04, 0.12, slope));
+			// (round each pool a margin of wet black peat, so the water's edge
+			// isn't a hard cut-out laid on the sedge)
+			float margin = smoothstep(-0.06, 0.0, pool_d) * smoothstep(0.35, 0.55, bog_m) * (1.0 - pool);
+			moss = mix(moss, peat * 1.6, margin * 0.75);
+			puddle = max(puddle, margin * 0.35);
+			// (black looking down into it; towards the horizon it takes the sky)
+			float skim = pow(1.0 - clamp(normalize(CAMERA_POSITION_WORLD - wpos).y, 0.0, 1.0), 3.0);
+			// (and from far off the reeds standing round it half hide it)
+			pool *= 1.0 - 0.6 * skim * smoothstep(120.0, 300.0, distance(CAMERA_POSITION_WORLD, wpos));
+			moss = mix(moss, vec3(0.014, 0.016, 0.013) + vec3(0.17, 0.2, 0.225) * skim, pool * 0.92);
+			puddle = max(puddle, pool * 0.95);
+			bog_still = pool;
+		}
+		// The desert (Biomes.SAND): no turf, but sand, pale where the wind has
+		// sorted it fine and ribbed it into ripples, and between the drifts
+		// the stony pavement the wind has left, the gravel scan dulled to the
+		// sand's tan. (The rock on the slopes stays the rock.)
+		if (land_sand > 0.001) {
+			vec3 sand_col = vec3(0.42, 0.33, 0.2) * (0.86 + 0.28 * d2) * (0.92 + 0.16 * d3);
+			float drift = smoothstep(0.42, 0.68, d1 * 0.55 + texture(detail_tex, p / 140.0 + 0.21).r * 0.45);
+			vec2 across = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
+			float ripple = 0.5 + 0.5 * sin(across.x * 2.6 + (d2 - 0.5) * 9.0 + d1 * 4.0);
+			sand_col *= 0.95 + 0.09 * ripple * drift;
+			vec3 reg = shore_gravel_color(p * 0.7) * vec3(0.92, 0.8, 0.62) * (0.85 + 0.3 * d3);
+			vec3 desert = mix(reg, sand_col, 0.35 + 0.65 * drift);
+			moss = mix(moss, desert, land_sand);
 		}
 		vec3 moss_n;
 		vec2 moss_data = surface_data(2.0, moss_uv, weights, geometric, moss_n);
@@ -692,10 +766,15 @@ void fragment() {
 		float sky = baked.r;
 		float cover = smoothstep(0.18, 1.05, slope + elevation * 0.32 + (0.5 - alpine_soil) * 0.32
 			+ (patch - 0.5) * 0.24 + (rock_height - 0.5) * 0.35);
+		// (the desert's gentle swells are sand over the rock, not bare pavement:
+		// flat outcrops there read as dark stains in the dunes)
+		cover -= land_sand * 0.18 * (1.0 - smoothstep(0.25, 0.7, slope));
 		cover = max(cover, talus * 0.95);
 		float exposed = height_blend(moss_sample.a, rock_height, cover);
 		// Turf thins into rock over a few metres rather than stopping at a line.
 		exposed = mix(exposed, smoothstep(0.15, 0.85, cover), 0.35);
+		// (blown sand laps up over a desert's rock: no edge between them at all)
+		exposed = mix(exposed, smoothstep(0.2, 1.0, cover + (d2 - 0.5) * 0.3), land_sand * 0.8);
 		// Shoulders and aprons below the crags: grazed grass broken by stones (the drone
 		// survey), so pasture turns to rock through stony ground rather than at a line.
 		// The slope over twenty metres: ledges and benches on a crag read as part of it.
@@ -710,7 +789,13 @@ void fragment() {
 		if (terrain_detail && stony > 0.001) {
 			vec4 shoulder = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 45.0 + 0.53, 7.0));
 			vec3 stones = scan_linear(shoulder.rgb) * vec3(0.92, 1.08, 1.5);
-			moss = mix(moss, stones, height_blend(moss_sample.a, shoulder.a, stony * 0.85));
+			// (in the desert the shoulders are stony sand, on the steppe their turf is cured)
+			float stones_l = dot(stones, vec3(0.2126, 0.7152, 0.0722));
+			stones = mix(stones, vec3(stones_l) * vec3(1.45, 1.05, 0.62), max(land_sand, min(land_straw * 1.5, 0.9)));
+			// (stones the sand's own colour, half buried in it and never lying
+			// thick: a dark ring round every outcrop reads as a stain)
+			stones = mix(stones, moss * clamp(stones_l / 0.0747, 0.65, 1.25) * vec3(0.93, 0.88, 0.82), land_sand * 0.85);
+			moss = mix(moss, stones, height_blend(moss_sample.a, shoulder.a, stony * 0.85) * (1.0 - land_sand * 0.45));
 		}
 		// Needle litter and sheltered undergrowth connect the same stands as the tree cards.
 		float wood_floor = 0.0;
@@ -722,6 +807,7 @@ void fragment() {
 	#else
 				woodland = texture(forest_cover, (p + __MAP_HALF__ + 1400.0) / (__MAP_SIZE__ + 2800.0)).r;
 				woodland *= forest_habitat(p, geology, slope);
+				woodland *= 1.0 - land_sand;  // (no woods on a desert's hills, so no dark floor of them)
 	#endif
 			} else {
 				vec2 half_texel = 0.5 / vec2(textureSize(biome_tex, 0));
@@ -768,6 +854,8 @@ void fragment() {
 			}
 			vec3 silt = scan_linear(texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0 + 0.4, 8.0)).rgb);
 			vec3 wash = mix(scree_sample.rgb * vec3(0.95, 0.97, 1.0), silt * vec3(0.82, 0.86, 0.9), 0.3);
+			// (a desert's is washed out of its own sandstone)
+			wash = mix(wash, dot(wash, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.5, 1.13, 0.76) * 1.5, land_sand * 0.9);
 			moss = mix(moss, wash, height_blend(moss_sample.a, scree_sample.a, fan * 0.8));
 		}
 		// Roads are the ground's own, not a strip laid over it: the road map (each
@@ -1281,6 +1369,7 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.45, max(wm.a * 0.8, wet_sand * 0.6));
 		ROUGHNESS = mix(ROUGHNESS, 0.07, film);
 		ROUGHNESS = mix(ROUGHNESS, 0.16, puddle);
+		ROUGHNESS = mix(ROUGHNESS, 0.04, bog_still);  // (calm enough to mirror the reeds and the sky)
 		ROUGHNESS = mix(ROUGHNESS, 0.5, slush);
 		ROUGHNESS = mix(ROUGHNESS, 0.45, road_slush);
 		ROUGHNESS = mix(ROUGHNESS, 0.42, thawed);

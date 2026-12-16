@@ -358,7 +358,7 @@ func _lay_ground() -> void:
 		# worker of their own meanwhile, see _rebuild_roads)
 		_roads_asked = w.roads.duplicate(true)
 		_roads_made = [[], [], []]
-		_roads_wides = Atmosphere.street_wides(w.decor)
+		_roads_wides = RoadRibbons.street_wides(w.decor)
 		_roads_bridges = w.water.bridges.duplicate(true)
 		_roads_task = WorkerThreadPool.add_task(_roads_job, false, "Laying the roads")
 
@@ -368,7 +368,7 @@ var _landform_laid := false
 
 # (client, loading) The roads' ribbons worked out ahead of the ground, on a
 # worker: the roads they were asked for, kind by kind, and what came of them
-# (Atmosphere.road_arrays).
+# (RoadRibbons.road_arrays).
 var _roads_task := -1
 var _roads_asked: Array = []
 var _roads_made: Array = []
@@ -380,7 +380,7 @@ func _roads_job() -> void:
 	for t in 3:
 		var polys: Array = _roads_asked[t]
 		if not polys.is_empty():
-			_roads_made[t] = Atmosphere.road_arrays(polys, t, _roads_wides, _roads_bridges)
+			_roads_made[t] = RoadRibbons.road_arrays(polys, t, _roads_wides, _roads_bridges)
 
 
 ## (client, loading) The ribbons of kind `t`'s roads if they were worked out

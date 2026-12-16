@@ -823,26 +823,13 @@ func sim(dt: float) -> void:
 	if vdef.has("sam_setup") and (absf(speed) > 0.3 or path_pending or path_i < path.size()):
 		halted_t = world.time  # (a launcher on the move: it sets up again when it stops)
 	if knock_v.length_squared() > 0.0025:
-		var np := position + knock_v * dt
-		if world.nav.walkable(np) and Defs.in_map(np, 4.0):
-			position = np
-		else:
-			knock_v = Vector3.ZERO
-		knock_v = knock_v.move_toward(Vector3.ZERO, 7.0 * dt)
+		_drift(dt)
 	_stabilization_rate = 0.0
 	var b := base()
 	if piloted:
 		pilot_controls.tick(dt)
 	elif b == "supply":
-		var truck_yaw := rotation.y
-		var before_truck := position
-		truck.tick(dt)
-		if before_truck != position or truck_yaw != rotation.y:
-			hull.settle(before_truck, truck_yaw, false)
-		smash_t -= dt
-		if smash_t <= 0.0:
-			smash_t = 0.15
-			hull.smash()
+		_supply_tick(dt)
 	elif b == "lift_heli":
 		if vdef.get("supply", false):
 			supply_heli.tick(dt)
@@ -853,50 +840,92 @@ func sim(dt: float) -> void:
 	elif b == "uav":
 		uav.tick(dt)
 	elif b == "boat":
-		scan_t -= dt
-		if scan_t <= 0.0:
-			scan_t = 0.5
-			_scan()
-		coxswain.drive(dt)
-		_dismount_check(dt)
-		# a warship's main battery bombards the shore as she steams (Warship)
-		if vdef.has("art"):
-			artillery.tick(dt)
-		if _lay_yaw == INF or not vdef.has("art"):
-			_turret_tick(dt)
-		_fire_tick()
-		if vdef.has("torpedo") or vdef.has("art"):
-			Warship.tick(self, dt)
+		_boat_tick(dt)
 	else:
-		scan_t -= dt
-		if scan_t <= 0.0:
-			scan_t = 0.5
-			_scan()
-			if VehicleBrain.applies(self):
-				VehicleBrain.think(self)
-		var hull_yaw := rotation.y
-		var before_drive := position
-		driver.drive(dt)
-		var crushes := is_tracked() and not is_light()
-		if before_drive != position or hull_yaw != rotation.y:
-			hull.settle(before_drive, hull_yaw, crushes)
-		if b == "tank" and _target_ok():
-			var available := maxf(0.0, float(motion_profile().traverse) - absf(_traverse)) * dt
-			var correction := clampf(wrapf(rotation.y - hull_yaw, -PI, PI), -available, available)
-			turret_yaw = wrapf(turret_yaw - correction, -PI, PI)
-			_stabilization_rate = absf(correction) / maxf(dt, 0.00001)
-		_dismount_check(dt)
-		if vdef.has("art"):
-			artillery.tick(dt)
-		if _lay_yaw == INF or not vdef.has("art"):
-			_turret_tick(dt)
-		_fire_tick()
-		if vdef.has("service"):
-			_service_tick(dt)
-		smash_t -= dt
-		if not crushes and smash_t <= 0.0:
-			smash_t = 0.15
-			hull.smash()
+		_ground_tick(dt, b == "tank")
+	_set_flags()
+
+
+## Shoved by a blast: carried on, slowing, where the ground lets it go.
+func _drift(dt: float) -> void:
+	var np := position + knock_v * dt
+	if world.nav.walkable(np) and Defs.in_map(np, 4.0):
+		position = np
+	else:
+		knock_v = Vector3.ZERO
+	knock_v = knock_v.move_toward(Vector3.ZERO, 7.0 * dt)
+
+
+## A supply lorry on its runs, the hull settling and smashing what it hits.
+func _supply_tick(dt: float) -> void:
+	var truck_yaw := rotation.y
+	var before_truck := position
+	truck.tick(dt)
+	if before_truck != position or truck_yaw != rotation.y:
+		hull.settle(before_truck, truck_yaw, false)
+	smash_t -= dt
+	if smash_t <= 0.0:
+		smash_t = 0.15
+		hull.smash()
+
+
+## A boat or a warship: looking, steering down her route, landing her men,
+## laying and firing her guns (and a warship's torpedoes and main battery).
+func _boat_tick(dt: float) -> void:
+	scan_t -= dt
+	if scan_t <= 0.0:
+		scan_t = 0.5
+		_scan()
+	coxswain.drive(dt)
+	_dismount_check(dt)
+	# a warship's main battery bombards the shore as she steams (Warship)
+	if vdef.has("art"):
+		artillery.tick(dt)
+	if _lay_yaw == INF or not vdef.has("art"):
+		_turret_tick(dt)
+	_fire_tick()
+	if vdef.has("torpedo") or vdef.has("art"):
+		Warship.tick(self, dt)
+
+
+## A ground vehicle: looking (and its crew thinking), driving, the hull
+## settling and the turret held on target through the turn (a `tank`),
+## landing its men, laying and firing its guns, serving those nearby.
+func _ground_tick(dt: float, tank: bool) -> void:
+	scan_t -= dt
+	if scan_t <= 0.0:
+		scan_t = 0.5
+		_scan()
+		if VehicleBrain.applies(self):
+			VehicleBrain.think(self)
+	var hull_yaw := rotation.y
+	var before_drive := position
+	driver.drive(dt)
+	var crushes := is_tracked() and not is_light()
+	if before_drive != position or hull_yaw != rotation.y:
+		hull.settle(before_drive, hull_yaw, crushes)
+	if tank and _target_ok():
+		var available := maxf(0.0, float(motion_profile().traverse) - absf(_traverse)) * dt
+		var correction := clampf(wrapf(rotation.y - hull_yaw, -PI, PI), -available, available)
+		turret_yaw = wrapf(turret_yaw - correction, -PI, PI)
+		_stabilization_rate = absf(correction) / maxf(dt, 0.00001)
+	_dismount_check(dt)
+	if vdef.has("art"):
+		artillery.tick(dt)
+	if _lay_yaw == INF or not vdef.has("art"):
+		_turret_tick(dt)
+	_fire_tick()
+	if vdef.has("service"):
+		_service_tick(dt)
+	smash_t -= dt
+	if not crushes and smash_t <= 0.0:
+		smash_t = 0.15
+		hull.smash()
+
+
+## The view flags sent to every peer: tracks, firing, blocked, laid up,
+## grounded, rotor spooled, burning.
+func _set_flags() -> void:
 	var laid := artillery.salvo > 0 or (vdef.has("art") and world.time - last_fire_t < 4.0)
 	if vdef.has("sam_setup"):
 		# a missile battery raises its canisters as the last thing in setting up

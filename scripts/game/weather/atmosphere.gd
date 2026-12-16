@@ -231,15 +231,17 @@ func _make_noise() -> void:
 	_detail_img = di.duplicate()
 	di.generate_mipmaps()
 	detail_tex = ImageTexture.create_from_image(di)
-	# (a scenario's level field: the land round it is lowland, not mountains)
-	var lowland := String(world.settings.get("scenario", "")) != ""
+	# (a scenario's level field, a fen or the steppe: the land round it is
+	# lowland, not mountains)
+	var lowland := is_lowland(world.settings)
+	var flatness := Biomes.horizon(Biomes.of(world.settings))
 	# The country beyond the map is most of a second to work out, and nothing
 	# is drawn of it under the loading screen: a worker makes it while the rest
 	# of the view is put together, and the texture everything already holds
 	# takes it once it's there (_take_backdrop).
 	backdrop_tex = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGF))
 	var country_seed := n.seed
-	var job := func() -> void: _backdrop_img = lowland_image(country_seed) if lowland else backdrop_image(country_seed)
+	var job := func() -> void: _backdrop_img = lowland_image(country_seed, flatness) if lowland else backdrop_image(country_seed)
 	if OS.has_feature("nothreads"):
 		job.call()
 		_take_backdrop(true)
@@ -335,7 +337,8 @@ static func backdrop_image(seed_value: int) -> Image:
 ## each layer taller and broader than the one in front, as a lowland horizon is
 ## built. The heights (metres / LOWLAND_SPAN) are baked here once, so the ground's
 ## shader reads one texel for them as it does for the mountains.
-static func lowland_image(seed_value: int) -> Image:
+## `rise_scale`: how tall the hills and the ridge stand (a fen's horizon is lower).
+static func lowland_image(seed_value: int, rise_scale := 1.0) -> Image:
 	var layers: Array[FastNoiseLite] = []
 	for i in 4:
 		var noise := FastNoiseLite.new()
@@ -361,7 +364,7 @@ static func lowland_image(seed_value: int) -> Image:
 			var hills := smoothstep(-0.4, 0.75, layers[1].get_noise_2d(p.x, p.y)) * 48.0 * lerpf(0.7, 1.3, rise) * smoothstep(120.0, 650.0, edge)
 			var crest := 1.0 - absf(layers[2].get_noise_2d(p.x, p.y))
 			var ridge := crest * crest * lerpf(50.0, 115.0, rise) * smoothstep(550.0, 1150.0, edge)
-			elevations[z * 256 + x] = swell + hills + ridge
+			elevations[z * 256 + x] = swell + (hills + ridge) * rise_scale
 	var fine := Image.create_from_data(256, 256, false, Image.FORMAT_RF, elevations.to_byte_array())
 	fine.resize(512, 512, Image.INTERPOLATE_BILINEAR)
 	var values := fine.get_data().to_float32_array()
@@ -603,27 +606,45 @@ static func photo_rotation(elev: float, azim: float) -> Basis:
 func _build_env() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
+	env.sky = _make_sky()
+	_apply_sky()
+	_set_env_look()
+	we = WorldEnvironment.new()
+	we.environment = env
+	cam_attr = CameraAttributesPractical.new()
+	we.camera_attributes = cam_attr
+	add_child(we)
+
+	sun = _make_sun()
+	add_child(sun)
+	# cool fill from the opposite side so silhouettes read against the ground
+	rim = _make_rim()
+	add_child(rim)
+	if _phys_on:
+		PhysicalSky.set_sun(_phys_sky, sun)
+	_apply_vclouds()
+
+
+## The sky dome: its shader, set for this battle's mood.
+func _make_sky() -> Sky:
 	var sky := Sky.new()
 	sky_mat = ShaderMaterial.new()
 	var sh := Shader.new()
 	sh.code = with_photo(SKY_SHADER)
 	_sky_shader = sh
 	sky_mat.shader = sh
-	sky_mat.set_shader_parameter("zenith", _d.zenith)
-	sky_mat.set_shader_parameter("horizon", _d.horizon)
-	sky_mat.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
 	sky_mat.set_shader_parameter("ground_col", Color(0.24, 0.23, 0.2))
 	sky_mat.set_shader_parameter("night_cloud", Color(0.06, 0.06, 0.06).linear_to_srgb())
-	sky_mat.set_shader_parameter("sun_col", _d.sun)
-	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
-	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
-	sky_mat.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
-	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
-	sky_mat.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
+	_set_sky_mood(sky_mat, _d.sun)
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	env.sky = sky
-	_apply_sky()
+	return sky
+
+
+## How the scene is lit and finished: ambient and reflected light from the
+## sky, the tonemap, glow, fog and haze, the screen-space and global
+## illumination effects' tuning, the volumetric fog and the colour grade.
+func _set_env_look() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = float(_d.ambient)
 	env.ambient_light_sky_contribution = 0.85
@@ -673,40 +694,62 @@ func _build_env() -> void:
 	env.adjustment_brightness = 1.0
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = by_mood(SATURATION, 1.1)
-	we = WorldEnvironment.new()
-	we.environment = env
-	cam_attr = CameraAttributesPractical.new()
-	we.camera_attributes = cam_attr
-	add_child(we)
 
-	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
-	sun.light_color = _d.sun
-	sun.light_energy = float(_d.energy)
-	sun.light_angular_distance = float(_d.soft)
-	sun.light_specular = _sun_specular()
-	sun.shadow_enabled = true
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.2
-	sun.shadow_blur = 1.2
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 800.0
-	sun.directional_shadow_blend_splits = true
-	sun.directional_shadow_fade_start = 0.85
-	sun.light_volumetric_fog_energy = 0.8
-	add_child(sun)
-	# cool fill from the opposite side so silhouettes read against the ground
-	rim = DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
-	rim.light_color = Color(0.6, 0.72, 0.95)
-	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
-	rim.shadow_enabled = false
-	rim.light_specular = 0.3
-	rim.light_volumetric_fog_energy = 0.0
-	add_child(rim)
-	if _phys_on:
-		PhysicalSky.set_sun(_phys_sky, sun)
-	_apply_vclouds()
+
+## The sun, placed and coloured for the mood, with its shadow cascades.
+func _make_sun() -> DirectionalLight3D:
+	var s := DirectionalLight3D.new()
+	_place_sun(s)
+	s.light_angular_distance = float(_d.soft)
+	s.shadow_enabled = true
+	s.shadow_bias = 0.04
+	s.shadow_normal_bias = 1.2
+	s.shadow_blur = 1.2
+	s.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	s.directional_shadow_max_distance = 800.0
+	s.directional_shadow_blend_splits = true
+	s.directional_shadow_fade_start = 0.85
+	s.light_volumetric_fog_energy = 0.8
+	return s
+
+
+## The cool fill from the opposite side.
+func _make_rim() -> DirectionalLight3D:
+	var r := DirectionalLight3D.new()
+	_place_rim(r)
+	r.light_color = Color(0.6, 0.72, 0.95)
+	r.shadow_enabled = false
+	r.light_specular = 0.3
+	r.light_volumetric_fog_energy = 0.0
+	return r
+
+
+## A painted sky's colours, clouds, stars and sun for the mood, the sun's
+## colour as given.
+func _set_sky_mood(m: ShaderMaterial, sun_col: Color) -> void:
+	m.set_shader_parameter("zenith", _d.zenith)
+	m.set_shader_parameter("horizon", _d.horizon)
+	m.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
+	m.set_shader_parameter("sun_col", sun_col)
+	m.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
+	m.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	m.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
+	m.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
+	m.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
+
+
+## The sun where the mood puts it, its colour and strength.
+func _place_sun(s: DirectionalLight3D) -> void:
+	s.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
+	s.light_color = _d.sun
+	s.light_energy = float(_d.energy)
+	s.light_specular = _sun_specular()
+
+
+## The fill light opposite the sun, dimmer under a grey sky.
+func _place_rim(r: DirectionalLight3D) -> void:
+	r.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
+	r.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
 
 
 var trench_net: TrenchNet
@@ -1055,6 +1098,11 @@ func _build_ground(staged := false) -> void:
 	ground_mat.set_shader_parameter("bare_ground", 0.25 if premade else 1.0)
 	if world != null:
 		set_fields(field_img if field_img != null else FieldMap.build(world.decor))
+	var country := Biomes.of(world.settings)
+	ground_mat.set_shader_parameter("land_damp", float(Biomes.MOISTURE.get(country, 0.0)))
+	ground_mat.set_shader_parameter("land_straw", float(Biomes.STRAW.get(country, 0.0)))
+	ground_mat.set_shader_parameter("land_sand", float(Biomes.SAND.get(country, 0.0)))
+	ground_mat.set_shader_parameter("land_dry", 1.0 if Biomes.dry(country) else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
 	var ring: Node3D = await _ground_ring_staged(GROUND_HALF, MapDims.HALF + 1800.0) if staged else _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
 	add_child(ring)
@@ -1360,15 +1408,7 @@ func apply_mood(m: String) -> void:
 	RenderingServer.global_shader_parameter_set("window_glow", lamplight(mood))
 	RenderingServer.global_shader_parameter_set("room_day", room_daylight(_d))
 	_surface_baked = false
-	sky_mat.set_shader_parameter("zenith", _d.zenith)
-	sky_mat.set_shader_parameter("horizon", _d.horizon)
-	sky_mat.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
-	sky_mat.set_shader_parameter("sun_col", _d.sun)
-	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
-	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
-	sky_mat.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
-	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
-	sky_mat.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
+	_set_sky_mood(sky_mat, _d.sun)
 	sky_mat.set_shader_parameter("photo_mix", 0.0)
 	_apply_sky()
 	env.ambient_light_energy = float(_d.ambient)
@@ -1381,14 +1421,10 @@ func apply_mood(m: String) -> void:
 	_apply_haze(world.cam.dist if world.cam else HAZE_DISTANCE)
 	env.volumetric_fog_albedo = (_d.fog as Color).lerp(Color(0.9, 0.9, 0.9), 0.55)
 	_apply_look()
-	sun.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
-	sun.light_color = _d.sun
-	sun.light_energy = float(_d.energy)
-	sun.light_specular = _sun_specular()
+	_place_sun(sun)
 	if _phys_on:
 		PhysicalSky.set_sun(_phys_sky, sun)
-	rim.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
-	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
+	_place_rim(rim)
 	CloudShadow.set_strength(float(_d.clouds))
 	_apply_vclouds()  # (after the sun has moved: the clouds are lit from it)
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
@@ -1479,7 +1515,7 @@ func apply_settings() -> void:
 	post_layer.visible = s.get_v("post")
 	cam_attr.dof_blur_far_enabled = s.get_v("dof")
 	cam_attr.dof_blur_near_enabled = s.get_v("dof")
-	cam_attr.dof_blur_amount = 0.06
+	cam_attr.dof_blur_amount = 0.035  # (a hint of depth: at 0.06 the far ground and the town behind went to mush)
 	if grass:
 		grass.apply_settings()
 	if wildlife:
@@ -1709,15 +1745,7 @@ func _vclouds_step(dt: float) -> void:
 ## night layer of the physical one).
 func _set_painted(m: ShaderMaterial) -> void:
 	var up := float(_clock.up)
-	m.set_shader_parameter("zenith", _d.zenith)
-	m.set_shader_parameter("horizon", _d.horizon)
-	m.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
-	m.set_shader_parameter("sun_col", (_d.sun as Color) * up if up < 1.0 else _d.sun)
-	m.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
-	m.set_shader_parameter("stars", by_mood(STARS, 0.0))
-	m.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
-	m.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
-	m.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
+	_set_sky_mood(m, (_d.sun as Color) * up if up < 1.0 else _d.sun)
 	if m != sky_mat:
 		m.set_shader_parameter("ground_col", sky_mat.get_shader_parameter("ground_col"))
 		m.set_shader_parameter("night_cloud", sky_mat.get_shader_parameter("night_cloud"))
@@ -2199,12 +2227,15 @@ func _view_process(_dt: float) -> void:
 		_cine_ab(real_dt)
 	if not Settings.get_v("dof"):
 		return
-	# gentle tilt-shift: keep the focus plane at the camera's target
+	# a gentle depth of field about the camera's target: the far blur begins
+	# well behind it and comes in slowly, so the middle distance stays sharp
+	# and only the horizon softens; the near blur only takes what's right at
+	# the lens (a branch, a blade of grass)
 	var d := world.cam.dist
-	cam_attr.dof_blur_far_distance = d * 1.35
-	cam_attr.dof_blur_far_transition = d * 0.9
-	cam_attr.dof_blur_near_distance = d * 0.55
-	cam_attr.dof_blur_near_transition = d * 0.3
+	cam_attr.dof_blur_far_distance = d * 2.2
+	cam_attr.dof_blur_far_transition = d * 2.5
+	cam_attr.dof_blur_near_distance = d * 0.35
+	cam_attr.dof_blur_near_transition = d * 0.25
 
 
 # --- cinematic lighting -------------------------------------------------------
@@ -2785,20 +2816,34 @@ const FOG_SCATTER_K := 0.12
 
 func _apply_haze(distance: float) -> void:
 	var volume_k := haze_distance_factor(distance)
-	var k := 1.0
-	var terrain_air := 0.0
 	env.fog_aerial_perspective = 0.0
 	env.fog_height_density = 0.0
+	var k := 1.0
+	var terrain_air := 0.0
 	# (round a mountain battlefield or a lowland one alike: both have scenery to fade)
 	if bool(Settings.get_v("alpine_haze")) and world != null and world.terrain:
 		var downward := absf(sin(world.cam.rotation.x)) if world.cam else 0.0
 		k += 1.5 * pow(1.0 - downward, 2.0)
-		# Sky tint separates distant ranges; keep the low valley veil out of the overhead view.
-		# (light enough that the far crags, snow and woods keep their detail)
-		env.fog_aerial_perspective = 0.26 * (1.0 - downward)
 		terrain_air = float(_d.fog_d) * 0.3 * pow(1.0 - downward, 2.0) * by_mood(RAIN_VEIL, 1.0)
-		env.fog_height = 18.0
-		env.fog_height_density = 0.0008 * pow(1.0 - downward, 2.0)
+		_alpine_fog(downward)
+	_set_ground_air(terrain_air)
+	_set_depth_fog(distance, k, volume_k)
+	_fallout_pall()
+
+
+## The sky's tint over distant ranges, more the flatter the camera looks
+## (`downward`: 0 level, 1 straight down).
+func _alpine_fog(downward: float) -> void:
+	# Sky tint separates distant ranges; keep the low valley veil out of the overhead view.
+	# (light enough that the far crags, snow and woods keep their detail)
+	env.fog_aerial_perspective = 0.26 * (1.0 - downward)
+	env.fog_height = 18.0
+	env.fog_height_density = 0.0008 * pow(1.0 - downward, 2.0)
+
+
+## The air laid over the ground and the forest: the terrain's haze and the
+## rain's veil.
+func _set_ground_air(terrain_air: float) -> void:
 	if ground_mat:
 		ground_mat.set_shader_parameter("terrain_air", terrain_air)
 		var air_max := by_mood(RAIN_VEIL_MAX, 0.48)
@@ -2811,6 +2856,11 @@ func _apply_haze(distance: float) -> void:
 			forest.material.set_shader_parameter("air_inside", inside)
 		if forest:
 			forest.set_air(ground_mat.get_shader_parameter("air_color"), terrain_air)
+
+
+## The depth fog from `distance` out, thickened by `k`, and the volumetric
+## fog's share at this distance.
+func _set_depth_fog(distance: float, k: float, volume_k: float) -> void:
 	# (the mode first: switching it resets the density)
 	if env.fog_mode != Environment.FOG_MODE_DEPTH:
 		env.fog_mode = Environment.FOG_MODE_DEPTH
@@ -2826,7 +2876,11 @@ func _apply_haze(distance: float) -> void:
 	env.volumetric_fog_density = by_mood(VOLUME_FOG, 0.0011) * VOLUME_STRENGTH * volume_k
 	if air:
 		air.apply_env(env)
-	# after a nuclear burst: a brown pall of dust over everything for a minute or two
+
+
+## After a nuclear burst: a brown pall of dust over everything for a minute
+## or two, draining the colour out of the land; put back once it's gone.
+func _fallout_pall() -> void:
 	if fallout_haze > 0.001:
 		var pall := Color(0.6, 0.47, 0.34)
 		env.fog_density += 0.00045 * fallout_haze
@@ -3100,7 +3154,14 @@ func build_water(w: WaterMap, air_later := false) -> void:
 ## with no mountains, where the scenery is lowland hills instead (see backdrop()).
 func snow_line() -> float:
 	var form: Landform = world.terrain.landform
-	return maxf(150.0, form.peak * 0.55) if form.peak > 1.0 else 10000.0
+	return maxf(150.0, form.peak * 0.55) if form.peak > 1.0 and not is_lowland(world.settings) else 10000.0
+
+
+## Whether the country round the battlefield is lowland rather than mountains:
+## a scenario's level field, a fen, the steppe. (The ground's shader reads the
+## backdrop as one or the other by snow_line, so the two must agree.)
+static func is_lowland(settings: Dictionary) -> bool:
+	return String(settings.get("scenario", "")) != "" or Biomes.LOWLAND.has(Biomes.of(settings))
 
 
 ## A cached horizon map lets distant cliffs shade their valleys without shadow-map draw calls.
@@ -3192,7 +3253,7 @@ func _update_deform(dt: float) -> void:
 			# (a battle still loading: the woods beyond the map are planted on a
 			# worker while the rest comes in, see _forest_tick)
 			if _forest_planting == null:
-				_forest_planting = DistantForest.plant_later(int(world.settings.get("seed", 1)), snow_line() >= 9999.0)
+				_forest_planting = DistantForest.plant_later(int(world.settings.get("seed", 1)), snow_line() >= 9999.0, Biomes.distant_woods(world.settings))
 		elif forest == null:
 			forest = DistantForest.new()
 			add_child(forest)
@@ -3248,108 +3309,12 @@ func _forest_tick() -> void:
 
 
 func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
-	var wides: Array = street_wides(world.decor) if team == 2 and world != null else []
+	var wides: Array = RoadRibbons.street_wides(world.decor) if team == 2 and world != null else []
 	var bridges: Array = world.water.bridges if world != null and world.water != null else []
-	return road_mesh(road_arrays(polys, team, wides, bridges), team)
+	return road_mesh(RoadRibbons.road_arrays(polys, team, wides, bridges), team)
 
 
-## The town's main streets in `decor` (its "street_wide" entries): they're
-## wider than a country road by a parking lane down each side, how much the
-## decor says (TownGen._lane_lines).
-static func street_wides(decor: Array) -> Array:
-	var wides: Array = []
-	for e: Array in decor:
-		if String(e[0]) == "street_wide":
-			wides.append(e)
-	return wides
-
-
-## The corners of a road panel's two triangles, of its four.
-const ROAD_QUAD: Array[int] = [0, 2, 1, 0, 3, 2]
-
-
-## A kind of road's ribbons as the arrays of its mesh (road_mesh makes the
-## mesh of them). It reads nothing but what it's given, so a joining player's
-## roads are worked out on a worker while the ground is still being shaped
-## (ClientLoad._roads_job): the town's streets were half a second of the loading
-## screen in one frame.
-static func road_arrays(polys: Array, team: int, wides: Array, bridges: Array) -> Array:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var road_hw := 2.9 if team == 2 else 2.4
-	var y := Vector3(0, 0.02 if team == 2 else 0.026 + team * 0.004, 0)
-	var q: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
-	var uv: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
-	var wide: Array[float] = [0.0, 0.0, 0.0, 0.0]
-	var any := false
-	for poly: Variant in polys:
-		var src: PackedVector3Array = poly
-		# drop near-duplicate points
-		var pts := PackedVector3Array()
-		for p in src:
-			if pts.is_empty() or Defs.flat(p - pts[pts.size() - 1]).length() > 0.3:
-				# Short panels follow the terrain instead of bridging over its folds.
-				var end := Vector3(p.x, 0, p.z)
-				if not pts.is_empty():
-					var start := pts[pts.size() - 1]
-					var steps := ceili(start.distance_to(end) / 2.0)
-					for step in range(1, steps):
-						pts.append(start.lerp(end, float(step) / steps))
-				pts.append(end)
-		if pts.size() < 2:
-			continue
-		# one continuous strip with mitred joints (no gaps or spikes on curves)
-		var lefts := PackedVector3Array()
-		var rights := PackedVector3Array()
-		var vs := PackedFloat32Array()
-		var halves := PackedFloat32Array()  # (kerb to middle, at each point)
-		var along := 0.0
-		for i in pts.size():
-			var d_in := (pts[i] - pts[maxi(i - 1, 0)]).normalized() if i > 0 else (pts[1] - pts[0]).normalized()
-			var d_out := (pts[mini(i + 1, pts.size() - 1)] - pts[i]).normalized() if i < pts.size() - 1 else d_in
-			var tang := (d_in + d_out).normalized()
-			if tang.length() < 0.01:
-				tang = d_out
-			var side := tang.cross(Vector3.UP).normalized()
-			var miter := 1.0 / maxf(0.5, side.dot(d_out.cross(Vector3.UP).normalized()))
-			if i > 0:
-				along += Defs.flat(pts[i] - pts[i - 1]).length()
-			var half := _street_half(pts[i], tang, road_hw, wides)
-			lefts.append(pts[i] - side * (half + 1.5) * miter + y)
-			rights.append(pts[i] + side * (half + 1.5) * miter + y)
-			vs.append(along)
-			halves.append(half)
-		for i in pts.size() - 1:
-			# (UV.x runs 0 to 1 kerb to kerb, the shoulders beyond; UV2.y is how
-			# wide that is)
-			var e0 := 1.5 / (halves[i] * 2.0)
-			var e1 := 1.5 / (halves[i + 1] * 2.0)
-			wide[0] = halves[i] * 2.0
-			wide[1] = wide[0]
-			wide[2] = halves[i + 1] * 2.0
-			wide[3] = wide[2]
-			# Crosswise panels follow the camber and the ground beneath both shoulders.
-			for strip in 8:
-				var u0 := float(strip) / 8.0
-				var u1 := float(strip + 1) / 8.0
-				q[0] = lefts[i].lerp(rights[i], u0)
-				q[1] = lefts[i].lerp(rights[i], u1)
-				q[2] = lefts[i + 1].lerp(rights[i + 1], u1)
-				q[3] = lefts[i + 1].lerp(rights[i + 1], u0)
-				uv[0] = Vector2(lerpf(-e0, 1.0 + e0, u0), vs[i])
-				uv[1] = Vector2(lerpf(-e0, 1.0 + e0, u1), vs[i])
-				uv[2] = Vector2(lerpf(-e1, 1.0 + e1, u1), vs[i + 1])
-				uv[3] = Vector2(lerpf(-e1, 1.0 + e1, u0), vs[i + 1])
-				for idx: int in ROAD_QUAD:
-					st.set_normal(Vector3.UP)
-					st.set_uv(uv[idx])
-					st.set_uv2(Vector2(deck_distance(q[idx], bridges), wide[idx]))
-					st.add_vertex(q[idx])
-					any = true
-	return st.commit_to_arrays() if any else []
-
-
-## The mesh of a kind of road's ribbons, from road_arrays.
+## The mesh of a kind of road's ribbons, from RoadRibbons.road_arrays.
 func road_mesh(arrays: Array, team: int) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	if not arrays.is_empty():
@@ -3363,46 +3328,11 @@ func road_mesh(arrays: Array, team: int) -> MeshInstance3D:
 	return mi
 
 
-## How wide a road is at `p` (kerb to middle) running along `tang`: a town's
-## main street (one of `wides`, its "street_wide" decor) a parking lane wider
-## each side, narrowing back to the country road's `base` over the few metres
-## past the edge of town. (Only a road running along the street: a side street
-## starts on a main street's middle.)
-static func _street_half(p: Vector3, tang: Vector3, base: float, wides: Array) -> float:
-	var half := base
-	for e: Array in wides:
-		var b := Basis(Vector3.UP, float(e[2]))
-		var r := Defs.flat(p - (e[1] as Vector3))
-		if absf(r.dot(b.z)) > 1.0 or absf(tang.dot(b.x)) < 0.9:
-			continue
-		var size: Vector3 = e[3]
-		half = maxf(half, lerpf(size.z * 0.5, base, smoothstep(0.0, 6.0, absf(r.dot(b.x)) - size.x * 0.5)))
-	return half
-
-
 ## A signed deck boundary keeps the gravel ribbon out of the bridge's own paving.
 func _road_deck_distance(p: Vector3) -> float:
 	if world == null or world.water == null:
 		return 10000.0
-	return deck_distance(p, world.water.bridges)
-
-
-## How far `p` is outside the nearest of `bridges`' decks (WaterMap.bridges).
-static func deck_distance(p: Vector3, bridges: Array) -> float:
-	var distance := 10000.0
-	for bridge: Array in bridges:
-		var a: Vector3 = bridge[0]
-		var b: Vector3 = bridge[1]
-		var axis := Defs.flat(b - a)
-		var length := axis.length()
-		if length < 0.001:
-			continue
-		axis /= length
-		var offset := p - (a + b) * 0.5
-		var across := absf(offset.dot(axis.cross(Vector3.UP))) - float(bridge[2])
-		var along := absf(offset.dot(axis)) - length * 0.5
-		distance = minf(distance, maxf(across, along))
-	return distance
+	return RoadRibbons.deck_distance(p, world.water.bridges)
 
 
 ## The photographed midday sky (Atmosphere._apply_sky turns it to the sun).

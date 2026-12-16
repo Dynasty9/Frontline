@@ -1,15 +1,1 @@
-{
-  "scripts/game/core/rules.gd": {
-    "function-variable-name": 1
-  },
-  "scripts/game/map/mapgen.gd": {
-    "function-variable-name": 11
-  },
-  "scripts/game/map/towngen.gd": {
-    "function-argument-name": 1,
-    "function-variable-name": 11
-  },
-  "scripts/game/structures/structure.gd": {
-    "function-variable-name": 2
-  }
-}
+{}

@@ -41,6 +41,7 @@ var _ally_seg: UiSeg
 var _drop_seg: UiSeg
 var _seats: UiSeg
 var _mood: OptionButton
+var _biome: OptionButton  # the country (Biomes), in the menu's order (Menu.BIOMES)
 var _access_seg: UiSeg
 var _access_note: Label
 var _pw: LineEdit
@@ -56,9 +57,22 @@ func _ready() -> void:
 	var tl := UiKit.caps("Host a battle", 18, UiKit.TEXT, 600, 2)
 	tl.custom_minimum_size = Vector2(0, 30)
 	v.add_child(tl)
-
 	# the battle: its name, its kind, and what goes with the kind (the side
 	# for co-op, the mission, the AI for versus)
+	_build_battle(v)
+	_build_rules(v)
+	_build_scenery(v)
+	# who can find it, and where they connect
+	_build_access(v)
+	_build_footer(v)
+	_mission = String(MissionList.hostable()[0].key)
+	_pick_mode(_mode)
+	_pick_side(_side)
+	_pick_access(_access)
+
+
+## The battle's name, its kind, the side for co-op and the mission.
+func _build_battle(v: VBoxContainer) -> void:
 	v.add_child(UiKit.header("Battle"))
 	_name = LineEdit.new()
 	_name.max_length = 40
@@ -83,6 +97,10 @@ func _ready() -> void:
 	_ms_opt.item_selected.connect(func(i: int) -> void: _mission = String(_ms_opt.get_item_metadata(i)); _sync())
 	_row(v, "mission", "Mission", _ms_opt)
 	_ms_note = _note(v, "mission_note")
+
+
+## The AI and joining switches, and the seats.
+func _build_rules(v: VBoxContainer) -> void:
 	_fill_seg = _switch(v, "fill", "AI fills empty side", true, "The AI takes a side nobody plays.")
 	_ally_seg = _switch(v, "ally", "AI with the players", false, "An AI commander fights alongside the players too.")
 	_drop_seg = _switch(v, "drop", "Join mid-battle", true, "Players can join a battle that's already under way.")
@@ -92,16 +110,27 @@ func _ready() -> void:
 	_seats = UiSeg.make(seats, seats.size() - 1)
 	_seats.set_tooltip("How many players the battle takes, the host included.")
 	_row(v, "seats", "Seats", _seats)
+
+
+## The time of day and the country.
+func _build_scenery(v: VBoxContainer) -> void:
 	_mood = OptionButton.new()
 	for i in SettingsPanel.MOODS.size():
 		_mood.add_item(SettingsPanel.MOOD_NAMES[i], i)
 	_mood.custom_minimum_size = Vector2(240, 28)
 	_row(v, "mood", "Time of day", _mood)
+	_biome = OptionButton.new()
+	for b: String in Biomes.ORDER:
+		_biome.add_item(String(Biomes.NAMES[b]))
+	_biome.custom_minimum_size = Vector2(240, 28)
+	_row(v, "biome", "Country", _biome)
 
-	# who can find it, and where they connect
+
+## Who can join, the password and the port.
+func _build_access(v: VBoxContainer) -> void:
 	v.add_child(UiKit.spacer(6))
 	v.add_child(UiKit.header("Access"))
-	names = []
+	var names: Array = []
 	for a: Variant in ACCESS:
 		names.append(String(a[1]))
 	_access_seg = UiSeg.make(names, 0)
@@ -125,6 +154,9 @@ func _ready() -> void:
 	pr.add_child(pn)
 	_row(v, "port", "Port", pr)
 
+
+## The error line, then Host battle and Back at the foot.
+func _build_footer(v: VBoxContainer) -> void:
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(fill)
@@ -141,11 +173,6 @@ func _ready() -> void:
 	var back := UiKit.button("Back", "secondary", 110, 40)
 	back.pressed.connect(func() -> void: closed.emit())
 	br.add_child(back)
-
-	_mission = String(MissionList.hostable()[0].key)
-	_pick_mode(_mode)
-	_pick_side(_side)
-	_pick_access(_access)
 
 
 ## A setting's row: its name in faint capitals, the control beside it.
@@ -197,6 +224,7 @@ func open(preset := {}) -> void:
 	_name.placeholder_text = "%s's battle" % Net.my_name
 	var mi := SettingsPanel.MOODS.find(String(Settings.get_v("mood")))
 	_mood.select(maxi(0, mi))
+	_biome.select(maxi(0, Biomes.ORDER.find(String(Settings.get_v("biome")))))
 	_err.text = ""
 	_pick_mode(_mode)
 
@@ -258,6 +286,7 @@ func _go() -> void:
 		"mission": _mission if _mode == "mission" else "",
 		"max_players": 2 + maxi(0, _seats.selected),
 		"mood": SettingsPanel.MOODS[maxi(0, _mood.selected)],
+		"biome": Biomes.ORDER[maxi(0, _biome.selected)],
 		"access": _access,
 		"password": _pw.text.strip_edges() if _access == "password" else "",
 		"drop_in": _drop_seg.selected == 1,
