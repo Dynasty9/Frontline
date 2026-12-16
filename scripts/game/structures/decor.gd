@@ -321,6 +321,13 @@ func _exit_tree() -> void:
 		_cur_slice = null
 
 
+func _notification(what: int) -> void:
+	# a chunk part built when the decor goes (the battle left, the decor
+	# freed) isn't hung under it yet while it's built in slices: free it too
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_cur_node) and _cur_node.get_parent() == null:
+		_cur_node.free()
+
+
 ## A chunk's fine stones fade out a little way off (once they're made).
 static func _finish_fine(fine: Node3D) -> void:
 	for child in fine.get_children():

@@ -61,6 +61,12 @@ func _ready() -> void:
 			if not await _run(script, m, nm):
 				failed += 1
 	print("UNIT DONE %d tests, %d failed" % [tests, failed])
+	# the models kept from battle to battle (tree shapes, vehicles in stock)
+	# are let go, so the run ends with nothing left over. (Loaded by path:
+	# naming them here would compile them, and all they name, before any
+	# test, and so in another order than the game does)
+	load("res://scripts/game/structures/models/tree_models.gd").call("clear_tree_shapes")
+	load("res://scripts/game/vehicles/vehicle_models.gd").call("clear_stock")
 	get_tree().quit(1 if failed > 0 or tests == 0 else 0)
 
 
