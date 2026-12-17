@@ -4,6 +4,7 @@ extends Node3D
 ## weights and bone lengths stay authored; only the pelvis translates.
 
 const Assets := preload("res://scripts/autoload/infantry_assets.gd")
+const RifleMagazine := preload("res://scripts/game/soldiers/rifle_magazine.gd")
 var model_asset := Assets.SWAT if "--swat-units" in OS.get_cmdline_user_args() or "--swat" in OS.get_cmdline_user_args() else Assets.SOLDIER
 var native_player: AnimationPlayer
 var _native_clip := ""
@@ -17,7 +18,7 @@ var native_hit_tracks: Array = []
 var native_hit_time := INF
 var native_hit_strength := 0.0
 var native_sockets := {}
-var magazine: RefCounted
+var magazine: RifleMagazine
 var source: MocapCharacter
 var visual: Node3D
 var skeleton: Skeleton3D
@@ -147,7 +148,7 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 	weapon = source.weapon
 	weapon.reparent(self)
 	weapon.visible = true
-	magazine = load("res://scripts/game/soldiers/rifle_magazine.gd").new()
+	magazine = RifleMagazine.new()
 	if role_prop:
 		# Keep each role’s own prop on the same animated grip.
 		for imported in weapon.find_children("*", "MeshInstance3D", true, false):
