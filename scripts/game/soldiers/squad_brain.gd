@@ -207,7 +207,7 @@ static func morale_tick(q: Squad, dt: float) -> void:
 	if _armour_threat(q, alive):
 		drain += 0.9
 	var ld: Variant = q.leader
-	var led: bool = ld != null and is_instance_valid(ld) and not ld.gone and ld.life == Soldier.Life.ALIVE
+	var led: bool = is_instance_valid(ld) and not ld.gone and ld.life == Soldier.Life.ALIVE
 	if not led:
 		drain += 0.2
 	if dug * 2 >= alive.size():
@@ -476,7 +476,7 @@ static func dugout_tick(q: Squad) -> int:
 	var coming := _enemies_near(q, STAND_TO) > 0
 	var lifted := not q.dugout_held and t - q.drill_t > 8.0 and q.world.impacts_near(q.drill_pos, 35.0, 10.0) == 0
 	var st: Variant = q.dugout_st
-	var open: bool = st != null and is_instance_valid(st) and TrenchNet.has_dugout(st)
+	var open: bool = is_instance_valid(st) and TrenchNet.has_dugout(st)
 	var below := 0
 	for m in q.members:
 		if not is_instance_valid(m) or m.gone:
