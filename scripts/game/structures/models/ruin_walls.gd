@@ -543,13 +543,7 @@ static func render_strip(k: BuildingKit, segs: Array, z0: float, dz: float, kind
 		var next: Array = segs[i + 1] if i < segs.size() - 1 else []
 		if next.is_empty() or absf(float(next[0]) - b) > 0.001 or absf(float(next[3]) - yb) > 0.002:
 			quad.call([Vector3(b, base, zb), Vector3(b, base, zf), Vector3(b, yb, zf), Vector3(b, yb, zb)], Vector3(1, 0, 0), brk)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = n
-	arrays[Mesh.ARRAY_COLOR] = c
-	var mesh := MeshArrays.kept_mesh(arrays, true)
-	k.part_with(mesh, Mats.vc_variant(Mats.get_mat(kind)), Transform3D.IDENTITY, Color(1, 1, 1), false)
+	k.shaded_part(v, n, c, kind)
 
 
 ## A weatherboarded ruin's wall above its body (its `runs`, from RuinWalls.crown_burn),
@@ -1316,13 +1310,7 @@ static func build_lining(ruin: Structure, k: BuildingKit, wall_len: float, gaps:
 						c.append(sh[q])
 						n.append(facing)
 	if not v.is_empty():
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = v
-		arrays[Mesh.ARRAY_NORMAL] = n
-		arrays[Mesh.ARRAY_COLOR] = c
-		var mesh := MeshArrays.kept_mesh(arrays, true)
-		k.part_with(mesh, Mats.vc_variant(Mats.get_mat(kind)), Transform3D.IDENTITY, Color(1, 1, 1), false)
+		k.shaded_part(v, n, c, kind)
 	# the skirting, grimed
 	for run: Vector2 in BuildingWalls.runs(-wall_len * 0.5, wall_len * 0.5, 0.0, 0.1, room_gaps):
 		if run.y - run.x > 0.05:
@@ -1607,13 +1595,7 @@ static func build_timber(ruin: Structure, k: BuildingKit, wall_len: float, mater
 	for group: Array in [[sv, sn, sc_c, surface], [ch_v, ch_n, ch_c, "charred"]]:
 		if (group[0] as PackedVector3Array).is_empty():
 			continue
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = group[0]
-		arrays[Mesh.ARRAY_NORMAL] = group[1]
-		arrays[Mesh.ARRAY_COLOR] = group[2]
-		var mesh := MeshArrays.kept_mesh(arrays, true)
-		k.part_with(mesh, Mats.vc_variant(Mats.get_mat(group[3])), Transform3D.IDENTITY, Color(1, 1, 1), false)
+		k.shaded_part(group[0], group[1], group[2], group[3])
 
 
 ## (server) This wall's or roof's lamps are out (see house_dark). Whether
