@@ -246,7 +246,7 @@ static func can_clear(q: Squad) -> bool:
 		return false
 	q.bt_cd["clear"] = q.world.time + 2.0
 	var cl: Soldier = q.breach_by
-	if cl != null and is_instance_valid(cl) and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
+	if is_instance_valid(cl) and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
 		return false
 	var alive := q.alive_members()
 	if alive.size() < 2 or SquadBrain.avg_supp(alive) > 25.0:
