@@ -104,6 +104,27 @@ func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() ->
 	VehicleModels.clear_stock()  # (the models it kept along the way)
 
 
+## In a battle a tank's model is built in slices on a thread of its own, where
+## the native library may not be touched: its tracks turn to it (TrackPose)
+## only once they roll, on the main thread.
+func test_a_tank_built_in_slices_rolls_its_tracks() -> void:
+	if not SlicedBuild.allowed():
+		return  # (the renderer on the main thread: no slicing; unit-sliced.test.mjs runs this)
+	var b := VehicleModels.start("tank", 0, 3)
+	for i in 3000:
+		if b.step(4000):
+			break
+		await get_tree().process_frame
+	if not b.done:
+		return fail("the tank was never finished")
+	add_child(b.k.root)
+	for belt: Variant in b.k.belts:
+		check(belt._native == null, "nothing native is made as the model is built")
+		belt.advance(0.3, func(_p: Vector3) -> float: return 0.0)
+		check(belt._native != null, "a belt is laid natively once it rolls")
+	b.k.root.free()
+
+
 ## Everything about a model that draws: its nodes in order, where they are,
 ## their meshes' data, materials, shadows, distances and instance values.
 func signature(n: Node) -> String:

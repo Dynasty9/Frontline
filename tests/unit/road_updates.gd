@@ -115,6 +115,67 @@ func test_a_road_laid_along_another_tells_the_routes_only_of_new_road() -> void:
 	w.free()
 
 
+## A side's whole network laid at once held up the battle, so once it's on, a
+## road goes down a few stretches a tick, and comes out as it does laid at once.
+func test_a_battles_roads_are_laid_over_several_ticks_and_come_out_the_same() -> void:
+	MapDims.N = 64
+	MapDims.HALF = 32.0
+	MapDims.SIZE = 64.0
+	TerrainMap.N = 64
+	TerrainMap.H = 32.0
+	TerrainMap.DN = 128
+	Nav.N = 64
+	Nav.H = 32.0
+	HNav.C = 16
+	HNav.NC = 4
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	var polys := []
+	for road in 4:
+		var poly := PackedVector3Array()
+		for k in 100:
+			poly.append(Vector3(rng.randf_range(-28, 28), 0, rng.randf_range(-28, 28)) if k % 25 == 0
+				else poly[k - 1] + Vector3(rng.randf_range(-3, 3), 0, rng.randf_range(-3, 3)))
+		polys.append(poly)
+	var grounds: Array[TerrainMap] = []
+	for spread: bool in [false, true]:
+		var w := World.new()
+		w.srv = true
+		w.settings = {"seed": 3}
+		w.terrain = TerrainMap.new(w)
+		w.water = WaterMap.new(w)
+		w.nav = Nav.new()
+		w.nav.terrain = w.terrain
+		w.nav.recompute_all()
+		w.nav.finalize()
+		w.terrain.add_crater(Vector3(4, 0, 3), 2.0)
+		w.terrain.tick(1 << 30)
+		w.loaded = spread
+		w.time = 60.0 if spread else 0.0
+		grounds.append(w.terrain)
+	var at_once := grounds[0]
+	var battle := grounds[1]
+	var bare := battle.base.duplicate()
+	at_once.paint_roads(polys, 1.8)
+	battle.paint_roads(polys, 1.8)
+	check(battle.base == bare, "The tick that asks for the road lays none of it")
+	var version := battle.version
+	battle.tick()
+	check(battle.base != bare and battle.base != at_once.base, "Some of it goes down each tick")
+	eq(battle.version, version, "what's drawn from the ground waits for the whole road")
+	var ticks := 1
+	while not battle._laying.is_empty() and ticks < 100:
+		battle.tick()
+		ticks += 1
+	check(ticks <= TerrainMap.LAY_TICKS, "It's all down in half a second (%d ticks)" % ticks)
+	check(battle.version > version, "What's drawn from the ground hears of it")
+	check(battle.base == at_once.base, "The same road")
+	check(battle.cov == at_once.cov and battle.cdir == at_once.cdir, "The same cover")
+	check(_routes(battle.world.nav) == _routes(at_once.world.nav), "The same weights for the routes")
+	for g in grounds:
+		g.world.free()
+
+
 func _routes(nav: Nav) -> Array:
 	var out := []
 	for g: NavRaster in [nav.inf, nav.veh, nav.tracked]:

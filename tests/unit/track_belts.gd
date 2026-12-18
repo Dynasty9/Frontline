@@ -1,12 +1,12 @@
 extends UnitTest
-## A track's shoes lie where the belt's shape, its wheels' travel and its sag put
-## them. The belt now passes over what can't bear on a shoe, and hands the shoes
-## over in one buffer: both come out as working every shoe out in full did.
+## The script's shoes (the browser's: it has no native library) lie where the
+## belt's shape, its wheels' travel and its sag put them. The script passes over
+## what can't bear on a shoe, which comes out as asking everything of every shoe did.
 
 const KINDS := ["tank", "old_tank"]  # on return rollers; resting on its road wheels
 
 
-## TrackBelt._point as it was: every wheel and every free span asked of every shoe.
+## track_belt.gd's _point as it was: every wheel and every free span asked of every shoe.
 func _point_before(belt: Variant, offset: float) -> Vector2:
 	var loop: Curve2D = belt.loop
 	var centers: PackedVector3Array = belt.centers
@@ -49,7 +49,7 @@ func test_every_shoe_lies_where_it_did() -> void:
 				belt.advance(step, bumps)
 				var start: float = belt.phase
 				var pitch: float = belt.pitch
-				var shoes: PackedFloat32Array = belt._buf
+				var shoes: PackedFloat32Array = belt._script_shoes()
 				var count: int = belt.multimesh.instance_count
 				eq(shoes.size(), count * 16, kind + ": a transform and a shade a shoe")
 				for i in count:

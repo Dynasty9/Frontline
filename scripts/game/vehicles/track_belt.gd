@@ -21,9 +21,13 @@ var dust: GeometryInstance3D
 var _from := PackedFloat32Array()
 var _to := PackedFloat32Array()
 var _sags := PackedByteArray()
-## The shoes' transforms and shades as the renderer takes them (16 floats a
-## shoe, the MultiMesh's own layout), handed over in one call (_pose).
-var _buf := PackedFloat32Array()
+## Where the shoes lie, worked out natively (TrackPose): a belt's every shoe is
+## laid afresh each frame the tank moves, a millisecond a belt in script.
+## Made as the belt first rolls, never in build(): a vehicle's model is built
+## on a thread of its own, and the native library may only be used on the main one.
+var _native: RefCounted
+var _native_sought := false
+var _colors := PackedColorArray()
 
 func build(hull: PackedVector2Array, width: float, thickness: float, wheels: Array, unsupported_return: bool) -> void:
 	shoe_width = width
@@ -139,16 +143,9 @@ func _finish(shoe: SurfaceTool, count: int, key: String) -> void:
 	multimesh.use_colors = true
 	multimesh.mesh = mesh
 	multimesh.instance_count = count
-	_buf.resize(count * SHOE_FLOATS)
-	_buf.fill(0.0)
 	for i in count:
-		var o := i * SHOE_FLOATS
 		var shade := 0.85 + 0.15 * fposmod(i * 0.618, 1.0)
-		_buf[o] = 1.0  # (a shoe only ever turns about the axle: _pose writes the rest)
-		_buf[o + 12] = shade
-		_buf[o + 13] = shade
-		_buf[o + 14] = shade
-		_buf[o + 15] = 1.0
+		_colors.append(Color(shade, shade, shade, 1))
 	_pose()
 
 ## A part of the shoe in `color`; given a `rub` colour, its faces turned
@@ -179,7 +176,19 @@ func advance(distance: float, ground: Callable) -> void:
 		travel[i] = displacement
 		wheel.position.y = center.y + displacement
 	if changed:
+		if not _native_sought:
+			_seek_native()
 		_pose()
+
+
+func _seek_native() -> void:
+	_native_sought = true
+	if not ClassDB.class_exists("TrackPose"):
+		return
+	_native = ClassDB.instantiate("TrackPose")
+	if not _native.call("set_run", loop.get_baked_points(), centers, free_spans, rests_on_wheels, pitch, _colors):
+		_native = null
+
 
 func print_ground(fx: Vfx, distance: float) -> void:
 	if is_zero_approx(distance):
@@ -257,20 +266,35 @@ func _shoe_between(a: Vector2, b: Vector2) -> Transform3D:
 	var angle := atan2(a.y - b.y, b.x - a.x)
 	return Transform3D(Basis(Vector3.RIGHT, angle), Vector3(0, mid.y, mid.x))
 
-## Every shoe laid along the belt (as _shoe_between lays one) and handed to the
-## renderer in one call: one a shoe was eighty-odd a belt, every frame it moved.
+## The shoes as the renderer takes them, sent in one call: setting each shoe's
+## transform was a call into the renderer a shoe.
 func _pose() -> void:
+	var shoes: PackedFloat32Array = _native.call("pose", phase, travel) if _native else _script_shoes()
+	RenderingServer.multimesh_set_buffer(multimesh.get_rid(), shoes)
+
+
+## TrackPose.pose in script, for a game without the native library (the
+## browser's): each shoe's transform in three rows of four, then its colour.
+func _script_shoes() -> PackedFloat32Array:
+	var buf := PackedFloat32Array()
+	buf.resize(_colors.size() * SHOE_FLOATS)
 	var a := _point(phase)
 	var o := 0
-	for i in multimesh.instance_count:
-		var b := _point(phase + (i + 1) * pitch)
+	for color: Color in _colors:
+		var b := _point(phase + (o / SHOE_FLOATS + 1) * pitch)
+		# (_shoe_between's turn about the axle, from the way the shoe lies)
 		var along := (b - a).normalized()
-		_buf[o + 5] = along.x
-		_buf[o + 6] = along.y
-		_buf[o + 7] = (a.y + b.y) * 0.5
-		_buf[o + 9] = -along.y
-		_buf[o + 10] = along.x
-		_buf[o + 11] = (a.x + b.x) * 0.5
-		a = b
+		buf[o] = 1.0
+		buf[o + 5] = along.x
+		buf[o + 6] = along.y
+		buf[o + 7] = (a.y + b.y) * 0.5
+		buf[o + 9] = -along.y
+		buf[o + 10] = along.x
+		buf[o + 11] = (a.x + b.x) * 0.5
+		buf[o + 12] = color.r
+		buf[o + 13] = color.g
+		buf[o + 14] = color.b
+		buf[o + 15] = color.a
 		o += SHOE_FLOATS
-	RenderingServer.multimesh_set_buffer(multimesh.get_rid(), _buf)
+		a = b
+	return buf

@@ -1541,6 +1541,51 @@ from twin combats (native and script, smoke and bodies passed through) and
 compares every answer; `perception-recheck.gd` counts the native rays and
 smoke tests too, so every look is still seen to ask afresh.
 
+## Route repairs: wheels and tracks share their searches (18 December 2026)
+
+"Navigation rebuild" was the largest cost left outside the soldiers and the
+squads: 1.0 ms a tick in the combat stress battle and 1.6 on the march. Wrecks,
+fires taking hold and going out, felled trees and craters change some cells
+nearly every tick, and counting showed over three quarters of the rebuild was
+the native searches that cost a changed cluster's entrances again
+(`ClusterCosts.costs_between`, 15 to 55 searches a tick at about 22 us each).
+
+- The wheels' and the tracks' graphs changed at the same cells (728 and 728
+  weights, 182 and 182 walls in ten seconds), since they differ only where the
+  ground is steep, and each did the same searches over again. They now share
+  one `ClusterCosts` (`HNav.share_repairs`). A search remembers the cells it
+  read, so one graph takes the other's answer only where all of those cells
+  are the same on both, to the bit.
+- The search itself is about a quarter quicker (31.2 -> 24.2 us in a bench on
+  rough ground): the open list holds its own scores, a rim of solid cells round
+  the cluster replaces the edge checks, and the cells a search read are marked
+  once at its end rather than nine at every step.
+
+How much repair a tick does is still counted in pairs asked for, not searches
+made, so every repair lands on the tick it did before and routes are the same.
+
+| `tools/perf_ab.py`, 480 men + 20 vehicles, seed 3, 2-core cloud machine, 6 rounds each | main | this | faster in |
+| --- | --- | --- | --- |
+| combat: navigation rebuild, per tick | 0.98 ms | 0.73 ms | 6 of 6 |
+| combat: everything, per tick | 19.83 ms | 19.70 ms (median pair -0.35) | 4 of 6 |
+| march: navigation rebuild, per tick | 1.64 ms | 1.19 ms | 6 of 6 |
+| march: everything, per tick | 20.37 ms | 20.32 ms (median pair -0.23) | 3 of 6 |
+
+The whole tick moves by about the size of the cut, which is within its noise.
+Battles are identical to main: 90 of 90 fingerprints, one every 10 s, over
+attack s3, breach s2, tank s1, tactics s5, town s2, fire s1 (90 s each) and
+AI battles on seeds 3 and 7 (180 s each). Test: `cluster_costs.gd` asks one
+memory for two graphs' costs over 800 rounds of changes, some felt by only one
+of them, and compares every answer with a fresh search.
+
+Tried with no gain: packing a cell's search state tighter (its place kept
+rather than divided out, one counter for reached and closed), 24.2 -> 24.0 us.
+
+A trap for the next profile: `tools/script_profile.py`'s default window (15 s
+after the game connects) can still catch the map being built, which puts
+`HNav._intra` at the top at 1.6 ms a tick. Give it `--start 32 --stop 57` with
+`--quit-after=90` on a slow machine.
+
 ## Light probes no longer lay whole tiles again as structures appear
 
 A Tracy capture on the RTX 3090 (Cinematic, 1440p, solo spectator battle,

@@ -100,6 +100,10 @@ func test_the_native_search_turns_down_what_does_not_fit_together() -> void:
 ## cells' ground has changed. Over a run of changes, small and large, near a
 ## pair's way and far from it, and changed back again, every answer must be
 ## what a search of its own on the ground as it stands gives, to the bit.
+## Two graphs (wheels and tracks) share one memory, each answering from the
+## other's searches too: here their ground changes together but for some steep
+## patches only one of them is stopped by, or slowed on, and what one is told
+## must still be what its own ground gives.
 func test_repair_costs_reused_only_while_the_ground_searched_is_unchanged() -> void:
 	if not ClassDB.class_exists("ClusterCosts"):
 		return
@@ -110,6 +114,8 @@ func test_repair_costs_reused_only_while_the_ground_searched_is_unchanged() -> v
 	var weight := PackedFloat32Array()
 	weight.resize(side * side)
 	weight.fill(1.0)
+	var solids: Array[PackedByteArray] = [solid, solid.duplicate()]
+	var weights: Array[PackedFloat32Array] = [weight, weight.duplicate()]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4410
 	var kept: RefCounted = ClassDB.instantiate("ClusterCosts")
@@ -117,22 +123,26 @@ func test_repair_costs_reused_only_while_the_ground_searched_is_unchanged() -> v
 	var corners: Array[Vector2i] = [Vector2i(0, 0), Vector2i(32, 0), Vector2i(0, 32), Vector2i(32, 32)]
 	var asked := 0
 	var ways := 0
-	for turn in 400:
+	var apart := 0
+	for turn in 800:
 		# some ground changes: a cell or a patch, a wall or mud, or put back
 		for change in rng.randi_range(0, 3):
 			var at := Vector2i(rng.randi_range(0, side - 1), rng.randi_range(0, side - 1))
 			var size := rng.randi_range(1, 4)
 			var kind := rng.randi_range(0, 3)
+			var steep := rng.randf() < 0.2  # (only graph 1 feels it)
+			var w: float = [0.6, 1.0, 2.4, 4.0, 9.0][rng.randi_range(0, 4)]
 			for z in range(at.y, mini(side, at.y + size)):
 				for x in range(at.x, mini(side, at.x + size)):
 					var i := z * side + x
-					if kind == 0:
-						solid[i] = 1 - solid[i]
-					elif kind == 1:
-						weight[i] = [0.6, 1.0, 2.4, 4.0, 9.0][rng.randi_range(0, 4)]
-					else:
-						solid[i] = 0
-						weight[i] = 1.0
+					for g in range(int(steep), 2):
+						if kind == 0:
+							solids[g][i] = 1 - solids[g][i]
+						elif kind == 1:
+							weights[g][i] = w
+						else:
+							solids[g][i] = 0
+							weights[g][i] = 1.0
 		var o := corners[rng.randi_range(0, 3)]
 		var cells := PackedInt32Array()
 		for p in rng.randi_range(1, 12):
@@ -142,16 +152,23 @@ func test_repair_costs_reused_only_while_the_ground_searched_is_unchanged() -> v
 				var q: Vector2i = [Vector2i(t, 0), Vector2i(c - 1, t), Vector2i(t, c - 1), Vector2i(0, t)][edge]
 				cells.append(o.x + q.x)
 				cells.append(o.y + q.y)
-		var fresh: RefCounted = ClassDB.instantiate("ClusterCosts")
-		var want: PackedFloat64Array = fresh.call("costs_between", solid, weight, side, c, o.x, o.y, cells)
-		var got: PackedFloat64Array = kept.call("costs_between", solid, weight, side, c, o.x, o.y, cells)
-		if got != want:
-			eq(got, want, "round %d's costs, remembered and searched afresh" % turn)
-			return
-		asked += want.size()
-		for w in want:
-			ways += int(w > 0.0)
-	check(asked > 1500 and ways > 1000, "the rounds asked for costs: %d, %d with a way" % [asked, ways])
+		# (one graph's repair, then the other's, mostly of the same pairs)
+		var last := PackedFloat64Array()
+		for g: int in ([0, 1] if rng.randf() < 0.5 else [1, 0]):
+			var fresh: RefCounted = ClassDB.instantiate("ClusterCosts")
+			var want: PackedFloat64Array = fresh.call("costs_between", solids[g], weights[g], side, c, o.x, o.y, cells, 0)
+			var got: PackedFloat64Array = kept.call("costs_between", solids[g], weights[g], side, c, o.x, o.y, cells, g)
+			if got != want:
+				eq(got, want, "round %d's costs on graph %d, remembered and searched afresh" % [turn, g])
+				return
+			if not last.is_empty():
+				apart += int(last != want)
+			last = want
+			asked += want.size()
+			for way in want:
+				ways += int(way > 0.0)
+	check(asked > 6000 and ways > 2000, "the rounds asked for costs: %d, %d with a way" % [asked, ways])
+	check(apart > 50, "and the two graphs' answers differed in some: %d" % apart)
 
 
 ## Ground changing in play (walls raised and knocked down, craters, mud) has

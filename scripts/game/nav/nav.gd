@@ -141,6 +141,7 @@ func _init() -> void:
 	hnav_i = HNav.new(inf, false)
 	hnav_v = HNav.new(veh, true)
 	hnav_t = HNav.new(tracked, true)
+	hnav_t.share_repairs(hnav_v)
 	# keep vehicles off the outer rim (every cell set is passed on to the
 	# hierarchical graphs, which keep their own copy: see HNav._solid)
 	for i in N:
