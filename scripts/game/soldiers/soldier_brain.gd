@@ -401,7 +401,7 @@ static func can_breach(s: Soldier) -> bool:
 	if s.frags <= 0 or s.squad == null or s.suppression > 50.0 or s.mounted != null or s.is_bearer() or s.cur_weapon().is_empty() or not s.may_fire():
 		return false
 	var cl: Soldier = s.squad.breach_by
-	if cl != null and is_instance_valid(cl) and cl != s and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
+	if is_instance_valid(cl) and cl != s and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
 		return false
 	var mine := house_at(s.world, s.position)
 	for contact: Variant in s.squad.building_contacts():

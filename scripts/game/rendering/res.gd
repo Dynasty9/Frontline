@@ -280,6 +280,16 @@ static func tri(v: PackedVector3Array, n: PackedVector3Array, a: Vector3, b: Vec
 		n.append_array([na, nb, nc])
 
 
+## The plain average of `pts`'s corners: the middle that model builders
+## turn faces out from or fill a fan round. Not the area centroid, which a
+## lopsided outline pulls elsewhere. Empty `pts`: NAN, as dividing by none.
+static func average(pts: PackedVector2Array) -> Vector2:
+	var c := Vector2.ZERO
+	for q in pts:
+		c += q
+	return c / pts.size()
+
+
 ## Creates a MeshInstance3D child of `parent`.
 static func mi(parent: Node, mesh: Mesh, m: Material, pos := Vector3.ZERO, rot := Vector3.ZERO, shadow := true) -> MeshInstance3D:
 	Mats.breathe()  # (a model built in slices hands back here: SlicedBuild)
