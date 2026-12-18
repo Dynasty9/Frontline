@@ -394,7 +394,7 @@ func _smoke(model: SeaModel) -> void:
 		if burning and s.hp <= 0:
 			burning = fires.has(id) and fires[id].global_position.y > 0.0
 		if burning and not fires.has(id):
-			var flame := fx.make_burner(3.5)
+			var flame := fx.fire_views.make_burner(3.5)
 			model.add_child(flame)
 			for part: Node in flame.get_children():
 				if part is CPUParticles3D or part is GPUParticles3D:
@@ -403,9 +403,9 @@ func _smoke(model: SeaModel) -> void:
 			var z := s.spec.length * (i - 1.5) * 0.22
 			flame.position = Vector3((0.3 if i%2==0 else -0.3)*s.spec.half_width(z),s.spec.deck_y(z)+1.0,z)
 			fires[id] = flame
-			fx.set_burning(flame,1.0,0.85)
+			fx.fire_views.set_burning(flame,1.0,0.85)
 		elif not burning and fires.has(id):
-			fx.set_burning(fires[id],0.0,0.0)
+			fx.fire_views.set_burning(fires[id],0.0,0.0)
 			fires[id].queue_free()
 			fires.erase(id)
 
