@@ -15,6 +15,12 @@ var turn_sign := 1.0
 var rests_on_wheels := false
 var free_spans := PackedVector2Array()
 var dust: GeometryInstance3D
+## What each road wheel bears on along the belt, worked out once: from the
+## wheel (or fixed end) before it to the one after it, and whether the run
+## beyond it sags to the next (a track with no return rollers).
+var _from := PackedFloat32Array()
+var _to := PackedFloat32Array()
+var _sags := PackedByteArray()
 ## Where the shoes lie, worked out natively (TrackPose): a belt's every shoe is
 ## laid afresh each frame the tank moves, a millisecond a belt in script.
 ## Made as the belt first rolls, never in build(): a vehicle's model is built
@@ -52,6 +58,13 @@ func build(hull: PackedVector2Array, width: float, thickness: float, wheels: Arr
 			centers.append(wheel.position)
 			radii.append(wheel.get_meta(&"radius"))
 	travel.resize(centers.size())
+	# Road wheels are stored nose to tail, then the fixed idler and sprocket.
+	for i in centers.size() - 2:
+		var prev := centers.size() - 2 if i == 0 else i - 1
+		var next := centers.size() - 1 if i == centers.size() - 3 else i + 1
+		_from.append(centers[prev].z)
+		_to.append(centers[next].z)
+		_sags.append(1 if rests_on_wheels and next == i + 1 and next < centers.size() - 2 else 0)
 	var length := loop.get_baked_length()
 	var count := roundi(length / (0.20 if rests_on_wheels else 0.166))
 	pitch = length / count
@@ -104,6 +117,7 @@ func build(hull: PackedVector2Array, width: float, thickness: float, wheels: Arr
 	_finish(shoe, count, "double %.3f %.3f %.3f" % [width, thickness, pitch])
 
 
+const SHOE_FLOATS := 16
 ## Shoe meshes already made, by kind and size (see _finish).
 static var _shoes := {}
 
@@ -210,31 +224,35 @@ func stir_dust(speed: float) -> void:
 
 func _point(offset: float) -> Vector2:
 	var p := loop.sample_baked(fposmod(offset, loop.get_baked_length()))
-	# Road wheels are stored nose to tail, then the fixed idler and sprocket.
-	# Blend into the two fixed ends and leave the upper return run on its rollers.
+	var top := smoothstep(0.18, 0.60, p.y)
 	var lift := 0.0
 	var sag := 0.0
-	for i in centers.size() - 2:
-		var prev := centers.size() - 2 if i == 0 else i - 1
-		var next := centers.size() - 1 if i == centers.size() - 3 else i + 1
-		var z := centers[i].z
-		if p.x >= centers[prev].z and p.x <= centers[next].z:
-			if rests_on_wheels and p.x >= z and next == i + 1 and next < centers.size() - 2:
-				var span := centers[next].z - z
+	# The run on the ground follows the road wheels, blending into the two fixed
+	# ends. The upper run stays on its rollers, so it needn't ask the wheels,
+	# unless it has no rollers and rests on them.
+	if top < 1.0 or rests_on_wheels:
+		for i in _from.size():
+			if p.x < _from[i] or p.x > _to[i]:
+				continue
+			var z := centers[i].z
+			if p.x >= z and _sags[i] == 1:
+				var span := _to[i] - z
 				var fraction := (p.x - z) / span
 				sag = 0.035 * span * sin(PI * fraction) * sin(PI * fraction)
-			var edge := centers[prev].z if p.x < z else centers[next].z
+			var edge := _from[i] if p.x < z else _to[i]
 			lift += travel[i] * (1.0 - absf((p.x - z) / (edge - z)))
 	# Over return rollers the run hangs about 2 cm a metre of free span.
-	for j in range(0, free_spans.size(), 2):
-		var a := free_spans[j]
-		var b := free_spans[j + 1]
-		if p.x > a.x and p.x < b.x:
-			var fraction := (p.x - a.x) / (b.x - a.x)
-			if absf(p.y - lerpf(a.y, b.y, fraction)) < 0.01:
-				sag = 0.02 * (b.x - a.x) * sin(PI * fraction) * sin(PI * fraction)
-				break
-	var top := smoothstep(0.18, 0.60, p.y)
+	if top > 0.0:
+		for j in range(0, free_spans.size(), 2):
+			var a := free_spans[j]
+			if p.x <= a.x:
+				continue
+			var b := free_spans[j + 1]
+			if p.x < b.x:
+				var fraction := (p.x - a.x) / (b.x - a.x)
+				if absf(p.y - lerpf(a.y, b.y, fraction)) < 0.01:
+					sag = 0.02 * (b.x - a.x) * sin(PI * fraction) * sin(PI * fraction)
+					break
 	p.y += lerpf(lift, lift - sag if rests_on_wheels else -sag, top)
 	return p
 
@@ -259,23 +277,24 @@ func _pose() -> void:
 ## browser's): each shoe's transform in three rows of four, then its colour.
 func _script_shoes() -> PackedFloat32Array:
 	var buf := PackedFloat32Array()
-	buf.resize(_colors.size() * 16)
+	buf.resize(_colors.size() * SHOE_FLOATS)
 	var a := _point(phase)
 	var o := 0
-	for i in _colors.size():
-		var b := _point(phase + (i + 1) * pitch)
-		var xf := _shoe_between(a, b)
-		for row in 3:
-			buf[o] = xf.basis.x[row]
-			buf[o + 1] = xf.basis.y[row]
-			buf[o + 2] = xf.basis.z[row]
-			buf[o + 3] = xf.origin[row]
-			o += 4
-		var color := _colors[i]
-		buf[o] = color.r
-		buf[o + 1] = color.g
-		buf[o + 2] = color.b
-		buf[o + 3] = color.a
-		o += 4
+	for color: Color in _colors:
+		var b := _point(phase + (o / SHOE_FLOATS + 1) * pitch)
+		# (_shoe_between's turn about the axle, from the way the shoe lies)
+		var along := (b - a).normalized()
+		buf[o] = 1.0
+		buf[o + 5] = along.x
+		buf[o + 6] = along.y
+		buf[o + 7] = (a.y + b.y) * 0.5
+		buf[o + 9] = -along.y
+		buf[o + 10] = along.x
+		buf[o + 11] = (a.x + b.x) * 0.5
+		buf[o + 12] = color.r
+		buf[o + 13] = color.g
+		buf[o + 14] = color.b
+		buf[o + 15] = color.a
+		o += SHOE_FLOATS
 		a = b
 	return buf
