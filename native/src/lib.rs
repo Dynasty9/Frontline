@@ -13,6 +13,7 @@ mod route_graph;
 mod sight_lines;
 mod smoke_set;
 mod soldier_body;
+mod track_pose;
 mod unit_grid;
 
 struct FrontlineSimulation;

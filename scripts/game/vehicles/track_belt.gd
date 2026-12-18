@@ -15,6 +15,13 @@ var turn_sign := 1.0
 var rests_on_wheels := false
 var free_spans := PackedVector2Array()
 var dust: GeometryInstance3D
+## Where the shoes lie, worked out natively (TrackPose): a belt's every shoe is
+## laid afresh each frame the tank moves, a millisecond a belt in script.
+## Made as the belt first rolls, never in build(): a vehicle's model is built
+## on a thread of its own, and the native library may only be used on the main one.
+var _native: RefCounted
+var _native_sought := false
+var _colors := PackedColorArray()
 
 func build(hull: PackedVector2Array, width: float, thickness: float, wheels: Array, unsupported_return: bool) -> void:
 	shoe_width = width
@@ -124,7 +131,7 @@ func _finish(shoe: SurfaceTool, count: int, key: String) -> void:
 	multimesh.instance_count = count
 	for i in count:
 		var shade := 0.85 + 0.15 * fposmod(i * 0.618, 1.0)
-		multimesh.set_instance_color(i, Color(shade, shade, shade, 1))
+		_colors.append(Color(shade, shade, shade, 1))
 	_pose()
 
 ## A part of the shoe in `color`; given a `rub` colour, its faces turned
@@ -155,7 +162,19 @@ func advance(distance: float, ground: Callable) -> void:
 		travel[i] = displacement
 		wheel.position.y = center.y + displacement
 	if changed:
+		if not _native_sought:
+			_seek_native()
 		_pose()
+
+
+func _seek_native() -> void:
+	_native_sought = true
+	if not ClassDB.class_exists("TrackPose"):
+		return
+	_native = ClassDB.instantiate("TrackPose")
+	if not _native.call("set_run", loop.get_baked_points(), centers, free_spans, rests_on_wheels, pitch, _colors):
+		_native = null
+
 
 func print_ground(fx: Vfx, distance: float) -> void:
 	if is_zero_approx(distance):
@@ -229,9 +248,34 @@ func _shoe_between(a: Vector2, b: Vector2) -> Transform3D:
 	var angle := atan2(a.y - b.y, b.x - a.x)
 	return Transform3D(Basis(Vector3.RIGHT, angle), Vector3(0, mid.y, mid.x))
 
+## The shoes as the renderer takes them, sent in one call: setting each shoe's
+## transform was a call into the renderer a shoe.
 func _pose() -> void:
+	var shoes: PackedFloat32Array = _native.call("pose", phase, travel) if _native else _script_shoes()
+	RenderingServer.multimesh_set_buffer(multimesh.get_rid(), shoes)
+
+
+## TrackPose.pose in script, for a game without the native library (the
+## browser's): each shoe's transform in three rows of four, then its colour.
+func _script_shoes() -> PackedFloat32Array:
+	var buf := PackedFloat32Array()
+	buf.resize(_colors.size() * 16)
 	var a := _point(phase)
-	for i in multimesh.instance_count:
+	var o := 0
+	for i in _colors.size():
 		var b := _point(phase + (i + 1) * pitch)
-		multimesh.set_instance_transform(i, _shoe_between(a, b))
+		var xf := _shoe_between(a, b)
+		for row in 3:
+			buf[o] = xf.basis.x[row]
+			buf[o + 1] = xf.basis.y[row]
+			buf[o + 2] = xf.basis.z[row]
+			buf[o + 3] = xf.origin[row]
+			o += 4
+		var color := _colors[i]
+		buf[o] = color.r
+		buf[o + 1] = color.g
+		buf[o + 2] = color.b
+		buf[o + 3] = color.a
+		o += 4
 		a = b
+	return buf
