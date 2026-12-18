@@ -124,3 +124,51 @@ func test_covering_fire_out_of_reach_does_not_keep_him_on_every_tick() -> void:
 	man.free()
 	enemy.free()
 	world.free()
+
+
+class VisibleCombat extends Combat:
+	func can_see_from(_eye: Vector3, _e: Entity, _exclude: Array) -> bool:
+		return true
+
+
+class Lookout extends Soldier:
+	var candidates: Array = []
+
+	func scan_candidates() -> Array:
+		return candidates
+
+
+## All he sees is a tank his rifle can't hurt: nothing to fire at before his
+## next look, so he steps every second tick. A man in view with it, or a
+## rifle that can hurt it, and he's on every tick again.
+func test_a_tank_his_rifle_cannot_hurt_does_not_keep_him_on_every_tick() -> void:
+	var world := World.new()
+	world.time = 50.0
+	world.combat = VisibleCombat.new(world)
+	var man := Lookout.new()
+	man.world = world
+	man.eid = 1
+	man.wdef = {"range": 300.0}
+	var tank := Vehicle.new()
+	tank.vdef = {"armor": 3}
+	var enemy := Soldier.new()
+	enemy.world = world
+	man.candidates = [[900.0, tank]]
+	man._scan()
+	check(man.vis_targets == [tank] and man.target == null, "he sees the tank and doesn't take it on")
+	eq(man._fight_every(), Soldier.ALERT_EVERY, "only a tank in view")
+	man.candidates = [[900.0, tank], [1600.0, enemy]]
+	man._scan()
+	check(man.target == enemy, "he takes on the man beside it")
+	eq(man._fight_every(), 1, "a man he'd fire at")
+	man.target = null
+	eq(man._fight_every(), 1, "he lost that mark since: on every tick till his next look")
+	man.wdef = {"range": 300.0, "ap": true}
+	man.candidates = [[900.0, tank]]
+	man._scan()
+	check(man.target == tank, "an armour-piercing rifle takes the tank on")
+	eq(man._fight_every(), 1, "a tank he can hurt")
+	man.free()
+	tank.free()
+	enemy.free()
+	world.free()
