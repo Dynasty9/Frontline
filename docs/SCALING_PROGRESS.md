@@ -1541,6 +1541,51 @@ from twin combats (native and script, smoke and bodies passed through) and
 compares every answer; `perception-recheck.gd` counts the native rays and
 smoke tests too, so every look is still seen to ask afresh.
 
+## Route repairs: wheels and tracks share their searches (18 December 2026)
+
+"Navigation rebuild" was the largest cost left outside the soldiers and the
+squads: 1.0 ms a tick in the combat stress battle and 1.6 on the march. Wrecks,
+fires taking hold and going out, felled trees and craters change some cells
+nearly every tick, and counting showed over three quarters of the rebuild was
+the native searches that cost a changed cluster's entrances again
+(`ClusterCosts.costs_between`, 15 to 55 searches a tick at about 22 us each).
+
+- The wheels' and the tracks' graphs changed at the same cells (728 and 728
+  weights, 182 and 182 walls in ten seconds), since they differ only where the
+  ground is steep, and each did the same searches over again. They now share
+  one `ClusterCosts` (`HNav.share_repairs`). A search remembers the cells it
+  read, so one graph takes the other's answer only where all of those cells
+  are the same on both, to the bit.
+- The search itself is about a quarter quicker (31.2 -> 24.2 us in a bench on
+  rough ground): the open list holds its own scores, a rim of solid cells round
+  the cluster replaces the edge checks, and the cells a search read are marked
+  once at its end rather than nine at every step.
+
+How much repair a tick does is still counted in pairs asked for, not searches
+made, so every repair lands on the tick it did before and routes are the same.
+
+| `tools/perf_ab.py`, 480 men + 20 vehicles, seed 3, 2-core cloud machine, 6 rounds each | main | this | faster in |
+| --- | --- | --- | --- |
+| combat: navigation rebuild, per tick | 0.98 ms | 0.73 ms | 6 of 6 |
+| combat: everything, per tick | 19.83 ms | 19.70 ms (median pair -0.35) | 4 of 6 |
+| march: navigation rebuild, per tick | 1.64 ms | 1.19 ms | 6 of 6 |
+| march: everything, per tick | 20.37 ms | 20.32 ms (median pair -0.23) | 3 of 6 |
+
+The whole tick moves by about the size of the cut, which is within its noise.
+Battles are identical to main: 90 of 90 fingerprints, one every 10 s, over
+attack s3, breach s2, tank s1, tactics s5, town s2, fire s1 (90 s each) and
+AI battles on seeds 3 and 7 (180 s each). Test: `cluster_costs.gd` asks one
+memory for two graphs' costs over 800 rounds of changes, some felt by only one
+of them, and compares every answer with a fresh search.
+
+Tried with no gain: packing a cell's search state tighter (its place kept
+rather than divided out, one counter for reached and closed), 24.2 -> 24.0 us.
+
+A trap for the next profile: `tools/script_profile.py`'s default window (15 s
+after the game connects) can still catch the map being built, which puts
+`HNav._intra` at the top at 1.6 ms a tick. Give it `--start 32 --stop 57` with
+`--quit-after=90` on a slow machine.
+
 ## Light probes no longer lay whole tiles again as structures appear
 
 A Tracy capture on the RTX 3090 (Cinematic, 1440p, solo spectator battle,
@@ -1598,6 +1643,45 @@ every frame), each worth most of a frame:
   (`SlicedBuild.reap`), when its ending is long over; all are joined on the
   way out.
 
+## A tank a man can't hurt no longer keeps him on every tick (18 December 2026)
+
+Counted over 20 s of the 480-man combat battle, about 350 men a tick run
+their full tick. After the men on alternate ticks (about 135), the largest
+groups are the men due to think (50), the men walking (45) and, at 56 to 62,
+men ducked behind cover with an enemy in view but no target. Those see only
+what they won't fire at, nearly always a tank from a rifleman
+(`Soldier._scan_work`: rifle fire off its armour only draws its machine gun).
+They were kept on every tick because a man with an enemy in view "may take
+him on at any tick". But a target is only ever picked at a look (`_scan`),
+which comes with his thinking, and a man who thinks runs his full tick anyway.
+
+His look now notes when nothing he sees is anything he'd fire at
+(`SoldierBody.sees_no_mark`), and such a man steps every second tick like any
+other who can't fire (`Man::holding`). Someone he would fire at, a target, an
+order to attack, covering fire in his reach or a machine gun in his hands
+keeps him on every tick as before.
+
+Cloud machine (2 cores, 8 GB), seeds 1 to 12, both builds over the same
+15 s of simulated battle (`--fixed-fps 30`, 10 to 25 s), order alternated,
+temporary counters in `World._soldiers_tick`:
+
+| combat, 480 men + 20 vehicles | main | this |
+| --- | --- | --- |
+| soldiers, mean | 14.00 ms | 13.30 ms (faster on 11 of 12 seeds; mean -0.70, SE 0.15) |
+| soldiers, p95 | 16.4 ms | 15.7 ms (lower on 8 of 12; mean -0.64, SE 0.26) |
+| men a tick running their full tick | 347 | 319 (fewer on 12 of 12) |
+| men alive, mean | 465.9 | 465.7 |
+| shots | 5211 | 5202 |
+
+`tools/perf_ab.py` (combat, seeds 1 to 6, two rounds each) gave soldiers
+-1.24 ms on average, faster in 8 of 12 rounds, with a wide spread (-4.1 to
++1.1 ms): at real speed the fights of a pair drift apart.
+
+Such a man comes up, turns or settles a tick later at most, and draws his dice
+on other ticks, so a seeded fight with armour in it no longer matches main
+step for step (the same seed still gives the same fight). Test:
+`holding_fire.gd`.
+
 ## A captured town no longer works out its old roads again (18 December 2026)
 
 The first four minutes of an AI battle are flat now (worst tick 11 ms), so this
@@ -1629,3 +1713,60 @@ What's left of the 40 ms tick is mostly the routes themselves (one across the
 map to the town is 15 ms, the side's other roads are planned again beside it)
 and the new cells. After it come the AI commanders, 20 to 30 ms a think at
 311, 717 and 793 s on seed 3.
+
+## A squad's contacts read from their flat copy, and a man's house from one cell (18 December 2026)
+
+A squad in a big fight knows of dozens of enemies, kept as a dictionary each
+(`Squad.known`). `threat_points` already read a flat copy of them; everything
+else the squad asks of its contacts still went over the dictionaries:
+forgetting the stale ones, whether it is in contact, the nearest threat, who
+is in a building, who a grenade is worth throwing at. And each "is he in a
+house?" (`SoldierBrain.house_at`, about 170 a tick, most of them about men in
+the open) went over every cell within 9 m of him.
+
+- `in_combat` compares one kept figure, when the freshest contact was
+  reported, instead of looking through them.
+- `_forget_stale_contacts` closes the gaps in the flat copy as it goes, so the
+  copy isn't built again after every contact forgotten.
+- `last_known_near` (and `_nearest_threat`, which was the same loop),
+  `building_contacts` and the grenade check read the flat copy, and look at
+  when and how far off before they look at the man.
+- `house_at` asks the one cell he stands on: a floor is in the index under
+  every cell it reaches. Where two floors overlap it falls back on the wider
+  search, so it still names the same one.
+- `can_breach` asks whether anyone is in a building before it asks which house
+  the man himself is in.
+
+The answers are the same, so fights don't change: attack s3, breach s2,
+tank s1, tactics s5, town s2, stress 160 s3 and s7 (a hash every 10 s for
+90 s) and an AI battle (seed 3, 150 s) are identical to main.
+`tests/unit/squad_contacts.gd` puts every ask to the old code as well.
+
+Since the fight is the same tick for tick, both builds were kept running side
+by side on it and stepped a second at a time in turn, so the machine's drift
+falls on both (2-core cloud VM, 480 + 20, combat, map 2048, 30 s from t=10 s;
+seed 1 with main first, 40 s; ms a tick, through the test port):
+
+| seed | main first: main -> this | this first: main -> this |
+| --- | --- | --- |
+| 1 | 32.33 -> 29.76 | 27.18 -> 25.58 |
+| 2 | 29.84 -> 27.74 | 28.12 -> 25.92 |
+| 3 | 29.02 -> 27.06 | 30.50 -> 28.30 |
+| 4 | 32.49 -> 31.02 | |
+
+Faster in all seven, by 1.5 to 2.6 ms. Main against itself the same way came
+out 0.5 and 1.0 ms slower for the copy stepped second.
+
+| `tools/perf_ab.py --base <main> --mode combat --rounds 7` | main | this | median paired change | faster in |
+| --- | --- | --- | --- | --- |
+| squads | 2.22 ms | 1.67 ms | -0.53 | 7 of 7 |
+| soldiers | 20.89 ms | 19.70 ms | -1.90 | 6 of 7 |
+| tick total | 30.65 ms | 28.76 ms | -2.84 | 6 of 7 |
+| tick p50 | 29.95 ms | 27.62 ms | -3.45 | 6 of 7 |
+
+An earlier 8-round combat run agreed on squads (2.16 -> 1.74 ms, 7 of 8) but
+showed nothing on the whole tick (+0.17 ms, 4 of 8; one round was 15 ms high).
+It ran from the main checkout rather than a sibling one, but the same code
+timed in both places came out alike, so that isn't why: take the whole-tick
+figure as roughly 2 ms, not to the decimal. March: tick total -0.68 ms, 2 of 3
+rounds, within noise. Idle: no change (2 rounds). The p95 was not measured.

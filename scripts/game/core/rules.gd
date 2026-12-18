@@ -644,15 +644,34 @@ func _town_road(tn: Structure, polys: Array) -> void:
 		tn.supply_status = "OK"
 
 
+## Clears a lorry's road of the scenery in its way. A long road has a hundred
+## stretches and more, and in town each has a hundred walls round it, nearly
+## all of them clear of it: so the hash is read here, each piece asked first
+## what rules it out soonest, rather than every stretch's neighbours being
+## listed (World.structures_near) and then looked through.
 func _bulldoze(poly: PackedVector3Array) -> void:
+	var cell := World.SCELL
+	var hash_cells := world._shash
+	var hit: Array[Structure] = []
 	for i in range(poly.size() - 1):
-		var a := poly[i]
-		var b := poly[i + 1]
-		for st: Variant in world.structures_near((a + b) * 0.5, a.distance_to(b) * 0.5 + 4.0):
-			if st.team >= 0 or not st.smashable or st.gone:
-				continue
-			if Defs.dist_point_segment(Defs.flat(st.position), Defs.flat(a), Defs.flat(b)) < 2.6 + st.foot.length() * 0.5:
-				world.despawn(st)
+		var a := Defs.flat(poly[i])
+		var b := Defs.flat(poly[i + 1])
+		var mid := (a + b) * 0.5
+		var r := poly[i].distance_to(poly[i + 1]) * 0.5 + 4.0
+		hit.clear()
+		for x in range(floori((mid.x - r) / cell), floori((mid.x + r) / cell) + 1):
+			for z in range(floori((mid.z - r) / cell), floori((mid.z + r) / cell) + 1):
+				var here: Variant = hash_cells.get(Vector2i(x, z))
+				if here == null:
+					continue
+				for st: Structure in here:
+					if st.team >= 0 or not st.smashable or st.gone:
+						continue
+					var at := Vector3(st.position.x, 0.0, st.position.z)
+					if at.distance_to(mid) <= r + st.radius and Defs.dist_point_segment(at, a, b) < 2.6 + st.foot.length() * 0.5:
+						hit.append(st)
+		for st in hit:
+			world.despawn(st)  # (one found in two cells goes once)
 
 
 func route_to(f: Structure) -> PackedVector3Array:

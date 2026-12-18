@@ -28,11 +28,8 @@ static func try_grenade(s: Soldier) -> bool:
 	s.grenade_cd = s.world.time + 2.5
 	var best: Soldier = null
 	var best_n := 0
-	for k: Variant in s.squad.known.values():
-		var e: Variant = k.e
+	for e: Variant in s.squad.contacts_within(6.0):
 		if not (e is Soldier) or e.gone or e.life != Soldier.Life.ALIVE:
-			continue
-		if s.world.time - float(k.t) > 6.0:
 			continue
 		var d := Defs.flat(e.position - s.position).length()
 		if d < 9.0 or d > 27.0:

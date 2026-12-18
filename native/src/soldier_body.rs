@@ -145,6 +145,8 @@ struct Man {
     has_target: bool,
     has_forced: bool,
     sees_any: bool,
+    /// and nothing of it is anything he'd fire at (a tank, from a rifleman)
+    sees_no_mark: bool,
     vaulting: bool,
     /// a machine gunner, or on a gun not his own
     gunner: bool,
@@ -242,6 +244,7 @@ impl Default for Man {
             has_target: false,
             has_forced: false,
             sees_any: false,
+            sees_no_mark: false,
             vaulting: false,
             gunner: false,
             reach: -1.0,
@@ -565,9 +568,11 @@ impl Man {
         {
             return true;
         }
+        // (what he sees but would never fire at doesn't keep him on every
+        // tick: he only takes on something new at his next look, a full tick)
         !self.has_target
             && !self.has_forced
-            && !self.sees_any
+            && (!self.sees_any || self.sees_no_mark)
             && self.cf_until <= time
             && squad_cf <= time
             && !self.gunner
@@ -928,6 +933,8 @@ pub struct SoldierBody {
     has_forced: PhantomVar<bool>,
     #[var(get = get_sees_any, set = set_sees_any)]
     sees_any: PhantomVar<bool>,
+    #[var(get = get_sees_no_mark, set = set_sees_no_mark)]
+    sees_no_mark: PhantomVar<bool>,
     #[var(get = get_vaulting, set = set_vaulting)]
     vaulting: PhantomVar<bool>,
     #[var(get = get_gunner, set = set_gunner)]
@@ -1042,6 +1049,7 @@ impl IRefCounted for SoldierBody {
             has_target: PhantomVar::default(),
             has_forced: PhantomVar::default(),
             sees_any: PhantomVar::default(),
+            sees_no_mark: PhantomVar::default(),
             vaulting: PhantomVar::default(),
             gunner: PhantomVar::default(),
             reach: PhantomVar::default(),
@@ -1118,6 +1126,7 @@ row_api!(SoldierBody, men, [
     has_target, get_has_target, set_has_target: bool;
     has_forced, get_has_forced, set_has_forced: bool;
     sees_any, get_sees_any, set_sees_any: bool;
+    sees_no_mark, get_sees_no_mark, set_sees_no_mark: bool;
     vaulting, get_vaulting, set_vaulting: bool;
     gunner, get_gunner, set_gunner: bool;
     reach, get_reach, set_reach: f64;

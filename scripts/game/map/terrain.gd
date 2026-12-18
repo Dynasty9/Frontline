@@ -688,45 +688,84 @@ func paint_roads(polys: Array, half_w := 2.2) -> void:
 	var routed: bool = world.nav and world.nav.hnav_i and world.nav.hnav_i.built
 	# (a cell that's road already is passed over while the ground is fresh: see _fresh)
 	var keep: bool = _fresh and not routed
+	# Once the battle is on, a road is laid a few stretches a tick (tick): a
+	# side's whole network at once held up the battle for as long as it took.
+	# While it loads, all at once: how many ticks that takes hangs on the
+	# computer, and a seed's battle must not.
+	if routed and world.loaded and world.time > 0.0:
+		for poly: PackedVector3Array in polys:
+			for k in range(poly.size() - 1):
+				_laying.append([poly[k], poly[k + 1], half_w])
+		_lay_step = maxi(LAY_STRETCHES, ceili(float(_laying.size()) / LAY_TICKS))
+		return
 	for poly: Variant in polys:
 		var pts: PackedVector3Array = poly
 		for k in range(pts.size() - 1):
-			var a := pts[k]
-			var b := pts[k + 1]
-			var x0 := floori(minf(a.x, b.x) - half_w - 1.0 + H)
-			var x1 := floori(maxf(a.x, b.x) + half_w + 1.0 + H)
-			var z0 := floori(minf(a.z, b.z) - half_w - 1.0 + H)
-			var z1 := floori(maxf(a.z, b.z) + half_w + 1.0 + H)
-			# (Defs.dist_point_segment, worked through here for every cell)
-			var sa := Vector3(a.x, 0, a.z)
-			var ab := Vector3(b.x, 0, b.z) - sa
-			var l2 := ab.length_squared()
-			var dot := l2 >= 0.0001
-			for z in range(maxi(0, z0), mini(N - 1, z1) + 1):
-				var row := z * N
-				var lo := x0
-				var hi := x1
-				# Only the part of a diagonal road crossing this row can paint it.
-				if absf(ab.z) > 0.0001:
-					var ta := clampf((z - H + 0.5 - half_w - a.z) / ab.z, 0.0, 1.0)
-					var tb := clampf((z - H + 0.5 + half_w - a.z) / ab.z, 0.0, 1.0)
-					var xa := a.x + ab.x * ta
-					var xb := a.x + ab.x * tb
-					lo = maxi(lo, floori(minf(xa, xb) - half_w + H - 1.0))
-					hi = mini(hi, ceili(maxf(xa, xb) + half_w + H + 1.0))
-				for x in range(maxi(0, lo), mini(N - 1, hi) + 1):
-					var was: int = base[row + x]
-					if was >= WATER or (keep and was == ROAD):
-						continue
-					var c := Vector3(x - H + 0.5, 0, z - H + 0.5)
-					var d := c.distance_to(sa + ab * clampf((c - sa).dot(ab) / l2, 0.0, 1.0)) if dot else c.distance_to(sa)
-					if d <= half_w:
-						if routed and was == ROAD:
-							_refresh_cover(row + x)
-							continue
-						base[row + x] = ROAD
-						_refresh_cell(row + x)
+			_paint_stretch(pts[k], pts[k + 1], half_w, routed, keep)
 	version += 1
+
+
+## Stretches of road still to be laid in the battle ([from, to, half its
+## width]), in order, and how many go down a tick: LAY_STRETCHES, or more for
+## a long network, so that it's all down within LAY_TICKS. Counted, not timed:
+## a seed's battle has the same ground on the same tick whatever the computer.
+var _laying: Array[Array] = []
+var _lay_step := 0
+const LAY_STRETCHES := 16
+const LAY_TICKS := 15
+
+
+func _lay_roads(n: int) -> void:
+	var end := mini(n, _laying.size())
+	for i in end:
+		var s := _laying[i]
+		_paint_stretch(s[0], s[1], s[2], true, false)
+	_laying = _laying.slice(end)
+	if _laying.is_empty():
+		version += 1
+
+
+## A straight stretch of road. `routed`: the route graphs are built, and hear
+## only of ground that becomes road. `keep`: road already is passed over.
+func _paint_stretch(a: Vector3, b: Vector3, half_w: float, routed: bool, keep: bool) -> void:
+	var x0 := floori(minf(a.x, b.x) - half_w - 1.0 + H)
+	var x1 := floori(maxf(a.x, b.x) + half_w + 1.0 + H)
+	var z0 := floori(minf(a.z, b.z) - half_w - 1.0 + H)
+	var z1 := floori(maxf(a.z, b.z) + half_w + 1.0 + H)
+	# (Defs.dist_point_segment, worked through here for every cell)
+	var sa := Vector3(a.x, 0, a.z)
+	var ab := Vector3(b.x, 0, b.z) - sa
+	var l2 := ab.length_squared()
+	var dot := l2 >= 0.0001
+	for z in range(maxi(0, z0), mini(N - 1, z1) + 1):
+		var row := z * N
+		var lo := x0
+		var hi := x1
+		# Only the part of a diagonal road crossing this row can paint it.
+		if absf(ab.z) > 0.0001:
+			var ta := clampf((z - H + 0.5 - half_w - a.z) / ab.z, 0.0, 1.0)
+			var tb := clampf((z - H + 0.5 + half_w - a.z) / ab.z, 0.0, 1.0)
+			var xa := a.x + ab.x * ta
+			var xb := a.x + ab.x * tb
+			# (a cell's middle is half a metre in, with a centimetre to spare)
+			lo = maxi(lo, ceili(minf(xa, xb) - half_w + H - 0.51))
+			hi = mini(hi, floori(maxf(xa, xb) + half_w + H - 0.49))
+		for x in range(maxi(0, lo), mini(N - 1, hi) + 1):
+			var was: int = base[row + x]
+			if was >= WATER or (keep and was == ROAD):
+				continue
+			# (a lorry's road lies mostly along the roads there already:
+			# bare road whose cover says so would be given it again)
+			if routed and was == ROAD and cov[row + x] == EXPOSED + 1 and cdir[row + x] == 255 and crater[row + x] == 0 and rubble[row + x] == 0:
+				continue
+			var c := Vector3(x - H + 0.5, 0, z - H + 0.5)
+			var d := c.distance_to(sa + ab * clampf((c - sa).dot(ab) / l2, 0.0, 1.0)) if dot else c.distance_to(sa)
+			if d <= half_w:
+				if routed and was == ROAD:
+					_refresh_cover(row + x)
+					continue
+				base[row + x] = ROAD
+				_refresh_cell(row + x)
 
 
 ## Sets the ground kind over a rectangle (sidewalks and squares are road).
@@ -860,6 +899,8 @@ func _nets_changed(st: Variant, added: bool) -> void:
 ## worker threads, a slice of the queue each; nothing a cell's working-out
 ## reads is written until they're all done.
 func tick(budget := 2500) -> void:
+	if not _laying.is_empty():
+		_lay_roads(_lay_step)
 	if _queue.is_empty():
 		return
 	var end := mini(_qhead + budget, _queue.size())

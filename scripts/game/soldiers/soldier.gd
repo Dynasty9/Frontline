@@ -393,6 +393,7 @@ var vis_targets: Array = []:
 	set(v):
 		vis_targets = v
 		body.sees_any = not v.is_empty()
+		body.sees_no_mark = false
 var los_ok := false
 var los_t := 0.0
 var los_ent: Entity = null
@@ -1612,6 +1613,9 @@ func _scan() -> void:
 	var stamp := Time.get_ticks_usec() if world.measure_details else 0
 	_scan_work()
 	body.sees_any = not vis_targets.is_empty()  # (_scan_work fills it in place)
+	# all he sees is a tank his rifle can't hurt, say: nothing he'd fire at
+	# before his next look (see _fight_every)
+	body.sees_no_mark = target == null and not vis_targets.is_empty()
 	if stamp:
 		world.detail("_scan", stamp)
 
@@ -2322,9 +2326,9 @@ func _fight_dt(dt: float) -> float:
 ## of contact and nothing has come near him either), or at a halt and sure
 ## not to fire for the next two ticks - ducked below his cover till his next
 ## look over it, his gun not ready for another round, or nothing he would
-## shoot at (no target and no enemy in view to take on, no covering fire on
-## a spot his weapon reaches, no machine gun raking where they were last
-## seen). Most men in a firefight
+## shoot at (no target and no enemy in view to take on, or only ones he
+## wouldn't, like a tank from a rifleman; no covering fire on a spot his
+## weapon reaches, no machine gun raking where they were last seen). Most men in a firefight
 ## are like this most of the time, and on every tick they cost as much as
 ## the men firing. Every second tick, on the time gathered meanwhile, the
 ## round still goes when it's due; he only comes up, settles or turns a tick

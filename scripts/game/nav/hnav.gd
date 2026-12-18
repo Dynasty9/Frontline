@@ -747,14 +747,24 @@ static func native_costs() -> RefCounted:
 	return _native_costs if OS.get_thread_caller_id() == OS.get_main_thread_id() else null
 
 
-## This graph's own native search for repairs (one a graph: it remembers
-## what it searched on this graph's ground, and reuses a cost for as long as
-## none of the ground that search looked at has changed), where the game has
-## the native search at all.
+## This graph's native search for repairs (it remembers what it searched on
+## the graph's ground, and reuses a cost for as long as none of the ground that
+## search looked at has changed), where the game has the native search at all.
+## The vehicles' two graphs share one (share_repairs): most of what one
+## searches answers the other.
 var _repairs: RefCounted = null
+var _repairs_with: HNav = null
+
+
+## Has this graph's repairs use `h`'s native search, and what it remembers:
+## for two graphs whose ground is mostly alike (Nav's wheels and tracks).
+func share_repairs(h: HNav) -> void:
+	_repairs_with = h
 
 
 func _repair_costs() -> RefCounted:
+	if _repairs_with != null:
+		return _repairs_with._repair_costs()
 	if native_costs() == null:
 		return null
 	if _repairs == null:
@@ -796,7 +806,7 @@ func _cost_unknown(search: RefCounted, k: int, nodes: Array, at: PackedInt32Arra
 		return cm
 	_searched += where.size()
 	var o := _corner[k]
-	var got: PackedFloat64Array = search.call("costs_between", _solid, _weight, MapDims.N, C, o.x, o.y, cells)
+	var got: PackedFloat64Array = search.call("costs_between", _solid, _weight, MapDims.N, C, o.x, o.y, cells, int(_repairs_with != null))
 	if got.size() != where.size():
 		_unfinished = false
 		return cm  # (the scripts search them themselves)

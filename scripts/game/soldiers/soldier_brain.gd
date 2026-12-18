@@ -336,14 +336,30 @@ static func cook_time(s: Soldier, target: Entity, d: float) -> float:
 # --- clearing a house ---------------------------------------------------------------
 
 ## The house (its floor) that p is in, or null.
+## A floor is in the world's index under every cell it reaches, so the cell p
+## stands on has any floor he could be on, and over open ground, where most
+## men are, that cell has none.
 static func house_at(w: World, p: Vector3) -> Structure:
-	for st: Variant in w.structures_near(p, 9.0, true):
-		if st.skind != StructureKind.FLOOR or st.gone:
+	var floors: Variant = w._house_hash.get(Vector2i(floori(p.x / World.SCELL), floori(p.z / World.SCELL)))
+	if floors == null:
+		return null
+	var found: Structure = null
+	for st: Structure in floors:
+		if st.gone or not _on_floor(st, p):
 			continue
-		var l: Vector3 = Basis(Vector3.UP, -st.yaw) * (p - st.position)
-		if absf(l.x) < st.size.x * 0.5 and absf(l.z) < st.size.z * 0.5:
-			return st
-	return null
+		if found != null:
+			# (two floors overlap here: the first the wider search comes to)
+			for other: Structure in w.structures_near(p, 9.0, true):
+				if not other.gone and _on_floor(other, p):
+					return other
+			break
+		found = st
+	return found
+
+
+static func _on_floor(st: Structure, p: Vector3) -> bool:
+	var l := Basis(Vector3.UP, -st.yaw) * (p - st.position)
+	return absf(l.x) < st.size.x * 0.5 and absf(l.z) < st.size.z * 0.5
 
 
 ## Its doorways and windows: [wall, centre, outward normal, is a door]. A
@@ -403,8 +419,11 @@ static func can_breach(s: Soldier) -> bool:
 	var cl: Soldier = s.squad.breach_by
 	if is_instance_valid(cl) and cl != s and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
 		return false
+	var contacts: Array = s.squad.building_contacts()
+	if contacts.is_empty():
+		return false
 	var mine := house_at(s.world, s.position)
-	for contact: Variant in s.squad.building_contacts():
+	for contact: Variant in contacts:
 		var e: Soldier = contact[0]
 		var h: Structure = contact[1]
 		if not is_instance_valid(e) or not is_instance_valid(h) or e.gone or h.gone or e.life != Soldier.Life.ALIVE:

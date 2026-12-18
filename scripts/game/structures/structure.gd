@@ -3788,7 +3788,13 @@ func _share_keep(key: int, before: Dictionary, children: int) -> void:
 ## slices as scenery is (can_slice_model): a barricade going up was a 40-65 ms
 ## frame on the MacBook, most of it packing its merged meshes for the renderer.
 const STILL_WORKS: Array[String] = [StructureKind.BARRICADE, StructureKind.SANDBAGS, StructureKind.HESCO, StructureKind.TANK_TRAP, StructureKind.CONCRETE_WALL, StructureKind.WIRE]
+## A side's base buildings, built in slices too: nothing on them moves by
+## itself (a site rises as a whole, scaffolding and all, once its model is
+## whole: _update_visual), and each was a frame of 15 to 100 ms as the
+## commander's men broke ground.
+const BASE_WORKS: Array[String] = [StructureKind.FOB, StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.MEDIC_TENT, StructureKind.HELIPAD, StructureKind.TUNNEL]
 var _job: SlicedBuild = null
+var _job_team := -1  # whose colours the build under way began in
 var _job_model: Node3D = null
 var _job_mats := []  # Mats' and the builders' settings of the build under way, kept aside between its slices
 var _main_mats := []  # (the main thread's, while the build runs)
@@ -3798,12 +3804,13 @@ var _sliced_model := false  # built in slices, not yet shown (set_view_active)
 ## Whether this piece's model is worth building in slices: the scenery's,
 ## not the cars and wrecks (StructureView builds them a step at a time
 ## already), nor one that copies a model already made. Of a side's own works
-## only the plain ones (STILL_WORKS): a gun pit's or a post's view works its
-## parts every frame, and must have them all there at once.
+## only the plain ones (STILL_WORKS) and its base (BASE_WORKS): a gun pit's
+## or a post's view works its parts every frame, and must have them all there
+## at once.
 func can_slice_model() -> bool:
 	if not SlicedBuild.allowed() or model != null or srv or skind in [StructureKind.CAR, StructureKind.WRECK]:
 		return false
-	if team >= 0 and not skind in STILL_WORKS:
+	if team >= 0 and not skind in STILL_WORKS and not skind in BASE_WORKS:
 		return false
 	var share := _share_key()
 	return not (share > 0 and _shared.get(share) != null)
@@ -3815,6 +3822,7 @@ func build_model_step(budget_us: int) -> bool:
 	if _sliced_model or model != null:
 		return true
 	if _job == null:
+		_job_team = team
 		_job = SlicedBuild.new(_build_model, _job_pause, _job_resume, _job_end)
 	if not _job.slice(budget_us):
 		return false
@@ -3828,6 +3836,8 @@ func _job_done() -> void:
 	_sliced_model = model != null
 	if model != null and model.get_parent() == null:
 		add_child(model)
+	if model != null and team != _job_team:
+		_recolor()  # (captured between two slices)
 
 
 ## Finished here and now, if one's under way (anything that needs the model).
