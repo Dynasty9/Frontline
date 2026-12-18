@@ -125,3 +125,37 @@ func test_a_look_answers_as_the_rays_do() -> void:
 	check(seen > 20 and seen < 180, "the looks should be a mix of seen and hidden (%d seen)" % seen)
 	target.free()
 	c.world.free()
+
+
+## A vehicle looked at: its three points (two over its middle, one off its
+## nose), its own body passed through, smoke between closing a line, asked in
+## one call to the native library, answers as the script's own look does.
+func test_a_look_at_a_vehicle_answers_as_the_script_did() -> void:
+	var bodies := _walls()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var c := _setup()
+	check(c._sight != null, "the native library should be there to ask")
+	var old := _setup()  # the script's own look
+	old._sight = null
+	for w: World in [c.world, old.world]:
+		w.fires.smokes = [[Vector3(-6, 1.5, 4), 3.0], [Vector3(9, 1.2, -7), 2.5]]
+	c.smoke_changed()
+	old.smoke_changed()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var v := Vehicle.new()
+	var seen := 0
+	for i in 300:
+		var eye := Vector3(rng.randf_range(-25, 25), 1.6, rng.randf_range(-25, 25))
+		v.position = Vector3(rng.randf_range(-25, 25), 0.0, rng.randf_range(-25, 25))
+		v.rotation.y = rng.randf_range(-PI, PI)
+		v.body = bodies[i % bodies.size()] if i % 3 != 0 else null
+		var want := old.can_see_from(eye, v, [])
+		eq(c.can_see_from(eye, v, []), want, "look %d" % i)
+		if want:
+			seen += 1
+	check(seen > 30 and seen < 270, "the looks should be a mix of seen and hidden (%d seen)" % seen)
+	v.free()
+	c.world.free()
+	old.world.free()
