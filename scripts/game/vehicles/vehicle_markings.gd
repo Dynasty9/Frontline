@@ -138,11 +138,11 @@ static func digit_strokes(text: String, height: float, center := Vector2.ZERO, s
 				# Square bars stay inside the cell: the edges of the cell carry
 				# each bar's outer face, not its centre line.
 				if is_equal_approx(a.y, b.y):
-					var dy := stroke * 0.5 * (1.0 if float(seg[1]) < 0.25 else (-1.0 if float(seg[1]) > 0.75 else 0.0))
+					var dy := _off_edge(float(seg[1]), stroke)
 					a.y += dy
 					b.y += dy
 				elif is_equal_approx(a.x, b.x):
-					var dx := stroke * 0.5 * (1.0 if float(seg[0]) < 0.25 else (-1.0 if float(seg[0]) > 0.75 else 0.0))
+					var dx := _off_edge(float(seg[0]), stroke)
 					a.x += dx
 					b.x += dx
 					if bridge > 0.0:
@@ -161,7 +161,14 @@ static func digit_strokes(text: String, height: float, center := Vector2.ZERO, s
 ## Half a stroke in from whichever edges of the cell the point (x, y, cell
 ## units) lies on.
 static func _inward(x: float, y: float, stroke: float) -> Vector2:
-	return Vector2(stroke * 0.5 * (1.0 if x < 0.25 else (-1.0 if x > 0.75 else 0.0)), stroke * 0.5 * (1.0 if y < 0.25 else (-1.0 if y > 0.75 else 0.0)))
+	return Vector2(_off_edge(x, stroke), _off_edge(y, stroke))
+
+
+## How far a bar lying at `v` (cell units, across it) moves to stay inside the
+## cell: half a stroke up off the low edge, down off the high one, none in the
+## middle.
+static func _off_edge(v: float, stroke: float) -> float:
+	return stroke * 0.5 * (1.0 if v < 0.25 else (-1.0 if v > 0.75 else 0.0))
 
 
 ## The heights of the upright `seg`'s two ends (cell units; `ends` where they
@@ -181,7 +188,7 @@ static func _bridge(seg: Array, strokes: Array, ends: Vector2, y0: float, height
 			if float(seg[0]) < minf(bar[0], bar[2]) - 0.01 or float(seg[0]) > maxf(bar[0], bar[2]) + 0.01:
 				continue
 			# the bar's centre line, moved in off the cell's edge as above
-			var mid := y0 + level * height + stroke * 0.5 * (1.0 if level < 0.25 else (-1.0 if level > 0.75 else 0.0))
+			var mid := y0 + level * height + _off_edge(level, stroke)
 			ends[end] = mid + (stroke * 0.5 + bridge) * (1.0 if other > y else -1.0)
 	return ends
 
