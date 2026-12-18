@@ -43,7 +43,7 @@ const BREAKABLE := {
 	"sign_park": [Vector3(0.5, 2.6, 0.15), 25.0], "pay_station": [Vector3(0.5, 1.75, 0.4), 120.0],
 }
 
-var world
+var world: Variant
 var _entries: Array = []  # [kind, pos, yaw, extra, chunk key, broken]
 var _chunks := {}  # key -> Node3D
 var _chunk_items := {}  # key -> [entry index]
@@ -319,6 +319,13 @@ func _exit_tree() -> void:
 	if _cur_slice != null:
 		_cur_slice.finish()
 		_cur_slice = null
+
+
+func _notification(what: int) -> void:
+	# a chunk part built when the decor goes (the battle left, the decor
+	# freed) isn't hung under it yet while it's built in slices: free it too
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_cur_node) and _cur_node.get_parent() == null:
+		_cur_node.free()
 
 
 ## A chunk's fine stones fade out a little way off (once they're made).
@@ -1051,7 +1058,7 @@ func _beam(a: Vector3, b: Vector3, t: float, kind: String, col: Variant = null, 
 	_m(Res.box(Vector3(t, span, t)), kind, Vector3.ZERO, col, Vector3.ZERO, shadow, false, Transform3D(Basis(x, y, z), (a + b) * 0.5))
 
 
-func _make(h: Node3D, kind: String, ex) -> void:
+func _make(h: Node3D, kind: String, ex: Variant) -> void:
 	match kind:
 		"road_gravel":
 			_make_road_gravel()
@@ -1128,6 +1135,11 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			# the overhead line's timber pole, now and then with its transformer
 			# (BuildingUtility; the wires are strung from its insulators below)
 			BuildingUtility.pole(BuildingKit.baked(_bake, rng, _at), ex == 1, rng)
+			if ex is int and ex == BuildingNest.ON_POLE:
+				# out in the country a big bird has built on its crossarm
+				# (BuildingNest): the heap in the chunk, the loose sticks in
+				# its fine detail, which fades out a little way off
+				BuildingNest.nest(BuildingKit.baked(_bake, rng, _at), BuildingKit.baked(_fine_bake, rng, _at), _at.origin)
 		"hydrant":
 			# (BuildingKerbside)
 			BuildingKerbside.hydrant(BuildingKit.baked(_bake, rng, _at))
@@ -1544,6 +1556,12 @@ func _lines_mi(v: PackedVector3Array) -> MeshInstance3D:
 		_line_mat = StandardMaterial3D.new()
 		_line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_line_mat.albedo_color = Color(0.03, 0.03, 0.03)
+		# (a line is drawn a pixel wide however far off: a distant street's wires
+		# ran together into one thick black band across the country, where a real
+		# wire is long gone from sight)
+		_line_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		_line_mat.distance_fade_min_distance = 260.0
+		_line_mat.distance_fade_max_distance = 50.0
 	mi.material_override = _line_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi

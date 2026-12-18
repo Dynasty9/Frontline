@@ -48,6 +48,21 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = UiKit.theme()
 	add_child(root)
+	var vb := _build_sheet()
+	_build_settings(vb)
+	_build_capture(vb)
+	_build_toast()
+	photo.changed.connect(_sync)
+	photo.captured.connect(_on_captured)
+	root.resized.connect(_fit)
+	_sync()
+	_fit.call_deferred()
+	UiMotion.arrive(sheet, Vector2(1, 0))
+
+
+## The sheet down the right: its title and readout, in a scroll for short
+## windows. Returns the column the rows go in.
+func _build_sheet() -> VBoxContainer:
 	sheet = PanelContainer.new()
 	sheet.add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 12.0))
 	sheet.anchor_left = 1.0
@@ -78,6 +93,11 @@ func _ready() -> void:
 	vb.add_child(head)
 	_readout = UiKit.mono_label("", 11, UiKit.FAINT)
 	vb.add_child(_readout)
+	return vb
+
+
+## The lens, light and film rows (and the camera's, where it has one).
+func _build_settings(vb: VBoxContainer) -> void:
 	_section(vb, "Lens")
 	_slider(vb, "fov", "Field of view", PhotoMode.FOV_MIN, PhotoMode.FOV_MAX, 1.0)
 	if photo.has_dof():
@@ -100,6 +120,10 @@ func _ready() -> void:
 	if photo.has_lens():
 		_section(vb, "Camera and lens")
 		vb.add_child(_lens_row())
+
+
+## The capture row and the keys.
+func _build_capture(vb: VBoxContainer) -> void:
 	_section(vb, "Capture")
 	# the picture's size beside the button that takes it
 	var crow := HBoxContainer.new()
@@ -120,7 +144,10 @@ func _ready() -> void:
 	crow.add_child(cap)
 	_section(vb, "Keys")
 	vb.add_child(_keys())
-	# where the last picture went: bottom right, so it shows with the sheet put away too
+
+
+## Where the last picture went: bottom right, so it shows with the sheet put away too.
+func _build_toast() -> void:
 	_toast = PanelContainer.new()
 	_toast.add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 10.0))
 	_toast.anchor_left = 1.0
@@ -151,12 +178,6 @@ func _ready() -> void:
 	_toast_where.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	_toast_where.custom_minimum_size = Vector2(W, 0)
 	tv.add_child(_toast_where)
-	photo.changed.connect(_sync)
-	photo.captured.connect(_on_captured)
-	root.resized.connect(_fit)
-	_sync()
-	_fit.call_deferred()
-	UiMotion.arrive(sheet, Vector2(1, 0))
 
 
 ## As tall as what's in it, or as the window allows (then it scrolls).
@@ -363,7 +384,7 @@ func _sync() -> void:
 		if fog_row.visible != fog_on:
 			fog_row.visible = fog_on
 			_fit.call_deferred()
-	if photo.held != "":
+	if photo.held != PhotoMode.Hold.NONE:
 		_status.text = "PAUSED"
 		_status.add_theme_color_override("font_color", UiKit.DIM)
 	else:

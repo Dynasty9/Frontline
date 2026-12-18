@@ -96,22 +96,10 @@ func _integrate(v: Vehicle, goal: Vector3, dt: float, face: float) -> void:
 
 	# --- pedals: in forward flight the fin keeps the nose on the flight path;
 	# near the hover the pilot points it where she's going (or at the target)
-	var heading := v.rotation.y
-	var want_heading := heading
 	# how far she is into forward flight (holding the nose on a target, the
 	# pilot flies her like a hover however fast she's sliding)
 	var fast := 0.0 if face != INF else smoothstep(0.25 * vmax, 0.5 * vmax, spd)
-	if on_gear:
-		pass  # (she doesn't turn on her wheels or skids)
-	elif face != INF:
-		want_heading = face
-	else:
-		var low := Defs.yaw_of(to) if d > 12.0 else heading
-		var high := Defs.yaw_of(vel) if spd > 0.5 else heading
-		want_heading = lerp_angle(low, high, fast)
-	var turn := VehicleMotion.slew(heading, yaw_rate, want_heading, float(s.yaw) * (0.75 if loaded else 1.0), float(s.yaw_accel), dt)
-	yaw_rate = turn.y
-	v.rotation.y = turn.x
+	_pedals(v, to, d, vel, spd, fast, on_gear, face, loaded, dt)
 	var fwd := Defs.dir_of(v.rotation.y)
 	var right := fwd.cross(Vector3.UP)
 
@@ -172,6 +160,45 @@ func _integrate(v: Vehicle, goal: Vector3, dt: float, face: float) -> void:
 	vel = Vector3.ZERO if on_gear else vel + acceleration * dt
 
 	# --- collective
+	_collective(v, goal, d, along, vel, spd, ground, hang, vmax, loaded, dt)
+	ground = maxf(0.0, v.world.ground_y(v.position))
+	_keep_off_ground(v, ground)
+	# Station keeping: once she's sat over the spot, hold it exactly rather
+	# than creep about it by millimetres.
+	var rest := Defs.flat(goal - v.position)
+	if rest.length() < 0.03 and Defs.flat(v.velocity).length() < 0.03 and absf(pitch) < 0.004 and absf(roll) < 0.004:
+		v.position.x = goal.x
+		v.position.z = goal.z
+		v.velocity.x = 0.0
+		v.velocity.z = 0.0
+	v.speed = Defs.flat(v.velocity).length()
+
+
+## The pedals: in forward flight (`fast`, 0 to 1) the fin keeps the nose
+## on the flight path; near the hover the pilot points it where she's going
+## (or at `face`, the target). Not on her wheels or skids.
+func _pedals(v: Vehicle, to: Vector3, d: float, vel: Vector3, spd: float, fast: float, on_gear: bool, face: float, loaded: bool, dt: float) -> void:
+	var s := _spec
+	var heading := v.rotation.y
+	var want_heading := heading
+	if on_gear:
+		pass  # (she doesn't turn on her wheels or skids)
+	elif face != INF:
+		want_heading = face
+	else:
+		var low := Defs.yaw_of(to) if d > 12.0 else heading
+		var high := Defs.yaw_of(vel) if spd > 0.5 else heading
+		want_heading = lerp_angle(low, high, fast)
+	var turn := VehicleMotion.slew(heading, yaw_rate, want_heading, float(s.yaw) * (0.75 if loaded else 1.0), float(s.yaw_accel), dt)
+	yaw_rate = turn.y
+	v.rotation.y = turn.x
+
+
+## The collective: climbing or sinking for the height her route wants, as
+## fast as she may at this speed (translational lift) and loaded or not;
+## then she moves.
+func _collective(v: Vehicle, goal: Vector3, d: float, along: Vector3, vel: Vector3, spd: float, ground: float, hang: float, vmax: float, loaded: bool, dt: float) -> void:
+	var s := _spec
 	var alt := route_height(v, goal, d, along, spd, ground, hang)
 	var etl := smoothstep(0.15 * vmax, 0.45 * vmax, spd)
 	var climb_max := float(s.climb) * (0.6 + 0.4 * etl) * (0.6 if loaded else 1.0)
@@ -187,17 +214,6 @@ func _integrate(v: Vehicle, goal: Vector3, dt: float, face: float) -> void:
 	var vz := v.velocity.y + lift * dt
 	v.velocity = Vector3(vel.x, vz, vel.z)
 	v.position += v.velocity * dt
-	ground = maxf(0.0, v.world.ground_y(v.position))
-	_keep_off_ground(v, ground)
-	# Station keeping: once she's sat over the spot, hold it exactly rather
-	# than creep about it by millimetres.
-	var rest := Defs.flat(goal - v.position)
-	if rest.length() < 0.03 and Defs.flat(v.velocity).length() < 0.03 and absf(pitch) < 0.004 and absf(roll) < 0.004:
-		v.position.x = goal.x
-		v.position.z = goal.z
-		v.velocity.x = 0.0
-		v.velocity.z = 0.0
-	v.speed = Defs.flat(v.velocity).length()
 
 
 ## The rotor disc swung toward the pitch and roll wanted, as fast as the

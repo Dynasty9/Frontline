@@ -110,6 +110,7 @@ class Planting:
 	var seed_value := 0
 	var reach := 0.0
 	var lowland := false
+	var amount := 1.0  # how much of the country is wooded, against the valley's (Biomes.DISTANT_WOODS)
 	var coverage: Image
 	## The cells trees stand in run from `base` along each axis, `width` of them
 	## a side; `counts` is how many trees each holds, row by row, and `buffer`
@@ -145,7 +146,7 @@ class Planting:
 				var density := coverage.get_pixel(clampi(int(uv.x * 256.0), 0, 255), clampi(int(uv.y * 256.0), 0, 255)).r
 				if lowland:
 					density = maxf(density, DistantForest._hedge(fields, Vector2(p.x, p.z), edge))
-				if edge < 48.0 or edge > 1370.0 or rng.randf() >= density:
+				if edge < 48.0 or edge > 1370.0 or rng.randf() >= density * amount:
 					continue
 				var px := p.x
 				var pz := p.z
@@ -194,8 +195,8 @@ class Planting:
 
 ## The planting for that map (its seed, and whether it has mountains), begun
 ## on a worker: hand it to setup() once it's done().
-static func plant_later(map_seed: int, lowland: bool) -> Planting:
-	var planting := _planting(map_seed, lowland)
+static func plant_later(map_seed: int, lowland: bool, amount := 1.0) -> Planting:
+	var planting := _planting(map_seed, lowland, amount)
 	if OS.has_feature("web"):
 		planting.plant()  # (no threads in a browser)
 	else:
@@ -203,8 +204,9 @@ static func plant_later(map_seed: int, lowland: bool) -> Planting:
 	return planting
 
 
-static func _planting(map_seed: int, lowland: bool) -> Planting:
+static func _planting(map_seed: int, lowland: bool, amount := 1.0) -> Planting:
 	var planting := Planting.new()
+	planting.amount = amount
 	planting.seed_value = map_seed * 7919
 	planting.reach = MapDims.HALF + 1400.0
 	planting.lowland = lowland
@@ -224,7 +226,7 @@ func setup(atmo: Atmosphere, planted: Planting = null) -> void:
 	var air: Variant = atmo.ground_mat.get_shader_parameter("terrain_air")
 	set_air(atmo.ground_mat.get_shader_parameter("air_color"), float(air) if air != null else 0.0)
 	if planted == null:
-		planted = _planting(int(atmo.world.settings.get("seed", 1)), atmo.snow_line() >= 9999.0)
+		planted = _planting(int(atmo.world.settings.get("seed", 1)), atmo.snow_line() >= 9999.0, Biomes.distant_woods(atmo.world.settings))
 		planted.plant()
 	planted.finish()
 	coverage = planted.coverage

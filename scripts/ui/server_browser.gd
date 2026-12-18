@@ -53,10 +53,7 @@ var _tick: Timer
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 22.0, 0.0, 14.0, 0.93))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	add_child(v)
+	var v := UiKit.page(self)
 	_build_title(v)
 	_build_filters(v)
 	# the table, and the chosen battle beside it (a rule between, no boxes)
@@ -576,6 +573,21 @@ func _render() -> void:
 func _row(e: Dictionary) -> Button:
 	var key := String(e.key)
 	var ok := joinable(e)
+	var b := _row_button(key)
+	var row := _row_cells(b)
+	# (a battle that can't be joined is drawn faded)
+	var fade := 1.0 if ok else 0.5
+	b.set_meta("fade", fade)
+	_battle_cell(row, e, b, fade)
+	_mode_cell(row, e, fade)
+	_players_cell(row, e, fade)
+	_link_cells(row, e, b, fade)
+	_row_input(b, key)
+	return b
+
+
+## The row's button: selected when it's the chosen battle, styled per state.
+func _row_button(key: String) -> Button:
 	var b := Button.new()
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
@@ -593,6 +605,11 @@ func _row(e: Dictionary) -> Button:
 	b.add_theme_stylebox_override("pressed", p)
 	b.add_theme_stylebox_override("hover_pressed", p)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return b
+
+
+## The row's line of cells, laid over its button.
+func _row_cells(b: Button) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	row.offset_left = 12
@@ -600,10 +617,12 @@ func _row(e: Dictionary) -> Button:
 	row.add_theme_constant_override("separation", 0)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
-	# (a battle that can't be joined is drawn faded)
-	var fade := 1.0 if ok else 0.5
-	b.set_meta("fade", fade)
-	# battle: its name (and a padlock), who hosts it
+	return row
+
+
+## Battle: its name (and a padlock), who hosts it.
+func _battle_cell(row: HBoxContainer, e: Dictionary, b: Button, fade: float) -> void:
+	var key := String(e.key)
 	var nv := _cell(row, int(COLS[0][2]))
 	if bool(e.get("locked", false)):
 		var lk := LockIcon.new()
@@ -621,13 +640,19 @@ func _row(e: Dictionary) -> Button:
 	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hl.clip_text = true
 	hl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	# mode, and what goes with it (the side, the sides' numbers, the mission)
+
+
+## Mode, and what goes with it (the side, the sides' numbers, the mission).
+func _mode_cell(row: HBoxContainer, e: Dictionary, fade: float) -> void:
 	var mt := mode_text(e)
 	var mv := _cell(row, int(COLS[1][2]))
 	_code(mv, String(mt[0]), 12, UiKit.fa(UiKit.DIM, fade), true)
 	if String(mt[1]) != "":
 		_code(mv, String(mt[1]).to_upper(), 11, UiKit.fa(UiKit.FAINT, fade), false)
-	# players: a count, and a step per seat
+
+
+## Players: a count, and a step per seat.
+func _players_cell(row: HBoxContainer, e: Dictionary, fade: float) -> void:
 	var pv := _cell(row, int(COLS[2][2]))
 	var np := int(e.get("players", 0))
 	var mp := maxi(1, int(e.get("max_players", 8)))
@@ -642,19 +667,25 @@ func _row(e: Dictionary) -> Button:
 	seats.modulate.a = fade
 	seats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pv.add_child(seats)
-	# status, connection: codes in the colour of what they mean
+
+
+## Status, connection: codes in the colour of what they mean.
+func _link_cells(row: HBoxContainer, e: Dictionary, b: Button, fade: float) -> void:
 	var st := status_of(e)
 	_code(_cell(row, int(COLS[3][2])), String(st[0]), 11, st[1], false)
 	var lk2 := link_of(e)
 	_code(_cell(row, int(COLS[4][2])), String(lk2[0]), 11, UiKit.fa(lk2[1], fade), false)
 	b.tooltip_text = String(lk2[3])
+
+
+## Click to select, double-click to join.
+func _row_input(b: Button, key: String) -> void:
 	b.pressed.connect(func() -> void: _select(key))
 	b.gui_input.connect(func(ev: InputEvent) -> void:
 		var mb := ev as InputEventMouseButton
 		if mb and mb.pressed and mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT:
 			_select(key)
 			_join_selected())
-	return b
 
 
 func _row_box(bg: Color) -> StyleBoxFlat:

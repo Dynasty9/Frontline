@@ -5,6 +5,8 @@ extends RefCounted
 ## collision shapes of walls, crates, cars, wrecks, windows and vehicles.
 
 const MASK := 2 | 4
+const SUPP_R := 3.0
+const MG_COVER_R := 9.0  # how far off his place a tripod gunner goes to set the gun down on cover (m)  # how wide of its line a round cracks past near enough to make a man duck (m)
 
 var world: World
 var _space: PhysicsDirectSpaceState3D
@@ -15,6 +17,10 @@ var _cannon_rounds: Array[Dictionary] = []
 
 func _init(w: World) -> void:
 	world = w
+	if _smoke_set and ClassDB.class_exists("SightLines"):
+		_sight = ClassDB.instantiate("SightLines")
+		if not _sight.hold(ground_blocks, _smoke_set, MASK):
+			_sight = null
 
 
 func space() -> PhysicsDirectSpaceState3D:
@@ -113,12 +119,24 @@ var _smoke_tick := -1  # the sim tick and the physics frame the lists were made 
 var _smoke_frame := -1
 ## (with the native library) the clouds again, and the test put to them there
 var _smoke_set: RefCounted = ClassDB.instantiate("SmokeSet") if ClassDB.class_exists("SmokeSet") else null
+## (with the native library) can_see_from's look, the smoke, the ray and the
+## ground asked in one call, with its own query (SightLines)
+var _sight: RefCounted = null
+var _sight_space: PhysicsDirectSpaceState3D  # the physics world it was last handed
 
 
 ## A smoke round's cloud or a fire's smoke has grown, thinned, moved, come or
 ## gone: the next line asked about copies the clouds out afresh.
 func smoke_changed() -> void:
 	_smoke_stale = true
+
+
+## The clouds copied out afresh if anything changed since; whether there are
+## any.
+func _smoke_ready() -> bool:
+	if _smoke_stale or _smoke_tick != world.sim_ticks or _smoke_frame != Engine.get_physics_frames():
+		_smoke_lists()
+	return not _smoke_r.is_empty()
 
 
 func _smoke_lists() -> void:
@@ -141,9 +159,7 @@ func _smoke_lists() -> void:
 
 
 func smoke_blocks(a: Vector3, b: Vector3) -> bool:
-	if _smoke_stale or _smoke_tick != world.sim_ticks or _smoke_frame != Engine.get_physics_frames():
-		_smoke_lists()
-	if _smoke_r.is_empty():
+	if not _smoke_ready():
 		return false
 	if _smoke_set:
 		return _smoke_set.blocks(a, b)
@@ -226,6 +242,15 @@ func man_on_line(from: Vector3, dir: Vector3, far: float, team: int, assist: flo
 ## saved: in a big fight most lines are asked about once, from a moving eye or
 ## at a moving man.
 func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
+	if _sight and ex.is_empty():
+		var sp := space()
+		if sp != _sight_space:
+			_sight_space = sp
+			_sight.set_space(sp)
+		if e is Vehicle:
+			var v := e as Vehicle
+			return _sight.sees_vehicle(eye, v.position, v.rotation.y, v.body.get_rid() if v.body else RID(), _smoke_ready())
+		return _sight.sees_points(eye, e.exposed_points(), _smoke_ready())
 	var own := e.get_exclude()
 	_aim(eye, eye, own if ex.is_empty() else (ex if own.is_empty() else ex + own))
 	var sight_space := space()
@@ -264,7 +289,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			# set his sights or held over for a range he guessed: far enough
 			# out, the round falls short of a man or sails over him (a flak
 			# gun's radar ranges its mark for it)
-			p *= Ballistics.drop_k(cart, dist, _tall(tgt), Ballistics.RANGE_ERR_SIGHT if shooter is Vehicle else Ballistics.RANGE_ERR_EYE)
+			p *= Ballistics.drop_k(cart, dist, _tall(tgt), Ballistics.RANGE_ERR_SIGHT if shooter is Vehicle or w.has("aim") else Ballistics.RANGE_ERR_EYE)
 		p *= tgt.hit_factor()
 		if shooter is Soldier:
 			p *= 1.0 - shooter.suppression * 0.0065
@@ -340,6 +365,8 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 				dmg *= 2.5
 			tgt.take_damage(dmg, shooter, dir, "bullet")
 			impact = 2
+			if w.has("aim") and shooter is Soldier:
+				(shooter as Soldier).sniped(tgt as Soldier)
 		elif tgt is Drone:
 			tgt.shot_down()
 			impact = 3
@@ -368,12 +395,13 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		# (the burst is seen when the grenade the eye follows out gets there)
 		var seen := GunFx.flight_time(String(w.get("look", w.snd)), muzzle.distance_to(end))
 		explode(hep, {"dmg": float(w.dmg) * 1.6, "radius": float(w.he), "fling": 4.0, "at": 0.0, "src": shooter, "team": shooter.team, "size": 0.38, "struct_mult": 1.5, "veh_mult": 0.1, "seen_after": seen, "vfx": "ac"})
-	_suppress(muzzle, end, shooter.team, float(w.supp), tgt if hit else null)
+	_suppress(muzzle, end, shooter.team, float(w.supp), tgt if hit else null, float(w.get("supp_r", SUPP_R)))
 	var now := world.time
 	if now > float(_reveal.get(shooter.eid, 0.0)):
 		_reveal[shooter.eid] = now + 1.5
-		# (telling a squad twice changes nothing, so each is told once)
-		for sq: Squad in world.enemy_squads_near(shooter.position, 75.0, shooter.team):
+		# (a sniper's single crack echoes off everything: only men near him can
+		# tell where it came from; telling a squad twice changes nothing, so each is told once)
+		for sq: Squad in world.enemy_squads_near(shooter.position, float(w.get("reveal", 75.0)), shooter.team):
 			sq.report(shooter)
 	world.fx_event([Fx.SHOT, muzzle, end, impact, String(w.snd), shooter.eid])
 
@@ -408,17 +436,19 @@ func _through_hits(shooter: Entity, hp: Vector3, end: Vector3, w: Dictionary, dm
 		return
 
 
-func _suppress(a: Vector3, b: Vector3, team: int, amount: float, hit_tgt: Entity) -> void:
-	# (a man within 3 m of the line is within 3 m of it on the ground too)
-	for s: Soldier in world.soldiers_near_line(a, b, 3.0):
+## Every man a round cracks past within `r` of its line takes some of its
+## `amount` of suppression, the more the nearer it went by.
+func _suppress(a: Vector3, b: Vector3, team: int, amount: float, hit_tgt: Entity, r := SUPP_R) -> void:
+	# (a man within r of the line is within r of it on the ground too)
+	for s: Soldier in world.soldiers_near_line(a, b, r):
 		if s.team == team or s.life != Soldier.Life.ALIVE or s == hit_tgt:
 			continue
 		var d := Defs.dist_point_segment(s.position + Vector3(0, 1.0, 0), a, b)
-		if d < 3.0:
-			s.add_suppression(amount * (1.0 - d / 3.0), a)
+		if d < r:
+			s.add_suppression(amount * (1.0 - d / r), a)
 
 
-func melee_hit(a: Soldier, b) -> void:
+func melee_hit(a: Soldier, b: Variant) -> void:
 	if b == null or not (b is Soldier) or b.gone or b.life != Soldier.Life.ALIVE:
 		return
 	if Defs.flat(b.position - a.position).length() > 2.4:
@@ -661,11 +691,14 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 		return {}
 	# Men can use cover near their assigned place without vaulting away from the squad.
 	var grouped := s.squad != null and not s.detached and not prone
+	# a tripod gun goes down on something: a wall, sandbags, a trench's
+	# parapet, a crater's lip - he'll carry it a few metres off his place for one
+	var gun := s.cur_weapon().has("deploy")
 	if grouped:
-		radius = minf(radius, 3.0)
+		radius = clampf(radius, 3.0, MG_COVER_R) if gun else minf(radius, 3.0)
 	var cands := []
 	var r2 := radius * radius
-	for st in world.structures_near(anchor, radius + 4.0):
+	for st: Variant in world.structures_near(anchor, radius + 4.0):
 		if not st.provides_cover() or st.burn > 0.0:
 			continue  # (nobody gets down behind something that's on fire)
 		for i: Variant in st.anc_p.size():
@@ -737,6 +770,13 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 				sc += 3.5
 			Soldier.Cov.HIDE:
 				sc += 4.0 if (prone or unarmed) else 0.0
+		if gun:
+			# the gun has to sit on the cover and fire over it: a low wall or a
+			# parapet is everything; a corner or a hiding place is no use to it
+			if int(ev.type) == Soldier.Cov.LOW and ev.fire:
+				sc += 5.0 if float(ev.h) > 0.0 else 2.0
+			elif int(ev.type) != Soldier.Cov.LOW:
+				sc -= 6.0
 		if prone and float(ev.h) > 0.0 and Cover.stance(float(ev.h)) == Cover.PRONE:
 			sc += 1.5  # crawling: a low lip is just the thing
 		sc -= Defs.flat(p - anchor).length() * 0.35

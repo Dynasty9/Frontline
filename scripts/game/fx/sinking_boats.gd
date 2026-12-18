@@ -29,7 +29,7 @@ func start(model: Node3D, burner: Node3D, xf: Transform3D, hull: Vector3) -> voi
 	if burner:
 		model.add_child(burner)
 		burner.transform = model.transform.affine_inverse() * burner.transform
-		vfx.set_burning(burner, 1.0, 1.0)
+		vfx.fire_views.set_burning(burner, 1.0, 1.0)
 	var roll := (1.0 if randf() < 0.5 else -1.0) * (randf_range(0.22, 0.4) if big else randf_range(0.6, 1.4))
 	var pitch := (1.0 if randf() < 0.5 else -1.0) * (randf_range(0.2, 0.4) if big else randf_range(0.08, 0.22))
 	_sinking.append([h, model, model.transform, 0.0, 9.0 + hull.z * 0.6, hull, roll, pitch, burner, 0.0])
@@ -64,7 +64,7 @@ func tick(dt: float) -> void:
 		# the fire burns till the water reaches it
 		var b: Variant = sk[8]
 		if is_instance_valid(b) and (b as Node3D).global_position.y < WaterMap.LEVEL + 0.4:
-			vfx.set_burning(b, 0.0, 0.0)
+			vfx.fire_views.set_burning(b, 0.0, 0.0)
 			sk[8] = null
 		# the air coming out of her: foam boiling up along her length
 		sk[9] -= dt

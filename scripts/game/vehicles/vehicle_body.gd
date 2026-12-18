@@ -270,10 +270,7 @@ static func boundary(k: VehicleModels, parent: Node3D, surface: VehicleSurface, 
 ## The seal of `boundary` with only the faces in `faces` (SEAL_*): a seal
 ## half buried in the panel it edges needs none of the faces inside it.
 static func _seal(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, lift: float, radius: float, divisions: int, mat: String, col: Variant, faces: int) -> void:
-	var center := Vector2.ZERO
-	for q in outline:
-		center += q
-	center /= outline.size()
+	var center := Res.average(outline)
 	# Each side of the section by the face it is: `across` (the tangent crossed
 	# with the normal) points out of the outline when the outline runs the same
 	# way round as the surface's own axes.
@@ -346,10 +343,7 @@ static func _seal(k: VehicleModels, parent: Node3D, surface: VehicleSurface, out
 
 ## A screw in from each corner of the outline, `lift` off the surface.
 static func _screws(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, lift: float) -> void:
-	var center := Vector2.ZERO
-	for q in outline:
-		center += q
-	center /= outline.size()
+	var center := Res.average(outline)
 	for a in outline:
 		var distance := surface.point(a).distance_to(surface.point(center))
 		var uv := a.lerp(center, minf(0.2, 0.035 / maxf(distance, 0.001)))

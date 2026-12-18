@@ -30,10 +30,7 @@ static func on_rollers(k: VehicleModels, outline: PackedVector2Array, circles: A
 	var points := outline.duplicate()
 	if k.wreck or k.burnt or points.size() < 3:
 		return points
-	var center := Vector2.ZERO
-	for p in points:
-		center += p
-	center /= float(points.size())
+	var center := Res.average(points)
 	for c: Vector3 in circles:
 		var top := Vector2(c.x, c.y + c.z + lift)
 		var n := points.size()

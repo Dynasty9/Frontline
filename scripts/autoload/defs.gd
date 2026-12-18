@@ -115,6 +115,12 @@ var WEAPONS := {
 	"ak": {"name": "AK", "dmg": 32.0, "range": 55.0, "interval": 0.11, "burst": Vector2i(2, 5), "acc": 0.535, "mag": 30, "ammo": 210, "reload": 2.4, "supp": 12.0, "cart": "7.62x39", "snd": "rifle"},
 	"smg": {"name": "SMG", "dmg": 21.0, "range": 38.0, "interval": 0.08, "burst": Vector2i(3, 6), "acc": 0.55, "mag": 30, "ammo": 180, "reload": 2.0, "supp": 8.0, "cart": "9mm", "snd": "smg"},
 	"lmg": {"name": "LMG", "dmg": 26.0, "range": 72.0, "interval": 0.075, "burst": Vector2i(6, 12), "acc": 0.42, "mag": 100, "ammo": 500, "reload": 4.5, "supp": 22.0, "cart": "5.56", "snd": "mg"},
+	# a section's general-purpose machine gun on its tripod (M240B / PKM): it fires only once it's set up (deploy, s), sends long
+	# bursts through a beaten zone, and its rounds crack past wider than a rifle's (supp_r, m either side of the line)
+	"gpmg": {"name": "GPMG", "dmg": 30.0, "range": 88.0, "interval": 0.075, "burst": Vector2i(9, 18), "acc": 0.44, "mag": 100, "ammo": 900, "reload": 5.0, "supp": 38.0, "supp_r": 5.0, "deploy": 2.5, "cart": "7.62", "snd": "mg"},
+	# a sniper's rifle (M2010 .300 Win Mag / SVD): one aimed round (aim, s, on a new mark) that kills; heard but hard to place
+	# (reveal: how near an enemy must be to place him by the shot)
+	"sniper_rifle": {"name": "Sniper Rifle", "dmg": 120.0, "range": 150.0, "interval": 1.9, "burst": Vector2i(1, 1), "acc": 0.9, "mag": 5, "ammo": 60, "reload": 3.6, "supp": 24.0, "aim": 1.6, "reveal": 28.0, "cart": ".300", "snd": "sniper"},
 	"pistol": {"name": "Pistol", "dmg": 16.0, "range": 25.0, "interval": 0.45, "burst": Vector2i(1, 2), "acc": 0.35, "mag": 12, "ammo": 9999, "reload": 1.6, "supp": 4.0, "cart": "pistol", "snd": "pistol"},
 	"hmg": {"name": "HMG", "dmg": 38.0, "range": 82.0, "interval": 0.09, "burst": Vector2i(6, 14), "acc": 0.45, "mag": 150, "ammo": 99999, "reload": 4.0, "supp": 30.0, "cart": "12.7", "snd": "mg"},
 	"mmg": {"name": "GPMG", "dmg": 30.0, "range": 80.0, "interval": 0.08, "burst": Vector2i(6, 12), "acc": 0.45, "mag": 200, "ammo": 99999, "reload": 3.5, "supp": 26.0, "cart": "7.62", "snd": "mg"},
@@ -141,14 +147,24 @@ var UNITS := {
 	"rifleman": {"name": "Rifleman", "team": 0, "weapon": "rifle", "hp": 100.0, "frags": 2, "smokes": 1, "build": 1.0, "heal": 1.0},
 	"medic": {"name": "Medic", "team": 0, "weapon": "smg", "hp": 100.0, "frags": 0, "smokes": 2, "build": 1.0, "heal": 2.0, "medic": true},
 	"engineer": {"name": "Engineer", "team": 0, "weapon": "smg", "hp": 100.0, "frags": 1, "smokes": 1, "build": 2.0, "heal": 1.0, "engineer": true},
-	"mg_gunner": {"name": "MG Gunner", "team": 0, "weapon": "lmg", "hp": 110.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0},
+	"mg_gunner": {"name": "MG Gunner", "team": 0, "weapon": "lmg", "hp": 110.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "mg": true},
 	"at_soldier": {"name": "AT Specialist", "team": 0, "weapon": "rifle", "hp": 100.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "rockets": 4},
 	"fighter": {"name": "Fighter", "team": 1, "weapon": "ak", "hp": 100.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0},
 	"r_medic": {"name": "Medic", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 0, "smokes": 2, "build": 1.0, "heal": 2.0, "medic": true},
 	"digger": {"name": "Digger", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 1, "smokes": 0, "build": 2.0, "heal": 1.0, "engineer": true},
-	"pkm": {"name": "PKM Gunner", "team": 1, "weapon": "lmg", "hp": 105.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0},
+	"pkm": {"name": "PKM Gunner", "team": 1, "weapon": "lmg", "hp": 105.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "mg": true},
 	"rpg": {"name": "RPG Gunner", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "rockets": 4},
 	"fpv_op": {"name": "FPV Operator", "team": 1, "weapon": "pistol", "hp": 90.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "drones": 4},
+	# the machine-gun sections (mg: works the section's gun; ag: the assistant gunner, who carries the spare belts and takes the gun over)
+	"gpmg_gunner": {"name": "Machine Gunner", "team": 0, "weapon": "gpmg", "hp": 110.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "sight": 85.0, "mg": true},
+	"gpmg_ag": {"name": "Assistant Gunner", "team": 0, "weapon": "rifle", "hp": 100.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "ag": true, "belts": 400},
+	"pk_gunner": {"name": "PK Gunner", "team": 1, "weapon": "gpmg", "hp": 105.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "sight": 85.0, "mg": true},
+	"pk_ag": {"name": "Assistant Gunner", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "ag": true, "belts": 400},
+	# the sniper pairs (sight: how far they see, m - a rifle scope, a spotting scope; ghillie: hard to make out lying still)
+	"sniper": {"name": "Sniper", "team": 0, "weapon": "sniper_rifle", "hp": 95.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "sight": 125.0, "ghillie": true},
+	"spotter": {"name": "Spotter", "team": 0, "weapon": "rifle", "hp": 100.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "sight": 140.0, "ghillie": true, "spotter": true},
+	"r_sniper": {"name": "Sniper", "team": 1, "weapon": "sniper_rifle", "hp": 95.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "sight": 115.0, "ghillie": true},
+	"r_spotter": {"name": "Spotter", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "sight": 130.0, "ghillie": true, "spotter": true},
 	"mortar_gunner": {"name": "Mortarman", "team": 0, "weapon": "rifle", "hp": 100.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "mortar": 16},
 	"r_mortar": {"name": "Mortarman", "team": 1, "weapon": "ak", "hp": 100.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "mortar": 16},
 	"crewman": {"name": "Crewman", "team": 0, "weapon": "smg", "hp": 90.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "crew": true},
@@ -179,6 +195,10 @@ var SQUADS := {
 	"mech_cell": {"name": "Mech Cell", "team": 1, "cost": 0, "time": 0.0, "members": ["fighter", "fighter", "pkm", "rpg"], "desc": "Rides in a BTR."},
 	"crew": {"name": "Tank Crew", "team": 0, "cost": 0, "time": 0.0, "members": ["crewman", "crewman", "crewman"], "desc": "Bailed out of a knocked-out vehicle: they make for the nearest FOB, to crew another."},
 	"r_crew": {"name": "Tank Crew", "team": 1, "cost": 0, "time": 0.0, "members": ["r_crewman", "r_crewman", "r_crewman"], "desc": "Bailed out of a knocked-out vehicle: they make for the nearest FOB, to crew another."},
+	"mg_section": {"name": "MG Section", "team": 0, "cost": 110, "time": 13.0, "members": ["gpmg_gunner", "gpmg_ag", "rifleman"], "desc": "An M240 on its tripod, its gunner, the assistant with the spare belts and a rifleman. Sets up in a few seconds at a halt, then sweeps long bursts through a beaten zone: everything in it goes to ground. F = suppress an area."},
+	"r_mg_section": {"name": "PK Crew", "team": 1, "cost": 95, "time": 12.0, "members": ["pk_gunner", "pk_ag", "fighter"], "desc": "A PKM on its tripod, its gunner, the assistant with the spare belts and a fighter. Sets up in a few seconds at a halt, then sweeps long bursts through a beaten zone: everything in it goes to ground. F = suppress an area."},
+	"sniper_team": {"name": "Sniper Team", "team": 0, "cost": 120, "time": 14.0, "members": ["sniper", "spotter"], "desc": "A sniper with an M2010 and his spotter, both in ghillie suits: they see 140 m, kill with one round out to 150 m, and pick the gunners, leaders and AT men first. Lying still they're spotted at half the range; a shot gives them away only to men close by."},
+	"r_sniper_team": {"name": "Sniper Pair", "team": 1, "cost": 100, "time": 13.0, "members": ["r_sniper", "r_spotter"], "desc": "A Dragunov marksman and his spotter in ghillie suits: they see 130 m, kill with one round out to 150 m, and pick the gunners, leaders and RPG men first. Lying still they're spotted at half the range; a shot gives them away only to men close by."},
 	"fpv_team": {"name": "FPV Team", "team": 1, "cost": 100, "time": 12.0, "members": ["fpv_op", "fighter"], "desc": "Flies kamikaze drones into soldiers and tanks."},
 	# airborne: they come by parachute (the paradrop supports), not from the Barracks
 	"para_section": {"name": "Airborne Section", "team": 0, "cost": 0, "time": 0.0, "members": ["rifleman", "rifleman", "rifleman", "mg_gunner", "at_soldier", "medic"], "desc": "Paratroopers: three riflemen, a machine gunner, an AT man and a medic. Dropped by the V-44X Blackfish."},
@@ -373,7 +393,7 @@ func clear_of(kind: String) -> float:
 	return float(BUILDINGS[kind].get("clear", 0.0)) if BUILDINGS.has(kind) else 0.0
 var BUILDINGS := {
 	"fob": {"name": "FOB", "cost": 250, "time": 70.0, "hp": 2500.0, "size": Vector2(14, 14), "teams": [0, 1], "desc": "Forward base: +20 unit cap, ammo, lays a supply road."},
-	"barracks": {"name": "Barracks", "cost": 150, "time": 35.0, "hp": 1500.0, "size": Vector2(9, 6), "teams": [0, 1], "desc": "Trains infantry squads.", "produces": [["rifle_squad", "engineer_team", "mg_team", "at_team", "aa_team", "mortar_team"], ["fighter_cell", "digger_team", "pkm_team", "rpg_team", "igla_team", "fpv_team", "r_mortar_team"]]},
+	"barracks": {"name": "Barracks", "cost": 150, "time": 35.0, "hp": 1500.0, "size": Vector2(9, 6), "teams": [0, 1], "desc": "Trains infantry squads.", "produces": [["rifle_squad", "engineer_team", "mg_team", "mg_section", "sniper_team", "at_team", "aa_team", "mortar_team"], ["fighter_cell", "digger_team", "pkm_team", "r_mg_section", "r_sniper_team", "rpg_team", "igla_team", "fpv_team", "r_mortar_team"]]},
 	"factory": {"name": "Factory", "cost": 250, "time": 45.0, "hp": 2200.0, "size": Vector2(11, 10), "teams": [0, 1], "desc": "Builds vehicles.", "produces": [["tank", "ifv", "humvee"], ["technical", "btr", "old_tank", "aa_tech"]]},
 	"helipad": {"name": "Helipad", "cost": 180, "time": 30.0, "hp": 1000.0, "size": Vector2(10, 10), "clear": PAD_CLEAR, "teams": [0, 1], "desc": "Builds helicopters and drones. Supply helicopters fly over cut roads straight to your FOBs.", "produces": [["heli", "gunship"], []]},
 	"dock": {"name": "Boat Dock", "cost": 170, "time": 32.0, "hp": 1300.0, "size": Vector2(14, 12), "teams": [0, 1], "desc": "Builds boats. On the shore of the sea or the river, facing open water, on your own half of the map.", "produces": [[], []]},

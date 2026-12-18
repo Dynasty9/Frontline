@@ -64,7 +64,7 @@ func tick(dt: float) -> void:
 		_t = 0.0  # (a long frame: don't race to catch up)
 	var world: World = atmo.world
 	if world.fx and world.fx.vfx:
-		for h: Variant in world.fx.vfx.burning():
+		for h: Variant in world.fx.vfx.fire_views.burning():
 			if not is_instance_valid(h):
 				continue
 			var hn: Node3D = h

@@ -37,6 +37,7 @@ var _mode_seg: UiSeg
 var _mission_label: Label
 var _side_seg: UiSeg
 var _mood_opt: OptionButton
+var _biome_opt: OptionButton
 var _seats_seg: UiSeg
 var _fill_seg: UiSeg
 var _ally_seg: UiSeg
@@ -56,10 +57,7 @@ var _count_shown := -1  # the whole seconds it last showed
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 22.0, 0.0, 14.0, 0.93))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	add_child(v)
+	var v := UiKit.page(self)
 
 	_build_header(v)
 
@@ -287,6 +285,12 @@ func _settings_panel() -> Control:
 	_mood_opt.custom_minimum_size = Vector2(200, 26)
 	_mood_opt.item_selected.connect(func(i: int) -> void: Net.set_setting("mood", SettingsPanel.MOODS[i]))
 	_set_row(v, "mood", "Time of day", _mood_opt)
+	_biome_opt = OptionButton.new()
+	for b: String in Biomes.ORDER:
+		_biome_opt.add_item(String(Biomes.NAMES[b]))
+	_biome_opt.custom_minimum_size = Vector2(200, 26)
+	_biome_opt.item_selected.connect(func(i: int) -> void: Net.set_setting("biome", Biomes.ORDER[i]))
+	_set_row(v, "biome", "Country", _biome_opt)
 	var seats: Array = []
 	for n in range(2, Net.MAX_PLAYERS + 1):
 		seats.append(str(n))
@@ -405,8 +409,28 @@ func refresh() -> void:
 	var locked := Net.locked_side()
 	var now := Time.get_ticks_msec() / 1000.0
 	_spot_arrivals(now)
+	var n := Net.players.size()
+	var seats := Net.max_players()
+	var open := maxi(0, seats - n)
+	_refresh_header(host, mode, mk, locked, n, seats, open)
+	# the sides
+	var on_side := [[], []]
+	var specs: Array = []
+	_seat_players(on_side, specs)
+	var ai := _ai_sides(mode, locked, on_side)
+	for t in 2:
+		_refresh_side(t, on_side[t], ai[t], host, mode, locked, seats, open, now, me)
+	_refresh_watchers(specs, me)
+	_refresh_settings(host, mode, mk)
+	_refresh_invite(host)
+	_refresh_buttons(host, me)
+	_tick_countdown()
 
-	# the header
+
+## The header: what kind of battle, its name, who hosts it, and the figures
+## (players, open seats, a password, the listing, the countdown).
+func _refresh_header(host: bool, mode: String, mk: String, locked: int, n: int, seats: int, open: int) -> void:
+	var s := Net.settings
 	match mode:
 		"coop":
 			_tag.text = "Co-op vs AI  ·  %s" % Defs.TEAM_NAMES[locked]
@@ -419,9 +443,6 @@ func refresh() -> void:
 	_sub.text = "You are hosting this battle" if host else "Hosted by %s  ·  waiting in the lobby" % host_name
 	for c in _figs.get_children():
 		c.queue_free()
-	var n := Net.players.size()
-	var seats := Net.max_players()
-	var open := maxi(0, seats - n)
 	_fig("Players", "%d/%d" % [n, seats], UiKit.TEXT)
 	_fig("Open", str(open) if open > 0 else "FULL", UiKit.TEXT if open > 0 else UiKit.BAD)
 	if bool(s.get("locked", false)):
@@ -434,53 +455,57 @@ func refresh() -> void:
 		_count_val = _fig("Starts in", "", UiKit.WARN)
 	_count_shown = -1
 
-	# the sides
-	var on_side := [[], []]
-	var specs: Array = []
+
+## Each player on a side, or among the spectators.
+func _seat_players(on_side: Array, specs: Array) -> void:
 	for id: Variant in Net.players:
 		var t := int(Net.players[id].team)
 		if t >= 0:
 			on_side[t].append(id)
 		else:
 			specs.append(id)
-	var ai := _ai_sides(mode, locked, on_side)
-	for t in 2:
-		var col: Dictionary = _cols[t]
-		var rows: VBoxContainer = col.rows
-		for c in rows.get_children():
-			c.queue_free()
-		var ids: Array = on_side[t]
-		ids.sort()
-		for id: Variant in ids:
-			rows.add_child(_player_row(int(id), Net.players[id], host, now))
-		var players_here := locked < 0 or locked == t
-		if not (ai[t] as Array).is_empty():
-			rows.add_child(_ai_row(ai[t]))
-		if players_here and open > 0:
-			# the seats left: a row each on the players' side (the last row
-			# counting the rest), or a count when they can sit on either side
-			if locked < 0:
-				rows.add_child(_open_row("Open seats", "Either side", "%d OPEN" % open))
-			else:
-				var showing := mini(open, 3)
-				for i in showing:
-					var rest := open - i
-					rows.add_child(_open_row("Open seats", "", "%d MORE" % rest) if i == showing - 1 and rest > 1 else _open_row("Open seat", "", "OPEN"))
-		# how many are on it: of the seats, where they're all on this side
-		(col.count as Label).text = ("%d/%d" % [ids.size(), seats]) if locked == t else ("AI" if not players_here else str(ids.size()))
-		var note := ""
-		if mode == "coop":
-			note = "The players' side" if t == locked else "Commanded by the AI"
-		elif mode == "mission":
-			note = "Your force" if t == locked else "The mission's enemy"
-		else:
-			note = "Pick a side: friends on the same one play co-op"
-		(col.note as Label).text = note
-		var jb: Button = col.join
-		jb.visible = players_here and _my_team() != t and not Net.players.get(me, {}).is_empty()
-		jb.disabled = false
 
-	# spectators, arrivals
+
+## One side's column: its players, its AI, the seats left, how many are on
+## it, a note on whose it is and the button to join it.
+func _refresh_side(t: int, ids: Array, ai_here: Array, host: bool, mode: String, locked: int, seats: int, open: int, now: float, me: int) -> void:
+	var col: Dictionary = _cols[t]
+	var rows: VBoxContainer = col.rows
+	for c in rows.get_children():
+		c.queue_free()
+	ids.sort()
+	for id: Variant in ids:
+		rows.add_child(_player_row(int(id), Net.players[id], host, now))
+	var players_here := locked < 0 or locked == t
+	if not ai_here.is_empty():
+		rows.add_child(_ai_row(ai_here))
+	if players_here and open > 0:
+		# the seats left: a row each on the players' side (the last row
+		# counting the rest), or a count when they can sit on either side
+		if locked < 0:
+			rows.add_child(_open_row("Open seats", "Either side", "%d OPEN" % open))
+		else:
+			var showing := mini(open, 3)
+			for i in showing:
+				var rest := open - i
+				rows.add_child(_open_row("Open seats", "", "%d MORE" % rest) if i == showing - 1 and rest > 1 else _open_row("Open seat", "", "OPEN"))
+	# how many are on it: of the seats, where they're all on this side
+	(col.count as Label).text = ("%d/%d" % [ids.size(), seats]) if locked == t else ("AI" if not players_here else str(ids.size()))
+	var note := ""
+	if mode == "coop":
+		note = "The players' side" if t == locked else "Commanded by the AI"
+	elif mode == "mission":
+		note = "Your force" if t == locked else "The mission's enemy"
+	else:
+		note = "Pick a side: friends on the same one play co-op"
+	(col.note as Label).text = note
+	var jb: Button = col.join
+	jb.visible = players_here and _my_team() != t and not Net.players.get(me, {}).is_empty()
+	jb.disabled = false
+
+
+## The spectators, who's still connecting, and the button to watch or play.
+func _refresh_watchers(specs: Array, me: int) -> void:
 	var names: Array = []
 	for id: Variant in specs:
 		names.append(String(Net.players[id].name) + (" (you)" if id == me else ""))
@@ -491,10 +516,9 @@ func refresh() -> void:
 	_spec_btn.text = "WATCH INSTEAD" if _my_team() >= 0 else "PLAY INSTEAD"
 	_spec_btn.visible = not Net.players.get(me, {}).is_empty()
 
-	_refresh_settings(host, mode, mk)
-	_refresh_invite(host)
 
-	# ready, start, leave
+## Ready, start and leave, as the host or a player sees them.
+func _refresh_buttons(host: bool, me: int) -> void:
 	_start_btn.visible = host
 	_ready_btn.visible = not host
 	_leave_btn.text = "CLOSE LOBBY" if host else "LEAVE"
@@ -502,7 +526,6 @@ func refresh() -> void:
 	var mine: Dictionary = Net.players.get(me, {})
 	_ready_btn.set_pressed_no_signal(bool(mine.get("ready", false)))
 	_ready_btn.text = "READY  ✓" if _ready_btn.button_pressed else "I'M READY"
-	_tick_countdown()
 
 
 ## While the battle counts down, the seconds left and who it waits for tick
@@ -738,6 +761,10 @@ func _refresh_settings(host: bool, mode: String, mk: String) -> void:
 	var mi := maxi(0, SettingsPanel.MOODS.find(mood))
 	_mood_opt.select(mi)
 	(_set_codes.mood as Label).text = String(SettingsPanel.MOOD_NAMES[mi]).to_upper()
+	(_set_rows.biome as Control).visible = not mission
+	var bi := maxi(0, Biomes.ORDER.find(String(s.get("biome", Biomes.VALLEY))))
+	_biome_opt.select(bi)
+	(_set_codes.biome as Label).text = String(Biomes.NAMES[Biomes.ORDER[bi]]).to_upper()
 	var seats := Net.max_players()
 	for i in Net.MAX_PLAYERS - 1:
 		_seats_seg.set_disabled(i, 2 + i < Net.players.size())

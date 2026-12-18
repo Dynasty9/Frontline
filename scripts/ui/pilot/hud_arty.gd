@@ -96,7 +96,7 @@ func fall_range() -> float:
 	return Defs.flat(fall() - v.position).length()
 
 
-## Seconds from the shot to the burst (as `Vehicle._fire_shell` flies it).
+## Seconds from the shot to the burst (as `VehicleArtillery._fire_shell` flies it).
 func time_of_flight() -> float:
 	return 2.6 + maxf(0.0, fall_range() - float(v.vdef.art.get("muzzle", 4.0))) / 45.0
 

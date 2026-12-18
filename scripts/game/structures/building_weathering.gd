@@ -104,13 +104,7 @@ static func stain(k: BuildingKit, rect: Rect2, surface: String, tone: Callable, 
 					v3.append(at[q])
 					c3.append(shade[q])
 					n3.append(facing)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v3
-	arrays[Mesh.ARRAY_NORMAL] = n3
-	arrays[Mesh.ARRAY_COLOR] = c3
-	var mesh := MeshArrays.kept_mesh(arrays, true)
-	k.part_with(mesh, Mats.vc_variant(Mats.get_mat(surface)), Transform3D.IDENTITY, Color(1, 1, 1), false)
+	k.shaded_part(v3, n3, c3, surface)
 
 
 ## The dirt every wall gathers over the years, over the solid parts of a
@@ -856,13 +850,7 @@ static func ash(k: BuildingKit, c: Vector3, r: Vector2, col: Color, rng: RandomN
 				v.append_array([a, b, d])
 				cs.append_array([tri[3], tri[4], tri[5]])
 			nm.append_array([up, up, up])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = nm
-	arrays[Mesh.ARRAY_COLOR] = cs
-	var mesh := MeshArrays.kept_mesh(arrays, true)
-	k.part_with(mesh, Mats.vc_variant(Mats.get_mat("concrete")), Mats.place(c, Vector3(0, rng.randf() * TAU, 0)), Color(1, 1, 1), false)
+	k.shaded_part(v, nm, cs, "concrete", Mats.place(c, Vector3(0, rng.randf() * TAU, 0)))
 
 
 ## What fell on the floor of a burned room along the foot of a wall

@@ -87,7 +87,7 @@ var preset := "high"
 var v := {
 	"shadows": 2, "ssao": true, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
 	"grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false,
-	"vsync": true, "fps_cap": 0, "perf": 1, "ping": false, "shake": true, "ui_scale": 1.0, "mood": "random", "ai_difficulty": "regular", "labels": true, "lyr_units": true, "lyr_orders": false, "lyr_intel": true, "lyr_vision": true, "lyr_ranges": false, "orbat": true,
+	"vsync": true, "fps_cap": 0, "perf": 1, "ping": false, "shake": true, "ui_scale": 1.0, "mood": "random", "biome": "valley", "ai_difficulty": "regular", "labels": true, "lyr_units": true, "lyr_orders": false, "lyr_intel": true, "lyr_vision": true, "lyr_ranges": false, "orbat": true,
 	"ao_q": 2, "upscaler": 2, "dyn_res": false, "sharpen": 0.2, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
 	"window": 0, "resolution": 2, "brightness": 1.0, "contrast": 1.0, "look": 0, "tonemap": 0, "fov": 48.0,
 	"fov_fps": 62.0, "look_sens": 1.0, "look_invert": false,
@@ -124,7 +124,7 @@ func _ready() -> void:
 		# in its place costs a browser too much to start with)
 		v.aa = 5
 		v.upscaler = 1
-	var fresh := not FileAccess.file_exists(PATH)
+	var fresh := not FileAccess.file_exists(PATH) and not FileAccess.file_exists(PATH + ".new")
 	_load()
 	# A first launch starts on the preset this computer's hardware suggests
 	# (not everyone on High), and its first battles check that it fits. A
@@ -472,12 +472,26 @@ func save() -> void:
 	cf.set_value("main", "cfg_version", 4)
 	for k: Variant in v:
 		cf.set_value("main", k, v[k])
-	cf.save(PATH)
+	write_whole(cf, PATH)
+
+
+## Saves `cf` to `path` beside it first and then moves it over, so a game
+## closed (or crashed, or a second copy writing) mid-save can't leave half a
+## file, which would read back as nothing: every setting lost.
+static func write_whole(cf: ConfigFile, path: String) -> void:
+	var fresh := path + ".new"
+	if cf.save(fresh) != OK:
+		cf.save(path)
+		return
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(fresh), ProjectSettings.globalize_path(path)) != OK:
+		cf.save(path)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(fresh))
 
 
 func _load(path := PATH) -> void:
 	var cf := ConfigFile.new()
-	if cf.load(path) != OK:
+	# a save cut short before its move leaves the whole new file beside the old
+	if cf.load(path) != OK and (not FileAccess.file_exists(path + ".new") or cf.load(path + ".new") != OK):
 		return
 	preset = String(cf.get_value("main", "preset", preset))
 	for k: Variant in v:
@@ -500,7 +514,7 @@ func _load(path := PATH) -> void:
 		v.wildlife = mini(int(v.wildlife), int(PRESETS[preset].wildlife) if PRESETS.has(preset) else int(v.grass))
 	# the cinematic lighting came later: a saved setup takes its preset's
 	# (a custom one keeps the defaults: the shadow fit on, the rest off)
-	for k in CINEMATIC_KEYS:
+	for k: Variant in CINEMATIC_KEYS:
 		if not cf.has_section_key("main", k) and PRESETS.has(preset):
 			v[k] = PRESETS[preset][k]
 	# cloud shadows on everything came later too: a preset takes its own, a

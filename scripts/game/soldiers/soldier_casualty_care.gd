@@ -172,68 +172,91 @@ static func stretcher_tick(s: Soldier, dt: float) -> void:
 	s.posture = Soldier.Post.STAND
 	match s.task_phase:
 		0:
-			if s.is_moving():
-				s._move_tick(dt, 4.4)
-				s.act = Soldier.Act.RUN
-				return
-			if Defs.flat(cas.position - s.position).length() > 1.8:
-				s.go_to(cas.position, "task", 1)
-				return
-			s.task_phase = 1
-			s.task_t = 1.4
+			_stretcher_reach(s, cas, dt)
 		1:
-			s.act = Soldier.Act.PICKUP
-			s.task_t -= dt
-			if partner_ok and partner.task_phase == 0 and s.task_t > -8.0:
-				return
-			if s.task_t > 0.0:
-				return
-			if s.is_front or not partner_ok:
-				s.task_phase = 2
-				cas.carried_by = [s]
-				if partner_ok:
-					cas.carried_by.append(partner)
-					partner.task_phase = 3
-				s.go_to(s.home.exit_pos(), "task", 0)
-				s.say("Lift on three!" if partner_ok else "I've got him!", true)
+			_stretcher_lift(s, cas, partner, partner_ok, dt)
 		2:
-			var solo := not partner_ok
-			var moved := s._move_tick(dt, 0.95 if solo else 1.9)
-			if solo:
-				s.backwards = true
-				s.act = Soldier.Act.DRAG
-				s._face(-s._last_dir, dt, 10.0)
-				cas.position = s.position + Defs.dir_of(s.rotation.y) * 1.5 + Vector3(0, -0.55, 0)
-				cas.rotation.y = s.rotation.y
-				if cas.carried_by.size() > 1:
-					cas.carried_by = [s]
-					s.say("Bearer down! I'll drag him!", true)
-			else:
-				s.backwards = false
-				s.act = Soldier.Act.CARRY
-				cas.position = s.position - s._last_dir * 1.15
-				cas.position.y = s.world.ground_y(cas.position)
-				cas.rotation.y = Defs.yaw_of(-s._last_dir)
-			if not moved:
-				var c := cas
-				end_stretcher(s, true)
-				if partner_ok:
-					end_stretcher(partner, true)
-				c.enter_tent(s.home)
+			_stretcher_carry(s, cas, partner, partner_ok, dt)
 		3:
-			if not partner_ok or partner.task_phase != 2:
-				s.task_phase = 2
-				cas.carried_by = [s]
-				s.go_to(s.home.exit_pos(), "task", 0)
-				return
-			var md := Defs.dir_of(partner.rotation.y)
-			var want := partner.position - md * 2.3
-			var next := s.position.lerp(want, 1.0 - exp(-dt * 10.0))
-			if s.world.nav.can_step(s.position, next):
-				s.position = next
-			s.position.y = s.world.ground_y(s.position)
-			s.rotation.y = partner.rotation.y
-			s.act = Soldier.Act.CARRY
+			_stretcher_follow(s, cas, partner, partner_ok, dt)
+
+
+## Phase 0: off to the casualty; at him, start lifting.
+static func _stretcher_reach(s: Soldier, cas: Soldier, dt: float) -> void:
+	if s.is_moving():
+		s._move_tick(dt, 4.4)
+		s.act = Soldier.Act.RUN
+		return
+	if Defs.flat(cas.position - s.position).length() > 1.8:
+		s.go_to(cas.position, "task", 1)
+		return
+	s.task_phase = 1
+	s.task_t = 1.4
+
+
+## Phase 1: lifting him, waiting a while for the partner to come; then the
+## front bearer (or one alone) picks him up and sets off for the tent.
+static func _stretcher_lift(s: Soldier, cas: Soldier, partner: Soldier, partner_ok: bool, dt: float) -> void:
+	s.act = Soldier.Act.PICKUP
+	s.task_t -= dt
+	if partner_ok and partner.task_phase == 0 and s.task_t > -8.0:
+		return
+	if s.task_t > 0.0:
+		return
+	if s.is_front or not partner_ok:
+		s.task_phase = 2
+		cas.carried_by = [s]
+		if partner_ok:
+			cas.carried_by.append(partner)
+			partner.task_phase = 3
+		s.go_to(s.home.exit_pos(), "task", 0)
+		s.say("Lift on three!" if partner_ok else "I've got him!", true)
+
+
+## Phase 2: the front bearer carries him with the partner, or drags him
+## alone, and hands him in at the tent when there.
+static func _stretcher_carry(s: Soldier, cas: Soldier, partner: Soldier, partner_ok: bool, dt: float) -> void:
+	var solo := not partner_ok
+	var moved := s._move_tick(dt, 0.95 if solo else 1.9)
+	if solo:
+		s.backwards = true
+		s.act = Soldier.Act.DRAG
+		s._face(-s._last_dir, dt, 10.0)
+		cas.position = s.position + Defs.dir_of(s.rotation.y) * 1.5 + Vector3(0, -0.55, 0)
+		cas.rotation.y = s.rotation.y
+		if cas.carried_by.size() > 1:
+			cas.carried_by = [s]
+			s.say("Bearer down! I'll drag him!", true)
+	else:
+		s.backwards = false
+		s.act = Soldier.Act.CARRY
+		cas.position = s.position - s._last_dir * 1.15
+		cas.position.y = s.world.ground_y(cas.position)
+		cas.rotation.y = Defs.yaw_of(-s._last_dir)
+	if not moved:
+		var c := cas
+		end_stretcher(s, true)
+		if partner_ok:
+			end_stretcher(partner, true)
+		c.enter_tent(s.home)
+
+
+## Phase 3: the rear bearer keeps his end up behind the front one, and
+## takes over as a drag if the front one is lost.
+static func _stretcher_follow(s: Soldier, cas: Soldier, partner: Soldier, partner_ok: bool, dt: float) -> void:
+	if not partner_ok or partner.task_phase != 2:
+		s.task_phase = 2
+		cas.carried_by = [s]
+		s.go_to(s.home.exit_pos(), "task", 0)
+		return
+	var md := Defs.dir_of(partner.rotation.y)
+	var want := partner.position - md * 2.3
+	var next := s.position.lerp(want, 1.0 - exp(-dt * 10.0))
+	if s.world.nav.can_step(s.position, next):
+		s.position = next
+	s.position.y = s.world.ground_y(s.position)
+	s.rotation.y = partner.rotation.y
+	s.act = Soldier.Act.CARRY
 
 
 static func end_stretcher(s: Soldier, delivered: bool) -> void:
