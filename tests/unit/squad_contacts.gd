@@ -114,7 +114,7 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 		man.life = Soldier.Life.ALIVE
 		men.append(man)
 	var fighting := 0
-	var near := 0
+	var nearest := 0
 	var housed := 0
 	var forgotten := 0
 	for step in 400:
@@ -140,14 +140,14 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 		for age: float in [5.0, 10.0]:
 			var got := squad.last_known_near(p, 60.0, age)
 			check(is_same(got, _nearest_before(squad, p, 60.0, age)) or (got.is_empty() and _nearest_before(squad, p, 60.0, age).is_empty()), "step %d: the nearest within %d s" % [step, age])
-			near += int(not got.is_empty())
+			nearest += int(not got.is_empty())
 		var fresh: Array = squad.known.values().filter(func(k: Dictionary) -> bool: return world.time - float(k.t) <= 6.0).map(func(k: Dictionary) -> Entity: return k.e)
 		check(Array(squad.contacts_within(6.0)) == fresh, "step %d: reported in the last 6 s" % step)
 		squad._buildings_t = -1.0  # (asked afresh)
 		eq(squad.building_contacts(), _buildings_before(squad), "step %d: who is in a house" % step)
 		housed += squad.building_contacts().size()
 	check(fighting > 100 and fighting < 400, "in contact at %d of 400 steps" % fighting)
-	check(near > 100 and housed > 100 and forgotten > 50, "%d nearest, %d in houses, %d forgotten" % [near, housed, forgotten])
+	check(nearest > 100 and housed > 100 and forgotten > 50, "%d nearest, %d in houses, %d forgotten" % [nearest, housed, forgotten])
 	for man in men:
 		man.free()
 	for st in floors:

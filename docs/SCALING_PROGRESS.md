@@ -1640,3 +1640,17 @@ seed 1 with main first, 40 s; ms a tick, through the test port):
 
 Faster in all seven, by 1.5 to 2.6 ms. Main against itself the same way came
 out 0.5 and 1.0 ms slower for the copy stepped second.
+
+| `tools/perf_ab.py --base <main> --mode combat --rounds 7` | main | this | median paired change | faster in |
+| --- | --- | --- | --- | --- |
+| squads | 2.22 ms | 1.67 ms | -0.53 | 7 of 7 |
+| soldiers | 20.89 ms | 19.70 ms | -1.90 | 6 of 7 |
+| tick total | 30.65 ms | 28.76 ms | -2.84 | 6 of 7 |
+| tick p50 | 29.95 ms | 27.62 ms | -3.45 | 6 of 7 |
+
+An earlier 8-round combat run agreed on squads (2.16 -> 1.74 ms, 7 of 8) but
+showed nothing on the whole tick (+0.17 ms, 4 of 8; one round was 15 ms high).
+It ran from the main checkout rather than a sibling one, but the same code
+timed in both places came out alike, so that isn't why: take the whole-tick
+figure as roughly 2 ms, not to the decimal. March: tick total -0.68 ms, 2 of 3
+rounds, within noise. Idle: no change (2 rounds). The p95 was not measured.
