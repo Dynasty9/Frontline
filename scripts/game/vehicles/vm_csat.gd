@@ -1669,9 +1669,7 @@ const CANVAS_TAN := Color(0.47, 0.42, 0.31)  # on canvas_white: tints above the 
 ## headlights, a ladder of steps, mirrors on long arms; the frame, the fuel
 ## tank and the exhaust stack behind the cab, six wheels (one axle at the
 ## front, two at the back). The mission module goes on from z = -2.1.
-## (`_salt` drew the roof's recognition panel apart for each mission module;
-## the roof carries none now.)
-static func _typhoon(k: VehicleModels, team: int, _salt := 0) -> void:
+static func _typhoon(k: VehicleModels, team: int) -> void:
 	var m := k.root
 	var c := CAM
 	k._box(m, Vector3(0.95, 0.28, 8.4), Vector3(0, 0.96, 0.05), "gunmetal_w")
@@ -1741,7 +1739,7 @@ static func _typhoon(k: VehicleModels, team: int, _salt := 0) -> void:
 static func _tempest(k: VehicleModels, team: int, kind: String) -> void:
 	var m := k.root
 	var c := CAM
-	_typhoon(k, team, 0 if kind == "" else hash(kind) & 0xffff)
+	_typhoon(k, team)
 	match kind:
 		"cram":
 			# the bare bed, the gun mount bolted down over the tandem
