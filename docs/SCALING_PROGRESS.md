@@ -1643,6 +1643,45 @@ every frame), each worth most of a frame:
   (`SlicedBuild.reap`), when its ending is long over; all are joined on the
   way out.
 
+## A tank a man can't hurt no longer keeps him on every tick (18 December 2026)
+
+Counted over 20 s of the 480-man combat battle, about 350 men a tick run
+their full tick. After the men on alternate ticks (about 135), the largest
+groups are the men due to think (50), the men walking (45) and, at 56 to 62,
+men ducked behind cover with an enemy in view but no target. Those see only
+what they won't fire at, nearly always a tank from a rifleman
+(`Soldier._scan_work`: rifle fire off its armour only draws its machine gun).
+They were kept on every tick because a man with an enemy in view "may take
+him on at any tick". But a target is only ever picked at a look (`_scan`),
+which comes with his thinking, and a man who thinks runs his full tick anyway.
+
+His look now notes when nothing he sees is anything he'd fire at
+(`SoldierBody.sees_no_mark`), and such a man steps every second tick like any
+other who can't fire (`Man::holding`). Someone he would fire at, a target, an
+order to attack, covering fire in his reach or a machine gun in his hands
+keeps him on every tick as before.
+
+Cloud machine (2 cores, 8 GB), seeds 1 to 12, both builds over the same
+15 s of simulated battle (`--fixed-fps 30`, 10 to 25 s), order alternated,
+temporary counters in `World._soldiers_tick`:
+
+| combat, 480 men + 20 vehicles | main | this |
+| --- | --- | --- |
+| soldiers, mean | 14.00 ms | 13.30 ms (faster on 11 of 12 seeds; mean -0.70, SE 0.15) |
+| soldiers, p95 | 16.4 ms | 15.7 ms (lower on 8 of 12; mean -0.64, SE 0.26) |
+| men a tick running their full tick | 347 | 319 (fewer on 12 of 12) |
+| men alive, mean | 465.9 | 465.7 |
+| shots | 5211 | 5202 |
+
+`tools/perf_ab.py` (combat, seeds 1 to 6, two rounds each) gave soldiers
+-1.24 ms on average, faster in 8 of 12 rounds, with a wide spread (-4.1 to
++1.1 ms): at real speed the fights of a pair drift apart.
+
+Such a man comes up, turns or settles a tick later at most, and draws his dice
+on other ticks, so a seeded fight with armour in it no longer matches main
+step for step (the same seed still gives the same fight). Test:
+`holding_fire.gd`.
+
 ## A captured town no longer works out its old roads again (18 December 2026)
 
 The first four minutes of an AI battle are flat now (worst tick 11 ms), so this
