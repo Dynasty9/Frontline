@@ -10,17 +10,18 @@ var owner := 0
 var kind := ""
 var members: Array[Soldier] = []
 var known := {}  # eid -> {"e": Entity, "pos": Vector3, "t": float}
-# threat_points' copy of `known`, in the same order: each contact's man, where
-# he was last seen and when. report() adds a new contact at the end and
-# updates one seen again in place; a forgotten one has it built again at the
-# next ask. So
-# `known` changes only through report() and _forget_stale_contacts(), or
+# A flat copy of `known`, in the same order: each contact's man, where he was
+# last seen and when. Everything the squad asks of its contacts goes over this
+# (a dictionary a contact is slow to read). report() adds a new contact at the
+# end and updates one seen again in place; _forget_stale_contacts() closes the
+# gaps the forgotten ones leave. So `known` changes only through those two, or
 # whatever changes it calls contacts_changed().
 var _tp_idx := {}  # eid -> index
 var _tp_e: Array[Entity] = []
 var _tp_id := PackedInt64Array()  # their eids (the keys of `known`)
 var _tp_pos := PackedVector3Array()
 var _tp_t := PackedFloat64Array()
+var _newest_t := -INF  # when the freshest of them was reported
 var _tp_stale := true
 var _combat_cache_t := -1.0
 var _combat_cache := false
@@ -229,6 +230,7 @@ func report(e: Entity) -> void:
 	_set_combat(world.time, true)
 	if _tp_stale:
 		return
+	_newest_t = world.time
 	# (a new contact goes last in `known`, as here; one seen again keeps its place)
 	if fresh:
 		_tp_idx[e.eid] = _tp_t.size()
@@ -257,10 +259,12 @@ func report_pos(p: Vector3) -> void:
 func in_combat() -> bool:
 	if _combat_cache_t == world.time:
 		return _combat_cache
-	for k: Variant in known.values():
-		if world.time - float(k.t) < 8.0:
-			_set_combat(world.time, true)
-			return true
+	# (any contact reported in the last 8 s: the freshest one tells)
+	if _tp_stale:
+		_copy_contacts()
+	if world.time - _newest_t < 8.0:
+		_set_combat(world.time, true)
+		return true
 	_set_combat(world.time, not heard.is_empty() and world.time - float(heard.back()[1]) < 6.0)
 	return _combat_cache
 
@@ -300,9 +304,15 @@ func building_contacts() -> Array:
 		return _building_contacts
 	_buildings_t = world.time
 	_building_contacts.clear()
-	for k: Variant in known.values():
-		var e: Variant = k.e
-		if not is_instance_valid(e) or not (e is Soldier) or e.gone or e.life != Soldier.Life.ALIVE or world.time - float(k.t) > 25.0:
+	if _tp_stale:
+		_copy_contacts()
+	var now := world.time
+	var seen := _tp_t
+	for i in seen.size():
+		if now - seen[i] > 25.0:
+			continue
+		var e: Variant = _tp_e[i]
+		if not is_instance_valid(e) or not (e is Soldier) or e.gone or e.life != Soldier.Life.ALIVE:
 			continue
 		var house := SoldierBrain.house_at(world, e.position)
 		if house:
@@ -390,6 +400,7 @@ func _copy_contacts() -> void:
 	_tp_id.resize(n)
 	_tp_pos.resize(n)
 	_tp_t.resize(n)
+	_newest_t = -INF
 	var i := 0
 	for id: Variant in known:
 		var k: Dictionary = known[id]
@@ -398,6 +409,7 @@ func _copy_contacts() -> void:
 		_tp_id[i] = id
 		_tp_pos[i] = k.pos
 		_tp_t[i] = k.t
+		_newest_t = maxf(_newest_t, _tp_t[i])
 		i += 1
 	_tp_stale = false
 
@@ -413,36 +425,50 @@ func _insert_threat(out: Array, n: int, distance: float, point: Vector3) -> void
 		out.pop_back()
 
 
+## The nearest to p (within r) of the contacts reported in the last max_age
+## seconds and still fighting, by where each was last seen: its entry in
+## `known`, or {}.
 func last_known_near(p: Vector3, r: float, max_age: float) -> Dictionary:
-	var best := {}
+	if _tp_stale:
+		_copy_contacts()
+	var now := world.time
+	var seen := _tp_t
+	var where := _tp_pos
+	var best := -1
 	var bd := r
-	for k: Variant in known.values():
-		if world.time - float(k.t) > max_age:
+	for i in seen.size():
+		if now - seen[i] > max_age:
 			continue
-		var e: Entity = k.e
+		# (how far off first: it's a few sums, his own state a look at the man)
+		var off := where[i] - p
+		off.y = 0.0
+		var d := off.length()
+		if d >= bd:
+			continue
+		var e := _tp_e[i]
 		if e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
 			continue
-		var d := Defs.flat(k.pos - p).length()
-		if d < bd:
-			bd = d
-			best = k
-	return best
+		bd = d
+		best = i
+	return {} if best < 0 else known[_tp_id[best]]
 
 
 func _nearest_threat(p: Vector3, r: float) -> Dictionary:
-	var best := {}
-	var bd := r
-	for k: Variant in known.values():
-		if world.time - float(k.t) > 10.0:
-			continue
-		var e: Entity = k.e
-		if e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
-			continue
-		var d := Defs.flat(k.pos - p).length()
-		if d < bd:
-			bd = d
-			best = k
-	return best
+	return last_known_near(p, r, 10.0)
+
+
+## Everyone reported in the last max_age seconds, in the order `known` holds
+## them.
+func contacts_within(max_age: float) -> Array[Entity]:
+	if _tp_stale:
+		_copy_contacts()
+	var out: Array[Entity] = []
+	var now := world.time
+	var seen := _tp_t
+	for i in seen.size():
+		if now - seen[i] <= max_age:
+			out.append(_tp_e[i])
+	return out
 
 
 # --- orders --------------------------------------------------------------------------------
@@ -1042,12 +1068,33 @@ func _strike_off() -> void:
 ## Contacts not seen for 20 s are forgotten; anything known or heard lately
 ## keeps it alert.
 func _forget_stale_contacts() -> void:
-	for id: Variant in known.keys():
-		var k: Dictionary = known[id]
-		if world.time - float(k.t) > 20.0 or k.e.gone:
-			known.erase(id)
-			_set_combat(-1.0, _combat_cache)
-			_tp_stale = true
+	if _tp_stale:
+		_copy_contacts()
+	var now := world.time
+	var n := _tp_t.size()
+	var kept := 0
+	for i in n:
+		if now - _tp_t[i] > 20.0 or _tp_e[i].gone:
+			known.erase(_tp_id[i])
+			_tp_idx.erase(_tp_id[i])
+			continue
+		if kept != i:
+			# (close the gap, so the copy keeps `known`'s order)
+			_tp_e[kept] = _tp_e[i]
+			_tp_id[kept] = _tp_id[i]
+			_tp_pos[kept] = _tp_pos[i]
+			_tp_t[kept] = _tp_t[i]
+			_tp_idx[_tp_id[i]] = kept
+		kept += 1
+	if kept < n:
+		_tp_e.resize(kept)
+		_tp_id.resize(kept)
+		_tp_pos.resize(kept)
+		_tp_t.resize(kept)
+		_newest_t = -INF
+		for t in _tp_t:
+			_newest_t = maxf(_newest_t, t)
+		_set_combat(-1.0, _combat_cache)
 	if not known.is_empty() or (not heard.is_empty() and world.time - float(heard.back()[1]) < 10.0):
 		alert_t = world.time
 

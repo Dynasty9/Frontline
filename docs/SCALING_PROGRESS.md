@@ -1713,3 +1713,60 @@ What's left of the 40 ms tick is mostly the routes themselves (one across the
 map to the town is 15 ms, the side's other roads are planned again beside it)
 and the new cells. After it come the AI commanders, 20 to 30 ms a think at
 311, 717 and 793 s on seed 3.
+
+## A squad's contacts read from their flat copy, and a man's house from one cell (18 December 2026)
+
+A squad in a big fight knows of dozens of enemies, kept as a dictionary each
+(`Squad.known`). `threat_points` already read a flat copy of them; everything
+else the squad asks of its contacts still went over the dictionaries:
+forgetting the stale ones, whether it is in contact, the nearest threat, who
+is in a building, who a grenade is worth throwing at. And each "is he in a
+house?" (`SoldierBrain.house_at`, about 170 a tick, most of them about men in
+the open) went over every cell within 9 m of him.
+
+- `in_combat` compares one kept figure, when the freshest contact was
+  reported, instead of looking through them.
+- `_forget_stale_contacts` closes the gaps in the flat copy as it goes, so the
+  copy isn't built again after every contact forgotten.
+- `last_known_near` (and `_nearest_threat`, which was the same loop),
+  `building_contacts` and the grenade check read the flat copy, and look at
+  when and how far off before they look at the man.
+- `house_at` asks the one cell he stands on: a floor is in the index under
+  every cell it reaches. Where two floors overlap it falls back on the wider
+  search, so it still names the same one.
+- `can_breach` asks whether anyone is in a building before it asks which house
+  the man himself is in.
+
+The answers are the same, so fights don't change: attack s3, breach s2,
+tank s1, tactics s5, town s2, stress 160 s3 and s7 (a hash every 10 s for
+90 s) and an AI battle (seed 3, 150 s) are identical to main.
+`tests/unit/squad_contacts.gd` puts every ask to the old code as well.
+
+Since the fight is the same tick for tick, both builds were kept running side
+by side on it and stepped a second at a time in turn, so the machine's drift
+falls on both (2-core cloud VM, 480 + 20, combat, map 2048, 30 s from t=10 s;
+seed 1 with main first, 40 s; ms a tick, through the test port):
+
+| seed | main first: main -> this | this first: main -> this |
+| --- | --- | --- |
+| 1 | 32.33 -> 29.76 | 27.18 -> 25.58 |
+| 2 | 29.84 -> 27.74 | 28.12 -> 25.92 |
+| 3 | 29.02 -> 27.06 | 30.50 -> 28.30 |
+| 4 | 32.49 -> 31.02 | |
+
+Faster in all seven, by 1.5 to 2.6 ms. Main against itself the same way came
+out 0.5 and 1.0 ms slower for the copy stepped second.
+
+| `tools/perf_ab.py --base <main> --mode combat --rounds 7` | main | this | median paired change | faster in |
+| --- | --- | --- | --- | --- |
+| squads | 2.22 ms | 1.67 ms | -0.53 | 7 of 7 |
+| soldiers | 20.89 ms | 19.70 ms | -1.90 | 6 of 7 |
+| tick total | 30.65 ms | 28.76 ms | -2.84 | 6 of 7 |
+| tick p50 | 29.95 ms | 27.62 ms | -3.45 | 6 of 7 |
+
+An earlier 8-round combat run agreed on squads (2.16 -> 1.74 ms, 7 of 8) but
+showed nothing on the whole tick (+0.17 ms, 4 of 8; one round was 15 ms high).
+It ran from the main checkout rather than a sibling one, but the same code
+timed in both places came out alike, so that isn't why: take the whole-tick
+figure as roughly 2 ms, not to the decimal. March: tick total -0.68 ms, 2 of 3
+rounds, within noise. Idle: no change (2 rounds). The p95 was not measured.
