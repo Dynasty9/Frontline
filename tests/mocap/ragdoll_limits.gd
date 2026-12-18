@@ -208,6 +208,9 @@ func _physics_process(dt: float) -> void:
 					wall_penetration = penetration
 					wall_part = str(rag.bodies.find_key(body))
 					wall_time = time - impact_at
+		# (the skin is posed once a frame: pose it on this step's bodies to measure it)
+		rag._moved = true
+		rag.draw()
 		for index in bone_lengths.size():
 			if index == int(soldier.bones["Hips"]): continue
 			var stretch := absf(soldier.skeleton.get_bone_pose_position(index).length() - bone_lengths[index])
