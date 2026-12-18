@@ -167,10 +167,10 @@ static func factory(job: StructureModelJob) -> void:
 		BuildingFittings.flue(fk, Vector3(cx, cy - 0.38 * tan(ang), base.size.z * 0.32), 0.3, 0.5, Color(0.4, 0.41, 0.4), "steel")
 	var mouth := BuildingFactory.chimney(fk, base.size, rng)
 	if base.world != null and base.world.fx and base.world.fx.vfx and base.built:
-		var stack := base.world.fx.vfx.make_burner(0.7)
+		var stack := base.world.fx.vfx.fire_views.make_burner(0.7)
 		stack.position = mouth + Vector3(0, 0.15, 0)  # (out from under its rain cap)
 		base.model.add_child(stack)
-		base.world.fx.vfx.set_burning(stack, 0.0, 0.35)
+		base.world.fx.vfx.fire_views.set_burning(stack, 0.0, 0.35)
 	BuildingFittings.flagpole(fk, Vector3(-base.size.x * 0.4 - 0.66, 5.3, 0), 1.5, Color(0.6, 0.6, 0.58), false)
 	base._flag = base._box(Vector3(-base.size.x * 0.4, 6.4, 0), Vector3(1.2, 0.7, 0.04), tc)
 

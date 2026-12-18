@@ -1337,7 +1337,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Country in the menu's battle setup, the host's setup and the lobby (or `--biome=valley|marsh|steppe|forest|desert|random`;
   Random picks by the seed). Missions and scenarios are always the mountain valley. Each country scales the
   relief and the rolling of the ground, the woods, hedges and fields, how damp the grass is, its colours and
-  height, and the horizon round the map (`Atmosphere.lowland_image` for the flat countries).
+  height, and the horizon round the map (`BackdropCountry.lowland_image` for the flat countries).
   - **Mountain valley**: the map as it always was.
   - **Marsh**: a level fen with meres, each ringed by bog, and long bogs lying along the wind (`WaterMap.bogs`,
     shapes sent to every client and painted into `TerrainMap.bog`, the ground kind `BOG`). Bog is soft going:
@@ -1405,7 +1405,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   hut falling in throws a shower of them all round it, thickest downwind (`fire_fall_shower`). Behind the flames the ground smoulders (`GroundFires.embers`, with Decals on): a decal
   of glowing cracks between clods of ash and scattered coals (a cellular pattern's cell edges), emissive only and on
   the ground only, grows with the fire front and flickers, then cools over 75 s once the fire is out. At night it
-  marks where the fire went; by day the sun swamps it. Whatever else burns out (`Vfx.smoulder`) leaves the same
+  marks where the fire went; by day the sun swamps it. Whatever else burns out (`FireViews.smoulder`) leaves the same
   patch on the ground under it, its fire's size, cooling as long as its last smoke (a wreck's, 150 s).
 - What burns is charred and weakened, and in the end burns away: a hedge, a crate stack, a watchtower or a
   roof falls in as ash (a house is left a roofless shell), a tree is left a bare black snag, a car a
@@ -2838,7 +2838,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     and burning wrecks, over the engine decks of vehicles with their engines running and out of their exhausts (a
     helicopter's turbines too, beaten down by its rotor), and for a moment round a blast, a tank gun's muzzle and a
     launcher's back-blast. Each source is a blob of hot air stretched along its axis (a Gaussian: up for a fire, out
-    of the pipe and up for an exhaust). `Vfx.heat_sources` and `Vehicle.heat_sources` add them every frame, the
+    of the pipe and up for an exhaust). `FireViews.heat_sources` and `Vehicle.heat_sources` add them every frame, the
     models mark their exhaust mouths (`VehicleModels.exhausts`), and the 48 in view that would show the most go to the
     graphics card. At quarter resolution the heat pass integrates each one along every view ray in closed form, cut
     off where the ray meets the scene, so whatever stands in front of a fire is never bent by it; the turbulence is

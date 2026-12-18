@@ -166,6 +166,20 @@ func part_with(mesh: Mesh, mat: ShaderMaterial, xf: Transform3D, col: Color, sha
 	Mats.set_inst(mi, &"tint", col)
 
 
+## Triangles `v`, `n`, `c` (unindexed, their normals and colours made as the
+## renderer stores them: MeshArrays.stored_normal, stored_color) as one piece
+## under surface `kind`, shaded by those vertex colours (Mats.vc_variant)
+## instead of a tint and casting no shadow: the stains, scorch and broken
+## edges laid over a building's walls.
+func shaded_part(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, kind: String, xf := Transform3D.IDENTITY) -> void:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_COLOR] = c
+	part_with(MeshArrays.kept_mesh(arrays, true), Mats.vc_variant(Mats.get_mat(kind)), xf, Color(1, 1, 1), false)
+
+
 ## A box with chamfered edges (Res.box), centred on `p`.
 func box(size: Vector3, p: Vector3, kind: String, col: Variant = null, rot := Vector3.ZERO, shadow := true) -> void:
 	part(Res.box(size), kind, Mats.place(p, rot), col, shadow)
@@ -297,10 +311,7 @@ static func extrusion(key: String, outline: PackedVector2Array, depth: float) ->
 		return m
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
-	var c := Vector2.ZERO
-	for p in outline:
-		c += p
-	c /= outline.size()
+	var c := Res.average(outline)
 	var hz := depth * 0.5
 	var count := outline.size()
 	for i in count:

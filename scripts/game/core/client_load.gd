@@ -13,10 +13,16 @@ extends RefCounted
 ## up behind it (queued). One per World (world.client_load); a host's does
 ## nothing.
 
-var w: World
-
 const LOAD_SLICE_US := 45000  # building per frame under the loading screen (it still moves, at 15 fps or so)
+## (client, waiting for the map or the ground) How long a frame stays on the
+## line answering the host (us), and, building its entities, how often the
+## host is answered meanwhile.
+const STREAM_WAIT_US := 30000
+const STREAM_ANSWER_US := 5000
+
+var w: World
 var _join_n := 0  # how many entities the host is sending
+var _join_got := 0  # and how many have come (-1: the host has been told)
 var _join_ground := false  # the ground has come
 var _join_end := false  # and everything else
 var _join_landform := PackedFloat32Array()
@@ -30,9 +36,21 @@ var _load_step := 0
 var _load_built := 0
 var _load_cells := 0  # cover cells to work out after the building
 var _cover_batch := 512  # and how many at a time (as many as take about a third of a slice)
-var _cover_min := -1  # (or at least as many as TerrainMap shares out over its worker threads, if it does)
 var _ground_task := -1
 var _ground_water: WaterMap  # the water laid out off the main thread, then handed over
+var _landform_laid := false  # the landform went in on the main thread (native), not on the ground's worker
+var ground_part := 0  # (loading) which part of _ground_done is next
+var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last
+var _lf_last := 0  # (FL_DEBUG_LOAD profiling) when the last warming frame began
+
+# (client, loading) The roads' ribbons worked out ahead of the ground, on a
+# worker: the roads they were asked for, kind by kind, and what came of them
+# (RoadRibbons.road_arrays).
+var _roads_task := -1
+var _roads_asked: Array = []
+var _roads_made: Array = []
+var _roads_wides: Array = []
+var _roads_bridges: Array = []
 
 ## (FL_DEBUG_LOAD, a client) What each step of ClientLoad.tick has cost: the time
 ## spent in it, and the frames it was the step for (a step that waits, on the
@@ -133,9 +151,6 @@ func tell_had() -> void:
 		w._client_ready.rpc_id(1)
 
 
-var _join_got := 0
-
-
 ## (client) An entity the host has told us of: built at once in a running
 ## battle; while we're loading, it waits its turn behind the rest.
 func queue_ent(id: int, kind: String, props: Dictionary, state := PackedByteArray()) -> void:
@@ -176,9 +191,6 @@ func _build_ent(id: int, kind: String, props: Dictionary) -> void:
 		w.terrain.structure_changed(e, true)
 		if w.structure_view:
 			w.structure_view.add(e)
-
-
-var _lf_last := 0
 
 
 ## (client) A frame's worth of loading: the ground (and, meanwhile, the set
@@ -277,13 +289,11 @@ func _steps() -> void:
 				_load_step = 3  # (more came in meanwhile)
 				return
 			# the cover every wall and hedge gives, worked out as the host did
-			# when it laid the map out: in batches as big as fit the frame (a
-			# big batch may be shared out over the worker threads)
-			if _cover_min < 0:
-				_cover_min = int(w.terrain.get_script().get_script_constant_map().get("THREAD_CELLS", 0))
+			# when it laid the map out: in batches as big as fit the frame, and
+			# at least as big as TerrainMap shares out over its worker threads
 			while w.terrain._qhead < w.terrain._queue.size() and Time.get_ticks_usec() - t0 < LOAD_SLICE_US:
 				var c0 := Time.get_ticks_usec()
-				w.terrain.tick(maxi(_cover_batch, _cover_min))
+				w.terrain.tick(maxi(_cover_batch, TerrainMap.THREAD_CELLS))
 				var took := maxi(1, Time.get_ticks_usec() - c0)
 				_cover_batch = clampi(int(_cover_batch * (LOAD_SLICE_US / 3.0) / took), 128, 1 << 16)
 			var left: int = w.terrain._queue.size() - w.terrain._qhead
@@ -300,12 +310,12 @@ func _steps() -> void:
 ## second. `waiting`: this frame has nothing to do but wait (for the map, or
 ## for the ground being laid on a worker), so it stays on the line for a
 ## while, answering as each lot comes.
-func _take_stream(waiting_v: bool) -> void:
+func _take_stream(waiting: bool) -> void:
 	# (a world put together by hand, as a test's, is in no tree and on no line)
 	if not w.is_inside_tree() or not w.multiplayer.has_multiplayer_peer() or not w.multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		return
 	w.multiplayer.poll()
-	if not waiting_v:
+	if not waiting:
 		return
 	var until := Time.get_ticks_usec() + STREAM_WAIT_US
 	while Time.get_ticks_usec() < until and not _join_end:
@@ -315,13 +325,6 @@ func _take_stream(waiting_v: bool) -> void:
 			break
 		OS.delay_msec(1)
 		w.multiplayer.poll()
-
-
-const STREAM_WAIT_US := 30000
-
-
-## (client, building its entities) How often the host is answered meanwhile.
-const STREAM_ANSWER_US := 5000
 
 
 func _load_stage(text: String, frac: float) -> void:
@@ -363,19 +366,6 @@ func _lay_ground() -> void:
 		_roads_task = WorkerThreadPool.add_task(_roads_job, false, "Laying the roads")
 
 
-var _landform_laid := false
-
-
-# (client, loading) The roads' ribbons worked out ahead of the ground, on a
-# worker: the roads they were asked for, kind by kind, and what came of them
-# (RoadRibbons.road_arrays).
-var _roads_task := -1
-var _roads_asked: Array = []
-var _roads_made: Array = []
-var _roads_wides: Array = []
-var _roads_bridges: Array = []
-
-
 func _roads_job() -> void:
 	for t in 3:
 		var polys: Array = _roads_asked[t]
@@ -414,65 +404,52 @@ func _ground_job() -> void:
 		wm.carve()
 
 
-var ground_part := 0  # (loading) which part of _ground_done is next
-
-
-## The ground laid (the worker done): `part` 0 the water's carved banks and
-## the bridges' decks, 1 the roads, 2 the water's meshes, 3 the air's survey
-## of them, each its own frame while loading.
-func _ground_done(part := -1) -> void:
+## The ground laid (the worker done), a part a frame while loading: `part` 0
+## the water's carved banks and the bridges' decks, 1 the roads, 2 the water's
+## meshes, 3 the air's survey of them.
+func _ground_done(part: int) -> void:
 	var t0 := Time.get_ticks_usec()
-	if part <= 0:
-		if _ground_task >= 0:
-			WorkerThreadPool.wait_for_task_completion(_ground_task)
-			_ground_task = -1
-		var wm := _ground_water
-		_ground_water = null
-		_join_kinds = PackedByteArray()
-		_join_landform = PackedFloat32Array()
-		if wm and not wm.is_empty():
-			w.water.deck = wm.deck
-			w.water.mask = wm.mask
-			w.water.riprap = wm.riprap
-			if w.water.riprap:
-				w.water.riprap.water = w.water
-			w.water.version += wm.version
-			wm.show_carved()
-			# (the water was laid out with all the map's own bridges
-			# standing: the ones down since, and those thrown across, as they are)
-			for st: Structure in w.structures:
-				if st.skind == StructureKind.BRIDGE and not st.gone:
-					st._sync_deck(true)
-		w.terrain.version += 1
-		w._load_mark("ground")
-		_ground_part_ms("water, bridges", t0)
-		if part == 0:
-			return
-		t0 = Time.get_ticks_usec()
-	if part < 0 or part == 1:
-		w._rebuild_roads()
-		_ground_part_ms("roads", t0)
-		if part == 1:
-			return
-		t0 = Time.get_ticks_usec()
-	if part < 0 or part == 2:
-		w._water_view(part == 2)
-		_ground_part_ms("water view", t0)
-		if part == 2:
-			return
-		t0 = Time.get_ticks_usec()
-	# (the air's wind and rain over the water and ground: a frame of its own)
-	if w.has_view and not w.water.is_empty() and w.atmo != null and w.atmo.air and part == 3:
-		w.atmo.air.survey()
-		_ground_part_ms("air survey", t0)
+	match part:
+		0:
+			if _ground_task >= 0:
+				WorkerThreadPool.wait_for_task_completion(_ground_task)
+				_ground_task = -1
+			var wm := _ground_water
+			_ground_water = null
+			_join_kinds = PackedByteArray()
+			_join_landform = PackedFloat32Array()
+			if wm and not wm.is_empty():
+				w.water.deck = wm.deck
+				w.water.mask = wm.mask
+				w.water.riprap = wm.riprap
+				if w.water.riprap:
+					w.water.riprap.water = w.water
+				w.water.version += wm.version
+				wm.show_carved()
+				# (the water was laid out with all the map's own bridges
+				# standing: the ones down since, and those thrown across, as they are)
+				for st: Structure in w.structures:
+					if st.skind == StructureKind.BRIDGE and not st.gone:
+						st._sync_deck(true)
+			w.terrain.version += 1
+			w._load_mark("ground")
+			_ground_part_ms("water, bridges", t0)
+		1:
+			w._rebuild_roads()
+			_ground_part_ms("roads", t0)
+		2:
+			w._water_view(true)
+			_ground_part_ms("water view", t0)
+		3:
+			# (the air's wind and rain over the water and ground)
+			if w.has_view and not w.water.is_empty() and w.atmo != null and w.atmo.air:
+				w.atmo.air.survey()
+				_ground_part_ms("air survey", t0)
 
 
 func _ground_part_ms(what: String, t0: int) -> void:
 	if OS.has_environment("FL_DEBUG_LOAD"):
 		print("LOAD ground: %s %.1f ms" % [what, (Time.get_ticks_usec() - t0) / 1000.0])
-
-
-var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last
 
 
 ## (loading) Whether the load waits on this, noted.
@@ -533,7 +510,7 @@ func _load_done() -> void:
 	w._load_mark("cover")
 	if w.atmo and w.atmo.grass:
 		w.atmo.grass.set_process(true)
-	if w.hud and w.hud.has_method("refresh_minimap"):
+	if w.hud:
 		w.hud.refresh_minimap()
 	w._try_focus()
 	_load_stage("Ready", 1.0)

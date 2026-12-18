@@ -35,6 +35,10 @@ static func sealed(path: String) -> bool:
 
 
 ## What the file is sealed with: this computer's id, so it's no use on
-## another one.
+## another one. A browser has no such id (asking for one is an engine error,
+## which the game would report on every sign-in), and its storage is the
+## site's own anyway, so there the seal is a fixed one.
 static func key() -> String:
+	if OS.has_feature("web"):
+		return "frontline-account:web"
 	return "frontline-account:" + OS.get_unique_id()

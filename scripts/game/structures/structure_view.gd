@@ -1176,29 +1176,35 @@ func unmerged_reasons() -> Dictionary:
 	for st in world.structures:
 		if not is_instance_valid(st) or st.gone or st.model == null or not st.view_active or not (st.skind in BATCHED_KINDS) or _draw_members.has(st.eid):
 			continue
-		var reason := "other"
-		if _draw_broken.has(st.eid):
-			reason = "changed"
-		elif st.team >= 0:
-			reason = "owned"
-		elif not st.built:
-			reason = "unbuilt"
-		elif st.burnt or st.burn > 0.0:
-			reason = "burning"
-		elif st._char > 0.0:
-			reason = "scorched"
-		elif st.toss != null:
-			reason = "tossed"
-		elif _draw_waiting.has(_draw_cell(st)) or _draw_waiting.has(Vector3i(_draw_cell(st).x, _draw_cell(st).y, int(_late_blocks.get(_draw_cell(st), 0)) + 1)):
-			reason = "waiting"
-		else:
-			for m in st.model.find_children("*", "MeshInstance3D", true, false):
-				var mesh := (m as MeshInstance3D).mesh
-				for i in (mesh.get_surface_count() if mesh else 0):
-					var mat := (m as MeshInstance3D).get_active_material(i) as ShaderMaterial
-					if mat and mat.get_shader_parameter("local_space") == true:
-						reason = "local_space"
+		var reason := _unmerged_reason(st)
 		var row: Dictionary = out.get(st.skind, {})
 		row[reason] = int(row.get(reason, 0)) + 1
 		out[st.skind] = row
 	return out
+
+
+## The first thing that keeps `st` out of its block, checked in the order
+## unmerged_reasons reports them.
+func _unmerged_reason(st: Structure) -> String:
+	if _draw_broken.has(st.eid):
+		return "changed"
+	if st.team >= 0:
+		return "owned"
+	if not st.built:
+		return "unbuilt"
+	if st.burnt or st.burn > 0.0:
+		return "burning"
+	if st._char > 0.0:
+		return "scorched"
+	if st.toss != null:
+		return "tossed"
+	var cell := _draw_cell(st)
+	if _draw_waiting.has(cell) or _draw_waiting.has(Vector3i(cell.x, cell.y, int(_late_blocks.get(cell, 0)) + 1)):
+		return "waiting"
+	for m in st.model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (m as MeshInstance3D).mesh
+		for i in (mesh.get_surface_count() if mesh else 0):
+			var mat := (m as MeshInstance3D).get_active_material(i) as ShaderMaterial
+			if mat and mat.get_shader_parameter("local_space") == true:
+				return "local_space"
+	return "other"

@@ -384,7 +384,7 @@ func _sync() -> void:
 		if fog_row.visible != fog_on:
 			fog_row.visible = fog_on
 			_fit.call_deferred()
-	if photo.held != "":
+	if photo.held != PhotoMode.Hold.NONE:
 		_status.text = "PAUSED"
 		_status.add_theme_color_override("font_color", UiKit.DIM)
 	else:

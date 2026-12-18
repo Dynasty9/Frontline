@@ -61,7 +61,7 @@ class StageTank extends Vehicle:
 		var level := floori(clampf((burn_age - ignition) * 3.0, 0.0, 8.0))
 		if level != fire_level:
 			fire_level = level
-			world.fx.vfx.set_burning(burner, level * 0.060, 0.55 + level * 0.05)
+			world.fx.vfx.fire_views.set_burning(burner, level * 0.060, 0.55 + level * 0.05)
 		if burn_age > 0.45:
 			settling_pitch = lerpf(settling_pitch, -0.095, 1.0 - exp(-dt * 0.8))
 			_vm.gun_mount.rotation.x = settling_pitch

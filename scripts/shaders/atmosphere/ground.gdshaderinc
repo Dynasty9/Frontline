@@ -674,7 +674,13 @@ void fragment() {
 		// under a mat of last year's reed and sedge, tawny and olive in patches,
 		// and, deep in, pools of dark standing water open among the reeds
 		// (Grass.bog_pool: the reeds keep out of the same places).
+		// (the browser's renderer has no wear map: no bogs drawn there, though
+		// they still slow men and vehicles)
+		#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 		float bog_m = edge < __MAP_HALF__ ? texture(ground_wear, (p + __MAP_HALF__) / __MAP_SIZE__).a : 0.0;
+		#else
+		float bog_m = 0.0;
+		#endif
 		if (bog_m > 0.002) {
 			float fringe = smoothstep(0.0, 0.5, bog_m + (d2 - 0.5) * 0.3 + (d3 - 0.5) * 0.15);
 			vec3 peat = vec3(0.03, 0.025, 0.017) * (0.8 + 0.4 * d3);

@@ -58,10 +58,7 @@ func patch(outline: PackedVector2Array, lift := 0.0, depth := 0.0, divisions := 
 		if depth > 0.0:
 			_triangle(data, outline[indices[i]], outline[indices[i + 1]], outline[indices[i + 2]], lift - depth, clampi(divisions, 0, 3), true)
 	if depth > 0.0:
-		var center := Vector2.ZERO
-		for q in outline:
-			center += q
-		center /= outline.size()
+		var center := Res.average(outline)
 		for i in outline.size():
 			var a := outline[i]
 			var b := outline[(i + 1) % outline.size()]

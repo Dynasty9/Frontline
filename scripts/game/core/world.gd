@@ -305,8 +305,9 @@ static func view_assets() -> PackedStringArray:
 ## The models the opening convoys take (see build), a piece of one at a time
 ## while the menu is up: six trucks were a second and a half of every
 ## battle's loading screen. Then the shapes the trees come in
-## (TreeModels.warm_tree_shapes) and the sandbag runs of the Rebels'
-## headquarters (BuildingDepot.warm_bags). True once they're all there.
+## (TreeModels.warm_tree_shapes), the sandbag runs of the Rebels'
+## headquarters (BuildingDepot.warm_bags) and the shapes men and vehicles
+## show through cover (UnitSilhouette.warm). True once they're all there.
 static func warm_models(budget_us: int) -> bool:
 	for side in 2:
 		VehicleModels.want_spare("truck", side)
@@ -318,6 +319,8 @@ static func warm_models(budget_us: int) -> bool:
 	if not BuildingDepot.warm_bags():
 		return false
 	if not Atmosphere.warm_materials() or not Mats.warm_street() or not Vfx.warm_textures() or not DistantForest.warm_atlas():
+		return false
+	if not UnitSilhouette.warm():
 		return false
 	return SoldierViewBatch.warm_prototypes()
 
@@ -1624,7 +1627,10 @@ func _rpc_fx(evs: Array) -> void:
 		fx.play(ev)
 
 
-@rpc("authority", "call_remote", "unreliable_ordered", 3)
+## (reliable, on a channel of its own: in a big battle a side's summary runs
+## past one packet, and an unreliable one that size is lost whole whenever any
+## of its pieces is; twice a second, it never queues up behind the snapshots)
+@rpc("authority", "call_remote", "reliable", 3)
 func _rpc_team(d: Array) -> void:
 	team_info = d
 
@@ -2057,25 +2063,38 @@ func _rpc_report(d: Dictionary) -> void:
 
 func _rebuild_uhash() -> void:
 	if perception_cells.is_empty():
-		for x in range(-8, 9):
-			for z in range(-8, 9):
-				perception_cells.append(Vector2i(x, z))
-		perception_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.length_squared() < b.length_squared())
-		# The closest two points in cells one cell apart can touch. Keep the
-		# shortest possible distance among all cells still to visit at each step.
-		perception_min_d2.resize(perception_cells.size())
-		var nearest := INF
-		for i in range(perception_cells.size() - 1, -1, -1):
-			var offset := perception_cells[i].abs()
-			var gap := Vector2(maxi(0, offset.x - 1), maxi(0, offset.y - 1)) * HCELL
-			nearest = minf(nearest, gap.length_squared())
-			perception_min_d2[i] = nearest
+		_lay_out_perception_cells()
 	var previous_teams := _scan_teams
 	_scan_teams = {}
 	_uhash.clear()
 	if grid:
 		_rebuild_grid()
 		return
+	_rebuild_hash_in_script(previous_teams)
+
+
+## (_rebuild_uhash, once) The cells around a man in the order the perception
+## search visits them, nearest first, and the least distance still to come
+## at each step.
+func _lay_out_perception_cells() -> void:
+	for x in range(-8, 9):
+		for z in range(-8, 9):
+			perception_cells.append(Vector2i(x, z))
+	perception_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.length_squared() < b.length_squared())
+	# The closest two points in cells one cell apart can touch. Keep the
+	# shortest possible distance among all cells still to visit at each step.
+	perception_min_d2.resize(perception_cells.size())
+	var nearest := INF
+	for i in range(perception_cells.size() - 1, -1, -1):
+		var offset := perception_cells[i].abs()
+		var gap := Vector2(maxi(0, offset.x - 1), maxi(0, offset.y - 1)) * HCELL
+		nearest = minf(nearest, gap.length_squared())
+		perception_min_d2[i] = nearest
+
+
+## (_rebuild_uhash, no native grid) The hash, each cell's teams and the
+## perception index's contacts, built in script over every man and vehicle.
+func _rebuild_hash_in_script(previous_teams: Dictionary[Vector2i, int]) -> void:
 	var contact_meta := PackedInt32Array()
 	var contact_values := PackedFloat64Array()
 	var contact_count := 0

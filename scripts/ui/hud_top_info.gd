@@ -168,8 +168,7 @@ func _town_lines(w: World, lt: int, fw: float) -> float:
 	var rows := []
 	var summed := []
 	for tn: Variant in tl:
-		var st0 := w.entity(int(tn[0]))
-		var bad: bool = (st0 is Structure and st0.cap_team >= 0 and st0.cap_team != lt and st0.cap_prog > 0.0) or not String(tn[3]) in ["OK", "Truck en route"]
+		var bad := _being_taken(w.entity(int(tn[0])) as Structure, lt) or not String(tn[3]) in ["OK", "Truck en route"]
 		if bad and rows.size() < 3:
 			rows.append(tn)
 		else:
@@ -180,8 +179,8 @@ func _town_lines(w: World, lt: int, fw: float) -> float:
 	for tn: Array in rows:
 		var tst: String = tn[3]
 		var tok := tst == "OK" or tst == "Truck en route"
-		var st := w.entity(int(tn[0]))
-		var taking: bool = st is Structure and st.cap_team >= 0 and st.cap_team != lt and st.cap_prog > 0.0
+		var st := w.entity(int(tn[0])) as Structure
+		var taking := _being_taken(st, lt)
 		_flag_mark(Vector2(tx, y - 10), Defs.TEAM_COLORS[lt])
 		var lx := tx + 13.0 + _caps(tx + 13.0, y, String(tn[1]), 12, UiKit.TEXT if tok and not taking else UiKit.BAD)
 		lx += 8.0 + _mono(lx + 8.0, y, "%d +%d/M" % [int(tn[2]), int(tn[4])], 12, UiKit.DIM)
@@ -208,6 +207,11 @@ func _town_lines(w: World, lt: int, fw: float) -> float:
 		_mono(lx2 + 8.0, y, "%d +%d/M" % [s_stock, s_inc], 12, UiKit.DIM)
 		y += 17.0
 	return y
+
+
+## A town the enemy is moving into (null: none there, or not a town).
+static func _being_taken(town: Structure, lt: int) -> bool:
+	return town != null and town.cap_team >= 0 and town.cap_team != lt and town.cap_prog > 0.0
 
 
 ## The cursor's mode tag, top centre, kept clear of the status line (which

@@ -1097,6 +1097,8 @@ func _exit_tree() -> void:
 	# Quit button, a closed window, a menu screenshot): wait for them, rather
 	# than leave the compile cut off half-way through
 	GameScripts.finish_compile()
+	# (the finished builds' threads: SlicedBuild.reap)
+	load("res://scripts/game/rendering/sliced_build.gd").call("reap", true)
 
 
 func _process(_dt: float) -> void:

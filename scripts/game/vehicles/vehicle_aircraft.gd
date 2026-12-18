@@ -1439,10 +1439,7 @@ static func face(center: Vector3, normal: Vector3, along: Vector3, skin := Calla
 ## A star-shaped outline filled as a fan from its centroid: no sliver
 ## spans the shape, so `paint`'s subdivisions follow a curved skin evenly.
 static func _fill(pts: PackedVector2Array) -> PackedVector2Array:
-	var c := Vector2.ZERO
-	for q in pts:
-		c += q
-	c /= float(pts.size())
+	var c := Res.average(pts)
 	var out := PackedVector2Array()
 	for i in pts.size():
 		out.append_array([c, pts[i], pts[(i + 1) % pts.size()]])

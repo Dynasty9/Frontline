@@ -343,7 +343,7 @@ static func end_idle(s: Soldier) -> void:
 	s.idle_act = 0
 	s.banter_due.clear()
 	s.laugh_until = 0.0
-	if s.chat_with != null and is_instance_valid(s.chat_with) and s.chat_with.chat_with == s:
+	if is_instance_valid(s.chat_with) and s.chat_with.chat_with == s:
 		s.chat_with.chat_with = null
 	s.chat_with = null
 	s.idle_next = s.world.time + s.world.rng.randf_range(5.0, 12.0)
