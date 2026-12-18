@@ -221,10 +221,10 @@ func step(eye: Vector3) -> void:
 		_stats_t += 1
 		if _stats_t >= 120:
 			_stats_t = 0
-			var ready := 0
+			var held := 0
 			for r in RINGS:
-				ready += _baked[r].size()
-			print("GROUND CACHE: %d tiles baked, %d held, invalidated all %d, rects %d, step %.3f ms a frame" % [_stats.baked, ready, _stats.all, _stats.rects, _stats.usec / 120000.0])
+				held += _baked[r].size()
+			print("GROUND CACHE: %d tiles baked, %d held, invalidated all %d, rects %d, step %.3f ms a frame" % [_stats.baked, held, _stats.all, _stats.rects, _stats.usec / 120000.0])
 			_stats.baked = 0
 			_stats.usec = 0
 
