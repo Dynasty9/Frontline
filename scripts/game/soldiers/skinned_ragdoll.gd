@@ -28,12 +28,18 @@ var weapon_body: RigidBody3D
 var magazine_body: RigidBody3D
 var tool_body: RigidBody3D
 var handoff_error := 0.0
-var contact_count := 0
 var done := false
 var elapsed := 0.0
 var collision_layer := 2
 var collision_mask := 1
 var prop_query := PhysicsShapeQueryParameters3D.new()
+var _moved := true  # the physics has stepped since the skin was last posed
+var _posed_at := Transform3D()  # where the skeleton stood then: the pose is worked out against it
+
+
+func _ready() -> void:
+	# (posed before anything else this frame looks at the body)
+	process_priority = -200
 
 
 func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind := 1) -> void:
@@ -244,24 +250,47 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		print("SKIN_RAGDOLL handoff_error=", handoff_error)
 
 
+## Poses the skin on its bodies, if either has moved since it last was. The
+## physics takes two steps or more to a frame (120 a second), and several places
+## ask for the pose each frame, but only the one that is drawn is ever seen.
 func draw() -> void:
 	if done or not is_instance_valid(actor): return
+	var skeleton := actor.skeleton
+	var at := skeleton.global_transform
+	if not _moved and at == _posed_at: return
+	_moved = false
+	_posed_at = at
+	var inverse := at.affine_inverse()
 	for part: Variant in PARTS:
 		var body: RigidBody3D = bodies[part[0]]
 		var index: int = actor.bones[part[0]]
 		var pose := body.global_transform
 		if part[1] != "":
 			# Solver drift must not change limb lengths in the rendered skin.
-			actor.skeleton.set_bone_pose_position(index, bone_positions[part[0]])
-			pose.origin = actor.world_pose(index).origin
+			skeleton.set_bone_pose_position(index, bone_positions[part[0]])
+			pose.origin = at * skeleton.get_bone_global_pose(index).origin
 		var follow: String = follow_bones[part[0]]
 		if bodies.has(follow):
 			var direction: Vector3 = pose.basis * (bone_directions[part[0]] as Vector3)
 			var target: Vector3 = bodies[follow].global_position - pose.origin
 			if direction.length_squared() > 0.000001 and target.length_squared() > 0.000001:
 				pose.basis = Basis(Quaternion(direction.normalized(), target.normalized())) * pose.basis
-		actor.set_world(index, pose)
-		contact_count += body.get_contact_count()
+		# (SkinnedRifleman.set_world, with the skeleton's place worked out once)
+		var local := inverse * pose
+		local.basis = local.basis.orthonormalized()
+		skeleton.set_bone_global_pose(index, local)
+
+
+## How many contacts the body's parts have now.
+func contacts() -> int:
+	var n := 0
+	for body: RigidBody3D in bodies.values():
+		n += body.get_contact_count()
+	return n
+
+
+func _process(_dt: float) -> void:
+	draw()
 
 
 func _physics_process(dt: float) -> void:
@@ -272,7 +301,7 @@ func _physics_process(dt: float) -> void:
 	_release_contacts(weapon_body)
 	if is_instance_valid(tool_body): _release_contacts(tool_body)
 	if is_instance_valid(magazine_body): _release_contacts(magazine_body)
-	draw()
+	_moved = true  # (drawn once the frame's steps are done)
 	if elapsed > 9.0: finish()
 
 
@@ -307,6 +336,7 @@ func update(_dt: float, _alpha: float) -> void:
 
 func finish() -> void:
 	if done: return
+	_moved = true  # (the last pose is the one he keeps)
 	draw()
 	done = true
 	if is_instance_valid(actor) and is_instance_valid(actor.weapon):
