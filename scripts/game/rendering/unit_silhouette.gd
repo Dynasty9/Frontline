@@ -109,10 +109,35 @@ static func material(team: int, view_team: int, vehicle: bool) -> ShaderMaterial
 	var mat: ShaderMaterial = _mats.get(key)
 	if mat != null:
 		return mat
+	return _make(key)
+
+
+## Both sides' materials, as their own and as the enemy's, for men and for
+## vehicles, made while the menu is up (World.warm_models): a material's
+## first settings wait on the render thread for its shader's uniforms, most
+## of a frame on a busy card (20 ms on an RTX 3090 at Cinematic, the first
+## time a vehicle took its shape). True once they're made.
+static func warm() -> bool:
+	if not enabled:
+		return true
+	for team in 2:
+		for own in 2:
+			for vehicle in 2:
+				var key := Vector3i(team, own, vehicle)
+				if not _mats.has(key):
+					_make(key)
+	return true
+
+
+## The material for `key` (team, own side, vehicle) made and kept.
+static func _make(key: Vector3i) -> ShaderMaterial:
+	var team := key.x
+	var own := key.y == 1
+	var vehicle := key.z == 1
 	if _shader == null:
 		_shader = Shader.new()
 		_shader.code = SHADER
-	mat = ShaderMaterial.new()
+	var mat := ShaderMaterial.new()
 	mat.shader = _shader
 	# drawn after everything else that's see-through: smoke doesn't wash it out
 	mat.render_priority = 3

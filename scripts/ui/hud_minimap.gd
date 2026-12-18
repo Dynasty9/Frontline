@@ -320,8 +320,8 @@ static func _base_of(biome: Image, relief: Landform, slopes: PackedFloat32Array,
 	for y in n:
 		for x in n:
 			var wp := Vector3((x + 0.5) * mpp - MapDims.HALF, 0, (y + 0.5) * mpp - MapDims.HALF)
-			var g := Atmosphere.grass_amount_of(relief, slopes, biome, wp)
-			var b := Atmosphere.biome_of(biome, wp)
+			var g := GroundCover.grass_amount_of(relief, slopes, biome, wp)
+			var b := GroundCover.biome_of(biome, wp)
 			var c := Color(0.37, 0.32, 0.23).lerp(Color(0.25, 0.34, 0.16), g)
 			c = c.lerp(Color(0.34, 0.34, 0.21), clampf((b - 0.45) * 2.0, 0.0, 0.35) * g)
 			if relief.peak > 1.0:

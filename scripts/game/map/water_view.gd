@@ -399,7 +399,7 @@ func _lay_tiles() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(TILE, TILE)
 	pm.subdivide_width = int(TILE_SUB[maxi(quality, 0)])
-	pm.subdivide_depth = int(TILE_SUB[maxi(quality, 0)])
+	pm.subdivide_depth = pm.subdivide_width
 	# Only salt water moves the vertices. Keep a four-metre grid on flat water
 	# for the lights interpolated between vertices on Compatibility.
 	var flat := PlaneMesh.new()
@@ -417,27 +417,7 @@ func _lay_tiles() -> void:
 	for tz in n:
 		for tx in n:
 			var r := Rect2(x0 + tx * TILE, x0 + tz * TILE, TILE, TILE)
-			var wet := r.end.x > _sea_x
-			if _sea_x < 10000.0 and (r.position.x < -MapDims.HALF or r.position.y < -MapDims.HALF or r.end.x > MapDims.HALF or r.end.y > MapDims.HALF):
-				wet = true
-			if not wet and (r.position.x < -MapDims.HALF or r.position.y < -MapDims.HALF or r.end.x > MapDims.HALF or r.end.y > MapDims.HALF):
-				for extension in extensions:
-					if extension.intersects(r):
-						wet = true
-						break
-			if not wet:
-				var cx0 := floori((r.position.x + MapDims.HALF) / cell)
-				var cz0 := floori((r.position.y + MapDims.HALF) / cell)
-				var per := int(TILE / cell)
-				for cz in range(maxi(0, cz0 - 1), mini(sn, cz0 + per + 1)):
-					for cx in range(maxi(0, cx0 - 1), mini(sn, cx0 + per + 1)):
-						var c := small.get_pixel(cx, cz)
-						if c.a > 0.0 or c.g > 0.0:
-							wet = true
-							break
-					if wet:
-						break
-			if not wet:
+			if not _tile_wet(r, extensions, small, cell):
 				continue
 			# Outside the map the scenery makes its own islands. Inside, allow a
 			# texel for the water mask's linear filtering at the edge of the sea.
@@ -449,6 +429,32 @@ func _lay_tiles() -> void:
 	for ring: Variant in [[-x0, MapDims.HALF + 2400.0, 16.0], [MapDims.HALF + 2400.0, MapDims.HALF + 8000.0, 128.0]]:
 		for r: Rect2 in sea_surround_rects(ring[0], ring[1], _sea_x):
 			_lay_distant_surface(r, float(ring[2]))
+
+
+## Whether a tile of the detailed water has any water under it: the open sea
+## (and, on a coast, all of the scenery round the map), a river running on
+## past the map's edge, or any wet texel of the shrunk mask (or its
+## neighbours) inside it.
+func _tile_wet(r: Rect2, extensions: Array[Rect2], small: Image, cell: float) -> bool:
+	if r.end.x > _sea_x:
+		return true
+	var outside := r.position.x < -MapDims.HALF or r.position.y < -MapDims.HALF or r.end.x > MapDims.HALF or r.end.y > MapDims.HALF
+	if outside:
+		if _sea_x < 10000.0:
+			return true
+		for extension in extensions:
+			if extension.intersects(r):
+				return true
+	var sn := small.get_width()
+	var cx0 := floori((r.position.x + MapDims.HALF) / cell)
+	var cz0 := floori((r.position.y + MapDims.HALF) / cell)
+	var per := int(TILE / cell)
+	for cz in range(maxi(0, cz0 - 1), mini(sn, cz0 + per + 1)):
+		for cx in range(maxi(0, cx0 - 1), mini(sn, cx0 + per + 1)):
+			var c := small.get_pixel(cx, cz)
+			if c.a > 0.0 or c.g > 0.0:
+				return true
+	return false
 
 
 ## A long strip's bounding box reaches past both sides of the camera. Split
@@ -513,11 +519,7 @@ static func scenery_river_tips(rivers: Array, half: float) -> PackedVector4Array
 					var p := a.lerp(b, t_v)
 					if absf(p[1 - axis]) > half:
 						continue
-					var is_dup := false
-					for tip in tips:
-						if Vector2(tip.x, tip.y).distance_squared_to(p) < 0.01:
-							is_dup = true
-					if is_dup:
+					if _has_tip(tips, p):
 						continue
 					var direction := (b - a).normalized()
 					if direction[axis] * side < 0.0:
@@ -528,6 +530,15 @@ static func scenery_river_tips(rivers: Array, half: float) -> PackedVector4Array
 						return tips
 	tips.resize(8)
 	return tips
+
+
+## Whether a tip already sits at p (two segments meeting on the map's edge,
+## or a crossing at a corner, would otherwise add the same tip twice).
+static func _has_tip(tips: PackedVector4Array, p: Vector2) -> bool:
+	for tip in tips:
+		if Vector2(tip.x, tip.y).distance_squared_to(p) < 0.01:
+			return true
+	return false
 
 
 ## A pond or an open coast has no current map to upload or sample.

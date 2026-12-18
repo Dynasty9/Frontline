@@ -50,10 +50,7 @@ var _err: Label
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 22.0, 0.0, 14.0, 0.93))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
-	add_child(v)
+	var v := UiKit.page(self, 6)
 	var tl := UiKit.caps("Host a battle", 18, UiKit.TEXT, 600, 2)
 	tl.custom_minimum_size = Vector2(0, 30)
 	v.add_child(tl)

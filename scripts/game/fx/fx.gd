@@ -168,18 +168,19 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 		EMOTE:
 			_emote(int(ev[1]), int(ev[2]))
 		DIE:
-			var ds := world.entity(int(ev[1]))
-			if ds is Soldier and world.phys:
+			var ds := world.entity(int(ev[1])) as Soldier
+			if ds and world.phys:
 				world.phys.ragdoll(ds, ev[2], int(ev[3]), ev[4] if ev.size() > 4 else Vector3.ZERO)
 		UNIT_HIT:
 			var victim := world.entity(int(ev[1]))
-			if victim is Soldier and victim.model and victim.visible:
-				victim.model.motion.react(victim.global_basis.inverse() * (ev[2] as Vector3), float(ev[3]))
-				if victim.model.skinned:
-					victim.model.skinned.hit(ev[2], float(ev[3]))
+			var man := victim as Soldier
+			if man and man.model and man.visible:
+				man.model.motion.react(man.global_basis.inverse() * (ev[2] as Vector3), float(ev[3]))
+				if man.model.skinned:
+					man.model.skinned.hit(ev[2], float(ev[3]))
 					world.stat("skinned_hit")
 			elif victim is Vehicle and victim.visible:
-				victim.impact_react(ev[2], float(ev[3]))
+				(victim as Vehicle).impact_react(ev[2], float(ev[3]))
 		RIFLE_DROP:
 			_rifle_drop(ev[1], ev[2])
 		DEBRIS:
@@ -239,13 +240,13 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			_cook_off(ev[1], float(ev[2]), float(ev[3]))
 		FIREBRAND:
 			if _visible_at(ev[2]):
-				vfx.firebrand(ev[1], ev[2])
+				vfx.fire_views.firebrand(ev[1], ev[2])
 		COLLAPSE:
 			_collapse(ev[1], ev[2], float(ev[3]), ev[4])
 		BURNT_OUT:
 			Sfx.play("thud", ev[1], -2.0, 0.7)
 			if _visible_at(ev[1]):
-				vfx.collapse(ev[1], ev[2])
+				vfx.collapses.fall_in(ev[1], ev[2])
 		SINK:
 			# (on a client the boat's already been cleared away by now)
 			var sv: Variant = world.entity(int(ev[1]))
@@ -266,9 +267,9 @@ func _muzzle_of(ev: Array, idx: int, fallback: Vector3, main_gun: bool) -> Vecto
 		return fallback
 	var mp := Vector3.INF
 	if src is Vehicle:
-		mp = src.muzzle_world(main_gun)
+		mp = (src as Vehicle).muzzle_world(main_gun)
 	elif src is Soldier:
-		mp = src.muzzle_world()
+		mp = (src as Soldier).muzzle_world()
 	if mp == Vector3.INF:
 		return fallback
 	return mp
@@ -549,15 +550,15 @@ func _autocannon_burst(p: Vector3, above_ground: float, sound_bus: StringName) -
 
 
 ## A wall, a storey or a building coming down: the rumble of it, the ground
-## shaking under the camera if it's close, and its dust (Vfx.collapse_dust),
+## shaking under the camera if it's close, and its dust (CollapseFx.raise_dust),
 ## which also drifts off into the battle's air as a blast's does.
 func _collapse(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
-	var k := Vfx.collapse_size(ext)
+	var k := CollapseFx.size_of(ext)
 	Sfx.play("collapse", p, -4.0 + 3.0 * k, 1.15 - 0.1 * k)
 	if world.atmo and world.atmo.air:
 		world.atmo.air.grid.blast(p, 0.6 * k, false, 0.0)
 	if _visible_at(p):
-		vfx.collapse_dust(p, ext, yaw, col)
+		vfx.collapses.raise_dust(p, ext, yaw, col)
 	if world.cam:
 		var d := world.cam.focus_pos.distance_to(p)
 		if d < 35.0 and Settings.get_v("shake"):
@@ -565,14 +566,14 @@ func _collapse(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 
 
 ## A round cooking off in a burning hull: the crack and a flash, and close
-## to, the sparks and the flame (Vfx.cook_off).
+## to, the sparks and the flame (CookOffFx.start).
 func _cook_off(p: Vector3, k: float, jet: float) -> void:
 	Sfx.play("cook_off", p, -4.0 + 6.0 * k, randf_range(0.85, 1.15))
 	if jet > 0.0:
 		Sfx.play("launch", p, 2.0, 0.55)
 	_light(p, 2.0 + 3.0 * k, 6.0 + 6.0 * k, 0.3)
 	if _visible_at(p):
-		vfx.cook_off(p, k, jet)
+		vfx.cook_offs.start(p, k, jet)
 
 
 ## A blast against a boat's hull (it burns, it doesn't splash).

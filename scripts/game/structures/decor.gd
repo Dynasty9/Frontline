@@ -43,7 +43,7 @@ const BREAKABLE := {
 	"sign_park": [Vector3(0.5, 2.6, 0.15), 25.0], "pay_station": [Vector3(0.5, 1.75, 0.4), 120.0],
 }
 
-var world
+var world: Variant
 var _entries: Array = []  # [kind, pos, yaw, extra, chunk key, broken]
 var _chunks := {}  # key -> Node3D
 var _chunk_items := {}  # key -> [entry index]
@@ -319,6 +319,13 @@ func _exit_tree() -> void:
 	if _cur_slice != null:
 		_cur_slice.finish()
 		_cur_slice = null
+
+
+func _notification(what: int) -> void:
+	# a chunk part built when the decor goes (the battle left, the decor
+	# freed) isn't hung under it yet while it's built in slices: free it too
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_cur_node) and _cur_node.get_parent() == null:
+		_cur_node.free()
 
 
 ## A chunk's fine stones fade out a little way off (once they're made).
@@ -1051,7 +1058,7 @@ func _beam(a: Vector3, b: Vector3, t: float, kind: String, col: Variant = null, 
 	_m(Res.box(Vector3(t, span, t)), kind, Vector3.ZERO, col, Vector3.ZERO, shadow, false, Transform3D(Basis(x, y, z), (a + b) * 0.5))
 
 
-func _make(h: Node3D, kind: String, ex) -> void:
+func _make(h: Node3D, kind: String, ex: Variant) -> void:
 	match kind:
 		"road_gravel":
 			_make_road_gravel()

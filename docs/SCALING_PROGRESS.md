@@ -1506,3 +1506,94 @@ main. Test: `native_walk.gd` walks twin worlds (native and script) tick for
 tick on flat ground, over hills and sliding into cover, comparing position,
 rotation, route and flags bit for bit, and checks the held ground against the
 map's own.
+
+## A look at a vehicle or a man in one native call (18 December 2026)
+
+The first piece of moving a soldier's target search to Rust. `SightLines`
+(native) answers `Combat.can_see_from` when the looker passes nothing through
+(a man on foot): the points of the target that show, the smoke between, the
+ray into the physics world and the ground, in the order the script asks them.
+For a vehicle it works out the three points itself (two over its middle, one
+off its nose, in a Vector3's floats as the script does) and passes its own
+body through, so the script builds no point array and no exclude array. The
+smoke clouds are the same `SmokeSet` the script asks, so the same cloud is
+tried first. Ground is still asked of the script (`ground_blocks`), and only
+for a line nothing struck. A looker aboard a vehicle still takes the script's
+look.
+
+The library's bindings carry no physics classes, and Godot 4.8's
+`intersect_ray_into` is newer than they are. Asking the engine by name
+(`Object.set`, `Object.call`) cost more than the script's own look: a first
+version was 20 to 40% slower a look. So the query's `set_from` and `set_to`
+and the space's `intersect_ray_into` are looked up once in the engine's
+ClassDB by name and hash (the 4.8 API) and called straight. The query is its
+own, with its mask set once and its exclude set only when the vehicle looked
+at changes.
+
+A look, 20,000 times in a test scene (2 walls apart, one body passed
+through): a vehicle 3.0 -> 2.1 us, with smoke about 3.8 -> 2.1 us; a man
+about the same (1.9-2.7 -> 2.0-2.3 us). Stress battle (480 units, combat, map
+2048), 12 paired runs over seeds 1-6: soldiers 18.2 ms a tick on main and
+17.7 ms here, median pair -0.3 ms, the spread of a pair -3.3 to +1.7 ms. Five
+fingerprinted battles (attack s3, breach s2, tank s1, tactics s5, stress 160)
+are identical to main. Tests: `combat_rays.gd` looks at a vehicle 300 times
+from twin combats (native and script, smoke and bodies passed through) and
+compares every answer; `perception-recheck.gd` counts the native rays and
+smoke tests too, so every look is still seen to ask afresh.
+
+## Light probes no longer lay whole tiles again as structures appear
+
+A Tracy capture on the RTX 3090 (Cinematic, 1440p, solo spectator battle,
+seed 3) showed the same thing in every frame where a building site went up:
+`LightProbes._lay` taking ~13-27 ms on the main thread, and it was the
+largest piece of the opening frame too. Each probe tile is 128 m across, and
+in town it gathers ~680 structures and ~1,400 boxes, rasterised voxel by
+voxel in the script: 15-23 ms a tile, and a new structure re-laid every tile
+it reached, one a frame. At 45 fps the GPU wait hid it; at any higher frame
+rate it would be a 15-25 ms hitch each time.
+
+Now:
+
+- A structure reported again with the same boxes (it came back into view,
+  StructureView) lays nothing.
+- A new structure's boxes are laid into the tiles it reaches as they stand
+  (each tile's bytes are kept), instead of the tiles being laid again.
+- A changed or removed structure still has its tiles laid again (where it
+  was and where it is), but the ground under each tile, the structures in
+  reach of it and each structure's boxes are cached, and the cubes are laid
+  natively (`ProbeVoxels`, the script's sums in the same widths: Vector3 in
+  floats, the rest in doubles).
+
+Cloud battle (Cinematic, map 2048, seed 3, 100 s): tiles laid during play
+51 -> 0 (worst 23 ms); 30 new structures laid on at 0.07 ms mean, 0.28 ms
+worst. While loading: 1,414 -> 887 ms in all, worst tile 30.6 -> 9.7 ms.
+
+Tests: `probe_voxels.gd` lays random boxes (turned, tilted, thin, overlapping,
+off the edges, over sloping ground) natively and by script and needs the same
+bytes, and the same again for a box added to a laid tile; `light_probes.gd`
+checks that an unchanged report queues nothing, a changed one queues its
+tiles and a wire queues none.
+## Three waits on the render thread taken out of battle frames
+
+The same RTX 3090 Tracy capture (Cinematic, 1440p) showed three main-thread
+waits on a render thread that was itself waiting on the card (~17 ms of
+every frame), each worth most of a frame:
+
+- **Vehicle arrival, 35 ms** (t=4, the first convoy): making the truck's
+  dust and engine-fire emitters. Each emitter made new curve and colour-ramp
+  textures (`Vfx._curve`, `Vfx._ramp`), and making a texture waits for the
+  render thread to take its pixels (a stand-alone lavapipe test: the
+  `CurveTexture` and `GradientTexture1D` creations took a whole frame each,
+  nothing else in the emitter's set-up did). They're now made once per set
+  of points and shared (no emitter changes them after), and `Vfx.prewarm`
+  makes a vehicle's dust and engine fire while the battle loads.
+- **First see-through shape, 20 ms**: a `UnitSilhouette` material's first
+  settings wait on the render thread for its shader's uniforms. All eight
+  (side, own or enemy, man or vehicle) are made while the menu is up
+  (`World.warm_models`).
+- **Street furniture, 23 ms**: the build itself took 0.4 ms on its thread;
+  the main thread then spent 22 ms in `Thread.wait_to_finish` on that thread,
+  whose ending waits on the render thread. A finished build's thread
+  (`SlicedBuild`, `VehicleModels.Sliced`) is now joined a second later
+  (`SlicedBuild.reap`), when its ending is long over; all are joined on the
+  way out.

@@ -1,5 +1,5 @@
 
-const float LOWLAND_SPAN = 200.0;  // (Atmosphere.LOWLAND_SPAN)
+const float LOWLAND_SPAN = 200.0;  // (BackdropCountry.LOWLAND_SPAN)
 // Crags, ribs and gullies too fine for the 9 m backdrop bake: ridged value noise
 // (a sine-free hash, steady at these coordinates on every GPU), scenery only.
 float crag_hash(vec2 c) {
@@ -34,7 +34,7 @@ float backdrop(vec2 p) {
 	vec2 uv = (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0);
 	float hills;
 	if (snow_line >= 9999.0) {
-		// Lowland country round a level field (Atmosphere.lowland_image).
+		// Lowland country round a level field (BackdropCountry.lowland_image).
 		hills = textureLod(backdrop_tex, uv, 0.0).r * LOWLAND_SPAN;
 	} else {
 		float mountain = textureLod(backdrop_tex, uv, 0.0).r;

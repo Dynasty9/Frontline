@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/settings-survive-a-crash.md",
+  "summary": "Settings.save writes settings.cfg beside the old file and renames it over; a finished .new copy is read when the main file is missing or broken. AccountFile.key skips OS.get_unique_id in the browser.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A data-safety fix with nothing on screen: shown by tests/unit/saved_settings.gd (a whole-file save, and recovery from a save cut short).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

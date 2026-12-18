@@ -247,7 +247,7 @@ func _objective_row(o: Array, lines: Array, x0: float, y: float, adv: bool) -> v
 				# nowhere in particular (keep something alive, a timer): a square
 				draw_rect(Rect2(mc - Vector2(4, 4), Vector2(8, 8)), mark_col, false, 1.2)
 	var ly := y
-	for ln in lines:
+	for ln: Variant in lines:
 		UiKit.text(self, Vector2(x0 + 26, ly), String(ln), 15, col, 500 if st == MissionDirector.ACTIVE else 400)
 		ly += 20.0
 	if st == MissionDirector.DONE or st == MissionDirector.FAILED:

@@ -214,7 +214,7 @@ func shadow_casters(sh: SmokeShadow) -> void:
 func _fires() -> void:
 	if world.fx == null or world.fx.vfx == null:
 		return
-	for f: Variant in world.fx.vfx.fire_sources():
+	for f: Variant in world.fx.vfx.fire_views.fire_sources():
 		var at: Vector3 = f[0]
 		var heat := float(f[1])
 		var big := float(f[2])
@@ -316,7 +316,7 @@ void fog() {
 	vec3 e = vec3(0.0);
 	// a burst's flash on the pall round it, falling off quickly from where it
 	// went up (the fire's own light on its smoke is the smoke particles':
-	// Vfx._smoke_glow)
+	// FireViews._smoke_glow)
 	// (hot within a few metres of it and dim at the pall's far reaches, not a
 	// glowing ball the size of the pall)
 	float fd = distance(p, flash_at);

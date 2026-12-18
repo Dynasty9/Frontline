@@ -200,19 +200,41 @@ func _check_cubes() -> void:
 
 
 ## A structure appearing marks the tiles it reaches (with room for a tree's
-## crown), and only once however often it's reported.
+## crown) where they aren't laid yet, and only once however often it's
+## reported. Reported again unchanged (it came back into view) nothing is
+## queued; changed, its tiles are laid again; one with nothing that stops
+## light (a wire) queues nothing at all.
 func _check_changes() -> void:
 	var lp := LightProbes.new()
 	lp._vsz = MapDims.SIZE / LightProbes.NV
 	lp._ready_size = 0
-	lp._tile_dirty.resize(LightProbes.TILES * LightProbes.TILES)
 	var st := Structure.new()
 	st.position = Vector3(-MapDims.HALF + 64.0 * lp._vsz + 1.0, 0, -MapDims.HALF + 10.0)
 	st.radius = 1.0
+	st.parts = [{"p": Vector3(0.0, 1.5, 0.0), "s": Vector3(2.0, 3.0, 2.0)}]
 	lp.structure_changed(st)
 	lp.structure_changed(st)
 	# it stands just inside tile (1, 0), within reach of tile (0, 0)
 	assert(Array(lp._tile_queue) == [0, 1], "queued %s" % [lp._tile_queue])
+	# as if both were laid
+	lp._tile_queue.clear()
+	lp._tile_dirty.fill(0)
+	lp.structure_changed(st)
+	assert(lp._tile_queue.is_empty(), "told again unchanged: queued %s" % [lp._tile_queue])
+	st.door_shut = not st.door_shut
+	st.parts = [{"p": Vector3(0.0, 1.5, 0.0), "s": Vector3(2.0, 5.0, 2.0)}]
+	lp.structure_changed(st)
+	assert(Array(lp._tile_queue) == [0, 1], "changed: queued %s" % [lp._tile_queue])
+	var wire := Structure.new()
+	wire.skind = StructureKind.WIRE
+	wire.eid = st.eid + 1
+	wire.position = Vector3(0.0, 0.0, 0.0)
+	wire.radius = 1.0
+	lp._tile_queue.clear()
+	lp._tile_dirty.fill(0)
+	lp.structure_changed(wire)
+	assert(lp._tile_queue.is_empty(), "a wire: queued %s" % [lp._tile_queue])
+	wire.free()
 	st.free()
 	lp.free()
 

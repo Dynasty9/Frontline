@@ -82,6 +82,13 @@ impl SmokeSet {
     /// Whether a cloud closes the line a-b (Combat.smoke_blocks).
     #[func]
     fn blocks(&mut self, a: Vector3, b: Vector3) -> bool {
+        self.closes_line(a, b)
+    }
+}
+
+impl SmokeSet {
+    /// SmokeSet.blocks, for the sight lines asked here.
+    pub(crate) fn closes_line(&mut self, a: Vector3, b: Vector3) -> bool {
         let n = self.r.len();
         if n == 0 {
             return false;

@@ -327,7 +327,7 @@ func _show(state: int) -> void:
 		if plumes:
 			plumes.glow_k = float(state)
 		if world.fx and world.fx.vfx:
-			world.fx.vfx.set_fire_glow(float(state))
+			world.fx.vfx.fire_views.set_fire_glow(float(state))
 		return
 	_ab_state = state
 	curtains.enabled = state == 1
