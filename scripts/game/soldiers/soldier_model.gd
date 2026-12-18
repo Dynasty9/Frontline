@@ -6,6 +6,9 @@ extends Node3D
 ## that the joints ease towards every frame.
 
 const H0 := 0.95
+## (preloaded, not loaded by path as each man is built, so the checker
+## knows the driver's clips and calls)
+const RifleDriver := preload("res://scripts/game/soldiers/rifle_animation_controller.gd")
 
 ## (the skinned man's feet find the ground with this, unless he's standing
 ## higher than ALOFT over it: then they stand where he stands)
@@ -15,7 +18,7 @@ var skinned: SkinnedRifleman
 ## The battle a model belongs to when no Soldier carries it (a vehicle's
 ## gunner): set before build() and it may wear the skinned character too.
 var host_world: World = null
-var rifle_driver: RefCounted
+var rifle_driver: RifleDriver
 var _native_locomotion := false
 var _native_prone := false
 
@@ -371,9 +374,8 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 			skinned.ground_height = _ground_fn
 			if skinned.model_asset == InfantryAssets.SWAT:
 				MixamoClips.install(skinned, true)
-				var driver := load("res://scripts/game/soldiers/rifle_animation_controller.gd")
-				if (driver.LOCOMOTION + ["reloading"]).all(func(clip: String) -> bool: return skinned.native_player.has_animation(driver.PACK + clip)):
-					rifle_driver = driver.new()
+				if (RifleDriver.LOCOMOTION + ["reloading"]).all(func(clip: String) -> bool: return skinned.native_player.has_animation(RifleDriver.PACK + clip)):
+					rifle_driver = RifleDriver.new()
 					rifle_driver.setup(skinned)
 					if utype == "rifleman":
 						skin_world.stat("native_riflemen")

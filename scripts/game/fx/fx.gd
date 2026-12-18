@@ -168,18 +168,19 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 		EMOTE:
 			_emote(int(ev[1]), int(ev[2]))
 		DIE:
-			var ds := world.entity(int(ev[1]))
-			if ds is Soldier and world.phys:
+			var ds := world.entity(int(ev[1])) as Soldier
+			if ds and world.phys:
 				world.phys.ragdoll(ds, ev[2], int(ev[3]), ev[4] if ev.size() > 4 else Vector3.ZERO)
 		UNIT_HIT:
 			var victim := world.entity(int(ev[1]))
-			if victim is Soldier and victim.model and victim.visible:
-				victim.model.motion.react(victim.global_basis.inverse() * (ev[2] as Vector3), float(ev[3]))
-				if victim.model.skinned:
-					victim.model.skinned.hit(ev[2], float(ev[3]))
+			var man := victim as Soldier
+			if man and man.model and man.visible:
+				man.model.motion.react(man.global_basis.inverse() * (ev[2] as Vector3), float(ev[3]))
+				if man.model.skinned:
+					man.model.skinned.hit(ev[2], float(ev[3]))
 					world.stat("skinned_hit")
 			elif victim is Vehicle and victim.visible:
-				victim.impact_react(ev[2], float(ev[3]))
+				(victim as Vehicle).impact_react(ev[2], float(ev[3]))
 		RIFLE_DROP:
 			_rifle_drop(ev[1], ev[2])
 		DEBRIS:
@@ -266,9 +267,9 @@ func _muzzle_of(ev: Array, idx: int, fallback: Vector3, main_gun: bool) -> Vecto
 		return fallback
 	var mp := Vector3.INF
 	if src is Vehicle:
-		mp = src.muzzle_world(main_gun)
+		mp = (src as Vehicle).muzzle_world(main_gun)
 	elif src is Soldier:
-		mp = src.muzzle_world()
+		mp = (src as Soldier).muzzle_world()
 	if mp == Vector3.INF:
 		return fallback
 	return mp

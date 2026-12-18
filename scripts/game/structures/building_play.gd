@@ -285,10 +285,7 @@ class Geo:
 		for i in count:
 			var t := (path[mini(i + 1, count - 1)] - path[maxi(i - 1, 0)]).normalized()
 			ups.append(Vector2(-t.y, t.x))
-		var centre := Vector2.ZERO
-		for q in section:
-			centre += q
-		centre /= section.size()
+		var centre := Res.average(section)
 		var at := func(i: int, q: Vector2) -> Vector3:
 			var p := path[i] + ups[i] * q.y
 			return Vector3(p.x, p.y, q.x)
@@ -1265,10 +1262,7 @@ static func _pour(g: Geo, w: float, depth: float, layout: Array, side: float, po
 			for i in count:
 				var q := outline[i]
 				outline[i] = q + (q - zmid).normalized() * ((_vn(q * 5.0 + Vector2(3.0, 1.0)) - 0.5) * 0.16 + (_vn(q * 14.0) - 0.5) * 0.05)
-		var centre := Vector2.ZERO
-		for p in outline:
-			centre += p
-		centre /= count
+		var centre := Res.average(outline)
 		# the rings from the outline in, and (first) its edge: a clean
 		# trowelled step down into the pour round it
 		var rings: Array[PackedVector3Array] = []

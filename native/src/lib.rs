@@ -9,6 +9,7 @@ mod landform_reserve;
 mod landform_rows;
 mod nav_cells;
 mod route_graph;
+mod sight_lines;
 mod smoke_set;
 mod soldier_body;
 mod unit_grid;

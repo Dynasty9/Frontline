@@ -1506,3 +1506,37 @@ main. Test: `native_walk.gd` walks twin worlds (native and script) tick for
 tick on flat ground, over hills and sliding into cover, comparing position,
 rotation, route and flags bit for bit, and checks the held ground against the
 map's own.
+
+## A look at a vehicle or a man in one native call (18 December 2026)
+
+The first piece of moving a soldier's target search to Rust. `SightLines`
+(native) answers `Combat.can_see_from` when the looker passes nothing through
+(a man on foot): the points of the target that show, the smoke between, the
+ray into the physics world and the ground, in the order the script asks them.
+For a vehicle it works out the three points itself (two over its middle, one
+off its nose, in a Vector3's floats as the script does) and passes its own
+body through, so the script builds no point array and no exclude array. The
+smoke clouds are the same `SmokeSet` the script asks, so the same cloud is
+tried first. Ground is still asked of the script (`ground_blocks`), and only
+for a line nothing struck. A looker aboard a vehicle still takes the script's
+look.
+
+The library's bindings carry no physics classes, and Godot 4.8's
+`intersect_ray_into` is newer than they are. Asking the engine by name
+(`Object.set`, `Object.call`) cost more than the script's own look: a first
+version was 20 to 40% slower a look. So the query's `set_from` and `set_to`
+and the space's `intersect_ray_into` are looked up once in the engine's
+ClassDB by name and hash (the 4.8 API) and called straight. The query is its
+own, with its mask set once and its exclude set only when the vehicle looked
+at changes.
+
+A look, 20,000 times in a test scene (2 walls apart, one body passed
+through): a vehicle 3.0 -> 2.1 us, with smoke about 3.8 -> 2.1 us; a man
+about the same (1.9-2.7 -> 2.0-2.3 us). Stress battle (480 units, combat, map
+2048), 12 paired runs over seeds 1-6: soldiers 18.2 ms a tick on main and
+17.7 ms here, median pair -0.3 ms, the spread of a pair -3.3 to +1.7 ms. Five
+fingerprinted battles (attack s3, breach s2, tank s1, tactics s5, stress 160)
+are identical to main. Tests: `combat_rays.gd` looks at a vehicle 300 times
+from twin combats (native and script, smoke and bodies passed through) and
+compares every answer; `perception-recheck.gd` counts the native rays and
+smoke tests too, so every look is still seen to ask afresh.
