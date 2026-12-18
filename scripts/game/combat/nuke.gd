@@ -69,12 +69,10 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 	world.note_heavy_impact(p)
 	_hit_men(p)
 	_hit_vehicles(p, team, by)
-	_hit_buildings(p)
-	_raze.call_deferred(p)  # (after what the blast brought down has fallen)
+	_blasts.append(Blast.new(p, team, by, _in_reach(p)))
 	for dr: Drone in world.drones.duplicate():
 		if not dr.dead and Defs.flat(dr.position - p).length() < BLAST_R * 1.5:
 			dr.shot_down()
-	_set_alight(p)
 	world.terrain.add_crater(p, 6.0)
 	_shake_squads(p)
 	world.battle.end_blame(was)
@@ -129,27 +127,105 @@ func _hit_vehicles(p: Vector3, team: int, by: int) -> void:
 			v.explosion_hit(p, {"dmg": 2200.0, "radius": BLAST_R, "veh_mult": 1.0, "size": 6.0, "team": team, "by": by})
 
 
-## The buildings: flattened in the fireball, holed and burning in the blast ring.
-func _hit_buildings(p: Vector3) -> void:
+## The shock on its way out over the trees and buildings round a burst. A town
+## and its trees are several hundred of them, and bringing them all down in the
+## tick of the burst held up the battle for half a second. So they go nearest
+## first, a few a tick, while the flash and the fireball swell over them.
+## They're counted, not timed: a seed's battle goes the same whatever the
+## computer.
+class Blast:
+	var p: Vector3
+	var team: int
+	var by: int
+	var left: Array[Structure]  # still to be reached, the nearest last
+	var step: int  # how many it reaches a tick
+
+	func _init(at: Vector3, side: int, owner: int, reach: Array[Structure]) -> void:
+		p = at
+		team = side
+		by = owner
+		left = reach
+		step = maxi(PER_TICK, ceili(float(reach.size()) / MOST_TICKS))
+
+
+const PER_TICK := 16
+const MOST_TICKS := 30  # (over a thick wood it takes more a tick rather than more than a second)
+var _blasts: Array[Blast] = []
+
+
+## The trees and buildings the blast may reach, the nearest last.
+func _in_reach(p: Vector3) -> Array[Structure]:
+	var out: Array[Structure] = []
 	for st: Structure in world.structures_near(p, BLAST_R * TREE_REACH + 4.0):
 		if st.gone:
 			continue
-		var sd: float = Defs.flat(st.position - p).length() - st.radius * 0.5
+		var sd := _distance(st, p)
 		# (a tree is blown down well beyond where a house still stands)
-		if st.skind == StructureKind.TREE and sd < BLAST_R * TREE_REACH:
-			st.hit_from = p
-			st.take_damage(st.max_hp * 2.0 + 500.0, null)
+		if sd <= BLAST_R or (st.skind == StructureKind.TREE and sd < BLAST_R * TREE_REACH):
+			out.append(st)
+	out.sort_custom(func(a: Structure, b: Structure) -> bool:
+		var da := _reached_at(a, p)
+		var db := _reached_at(b, p)
+		return da > db if da != db else a.eid > b.eid)
+	return out
+
+
+static func _distance(st: Structure, p: Vector3) -> float:
+	return Defs.flat(st.position - p).length() - st.radius * 0.5
+
+
+## How far out the blast gets to it. A roof goes with the first of the walls
+## under it: left up until the blast was at its middle, it would go dark as
+## each wall was hit, and every player's computer build it again for that,
+## only for it to fall a moment later.
+static func _reached_at(st: Structure, p: Vector3) -> float:
+	var d := Defs.flat(st.position - p).length()
+	return d - st.radius if st.skind == StructureKind.ROOF else d
+
+
+## A tick of a blast: the next few it reaches; then, once it has passed, the
+## cars thrown, the fires lit and what's left swept away. True when it's done.
+func _spread(b: Blast) -> bool:
+	var was: Array = world.battle.blame(b.by, b.team)
+	# (trees stand close: each shades the same ground as the next, and the
+	# routes over it are worked out again once for all that fall this tick)
+	world.terrain.hold_nav()
+	for i in mini(b.step, b.left.size()):
+		var st: Structure = b.left.pop_back()
+		if not is_instance_valid(st) or st.gone:
 			continue
-		if sd > BLAST_R:
-			continue
-		st.hit_from = p
-		st.hole_from = p
-		var k := clampf(1.0 - maxf(0.0, sd - FIREBALL_R) / (BLAST_R - FIREBALL_R), 0.1, 1.0)
-		var sdmg: float = (st.max_hp * 1.5 + 2000.0) if sd < FIREBALL_R else 3000.0 * k * k
-		if st.skind in SURVIVE:
-			sdmg = minf(sdmg, st.hp - st.max_hp * 0.4)  # (battered, never one press of a button that ends the battle)
-		if sdmg > 0.0:
-			st.take_damage(sdmg, null)
+		_hit_building(st, b.p)
+		# (cars and crates are thrown before they're swept away: _toss)
+		if not st.gone and not st.skind in [StructureKind.CAR, StructureKind.CRATES] and _razed(st, b.p):
+			_raze(st)
+	world.terrain.release_nav()
+	var done := b.left.is_empty()
+	if done:
+		_toss(b.p)
+		_set_alight(b.p)
+		_sweep.call_deferred(b.p)  # (after what the blast brought down has fallen)
+	world.battle.end_blame(was)
+	return done
+
+
+## One tree or building as the blast gets to it: flattened in the fireball,
+## holed and burning in the blast ring.
+func _hit_building(st: Structure, p: Vector3) -> void:
+	st.hit_from = p
+	if st.skind == StructureKind.TREE:
+		st.take_damage(st.max_hp * 2.0 + 500.0, null)
+		return
+	var sd := _distance(st, p)
+	st.hole_from = p
+	var k := clampf(1.0 - maxf(0.0, sd - FIREBALL_R) / (BLAST_R - FIREBALL_R), 0.1, 1.0)
+	var sdmg: float = (st.max_hp * 1.5 + 2000.0) if sd < FIREBALL_R else 3000.0 * k * k
+	if st.skind in SURVIVE:
+		sdmg = minf(sdmg, st.hp - st.max_hp * 0.4)  # (battered, never one press of a button that ends the battle)
+	if sdmg > 0.0:
+		st.take_damage(sdmg, null)
+
+
+func _toss(p: Vector3) -> void:
 	for st: Structure in world.structures_near(p, BLAST_R):
 		if not st.gone and st.skind in [StructureKind.CAR, StructureKind.CRATES]:
 			st.toss_from(p, 22.0)  # (thrown as a shell's blast throws them a few metres off)
@@ -179,20 +255,30 @@ func _shake_squads(p: Vector3) -> void:
 ## blast didn't bring down is swept away to low heaps of rubble, the ground
 ## round it a wasteland. (The real thing leaves foundations and a carpet of
 ## brick a man's knee high where a street was.)
-func _raze(p: Vector3) -> void:
+func _razed(st: Structure, p: Vector3) -> bool:
+	return st.skind in RAZED and Defs.flat(st.position - p).length() <= BLAST_R
+
+
+func _sweep(p: Vector3) -> void:
 	for st: Structure in world.structures_near(p, BLAST_R + 6.0):
-		if st.gone or not st.skind in RAZED or Defs.flat(st.position - p).length() > BLAST_R:
-			continue
-		if st.skind == StructureKind.HOUSE_WALL and st.size.x > 1.5:
-			world.spawn("structure", {"skind": "rubble", "pos": st.position, "yaw": st.yaw, "size": Vector3(st.size.x * 0.8, st._rubble_of(), 1.2)})
-		elif st.skind == StructureKind.CAR:
-			world.spawn("structure", {"skind": "wreck", "pos": st.position, "yaw": st.yaw, "variant": 6})
-		world.fx_event([Fx.DEBRIS, st.position + Vector3(0, 1.0, 0), Color(0.14, 0.13, 0.12), 6])
-		world.despawn(st)
-		world.stat("nuke_razed")
+		if not st.gone and _razed(st, p):
+			_raze(st)
+
+
+func _raze(st: Structure) -> void:
+	if st.skind == StructureKind.HOUSE_WALL and st.size.x > 1.5:
+		world.spawn("structure", {"skind": "rubble", "pos": st.position, "yaw": st.yaw, "size": Vector3(st.size.x * 0.8, st._rubble_of(), 1.2)})
+	elif st.skind == StructureKind.CAR:
+		world.spawn("structure", {"skind": "wreck", "pos": st.position, "yaw": st.yaw, "variant": 6})
+	world.fx_event([Fx.DEBRIS, st.position + Vector3(0, 1.0, 0), Color(0.14, 0.13, 0.12), 6])
+	world.despawn(st)
+	world.stat("nuke_razed")
 
 
 func tick(dt: float) -> void:
+	for i in range(_blasts.size() - 1, -1, -1):
+		if _spread(_blasts[i]):
+			_blasts.remove_at(i)
 	if zones.is_empty():
 		return
 	for i in range(zones.size() - 1, -1, -1):
