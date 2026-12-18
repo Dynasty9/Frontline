@@ -311,10 +311,7 @@ static func extrusion(key: String, outline: PackedVector2Array, depth: float) ->
 		return m
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
-	var c := Vector2.ZERO
-	for p in outline:
-		c += p
-	c /= outline.size()
+	var c := Res.average(outline)
 	var hz := depth * 0.5
 	var count := outline.size()
 	for i in count:

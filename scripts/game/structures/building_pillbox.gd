@@ -252,10 +252,7 @@ static func solid(key: String, rings: Array) -> ArrayMesh:
 	var n := PackedVector3Array()
 	var first: PackedVector2Array = rings[0][1]
 	var count := first.size()
-	var mid := Vector2.ZERO
-	for q in first:
-		mid += q
-	mid /= count
+	var mid := Res.average(first)
 	for r in rings.size() - 1:
 		var y0: float = rings[r][0]
 		var y1: float = rings[r + 1][0]
@@ -275,10 +272,7 @@ static func solid(key: String, rings: Array) -> ArrayMesh:
 	for end: int in [0, rings.size() - 1]:
 		var y: float = rings[end][0]
 		var o: PackedVector2Array = rings[end][1]
-		var c := Vector2.ZERO
-		for q in o:
-			c += q
-		c /= count
+		var c := Res.average(o)
 		for i in count:
 			var j := (i + 1) % count
 			BuildingKit._tri(v, n, Vector3(c.x, y, c.y), Vector3(o[i].x, y, o[i].y), Vector3(o[j].x, y, o[j].y), Vector3.DOWN if end == 0 else Vector3.UP)
