@@ -678,9 +678,16 @@ func _surface_weight(idx: int, vehicle: bool) -> float:
 
 # --- building the map ------------------------------------------------------------------
 
+## Lays roads over the ground, every cell within `half_w` of a line. In a battle
+## a lorry's new road mostly runs along roads that are there already, each
+## stretch over the end of the last: nine cells in ten of a long one were road,
+## and working out their routes afresh, to the answer they had, was most of a
+## 125 ms tick when a town fell. Nav hears of everything else that changes a
+## cell as it happens, so only ground that becomes road is news to it.
 func paint_roads(polys: Array, half_w := 2.2) -> void:
+	var routed: bool = world.nav and world.nav.hnav_i and world.nav.hnav_i.built
 	# (a cell that's road already is passed over while the ground is fresh: see _fresh)
-	var keep: bool = _fresh and not (world.nav and world.nav.hnav_i and world.nav.hnav_i.built)
+	var keep: bool = _fresh and not routed
 	for poly: Variant in polys:
 		var pts: PackedVector3Array = poly
 		for k in range(pts.size() - 1):
@@ -714,6 +721,9 @@ func paint_roads(polys: Array, half_w := 2.2) -> void:
 					var c := Vector3(x - H + 0.5, 0, z - H + 0.5)
 					var d := c.distance_to(sa + ab * clampf((c - sa).dot(ab) / l2, 0.0, 1.0)) if dot else c.distance_to(sa)
 					if d <= half_w:
+						if routed and was == ROAD:
+							_refresh_cover(row + x)
+							continue
 						base[row + x] = ROAD
 						_refresh_cell(row + x)
 	version += 1
@@ -744,8 +754,7 @@ var _queue := PackedInt32Array()
 ## nothing then, so paint_roads passes over it - the map's roads are painted
 ## three times while a battle's laid out, each stretch over the one before.
 ## (After a recompute it would: a road cell with nothing round it is "no
-## cover" there, "exposed" from _refresh_cell. And once the routes' graphs are
-## built, Nav marks every cell it's told of for a repair.)
+## cover" there, "exposed" from _refresh_cell.)
 var _fresh := true
 
 
@@ -1235,13 +1244,18 @@ func _add_slot(lay: CoverLay, st: Variant) -> void:
 
 
 func _refresh_cell(i: int) -> void:
+	_refresh_cover(i)
+	_nav_refresh(i)
+
+
+## The cover the ground gives in a cell, unless something standing there gives more.
+func _refresh_cover(i: int) -> void:
 	var lvl: int = cov[i] - 1
 	var d: int = cdir[i]
 	if lvl <= LIGHT and (d == 255 or d == OMNI):
 		var b := _base_cover(i)
 		cov[i] = b + 1
 		cdir[i] = OMNI if b == LIGHT else 255
-	_nav_refresh(i)
 
 
 ## _refresh_cell for each of `cells`, in turn (the same, without two calls a cell).
