@@ -1598,6 +1598,38 @@ every frame), each worth most of a frame:
   (`SlicedBuild.reap`), when its ending is long over; all are joined on the
   way out.
 
+## A captured town no longer works out its old roads again (18 December 2026)
+
+The first four minutes of an AI battle are flat now (worst tick 11 ms), so this
+looked further in. Over 20 minutes on seeds 3 and 7, the worst ticks by far
+were all one thing: a town captured or a FOB finished lays out its side's supply
+roads again (`Rules.rebuild_network`), 35 to 127 ms in one tick. Four fifths
+of it was `TerrainMap.paint_roads`. A lorry's road mostly follows roads that
+are there already and each stretch overlaps the last: of the 8,084 cells
+painted at the worst capture, 615 were new road. The other 7,469 were told to
+Nav too, which worked out each one's routes again. In every capture measured,
+not one came out different. Cover did, for some (a cover recompute leaves open
+road "no cover", painting it says "exposed"), so that is still worked out for
+each. Nav now hears only of ground that becomes road.
+
+| headless AI battle, 2048 m map, 2-core cloud, 3 paired runs each | main | this |
+| --- | --- | --- |
+| seed 3, 800 s: worst tick | 128.5 / 123.1 / 126.9 ms | 41.4 / 38.8 / 42.3 ms |
+| seed 3: ticks over 33 ms / 50 ms | 5 / 2 in each | 1 / 0 in each |
+| seed 3: p99 | 6.1 / 6.1 / 6.1 ms | 6.1 / 6.1 / 6.0 ms |
+| seed 7, 400 s: worst tick | 44.6 / 44.3 / 42.6 ms | 21.5 / 20.2 / 24.2 ms |
+| seed 7: ticks over 33 ms | 1 in each | 0 in each |
+
+The battles are the same as main's (400 of 400 fingerprints on seed 3, 199 of
+199 on seed 7). Test: `road_updates.gd` lays a lorry's road along a cratered,
+burning one and checks that only new road is told to Nav, that every cell's
+routes were up to date all the same, and that cover matches the old way.
+
+What's left of the 40 ms tick is mostly the routes themselves (one across the
+map to the town is 15 ms, the side's other roads are planned again beside it)
+and the new cells. After it come the AI commanders, 20 to 30 ms a think at
+311, 717 and 793 s on seed 3.
+
 ## A tank a man can't hurt no longer keeps him on every tick (18 December 2026)
 
 Counted over 20 s of the 480-man combat battle, about 350 men a tick run
