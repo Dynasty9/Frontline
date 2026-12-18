@@ -442,6 +442,18 @@ func _fill_list(preferred: String) -> void:
 			vis.append(e)
 			if e.key == preferred:
 				selected = e
+	_show_counts(counts, vis.size())
+	for e in vis:
+		_list.add_child(_list_row(e))
+	if not vis.is_empty():
+		if selected.is_empty():
+			selected = vis[0]
+		if selected.key != _sel:
+			_select(selected)
+
+
+## The categories' counts on their buttons, and the list's heading.
+func _show_counts(counts: Dictionary, shown: int) -> void:
 	for k: Variant in _cat_btns:
 		var cb: Button = _cat_btns[k]
 		var cn: int = counts.get(k, 0)
@@ -453,49 +465,47 @@ func _fill_list(preferred: String) -> void:
 		if c[0] == _cat:
 			cname = String(c[1])
 	(_list_head.get_node("Text") as Label).text = cname
-	(_list_head.get_node("Count") as Label).text = "%d" % vis.size()
-	for e in vis:
-		var b := _row_button(44)
-		var row := _row_box(b)
-		row.add_theme_constant_override("separation", 10)
-		var mk := SideMark.new()
-		mk.team = int(e.team)
-		mk.both = bool(e.get("both", false))
-		mk.dy = -8.0  # level with the name, the first of the two lines
-		mk.custom_minimum_size = Vector2(8, 0)
-		mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(mk)
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 1)
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.alignment = BoxContainer.ALIGNMENT_CENTER
-		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(col)
-		var n := UiKit.caps(String(e.name), 13, UiKit.TEXT)
-		n.clip_text = true
-		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(n)
-		# its figures as a code (a drill's is when it happens, which is a sentence)
-		var sub := String(e.get("sub", ""))
-		var s2 := UiKit.label(sub, 11, UiKit.FAINT) if e.cat == "drills" else UiKit.mono_label(sub.to_upper(), 11, UiKit.FAINT)
-		s2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		s2.clip_text = true
-		s2.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		col.add_child(s2)
-		var k: String = e.key
-		b.set_meta("key", k)
-		b.set_meta("name", n)
-		b.set_meta("rest", UiKit.TEXT)
-		b.set_pressed_no_signal(e.key == _sel)
-		_paint(b)
-		b.pressed.connect(_select.bind(e))
-		_list.add_child(b)
-	if not vis.is_empty():
-		if selected.is_empty():
-			selected = vis[0]
-		if selected.key != _sel:
-			_select(selected)
+	(_list_head.get_node("Count") as Label).text = "%d" % shown
+
+
+## One entry's row in the list: side mark, name, its figures.
+func _list_row(e: Dictionary) -> Button:
+	var b := _row_button(44)
+	var row := _row_box(b)
+	row.add_theme_constant_override("separation", 10)
+	var mk := SideMark.new()
+	mk.team = int(e.team)
+	mk.both = bool(e.get("both", false))
+	mk.dy = -8.0  # level with the name, the first of the two lines
+	mk.custom_minimum_size = Vector2(8, 0)
+	mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(mk)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 1)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(col)
+	var n := UiKit.caps(String(e.name), 13, UiKit.TEXT)
+	n.clip_text = true
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(n)
+	# its figures as a code (a drill's is when it happens, which is a sentence)
+	var sub := String(e.get("sub", ""))
+	var s2 := UiKit.label(sub, 11, UiKit.FAINT) if e.cat == "drills" else UiKit.mono_label(sub.to_upper(), 11, UiKit.FAINT)
+	s2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s2.clip_text = true
+	s2.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	col.add_child(s2)
+	var k: String = e.key
+	b.set_meta("key", k)
+	b.set_meta("name", n)
+	b.set_meta("rest", UiKit.TEXT)
+	b.set_pressed_no_signal(e.key == _sel)
+	_paint(b)
+	b.pressed.connect(_select.bind(e))
+	return b
 
 
 func _select(e: Dictionary) -> void:
@@ -686,6 +696,19 @@ func _make_view() -> Control:
 	_view.add_child(_stage)
 	# A survey bay: soft light on the model, measured floor markings below it.
 	# The same procedural stage serves the game and the browser without textures.
+	_stage.add_child(_bay_environment())
+	_add_bay_lights()
+	_add_floor()
+	_turn = Node3D.new()
+	_stage.add_child(_turn)
+	_cam = Camera3D.new()
+	_cam.fov = 28.0  # a longer lens: less of the toy-like close-up distortion
+	_stage.add_child(_cam)
+	return svc
+
+
+## The survey bay's sky, ambient light and grading, as a WorldEnvironment.
+func _bay_environment() -> WorldEnvironment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -716,7 +739,11 @@ func _make_view() -> Control:
 	env.adjustment_contrast = 1.06
 	var we := WorldEnvironment.new()
 	we.environment = env
-	_stage.add_child(we)
+	return we
+
+
+## Key, rim and fill lights on the model.
+func _add_bay_lights() -> void:
 	var key := DirectionalLight3D.new()
 	key.rotation = Vector3(deg_to_rad(-52), deg_to_rad(-38), 0)
 	key.light_energy = 1.4
@@ -735,6 +762,10 @@ func _make_view() -> Control:
 	fill.light_energy = 0.85
 	fill.light_color = Color(0.85, 0.88, 0.95)
 	_stage.add_child(fill)
+
+
+## The measured floor under the model.
+func _add_floor() -> void:
 	_floor = MeshInstance3D.new()
 	var fm := PlaneMesh.new()
 	fm.size = Vector2(2000, 2000)  # no visible platform edge when inspecting a large aircraft
@@ -745,12 +776,6 @@ func _make_view() -> Control:
 	_floor_mat.shader = fsh
 	_floor.material_override = _floor_mat
 	_stage.add_child(_floor)
-	_turn = Node3D.new()
-	_stage.add_child(_turn)
-	_cam = Camera3D.new()
-	_cam.fov = 28.0  # a longer lens: less of the toy-like close-up distortion
-	_stage.add_child(_cam)
-	return svc
 
 
 func _view_input(ev: InputEvent) -> void:
@@ -1095,62 +1120,93 @@ func _cover_diorama(key: String, side: int) -> Node3D:
 		return null
 	var g := Node3D.new()
 	var h: float = c[5]
-	var ut := "rifleman" if side != 1 else "fighter"
 	var man_z := 0.0
 	var man_x := 0.0
 	var man_y := 0.0
 	match String(c[2]):
 		"":
-			if key == "c_crater":
-				# a shallow bowl: a ring of thrown-up earth
-				for i in 18:
-					var a := TAU * i / 18.0
-					var lump := MeshInstance3D.new()
-					lump.mesh = Res.sphere(0.5, 8)
-					lump.scale = Vector3(1.25, 0.42 + 0.08 * sin(i * 2.3), 1.0)
-					lump.position = Vector3(cos(a) * 1.75, 0.0, sin(a) * 1.75)
-					lump.rotation.y = -a
-					Mats.apply(lump, "earth")
-					g.add_child(lump)
-				man_z = 0.55
-			else:
-				for i in 3:
-					var pivot := Node3D.new()
-					TreeModels.tree_model(pivot, 11 + i * 5, 0)
-					pivot.position = Vector3(-1.6 + i * 1.9, 0, -1.2 - (i % 2) * 1.3)
-					g.add_child(pivot)
-				man_z = 0.4
+			man_z = _cover_ground(g, key)
 		"trench":
 			g.add_child(_trench_diorama())
 			man_z = TrenchNet.HALF_W - 0.34
 			h = 1.52  # the diorama's sandbags sit a little higher than the game's parapet
 		_:
-			var st := Structure.preview_model(String(c[2]), -1, int(c[3]), c[4] as Vector3)
-			if c[2] in ["car", "wreck"]:
-				st.rotation.y = PI * 0.5  # broadside on
-			g.add_child(st)
-			var half := 0.25
-			match String(c[2]):
-				"sandbags", "barricade":
-					half = 0.45
-				"hesco":
-					half = 0.53
-				"car":
-					half = 0.9
-				"crates":
-					half = 0.62
-				"wreck":
-					half = 1.7
-				"rubble":
-					half = 0.7
-				"house_wall":
-					half = 0.2
-				"low_wall":
-					half = float((c[4] as Vector3).z) * 0.5
-			man_z = half + Cover.offset(h)
-			if h >= Cover.STAND_MAX:
-				man_z = half + 0.5
-				man_x = float((c[4] as Vector3).x) * 0.5 - 0.35
+			var at := _cover_piece(g, c, h)
+			man_x = at.x
+			man_z = at.y
+	var sm := _fighting_man("rifleman" if side != 1 else "fighter", side, h)
+	if key == "c_trench":
+		var hold := g.get_child(0) as Node3D
+		sm.position = Vector3(0.6, TrenchNet.FLOOR_Y + 0.025, -man_z)
+		hold.add_child(sm)
+		return g
+	sm.position = Vector3(man_x, man_y, man_z)
+	g.add_child(sm)
+	return g
+
+
+## Natural cover into g: a crater's ring of thrown-up earth, or a stand of
+## trees. Returns how far in front of it the man lies.
+func _cover_ground(g: Node3D, key: String) -> float:
+	if key == "c_crater":
+		# a shallow bowl: a ring of thrown-up earth
+		for i in 18:
+			var a := TAU * i / 18.0
+			var lump := MeshInstance3D.new()
+			lump.mesh = Res.sphere(0.5, 8)
+			lump.scale = Vector3(1.25, 0.42 + 0.08 * sin(i * 2.3), 1.0)
+			lump.position = Vector3(cos(a) * 1.75, 0.0, sin(a) * 1.75)
+			lump.rotation.y = -a
+			Mats.apply(lump, "earth")
+			g.add_child(lump)
+		return 0.55
+	for i in 3:
+		var pivot := Node3D.new()
+		TreeModels.tree_model(pivot, 11 + i * 5, 0)
+		pivot.position = Vector3(-1.6 + i * 1.9, 0, -1.2 - (i % 2) * 1.3)
+		g.add_child(pivot)
+	return 0.4
+
+
+## A built piece of cover (COVER entry c, h high) into g. Returns where the man
+## goes: x along it (round its end when it is too tall to fire over), y out in
+## front of it.
+func _cover_piece(g: Node3D, c: Array, h: float) -> Vector2:
+	var st := Structure.preview_model(String(c[2]), -1, int(c[3]), c[4] as Vector3)
+	if c[2] in ["car", "wreck"]:
+		st.rotation.y = PI * 0.5  # broadside on
+	g.add_child(st)
+	var half := _cover_half(String(c[2]), c[4] as Vector3)
+	if h >= Cover.STAND_MAX:
+		return Vector2(float((c[4] as Vector3).x) * 0.5 - 0.35, half + 0.5)
+	return Vector2(0.0, half + Cover.offset(h))
+
+
+## Half a piece of cover's depth, from its middle to the side the man is on.
+static func _cover_half(kind: String, dims: Vector3) -> float:
+	match kind:
+		"sandbags", "barricade":
+			return 0.45
+		"hesco":
+			return 0.53
+		"car":
+			return 0.9
+		"crates":
+			return 0.62
+		"wreck":
+			return 1.7
+		"rubble":
+			return 0.7
+		"house_wall":
+			return 0.2
+		"low_wall":
+			return dims.z * 0.5
+	return 0.25
+
+
+## A man fighting from cover h high: kneeling or lying over it, standing at a
+## chest-high one, leaning round a tall one, or kneeling in the open.
+func _fighting_man(ut: String, side: int, h: float) -> SoldierModel:
 	var sm := SoldierModel.new()
 	sm.build(ut, side, 17)
 	var post := Soldier.Post.CROUCH
@@ -1164,14 +1220,7 @@ func _cover_diorama(key: String, side: int) -> Node3D:
 		post = [Soldier.Post.PRONE, Soldier.Post.CROUCH, Soldier.Post.STAND][Cover.stance(h)]
 	for i in 8:
 		sm.pose(0.5, 0, post, Soldier.Act.SHOOT, 0.0, false, false)
-	if key == "c_trench":
-		var hold := g.get_child(0) as Node3D
-		sm.position = Vector3(0.6, TrenchNet.FLOOR_Y + 0.025, -man_z)
-		hold.add_child(sm)
-		return g
-	sm.position = Vector3(man_x, man_y, man_z)
-	g.add_child(sm)
-	return g
+	return sm
 
 
 ## A soldier mid-drill, with what it's about: a grenade on the ground, the
@@ -1383,7 +1432,24 @@ void fragment() {
 
 static func build_entries() -> Array:
 	var out := []
-	# who carries / mounts each weapon
+	var users := _weapon_users()
+	var squads_of := _unit_squads()
+	_weapon_entries(out, users)
+	_infantry_entries(out, squads_of)
+	_squad_entries(out)
+	_vehicle_entries(out)
+	_garage_entries(out)
+	_building_entries(out)
+	_town_entry(out)
+	_support_entries(out)
+	_cover_entries(out)
+	_drill_entries(out)
+	_upgrade_entries(out)
+	return out
+
+
+## Who carries or mounts each weapon: weapon key -> names.
+static func _weapon_users() -> Dictionary:
 	var users := {}
 	for u: Variant in Defs.UNITS:
 		var w: String = Defs.UNITS[u].weapon
@@ -1395,22 +1461,32 @@ static func build_entries() -> Array:
 			users[vw] = users.get(vw, []) + [String(Defs.VEHICLES[v].name)]
 	users["mmg"] = users.get("mmg", []) + ["MG Nest"]
 	users["m2"] = users.get("m2", []) + [".50 Cal Nest"]
+	return users
+
+
+## The squads each man serves in: unit key -> squad names.
+static func _unit_squads() -> Dictionary:
 	var squads_of := {}
 	for sq: Variant in Defs.SQUADS:
 		for m: Variant in Defs.SQUADS[sq].members:
 			if not String(Defs.SQUADS[sq].name) in squads_of.get(m, []):
 				squads_of[m] = squads_of.get(m, []) + [String(Defs.SQUADS[sq].name)]
-	# category maxima for the bars
-	var mx := func(table: Dictionary, f: Callable) -> float:
-		var best := 0.001
-		for k: Variant in table:
-			best = maxf(best, float(f.call(table[k])))
-		return best
+	return squads_of
 
-	# weapons
-	var wmax := {"dmg": mx.call(Defs.WEAPONS, func(w: Variant) -> Variant: return w.dmg), "range": mx.call(Defs.WEAPONS, func(w: Variant) -> Variant: return w.range),
-		"rpm": mx.call(Defs.WEAPONS, func(w: Variant) -> Variant: return 60.0 / float(w.interval)), "supp": mx.call(Defs.WEAPONS, func(w: Variant) -> Variant: return w.supp),
-		"dps": mx.call(Defs.WEAPONS, func(w: Variant) -> Variant: return _dps(w)), "acc": mx.call(Defs.WEAPONS, func(w: Variant) -> Variant: return w.acc)}
+
+## The largest of f over a table's entries (a category maximum for the bars).
+static func _max_of(table: Dictionary, f: Callable) -> float:
+	var best := 0.001
+	for k: Variant in table:
+		best = maxf(best, float(f.call(table[k])))
+	return best
+
+
+## The manual's entries for the weapons, each with who carries or mounts it.
+static func _weapon_entries(out: Array, users: Dictionary) -> void:
+	var wmax := {"dmg": _max_of(Defs.WEAPONS, func(w: Variant) -> Variant: return w.dmg), "range": _max_of(Defs.WEAPONS, func(w: Variant) -> Variant: return w.range),
+		"rpm": _max_of(Defs.WEAPONS, func(w: Variant) -> Variant: return 60.0 / float(w.interval)), "supp": _max_of(Defs.WEAPONS, func(w: Variant) -> Variant: return w.supp),
+		"dps": _max_of(Defs.WEAPONS, func(w: Variant) -> Variant: return _dps(w)), "acc": _max_of(Defs.WEAPONS, func(w: Variant) -> Variant: return w.acc)}
 	for k: Variant in Defs.WEAPONS:
 		if not users.has(k):
 			continue  # nothing in the game carries it
@@ -1454,8 +1530,10 @@ static func build_entries() -> Array:
 			],
 			"rel": ["Used by: " + ", ".join(users.get(k, []))]})
 
-	# infantry
-	var hmax: float = mx.call(Defs.UNITS, func(u: Variant) -> Variant: return u.hp)
+
+## The manual's entries for the men, each with the squads he serves in.
+static func _infantry_entries(out: Array, squads_of: Dictionary) -> void:
+	var hmax: float = _max_of(Defs.UNITS, func(u: Variant) -> Variant: return u.hp)
 	for k: Variant in Defs.UNITS:
 		var u: Dictionary = Defs.UNITS[k]
 		var wk: String = u.weapon
@@ -1488,9 +1566,11 @@ static func build_entries() -> Array:
 			"desc": _unit_desc(u), "stats": st,
 			"rel": (["In: " + ", ".join(squads_of.get(k, []))] if squads_of.has(k) else [])})
 
-	# squads
-	var cmax: float = mx.call(Defs.SQUADS, func(s: Variant) -> Variant: return s.cost)
-	var fmax: float = mx.call(Defs.SQUADS, func(s: Variant) -> Variant: return _squad_fire(s))
+
+## The manual's entries for the squads.
+static func _squad_entries(out: Array) -> void:
+	var cmax: float = _max_of(Defs.SQUADS, func(s: Variant) -> Variant: return s.cost)
+	var fmax: float = _max_of(Defs.SQUADS, func(s: Variant) -> Variant: return _squad_fire(s))
 	for k: Variant in Defs.SQUADS:
 		var s: Dictionary = Defs.SQUADS[k]
 		var names := []
@@ -1511,10 +1591,12 @@ static func build_entries() -> Array:
 				["Training time", ("%d s" % int(s.time)) if not free else "-", -1.0],
 			], "rel": ["Members: " + ", ".join(names), ("Dropped by: the " + dropped) if dropped != "" else "Trained at: " + ("the Barracks" if not free else ("an IFV (Factory)" if int(s.team) == 0 else "a BTR (Factory)"))]})
 
-	# vehicles
-	var vhp: float = mx.call(Defs.VEHICLES, func(v: Variant) -> Variant: return v.hp)
-	var vsp: float = mx.call(Defs.VEHICLES, func(v: Variant) -> Variant: return v.speed)
-	var vco: float = mx.call(Defs.VEHICLES, func(v: Variant) -> Variant: return v.cost)
+
+## The manual's entries for the vehicles the game fields.
+static func _vehicle_entries(out: Array) -> void:
+	var vhp: float = _max_of(Defs.VEHICLES, func(v: Variant) -> Variant: return v.hp)
+	var vsp: float = _max_of(Defs.VEHICLES, func(v: Variant) -> Variant: return v.speed)
+	var vco: float = _max_of(Defs.VEHICLES, func(v: Variant) -> Variant: return v.cost)
 	for k: Variant in Defs.VEHICLES:
 		var v: Dictionary = Defs.VEHICLES[k]
 		var arm: String = ["none (soft-skinned)", "light (stops rifle fire)", "heavy (small arms bounce off)"][clampi(int(v.armor), 0, 2)]
@@ -1573,7 +1655,10 @@ static func build_entries() -> Array:
 			"role": String(v.get("faction", "aircraft" if v.get("air", false) else ("tracked" if v.get("tracked", false) else "wheeled"))),
 			"sub": "%d hp · %s" % [int(v.hp), ", ".join(guns) if not guns.is_empty() else "unarmed"], "pattern": String(v.get("pattern", PATTERN.get(k, ""))),
 			"desc": String(v.desc), "stats": st2, "rel": rel})
-	# the rest of the Arma 3 garage: aircraft, boats, civilian vehicles
+
+
+## The manual's entries for the rest of the garage.
+static func _garage_entries(out: Array) -> void:
 	for g: Variant in VehicleRoster.garage():
 		var gteam := -1
 		var gf: String = g[3]
@@ -1586,9 +1671,11 @@ static func build_entries() -> Array:
 			"stats": [["Role", g[4], -1.0], ["Crew / passengers", g[6], -1.0], ["Top speed", "%d km/h" % int(g[7]), clampf(float(g[7]) / 1500.0, 0.0, 1.0)], ["Armament", g[8], -1.0]],
 			"rel": ["Faction: " + gf]})
 
-	# buildings and defences
-	var bhp: float = mx.call(Defs.BUILDINGS, func(b: Variant) -> Variant: return b.hp)
-	var bco: float = mx.call(Defs.BUILDINGS, func(b: Variant) -> Variant: return b.cost)
+
+## The manual's entries for the buildings and defences.
+static func _building_entries(out: Array) -> void:
+	var bhp: float = _max_of(Defs.BUILDINGS, func(b: Variant) -> Variant: return b.hp)
+	var bco: float = _max_of(Defs.BUILDINGS, func(b: Variant) -> Variant: return b.cost)
 	for k: Variant in Defs.BUILDINGS:
 		var b: Dictionary = Defs.BUILDINGS[k]
 		var tms: Array = b.teams
@@ -1624,7 +1711,9 @@ static func build_entries() -> Array:
 			"sub": "%d supply · %d hp" % [int(b.cost), int(b.hp)], "pattern": PATTERN.get(k, ""),
 			"desc": String(b.desc), "stats": st3, "rel": rel})
 
-	# the towns: taken, not built
+
+## The manual's entries for the town supply dumps.
+static func _town_entry(out: Array) -> void:
 	out.append({"cat": "bases", "key": "town", "name": "Town supply dump", "team": -1, "both": true,
 		"sub": "taken, not built · %d-%d supply a minute" % [int(Defs.TOWN_YIELD[0]), int(Defs.TOWN_YIELD[1])],
 		"pattern": "a town's stores: crated goods on pallets, fuel drums, the flag of whoever holds it",
@@ -1636,10 +1725,12 @@ static func build_entries() -> Array:
 			["Ground to hold", "%d m / %d m ring" % [int(Defs.TOWN_RADIUS[0]), int(Defs.TOWN_RADIUS[1])], -1.0],
 		], "rel": ["On every map: the town in the middle, a village on each country road", "Trucks to the holder's nearest FOB"]})
 
-	# fire support
-	var sco: float = mx.call(Defs.SUPPORT, func(s: Variant) -> Variant: return s.cost)
-	var scd: float = mx.call(Defs.SUPPORT, func(s: Variant) -> Variant: return s.cooldown)
-	var srr: float = mx.call(Defs.SUPPORT, func(s: Variant) -> Variant: return 0.0 if s.get("recon", false) else s.r)  # (a recon flight's sight is on another scale)
+
+## The manual's entries for the fire support.
+static func _support_entries(out: Array) -> void:
+	var sco: float = _max_of(Defs.SUPPORT, func(s: Variant) -> Variant: return s.cost)
+	var scd: float = _max_of(Defs.SUPPORT, func(s: Variant) -> Variant: return s.cooldown)
+	var srr: float = _max_of(Defs.SUPPORT, func(s: Variant) -> Variant: return 0.0 if s.get("recon", false) else s.r)  # (a recon flight's sight is on another scale)
 	for k: Variant in Defs.SUPPORT:
 		var s2: Dictionary = Defs.SUPPORT[k]
 		if int(s2.team) < 0:
@@ -1657,7 +1748,9 @@ static func build_entries() -> Array:
 			] + ([["Drops", "%s (%d men)" % [String(Defs.SQUADS[String(s2.drop)].name), (Defs.SQUADS[String(s2.drop)].members as Array).size()], -1.0],
 				["Jumps from", "%d m, about %d s coming down" % [int(Defs.PARA.alt), int(Defs.PARA.alt / Defs.PARA.fall)], -1.0]] if s2.has("drop") else []), "rel": ["Called from the support panel or Z, from minute %s" % ["one", "two", "three", "four", "five", "six"][clampi(from_min - 1, 0, 5)]]})
 
-	# battlefield cover
+
+## The manual's entries for the battlefield cover.
+static func _cover_entries(out: Array) -> void:
 	for c: Variant in COVER:
 		var m := Cover.FORT if c[2] == "trench" else (Cover.mat_of({"skind": c[2], "variant": c[3]}) if c[2] != "" else (Cover.HARD if c[0] == "c_crater" else -1))
 		var h: float = c[5]
@@ -1676,7 +1769,9 @@ static func build_entries() -> Array:
 			"sub": "%s · %s" % [(Cover.MAT_NAMES[m] if m >= 0 else "Concealment"), how], "desc": c[7], "stats": cst,
 			"rel": ["Found: " + c[6]]})
 
-	# drills and reflexes
+
+## The manual's entries for the drills and reflexes.
+static func _drill_entries(out: Array) -> void:
 	for di in DRILLS.size():
 		var dr: Array = DRILLS[di]
 		out.append({"cat": "drills", "key": dr[0], "name": dr[1], "team": -1, "both": true,
@@ -1685,7 +1780,9 @@ static func build_entries() -> Array:
 			"rel": ["Every squad, both sides" if String(dr[0]).begins_with("s_") else (("The vehicles fitted with it" if String(dr[0]) in ["v_aps", "v_cram"] else "Every tank, IFV, APC and armed car") if String(dr[0]).begins_with("v_") else "Every soldier, both sides"),
 				"It fires on its own (see docs/FEATURES.md)" if String(dr[0]) in ["v_aps", "v_cram"] else "A behaviour tree decides it (see README)"]})
 
-	# upgrades
+
+## The manual's entries for the upgrades.
+static func _upgrade_entries(out: Array) -> void:
 	for k: Variant in Defs.UPGRADES:
 		var up: Dictionary = Defs.UPGRADES[k]
 		var ut: Array = up.teams
@@ -1693,7 +1790,6 @@ static func build_entries() -> Array:
 			"sub": "%d supply · %d s" % [int(up.cost), int(up.time)], "desc": String(up.desc), "stats": [
 				["Cost", "%d supply" % int(up.cost), -1.0], ["Research time", "%d s" % int(up.time), -1.0]],
 			"rel": ["Researched at the Research Post"]})
-	return out
 
 
 ## A man's job on his entry's role line: the first of these that fits him.

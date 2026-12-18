@@ -383,7 +383,7 @@ func _build_op_panel() -> void:
 	v.add_child(UiKit.spacer(18))
 	v.add_child(UiKit.header("Side", "", 15))
 	v.add_child(UiKit.spacer(4))
-	for sd in SIDES:
+	for sd: Variant in SIDES:
 		var sv: int = sd[0]
 		var row := _choice_row(String(sd[1]), String(sd[3]), Defs.TEAM_COLORS[sv] if sv >= 0 else UiKit.DIM)
 		row.custom_minimum_size.y = 42
@@ -397,7 +397,7 @@ func _build_op_panel() -> void:
 	# (two rows, one choice: picking in one row clears the other)
 	for r in range(0, MOODS.size(), MOOD_ROW):
 		var names := []
-		for m in MOODS.slice(r, r + MOOD_ROW):
+		for m: Variant in MOODS.slice(r, r + MOOD_ROW):
 			names.append(m[1])
 		var seg := UiSeg.make(names, 0 if r == 0 else -1, 15)
 		seg.custom_minimum_size.y = 36
@@ -427,7 +427,7 @@ func _build_op_panel() -> void:
 	v.add_child(UiKit.header("Opponent", "", 15))
 	v.add_child(UiKit.spacer(12))
 	var lv := []
-	for k in Defs.AI_LEVEL_KEYS:
+	for k: Variant in Defs.AI_LEVEL_KEYS:
 		lv.append(String(Defs.AI_LEVELS[k].name))
 	_ai_seg = UiSeg.make(lv, 1, 15)
 	_ai_seg.custom_minimum_size.y = 36

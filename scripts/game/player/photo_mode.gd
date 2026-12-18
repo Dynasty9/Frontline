@@ -81,9 +81,11 @@ var grain := 0.0
 var show_fog := false  # the fog of war's shading on the ground (only the drawing)
 var lens_fx := {}  # LENS_KEYS -> on, photo mode's own (Atmosphere.look_override while it's open)
 var supersample := true
-## How the battle is held: "director" (the pause key's speed), "replay", or ""
-## (multiplayer: it goes on).
-var held := ""
+## How photo mode holds the battle still: through the director (the pause
+## key's speed), through the replay's own speed, or not at all (multiplayer:
+## the battle goes on).
+enum Hold { NONE, DIRECTOR, REPLAY }
+var held := Hold.NONE
 
 var _saved := {}
 var _entered_frame := -1
@@ -176,14 +178,14 @@ func _save_state(cam: Camera3D, post: ShaderMaterial) -> void:
 
 ## The battle holds still, the way the pause key holds it.
 func _hold_battle() -> void:
-	held = ""
+	held = Hold.NONE
 	var rp := _replay()
 	if rp != null:
 		rp.photo_hold(true)
-		held = "replay"
+		held = Hold.REPLAY
 	elif can_pause():
 		world.director.set_speed_index(0)
-		held = "director"
+		held = Hold.DIRECTOR
 	if world.director:
 		world.director.active = false
 
@@ -309,11 +311,11 @@ func _release_battle() -> void:
 	if is_instance_valid(d):
 		d.active = bool(_saved.director)
 	match held:
-		"replay":
+		Hold.REPLAY:
 			var rp := _replay()
 			if rp != null:
 				rp.photo_hold(false)
-		"director":
+		Hold.DIRECTOR:
 			var i := int(_saved.speed_i)
 			if is_instance_valid(d):
 				d.set_speed_index(i)
@@ -321,7 +323,7 @@ func _release_battle() -> void:
 					# (it can no longer say: never leave a battle stopped that we stopped)
 					d.speed_i = i
 					Engine.time_scale = maxf(0.0001, Director.SPEEDS[i]) if i > 0 else 0.0
-	held = ""
+	held = Hold.NONE
 
 
 func toggle() -> void:

@@ -285,10 +285,7 @@ class Geo:
 		for i in count:
 			var t := (path[mini(i + 1, count - 1)] - path[maxi(i - 1, 0)]).normalized()
 			ups.append(Vector2(-t.y, t.x))
-		var centre := Vector2.ZERO
-		for q in section:
-			centre += q
-		centre /= section.size()
+		var centre := Res.average(section)
 		var at := func(i: int, q: Vector2) -> Vector3:
 			var p := path[i] + ups[i] * q.y
 			return Vector3(p.x, p.y, q.x)
@@ -410,17 +407,11 @@ static func swings(k: BuildingKit, col: Color, cradle: bool) -> void:
 						var lx := dx * (0.57 if dz > 0.0 else 0.79)
 						_chain(g, Vector3(x + dx * 0.75, 0.96, 0), Vector3(x + lx, lug + 0.01, dz))
 						# the shackle through the moulded lug on the cradle's rim
-						var ring := PackedVector3Array()
-						for a in 10:
-							ring.append(Vector3(x + lx + sin(TAU * a / 10.0) * 0.016, lug + cos(TAU * a / 10.0) * 0.024, dz))
-						g.pipe(ring, 0.0055, 5, true)
+						_shackle(g, x + lx, lug, dz, 0.016, 0.024)
 				else:
 					_chain(g, Vector3(x + dx, top - 0.115, 0), Vector3(x + dx * 0.93, 0.5, 0))
 					# the shackle the chain hangs the seat's clamp from, and the clamp
-					var ring := PackedVector3Array()
-					for a in 10:
-						ring.append(Vector3(x + dx * 0.93 + sin(TAU * a / 10.0) * 0.014, 0.5 + cos(TAU * a / 10.0) * 0.022, 0))
-					g.pipe(ring, 0.0055, 5, true)
+					_shackle(g, x + dx * 0.93, 0.5, 0.0, 0.014, 0.022)
 					g.box(Vector3(x + dx * 0.97, 0.47, 0), Vector3(0.035, 0.05, 0.19))), "galvanised", Transform3D.IDENTITY, STEEL, false)
 	k.part(_part("play_swing_seats|%s" % cradle, func(g: Geo) -> void:
 		for i in 2:
@@ -436,6 +427,15 @@ static func swings(k: BuildingKit, col: Color, cradle: bool) -> void:
 					strap.append(Vector2(x + t * 0.225, 0.448 + 0.022 * t * t + 0.012 * t * t * t * t))
 				g.sweep(strap, PackedVector2Array([Vector2(-0.085, -0.016), Vector2(0.085, -0.016), Vector2(0.092, 0.0), Vector2(0.085, 0.016),
 					Vector2(-0.085, 0.016), Vector2(-0.092, 0.0)]))), "rubber", Transform3D.IDENTITY, RUBBER)
+
+
+## A chain's shackle: an upright oval ring of steel rod round (cx, cy, cz),
+## `rx` across and `ry` high.
+static func _shackle(g: Geo, cx: float, cy: float, cz: float, rx: float, ry: float) -> void:
+	var ring := PackedVector3Array()
+	for a in 10:
+		ring.append(Vector3(cx + sin(TAU * a / 10.0) * rx, cy + cos(TAU * a / 10.0) * ry, cz))
+	g.pipe(ring, 0.0055, 5, true)
 
 
 ## A toddler's cradle seat hanging at `x`, facing +z: one rubber moulding,
@@ -1262,10 +1262,7 @@ static func _pour(g: Geo, w: float, depth: float, layout: Array, side: float, po
 			for i in count:
 				var q := outline[i]
 				outline[i] = q + (q - zmid).normalized() * ((_vn(q * 5.0 + Vector2(3.0, 1.0)) - 0.5) * 0.16 + (_vn(q * 14.0) - 0.5) * 0.05)
-		var centre := Vector2.ZERO
-		for p in outline:
-			centre += p
-		centre /= count
+		var centre := Res.average(outline)
 		# the rings from the outline in, and (first) its edge: a clean
 		# trowelled step down into the pour round it
 		var rings: Array[PackedVector3Array] = []

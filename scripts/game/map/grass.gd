@@ -1039,8 +1039,8 @@ const REEDY := 2
 static func bog_pool(detail: Image, p: Vector3) -> float:
 	if detail == null:
 		return -1.0
-	var pool := Atmosphere._detail_of(detail, p.x / 57.0 + 0.31, p.z / 57.0 + 0.31) * 0.7 + Atmosphere._detail_of(detail, p.x / 13.0 + 0.77, p.z / 13.0 + 0.77) * 0.3 - BOG_POOL
-	var lead := BOG_LEAD - absf(Atmosphere._detail_of(detail, p.x / 130.0 + 0.63, p.z / 130.0 + 0.63) * 0.8 + Atmosphere._detail_of(detail, p.x / 21.0 + 0.17, p.z / 21.0 + 0.17) * 0.2 - 0.5)
+	var pool := GroundCover.detail_of(detail, p.x / 57.0 + 0.31, p.z / 57.0 + 0.31) * 0.7 + GroundCover.detail_of(detail, p.x / 13.0 + 0.77, p.z / 13.0 + 0.77) * 0.3 - BOG_POOL
+	var lead := BOG_LEAD - absf(GroundCover.detail_of(detail, p.x / 130.0 + 0.63, p.z / 130.0 + 0.63) * 0.8 + GroundCover.detail_of(detail, p.x / 21.0 + 0.17, p.z / 21.0 + 0.17) * 0.2 - 0.5)
 	return maxf(pool, lead)
 
 
@@ -1241,10 +1241,10 @@ class ChunkJob:
 			for pd: Vector3 in ponds:
 				var d := Vector2(p.x - pd.x, p.z - pd.z).length()
 				keep = maxf(keep, lerpf(sparse, 1.0, smoothstep(pd.y + 30.0, pd.y + 8.0, d)))
-		return Atmosphere.grass_amount_of(landform, slopes, biome, p) * keep
+		return GroundCover.grass_amount_of(landform, slopes, biome, p) * keep
 
 	func moisture(p: Vector3) -> float:
-		return clampf(Atmosphere.moisture_of(surface, detail, landform, habitat, p) + damper, 0.0, 1.0)
+		return clampf(GroundCover.moisture_of(surface, detail, landform, habitat, p) + damper, 0.0, 1.0)
 
 	## How deep into a bog, 0..1 (the wear map's alpha: TerrainMap.bog).
 	func boggy(p: Vector3) -> float:

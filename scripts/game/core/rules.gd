@@ -201,13 +201,13 @@ func _support_tick() -> void:
 		var origin := pos + back + side * world.rng.randf_range(-40, 40)
 		origin.y = 3.0
 		var tgt: Vector3
-		var T: float
+		var t_total: float
 		var splash := false
 		if q.size() > 7:
 			# a battery's round: its aim point, the battery's aiming error and the
 			# gun's own dispersion, flown for the battery's time of flight
 			tgt = FireMission.fall(world.rng, pos, -back, q[4] as Vector2, q[7] as Vector3)
-			T = float(q[8]) + world.rng.randf_range(-0.2, 0.2)
+			t_total = float(q[8]) + world.rng.randf_range(-0.2, 0.2)
 			splash = bool(q[9])
 		else:
 			var rad: float = q[4]
@@ -215,10 +215,10 @@ func _support_tick() -> void:
 			var r := sqrt(world.rng.randf()) * rad
 			tgt = pos + Vector3(cos(a) * r, 0.0, sin(a) * r)
 			var speed: float = float({"grad": 140.0, "arty": 110.0}.get(pt, 60.0))
-			T = (4.5 if pt != "arty" else 6.0) + Defs.flat(tgt - origin).length() / float(speed)
+			t_total = (4.5 if pt != "arty" else 6.0) + Defs.flat(tgt - origin).length() / float(speed)
 		if pt == "mortar_illum":
 			tgt = world.flares.burst_point(tgt)  # (fuzed to burst high over the spot)
-		world.spawn("projectile", {"ptype": pt, "team": team, "pos": origin, "origin": origin, "target": tgt, "T": T, "thrower": 0, "by": int(q[6]), "aim": pos, "splash": splash})
+		world.spawn("projectile", {"ptype": pt, "team": team, "pos": origin, "origin": origin, "target": tgt, "T": t_total, "thrower": 0, "by": int(q[6]), "aim": pos, "splash": splash})
 		if pt in ["mortar", "mortar_smoke", "mortar_illum", "arty"] and world.rng.randf() < 0.5:
 			world.fx_event([Fx.FAR_SOUND, "mortar" if pt != "arty" else "cannon", -14.0, pos])
 

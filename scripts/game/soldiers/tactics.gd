@@ -189,7 +189,7 @@ static func _recon_by_fire(q: Squad, cover: Array) -> void:
 		if o.team == q.team and o.life == Soldier.Life.ALIVE:
 			return  # friends over there
 	var gunner: Soldier = null
-	for m in cover:
+	for m: Variant in cover:
 		if m.wdef.is_empty() or m.utype in ["medic", "r_medic"] or m.suppression > 30.0:
 			continue
 		if gunner == null or m.utype in Soldier.MG_TYPES:
@@ -246,7 +246,7 @@ static func can_clear(q: Squad) -> bool:
 		return false
 	q.bt_cd["clear"] = q.world.time + 2.0
 	var cl: Soldier = q.breach_by
-	if cl != null and is_instance_valid(cl) and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
+	if is_instance_valid(cl) and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
 		return false
 	var alive := q.alive_members()
 	if alive.size() < 2 or SquadBrain.avg_supp(alive) > 25.0:

@@ -150,6 +150,24 @@ var _voxels: Texture2DArray
 var _tile_full := PackedByteArray()  # 1: the tile has something in it
 var _tile_dirty := PackedByteArray()  # 1: queued for laying
 var _tile_queue: Array[int] = []
+## what each laid tile holds (its cubes' bytes, as uploaded), so a structure
+## that appears is laid into it alone rather than the tile laid again; and
+## the ground's height under each of its columns, which never changes once the
+## landform is in (craters are the deformation's, traced from its texture)
+var _tile_bytes: Array[PackedByteArray] = []
+var _tile_geo: Array[PackedFloat32Array] = []
+## the structures standing in reach of each tile (world.structures_near), as
+## last gathered: kept until one comes, goes or moves there
+var _tile_structs: Array = []
+## each structure's boxes (_packed_boxes) as the probes were last told of it
+## (structure_changed), and where they reach (metres): told again with the
+## same boxes, nothing is laid
+var _told: Dictionary = {}
+var _told_at: Dictionary = {}
+## each structure's boxes as last packed, for laying tiles
+var _box_cache: Dictionary = {}
+## the cubes laid natively (ProbeVoxels), byte for byte as _rasterize would
+var _pv: RefCounted = ClassDB.instantiate("ProbeVoxels") if ClassDB.class_exists("ProbeVoxels") else null
 var _brick_dirty := PackedByteArray()
 var _brick_queue: Array[int] = []
 var _late: Array = []  # [seconds left, tile] waiting for a crater's heights
@@ -277,12 +295,80 @@ func warming(near: float) -> bool:
 	return false
 
 
-## A structure appeared, went or moved: its tiles are laid again.
+## A structure appeared, went or moved. Told again of one that hasn't
+## changed (it came back into view), nothing is done; one that's new is laid
+## into the tiles it reaches as they are; one that changed or went has the
+## tiles round where it was and where it is laid again, spread over frames.
 func structure_changed(st: Structure) -> void:
 	if _ready_size < 0 or st == null:
 		return
+	_size_tiles()
 	var r := st.radius + 4.0  # (a tree's crown spreads well past its trunk)
-	_mark_area(Rect2(st.position.x - r, st.position.z - r, r * 2.0, r * 2.0))
+	var area := Rect2(st.position.x - r, st.position.z - r, r * 2.0, r * 2.0)
+	var now := _packed_boxes(st) if is_instance_valid(st) else PackedFloat32Array()
+	var was: Variant = _told.get(st.eid)
+	if was != null and was == now and _told_at.get(st.eid) == area:
+		return
+	var old: Variant = _told_at.get(st.eid)
+	_box_cache[st.eid] = now
+	if now.is_empty():
+		_told.erase(st.eid)
+		_told_at.erase(st.eid)
+	else:
+		_told[st.eid] = now
+		_told_at[st.eid] = area
+	# (who stands in reach of these tiles changed, maybe)
+	for t in _tiles_in(area.grow(_structs_reach() - 4.0)):
+		_tile_structs[t] = null
+	if old != null:
+		for t in _tiles_in((old as Rect2).grow(_structs_reach() - 4.0)):
+			_tile_structs[t] = null
+	if was == null and old == null and _pv != null:
+		_add_boxes(area, now)
+		return
+	_mark_area(area)
+	if old != null and old != area:
+		_mark_area(old)
+
+
+## A new structure's boxes laid into the tiles round it as they stand; a
+## tile not laid yet (or queued to be) gets them when it is.
+func _add_boxes(area: Rect2, boxes: PackedFloat32Array) -> void:
+	if boxes.is_empty():
+		return
+	for t in _tiles_in(area):
+		if _tile_dirty[t] == 1 or _tile_bytes[t].is_empty():
+			_queue_tile(t)
+			continue
+		var tw := TILE * _vsz
+		var ox := (t % TILES) * tw - MapDims.HALF
+		var oz := (t / TILES) * tw - MapDims.HALF
+		var bytes: PackedByteArray = _pv.call("lay", _tile_bytes[t], boxes, _tile_geo[t], ox, oz, _vsz, TILE, VH)
+		if not _pv.call("hit"):
+			continue
+		laid += 1
+		_tile_bytes[t] = bytes
+		_tile_full[t] = 1
+		_voxels.update_layer(Image.create_from_data(TILE, TILE * VH, false, Image.FORMAT_R8, bytes), t)
+		_touch_bricks_round(t, true)
+
+
+## The tiles' own lists made to the grid's size (once).
+func _size_tiles() -> void:
+	if _tile_bytes.size() == TILES * TILES:
+		return
+	_tile_bytes.resize(TILES * TILES)
+	_tile_geo.resize(TILES * TILES)
+	_tile_structs.resize(TILES * TILES)
+	if _tile_dirty.size() != TILES * TILES:
+		_tile_dirty.resize(TILES * TILES)
+	if _tile_full.size() != TILES * TILES:
+		_tile_full.resize(TILES * TILES)
+
+
+## How far from a tile's middle a structure is gathered for it (_lay).
+func _structs_reach() -> float:
+	return TILE * _vsz * 0.75 + 6.0
 
 
 ## The trench network changed (TrenchNet.rebuild): its mask goes to the
@@ -497,6 +583,14 @@ func _pass_rects(mat: ShaderMaterial) -> _Rects:
 ## Starts over: every tile with something in it laid, every column written.
 func _start(size: int) -> void:
 	_ready_size = size
+	_tile_bytes.clear()
+	_size_tiles()
+	for t in TILES * TILES:
+		_tile_geo[t] = PackedFloat32Array()
+		_tile_structs[t] = null
+	_told.clear()
+	_told_at.clear()
+	_box_cache.clear()
 	_tile_full.fill(0)
 	_tile_dirty.fill(0)
 	_tile_queue.clear()
@@ -521,8 +615,15 @@ func _start(size: int) -> void:
 	for st: Structure in world.structures:
 		if is_instance_valid(st) and not st.gone:
 			var r := st.radius + 4.0
-			for t in _tiles_in(Rect2(st.position.x - r, st.position.z - r, r * 2.0, r * 2.0)):
+			var area := Rect2(st.position.x - r, st.position.z - r, r * 2.0, r * 2.0)
+			for t in _tiles_in(area):
 				seen[t] = 1
+			# (as good as told of: laid with the rest)
+			var boxes := _packed_boxes(st)
+			_box_cache[st.eid] = boxes
+			if not boxes.is_empty():
+				_told[st.eid] = boxes
+				_told_at[st.eid] = area
 	for t in TILES * TILES:
 		if seen[t]:
 			_queue_tile(t)
@@ -648,22 +749,38 @@ func _lay(t: int) -> void:
 	var oz := tz * tw - MapDims.HALF
 	var bytes := PackedByteArray()
 	bytes.resize(TILE * TILE * VH)
-	var lf: Landform = world.terrain.landform
-	var geo := PackedFloat32Array()
-	geo.resize(TILE * TILE)
-	for z in TILE:
-		for x in TILE:
-			geo[z * TILE + x] = lf.height(Vector3(ox + (x + 0.5) * _vsz, 0, oz + (z + 0.5) * _vsz))
+	var geo := _tile_geo[t]
+	if geo.is_empty():
+		var lf: Landform = world.terrain.landform
+		geo.resize(TILE * TILE)
+		for z in TILE:
+			for x in TILE:
+				geo[z * TILE + x] = lf.height(Vector3(ox + (x + 0.5) * _vsz, 0, oz + (z + 0.5) * _vsz))
+		_tile_geo[t] = geo
+	var structs: Variant = _tile_structs[t]
+	if structs == null:
+		structs = world.structures_near(Vector3(ox + tw * 0.5, 0, oz + tw * 0.5), _structs_reach())
+		_tile_structs[t] = structs
 	var any := false
-	var c := Vector3(ox + tw * 0.5, 0, oz + tw * 0.5)
-	for st: Variant in world.structures_near(c, tw * 0.75 + 6.0):
-		var s: Structure = st
-		for box: Variant in _boxes(s):
-			var took := _rasterize(box, ox, oz, geo, bytes)
-			if took:
-				any = true
-			if OS.has_environment("FL_DEBUG_PROBES_TRACE"):
-				print("LAY t=%d %s %s %s took=%s" % [t, s.skind, s.position, (box[0] as Transform3D).origin, took])
+	var trace := OS.has_environment("FL_DEBUG_PROBES_TRACE")
+	if _pv != null and not trace:
+		var all := PackedFloat32Array()
+		for st: Variant in structs:
+			if is_instance_valid(st) and not st.gone:
+				all.append_array(_boxes_of(st))
+		bytes = _pv.call("lay", bytes, all, geo, ox, oz, _vsz, TILE, VH)
+		any = _pv.call("hit")
+	else:
+		for st: Variant in structs:
+			if not is_instance_valid(st):
+				continue
+			var s: Structure = st
+			for box: Variant in _boxes(s):
+				var took := _rasterize(box, ox, oz, geo, bytes)
+				if took:
+					any = true
+				if trace:
+					print("LAY t=%d %s %s %s took=%s" % [t, s.skind, s.position, (box[0] as Transform3D).origin, took])
 	if any and OS.has_environment("FL_DEBUG_PROBES_TILES"):
 		# FL_DEBUG_PROBES_TILES=<dir>: each laid tile's cubes and ground, for offline study
 		var dir := OS.get_environment("FL_DEBUG_PROBES_TILES")
@@ -671,9 +788,42 @@ func _lay(t: int) -> void:
 		FileAccess.open(dir.path_join("geo_%d.bin" % t), FileAccess.WRITE).store_buffer(geo.to_byte_array())
 	var was := _tile_full[t] == 1
 	_tile_full[t] = 1 if any else 0
+	_tile_bytes[t] = bytes
 	if any or was:
 		_voxels.update_layer(Image.create_from_data(TILE, TILE * VH, false, Image.FORMAT_R8, bytes), t)
 	_touch_bricks_round(t, any or was)
+
+
+## A structure's boxes as last packed (_packed_boxes), packed now if they
+## haven't been.
+func _boxes_of(st: Structure) -> PackedFloat32Array:
+	var b: Variant = _box_cache.get(st.eid)
+	if b == null:
+		b = _packed_boxes(st)
+		_box_cache[st.eid] = b
+	return b
+
+
+## A structure's boxes (_boxes) as ProbeVoxels lays them: for each, its
+## centre, its basis' columns, its half extents fattened as _rasterize does
+## (to half a cube the thin way), how much light it stops and its byte.
+func _packed_boxes(st: Structure) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for box: Variant in _boxes(st):
+		pack_box(box, _vsz, out)
+	return out
+
+
+## One box (as _boxes gives it) packed onto `out` for ProbeVoxels, with cubes
+## `vsz` metres across.
+static func pack_box(box: Array, vsz: float, out: PackedFloat32Array) -> void:
+	var bxf: Transform3D = box[0]
+	var half: Vector3 = box[1]
+	var e := Vector3(maxf(half.x, vsz * 0.51), maxf(half.y, vsz * 0.51), maxf(half.z, vsz * 0.51))
+	var b := bxf.basis.orthonormalized()
+	var dens := clampi(roundi(float(box[2]) * 15.0), 1, 15)
+	var alb := clampi(roundi(float(box[3]) / 0.8 * 15.0), 1, 15)
+	out.append_array([bxf.origin.x, bxf.origin.y, bxf.origin.z, b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z, e.x, e.y, e.z, dens, dens * 16 + alb])
 
 
 ## The boxes a structure blocks light with: [world transform of its centre,
@@ -1034,7 +1184,7 @@ func _nearest_lights(f: Vector3) -> Dictionary:
 		if avg < 0.05:
 			continue
 		var p := l.global_position
-		# what's burning (a fire's flames fill its box: Vfx.make_fire) doesn't stand
+		# what's burning (a fire's flames fill its box: FireViews.make_fire) doesn't stand
 		# in its own light's way
 		var clear := 1.5
 		var host := l.get_parent()

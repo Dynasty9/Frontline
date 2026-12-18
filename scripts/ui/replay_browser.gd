@@ -30,10 +30,7 @@ var _asked := 0  # (the latest Online list asked for: an older answer is dropped
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 22.0, 0.0, 14.0, 0.93))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	add_child(v)
+	var v := UiKit.page(self)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 22)
 	v.add_child(top)

@@ -983,7 +983,7 @@ static func _zamak(k: VehicleModels, team: int, kind: String, rng_seed: int) -> 
 	var cam: String = pc[0]
 	var col: Variant = pc[1]
 	var tarp := Color(0.37, 0.39, 0.27) if team != 1 else Color(0.5, 0.46, 0.34)
-	_zamak_cab(k, team, cam, col, kind)
+	_zamak_cab(k, team, cam, col)
 	match kind:
 		"zamak":
 			_zamak_bed(k, cam, col, 0.55, true)
@@ -1011,9 +1011,7 @@ static func _zamak(k: VehicleModels, team: int, kind: String, rng_seed: int) -> 
 ## single tyres (tandem bogie at the back), the protruding engine bonnet
 ## with its grille, flat-topped wings carrying round headlights, the
 ## squared-off cab with a split windscreen, the spare wheel upright behind it.
-## (`_kind` drew the roof's recognition panel apart for each variant; the
-## roof carries none now.)
-static func _zamak_cab(k: VehicleModels, team: int, cam: String, col: Variant, _kind := "") -> void:
+static func _zamak_cab(k: VehicleModels, team: int, cam: String, col: Variant) -> void:
 	var m := k.root
 	# chassis rails and cross members, axles with their differentials, springs
 	for s: float in [-1.0, 1.0]:

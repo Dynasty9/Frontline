@@ -700,7 +700,7 @@ func _mission_text(s: Dictionary) -> Array:
 	var rows := [["SIDE", side], ["AREA", "%s, %d x %d m" % [area, int(s.get("map_size", 1024)), int(s.get("map_size", 1024))]]]
 	if String(s.get("scenario", "")) == "" and not (s.get("ai_teams", []) as Array).is_empty():
 		var lv := []
-		for t in s.get("ai_teams", []):
+		for t: Variant in s.get("ai_teams", []):
 			var n := String(Defs.AI_LEVELS[Defs.ai_level_of(s, int(t))].name)
 			if not n in lv:
 				lv.append(n)
@@ -1119,6 +1119,8 @@ func _exit_tree() -> void:
 	# Quit button, a closed window, a menu screenshot): wait for them, rather
 	# than leave the compile cut off half-way through
 	GameScripts.finish_compile()
+	# (the finished builds' threads: SlicedBuild.reap)
+	load("res://scripts/game/rendering/sliced_build.gd").call("reap", true)
 
 
 func _process(_dt: float) -> void:
