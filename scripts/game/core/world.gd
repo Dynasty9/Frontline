@@ -2055,25 +2055,38 @@ func _rpc_report(d: Dictionary) -> void:
 
 func _rebuild_uhash() -> void:
 	if perception_cells.is_empty():
-		for x in range(-8, 9):
-			for z in range(-8, 9):
-				perception_cells.append(Vector2i(x, z))
-		perception_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.length_squared() < b.length_squared())
-		# The closest two points in cells one cell apart can touch. Keep the
-		# shortest possible distance among all cells still to visit at each step.
-		perception_min_d2.resize(perception_cells.size())
-		var nearest := INF
-		for i in range(perception_cells.size() - 1, -1, -1):
-			var offset := perception_cells[i].abs()
-			var gap := Vector2(maxi(0, offset.x - 1), maxi(0, offset.y - 1)) * HCELL
-			nearest = minf(nearest, gap.length_squared())
-			perception_min_d2[i] = nearest
+		_lay_out_perception_cells()
 	var previous_teams := _scan_teams
 	_scan_teams = {}
 	_uhash.clear()
 	if grid:
 		_rebuild_grid()
 		return
+	_rebuild_hash_in_script(previous_teams)
+
+
+## (_rebuild_uhash, once) The cells around a man in the order the perception
+## search visits them, nearest first, and the least distance still to come
+## at each step.
+func _lay_out_perception_cells() -> void:
+	for x in range(-8, 9):
+		for z in range(-8, 9):
+			perception_cells.append(Vector2i(x, z))
+	perception_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.length_squared() < b.length_squared())
+	# The closest two points in cells one cell apart can touch. Keep the
+	# shortest possible distance among all cells still to visit at each step.
+	perception_min_d2.resize(perception_cells.size())
+	var nearest := INF
+	for i in range(perception_cells.size() - 1, -1, -1):
+		var offset := perception_cells[i].abs()
+		var gap := Vector2(maxi(0, offset.x - 1), maxi(0, offset.y - 1)) * HCELL
+		nearest = minf(nearest, gap.length_squared())
+		perception_min_d2[i] = nearest
+
+
+## (_rebuild_uhash, no native grid) The hash, each cell's teams and the
+## perception index's contacts, built in script over every man and vehicle.
+func _rebuild_hash_in_script(previous_teams: Dictionary[Vector2i, int]) -> void:
 	var contact_meta := PackedInt32Array()
 	var contact_values := PackedFloat64Array()
 	var contact_count := 0
