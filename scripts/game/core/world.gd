@@ -301,8 +301,9 @@ static func view_assets() -> PackedStringArray:
 ## The models the opening convoys take (see build), a piece of one at a time
 ## while the menu is up: six trucks were a second and a half of every
 ## battle's loading screen. Then the shapes the trees come in
-## (TreeModels.warm_tree_shapes) and the sandbag runs of the Rebels'
-## headquarters (BuildingDepot.warm_bags). True once they're all there.
+## (TreeModels.warm_tree_shapes), the sandbag runs of the Rebels'
+## headquarters (BuildingDepot.warm_bags) and the shapes men and vehicles
+## show through cover (UnitSilhouette.warm). True once they're all there.
 static func warm_models(budget_us: int) -> bool:
 	for side in 2:
 		VehicleModels.want_spare("truck", side)
@@ -314,6 +315,8 @@ static func warm_models(budget_us: int) -> bool:
 	if not BuildingDepot.warm_bags():
 		return false
 	if not Atmosphere.warm_materials() or not Mats.warm_street() or not Vfx.warm_textures() or not DistantForest.warm_atlas():
+		return false
+	if not UnitSilhouette.warm():
 		return false
 	return SoldierViewBatch.warm_prototypes()
 

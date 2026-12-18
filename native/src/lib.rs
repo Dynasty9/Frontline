@@ -8,6 +8,7 @@ mod landform_erosion;
 mod landform_reserve;
 mod landform_rows;
 mod nav_cells;
+mod probe_voxels;
 mod route_graph;
 mod sight_lines;
 mod smoke_set;

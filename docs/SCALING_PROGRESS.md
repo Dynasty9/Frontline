@@ -1540,3 +1540,60 @@ are identical to main. Tests: `combat_rays.gd` looks at a vehicle 300 times
 from twin combats (native and script, smoke and bodies passed through) and
 compares every answer; `perception-recheck.gd` counts the native rays and
 smoke tests too, so every look is still seen to ask afresh.
+
+## Light probes no longer lay whole tiles again as structures appear
+
+A Tracy capture on the RTX 3090 (Cinematic, 1440p, solo spectator battle,
+seed 3) showed the same thing in every frame where a building site went up:
+`LightProbes._lay` taking ~13-27 ms on the main thread, and it was the
+largest piece of the opening frame too. Each probe tile is 128 m across, and
+in town it gathers ~680 structures and ~1,400 boxes, rasterised voxel by
+voxel in the script: 15-23 ms a tile, and a new structure re-laid every tile
+it reached, one a frame. At 45 fps the GPU wait hid it; at any higher frame
+rate it would be a 15-25 ms hitch each time.
+
+Now:
+
+- A structure reported again with the same boxes (it came back into view,
+  StructureView) lays nothing.
+- A new structure's boxes are laid into the tiles it reaches as they stand
+  (each tile's bytes are kept), instead of the tiles being laid again.
+- A changed or removed structure still has its tiles laid again (where it
+  was and where it is), but the ground under each tile, the structures in
+  reach of it and each structure's boxes are cached, and the cubes are laid
+  natively (`ProbeVoxels`, the script's sums in the same widths: Vector3 in
+  floats, the rest in doubles).
+
+Cloud battle (Cinematic, map 2048, seed 3, 100 s): tiles laid during play
+51 -> 0 (worst 23 ms); 30 new structures laid on at 0.07 ms mean, 0.28 ms
+worst. While loading: 1,414 -> 887 ms in all, worst tile 30.6 -> 9.7 ms.
+
+Tests: `probe_voxels.gd` lays random boxes (turned, tilted, thin, overlapping,
+off the edges, over sloping ground) natively and by script and needs the same
+bytes, and the same again for a box added to a laid tile; `light_probes.gd`
+checks that an unchanged report queues nothing, a changed one queues its
+tiles and a wire queues none.
+## Three waits on the render thread taken out of battle frames
+
+The same RTX 3090 Tracy capture (Cinematic, 1440p) showed three main-thread
+waits on a render thread that was itself waiting on the card (~17 ms of
+every frame), each worth most of a frame:
+
+- **Vehicle arrival, 35 ms** (t=4, the first convoy): making the truck's
+  dust and engine-fire emitters. Each emitter made new curve and colour-ramp
+  textures (`Vfx._curve`, `Vfx._ramp`), and making a texture waits for the
+  render thread to take its pixels (a stand-alone lavapipe test: the
+  `CurveTexture` and `GradientTexture1D` creations took a whole frame each,
+  nothing else in the emitter's set-up did). They're now made once per set
+  of points and shared (no emitter changes them after), and `Vfx.prewarm`
+  makes a vehicle's dust and engine fire while the battle loads.
+- **First see-through shape, 20 ms**: a `UnitSilhouette` material's first
+  settings wait on the render thread for its shader's uniforms. All eight
+  (side, own or enemy, man or vehicle) are made while the menu is up
+  (`World.warm_models`).
+- **Street furniture, 23 ms**: the build itself took 0.4 ms on its thread;
+  the main thread then spent 22 ms in `Thread.wait_to_finish` on that thread,
+  whose ending waits on the render thread. A finished build's thread
+  (`SlicedBuild`, `VehicleModels.Sliced`) is now joined a second later
+  (`SlicedBuild.reap`), when its ending is long over; all are joined on the
+  way out.

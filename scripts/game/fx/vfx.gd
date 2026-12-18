@@ -96,6 +96,13 @@ func prewarm(at: Vector3) -> void:
 	var b := fire_views.make_burner(1.0)
 	# Shader warm-up is not a battlefield heat source: it must not thaw snow.
 	fire_views.burners.erase(b)
+	# (and the dust and engine fires every vehicle brings: their curve and
+	# ramp textures made now, not as the first vehicles arrive)
+	for track: bool in [false, true]:
+		vehicles.make_dust(1.0, track).free()
+	var grille := fire_views.make_burner(0.7, true)
+	fire_views.burners.erase(grille)
+	grille.free()
 	add_child(b)
 	b.global_position = p
 	fire_views.burn_for(b, 1.0, 1.0)
@@ -362,21 +369,40 @@ func _desat(c: Color, k: float) -> Color:
 
 # --- particle helpers -------------------------------------------------------------
 
+## Curve and colour-ramp textures, one for each set of points, shared by
+## every emitter drawn with it: making one waits for the render thread to
+## take its pixels (a frame's GPU time on a busy card), and each vehicle's
+## dust and fire made several, 35 ms of the frame it arrived in on an RTX
+## 3090 at Cinematic. Never changed once made.
+static var _curves := {}
+static var _ramps := {}
+
+
 func _curve(pts: Array) -> CurveTexture:
+	var key := var_to_str(pts)
+	var t: CurveTexture = _curves.get(key)
+	if t != null:
+		return t
 	var c := Curve.new()
 	for p: Variant in pts:
 		c.add_point(p)
-	var t := CurveTexture.new()
+	t = CurveTexture.new()
 	t.curve = c
+	_curves[key] = t
 	return t
 
 
 func _ramp(offsets: Array, colors: Array) -> GradientTexture1D:
+	var key := var_to_str([offsets, colors])
+	var t: GradientTexture1D = _ramps.get(key)
+	if t != null:
+		return t
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array(offsets)
 	g.colors = PackedColorArray(colors)
-	var t := GradientTexture1D.new()
+	t = GradientTexture1D.new()
 	t.gradient = g
+	_ramps[key] = t
 	return t
 
 
