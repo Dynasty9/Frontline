@@ -42,6 +42,86 @@ class ReferenceGround extends TerrainMap:
 							_refresh_cell(row + x)
 		version += 1
 
+class Told extends Nav:
+	var told := PackedInt32Array()
+	func terrain_changed(idx: int) -> void:
+		told.append(idx)
+		super.terrain_changed(idx)
+
+
+## A lorry's road in a battle runs along the roads already there: Nav is told
+## of the cells that become road, once each, and the rest keep the routes they
+## had, which are the ones they'd be given again. Cover comes out as before.
+func test_a_road_laid_along_another_tells_the_routes_only_of_new_road() -> void:
+	MapDims.N = 64
+	MapDims.HALF = 32.0
+	MapDims.SIZE = 64.0
+	TerrainMap.N = 64
+	TerrainMap.H = 32.0
+	TerrainMap.DN = 128
+	Nav.N = 64
+	Nav.H = 32.0
+	HNav.C = 16
+	HNav.NC = 4
+	var w := World.new()
+	w.srv = true
+	w.settings = {"seed": 3}
+	w.terrain = TerrainMap.new(w)
+	w.water = WaterMap.new(w)
+	var nav := Told.new()
+	w.nav = nav
+	nav.terrain = w.terrain
+	nav.recompute_all()
+	nav.finalize()
+	nav.find_path(Vector3(0, 0, -8), Vector3(0, 0, 8))
+	check(nav.hnav_i.built, "The battle is on: the route graphs are built")
+	var ground := w.terrain
+	ground.paint_roads([PackedVector3Array([Vector3(-25, 0, 0), Vector3(0, 0, 0), Vector3(25, 0, 0)])], 1.8)
+	check(nav.told.size() > 150, "The first road is all news")
+	# what a battle does to a road: holes, trees come down across it, a fire
+	ground.add_crater(Vector3(-12, 0, 0), 1.4)
+	ground._tree_woods(Vector3(8, 0, 1), 1)
+	nav.stamp_heat(Vector3(15, 0, 0), 3.0, 1)
+	for i in range(0, ground.cov.size(), 3):
+		ground.cov[i] = TerrainMap.NONE + 1  # (as a cover recompute leaves open road)
+	ground._fresh = false
+	var before := ground.base.duplicate()
+	var old_way := ReferenceGround.new(World.new())
+	old_way._fresh = false
+	old_way.base = ground.base.duplicate()
+	old_way.cov = ground.cov.duplicate()
+	old_way.cdir = ground.cdir.duplicate()
+	old_way.crater = ground.crater.duplicate()
+	old_way.woods = ground.woods.duplicate()
+	nav.told.clear()
+	var lorry := [PackedVector3Array([Vector3(-25, 0, 0.5), Vector3(-10, 0, 0), Vector3(5, 0, 0.5), Vector3(12, 0, 14)])]
+	ground.paint_roads(lorry, 1.8)
+	old_way.paint_roads(lorry, 1.8)
+	var news := {}
+	for i in ground.base.size():
+		if ground.base[i] == TerrainMap.ROAD and before[i] != TerrainMap.ROAD:
+			news[i] = true
+	check(news.size() > 30, "The road leaves the old one")
+	eq(nav.told.size(), news.size(), "cells the routes were told of")
+	for i in nav.told:
+		check(news.has(i), "Only ground that became road is told")
+	check(ground.base == old_way.base, "The same road")
+	check(ground.cov == old_way.cov and ground.cdir == old_way.cdir, "The same cover")
+	var routes := _routes(nav)
+	for i in ground.base.size():
+		nav.terrain_changed(i)
+	check(_routes(nav) == routes, "Every cell's routes were up to date")
+	old_way.world.free()
+	w.free()
+
+
+func _routes(nav: Nav) -> Array:
+	var out := []
+	for g: NavRaster in [nav.inf, nav.veh, nav.tracked]:
+		out.append([g.solid.duplicate(), g.weight.duplicate()])
+	return out
+
+
 func test_road_updates_paint_only_changed_geometry_and_preserve_road() -> void:
 	var w := World.new()
 	w.has_view = false
