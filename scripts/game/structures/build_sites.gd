@@ -4,6 +4,9 @@ extends RefCounted
 ## ground, the water, what already stands there, the supply roads, the FOBs to
 ## build from), and where a field bridge or a stone ford would run. Shared by
 ## the client's placement ghost and the server's validation (World.placement_error).
+## The ghost asks every frame and an AI's engineers several times in one tick, so
+## the FOBs are looked up in World's own short lists: walking every tree and wall
+## on the map to find them took up to 13 ms a time.
 
 
 ## Why `team` can't put up a `kind` at `pos` facing `yaw`, or "" if it can.
@@ -113,24 +116,20 @@ static func _supply_road_error(w: World, team: int, kind: String, pos: Vector3, 
 ## A new FOB keeps its distance from every other one, and goes up near one of
 ## `team`'s own (a town you hold is a foothold too).
 static func _fob_spot_error(w: World, team: int, pos: Vector3) -> String:
-	var near_own := false
-	for st in w.structures:
-		if st.skind != StructureKind.FOB and st.skind != StructureKind.DEPOT and st.skind != StructureKind.TOWN:
-			continue
-		var d := Defs.flat(st.position - pos).length()
-		if st.skind == StructureKind.FOB and d < Defs.FOB_MIN_SPACING:
+	for st in w.fob_structures:
+		if Defs.flat(st.position - pos).length() < Defs.FOB_MIN_SPACING:
 			return "Too close to another FOB."
-		if st.team == team and st.built and d < Defs.FOB_EXPAND_RADIUS:
-			near_own = true
-	if not near_own:
-		return "A new FOB must be within %d m of one of yours, or of a town you hold." % int(Defs.FOB_EXPAND_RADIUS)
-	return ""
+	for st in w.owned_structures:
+		if st.team == team and st.built and st.skind in [StructureKind.FOB, StructureKind.DEPOT, StructureKind.TOWN] \
+				and Defs.flat(st.position - pos).length() < Defs.FOB_EXPAND_RADIUS:
+			return ""
+	return "A new FOB must be within %d m of one of yours, or of a town you hold." % int(Defs.FOB_EXPAND_RADIUS)
 
 
 ## Everything else is built from a working FOB of `team`'s close by.
 static func _fob_reach_error(w: World, team: int, pos: Vector3) -> String:
-	for st in w.structures:
-		if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked and Defs.flat(st.position - pos).length() < Defs.BUILD_RADIUS:
+	for st in w.fob_structures:
+		if st.team == team and st.built and not st.wrecked and Defs.flat(st.position - pos).length() < Defs.BUILD_RADIUS:
 			return ""
 	return "Must be within %d m of a working FOB." % int(Defs.BUILD_RADIUS)
 
@@ -209,8 +208,8 @@ static func _field_bridge_error(w: World, team: int, pos: Vector3, yaw: float) -
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
 			return "Blocked by %s." % st.display_name()
 	# (from a bank you hold: a working FOB near one end of it)
-	for st in w.structures:
-		if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked:
+	for st in w.fob_structures:
+		if st.team == team and st.built and not st.wrecked:
 			for e: float in [-1.0, 1.0]:
 				if Defs.flat(st.position - (mid + Defs.dir_of(yaw) * (e * half.y))).length() < Defs.FOB_EXPAND_RADIUS:
 					return ""
@@ -261,8 +260,8 @@ static func _stone_ford_error(w: World, team: int, pos: Vector3) -> String:
 			return "This ford is paved already." if st.built else "This ford is being paved already."
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
 			return "Blocked by %s." % st.display_name()
-	for st in w.structures:
-		if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked \
+	for st in w.fob_structures:
+		if st.team == team and st.built and not st.wrecked \
 				and Defs.flat(st.position - mid).length() < Defs.FOB_EXPAND_RADIUS + half.y:
 			return ""
 	return "The ford must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
