@@ -1,0 +1,155 @@
+extends UnitTest
+## A squad asks about its contacts through a flat copy of them, and a man's
+## house is looked up in the one cell he stands on. Neither may change an
+## answer: every ask here is put to the old way too, which went over `known`
+## itself, and over every floor within 9 m.
+
+
+## Squad.in_combat as it was, without its cache.
+func _in_combat_before(squad: Squad) -> bool:
+	var now := squad.world.time
+	for k: Dictionary in squad.known.values():
+		if now - float(k.t) < 8.0:
+			return true
+	return not squad.heard.is_empty() and now - float(squad.heard.back()[1]) < 6.0
+
+
+## Squad.last_known_near as it was.
+func _nearest_before(squad: Squad, p: Vector3, r: float, max_age: float) -> Dictionary:
+	var best := {}
+	var bd := r
+	for k: Dictionary in squad.known.values():
+		if squad.world.time - float(k.t) > max_age:
+			continue
+		var e: Entity = k.e
+		if e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
+			continue
+		var d := Defs.flat(k.pos - p).length()
+		if d < bd:
+			bd = d
+			best = k
+	return best
+
+
+## SoldierBrain.house_at as it was.
+func _house_before(world: World, p: Vector3) -> Structure:
+	for st: Structure in world.structures_near(p, 9.0, true):
+		var l := Basis(Vector3.UP, -st.yaw) * (p - st.position)
+		if not st.gone and absf(l.x) < st.size.x * 0.5 and absf(l.z) < st.size.z * 0.5:
+			return st
+	return null
+
+
+func _buildings_before(squad: Squad) -> Array:
+	var out := []
+	for k: Dictionary in squad.known.values():
+		var e: Entity = k.e
+		if not (e is Soldier) or e.gone or e.life != Soldier.Life.ALIVE or squad.world.time - float(k.t) > 25.0:
+			continue
+		var house := _house_before(squad.world, e.position)
+		if house:
+			out.append([e, house])
+	return out
+
+
+## Squad._forget_stale_contacts as it was: who is left, in order.
+func _left_before(squad: Squad) -> Array:
+	return squad.known.keys().filter(func(id: int) -> bool:
+		var k: Dictionary = squad.known[id]
+		return squad.world.time - float(k.t) <= 20.0 and not k.e.gone)
+
+
+func _town(world: World, rng: RandomNumberGenerator) -> Array[Structure]:
+	var floors: Array[Structure] = []
+	for i in 60:
+		var st := Structure.new()
+		st.world = world
+		st.eid = 100000 + i
+		st.skind = StructureKind.FLOOR
+		st.size = Vector3(rng.randf_range(4.0, 22.0), 0.1, rng.randf_range(4.0, 22.0))
+		st.radius = Vector2(st.size.x * 0.5, st.size.z * 0.5).length() + 0.5
+		st.yaw = rng.randf_range(-PI, PI)
+		st.position = Vector3(rng.randf_range(-70.0, 70.0), 0.0, rng.randf_range(-70.0, 70.0))
+		world._shash_add(st)
+		floors.append(st)
+	return floors
+
+
+func test_a_man_is_found_in_the_same_house() -> void:
+	var world := World.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var floors := _town(world, rng)
+	floors[7].gone = true
+	var inside := 0
+	var overlapped := 0
+	for i in 6000:
+		var p := Vector3(rng.randf_range(-90.0, 90.0), rng.randf_range(0.0, 4.0), rng.randf_range(-90.0, 90.0))
+		var got := SoldierBrain.house_at(world, p)
+		check(got == _house_before(world, p), "the house at %s" % p)
+		if got != null:
+			inside += 1
+		if floors.filter(func(st: Structure) -> bool: return not st.gone and SoldierBrain._on_floor(st, p)).size() > 1:
+			overlapped += 1
+	# (this town is crowded on purpose: floors that overlap must give the same one)
+	check(inside > 500 and inside < 6000 and overlapped > 50, "%d of 6000 spots in a house, %d in two" % [inside, overlapped])
+	for st in floors:
+		st.free()
+	world.free()
+
+
+func test_every_ask_about_contacts_gets_the_old_answer() -> void:
+	var world := World.new()
+	world.time = 100.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var floors := _town(world, rng)
+	var squad := Squad.new()
+	squad.world = world
+	var men: Array[Soldier] = []
+	for i in 50:
+		var man := Soldier.new()
+		man.world = world
+		man.eid = i + 1
+		man.life = Soldier.Life.ALIVE
+		men.append(man)
+	var fighting := 0
+	var near := 0
+	var housed := 0
+	var forgotten := 0
+	for step in 400:
+		# (a lull now and then, long enough for contacts to go cold and be forgotten)
+		world.time += 26.0 if step % 90 == 89 else (9.0 if step % 40 == 39 else 0.4)
+		for n in rng.randi_range(0, 3):
+			var man := men[rng.randi_range(0, men.size() - 1)]
+			man.position = Vector3(rng.randf_range(-80.0, 80.0), 0.0, rng.randf_range(-80.0, 80.0))
+			man.life = Soldier.Life.ALIVE if rng.randf() < 0.8 else Soldier.Life.DOWNED
+			man.gone = rng.randf() < 0.1
+			squad.report(man)
+		if rng.randf() < 0.1:
+			squad.report_pos(Vector3(rng.randf_range(-80.0, 80.0), 0.0, 0.0))
+		if step % 3 == 0:
+			var left := _left_before(squad)
+			forgotten += squad.known.size() - left.size()
+			squad._forget_stale_contacts()
+			eq(squad.known.keys(), left, "step %d: who is still known" % step)
+		squad._combat_cache_t = -1.0  # (asked afresh)
+		eq(squad.in_combat(), _in_combat_before(squad), "step %d: in contact" % step)
+		fighting += int(squad.in_combat())
+		var p := Vector3(rng.randf_range(-80.0, 80.0), 1.0, rng.randf_range(-80.0, 80.0))
+		for age: float in [5.0, 10.0]:
+			var got := squad.last_known_near(p, 60.0, age)
+			check(is_same(got, _nearest_before(squad, p, 60.0, age)) or (got.is_empty() and _nearest_before(squad, p, 60.0, age).is_empty()), "step %d: the nearest within %d s" % [step, age])
+			near += int(not got.is_empty())
+		var fresh: Array = squad.known.values().filter(func(k: Dictionary) -> bool: return world.time - float(k.t) <= 6.0).map(func(k: Dictionary) -> Entity: return k.e)
+		check(Array(squad.contacts_within(6.0)) == fresh, "step %d: reported in the last 6 s" % step)
+		squad._buildings_t = -1.0  # (asked afresh)
+		eq(squad.building_contacts(), _buildings_before(squad), "step %d: who is in a house" % step)
+		housed += squad.building_contacts().size()
+	check(fighting > 100 and fighting < 400, "in contact at %d of 400 steps" % fighting)
+	check(near > 100 and housed > 100 and forgotten > 50, "%d nearest, %d in houses, %d forgotten" % [near, housed, forgotten])
+	for man in men:
+		man.free()
+	for st in floors:
+		st.free()
+	world.free()
