@@ -22,6 +22,7 @@ struct ClusterCosts {
     grid: Option<Grid>, // (costs_between's, kept from one call to the next)
     repairs: HashMap<(usize, usize), Repaired>, // (costs_between's: each cluster's, by its first cell)
     remembered: usize,                          // pairs kept in `repairs`, all told
+    leg_grid: Option<Grid>,                     // (leg's)
 }
 
 /// What costs_between last saw of a cluster, and the pairs it searched there
@@ -177,6 +178,15 @@ impl Grid {
         if self.solid[a] || self.solid[b] {
             return NO_WAY;
         }
+        if !self.solve(a, b) {
+            return NO_WAY;
+        }
+        self.cost_of_way(a, b)
+    }
+
+    /// AStarGrid2D._solve from a to b (a != b, both open): whether it
+    /// reaches b, the way back from it in `prev`.
+    fn solve(&mut self, a: usize, b: usize) -> bool {
         let c = self.c as i32;
         let (bx, by) = (self.xs[b], self.ys[b]);
         self.pass += 1;
@@ -270,9 +280,11 @@ impl Grid {
                 self.push_heap(at, 0, e as u16);
             }
         }
-        if !found {
-            return NO_WAY;
-        }
+        found
+    }
+
+    /// The cost of the way solve found from a to b.
+    fn cost_of_way(&mut self, a: usize, b: usize) -> f64 {
         // (HNav._local_cost: each step from the first cell on, 1.4142 times
         // the cell's weight when it's a diagonal one, summed in doubles)
         self.path.clear();
@@ -299,6 +311,84 @@ impl Grid {
 
 #[godot_api]
 impl ClusterCosts {
+    /// AStarGrid2D.get_id_path(p, q) on a grid of the `c`-cell square at
+    /// `corner` set up as HNav._local_from sets a cluster's (its cells as
+    /// `solid` and `weight`, the whole map's, `side` across, have them): the
+    /// same cells, ties and all, without making the grid. Empty where there's
+    /// no way, p or q is solid, or either lies outside the square.
+    #[func]
+    fn leg(
+        &mut self,
+        solid: PackedByteArray,
+        weight: PackedFloat32Array,
+        side: i64,
+        corner: Vector2i,
+        c: i64,
+        p: Vector2i,
+        q: Vector2i,
+    ) -> Array<Vector2i> {
+        let mut out = Array::new();
+        let (x0, z0) = (corner.x as i64, corner.y as i64);
+        if side < 1
+            || !(1..=255).contains(&c)
+            || x0 < 0
+            || z0 < 0
+            || x0 + c > side
+            || z0 + c > side
+            || solid.len() != (side * side) as usize
+            || weight.len() != (side * side) as usize
+        {
+            return out;
+        }
+        let inside = |v: Vector2i| -> Option<usize> {
+            let (x, z) = (v.x as i64 - x0, v.y as i64 - z0);
+            (x >= 0 && z >= 0 && x < c && z < c).then_some((z * c + x) as usize)
+        };
+        let (Some(a), Some(b)) = (inside(p), inside(q)) else {
+            return out;
+        };
+        let (side, c, x0, z0) = (side as usize, c as usize, x0 as usize, z0 as usize);
+        // (Godot's gives no way from or to a solid cell, not even the one cell)
+        let cell = |v: Vector2i| v.y as usize * side + v.x as usize;
+        if solid.as_slice()[cell(p)] != 0 || solid.as_slice()[cell(q)] != 0 {
+            return out;
+        }
+        if a == b {
+            out.push(p);
+            return out;
+        }
+        if self.leg_grid.as_ref().is_none_or(|g| g.c != c) {
+            self.leg_grid = Some(Grid::new(c));
+        }
+        let grid = self.leg_grid.as_mut().unwrap();
+        let (solid, weight) = (solid.as_slice(), weight.as_slice());
+        for z in 0..c {
+            let row = (z0 + z) * side + x0;
+            for x in 0..c {
+                grid.solid[z * c + x] = solid[row + x] != 0;
+                grid.weight[z * c + x] = weight[row + x];
+            }
+        }
+        if !grid.solve(a, b) {
+            return out;
+        }
+        grid.path.clear();
+        let mut at = b;
+        while at != a {
+            grid.path.push(at as u16);
+            at = grid.prev[at] as usize;
+        }
+        grid.path.push(a as u16);
+        for &cell in grid.path.iter().rev() {
+            let cell = cell as usize;
+            out.push(Vector2i::new(
+                (x0 + cell % c) as i32,
+                (z0 + cell / c) as i32,
+            ));
+        }
+        out
+    }
+
     /// `solid` and `weight` are the whole map's cells, `side` across;
     /// `corners` each cluster's first cell (x, then z), the clusters `c`
     /// cells across; `counts` how many entrances each cluster has and `cells`

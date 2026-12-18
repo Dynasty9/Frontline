@@ -539,6 +539,7 @@ class Sliced:
 	## (main thread) The work carried on for about `budget_us`: true once done.
 	## Merging (Mats) hands back at its own points meanwhile (Mats.breathe).
 	func slice(budget_us: int) -> bool:
+		SlicedBuild.reap()
 		ends_at = Time.get_ticks_usec() + budget_us
 		k._slice = self
 		Mats.slicer = self
@@ -546,7 +547,7 @@ class Sliced:
 		back.wait()
 		Mats.slicer = null
 		if finished:
-			thread.wait_to_finish()
+			SlicedBuild.let_end(thread)  # (joined later: SlicedBuild.reap)
 			k._slice = null
 		return finished
 

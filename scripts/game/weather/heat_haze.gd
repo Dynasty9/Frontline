@@ -11,7 +11,7 @@ extends RefCounted
 ## fire, out of the pipe and up for an exhaust): a centre, a width, the axis and
 ## how far it is drawn out along it, how hot it is, how fast the air rises and
 ## the size of its turbulence. They are gathered here on the main thread every
-## frame (Vfx.heat_sources, Vehicle.heat_sources and the pulses), culled to the
+## frame (FireViews.heat_sources, Vehicle.heat_sources and the pulses), culled to the
 ## view, and the strongest HEAT_MAX of them handed to CinematicFx, whose heat
 ## pass bends the scene behind them. Looks only: nothing here reaches the
 ## simulation.
@@ -99,7 +99,7 @@ func finish() -> PackedFloat32Array:
 func gather(world: World, cam: Camera3D, dt: float) -> PackedFloat32Array:
 	begin(cam)
 	if world.fx and world.fx.vfx:
-		world.fx.vfx.heat_sources(self)
+		world.fx.vfx.fire_views.heat_sources(self)
 	var far := (REACH + 20.0) * (REACH + 20.0)
 	for v in world.vehicles:
 		if v.model and v.visible and not v.gone and v.is_inside_tree() and v.global_position.distance_squared_to(_eye) < far:

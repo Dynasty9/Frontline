@@ -28,6 +28,14 @@ static var enabled := OS.get_environment("FL_SLICED_BUILD") != "0" and not OS.ha
 static func allowed() -> bool:
 	return enabled and not RenderingServer.is_on_render_thread()
 
+## Finished builds' threads, joined a while later (reap): a thread's own
+## ending, after its work has handed back for the last time, can wait on the
+## render thread, and joining it at once held the main thread for it (22 ms
+## of a street-furniture frame on an RTX 3090 at Cinematic, the render thread
+## waiting on the card meanwhile). [Thread, when it finished (ms)]
+static var _ended: Array = []
+const REAP_AFTER_MS := 1000
+
 var thread := Thread.new()
 var go := Semaphore.new()
 var back := Semaphore.new()
@@ -67,6 +75,7 @@ func _run(work: Callable) -> void:
 func slice(budget_us: int) -> bool:
 	if finished:
 		return true
+	reap()
 	ends_at = Time.get_ticks_usec() + budget_us if budget_us >= 0 else 0x7fffffffffffffff
 	var outer: Object = Mats.slicer
 	Mats.slicer = self
@@ -74,8 +83,22 @@ func slice(budget_us: int) -> bool:
 	back.wait()
 	Mats.slicer = outer
 	if finished:
-		thread.wait_to_finish()
+		let_end(thread)
 	return finished
+
+
+## (main thread) A build's thread whose work is done, joined later (reap).
+static func let_end(t: Thread) -> void:
+	_ended.append([t, Time.get_ticks_msec()])
+
+
+## (main thread) The threads of builds finished a while ago joined (their
+## endings long over, so it's at once); with `all`, every one, now (leaving).
+static func reap(all := false) -> void:
+	var now := Time.get_ticks_msec()
+	while not _ended.is_empty() and (all or now - int(_ended[0][1]) >= REAP_AFTER_MS):
+		var t: Thread = _ended.pop_front()[0]
+		t.wait_to_finish()
 
 
 ## (main thread) Done here and now.

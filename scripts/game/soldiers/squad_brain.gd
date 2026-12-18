@@ -207,7 +207,7 @@ static func morale_tick(q: Squad, dt: float) -> void:
 	if _armour_threat(q, alive):
 		drain += 0.9
 	var ld: Variant = q.leader
-	var led: bool = ld != null and is_instance_valid(ld) and not ld.gone and ld.life == Soldier.Life.ALIVE
+	var led: bool = is_instance_valid(ld) and not ld.gone and ld.life == Soldier.Life.ALIVE
 	if not led:
 		drain += 0.2
 	if dug * 2 >= alive.size():
@@ -476,7 +476,7 @@ static func dugout_tick(q: Squad) -> int:
 	var coming := _enemies_near(q, STAND_TO) > 0
 	var lifted := not q.dugout_held and t - q.drill_t > 8.0 and q.world.impacts_near(q.drill_pos, 35.0, 10.0) == 0
 	var st: Variant = q.dugout_st
-	var open: bool = st != null and is_instance_valid(st) and TrenchNet.has_dugout(st)
+	var open: bool = is_instance_valid(st) and TrenchNet.has_dugout(st)
 	var below := 0
 	for m in q.members:
 		if not is_instance_valid(m) or m.gone:
@@ -814,6 +814,7 @@ static func share_ammo(q: Squad) -> void:
 		return
 	q.ammo_t = q.world.time + 5.0
 	var alive := q.alive_members()
+	_feed_gun(q, alive)
 	for m in alive:
 		if m.wdef.is_empty() or int(m.wdef.ammo) >= 9000 or m.task != "" or m.suppression > 70.0:
 			continue
@@ -837,6 +838,30 @@ static func share_ammo(q: Squad) -> void:
 				m._start_reload()
 			break
 
+
+## The assistant gunner keeps the section's gun fed: as the gunner's belts
+## run down, the ones he carries go over to him (while he's beside the gun).
+static func _feed_gun(q: Squad, alive: Array[Soldier]) -> void:
+	for ag in alive:
+		if ag.belts <= 0 or ag.task != "":
+			continue
+		for g in alive:
+			if g == ag or not g.wdef.has("deploy") or g.reserve >= FEED_BELOW or g.position.distance_squared_to(ag.position) > 36.0:
+				continue
+			var n := mini(BELT_ROUNDS, ag.belts)
+			ag.belts -= n
+			g.reserve += n
+			g.out_said = false
+			g.low_ammo_said = false
+			ag.remark(Personality.BELT, Barks.BELT, true)
+			q.world.stat("belts_fed")
+			if g.mag <= 0:
+				g._start_reload()
+			return
+
+
+const FEED_BELOW := 300  # a gunner with fewer rounds than this left gets the next belts
+const BELT_ROUNDS := 200  # what goes over at a time (two belts)
 
 # Sets the hot paths test against, built once rather than on every test.
 const _AT_TYPES := ["at_soldier", "rpg"]

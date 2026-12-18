@@ -1619,7 +1619,7 @@ func suspend(on: bool) -> void:
 		var helpers: Array = _line_ghosts.duplicate()
 		helpers.append_array([ghost, build_grid])
 		for h: Variant in helpers:
-			if h != null and is_instance_valid(h):
+			if is_instance_valid(h):
 				_suspended[2].append([h, h.visible])
 				h.visible = false
 		return

@@ -25,12 +25,12 @@ func destroyed() -> void:
 		var killer := v.world.entity(int(v.hit_by[3]))
 		if killer is Soldier and killer.squad != null:
 			Veterancy.gain(killer.squad, Veterancy.XP_VEHICLE)
-	if v.sling_cargo != null and is_instance_valid(v.sling_cargo) and not v.sling_cargo.gone:
+	if is_instance_valid(v.sling_cargo) and not v.sling_cargo.gone:
 		var load_v := v.sling_cargo
 		v.sling_cargo = null
 		SlingLoad.drop(load_v)
 	v.fast_rope.cut()
-	if v.slung_by != null and is_instance_valid(v.slung_by):
+	if is_instance_valid(v.slung_by):
 		v.slung_by.sling_cargo = null
 		v.slung_by.sling_eid = 0
 	if v.is_boat():

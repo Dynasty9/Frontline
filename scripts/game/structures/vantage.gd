@@ -274,7 +274,7 @@ static func fall_all(st: Structure) -> void:
 ## Who of a squad is most use up there: a machine gunner, then a rifleman;
 ## the medic and the specialists last.
 static func climber(s: Soldier) -> int:
-	if s.utype in ["mg_gunner", "pkm"]:
+	if s.utype in Soldier.MG_TYPES:
 		return 3
 	if s.utype in ["rifleman", "fighter", "commander", "r_commander"]:
 		return 2

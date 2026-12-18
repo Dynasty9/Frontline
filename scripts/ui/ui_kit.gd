@@ -184,6 +184,16 @@ static func frame_hot(pad := 16.0, opacity := 0.94) -> UiFrame:
 	return f
 
 
+## A menu page (the host, lobby, server and replay screens): the page's
+## frame on `panel`, and the column its content stacks in, already added.
+static func page(panel: PanelContainer, separation := 14) -> VBoxContainer:
+	panel.add_theme_stylebox_override("panel", frame(Color(-1, 0, 0), 22.0, 0.0, 14.0, 0.93))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", separation)
+	panel.add_child(v)
+	return v
+
+
 ## No frame at all: content on a scrim, with this padding.
 static func bare(pad := 0.0) -> StyleBoxEmpty:
 	var sb := StyleBoxEmpty.new()

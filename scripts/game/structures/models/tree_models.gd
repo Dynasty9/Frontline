@@ -7,7 +7,7 @@ class_name TreeModels
 
 ## the tree that falls when it is felled is the one that stood: broadleaf
 ## (a third are conifers); variant 1 is an orchard tree, 2 an alpine conifer,
-## 4 a street tree (always a broadleaf: a town plants limes and planes). With 16 set the
+## 3 a tall forest spruce (the pine forest's), 4 a street tree (always a broadleaf: a town plants limes and planes). With 16 set the
 ## fire has been through it: the same tree as a bare black snag. Every part
 ## of it is merged, so the parts go straight into the merged meshes (a
 ## battlefield has over a thousand trees, of twenty-odd parts each); `root`
@@ -23,7 +23,7 @@ class_name TreeModels
 static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var snag := (v & 16) != 0
 	var kind := v & 15
-	var conifer := kind == 2 or (kind == 0 and (id * 2654435761) % 100 < 34)
+	var conifer := kind == 2 or kind == 3 or (kind == 0 and (id * 2654435761) % 100 < 34)
 	var shape := posmod(hash(id * 92821 + 5), TREE_SHAPES)
 	var template := _tree_shape(kind, conifer, snag, shape)
 	# its own turn about the trunk, up to a sixth bigger or smaller, and its
@@ -93,7 +93,9 @@ static func _tree_shape(kind: int, conifer: bool, snag: bool, shape: int) -> Nod
 		var rng := RandomNumberGenerator.new()
 		rng.seed = (shape + 1) * 7919 + kind + (100 if conifer else 0)
 		var bake := Mats.Bake.new()
-		if conifer:
+		if kind == 3:
+			_forest_spruce(bake, rng)
+		elif conifer:
 			_conifer(bake, rng)
 		else:
 			_broadleaf(bake, rng, kind == 1)
@@ -105,7 +107,7 @@ static func _tree_shape(kind: int, conifer: bool, snag: bool, shape: int) -> Nod
 
 ## The kinds of living tree a map plants (tree_model: a kind, and whether it
 ## came out a conifer), each in TREE_SHAPES shapes.
-const TREE_KINDS: Array[Array] = [[0, false], [0, true], [1, false], [2, true]]
+const TREE_KINDS: Array[Array] = [[0, false], [0, true], [1, false], [2, true], [3, true]]
 static var _trees_warmed := 0
 
 
@@ -307,6 +309,191 @@ static func _conifer(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
 	_bark_part(bake, _scan_lod(path + "trunk.res", 0), pose, C_CHAR if _snag else Color(0.32, 0.26, 0.19))
 	if not _snag:
 		bake.part(_scan(path + "leaves.res"), Mats.leaf_cards(true), pose, Res.vary(Color(0.13, 0.21, 0.14), 0.08, rng))
+
+
+## A forest spruce: grown tall and straight among its neighbours, its lower
+## trunk bare where the shade killed the boughs, then a full, dense cone of
+## drooping sprays to a narrow spire. Its crown is broad enough that a stand
+## of them closes overhead (a dark roof of needles from above, a wall of
+## trunks and low boughs from inside), as the scanned fir's open crown never
+## does. Built of whorls of fir-card sprays, about as many cards as the scan.
+static func _forest_spruce(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
+	if not _snag and rng.randf() < FOREST_SCOTS:
+		_scots_pine(bake, rng)
+		return
+	var height := rng.randf_range(13.0, 25.0)
+	var base := height * rng.randf_range(0.22, 0.34)  # the lowest live boughs
+	var reach := rng.randf_range(2.7, 4.4) * clampf(height / 19.0, 0.8, 1.15)  # the crown's widest
+	var bark := C_CHAR if _snag else Res.vary(Color(0.27, 0.2, 0.15), 0.06, rng)
+	var lean := Vector3(rng.randf_range(-0.012, 0.012), 1.0, rng.randf_range(-0.012, 0.012)).normalized()
+	# (the thick of the trunk stops inside the crown's top: a distant tree's thinned
+	# crown would leave it standing out of the canopy as a bare brown stick)
+	_bark(bake, Vector3.ZERO, lean * height * 0.55, 0.24, 0.15, bark)
+	_bark(bake, lean * height * 0.55, lean * height * 0.8, 0.15, 0.05, bark)
+	# the leader, joining the top sprays: thin enough to go (MergeLods.small_part)
+	# by the levels where the solid top below takes over
+	_bark(bake, lean * height * 0.8, lean * height * 0.98, 0.05, 0.012, bark)
+	_bark_part(bake, Res.cyl(0.24, 0.36, 0.5, 8), Mats.place(Vector3(0, 0.25, 0)), bark)
+	# the dead stubs of the shaded-out lower boughs
+	for i in rng.randi_range(4, 7):
+		var stub_y := rng.randf_range(2.5, base)
+		var a := rng.randf() * TAU
+		var at := lean * stub_y
+		_bark(bake, at, at + Vector3(cos(a), -0.25, sin(a)) * rng.randf_range(0.5, 1.2), 0.035, 0.01, bark)
+	if _snag:
+		return
+	var needle := Res.vary(Color(0.055, 0.1, 0.075), 0.04, rng)
+	var sprays := Res.foliage_cards(true)
+	var cards := Mats.leaf_cards(true)
+	var y := base
+	var spin := rng.randf() * TAU
+	# no spruce is a perfect cone: it's heavier on its open side, its boughs go
+	# off one by one up the trunk rather than in tiers, some longer than the
+	# next, and here and there a gale or the snow has taken one
+	var heavy := rng.randf() * TAU
+	var lop := rng.randf_range(0.05, 0.3)
+	var gaps := rng.randf_range(0.03, 0.16)
+	var step := 0.9
+	while y < height - 0.6:
+		var t := (y - base) / (height - base)
+		# a spruce's cone: widest a little above the lowest boughs
+		var r := reach * minf(1.0, 0.75 + t * 2.5) * pow(1.0 - t, 0.95) * rng.randf_range(0.85, 1.1)
+		var n := clampi(int(round(3.0 + 6.0 * r / reach)), 3, 9)
+		spin += 2.399963
+		var at := lean * y
+		for i in n:
+			var a := spin + TAU * i / n + rng.randf_range(-0.25, 0.25)
+			var out := Vector3(cos(a), 0, sin(a))
+			if t < 0.8 and rng.randf() < gaps:
+				continue
+			var bough := r * rng.randf_range(0.74, 1.12) * (1.0 + lop * cos(a - heavy))
+			var s := maxf(0.55, bough * rng.randf_range(0.48, 0.64))
+			var p := at + out * maxf(0.2, bough - s * 0.75) + Vector3(0, -0.12 * r + (float(i) / n - 0.5) * step * 1.5 + rng.randf_range(-0.3, 0.3), 0)
+			# (the old low boughs hang, the young top ones reach up)
+			var hang := lerpf(0.32, -0.28, t) + rng.randf_range(-0.16, 0.16)
+			var shade := needle.darkened(0.25 * (1.0 - t)) if t < 0.5 else needle.lightened(0.06 * t)
+			bake.part(sprays, cards, Transform3D(Basis(out.cross(Vector3.UP), -hang) * Basis(Vector3.UP, -a).scaled(Vector3(s, s * rng.randf_range(0.55, 0.85), s)), p), Res.vary(shade, 0.025, rng))
+			# a second, inner spray filling the crown towards the trunk
+			if r > 1.4 and i % 2 == 0:
+				bake.part(sprays, cards, Transform3D(Basis(Vector3.UP, -a + 1.1).scaled(Vector3(s * 0.75, s * 0.65, s * 0.75)), at + out * r * 0.35 + Vector3(0, 0.4, 0)), Res.vary(needle.darkened(0.3), 0.02, rng))
+		step = rng.randf_range(0.65, 1.1) * lerpf(1.0, 0.7, t)
+		y += step
+	# the spire
+	bake.part(sprays, cards, Transform3D(Basis.from_scale(Vector3(0.45, 1.1, 0.45)), lean * (height - 0.7)), needle.lightened(0.05))
+	# and the dense growth about the leader, inside those sprays: far off they
+	# thin out to specks with sky between them, and this is the treetop then
+	var skirt := (height * 0.99 - height * TIP_FROM) / TIP_SKIRTS
+	for i in TIP_SKIRTS:
+		var foot := height * TIP_FROM + skirt * i
+		var r := maxf(0.14, reach * (height - foot) / (height - base) * 0.45)
+		var rise := skirt * (1.0 if i == TIP_SKIRTS - 1 else 1.7)
+		bake.part(_tip_skirt(), cards, Transform3D(Basis(Vector3.UP, i * 2.399963).scaled(Vector3(r, rise, r)), lean * foot), needle)
+
+
+## How many of the forest's tall trees are Scots pines, standing among the
+## spruces: their open, rounded crowns break up the canopy's spires.
+const FOREST_SCOTS := 0.3
+
+
+## A Scots pine grown up in a wood: a long bare trunk, grey below and fox red
+## above where the old bark has flaked away, and only at the top a loose,
+## rounded, lopsided crown of needle clumps at the ends of crooked limbs.
+static func _scots_pine(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
+	var height := rng.randf_range(15.0, 23.0)
+	var base := height * rng.randf_range(0.5, 0.64)  # (the lowest live limb)
+	var reach := rng.randf_range(2.3, 3.5)
+	var low_bark := Res.vary(Color(0.27, 0.21, 0.17), 0.05, rng)
+	var high_bark := Res.vary(Color(0.36, 0.235, 0.15), 0.04, rng)
+	var bow := Vector3(rng.randf_range(-0.9, 0.9), 0, rng.randf_range(-0.9, 0.9))
+	var crook := Vector3(bow.x * 0.5, height * 0.48, bow.z * 0.5)
+	var head := Vector3(bow.x * 0.4, height * 0.93, bow.z * 0.4)
+	_bark(bake, Vector3.ZERO, crook, 0.26, 0.19, low_bark)
+	# (the grey gives way to the red over a few metres, not at a line)
+	var turn := crook.lerp(head, 0.1)
+	var above := crook.lerp(head, 0.24)
+	_bark(bake, crook, turn, 0.19, 0.176, low_bark.lerp(high_bark, 0.35))
+	_bark(bake, turn, above, 0.176, 0.156, low_bark.lerp(high_bark, 0.7))
+	_bark(bake, above, head, 0.156, 0.05, high_bark)
+	_bark_part(bake, Res.cyl(0.26, 0.4, 0.5, 8), Mats.place(Vector3(0, 0.25, 0)), low_bark)
+	for i in rng.randi_range(2, 5):
+		var a := rng.randf() * TAU
+		var at := crook.lerp(head, rng.randf_range(0.0, 0.25))
+		_bark(bake, at, at + Vector3(cos(a), 0.1, sin(a)) * rng.randf_range(0.4, 1.1), 0.035, 0.01, high_bark)
+	var needle := Res.vary(Color(0.075, 0.125, 0.085), 0.04, rng)
+	var sprays := Res.foliage_cards(true)
+	var cards := Mats.leaf_cards(true)
+	var limbs := rng.randi_range(13, 18)
+	var spin := rng.randf() * TAU
+	var heavy := rng.randf() * TAU
+	for i in limbs:
+		var t := (i + rng.randf_range(0.0, 0.9)) / limbs
+		var a := spin + i * 2.399963 + rng.randf_range(-0.4, 0.4)
+		var out := Vector3(cos(a), 0, sin(a))
+		var y := lerpf(base, height * 0.95, t)
+		var from := crook.lerp(head, clampf((y - crook.y) / (head.y - crook.y), 0.0, 1.0))
+		# (a rounded crown: widest a third of the way up it)
+		var r := reach * sqrt(maxf(0.04, 1.0 - pow((t - 0.3) / 0.78, 2.0))) * rng.randf_range(0.65, 1.1) * (1.0 + 0.25 * cos(a - heavy))
+		var end := from + out * r + Vector3(0, rng.randf_range(0.1, 0.9), 0)
+		_bark(bake, from, end, 0.07, 0.02, high_bark)
+		for k in 3:
+			var s := rng.randf_range(0.8, 1.35) * lerpf(1.0, 0.8, t)
+			var at := from.lerp(end, 1.0 - 0.28 * k) + Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(0.0, 0.5), rng.randf_range(-0.5, 0.5))
+			var tilt := Basis(out.cross(Vector3.UP), rng.randf_range(0.1, 0.7))
+			var shade := needle.lightened(0.05 * t) if k == 0 else needle.darkened(0.12 * k)
+			bake.part(sprays, cards, Transform3D(tilt * Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * 1.1, s)), at), Res.vary(shade, 0.03, rng))
+	bake.part(sprays, cards, Transform3D(Basis.from_scale(Vector3(1.1, 1.3, 1.1)), Vector3(head.x, height * 0.95, head.z)), needle.lightened(0.04))
+	# (and far off, where the sprays thin out, the mass of the crown: as a spruce's top)
+	for i in 4:
+		var foot := lerpf(base + 0.5, height * 0.82, i / 3.0)
+		var r: float = reach * ([0.6, 0.72, 0.6, 0.36] as Array[float])[i]
+		var from := crook.lerp(head, clampf((foot - crook.y) / (head.y - crook.y), 0.0, 1.0))
+		bake.part(_tip_skirt(), cards, Transform3D(Basis(Vector3.UP, i * 2.399963).scaled(Vector3(r, (height - base) * 0.42, r)), from), needle)
+
+
+## Where up a spruce's height its solid top begins, and in how many skirts.
+const TIP_FROM := 0.5
+const TIP_SKIRTS := 6
+## A spot on the fir photograph that is needles all over, no gaps.
+const SOLID_NEEDLES := Vector2(0.2068, 0.538)
+
+
+## How far off a skirt's shape counts as, for a skirt a metre across: drawn
+## from the levels where the sprays begin to thin (MergeLods.CARD_ERROR), some
+## 200 m away, and not before.
+const SKIRT_ERROR := 0.065
+
+
+## One skirt of a spruce's solid top: a five-sided cone a metre high and wide,
+## in the sprays' own photograph, so that it takes the light as they do. It's
+## only for the distance: close by, a smooth cone would show between the
+## whorls. A level of a merged mesh can draw the mesh's corners in any order,
+## so the cone's are laid out here as triangles with no area (nothing drawn),
+## and its lighter version joins them up.
+static func _tip_skirt() -> ArrayMesh:
+	if _skirt != null:
+		return _skirt
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	# (corner 0 the point, then 2, 3, 5, 6 and 8 round the foot)
+	for corner: int in [-1, -1, 0, 1, 1, 2, 3, 3, 4]:
+		var out := Vector3(cos(corner * TAU / 5.0), 0, sin(corner * TAU / 5.0)) if corner >= 0 else Vector3.ZERO
+		v.append(out if corner >= 0 else Vector3.UP)
+		# (lit from above, as the sprays' drooping cards are)
+		n.append((out * 0.5 + Vector3.UP).normalized())
+		uv.append(SOLID_NEEDLES)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	_skirt = MeshArrays.kept_mesh(arrays)
+	var cone := PackedInt32Array([2, 0, 3, 3, 0, 5, 5, 0, 6, 6, 0, 8, 8, 0, 2])
+	_skirt.set_meta(&"lod_parts", {0: [[0, v.size(), [[SKIRT_ERROR, cone]], 1.0]]})
+	return _skirt
+
+
+static var _skirt: ArrayMesh
 
 
 static func _bark(bake: Mats.Bake, a: Vector3, b: Vector3, r0: float, r1: float, col: Color) -> void:

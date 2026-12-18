@@ -101,6 +101,12 @@ const HOST_CALLS := ["start_game", "request_start", "configure", "set_setting", 
 
 
 func _ready() -> void:
+	# Every player talks to the host alone: nothing goes from one player to
+	# another, and no player needs to hear of the others' links (the lobby's
+	# list of players comes from the host). So the host doesn't pass on who
+	# came and went, which, when two players dropped at once, had it send one
+	# of them news of the other down a link already closed.
+	(multiplayer as SceneMultiplayer).server_relay = false
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected)

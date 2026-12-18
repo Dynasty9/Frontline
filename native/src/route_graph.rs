@@ -46,8 +46,17 @@ pub struct RouteGraph {
     visited: Vec<u64>,
     generation: u64,
     open: BinaryHeap<Step>,
-    #[init(val = 1.0)]
-    minimum_weight: f64,
+    /// Per point, the least a step that ends there can cost per metre it gets
+    /// nearer anywhere (see `ratio_of`); infinite for points no search steps
+    /// onto. `floor` is the least of them all: the search's estimate of what
+    /// is left scales the straight distance by it.
+    ratio: Vec<f64>,
+    #[init(val = f64::INFINITY)]
+    floor: f64,
+    /// How many points' ratio is the floor: it's looked for afresh only once
+    /// none is (a route's own start, goal and links come and go every search).
+    at_floor: usize,
+    floor_stale: bool,
 }
 
 #[godot_api]
@@ -57,7 +66,6 @@ impl RouteGraph {
         if id < 0 || !position.is_finite() || !weight.is_finite() || weight < 0.0 {
             return;
         }
-        self.minimum_weight = self.minimum_weight.min(weight);
         if let Some(&index) = self.ids.get(&id) {
             let point = self.points[index].as_mut().unwrap();
             point.position = position;
@@ -83,6 +91,7 @@ impl RouteGraph {
                     .unwrap()
                     .1 = distance;
             }
+            self.touch(index);
             return;
         }
         let point = Some(Point {
@@ -94,6 +103,7 @@ impl RouteGraph {
         let index = if let Some(index) = self.free.pop() {
             self.points[index] = point;
             self.visited[index] = 0;
+            self.ratio[index] = f64::INFINITY;
             index
         } else {
             let index = self.points.len();
@@ -101,6 +111,7 @@ impl RouteGraph {
             self.costs.push(0.0);
             self.parents.push((index, None));
             self.visited.push(0);
+            self.ratio.push(f64::INFINITY);
             index
         };
         self.ids.insert(id, index);
@@ -128,6 +139,8 @@ impl RouteGraph {
             .distance_to(self.points[b].as_ref().unwrap().position) as f64;
         self.points[a].as_mut().unwrap().edges.push((b, distance));
         self.points[b].as_mut().unwrap().edges.push((a, distance));
+        self.touch(a);
+        self.touch(b);
     }
 
     /// A new map's graph has a few hundred thousand points and as many links
@@ -171,7 +184,10 @@ impl RouteGraph {
         self.parents = other.parents.clone();
         self.visited = other.visited.clone();
         self.generation = other.generation;
-        self.minimum_weight = other.minimum_weight;
+        self.ratio = other.ratio.clone();
+        self.floor = other.floor;
+        self.at_floor = other.at_floor;
+        self.floor_stale = other.floor_stale;
         self.open.clear();
     }
 
@@ -181,12 +197,14 @@ impl RouteGraph {
             return;
         };
         let point = self.points[index].take().unwrap();
+        self.set_ratio(index, f64::INFINITY);
         for (other, _) in point.edges {
             self.points[other]
                 .as_mut()
                 .unwrap()
                 .edges
                 .retain(|e| e.0 != index);
+            self.refresh(other);
         }
         self.free.push(index);
     }
@@ -216,7 +234,7 @@ impl RouteGraph {
         }
         if let Some(&index) = self.ids.get(&id) {
             self.points[index].as_mut().unwrap().weight = weight;
-            self.minimum_weight = self.minimum_weight.min(weight);
+            self.touch(index);
         }
     }
 
@@ -232,6 +250,13 @@ impl RouteGraph {
         }
         let generation = self.generation;
         let destination = self.points[goal].as_ref().unwrap().position;
+        if self.floor_stale {
+            self.floor = self.ratio.iter().copied().fold(f64::INFINITY, f64::min);
+            self.at_floor = self.ratio.iter().filter(|&&r| r == self.floor).count();
+            self.floor_stale = false;
+        }
+        // (the last step, onto the goal itself, is never folded)
+        let per_metre = self.floor.min(self.points[goal].as_ref().unwrap().weight);
         self.open.clear();
         self.costs[start] = 0.0;
         self.visited[start] = generation;
@@ -281,7 +306,7 @@ impl RouteGraph {
                         .unwrap()
                         .position
                         .distance_to(destination) as f64
-                        * self.minimum_weight;
+                        * per_metre;
                 self.open.push(Step {
                     index: next,
                     cost,
@@ -290,5 +315,72 @@ impl RouteGraph {
             }
         }
         PackedInt64Array::new()
+    }
+}
+
+impl RouteGraph {
+    /// What a search step onto point `i` costs per metre that it brings the
+    /// search nearer, at the least. A point with two links is passed straight
+    /// through (a -> i -> b is one step), so it's that two-edge step, either
+    /// way round, over the straight a-b distance; a point with more links is
+    /// stepped onto directly, at its own weight; one with fewer is a dead end
+    /// (or the goal, which the search allows for itself).
+    fn ratio_of(&self, i: usize) -> f64 {
+        let Some(point) = self.points[i].as_ref() else {
+            return f64::INFINITY;
+        };
+        match point.edges.len() {
+            0 | 1 => f64::INFINITY,
+            2 => {
+                let (a, da) = point.edges[0];
+                let (b, db) = point.edges[1];
+                let (pa, pb) = (
+                    self.points[a].as_ref().unwrap(),
+                    self.points[b].as_ref().unwrap(),
+                );
+                let span = pa.position.distance_to(pb.position) as f64;
+                if span <= 0.0 {
+                    return f64::INFINITY;
+                }
+                let towards_b = da * point.weight + db * pb.weight;
+                let towards_a = db * point.weight + da * pa.weight;
+                towards_b.min(towards_a) / span
+            }
+            _ => point.weight,
+        }
+    }
+
+    fn set_ratio(&mut self, i: usize, ratio: f64) {
+        let old = self.ratio[i];
+        self.ratio[i] = ratio;
+        if self.floor_stale || ratio == old {
+            return;
+        }
+        if ratio < self.floor {
+            self.floor = ratio;
+            self.at_floor = 1;
+        } else if ratio == self.floor {
+            self.at_floor += 1;
+        } else if old == self.floor {
+            self.at_floor -= 1;
+            if self.at_floor == 0 {
+                self.floor_stale = true;
+            }
+        }
+    }
+
+    fn refresh(&mut self, i: usize) {
+        let ratio = self.ratio_of(i);
+        self.set_ratio(i, ratio);
+    }
+
+    /// Point `i` changed (weight, place or links): its ratio and its
+    /// neighbours' (whose two-edge steps may end at it) are redone.
+    fn touch(&mut self, i: usize) {
+        self.refresh(i);
+        for e in 0..self.points[i].as_ref().unwrap().edges.len() {
+            let n = self.points[i].as_ref().unwrap().edges[e].0;
+            self.refresh(n);
+        }
     }
 }

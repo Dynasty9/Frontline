@@ -3,18 +3,28 @@ use std::collections::HashMap;
 
 mod cluster_costs;
 mod formation_ground;
+mod ground_view;
 mod landform_erosion;
 mod landform_reserve;
 mod landform_rows;
 mod nav_cells;
+mod probe_voxels;
 mod route_graph;
+mod sight_lines;
 mod smoke_set;
 mod soldier_body;
 mod unit_grid;
 
 struct FrontlineSimulation;
 #[gdextension]
-unsafe impl ExtensionLibrary for FrontlineSimulation {}
+unsafe impl ExtensionLibrary for FrontlineSimulation {
+    fn on_stage_deinit(stage: InitStage) {
+        if matches!(stage, InitStage::MainLoop | InitStage::Scene) {
+            // (while the engine is still there to let them go)
+            soldier_body::let_go_of_the_engine();
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 struct Contact {

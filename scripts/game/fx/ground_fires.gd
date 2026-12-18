@@ -69,13 +69,13 @@ static func ember_flicker(t: float, seed_k: float) -> float:
 func start(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	if _ground_fires.size() >= 24:
 		var old: Array = _ground_fires.pop_front()
-		vfx.smoulder(old[0], 8.0, false)
+		vfx.fire_views.smoulder(old[0], 8.0, false)
 		if is_instance_valid(old[5]):
 			embers.append([old[5], 0.0, randf(), EMBER_LIFE])
 	# (burning fuel run out over the grass from a wreck smokes as black as
 	# the wreck does: Fires.fuel_spill)
 	var oily := fuel >= SPILL_FUEL
-	var h := vfx.make_fire(Vector3(r * 0.5, 0.25, r * 0.5), Vfx.SMOKE_FUEL if oily else Vfx.SMOKE_GRASS, false, true)
+	var h := vfx.fire_views.make_fire(Vector3(r * 0.5, 0.25, r * 0.5), Vfx.SMOKE_FUEL if oily else Vfx.SMOKE_GRASS, false, true)
 	# Short open grass doesn't stand up in flames you'd see from above: it
 	# goes in a line of glowing, smoking embers creeping out through the
 	# stalks, a lick of flame here and there too small to pick out. Drawn as
@@ -98,7 +98,7 @@ func start(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	var glow := h.get_node("Glow") as OmniLight3D
 	glow.position.y = 1.0 + r * 0.08
 	glow.omni_range = maxf(glow.omni_range, (7.0 + r * 1.4) * (0.6 + 0.4 * fuel))
-	vfx.set_fire(h, 1.0)
+	vfx.fire_views.set_fire(h, 1.0)
 	var ember: Decal = null
 	vfx.ground_scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
 	if Settings.get_v("decals"):
@@ -285,7 +285,7 @@ func tick(dt: float, clock: float) -> void:
 		if u >= 1.0 or not is_instance_valid(hg):
 			_ground_fires.remove_at(i)
 			if is_instance_valid(hg):
-				vfx.smoulder(hg, 12.0, false)
+				vfx.fire_views.smoulder(hg, 12.0, false)
 			if ember:
 				embers.append([ember, 0.0, randf(), EMBER_LIFE])
 			continue
@@ -322,6 +322,6 @@ func tick(dt: float, clock: float) -> void:
 		hg.set_meta("ext", Vector3(ring, 0.25, ring))  # (the heat haze spreads with it)
 		if u > 0.8 and int(gf[4]) == 0:
 			gf[4] = 1
-			vfx.set_fire(hg, 0.4)
+			vfx.fire_views.set_fire(hg, 0.4)
 		if vfx.world and vfx.world.atmo and vfx.world.atmo.grass and int(gf[1] / 3.0) != int((float(gf[1]) - dt) / 3.0):
 			vfx.world.atmo.grass.scar(hg.global_position + lean3, ring * (1.0 + lean.length() / maxf(ring, 0.01) * 0.6) + 0.7, 1.0)  # (out over the singed edge, BURN_SHADER)

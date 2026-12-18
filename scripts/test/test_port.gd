@@ -359,10 +359,29 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 	var team := int(req.get("team", -9))
 	var kind := String(req.get("kind", ""))
 	var ids := {}
-	for id in req.get("ids", []):
+	for id: Variant in req.get("ids", []):
 		ids[int(id)] = true
 	var out := []
 	match what:
+		"land":
+			# the country the battle's fought over and what's on it (Biomes)
+			var tm := w.terrain
+			var bog := 0
+			var mud := 0
+			for i in tm.bog.size():
+				if tm.bog[i] >= TerrainMap.BOG_SOFT and tm.base[i] != TerrainMap.ROAD:
+					bog += 1
+				if tm.base[i] == TerrainMap.MUD:
+					mud += 1
+			var trees := 0
+			var pines := 0
+			for st in w.structures:
+				if st.skind == StructureKind.TREE:
+					trees += 1
+					if (int(st.variant) & 15) in [2, 3]:
+						pines += 1
+			return {"biome": Biomes.of(w.settings), "bog": bog, "mud": mud, "trees": trees, "pines": pines, "peak": snappedf(tm.landform.peak, 0.1),
+				"ponds": w.water.ponds.size(), "rivers": w.water.rivers.size(), "bogs": w.water.bogs.size(), "lowland": Atmosphere.is_lowland(w.settings)}
 		"world":
 			return {"t": w.time, "winner": w.winner, "seed": int(w.settings.get("seed", 0)), "scenario": String(w.settings.get("scenario", "")),
 				"mission": String(w.settings.get("mission", "")), "soldiers": w.soldiers.size(), "vehicles": w.vehicles.size(),
@@ -385,7 +404,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 						"riding": s.riding.eid if is_instance_valid(s.riding) else 0, "stance": s.stance, "roe": s.roe,
 						"yaw": snappedf(wrapf(s.rotation.y, -PI, PI), 0.001), "height": snappedf(s.position.y - w.ground_y(s.position), 0.01),
 						"chute": s.chute >= 0.0, "ctl": s.ctl_peer, "mag": s.mag, "reserve": s.reserve, "frags": s.frags,
-						"in_trench": w.in_trench(s.position), "seen_by": [s.visible_to_team(0), s.visible_to_team(1)]})
+						"in_trench": w.in_trench(s.position), "seen_by": [s.visible_to_team(0), s.visible_to_team(1)], "supp": roundi(s.suppression), "cover": s.cover_mat if s.at_cover else -1})
 		"vehicles":
 			for v in w.vehicles:
 				if (team == -9 or v.team == team) and (kind == "" or v.vkind == kind) and (ids.is_empty() or ids.has(v.eid)):

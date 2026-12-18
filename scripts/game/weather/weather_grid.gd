@@ -305,7 +305,7 @@ func _fresh(ch: int, x: int, z: int) -> float:
 ## replicated (or drawn) on every peer.
 func _sources(dt: float) -> void:
 	if world.fx and world.fx.vfx:
-		for b: Variant in world.fx.vfx.fire_sources():
+		for b: Variant in world.fx.vfx.fire_views.fire_sources():
 			add(SMOKE, b[0], 0.05 * float(b[1]) * dt, 10.0 + 6.0 * float(b[1]))
 	for p: Variant in world.smoke_projectiles:
 		if is_instance_valid(p) and p.smoke_r > 0.8:
