@@ -20,19 +20,20 @@ static func start_build(s: Soldier, st: Entity) -> void:
 ## Where to stand to work on it: a free spot along a trench, a bridge's own
 ## work spots, near cover points, or anywhere round its edge (INF: nowhere).
 static func work_spot(s: Soldier, st: Entity) -> Vector3:
-	if st is Structure and st.skind == StructureKind.TRENCH:
-		var orient := Basis(Vector3.UP, st.yaw)
-		var count := maxi(1, floori(st.size.x / 1.5))
+	var structure := st as Structure  # (null for a vehicle to mend)
+	if structure and structure.skind == StructureKind.TRENCH:
+		var orient := Basis(Vector3.UP, structure.yaw)
+		var count := maxi(1, floori(structure.size.x / 1.5))
 		var best := Vector3.INF
 		var best_dist := INF
-		var workers: Array = s.world.soldiers  # reservations include crews still walking to the site
+		var workers := s.world.soldiers  # reservations include crews still walking to the site
 		for i: int in count:
 			for side: float in [-1.0, 1.0]:
-				var p: Vector3 = st.position + orient * Vector3((i + 0.5) * st.size.x / count - st.size.x * 0.5, 0, side * (0.55 if st.trench_depth() >= 0.6 else 1.1))
+				var p: Vector3 = structure.position + orient * Vector3((i + 0.5) * structure.size.x / count - structure.size.x * 0.5, 0, side * (0.55 if structure.trench_depth() >= 0.6 else 1.1))
 				if not s.world.nav.walkable(p):
 					continue
 				var occupied := false
-				for other: Variant in workers:
+				for other in workers:
 					if other != s and other.task == SoldierTask.BUILD and other.task_ent == st and Defs.flat(other.task_pos - p).length() < 0.9:
 						occupied = true
 						break
@@ -41,16 +42,16 @@ static func work_spot(s: Soldier, st: Entity) -> Vector3:
 					best = p
 					best_dist = distance
 		return best
-	if st is Structure and st.skind == StructureKind.BRIDGE:
-		return st.bridge_work_spot(s.position, s.world.rng)
-	if st is Structure and not st.cover_pts.is_empty():
+	if structure and structure.skind == StructureKind.BRIDGE:
+		return structure.bridge_work_spot(s.position, s.world.rng)
+	if structure and not structure.cover_pts.is_empty():
 		var arr := []
-		for p: Variant in st.cover_pts:
+		for p in structure.cover_pts:
 			arr.append([Defs.flat(p - s.position).length(), p])
 		arr.sort_custom(func(a: Variant, b: Variant) -> bool: return a[0] < b[0])
 		var n := mini(5, arr.size())
 		return arr[s.world.rng.randi() % n][1]
-	var r: float = st.radius + 0.8 if st is Structure else 2.6
+	var r := structure.radius + 0.8 if structure else 2.6
 	var d := Defs.flat(s.position - st.position)
 	if d.length() < 0.1:
 		d = Vector3.FORWARD
@@ -64,8 +65,9 @@ static func build_tick(s: Soldier, dt: float) -> void:
 		if s.squad:
 			s.squad.on_build_done(st)
 		return
-	if st is Structure and st.skind == StructureKind.TRENCH and st.trench_depth() >= 0.6 and s.task_pos != Vector3.INF:
-		var local := Basis(Vector3.UP, st.yaw).inverse() * (s.task_pos - st.position)
+	var trench := _trench_of(st)
+	if trench and trench.trench_depth() >= 0.6 and s.task_pos != Vector3.INF:
+		var local := Basis(Vector3.UP, trench.yaw).inverse() * (s.task_pos - trench.position)
 		if absf(local.z) > 0.8:
 			s.task_pos = work_spot(s, st)
 	if s.task_pos == Vector3.INF:
@@ -84,7 +86,7 @@ static func build_tick(s: Soldier, dt: float) -> void:
 		s._move_tick(dt, s._speed())
 		s._choose_act(true)
 		return
-	if Defs.flat(s.position - s.task_pos).length() > (0.55 if st is Structure and st.skind == StructureKind.TRENCH else 1.6):
+	if Defs.flat(s.position - s.task_pos).length() > (0.55 if trench else 1.6):
 		s.go_to(s.task_pos, "task", 1)
 		return
 	if s._target_valid(s.target) and Defs.flat(s.target.position - s.position).length() < 18.0:
@@ -100,9 +102,9 @@ static func _work_finished(st: Entity) -> bool:
 	var done := not is_instance_valid(st) or st.gone
 	if not done:
 		if st is Structure:
-			done = not st.needs_work()
+			done = not (st as Structure).needs_work()
 		elif st is Vehicle:
-			done = not st.needs_repair()
+			done = not (st as Vehicle).needs_repair()
 	return done
 
 
@@ -111,21 +113,29 @@ static func _work_finished(st: Entity) -> bool:
 static func _do_work(s: Soldier, st: Entity, dt: float) -> void:
 	s._settle_y(dt)
 	var work_face := Defs.flat(st.position - s.position)
-	if st is Structure and st.skind == StructureKind.TRENCH:
-		var axis := Basis(Vector3.UP, st.yaw) * Vector3.RIGHT
+	var trench := _trench_of(st)
+	if trench:
+		var axis := Basis(Vector3.UP, trench.yaw) * Vector3.RIGHT
 		work_face -= axis * work_face.dot(axis)
 	s._face(work_face, dt, 8.0)
 	s.act = Soldier.Act.BUILD
-	s.posture = Soldier.Post.STAND if st is Structure and st.skind == StructureKind.TRENCH else Soldier.Post.CROUCH
+	s.posture = Soldier.Post.STAND if trench else Soldier.Post.CROUCH
 	var rate := float(s.udef.get("build", 1.0))
 	if st is Structure:
-		st.add_work(rate * dt)
+		(st as Structure).add_work(rate * dt)
 	elif st is Vehicle:
-		st.repair(rate * dt)
+		(st as Vehicle).repair(rate * dt)
 	s.build_snd_t -= dt
 	if s.build_snd_t <= 0.0:
 		s.build_snd_t = s.world.rng.randf_range(0.5, 0.9)
 		s.world.fx_event([Fx.SOUND, "build", s.position])
+
+
+## The work as a trench being dug, or null (a bridge, sandbags, a vehicle).
+## Typed, so its fields are read directly rather than looked up by name.
+static func _trench_of(st: Entity) -> Structure:
+	var structure := st as Structure
+	return structure if structure and structure.skind == StructureKind.TRENCH else null
 
 
 ## Out onto a bridge to lay charges under its middle spans (Squad.order_demolish).
