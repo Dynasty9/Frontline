@@ -17,6 +17,10 @@ var _cannon_rounds: Array[Dictionary] = []
 
 func _init(w: World) -> void:
 	world = w
+	if _smoke_set and ClassDB.class_exists("SightLines"):
+		_sight = ClassDB.instantiate("SightLines")
+		if not _sight.hold(ground_blocks, _smoke_set, MASK):
+			_sight = null
 
 
 func space() -> PhysicsDirectSpaceState3D:
@@ -115,12 +119,24 @@ var _smoke_tick := -1  # the sim tick and the physics frame the lists were made 
 var _smoke_frame := -1
 ## (with the native library) the clouds again, and the test put to them there
 var _smoke_set: RefCounted = ClassDB.instantiate("SmokeSet") if ClassDB.class_exists("SmokeSet") else null
+## (with the native library) can_see_from's look, the smoke, the ray and the
+## ground asked in one call, with its own query (SightLines)
+var _sight: RefCounted = null
+var _sight_space: PhysicsDirectSpaceState3D  # the physics world it was last handed
 
 
 ## A smoke round's cloud or a fire's smoke has grown, thinned, moved, come or
 ## gone: the next line asked about copies the clouds out afresh.
 func smoke_changed() -> void:
 	_smoke_stale = true
+
+
+## The clouds copied out afresh if anything changed since; whether there are
+## any.
+func _smoke_ready() -> bool:
+	if _smoke_stale or _smoke_tick != world.sim_ticks or _smoke_frame != Engine.get_physics_frames():
+		_smoke_lists()
+	return not _smoke_r.is_empty()
 
 
 func _smoke_lists() -> void:
@@ -143,9 +159,7 @@ func _smoke_lists() -> void:
 
 
 func smoke_blocks(a: Vector3, b: Vector3) -> bool:
-	if _smoke_stale or _smoke_tick != world.sim_ticks or _smoke_frame != Engine.get_physics_frames():
-		_smoke_lists()
-	if _smoke_r.is_empty():
+	if not _smoke_ready():
 		return false
 	if _smoke_set:
 		return _smoke_set.blocks(a, b)
@@ -228,6 +242,15 @@ func man_on_line(from: Vector3, dir: Vector3, far: float, team: int, assist: flo
 ## saved: in a big fight most lines are asked about once, from a moving eye or
 ## at a moving man.
 func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
+	if _sight and ex.is_empty():
+		var sp := space()
+		if sp != _sight_space:
+			_sight_space = sp
+			_sight.set_space(sp)
+		if e is Vehicle:
+			var v := e as Vehicle
+			return _sight.sees_vehicle(eye, v.position, v.rotation.y, v.body.get_rid() if v.body else RID(), _smoke_ready())
+		return _sight.sees_points(eye, e.exposed_points(), _smoke_ready())
 	var own := e.get_exclude()
 	_aim(eye, eye, own if ex.is_empty() else (ex if own.is_empty() else ex + own))
 	var sight_space := space()
