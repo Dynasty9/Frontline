@@ -1950,9 +1950,8 @@ static func _hemtt_chassis(k: VehicleModels, team: int, paint: Color, detailed :
 	_team_mark(k, m, team, Vector3(-1.205, 1.6, -3.7), Vector3(0.02, 0.24, 0.6))
 
 
-## Pressed cab panels shared by every mission body. (`_salt` drew the roof's
-## recognition panel apart for each body; the roof carries none now.)
-static func _hemtt_cab_detail(k: VehicleModels, paint: Color, _salt := 0) -> void:
+## Pressed cab panels shared by every mission body.
+static func _hemtt_cab_detail(k: VehicleModels, paint: Color) -> void:
 	var m := k.root
 	var dirt := Color(0.24, 0.21, 0.16)
 	# The cab's roof is VehicleCab.upper's one pressing, its edge rolled over
@@ -2008,7 +2007,7 @@ static func _hemtt(k: VehicleModels, team: int, body: String, rng_seed := 0) -> 
 	var paint := Color(0.3, 0.32, 0.23) if team != 1 else Color(0.46, 0.42, 0.32)
 	var cam := "camo_tank" if team != 1 else "camo_tank_rebel"
 	_hemtt_chassis(k, team, paint, true)
-	_hemtt_cab_detail(k, paint, 0 if body == "troop" else hash(body) & 0xffff)
+	_hemtt_cab_detail(k, paint)
 	if team >= 0:
 		# the bumper code on the front bumper either side of the pintle, and on
 		# the back one's (but where the ambulance's wide step covers it)
