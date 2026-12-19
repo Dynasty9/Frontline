@@ -1890,3 +1890,61 @@ Test: `halted_men.gd`.
 What the script profiler shows next (combat, profiler on): the weapon tick's
 own work, 1.1 ms a tick over 296 men, most of whom can't fire; each round
 fired, 1.7 ms for 12 rounds; `Squad.centroid`, 0.4 ms.
+
+## A man asks only what his tick needs (19 December 2026)
+
+After the cuts above, the weapon tick's own sums were still the largest
+function in the profile: 1.0 ms a tick in combat over 277 men and 1.5 on the
+march over 402 (profiler on), most of them men who can't fire or are only
+walking. Each worked out, before anything else, whether he was pinned, in
+danger, free to fire and had covering fire to give, and then used one or two of
+the answers. All in `soldier.gd`, and none of it changes what anyone does:
+
+- `_weapon_tick_work` asks each thing where its answer is first needed. A man
+  walking needs to know of danger only in the last metres to his cover, and
+  one in cover not at all; how much fire pins him is asked only above
+  `PINS_NOBODY` (20; the most easily pinned man takes 22); a man with nothing
+  to fire at and no machine gun stops before the questions about aiming.
+- He remembers where he last found dry ground (`_dry_at`), with the water's
+  version, from one tick to the next. A man walking looked at the ground twice
+  a tick and one at a halt once; now it is once, and not at all. A bridge that
+  falls changes the version, so the men on it look again.
+- Whether he walks or runs (`_choose_act_work`) asks his pace without asking
+  again whether he is crawling, which it has just found he isn't.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048. Both builds side by side on the same battle, stepped one tick at a time
+in turn through the test port, 450 ticks from t=10 s, every battle ending on
+the same fingerprint; ms a tick, main -> this:
+
+| case | mean | p50 | p95 | mean paired change (SE) | ticks quicker |
+| --- | --- | --- | --- | --- | --- |
+| march, seed 3 | 20.56 -> 18.96 | 20.41 -> 18.84 | 25.64 -> 24.66 | -1.60 (0.11) | 76% |
+| march, seed 5 | 18.72 -> 17.43 | 18.49 -> 17.09 | 23.60 -> 22.75 | -1.29 (0.11) | 78% |
+| march, seed 7 | 15.64 -> 14.84 | 15.45 -> 14.78 | 21.44 -> 19.82 | -0.80 (0.11) | 66% |
+| combat, seed 3 | 18.13 -> 17.76 | 17.43 -> 16.91 | 25.30 -> 24.63 | -0.37 (0.09) | 64% |
+| combat, seed 5 | 18.62 -> 18.09 | 17.99 -> 17.57 | 27.10 -> 25.31 | -0.53 (0.08) | 61% |
+| combat, seed 7 | 15.33 -> 14.88 | 14.40 -> 14.00 | 22.22 -> 21.04 | -0.45 (0.09) | 59% |
+| combat, seed 9 | 15.00 -> 14.47 | 14.23 -> 13.72 | 21.22 -> 21.09 | -0.53 (0.08) | 72% |
+| idle, seed 3 | 7.22 -> 6.92 | 6.93 -> 6.63 | 9.69 -> 9.12 | -0.30 (0.04) | 61% |
+| idle, seed 5 | 7.18 -> 7.08 | 6.87 -> 6.73 | 9.70 -> 9.70 | -0.09 (0.05) | 56% |
+| idle, seed 7 | 7.23 -> 7.05 | 7.04 -> 6.95 | 10.24 -> 9.72 | -0.19 (0.07) | 53% |
+
+Main against itself the same way: combat -0.18 (0.11), march -0.08 (0.10),
+idle -0.05 (0.04). So 5 to 8% off a tick on the march, 2 to 4% in combat, and
+about 0.2 ms of a quiet one, where it is close to the noise.
+
+`tools/perf_ab.py`, seed 3, `--warmup 8 --duration 10`:
+
+| mode | soldiers, main -> this | median paired change | faster in | whole tick, median paired change | faster in |
+| --- | --- | --- | --- | --- | --- |
+| march, 6 rounds | 11.49 -> 10.26 ms | -0.85 | 6 of 6 | -0.64 | 5 of 6 |
+| combat, 8 rounds | 11.02 -> 10.69 ms | -0.41 | 5 of 8 | -0.34 | 5 of 8 |
+
+At real speed the two fights of a combat pair drift apart, so there the first
+table is the one to go by. Tests: `halted_men.gd`.
+
+Next in the profile (combat, profiler on, `--start 28 --stop 55`):
+`Soldier._alive` 0.7, `sim_after_upkeep` 0.5, `_fight_tick_work` 0.5,
+`_update_doing` 0.4 (61 calls), `Squad.centroid` 0.3 (160 calls) and
+`Squad.threat_points` 0.3.
