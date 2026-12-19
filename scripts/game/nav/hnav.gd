@@ -1272,13 +1272,35 @@ func _route_native(search: RefCounted, a: Vector2i, b: Vector2i, gi: int) -> Arr
 
 
 ## What walking from `at` to each of cluster ci's entrances costs, inside it.
+## Men held up in a fight ask for a way from where they stand again and again,
+## and a squad's routes end on the same few cells: in combat nearly half of
+## these were asked before, on the same ground. Each is a search an entrance,
+## so the last ENDS_KEPT are kept, good for as long as the cluster's ground
+## (ver) and its entrances stay as they were.
+const ENDS_KEPT := 1024
+var _ends := {}  # cell (z * N + x) -> [the cluster's ver, its entrances, their costs], oldest first
+
+
 func _end_costs(search: RefCounted, at: Vector2i, ci: int) -> PackedFloat64Array:
+	var nodes: Array = cl_nodes[ci]
+	var key := at.y * MapDims.N + at.x
+	var kept: Array = _ends.get(key, [])
+	if not kept.is_empty():
+		if kept[0] == ver[ci] and kept[1] == nodes:
+			return kept[2]
+		_ends.erase(key)  # (to go back in as the newest)
+	elif _ends.size() >= ENDS_KEPT:
+		for oldest: int in _ends:
+			_ends.erase(oldest)
+			break
 	var cells := PackedInt32Array()
-	for id: int in cl_nodes[ci]:
+	for id: int in nodes:
 		var c: Vector2i = node_cell[id]
 		cells.append(c.x)
 		cells.append(c.y)
-	return search.costs_from(_solid, _weight, MapDims.N, _corner[ci], C, at, cells)
+	var out: PackedFloat64Array = search.costs_from(_solid, _weight, MapDims.N, _corner[ci], C, at, cells)
+	_ends[key] = [ver[ci], nodes.duplicate(), out]
+	return out
 
 
 ## A route's own nodes put in and taken out once while the map is built: the

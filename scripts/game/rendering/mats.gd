@@ -870,12 +870,12 @@ class MeshJob extends RefCounted:
 			# slot in the renderer's list of meshes, which on the dummy
 			# renderer the tests use isn't safe from two threads at once)
 			_am = ArrayMesh.new()
-			_task = WorkerThreadPool.add_task(_build, false, "merged mesh")
+			_task = ViewJobs.add(_build, "merged mesh")
 			if not Mats.steps_block:
 				return false
-		if not Mats.steps_block and not WorkerThreadPool.is_task_completed(_task):
+		if not Mats.steps_block and not ViewJobs.is_done(_task):
 			return false
-		WorkerThreadPool.wait_for_task_completion(_task)
+		ViewJobs.finish(_task)
 		if Mats.bench:
 			Mats.bench_note(_am, _arrays, _lods)
 		attach.call(_am)

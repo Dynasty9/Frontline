@@ -140,7 +140,7 @@ const DEFORM_SPANS := [128.0, 192.0, 256.0, 384.0, 512.0, 768.0, 1024.0]
 const FLOW_N := 512  # (2 m a texel on the usual map)
 const FLOW_SHOWN := 0.75
 
-var world: Variant
+var world: World
 var water: WaterMap
 var t := 0.0  # water_time: what the shaders run the waves by
 var mat: ShaderMaterial
@@ -151,7 +151,7 @@ var mask_tex: ImageTexture
 var chop_tex: NoiseTexture2D
 var foam_tex: NoiseTexture2D
 var sea_tex: Texture2DArray  # the wind sea (see _sea_waves)
-var _tiles: Array = []
+var _tiles: Array[MeshInstance3D] = []
 var river_tips := PackedVector4Array()
 var _mask: Image
 var _sea_x := 1e9
@@ -178,7 +178,7 @@ var _splash_i := 0
 var _splash_until := 0.0  # when the last foam patch laid will have gone
 
 
-func _init(w: Variant) -> void:
+func _init(w: World) -> void:
 	world = w
 	name = "Water"
 	_set_waves(0.0)
@@ -248,7 +248,7 @@ func build(w: WaterMap, detail: Texture2D) -> void:
 		# draws with the engine's plain white one, and still does once it has)
 		_make_patches()
 	_set_river_flow(w.rivers)
-	for m: Variant in [mat, patch_mat]:
+	for m: ShaderMaterial in [mat, patch_mat]:
 		Mats.set_shared(m, "water_mask", mask_tex)
 		Mats.set_shared(m, "sea_x", _sea_x)
 		Mats.set_shared(m, "scenery_coast_phase", float(w.coast.s) if not w.coast.is_empty() else 0.0)
@@ -256,7 +256,7 @@ func build(w: WaterMap, detail: Texture2D) -> void:
 	var c := Vector3.ZERO
 	if not w.coast.is_empty():
 		c = Vector3(float(w.coast.x), float(w.coast.s), 1.0)
-	for m: Variant in [mat, patch_mat]:
+	for m: ShaderMaterial in [mat, patch_mat]:
 		Mats.set_shared(m, "coast", c)
 	quality = -1
 	_settings_changed()
@@ -385,7 +385,7 @@ func _make_textures() -> void:
 ## Tiles of surface wherever there's water (or the sea's beach, where the
 ## surf runs up): the map's water mask boxed down to 16 m cells, four to a tile.
 func _lay_tiles() -> void:
-	for ti: Variant in _tiles:
+	for ti in _tiles:
 		ti.queue_free()
 	_tiles.clear()
 	var small := _mask.duplicate() as Image
@@ -646,7 +646,7 @@ func apply_light(d: Dictionary, weights: Dictionary) -> void:
 		for m: Variant in weights:
 			sea = SEA_STATE.get(m, SEA_STATE.day)
 	_pack()
-	for m: Variant in [mat, patch_mat]:
+	for m: ShaderMaterial in [mat, patch_mat]:
 		Mats.set_shared(m, "sea", sea)
 	mat.set_shader_parameter("shoal_tint", Color(0.05, 0.155, 0.135).lerp(Color(0.07, 0.125, 0.115), dull))
 

@@ -56,20 +56,6 @@ static func stone_ford(job: StructureModelJob) -> void:
 	st.model.add_child(mi)
 
 
-# --- bridges: brought down, mended, thrown across -------------------------------------
-#
-# A bridge that takes enough shells or bombs drops its middle spans into the
-# river: a stub is left out from each bank, and the crossing is gone until
-# engineers mend it, working from the banks (any side's engineers: a bridge
-# is nobody's). A side's engineers can also throw a field bridge across a
-# river (Defs "field_bridge"), launched from one bank until it reaches the
-# other. What a man or a vehicle can cross is the deck on the water map
-# (WaterMap.deck), which every peer lays or lifts for itself as the bridge's
-# state comes to it (_sync_deck).
-
-## Less than this in one hit (a rifle round, a grenade) only chips the stone.
-
-
 ## A compound wall: cast in panels, capped, wire along the top.
 static func tall_wall(job: StructureModelJob) -> void:
 	var st := job.st
@@ -82,9 +68,6 @@ static func tall_wall(job: StructureModelJob) -> void:
 		BuildingWalls.joints(tk.at_point(Vector3(0, 0, sd * p.s.z * 0.5), Vector3(0, 0.0 if sd > 0.0 else PI, 0)), p.s.x, p.s.y, 2.0, p.color)
 	# new bright wire on some compounds, rusted brown on the older ones
 	BuildingWire.topping(tk, p.s.x, top, 1.0, 3, "clean" if rng.randf() < 0.5 else "rust")
-
-
-## The radar mast, its antenna on a piece of its own that turns.
 
 
 ## A heap of broken masonry where a house's wall came down.
@@ -108,9 +91,6 @@ static func rubble(job: StructureModelJob) -> void:
 
 
 ## A parked car (or a farm's tractor), burnt out from variant 6 on.
-
-
-## A parked car (or a farm's tractor), burnt out from variant 6 on.
 static func car(job: StructureModelJob) -> void:
 	var st := job.st
 	# parked cars: the island's own (hatchbacks, SUVs, pickups, 4x4s)
@@ -121,9 +101,6 @@ static func car(job: StructureModelJob) -> void:
 	else:
 		var ck := VehicleModels.build_car(st._car_kind(), st.parts[0].color, st.variant >= 6)
 		st.model.add_child(ck.root)
-
-
-## A side's headquarters: containers round a yard under a net.
 
 
 ## A low wall's model (_build_model).
@@ -162,9 +139,6 @@ static func low_wall(job: StructureModelJob) -> void:
 		if lm == "brick":
 			for sd: float in [-1.0, 1.0]:
 				BuildingWalls.plinth(lk.at_point(Vector3(0, 0, sd * p.s.z * 0.5), Vector3(0, 0.0 if sd > 0.0 else PI, 0)), p.s.x, 0.22, lm, p.color)
-
-
-## A floor slab's model (_build_model).
 
 
 ## A floor slab's model (_build_model).

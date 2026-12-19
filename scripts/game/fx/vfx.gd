@@ -169,7 +169,7 @@ static var _images_slot: Array[Dictionary] = [{}]
 static func texture_images() -> Dictionary:
 	if _images.is_empty():
 		if _images_task >= 0:
-			WorkerThreadPool.wait_for_task_completion(_images_task)
+			ViewJobs.finish(_images_task)
 			_images_task = -1
 			_images = _images_slot[0]
 		else:
@@ -186,9 +186,9 @@ static func warm_textures() -> bool:
 		return true
 	if _images_task < 0:
 		var slot := _images_slot
-		_images_task = WorkerThreadPool.add_task(func() -> void: slot[0] = Vfx._paint_images(), false, "Effects textures")
+		_images_task = ViewJobs.add(func() -> void: slot[0] = Vfx._paint_images(), "Effects textures")
 		return false
-	if not WorkerThreadPool.is_task_completed(_images_task):
+	if not ViewJobs.is_done(_images_task):
 		return false
 	texture_images()
 	return true

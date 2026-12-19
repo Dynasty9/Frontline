@@ -217,7 +217,7 @@ func part_keys(ci: CanvasItem, size: Vector2) -> void:
 ## The ink behind the console: the bottom edge's scrim, darkest at the edge
 ## and gone `h` px up (the whole width, as one scrim serves an edge).
 func part_scrim(ci: CanvasItem, size: Vector2, h: float, most := 0.86) -> void:
-	var ink := UiKit.panel_shade(0.0, most)
+	var ink := UiKit.panel_shade(most)
 	var none := UiKit.fa(ink, 0.0)
 	var mid := size.y - h * 0.62
 	ci.draw_polygon(PackedVector2Array([Vector2(0, size.y - h), Vector2(size.x, size.y - h), Vector2(size.x, mid), Vector2(0, mid)]),
@@ -292,7 +292,7 @@ func part_readout(ci: CanvasItem, at: Vector2, label: String, figure: String, un
 ## and its title in capitals underneath.
 func part_dial(ci: CanvasItem, c: Vector2, r: float, value: float, most: float, major: float, title: String,
 		reading := "", red_from := -1.0, figure_every := 1, per := 1.0) -> void:
-	ci.draw_circle(c, r, UiKit.panel_shade(0.0, 0.55))
+	ci.draw_circle(c, r, UiKit.panel_shade(0.55))
 	ci.draw_arc(c, r, 0.0, TAU, 64, UiKit.RULE2, 1.0, true)
 	if red_from >= 0.0 and red_from < most:
 		ci.draw_arc(c, r - 4.0 * k, deg_to_rad(DIAL_FROM + DIAL_SWEEP * red_from / most), deg_to_rad(DIAL_FROM + DIAL_SWEEP), 24, UiKit.BAD, 2.0 * k, true)
@@ -314,7 +314,7 @@ func part_dial(ci: CanvasItem, c: Vector2, r: float, value: float, most: float, 
 func part_needle(ci: CanvasItem, c: Vector2, length: float, deg: float, col := UiKit.ACCENT) -> void:
 	ci.draw_line(on_ring(c, length * -0.16, deg), on_ring(c, length, deg), col, 2.0 * k, true)
 	ci.draw_circle(c, 3.0 * k, col)
-	ci.draw_circle(c, 1.2 * k, UiKit.panel_shade(0.0, 1.0))
+	ci.draw_circle(c, 1.2 * k, UiKit.panel_shade(1.0))
 
 
 ## A warning lamp: a square step and its legend, dark until lit, then in the
@@ -388,7 +388,7 @@ func part_eyepiece(ci: CanvasItem, size: Vector2, c: Vector2, r: float) -> void:
 ## A sensor screen's frame (a weapon station, a drone's feed): scrims top and
 ## bottom for its text to sit on, and nothing boxed.
 func part_screen(ci: CanvasItem, size: Vector2) -> void:
-	var ink := UiKit.panel_shade(0.0, 0.8)
+	var ink := UiKit.panel_shade(0.8)
 	var none := UiKit.fa(ink, 0.0)
 	var h := 70.0 * k
 	ci.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, h), Vector2(0, h)]), PackedColorArray([ink, ink, none, none]))
@@ -467,8 +467,8 @@ func part_card(ci: CanvasItem, size: Vector2, title: String, groups: Array) -> v
 	var w := col_w * groups.size() + pad * 2.0
 	var h := 86.0 * k + rows * row_h + pad
 	var box := Rect2(((size - Vector2(w, h)) * 0.5).round(), Vector2(w, h).round())
-	ci.draw_rect(Rect2(Vector2.ZERO, size), UiKit.panel_shade(0.0, 0.35))
-	ci.draw_rect(box, UiKit.panel_shade(0.0, 0.92))
+	ci.draw_rect(Rect2(Vector2.ZERO, size), UiKit.panel_shade(0.35))
+	ci.draw_rect(box, UiKit.panel_shade(0.92))
 	UiKit.ticks(ci, box, UiKit.ACCENT, 12.0 * k)
 	UiKit.caps_at(ci, box.position + Vector2(pad, pad + 6.0 * k), "controls", fs(11), UiKit.FAINT)
 	UiKit.caps_at(ci, box.position + Vector2(pad, pad + 26.0 * k), title, fs(17), UiKit.TEXT)
