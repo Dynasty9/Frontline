@@ -2652,3 +2652,17 @@ it is stretched by eid % 8 eighths of a period (Vehicle._scan_again).
 Vehicles' share of a tick (stress, 480 men + 20 vehicles, seed 5, 45 s):
 worst 23.8 -> 9.7 ms, ticks over 8 ms 71 -> 6, mean 3.9 -> 3.2. Roster seed
 3 is costly on every tick (mean ~8 ms), not in bursts: worst 40.9 -> 29.3.
+
+## Nearby vehicles from a grid, not a scan of every vehicle
+
+Every vehicle on the move asks for the vehicles near it twice a tick
+(VehicleDriver.avoid, traffic_limit), and World.vehicles_near scanned the
+whole list each time: N squared. It now looks in 32 m buckets of vehicle
+indices made afresh each tick and frame (and when the list changes), reaching
+6 m further for vehicles that moved since; the answer is sorted back into the
+list's order. Same answers: checked against the scan on every call of a
+roster battle (seed 3, 60k calls) and a stress battle (seed 5, 20k): 0
+differ. Roster seed 3, vehicles' share of a tick: mean 9.2/8.5 -> 8.3/7.6 ms
+(two runs each). Fewer than 12 vehicles, or a look over more than 16 buckets,
+still scans. The rest of a moving vehicle's tick is spread over its driving
+(aim point ~0.9 ms, avoid ~1.4, traffic ~1.1 for 50 vehicles).
