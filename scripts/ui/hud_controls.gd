@@ -113,6 +113,3 @@ static func key_box(k: String) -> PanelContainer:
 	p.add_theme_stylebox_override("panel", sb)
 	p.add_child(UiKit.mono_label(k, 11, UiKit.TEXT))
 	return p
-
-
-## Everything on screen that names a key, again after a key has been changed.
