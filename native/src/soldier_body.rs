@@ -76,6 +76,9 @@ const WALKED_STUCK: i64 = 3;
 const WALKED_ARRIVED: i64 = 4;
 const WALKED_SCRIPTS: i64 = 5;
 const WALKED_BLOCKED: i64 = 6;
+/// or'd with one of those: he's on ground whose height he found here (floor_y),
+/// not asked of Soldier._ground
+const WALKED_FLOOR: i64 = 8;
 /// and above them: `vaulting` is as WALKED_VAULTING says; he slid into
 /// cover; path_i moved on (to the answer's bits from 8 up)
 const WALKED_VAULT_SET: i64 = 16;
@@ -210,6 +213,8 @@ struct Man {
     stuck_t: f64,
     stuck_p: Vector3,
     slide_cd: f64,
+    /// the ground's height where his last step took him (walk)
+    floor_y: f64,
     last_dir: Vector3,
     /// the Soldier himself, and his route (Soldier.path, as his setter
     /// leaves it), for walk()
@@ -290,6 +295,7 @@ impl Default for Man {
             stuck_t: 0.0,
             stuck_p: Vector3::ZERO,
             slide_cd: 0.0,
+            floor_y: 0.0,
             last_dir: Vector3::FORWARD,
             me: None,
             path: None,
@@ -1278,7 +1284,8 @@ row_api!(SoldierBody, men, [
     /// floats are). He's moved and turned here. What only the scripts can do
     /// they're asked, with nothing of the table borrowed: whether a low wall
     /// is in his way (_barrier_ahead), a step the native cells can't decide
-    /// (_step_ok), the ground's height when his is out of date (_ground;
+    /// (_step_ok), the ground's height when his is out of date and it isn't
+    /// the open ground's (GroundView.height, else Soldier._ground;
     /// `gy` and `gy_t` are Soldier._gy and _gy_t) and his turn on a gun post
     /// (_face). Where the step needs more than that (a door may be in the
     /// way, trench works or trench ground near him, no ground held) it's
@@ -1418,8 +1425,21 @@ row_api!(SoldierBody, men, [
             return out | WALKED_BLOCKED;
         }
         let floor_y = if hilly || time > gy_t {
-            me.set_position(next);
-            me.call("_ground", &[]).try_to::<f64>().unwrap_or(gy)
+            let found = if hilly {
+                if !ground.bind().lent() {
+                    me.call("_lend_heights", &[]);
+                }
+                ground.bind().height(next)
+            } else {
+                None
+            };
+            if let Some(y) = found {
+                out |= WALKED_FLOOR;
+                y
+            } else {
+                me.set_position(next);
+                me.call("_ground", &[]).try_to::<f64>().unwrap_or(gy)
+            }
         } else {
             gy
         };
@@ -1441,6 +1461,7 @@ row_api!(SoldierBody, men, [
         // slide into cover when dashing under fire
         TABLE.with_borrow_mut(|t| {
             let m = &mut t.men[slot];
+            m.floor_y = floor_y;
             if flags & WALK_COVER != 0
                 && m.move_mode >= 1
                 && pi == n - 1
@@ -1456,6 +1477,14 @@ row_api!(SoldierBody, men, [
             }
         });
         out | WALKED_TRUE
+    }
+
+    /// The height of the ground his last step (walk) took him to: with
+    /// WALKED_FLOOR, what Soldier._ground would have found there.
+    #[func]
+    fn floor_y(&self) -> f64 {
+        let slot = self.row.slot;
+        TABLE.with_borrow(|t| t.men[slot].floor_y)
     }
 
     #[func]
