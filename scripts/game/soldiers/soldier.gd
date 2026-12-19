@@ -584,50 +584,53 @@ func _update_doing_work() -> void:
 		Life.DEAD:
 			d = 0
 		_:
-			match task:
-				SoldierTask.HEAL:
-					d = 9
-				SoldierTask.RESCUE:
-					d = 10
-				SoldierTask.STRETCHER:
-					d = 11
-				SoldierTask.BUILD:
-					d = 12
-				SoldierTask.DEMOLISH:
-					d = 55
-				SoldierTask.MOURN:
-					d = 56
-				SoldierTask.FEED:
-					d = 57
-				SoldierTask.AID:
-					d = 58
-				SoldierTask.MAN:
-					d = 13
-				SoldierTask.RETREAT:
-					d = 14
-				SoldierTask.RESUPPLY:
-					d = 15
-				SoldierTask.ESCORT, SoldierTask.CAPTOR:
-					d = 16
-				SoldierTask.LIMP:
-					d = 21
-				SoldierTask.TUNNEL:
-					d = 22
-				SoldierTask.PILOT:
-					d = 23
-				SoldierTask.GRENADE_PICKUP:
-					d = 31
-				SoldierTask.SMOTHER:
-					d = 45
-				SoldierTask.GKICK:
-					d = 46
-				SoldierTask.BREACH:
-					d = 48 if task_phase <= 1 else 47
-			if d in _DOINGS_AT_ENTITY:
-				doing_ent = task_ent.eid if task_ent and not task_ent.gone else 0
-			elif d == 13:
-				doing_ent = mounted.eid if mounted else (task_ent.eid if task_ent and not task_ent.gone else 0)
-			if d == 0 or d == 13:
+			# (most men are on no task, and standing, walking or running: each case of
+			# a match is a test of its own, so the long lists are passed over whole)
+			if task != "":
+				match task:
+					SoldierTask.HEAL:
+						d = 9
+					SoldierTask.RESCUE:
+						d = 10
+					SoldierTask.STRETCHER:
+						d = 11
+					SoldierTask.BUILD:
+						d = 12
+					SoldierTask.DEMOLISH:
+						d = 55
+					SoldierTask.MOURN:
+						d = 56
+					SoldierTask.FEED:
+						d = 57
+					SoldierTask.AID:
+						d = 58
+					SoldierTask.MAN:
+						d = 13
+					SoldierTask.RETREAT:
+						d = 14
+					SoldierTask.RESUPPLY:
+						d = 15
+					SoldierTask.ESCORT, SoldierTask.CAPTOR:
+						d = 16
+					SoldierTask.LIMP:
+						d = 21
+					SoldierTask.TUNNEL:
+						d = 22
+					SoldierTask.PILOT:
+						d = 23
+					SoldierTask.GRENADE_PICKUP:
+						d = 31
+					SoldierTask.SMOTHER:
+						d = 45
+					SoldierTask.GKICK:
+						d = 46
+					SoldierTask.BREACH:
+						d = 48 if task_phase <= 1 else 47
+				if d in _DOINGS_AT_ENTITY:
+					doing_ent = task_ent.eid if task_ent and not task_ent.gone else 0
+				elif d == 13:
+					doing_ent = mounted.eid if mounted else (task_ent.eid if task_ent and not task_ent.gone else 0)
+			if act > Act.RUN and (d == 0 or d == 13):
 				match act:
 					Act.SHOOT:
 						if d == 13:
@@ -1486,7 +1489,16 @@ func _alive(dt: float) -> void:
 		_think()
 		if act_t > 0.0 or dive_t > 0.0 or life != Life.ALIVE:
 			return
-	_task_tick(dt)
+	if task != "":
+		_task_tick(dt)
+		return
+	# on no task, as most men are: he fights as his squad does
+	var fight_dt := _fight_dt(dt)
+	if fight_dt > 0.0:
+		if world.measure_details:
+			_fight_tick(fight_dt)
+		else:
+			_fight_tick_work(fight_dt)  # (see _fight_tick_work)
 
 
 ## A removed crossing must not leave a living man walking along the riverbed,
@@ -1519,16 +1531,9 @@ func _dive_tick(dt: float) -> void:
 		next_cover_eval = world.time + 0.8
 
 
-## Whatever task he's on this tick (none: he fights as his squad does).
+## The task he's on this tick.
 func _task_tick(dt: float) -> void:
 	match task:
-		"":
-			var fight_dt := _fight_dt(dt)
-			if fight_dt > 0.0:
-				if world.measure_details:
-					_fight_tick(fight_dt)
-				else:
-					_fight_tick_work(fight_dt)  # (see _fight_tick_work)
 		SoldierTask.RESCUE:
 			SoldierCasualtyCare.rescue_tick(self, dt)
 		SoldierTask.ESCORT:
@@ -2299,8 +2304,12 @@ func _settle_y(dt: float) -> void:
 
 func _settle_y_work(dt: float) -> void:
 	var settled := position
-	settled.y = lerpf(position.y, base_y + _ground(), 1.0 - exp(-dt * 8.0))
-	if settled != position:
+	var floor_y := base_y + _ground()
+	if settled.y == floor_y:
+		return  # (down on it already)
+	var from := settled.y
+	settled.y = lerpf(from, floor_y, 1.0 - exp(-dt * 8.0))
+	if settled.y != from:
 		position = settled
 
 
