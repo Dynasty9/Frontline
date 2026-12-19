@@ -2250,7 +2250,8 @@ main -> this:
 | 5 | this | 33.11 -> 31.87 | 31.83 -> 30.88 | 47.14 -> 45.24 | -1.24 (0.20) |
 | 7 | this | 35.48 -> 34.01 | 33.78 -> 32.34 | 50.35 -> 47.32 | -1.47 (0.22) |
 
-Main against itself the same way (seed 3): -0.52 (0.33). Before the men reach
+Main against itself the same way (seed 3): -0.52 (0.33). After merging #974, seed
+5 again: -1.48 (0.26) with main started first, -0.88 (0.14) with this. Before the men reach
 the houses (450 ticks from t=10 s) there is next to nothing to save: -0.20
 (0.08), -0.09 (0.09) and -0.05 (0.09) on seeds 3, 5 and 7.
 
