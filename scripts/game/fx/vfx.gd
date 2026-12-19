@@ -769,7 +769,7 @@ const WEB_SCORCHES := 40
 ## browser only where every chunk and road tile under it has room, the
 ## oldest scorch marks there moved off to make it (WebDecals).
 func room_for_ground_mark(p: Vector3, d: float) -> bool:
-	return not gl or WebDecals.off or WebDecals.make_room(get_tree(), WebDecals.footprint(p, d), _decals)
+	return not WebDecals.compat or WebDecals.off or WebDecals.make_room(get_tree(), WebDecals.footprint(p, d), _decals)
 
 
 ## FL_DEBUG_WEB_DECALS: every 5 s, how many ground marks the browser would
@@ -795,7 +795,7 @@ func scorch(p: Vector3, d: float, strength := 1.0) -> void:
 	if not room_for_ground_mark(p, d):
 		return  # (what fills the ground there has to stay: this mark is left out)
 	var dc: Decal
-	if _decals.size() >= (WEB_SCORCHES if gl else SCORCHES):
+	if _decals.size() >= (WEB_SCORCHES if WebDecals.compat else SCORCHES):
 		var old: Array = _decals.pop_front()
 		dc = old[0]
 	else:
