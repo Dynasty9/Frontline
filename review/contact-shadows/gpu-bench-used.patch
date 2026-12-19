@@ -1,0 +1,85 @@
+diff --git a/scripts/test/gpu_bench.gd b/scripts/test/gpu_bench.gd
+index 035039e5f..a155a7216 100644
+--- a/scripts/test/gpu_bench.gd
++++ b/scripts/test/gpu_bench.gd
+@@ -37,6 +37,7 @@ const EXTRA := [
+ 	["mountain_clouds", 0, "Mountain clouds off"],
+ 	["alpine_haze", false, "Distance haze off"],
+ 	["decals", false, "Scorch marks off"],
++	["contact_shadows", false, "Contact shadows off"],
+ ]
+ ## Parts of the picture with no setting of their own, priced the same way by
+ ## switching them off and on in place: [key, what that is] (a key names one
+@@ -82,6 +83,9 @@ var _results := []
+ var _unmeasured := []
+ var _battle_time := 0.0
+ var _rid: RID
++var _last_us := 0
++var _said := false
++var _raw: PackedStringArray = []
+ 
+ 
+ func _ready() -> void:
+@@ -108,6 +112,8 @@ func _ready() -> void:
+ 		if String(pr[0]) in only and _probe(pr[0]) != null:
+ 			_orig[pr[0]] = true
+ 			_plan.append([pr[0], false, pr[1]])
++	if OS.has_environment("FL_BENCH_REVERSE"):
++		_plan.reverse()
+ 	# hold the battle: no simulation, no moving camera, no interface
+ 	var director: Node = world.get("director")
+ 	if director and director.can_control_time():
+@@ -125,13 +131,43 @@ func _ready() -> void:
+ 	RenderingServer.viewport_set_measure_render_time(_rid, true)
+ 	print("GPUBENCH %d settings, %d off/on pairs of %d frames each, on %s" % [_plan.size(), cycles, frames, _gpu_name()])
+ 	_wait = _settle
++	if OS.has_environment("FL_BENCH_TRIO"):
++		set_process(false)
++		_trio(OS.get_environment("FL_BENCH_TRIO"))
++
++
++## One held frame with the game's contact shadows, the engine's, and neither (twice: the noise).
++func _trio(path: String) -> void:
++	var sun: Light3D = world.get("atmo").get("sun")
++	for t: Array in [["own", true, false], ["engine", false, true], ["none", false, false], ["none2", false, false]]:
++		Settings.v["contact_shadows"] = t[1]
++		Settings.apply_global()
++		Settings.changed.emit()
++		sun.shadow_contact_shadows_allow = t[2]
++		print("TRIO set ", t)
++		for i in 60:
++			await get_tree().process_frame
++		print("TRIO ", t)
++		get_viewport().get_texture().get_image().save_png("%s-%s.png" % [path, t[0]])
++	print("TRIO saved ", path)
++	TestRun.quit(get_tree())
+ 
+ 
+ func _process(_dt: float) -> void:
+ 	if _wait > 0:
+ 		_wait -= 1
++		_last_us = Time.get_ticks_usec()
+ 		return
+-	_take.append(RenderingServer.viewport_get_measured_render_time_gpu(_rid))
++	var now := Time.get_ticks_usec()
++	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(_rid)
++	if not _said:
++		_said = true
++		print("GPUBENCH timer reads %.3f ms%s" % [gpu, "" if gpu > 0.0 else ": frame time stands in (no GPU timer)"])
++	var wall := (now - _last_us) / 1000.0
++	_last_us = now
++	_take.append(wall if OS.has_environment("FL_BENCH_WALL") else (gpu if gpu > 0.0 else wall))
++	if OS.has_environment("FL_BENCH_RAW"):
++		_raw.append("%d,%d,%.3f,%.3f" % [_i, _block, gpu, wall])
+ 	if _take.size() < frames:
+ 		return
+ 	if _i < 0:
+@@ -302,6 +338,8 @@ func _done() -> void:
+ 			print("GPUBENCH report written to %s" % out)
+ 	if not restored:
+ 		push_error("GPUBENCH didn't put the settings back")
++	if not _raw.is_empty():
++		print("RAW ", ";".join(_raw))
+ 	print("GPUBENCH done")
+ 	TestRun.quit(get_tree())
+ 
