@@ -425,6 +425,27 @@ So a saving in renderer calls measured on the dummy renderer is not one until a
 real renderer shows it too: `GunFx.Ring.put` looked like 4 ms a frame in the
 profiler, and sending each ring as one buffer would have been slower in play.
 
+**Done (a soldier's lighter version for the middle distance, 19 December
+2026).** Men are drawn in full out to 90 m, and most on screen stand at 35 to
+90 (mean 37 past 45 m in a 480 + 20 combat battle, up to 79). Of the levels his
+mesh was imported with, his kit's third was said to be 0.17 m off, having lost
+whole parts, so from 25 m out he stayed at 11,574 triangles. `SoldierLevels`
+thins it with the split corners joined (`JoinedLods`, as the rifle's), keeps
+any part larger than the level is off by, and has the coarse levels say about
+what they measure. Triangles for 24 men, the renderer's own counts (software
+Vulkan, 2560x1440, 48 degrees, High; GPU time and FPS not measured):
+
+| Distance | Picture | Shadows |
+| --- | --- | --- |
+| up to 40 m | the same | the same |
+| 47 m | 278k -> 203k | 556k -> 405k |
+| 55 m | 278k -> 140k | 556k -> 279k |
+| 70 and 88 m | 237k -> 140k | 475k -> 279k |
+
+Nothing changes at the finest mesh detail (1 pixel) at that size: there the new
+level would come in past 90 m. Making it takes about 130 to 170 ms on the cloud
+VM, once, while the battle loads.
+
 **Tried the same day and not kept** (480 + 20, map 2048, High, dummy renderer,
 blocks of 20 frames in one battle, each set against the mean of its neighbours):
 
