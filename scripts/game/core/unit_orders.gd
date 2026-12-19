@@ -428,8 +428,9 @@ func _fire_mission() -> void:
 
 func _work() -> void:
 	var tgt: Entity = w.entities.get(int(d.get("target", 0)))
+	var tst := tgt as Structure
 	# (a bridge is anybody's to mend or finish, whoever began it)
-	if tgt and (tgt.team == team or (tgt is Structure and tgt.skind == StructureKind.BRIDGE)):
+	if tgt and (tgt.team == team or (tst and tst.skind == StructureKind.BRIDGE)):
 		w.take_command(peer, sqs, [])
 		for sq: Variant in sqs:
 			sq.order_work(tgt)
@@ -437,8 +438,8 @@ func _work() -> void:
 
 ## Engineers to blow a bridge, anybody's (Squad.order_demolish)
 func _demolish() -> void:
-	var br: Entity = w.entities.get(int(d.get("target", 0)))
-	if br is Structure and br.can_demolish():
+	var br := w.entities.get(int(d.get("target", 0))) as Structure
+	if br and br.can_demolish():
 		var eng := sqs.filter(func(sq: Squad) -> bool: return sq.has_engineer())
 		w.take_command(peer, eng, [])
 		for sq: Squad in eng:
@@ -447,8 +448,8 @@ func _demolish() -> void:
 
 ## A bridge rigged to blow (by this side) fired from the bank
 func _detonate() -> void:
-	var rb: Entity = w.entities.get(int(d.get("target", 0)))
-	if rb is Structure and rb.skind == StructureKind.BRIDGE:
+	var rb := w.entities.get(int(d.get("target", 0))) as Structure
+	if rb and rb.skind == StructureKind.BRIDGE:
 		rb.fire_charges(team)
 
 
