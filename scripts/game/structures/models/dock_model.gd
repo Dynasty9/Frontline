@@ -43,30 +43,18 @@ static func build(model: Node3D, team: int, size: Vector3) -> void:
 
 # --- helpers ---------------------------------------------------------------------------
 
-static func _mk(model: Node3D, mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col: Variant = null, shadow := true) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.position = p
-	mi.rotation = rot
-	if not shadow:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	model.add_child(mi)
-	Mats.apply(mi, kind, Mats.tint_for(kind, col) if col is Color else Color(1, 1, 1))
-	return mi
-
-
 ## (small parts plain boxes, see VmShips._box_mesh)
 static func _box(model: Node3D, s: Vector3, p: Vector3, kind: String, col: Variant = null, rot := Vector3.ZERO, shadow := true) -> MeshInstance3D:
-	return _mk(model, VmShips._box_mesh(s), kind, p, rot, col, shadow)
+	return WorksModels._mk(model, VmShips._box_mesh(s), kind, p, rot, col, shadow)
 
 
 static func _cyl(model: Node3D, r0: float, r1: float, h: float, p: Vector3, rot: Vector3, kind: String, col: Variant = null, segs := 10, shadow := true) -> MeshInstance3D:
-	return _mk(model, Res.cyl(r0, r1, h, segs), kind, p, rot, col, shadow)
+	return WorksModels._mk(model, Res.cyl(r0, r1, h, segs), kind, p, rot, col, shadow)
 
 
 ## A rod from a to b.
 static func _rod(model: Node3D, a: Vector3, b: Vector3, r: float, kind: String, col: Variant = null, segs := 6, shadow := false) -> void:
-	_mk(model, VmShips._tube(r, a.distance_to(b), segs if r >= 0.03 else mini(segs, 4)), kind, (a + b) * 0.5, VmBoat._aim(b - a), col, shadow)
+	WorksModels._mk(model, VmShips._tube(r, a.distance_to(b), segs if r >= 0.03 else mini(segs, 4)), kind, (a + b) * 0.5, VmBoat._aim(b - a), col, shadow)
 
 
 ## A box from a to b (a beam, a plank on a slope), w x h across it.
@@ -79,7 +67,7 @@ static func _beam(model: Node3D, a: Vector3, b: Vector3, w: float, h: float, kin
 
 ## A solid between two outlines in the x-y plane (same point count), at z0 and z1.
 static func _xsec(model: Node3D, key: String, a: Array, z0: float, b: Array, z1: float, kind: String, col: Variant = null) -> MeshInstance3D:
-	return _mk(model, VehicleModels.solid([VmCore.ring_z(a, z0), VmCore.ring_z(b, z1)], key), kind, Vector3.ZERO, Vector3.ZERO, col)
+	return WorksModels._mk(model, VehicleModels.solid([VmCore.ring_z(a, z0), VmCore.ring_z(b, z1)], key), kind, Vector3.ZERO, Vector3.ZERO, col)
 
 
 ## The bed's height at z (the quay's edge at zq).
@@ -97,7 +85,7 @@ static func _bollard(model: Node3D, p: Vector3, kind: String, col: Variant) -> v
 ## A tyre hung as a fender, its face out along `nrm`, on a rope from `hang`.
 static func _tyre(model: Node3D, p: Vector3, nrm: Vector3, hang: Vector3) -> void:
 	var yaw := atan2(nrm.x, nrm.z)
-	var tyre := _mk(model, VmShips._torus(0.2, 0.38), "rubber", p, (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI / 2)).get_euler(), Color(0.07, 0.07, 0.07))
+	var tyre := WorksModels._mk(model, VmShips._torus(0.2, 0.38), "rubber", p, (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI / 2)).get_euler(), Color(0.07, 0.07, 0.07))
 	tyre.scale = Vector3(1, 1.4, 1)
 	_rod(model, p + Vector3(0, 0.32, 0), hang, 0.015, "canvas", Color(0.45, 0.4, 0.3), 4)
 
@@ -186,7 +174,7 @@ static func _quay(model: Node3D, rebel: bool, w: float, zq: float, sx: float, sw
 			for i in k:
 				var x := a + (i + rng.randf()) * l / k
 				var r := rng.randf_range(0.35, 0.6)
-				_mk(model, Res.sphere(r, 8), "stone", Vector3(x, WATER - 0.2 + rng.randf_range(-0.1, 0.15), zq - 0.35 - rng.randf() * 0.4), Vector3(rng.randf() * 3.0, rng.randf() * 3.0, 0), Color(0.45, 0.43, 0.4)).scale = Vector3(1.2, 0.7, 1.0)
+				WorksModels._mk(model, Res.sphere(r, 8), "stone", Vector3(x, WATER - 0.2 + rng.randf_range(-0.1, 0.15), zq - 0.35 - rng.randf() * 0.4), Vector3(rng.randf() * 3.0, rng.randf() * 3.0, 0), Color(0.45, 0.43, 0.4)).scale = Vector3(1.2, 0.7, 1.0)
 			for i in 3:
 				var x := a + (i + 0.5) * l / 3.0
 				if absf(x - jx) < jw * 0.5 + 0.5:
@@ -266,8 +254,8 @@ static func _trolley(model: Node3D, rebel: bool, p: Vector3) -> void:
 		"fore": 0.45, "kb": 0.72, "kp": 2.0, "ent": 0.38, "entc": 0.3, "pb": 2.0, "pc": 1.6, "cl": 0.08}
 	var hc := Color(0.52, 0.55, 0.55) if not rebel else Color(0.22, 0.38, 0.5)
 	var base := p + Vector3(0, 0.62, 0)
-	_mk(model, VmBoat._band_mesh(VmBoat._hull(hp), -9.0, 9.0), "plain" if not rebel else "steel", base, Vector3.ZERO, hc)
-	_mk(model, VmBoat._deck_mesh("dock_skiff_in", VmBoat._hull(hp, 0.02, 0.86), 0.07, 0.0), "plain_dark", base + Vector3(0, -0.02, 0), Vector3.ZERO, Color(0.2, 0.2, 0.2))
+	WorksModels._mk(model, VmBoat._band_mesh(VmBoat._hull(hp), -9.0, 9.0), "plain" if not rebel else "steel", base, Vector3.ZERO, hc)
+	WorksModels._mk(model, VmBoat._deck_mesh("dock_skiff_in", VmBoat._hull(hp, 0.02, 0.86), 0.07, 0.0), "plain_dark", base + Vector3(0, -0.02, 0), Vector3.ZERO, Color(0.2, 0.2, 0.2))
 	for z: float in [-0.8, 0.5]:
 		_box(model, Vector3(1.4, 0.04, 0.24), base + Vector3(0, 0.62, z), "wood", null)
 	_box(model, Vector3(0.36, 0.5, 0.42), base + Vector3(0, 0.75, 2.45), "plain_dark", Color(0.12, 0.12, 0.13))
@@ -347,7 +335,7 @@ static func _shed(model: Node3D, rebel: bool, d: float, zq: float, sx: float, rn
 		# a tarpaulin weighted down over a hole in the roof, rust weeping down the walls
 		_box(model, Vector3(1.6, 0.03, 2.2), Vector3(sx + 1.2, (eave + ridge) * 0.5 + 0.06, z0 + l * 0.6), "canvas", Color(0.24, 0.32, 0.4), Vector3(0, 0, -slope))
 		for q: Variant in [[0.6, 0.0], [-0.6, 0.6]]:
-			_mk(model, Res.capsule(0.12, 0.5, 8), "bark", Vector3(sx + 1.2 + float(q[0]) * 0.5, (eave + ridge) * 0.5 + 0.18 - float(q[0]) * 0.2, z0 + l * 0.6 + float(q[1])), Vector3(PI / 2, 0, -slope), Color(0.3, 0.25, 0.2))
+			WorksModels._mk(model, Res.capsule(0.12, 0.5, 8), "bark", Vector3(sx + 1.2 + float(q[0]) * 0.5, (eave + ridge) * 0.5 + 0.18 - float(q[0]) * 0.2, z0 + l * 0.6 + float(q[1])), Vector3(PI / 2, 0, -slope), Color(0.3, 0.25, 0.2))
 	# the gutter along the eaves, a downpipe
 	var gk := BuildingKit.nodes(model)
 	for e: float in [-1.0, 1.0]:
@@ -478,7 +466,7 @@ static func _jetty(model: Node3D, rebel: bool, zq: float, jx: float, jw: float, 
 	# a life ring on a post at the root
 	var lr := Vector3(jx - jw * 0.5 + 0.2, top, zq - 0.6)
 	_box(model, Vector3(0.1, 1.3, 0.1), lr + Vector3(0, 0.65, 0), "wood" if rebel else "steel", Color(0.4, 0.3, 0.2) if rebel else bc)
-	_mk(model, VmShips._torus(0.2, 0.33), "plain", lr + Vector3(0.05, 0.95, 0), Vector3(0, 0, PI / 2), ORANGE)
+	WorksModels._mk(model, VmShips._torus(0.2, 0.33), "plain", lr + Vector3(0.05, 0.95, 0), Vector3(0, 0, PI / 2), ORANGE)
 
 
 # --- the crane ----------------------------------------------------------------------------
@@ -516,7 +504,7 @@ static func _crane(model: Node3D, rebel: bool, p: Vector3) -> void:
 	var hook := tr_v + Vector3(0, -2.6, 0)
 	_rod(model, tr_v + Vector3(0, -0.5, 0), hook + Vector3(0, 0.22, 0), 0.012, "steel", Color(0.2, 0.2, 0.2), 4)
 	_box(model, Vector3(0.22, 0.3, 0.14), hook + Vector3(0, 0.08, 0), "paint", Color(0.8, 0.62, 0.1) if not rebel else Color(0.35, 0.3, 0.25), Vector3(0, yaw, 0))
-	_mk(model, VmShips._torus(0.05, 0.11), "steel", hook + Vector3(0, -0.15, 0), Vector3(PI / 2, yaw, 0), Color(0.25, 0.25, 0.24))
+	WorksModels._mk(model, VmShips._torus(0.05, 0.11), "steel", hook + Vector3(0, -0.15, 0), Vector3(PI / 2, yaw, 0), Color(0.25, 0.25, 0.24))
 	if not rebel:
 		for i in 4:
 			_box(model, Vector3(0.012, 0.06, 0.15), hook + Vector3(0, 0.0 + i * 0.075, 0) + b * Vector3(0.112, 0, 0), "plain_dark", Color(0.05, 0.05, 0.05), Vector3(0, yaw, 0.6), false)
@@ -541,7 +529,7 @@ static func _fuel(model: Node3D, rebel: bool, w: float, d: float, zq: float, jx:
 			_box(model, Vector3(0.25, 0.6, 1.1), Vector3(fx + e * 0.8, 0.6, fz), "steel", c)
 		_cyl(model, 0.68, 0.68, 2.6, Vector3(fx, 1.45, fz), Vector3(0, 0, PI / 2), "paint", Color(0.4, 0.45, 0.4), 18)
 		for e: float in [-1.0, 1.0]:
-			_mk(model, Res.sphere(0.68, 18), "paint", Vector3(fx + e * 1.3, 1.45, fz), Vector3.ZERO, Color(0.4, 0.45, 0.4)).scale = Vector3(0.25, 1, 1)
+			WorksModels._mk(model, Res.sphere(0.68, 18), "paint", Vector3(fx + e * 1.3, 1.45, fz), Vector3.ZERO, Color(0.4, 0.45, 0.4)).scale = Vector3(0.25, 1, 1)
 		_box(model, Vector3(1.2, 0.2, 0.012), Vector3(fx, 1.45, fz - 0.685), "paint", Color(0.8, 0.66, 0.12), Vector3.ZERO, false)
 		_cyl(model, 0.12, 0.12, 0.2, Vector3(fx + 0.6, 2.18, fz), Vector3.ZERO, "steel", c, 10)
 		_rod(model, Vector3(fx - 0.4, 2.1, fz), Vector3(fx - 0.4, 2.6, fz), 0.04, "steel", c, 6, true)
@@ -589,7 +577,7 @@ static func _flagpole(model: Node3D, team: int, p: Vector3) -> void:
 		_cyl(model, 0.06, 0.09, h, p + Vector3(0, h * 0.5 - 0.3, 0), Vector3(0.03, 0, -0.04), "bark", Color(0.33, 0.27, 0.2), 7)
 		for i in 4:
 			var a := TAU * i / 4.0 + 0.4
-			_mk(model, Res.sphere(0.22, 7), "stone", p + Vector3(cos(a) * 0.3, 0.1, sin(a) * 0.3), Vector3(a, a, 0), Color(0.48, 0.46, 0.42))
+			WorksModels._mk(model, Res.sphere(0.22, 7), "stone", p + Vector3(cos(a) * 0.3, 0.1, sin(a) * 0.3), Vector3(a, a, 0), Color(0.48, 0.46, 0.42))
 		_rod(model, p + Vector3(-0.3, 0.0, -1.6), p + Vector3(-0.1, h * 0.7, 0.05), 0.01, "canvas", Color(0.45, 0.4, 0.3), 3)
 	if team < 0 or team >= Defs.TEAM_COLORS.size():
 		return
@@ -632,7 +620,7 @@ static func _crates(model: Node3D, rebel: bool, p: Vector3, rng: RandomNumberGen
 		_crate(model, p + Vector3(0.1, 0.55, 0.05), Vector3(0.7, 0.45, 0.55), 0.35, "wood", Color(0.46, 0.37, 0.25))
 		_box(model, Vector3(1.6, 0.04, 1.4), p + Vector3(0.35, 1.05, 0.35), "canvas", Color(0.28, 0.32, 0.22), Vector3(0.12, 0.3, 0.08))
 		for i in 3:
-			_mk(model, Res.capsule(0.2, 0.7, 8), "canvas", p + Vector3(-1.0 + i * 0.1, 0.2, -0.5 + i * 0.4), Vector3(PI / 2, rng.randf() * PI, 0), Color(0.55, 0.5, 0.38))
+			WorksModels._mk(model, Res.capsule(0.2, 0.7, 8), "canvas", p + Vector3(-1.0 + i * 0.1, 0.2, -0.5 + i * 0.4), Vector3(PI / 2, rng.randf() * PI, 0), Color(0.55, 0.5, 0.38))
 
 
 ## A dock structure's model (StructureModels).
