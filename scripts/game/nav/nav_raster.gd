@@ -7,6 +7,15 @@ var solid := PackedByteArray()
 var weight := PackedFloat32Array()
 var regions := PackedInt32Array()
 var region_parent := PackedInt32Array()
+## A spot closed in by walls is looked for this far round each end of a route
+## (see disconnected; the same figures as native/src/cell_pockets.rs).
+const POCKET_CELLS := 256
+const POCKET_REACH := 31
+## Without the extension (the browser) the script looks over fewer: each cell
+## costs it a hundred times as much, and every route asks. Most pockets are a
+## man's own place or two, and a bigger one is left to the full search.
+const SCRIPT_CELLS := 24
+var _pockets: RefCounted = ClassDB.instantiate("CellPockets") if ClassDB.class_exists("CellPockets") else null
 
 func _init(n: int) -> void:
 	side = n
@@ -118,9 +127,48 @@ func _region_root(label: int) -> int:
 	return label
 
 
+## Whether there's surely no way from open cell a to open cell b. The regions
+## know it of the map as it was laid out, but they only ever join up: a spot a
+## wall has closed in since still counts as part of the country round it. A man
+## told to go to one (his place behind the new wall) had the whole map searched
+## for a way, 15 to 35 ms, and again every tick while the route graph caught up
+## with the wall. So the few cells round each end are looked over first.
 func disconnected(a: Vector2i, b: Vector2i) -> bool:
 	if regions.is_empty():
 		return false
 	var ra := regions[a.y * side + a.x]
 	var rb := regions[b.y * side + b.x]
-	return ra < 0 or rb < 0 or _region_root(ra) != _region_root(rb)
+	if ra < 0 or rb < 0 or _region_root(ra) != _region_root(rb):
+		return true
+	if _pockets:
+		return _pockets.call("apart", solid, side, a, b)
+	return a != b and (_closed_in(a, b) or _closed_in(b, a))
+
+
+## True if all that can be reached from `from` is a pocket of a few cells and
+## `to` isn't one of them (cell_pockets.rs does the same, for up to POCKET_CELLS).
+func _closed_in(from: Vector2i, to: Vector2i, most := SCRIPT_CELLS) -> bool:
+	# (most ends are out in the open: a long clear stretch along the row says
+	# so in one look, and this is asked of every route)
+	var i := from.y * side + from.x
+	if from.x + POCKET_REACH + 1 < side and solid.slice(i, i + POCKET_REACH + 2).find(1) < 0:
+		return false
+	var found: Array[Vector2i] = [from]
+	var seen: Dictionary[Vector2i, bool] = {from: true}
+	var k := 0
+	while k < found.size():
+		var c := found[k]
+		k += 1
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var q := c + d
+			if is_point_solid(q):
+				continue
+			if q == to or absi(q.x - from.x) > POCKET_REACH or absi(q.y - from.y) > POCKET_REACH:
+				return false
+			if seen.has(q):
+				continue
+			if found.size() >= most:
+				return false
+			seen[q] = true
+			found.append(q)
+	return true
