@@ -81,6 +81,12 @@ var _plane: MeshInstance3D
 var _drawing: Array = []
 var _full_at := Vector2.INF  # where the camera was when every tile was found baked (step looks again once it moves, or a tile goes)
 var _ahead := Vector2.ZERO  # the way the camera looks, over the ground (step)
+## what the camera sees (step): tiles outside it aren't baked, and the ground's
+## height there, roughly (the tiles are tested as boxes SEEN_SPAN above and below)
+var _frustum: Array[Plane] = []
+var _ground_y := 0.0
+var _full_look := Vector2.INF  # (_ahead when _full_at was set)
+const SEEN_SPAN := 100.0
 var _pending := {}  # Vector3i(ring, tile x, tile z): drawn, not copied in yet (the next pick passes them by)
 var _param_key := 0
 var _param_names: Array[String] = []
@@ -226,8 +232,10 @@ func _create_textures() -> void:
 
 
 ## (every frame) The rings follow the camera; the next tiles baked.
-func step(eye: Vector3, look := Vector3.ZERO) -> void:
+func step(eye: Vector3, look := Vector3.ZERO, frustum: Array[Plane] = [], ground_y := 0.0) -> void:
 	var t0 := Time.get_ticks_usec()
+	_frustum = frustum
+	_ground_y = ground_y
 	var flat := Vector2(look.x, look.z)
 	# (looking straight down, nowhere is ahead)
 	_ahead = flat / maxf(flat.length(), 0.3)
@@ -291,7 +299,7 @@ func _step(eye: Vector3) -> void:
 		_set_rings()
 		_refresh_ready()
 	# (every tile baked and the camera where it was then: nothing to look for)
-	if _full_at.distance_to(Vector2(eye.x, eye.z)) >= 0.5 or not _pending.is_empty():
+	if _full_at.distance_to(Vector2(eye.x, eye.z)) >= 0.5 or _full_look.dot(_ahead) < 0.995 * _ahead.length_squared() or not _pending.is_empty():
 		_pick(eye)
 	if _ready_dirty:
 		_ready_dirty = false
@@ -306,6 +314,7 @@ func _pick(eye: Vector3) -> void:
 		if next.is_empty():
 			if k == 0:
 				_full_at = Vector2(eye.x, eye.z)
+				_full_look = _ahead
 			break
 		# (one stale tile a frame at most: moving, the camera keeps finding them)
 		if next[2] and k > 0:
@@ -398,7 +407,7 @@ func _next_tile(eye: Vector3) -> Array:
 		for dx in range(-half, half):
 			for dz in range(-half, half):
 				var t := _middle[r] + Vector2i(dx, dz)
-				if _pending.has(Vector3i(r, t.x, t.y)):
+				if _pending.has(Vector3i(r, t.x, t.y)) or not _seen(t, ts):
 					continue
 				var d := at.distance_to(Vector2((t.x + 0.5) * ts, (t.y + 0.5) * ts))
 				if _baked[r].has(t):
@@ -415,6 +424,19 @@ func _next_tile(eye: Vector3) -> Array:
 		if best_d < INF:
 			return [r, best, false]
 	return stale
+
+
+## Whether any of a tile is in the camera's view (as a box SEEN_SPAN above and
+## below the ground's height, as a sphere round it: a test that can say yes
+## for one just outside, never no for one inside). Only what's seen is baked,
+## as a virtual texture's pages are: turning, the new view's tiles come first.
+func _seen(t: Vector2i, ts: float) -> bool:
+	var c := Vector3((t.x + 0.5) * ts, _ground_y, (t.y + 0.5) * ts)
+	var radius := sqrt(0.5 * ts * ts + SEEN_SPAN * SEEN_SPAN)
+	for pl in _frustum:
+		if pl.distance_to(c) > radius:
+			return false
+	return true
 
 
 func _draw(job: Array, eye: Vector3, k: int) -> void:

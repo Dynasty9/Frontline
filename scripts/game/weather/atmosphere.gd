@@ -1870,7 +1870,10 @@ func _process(_dt: float) -> void:
 		var cam := get_viewport().get_camera_3d()
 		if cam:
 			ground_cache.snow = maxf(snow_cover, 0.0)
-			ground_cache.step(cam.global_position, -cam.global_basis.z)
+			var seen: Array[Plane] = []
+			seen.assign(cam.get_frustum())
+			var aim := cam.global_position - cam.global_basis.z * 60.0
+			ground_cache.step(cam.global_position, -cam.global_basis.z, seen, world.ground_y(aim) if world else 0.0)
 	if _vc_on:
 		_vclouds_step(_dt)
 	if world:
