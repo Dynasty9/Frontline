@@ -97,8 +97,8 @@ func _status(p: CoCommand.Presence) -> Array:
 		if v is Vehicle:
 			names.append(v.display_name())
 	if p.unit != 0:
-		var u := w.entity(p.unit)
-		if u is Soldier:
+		var u := w.entity(p.unit) as Soldier
+		if u != null:
 			names.append(u.sname)
 	if not names.is_empty():
 		var s := "Commanding " + ", ".join(names.slice(0, 2))
