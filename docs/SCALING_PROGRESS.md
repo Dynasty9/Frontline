@@ -2460,14 +2460,25 @@ t=10 s, every battle ending on the same fingerprint; whole tick, ms:
 | combat, seed 3, on main at 50b302b | 24.17 -> 23.95 | 39.38 -> 36.26 | 48.31 -> 47.09 | -0.22 (0.19) |
 | combat, seed 7, on main at 50b302b | 22.64 -> 22.37 | 33.23 -> 32.00 | 39.55 -> 35.72 | -0.27 (0.12) |
 
-`tools/perf_ab.py --mode combat --rounds 6 --warmup 8 --duration 8 --system
-squads --system "tick total" -- --stress-generated`, seed 3, against main at
-4b21e1a: whole tick 18.16 -> 17.78 ms, median paired change -0.55, faster in 5
-of 6 rounds; squads -0.05, faster in 4 of 6. March and idle were not run with it.
+`tools/perf_ab.py --rounds 6 --warmup 8 --duration 8 --system squads --system
+"tick total" -- --stress-generated`, seed 3, does not show the gain. A first
+combat run against main at 4b21e1a had the whole tick 0.55 ms quicker and faster
+in 5 of 6 rounds. Run again on the finished code it came out the other way, so
+it was run once more with the two checkouts changing places (here main was the
+working tree):
 
-So the work itself costs two thirds less, about 0.3 ms off the mean fighting
-tick (1 to 2%) and more off the slow ones: p95 and p99 were lower in all seven
-battles compared, though main against itself moves the p95 by as much as 1.7.
+| mode, finished code against main at 50b302b | whole tick, main -> this | median paired change | this faster in |
+| --- | --- | --- | --- |
+| combat | 17.58 -> 17.95 ms | +0.40 | 2 of 6 |
+| march | 21.82 -> 22.45 ms | +0.52 | 0 of 6 |
+| idle | 7.16 -> 7.32 ms | +0.01 | 3 of 6 |
+| combat, checkouts swapped | 18.33 -> 18.57 ms | +0.32 | 2 of 6 |
+| march, checkouts swapped | 22.93 -> 22.85 ms | -0.25 | 3 of 6 |
+
+So the work itself costs two thirds less, and side by side the mean fighting
+tick was 0.2 to 0.5 ms quicker in all six battles, but at real speed the whole
+tick shows no gain. The p95 and p99 were lower side by side too, though main
+against itself moves the p95 by as much as 1.7.
 
 Fights don't change: 88 of 88 fingerprints match main (every 10 s; attack s3,
 breach s2, tank s1, tactics s5, town s2, trenches s2, naval s1, gdrill s1 and
