@@ -52,6 +52,15 @@ func _buildings_before(squad: Squad) -> Array:
 	return out
 
 
+## SoldierBrain._anyone_inside as it was.
+func _inside_before(squad: Squad, house: Structure) -> Soldier:
+	for k: Dictionary in squad.known.values():
+		var e: Entity = k.e
+		if e is Soldier and not e.gone and e.life == Soldier.Life.ALIVE and squad.world.time - float(k.t) < 30.0 and _house_before(squad.world, e.position) == house:
+			return e
+	return null
+
+
 ## Squad._forget_stale_contacts as it was: who is left, in order.
 func _left_before(squad: Squad) -> Array:
 	return squad.known.keys().filter(func(id: int) -> bool:
@@ -116,6 +125,7 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 	var fighting := 0
 	var nearest := 0
 	var housed := 0
+	var found := 0
 	var forgotten := 0
 	for step in 400:
 		# (a lull now and then, long enough for contacts to go cold and be forgotten)
@@ -146,7 +156,12 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 		squad._buildings_t = -1.0  # (asked afresh)
 		eq(squad.building_contacts(), _buildings_before(squad), "step %d: who is in a house" % step)
 		housed += squad.building_contacts().size()
+		for house: Structure in floors:
+			var inside := squad.contact_in(house)
+			check(inside == _inside_before(squad, house), "step %d: who is in house %d" % [step, house.eid])
+			found += int(inside != null)
 	check(fighting > 100 and fighting < 400, "in contact at %d of 400 steps" % fighting)
+	check(found > 100, "%d times someone in the house asked about" % found)
 	check(nearest > 100 and housed > 100 and forgotten > 50, "%d nearest, %d in houses, %d forgotten" % [nearest, housed, forgotten])
 	for man in men:
 		man.free()
