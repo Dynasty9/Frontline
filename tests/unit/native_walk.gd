@@ -101,7 +101,7 @@ func _walk_both(hills: bool, route: PackedVector3Array, cover: bool, ticks: int)
 		var b := men[1]
 		slid = slid or a.slide_t > 0.0
 		if a.position != b.position or a.rotation != b.rotation or a.path_i != b.path_i or moving[0] != moving[1] \
-				or a.slide_t != b.slide_t or a.vaulting != b.vaulting or a._last_dir != b._last_dir:
+				or a.slide_t != b.slide_t or a.vaulting != b.vaulting or a._last_dir != b._last_dir or a._gy != b._gy:
 			_fail("tick %d: native %s %s %d %s, script %s %s %d %s" % [k, a.position, a.rotation, a.path_i, moving[0],
 					b.position, b.rotation, b.path_i, moving[1]])
 			break

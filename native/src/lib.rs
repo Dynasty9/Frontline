@@ -9,6 +9,7 @@ mod landform_rows;
 mod nav_cells;
 mod probe_voxels;
 mod route_graph;
+mod side_sight;
 mod sight_lines;
 mod smoke_set;
 mod soldier_body;

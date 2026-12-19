@@ -480,6 +480,11 @@ var hit_dirt_t: float:
 var fire_flee_t := 0.0  # (host) not shouting about the heat again before then (SoldierReflexes.flee_fire)
 var _gy := 0.0
 var _gy_t := -1.0
+# where he stood when he found it, and the ground's TerrainMap.heights_rev then
+# (-1: look again, as by trench works, whose floor rises and falls as they're dug)
+var _gy_x := 0.0
+var _gy_z := 0.0
+var _gy_rev := -1
 # the behaviour tree (see SoldierBrain)
 var bt_path := ""  # the leaf that last acted
 var bt_cd := {}
@@ -2055,6 +2060,7 @@ const _WALKED_STUCK := 3
 const _WALKED_ARRIVED := 4
 const _WALKED_SCRIPTS := 5
 const _WALKED_BLOCKED := 6
+const _WALKED_FLOOR := 8
 const _WALKED_VAULT_SET := 16
 const _WALKED_VAULTING := 32
 const _WALKED_SLIDE := 64
@@ -2076,9 +2082,12 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 		path_i = r >> 8
 	if r & _WALKED_VAULT_SET:
 		vaulting = r & _WALKED_VAULTING != 0
+	if r & _WALKED_FLOOR:
+		_gy = body.floor_y()
+		_gy_rev = -1
 	if r & _WALKED_SLIDE:
 		world.stat("slide")
-	match r & 15:
+	match r & 7:
 		_WALKED_FALSE:
 			return false
 		_WALKED_PATH_WAIT:
@@ -2103,6 +2112,12 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 ## (for SoldierBody.walk) Whether he can step from where he stands to `b`.
 func _step_ok(b: Vector3) -> bool:
 	return world.nav.can_step(position, b)
+
+
+## (for SoldierBody.walk) The first man to walk over hills this tick has the
+## ground's heights lent to the step, for him and everyone after him.
+func _lend_heights() -> void:
+	world.terrain.lend_heights()
 
 
 ## The walking step in GDScript (what SoldierBody.walk does): the route's
@@ -2288,10 +2303,24 @@ func _apply_sep(dt: float) -> void:
 
 
 ## Ground level under the soldier: about half a metre down inside a finished trench.
+## On hills he looks every time he's asked, but most men stand where they stood
+## the tick before, and for them the height they found holds until something
+## changes the ground.
 func _ground() -> float:
-	if not world.terrain.landform.heights.is_empty() or world.time > _gy_t:
+	var tm := world.terrain
+	if _gy_rev == tm.heights_rev:  # (never on level country)
+		var at := position
+		if at.x == _gy_x and at.z == _gy_z:
+			return _gy
+	var hilly := not tm.landform.heights.is_empty()
+	if hilly or world.time > _gy_t:
 		_gy_t = world.time + 0.3
 		_gy = world.ground_y(position)
+		if hilly:
+			var at := position
+			_gy_x = at.x
+			_gy_z = at.z
+			_gy_rev = tm.heights_rev if world.srv and world._trenches_at(at).is_empty() else -1
 	return _gy
 
 
