@@ -118,8 +118,9 @@ func _under_way(dt: float, cap := INF) -> int:
 	if v.rev:
 		want = -minf(want, float(v.vdef.speed) * 0.3)
 	else:
-		la = v.driver.avoid(la, fwd)
-		want = minf(minf(minf(want, cap), v.avoid_cap), v.driver.traffic_limit(fwd, want))
+		var others := v.driver.others_ahead(fwd)
+		la = v.driver.avoid(la, fwd, others)
+		want = minf(minf(minf(want, cap), v.avoid_cap), v.driver.traffic_limit(fwd, want, others))
 	_con(dt, la, want)
 	return i
 
