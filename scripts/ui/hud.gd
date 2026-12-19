@@ -187,6 +187,7 @@ func _input(event: InputEvent) -> void:
 
 func _ready() -> void:
 	layer = 5
+	UiKit.load_faces()
 	MapSymbols.build_atlas(self, MapSymbols.atlas_k_for(Settings.ui_factor()))
 	root = Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

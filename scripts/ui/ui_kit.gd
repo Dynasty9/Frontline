@@ -222,8 +222,7 @@ static func cond(weight := 600, spacing := 1) -> Font:
 		return _fonts[k]
 	var base: SystemFont = _fonts.get("c%d" % weight)
 	if base == null:
-		base = _system(["Bahnschrift SemiCondensed", "Bahnschrift", "DejaVu Sans Condensed", "Liberation Sans Narrow", "Arial Narrow", "Sans-Serif"], weight)
-		base.font_stretch = 87
+		base = _system(["Bahnschrift SemiCondensed", "Bahnschrift", "DejaVu Sans Condensed", "Liberation Sans Narrow", "Arial Narrow", "Sans-Serif"], weight, 87)
 		_fonts["c%d" % weight] = base
 	if spacing == 0:
 		_fonts[k] = base
@@ -245,16 +244,31 @@ static func mono(weight := 400) -> Font:
 	return f
 
 
-static func _system(names: Array, weight: int) -> SystemFont:
+## Makes every face a battle writes in. Finding a face among the computer's
+## fonts and opening it takes several milliseconds, and some aren't met until
+## the fighting starts (the first shout, the first figure over a man's head),
+## so the HUD asks for them all while the battle is still loading.
+static func load_faces() -> void:
+	for weight: int in [400, 500, 600, 700]:
+		font(weight)
+		mono(weight)
+	for weight: int in [600, 700]:
+		cond(weight)
+
+
+## (The names go in last: once a font has them, each change of weight or
+## stretch searches the computer's fonts and opens the face all over again.)
+static func _system(names: Array, weight: int, stretch := 100) -> SystemFont:
 	var f := SystemFont.new()
-	f.font_names = PackedStringArray(names)
 	f.font_weight = weight
+	f.font_stretch = stretch
 	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	f.hinting = TextServer.HINTING_LIGHT
 	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
 	# glyphs are rasterised at the size they reach the screen (0: the window's
 	# interface scale), so text stays sharp when the interface is scaled up
 	f.oversampling = 0.0
+	f.font_names = PackedStringArray(names)
 	return f
 
 
