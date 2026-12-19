@@ -2621,8 +2621,8 @@ calls): half for joining a route's two ends to the graph, a search for every
 entrance of the end's square (about 20, 250 us an end), and half for costing a
 square's links again when its ground changes.
 
-- 47% of those ends in combat (10% on the march) had been asked about before,
-  from the same cell on the same ground: men held up ask for a way again and
+- 42 to 47% of those ends in combat (12 to 16% on the march) had been asked about
+  before, from the same cell on the same ground: men held up ask for a way again and
   again. `HNav._end_costs` keeps the last 1,024 ends' costs, good while the
   square's ground (`ver`) and its entrances stand.
 - The search orders its open list by one whole number a cell (`Open.rank`)
@@ -2681,4 +2681,5 @@ before (146 of 54,000), so keeping older answers for those isn't worth it.
 Next: repairs are still 1.6 ms a tick in combat, and 1.25 on the march, on a
 generated map. Of the pairs a repair asks for, 45% are answered from memory, and
 a fifth of the searches left are pairs first asked about in play, though the
-map's build had costed most of them: it could hand its answers over.
+map's build has been over every square once: see whether it could hand its
+answers over.
