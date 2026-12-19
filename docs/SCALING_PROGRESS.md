@@ -2324,3 +2324,72 @@ Next, on the same battle (profiler on): `StructureSearch.near` 0.5 ms for 14
 calls, `Squad.threat_points` 0.4, `SquadBrain._friends_near` 0.35, and
 `SoldierBrain.grenade_close` 0.25, where every man who thinks goes over every
 round in the air.
+
+## A squad's places behind cover, looked for once (19 December 2026)
+
+When a squad is sent somewhere, or takes its next rush in an assault, each man
+is given a place, behind a wall, a car or sandbags if there are any. On a real
+map (`--stress-generated`) one squad's places took 1.8 ms, and several squads
+are often placed in one tick, so this lands on the slow ticks: up to 30 ms of
+one with the profiler on. Each man in turn gathered everything within 13 m and
+asked every firing position of it what it was worth to him: made of what,
+facing the enemy, on the squad's side of the wall. Only how far off it is and
+who is already there differ from man to man.
+
+- `Cover.best_near` works out the rest once for the squad (`Cover._places`),
+  asking first whether the place is in the squad's circle at all. How many stand
+  by a place is asked only of one that would otherwise win.
+- The squad looks once round its middle for what has a place for anyone
+  (`Cover._round_squad`), not once a man. Where the order of two equal places
+  could depend on who asks (two or more useful things, one of them in several
+  cells of the map's index), each man still looks for himself.
+- The open ground in the circle (`TerrainMap._formation_ground`) is asked of
+  each cell directly, without a note kept of every answer that nobody read again.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated`. Timed inside the game over the same 200 squads
+placed in the combat battle on seed 3, against main at 50b302b:
+
+| ms a squad | main | this |
+| --- | --- | --- |
+| all its places (`TerrainMap.slots`) | 1.83 | 0.63 |
+| of that, places behind cover | 1.20 | 0.26 |
+| of that, open ground | 0.54 | 0.32 |
+
+Both builds side by side on one battle, a tick at a time in turn, 600 ticks from
+t=10 s, every battle ending on the same fingerprint; whole tick, ms:
+
+| case | mean | p95 | p99 | mean paired change (SE) |
+| --- | --- | --- | --- | --- |
+| combat, seed 3 | 22.03 -> 21.69 | 34.20 -> 32.55 | 44.25 -> 39.01 | -0.34 (0.13) |
+| combat, seed 5 | 25.03 -> 24.87 | 36.69 -> 34.89 | 41.88 -> 38.88 | -0.16 (0.10) |
+| combat, seed 7 | 23.20 -> 22.67 | 36.36 -> 33.52 | 43.92 -> 39.84 | -0.53 (0.14) |
+| combat, seed 9 | 23.07 -> 22.67 | 34.61 -> 33.33 | 42.05 -> 39.74 | -0.40 (0.13) |
+| march, seed 3 | 24.17 -> 24.00 | 32.56 -> 31.12 | 37.03 -> 35.14 | -0.17 (0.12) |
+| main against itself, combat, seed 5 | 24.85 -> 24.80 | 37.07 -> 35.41 | 42.74 -> 43.31 | -0.05 (0.16) |
+| combat, seed 3, on main at 50b302b | 24.17 -> 23.95 | 39.38 -> 36.26 | 48.31 -> 47.09 | -0.22 (0.19) |
+| combat, seed 7, on main at 50b302b | 22.64 -> 22.37 | 33.23 -> 32.00 | 39.55 -> 35.72 | -0.27 (0.12) |
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 8 --duration 8 --system
+squads --system "tick total" -- --stress-generated`, seed 3, against main at
+4b21e1a: whole tick 18.16 -> 17.78 ms, median paired change -0.55, faster in 5
+of 6 rounds; squads -0.05, faster in 4 of 6. March and idle were not run with it.
+
+So the work itself costs two thirds less, about 0.3 ms off the mean fighting
+tick (1 to 2%) and more off the slow ones: p95 and p99 were lower in all seven
+battles compared, though main against itself moves the p95 by as much as 1.7.
+
+Fights don't change: 88 of 88 fingerprints match main (every 10 s; attack s3,
+breach s2, tank s1, tactics s5, town s2, trenches s2, naval s1, gdrill s1 and
+fire s1 for 60 s, AI battles on seeds 3 and 7 for 150 s, a 480-man battle on
+hills, seed 11, for 40 s). Test: `squad_cover_places.gd` puts squads among 90
+walls and cars and needs each man's place to be the one the old search picks,
+and checks that no kind of structure has a place further outside its own radius
+than the one look allows for.
+
+Next: routes are the largest cost after the soldiers on hills
+(`Nav.process_paths`, 3 ms a tick with the profiler on in the busy stretch at 50
+to 90 s, and up to 60 in one tick). Most of it is `HNav.route` searching from
+the start and the goal to every entrance of their squares, one search an
+entrance, and those could go to the native search in one call, as the route
+repairs' do; #967 was changing `hnav.gd` at the time.

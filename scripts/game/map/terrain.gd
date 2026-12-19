@@ -1503,25 +1503,34 @@ func best_spot_near(p: Vector3, r: float, from: Vector3, taken: Array, group_cen
 ## All men in one order consider the same ground against the same threat.
 func _formation_ground(c: Vector3, radius: float, from: Vector3, search: Dictionary) -> Array:
 	var candidates := []
+	var points := PackedVector3Array()
+	var scores := PackedFloat64Array()
 	var cell := idx_of(c)
 	var cx := cell % N
 	var cz := cell / N
 	var ri := ceili(radius)
+	var nav: Variant = foot_nav()
+	var indoors := search.has("house")
 	for z in range(maxi(0, cz - ri), mini(N, cz + ri + 1)):
 		for x in range(maxi(0, cx - ri), mini(N, cx + ri + 1)):
 			var i := z * N + x
 			if solid[i] > 0:
 				continue
+			# (group_spot, asked of a hundred cells in a row: the circle, then the way there)
 			var q := center(i)
-			if group_spot_cached(q, c, radius, Vector3.ZERO, search):
-				candidates.append([q, cover_vs(q, from) * 3.0, 2.5 if trench[i] > 0 else 0.0])
+			var off := q - c
+			off.y = 0.0
+			if off.length_squared() > radius * radius or not nav.walkable(q) or not nav._line_free(c, q, false):
+				continue
+			if indoors and not _in_house(q, search):
+				continue
+			var cover := cover_vs(q, from) * 3.0
+			var dug := 2.5 if trench[i] > 0 else 0.0
+			candidates.append([q, cover, dug])
+			points.append(q)
+			scores.append(cover)
+			scores.append(dug)
 	if ClassDB.class_exists("FormationGround"):
-		var points := PackedVector3Array()
-		var scores := PackedFloat64Array()
-		for candidate: Array in candidates:
-			points.append(candidate[0])
-			scores.append(candidate[1])
-			scores.append(candidate[2])
 		var scorer: Object = ClassDB.instantiate("FormationGround")
 		if scorer.prepare(points, scores):
 			search.native_ground = scorer
@@ -1532,14 +1541,22 @@ func _formation_ground(c: Vector3, radius: float, from: Vector3, search: Diction
 func group_spot_cached(p: Vector3, c: Vector3, radius: float, normal: Vector3, search: Dictionary) -> bool:
 	var key := [p, normal]
 	if not search.has(key):
-		var ok := group_spot(p, c, radius, normal)
-		if ok and search.has("house"):
-			# (a place at a window is judged from the side it's taken from)
-			var home: Structure = search.house
-			var l: Vector3 = Basis(Vector3.UP, -home.yaw) * (p - normal * 0.8 - home.position)
-			ok = absf(l.x) < home.size.x * 0.5 and absf(l.z) < home.size.z * 0.5
-		search[key] = ok
+		search[key] = group_place(p, c, radius, normal, search)
 	return search[key]
+
+
+## Whether a man of a squad forming up round c may be put at p, not remembered:
+## for those who ask about a place once.
+func group_place(p: Vector3, c: Vector3, radius: float, normal: Vector3, search: Dictionary) -> bool:
+	# (a place at a window is judged from the side it's taken from)
+	return group_spot(p, c, radius, normal) and (not search.has("house") or _in_house(p - normal * 0.8, search))
+
+
+## Within the walls of the house the squad has been put in.
+func _in_house(p: Vector3, search: Dictionary) -> bool:
+	var home: Structure = search.house
+	var l: Vector3 = Basis(Vector3.UP, -home.yaw) * (p - home.position)
+	return absf(l.x) < home.size.x * 0.5 and absf(l.z) < home.size.z * 0.5
 
 
 func occupied_count(p: Vector3, radius: float, taken: Array, search: Dictionary) -> int:
