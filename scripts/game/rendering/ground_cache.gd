@@ -86,7 +86,15 @@ var _ahead := Vector2.ZERO  # the way the camera looks, over the ground (step)
 var _frustum: Array[Plane] = []
 var _ground_y := 0.0
 var _full_look := Vector2.INF  # (_ahead when _full_at was set)
-const SEEN_SPAN := 100.0
+const SEEN_SPAN := 40.0
+## a pixel's angle (radians, step): rings finer than half the narrowest
+## footprint the camera can get (at NEAR, or its height) aren't baked: the
+## shader never reads them
+var _pixel_angle := 0.0
+var _eye_height := 0.0
+var _frame := 0
+## stale tiles re-baked on one frame in this many: moving, there's always one
+const STALE_EVERY := 4
 var _pending := {}  # Vector3i(ring, tile x, tile z): drawn, not copied in yet (the next pick passes them by)
 var _param_key := 0
 var _param_names: Array[String] = []
@@ -232,10 +240,13 @@ func _create_textures() -> void:
 
 
 ## (every frame) The rings follow the camera; the next tiles baked.
-func step(eye: Vector3, look := Vector3.ZERO, frustum: Array[Plane] = [], ground_y := 0.0) -> void:
+func step(eye: Vector3, look := Vector3.ZERO, frustum: Array[Plane] = [], ground_y := 0.0, pixel_angle := 0.0) -> void:
 	var t0 := Time.get_ticks_usec()
 	_frustum = frustum
 	_ground_y = ground_y
+	_pixel_angle = pixel_angle
+	_eye_height = eye.y - ground_y
+	_frame += 1
 	var flat := Vector2(look.x, look.z)
 	# (looking straight down, nowhere is ahead)
 	_ahead = flat / maxf(flat.length(), 0.3)
@@ -316,8 +327,9 @@ func _pick(eye: Vector3) -> void:
 				_full_at = Vector2(eye.x, eye.z)
 				_full_look = _ahead
 			break
-		# (one stale tile a frame at most: moving, the camera keeps finding them)
-		if next[2] and k > 0:
+		# (one stale tile a frame at most, every few frames: moving, the camera
+		# keeps finding them)
+		if next[2] and (k > 0 or _frame % STALE_EVERY != 0):
 			break
 		next.resize(2)
 		next.append(Vector2(eye.x, eye.z))
@@ -400,7 +412,10 @@ func _next_tile(eye: Vector3) -> Array:
 	var half := READY_TILES / 2
 	var stale := []
 	var stale_most := 0.0  # (the stalest: moved furthest for how far off it is)
+	var finest := 0.5 * maxf(NEAR, _eye_height) * _pixel_angle
 	for r in RINGS:
+		if spacing(r) < finest:
+			continue
 		var ts := tile_size(r)
 		var best := Vector2i.ZERO
 		var best_d := INF
@@ -431,10 +446,13 @@ func _next_tile(eye: Vector3) -> Array:
 ## for one just outside, never no for one inside). Only what's seen is baked,
 ## as a virtual texture's pages are: turning, the new view's tiles come first.
 func _seen(t: Vector2i, ts: float) -> bool:
-	var c := Vector3((t.x + 0.5) * ts, _ground_y, (t.y + 0.5) * ts)
-	var radius := sqrt(0.5 * ts * ts + SEEN_SPAN * SEEN_SPAN)
+	var x0 := t.x * ts
+	var z0 := t.y * ts
 	for pl in _frustum:
-		if pl.distance_to(c) > radius:
+		# (the box's corner furthest inside this side; all of it outside, past that)
+		var n := pl.normal
+		var q := Vector3(x0 if n.x > 0.0 else x0 + ts, _ground_y - SEEN_SPAN if n.y > 0.0 else _ground_y + SEEN_SPAN, z0 if n.z > 0.0 else z0 + ts)
+		if pl.distance_to(q) > 0.0:
 			return false
 	return true
 
