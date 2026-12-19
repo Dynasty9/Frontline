@@ -30,6 +30,9 @@ FL_DEBUG_LOAD=1 godot --headless --fixed-fps 30 --path . -- --aivai --seed=3 --s
 godot --headless --path . -- --scenario=stress --units=480 --vehicles=20 --stress-mode=combat --map-size=2048 --seed=3 --perf-at=10 --perf-duration=20 --quit-after=40
 ```
 
+The stress map is flat. Add `--stress-generated --scenery=0` for the hills every
+standard map has: sight, rounds and footing all cost more there.
+
 Add `--perf-details` for the per-method soldier timers. Note that `--quit-after`
 counts simulated seconds. A slow simulation takes longer than that in wall time.
 
