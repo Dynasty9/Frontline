@@ -107,7 +107,7 @@ func _ready() -> void:
 	reed_mat.set_shader_parameter("tip_col", Color(0.26, 0.31, 0.16))
 	reed_mat.set_shader_parameter("dry_col", Color(0.4, 0.33, 0.19))
 	reed_mat.set_shader_parameter("wind", 0.2)
-	reed_mat.set_shader_parameter("reach", REED_REACH)
+	reed_mat.set_shader_parameter("grass_reach", REED_REACH)
 	if country == Biomes.MARSH:
 		# (a fen's common reed stands tawny most of the year, this summer's
 		# shoots a dull grey green among last year's bleached stems)
@@ -1460,7 +1460,7 @@ func _nodes_for(job: ChunkJob) -> Array:
 	var nodes := []
 	if not job.xf.is_empty():
 		var reach := GRASS_REACH_HIGH if level == 2 else GRASS_REACH
-		mat.set_shader_parameter("reach", reach)
+		mat.set_shader_parameter("grass_reach", reach)
 		nodes.append(_shrinking(_mm(clump, mat, job.xf, job.cd, reach), reach))
 	if not job.reed_xf.is_empty():
 		nodes.append(_shrinking(_mm(reed, reed_mat, job.reed_xf, job.reed_cd, REED_REACH), REED_REACH))
@@ -1583,7 +1583,7 @@ func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMesh
 
 
 ## A patch of grass or reeds whose blades shrink away by themselves (the
-## shader's `reach`): drawn while any of it is still within the reach, so no
+## shader's `grass_reach`): drawn while any of it is still within the reach, so no
 ## patch is cut off or faded out whole with blades still standing in it.
 static func _shrinking(mi: MultiMeshInstance3D, reach: float) -> MultiMeshInstance3D:
 	mi.visibility_range_end = reach + CHUNK * 0.75
@@ -1729,7 +1729,7 @@ uniform vec3 tip_col : source_color = vec3(0.38, 0.45, 0.23);
 uniform vec3 dry_col : source_color = vec3(0.55, 0.49, 0.3);
 uniform vec3 head_col : source_color = vec3(0.3, 0.2, 0.12);  // (a reed's seed head)
 uniform float wind = 0.11;
-uniform float reach = 75.0;  // where the last blades stand (Grass.GRASS_REACH)
+uniform float grass_reach = 75.0;  // where the last blades stand (Grass.GRASS_REACH)
 uniform sampler2DArray scar : filter_linear, repeat_disable;
 uniform sampler2D drift_tex : hint_default_black, filter_linear, repeat_disable;  // (SnowDrift)
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
@@ -1772,7 +1772,7 @@ void vertex() {
 	// towards the edge of its reach the grass shrinks into the ground, each
 	// tuft at its own distance (30 m, Grass.REACH_BAND): no line where it stops
 	float far = distance(o, CAMERA_POSITION_WORLD) + (fract(rnd * 13.71) - 0.5) * 12.0;
-	VERTEX *= 1.0 - smoothstep(reach - 30.0, reach - 6.0, far);
+	VERTEX *= 1.0 - smoothstep(grass_reach - 30.0, grass_reach - 6.0, far);
 	// nothing grows in a trench
 	if (trench_disturbed(trench_mask, (o.xz + __MAP_HALF__) / __MAP_SIZE__, 0.85 / __MAP_SIZE__) > 0.1) {
 		VERTEX *= 0.0;
