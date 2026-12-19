@@ -2806,7 +2806,12 @@ seed 3, median paired change:
 | combat | -0.73 ms | 5 of 6 | -1.25 ms | 5 of 6 |
 | combat, checkouts swapped (this build was the base) | main quicker by 0.15 ms | main in 4 of 6 | main quicker by 0.12 ms | main in 4 of 6 |
 
-So 3 to 4% off a marching tick, and nothing to speak of in combat, where few men
+Run again after #987 was merged in, against main at 225d6f1: side by side, march
+-0.75 (0.10) on seed 3 and -0.38 (0.11) on seed 5, combat on seed 5 +0.08 (0.10);
+`perf_ab.py`, march, soldiers -0.41 ms, faster in 5 of 6, whole tick -0.20,
+faster in 4 of 6.
+
+So 2 to 4% off a marching tick, and nothing to speak of in combat, where few men
 walk at once: there the first run's gain went when the checkouts changed places.
 
 **Tried and not kept: his pace worked out once.** A man walking works out his
