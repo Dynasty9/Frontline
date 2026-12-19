@@ -1435,10 +1435,17 @@ func _on_water_cell() -> bool:
 	return b == TerrainMap.WATER or b == TerrainMap.SHALLOW
 
 
+## Where he stood on dry ground at the top of this tick (INF: in water), so
+## his weapon tick looks at the ground again only if he has moved since.
+var _dry_at := Vector3.INF
+
+
 func _alive(dt: float) -> void:
 	if _down != null and _descend_tick(dt):
 		return
+	_dry_at = position
 	if world.water != null and _on_water_cell():
+		_dry_at = Vector3.INF
 		_keep_out_of_deep_water()
 	if body.special:
 		_fatigue_tick(dt)
@@ -1465,8 +1472,10 @@ func _alive(dt: float) -> void:
 		# the player has him (but is knocked about and hurt as any man is, above)
 		CommanderBody.tick(self, dt)
 		return
-	body.think_t -= dt
-	if body.think_t <= 0.0:
+	var think: float = body.think_t - dt
+	if think > 0.0:
+		body.think_t = think
+	else:
 		body.think_t = 0.24 + world.rng.randf() * 0.1
 		_think()
 		if act_t > 0.0 or dive_t > 0.0 or life != Life.ALIVE:
@@ -2355,7 +2364,11 @@ func _fight_tick(dt: float) -> void:
 ## 1,500 a tick in a 480-man fight.)
 func _fight_tick_work(dt: float) -> void:
 	var timed: bool = world.measure_details
-	var moving := _move_tick(dt, _speed()) if timed else _move_tick_work(dt, _speed())
+	# (a man at a halt, with no route coming and no hesitation to get over, has
+	# no step to take: most men, so neither his pace nor the step is worked out)
+	var moving := false
+	if _path_pending or path_i < path.size() or body.hesit_t > 0.0:
+		moving = _move_tick(dt, _speed()) if timed else _move_tick_work(dt, _speed())
 	if not moving and _prone_back_goal == Vector3.INF and _prone_settle <= 0.0:
 		_apply_sep(dt)
 		if timed:
@@ -2383,7 +2396,14 @@ func _fight_tick_work(dt: float) -> void:
 		_choose_act_work(moving or _shuffle)
 	if _prone_back_goal != Vector3.INF or _prone_settle > 0.0:
 		act = Act.WALK if _prone_back_speed > 0.0 else Act.IDLE
-	SoldierDowntime.tick(self, dt, moving)
+	if moving or _sector != Vector3.ZERO:
+		# on the move or watching his sector: not a quiet moment (as
+		# SoldierDowntime.tick would find, after asking more)
+		calm_t = 0.0
+		if idle_act != 0:
+			SoldierDowntime.end_idle(self)
+	else:
+		SoldierDowntime.tick(self, dt, moving)
 
 
 # (his quiet moments: SoldierDowntime; how a fight changes him: SoldierTemperament)
@@ -2397,7 +2417,7 @@ func _choose_act(moving: bool) -> void:
 
 
 func _choose_act_work(moving: bool) -> void:
-	if _hesit_t > 0.0:
+	if moving and body.hesit_t > 0.0:
 		moving = false
 	if door_wait > 0.0:
 		act = Act.KICK if door_kick else Act.IDLE
@@ -2606,7 +2626,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	if body.hit_dirt_t > 0.0 and mode != FireMode.ESCORT and not moving:
 		want = Post.PRONE
 		shoot_ok = false
-	if world.water != null and _on_water_cell() and world.water.depth_at(position) > 0.15:
+	if position != _dry_at and world.water != null and _on_water_cell() and world.water.depth_at(position) > 0.15:
 		want = Post.STAND
 	# A brief duck should not abandon a useful firing position.
 	if want == Post.PRONE and not moving and mode == FireMode.NORMAL and (not at_cover or pinned):

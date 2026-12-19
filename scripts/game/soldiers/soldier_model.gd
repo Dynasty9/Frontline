@@ -147,6 +147,15 @@ static func clip_files() -> PackedStringArray:
 	return out
 
 
+## The weapons held in both hands: the men carrying one wear the animated
+## character (the drone operator, with a pistol and a tablet, doesn't).
+const LONG_ARMS := ["rifle", "ak", "smg", "lmg", "gpmg", "sniper_rifle"]
+## Only the joints and the kit the animated character carries are made: its
+## own body takes the place of the one built here (see build).
+var _kit_only := false
+var _as_built := false  # drawn as built here, whatever he is (the character couldn't be had)
+
+
 func build(utype: String, team: int, rng_seed: int) -> void:
 	# (his parts take the men's copies of their materials, lifted from afar)
 	var was_man := Mats.for_man
@@ -162,6 +171,16 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 	var is_crew: bool = u.get("crew", false)
 	var medic: bool = u.get("medic", false)
 	var k := _palette(team, is_crew, rng)
+	# (a man who'll wear the animated character keeps none of the body built
+	# here but its joints, and the kit carried over onto the character: only
+	# that is made. Making the rest only to throw it away was half of what
+	# bringing a man up close cost, a stutter of its own as each squad came
+	# near the camera.)
+	var skin_role: bool = not is_crew and not bearer and u.get("weapon", "") in LONG_ARMS
+	var use_skin: bool = utype == "rifleman" or (skin_role and InfantryAssets.gameplay_model == InfantryAssets.SWAT)
+	var skin_world: World = host_world if host_world != null else (get_parent().world if get_parent() is Soldier else null)
+	var will_skin: bool = use_skin and not _as_built and is_inside_tree() and skin_world != null and not InfantryAssets.gameplay_model.is_empty()
+	_kit_only = will_skin
 
 	root = _joint(self, Vector3.ZERO)
 	hips = _joint(root, Vector3(0, H0, 0))
@@ -175,7 +194,8 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 	forearm_l = _joint(arm_l, Vector3(0, -0.28, 0))
 	arm_r = _joint(torso, SH_R)
 	forearm_r = _joint(arm_r, Vector3(0, -0.28, 0))
-	_body(k)
+	if not _kit_only:
+		_body(k)
 	if bearer:
 		_kit_bearer(k)
 	elif is_crew:
@@ -213,7 +233,9 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 		"sniper_rifle": Vector3(0, 0.0, -0.86) if team == 1 else Vector3(0, 0.0, -0.92)}.get(w, Vector3(0, 0, -0.6))
 	match w:
 		"rifle":
-			m4(gun, dark, fde if rng.randf() < 0.35 else dark, steel, false, fore_z)
+			var furniture := fde if rng.randf() < 0.35 else dark
+			if not (_kit_only and utype == "rifleman"):  # (he keeps the character's own carbine)
+				m4(gun, dark, furniture, steel, false, fore_z)
 		"ak":
 			akm(gun, dark, wood, steel)
 		"smg":
@@ -268,12 +290,14 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 			has_gun = false
 			gun.visible = false
 	pistol = _joint(forearm_r, Vector3(0, -0.28, -0.06))
-	Res.mi(pistol, Res.box(Vector3(0.04, 0.1, 0.18)), Res.mat(dark), Vector3(0, 0, -0.06), Vector3.ZERO, false)
+	if not _kit_only:
+		Res.mi(pistol, Res.box(Vector3(0.04, 0.1, 0.18)), Res.mat(dark), Vector3(0, 0, -0.06), Vector3.ZERO, false)
 	pistol.visible = false
 	nade = _joint(forearm_r, Vector3(0, -0.3, -0.03))
-	var nb := Res.mi(nade, Res.sphere(0.045, 8), Res.mat(Color(0.25, 0.28, 0.2)), Vector3.ZERO, Vector3.ZERO, false)
-	nb.scale = Vector3(1.0, 1.25, 1.0)
-	Res.mi(nade, Res.box(Vector3(0.018, 0.06, 0.03)), Res.mat(Color(0.35, 0.35, 0.33)), Vector3(0.03, 0.05, 0), Vector3(0, 0, -0.3), false)
+	if not _kit_only:
+		var nb := Res.mi(nade, Res.sphere(0.045, 8), Res.mat(Color(0.25, 0.28, 0.2)), Vector3.ZERO, Vector3.ZERO, false)
+		nb.scale = Vector3(1.0, 1.25, 1.0)
+		Res.mi(nade, Res.box(Vector3(0.018, 0.06, 0.03)), Res.mat(Color(0.35, 0.35, 0.33)), Vector3(0.03, 0.05, 0), Vector3(0, 0, -0.3), false)
 	nade.visible = false
 	is_mortar = int(u.get("mortar", 0)) > 0
 	var is_aa := int(u.get("manpads", 0)) > 0
@@ -321,9 +345,10 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 	# stretcher (shown while carried)
 	stretcher = Node3D.new()
 	root.add_child(stretcher)
-	Res.mi(stretcher, Res.box(Vector3(0.62, 0.04, 2.0)), Res.mat(Color(0.35, 0.38, 0.28)), Vector3.ZERO)
-	for x: float in [-0.33, 0.33]:
-		Res.mi(stretcher, Res.box(Vector3(0.04, 0.04, 2.5)), Res.mat(Color(0.5, 0.45, 0.35)), Vector3(x, 0, 0), Vector3.ZERO, false)
+	if not _kit_only:
+		Res.mi(stretcher, Res.box(Vector3(0.62, 0.04, 2.0)), Res.mat(Color(0.35, 0.38, 0.28)), Vector3.ZERO)
+		for x: float in [-0.33, 0.33]:
+			Res.mi(stretcher, Res.box(Vector3(0.04, 0.04, 2.5)), Res.mat(Color(0.5, 0.45, 0.35)), Vector3(x, 0, 0), Vector3.ZERO, false)
 	stretcher.visible = false
 	# the weapons and carried kit go from flat colours onto the shared surfaces
 	_skin(self, {dark: "gunmetal", steel: "gunmetal", wood: "wood_l", fde: "plain", pack: "canvas_l"})
@@ -332,20 +357,8 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 	# (and where on the bolt of cloth his uniform was cut from: each man's
 	# camouflage falls differently on him)
 	var cut := Vector3(rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0))
-	# (a man who'll wear the animated character keeps none of the body built
-	# here but its joints, and the kit carried over onto the character: only
-	# that kit is merged. Merging the rest only to throw it away was half of
-	# what bringing a man up close cost, a stutter of its own as each squad
-	# came near the camera.)
-	var skin_role := not is_crew and not bearer and has_gun and look != "op"
-	var use_skin := utype == "rifleman" or (skin_role and InfantryAssets.gameplay_model == InfantryAssets.SWAT)
-	var skin_world: World = host_world if host_world != null else (get_parent().world if get_parent() is Soldier else null)
-	var will_skin := use_skin and is_inside_tree() and skin_world != null and not InfantryAssets.gameplay_model.is_empty()
 	var body_joints := [root, hips, torso, head, thigh_l, shin_l, thigh_r, shin_r, arm_l, arm_r, forearm_l, forearm_r, pistol, stretcher]
 	var kit_joints := [gun, tube, back_item, medical_pack, medical_band]
-	if will_skin and utype == "rifleman":
-		body_joints.append(gun)  # (he keeps the character's own carbine)
-		kit_joints.erase(gun)
 	_merge_joints(kit_joints if will_skin else body_joints + kit_joints, cut)
 	# the flat colours left (the uniform, the face, the kit not on the shared
 	# surfaces) read the light probes too: a man in a room, an alley or a wood
@@ -398,9 +411,18 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 			for mesh in root.find_children("*", "MeshInstance3D", true, false):
 				if mesh.get_child_count() == 0: mesh.queue_free()
 		else:
+			# (the character can't be had: drawn as built here after all)
 			skinned.queue_free()
 			skinned = null
-			_merge_joints(body_joints, cut)  # (drawn as built after all)
+			remove_child(root)
+			root.queue_free()
+			medical_band = null
+			medical_pack = null
+			Mats.for_man = was_man
+			Mats.for_team = was_team
+			_as_built = true
+			build(utype, team, rng_seed)
+			return
 	Mats.for_man = was_man
 	Mats.for_team = was_team
 
@@ -520,8 +542,11 @@ func _merge_joints(joints: Array, cut: Vector3) -> void:
 						(c as MeshInstance3D).set_instance_shader_parameter(&"pofs", cut)
 
 
-## A part of the model on one of the shared surfaces, tinted to `col`.
+## A part of the model on one of the shared surfaces, tinted to `col` (null
+## where it won't be seen: see _kit_only).
 func _p(parent: Node3D, mesh: Mesh, kind: String, col: Color, pos := Vector3.ZERO, rot := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
+	if _kit_only and parent != medical_pack and parent != medical_band:
+		return null
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.position = pos
@@ -572,7 +597,8 @@ func _strip(parent: Node3D, a: Vector3, b: Vector3, w: float, th: float, kind: S
 	var x := y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.UP).normalized()
 	var z := x.cross(y).normalized()
 	var mi := _p(parent, Res.box(Vector3(w, d.length(), th)), kind, col, (a + b) * 0.5)
-	mi.basis = Basis(x, y, z)
+	if mi != null:
+		mi.basis = Basis(x, y, z)
 
 
 ## A strap laid across the front of the chest from (x0, y0) to (x1, y1),
@@ -880,6 +906,8 @@ func _headset() -> void:
 ## Goggles: two lenses in a rubber frame on a strap round the head (or the
 ## helmet); `xf` puts the bridge between the lenses.
 func _goggles(xf: Transform3D, strap: bool) -> void:
+	if _kit_only:
+		return
 	var d := Color(0.08, 0.08, 0.08)
 	var b := xf.basis
 	for sx: float in [-1.0, 1.0]:

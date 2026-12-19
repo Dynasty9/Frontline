@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-when-a-bridge-falls.md",
+  "summary": "WaterMap.set_deck has Nav look again only at the boat cells under the deck that changed (Nav.boats_under), and the bodies of water are labelled from each row's open stretches instead of a flood of every cell.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A shorter pause with nothing to see on screen: shown by paired battles (in the pull request) and tests/unit/boat_grid.gd.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

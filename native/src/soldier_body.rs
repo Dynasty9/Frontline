@@ -331,7 +331,7 @@ impl Default for SquadRow {
 /// A row of one of the tables: its index, and which use of that index (a
 /// freed row is reused, and a man may outlive his squad's handle).
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct Row {
+pub(crate) struct Row {
     slot: usize,
     gen: u32,
 }
@@ -712,6 +712,28 @@ impl Man {
         }
         out
     }
+}
+
+/// The row of the soldier this is (his body is his for life), if he is one.
+pub(crate) fn row_of(man: &Gd<Node3D>) -> Option<Row> {
+    let body = man.get("body").try_to::<Gd<SoldierBody>>().ok()?;
+    let row = body.bind().row;
+    Some(row)
+}
+
+/// The row of the squad of the man in this row, if his life is `life`: None
+/// if it isn't or he has none, Err if either row has since been freed.
+pub(crate) fn squad_row(man: Row, life: i32) -> Result<Option<Row>, ()> {
+    TABLE.with_borrow(|t| {
+        if t.men_gen[man.slot] != man.gen {
+            return Err(());
+        }
+        let m = &t.men[man.slot];
+        match m.squad {
+            Some(r) if t.squads_gen[r.slot] != r.gen => Err(()),
+            squad => Ok(squad.filter(|_| m.life == life)),
+        }
+    })
 }
 
 /// Has the squad in this row work out whether it is in contact this tick
@@ -1542,7 +1564,20 @@ row_api!(SoldierBody, men, [
     fn grid_rows(slots: PackedInt32Array, men: VarArray, time: f64) -> VarArray {
         let slots = slots.as_slice();
         let n = slots.len().min(men.len());
+        // (the men come across in runs, between one left out and the next:
+        // taking each from one list, checking he is a Node3D and adding him
+        // to the other cost more than reading where they all stand)
+        let mut all = VarArray::new();
+        all.extend_array(&men);
         let mut ents = VarArray::new();
+        let mut run = 0;
+        let mut keep = |from: usize, to: usize| {
+            if from == 0 && to == all.len() {
+                ents = all.clone();
+            } else if from < to {
+                ents.extend_array(&all.subarray_shallow(from..to, None));
+            }
+        };
         let mut xz: Vec<f64> = Vec::with_capacity(n * 2);
         let mut team: Vec<i32> = Vec::with_capacity(n);
         let mut meta: Vec<i32> = Vec::with_capacity(n * 3);
@@ -1550,15 +1585,15 @@ row_api!(SoldierBody, men, [
         TABLE.with_borrow(|t| {
             for (k, &slot) in slots.iter().enumerate().take(n) {
                 let m = &t.men[slot as usize];
-                if m.life == LIFE_HIDDEN {
-                    continue;
-                }
-                let v = men.at(k);
-                let Ok(e) = v.try_to::<Gd<Node3D>>() else {
+                // (his row holds the Soldier himself: no need to look at
+                // what the list has for him)
+                let me = (m.me.as_ref()).filter(|e| m.life != LIFE_HIDDEN && e.is_instance_valid());
+                let Some(e) = me else {
+                    keep(run, k);
+                    run = k + 1;
                     continue;
                 };
                 let pos = e.get_position();
-                ents.push(&v);
                 xz.push(pos.x as f64);
                 xz.push(pos.z as f64);
                 team.push(m.team);
@@ -1579,6 +1614,7 @@ row_api!(SoldierBody, men, [
                 }
             }
         });
+        keep(run, n);
         let count = team.len();
         let mut out = VarArray::new();
         out.push(&ents.to_variant());

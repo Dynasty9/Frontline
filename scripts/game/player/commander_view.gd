@@ -147,7 +147,7 @@ func _typing() -> bool:
 
 
 func _process(dt: float) -> void:
-	if s == null or not is_instance_valid(s) or not s.is_inside_tree():
+	if not is_instance_valid(s) or not s.is_inside_tree():
 		return
 	if world.winner >= 0:
 		# the battle's over: out of him, for the end of it to be seen
@@ -517,7 +517,7 @@ func flinch(from: Vector3) -> void:
 ## a high ringing in his ears (Sfx.shell_shock), all fading as he comes to.
 ## The closer and heavier, the worse; a grenade a few metres off is enough.
 func blast_near(p: Vector3, size: float) -> void:
-	if s == null or not is_instance_valid(s) or s.life != Soldier.Life.ALIVE:
+	if not is_instance_valid(s) or s.life != Soldier.Life.ALIVE:
 		return
 	var eye := s.global_position + Vector3.UP * eye_h
 	var d := eye.distance_to(p)
