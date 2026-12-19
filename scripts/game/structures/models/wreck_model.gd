@@ -112,7 +112,9 @@ static func ruin(wreck: Structure, wk: VehicleModels, rng: RandomNumberGenerator
 		# over the other, the blacker the nearer the hull (in the browser, where
 		# a patch of ground draws only 8 marks, one between the two, and only
 		# where there's room: WebDecals)
-		var grows: Array[float] = [1.55] if WebDecals.compat else [1.8, 1.3]
+		var grows: Array[float] = [1.8, 1.3]
+		if WebDecals.compat:
+			grows = [1.55]
 		for grow: float in grows:
 			var burnt_ground := Decal.new()
 			burnt_ground.texture_albedo = wreck.world.fx.vfx.scorch_tex

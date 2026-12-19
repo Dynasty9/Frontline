@@ -23,7 +23,7 @@ const GROUP := &"ground_decal"
 ## Road tiles in the browser (Atmosphere.road_mesh) are in this group.
 const ROAD_TILES := &"web_road_tile"
 ## Added round every box, so the count never comes out under the renderer's.
-const MARGIN := 0.5
+const MARGIN := 0.05
 ## The most the ground's chunks span: Atmosphere cuts the ground into as few
 ## equal chunks as keep each within this (61.2 m on a 1 km map), chunk_side.
 const CHUNK_MAX := 64.0
