@@ -214,7 +214,7 @@ func fail(text: String) -> void:
 
 func alive(eid: int) -> bool:
 	var e: Variant = world.entities.get(eid)
-	if e == null or not is_instance_valid(e) or e.gone:
+	if not is_instance_valid(e) or e.gone:
 		return false
 	if e is Soldier:
 		return e.life == Soldier.Life.ALIVE or e.life == Soldier.Life.HIDDEN
@@ -501,7 +501,7 @@ func _census() -> void:
 
 func _down(eid: int) -> bool:
 	var e: Variant = world.entities.get(eid)
-	if e == null or not is_instance_valid(e) or e.gone:
+	if not is_instance_valid(e) or e.gone:
 		return true
 	return e.life == Soldier.Life.DEAD or e.life == Soldier.Life.SURRENDER or e.life == Soldier.Life.CAPTIVE
 

@@ -173,7 +173,7 @@ func _step_out(peer: int, v: Vehicle) -> void:
 func can_leave(peer: int) -> bool:
 	var v: Vehicle = seats.get(peer)
 	var s: Soldier = bodies.get(peer)
-	if v == null or s == null or not is_instance_valid(v) or not is_instance_valid(s) or s.riding != v:
+	if not is_instance_valid(v) or not is_instance_valid(s) or s.riding != v:
 		return true
 	return not v.is_boat() or v.carrier.shore_near() != Vector3.INF
 

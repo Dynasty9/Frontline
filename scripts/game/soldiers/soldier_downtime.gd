@@ -72,7 +72,7 @@ static func tick(s: Soldier, dt: float, moving: bool) -> void:
 	if s.strain > 0.0:
 		s.strain = maxf(0.0, s.strain - dt * 0.004)  # only quiet takes the fight out of a man
 	if s.idle_act != 0:
-		var partner_gone: bool = s.idle_act == Soldier.Act.IDLE_CHAT and (s.chat_with == null or not is_instance_valid(s.chat_with) or s.chat_with.gone or s.chat_with.chat_with != s or s.chat_with.life != Soldier.Life.ALIVE)
+		var partner_gone: bool = s.idle_act == Soldier.Act.IDLE_CHAT and (not is_instance_valid(s.chat_with) or s.chat_with.gone or s.chat_with.chat_with != s or s.chat_with.life != Soldier.Life.ALIVE)
 		if s.world.time > s.idle_until or partner_gone:
 			end_idle(s)
 			return

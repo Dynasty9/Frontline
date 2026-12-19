@@ -771,7 +771,7 @@ func on_charges_set(st: Structure) -> void:
 	if build_target != st:
 		return
 	build_target = null
-	if st == null or not is_instance_valid(st):
+	if not is_instance_valid(st):
 		order = SquadOrder.HOLD
 		return
 	for m in alive_members():
