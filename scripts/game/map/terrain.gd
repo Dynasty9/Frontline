@@ -318,34 +318,16 @@ func slope_at(p: Vector3) -> float:
 
 
 ## Server sight and ballistics use the same ground even without a renderer.
+## Where the line goes into the ground, as a ray's answer, else {}. The line is
+## walked a metre at a time, and on hilly ground every look and every round asks
+## it, so natively (GroundView.line_hits; it asks World.ground_y in a trench).
 func ray_ground(a: Vector3, b: Vector3) -> Dictionary:
 	if landform.heights.is_empty() or minf(a.y, b.y) > landform.peak + 0.6:
 		return {}
-	var count := maxi(1, ceili(Defs.flat(b - a).length() / 1.0))
-	var previous := 0.0
-	for i in range(1, count + 1):
-		var t := float(i) / count
-		var p := a.lerp(b, t)
-		if absf(p.x) <= H and absf(p.z) <= H and p.y < _ray_height(p):
-			var lo := previous
-			var hi := t
-			for iteration in 8:
-				var mid := (lo + hi) * 0.5
-				var q := a.lerp(b, mid)
-				if q.y < _ray_height(q):
-					hi = mid
-				else:
-					lo = mid
-			p = a.lerp(b, hi)
-			var dx := deform_at(p + Vector3.RIGHT * 0.5) - deform_at(p - Vector3.RIGHT * 0.5)
-			var dz := deform_at(p + Vector3.BACK * 0.5) - deform_at(p - Vector3.BACK * 0.5)
-			return {"position": p, "normal": Vector3(-dx, 1.0, -dz).normalized(), "collider": null, "shape": -1}
-		previous = t
-	return {}
-
-
-func _ray_height(p: Vector3) -> float:
-	return world.ground_y(p) if trench[idx_of(p)] > 0 else deform_at(p)
+	var hit := GroundView.line_hits(a, b, dh, DN, DRES, trench, N, H, world)
+	if hit.is_empty():
+		return {}
+	return {"position": hit[0], "normal": hit[1], "collider": null, "shape": -1}
 
 
 ## The last seed's biome and the mud it lays (a test loads battle after battle,
