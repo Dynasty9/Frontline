@@ -17,9 +17,19 @@ class DrawGroup:
 	## the distant men cost a frame; and the copy kept here means growing a
 	## cell never reads its buffer back from the render thread (a stall).
 	var buf := PackedFloat32Array()
+	## Where this frame's men stand, how far a man's pose reaches from his feet,
+	## and the box the renderer was last given (_fit).
+	var feet := AABB()
+	var reach := 0.0
+	var box := AABB()
 
 var world: World
 const CELL := 64.0
+## How much room a group's box is given round its men (metres), so that men on
+## the move don't need a new one every frame, and how much larger than them it
+## may be before it's drawn in again.
+const BOX_ROOM := 1.0
+const BOX_SLACK := 6.0
 var groups := {}
 var poses := {}
 var prototypes := {}
@@ -406,11 +416,15 @@ func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 	mm.visible_instance_count = 0
 	# Separate spatial batches let culling and mesh LOD consider nearby men,
 	# rather than the bounding box of every soldier of this type on the map.
+	# (a box of its own from the start, so the renderer never works one out from
+	# the men; _fit draws it in round them)
 	mm.custom_aabb = AABB(Vector3(-3, -4, -3), Vector3(CELL + 6, 16, CELL + 6))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	# (the poses are men: lifted from afar as their own models are)
 	node.material_override = DistantMeshes.distant_man_material(_pose_team.get(pose, -1))
+	# (a man far off is drawn larger than life, so his group keeps that much more detail)
+	node.lod_bias = Soldier.VIEW_GROW
 	node.position = Vector3(cell.x * CELL, 0, cell.y * CELL)
 	add_child(node)
 	var group := DrawGroup.new()
@@ -419,6 +433,9 @@ func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 	group.buf.resize(mm.instance_count * 12)
 	group.node = node
 	group.origin = node.position
+	group.box = mm.custom_aabb
+	var shape := mm.mesh.get_aabb()
+	group.reach = shape.position.abs().max(shape.end.abs()).length() * Soldier.VIEW_GROW
 	group.last_used = world.time
 	if shared:
 		groups[key] = group
@@ -451,13 +468,28 @@ func _place(group: DrawGroup, xform: Transform3D) -> void:
 	buf[o + 9] = b.y.z
 	buf[o + 10] = b.z.z
 	buf[o + 11] = p.z
+	group.feet = group.feet.expand(p) if slot > 0 else AABB(p, Vector3.ZERO)
 	group.count = slot + 1
 
 
 ## A group's men for this frame handed to the renderer, in one call.
 static func _send(group: DrawGroup) -> void:
 	RenderingServer.multimesh_set_buffer(group.rid, group.buf)
+	_fit(group)
 	_show(group)
+
+
+## Keeps a group's box close round its men. The renderer takes one level of
+## detail for the whole group, from the box's nearest point: with a box the size
+## of the cell, three men at its far side were drawn as finely as if they stood
+## 70 m nearer. And a box at a fixed height missed men up on a hill altogether.
+static func _fit(group: DrawGroup) -> void:
+	var men := group.feet.grow(group.reach)
+	var spare := group.box.size - men.size
+	if spare.x < BOX_SLACK and spare.y < BOX_SLACK and spare.z < BOX_SLACK and group.box.encloses(men):
+		return
+	group.box = men.grow(BOX_ROOM)
+	RenderingServer.multimesh_set_custom_aabb(group.rid, group.box)
 
 
 ## How many of a group's men are drawn, told to the renderer only when it
