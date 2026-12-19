@@ -119,7 +119,7 @@ func _draw() -> void:
 	var r := Rect2(Vector2(0, lift), size)
 	var shown := Rect2(r.position, Vector2(r.size.x, maxf(2.0, r.size.y * on)))
 	var acc := UiKit.GOOD if picked else UiKit.ACCENT
-	draw_rect(shown, UiKit.panel_shade(1.0, 0.9))
+	draw_rect(shown, UiKit.panel_shade(0.9))
 	if on < 1.0:
 		# the edge of the scan, bright
 		draw_rect(Rect2(shown.position.x, shown.end.y - 2.0, shown.size.x, 2.0), UiKit.ACCENT)
