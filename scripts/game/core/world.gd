@@ -851,8 +851,6 @@ func bind_ground() -> void:
 		return
 	ground_view.hold(TerrainMap.N, TerrainMap.H, t.base, t.ford, t.trench, t.crater, t.rubble, t.riprap, t.woods, t.slopes,
 			not t.landform.heights.is_empty(), _trench_hash, SCELL, nav.step_cells)
-	if not t.landform.heights.is_empty():
-		ground_view.hold_heights(t.dh, TerrainMap.DN, TerrainMap.DRES, water.deck if water else PackedByteArray())
 	SoldierBody.walk_on(ground_view)
 
 
@@ -867,8 +865,6 @@ func _check_ground() -> void:
 	if ground_view.is_held() and not ground_view.still_the_maps(t.base, t.ford, t.trench, t.crater, t.rubble, t.riprap,
 			t.woods, t.slopes):
 		push_error("the map's cells changed in the soldier loop without TerrainMap.ground_written")
-	if ground_view.is_held() and not ground_view.still_the_heights(t.dh, water.deck if water else PackedByteArray()):
-		push_error("the ground's height changed in the soldier loop without TerrainMap.ground_written")
 
 
 func _soldiers_tick(dt: float) -> void:
@@ -2449,7 +2445,6 @@ func _shash_add(e: Structure) -> void:
 			if not _trench_hash.has(k):
 				_trench_hash[k] = []
 			(_trench_hash[k] as Array).append(e)
-			terrain.heights_rev += 1
 
 
 func _shash_remove(e: Structure) -> void:
@@ -2462,7 +2457,6 @@ func _shash_remove(e: Structure) -> void:
 			if (_house_hash[k] as Array).is_empty():
 				_house_hash.erase(k)
 		if _trench_hash.has(k):
-			terrain.heights_rev += 1
 			(_trench_hash[k] as Array).erase(e)
 			if (_trench_hash[k] as Array).is_empty():
 				_trench_hash.erase(k)

@@ -35,6 +35,8 @@ pub struct GroundView {
     slopes: PackedFloat32Array,
     /// the map has a landform (Soldier._ground asks the ground every tick)
     hilly: bool,
+    /// whether hold_heights has been called since the rest was held
+    lent: bool,
     /// (hold_heights) TerrainMap.dh, `dn` across and `dres` a metre, and
     /// WaterMap.deck (empty: no water); no heights, not held
     heights: PackedFloat32Array,
@@ -123,6 +125,11 @@ impl GroundView {
 
     pub(crate) fn hilly(&self) -> bool {
         self.hilly
+    }
+
+    /// Whether it has been given the heights, or tried (Soldier._lend_heights).
+    pub(crate) fn lent(&self) -> bool {
+        self.lent
     }
 
     /// World.ground_y(p), where it's the open ground's height: None on a
@@ -395,6 +402,7 @@ impl GroundView {
     /// (WaterMap.deck; empty: none). Arrays not the map's size: not held.
     #[func]
     fn hold_heights(&mut self, dh: PackedFloat32Array, dn: i64, dres: f64, deck: PackedByteArray) {
+        self.lent = true;
         if self.held
             && dn >= 2
             && dh.len() as i64 == dn * dn
@@ -413,6 +421,7 @@ impl GroundView {
         self.held = false;
         self.cells = Default::default();
         self.slopes = PackedFloat32Array::new();
+        self.lent = false;
         self.heights = PackedFloat32Array::new();
         self.deck = PackedByteArray::new();
         self.trenches = VarDictionary::new();
@@ -444,15 +453,6 @@ impl GroundView {
                 .zip(self.cells.iter())
                 .all(|(a, b)| a.as_slice().as_ptr() == b.as_slice().as_ptr())
                 && slopes.as_slice().as_ptr() == self.slopes.as_slice().as_ptr()
-    }
-
-    /// The same for what hold_heights was given.
-    #[func]
-    fn still_the_heights(&self, dh: PackedFloat32Array, deck: PackedByteArray) -> bool {
-        self.heights.is_empty()
-            || dh.as_slice().as_ptr() == self.heights.as_slice().as_ptr()
-                && (deck.is_empty() && self.deck.is_empty()
-                    || deck.as_slice().as_ptr() == self.deck.as_slice().as_ptr())
     }
 
     /// (for the tests) World.ground_y(p) as the view has it, or infinity

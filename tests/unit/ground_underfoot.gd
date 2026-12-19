@@ -63,6 +63,7 @@ func _check_all(w: World, men: Array[Soldier], what: String) -> int:
 	var wrong := 0
 	var native := 0
 	w.bind_ground()
+	w.terrain.lend_heights()
 	for s in men:
 		var now := w.ground_y(s.position)
 		if s._ground() != now or s._ground() != now or s._gy != now:
@@ -72,7 +73,6 @@ func _check_all(w: World, men: Array[Soldier], what: String) -> int:
 			native += 1
 			if seen != now:
 				wrong += 1
-	w._check_ground()
 	w.ground_view.release()
 	eq(wrong, 0, what + ": men with the wrong ground under them")
 	return native
@@ -114,6 +114,7 @@ func test_a_mans_ground_is_the_worlds_whatever_happens_to_it() -> void:
 		men[k].position = st.position + Basis(Vector3.UP, st.yaw) * Vector3(k - 3, 0, 0)
 	_check_all(w, men, "before the digging")
 	w._shash_add(st)
+	w.terrain.structure_changed(st, true)  # (as World.spawn does)
 	for part: float in [0.0, 0.3, 0.7, 1.0]:
 		st.progress = part
 		st.built = part == 1.0
@@ -135,10 +136,13 @@ func test_a_shell_in_the_soldiers_tick_lets_the_heights_go() -> void:
 	var w := _world()
 	var p := Vector3(-10, 0, -10)
 	w.bind_ground()
+	eq(w.ground_view.height_at(p), INF, "nothing lent yet")
+	w.terrain.lend_heights()
 	eq(w.ground_view.height_at(p), w.ground_y(p), "read natively")
 	w.terrain._stamp_crater(p, 2.0)
 	eq(w.ground_view.height_at(p), INF, "let go")
 	w.bind_ground()
+	w.terrain.lend_heights()
 	eq(w.ground_view.height_at(p), w.ground_y(p), "and the hole read from the next tick on")
 	w.ground_view.release()
 	w.free()

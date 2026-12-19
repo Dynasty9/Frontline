@@ -61,9 +61,9 @@ var slopes := PackedFloat32Array()
 var vehicle_slopes := PackedFloat32Array()
 var landform_progress := 0.0
 ## Moved on by whatever can change how high the ground is under a man who stays
-## where he is: a shell hole, a bridge's deck laid or fallen, trench works dug
-## or gone near him, the map's hills or rivers laid out. While it stands, the
-## height a soldier found under him still holds (Soldier._ground).
+## where he is in a battle: a shell hole, a bridge's deck laid or fallen
+## (refresh_cells, as WaterMap.set_deck ends), trench works put down. While it
+## stands, the height a soldier found under him still holds (Soldier._ground).
 var heights_rev := 0
 
 
@@ -777,8 +777,10 @@ func structure_changed(st: Variant, added := true) -> void:
 	if st.skind == StructureKind.TREE:
 		_tree_woods(st.position, 1 if added else -1)
 		return
-	if st.skind == StructureKind.TRENCH and world.atmo and world.atmo.trench_net:
-		world.atmo.trench_net.mark_dirty()
+	if st.skind == StructureKind.TRENCH:
+		heights_rev += 1
+		if world.atmo and world.atmo.trench_net:
+			world.atmo.trench_net.mark_dirty()
 	if st.skind == StructureKind.CAMO_NET:
 		_nets_changed(st, added)
 		return
@@ -1276,6 +1278,7 @@ func refresh_cells(cells: PackedInt32Array) -> void:
 	var nav: Variant = world.nav
 	if world:
 		world.ground_written()
+	heights_rev += 1
 	for i in cells:
 		var lvl: int = cov[i] - 1
 		var d: int = cdir[i]
@@ -1362,6 +1365,14 @@ func add_crater(p: Vector3, size: float) -> void:
 				crater[i] = 1
 				_refresh_cell(i)
 	version += 1
+
+
+## Lends the soldiers' native walking step the ground's heights and the bridges'
+## decks, beside the cells World.bind_ground gave it, till it lets go of them
+## all: at the end of the soldiers' tick, or before a shell hole is written.
+func lend_heights() -> void:
+	var water: WaterMap = world.water
+	(world.ground_view as GroundView).hold_heights(dh, DN, DRES, water.deck if water else PackedByteArray())
 
 
 ## Total ground height at p, bilinear between samples, including geology and craters.

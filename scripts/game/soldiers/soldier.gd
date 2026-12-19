@@ -2114,6 +2114,12 @@ func _step_ok(b: Vector3) -> bool:
 	return world.nav.can_step(position, b)
 
 
+## (for SoldierBody.walk) The first man to walk over hills this tick has the
+## ground's heights lent to the step, for him and everyone after him.
+func _lend_heights() -> void:
+	world.terrain.lend_heights()
+
+
 ## The walking step in GDScript (what SoldierBody.walk does): the route's
 ## bookkeeping here, the step itself in _walk_rest.
 func _walk_script(dt: float, speed: float) -> bool:
@@ -2302,16 +2308,19 @@ func _apply_sep(dt: float) -> void:
 ## changes the ground.
 func _ground() -> float:
 	var tm := world.terrain
-	var at := position
-	if _gy_rev == tm.heights_rev and at.x == _gy_x and at.z == _gy_z:
-		return _gy
+	if _gy_rev == tm.heights_rev:  # (never on level country)
+		var at := position
+		if at.x == _gy_x and at.z == _gy_z:
+			return _gy
 	var hilly := not tm.landform.heights.is_empty()
 	if hilly or world.time > _gy_t:
 		_gy_t = world.time + 0.3
-		_gy = world.ground_y(at)
-		_gy_x = at.x
-		_gy_z = at.z
-		_gy_rev = tm.heights_rev if hilly and world.srv and world._trenches_at(at).is_empty() else -1
+		_gy = world.ground_y(position)
+		if hilly:
+			var at := position
+			_gy_x = at.x
+			_gy_z = at.z
+			_gy_rev = tm.heights_rev if world.srv and world._trenches_at(at).is_empty() else -1
 	return _gy
 
 

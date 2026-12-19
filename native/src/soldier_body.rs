@@ -1426,6 +1426,9 @@ row_api!(SoldierBody, men, [
         }
         let floor_y = if hilly || time > gy_t {
             let found = if hilly {
+                if !ground.bind().lent() {
+                    me.call("_lend_heights", &[]);
+                }
                 ground.bind().height(next)
             } else {
                 None
