@@ -236,18 +236,20 @@ func test_trenches_excavate_collapse_repair_and_replicate_consistently() -> void
 			var point := roof_vertices[i]
 			check(is_equal_approx(point.y, WorksModels.roof_soil_height(Vector2(point.x, point.z), variant)), "Roof bags and the earth cap share a support surface")
 			check(point.y >= -0.141 and point.y < 0.7 and roof_normals[i].y > 0.0, "Earth cap stays over its roof and faces upward")
-	var arrays := network.floor_mi.mesh.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	check(vertices.size() > 0, "The trench network has a real floor mesh")
-	for point in vertices:
-		check(absf(point.y - (geology.height(point) - w.trench_depth(point, -0.3))) < 0.0001, "Floor vertices follow the sloped geology and local excavation depth")
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	check(indices.size() > vertices.size(), "Floor triangles share their coincident corners")
-	for i in range(0, indices.size(), 3):
-		var a := vertices[indices[i]]
-		var b := vertices[indices[i + 1]]
-		var c := vertices[indices[i + 2]]
-		check((b - a).cross(c - a).y < 0.0, "Floor triangles face the player rather than exposing the sky")
+	check(not network._drawn.is_empty(), "The trench network is drawn")
+	for system: TrenchNet.System in network._drawn.values():
+		var arrays: Array = system.nodes[0].mesh.surface_get_arrays(0)  # (its floor)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		check(vertices.size() > 0, "The trench network has a real floor mesh")
+		for point in vertices:
+			check(absf(point.y - (geology.height(point) - w.trench_depth(point, -0.3))) < 0.0001, "Floor vertices follow the sloped geology and local excavation depth")
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		check(indices.size() > vertices.size(), "Floor triangles share their coincident corners")
+		for i in range(0, indices.size(), 3):
+			var a := vertices[indices[i]]
+			var b := vertices[indices[i + 1]]
+			var c := vertices[indices[i + 2]]
+			check((b - a).cross(c - a).y < 0.0, "Floor triangles face the player rather than exposing the sky")
 	st.hp = st.max_hp * 0.3
 	network.rebuild()
 	var samples := RandomNumberGenerator.new()

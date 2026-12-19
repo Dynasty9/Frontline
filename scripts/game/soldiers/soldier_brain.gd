@@ -399,13 +399,7 @@ static func _stack_spot(s: Soldier, o: Array) -> Vector3:
 
 
 static func _anyone_inside(s: Soldier, h: Structure) -> Soldier:
-	if s.squad == null:
-		return null
-	for k: Variant in s.squad.known.values():
-		var e: Variant = k.e
-		if e is Soldier and not e.gone and e.life == Soldier.Life.ALIVE and s.world.time - float(k.t) < 30.0 and house_at(s.world, e.position) == h:
-			return e
-	return null
+	return s.squad.contact_in(h) if s.squad else null
 
 
 ## An enemy his squad has seen in a house nearby, the way in he's best placed

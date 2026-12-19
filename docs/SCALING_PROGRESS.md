@@ -2320,3 +2320,126 @@ fire s1 for 60 s, AI battles on seeds 3 and 7 for 150 s). Test:
 Next (combat with hills, profiler on): the weapon tick's own sums 1.0,
 `Soldier._alive` 0.9, `HNav._intra` 0.8 (20 calls), `StructureSearch.near` 0.7
 (21 calls), `_fight_tick_work` 0.6, `Squad.centroid` 0.3 (160 calls).
+
+## Who is still in the house, asked of one house (19 December 2026)
+
+A man clearing a house asks every tick whether anyone his squad knows of is
+still inside. To find out, he worked out which house every one of them was in,
+dozens in a big fight, and compared each with the one he was at. With the
+squads' own lists of contacts in buildings, kept for breachers, that was 290
+house lookups a tick once the men had reached the houses of a generated map
+(combat, 45 to 70 s of running time, profiler on).
+
+- `Squad.contact_in` goes over the squad's flat copy of its contacts and asks
+  first how far each is from that one house. Only a man on its floor has his
+  own house looked up (floors can overlap, and then he is in one of them).
+- `Squad.building_contacts` passes over a man whose cell has no floor in it
+  before it looks at the man. Most are out in the open.
+
+The answers are the same, so fights don't change: 90 of 90 fingerprints match
+main (every 10 s; breach s2 and s4, town s2, attack s3, tactics s5, trenches s2,
+tank s1, gdrill s1 and fire s1 for 60 s, AI battles on seeds 3 and 7 for 180 s),
+and so do all the battles below.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, combat,
+map 2048, `--stress-generated`, against main at 23d9166. Both builds side by
+side on the same battle, stepped one tick at a time in turn through the test
+port, 600 ticks from t=30 s, when houses are being cleared; ms a tick,
+main -> this:
+
+| seed | started first | mean | p50 | p95 | mean paired change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| 3 | main | 38.04 -> 35.96 | 36.64 -> 35.32 | 52.11 -> 49.29 | -2.08 (0.23) |
+| 5 | main | 34.64 -> 33.58 | 33.35 -> 32.16 | 49.02 -> 47.74 | -1.06 (0.22) |
+| 7 | main | 38.35 -> 37.59 | 36.60 -> 35.91 | 55.50 -> 53.30 | -0.76 (0.28) |
+| 3 | this | 34.04 -> 32.76 | 33.42 -> 31.91 | 46.29 -> 45.00 | -1.28 (0.17) |
+| 5 | this | 33.11 -> 31.87 | 31.83 -> 30.88 | 47.14 -> 45.24 | -1.24 (0.20) |
+| 7 | this | 35.48 -> 34.01 | 33.78 -> 32.34 | 50.35 -> 47.32 | -1.47 (0.22) |
+
+Main against itself the same way (seed 3): -0.52 (0.33). After merging #974, seed
+5 again: -1.48 (0.26) with main started first, -0.88 (0.14) with this. Before the men reach
+the houses (450 ticks from t=10 s) there is next to nothing to save: -0.20
+(0.08), -0.09 (0.09) and -0.05 (0.09) on seeds 3, 5 and 7.
+
+| `tools/perf_ab.py --mode combat --rounds 6 --warmup 30 --duration 12 -- --stress-generated` | main | this | median paired change | faster in |
+| --- | --- | --- | --- | --- |
+| soldiers | 19.39 ms | 17.79 ms | -1.55 (-8%) | 6 of 6 |
+| tick total | 30.74 ms | 29.06 ms | -1.63 (-5%) | 6 of 6 |
+| tick p50 | 29.98 ms | 28.29 ms | -1.51 (-5%) | 6 of 6 |
+
+March and idle were not measured: nobody clears a house there. Test:
+`squad_contacts.gd`.
+
+Next, on the same battle (profiler on): `StructureSearch.near` 0.5 ms for 14
+calls, `Squad.threat_points` 0.4, `SquadBrain._friends_near` 0.35, and
+`SoldierBrain.grenade_close` 0.25, where every man who thinks goes over every
+round in the air.
+
+## A squad's places behind cover, looked for once (19 December 2026)
+
+When a squad is sent somewhere, or takes its next rush in an assault, each man
+is given a place, behind a wall, a car or sandbags if there are any. On a real
+map (`--stress-generated`) one squad's places took 1.8 ms, and several squads
+are often placed in one tick, so this lands on the slow ticks: up to 30 ms of
+one with the profiler on. Each man in turn gathered everything within 13 m and
+asked every firing position of it what it was worth to him: made of what,
+facing the enemy, on the squad's side of the wall. Only how far off it is and
+who is already there differ from man to man.
+
+- `Cover.best_near` works out the rest once for the squad (`Cover._places`),
+  asking first whether the place is in the squad's circle at all. How many stand
+  by a place is asked only of one that would otherwise win.
+- The squad looks once round its middle for what has a place for anyone
+  (`Cover._round_squad`), not once a man. Where the order of two equal places
+  could depend on who asks (two or more useful things, one of them in several
+  cells of the map's index), each man still looks for himself.
+- The open ground in the circle (`TerrainMap._formation_ground`) is asked of
+  each cell directly, without a note kept of every answer that nobody read again.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated`. Timed inside the game over the same 200 squads
+placed in the combat battle on seed 3, against main at 50b302b:
+
+| ms a squad | main | this |
+| --- | --- | --- |
+| all its places (`TerrainMap.slots`) | 1.83 | 0.63 |
+| of that, places behind cover | 1.20 | 0.26 |
+| of that, open ground | 0.54 | 0.32 |
+
+Both builds side by side on one battle, a tick at a time in turn, 600 ticks from
+t=10 s, every battle ending on the same fingerprint; whole tick, ms:
+
+| case | mean | p95 | p99 | mean paired change (SE) |
+| --- | --- | --- | --- | --- |
+| combat, seed 3 | 22.03 -> 21.69 | 34.20 -> 32.55 | 44.25 -> 39.01 | -0.34 (0.13) |
+| combat, seed 5 | 25.03 -> 24.87 | 36.69 -> 34.89 | 41.88 -> 38.88 | -0.16 (0.10) |
+| combat, seed 7 | 23.20 -> 22.67 | 36.36 -> 33.52 | 43.92 -> 39.84 | -0.53 (0.14) |
+| combat, seed 9 | 23.07 -> 22.67 | 34.61 -> 33.33 | 42.05 -> 39.74 | -0.40 (0.13) |
+| march, seed 3 | 24.17 -> 24.00 | 32.56 -> 31.12 | 37.03 -> 35.14 | -0.17 (0.12) |
+| main against itself, combat, seed 5 | 24.85 -> 24.80 | 37.07 -> 35.41 | 42.74 -> 43.31 | -0.05 (0.16) |
+| combat, seed 3, on main at 50b302b | 24.17 -> 23.95 | 39.38 -> 36.26 | 48.31 -> 47.09 | -0.22 (0.19) |
+| combat, seed 7, on main at 50b302b | 22.64 -> 22.37 | 33.23 -> 32.00 | 39.55 -> 35.72 | -0.27 (0.12) |
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 8 --duration 8 --system
+squads --system "tick total" -- --stress-generated`, seed 3, against main at
+4b21e1a: whole tick 18.16 -> 17.78 ms, median paired change -0.55, faster in 5
+of 6 rounds; squads -0.05, faster in 4 of 6. March and idle were not run with it.
+
+So the work itself costs two thirds less, about 0.3 ms off the mean fighting
+tick (1 to 2%) and more off the slow ones: p95 and p99 were lower in all seven
+battles compared, though main against itself moves the p95 by as much as 1.7.
+
+Fights don't change: 88 of 88 fingerprints match main (every 10 s; attack s3,
+breach s2, tank s1, tactics s5, town s2, trenches s2, naval s1, gdrill s1 and
+fire s1 for 60 s, AI battles on seeds 3 and 7 for 150 s, a 480-man battle on
+hills, seed 11, for 40 s). Test: `squad_cover_places.gd` puts squads among 90
+walls and cars and needs each man's place to be the one the old search picks,
+and checks that no kind of structure has a place further outside its own radius
+than the one look allows for.
+
+Next: routes are the largest cost after the soldiers on hills
+(`Nav.process_paths`, 3 ms a tick with the profiler on in the busy stretch at 50
+to 90 s, and up to 60 in one tick). Most of it is `HNav.route` searching from
+the start and the goal to every entrance of their squares, one search an
+entrance, and those could go to the native search in one call, as the route
+repairs' do; #967 was changing `hnav.gd` at the time.

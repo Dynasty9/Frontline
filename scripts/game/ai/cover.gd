@@ -35,6 +35,8 @@ const SUPP := [0.85, 0.62, 0.4, 0.35]  # how much near misses still rattle him b
 # it: a machine gun can still pin him there (that's what it's for), but it
 # can't paralyse him - he'll come up again the moment the fire slackens
 const SUPP_CAP := [100.0, 86.0, 68.0, 62.0]
+const ANCHOR_OUT := 4.0  # no anchor is further than this outside its structure's own radius
+const WORTH: Array[float] = [3.5, 5.0, 6.5, 7.0]  # how good a place behind it is, for a squad forming up
 ## The four upright faces of a box part, in the part's own frame: each face's
 ## outward normal, the direction along it, and whether its length runs along
 ## the part's x (else its z).
@@ -271,35 +273,114 @@ static func anchor_mat(st: Variant, i: int) -> int:
 ## The best anchor within r of p to fight from against a threat at `from`,
 ## as [pos, terrain cover level, info] - or [] if none faces that way.
 ## Shared by the server's formation slots and the client's move preview.
+## (A squad forming up asks this for each of its men, one after another, about
+## much the same walls: what's true of an anchor whoever asks is worked out
+## once, see _places.)
 static func best_near(world: Variant, p: Vector3, r: float, from: Vector3, taken: Array, group_center := Vector3.INF, group_radius := 0.0, search: Dictionary = {}) -> Array:
-	var best := []
+	var best_st: Structure = null
+	var best_i := -1
 	var bs := -1e9
-	for st: Variant in world.structures_near(p, r + 2.0):
-		if not st.provides_cover():
-			continue
-		for i: Variant in st.anc_p.size():
-			var m := anchor_mat(st, i)
-			var q: Vector3 = st.anc_p[i]
-			var d := Defs.flat(q - p).length()
-			if d > r or (group_center != Vector3.INF and not world.terrain.group_spot_cached(q, group_center, group_radius, st.anc_n[i], search)):
+	var grouped := group_center != Vector3.INF
+	var crowding := 100.0 if grouped else 6.0
+	for st: Structure in (_round_squad(world, p, r, from, group_center, group_radius, search) if grouped else _close_by(world, p, r + 2.0)):
+		var places: Array = search[st] if grouped and search.has(st) else _places(world, st, from, group_center, group_radius, search)
+		if grouped:
+			search[st] = places
+		for place: Array in places:
+			var q: Vector3 = place[1]
+			var off := q - p
+			off.y = 0.0
+			var d := off.length()
+			if d > r:
 				continue
-			var to := Defs.flat(from - q)
-			if to.length() < 0.5 or st.anc_n[i].dot(to.normalized()) < 0.3:
-				continue
-			var k: int = st.anc_k[i]
-			var sc: float = [3.5, 5.0, 6.5, 7.0][m] - d * 0.6 + (2.5 if st.skind == StructureKind.TRENCH else 0.0)
-			if k == SHELTER:
-				sc -= 1.5
-			elif k == STACK:
-				sc -= 2.5
-			elif k == OVER and stance(st.anc_h[i]) == PRONE:
-				sc -= 0.5
+			var worth: float = place[2]
+			var extra: float = place[3]
+			var less: float = place[4]
+			var sc := worth - d * 0.6 + extra - less
+			if sc <= bs:
+				continue  # (company only makes it worse)
 			for occupied: Variant in world.terrain.occupied_count(q, 1.15, taken, search):
-				sc -= 100.0 if group_center != Vector3.INF else 6.0
+				sc -= crowding
 			if sc > bs:
 				bs = sc
-				best = [q, sc, {"n": st.anc_n[i], "h": st.anc_h[i], "k": k, "mat": m, "eid": st.eid}]
-	return best
+				best_st = st
+				best_i = place[0]
+	if best_st == null:
+		return []
+	return [best_st.anc_p[best_i], bs, {"n": best_st.anc_n[best_i], "h": best_st.anc_h[best_i], "k": best_st.anc_k[best_i], "mat": anchor_mat(best_st, best_i), "eid": best_st.eid}]
+
+
+static func _close_by(world: Variant, p: Vector3, r: float) -> Array:
+	# (the formations' tests stand a squad on ground that is no World)
+	return StructureSearch.near(world, p, r) if world is World else world.structures_near(p, r)
+
+
+## What a man of a squad forming up round `center` has within r of his place p
+## with an anchor for him, in the order _close_by gives it. The squad's first
+## man looks once round its middle, as far as the things with an anchor in its
+## circle can be: there's seldom more than a wall or two, and often nothing.
+static func _round_squad(world: Variant, p: Vector3, r: float, from: Vector3, center: Vector3, radius: float, search: Dictionary) -> Array:
+	if not search.has("walls"):
+		var walls := []
+		var in_order := true
+		for st: Structure in _close_by(world, center, radius + ANCHOR_OUT):
+			var places := _places(world, st, from, center, radius, search)
+			search[st] = places
+			if not places.is_empty():
+				walls.append(st)
+				in_order = in_order and st.hash_cells.size() == 1
+		search.walls = walls
+		# Of two places just as good, the one come to first is taken, and where
+		# a big thing comes in the order depends on where the search is made
+		# from: then each man makes his own.
+		search.one_look = in_order or walls.size() < 2
+	if not search.one_look:
+		return _close_by(world, p, r + 2.0)
+	var out := []
+	for st: Structure in search.walls:
+		if Defs.flat(st.position - p).length() <= r + 2.0 + st.radius:
+			out.append(st)
+	return out
+
+
+## The anchors of st that face a threat at `from` (and, for a squad forming up
+## round group_center, are within its circle and on its side of the wall), each
+## as [anchor, where, what its cover is worth, more for a trench, less for a
+## poor kind of place]: all that doesn't depend on which man it's for.
+static func _places(world: Variant, st: Structure, from: Vector3, group_center: Vector3, group_radius: float, search: Dictionary) -> Array:
+	var out := []
+	if not st.provides_cover():
+		return out
+	var grouped := group_center != Vector3.INF
+	var mat := -1
+	var extra := 2.5 if st.skind == StructureKind.TRENCH else 0.0
+	for i in st.anc_p.size():
+		var q := st.anc_p[i]
+		if grouped:
+			# (the first thing group_spot asks, and most of a town fails it)
+			var out_by := q - group_center
+			out_by.y = 0.0
+			if out_by.length_squared() > group_radius * group_radius:
+				continue
+		var n := st.anc_n[i]
+		var to := from - q
+		to.y = 0.0
+		if to.length() < 0.5 or n.dot(to.normalized()) < 0.3:
+			continue
+		if grouped and not world.terrain.group_place(q, group_center, group_radius, n, search):
+			continue
+		if mat < 0:
+			mat = mat_of(st)
+		var k := st.anc_k[i]
+		var less := 0.0
+		if k == SHELTER:
+			less = 1.5
+		elif k == STACK:
+			less = 2.5
+		elif k == OVER and stance(st.anc_h[i]) == PRONE:
+			less = 0.5
+		out.append([i, q, WORTH[maxi(SOFT, mat - 1) if k == STACK else mat], extra, less])
+	return out
 
 
 ## Terrain cover level an anchor counts as on the map's scale.
