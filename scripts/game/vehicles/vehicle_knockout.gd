@@ -22,8 +22,8 @@ func destroyed() -> void:
 		v.world.battle.vehicle_destroyed(v)
 	# the squad whose man knocked it out learns from it
 	if v.hit_by.size() > 3 and int(v.hit_by[1]) != v.team and int(v.hit_by[3]) > 0:
-		var killer := v.world.entity(int(v.hit_by[3]))
-		if killer is Soldier and killer.squad != null:
+		var killer := v.world.entity(int(v.hit_by[3])) as Soldier
+		if killer and killer.squad != null:
 			Veterancy.gain(killer.squad, Veterancy.XP_VEHICLE)
 	if is_instance_valid(v.sling_cargo) and not v.sling_cargo.gone:
 		var load_v := v.sling_cargo
@@ -117,7 +117,7 @@ func wreck_out(hard := 0.0) -> void:
 	_bail_out(-v.hp)
 	var w := v.world
 	v.world.despawn(v)
-	var wst := w.spawn("structure", props)
+	var wst := w.spawn("structure", props) as Structure
 	if props.has("toss"):
 		w.get_tree().create_timer(3.0).timeout.connect(wst.finish_toss)
 

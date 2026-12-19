@@ -4,13 +4,20 @@ class_name StructureSearch
 ## what it might hit, men looking for cover, a gun looking for a building to
 ## shell. In a town the few cells round a lorry hold dozens of things, and two
 ## or three of them are near enough to touch it. So how far off a thing is
-## comes first, and the rest is asked only of what's near.
+## comes first, and the rest is asked only of what's near. The host's battle
+## asks a native copy of the world's index (StructureGrid) which those are.
 
 
 ## What World.structures_near(p, r) answers, in the same order: each thing
 ## whose own radius comes within r of p on the ground.
 static func near(world: World, p: Vector3, r: float) -> Array[Structure]:
 	var out: Array[Structure] = []
+	if world.combat != null and world.combat.standing != null:
+		for st: Structure in world.combat.standing.near(p.x, p.z, r, World.SCELL):
+			# (its sums keep more figures than a Vector3 does: the last word is ours)
+			if not st.gone and Defs.flat(st.position - p).length() <= r + st.radius:
+				out.append(st)
+		return out
 	var index := world._shash
 	var px := p.x
 	var pz := p.z
@@ -39,3 +46,22 @@ static func near(world: World, p: Vector3, r: float) -> Array[Structure]:
 				if Defs.flat(at - p).length() <= r + st.radius:
 					out.append(st)
 	return out
+
+
+## A native copy of the world's index, kept as structures are listed in it and
+## taken off (Structure.hash_cells). Null without the extension, or where the
+## world lists some already: how they're ordered is only the index's to know.
+static func grid_for(world: World) -> RefCounted:
+	if not world._shash.is_empty() or not ClassDB.class_exists("StructureGrid"):
+		return null
+	return ClassDB.instantiate("StructureGrid")
+
+
+## A structure that was listed in the cells `was` is listed in its hash_cells
+## now (either may be none).
+static func refile(grid: RefCounted, st: Structure, was: Array) -> void:
+	if not was.is_empty():
+		grid.strike(st, was[0], was[-1])
+	var cells := st.hash_cells
+	if not cells.is_empty():
+		grid.file(st, st.position, st.radius, cells[0], cells[-1])

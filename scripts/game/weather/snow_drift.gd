@@ -101,37 +101,13 @@ func _look() -> void:
 			continue
 		if st.skind == StructureKind.ROOF:
 			roofs[st.eid] = true
-			var roof := _spec(st, 0.0)
-			if not _roofs.has(st.eid):
-				_roofs[st.eid] = roof
-				_cover(roof)
-			elif not _same(_roofs[st.eid], roof):
-				var previous: Array = _roofs[st.eid]
-				_uncover(previous)
-				_clear.append(previous[9])
-				_roofs[st.eid] = roof
-				_cover(roof)
+			_look_roof(st)
 			continue
 		var k := _kind(st)
 		if k <= 0.0:
 			continue
 		seen[st.eid] = true
-		var sig := Vector4(st.position.x, st.position.z, st.yaw, st.foot.x * 1000.0 + st.foot.y + k * 0.001)
-		if _sig.get(st.eid, Vector4.INF) == sig:
-			continue
-		_sig[st.eid] = sig
-		var sp := _spec(st, k)
-		var was: Array = _obst.get(st.eid, [])
-		if was.is_empty():
-			_obst[st.eid] = sp
-			_stamp.append(sp)
-			_file(sp, true)
-		elif not _same(was, sp):
-			_obst[st.eid] = sp
-			_file(was, false)
-			_file(sp, true)
-			_clear.append(was[9])
-			_clear.append(sp[9])
+		_look_obstacle(st, k)
 	for eid: Variant in _obst.keys():
 		if not seen.has(eid):
 			var sp: Array = _obst[eid]
@@ -145,6 +121,40 @@ func _look() -> void:
 			_roofs.erase(eid)
 			_uncover(sp)
 			_clear.append(sp[9])
+
+
+## A roof standing: covers its footprint, or moves the cover if it changed.
+func _look_roof(st: Variant) -> void:
+	var roof := _spec(st, 0.0)
+	var previous: Array = _roofs.get(st.eid, [])
+	if not previous.is_empty():
+		if _same(previous, roof):
+			return
+		_uncover(previous)
+		_clear.append(previous[9])
+	_roofs[st.eid] = roof
+	_cover(roof)
+
+
+## An obstacle standing that catches `k` of a drift: stamps it if new, or
+## clears and restamps its old and new ground if it moved or changed.
+func _look_obstacle(st: Variant, k: float) -> void:
+	var sig := Vector4(st.position.x, st.position.z, st.yaw, st.foot.x * 1000.0 + st.foot.y + k * 0.001)
+	if _sig.get(st.eid, Vector4.INF) == sig:
+		return
+	_sig[st.eid] = sig
+	var sp := _spec(st, k)
+	var was: Array = _obst.get(st.eid, [])
+	if was.is_empty():
+		_obst[st.eid] = sp
+		_stamp.append(sp)
+		_file(sp, true)
+	elif not _same(was, sp):
+		_obst[st.eid] = sp
+		_file(was, false)
+		_file(sp, true)
+		_clear.append(was[9])
+		_clear.append(sp[9])
 
 
 ## How much of a drift `st` catches (0: none).
@@ -247,20 +257,7 @@ func _work() -> void:
 	var t0 := Time.get_ticks_usec()
 	while Time.get_ticks_usec() - t0 < BUDGET_US:
 		if not _clear.is_empty():
-			var r: Rect2i = _clear.pop_back()
-			for z in range(r.position.y, r.end.y):
-				for x in range(r.position.x, r.end.x):
-					data[z * n + x] = 0
-			var near := {}
-			var a := _tile_of(r.position)
-			var b := _tile_of(r.end - Vector2i.ONE)
-			for tz in range(a.y, b.y + 1):
-				for tx in range(a.x, b.x + 1):
-					for sp: Variant in (_by_tile.get(Vector2i(tx, tz), {}) as Dictionary).values():
-						near[sp[11]] = sp
-			for sp: Variant in near.values():
-				stamp(sp, r)
-			_mark_tiles(r)
+			_restamp(_clear.pop_back())
 		elif not _stamp.is_empty():
 			var sp: Array = _stamp.pop_back()
 			# A removed or moved obstacle may still be waiting behind the clears.
@@ -271,6 +268,28 @@ func _work() -> void:
 		else:
 			break
 		_changed = true
+
+
+## Clears the texels of `r` and stamps back every obstacle that reaches them.
+func _restamp(r: Rect2i) -> void:
+	for z in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			data[z * n + x] = 0
+	for sp: Variant in _listed_near(r).values():
+		stamp(sp, r)
+	_mark_tiles(r)
+
+
+## The obstacles listed under the tiles `r` touches, once each (eid -> spec).
+func _listed_near(r: Rect2i) -> Dictionary:
+	var near := {}
+	var a := _tile_of(r.position)
+	var b := _tile_of(r.end - Vector2i.ONE)
+	for tz in range(a.y, b.y + 1):
+		for tx in range(a.x, b.x + 1):
+			for sp: Variant in (_by_tile.get(Vector2i(tx, tz), {}) as Dictionary).values():
+				near[sp[11]] = sp
+	return near
 
 
 ## Stamps the drift of the obstacle `sp` into the texels of `r` (max-combined).
