@@ -119,7 +119,7 @@ static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dict
 		return {"key": key, "mesh": _keep_baked(key, importer)}
 	# (the task touches nothing but its own arrays and importer: see AGENTS.md on workers)
 	# (its mesh made here and only filled on the worker, as MeshJob's)
-	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant_mesh.bind(arrays, importer, distant_material(), unit_normals, ArrayMesh.new()), false, "distant mesh")}
+	return {"key": key, "importer": importer, "task": ViewJobs.add(_make_distant_mesh.bind(arrays, importer, distant_material(), unit_normals, ArrayMesh.new()), "distant mesh")}
 
 
 ## _make_distant, and its mesh made there too (the importer keeps it, so
@@ -130,12 +130,12 @@ static func _make_distant_mesh(arrays: Array, importer: ImporterMesh, material: 
 
 
 static func bake_done(job: Dictionary) -> bool:
-	return job.has("mesh") or WorkerThreadPool.is_task_completed(int(job.task))
+	return job.has("mesh") or ViewJobs.is_done(int(job.task))
 
 
 static func bake_result(job: Dictionary) -> ArrayMesh:
 	if not job.has("mesh"):
-		WorkerThreadPool.wait_for_task_completion(int(job.task))
+		ViewJobs.finish(int(job.task))
 		job["mesh"] = _keep_baked(job.key, job.importer)
 	return job.mesh
 

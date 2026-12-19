@@ -2612,6 +2612,79 @@ calls, `SoldierBrain.grenade_close` 0.4 for 43 calls (every man who thinks goes
 over every round in the air), `Squad.report` 0.3 for 98 calls and
 `Squad.centroid` 0.3 for 139.
 
+## The view's background work moved off the engine's worker pool
+
+Where drawing has a thread of its own, that thread is one of the engine's
+worker pool, and while it waits for work it takes up pool jobs. When it took
+a grass job ("Grass: bare ground"), nothing was drawn until the job was done:
+up to 569 ms on seed 7, and every wait of 40 ms or more before drawing in the
+seed 3 and 7 logs ended that way (found while working on trench meshes, #968).
+
+`ViewJobs` (scripts/game/rendering/view_jobs.gd) runs the view's background
+jobs on threads of the game's own (a third of the cores, one to three):
+grass (bare ground and chunks), merged meshes, distant meshes, scenery block
+meshes, rip rap, the far woods and their atlas, trench masks, effects
+textures, the minimap's ground and the country beyond the map. Same use as
+the pool's tasks: add, poll `is_done`, `finish` (a job no thread has picked
+up yet runs on the caller). The threads end as the root leaves the tree.
+Loading's group tasks (terrain, landform, water, nav) stay on the pool.
+Measured locally for #968: worst wait before drawing 64 -> 26 ms (seed 3),
+549 -> 24 ms (seed 7); moving only the other jobs and not grass made it worse.
+
+## Routes with no way yet are retried less and less often
+
+While the route graph has repairs waiting, a route that finds no way is tried
+again, since a missing link may be why (Nav.process_paths). It was tried
+again every tick: a spot closed off by a new wall that is too big for the
+quick look round its ends (NavRaster.disconnected, #983) had the whole map
+searched for it, 15 to 40 ms, tick after tick until the graph caught up. Now
+the retries come after 1, 2, 4, 8 and then every 16 ticks, and once as soon
+as the repairs are done. Stress battle (480 men, seed 1, 58 s): searches that
+found no way while repairs waited 200+ -> about 50 (9.8 -> 2.7 ms in all);
+that battle's are all small, the big closed-off ones are where it counts.
+
+## Nearby vehicles from a grid, not a scan of every vehicle
+
+Every vehicle on the move asks for the vehicles near it twice a tick
+(VehicleDriver.avoid, traffic_limit), and World.vehicles_near scanned the
+whole list each time: N squared. It now looks in 32 m buckets of vehicle
+indices made afresh each tick and frame (and when the list changes), reaching
+6 m further for vehicles that moved since; the answer is sorted back into the
+list's order. Same answers: checked against the scan on every call of a
+roster battle (seed 3, 60k calls) and a stress battle (seed 5, 20k): 0
+differ. Roster seed 3, vehicles' share of a tick: mean 9.2/8.5 -> 8.3/7.6 ms
+(two runs each). Fewer than 12 vehicles, or a look over more than 16 buckets,
+still scans. The rest of a moving vehicle's tick is spread over its driving
+(aim point ~0.9 ms, avoid ~1.4, traffic ~1.1 for 50 vehicles).
+
+## Routes that can't cross a fallen bridge aren't searched for again
+
+After a bridge falls, men ordered across the river (or left on the far side)
+asked for routes that have no way: each searched the whole of their side of
+the route graph before coming back empty, 4 to 9 ms, several a tick, for as
+long as the orders stood (bridge_down seed 3: one 21 ms tick at 3.03 s, all
+pathing). RouteGraph now works out which parts of the graph have a way
+between them, once a search has found no way since the links last changed,
+and keeps that until a link changes; a route whose ends' entrances lie in
+different parts comes back empty unsearched. The route's own points are still
+put in and taken out as before, so the graph's free places, and with them
+every later search's ties, are as they were: battles are identical (@sum of
+bridge_down seed 3, 66 of 66; AI battle seed 3, 150 s, 150 of 150). That
+tick is gone (worst pathing after the fall 20.2 -> 6.5 ms, the first search
+that finds no way). Test: route_graph_parts.gd.
+
+## Trench meshes worked out off the main thread
+
+Since #968 only a trench system that changed is made again, but a long line
+is one system at ~10 ms a section, in one frame. TrenchNet now works a
+system's mesh arrays out on a view thread (ViewJobs; `_arrays_of`) and only
+puts the meshes up on the main thread (`_place`). What the worker reads is
+fixed for the rebuild: the mask, the ground, and the sections and the world's
+trench squares as `_prepare_depths` copied them (`_depth_cells`, in place of
+World._trench_hash, which the battle goes on changing). Solo battle, 1024 m,
+seed 7, 170 s, dummy renderer: worst frame of the trenches' own work 35.7 ->
+10.5 ms, frames over 33 ms 51 -> 28.
+
 ## What a route's ends cost, kept for the next route (19 December 2026)
 
 Routes are planned with searches inside one square of the map (32 cells across
