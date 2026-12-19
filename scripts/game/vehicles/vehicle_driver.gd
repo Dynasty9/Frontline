@@ -204,46 +204,52 @@ func fillet(pts: PackedVector3Array) -> PackedVector3Array:
 	var tracks := veh.is_tracked()
 	var out := PackedVector3Array()
 	var a := Defs.flat(veh.position)
-	for k in pts.size():
+	for k in pts.size() - 1:
 		var b := Defs.flat(pts[k])
-		if k == pts.size() - 1:
+		var arc := _corner_arc(a, b, Defs.flat(pts[k + 1]), r, tracks)
+		if arc.is_empty():
 			out.append(pts[k])
-			break
-		var c := Defs.flat(pts[k + 1])
-		var lab := a.distance_to(b)
-		var lbc := b.distance_to(c)
-		var keep := true
-		if lab > 0.5 and lbc > 0.5:
-			var u1 := (b - a) / lab
-			var u2 := (c - b) / lbc
-			var th := acos(clampf(u1.dot(u2), -1.0, 1.0))
-			if th > 0.2 and th < 2.6:
-				var tn := tan(th * 0.5)
-				var rr := minf(r, 0.45 * minf(lab, lbc) / tn)
-				if rr >= r * 0.6:
-					var p1 := b - u1 * rr * tn
-					var p2 := b + u2 * rr * tn
-					var cen := b + (u2 - u1).normalized() * (rr / cos(th * 0.5))
-					var a1 := atan2(p1.z - cen.z, p1.x - cen.x)
-					var sweep := wrapf(atan2(p2.z - cen.z, p2.x - cen.x) - a1, -PI, PI)
-					var steps := maxi(2, ceili(absf(sweep) * rr / 2.0))
-					var arc := PackedVector3Array([p1])
-					for s in range(1, steps):
-						var ang := a1 + sweep * float(s) / steps
-						arc.append(cen + Vector3(cos(ang), 0.0, sin(ang)) * rr)
-					arc.append(p2)
-					var clear := true
-					for j in range(1, arc.size()):
-						if not veh.world.nav.can_step(arc[j - 1], arc[j], true, tracks):
-							clear = false
-							break
-					if clear:
-						out.append_array(arc)
-						keep = false
-		if keep:
-			out.append(pts[k])
+		else:
+			out.append_array(arc)
 		a = b
+	out.append(pts[pts.size() - 1])
 	return out
+
+
+## The arc (radius r, or a little less where a leg is short) that rounds the
+## corner at b between the legs a-b and b-c, or nothing where the corner stays
+## a corner: a leg too short to tell its line, a turn too slight to bother
+## with or too sharp to round (a hairpin), too little room for most of the
+## radius, or ground on the arc it can't drive.
+func _corner_arc(a: Vector3, b: Vector3, c: Vector3, r: float, tracks: bool) -> PackedVector3Array:
+	var lab := a.distance_to(b)
+	var lbc := b.distance_to(c)
+	if lab <= 0.5 or lbc <= 0.5:
+		return PackedVector3Array()
+	var u1 := (b - a) / lab
+	var u2 := (c - b) / lbc
+	var th := acos(clampf(u1.dot(u2), -1.0, 1.0))
+	if th <= 0.2 or th >= 2.6:
+		return PackedVector3Array()
+	var tn := tan(th * 0.5)
+	var rr := minf(r, 0.45 * minf(lab, lbc) / tn)
+	if rr < r * 0.6:
+		return PackedVector3Array()
+	var p1 := b - u1 * rr * tn
+	var p2 := b + u2 * rr * tn
+	var cen := b + (u2 - u1).normalized() * (rr / cos(th * 0.5))
+	var a1 := atan2(p1.z - cen.z, p1.x - cen.x)
+	var sweep := wrapf(atan2(p2.z - cen.z, p2.x - cen.x) - a1, -PI, PI)
+	var steps := maxi(2, ceili(absf(sweep) * rr / 2.0))
+	var arc := PackedVector3Array([p1])
+	for s in range(1, steps):
+		var ang := a1 + sweep * float(s) / steps
+		arc.append(cen + Vector3(cos(ang), 0.0, sin(ang)) * rr)
+	arc.append(p2)
+	for j in range(1, arc.size()):
+		if not _v.world.nav.can_step(arc[j - 1], arc[j], true, tracks):
+			return PackedVector3Array()
+	return arc
 
 
 ## The furthest point along the route, short of ld, it can drive straight
