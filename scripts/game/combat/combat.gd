@@ -13,10 +13,12 @@ var _space: PhysicsDirectSpaceState3D
 var _space_frame := -1
 var _reveal := {}  # eid -> time
 var _cannon_rounds: Array[Dictionary] = []
+var standing: RefCounted  # the native copy of the world's index of structures (StructureSearch), or null
 
 
 func _init(w: World) -> void:
 	world = w
+	standing = StructureSearch.grid_for(w)
 	if _smoke_set and ClassDB.class_exists("SightLines"):
 		_sight = ClassDB.instantiate("SightLines")
 		if not _sight.hold(ground_blocks, _smoke_set, MASK):

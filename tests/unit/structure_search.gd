@@ -4,8 +4,33 @@ extends UnitTest
 
 
 func test_the_quick_search_finds_the_same_things_in_the_same_order() -> void:
+	await _search_like_the_world(false)
+
+
+func test_the_native_index_finds_the_same_things_in_the_same_order() -> void:
+	if ClassDB.class_exists("StructureGrid"):
+		await _search_like_the_world(true)
+
+
+func test_a_world_with_structures_already_listed_is_searched_by_script() -> void:
 	var w := World.new()
 	w.has_view = false
+	var wall := _put_up(w, "house_wall", -1, Vector3(5, 0, 0), 2.0)
+	w.combat = Combat.new(w)
+	check(w.combat.standing == null, "The native index can't tell what order those came in, so it isn't used")
+	check(StructureSearch.near(w, Vector3.ZERO, 4.0) == [wall], "The wall is found all the same")
+	w.despawn(wall)
+	await get_tree().process_frame
+	w._exit_tree()
+	w.free()
+
+
+func _search_like_the_world(natively: bool) -> void:
+	var w := World.new()
+	w.has_view = false
+	if natively:
+		w.combat = Combat.new(w)
+		check(w.combat.standing != null, "A new battle's structures are listed natively")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var all: Array[Structure] = []
