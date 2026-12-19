@@ -133,20 +133,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	p[42] = FADE.x
 	p[43] = FADE.y
 	rd.buffer_update(_ubo, 0, PARAMS * 4, p.to_byte_array())
-	var u := RDUniform.new()
-	u.uniform_type = RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER
-	u.binding = 0
-	u.add_id(_ubo)
-	var d := RDUniform.new()
-	d.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-	d.binding = 1
-	d.add_id(_nearest)
-	d.add_id(depth)
-	var m := RDUniform.new()
-	m.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
-	m.binding = 2
-	m.add_id(_mask)
-	var us := UniformSetCacheRD.get_cache(_shader, 0, [u, d, m])
+	var us := UniformSetCacheRD.get_cache(_shader, 0, [_params(_ubo), _sampled(1, _nearest, depth), _img(2, _mask)])
 	rd.draw_command_begin_label("Contact shadows", Color(0.4, 0.5, 0.9))
 	var cl := rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(cl, _pipe)
