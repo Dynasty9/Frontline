@@ -14,6 +14,7 @@ mod side_sight;
 mod sight_lines;
 mod smoke_set;
 mod soldier_body;
+mod structure_grid;
 mod track_pose;
 mod unit_grid;
 

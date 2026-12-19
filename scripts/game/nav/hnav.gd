@@ -980,41 +980,47 @@ func _border_picks(a: int, b: int) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var run_start := -1
 	for i in C + 1:
-		var open := false
-		if i < C:
-			open = _solid[ia + i * step] == 0 and _solid[ib + i * step] == 0
-		if open and run_start < 0:
-			run_start = i
-		elif not open and run_start >= 0:
-			var run_end := i - 1
-			var picks := []
-			# (halves by >> 1, not / 2, on the workers: see build_all)
-			if run_end - run_start < 6:
-				picks.append((run_start + run_end) >> 1)
-			else:
-				picks.append(run_start + 2)
-				picks.append(run_end - 2)
-			# and wherever a road (a cheap stretch) crosses the border, so routes can follow it
-			var cheap_start := -1
-			for j in range(run_start, run_end + 2):
-				var cheap := false
-				if j <= run_end:
-					cheap = _weight[ib + j * step] < 0.95
-				if cheap and cheap_start < 0:
-					cheap_start = j
-				elif not cheap and cheap_start >= 0:
-					var mid := (cheap_start + j - 1) >> 1
-					var near := false
-					for q: Variant in picks:
-						if absi(int(q) - mid) < 3:
-							near = true
-					if not near:
-						picks.append(mid)
-					cheap_start = -1
-			for p: Variant in picks:
-				out.append(p)
+		var open := i < C and _solid[ia + i * step] == 0 and _solid[ib + i * step] == 0
+		if open:
+			if run_start < 0:
+				run_start = i
+		elif run_start >= 0:
+			_pick_run(out, ib, step, run_start, i - 1)
 			run_start = -1
 	return out
+
+
+## Adds to `out` the entrances for one open stretch, from..to along the
+## border (b's side of the border's cells being ib + i * step): one in the middle of a
+## short stretch, two in from the ends of a long one, and one wherever a road
+## (a cheap stretch) crosses, so routes can follow it.
+func _pick_run(out: PackedInt32Array, ib: int, step: int, from: int, to: int) -> void:
+	var first := out.size()
+	# (halves by >> 1, not / 2, on the workers: see build_all)
+	if to - from < 6:
+		out.append((from + to) >> 1)
+	else:
+		out.append(from + 2)
+		out.append(to - 2)
+	var cheap_start := -1
+	for j in range(from, to + 2):
+		var cheap := j <= to and _weight[ib + j * step] < 0.95
+		if cheap:
+			if cheap_start < 0:
+				cheap_start = j
+		elif cheap_start >= 0:
+			var mid := (cheap_start + j - 1) >> 1
+			if not _picked_near(out, first, mid):
+				out.append(mid)
+			cheap_start = -1
+
+
+## Whether one of out's picks from `first` on is within two cells of `at`.
+func _picked_near(out: PackedInt32Array, first: int, at: int) -> bool:
+	for k in range(first, out.size()):
+		if absi(out[k] - at) < 3:
+			return true
+	return false
 
 
 ## The entrances at `picks` on the border between a and b, linked across it.

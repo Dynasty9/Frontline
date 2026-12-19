@@ -43,7 +43,15 @@ var anc_n := PackedVector3Array()
 var anc_h := PackedFloat32Array()
 var anc_k := PackedByteArray()
 var nav_cells: Array = []
-var hash_cells: Array = []
+## The cells of the world's index it's listed in (World._shash_add), x by x.
+## Whoever lists it or takes it off says so here, so the native copy of the
+## index that StructureSearch asks always holds the same.
+var hash_cells: Array = []:
+	set(cells):
+		var was := hash_cells
+		hash_cells = cells
+		if world != null and world.combat != null and world.combat.standing != null:
+			StructureSearch.refile(world.combat.standing, self, was)
 var body: StaticBody3D
 var model: Node3D
 var view_active := true

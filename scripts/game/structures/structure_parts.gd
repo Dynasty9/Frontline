@@ -462,6 +462,3 @@ static func trench_bay() -> Array:
 		part(Vector3(-0.95, 0.15, z + 0.55), Vector3(0.5, 0.3, 0.6), Nav.LOW, Nav.LOW, true, true, Structure.C_SAND),
 		part(Vector3(0.95, 0.15, z + 0.55), Vector3(0.5, 0.3, 0.6), Nav.LOW, Nav.LOW, true, true, Structure.C_SAND),
 	]
-
-
-# --- crew-served machine guns -------------------------------------------------------
