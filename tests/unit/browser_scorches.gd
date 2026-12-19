@@ -1,30 +1,118 @@
 extends UnitTest
-## Scorch marks in the browser: the Compatibility renderer draws at most 64
-## decals in a view and 8 on any one ground chunk, so the browser keeps fewer
-## marks and moves the oldest on a chunk before that chunk drops any.
+## Scorch marks in the browser: the Compatibility renderer draws at most 8
+## decals on any one mesh instance (a ground chunk, a road tile), counting
+## every decal whose box overlaps the instance's, so a mark goes down only
+## where every chunk it reaches has room (WebDecals).
 
 
-func test_the_oldest_moves_once_the_cap_is_reached() -> void:
-	var none: Array[Vector2i] = []
-	eq(Vfx.scorch_to_reuse(none, 69, Vector2i(3, 3), Vfx.SCORCHES, 0), -1, "below the cap a new mark is added")
-	eq(Vfx.scorch_to_reuse(none, 70, Vector2i(3, 3), Vfx.SCORCHES, 0), 0, "at the cap the oldest moves")
+func _cell_middle(c: Vector2i) -> Vector3:
+	var r := WebDecals.cell_rect(c)
+	return Vector3(r.get_center().x, 0.0, r.get_center().y)
 
 
-func test_a_crowded_chunk_moves_its_own_oldest_mark() -> void:
-	var cells: Array[Vector2i] = [Vector2i(0, 0)]
-	for i in Vfx.WEB_SCORCHES_PER_CHUNK:
-		cells.append(Vector2i(2, 5))
-	cells.append(Vector2i(2, 5))
-	eq(Vfx.scorch_to_reuse(cells, cells.size(), Vector2i(2, 5), Vfx.WEB_SCORCHES, Vfx.WEB_SCORCHES_PER_CHUNK), 1, "the oldest mark on that chunk, not the oldest anywhere")
-	eq(Vfx.scorch_to_reuse(cells, cells.size(), Vector2i(1, 1), Vfx.WEB_SCORCHES, Vfx.WEB_SCORCHES_PER_CHUNK), -1, "another chunk still takes a new mark")
+func _mark(p: Vector3, d: float) -> Decal:
+	var dc := Decal.new()
+	dc.size = Vector3(d, 1.0, d)
+	dc.add_to_group(WebDecals.GROUP)
+	add_child(dc)
+	dc.global_position = p
+	return dc
 
 
 func test_the_browser_stays_inside_the_renderers_limits() -> void:
 	check(Vfx.WEB_SCORCHES < 64, "room is left in the 64 a view draws for craters, wrecks and grass fires")
-	check(Vfx.WEB_SCORCHES_PER_CHUNK < 8, "a chunk keeps under the 8 decals it draws")
+	eq(WebDecals.PER_INSTANCE, 8, "Godot's MAX_DECAL_CULL in drivers/gles3")
+	eq(WebDecals.CHUNK, 64.0, "the ground's chunks (Atmosphere._build_ground)")
 
 
 func test_ground_cells_follow_the_64_m_chunks() -> void:
 	var half := MapDims.HALF + 8.0
-	eq(Vfx.ground_cell(Vector3(-half + 1.0, 0, -half + 1.0)), Vector2i(0, 0), "the corner chunk")
-	eq(Vfx.ground_cell(Vector3(-half + 65.0, 0, -half + 1.0)), Vector2i(1, 0), "the next chunk along x")
+	eq(WebDecals.cell(Vector2(-half + 1.0, -half + 1.0)), Vector2i(0, 0), "the corner chunk")
+	eq(WebDecals.cell(Vector2(-half + 65.0, -half + 1.0)), Vector2i(1, 0), "the next chunk along x")
+	check(WebDecals.cell_rect(Vector2i(1, 0)).has_point(Vector2(-half + 65.0, -half + 1.0)), "a chunk's rect holds its points")
+
+
+func test_a_mark_over_a_chunk_edge_counts_on_both() -> void:
+	var r := WebDecals.cell_rect(Vector2i(4, 4))
+	var on_edge := WebDecals.footprint(Vector3(r.position.x, 0.0, r.get_center().y), 6.0)
+	eq(WebDecals.cells_under(on_edge).size(), 2, "it reaches the chunks either side")
+	var in_middle := WebDecals.footprint(Vector3(r.get_center().x, 0.0, r.get_center().y), 6.0)
+	eq(WebDecals.cells_under(in_middle).size(), 1, "one in a chunk's middle reaches that one")
+
+
+func test_a_turned_mark_fits_its_footprint() -> void:
+	var dc := _mark(Vector3(10, 0, 10), 8.0)
+	dc.rotation.y = PI / 4.0
+	var fp := WebDecals.footprint(Vector3(10, 0, 10), 8.0)
+	check(fp.encloses(WebDecals.decal_rect(dc)), "the footprint holds the mark however it is turned")
+	dc.set_meta(WebDecals.REACH, 20.0)
+	check(WebDecals.decal_rect(dc).size.x >= 20.0, "a growing ember patch counts at the size it reaches")
+
+
+func test_a_chunk_is_full_at_eight_marks() -> void:
+	var c := Vector2i(3, 3)
+	var receivers: Array[Rect2] = [WebDecals.cell_rect(c)]
+	var marks: Array[Rect2] = []
+	var p := _cell_middle(c)
+	for i in 7:
+		marks.append(WebDecals.footprint(p + Vector3(i * 3.0 - 9.0, 0, 0), 4.0))
+	var new := WebDecals.footprint(p, 4.0)
+	check(WebDecals.full(new, receivers, marks).is_empty(), "seven leave room for an eighth")
+	marks.append(WebDecals.footprint(p + Vector3(0, 0, 12), 4.0))
+	eq(WebDecals.full(new, receivers, marks).size(), 1, "eight fill it")
+	var elsewhere := WebDecals.footprint(_cell_middle(Vector2i(5, 3)), 4.0)
+	check(WebDecals.full(elsewhere, receivers, marks).is_empty(), "a mark that doesn't reach it isn't held back by it")
+
+
+func test_the_oldest_scorch_over_a_full_chunk_makes_room() -> void:
+	var crowded: Array[Rect2] = [WebDecals.cell_rect(Vector2i(2, 2))]
+	var kept: Array[Rect2] = [
+		WebDecals.footprint(_cell_middle(Vector2i(6, 6)), 4.0),
+		WebDecals.footprint(_cell_middle(Vector2i(2, 2)), 4.0),
+		WebDecals.footprint(_cell_middle(Vector2i(2, 2)), 4.0),
+	]
+	eq(WebDecals.oldest_over(crowded, kept), 1, "the oldest on that chunk, not the oldest anywhere")
+	kept.remove_at(2)
+	kept.remove_at(1)
+	eq(WebDecals.oldest_over(crowded, kept), -1, "none there: nothing to move")
+
+
+func test_make_room_moves_old_scorches_and_never_wrecks_marks() -> void:
+	var p := _cell_middle(Vector2i(7, 7))
+	var scorches: Array = []
+	for i in 4:
+		scorches.append([_mark(p + Vector3(i * 2.0, 0, 0), 4.0), 0.0, 150.0, 1.0])
+	var lasting: Array[Decal] = []
+	for i in 4:
+		lasting.append(_mark(p + Vector3(0, 0, i * 2.0 + 10.0), 4.0))
+	check(WebDecals.make_room(get_tree(), WebDecals.footprint(p, 4.0), scorches), "room made")
+	eq(scorches.size(), 3, "the oldest scorch went")
+	for i in 3:
+		(scorches[i][0] as Decal).queue_free()
+	scorches.clear()
+	await get_tree().process_frame
+	for i in 4:
+		lasting.append(_mark(p + Vector3(0, 0, -i * 2.0 - 10.0), 4.0))
+	check(not WebDecals.make_room(get_tree(), WebDecals.footprint(p, 4.0), scorches), "eight marks that must stay leave no room")
+
+
+func test_road_tiles_are_cut_by_chunk() -> void:
+	var half := MapDims.HALF + 8.0
+	var road: Array[PackedVector3Array] = [PackedVector3Array([Vector3(-half + 10.0, 0, -half + 30.0), Vector3(-half + 200.0, 0, -half + 30.0)])]
+	var arrays := RoadRibbons.road_arrays(road, 0, [], [])
+	var whole: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var tiles := RoadRibbons.split_by_chunk(arrays)
+	eq(tiles.size(), 4, "a road 190 m along runs over four chunks")
+	var n := 0
+	for tile: Array in tiles:
+		var vs: PackedVector3Array = tile[Mesh.ARRAY_VERTEX]
+		eq((tile[Mesh.ARRAY_TEX_UV2] as PackedVector2Array).size(), vs.size(), "every vertex keeps its deck distance")
+		eq((tile[Mesh.ARRAY_NORMAL] as PackedVector3Array).size(), vs.size(), "and its normal")
+		var c := WebDecals.cell(Vector2((vs[0].x + vs[1].x + vs[2].x) / 3.0, (vs[0].z + vs[1].z + vs[2].z) / 3.0))
+		for t in range(0, vs.size(), 3):
+			var mid := (vs[t] + vs[t + 1] + vs[t + 2]) / 3.0
+			if WebDecals.cell(Vector2(mid.x, mid.z)) != c:
+				check(false, "a tile holds one chunk's triangles")
+				break
+		n += vs.size()
+	eq(n, whole.size(), "no triangle lost or doubled")

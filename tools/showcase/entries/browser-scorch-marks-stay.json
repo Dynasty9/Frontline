@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/browser-scorch-marks-stay.md",
+  "summary": "The browser (Compatibility renderer) draws at most 8 decals on a mesh instance. Marks are now laid only where every ground chunk and road tile under them has room, the oldest scorch there making way, and browser roads are cut into 64 m tiles so they show marks at all.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A browser before and after of a barrage needs a real graphics card; the reference PC was offline. Text until it is recorded on the Mac or the PC.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
