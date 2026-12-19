@@ -2175,16 +2175,38 @@ battle, a tick at a time in turn, 450 ticks from t=10 s, whole tick:
 | idle on hills, seed 3 | 8.36 -> 8.20 | -0.17 (0.07) | 11.94 -> 11.24 | 14.13 -> 13.56 |
 
 Main against itself the same way (combat on hills, seed 5): +0.10 (0.11), p95
-35.79 and 36.23. So 1 to 2 ms off the p95 of a fight, 0.3 off its mean, and
-nothing to be seen on the march.
+35.79 and 36.23.
 
-Fights don't change: 82 of 82 fingerprints match main (every 10 s; attack s3,
+Both were run again on the finished code, against main at 23d9166. Side by side,
+combat on hills:
+
+| seed | mean | mean paired change (SE) | p95 | p99 |
+| --- | --- | --- | --- | --- |
+| 5 | 25.90 -> 24.87 | -1.02 (0.22) | 40.66 -> 35.23 | 52.35 -> 42.45 |
+| 9 | 20.30 -> 20.44 | +0.14 (0.17) | 29.38 -> 28.44 | 32.40 -> 34.29 |
+| 11 | 24.73 -> 24.39 | -0.34 (0.23) | 37.21 -> 35.30 | 45.28 -> 41.90 |
+| 13 | 20.15 -> 20.46 | +0.31 (0.17) | 29.47 -> 29.26 | 40.40 -> 35.63 |
+| 5, at night | 23.99 -> 23.73 | -0.27 (0.24) | 35.93 -> 34.46 | 42.89 -> 39.60 |
+
+`tools/perf_ab.py`, seed 5, 6 rounds: rules + fog 0.64 -> 0.39 ms, faster in 6 of
+6, but the whole tick 0.76 ms slower at the median and faster in only 1 of 6. So
+it was run once more with the two checkouts changing places: rules + fog faster
+in 6 of 6 again, and now main's whole tick was the slower in 4 of 6, by 1.28 ms.
+Whichever build ran as the working tree came out slower, so that is the bench
+and not the change. Give a saving this small the timer of its own system, and
+swap the places before believing the whole tick.
+
+So the pass itself costs 2 to 6 ms less on the tick it falls on, which takes
+about 1 to 2 ms off the p95 of most fights (it fell in all nine compared); the
+mean moves by about 0.3 ms, the size of the noise, and the march shows nothing.
+
+Fights don't change: 94 of 94 fingerprints match main (every 10 s; attack s3,
 breach s2, tank s1, tactics s5, town s2, trenches s2, naval s1, gdrill s1, fire
-s1 and flares s1 for 60 s, a 480-man night battle on hills for 40 s, the AI
-battle on seed 3 for 180 s). For this the fingerprint also held who sees each
-unit and each side's record of what it has seen, and every behaviour counter
-was compared. Test: `who_sees_whom.gd` puts 160 men to random eyes, by day and
-in the dark, natively and by the old script.
+s1 and flares s1 for 60 s, a 480-man night battle on hills for 40 s, AI battles
+on seeds 3 and 7 for 180 and 120 s). For this the fingerprint also held who sees
+each unit and each side's record of what it has seen, and every behaviour
+counter was compared. Test: `who_sees_whom.gd` puts 160 men to random eyes, by
+day and in the dark, natively and by the old script.
 
 What's left of a pass is mostly script: noting the units 0.6 ms, handing out
 the answers 0.6, gathering the eyes 0.5 and the search itself 0.6 (profiler on,
