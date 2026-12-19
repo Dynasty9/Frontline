@@ -62,18 +62,29 @@ uniform float ground_cache_sharp = 1.25;
 // (measuring: what's read from the cache tinted red)
 uniform bool ground_cache_tint = false;
 
-bool ground_cache_read(vec2 p, float dist, float footprint, out vec3 col, out float ao, out vec3 n, out float rough, out float spec, out float pud, out float damp, out float wet_k, out float ring_on, out float grey) {
+bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out float ao, out vec3 n, out float rough, out float spec, out float pud, out float damp, out float wet_k, out float ring_on, out float grey) {
 	col = vec3(0.0); ao = 1.0; n = vec3(0.0, 1.0, 0.0); rough = 1.0; spec = 0.5; pud = 0.0; damp = 0.0; wet_k = 0.0; ring_on = 0.0; grey = 0.0;
 	if (dist < ground_cache_near) {
 		return false;
 	}
+	// A pixel's footprint on the ground is long and thin where the ground is
+	// seen at a slant: the ring is picked by its width (the finest detail the
+	// pixel can still show), and up to four taps along its length average what
+	// it covers that way, as the hardware's anisotropic filtering does for the
+	// ground's own textures. (Picked by its length, distant ground came out
+	// soft across: the grain of the turf and the small stones smoothed away.)
+	float lx = length(fdx);
+	float ly = length(fdy);
+	vec2 along = lx > ly ? fdx : fdy;
+	float footprint = max(min(lx, ly), 1e-5);
+	float reach_out = 0.5 * max(lx, ly);
 	for (int i = 0; i < GROUND_CACHE_RINGS; i++) {
 		vec4 ring = ground_cache_rings[i];
 		vec2 off = abs(p - ring.xy);
 		// (two texels short of the edge, so the filtering never reaches past it)
 		// (and no finer than a pixel's footprint over the ground: the rings have
 		// no mipmaps, and a finer one would shimmer)
-		if (ring.w <= 0.0 || max(off.x, off.y) > ring.w - ring.z * 2.0 || ring.z < footprint * 0.5) {
+		if (ring.w <= 0.0 || max(off.x, off.y) > ring.w - ring.z * 2.0 - reach_out || ring.z < footprint * 0.5) {
 			continue;
 		}
 		// (nor much coarser than one: there the bake would blur what the
@@ -90,17 +101,35 @@ bool ground_cache_read(vec2 p, float dist, float footprint, out vec3 col, out fl
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(h, h), uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(h, -h), uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(-h, h), uv.z), 0.0).r);
+		// (and the ends of the taps)
+		vec2 tap_uv = along * 0.5 / span;
+		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + tap_uv, uv.z), 0.0).r);
+		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy - tap_uv, uv.z), 0.0).r);
 		if (ready < 0.5) {
 			continue;
 		}
-		vec3 b = textureLod(ground_cache_b, uv, 0.0).rgb;
+		int taps = int(clamp(ceil(2.0 * reach_out / max(ring.z, footprint)), 1.0, 4.0));
+		vec3 b = vec3(0.0);
+		vec3 c = vec3(0.0);
+		vec3 a = vec3(0.0);
+		vec2 dxy = vec2(0.0);
+		for (int k = 0; k < taps; k++) {
+			vec3 tuv = vec3(uv.xy + tap_uv * ((float(k) + 0.5) / float(taps) * 2.0 - 1.0), uv.z);
+			b += textureLod(ground_cache_b, tuv, 0.0).rgb;
+			a += textureLod(ground_cache_a, tuv, 0.0).rgb;
+			c += textureLod(ground_cache_c, tuv, 0.0).rgb;
+			dxy += textureLod(ground_cache_d, tuv, 0.0).rg;
+		}
+		float inv = 1.0 / float(taps);
+		b *= inv;
 		// (any texel the filtering blends in not kept pulls this under 2)
 		if (b.z < 1.999) {
 			return false;
 		}
-		col = textureLod(ground_cache_a, uv, 0.0).rgb;
-		vec3 c = textureLod(ground_cache_c, uv, 0.0).rgb;
-		vec3 d = textureLod(ground_cache_d, uv, 0.0).rgb;
+		col = a * inv;
+		c *= inv;
+		// (the packed ring and grey from the middle only: an average would mix the packing)
+		vec3 d = vec3(dxy * inv, textureLod(ground_cache_d, uv, 0.0).b);
 		ao = b.x;
 		rough = b.y;
 		spec = b.z - 2.0;
@@ -432,8 +461,7 @@ void fragment() {
 #ifdef GROUND_CACHE
 		float c_puddle = 0.0;
 		float c_damp = 0.0;
-		vec2 g_fp = fwidth(p);
-		from_cache = ground_cache_read(p, distance(CAMERA_POSITION_WORLD, wpos), max(g_fp.x, g_fp.y), g_col, g_ao, g_n, g_rough, g_spec, c_puddle, c_damp, g_wet_k, g_ring_on, g_grey);
+		from_cache = ground_cache_read(p, distance(CAMERA_POSITION_WORLD, wpos), dFdx(p), dFdy(p), g_col, g_ao, g_n, g_rough, g_spec, c_puddle, c_damp, g_wet_k, g_ring_on, g_grey);
 		// (the whole of each 2x2 block of pixels one way or the other: the colour
 		// work takes screen derivatives, which need all four of them running it.
 		// Twice, as a block's diagonal pixels see each other only through a third.)

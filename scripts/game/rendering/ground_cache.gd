@@ -70,6 +70,7 @@ var _plane: MeshInstance3D
 ## end of the frame it's picked, copied in at the start of the next (on the
 ## render thread, before that frame's drawing)
 var _drawing: Array = []
+var _full_at := Vector2.INF  # where the camera was when every tile was found baked (step looks again once it moves, or a tile goes)
 var _pending := {}  # Vector3i(ring, tile x, tile z): drawn, not copied in yet (the next pick passes them by)
 var _param_key := 0
 var _param_names: Array[String] = []
@@ -269,17 +270,26 @@ func _step(eye: Vector3) -> void:
 	if moved:
 		_set_rings()
 		_refresh_ready()
-	for k in TILES_A_FRAME:
-		var next := _next_tile(eye)
-		if next.is_empty():
-			break
-		next.append(Vector2(eye.x, eye.z))
-		_draw(next, eye, k)
-		_pending[Vector3i(next[0], next[1].x, next[1].y)] = true
+	# (every tile baked and the camera where it was then: nothing to look for)
+	if _full_at.distance_to(Vector2(eye.x, eye.z)) >= 0.5 or not _pending.is_empty():
+		_pick(eye)
 	if _ready_dirty:
 		_ready_dirty = false
 		for r in RINGS:
 			_ready_tex.update_layer(_ready_img[r], r)
+
+
+func _pick(eye: Vector3) -> void:
+	_full_at = Vector2.INF
+	for k in TILES_A_FRAME:
+		var next := _next_tile(eye)
+		if next.is_empty():
+			if k == 0:
+				_full_at = Vector2(eye.x, eye.z)
+			break
+		next.append(Vector2(eye.x, eye.z))
+		_draw(next, eye, k)
+		_pending[Vector3i(next[0], next[1].x, next[1].y)] = true
 
 
 ## A part of the world's ground changed (in metres): its tiles baked again.
@@ -337,6 +347,7 @@ func _set_rings() -> void:
 ## The ready maps from what's baked: a ring's tile is at its world tile's
 ## place, wrapping round.
 func _refresh_ready() -> void:
+	_full_at = Vector2.INF
 	for r in RINGS:
 		_ready_img[r].fill(Color(0, 0, 0))
 		for t: Vector2i in _baked[r]:
