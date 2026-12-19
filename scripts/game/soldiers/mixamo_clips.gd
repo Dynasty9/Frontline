@@ -73,6 +73,14 @@ static func prepare(actor: SkinnedRifleman, gameplay: bool, budget_us: int) -> b
 	return true
 
 
+## What install measures by posing a man in the clips (his grip, his fingers,
+## where the rifle sits through each reload): the same for every man of a model,
+## since it's all in the hand's or his own frame. Only the first is posed
+## through them; doing it for each man was several milliseconds of the frame he
+## walked up to the camera. Cache key -> {...} (read only: the men share it).
+static var _measured := {}
+
+
 static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
 	var paths := _paths_for(gameplay)
 	actor.native_player = AnimationPlayer.new()
@@ -83,6 +91,33 @@ static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
 	prepare(actor, gameplay, -1)
 	var library: AnimationLibrary = libraries[cache_key]
 	actor.native_player.add_animation_library("", library)
+	# (a man with a weapon of his own has no magazine to measure)
+	var measured_key := cache_key + str(actor.magazine.mesh != null)
+	if not _measured.has(measured_key):
+		_measured[measured_key] = _measure(actor, library, paths)
+	var m: Dictionary = _measured[measured_key]
+	actor.native_hits = m.hits
+	if actor.native_hits.has(false):
+		actor.native_hit_clip = actor.native_hits[false][0]
+		actor.native_hit_tracks = actor.native_hits[false][1]
+	actor.native_rifle_arms = m.arms
+	actor.native_fingers = m.fingers
+	actor.native_support_basis = m.support
+	actor.native_sockets = m.sockets
+	actor.native_socket = m.socket
+	actor.magazine.hand_socket = m.magazine
+	actor.weapon.transform = m.weapon
+	actor._socket_ready = false
+	actor.native_player.play("mixamo_basic_shooter__rifle_aiming_idle", 0.0)
+	actor.native_player.advance(0.0)
+	return paths
+
+
+static func _measure(actor: SkinnedRifleman, library: AnimationLibrary, paths: Dictionary) -> Dictionary:
+	var hits := {}
+	var arms := {}
+	var fingers := {}
+	var sockets := {}
 	for hit_key: String in ["mixamo_basic_shooter__hit_reaction", "mixamo_prone__Rifle_Prone_Hit_Reaction"]:
 		if not library.has_animation(hit_key): continue
 		var hit_clip := library.get_animation(hit_key)
@@ -92,10 +127,7 @@ static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
 			var path := NodePath(String(actor.get_path_to(actor.skeleton)) + ":" + String(actor.skeleton.get_bone_name(index)))
 			var track := hit_clip.find_track(path, Animation.TYPE_ROTATION_3D)
 			if track >= 0: tracks.append([index, track, hit_clip.rotation_track_interpolate(track, 0.0)])
-		actor.native_hits[hit_key.begins_with("mixamo_prone__")] = [hit_clip, tracks]
-	if actor.native_hits.has(false):
-		actor.native_hit_clip = actor.native_hits[false][0]
-		actor.native_hit_tracks = actor.native_hits[false][1]
+		hits[hit_key.begins_with("mixamo_prone__")] = [hit_clip, tracks]
 	actor.native_player.play("mixamo_basic_shooter__rifle_aiming_idle", 0.0)
 	actor.native_player.advance(0.0)
 	actor.calibrate_native_weapon()
@@ -103,26 +135,23 @@ static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
 	for side: String in ["Left", "Right"]:
 		for part: String in ["Shoulder", "Arm", "ForeArm", "Hand"]:
 			var index: int = actor.bones[side + part]
-			actor.native_rifle_arms[index] = actor.skeleton.get_bone_pose_rotation(index)
+			arms[index] = actor.skeleton.get_bone_pose_rotation(index)
 	for name: Variant in actor.bones:
 		if "Hand" in name and not name.ends_with("Hand"):
 			var index: int = actor.bones[name]
-			actor.native_fingers[index] = actor.skeleton.get_bone_pose_rotation(index)
-	actor.native_support_basis = (actor.joint("RightHand") * aim_socket).basis.inverse() * actor.joint("LeftHand").basis
-	actor._socket_ready = false
+			fingers[index] = actor.skeleton.get_bone_pose_rotation(index)
+	var support := (actor.joint("RightHand") * aim_socket).basis.inverse() * actor.joint("LeftHand").basis
 	for key: Variant in paths:
 		if "reloading" not in key: continue
 		actor.native_player.play(key, 0.0)
 		actor.native_player.advance(0.0)
 		actor.calibrate_native_weapon()
-		actor.native_sockets[key] = actor.native_socket
+		sockets[key] = actor.native_socket
 		actor.native_player.seek(0.4, true)
 		actor.weapon.global_transform = actor.joint("RightHand") * actor.native_socket
 		actor.magazine.calibrate()
-	actor.native_socket = aim_socket
-	actor.native_player.play("mixamo_basic_shooter__rifle_aiming_idle", 0.0)
-	actor.native_player.advance(0.0)
-	return paths
+	return {"hits": hits, "arms": arms, "fingers": fingers, "sockets": sockets, "socket": aim_socket, "support": support,
+		"magazine": actor.magazine.hand_socket, "weapon": actor.weapon.transform}
 
 
 static func _retarget(animation: Animation, source: Skeleton3D, actor: SkinnedRifleman) -> void:
