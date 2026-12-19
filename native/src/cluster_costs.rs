@@ -61,9 +61,22 @@ struct Cell {
 /// A cell on the open list, with the scores it's ordered by.
 #[derive(Clone, Copy)]
 struct Open {
-    f: f32,
-    g: f32,
+    rank: u64,
     cell: u32,
+}
+
+impl Open {
+    /// SortPoints in one number, higher for worse: a dearer way (`f`), or as
+    /// dear and less far along (`g`). Neither is ever below nought, and such
+    /// floats' bits sort as they do. With no `if`s in it, picking the better of
+    /// two cells is a sum, not a guess the processor gets wrong half the time.
+    #[inline(always)]
+    fn new(f: f32, g: f32, cell: u32) -> Self {
+        Open {
+            rank: (u64::from(f.to_bits()) << 32) | u64::from(!g.to_bits()),
+            cell,
+        }
+    }
 }
 
 /// A cluster's cells and the search's scratch, kept from one search to the
@@ -180,13 +193,6 @@ impl Grid {
         self.read[i >> 6] |= 1u64 << (i & 63);
     }
 
-    /// SortPoints: whether a is worse than b (a dearer way, or as dear and
-    /// less far along).
-    #[inline(always)]
-    fn worse(a: Open, b: Open) -> bool {
-        a.f > b.f || (a.f == b.f && a.g < b.g)
-    }
-
     #[inline(always)]
     fn put(&mut self, hole: usize, value: Open) {
         self.open[hole] = value;
@@ -199,7 +205,7 @@ impl Grid {
         while hole > 0 {
             let parent = (hole - 1) / 2;
             let above = self.open[parent];
-            if !Self::worse(above, value) {
+            if above.rank <= value.rank {
                 break;
             }
             self.put(hole, above);
@@ -216,9 +222,8 @@ impl Grid {
         let mut hole = 0usize;
         let mut second = 2usize;
         while second < len {
-            if Self::worse(self.open[second], self.open[second - 1]) {
-                second -= 1;
-            }
+            let (left, right) = (self.open[second - 1], self.open[second]);
+            second -= usize::from(right.rank > left.rank);
             self.put(hole, self.open[second]);
             hole = second;
             second = 2 * (second + 1);
@@ -283,14 +288,11 @@ impl Grid {
         let pass = self.pass;
         self.open.clear();
         self.cells[a].g = 0.0;
-        self.open.push(Open {
-            f: left_from(a),
-            g: 0.0,
-            cell: a as u32,
-        });
+        self.open.push(Open::new(left_from(a), 0.0, a as u32));
         let mut nbors = [(0usize, 1.0f32); 8];
-        while let Some(&Open { cell: p, g, .. }) = self.open.first() {
+        while let Some(&Open { cell: p, .. }) = self.open.first() {
             let p = p as usize;
+            let g = self.cells[p].g;
             if p == b {
                 return true;
             }
@@ -338,11 +340,7 @@ impl Grid {
                 }
                 cell.prev = p as u32;
                 cell.g = tentative;
-                let value = Open {
-                    f: tentative + cell.h,
-                    g: tentative,
-                    cell: e as u32,
-                };
+                let value = Open::new(tentative + cell.h, tentative, e as u32);
                 let mut at = cell.slot as usize;
                 if fresh {
                     at = self.open.len();

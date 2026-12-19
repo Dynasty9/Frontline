@@ -328,19 +328,13 @@ static func house_wall(st: Structure) -> void:
 	match st.variant:
 		1:
 			var w := 1.3
-			var pier := (length - w) * 0.5
-			st.parts = [
-				part(Vector3(-length * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-				part(Vector3(length * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+			st.parts = _wall_piers(length, w, th, c) + [
 				part(Vector3(0, 0.5, 0), Vector3(w, 1.0, th), Nav.LOW, Nav.LOW, true, true, c),
 				part(Vector3(0, 2.5, 0), Vector3(w, 1.0, th), Nav.FREE, Nav.FREE, false, true, c),
 			]
 		2:
 			var w := 1.9
-			var pier := (length - w) * 0.5
-			st.parts = [
-				part(Vector3(-length * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-				part(Vector3(length * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+			st.parts = _wall_piers(length, w, th, c) + [
 				part(Vector3(0, 2.6, 0), Vector3(w, 0.8, th), Nav.FREE, Nav.FREE, false, true, c),
 			]
 			if st.door_shut:
@@ -353,15 +347,22 @@ static func house_wall(st: Structure) -> void:
 			# a shop's display window: nearly the whole bay glazed over a low
 			# stall riser (cover for a man kneeling), the fascia over it
 			var w := Structure.shop_window_w(length)
-			var pier := (length - w) * 0.5
-			st.parts = [
-				part(Vector3(-length * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-				part(Vector3(length * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+			st.parts = _wall_piers(length, w, th, c) + [
 				part(Vector3(0, st.SHOP_SILL * 0.5, 0), Vector3(w, st.SHOP_SILL, th), Nav.LOW, Nav.LOW, true, true, c),
 				part(Vector3(0, (3.0 + st.SHOP_HEAD) * 0.5, 0), Vector3(w, 3.0 - st.SHOP_HEAD, th), Nav.FREE, Nav.FREE, false, true, c),
 			]
 		_:
 			st.parts = [part(Vector3(0, 1.5, 0), Vector3(length, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c)]
+
+
+## The two full-height piers either side of a house wall's opening (w wide),
+## the same for a window, a doorway and a shop window.
+static func _wall_piers(length: float, w: float, th: float, c: Color) -> Array:
+	var pier := (length - w) * 0.5
+	return [
+		part(Vector3(-length * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+		part(Vector3(length * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+	]
 
 
 ## A bridge's or quay's parts, and a blown bridge's stubs: see BUILDERS.

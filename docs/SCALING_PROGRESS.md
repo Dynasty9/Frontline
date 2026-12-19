@@ -2611,3 +2611,75 @@ Next (same stretch, profiler on, before this change): `Soldier._alive` 1.0 and
 calls, `SoldierBrain.grenade_close` 0.4 for 43 calls (every man who thinks goes
 over every round in the air), `Squad.report` 0.3 for 98 calls and
 `Squad.centroid` 0.3 for 139.
+
+## What a route's ends cost, kept for the next route (19 December 2026)
+
+Routes are planned with searches inside one square of the map (32 cells across
+on a 2 km map), which came to about 1.4 ms a tick in a 480-man fight on a
+generated map (combat, `--stress-generated`, 60 s, timed inside the native
+calls): half for joining a route's two ends to the graph, a search for every
+entrance of the end's square (about 20, 250 us an end), and half for costing a
+square's links again when its ground changes.
+
+- 42 to 47% of those ends in combat (12 to 16% on the march) had been asked about
+  before, from the same cell on the same ground: men held up ask for a way again and
+  again. `HNav._end_costs` keeps the last 1,024 ends' costs, good while the
+  square's ground (`ver`) and its entrances stand.
+- The search orders its open list by one whole number a cell (`Open.rank`)
+  rather than two floats compared in turn, so picking the better of two cells
+  takes no branch. On 24,000 searches taken from a fight and a march: 18.4 ->
+  15.8 us and 21.1 -> 18.4 us, every way through and every cell read the same.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated` unless it says flat, against main at b84035f. Both
+builds side by side on the same battle, stepped one tick at a time in turn
+through the test port, every battle on the same fingerprint throughout (checked
+every 5 s); whole tick, ms, main -> this:
+
+| case | started first | mean | p50 | p95 | p99 | mean paired change (SE) | ticks quicker |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, 600 ticks from 50 s | main | 20.17 -> 18.99 | 19.51 -> 18.09 | 28.11 -> 27.87 | 33.04 -> 32.27 | -1.18 (0.10) | 70% |
+| the same | this | 22.02 -> 20.06 | 21.29 -> 19.07 | 31.55 -> 29.78 | 36.47 -> 35.34 | -1.96 (0.13) | 83% |
+| combat, seed 5, the same | main | 19.60 -> 18.98 | 18.93 -> 18.31 | 28.32 -> 27.23 | 32.29 -> 31.11 | -0.62 (0.10) | 64% |
+| combat, seed 7, the same | main | 19.33 -> 18.09 | 18.69 -> 17.49 | 27.26 -> 26.05 | 32.45 -> 29.18 | -1.24 (0.08) | 78% |
+| march, seed 3, 450 ticks from 10 s | main | 15.26 -> 15.23 | 14.86 -> 14.96 | 20.32 -> 19.67 | 22.57 -> 22.91 | -0.03 (0.06) | 51% |
+| march, seed 3, 450 ticks from 50 s | main | 13.74 -> 13.36 | 13.20 -> 12.75 | 18.57 -> 18.58 | 20.80 -> 20.81 | -0.38 (0.07) | 64% |
+| march, seed 5, the same | this | 14.71 -> 14.95 | 14.25 -> 14.50 | 18.94 -> 19.36 | 21.11 -> 21.14 | +0.24 (0.08) | 46% |
+| idle, seed 3, 450 ticks from 10 s | main | 6.22 -> 6.19 | 6.10 -> 6.08 | 7.91 -> 7.96 | 8.94 -> 8.84 | -0.04 (0.04) | 50% |
+| combat, seed 3, flat, the same | this | 12.75 -> 12.64 | 12.40 -> 12.16 | 17.50 -> 17.43 | 19.46 -> 20.06 | -0.10 (0.07) | 52% |
+
+Main against itself (combat, seed 3) read -0.30 (0.09), 53% of ticks quicker. So
+3 to 9% off a fighting tick once squads are crossing the map, by these figures;
+nothing that shows on the march, at rest or on the flat map.
+
+`tools/perf_ab.py --rounds 6 -- --stress-generated`, seed 3, median paired
+change (combat `--warmup 40 --duration 12`, the others 8 and 8):
+
+| mode | navigation rebuild | faster in | whole tick | faster in | tick p50 | faster in |
+| --- | --- | --- | --- | --- | --- | --- |
+| combat | 1.77 -> 1.59 ms | 6 of 6 | -0.12 ms | 3 of 6 | -0.34 ms | 4 of 6 |
+| march | 1.38 -> 1.25 ms | 6 of 6 | -0.90 ms | 5 of 6 | -0.91 ms | 5 of 6 |
+| idle | 0.01 -> 0.01 ms | 3 of 6 | +0.46 ms | 2 of 6 | +0.47 ms | 2 of 6 |
+| idle, the checkouts swapped (main's change against this) | | | -0.05 ms | 3 of 6 | -0.01 ms | 3 of 6 |
+
+"Navigation rebuild" is the search's own gain, as repairs don't use the ends
+kept. The whole tick in combat is inside the noise here: at real speed the
+fights of a pair drift apart by more than this saves. Idle asks for next to no
+routes and runs none of this, and side by side it costs the same.
+
+Fights don't change: 96 of 96 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1 and bridge_ai s1 for 60 s, AI battles on seeds 3
+and 7 for 180 s). Test: `route_ends.gd` asks a dozen ends 400 times over while
+walls come and go and the graph is half repaired, against a search each time.
+
+Tried with no gain: building a cell's neighbours and testing them in one loop,
+and finding a cell on the open list by looking for it rather than keeping its
+place. A repair's searches almost never come back to ground they have seen
+before (146 of 54,000), so keeping older answers for those isn't worth it.
+
+Next: repairs are still 1.6 ms a tick in combat, and 1.25 on the march, on a
+generated map. Of the pairs a repair asks for, 45% are answered from memory, and
+a fifth of the searches left are pairs first asked about in play, though the
+map's build has been over every square once: see whether it could hand its
+answers over.
