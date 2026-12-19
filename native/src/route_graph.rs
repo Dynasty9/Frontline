@@ -63,6 +63,15 @@ pub struct RouteGraph {
     /// none is (a route's own start, goal and links come and go every search).
     at_floor: usize,
     floor_stale: bool,
+    /// Which part of the graph each point is in (points with a way between
+    /// them share a number): worked out only once a search has found no way
+    /// since the graph's links last changed, and kept until they change
+    /// again. A route between parts with no way between them is then known
+    /// to have none without searching the whole of one part (see
+    /// `path_between`).
+    part: Vec<u32>,
+    parts_fresh: bool,
+    failed_since_change: bool,
 }
 
 #[godot_api]
@@ -121,6 +130,7 @@ impl RouteGraph {
             index
         };
         self.ids.insert(id, index);
+        self.links_changed();
     }
 
     #[func]
@@ -147,6 +157,7 @@ impl RouteGraph {
         self.points[b].as_mut().unwrap().edges.push((a, distance));
         self.touch(a);
         self.touch(b);
+        self.links_changed();
     }
 
     /// A new map's graph has a few hundred thousand points and as many links
@@ -194,6 +205,9 @@ impl RouteGraph {
         self.floor = other.floor;
         self.at_floor = other.at_floor;
         self.floor_stale = other.floor_stale;
+        self.part = other.part.clone();
+        self.parts_fresh = other.parts_fresh;
+        self.failed_since_change = other.failed_since_change;
         self.open.clear();
     }
 
@@ -213,6 +227,7 @@ impl RouteGraph {
             self.refresh(other);
         }
         self.free.push(index);
+        self.links_changed();
     }
 
     #[func]
@@ -322,6 +337,10 @@ impl RouteGraph {
         if near_from.len() != costs_from.len() || near_to.len() != costs_to.len() {
             return PackedInt64Array::new();
         }
+        // (the graph's own parts, before the route's ends join it: put in
+        // and taken out again, they leave it as it was)
+        let no_way = direct < 0.0 && self.apart(&near_from, &costs_from, &near_to, &costs_to);
+        let (fresh, failed) = (self.parts_fresh, self.failed_since_change);
         self.add_point(START, from, by_from);
         self.add_point(GOAL, to, by_to);
         let mut mids = 0;
@@ -332,12 +351,18 @@ impl RouteGraph {
             self.link_end(GOAL, id, cost, by_to, &mut mids);
         }
         self.link_end(START, GOAL, direct, by_from, &mut mids);
-        let path = self.get_id_path(START, GOAL);
+        let path = if no_way {
+            PackedInt64Array::new()
+        } else {
+            self.get_id_path(START, GOAL)
+        };
         for m in 0..mids {
             self.remove_point(FIRST_MID + m);
         }
         self.remove_point(START);
         self.remove_point(GOAL);
+        self.parts_fresh = fresh;
+        self.failed_since_change = failed || path.is_empty();
         other.bind_mut().turn_free(mids as usize + 2);
         third.bind_mut().turn_free(mids as usize + 2);
         path
@@ -424,6 +449,70 @@ impl RouteGraph {
 }
 
 impl RouteGraph {
+    fn links_changed(&mut self) {
+        self.parts_fresh = false;
+        self.failed_since_change = false;
+    }
+
+    /// Whether no entrance the start may set off by (a cost of nought or more)
+    /// is in the same part of the graph as any the goal may be reached by, so
+    /// a search would surely find no way. Only known once a search has found
+    /// none since the links last changed (the parts are worked out then);
+    /// until then, false.
+    fn apart(
+        &mut self,
+        near_from: &PackedInt64Array,
+        costs_from: &PackedFloat64Array,
+        near_to: &PackedInt64Array,
+        costs_to: &PackedFloat64Array,
+    ) -> bool {
+        if !self.parts_fresh {
+            if !self.failed_since_change {
+                return false;
+            }
+            self.find_parts();
+        }
+        let ends = |list: &PackedInt64Array, costs: &PackedFloat64Array| -> Vec<u32> {
+            let mut out = Vec::new();
+            for (&id, &cost) in list.as_slice().iter().zip(costs.as_slice()) {
+                if cost >= 0.0 {
+                    if let Some(&i) = self.ids.get(&id) {
+                        out.push(self.part[i]);
+                    }
+                }
+            }
+            out
+        };
+        let from = ends(near_from, costs_from);
+        let to = ends(near_to, costs_to);
+        !from.iter().any(|p| to.contains(p))
+    }
+
+    fn find_parts(&mut self) {
+        let n = self.points.len();
+        self.part.clear();
+        self.part.resize(n, u32::MAX);
+        let mut stack: Vec<usize> = Vec::new();
+        let mut next = 0u32;
+        for i in 0..n {
+            if self.points[i].is_none() || self.part[i] != u32::MAX {
+                continue;
+            }
+            self.part[i] = next;
+            stack.push(i);
+            while let Some(j) = stack.pop() {
+                for &(k, _) in &self.points[j].as_ref().unwrap().edges {
+                    if self.part[k] == u32::MAX {
+                        self.part[k] = next;
+                        stack.push(k);
+                    }
+                }
+            }
+            next += 1;
+        }
+        self.parts_fresh = true;
+    }
+
     /// HNav._link for one of a route's ends: `end` joined to `id` through a
     /// point of its own, weighted so that going by it costs `cost`.
     fn link_end(&mut self, end: i64, id: i64, cost: f64, by: f64, mids: &mut i64) {

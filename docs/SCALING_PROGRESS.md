@@ -2666,3 +2666,19 @@ differ. Roster seed 3, vehicles' share of a tick: mean 9.2/8.5 -> 8.3/7.6 ms
 (two runs each). Fewer than 12 vehicles, or a look over more than 16 buckets,
 still scans. The rest of a moving vehicle's tick is spread over its driving
 (aim point ~0.9 ms, avoid ~1.4, traffic ~1.1 for 50 vehicles).
+
+## Routes that can't cross a fallen bridge aren't searched for again
+
+After a bridge falls, men ordered across the river (or left on the far side)
+asked for routes that have no way: each searched the whole of their side of
+the route graph before coming back empty, 4 to 9 ms, several a tick, for as
+long as the orders stood (bridge_down seed 3: one 21 ms tick at 3.03 s, all
+pathing). RouteGraph now works out which parts of the graph have a way
+between them, once a search has found no way since the links last changed,
+and keeps that until a link changes; a route whose ends' entrances lie in
+different parts comes back empty unsearched. The route's own points are still
+put in and taken out as before, so the graph's free places, and with them
+every later search's ties, are as they were: battles are identical (@sum of
+bridge_down seed 3, 66 of 66; AI battle seed 3, 150 s, 150 of 150). That
+tick is gone (worst pathing after the fall 20.2 -> 6.5 ms, the first search
+that finds no way). Test: route_graph_parts.gd.
