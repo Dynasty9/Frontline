@@ -275,7 +275,7 @@ func _arc(ci: CanvasItem, c: Vector2, r: float, d0: float, d1: float, col: Color
 ## indicator, the telegraph): the same glass, hairline ring and title as
 ## `part_dial` draws, so they sit in a row with the gauges as one set.
 func _dial_face(ci: CanvasItem, c: Vector2, r: float, title: String) -> void:
-	ci.draw_circle(c, r, UiKit.panel_shade(0.0, 0.55))
+	ci.draw_circle(c, r, UiKit.panel_shade(0.55))
 	ci.draw_arc(c, r, 0.0, TAU, 64, UiKit.RULE2, 1.0, true)
 	caps_c(ci, c + Vector2(0.0, r + 16.0 * k), title, fs(10), UiKit.FAINT)
 
@@ -489,7 +489,7 @@ func _draw_levers(ci: CanvasItem, c: Vector2, r: float) -> void:
 	for side: float in [-1.0, 1.0]:
 		var x := c.x + side * 14.0 * k
 		var slot := Rect2(x - 3.0 * k, c.y - half, 6.0 * k, half * 2.0)
-		ci.draw_rect(slot, UiKit.panel_shade(0.0, 0.55))
+		ci.draw_rect(slot, UiKit.panel_shade(0.55))
 		ci.draw_rect(slot, UiKit.RULE2, false, 1.0)
 		ci.draw_line(Vector2(x + side * 6.0 * k, ordered), Vector2(x + side * 12.0 * k, ordered), UiKit.TEXT, 3.0 * k)
 		ci.draw_line(Vector2(x, c.y), Vector2(x, lies), UiKit.WARN if v.boat_hull.throttle < 0.0 else UiKit.ACCENT, 4.0 * k)

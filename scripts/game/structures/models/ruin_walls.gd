@@ -76,24 +76,6 @@ static func courses(finish: String, foot_v: float) -> PackedFloat32Array:
 	return out
 
 
-## A ruin's wall's broken top along its `L`, as runs [x0, x1, base, top,
-## colour, leaf]. A masonry wall is two leaves, the face's and the room's (a
-## brick thick, a stone deep), with its core between them, and each leaf
-## stands on its body (or on an opening's head, where that's higher) and
-## breaks off along its courses on its own: `leaf` says whose run it is (1
-## the face's, -1 the room's; 0 the whole wall's, as a corner is; the core is
-## drawn from the two, see RuinWalls.build_crown). It breaks a column at a time, every
-## width a brick breaks to (a quarter brick to two bricks; a stone's length),
-## and how high each stands follows how walls come down: the ends
-## (the piers, the corners) hold best, the masonry over an opening goes first
-## once its lintel has burned, and some bays took a blast harder than others.
-## Along that it's ragged, not stepped: a course or two up and down from one
-## column to the next, here a brick or two standing proud, there one knocked
-## out, now and then a drop of several courses where a crack ran down; and
-## the room's leaf breaks a few courses above or below the face's, wandering
-## along the wall.
-
-
 ## The perpend joints of the brick course whose middle is `ym` up in the
 ## world, along a wall `half` each way (in its x), as it lies on the
 ## photograph (`frame`, from RuinWalls.bond_frame).
@@ -109,15 +91,6 @@ static func perpends(ym: float, frame: Vector3, half: float) -> PackedFloat32Arr
 				out.append(x)
 	out.sort()
 	return out
-
-
-## A brick leaf of a ruin's wall (`outline`, its runs in order along it as
-## RuinWalls.crown_profile made them, on `levels`) laid course by course, as masonry
-## breaks: each course ends on one of its own perpend joints (now and then
-## mid-brick, a half brick), none reaching out past the course it stands on,
-## so its broken top steps a course and a half brick at a time, every edge on
-## the photograph's joints. The `fixed` ends stand where they are (the wall's
-## own ends, an opening's jambs, a part's edge). Returns the new outline.
 
 
 ## A leaf of a ruin's wall, racked back as masonry breaks (see RuinWalls.crown_profile):
@@ -142,14 +115,6 @@ static func rack_of(at_in: PackedInt32Array, least: PackedInt32Array, stone: boo
 	return at
 
 
-## A weatherboarded ruin's broken top, as runs (as RuinWalls.crown_profile's, a tenth
-## of a metre wide): a timber frame doesn't break along its courses, it burns,
-## down to a line that wanders along the wall. It stands highest at the
-## corners (their posts are the heaviest timbers in it), lowest over an
-## opening, and some bays burned harder than others; never below what hangs
-## or stands on it (LOW, a little over an opening's head).
-
-
 ## What a ruin's wall's crown stands on at `x`: its body (CUT), or the
 ## head over an opening, where that's higher.
 static func base_at(gaps: Array, x: float) -> float:
@@ -162,21 +127,11 @@ static func base_at(gaps: Array, x: float) -> float:
 
 ## How high a ruin's wall stands at `x` (from its runs), or `base` where
 ## nothing stands.
-
-
-## How high a ruin's wall stands at `x` (from its runs), or `base` where
-## nothing stands.
 static func top_at(runs: Array, x: float, base: float) -> float:
 	for r: Array in runs:
 		if x >= float(r[0]) and x < float(r[1]):
 			return float(r[3])
 	return base
-
-
-## A ruin's crown (`runs`) carried on over the corner its wall closes at its
-## `side` end (BuildingWalls.corner: a square the end wall's thickness out
-## past its length), the whole wall's depth, as high as the face's end (the
-## end's bonded through: see RuinWalls.crown_profile).
 
 
 ## A ruin's crown (`runs`) carried on over the corner its wall closes at its
@@ -200,9 +155,6 @@ static func corner(runs: Array, wall_len: float, side: float) -> Array:
 	return runs
 
 
-## The colour a ruin's wall's part at `x` was drawn in (see _crown_parts).
-
-
 ## How high a ruin's wall stands at its lowest between `a` and `b` (its body
 ## where nothing stands on it), in its `leaf` (1 the face's, -1 the room's;
 ## a run of the whole wall's stands in both).
@@ -217,23 +169,6 @@ static func crown_low(runs: Array, a: float, b: float, leaf := 1) -> float:
 		low = minf(low, float(r[3]))
 		x = float(r[1])
 	return low if x >= b - 0.01 else CUT
-
-
-## A ruin's wall broken off along its top (its `runs`, from RuinWalls.crown_profile), in
-## a kit at the wall's middle (local +z out). Each leaf is the wall's own
-## masonry carried on up from its body, square-edged and in the same surface
-## and colour, so the break is the same wall; under render it's the brick the
-## render was laid on, a little in from the face; the room's leaf is common
-## brick, the brick the room's plaster shows where it's flaked off below.
-## Between the leaves the core shows where they parted, lower than either and
-## rough: broken brick and mortar, or a stone wall's rubble. A brick or a
-## stone lies knocked askew on the break here and there and broken bits lie
-## in the core; the render has come away back from the break in a jagged
-## edge, a sheet of it peeling off; more lies fallen at the foot with a slab of
-## render, and where the wall still stands to the eaves the joists that bore
-## on it are charred stubs in their pockets (`paint` is the room's: none in a
-## barn), the brick round them sooted: the fire burned in the roof, so that's
-## where the scorch is.
 
 
 ## The core of a ruin's masonry wall (`runs`, from RuinWalls.crown_profile) between its
@@ -270,12 +205,6 @@ static func core(k: BuildingKit, span: Vector2, runs: Array, gaps: Array, across
 ## the course's top at `top`, `depth` deep at `z`: its own stones, each its
 ## length and shade, settled a little askew on what's left of their mortar,
 ## one here and there gone, or spalled shorter than its neighbours.
-
-
-## The top course of a ruin's stone leaf along `span`, its bed at `bed` and
-## the course's top at `top`, `depth` deep at `z`: its own stones, each its
-## length and shade, settled a little askew on what's left of their mortar,
-## one here and there gone, or spalled shorter than its neighbours.
 static func stones(k: BuildingKit, span: Vector2, bed: float, top: float, depth: float, z: float, col: Color, bits: RandomNumberGenerator) -> void:
 	var x := span.x
 	while x < span.y - 0.03:
@@ -288,15 +217,6 @@ static func stones(k: BuildingKit, span: Vector2, bed: float, top: float, depth:
 			k.block(Vector3(w - 0.014, sh, sd), Vector3(x + w * 0.5, bed + sh * 0.5 - 0.004, z + bits.randf_range(-0.015, 0.015)), "fieldstone_cap", Res.vary(col, 0.07, bits),
 				Vector3(bits.randf_range(-0.03, 0.03), bits.randf_range(-0.05, 0.05), bits.randf_range(-0.04, 0.04)))
 		x += w
-
-
-## How a painted board looks `d` below the line a fire burned down to (its
-## top, from the line above it): [its surface ("" for its own paint), its
-## colour]. Black and cracked to charcoal just under the burn; scorched near
-## black-brown below that, the paint gone, matte; then the paint blistered,
-## peeled back to grey wood in patches; then duller and smoke-browned, fading
-## a metre and a half down to paint the heat didn't reach. `smoke` darkens
-## it more (over an opening, smoke poured up the boards).
 
 
 ## How a painted board looks `d` below the line a fire burned down to (its
@@ -337,14 +257,6 @@ static func scorch(d: float, paint: Color, char_col: Color, timber: Color, smoke
 ## bare wood toasted a pale brown; then the paint blistered, grey wood
 ## showing; then the paint `paint`, duller nearer; `smoke` darker over an
 ## opening.
-
-
-## How a painted board looks `d` below where the fire burned it off (as
-## scorch, but running on smoothly, so that board after board reads as one
-## scorch): charcoal under the burn line; then the paint burned off and the
-## bare wood toasted a pale brown; then the paint blistered, grey wood
-## showing; then the paint `paint`, duller nearer; `smoke` darker over an
-## opening.
 static func scorch_col(d: float, paint: Color, smoke: float) -> Color:
 	var toast := Color(0.46, 0.31, 0.19)
 	var blister := paint.lerp(Color(0.46, 0.42, 0.37), 0.5)
@@ -353,13 +265,6 @@ static func scorch_col(d: float, paint: Color, smoke: float) -> Color:
 	col = col.lerp(paint.lerp(Color(0.22, 0.17, 0.13), 0.25), smoothstep(0.95, 1.45, d))
 	col = col.lerp(paint, smoothstep(1.45, 2.0, d))
 	return col.darkened(smoke * (1.0 - smoothstep(0.8, 1.6, d)))
-
-
-## A scorched board from `x0` to `x1`, `y0` to `y1`, `z0` (its back) to `z1`
-## (its face; the other way, `facing` -1, z0 its face), added to `v`/`n`/`c`
-## (a mesh in `kind`, its colours in its
-## vertices): each corner as near as the fire came over it (`burn`, how high
-## the burned edge is along the wall), so the scorch runs on across it.
 
 
 ## A scorched board from `x0` to `x1`, `y0` to `y1`, `z0` (its back) to `z1`
@@ -424,13 +329,6 @@ static func scorch_board(v: PackedVector3Array, n: PackedVector3Array, c: Packed
 ## line outside (`runs`) and more raggedly: the fire was in the building.
 ## Charred black near its own line, scorched below. Returns its line as
 ## runs, as the outside's are.
-
-
-## The skin inside a weatherboarded ruin's frame (boards nailed to the
-## studs' backs) at `z` (its face), `pitch` a board, burned lower than the
-## line outside (`runs`) and more raggedly: the fire was in the building.
-## Charred black near its own line, scorched below. Returns its line as
-## runs, as the outside's are.
 static func skin(k: BuildingKit, wall_len: float, gaps: Array, runs: Array, bits: RandomNumberGenerator, z: float, pitch: float, wood: Color, char_col: Color, timber: Color) -> Array:
 	var half := wall_len * 0.5
 	var line: Array = []
@@ -450,39 +348,39 @@ static func skin(k: BuildingKit, wall_len: float, gaps: Array, runs: Array, bits
 		if hi - lo >= 0.05:
 			var a := NAN
 			for i in line.size() + 1:
-				var r: Array = line[i] if i < line.size() else []
-				var ok := not r.is_empty() and float(r[3]) >= lo + (hi - lo) * 0.6 and float(r[2]) <= lo + 0.03
-				if not r.is_empty():
-					for g: Rect2 in gaps:
-						var m := (float(r[0]) + float(r[1])) * 0.5
-						if m > g.position.x and m < g.end.x and lo < g.end.y and hi > g.position.y:
-							ok = false
+				var ok := i < line.size() and _skin_stands(line[i], gaps, lo, hi)
 				if ok and is_nan(a):
-					a = float(r[0])
+					a = float(line[i][0])
 				elif not ok and not is_nan(a):
-					var b := float(line[i - 1][1])
-					# (the fire was in the room: the skin smoked dark all over)
-					var col := wood.lerp(Color(0.12, 0.08, 0.05), 0.85)
-					k.block(Vector3(b - a, hi - lo, 0.02), Vector3((a + b) * 0.5, (lo + hi) * 0.5, z + 0.01), "wood", col, Vector3.ZERO, false)
-					# (its ends charred black where they burned)
-					for e: Vector2 in [Vector2(a, 1.0), Vector2(b, -1.0)]:
-						if absf(e.x) < half - 0.01:
-							var cl := minf(bits.randf_range(0.03, 0.09), (b - a) * 0.4)
-							k.block(Vector3(cl, (hi - lo) * bits.randf_range(0.7, 1.0), 0.022), Vector3(e.x + e.y * cl * 0.5, lo + (hi - lo) * 0.45, z + 0.01), "charred", char_col.lerp(timber, bits.randf_range(0.0, 0.2)), Vector3(0, 0, bits.randf_range(-0.1, 0.1)), false)
+					_skin_course(k, a, float(line[i - 1][1]), lo, hi, z, half, bits, wood, char_col, timber)
 					a = NAN
 		yb += pitch
 	return line
 
 
-## A ruined room's plaster, in the room's face kit (+z into the room), up to
-## LINED round the openings in `gaps`, in `paint`: a few grids whose
-## vertex colours' alpha carries (Mats, plaster_loss) where the fire and the
-## water did most to it (under the break, round the openings, into the
-## house's corners: the shader breaks more of it away there, less mid-wall)
-## and whose colour the smoke that blackened it: soot-black from about a metre and a half
-## up, where the smoke hung under the ceiling, with a grey-brown tide line at
-## the smoke's lowest and a dirtier wash below; and in plumes up from the
-## openings it poured out of. A stone house's plaster is on rubble stone.
+## Whether the skin board `r` ([x0, x1, base, top, ...] of skin's line) still
+## covers the course from lo to hi: it stands most of the way up it, from its
+## foot, and isn't in an opening of `gaps`.
+static func _skin_stands(r: Array, gaps: Array, lo: float, hi: float) -> bool:
+	if float(r[3]) < lo + (hi - lo) * 0.6 or float(r[2]) > lo + 0.03:
+		return false
+	var m := (float(r[0]) + float(r[1])) * 0.5
+	for g: Rect2 in gaps:
+		if m > g.position.x and m < g.end.x and lo < g.end.y and hi > g.position.y:
+			return false
+	return true
+
+
+## One run of skin boards from a to b along the course lo..hi, at z.
+static func _skin_course(k: BuildingKit, a: float, b: float, lo: float, hi: float, z: float, half: float, bits: RandomNumberGenerator, wood: Color, char_col: Color, timber: Color) -> void:
+	# (the fire was in the room: the skin smoked dark all over)
+	var col := wood.lerp(Color(0.12, 0.08, 0.05), 0.85)
+	k.block(Vector3(b - a, hi - lo, 0.02), Vector3((a + b) * 0.5, (lo + hi) * 0.5, z + 0.01), "wood", col, Vector3.ZERO, false)
+	# (its ends charred black where they burned)
+	for e: Vector2 in [Vector2(a, 1.0), Vector2(b, -1.0)]:
+		if absf(e.x) < half - 0.01:
+			var cl := minf(bits.randf_range(0.03, 0.09), (b - a) * 0.4)
+			k.block(Vector3(cl, (hi - lo) * bits.randf_range(0.7, 1.0), 0.022), Vector3(e.x + e.y * cl * 0.5, lo + (hi - lo) * 0.45, z + 0.01), "charred", char_col.lerp(timber, bits.randf_range(0.0, 0.2)), Vector3(0, 0, bits.randf_range(-0.1, 0.1)), false)
 
 
 ## A render's broken sheet along a run of its edge (`segs`, each [x from, x
@@ -546,20 +444,22 @@ static func render_strip(k: BuildingKit, segs: Array, z0: float, dz: float, kind
 	k.shaded_part(v, n, c, kind)
 
 
-## A weatherboarded ruin's wall above its body (its `runs`, from RuinWalls.crown_burn),
-## in a kit at the wall's middle (local +z out): what a timber frame looks
-## like once the fire has been through it. The studs stand charred, each to
-## its own height, some above the boards and some burned to stumps, their
-## tops gone to a point (charcoal eats in from both faces); the boards nailed
-## across them are each burned back to their own length along the line the
-## fire reached, the paint blistered dark near it, the ends charred and
-## tapering (the upper edge goes first: flames climb); here and there a board
-## that lost its nails at one end hangs off the other; where the frame stood
-## on the wall's body, or on an opening's head, its charred sole and the ash
-## and charcoal that fell into it; and the boards below that didn't burn
-## through scorched. (Charred timber is `charred`: cracked to charcoal.)
-
-
+## A ruin's wall's broken top along its `L`, as runs [x0, x1, base, top,
+## colour, leaf]. A masonry wall is two leaves, the face's and the room's (a
+## brick thick, a stone deep), with its core between them, and each leaf
+## stands on its body (or on an opening's head, where that's higher) and
+## breaks off along its courses on its own: `leaf` says whose run it is (1
+## the face's, -1 the room's; 0 the whole wall's, as a corner is; the core is
+## drawn from the two, see RuinWalls.build_crown). It breaks a column at a time, every
+## width a brick breaks to (a quarter brick to two bricks; a stone's length),
+## and how high each stands follows how walls come down: the ends
+## (the piers, the corners) hold best, the masonry over an opening goes first
+## once its lintel has burned, and some bays took a blast harder than others.
+## Along that it's ragged, not stepped: a course or two up and down from one
+## column to the next, here a brick or two standing proud, there one knocked
+## out, now and then a drop of several courses where a crack ran down; and
+## the room's leaf breaks a few courses above or below the face's, wandering
+## along the wall.
 static func crown_profile(ruin: Structure, wall_len: float, material: String, wall: Color, gaps: Array, rng: RandomNumberGenerator) -> Array:
 	var crown := RandomNumberGenerator.new()
 	crown.seed = rng.seed ^ 0x4c7a91d3
@@ -736,13 +636,6 @@ static func crown_profile(ruin: Structure, wall_len: float, material: String, wa
 ## runs along it (+1 or -1), 1 if it's square to the world's x or z (as the
 ## photograph is laid) or 0 if not (then its bond is only a regular one)].
 ## From where it stands in the world, or for a preview where it's placed.
-
-
-## How a ruin's wall lies against the brick photograph's joints (see
-## RuinWalls.BRICK_PERPENDS): [where along the photograph its middle is, which way its x
-## runs along it (+1 or -1), 1 if it's square to the world's x or z (as the
-## photograph is laid) or 0 if not (then its bond is only a regular one)].
-## From where it stands in the world, or for a preview where it's placed.
 static func bond_frame(ruin: Structure) -> Vector3:
 	var xf := ruin.global_transform if ruin.is_inside_tree() else ruin.transform
 	var bx := xf.basis.x.normalized()
@@ -754,6 +647,13 @@ static func bond_frame(ruin: Structure) -> Vector3:
 	return Vector3(xf.origin.x if absf(bz.z) >= absf(bz.x) else xf.origin.z, signf(along), 1.0)
 
 
+## A brick leaf of a ruin's wall (`outline`, its runs in order along it as
+## RuinWalls.crown_profile made them, on `levels`) laid course by course, as masonry
+## breaks: each course ends on one of its own perpend joints (now and then
+## mid-brick, a half brick), none reaching out past the course it stands on,
+## so its broken top steps a course and a half brick at a time, every edge on
+## the photograph's joints. The `fixed` ends stand where they are (the wall's
+## own ends, an opening's jambs, a part's edge). Returns the new outline.
 static func crown_bond(ruin: Structure, outline: Array, levels: PackedFloat32Array, foot_v: float, frame: Vector3, fixed: PackedFloat32Array, half: float, wall: Color, crown: RandomNumberGenerator) -> Array:
 	# (a column can straddle one of them by a sliver: see crown_profile)
 	var is_fixed := func(x: float) -> bool:
@@ -845,6 +745,12 @@ static func crown_bond(ruin: Structure, outline: Array, levels: PackedFloat32Arr
 	return out
 
 
+## A weatherboarded ruin's broken top, as runs (as RuinWalls.crown_profile's, a tenth
+## of a metre wide): a timber frame doesn't break along its courses, it burns,
+## down to a line that wanders along the wall. It stands highest at the
+## corners (their posts are the heaviest timbers in it), lowest over an
+## opening, and some bays burned harder than others; never below what hangs
+## or stands on it (LOW, a little over an opening's head).
 static func crown_burn(ruin: Structure, wall_len: float, wall: Color, gaps: Array, crown: RandomNumberGenerator) -> Array:
 	var half := wall_len * 0.5
 	var blast := crown.randf()
@@ -891,6 +797,7 @@ static func crown_burn(ruin: Structure, wall_len: float, wall: Color, gaps: Arra
 	return runs
 
 
+## The colour a ruin's wall's part at `x` was drawn in (see _crown_parts).
 static func crown_color(ruin: Structure, x: float, fallback: Color) -> Color:
 	for p: Array in ruin._crown_parts:
 		if x >= float(p[0]) - 0.001 and x <= float(p[1]) + 0.001:
@@ -898,6 +805,21 @@ static func crown_color(ruin: Structure, x: float, fallback: Color) -> Color:
 	return fallback
 
 
+## A ruin's wall broken off along its top (its `runs`, from RuinWalls.crown_profile), in
+## a kit at the wall's middle (local +z out). Each leaf is the wall's own
+## masonry carried on up from its body, square-edged and in the same surface
+## and colour, so the break is the same wall; under render it's the brick the
+## render was laid on, a little in from the face; the room's leaf is common
+## brick, the brick the room's plaster shows where it's flaked off below.
+## Between the leaves the core shows where they parted, lower than either and
+## rough: broken brick and mortar, or a stone wall's rubble. A brick or a
+## stone lies knocked askew on the break here and there and broken bits lie
+## in the core; the render has come away back from the break in a jagged
+## edge, a sheet of it peeling off; more lies fallen at the foot with a slab of
+## render, and where the wall still stands to the eaves the joists that bore
+## on it are charred stubs in their pockets (`paint` is the room's: none in a
+## barn), the brick round them sooted: the fire burned in the roof, so that's
+## where the scorch is.
 static func build_crown(ruin: Structure, k: BuildingKit, wall_len: float, material: String, wall: Color, runs: Array, paint: Variant, rng: RandomNumberGenerator, gaps: Array = []) -> void:
 	var bits := RandomNumberGenerator.new()
 	bits.seed = rng.seed ^ 0x2b7e1516
@@ -1253,6 +1175,15 @@ static func build_crown(ruin: Structure, k: BuildingKit, wall_len: float, materi
 					return pow(across, 0.7) * pow(v, 1.4) * 1.2, 4, 4, 3, 0.003)
 
 
+## A ruined room's plaster, in the room's face kit (+z into the room), up to
+## LINED round the openings in `gaps`, in `paint`: a few grids whose
+## vertex colours' alpha carries (Mats, plaster_loss) where the fire and the
+## water did most to it (under the break, round the openings, into the
+## house's corners: the shader breaks more of it away there, less mid-wall)
+## and whose colour the smoke that blackened it: soot-black from about a metre and a half
+## up, where the smoke hung under the ceiling, with a grey-brown tide line at
+## the smoke's lowest and a dirtier wash below; and in plumes up from the
+## openings it poured out of. A stone house's plaster is on rubble stone.
 static func build_lining(ruin: Structure, k: BuildingKit, wall_len: float, gaps: Array, paint: Color, stone := false) -> void:
 	var kind := "ruin_plaster_stone" if stone else "ruin_plaster"
 	var tint := Mats.tint_for(kind, paint)
@@ -1317,6 +1248,18 @@ static func build_lining(ruin: Structure, k: BuildingKit, wall_len: float, gaps:
 			k.plate(Vector3(run.y - run.x, 0.1, 0.018), Vector3((run.x + run.y) * 0.5, 0.05, 0.012), "paint", Color(0.86, 0.84, 0.78).darkened(0.62))
 
 
+## A weatherboarded ruin's wall above its body (its `runs`, from RuinWalls.crown_burn),
+## in a kit at the wall's middle (local +z out): what a timber frame looks
+## like once the fire has been through it. The studs stand charred, each to
+## its own height, some above the boards and some burned to stumps, their
+## tops gone to a point (charcoal eats in from both faces); the boards nailed
+## across them are each burned back to their own length along the line the
+## fire reached, the paint blistered dark near it, the ends charred and
+## tapering (the upper edge goes first: flames climb); here and there a board
+## that lost its nails at one end hangs off the other; where the frame stood
+## on the wall's body, or on an opening's head, its charred sole and the ash
+## and charcoal that fell into it; and the boards below that didn't burn
+## through scorched. (Charred timber is `charred`: cracked to charcoal.)
 static func build_timber(ruin: Structure, k: BuildingKit, wall_len: float, material: String, wall: Color, gaps: Array, runs: Array, bits: RandomNumberGenerator, th: float, lined: bool) -> void:
 	var half := wall_len * 0.5
 	var face := th * 0.5

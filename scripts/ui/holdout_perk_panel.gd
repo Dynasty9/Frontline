@@ -182,7 +182,7 @@ class PerkNode:
 		if link > -2:
 			var lc := UiKit.GOOD if link == 1 else (UiKit.RULE2 if link == 0 else UiKit.LINE)
 			draw_line(Vector2(22, -12), Vector2(22, 0), lc, 1.0)
-		draw_rect(r, UiKit.panel_shade(1.0, 0.8 if own or can else 0.55))
+		draw_rect(r, UiKit.panel_shade(0.8 if own or can else 0.55))
 		if own:
 			draw_rect(r, UiKit.fa(UiKit.GOOD, 0.06))
 			draw_rect(Rect2(0, 0, 2, size.y), UiKit.GOOD)

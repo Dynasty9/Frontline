@@ -76,6 +76,65 @@ func test_a_route_found_natively_is_the_one_found_call_by_call() -> void:
 		eq(native.graphs[g].get_point_count(), calls.graphs[g].get_point_count(), "No route leaves a point behind in graph %d" % g)
 
 
+## What an end costs to each entrance of its square is kept (HNav._end_costs) for
+## the next route from the same cell. Asked again and again from a few cells
+## while walls go up and come down and the entrances are laid out afresh,
+## sometimes before the graph is repaired, each answer must be what a search on
+## the ground as it stands gives.
+func test_an_ends_costs_are_kept_only_while_its_ground_and_entrances_stand() -> void:
+	if not ClassDB.class_exists("RouteGraph") or not ClassDB.class_exists("ClusterCosts"):
+		return
+	MapDims.N = 128
+	MapDims.HALF = 64.0
+	Nav.N = 128
+	Nav.H = 64.0
+	HNav.C = 16
+	HNav.NC = 8
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 311
+	var nav := Nav.new()
+	var h: HNav = nav.hnav_i
+	h.build()
+	var search := HNav.native_costs()
+	var ends: Array[Vector2i] = []
+	for i in 12:
+		ends.append(Vector2i(rng.randi_range(0, 47), rng.randi_range(0, 47)))
+	var kept := 0
+	var moved := 0  # (answers that changed since the same end was last asked about)
+	var last := {}
+	for turn in 400:
+		for i in rng.randi_range(0, 2):
+			var c := Vector2i(rng.randi_range(0, 47), rng.randi_range(0, 47))
+			if rng.randf() < 0.7:
+				nav.inf.set_point_solid(c, rng.randf() < 0.6)
+			else:
+				nav.inf.set_point_weight_scale(c, [0.6, 1.0, 2.4][rng.randi_range(0, 2)])
+			h.mark_dirty(c)
+		if rng.randf() < 0.6:
+			h.update(rng.randi_range(1, 12))
+		for at: Vector2i in ends:
+			var ci := h.cluster_of(at)
+			var cells := PackedInt32Array()
+			for id: int in h.cl_nodes[ci]:
+				cells.append(h.node_cell[id].x)
+				cells.append(h.node_cell[id].y)
+			var want: PackedFloat64Array = search.costs_from(h._solid, h._weight, MapDims.N, h._corner[ci], HNav.C, at, cells)
+			var before: Array = h._ends.get(at.y * MapDims.N + at.x, [])
+			var got := h._end_costs(search, at, ci)
+			if got != want:
+				eq(got, want, "turn %d, from %s" % [turn, at])
+				return
+			kept += int(not before.is_empty() and is_same(before, h._ends[at.y * MapDims.N + at.x]))
+			moved += int(last.has(at) and last[at] != want)
+			last[at] = want
+	check(kept > 2000 and moved > 100, "most answers were kept ones (%d), and many had changed (%d)" % [kept, moved])
+	# and no more are kept than it says
+	for i in HNav.ENDS_KEPT + 50:
+		var at := Vector2i(i % 48, 48 + i / 48)
+		h._end_costs(search, at, h.cluster_of(at))
+	eq(h._ends.size(), HNav.ENDS_KEPT, "the ends kept")
+
+
 ## The places of a graph's points, told by what they decide: of several ways
 ## that cost the same, a search takes the one through the point kept first.
 ## After a route, all three graphs must hand out places as they do when its
