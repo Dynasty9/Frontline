@@ -2756,3 +2756,78 @@ generated map. Of the pairs a repair asks for, 45% are answered from memory, and
 a fifth of the searches left are pairs first asked about in play, though the
 map's build has been over every square once: see whether it could hand its
 answers over.
+
+## A man walking asks only what his walk needs (19 December 2026)
+
+On the march the weapon tick was the dearest script function of all: 1.4 ms a
+tick of its own for 475 men, 2.2 with what it calls, of a 25.4 ms tick with the
+profiler on. Nearly all of them were walking with nothing to fire at, yet each
+still went through who he could fire at, covering fire, his cover, his stance
+and the water before the answer came out: upright, and no shot. All in
+`soldier.gd`, and none of it changes what anyone does:
+
+- A man walking under little fire (no more than `PINS_NOBODY`), not on his way
+  to cover and with no stance ordered, is put upright at the top of
+  `_weapon_tick_work`. Unless he's at a walk with something to fire at, that's
+  all. Anyone else goes through the rest as before.
+- Only a man making for cover or told to lie down can be crawling, so for the
+  rest `_speed` and `_choose_act_work` no longer ask (`_crawling` was called
+  1,410 times a tick).
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated` but for the flat row, against main at b2af4f5. Both
+builds side by side on the same battle, stepped one tick at a time in turn
+through the test port, 450 ticks from t=10 s, every battle ending on the same
+fingerprint; whole tick, ms, main -> this:
+
+| case | started first | mean | p50 | p95 | mean paired change (SE) | ticks quicker |
+| --- | --- | --- | --- | --- | --- | --- |
+| march, seed 3 | main | 20.68 -> 19.99 | 20.39 -> 19.55 | 27.52 -> 27.17 | -0.69 (0.11) | 64% |
+| march, seed 3 | this | 21.14 -> 20.51 | 20.59 -> 19.99 | 27.66 -> 26.81 | -0.63 (0.11) | 62% |
+| march, seed 5 | main | 22.19 -> 21.25 | 21.44 -> 20.76 | 28.85 -> 27.01 | -0.94 (0.15) | 66% |
+| march, seed 7 | main | 22.71 -> 21.83 | 22.23 -> 21.20 | 29.85 -> 28.23 | -0.88 (0.10) | 70% |
+| march, seed 3, flat map | main | 19.19 -> 18.47 | 19.11 -> 18.26 | 23.46 -> 22.61 | -0.72 (0.11) | 65% |
+| combat, seed 3 | main | 19.43 -> 19.46 | 19.02 -> 18.93 | 25.72 -> 25.42 | +0.03 (0.10) | 46% |
+| combat, seed 3 | this | 19.97 -> 19.93 | 19.48 -> 19.38 | 27.10 -> 26.38 | -0.04 (0.10) | 47% |
+| combat, seed 5 | main | 21.78 -> 21.56 | 21.32 -> 20.85 | 27.95 -> 27.65 | -0.21 (0.10) | 53% |
+| combat, seed 7 | this | 21.32 -> 21.48 | 20.59 -> 20.57 | 28.87 -> 29.39 | +0.16 (0.14) | 50% |
+| combat, seed 9 | this | 20.49 -> 20.26 | 20.30 -> 19.81 | 25.76 -> 25.85 | -0.23 (0.14) | 52% |
+| idle, seed 3 | main | 8.01 -> 7.84 | 7.88 -> 7.65 | 9.99 -> 9.92 | -0.17 (0.05) | 58% |
+
+Main against itself the same way (march, seed 3, on main at b84035f): +0.07
+(0.14).
+
+`tools/perf_ab.py --rounds 6 --warmup 8 --duration 8 -- --stress-generated`,
+seed 3, median paired change:
+
+| mode | soldiers | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| march | -1.07 ms | 5 of 6 | -1.47 ms | 5 of 6 |
+| combat | -0.73 ms | 5 of 6 | -1.25 ms | 5 of 6 |
+| combat, checkouts swapped (this build was the base) | main quicker by 0.15 ms | main in 4 of 6 | main quicker by 0.12 ms | main in 4 of 6 |
+
+Run again after #987 was merged in, against main at 225d6f1: side by side, march
+-0.75 (0.10) on seed 3 and -0.38 (0.11) on seed 5, combat on seed 5 +0.08 (0.10);
+`perf_ab.py`, march, soldiers -0.41 ms, faster in 5 of 6, whole tick -0.20,
+faster in 4 of 6.
+
+So 2 to 4% off a marching tick, and nothing to speak of in combat, where few men
+walk at once: there the first run's gain went when the checkouts changed places.
+
+**Tried and not kept: his pace worked out once.** A man walking works out his
+pace for the step and again to see whether he's shown running. Handing it on
+from `_fight_tick_work` made every man at a halt carry it too. The march gained
+no more for it (-0.83, -0.68 and -1.03 ms on three seeds), and in combat main was
+the quicker whichever checkout it ran from (by 0.28 and 0.76 ms a tick, in 5 of 6
+rounds both times). What's added to the fight tick is paid by the 250 men
+standing in a fight, so put it behind a test only walkers pass.
+
+Fights don't change: 84 of 84 fingerprints match main, and so does every
+behaviour counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town
+s2, trenches s2, naval s1, gdrill s1 and fire s1 for 60 s, AI battles on seeds 3
+and 7 for 150 s). Test: `walking_men.gd`.
+
+Next, on the march (profiler on, after this): `Soldier._alive` 1.3 of its own for
+475 men, `HNav._intra` 0.8 for 26 calls, the weapon tick's own sums 0.7,
+`_move_tick_work` 0.7, `Soldier._speed` 0.5 (940 calls: still twice a man, see
+above) and `StructureSearch.near` 0.5 for 19 calls.
