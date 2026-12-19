@@ -78,7 +78,7 @@ func build(world: Variant, rr: RipRap, deform_tex: Texture2DArray, later := fals
 	_laying.water = world.water
 	_laying.base = _tm.base.duplicate()
 	_laying.solid = _tm.solid.duplicate()
-	_laying.task = WorkerThreadPool.add_task(_laying.run, false, "Laying the rip rap")
+	_laying.task = ViewJobs.add(_laying.run, "Laying the rip rap")
 	set_process(true)
 
 
@@ -94,7 +94,7 @@ func _ready() -> void:
 func _process(_dt: float) -> void:
 	if _laying == null:
 		set_process(false)
-	elif WorkerThreadPool.is_task_completed(_laying.task):
+	elif ViewJobs.is_done(_laying.task):
 		var chunks := _laying.chunks
 		_drop_laying()
 		_raise(chunks)
@@ -103,7 +103,7 @@ func _process(_dt: float) -> void:
 ## A laying under way is waited out and let go (its stones aren't raised).
 func _drop_laying() -> void:
 	if _laying != null:
-		WorkerThreadPool.wait_for_task_completion(_laying.task)
+		ViewJobs.finish(_laying.task)
 		_laying = null
 
 

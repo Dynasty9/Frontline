@@ -111,9 +111,9 @@ func _step(dt: float) -> void:
 			_show()
 		return
 	if _raster != null:
-		if not WorkerThreadPool.is_task_completed(_raster_task):
+		if not ViewJobs.is_done(_raster_task):
 			return
-		WorkerThreadPool.wait_for_task_completion(_raster_task)
+		ViewJobs.finish(_raster_task)
 		var done := _raster
 		_raster = null
 		_rebuilt(done, not world.loaded)
@@ -127,7 +127,7 @@ func _step(dt: float) -> void:
 
 func _exit_tree() -> void:
 	if _raster != null:
-		WorkerThreadPool.wait_for_task_completion(_raster_task)  # (nothing left running on a worker)
+		ViewJobs.finish(_raster_task)  # (nothing left running on a worker)
 		_raster = null
 
 
@@ -206,7 +206,7 @@ func _rebuild_later() -> void:
 		rebuild()
 		return
 	_raster = Raster.new(segs)
-	_raster_task = WorkerThreadPool.add_task(_raster.run, false, "Trench mask")
+	_raster_task = ViewJobs.add(_raster.run, "Trench mask")
 
 
 const JOG := 2.8  # how far each traverse steps the line sideways
@@ -415,7 +415,7 @@ func rebuild() -> void:
 	if not _changed(segs):
 		return
 	if _raster != null:
-		WorkerThreadPool.wait_for_task_completion(_raster_task)
+		ViewJobs.finish(_raster_task)
 		_raster = null
 	var raster := Raster.new(segs)
 	raster.run()

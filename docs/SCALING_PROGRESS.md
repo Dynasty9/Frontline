@@ -2611,3 +2611,22 @@ Next (same stretch, profiler on, before this change): `Soldier._alive` 1.0 and
 calls, `SoldierBrain.grenade_close` 0.4 for 43 calls (every man who thinks goes
 over every round in the air), `Squad.report` 0.3 for 98 calls and
 `Squad.centroid` 0.3 for 139.
+
+## The view's background work moved off the engine's worker pool
+
+Where drawing has a thread of its own, that thread is one of the engine's
+worker pool, and while it waits for work it takes up pool jobs. When it took
+a grass job ("Grass: bare ground"), nothing was drawn until the job was done:
+up to 569 ms on seed 7, and every wait of 40 ms or more before drawing in the
+seed 3 and 7 logs ended that way (found while working on trench meshes, #968).
+
+`ViewJobs` (scripts/game/rendering/view_jobs.gd) runs the view's background
+jobs on threads of the game's own (a third of the cores, one to three):
+grass (bare ground and chunks), merged meshes, distant meshes, scenery block
+meshes, rip rap, the far woods and their atlas, trench masks, effects
+textures, the minimap's ground and the country beyond the map. Same use as
+the pool's tasks: add, poll `is_done`, `finish` (a job no thread has picked
+up yet runs on the caller). The threads end as the root leaves the tree.
+Loading's group tasks (terrain, landform, water, nav) stay on the pool.
+Measured locally for #968: worst wait before drawing 64 -> 26 ms (seed 3),
+549 -> 24 ms (seed 7); moving only the other jobs and not grass made it worse.
