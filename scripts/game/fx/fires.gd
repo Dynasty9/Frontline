@@ -65,7 +65,7 @@ const TICK := 0.25
 const CELL := 4.0  # the heat map's cells (m)
 const MAX_PATCHES := 36
 
-var world: Variant
+var world: World
 var burning: Array = []  # what's alight: [structure, where the heat was stamped, how far]
 var patches: Array = []  # grass fires: [pos, radius, seconds left, generation]
 var hot := PackedByteArray()  # per cell: how many fires are close enough to burn a man
@@ -78,7 +78,7 @@ var _t := 0.0
 var _beat := 0.0
 
 
-func _init(w: Variant) -> void:
+func _init(w: World) -> void:
 	world = w
 	_hn = int(ceil(MapDims.SIZE / CELL)) + 1
 	hot.resize(_hn * _hn)
@@ -334,7 +334,7 @@ func cook(st: Structure) -> void:
 	# a crack and a spray of sparks and bits out of the hatches; the first
 	# vents as a jet of flame up out of the turret
 	world.fx_event([Fx.COOK_OFF, p, 1.0 if first else world.rng.randf_range(0.3, 0.7), 2.6 if first else 0.0])
-	for s: Variant in world.soldiers_near(p, 3.5):
+	for s in world.soldiers_near(p, 3.5):
 		if s.life == Soldier.Life.DEAD or s.life == Soldier.Life.HIDDEN:
 			continue
 		var d := Defs.flat(s.position - p).length()
@@ -366,7 +366,7 @@ func _spread(st: Structure, b: float) -> void:
 			ignite(o, 0.15)
 	# and a vehicle parked against it: the heat off a burning house or a wreck
 	# brewing up blisters the paint and sets the tyres going
-	for v: Variant in world.vehicles_near(st.position, reach + st.radius):
+	for v in world.vehicles_near(st.position, reach + st.radius):
 		var vd := maxf(box_dist(st, v.position) - 1.2, 0.0)
 		if vd < reach * 0.6:
 			v.scorch(b * (1.0 - vd / (reach * 0.6)) * (0.25 if wet else 0.6))
@@ -417,7 +417,7 @@ func _brands(st: Structure, b: float) -> void:
 func _fall_shower(st: Structure) -> void:
 	world.stat("fire_fall_shower")
 	var top := st.position + Vector3(0, maxf(st.size.y, 2.0) * 0.8, 0)
-	for i: Variant in (2 if wet else world.rng.randi_range(3, 5)):
+	for i: int in (2 if wet else world.rng.randi_range(3, 5)):
 		var dir: Vector3 = Basis(Vector3.UP, world.rng.randf_range(-PI, PI)) * Vector3.FORWARD
 		dir = (dir + WIND * 1.2).normalized()
 		var land: Vector3 = Defs.flat(st.position) + dir * (st.radius * 0.6 + world.rng.randf_range(3.0, 12.0))
@@ -486,7 +486,7 @@ func _patch_beat(pt: Array) -> void:
 		var fk: String = st.fire_kind()
 		if fk != "" and box_dist(st, c) < r + 0.8 and world.rng.randf() < 0.12 * float(FUEL[fk][0]):
 			ignite(st, 0.15)
-	for v: Variant in world.vehicles_near(c, r + 3.0):
+	for v in world.vehicles_near(c, r + 3.0):
 		var vd := Defs.flat(v.position - c).length() - r
 		if vd < 1.0:
 			v.scorch(b * clampf(1.0 - vd, 0.3, 1.0))
@@ -513,7 +513,7 @@ func _patch_beat(pt: Array) -> void:
 ## and sends them back out of the heat. A roof fire burns whoever's in the
 ## house under it.
 func _scorch(c: Vector3, b: float, dist_fn: Callable, near: float, r: float, roof: bool) -> void:
-	for s: Variant in world.soldiers_near(c, near + r):
+	for s in world.soldiers_near(c, near + r):
 		if s.life == Soldier.Life.DEAD or s.life == Soldier.Life.HIDDEN:
 			continue
 		var d: float = dist_fn.call(s.position)
