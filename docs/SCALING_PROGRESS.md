@@ -1154,6 +1154,57 @@ most of them change nothing and skip the call to the table.
 The fights do not change: the attack, breach, tank, tactics and stress
 fingerprints are identical to stage 6.
 
+## The tick's list of who stands where, without asking the engine who each man is (19 December 2026)
+
+Once a tick the world files every man and vehicle by where it stands, for the
+"who is near here" lookups and the sight search (`World._rebuild_grid`). It was
+native already, but timed piece by piece in the combat stress battle it took
+0.75 ms a tick, nearly all of it per-man trips into the engine for things that
+were known. Now:
+
+- `SoldierBody.grid_rows` reads each man's place from the Soldier his row
+  holds, rather than taking him out of the script's array as a Node3D (the
+  engine looks up what he is each time), and the engine copies the list of men
+  whole when nobody is left out.
+- `UnitGrid.rebuild` takes each unit over from its last list where it can (the
+  list is the same from one tick to the next but for a man or two), rather
+  than looking each one up by his id.
+- `TerrainMap.conceal_contacts` is one native call (`GroundView.conceal`).
+- A shot gives its firer away to the enemy squads in earshot
+  (`UnitGrid.enemy_squads`). Each man's life and squad come from his row in
+  `SoldierBody`'s table, and a man whose squad is listed already isn't
+  measured.
+
+Timed by temporary counters, same battle on both builds (seed 3, 480 + 20,
+combat, us a tick, over 300-tick windows):
+
+| piece | main | this |
+| --- | --- | --- |
+| the men's rows | 329-347 | 103-133 |
+| the grid's own build | 105-113 | 62-66 |
+| ground concealment | 155-167 | 23-30 |
+| squads that hear a shot | 87-365 | 50-137 |
+
+| `tools/perf_ab.py --mode combat`, seed 3, 2-core cloud machine, 8 rounds of 8 s | main | this | median paired change | faster in |
+| --- | --- | --- | --- | --- |
+| spatial hash | 0.94 ms | 0.43 ms | -0.48 | 8 of 8 |
+| soldiers | 12.78 ms | 12.01 ms | -0.28 | 8 of 8 |
+| tick total | 19.67 ms | 18.02 ms | -0.92 | 8 of 8 |
+
+The pieces add up to 0.5 to 0.6 ms, so take the whole tick's figure as about
+that. An earlier 6-round run had the tick total at -0.52 ms but faster in only
+3 of 6. The p95 shows no clear change.
+
+Fights are the same: every fingerprint matches main's, over seven stress
+battles (combat, idle and march) and attack s3, breach s2, tank s1, tactics s5,
+trenches s2, town s2 and an AI battle on seed 3. Tests: `unit_grid.gd` has men
+fall and change squads after the grid is built, and follows a list that
+changes from build to build, against the world's own cells.
+
+A trap when comparing builds through the test port: a `load` takes the stress
+battle's `stress_mode`, `units` and `vehicles` from the request, not from the
+command line. Without them every "idle" or "march" run is a 500-man combat one.
+
 ## The side's map intel reads the squads' flat contact lists (14 December 2026)
 
 Twice a second the host sums up each side for the map (`Rules.team_summary`):

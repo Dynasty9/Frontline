@@ -210,6 +210,58 @@ impl GroundView {
         self.nav = None;
     }
 
+    /// TerrainMap.conceal_contacts over the map's arrays (`n` cells across,
+    /// `h` from its middle to its edge): `values` with each man's factor
+    /// multiplied by how well the ground he stands on hides him. The arrays
+    /// are only read, and let go of on return.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn conceal(
+        meta: PackedInt32Array,
+        mut values: PackedFloat64Array,
+        n: i64,
+        h: f64,
+        base: PackedByteArray,
+        netted: PackedByteArray,
+        trench: PackedByteArray,
+        crater: PackedByteArray,
+        rubble: PackedByteArray,
+        woods: PackedByteArray,
+    ) -> PackedFloat64Array {
+        let size = (n.max(0) * n.max(0)) as usize;
+        let cells = [&base, &netted, &trench, &crater, &rubble, &woods];
+        if n <= 0 || meta.len() != values.len() || cells.iter().any(|a| a.len() != size) {
+            godot_error!("GroundView.conceal: arrays that don't agree");
+            return values;
+        }
+        let [base, netted, trench, crater, rubble, woods] = cells.map(|a| a.as_slice());
+        let cell = |v: f64| ((v + h).floor() as i64).clamp(0, n - 1);
+        for (m, v) in meta
+            .as_slice()
+            .chunks_exact(3)
+            .zip(values.as_mut_slice().chunks_exact_mut(3))
+        {
+            if m[2] != 0 {
+                continue; // (a vehicle)
+            }
+            let i = (cell(v[1]) * n + cell(v[0])) as usize;
+            let net = if netted[i] > 0 { 0.5 } else { 1.0 };
+            let c = if trench[i] > 0 {
+                0.7 * net
+            } else if base[i] >= WATER {
+                net
+            } else if crater[i] > 0 {
+                0.85 * net
+            } else if rubble[i] == 0 && woods[i] > 0 && base[i] != ROAD {
+                0.6 * net
+            } else {
+                net
+            };
+            v[2] *= c;
+        }
+        values
+    }
+
     #[func]
     fn is_held(&self) -> bool {
         self.held

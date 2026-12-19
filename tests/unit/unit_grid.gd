@@ -168,3 +168,72 @@ func test_units_taken_off_in_the_tick_are_never_named() -> void:
 	var by_grid := _asks_after_despawns(true)
 	for i in by_cells.size():
 		eq(by_grid[i], by_cells[i], "ask %d" % i)
+
+
+## Men fall, change squads and lose theirs after the tick's grid is built: a
+## shot is heard by the squads as they stand at that moment (the grid reads
+## each man's life and squad from his row in SoldierBody's table).
+func _shuffle_squads(w: World) -> void:
+	for i in w.soldiers.size():
+		var s := w.soldiers[i]
+		match i % 7:
+			1: s.life = Soldier.Life.DOWNED
+			2: s.life = Soldier.Life.ALIVE
+			3: s.squad = w.soldiers[(i * 5 + 1) % w.soldiers.size()].squad
+			4: s.squad = null
+
+
+func test_the_squads_in_earshot_are_those_of_this_moment() -> void:
+	if not ClassDB.class_exists("UnitGrid"):
+		return
+	var wc := _world()
+	wc.perception = ClassDB.instantiate("PerceptionSearch")
+	wc._rebuild_uhash()
+	var before := _asks(wc)
+	_shuffle_squads(wc)
+	var by_cells := _asks(wc)
+	wc.free()
+	var w := _world()
+	w.perception = ClassDB.instantiate("PerceptionSearch")
+	w.grid = ClassDB.instantiate("UnitGrid")
+	w._rebuild_uhash()
+	_shuffle_squads(w)
+	var by_grid := _asks(w)
+	for i in by_cells.size():
+		eq(by_grid[i], by_cells[i], "ask %d" % i)
+	check(before != by_cells, "the changes told in some answers")
+	w.free()
+
+
+## The grid takes each unit over from its last build where it can. Men come,
+## go, hide and change places in the list from one build to the next, a few
+## at a time and many at once, and every build must still give what a world's
+## own cells give.
+func test_a_changing_list_is_followed_from_build_to_build() -> void:
+	if not ClassDB.class_exists("UnitGrid"):
+		return
+	var w := _world()
+	w.perception = ClassDB.instantiate("PerceptionSearch")
+	var kept: RefCounted = ClassDB.instantiate("UnitGrid")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var away: Array[Soldier] = []
+	for round_no in 12:
+		for k in [0, 1, 3, 40][round_no % 4]:
+			var i := rng.randi_range(0, w.soldiers.size() - 1)
+			match rng.randi_range(0, 3):
+				0: away.append(w.soldiers.pop_at(i))
+				1: w.soldiers[i].life = Soldier.Life.HIDDEN
+				2: w.soldiers[i].life = Soldier.Life.ALIVE
+				3: w.soldiers.append(w.soldiers.pop_at(i))
+		if round_no % 3 == 2:
+			w.soldiers.append_array(away)
+			away.clear()
+		w._rows.clear()  # (the list changed behind the world's back: its rows are looked up afresh)
+		w.grid = null
+		w._rebuild_uhash()
+		var by_cells := _asks(w)
+		w.grid = kept
+		w._rebuild_uhash()
+		eq(_asks(w), by_cells, "build %d" % round_no)
+	w.free()

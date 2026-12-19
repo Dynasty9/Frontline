@@ -1,7 +1,17 @@
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 
 use godot::classes::Node3D;
 use godot::prelude::*;
+
+use crate::soldier_body::{row_of, squad_if, Row};
+
+/// A unit the grid has met, and (a Soldier) his row in SoldierBody's table.
+#[derive(Clone)]
+struct Known {
+    unit: Gd<Node3D>,
+    row: Option<Row>,
+}
 
 /// Every soldier (not hidden) and vehicle, filed in square cells by where it
 /// stood at the start of a tick: what World asks "who is near here" of all
@@ -16,12 +26,13 @@ use godot::prelude::*;
 pub struct UnitGrid {
     base: Base<RefCounted>,
     cell: f64,
-    units: Vec<Option<Gd<Node3D>>>,
-    // every unit met so far, by instance id, with the last build it was in
-    // and its place in that build's list: most are the same from one tick to
-    // the next, so each is checked to be a Node3D only the first time
-    known: HashMap<i64, (Gd<Node3D>, u32, u32)>,
-    build: u32,
+    // the last build's list, and each unit's instance id (0: none)
+    units: Vec<Option<Known>>,
+    ids: Vec<i64>,
+    // every unit met so far, by instance id: most are the same from one tick
+    // to the next, so each is checked to be a Node3D, and his row looked for,
+    // only the first time
+    known: HashMap<i64, Known>,
     team: Vec<i32>,
     soldier: Vec<bool>,
     // the cells over the units' bounding box, x-major: cell i holds
@@ -53,7 +64,8 @@ impl UnitGrid {
     /// nor on none when it is 0 or more, soldiers only if asked, standing
     /// within r of it now (the world's sum: dx * dx + dz * dz <= r * r, in
     /// doubles from the units' floats), and on another side than `not_team`
-    /// and on a side when that is 0 or more: each handed to `f` in turn.
+    /// and on a side when that is 0 or more: each handed to `f` in turn, with
+    /// its place in the list. `wanted` is asked before a unit is measured.
     #[allow(clippy::too_many_arguments)]
     fn near_each(
         &self,
@@ -63,7 +75,8 @@ impl UnitGrid {
         enemy_of: i32,
         soldiers_only: bool,
         not_team: i32,
-        mut f: impl FnMut(&Gd<Node3D>),
+        wanted: impl Fn(usize) -> bool,
+        mut f: impl FnMut(usize, &Gd<Node3D>),
     ) {
         if self.start.is_empty() {
             return;
@@ -83,12 +96,17 @@ impl UnitGrid {
                     if not_team >= 0 && (t == not_team || t < 0) {
                         continue;
                     }
-                    let Some(e) = &self.units[u] else { continue };
+                    if !wanted(u) {
+                        continue;
+                    }
+                    let Some(Known { unit: e, .. }) = &self.units[u] else {
+                        continue;
+                    };
                     let p = e.get_position();
                     let dx = p.x as f64 - x;
                     let dz = p.z as f64 - z;
                     if dx * dx + dz * dz <= r2 {
-                        f(e);
+                        f(u, e);
                     }
                 }
             }
@@ -105,9 +123,16 @@ impl UnitGrid {
         not_team: i32,
     ) -> VarArray {
         let mut out = VarArray::new();
-        self.near_each(x, z, r, enemy_of, soldiers_only, not_team, |e| {
-            out.push(&e.to_variant())
-        });
+        self.near_each(
+            x,
+            z,
+            r,
+            enemy_of,
+            soldiers_only,
+            not_team,
+            |_| true,
+            |_, e| out.push(&e.to_variant()),
+        );
         out
     }
 
@@ -147,8 +172,8 @@ impl UnitGrid {
                     if !self.soldier[u] {
                         continue;
                     }
-                    if let Some(e) = &self.units[u] {
-                        f(e);
+                    if let Some(k) = &self.units[u] {
+                        f(&k.unit);
                     }
                 }
             }
@@ -190,7 +215,8 @@ impl UnitGrid {
         let n = team.len();
         self.start.clear();
         self.items.clear();
-        self.units.clear();
+        let mut last = std::mem::take(&mut self.units);
+        let last_ids = std::mem::take(&mut self.ids);
         self.team.clear();
         self.soldier.clear();
         if units.len() != n
@@ -204,27 +230,39 @@ impl UnitGrid {
         self.cell = cell;
         self.team.extend_from_slice(team);
         self.soldier.extend(soldier.iter().map(|&s| s != 0));
-        self.build = self.build.wrapping_add(1);
-        let build = self.build;
+        self.units.reserve(n);
+        self.ids.reserve(n);
+        // (the list is the last one over again but for who has come, gone or
+        // been hidden: each is looked for where the last one's left off, and
+        // only if he isn't there among all those met)
+        let mut next = 0;
         for (u, v) in units.iter_shared().enumerate() {
-            let e = match v.object_id_unchecked() {
-                Some(id) => match self.known.get_mut(&id.to_i64()) {
-                    Some((e, seen, at)) => {
-                        *seen = build;
-                        *at = u as u32;
-                        Some(e.clone())
-                    }
-                    None => v.try_to::<Gd<Node3D>>().ok().inspect(|e| {
-                        self.known.insert(id.to_i64(), (e.clone(), build, u as u32));
-                    }),
-                },
-                None => None,
-            };
-            self.units.push(e);
+            let id = v.object_id_unchecked().map_or(0, |id| id.to_i64());
+            self.ids.push(id);
+            let ahead = last_ids.iter().skip(next).take(4);
+            if let Some(past) = ahead.into_iter().position(|&i| i == id) {
+                next += past + 1;
+                if let Some(k) = last[next - 1].take() {
+                    self.units.push(Some(k));
+                    continue;
+                }
+            }
+            let mut unit = self.known.get(&id).cloned();
+            if unit.is_none() && id != 0 {
+                unit = v.try_to::<Gd<Node3D>>().ok().map(|e| Known {
+                    unit: e,
+                    row: if self.soldier[u] { row_of(id) } else { None },
+                });
+                if let Some(k) = &unit {
+                    self.known.insert(id, k.clone());
+                }
+            }
+            self.units.push(unit);
         }
         // (the units gone from the field: not kept past a few builds' worth)
         if self.known.len() > 2 * n + 64 {
-            self.known.retain(|_, (_, seen, _)| *seen == build);
+            let here: HashSet<i64> = self.ids.iter().copied().collect();
+            self.known.retain(|id, _| here.contains(id));
         }
         let mut keys: Vec<Option<(i64, i64)>> = Vec::with_capacity(n);
         let (mut x0, mut z0, mut x1, mut z1) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
@@ -281,12 +319,10 @@ impl UnitGrid {
         let Some(id) = unit.object_id_unchecked() else {
             return;
         };
-        if let Some((_, seen, at)) = self.known.remove(&id.to_i64()) {
-            if seen == self.build {
-                if let Some(u) = self.units.get_mut(at as usize) {
-                    *u = None;
-                }
-            }
+        let id = id.to_i64();
+        self.known.remove(&id);
+        for (u, _) in self.ids.iter().enumerate().filter(|(_, &i)| i == id) {
+            self.units[u] = None;
         }
     }
 
@@ -345,13 +381,27 @@ impl UnitGrid {
             .get_or_insert_with(|| (StringName::from("squad"), StringName::from("life")))
             .clone();
         let mut out = VarArray::new();
+        // (a man's row says whether he lives and which squad is his; most
+        // are in one that's listed already, and needn't even be measured)
+        let listed: RefCell<Vec<Row>> = RefCell::default();
+        let row = |u: usize| self.units[u].as_ref().and_then(|k| k.row);
+        let wanted = |u: usize| match row(u).and_then(|r| squad_if(r, alive)) {
+            Some(Some(sq)) => !listed.borrow().contains(&sq),
+            Some(None) => false,
+            None => true, // (no row: ask him below)
+        };
         let mut seen: Vec<InstanceId> = Vec::new();
-        self.near_each(x, z, r, -1, true, team, |e| {
+        self.near_each(x, z, r, -1, true, team, wanted, |u, e| {
+            let squad = row(u).and_then(|r| squad_if(r, alive)).flatten();
             let sq = e.get(&squad_n);
             let Some(id) = sq.object_id_unchecked() else {
                 return;
             };
-            if e.get(&life_n).try_to::<i32>().ok() != Some(alive) || seen.contains(&id) {
+            if squad.is_none() && e.get(&life_n).try_to::<i32>().ok() != Some(alive) {
+                return;
+            }
+            listed.borrow_mut().extend(squad);
+            if seen.contains(&id) {
                 return;
             }
             seen.push(id);

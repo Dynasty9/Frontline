@@ -331,7 +331,7 @@ impl Default for SquadRow {
 /// A row of one of the tables: its index, and which use of that index (a
 /// freed row is reused, and a man may outlive his squad's handle).
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct Row {
+pub(crate) struct Row {
     slot: usize,
     gen: u32,
 }
@@ -790,6 +790,35 @@ fn free_row(row: Row, men: bool) {
             }
         }
     });
+}
+
+/// The row of the Soldier with this instance id, if he has one (his _init
+/// gives it him: set_me). It goes through them all: for a man met the first
+/// time, not for every tick.
+pub(crate) fn row_of(id: i64) -> Option<Row> {
+    TABLE.with_borrow(|t| {
+        let at = |m: &Man| {
+            m.me.as_ref()
+                .is_some_and(|e| e.instance_id_unchecked().to_i64() == id)
+        };
+        t.men.iter().position(at).map(|slot| Row {
+            slot,
+            gen: t.men_gen[slot],
+        })
+    })
+}
+
+/// Whether the man in this row is in a squad and his life is `life`, and
+/// which squad (its row: one squad, one row). None if the row isn't his any
+/// more.
+pub(crate) fn squad_if(row: Row, life: i32) -> Option<Option<Row>> {
+    TABLE.with_borrow(|t| {
+        if t.men_gen[row.slot] != row.gen {
+            return None;
+        }
+        let m = &t.men[row.slot];
+        Some(m.squad.filter(|_| m.life == life))
+    })
 }
 
 /// Lets go of what the table holds of the engine's (the men's nodes and
@@ -1542,7 +1571,7 @@ row_api!(SoldierBody, men, [
     fn grid_rows(slots: PackedInt32Array, men: VarArray, time: f64) -> VarArray {
         let slots = slots.as_slice();
         let n = slots.len().min(men.len());
-        let mut ents = VarArray::new();
+        let mut listed: Vec<usize> = Vec::with_capacity(n);
         let mut xz: Vec<f64> = Vec::with_capacity(n * 2);
         let mut team: Vec<i32> = Vec::with_capacity(n);
         let mut meta: Vec<i32> = Vec::with_capacity(n * 3);
@@ -1553,12 +1582,17 @@ row_api!(SoldierBody, men, [
                 if m.life == LIFE_HIDDEN {
                     continue;
                 }
-                let v = men.at(k);
-                let Ok(e) = v.try_to::<Gd<Node3D>>() else {
-                    continue;
+                // (his row holds him: taking him out of `men` as a Node3D
+                // has the engine look up what he is, every man every tick)
+                let pos = if let Some(me) = &m.me {
+                    me.get_position()
+                } else {
+                    let Ok(e) = men.at(k).try_to::<Gd<Node3D>>() else {
+                        continue;
+                    };
+                    e.get_position()
                 };
-                let pos = e.get_position();
-                ents.push(&v);
+                listed.push(k);
                 xz.push(pos.x as f64);
                 xz.push(pos.z as f64);
                 team.push(m.team);
@@ -1580,6 +1614,14 @@ row_api!(SoldierBody, men, [
             }
         });
         let count = team.len();
+        let mut ents = VarArray::new();
+        if count == men.len() {
+            ents.extend_array(&men); // (nobody left out: the engine copies the lot)
+        } else {
+            for k in listed {
+                ents.push(&men.at(k));
+            }
+        }
         let mut out = VarArray::new();
         out.push(&ents.to_variant());
         out.push(&PackedFloat64Array::from(xz.as_slice()).to_variant());
