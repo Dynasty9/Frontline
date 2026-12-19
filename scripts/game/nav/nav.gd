@@ -843,9 +843,9 @@ func _hier_path(h: HNav, g: NavRaster, a: Vector2i, b: Vector2i, team: int, care
 	# A man shifting a few metres within one cluster can use that small grid.
 	# If a wall divides it, the abstract graph can still find a way around.
 	if h.cluster_of(a) == h.cluster_of(b):
-		out = h.local_grid(h.cluster_of(a)).get_id_path(a, b)
-		if not out.is_empty():
-			return out
+		var near := h.leg_path(h.cluster_of(a), a, b)
+		if not near.is_empty():
+			return near
 	var wps: Array[Vector2i] = h.route(a, b, team, care)
 	if wps.size() < 2:
 		return out

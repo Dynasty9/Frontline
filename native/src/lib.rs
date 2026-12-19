@@ -1,5 +1,6 @@
 use godot::prelude::*;
 
+mod cell_pockets;
 mod cluster_costs;
 mod formation_ground;
 mod ground_view;

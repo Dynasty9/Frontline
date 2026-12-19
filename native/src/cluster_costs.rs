@@ -452,6 +452,64 @@ impl ClusterCosts {
         out
     }
 
+    /// What walking from `from` to each of `cells` (x, then z) costs inside the
+    /// `c`-cell square at `corner`, each as HNav._local_cost gives it: a
+    /// route's end to every entrance of its square. Empty if the inputs don't
+    /// fit together.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn costs_from(
+        &mut self,
+        solid: PackedByteArray,
+        weight: PackedFloat32Array,
+        side: i64,
+        corner: Vector2i,
+        c: i64,
+        from: Vector2i,
+        cells: PackedInt32Array,
+    ) -> PackedFloat64Array {
+        let (x0, z0) = (corner.x as i64, corner.y as i64);
+        if side < 1
+            || !(1..=255).contains(&c)
+            || x0 < 0
+            || z0 < 0
+            || x0 + c > side
+            || z0 + c > side
+            || solid.len() != (side * side) as usize
+            || weight.len() != (side * side) as usize
+        {
+            return PackedFloat64Array::new();
+        }
+        let c = c as usize;
+        if self.leg_grid.as_ref().is_none_or(|g| g.c != c) {
+            self.leg_grid = Some(Grid::new(c));
+        }
+        let grid = self.leg_grid.as_mut().unwrap();
+        let inside = |x: i32, z: i32| -> Option<(usize, usize)> {
+            let (x, z) = (x as i64 - x0, z as i64 - z0);
+            (x >= 0 && z >= 0 && x < c as i64 && z < c as i64).then_some((x as usize, z as usize))
+        };
+        let Some(a) = inside(from.x, from.y).map(|(x, z)| grid.at(x, z)) else {
+            return PackedFloat64Array::new();
+        };
+        let mut to = Vec::with_capacity(cells.len() / 2);
+        for cell in cells.as_slice().chunks_exact(2) {
+            let Some((x, z)) = inside(cell[0], cell[1]) else {
+                return PackedFloat64Array::new();
+            };
+            to.push(grid.at(x, z));
+        }
+        grid.load(
+            solid.as_slice(),
+            weight.as_slice(),
+            side as usize,
+            x0 as usize,
+            z0 as usize,
+        );
+        let out: Vec<f64> = to.iter().map(|&b| grid.cost(a, b)).collect();
+        PackedFloat64Array::from(out.as_slice())
+    }
+
     /// `solid` and `weight` are the whole map's cells, `side` across;
     /// `corners` each cluster's first cell (x, then z), the clusters `c`
     /// cells across; `counts` how many entrances each cluster has and `cells`
