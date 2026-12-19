@@ -60,6 +60,11 @@ var landform: Landform
 var slopes := PackedFloat32Array()
 var vehicle_slopes := PackedFloat32Array()
 var landform_progress := 0.0
+## Moved on by whatever can change how high the ground is under a man who stays
+## where he is in a battle: a shell hole, a bridge's deck laid or fallen
+## (refresh_cells, as WaterMap.set_deck ends), trench works put down. While it
+## stands, the height a soldier found under him still holds (Soldier._ground).
+var heights_rev := 0
 
 
 func _init(w: Variant) -> void:
@@ -90,6 +95,7 @@ func install_landform(samples: PackedFloat32Array, crags := true) -> void:
 	landform.peak = 0.0
 	for h in samples:
 		landform.peak = maxf(landform.peak, h)
+	heights_rev += 1
 	if samples.is_empty():
 		landform_progress = 1.0
 		return
@@ -771,8 +777,10 @@ func structure_changed(st: Variant, added := true) -> void:
 	if st.skind == StructureKind.TREE:
 		_tree_woods(st.position, 1 if added else -1)
 		return
-	if st.skind == StructureKind.TRENCH and world.atmo and world.atmo.trench_net:
-		world.atmo.trench_net.mark_dirty()
+	if st.skind == StructureKind.TRENCH:
+		heights_rev += 1
+		if world.atmo and world.atmo.trench_net:
+			world.atmo.trench_net.mark_dirty()
 	if st.skind == StructureKind.CAMO_NET:
 		_nets_changed(st, added)
 		return
@@ -1270,6 +1278,7 @@ func refresh_cells(cells: PackedInt32Array) -> void:
 	var nav: Variant = world.nav
 	if world:
 		world.ground_written()
+	heights_rev += 1
 	for i in cells:
 		var lvl: int = cov[i] - 1
 		var d: int = cdir[i]
@@ -1358,6 +1367,14 @@ func add_crater(p: Vector3, size: float) -> void:
 	version += 1
 
 
+## Lends the soldiers' native walking step the ground's heights and the bridges'
+## decks, beside the cells World.bind_ground gave it, till it lets go of them
+## all: at the end of the soldiers' tick, or before a shell hole is written.
+func lend_heights() -> void:
+	var water: WaterMap = world.water
+	(world.ground_view as GroundView).hold_heights(dh, DN, DRES, water.deck if water else PackedByteArray())
+
+
 ## Total ground height at p, bilinear between samples, including geology and craters.
 func deform_at(p: Vector3) -> float:
 	var fx := (p.x + H) * DRES - 0.5
@@ -1395,6 +1412,9 @@ func _stamp_crater(p: Vector3, size: float) -> void:
 	var z1 := mini(DN - 1, ceili(cz + ext * DRES))
 	if x1 < x0 or z1 < z0:
 		return  # off the edge of the map
+	if world:
+		world.ground_written()
+	heights_rev += 1
 	for z in range(z0, z1 + 1):
 		var wz := (z + 0.5) / DRES - H
 		for x in range(x0, x1 + 1):
