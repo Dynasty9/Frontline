@@ -1,6 +1,6 @@
 extends UnitTest
-## Bringing a man up close (SoldierModel.build): one who wears the animated
-## character is made with only what it carries, and shares with every other man
+## Bringing a man up close (SoldierModel.build): for one who wears the animated
+## character only what it carries is made, and he shares with every other man
 ## what was measured on the first. He must look just as he did when the whole of
 ## him was built and measured each time.
 
