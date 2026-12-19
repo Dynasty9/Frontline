@@ -1890,3 +1890,53 @@ Test: `halted_men.gd`.
 What the script profiler shows next (combat, profiler on): the weapon tick's
 own work, 1.1 ms a tick over 296 men, most of whom can't fire; each round
 fired, 1.7 ms for 12 rounds; `Squad.centroid`, 0.4 ms.
+
+## Distant soldiers drawn by where they stand, not by their cell (19 December 2026)
+
+Distant men are drawn as one MultiMesh for each pose in each 64 m cell
+(`SoldierViewBatch`). Godot culls a MultiMesh by its box and takes one level of
+detail for all of it from the box's nearest point. Every group's box was the
+whole cell, 70 x 16 x 70 m, though most groups hold a handful of men. So men at
+the far side were drawn as finely as if they stood up to 70 m nearer, and
+groups out of view were drawn whenever a corner of the cell showed or could
+cast a shadow into view. The box was also fixed at -4 to 12 m up, and so left
+out men on higher ground.
+
+`SoldierViewBatch._fit` now keeps each box close round its men. It is sent to
+the renderer again only when they leave it or it has grown 6 m too large. Men
+far off are drawn 1.35 times life size (`Soldier.VIEW_GROW`), so the groups'
+`lod_bias` is 1.35 too: no man is drawn coarser than the mesh detail setting
+allows.
+
+No graphics card was reachable, so this is counts, not GPU time or FPS. Every
+distant man, the camera and the sun were recorded in two stress battles
+(480 + 20, map 2048, High; combat seed 1 at 6 moments, march seed 2 at 7), then
+drawn alone with each kind of box at 2560x1440 by a software Vulkan renderer.
+Its own counts, the mean over each battle's moments:
+
+| | Draws, picture | Draws, shadows | Triangles, picture | Triangles, shadows |
+| --- | --- | --- | --- | --- |
+| combat, High | 62 -> 30 | 103 -> 41 | 330k -> 128k | 532k -> 165k |
+| combat, finest mesh detail | 62 -> 30 | 103 -> 41 | 339k -> 165k | 560k -> 212k |
+| march, High | 40 -> 10 | 141 -> 57 | 135k -> 33k | 542k -> 207k |
+| march, finest mesh detail | 40 -> 10 | 141 -> 57 | 180k -> 41k | 707k -> 277k |
+
+Fewer at all 13 moments. A whole frame was 7,000 to 10,000 draws when last
+measured on a card, so this is a small share of one. The pictures were compared
+pair by pair, with ground under the men: they differ by scattered pixels at
+edges and in soft shadows, and nobody is missing.
+
+The boxes cost about 0.04 to 0.1 ms of script a frame, inside the noise (both
+ways switched every 10 frames of one battle on a 2-core cloud machine, the
+stand-in renderer, "distant soldiers" about 3.1 to 3.8 ms a frame; mean of
+the paired differences +0.10 ms in combat, SE 0.08, and +0.04 on the march, SE
+0.06).
+
+Drawing the whole battle in software ran out of memory on that machine (8 GB):
+record the part in question and draw it alone, as here.
+
+What the audit lists next (stand-in renderer, combat seed 1): 448 pieces under
+`atmosphere.gd` with no level of detail (863k triangles, no shadows; not looked
+into), and tank tracks (1,634 pieces, 520k triangles, again in shadows). `GunFx.Ring.put` makes three
+renderer calls for each spark and puff, about 570 puts a frame in heavy fire;
+a ring can only be sent whole, so batching them isn't a plain win.
