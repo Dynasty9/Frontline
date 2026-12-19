@@ -22,7 +22,25 @@ func _mark(p: Vector3, d: float) -> Decal:
 func test_the_browser_stays_inside_the_renderers_limits() -> void:
 	check(Vfx.WEB_SCORCHES < 64, "room is left in the 64 a view draws for craters, wrecks and grass fires")
 	eq(WebDecals.PER_INSTANCE, 8, "Godot's MAX_DECAL_CULL in drivers/gles3")
-	eq(WebDecals.CHUNK, 64.0, "the ground's chunks (Atmosphere._build_ground)")
+
+
+
+func test_chunks_are_the_grounds_own() -> void:
+	# (Atmosphere._build_ground cuts the ground into ceil(span / 64) equal
+	# chunks: on a 1 km map 17 of 61.18 m, not 64 m ones)
+	MapDims.HALF = 512.0
+	near(WebDecals.chunk_side(), 1040.0 / 17.0, 0.001, "a 1 km map's chunks")
+	var a := Atmosphere.new()
+	near(a.GROUND_HALF * 2.0 / a.GROUND_CHUNKS, WebDecals.chunk_side(), 0.001, "the chunks Atmosphere builds")
+	a.free()
+	eq(WebDecals.cell(Vector2(-520.0 + 61.0, 0.0)).x, 0, "61 m in is still the first chunk")
+	eq(WebDecals.cell(Vector2(-520.0 + 61.5, 0.0)).x, 1, "61.5 m in is the second")
+	for half: float in [1024.0, 1536.0]:
+		MapDims.HALF = half
+		var side := WebDecals.chunk_side()
+		check(side <= 64.0 and side > 60.0, "a chunk is 64 m at most")
+		var n := (half + 8.0) * 2.0 / side
+		near(n, roundf(n), 0.001, "the chunks fill the ground exactly")
 
 
 func test_ground_cells_follow_the_64_m_chunks() -> void:

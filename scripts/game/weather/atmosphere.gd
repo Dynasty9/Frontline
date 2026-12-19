@@ -578,7 +578,7 @@ var _scenery_bake: SubViewport
 var _scenery_material: ShaderMaterial
 var _terrain_probe: ReflectionProbe
 var GROUND_HALF := MapDims.HALF + 8.0
-var GROUND_CHUNKS := ceili(GROUND_HALF * 2.0 / 64.0)
+var GROUND_CHUNKS := ceili(GROUND_HALF * 2.0 / WebDecals.CHUNK_MAX)  # (WebDecals.chunk_side follows these)
 ## Chunks a side in a distant block of ground (see _build_ground), and how far
 ## from the camera a block's middle must be for it to stand in for its chunks:
 ## far enough that none of them is near enough for its fine grid (a chunk's

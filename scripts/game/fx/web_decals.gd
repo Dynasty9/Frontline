@@ -7,7 +7,7 @@ class_name WebDecals
 ## not, and draws the first 8 of them; the rest are dropped from that
 ## instance, so a mark can vanish from one ground chunk while it still shows
 ## on the next. It counts per instance, not per mesh resource: the ground's
-## 64 m chunks share their meshes but each is an instance of its own, and so
+## chunks (64 m at most) share their meshes but each is an instance of its own, and so
 ## is each road tile there (Atmosphere.road_mesh).
 ##
 ## So before a scorch or ember mark is laid in the browser, every receiver
@@ -24,8 +24,9 @@ const GROUP := &"ground_decal"
 const ROAD_TILES := &"web_road_tile"
 ## Added round every box, so the count never comes out under the renderer's.
 const MARGIN := 0.5
-## The side of the ground's chunks (Atmosphere builds them on a 64 m grid).
-const CHUNK := 64.0
+## The most the ground's chunks span: Atmosphere cuts the ground into as few
+## equal chunks as keep each within this (61.2 m on a 1 km map), chunk_side.
+const CHUNK_MAX := 64.0
 ## Drawing with the Compatibility renderer (the browser's), where the limit
 ## holds. (Not Vfx.gl, which a test sets to try the CPU particles alone.)
 static var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
@@ -57,15 +58,24 @@ static func footprint(p: Vector3, d: float) -> Rect2:
 	return Rect2(p.x - h, p.z - h, h * 2.0, h * 2.0).grow(MARGIN)
 
 
+## The side of the ground's chunks on this map, as Atmosphere._build_ground
+## cuts them: GROUND_HALF * 2 into GROUND_CHUNKS equal parts.
+static func chunk_side() -> float:
+	var span := (MapDims.HALF + 8.0) * 2.0
+	return span / ceilf(span / CHUNK_MAX)
+
+
 ## The ground chunk a point is over.
 static func cell(p: Vector2) -> Vector2i:
 	var half := MapDims.HALF + 8.0
-	return Vector2i(floori((p.x + half) / CHUNK), floori((p.y + half) / CHUNK))
+	var side := chunk_side()
+	return Vector2i(floori((p.x + half) / side), floori((p.y + half) / side))
 
 
 static func cell_rect(c: Vector2i) -> Rect2:
 	var half := MapDims.HALF + 8.0
-	return Rect2(-half + c.x * CHUNK, -half + c.y * CHUNK, CHUNK, CHUNK)
+	var side := chunk_side()
+	return Rect2(-half + c.x * side, -half + c.y * side, side, side)
 
 
 ## The ground chunks `r` reaches.
