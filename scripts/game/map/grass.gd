@@ -1744,7 +1744,7 @@ global uniform float rain_wet;  // how soaked everything out in the weather is (
 // float apiece took 32 of them with the engine's own, and Metal allows 31)
 varying vec4 blade_v;  // h (up the blade), head (a reed's seed head), g, rnd
 varying vec4 ground_v;  // wet, beaten (round a helipad, how hard its downwash has dried and flattened it, Grass.wash_at), burnt, soiled (earth a shell threw over it, BattleScars)
-varying vec2 snow_v;  // drifted ((snow) lying deep 1, thin where the wind or the sun has thinned it 0, SnowLie), thawed ((snow) melted off by a fire or an engine, SnowMelt)
+varying vec3 snow_v;  // drifted ((snow) lying deep 1, thin where the wind or the sun has thinned it 0, SnowLie), thawed ((snow) melted off by a fire or an engine, SnowMelt); and edge (how near the grass's reach: 1 at its last blades)
 #ifdef CLOUD_PATTERN
 varying float cloud_v;  // the sunlight the clouds let through at the blade
 #endif
@@ -1773,6 +1773,7 @@ void vertex() {
 	// tuft at its own distance (30 m, Grass.REACH_BAND): no line where it stops
 	float far = distance(o, CAMERA_POSITION_WORLD) + (fract(rnd * 13.71) - 0.5) * 12.0;
 	VERTEX *= 1.0 - smoothstep(grass_reach - 30.0, grass_reach - 6.0, far);
+	float edge = smoothstep(grass_reach - 60.0, grass_reach - 6.0, far);
 	// nothing grows in a trench
 	if (trench_disturbed(trench_mask, (o.xz + __MAP_HALF__) / __MAP_SIZE__, 0.85 / __MAP_SIZE__) > 0.1) {
 		VERTEX *= 0.0;
@@ -1810,7 +1811,7 @@ void vertex() {
 	VERTEX.z += sway * 0.5;
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.6));
 	ground_v = vec4(INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.a, burnt, marks.b);
-	snow_v = vec2(drifted, thawed);
+	snow_v = vec3(drifted, thawed, edge);
 }
 
 void fragment() {
@@ -1856,6 +1857,11 @@ void fragment() {
 	// soaked blades go darker and deeper green, the water filling the
 	// fine hairs and dust that scattered the light back pale
 	col *= 1.0 - rain_wet * 0.3 * (1.0 - snow_cover);
+	// Far off the meadow under the grass reads darker and duller than close by
+	// (its scans' fine light and dark average out, the haze takes the yellow):
+	// the last blades take on that tone, so where they end the green goes on.
+	float edge = snow_v.z;
+	col *= mix(vec3(1.0), vec3(0.62, 0.62, 0.86), edge);
 	ALBEDO = col;
 	// and the water beaded on them glints: a lamp or a pair of headlights
 	// facing the eye throws a dim sheen across the wet verge (WetLights)
@@ -1866,7 +1872,7 @@ void fragment() {
 		EMISSION += wet_light_sheen(wp, wn, CAMERA_POSITION_WORLD, rain_wet * (1.0 - snow_cover) * (1.0 - burnt)) * (0.3 + 2.4 * rnd * rnd * rnd);
 	}
 	ROUGHNESS = 0.85;
-	BACKLIGHT = vec3(0.35, 0.4, 0.15) * h * (1.0 - burnt) * (1.0 - snow_cover * (1.0 - thawed) * 0.7);
+	BACKLIGHT = vec3(0.35, 0.4, 0.15) * h * (1.0 - burnt) * (1.0 - snow_cover * (1.0 - thawed) * 0.7) * (1.0 - 0.6 * edge);
 	AO = mix(0.78, 1.0, h);
 	AO_LIGHT_AFFECT = 0.6;
 	// CLOUD_FRAGMENT cloud_v
