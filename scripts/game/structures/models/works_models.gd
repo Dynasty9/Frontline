@@ -68,6 +68,8 @@ static func build(st: Variant, model: Node3D, rng: RandomNumberGenerator, bags: 
 
 # --- helpers ---------------------------------------------------------------------------
 
+## One part: `mesh` at `p`, turned by `rot`, in `kind`'s material (tinted by `col`
+## when it is a Color). The dock and the trench fittings build with it too.
 static func _mk(root: Node3D, mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col: Variant = null, shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
