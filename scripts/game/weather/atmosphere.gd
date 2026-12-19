@@ -1870,7 +1870,7 @@ func _process(_dt: float) -> void:
 		var cam := get_viewport().get_camera_3d()
 		if cam:
 			ground_cache.snow = maxf(snow_cover, 0.0)
-			ground_cache.step(cam.global_position)
+			ground_cache.step(cam.global_position, -cam.global_basis.z)
 	if _vc_on:
 		_vclouds_step(_dt)
 	if world:

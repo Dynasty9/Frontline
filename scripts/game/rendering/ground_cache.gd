@@ -36,6 +36,15 @@ const PASSES := 4
 ## tiles baked a frame (FL_GC_TILES): each has viewports of its own, a pass
 ## each, on layers of their own (render layers 10 to 19: two at most)
 static var TILES_A_FRAME := clampi(_env_int("FL_GC_TILES", 2), 1, 2)
+## How far ahead of the camera each ring's middle is put, in parts of its
+## reach (FL_GC_AHEAD). Behind the camera is ground nobody sees, and a ring
+## round the camera reached too short ahead: a ring only serves pixels whose
+## footprint is about its spacing, and those lie out to some 1.8 x its reach
+## (a third of the view read from the cache, on the Mac; ahead, two thirds).
+static var AHEAD := clampf(_env_float("FL_GC_AHEAD", 0.75), 0.0, 0.95)
+## re-baked as the camera moves (what fades with distance): once it has moved
+## this part of the way to a tile, and only one such tile a frame
+const STALE_PART := 0.2
 ## the ground's settings that only its lighting and haze read, which change
 ## as the day goes by: never a reason to bake again (nor the unit_shade_*
 ## arrays, which UnitShade fills in place as the men move)
@@ -71,6 +80,7 @@ var _plane: MeshInstance3D
 ## render thread, before that frame's drawing)
 var _drawing: Array = []
 var _full_at := Vector2.INF  # where the camera was when every tile was found baked (step looks again once it moves, or a tile goes)
+var _ahead := Vector2.ZERO  # the way the camera looks, over the ground (step)
 var _pending := {}  # Vector3i(ring, tile x, tile z): drawn, not copied in yet (the next pick passes them by)
 var _param_key := 0
 var _param_names: Array[String] = []
@@ -216,8 +226,11 @@ func _create_textures() -> void:
 
 
 ## (every frame) The rings follow the camera; the next tiles baked.
-func step(eye: Vector3) -> void:
+func step(eye: Vector3, look := Vector3.ZERO) -> void:
 	var t0 := Time.get_ticks_usec()
+	var flat := Vector2(look.x, look.z)
+	# (looking straight down, nowhere is ahead)
+	_ahead = flat / maxf(flat.length(), 0.3)
 	_step(eye)
 	_stats.usec += Time.get_ticks_usec() - t0
 	if debug:
@@ -257,7 +270,14 @@ func _step(eye: Vector3) -> void:
 		invalidate_all()
 	var moved := false
 	for r in RINGS:
-		var mid := Vector2i(floori(eye.x / tile_size(r)), floori(eye.z / tile_size(r)))
+		var ts := tile_size(r)
+		var at := Vector2(eye.x, eye.z) + _ahead * AHEAD * float(READY_TILES / 2 - 1) * ts
+		var mid := Vector2i(floori(at.x / ts), floori(at.y / ts))
+		# (a tile's leeway once placed, so turning on the spot doesn't drag the
+		# rings round a tile at a time, each move baking a row again)
+		var off := mid - _middle[r]
+		if _middle[r].x < (1 << 29) and maxi(absi(off.x), absi(off.y)) <= 1 and _in_ring(r, Vector2i(floori(eye.x / ts), floori(eye.z / ts))):
+			continue
 		if mid != _middle[r]:
 			_middle[r] = mid
 			# tiles now outside the ring are dropped: their slots hold another's
@@ -287,6 +307,10 @@ func _pick(eye: Vector3) -> void:
 			if k == 0:
 				_full_at = Vector2(eye.x, eye.z)
 			break
+		# (one stale tile a frame at most: moving, the camera keeps finding them)
+		if next[2] and k > 0:
+			break
+		next.resize(2)
 		next.append(Vector2(eye.x, eye.z))
 		_draw(next, eye, k)
 		_pending[Vector3i(next[0], next[1].x, next[1].y)] = true
@@ -378,18 +402,18 @@ func _next_tile(eye: Vector3) -> Array:
 					continue
 				var d := at.distance_to(Vector2((t.x + 0.5) * ts, (t.y + 0.5) * ts))
 				if _baked[r].has(t):
-					# (stale once the camera has moved a tenth of the way to it,
+					# (stale once the camera has moved a fifth of the way to it,
 					# or a tile, whichever is more)
 					var moved := at.distance_to(_baked[r][t])
-					if moved >= maxf(ts, d * 0.1) and moved / maxf(d, 1.0) > stale_most:
+					if moved >= maxf(ts, d * STALE_PART) and moved / maxf(d, 1.0) > stale_most:
 						stale_most = moved / maxf(d, 1.0)
-						stale = [r, t]
+						stale = [r, t, true]
 					continue
 				if d < best_d:
 					best_d = d
 					best = t
 		if best_d < INF:
-			return [r, best]
+			return [r, best, false]
 	return stale
 
 
