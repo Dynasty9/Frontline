@@ -54,6 +54,19 @@ static func _zeroed_storage(device: RenderingDevice, bytes: int) -> RID:
 	return device.storage_buffer_create(bytes, _zeros(bytes))
 
 
+## A sampler on `device` that clamps at the texture's edges, so taps past the
+## border repeat the edge texel instead of wrapping to the far side; `linear`
+## blends between texels, otherwise it reads the nearest one.
+static func _clamped_sampler(device: RenderingDevice, linear: bool) -> RID:
+	var state := RDSamplerState.new()
+	if linear:
+		state.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+		state.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	state.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
+	state.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
+	return device.sampler_create(state)
+
+
 static func _zeros(bytes: int) -> PackedByteArray:
 	var zero := PackedByteArray()
 	zero.resize(bytes)

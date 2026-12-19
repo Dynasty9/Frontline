@@ -87,10 +87,7 @@ func _setup() -> void:
 	if not _shader.is_valid():
 		return
 	_pipe = rd.compute_pipeline_create(_shader)
-	var sn := RDSamplerState.new()
-	sn.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	sn.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	_nearest = rd.sampler_create(sn)
+	_nearest = _clamped_sampler(rd, false)
 	_ubo = _zeroed_ubo(rd, PARAMS * 4)
 	_ready_rd = true
 

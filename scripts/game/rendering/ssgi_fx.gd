@@ -135,16 +135,8 @@ func _setup() -> void:
 	for k: Variant in PASSES:
 		if not _compile(k, String(PASSES[k])):
 			return
-	var ss := RDSamplerState.new()
-	ss.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	ss.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	ss.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	ss.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	_sampler = rd.sampler_create(ss)
-	var sn := RDSamplerState.new()
-	sn.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	sn.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	_nearest = rd.sampler_create(sn)
+	_sampler = _clamped_sampler(rd, true)
+	_nearest = _clamped_sampler(rd, false)
 	_ubo = _zeroed_ubo(rd, PARAMS * 4)
 	_cam_buf = _zeroed_storage(rd, CAM_FLOATS * 4)
 	_ready_rd = true
