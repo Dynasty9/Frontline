@@ -375,6 +375,35 @@ separate from the simulation work. Since solo play runs the simulation in its
 own process, a slow tick no longer costs frames directly, but it still makes
 units react late.
 
+**Done (skeletons nobody poses, 19 December 2026).** Godot gives every
+`Skeleton3D` a `PhysicalBoneSimulator3D`, and a skeleton with any such modifier
+under it works its whole pose out again every frame, whether or not a bone
+moved and whether or not it is shown. Each man with a model of his own has two
+skeletons, so a battle had 80 to 600 doing that. The game uses no skeleton
+modifiers (`SkinnedRagdoll` poses the bones itself), so
+`MocapCharacter.still_unless_posed` sets their modifiers to manual, and a
+skeleton is worked out only when it is posed. Set any new character's skeleton
+the same way.
+
+Both ways switched in alternating blocks of 20 frames of one battle (2-core
+cloud VM, 480 + 20, map 2048, High, the dummy renderer, so main-thread time
+only; means of the blocks' medians, ms a frame):
+
+| Case | Flush | Whole frame |
+| --- | --- | --- |
+| combat, seed 1 | 12.60 -> 9.62, lower in 30 of 30 | 41.95 -> 37.81, 23 of 30 |
+| combat, seed 3 | 11.35 -> 9.03, 28 of 32 | 39.38 -> 36.40, 19 of 32 |
+| march, seed 2 | 6.91 -> 6.25, 39 of 54 | 22.56 -> 21.79, 35 of 54 |
+
+Measured the same way on the way there:
+
+- **No gain:** keeping the hidden model of a man drawn as a distant figure from
+  following him about (`top_level` while hidden), in combat and on the march.
+- **Still the largest part of the flush:** the interface, 4.9 ms a frame on the
+  march and 7.2 in combat with all of it hidden. The order of battle is about
+  0.6 of that. The battlefield overlay (`hud_overlay.gd`) wasn't hidden on its
+  own, but its timers add up to more than any other part's.
+
 ## The loop for every performance change
 
 1. Pick the largest measured item in the current breakdown.
