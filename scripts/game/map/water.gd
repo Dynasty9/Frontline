@@ -621,7 +621,7 @@ func set_deck(c: Vector3, half: Vector2, yaw: float, on: bool) -> int:
 	# (the host's boats: a fallen span opens the river under it to them, and a
 	# deck closes it)
 	if world.nav != null and world.nav.has_boats:
-		world.nav.build_boat_grid(self)
+		world.nav.boats_under(changed, self)
 	return changed.size()
 
 
