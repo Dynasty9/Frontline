@@ -127,7 +127,7 @@ static func grenade_close(s: Soldier) -> bool:
 ## Nobody else is already dealing with it.
 static func _free(g: Projectile) -> bool:
 	var h: Soldier = g.handler
-	return h == null or not is_instance_valid(h) or h.gone or h.life != Soldier.Life.ALIVE or not (h.task in _TASKS_ON_GRENADE or h.act_kind in _GRENADE_REFLEXES)
+	return not is_instance_valid(h) or h.gone or h.life != Soldier.Life.ALIVE or not (h.task in _TASKS_ON_GRENADE or h.act_kind in _GRENADE_REFLEXES)
 
 
 static func _g_dist(s: Soldier) -> float:
@@ -209,7 +209,7 @@ static func smother_tick(s: Soldier, dt: float) -> void:
 ## carry far.
 static func smothered(g: Projectile) -> bool:
 	var s: Soldier = g.smothered_by
-	if s == null or not is_instance_valid(s) or s.gone or s.life != Soldier.Life.ALIVE or s.task != SoldierTask.SMOTHER:
+	if not is_instance_valid(s) or s.gone or s.life != Soldier.Life.ALIVE or s.task != SoldierTask.SMOTHER:
 		return false
 	var chest := s.position + Defs.dir_of(s.rotation.y) * 0.75
 	if Defs.flat(chest - g.position).length() > 0.9:

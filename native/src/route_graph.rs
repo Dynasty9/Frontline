@@ -348,12 +348,10 @@ impl RouteGraph {
         let (Some(&start), Some(&goal)) = (self.ids.get(&from), self.ids.get(&to)) else {
             return PackedInt64Array::new();
         };
-        self.generation = self.generation.wrapping_add(1);
-        if self.generation == 0 {
-            self.visited.fill(0);
-            self.generation = 1;
+        if self.cut_off(goal, start) {
+            return PackedInt64Array::new();
         }
-        let generation = self.generation;
+        let generation = self.next_generation();
         let destination = self.points[goal].as_ref().unwrap().position;
         if self.floor_stale {
             self.floor = self.ratio.iter().copied().fold(f64::INFINITY, f64::min);
@@ -424,6 +422,49 @@ impl RouteGraph {
 }
 
 impl RouteGraph {
+    fn next_generation(&mut self) -> u64 {
+        self.generation = self.generation.wrapping_add(1);
+        if self.generation == 0 {
+            self.visited.fill(0);
+            self.generation = 1;
+        }
+        self.generation
+    }
+
+    /// Whether `goal` is one of a few points linked only to each other, and
+    /// `start` isn't among them: then there's no way, and the search needn't
+    /// go over every point `start` can reach (the whole map's, 15 ms) to find
+    /// that out. A man sent to a walled corner that the links don't reach yet
+    /// asked again every tick while the graph had repairs waiting.
+    fn cut_off(&mut self, goal: usize, start: usize) -> bool {
+        const MOST: usize = 96;
+        if goal == start {
+            return false;
+        }
+        let generation = self.next_generation();
+        let mut found = [0usize; MOST];
+        let mut n = 1;
+        found[0] = goal;
+        self.visited[goal] = generation;
+        let mut k = 0;
+        while k < n {
+            let at = found[k];
+            k += 1;
+            for e in 0..self.points[at].as_ref().unwrap().edges.len() {
+                let next = self.points[at].as_ref().unwrap().edges[e].0;
+                if next == start || n == MOST {
+                    return false;
+                }
+                if self.visited[next] != generation {
+                    self.visited[next] = generation;
+                    found[n] = next;
+                    n += 1;
+                }
+            }
+        }
+        true
+    }
+
     /// HNav._link for one of a route's ends: `end` joined to `id` through a
     /// point of its own, weighted so that going by it costs `cost`.
     fn link_end(&mut self, end: i64, id: i64, cost: f64, by: f64, mids: &mut i64) {

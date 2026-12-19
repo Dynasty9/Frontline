@@ -350,7 +350,7 @@ func set_fire(h: Node3D, f: float) -> void:
 ## Unless `embers` is false, the ground under it smoulders as long (a patch the
 ## fire's size, as a grass fire leaves: see EMBER_LIFE).
 func smoulder(h: Node3D, secs: float, embers := true) -> void:
-	if h == null or not is_instance_valid(h):
+	if not is_instance_valid(h):
 		return
 	set_burning(h, 0.0, 0.5)
 	if embers and h.has_meta("ext") and Settings.get_v("decals"):
@@ -457,7 +457,7 @@ func set_fire_glow(k: float) -> void:
 
 
 func set_burning(h: Node3D, fire: float, smoke: float) -> void:
-	if h == null or not is_instance_valid(h):
+	if not is_instance_valid(h):
 		return
 	var f := h.get_node("Fire") as GeometryInstance3D
 	var e := h.get_node("Embers") as GeometryInstance3D

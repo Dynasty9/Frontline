@@ -16,10 +16,8 @@ func _init(v: Vehicle) -> void:
 
 func tick(dt: float) -> void:
 	var v := _v
-	v.scan_t -= dt
 	v.rockets.ready_in -= dt
-	if v.scan_t <= 0.0:
-		v.scan_t = 0.4
+	if v.look_due(dt, 0.4):
 		v._scan()
 		HeliRadar.sweep(v)  # (the fire-control radar, on the gunships that carry one)
 	var want := Vector3(v.position.x, ALT, v.position.z)

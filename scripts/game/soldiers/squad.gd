@@ -571,15 +571,22 @@ func _assign(slots: Array, mems: Array) -> Array:
 	return out
 
 
-## tactical: it may choose to bound (see Tactics) rather than travel.
-func order_move(pos: Vector3, face: Vector3, mode := 0, tactical_v := true) -> void:
+## The start every order to go somewhere shares: the whole squad back under
+## its leader, the order and its spot set, facing `face` (or, given none, the
+## way from where the squad stands to `pos`), and any build job dropped.
+func _take_order(o: String, pos: Vector3, face: Vector3) -> void:
 	_regroup()
-	order = SquadOrder.MOVE
+	order = o
 	order_pos = pos
 	facing = face if face.length() > 0.1 else Defs.flat(pos - centroid()).normalized()
 	if facing.length() < 0.1:
 		facing = Vector3.FORWARD
 	build_target = null
+
+
+## tactical: it may choose to bound (see Tactics) rather than travel.
+func order_move(pos: Vector3, face: Vector3, mode := 0, tactical_v := true) -> void:
+	_take_order(SquadOrder.MOVE, pos, face)
 	move_mode_ord = mode
 	known_at_order = known.duplicate()
 	var mems := []
@@ -771,7 +778,7 @@ func on_charges_set(st: Structure) -> void:
 	if build_target != st:
 		return
 	build_target = null
-	if st == null or not is_instance_valid(st):
+	if not is_instance_valid(st):
 		order = SquadOrder.HOLD
 		return
 	for m in alive_members():
@@ -887,13 +894,7 @@ func order_defend(pos: Vector3, face: Vector3, direct := false) -> void:
 		order_move(pos, face, 0)
 		then_defend = [pos, face]
 		return
-	_regroup()
-	order = SquadOrder.DEFEND
-	order_pos = pos
-	facing = face if face.length() > 0.1 else Defs.flat(pos - centroid()).normalized()
-	if facing.length() < 0.1:
-		facing = Vector3.FORWARD
-	build_target = null
+	_take_order(SquadOrder.DEFEND, pos, face)
 	var mems := []
 	for m in members:
 		if m.can_take_orders():
@@ -916,13 +917,7 @@ func order_defend(pos: Vector3, face: Vector3, direct := false) -> void:
 ## to cover while the other watches; on contact everyone goes to ground and
 ## fights it out, then the advance carries on. At the objective they dig in.
 func order_assault(pos: Vector3, face: Vector3, deliberate := true) -> void:
-	_regroup()
-	order = SquadOrder.ASSAULT
-	order_pos = pos
-	facing = face if face.length() > 0.1 else Defs.flat(pos - centroid()).normalized()
-	if facing.length() < 0.1:
-		facing = Vector3.FORWARD
-	build_target = null
+	_take_order(SquadOrder.ASSAULT, pos, face)
 	bound_team = 0
 	bound_t = 0.0
 	contact_t = -99.0
