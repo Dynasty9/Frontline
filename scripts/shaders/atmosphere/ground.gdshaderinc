@@ -461,10 +461,6 @@ void fragment() {
 		}
 #else
 		if (!from_cache) {
-			g_col = vec3(0.18);
-		}
-#else
-		if (!from_cache) {
 		float b = texture(biome_tex, (p + __BIOME_HALF__) / __BIOME__).r;
 		float d1 = texture(detail_tex, p / 41.0).r;
 		float d2 = texture(detail_tex, p / 7.0 + 0.37).r;
