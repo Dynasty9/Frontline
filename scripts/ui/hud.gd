@@ -188,11 +188,7 @@ func _input(event: InputEvent) -> void:
 func _ready() -> void:
 	layer = 5
 	MapSymbols.build_atlas(self, MapSymbols.atlas_k_for(Settings.ui_factor()))
-	root = Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = UiKit.theme()
-	add_child(root)
+	root = UiKit.overlay(self)
 	_build_map_layers()
 	_build_scrims()
 	_build_top_info()
