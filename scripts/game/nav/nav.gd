@@ -159,7 +159,12 @@ const BR := 2  # metres per boat cell
 var boat := AStarGrid2D.new()
 var boat_n := 0
 var has_boats := false
-var boat_body := PackedInt32Array()  # which stretch of water each cell is (-1 land): the sea, the river, each pond
+var _boat_open := PackedByteArray()  # per boat cell: 1 where it's water all through (as the grid has it: not solid)
+## The bodies of water (the sea, the river, each pond), as the stretches of
+## open cells along each row: the cell each starts at, in the map's order, and
+## the body it belongs to.
+var _boat_runs := PackedInt32Array()
+var _boat_run_body := PackedInt32Array()
 
 
 ## Open water for boats, 2 m cells (built once the water's laid): deep water
@@ -177,72 +182,113 @@ func build_boat_grid(w: Variant) -> void:
 	boat.update()
 	boat.fill_solid_region(boat.region, true)
 	var tb: PackedByteArray = terrain.base
-	var open := PackedByteArray()  # per boat cell: water all through (as the grid has it: not solid)
-	open.resize(boat_n * boat_n)
-	open.fill(0)
+	_boat_open.resize(boat_n * boat_n)
+	_boat_open.fill(0)
 	for bz in boat_n:
 		var row := bz * BR * N
 		for bx in boat_n:
-			var i0 := row + bx * BR
-			if tb[i0] < TerrainMap.WATER:
-				continue
-			var deep := 0
-			var wet := 0
-			for dz in BR:
-				for dx in BR:
-					var i2 := i0 + dz * N + dx
-					var k: int = tb[i2]
-					if k == TerrainMap.WATER and not w.on_deck_i(i2):
-						deep += 1
-						wet += 1
-					elif k == TerrainMap.SHALLOW:
-						wet += 1
-			if wet == BR * BR:
-				open[bz * boat_n + bx] = 1
-				boat.set_point_solid(Vector2i(bx, bz), false)
-				if deep < BR * BR:
-					boat.set_point_weight_scale(Vector2i(bx, bz), 5.0)
+			if tb[row + bx * BR] >= TerrainMap.WATER:
+				_open_boat_cell(bx, bz, w)
 	has_boats = true
-	# label the separate bodies of water (a boat can't get from one to another)
-	boat_body.resize(boat_n * boat_n)
-	boat_body.fill(-1)
-	# (each body takes the next number as its first cell is come to, row by
-	# row; the open cells are found by the array's own search and read from
-	# it, not asked of the grid a quarter of a million times)
-	var label := 0
-	var stack := PackedInt32Array()
-	var i := open.find(1)
+	_label_boats()
+
+
+## Opens a boat cell to boats if it's water all through, dear where it shoals.
+func _open_boat_cell(bx: int, bz: int, w: WaterMap) -> void:
+	var tb: PackedByteArray = terrain.base
+	var i0 := bz * BR * N + bx * BR
+	var deep := 0
+	for dz in BR:
+		for dx in BR:
+			var i := i0 + dz * N + dx
+			var k: int = tb[i]
+			if k == TerrainMap.WATER and not w.on_deck_i(i):
+				deep += 1
+			elif k != TerrainMap.SHALLOW:
+				return
+	_boat_open[bz * boat_n + bx] = 1
+	boat.set_point_solid(Vector2i(bx, bz), false)
+	if deep < BR * BR:
+		boat.set_point_weight_scale(Vector2i(bx, bz), 5.0)
+
+
+## A deck laid over the water or dropped into it: the boat cells under the
+## map cells that changed are looked at again, and no others. (The whole grid
+## again was 40 ms of one tick for a bridge on a two-kilometre map, and 150 ms
+## where there's a coast.)
+func boats_under(cells: PackedInt32Array, w: WaterMap) -> void:
+	var seen := {}
+	var differs := false
+	for i in cells:
+		var c := Vector2i((i % N) / BR, (i / N) / BR)
+		if seen.has(c):
+			continue
+		seen[c] = true
+		var j := c.y * boat_n + c.x
+		var was := _boat_open[j]
+		_boat_open[j] = 0
+		boat.set_point_solid(c, true)
+		_open_boat_cell(c.x, c.y, w)
+		differs = differs or _boat_open[j] != was
+	if differs:
+		_label_boats()
+
+
+## Labels the separate bodies of water (a boat can't get from one to another),
+## each taking the next number as its first cell is come to, row by row. The
+## open stretches of each row are found by the array's own search, and one
+## that touches a stretch of the row before is of the same water.
+func _label_boats() -> void:
+	_boat_runs.clear()
+	var ends := PackedInt32Array()
+	var first := PackedInt32Array()  # per stretch: an earlier one of the same water (itself: the water's first)
+	var above := 0  # the first stretch that could still touch this one from the row before
+	var i := _boat_open.find(1)
 	while i >= 0:
-		if boat_body[i] < 0:
-			stack.append(i)
-			boat_body[i] = label
-			while not stack.is_empty():
-				var last := stack.size() - 1
-				var j := stack[last]
-				stack.resize(last)
-				var jx := j % boat_n
-				if jx < boat_n - 1 and open[j + 1] == 1 and boat_body[j + 1] < 0:
-					boat_body[j + 1] = label
-					stack.append(j + 1)
-				if jx > 0 and open[j - 1] == 1 and boat_body[j - 1] < 0:
-					boat_body[j - 1] = label
-					stack.append(j - 1)
-				if j + boat_n < open.size() and open[j + boat_n] == 1 and boat_body[j + boat_n] < 0:
-					boat_body[j + boat_n] = label
-					stack.append(j + boat_n)
-				if j >= boat_n and open[j - boat_n] == 1 and boat_body[j - boat_n] < 0:
-					boat_body[j - boat_n] = label
-					stack.append(j - boat_n)
+		var row_end := (i / boat_n + 1) * boat_n
+		var end := _boat_open.find(0, i)
+		if end < 0 or end > row_end:
+			end = row_end
+		var run := ends.size()
+		_boat_runs.append(i)
+		ends.append(end)
+		first.append(run)
+		var from := i - boat_n
+		var to := end - boat_n
+		while ends[above] <= from:
+			above += 1
+		var k := above
+		while k < run and _boat_runs[k] < to:
+			var a := k
+			while first[a] != a:
+				a = first[a]
+			var b := run
+			while first[b] != b:
+				b = first[b]
+			first[maxi(a, b)] = mini(a, b)
+			k += 1
+		i = _boat_open.find(1, end) if end < _boat_open.size() else -1
+	_boat_run_body.resize(ends.size())
+	var label := 0
+	for run in ends.size():
+		if first[run] == run:
+			_boat_run_body[run] = label
 			label += 1
-		i = open.find(1, i + 1)
+		else:
+			_boat_run_body[run] = _boat_run_body[first[run]]  # (an earlier one, so it's numbered)
+
+
+## Which body of water a boat cell is in (-1: land).
+func _body_of(c: Vector2i) -> int:
+	var i := c.y * boat_n + c.x
+	return _boat_run_body[_boat_runs.bsearch(i, false) - 1] if _boat_open[i] == 1 else -1
 
 
 ## Which body of water p is in (-1: none).
 func water_body(p: Vector3) -> int:
 	if not has_boats:
 		return -1
-	var c := boat_cell(p)
-	return boat_body[c.y * boat_n + c.x]
+	return _body_of(boat_cell(p))
 
 
 func boat_cell(p: Vector3) -> Vector2i:
@@ -279,7 +325,7 @@ func nearest_boat(p: Vector3, r := 60.0, body := -1) -> Vector3:
 	if not has_boats:
 		return Vector3.INF
 	var c := boat_cell(p)
-	if not boat.is_point_solid(c) and (body < 0 or boat_body[c.y * boat_n + c.x] == body):
+	if not boat.is_point_solid(c) and (body < 0 or _body_of(c) == body):
 		return boat_center(c)
 	for k in range(1, int(r / BR) + 1):
 		var best := Vector2i(-1, -1)
@@ -289,7 +335,7 @@ func nearest_boat(p: Vector3, r := 60.0, body := -1) -> Vector3:
 				var q := c + Vector2i(dx, dz)
 				if q.x < 0 or q.y < 0 or q.x >= boat_n or q.y >= boat_n or boat.is_point_solid(q):
 					continue
-				if body >= 0 and boat_body[q.y * boat_n + q.x] != body:
+				if body >= 0 and _body_of(q) != body:
 					continue
 				var d := float(dx * dx + dz * dz)
 				if d < bd:
