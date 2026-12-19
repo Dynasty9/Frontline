@@ -2496,3 +2496,68 @@ Next: `HNav.route`'s two ends costed in one native call each, prototyped in #978
 #967 is in. On the march, after this: the weapon tick's own sums 1.4 ms (475
 men, profiler on), `Soldier._alive` 1.2, `_move_tick_work` 0.7, `HNav._intra`
 0.7 and `Soldier._speed` 0.5 (943 calls: asked twice a man).
+
+## A route's two ends joined to the graph in one call (19 December 2026)
+
+A long route is planned on a graph of the crossings between the map's squares.
+To start, the two ends have to be joined to it: what it costs to walk from each
+end to every crossing of its own square, then a point and two links for each.
+On a real map in the busy stretch of a battle (combat, `--stress-generated`, 50
+to 85 s, profiler on) that was the largest cost outside the scripts: 45
+`AStarGrid2D.get_id_path` a tick, 1.1 ms, and 270 links, 140 points and as many
+removals, as every one went into all three copies of the graph and out again.
+
+- `ClusterCosts.costs_from` gives the costs from one end to every crossing of
+  its square in one call. It is the search route repairs already use, so the
+  square's grid isn't built for it either.
+- `RouteGraph.path_between` joins the ends, finds the way and takes them out
+  again, on the one graph that is searched. A search breaks ties by where in
+  the graph a point is kept, and routes hand those places round, so the other
+  two copies only have their free places turned the same way.
+- A short move inside one square asks `HNav.leg_path`, as a long route's legs
+  do, rather than build the square's grid.
+
+Without the extension (a browser) the scripts do it as before
+(`HNav._route_by_calls`).
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated` unless it says flat, against main at 7a718e1. Both
+builds side by side on the same battle, stepped one tick at a time in turn
+through the test port, every battle on the same fingerprint throughout (checked
+every 5 s); whole tick, ms, main -> this:
+
+| case | started first | mean | p50 | p95 | p99 | mean paired change (SE) | ticks quicker |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, 600 ticks from 50 s | main | 30.65 -> 28.05 | 29.07 -> 27.09 | 45.34 -> 42.30 | 57.72 -> 48.98 | -2.60 (0.20) | 75% |
+| combat, seed 5, the same | this | 26.64 -> 24.99 | 26.03 -> 24.43 | 38.13 -> 36.17 | 43.42 -> 40.27 | -1.64 (0.13) | 71% |
+| combat, seed 7, the same | main | 29.46 -> 27.45 | 28.24 -> 26.41 | 44.77 -> 41.73 | 62.22 -> 52.45 | -2.01 (0.29) | 68% |
+| combat, seed 3, 450 ticks from 10 s | this | 19.49 -> 19.21 | 18.42 -> 18.35 | 28.28 -> 27.34 | 34.40 -> 32.15 | -0.28 (0.12) | 54% |
+| march, seed 3, the same | main | 22.76 -> 21.88 | 22.14 -> 21.29 | 30.21 -> 29.17 | 34.81 -> 32.53 | -0.89 (0.15) | 64% |
+| idle, seed 3, the same | main | 7.40 -> 7.41 | 7.11 -> 7.18 | 9.41 -> 9.66 | 11.68 -> 11.81 | +0.01 (0.05) | 50% |
+| combat, seed 3, flat, the same | main | 17.61 -> 17.39 | 17.05 -> 17.00 | 23.94 -> 24.10 | 27.36 -> 28.34 | -0.22 (0.14) | 53% |
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 40 --duration 12 --
+--stress-generated`, seed 3, the same two builds:
+
+| | main | this | median paired change | faster in |
+| --- | --- | --- | --- | --- |
+| tick total | 29.31 ms | 27.95 ms | -1.43 (-5%) | 4 of 6 |
+| tick p50 | 28.58 ms | 27.14 ms | -1.54 (-5%) | 4 of 6 |
+| soldiers (nothing changed there) | 17.05 ms | 17.36 ms | +0.20 | 3 of 6 |
+
+So 1.6 to 2.6 ms (6 to 8%) off a fighting tick once squads are crossing the map,
+about 4% on the march, little in a fight's first seconds, when few routes are
+asked for, and nothing when idle.
+
+Fights don't change: 90 of 90 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1 and bridge_ai s1 for 60 s, AI battles on seeds 3
+and 7 for 150 s). Test: `route_ends.gd` asks one graph natively and its twin by
+calls while the ground and the danger change, and checks that every copy of the
+graph hands out its places the same afterwards.
+
+Next (same stretch, profiler on, before this change): `Soldier._alive` 1.0 and
+`_weapon_tick_work` 0.9 of their own time, `StructureSearch.near` 0.7 for 12
+calls, `SoldierBrain.grenade_close` 0.4 for 43 calls (every man who thinks goes
+over every round in the air), `Squad.report` 0.3 for 98 calls and
+`Squad.centroid` 0.3 for 139.
