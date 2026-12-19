@@ -2627,29 +2627,25 @@ the structure itself) tells the routes when it happens.
 
 Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, AI battle on a 2048 m map, a
 nuclear strike's burst set off over the middle town at 22 s by a temporary line.
-The five seconds from the burst (154 ticks), main at 8fbe3e1 and this in turn,
+The five seconds from the burst (154 ticks), main at b84035f and this in turn,
 three runs each:
 
 | | main | this |
 | --- | --- | --- |
-| seed 3: worst tick after the burst's own | 62 / 50 / 49 ms | 28 / 29 / 29 ms |
-| seed 7: worst tick after the burst's own | 47 / 50 / 50 ms | 27 / 29 / 26 ms |
-| seed 3: ticks over 33 ms, the burst's own among them | 4 / 4 / 4 | 1 / 1 / 1 |
-| seed 7: ticks over 33 ms, the burst's own among them | 5 / 5 / 5 | 1 / 1 / 1 |
+| seed 3: worst tick | 50 / 47 / 45 ms | 42 / 47 / 39 ms |
+| seed 7: worst tick | 52 / 52 / 55 ms | 48 / 45 / 50 ms |
+| seed 3: p99 | 47 / 44 / 43 ms | 27 / 28 / 29 ms |
+| seed 7: p99 | 47 / 48 / 50 ms | 34 / 32 / 35 ms |
+| seed 3: ticks over 33 ms | 24 / 24 / 20 | 1 / 1 / 2 |
+| seed 7: ticks over 33 ms | 22 / 22 / 26 | 7 / 1 / 8 |
+| seed 7: ticks over 50 ms | 2 / 2 / 3 | 0 / 0 / 0 |
 
-The burst's own tick (380 to 475 ms) is as it was. #951 spreads that one over
-about a second, and then every tick of it has cover to work out. Both together,
-against #951 alone, three runs each:
-
-| on top of #951 | #951 | with this |
-| --- | --- | --- |
-| seed 3: p99 | 43 / 46 / 46 ms | 33 / 32 / 30 ms |
-| seed 7: p99 | 53 / 52 / 50 ms | 36 / 36 / 32 ms |
-| seed 3: ticks over 33 ms | 20 / 23 / 23 | 3 / 2 / 1 |
-| seed 7: ticks over 33 ms | 25 / 26 / 24 | 10 / 10 / 1 |
+The blast comes down over about a second (#951), and every tick of that had
+cover to work out.
 
 Sixteen bombs on the same town, one every four ticks, gain little: their worst
-ticks (28 to 32 ms either way) are the structures coming down, not the cover.
+ticks (28 to 32 ms either way, one run each) are the structures coming down, not
+the cover.
 
 Fights don't change: 76 of 76 fingerprints match main (every 10 s; AI battles
 on seeds 3 and 7 for 180 s, attack s3, breach s2, trenches s2, tactics s5, town
@@ -2657,12 +2653,11 @@ s2, firemission s1 for 60 s, nuke s1 for 40 s). In eight longer battles every
 cell passed over was told to the routes after all, as a check: 49,718 of them,
 and none changed anything. Test: `map_loading.gd`.
 
-Looked at and left: men sent where there is no way at all (both banks of a river
+Looked at and left (measured before #983): men sent where there is no way at all (both banks of a river
 with its bridge down) search all the ground they can reach, 9 ms a man on the
 `bridge_down` scenario's map, since `NavRaster.disconnected` never learns of a
 way closed. With every bridge down in AI battles on seeds 3 and 7 and in
 Bridgehead there was still a way round and no such search took 4 ms, so it isn't
 worth a relabelling yet.
 
-Next: the fog's part of the ticks after a strike (`rules + fog`, about 20 ms a
-tick over a town with #951 in).
+Next: `rules + fog` in the second after a strike, about 20 ms a tick over a town.
