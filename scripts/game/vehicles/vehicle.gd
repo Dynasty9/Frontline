@@ -39,6 +39,7 @@ var cannon_t := 2.0
 var mg_t := 0.0
 var mg_burst := 0
 var scan_t := 0.0
+var _first_look := -1.0  # (when its crew had their first look round: see look_due)
 var smash_t := 0.0
 var body: StaticBody3D
 var flags := 0
@@ -869,12 +870,31 @@ func _supply_tick(dt: float) -> void:
 		hull.smash()
 
 
+## Whether its crew look round this tick, as they do every `every` seconds. The
+## first look comes at once. Crews that have theirs on the same tick (a column
+## that arrives together) then take turns: each after the first has its second
+## look early, by a part of the time that's its own. All on one tick, twenty of
+## them made it a third longer than its neighbours, twice a second, for as long
+## as they lived. One that arrives alone looks when it always did.
+func look_due(dt: float, every := 0.5) -> bool:
+	scan_t -= dt
+	if scan_t > 0.0:
+		return false
+	scan_t = every
+	if _first_look < 0.0 and world != null:
+		_first_look = world.time
+		var before := 0
+		for v: Vehicle in world.vehicles:
+			if v != self and v._first_look == _first_look:
+				before += 1
+		scan_t = every * (1.0 - fmod(float(before) * 0.309016994, 1.0))
+	return true
+
+
 ## A boat or a warship: looking, steering down her route, landing her men,
 ## laying and firing her guns (and a warship's torpedoes and main battery).
 func _boat_tick(dt: float) -> void:
-	scan_t -= dt
-	if scan_t <= 0.0:
-		scan_t = 0.5
+	if look_due(dt):
 		_scan()
 	coxswain.drive(dt)
 	_dismount_check(dt)
@@ -892,9 +912,7 @@ func _boat_tick(dt: float) -> void:
 ## settling and the turret held on target through the turn (a `tank`),
 ## landing its men, laying and firing its guns, serving those nearby.
 func _ground_tick(dt: float, tank: bool) -> void:
-	scan_t -= dt
-	if scan_t <= 0.0:
-		scan_t = 0.5
+	if look_due(dt):
 		_scan()
 		if VehicleBrain.applies(self):
 			VehicleBrain.think(self)

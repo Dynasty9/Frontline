@@ -178,3 +178,37 @@ func test_cheap_links_still_route_by_the_cheapest_way_round() -> void:
 			assert(expected.is_empty() == actual.is_empty())
 			if not actual.is_empty():
 				assert(absf(cost(reference, expected) - cost(reference, actual)) < 0.001, "A route must still be the cheapest (phase %d)" % phase)
+
+
+## A goal that only a few points link to, none of them the start's, has no
+## way to it: the answer AStar3D gives, without going over the whole graph.
+func test_a_goal_cut_off_from_the_start_has_no_route() -> void:
+	var native: Object = ClassDB.instantiate("RouteGraph")
+	var reference := AStar3D.new()
+	var width := 30
+	for graph: Object in [reference, native]:
+		for i in width * width:
+			graph.add_point(i, Vector3(i % width, 0, i / width) * 16.0, 1.0)
+		for i in width * width:
+			if i % width + 1 < width:
+				graph.connect_points(i, i + 1)
+			if i + width < width * width:
+				graph.connect_points(i, i + width)
+		# an island of `n` points in a chain, for n to either side of what's looked over at once
+		var id := 5000
+		for n: int in [1, 2, 7, 95, 96, 97, 200]:
+			for k in n:
+				graph.add_point(id + k, Vector3(1000 + k, 0, id), 1.0)
+				if k > 0:
+					graph.connect_points(id + k - 1, id + k)
+			id += 1000
+	for first: int in [5000, 6000, 7000, 8000, 9000, 10000, 11000]:
+		for query: Vector2i in [Vector2i(3, first), Vector2i(first, 3), Vector2i(first, first), Vector2i(first, 5000), Vector2i(444, first)]:
+			var expected := reference.get_id_path(query.x, query.y)
+			var actual: PackedInt64Array = native.get_id_path(query.x, query.y)
+			assert(actual == expected, "%d to %d: %s, not %s" % [query.x, query.y, actual, expected])
+	for last: int in [7006, 8094, 9095, 10096, 11199]:
+		var first := last / 1000 * 1000
+		assert(native.get_id_path(first, last).size() == last - first + 1, "along an island")
+		assert(native.get_id_path(last, first).size() == last - first + 1, "and back")
+	assert(not native.get_id_path(0, width * width - 1).is_empty(), "and across the mainland")

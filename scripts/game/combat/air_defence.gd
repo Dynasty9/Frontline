@@ -421,7 +421,7 @@ func covered(team: int, p: Vector3) -> bool:
 	for id: Variant in seen:
 		var sg: Array = seen[id]
 		var v := sg[0] as Vehicle
-		if v == null or not is_instance_valid(v) or v.gone or v.team == team or v.is_heli():
+		if not is_instance_valid(v) or v.gone or v.team == team or v.is_heli():
 			continue
 		var reach := 0.0
 		if v.vdef.has("sam"):
