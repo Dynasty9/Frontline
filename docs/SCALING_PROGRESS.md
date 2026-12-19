@@ -1714,6 +1714,75 @@ map to the town is 15 ms, the side's other roads are planned again beside it)
 and the new cells. After it come the AI commanders, 20 to 30 ms a think at
 311, 717 and 793 s on seed 3.
 
+## The spatial hash in a third of the time (19 December 2026)
+
+Every tick begins by filing every man and vehicle by where he stands, for the
+"who is near here" lookups and the sight search. It costs the same whether the
+men fight, march or stand: 0.65 to 0.75 ms of a tick. It was already mostly
+native, but the native side spent its time going back to the engine man by man.
+
+| one call, 492 men, best of 8 x 200 in a bench | main | this |
+| --- | --- | --- |
+| the men's rows (`SoldierBody.grid_rows`) | 242 us | 82 us |
+| the grid (`UnitGrid.rebuild`) | 66 us | 46 us |
+| their ground's concealment (`TerrainMap.conceal_contacts`) | 103 us | 6 us |
+| the sight search's contacts (`PerceptionSearch.rebuild`) | 28 us | 11 us |
+| the whole step (`World._rebuild_uhash`) | 492 us | 173 us |
+| one sight search (`PerceptionSearch.nearest`, ~44 a tick) | 2.7 us | 1.6 us |
+| squads told of a shot (`UnitGrid.enemy_squads`, ~2.5 a tick) | 43 us | 30 us |
+
+- A man's row already holds his node, so his type isn't checked again each
+  tick, and the men go into the answer in whole runs between one left out
+  (hidden) and the next.
+- The grid keeps its list from the last tick and changes only the places where
+  another unit now stands, so most units are neither looked up nor copied.
+- The concealment sums are native (`GroundView.conceal_contacts`).
+- The sight search files its contacts in one sorted list rather than a list per
+  cell in a hash map; cells in a column lie side by side, so a search reads one
+  stretch per column.
+- `enemy_squads` reads each man's life and squad off his row, and asks a
+  Soldier for his squad once a squad.
+
+The answers are the same, so fights don't change: 78 of 78 fingerprints match
+main (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1 for 60 s, AI battles on seeds 3 and 7 for
+120 s), and so do the seven stress battles below.
+
+2-core cloud VM, 480 + 20, map 2048. `tools/perf_ab.py`, seed 3 (the base was a
+checkout with main's own native library: given a ref, the tool copies this
+checkout's library into it, which hides a native change):
+
+| ms a tick, median | main | this | median paired change | faster in |
+| --- | --- | --- | --- | --- |
+| combat: spatial hash | 0.65 | 0.28 | -0.37 | 7 of 7 |
+| combat: soldiers | 10.36 | 10.00 | -0.11 | 5 of 7 |
+| idle: spatial hash | 0.68 | 0.31 | -0.38 | 6 of 6 |
+| idle: tick total | 6.81 | 6.29 | -0.51 | 6 of 6 |
+| march: spatial hash | 0.72 | 0.32 | -0.41 | 6 of 6 |
+| march: tick total | 15.57 | 15.21 | -0.51 | 4 of 6 |
+
+(Combat was cut off in its eighth round, before the tool's summary, so its
+whole tick wasn't reported.) Both builds side by side on one battle, stepped a
+tick at a time in turn, 450 ticks from t=10 s, through the test port:
+
+| case | mean | p50 | p95 | ticks quicker |
+| --- | --- | --- | --- | --- |
+| combat, seed 3 | 16.59 -> 16.58 | 16.01 -> 15.93 | 23.07 -> 23.30 | 57% |
+| combat, seed 5 | 16.93 -> 16.67 | 16.08 -> 15.85 | 23.65 -> 23.21 | 57% |
+| combat, seed 9 | 16.86 -> 15.97 | 15.99 -> 15.25 | 23.77 -> 22.32 | 76% |
+| idle, seed 3 | 7.50 -> 7.07 | 7.21 -> 6.78 | 9.57 -> 9.48 | 70% |
+| idle, seed 5 | 7.95 -> 7.55 | 7.86 -> 7.37 | 10.41 -> 10.18 | 70% |
+| march, seed 3 | 15.68 -> 15.48 | 15.37 -> 15.06 | 19.82 -> 19.88 | 59% |
+| march, seed 5 | 18.27 -> 18.11 | 18.21 -> 18.06 | 22.72 -> 21.96 | 60% |
+
+So about 0.4 ms off every tick: 5% of a quiet one, 2% of a fighting one, where
+it is close to the noise. The p95 hardly moves. Test: `spatial_hash_ticks.gd`.
+
+What's left of the step is mostly asking each man's node where he stands. Next
+in the profile (combat, ms a tick, profiler on): the weapon tick's own sums
+1.0, `Soldier._alive` 0.5, `sim_after_upkeep` 0.4, `_on_water_cell` 0.4 (608
+calls), `_update_doing` 0.3 and `Squad.threat_points` 0.3.
+
 ## A squad's contacts read from their flat copy, and a man's house from one cell (18 December 2026)
 
 A squad in a big fight knows of dozens of enemies, kept as a dictionary each
@@ -1770,3 +1839,54 @@ It ran from the main checkout rather than a sibling one, but the same code
 timed in both places came out alike, so that isn't why: take the whole-tick
 figure as roughly 2 ms, not to the decimal. March: tick total -0.68 ms, 2 of 3
 rounds, within noise. Idle: no change (2 rounds). The p95 was not measured.
+
+## A man at a halt is no longer asked to walk (18 December 2026)
+
+About 300 of the 480 men in the combat battle run their full tick on any one
+tick, and only about 45 of them are walking (counted for the entry on tanks a
+man can't hurt, above). Most of the rest are at a halt, yet each
+still worked out his pace and called the walking step, which told him he had
+no route. Four cuts, none of which changes what anyone does:
+
+- `_fight_tick_work` works out pace and step only for a man with a route, one
+  waiting for his route, or one hesitating (hesitation runs down in the
+  walking step).
+- `SoldierDowntime.tick` asks whether his squad is in contact before it asks
+  whether he has a sector to watch. A man on the move or with a sector is not
+  at his ease whatever the rest says, so the fight tick now answers that
+  itself.
+- Dry ground found at the top of his tick (`_dry_at`) is not looked at again
+  by his weapon tick unless he has moved since.
+- His thinking timer is read from his body once a tick, not twice.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--fixed-fps 30`, the same 450 ticks (from tick 300
+to tick 750) on both builds, seeds 1 to 8, order alternated. Every
+man's place, facing, posture, act, health, suppression and rounds, and the
+dice, hash the same as main's at the end on all 8 seeds, so both builds did
+the same work:
+
+| combat | main | this |
+| --- | --- | --- |
+| soldiers, ms a tick | 10.52 | 9.83 (faster on 6 of 8; mean -0.69, SE 0.41) |
+| soldiers against the unchanged systems (squads, spatial hash, vehicles, navigation) | 2.56 | 2.34 (lower on 8 of 8; mean -0.22, SE 0.02) |
+| tick p95 | 22.1 ms | 21.7 ms (lower on 6 of 8; SE 0.9, inside the noise) |
+
+The machine's speed moves by 10% or more between runs, which is why the
+second row is the steadier one: about 8% off the soldiers.
+
+`tools/perf_ab.py --base origin/main --rounds 6 --warmup 8 --duration 8`,
+seed 3:
+
+| mode | soldiers, main -> this | median paired change | faster in | whole tick, median paired change | faster in |
+| --- | --- | --- | --- | --- | --- |
+| combat | 12.12 -> 11.33 ms | -0.39 | 6 of 6 | -0.03 | 3 of 6 |
+| idle | 5.36 -> 4.92 ms | -0.37 | 5 of 6 | -0.36 | 5 of 6 |
+| march | 11.66 -> 11.63 ms | -0.41 | 3 of 6 | -0.54 | 3 of 6 |
+
+March shows nothing either way, as men on the move still take every step.
+Test: `halted_men.gd`.
+
+What the script profiler shows next (combat, profiler on): the weapon tick's
+own work, 1.1 ms a tick over 296 men, most of whom can't fire; each round
+fired, 1.7 ms for 12 rounds; `Squad.centroid`, 0.4 ms.

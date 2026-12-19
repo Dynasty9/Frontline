@@ -5,6 +5,8 @@ extends Node3D
 
 class DrawGroup:
 	var mm: MultiMesh
+	var rid: RID  # the MultiMesh as the renderer knows it
+	var shown := 0  # how many men it was last told to draw
 	var node: MultiMeshInstance3D
 	var origin: Vector3
 	var count := 0
@@ -161,7 +163,11 @@ func _process(dt: float) -> void:
 		UnitSilhouette.set_ground(world.terrain.landform if world.terrain else null)
 		if world.cam:
 			eye = world.cam.cam.global_position
-	var walk_clock := int(world.time * 8.0)
+	var now := world.time
+	var walk_clock := int(now * 8.0)
+	# (a squad stands together, so most men are in the cell of the man before)
+	var last_cell := Vector2i.MAX
+	var last_seen := true
 	for s: Soldier in world.soldiers:
 		# (the man the player is looking out of: his own eyes are inside him,
 		# so the distant figure would stand round the lens)
@@ -174,18 +180,23 @@ func _process(dt: float) -> void:
 			var th := Time.get_ticks_usec()
 			shape = shapes and life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
 			hide_us += Time.get_ticks_usec() - th
-		else:
-			shape = shapes and life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
+		elif shapes and life != Soldier.Life.DEAD and s.riding == null:
+			# (the last look still holds for nearly every man: no call for those)
+			var looked: float = _hideable.get(s.eid, 0.0)
+			shape = looked > 0.0 if looked != 0.0 and now < absf(looked) - 1.0 else _may_be_hidden(s, eye)
 		if not s.view_lod and not shape:
 			continue
 		var at := s.position
 		var cell := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
 		if not planes.is_empty() and absf(at.y) < 60.0:
-			var seen: Variant = visible_cells.get(cell)
-			if seen == null:
-				seen = _cell_visible(cell, planes)
-				visible_cells[cell] = seen
-			if not seen:
+			if cell != last_cell:
+				var seen: Variant = visible_cells.get(cell)
+				if seen == null:
+					seen = _cell_visible(cell, planes)
+					visible_cells[cell] = seen
+				last_cell = cell
+				last_seen = seen
+			if not last_seen:
 				continue
 		var posture := s.posture
 		if life == Soldier.Life.DEAD or life == Soldier.Life.DOWNED:
@@ -211,13 +222,17 @@ func _process(dt: float) -> void:
 					continue
 		var xform := s.transform * s.body_offset
 		if s.view_lod:
-			var group := _group_for(key, cell)
+			var group: DrawGroup = groups.get(Vector3i(cell.x, cell.y, key))
+			if group == null:
+				group = _group_for(key, cell)
 			if group.count == 0:
+				group.last_used = now
 				_active.append(group)
 			_place(group, xform)
 		if shape:
 			var outline := _shape_for(key, cell, team)
 			if outline.count == 0:
+				outline.last_used = now
 				_shapes_active.append(outline)
 			_place(outline, xform)
 	if split:
@@ -226,12 +241,12 @@ func _process(dt: float) -> void:
 		t0 = Time.get_ticks_usec()
 	for group: DrawGroup in previous_groups:
 		if group.count == 0:
-			group.mm.visible_instance_count = 0
+			_show(group)
 	for group: DrawGroup in _active:
 		_send(group)
 	for group: DrawGroup in previous_shapes:
 		if group.count == 0:
-			group.mm.visible_instance_count = 0
+			_show(group)
 	for group: DrawGroup in _shapes_active:
 		_send(group)
 	if split:
@@ -400,6 +415,7 @@ func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 	add_child(node)
 	var group := DrawGroup.new()
 	group.mm = mm
+	group.rid = mm.get_rid()
 	group.buf.resize(mm.instance_count * 12)
 	group.node = node
 	group.origin = node.position
@@ -436,13 +452,20 @@ func _place(group: DrawGroup, xform: Transform3D) -> void:
 	buf[o + 10] = b.z.z
 	buf[o + 11] = p.z
 	group.count = slot + 1
-	group.last_used = world.time
 
 
 ## A group's men for this frame handed to the renderer, in one call.
 static func _send(group: DrawGroup) -> void:
-	RenderingServer.multimesh_set_buffer(group.mm.get_rid(), group.buf)
-	group.mm.visible_instance_count = group.count
+	RenderingServer.multimesh_set_buffer(group.rid, group.buf)
+	_show(group)
+
+
+## How many of a group's men are drawn, told to the renderer only when it
+## changes: most groups hold as many men as they did last frame.
+static func _show(group: DrawGroup) -> void:
+	if group.shown != group.count:
+		group.shown = group.count
+		group.mm.visible_instance_count = group.count
 
 
 ## The shapes of one side's men in one pose in one cell, washed in their

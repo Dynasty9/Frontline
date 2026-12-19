@@ -78,7 +78,7 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	super._process(dt)
-	if v == null or not is_instance_valid(v) or view == null:
+	if not is_instance_valid(v) or view == null:
 		return
 	_t += dt
 	_trace_t -= dt
@@ -369,10 +369,7 @@ func _draw_seat(ci: CanvasItem, size: Vector2) -> void:
 		_draw_depth(ci, col[4].position + Vector2(0.0, 10.0 * k))
 	else:
 		_draw_repeater(ci, c[0], r, "gyro")
-		if most > 15.0:
-			part_dial(ci, c[1], r, knots(), most, 5.0, log_title, "%.1f" % knots(), -1.0, 2)
-		else:
-			part_dial(ci, c[1], r, knots(), most, 1.0, log_title, "%.1f" % knots(), -1.0, 2)
+		part_dial(ci, c[1], r, knots(), most, 5.0 if most > 15.0 else 1.0, log_title, "%.1f" % knots(), -1.0, 2)
 		_draw_rudder(ci, c[2], r)
 		if bool(v.vdef.get("displacement", false)):
 			_draw_telegraph(ci, c[3], r)
@@ -735,12 +732,12 @@ func _range() -> float:
 ## ready, and whether the sight has hold of something.
 func _draw_missiles(ci: CanvasItem, at: Vector2, t: Dictionary) -> void:
 	var y := at.y
+	var tracking := int(t.lock) != 0
 	for pair: Array in [["sam", "sam_ready"], ["atgm", "atgm_ready"]]:
 		if not v.vdef.has(String(pair[0])):
 			continue
 		var left := int(t[pair[0]])
 		var ok := left > 0 and float(t[pair[1]]) >= 1.0
-		var tracking := int(t.lock) != 0
 		var text := "%s  %d  ·  %s  ·  %s" % [String(pair[0]), left, "ready" if ok else ("reloading" if left > 0 else "empty"), "track" if tracking else "no track"]
 		caps_c(ci, Vector2(at.x, y), text, fs(11), UiKit.BAD if tracking else (UiKit.TEXT if ok else UiKit.DIM))
 		y += 18.0 * k
