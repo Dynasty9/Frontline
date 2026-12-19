@@ -214,6 +214,15 @@ impl RouteGraph {
         self.ids.contains_key(&id)
     }
 
+    /// The point's weight (-1 if there's none of that id).
+    #[func]
+    fn get_point_weight_scale(&self, id: i64) -> f64 {
+        self.ids
+            .get(&id)
+            .and_then(|&i| self.points[i].as_ref())
+            .map_or(-1.0, |p| p.weight)
+    }
+
     #[func]
     fn get_point_count(&self) -> i64 {
         self.ids.len() as i64
@@ -235,6 +244,44 @@ impl RouteGraph {
         if let Some(&index) = self.ids.get(&id) {
             self.points[index].as_mut().unwrap().weight = weight;
             self.touch(index);
+        }
+    }
+
+    /// These points' weights become `by` times what they are on `plain`, the
+    /// graph this one is a side's view of. The same weights as a
+    /// set_point_weight_scale for each, but each point round them has its
+    /// ratio redone once, not once for every neighbour that changed: a
+    /// cluster's entrances and the links between them are all neighbours.
+    #[func]
+    fn scale_from(&mut self, plain: Gd<RouteGraph>, ids: PackedInt64Array, by: f64) {
+        let plain = plain.bind();
+        let mut touched = Vec::with_capacity(ids.len() * 3);
+        for id in ids.as_slice() {
+            let Some(&index) = self.ids.get(id) else {
+                continue;
+            };
+            // (the graphs are built in step, so it's nearly always in the same
+            // place in both, which saves looking its id up again)
+            let same = plain.points.get(index).and_then(|p| p.as_ref());
+            let Some(from) = same.filter(|p| p.id == *id).or_else(|| {
+                let &at = plain.ids.get(id)?;
+                plain.points[at].as_ref()
+            }) else {
+                continue;
+            };
+            let weight = from.weight * by;
+            if !weight.is_finite() || weight < 0.0 {
+                continue;
+            }
+            let point = self.points[index].as_mut().unwrap();
+            point.weight = weight;
+            touched.push(index);
+            touched.extend(point.edges.iter().map(|e| e.0));
+        }
+        touched.sort_unstable();
+        touched.dedup();
+        for index in touched {
+            self.refresh(index);
         }
     }
 

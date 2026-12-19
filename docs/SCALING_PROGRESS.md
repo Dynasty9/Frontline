@@ -1949,6 +1949,46 @@ Next in the profile (combat, profiler on, `--start 28 --stop 55`):
 `_update_doing` 0.4 (61 calls), `Squad.centroid` 0.3 (160 calls) and
 `Squad.threat_points` 0.3.
 
+## The danger maps weigh a whole cluster in one call (19 December 2026)
+
+AI battles are nearly flat now (seeds 9 and 12, 500 s: no tick over about
+14 ms), so this swept 34 scenarios and six missions for their worst
+ticks. In the missions the same one kept coming up: once a second
+`Rules._danger_maps` moves each side's danger onto the route graphs, and
+`HNav._danger_cell` made a native call for every entrance and link of every
+cluster whose danger had changed. With a few hundred clusters changed on three
+graphs that is some ten thousand calls in one tick, and each call also redid
+the search's figures (`RouteGraph::ratio_of`) for every neighbour of its point,
+though a cluster's points are nearly all neighbours of one another.
+
+`RouteGraph.scale_from` now weighs a cluster's points in one call, from what
+they weigh on the plain graph, and redoes each point's figure once.
+
+| headless, 2-core cloud, 4 paired runs, alternated | main | this |
+| --- | --- | --- |
+| `airdef`, 60 s: worst tick | 17.7 / 10.7 / 16.9 / 16.1 ms | 9.6 / 8.4 / 6.7 / 8.9 ms |
+| `airdef`: ticks over 10 ms | 7 / 2 / 5 / 5 | 0 in each |
+| Beachhead, 200 s: worst tick | 12.5 / 12.5 / 8.7 / 13.3 ms | 8.2 / 9.0 / 8.0 / 8.2 ms |
+| Beachhead: worst "rules + fog" | 9.2 / 9.4 / 6.4 / 10.3 ms | 4.7 / 3.8 / 4.2 / 4.0 ms |
+| Bridgehead, 260 s: worst "rules + fog" | 8.7 / 7.8 / 8.0 / 7.3 ms | 6.0 / 4.0 / 4.8 / 5.7 ms |
+| Sky Hook, 120 s: worst "rules + fog" | 8.1 / 6.1 / 6.3 / 7.2 ms | 4.7 / 3.5 / 4.1 / 3.9 ms |
+
+Bridgehead's and Sky Hook's worst tick of any kind doesn't move: it is the AI
+commanders or a route. No run had a tick over 33 ms on either side. Battles are
+identical to main (13 order recordings with their fingerprints: seven small
+scenarios, `roster`, three missions, AI battles on seeds 3 and 7). Test:
+`danger_hot.gd`.
+
+What's left of it is the memory each point touches (about 10 us a cluster).
+Putting the work off until a side next plans a careful route would spread it
+by graph, but was left alone: entrances made afresh take the danger of the day.
+
+Next worst, quiet machine: one tick of 23 ms planning a route just after a
+bridge falls (`bridge_down`, seed 3, 3.03 s; not looked into), 15 ms of
+soldiers in `trenches` at 4.3 s, and `roster`, where some 120 vehicles that
+came in together all look round on the same tick, twice a second
+(`Vehicle.scan_t`): up to 18 ms of a 31 ms tick.
+
 ## A man's activity label, and settling to ground he already stands on (19 December 2026)
 
 Four times a second each man works out the label the players see over him

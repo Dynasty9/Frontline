@@ -378,6 +378,66 @@ separate from the simulation work. Since solo play runs the simulation in its
 own process, a slow tick no longer costs frames directly, but it still makes
 units react late.
 
+**Done (skeletons nobody poses, 19 December 2026).** Godot gives every
+`Skeleton3D` a `PhysicalBoneSimulator3D`, and a skeleton with any such modifier
+under it works its whole pose out again every frame, whether or not a bone
+moved and whether or not it is shown. Each man with a model of his own has two
+skeletons, so a battle had 80 to 600 doing that. The game uses no skeleton
+modifiers (`SkinnedRagdoll` poses the bones itself), so
+`MocapCharacter.still_unless_posed` sets their modifiers to manual, and a
+skeleton is worked out only when it is posed. Set any new character's skeleton
+the same way.
+
+Both ways switched in alternating blocks of 20 frames of one battle (2-core
+cloud VM, 480 + 20, map 2048, High, the dummy renderer, so main-thread time
+only; means of the blocks' medians, ms a frame):
+
+| Case | Flush | Whole frame |
+| --- | --- | --- |
+| combat, seed 1 | 12.60 -> 9.62, lower in 30 of 30 | 41.95 -> 37.81, 23 of 30 |
+| combat, seed 3 | 11.35 -> 9.03, 28 of 32 | 39.38 -> 36.40, 19 of 32 |
+| march, seed 2 | 6.91 -> 6.25, 39 of 54 | 22.56 -> 21.79, 35 of 54 |
+
+Measured the same way on the way there:
+
+- **No gain:** keeping the hidden model of a man drawn as a distant figure from
+  following him about (`top_level` while hidden), in combat and on the march.
+- **Still the largest part of the flush:** the interface, 4.9 ms a frame on the
+  march and 7.2 in combat with all of it hidden. The order of battle is about
+  0.6 of that. The battlefield overlay (`hud_overlay.gd`) wasn't hidden on its
+  own, but its timers add up to more than any other part's.
+
+**The dummy renderer makes calls into the renderer look dear (19 December 2026).**
+The game draws on a thread of its own. Under `--rendering-driver dummy` that
+thread is idle, so every call into it (a `MultiMesh`'s `set_instance_*`, say)
+wakes it. With a renderer that is busy drawing, the calls only queue. The same
+benchmark both ways, main-thread time to write N particles to six rings, three
+calls a particle against one `multimesh_set_buffer` a ring (2-core cloud VM,
+medians):
+
+| Particles a frame | Dummy: calls / buffer | Forward+ on llvmpipe: calls / buffer |
+| --- | --- | --- |
+| 60 | 147 / 71 us | 39 / 57 us |
+| 300 | 834 / 197 us | 127 / 195 us |
+| 700 | 1965 / 424 us | 276 / 421 us |
+
+So a saving in renderer calls measured on the dummy renderer is not one until a
+real renderer shows it too: `GunFx.Ring.put` looked like 4 ms a frame in the
+profiler, and sending each ring as one buffer would have been slower in play.
+
+**Tried the same day and not kept** (480 + 20, map 2048, High, dummy renderer,
+blocks of 20 frames in one battle, each set against the mean of its neighbours):
+
+- **Skipping the view of distant men at rest** (nothing new from the host, his
+  turn and stride run out, the camera still or he still far off). About a third
+  of the men qualify over a combat run, 90% at its start and 15% at its height,
+  since men in a fight keep turning. The soldiers' view without posing went
+  4.70 -> 4.76 ms, lower in 8 of 34: the test cost what it saved.
+- **Asking where the pointer is once a frame, not five times** (on Linux each
+  is a trip to the X server, about 0.2 ms here). Input and camera: 0.80 -> 0.60
+  and 0.49 -> 0.37 ms in combat, 0.26 -> 0.24 on the march (39 of 74); no change
+  in the whole frame.
+
 ## The loop for every performance change
 
 1. Pick the largest measured item in the current breakdown.
