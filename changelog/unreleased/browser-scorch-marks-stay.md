@@ -2,6 +2,11 @@
 title = "Burn marks in the browser no longer vanish at random"
 summary = "Playing in the browser with Scorch marks & craters on, burnt ground round wrecks and grass fires shows properly. Where marks crowd together, the oldest makes way for the newest instead of random ones going missing."
 kind = "fixed"
+
+[[comparisons]]
+before = "wrecks-before.jpg"
+after = "wrecks-after.jpg"
+caption = "The truck in the middle now stands on scorched ground like the other wrecks, and the pickup's burnt patch is bigger."
 +++
 
 - The browser can draw only 8 marks on one patch of ground. Where a barrage, a grass fire or a burning wreck left
