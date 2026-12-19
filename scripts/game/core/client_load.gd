@@ -175,7 +175,7 @@ func _build_ent(id: int, kind: String, props: Dictionary) -> void:
 	w._register(e)
 	w.add_child(e)
 	if e is Structure and w.structure_view != null:
-		e.defer_view = true
+		(e as Structure).defer_view = true
 	e.on_spawned()
 	if w._spawn_states.has(id):
 		var data: PackedByteArray = w._spawn_states[id]

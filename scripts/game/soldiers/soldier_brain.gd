@@ -508,7 +508,7 @@ static func _room_target(s: Soldier, h: Structure) -> Vector3:
 	var c: Vector3 = o[1]
 	var n: Vector3 = o[2]
 	var along := Vector3(n.z, 0, -n.x)
-	var e: Soldier = s.task_ent2 if s.task_ent2 is Soldier and not s.task_ent2.gone and s.task_ent2.life == Soldier.Life.ALIVE else _anyone_inside(s, h)
+	var e: Soldier = s.task_ent2 if s.task_ent2 is Soldier and not s.task_ent2.gone and (s.task_ent2 as Soldier).life == Soldier.Life.ALIVE else _anyone_inside(s, h)
 	var t := (e.position if e else h.position) - c
 	var depth := clampf(t.dot(-n), 1.2, 3.6)
 	var lat := clampf(t.dot(along), -1.4, 1.4)
