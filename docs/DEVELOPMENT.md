@@ -1252,6 +1252,10 @@ imported mesh's generated LODs), no visibility range, and not a distant stand-in
 share they have, which may only fall; take a kind off once it passes. A new model passes by being built from the
 shared builders, which already give it levels.
 
+The rifle in a soldier's hands gets its levels where it's split from its magazine (`RifleMagazine._levels`, held true
+by `tests/unit/rifle_levels.gd`). Cutting a mesh up and adding the pieces as new surfaces drops the levels it was
+imported with, so a new split must make its own.
+
 `--lod-audit` (with `--shot-at`) prints, for each script that owns meshes in a rendered battle, its instances,
 triangles and shadow triangles by kind of cover (`mesh`, `range`, `range+mesh`, `distant` or `none`), the frame's
 scene and shadow objects, primitives and draws, and which scripts run every frame (`ModelLod`,
