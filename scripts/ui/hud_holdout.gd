@@ -349,7 +349,7 @@ func _draw_picked() -> void:
 	var tw := UiKit.caps_w(nm, 34)
 	var w := maxf(tw + 140.0, 440.0)
 	var r := Rect2(roundf(size.x * 0.5 - w * 0.5), roundf(size.y * 0.5 - 70.0), w, 120.0)
-	draw_rect(r, UiKit.panel_shade(1.0, 0.86))
+	draw_rect(r, UiKit.panel_shade(0.86))
 	UiKit.ticks(self, r, UiKit.GOOD, 12.0, 6.0, 2.0)
 	_header(r.get_center().x, r.position.y + 28.0, "Reinforcements committed", "", UiKit.GOOD, w * 0.5 - 24.0)
 	UiKit.caps_at(self, Vector2(r.get_center().x - tw * 0.5, r.position.y + 72.0), nm, 34, UiKit.TEXT, false)
@@ -502,7 +502,7 @@ func _draw_title() -> void:
 	var w := maxf(tw + 120.0, 420.0)
 	var hgt := big + 70.0
 	var r := Rect2(roundf(size.x * 0.5 - w * 0.5), cy - 30.0, w, hgt)
-	draw_rect(r, UiKit.panel_shade(1.0, 0.78))
+	draw_rect(r, UiKit.panel_shade(0.78))
 	UiKit.ticks(self, r, col, 12.0, 6.0, 2.0)
 	# the label between two rules: INCOMING / HELD
 	var lab := _label.to_upper()
