@@ -30,6 +30,7 @@ var _dirty := true
 var _cool := 0.0
 var _sig := ""
 var _depth_shapes := {}
+var _depth_cells := {}  # the sections whose ground reaches into each cell (World.SCELL): those same shapes
 var _depth_cache := {}  # shared mesh corners sample excavation once per rebuild
 var _seg_keys := {}  # what was cut last time, so only the changed ground is redone
 
@@ -109,14 +110,29 @@ func mark_dirty() -> void:
 
 
 func _process(dt: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_work(dt)
+	world.vp("trenches", t0)
+
+
+func _work(dt: float) -> void:
+	if _job != null:
+		if _job.slice(SLICE_US):
+			_job = null
+			_show_built()
+		return
 	if _raster != null:
 		if not WorkerThreadPool.is_task_completed(_raster_task):
 			return
 		WorkerThreadPool.wait_for_task_completion(_raster_task)
 		var done := _raster
 		_raster = null
-		mask = done.mask
-		_rebuilt(done.segs, done.tiles)
+		_begin_build(done)
+		if world.loaded and SlicedBuild.allowed():
+			_job = SlicedBuild.new(_build_meshes.bind(done.tiles, done.segs))
+		else:
+			_build_meshes(done.tiles, done.segs)
+			_show_built()
 		return
 	_cool -= dt
 	if _dirty and _cool <= 0.0:
@@ -129,6 +145,9 @@ func _exit_tree() -> void:
 	if _raster != null:
 		WorkerThreadPool.wait_for_task_completion(_raster_task)  # (nothing left running on a worker)
 		_raster = null
+	if _job != null:
+		_job.finish()  # (nor a build's thread left waiting for its next slice)
+		_job = null
 
 
 ## The mask drawn afresh for the network's segments: thousands of texels a
@@ -152,6 +171,17 @@ class Raster:
 
 var _raster: Raster = null
 var _raster_task := -1
+
+## The walls, banks, floor and boards for a new mask, built a slice of time a
+## frame once the battle is on (SlicedBuild). Every spadeful that deepens a
+## trench changes the network, and building all of it again at once was a
+## frame of 75 to 110 ms about once a second for as long as men dug, with
+## only a dozen sections on the map. What's drawn stays as it was until the
+## new network is whole, then hole, walls and fittings change together.
+const SLICE_US := 3000
+var _job: SlicedBuild = null
+var _built_segs := []  # the sections the build under way is for
+var _built: Array[ArrayMesh] = [null, null, null, null]  # its floor, walls, banks and boards
 
 
 func _rebuild_later() -> void:
@@ -365,6 +395,10 @@ func _changed_area(segs: Array) -> Rect2:
 
 # shortcut: edits rebuild the full network; split meshes into chunks if large construction sites hitch.
 func rebuild() -> void:
+	if _job != null:
+		_job.finish()
+		_job = null
+		_show_built()
 	var segs := segments()
 	if not _changed(segs):
 		return
@@ -373,8 +407,9 @@ func rebuild() -> void:
 		_raster = null
 	var raster := Raster.new(segs)
 	raster.run()
-	mask = raster.mask
-	_rebuilt(segs, raster.tiles)
+	_begin_build(raster)
+	_build_meshes(raster.tiles, raster.segs)
+	_show_built()
 
 
 ## Whether the network's segments differ from those last drawn (and noted so).
@@ -388,15 +423,29 @@ func _changed(segs: Array) -> bool:
 	return true
 
 
-## The new mask in place: uploaded, and the walls and floor built for it.
-func _rebuilt(segs: Array, tiles: Dictionary) -> void:
+## All that a build reads of the battle, taken at once: it may go on over
+## several frames, while trenches are dug and fall in.
+func _begin_build(raster: Raster) -> void:
+	mask = raster.mask
+	_built_segs = raster.segs
+	_prepare_depths()
+
+
+## The network just built put in place of the last: its mask uploaded, its
+## meshes shown, the sections' fittings to match.
+func _show_built() -> void:
+	var segs := _built_segs
 	img = Image.create_from_data(int(N), int(N), false, Image.FORMAT_R8, mask)  # (new each time: the renderer's thread may still read the last)
 	var area := _changed_area(segs)
 	if world and world.phys:
 		world.phys.update_ground(mask, area)
 	tex.update(img)
 	floor_mi.visible = not segs.is_empty()
-	_build_meshes(tiles, segs)
+	floor_mi.mesh = _built[0]
+	walls.mesh = _built[1]
+	berms.mesh = _built[2]
+	boards.mesh = _built[3]
+	_refresh_furnishings()
 	if world.atmo:
 		world.atmo.set_trench_mask(tex)
 		if world.atmo.light_probes:
@@ -459,16 +508,23 @@ func _wp(x: float, z: float) -> Vector3:
 	return p
 
 
+func _refresh_furnishings() -> void:
+	if not world.has_view:
+		return
+	for st: Variant in world.structures:
+		if not st.gone and st.skind == StructureKind.TRENCH and st.trench_depth() > 0.0 and st.model != null:
+			st.refresh_trench_furnishings()
+
+
 ## Cache immutable section geometry while rebuilding; per-vertex queries must not
 ## rediscover connections or allocate segment arrays thousands of times.
 func _prepare_depths() -> void:
 	_depth_cache.clear()
 	_depth_shapes.clear()
+	_depth_cells.clear()
 	for st: Variant in world.structures:
 		if st.gone or st.skind != StructureKind.TRENCH or st.trench_depth() <= 0.0:
 			continue
-		if world.has_view and st.model != null:
-			st.refresh_trench_furnishings()
 		var ends := seg_of(st)
 		var joins := [-1.0, -1.0]
 		for i in 2:
@@ -479,8 +535,17 @@ func _prepare_depths() -> void:
 		var bounds := Rect2(Vector2(ends[0].x, ends[0].z), Vector2.ZERO).expand(Vector2(ends[1].x, ends[1].z))
 		for point: Variant in recess:
 			bounds = bounds.expand(Vector2(point.x, point.z))
-		_depth_shapes[st.eid] = {"a": ends[0], "b": ends[1], "recess": recess, "bounds": bounds.grow(HALF_W + 0.31), "depth": st.trench_depth(),
+		bounds = bounds.grow(HALF_W + 0.31)
+		_depth_shapes[st.eid] = {"at": st.position, "a": ends[0], "b": ends[1], "recess": recess, "bounds": bounds, "depth": st.trench_depth(),
 			"axis": Basis(Vector3.UP, st.yaw) * Vector3.RIGHT, "half": st.size.x * 0.5, "joins": joins}
+		for x in range(floori(bounds.position.x / World.SCELL), floori(bounds.end.x / World.SCELL) + 1):
+			for z in range(floori(bounds.position.y / World.SCELL), floori(bounds.end.y / World.SCELL) + 1):
+				var cell := Vector2i(x, z)
+				if not st in world._trenches_at(Vector3((x + 0.5) * World.SCELL, 0.0, (z + 0.5) * World.SCELL)):
+					continue  # (the battle doesn't count it there either: World.trench_depth)
+				if not _depth_cells.has(cell):
+					_depth_cells[cell] = []
+				(_depth_cells[cell] as Array).append(_depth_shapes[st.eid])
 
 
 func _draw_depth(p: Vector3, margin: float) -> float:
@@ -488,10 +553,7 @@ func _draw_depth(p: Vector3, margin: float) -> float:
 	if _depth_cache.has(key):
 		return _depth_cache[key]
 	var result := 0.0
-	for st: Variant in world._trenches_at(p):
-		if not _depth_shapes.has(st.eid):
-			continue
-		var shape: Dictionary = _depth_shapes[st.eid]
+	for shape: Dictionary in _depth_cells.get(Vector2i(floori(p.x / World.SCELL), floori(p.z / World.SCELL)), []):
 		if not (shape.bounds as Rect2).has_point(Vector2(p.x, p.z)):
 			continue
 		var distance := sd_seg(shape.a, shape.b, p)
@@ -500,7 +562,7 @@ func _draw_depth(p: Vector3, margin: float) -> float:
 		if distance >= -margin:
 			continue
 		var depth: float = shape.depth
-		var along: float = Defs.flat(p - st.position).dot(shape.axis)
+		var along: float = Defs.flat(p - shape.at).dot(shape.axis)
 		var half: float = shape.half
 		if absf(along) > half - 0.6:
 			var joined: float = shape.joins[0 if along < 0.0 else 1]
@@ -513,8 +575,10 @@ func _draw_depth(p: Vector3, margin: float) -> float:
 	return result
 
 
+## The network's meshes for `mask` and the shapes taken (_begin_build), into
+## `_built`. Reads nothing else that changes, and hands back often
+## (Mats.breathe): it may be on a SlicedBuild's thread.
 func _build_meshes(tiles: Dictionary, segs: Array) -> void:
-	_prepare_depths()
 	var fst := SurfaceTool.new()
 	fst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var floors := 0
@@ -528,6 +592,7 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 		var tx: int = t.x * TILE
 		var tz: int = t.y * TILE
 		for z in range(tz - 1, tz + TILE):
+			Mats.breathe()
 			for x in range(tx - 1, tx + TILE):
 				var v0 := _val(x, z)
 				var v1 := _val(x + 1, z)
@@ -563,15 +628,19 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 					contour.append([q0, q1, inside_c])
 					nw += 1
 	_berms(bst, contour)
+	Mats.breathe()
 	# Shared corners retain the same shape and normals without duplicate vertex storage.
 	if floors > 0:
 		fst.index()
+		Mats.breathe()
 	if nw > 0:
 		wst.index()
+		Mats.breathe()
 		bst.index()
-	floor_mi.mesh = fst.commit() if floors > 0 else null
-	walls.mesh = wst.commit() if nw > 0 else null
-	berms.mesh = bst.commit() if nw > 0 else null
+		Mats.breathe()
+	_built[0] = fst.commit() if floors > 0 else null
+	_built[1] = wst.commit() if nw > 0 else null
+	_built[2] = bst.commit() if nw > 0 else null
 	# Short slats follow the slope instead of bridging between segment endpoints.
 	var dst := SurfaceTool.new()
 	dst.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -584,6 +653,7 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 		var d := Defs.flat(b - a).normalized()
 		var sd := d.cross(Vector3.UP) * 0.32
 		var l := Defs.flat(b - a).length()
+		Mats.breathe()
 		for i in ceili(l / 0.32):
 			var p := a + d * (i * 0.32)
 			var wear := sin(p.x * 19.7 + p.z * 8.3)
@@ -609,7 +679,8 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 				_board(dst, q, [Vector2(0.02, 0), Vector2(0.02, span), Vector2(0.29, span), Vector2(0.29, 0)], 0.09)
 	if board_count > 0:
 		dst.index()
-	boards.mesh = dst.commit() if board_count > 0 else null
+	Mats.breathe()
+	_built[3] = dst.commit() if board_count > 0 else null
 
 
 func _board(dst: SurfaceTool, q: Array, uv: Array, thickness: float) -> void:
@@ -771,6 +842,8 @@ func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
 	var crest := []
 	var toe := []
 	for i in m:
+		if i & 15 == 0:
+			Mats.breathe()
 		var a: Vector3 = ins[clampi(i - 1, 0, ins.size() - 1)]
 		var b: Vector3 = ins[clampi(i, 0, ins.size() - 1)]
 		if closed and (i == 0 or i == m - 1):
@@ -796,10 +869,14 @@ func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
 	var crest_normals: Array[Vector3] = []
 	var toe_normals: Array[Vector3] = []
 	for i in m:
+		if i & 31 == 0:
+			Mats.breathe()
 		lip_normals.append(_berm_normal(lip, i, crest[i] - lip[i], closed))
 		crest_normals.append(_berm_normal(crest, i, toe[i] - lip[i], closed))
 		toe_normals.append(_berm_normal(toe, i, toe[i] - crest[i], closed))
 	for i in m - 1:
+		if i & 31 == 0:
+			Mats.breathe()
 		var inward: Vector3 = ins[clampi(i, 0, ins.size() - 1)]
 		var a := i
 		var b := i + 1

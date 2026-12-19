@@ -36,7 +36,10 @@ const SPREAD := 0.08
 
 ## The shaders' side (Mats.MELT_GLSL): snow_melted(p, rag), how far the snow
 ## at `p` has melted, 0 (lying) to 1 (bare).
-static var GLSL: String = Mats.MELT_GLSL
+## (The file itself rather than Mats.MELT_GLSL, the same text: Mats may still be
+## loading as this class does, its statics not set yet, and the ground's shader
+## would be put together without the thaw.)
+static var GLSL: String = preload("res://scripts/shaders/mats/melt.gdshaderinc").code
 
 var atmo: Variant  # Atmosphere (null in a test)
 ## [x, z, reach, melt, reach it spreads to, key (0: left behind), owner, warmed

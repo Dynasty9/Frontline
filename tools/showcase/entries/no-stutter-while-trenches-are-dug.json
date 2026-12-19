@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/no-stutter-while-trenches-are-dug.md",
+  "summary": "TrenchNet builds the trench network's walls, banks, floor and boards a slice of time a frame (SlicedBuild) each time a trench gets deeper, instead of all in one frame, and swaps them in whole with the hole in the ground.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A stutter taken out, with nothing new to see: the meshes are the same. Shown by paired AI battles and by tests/unit/sliced_trenches.gd.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

@@ -2133,6 +2133,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   so lines, junctions and communication trenches become one network: plank-revetted walls, duckboards on a muddy
   floor, spoil heaped along the lips. The AI digs a fire trench across each FOB's front with a communication
   trench back to it.
+  As a dig gets deeper the network is drawn afresh a slice of time a frame, the last stage standing until the
+  next is whole.
   - Inside, soldiers stand on the duckboards a metre down: crouched they're out of sight, standing they show head
     and shoulders over the parapet to fire. They prefer a trench to any other cover and move along trenches
     rather than across open ground.
