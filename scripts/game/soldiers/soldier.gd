@@ -1658,19 +1658,18 @@ func _scan_work() -> void:
 		world.detail("scan candidates", phase)
 		phase = Time.get_ticks_usec()
 	var best_s := -1e9
-	var checked := 0
 	var marksman := cur_weapon().has("aim")
 	var eye := scan_eye()
-	var exclude := get_exclude()
-	_near_d2 = INF
-	for it: Variant in arr:
-		_near_d2 = minf(_near_d2, float(it[0]))
-	for it: Variant in arr:
-		if checked >= 7:
-			break
-		checked += 1
+	var near := INF
+	for it: Array in arr:
+		near = minf(near, it[0])
+	_near_d2 = near
+	var seen := world.combat.look_round(eye, arr)
+	for it: Array in arr:
 		var e: Entity = it[1]
-		if world.combat.can_see_from(eye, e, exclude):
+		var sees := seen & 1 == 1
+		seen >>= 1
+		if sees:
 			vis_targets.append(e)
 			if squad:
 				squad.report(e)
@@ -1751,16 +1750,19 @@ func scan_candidates() -> Array:
 	var night := Vision.night_share(world, team)
 	if world.perception:
 		var ids: PackedInt32Array = world.perception.nearest(p.x, p.z, team, r)
+		var ents := world.entities
 		for id in ids:
-			var e := world.entity(id)
-			if e and not e.gone:
-				if e is Soldier and (e.life not in _LIVES_IN_FIGHT or (e.life == Life.DOWNED and world.time - e.last_shot_t > 2.0)):
-					continue
-				var diff := e.position - p
-				var dd := diff.x * diff.x + diff.z * diff.z
-				if night < 1.0 and e is Soldier and dd > r * r * night * night and not world.rules.seen_in_dark(e):
-					continue  # (out in the dark, and not giving himself away)
-				out.append([dd, e])
+			var e: Entity = ents.get(id)
+			if e == null or e.gone:
+				continue
+			var s := e as Soldier
+			if s != null and s.life != Life.ALIVE and (s.life != Life.DOWNED or world.time - s.last_shot_t > 2.0):
+				continue
+			var diff := e.position - p
+			var dd := diff.x * diff.x + diff.z * diff.z
+			if night < 1.0 and s != null and dd > r * r * night * night and not world.rules.seen_in_dark(s):
+				continue  # (out in the dark, and not giving himself away)
+			out.append([dd, e])
 		return out
 	var infantry_range_sq := r * r
 	var limit := infantry_range_sq if world.vehicles.is_empty() else maxf(r, 85.0) ** 2
@@ -4723,7 +4725,6 @@ const _ACTS_STANDING_STILL := [Act.IDLE, Act.IDLE_CHAT, Act.IDLE_LOOK, Act.IDLE_
 const _TASKS_HEAVY_WORK := ["rescue", "stretcher", "smother"]
 const _ACTS_HAULING := [Act.DRAG, Act.CARRY]
 const MG_TYPES := ["mg_gunner", "pkm", "gpmg_gunner", "pk_gunner"]
-const _LIVES_IN_FIGHT := [Life.ALIVE, Life.DOWNED]
 const _TASKS_HANDS_FULL := ["stretcher", "captor"]
 const _TASKS_CANT_FLEE := ["smother", "stretcher", "tunnel"]
 const _TASKS_NO_ORDERS := ["stretcher", "captor", "limp", "tunnel"]

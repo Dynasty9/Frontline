@@ -159,3 +159,55 @@ func test_a_look_at_a_vehicle_answers_as_the_script_did() -> void:
 	v.free()
 	c.world.free()
 	old.world.free()
+
+
+## A man's look round (look_round) sees of each thing what can_see_from says of
+## it by itself: vehicles (each one's own body passed through, and not the next
+## one's), men standing, kneeling and lying, and nothing at all.
+func test_a_look_round_sees_what_each_look_would() -> void:
+	var bodies := _walls()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var c := _setup()
+	check(c._sight != null, "the native library should be there to ask")
+	var by_script := _setup()  # the same without it
+	by_script._sight = null
+	for w: World in [c.world, by_script.world]:
+		w.fires.smokes = [[Vector3(-6, 1.5, 4), 3.0], [Vector3(9, 1.2, -7), 2.5]]
+	c.smoke_changed()
+	by_script.smoke_changed()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	var things: Array[Entity] = []
+	for i in 7:
+		var e: Entity
+		if i % 2 == 0:
+			e = Vehicle.new()
+			(e as Vehicle).body = bodies[i]
+		else:
+			e = Soldier.new()
+			(e as Soldier).posture = [Soldier.Post.STAND, Soldier.Post.CROUCH, Soldier.Post.PRONE][i / 2]
+		things.append(e)
+	var seen := 0
+	var looks := 0
+	for i in 150:
+		var eye := Vector3(rng.randf_range(-25, 25), 1.6, rng.randf_range(-25, 25))
+		var found := []
+		for k in i % 8:
+			var e := things[k]
+			e.position = Vector3(rng.randf_range(-25, 25), 0.0, rng.randf_range(-25, 25))
+			e.rotation.y = rng.randf_range(-PI, PI)
+			found.append([e.position.distance_squared_to(eye), e])
+		var want := 0
+		for k in found.size():
+			looks += 1
+			if by_script.can_see_from(eye, found[k][1], []):
+				want |= 1 << k
+				seen += 1
+		eq(c.look_round(eye, found), want, "look round %d" % i)
+		eq(by_script.look_round(eye, found), want, "look round %d, by script" % i)
+	check(seen > looks / 10 and seen < looks * 9 / 10, "a mix of seen and hidden (%d of %d seen)" % [seen, looks])
+	for e in things:
+		e.free()
+	c.world.free()
+	by_script.world.free()

@@ -3,6 +3,9 @@ class VisibleCombat extends Combat:
 	func can_see_from(_eye: Vector3, _entity: Entity, _exclude: Array) -> bool:
 		return true
 
+	func look_round(_eye: Vector3, found: Array) -> int:
+		return (1 << found.size()) - 1
+
 class Gunner extends Soldier:
 	var candidates: Array = []
 	func scan_candidates() -> Array:
