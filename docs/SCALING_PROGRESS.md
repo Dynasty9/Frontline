@@ -2122,3 +2122,54 @@ Next: on this map a man at a halt still works out the height of the ground
 under him each time he ticks (`Soldier._ground` 1.4 ms with the profiler on,
 328 calls), and the p95 tick is still 1.5 times the median one: find which
 system makes the slow ticks slow.
+
+## The ground under a man who stays where he is (19 December 2026)
+
+On a map with hills every soldier asked the world for the height of the ground
+under him each time he ticked (`Soldier._ground`): 302 a tick in a 480-man
+fight, 1.35 ms of a 23.9 ms tick with the profiler on, though most stood where
+they had stood the tick before. The flat stress battle hides it: there the
+height is asked for three times a second.
+
+- A man who hasn't moved keeps the height he found. `TerrainMap.heights_rev`
+  moves on with whatever can change it (a shell hole, a bridge's deck laid or
+  fallen, trench works put down or taken away), and then everyone looks again.
+  By trench works he looks every time, as their floor moves as they're dug.
+- The walking step reads the height itself (`GroundView.height`) rather than
+  calling back into script for it, except on a bridge or by trench works. The
+  view holds the map's heights for the soldiers' tick only, and a shell hole or
+  a bridge lets them go before it writes, so they are never copied.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated`, against main at 23d9166. Both builds side by side on
+the same battle, stepped one tick at a time in turn through the test port, 450
+ticks from t=10 s, every battle ending on the same fingerprint; ms a tick as the
+test sees it (its own round trip included), main -> this:
+
+| case | mean | p50 | p95 | mean paired change (SE) | ticks quicker |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3 | 23.01 -> 21.97 | 22.00 -> 20.73 | 31.17 -> 30.34 | -1.04 (0.09) | 75% |
+| combat, seed 5 | 24.57 -> 23.44 | 23.89 -> 22.61 | 34.32 -> 33.88 | -1.13 (0.11) | 68% |
+| combat, seed 7 | 21.63 -> 20.54 | 20.57 -> 19.31 | 29.77 -> 27.83 | -1.09 (0.11) | 77% |
+| march, seed 3 | 24.26 -> 22.94 | 23.72 -> 22.18 | 30.83 -> 30.96 | -1.32 (0.10) | 77% |
+| march, seed 5 | 25.48 -> 24.35 | 24.95 -> 23.56 | 33.56 -> 31.86 | -1.14 (0.09) | 72% |
+| idle, seed 3 | 7.67 -> 7.47 | 7.39 -> 7.14 | 9.90 -> 9.79 | -0.20 (0.05) | 60% |
+| combat, seed 3, flat map | 18.28 -> 18.41 | 17.71 -> 17.73 | 24.93 -> 25.42 | +0.14 (0.11) | 48% |
+| march, seed 3, flat map | 18.62 -> 18.78 | 18.42 -> 18.33 | 23.34 -> 24.27 | +0.16 (0.11) | 47% |
+
+Main against itself the same way (combat, seed 5): +0.06 (0.13). So about 1.1 ms
+off a fighting or marching tick on hills, 5%, and nothing to see on a flat map,
+which has none of this to save.
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 8 --duration 8 --
+--stress-generated`, seed 3: soldiers -1.19 ms (median paired change), whole
+tick -1.34 and p50 -1.25, each faster in 5 of 6 rounds.
+
+Fights don't change: 84 of 84 fingerprints match main (every 10 s; attack s3,
+breach s2, tank s1, tactics s5, town s2, trenches s2, naval s1, gdrill s1 and
+fire s1 for 60 s, AI battles on seeds 3 and 7 for 150 s). Test:
+`ground_underfoot.gd`; `native_walk.gd` compares the height found too.
+
+Next (combat with hills, profiler on): the weapon tick's own sums 1.0,
+`Soldier._alive` 0.9, `HNav._intra` 0.8 (20 calls), `StructureSearch.near` 0.7
+(21 calls), `_fight_tick_work` 0.6, `Squad.centroid` 0.3 (160 calls).

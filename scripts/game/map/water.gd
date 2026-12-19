@@ -502,6 +502,7 @@ func paint_kinds() -> void:
 	if world.has_view:
 		mask = Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, _mbytes)
 	_mbytes = PackedByteArray()
+	(tm as TerrainMap).heights_rev += 1
 	version += 1
 
 
@@ -590,6 +591,7 @@ func set_deck(c: Vector3, half: Vector2, yaw: float, on: bool) -> int:
 	var hl := half.y * 1.03 + 0.5
 	var r := Vector2(half.x, hl).length() + 1.0
 	var changed := PackedInt32Array()
+	world.ground_written()
 	for z in range(maxi(0, floori(c.z - r + h)), mini(n - 1, ceili(c.z + r + h)) + 1):
 		for x in range(maxi(0, floori(c.x - r + h)), mini(n - 1, ceili(c.x + r + h)) + 1):
 			var dx := x + 0.5 - h - c.x
@@ -617,6 +619,7 @@ func set_deck(c: Vector3, half: Vector2, yaw: float, on: bool) -> int:
 	if changed.is_empty():
 		return 0
 	tm.refresh_cells(changed)
+	tm.heights_rev += 1
 	version += 1
 	# (the host's boats: a fallen span opens the river under it to them, and a
 	# deck closes it)
@@ -631,6 +634,7 @@ func carve() -> void:
 	if tm == null or is_empty():
 		return
 	var changed := _pass(TerrainMap.DRES, true, _decks(TerrainMap.DRES, 0.6), PackedByteArray())
+	(tm as TerrainMap).heights_rev += 1
 	if tm.deform_img:
 		_carved = changed
 		if OS.get_thread_caller_id() == OS.get_main_thread_id():

@@ -60,6 +60,11 @@ var landform: Landform
 var slopes := PackedFloat32Array()
 var vehicle_slopes := PackedFloat32Array()
 var landform_progress := 0.0
+## Moved on by whatever can change how high the ground is under a man who stays
+## where he is: a shell hole, a bridge's deck laid or fallen, trench works dug
+## or gone near him, the map's hills or rivers laid out. While it stands, the
+## height a soldier found under him still holds (Soldier._ground).
+var heights_rev := 0
 
 
 func _init(w: Variant) -> void:
@@ -90,6 +95,7 @@ func install_landform(samples: PackedFloat32Array, crags := true) -> void:
 	landform.peak = 0.0
 	for h in samples:
 		landform.peak = maxf(landform.peak, h)
+	heights_rev += 1
 	if samples.is_empty():
 		landform_progress = 1.0
 		return
@@ -1395,6 +1401,9 @@ func _stamp_crater(p: Vector3, size: float) -> void:
 	var z1 := mini(DN - 1, ceili(cz + ext * DRES))
 	if x1 < x0 or z1 < z0:
 		return  # off the edge of the map
+	if world:
+		world.ground_written()
+	heights_rev += 1
 	for z in range(z0, z1 + 1):
 		var wz := (z + 0.5) / DRES - H
 		for x in range(x0, x1 + 1):
