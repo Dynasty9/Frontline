@@ -421,6 +421,8 @@ func _start_from_args(port: int) -> void:
 func _launch_local_server() -> void:
 	var options := {"ai_fill": not args.has("scenario"), "fixed_seed": int(args.get("seed", 3)), "stress_units": int(args.get("units", 500)), "stress_mode": String(args.get("stress-mode", "combat")), "stress_scenery": int(args.get("scenery", 200))}
 	options["map_size"] = int(args.get("map-size", 1024))
+	if args.has("map"):
+		options["map"] = String(args.map)  # a premade battlefield (maps/<key>.json)
 	options["biome"] = String(args.get("biome", "valley"))
 	options["benchmark_output"] = String(args.get("perf-json", ""))
 	options["stress_generated"] = args.has("stress-generated")
@@ -492,6 +494,8 @@ func _host_from_args(port: int) -> void:
 		Net.set_password(String(args.password))
 		cfg["locked"] = true
 	cfg["map_size"] = int(args.get("map-size", 1024))
+	if args.has("map"):
+		cfg["map"] = String(args.map)
 	cfg["biome"] = String(args.get("biome", "valley"))
 	Net.configure(cfg)
 	if args.has("list"):
@@ -529,6 +533,8 @@ func start_local(a: Dictionary) -> void:
 		"stress_vehicles": int(a.get("vehicles", 0)), "stress_generated": a.has("stress-generated"),
 		"stress_mode": String(a.get("stress-mode", "combat")), "stress_scenery": int(a.get("scenery", 200)),
 		"gdscript_perception": a.has("gdscript-perception")})
+	if a.has("map"):
+		Net.set_setting("map", String(a.map))  # a premade battlefield (maps/<key>.json)
 	Net.set_setting("verbose", a.has("verbose"))
 	Net.set_setting("debug_trucks", a.has("debug-trucks"))
 	# --ai-allies: with --play, an AI commander fights beside you on your side
@@ -684,8 +690,13 @@ func _mission_text(s: Dictionary) -> Array:
 				humans += 1
 		what = ("Command the %s against the AI" % Defs.TEAM_NAMES[team]) if humans <= 1 else ("%d commanders, %s" % [humans, "co-op" if s.get("ai_fill", true) else "head to head"])
 	side = Defs.TEAM_NAMES[team] if team >= 0 else "Observer"
-	var area := String(Biomes.AREA.get(Biomes.of(s), Biomes.AREA[Biomes.VALLEY]))
-	var rows := [["SIDE", side], ["AREA", "%s, %d x %d m" % [area, int(s.get("map_size", 1024)), int(s.get("map_size", 1024))]]]
+	var area := "%s, %d x %d m" % [String(Biomes.AREA.get(Biomes.of(s), Biomes.AREA[Biomes.VALLEY])), int(s.get("map_size", 1024)), int(s.get("map_size", 1024))]
+	if String(s.get("map", "")) != "":
+		# (a premade battlefield, by its name: its file, as the menu reads it)
+		var md: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://maps/%s.json" % String(s.map)))
+		if md is Dictionary:
+			area = "%s, %d x %d m" % [String(md.get("name", s.map)), int(md.get("size", 1024)), int(md.get("size", 1024))]
+	var rows := [["SIDE", side], ["AREA", area]]
 	if String(s.get("scenario", "")) == "" and not (s.get("ai_teams", []) as Array).is_empty():
 		var lv := []
 		for t: Variant in s.get("ai_teams", []):

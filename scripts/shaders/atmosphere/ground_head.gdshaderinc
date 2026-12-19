@@ -3,6 +3,9 @@ shader_type spatial;
 render_mode specular_schlick_ggx;
 
 uniform bool vertex_lit = false;
+// how much of the bare, trodden ground the biome's noise lays out shows (a
+// farmed premade map keeps its fields and grazing in better heart: 0.25)
+uniform float bare_ground = 1.0;
 // The camera and the reaches of the 0.5, 1 and 2 m grids (Atmosphere._ground_lod):
 // the main camera's, in the shadow passes too, so the ground casts as it's drawn.
 uniform vec3 lod_eye = vec3(1e9);
@@ -61,6 +64,9 @@ uniform sampler2D water_mask : hint_default_transparent, filter_linear, repeat_d
 uniform sampler2D ground_wear : hint_default_transparent, filter_linear, repeat_disable;  // (Grass.BlockedJob.wear)
 // (the grass's scar map: blue the earth shelling has turned over, alpha its soot, BattleScars)
 uniform sampler2DArray battle_scars : filter_linear, repeat_disable;
+// (the farmland's fields, FieldMap: red its crop, green its rows' heading,
+// blue its own shade, alpha in from its headland)
+uniform sampler2D field_map : hint_default_transparent, filter_linear, repeat_disable;
 #endif
 uniform bool scars_ready = false;
 uniform float sea_x = 1e9;
