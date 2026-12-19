@@ -2122,3 +2122,76 @@ Next: on this map a man at a halt still works out the height of the ground
 under him each time he ticks (`Soldier._ground` 1.4 ms with the profiler on,
 328 calls), and the p95 tick is still 1.5 times the median one: find which
 system makes the slow ticks slow.
+
+## The ground under a man's feet (19 December 2026)
+
+On a hilly map, as every standard map is, each man asked the world for the
+height of the ground under him every tick he ran (`Soldier._ground`, 1.4 ms of
+a 22 ms tick, 324 calls, profiler on), though most stand where they stood the
+tick before; and the native walking step came back to the script for it at every
+step.
+
+- A man who stands where he stood keeps the height he found, until a shell hole,
+  a trench or new ground (`TerrainMap.height_version`), or the water or a bridge
+  deck (`WaterMap.version`), may have changed it. In a square with trench works
+  he still asks every time: they're dug, and fall in, bit by bit.
+- `SoldierBody.walk` reads the height itself (`GroundView.height`, the sums of
+  `World.ground_y`), but for a step beside trench works. The map's heights are
+  handed to it with each call, not held: a held copy would make the map's next
+  shell hole copy all of them.
+
+Battles are identical to main: 84 of 84 fingerprints (every 10 s; attack s3,
+trenches s2, tank s1, tactics s5, breach s2, fire s1, naval s1 and bridge_ai s1
+for 60 s, AI battles on seeds 3 and 7 for 180 s) and every battle below. Tests:
+`ground_underfoot.gd`, and `native_walk.gd` now walks over shell holes and a
+bridge.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, generated (`--stress-generated --scenery=0`), against main at 67de3fa.
+Both builds side by side on the same battle, 10 ticks each in turn, 360 ticks
+from t=10 s, by the world's own timers. The machine's speed drifts by 10% or
+more, so the last column sets the soldiers against all the other systems, which
+this doesn't touch:
+
+| case | soldiers, ms a tick, main -> this | less in | soldiers / other systems |
+| --- | --- | --- | --- |
+| march, seed 3 | 12.70 -> 11.97 | 27 of 36 | 1.744 -> 1.629 |
+| march, seed 5 | 12.43 -> 11.77 | 23 of 36 | 1.666 -> 1.561 |
+| march, seed 7 | 12.52 -> 11.20 | 34 of 36 | 1.611 -> 1.502 |
+| march, seed 9 | 12.70 -> 11.64 | 31 of 36 | 1.505 -> 1.408 |
+| combat, seed 3 | 11.10 -> 10.79 | 23 of 36 | 1.925 -> 1.800 |
+| combat, seed 5 | 11.48 -> 10.36 | 32 of 36 | 1.878 -> 1.779 |
+| combat, seed 7 | 10.93 -> 10.20 | 27 of 36 | 1.567 -> 1.452 |
+| combat, seed 9 | 11.39 -> 10.20 | 32 of 36 | 1.847 -> 1.709 |
+| idle, seed 3 | 4.32 -> 3.92 | 28 of 36 | 2.130 -> 1.996 |
+| idle, seed 5 | 4.45 -> 4.24 | 26 of 36 | 2.114 -> 2.009 |
+| idle, seed 7 | 4.10 -> 3.81 | 22 of 36 | 2.151 -> 2.059 |
+| idle, seed 9 | 4.44 -> 4.09 | 28 of 36 | 2.116 -> 2.016 |
+| main against itself: march s3, s5 | 12.12 -> 12.27, 12.38 -> 12.36 | 16, 16 | 1.714 -> 1.715, 1.657 -> 1.683 |
+| main against itself: combat s3, s5 | 11.32 -> 10.90, 10.11 -> 10.85 | 22, 11 | 1.915 -> 1.923, 1.875 -> 1.873 |
+| main against itself: idle s5 | 4.33 -> 4.32 | 17 | 2.219 -> 2.201 |
+
+Measured again after a last change (a world without terrain, as some tests
+have), against the same main: march s3 1.746 -> 1.633, s5 1.663 -> 1.562;
+combat s5 1.861 -> 1.746, s7 1.546 -> 1.469; idle s3 2.036 -> 1.934, s5 2.163
+-> 2.082.
+
+So 4 to 7% off the soldiers, marching, fighting or at rest: 0.6 to 0.9 ms of a
+busy tick and about 0.2 of a quiet one.
+
+`tools/perf_ab.py --base <main at 0b425ed> --rounds 6 --duration 8 --
+--stress-generated --scenery=0` (seed 3, before #971) could not show it, as its
+rounds swung by up to 5 ms (main alone took 18.7 to 23.4 ms on the march):
+
+| mode | soldiers, median paired change | faster in | whole tick, median paired change | faster in |
+| --- | --- | --- | --- | --- |
+| march | -0.34 ms | 4 of 6 | +0.04 ms | 3 of 6 |
+| combat | -1.30 ms | 4 of 6 | -1.73 ms | 4 of 6 |
+| idle | -0.06 ms | 3 of 6 | +0.09 ms | 3 of 6 |
+
+(`World.prof_raw` is no use for this: the overlay empties it every half second.
+Set `measure_ticks` and read `measured_systems`.)
+
+Next in the profile (combat on hills, profiler on, before this and #971): the
+weapon tick's own sums 0.9 ms, `Soldier._alive` 0.9, `_fight_tick_work` 0.6,
+`sim_after_upkeep` 0.5, `SightLines.sees_vehicle` 0.5 for 150 calls.

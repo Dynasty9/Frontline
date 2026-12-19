@@ -2065,6 +2065,7 @@ const _WALKED_SLIDE := 64
 const _WALKED_PATH_I := 128
 const _WALKED_FLOOR := 256
 static var _no_deck := PackedByteArray()
+static var _no_heights := PackedFloat32Array()
 
 
 ## One tick of his walk along his route: whether he's travelling (false: no
@@ -2074,10 +2075,11 @@ static var _no_deck := PackedByteArray()
 func _move_tick_work(dt: float, speed: float) -> bool:
 	if not native_walk:
 		return _walk_script(dt, speed)
+	var t := world.terrain
 	var r: int = body.walk(path_i,
 			int(_path_pending) | int(goal_kind == MoveGoal.COVER) << 1 | int(backwards) << 2
 			| int(door_wait > 0.0 or (not world.door_cells.is_empty() and world.time > _door_t)) << 3,
-			dt, speed, world.time, base_y, _gy, _gy_t, world.terrain.dh,
+			dt, speed, world.time, base_y, _gy, _gy_t, t.dh if t != null else _no_heights,
 			world.water.deck if world.water != null else _no_deck)
 	if r & _WALKED_PATH_I:
 		path_i = r >> 9
