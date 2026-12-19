@@ -14,6 +14,9 @@ var hand_socket := Transform3D.IDENTITY
 var actor: SkinnedRifleman
 var detached_weight := 0.0
 const GRIP := Vector3(0, -0.035, 0.145)
+## The most (m) a lighter version of the rifle may be off by: past this they
+## lose the barrel, and nobody is drawn with his own rifle from that far.
+const LEVEL_MOST := 0.1
 
 func setup(character: SkinnedRifleman) -> void:
 	actor = character
@@ -65,7 +68,7 @@ static func _split(original: Mesh) -> void:
 		return
 	body_mesh = ArrayMesh.new()
 	arrays[Mesh.ARRAY_INDEX] = body_indices
-	body_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, original.surface_get_format(0))
+	body_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _levels(arrays), original.surface_get_format(0))
 	var used := {}
 	magazine_points = PackedVector3Array()
 	for index in mag_indices:
@@ -75,6 +78,75 @@ static func _split(original: Mesh) -> void:
 	magazine_mesh = ArrayMesh.new()
 	arrays[Mesh.ARRAY_INDEX] = mag_indices
 	magazine_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, original.surface_get_format(0))
+
+
+## Lighter versions of the rifle, as add_surface_from_arrays takes
+## them: how far off each is from the full one (m; the renderer draws it once
+## that is under a pixel or so, Settings' mesh LOD threshold) and its triangles,
+## in the full one's own corners. Without them a rifle forty metres off, a few
+## dozen pixels long, was more triangles than the man carrying it.
+## The vendor's hard edges split nearly every corner into several, which holds
+## a simplifier to almost all of it, and the versions the rifle was imported
+## with drop whole parts. So it's thinned by shape alone, with the split corners
+## joined, and each triangle left takes the corners that face its way.
+static func _levels(arrays: Array) -> Dictionary:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var ids := {}  # a place -> its joined corner
+	var places := PackedVector3Array()
+	var splits: Array[PackedInt32Array] = []  # each joined corner's own ones
+	var joined := PackedInt32Array()
+	var seen := {}
+	for index in indices:
+		var key := Vector3i((vertices[index] * 100000.0).round())
+		var id: int = ids.get(key, -1)
+		if id < 0:
+			id = places.size()
+			ids[key] = id
+			places.append(vertices[index])
+			splits.append(PackedInt32Array())
+		joined.append(id)
+		if not seen.has(index):
+			seen[index] = true
+			splits[id].append(index)
+	var shape := []
+	shape.resize(Mesh.ARRAY_MAX)
+	shape[Mesh.ARRAY_VERTEX] = places
+	shape[Mesh.ARRAY_INDEX] = joined
+	var importer := ImporterMesh.new()
+	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, shape)
+	importer.generate_lods(25.0, 60.0, [])
+	var out := {}
+	for i in importer.get_surface_lod_count(0):
+		var off := importer.get_surface_lod_size(0, i)
+		if off > LEVEL_MOST:
+			break
+		out[off] = _corners_facing(importer.get_surface_lod_indices(0, i), places, splits, arrays)
+	return out
+
+
+## The joined corners of `thin` back as the rifle's own: of the corners split at
+## a place, the one whose surface faces most as the triangle does, near the
+## triangle's first on the texture so it isn't smeared across it.
+static func _corners_facing(thin: PackedInt32Array, places: PackedVector3Array, splits: Array[PackedInt32Array], arrays: Array) -> PackedInt32Array:
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var out := PackedInt32Array()
+	out.resize(thin.size())
+	for t in range(0, thin.size(), 3):
+		var a := places[thin[t]]
+		var facing := (places[thin[t + 2]] - a).cross(places[thin[t + 1]] - a).normalized()
+		for corner in 3:
+			var best := -INF
+			for index in splits[thin[t + corner]]:
+				var fit := normals[index].dot(facing)
+				if corner > 0:
+					fit -= uvs[index].distance_to(uvs[out[t]])
+				if fit > best:
+					best = fit
+					out[t + corner] = index
+	return out
+
 
 ## The magazine's corners, in its mesh's space.
 func points() -> PackedVector3Array:
