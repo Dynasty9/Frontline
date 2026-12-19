@@ -145,12 +145,8 @@ func _setup() -> void:
 	sn.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	sn.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	_nearest = rd.sampler_create(sn)
-	var zero := PackedByteArray()
-	zero.resize(PARAMS * 4)
-	_ubo = rd.uniform_buffer_create(PARAMS * 4, zero)
-	var cb := PackedByteArray()
-	cb.resize(CAM_FLOATS * 4)
-	_cam_buf = rd.storage_buffer_create(cb.size(), cb)
+	_ubo = _zeroed_ubo(rd, PARAMS * 4)
+	_cam_buf = _zeroed_storage(rd, CAM_FLOATS * 4)
 	_ready_rd = true
 
 
