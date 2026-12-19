@@ -2008,3 +2008,55 @@ man at a halt works out the height of the ground under him each time he ticks
 they were, he needn't, but a shell hole, a trench or a bridge must make him look
 again. In a squad, `_friends_near` (0.4 to 0.7 ms with the middles it works
 out) and `threat_points` (0.4).
+
+## The ground in a line's way, asked natively (19 December 2026)
+
+The stress battle is fought on a flat map, so its profiles never showed what
+hills cost. On a generated battlefield (`--stress-generated --scenery=0`, as
+every standard map is) the largest cost in a 480-man fight was whether the
+ground stands in the way of a look or a round: `TerrainMap.ray_ground`, 2.9 ms
+of a 33 ms tick with the profiler on. It walked each line a metre at a time in
+script, 66 lines and 2,200 heights a tick, and on flat ground it returns at once.
+
+`GroundView.line_hits` does the same walk in one call, sum for sum. Only a
+trench's floor is still asked of the world (`World.ground_y`). The script keeps
+the early way out for a flat map or a line over every hill.
+
+Battles are identical to main: every fingerprint over attack s3, trenches s2,
+tank s1, tactics s5, breach s2 and fire s1 (60 s each), AI battles on seeds 3
+and 7 (180 s each) and every battle in the tables below. `ground_lines.gd` puts
+7,000 random lines (hills, shell holes, trenches, off the map, straight down) to
+the old script and to the new call and needs the same answer to the bit.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, generated. Both builds side by side on the same battle, stepped one tick
+at a time in turn through the test port, 450 ticks; ms a tick, main -> this:
+
+| case | mean | p50 | p95 | mean paired change (SE) | ticks quicker |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3 | 34.87 -> 33.21 | 33.06 -> 32.48 | 52.69 -> 45.68 | -1.66 (0.28) | 58% |
+| combat, seed 5 | 35.08 -> 33.62 | 33.58 -> 32.93 | 55.51 -> 45.75 | -1.46 (0.30) | 55% |
+| combat, seed 9 | 33.80 -> 31.10 | 31.31 -> 29.80 | 54.80 -> 44.31 | -2.70 (0.31) | 65% |
+| combat, seed 7 (before merging #965) | 37.33 -> 34.35 | 34.79 -> 33.31 | 61.75 -> 46.05 | -2.98 (0.38) | 64% |
+| march, seed 3 (before merging #965) | 22.29 -> 21.64 | 21.50 -> 21.08 | 29.34 -> 28.93 | -0.65 (0.11) | 63% |
+| idle, seed 3 | 8.55 -> 8.61 | 8.11 -> 8.14 | 12.75 -> 15.11 | +0.06 (0.06) | 51% |
+| idle, seed 3, this first | 7.77 -> 7.71 | 7.31 -> 7.23 | 12.21 -> 12.15 | -0.06 (0.06) | 52% |
+| idle, seed 5 | 8.26 -> 8.30 | 7.83 -> 7.80 | 13.24 -> 13.04 | +0.04 (0.05) | 48% |
+
+Main against itself the same way: combat -0.45 (0.19), idle +0.18 (0.05). An
+earlier idle run of 300 ticks read +0.75 (0.12); the three above, in both
+orders, didn't bear it out. So 4 to 8% off a fighting tick and most of a
+fifth off its p95, about 2% on the march (near the noise), nothing when idle.
+
+`tools/perf_ab.py --mode combat --warmup 20 --duration 10 -- --stress-generated
+--scenery=0`, seed 3, 6 rounds (five in one run, the sixth on its own; before
+merging #965): tick total faster in 4 of 6, median paired change -1.50 ms
+(-1.53, +0.07, -3.37, -1.48, -2.56, +0.09); tick p50 faster in 4 of 6,
+soldiers in 4 of 6. On the flat map the function returns before any of this,
+so there was nothing to compare there.
+
+Next on hilly ground (profiler on, before this change):
+- `Soldier._ground`, 1.6 ms in combat and 1.7 on the march, 350 to 380 men a
+  tick. With hills each asks the world's ground afresh every tick, and
+  `SoldierBody.walk` calls back into script for it at every step.
+- `World.structures_near`, 1.3 ms for 16 calls.
