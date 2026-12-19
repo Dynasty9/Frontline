@@ -123,7 +123,7 @@ func leave(peer: int) -> void:
 	seats.erase(peer)
 	_last.erase(peer)
 	_held.erase(peer)
-	if v == null or not is_instance_valid(v):
+	if not is_instance_valid(v):
 		return
 	v.piloted = false
 	v.pilot_peer = 0
@@ -142,7 +142,7 @@ func leave(peer: int) -> void:
 ## wreck throws him out with whoever else was aboard.
 func _step_out(peer: int, v: Vehicle) -> void:
 	var s: Soldier = bodies.get(peer)
-	if s == null or not is_instance_valid(s) or s.gone or s.riding != v or s.life != Soldier.Life.HIDDEN:
+	if not is_instance_valid(s) or s.gone or s.riding != v or s.life != Soldier.Life.HIDDEN:
 		return
 	if v.gone or v.hp <= 0.0 or v.crashing != 0:
 		return
@@ -183,7 +183,7 @@ func can_leave(peer: int) -> bool:
 ## `peer`'s commander on the field, alive (in his hands or left to himself), or null.
 func commander_of(peer: int) -> Soldier:
 	var s: Soldier = bodies.get(peer)
-	if s == null or not is_instance_valid(s) or s.gone:
+	if not is_instance_valid(s) or s.gone:
 		return null
 	return s
 
