@@ -1770,3 +1770,54 @@ It ran from the main checkout rather than a sibling one, but the same code
 timed in both places came out alike, so that isn't why: take the whole-tick
 figure as roughly 2 ms, not to the decimal. March: tick total -0.68 ms, 2 of 3
 rounds, within noise. Idle: no change (2 rounds). The p95 was not measured.
+
+## A man at a halt is no longer asked to walk (18 December 2026)
+
+About 300 of the 480 men in the combat battle run their full tick on any one
+tick, and only about 45 of them are walking (counted for the entry on tanks a
+man can't hurt, above). Most of the rest are at a halt, yet each
+still worked out his pace and called the walking step, which told him he had
+no route. Four cuts, none of which changes what anyone does:
+
+- `_fight_tick_work` works out pace and step only for a man with a route, one
+  waiting for his route, or one hesitating (hesitation runs down in the
+  walking step).
+- `SoldierDowntime.tick` asks whether his squad is in contact before it asks
+  whether he has a sector to watch. A man on the move or with a sector is not
+  at his ease whatever the rest says, so the fight tick now answers that
+  itself.
+- Dry ground found at the top of his tick (`_dry_at`) is not looked at again
+  by his weapon tick unless he has moved since.
+- His thinking timer is read from his body once a tick, not twice.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--fixed-fps 30`, the same 450 ticks (from tick 300
+to tick 750) on both builds, seeds 1 to 8, order alternated. Every
+man's place, facing, posture, act, health, suppression and rounds, and the
+dice, hash the same as main's at the end on all 8 seeds, so both builds did
+the same work:
+
+| combat | main | this |
+| --- | --- | --- |
+| soldiers, ms a tick | 10.52 | 9.83 (faster on 6 of 8; mean -0.69, SE 0.41) |
+| soldiers against the unchanged systems (squads, spatial hash, vehicles, navigation) | 2.56 | 2.34 (lower on 8 of 8; mean -0.22, SE 0.02) |
+| tick p95 | 22.1 ms | 21.7 ms (lower on 6 of 8; SE 0.9, inside the noise) |
+
+The machine's speed moves by 10% or more between runs, which is why the
+second row is the steadier one: about 8% off the soldiers.
+
+`tools/perf_ab.py --base origin/main --rounds 6 --warmup 8 --duration 8`,
+seed 3:
+
+| mode | soldiers, main -> this | median paired change | faster in | whole tick, median paired change | faster in |
+| --- | --- | --- | --- | --- | --- |
+| combat | 12.12 -> 11.33 ms | -0.39 | 6 of 6 | -0.03 | 3 of 6 |
+| idle | 5.36 -> 4.92 ms | -0.37 | 5 of 6 | -0.36 | 5 of 6 |
+| march | 11.66 -> 11.63 ms | -0.41 | 3 of 6 | -0.54 | 3 of 6 |
+
+March shows nothing either way, as men on the move still take every step.
+Test: `halted_men.gd`.
+
+What the script profiler shows next (combat, profiler on): the weapon tick's
+own work, 1.1 ms a tick over 296 men, most of whom can't fire; each round
+fired, 1.7 ms for 12 rounds; `Squad.centroid`, 0.4 ms.
