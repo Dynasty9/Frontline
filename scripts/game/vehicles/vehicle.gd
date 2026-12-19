@@ -39,6 +39,7 @@ var cannon_t := 2.0
 var mg_t := 0.0
 var mg_burst := 0
 var scan_t := 0.0
+var _scan_phased := false  # (see _scan_again)
 var smash_t := 0.0
 var body: StaticBody3D
 var flags := 0
@@ -869,12 +870,23 @@ func _supply_tick(dt: float) -> void:
 		hull.smash()
 
 
+## When to look round next. The first look comes at once; the wait after it
+## is stretched by up to most of a period, by the vehicle's id, so vehicles
+## that arrive together don't look and decide on the same tick ever after
+## (20 of them did, every 16th tick: 9 to 12 ms there, 1.6 on the others).
+func _scan_again(period: float) -> float:
+	if _scan_phased:
+		return period
+	_scan_phased = true
+	return period * (1.0 + float(eid % 8) / 8.0)
+
+
 ## A boat or a warship: looking, steering down her route, landing her men,
 ## laying and firing her guns (and a warship's torpedoes and main battery).
 func _boat_tick(dt: float) -> void:
 	scan_t -= dt
 	if scan_t <= 0.0:
-		scan_t = 0.5
+		scan_t = _scan_again(0.5)
 		_scan()
 	coxswain.drive(dt)
 	_dismount_check(dt)
@@ -894,7 +906,7 @@ func _boat_tick(dt: float) -> void:
 func _ground_tick(dt: float, tank: bool) -> void:
 	scan_t -= dt
 	if scan_t <= 0.0:
-		scan_t = 0.5
+		scan_t = _scan_again(0.5)
 		_scan()
 		if VehicleBrain.applies(self):
 			VehicleBrain.think(self)
