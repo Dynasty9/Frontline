@@ -2906,3 +2906,85 @@ Next (combat, profiler on): `World.structures_near`, still asked the old way 3 t
 4 times a tick at 55 us, `SoldierBrain.grenade_close` 0.4 to 0.5 ms, `Squad.report`
 0.3 to 0.4 for 100 to 140 calls, `Squad.threat_points` 0.3 and `Squad.centroid`
 0.2 for 130 to 140.
+
+## A driver looks round him once, and the way ahead is walked natively (19 December 2026)
+
+Driving cost 66 us a vehicle a tick on a generated map (timed inside the game,
+profiler off), 1.25 ms of an 18 ms tick for the 19 on the ground: 13 us for the
+point steered for, 12 for who to give way to, 7.5 for who to keep behind, 8 for
+the bend ahead and the wheel.
+
+- `NavCells.step` (native) used to answer only a step in a box of open dry
+  cells, so a look some way down the road, or one past a wall, went to
+  `Nav._sweep` in script. Now it walks the line itself, with the same sums in
+  the same precision. Only water on the line, and a man up against a blocked
+  cell, are still the scripts' to settle. Men stepping along a wall gain too.
+- A driver asked who was near him twice a tick, over two circles one inside the
+  other. `VehicleDriver.others_ahead` gathers them once for both, and where each
+  one is gets asked before whether it's off the ground, which takes a look at
+  the terrain.
+- The steering sums read the vehicle's place, heading and handling once.
+- A crew looking for what could knock it out (`VehicleBrain._threat_near`) asks
+  the grid for the enemy's units, not for everyone's.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated` unless it says flat. Both builds side by side on the
+same battle, stepped one tick at a time in turn through the test port, every
+battle on the same fingerprint throughout (checked every 5 s), 450 ticks from
+t=10 s, ms by the world's own timers (`World.prof_raw`), main -> this. Against
+main at 02c8ce1:
+
+| case | started first | vehicles' step | mean paired change (SE) | whole tick | mean paired change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3 | main | 2.65 -> 2.28 | -0.36 (0.04) | 17.05 -> 16.86 | -0.19 (0.13) |
+| combat, seed 5 | this | 3.02 -> 2.63 | -0.39 (0.04) | 20.07 -> 19.87 | -0.20 (0.19) |
+| march, seed 5 | main | 2.20 -> 1.85 | -0.34 (0.02) | 17.87 -> 17.48 | -0.39 (0.13) |
+
+and before that against main at 3dfbd02:
+
+| case | started first | vehicles' step | mean paired change (SE) | whole tick | mean paired change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3 | main | 2.83 -> 2.43 | -0.40 (0.02) | 16.19 -> 15.76 | -0.43 (0.09) |
+| combat, seed 3 | this | 2.87 -> 2.47 | -0.39 (0.03) | 16.51 -> 15.96 | -0.55 (0.09) |
+| combat, seed 5 | this | 3.22 -> 2.83 | -0.39 (0.03) | 18.61 -> 18.36 | -0.25 (0.12) |
+| combat, seed 7, from 50 s | main | 2.72 -> 2.53 | -0.19 (0.02) | 22.56 -> 22.41 | -0.15 (0.19) |
+| combat, seed 5, 60 vehicles | this | 7.12 -> 6.14 | -0.97 (0.05) | 24.86 -> 23.92 | -0.94 (0.14) |
+| combat, seed 5, flat | main | 1.94 -> 1.63 | -0.31 (0.01) | 15.11 -> 14.90 | -0.21 (0.09) |
+| march, seed 3 | this | 2.13 -> 1.84 | -0.29 (0.01) | 15.70 -> 15.41 | -0.30 (0.08) |
+| march, seed 5 | main | 2.68 -> 2.34 | -0.33 (0.02) | 18.64 -> 18.41 | -0.22 (0.10) |
+| idle, seed 3 | main | 0.46 -> 0.42 | -0.04 (0.00) | 5.60 -> 5.48 | -0.12 (0.03) |
+| main against itself, combat, seed 5, flat | | 1.82 -> 1.85 | +0.03 (0.02) | 14.34 -> 14.31 | -0.04 (0.08) |
+
+`tools/perf_ab.py --rounds 6 --warmup 8 --duration 8 -- --stress-generated`,
+seed 3, against a checkout of main with its own native library (given a git ref,
+the tool lends main this build's library, and the native part wouldn't show),
+median paired change:
+
+| mode | vehicles+projectiles | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| combat, main at 02c8ce1 | 2.77 -> 2.34 ms (-0.48) | 6 of 6 | -0.67 ms | 5 of 6 |
+| combat, main at 3dfbd02 | 3.32 -> 2.77 ms (-0.55) | 6 of 6 | -1.07 ms | 6 of 6 |
+| march, main at 3dfbd02 | 2.35 -> 2.01 ms (-0.32) | 6 of 6 | -0.15 ms | 3 of 6 |
+| idle, main at 3dfbd02 | 0.59 -> 0.56 ms (-0.05) | 6 of 6 | +0.08 ms | 2 of 6 |
+
+So the vehicles' step costs 7 to 18% less, 0.2 to 0.4 ms side by side with 20
+vehicles and 1 ms with 60. That is 1 to 3% of the whole tick, near what the
+bench can tell from noise there; nothing to speak of at rest.
+
+Fights don't change: 102 of 102 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1, roster s3, sling s1 and bridge_ai s1 for 60 s,
+AI battles on seeds 3 and 7 for 150 s). A 60 s stress battle with 40 vehicles and
+`FL_CHECK_STEPS=1` found no step the sweep answers otherwise. Tests:
+`vehicle_traffic.gd` puts 14 vehicles about at random and needs each to steer
+and slow as by the old looks; `traversal.gd` checks 30,000 steps and looks up to
+18 m against the sweep.
+
+Looked at and not worth it: keeping a query for each vehicle's body in
+`SightLines` rather than setting what the ray passes through each time. That is
+0.75 us a time, about 0.1 ms a tick in all; the rest of a look (2.4 us) is the
+rays themselves.
+
+Next: the hull against what stands near it was 27 to 43 us a vehicle a tick before
+#1009's native index, and the crew's look round and thinking 17 to 37; time both
+again.
