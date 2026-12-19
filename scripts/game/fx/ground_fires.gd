@@ -49,6 +49,7 @@ func ember_decal(p: Vector3, d: float) -> Decal:
 	dc.distance_fade_begin = 170.0
 	dc.distance_fade_length = 40.0
 	dc.size = Vector3(d, 1.0, d)
+	dc.add_to_group(WebDecals.GROUP)
 	vfx.add_child(dc)
 	dc.global_position = p
 	dc.rotation.y = randf() * TAU
@@ -101,8 +102,11 @@ func start(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	vfx.fire_views.set_fire(h, 1.0)
 	var ember: Decal = null
 	vfx.ground_scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
-	if Settings.get_v("decals"):
+	# (in the browser only where the ground there has room for it: WebDecals;
+	# the patch grows to 2.2 r as the front creeps out)
+	if Settings.get_v("decals") and vfx.room_for_ground_mark(p, r * 2.2):
 		ember = ember_decal(Vector3(p.x, 0.0, p.z), r)
+		ember.set_meta(WebDecals.REACH, r * 2.2)
 	_ground_fires.append([h, 0.0, life, r, 0, ember])
 
 

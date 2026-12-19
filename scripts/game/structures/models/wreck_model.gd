@@ -119,6 +119,7 @@ static func ruin(wreck: Structure, wk: VehicleModels, rng: RandomNumberGenerator
 			burnt_ground.lower_fade = 0.3
 			burnt_ground.rotation.y = rng.randf_range(-0.25, 0.25) + (PI if rng.randf() < 0.5 else 0.0)
 			burnt_ground.modulate = Color(1, 1, 1, 0.95)
+			burnt_ground.add_to_group(WebDecals.GROUP)
 			debris.add_child(burnt_ground)
 	var spread := maxf(3.5, wreck.size.z * 0.65)
 	var turn := Basis(Vector3.UP, wreck.rotation.y)
