@@ -1185,10 +1185,18 @@ func _danger_cell(team: int, ci: int, old: PackedFloat32Array, values: PackedFlo
 ## or an empty array if they are not connected. Any care > 0 plans on the
 ## team's danger-weighted graph.
 func route(a: Vector2i, b: Vector2i, team: int, care: float) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
 	if not built:
 		build()
 	var gi := team + 1 if care > 0.0 and team >= 0 and team < 2 else PLAIN
+	var search := native_costs()
+	if search != null and not graphs[gi] is AStar3D:
+		return _route_native(search, a, b, gi)
+	return _route_by_calls(a, b, gi)
+
+
+## route on graph `gi`, a call at a time.
+func _route_by_calls(a: Vector2i, b: Vector2i, gi: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
 	var g: Variant = graphs[gi]
 	var ca := cluster_of(a)
 	var cb := cluster_of(b)
@@ -1227,6 +1235,50 @@ func route(a: Vector2i, b: Vector2i, team: int, care: float) -> Array[Vector2i]:
 	_temp_free.append(g_id)
 	_temp_free.append(s_id)
 	return out
+
+
+## The same route found natively: what it costs from each end to the entrances
+## of its square in one call, and the two ends linked in, the way between them
+## found and the ends taken out again in another. One by one, the entrances
+## were a search each and a dozen calls into the graphs (_route_by_calls).
+func _route_native(search: RefCounted, a: Vector2i, b: Vector2i, gi: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var ca := cluster_of(a)
+	var cb := cluster_of(b)
+	var from_costs := _end_costs(search, a, ca)
+	var to_costs := _end_costs(search, b, cb)
+	var direct := -1.0
+	if ca == cb:
+		var straight: PackedFloat64Array = search.costs_from(_solid, _weight, MapDims.N, _corner[ca], C, a, PackedInt32Array([b.x, b.y]))
+		direct = straight[0]
+	var by_a := 1.0
+	var by_b := 1.0
+	if gi != PLAIN:
+		by_a += float(danger[gi - 1][ca])
+		by_b += float(danger[gi - 1][cb])
+	var ids: PackedInt64Array = graphs[gi].path_between(
+		Vector3(a.x + 0.5, 0, a.y + 0.5), Vector3(b.x + 0.5, 0, b.y + 0.5),
+		PackedInt64Array(cl_nodes[ca] as Array), from_costs, by_a,
+		PackedInt64Array(cl_nodes[cb] as Array), to_costs, by_b,
+		direct, graphs[(gi + 1) % 3], graphs[(gi + 2) % 3])
+	if ids.is_empty():
+		return out
+	out.append(a)
+	for id in ids:
+		if node_cell.has(id):
+			out.append(node_cell[id])
+	out.append(b)
+	return out
+
+
+## What walking from `at` to each of cluster ci's entrances costs, inside it.
+func _end_costs(search: RefCounted, at: Vector2i, ci: int) -> PackedFloat64Array:
+	var cells := PackedInt32Array()
+	for id: int in cl_nodes[ci]:
+		var c: Vector2i = node_cell[id]
+		cells.append(c.x)
+		cells.append(c.y)
+	return search.costs_from(_solid, _weight, MapDims.N, _corner[ci], C, at, cells)
 
 
 ## A route's own nodes put in and taken out once while the map is built: the
