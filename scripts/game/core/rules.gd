@@ -1430,20 +1430,28 @@ func add_mark(team: int, p: Vector3, r: float, linger: float) -> void:
 		world.stat("recon_photo")
 
 
+## What the native search is told of a unit (SideSight's marks).
+const VIS_LIT := 1  # lit, or it has just fired: seen in the dark as far as by day
+const VIS_FLIES := 2  # no net hides it
+const VIS_OWN := 4  # side 0's own (side 1's: twice that)
+
+
+## Who sees whom. Every unit is put to every eye of the other side at once,
+## in one native call a side (SideSight.seen), as there are some hundred
+## thousand pairs in a big battle; then each unit takes what it was given.
 func _visibility() -> void:
-	var cells := [{}, {}]
-	# Only cells containing another side's units or buildings need eyes. A
-	# flight over empty ground can cover hundreds of cells with nobody to see.
-	for entities: Array in [world.soldiers, world.vehicles, world.drones, world.owned_structures]:
-		for entity: Entity in entities:
-			var cell := Vector2i(floori(entity.position.x / VC), floori(entity.position.z / VC))
-			for t in 2:
-				if entity.team != t and not cells[t].has(cell):
-					cells[t][cell] = []
 	var own := [[], []]  # each side's buildings (the map's own - houses, trees, walls - see nothing)
+	var units: Array[Entity] = []
+	units.append_array(world.soldiers)
+	units.append_array(world.vehicles)
+	units.append_array(world.drones)
 	for st in world.owned_structures:
 		if st.team == 0 or st.team == 1:
 			own[st.team].append(st)
+		if st.team >= 0:
+			units.append(st)
+	_look_at(units)
+	var seen: Array[PackedByteArray] = []
 	for t in 2:
 		var mk: Array = marks[t]
 		for i in range(mk.size() - 1, -1, -1):
@@ -1451,19 +1459,11 @@ func _visibility() -> void:
 				mk.remove_at(i)
 		_dims.clear()
 		var obs := Vision.observers(world, t, mk, own[t], _dims if world.dark else (null as Variant))
-		var footprints := {}
-		for i in obs.size():
-			var e := obs[i]
-			_add_obs(cells[t], footprints, Vector3(e.x, e.y, e.z), e.w, float(_dims[i]) if world.dark else 1.0)
-	for s in world.soldiers:
-		_vis_ent(s, cells)
-	for v in world.vehicles:
-		_vis_ent(v, cells)
-	for d: Variant in world.drones:
-		_vis_ent(d, cells)
-	for st in world.owned_structures:
-		if st.team >= 0:
-			_vis_ent(st, cells)
+		seen.append(_seen_by(t, obs, PackedFloat64Array(_dims)))
+	var by_0 := seen[0]
+	var by_1 := seen[1]
+	for i in units.size():
+		_vis_ent(units[i], by_0[i], by_1[i])
 	if OS.has_environment("FL_DEBUG_VISION"):
 		_debug_vision()
 
@@ -1494,34 +1494,6 @@ func _debug_vision() -> void:
 	print(line)
 
 
-## An eye that sees `r` far by day, `night` as much of that in the dark (what's
-## lit, or has just fired, it sees as far as by day).
-func _add_obs(cells: Dictionary, footprints: Dictionary, p: Vector3, r: float, night := 1.0) -> void:
-	var bounds := Rect2i()
-	bounds.position = Vector2i(floori((p.x - r) / VC), floori((p.z - r) / VC))
-	bounds.end = Vector2i(floori((p.x + r) / VC) + 1, floori((p.z + r) / VC) + 1)
-	# Neighbouring eyes often cover the same grid rectangle. Share the list
-	# of buckets, but append each eye in order with its own position and reach.
-	var buckets: Array
-	if footprints.has(bounds):
-		buckets = footprints[bounds]
-	else:
-		if cells.size() < bounds.get_area():
-			for cell: Vector2i in cells:
-				if bounds.has_point(cell):
-					buckets.append(cells[cell])
-		else:
-			for x in range(bounds.position.x, bounds.end.x):
-				for z in range(bounds.position.y, bounds.end.y):
-					var key := Vector2i(x, z)
-					if cells.has(key):
-						buckets.append(cells[key])
-		footprints[bounds] = buckets
-	var eye := [p, r * r, r * r * night * night]
-	for bucket: Array in buckets:
-		bucket.append(eye)
-
-
 var _dims: Array = []  # (each eye's night share, filled by Vision.observers)
 
 
@@ -1537,36 +1509,61 @@ func seen_in_dark(e: Entity) -> bool:
 	return world.flares.lit(e.position)
 
 
-func _vis_ent(e: Entity, cells: Array) -> void:
-	var m := 0
-	var k := Vector2i(floori(e.position.x / VC), floori(e.position.z / VC))
-	# under a camouflage net it takes a closer look (half the range) to make it out
-	var hide := 1.0 if (e is Vehicle and e.is_air()) else world.terrain.net_cover(e.position)
-	if e is Soldier and (e as Soldier).udef.get("ghillie", false):
-		hide *= (e as Soldier).hide_k()  # (a sniper's pair in their ghillies: it takes a close look)
-	for t in 2:
-		if e.team == t:
-			m |= 1 << t
-			continue
-		var obs: Variant = cells[t].get(k)
-		if obs == null:
-			continue
-		var lit := -1  # (worked out once, the first time an eye needs it)
-		for o: Variant in obs:
-			var d2 := Defs.flat(o[0] - e.position).length_squared()
-			if d2 > o[1] * hide * hide:
-				continue
-			if d2 > o[2] * hide * hide:
-				# out of the dark's reach: only if he's lit, or gives himself away firing
-				if lit < 0:
-					lit = 1 if seen_in_dark(e) else 0
-				if lit == 0:
-					continue
-			if world.terrain.ray_ground(o[0], e.center_point()).is_empty():
-				m |= 1 << t
-				if d2 > o[2] * hide * hide and ((e.vis_mask >> t) & 1) == 0:
-					world.stat("seen_by_flare" if world.flares.lit(e.position) else "seen_firing")  # (picked out of the dark)
-				break
+# what SideSight is asked of, unit by unit (see _look_at)
+var _vis_at := PackedVector3Array()
+var _vis_mid := PackedVector3Array()
+var _vis_hide := PackedFloat64Array()
+var _vis_marks := PackedByteArray()
+
+
+## Notes where each unit is and what there is to see of it, for _seen_by.
+func _look_at(units: Array[Entity]) -> void:
+	var n := units.size()
+	_vis_at.resize(n)
+	_vis_mid.resize(n)
+	_vis_hide.resize(n)
+	_vis_marks.resize(n)
+	var dark: bool = world.dark
+	for i in n:
+		var e := units[i]
+		var hide := 1.0
+		var mark := VIS_OWN << e.team if e.team == 0 or e.team == 1 else 0
+		if e is Soldier:
+			if (e as Soldier).udef.get("ghillie", false):
+				hide = (e as Soldier).hide_k()  # (a sniper's pair in their ghillies: it takes a close look)
+		elif e is Vehicle and (e as Vehicle).is_air():
+			mark |= VIS_FLIES
+		if dark and seen_in_dark(e):
+			mark |= VIS_LIT
+		_vis_at[i] = e.position
+		_vis_mid[i] = e.center_point()
+		_vis_hide[i] = hide
+		_vis_marks[i] = mark
+
+
+## What side `t` sees of the units noted (_look_at) with these eyes: 0 not
+## seen, 1 seen, 2 seen only for being lit in the dark. Under a camouflage net
+## it takes a closer look (half the range) to make a unit out.
+func _seen_by(t: int, eyes: PackedVector4Array, nights: PackedFloat64Array) -> PackedByteArray:
+	var g := world.terrain
+	var hills := PackedFloat32Array() if g.landform.heights.is_empty() else g.dh  # (as TerrainMap.ray_ground)
+	return SideSight.seen(t, eyes, nights, _vis_at, _vis_mid, _vis_hide, _vis_marks, VC, g.netted,
+			hills, g.trench, TerrainMap.H, g.landform.peak + 0.6, world)
+
+
+func _picked_out(e: Entity) -> void:
+	world.stat("seen_by_flare" if world.flares.lit(e.position) else "seen_firing")  # (picked out of the dark)
+
+
+## A unit takes what each side sees of it (_seen_by).
+func _vis_ent(e: Entity, by_0: int, by_1: int) -> void:
+	var m := 1 if e.team == 0 or by_0 > 0 else 0
+	if e.team == 1 or by_1 > 0:
+		m |= 2
+	if by_0 == 2 and e.vis_mask & 1 == 0:
+		_picked_out(e)
+	if by_1 == 2 and e.vis_mask & 2 == 0:
+		_picked_out(e)
 	if e is Structure and e.skind == StructureKind.MINES:
 		m = 1 << e.team
 	elif e is Soldier and e.life == Soldier.Life.HIDDEN and e.team >= 0:
