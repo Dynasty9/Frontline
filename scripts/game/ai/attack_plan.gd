@@ -23,7 +23,7 @@ extends RefCounted
 
 const MG_SECTIONS := ["mg_section", "r_mg_section"]
 
-var world: Variant
+var world: World
 var team := 0
 var objective := Vector3.ZERO
 var axis := Vector3.FORWARD  # direction of the attack
@@ -48,11 +48,11 @@ var _tick_t := -1.0
 var _smoked := false
 
 
-static func make(w: Variant, sqs: Array, obj: Vector3, face: Vector3) -> AttackPlan:
+static func make(w: World, sqs: Array, obj: Vector3, face: Vector3) -> AttackPlan:
 	if OS.has_environment("FL_NO_PLAN"):
 		return null
-	var live := []
-	for sq: Variant in sqs:
+	var live: Array[Squad] = []
+	for sq: Squad in sqs:
 		if sq.alive_members().size() > 0:
 			live.append(sq)
 	if live.is_empty():
@@ -62,25 +62,25 @@ static func make(w: Variant, sqs: Array, obj: Vector3, face: Vector3) -> AttackP
 	p.team = live[0].team
 	p.objective = obj
 	var c := Vector3.ZERO
-	for sq: Variant in live:
+	for sq in live:
 		c += sq.centroid()
 	c /= live.size()
 	var d := Defs.flat(obj - c)
 	p.axis = d.normalized() if d.length() > 1.0 else (face if face.length() > 0.1 else Vector3.FORWARD)
 	if live.size() >= 2:
 		# the squad with the most firepower (or the one nearest the axis) is the base of fire
-		var best: Variant = live[0]
+		var best: Squad = live[0]
 		var bs := -1e9
-		for sq: Variant in live:
+		for sq in live:
 			var sc := 0.0
-			for m: Variant in sq.alive_members():
+			for m in sq.alive_members():
 				sc += 3.0 if m.utype in Soldier.MG_TYPES else 1.0
 			sc -= Defs.flat(sq.centroid() - c).length() * 0.02
 			if sc > bs:
 				bs = sc
 				best = sq
 		p.support.append({"sq": best, "team": -1})
-		for sq: Variant in live:
+		for sq in live:
 			if sq == best:
 				continue
 			# (a machine-gun section is a base of fire, never an assault element)
@@ -89,7 +89,7 @@ static func make(w: Variant, sqs: Array, obj: Vector3, face: Vector3) -> AttackP
 			else:
 				p.assault.append({"sq": sq, "team": -1})
 	else:
-		var sq: Variant = live[0]
+		var sq: Squad = live[0]
 		var alive: Array = sq.alive_members()
 		if alive.size() < 4:
 			return null
@@ -105,26 +105,26 @@ static func make(w: Variant, sqs: Array, obj: Vector3, face: Vector3) -> AttackP
 
 ## Alpha: the automatic weapons and half the riflemen (the base of fire).
 ## Bravo: the leader and the rest (the assault). Medics and AT go with Bravo.
-static func _split_fire_teams(sq: Variant) -> void:
-	var alive: Array = sq.alive_members()
-	var ld: Variant = sq.get_leader()
-	var a := []
-	var b := []
-	for m: Variant in alive:
+static func _split_fire_teams(sq: Squad) -> void:
+	var alive: Array[Soldier] = sq.alive_members()
+	var ld: Soldier = sq.get_leader()
+	var a: Array[Soldier] = []
+	var b: Array[Soldier] = []
+	for m in alive:
 		if m.utype in Soldier.MG_TYPES:
 			a.append(m)
 		elif m == ld or m.utype in ["medic", "r_medic", "at_soldier", "rpg"]:
 			b.append(m)
-	for m: Variant in alive:
+	for m in alive:
 		if m in a or m in b:
 			continue
 		if a.size() <= b.size():
 			a.append(m)
 		else:
 			b.append(m)
-	for m: Variant in a:
+	for m in a:
 		m.fteam = 0
-	for m: Variant in b:
+	for m in b:
 		m.fteam = 1
 
 
@@ -449,7 +449,7 @@ func _known_defenders() -> int:
 
 func _enemy_near_objective() -> int:
 	var n := 0
-	for s: Variant in world.soldiers_near(objective, 18.0):
+	for s in world.soldiers_near(objective, 18.0):
 		if s.team != team and s.team >= 0 and s.life == Soldier.Life.ALIVE:
 			n += 1
 	return n
@@ -531,7 +531,7 @@ func _finish(won: bool) -> void:
 
 ## A fresh squad sent to help: it joins the assault and moves up to the men
 ## already in contact. With the odds evened the plan re-forms and goes in.
-func join(sq: Variant) -> void:
+func join(sq: Squad) -> void:
 	for e: Variant in support + assault:
 		if e.sq == sq:
 			return

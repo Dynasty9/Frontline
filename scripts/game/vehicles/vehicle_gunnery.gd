@@ -8,6 +8,9 @@ extends RefCounted
 
 const SCAN_RAYS := 8
 const SCAN_BLOCKED_HOLD := 1.0
+const STRUCTURE_REACH := 55.0  # (m) how far off it looks for a building to shell
+const NOT_SHELLED := [StructureKind.MINES, StructureKind.WIRE, StructureKind.TANK_TRAP, StructureKind.TRENCH,
+		StructureKind.CAMO_NET, StructureKind.HESCO, StructureKind.BARRICADE]
 
 var _v: Vehicle
 ## (scratch for scan, kept to spare an allocation each look round)
@@ -156,16 +159,31 @@ func _first_seen(cands: Array[Entity], scores: PackedFloat64Array, eye: Vector3,
 ## (a gun) An enemy building in sight to shell: null if none.
 func _structure_target(eye: Vector3) -> Entity:
 	var veh := _v
-	for st: Variant in veh.world.structures_near(veh.position, 55.0):
-		# (an HQ can't be shot down, only overrun: a gun that shelled it
-		# would shell it for ever. A wrecked FOB it carries on at, to raze it.)
-		if st.team < 0 or st.team == veh.team or st.indestructible or not st.is_player_building() or st.skind in [StructureKind.MINES, StructureKind.WIRE, StructureKind.TANK_TRAP, StructureKind.TRENCH, StructureKind.CAMO_NET, StructureKind.HESCO, StructureKind.BARRICADE]:
-			continue
-		if not st.visible_to_team(veh.team):
-			continue
-		if veh.world.combat.sees_structure(eye, st):
+	if not _enemy_building_near():
+		return null
+	for st in StructureSearch.near(veh.world, veh.position, STRUCTURE_REACH):
+		if _shells(st) and veh.world.combat.sees_structure(eye, st):
 			return st
 	return null
+
+
+## Is any building this gun would shell in its reach? (Nearly always none is,
+## and the enemy's buildings are a short list, where the town round it is
+## hundreds of houses, walls and trees.)
+func _enemy_building_near() -> bool:
+	var at := _v.position
+	for st in _v.world.owned_structures:
+		if st.team != _v.team and Defs.flat(st.position - at).length() <= STRUCTURE_REACH + st.radius and _shells(st):
+			return true
+	return false
+
+
+## An enemy building known to its side and worth a shell. (An HQ can't be shot
+## down, only overrun: a gun that shelled it would shell it for ever. A wrecked
+## FOB it carries on at, to raze it.)
+func _shells(st: Structure) -> bool:
+	return (st.team >= 0 and st.team != _v.team and not st.indestructible and st.is_player_building()
+			and not st.skind in NOT_SHELLED and st.visible_to_team(_v.team))
 
 
 ## Enemy infantry close by know it's there (their squads are told).
