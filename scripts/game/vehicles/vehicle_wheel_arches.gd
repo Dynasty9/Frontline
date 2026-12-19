@@ -477,26 +477,9 @@ static func _extrude(p: PackedVector2Array, f: Array, x0: float, x1: float, ch: 
 			if v.dot(ref) < 0.0:
 				v = -v
 			fn[i * n + j] = v
-	var cs := cos(deg_to_rad(roll))
 	var vs := PackedVector3Array()
 	var ns := PackedVector3Array()
-	for i in nb:
-		var r0: PackedVector3Array = rings[i]
-		var r1: PackedVector3Array = rings[i + 1]
-		for j in n:
-			var j1 := (j + 1) % n
-			var fc := fn[i * n + j]
-			var na := fc
-			var nn := fc
-			var nc := fc
-			var nd := fc
-			if roll > 0.0:
-				na = VehicleProfiles.smooth_normal(fn, nb + 1, n, i, j, fc, cs)
-				nn = VehicleProfiles.smooth_normal(fn, nb + 1, n, i, j1, fc, cs)
-				nc = VehicleProfiles.smooth_normal(fn, nb + 1, n, i + 1, j1, fc, cs)
-				nd = VehicleProfiles.smooth_normal(fn, nb + 1, n, i + 1, j, fc, cs)
-			VehicleProfiles.tri(vs, ns, r0[j], r0[j1], r1[j1], na, nn, nc, fc)
-			VehicleProfiles.tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, fc)
+	VehicleProfiles.quads(vs, ns, rings, fn, cos(deg_to_rad(roll)), roll > 0.0)
 	for e: Variant in [0, nb]:
 		_zip(vs, ns, pin, rings[e], Vector3(-1.0 if e == 0 else 1.0, 0.0, 0.0))
 	return [vs, ns]
