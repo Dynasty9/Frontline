@@ -43,6 +43,7 @@ var _hier_next := 0
 var _path_jobs := {}
 var _path_order: Array[int] = []
 var _path_head := 0
+var _path_ticks := 0  # process_paths calls so far (a job's retry waits count in them)
 var path_queue_peak := 0
 var path_wait_max_ms := 0.0
 var path_cache_hits := 0
@@ -71,7 +72,7 @@ func request_path(unit: Entity, destination: Vector3, vehicle: bool, team: int, 
 		return
 	if not _path_jobs.has(id):
 		_path_order.append(id)
-	_path_jobs[id] = [weakref(unit), destination, vehicle, team, care, done, Time.get_ticks_msec(), tracks]
+	_path_jobs[id] = [weakref(unit), destination, vehicle, team, care, done, Time.get_ticks_msec(), tracks, 0, 0]
 	path_queue_peak = maxi(path_queue_peak, _path_jobs.size())
 
 
@@ -91,11 +92,19 @@ const PATHS_BACKLOG_STEP := 8  # one more a tick for every this many waiting
 ## tick plans one of those, not three or four together, while the short
 ## ones and those reused from the cache count one each.
 const PATH_COST_METRES := 128.0
+## A route that found no way while the graph still had repairs waiting is
+## tried again after 1, 2, 4 ... ticks, at most this many apart, and once more
+## as soon as the repairs are all done. (Tried every tick, a spot closed off by
+## a new wall, too big for the quick look round its ends (NavRaster.
+## disconnected), had the whole map searched for it, 15 to 40 ms, tick after
+## tick until the graph caught up.)
+const NO_WAY_RETRY_MAX_TICKS := 16
 
 
 func process_paths(max_jobs := -1) -> void:
 	# Fixed quotas keep command completion independent of machine speed.
 	# Each query uses bounded local grids and the abstract graph.
+	_path_ticks += 1
 	if max_jobs < 0:
 		max_jobs = mini(PATHS_PER_TICK_MAX, PATHS_PER_TICK + _path_jobs.size() / PATHS_BACKLOG_STEP)
 	var count := 0
@@ -110,16 +119,23 @@ func process_paths(max_jobs := -1) -> void:
 		var unit: Entity = job[0].get_ref()
 		if unit == null or unit.gone:
 			continue
+		var hierarchy: HNav = hnav_t if job[7] else (hnav_v if job[2] else hnav_i)
+		if _path_ticks < int(job[8]) and hierarchy.has_work():
+			# (no way last time, and its wait isn't up: back in the queue untried)
+			_path_jobs[id] = job
+			_path_order.append(id)
+			continue
 		path_wait_max_ms = maxf(path_wait_max_ms, Time.get_ticks_msec() - int(job[6]))
 		var hits := path_cache_hits
 		var result := find_path(unit.position, job[1], job[2], job[3], job[4], job[7])
 		count += 1
 		if path_cache_hits == hits:
 			count += int(Defs.flat(unit.position - (job[1] as Vector3)).length() / PATH_COST_METRES)
-		var hierarchy: HNav = hnav_t if job[7] else (hnav_v if job[2] else hnav_i)
 		if result.is_empty() and hierarchy.has_work():
 			# Missing edges during rebuilding do not mean unreachable. Retry
-			# next tick, while unaffected orders can still make progress.
+			# later, while unaffected orders can still make progress.
+			job[8] = _path_ticks + mini(1 << int(job[9]), NO_WAY_RETRY_MAX_TICKS)
+			job[9] = int(job[9]) + 1
 			_path_jobs[id] = job
 			_path_order.append(id)
 			continue

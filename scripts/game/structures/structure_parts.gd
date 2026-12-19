@@ -266,9 +266,6 @@ static func at_post(st: Structure) -> void:
 
 
 ## A church tower's parts (cover, collision, pathing): see BUILDERS.
-
-
-## A church tower's parts (cover, collision, pathing): see BUILDERS.
 static func church(st: Structure) -> void:
 	var length := st.size.x
 	# a parish church's west tower (its nave and chancel are house walls,
@@ -296,9 +293,6 @@ static func church(st: Structure) -> void:
 
 
 ## A clock tower's parts: see BUILDERS.
-
-
-## A clock tower's parts: see BUILDERS.
 static func clocktower(st: Structure) -> void:
 	# the shaft, solid to the gallery floor; the gallery's parapet; the
 	# roof on its corner piers (Vantage, BuildingLandmarks.clock_tower)
@@ -315,9 +309,6 @@ static func clocktower(st: Structure) -> void:
 		for cz: float in [-1.0, 1.0]:
 			st.parts.append(part(Vector3(cx * (width * 0.5 - 0.2), gallery + (eaves - gallery) * 0.5, cz * (width * 0.5 - 0.2)), Vector3(0.48, eaves - gallery, 0.48), Nav.FREE, Nav.FREE, false, true, Structure.C_STONE))
 	st.parts.append(part(Vector3(0, eaves + 1.0, 0), Vector3(width + 0.5, 2.0, width + 0.5), Nav.FREE, Nav.FREE, false, true, Structure.C_STONE))
-
-
-## A house wall's parts, by its opening (variant): see BUILDERS.
 
 
 ## A house wall's parts, by its opening (variant): see BUILDERS.
@@ -366,9 +357,6 @@ static func _wall_piers(length: float, w: float, th: float, c: Color) -> Array:
 
 
 ## A bridge's or quay's parts, and a blown bridge's stubs: see BUILDERS.
-
-
-## A bridge's or quay's parts, and a blown bridge's stubs: see BUILDERS.
 static func bridge(st: Structure) -> void:
 	# a road bridge (a deck between parapet walls) or a harbour quay
 	# (an open concrete deck); size.x wide, size.z long
@@ -407,9 +395,6 @@ static func bridge(st: Structure) -> void:
 
 
 ## A trench's parts: see BUILDERS.
-
-
-## A trench's parts: see BUILDERS.
 static func trench(st: Structure) -> void:
 	var length := st.size.x
 	# the earth either side of the hole and the spoil heaped on its lips:
@@ -430,9 +415,6 @@ static func trench(st: Structure) -> void:
 
 
 ## A watchtower's parts: see BUILDERS.
-
-
-## A watchtower's parts: see BUILDERS.
 static func watchtower(st: Structure) -> void:
 	for x: float in [-1.2, 1.2]:
 		for z: float in [-1.2, 1.2]:
@@ -444,9 +426,6 @@ static func watchtower(st: Structure) -> void:
 		st.parts.append(part(Vector3(x, 4.7, 1.45), Vector3(1.1, 0.95, 0.15), Nav.FREE, Nav.FREE, false, true, Structure.C_WOOD))
 	st.parts.append(part(Vector3(-1.45, 4.7, 0), Vector3(0.15, 0.95, 3.0), Nav.FREE, Nav.FREE, false, true, Structure.C_WOOD))
 	st.parts.append(part(Vector3(1.45, 4.7, 0), Vector3(0.15, 0.95, 3.0), Nav.FREE, Nav.FREE, false, true, Structure.C_WOOD))
-
-
-## A concrete bunker's parts: see BUILDERS.
 
 
 ## A concrete bunker's parts: see BUILDERS.
