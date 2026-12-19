@@ -102,7 +102,7 @@ func test_eyes_on_one_spot_keep_their_order_and_day_and_night_ranges() -> void:
 		men.append(s)
 	(men[2] as Soldier).last_shot_t = w.time
 	rules._look_at(men)
-	var seen := func(eyes: Array[Vector4], nights: Array[float]) -> Array:
+	var seen := func(eyes: Array, nights: Array) -> Array:
 		return Array(rules._seen_by(0, PackedVector4Array(eyes), PackedFloat64Array(nights)))
 	eq(seen.call([first], [0.5]), [1, 0, 2, 0], "the first eye alone: half its reach, but for a man who fired")
 	eq(seen.call([second], [1.0]), [1, 1, 1, 0], "the second alone: all its reach")
