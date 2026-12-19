@@ -227,7 +227,8 @@ func report(e: Entity) -> void:
 		_briefing_t = -1.0
 		_buildings_t = -1.0
 	known[e.eid] = {"e": e, "pos": e.position, "t": world.time}
-	_set_combat(world.time, true)
+	if _combat_cache_t != world.time or not _combat_cache:  # (its men report a few dozen a tick between them)
+		_set_combat(world.time, true)
 	if _tp_stale:
 		return
 	_newest_t = world.time

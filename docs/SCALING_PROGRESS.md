@@ -1770,3 +1770,65 @@ It ran from the main checkout rather than a sibling one, but the same code
 timed in both places came out alike, so that isn't why: take the whole-tick
 figure as roughly 2 ms, not to the decimal. March: tick total -0.68 ms, 2 of 3
 rounds, within noise. Idle: no change (2 rounds). The p95 was not measured.
+
+## A man at a halt no longer works out a walk he isn't taking (18 December 2026)
+
+In the 480-man combat battle 305 men a tick asked their walking step for a
+move, each working out his pace first (`Soldier._speed`). For 200 of them, at a
+halt with no route, the answer was always "not moving". `_fight_tick_work` now
+asks first whether he has a route, one on its way or a beat of hesitation to
+see out, and takes the step only then. The same look at the rest of a standing
+man's tick:
+
+- Under his feet: where his tick found him on dry ground and he hasn't moved
+  since, the weapon tick doesn't look for water again, nor when he is to stand
+  anyway (`_dry_at`).
+- His quiet moments (`SoldierDowntime.tick`) aren't asked about while he watches
+  a sector and has nothing of them to stop.
+- His "doing" label tries "on no task" and "standing or walking" first, not
+  after every task and act he might be at.
+- A squad already marked in contact this tick isn't marked again for each
+  enemy its men report (about 80 a tick).
+
+None of it changes an answer, so fights don't change: attack s3, breach s2,
+tank s1, tactics s5, town s2, trenches s2, naval s1, bridge_ai s1, gdrill s1
+and AI battles on seeds 3 and 7 (a hash every 10 s for 60 s) are identical to
+main, and so are the stress battles below.
+
+Both builds side by side on the same battle, stepped one tick at a time in
+turn (2-core cloud VM, 480 + 20, map 2048, 15 s from t=10 s; ms a tick through
+the test port, main -> this):
+
+| case | mean | p50 | p95 | ticks quicker |
+| --- | --- | --- | --- | --- |
+| combat, seed 3 | 20.60 -> 19.49 | 19.86 -> 18.43 | 28.31 -> 27.30 | 74% |
+| combat, seed 5 | 17.95 -> 17.56 | 17.30 -> 16.99 | 26.66 -> 24.66 | 62% |
+| combat, seed 9 | 19.04 -> 17.81 | 17.98 -> 16.80 | 26.39 -> 25.05 | 79% |
+| idle, seed 3 | 8.19 -> 7.35 | 7.92 -> 6.94 | 10.95 -> 10.06 | 81% |
+| idle, seed 5 | 9.04 -> 8.25 | 8.87 -> 7.96 | 11.98 -> 11.08 | 68% |
+| march, seed 3 | 18.46 -> 17.97 | 18.31 -> 17.82 | 23.61 -> 22.92 | 64% |
+| march, seed 5 | 18.64 -> 18.13 | 18.31 -> 17.79 | 24.57 -> 23.91 | 65% |
+
+| `tools/perf_ab.py`, seed 3, 6 rounds each, 12 s | main | this | median paired change | faster in |
+| --- | --- | --- | --- | --- |
+| combat: soldiers | 11.26 ms | 10.38 ms | -0.91 | 5 of 6 |
+| combat: tick total | 16.85 ms | 16.08 ms | -0.81 | 5 of 6 |
+| idle: soldiers | 5.31 ms | 5.05 ms | -0.16 | 5 of 6 |
+| idle: tick total | 8.09 ms | 8.17 ms | +0.23 | 2 of 6 |
+| march: soldiers | 11.57 ms | 11.75 ms | -0.45 | 4 of 6 |
+| march: tick total | 18.01 ms | 18.67 ms | -0.33 | 4 of 6 |
+
+Combat is clear on both. For idle and march `perf_ab.py` shows only noise on
+the whole tick (its two fights drift apart at real speed); the gain there rests
+on the side-by-side table. (The `perf_ab.py` runs also had the settling
+shortcut below, since taken out; the side-by-side table is of the final code.)
+Test: `standing_men.gd`.
+
+Tried with no gain: passing over the settling sums (`_settle_y_work`) for a man
+whose height is already the ground's. Hardly anyone's is, to the bit: 0.34 ->
+0.33 ms a tick in the profiler.
+
+What the profiler puts next in that battle (ms a tick, profiler on, what each
+calls included): a man's look round (`_scan`) 2.2, with about 190 sight checks a
+tick (0.9), half of them at vehicles; the weapon tick's own sums 1.0; the watch
+on his sector 0.8, most of it `Squad.threat_points`; the route repairs 0.8.

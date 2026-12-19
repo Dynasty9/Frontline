@@ -585,6 +585,8 @@ func _update_doing_work() -> void:
 			d = 0
 		_:
 			match task:
+				"":
+					pass  # (a fighting man, as most are: asked first)
 				SoldierTask.HEAL:
 					d = 9
 				SoldierTask.RESCUE:
@@ -623,12 +625,14 @@ func _update_doing_work() -> void:
 					d = 46
 				SoldierTask.BREACH:
 					d = 48 if task_phase <= 1 else 47
-			if d in _DOINGS_AT_ENTITY:
+			if d != 0 and d in _DOINGS_AT_ENTITY:
 				doing_ent = task_ent.eid if task_ent and not task_ent.gone else 0
 			elif d == 13:
 				doing_ent = mounted.eid if mounted else (task_ent.eid if task_ent and not task_ent.gone else 0)
 			if d == 0 or d == 13:
 				match act:
+					Act.IDLE, Act.WALK, Act.RUN:
+						pass  # (nor has he anything to show here, as a rule)
 					Act.SHOOT:
 						if d == 13:
 							pass
@@ -1426,6 +1430,9 @@ func _fatigue_tick(dt: float) -> void:
 		body.stamina = minf(1.0, body.stamina + (0.06 if posture != Post.STAND else 0.045) * dt)
 
 
+var _dry_at := Vector3.INF  # where he stood when this tick found him on dry ground (_weapon_tick_work)
+
+
 ## He stands on a cell of water or shallows: anywhere else he is on dry
 ## ground and has no depth to mind (Water.depth_at, too_deep). TerrainMap.idx_of
 ## written out, as every man asks every tick.
@@ -1438,8 +1445,12 @@ func _on_water_cell() -> bool:
 func _alive(dt: float) -> void:
 	if _down != null and _descend_tick(dt):
 		return
-	if world.water != null and _on_water_cell():
-		_keep_out_of_deep_water()
+	if world.water != null:
+		if _on_water_cell():
+			_dry_at = Vector3.INF
+			_keep_out_of_deep_water()
+		else:
+			_dry_at = position
 	if body.special:
 		_fatigue_tick(dt)
 	if dazed_t > 0.0:
@@ -2355,7 +2366,12 @@ func _fight_tick(dt: float) -> void:
 ## 1,500 a tick in a 480-man fight.)
 func _fight_tick_work(dt: float) -> void:
 	var timed: bool = world.measure_details
-	var moving := _move_tick(dt, _speed()) if timed else _move_tick_work(dt, _speed())
+	# (most men are at a halt: with no route, none on its way and no beat of
+	# hesitation to see out there is no step to take, nor a pace to work out
+	# for it, and _move_tick would only say so)
+	var moving := false
+	if _path_pending or path_i < path.size() or body.hesit_t > 0.0:
+		moving = _move_tick(dt, _speed()) if timed else _move_tick_work(dt, _speed())
 	if not moving and _prone_back_goal == Vector3.INF and _prone_settle <= 0.0:
 		_apply_sep(dt)
 		if timed:
@@ -2383,7 +2399,9 @@ func _fight_tick_work(dt: float) -> void:
 		_choose_act_work(moving or _shuffle)
 	if _prone_back_goal != Vector3.INF or _prone_settle > 0.0:
 		act = Act.WALK if _prone_back_speed > 0.0 else Act.IDLE
-	SoldierDowntime.tick(self, dt, moving)
+	# (watching a sector he isn't at leisure: there's only his idling to stop)
+	if _sector == Vector3.ZERO or calm_t != 0.0 or idle_act != 0:
+		SoldierDowntime.tick(self, dt, moving)
 
 
 # (his quiet moments: SoldierDowntime; how a fight changes him: SoldierTemperament)
@@ -2397,7 +2415,7 @@ func _choose_act(moving: bool) -> void:
 
 
 func _choose_act_work(moving: bool) -> void:
-	if _hesit_t > 0.0:
+	if moving and body.hesit_t > 0.0:
 		moving = false
 	if door_wait > 0.0:
 		act = Act.KICK if door_kick else Act.IDLE
@@ -2606,7 +2624,9 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	if body.hit_dirt_t > 0.0 and mode != FireMode.ESCORT and not moving:
 		want = Post.PRONE
 		shoot_ok = false
-	if world.water != null and _on_water_cell() and world.water.depth_at(position) > 0.15:
+	# (nobody lies or kneels in water; where his tick found him on dry ground
+	# and he hasn't moved since, he still is)
+	if want != Post.STAND and world.water != null and position != _dry_at and _on_water_cell() and world.water.depth_at(position) > 0.15:
 		want = Post.STAND
 	# A brief duck should not abandon a useful firing position.
 	if want == Post.PRONE and not moving and mode == FireMode.NORMAL and (not at_cover or pinned):
