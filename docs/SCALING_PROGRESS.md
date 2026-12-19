@@ -2611,3 +2611,53 @@ Next (same stretch, profiler on, before this change): `Soldier._alive` 1.0 and
 calls, `SoldierBrain.grenade_close` 0.4 for 43 calls (every man who thinks goes
 over every round in the air), `Squad.report` 0.3 for 98 calls and
 `Squad.centroid` 0.3 for 139.
+
+## Only ground that changed is told to the routes (19 December 2026)
+
+When something is built or brought down, the cover map works out the cells
+round it again, up to 2,500 a tick (`TerrainMap.tick`). With that many it was
+the longest part of the tick: 35 ms, of which 27 went on telling the routes of
+every cell looked at, changed or not. Nearly all come out as they went in, and
+the routes then worked out the weights they already had (`Nav._recompute`) and
+dropped them (`HNav.mark_dirty`).
+
+Only a cell whose rubble or trench came out otherwise is told now, as loading
+already did. Whatever else changes a cell (craters, trees, roads, fords, fires,
+the structure itself) tells the routes when it happens.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, AI battle on a 2048 m map, a
+nuclear strike's burst set off over the middle town at 22 s by a temporary line.
+The five seconds from the burst (154 ticks), main at b84035f and this in turn,
+three runs each:
+
+| | main | this |
+| --- | --- | --- |
+| seed 3: worst tick | 50 / 47 / 45 ms | 42 / 47 / 39 ms |
+| seed 7: worst tick | 52 / 52 / 55 ms | 48 / 45 / 50 ms |
+| seed 3: p99 | 47 / 44 / 43 ms | 27 / 28 / 29 ms |
+| seed 7: p99 | 47 / 48 / 50 ms | 34 / 32 / 35 ms |
+| seed 3: ticks over 33 ms | 24 / 24 / 20 | 1 / 1 / 2 |
+| seed 7: ticks over 33 ms | 22 / 22 / 26 | 7 / 1 / 8 |
+| seed 7: ticks over 50 ms | 2 / 2 / 3 | 0 / 0 / 0 |
+
+The blast comes down over about a second (#951), and every tick of that had
+cover to work out.
+
+Sixteen bombs on the same town, one every four ticks, gain little: their worst
+ticks (28 to 32 ms either way, one run each) are the structures coming down, not
+the cover.
+
+Fights don't change: 76 of 76 fingerprints match main (every 10 s; AI battles
+on seeds 3 and 7 for 180 s, attack s3, breach s2, trenches s2, tactics s5, town
+s2, firemission s1 for 60 s, nuke s1 for 40 s). In eight longer battles every
+cell passed over was told to the routes after all, as a check: 49,718 of them,
+and none changed anything. Test: `map_loading.gd`.
+
+Looked at and left (measured before #983): men sent where there is no way at all (both banks of a river
+with its bridge down) search all the ground they can reach, 9 ms a man on the
+`bridge_down` scenario's map, since `NavRaster.disconnected` never learns of a
+way closed. With every bridge down in AI battles on seeds 3 and 7 and in
+Bridgehead there was still a way round and no such search took 4 ms, so it isn't
+worth a relabelling yet.
+
+Next: `rules + fog` in the second after a strike, about 20 ms a tick over a town.

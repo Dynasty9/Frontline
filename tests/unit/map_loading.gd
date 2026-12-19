@@ -82,6 +82,55 @@ func test_a_map_weighed_once_at_the_end_is_as_each_cell_weighed_afresh() -> void
 	w.free()
 
 
+## Routes that count the cells they're told of.
+class CountingNav:
+	extends Nav
+	var told := 0
+
+	func terrain_changed(idx: int) -> void:
+		told += 1
+		super(idx)
+
+
+func test_in_battle_the_routes_are_told_only_of_ground_that_changed() -> void:
+	var w := _small_world()
+	var tm := w.terrain
+	var nav := CountingNav.new()
+	nav.terrain = tm
+	w.nav = nav
+	tm.hold_nav()
+	var wall := _put(w, 1, "tall_wall", Vector3(-8, 0, -6.5), 0.4, Vector3(20, 2.6, 0.5))
+	_put(w, 2, "low_wall", Vector3(9, 0, 4.5), 0.6, Vector3(8, 1.0, 0.5))
+	tm._every_cell_changed()
+	tm.release_nav()
+	tm.tick(1 << 30)
+	nav.finalize()
+	check(nav.hnav_i.built, "The battle is on: the routes' graphs are built")
+	# the wall comes down, and leaves a heap of rubble over part of where it stood
+	nav.told = 0
+	nav.remove_structure(wall)
+	w._shash_remove(wall)
+	wall.gone = true
+	tm.structure_changed(wall, false)
+	_put(w, 3, "rubble", Vector3(-10, 0, -6.5), 0.4, Vector3(4, 1, 3))
+	var queued := tm._queue.size()
+	var before := tm.rubble.duplicate()
+	tm.tick(1 << 30)
+	var changed := 0
+	for i in 64 * 64:
+		changed += 1 if tm.rubble[i] != before[i] else 0
+	check(changed > 0 and changed < queued / 2, "The rubble covers some of the ground looked at again (%d of %d)" % [changed, queued])
+	check(nav.told == changed, "Only those cells are told to the routes (%d told, %d changed)" % [nav.told, changed])
+	# and nothing was missed: every cell weighed again comes out the same
+	var settled := _weighed(nav)
+	for i in 64 * 64:
+		nav._recompute(i)
+	var afresh := _weighed(nav)
+	for k in settled.size():
+		check(settled[k] == afresh[k], "Weighing every cell again changes nothing (array %d)" % k)
+	w.free()
+
+
 func test_the_fords_read_in_one_pass_are_the_cells_asked_one_by_one() -> void:
 	var w := _small_world()
 	var tm := w.terrain
