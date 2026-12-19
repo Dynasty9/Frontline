@@ -1948,3 +1948,63 @@ Next in the profile (combat, profiler on, `--start 28 --stop 55`):
 `Soldier._alive` 0.7, `sim_after_upkeep` 0.5, `_fight_tick_work` 0.5,
 `_update_doing` 0.4 (61 calls), `Squad.centroid` 0.3 (160 calls) and
 `Squad.threat_points` 0.3.
+
+## A man's activity label, and settling to ground he already stands on (19 December 2026)
+
+Four times a second each man works out the label the players see over him
+("In cover", "Reloading"): some 60 men a tick, and at 6.8 us each
+(profiler on) it was 0.4 ms of every tick, whatever the battle was doing. Most
+of that was going down two lists, 20 tasks and then 23 actions, where each case
+of a `match` is a test of its own, for men on no task who are standing, walking
+or running and so are on neither list. All in `soldier.gd`, and the battle and
+its labels are the same:
+
+- `_update_doing_work` passes over the tasks for a man on none, and over the
+  actions for one standing, walking or running.
+- `_settle_y_work` stops at once for a man already exactly at the height of the
+  ground, which is nearly every man at a halt on level ground. On a slope his
+  height, kept in single precision, hardly ever equals the ground's, so there
+  it saves nothing.
+- `_alive` goes straight to the fight tick of a man on no task, rather than
+  through `_task_tick`: a call less for nearly every man who runs his tick.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, against main at 1e25c53. Both builds side by side on the same battle,
+stepped one tick at a time in turn through the test port, 450 ticks from
+t=10 s, every battle ending on the same fingerprint. The costs are the world's
+own timers (`World.measured_systems`); ms a tick, main -> this:
+
+| case | soldiers, mean | mean paired change (SE) | whole tick, mean | p95 |
+| --- | --- | --- | --- | --- |
+| combat, seed 3 | 8.67 -> 8.06 | -0.61 (0.06) | 13.22 -> 12.50 | 19.53 -> 18.75 |
+| combat, seed 5 | 8.04 -> 7.81 | -0.23 (0.03) | 11.98 -> 11.81 | 18.38 -> 17.82 |
+| combat, seed 7 | 8.55 -> 8.14 | -0.40 (0.05) | 13.10 -> 12.69 | 18.49 -> 17.58 |
+| combat, seed 9 | 8.51 -> 8.29 | -0.22 (0.08) | 12.99 -> 12.82 | 19.10 -> 18.67 |
+| march, seed 3 | 8.06 -> 7.59 | -0.48 (0.07) | 12.82 -> 12.29 | 17.48 -> 16.52 |
+| march, seed 5 | 10.40 -> 10.02 | -0.38 (0.06) | 16.42 -> 16.04 | 20.89 -> 20.18 |
+| idle, seed 3 | 4.12 -> 3.69 | -0.43 (0.02) | 6.02 -> 5.52 | 8.78 -> 7.90 |
+| idle, seed 5 | 3.92 -> 3.59 | -0.33 (0.03) | 5.71 -> 5.38 | 8.36 -> 7.81 |
+
+Main against itself the same way, soldiers: combat -0.05 (0.08), march +0.13
+(0.04), idle +0.10 (0.03). One copy of the game can run 0.1 to 0.2 ms slower
+than another for as long as it lives, so the eight battles agreeing says more
+than any one's SE: 3 to 7% off the soldiers in combat, 4 to 6% on the march, 8
+to 10% at rest.
+
+`tools/perf_ab.py`, seed 3, `--warmup 8`, `--duration 8` (combat 10):
+
+| mode | soldiers, median paired change | faster in | whole tick, median paired change | faster in |
+| --- | --- | --- | --- | --- |
+| idle, 6 rounds | -0.24 ms | 4 of 6 | -0.23 ms | 4 of 6 |
+| march, 6 rounds | -0.55 ms | 4 of 6 | -0.65 ms | 4 of 6 |
+| combat, 8 rounds | -0.31 ms | 6 of 8 | -0.29 ms | 4 of 8 |
+
+Each round starts both games afresh, so the swing from one copy to the next
+(up to 1 ms here) falls on every round. Test: `activity_labels.gd`.
+
+Next: the stress battle's ground is flat, which hides that on a real map every
+man at a halt works out the height of the ground under him each time he ticks
+(`Soldier._ground`, about 5 us). Where he stands and the ground both stay as
+they were, he needn't, but a shell hole, a trench or a bridge must make him look
+again. In a squad, `_friends_near` (0.4 to 0.7 ms with the middles it works
+out) and `threat_points` (0.4).
