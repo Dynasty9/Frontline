@@ -106,7 +106,7 @@ func is_mine(e: Entity) -> bool:
 	if e == null:
 		return false
 	# Supply convoys run themselves; they are inspected, not ordered.
-	if world.local_team >= 0 and e is Vehicle and e.is_auto():
+	if world.local_team >= 0 and e is Vehicle and (e as Vehicle).is_auto():
 		return false
 	# observers may select anything to inspect it (they can't give orders)
 	return e.team >= 0 and (e.team == world.local_team or world.local_team < 0)
@@ -519,8 +519,8 @@ func _key(ev: InputEvent) -> void:
 
 ## Alt+click on one of your allied men picks him out of his squad (rather than pinging).
 func _alt_picks(at: Vector2) -> bool:
-	var e := pick(at)
-	return e is Soldier and is_mine(e) and e.life == Soldier.Life.ALIVE
+	var s := pick(at) as Soldier
+	return s != null and is_mine(s) and s.life == Soldier.Life.ALIVE
 
 
 ## The ping wheel shows once the button has been held a moment, or dragged.
@@ -1022,24 +1022,25 @@ static func _ray_box(rel: Vector3, d: Vector3, yaw: float, half: Vector2, h: flo
 
 func _click_select(screen: Vector2, add: bool, dbl: bool) -> void:
 	var e := pick(screen)
-	if e is Soldier and is_mine(e) and Input.is_key_pressed(KEY_ALT) and e.life == Soldier.Life.ALIVE:
-		select_unit(e)
+	var es := e as Soldier
+	if es and is_mine(es) and Input.is_key_pressed(KEY_ALT) and es.life == Soldier.Life.ALIVE:
+		select_unit(es)
 		return
 	if not add:
 		clear_selection()
 	if e == null:
 		return
 	sel_unit = 0
-	if e is Soldier and is_mine(e) and e.sid != 0:
+	if es and is_mine(es) and es.sid != 0:
 		if dbl:
-			var kind_sids := _same_kind_on_screen(e)
+			var kind_sids := _same_kind_on_screen(es)
 			for sid: Variant in kind_sids:
 				if not sid in sel_squads:
 					sel_squads.append(sid)
-		elif e.sid in sel_squads and add:
-			sel_squads.erase(e.sid)
-		elif not e.sid in sel_squads:
-			sel_squads.append(e.sid)
+		elif es.sid in sel_squads and add:
+			sel_squads.erase(es.sid)
+		elif not es.sid in sel_squads:
+			sel_squads.append(es.sid)
 		sel_structure = 0
 		Sfx.ui("click")
 	elif e is Vehicle and is_mine(e):
@@ -1047,7 +1048,7 @@ func _click_select(screen: Vector2, add: bool, dbl: bool) -> void:
 			sel_vehicles.append(e.eid)
 		sel_structure = 0
 		Sfx.ui("click")
-	elif e is Structure and (e.team == world.local_team or world.local_team < 0 or e.skind == StructureKind.TOWN):
+	elif e is Structure and (e.team == world.local_team or world.local_team < 0 or (e as Structure).skind == StructureKind.TOWN):
 		sel_squads.clear()
 		sel_vehicles.clear()
 		sel_structure = e.eid
@@ -1146,8 +1147,8 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 		_unit_order(screen, gp, shift, face_in)
 		return
 	if not has_units():
-		var st := world.entity(sel_structure)
-		if st is Structure and st.team == world.local_team and Defs.BUILDINGS.get(st.skind, {}).has("produces"):
+		var st := world.entity(sel_structure) as Structure
+		if st and st.team == world.local_team and Defs.BUILDINGS.get(st.skind, {}).has("produces"):
 			world.send_cmd({"t": "rally", "building": sel_structure, "pos": gp})
 			_marker(gp, Color(0.4, 1.0, 0.4))
 		return
@@ -1164,26 +1165,30 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 		Sfx.ui("click")
 		return
 	var tgt := pick(screen)
+	# (GDScript doesn't narrow a type on `is`: name each kind the target can be)
+	var tst := tgt as Structure
+	var tv := tgt as Vehicle
 	var lt := world.local_team
-	if tgt is Structure and tgt.skind == StructureKind.TOWN and tgt.team != lt:
+	if tst and tst.skind == StructureKind.TOWN and tst.team != lt:
 		# a town that isn't ours: go and take it - fight in if the enemy holds
 		# it, then hold its ground until the flag is ours
-		world.send_cmd({"t": "assault" if tgt.team >= 0 else "defend", "squads": sel_squads, "vehicles": sel_vehicles, "pos": tgt.zone_c})
-		_marker(tgt.zone_c, Color(1.0, 0.85, 0.3))
+		world.send_cmd({"t": "assault" if tst.team >= 0 else "defend", "squads": sel_squads, "vehicles": sel_vehicles, "pos": tst.zone_c})
+		_marker(tst.zone_c, Color(1.0, 0.85, 0.3))
 		Sfx.ui("click")
 		return
 	if tgt and tgt.is_hostile_to(lt) and tgt.seen_by_local():
 		var ok := true
-		if tgt is Soldier and tgt.life != Soldier.Life.ALIVE and tgt.life != Soldier.Life.DOWNED:
+		var ts := tgt as Soldier
+		if ts and ts.life != Soldier.Life.ALIVE and ts.life != Soldier.Life.DOWNED:
 			ok = false
-		if tgt is Structure and tgt.skind in [StructureKind.MINES]:
+		if tst and tst.skind in [StructureKind.MINES]:
 			ok = false
 		if ok:
 			world.send_cmd({"t": "attack", "squads": sel_squads, "vehicles": sel_vehicles, "target": tgt.eid})
 			_marker(tgt.position, Color(1.0, 0.3, 0.25))
 			Sfx.ui("click")
 			return
-	if tgt is Structure and tgt.skind == StructureKind.BRIDGE and tgt.needs_work() and not sel_squads.is_empty():
+	if tst and tst.skind == StructureKind.BRIDGE and tst.needs_work() and not sel_squads.is_empty():
 		world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
 		_marker(tgt.position, Color(1.0, 0.85, 0.3))
 		Sfx.ui("click")
@@ -1191,48 +1196,48 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 	if Vantage.is_vantage(tgt) and not sel_squads.is_empty() and not tgt.is_hostile_to(lt):
 		# a tower to climb (whoever's it is): men up it
 		world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
-		_marker(Vantage.foot(tgt), Color(0.6, 0.9, 1.0))
+		_marker(Vantage.foot(tst), Color(0.6, 0.9, 1.0))
 		Sfx.ui("click")
 		return
-	if tgt is Structure and tgt.team == lt and not sel_squads.is_empty():
+	if tst and tst.team == lt and not sel_squads.is_empty():
 		# (a dug trench that's been knocked about is still a trench to get
 		# into: a click on it is a move into it, not a call for shovels)
-		if tgt.needs_work() and not (tgt.skind == StructureKind.TRENCH and tgt.built):
+		if tst.needs_work() and not (tst.skind == StructureKind.TRENCH and tst.built):
 			world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
 			_marker(tgt.position, Color(1.0, 0.85, 0.3))
 			Sfx.ui("click")
 			return
-		if tgt.skind in [StructureKind.TUNNEL, StructureKind.MG_NEST, StructureKind.WATCHTOWER]:
+		if tst.skind in [StructureKind.TUNNEL, StructureKind.MG_NEST, StructureKind.WATCHTOWER]:
 			world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
 			_marker(tgt.position, Color(0.6, 0.9, 1.0))
 			Sfx.ui("click")
 			return
 		# a dugout's doorway (anywhere else on a trench is a place to move to)
-		if tgt.skind == StructureKind.TRENCH and TrenchNet.has_dugout(tgt) and Defs.flat(world.cam.ground_point(screen) - TrenchNet.dugout_door(tgt)).length() < 1.6:
-			world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
-			_marker(TrenchNet.dugout_door(tgt), Color(0.6, 0.9, 1.0))
+		if tst.skind == StructureKind.TRENCH and TrenchNet.has_dugout(tst) and Defs.flat(world.cam.ground_point(screen) - TrenchNet.dugout_door(tst)).length() < 1.6:
+			world.send_cmd({"t": "enter", "squads": sel_squads, "target": tst.eid})
+			_marker(TrenchNet.dugout_door(tst), Color(0.6, 0.9, 1.0))
 			Sfx.ui("click")
 			return
-	if tgt is Vehicle and tgt.team == lt and not sel_vehicles.is_empty() and sel_squads.is_empty():
+	if tv and tv.team == lt and not sel_vehicles.is_empty() and sel_squads.is_empty():
 		# a lift helicopter picks up one of our vehicles on its sling
 		for id: Variant in sel_vehicles:
-			var hv := world.entity(id)
-			if hv is Vehicle and hv.base() == "lift_heli" and int(hv.vdef.get("sling", -1)) >= tgt.weight() and not tgt.is_heli() and not tgt.is_boat() and tgt != hv:
-				world.send_cmd({"t": "sling", "vehicles": [hv.eid], "target": tgt.eid})
+			var hv := world.entity(id) as Vehicle
+			if hv and hv.base() == "lift_heli" and int(hv.vdef.get("sling", -1)) >= tv.weight() and not tv.is_heli() and not tv.is_boat() and tv != hv:
+				world.send_cmd({"t": "sling", "vehicles": [hv.eid], "target": tv.eid})
 				# Show the order just outside the load, where the hull cannot hide it.
-				var hull: Vector3 = tgt._hull_size()
-				_marker(tgt.position, Color(0.6, 0.9, 1.0), maxf(0.8, 0.56 * maxf(hull.x, hull.z)))
+				var hull: Vector3 = tv._hull_size()
+				_marker(tv.position, Color(0.6, 0.9, 1.0), maxf(0.8, 0.56 * maxf(hull.x, hull.z)))
 				Sfx.ui("click")
 				return
-	if tgt is Vehicle and tgt.team == lt and not sel_squads.is_empty() and tgt.seats() > 0 and tgt.health_frac() > 0.3 \
-			and not (tgt.is_heli() and tgt.position.y - world.ground_y(tgt.position) > 1.0) and not _has_engineers():
-		world.send_cmd({"t": "board", "squads": sel_squads, "target": tgt.eid})
-		_marker(tgt.position, Color(0.6, 0.9, 1.0))
+	if tv and tv.team == lt and not sel_squads.is_empty() and tv.seats() > 0 and tv.health_frac() > 0.3 \
+			and not (tv.is_heli() and tv.position.y - world.ground_y(tv.position) > 1.0) and not _has_engineers():
+		world.send_cmd({"t": "board", "squads": sel_squads, "target": tv.eid})
+		_marker(tv.position, Color(0.6, 0.9, 1.0))
 		Sfx.ui("click")
 		return
-	if tgt is Vehicle and tgt.team == lt and not sel_squads.is_empty() and (tgt.health_frac() < 0.99 or (tgt.flags & Vehicle.F_TRACK) != 0):
-		world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
-		_marker(tgt.position, Color(1.0, 0.85, 0.3))
+	if tv and tv.team == lt and not sel_squads.is_empty() and (tv.health_frac() < 0.99 or (tv.flags & Vehicle.F_TRACK) != 0):
+		world.send_cmd({"t": "work", "squads": sel_squads, "target": tv.eid})
+		_marker(tv.position, Color(1.0, 0.85, 0.3))
 		return
 	var c := Vector3.ZERO
 	var n := 0
@@ -1265,7 +1270,7 @@ func _unit_order(screen: Vector2, gp: Vector3, shift: bool, face: Vector3) -> vo
 	if tgt and tgt.is_hostile_to(lt) and tgt.seen_by_local():
 		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "attack", "target": tgt.eid})
 		_marker(tgt.position, Color(1.0, 0.3, 0.25))
-	elif tgt is Structure and ((tgt.team == lt and tgt.is_mount()) or Vantage.is_vantage(tgt)):
+	elif tgt is Structure and ((tgt.team == lt and (tgt as Structure).is_mount()) or Vantage.is_vantage(tgt)):
 		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "man", "target": tgt.eid})
 		_marker(tgt.position, Color(0.6, 0.9, 1.0))
 	else:
@@ -1293,16 +1298,16 @@ func _has_engineers() -> bool:
 ## put them down its ropes)?
 func selection_can_rope() -> bool:
 	for id: Variant in sel_vehicles:
-		var v := world.entity(id)
-		if v is Vehicle and v.base() == "lift_heli" and not v.pax.is_empty():
+		var v := world.entity(id) as Vehicle
+		if v and v.base() == "lift_heli" and not v.pax.is_empty():
 			return true
 	return false
 
 
 func selection_has_arty() -> bool:
 	for id: Variant in sel_vehicles:
-		var v := world.entity(id)
-		if v is Vehicle and v.vdef.has("art"):
+		var v := world.entity(id) as Vehicle
+		if v and v.vdef.has("art"):
 			return true
 	return false
 
@@ -1738,7 +1743,8 @@ func _update_preview() -> void:
 	var h := pick(screen)
 	if h and (h.is_hostile_to(world.local_team) or h is Vehicle):
 		return
-	if h is Structure and ((h.needs_work() and not (h.skind == StructureKind.TRENCH and h.built)) or h.skind in [StructureKind.TUNNEL, StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.WATCHTOWER, StructureKind.BUNKER, StructureKind.MORTAR_PIT, StructureKind.AT_POST] or Vantage.is_vantage(h)):
+	var hs := h as Structure
+	if hs and ((hs.needs_work() and not (hs.skind == StructureKind.TRENCH and hs.built)) or hs.skind in [StructureKind.TUNNEL, StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.WATCHTOWER, StructureKind.BUNKER, StructureKind.MORTAR_PIT, StructureKind.AT_POST] or Vantage.is_vantage(h)):
 		return
 	var mems := selected_soldiers()
 	var c := Vector3.ZERO
@@ -1826,8 +1832,8 @@ func _update_selection() -> void:
 	if sel_structure != 0 and world.entity(sel_structure) == null:
 		sel_structure = 0
 	if sel_unit != 0:
-		var su := world.entity(sel_unit)
-		if not (su is Soldier) or su.life != Soldier.Life.ALIVE or not is_mine(su):
+		var su := world.entity(sel_unit) as Soldier
+		if su == null or su.life != Soldier.Life.ALIVE or not is_mine(su):
 			sel_unit = 0
 	# Clearing an empty selection need only visit the men marked last frame.
 	for s in _marked_soldiers:

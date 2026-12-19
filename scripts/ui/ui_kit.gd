@@ -193,6 +193,18 @@ static func page(panel: PanelContainer, separation := 14) -> VBoxContainer:
 	return v
 
 
+## A full-screen layer for a HUD or panel to build on: themed, and letting
+## clicks through to the battle wherever nothing on it takes them. Added to
+## `parent`.
+static func overlay(parent: Node) -> Control:
+	var c := Control.new()
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.theme = theme()
+	parent.add_child(c)
+	return c
+
+
 ## No frame at all: content on a scrim, with this padding.
 static func bare(pad := 0.0) -> StyleBoxEmpty:
 	var sb := StyleBoxEmpty.new()

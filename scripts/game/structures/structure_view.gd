@@ -926,9 +926,9 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		job.making = _begin_meshes(job, started < 0)
 	var making := job.making
 	if making.task >= 0:
-		if started >= 0 and not WorkerThreadPool.is_task_completed(making.task):
+		if started >= 0 and not ViewJobs.is_done(making.task):
 			return
-		WorkerThreadPool.wait_for_task_completion(making.task)
+		ViewJobs.finish(making.task)
 		making.task = -1
 	_hang_meshes(job)
 	_batch_jobs.erase(job.cell)
@@ -1010,7 +1010,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 	if now or OS.has_feature("nothreads"):
 		making.run()
 	else:
-		making.task = WorkerThreadPool.add_task(making.run, false, "Scenery: a block's meshes")
+		making.task = ViewJobs.add(making.run, "Scenery: a block's meshes")
 	return making
 
 
@@ -1041,8 +1041,8 @@ func _hang_meshes(job: BatchJob) -> void:
 func _see_out_meshes(wait := false) -> void:
 	for i in range(_stale_meshes.size() - 1, -1, -1):
 		var task := _stale_meshes[i].task
-		if wait or WorkerThreadPool.is_task_completed(task):
-			WorkerThreadPool.wait_for_task_completion(task)
+		if wait or ViewJobs.is_done(task):
+			ViewJobs.finish(task)
 			_stale_meshes.remove_at(i)
 
 

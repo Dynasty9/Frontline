@@ -2612,6 +2612,79 @@ calls, `SoldierBrain.grenade_close` 0.4 for 43 calls (every man who thinks goes
 over every round in the air), `Squad.report` 0.3 for 98 calls and
 `Squad.centroid` 0.3 for 139.
 
+## The view's background work moved off the engine's worker pool
+
+Where drawing has a thread of its own, that thread is one of the engine's
+worker pool, and while it waits for work it takes up pool jobs. When it took
+a grass job ("Grass: bare ground"), nothing was drawn until the job was done:
+up to 569 ms on seed 7, and every wait of 40 ms or more before drawing in the
+seed 3 and 7 logs ended that way (found while working on trench meshes, #968).
+
+`ViewJobs` (scripts/game/rendering/view_jobs.gd) runs the view's background
+jobs on threads of the game's own (a third of the cores, one to three):
+grass (bare ground and chunks), merged meshes, distant meshes, scenery block
+meshes, rip rap, the far woods and their atlas, trench masks, effects
+textures, the minimap's ground and the country beyond the map. Same use as
+the pool's tasks: add, poll `is_done`, `finish` (a job no thread has picked
+up yet runs on the caller). The threads end as the root leaves the tree.
+Loading's group tasks (terrain, landform, water, nav) stay on the pool.
+Measured locally for #968: worst wait before drawing 64 -> 26 ms (seed 3),
+549 -> 24 ms (seed 7); moving only the other jobs and not grass made it worse.
+
+## Routes with no way yet are retried less and less often
+
+While the route graph has repairs waiting, a route that finds no way is tried
+again, since a missing link may be why (Nav.process_paths). It was tried
+again every tick: a spot closed off by a new wall that is too big for the
+quick look round its ends (NavRaster.disconnected, #983) had the whole map
+searched for it, 15 to 40 ms, tick after tick until the graph caught up. Now
+the retries come after 1, 2, 4, 8 and then every 16 ticks, and once as soon
+as the repairs are done. Stress battle (480 men, seed 1, 58 s): searches that
+found no way while repairs waited 200+ -> about 50 (9.8 -> 2.7 ms in all);
+that battle's are all small, the big closed-off ones are where it counts.
+
+## Nearby vehicles from a grid, not a scan of every vehicle
+
+Every vehicle on the move asks for the vehicles near it twice a tick
+(VehicleDriver.avoid, traffic_limit), and World.vehicles_near scanned the
+whole list each time: N squared. It now looks in 32 m buckets of vehicle
+indices made afresh each tick and frame (and when the list changes), reaching
+6 m further for vehicles that moved since; the answer is sorted back into the
+list's order. Same answers: checked against the scan on every call of a
+roster battle (seed 3, 60k calls) and a stress battle (seed 5, 20k): 0
+differ. Roster seed 3, vehicles' share of a tick: mean 9.2/8.5 -> 8.3/7.6 ms
+(two runs each). Fewer than 12 vehicles, or a look over more than 16 buckets,
+still scans. The rest of a moving vehicle's tick is spread over its driving
+(aim point ~0.9 ms, avoid ~1.4, traffic ~1.1 for 50 vehicles).
+
+## Routes that can't cross a fallen bridge aren't searched for again
+
+After a bridge falls, men ordered across the river (or left on the far side)
+asked for routes that have no way: each searched the whole of their side of
+the route graph before coming back empty, 4 to 9 ms, several a tick, for as
+long as the orders stood (bridge_down seed 3: one 21 ms tick at 3.03 s, all
+pathing). RouteGraph now works out which parts of the graph have a way
+between them, once a search has found no way since the links last changed,
+and keeps that until a link changes; a route whose ends' entrances lie in
+different parts comes back empty unsearched. The route's own points are still
+put in and taken out as before, so the graph's free places, and with them
+every later search's ties, are as they were: battles are identical (@sum of
+bridge_down seed 3, 66 of 66; AI battle seed 3, 150 s, 150 of 150). That
+tick is gone (worst pathing after the fall 20.2 -> 6.5 ms, the first search
+that finds no way). Test: route_graph_parts.gd.
+
+## Trench meshes worked out off the main thread
+
+Since #968 only a trench system that changed is made again, but a long line
+is one system at ~10 ms a section, in one frame. TrenchNet now works a
+system's mesh arrays out on a view thread (ViewJobs; `_arrays_of`) and only
+puts the meshes up on the main thread (`_place`). What the worker reads is
+fixed for the rebuild: the mask, the ground, and the sections and the world's
+trench squares as `_prepare_depths` copied them (`_depth_cells`, in place of
+World._trench_hash, which the battle goes on changing). Solo battle, 1024 m,
+seed 7, 170 s, dummy renderer: worst frame of the trenches' own work 35.7 ->
+10.5 ms, frames over 33 ms 51 -> 28.
+
 ## What a route's ends cost, kept for the next route (19 December 2026)
 
 Routes are planned with searches inside one square of the map (32 cells across
@@ -2683,3 +2756,78 @@ generated map. Of the pairs a repair asks for, 45% are answered from memory, and
 a fifth of the searches left are pairs first asked about in play, though the
 map's build has been over every square once: see whether it could hand its
 answers over.
+
+## A man walking asks only what his walk needs (19 December 2026)
+
+On the march the weapon tick was the dearest script function of all: 1.4 ms a
+tick of its own for 475 men, 2.2 with what it calls, of a 25.4 ms tick with the
+profiler on. Nearly all of them were walking with nothing to fire at, yet each
+still went through who he could fire at, covering fire, his cover, his stance
+and the water before the answer came out: upright, and no shot. All in
+`soldier.gd`, and none of it changes what anyone does:
+
+- A man walking under little fire (no more than `PINS_NOBODY`), not on his way
+  to cover and with no stance ordered, is put upright at the top of
+  `_weapon_tick_work`. Unless he's at a walk with something to fire at, that's
+  all. Anyone else goes through the rest as before.
+- Only a man making for cover or told to lie down can be crawling, so for the
+  rest `_speed` and `_choose_act_work` no longer ask (`_crawling` was called
+  1,410 times a tick).
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated` but for the flat row, against main at b2af4f5. Both
+builds side by side on the same battle, stepped one tick at a time in turn
+through the test port, 450 ticks from t=10 s, every battle ending on the same
+fingerprint; whole tick, ms, main -> this:
+
+| case | started first | mean | p50 | p95 | mean paired change (SE) | ticks quicker |
+| --- | --- | --- | --- | --- | --- | --- |
+| march, seed 3 | main | 20.68 -> 19.99 | 20.39 -> 19.55 | 27.52 -> 27.17 | -0.69 (0.11) | 64% |
+| march, seed 3 | this | 21.14 -> 20.51 | 20.59 -> 19.99 | 27.66 -> 26.81 | -0.63 (0.11) | 62% |
+| march, seed 5 | main | 22.19 -> 21.25 | 21.44 -> 20.76 | 28.85 -> 27.01 | -0.94 (0.15) | 66% |
+| march, seed 7 | main | 22.71 -> 21.83 | 22.23 -> 21.20 | 29.85 -> 28.23 | -0.88 (0.10) | 70% |
+| march, seed 3, flat map | main | 19.19 -> 18.47 | 19.11 -> 18.26 | 23.46 -> 22.61 | -0.72 (0.11) | 65% |
+| combat, seed 3 | main | 19.43 -> 19.46 | 19.02 -> 18.93 | 25.72 -> 25.42 | +0.03 (0.10) | 46% |
+| combat, seed 3 | this | 19.97 -> 19.93 | 19.48 -> 19.38 | 27.10 -> 26.38 | -0.04 (0.10) | 47% |
+| combat, seed 5 | main | 21.78 -> 21.56 | 21.32 -> 20.85 | 27.95 -> 27.65 | -0.21 (0.10) | 53% |
+| combat, seed 7 | this | 21.32 -> 21.48 | 20.59 -> 20.57 | 28.87 -> 29.39 | +0.16 (0.14) | 50% |
+| combat, seed 9 | this | 20.49 -> 20.26 | 20.30 -> 19.81 | 25.76 -> 25.85 | -0.23 (0.14) | 52% |
+| idle, seed 3 | main | 8.01 -> 7.84 | 7.88 -> 7.65 | 9.99 -> 9.92 | -0.17 (0.05) | 58% |
+
+Main against itself the same way (march, seed 3, on main at b84035f): +0.07
+(0.14).
+
+`tools/perf_ab.py --rounds 6 --warmup 8 --duration 8 -- --stress-generated`,
+seed 3, median paired change:
+
+| mode | soldiers | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| march | -1.07 ms | 5 of 6 | -1.47 ms | 5 of 6 |
+| combat | -0.73 ms | 5 of 6 | -1.25 ms | 5 of 6 |
+| combat, checkouts swapped (this build was the base) | main quicker by 0.15 ms | main in 4 of 6 | main quicker by 0.12 ms | main in 4 of 6 |
+
+Run again after #987 was merged in, against main at 225d6f1: side by side, march
+-0.75 (0.10) on seed 3 and -0.38 (0.11) on seed 5, combat on seed 5 +0.08 (0.10);
+`perf_ab.py`, march, soldiers -0.41 ms, faster in 5 of 6, whole tick -0.20,
+faster in 4 of 6.
+
+So 2 to 4% off a marching tick, and nothing to speak of in combat, where few men
+walk at once: there the first run's gain went when the checkouts changed places.
+
+**Tried and not kept: his pace worked out once.** A man walking works out his
+pace for the step and again to see whether he's shown running. Handing it on
+from `_fight_tick_work` made every man at a halt carry it too. The march gained
+no more for it (-0.83, -0.68 and -1.03 ms on three seeds), and in combat main was
+the quicker whichever checkout it ran from (by 0.28 and 0.76 ms a tick, in 5 of 6
+rounds both times). What's added to the fight tick is paid by the 250 men
+standing in a fight, so put it behind a test only walkers pass.
+
+Fights don't change: 84 of 84 fingerprints match main, and so does every
+behaviour counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town
+s2, trenches s2, naval s1, gdrill s1 and fire s1 for 60 s, AI battles on seeds 3
+and 7 for 150 s). Test: `walking_men.gd`.
+
+Next, on the march (profiler on, after this): `Soldier._alive` 1.3 of its own for
+475 men, `HNav._intra` 0.8 for 26 calls, the weapon tick's own sums 0.7,
+`_move_tick_work` 0.7, `Soldier._speed` 0.5 (940 calls: still twice a man, see
+above) and `StructureSearch.near` 0.5 for 19 calls.
