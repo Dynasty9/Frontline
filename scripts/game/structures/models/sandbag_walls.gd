@@ -131,6 +131,7 @@ static func lay(owner: Structure, list: Array, rng: RandomNumberGenerator, paren
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = Mats.get_mat("bag")
+	ShadowProxies.cast_copies_through_proxy(mmi)
 	(parent if parent else owner.model).add_child(mmi)
 
 
