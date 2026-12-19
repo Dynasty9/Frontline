@@ -155,6 +155,55 @@ impl GroundView {
 
 #[godot_api]
 impl GroundView {
+    /// TerrainMap.concealment of every man's ground, as conceal_contacts
+    /// there asks it (`n` cells across, `h` from the map's middle to its
+    /// edge): `values` holds x, z and a factor for each contact, `meta` its
+    /// id, side and kind (0 a man), and each man's factor is multiplied by
+    /// his ground's. Arrays that don't agree: `values` as they came.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn conceal_contacts(
+        &self,
+        n: i64,
+        h: f64,
+        netted: PackedByteArray,
+        trench: PackedByteArray,
+        base: PackedByteArray,
+        crater: PackedByteArray,
+        rubble: PackedByteArray,
+        woods: PackedByteArray,
+        meta: PackedInt32Array,
+        mut values: PackedFloat64Array,
+    ) -> PackedFloat64Array {
+        let size = (n.max(0) * n.max(0)) as usize;
+        let cells = [&netted, &trench, &base, &crater, &rubble, &woods].map(|a| a.as_slice());
+        if size == 0 || cells.iter().any(|a| a.len() != size) || meta.len() != values.len() {
+            return values;
+        }
+        let [netted, trench, base, crater, rubble, woods] = cells;
+        let place = |v: f64| ((v + h).floor() as i64).clamp(0, n - 1);
+        for (m, v) in
+            (meta.as_slice().chunks_exact(3)).zip(values.as_mut_slice().chunks_exact_mut(3))
+        {
+            if m[2] != 0 {
+                continue;
+            }
+            let i = (place(v[1]) * n + place(v[0])) as usize;
+            let mut c = if netted[i] > 0 { 0.5 } else { 1.0 };
+            if trench[i] > 0 {
+                c *= 0.7;
+            } else if base[i] >= WATER {
+                // (nothing to hide in)
+            } else if crater[i] > 0 {
+                c *= 0.85;
+            } else if rubble[i] == 0 && woods[i] > 0 && base[i] != ROAD {
+                c *= 0.6;
+            }
+            v[2] *= c;
+        }
+        values
+    }
+
     /// Holds the map's arrays as TerrainMap has them now (`n` cells
     /// across, `h` from its middle to its edge), whether it has a landform,
     /// the world's trench works by square (`scell` across) and Nav's cells.

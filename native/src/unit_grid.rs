@@ -1,7 +1,39 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasherDefault, Hasher};
 
 use godot::classes::Node3D;
 use godot::prelude::*;
+
+use crate::soldier_body::{row_of, squad_row, Row};
+
+/// Hashes an instance id: they're the engine's own, so nothing like the
+/// standard hasher's guard against chosen keys is called for.
+#[derive(Default)]
+struct IdHasher(u64);
+
+impl Hasher for IdHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.write_i64(i64::from(b));
+        }
+    }
+    fn write_i64(&mut self, id: i64) {
+        // (the table picks its slot by the low bits: the mixed ones come down)
+        self.0 = (self.0 ^ id as u64)
+            .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            .rotate_left(26);
+    }
+}
+
+/// A unit, and a soldier's row in SoldierBody's table.
+#[derive(Clone)]
+struct Unit {
+    node: Gd<Node3D>,
+    row: Option<Row>,
+}
 
 /// Every soldier (not hidden) and vehicle, filed in square cells by where it
 /// stood at the start of a tick: what World asks "who is near here" of all
@@ -16,12 +48,13 @@ use godot::prelude::*;
 pub struct UnitGrid {
     base: Base<RefCounted>,
     cell: f64,
-    units: Vec<Option<Gd<Node3D>>>,
-    // every unit met so far, by instance id, with the last build it was in
-    // and its place in that build's list: most are the same from one tick to
-    // the next, so each is checked to be a Node3D only the first time
-    known: HashMap<i64, (Gd<Node3D>, u32, u32)>,
-    build: u32,
+    units: Vec<Option<Unit>>,
+    // (each one's instance id, 0 for none: most stand at the same place in
+    // the list from one tick to the next, and are left as they are)
+    ids: Vec<i64>,
+    // every unit met so far, by instance id: when one leaves the list those
+    // after it move up, and each is checked to be a Node3D only the first time
+    known: HashMap<i64, Unit, BuildHasherDefault<IdHasher>>,
     team: Vec<i32>,
     soldier: Vec<bool>,
     // the cells over the units' bounding box, x-major: cell i holds
@@ -63,7 +96,7 @@ impl UnitGrid {
         enemy_of: i32,
         soldiers_only: bool,
         not_team: i32,
-        mut f: impl FnMut(&Gd<Node3D>),
+        mut f: impl FnMut(&Unit),
     ) {
         if self.start.is_empty() {
             return;
@@ -84,7 +117,7 @@ impl UnitGrid {
                         continue;
                     }
                     let Some(e) = &self.units[u] else { continue };
-                    let p = e.get_position();
+                    let p = e.node.get_position();
                     let dx = p.x as f64 - x;
                     let dz = p.z as f64 - z;
                     if dx * dx + dz * dz <= r2 {
@@ -106,7 +139,7 @@ impl UnitGrid {
     ) -> VarArray {
         let mut out = VarArray::new();
         self.near_each(x, z, r, enemy_of, soldiers_only, not_team, |e| {
-            out.push(&e.to_variant())
+            out.push(&e.node.to_variant())
         });
         out
     }
@@ -148,7 +181,7 @@ impl UnitGrid {
                         continue;
                     }
                     if let Some(e) = &self.units[u] {
-                        f(e);
+                        f(&e.node);
                     }
                 }
             }
@@ -190,7 +223,6 @@ impl UnitGrid {
         let n = team.len();
         self.start.clear();
         self.items.clear();
-        self.units.clear();
         self.team.clear();
         self.soldier.clear();
         if units.len() != n
@@ -199,32 +231,35 @@ impl UnitGrid {
             || cell.is_nan()
             || cell <= 0.0
         {
+            self.units.clear();
+            self.ids.clear();
             return false;
         }
         self.cell = cell;
         self.team.extend_from_slice(team);
         self.soldier.extend(soldier.iter().map(|&s| s != 0));
-        self.build = self.build.wrapping_add(1);
-        let build = self.build;
+        self.units.resize(n, None);
+        self.ids.resize(n, 0);
         for (u, v) in units.iter_shared().enumerate() {
-            let e = match v.object_id_unchecked() {
-                Some(id) => match self.known.get_mut(&id.to_i64()) {
-                    Some((e, seen, at)) => {
-                        *seen = build;
-                        *at = u as u32;
-                        Some(e.clone())
-                    }
-                    None => v.try_to::<Gd<Node3D>>().ok().inspect(|e| {
-                        self.known.insert(id.to_i64(), (e.clone(), build, u as u32));
-                    }),
-                },
-                None => None,
+            let id = v.object_id_unchecked().map_or(0, |id| id.to_i64());
+            if id != 0 && id == self.ids[u] {
+                continue;
+            }
+            self.units[u] = match self.known.get(&id) {
+                Some(e) => Some(e.clone()),
+                None => v.try_to::<Gd<Node3D>>().ok().map(|node| {
+                    let row = if self.soldier[u] { row_of(&node) } else { None };
+                    let e = Unit { node, row };
+                    self.known.insert(id, e.clone());
+                    e
+                }),
             };
-            self.units.push(e);
+            self.ids[u] = if self.units[u].is_some() { id } else { 0 };
         }
         // (the units gone from the field: not kept past a few builds' worth)
         if self.known.len() > 2 * n + 64 {
-            self.known.retain(|_, (_, seen, _)| *seen == build);
+            let here: HashSet<i64> = self.ids.iter().copied().collect();
+            self.known.retain(|id, _| here.contains(id));
         }
         let mut keys: Vec<Option<(i64, i64)>> = Vec::with_capacity(n);
         let (mut x0, mut z0, mut x1, mut z1) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
@@ -281,12 +316,11 @@ impl UnitGrid {
         let Some(id) = unit.object_id_unchecked() else {
             return;
         };
-        if let Some((_, seen, at)) = self.known.remove(&id.to_i64()) {
-            if seen == self.build {
-                if let Some(u) = self.units.get_mut(at as usize) {
-                    *u = None;
-                }
-            }
+        let id = id.to_i64();
+        self.known.remove(&id);
+        if let Some(u) = self.ids.iter().position(|&i| i == id) {
+            self.units[u] = None;
+            self.ids[u] = 0;
         }
     }
 
@@ -346,12 +380,26 @@ impl UnitGrid {
             .clone();
         let mut out = VarArray::new();
         let mut seen: Vec<InstanceId> = Vec::new();
+        let mut seen_rows: Vec<Row> = Vec::new();
         self.near_each(x, z, r, -1, true, team, |e| {
-            let sq = e.get(&squad_n);
+            // (his row knows his squad and his life: only the first man of
+            // each squad is asked for it)
+            let known = e.row.and_then(|r| squad_row(r, alive).ok());
+            if let Some(squad) = known {
+                match squad {
+                    Some(row) if !seen_rows.contains(&row) => {
+                        seen_rows.push(row);
+                        out.push(&e.node.get(&squad_n));
+                    }
+                    _ => {}
+                }
+                return;
+            }
+            let sq = e.node.get(&squad_n);
             let Some(id) = sq.object_id_unchecked() else {
                 return;
             };
-            if e.get(&life_n).try_to::<i32>().ok() != Some(alive) || seen.contains(&id) {
+            if e.node.get(&life_n).try_to::<i32>().ok() != Some(alive) || seen.contains(&id) {
                 return;
             }
             seen.push(id);
