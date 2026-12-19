@@ -84,3 +84,31 @@ func _img(binding: int, tex: RID) -> RDUniform:
 	u.binding = binding
 	u.add_id(tex)
 	return u
+
+
+## The pass's parameter block: a uniform buffer, always at binding 0.
+func _params(ubo: RID) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER
+	u.binding = 0
+	u.add_id(ubo)
+	return u
+
+
+## A texture read through `sampler`.
+func _sampled(binding: int, sampler: RID, tex: RID) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	u.binding = binding
+	u.add_id(sampler)
+	u.add_id(tex)
+	return u
+
+
+## A storage buffer uniform.
+func _buf(binding: int, buf: RID) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+	u.binding = binding
+	u.add_id(buf)
+	return u
