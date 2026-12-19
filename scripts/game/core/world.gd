@@ -2397,9 +2397,14 @@ func remove_door(st: Structure) -> void:
 			door_cells.erase(k)
 
 
+## The square of door_cells that p is in.
+static func door_cell(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / 1.5), floori(p.z / 1.5))
+
+
 ## The shut door a man at p heading dir is about to walk into, or null.
 func door_in_way(p: Vector3, dir: Vector3) -> Structure:
-	var l: Variant = door_cells.get(Vector2i(floori(p.x / 1.5), floori(p.z / 1.5)))
+	var l: Variant = door_cells.get(door_cell(p))
 	if l == null:
 		return null
 	for st: Variant in l:
