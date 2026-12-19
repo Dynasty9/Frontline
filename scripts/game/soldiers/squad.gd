@@ -308,16 +308,52 @@ func building_contacts() -> Array:
 		_copy_contacts()
 	var now := world.time
 	var seen := _tp_t
+	# (most of them are out in the open, where the cell they stand on has no
+	# floor in it: that's asked first, and needs no look at the man)
+	var floors := world._house_hash
 	for i in seen.size():
 		if now - seen[i] > 25.0:
 			continue
-		var e: Variant = _tp_e[i]
-		if not is_instance_valid(e) or not (e is Soldier) or e.gone or e.life != Soldier.Life.ALIVE:
+		var e := _tp_e[i]
+		if not is_instance_valid(e):
 			continue
-		var house := SoldierBrain.house_at(world, e.position)
+		var p := e.position
+		if not floors.has(Vector2i(floori(p.x / World.SCELL), floori(p.z / World.SCELL))):
+			continue
+		if not (e is Soldier) or e.gone or e.life != Soldier.Life.ALIVE:
+			continue
+		var house := SoldierBrain.house_at(world, p)
 		if house:
 			_building_contacts.append([e, house])
 	return _building_contacts
+
+
+## The first man it knows of (word of him in the last 30 s) who is still
+## fighting and is in the house h now. A man at its door asks every tick, and
+## in a big fight his squad knows of dozens: so how far each is from this one
+## house comes first, and only a man on its floor has his own house looked up
+## (two floors can overlap, and then he is in just one of them).
+func contact_in(h: Structure) -> Soldier:
+	if _tp_stale:
+		_copy_contacts()
+	var hx := h.position.x
+	var hz := h.position.z
+	# (no corner of its floor is farther out: half its diagonal, and a hair)
+	var reach := Vector2(h.size.x, h.size.z).length() * 0.5 + 0.1
+	reach *= reach
+	for i in _tp_e.size():
+		var e := _tp_e[i]
+		if not is_instance_valid(e):
+			continue
+		var p := e.position
+		var dx := p.x - hx
+		var dz := p.z - hz
+		if dx * dx + dz * dz > reach:
+			continue
+		if e is Soldier and not e.gone and e.life == Soldier.Life.ALIVE and world.time - _tp_t[i] < 30.0 \
+				and SoldierBrain.house_at(world, p) == h:
+			return e
+	return null
 
 
 func threat_points(origin: Vector3, n: int) -> Array:
