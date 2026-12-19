@@ -273,8 +273,8 @@ func _view_process(dt: float) -> void:
 		_rebuild_t -= dt
 		if _rebuild_t <= 0.0:
 			_start_rebuild()
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
+	if _task >= 0 and ViewJobs.is_done(_task):
+		ViewJobs.finish(_task)
 		_task = -1
 		_lay_out()
 	if level == 0 or _blocked.is_empty():
@@ -290,8 +290,8 @@ func _view_process(dt: float) -> void:
 		_stone_shadow_t = 0.25
 		for key: Vector2i in _built:
 			_shade_stones(key, _built[key], camera.global_position)
-	if _chunk_task >= 0 and WorkerThreadPool.is_task_completed(_chunk_task):
-		WorkerThreadPool.wait_for_task_completion(_chunk_task)
+	if _chunk_task >= 0 and ViewJobs.is_done(_chunk_task):
+		ViewJobs.finish(_chunk_task)
 		_chunk_task = -1
 		_placed.append_array(_running)
 		_running.clear()
@@ -307,10 +307,10 @@ func _exit_tree() -> void:
 	if wear_tex != null:
 		Mats.set_ground_wear(null)  # (the next battle's paving starts clean)
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)  # nothing may be left running on a worker
+		ViewJobs.finish(_task)  # nothing may be left running on a worker
 		_task = -1
 	if _chunk_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_chunk_task)
+		ViewJobs.finish(_chunk_task)
 		_chunk_task = -1
 
 
@@ -345,7 +345,7 @@ func _start_rebuild() -> void:
 		_job.run()
 		_lay_out()
 	else:
-		_task = WorkerThreadPool.add_task(_job.run, false, "Grass: bare ground")
+		_task = ViewJobs.add(_job.run, "Grass: bare ground")
 
 
 ## Where grass can't grow is worked out: the old chunks go and the new ones
@@ -447,7 +447,7 @@ func _dispatch(camera: Camera3D) -> void:
 		_running.clear()
 	else:
 		var jobs := _running.duplicate()
-		_chunk_task = WorkerThreadPool.add_task(_run_jobs.bind(jobs), false, "Grass: chunks")
+		_chunk_task = ViewJobs.add(_run_jobs.bind(jobs), "Grass: chunks")
 
 
 ## The next batch, taken off the queue: what's in view first, nearest first.

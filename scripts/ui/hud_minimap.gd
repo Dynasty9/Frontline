@@ -273,7 +273,7 @@ func _start_ground() -> void:
 	var mask: Image = (w.water.mask as Image).duplicate() if w.water and w.water.mask and _base == null else null
 	var slopes: PackedFloat32Array = w.terrain.slopes
 	_task_gen = _ground_gen
-	_ground_task = WorkerThreadPool.add_task(_paint_ground.bind(_base, at.biome_img if at else null, w.terrain.landform, slopes, mask, roads), false, "minimap ground")
+	_ground_task = ViewJobs.add(_paint_ground.bind(_base, at.biome_img if at else null, w.terrain.landform, slopes, mask, roads), "minimap ground")
 
 
 ## (on the worker) Only values of its own, typed (AGENTS.md, Worker threads).
@@ -291,9 +291,9 @@ func _take_ground() -> bool:
 	if _ground_task < 0:
 		_start_ground()
 		return false
-	if not WorkerThreadPool.is_task_completed(_ground_task):
+	if not ViewJobs.is_done(_ground_task):
 		return false
-	WorkerThreadPool.wait_for_task_completion(_ground_task)
+	ViewJobs.finish(_ground_task)
 	_ground_task = -1
 	if _task_gen != _ground_gen:
 		return false  # (painted from what has changed since: again)
@@ -308,7 +308,7 @@ func _take_ground() -> bool:
 
 func _exit_tree() -> void:
 	if _ground_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_ground_task)
+		ViewJobs.finish(_ground_task)
 		_ground_task = -1
 
 

@@ -66,6 +66,16 @@ func _rastered(net: TrenchNet) -> TrenchNet.Raster:
 	return raster
 
 
+## Frames stepped (the view threads given time) till `done` holds.
+func _step_until(net: TrenchNet, done: Callable) -> bool:
+	for i in 2000:
+		if done.call():
+			return true
+		net._step(0.0)
+		OS.delay_msec(1)
+	return done.call()
+
+
 func test_only_the_system_that_changed_is_made_again() -> void:
 	var w := _world()
 	var net := _net(w)
@@ -81,10 +91,11 @@ func test_only_the_system_that_changed_is_made_again() -> void:
 	net._rebuilt(_rastered(net), false)
 	eq(net._to_make.size(), 2, "the two that changed are to be made, and no others")
 	net._step(0.0)
-	eq(net._to_make.size(), 1, "one a frame")
+	eq(net._to_make.size(), 1, "one at a time (off the main thread)")
+	check(net._making != null, "the first is being made")
 	eq(net._drawn.keys(), before.keys(), "what was up stays until all of it is ready")
-	net._step(0.0)
-	eq(net._drawn.size(), 4, "then it's all shown")
+	check(_step_until(net, func() -> bool: return net._making == null and net._to_make.size() == 1 and net._drawn.size() == 3), "the first made, the second waits")
+	check(_step_until(net, func() -> bool: return net._drawn.size() == 4), "then it's all shown")
 	var kept := 0
 	for key: String in net._drawn:
 		if before.has(key):

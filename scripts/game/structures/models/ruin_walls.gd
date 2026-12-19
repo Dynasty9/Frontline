@@ -1539,7 +1539,3 @@ static func build_timber(ruin: Structure, k: BuildingKit, wall_len: float, mater
 		if (group[0] as PackedVector3Array).is_empty():
 			continue
 		k.shaded_part(group[0], group[1], group[2], group[3])
-
-
-## (server) This wall's or roof's lamps are out (see house_dark). Whether
-## they were on till now.

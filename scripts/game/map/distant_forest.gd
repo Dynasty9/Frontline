@@ -13,7 +13,7 @@ static func atlas_texture() -> Texture2DArray:
 	if _atlas == null:
 		var images: Array[Image] = []
 		if _atlas_task >= 0:
-			WorkerThreadPool.wait_for_task_completion(_atlas_task)
+			ViewJobs.finish(_atlas_task)
 			_atlas_task = -1
 			images = _atlas_slot[0]
 		else:
@@ -51,9 +51,9 @@ static func warm_atlas() -> bool:
 		# (read back here, on the main thread; the cutting goes to the worker)
 		var source := _atlas_source()
 		var slot := _atlas_slot
-		_atlas_task = WorkerThreadPool.add_task(func() -> void: slot[0] = DistantForest._atlas_images_of(source), false, "Distant tree atlas")
+		_atlas_task = ViewJobs.add(func() -> void: slot[0] = DistantForest._atlas_images_of(source), "Distant tree atlas")
 		return false
-	if not WorkerThreadPool.is_task_completed(_atlas_task):
+	if not ViewJobs.is_done(_atlas_task):
 		return false
 	atlas_texture()
 	return true
@@ -185,11 +185,11 @@ class Planting:
 			buffer[o + 15] = found[f + 5]
 
 	func done() -> bool:
-		return task < 0 or WorkerThreadPool.is_task_completed(task)
+		return task < 0 or ViewJobs.is_done(task)
 
 	func finish() -> void:
 		if task >= 0:
-			WorkerThreadPool.wait_for_task_completion(task)
+			ViewJobs.finish(task)
 			task = -1
 
 
@@ -200,7 +200,7 @@ static func plant_later(map_seed: int, lowland: bool, amount := 1.0) -> Planting
 	if OS.has_feature("web"):
 		planting.plant()  # (no threads in a browser)
 	else:
-		planting.task = WorkerThreadPool.add_task(planting.plant, false, "Planting the far woods")
+		planting.task = ViewJobs.add(planting.plant, "Planting the far woods")
 	return planting
 
 
