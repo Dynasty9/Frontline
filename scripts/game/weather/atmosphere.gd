@@ -245,7 +245,7 @@ func _make_noise() -> void:
 		job.call()
 		_take_backdrop(true)
 	else:
-		_backdrop_task = WorkerThreadPool.add_task(job, false, "The country beyond the map")
+		_backdrop_task = ViewJobs.add(job, "The country beyond the map")
 
 
 var _backdrop_task := -1
@@ -256,9 +256,9 @@ var _backdrop_img: Image
 ## since what comes next is drawn or baked from it).
 func _take_backdrop(wait: bool) -> void:
 	if _backdrop_task >= 0:
-		if not wait and not WorkerThreadPool.is_task_completed(_backdrop_task):
+		if not wait and not ViewJobs.is_done(_backdrop_task):
 			return
-		WorkerThreadPool.wait_for_task_completion(_backdrop_task)
+		ViewJobs.finish(_backdrop_task)
 		_backdrop_task = -1
 	if _backdrop_img != null:
 		backdrop_tex.set_image(_backdrop_img)

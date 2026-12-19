@@ -36,10 +36,20 @@ func can_rope() -> bool:
 	var v := _v
 	if v.base() != "lift_heli" or v.is_auto() or v.gone or v.hp <= 0.0 or v.crashing != 0 or v.sling_cargo != null:
 		return false
-	for s: Variant in v.passengers:
-		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
-			return true
-	return false
+	return _next_aboard() != null
+
+
+## The first man still waiting in the cabin for a rope, or null.
+func _next_aboard() -> Soldier:
+	for s: Variant in _v.passengers:
+		if _aboard(s):
+			return s
+	return null
+
+
+## Is `s` a man still in the cabin (not killed or already gone out)?
+static func _aboard(s: Variant) -> bool:
+	return is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN
 
 
 ## Fast-rope the men aboard at p (see the class notes). With `assault_to`
@@ -106,31 +116,7 @@ func wave_off() -> void:
 func work(dt: float) -> void:
 	var v := _v
 	if v.lift_phase == TroopLift.Phase.ROPING:
-		_t -= dt
-		if _t <= 0.0:
-			_t = GAP
-			for i in v.ropes:
-				var next: Soldier = null
-				for s: Variant in v.passengers:
-					if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
-						next = s
-						break
-				if next == null:
-					break
-				v.passengers.erase(next)
-				var top := _top(i)
-				next.rope_out(v, Vector3(top.x, top.y - 1.9, top.z), v.rotation.y + (PI * 0.5 if (i & 1) == 0 else -PI * 0.5))
-				on_rope.append([next, i])
-				v.world.stat("fast_rope_man")
-			v._pax_changed()
-		if not can_rope():
-			for s: Variant in v.passengers.duplicate():
-				if not is_instance_valid(s) or s.gone or s.life != Soldier.Life.HIDDEN:
-					v.passengers.erase(s)
-			v.lift_phase = TroopLift.Phase.ROPES_IN
-			_t = RIG
-			_home = true
-			dest = Vector3.INF
+		_roping(dt)
 		return
 	# ropes clear: haul them in and go
 	if not on_rope.is_empty():
@@ -153,6 +139,35 @@ func work(dt: float) -> void:
 	else:
 		v.flight_hold = v.position
 		v.lift_phase = TroopLift.Phase.HOLD
+
+
+## (ROPING) The next man onto each rope every GAP seconds; once nobody's left
+## to go, the ropes come in.
+func _roping(dt: float) -> void:
+	var v := _v
+	_t -= dt
+	if _t <= 0.0:
+		_t = GAP
+		for i in v.ropes:
+			var next := _next_aboard()
+			if next == null:
+				break
+			v.passengers.erase(next)
+			var top := _top(i)
+			next.rope_out(v, Vector3(top.x, top.y - 1.9, top.z), v.rotation.y + (PI * 0.5 if (i & 1) == 0 else -PI * 0.5))
+			on_rope.append([next, i])
+			v.world.stat("fast_rope_man")
+		v._pax_changed()
+	if can_rope():
+		return
+	# (the cabin list loses the dead and the men already gone)
+	for s: Variant in v.passengers.duplicate():
+		if not _aboard(s):
+			v.passengers.erase(s)
+	v.lift_phase = TroopLift.Phase.ROPES_IN
+	_t = RIG
+	_home = true
+	dest = Vector3.INF
 
 
 ## The men on the ropes come down under the doors, braking for the ground. A
@@ -187,7 +202,8 @@ func tick(dt: float) -> void:
 			var lead: Soldier = s.squad.get_leader()
 			if lead and lead.life == Soldier.Life.ALIVE:
 				lead.say("Off the rope! Move, move!" if v.team == 0 else "Down! Spread out!", true)
-			s.squad.order_defend(_at + Defs.dir_of(v.rotation.y) * 5.0, Defs.dir_of(v.rotation.y))
+			var fwd := Defs.dir_of(v.rotation.y)
+			s.squad.order_defend(_at + fwd * 5.0, fwd)
 
 
 ## Everyone's down: the squads get on with what they came for.

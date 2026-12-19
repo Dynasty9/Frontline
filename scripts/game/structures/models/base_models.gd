@@ -43,9 +43,6 @@ static func fob(job: StructureModelJob) -> void:
 
 
 ## A town centre's model (_build_model).
-
-
-## A town centre's model (_build_model).
 static func town(job: StructureModelJob) -> void:
 	var base := job.st
 	var rng := job.rng
@@ -71,9 +68,6 @@ static func town(job: StructureModelJob) -> void:
 	BuildingFittings.flagpole(tk, Vector3(-0.2, 0, -0.85), 7.2)
 	base._flag = base._box(Vector3(0.52, 6.62, -0.85), Vector3(1.4, 0.86, 0.04), tc)
 	base._add_label(base.display_name(), 8.4)
-
-
-## A barracks's model (_build_model).
 
 
 ## A barracks's model (_build_model).
@@ -137,9 +131,6 @@ static func barracks(job: StructureModelJob) -> void:
 
 
 ## A vehicle factory's model (_build_model).
-
-
-## A vehicle factory's model (_build_model).
 static func factory(job: StructureModelJob) -> void:
 	var base := job.st
 	var rng := job.rng
@@ -173,9 +164,6 @@ static func factory(job: StructureModelJob) -> void:
 		base.world.fx.vfx.fire_views.set_burning(stack, 0.0, 0.35)
 	BuildingFittings.flagpole(fk, Vector3(-base.size.x * 0.4 - 0.66, 5.3, 0), 1.5, Color(0.6, 0.6, 0.58), false)
 	base._flag = base._box(Vector3(-base.size.x * 0.4, 6.4, 0), Vector3(1.2, 0.7, 0.04), tc)
-
-
-## A research post's model (_build_model).
 
 
 ## A research post's model (_build_model).
@@ -284,9 +272,6 @@ static func research(job: StructureModelJob) -> void:
 	rk.plate(Vector3(0.03, 0.12, 0.03), Vector3(-2.13, 4.6, -2.2), "metal_dark", Color(0.18, 0.18, 0.17))
 
 
-## A trench's model (_build_model).
-
-
 static func depot(job: StructureModelJob) -> void:
 	var st := job.st
 	var rng := job.rng
@@ -298,9 +283,6 @@ static func depot(job: StructureModelJob) -> void:
 	BuildingDepot.net(st.model, st.team)
 	st._flag = st._box(hoist + Vector3(0.72, -0.42, 0), Vector3(1.4, 0.84, 0.04), tc)
 	st._add_label(st.display_name(), 10.0)
-
-
-## A forward helipad laid to the ground, its flag out with the wind.
 
 
 ## A forward helipad laid to the ground, its flag out with the wind.

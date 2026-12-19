@@ -2416,13 +2416,68 @@ func door_in_way(p: Vector3, dir: Vector3) -> Structure:
 func vehicles_near(p: Vector3, r: float) -> Array[Vehicle]:
 	var out: Array[Vehicle] = []
 	var r2 := r * r
-	for v: Vehicle in vehicles:
+	var lo_x := floori((p.x - r - VGRID_PAD) / VGRID_CELL)
+	var hi_x := floori((p.x + r + VGRID_PAD) / VGRID_CELL)
+	var lo_z := floori((p.z - r - VGRID_PAD) / VGRID_CELL)
+	var hi_z := floori((p.z + r + VGRID_PAD) / VGRID_CELL)
+	if vehicles.size() < VGRID_MIN or (hi_x - lo_x + 1) * (hi_z - lo_z + 1) > VGRID_MOST_CELLS:
+		for v: Vehicle in vehicles:
+			var vp_v := v.position
+			var dx := vp_v.x - p.x
+			var dz := vp_v.z - p.z
+			if dx * dx + dz * dz <= r2:
+				out.append(v)
+		return out
+	_vgrid_fresh()
+	var picked := PackedInt32Array()
+	for cx in range(lo_x, hi_x + 1):
+		for cz in range(lo_z, hi_z + 1):
+			var cell: Variant = _vgrid.get(cx * 65536 + cz)
+			if cell != null:
+				picked.append_array(cell)
+	picked.sort()  # (in the order of `vehicles`, as a scan of it gives them)
+	var n := vehicles.size()
+	for i in picked:
+		if i >= n:
+			continue
+		var v: Vehicle = vehicles[i]
 		var vp_v := v.position
 		var dx := vp_v.x - p.x
 		var dz := vp_v.z - p.z
 		if dx * dx + dz * dz <= r2:
 			out.append(v)
 	return out
+
+
+## vehicles_near's buckets: the vehicles' indices by 32 m square, made afresh
+## each tick and frame (and when the list changes). Asked twice a tick by every
+## vehicle on the move (following, steering round), a scan of every vehicle was
+## N squared: ~2.5 ms a tick with 50 of them. A vehicle moves a little within
+## a tick after it's bucketed: the squares looked in reach VGRID_PAD further.
+const VGRID_CELL := 32.0
+const VGRID_PAD := 6.0
+const VGRID_MIN := 12  # fewer vehicles than this: the plain scan is quicker
+const VGRID_MOST_CELLS := 16  # a wider look: the plain scan
+var _vgrid := {}
+var _vgrid_key := Vector3i(-1, -1, -1)
+
+
+func _vgrid_fresh() -> void:
+	var key := Vector3i(sim_ticks, Engine.get_process_frames(), vehicles.size())
+	if key == _vgrid_key:
+		return
+	_vgrid_key = key
+	_vgrid.clear()
+	for i in vehicles.size():
+		var v: Vehicle = vehicles[i]
+		var k := floori(v.position.x / VGRID_CELL) * 65536 + floori(v.position.z / VGRID_CELL)
+		var cell: Variant = _vgrid.get(k)
+		if cell == null:
+			_vgrid[k] = PackedInt32Array([i])
+		else:
+			var ids: PackedInt32Array = cell
+			ids.append(i)
+			_vgrid[k] = ids
 
 
 func _shash_cells(e: Structure) -> Array:
