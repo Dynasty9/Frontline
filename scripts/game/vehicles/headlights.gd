@@ -144,7 +144,7 @@ func _process(dt: float) -> void:
 		shadowed = int(SHADOWED[clampi(int(Settings.get_v("light_shadows")), 0, 2)])
 	for i in SLOTS:
 		var v: Variant = _on[i]
-		if v == null or not is_instance_valid(v):
+		if not is_instance_valid(v):
 			_on[i] = null
 			_lights[i * 2].visible = false
 			_lights[i * 2 + 1].visible = false
