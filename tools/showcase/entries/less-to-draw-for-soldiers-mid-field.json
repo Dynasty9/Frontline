@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/less-to-draw-for-soldiers-mid-field.md",
+  "summary": "SoldierLevels gives the skinned soldier a third level of detail for the middle distance: his kit thinned with the split corners joined, since the version he was imported with had lost whole pouches and was never used.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Less to draw with nothing to see on screen: shown by triangle counts (in the pull request) and tests/unit/soldier_levels.gd.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
