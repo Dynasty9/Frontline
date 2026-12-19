@@ -368,19 +368,20 @@ func threat_points(origin: Vector3, n: int) -> Array:
 	# takes to find n still fighting.)
 	if _tp_stale:
 		_copy_contacts()
-	for i in SquadBody.nearest_contacts(_tp_pos, _tp_t, origin, world.time, 15.0, 120.0):
-		var e := _tp_e[i]
-		if e.gone:
-			continue
-		var s := e as Soldier
-		if s != null and s.life != Soldier.Life.ALIVE:
-			continue
-		var p := _tp_pos[i]
-		var dx := p.x - origin.x
-		var dz := p.z - origin.z
-		arr.append([dx * dx + dz * dz, p])
-		if arr.size() >= n:
-			break
+	if not _tp_t.is_empty():
+		for i in SquadBody.nearest_contacts(_tp_pos, _tp_t, origin, world.time, 15.0, 120.0):
+			var e := _tp_e[i]
+			if e.gone:
+				continue
+			var s := e as Soldier
+			if s != null and s.life != Soldier.Life.ALIVE:
+				continue
+			var p := _tp_pos[i]
+			var dx := p.x - origin.x
+			var dz := p.z - origin.z
+			arr.append([dx * dx + dz * dz, p])
+			if arr.size() >= n:
+				break
 	for h: Variant in heard:
 		if world.time - float(h[1]) < 8.0:
 			var diff: Vector3 = h[0] - origin

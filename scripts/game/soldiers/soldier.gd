@@ -1661,10 +1661,12 @@ func _scan_work() -> void:
 	var marksman := cur_weapon().has("aim")
 	var eye := scan_eye()
 	var near := INF
-	for it: Array in arr:
-		near = minf(near, it[0])
+	var seen := 0
+	if not arr.is_empty():
+		for it: Array in arr:
+			near = minf(near, it[0])
+		seen = world.combat.look_round(eye, arr, get_exclude())
 	_near_d2 = near
-	var seen := world.combat.look_round(eye, arr, get_exclude())
 	for it: Array in arr:
 		var e: Entity = it[1]
 		var sees := seen & 1 == 1
