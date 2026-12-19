@@ -1,15 +1,20 @@
 extends UnitTest
 ## A man at a halt has no step to take, so his fight tick works out neither
 ## his pace nor his step. A man hesitating, or waiting for his route, still
-## does: both count as travelling. And his weapon tick only looks for water
-## under him again if he has moved since the top of his tick.
+## does: both count as travelling. And he only looks for water under him again
+## if he has moved since he last found dry ground there, or the water has.
 
 const STEP := World.SIMULATION_STEP
 
 
-## Counts the walking steps he is asked to take.
+## Counts the walking steps he is asked to take, and his looks at the ground.
 class Walker extends Soldier:
 	var steps := 0
+	var looks := 0
+
+	func _on_water_cell() -> bool:
+		looks += 1
+		return super()
 
 	func _move_tick_work(dt: float, speed: float) -> bool:
 		steps += 1
@@ -116,4 +121,51 @@ func test_a_man_in_water_stands_however_he_got_there() -> void:
 	man._alive(STEP)
 	man._weapon_tick_work(STEP, false, Soldier.FireMode.NORMAL)
 	eq(man.posture, Soldier.Post.STAND, "in the water from the start: he stands")
+	w.free()
+
+
+## Dry ground stays dry while he stands on it: he looks once, and again when he
+## has moved. A bridge that falls opens the river under a man who hasn't.
+func test_a_man_looks_at_his_ground_again_only_when_it_may_have_changed() -> void:
+	var w := _world()
+	w.water = Shallows.new(w)
+	var man := _man(w)
+	man._sector = Vector3.FORWARD
+	man.position = Vector3(-4.5, 0.0, 0.5)
+	for i in 5:
+		man._alive(STEP)
+	eq(man.looks, 1, "standing still he looks once")
+	man.position.x += 0.3
+	man._weapon_tick_work(STEP, false, Soldier.FireMode.NORMAL)
+	eq(man.looks, 2, "a step further he looks again")
+	man._alive(STEP)
+	eq(man.looks, 2, "and not again at the top of his next tick")
+	eq(man.posture, Soldier.Post.CROUCH, "he is down on a knee")
+	w.terrain.base[w.terrain.idx_of(man.position)] = TerrainMap.SHALLOW
+	w.water.version += 1
+	man._alive(STEP)
+	check(man.looks > 2, "the water changed: he looks though he hasn't moved")
+	eq(man.posture, Soldier.Post.STAND, "and stands in it")
+	w.free()
+
+
+## His weapon tick asks how much fire pins him only once enough has come his
+## way to pin the most easily pinned man there is.
+func test_nobody_is_pinned_below_the_fire_that_pins_nobody() -> void:
+	var lowest: float = Squad.PIN_BY_MORALE.min() + Veterancy.pin_bonus(0) - 8.0
+	check(Soldier.PINS_NOBODY < lowest, "the shakiest, most careful man is pinned by more than that")
+
+
+## The walking half of his "act" asks for his pace knowing he isn't crawling.
+func test_an_upright_mans_pace_is_the_same_either_way() -> void:
+	var w := _world()
+	var man := _man(w)
+	for mode in 3:
+		man.move_mode = mode
+		for post: Soldier.Post in [Soldier.Post.STAND, Soldier.Post.CROUCH]:
+			man.posture = post
+			for breath: float in [1.0, 0.2]:
+				man.body.stamina = breath
+				check(not man._crawling(), "he is on his feet")
+				eq(man._speed(true), man._speed(), "his pace")
 	w.free()

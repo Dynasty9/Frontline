@@ -584,50 +584,53 @@ func _update_doing_work() -> void:
 		Life.DEAD:
 			d = 0
 		_:
-			match task:
-				SoldierTask.HEAL:
-					d = 9
-				SoldierTask.RESCUE:
-					d = 10
-				SoldierTask.STRETCHER:
-					d = 11
-				SoldierTask.BUILD:
-					d = 12
-				SoldierTask.DEMOLISH:
-					d = 55
-				SoldierTask.MOURN:
-					d = 56
-				SoldierTask.FEED:
-					d = 57
-				SoldierTask.AID:
-					d = 58
-				SoldierTask.MAN:
-					d = 13
-				SoldierTask.RETREAT:
-					d = 14
-				SoldierTask.RESUPPLY:
-					d = 15
-				SoldierTask.ESCORT, SoldierTask.CAPTOR:
-					d = 16
-				SoldierTask.LIMP:
-					d = 21
-				SoldierTask.TUNNEL:
-					d = 22
-				SoldierTask.PILOT:
-					d = 23
-				SoldierTask.GRENADE_PICKUP:
-					d = 31
-				SoldierTask.SMOTHER:
-					d = 45
-				SoldierTask.GKICK:
-					d = 46
-				SoldierTask.BREACH:
-					d = 48 if task_phase <= 1 else 47
-			if d in _DOINGS_AT_ENTITY:
-				doing_ent = task_ent.eid if task_ent and not task_ent.gone else 0
-			elif d == 13:
-				doing_ent = mounted.eid if mounted else (task_ent.eid if task_ent and not task_ent.gone else 0)
-			if d == 0 or d == 13:
+			# (most men are on no task, and standing, walking or running: each case of
+			# a match is a test of its own, so the long lists are passed over whole)
+			if task != "":
+				match task:
+					SoldierTask.HEAL:
+						d = 9
+					SoldierTask.RESCUE:
+						d = 10
+					SoldierTask.STRETCHER:
+						d = 11
+					SoldierTask.BUILD:
+						d = 12
+					SoldierTask.DEMOLISH:
+						d = 55
+					SoldierTask.MOURN:
+						d = 56
+					SoldierTask.FEED:
+						d = 57
+					SoldierTask.AID:
+						d = 58
+					SoldierTask.MAN:
+						d = 13
+					SoldierTask.RETREAT:
+						d = 14
+					SoldierTask.RESUPPLY:
+						d = 15
+					SoldierTask.ESCORT, SoldierTask.CAPTOR:
+						d = 16
+					SoldierTask.LIMP:
+						d = 21
+					SoldierTask.TUNNEL:
+						d = 22
+					SoldierTask.PILOT:
+						d = 23
+					SoldierTask.GRENADE_PICKUP:
+						d = 31
+					SoldierTask.SMOTHER:
+						d = 45
+					SoldierTask.GKICK:
+						d = 46
+					SoldierTask.BREACH:
+						d = 48 if task_phase <= 1 else 47
+				if d in _DOINGS_AT_ENTITY:
+					doing_ent = task_ent.eid if task_ent and not task_ent.gone else 0
+				elif d == 13:
+					doing_ent = mounted.eid if mounted else (task_ent.eid if task_ent and not task_ent.gone else 0)
+			if act > Act.RUN and (d == 0 or d == 13):
 				match act:
 					Act.SHOOT:
 						if d == 13:
@@ -1435,18 +1438,24 @@ func _on_water_cell() -> bool:
 	return b == TerrainMap.WATER or b == TerrainMap.SHALLOW
 
 
-## Where he stood on dry ground at the top of this tick (INF: in water), so
-## his weapon tick looks at the ground again only if he has moved since.
+## Where he last found himself on dry ground (INF: in water), and the water's
+## version then (a bridge that falls opens the river under him). While both
+## stand he needn't look at the ground again: not in his weapon tick, nor at
+## the top of his next tick.
 var _dry_at := Vector3.INF
+var _dry_v := -1
 
 
 func _alive(dt: float) -> void:
 	if _down != null and _descend_tick(dt):
 		return
-	_dry_at = position
-	if world.water != null and _on_water_cell():
-		_dry_at = Vector3.INF
-		_keep_out_of_deep_water()
+	var water := world.water
+	if water != null and (position != _dry_at or water.version != _dry_v):
+		_dry_at = position
+		_dry_v = water.version
+		if _on_water_cell():
+			_dry_at = Vector3.INF
+			_keep_out_of_deep_water()
 	if body.special:
 		_fatigue_tick(dt)
 	if dazed_t > 0.0:
@@ -1480,7 +1489,16 @@ func _alive(dt: float) -> void:
 		_think()
 		if act_t > 0.0 or dive_t > 0.0 or life != Life.ALIVE:
 			return
-	_task_tick(dt)
+	if task != "":
+		_task_tick(dt)
+		return
+	# on no task, as most men are: he fights as his squad does
+	var fight_dt := _fight_dt(dt)
+	if fight_dt > 0.0:
+		if world.measure_details:
+			_fight_tick(fight_dt)
+		else:
+			_fight_tick_work(fight_dt)  # (see _fight_tick_work)
 
 
 ## A removed crossing must not leave a living man walking along the riverbed,
@@ -1513,16 +1531,9 @@ func _dive_tick(dt: float) -> void:
 		next_cover_eval = world.time + 0.8
 
 
-## Whatever task he's on this tick (none: he fights as his squad does).
+## The task he's on this tick.
 func _task_tick(dt: float) -> void:
 	match task:
-		"":
-			var fight_dt := _fight_dt(dt)
-			if fight_dt > 0.0:
-				if world.measure_details:
-					_fight_tick(fight_dt)
-				else:
-					_fight_tick_work(fight_dt)  # (see _fight_tick_work)
 		SoldierTask.RESCUE:
 			SoldierCasualtyCare.rescue_tick(self, dt)
 		SoldierTask.ESCORT:
@@ -2000,8 +2011,9 @@ func _crawling() -> bool:
 	return body.suppression >= 70.0 and Defs.flat(goal - position).length() < 2.6
 
 
-func _speed() -> float:
-	if _crawling():
+## (`upright`: it's known already that he isn't crawling)
+func _speed(upright := false) -> float:
+	if not upright and _crawling():
 		return 0.95
 	var s: float = SPEEDS[clampi(move_mode, 0, 2)]
 	if utype in MG_TYPES:
@@ -2292,8 +2304,12 @@ func _settle_y(dt: float) -> void:
 
 func _settle_y_work(dt: float) -> void:
 	var settled := position
-	settled.y = lerpf(position.y, base_y + _ground(), 1.0 - exp(-dt * 8.0))
-	if settled != position:
+	var floor_y := base_y + _ground()
+	if settled.y == floor_y:
+		return  # (down on it already)
+	var from := settled.y
+	settled.y = lerpf(from, floor_y, 1.0 - exp(-dt * 8.0))
+	if settled.y != from:
 		position = settled
 
 
@@ -2433,7 +2449,7 @@ func _choose_act_work(moving: bool) -> void:
 		elif vaulting:
 			act = Act.VAULT
 		else:
-			act = Act.RUN if _speed() > 3.2 else Act.WALK
+			act = Act.RUN if _speed(true) > 3.2 else Act.WALK
 	else:
 		act = Act.IDLE
 		# blown after a long rush: bent over, hands on his knees
@@ -2539,6 +2555,13 @@ func _weapon_tick(dt: float, moving: bool, mode: FireMode) -> void:
 		world.detail("_weapon_tick", stamp)
 
 
+## Less fire than this pins nobody, however shaken his squad or careful the
+## man (Squad.PIN_BY_MORALE at its lowest, 30, less 8 for his own caution).
+const PINS_NOBODY := 20.0
+
+
+## (Most men who come here can't fire, and many are only walking, so each
+## thing is asked where its answer is first needed, not for everyone at the top.)
 func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	fire_t -= dt
 	if reload_t > 0.0:
@@ -2550,15 +2573,12 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	var supp: float = body.suppression
 	# a shaken squad is pinned sooner; a man who'll take a risk comes up
 	# under fire a cautious one would wait out
-	var pinned := supp >= (squad.pin_at() if squad else 60.0) + 8.0 * drive
-	var danger := supp > 5.0 or not vis_targets.is_empty() or (squad != null and squad.in_combat())  # (_danger)
-	var have_target := _target_valid(target)
+	var pinned := supp > PINS_NOBODY and supp >= (squad.pin_at() if squad else 60.0) + 8.0 * drive
+	var have_target := target != null and _target_valid(target)
 	var own_cf := cf_until > world.time
 	var cf := own_cf or (squad != null and squad.cover_fire_until > world.time)
-	var cfp: Vector3 = cf_pos if own_cf else (squad.cover_fire_pos if squad else Vector3.ZERO)
-	var fire_free := may_fire()
 	var target_ok := have_target and may_engage(target)
-	var want_fire := target_ok or (cf and fire_free)
+	var want_fire := target_ok or (cf and may_fire())
 	var want := Post.STAND
 	var shoot_ok := false
 	if mode == FireMode.ESCORT:
@@ -2577,10 +2597,10 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	elif moving:
 		if _crawling():
 			want = Post.PRONE
-		elif goal_kind == MoveGoal.COVER and danger and Defs.flat(goal - position).length() < 4.0:
+		elif goal_kind == MoveGoal.COVER and Defs.flat(goal - position).length() < 4.0 and _danger():
 			want = Post.CROUCH  # the last few metres to the wall, or along it: bent double
 		else:
-			want = Post.CROUCH if (move_mode == 0 and danger and supp > 20.0) else Post.STAND
+			want = Post.CROUCH if (move_mode == 0 and supp > 20.0) else Post.STAND
 		shoot_ok = move_mode == 0 and want != Post.PRONE and not _shifting
 		peek_up = false
 		blind = false
@@ -2607,7 +2627,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	else:
 		if pinned:
 			want = Post.PRONE
-		elif danger:
+		elif supp > 5.0 or not vis_targets.is_empty() or (squad != null and squad.in_combat()):  # (_danger)
 			want = Post.PRONE if supp > 35.0 else Post.CROUCH
 		elif _sector != Vector3.ZERO:
 			# out in the open at a halt: take a knee; the gun goes down on its bipod
@@ -2626,8 +2646,11 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	if body.hit_dirt_t > 0.0 and mode != FireMode.ESCORT and not moving:
 		want = Post.PRONE
 		shoot_ok = false
-	if position != _dry_at and world.water != null and _on_water_cell() and world.water.depth_at(position) > 0.15:
-		want = Post.STAND
+	if position != _dry_at and world.water != null:
+		if not _on_water_cell():
+			_dry_at = position
+		elif world.water.depth_at(position) > 0.15:
+			want = Post.STAND
 	# A brief duck should not abandon a useful firing position.
 	if want == Post.PRONE and not moving and mode == FireMode.NORMAL and (not at_cover or pinned):
 		if not _prepare_prone(dt):
@@ -2642,6 +2665,8 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		return
 	if supp >= 88.0 and mode != FireMode.ESCORT:
 		return
+	if not want_fire and gun_override.is_empty() and not utype in MG_TYPES and not w.has("deploy"):
+		return  # nothing to fire at, and no machine gun to keep on where they were last seen
 	if squad and squad.ambush and mode == FireMode.NORMAL and forced_target == null and not w.has("aim") and not w.has("deploy"):
 		return  # holding fire till the leader springs it (a sniper's shot doesn't spring it: they can't tell where it came from;
 		# a tripod gun is there to pin them at range, not to wait for them)
@@ -2658,11 +2683,12 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	elif target_ok and _has_los_now(target):
 		aim_ent = target
 		aim_pt = _aim_point(target)
-	elif not fire_free:
+	elif not may_fire():
 		return  # holding his fire: no covering fire, no shots at where they were
 	elif w.has("aim"):
 		return  # (a sniper fires at a man he has in his sights, never at ground)
-	elif cf and Defs.flat(cfp - position).length() < float(w.range) * 1.1:
+	elif cf and Defs.flat((cf_pos if own_cf else squad.cover_fire_pos) - position).length() < float(w.range) * 1.1:
+		var cfp: Vector3 = cf_pos if own_cf else squad.cover_fire_pos
 		if w.has("supp_r"):
 			aim_pt = _beaten_zone(cfp)
 		else:
