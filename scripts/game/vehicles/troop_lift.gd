@@ -74,9 +74,7 @@ func tick(dt: float) -> void:
 	var v := _v
 	v.sling.tick(dt)
 	v.fast_rope.tick(dt)
-	v.scan_t -= dt
-	if v.scan_t <= 0.0:
-		v.scan_t = 0.5
+	if v.look_due(dt):
 		v._scan()
 	if v._target_ok() and (v.position.y - v.world.ground_y(v.position)) > 3.0:
 		v._turret_tick(dt)  # traverse before the door gunner can fire
