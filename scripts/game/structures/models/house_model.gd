@@ -304,15 +304,6 @@ static func walls(job: StructureModelJob) -> void:
 ## (on the side the lamp isn't), a mat on the step. Kept clear of the corners
 ## and the downpipes there, and of ivy. A barn has only its meter and tap.
 ## Drawn from a stream of its own, so nothing else about the wall changes.
-
-
-## What's fixed to the outside of a house wall (`k` at its face): on a plain
-## wall, the cabinet the mains come in at, an outside tap (a hose on a hook
-## by some), an air conditioner on brackets or on a pad at its foot, a dish on
-## an arm (its top clear of the gutter); by a front door the house's number, a letterbox
-## (on the side the lamp isn't), a mat on the step. Kept clear of the corners
-## and the downpipes there, and of ivy. A barn has only its meter and tap.
-## Drawn from a stream of its own, so nothing else about the wall changes.
 static func fixtures(house: Structure, k: BuildingKit, rng: RandomNumberGenerator, wall_len: float, barn: bool, ivied: bool, lamp_side: float) -> void:
 	var fix := RandomNumberGenerator.new()
 	fix.seed = rng.seed ^ 0x2f1d7a3b

@@ -31,6 +31,15 @@ extends RefCounted
 ##
 ## Footbridges are too narrow for a vehicle (Structure keeps them off), so
 ## they are crossings for infantry alone.
+##
+## A bridge that takes enough shells or bombs drops its middle spans into the
+## river: a stub is left out from each bank, and the crossing is gone until
+## engineers mend it, working from the banks (any side's engineers: a bridge
+## is nobody's). A side's engineers can also throw a field bridge across a
+## river (Defs "field_bridge"), launched from one bank until it reaches the
+## other. What a man or a vehicle can cross is the deck on the water map
+## (WaterMap.deck), which every peer lays or lifts for itself as the bridge's
+## state comes to it (Structure._sync_deck).
 
 const GIRDER := 0
 const QUAY := 1
@@ -600,16 +609,6 @@ static func build_for(bridge: Structure, rng: RandomNumberGenerator) -> void:
 ## way (a deck slab, a girder, a truss's chord, a cable, a stretch of
 ## railing) is cut where the gap is and what's left of it kept, each piece its
 ## own, drawn in to fit; a short one is kept or not by where it stands.
-
-
-## (view) A bridge that isn't whole: built as if it were, then cut. Brought
-## down, its middle (GAP of its length either side of the
-## centre) is gone, and the spans that held it lie broken in the river, their
-## ends still on the stubs they fell from. Going up, it's out from the near
-## bank (-z) as far as the work has got. A member that runs the bridge's
-## way (a deck slab, a girder, a truss's chord, a cable, a stretch of
-## railing) is cut where the gap is and what's left of it kept, each piece its
-## own, drawn in to fit; a short one is kept or not by where it stands.
 static func cut(bridge: Structure, rng: RandomNumberGenerator) -> void:
 	var length := bridge.size.z
 	var width := bridge.size.x
@@ -680,18 +679,11 @@ static func cut(bridge: Structure, rng: RandomNumberGenerator) -> void:
 
 ## (a fallen bridge's wreckage) How far under the deck it lies: in the river
 ## (whose surface is half a metre down), only its tops showing.
-
-
-## (a fallen bridge's wreckage) How far under the deck it lies: in the river
-## (whose surface is half a metre down), only its tops showing.
 const LEVEL_UNDER := 1.0
 
 
 static func lamp(bridge: Structure, p: Vector3) -> void:
 	BuildingFittings.lamp(BuildingKit.nodes(bridge.model), p, Vector3(-signf(p.x), 0, 0), 4.6)
-
-
-## Where the doors hang in a doorway wall (local z: just inside its outer face).
 
 
 ## A bridge structure's model: built whole, then cut where it's down or not
