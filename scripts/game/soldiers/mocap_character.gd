@@ -35,6 +35,7 @@ func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline
 	add_child(character)
 	character.rotation.y = PI  # the vendor faces +Z; Frontline faces -Z
 	skeleton = character.find_children("*", "Skeleton3D", true, false)[0]
+	still_unless_posed(skeleton)
 	for i in skeleton.get_bone_count():
 		if mixamo:
 			skeleton.set_bone_name(i, String(skeleton.get_bone_name(i)).replace("mixamorig_", "").replace("mixamorig:", ""))
@@ -142,6 +143,16 @@ func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline
 	if OS.has_environment("FL_DEBUG_MOCAP"):
 		print("MOCAP loaded bones=%d clips=%d hand=%d" % [skeleton.get_bone_count(), library.get_animation_list().size(), hand])
 	return true
+
+
+## Leaves a skeleton alone until somebody moves one of its bones. Godot gives
+## every skeleton a helper for physics bones, and a skeleton with any such helper
+## works its whole body out again each frame, posed or not, seen or not. The
+## game's ragdolls move the bones themselves (SkinnedRagdoll), so nothing here
+## needs it, and a battle has hundreds of skeletons, most of them standing idle
+## or hidden behind the distant figures.
+static func still_unless_posed(skel: Skeleton3D) -> void:
+	skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 
 
 func advance(dt: float, speed: float, clip := "") -> void:

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-digging.md",
+  "summary": "TrenchNet draws the trench network system by system (trenches that join or lie close together), and only a system that changed has its floor, walls, spoil and boards made again, one system a frame.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A shorter pause with nothing to see on screen: shown by paired battles (in the pull request) and tests/unit/trench_systems.gd.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

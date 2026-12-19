@@ -1164,10 +1164,18 @@ func _danger_cell(team: int, ci: int, old: PackedFloat32Array, values: PackedFlo
 	danger_revision[team] += 1
 	var f := 1.0 + values[ci]
 	var g: Variant = graphs[team + 1]
-	for id: Variant in cl_nodes[ci]:
-		g.set_point_weight_scale(id, f)
-	for m: Variant in cl_mids[ci]:
-		g.set_point_weight_scale(m, float(node_base.get(m, 1.0)) * f)
+	if g is AStar3D:
+		for id: Variant in cl_nodes[ci]:
+			g.set_point_weight_scale(id, f)
+		for m: Variant in cl_mids[ci]:
+			g.set_point_weight_scale(m, float(node_base.get(m, 1.0)) * f)
+	else:
+		# (a battle moves the danger of a few hundred clusters in one tick, some
+		# ten thousand points: a call for each was most of that tick. The plain
+		# graph holds what each weighs before danger.)
+		var ids := PackedInt64Array(cl_nodes[ci] as Array)
+		ids.append_array(PackedInt64Array((cl_mids[ci] as Dictionary).keys()))
+		g.scale_from(graphs[PLAIN], ids, f)
 	mid_f[team * NCC + ci] = f
 
 

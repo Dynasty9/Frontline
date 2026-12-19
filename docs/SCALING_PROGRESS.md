@@ -1949,6 +1949,46 @@ Next in the profile (combat, profiler on, `--start 28 --stop 55`):
 `_update_doing` 0.4 (61 calls), `Squad.centroid` 0.3 (160 calls) and
 `Squad.threat_points` 0.3.
 
+## The danger maps weigh a whole cluster in one call (19 December 2026)
+
+AI battles are nearly flat now (seeds 9 and 12, 500 s: no tick over about
+14 ms), so this swept 34 scenarios and six missions for their worst
+ticks. In the missions the same one kept coming up: once a second
+`Rules._danger_maps` moves each side's danger onto the route graphs, and
+`HNav._danger_cell` made a native call for every entrance and link of every
+cluster whose danger had changed. With a few hundred clusters changed on three
+graphs that is some ten thousand calls in one tick, and each call also redid
+the search's figures (`RouteGraph::ratio_of`) for every neighbour of its point,
+though a cluster's points are nearly all neighbours of one another.
+
+`RouteGraph.scale_from` now weighs a cluster's points in one call, from what
+they weigh on the plain graph, and redoes each point's figure once.
+
+| headless, 2-core cloud, 4 paired runs, alternated | main | this |
+| --- | --- | --- |
+| `airdef`, 60 s: worst tick | 17.7 / 10.7 / 16.9 / 16.1 ms | 9.6 / 8.4 / 6.7 / 8.9 ms |
+| `airdef`: ticks over 10 ms | 7 / 2 / 5 / 5 | 0 in each |
+| Beachhead, 200 s: worst tick | 12.5 / 12.5 / 8.7 / 13.3 ms | 8.2 / 9.0 / 8.0 / 8.2 ms |
+| Beachhead: worst "rules + fog" | 9.2 / 9.4 / 6.4 / 10.3 ms | 4.7 / 3.8 / 4.2 / 4.0 ms |
+| Bridgehead, 260 s: worst "rules + fog" | 8.7 / 7.8 / 8.0 / 7.3 ms | 6.0 / 4.0 / 4.8 / 5.7 ms |
+| Sky Hook, 120 s: worst "rules + fog" | 8.1 / 6.1 / 6.3 / 7.2 ms | 4.7 / 3.5 / 4.1 / 3.9 ms |
+
+Bridgehead's and Sky Hook's worst tick of any kind doesn't move: it is the AI
+commanders or a route. No run had a tick over 33 ms on either side. Battles are
+identical to main (13 order recordings with their fingerprints: seven small
+scenarios, `roster`, three missions, AI battles on seeds 3 and 7). Test:
+`danger_hot.gd`.
+
+What's left of it is the memory each point touches (about 10 us a cluster).
+Putting the work off until a side next plans a careful route would spread it
+by graph, but was left alone: entrances made afresh take the danger of the day.
+
+Next worst, quiet machine: one tick of 23 ms planning a route just after a
+bridge falls (`bridge_down`, seed 3, 3.03 s; not looked into), 15 ms of
+soldiers in `trenches` at 4.3 s, and `roster`, where some 120 vehicles that
+came in together all look round on the same tick, twice a second
+(`Vehicle.scan_t`): up to 18 ms of a 31 ms tick.
+
 ## A man's activity label, and settling to ground he already stands on (19 December 2026)
 
 Four times a second each man works out the label the players see over him
@@ -2324,3 +2364,72 @@ Next, on the same battle (profiler on): `StructureSearch.near` 0.5 ms for 14
 calls, `Squad.threat_points` 0.4, `SquadBrain._friends_near` 0.35, and
 `SoldierBrain.grenade_close` 0.25, where every man who thinks goes over every
 round in the air.
+
+## A squad's places behind cover, looked for once (19 December 2026)
+
+When a squad is sent somewhere, or takes its next rush in an assault, each man
+is given a place, behind a wall, a car or sandbags if there are any. On a real
+map (`--stress-generated`) one squad's places took 1.8 ms, and several squads
+are often placed in one tick, so this lands on the slow ticks: up to 30 ms of
+one with the profiler on. Each man in turn gathered everything within 13 m and
+asked every firing position of it what it was worth to him: made of what,
+facing the enemy, on the squad's side of the wall. Only how far off it is and
+who is already there differ from man to man.
+
+- `Cover.best_near` works out the rest once for the squad (`Cover._places`),
+  asking first whether the place is in the squad's circle at all. How many stand
+  by a place is asked only of one that would otherwise win.
+- The squad looks once round its middle for what has a place for anyone
+  (`Cover._round_squad`), not once a man. Where the order of two equal places
+  could depend on who asks (two or more useful things, one of them in several
+  cells of the map's index), each man still looks for himself.
+- The open ground in the circle (`TerrainMap._formation_ground`) is asked of
+  each cell directly, without a note kept of every answer that nobody read again.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated`. Timed inside the game over the same 200 squads
+placed in the combat battle on seed 3, against main at 50b302b:
+
+| ms a squad | main | this |
+| --- | --- | --- |
+| all its places (`TerrainMap.slots`) | 1.83 | 0.63 |
+| of that, places behind cover | 1.20 | 0.26 |
+| of that, open ground | 0.54 | 0.32 |
+
+Both builds side by side on one battle, a tick at a time in turn, 600 ticks from
+t=10 s, every battle ending on the same fingerprint; whole tick, ms:
+
+| case | mean | p95 | p99 | mean paired change (SE) |
+| --- | --- | --- | --- | --- |
+| combat, seed 3 | 22.03 -> 21.69 | 34.20 -> 32.55 | 44.25 -> 39.01 | -0.34 (0.13) |
+| combat, seed 5 | 25.03 -> 24.87 | 36.69 -> 34.89 | 41.88 -> 38.88 | -0.16 (0.10) |
+| combat, seed 7 | 23.20 -> 22.67 | 36.36 -> 33.52 | 43.92 -> 39.84 | -0.53 (0.14) |
+| combat, seed 9 | 23.07 -> 22.67 | 34.61 -> 33.33 | 42.05 -> 39.74 | -0.40 (0.13) |
+| march, seed 3 | 24.17 -> 24.00 | 32.56 -> 31.12 | 37.03 -> 35.14 | -0.17 (0.12) |
+| main against itself, combat, seed 5 | 24.85 -> 24.80 | 37.07 -> 35.41 | 42.74 -> 43.31 | -0.05 (0.16) |
+| combat, seed 3, on main at 50b302b | 24.17 -> 23.95 | 39.38 -> 36.26 | 48.31 -> 47.09 | -0.22 (0.19) |
+| combat, seed 7, on main at 50b302b | 22.64 -> 22.37 | 33.23 -> 32.00 | 39.55 -> 35.72 | -0.27 (0.12) |
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 8 --duration 8 --system
+squads --system "tick total" -- --stress-generated`, seed 3, against main at
+4b21e1a: whole tick 18.16 -> 17.78 ms, median paired change -0.55, faster in 5
+of 6 rounds; squads -0.05, faster in 4 of 6. March and idle were not run with it.
+
+So the work itself costs two thirds less, about 0.3 ms off the mean fighting
+tick (1 to 2%) and more off the slow ones: p95 and p99 were lower in all seven
+battles compared, though main against itself moves the p95 by as much as 1.7.
+
+Fights don't change: 88 of 88 fingerprints match main (every 10 s; attack s3,
+breach s2, tank s1, tactics s5, town s2, trenches s2, naval s1, gdrill s1 and
+fire s1 for 60 s, AI battles on seeds 3 and 7 for 150 s, a 480-man battle on
+hills, seed 11, for 40 s). Test: `squad_cover_places.gd` puts squads among 90
+walls and cars and needs each man's place to be the one the old search picks,
+and checks that no kind of structure has a place further outside its own radius
+than the one look allows for.
+
+Next: routes are the largest cost after the soldiers on hills
+(`Nav.process_paths`, 3 ms a tick with the profiler on in the busy stretch at 50
+to 90 s, and up to 60 in one tick). Most of it is `HNav.route` searching from
+the start and the goal to every entrance of their squares, one search an
+entrance, and those could go to the native search in one call, as the route
+repairs' do; #967 was changing `hnav.gd` at the time.
