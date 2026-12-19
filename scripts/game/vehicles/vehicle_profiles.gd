@@ -30,21 +30,9 @@ static func loft(rings: Array, crease := 40.0, caps := true, inward := false) ->
 			if v.dot(mid - c) < 0.0:
 				v = -v
 			fn[i * n + j] = -v if inward else v
-	var cs := cos(deg_to_rad(crease))
 	var vs := PackedVector3Array()
 	var ns := PackedVector3Array()
-	for i in nr - 1:
-		var r0: PackedVector3Array = rings[i]
-		var r1: PackedVector3Array = rings[i + 1]
-		for j in n:
-			var j1 := (j + 1) % n
-			var f := fn[i * n + j]
-			var na := smooth_normal(fn, nr, n, i, j, f, cs)
-			var nb := smooth_normal(fn, nr, n, i, j1, f, cs)
-			var nc := smooth_normal(fn, nr, n, i + 1, j1, f, cs)
-			var nd := smooth_normal(fn, nr, n, i + 1, j, f, cs)
-			tri(vs, ns, r0[j], r0[j1], r1[j1], na, nb, nc, f)
-			tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, f)
+	quads(vs, ns, rings, fn, cos(deg_to_rad(crease)))
 	for e: Variant in ([0, nr - 1] if caps else []):
 		var r: PackedVector3Array = rings[e]
 		var out: Vector3 = cen[e] - cen[1 if e == 0 else nr - 2]
@@ -74,6 +62,32 @@ static func smooth_normal(fn: PackedVector3Array, nr: int, n: int, vi: int, vj: 
 			if g.dot(f) >= cs:
 				s += g
 	return s.normalized() if s.length_squared() > 1e-12 else f
+
+
+## Every quad between neighbouring rings as two triangles, given each quad's
+## facing in fn (ring by ring, n points a ring). With `smooth` the corners take
+## smooth_normal's average over edges flatter than the crease cosine cs;
+## without it every quad is shaded flat.
+static func quads(vs: PackedVector3Array, ns: PackedVector3Array, rings: Array, fn: PackedVector3Array, cs: float, smooth := true) -> void:
+	var nr := rings.size()
+	var n := (rings[0] as PackedVector3Array).size()
+	for i in nr - 1:
+		var r0: PackedVector3Array = rings[i]
+		var r1: PackedVector3Array = rings[i + 1]
+		for j in n:
+			var j1 := (j + 1) % n
+			var f := fn[i * n + j]
+			var na := f
+			var nb := f
+			var nc := f
+			var nd := f
+			if smooth:
+				na = smooth_normal(fn, nr, n, i, j, f, cs)
+				nb = smooth_normal(fn, nr, n, i, j1, f, cs)
+				nc = smooth_normal(fn, nr, n, i + 1, j1, f, cs)
+				nd = smooth_normal(fn, nr, n, i + 1, j, f, cs)
+			tri(vs, ns, r0[j], r0[j1], r1[j1], na, nb, nc, f)
+			tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, f)
 
 
 ## One triangle, wound the way Godot draws front faces (clockwise from outside).
