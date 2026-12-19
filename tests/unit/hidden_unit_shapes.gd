@@ -185,3 +185,24 @@ func test_the_shader_keeps_ground_and_own_body_out() -> void:
 	check("self_depth" in code and "ground_clear" in code, "what hides it must be neither its own body nor the ground")
 	check(UnitSilhouette.MAN_SELF_DEPTH < 1.0, "a man's own body is under a metre through")
 	check(UnitSilhouette.GROUND_CLEAR < 1.8, "a man-high wall hides a man as a building does")
+
+
+func test_the_count_drawn_follows_men_who_join_leave_and_come_back() -> void:
+	# (more than the sixteen a group starts with room for, all in one cell)
+	var men: Array[Soldier] = []
+	for i in 20:
+		men.append(_man(0, Vector3(1.0 + i, 0, 10)))
+	_frame()
+	eq(_shapes()[0], 20, "twenty men in one cell")
+	for s: Soldier in men.slice(0, 5):
+		s.life = Soldier.Life.DEAD
+	_frame()
+	eq(_shapes()[0], 15, "fifteen left standing")
+	for s: Soldier in men:
+		s.position.x += SoldierViewBatch.CELL
+	_frame()
+	eq(_shapes()[0], 15, "all gone to the next cell, none left behind")
+	for s: Soldier in men:
+		s.position.x -= SoldierViewBatch.CELL
+	_frame()
+	eq(_shapes()[0], 15, "and back where they were")
