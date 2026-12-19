@@ -2682,3 +2682,15 @@ every later search's ties, are as they were: battles are identical (@sum of
 bridge_down seed 3, 66 of 66; AI battle seed 3, 150 s, 150 of 150). That
 tick is gone (worst pathing after the fall 20.2 -> 6.5 ms, the first search
 that finds no way). Test: route_graph_parts.gd.
+
+## Trench meshes worked out off the main thread
+
+Since #968 only a trench system that changed is made again, but a long line
+is one system at ~10 ms a section, in one frame. TrenchNet now works a
+system's mesh arrays out on a view thread (ViewJobs; `_arrays_of`) and only
+puts the meshes up on the main thread (`_place`). What the worker reads is
+fixed for the rebuild: the mask, the ground, and the sections and the world's
+trench squares as `_prepare_depths` copied them (`_depth_cells`, in place of
+World._trench_hash, which the battle goes on changing). Solo battle, 1024 m,
+seed 7, 170 s, dummy renderer: worst frame of the trenches' own work 35.7 ->
+10.5 ms, frames over 33 ms 51 -> 28.
