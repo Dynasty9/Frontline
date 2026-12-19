@@ -154,9 +154,8 @@ static func _swap(c: Color, pairs: Array) -> Color:
 	return c
 
 
-## The ink at a strength (k scales its colour, alpha its opacity): the
-## gradients the big screens used, now flat.
-static func panel_shade(_k: float, alpha: float) -> Color:
+## The panel ink at an opacity: the gradients the big screens used, now flat.
+static func panel_shade(alpha: float) -> Color:
 	return Color(INK.r, INK.g, INK.b, alpha)
 
 

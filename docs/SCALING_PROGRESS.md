@@ -2643,16 +2643,6 @@ as the repairs are done. Stress battle (480 men, seed 1, 58 s): searches that
 found no way while repairs waited 200+ -> about 50 (9.8 -> 2.7 ms in all);
 that battle's are all small, the big closed-off ones are where it counts.
 
-## Vehicles that arrive together no longer look round on the same tick
-
-Every vehicle's look-round timer started at 0 and was set back to 0.5 s, so
-vehicles that arrived together looked and decided together ever after, every
-16th tick (#983's notes). The first look still comes at once; the wait after
-it is stretched by eid % 8 eighths of a period (Vehicle._scan_again).
-Vehicles' share of a tick (stress, 480 men + 20 vehicles, seed 5, 45 s):
-worst 23.8 -> 9.7 ms, ticks over 8 ms 71 -> 6, mean 3.9 -> 3.2. Roster seed
-3 is costly on every tick (mean ~8 ms), not in bursts: worst 40.9 -> 29.3.
-
 ## Nearby vehicles from a grid, not a scan of every vehicle
 
 Every vehicle on the move asks for the vehicles near it twice a tick

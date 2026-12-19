@@ -150,7 +150,7 @@ static func start_demolish(s: Soldier, st: Structure) -> void:
 
 static func demolish_tick(s: Soldier, dt: float) -> void:
 	var st := s.task_ent as Structure
-	if st == null or not is_instance_valid(st) or not st.can_demolish() or st.fuse_t >= 0.0 or (st.armed and st.charge_team == s.team):
+	if not is_instance_valid(st) or not st.can_demolish() or st.fuse_t >= 0.0 or (st.armed and st.charge_team == s.team):
 		s.task = ""
 		if s.squad:
 			s.squad.on_charges_set(st)

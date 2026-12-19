@@ -14,9 +14,7 @@ func _init(v: Vehicle) -> void:
 
 func tick(dt: float) -> void:
 	var v := _v
-	v.scan_t -= dt
-	if v.scan_t <= 0.0:
-		v.scan_t = 0.5
+	if v.look_due(dt):
 		v._scan()
 	var alt := float(v.vdef.get("alt", 20.0))
 	var c := v.uav_dest if v.uav_dest != Vector3.INF else Vector3(v.position.x, 0, v.position.z)
