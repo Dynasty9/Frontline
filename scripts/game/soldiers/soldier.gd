@@ -2019,7 +2019,7 @@ func _crawling() -> bool:
 
 ## (`upright`: it's known already that he isn't crawling)
 func _speed(upright := false) -> float:
-	if not upright and _crawling():
+	if not upright and (goal_kind == MoveGoal.COVER or stance == Stance.PRONE) and _crawling():
 		return 0.95
 	var s: float = SPEEDS[clampi(move_mode, 0, 2)]
 	if utype in MG_TYPES:
@@ -2478,7 +2478,7 @@ func _choose_act_work(moving: bool) -> void:
 	elif world.time - last_shot_t < 0.35:
 		act = Act.SHOOT
 	elif moving:
-		if _crawling():
+		if (goal_kind == MoveGoal.COVER or stance == Stance.PRONE) and _crawling():
 			act = Act.CRAWL
 		elif slide_t > 0.0:
 			act = Act.SLIDE
@@ -2604,9 +2604,23 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		reload_t -= dt
 		if reload_t <= 0.0:
 			_finish_reload()
-	var w := gun_override if not gun_override.is_empty() else wdef  # (cur_weapon)
 	# (read once: nothing in this tick changes it before he fires)
 	var supp: float = body.suppression
+	if moving and supp <= PINS_NOBODY and goal_kind != MoveGoal.COVER and stance == Stance.AUTO and mode == FireMode.NORMAL:
+		# walking, with little fire about, no cover to get to and no word on how
+		# to carry himself: he walks upright whatever else is going on
+		# (everything below comes to the same, and in water he stands anyway)
+		peek_up = false
+		blind = false
+		if _prone_back_goal != Vector3.INF or _prone_back_speed != 0.0 or _prone_settle != 0.0:
+			_cancel_prone_backstep()
+		posture = Post.STAND
+		if move_mode != 0 or _shifting or reload_t > 0.0:
+			return  # no shooting at a run, or with the magazine out
+		if target == null and not body.gunner and cf_until <= world.time \
+				and (squad == null or squad.cover_fire_until <= world.time) and not wdef.has("deploy"):
+			return  # at a walk, with nothing to fire at
+	var w := gun_override if not gun_override.is_empty() else wdef  # (cur_weapon)
 	# a shaken squad is pinned sooner; a man who'll take a risk comes up
 	# under fire a cautious one would wait out
 	var pinned := supp > PINS_NOBODY and supp >= (squad.pin_at() if squad else 60.0) + 8.0 * drive

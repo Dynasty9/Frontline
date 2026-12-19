@@ -320,7 +320,8 @@ func building_contacts() -> Array:
 		var p := e.position
 		if not floors.has(Vector2i(floori(p.x / World.SCELL), floori(p.z / World.SCELL))):
 			continue
-		if not (e is Soldier) or e.gone or e.life != Soldier.Life.ALIVE:
+		var s := e as Soldier
+		if s == null or s.gone or s.life != Soldier.Life.ALIVE:
 			continue
 		var house := SoldierBrain.house_at(world, p)
 		if house:
@@ -350,7 +351,8 @@ func contact_in(h: Structure) -> Soldier:
 		var dz := p.z - hz
 		if dx * dx + dz * dz > reach:
 			continue
-		if e is Soldier and not e.gone and e.life == Soldier.Life.ALIVE and world.time - _tp_t[i] < 30.0 \
+		var s := e as Soldier
+		if s != null and not s.gone and s.life == Soldier.Life.ALIVE and world.time - _tp_t[i] < 30.0 \
 				and SoldierBrain.house_at(world, p) == h:
 			return e
 	return null
@@ -385,7 +387,8 @@ func threat_points(origin: Vector3, n: int) -> Array:
 		var e := _tp_e[i]
 		if e.gone:
 			continue
-		if e is Soldier and e.life != Soldier.Life.ALIVE:
+		var s := e as Soldier
+		if s != null and s.life != Soldier.Life.ALIVE:
 			continue
 		_insert_threat(arr, n, distance, p)
 		if arr.size() >= n:
@@ -482,7 +485,8 @@ func last_known_near(p: Vector3, r: float, max_age: float) -> Dictionary:
 		if d >= bd:
 			continue
 		var e := _tp_e[i]
-		if e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
+		var s := e as Soldier
+		if e.gone or (s != null and s.life != Soldier.Life.ALIVE):
 			continue
 		bd = d
 		best = i
