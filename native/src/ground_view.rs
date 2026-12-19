@@ -35,6 +35,14 @@ pub struct GroundView {
     slopes: PackedFloat32Array,
     /// the map has a landform (Soldier._ground asks the ground every tick)
     hilly: bool,
+    /// whether hold_heights has been called since the rest was held
+    lent: bool,
+    /// (hold_heights) TerrainMap.dh, `dn` across and `dres` a metre, and
+    /// WaterMap.deck (empty: no water); no heights, not held
+    heights: PackedFloat32Array,
+    dn: i64,
+    dres: f64,
+    deck: PackedByteArray,
     /// World._trench_hash: the trench works in each 16 m square
     trenches: VarDictionary,
     scell: f64,
@@ -117,6 +125,33 @@ impl GroundView {
 
     pub(crate) fn hilly(&self) -> bool {
         self.hilly
+    }
+
+    /// Whether it has been given the heights, or tried (Soldier._lend_heights).
+    pub(crate) fn lent(&self) -> bool {
+        self.lent
+    }
+
+    /// World.ground_y(p), where it's the open ground's height: None on a
+    /// bridge's deck or by trench works (the scripts decide those), or with
+    /// no heights held.
+    pub(crate) fn height(&self, p: Vector3) -> Option<f64> {
+        if !self.held || self.heights.is_empty() || self.trench_works(p) {
+            return None;
+        }
+        let deck = self.deck.as_slice();
+        if !deck.is_empty() && deck[self.idx(p)] == 1 {
+            return None;
+        }
+        Some(
+            Heights {
+                dh: self.heights.as_slice(),
+                dn: self.dn,
+                h: self.h,
+                dres: self.dres,
+            }
+            .at(p),
+        )
     }
 
     /// Nav's cells, while held.
@@ -362,12 +397,33 @@ impl GroundView {
         self.held = true;
     }
 
+    /// With the rest held (hold): the ground's heights as TerrainMap has them
+    /// now (`dn` samples across, `dres` a metre) and the bridges' decks
+    /// (WaterMap.deck; empty: none). Arrays not the map's size: not held.
+    #[func]
+    fn hold_heights(&mut self, dh: PackedFloat32Array, dn: i64, dres: f64, deck: PackedByteArray) {
+        self.lent = true;
+        if self.held
+            && dn >= 2
+            && dh.len() as i64 == dn * dn
+            && (deck.is_empty() || deck.len() == self.n * self.n)
+        {
+            self.heights = dh;
+            self.dn = dn;
+            self.dres = dres;
+            self.deck = deck;
+        }
+    }
+
     /// Lets go of the arrays (nothing answered till held again).
     #[func]
     fn release(&mut self) {
         self.held = false;
         self.cells = Default::default();
         self.slopes = PackedFloat32Array::new();
+        self.lent = false;
+        self.heights = PackedFloat32Array::new();
+        self.deck = PackedByteArray::new();
         self.trenches = VarDictionary::new();
         self.nav = None;
     }
@@ -397,6 +453,13 @@ impl GroundView {
                 .zip(self.cells.iter())
                 .all(|(a, b)| a.as_slice().as_ptr() == b.as_slice().as_ptr())
                 && slopes.as_slice().as_ptr() == self.slopes.as_slice().as_ptr()
+    }
+
+    /// (for the tests) World.ground_y(p) as the view has it, or infinity
+    /// where it leaves it to the scripts.
+    #[func]
+    fn height_at(&self, p: Vector3) -> f64 {
+        self.height(p).unwrap_or(f64::INFINITY)
     }
 
     /// (for the tests) TerrainMap.speed_mul(p, false) as the view has it,

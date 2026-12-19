@@ -363,11 +363,13 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	enemy.world = world
 	enemy.team = 1
 	enemy.position = Vector3(20, 0, 0)
-	var observers := [{}, {}]
-	observers[0][Vector2i(1, 0)] = []  # the enemy at x=20
-	world.rules._add_obs(observers[0], {}, Vector3(-20, 1.5, 0), 60.0)
-	world.rules._vis_ent(enemy, observers)
+	world.rules._look_at([enemy])
+	var eyes := PackedVector4Array([Vector4(-20, 1.5, 0, 60.0)])
+	world.rules._vis_ent(enemy, world.rules._seen_by(0, eyes, PackedFloat64Array())[0], 0)
 	assert((enemy.vis_mask & 1) == 0, "Fog of war must not reveal enemies through ridges")
+	eyes[0] = Vector4(-20, 60, 0, 60.0)
+	world.rules._vis_ent(enemy, world.rules._seen_by(0, eyes, PackedFloat64Array())[0], 0)
+	assert((enemy.vis_mask & 1) == 1, "An eye above the ridge sees over it")
 	enemy.free()
 	assert(not world.terrain.landform.fits(Vector3(-8, 0, 0), Vector2(3, 3), 0.0))
 	assert(world.terrain.landform.fits(Vector3(-24, 0, 0), Vector2(2, 2), 0.0))
