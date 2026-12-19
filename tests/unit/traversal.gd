@@ -234,9 +234,10 @@ func _corners() -> void:
 	w.free()
 
 
-## Nav.can_step answers a plain step natively (NavCells.step) and leaves the
+## Nav.can_step answers most steps natively (NavCells.step) and leaves the
 ## rest to its sweep: wherever the native check answers, the sweep agrees,
-## over men, wheels and tracks, blocked cells and water, long steps and short.
+## over men, wheels and tracks, blocked cells and water, long looks and short
+## steps. A vehicle's is left to the sweep only where it comes to water.
 func test_native_step_check_agrees_with_the_sweep() -> void:
 	MapDims.N = 64
 	MapDims.HALF = 32.0
@@ -270,9 +271,10 @@ func test_native_step_check_agrees_with_the_sweep() -> void:
 		w.nav.sync_cell(i)
 	var decided := 0
 	var clear := 0
-	for k in 20000:
+	var long_looks := 0
+	for k in 30000:
 		var a := Vector3(rng.randf_range(-33.0, 33.0), 0, rng.randf_range(-33.0, 33.0))
-		var length := rng.randf_range(0.0, 1.5) if k % 4 != 0 else rng.randf_range(0.0, 7.0)
+		var length := rng.randf_range(0.0, 1.5) if k % 4 != 0 else rng.randf_range(0.0, 18.0)
 		var turn := rng.randf_range(0.0, TAU)
 		var b := a + Vector3(cos(turn), 0, sin(turn)) * length
 		if k % 50 == 0:
@@ -281,11 +283,22 @@ func test_native_step_check_agrees_with_the_sweep() -> void:
 		var tracks := vehicle and k % 2 == 0
 		var plain: int = w.nav.step_cells.step(a, b, vehicle, tracks)
 		if plain == 2:
+			assert(not vehicle or _line_meets_water(w, a, b), "Only water leaves a vehicle's look to the sweep: %s -> %s" % [a, b])
 			continue
 		decided += 1
 		clear += int(plain == 1)
+		long_looks += int(vehicle and length > 7.0)
 		assert((plain == 1) == w.nav._sweep(a, b, vehicle, tracks), "The native step check must agree with the sweep: %s -> %s (vehicle %s, tracks %s)" % [a, b, vehicle, tracks])
-	assert(decided > 10000 and clear > 8000, "Most plain steps are answered natively (%d of 20000, %d clear)" % [decided, clear])
+	assert(decided > 24000 and clear > 16000, "Most steps are answered natively (%d of 30000, %d clear)" % [decided, clear])
+	assert(long_looks > 1500, "A vehicle's long looks ahead are too (%d)" % long_looks)
+
+
+func _line_meets_water(w: World, a: Vector3, b: Vector3) -> bool:
+	var steps := maxi(1, ceili(Vector2(b.x - a.x, b.z - a.z).length() * 2.0))
+	for j in range(1, steps + 1):
+		if w.terrain.kind_at(a.lerp(b, float(j) / steps)) in [TerrainMap.WATER, TerrainMap.SHALLOW]:
+			return true
+	return false
 
 
 ## Nav._line_free walks a route's smoothing lines natively (NavCells.line)

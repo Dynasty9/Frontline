@@ -60,20 +60,30 @@ static func _resume(v: Vehicle) -> void:
 	v.brain_resume = {}
 
 
+const _AT_MEN: Array[String] = ["at_soldier", "rpg"]
+
+
+## The nearest enemy within r its side can see that could knock it out: a gun,
+## a missile launcher or a man with a rocket.
 static func _threat_near(v: Vehicle, r: float) -> Entity:
 	var best: Entity = null
 	var bd := r
-	for e: Variant in v.world.units_near(v.position, r):
-		if e.team == v.team or e.team < 0 or e.gone:
+	var at := v.position
+	var team := v.team
+	for e: Entity in v.world.units_near(at, r, team):  # (none of its own side's, nor anyone on no side)
+		if e.team == team or e.team < 0 or e.gone:
 			continue
-		var dangerous := false
-		if e is Vehicle:
-			dangerous = not e.is_air() and (e.vdef.get("cannon", false) or int(e.atgm_left) > 0)
-		elif e is Soldier:
-			dangerous = e.life == Soldier.Life.ALIVE and (e.rockets > 0 or e.utype in ["at_soldier", "rpg"])
-		if not dangerous or not e.visible_to_team(v.team):
+		var s := e as Soldier
+		if s != null:
+			if s.life != Soldier.Life.ALIVE or not (s.rockets > 0 or s.utype in _AT_MEN):
+				continue
+		else:
+			var o := e as Vehicle
+			if o == null or o.is_air() or not (o.vdef.get("cannon", false) or o.atgm_left > 0):
+				continue
+		if not e.visible_to_team(team):
 			continue
-		var d: float = Defs.flat(e.position - v.position).length()
+		var d: float = Defs.flat(e.position - at).length()
 		if d < bd:
 			bd = d
 			best = e
