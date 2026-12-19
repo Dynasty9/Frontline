@@ -143,6 +143,7 @@ impl SideSight {
     ) -> PackedByteArray {
         let mut out = PackedByteArray::new();
         out.resize(at.len());
+        out.fill(UNSEEN);
         // (cells across the map, and heights)
         let n = trench.len().isqrt() as i64;
         let hilly = !dh.is_empty();
@@ -193,7 +194,6 @@ impl SideSight {
             let under_net = mark & FLIES == 0 && netted[(cell(p.z) * n + cell(p.x)) as usize] > 0;
             let hide = if under_net { 0.5 * hides[k] } else { hides[k] };
             let (x, z) = (in_square(f64::from(p.x)), in_square(f64::from(p.z)));
-            *seen = UNSEEN;
             for eye in &looking {
                 let (dx, dz) = (eye.at.x - p.x, eye.at.z - p.z);
                 let d2 = f64::from(dx * dx + dz * dz);
