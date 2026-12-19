@@ -33,7 +33,9 @@ static var FIRST_SPACING := _env_float("FL_GC_SPACING", 0.08)  # m a texel, the 
 static var NEAR := _env_float("FL_GC_NEAR", 20.0)  # m: nearer than this the ground is worked out every frame
 static var ONLY := OS.has_environment("FL_GC_ONLY")
 const PASSES := 4
-const TILES_A_FRAME := 1
+## tiles baked a frame (FL_GC_TILES): each has viewports of its own, a pass
+## each, on layers of their own (render layers 10 to 19: two at most)
+static var TILES_A_FRAME := clampi(_env_int("FL_GC_TILES", 2), 1, 2)
 ## the ground's settings that only its lighting and haze read, which change
 ## as the day goes by: never a reason to bake again (nor the unit_shade_*
 ## arrays, which UnitShade fills in place as the men move)
@@ -68,6 +70,7 @@ var _plane: MeshInstance3D
 ## end of the frame it's picked, copied in at the start of the next (on the
 ## render thread, before that frame's drawing)
 var _drawing: Array = []
+var _pending := {}  # Vector3i(ring, tile x, tile z): drawn, not copied in yet (the next pick passes them by)
 var _param_key := 0
 var _param_names: Array[String] = []
 var _hash_t := 0
@@ -149,7 +152,8 @@ func setup(mat: ShaderMaterial, baker: String) -> void:
 	bake_world.environment = env
 	var shader := Shader.new()
 	shader.code = baker
-	for i in PASSES:
+	for n in TILES_A_FRAME * PASSES:
+		var i := n % PASSES
 		var view := SubViewport.new()
 		view.size = Vector2i(TILE, TILE)
 		view.world_3d = bake_world
@@ -166,7 +170,7 @@ func setup(mat: ShaderMaterial, baker: String) -> void:
 		cam.keep_aspect = Camera3D.KEEP_WIDTH
 		cam.near = 1.0
 		cam.far = 6000.0
-		cam.cull_mask = 1 << (i + 10)
+		cam.cull_mask = 1 << (n + 10)
 		cam.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 		view.add_child(cam)
 		_views.append(view)
@@ -176,15 +180,13 @@ func setup(mat: ShaderMaterial, baker: String) -> void:
 		bake.set_shader_parameter("ground_bake_pass", i)
 		_bake_mats.append(bake)
 		var mi := MeshInstance3D.new()
-		mi.layers = 1 << (i + 10)
+		mi.layers = 1 << (n + 10)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.material_override = bake
 		mi.extra_cull_margin = 4000.0
 		view.add_child(mi)
-		if i == 0:
+		if n == 0:
 			_plane = mi
-		else:
-			mi.mesh = null
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE
 	plane.subdivide_width = 63
@@ -239,9 +241,9 @@ func _step(eye: Vector3) -> void:
 			res.texture_rd_rid = _textures[i]
 			_texture_res.append(res)
 			ground_mat.set_shader_parameter("ground_cache_%s" % "abcd"[i], res)
-	if _drawing.size() > 0:
-		_copy_in(_drawing)
-		_drawing = []
+	for k in _drawing.size():
+		_copy_in(_drawing[k], k)
+	_drawing = []
 	_hash_t -= 1
 	var key := _param_key
 	if _hash_t <= 0:
@@ -267,10 +269,13 @@ func _step(eye: Vector3) -> void:
 	if moved:
 		_set_rings()
 		_refresh_ready()
-	var next := _next_tile(eye)
-	if not next.is_empty():
+	for k in TILES_A_FRAME:
+		var next := _next_tile(eye)
+		if next.is_empty():
+			break
 		next.append(Vector2(eye.x, eye.z))
-		_draw(next, eye)
+		_draw(next, eye, k)
+		_pending[Vector3i(next[0], next[1].x, next[1].y)] = true
 	if _ready_dirty:
 		_ready_dirty = false
 		for r in RINGS:
@@ -339,34 +344,45 @@ func _refresh_ready() -> void:
 	_ready_dirty = true
 
 
-## The next tile to bake: the nearest the camera not baked, finest ring first.
+## The next tile to bake: first any tile not baked at all (the finest ring's
+## nearest first, then the next ring's), and only once every ring is full, one
+## baked from a camera since gone too far (what fades with distance is out by
+## that much). Stale tiles were once looked for ring by ring with the rest:
+## the finest ring's, a few metres across, went stale whenever the camera
+## moved, and kept the coarser rings from being baked at all (two thirds of
+## the ground left as worked out live, on the Mac).
 func _next_tile(eye: Vector3) -> Array:
 	var at := Vector2(eye.x, eye.z)
+	var half := READY_TILES / 2
+	var stale := []
+	var stale_most := 0.0  # (the stalest: moved furthest for how far off it is)
 	for r in RINGS:
 		var ts := tile_size(r)
 		var best := Vector2i.ZERO
 		var best_d := INF
-		var half := READY_TILES / 2
 		for dx in range(-half, half):
 			for dz in range(-half, half):
 				var t := _middle[r] + Vector2i(dx, dz)
+				if _pending.has(Vector3i(r, t.x, t.y)):
+					continue
 				var d := at.distance_to(Vector2((t.x + 0.5) * ts, (t.y + 0.5) * ts))
 				if _baked[r].has(t):
-					# (baked from a camera since gone more than a tile away: what
-					# fades with distance is out by that much, so baked again, after
-					# every tile not baked at all)
-					if at.distance_to(_baked[r][t]) < ts:
-						continue
-					d += 1e6
+					# (stale once the camera has moved a tenth of the way to it,
+					# or a tile, whichever is more)
+					var moved := at.distance_to(_baked[r][t])
+					if moved >= maxf(ts, d * 0.1) and moved / maxf(d, 1.0) > stale_most:
+						stale_most = moved / maxf(d, 1.0)
+						stale = [r, t]
+					continue
 				if d < best_d:
 					best_d = d
 					best = t
 		if best_d < INF:
 			return [r, best]
-	return []
+	return stale
 
 
-func _draw(job: Array, eye: Vector3) -> void:
+func _draw(job: Array, eye: Vector3, k: int) -> void:
 	for m in _bake_mats:
 		m.set_shader_parameter("ground_bake_eye", eye)
 	var r: int = job[0]
@@ -374,25 +390,27 @@ func _draw(job: Array, eye: Vector3) -> void:
 	var ts := tile_size(r)
 	var middle := Vector3((t.x + 0.5) * ts, 0.0, (t.y + 0.5) * ts)
 	for i in PASSES:
-		_cams[i].size = ts
-		_cams[i].position = middle + Vector3(0.0, 3000.0, 0.0)
-		var mi := _views[i].get_child(1) as MeshInstance3D
+		var n := k * PASSES + i
+		_cams[n].size = ts
+		_cams[n].position = middle + Vector3(0.0, 3000.0, 0.0)
+		var mi := _views[n].get_child(1) as MeshInstance3D
 		mi.scale = Vector3(ts, 1.0, ts)
 		mi.position = middle
-		_views[i].render_target_update_mode = SubViewport.UPDATE_ONCE
-	_drawing = job
+		_views[n].render_target_update_mode = SubViewport.UPDATE_ONCE
+	_drawing.append(job)
 
 
 ## The tile drawn last frame copied into its place in the rings.
-func _copy_in(job: Array) -> void:
+func _copy_in(job: Array, k: int) -> void:
 	var r: int = job[0]
 	var t: Vector2i = job[1]
+	_pending.erase(Vector3i(r, t.x, t.y))
 	if not _in_ring(r, t):
 		return
 	var at := Vector3(posmod(t.x, READY_TILES) * TILE, posmod(t.y, READY_TILES) * TILE, 0)
 	var froms: Array[RID] = []
-	for v in _views:
-		froms.append(v.get_texture().get_rid())
+	for i in PASSES:
+		froms.append(_views[k * PASSES + i].get_texture().get_rid())
 	RenderingServer.call_on_render_thread(_copy_now.bind(froms, at, r))
 	_baked[r][t] = job[2]
 	_stats.baked += 1
