@@ -438,6 +438,21 @@ blocks of 20 frames in one battle, each set against the mean of its neighbours):
   and 0.49 -> 0.37 ms in combat, 0.26 -> 0.24 on the march (39 of 74); no change
   in the whole frame.
 
+**Done (sandbag shadows, 19 December 2026).** Every sack of a sandbag wall was
+drawn in full into each of the sun's shadow maps. A wall's shadow is now cast
+by a second instance of the same MultiMesh at `ShadowProxies.SHADOW_LOD_BIAS`,
+and both are biased by the size a bag is laid at: the renderer takes a level's
+error in the mesh's own metres and knows nothing of an instance's scale, so a
+1 m mesh drawn at half that keeps its detail too long. A wall ring of 1,560
+bags alone, software Vulkan, 2560x1440, High: shadow triangles -50% at 18 and
+30 m, -56% at 45, -61% at 60, -50% at 90 and 140; draws the same. Counts, not
+GPU time.
+
+**The renderer's triangle counts leave out a MultiMesh's copies.** Measured in
+Forward+ on Godot 4.8: `RENDER_INFO_PRIMITIVES` counts one instance for each
+MultiMesh draw (a wall of 390 bags at 288 triangles counts as 288). Multiply by
+the instances before comparing it with anything else in a frame.
+
 ## The loop for every performance change
 
 1. Pick the largest measured item in the current breakdown.

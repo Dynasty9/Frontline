@@ -131,11 +131,36 @@ static func lay(owner: Structure, list: Array, rng: RandomNumberGenerator, paren
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = Mats.get_mat("bag")
+	mmi.lod_bias = widest(xf)
+	mmi.add_child(_shadow_of(mmi))
 	(parent if parent else owner.model).add_child(mmi)
 
 
-## One bag: `lp` in the wall's own frame (along it, up, across it), `turn`
-## more about the vertical (headers lie across), `sz` its size.
+## The longest side of the biggest of these bags. The bag's mesh is a metre
+## across and each sack is laid at about half that, but the renderer reckons
+## how far off a lighter version of it is in the mesh's own metres: told the
+## size (lod_bias), it steps down at the distance a bag that size should.
+static func widest(xf: Array[Transform3D]) -> float:
+	var most := 0.0
+	for x in xf:
+		var s := x.basis.get_scale()
+		most = maxf(most, maxf(s.x, maxf(s.y, s.z)))
+	return most if most > 0.0 else 1.0
+
+
+## The wall's shadow, cast by the same bags in a lighter version, as a
+## building's is by its shadow proxy: the sun draws every bag again into each
+## of its shadow maps, and a shadow a few texels across shows none of a sack's
+## roundness. It shares the wall's MultiMesh, so it holds no bags of its own.
+static func _shadow_of(wall: MultiMeshInstance3D) -> MultiMeshInstance3D:
+	var shade := MultiMeshInstance3D.new()
+	shade.name = &"BagShadow"
+	shade.multimesh = wall.multimesh
+	shade.material_override = wall.material_override
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	shade.lod_bias = wall.lod_bias * ShadowProxies.SHADOW_LOD_BIAS
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return shade
 
 
 ## One bag: `lp` in the wall's own frame (along it, up, across it), `turn`
