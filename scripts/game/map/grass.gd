@@ -52,6 +52,16 @@ var _built := {}  # Vector2i -> Array of nodes
 var _stale := {}  # Vector2i -> Array of nodes: a changed chunk's old grass, shown till its new grass is made
 var _center := Vector2i(999999, 999999)
 const REACH := 7  # beyond the bushes' 170 m fade, including a chunk and pan margin
+## How far out the grass grows (the clumps' last blades), and the reeds'.
+const GRASS_REACH := 75.0
+const GRASS_REACH_HIGH := 105.0  # (Grass at High)
+const REED_REACH := 150.0
+## Over the last this much of its reach the grass shrinks blade by blade into
+## the ground, each tuft at its own distance, so the field thins out into the
+## meadow's own colour rather than stopping at a line. A patch was faded out
+## whole once (its centre past the reach), and the patches' square edges drew
+## a ragged seam across the field where the green changed.
+const REACH_BAND := 30.0
 ## A stone a hand or two across throws a shadow you only see from close by; a
 ## patch's stones cast one only within this of the camera. Each patch of
 ## stones cast into every shadow cascade it touched: some 80 shadow draws a
@@ -97,6 +107,7 @@ func _ready() -> void:
 	reed_mat.set_shader_parameter("tip_col", Color(0.26, 0.31, 0.16))
 	reed_mat.set_shader_parameter("dry_col", Color(0.4, 0.33, 0.19))
 	reed_mat.set_shader_parameter("wind", 0.2)
+	reed_mat.set_shader_parameter("reach", REED_REACH)
 	if country == Biomes.MARSH:
 		# (a fen's common reed stands tawny most of the year, this summer's
 		# shoots a dull grey green among last year's bleached stems)
@@ -1448,9 +1459,11 @@ func _build_chunk(c: Vector2i) -> void:
 func _nodes_for(job: ChunkJob) -> Array:
 	var nodes := []
 	if not job.xf.is_empty():
-		nodes.append(_mm(clump, mat, job.xf, job.cd, 105.0 if level == 2 else 75.0))
+		var reach := GRASS_REACH_HIGH if level == 2 else GRASS_REACH
+		mat.set_shader_parameter("reach", reach)
+		nodes.append(_shrinking(_mm(clump, mat, job.xf, job.cd, reach), reach))
 	if not job.reed_xf.is_empty():
-		nodes.append(_mm(reed, reed_mat, job.reed_xf, job.reed_cd, 150.0))
+		nodes.append(_shrinking(_mm(reed, reed_mat, job.reed_xf, job.reed_cd, REED_REACH), REED_REACH))
 	if not job.bush_xf.is_empty():
 		var bn := _mm(bush, bush_mat, job.bush_xf, job.bush_cd, 170.0)
 		bn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -1566,6 +1579,16 @@ func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMesh
 	mi.visibility_range_end_margin = 12.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	add_child(mi)
+	return mi
+
+
+## A patch of grass or reeds whose blades shrink away by themselves (the
+## shader's `reach`): drawn while any of it is still within the reach, so no
+## patch is cut off or faded out whole with blades still standing in it.
+static func _shrinking(mi: MultiMeshInstance3D, reach: float) -> MultiMeshInstance3D:
+	mi.visibility_range_end = reach + CHUNK * 0.75
+	mi.visibility_range_end_margin = 4.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	return mi
 
 
@@ -1706,6 +1729,7 @@ uniform vec3 tip_col : source_color = vec3(0.38, 0.45, 0.23);
 uniform vec3 dry_col : source_color = vec3(0.55, 0.49, 0.3);
 uniform vec3 head_col : source_color = vec3(0.3, 0.2, 0.12);  // (a reed's seed head)
 uniform float wind = 0.11;
+uniform float reach = 75.0;  // where the last blades stand (Grass.GRASS_REACH)
 uniform sampler2DArray scar : filter_linear, repeat_disable;
 uniform sampler2D drift_tex : hint_default_black, filter_linear, repeat_disable;  // (SnowDrift)
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
@@ -1745,6 +1769,10 @@ void vertex() {
 	// buried under the earth thrown out; at the edge of it a tussock still
 	// stands here and there, its blades caked with soil
 	VERTEX *= 1.0 - smoothstep(0.32, 0.72, marks.b + (rnd - 0.5) * 0.55);
+	// towards the edge of its reach the grass shrinks into the ground, each
+	// tuft at its own distance (30 m, Grass.REACH_BAND): no line where it stops
+	float far = distance(o, CAMERA_POSITION_WORLD) + (fract(rnd * 13.71) - 0.5) * 12.0;
+	VERTEX *= 1.0 - smoothstep(reach - 30.0, reach - 6.0, far);
 	// nothing grows in a trench
 	if (trench_disturbed(trench_mask, (o.xz + __MAP_HALF__) / __MAP_SIZE__, 0.85 / __MAP_SIZE__) > 0.1) {
 		VERTEX *= 0.0;
