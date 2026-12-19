@@ -139,7 +139,7 @@ func _suggest(ti: Dictionary) -> void:
 func _settle_picks() -> void:
 	for eid: int in _picked.keys():
 		var tn: Variant = world.entities.get(int(eid))
-		if tn == null or not is_instance_valid(tn):
+		if not is_instance_valid(tn):
 			_picked.erase(eid)
 			_taken.erase(eid)
 		elif tn.team == team and not _taken.has(eid):
@@ -271,7 +271,7 @@ func _watch_fobs(ti: Dictionary) -> void:
 	for f: Array in ti.get("fobs", []):
 		var eid := int(f[0])
 		var fe: Variant = world.entities.get(eid)
-		if fe == null or not is_instance_valid(fe) or fe.wrecked:
+		if not is_instance_valid(fe) or fe.wrecked:
 			continue
 		var was := float(_fob_hp.get(eid, fe.hp))
 		_fob_hp[eid] = fe.hp

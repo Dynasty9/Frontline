@@ -1310,28 +1310,35 @@ static func exhaust_run(k: VehicleModels, parent: Node3D, route: Array, radius: 
 		exhaust(k, parent, end, out, tip.x, tip.y, false)
 	if silencer_size != Vector3.ZERO:
 		silencer(k, parent, silencer_center, silencer_size, mat, col, rounded)
-	if hang > radius:
-		var total := 0.0
-		for i in points.size() - 1:
-			total += points[i].distance_to(points[i + 1])
-		var count := clampi(floori(total / 0.9), 1, 4)
-		for j in count:
-			var at := (j + 0.5) / count * total
-			for i in points.size() - 1:
-				var length := points[i].distance_to(points[i + 1])
-				if at <= length or i == points.size() - 2:
-					var p := points[i].lerp(points[i + 1], clampf(at / maxf(length, 0.001), 0.0, 1.0))
-					if silencer_size == Vector3.ZERO or not AABB(silencer_center - silencer_size * 0.5, silencer_size).grow(0.05).has_point(p):
-						_hanger(k, parent, p + Vector3.UP * radius, p.y + hang, radius)
-					break
-				at -= length
-		if silencer_size != Vector3.ZERO and silencer_center.y + hang > silencer_center.y + silencer_size.y * 0.5 + 0.01:
-			var axis := Vector3.ZERO
-			axis[silencer_size.max_axis_index()] = 1.0
-			var long := silencer_size[silencer_size.max_axis_index()]
-			for f: float in [-0.28, 0.28]:
-				var p := silencer_center + axis * long * f
-				_hanger(k, parent, p + Vector3.UP * silencer_size.y * 0.5, silencer_center.y + hang, radius)
+	if hang <= radius:
+		return
+	var total := 0.0
+	for i in points.size() - 1:
+		total += points[i].distance_to(points[i + 1])
+	var count := clampi(floori(total / 0.9), 1, 4)
+	var muffled := AABB(silencer_center - silencer_size * 0.5, silencer_size).grow(0.05)
+	for j in count:
+		var p := _point_along(points, (j + 0.5) / count * total)
+		if silencer_size == Vector3.ZERO or not muffled.has_point(p):
+			_hanger(k, parent, p + Vector3.UP * radius, p.y + hang, radius)
+	if silencer_size != Vector3.ZERO and silencer_center.y + hang > silencer_center.y + silencer_size.y * 0.5 + 0.01:
+		var axis := Vector3.ZERO
+		axis[silencer_size.max_axis_index()] = 1.0
+		var long := silencer_size[silencer_size.max_axis_index()]
+		for f: float in [-0.28, 0.28]:
+			var p := silencer_center + axis * long * f
+			_hanger(k, parent, p + Vector3.UP * silencer_size.y * 0.5, silencer_center.y + hang, radius)
+
+
+## The point `at` metres along the polyline `points`, held to its last segment
+## (a run's ends), so a distance past the end lands on the final point.
+static func _point_along(points: Array[Vector3], at: float) -> Vector3:
+	for i in points.size() - 1:
+		var length := points[i].distance_to(points[i + 1])
+		if at <= length or i == points.size() - 2:
+			return points[i].lerp(points[i + 1], clampf(at / maxf(length, 0.001), 0.0, 1.0))
+		at -= length
+	return points[points.size() - 1]
 
 
 ## A hanger rod from `from` straight up to the floor at height `floor_y`, a
