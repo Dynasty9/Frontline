@@ -1252,9 +1252,6 @@ static func trench(job: StructureModelJob) -> void:
 
 
 ## A bunker's model (_build_model).
-
-
-## A bunker's model (_build_model).
 static func bunker(job: StructureModelJob) -> void:
 	var st := job.st
 	var rng := job.rng

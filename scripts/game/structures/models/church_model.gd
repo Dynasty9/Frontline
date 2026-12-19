@@ -140,11 +140,6 @@ static func build(job: StructureModelJob) -> void:
 ## A course of stone round the tower (`tw` square) at height `y`, `h` deep
 ## and standing `out` proud of its faces, open across the west doorway (`gap`
 ## wide) when it has one.
-
-
-## A course of stone round the tower (`tw` square) at height `y`, `h` deep
-## and standing `out` proud of its faces, open across the west doorway (`gap`
-## wide) when it has one.
 static func course(k: BuildingKit, tw: float, y: float, h: float, out: float, gap: float, col: Color) -> void:
 	var d := out + 0.1
 	var s := tw + out * 2.0
@@ -158,17 +153,6 @@ static func course(k: BuildingKit, tw: float, y: float, h: float, out: float, ga
 	var run := (s - gap) * 0.5
 	for sx: float in [-1.0, 1.0]:
 		k.box(Vector3(run, h, d), Vector3(sx * (gap * 0.5 + run * 0.5), y, -r), "stone", col)
-
-
-## The walls of a church's nave (`W` wide, `L` long, its west end at -z) or
-## of its chancel (`chancel`), in the body's own frame: [where the wall's
-## middle is (x, z), its yaw (its +z out), its length, its variant (0 plain,
-## 1 a lancet, 2 a door)]. The long sides in bays of about 2.8 m with a
-## lancet in each, the south door (in the porch) in the south side's west
-## bay; the nave's west end either side of the tower, and the west door
-## between them, under the tower; its east end either side of the chancel
-## arch; the chancel's east end, open to the nave at its west. MapGen lays
-## the walls by this and the roof draws their upper parts by it.
 
 
 ## The walls of a church's nave (`W` wide, `L` long, its west end at -z) or
@@ -206,21 +190,12 @@ static func walls(width: float, length: float, chancel: bool) -> Array:
 ## Where the south porch stands in front of a church wall entry (`e`, from
 ## walls) and which way its side walls run: [the porch's middle (x,
 ## z), its yaw] in the body's frame, or [] if the wall isn't the south door.
-
-
-## Where the south porch stands in front of a church wall entry (`e`, from
-## walls) and which way its side walls run: [the porch's middle (x,
-## z), its yaw] in the body's frame, or [] if the wall isn't the south door.
 static func porch_plan(e: Array) -> Array:
 	if int(e[3]) != 2 or absf(sin(float(e[1]))) < 0.5:
 		return []
 	var p: Vector2 = e[0]
 	var n := Vector2(sin(float(e[1])), cos(float(e[1])))
 	return [p + n * (0.2 + PORCH.y * 0.5), float(e[1])]
-
-
-## The church's dressed stone (quoins, string courses, window surrounds), its
-## slate, and the colours in its windows' glass.
 
 
 ## The church's dressed stone (quoins, string courses, window surrounds), its
@@ -285,13 +260,6 @@ static func wall_detail(church: Structure, rng: RandomNumberGenerator, length: f
 ## across them and a coloured panel in each (the glass is stained), dressed
 ## jambs and a sill where it starts (`outer`: the outside face, which has the
 ## jambs and the sill).
-
-
-## A two-light window's straight part, from `y0` up to `y1`, in a face kit:
-## two lights of leaded glass either side of a stone mullion, saddle bars
-## across them and a coloured panel in each (the glass is stained), dressed
-## jambs and a sill where it starts (`outer`: the outside face, which has the
-## jambs and the sill).
 static func lights(k: BuildingKit, y0: float, y1: float, rng: RandomNumberGenerator, outer := true) -> void:
 	var glass: Color = [Color(0.2, 0.24, 0.3), Color(0.27, 0.22, 0.25), Color(0.22, 0.26, 0.23), Color(0.24, 0.24, 0.27)][rng.randi() % 4]
 	var w := 1.2
@@ -315,11 +283,6 @@ static func lights(k: BuildingKit, y0: float, y1: float, rng: RandomNumberGenera
 ## A two-light window's head over `top`, in a face kit: the two lights'
 ## pointed heads, a round light in the tracery over them, all glazed, under
 ## a pointed arch of dressed stone and a hood mould.
-
-
-## A two-light window's head over `top`, in a face kit: the two lights'
-## pointed heads, a round light in the tracery over them, all glazed, under
-## a pointed arch of dressed stone and a hood mould.
 static func head(k: BuildingKit, top: float, rng: RandomNumberGenerator) -> void:
 	var dress := DRESS
 	k.prism(Vector3(1.2, 0.8, 0.02), Vector3(0, top + 0.4, 0.012), "glass", GLASS[rng.randi() % GLASS.size()].darkened(0.3))
@@ -330,17 +293,6 @@ static func head(k: BuildingKit, top: float, rng: RandomNumberGenerator) -> void
 		k.bar(Vector3(sx * 0.84, top - 0.1, 0.09), Vector3(0, top + 0.98, 0.09), 0.07, 0.14, "stone", dress.lightened(0.05))
 		k.box(Vector3(0.14, 0.12, 0.16), Vector3(sx * 0.86, top - 0.12, 0.09), "stone", dress.lightened(0.05))
 	k.part(BuildingKit.ring(0.1, 0.14), "stone", Mats.place(Vector3(0, top + 0.53, 0.03), Vector3(PI * 0.5, 0, 0)), dress, false)
-
-
-## A church's roof (`size`: its body's width, its eaves' height, its length
-## along z, the west end at -z; its body a nave, or a chancel if short): the
-## walls above the ground floor's up to the eaves (the rest of each window:
-## its lights, its traceried head), a stone string course where they start,
-## quoins up the corners, stepped buttresses between the nave's bays, the
-## south porch's timber frame and roof on its dwarf walls, and a steep slate
-## roof with lead flashings, a gable wall at each end (the nave's over the
-## chancel and against the tower). All of it lifts off when men go in, as a
-## house's roof does.
 
 
 ## A church's roof (`size`: its body's width, its eaves' height, its length
@@ -411,10 +363,6 @@ static func roof(church: Structure, rng: RandomNumberGenerator, ci: int) -> void
 
 ## The outer corners of a church body's walls that show (the nave's four; a
 ## chancel's two at its east end), in its frame.
-
-
-## The outer corners of a church body's walls that show (the nave's four; a
-## chancel's two at its east end), in its frame.
 static func corners(width: float, length: float, chancel: bool) -> Array:
 	var out := []
 	for sx: float in [-1.0, 1.0]:
@@ -422,11 +370,6 @@ static func corners(width: float, length: float, chancel: bool) -> Array:
 		if not chancel:
 			out.append(Vector2(sx * (width * 0.5 + 0.2), -length * 0.5 - 0.2))
 	return out
-
-
-## Dressed quoins up a church's outer corner `c`, from `y0` to `y1`: long and
-## short in turn, each one tight in the corner (and filling it: the walls
-## meet short of their outer corner).
 
 
 ## Dressed quoins up a church's outer corner `c`, from `y0` to `y1`: long and
@@ -443,13 +386,6 @@ static func quoins(k: BuildingKit, c: Vector2, y0: float, y1: float, rng: Random
 		k.box(s, Vector3(c.x - sx * (s.x * 0.5 - 0.025), y + hgt * 0.5, c.y - sz * (s.z * 0.5 - 0.025)), "stone", DRESS.darkened(rng.randf_range(0.0, 0.08)), Vector3.ZERO, false)
 		y += hgt + 0.02
 		i += 1
-
-
-## The south porch, in a frame at its middle (its +z out from the church):
-## an oak frame on its stone dwarf walls (those are low walls of their own:
-## MapGen._church) - posts, wall plates, a cambered tie beam and arch braces
-## over its mouth, cusped barge boards - under a steep slate roof, a stone
-## cross on its gable.
 
 
 ## The south porch, in a frame at its middle (its +z out from the church):
@@ -486,15 +422,6 @@ static func porch(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	var top := Vector3(0, eaves + 0.28 + rise, pd * 0.5 + 0.28)
 	k.box(Vector3(0.1, 0.6, 0.1), top + Vector3(0, 0.3, 0), "stone", DRESS)
 	k.box(Vector3(0.36, 0.1, 0.1), top + Vector3(0, 0.42, 0), "stone", DRESS)
-
-
-## A church's floor: flagstones (their joints), quoins up its outer corners
-## (the walls meet short of them), and in the nave pews either side of a
-## red runner down the aisle, facing east, the font by the doors, the pulpit
-## by the chancel arch on the north side and the lectern on the south; in
-## the chancel a tiled floor, the choir stalls either side, the altar on its
-## step, a frontal on it and a cross and candlesticks, the rail before it.
-## Wood and stone below a man's head: men inside stand among them.
 
 
 ## A church's floor: flagstones (their joints), quoins up its outer corners
@@ -591,10 +518,6 @@ static func nave_floor(church: Structure, rng: RandomNumberGenerator) -> void:
 			if absf(px2) > 0.5:
 				k.box(Vector3(0.05, 0.75, 0.05), Vector3(px2, top + 0.375, rz), "wood_dark", oak)
 			px2 += 0.35
-
-
-## Each part of a house wall's body as drawn: [its rect in the face (x, y),
-## its tint], so a stain can fade into exactly the wall it lies on.
 
 
 ## A parish church's west tower (square, and how tall to its battlements),
