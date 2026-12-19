@@ -698,7 +698,7 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 		radius = clampf(radius, 3.0, MG_COVER_R) if gun else minf(radius, 3.0)
 	var cands := []
 	var r2 := radius * radius
-	for st: Variant in world.structures_near(anchor, radius + 4.0):
+	for st in StructureSearch.near(world, anchor, radius + 4.0):
 		if not st.provides_cover() or st.burn > 0.0:
 			continue  # (nobody gets down behind something that's on fire)
 		for i: Variant in st.anc_p.size():

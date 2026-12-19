@@ -66,6 +66,45 @@ fn foot_speed(kind: u8) -> f64 {
     }
 }
 
+/// TerrainMap's heights, two samples a metre, as TerrainMap.deform_at reads
+/// them (`dn` across, `h` metres from the map's middle to its edge).
+struct Heights<'a> {
+    dh: &'a [f32],
+    dn: i64,
+    h: f64,
+    dres: f64,
+}
+
+impl Heights<'_> {
+    /// TerrainMap.deform_at, sum for sum (GDScript's floats are doubles).
+    #[inline(always)]
+    fn at(&self, p: Vector3) -> f64 {
+        let fx = (f64::from(p.x) + self.h) * self.dres - 0.5;
+        let fz = (f64::from(p.z) + self.h) * self.dres - 0.5;
+        let x0 = (fx.floor() as i64).clamp(0, self.dn - 2);
+        let z0 = (fz.floor() as i64).clamp(0, self.dn - 2);
+        let tx = (fx - x0 as f64).clamp(0.0, 1.0);
+        let tz = (fz - z0 as f64).clamp(0.0, 1.0);
+        let i = (z0 * self.dn + x0) as usize;
+        let g = |k: usize| f64::from(self.dh[k]);
+        let below = i + self.dn as usize;
+        let a = g(i) + (g(i + 1) - g(i)) * tx;
+        let b = g(below) + (g(below + 1) - g(below)) * tx;
+        a + (b - a) * tz
+    }
+}
+
+/// Vector3.lerp, in its single precision.
+#[inline(always)]
+fn along(a: Vector3, b: Vector3, t: f64) -> Vector3 {
+    let t = t as f32;
+    Vector3::new(
+        a.x + (b.x - a.x) * t,
+        a.y + (b.y - a.y) * t,
+        a.z + (b.z - a.z) * t,
+    )
+}
+
 impl GroundView {
     /// TerrainMap.idx_of
     #[inline(always)]
@@ -202,6 +241,80 @@ impl GroundView {
             v[2] *= c;
         }
         values
+    }
+
+    /// Where the line from `a` to `b` goes into the ground, and which way the
+    /// ground faces there (TerrainMap.ray_ground's walk, a metre at a time,
+    /// then halved in on): [place, normal], or nothing if it never does. The
+    /// ground in a trench is the world's to say (World.ground_y), so it is
+    /// asked there. Arrays not the map's size: nothing.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn line_hits(
+        a: Vector3,
+        b: Vector3,
+        dh: PackedFloat32Array,
+        dn: i64,
+        dres: f64,
+        trench: PackedByteArray,
+        n: i64,
+        h: f64,
+        mut world: Option<Gd<Object>>,
+    ) -> PackedVector3Array {
+        let mut out = PackedVector3Array::new();
+        let trench = trench.as_slice();
+        if dn < 2 || n < 1 || dh.len() as i64 != dn * dn || trench.len() as i64 != n * n {
+            return out;
+        }
+        let ground = Heights {
+            dh: dh.as_slice(),
+            dn,
+            h,
+            dres,
+        };
+        let cell = |v: f32| ((f64::from(v) + h).floor() as i64).clamp(0, n - 1);
+        // (TerrainMap._ray_height)
+        let mut height = |p: Vector3| {
+            if trench[(cell(p.z) * n + cell(p.x)) as usize] > 0 {
+                (world.as_mut())
+                    .and_then(|w| w.call("ground_y", &[p.to_variant()]).try_to::<f64>().ok())
+                    .unwrap_or_else(|| ground.at(p))
+            } else {
+                ground.at(p)
+            }
+        };
+        let to = b - a;
+        let count = (f64::from((to.x * to.x + to.z * to.z).sqrt()).ceil() as i64).max(1);
+        let mut previous = 0.0;
+        for i in 1..=count {
+            let t = i as f64 / count as f64;
+            let p = along(a, b, t);
+            if f64::from(p.x.abs()) <= h && f64::from(p.z.abs()) <= h && f64::from(p.y) < height(p)
+            {
+                let mut lo = previous;
+                let mut hi = t;
+                for _ in 0..8 {
+                    let mid = (lo + hi) * 0.5;
+                    let q = along(a, b, mid);
+                    if f64::from(q.y) < height(q) {
+                        hi = mid;
+                    } else {
+                        lo = mid;
+                    }
+                }
+                let p = along(a, b, hi);
+                let (x, z) = (Vector3::RIGHT * 0.5, Vector3::BACK * 0.5);
+                let dx = ground.at(p + x) - ground.at(p - x);
+                let dz = ground.at(p + z) - ground.at(p - z);
+                let up = Vector3::new(-dx as f32, 1.0, -dz as f32);
+                let len = (up.x * up.x + up.y * up.y + up.z * up.z).sqrt();
+                out.push(p);
+                out.push(Vector3::new(up.x / len, up.y / len, up.z / len));
+                return out;
+            }
+            previous = t;
+        }
+        out
     }
 
     /// Holds the map's arrays as TerrainMap has them now (`n` cells
