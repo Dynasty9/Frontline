@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-with-many-men-close-by.md",
+  "summary": "Soldiers' skeletons are worked out only when they are posed, not again every frame whether or not they moved or are shown.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time saving with nothing to see on screen: shown by paired measurements (docs/PERFORMANCE_STRATEGY.md) and tests/unit/still_skeletons.gd.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

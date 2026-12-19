@@ -126,6 +126,7 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 				mesh.set_surface_override_material(surface, skin)
 
 	skeleton = visual.find_children("*", "Skeleton3D", true, false)[0]
+	MocapCharacter.still_unless_posed(skeleton)
 	for player in visual.find_children("*", "AnimationPlayer", true, false):
 		player.free()
 	for i in skeleton.get_bone_count():
