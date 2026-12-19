@@ -87,21 +87,9 @@ static func _skin(rings: Array, key: String, crease := 30.0, caps := true, inwar
 			fn[q] = -rad[q] if inward else rad[q]
 		elif flip:
 			fn[q] = -fn[q]
-	var cs := cos(deg_to_rad(crease))
 	var vs := PackedVector3Array()
 	var ns := PackedVector3Array()
-	for i in nr - 1:
-		var r0: PackedVector3Array = rings[i]
-		var r1: PackedVector3Array = rings[i + 1]
-		for j in n:
-			var j1 := (j + 1) % n
-			var f := fn[i * n + j]
-			var na := VehicleProfiles.smooth_normal(fn, nr, n, i, j, f, cs)
-			var nb := VehicleProfiles.smooth_normal(fn, nr, n, i, j1, f, cs)
-			var nc := VehicleProfiles.smooth_normal(fn, nr, n, i + 1, j1, f, cs)
-			var nd := VehicleProfiles.smooth_normal(fn, nr, n, i + 1, j, f, cs)
-			VehicleProfiles.tri(vs, ns, r0[j], r0[j1], r1[j1], na, nb, nc, f)
-			VehicleProfiles.tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, f)
+	VehicleProfiles.quads(vs, ns, rings, fn, cos(deg_to_rad(crease)))
 	if caps:
 		for e: Variant in [0, nr - 1]:
 			var r: PackedVector3Array = rings[e]
