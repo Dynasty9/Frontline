@@ -43,7 +43,6 @@ const F_MEDIC := 32
 const F_LEADER := 64
 const F_OVERWALL := 128  # firing over low cover: half-crouched, weapon rested on the wall
 const SPEEDS := [3.4, 4.6, 5.3]
-const CRAWL_SPEED := 0.95
 const PISTOL := {"name": "Pistol", "dmg": 16.0, "range": 25.0, "interval": 0.45, "burst": Vector2i(1, 2), "acc": 0.35, "mag": 12, "ammo": 9999, "reload": 1.6, "supp": 4.0, "snd": "pistol"}
 
 ## His every-tick upkeep and the copies it reads (see SoldierBody, native):
@@ -2021,7 +2020,7 @@ func _crawling() -> bool:
 ## (`upright`: it's known already that he isn't crawling)
 func _speed(upright := false) -> float:
 	if not upright and (goal_kind == MoveGoal.COVER or stance == Stance.PRONE) and _crawling():
-		return CRAWL_SPEED
+		return 0.95
 	var s: float = SPEEDS[clampi(move_mode, 0, 2)]
 	if utype in MG_TYPES:
 		s *= 0.9
@@ -2420,14 +2419,8 @@ func _fight_tick_work(dt: float) -> void:
 	# (a man at a halt, with no route coming and no hesitation to get over, has
 	# no step to take: most men, so neither his pace nor the step is worked out)
 	var moving := false
-	var speed := 0.0
-	var posture_was := 0
-	var mode_was := 0
 	if _path_pending or path_i < path.size() or body.hesit_t > 0.0:
-		posture_was = posture
-		mode_was = move_mode
-		speed = _speed()
-		moving = _move_tick(dt, speed) if timed else _move_tick_work(dt, speed)
+		moving = _move_tick(dt, _speed()) if timed else _move_tick_work(dt, _speed())
 	if not moving and _prone_back_goal == Vector3.INF and _prone_settle <= 0.0:
 		_apply_sep(dt)
 		if timed:
@@ -2449,16 +2442,10 @@ func _fight_tick_work(dt: float) -> void:
 		_shuffle = false
 	if timed:
 		_weapon_tick(dt, moving, FireMode.NORMAL)
+		_choose_act(moving or _shuffle)
 	else:
 		_weapon_tick_work(dt, moving, FireMode.NORMAL)
-	# (his pace is as it was for the step, but for a man who has got up, ducked
-	# or been told to run since, or who was crawling)
-	if speed > 0.0 and (not moving or speed <= CRAWL_SPEED or posture != posture_was or move_mode != mode_was):
-		speed = 0.0
-	if timed:
-		_choose_act(moving or _shuffle, speed)
-	else:
-		_choose_act_work(moving or _shuffle, speed)
+		_choose_act_work(moving or _shuffle)
 	if _prone_back_goal != Vector3.INF or _prone_settle > 0.0:
 		act = Act.WALK if _prone_back_speed > 0.0 else Act.IDLE
 	if moving or _sector != Vector3.ZERO:
@@ -2474,15 +2461,14 @@ func _fight_tick_work(dt: float) -> void:
 # (his quiet moments: SoldierDowntime; how a fight changes him: SoldierTemperament)
 
 
-## (`speed`: his pace upright, where it's known already; 0: it isn't)
-func _choose_act(moving: bool, speed := 0.0) -> void:
+func _choose_act(moving: bool) -> void:
 	var stamp := Time.get_ticks_usec() if world.measure_details else 0
-	_choose_act_work(moving, speed)
+	_choose_act_work(moving)
 	if stamp:
 		world.detail("_choose_act", stamp)
 
 
-func _choose_act_work(moving: bool, speed := 0.0) -> void:
+func _choose_act_work(moving: bool) -> void:
 	if moving and body.hesit_t > 0.0:
 		moving = false
 	if door_wait > 0.0:
@@ -2499,7 +2485,7 @@ func _choose_act_work(moving: bool, speed := 0.0) -> void:
 		elif vaulting:
 			act = Act.VAULT
 		else:
-			act = Act.RUN if (speed if speed > 0.0 else _speed(true)) > 3.2 else Act.WALK
+			act = Act.RUN if _speed(true) > 3.2 else Act.WALK
 	else:
 		act = Act.IDLE
 		# blown after a long rush: bent over, hands on his knees

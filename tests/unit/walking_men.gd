@@ -6,14 +6,9 @@ extends UnitTest
 const STEP := World.SIMULATION_STEP
 
 
-## Counts the rounds he fires, and how often he is asked his pace.
+## Counts the rounds he fires.
 class Walker extends Soldier:
 	var shots := 0
-	var paces := 0
-
-	func _speed(upright := false) -> float:
-		paces += 1
-		return super(upright)
 
 	func _prone_clear_at(_at: Vector3) -> bool:
 		return true
@@ -81,9 +76,6 @@ func test_a_man_walking_gets_up_and_shows_his_pace() -> void:
 	eq(man._prone_back_speed, 0.0, "and done edging back to lie down")
 	check(is_equal_approx(man.fire_t, 1.0 - STEP), "his next round comes due meanwhile")
 	eq(man.act, Soldier.Act.RUN, "at a jog")
-	man.paces = 0
-	man._fight_tick_work(STEP)
-	eq(man.paces, 1, "his pace is worked out once for the step and how he looks")
 	man.set_pace(0.7)
 	man._fight_tick_work(STEP)
 	eq(man.act, Soldier.Act.WALK, "held back by the squad he walks")
@@ -108,7 +100,7 @@ func test_he_crawls_or_ducks_where_he_should() -> void:
 	eq(man.posture, Soldier.Post.CROUCH, "rounds about: bent double")
 	man.suppression = 0.0
 	man.stance = Soldier.Stance.PRONE
-	eq(man._speed(), Soldier.CRAWL_SPEED, "told to stay down: he crawls")
+	eq(man._speed(), 0.95, "told to stay down: he crawls")
 	man._fight_tick_work(STEP)
 	eq(man.act, Soldier.Act.CRAWL, "and shows it")
 	man.stance = Soldier.Stance.AUTO
@@ -116,7 +108,7 @@ func test_he_crawls_or_ducks_where_he_should() -> void:
 	man.goal = man.position + Vector3(2.0, 0.0, 0.0)
 	man.path = PackedVector3Array([man.goal])
 	man.suppression = 80.0
-	eq(man._speed(), Soldier.CRAWL_SPEED, "the last metres to cover under heavy fire: on his belly")
+	eq(man._speed(), 0.95, "the last metres to cover under heavy fire: on his belly")
 	man._fight_tick_work(STEP)
 	eq(man.act, Soldier.Act.CRAWL, "and shows that")
 	w.free()
