@@ -2630,3 +2630,15 @@ up yet runs on the caller). The threads end as the root leaves the tree.
 Loading's group tasks (terrain, landform, water, nav) stay on the pool.
 Measured locally for #968: worst wait before drawing 64 -> 26 ms (seed 3),
 549 -> 24 ms (seed 7); moving only the other jobs and not grass made it worse.
+
+## Routes with no way yet are retried less and less often
+
+While the route graph has repairs waiting, a route that finds no way is tried
+again, since a missing link may be why (Nav.process_paths). It was tried
+again every tick: a spot closed off by a new wall that is too big for the
+quick look round its ends (NavRaster.disconnected, #983) had the whole map
+searched for it, 15 to 40 ms, tick after tick until the graph caught up. Now
+the retries come after 1, 2, 4, 8 and then every 16 ticks, and once as soon
+as the repairs are done. Stress battle (480 men, seed 1, 58 s): searches that
+found no way while repairs waited 200+ -> about 50 (9.8 -> 2.7 ms in all);
+that battle's are all small, the big closed-off ones are where it counts.
