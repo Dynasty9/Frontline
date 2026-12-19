@@ -47,6 +47,11 @@ var bog := PackedByteArray()  # how deep into a fen's bog (WaterMap.paint_bogs, 
 var biome_img: Image
 var _dirs: Array[Vector2] = []
 var version := 0  # bumps whenever cover / kinds change (UI caches)
+## Bumps whenever the ground's height may have changed under a man: a shell
+## hole, a trench, the land laid out anew (a soldier at a halt keeps the height
+## he found till then: Soldier._ground). Water carving its bed and bridge decks
+## are WaterMap.version's.
+var height_version := 0
 ## Ground height (m) at 4 samples per metre: shell holes and their thrown-up
 ## rims. The same craters are stamped on the server and every client, so the
 ## men lie in the same holes everywhere. Clients draw it (the ground mesh is
@@ -86,6 +91,7 @@ func _init(w: Variant) -> void:
 func install_landform(samples: PackedFloat32Array, crags := true) -> void:
 	landform_progress = 0.0
 	landform.heights = samples
+	height_version += 1
 	landform.drainage.clear()
 	landform.peak = 0.0
 	for h in samples:
@@ -114,6 +120,7 @@ func install_landform(samples: PackedFloat32Array, crags := true) -> void:
 		job.pixels[0] = 0.0
 	_bands(job, "deform_band", job.bands(DN))
 	dh = job.dh_out
+	height_version += 1
 	if deform_img:
 		deform_img.set_data(DN, DN, false, Image.FORMAT_RGF, job.pixels.to_byte_array())
 		deform_dirty.append(Rect2i(0, 0, DN, DN))
@@ -157,6 +164,7 @@ func _install_native() -> void:
 	var out: Array = rows.call("deform", lf.heights, lf.rocky, Landform._crags, lf.n, lf.half, Landform.STEP,
 		Landform.CRAG_CELLS, Landform.CRAG_METRES, DN, float(DRES), H, dh, deform_img != null)
 	dh = out[0]
+	height_version += 1
 	if deform_img:
 		var pixels: PackedFloat32Array = out[1]
 		deform_img.set_data(DN, DN, false, Image.FORMAT_RGF, pixels.to_byte_array())
@@ -771,8 +779,10 @@ func structure_changed(st: Variant, added := true) -> void:
 	if st.skind == StructureKind.TREE:
 		_tree_woods(st.position, 1 if added else -1)
 		return
-	if st.skind == StructureKind.TRENCH and world.atmo and world.atmo.trench_net:
-		world.atmo.trench_net.mark_dirty()
+	if st.skind == StructureKind.TRENCH:
+		height_version += 1
+		if world.atmo and world.atmo.trench_net:
+			world.atmo.trench_net.mark_dirty()
 	if st.skind == StructureKind.CAMO_NET:
 		_nets_changed(st, added)
 		return
@@ -1418,6 +1428,7 @@ func _stamp_crater(p: Vector3, size: float) -> void:
 			dh[i] = ground + clampf(nh, -1.4, 0.55)
 			if deform_img:
 				deform_img.set_pixel(x, z, Color(dh[i], ground, 0))
+	height_version += 1
 	var rect := Rect2i(x0, z0, x1 - x0 + 1, z1 - z0 + 1)
 	if deform_img:
 		deform_dirty.append(rect)

@@ -77,11 +77,13 @@ const WALKED_ARRIVED: i64 = 4;
 const WALKED_SCRIPTS: i64 = 5;
 const WALKED_BLOCKED: i64 = 6;
 /// and above them: `vaulting` is as WALKED_VAULTING says; he slid into
-/// cover; path_i moved on (to the answer's bits from 8 up)
+/// cover; path_i moved on (to the answer's bits from 9 up); he found the
+/// ground's height where he stepped to himself (floor_y)
 const WALKED_VAULT_SET: i64 = 16;
 const WALKED_VAULTING: i64 = 32;
 const WALKED_SLIDE: i64 = 64;
 const WALKED_PATH_I: i64 = 128;
+const WALKED_FLOOR: i64 = 256;
 // as Nav's kinds
 const NAV_LOW: u8 = 1;
 const NAV_SLOW: u8 = 2;
@@ -211,6 +213,8 @@ struct Man {
     stuck_p: Vector3,
     slide_cd: f64,
     last_dir: Vector3,
+    /// the ground's height where walk() last stepped to (WALKED_FLOOR)
+    floor_y: f64,
     /// the Soldier himself, and his route (Soldier.path, as his setter
     /// leaves it), for walk()
     me: Option<Gd<Node3D>>,
@@ -291,6 +295,7 @@ impl Default for Man {
             stuck_p: Vector3::ZERO,
             slide_cd: 0.0,
             last_dir: Vector3::FORWARD,
+            floor_y: 0.0,
             me: None,
             path: None,
         }
@@ -1039,6 +1044,8 @@ pub struct SoldierBody {
     slide_cd: PhantomVar<f64>,
     #[var(get = get_last_dir, set = set_last_dir)]
     last_dir: PhantomVar<Vector3>,
+    #[var(get = get_floor_y, set = set_floor_y)]
+    floor_y: PhantomVar<f64>,
 }
 
 #[godot_api]
@@ -1113,6 +1120,7 @@ impl IRefCounted for SoldierBody {
             stuck_p: PhantomVar::default(),
             slide_cd: PhantomVar::default(),
             last_dir: PhantomVar::default(),
+            floor_y: PhantomVar::default(),
         }
     }
 }
@@ -1190,6 +1198,7 @@ row_api!(SoldierBody, men, [
     stuck_p, get_stuck_p, set_stuck_p: Vector3;
     slide_cd, get_slide_cd, set_slide_cd: f64;
     last_dir, get_last_dir, set_last_dir: Vector3;
+    floor_y, get_floor_y, set_floor_y: f64;
 ]
     /// His row in the table, for the world's list of rows to run.
     #[func]
@@ -1283,7 +1292,8 @@ row_api!(SoldierBody, men, [
     /// (_face). Where the step needs more than that (a door may be in the
     /// way, trench works or trench ground near him, no ground held) it's
     /// handed back once the route's bookkeeping is done (WALKED_SCRIPTS:
-    /// Soldier._walk_rest walks it). `flags` packs WALK_*; the answer is a
+    /// Soldier._walk_rest walks it). `flags` packs WALK_*; `dh` and `deck` are the map's
+    /// heights and bridge decks (GroundView::height); the answer is a
     /// WALKED_* with its bits.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -1297,6 +1307,8 @@ row_api!(SoldierBody, men, [
         base_y: f64,
         gy: f64,
         gy_t: f64,
+        dh: PackedFloat32Array,
+        deck: PackedByteArray,
     ) -> i64 {
         let slot = self.row.slot;
         let mut pi = path_i;
@@ -1339,7 +1351,7 @@ row_api!(SoldierBody, men, [
         let mut moved_on = 0;
         if d < 0.3 {
             pi += 1;
-            moved_on = WALKED_PATH_I | pi << 8;
+            moved_on = WALKED_PATH_I | pi << 9;
             if pi >= n {
                 return moved_on
                     | if flags & WALK_PENDING != 0 {
@@ -1417,7 +1429,17 @@ row_api!(SoldierBody, men, [
         if !ok {
             return out | WALKED_BLOCKED;
         }
-        let floor_y = if hilly || time > gy_t {
+        // (on hills he looks at the ground at every step, so here, where he can)
+        let seen = if hilly {
+            ground.bind().height(next, dh.as_slice(), deck.as_slice())
+        } else {
+            None
+        };
+        let floor_y = if let Some(y) = seen {
+            TABLE.with_borrow_mut(|t| t.men[slot].floor_y = y);
+            out |= WALKED_FLOOR;
+            y
+        } else if hilly || time > gy_t {
             me.set_position(next);
             me.call("_ground", &[]).try_to::<f64>().unwrap_or(gy)
         } else {

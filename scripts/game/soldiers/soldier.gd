@@ -480,6 +480,10 @@ var hit_dirt_t: float:
 var fire_flee_t := 0.0  # (host) not shouting about the heat again before then (SoldierReflexes.flee_fire)
 var _gy := 0.0
 var _gy_t := -1.0
+## (hilly ground) Where he found `_gy`, and the ground's and the water's versions
+## then, added up as both only go up (-1: look again). See _ground.
+var _gy_at := Vector3.INF
+var _gy_v := -1
 # the behaviour tree (see SoldierBrain)
 var bt_path := ""  # the leaf that last acted
 var bt_cd := {}
@@ -2059,6 +2063,8 @@ const _WALKED_VAULT_SET := 16
 const _WALKED_VAULTING := 32
 const _WALKED_SLIDE := 64
 const _WALKED_PATH_I := 128
+const _WALKED_FLOOR := 256
+static var _no_deck := PackedByteArray()
 
 
 ## One tick of his walk along his route: whether he's travelling (false: no
@@ -2071,9 +2077,13 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 	var r: int = body.walk(path_i,
 			int(_path_pending) | int(goal_kind == MoveGoal.COVER) << 1 | int(backwards) << 2
 			| int(door_wait > 0.0 or (not world.door_cells.is_empty() and world.time > _door_t)) << 3,
-			dt, speed, world.time, base_y, _gy, _gy_t)
+			dt, speed, world.time, base_y, _gy, _gy_t, world.terrain.dh,
+			world.water.deck if world.water != null else _no_deck)
 	if r & _WALKED_PATH_I:
-		path_i = r >> 8
+		path_i = r >> 9
+	if r & _WALKED_FLOOR:
+		_gy = body.floor_y  # (as _ground would have found it)
+		_gy_v = -1
 	if r & _WALKED_VAULT_SET:
 		vaulting = r & _WALKED_VAULTING != 0
 	if r & _WALKED_SLIDE:
@@ -2289,9 +2299,21 @@ func _apply_sep(dt: float) -> void:
 
 ## Ground level under the soldier: about half a metre down inside a finished trench.
 func _ground() -> float:
-	if not world.terrain.landform.heights.is_empty() or world.time > _gy_t:
-		_gy_t = world.time + 0.3
-		_gy = world.ground_y(position)
+	var terrain := world.terrain
+	if terrain.landform.heights.is_empty():
+		if world.time > _gy_t:
+			_gy_t = world.time + 0.3
+			_gy = world.ground_y(position)
+		return _gy
+	# On hills a step changes it, so a man on the move looks every tick. One
+	# who stands where he stood has the height he found, until the ground
+	# changes. (Not by trench works: they're dug, and fall in, bit by bit.)
+	var at := position
+	var v := terrain.height_version + (world.water.version if world.water != null else 0)
+	if v != _gy_v or at.x != _gy_at.x or at.z != _gy_at.z:
+		_gy_at = at
+		_gy_v = v if world._trenches_at(at).is_empty() else -1
+		_gy = world.ground_y(at)
 	return _gy
 
 

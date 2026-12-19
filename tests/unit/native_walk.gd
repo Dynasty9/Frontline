@@ -40,6 +40,15 @@ func _world(hills: bool) -> World:
 		t.woods[t.idx_of(Vector3(x, 0, 0))] = 1
 		t.rubble[t.idx_of(Vector3(x, 0, 3))] = 1
 		t.crater[t.idx_of(Vector3(x, 0, 6))] = 1
+	if hills:
+		for x in range(-18, 20, 5):
+			t._stamp_crater(Vector3(x, 0, x * 0.5), 1.2)
+		# a bridge's deck over some of it
+		w.water = WaterMap.new(w)
+		w.water.deck.resize(64 * 64)
+		for x in range(2, 8):
+			for z in range(-4, 4):
+				w.water.deck[t.idx_of(Vector3(x, 0, z))] = 1
 	w.nav.recompute_all()
 	# slow going (Nav.SLOW) across the middle
 	for z in range(-2, 2):
@@ -91,7 +100,7 @@ func _walk_both(hills: bool, route: PackedVector3Array, cover: bool, ticks: int)
 				probe.path = men[0].path
 				probe.path_i = men[0].path_i
 				var r: int = probe.body.walk(probe.path_i, 0, 0.0, 0.0,
-						w.time, 0.0, 0.0, 99.0)
+						w.time, 0.0, 0.0, 99.0, w.terrain.dh, PackedByteArray())
 				if r & 15 != 5:
 					native_ticks += 1
 				probe.free()
@@ -101,7 +110,7 @@ func _walk_both(hills: bool, route: PackedVector3Array, cover: bool, ticks: int)
 		var b := men[1]
 		slid = slid or a.slide_t > 0.0
 		if a.position != b.position or a.rotation != b.rotation or a.path_i != b.path_i or moving[0] != moving[1] \
-				or a.slide_t != b.slide_t or a.vaulting != b.vaulting or a._last_dir != b._last_dir:
+				or a.slide_t != b.slide_t or a._gy != b._gy or a.vaulting != b.vaulting or a._last_dir != b._last_dir:
 			_fail("tick %d: native %s %s %d %s, script %s %s %d %s" % [k, a.position, a.rotation, a.path_i, moving[0],
 					b.position, b.rotation, b.path_i, moving[1]])
 			break

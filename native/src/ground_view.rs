@@ -94,6 +94,9 @@ impl Heights<'_> {
     }
 }
 
+/// TerrainMap.DRES: height samples a metre
+const DRES: usize = 2;
+
 /// Vector3.lerp, in its single precision.
 #[inline(always)]
 fn along(a: Vector3, b: Vector3, t: f64) -> Vector3 {
@@ -136,6 +139,29 @@ impl GroundView {
             (p.z as f64 / self.scell).floor() as i32,
         );
         self.trenches.contains_key(&k.to_variant())
+    }
+
+    /// World.ground_y(p) away from trench works, with the map's heights `dh`
+    /// and its bridge decks `deck` (none: empty). None where the scripts must
+    /// say: by trench works, not held, or arrays not the map's size.
+    pub(crate) fn height(&self, p: Vector3, dh: &[f32], deck: &[u8]) -> Option<f64> {
+        let dn = self.n * DRES;
+        if !self.held || dn < 2 || dh.len() != dn * dn {
+            return None;
+        }
+        if !deck.is_empty() && *deck.get(self.idx(p))? == 1 {
+            return Some(0.06); // (on a bridge deck, over the water)
+        }
+        if self.trench_works(p) {
+            return None;
+        }
+        let ground = Heights {
+            dh,
+            dn: dn as i64,
+            h: self.h,
+            dres: DRES as f64,
+        };
+        Some(ground.at(p))
     }
 
     /// The ground at `p`, and whether there's trench at `p` or `ahead`
