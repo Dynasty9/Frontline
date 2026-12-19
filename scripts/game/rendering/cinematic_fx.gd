@@ -434,30 +434,13 @@ func _build_sets(color: RID, depth: RID, velocity: RID, t: Dictionary, need_src:
 
 
 func _uniforms(shader: String, uniforms: Array[RDUniform]) -> RID:
-	var u := RDUniform.new()
-	u.uniform_type = RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER
-	u.binding = 0
-	u.add_id(_ubo)
-	var all: Array[RDUniform] = [u]
+	var all: Array[RDUniform] = [_params(_ubo)]
 	all.append_array(uniforms)
 	return UniformSetCacheRD.get_cache(_shaders[shader], 0, all)
 
 
 func _smp(binding: int, tex: RID) -> RDUniform:
-	var u := RDUniform.new()
-	u.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-	u.binding = binding
-	u.add_id(_sampler)
-	u.add_id(tex)
-	return u
-
-
-func _buf(binding: int, buf: RID) -> RDUniform:
-	var u := RDUniform.new()
-	u.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
-	u.binding = binding
-	u.add_id(buf)
-	return u
+	return _sampled(binding, _sampler, tex)
 
 
 # --- the passes ---------------------------------------------------------------

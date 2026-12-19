@@ -182,7 +182,8 @@ static func _patrol(c: CommanderAI, v: Vehicle, roles: Dictionary) -> void:
 		return
 	var best := _nearest_by_water(c, v)
 	var r: Dictionary = roles.get(v.eid, {})
-	if best and v.vdef.has("art") and not (best is Vehicle and best.is_boat()):
+	var bv := best as Vehicle
+	if best and v.vdef.has("art") and not (bv and bv.is_boat()):
 		# a warship doesn't close the beach to fight what's on it: her guns
 		# reach far inland (VehicleArtillery.tick); she stands off, broadside on,
 		# out of the reach of anything ashore, and lets them work
@@ -218,9 +219,11 @@ static func _nearest_by_water(c: CommanderAI, v: Vehicle) -> Entity:
 	for e: Entity in w.units_near(v.position, 260.0):
 		if e.team == c.team or e.team < 0 or e.gone or not e.visible_to_team(c.team):
 			continue
-		if e is Soldier and e.life != Soldier.Life.ALIVE:
+		var es := e as Soldier
+		if es and es.life != Soldier.Life.ALIVE:
 			continue
-		if e is Vehicle and e.is_air():
+		var ev := e as Vehicle
+		if ev and ev.is_air():
 			continue
 		var wp: Vector3 = w.nav.nearest_boat(e.position, 45.0)
 		if wp == Vector3.INF:
