@@ -102,11 +102,11 @@ func start(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	vfx.fire_views.set_fire(h, 1.0)
 	var ember: Decal = null
 	vfx.ground_scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
-	# (in the browser only where the ground there has room for it: WebDecals;
-	# the patch grows to 2.2 r as the front creeps out)
-	if Settings.get_v("decals") and vfx.room_for_ground_mark(p, r * 2.2):
+	# (not in the browser, where a patch of ground draws only 8 marks
+	# (WebDecals): there the fire's burnt ground is its one mark, and the
+	# glowing line of its bed shows it burning)
+	if Settings.get_v("decals") and not WebDecals.compat:
 		ember = ember_decal(Vector3(p.x, 0.0, p.z), r)
-		ember.set_meta(WebDecals.REACH, r * 2.2)
 	_ground_fires.append([h, 0.0, life, r, 0, ember])
 
 

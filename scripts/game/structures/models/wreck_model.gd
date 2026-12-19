@@ -109,8 +109,11 @@ static func ruin(wreck: Structure, wk: VehicleModels, rng: RandomNumberGenerator
 	if wreck.world.fx and wreck.world.fx.vfx and wreck.world.fx.vfx.scorch_tex:
 		# the ground it burnt on, black and ashen a few metres out all round
 		# it (a scorch's black heart is about half its size): two laid one
-		# over the other, the blacker the nearer the hull
-		for grow: float in [1.8, 1.3]:
+		# over the other, the blacker the nearer the hull (in the browser, where
+		# a patch of ground draws only 8 marks, one between the two, and only
+		# where there's room: WebDecals)
+		var grows: Array[float] = [1.55] if WebDecals.compat else [1.8, 1.3]
+		for grow: float in grows:
 			var burnt_ground := Decal.new()
 			burnt_ground.texture_albedo = wreck.world.fx.vfx.scorch_tex
 			burnt_ground.cull_mask = Res.GROUND_DECAL_LAYER
@@ -119,8 +122,11 @@ static func ruin(wreck: Structure, wk: VehicleModels, rng: RandomNumberGenerator
 			burnt_ground.lower_fade = 0.3
 			burnt_ground.rotation.y = rng.randf_range(-0.25, 0.25) + (PI if rng.randf() < 0.5 else 0.0)
 			burnt_ground.modulate = Color(1, 1, 1, 0.95)
-			burnt_ground.add_to_group(WebDecals.GROUP)
 			debris.add_child(burnt_ground)
+			if WebDecals.compat and burnt_ground.is_inside_tree() and not wreck.world.fx.vfx.room_for_ground_mark(WebDecals.decal_rect(burnt_ground)):
+				burnt_ground.queue_free()
+				continue
+			burnt_ground.add_to_group(WebDecals.GROUP)
 	var spread := maxf(3.5, wreck.size.z * 0.65)
 	var turn := Basis(Vector3.UP, wreck.rotation.y)
 	if wreck.world.atmo and wreck.world.atmo.grass:

@@ -765,11 +765,12 @@ const SCORCHES := 70
 const WEB_SCORCHES := 40
 
 
-## Whether a mark `d` across at p can go on the ground: always, but in the
-## browser only where every chunk and road tile under it has room, the
-## oldest scorch marks there moved off to make it (WebDecals).
-func room_for_ground_mark(p: Vector3, d: float) -> bool:
-	return not WebDecals.compat or WebDecals.off or WebDecals.make_room(get_tree(), WebDecals.footprint(p, d), _decals)
+## Whether a mark over `r` (WebDecals.footprint, decal_rect) can go on the
+## ground: always, but in the browser only where every chunk and road tile
+## under it has room, the oldest scorch marks there moved off to make it
+## (WebDecals).
+func room_for_ground_mark(r: Rect2) -> bool:
+	return not WebDecals.compat or WebDecals.off or WebDecals.make_room(get_tree(), r, _decals)
 
 
 ## FL_DEBUG_WEB_DECALS: every 5 s, how many ground marks the browser would
@@ -792,7 +793,8 @@ func _log_web_decals(dt: float) -> void:
 
 
 func scorch(p: Vector3, d: float, strength := 1.0) -> void:
-	if not room_for_ground_mark(p, d):
+	var turn := randf() * TAU
+	if not room_for_ground_mark(WebDecals.footprint(p, d, turn)):
 		return  # (what fills the ground there has to stay: this mark is left out)
 	var dc: Decal
 	if _decals.size() >= (WEB_SCORCHES if WebDecals.compat else SCORCHES):
@@ -811,7 +813,7 @@ func scorch(p: Vector3, d: float, strength := 1.0) -> void:
 		add_child(dc)
 	dc.size = Vector3(d, 1.0, d)
 	dc.global_position = p
-	dc.rotation.y = randf() * TAU
+	dc.rotation.y = turn
 	dc.modulate = Color(1, 1, 1, clampf(strength, 0.0, 1.0))
 	_decals.append([dc, 0.0, 150.0, dc.modulate.a])
 

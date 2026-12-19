@@ -52,19 +52,20 @@ func test_ground_cells_follow_the_64_m_chunks() -> void:
 
 func test_a_mark_over_a_chunk_edge_counts_on_both() -> void:
 	var r := WebDecals.cell_rect(Vector2i(4, 4))
-	var on_edge := WebDecals.footprint(Vector3(r.position.x, 0.0, r.get_center().y), 6.0)
+	var on_edge := WebDecals.footprint(Vector3(r.position.x, 0.0, r.get_center().y), 6.0, 0.0)
 	eq(WebDecals.cells_under(on_edge).size(), 2, "it reaches the chunks either side")
-	var in_middle := WebDecals.footprint(Vector3(r.get_center().x, 0.0, r.get_center().y), 6.0)
+	var in_middle := WebDecals.footprint(Vector3(r.get_center().x, 0.0, r.get_center().y), 6.0, 0.0)
 	eq(WebDecals.cells_under(in_middle).size(), 1, "one in a chunk's middle reaches that one")
 
 
 func test_a_turned_mark_fits_its_footprint() -> void:
 	var dc := _mark(Vector3(10, 0, 10), 8.0)
 	dc.rotation.y = PI / 4.0
-	var fp := WebDecals.footprint(Vector3(10, 0, 10), 8.0)
-	check(fp.encloses(WebDecals.decal_rect(dc)), "the footprint holds the mark however it is turned")
-	dc.set_meta(WebDecals.REACH, 20.0)
-	check(WebDecals.decal_rect(dc).size.x >= 20.0, "a growing ember patch counts at the size it reaches")
+	var fp := WebDecals.footprint(Vector3(10, 0, 10), 8.0, PI / 4.0)
+	var dr := WebDecals.decal_rect(dc)
+	near(fp.position, dr.position, 0.01, "the footprint is the box the turned mark is placed with")
+	near(fp.size, dr.size, 0.01, "and as big")
+	check(WebDecals.footprint(Vector3(10, 0, 10), 8.0, 0.0).size.x < fp.size.x, "square on, it reaches less far")
 
 
 func test_a_chunk_is_full_at_eight_marks() -> void:
@@ -73,21 +74,21 @@ func test_a_chunk_is_full_at_eight_marks() -> void:
 	var marks: Array[Rect2] = []
 	var p := _cell_middle(c)
 	for i in 7:
-		marks.append(WebDecals.footprint(p + Vector3(i * 3.0 - 9.0, 0, 0), 4.0))
-	var new := WebDecals.footprint(p, 4.0)
+		marks.append(WebDecals.footprint(p + Vector3(i * 3.0 - 9.0, 0, 0), 4.0, 0.0))
+	var new := WebDecals.footprint(p, 4.0, 0.0)
 	check(WebDecals.full(new, receivers, marks).is_empty(), "seven leave room for an eighth")
-	marks.append(WebDecals.footprint(p + Vector3(0, 0, 12), 4.0))
+	marks.append(WebDecals.footprint(p + Vector3(0, 0, 12), 4.0, 0.0))
 	eq(WebDecals.full(new, receivers, marks).size(), 1, "eight fill it")
-	var elsewhere := WebDecals.footprint(_cell_middle(Vector2i(5, 3)), 4.0)
+	var elsewhere := WebDecals.footprint(_cell_middle(Vector2i(5, 3)), 4.0, 0.0)
 	check(WebDecals.full(elsewhere, receivers, marks).is_empty(), "a mark that doesn't reach it isn't held back by it")
 
 
 func test_the_oldest_scorch_over_a_full_chunk_makes_room() -> void:
 	var crowded: Array[Rect2] = [WebDecals.cell_rect(Vector2i(2, 2))]
 	var kept: Array[Rect2] = [
-		WebDecals.footprint(_cell_middle(Vector2i(6, 6)), 4.0),
-		WebDecals.footprint(_cell_middle(Vector2i(2, 2)), 4.0),
-		WebDecals.footprint(_cell_middle(Vector2i(2, 2)), 4.0),
+		WebDecals.footprint(_cell_middle(Vector2i(6, 6)), 4.0, 0.0),
+		WebDecals.footprint(_cell_middle(Vector2i(2, 2)), 4.0, 0.0),
+		WebDecals.footprint(_cell_middle(Vector2i(2, 2)), 4.0, 0.0),
 	]
 	eq(WebDecals.oldest_over(crowded, kept), 1, "the oldest on that chunk, not the oldest anywhere")
 	kept.remove_at(2)
@@ -103,7 +104,7 @@ func test_make_room_moves_old_scorches_and_never_wrecks_marks() -> void:
 	var lasting: Array[Decal] = []
 	for i in 4:
 		lasting.append(_mark(p + Vector3(0, 0, i * 2.0 + 10.0), 4.0))
-	check(WebDecals.make_room(get_tree(), WebDecals.footprint(p, 4.0), scorches), "room made")
+	check(WebDecals.make_room(get_tree(), WebDecals.footprint(p, 4.0, 0.0), scorches), "room made")
 	eq(scorches.size(), 3, "the oldest scorch went")
 	for i in 3:
 		(scorches[i][0] as Decal).queue_free()
@@ -111,7 +112,7 @@ func test_make_room_moves_old_scorches_and_never_wrecks_marks() -> void:
 	await get_tree().process_frame
 	for i in 4:
 		lasting.append(_mark(p + Vector3(0, 0, -i * 2.0 - 10.0), 4.0))
-	check(not WebDecals.make_room(get_tree(), WebDecals.footprint(p, 4.0), scorches), "eight marks that must stay leave no room")
+	check(not WebDecals.make_room(get_tree(), WebDecals.footprint(p, 4.0, 0.0), scorches), "eight marks that must stay leave no room")
 
 
 func test_road_tiles_are_cut_by_chunk() -> void:

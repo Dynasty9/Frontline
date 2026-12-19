@@ -10,11 +10,11 @@ class_name WebDecals
 ## chunks (64 m at most) share their meshes but each is an instance of its own, and so
 ## is each road tile there (Atmosphere.road_mesh).
 ##
-## So before a scorch or ember mark is laid in the browser, every receiver
+## So before a scorch mark or a wreck's burnt ground is laid in the browser, every receiver
 ## under it (ground chunk or road tile) must hold fewer than 8 marks, counted
 ## by overlapping boxes as the renderer counts them. Where one is full, the
 ## oldest scorch mark over it makes room; where only marks that must stay
-## (wrecks' burnt ground, glowing embers) fill it, the new mark is left out.
+## (wrecks' burnt ground, craters) fill it, the new mark is left out.
 
 ## What a Compatibility mesh instance draws at most.
 const PER_INSTANCE := 8
@@ -33,17 +33,11 @@ static var compat := RenderingServer.get_current_rendering_method() == "gl_compa
 ## FL_WEB_DECALS_OFF: lay every mark and draw roads whole, as before this
 ## (to measure what the browser drops without it: report).
 static var off := OS.has_environment("FL_WEB_DECALS_OFF")
-## Metadata on a decal that grows (an ember patch): the size it grows to.
-const REACH := &"web_reach"
 
 
-## The ground under a decal: its box seen from above, grown by MARGIN. A
-## growing decal counts at the size it will reach.
+## The ground under a decal: its box seen from above, grown by MARGIN.
 static func decal_rect(dc: Decal) -> Rect2:
 	var size := dc.size
-	var reach: float = dc.get_meta(REACH, 0.0)
-	size.x = maxf(size.x, reach)
-	size.z = maxf(size.z, reach)
 	var b := dc.global_transform.basis
 	var h := size * 0.5
 	var ex := absf(b.x.x) * h.x + absf(b.y.x) * h.y + absf(b.z.x) * h.z
@@ -52,9 +46,10 @@ static func decal_rect(dc: Decal) -> Rect2:
 	return Rect2(p.x - ex, p.z - ez, ex * 2.0, ez * 2.0).grow(MARGIN)
 
 
-## The ground under a mark `d` across at p, whichever way it is turned.
-static func footprint(p: Vector3, d: float) -> Rect2:
-	var h := d * 0.5 * sqrt(2.0)
+## The ground under a square mark `d` across at p, turned `turn` about the
+## vertical (as decal_rect would find it, before the decal is placed).
+static func footprint(p: Vector3, d: float, turn: float) -> Rect2:
+	var h := d * 0.5 * (absf(cos(turn)) + absf(sin(turn)))
 	return Rect2(p.x - h, p.z - h, h * 2.0, h * 2.0).grow(MARGIN)
 
 

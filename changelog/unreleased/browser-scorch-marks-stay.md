@@ -1,11 +1,13 @@
 +++
-title = "Every scorch mark shows in the browser"
-summary = "Playing in the browser with Scorch marks & craters on, burn marks no longer vanish where a barrage or a grass fire leaves many close together, and they show on roads as well as fields."
+title = "Burn marks in the browser no longer vanish at random"
+summary = "Playing in the browser with Scorch marks & craters on, burnt ground round wrecks and grass fires shows properly. Where marks crowd together, the oldest makes way for the newest instead of random ones going missing."
 kind = "fixed"
 +++
 
-- The browser can draw only so many marks on one patch of ground. Where a barrage or a spreading grass fire
-  left more, most of them silently went missing, and roads showed almost none. Now the oldest burn mark in a
-  crowded patch makes way for the new one, so what you see is what's there.
-- Roads in the browser now take burn marks like the ground round them.
+- The browser can draw only 8 marks on one patch of ground. Where a barrage, a grass fire or a burning wreck left
+  more, some of them silently went missing, often the newest, and roads showed almost none. Now a crowded patch
+  lets its oldest burn mark go to make room for the new one.
+- Roads in the browser take burn marks like the ground round them.
+- In the browser a grass fire leaves one burnt patch rather than two marks laid one over the other, so a patch of
+  ground holds twice as many fires' marks. The glowing line of the fire itself is unchanged.
 - The desktop game is unchanged.
