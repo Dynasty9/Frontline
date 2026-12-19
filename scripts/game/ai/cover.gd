@@ -274,7 +274,7 @@ static func anchor_mat(st: Variant, i: int) -> int:
 static func best_near(world: Variant, p: Vector3, r: float, from: Vector3, taken: Array, group_center := Vector3.INF, group_radius := 0.0, search: Dictionary = {}) -> Array:
 	var best := []
 	var bs := -1e9
-	for st in StructureSearch.near(world, p, r + 2.0):
+	for st: Variant in world.structures_near(p, r + 2.0):
 		if not st.provides_cover():
 			continue
 		for i: Variant in st.anc_p.size():

@@ -62,11 +62,11 @@ func test_a_gun_looks_for_a_building_only_where_the_enemy_has_one() -> void:
 	var far := _put_up(w, "barracks", 1, Vector3(60, 0, 0), 4.0)
 	far.vis_mask = 1
 	check(gunnery._structure_target(Vector3.ZERO) == null, "Its own, the town's, wire and one out of reach are no targets")
-	var near := _put_up(w, "barracks", 1, Vector3(58, 0, 0), 4.0)
+	var close_by := _put_up(w, "barracks", 1, Vector3(58, 0, 0), 4.0)
 	check(gunnery._structure_target(Vector3.ZERO) == null, "Nobody has seen that one yet")
-	near.vis_mask = 1
-	check(gunnery._structure_target(Vector3.ZERO) == near, "An enemy building whose wall is in reach is shelled")
-	near.team = 0
+	close_by.vis_mask = 1
+	check(gunnery._structure_target(Vector3.ZERO) == close_by, "An enemy building whose wall is in reach is shelled")
+	close_by.team = 0
 	check(gunnery._structure_target(Vector3.ZERO) == null, "Taken, it's left alone")
 	tank.free()
 	for st: Structure in w.structures.duplicate():
