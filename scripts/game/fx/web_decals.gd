@@ -26,6 +26,9 @@ const ROAD_TILES := &"web_road_tile"
 const MARGIN := 0.5
 ## The side of the ground's chunks (Atmosphere builds them on a 64 m grid).
 const CHUNK := 64.0
+## Drawing with the Compatibility renderer (the browser's), where the limit
+## holds. (Not Vfx.gl, which a test sets to try the CPU particles alone.)
+static var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 ## FL_WEB_DECALS_OFF: lay every mark and draw roads whole, as before this
 ## (to measure what the browser drops without it: report).
 static var off := OS.has_environment("FL_WEB_DECALS_OFF")

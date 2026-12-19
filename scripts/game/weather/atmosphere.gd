@@ -2771,7 +2771,7 @@ func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
 ## the map showed only 8 on every road there was (WebDecals).
 func road_mesh(arrays: Array, team: int) -> MeshInstance3D:
 	var mi := _road_piece(arrays, team)
-	if Vfx.gl and not WebDecals.off and not arrays.is_empty():
+	if WebDecals.compat and not WebDecals.off and not arrays.is_empty():
 		mi.mesh = null
 		for tile in RoadRibbons.split_by_chunk(arrays):
 			var piece := _road_piece(tile, team)
