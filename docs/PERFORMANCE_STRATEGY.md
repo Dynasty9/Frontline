@@ -404,6 +404,37 @@ Measured the same way on the way there:
   0.6 of that. The battlefield overlay (`hud_overlay.gd`) wasn't hidden on its
   own, but its timers add up to more than any other part's.
 
+**The dummy renderer makes calls into the renderer look dear (19 December 2026).**
+The game draws on a thread of its own. Under `--rendering-driver dummy` that
+thread is idle, so every call into it (a `MultiMesh`'s `set_instance_*`, say)
+wakes it. With a renderer that is busy drawing, the calls only queue. The same
+benchmark both ways, main-thread time to write N particles to six rings, three
+calls a particle against one `multimesh_set_buffer` a ring (2-core cloud VM,
+medians):
+
+| Particles a frame | Dummy: calls / buffer | Forward+ on llvmpipe: calls / buffer |
+| --- | --- | --- |
+| 60 | 147 / 71 us | 39 / 57 us |
+| 300 | 834 / 197 us | 127 / 195 us |
+| 700 | 1965 / 424 us | 276 / 421 us |
+
+So a saving in renderer calls measured on the dummy renderer is not one until a
+real renderer shows it too: `GunFx.Ring.put` looked like 4 ms a frame in the
+profiler, and sending each ring as one buffer would have been slower in play.
+
+**Tried the same day and not kept** (480 + 20, map 2048, High, dummy renderer,
+blocks of 20 frames in one battle, each set against the mean of its neighbours):
+
+- **Skipping the view of distant men at rest** (nothing new from the host, his
+  turn and stride run out, the camera still or he still far off). About a third
+  of the men qualify over a combat run, 90% at its start and 15% at its height,
+  since men in a fight keep turning. The soldiers' view without posing went
+  4.70 -> 4.76 ms, lower in 8 of 34: the test cost what it saved.
+- **Asking where the pointer is once a frame, not five times** (on Linux each
+  is a trip to the X server, about 0.2 ms here). Input and camera: 0.80 -> 0.60
+  and 0.49 -> 0.37 ms in combat, 0.26 -> 0.24 on the march (39 of 74); no change
+  in the whole frame.
+
 ## The loop for every performance change
 
 1. Pick the largest measured item in the current breakdown.
