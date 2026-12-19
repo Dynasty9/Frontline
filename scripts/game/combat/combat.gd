@@ -262,31 +262,33 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
 	return false
 
 
-## A man's look round (Soldier._scan): can_see_from(eye, e, []) of each of
-## `found` (as Soldier.scan_candidates lists them, seven at most), as a bit
-## for each, the first the lowest. The physics world and the smoke are the same
-## for all of them, so they're made ready once; some 50 men a tick look round in
-## a big fight, at four or five things each.
-func look_round(eye: Vector3, found: Array) -> int:
+## A man's look round (Soldier._scan): can_see_from(eye, e, ex) of each of the
+## first LOOKS of `found` (as Soldier.scan_candidates lists them), as a bit for
+## each, the first the lowest. The physics world and the smoke are the same for
+## all of them, so they're made ready once: some 50 men a tick look round in a
+## big fight, at half a dozen things each.
+const LOOKS := 7
+
+func look_round(eye: Vector3, found: Array, ex: Array) -> int:
 	var seen := 0
-	if _sight == null:
-		for i in found.size():
-			if can_see_from(eye, found[i][1], []):
+	var n := mini(found.size(), LOOKS)
+	if _sight == null or not ex.is_empty():
+		for i in n:
+			if can_see_from(eye, found[i][1], ex):
 				seen |= 1 << i
 		return seen
-	if found.is_empty():
+	if n == 0:
 		return 0
 	_hand_space()
 	var smoky := _smoke_ready()
-	var bit := 1
-	for it: Array in found:
-		var v := it[1] as Vehicle
+	for i in n:
+		var e: Entity = found[i][1]
+		var v := e as Vehicle
 		if v != null:
 			if _sight.sees_vehicle(eye, v.position, v.rotation.y, v.body.get_rid() if v.body else RID(), smoky):
-				seen |= bit
-		elif _sight.sees_points(eye, (it[1] as Entity).exposed_points(), smoky):
-			seen |= bit
-		bit <<= 1
+				seen |= 1 << i
+		elif _sight.sees_points(eye, e.exposed_points(), smoky):
+			seen |= 1 << i
 	return seen
 
 

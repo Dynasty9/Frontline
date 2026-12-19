@@ -204,8 +204,8 @@ func test_a_look_round_sees_what_each_look_would() -> void:
 			if by_script.can_see_from(eye, found[k][1], []):
 				want |= 1 << k
 				seen += 1
-		eq(c.look_round(eye, found), want, "look round %d" % i)
-		eq(by_script.look_round(eye, found), want, "look round %d, by script" % i)
+		eq(c.look_round(eye, found, []), want, "look round %d" % i)
+		eq(by_script.look_round(eye, found, []), want, "look round %d, by script" % i)
 	check(seen > looks / 10 and seen < looks * 9 / 10, "a mix of seen and hidden (%d of %d seen)" % [seen, looks])
 	for e in things:
 		e.free()

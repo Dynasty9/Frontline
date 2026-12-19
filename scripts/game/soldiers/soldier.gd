@@ -1664,7 +1664,7 @@ func _scan_work() -> void:
 	for it: Array in arr:
 		near = minf(near, it[0])
 	_near_d2 = near
-	var seen := world.combat.look_round(eye, arr)
+	var seen := world.combat.look_round(eye, arr, get_exclude())
 	for it: Array in arr:
 		var e: Entity = it[1]
 		var sees := seen & 1 == 1
