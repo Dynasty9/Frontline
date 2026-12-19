@@ -129,6 +129,63 @@ func test_and_sliding_into_cover() -> void:
 	_walk_both(false, route, true, 200)
 
 
+## Shut doors on his way: the native step asks only the square he's on before
+## it walks on by itself, and the script's looks round each door as it did.
+## Both stop at the same door, open it after as long, and take their looks on
+## the same ticks, with the door's square passed, walked into and left behind.
+func test_and_a_shut_door_stops_him_as_it_does_in_the_script() -> void:
+	var route := PackedVector3Array([Vector3(-18, 0, -8), Vector3(-8, 0, -8), Vector3(8, 0, -8.4), Vector3(9, 0, 8)])
+	for held_up: bool in [false, true]:
+		var worlds: Array[World] = [_world(false), _world(false)]
+		var men: Array[Soldier] = []
+		var doors: Array[Structure] = []
+		for w in worlds:
+			var door := Structure.new()
+			door.world = w
+			door.position = Vector3(0, 0, -8.2)
+			door.yaw = PI / 2.0  # (its doorway across his way)
+			door.door_shut = true
+			w.add_door(door)
+			doors.append(door)
+			var s := _man(w, route[0])
+			s.path = route
+			s.path_i = 1
+			s.move_mode = 1
+			men.append(s)
+		var stood := 0
+		var by_script := 0
+		for k in 500:
+			for j in 2:
+				var w := worlds[j]
+				w.time = k / 30.0
+				w.bind_ground()
+				if held_up and k == 20:
+					men[j].body.hesit_t = 0.25  # (held up: he doesn't look till he's off again)
+				Soldier.native_walk = j == 0
+				var was := men[j].position
+				men[j]._move_tick_work(1.0 / 30.0, 3.2)
+				if j == 0 and was == men[j].position and men[j].door_wait > 0.0:
+					stood += 1
+				if j == 0 and w.door_cells.has(World.door_cell(was)):
+					by_script += 1
+			Soldier.native_walk = true
+			var a := men[0]
+			var b := men[1]
+			if a.position != b.position or a.rotation != b.rotation or a.path_i != b.path_i or a._door_t != b._door_t \
+					or a.door_wait != b.door_wait or doors[0].door_shut != doors[1].door_shut:
+				_fail("tick %d: native %s, looked %s, waits %s; script %s, looked %s, waits %s" % [k, a.position, a._door_t,
+						a.door_wait, b.position, b._door_t, b.door_wait])
+				break
+		check(by_script > 0, "he came by the door's square")
+		check(stood > 10, "he stopped at the door")
+		check(not doors[0].door_shut, "and opened it")
+		check(men[0].position.x > 5.0, "and went on through")
+		for d in doors:
+			d.free()
+		for w in worlds:
+			w.free()
+
+
 ## The ground the native step reads is TerrainMap's own cells as they were
 ## when the soldier loop took them: each change reads changed from the next
 ## hold, a change through the map's own writers lets them go at once (the step

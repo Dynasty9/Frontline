@@ -2433,3 +2433,66 @@ to 90 s, and up to 60 in one tick). Most of it is `HNav.route` searching from
 the start and the goal to every entrance of their squares, one search an
 entrance, and those could go to the native search in one call, as the route
 repairs' do; #967 was changing `hnav.gd` at the time.
+
+## Men on the move look for a door only where there is one (19 December 2026)
+
+Every 0.12 s a man on the move looks for a shut door in his way. On a map with
+houses that look handed his whole walking step back from native code to the
+script, door or no door: 118 of 469 steps a tick in a 480-man march on a
+generated map, at 22 us each with the profiler on, 2.6 ms of a 25.5 ms tick. The
+flat stress battle has no doors and hides it.
+
+A door in his way is always one listed under the 1.5 m square he stands on
+(`World.door_cells`). `Soldier._move_tick_work` now asks that square first, and
+only with a door listed there does the script walk the step. Otherwise he walks
+on natively and his look is noted as taken, on the same ticks as before: a man
+held up, waiting for his route or just arrived still hasn't looked.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048. Both builds side by side on the same battle, stepped one tick at a time in
+turn through the test port, 450 ticks from t=10 s, every battle ending on the
+same fingerprint; whole tick, ms, main -> this. "Merged" rows are on main at
+7a718e1, the others on 811e321:
+
+| case | mean | p50 | p95 | mean paired change (SE) | ticks quicker |
+| --- | --- | --- | --- | --- | --- |
+| march, seed 3, merged | 22.81 -> 20.91 | 22.27 -> 20.37 | 29.84 -> 27.25 | -1.90 (0.08) | 89% |
+| march, seed 5, merged | 24.11 -> 22.34 | 23.47 -> 21.70 | 30.98 -> 29.12 | -1.77 (0.10) | 91% |
+| combat, seed 5, merged | 24.72 -> 24.37 | 22.97 -> 22.77 | 36.83 -> 36.12 | -0.35 (0.22) | 54% |
+| march, seed 3 | 21.08 -> 19.24 | 20.58 -> 18.66 | 27.93 -> 25.05 | -1.84 (0.08) | 88% |
+| march, seed 5 | 23.34 -> 21.55 | 22.53 -> 20.86 | 30.92 -> 28.11 | -1.79 (0.12) | 87% |
+| march, seed 7 | 21.50 -> 19.69 | 20.97 -> 19.14 | 29.05 -> 26.36 | -1.81 (0.10) | 88% |
+| combat, seed 3 | 19.93 -> 19.91 | 18.93 -> 18.79 | 27.99 -> 28.50 | -0.01 (0.10) | 53% |
+| combat, seed 5 | 22.47 -> 22.26 | 21.41 -> 21.06 | 32.28 -> 32.41 | -0.21 (0.12) | 56% |
+| combat, seed 7 | 19.13 -> 18.98 | 18.11 -> 18.06 | 27.26 -> 26.72 | -0.15 (0.11) | 49% |
+| idle, seed 3 | 7.62 -> 7.63 | 7.43 -> 7.50 | 9.86 -> 9.82 | +0.01 (0.04) | 47% |
+| march, seed 3, flat map | 15.74 -> 15.91 | 15.49 -> 15.59 | 20.11 -> 20.46 | +0.17 (0.08) | 43% |
+| combat, seed 3, flat map | 17.93 -> 17.81 | 17.34 -> 17.16 | 24.00 -> 24.04 | -0.12 (0.11) | 50% |
+
+All but the two flat rows are `--stress-generated`. Main against itself (march,
+seed 3) read -0.39 (0.08), and with this build started first the same battle read
+2.07 ms (0.18) in its favour. So about 8% off a marching tick on a real map, and
+nothing to speak of in combat, where few men walk at once (under 0.4 ms, inside
+the noise), at rest or on the flat map.
+
+`tools/perf_ab.py --rounds 6 --warmup 8 --duration 8 -- --stress-generated`,
+seed 3, median paired change:
+
+| mode | soldiers | faster in | whole tick | faster in | tick p50 | faster in |
+| --- | --- | --- | --- | --- | --- | --- |
+| march, merged | -1.72 ms | 6 of 6 | -1.62 ms | 6 of 6 | -1.67 ms | 6 of 6 |
+| march | -2.66 ms | 6 of 6 | -3.27 ms | 6 of 6 | -3.21 ms | 6 of 6 |
+| combat | -0.38 ms | 5 of 6 | -0.61 ms | 5 of 6 | -0.61 ms | 5 of 6 |
+| idle, merged | -0.03 ms | 3 of 6 | -0.02 ms | 3 of 6 | +0.00 ms | 2 of 6 |
+
+Fights don't change: 90 of 90 fingerprints match main, and so does every
+behaviour counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town
+s2, trenches s2, naval s1, gdrill s1 and fire s1 for 60 s, AI battles on seeds 3
+and 7 for 180 s). Doors were kicked in or opened in five of those. Test:
+`native_walk.gd` walks a man up to a shut door both ways, tick for tick.
+
+Next: `HNav.route`'s two ends costed in one native call each, prototyped in #978
+(-0.93 ms in one of its combat battles, nothing in the other), can go on now that
+#967 is in. On the march, after this: the weapon tick's own sums 1.4 ms (475
+men, profiler on), `Soldier._alive` 1.2, `_move_tick_work` 0.7, `HNav._intra`
+0.7 and `Soldier._speed` 0.5 (943 calls: asked twice a man).

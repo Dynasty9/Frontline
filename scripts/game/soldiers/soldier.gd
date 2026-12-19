@@ -187,6 +187,7 @@ const FLANKED_DOT := -0.2  # fire from further round than this (cos) comes past 
 const LADDER_EXIT_SECONDS := 1.4
 const LADDER_TRANSFER_SECONDS := 0.8
 var door_st: Structure = null
+const DOOR_LOOK := 0.12  # s between his looks for a shut door in his way
 var _door_t := 0.0
 var goal := Vector3.ZERO
 var goal_kind := ""
@@ -2074,10 +2075,16 @@ const _WALKED_PATH_I := 128
 func _move_tick_work(dt: float, speed: float) -> bool:
 	if not native_walk:
 		return _walk_script(dt, speed)
+	# A door in his way is one listed under the square he stands on. With none
+	# there his look for one (every 0.12 s) is over before it starts, and the
+	# step needn't go back to the script for it.
+	var look_for_door := world.time > _door_t and not world.door_cells.is_empty()
+	var at_door := door_wait > 0.0 or (look_for_door and world.door_cells.has(World.door_cell(position)))
 	var r: int = body.walk(path_i,
-			int(_path_pending) | int(goal_kind == MoveGoal.COVER) << 1 | int(backwards) << 2
-			| int(door_wait > 0.0 or (not world.door_cells.is_empty() and world.time > _door_t)) << 3,
+			int(_path_pending) | int(goal_kind == MoveGoal.COVER) << 1 | int(backwards) << 2 | int(at_door) << 3,
 			dt, speed, world.time, base_y, _gy, _gy_t)
+	if look_for_door and r & _WALKED_VAULT_SET:
+		_door_t = world.time + DOOR_LOOK  # (he got as far as the step: he has looked)
 	if r & _WALKED_PATH_I:
 		path_i = r >> 8
 	if r & _WALKED_VAULT_SET:
@@ -2240,7 +2247,7 @@ func _door_tick(dt: float, dir: Vector3) -> bool:
 			door_st.open_door(self, door_kick)
 		door_st = null
 		return false
-	_door_t = world.time + 0.12
+	_door_t = world.time + DOOR_LOOK
 	var ds: Structure = world.door_in_way(position, dir)
 	if ds == null or life != Life.ALIVE:
 		return false
