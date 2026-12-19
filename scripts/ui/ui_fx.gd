@@ -54,7 +54,7 @@ static func fade(c: Color, a: float) -> Color:
 static func panel(ci: CanvasItem, r: Rect2, a := 1.0) -> void:
 	if r.size.x <= 0.0 or r.size.y <= 0.0 or a <= 0.0:
 		return
-	ci.draw_rect(r, fade(UiKit.panel_shade(1.0, 0.92), a))
+	ci.draw_rect(r, fade(UiKit.panel_shade(0.92), a))
 	UiKit.ticks(ci, r, fade(UiKit.RULE2, a), UiKit.TICK_ARM, UiKit.TICK_GAP * 0.5)
 
 
