@@ -3,7 +3,8 @@ extends UnitTest
 ## any threat reaches, so HNav.set_danger compares only those (and the ones
 ## hot last time) with the old map. That holds only if `hot` names every
 ## cluster above nought, each once, and the weights come out as a pass over
-## every cluster gave them.
+## every cluster gave them. A cluster's points are then weighed in one native
+## call, which must leave the graph as a call for each point did.
 
 
 ## Rules._threat as it was before: every cluster centre a Vector3.
@@ -54,3 +55,76 @@ func test_every_hot_cluster_listed_once_and_the_map_bit_for_bit_the_same() -> vo
 				above += 1
 				check(listed.has(ci), "trial %d: cluster %d is hot but not listed" % [trial, ci])
 		eq(listed.size(), above, "trial %d: only hot clusters listed" % trial)
+
+
+## HNav._danger_cell as it was before: a call for every point.
+func _weigh_one_by_one(h: HNav, team: int, old: PackedFloat32Array, values: PackedFloat32Array) -> void:
+	for ci in HNav.NCC:
+		if absf(old[ci] - values[ci]) < 0.05:
+			continue
+		var f := 1.0 + values[ci]
+		for id: int in h.cl_nodes[ci]:
+			h.g_team[team].set_point_weight_scale(id, f)
+		for m: int in h.cl_mids[ci]:
+			h.g_team[team].set_point_weight_scale(m, float(h.node_base[m]) * f)
+
+
+func test_a_cluster_weighed_whole_is_weighed_as_point_by_point() -> void:
+	assert(ClassDB.class_exists("RouteGraph"))
+	MapDims.N = 96
+	MapDims.HALF = 48.0
+	Nav.N = 96
+	Nav.H = 48.0
+	HNav.C = 16
+	HNav.NC = 6
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	var whole := Nav.new()
+	var single := Nav.new()
+	# rough ground: walls to go round and cells of every weight, so the links
+	# of a cluster all differ
+	for i in 2600:
+		var c := Vector2i(rng.randi_range(0, 95), rng.randi_range(0, 95))
+		var solid := rng.randf() < 0.35
+		var weight := rng.randf_range(0.3, 4.0)
+		for nav: Nav in [whole, single] as Array[Nav]:
+			nav.inf.set_point_solid(c, solid)
+			nav.inf.set_point_weight_scale(c, weight)
+			nav.hnav_i.mark_dirty(c)
+	var a: HNav = whole.hnav_i
+	var b: HNav = single.hnav_i
+	a.build()
+	b.build()
+	check(a.node_base == b.node_base and a.node_base.size() > 200, "The same links on both (%d)" % a.node_base.size())
+	var calm := PackedFloat32Array()
+	calm.resize(HNav.NCC)
+	var was: Array[PackedFloat32Array] = [calm, calm]
+	var routes := 0
+	var wary := 0
+	for turn in 12:
+		for t in 2:
+			var dm := PackedFloat32Array()
+			dm.resize(HNav.NCC)
+			if turn % 5 != 4:  # (and now and then nobody is in sight)
+				for i in rng.randi_range(1, 20):
+					dm[rng.randi_range(0, HNav.NCC - 1)] = rng.randf_range(0.0, 4.0)
+			a.set_danger(t, dm)
+			_weigh_one_by_one(b, t, was[t], dm)
+			b.danger[t] = dm
+			was[t] = dm
+		for g in 3:
+			for id: int in a.node_cl:
+				if a.graphs[g].get_point_weight_scale(id) != b.graphs[g].get_point_weight_scale(id):
+					check(false, "turn %d: point %d of graph %d weighs something else" % [turn, id, g])
+					return
+		for q in 30:
+			var from := Vector2i(rng.randi_range(0, 95), rng.randi_range(0, 95))
+			var to := Vector2i(rng.randi_range(0, 95), rng.randi_range(0, 95))
+			if whole.inf.is_point_solid(from) or whole.inf.is_point_solid(to):
+				continue
+			var careful := a.route(from, to, q % 2, 1.0)
+			eq(careful, b.route(from, to, q % 2, 1.0), "turn %d: the same careful route" % turn)
+			routes += 1
+			if careful != a.route(from, to, -1, 0.0):
+				wary += 1
+	check(routes > 100 and wary > 10, "Routes were compared (%d), some led round the danger (%d)" % [routes, wary])
