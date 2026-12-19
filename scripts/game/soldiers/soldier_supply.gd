@@ -83,10 +83,11 @@ static func resupply_tick(s: Soldier, dt: float) -> void:
 		s._choose_act(true)
 		return
 	s.act = Soldier.Act.IDLE
-	if t is Soldier:
-		if t.loot > 0:
-			var take := mini(int(s.wdef.ammo) - s.total_ammo(), t.loot)
-			t.loot -= take
+	var ts := t as Soldier
+	if ts:
+		if ts.loot > 0:
+			var take := mini(int(s.wdef.ammo) - s.total_ammo(), ts.loot)
+			ts.loot -= take
 			s.reserve += take
 			s.say("Got ammo.")
 		s._return_to_hold()
