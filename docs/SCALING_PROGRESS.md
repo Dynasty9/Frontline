@@ -2122,3 +2122,56 @@ Next: on this map a man at a halt still works out the height of the ground
 under him each time he ticks (`Soldier._ground` 1.4 ms with the profiler on,
 328 calls), and the p95 tick is still 1.5 times the median one: find which
 system makes the slow ticks slow.
+
+## Who is still in the house, asked of one house (19 December 2026)
+
+A man clearing a house asks every tick whether anyone his squad knows of is
+still inside. To find out, he worked out which house every one of them was in,
+dozens in a big fight, and compared each with the one he was at. With the
+squads' own lists of contacts in buildings, kept for breachers, that was 290
+house lookups a tick once the men had reached the houses of a generated map
+(combat, 45 to 70 s of running time, profiler on).
+
+- `Squad.contact_in` goes over the squad's flat copy of its contacts and asks
+  first how far each is from that one house. Only a man on its floor has his
+  own house looked up (floors can overlap, and then he is in one of them).
+- `Squad.building_contacts` passes over a man whose cell has no floor in it
+  before it looks at the man. Most are out in the open.
+
+The answers are the same, so fights don't change: 90 of 90 fingerprints match
+main (every 10 s; breach s2 and s4, town s2, attack s3, tactics s5, trenches s2,
+tank s1, gdrill s1 and fire s1 for 60 s, AI battles on seeds 3 and 7 for 180 s),
+and so do all the battles below.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, combat,
+map 2048, `--stress-generated`, against main at 23d9166. Both builds side by
+side on the same battle, stepped one tick at a time in turn through the test
+port, 600 ticks from t=30 s, when houses are being cleared; ms a tick,
+main -> this:
+
+| seed | started first | mean | p50 | p95 | mean paired change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| 3 | main | 38.04 -> 35.96 | 36.64 -> 35.32 | 52.11 -> 49.29 | -2.08 (0.23) |
+| 5 | main | 34.64 -> 33.58 | 33.35 -> 32.16 | 49.02 -> 47.74 | -1.06 (0.22) |
+| 7 | main | 38.35 -> 37.59 | 36.60 -> 35.91 | 55.50 -> 53.30 | -0.76 (0.28) |
+| 3 | this | 34.04 -> 32.76 | 33.42 -> 31.91 | 46.29 -> 45.00 | -1.28 (0.17) |
+| 5 | this | 33.11 -> 31.87 | 31.83 -> 30.88 | 47.14 -> 45.24 | -1.24 (0.20) |
+| 7 | this | 35.48 -> 34.01 | 33.78 -> 32.34 | 50.35 -> 47.32 | -1.47 (0.22) |
+
+Main against itself the same way (seed 3): -0.52 (0.33). Before the men reach
+the houses (450 ticks from t=10 s) there is next to nothing to save: -0.20
+(0.08), -0.09 (0.09) and -0.05 (0.09) on seeds 3, 5 and 7.
+
+| `tools/perf_ab.py --mode combat --rounds 6 --warmup 30 --duration 12 -- --stress-generated` | main | this | median paired change | faster in |
+| --- | --- | --- | --- | --- |
+| soldiers | 19.39 ms | 17.79 ms | -1.55 (-8%) | 6 of 6 |
+| tick total | 30.74 ms | 29.06 ms | -1.63 (-5%) | 6 of 6 |
+| tick p50 | 29.98 ms | 28.29 ms | -1.51 (-5%) | 6 of 6 |
+
+March and idle were not measured: nobody clears a house there. Test:
+`squad_contacts.gd`.
+
+Next, on the same battle (profiler on): `StructureSearch.near` 0.5 ms for 14
+calls, `Squad.threat_points` 0.4, `SquadBrain._friends_near` 0.35, and
+`SoldierBrain.grenade_close` 0.25, where every man who thinks goes over every
+round in the air.
