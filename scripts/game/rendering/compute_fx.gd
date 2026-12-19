@@ -42,6 +42,24 @@ static func _compute_shader(device: RenderingDevice, source: String, name: Strin
 	return sh
 
 
+## A uniform buffer of `bytes` bytes on `device` (a pass's settings), all
+## zero until the first frame writes it.
+static func _zeroed_ubo(device: RenderingDevice, bytes: int) -> RID:
+	return device.uniform_buffer_create(bytes, _zeros(bytes))
+
+
+## A storage buffer of `bytes` bytes on `device`, all zero until a pass
+## writes it.
+static func _zeroed_storage(device: RenderingDevice, bytes: int) -> RID:
+	return device.storage_buffer_create(bytes, _zeros(bytes))
+
+
+static func _zeros(bytes: int) -> PackedByteArray:
+	var zero := PackedByteArray()
+	zero.resize(bytes)
+	return zero
+
+
 ## Frees the effect's GPU objects on the render thread, which owns them: with
 ## the renderer on a thread of its own, freeing them from the main thread is
 ## refused (and they leak).

@@ -329,7 +329,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			p *= Ballistics.drop_k(cart, dist, _tall(tgt), Ballistics.RANGE_ERR_SIGHT if shooter is Vehicle or w.has("aim") else Ballistics.RANGE_ERR_EYE)
 		p *= tgt.hit_factor()
 		if shooter is Soldier:
-			p *= 1.0 - shooter.suppression * 0.0065
+			p *= 1.0 - (shooter as Soldier).suppression * 0.0065
 		if world.rules.has_upgrade(shooter.team, "optics"):
 			p *= 1.15
 		if tgt is Soldier:
@@ -372,7 +372,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			if world.rng.randf() < Cover.PASS[m][Cover.pen_class(w)]:
 				through = true
 				dmg_k = Cover.PASS_DMG[m]
-				ent.take_damage(float(w.dmg) * 0.05, shooter)
+				(ent as Structure).take_damage(float(w.dmg) * 0.05, shooter)
 				if world.settings.get("debug", false):
 					world.stat("t%d_pen" % shooter.team)
 				if not hit:
@@ -386,10 +386,11 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			impact = Fx.HIT_DIRT
 			hit = false
 			if ent is Vehicle:
-				impact = ent.bullet_hit(hp, dir, w, shooter, spent)
+				impact = (ent as Vehicle).bullet_hit(hp, dir, w, shooter, spent)
 			elif ent is Structure:
-				ent.take_damage(float(w.dmg) * 0.05, shooter)
-				impact = Fx.surface_of(ent, hp)
+				var st := ent as Structure
+				st.take_damage(float(w.dmg) * 0.05, shooter)
+				impact = Fx.surface_of(st, hp)
 	if end.y < 0.0:
 		var t := muzzle.y / maxf(0.001, muzzle.y - end.y)
 		end = muzzle.lerp(end, t)
@@ -400,12 +401,12 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			var dmg := float(w.dmg) * world.rng.randf_range(0.8, 1.2) * dmg_k * Ballistics.dmg_k(cart, dist)
 			if world.rng.randf() < 0.08:
 				dmg *= 2.5
-			tgt.take_damage(dmg, shooter, dir, "bullet")
+			(tgt as Soldier).take_damage(dmg, shooter, dir, "bullet")
 			impact = 2
 			if w.has("aim") and shooter is Soldier:
 				(shooter as Soldier).sniped(tgt as Soldier)
 		elif tgt is Drone:
-			tgt.shot_down()
+			(tgt as Drone).shot_down()
 			impact = 3
 		elif Paradrop.is_plane(tgt):
 			# a transport on its drop run: flak guns are made for it, anything else barely marks it
@@ -520,7 +521,7 @@ func fire_rocket(s: Soldier, t: Entity) -> void:
 	var aim := t.center_point()
 	var dist := from.distance_to(aim)
 	if t is Vehicle:
-		aim += t.velocity * (dist / 60.0)
+		aim += (t as Vehicle).velocity * (dist / 60.0)
 	aim += Vector3(world.rng.randf_range(-1, 1), world.rng.randf_range(-0.5, 0.5), world.rng.randf_range(-1, 1)) * dist * 0.025
 	var dir := (aim - from).normalized()
 	world.spawn("projectile", {"ptype": ProjectileKind.ROCKET, "team": s.team, "pos": from, "vel": dir * 60.0, "thrower": s.eid})
@@ -590,7 +591,7 @@ func fire_at(src: Soldier, from: Vector3, t: Entity, guided: bool) -> void:
 		world.fx_event([Fx.LAUNCH, from, dir])
 	else:
 		if t is Vehicle:
-			aim += t.velocity * (dist / 90.0)
+			aim += (t as Vehicle).velocity * (dist / 90.0)
 		aim += Vector3(world.rng.randf_range(-1, 1), world.rng.randf_range(-0.3, 0.3), world.rng.randf_range(-1, 1)) * dist * 0.012
 		var dir2 := (aim - from).normalized()
 		world.spawn("projectile", {"ptype": ProjectileKind.RECOILLESS, "team": src.team, "pos": from, "vel": dir2 * 90.0, "thrower": src.eid})
