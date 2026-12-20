@@ -105,10 +105,7 @@ static func _beam(root: Node3D, c: Vector3, ax: Vector3, side: Vector3, s: Vecto
 
 
 static func _commit(v: PackedVector3Array, n: PackedVector3Array, uv := PackedVector2Array()) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = n
+	var arrays := MeshArrays.surface(v, n)
 	if not uv.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = uv
 	return MeshArrays.kept_mesh(arrays)

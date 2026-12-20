@@ -305,10 +305,7 @@ static func _crown(length: float, width: float, col: Color, layout: int) -> Arra
 		var xf := Transform3D(Basis(Vector3.UP, 0.0 if end else twist) * Basis(Vector3.BACK, 0.0 if end else -lean), Vector3(x + t * 0.5, 0.0, r.randf_range(-0.015, 0.015)))
 		_stone(v, n, c, tint, xf, t - 0.006, w, h, r, end)
 		x += t
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = n
+	var arrays := MeshArrays.surface(v, n)
 	arrays[Mesh.ARRAY_COLOR] = c
 	return MeshArrays.kept_mesh(arrays)
 
