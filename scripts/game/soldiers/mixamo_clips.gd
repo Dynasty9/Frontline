@@ -90,7 +90,8 @@ static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
 	var cache_key := actor.model_asset + str(gameplay)
 	prepare(actor, gameplay, -1)
 	var library: AnimationLibrary = libraries[cache_key]
-	actor.native_player.add_animation_library("", library)
+	actor.native_clips = library
+	actor.native_player.add_animation_library("", AnimationLibrary.new())
 	# (a man with a weapon of his own has no magazine to measure)
 	var measured_key := cache_key + str(actor.magazine.mesh != null)
 	if not _measured.has(measured_key):
@@ -108,7 +109,7 @@ static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
 	actor.magazine.hand_socket = m.magazine
 	actor.weapon.transform = m.weapon
 	actor._socket_ready = false
-	actor.native_player.play("mixamo_basic_shooter__rifle_aiming_idle", 0.0)
+	actor.play_native("mixamo_basic_shooter__rifle_aiming_idle")
 	actor.native_player.advance(0.0)
 	return paths
 
@@ -128,7 +129,7 @@ static func _measure(actor: SkinnedRifleman, library: AnimationLibrary, paths: D
 			var track := hit_clip.find_track(path, Animation.TYPE_ROTATION_3D)
 			if track >= 0: tracks.append([index, track, hit_clip.rotation_track_interpolate(track, 0.0)])
 		hits[hit_key.begins_with("mixamo_prone__")] = [hit_clip, tracks]
-	actor.native_player.play("mixamo_basic_shooter__rifle_aiming_idle", 0.0)
+	actor.play_native("mixamo_basic_shooter__rifle_aiming_idle")
 	actor.native_player.advance(0.0)
 	actor.calibrate_native_weapon()
 	var aim_socket := actor.native_socket
@@ -143,7 +144,7 @@ static func _measure(actor: SkinnedRifleman, library: AnimationLibrary, paths: D
 	var support := (actor.joint("RightHand") * aim_socket).basis.inverse() * actor.joint("LeftHand").basis
 	for key: Variant in paths:
 		if "reloading" not in key: continue
-		actor.native_player.play(key, 0.0)
+		actor.play_native(key)
 		actor.native_player.advance(0.0)
 		actor.calibrate_native_weapon()
 		sockets[key] = actor.native_socket
