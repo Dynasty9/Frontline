@@ -2365,14 +2365,7 @@ func _settle_y(dt: float) -> void:
 
 func _settle_y_work(dt: float) -> void:
 	var settled := position
-	# On a flat map the last height holds until the next sample. On
-	# hills it holds while both his feet and the ground stay put.
-	var floor_y := base_y + _gy
-	if _gy_rev == world.terrain.heights_rev:
-		if settled.x != _gy_x or settled.z != _gy_z:
-			floor_y = base_y + _ground()
-	elif world.time > _gy_t or not world.terrain.landform.heights.is_empty():
-		floor_y = base_y + _ground()
+	var floor_y := base_y + _ground()
 	if settled.y == floor_y:
 		return  # (down on it already)
 	var from := settled.y
