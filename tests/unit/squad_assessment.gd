@@ -1,5 +1,9 @@
 extends UnitTest
 class VisibleCombat extends Combat:
+	func _init(w: World) -> void:
+		super(w)
+		_sight = null  # (a look round asks can_see_from, below, of each thing)
+
 	func can_see_from(_eye: Vector3, _entity: Entity, _exclude: Array) -> bool:
 		return true
 

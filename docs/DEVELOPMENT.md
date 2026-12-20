@@ -1256,6 +1256,12 @@ The rifle in a soldier's hands gets its levels where it's split from its magazin
 by `tests/unit/rifle_levels.gd`). Cutting a mesh up and adding the pieces as new surfaces drops the levels it was
 imported with, so a new split must make its own.
 
+The soldier himself gets his where his character is built (`SoldierLevels`, held true by `tests/unit/soldier_levels.gd`).
+Both use `JoinedLods` (`scripts/game/rendering/joined_lods.gd`), for a mesh whose corners are split nearly everywhere:
+the engine's simplifier then drops whole parts and says the result is so far off that it's never drawn. Before trusting
+an imported mesh's levels, read how far off each says it is, not only that it has some: `--lod-audit` counts a mesh as
+covered whichever of its levels are ever used.
+
 `--lod-audit` (with `--shot-at`) prints, for each script that owns meshes in a rendered battle, its instances,
 triangles and shadow triangles by kind of cover (`mesh`, `range`, `range+mesh`, `distant` or `none`), the frame's
 scene and shadow objects, primitives and draws, and which scripts run every frame (`ModelLod`,

@@ -895,6 +895,36 @@ row_api!(SquadBody, squads, [
         });
     }
 
+    /// Which of a squad's contacts (Squad._tp_pos, _tp_t) it has had word of
+    /// in the last `max_age` seconds and within `reach` of `origin` on the
+    /// ground, by their places in its lists, the nearest first (those as far
+    /// off as each other in the lists' order).
+    #[func]
+    fn nearest_contacts(
+        at: PackedVector3Array,
+        seen: PackedFloat64Array,
+        origin: Vector3,
+        now: f64,
+        max_age: f64,
+        reach: f64,
+    ) -> PackedInt32Array {
+        let (ox, oz) = (f64::from(origin.x), f64::from(origin.z));
+        let mut near: Vec<(f64, i32)> = (at.as_slice().iter())
+            .zip(seen.as_slice())
+            .enumerate()
+            .filter_map(|(i, (p, t))| {
+                if now - t > max_age {
+                    return None;
+                }
+                let (dx, dz) = (f64::from(p.x) - ox, f64::from(p.z) - oz);
+                let d2 = dx * dx + dz * dz;
+                (d2 <= reach * reach).then_some((d2, i as i32))
+            })
+            .collect();
+        near.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        near.iter().map(|&(_, i)| i).collect()
+    }
+
     /// The squad to ask when the copy is out of date.
     #[func]
     fn set_owner(&mut self, owner: Gd<Object>) {

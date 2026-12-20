@@ -429,15 +429,7 @@ static func _tube(r: float, h: float, segs: int) -> Mesh:
 		return Res.cyl(r, r, h, segs)
 	var key := "tu%.3f,%.3f,%d" % [r, h, segs]
 	if not _meshes.has(key):
-		var m := CylinderMesh.new()
-		m.top_radius = r
-		m.bottom_radius = r
-		m.height = h
-		m.radial_segments = segs
-		m.rings = 1
-		m.cap_top = false
-		m.cap_bottom = false
-		_meshes[key] = m
+		_meshes[key] = VehicleBody.drum_mesh(r, r, h, segs, false, false, false, 1)
 	return _meshes[key]
 
 

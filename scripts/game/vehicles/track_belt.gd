@@ -147,6 +147,7 @@ func _finish(shoe: SurfaceTool, count: int, key: String) -> void:
 		var shade := 0.85 + 0.15 * fposmod(i * 0.618, 1.0)
 		_colors.append(Color(shade, shade, shade, 1))
 	_pose()
+	ShadowProxies.cast_copies_through_proxy(self)
 
 ## A part of the shoe in `color`; given a `rub` colour, its faces turned
 ## along `along` (either way, in the shoe's space) take that instead.

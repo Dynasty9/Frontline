@@ -98,3 +98,85 @@ func test_merged_meshes_made_on_a_worker_match() -> void:
 	Mats.bench = was_bench
 	assert(made[0].size() == 3, "two materials and a shadow proxy, got %d" % made[0].size())
 	assert(made[0] == made[1], "worker-made meshes differ: %s against %s" % [made[1], made[0]])
+
+
+## A block whose fences come to hundreds of thousands of corners is made as
+## several meshes, each small enough for its step (Mats.STEP_CAP), and its
+## shadow too: the same triangles in the same order, on a worker or not, and
+## each part's lighter versions still its own.
+func test_big_merged_meshes_are_cut_small() -> void:
+	var was_async := Mats.async_meshes
+	# a thin rail (it goes from the far levels) and a part that's always drawn,
+	# each of some 10,000 corners, in turn
+	var rail := _dense_box(Vector3(2.0, 0.04, 0.04))
+	var block := _dense_box(Vector3(2.0, 3.0, 3.0))
+	for async: bool in [false, true]:
+		Mats.async_meshes = async
+		var bake := Mats.Bake.new()
+		for i: int in 20:
+			bake.part(rail if i % 2 == 0 else block, Mats.get_mat("brick"), Transform3D(Basis(), Vector3(i * 3, 0, 0)), Color(0.1 + i * 0.04, 0.4, 0.3))
+		bake.part(Res.box(Vector3(2, 1, 3)), Mats.get_mat("concrete"), Transform3D(Basis(), Vector3(0, 0, 9)))
+		var want: Array = bake.groups.values().duplicate()
+		var corners := 0
+		for g: Dictionary in want:
+			corners += (g.v as PackedVector3Array).size()
+		assert((want[0].v as PackedVector3Array).size() > Mats.STEP_CAP * 2, "the test's block is big enough to cut")
+		var root := Node3D.new()
+		var steps: Array[Callable] = bake.commit_steps(root)
+		Mats.steps_block = true
+		for step: Callable in steps:
+			step.call()
+		Mats.steps_block = false
+		var seen := PackedVector3Array()
+		var colours := PackedColorArray()
+		var shadow := PackedVector3Array()
+		var lighter := 0
+		for child in root.get_children():
+			var mi := child as MeshInstance3D
+			var arrays := mi.mesh.surface_get_arrays(0)
+			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			assert(v.size() <= Mats.STEP_CAP and v.size() % 3 == 0, "a mesh of %d corners" % v.size())
+			if mi.has_meta(&"shadow_proxy"):
+				shadow.append_array(v)
+				continue
+			seen.append_array(v)
+			colours.append_array(arrays[Mesh.ARRAY_COLOR])
+			for part: Array in (mi.mesh.get_meta(&"lod_parts", {}) as Dictionary).get(0, []):
+				assert(int(part[0]) >= 0 and int(part[0]) + int(part[1]) <= v.size(), "a part's lighter versions lie in its own mesh")
+				lighter += 1
+		var all := PackedVector3Array()
+		for g: Dictionary in want:
+			all.append_array(g.v)
+		assert(seen.size() == corners and seen == all, "the same corners in the same order")
+		assert(shadow == all, "the shadow has them all too")
+		assert(colours.size() == corners, "each with its colour")
+		assert(lighter == _lod_parts(want), "%d parts with lighter versions, not %d" % [lighter, _lod_parts(want)])
+		root.free()
+	Mats.async_meshes = was_async
+
+
+## A part with lighter versions is never cut through, even one over the cap.
+func test_cuts_keep_parts_whole() -> void:
+	var v := PackedVector3Array()
+	v.resize(300)
+	var chain := [[0.1, PackedInt32Array()]]
+	assert(Mats._cut_ends({"v": v}, 300) == PackedInt32Array([300]), "nothing to cut")
+	assert(Mats._cut_ends({"v": v}, 100) == PackedInt32Array([99, 198, 297, 300]), "whole triangles")
+	var g := {"v": v, "lod": [[30, 30, chain, 1.0], [90, 60, chain, 1.0], [150, 120, chain, 1.0]]}
+	assert(Mats._cut_ends(g, 100) == PackedInt32Array([90, 150, 270, 300]), "between the parts: %s" % Mats._cut_ends(g, 100))
+
+
+static func _dense_box(size: Vector3) -> BoxMesh:
+	var box := BoxMesh.new()
+	box.size = size
+	box.subdivide_width = 20
+	box.subdivide_height = 18
+	box.subdivide_depth = 18
+	return box
+
+
+static func _lod_parts(groups: Array) -> int:
+	var n := 0
+	for g: Dictionary in groups:
+		n += (g.get("lod", []) as Array).size()
+	return n

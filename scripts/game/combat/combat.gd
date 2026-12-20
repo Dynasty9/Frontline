@@ -123,7 +123,7 @@ var _smoke_frame := -1
 var _smoke_set: RefCounted = ClassDB.instantiate("SmokeSet") if ClassDB.class_exists("SmokeSet") else null
 ## (with the native library) can_see_from's look, the smoke, the ray and the
 ## ground asked in one call, with its own query (SightLines)
-var _sight: RefCounted = null
+var _sight: SightLines = null
 var _sight_space: PhysicsDirectSpaceState3D  # the physics world it was last handed
 
 
@@ -245,10 +245,7 @@ func man_on_line(from: Vector3, dir: Vector3, far: float, team: int, assist: flo
 ## at a moving man.
 func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
 	if _sight and ex.is_empty():
-		var sp := space()
-		if sp != _sight_space:
-			_sight_space = sp
-			_sight.set_space(sp)
+		_hand_space()
 		if e is Vehicle:
 			var v := e as Vehicle
 			return _sight.sees_vehicle(eye, v.position, v.rotation.y, v.body.get_rid() if v.body else RID(), _smoke_ready())
@@ -263,6 +260,44 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
 		if not sight_space.intersect_ray_into(_q, _hit) and not ground_blocks(eye, pt):
 			return true
 	return false
+
+
+## A man's look round (Soldier._scan): can_see_from(eye, e, ex) of each of the
+## first LOOKS of `found` (as Soldier.scan_candidates lists them), as a bit for
+## each, the first the lowest. The physics world and the smoke are the same for
+## all of them, so they're made ready once: some 50 men a tick look round in a
+## big fight, at half a dozen things each.
+const LOOKS := 7
+
+func look_round(eye: Vector3, found: Array, ex: Array) -> int:
+	var seen := 0
+	var n := mini(found.size(), LOOKS)
+	if _sight == null or not ex.is_empty():
+		for i in n:
+			if can_see_from(eye, found[i][1], ex):
+				seen |= 1 << i
+		return seen
+	if n == 0:
+		return 0
+	_hand_space()
+	var smoky := _smoke_ready()
+	for i in n:
+		var e: Entity = found[i][1]
+		var v := e as Vehicle
+		if v != null:
+			if _sight.sees_vehicle(eye, v.position, v.rotation.y, v.body.get_rid() if v.body else RID(), smoky):
+				seen |= 1 << i
+		elif _sight.sees_points(eye, e.exposed_points(), smoky):
+			seen |= 1 << i
+	return seen
+
+
+## The physics world the native look asks, for this physics frame.
+func _hand_space() -> void:
+	var sp := space()
+	if sp != _sight_space:
+		_sight_space = sp
+		_sight.set_space(sp)
 
 
 func sees_structure(eye: Vector3, st: Entity) -> bool:

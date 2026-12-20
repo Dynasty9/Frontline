@@ -106,3 +106,22 @@ const SHADOW_LOD_BIAS := 0.25
 ## The same for a distant mesh's shadow (attach_distance_lod): from 100 m
 ## out a cascade's texel is wider than the detail its first levels keep.
 const DISTANT_SHADOW_LOD_BIAS := 0.1
+
+
+## One shape drawn many times over (a track's shoes, a wall's sandbags) casts
+## through a second, shadows-only instance of the same MultiMesh under it. The
+## two share the transforms, so laying the shoes afresh moves both at once, but
+## each picks its own level of detail: cast by the MultiMesh the eye sees, every
+## pad and pin of a track was drawn into all four shadow maps, four times what
+## the rest of the tank cast.
+static func cast_copies_through_proxy(mmi: MultiMeshInstance3D) -> MultiMeshInstance3D:
+	var proxy := MultiMeshInstance3D.new()
+	proxy.name = &"ShadowProxy"
+	proxy.multimesh = mmi.multimesh
+	proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	proxy.lod_bias = SHADOW_LOD_BIAS
+	proxy.set_meta(&"shadow_proxy", true)
+	mmi.set_meta(&"shadow", mmi.cast_shadow)
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.add_child(proxy)
+	return proxy
