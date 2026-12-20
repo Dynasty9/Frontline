@@ -1,24 +1,7 @@
-extends UnitTest
+extends "res://tests/lib/vehicle_part_test.gd"
 ## The twenty shared parts of the component extraction: each folds into its
 ## parent, registers no animation, keeps the muzzle it was given, stays inside
 ## the envelope of the geometry it replaced and drops intact glass on wrecks.
-
-func kit(burnt := false) -> VehicleModels:
-	var k := VehicleModels.new()
-	k.root = Node3D.new()
-	k._baking = true
-	k.burnt = burnt
-	return k
-
-func bounds(k: VehicleModels) -> AABB:
-	var box := AABB()
-	var first := true
-	for part: Array in k._parts.get(k.root, []):
-		var basis: Basis = part[7] if part[7] is Basis else Basis.from_euler(part[5]) * Basis.from_scale(part[6])
-		var aabb := Transform3D(basis, part[4]) * (part[0] as Mesh).get_aabb()
-		box = aabb if first else box.merge(aabb)
-		first = false
-	return box
 
 func materials(k: VehicleModels) -> Array:
 	var out := []
@@ -30,7 +13,7 @@ func check_part(k: VehicleModels, envelope: AABB, label: String) -> void:
 	assert(k.root.get_child_count() == 0, label + ": construction pivots must fold into their parent")
 	assert(k.wheels.is_empty(), label + ": static parts must not register wheel animation")
 	assert(not k._parts.get(k.root, []).is_empty(), label + ": nothing was built")
-	var box := bounds(k)
+	var box := bounds(k, k.root)
 	assert(box.size.is_finite() and box.position.is_finite(), label + ": non-finite geometry")
 	if OS.has_environment("FL_DEBUG_PART_BOUNDS"):
 		print("PART %s %s" % [label, box])

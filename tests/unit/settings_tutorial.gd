@@ -1,7 +1,8 @@
 extends "res://tests/lib/settings_test.gd"
 ## Whether the tutorial has been offered, as the settings remember it: never
 ## (a fresh install: offer it), skipped or started (don't again), finished.
-## Someone who was playing before there was a tutorial is never interrupted.
+## Returning players are spared both the tutorial and the skirmish adviser
+## if their settings predate those features.
 
 
 func test_fresh_install_has_not_been_offered_it() -> void:
@@ -11,6 +12,13 @@ func test_fresh_install_has_not_been_offered_it() -> void:
 func test_settings_from_before_the_tutorial_count_as_skipped() -> void:
 	_write("old.cfg", {"preset": "high", "shadows": 2})
 	eq(int(_read("old.cfg").v.tutorial), SettingsScript.TUTORIAL_SEEN, "an existing player isn't interrupted")
+
+
+func test_adviser_is_for_new_players_unless_explicitly_chosen() -> void:
+	eq(_read("none.cfg").v.adviser, true, "new commanders get advice")
+	eq(_saved_settings({"preset": "high"}).adviser, false, "returning players are left alone")
+	for enabled in [false, true]:
+		eq(_saved_settings({"adviser": enabled}).adviser, enabled, "respect the saved preference")
 
 
 func test_what_was_saved_is_kept() -> void:
