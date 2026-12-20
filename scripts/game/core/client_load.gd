@@ -210,11 +210,7 @@ func _steps() -> void:
 	match _load_step:
 		0:
 			if not _join_ground:
-				if LocalServer.pid > 0 and not LocalServer.build_progress.is_empty():
-					var progress: Dictionary = LocalServer.build_progress
-					w.build_stage.emit(String(progress.get("text", "Preparing the battlefield")), 0.14 + 0.26 * clampf(float(progress.get("frac", 0.0)) / 0.7, 0.0, 1.0))
-				else:
-					_load_stage("Waiting for the host", 0.0)
+				_show_host_wait()
 				return
 			_lay_ground()
 			_load_step = 1
@@ -237,70 +233,93 @@ func _steps() -> void:
 			_load_step = 3
 			_load_stage("Moving in", 0.2)
 		3:
-			# The host is answered as the building goes, every few milliseconds,
-			# not once a frame: it sends the next lot of entities only on word
-			# that the last came, and a frame here is a long one. With the
-			# ground laid sooner than the entities come, building them waited
-			# on that word going out.
-			var answered := t0
-			while Time.get_ticks_usec() - t0 < LOAD_SLICE_US:
-				if _load_i >= _load_q.size():
-					if _join_end:
-						break
-					_take_stream(false)
-					answered = Time.get_ticks_usec()
-					if _load_i >= _load_q.size():
-						break  # (nothing more has come yet)
-				elif not _join_end and Time.get_ticks_usec() - answered > STREAM_ANSWER_US:
-					_take_stream(false)
-					answered = Time.get_ticks_usec()
-				var rec: Array = _load_q[_load_i]
-				_load_i += 1
-				if String(rec[1]) == "":
-					continue
-				queued.erase(rec[0])
-				_build_ent(int(rec[0]), String(rec[1]), rec[2])
-				_load_built += 1
-			# The camera goes to the base as soon as it has come, so the scenery
-			# in view is built while the rest comes in, not after it. (A
-			# mission's opening view is sent after its entities.)
-			if not w.focused and String(w.settings.get("mission", "")) == "":
-				w._try_focus()
-			# With the curtain up, draw the opening view as its models arrive.
-			# Waiting for the last entity compiles every first draw in one frame.
-			if w.focused and LocalServer.pid > 0:
-				w.visible = true
-			if _load_i >= _load_q.size():
-				_load_q.clear()
-				_load_i = 0
-				if _join_end:
-					if _load_cells == 0:
-						w._load_mark("entities")
-					_load_cells = maxi(1, w.terrain._queue.size() - w.terrain._qhead)
-					_load_step = 4
-					# Drawn from here on, behind the loading screen: the battle's
-					# shaders compile a few at a time as the last of the scenery
-					# goes up, not all in the one frame the world first shows
-					# (a hundred and more, half a second and more of one frame)
-					w.visible = true
-			_load_stage("Moving in", 0.2 + 0.7 * minf(1.0, float(_load_built) / maxf(1.0, _join_n)))
+			_build_arrivals(t0)
 		4:
 			if _load_i < _load_q.size():
 				_load_step = 3  # (more came in meanwhile)
 				return
-			# the cover every wall and hedge gives, worked out as the host did
-			# when it laid the map out: in batches as big as fit the frame, and
-			# at least as big as TerrainMap shares out over its worker threads
-			while w.terrain._qhead < w.terrain._queue.size() and Time.get_ticks_usec() - t0 < LOAD_SLICE_US:
-				var c0 := Time.get_ticks_usec()
-				w.terrain.tick(maxi(_cover_batch, TerrainMap.THREAD_CELLS))
-				var took := maxi(1, Time.get_ticks_usec() - c0)
-				_cover_batch = clampi(int(_cover_batch * (LOAD_SLICE_US / 3.0) / took), 128, 1 << 16)
-			var left: int = w.terrain._queue.size() - w.terrain._qhead
-			if left > 0:
-				_load_stage("Taking cover", 0.9 + 0.1 * (1.0 - float(left) / _load_cells))
-			if w.terrain._queue.is_empty():
-				_load_done()
+			_work_cover(t0)
+
+
+## (step 0) What the loading screen says while the map hasn't come: how far a
+## local server has got building it, or that the host is awaited.
+func _show_host_wait() -> void:
+	if LocalServer.pid > 0 and not LocalServer.build_progress.is_empty():
+		var progress: Dictionary = LocalServer.build_progress
+		w.build_stage.emit(String(progress.get("text", "Preparing the battlefield")), 0.14 + 0.26 * clampf(float(progress.get("frac", 0.0)) / 0.7, 0.0, 1.0))
+	else:
+		_load_stage("Waiting for the host", 0.0)
+
+
+## (step 3) Builds the entities that have come, for a slice of the frame begun
+## at `t0`; once the host has said that was all and the last is built, moves
+## on to the cover.
+func _build_arrivals(t0: int) -> void:
+	# The host is answered as the building goes, every few milliseconds,
+	# not once a frame: it sends the next lot of entities only on word
+	# that the last came, and a frame here is a long one. With the
+	# ground laid sooner than the entities come, building them waited
+	# on that word going out.
+	var answered := t0
+	while Time.get_ticks_usec() - t0 < LOAD_SLICE_US:
+		if _load_i >= _load_q.size():
+			if _join_end:
+				break
+			_take_stream(false)
+			answered = Time.get_ticks_usec()
+			if _load_i >= _load_q.size():
+				break  # (nothing more has come yet)
+		elif not _join_end and Time.get_ticks_usec() - answered > STREAM_ANSWER_US:
+			_take_stream(false)
+			answered = Time.get_ticks_usec()
+		var rec: Array = _load_q[_load_i]
+		_load_i += 1
+		if String(rec[1]) == "":
+			continue
+		queued.erase(rec[0])
+		_build_ent(int(rec[0]), String(rec[1]), rec[2])
+		_load_built += 1
+	# The camera goes to the base as soon as it has come, so the scenery
+	# in view is built while the rest comes in, not after it. (A
+	# mission's opening view is sent after its entities.)
+	if not w.focused and String(w.settings.get("mission", "")) == "":
+		w._try_focus()
+	# With the curtain up, draw the opening view as its models arrive.
+	# Waiting for the last entity compiles every first draw in one frame.
+	if w.focused and LocalServer.pid > 0:
+		w.visible = true
+	if _load_i >= _load_q.size():
+		_load_q.clear()
+		_load_i = 0
+		if _join_end:
+			if _load_cells == 0:
+				w._load_mark("entities")
+			_load_cells = maxi(1, w.terrain._queue.size() - w.terrain._qhead)
+			_load_step = 4
+			# Drawn from here on, behind the loading screen: the battle's
+			# shaders compile a few at a time as the last of the scenery
+			# goes up, not all in the one frame the world first shows
+			# (a hundred and more, half a second and more of one frame)
+			w.visible = true
+	_load_stage("Moving in", 0.2 + 0.7 * minf(1.0, float(_load_built) / maxf(1.0, _join_n)))
+
+
+## (step 4) Works out the cover map for a slice of the frame begun at `t0`,
+## then finishes the load.
+func _work_cover(t0: int) -> void:
+	# the cover every wall and hedge gives, worked out as the host did
+	# when it laid the map out: in batches as big as fit the frame, and
+	# at least as big as TerrainMap shares out over its worker threads
+	while w.terrain._qhead < w.terrain._queue.size() and Time.get_ticks_usec() - t0 < LOAD_SLICE_US:
+		var c0 := Time.get_ticks_usec()
+		w.terrain.tick(maxi(_cover_batch, TerrainMap.THREAD_CELLS))
+		var took := maxi(1, Time.get_ticks_usec() - c0)
+		_cover_batch = clampi(int(_cover_batch * (LOAD_SLICE_US / 3.0) / took), 128, 1 << 16)
+	var left: int = w.terrain._queue.size() - w.terrain._qhead
+	if left > 0:
+		_load_stage("Taking cover", 0.9 + 0.1 * (1.0 - float(left) / _load_cells))
+	if w.terrain._queue.is_empty():
+		_load_done()
 
 
 ## (client) What has come of the battlefield is taken in now, not at the next
