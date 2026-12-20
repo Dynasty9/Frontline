@@ -78,42 +78,42 @@ func _candidates(scores: PackedFloat64Array) -> Array[Entity]:
 	var shoots_air: bool = veh.vdef.get("aa", false) or veh.sam_left > 0
 	var heavy_mg: bool = Defs.WEAPONS.get(String(veh.vdef.get("mg", "")), {}).get("ap", false)
 	var vs_vehicle := 110.0 if veh.vdef.cannon else (70.0 if veh.base() == "attack_heli" else 40.0)
-	var found := veh.world.units_near(veh.position, maxf(72.0, sight + 20.0), veh.team)
+	var prio: int = veh.prio
+	var armour_by := 80.0 if prio == Vehicle.Prio.ARMOUR else (-60.0 if prio == Vehicle.Prio.INFANTRY else 0.0)
+	var men_by := 70.0 if prio == Vehicle.Prio.INFANTRY else (-30.0 if prio == Vehicle.Prio.ARMOUR else 0.0)
+	var at := veh.position
+	var target: Entity = veh.target if is_instance_valid(veh.target) else null
+	var found := veh.world.units_near(at, maxf(72.0, sight + 20.0), veh.team)
 	var cands: Array[Entity] = _scan_cands
 	cands.clear()
 	for e: Entity in found:
 		if e.team < 0:
 			continue
-		var s := e as Soldier
-		var v := e as Vehicle
-		if s != null and s.life != Soldier.Life.ALIVE:
-			continue
-		var d: float = Defs.flat(e.position - veh.position).length()
-		if night < 1.0 and s != null and d > night_r and not veh.world.rules.seen_in_dark(e):
-			continue  # at night the thermal sight finds a man only so far, unless he's lit or firing
+		var off := e.position - at
+		off.y = 0.0
+		var d := off.length()
 		var sc := 0.0
-		if v != null and v.is_air():
-			if shoots_air:
+		var s := e as Soldier
+		if s != null:
+			if s.life != Soldier.Life.ALIVE:
+				continue
+			if d > night_r and night < 1.0 and not veh.world.rules.seen_in_dark(e):
+				continue  # at night the thermal sight finds a man only so far, unless he's lit or firing
+			sc = 50.0 - d
+			if s.rockets > 0:
+				sc += 25.0
+			sc += men_by
+		else:
+			var v := e as Vehicle
+			if not v.is_air():
+				sc = vs_vehicle - d + armour_by
+			elif shoots_air:
 				sc = 160.0 - d
 			elif heavy_mg:
 				sc = 20.0 - d  # a heavy MG or a cannon will have a go at a helicopter
 			else:
 				continue
-		elif v != null:
-			sc = vs_vehicle - d
-			if veh.prio == Vehicle.Prio.ARMOUR:
-				sc += 80.0
-			elif veh.prio == Vehicle.Prio.INFANTRY:
-				sc -= 60.0
-		else:
-			sc = 50.0 - d
-			if s.rockets > 0:
-				sc += 25.0
-			if veh.prio == Vehicle.Prio.INFANTRY:
-				sc += 70.0
-			elif veh.prio == Vehicle.Prio.ARMOUR:
-				sc -= 30.0
-		if e == veh.target:
+		if e == target:
 			sc += 8.0
 		cands.append(e)
 		scores.append(sc)
@@ -127,24 +127,23 @@ func _first_seen(cands: Array[Entity], scores: PackedFloat64Array, eye: Vector3,
 	var veh := _v
 	var best: Entity = null
 	var bs := -1e9
-	var left := cands.size()
 	var rays := 0
 	var now := veh.world.time
 	if _scan_blocked.size() > 96:
 		for k: int in _scan_blocked.keys():
 			if float(_scan_blocked[k]) <= now:
 				_scan_blocked.erase(k)
-	while left > 0 and rays < SCAN_RAYS:
-		var top := -1
-		var top_sc := -INF
-		for i in cands.size():
-			if scores[i] > top_sc:
-				top_sc = scores[i]
-				top = i
-		if top < 0 or top_sc <= bs:
+	# (best score first, and of those that score the same the earliest found)
+	var ranked := scores.duplicate()
+	ranked.sort()
+	for n in range(ranked.size() - 1, -1, -1):
+		if rays >= SCAN_RAYS:
 			break
+		var top_sc := ranked[n]
+		if top_sc <= bs:
+			break
+		var top := scores.find(top_sc)
 		scores[top] = -INF
-		left -= 1
 		var e: Entity = cands[top]
 		if e != veh.target and float(_scan_blocked.get(e.eid, -1.0)) > now:
 			continue  # (looked at a moment ago, and something was in the way)
@@ -191,10 +190,10 @@ func _shells(st: Structure) -> bool:
 
 ## Enemy infantry close by know it's there (their squads are told).
 func _report_self() -> void:
-	var veh := _v
-	for s in veh.world.soldiers_near(veh.position, 30.0):
-		if s.team != veh.team and s.team >= 0 and s.squad and s.life == Soldier.Life.ALIVE:
-			s.squad.report(veh)
+	# (each squad once: a report says no more for coming from two of its men)
+	for squad in _v.world.enemy_squads_near(_v.position, 30.0, _v.team):
+		if squad.team >= 0:
+			squad.report(_v)
 
 
 func fire_tick() -> void:
