@@ -49,6 +49,7 @@ func ember_decal(p: Vector3, d: float) -> Decal:
 	dc.distance_fade_begin = 170.0
 	dc.distance_fade_length = 40.0
 	dc.size = Vector3(d, 1.0, d)
+	dc.add_to_group(WebDecals.GROUP)
 	vfx.add_child(dc)
 	dc.global_position = p
 	dc.rotation.y = randf() * TAU
@@ -101,7 +102,10 @@ func start(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	vfx.fire_views.set_fire(h, 1.0)
 	var ember: Decal = null
 	vfx.ground_scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
-	if Settings.get_v("decals"):
+	# (not in the browser, where a patch of ground draws only 8 marks
+	# (WebDecals): there the fire's burnt ground is its one mark, and the
+	# glowing line of its bed shows it burning)
+	if Settings.get_v("decals") and not WebDecals.compat:
 		ember = ember_decal(Vector3(p.x, 0.0, p.z), r)
 	_ground_fires.append([h, 0.0, life, r, 0, ember])
 

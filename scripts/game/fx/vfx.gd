@@ -758,27 +758,47 @@ func ground_scorch(p: Vector3, d: float, strength := 1.0) -> void:
 		scorch(p, d, strength)
 
 
-## Scorch marks kept at once, and in the browser. The Compatibility renderer
+## Scorch marks kept at once, and in the browser: the Compatibility renderer
 ## draws at most 64 decals in a view (craters, wreck and grass-fire marks
-## among them) and 8 on any one ground chunk, dropping the rest.
+## among them), and 8 on any one ground chunk or road tile (WebDecals).
 const SCORCHES := 70
 const WEB_SCORCHES := 40
-const WEB_SCORCHES_PER_CHUNK := 6
-## The side of the ground's chunks (atmosphere.gd builds them on a 64 m grid).
-const GROUND_CHUNK := 64.0
+
+
+## Whether a mark over `r` (WebDecals.footprint, decal_rect) can go on the
+## ground: always, but in the browser only where every chunk and road tile
+## under it has room, the oldest scorch marks there moved off to make it
+## (WebDecals).
+func room_for_ground_mark(r: Rect2) -> bool:
+	return not WebDecals.compat or WebDecals.off or WebDecals.make_room(get_tree(), r, _decals)
+
+
+## FL_DEBUG_WEB_DECALS: every 5 s, how many ground marks the browser would
+## drop (WebDecals.report).
+var _web_decals_log := OS.has_environment("FL_DEBUG_WEB_DECALS")
+var _web_decals_t := 0.0
+
+
+func _log_web_decals(dt: float) -> void:
+	_web_decals_t += dt
+	if _web_decals_t < 5.0:
+		return
+	_web_decals_t = 0.0
+	var roads: Array[MeshInstance3D] = []
+	if world:
+		for mi: Variant in world._road_meshes:
+			if mi is MeshInstance3D and (mi as MeshInstance3D).mesh != null:
+				roads.append(mi)
+	print("WEBDECALS t=%.0f %s" % [world.time if world else 0.0, WebDecals.report(get_tree(), roads)])
 
 
 func scorch(p: Vector3, d: float, strength := 1.0) -> void:
+	var turn := randf() * TAU
+	if not room_for_ground_mark(WebDecals.footprint(p, d, turn)):
+		return  # (what fills the ground there has to stay: this mark is left out)
 	var dc: Decal
-	var web := RenderingServer.get_current_rendering_method() == "gl_compatibility"
-	var cells: Array[Vector2i] = []
-	if web:
-		for e: Array in _decals:
-			cells.append(ground_cell((e[0] as Decal).global_position))
-	var reuse := scorch_to_reuse(cells, _decals.size(), ground_cell(p), WEB_SCORCHES if web else SCORCHES, WEB_SCORCHES_PER_CHUNK if web else 0)
-	if reuse >= 0:
-		var old: Array = _decals[reuse]
-		_decals.remove_at(reuse)
+	if _decals.size() >= (WEB_SCORCHES if WebDecals.compat else SCORCHES):
+		var old: Array = _decals.pop_front()
 		dc = old[0]
 	else:
 		dc = Decal.new()
@@ -789,10 +809,11 @@ func scorch(p: Vector3, d: float, strength := 1.0) -> void:
 		dc.distance_fade_enabled = true
 		dc.distance_fade_begin = 170.0
 		dc.distance_fade_length = 40.0
+		dc.add_to_group(WebDecals.GROUP)
 		add_child(dc)
 	dc.size = Vector3(d, 1.0, d)
 	dc.global_position = p
-	dc.rotation.y = randf() * TAU
+	dc.rotation.y = turn
 	dc.modulate = Color(1, 1, 1, clampf(strength, 0.0, 1.0))
 	_decals.append([dc, 0.0, 150.0, dc.modulate.a])
 
@@ -1214,6 +1235,8 @@ func _view_process(dt: float) -> void:
 	craters.tick(dt)
 	_tick_waves(dt)
 	_tick_decals(dt)
+	if _web_decals_log:
+		_log_web_decals(dt)
 	ground_fires.tick_embers(dt, _rig_clock)
 	fire_views.tick_burns(dt)
 	ground_fires.tick(dt, _rig_clock)
@@ -1237,31 +1260,6 @@ func _tick_waves(dt: float) -> void:
 
 
 ## Scorch decals fade over their last half minute.
-## Which kept scorch mark (oldest first) a new one at `cell` moves instead of
-## adding one, or -1 to add one: the oldest once `cap` are kept, and, where
-## `per_chunk` > 0, the oldest on the same ground chunk once that holds
-## `per_chunk`. `cells` are the kept marks' chunks, oldest first.
-static func scorch_to_reuse(cells: Array[Vector2i], kept: int, cell: Vector2i, cap: int, per_chunk: int) -> int:
-	if kept >= cap:
-		return 0
-	if per_chunk <= 0:
-		return -1
-	var first := -1
-	var n := 0
-	for i in cells.size():
-		if cells[i] == cell:
-			if first < 0:
-				first = i
-			n += 1
-	return first if n >= per_chunk else -1
-
-
-## The ground chunk a point is over.
-static func ground_cell(p: Vector3) -> Vector2i:
-	var half := MapDims.HALF + 8.0
-	return Vector2i(floori((p.x + half) / GROUND_CHUNK), floori((p.z + half) / GROUND_CHUNK))
-
-
 func _tick_decals(dt: float) -> void:
 	for i in range(_decals.size() - 1, -1, -1):
 		var d: Array = _decals[i]

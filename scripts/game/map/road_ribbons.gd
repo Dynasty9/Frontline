@@ -150,3 +150,46 @@ static func deck_distance(p: Vector3, bridges: Array) -> float:
 		var along := absf(offset.dot(axis)) - length * 0.5
 		distance = minf(distance, maxf(across, along))
 	return distance
+
+
+## A kind of road's arrays cut into tiles, one per ground chunk
+## (WebDecals.cell: each triangle goes with the chunk its middle is over), so
+## the browser can draw them as instances of their own. Compatibility draws
+## at most 8 decals on an instance, and a road drawn as one instance across
+## the map shows only 8 scorch marks on all its roads (WebDecals). Takes the
+## arrays road_arrays makes: unindexed triangles of vertex, normal, uv, uv2.
+static func split_by_chunk(arrays: Array) -> Array[Array]:
+	var vs: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var uv2s: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var tiles := {}  # chunk -> its triangles' first vertices
+	var order: Array[Vector2i] = []
+	for t in range(0, vs.size() - 2, 3):
+		var mid := (vs[t] + vs[t + 1] + vs[t + 2]) / 3.0
+		var c := WebDecals.cell(Vector2(mid.x, mid.z))
+		if not tiles.has(c):
+			var firsts: Array[int] = []
+			tiles[c] = firsts
+			order.append(c)
+		(tiles[c] as Array[int]).append(t)
+	var out: Array[Array] = []
+	for c in order:
+		var tv := PackedVector3Array()
+		var tn := PackedVector3Array()
+		var tu := PackedVector2Array()
+		var tu2 := PackedVector2Array()
+		for t: int in tiles[c]:
+			for k in 3:
+				tv.append(vs[t + k])
+				tn.append(ns[t + k])
+				tu.append(uvs[t + k])
+				tu2.append(uv2s[t + k])
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = tv
+		a[Mesh.ARRAY_NORMAL] = tn
+		a[Mesh.ARRAY_TEX_UV] = tu
+		a[Mesh.ARRAY_TEX_UV2] = tu2
+		out.append(a)
+	return out
