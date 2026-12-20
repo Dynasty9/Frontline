@@ -3089,3 +3089,78 @@ listing who is near (about 9). `Combat.ground_blocks` is still called back from
 native code for each line the rays leave open, 7 a tick at 9 us.
 `Squad.centroid` is worked out for every squad of a side each time one of them
 weighs its morale (`SquadBrain._friends_near`, 0.4 ms with the profiler on).
+
+## A route search weighs a cell's eight ways on at once (20 December 2026)
+
+Repairing the route graphs as the ground changes was the largest cost outside
+the soldiers, squads and vehicles: 1.5 to 1.9 ms a tick in the busy stretch of a
+480-man fight on a generated map. Timed inside the game (profiler off) two
+thirds to three quarters of it was one native call, `ClusterCosts.costs_between`,
+5.5 times a tick at 200 us, and nearly all of that the searches: some 30 a tick.
+
+- Everything the search knows of a cell was in one record, and it went through
+  a cell's neighbours one by one, with two divisions and three or four `if`s
+  each, which the processor can't guess. Now each thing known has a list of its
+  own, the neighbours a cell can be left for are worked out as the ground is
+  loaded, and all eight are weighed at once; only those better reached from here
+  (two, as a rule) are looked at further.
+- Repairs, a route's two ends, its legs and a map's first costing all use this
+  search, so all of them gain.
+
+On 58,000 searches taken from a fight and a march, with nothing else running:
+25.0 -> 20.1 us and 22.1 -> 18.2 us each, every cost and every cell read the same.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated`, against main at d8adeec, each build with its own
+native library. Both builds side by side on the same battle, stepped one tick at
+a time in turn through the test port, 450 ticks, every battle on the same
+fingerprint throughout; ms by the world's own timers, main -> this:
+
+| case | started first | navigation rebuild | mean paired change (SE) | pathing | mean paired change (SE) | whole tick | mean paired change (SE) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 5, from 40 s | main | 1.82 -> 1.60 | -0.22 (0.01) | 1.70 -> 1.56 | -0.15 (0.01) | 26.11 -> 25.52 | -0.59 (0.11) |
+| combat, seed 3, from 50 s | this | 1.66 -> 1.51 | -0.15 (0.02) | 1.92 -> 1.85 | -0.07 (0.02) | 23.10 -> 23.04 | -0.06 (0.15) |
+| combat, seed 7, from 40 s | main | 1.80 -> 1.60 | -0.21 (0.02) | 1.82 -> 1.71 | -0.11 (0.02) | 26.41 -> 25.96 | -0.45 (0.18) |
+| march, seed 3, from 20 s | this | 0.76 -> 0.72 | -0.05 (0.01) | 0.65 -> 0.65 | +0.00 (0.01) | 17.06 -> 16.93 | -0.13 (0.08) |
+| main against itself, combat, seed 5, from 40 s | | 1.69 -> 1.67 | -0.01 (0.01) | 1.50 -> 1.50 | 0.00 (0.01) | 23.48 -> 23.33 | -0.14 (0.22) |
+
+`tools/perf_ab.py --rounds 6 -- --stress-generated`, seed 3 (combat `--warmup 40
+--duration 12`, the others 8 and 8), against main at cc57b0f, median paired
+change:
+
+| mode | navigation rebuild | faster in | pathing | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- | --- | --- |
+| combat | 1.57 -> 1.40 ms (-0.19) | 6 of 6 | 1.47 -> 1.38 ms (-0.07) | 6 of 6 | +0.09 ms | 3 of 6 |
+| march | 1.30 -> 1.13 ms (-0.18) | 6 of 6 | 1.19 -> 1.02 ms (-0.16) | 6 of 6 | -1.31 ms | 5 of 6 |
+| idle | 0.02 -> 0.02 ms | 4 of 6 | 0.01 -> 0.01 ms | 5 of 6 | -0.32 ms | 4 of 6 |
+
+So 9 to 14% off repairs and 4 to 14% off planning routes once squads are
+crossing the map, 0.2 to 0.4 ms a tick together, or 1 to 2% of it. That is less
+than the bench can tell from noise in the whole tick, and the whole-tick gains
+on the march and at rest are the bench's: idle asks for next to no routes.
+
+Fights don't change: 96 of 96 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1, roster s3 and bridge_ai s1 for 60 s, AI battles
+on seeds 3 and 7 for 150 s). `cluster_costs.gd` already holds the search to
+Godot's own, to the bit.
+
+Looked at and not worth it:
+- A blocked cell's weight is never read by a search, yet a change of it (a fire
+  in a house) makes the repairs forget the pairs that passed by it. That is 0.5
+  to 1.2% of the pairs forgotten.
+- Keeping the open list as bare slices, or the grid's width fixed when the search
+  is compiled: 3 to 6% better at best, near what two runs differ by.
+
+`HNav._intra`, listed as a next cost in some entries above, is no cost of a
+battle's. It links a new map's graph and nothing else. `tools/script_profile.py`
+counts its `--start` from the game's launch, loading included, so on a generated
+map `--start 25` caught the end of the load (12,288 calls in the window: three
+graphs of 4,096 squares). Use `--start 45` there, and look at the calls.
+
+Next: what's left of a repair is the searches (about 60%), then the links in
+script (`HNav._relink`, 0.4 ms a tick, 7 calls), where each step goes over every
+pair of the square's entrances again to find where the last one stopped. Of the
+pairs a repair asks for, 47% are answered from memory and 14% from the other
+vehicles' graph. Nearly every search is for a pair it knew until the ground
+changed: some 17 cells at a time, nine in ten of them a change of weight only.
