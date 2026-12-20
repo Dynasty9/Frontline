@@ -899,14 +899,15 @@ func tick(budget := 2500) -> void:
 		var task := WorkerThreadPool.add_group_task(func(j: int) -> void: (jobs[j] as CoverJob).run(), jobs.size(), -1, true, "Cover")
 		World.wait_group(task)
 	# Of what's written here the routes weigh only a cell's rubble and trench
-	# (nav_weight). A battle's map has had every cell weighed by now, as it
-	# stood when it was laid out (release_nav), and nearly all of the fifty
-	# thousand cells round its walls come out with neither, as they went in:
-	# weighing each again was most of a second of a host's loading. A cell
-	# never weighed (a scenario's), or one changed once the routes' graphs are
-	# built (a repair is queued by the telling), is told as before.
+	# (nav_weight), and whatever else changes a cell tells them itself, so only
+	# a cell whose rubble or trench came out otherwise is news to them. Nearly
+	# all of the cells round a wall come out as they went in: telling them of
+	# each was most of a second of a host's loading, and four fifths of a 35 ms
+	# tick when a strike brought part of a town down. A cell never weighed (a
+	# scenario's) is told as before.
 	var nav: Variant = world.nav
-	var tell_all: bool = not _nav_weighed or _nav_hold or nav == null or nav.hnav_i == null or nav.hnav_i.built
+	var tell_all: bool = not _nav_weighed or _nav_hold or nav == null or nav.hnav_i == null
+	world.ground_written()
 	for job: CoverJob in jobs:
 		var out := job.out
 		var jc := job.cells
