@@ -143,24 +143,11 @@ func _setup() -> void:
 	for k: Variant in PASSES:
 		if not _compile(k, String(PASSES[k])):
 			return
-	var ss := RDSamplerState.new()
-	ss.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	ss.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	ss.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	ss.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	_sampler = rd.sampler_create(ss)
-	var zero := PackedByteArray()
-	zero.resize(PARAMS * 4)
-	_ubo = rd.uniform_buffer_create(PARAMS * 4, zero)
-	var a := PackedByteArray()
-	a.resize(16)
-	_adapt = rd.storage_buffer_create(16, a)
-	var hb := PackedByteArray()
-	hb.resize((HEAT_HEAD + HEAT_MAX * HEAT_STRIDE) * 4)
-	_heat_buf = rd.storage_buffer_create(hb.size(), hb)
-	var mb := PackedByteArray()
-	mb.resize(MOTION_FLOATS * 4)
-	_motion_buf = rd.storage_buffer_create(mb.size(), mb)
+	_sampler = _clamped_sampler(rd, true)
+	_ubo = _zeroed_ubo(rd, PARAMS * 4)
+	_adapt = _zeroed_storage(rd, 16)
+	_heat_buf = _zeroed_storage(rd, (HEAT_HEAD + HEAT_MAX * HEAT_STRIDE) * 4)
+	_motion_buf = _zeroed_storage(rd, MOTION_FLOATS * 4)
 	_push_h = PackedFloat32Array([1.0, 0.0, 1.0, 0.0]).to_byte_array()
 	_push_v = PackedFloat32Array([0.0, 1.0, 0.0, 0.0]).to_byte_array()
 	# the first streak pass takes only the hottest cores, so streaks stay lines

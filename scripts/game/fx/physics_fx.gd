@@ -366,15 +366,16 @@ func toss(who: Node3D, model: Node3D, from_xf: Transform3D, vel: Vector3, spin: 
 	var off := Transform3D(Basis.IDENTITY, Vector3(0, size.y * 0.5, 0))
 	# The cover collider is already at the landing spot. It belongs to
 	# this same prop and must not shove its airborne model away.
-	if who is Structure and who.body:
-		b.add_collision_exception_with(who.body)
+	var st := who as Structure
+	if st != null and st.body:
+		b.add_collision_exception_with(st.body)
 	b.global_transform = from_xf * off
 	b.linear_velocity = vel
 	b.angular_velocity = spin
 	model.global_transform = from_xf
 	# VehicleKnockout._toss_plan fixes both the horizontal endpoint and the flight
 	# time. Settle during descent, before the model appears parked.
-	var flight := 2.0 * vel.y / 19.6 if who is Structure and who.skind == StructureKind.WRECK else 0.0
+	var flight := 2.0 * vel.y / 19.6 if st != null and st.skind == StructureKind.WRECK else 0.0
 	_tosses.append([b, model, who, final_local, b.global_transform, b.global_transform, 0.0, off, from_xf, flight, from_xf.origin])
 
 

@@ -125,8 +125,8 @@ func _draw() -> void:
 			sym = MapSymbols.squad_symbol(mem)
 			mine = w.input.is_mine(mem[0])
 		else:
-			var v := w.entity(id)
-			if v == null or not (v is Vehicle):
+			var v := w.entity(id) as Vehicle
+			if v == null:
 				continue
 			nm = String(v.display_name())
 			sym = MapSymbols.vehicle_symbol(v.vkind)

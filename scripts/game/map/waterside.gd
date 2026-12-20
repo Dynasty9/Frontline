@@ -133,8 +133,7 @@ static func _bank(job: Grass.ChunkJob, rng: RandomNumberGenerator, origin: Vecto
 			var size := 0.05 + 0.17 * r * r
 			if r > 0.93:
 				size = 0.24 + 0.3 * (r - 0.93) / 0.07
-			GroundClutter._add(job.shore_xf, job.shore_cd, GroundClutter.LUMP, p, yaw, tilt, Vector3(size, size * squash, size * long),
-				GroundClutter._vary(GroundClutter._pick(COBBLE, tone), rng), rng)
+			_lay(job, rng, GroundClutter.LUMP, p, yaw, tilt, Vector3(size, size * squash, size * long), GroundClutter._pick(COBBLE, tone))
 	for i in int(5.0 * thin + 0.5):
 		var c := origin + Vector3(rng.randf() * Grass.CHUNK, 0, rng.randf() * Grass.CHUNK)
 		var stones := rng.randi_range(1, 3)
@@ -171,8 +170,7 @@ static func _bank(job: Grass.ChunkJob, rng: RandomNumberGenerator, origin: Vecto
 		if fall.length() < 1.0:
 			continue
 		var along := Vector2(-fall.y, fall.x).normalized()
-		GroundClutter._add(job.shore_xf, job.shore_cd, LOG, c, atan2(-along.y, along.x) + skew, 0.0, Vector3(length, girth, girth),
-			GroundClutter._vary(GroundClutter._pick(SNAG, tone), rng), rng)
+		_lay(job, rng, LOG, c, atan2(-along.y, along.x) + skew, 0.0, Vector3(length, girth, girth), GroundClutter._pick(SNAG, tone))
 
 
 ## How far up out of the water p is, by the mask: rising up the bank, falling
@@ -242,8 +240,7 @@ static func _beach(job: Grass.ChunkJob, rng: RandomNumberGenerator, origin: Vect
 			# awash: a stone or two in the first of the water
 			if job.mask(p, 0) < 30.0 and roll < 0.008:
 				var sa := 0.06 + 0.16 * r * r
-				GroundClutter._add(job.shore_xf, job.shore_cd, GroundClutter.LUMP, p, yaw, tilt, Vector3(sa, sa * squash, sa * long),
-					GroundClutter._vary(GroundClutter._pick(COBBLE, tone), rng), rng)
+				_lay(job, rng, GroundClutter.LUMP, p, yaw, tilt, Vector3(sa, sa * squash, sa * long), GroundClutter._pick(COBBLE, tone))
 			continue
 		# how high the sand stands here above the sea (m)
 		var above := lerpf(BEACH_TOP, BEACH_LIP, shore / 255.0)
@@ -256,35 +253,36 @@ static func _beach(job: Grass.ChunkJob, rng: RandomNumberGenerator, origin: Vect
 			if what < 0.66:
 				# (a tangle of straps a hand or two across, the odd heap of it a pace)
 				var sw := 0.18 + 0.36 * r * r + (0.4 if r > 0.93 else 0.0)
-				GroundClutter._add(job.shore_xf, job.shore_cd, TANGLE, p, yaw, 0.0, Vector3(sw, 0.1 + 0.12 * r, sw * long),
-					GroundClutter._vary(GroundClutter._pick(WEED, tone), rng), rng)
+				_lay(job, rng, TANGLE, p, yaw, 0.0, Vector3(sw, 0.1 + 0.12 * r, sw * long), GroundClutter._pick(WEED, tone))
 			elif what < 0.975:
 				var ss := 0.035 + 0.06 * r
-				GroundClutter._add(job.shore_xf, job.shore_cd, GroundClutter.LUMP, p, yaw, tilt, Vector3(ss, ss * squash, ss * long),
-					GroundClutter._vary(GroundClutter._pick(SHELL if what < 0.82 else COBBLE, tone), rng), rng)
+				_lay(job, rng, GroundClutter.LUMP, p, yaw, tilt, Vector3(ss, ss * squash, ss * long), GroundClutter._pick(SHELL if what < 0.82 else COBBLE, tone))
 			else:
 				_driftwood(job, rng, p, yaw, r, tone)
 		elif storm_off < 0.012 and roll < (1.0 - storm_off / 0.012) * 0.22 * thick:
 			if what < 0.7:
 				var sd := 0.16 + 0.36 * r * r
-				GroundClutter._add(job.shore_xf, job.shore_cd, TANGLE, p, yaw, 0.0, Vector3(sd, 0.06 + 0.06 * r, sd * long),
-					GroundClutter._vary(GroundClutter._pick(DRY_WEED, tone), rng), rng)
+				_lay(job, rng, TANGLE, p, yaw, 0.0, Vector3(sd, 0.06 + 0.06 * r, sd * long), GroundClutter._pick(DRY_WEED, tone))
 			else:
 				_driftwood(job, rng, p, yaw, r, tone)
 		elif above < WRACK + wander - 0.045:
-			# shingle on the wet sand, in the cusps the swash scallops out
-			var drift := job.noise.get_noise_2d(p.x * 1.1 + 40.0, p.z * 1.1 - 610.0) + 0.5 * job.noise.get_noise_2d(p.x * 4.5, p.z * 4.5)
-			if roll < smoothstep(0.25, 0.6, drift) * 0.12:
-				for k in rng.randi_range(3, 9):
-					var q := p + Vector3((rng.randf() - rng.randf()) * 0.6, 0, (rng.randf() - rng.randf()) * 0.6)
-					var u := rng.randf()
-					var sp := 0.035 + 0.1 * u * u
-					var col: Color = GroundClutter._pick(COBBLE if rng.randf() < 0.8 else SHELL, rng.randf())
-					if job.mask(q, 3) > 127.0 or job.mask(q, 1) < 100.0:
-						continue
-					# (wet from the last wave: dark, as the sand under them is)
-					GroundClutter._add(job.shore_xf, job.shore_cd, GroundClutter.LUMP, q, rng.randf() * TAU, tilt, Vector3(sp, sp * squash, sp * long),
-						GroundClutter._vary(col * 0.6, rng), rng)
+			_shingle(job, rng, p, roll, tilt, squash, long)
+
+
+## Shingle on the wet sand, in the cusps the swash scallops out.
+static func _shingle(job: Grass.ChunkJob, rng: RandomNumberGenerator, p: Vector3, roll: float, tilt: float, squash: float, long: float) -> void:
+	var drift := job.noise.get_noise_2d(p.x * 1.1 + 40.0, p.z * 1.1 - 610.0) + 0.5 * job.noise.get_noise_2d(p.x * 4.5, p.z * 4.5)
+	if roll >= smoothstep(0.25, 0.6, drift) * 0.12:
+		return
+	for k in rng.randi_range(3, 9):
+		var q := p + Vector3((rng.randf() - rng.randf()) * 0.6, 0, (rng.randf() - rng.randf()) * 0.6)
+		var u := rng.randf()
+		var sp := 0.035 + 0.1 * u * u
+		var col: Color = GroundClutter._pick(COBBLE if rng.randf() < 0.8 else SHELL, rng.randf())
+		if job.mask(q, 3) > 127.0 or job.mask(q, 1) < 100.0:
+			continue
+		# (wet from the last wave: dark, as the sand under them is)
+		_lay(job, rng, GroundClutter.LUMP, q, rng.randf() * TAU, tilt, Vector3(sp, sp * squash, sp * long), col * 0.6)
 
 
 ## A length of driftwood: a spar or a branch stripped and bleached, lying
@@ -292,8 +290,13 @@ static func _beach(job: Grass.ChunkJob, rng: RandomNumberGenerator, origin: Vect
 static func _driftwood(job: Grass.ChunkJob, rng: RandomNumberGenerator, p: Vector3, yaw: float, r: float, tone: float) -> void:
 	var along := PI * 0.5 + (yaw / TAU - 0.5) * 1.1
 	var thick := 0.05 + 0.07 * r
-	GroundClutter._add(job.shore_xf, job.shore_cd, LOG, p, along, 0.04, Vector3(0.5 + 1.5 * r * r, thick, thick * 1.2),
-		GroundClutter._vary(GroundClutter._pick(DRIFTWOOD, tone), rng), rng)
+	_lay(job, rng, LOG, p, along, 0.04, Vector3(0.5 + 1.5 * r * r, thick, thick * 1.2), GroundClutter._pick(DRIFTWOOD, tone))
+
+
+## One piece of shore clutter, its colour varied a little (that draws on rng
+## after the caller's arguments have).
+static func _lay(job: Grass.ChunkJob, rng: RandomNumberGenerator, kind: int, p: Vector3, yaw: float, tilt: float, size: Vector3, col: Color) -> void:
+	GroundClutter._add(job.shore_xf, job.shore_cd, kind, p, yaw, tilt, size, GroundClutter._vary(col, rng), rng)
 
 
 ## The chunk's meshes (main thread). Nothing here casts a shadow: at a hand's
