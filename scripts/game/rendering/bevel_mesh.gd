@@ -52,10 +52,53 @@ static func make(s: Vector3, b: float) -> BevelMesh:
 			for sz: float in [-1.0, 1.0]:
 				var pts3: Array[Vector3] = [Vector3(sx * h.x, sy * i.y, sz * i.z), Vector3(sx * i.x, sy * h.y, sz * i.z), Vector3(sx * i.x, sy * i.y, sz * h.z)]
 				_poly(pts3, Vector3(sx, sy, sz).normalized(), verts, norms, uvs, idx)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = norms
+	return _mesh(s, verts, norms, uvs, idx)
+
+
+static var _rolls := {}
+
+
+## A block whose four edges along X are rolled over (chamfered `b`), its ends
+## square: a cushion, a seat back or a dash seen from in front and above, whose
+## lit edges run across it. Two thirds of a BevelMesh's faces, and half its
+## vertices once welded into the distant mesh. Cached by size.
+static func rolled(s: Vector3, b: float) -> BevelMesh:
+	var key := "%.3f,%.3f,%.3f,%.3f" % [s.x, s.y, s.z, b]
+	if _rolls.has(key):
+		return _rolls[key]
+	var h := s * 0.5
+	var c := minf(b, minf(h.y, h.z) * 0.9)
+	var iy := h.y - c
+	var iz := h.z - c
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	# the section round X: top, rolled front-top, front, ..., as (y, z)
+	var ring: Array[Vector2] = [Vector2(h.y, iz), Vector2(h.y, -iz), Vector2(iy, -h.z), Vector2(-iy, -h.z), Vector2(-h.y, -iz), Vector2(-h.y, iz), Vector2(-iy, h.z), Vector2(iy, h.z)]
+	for sx: float in [-1.0, 1.0]:
+		var end: Array[Vector3] = []
+		for q: Vector2 in ring:
+			end.append(Vector3(sx * h.x, q.x, q.y))
+		_poly(end, Vector3(sx, 0, 0), verts, norms, uvs, idx)
+	for i in ring.size():
+		var a: Vector2 = ring[i]
+		var e: Vector2 = ring[(i + 1) % ring.size()]
+		var mid := (a + e) * 0.5
+		# (each face's normal straight out of it, square to its edge)
+		var along := e - a
+		var n := Vector3(0, -along.y, along.x).normalized()
+		if n.dot(Vector3(0, mid.x, mid.y)) < 0.0:
+			n = -n
+		var quad: Array[Vector3] = [Vector3(-h.x, a.x, a.y), Vector3(h.x, a.x, a.y), Vector3(h.x, e.x, e.y), Vector3(-h.x, e.x, e.y)]
+		_poly(quad, n, verts, norms, uvs, idx)
+	var m := _mesh(s, verts, norms, uvs, idx)
+	_rolls[key] = m
+	return m
+
+
+static func _mesh(s: Vector3, verts: PackedVector3Array, norms: PackedVector3Array, uvs: PackedVector2Array, idx: PackedInt32Array) -> BevelMesh:
+	var arrays := MeshArrays.surface(verts, norms)
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = idx
 	var m := BevelMesh.new()

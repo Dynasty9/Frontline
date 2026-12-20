@@ -130,6 +130,9 @@ func _ready() -> void:
 	check(field.fx.gunfx._fl.i == (flash_index + 2) % field.fx.gunfx._fl.mm.instance_count, "Airbursts immediately queue their brief flash and its glare in the shared batch")
 	check(not layers.flash.visible, "A batched flash does not double up with a delayed particle flash")
 	var air: BlastFlipbooks.Blast = v.blasts._pools.fuel[-2]
+	var dust_fade := float(dust.material.get_shader_parameter("fade_start"))
+	var smoke_fade := float(air.material.get_shader_parameter("fade_start"))
+	check(dust_fade < smoke_fade, "Ground dust starts to thin earlier in its animation than airborne smoke")
 	check(is_equal_approx(float(air.material.get_shader_parameter("fuel")), 0.0), "HE airbursts never inherit fuel emission")
 	var charge: BlastFlipbooks.Blast = v.blasts._pools.fuel[-1]
 	check(float(charge.material.get_shader_parameter("burn")) > 0.0 and float(charge.material.get_shader_parameter("burn")) < 1.5, "The charge inside a burst is fire for an instant, not a fuel fire")

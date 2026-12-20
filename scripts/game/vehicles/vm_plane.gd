@@ -305,14 +305,14 @@ static func cockpit(k: VehicleModels, p: Node3D, key: String, cst: Array, canopy
 		sp.rotation = Vector3(0.3, 0, 0)
 		# (the bucket and headbox rolled along their top and bottom edges, the
 		# ones the light runs along from above; the thin cushion in it a slab)
-		k._add(sp, VehicleCab._rolled(Vector3(0.48, 0.6, 0.1), 0.025), "plain_dark", Color(0.11, 0.115, 0.12), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+		k._add(sp, BevelMesh.rolled(Vector3(0.48, 0.6, 0.1), 0.025), "plain_dark", Color(0.11, 0.115, 0.12), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 		k._add(sp, VehicleEquipment._plate(Vector3(0.4, 0.5, 0.05)), "fabric", cushion, Vector3(0, -0.03, -0.07), Vector3.ZERO, Vector3.ONE, false)
 		if ejection:
 			for s: float in [-1.0, 1.0]:
 				# (they stop under the headbox's top: the canopy curves down low
 				# over the seat's back corners)
 				k._add(sp, VehicleEquipment._plate(Vector3(0.035, 0.5, 0.06)), "steel", null, Vector3(s * 0.225, -0.03, 0.0), Vector3.ZERO, Vector3.ONE, false)
-			k._add(sp, VehicleCab._rolled(Vector3(0.32, 0.17, 0.14), 0.035), "plain_dark", Color(0.19, 0.2, 0.17), Vector3(0, 0.219, -0.03), Vector3.ZERO, Vector3.ONE, false)
+			k._add(sp, BevelMesh.rolled(Vector3(0.32, 0.17, 0.14), 0.035), "plain_dark", Color(0.19, 0.2, 0.17), Vector3(0, 0.219, -0.03), Vector3.ZERO, Vector3.ONE, false)
 		else:
 			# (a helicopter's armoured seat: its back's headrest pad, padded in
 			# the cushion's nylon, where the ejection seat carries its headbox)
@@ -360,7 +360,7 @@ static func cockpit(k: VehicleModels, p: Node3D, key: String, cst: Array, canopy
 		var yt := float(qc[1]) + clampf(hh * 0.55, hh * floor_v + 0.04, hh - 0.1)
 		# (the glareshield is a matte black moulding, its rear lip rolled
 		# toward the pilot: in ribbed gunmetal it read as a radiator grille)
-		k._add(p, VehicleCab._rolled(Vector3(float(qc[2]) * 1.1, 0.09, 0.28), 0.03), "plain_dark", Color(0.06, 0.065, 0.07), Vector3(x, yt - 0.045, zc), Vector3.ZERO, Vector3.ONE, false)
+		k._add(p, BevelMesh.rolled(Vector3(float(qc[2]) * 1.1, 0.09, 0.28), 0.03), "plain_dark", Color(0.06, 0.065, 0.07), Vector3(x, yt - 0.045, zc), Vector3.ZERO, Vector3.ONE, false)
 		if i == 0 and hud:
 			# the HUD: its glass combiner on a dark frame, leaning toward the pilot
 			k._add(p, VehicleEquipment._plate(Vector3(0.15, 0.04, 0.08)), "plain_dark", Color(0.1, 0.1, 0.11), Vector3(x, yt + 0.02, zc + 0.06), Vector3.ZERO, Vector3.ONE, false)
