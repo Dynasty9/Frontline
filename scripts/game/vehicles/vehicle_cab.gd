@@ -61,14 +61,14 @@ static func interior(k: VehicleModels, origin := Vector3.ZERO, scale := Vector3.
 	# made of as few faces as still read through the glass.
 	# The dash is a moulding whose padded top rolls over toward the sitters,
 	# not a sawn plank: its edges catch the light through the windscreen.
-	k._add(m, _rolled(Vector3(2.10, 0.17, 0.34), 0.05), "plain_dark", Color(0.10, 0.12, 0.10), Vector3(0, 2.03, -4.17), Vector3.ZERO, Vector3.ONE, false)
+	k._add(m, BevelMesh.rolled(Vector3(2.10, 0.17, 0.34), 0.05), "plain_dark", Color(0.10, 0.12, 0.10), Vector3(0, 2.03, -4.17), Vector3.ZERO, Vector3.ONE, false)
 	for side: float in [-1.0, 1.0]:
 		_cab_seat(k, m, Vector3(side * 0.60, 1.99, -3.49), Vector3(0.57, 0.58, 0.54), seat_col, trim)
 	if rear:
 		# The rear bench: its cushion and its back leaning away, in the same
 		# cloth (seen only through the rear doors' glass, it needs no frame).
-		k._add(m, _rolled(Vector3(1.9, 0.12, 0.55), 0.035), trim, seat_col, Vector3(0, 1.97, -2.67), Vector3.ZERO, Vector3.ONE, false)
-		k._add(m, _rolled(Vector3(1.86, 0.4, 0.12), 0.03), trim, seat_col.darkened(0.06), Vector3(0, 2.23, -2.4), Vector3(0.16, 0, 0), Vector3.ONE, false)
+		k._add(m, BevelMesh.rolled(Vector3(1.9, 0.12, 0.55), 0.035), trim, seat_col, Vector3(0, 1.97, -2.67), Vector3.ZERO, Vector3.ONE, false)
+		k._add(m, BevelMesh.rolled(Vector3(1.86, 0.4, 0.12), 0.03), trim, seat_col.darkened(0.06), Vector3(0, 2.23, -2.4), Vector3(0.16, 0, 0), Vector3.ONE, false)
 	# The gear lever between the seats and its knob, wrapped in the seats'
 	# own trim (and off the casting surfaces the cab's steel shares).
 	VehicleBody.rod(k, m, Vector3(0, 1.9, -3.86), Vector3(0, 2.17, -3.8), 0.014, "metal_dark", null, 4, false, -1.0, false, false)
@@ -94,67 +94,16 @@ static func interior(k: VehicleModels, origin := Vector3.ZERO, scale := Vector3.
 static func _cab_seat(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, col: Color, material: String) -> void:
 	var mount := k._pivot(parent, center)
 	var pad := minf(0.12, size.z * 0.24)
-	k._add(mount, _rolled(Vector3(size.x, pad, size.z), minf(0.035, pad * 0.3)), material, col, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+	k._add(mount, BevelMesh.rolled(Vector3(size.x, pad, size.z), minf(0.035, pad * 0.3)), material, col, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 	for side: float in [-1.0, 1.0]:
 		# The side bolsters standing up off the cushion: their lit tops are
 		# what reads as a seat through the glass, not a slab.
 		k._add(mount, VehicleEquipment._plate(Vector3(size.x * 0.11, pad * 0.62, size.z * 0.75).snappedf(0.001)), material, col, Vector3(side * size.x * 0.43, pad * 0.35, 0), Vector3.ZERO, Vector3.ONE, false)
 	var back := Vector3(0, size.y * 0.5, size.z * 0.46)
-	k._add(mount, _rolled(Vector3(size.x * 0.94, size.y, pad * 0.8), pad * 0.22), material, col.darkened(0.06), back, Vector3(0.12, 0, 0), Vector3.ONE, false)
+	k._add(mount, BevelMesh.rolled(Vector3(size.x * 0.94, size.y, pad * 0.8), pad * 0.22), material, col.darkened(0.06), back, Vector3(0.12, 0, 0), Vector3.ONE, false)
 	# (the head restraint sits down on the back's top edge, following its lean)
-	k._add(mount, _rolled(Vector3(size.x * 0.58, size.y * 0.25, pad), pad * 0.25), material, col, back + Vector3(0, size.y * 0.62, size.y * 0.075), Vector3(0.12, 0, 0), Vector3.ONE, false)
+	k._add(mount, BevelMesh.rolled(Vector3(size.x * 0.58, size.y * 0.25, pad), pad * 0.25), material, col, back + Vector3(0, size.y * 0.62, size.y * 0.075), Vector3(0.12, 0, 0), Vector3.ONE, false)
 	k._fold(mount)
-
-
-static var _rolls := {}
-
-
-## A block whose four edges along X are rolled over (chamfered `b`), its ends
-## square: a cushion, a seat back or a dash seen from in front and above, whose
-## lit edges run across it. Two thirds of a BevelMesh's faces, and half its
-## vertices once welded into the distant mesh. Cached by size.
-static func _rolled(s: Vector3, b: float) -> BevelMesh:
-	var key := "%.3f,%.3f,%.3f,%.3f" % [s.x, s.y, s.z, b]
-	if _rolls.has(key):
-		return _rolls[key]
-	var h := s * 0.5
-	var c := minf(b, minf(h.y, h.z) * 0.9)
-	var iy := h.y - c
-	var iz := h.z - c
-	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var idx := PackedInt32Array()
-	# the section round X: top, rolled front-top, front, ..., as (y, z)
-	var ring: Array[Vector2] = [Vector2(h.y, iz), Vector2(h.y, -iz), Vector2(iy, -h.z), Vector2(-iy, -h.z), Vector2(-h.y, -iz), Vector2(-h.y, iz), Vector2(-iy, h.z), Vector2(iy, h.z)]
-	for sx: float in [-1.0, 1.0]:
-		var end: Array[Vector3] = []
-		for q: Vector2 in ring:
-			end.append(Vector3(sx * h.x, q.x, q.y))
-		BevelMesh._poly(end, Vector3(sx, 0, 0), verts, norms, uvs, idx)
-	for i in ring.size():
-		var a: Vector2 = ring[i]
-		var e: Vector2 = ring[(i + 1) % ring.size()]
-		var mid := (a + e) * 0.5
-		# (each face's normal straight out of it, square to its edge)
-		var along := e - a
-		var n := Vector3(0, -along.y, along.x).normalized()
-		if n.dot(Vector3(0, mid.x, mid.y)) < 0.0:
-			n = -n
-		var quad: Array[Vector3] = [Vector3(-h.x, a.x, a.y), Vector3(h.x, a.x, a.y), Vector3(h.x, e.x, e.y), Vector3(-h.x, e.x, e.y)]
-		BevelMesh._poly(quad, n, verts, norms, uvs, idx)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = norms
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = idx
-	var m := BevelMesh.new()
-	m.size = s
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(m, arrays)
-	_rolls[key] = m
-	return m
 
 
 static var _rim: TorusMesh
