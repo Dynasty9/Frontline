@@ -228,6 +228,14 @@ func stats_text() -> String:
 	return "shots %d" % shots
 
 
+## A colour chosen by eye, as an instance colour has to reach the shader:
+## Compatibility shades in sRGB and takes it as it stands, Forward+ shades in
+## linear light, so it's brought there first (alpha is left as it is).
+## Instance colours get no source_color conversion of their own.
+static func _shaded(col: Color) -> Color:
+	return col if Vfx.gl else col.srgb_to_linear()
+
+
 ## When a thing spawned now starts on the effects clock: the server fires
 ## during the physics step, before this frame's clock has moved on.
 func _t0() -> float:
@@ -307,10 +315,7 @@ func flame(p: Vector3, axis: Vector3, width: float, life: float, col: Color, del
 func puff(p: Vector3, v: Vector3, r0: float, r1: float, life: float, col: Color, drag := 2.0, rise := 0.0, grav := 0.0, wind_k := 1.0, delay := 0.0, heat := 0.0) -> void:
 	# (as chunk(): a colour chosen by eye, brought into the linear light
 	# Forward+ shades in, or all smoke and dust draws pale as chalk)
-	if not Vfx.gl:
-		var a := col.a
-		col = col.srgb_to_linear()
-		col.a = a
+	col = _shaded(col)
 	_pf.put(Transform3D(Basis(v, Vector3(r0, r1, drag), Vector3(rise, wind_k, heat)), p), col, Color(_t0() + delay, life, randf(), grav))
 
 
@@ -333,8 +338,7 @@ func chunk(p: Vector3, v: Vector3, ext: Vector3, life: float, col: Color, floor_
 	# (an instance's colour is taken as it stands: Forward+ works in linear
 	# light, so a colour chosen by eye has to be brought there first, or every
 	# clod comes out pale as chalk)
-	if not Vfx.gl:
-		col = col.srgb_to_linear()
+	col = _shaded(col)
 	(_br if brass else _ch).put(Transform3D(Basis(v, Vector3(1.0, spin, drag), ext), p), Color(col.r, col.g, col.b, 1.0 if brass else 0.0), Color(_t0() + delay, life, randf(), floor_y))
 
 
@@ -459,11 +463,9 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 				wall_angle = -(atan2(face.y, face.x) + TAU)
 				clearance = face.z - (at.x - p.x) * face.x - (at.z - p.z) * face.y
 		puff(at, velocity, 0.22 * skirt_k, 1.4 * skirt_k, randf_range(1.2, 1.8), Color(_soil.r, _soil.g, _soil.b, 0.26), 3.5, 0.12, clearance, 0.35, 0.0, wall_angle)
-	var earth_color := _earth  # (warm and solid: thin and dark over grass it read as foliage)
 	# Custom MultiMesh colors have no source_color conversion. Match the
 	# authored dark soil in Forward+'s linear output and Compatibility's sRGB.
-	if not Vfx.gl:
-		earth_color = earth_color.srgb_to_linear()
+	var earth_color := _shaded(_earth)  # (warm and solid: thin and dark over grass it read as foliage)
 	var jets := int((5.0 if kind == "frag" else 9.0) * q * earth)
 	for i in jets:
 		var azimuth := (float(i) / maxf(float(jets), 1.0) + randf_range(-0.045, 0.045)) * TAU
@@ -579,7 +581,7 @@ func _earth_column(p: Vector3, size: float, q: float, gy: float, earth_color: Co
 	# (dark: grit's colour goes to the shader as it stands, and a soil colour
 	# chosen by eye draws as pale streaks in Forward+'s linear light; short
 	# streaks, or the falling grit reads as rain)
-	var grit_col := _soil_grit * 0.7 if Vfx.gl else (_soil_grit * 0.7).srgb_to_linear()
+	var grit_col := _shaded(_soil_grit * 0.7)
 	grit_col.a = 0.9
 	for i in int((16.0 + 14.0 * k) * q):
 		var a := randf() * TAU
@@ -607,11 +609,7 @@ func _hanging_dust(p: Vector3, size: float, q: float, gy: float) -> void:
 
 ## A puff in the long-lived dust's own ring (puff() for the rest).
 func _ld_puff(p: Vector3, v: Vector3, r0: float, r1: float, life: float, col: Color, drag: float, rise: float, delay: float) -> void:
-	if not Vfx.gl:
-		var a := col.a
-		col = col.srgb_to_linear()
-		col.a = a
-	_ld.put(Transform3D(Basis(v, Vector3(r0, r1, drag), Vector3(rise, 1.0, 0.0)), p), col, Color(_t0() + delay, life, randf(), 0.0))
+	_ld.put(Transform3D(Basis(v, Vector3(r0, r1, drag), Vector3(rise, 1.0, 0.0)), p), _shaded(col), Color(_t0() + delay, life, randf(), 0.0))
 
 
 ## The bigger pieces a shell throws out of the ground go off in long arcs,
@@ -1101,11 +1099,7 @@ const MARK_COLS := {
 func mark(kind: int, p: Vector3, n: Vector3, cal: float, cam_d: float, delay := 0.0) -> void:
 	if cam_d > 140.0 or not MARK_COLS.has(kind):
 		return
-	var col: Color = MARK_COLS[kind]
-	if not Vfx.gl:
-		var a := col.a
-		col = col.srgb_to_linear()
-		col.a = a
+	var col := _shaded(MARK_COLS[kind])
 	var nn := n.normalized()
 	var t := nn.cross(Vector3.UP if absf(nn.y) < 0.9 else Vector3.RIGHT).normalized()
 	t = t.rotated(nn, randf() * TAU)

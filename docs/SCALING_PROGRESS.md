@@ -3214,3 +3214,75 @@ pair of the square's entrances again to find where the last one stopped. Of the
 pairs a repair asks for, 47% are answered from memory and 14% from the other
 vehicles' graph. Nearly every search is for a pair it knew until the ground
 changed: some 17 cells at a time, nine in ten of them a change of weight only.
+
+## The friends near a squad, counted on the squads' own rows (20 December 2026)
+
+Twice a second each squad's morale counts the friendly squads within 45 m
+(`SquadBrain._friends_near`), and that works out the middle of every squad of
+its side: some 160 asks of `Squad.centroid` a tick in a 480-man fight, 0.35 ms
+of the squads' 1.3 ms step with the profiler on, nearly all of it going over
+the men one by one in script.
+
+- A squad's row in the native table (`SquadBody`) keeps its roll: a man puts
+  himself on it and takes himself off as his `squad` is set, so it holds them in
+  the order of `Squad.members`, which the sum's last bit hangs on.
+  `SquadBody.middle` reads where each of them stands from the man himself, and
+  keeps the answer for the tick as the script did.
+- `SquadBody.friends_near` goes over the side's squads in one call. It works out
+  the same squads' middles as before, three friends found or not, as they are
+  kept for whoever asks later in the tick.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated` but for the flat row, against main at 1ffb457. Both
+builds side by side on the same battle, stepped one tick at a time in turn
+through the test port, 450 ticks from t=10 s, every battle on the same
+fingerprint throughout (checked every 5 s). The squads' step is by the world's
+own timer, the whole tick the game's main thread's CPU time; ms, main -> this:
+
+| case | started first | squads' step | mean paired change (SE) | whole tick | mean paired change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3 | main | 0.86 -> 0.73 | -0.12 (0.01) | 14.79 -> 14.64 | -0.15 (0.05) |
+| combat, seed 5 | main | 0.80 -> 0.68 | -0.12 (0.02) | 15.88 -> 15.68 | -0.20 (0.05) |
+| combat, seed 7 | this | 0.82 -> 0.72 | -0.10 (0.02) | 14.97 -> 15.13 | +0.16 (0.08) |
+| the same | main | 0.88 -> 0.75 | -0.13 (0.02) | 15.83 -> 15.80 | -0.03 (0.08) |
+| combat, seed 3, flat | main | 0.89 -> 0.75 | -0.13 (0.02) | 13.68 -> 13.42 | -0.27 (0.05) |
+| march, seed 3 | main | 1.81 -> 1.56 | -0.25 (0.04) | 15.38 -> 15.29 | -0.09 (0.06) |
+| the same | this | 1.87 -> 1.61 | -0.26 (0.03) | 15.67 -> 15.51 | -0.16 (0.07) |
+| the same | main | 1.78 -> 1.53 | -0.25 (0.03) | 14.92 -> 14.83 | -0.09 (0.07) |
+| march, seed 5 | this | 1.87 -> 1.54 | -0.33 (0.04) | 17.61 -> 17.09 | -0.52 (0.09) |
+| march, seed 7 | main | 1.99 -> 1.66 | -0.33 (0.04) | 16.72 -> 16.60 | -0.12 (0.07) |
+| idle, seed 3 | main | 0.88 -> 0.70 | -0.18 (0.02) | 6.65 -> 6.29 | -0.36 (0.05) |
+| main against itself, combat, seed 5 | | 0.83 -> 0.83 | +0.00 (0.02) | 16.33 -> 16.40 | +0.07 (0.09) |
+
+`tools/perf_ab.py --rounds 6 --warmup 10 --duration 8 --system squads --system
+"tick total" --system "tick p50" -- --stress-generated`, seed 3, against a
+checkout of main with its own native library, median paired change:
+
+| mode | squads | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| combat | 0.98 -> 0.78 ms (-0.17) | 6 of 6 | -0.44 ms | 5 of 6 |
+| march | 1.93 -> 1.71 ms (-0.24) | 6 of 6 | +0.37 ms | 2 of 6 |
+| march, the checkouts swapped | 2.16 -> 1.81 ms (-0.39) | 6 of 6 | -0.57 ms | 4 of 6 |
+
+Run again with main at 1732991 merged in, the same way: squads' step -0.15 to
+-0.16 ms in combat and -0.29 to -0.30 on the march; whole tick, combat -0.13
+(0.10), -0.28 (0.07) and -0.27 (0.08) on seeds 5, 3 and 7, march -0.37 (0.08)
+and -0.20 (0.08) on seeds 3 and 5, this build started first in three of the
+five. `perf_ab.py`, combat: squads 0.97 -> 0.81 ms, faster in 6 of 6; whole tick
+-0.17, faster in 3 of 6.
+
+So the squads' step costs 12 to 20% less, 0.1 to 0.3 ms: about 1% of a fighting
+or marching tick, which is at the edge of what the bench tells from noise there
+(the march at real speed went with whichever checkout held this build).
+
+Fights don't change: 102 of 102 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1, roster s3, sling s1 and bridge_ai s1 for 60 s,
+AI battles on seeds 3 and 7 for 150 s). Test: `friends_near.gd` has men join,
+change squads, die, hide, leave and be freed 600 times over, and needs every
+squad's middle to be what its members make it, to the bit.
+
+Next (combat, profiler on): 161 looks at a vehicle a tick are 0.6 ms, nearly all
+of it rays; `SoldierBrain.can_breach` 0.46 for 51 calls, most of it
+`Squad.building_contacts`; `Soldier._sector_dir` 0.5 for 45; and on the march the
+squads' step is still 1.6 ms, twice what it is in a fight.

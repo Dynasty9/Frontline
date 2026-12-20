@@ -16,7 +16,11 @@ var owner_peer := 0
 var hp := 100.0
 var max_hp := 100.0
 var srv := false
-var gone := false
+var gone := false:
+	set(value):
+		gone = value
+		if self is Soldier:
+			(self as Soldier).body.gone = value  # (his row: his squad's middle leaves him out)
 var vis_mask := 0
 var seen_mask := 0
 var net_dirty := true:
