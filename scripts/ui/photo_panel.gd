@@ -43,11 +43,7 @@ const LENS := [
 
 func _ready() -> void:
 	layer = 6
-	root = Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = UiKit.theme()
-	add_child(root)
+	root = UiKit.overlay(self)
 	var vb := _build_sheet()
 	_build_settings(vb)
 	_build_capture(vb)

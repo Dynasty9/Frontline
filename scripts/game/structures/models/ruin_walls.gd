@@ -274,10 +274,7 @@ static func scorch_col(d: float, paint: Color, smoke: float) -> Color:
 ## the burned edge is along the wall), so the scorch runs on across it.
 static func scorch_board(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, kind: String, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, burn_v: Callable, paint: Color, smoke: float, facing := 1.0, back := true) -> void:
 	var pack := func(col: Color) -> Color:
-		var t := Mats.tint_for(kind, col)
-		if not Mats.per_material:
-			t = t.srgb_to_linear()
-		return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+		return BuildingKit.shade_color(Mats.tint_for(kind, col))
 	var b0: float = burn_v.call(x0)
 	var b1: float = burn_v.call(x1)
 	var c00: Color = pack.call(scorch_col(b0 - y0, paint, smoke))
@@ -399,10 +396,7 @@ static func render_strip(k: BuildingKit, segs: Array, z0: float, dz: float, kind
 	var zl := zf - out * 0.0015
 	var zb := z0 + out * 0.0015
 	var pack := func(col: Color) -> Color:
-		var t := Mats.tint_for(kind, col)
-		if not Mats.per_material:
-			t = t.srgb_to_linear()
-		return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+		return BuildingKit.shade_color(Mats.tint_for(kind, col))
 	var quad := func(p: Array, nm: Vector3, col: Color) -> void:
 		var sn := MeshArrays.stored_normal(nm)
 		for tri: Array in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]]:
@@ -1212,10 +1206,7 @@ static func build_lining(ruin: Structure, k: BuildingKit, wall_len: float, gaps:
 		worse = maxf(worse, (1.0 - smoothstep(0.0, 0.6, wall_len * 0.5 - p.x)) * c_hi)
 		# (the paint darkened brown-black by the smoke; its alpha how sound)
 		var m := 1.0 - clampf(smoke, 0.0, 1.0)
-		var t := Color(tint.r * m, tint.g * m * 0.95, tint.b * m * 0.88)
-		if not Mats.per_material:
-			t = t.srgb_to_linear()
-		return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K, 1.0 - clampf(worse, 0.0, 1.0)))
+		return BuildingKit.shade_color(Color(tint.r * m, tint.g * m * 0.95, tint.b * m * 0.88), 1.0 - clampf(worse, 0.0, 1.0))
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -1539,7 +1530,3 @@ static func build_timber(ruin: Structure, k: BuildingKit, wall_len: float, mater
 		if (group[0] as PackedVector3Array).is_empty():
 			continue
 		k.shaded_part(group[0], group[1], group[2], group[3])
-
-
-## (server) This wall's or roof's lamps are out (see house_dark). Whether
-## they were on till now.

@@ -320,7 +320,8 @@ func building_contacts() -> Array:
 		var p := e.position
 		if not floors.has(Vector2i(floori(p.x / World.SCELL), floori(p.z / World.SCELL))):
 			continue
-		if not (e is Soldier) or e.gone or e.life != Soldier.Life.ALIVE:
+		var s := e as Soldier
+		if s == null or s.gone or s.life != Soldier.Life.ALIVE:
 			continue
 		var house := SoldierBrain.house_at(world, p)
 		if house:
@@ -350,7 +351,8 @@ func contact_in(h: Structure) -> Soldier:
 		var dz := p.z - hz
 		if dx * dx + dz * dz > reach:
 			continue
-		if e is Soldier and not e.gone and e.life == Soldier.Life.ALIVE and world.time - _tp_t[i] < 30.0 \
+		var s := e as Soldier
+		if s != null and not s.gone and s.life == Soldier.Life.ALIVE and world.time - _tp_t[i] < 30.0 \
 				and SoldierBrain.house_at(world, p) == h:
 			return e
 	return null
@@ -361,35 +363,25 @@ func threat_points(origin: Vector3, n: int) -> Array:
 	if n <= 0:
 		return arr
 	# (Every man's sector check asks this, and a squad in a fight knows of
-	# dozens: it goes over its flat copy of them rather than `known`'s
-	# dictionaries, and one too far off, or no nearer than the n already found,
-	# is passed over before its man is looked at, as _insert_threat would pass
-	# it over.)
+	# dozens: which are in reach, the nearest first, is worked out natively
+	# over its flat copy of them, and only as many men are looked at as it
+	# takes to find n still fighting.)
 	if _tp_stale:
 		_copy_contacts()
-	var now := world.time
-	var seen := _tp_t
-	var where := _tp_pos
-	var ox := origin.x
-	var oz := origin.z
-	var worst := 120.0 * 120.0
-	for i in seen.size():
-		if now - seen[i] > 15.0:
-			continue
-		var p := where[i]
-		var dx := p.x - ox
-		var dz := p.z - oz
-		var distance := dx * dx + dz * dz
-		if distance > worst:
-			continue
-		var e := _tp_e[i]
-		if e.gone:
-			continue
-		if e is Soldier and e.life != Soldier.Life.ALIVE:
-			continue
-		_insert_threat(arr, n, distance, p)
-		if arr.size() >= n:
-			worst = float(arr.back()[0])
+	if not _tp_t.is_empty():
+		for i in SquadBody.nearest_contacts(_tp_pos, _tp_t, origin, world.time, 15.0, 120.0):
+			var e := _tp_e[i]
+			if e.gone:
+				continue
+			var s := e as Soldier
+			if s != null and s.life != Soldier.Life.ALIVE:
+				continue
+			var p := _tp_pos[i]
+			var dx := p.x - origin.x
+			var dz := p.z - origin.z
+			arr.append([dx * dx + dz * dz, p])
+			if arr.size() >= n:
+				break
 	for h: Variant in heard:
 		if world.time - float(h[1]) < 8.0:
 			var diff: Vector3 = h[0] - origin
@@ -482,7 +474,8 @@ func last_known_near(p: Vector3, r: float, max_age: float) -> Dictionary:
 		if d >= bd:
 			continue
 		var e := _tp_e[i]
-		if e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
+		var s := e as Soldier
+		if e.gone or (s != null and s.life != Soldier.Life.ALIVE):
 			continue
 		bd = d
 		best = i

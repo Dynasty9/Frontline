@@ -143,24 +143,11 @@ func _setup() -> void:
 	for k: Variant in PASSES:
 		if not _compile(k, String(PASSES[k])):
 			return
-	var ss := RDSamplerState.new()
-	ss.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	ss.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	ss.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	ss.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	_sampler = rd.sampler_create(ss)
-	var zero := PackedByteArray()
-	zero.resize(PARAMS * 4)
-	_ubo = rd.uniform_buffer_create(PARAMS * 4, zero)
-	var a := PackedByteArray()
-	a.resize(16)
-	_adapt = rd.storage_buffer_create(16, a)
-	var hb := PackedByteArray()
-	hb.resize((HEAT_HEAD + HEAT_MAX * HEAT_STRIDE) * 4)
-	_heat_buf = rd.storage_buffer_create(hb.size(), hb)
-	var mb := PackedByteArray()
-	mb.resize(MOTION_FLOATS * 4)
-	_motion_buf = rd.storage_buffer_create(mb.size(), mb)
+	_sampler = _clamped_sampler(rd, true)
+	_ubo = _zeroed_ubo(rd, PARAMS * 4)
+	_adapt = _zeroed_storage(rd, 16)
+	_heat_buf = _zeroed_storage(rd, (HEAT_HEAD + HEAT_MAX * HEAT_STRIDE) * 4)
+	_motion_buf = _zeroed_storage(rd, MOTION_FLOATS * 4)
 	_push_h = PackedFloat32Array([1.0, 0.0, 1.0, 0.0]).to_byte_array()
 	_push_v = PackedFloat32Array([0.0, 1.0, 0.0, 0.0]).to_byte_array()
 	# the first streak pass takes only the hottest cores, so streaks stay lines
@@ -434,30 +421,13 @@ func _build_sets(color: RID, depth: RID, velocity: RID, t: Dictionary, need_src:
 
 
 func _uniforms(shader: String, uniforms: Array[RDUniform]) -> RID:
-	var u := RDUniform.new()
-	u.uniform_type = RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER
-	u.binding = 0
-	u.add_id(_ubo)
-	var all: Array[RDUniform] = [u]
+	var all: Array[RDUniform] = [_params(_ubo)]
 	all.append_array(uniforms)
 	return UniformSetCacheRD.get_cache(_shaders[shader], 0, all)
 
 
 func _smp(binding: int, tex: RID) -> RDUniform:
-	var u := RDUniform.new()
-	u.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-	u.binding = binding
-	u.add_id(_sampler)
-	u.add_id(tex)
-	return u
-
-
-func _buf(binding: int, buf: RID) -> RDUniform:
-	var u := RDUniform.new()
-	u.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
-	u.binding = binding
-	u.add_id(buf)
-	return u
+	return _sampled(binding, _sampler, tex)
 
 
 # --- the passes ---------------------------------------------------------------

@@ -1159,32 +1159,43 @@ func _prisoners() -> void:
 		match s.life:
 			Soldier.Life.SURRENDER:
 				if not _captor_ok(s):
-					s.captor = null
-					if _friend_near(s, 6.0):
-						_free(s)
-						continue
-					var c := _find_captor(s)
-					if c and world.mission != null and Defs.flat(_prison_dest(c.team, s.position).position - s.position).length() > 200.0:
-						# in a mission the nearest FOB is likely the far end of the map:
-						# nobody leaves the fight to walk him there; he sits it out
-						c = null
-					if c:
-						s.captor = c
-						SoldierCaptivity.start_captor(c, s)
+					_seek_captor(s)
 			Soldier.Life.CAPTIVE:
 				if not _captor_ok(s):
 					s.captor = null
 					s.life = Soldier.Life.SURRENDER
 					s.stop_moving()
-				elif s.intel_left > 0 and world.time > s.intel_t:
-					s.intel_left -= 1
-					s.intel_t = world.time + 10.0
-					_give_intel(s, "march")
+				else:
+					_due_intel(s, 10.0, "march")
 			Soldier.Life.HIDDEN:
-				if (s.hidden_reason == "interrogation" or s.hidden_reason == "held") and s.intel_left > 0 and world.time > s.intel_t:
-					s.intel_left -= 1
-					s.intel_t = world.time + 7.0
-					_give_intel(s, s.hidden_reason)
+				if s.hidden_reason == "interrogation" or s.hidden_reason == "held":
+					_due_intel(s, 7.0, s.hidden_reason)
+
+
+## A man who gave up with nobody holding him: freed if a friend is at his
+## side, else the nearest enemy who can take him walks him off.
+func _seek_captor(s: Soldier) -> void:
+	s.captor = null
+	if _friend_near(s, 6.0):
+		_free(s)
+		return
+	var c := _find_captor(s)
+	if c == null:
+		return
+	if world.mission != null and Defs.flat(_prison_dest(c.team, s.position).position - s.position).length() > 200.0:
+		# in a mission the nearest FOB is likely the far end of the map:
+		# nobody leaves the fight to walk him there; he sits it out
+		return
+	s.captor = c
+	SoldierCaptivity.start_captor(c, s)
+
+
+## A prisoner with something left to tell gives one piece every `gap` seconds.
+func _due_intel(s: Soldier, gap: float, how: String) -> void:
+	if s.intel_left > 0 and world.time > s.intel_t:
+		s.intel_left -= 1
+		s.intel_t = world.time + gap
+		_give_intel(s, how)
 
 
 func _captor_ok(s: Soldier) -> bool:
@@ -1564,16 +1575,19 @@ func _vis_ent(e: Entity, by_0: int, by_1: int) -> void:
 		_picked_out(e)
 	if by_1 == 2 and e.vis_mask & 2 == 0:
 		_picked_out(e)
-	if e is Structure and e.skind == StructureKind.MINES:
+	var est := e as Structure
+	var es := e as Soldier
+	var ev := e as Vehicle
+	if est and est.skind == StructureKind.MINES:
 		m = 1 << e.team
-	elif e is Soldier and e.life == Soldier.Life.HIDDEN and e.team >= 0:
+	elif es and es.life == Soldier.Life.HIDDEN and e.team >= 0:
 		m = 1 << e.team
-	elif e is Vehicle and world.time < (e as Vehicle).radar_t:
-		m |= (e as Vehicle).radar_mask  # (an aircraft on the other side's radar: AirDefence)
+	elif ev and world.time < ev.radar_t:
+		m |= ev.radar_mask  # (an aircraft on the other side's radar: AirDefence)
 	if m != e.vis_mask:
 		e.vis_mask = m
 		e.net_dirty = true
-	if e.team >= 0 and (e is Vehicle or (e is Soldier and e.life == Soldier.Life.ALIVE)):
+	if e.team >= 0 and (ev or (es and es.life == Soldier.Life.ALIVE)):
 		# what each side has seen, and where: the intel picture it keeps
 		for t in 2:
 			if t != e.team and ((m >> t) & 1) == 1:
@@ -1583,7 +1597,7 @@ func _vis_ent(e: Entity, by_0: int, by_1: int) -> void:
 				else:
 					sg[1] = e.position
 					sg[2] = world.time
-	if e is Structure:
+	if est:
 		var sm: int = e.seen_mask | m
 		if sm != e.seen_mask:
 			e.seen_mask = sm

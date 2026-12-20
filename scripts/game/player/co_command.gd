@@ -365,7 +365,7 @@ func _capture() -> Presence:
 	if Rect2(Vector2.ZERO, vs).has_point(mp):
 		var hc := get_viewport().gui_get_hovered_control()
 		if hc == null or inp.debug_mouse.x >= 0.0:
-			p.cur = cam.ground_point(mp)
+			p.cur = gp
 			p.cur_on = true
 		elif hc == world.hud.minimap:
 			# pointing at something on the minimap: that's where he's looking
