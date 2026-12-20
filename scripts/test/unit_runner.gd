@@ -166,8 +166,10 @@ static func _small(v: Variant) -> bool:
 
 
 static func _holds_objects(v: Variant) -> bool:
-	if v is Object:
-		return true
+	# A test may have freed a node still in a cache. Checking its class
+	# with "is" would raise another error and hide the original failure.
+	if typeof(v) == TYPE_OBJECT:
+		return is_instance_valid(v)
 	if v is Array:
 		for x: Variant in v:
 			if _holds_objects(x):
