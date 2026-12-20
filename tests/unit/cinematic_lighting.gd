@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/settings_test.gd"
 ## The cinematic lighting's rules, without a battle: the presets and how saved
 ## settings take them up, the adaptive shadow fit, which lights get shadows,
 ## the physical sky's moods, which heat sources the heat haze keeps, how the
@@ -12,7 +12,6 @@ func test_cinematic_lighting_presets_shadow_fit_light_shadows_and_sky_moods() ->
 
 
 func run_checks() -> void:
-	Settings.no_save = true
 	_check_presets()
 	_check_saved_settings()
 	_check_shadow_fit()
@@ -398,35 +397,18 @@ func _check_presets() -> void:
 
 ## A settings file from before the cinematic lighting takes its preset's.
 func _check_saved_settings() -> void:
-	var saved := Settings.v.duplicate()
-	var saved_preset := Settings.preset
+	var initial := {}
+	for k: String in Settings.CINEMATIC_KEYS:
+		initial[k] = Settings.PRESETS.high[k]
 	for preset: String in ["low", "cinematic"]:
-		var cf := ConfigFile.new()
-		cf.set_value("main", "preset", preset)
-		cf.set_value("main", "cfg_version", 2)
-		cf.set_value("main", "shadows", 2)
-		var path := "user://cinematic_lighting_test.cfg"
-		cf.save(path)
+		var v := _saved_settings({"preset": preset, "cfg_version": 2, "shadows": 2}, initial)
 		for k: String in Settings.CINEMATIC_KEYS:
-			Settings.v[k] = Settings.PRESETS.high[k]
-		Settings._load(path)
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-		for k: String in Settings.CINEMATIC_KEYS:
-			assert(Settings.v[k] == Settings.PRESETS[preset][k], "a saved %s setup gets %s = %s" % [preset, k, Settings.v[k]])
-	# a setup saved before bounce light takes its preset's; a custom one stays without
+			eq(v[k], Settings.PRESETS[preset][k], "%s from a saved %s setup" % [k, preset])
+	# A setup saved before bounce light takes its preset's value. Custom stays off.
 	for preset: String in ["high", "ultra", "custom"]:
-		var cf := ConfigFile.new()
-		cf.set_value("main", "preset", preset)
-		cf.set_value("main", "cfg_version", 2)
-		var path := "user://bounce_light_test.cfg"
-		cf.save(path)
-		Settings.v.ssgi = 2
-		Settings._load(path)
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		var v := _saved_settings({"preset": preset, "cfg_version": 2}, {"ssgi": 2})
 		var want: int = int(Settings.PRESETS[preset].ssgi) if Settings.PRESETS.has(preset) else 0
-		assert(int(Settings.v.ssgi) == want, "a saved %s setup gets bounce light %d" % [preset, int(Settings.v.ssgi)])
-	Settings.v = saved
-	Settings.preset = saved_preset
+		eq(int(v.ssgi), want, "Bounce light from a saved %s setup" % preset)
 
 
 func _check_shadow_fit() -> void:
