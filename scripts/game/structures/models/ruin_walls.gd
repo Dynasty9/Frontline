@@ -208,9 +208,7 @@ static func core(k: BuildingKit, span: Vector2, runs: Array, gaps: Array, across
 static func stones(k: BuildingKit, span: Vector2, bed: float, top: float, depth: float, z: float, col: Color, bits: RandomNumberGenerator) -> void:
 	var x := span.x
 	while x < span.y - 0.03:
-		var w := minf(bits.randf_range(0.18, 0.42), span.y - x)
-		if span.y - (x + w) < 0.12:
-			w = span.y - x
+		var w := _length(bits, x, span.y, 0.18, 0.42, 0.12)
 		if bits.randf() > 0.12 or w >= span.y - span.x - 0.01:
 			var sh := (top - bed) * bits.randf_range(0.8, 1.0)
 			var sd := depth * bits.randf_range(0.86, 1.0)
@@ -274,10 +272,7 @@ static func scorch_col(d: float, paint: Color, smoke: float) -> Color:
 ## the burned edge is along the wall), so the scorch runs on across it.
 static func scorch_board(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, kind: String, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, burn_v: Callable, paint: Color, smoke: float, facing := 1.0, back := true) -> void:
 	var pack := func(col: Color) -> Color:
-		var t := Mats.tint_for(kind, col)
-		if not Mats.per_material:
-			t = t.srgb_to_linear()
-		return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+		return BuildingKit.shade_color(Mats.tint_for(kind, col))
 	var b0: float = burn_v.call(x0)
 	var b1: float = burn_v.call(x1)
 	var c00: Color = pack.call(scorch_col(b0 - y0, paint, smoke))
@@ -399,10 +394,7 @@ static func render_strip(k: BuildingKit, segs: Array, z0: float, dz: float, kind
 	var zl := zf - out * 0.0015
 	var zb := z0 + out * 0.0015
 	var pack := func(col: Color) -> Color:
-		var t := Mats.tint_for(kind, col)
-		if not Mats.per_material:
-			t = t.srgb_to_linear()
-		return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+		return BuildingKit.shade_color(Mats.tint_for(kind, col))
 	var quad := func(p: Array, nm: Vector3, col: Color) -> void:
 		var sn := MeshArrays.stored_normal(nm)
 		for tri: Array in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]]:
@@ -1212,10 +1204,7 @@ static func build_lining(ruin: Structure, k: BuildingKit, wall_len: float, gaps:
 		worse = maxf(worse, (1.0 - smoothstep(0.0, 0.6, wall_len * 0.5 - p.x)) * c_hi)
 		# (the paint darkened brown-black by the smoke; its alpha how sound)
 		var m := 1.0 - clampf(smoke, 0.0, 1.0)
-		var t := Color(tint.r * m, tint.g * m * 0.95, tint.b * m * 0.88)
-		if not Mats.per_material:
-			t = t.srgb_to_linear()
-		return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K, 1.0 - clampf(worse, 0.0, 1.0)))
+		return BuildingKit.shade_color(Color(tint.r * m, tint.g * m * 0.95, tint.b * m * 0.88), 1.0 - clampf(worse, 0.0, 1.0))
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -1246,6 +1235,30 @@ static func build_lining(ruin: Structure, k: BuildingKit, wall_len: float, gaps:
 	for run: Vector2 in BuildingWalls.runs(-wall_len * 0.5, wall_len * 0.5, 0.0, 0.1, room_gaps):
 		if run.y - run.x > 0.05:
 			k.plate(Vector3(run.y - run.x, 0.1, 0.018), Vector3((run.x + run.y) * 0.5, 0.05, 0.012), "paint", Color(0.86, 0.84, 0.78).darkened(0.62))
+
+
+## A length laid from x towards `end`: shortest..longest at random (no further
+## than `end`), run on to `end` where what it would leave is under `tail`.
+static func _length(bits: RandomNumberGenerator, x: float, end: float, shortest: float, longest: float, tail: float) -> float:
+	var w := minf(bits.randf_range(shortest, longest), end - x)
+	return end - x if end - (x + w) < tail else w
+
+
+## Whether a board from x0 to x1 along the course lo..hi keeps 2 cm clear of
+## every opening in `gaps`.
+static func _clear_of_gaps(gaps: Array, x0: float, x1: float, lo: float, hi: float) -> bool:
+	for g: Rect2 in gaps:
+		if x0 < g.end.x + 0.02 and x1 > g.position.x - 0.02 and lo < g.end.y and hi > g.position.y:
+			return false
+	return true
+
+
+## Whether x is at least `gap` from every one of `xs`.
+static func _apart(xs: Array[float], x: float, gap: float) -> bool:
+	for e: float in xs:
+		if absf(e - x) < gap:
+			return false
+	return true
 
 
 ## A weatherboarded ruin's wall above its body (its `runs`, from RuinWalls.crown_burn),
@@ -1290,9 +1303,7 @@ static func build_timber(ruin: Structure, k: BuildingKit, wall_len: float, mater
 	for i in edges.size() - 1:
 		var x := edges[i]
 		while x < edges[i + 1] - 0.02:
-			var w := minf(bits.randf_range(0.3, 0.8), edges[i + 1] - x)
-			if edges[i + 1] - (x + w) < 0.1:
-				w = edges[i + 1] - x
+			var w := _length(bits, x, edges[i + 1], 0.3, 0.8, 0.1)
 			var base := RuinWalls.base_at(gaps, x + w * 0.5)
 			var ph := bits.randf_range(0.01, 0.035)
 			k.block(Vector3(w, ph, th - 0.05), Vector3(x + w * 0.5, base + ph * 0.5 - 0.006, 0.0), "charred", char_col.darkened(bits.randf_range(0.2, 0.5)),
@@ -1327,14 +1338,8 @@ static func build_timber(ruin: Structure, k: BuildingKit, wall_len: float, mater
 			break
 		var x := -half
 		while x < half - 0.05:
-			var w := minf(bits.randf_range(0.35, 0.9), half - x)
-			if half - (x + w) < 0.15:
-				w = half - x
-			var clear := true
-			for g: Rect2 in gaps:
-				if x < g.end.x + 0.02 and x + w > g.position.x - 0.02 and lo < g.end.y and hi > g.position.y:
-					clear = false
-			if clear and hi - lo > 0.05:
+			var w := _length(bits, x, half, 0.35, 0.9, 0.15)
+			if _clear_of_gaps(gaps, x, x + w, lo, hi) and hi - lo > 0.05:
 				RuinWalls.scorch_board(sv, sn, sc_c, surface, x, x + w, lo, hi, -face - 0.004, -face + 0.016, inner_edge, crown_color(ruin, x + w * 0.5, wall), 0.0, -1.0, false)
 			x += w
 	# the studs: one at each end, either side of an opening, and a stride
@@ -1346,11 +1351,7 @@ static func build_timber(ruin: Structure, k: BuildingKit, wall_len: float, mater
 				studs.append(e)
 	var sx := -half + bits.randf_range(0.45, 0.62)
 	while sx < half - 0.25:
-		var clear := true
-		for s: float in studs:
-			if absf(s - sx) < 0.22:
-				clear = false
-		if clear:
+		if _apart(studs, sx, 0.22):
 			studs.append(sx)
 		sx += bits.randf_range(0.52, 0.64)
 	# (a stud a hand deep behind the boards; a house's wall is framed again
@@ -1442,9 +1443,7 @@ static func build_timber(ruin: Structure, k: BuildingKit, wall_len: float, mater
 			var col := crown_color(ruin, mid, wall)
 			var bx0 := sp.x
 			while bx0 < sp.y - 0.02:
-				var bw := minf(bits.randf_range(0.3, 0.7), sp.y - bx0)
-				if sp.y - (bx0 + bw) < 0.12:
-					bw = sp.y - bx0
+				var bw := _length(bits, bx0, sp.y, 0.3, 0.7, 0.12)
 				var smoke := 0.0
 				for g: Rect2 in gaps:
 					if bx0 < g.end.x + 0.15 and bx0 + bw > g.position.x - 0.15 and lo >= g.end.y - 0.01:
@@ -1517,19 +1516,14 @@ static func build_timber(ruin: Structure, k: BuildingKit, wall_len: float, mater
 			break
 		var x := -half
 		while x < half - 0.05:
-			var w := minf(bits.randf_range(0.35, 0.9), half - x)
-			if half - (x + w) < 0.15:
-				w = half - x
+			var w := _length(bits, x, half, 0.35, 0.9, 0.15)
 			var mid := x + w * 0.5
 			var near := minf(RuinWalls.top_at(runs, x + 0.02, RuinWalls.CUT), RuinWalls.top_at(runs, x + w - 0.02, RuinWalls.CUT)) - hi
-			var clear := true
 			var smoke := 0.0
 			for g: Rect2 in gaps:
-				if x < g.end.x + 0.02 and x + w > g.position.x - 0.02 and lo - 0.011 < g.end.y and hi > g.position.y:
-					clear = false
 				if x < g.end.x + 0.2 and x + w > g.position.x - 0.2 and lo >= g.end.y - 0.3:
 					smoke = 0.2
-			if clear and hi - lo > 0.05 and near < 2.4:
+			if _clear_of_gaps(gaps, x, x + w, lo - 0.011, hi) and hi - lo > 0.05 and near < 2.4:
 				# (over its lap, up under the next board's, or to the body's top)
 				var b0 := lo - 0.011
 				var b1 := hi if hi >= RuinWalls.CUT - 0.001 else hi - 0.011

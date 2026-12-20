@@ -208,22 +208,8 @@ static func turbine_exhaust(k: VehicleModels, parent: Node3D, a: Vector3, b: Vec
 	var depth := minf(length * 0.9, end_radius * 2.4)
 	var key := "%.3f_%.3f_%.3f" % [radius, end_radius, length]
 	if not _nozzles.has(key):
-		var outer := CylinderMesh.new()
-		outer.top_radius = end_radius
-		outer.bottom_radius = radius
-		outer.height = length
-		outer.radial_segments = 14
-		outer.rings = 0
-		outer.cap_top = false
-		var liner := CylinderMesh.new()
-		liner.top_radius = end_radius * 0.86
-		liner.bottom_radius = lerpf(end_radius, radius, depth / length) * 0.86
-		liner.height = depth
-		liner.radial_segments = 14
-		liner.rings = 0
-		liner.cap_top = false
-		liner.cap_bottom = false
-		liner.flip_faces = true
+		var outer := VehicleBody.drum_mesh(end_radius, radius, length, 14, false)
+		var liner := VehicleBody.drum_mesh(end_radius * 0.86, lerpf(end_radius, radius, depth / length) * 0.86, depth, 14, false, false, true)
 		_nozzles[key] = [outer, liner]
 	var meshes: Array = _nozzles[key]
 	k._add(mount, meshes[0], mat, col, Vector3(0, length * 0.5, 0))
