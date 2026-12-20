@@ -93,6 +93,34 @@ func test_a_later_man_holds_his_rifle_as_one_measured_himself() -> void:
 			_same(a.skeleton.get_bone_pose(i), b.skeleton.get_bone_pose(i), "%s: bone %d as he stands" % [utype, i])
 
 
+## A player looks over all the clips it has before it plays, so a man is given
+## only those he's played, as he comes to each. They pose him exactly as they
+## would if he had them all.
+func test_he_carries_only_the_clips_he_has_played() -> void:
+	if InfantryAssets.gameplay_model != InfantryAssets.SWAT:
+		return
+	_man("medic", 0, 7)  # (whoever comes first is measured, through many clips)
+	var man := _man("medic", 0, 38).skinned
+	var everything := _man("medic", 0, 38).skinned
+	eq(man.native_player.get_animation_list().size(), 1, "a new man has the clip he stands in, and no other")
+	var mine := everything.native_player.get_animation_library(&"")
+	for clip in everything.native_clips.get_animation_list():
+		if not mine.has_animation(clip):
+			mine.add_animation(clip, everything.native_clips.get_animation(clip))
+	var off := 0
+	var clips := man.native_clips.get_animation_list()
+	check(clips.size() > 100, "there are clips to compare (%d)" % clips.size())
+	for clip in clips:
+		for part: float in [0.0, 0.37, 1.0]:
+			for a: SkinnedRifleman in [man, everything]:
+				a.play_native(clip)
+				a.native_player.seek(a.native_clips.get_animation(clip).length * part, true)
+			for i in man.skeleton.get_bone_count():
+				if man.skeleton.get_bone_pose(i) != everything.skeleton.get_bone_pose(i):
+					off += 1
+	eq(off, 0, "every bone is where it would be, all through every clip")
+
+
 ## The same placing to a tenth of a millimetre or so (they're measured in the
 ## world, at different places in it).
 func _same(a: Transform3D, b: Transform3D, what: String) -> void:
