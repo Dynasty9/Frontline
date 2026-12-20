@@ -1113,8 +1113,9 @@ func _reset_cells() -> void:
 
 
 ## Swept checks prevent fast steps, sliding and old routes from crossing a blocked strip.
-## (Every man asks this several times a tick: a short step over open dry
-## ground is answered natively, from `step_cells`; the rest by _sweep.)
+## (Every man asks this several times a tick, and every vehicle of the way
+## ahead: it is answered natively, from `step_cells`, but where water or a
+## man's nearness to a wall has to be weighed, which is for _sweep.)
 func can_step(a: Vector3, b: Vector3, vehicle := false, tracks := false) -> bool:
 	var plain := step_cells.step(a, b, vehicle, tracks)
 	if plain == 2:
