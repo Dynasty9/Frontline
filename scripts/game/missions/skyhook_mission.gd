@@ -130,12 +130,12 @@ func drive(d: MissionDirector) -> void:
 			if dv < nd:
 				nd = dv
 				near_v = v
-		# shoot and scoot: missiles from long range, and back off before the
-		# armour's guns can reach it while it reloads
+		# Back off once per approaching vehicle. If it stays close, the Nyx
+		# still needs an attack order to find a clear shot past the houses.
 		if near_v != null and _live(nyx):
-			if nd < 75.0 and _once("nyx_back", "back%d" % int(_now / 12.0), 0.0):
+			if nd < 75.0 and _once("nyx_back%d" % near_v.eid, "back", 0.0):
 				nyx.order_move(op + Vector3(0, 0, 22))
-			elif nd >= 75.0 and nd < 140.0 and _once("nyx_atk%d" % near_v.eid, "atk", 20.0):
+			elif nd < 140.0 and _once("nyx_atk%d" % near_v.eid, "atk", 20.0):
 				nyx.order_attack(near_v)
 	for sq: Variant in _my_squads(d):
 		if _once("sq%d" % sq.sid, "kilo"):

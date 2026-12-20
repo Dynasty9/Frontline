@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/skyhook-kingpin-autopilot.md",
+  "summary": "The autopilot can finish Skyhook and Kingpin again.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "These orders apply when no player commands the force. The full mission tests check both outcomes. No reference GPU was available for a clip.",
+  "source_ref": "629645d1 + mission autopilot changes",
+  "sources": [],
+  "output": null
+}
