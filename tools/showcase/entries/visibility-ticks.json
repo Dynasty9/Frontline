@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/visibility-ticks.md",
+  "summary": "Large firefights spend less time checking visibility.",
+  "medium": "measurement",
+  "stage": "Headless Godot 4.7 with native extension, generated stress map, 500 soldiers in combat, scenery 0, seed 3, 30 Hz, 3 seconds warmup and 900 measured ticks",
+  "rationale": "Median and p95 host tick times show how often the battle keeps pace.",
+  "source_ref": "a47d03f to a7a8a24",
+  "sources": [],
+  "output": null
+}
