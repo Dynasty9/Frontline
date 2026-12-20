@@ -339,7 +339,7 @@ func _describe(e: Entity) -> void:
 		x += 22.0 + UiKit.caps_at(self, Vector2(x + 22.0, NAME_Y), Defs.TEAM_NAMES[e.team], 11, UiKit.FAINT)
 	if e is Soldier:
 		var states := ["", "WOUNDED · BLEEDING OUT", "KIA", "SURRENDERING", "PRISONER", ""]
-		var t: String = states[e.life]
+		var t: String = states[(e as Soldier).life]
 		if t != "":
 			UiKit.mono_at(self, Vector2(x + 14.0, NAME_Y), t, 12, UiKit.BAD)
 

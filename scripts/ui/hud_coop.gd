@@ -491,8 +491,8 @@ func _selection(cam: Camera3D, p: CoCommand.Presence) -> void:
 			if top3 != Vector2.INF:
 				_badge(top3 + Vector2(0, -12), p.peer, 8.0, 0.95)
 	if p.st != 0:
-		var st := w.entity(p.st)
-		if st is Structure and st.visible:
+		var st := w.entity(p.st) as Structure
+		if st != null and st.visible:
 			_ring(cam, st.position, maxf(3.0, st.radius + 1.0), col, 0.4, true, 36, 1.3, false)
 
 
