@@ -62,6 +62,32 @@ uniform float ground_cache_sharp = 1.25;
 // (measuring: what's read from the cache tinted red)
 uniform bool ground_cache_tint = false;
 
+// The colour read through a Catmull-Rom cubic (in five bilinear reads), not
+// plain bilinear: the bake has already filtered to its texel, and bilinear
+// blurred by about a texel again, a second softening the live ground hasn't
+// (distant turf kept three quarters of its grain, on the Mac).
+vec3 ground_cache_sharp_read(sampler2DArray tex, vec3 uv) {
+	float size = ground_cache_size;
+	vec2 at = uv.xy * size;
+	vec2 t1 = floor(at - 0.5) + 0.5;
+	vec2 f = at - t1;
+	vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+	vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+	vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+	vec2 w3 = f * f * (-0.5 + 0.5 * f);
+	vec2 w12 = w1 + w2;
+	vec2 t0 = (t1 - 1.0) / size;
+	vec2 t3 = (t1 + 2.0) / size;
+	vec2 t12 = (t1 + w2 / w12) / size;
+	vec3 c = textureLod(tex, vec3(t12.x, t0.y, uv.z), 0.0).rgb * (w12.x * w0.y);
+	c += textureLod(tex, vec3(t0.x, t12.y, uv.z), 0.0).rgb * (w0.x * w12.y);
+	c += textureLod(tex, vec3(t12, uv.z), 0.0).rgb * (w12.x * w12.y);
+	c += textureLod(tex, vec3(t3.x, t12.y, uv.z), 0.0).rgb * (w3.x * w12.y);
+	c += textureLod(tex, vec3(t12.x, t3.y, uv.z), 0.0).rgb * (w12.x * w3.y);
+	float w = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+	return max(c / w, vec3(0.0));
+}
+
 bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out float ao, out vec3 n, out float rough, out float spec, out float pud, out float damp, out float wet_k, out float ring_on, out float grey) {
 	col = vec3(0.0); ao = 1.0; n = vec3(0.0, 1.0, 0.0); rough = 1.0; spec = 0.5; pud = 0.0; damp = 0.0; wet_k = 0.0; ring_on = 0.0; grey = 0.0;
 	if (dist < ground_cache_near) {
@@ -81,10 +107,10 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 	for (int i = 0; i < GROUND_CACHE_RINGS; i++) {
 		vec4 ring = ground_cache_rings[i];
 		vec2 off = abs(p - ring.xy);
-		// (two texels short of the edge, so the filtering never reaches past it)
+		// (three texels short of the edge, so the filtering never reaches past it)
 		// (and no finer than a pixel's footprint over the ground: the rings have
 		// no mipmaps, and a finer one would shimmer)
-		if (ring.w <= 0.0 || max(off.x, off.y) > ring.w - ring.z * 2.0 - reach_out || ring.z < footprint * 0.5) {
+		if (ring.w <= 0.0 || max(off.x, off.y) > ring.w - ring.z * 3.0 - reach_out || ring.z < footprint * 0.5) {
 			continue;
 		}
 		// (nor much coarser than one: there the bake would blur what the
@@ -96,7 +122,8 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		float span = ring.z * ground_cache_size;
 		vec3 uv = vec3(p / span, float(i));
 		// every tile the filtering reaches baked (the corners of its footprint)
-		float h = ring.z / span;
+		// (two texels out: the cubic reads that far)
+		float h = 2.0 * ring.z / span;
 		float ready = textureLod(ground_cache_ready, vec3(uv.xy + vec2(-h, -h), uv.z), 0.0).r;
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(h, h), uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(h, -h), uv.z), 0.0).r);
@@ -116,7 +143,7 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		for (int k = 0; k < taps; k++) {
 			vec3 tuv = vec3(uv.xy + tap_uv * ((float(k) + 0.5) / float(taps) * 2.0 - 1.0), uv.z);
 			b += textureLod(ground_cache_b, tuv, 0.0).rgb;
-			a += textureLod(ground_cache_a, tuv, 0.0).rgb;
+			a += ground_cache_sharp_read(ground_cache_a, tuv);
 			c += textureLod(ground_cache_c, tuv, 0.0).rgb;
 			dxy += textureLod(ground_cache_d, tuv, 0.0).rg;
 		}
