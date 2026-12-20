@@ -3286,3 +3286,70 @@ Next (combat, profiler on): 161 looks at a vehicle a tick are 0.6 ms, nearly all
 of it rays; `SoldierBrain.can_breach` 0.46 for 51 calls, most of it
 `Squad.building_contacts`; `Soldier._sector_dir` 0.5 for 45; and on the march the
 squads' step is still 1.6 ms, twice what it is in a fight.
+
+## A moving hull, and a crew's look round, ask for less (20 December 2026)
+
+With the profiler on, a 480-man fight on a generated map spent 2.6 of its 25 ms
+a tick on 13 ground vehicles. Two parts of that were mostly spent finding out
+that there was nothing to do: 0.55 ms keeping hulls out of walls (47 us a move)
+and 0.52 ms for the crews to look round (650 us a look, 0.8 looks a tick).
+
+- A vehicle that moves asks what its hull touched on the way. It listed all that
+  stands near it, then tested each footprint in script, and in most moves found
+  none. The native index (`StructureGrid`) now knows each structure's footprint
+  and heading, and names only those the hull may touch (`touching`). What it
+  names goes through the same test in script as before, so the last word hasn't
+  moved. `HullContact.smash` asks the same way.
+- A crew went through its whole list again for each thing it looked at, those it
+  passes over as lately hidden included. Now the scores are sorted once.
+- Scoring what's in reach reads the crew's orders and place once a look, not
+  once for each man.
+- A vehicle close to enemy infantry was reported to a squad once for each of its
+  men. Now each squad is told once (`World.enemy_squads_near`).
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men, map 2048,
+`--stress-generated`, against main at 3488d64, each build with its own native
+library. Both builds side by side on the same battle, stepped one tick at a time
+in turn through the test port, 450 ticks, every battle on the same fingerprint
+throughout (checked every 5 s); ms, main -> this. The vehicles' step is by the
+world's own timer, the whole tick is the main thread's CPU time:
+
+| case | started first | vehicles' step | mean paired change (SE) | ticks quicker | whole tick, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 5, from 10 s | this | 2.41 -> 2.20 | -0.21 (0.01) | 85% | -0.09 (0.11) |
+| combat, seed 3, from 10 s | main | 2.16 -> 1.95 | -0.22 (0.02) | 77% | -0.45 (0.11) |
+| combat, seed 7, from 40 s | main | 2.77 -> 2.60 | -0.17 (0.03) | 77% | -0.01 (0.17) |
+| combat, seed 5, 60 vehicles | main | 5.74 -> 5.36 | -0.38 (0.03) | 81% | -0.18 (0.13) |
+| march, seed 5, from 10 s | this | 1.92 -> 1.81 | -0.11 (0.01) | 72% | +0.25 (0.09) |
+| the same | main | 1.70 -> 1.60 | -0.10 (0.01) | 72% | +0.05 (0.09) |
+| idle, seed 5, from 10 s | this | 0.51 -> 0.51 | 0.00 (0.01) | 45% | -0.07 (0.05) |
+
+The hull alone, before the crews' part: -0.16 (0.02), -0.10 (0.02) and -0.07
+(0.02) in combat on seeds 5, 3 and 7.
+
+`tools/perf_ab.py --rounds 6 --warmup 10 --duration 8 -- --stress-generated`,
+seed 3, against a checkout of main with its own native library:
+
+| mode | vehicles+projectiles | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| combat | 2.32 -> 1.99 ms (-0.31) | 5 of 6 | -0.89 ms | 5 of 6 |
+| march | 1.77 -> 1.61 ms (-0.21) | 6 of 6 | -0.88 ms | 5 of 6 |
+| idle | 0.60 -> 0.57 ms (-0.01) | 3 of 6 | -0.27 ms | 4 of 6 |
+
+So the vehicles' step costs 6 to 13% less where they move and fight: 0.1 to 0.3
+ms, or about 1% of the whole tick. The whole-tick gains in the second table are
+several times what the vehicles' step saved, so most of them are the bench's.
+
+Fights don't change: 102 of 102 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1, roster s3, sling s1 and bridge_ai s1 for 60 s,
+AI battles on seeds 3 and 7 for 150 s). Tests: `structure_search.gd` moves 4,000
+hulls among 300 footprints, and everything one touches must be named;
+`crew_lookout.gd` needs a crew to look at the same things in the same order as
+going through the list by the book does, and passes on main too.
+
+Next, with the profiler on (ms a tick): `Squad.building_contacts` 0.68 for 6.6
+calls, most of it asking which house each known enemy is in, when several squads
+ask about the same men; `Squad.report` 0.50 for 93 calls, each making a new
+dictionary; the links in script of a route repair (`HNav._relink`) 1.26 with all
+it calls.
