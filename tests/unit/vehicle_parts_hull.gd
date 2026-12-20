@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/vehicle_part_test.gd"
 ## The hull and running-gear parts of the second construction pass: return
 ## rollers, raked skirt bow panels, smoke-discharger banks, lamp units, static
 ## whips, necked sensor turrets and wheel tubs. Each folds into its parent,
@@ -7,74 +7,27 @@ extends UnitTest
 ## reproduce their old output exactly with their old arguments, and a bank's
 ## tubes sit exactly where the family's own smoke_tube calls put them.
 
-func kit(burnt := false) -> VehicleModels:
-	var k := VehicleModels.new()
-	k.root = Node3D.new()
-	k._baking = true
-	k.burnt = burnt
-	return k
-
-## Every noted part, in root coordinates, whichever pivot it is noted on.
-func parts(k: VehicleModels) -> Array:
-	var out := []
-	for node: Node3D in k._parts:
-		var xf := Transform3D.IDENTITY
-		var n := node
-		while n and n != k.root:
-			xf = n.transform * xf
-			n = n.get_parent() as Node3D
-		for part: Array in k._parts[node]:
-			var local: Transform3D = Transform3D(part[7], part[4]) if part[7] is Basis else Mats.place(part[4], part[5], part[6])
-			out.append([part, xf * local])
-	return out
-
-func bounds(k: VehicleModels) -> AABB:
-	var box := AABB()
-	var first := true
-	for entry: Array in parts(k):
-		var xf: Transform3D = entry[1]
-		var aabb := xf * ((entry[0] as Array)[0] as Mesh).get_aabb()
-		box = aabb if first else box.merge(aabb)
-		first = false
-	return box
-
-func vertices(k: VehicleModels) -> int:
-	var count := 0
-	for entry: Array in parts(k):
-		var mesh: Mesh = (entry[0] as Array)[0]
-		for i in mesh.get_surface_count():
-			count += (Mats._flat(mesh, i)[0] as PackedVector3Array).size()
-	return count
-
-func count_material(k: VehicleModels, kind: String) -> int:
-	var m := Mats.get_mat(VehicleMaterials.key(kind, k.surface_family))
-	var n := 0
-	for entry: Array in parts(k):
-		if (entry[0] as Array)[1] == m:
-			n += 1
-	return n
-
 func check_part(k: VehicleModels, envelope: AABB, label: String, children := 0) -> void:
 	assert(k.root.get_child_count() == children, label + ": construction pivots must fold into their parent")
 	assert(k.wheels.is_empty(), label + ": static parts must not register wheel animation")
-	assert(not parts(k).is_empty(), label + ": nothing was built")
+	assert(not placed_parts(k).is_empty(), label + ": nothing was built")
 	var box := bounds(k)
 	assert(box.size.is_finite() and box.position.is_finite(), label + ": non-finite geometry")
 	if OS.has_environment("FL_DEBUG_PART_BOUNDS"):
-		print("PART %s %s verts=%d" % [label, box, vertices(k)])
+		print("PART %s %s verts=%d" % [label, box, flat_vertices(k)])
 	else:
 		assert(envelope.grow(0.0005).encloses(box), "%s: %s escapes %s" % [label, box, envelope])
 	if k.burnt:
 		var burnt := Mats.get_mat(VehicleMaterials.key("burnt", k.surface_family))
-		for entry: Array in parts(k):
+		for entry: Array in placed_parts(k):
 			assert((entry[0] as Array)[1] == burnt, label + ": wrecks use the burnt material throughout")
 	k.root.free()
 
 ## Two builds made the same parts in the same places (BevelMeshes are made
 ## afresh each call, so meshes match by kind and extent).
 func same_parts(a: VehicleModels, b: VehicleModels, label: String) -> void:
-	var pa := parts(a)
-	var pb := parts(b)
+	var pa := placed_parts(a)
+	var pb := placed_parts(b)
 	assert(pa.size() == pb.size(), "%s: %d parts, expected %d" % [label, pa.size(), pb.size()])
 	for i in pa.size():
 		var x: Array = pa[i][0]
@@ -93,9 +46,9 @@ func same_parts(a: VehicleModels, b: VehicleModels, label: String) -> void:
 ## Every tube part of `sub` (all but its bracket boxes) appears in `whole` at
 ## the same place, the same mesh.
 func contains_parts(whole: VehicleModels, sub: VehicleModels, label: String) -> void:
-	var pw := parts(whole)
+	var pw := placed_parts(whole)
 	var tubes := 0
-	for entry: Array in parts(sub):
+	for entry: Array in placed_parts(sub):
 		if (entry[0] as Array)[0] is BevelMesh or (entry[0] as Array)[0] is BoxMesh:
 			continue
 		tubes += 1
