@@ -25,8 +25,6 @@ var _newest_t := -INF  # when the freshest of them was reported
 var _tp_stale := true
 var _combat_cache_t := -1.0
 var _combat_cache := false
-var _centroid_t := -1.0
-var _centroid := Vector3.ZERO
 var _briefing_t := -1.0
 var _briefing: Array = []
 var _buildings_t := -1.0
@@ -82,6 +80,7 @@ var _in_fight := false  # (host) in a firefight since it was last quiet (Veteran
 var drill := "":  # under way: "contact", "displace", "dugout", "withdraw", "rout", "nuke" (or "")
 	set(v):
 		drill = v
+		body.routed = v == SquadDrill.ROUT
 		_pin_at = -1.0
 var nuke_cd := 0.0  # not back out of a nuclear strike zone before this (SquadBrain.nuke_tick)
 var drill_t := 0.0
@@ -171,7 +170,7 @@ func add(s: Soldier) -> void:
 	if s in members:
 		return
 	members.append(s)
-	_centroid_t = -1.0
+	body.middle_t = -1.0
 	s.squad = self
 	s.sid = sid
 	if world.battle:
@@ -182,7 +181,7 @@ func add(s: Soldier) -> void:
 
 func remove(s: Soldier) -> void:
 	members.erase(s)
-	_centroid_t = -1.0
+	body.middle_t = -1.0
 	if s.squad == self:
 		s.squad = null
 		s.sid = 0
@@ -203,18 +202,10 @@ func has_alive_members() -> bool:
 	return false
 
 
+## The middle of its men (but the dead and the hidden), worked out once a tick:
+## on its body, which knows where each of them stands.
 func centroid() -> Vector3:
-	if _centroid_t == world.time:
-		return _centroid
-	var c := Vector3.ZERO
-	var n := 0
-	for m in members:
-		if is_instance_valid(m) and not m.gone and m.life != Soldier.Life.DEAD and m.life != Soldier.Life.HIDDEN:
-			c += m.position
-			n += 1
-	_centroid_t = world.time
-	_centroid = order_pos if n == 0 else c / n
-	return _centroid
+	return body.middle(world.time, order_pos)
 
 
 # --- knowledge ------------------------------------------------------------------------
