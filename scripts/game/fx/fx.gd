@@ -923,7 +923,7 @@ func _view_process(dt: float) -> void:
 				m[2] = Vector3.ZERO
 			m[1] = v
 		if n is Label3D:
-			n.modulate.a = clampf(float(m[4]) - m[3], 0.0, 1.0)
+			(n as Label3D).modulate.a = clampf(float(m[4]) - m[3], 0.0, 1.0)
 		if m[3] > m[4]:
 			n.queue_free()
 			_movers.remove_at(i)
