@@ -425,6 +425,27 @@ So a saving in renderer calls measured on the dummy renderer is not one until a
 real renderer shows it too: `GunFx.Ring.put` looked like 4 ms a frame in the
 profiler, and sending each ring as one buffer would have been slower in play.
 
+**Done (a soldier's lighter version for the middle distance, 19 December
+2026).** Men are drawn in full out to 90 m, and most on screen stand at 35 to
+90 (mean 37 past 45 m in a 480 + 20 combat battle, up to 79). Of the levels his
+mesh was imported with, his kit's third was said to be 0.17 m off, having lost
+whole parts, so from 25 m out he stayed at 11,574 triangles. `SoldierLevels`
+thins it with the split corners joined (`JoinedLods`, as the rifle's), keeps
+any part larger than the level is off by, and has the coarse levels say about
+what they measure. Triangles for 24 men, the renderer's own counts (software
+Vulkan, 2560x1440, 48 degrees, High; GPU time and FPS not measured):
+
+| Distance | Picture | Shadows |
+| --- | --- | --- |
+| up to 40 m | the same | the same |
+| 47 m | 278k -> 203k | 556k -> 405k |
+| 55 m | 278k -> 140k | 556k -> 279k |
+| 70 and 88 m | 237k -> 140k | 475k -> 279k |
+
+Nothing changes at the finest mesh detail (1 pixel) at that size: there the new
+level would come in past 90 m. Making it takes about 130 to 170 ms on the cloud
+VM, once, while the battle loads.
+
 **Tried the same day and not kept** (480 + 20, map 2048, High, dummy renderer,
 blocks of 20 frames in one battle, each set against the mean of its neighbours):
 
@@ -438,15 +459,15 @@ blocks of 20 frames in one battle, each set against the mean of its neighbours):
   and 0.49 -> 0.37 ms in combat, 0.26 -> 0.24 on the march (39 of 74); no change
   in the whole frame.
 
-**Done (sandbag shadows, 19 December 2026).** Every sack of a sandbag wall was
-drawn in full into each of the sun's shadow maps. A wall's shadow is now cast
-by a second instance of the same MultiMesh at `ShadowProxies.SHADOW_LOD_BIAS`,
-and both are biased by the size a bag is laid at: the renderer takes a level's
-error in the mesh's own metres and knows nothing of an instance's scale, so a
-1 m mesh drawn at half that keeps its detail too long. A wall ring of 1,560
-bags alone, software Vulkan, 2560x1440, High: shadow triangles -50% at 18 and
-30 m, -56% at 45, -61% at 60, -50% at 90 and 140; draws the same. Counts, not
-GPU time.
+**Done (sandbags judged by their size, 20 December 2026).** The renderer takes
+a level of detail's error in the mesh's own metres and knows nothing of an
+instance's scale, so a 1 m bag mesh laid at half that kept its detail too long.
+`SandbagWalls` now sets `lod_bias` to the biggest bag's size, on the wall and on
+its shadow's twin (`ShadowProxies.cast_copies_through_proxy`). A ring of 1,560
+bags alone, software Vulkan, 2560x1440, High, on top of the twin: shadow
+triangles -20% at 18 m, -13% at 45 and -45% at 60, the same at 30, 90 and 140;
+in the picture -12% at 45 m and -20% at 60. Counts, not GPU time. The same
+holds for any mesh drawn through a MultiMesh at another scale than its own.
 
 **The renderer's triangle counts leave out a MultiMesh's copies.** Measured in
 Forward+ on Godot 4.8: `RENDER_INFO_PRIMITIVES` counts one instance for each

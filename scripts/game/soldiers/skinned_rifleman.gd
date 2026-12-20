@@ -5,6 +5,7 @@ extends Node3D
 
 const Assets := preload("res://scripts/autoload/infantry_assets.gd")
 const RifleMagazine := preload("res://scripts/game/soldiers/rifle_magazine.gd")
+const SoldierLevels := preload("res://scripts/game/soldiers/soldier_levels.gd")
 var model_asset := Assets.SWAT if "--swat-units" in OS.get_cmdline_user_args() or "--swat" in OS.get_cmdline_user_args() else Assets.SOLDIER
 var native_player: AnimationPlayer
 var _native_clip := ""
@@ -105,6 +106,7 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 	visual.rotation.y = PI if model_asset.ends_with(".fbx") else 0.0
 	if model_asset.ends_with("Swat.fbx"):
 		for mesh in visual.find_children("*", "MeshInstance3D", true, false):
+			mesh.mesh = SoldierLevels.of(mesh.mesh)
 			for surface: Variant in mesh.mesh.get_surface_count():
 				var material: StandardMaterial3D = mesh.mesh.surface_get_material(surface).duplicate()
 				# FBX imports the supplied normal maps with zero strength.

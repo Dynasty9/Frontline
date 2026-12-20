@@ -306,21 +306,8 @@ static func exhaust(k: VehicleModels, parent: Node3D, base: Vector3, direction: 
 	# floor is the liner's own end, turned to face up the pipe.
 	var sides := 16 if radius >= 0.04 else 12
 	if not _pipes.has(key):
-		var outer := CylinderMesh.new()
-		outer.top_radius = radius
-		outer.bottom_radius = radius
-		outer.height = length
-		outer.radial_segments = sides
-		outer.rings = 0
-		outer.cap_top = false
-		var inner := CylinderMesh.new()
-		inner.top_radius = radius * 0.80
-		inner.bottom_radius = radius * 0.80
-		inner.height = minf(length, radius * 4)
-		inner.radial_segments = sides
-		inner.rings = 0
-		inner.cap_top = false
-		inner.flip_faces = true
+		var outer := VehicleBody.drum_mesh(radius, radius, length, sides, false)
+		var inner := VehicleBody.drum_mesh(radius * 0.80, radius * 0.80, minf(length, radius * 4), sides, false, true, true)
 		_pipes[key] = [outer, inner]
 	var pipes: Array = _pipes[key]
 	k._add(mount, pipes[0], "gunmetal", Color(0.24, 0.23, 0.21), Vector3(0, length / 2, 0))
@@ -458,36 +445,10 @@ static func barrel(k: VehicleModels, parent: Node3D, breech: Vector3, muzzle: Ve
 	# two pieces split there (a wreck's stays the one it has always been).
 	var split := 0.9
 	if not _barrels.has(key):
-		var outer := CylinderMesh.new()
-		outer.top_radius = radius
-		outer.bottom_radius = radius * 1.12
-		outer.height = length
-		outer.radial_segments = 20
-		outer.rings = 0
-		outer.cap_top = false
-		var inner := CylinderMesh.new()
-		inner.top_radius = radius * 0.62
-		inner.bottom_radius = radius * 0.62
-		inner.height = minf(length, radius * 6)
-		inner.radial_segments = 20
-		inner.rings = 0
-		inner.cap_top = false
-		inner.flip_faces = true
-		var rear := CylinderMesh.new()
-		rear.top_radius = radius * lerpf(1.12, 1.0, split)
-		rear.bottom_radius = radius * 1.12
-		rear.height = length * split
-		rear.radial_segments = 20
-		rear.rings = 0
-		rear.cap_top = false
-		var front := CylinderMesh.new()
-		front.top_radius = radius
-		front.bottom_radius = rear.top_radius
-		front.height = length * (1.0 - split)
-		front.radial_segments = 20
-		front.rings = 0
-		front.cap_top = false
-		front.cap_bottom = false
+		var outer := VehicleBody.drum_mesh(radius, radius * 1.12, length, 20, false)
+		var inner := VehicleBody.drum_mesh(radius * 0.62, radius * 0.62, minf(length, radius * 6), 20, false, true, true)
+		var rear := VehicleBody.drum_mesh(radius * lerpf(1.12, 1.0, split), radius * 1.12, length * split, 20, false)
+		var front := VehicleBody.drum_mesh(radius, rear.top_radius, length * (1.0 - split), 20, false, false)
 		_barrels[key] = [outer, inner, rear, front]
 	var meshes: Array = _barrels[key]
 	if k.wreck or k.burnt or material == VehicleWeapons.STEEL:
@@ -720,21 +681,8 @@ static func smoke_tube(k: VehicleModels, parent: Node3D, center: Vector3, rotati
 	var key := Vector2(radius, length)
 	var depth := minf(length, radius * 6)
 	if not _smoke_tubes.has(key):
-		var outer := CylinderMesh.new()
-		outer.top_radius = radius
-		outer.bottom_radius = radius * 1.12
-		outer.height = length
-		outer.radial_segments = 12
-		outer.rings = 0
-		outer.cap_top = false
-		var inner := CylinderMesh.new()
-		inner.top_radius = radius * 0.62
-		inner.bottom_radius = radius * 0.62
-		inner.height = depth
-		inner.radial_segments = 12
-		inner.rings = 0
-		inner.cap_top = false
-		inner.flip_faces = true
+		var outer := VehicleBody.drum_mesh(radius, radius * 1.12, length, 12, false)
+		var inner := VehicleBody.drum_mesh(radius * 0.62, radius * 0.62, depth, 12, false, true, true)
 		_smoke_tubes[key] = [outer, inner]
 	var meshes: Array = _smoke_tubes[key]
 	k._add(mount, meshes[0], "gunmetal_w", null, Vector3(0, length / 2, 0))
@@ -1359,21 +1307,8 @@ static func _hanger(k: VehicleModels, parent: Node3D, from: Vector3, floor_y: fl
 static func _open_end(k: VehicleModels, parent: Node3D, base: Vector3, direction: Vector3, length: float, radius: float, mat: String, col: Variant) -> void:
 	var key := Vector2(radius, length)
 	if not _open_ends.has(key):
-		var outer := CylinderMesh.new()
-		outer.top_radius = radius
-		outer.bottom_radius = radius
-		outer.height = length
-		outer.radial_segments = 8
-		outer.rings = 1
-		outer.cap_top = false
-		var inner := CylinderMesh.new()
-		inner.top_radius = radius * 0.8
-		inner.bottom_radius = radius * 0.8
-		inner.height = length
-		inner.radial_segments = 8
-		inner.rings = 1
-		inner.cap_top = false
-		inner.flip_faces = true
+		var outer := VehicleBody.drum_mesh(radius, radius, length, 8, false, true, false, 1)
+		var inner := VehicleBody.drum_mesh(radius * 0.8, radius * 0.8, length, 8, false, true, true, 1)
 		_open_ends[key] = [outer, inner]
 	var meshes: Array = _open_ends[key]
 	var mount := k._pivot(parent, base)

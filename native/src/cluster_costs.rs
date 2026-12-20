@@ -44,19 +44,24 @@ const REMEMBER: usize = 60_000;
 const UNKNOWN: f64 = -2.0; // (HNav.UNKNOWN: a cost not worked out)
 const NO_WAY: f64 = -1.0;
 
-/// A cell's ground and what the search under way has found of it, side by
-/// side: the search reads most of it at every step.
-#[derive(Clone, Copy)]
-struct Cell {
-    weight: f32,
-    g: f32,
-    h: f32, // the estimate from here to the goal (worked out when the search first reaches it)
-    prev: u32,
-    slot: u32, // where in `open` it is (Godot looks for it; the same place, found at once)
-    opened: u32, // the search that last reached it, and the one that last closed it
-    closed: u32,
-    solid: bool,
-}
+/// What a cell's `g` says before the search has reached it, and once it has
+/// closed it: no way there is worse than the first or better than the second,
+/// so whether a way is worth taking is one question of every cell.
+const UNREACHED: f32 = f32::INFINITY;
+const CLOSED: f32 = f32::NEG_INFINITY;
+
+/// A cell's neighbours in the order Godot tries them (_get_nbors): up, right,
+/// down, left, then the corners between each two of those.
+const AROUND: [(i32, i32); 8] = [
+    (0, -1),
+    (1, 0),
+    (0, 1),
+    (-1, 0),
+    (-1, -1),
+    (1, -1),
+    (1, 1),
+    (-1, 1),
+];
 
 /// A cell on the open list, with the scores it's ordered by.
 #[derive(Clone, Copy)]
@@ -82,12 +87,17 @@ impl Open {
 /// A cluster's cells and the search's scratch, kept from one search to the
 /// next. The cells have a rim of solid ones round them, so a step over the
 /// cluster's edge needs no check of its own: `wide` cells a row, the cluster's
-/// own from (1, 1) (see `at`).
+/// own from (1, 1) (see `at`). Each thing known of a cell has a list of its
+/// own, so the eight round a cell are read side by side.
 struct Grid {
     c: usize,
     wide: usize,
-    cells: Vec<Cell>,
-    pass: u32,
+    weight: Vec<f32>,
+    solid: Vec<bool>,
+    ways: Vec<u8>, // the neighbours it can be left for (a bit each, as AROUND lists them)
+    g: Vec<f32>,   // the cost of the way found here so far (or UNREACHED, or CLOSED)
+    prev: Vec<u32>,
+    slot: Vec<u32>, // where in `open` it is (Godot looks for it; the same place, found at once)
     open: Vec<Open>,
     path: Vec<u32>,
     read: Vec<u64>, // the last search's cells whose ground it looked at (a bit each), when `watch` is on
@@ -123,21 +133,15 @@ impl Grid {
     fn new(c: usize) -> Self {
         let wide = c + 2;
         let n = wide * wide;
-        let rim = Cell {
-            weight: 1.0,
-            g: 0.0,
-            h: 0.0,
-            prev: 0,
-            slot: 0,
-            opened: 0,
-            closed: 0,
-            solid: true,
-        };
         Grid {
             c,
             wide,
-            cells: vec![rim; n],
-            pass: 0,
+            weight: vec![1.0; n],
+            solid: vec![true; n],
+            ways: vec![0; n],
+            g: vec![UNREACHED; n],
+            prev: vec![0; n],
+            slot: vec![0; n],
             open: Vec::with_capacity(n),
             path: Vec::with_capacity(n),
             read: vec![0; n.div_ceil(64)],
@@ -163,20 +167,36 @@ impl Grid {
         for z in 0..self.c {
             let row = (z0 + z) * side + x0;
             let to = self.at(0, z);
-            let cells = &mut self.cells[to..to + self.c];
-            let ground = solid[row..row + self.c]
-                .iter()
-                .zip(&weight[row..row + self.c]);
-            for (cell, (&s, &w)) in cells.iter_mut().zip(ground) {
-                cell.solid = s != 0;
-                cell.weight = w;
+            for (to, &from) in self.solid[to..].iter_mut().zip(&solid[row..row + self.c]) {
+                *to = from != 0;
+            }
+            self.weight[to..to + self.c].copy_from_slice(&weight[row..row + self.c]);
+        }
+        // (a corner is open only between two open sides)
+        let w = self.wide;
+        for z in 0..self.c {
+            let first = self.at(0, z);
+            for p in first..first + self.c {
+                let open = |i: usize| u8::from(!self.solid[i]);
+                let (up, right, down, left) = (open(p - w), open(p + 1), open(p + w), open(p - 1));
+                self.ways[p] = up
+                    | right << 1
+                    | down << 2
+                    | left << 3
+                    | (left & up & open(p - w - 1)) << 4
+                    | (up & right & open(p - w + 1)) << 5
+                    | (right & down & open(p + w + 1)) << 6
+                    | (down & left & open(p + w - 1)) << 7;
             }
         }
     }
 
     /// Every cell's ground, to be kept and compared.
     fn ground(&self) -> impl Iterator<Item = (bool, u32)> + '_ {
-        self.cells.iter().map(|c| (c.solid, c.weight.to_bits()))
+        self.solid
+            .iter()
+            .zip(&self.weight)
+            .map(|(&solid, weight)| (solid, weight.to_bits()))
     }
 
     /// The cells (a bit each, as `read`) whose ground isn't what `was` has.
@@ -196,7 +216,7 @@ impl Grid {
     #[inline(always)]
     fn put(&mut self, hole: usize, value: Open) {
         self.open[hole] = value;
-        self.cells[value.cell as usize].slot = hole as u32;
+        self.slot[value.cell as usize] = hole as u32;
     }
 
     /// SortArray::push_heap with p_first and p_top_index 0.
@@ -246,7 +266,7 @@ impl Grid {
         }
         let cost = if a == b {
             0.0
-        } else if self.cells[a].solid || self.cells[b].solid {
+        } else if self.solid[a] || self.solid[b] {
             NO_WAY
         } else if self.solve(a, b) {
             self.cost_of_way(a, b)
@@ -274,78 +294,61 @@ impl Grid {
     fn solve(&mut self, a: usize, b: usize) -> bool {
         let w = self.wide;
         let (bx, by) = self.place(b);
-        let left_from = |i: usize| -> f32 {
-            let (x, y) = ((i % w) as i32, (i / w) as i32);
+        let left_from = |x: i32, y: i32| -> f32 {
             let dx = (bx - x).abs() as f32;
             let dy = (by - y).abs() as f32;
-            if dx < dy {
-                OCTILE * dx + dy
-            } else {
-                OCTILE * dy + dx
-            }
+            OCTILE * dx.min(dy) + dx.max(dy)
         };
-        self.pass += 1;
-        let pass = self.pass;
+        // (where AROUND's cells are, from the first of the three rows they're in)
+        let around = [1, w + 2, 2 * w + 1, w, 0, 2, 2 * w + 2, 2 * w];
+        self.g.fill(UNREACHED);
+        self.g[a] = 0.0;
         self.open.clear();
-        self.cells[a].g = 0.0;
-        self.open.push(Open::new(left_from(a), 0.0, a as u32));
-        let mut nbors = [(0usize, 1.0f32); 8];
+        let (ax, ay) = self.place(a);
+        self.open.push(Open::new(left_from(ax, ay), 0.0, a as u32));
         while let Some(&Open { cell: p, .. }) = self.open.first() {
             let p = p as usize;
-            let g = self.cells[p].g;
             if p == b {
                 return true;
             }
             self.pop_heap();
-            self.cells[p].closed = pass;
+            let g = self.g[p];
+            self.g[p] = CLOSED;
             if self.watch {
                 self.mark(p);
             }
-            // (_get_nbors: up, right, down, left, then the corners between
-            // each two of those that are open)
-            let mut count = 0;
-            let up = !self.cells[p - w].solid;
-            let right = !self.cells[p + 1].solid;
-            let down = !self.cells[p + w].solid;
-            let left = !self.cells[p - 1].solid;
-            for (open, e) in [(up, p - w), (right, p + 1), (down, p + w), (left, p - 1)] {
-                if open {
-                    nbors[count] = (e, 1.0);
-                    count += 1;
-                }
+            // The way on to all eight is weighed at once, open or not, with no
+            // `if`s for the processor to guess wrong, and then only those it
+            // can go to and that are better reached from here are looked at:
+            // two of the eight, as a rule.
+            let first = p - w - 1;
+            let found = &self.g[first..first + 2 * w + 3];
+            let weight = &self.weight[first..first + 2 * w + 3];
+            let mut to = [0.0f32; 8];
+            let mut better = 0u32;
+            for (k, &e) in around.iter().enumerate() {
+                let step = if k < 4 { 1.0 } else { OCTILE + 1.0 };
+                to[k] = g + step * weight[e];
+                better |= u32::from(to[k] < found[e]) << k;
             }
-            for (open, e) in [
-                (left && up, p - w - 1),
-                (up && right, p - w + 1),
-                (right && down, p + w + 1),
-                (down && left, p + w - 1),
-            ] {
-                if open && !self.cells[e].solid {
-                    nbors[count] = (e, OCTILE + 1.0);
-                    count += 1;
-                }
+            better &= u32::from(self.ways[p]);
+            if better == 0 {
+                continue;
             }
-            for &(e, step) in &nbors[..count] {
-                let cell = &mut self.cells[e];
-                if cell.closed == pass {
-                    continue;
-                }
-                let tentative = g + step * cell.weight;
-                let fresh = cell.opened != pass;
-                if fresh {
-                    cell.opened = pass;
-                    cell.h = left_from(e);
-                } else if tentative >= cell.g {
-                    continue;
-                }
-                cell.prev = p as u32;
-                cell.g = tentative;
-                let value = Open::new(tentative + cell.h, tentative, e as u32);
-                let mut at = cell.slot as usize;
-                if fresh {
+            let (px, py) = self.place(p);
+            while better != 0 {
+                let k = better.trailing_zeros() as usize;
+                better &= better - 1;
+                let e = first + around[k];
+                let (dx, dy) = AROUND[k];
+                let value = Open::new(to[k] + left_from(px + dx, py + dy), to[k], e as u32);
+                let mut at = self.slot[e] as usize;
+                if self.g[e] == UNREACHED {
                     at = self.open.len();
                     self.open.push(value);
                 }
+                self.prev[e] = p as u32;
+                self.g[e] = to[k];
                 self.push_heap(at, value);
             }
         }
@@ -360,7 +363,7 @@ impl Grid {
         let mut q = b;
         while q != a {
             self.path.push(q as u32);
-            q = self.cells[q].prev as usize;
+            q = self.prev[q] as usize;
         }
         let mut total = 0.0f64;
         let mut from = a;
@@ -372,7 +375,7 @@ impl Grid {
             // two must give the same total to the last bit
             #[allow(clippy::approx_constant)]
             let step_len = if diagonal { 1.4142 } else { 1.0 };
-            total += step_len * self.cells[to].weight as f64;
+            total += step_len * self.weight[to] as f64;
             from = to;
         }
         total
@@ -440,7 +443,7 @@ impl ClusterCosts {
         let mut at = b;
         while at != a {
             grid.path.push(at as u32);
-            at = grid.cells[at].prev as usize;
+            at = grid.prev[at] as usize;
         }
         grid.path.push(a as u32);
         for &cell in grid.path.iter().rev() {
