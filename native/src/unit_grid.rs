@@ -4,7 +4,7 @@ use std::hash::{BuildHasherDefault, Hasher};
 use godot::classes::Node3D;
 use godot::prelude::*;
 
-use crate::soldier_body::{row_of, squad_row, Row};
+use crate::soldier_body::{row_of, skips_round, squad_row, Row};
 
 /// Hashes an instance id: they're the engine's own, so nothing like the
 /// standard hasher's guard against chosen keys is called for.
@@ -146,15 +146,7 @@ impl UnitGrid {
 
     /// The soldiers in the cells within w of the line a-b, as the world's own
     /// walk along it finds them, each handed to `f` in turn.
-    fn line_each(
-        &self,
-        ax: f64,
-        az: f64,
-        bx: f64,
-        bz: f64,
-        w: f64,
-        mut f: impl FnMut(&Gd<Node3D>),
-    ) {
+    fn line_each(&self, ax: f64, az: f64, bx: f64, bz: f64, w: f64, mut f: impl FnMut(&Unit)) {
         if self.start.is_empty() {
             return;
         }
@@ -181,7 +173,7 @@ impl UnitGrid {
                         continue;
                     }
                     if let Some(e) = &self.units[u] {
-                        f(&e.node);
+                        f(e);
                     }
                 }
             }
@@ -349,7 +341,7 @@ impl UnitGrid {
     #[func]
     fn by_line(&self, ax: f64, az: f64, bx: f64, bz: f64, w: f64) -> VarArray {
         let mut out = VarArray::new();
-        self.line_each(ax, az, bx, bz, w, |e| out.push(&e.to_variant()));
+        self.line_each(ax, az, bx, bz, w, |e| out.push(&e.node.to_variant()));
         out
     }
 
@@ -360,12 +352,49 @@ impl UnitGrid {
     #[func]
     fn by_line_within(&self, ax: f64, az: f64, bx: f64, bz: f64, w: f64, reach: f64) -> VarArray {
         let mut out = VarArray::new();
-        self.line_each(ax, az, bx, bz, w, |e| {
+        self.line_each(ax, az, bx, bz, w, |unit| {
+            let e = &unit.node;
             let p = e.get_position();
             if flat_dist_to_segment(p.x as f64, p.z as f64, ax, az, bx, bz) <= reach {
                 out.push(&e.to_variant());
             }
         });
+        out
+    }
+
+    /// Combat._suppress needs both the man and how closely the round
+    /// passed him. Walk the cells once, in firing order, measuring only
+    /// those who can be shaken. Keep Defs.dist_point_segment's float
+    /// vectors and double division, including for a shot of zero length.
+    #[func]
+    fn near_misses(&self, a: Vector3, b: Vector3, radius: f64, team: i32) -> VarArray {
+        let mut out = VarArray::new();
+        let ab = b - a;
+        let l2 = f64::from(ab.length_squared());
+        self.line_each(
+            a.x.into(),
+            a.z.into(),
+            b.x.into(),
+            b.z.into(),
+            radius,
+            |unit| {
+                if unit.row.is_some_and(|row| skips_round(row, team)) {
+                    return;
+                }
+                let p = unit.node.get_position() + Vector3::UP;
+                let closest = if l2 < 0.0001 {
+                    a
+                } else {
+                    let t = (f64::from((p - a).dot(ab)) / l2).clamp(0.0, 1.0);
+                    a + ab * t as f32
+                };
+                let d = f64::from(p.distance_to(closest));
+                if d < radius {
+                    out.push(&unit.node.to_variant());
+                    out.push(&d.to_variant());
+                }
+            },
+        );
         out
     }
 

@@ -3353,3 +3353,50 @@ calls, most of it asking which house each known enemy is in, when several squads
 ask about the same men; `Squad.report` 0.50 for 93 calls, each making a new
 dictionary; the links in script of a route repair (`HNav._relink`) 1.26 with all
 it calls.
+
+## Giving soldiers less to do between decisions (20 December 2026)
+
+Against 2400e781, Godot 4.8 headless on Linux with each build's release
+extension. The script profiler put the soldier loop at 15.83 ms of a 21.9 ms
+profiled tick on the combat stress map. Weapon handling took 4.55 ms including
+the calls it made. Tracy was unavailable here. The timings below are without
+the script profiler.
+
+* A soldier due only to fight advances his think and fight clocks together in
+  his row. He checks again at his turn in case a shot, order or other change
+  since upkeep calls for his full tick. Between rounds a man in the open
+  still takes up his stance but can leave checking whom to shoot until ready.
+* A scan keeps the seven nearest contacts in a fixed array ordered by distance
+  and id. A sight check reads exposed points only until one is visible.
+* The unit grid walks the cells under a shot, checks the men's current side
+  and life and measures the gap to the round in three dimensions. The script
+  applies suppression in the original order. Empty trench maps skip the lookup.
+
+### Cost and repeatability
+
+Using tests/lib/game.mjs, start one process per build. Load scenario stress,
+480 soldiers and 20 vehicles, combat, 2048 m, seed 3. Step 60 ticks to warm up.
+Then step each process 15 ticks at a time for 40 pairs, reversing which goes
+first each pair. Read the main thread's user and system CPU time from Linux
+procfs around each step (10 ms resolution per block). Check the game hash
+after each block. For wall time, sample elapsed microseconds in
+World._note_tick_cost on both builds. Sampling was temporary.
+
+| 600 ticks each | Base | Change |
+| --- | ---: | ---: |
+| Main thread CPU including engine and test port, ms/tick | 22.25 | 20.58 |
+| Simulation wall time, median ms | 19.47 | 19.03 |
+| p95 ms | 33.52 | 26.98 |
+| p99 ms | 50.40 | 34.75 |
+| Over 33.33 ms / over 50 ms | 32 / 7 | 8 / 1 |
+
+CPU fell in 27 pairs, tied in 5 and rose in 8. The median paired reduction
+was 5.3%. The last three blocks were particularly slow on the base build.
+Treat tails and the overall CPU delta with caution. In six separate pairs
+stepping 250 ticks per build (ticks 60–240 timed), the median of run medians
+went from 17.77 to 17.06 ms, but pooled p95 rose from 32.95 to 40.38 ms.
+Wall times varied too much to claim a consistent improvement in spikes.
+
+All 40 block hashes matched, as did all 12 shorter runs at tick 250.
+A separate fixed 30 Hz run with the test port's fingerprint computed every
+tick matched for all 271 ticks. No decision frequency or graphics changes.

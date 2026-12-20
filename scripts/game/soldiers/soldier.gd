@@ -1462,31 +1462,45 @@ func _alive(dt: float) -> void:
 		if _on_water_cell():
 			_dry_at = Vector3.INF
 			_keep_out_of_deep_water()
+	# When upkeep already chose his rate, his body can advance both
+	# clocks together. A fresh hit or order still takes precedence.
+	var fight_dt := body.ready_fight(dt)
+	if fight_dt < 0.0:
+		fight_dt = _before_fight(dt)
+	if fight_dt > 0.0:
+		if world.measure_details:
+			_fight_tick(fight_dt)
+		else:
+			_fight_tick_work(fight_dt)  # (see _fight_tick_work)
+
+
+## Think, act or carry out a task first. Return the time left for fighting.
+func _before_fight(dt: float) -> float:
 	if body.special:
 		_fatigue_tick(dt)
 	if dazed_t > 0.0:
 		_dazed_tick(dt)
-		return
+		return 0.0
 	if dive_t > 0.0:
 		_dive_tick(dt)
-		return
+		return 0.0
 	if act_t > 0.0:
 		act_t -= dt
 		_action_tick(dt)
 		if act_t <= 0.0:
 			_action_done()
-		return
+		return 0.0
 	if flinch_t > 0.0:
 		flinch_t -= dt
 		act = Act.FLINCH
 		if flinch_t > 0.0:
-			return
+			return 0.0
 		act = Act.IDLE
 	if ctl_peer != 0:
 		# a player's hands, not his own head: he sees, shoots and moves as
 		# the player has him (but is knocked about and hurt as any man is, above)
 		CommanderBody.tick(self, dt)
-		return
+		return 0.0
 	var think: float = body.think_t - dt
 	if think > 0.0:
 		body.think_t = think
@@ -1494,17 +1508,12 @@ func _alive(dt: float) -> void:
 		body.think_t = 0.24 + world.rng.randf() * 0.1
 		_think()
 		if act_t > 0.0 or dive_t > 0.0 or life != Life.ALIVE:
-			return
+			return 0.0
 	if task != "":
 		_task_tick(dt)
-		return
+		return 0.0
 	# on no task, as most men are: he fights as his squad does
-	var fight_dt := _fight_dt(dt)
-	if fight_dt > 0.0:
-		if world.measure_details:
-			_fight_tick(fight_dt)
-		else:
-			_fight_tick_work(fight_dt)  # (see _fight_tick_work)
+	return _fight_dt(dt)
 
 
 ## A removed crossing must not leave a living man walking along the riverbed,
@@ -2493,7 +2502,7 @@ func _choose_act_work(moving: bool) -> void:
 	else:
 		act = Act.IDLE
 		# blown after a long rush: bent over, hands on his knees
-		if body.stamina < 0.3 and posture == Post.STAND and world.time - last_shot_t > 1.5 and not _target_valid(target):
+		if posture == Post.STAND and body.stamina < 0.3 and world.time - last_shot_t > 1.5 and not _target_valid(target):
 			act = Act.WINDED
 
 
@@ -2628,9 +2637,12 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	# a shaken squad is pinned sooner; a man who'll take a risk comes up
 	# under fire a cautious one would wait out
 	var pinned := supp > PINS_NOBODY and supp >= (squad.pin_at() if squad else 60.0) + 8.0 * drive
-	var have_target := target != null and _target_valid(target)
-	var own_cf := cf_until > world.time
-	var cf := own_cf or (squad != null and squad.cover_fire_until > world.time)
+	# Between rounds a man in the open only needs his posture. A crew
+	# still traverses its gun and a man in cover times his peeks.
+	var waiting := mode == FireMode.NORMAL and not at_cover and mounted == null and (fire_t > 0.0 or reload_t > 0.0)
+	var have_target := not waiting and target != null and _target_valid(target)
+	var own_cf := not waiting and cf_until > world.time
+	var cf := own_cf or (not waiting and squad != null and squad.cover_fire_until > world.time)
 	var target_ok := have_target and may_engage(target)
 	var want_fire := target_ok or (cf and may_fire())
 	var want := Post.STAND
@@ -2715,7 +2727,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 			_cancel_prone_backstep()
 		if want == Post.PRONE and not _room_for_prone(): want = Post.CROUCH
 	posture = want
-	if not shoot_ok or reload_t > 0.0 or w.is_empty() or (fire_t > 0.0 and crew_mount() == null):
+	if waiting or not shoot_ok or reload_t > 0.0 or w.is_empty() or (fire_t > 0.0 and crew_mount() == null):
 		return
 	if supp >= 88.0 and mode != FireMode.ESCORT:
 		return
@@ -3363,9 +3375,10 @@ func add_suppression(amount: float, from_pos: Vector3) -> void:
 	# the fight has worn down most of all
 	m *= clampf(1.0 - 0.15 * nerve_now(), 0.82, 1.25)
 	var was_supp := body.suppression
-	body.suppression = minf(maxf(cap, body.suppression), body.suppression + amount * m)
+	var shaken := minf(maxf(cap, was_supp), was_supp + amount * m)
+	body.suppression = shaken
 	# a nervous man pinned for the first time in a while: you see him start
-	if was_supp < 60.0 and body.suppression >= 60.0 and temper == Personality.NERVOUS and world.time > _fear_t:
+	if was_supp < 60.0 and shaken >= 60.0 and temper == Personality.NERVOUS and world.time > _fear_t:
 		_fear_t = world.time + 30.0
 		world.emote(self, Personality.MOOD_FEAR)
 	_supp_t = world.time
@@ -3374,7 +3387,7 @@ func add_suppression(amount: float, from_pos: Vector3) -> void:
 	if squad and world.time > reveal_t:
 		reveal_t = world.time + 1.0
 		squad.report_pos(from_pos)
-	if body.suppression >= 60.0 and world.rng.randf() < 0.05:
+	if shaken >= 60.0 and world.rng.randf() < 0.05:
 		say(line(Personality.PINNED, Barks.PINNED))
 
 

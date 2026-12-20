@@ -150,7 +150,10 @@ impl PerceptionSearch {
         if self.contacts.is_empty() {
             return PackedInt32Array::new();
         }
-        let mut best: Vec<(f64, i32)> = Vec::with_capacity(8);
+        // Only seven contacts can reach the sight checks. Keep that short
+        // sorted list on the stack and reject anyone behind its last man.
+        let mut best = [(f64::INFINITY, i32::MAX); 7];
+        let mut count = 0;
         let radius = sight.max(85.0);
         let z_from = self.place(z - radius, self.z0, self.h);
         let z_to = self.place(z + radius, self.z0, self.h);
@@ -167,16 +170,16 @@ impl PerceptionSearch {
                 }
                 let d2 = (c.x - x).powi(2) + (c.z - z).powi(2);
                 let range = if c.vehicle { radius } else { sight } * c.factor;
-                if d2 > range * range {
+                if d2 > range * range || (d2, c.id) >= best[6] {
                     continue;
                 }
-                let at = best.partition_point(|&(d, id)| d < d2 || (d == d2 && id < c.id));
-                if at < 7 {
-                    best.insert(at, (d2, c.id));
-                    best.truncate(7);
-                }
+                let at = best[..count].partition_point(|&key| key < (d2, c.id));
+                best.copy_within(at..count.min(6), at + 1);
+                best[at] = (d2, c.id);
+                count = (count + 1).min(7);
             }
         }
-        best.iter().map(|&(_, id)| id).collect()
+        let ids = best.map(|(_, id)| id);
+        PackedInt32Array::from(&ids[..count])
     }
 }

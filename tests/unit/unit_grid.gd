@@ -73,6 +73,18 @@ func _asks(w: World) -> Array:
 		var b3 := b + Vector3(0, rng.randf_range(-1.0, 3.0), 0)
 		var near_flight := func(s: Soldier) -> bool: return Defs.dist_point_segment(s.position + Vector3(0, 1.0, 0), a3, b3) < 3.0
 		out.append(_ids(w.soldiers_near_line(a3, b3, 3.0).filter(near_flight)))
+		var misses := []
+		if w.grid:
+			var pairs: Array = w.grid.near_misses(a3, b3, 3.0, 0)
+			for k: int in range(0, pairs.size(), 2):
+				misses.append([(pairs[k] as Soldier).eid, pairs[k + 1]])
+		else:
+			for man: Soldier in w.soldiers_by_line(a3, b3, 3.0):
+				if man.team != 0 and man.life == Soldier.Life.ALIVE:
+					var d := Defs.dist_point_segment(man.position + Vector3.UP, a3, b3)
+					if d < 3.0:
+						misses.append([man.eid, d])
+		out.append(misses)
 	return out
 
 
@@ -168,3 +180,28 @@ func test_units_taken_off_in_the_tick_are_never_named() -> void:
 	var by_grid := _asks_after_despawns(true)
 	for i in by_cells.size():
 		eq(by_grid[i], by_cells[i], "ask %d" % i)
+
+
+func test_near_misses_check_the_live_side_and_life_at_the_instant_of_the_shot() -> void:
+	var w := World.new()
+	w.grid = UnitGrid.new()
+	w.perception = PerceptionSearch.new()
+	w.terrain = TerrainMap.new(w)
+	var man := Soldier.new()
+	man.world = w
+	man.team = 0
+	man.eid = 1
+	w.soldiers.append(man)
+	w.add_child(man)
+	w._rebuild_uhash()
+	var at := Vector3.UP
+	eq(w.grid.near_misses(at, at, 3.0, 0), [], "a friendly at the muzzle")
+	man.team = 1
+	eq(w.grid.near_misses(at, at, 3.0, 0), [man, 0.0], "changed sides after the grid was built")
+	man.position.x = 3.0
+	eq(w.grid.near_misses(at, at, 3.0, 0), [], "exactly at the radius")
+	man.position.x = 2.0
+	eq(w.grid.near_misses(at, at, 3.0, 0), [man, 2.0], "inside it")
+	man.life = Soldier.Life.DOWNED
+	eq(w.grid.near_misses(at, at, 3.0, 0), [], "downed since the last round")
+	w.free()
