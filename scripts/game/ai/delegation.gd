@@ -57,12 +57,12 @@ func assign(peer: int, team: int, kind: String, sqs: Array, vehs: Array, pos: Ve
 		"squads": [], "vehicles": [], "phase": "", "t": world.time, "slot": {}, "line": {}, "tries": 0,
 		"target": pos, "said": {}, "wait": {}}
 	_next += 1
-	for sq: Variant in sqs:
+	for sq: Squad in sqs:
 		it.squads.append(sq.sid)
 		of_squad[sq.sid] = it.id
 		# a plan or an ambush it was carrying out for someone else is over
 		_drop_plans(sq)
-	for v: Variant in vehs:
+	for v: Vehicle in vehs:
 		it.vehicles.append(v.eid)
 		of_vehicle[v.eid] = it.id
 	intents[it.id] = it
@@ -78,7 +78,7 @@ func assign(peer: int, team: int, kind: String, sqs: Array, vehs: Array, pos: Ve
 func release(sqs: Array, vehs: Array, why: String) -> Array:
 	var names := []
 	var team := -1
-	for sq: Variant in sqs:
+	for sq: Squad in sqs:
 		var id: int = of_squad.get(sq.sid, 0)
 		if id == 0:
 			continue
@@ -88,7 +88,7 @@ func release(sqs: Array, vehs: Array, why: String) -> Array:
 			it.squads.erase(sq.sid)
 			team = int(it.team)
 		names.append(sq.callsign())
-	for v: Variant in vehs:
+	for v: Vehicle in vehs:
 		var id: int = of_vehicle.get(v.eid, 0)
 		if id == 0:
 			continue
@@ -164,8 +164,8 @@ func _start(it: Dictionary) -> void:
 		"take":
 			_assault(it)
 		"ambush":
-			for sid: Variant in it.squads:
-				_lay_ambush(it, world.squads.get(sid))
+			for sq in _squads(it):
+				_lay_ambush(it, sq)
 			for eid: Variant in it.vehicles:
 				var v: Vehicle = world.entity(eid) as Vehicle
 				if v:
@@ -205,7 +205,7 @@ func _deploy(it: Dictionary, at: Vector3) -> void:
 ## (it displaced, withdrew, or chased) is sent back once it has collected
 ## itself; one too cut up to hold goes back to refit and back to you.
 func _hold(it: Dictionary) -> void:
-	for sq: Variant in _squads(it):
+	for sq in _squads(it):
 		if _battered(it, sq):
 			continue
 		var slot: Vector3 = it.slot.get(sq.sid, it.pos)
@@ -228,12 +228,12 @@ func _take(it: Dictionary) -> void:
 		_hold(it)
 		return
 	var busy := false
-	for sq: Variant in sqs:
+	for sq in sqs:
 		if sq.plan != null or sq.order == SquadOrder.ASSAULT or sq.drill in [SquadDrill.CONTACT, SquadDrill.DISPLACE]:
 			busy = true
 	var enemy := _enemy_count(int(it.team), it.pos, 40.0)
 	var near := 0
-	for sq: Variant in sqs:
+	for sq in sqs:
 		if Defs.flat(sq.centroid() - it.pos).length() < 35.0:
 			near += 1
 	if busy and world.time - float(it.t) < 360.0:
@@ -261,8 +261,8 @@ func _take(it: Dictionary) -> void:
 
 
 func _assault(it: Dictionary) -> void:
-	var sqs: Array = []
-	for sq: Variant in _squads(it):
+	var sqs: Array[Squad] = []
+	for sq in _squads(it):
 		if not _battered(it, sq):
 			sqs.append(sq)
 	var pos: Vector3 = it.pos
@@ -271,14 +271,14 @@ func _assault(it: Dictionary) -> void:
 	var lat := face.cross(Vector3.UP).normalized()
 	var n := sqs.size()
 	for i in n:
-		var sq: Squad = sqs[i]
+		var sq := sqs[i]
 		sq.order_n += 1
 		sq.order_assault(pos + lat * (i - (n - 1) / 2.0) * 13.0, face, n == 1)
 	if n >= 2:
 		AttackPlan.make(world, sqs, pos, face)
 	var vs := _vehicles(it)
 	for i in vs.size():
-		var v: Vehicle = vs[i]
+		var v := vs[i]
 		v.order_assault(pos + lat * (i - (vs.size() - 1) / 2.0) * 9.0 - face * 18.0)
 	it.phase = "attack"
 	it.tries = int(it.tries) + 1
@@ -290,13 +290,13 @@ func _assault(it: Dictionary) -> void:
 ## hold falls back a bound to the next line - twice - and then holds.
 func _screen(it: Dictionary) -> void:
 	var face: Vector3 = it.face
-	for sq: Variant in _squads(it):
+	for sq in _squads(it):
 		if _battered(it, sq):
 			continue
 		var slot: Vector3 = it.slot.get(sq.sid, it.pos)
 		var line: int = int(it.line.get(sq.sid, 0))
-		var alive: int = sq.alive_members().size()
-		var c: Vector3 = sq.centroid()
+		var alive := sq.alive_members().size()
+		var c := sq.centroid()
 		var press := _enemy_count(int(it.team), c, 70.0)
 		if line < 2 and press > 0 and (press >= alive or _pinned(sq) or world.time - sq.last_cas_t < 4.0) and sq.drill != SquadDrill.ROUT:
 			slot = world.nav.nearest_walkable(slot - face * 45.0)
@@ -325,7 +325,7 @@ func _reserve(it: Dictionary) -> void:
 	if it.phase == "committed":
 		_reserve_stand_down(it, sqs)
 		return
-	for sq: Variant in sqs:
+	for sq in sqs:
 		var slot: Vector3 = it.slot.get(sq.sid, it.pos)
 		if sq.plan == null and sq.drill == "" and sq.then_defend.is_empty() and _off_post(sq, slot):
 			_defend(sq, slot, it.face)
@@ -340,10 +340,10 @@ func _reserve(it: Dictionary) -> void:
 ## A committed reserve goes back to its waiting place once its fight is over
 ## (no enemy near the target, nobody still in an attack, and half a minute
 ## gone), or after five minutes whatever.
-func _reserve_stand_down(it: Dictionary, sqs: Array) -> void:
+func _reserve_stand_down(it: Dictionary, sqs: Array[Squad]) -> void:
 	var calm: bool = _enemy_count(it.team, it.target, 55.0) == 0
 	var planning := false
-	for sq: Variant in sqs:
+	for sq in sqs:
 		if sq.plan != null:
 			planning = true
 	var waited := world.time - float(it.t)
@@ -359,10 +359,10 @@ func _reserve_stand_down(it: Dictionary, sqs: Array) -> void:
 func _needs_help(it: Dictionary) -> Squad:
 	var best: Squad = null
 	var bs := -1e9
-	for f: Variant in world.squads.values():
+	for f: Squad in world.squads.values():
 		if f.team != it.team or of_squad.get(f.sid, 0) == it.id or not f.has_alive_members():
 			continue
-		var fc: Vector3 = f.centroid()
+		var fc := f.centroid()
 		var d := Defs.flat(fc - it.pos).length()
 		if d > 260.0 or not f.in_combat():
 			continue
@@ -386,13 +386,13 @@ func _needs_help(it: Dictionary) -> Squad:
 
 ## Sends the reserve's fresh squads and its vehicles to `best`: into its attack
 ## if it has one, or an assault of their own on the nearest threat to it.
-func _commit_reserve(it: Dictionary, sqs: Array, best: Squad) -> void:
+func _commit_reserve(it: Dictionary, sqs: Array[Squad], best: Squad) -> void:
 	var tgt: Vector3 = best.centroid()
 	var th: Dictionary = best._nearest_threat(tgt, 120.0)
 	if not th.is_empty():
 		tgt = th.pos
-	var fresh: Array = []
-	for sq: Variant in sqs:
+	var fresh: Array[Squad] = []
+	for sq in sqs:
 		if not _battered(it, sq) and sq.drill == "":
 			fresh.append(sq)
 	if fresh.is_empty() and _vehicles(it).is_empty():
@@ -401,7 +401,7 @@ func _commit_reserve(it: Dictionary, sqs: Array, best: Squad) -> void:
 	it.t = world.time
 	if best.plan != null and not best.plan.done:
 		tgt = best.plan.objective
-		for sq: Variant in fresh:
+		for sq in fresh:
 			sq.order_n += 1
 			best.plan.join(sq)
 	else:
@@ -412,7 +412,7 @@ func _commit_reserve(it: Dictionary, sqs: Array, best: Squad) -> void:
 			fresh[i].order_assault(tgt + lat * (i - (fresh.size() - 1) / 2.0) * 13.0, face, fresh.size() == 1)
 		if fresh.size() >= 2:
 			AttackPlan.make(world, fresh, tgt, face)
-	for v: Variant in _vehicles(it):
+	for v in _vehicles(it):
 		v.order_assault(tgt)
 	it.target = tgt
 	world.send_msg(it.team, "radio", "XO: reserve committed - %s moving up to support %s at %s." % [", ".join(_names(it)), best.callsign(), Defs.grid_ref(tgt)], tgt)
@@ -423,7 +423,7 @@ func _commit_reserve(it: Dictionary, sqs: Array, best: Squad) -> void:
 ## side along it), springs it, gets out, and - while the intent stands - lays
 ## it again a little later.
 func _ambush(it: Dictionary) -> void:
-	for sq: Variant in _squads(it):
+	for sq in _squads(it):
 		if _battered(it, sq):
 			continue
 		if sq.ambush_plan != null or sq.drill in [SquadDrill.WITHDRAW, SquadDrill.ROUT]:
@@ -520,7 +520,7 @@ func _vmove(it: Dictionary, v: Vehicle, p: Vector3) -> void:
 
 ## Vehicles drift back to their places once they've finished what they were doing.
 func _keep_vehicles(it: Dictionary) -> void:
-	for v: Variant in _vehicles(it):
+	for v in _vehicles(it):
 		var spot: Variant = it.slot.get(-v_key(v))
 		if spot == null or v.path_i < v.path.size() or v.brain_state != "":
 			continue
@@ -566,11 +566,11 @@ func _enemy_count(team: int, p: Vector3, r: float) -> int:
 
 
 func _pinned(sq: Squad) -> bool:
-	var alive: Array = sq.alive_members()
+	var alive := sq.alive_members()
 	if alive.is_empty():
 		return false
 	var p := 0
-	for m: Variant in alive:
+	for m in alive:
 		if (m.flags & Soldier.F_PINNED) != 0:
 			p += 1
 	return p * 2 >= alive.size()
@@ -593,8 +593,8 @@ func _prune(it: Dictionary) -> void:
 			it.squads.erase(sid)
 			of_squad.erase(sid)
 	for eid: Variant in (it.vehicles as Array).duplicate():
-		var v: Variant = world.entities.get(eid)
-		if not (v is Vehicle) or v.gone or v.owner_peer <= 0 or v.team != int(it.team):
+		var v := world.entity(eid) as Vehicle
+		if not v or v.gone or v.owner_peer <= 0 or v.team != int(it.team):
 			it.vehicles.erase(eid)
 			of_vehicle.erase(eid)
 
@@ -606,8 +606,8 @@ func _drop_empty() -> void:
 			intents.erase(id)
 
 
-func _squads(it: Dictionary) -> Array:
-	var out := []
+func _squads(it: Dictionary) -> Array[Squad]:
+	var out: Array[Squad] = []
 	for sid: Variant in it.squads:
 		var sq: Squad = world.squads.get(sid)
 		if sq:
@@ -615,20 +615,20 @@ func _squads(it: Dictionary) -> Array:
 	return out
 
 
-func _vehicles(it: Dictionary) -> Array:
-	var out := []
+func _vehicles(it: Dictionary) -> Array[Vehicle]:
+	var out: Array[Vehicle] = []
 	for eid: Variant in it.vehicles:
-		var v: Variant = world.entities.get(eid)
-		if v is Vehicle and not v.gone:
+		var v := world.entity(eid) as Vehicle
+		if v and not v.gone:
 			out.append(v)
 	return out
 
 
 func _names(it: Dictionary) -> Array:
 	var out := []
-	for sq: Variant in _squads(it):
+	for sq in _squads(it):
 		out.append(sq.callsign())
-	for v: Variant in _vehicles(it):
+	for v in _vehicles(it):
 		out.append(v.display_name())
 	return out
 
