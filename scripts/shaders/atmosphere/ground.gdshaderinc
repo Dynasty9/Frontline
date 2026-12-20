@@ -59,6 +59,8 @@ uniform float ground_cache_size = 1024.0;  // texels across a ring
 uniform float ground_cache_near = 20.0;
 // the most a cache texel may be across, in pixels' footprints on the ground
 uniform float ground_cache_sharp = 1.25;
+// and the finest, likewise (GroundCache.FLOOR)
+uniform float ground_cache_floor = 0.5;
 // (measuring: what's read from the cache tinted red)
 uniform bool ground_cache_tint = false;
 
@@ -110,7 +112,7 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		// (three texels short of the edge, so the filtering never reaches past it)
 		// (and no finer than a pixel's footprint over the ground: the rings have
 		// no mipmaps, and a finer one would shimmer)
-		if (ring.w <= 0.0 || max(off.x, off.y) > ring.w - ring.z * 3.0 - reach_out || ring.z < footprint * 0.5) {
+		if (ring.w <= 0.0 || max(off.x, off.y) > ring.w - ring.z * 3.0 - reach_out || ring.z < footprint * ground_cache_floor) {
 			continue;
 		}
 		// (nor much coarser than one: there the bake would blur what the

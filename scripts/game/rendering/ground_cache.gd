@@ -41,6 +41,9 @@ static var TILES_A_FRAME := clampi(_env_int("FL_GC_TILES", 2), 1, 2)
 ## round the camera reached too short ahead: a ring only serves pixels whose
 ## footprint is about its spacing, and those lie out to some 1.8 x its reach
 ## (a third of the view read from the cache, on the Mac; ahead, two thirds).
+## the finest a ring may be for a pixel, in parts of its footprint's width
+## (FL_GROUND_CACHE_FLOOR): the shader skips finer ones, and so does the bakery
+static var FLOOR := clampf(_env_float("FL_GROUND_CACHE_FLOOR", 0.5), 0.2, 1.0)
 static var AHEAD := clampf(_env_float("FL_GC_AHEAD", 0.75), 0.0, 0.95)
 ## re-baked as the camera moves (what fades with distance): once it has moved
 ## this part of the way to a tile, and only one such tile a frame
@@ -164,6 +167,7 @@ func setup(mat: ShaderMaterial, baker: String) -> void:
 	if OS.has_environment("FL_GROUND_CACHE_SHARP"):
 		ground_mat.set_shader_parameter("ground_cache_sharp", OS.get_environment("FL_GROUND_CACHE_SHARP").to_float())
 	ground_mat.set_shader_parameter("ground_cache_tint", OS.has_environment("FL_GROUND_CACHE_TINT"))
+	ground_mat.set_shader_parameter("ground_cache_floor", FLOOR)
 	if ONLY:
 		ground_mat.set_shader_parameter("ground_cache_sharp", 1e9)
 	_set_rings()
@@ -412,7 +416,7 @@ func _next_tile(eye: Vector3) -> Array:
 	var half := READY_TILES / 2
 	var stale := []
 	var stale_most := 0.0  # (the stalest: moved furthest for how far off it is)
-	var finest := 0.5 * maxf(NEAR, _eye_height) * _pixel_angle
+	var finest := FLOOR * maxf(NEAR, _eye_height) * _pixel_angle
 	for r in RINGS:
 		if spacing(r) < finest:
 			continue
