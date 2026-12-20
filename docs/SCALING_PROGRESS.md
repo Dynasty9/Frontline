@@ -3214,6 +3214,13 @@ checkout of main with its own native library, median paired change:
 | march | 1.93 -> 1.71 ms (-0.24) | 6 of 6 | +0.37 ms | 2 of 6 |
 | march, the checkouts swapped | 2.16 -> 1.81 ms (-0.39) | 6 of 6 | -0.57 ms | 4 of 6 |
 
+Run again with main at 1732991 merged in, the same way: squads' step -0.15 to
+-0.16 ms in combat and -0.29 to -0.30 on the march; whole tick, combat -0.13
+(0.10), -0.28 (0.07) and -0.27 (0.08) on seeds 5, 3 and 7, march -0.37 (0.08)
+and -0.20 (0.08) on seeds 3 and 5, this build started first in three of the
+five. `perf_ab.py`, combat: squads 0.97 -> 0.81 ms, faster in 6 of 6; whole tick
+-0.17, faster in 3 of 6.
+
 So the squads' step costs 12 to 20% less, 0.1 to 0.3 ms: about 1% of a fighting
 or marching tick, which is at the edge of what the bench tells from noise there
 (the march at real speed went with whichever checkout held this build).
