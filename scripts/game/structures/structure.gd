@@ -2572,26 +2572,39 @@ func write_state(b: StreamPeerBuffer) -> void:
 
 
 func read_state(b: StreamPeerBuffer) -> void:
-	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
-	hp = b.get_u16() / 65535.0 * max_hp
-	progress = b.get_u8() / 255.0
+	var health := b.get_u16()
+	var construction := b.get_u8()
 	var t := b.get_8()
-	cap_prog = b.get_u8()
-	cap_team = b.get_8()
-	supply = b.get_u16()
+	var capture := b.get_u8()
+	var capturing_team := b.get_8()
+	var stock := b.get_u16()
 	var f := b.get_u8()
-	vis_mask = b.get_u8()
-	seen_mask = b.get_u8()
-	queue_frac = b.get_u8() / 255.0
-	inside_n = b.get_u8()
+	var visibility := b.get_u8()
+	var seen := b.get_u8()
+	var production := b.get_u8()
+	var occupants := b.get_u8()
 	var nb := b.get_u8() / 255.0
+	var town_intact := b.get_u8() / 255.0 if skind == StructureKind.TOWN else intact
+	# Completion arrives reliably on a separate channel. An unfinished
+	# snapshot for the same building can only be older, even during loading.
+	if built and (f & 1) == 0:
+		return
+	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
+	hp = health / 65535.0 * max_hp
+	progress = construction / 255.0
+	cap_prog = capture
+	cap_team = capturing_team
+	supply = stock
+	vis_mask = visibility
+	seen_mask = seen
+	queue_frac = production / 255.0
+	inside_n = occupants
 	if nb != burn:
 		if OS.has_environment("FL_DEBUG_FIRE") and (nb <= 0.0) != (burn <= 0.0):
 			print("FIRE client %s %d %s" % [skind, eid, "alight" if nb > 0.0 else "out"])
 		burn = nb
 		_burn_view()
-	if skind == StructureKind.TOWN:
-		intact = b.get_u8() / 255.0
+	intact = town_intact
 	var was_built := built
 	built = (f & 1) != 0
 	wrecked = (f & 2) != 0

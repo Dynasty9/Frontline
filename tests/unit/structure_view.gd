@@ -232,6 +232,7 @@ func test_client_finishes_construction_in_either_update_order() -> void:
 	finished.world = world
 	finished.skind = StructureKind.BARRACKS
 	finished.team = 0
+	finished.hp = finished.max_hp * 0.75
 	var snapshot := StreamPeerBuffer.new()
 	finished.write_state(snapshot)
 	finished.free()
@@ -245,7 +246,13 @@ func test_client_finishes_construction_in_either_update_order() -> void:
 		check(frame != null and site.model.position.y < 0.0, "Barracks should rise inside scaffolding")
 		var props := {"built": true, "progress": 1.0}
 		if props_first:
+			var delayed := StreamPeerBuffer.new()
+			site.write_state(delayed)
 			site.apply_props(props)
+			check(site._scaffold == null and site.body != null, "Completion must take effect before the next snapshot")
+			delayed.seek(0)
+			site.read_state(delayed)
+			check(site.built and site.progress == 1.0 and site._scaffold == null, "A delayed snapshot must not restart construction")
 		snapshot.seek(0)
 		site.read_state(snapshot)
 		if not props_first:
@@ -253,4 +260,5 @@ func test_client_finishes_construction_in_either_update_order() -> void:
 		check(site._scaffold == null and frame != null and frame.is_queued_for_deletion(), "Completion must remove the scaffold")
 		check(site.model.position.y == 0.0, "The finished building must sit at ground level")
 		check(site.body != null, "The finished building must have collision")
+		check(absf(site.hp / site.max_hp - 0.75) < 0.001, "A finished building must still receive damage updates")
 	world.free()
