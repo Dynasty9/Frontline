@@ -187,6 +187,7 @@ func _input(event: InputEvent) -> void:
 
 func _ready() -> void:
 	layer = 5
+	UiKit.load_faces()
 	MapSymbols.build_atlas(self, MapSymbols.atlas_k_for(Settings.ui_factor()))
 	root = UiKit.overlay(self)
 	_build_map_layers()
