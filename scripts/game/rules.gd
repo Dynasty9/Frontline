@@ -6,6 +6,8 @@ extends RefCounted
 const VC := 16.0
 
 var world: World
+var _visibility_grids := []
+var _eyes := [[], []]
 var depots: Array = [null, null]
 var town_list: Array = []  # the supply dumps of the town and the villages (see MapGen._towns)
 var _income: Array = [[], []]  # per side: [time, amount] of every load delivered, the last two minutes
@@ -20,6 +22,9 @@ var hq_priority := [0, 0]  # per side: towns behind the enemy (see hq_load)
 
 func _init(w: World) -> void:
 	world = w
+	if ClassDB.class_exists("VisibilityGrid"):
+		for t in 2:
+			_visibility_grids.append(ClassDB.instantiate("VisibilityGrid"))
 
 
 var support_ready := [{}, {}]  # per side: kind -> world time it is available again (none in the opening)
@@ -1288,7 +1293,7 @@ func add_mark(team: int, p: Vector3, r: float, linger: float) -> void:
 
 
 func _visibility() -> void:
-	var cells := [{}, {}]
+	var cells := [{}, {}] if _visibility_grids.is_empty() else _visibility_grids
 	var own := [[], []]  # each side's buildings (the map's own - houses, trees, walls - see nothing)
 	for st in world.owned_structures:
 		if st.team == 0 or st.team == 1:
@@ -1300,9 +1305,18 @@ func _visibility() -> void:
 				mk.remove_at(i)
 		_dims.clear()
 		var obs := Vision.observers(world, t, mk, own[t], _dims if world.dark else null)
+		if not _visibility_grids.is_empty():
+			cells[t].rebuild(obs, VC)
+			_eyes[t].clear()
 		for i in obs.size():
 			var e := obs[i]
-			_add_obs(cells[t], Vector3(e.x, e.y, e.z), e.w, float(_dims[i]) if world.dark else 1.0)
+			var p := Vector3(e.x, e.y, e.z)
+			var night := float(_dims[i]) if world.dark else 1.0
+			if _visibility_grids.is_empty():
+				_add_obs(cells[t], p, e.w, night)
+			else:
+				var r2 := float(e.w) * e.w
+				_eyes[t].append([p, r2, r2 * night * night])
 	for s in world.soldiers:
 		_vis_ent(s, cells)
 	for v in world.vehicles:
@@ -1380,11 +1394,13 @@ func _vis_ent(e: Entity, cells: Array) -> void:
 		if e.team == t:
 			m |= 1 << t
 			continue
-		var obs = cells[t].get(k)
+		var indexed := cells[t] is RefCounted
+		var obs = cells[t].candidates(k, e.position, hide) if indexed else cells[t].get(k)
 		if obs == null:
 			continue
 		var lit := -1  # (worked out once, the first time an eye needs it)
-		for o in obs:
+		for item in obs:
+			var o: Array = _eyes[t][item] if indexed else item
 			var d2 := Defs.flat(o[0] - e.position).length_squared()
 			if d2 > o[1] * hide * hide:
 				continue
@@ -1394,7 +1410,7 @@ func _vis_ent(e: Entity, cells: Array) -> void:
 					lit = 1 if seen_in_dark(e) else 0
 				if lit == 0:
 					continue
-			if world.terrain.ray_ground(o[0], e.center_point()).is_empty():
+			if not world.terrain.ground_blocks(o[0], e.center_point()):
 				m |= 1 << t
 				if d2 > o[2] * hide * hide and ((e.vis_mask >> t) & 1) == 0:
 					world.stat("seen_by_flare" if world.flares.lit(e.position) else "seen_firing")  # (picked out of the dark)

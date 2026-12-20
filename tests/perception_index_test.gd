@@ -77,6 +77,29 @@ func _ready() -> void:
 			if native_ids != expected_ids:
 				failures += 1
 				push_error("Native perception differs from exhaustive search for %d" % s.eid)
+	# Refill an empty grid and then put a single soldier in a new cell.
+	var first: Soldier = w.soldiers[0]
+	w.soldiers.clear()
+	w.vehicles.clear()
+	w._rebuild_uhash()
+	first.position = Vector3(-12, 0, 12)
+	first.team = 1
+	w.soldiers.append(first)
+	w._rebuild_uhash()
+	if w.soldiers_near(Vector3.ZERO, 200, 0) != [first] or not w.soldiers_near(Vector3.ZERO, 200, 1).is_empty():
+		failures += 1
+		push_error("A recycled cell retained old contacts or ignored the team filter")
+	if ClassDB.class_exists("VisibilityGrid"):
+		var grid: RefCounted = ClassDB.instantiate("VisibilityGrid")
+		var eyes := PackedVector4Array([Vector4(-12, 1, 0, 12), Vector4(6, 2, 0, 12), Vector4(0, 3, 0, 0)])
+		grid.rebuild(eyes, Rules.VC)
+		if grid.candidates(Vector2i.ZERO, Vector3.ZERO, 1.0) != PackedInt32Array([0, 1, 2]) or grid.candidates(Vector2i.ZERO, Vector3.ZERO, 0.5) != PackedInt32Array([1, 2]):
+			failures += 1
+			push_error("Eyes on the range boundary must retain observer order and respect camouflage")
+		grid.rebuild(PackedVector4Array(), Rules.VC)
+		if not grid.candidates(Vector2i.ZERO, Vector3.ZERO, 1.0).is_empty():
+			failures += 1
+			push_error("Observers survived a grid rebuild")
 	# World owns the test soldiers; it never entered the scene tree.
 	w.free()
 	print("PERCEPTION_INDEX_TEST native=%s failures=%d" % [native_search != null, failures])

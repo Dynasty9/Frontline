@@ -25,10 +25,11 @@ semantic authorship detector.
 
 ## Scaling and the optional native extension
 
-Gameplay remains GDScript. A Rust GDExtension accelerates nearest-enemy candidate
-selection using numeric snapshots and contracts degree-two navigation search states.
-Individual visibility and combat stay in Godot. Native graph assembly runs on the
-main thread; local-grid costing still uses workers.
+The Rust GDExtension keeps reusable spatial grids for nearest-enemy searches and
+fog-of-war observers. Terrain rays read the current deformation and trench maps
+for each query. GDScript handles trench geometry, refines impact points and decides
+visibility and combat outcomes. The extension also contracts degree-two navigation
+search states. Native graph assembly runs on the main thread and local grids use workers.
 Install Rust 1.94.0 (`rustup toolchain install 1.94.0 --profile minimal`), then run
 `python tools/build_native.py` from the root. Re-import Godot afterward. A checkout
 without the generated extension uses GDScript perception and Godot AStar3D routes. Release CI builds
@@ -214,9 +215,16 @@ for ten seconds and more).
 
 ## Automated test modes
 
-`--perf-at=N` measures ten wall-clock seconds at normal speed after reaching N simulation
-seconds (use `--timescale=5` to fast-forward). It also works without fast-forwarding. The
-report includes per-tick median, p95 and maximum, mean system costs, and land-path query
+`--perf-at=N` waits N wall-clock seconds after loading, then measures ten wall-clock
+seconds at normal speed. For repeatable standalone simulation comparisons, use
+`--fixed-fps 30` and add `--perf-ticks` to warm up by simulation time and measure a
+fixed number of ticks. For example, this samples 180 ticks after three simulated seconds.
+
+```sh
+godot --headless --fixed-fps 30 --path . -- --scenario=stress --units=500 --stress-mode=combat --stress-generated --scenery=0 --seed=3 --team=-1 --perf-at=3 --perf-ticks=180
+```
+
+The report includes per-tick median, p95 and maximum, mean system costs, and land-path query
 counts, total time, maximum time and full-grid search count. Path time is nested inside
 the calling system's time; do not add it to the total. Headless FPS is zero because no
 frames are rendered. The overlay's game-logic bar is time per rendered frame, which can

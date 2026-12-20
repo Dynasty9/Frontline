@@ -319,6 +319,7 @@ func _ready() -> void:
 			assert(baked.get_pixel(x, z).a == low_sun.get_pixel(x, z).a, "Changing sunlight preserves drainage")
 	assert(low_sun.get_pixel(2, 4).b < 0.1 and low_sun.get_pixel(6, 4).b > 0.9, "Baked sunlight casts a ridge shadow on its sheltered side")
 	assert(is_equal_approx(world.ground_y(Vector3.ZERO), 11.75))
+	_check_rays(world.terrain)
 	var hit := world.terrain.ray_ground(Vector3(-20, 1.5, 0), Vector3(20, 1.5, 0))
 	assert(not hit.is_empty() and hit.position.x < 0.0, "A ridge must block sight and bullets")
 	assert(world.terrain.ray_ground(Vector3(-20, 15, 0), Vector3(20, 15, 0)).is_empty())
@@ -581,3 +582,17 @@ func check_driveway_crossings(world, gen: MapGen) -> void:
 		paving.free()
 	var country := TownGen.new(gen)
 	assert(not country._curb_crossing(Vector3.ZERO, Vector3.BACK, Vector3.RIGHT, 2.6), "Country drives do not invent urban sidewalks")
+
+
+func _check_rays(terrain: TerrainMap) -> void:
+	var native := terrain._terrain_ray
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3257
+	for i in 256:
+		var a := Vector3(rng.randf_range(-40, 40), rng.randf_range(-1, 15), rng.randf_range(-40, 40))
+		var b := Vector3(rng.randf_range(-40, 40), rng.randf_range(-1, 15), rng.randf_range(-40, 40))
+		terrain._terrain_ray = null
+		var expected := terrain.ray_ground(a, b)
+		terrain._terrain_ray = native
+		assert(terrain.ray_ground(a, b) == expected, "Ballistics must hit the same point with either terrain sampler")
+		assert(terrain.ground_blocks(a, b) == (not expected.is_empty()), "Visibility and ballistics must agree")

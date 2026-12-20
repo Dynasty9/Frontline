@@ -50,10 +50,13 @@ var landform: Landform
 var slopes := PackedFloat32Array()
 var vehicle_slopes := PackedFloat32Array()
 var landform_progress := 0.0
+var _terrain_ray: RefCounted
 
 
 func _init(w) -> void:
 	world = w
+	if ClassDB.class_exists("TerrainRay"):
+		_terrain_ray = ClassDB.instantiate("TerrainRay")
 	landform = Landform.new(N)
 	for a in [base, crater, rubble, woods, cdir, solid, trench, netted]:
 		a.resize(N * N)
@@ -131,26 +134,41 @@ func ray_ground(a: Vector3, b: Vector3) -> Dictionary:
 	if landform.heights.is_empty() or minf(a.y, b.y) > landform.peak + 0.6:
 		return {}
 	var count := maxi(1, ceili(Defs.flat(b - a).length() / 1.0))
-	var previous := 0.0
+	var hit := _first_sample(a, b, count)
+	if hit == 0:
+		return {}
+	var lo := float(hit - 1) / count
+	var hi := float(hit) / count
+	for iteration in 8:
+		var mid := (lo + hi) * 0.5
+		var q := a.lerp(b, mid)
+		if q.y < _ray_height(q):
+			hi = mid
+		else:
+			lo = mid
+	var p := a.lerp(b, hi)
+	var dx := deform_at(p + Vector3.RIGHT * 0.5) - deform_at(p - Vector3.RIGHT * 0.5)
+	var dz := deform_at(p + Vector3.BACK * 0.5) - deform_at(p - Vector3.BACK * 0.5)
+	return {"position": p, "normal": Vector3(-dx, 1.0, -dz).normalized(), "collider": null, "shape": -1}
+
+
+## Fog only needs to know whether the ground breaks the line of sight.
+func ground_blocks(a: Vector3, b: Vector3) -> bool:
+	if landform.heights.is_empty() or minf(a.y, b.y) > landform.peak + 0.6:
+		return false
+	return _first_sample(a, b, maxi(1, ceili(Defs.flat(b - a).length()))) != 0
+
+
+func _first_sample(a: Vector3, b: Vector3, count: int) -> int:
+	if _terrain_ray and DRES == 2:
+		var hit: int = _terrain_ray.first_sample(a, b, count, N, dh, trench)
+		if hit >= 0:
+			return hit
 	for i in range(1, count + 1):
-		var t := float(i) / count
-		var p := a.lerp(b, t)
+		var p := a.lerp(b, float(i) / count)
 		if absf(p.x) <= H and absf(p.z) <= H and p.y < _ray_height(p):
-			var lo := previous
-			var hi := t
-			for iteration in 8:
-				var mid := (lo + hi) * 0.5
-				var q := a.lerp(b, mid)
-				if q.y < _ray_height(q):
-					hi = mid
-				else:
-					lo = mid
-			p = a.lerp(b, hi)
-			var dx := deform_at(p + Vector3.RIGHT * 0.5) - deform_at(p - Vector3.RIGHT * 0.5)
-			var dz := deform_at(p + Vector3.BACK * 0.5) - deform_at(p - Vector3.BACK * 0.5)
-			return {"position": p, "normal": Vector3(-dx, 1.0, -dz).normalized(), "collider": null, "shape": -1}
-		previous = t
-	return {}
+			return i
+	return 0
 
 
 func _ray_height(p: Vector3) -> float:

@@ -9,6 +9,7 @@ extends RefCounted
 
 const LEVEL := -0.45  # the water's surface
 const MAX_WADE_DEPTH := 0.55
+const WADE_LIMIT := MAX_WADE_DEPTH + 0.001
 const WADE := LEVEL - MAX_WADE_DEPTH  # a bed above this is shallow enough to wade (a ford, the edge of a beach)
 const RIVER_FLOW := 0.45  # how fast a river runs in mid-stream (m/s)
 
@@ -524,11 +525,20 @@ func depth_at(p: Vector3) -> float:
 	return maxf(0.0, LEVEL - world.terrain.deform_at(p))
 
 
+## Infantry checks both passability and stance every tick. Read the cell
+## once on dry land. A deep label blocks passage even during carving.
+func wade_depth(p: Vector3) -> float:
+	var i: int = world.terrain.idx_of(p)
+	var kind: int = world.terrain.base[i]
+	if kind != TerrainMap.WATER and kind != TerrainMap.SHALLOW:
+		return 0.0
+	if on_deck_i(i):
+		return 0.0
+	return INF if kind == TerrainMap.WATER else maxf(0.0, LEVEL - world.terrain.deform_at(p))
+
+
 func too_deep(p: Vector3) -> bool:
-	if on_deck(p):
-		return false
-	# Deep-labelled cells also stay blocked while a water layout is being carved.
-	return deep_at(p) or depth_at(p) > MAX_WADE_DEPTH + 0.001
+	return wade_depth(p) > WADE_LIMIT
 
 
 ## Shore cells must be safe at their edges too, or a route can hug a submerged bank.

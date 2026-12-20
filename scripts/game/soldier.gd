@@ -1014,11 +1014,13 @@ func _fatigue_tick(dt: float) -> void:
 
 func _alive(dt: float) -> void:
 	# A removed crossing must not leave a living man walking along the riverbed.
-	if world.water and world.water.too_deep(position):
+	var depth: float = world.water.wade_depth(position) if world.water else 0.0
+	if depth > WaterMap.WADE_LIMIT:
 		position = world.nav.nearest_walkable(position)
 		position.y = world.ground_y(position)
 		_gy_t = -1.0
-	if world.water and world.water.depth_at(position) > 0.15:
+		depth = world.water.depth_at(position)
+	if depth > 0.15:
 		dive_t = 0.0
 		posture = Post.STAND
 	_fatigue_tick(dt)
@@ -1241,14 +1243,21 @@ func scan_candidates() -> Array:
 				out.append([dd, e])
 		return out
 	var limit := maxf(r, 85.0) ** 2
+	var max_offset2 := (sqrt(limit) / World.HCELL + sqrt(2.0)) ** 2
 	var cell := Vector2i(floori(p.x / World.HCELL), floori(p.z / World.HCELL))
 	for offset: Vector2i in world.perception_cells:
+		# Offsets are sorted by centre distance. Even opposite corners
+		# can shorten that distance by at most one cell diagonal.
+		if offset.length_squared() > max_offset2 + 0.000001:
+			break
 		var key := cell + offset
 		var dx := maxf(0.0, absf((key.x + 0.5) * World.HCELL - p.x) - World.HCELL * 0.5)
 		var dz := maxf(0.0, absf((key.y + 0.5) * World.HCELL - p.z) - World.HCELL * 0.5)
 		if dx * dx + dz * dz > limit:
 			continue
-		var bucket: Array = world._uhash.get(key, [])
+		var bucket = world._uhash.get(key)
+		if bucket == null:
+			continue
 		for e: Entity in bucket:
 			if e.gone or e.team == team or e.team < 0:
 				continue
@@ -1282,6 +1291,7 @@ func scan_candidates() -> Array:
 				out.pop_back()
 			if out.size() == 7:
 				limit = float(out[6][0])
+				max_offset2 = (sqrt(limit) / World.HCELL + sqrt(2.0)) ** 2
 	return out
 
 

@@ -1071,7 +1071,12 @@ func _process(_dt: float) -> void:
 					_perf_physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 			_perf_frame_us = frame_now
 		var pt := float(args["perf-at"])
-		if _perf_ready_ms >= 0 and Time.get_ticks_msec() - _perf_ready_ms >= pt * 1000.0 and not _perf_started:
+		# With --fixed-fps 30 a standalone host measures the same battle
+		# ticks on every machine, however long a tick takes to run.
+		var ticks := int(args.get("perf-ticks", 0)) if world.srv and not LocalServer.child else 0
+		var warmed: bool = world.time >= pt if ticks > 0 else Time.get_ticks_msec() - _perf_ready_ms >= pt * 1000.0
+		var done: bool = world.measured_ticks.size() >= ticks if ticks > 0 else Time.get_ticks_msec() - _perf_t0 > maxf(1.0, float(args.get("perf-duration", 10))) * 1000.0
+		if _perf_ready_ms >= 0 and warmed and not _perf_started:
 			_perf_started = true
 			Engine.time_scale = 1.0
 			_perf_t0 = Time.get_ticks_msec()
@@ -1094,7 +1099,7 @@ func _process(_dt: float) -> void:
 			world.measure_details = args.has("perf-details")
 			if world.nav:
 				world.nav.profile_paths = true
-		elif _perf_t0 > 0 and Time.get_ticks_msec() - _perf_t0 > maxf(1.0, float(args.get("perf-duration", 10))) * 1000.0:
+		elif _perf_t0 > 0 and done:
 			var fps := float(Engine.get_frames_drawn() - _perf_frames) / ((Time.get_ticks_msec() - _perf_t0) / 1000.0)
 			# report once: with the clock cleared, a failure below can't repeat
 			# all of this every frame until something kills the run

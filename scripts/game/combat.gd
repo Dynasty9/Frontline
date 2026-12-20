@@ -254,8 +254,11 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 	var now := world.time
 	if now > float(_reveal.get(shooter.eid, 0.0)):
 		_reveal[shooter.eid] = now + 1.5
-		for s in world.soldiers_near(shooter.position, 75.0):
-			if s.team != shooter.team and s.team >= 0 and s.squad and s.life == Soldier.Life.ALIVE:
+		# Everyone who heard the shot shares the same squad briefing.
+		var informed := {}
+		for s: Soldier in world.soldiers_near(shooter.position, 75.0, shooter.team):
+			if s.team >= 0 and s.squad and s.life == Soldier.Life.ALIVE and not informed.has(s.squad):
+				informed[s.squad] = true
 				s.squad.report(shooter)
 	world.fx_event([Fx.SHOT, muzzle, end, impact, String(w.snd), shooter.eid])
 

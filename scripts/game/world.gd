@@ -105,6 +105,9 @@ var drones: Array = []
 
 const HCELL := 12.0
 var _uhash := {}
+var _unit_buckets: Array[Array] = []
+var _contact_meta := PackedInt32Array()
+var _contact_values := PackedFloat64Array()
 var perception_cells: Array[Vector2i] = []
 var perception: RefCounted
 var _spawn_states := {}
@@ -1828,13 +1831,14 @@ func _rebuild_uhash() -> void:
 			for z in range(-8, 9):
 				perception_cells.append(Vector2i(x, z))
 		perception_cells.sort_custom(func(a: Vector2i, b: Vector2i): return a.length_squared() < b.length_squared())
+	# Refill in spawn order every tick. Only the bucket storage is reused.
+	for bucket: Array in _unit_buckets:
+		bucket.clear()
 	_uhash.clear()
-	var contact_meta := PackedInt32Array()
-	var contact_values := PackedFloat64Array()
 	var contact_count := 0
 	if perception:
-		contact_meta.resize((soldiers.size() + vehicles.size()) * 3)
-		contact_values.resize(contact_meta.size())
+		_contact_meta.resize((soldiers.size() + vehicles.size()) * 3)
+		_contact_values.resize(_contact_meta.size())
 	for s: Soldier in soldiers:
 		if s.life == Soldier.Life.HIDDEN:
 			continue
@@ -1843,41 +1847,43 @@ func _rebuild_uhash() -> void:
 			var factor := terrain.concealment(s.position)
 			if time - s.last_shot_t > 8.0 and not s.is_moving() and (s.at_cover or s.posture == Soldier.Post.PRONE):
 				factor *= 0.7
-			contact_meta[contact_count] = s.eid
-			contact_meta[contact_count + 1] = s.team
-			contact_meta[contact_count + 2] = 0
-			contact_values[contact_count] = s.position.x
-			contact_values[contact_count + 1] = s.position.z
-			contact_values[contact_count + 2] = factor
+			_contact_meta[contact_count] = s.eid
+			_contact_meta[contact_count + 1] = s.team
+			_contact_meta[contact_count + 2] = 0
+			_contact_values[contact_count] = s.position.x
+			_contact_values[contact_count + 1] = s.position.z
+			_contact_values[contact_count + 2] = factor
 			contact_count += 3
 	for v: Vehicle in vehicles:
 		_hadd(v)
 		if perception and not v.gone:
 			var factor := 0.5 if not v.is_air() and terrain.netted[terrain.idx_of(v.position)] > 0 else 1.0
-			contact_meta[contact_count] = v.eid
-			contact_meta[contact_count + 1] = v.team
-			contact_meta[contact_count + 2] = 1
-			contact_values[contact_count] = v.position.x
-			contact_values[contact_count + 1] = v.position.z
-			contact_values[contact_count + 2] = factor
+			_contact_meta[contact_count] = v.eid
+			_contact_meta[contact_count + 1] = v.team
+			_contact_meta[contact_count + 2] = 1
+			_contact_values[contact_count] = v.position.x
+			_contact_values[contact_count + 1] = v.position.z
+			_contact_values[contact_count + 2] = factor
 			contact_count += 3
 	if perception:
-		contact_meta.resize(contact_count)
-		contact_values.resize(contact_count)
-		perception.rebuild(contact_meta, contact_values)
+		_contact_meta.resize(contact_count)
+		_contact_values.resize(contact_count)
+		perception.rebuild(_contact_meta, _contact_values)
 
 
 func _hadd(e: Entity) -> void:
 	var k := Vector2i(floori(e.position.x / HCELL), floori(e.position.z / HCELL))
 	var a = _uhash.get(k)
 	if a == null:
-		a = []
+		if _uhash.size() == _unit_buckets.size():
+			_unit_buckets.append([])
+		a = _unit_buckets[_uhash.size()]
 		_uhash[k] = a
 	a.append(e)
 
 
 ## Soldiers (not hidden) and vehicles within r of p. Server only.
-func units_near(p: Vector3, r: float, enemy_of := -1) -> Array:
+func units_near(p: Vector3, r: float, enemy_of := -1, soldiers_only := false) -> Array:
 	var out := []
 	var x0 := floori((p.x - r) / HCELL)
 	var x1 := floori((p.x + r) / HCELL)
@@ -1895,17 +1901,13 @@ func units_near(p: Vector3, r: float, enemy_of := -1) -> Array:
 				var ep := e.position
 				var dx := ep.x - p.x
 				var dz := ep.z - p.z
-				if dx * dx + dz * dz <= r2:
+				if dx * dx + dz * dz <= r2 and (not soldiers_only or e is Soldier):
 					out.append(e)
 	return out
 
 
-func soldiers_near(p: Vector3, r: float) -> Array:
-	var out := []
-	for e in units_near(p, r):
-		if e is Soldier:
-			out.append(e)
-	return out
+func soldiers_near(p: Vector3, r: float, enemy_of := -1) -> Array:
+	return units_near(p, r, enemy_of, true)
 
 
 # shut doors (server): 1.5 m cells round each doorway -> the doors there
