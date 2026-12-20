@@ -4,9 +4,9 @@ func _ready() -> void:
 	super._ready()
 	load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
 	var checked := 0
-	for clip in soldier.native_player.get_animation_list():
-		var animation := soldier.native_player.get_animation(clip)
-		soldier.native_player.play(clip)
+	for clip in soldier.native_clips.get_animation_list():
+		var animation := soldier.native_clips.get_animation(clip)
+		soldier.play_native(clip)
 		for fraction in [0.0, 0.25, 0.5, 0.75, 1.0]:
 			soldier.native_player.seek(animation.length * fraction, true)
 			for bone in soldier.skeleton.get_bone_count():

@@ -93,6 +93,34 @@ func test_a_later_man_holds_his_rifle_as_one_measured_himself() -> void:
 			_same(a.skeleton.get_bone_pose(i), b.skeleton.get_bone_pose(i), "%s: bone %d as he stands" % [utype, i])
 
 
+## A player looks over all the clips it has before it plays, so a man is given
+## only those he's played, as he comes to each. They pose him exactly as they
+## would if he had them all.
+func test_he_carries_only_the_clips_he_has_played() -> void:
+	if InfantryAssets.gameplay_model != InfantryAssets.SWAT:
+		return
+	_man("medic", 0, 7)  # (whoever comes first is measured, through many clips)
+	var man := _man("medic", 0, 38).skinned
+	var everything := _man("medic", 0, 38).skinned
+	eq(man.native_player.get_animation_list().size(), 1, "a new man has the clip he stands in, and no other")
+	var mine := everything.native_player.get_animation_library(&"")
+	for clip in everything.native_clips.get_animation_list():
+		if not mine.has_animation(clip):
+			mine.add_animation(clip, everything.native_clips.get_animation(clip))
+	var off := 0
+	var clips := man.native_clips.get_animation_list()
+	check(clips.size() > 100, "there are clips to compare (%d)" % clips.size())
+	for clip in clips:
+		for part: float in [0.0, 0.37, 1.0]:
+			for a: SkinnedRifleman in [man, everything]:
+				a.play_native(clip)
+				a.native_player.seek(a.native_clips.get_animation(clip).length * part, true)
+			for i in man.skeleton.get_bone_count():
+				if man.skeleton.get_bone_pose(i) != everything.skeleton.get_bone_pose(i):
+					off += 1
+	eq(off, 0, "every bone is where it would be, all through every clip")
+
+
 func test_his_player_is_given_only_the_clips_he_plays() -> void:
 	if InfantryAssets.gameplay_model != InfantryAssets.SWAT:
 		return
@@ -112,10 +140,9 @@ func test_he_moves_the_same_with_only_the_clips_he_plays() -> void:
 	var other := _man("rifleman", 0, 38)
 	# the other man's player has every clip from the start
 	var full := other.skinned
-	full._own_clips = null
 	full.native_player.remove_animation_library("")
-	full.native_player.add_animation_library("", full._clips)
-	full.play_clip("mixamo_basic_shooter__rifle_aiming_idle")
+	full.native_player.add_animation_library("", full.native_clips)
+	full.play_native("mixamo_basic_shooter__rifle_aiming_idle")
 	full.native_player.advance(0.0)
 	_posed_alike(one, other, "as they stand")
 	# through everything a man does on foot, each long enough to blend into it
@@ -127,12 +154,12 @@ func test_he_moves_the_same_with_only_the_clips_he_plays() -> void:
 						m.pose(1.0 / 30.0, Soldier.Life.ALIVE, posture, act, speed, false, false)
 				_posed_alike(one, other, "posture %d, act %d, at %.1f m/s" % [posture, act, speed])
 	# and straight from any clip to any other
-	var keys := full._clips.get_animation_list()
+	var keys := full.native_clips.get_animation_list()
 	for k in keys.size():
 		var clip := String(keys[(k * 37) % keys.size()])
 		for m: SoldierModel in [one, other]:
-			m.skinned.play_clip(clip)
-			m.skinned.native_player.seek(m.skinned.clip_of(clip).length * 0.4, true)
+			m.skinned.play_native(clip)
+			m.skinned.native_player.seek(m.skinned.native_clips.get_animation(clip).length * 0.4, true)
 		_posed_alike(one, other, clip)
 	eq(one.skinned.native_player.get_animation_list().size(), keys.size(), "he has been given every clip he played")
 

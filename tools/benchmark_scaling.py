@@ -13,6 +13,10 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def within_budget(samples, metric, limit_ms):
+    return samples.get("count", 0) > 0 and samples.get(metric, float("inf")) <= limit_ms
+
+
 def rss(pid):
     if sys.platform == "darwin":
         # (no /proc on a Mac: ps gives the resident set in KiB)
@@ -171,11 +175,13 @@ result["errors"] = [f"{path.name}: {line}" for path in [out / "stdout.log", out 
                     if "ERROR:" in line and "resources still in use at exit" not in line]
 frames = (result["client"] or {}).get("frames", {})
 ticks = (result["server"] or result["client"] or {}).get("ticks", {})
+frame_budget_ms = 1000 / 60
+tick_budget_ms = 1000 / 30
 result["budgets"] = {
-    "render_60_fps_every_sample": frames.get("count", 0) > 0 and frames.get("max_ms", float("inf")) <= 1000/60 if a.rendered else None,
-    "render_60_fps_p99": frames.get("count", 0) > 0 and frames.get("p99_ms", float("inf")) <= 1000/60 if a.rendered else None,
-    "simulation_30hz_every_sample": ticks.get("count", 0) > 0 and ticks.get("max_ms", float("inf")) <= 1000/30,
-    "simulation_30hz_p95": ticks.get("count", 0) > 0 and ticks.get("p95_ms", float("inf")) <= 1000/30,
+    "render_60_fps_every_sample": within_budget(frames, "max_ms", frame_budget_ms) if a.rendered else None,
+    "render_60_fps_p99": within_budget(frames, "p99_ms", frame_budget_ms) if a.rendered else None,
+    "simulation_30hz_every_sample": within_budget(ticks, "max_ms", tick_budget_ms),
+    "simulation_30hz_p95": within_budget(ticks, "p95_ms", tick_budget_ms),
 }
 target_failed = result["budgets"]["render_60_fps_every_sample"] is not True or not result["budgets"]["simulation_30hz_every_sample"]
 (out / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")

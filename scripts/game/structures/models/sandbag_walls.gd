@@ -131,12 +131,23 @@ static func lay(owner: Structure, list: Array, rng: RandomNumberGenerator, paren
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = Mats.get_mat("bag")
-	ShadowProxies.cast_copies_through_proxy(mmi)
+	# (and its shadow's twin, which steps down sooner still)
+	var big := widest(xf)
+	mmi.lod_bias = big
+	ShadowProxies.cast_copies_through_proxy(mmi).lod_bias *= big
 	(parent if parent else owner.model).add_child(mmi)
 
 
-## One bag: `lp` in the wall's own frame (along it, up, across it), `turn`
-## more about the vertical (headers lie across), `sz` its size.
+## The longest side of the biggest of these bags. The bag's mesh is a metre
+## across and each sack is laid at about half that, but the renderer reckons
+## how far off a lighter version of it is in the mesh's own metres: told the
+## size (lod_bias), it steps down at the distance a bag that size should.
+static func widest(xf: Array[Transform3D]) -> float:
+	var most := 0.0
+	for x in xf:
+		var s := x.basis.get_scale()
+		most = maxf(most, maxf(s.x, maxf(s.y, s.z)))
+	return most if most > 0.0 else 1.0
 
 
 ## One bag: `lp` in the wall's own frame (along it, up, across it), `turn`

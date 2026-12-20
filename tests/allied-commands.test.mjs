@@ -4,8 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import dgram from "node:dgram";
 import { ROOT } from "./lib/game.mjs";
+import { freeUdpPort } from "./lib/ports.mjs";
 
 function run(t, mode, port = 0) {
   const proc = spawn(process.env.GODOT || "godot", [
@@ -42,20 +42,12 @@ function passed(result, mode) {
   assert.match(result.out, new RegExp(`ALLIED COMMANDS ${mode} [0-9]+/[0-9]+ passed`));
 }
 
-async function freePort() {
-  const socket = dgram.createSocket("udp4");
-  await new Promise((resolve, reject) => { socket.once("error", reject); socket.bind(0, "127.0.0.1", resolve); });
-  const { port } = socket.address();
-  await new Promise((resolve) => socket.close(resolve));
-  return port;
-}
-
 test("allied control, selection, AI handoff and authority checks", async (t) => {
   passed(await run(t, "local").done, "local");
 });
 
 test("an ENet client commands host troops but cannot forge enemy or observer authority", async (t) => {
-  const port = await freePort();
+  const port = await freeUdpPort();
   const host = run(t, "host", port);
   await host.listening();
   const client = run(t, "client", port);

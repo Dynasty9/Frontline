@@ -8,21 +8,10 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { Game, ROOT } from "./lib/game.mjs";
-
-/** A port nothing is listening on, so these copies keep to themselves. */
-const freePort = () =>
-  new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.on("error", reject);
-    srv.listen(0, "127.0.0.1", () => {
-      const { port } = srv.address();
-      srv.close(() => resolve(port));
-    });
-  });
+import { freeTcpPort } from "./lib/ports.mjs";
 
 /**
  * Runs a game on a little at a time until it prints a line matching `re`. (The
@@ -59,7 +48,7 @@ function openLink(link, asPlayer = false) {
   });
 }
 
-process.env.FL_LINKS_PORT = String(await freePort());
+process.env.FL_LINKS_PORT = String(await freeTcpPort());
 process.env.FL_DEBUG_ONLINE = "1";
 // a fresh account, never the one on this computer
 const account = path.join(os.tmpdir(), `frontline-links-test-${process.pid}.cfg`);

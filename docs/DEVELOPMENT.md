@@ -1058,6 +1058,11 @@ to what that renderer can do:
   define `NDC_Z` with `#if CURRENT_RENDERER == RENDERER_COMPATIBILITY` and rebuild positions with it.
 - **No multiply blending:** Compatibility tonemaps each draw as it goes, so a `blend_mul` pass darkens everything
   (the fog of war lays black over instead there).
+- **8 decals a mesh instance:** each instance (not each mesh resource) draws only the first 8 decals whose boxes
+  overlap its own, near or far, and drops the rest. A decal on `Res.GROUND_DECAL_LAYER` joins `WebDecals.GROUP`, and
+  a scorch or ember mark goes down only where `Vfx.room_for_ground_mark` finds room on every ground chunk (64 m at most) and
+  road tile under it (roads are cut into those tiles in the browser). `FL_DEBUG_WEB_DECALS=1` prints every 5 s how
+  many marks the renderer would drop; `FL_WEB_DECALS_OFF=1` lays every mark and draws roads whole, as before.
 - **No particle trails, fog volumes or view-depth particle sorting** (the last reads every particle back from the
   GPU each frame, which stalls WebGL). `Vfx.gl` says which renderer is drawing.
 - An unset `hint_default_black` texture reads alpha 1 there and 0 under Forward+: use `hint_default_transparent`
