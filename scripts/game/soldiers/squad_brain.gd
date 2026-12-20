@@ -83,11 +83,11 @@ static func _say_as(q: Squad, moment: int, arr: Array) -> void:
 		s.say(s.line(moment, arr), true)
 
 
-static func avg_supp(alive: Array) -> float:
+static func avg_supp(alive: Array[Soldier]) -> float:
 	if alive.is_empty():
 		return 0.0
 	var t := 0.0
-	for m: Variant in alive:
+	for m in alive:
 		t += m.suppression
 	return t / alive.size()
 
@@ -137,8 +137,8 @@ static func state(morale: float, routed := false) -> int:
 const STATE_NAMES := ["Steady", "Shaken", "Breaking", "Routed"]
 
 
-static func _armour_threat(q: Squad, alive: Array) -> bool:
-	for m: Variant in alive:
+static func _armour_threat(q: Squad, alive: Array[Soldier]) -> bool:
+	for m in alive:
 		if m.rockets > 0 or m.utype in _AT_TYPES:
 			return false  # something to fight it with
 	var c := q.centroid()
