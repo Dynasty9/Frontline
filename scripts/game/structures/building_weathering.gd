@@ -83,14 +83,10 @@ static func stain(k: BuildingKit, rect: Rect2, surface: String, tone: Callable, 
 				a = clampf(float(amount.call(u, v)), 0.0, 1.0)
 			var base: Color = tone.call(p)
 			var c := Color(base.r * lerpf(1.0, mul.r, a), base.g * lerpf(1.0, mul.g, a), base.b * lerpf(1.0, mul.b, a))
-			# (as a baked part's tint is packed: linear light outside the
-			# browser, and scaled down for the merged material to restore)
-			if not Mats.per_material:
-				c = c.srgb_to_linear()
 			at.append(Vector3(p.x, p.y, z))
-			# (as the renderer will keep it, once a corner: the bake takes it as
-			# it is rather than working out each corner of each cell again)
-			shade.append(MeshArrays.stored_color(Color(c.r / Mats.VC_K, c.g / Mats.VC_K, c.b / Mats.VC_K)))
+			# (packed once a corner, as the renderer will keep it: the bake takes
+			# it as it is rather than working out each corner of each cell again)
+			shade.append(BuildingKit.shade_color(c))
 	var v3 := PackedVector3Array()
 	var n3 := PackedVector3Array()
 	var c3 := PackedColorArray()
@@ -825,10 +821,7 @@ static func ash(k: BuildingKit, c: Vector3, r: Vector2, col: Color, rng: RandomN
 		var f := (0.62 + 0.38 * (0.5 + 0.5 * sin(a * 3.0 + ph))) * rng.randf_range(0.75, 1.15)
 		rim.append(Vector3(cos(a) * r.x * f, 0.0, sin(a) * r.y * f))
 	var pack := func(cc: Color) -> Color:
-		var t := Mats.tint_for("concrete", cc)
-		if not Mats.per_material:
-			t = t.srgb_to_linear()
-		return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+		return BuildingKit.shade_color(Mats.tint_for("concrete", cc))
 	var inner: Color = pack.call(col)
 	var outer: Color = pack.call(under)
 	var v := PackedVector3Array()
