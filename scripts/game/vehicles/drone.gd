@@ -80,7 +80,7 @@ func sim(dt: float) -> void:
 	if operator and (operator.gone or operator.life != Soldier.Life.ALIVE):
 		lose_control()
 	if target and not target.gone:
-		if target is Soldier and target.life == Soldier.Life.ALIVE:
+		if target is Soldier and (target as Soldier).life == Soldier.Life.ALIVE:
 			target_pos = target.center_point()
 		elif target is Vehicle:
 			target_pos = target.position + Vector3(0, 2.0, 0)
