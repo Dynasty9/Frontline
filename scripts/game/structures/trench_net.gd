@@ -14,7 +14,7 @@ const HALF_W := 0.72  # half the trench width (m)
 const FLOOR_Y := -1.2
 const TILE := 16  # (16: _raster_into shifts by 4)
 
-var world: Variant
+var world: World
 var mask := PackedByteArray()
 var img: Image
 var tex: ImageTexture
@@ -32,7 +32,7 @@ var _depth_cells: Dictionary[Vector2i, Array] = {}  # World._trench_hash's squar
 var _seg_keys := {}  # what was cut last time, so only the changed ground is redone
 
 
-func _init(w: Variant) -> void:
+func _init(w: World) -> void:
 	world = w
 	name = "TrenchNet"
 
@@ -49,7 +49,7 @@ func _ready() -> void:
 	board_mat = _mat(BOARD_SHADER)
 	board_mat.set_shader_parameter("wood_color", load("res://assets/town/weathered_planks_color.jpg"))
 	board_mat.set_shader_parameter("wood_surface", load("res://assets/town/weathered_planks_surface.png"))
-	for material: Variant in [wall_mat, berm_mat, floor_mat]:
+	for material: ShaderMaterial in [wall_mat, berm_mat, floor_mat]:
 		_bind_earth(material)
 
 
@@ -323,7 +323,7 @@ static func inside(st: Variant, p: Vector3, margin := 0.0) -> bool:
 
 
 ## Exposed ends slope up to the surface; a connected end stays level through the junction.
-static func depth_at(st: Variant, p: Vector3, w: Variant, margin := 0.05) -> float:
+static func depth_at(st: Variant, p: Vector3, w: World, margin := 0.05) -> float:
 	if not inside(st, p, margin):
 		return 0.0
 	var depth: float = st.trench_depth()
@@ -345,7 +345,7 @@ static func depth_at(st: Variant, p: Vector3, w: Variant, margin := 0.05) -> flo
 ## Excavated trench segments as [a, b, depth] centre lines.
 func segments() -> Array:
 	var out := []
-	for st: Variant in world.structures:
+	for st in world.structures:
 		if st.gone or st.skind != StructureKind.TRENCH or st.trench_depth() <= 0.0:
 			continue
 		var seg := seg_of(st)
@@ -575,7 +575,7 @@ func _prepare_depths() -> void:
 	_depth_cache.clear()
 	_depth_shapes.clear()
 	_depth_cells.clear()
-	for st: Variant in world.structures:
+	for st in world.structures:
 		if st.gone or st.skind != StructureKind.TRENCH or st.trench_depth() <= 0.0:
 			continue
 		if world.has_view and st.model != null:
