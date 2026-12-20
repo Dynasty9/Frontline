@@ -91,15 +91,25 @@ static func drum(top: float, bottom: float, height: float, segments := 8, top_ca
 	var key := "%.4f,%.4f,%.4f,%d,%d,%d" % [top, bottom, height, segments, int(top_cap), int(bottom_cap)]
 	if _drums.has(key):
 		return _drums[key]
+	var m := drum_mesh(top, bottom, height, segments, top_cap, bottom_cap)
+	_drums[key] = m
+	return m
+
+
+## A new drum of its own, not shared through drum's cache, for a caller that
+## keeps its own (and so its own key). `inside` turns the faces inward, for a
+## bore's dark liner seen down an open end; `rings` keeps a middle band where
+## an older part had one, so its shading stays as it was.
+static func drum_mesh(top: float, bottom: float, height: float, segments := 8, top_cap := true, bottom_cap := true, inside := false, rings := 0) -> CylinderMesh:
 	var m := CylinderMesh.new()
 	m.top_radius = top
 	m.bottom_radius = bottom
 	m.height = height
 	m.radial_segments = segments
-	m.rings = 0
+	m.rings = rings
 	m.cap_top = top_cap
 	m.cap_bottom = bottom_cap
-	_drums[key] = m
+	m.flip_faces = inside
 	return m
 
 
