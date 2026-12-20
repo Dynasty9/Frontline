@@ -212,6 +212,7 @@ func is_player_building() -> bool:
 
 
 func apply_props(d: Dictionary) -> void:
+	var was_built := built
 	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
 	var light := d.has("burnt") or d.has("door") or d.has("pos") or d.has("yaw") or d.has("size") or d.has("variant") or d.has("toss")
 	if light:
@@ -297,6 +298,8 @@ func apply_props(d: Dictionary) -> void:
 			_start_toss()
 	if not srv and not parts.is_empty() and (d.has("toss") or d.has("built")):
 		_compute_cover_pts()  # thrown somewhere else, or finished: its fighting positions moved
+	if built and not was_built:
+		_construction_changed()
 	if skind == StructureKind.TRENCH and not parts.is_empty():
 		_trench_changed(old_depth)
 	if skind == StructureKind.BRIDGE and (d.has("built") or d.has("progress")):
@@ -2600,16 +2603,24 @@ func read_state(b: StreamPeerBuffer) -> void:
 	if t != team:
 		team = t
 		_recolor()
-	if was_built != built or not built:
+	if built != was_built:
+		_construction_changed()
+	elif not built:
 		_update_visual()
-	if built and not was_built and not srv and world.has_view and view_active:
-		_make_body()
 	_trench_changed(old_depth)
-	if built != was_built and world.terrain:
-		world.terrain.structure_changed(self, true)
 	if skind == StructureKind.BRIDGE:
 		_bridge_check()
 	_ford_check()
+
+
+## Either the reliable properties or a snapshot can announce completion first.
+## The second update will already see a finished building.
+func _construction_changed() -> void:
+	_update_visual()
+	if built and not srv and world.has_view and view_active:
+		_make_body()
+	if world.terrain:
+		world.terrain.structure_changed(self, true)
 
 
 # --- visuals -----------------------------------------------------------------------
