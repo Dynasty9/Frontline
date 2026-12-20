@@ -13,6 +13,10 @@ class Observer extends Soldier:
 
 class Sight extends Combat:
 	var checks := 0
+	func _init(w: World) -> void:
+		super(w)
+		_sight = null  # (a look round asks can_see_from, below, of each thing)
+
 	func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
 		assert(eye == Vector3(2, 1, 3) and ex.is_empty())
 		checks += 1

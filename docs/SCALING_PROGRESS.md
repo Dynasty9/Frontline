@@ -2999,3 +2999,93 @@ rays themselves.
 Next: the hull against what stands near it was 27 to 43 us a vehicle a tick before
 #1009's native index, and the crew's look round and thinking 17 to 37; time both
 again.
+
+## A man's look round, asked in one go (19 December 2026)
+
+In a 480-man fight about 47 men a tick look round for the enemy
+(`Soldier._scan_work`), at up to seven things each, and 16 times a tick somebody
+asks which of his squad's contacts are nearest (`Squad.threat_points`, for where
+he keeps watch). Timed without the profiler that was 2.3 and 0.4 ms of an 18 ms
+tick (combat, `--stress-generated`, seed 5, 10 to 30 s).
+
+- `Combat.look_round` asks after everything he might see in one call from the
+  script, with the physics world and the smoke made ready once, not once a
+  thing. The looks themselves are the same ones. `Combat` now names the native
+  class it asks (`SightLines`), so the call is a straight one rather than by name.
+- `Soldier.scan_candidates` reads each man it's told of as a `Soldier`, once.
+- `SquadBody.nearest_contacts` (native) gives the contacts in reach, the nearest
+  first, from the squad's flat lists. Only as many men are looked at as it takes
+  to find three still fighting.
+
+Microseconds a call, over 300 ticks to each time, on the same battle (combat,
+seed 5), main -> this:
+
+| by tick | a look round | nearest contacts |
+| --- | --- | --- |
+| 300 | 26.4 -> 24.9 | 20.3 -> 12.5 |
+| 600 | 48.7 -> 39.3 | 23.2 -> 12.7 |
+| 900 | 56.1 -> 39.7 | 23.7 -> 11.2 |
+| 1200 | 64.2 -> 49.0 | 29.8 -> 14.6 |
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated` but for the flat row, against main at e12c349. Both
+builds side by side on the same battle, stepped one tick at a time in turn
+through the test port, 450 ticks, every battle on the same fingerprint
+throughout (checked every 5 s). Here the time is the game's main thread's own
+CPU time, not the clock's; whole tick, ms, main -> this:
+
+| case | started first | mean | p50 | p95 | mean paired change (SE) | ticks quicker |
+| --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 10 s | main | 17.50 -> 17.11 | 17.10 -> 16.79 | 22.72 -> 22.20 | -0.39 (0.08) | 56% |
+| combat, seed 5, from 10 s | main | 19.74 -> 19.22 | 18.94 -> 18.54 | 26.01 -> 25.23 | -0.52 (0.09) | 59% |
+| combat, seed 7, from 10 s | this | 19.03 -> 18.68 | 18.38 -> 18.14 | 24.47 -> 24.32 | -0.35 (0.08) | 56% |
+| combat, seed 9, from 10 s | this | 19.06 -> 18.59 | 18.34 -> 17.69 | 26.93 -> 25.98 | -0.47 (0.15) | 58% |
+| combat, seed 5, from 50 s | this | 22.79 -> 22.54 | 22.19 -> 22.15 | 30.65 -> 30.32 | -0.25 (0.09) | 51% |
+| combat, seed 3, flat, from 10 s | main | 16.64 -> 16.57 | 16.49 -> 16.41 | 20.90 -> 20.30 | -0.08 (0.08) | 52% |
+| march, seed 3, from 10 s | this | 17.24 -> 17.34 | 16.99 -> 17.05 | 21.57 -> 21.83 | +0.10 (0.07) | 49% |
+| the same | main | 17.84 -> 17.84 | 17.38 -> 17.51 | 22.10 -> 23.02 | +0.00 (0.07) | 49% |
+| march, seed 5, from 10 s | main | 18.86 -> 19.06 | 18.32 -> 18.56 | 24.44 -> 24.40 | +0.20 (0.07) | 44% |
+| the same | main | 18.18 -> 18.08 | 17.60 -> 17.44 | 24.67 -> 24.50 | -0.10 (0.09) | 51% |
+| the same | this | 18.74 -> 18.69 | 18.23 -> 18.21 | 23.98 -> 23.83 | -0.05 (0.09) | 52% |
+| march, seed 7, from 10 s | main | 17.63 -> 17.62 | 17.39 -> 17.23 | 21.68 -> 21.86 | -0.00 (0.06) | 49% |
+| march, seed 9, from 10 s | this | 20.11 -> 20.30 | 19.70 -> 19.86 | 25.23 -> 25.23 | +0.18 (0.08) | 46% |
+| idle, seed 3, from 10 s | main | 6.98 -> 6.82 | 6.73 -> 6.66 | 8.94 -> 8.61 | -0.16 (0.05) | 53% |
+| idle, seed 5, from 10 s | this | 7.66 -> 7.71 | 7.53 -> 7.49 | 9.69 -> 9.77 | +0.06 (0.05) | 46% |
+
+Main against a copy of itself the same way, seven battles: -0.09 to +0.10. One
+battle run again moves by more than its SE says (march, seed 5: +0.20, -0.10 and
+-0.05).
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 10 --duration 8 --
+--stress-generated`, seed 3, the same two builds:
+
+| | main | this | median paired change | faster in |
+| --- | --- | --- | --- | --- |
+| soldiers | 11.11 ms | 10.60 ms | -0.50 (-5%) | 6 of 6 |
+| tick total | 17.34 ms | 16.75 ms | -0.63 (-4%) | 6 of 6 |
+| tick p50 | 16.96 ms | 16.28 ms | -0.73 (-4%) | 6 of 6 |
+
+An earlier six rounds, on the first version of this and with the checkouts in
+other folders, came out even: soldiers faster in 3 of 6, the whole tick in 2 of
+6, with two rounds of this build 3 and 5 ms slower than its others.
+
+So 0.25 to 0.5 ms (1 to 3%) off a fighting tick on a real map, and nothing that
+shows on the march, at rest or on the flat map, where few have anyone to look at.
+
+Fights don't change: 90 of 90 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1 and roster s3 for 60 s, AI battles on seeds 3
+and 7 for 150 s). Tests: `combat_rays.gd` asks 150 looks round both ways, each
+thing by itself and all at once; `threat_points.gd` already held the nearest
+contacts to the order they had.
+
+Tried with no gain: setting whose body a look passes through
+(`PhysicsRayQueryParameters3D.exclude`) by a straight call rather than by name.
+It changes on nearly every look, but a look round took as long.
+
+Next: of a look round's 40 us, the rays are the most (1.4 us each; 96% of those
+asked strike something, and only one look at a vehicle in twenty sees it), then
+listing who is near (about 9). `Combat.ground_blocks` is still called back from
+native code for each line the rays leave open, 7 a tick at 9 us.
+`Squad.centroid` is worked out for every squad of a side each time one of them
+weighs its morale (`SquadBrain._friends_near`, 0.4 ms with the profiler on).

@@ -127,6 +127,10 @@ func test_covering_fire_out_of_reach_does_not_keep_him_on_every_tick() -> void:
 
 
 class VisibleCombat extends Combat:
+	func _init(w: World) -> void:
+		super(w)
+		_sight = null  # (a look round asks can_see_from, below, of each thing)
+
 	func can_see_from(_eye: Vector3, _e: Entity, _exclude: Array) -> bool:
 		return true
 
