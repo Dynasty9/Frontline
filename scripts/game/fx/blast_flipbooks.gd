@@ -260,7 +260,10 @@ func _shape(b: Blast, size: float, kind: String, key: String, ground: bool, core
 	b.material.set_shader_parameter("lean", (0.75 if with else 0.3) if core else (0.45 if key == "dust" else 1.0))
 	# (a charge's smoke thins away as it climbs, and never grows into the tall
 	# column a fuel fire feeds)
-	b.material.set_shader_parameter("fade_start", (0.45 if heavy else 0.3) if core else (DUST_FADE_START if key == "dust" else SMOKE_FADE_START))
+	var fade_start := DUST_FADE_START if key == "dust" else SMOKE_FADE_START
+	if core:
+		fade_start = 0.45 if heavy else 0.3
+	b.material.set_shader_parameter("fade_start", fade_start)
 	b.material.set_shader_parameter("last_frame", (58.0 if kind == "core_frag" else 50.0) if core and not heavy else 63.0)
 	b.material.set_shader_parameter("age", lead)
 	b.material.set_shader_parameter("duration", b.life)
