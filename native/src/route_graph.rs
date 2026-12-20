@@ -276,7 +276,10 @@ impl RouteGraph {
     #[func]
     fn scale_from(&mut self, plain: Gd<RouteGraph>, ids: PackedInt64Array, by: f64) {
         let plain = plain.bind();
-        let mut touched = Vec::with_capacity(ids.len() * 3);
+        // No route search can run during this mutable call. Reuse its
+        // visitation stamps to collect each affected point just once.
+        let generation = self.next_generation();
+        let mut touched = Vec::with_capacity(ids.len());
         for id in ids.as_slice() {
             let Some(&index) = self.ids.get(id) else {
                 continue;
@@ -295,12 +298,25 @@ impl RouteGraph {
                 continue;
             }
             let point = self.points[index].as_mut().unwrap();
+            if point.weight == weight {
+                continue;
+            }
             point.weight = weight;
-            touched.push(index);
-            touched.extend(point.edges.iter().map(|e| e.0));
+            if self.visited[index] != generation {
+                self.visited[index] = generation;
+                touched.push(index);
+            }
+            // Only a two-edge neighbour uses this weight in ratio_of.
+            for edge in 0..point.edges.len() {
+                let n = self.points[index].as_ref().unwrap().edges[edge].0;
+                if self.visited[n] != generation
+                    && self.points[n].as_ref().unwrap().edges.len() == 2
+                {
+                    self.visited[n] = generation;
+                    touched.push(n);
+                }
+            }
         }
-        touched.sort_unstable();
-        touched.dedup();
         for index in touched {
             self.refresh(index);
         }

@@ -1371,24 +1371,38 @@ func _danger_maps() -> void:
 	var nav: Nav = world.nav
 	if nav == null or nav.hnav_i == null:
 		return
+	var costs := HNav.native_costs()
 	for t in 2:
-		var dm := PackedFloat32Array()
-		dm.resize(HNav.NC * HNav.NC)
-		var hot := PackedInt32Array()  # the clusters any threat reaches, each once
+		# A soldier, vehicle or building has a fixed, integral reach and
+		# weight. Keep the order of addition when passing them all at once.
+		var threats := PackedVector4Array()
 		for s in world.soldiers:
 			if s.team == t or s.team < 0 or s.life != Soldier.Life.ALIVE or not s.visible_to_team(t):
 				continue
 			var w := 2.0 if s.utype in Soldier.MG_TYPES else 1.0
-			_threat(dm, hot, s.position, 42.0, w)
+			var at := s.position
+			threats.append(Vector4(at.x, at.z, 42.0, w))
 		for v in world.vehicles:
 			if v.team == t or v.team < 0 or v.is_auto() or not v.visible_to_team(t):
 				continue
-			_threat(dm, hot, v.position, 60.0, 3.0 if v.vdef.get("cannon", false) else 2.0)
+			var at := v.position
+			threats.append(Vector4(at.x, at.z, 60.0, 3.0 if v.vdef.get("cannon", false) else 2.0))
 		for st in world.owned_structures:
 			if st.team == t or st.team < 0 or not st.built or not ((st.seen_mask >> t) & 1):
 				continue
 			if st.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.BUNKER, StructureKind.AT_POST]:
-				_threat(dm, hot, st.position, 55.0, 3.0)
+				var at := st.position
+				threats.append(Vector4(at.x, at.z, 55.0, 3.0))
+		var dm := PackedFloat32Array()
+		var hot := PackedInt32Array()
+		if costs:
+			var field: Array = costs.threat_map(threats, HNav.NC, HNav.C, MapDims.HALF)
+			dm = field[0]
+			hot = field[1]
+		else:
+			dm.resize(HNav.NC * HNav.NC)
+			for p in threats:
+				_threat(dm, hot, Vector3(p.x, 0, p.y), p.z, p.w)
 		# a nuclear strike coming down, or the ground it has poisoned: as bad as it gets
 		for z: Array in nuke.zones:
 			_threat(dm, hot, z[0], float(z[1]) + 15.0, 8.0)
@@ -1473,7 +1487,28 @@ func _visibility() -> void:
 		seen.append(_seen_by(t, obs, PackedFloat64Array(_dims)))
 	var by_0 := seen[0]
 	var by_1 := seen[1]
-	for i in units.size():
+	# Soldiers are first in units. Each belongs to at most one enemy's
+	# intel picture in a two-sided battle. Keep unusual teams on _vis_ent.
+	var count := world.soldiers.size()
+	for i in count:
+		var s := world.soldiers[i]
+		var side := s.team
+		if side != 0 and side != 1:
+			_vis_ent(s, by_0[i], by_1[i])
+			continue
+		var other := 1 - side
+		var seen_by := by_1[i] if side == 0 else by_0[i]
+		var mask := 1 << side
+		if seen_by == 2 and (s.vis_mask & (1 << other)) == 0:
+			_picked_out(s)
+		if seen_by != 0 and s.life != Soldier.Life.HIDDEN:
+			mask = 3
+		if mask != s.vis_mask:
+			s.vis_mask = mask
+			s.net_dirty = true
+		if mask == 3 and s.life == Soldier.Life.ALIVE:
+			_note_sighting(s, other)
+	for i in range(count, units.size()):
 		_vis_ent(units[i], by_0[i], by_1[i])
 	if OS.has_environment("FL_DEBUG_VISION"):
 		_debug_vision()
@@ -1591,17 +1626,21 @@ func _vis_ent(e: Entity, by_0: int, by_1: int) -> void:
 		# what each side has seen, and where: the intel picture it keeps
 		for t in 2:
 			if t != e.team and ((m >> t) & 1) == 1:
-				var sg: Variant = sighted[t].get(e.eid)
-				if sg == null:
-					sighted[t][e.eid] = [e, e.position, world.time]
-				else:
-					sg[1] = e.position
-					sg[2] = world.time
+				_note_sighting(e, t)
 	if est:
 		var sm: int = e.seen_mask | m
 		if sm != e.seen_mask:
 			e.seen_mask = sm
 			e.net_dirty = true
+
+
+func _note_sighting(e: Entity, t: int) -> void:
+	var sg: Variant = sighted[t].get(e.eid)
+	if sg == null:
+		sighted[t][e.eid] = [e, e.position, world.time]
+	else:
+		sg[1] = e.position
+		sg[2] = world.time
 
 
 # --- HUD summary -------------------------------------------------------------------------

@@ -3438,3 +3438,51 @@ The median paired CPU difference was zero at this sampling resolution.
 In the 2048 m fight p95 rose in both runs. Across the four cases, 38 ticks
 exceeded 33.33 ms before and 47 after. Investigate spikes separately before
 drawing conclusions about frame pacing.
+
+## Shortening periodic battle updates (20 December 2026)
+
+Against cebc817. Per-stage timing on the two combat maps above showed
+bursts every 13 ticks (visibility) and 31 ticks (danger). They coincide
+at tick 404. Keep both timers, tick order and the sequence of sightings.
+
+- Accumulate fixed-radius threats in one native pass per team. Round to
+  the map's precision after every contribution. Keep the first-touch
+  order and leave variable-radius nuclear zones in script.
+- When a cluster changes weight, use the route search's visitation
+  stamps to refresh affected points once. Only two-edge neighbours
+  use a changed weight in their own cost bound. Skip unchanged weights.
+- Apply the visibility results directly for soldiers on the two sides.
+  Their own side always sees them. Preserve the visibility mask, intel
+  timestamps, night spotting counters and replication flags.
+
+Godot 4.8 headless on Linux with release extensions. Same 480 soldiers,
+20 vehicles, 60 warm-up ticks and alternating 15-tick blocks. Both main
+threads pinned to CPU 3. Temporary timing around the two updates and the
+whole tick in both builds. A tick doing both counts once in the combined
+sample. Times are milliseconds. These runs measure simulation only.
+
+Two runs with launch order reversed, 600 measured ticks on the 2048 m
+flat map (seed 3) and 360 on the 1024 m generated map (seed 5) per run.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Danger update median (64 calls) | 3.09 | 1.97 |
+| Visibility median (148 calls) | 2.49 | 2.20 |
+| Whole tick with either update, median (208 ticks) | 20.62 | 19.47 |
+| Whole tick with either update, p95 | 31.40 | 26.89 |
+| All 1,920 ticks, median | 17.76 | 17.46 |
+| All ticks, p95 | 25.36 | 25.64 |
+| All ticks, p99 | 32.94 | 34.37 |
+| Ticks over 33.33 ms | 16 | 23 |
+| Ticks over 50 ms | 5 | 6 |
+
+All 128 paired end-of-block fingerprints matched.
+For ticks with either update, p95 fell on both maps (29.79 to 26.30 ms
+on flat ground and 33.03 to 29.98 ms on generated terrain). Across all
+ticks, p95 rose on flat ground (24.87 to 25.65 ms) and fell on generated
+terrain (26.11 to 25.25 ms). Mean main thread CPU fell from 19.10 to
+18.96 ms. Only tick 404 on generated terrain exceeded 33.33 ms in both
+baseline runs. No tick exceeded that budget in both runs of the change
+on the same map. Individual stalls varied across soldier, vehicle and
+squad updates. The aggregate tail worsened in this sample, so these
+measurements support a narrower gain in the periodic work only.

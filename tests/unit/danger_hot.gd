@@ -139,3 +139,29 @@ func test_a_cluster_weighed_whole_is_weighed_as_point_by_point() -> void:
 				var factor := 1.0 + float(a.danger[t][ci])
 				for id: int in a.cl_mids[ci]:
 					eq(a.g_team[t].get_point_weight_scale(id), float(a.node_base[id]) * factor, "refreshed mid %d on side %d" % [id, t])
+
+
+func test_batch_threats_keep_float_rounding_and_first_touch_order() -> void:
+	var costs: RefCounted = ClassDB.instantiate("ClusterCosts")
+	var w := World.new()
+	var rules := Rules.new(w)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 912
+	for count: int in [0, 1, 200]:
+		var points := PackedVector4Array()
+		var hot := PackedInt32Array()
+		var dm := PackedFloat32Array()
+		dm.resize(HNav.NC * HNav.NC)
+		for i in count:
+			var span := MapDims.HALF
+			var x := span if i % 4 == 0 else rng.randf_range(-span, span)
+			var z := rng.randf_range(-span, span)
+			var r: float = [42.0, 55.0, 60.0][i % 3]
+			var weight := float(1 + i % 3)
+			var p := Vector3(x, 0, z)
+			points.append(Vector4(p.x, p.z, r, weight))
+			rules._threat(dm, hot, p, r, weight)
+		var field: Array = costs.threat_map(points, HNav.NC, HNav.C, MapDims.HALF)
+		eq(field[0], dm, "same uncapped weights for %d threats" % count)
+		eq(field[1], hot, "same order for %d threats" % count)
+	w.free()
