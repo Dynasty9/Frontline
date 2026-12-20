@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/vehicle_part_test.gd"
 ## Trim and fittings of the third construction pass: number plates, medical
 ## crosses and stencil lettering (VehicleMarkings), lever handles, piano
 ## hinges and sliding-door rails (VehicleDoors), bow eyes and fenders
@@ -6,53 +6,6 @@ extends UnitTest
 ## inside an envelope close to the geometry it replaces and takes the burnt
 ## material (or, for paint, is gone) on a wreck. The shared lettering lays out
 ## every family's numbers exactly as the four copies it replaces did.
-
-func kit(burnt := false) -> VehicleModels:
-	var k := VehicleModels.new()
-	k.root = Node3D.new()
-	k._baking = true
-	k.burnt = burnt
-	return k
-
-## Every noted part, in root coordinates, whichever pivot it is noted on.
-func parts(k: VehicleModels) -> Array:
-	var out := []
-	for node: Node3D in k._parts:
-		var xf := Transform3D.IDENTITY
-		var n := node
-		while n and n != k.root:
-			xf = n.transform * xf
-			n = n.get_parent() as Node3D
-		for part: Array in k._parts[node]:
-			var local: Transform3D = Transform3D(part[7], part[4]) if part[7] is Basis else Mats.place(part[4], part[5], part[6])
-			out.append([part, xf * local])
-	return out
-
-func bounds(k: VehicleModels) -> AABB:
-	var box := AABB()
-	var first := true
-	for entry: Array in parts(k):
-		var xf: Transform3D = entry[1]
-		var aabb := xf * ((entry[0] as Array)[0] as Mesh).get_aabb()
-		box = aabb if first else box.merge(aabb)
-		first = false
-	return box
-
-func vertices(k: VehicleModels) -> int:
-	var count := 0
-	for entry: Array in parts(k):
-		var mesh: Mesh = (entry[0] as Array)[0]
-		for i in mesh.get_surface_count():
-			count += (Mats._flat(mesh, i)[0] as PackedVector3Array).size()
-	return count
-
-func count_material(k: VehicleModels, kind: String) -> int:
-	var m := Mats.get_mat(VehicleMaterials.key(kind, k.surface_family))
-	var n := 0
-	for entry: Array in parts(k):
-		if (entry[0] as Array)[1] == m:
-			n += 1
-	return n
 
 ## The box of `size` round `center` turned by `basis`, as an AABB.
 func turned(center: Vector3, size: Vector3, basis: Basis) -> AABB:
@@ -66,22 +19,22 @@ func turned(center: Vector3, size: Vector3, basis: Basis) -> AABB:
 func check_part(k: VehicleModels, envelope: AABB, label: String) -> void:
 	assert(k.root.get_child_count() == 0, label + ": construction pivots must fold into their parent")
 	assert(k.wheels.is_empty() and k.antennas.is_empty(), label + ": static parts must not register animation")
-	assert(not parts(k).is_empty(), label + ": nothing was built")
+	assert(not placed_parts(k).is_empty(), label + ": nothing was built")
 	var box := bounds(k)
 	assert(box.size.is_finite() and box.position.is_finite(), label + ": non-finite geometry")
 	if OS.has_environment("FL_DEBUG_PART_BOUNDS"):
-		print("PART %s %s verts=%d parts=%d" % [label, box, vertices(k), parts(k).size()])
+		print("PART %s %s verts=%d parts=%d" % [label, box, flat_vertices(k), placed_parts(k).size()])
 	else:
 		assert(envelope.grow(0.0005).encloses(box), "%s: %s escapes %s" % [label, box, envelope])
 	if k.burnt:
 		var burnt := Mats.get_mat(VehicleMaterials.key("burnt", k.surface_family))
-		for entry: Array in parts(k):
+		for entry: Array in placed_parts(k):
 			assert((entry[0] as Array)[1] == burnt, label + ": wrecks use the burnt material throughout")
 	k.root.free()
 
 ## Paint that is gone on a wreck: nothing built, nothing left behind.
 func gone(k: VehicleModels, label: String) -> void:
-	assert(parts(k).is_empty() and k.root.get_child_count() == 0, label + ": a wreck's paint is gone")
+	assert(placed_parts(k).is_empty() and k.root.get_child_count() == 0, label + ": a wreck's paint is gone")
 	k.root.free()
 
 # --- the four families' lettering as it was -------------------------------------
@@ -301,7 +254,7 @@ func sparse_side(k: VehicleModels, center: Vector3, across: Vector3) -> float:
 	var left := 0
 	var right := 0
 	var ink := Mats.get_mat(VehicleMaterials.key("paint", k.surface_family))
-	for entry: Array in parts(k):
+	for entry: Array in placed_parts(k):
 		var part: Array = entry[0]
 		if not (part[0] is ArrayMesh) or part[1] != ink:
 			continue

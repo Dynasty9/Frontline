@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/vehicle_part_test.gd"
 ## The airframe parts of the third construction pass: helicopter trailing-arm
 ## main gear and tail wheels, chaff and flare dispensers, formation lights,
 ## air-refuelling receptacles, bombs and chin-turret housings. Each folds into
@@ -11,42 +11,6 @@ extends UnitTest
 
 const DRAB := Color(0.3, 0.33, 0.26)
 const GREY := Color(0.42, 0.45, 0.48)
-
-func kit(burnt := false) -> VehicleModels:
-	var k := VehicleModels.new()
-	k.root = Node3D.new()
-	k._baking = true
-	k.burnt = burnt
-	return k
-
-func parts(k: VehicleModels, node: Node3D) -> Array:
-	return k._parts.get(node, [])
-
-func bounds(k: VehicleModels, node: Node3D) -> AABB:
-	var box := AABB()
-	var first := true
-	for part: Array in parts(k, node):
-		var xf: Transform3D = Transform3D(part[7], part[4]) if part[7] is Basis else Mats.place(part[4], part[5], part[6])
-		var aabb := xf * (part[0] as Mesh).get_aabb()
-		box = aabb if first else box.merge(aabb)
-		first = false
-	return box
-
-func vertices(k: VehicleModels, node: Node3D) -> int:
-	var total := 0
-	for part: Array in parts(k, node):
-		var mesh: Mesh = part[0]
-		for i in mesh.get_surface_count():
-			total += (Mats._flat(mesh, i)[0] as PackedVector3Array).size()
-	return total
-
-func count(k: VehicleModels, node: Node3D, kind: String) -> int:
-	var mat := Mats.get_mat(VehicleMaterials.key(kind, k.surface_family))
-	var n := 0
-	for part: Array in parts(k, node):
-		if part[1] == mat:
-			n += 1
-	return n
 
 ## The old geometry's bounds: `build` lays the replaced primitives in a kit of
 ## their own, on `node` when it needs a pivot (a turret).
@@ -71,7 +35,7 @@ func check_part(k: VehicleModels, old: AABB, label: String, node: Node3D = null,
 	assert(box.size.is_finite() and box.position.is_finite(), label + ": non-finite geometry")
 	var env := AABB(old.position - Vector3.ONE * side, old.size + Vector3.ONE * side * 2.0 + Vector3(0, up, 0))
 	if OS.has_environment("FL_DEBUG_PART_BOUNDS"):
-		print("PART %s %s..%s old %s..%s verts=%d" % [label, box.position, box.end, old.position, old.end, vertices(k, on)])
+		print("PART %s %s..%s old %s..%s verts=%d" % [label, box.position, box.end, old.position, old.end, flat_vertices(k, on)])
 	else:
 		assert(env.encloses(box), "%s: %s escapes %s" % [label, box, env])
 	if k.burnt:
@@ -268,12 +232,12 @@ func test_helicopter_gear_dispensers_formation_lights_receptacles_bombs_and() ->
 			var old := old_bounds(func(o: VehicleModels, p: Node3D) -> void: VmPlane.bomb(o, p, Vector3.ZERO, length, radius, guided))
 			k = kit(burnt)
 			VehicleAircraft.bomb(k, k.root, Vector3.ZERO, length, radius, int(b[3]), VmPlane.OLIVE)
-			assert(count(k, k.root, "glass") == (1 if guided and not burnt else 0), String(b[0]) + ": only a live guided bomb's seeker has glass")
+			assert(count_material(k, "glass", k.root) == (1 if guided and not burnt else 0), String(b[0]) + ": only a live guided bomb's seeker has glass")
 			check_part(k, old, String(b[0]), null, 0.006, 0.016)
 		var jdam := old_bounds(func(o: VehicleModels, p: Node3D) -> void: VmFighter._gbu31(o, p, Vector3.ZERO))
 		k = kit(burnt)
 		VehicleAircraft.bomb(k, k.root, Vector3.ZERO, 3.88, 0.229, VehicleAircraft.BOMB_JDAM, VmPlane.OLIVE)
-		assert(count(k, k.root, "glass") == 0)
+		assert(count_material(k, "glass", k.root) == 0)
 		check_part(k, jdam, "gbu31", null, 0.006, 0.016)
 		# --- chin turret housings, built on the caller's turret pivot ----------------------------
 		# VmHeli._blackfoot (XM301): a faceted drum, the gun's housing tucked under it
