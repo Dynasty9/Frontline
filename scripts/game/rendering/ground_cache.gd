@@ -25,11 +25,11 @@ extends Node3D
 
 ## (measuring the layout: FL_GC_RINGS, FL_GC_SIZE, FL_GC_TILE, FL_GC_SPACING,
 ## FL_GC_NEAR; FL_GC_ONLY=1 draws nothing but the cache)
-static var RINGS := _env_int("FL_GC_RINGS", 5)
-static var SIZE := _env_int("FL_GC_SIZE", 1024)  # texels across a ring
-static var TILE := _env_int("FL_GC_TILE", 128)  # texels across a tile baked at once
+static var RINGS := _env_int("FL_GC_RINGS", 8)
+static var SIZE := _env_int("FL_GC_SIZE", 2048)  # texels across a ring
+static var TILE := _env_int("FL_GC_TILE", 256)  # texels across a tile baked at once
 static var READY_TILES := SIZE / TILE  # tiles across a ring, as the shader's ready map has them
-static var FIRST_SPACING := _env_float("FL_GC_SPACING", 0.08)  # m a texel, the nearest ring
+static var FIRST_SPACING := _env_float("FL_GC_SPACING", 0.02)  # m a texel, the nearest ring
 static var NEAR := _env_float("FL_GC_NEAR", 20.0)  # m: nearer than this the ground is worked out every frame
 static var ONLY := OS.has_environment("FL_GC_ONLY")
 const PASSES := 4
