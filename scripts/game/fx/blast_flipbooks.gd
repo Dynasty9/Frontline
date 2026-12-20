@@ -3,6 +3,10 @@ extends Node3D
 ## Relightable fluid simulations, baked offline. A blast uses one surface;
 ## shrapnel and clods remain in GunFx's shared GPU rings.
 const CAPACITY := {"dust": 28, "fuel": 30}
+# Fraction of the animation elapsed before the cloud starts to thin.
+const DUST_FADE_START := 0.65
+const SMOKE_FADE_START := 0.84
+
 var vfx: Vfx
 var _shader: Shader
 var _pools := {"dust": [], "fuel": []}
@@ -256,7 +260,7 @@ func _shape(b: Blast, size: float, kind: String, key: String, ground: bool, core
 	b.material.set_shader_parameter("lean", (0.75 if with else 0.3) if core else (0.45 if key == "dust" else 1.0))
 	# (a charge's smoke thins away as it climbs, and never grows into the tall
 	# column a fuel fire feeds)
-	b.material.set_shader_parameter("fade_start", (0.45 if heavy else 0.3) if core else (0.65 if key == "dust" else 0.84))
+	b.material.set_shader_parameter("fade_start", (0.45 if heavy else 0.3) if core else (DUST_FADE_START if key == "dust" else SMOKE_FADE_START))
 	b.material.set_shader_parameter("last_frame", (58.0 if kind == "core_frag" else 50.0) if core and not heavy else 63.0)
 	b.material.set_shader_parameter("age", lead)
 	b.material.set_shader_parameter("duration", b.life)
