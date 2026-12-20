@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/vehicle_part_test.gd"
 ## The gun, crane and hull fittings of the third construction pass: muzzle
 ## brakes, muzzle reference sensors, hydraulic rams, cranes, travel locks,
 ## pintle mounts and trim vanes. Each, live and wrecked, folds into its
@@ -9,53 +9,6 @@ extends UnitTest
 
 const X90 := Vector3(PI / 2, 0, 0)
 const OLIVE := Color(0.3, 0.33, 0.22)
-
-func kit(burnt := false) -> VehicleModels:
-	var k := VehicleModels.new()
-	k.root = Node3D.new()
-	k._baking = true
-	k.burnt = burnt
-	return k
-
-## Every noted part, in root coordinates, whichever pivot it is noted on.
-func parts(k: VehicleModels) -> Array:
-	var out := []
-	for node: Node3D in k._parts:
-		var xf := Transform3D.IDENTITY
-		var n := node
-		while n and n != k.root:
-			xf = n.transform * xf
-			n = n.get_parent() as Node3D
-		for part: Array in k._parts[node]:
-			var local: Transform3D = Transform3D(part[7], part[4]) if part[7] is Basis else Mats.place(part[4], part[5], part[6])
-			out.append([part, xf * local])
-	return out
-
-func bounds(k: VehicleModels) -> AABB:
-	var box := AABB()
-	var first := true
-	for entry: Array in parts(k):
-		var xf: Transform3D = entry[1]
-		var aabb := xf * ((entry[0] as Array)[0] as Mesh).get_aabb()
-		box = aabb if first else box.merge(aabb)
-		first = false
-	return box
-
-func vertices(k: VehicleModels) -> int:
-	var count := 0
-	for entry: Array in parts(k):
-		var mesh: Mesh = (entry[0] as Array)[0]
-		for i in mesh.get_surface_count():
-			count += (Mats._flat(mesh, i)[0] as PackedVector3Array).size()
-	return count
-
-func count_material(k: VehicleModels, kind: String) -> int:
-	var m := Mats.get_mat(VehicleMaterials.key(kind, k.surface_family))
-	var n := 0
-	for entry: Array in parts(k):
-		if (entry[0] as Array)[1] == m:
-			n += 1
-	return n
 
 ## The bounds of the old hand-built geometry, which `old` puts in a kit of its own.
 func old_bounds(old: Callable) -> AABB:
@@ -70,16 +23,16 @@ func check_part(k: VehicleModels, envelope: AABB, label: String) -> void:
 	assert(k.wheels.is_empty(), label + ": static parts must not register wheel animation")
 	assert(k.turret == null and k.elev == null and k.gun_tip == null and k.mg_tip == null and k.gun_mount == null, label + ": no turret, elevation pivot or muzzle marker")
 	assert(k.antennas.is_empty() and k.rotors.is_empty(), label + ": no antenna or rotor registrations")
-	assert(not parts(k).is_empty(), label + ": nothing was built")
+	assert(not placed_parts(k).is_empty(), label + ": nothing was built")
 	var box := bounds(k)
 	assert(box.size.is_finite() and box.position.is_finite(), label + ": non-finite geometry")
 	if OS.has_environment("FL_DEBUG_PART_BOUNDS"):
-		print("PART %s %s in %s verts=%d" % [label, box, envelope, vertices(k)])
+		print("PART %s %s in %s verts=%d" % [label, box, envelope, flat_vertices(k)])
 	else:
 		assert(envelope.grow(0.0005).encloses(box), "%s: %s escapes %s" % [label, box, envelope])
 	if k.burnt:
 		var burnt := Mats.get_mat(VehicleMaterials.key("burnt", k.surface_family))
-		for entry: Array in parts(k):
+		for entry: Array in placed_parts(k):
 			assert((entry[0] as Array)[1] == burnt, label + ": wrecks use the burnt material throughout")
 	k.root.free()
 

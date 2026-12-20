@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/settings_test.gd"
 ## The light probes without a battle: the setting and its presets, saved
 ## settings taking it up, the probe reads going into the shaders that should
 ## have them (and only those), the structures' boxes laid into cubes (thin
@@ -12,7 +12,6 @@ func test_light_probes_follow_the_setting_reach_the_right_shaders_and_lay() -> v
 
 
 func run_checks() -> void:
-	Settings.no_save = true
 	_check_presets()
 	_check_saved_settings()
 	_check_shaders()
@@ -41,26 +40,11 @@ func _check_presets() -> void:
 
 ## A settings file from before the setting takes no more than its preset's.
 func _check_saved_settings() -> void:
-	var saved := Settings.v.duplicate()
-	var saved_preset := Settings.preset
-	var path := "user://light_probes_test.cfg"
 	for case in [["low", 0], ["medium", 1], ["high", 2], ["custom", 2]]:
-		var cf := ConfigFile.new()
-		cf.set_value("main", "preset", case[0])
-		cf.set_value("main", "cfg_version", 2)
-		cf.save(path)
-		Settings.v.light_probes = 2
-		Settings._load(path)
-		assert(int(Settings.v.light_probes) == case[1], "a %s settings file from before gets light probes %d" % case)
-	var cf2 := ConfigFile.new()
-	cf2.set_value("main", "preset", "low")
-	cf2.set_value("main", "light_probes", 2)
-	cf2.save(path)
-	Settings._load(path)
-	assert(int(Settings.v.light_probes) == 2, "a choice once saved stands")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	Settings.v = saved
-	Settings.preset = saved_preset
+		var v := _saved_settings({"preset": case[0], "cfg_version": 2}, {"light_probes": 2})
+		eq(int(v.light_probes), case[1], "Light probes from an older %s setup" % case[0])
+	var chosen := _saved_settings({"preset": "low", "light_probes": 2}, {"light_probes": 0})
+	eq(int(chosen.light_probes), 2, "A saved choice overrides the preset")
 
 
 ## The surfaces that stand in streets and rooms read the probes; grass and
