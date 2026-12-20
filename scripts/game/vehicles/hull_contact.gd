@@ -130,11 +130,11 @@ func resolve(start: Vector3, start_yaw: float, crush := true) -> bool:
 	var size := v._hull_size()
 	var half := Vector2(size.x, size.z) * 0.5
 	var travel := v.position.distance_to(start)
-	var nearby := StructureSearch.near(v.world, (v.position + start) * 0.5, half.length() + travel * 0.5)
-	if nearby.is_empty():
-		return false
 	var turn := wrapf(v.rotation.y - start_yaw, -PI, PI)
 	var steps := maxi(1, ceili((travel + absf(turn) * half.length()) / 0.5))
+	var nearby := StructureSearch.touching(v.world, start, v.position, start_yaw, turn, steps, half, half.length() + travel * 0.5)
+	if nearby.is_empty():
+		return false
 	var previous := start
 	var previous_yaw := start_yaw
 	var crushed: Array[Structure] = []
@@ -202,7 +202,7 @@ func smash() -> void:
 	var hs := v._hull_size()
 	var half := Vector2(hs.x * 0.5, hs.z * 0.5 + 0.3)
 	var c := Vector2(v.position.x, v.position.z)
-	for st in StructureSearch.near(v.world, v.position, 5.0):
+	for st in StructureSearch.touching(v.world, v.position, v.position, v.rotation.y, 0.0, 1, half, 5.0):
 		if st.gone or not st.smashable:
 			continue
 		if st.team == v.team and st.is_player_building():

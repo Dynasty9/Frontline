@@ -968,10 +968,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 	var making := BatchMeshes.new()
 	for key: Variant in job.keys:
 		var group: Dictionary = job.groups[key]
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = group.v
-		arrays[Mesh.ARRAY_NORMAL] = group.n
+		var arrays := MeshArrays.surface(group.v, group.n)
 		arrays[Mesh.ARRAY_COLOR] = group.c
 		if not group.uv.is_empty():
 			arrays[Mesh.ARRAY_TEX_UV] = group.uv
@@ -995,10 +992,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		making.lods.append(lod.get("lod", []))
 		MergeLods.grow_iota(v.size())
 		job.shadow_starts.append(starts)
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = v
-		arrays[Mesh.ARRAY_NORMAL] = n
+		var arrays := MeshArrays.surface(v, n)
 		making.arrays.append(arrays)
 	making.made.resize(making.arrays.size())
 	# (the meshes made here and only filled on the worker: a new mesh takes a

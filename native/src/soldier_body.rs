@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::collections::HashMap;
 
 use godot::classes::Node3D;
 use godot::prelude::*;
@@ -8,6 +9,7 @@ use crate::ground_view::GroundView;
 // as Soldier
 const LIFE_ALIVE: i32 = 0;
 const LIFE_DOWNED: i32 = 1;
+const LIFE_DEAD: i32 = 2;
 const LIFE_HIDDEN: i32 = 5;
 const POST_STAND: i32 = 0;
 const POST_CROUCH: i32 = 1;
@@ -216,6 +218,8 @@ struct Man {
     /// the ground's height where his last step took him (walk)
     floor_y: f64,
     last_dir: Vector3,
+    /// out of the battle (Entity.gone)
+    gone: bool,
     /// the Soldier himself, and his route (Soldier.path, as his setter
     /// leaves it), for walk()
     me: Option<Gd<Node3D>>,
@@ -297,6 +301,7 @@ impl Default for Man {
             slide_cd: 0.0,
             floor_y: 0.0,
             last_dir: Vector3::FORWARD,
+            gone: false,
             me: None,
             path: None,
         }
@@ -318,6 +323,14 @@ struct SquadRow {
     owner: Option<InstanceId>,
     /// the man leading it
     leader: Option<Row>,
+    /// its men, in the order they joined (Squad.members; a man puts himself
+    /// on it and takes himself off as his squad is set)
+    roll: Vec<Row>,
+    /// running from a lost fight (Squad.drill)
+    routed: bool,
+    /// where its middle is, and the world time that was worked out for
+    middle: Vector3,
+    middle_t: f64,
 }
 
 impl Default for SquadRow {
@@ -330,6 +343,10 @@ impl Default for SquadRow {
             combat: false,
             owner: None,
             leader: None,
+            roll: Vec::new(),
+            routed: false,
+            middle: Vector3::ZERO,
+            middle_t: -1.0,
         }
     }
 }
@@ -354,6 +371,8 @@ struct Table {
     squads: Vec<SquadRow>,
     squads_gen: Vec<u32>,
     free_squads: Vec<usize>,
+    /// each Squad's row, by the Squad itself
+    squad_slots: HashMap<InstanceId, usize>,
 }
 
 thread_local! {
@@ -402,6 +421,65 @@ impl Table {
         m.squad
             .filter(|r| self.squads_gen[r.slot] == r.gen)
             .map(|r| &self.squads[r.slot])
+    }
+
+    /// Puts the man in this slot on a squad's roll, and takes him off the one
+    /// he was on.
+    fn join(&mut self, slot: usize, squad: Option<Row>) {
+        let me = Row {
+            slot,
+            gen: self.men_gen[slot],
+        };
+        let was = self.men[slot].squad;
+        if was != squad {
+            if let Some(r) = was.filter(|r| self.squads_gen[r.slot] == r.gen) {
+                self.squads[r.slot].roll.retain(|m| *m != me);
+            }
+        }
+        self.men[slot].squad = squad;
+        if let Some(r) = squad.filter(|r| self.squads_gen[r.slot] == r.gen) {
+            let roll = &mut self.squads[r.slot].roll;
+            if !roll.contains(&me) {
+                roll.push(me);
+            }
+        }
+    }
+
+    /// The men on a squad's roll who are still about.
+    fn men_of(&self, squad: usize) -> impl Iterator<Item = &Man> {
+        (self.squads[squad].roll.iter())
+            .filter(|r| self.men_gen[r.slot] == r.gen)
+            .map(|r| &self.men[r.slot])
+            .filter(|m| !m.gone)
+    }
+
+    /// Where a squad's middle is (Squad.centroid): its men's, but the dead
+    /// and the hidden, kept for the rest of the tick. `alone` with none.
+    fn middle(&mut self, squad: usize, time: f64, alone: Vector3) -> Vector3 {
+        let s = &self.squads[squad];
+        if s.middle_t == time {
+            return s.middle;
+        }
+        let mut sum = Vector3::ZERO;
+        let mut n = 0;
+        for m in self.men_of(squad) {
+            if m.life == LIFE_DEAD || m.life == LIFE_HIDDEN {
+                continue;
+            }
+            if let Some(e) = m.me.as_ref().filter(|e| e.is_instance_valid()) {
+                sum += e.get_position();
+                n += 1;
+            }
+        }
+        let s = &mut self.squads[squad];
+        s.middle_t = time;
+        s.middle = if n == 0 {
+            alone
+        } else {
+            let n = n as f32;
+            Vector3::new(sum.x / n, sum.y / n, sum.z / n)
+        };
+        s.middle
     }
 
     /// Whether the man in this slot leads his squad.
@@ -804,6 +882,11 @@ fn free_row(row: Row, men: bool) {
     let _ = TABLE.try_with(|t| {
         if let Ok(mut t) = t.try_borrow_mut() {
             let t = &mut *t;
+            if men {
+                t.join(row.slot, None); // (off his squad's roll)
+            } else if let Some(owner) = t.squads[row.slot].owner {
+                t.squad_slots.remove(&owner);
+            }
             let (gen, free) = if men {
                 (&mut t.men_gen, &mut t.free_men)
             } else {
@@ -850,6 +933,10 @@ pub struct SquadBody {
     combat_t: PhantomVar<f64>,
     #[var(get = get_combat, set = set_combat)]
     combat: PhantomVar<bool>,
+    #[var(get = get_routed, set = set_routed)]
+    routed: PhantomVar<bool>,
+    #[var(get = get_middle_t, set = set_middle_t)]
+    middle_t: PhantomVar<f64>,
 }
 
 #[godot_api]
@@ -861,6 +948,8 @@ impl IRefCounted for SquadBody {
             cover_fire_until: PhantomVar::default(),
             combat_t: PhantomVar::default(),
             combat: PhantomVar::default(),
+            routed: PhantomVar::default(),
+            middle_t: PhantomVar::default(),
         }
     }
 }
@@ -875,6 +964,8 @@ row_api!(SquadBody, squads, [
     cover_fire_until, get_cover_fire_until, set_cover_fire_until: f64;
     combat_t, get_combat_t, set_combat_t: f64;
     combat, get_combat, set_combat: bool;
+    routed, get_routed, set_routed: bool;
+    middle_t, get_middle_t, set_middle_t: f64;
 ]
     /// The man leading it (none: nobody).
     #[func]
@@ -929,7 +1020,47 @@ row_api!(SquadBody, squads, [
     #[func]
     fn set_owner(&mut self, owner: Gd<Object>) {
         let slot = self.row.slot;
-        TABLE.with_borrow_mut(|t| t.squads[slot].owner = Some(owner.instance_id()));
+        let id = owner.instance_id();
+        TABLE.with_borrow_mut(|t| {
+            t.squads[slot].owner = Some(id);
+            t.squad_slots.insert(id, slot);
+        });
+    }
+
+    /// Where its middle is this tick (Squad.centroid); `alone`: with nobody
+    /// left to take it from.
+    #[func]
+    fn middle(&self, time: f64, alone: Vector3) -> Vector3 {
+        let slot = self.row.slot;
+        TABLE.with_borrow_mut(|t| t.middle(slot, time, alone))
+    }
+
+    /// How many of `squads` (the Squads of its side, itself among them) have
+    /// their middle within `reach` of `at` on the ground, not routed and with
+    /// someone still standing, up to three. Their middles are kept for the
+    /// rest of the tick, as `middle` keeps one: every one that could count is
+    /// worked out, three friends found or not, so that what a squad's middle
+    /// is later in the tick doesn't hang on who its neighbours were.
+    #[func]
+    fn friends_near(&self, squads: VarArray, at: Vector3, reach: f64, time: f64) -> i32 {
+        let me = self.row.slot;
+        TABLE.with_borrow_mut(|t| {
+            let mut n = 0;
+            for squad in squads.iter_shared() {
+                let id = squad.object_id_unchecked();
+                let Some(&o) = id.and_then(|id| t.squad_slots.get(&id)) else {
+                    continue;
+                };
+                if o == me || t.squads[o].routed || !t.men_of(o).any(|m| m.life == LIFE_ALIVE) {
+                    continue;
+                }
+                let c = t.middle(o, time, Vector3::ZERO);
+                if n < 3 && f64::from(flat_len(c - at)) < reach {
+                    n += 1;
+                }
+            }
+            n
+        })
     }
 );
 
@@ -969,6 +1100,8 @@ pub struct SoldierBody {
     frozen: PhantomVar<bool>,
     #[var(get = get_life, set = set_life)]
     life: PhantomVar<i32>,
+    #[var(get = get_gone, set = set_gone)]
+    gone: PhantomVar<bool>,
     #[var(get = get_posture, set = set_posture)]
     posture: PhantomVar<i32>,
     #[var(get = get_on_task, set = set_on_task)]
@@ -1096,6 +1229,7 @@ impl IRefCounted for SoldierBody {
             eid: PhantomVar::default(),
             frozen: PhantomVar::default(),
             life: PhantomVar::default(),
+            gone: PhantomVar::default(),
             posture: PhantomVar::default(),
             on_task: PhantomVar::default(),
             special: PhantomVar::default(),
@@ -1173,6 +1307,7 @@ row_api!(SoldierBody, men, [
     eid, get_eid, set_eid: i32;
     frozen, get_frozen, set_frozen: bool;
     life, get_life, set_life: i32;
+    gone, get_gone, set_gone: bool;
     posture, get_posture, set_posture: i32;
     on_task, get_on_task, set_on_task: bool;
     special, get_special, set_special: bool;
@@ -1521,7 +1656,7 @@ row_api!(SoldierBody, men, [
     fn set_squad(&mut self, squad: Option<Gd<SquadBody>>) {
         let slot = self.row.slot;
         let row = squad.map(|s| s.bind().row);
-        TABLE.with_borrow_mut(|t| t.men[slot].squad = row);
+        TABLE.with_borrow_mut(|t| t.join(slot, row));
     }
 
     /// How often his fight tick runs: every tick (1), or every ALERT_EVERY
