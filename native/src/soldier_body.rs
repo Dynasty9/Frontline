@@ -7,10 +7,10 @@ use godot::prelude::*;
 use crate::ground_view::GroundView;
 
 // as Soldier
-const LIFE_ALIVE: i32 = 0;
+pub(crate) const LIFE_ALIVE: i32 = 0;
 const LIFE_DOWNED: i32 = 1;
-const LIFE_DEAD: i32 = 2;
-const LIFE_HIDDEN: i32 = 5;
+pub(crate) const LIFE_DEAD: i32 = 2;
+pub(crate) const LIFE_HIDDEN: i32 = 5;
 const POST_STAND: i32 = 0;
 const POST_CROUCH: i32 = 1;
 const POST_PRONE: i32 = 2;
@@ -828,14 +828,20 @@ pub(crate) fn row_of(man: &Gd<Node3D>) -> Option<Row> {
     Some(row)
 }
 
+/// A neighbour's current side and life, even if he changed sides or
+/// fell after the grid was built. A reused slot is no longer his.
+pub(crate) fn neighbour(row: Row) -> Option<(i32, i32)> {
+    TABLE.with_borrow(|t| {
+        let m = &t.men[row.slot];
+        (t.men_gen[row.slot] == row.gen).then_some((m.team, m.life))
+    })
+}
+
 /// A shot can only suppress a living man on another side. He may have
 /// fallen or changed sides since the grid was built. Leave unknown rows
 /// for the caller to check.
 pub(crate) fn skips_round(man: Row, team: i32) -> bool {
-    TABLE.with_borrow(|t| {
-        let m = &t.men[man.slot];
-        t.men_gen[man.slot] == man.gen && (m.team == team || m.life != LIFE_ALIVE)
-    })
+    neighbour(man).is_some_and(|(side, life)| side == team || life != LIFE_ALIVE)
 }
 
 /// The row of the squad of the man in this row, if his life is `life`: None

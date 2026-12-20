@@ -128,3 +128,14 @@ func test_a_cluster_weighed_whole_is_weighed_as_point_by_point() -> void:
 			if careful != a.route(from, to, -1, 0.0):
 				wary += 1
 	check(routes > 100 and wary > 10, "Routes were compared (%d), some led round the danger (%d)" % [routes, wary])
+	# A rebuilt cluster picks up even a change smaller than the threshold.
+	# Its mids must scale from the plain graph, including on a second refresh.
+	for delta: float in [0.02, 0.01]:
+		for ci in HNav.NCC:
+			for t in 2:
+				a.danger[t][ci] += delta
+			a._fresh_danger(ci)
+			for t in 2:
+				var factor := 1.0 + float(a.danger[t][ci])
+				for id: int in a.cl_mids[ci]:
+					eq(a.g_team[t].get_point_weight_scale(id), float(a.node_base[id]) * factor, "refreshed mid %d on side %d" % [id, t])

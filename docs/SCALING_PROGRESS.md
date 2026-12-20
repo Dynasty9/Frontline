@@ -3400,3 +3400,41 @@ Wall times varied too much to claim a consistent improvement in spikes.
 All 40 block hashes matched, as did all 12 shorter runs at tick 250.
 A separate fixed 30 Hz run with the test port's fingerprint computed every
 tick matched for all 271 ticks. No decision frequency or graphics changes.
+
+## Shorter searches and fewer checks before a shot (20 December 2026)
+
+Against d4b8447, the Godot script profiler put 17.97 ms of a 25.4 ms
+combat tick in soldier updates. Weapon handling ran 278 times and took
+4.97 ms including callees. Nearby soldier lists were built 120 times and
+ground height requested 262 times per tick. These are profiled costs.
+
+- Wait for a chance to fire before checking the target, except when the
+  crew needs to turn the gun or a soldier has to time a peek.
+- Walk the grid directly for separation and melee. Read current positions,
+  sides and life in cell order. Overlapping soldiers still pick a direction
+  in script so the same men draw the same dice in the same order.
+- Reuse the ground sample under the same conditions as before, skip duplicate
+  sightings and refresh route weights for a whole cluster in one call.
+
+Godot 4.8 headless, Linux, release extension. Same timing method as above,
+480 soldiers and 20 vehicles, with both main threads pinned to CPU 3.
+Two runs starting the builds in opposite orders, alternating which stepped
+first each block. Warm up 60 ticks per case. Pool both runs below. CPU is
+the main thread including engine and test port, measured in 10 ms increments
+over 15 ticks. Median and p95 are elapsed simulation time per tick in ms.
+
+| Case | Ticks/build | Mean CPU before → after | Median before → after | p95 before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Combat, flat 2048 m, seed 3 | 1200 | 18.62 → 18.17 | 16.93 → 16.16 | 25.99 → 28.46 |
+| Combat, generated 1024 m, seed 5 | 720 | 18.79 → 18.40 | 17.59 → 17.16 | 23.82 → 24.09 |
+| March, flat 1024 m, seed 7 | 600 | 16.07 → 15.98 | 14.61 → 14.54 | 22.02 → 21.69 |
+| Idle, flat 1024 m, seed 7 | 480 | 7.88 → 7.71 | 6.66 → 6.37 | 10.62 → 10.35 |
+| All | 3000 | 16.43 → 16.11 | 15.90 → 15.42 | 24.02 → 24.22 |
+
+Mean main thread CPU fell by 1.9%. All 200 pairs matched at the end of
+each block. Typical combat ticks got shorter in both runs, but the slowest
+5% showed no consistent gain. These headless runs do not measure rendered FPS.
+The median paired CPU difference was zero at this sampling resolution.
+In the 2048 m fight p95 rose in both runs. Across the four cases, 38 ticks
+exceeded 33.33 ms before and 47 after. Investigate spikes separately before
+drawing conclusions about frame pacing.

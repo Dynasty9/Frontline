@@ -217,23 +217,32 @@ func report(e: Entity) -> void:
 	if fresh:
 		_briefing_t = -1.0
 		_buildings_t = -1.0
-	known[e.eid] = {"e": e, "pos": e.position, "t": world.time}
-	_set_combat(world.time, true)
+	var now := world.time
+	var at := e.position
+	if _combat_cache_t != now or not _combat_cache:
+		_set_combat(now, true)
+	# Two men can spot the same enemy in a tick. Keep the second report
+	# when he has moved between their turns.
+	if not fresh and not _tp_stale:
+		var index: int = _tp_idx[e.eid]
+		if _tp_t[index] == now and _tp_pos[index] == at and _tp_e[index] == e:
+			return
+	known[e.eid] = {"e": e, "pos": at, "t": now}
 	if _tp_stale:
 		return
-	_newest_t = world.time
+	_newest_t = now
 	# (a new contact goes last in `known`, as here; one seen again keeps its place)
 	if fresh:
 		_tp_idx[e.eid] = _tp_t.size()
 		_tp_e.append(e)
 		_tp_id.append(e.eid)
-		_tp_pos.append(e.position)
-		_tp_t.append(world.time)
+		_tp_pos.append(at)
+		_tp_t.append(now)
 	else:
 		var i: int = _tp_idx[e.eid]
 		_tp_e[i] = e
-		_tp_pos[i] = e.position
-		_tp_t[i] = world.time
+		_tp_pos[i] = at
+		_tp_t[i] = now
 
 
 func report_pos(p: Vector3) -> void:
@@ -302,6 +311,8 @@ func building_contacts() -> Array:
 	# (most of them are out in the open, where the cell they stand on has no
 	# floor in it: that's asked first, and needs no look at the man)
 	var floors := world._house_hash
+	if floors.is_empty():
+		return _building_contacts
 	for i in seen.size():
 		if now - seen[i] > 25.0:
 			continue

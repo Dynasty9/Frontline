@@ -1224,8 +1224,11 @@ func _threats() -> Array:
 
 func _threat_dir(threats: Array) -> Vector3:
 	var d := Vector3.ZERO
-	for t: Variant in threats:
-		d += Defs.flat(t - position).normalized()
+	var here := position
+	for t: Vector3 in threats:
+		var to := t - here
+		to.y = 0.0
+		d += to.normalized()
 	if d.length() < 0.01:
 		return hold_face
 	return d.normalized()
@@ -1326,7 +1329,8 @@ const OWN_ROOM_ASKED := 128
 
 
 func _room_for_prone() -> bool:
-	if _prone_query != null and body.prone_check_t > 0.0 and global_transform.is_equal_approx(_prone_checked):
+	var pose := global_transform
+	if _prone_query != null and body.prone_check_t > 0.0 and pose.is_equal_approx(_prone_checked):
 		return _prone_clear
 	if _prone_shape == null:
 		_prone_shape = BoxShape3D.new()
@@ -1336,15 +1340,17 @@ func _room_for_prone() -> bool:
 		_prone_query = PhysicsShapeQueryParameters3D.new()
 		_prone_query.shape = _prone_shape
 		_prone_query.collision_mask = Defs.L_COVER
-	_prone_checked = global_transform
-	_prone_clear = _prone_clear_at(global_position)
+	_prone_checked = pose
+	_prone_clear = _prone_clear_at(pose.origin)
 	body.prone_check_t = 0.2
 	return _prone_clear
 
 
 func _prone_clear_at(at: Vector3) -> bool:
-	_prone_query.transform = global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.88, -0.1))
-	_prone_query.transform.origin += at - global_position
+	var pose := global_transform
+	var box := pose * Transform3D(Basis.IDENTITY, Vector3(0, 0.88, -0.1))
+	box.origin += at - pose.origin
+	_prone_query.transform = box
 	_prone_overlap.max_intersections = 1
 	return not get_world_3d().direct_space_state.intersect_shape_into(_prone_query, _prone_overlap)
 
@@ -2298,6 +2304,12 @@ func _compute_sep_work() -> void:
 	_sep = Vector3.ZERO
 	if life != Life.ALIVE or dragged_by or task in _TASKS_HANDS_FULL:
 		return
+	if world.grid:
+		_sep = world.grid.separation(position, get_instance_id(), 0.85)
+		if _sep != Vector3.INF:
+			return
+		# Overlapping men need the battle's dice. Start over in the same order.
+		_sep = Vector3.ZERO
 	for o in world.soldiers_near(position, 0.85):
 		if o == self or o.life == Life.HIDDEN or o.life == Life.DEAD:
 			continue
@@ -2353,7 +2365,14 @@ func _settle_y(dt: float) -> void:
 
 func _settle_y_work(dt: float) -> void:
 	var settled := position
-	var floor_y := base_y + _ground()
+	# On a flat map the last height holds until the next sample. On
+	# hills it holds while both his feet and the ground stay put.
+	var floor_y := base_y + _gy
+	if _gy_rev == world.terrain.heights_rev:
+		if settled.x != _gy_x or settled.z != _gy_z:
+			floor_y = base_y + _ground()
+	elif world.time > _gy_t or not world.terrain.landform.heights.is_empty():
+		floor_y = base_y + _ground()
 	if settled.y == floor_y:
 		return  # (down on it already)
 	var from := settled.y
@@ -2435,7 +2454,10 @@ func _fight_tick_work(dt: float) -> void:
 	if _path_pending or path_i < path.size() or body.hesit_t > 0.0:
 		moving = _move_tick(dt, _speed()) if timed else _move_tick_work(dt, _speed())
 	if not moving and _prone_back_goal == Vector3.INF and _prone_settle <= 0.0:
-		_apply_sep(dt)
+		if _sep == Vector3.ZERO or posture == Post.PRONE:
+			_shuffle = false
+		else:
+			_apply_sep(dt)
 		if timed:
 			_settle_y(dt)
 		else:
@@ -2637,14 +2659,21 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	# a shaken squad is pinned sooner; a man who'll take a risk comes up
 	# under fire a cautious one would wait out
 	var pinned := supp > PINS_NOBODY and supp >= (squad.pin_at() if squad else 60.0) + 8.0 * drive
-	# Between rounds a man in the open only needs his posture. A crew
-	# still traverses its gun and a man in cover times his peeks.
-	var waiting := mode == FireMode.NORMAL and not at_cover and mounted == null and (fire_t > 0.0 or reload_t > 0.0)
-	var have_target := not waiting and target != null and _target_valid(target)
-	var own_cf := not waiting and cf_until > world.time
-	var cf := own_cf or (not waiting and squad != null and squad.cover_fire_until > world.time)
-	var target_ok := have_target and may_engage(target)
-	var want_fire := target_ok or (cf and may_fire())
+	# Only a crew or a man peeking out of cover needs to pick a target
+	# before he knows whether he can shoot. Everyone else waits until
+	# the weapon is ready, his stance allows it and he has room.
+	var aiming := mode == FireMode.CREW or (not moving and at_cover and (cover_type == Cov.LOW or cover_type == Cov.LEAN))
+	var target_ok := false
+	var own_cf := false
+	var cf := false
+	var want_fire := false
+	var have_target := false
+	if aiming:
+		have_target = target != null and _target_valid(target)
+		own_cf = cf_until > world.time
+		cf = own_cf or (squad != null and squad.cover_fire_until > world.time)
+		target_ok = have_target and may_engage(target)
+		want_fire = target_ok or (cf and may_fire())
 	var want := Post.STAND
 	var shoot_ok := false
 	if mode == FireMode.ESCORT:
@@ -2727,10 +2756,15 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 			_cancel_prone_backstep()
 		if want == Post.PRONE and not _room_for_prone(): want = Post.CROUCH
 	posture = want
-	if waiting or not shoot_ok or reload_t > 0.0 or w.is_empty() or (fire_t > 0.0 and crew_mount() == null):
+	if not shoot_ok or reload_t > 0.0 or w.is_empty() or (fire_t > 0.0 and ((srv and mounted == null) or crew_mount() == null)):
 		return
 	if supp >= 88.0 and mode != FireMode.ESCORT:
 		return
+	if not aiming:
+		target_ok = target != null and _target_valid(target) and may_engage(target)
+		own_cf = cf_until > world.time
+		cf = own_cf or (squad != null and squad.cover_fire_until > world.time)
+		want_fire = target_ok or (cf and may_fire())
 	if not want_fire and gun_override.is_empty() and not utype in MG_TYPES and not w.has("deploy"):
 		return  # nothing to fire at, and no machine gun to keep on where they were last seen
 	if squad and squad.ambush and mode == FireMode.NORMAL and forced_target == null and not w.has("aim") and not w.has("deploy"):

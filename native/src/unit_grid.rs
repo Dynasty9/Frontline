@@ -4,7 +4,9 @@ use std::hash::{BuildHasherDefault, Hasher};
 use godot::classes::Node3D;
 use godot::prelude::*;
 
-use crate::soldier_body::{row_of, skips_round, squad_row, Row};
+use crate::soldier_body::{
+    neighbour, row_of, skips_round, squad_row, Row, LIFE_ALIVE, LIFE_DEAD, LIFE_HIDDEN,
+};
 
 /// Hashes an instance id: they're the engine's own, so nothing like the
 /// standard hasher's guard against chosen keys is called for.
@@ -80,6 +82,24 @@ impl UnitGrid {
         }
         let i = ((cx - self.cx0) * self.h + (cz - self.cz0)) as usize;
         &self.items[self.start[i] as usize..self.start[i + 1] as usize]
+    }
+
+    /// Small foot searches see the same cells in the same order as
+    /// soldiers(), but need neither a list of men nor a second position
+    /// read. Cell membership is fixed for the tick, positions are live.
+    fn foot_cells(&self, p: Vector3, r: f64) -> impl Iterator<Item = (i64, &Unit)> {
+        let (x, z) = (f64::from(p.x), f64::from(p.z));
+        (self.key(x - r)..=self.key(x + r)).flat_map(move |cx| {
+            (self.key(z - r)..=self.key(z + r)).flat_map(move |cz| {
+                self.cell_items(cx, cz).iter().filter_map(|&i| {
+                    let i = i as usize;
+                    if !self.soldier[i] {
+                        return None;
+                    }
+                    Some((self.ids[i], self.units[i].as_ref()?))
+                })
+            })
+        })
     }
 
     /// The units in the cells round (x, z) out to r, not on `enemy_of`'s side
@@ -179,6 +199,13 @@ impl UnitGrid {
             }
         }
     }
+}
+
+// As near_each: subtract in doubles before testing the radius.
+fn in_reach(a: Vector3, b: Vector3, radius: f64) -> bool {
+    let dx = f64::from(a.x) - f64::from(b.x);
+    let dz = f64::from(a.z) - f64::from(b.z);
+    dx * dx + dz * dz <= radius * radius
 }
 
 /// How far (x, z) is from the segment a-b on the ground, in doubles.
@@ -334,6 +361,62 @@ impl UnitGrid {
     #[func]
     fn enemy_soldiers(&self, x: f64, z: f64, r: f64, team: i32) -> VarArray {
         self.near_impl(x, z, r, -1, true, team)
+    }
+
+    /// The first opponent within arm's reach. The script checks whether
+    /// he is being flung and continues the search itself in that rare case.
+    #[func]
+    fn melee_candidate(&self, p: Vector3, team: i32, radius: f64) -> Option<Gd<Node3D>> {
+        if self.start.is_empty() {
+            return None;
+        }
+        for (_, unit) in self.foot_cells(p, radius) {
+            if unit
+                .row
+                .and_then(neighbour)
+                .is_some_and(|(side, life)| side < 0 || side == team || life != LIFE_ALIVE)
+            {
+                continue;
+            }
+            let at = unit.node.get_position();
+            if in_reach(p, at, radius) {
+                return Some(unit.node.clone());
+            }
+        }
+        None
+    }
+
+    /// Soldier._compute_sep_work. Men standing on top of each other pick
+    /// a direction with the battle's dice. Leave that whole search to the
+    /// script so the draws and the vector additions keep their order.
+    #[func]
+    fn separation(&self, p: Vector3, own_id: i64, radius: f64) -> Vector3 {
+        let mut push = Vector3::ZERO;
+        if self.start.is_empty() {
+            return push;
+        }
+        for (id, unit) in self.foot_cells(p, radius) {
+            if id == own_id {
+                continue;
+            }
+            let at = unit.node.get_position();
+            if !in_reach(p, at, radius) {
+                continue;
+            }
+            let Some((_, life)) = unit.row.and_then(neighbour) else {
+                return Vector3::INF;
+            };
+            if life == LIFE_HIDDEN || life == LIFE_DEAD {
+                continue;
+            }
+            let d = Vector3::new(p.x - at.x, 0.0, p.z - at.z);
+            let len = d.length();
+            if f64::from(len) < 0.01 {
+                return Vector3::INF;
+            }
+            push += (d / len) * (radius - f64::from(len)) as f32;
+        }
+        push
     }
 
     /// The soldiers in the cells within w of the line a-b (World.soldiers_by_line):
