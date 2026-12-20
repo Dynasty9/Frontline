@@ -1,6 +1,6 @@
 {
   "entry": "changelog/unreleased/smoother-when-men-come-close.md",
-  "summary": "SoldierModel.build makes only the joints and carried kit of a man who wears the animated character, not the body it throws away, and MixamoClips.install measures grips and reloads once per character model instead of once per man.",
+  "summary": "SoldierModel.build makes only the joints and carried kit of a man who wears the animated character, not the body it throws away, and MixamoClips.install measures grips and reloads once per character model instead of once per man; a man's clip player is given each clip the first time he plays it, not all 139 as he is built.",
   "medium": "text",
   "stage": "text",
   "rationale": "A shorter hitch with nothing to see on screen: shown by paired battles (numbers in the pull request) and tests/unit/soldier_build.gd.",

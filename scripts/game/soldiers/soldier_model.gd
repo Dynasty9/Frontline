@@ -386,8 +386,8 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 			_ground_fn = skin_world.ground_y
 			skinned.ground_height = _ground_fn
 			if skinned.model_asset == InfantryAssets.SWAT:
-				MixamoClips.install(skinned, true)
-				if (RifleDriver.LOCOMOTION + ["reloading"]).all(func(clip: String) -> bool: return skinned.native_player.has_animation(RifleDriver.PACK + clip)):
+				MixamoClips.install(skinned, true, true)
+				if (RifleDriver.LOCOMOTION + ["reloading"]).all(func(clip: String) -> bool: return skinned.has_clip(RifleDriver.PACK + clip)):
 					rifle_driver = RifleDriver.new()
 					rifle_driver.setup(skinned)
 					if utype == "rifleman":
@@ -1696,21 +1696,21 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				elif act == Soldier.Act.IDLE_LOOK: activity = "mixamo_activities__Rifle_Idle"
 				elif act == Soldier.Act.MELEE: activity = "mixamo_activities__Rifle_Punch"
 				elif act == Soldier.Act.CLIMB: activity = "mixamo_activities__Climbing_Ladder"
-			if act == Soldier.Act.THROW and posture == Soldier.Post.PRONE and skinned.native_player != null and skinned.native_player.has_animation("mixamo_prone__Throw_Grenade"):
+			if act == Soldier.Act.THROW and posture == Soldier.Post.PRONE and skinned.native_player != null and skinned.has_clip("mixamo_prone__Throw_Grenade"):
 				activity = "mixamo_prone__Throw_Grenade"
-			if act == Soldier.Act.THROW and posture == Soldier.Post.CROUCH and skinned.native_player != null and skinned.native_player.has_animation("mixamo_activities__Crouch_Throw_Grenade"):
+			if act == Soldier.Act.THROW and posture == Soldier.Post.CROUCH and skinned.native_player != null and skinned.has_clip("mixamo_activities__Crouch_Throw_Grenade"):
 				activity = "mixamo_activities__Crouch_Throw_Grenade"
 			if trench_step != 0:
 				activity = MixamoClips.STEP_UP if trench_step > 0 else MixamoClips.STEP_DOWN
-			var captured_activity := (trench_step != 0 or speed < 0.1 or act in [Soldier.Act.THROW, Soldier.Act.LIMP, Soldier.Act.DAZED, Soldier.Act.CLIMB]) and not crew and skinned.native_player != null and not activity.is_empty() and skinned.native_player.has_animation(activity)
+			var captured_activity := (trench_step != 0 or speed < 0.1 or act in [Soldier.Act.THROW, Soldier.Act.LIMP, Soldier.Act.DAZED, Soldier.Act.CLIMB]) and not crew and skinned.native_player != null and not activity.is_empty() and skinned.has_clip(activity)
 			# A man throwing himself flat goes down through the captured crouch-to-prone, so
 			# he lands in the prone pose he keeps rather than in a frozen dive that then
 			# kneels up and lies down a second time.
-			var diving := act == Soldier.Act.DIVE and rifle_driver != null and skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Idle")
+			var diving := act == Soldier.Act.DIVE and rifle_driver != null and skinned.has_clip(rifle_driver.PRONE_PACK + "Prone_Idle")
 			# Prone, he keeps the captured body whatever he does with it: crawling, backing
 			# off a crest (WALK), pressing his face into the dirt (FLINCH), or crawling along
 			# a low wall. Only lying still behind the wall uses the propped-up firing pose.
-			var captured_prone := rifle_driver != null and (posture == Soldier.Post.PRONE or diving) and (speed < 0.1 or skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Forward")) and act in [Soldier.Act.IDLE, Soldier.Act.SHOOT, Soldier.Act.RELOAD, Soldier.Act.CRAWL, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.FLINCH, Soldier.Act.DIVE] and not crew and not (over_wall and speed < 0.25 and not diving) and skinned.native_player.has_animation(rifle_driver.PRONE_CLIP)
+			var captured_prone := rifle_driver != null and (posture == Soldier.Post.PRONE or diving) and (speed < 0.1 or skinned.has_clip(rifle_driver.PRONE_PACK + "Prone_Forward")) and act in [Soldier.Act.IDLE, Soldier.Act.SHOOT, Soldier.Act.RELOAD, Soldier.Act.CRAWL, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.FLINCH, Soldier.Act.DIVE] and not crew and not (over_wall and speed < 0.25 and not diving) and skinned.has_clip(rifle_driver.PRONE_CLIP)
 			# He only goes down through the entry once: a spell in another prone pose
 			# (the wall, a grenade) comes back blended, not with a second lie-down.
 			if posture != Soldier.Post.PRONE and not diving: _native_prone = false
@@ -1725,10 +1725,10 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 			if captured_activity:
 				_native_locomotion = false
 				if act in [Soldier.Act.LIMP, Soldier.Act.DAZED]: weapon_slung = true
-				if act == Soldier.Act.THROW and rifle_driver != null and activity != "mixamo_prone__Throw_Grenade" and (posture != Soldier.Post.PRONE or skinned.native_player.has_animation(rifle_driver.PRONE_CLIP)):
+				if act == Soldier.Act.THROW and rifle_driver != null and activity != "mixamo_prone__Throw_Grenade" and (posture != Soldier.Post.PRONE or skinned.has_clip(rifle_driver.PRONE_CLIP)):
 					skinned._begin_pose(24)
 					if posture == Soldier.Post.PRONE:
-						rifle_driver.prone_time = skinned.native_player.get_animation(rifle_driver.PRONE_CLIP).length
+						rifle_driver.prone_time = skinned.clip_of(rifle_driver.PRONE_CLIP).length
 						rifle_driver._legacy_prone(dt)
 					else:
 						rifle_driver.advance(dt, Vector3.FORWARD.rotated(Vector3.UP, move_yaw) * speed, posture == Soldier.Post.CROUCH, true)
@@ -1744,7 +1744,7 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				_native_prone = true
 				_native_locomotion = false
 				weapon_slung = false
-				if not skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Idle"): skinned._begin_pose(10)
+				if not skinned.has_clip(rifle_driver.PRONE_PACK + "Prone_Idle"): skinned._begin_pose(10)
 				# Nobody crawls sideways on his belly: to move off to a flank he swings his
 				# body round to point where he is going and crawls forward, then swings back
 				# to face the enemy when he stops. Straight back he still pushes himself back.
@@ -1754,7 +1754,7 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				skinned.rotation.y = lerp_angle(skinned.rotation.y, crawl_turn, 1.0 - exp(-dt * 5.0))
 				var crawl := Vector3.FORWARD.rotated(Vector3.UP, move_yaw - skinned.rotation.y) * speed
 				rifle_driver.advance_prone(dt, Vector3.ZERO if diving and posture != Soldier.Post.PRONE else crawl, act, act_time / float(Defs.WEAPONS["rifle"].reload))
-				if act == Soldier.Act.RELOAD and not skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Reloading"):
+				if act == Soldier.Act.RELOAD and not skinned.has_clip(rifle_driver.PRONE_PACK + "Prone_Reloading"):
 					rifle_driver.reload_in_place(act_time / float(Defs.WEAPONS["rifle"].reload))
 			elif rifle_driver != null and posture != Soldier.Post.PRONE and not crew and act in [Soldier.Act.IDLE, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.SHOOT, Soldier.Act.RELOAD] and not rifle_driver.prone_clip.is_empty() and rifle_driver.recover_prone(dt, speed):
 				_native_locomotion = false

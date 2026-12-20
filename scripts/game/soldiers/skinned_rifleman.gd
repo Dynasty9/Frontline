@@ -8,6 +8,8 @@ const RifleMagazine := preload("res://scripts/game/soldiers/rifle_magazine.gd")
 const SoldierLevels := preload("res://scripts/game/soldiers/soldier_levels.gd")
 var model_asset := Assets.SWAT if "--swat-units" in OS.get_cmdline_user_args() or "--swat" in OS.get_cmdline_user_args() else Assets.SOLDIER
 var native_player: AnimationPlayer
+var _clips: AnimationLibrary  # every clip his model has (shared: MixamoClips.libraries)
+var _own_clips: AnimationLibrary  # those his player has been given so far (null: it has them all)
 var _native_clip := ""
 var native_socket := Transform3D.IDENTITY
 var native_support_basis := Basis.IDENTITY
@@ -598,11 +600,11 @@ func finish_equipment(dt: float, stow: bool, urgent := false) -> void:
 	var fraction := equip_time / duration
 	equip_fraction = fraction
 	var clip := "mixamo_transition__Grab_Rifle_From_Back"
-	if not native_player.has_animation(clip): return
+	if not has_clip(clip): return
 	equip_poses.resize(skeleton.get_bone_count())
 	for i in equip_poses.size(): equip_poses[i] = skeleton.get_bone_pose(i)
-	native_player.play(clip, 0.0)
-	native_player.seek(native_player.get_animation(clip).length * (1.0 - fraction if stow else fraction), true)
+	play_clip(clip)
+	native_player.seek(clip_of(clip).length * (1.0 - fraction if stow else fraction), true)
 	# Keep the gameplay legs and torso; only the arms reach for the sling.
 	var weight := 0.0 if urgent else smoothstep(0.0, 0.15, fraction) * (1.0 - smoothstep(0.75, 1.0, fraction))
 	for bone_name: Variant in bones:
@@ -727,13 +729,31 @@ func apply_native_recoil(dt: float, weapon_socket: Transform3D) -> void:
 	set_world(int(bones["Spine2"]), spine)
 
 
+## Whether his model has a clip, and the clip itself: asked of the library every
+## man shares, as his own player may not have been given it yet (play_clip).
+func has_clip(clip: String) -> bool:
+	return _clips.has_animation(clip)
+
+
+func clip_of(clip: String) -> Animation:
+	return _clips.get_animation(clip)
+
+
+## Starts his player on a clip, at once (no blend), giving it the clip first if
+## it's the first time he plays it.
+func play_clip(clip: String) -> void:
+	if _own_clips != null and not _own_clips.has_animation(clip) and _clips.has_animation(clip):
+		_own_clips.add_animation(clip, _clips.get_animation(clip))
+	native_player.play(clip, 0.0)
+
+
 func pose_native(dt: float, clip: String) -> void:
 	if dead:
 		if is_instance_valid(ragdoll): ragdoll.draw()
 		return
 	_begin_pose(2)
 	if _native_clip != clip:
-		native_player.play(clip, 0.0)
+		play_clip(clip)
 		_native_clip = clip
 	native_player.advance(dt)
 	_apply_hit(dt)
@@ -762,16 +782,16 @@ func pose_activity(dt: float, clip: String, throw_time := -1.0, prone_throw := f
 	if throw_time >= 0.0:
 		for i in skeleton.get_bone_count(): lower.append(skeleton.get_bone_pose(i))
 	if _activity_clip != clip or native_player.current_animation != clip:
-		native_player.play(clip, 0.0)
+		play_clip(clip)
 		_activity_clip = clip
 	if throw_time >= 0.0:
-		var sample_time := minf(throw_time / 0.6, 1.0) * native_player.get_animation(clip).length
+		var sample_time := minf(throw_time / 0.6, 1.0) * clip_of(clip).length
 		if clip == "mixamo_activities__Crouch_Throw_Grenade":
 			# Keep the captured release at the shared visual grenade release, omitting the long pin-pull lead-in.
 			sample_time = lerpf(1.2, 1.75, clampf(throw_time / 0.36, 0.0, 1.0)) if throw_time < 0.36 else lerpf(1.75, 2.3, clampf((throw_time - 0.36) / 0.24, 0.0, 1.0))
 		native_player.seek(sample_time, true)
 	else:
-		var animation := native_player.get_animation(clip)
+		var animation := clip_of(clip)
 		var travel: Vector3 = animation.get_meta("root_travel", Vector3.ZERO)
 		var rate := move_speed * animation.length / travel.length() if move_speed > 0.0 and travel.length() > 0.05 else 1.0
 		if terrain_step:
@@ -897,12 +917,12 @@ func sync_grenade(model: SoldierModel) -> void:
 
 
 func _ladder_contacts(dt: float) -> void:
-	if native_player == null or not _activity_clip.ends_with("Climbing_Ladder") or not native_player.has_animation(_activity_clip): return
+	if native_player == null or not _activity_clip.ends_with("Climbing_Ladder") or not has_clip(_activity_clip): return
 	_ladder_draw = true
 	var frame := Transform3D(Basis(Vector3.UP, ladder.yaw), ladder.position)
 	var root := frame.affine_inverse() * global_position
 	var transfer := clampf((root.y - 3.3) / 0.95, 0.0, 1.0)
-	var phase := fmod(_activity_clock / native_player.get_animation(_activity_clip).length, 1.0)
+	var phase := fmod(_activity_clock / clip_of(_activity_clip).length, 1.0)
 	for bone_name: String in ["LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
 		var hand: bool = bone_name.ends_with("Hand")
 		var left: bool = bone_name.begins_with("Left")
