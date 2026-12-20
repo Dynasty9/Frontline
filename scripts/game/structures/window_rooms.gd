@@ -139,10 +139,7 @@ static func _tri(v: Array[Vector3], n: Array[Vector3], uv: Array[Vector2], t: Ar
 
 
 static func _commit(key: String, v: Array[Vector3], n: Array[Vector3], uv: Array[Vector2]) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(v)
-	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(n)
+	var arrays := MeshArrays.surface(PackedVector3Array(v), PackedVector3Array(n))
 	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(uv)
 	var m := MeshArrays.kept_mesh(arrays)
 	_panes[key] = m
