@@ -469,6 +469,24 @@ triangles -20% at 18 m, -13% at 45 and -45% at 60, the same at 30, 90 and 140;
 in the picture -12% at 45 m and -20% at 60. Counts, not GPU time. The same
 holds for any mesh drawn through a MultiMesh at another scale than its own.
 
+**Done (distant men's shadows from a plainer level, 21 December 2026).** With
+grass left out, soldiers cast most of the shadow triangles in a battle, and
+the groups of distant men (`SoldierViewBatch`) cast at the level the view draws,
+into each of the sun's shadow maps. Each group now casts through a shadows-only
+twin of its MultiMesh, at half its `lod_bias` (`SHADOW_BIAS`). The distant men
+of three recorded stress battles, drawn alone by software Vulkan, triangles
+times the copies, the mean of the 4 or 5 moments of each; counts, not GPU time:
+
+| Battle | Shadows, High | Shadows, finest detail |
+| --- | --- | --- |
+| combat, seed 1 | 2.37M -> 1.62M | 3.33M -> 2.37M |
+| combat, seed 3 | 3.64M -> 2.63M | 5.04M -> 3.64M |
+| march, seed 2 | 0.62M -> 0.31M | 0.85M -> 0.62M |
+
+At a quarter, as hulls and houses cast (`SHADOW_LOD_BIAS`), it was 0.62M where
+half was 1.69M and all of it 2.52M, but a man's long shadow under a low sun
+was plainly thinner, so that was not kept.
+
 **The renderer's triangle counts leave out a MultiMesh's copies.** Measured in
 Forward+ on Godot 4.8: `RENDER_INFO_PRIMITIVES` counts one instance for each
 MultiMesh draw (a wall of 390 bags at 288 triangles counts as 288). Multiply by
