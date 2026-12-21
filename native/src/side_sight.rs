@@ -112,15 +112,6 @@ impl Ground<'_> {
     }
 }
 
-/// TerrainMap.high_ground of the world's own ground, or one to work out for
-/// this look alone where there is no such world (the tests').
-fn high_ground(world: Option<&Gd<Object>>) -> Gd<HighGround> {
-    let terrain = world.and_then(|w| w.get("terrain").try_to::<Gd<Object>>().ok());
-    (terrain.filter(|t| t.has_method("high_ground")))
-        .and_then(|mut t| t.call("high_ground", &[]).try_to().ok())
-        .unwrap_or_else(HighGround::new_gd)
-}
-
 #[godot_api]
 impl SideSight {
     /// For each unit, what `side`'s eyes make of it: 0 not seen, 1 seen, 2
@@ -131,7 +122,8 @@ impl SideSight {
     /// and looked for at `mid`; `hides` is how much of an eye's reach still
     /// finds it, halved under a net (`netted`) unless it flies; `marks` its
     /// marks. `square`: the side of the squares the map's units are sorted by
-    /// (Rules.VC). `dh` is empty on a flat map, where no ground is in the way.
+    /// (Rules.VC). `dh` is empty on a flat map, where no ground is in the way;
+    /// `high` is TerrainMap.high_ground's.
     /// Arrays that don't agree: nobody is seen.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -147,15 +139,16 @@ impl SideSight {
         netted: PackedByteArray,
         dh: PackedFloat32Array,
         trench: PackedByteArray,
-        h: f64,
         top: f64,
         world: Option<Gd<Object>>,
+        high: Gd<HighGround>,
     ) -> PackedByteArray {
         let mut out = PackedByteArray::new();
         out.resize(at.len());
         out.fill(UNSEEN);
-        // (cells across the map, and heights)
+        // (cells across the map, a metre each, and heights)
         let n = trench.len().isqrt() as i64;
+        let h = n as f64 * 0.5;
         let hilly = !dh.is_empty();
         let dn = dh.len().isqrt() as i64;
         if !(0..2).contains(&side)
@@ -209,7 +202,7 @@ impl SideSight {
                 trench: trench.as_slice(),
                 n,
             },
-            high: high_ground(world.as_ref()),
+            high,
             top,
             world,
         };
