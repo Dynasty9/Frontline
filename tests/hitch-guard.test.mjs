@@ -90,6 +90,11 @@ async function battle(log) {
   const virtual = process.platform === "linux" && !process.env.DISPLAY;
   const [cmd, args] = virtual ? ["xvfb-run", ["-a", "-s", "-screen 0 1280x720x24", godot, ...game]] : [godot, game];
   const out = [];
+  const live = log + '.out';
+  const sam = log + '.stalls';
+  fs.writeFileSync(live, '');
+  const sampler = spawn('sudo', ['-n', 'python3', '-I', path.join(ROOT, 'tools/stall_sampler.py'), sam, live], { stdio: 'inherit' });
+  const sampled = new Promise((r) => sampler.on('close', r));
   // (a battle that hangs is stopped well before the job's own timeout, and
   // what the game printed last is shown, so the hang can be found)
   const limit_s = budget.battle_s + 420;
@@ -104,7 +109,7 @@ async function battle(log) {
         p.kill("SIGKILL");
       }
     }, limit_s * 1000);
-    p.stdout.on("data", (d) => out.push(d));
+    p.stdout.on("data", (d) => { out.push(d); fs.appendFileSync(live, d); });
     p.stderr.on("data", (d) => out.push(d));
     p.on("close", (c, signal) => {
       clearTimeout(timer);
@@ -112,7 +117,9 @@ async function battle(log) {
     });
   });
   const text = Buffer.concat(out).toString();
-  for (const l of text.split("\n")) if (/^(BEAT|HAND|TP|SLOW SCENERY|SLOW BUILD|MODELPIECE|DECOR slow|DECOR slices|ENV)/.test(l) && !/t=0\.[01]/.test(l)) console.log(`TRACE ${l.slice(0, 900)}`);
+  await Promise.race([sampled, new Promise((r) => setTimeout(r, 90000))]);
+  if (fs.existsSync(sam)) for (const l of fs.readFileSync(sam, 'utf8').split('\n')) console.log(`SAM ${l.slice(0, 260)}`);
+  for (const l of text.split("\n")) if (/^(VJOB|STALL|BEAT|HAND|TP|SLOW SCENERY|SLOW BUILD|MODELPIECE|DECOR slow|DECOR slices|ENV)/.test(l) && !/t=0\.[01]/.test(l)) console.log(`TRACE ${l.slice(0, 900)}`);
   for (const l of fs.readFileSync(log, "utf8").split("\n")) if (l && !l.includes("\"second\"")) console.log(`HITCH ${l.slice(0, 700)}`);
   const tail = () => `\n--- the game's last output ---\n${text.split("\n").slice(-80).join("\n")}`;
   assert.ok(!stuck, `the battle was still going after ${limit_s} s, so it was stopped (hung?)${tail()}`);

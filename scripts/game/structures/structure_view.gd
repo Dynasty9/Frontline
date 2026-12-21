@@ -724,6 +724,9 @@ func _t(what: String, since: int, over := 3000) -> void:
 		print("TP %s %.1f t=%.2f" % [what, d / 1000.0, world.time])
 
 
+static var STALL_US := 14000
+
+
 func _process(_dt: float) -> void:
 	var psc := SlicedBuild.sched()
 	var started := Time.get_ticks_usec()
@@ -823,6 +826,9 @@ func _process(_dt: float) -> void:
 	if Structure._debug_slow and Time.get_ticks_usec() - started > 15000:
 		print("SLOW SCENERY %.1f ms (merging %.1f ms, %d blocks merging%s) main %s span %d %d at t=%.2f" % [(Time.get_ticks_usec() - started) / 1000.0, (Time.get_ticks_usec() - merging) / 1000.0, _batch_jobs.size(), _parts, SlicedBuild.since(psc), started, Time.get_ticks_usec(), world.time])
 	world.vp("scenery construction", started)
+	if world.loaded and Time.get_ticks_usec() - started > (STALL_US):
+		var u := Time.get_unix_time_from_system()
+		print("STALL %.4f %.4f %s%s" % [u - (Time.get_ticks_usec() - started) / 1e6, u, SlicedBuild.since(psc), _parts])
 	var vstart := Time.get_ticks_usec()
 	_build_vehicles()
 	if World.load_prof:

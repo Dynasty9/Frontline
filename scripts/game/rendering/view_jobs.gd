@@ -133,7 +133,11 @@ static func _loop() -> void:
 		var entry: Dictionary = _queue.pop_front()
 		entry.state = 1
 		_mutex.unlock()
+		var a := Time.get_unix_time_from_system()
 		(entry.job as Callable).call()
+		var b := Time.get_unix_time_from_system()
+		if b - a > 0.004:
+			print("VJOB %.4f %.4f %s" % [a, b, entry.label])
 		_mutex.lock()
 		entry.state = 2
 		_mutex.unlock()
