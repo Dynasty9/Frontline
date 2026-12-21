@@ -477,6 +477,15 @@ func _through_hits(shooter: Entity, hp: Vector3, end: Vector3, w: Dictionary, dm
 ## Every man a round cracks past within `r` of its line takes some of its
 ## `amount` of suppression, the more the nearer it went by.
 func _suppress(a: Vector3, b: Vector3, team: int, amount: float, hit_tgt: Entity, r := SUPP_R) -> void:
+	if world.grid:
+		# The grid gives each man followed by his distance from the shot.
+		# Apply the effects here, in order, as each can draw on the battle's dice.
+		var misses: Array = world.grid.near_misses(a, b, r, team)
+		for i: int in range(0, misses.size(), 2):
+			var man: Soldier = misses[i]
+			if man != hit_tgt and man.team != team and man.life == Soldier.Life.ALIVE:
+				man.add_suppression(amount * (1.0 - float(misses[i + 1]) / r), a)
+		return
 	# (a man within r of the line is within r of it on the ground too)
 	for s: Soldier in world.soldiers_near_line(a, b, r):
 		if s.team == team or s.life != Soldier.Life.ALIVE or s == hit_tgt:

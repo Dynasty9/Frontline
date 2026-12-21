@@ -107,3 +107,18 @@ func test_his_posture_is_checked_against_how_far_he_went() -> void:
 			"not the end of his tick: nothing checked")
 	man.life = 2  # (dead)
 	eq(man.own(PRONE, 0, -1, 0.0, 0.0, 0.0, 0.0, -99.0, Vector3(20.0, 0.0, 0.0), IDLE, END, dt), -1, "a dead man is left lying")
+
+
+func test_a_hit_between_upkeep_and_fighting_leaves_both_clocks_alone() -> void:
+	var man := SoldierBody.new()
+	var dt := 1.0 / 30.0
+	man.think_t = 0.5
+	man.has_target = true
+	check((man.upkeep_one(dt, TIME) & 1) != 0, "a man aiming is due to fight")
+	man.flinch_t = 0.2
+	eq(man.ready_fight(dt), -1.0, "the fresh hit takes priority")
+	eq(man.think_t, 0.5, "no time consumed")
+	man.flinch_t = 0.0
+	eq(man.ready_fight(dt), dt, "the full tick remains")
+	eq(man.think_t, 0.5 - dt, "think clock advances once")
+	eq(man.ready_fight(dt), -1.0, "the same tick cannot run again")
