@@ -830,13 +830,13 @@ func order_stop() -> void:
 ## (host) Where it was last set down on the ground: standing there still, or
 ## driven there (HullContact.move_by, which has asked how high it is), it needn't
 ## be set down again.
-var on_ground := Vector3.INF
+var grounded_at := Vector3.INF
 
 
 func sim(dt: float) -> void:
-	if slung_by == null and not _boat and not _heli and _base != "uav" and position != on_ground:
+	if slung_by == null and not _boat and not _heli and _base != "uav" and position != grounded_at:
 		position.y = world.terrain.landform.height(position)
-		on_ground = position
+		grounded_at = position
 	if slung_by != null:
 		if not is_instance_valid(slung_by) or slung_by.gone or slung_by.sling_cargo != self:
 			SlingLoad.drop(self)

@@ -56,7 +56,7 @@ func move_by(step: Vector3, dt: float) -> void:
 	np.y = v.world.terrain.landform.height(np)
 	if v.world.nav.can_step(v.position, np, true, v.is_tracked()) or _in_blocked_cell(np):
 		v.position = np
-		v.on_ground = np
+		v.grounded_at = np
 	else:
 		# scrape along whatever we hit instead of stopping dead
 		var sx := v.position + Vector3(v.velocity.x * dt, 0, 0)
