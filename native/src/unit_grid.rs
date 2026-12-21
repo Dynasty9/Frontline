@@ -65,6 +65,7 @@ pub struct UnitGrid {
     h: i64,
     start: Vec<u32>,
     items: Vec<i32>,
+    keys: Vec<Option<(i64, i64)>>,
     // (the names enemy_squads reads off each soldier, made once)
     names: Option<(StringName, StringName)>,
 }
@@ -261,12 +262,12 @@ impl UnitGrid {
             let here: HashSet<i64> = self.ids.iter().copied().collect();
             self.known.retain(|id, _| here.contains(id));
         }
-        let mut keys: Vec<Option<(i64, i64)>> = Vec::with_capacity(n);
+        self.keys.clear();
         let (mut x0, mut z0, mut x1, mut z1) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
         for u in 0..n {
             let (x, z) = (xz[u * 2], xz[u * 2 + 1]);
             if self.units[u].is_none() || !x.is_finite() || !z.is_finite() {
-                keys.push(None);
+                self.keys.push(None);
                 continue;
             }
             let k = (self.key(x), self.key(z));
@@ -274,7 +275,7 @@ impl UnitGrid {
             z0 = z0.min(k.1);
             x1 = x1.max(k.0);
             z1 = z1.max(k.1);
-            keys.push(Some(k));
+            self.keys.push(Some(k));
         }
         if x0 > x1 {
             self.w = 0;
@@ -288,24 +289,20 @@ impl UnitGrid {
         let cells = (self.w * self.h) as usize;
         // a count of each cell, then where each starts, then the units in the
         // order they came (a counting sort keeps that order within a cell)
-        let mut start = vec![0u32; cells + 1];
+        self.start.resize(cells + 1, 0);
         let index = |k: (i64, i64)| ((k.0 - x0) * (z1 - z0 + 1) + (k.1 - z0)) as usize;
-        for k in keys.iter().flatten() {
-            start[index(*k) + 1] += 1;
+        for k in self.keys.iter().flatten() {
+            self.start[index(*k)] += 1;
         }
-        for i in 0..cells {
-            start[i + 1] += start[i];
-        }
-        let mut fill = start.clone();
-        self.items = vec![0; start[cells] as usize];
-        for (u, k) in keys.iter().enumerate() {
+        crate::cell_ends(&mut self.start);
+        self.items.resize(self.start[cells] as usize, 0);
+        for (u, k) in self.keys.iter().enumerate().rev() {
             if let Some(k) = k {
                 let c = index(*k);
-                self.items[fill[c] as usize] = u as i32;
-                fill[c] += 1;
+                self.start[c] -= 1;
+                self.items[self.start[c] as usize] = u as i32;
             }
         }
-        self.start = start;
         true
     }
 

@@ -285,9 +285,19 @@ for ten seconds and more).
 
 ## Automated test modes
 
-`--perf-at=N` measures ten wall-clock seconds at normal speed after reaching N simulation
-seconds (use `--timescale=5` to fast-forward). It also works without fast-forwarding. The
-report includes per-tick median, p95 and maximum, mean system costs, and land-path query
+`--perf-at=N` waits N wall-clock seconds after loading and then measures ten wall-clock
+seconds at normal speed. For a repeatable comparison on a standalone host, add
+`--perf-ticks=M` and use the sim profile (one tick per frame). This uses simulation
+seconds for the warmup and counts M ticks in place of `--perf-duration`. Separate
+server and client processes keep their wall-clock windows.
+
+This measures 900 ticks after three simulated seconds, with a fixed seed and 500 soldiers.
+
+```sh
+python tools/launch.py sim -- --scenario=stress --units=500 --stress-mode=combat --seed=3 --team=-1 --perf-at=3 --perf-ticks=900
+```
+
+The report includes per-tick median, p95, p99 and maximum, mean system costs, and land-path query
 counts, total time, maximum time and full-grid search count. Path time is nested inside
 the calling system's time; do not add it to the total. Headless FPS is zero because no
 frames are rendered. The overlay's game-logic bar is time per rendered frame, which can
