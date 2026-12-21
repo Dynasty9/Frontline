@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/lighter-shadows-for-distant-soldiers.md",
+  "summary": "Each group of distant soldiers casts through a shadows-only instance of the same MultiMesh at half its level-of-detail bias, instead of casting at the detail the view draws.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Less to draw with nothing to see on screen: shown by triangle counts and matched pictures (in the pull request) and tests/unit/distant_men_bounds.gd.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

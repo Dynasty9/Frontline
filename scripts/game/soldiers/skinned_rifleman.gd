@@ -129,6 +129,7 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 				var skin := LightProbes.skin_material(material)
 				skin.set_shader_parameter("man_key", side_key)
 				mesh.set_surface_override_material(surface, skin)
+			SoldierLevels.cast_through_lighter(mesh)
 
 	skeleton = visual.find_children("*", "Skeleton3D", true, false)[0]
 	MocapCharacter.still_unless_posed(skeleton)

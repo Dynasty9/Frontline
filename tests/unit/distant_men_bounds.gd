@@ -92,3 +92,25 @@ func test_men_hardly_moving_keep_their_box() -> void:
 	var box := _boxes()[0]
 	s.position.x += 0.5
 	eq(_boxes()[0], box, "the box after half a metre")
+
+
+func test_a_group_casts_its_shadow_through_a_lighter_twin() -> void:
+	_man(Vector3(30, 2, 30))
+	_man(Vector3(34, 2, 30))
+	_boxes()
+	var group: SoldierViewBatch.DrawGroup = batch._active[0]
+	var twins := group.node.get_children()
+	eq(twins.size(), 1, "one twin")
+	var twin: MultiMeshInstance3D = twins[0]
+	eq(group.node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "the men the eye sees cast nothing themselves")
+	eq(twin.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "the twin is never seen")
+	eq(twin.multimesh, group.mm, "the same men, where they stand, in the same box")
+	eq(twin.global_transform, group.node.global_transform, "the twin lies where they do")
+	check(twin.lod_bias < group.node.lod_bias, "their shadow is drawn lighter")
+	check(ModelLod.has_levels(group.mm.mesh), "with lighter versions for it to use")
+
+
+func test_a_mans_outline_casts_no_shadow() -> void:
+	var outline := batch._shape_for(batch.poses.keys()[0], Vector2i.ZERO, 0)
+	eq(outline.node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "the outline casts nothing")
+	eq(outline.node.get_child_count(), 0, "and has no twin that would")

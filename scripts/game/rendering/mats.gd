@@ -286,9 +286,9 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	var finish := kind.get_file().trim_prefix("cast_")
 	if finish in ["camo_tank", "camo_tank_rebel", "camo_ru", "abrams_olive", "abrams_sand", "abrams_scorched"]:
 		m.set_shader_parameter("worn_armour", true)
-		m.set_shader_parameter("wear_tex", load("res://assets/vehicles/steel-wear.jpg"))
+		m.set_shader_parameter("wear_tex", VehicleMaterials.image(VehicleMaterials.STEEL_WEAR))
 	if finish.begins_with("abrams_"):
-		m.set_shader_parameter("armour_field", load("res://assets/vehicles/abrams-weathering.png"))
+		m.set_shader_parameter("armour_field", VehicleMaterials.image(VehicleMaterials.ARMOUR_FIELD))
 	var p := MaterialPresets.of(kind)
 	if p.get("interior_rooms", false) and RenderingServer.get_current_rendering_method() != "gl_compatibility":
 		m.set_shader_parameter("room_atlas", load(WindowRooms.ATLAS))

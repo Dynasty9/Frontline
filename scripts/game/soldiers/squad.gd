@@ -353,26 +353,19 @@ func threat_points(origin: Vector3, n: int) -> Array:
 	var arr := []
 	if n <= 0:
 		return arr
-	# (Every man's sector check asks this, and a squad in a fight knows of
-	# dozens: which are in reach, the nearest first, is worked out natively
-	# over its flat copy of them, and only as many men are looked at as it
-	# takes to find n still fighting.)
 	if _tp_stale:
 		_copy_contacts()
 	if not _tp_t.is_empty():
-		for i in SquadBody.nearest_contacts(_tp_pos, _tp_t, origin, world.time, 15.0, 120.0):
-			var e := _tp_e[i]
-			if e.gone:
-				continue
-			var s := e as Soldier
-			if s != null and s.life != Soldier.Life.ALIVE:
-				continue
-			var p := _tp_pos[i]
-			var dx := p.x - origin.x
-			var dz := p.z - origin.z
-			arr.append([dx * dx + dz * dz, p])
-			if arr.size() >= n:
-				break
+		# A sector needs three marks. Only ask for the rest if too many of
+		# the nearest have fallen. Keep our place so nobody is counted twice.
+		var short := n <= SquadBody.SHORTLIST
+		var ids := SquadBody.nearest_contacts(_tp_pos, _tp_t, origin, world.time, 15.0, 120.0, short)
+		_add_sightings(arr, origin, n, ids, 0)
+		if short and arr.size() < n and ids.size() == SquadBody.SHORTLIST and _tp_t.size() > ids.size():
+			var all_ids := SquadBody.nearest_contacts(_tp_pos, _tp_t, origin, world.time, 15.0, 120.0, false)
+			_add_sightings(arr, origin, n, all_ids, ids.size())
+	if heard.is_empty():
+		return arr
 	for h: Variant in heard:
 		if world.time - float(h[1]) < 8.0:
 			var diff: Vector3 = h[0] - origin
@@ -383,6 +376,28 @@ func threat_points(origin: Vector3, n: int) -> Array:
 			break
 		out.append(arr[i][1] + Vector3(0, 1.5, 0))
 	return out
+
+
+## Sightings are already in range and in order. Only keep distances when
+## we have to weigh unseen shots against them as well.
+func _add_sightings(out: Array, origin: Vector3, n: int, ids: PackedInt32Array, start: int) -> void:
+	for k in range(start, ids.size()):
+		var i := ids[k]
+		var e := _tp_e[i]
+		if e.gone:
+			continue
+		var s := e as Soldier
+		if s != null and s.life != Soldier.Life.ALIVE:
+			continue
+		var p := _tp_pos[i]
+		if heard.is_empty():
+			out.append(p + Vector3(0, 1.5, 0))
+		else:
+			var dx := p.x - origin.x
+			var dz := p.z - origin.z
+			out.append([dx * dx + dz * dz, p])
+		if out.size() == n:
+			break
 
 
 ## `known` was changed other than through report() or _forget_stale_contacts().

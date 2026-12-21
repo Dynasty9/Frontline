@@ -986,10 +986,14 @@ row_api!(SquadBody, squads, [
         });
     }
 
+    #[constant]
+    const SHORTLIST: i32 = 4;
+
     /// Which of a squad's contacts (Squad._tp_pos, _tp_t) it has had word of
     /// in the last `max_age` seconds and within `reach` of `origin` on the
     /// ground, by their places in its lists, the nearest first (those as far
-    /// off as each other in the lists' order).
+    /// off as each other in the lists' order). For a sector check keep
+    /// just the first four: three threats and a spare if one has fallen.
     #[func]
     fn nearest_contacts(
         at: PackedVector3Array,
@@ -998,9 +1002,10 @@ row_api!(SquadBody, squads, [
         now: f64,
         max_age: f64,
         reach: f64,
+        shortlist: bool,
     ) -> PackedInt32Array {
         let (ox, oz) = (f64::from(origin.x), f64::from(origin.z));
-        let mut near: Vec<(f64, i32)> = (at.as_slice().iter())
+        let candidates = at.as_slice().iter()
             .zip(seen.as_slice())
             .enumerate()
             .filter_map(|(i, (p, t))| {
@@ -1010,8 +1015,25 @@ row_api!(SquadBody, squads, [
                 let (dx, dz) = (f64::from(p.x) - ox, f64::from(p.z) - oz);
                 let d2 = dx * dx + dz * dz;
                 (d2 <= reach * reach).then_some((d2, i as i32))
-            })
-            .collect();
+            });
+        if shortlist {
+            let mut best = [(f64::INFINITY, i32::MAX); Self::SHORTLIST as usize];
+            let mut len = 0;
+            for candidate in candidates {
+                if candidate >= best[best.len() - 1] {
+                    continue;
+                }
+                let mut i = len.min(best.len() - 1);
+                while i > 0 && candidate < best[i - 1] {
+                    best[i] = best[i - 1];
+                    i -= 1;
+                }
+                best[i] = candidate;
+                len = (len + 1).min(best.len());
+            }
+            return best[..len].iter().map(|&(_, i)| i).collect();
+        }
+        let mut near: Vec<_> = candidates.collect();
         near.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         near.iter().map(|&(_, i)| i).collect()
     }
