@@ -493,8 +493,8 @@ the shadow maps at 9 to 16 million triangles against 1 to 4 in the picture. The
 largest single mesh in a town and a wood was the scanned stump that lies,
 squashed, at the foot of every tree: 2,200 triangles a copy, since the importer
 calls its lighter versions 0.46 m off and more. Stumps now cast with the first
-of those, which measures at most 6 cm off, and root flares with one made by
-`JoinedLods` with the scan's cracks joined (`Woodland._cast_lighter`). Stumps
+of those, which measures at most 6 cm off, and root flares with one that
+`JoinedLods` makes with the scan's cracks joined (`Woodland._cast_lighter`). Stumps
 and flares, summed over the shadow maps, with the shadow maps' whole:
 
 | View | Stumps and flares | All shadows | Shadow draws |
