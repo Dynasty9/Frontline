@@ -3773,3 +3773,74 @@ Next, same battle, profiler off: `Nav.update_hier` 1.5 ms and
 `Nav.process_paths` 1.3 (most of both in `HNav`), and `Squad.building_contacts`
 0.4 to 0.5 for about 2 calls, which a native look over the floors could answer
 at once. `hnav.gd` and `squad.gd` are held by #1049.
+
+## Which house a man is in, asked natively (21 December 2026)
+
+A squad about to storm a house works out which house every enemy it knows of is
+in, and a man on his way to a door asks it of whoever he saw in there. At the
+height of a 480-man fight that is some 300 lookups a tick
+(`SoldierBrain.house_at`), each turning the man's place into every floor's own
+axes in script.
+
+- `StructureGrid`, the native copy of the world's index, lists the houses'
+  floors on their own too, and `floor_at` says which one a spot is on.
+- Within a centimetre of a floor's edge, or where two floors overlap, it leaves
+  the answer to the script, whose sums keep fewer figures. So does a player's
+  own copy of the battle, which has no such index.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+with the installed Rust (not the pinned 1.94), 480 men + 20 vehicles, map 2048,
+`--stress-generated`. Both builds side by side on the same battle, stepped one
+tick at a time in turn through the test port, combat from 30 s for 450 ticks,
+march from 25 s and idle from 10 s for 300, every battle on the same fingerprint
+throughout (checked every 75 ticks). Each function is timed by a temporary
+wrapper in both builds; ms a tick, main -> this, mean paired change (SE):
+
+| case | started first | the lookups | ticks quicker | `Squad.building_contacts`, with its lookups | whole tick, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3 | this | 0.70 -> 0.44, -0.26 (0.01) | 95% | 1.23 -> 1.02, -0.21 (0.02) | +0.03 (0.31) |
+| combat, seed 5 | main | 0.67 -> 0.40, -0.27 (0.01) | 98% | 1.16 -> 0.94, -0.22 (0.02) | -0.37 (0.31) |
+| combat, seed 7 | this | 0.81 -> 0.43, -0.38 (0.02) | 96% | 1.36 -> 1.05, -0.31 (0.03) | +0.67 (0.46) |
+| combat, seed 3, before merging main | main | 0.72 -> 0.41, -0.31 (0.01) | 98% | 1.33 -> 1.05, -0.29 (0.03) | -0.66 (0.34) |
+| combat, seed 5, before merging main | this | 0.71 -> 0.42, -0.29 (0.01) | 98% | 1.23 -> 1.00, -0.23 (0.02) | -0.41 (0.31) |
+| combat, seed 5, before merging main | main | 0.68 -> 0.40, -0.27 (0.01) | 96% | 1.17 -> 0.93, -0.23 (0.02) | -0.54 (0.38) |
+| combat, seed 7, before merging main | main | 0.82 -> 0.43, -0.40 (0.02) | 98% | 1.36 -> 1.02, -0.34 (0.02) | -0.93 (0.43) |
+| march, seed 3, before merging main | main | hardly any | | | +0.42 (0.22) |
+| idle, seed 3, before merging main | this | none | | | -0.06 (0.08) |
+| main against itself, combat, seed 5 | | 0.65 -> 0.67, +0.01 (0.01) | 50% | 1.12 -> 1.16, +0.03 (0.02) | +0.38 (0.33) |
+
+The first three rows are against main at 8e950f6, the rest against aa609e2.
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 30 --duration 12 --
+--stress-generated`, seed 3, at aa609e2, came out slower, so it was run again
+with the checkouts swapped, main being the build the tool counts as the change:
+
+| | soldiers, median paired change | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| this against main | +0.76 ms | 2 of 6 | +1.17 ms | 2 of 6 |
+| main against this | +1.41 ms | 1 of 6 | +1.82 ms | 1 of 6 |
+
+Whichever build sat in the tool's "this" place came out about 1 ms slower, three
+times what is being measured. Over the twelve rounds this change was the faster
+in 7, and half the difference between the two runs is -0.3 ms: in line with the
+timers, but no proof by itself. Swap the checkouts before believing the tool on
+a change under 1 ms.
+
+So the lookups cost 40 to 50% less: 0.26 to 0.4 ms a tick (about 1%) while
+houses are being fought over, and nothing at other times. The whole tick can't
+show that much, and no gain in the p95 was shown.
+
+Fights don't change: 80 of 80 fingerprints match main, and every behaviour
+counter (every 10 s; breach s2 and s4, town s2, attack s3, tactics s5, tank s1,
+trenches s2, naval s1, gdrill s1 and fire s1 for 60 s, every 15 s in AI battles
+on seeds 3 and 7 for 150 s). Test: `squad_contacts.gd` asks for the house at 6,000
+spots among 60 crowded floors, a quarter of them on or within 2 cm of an edge,
+with the native index and without, and needs the old search's answer each time.
+
+Next, same battle: the rest of `Squad.building_contacts`, 1 ms a tick for 4 to 5
+calls. Every contact is looked at, though only houses within 30 m of a man are
+ever stormed: leaving out whoever is far from the whole squad would save most of
+it. It waits for #1049, which changes `squad.gd`. `SoldierBrain.grenade_close` was
+measured at 5 us a look in #1070 and passed over; between 35 and 55 s of these
+battles, with 20 to 45 grenades about, it is 20 to 50 us, 0.6 to 1.7 ms a tick
+(with some noise from the machine), so it is worth measuring again there.
