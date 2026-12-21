@@ -4043,7 +4043,7 @@ grenades thrown, picked up, thrown back and gone off between them, half of them
 from the very edge of 7.5 m, and needs the grenade the old search found.
 
 Next, same battle and wrapper: `Squad.building_contacts`, 0.45 to 0.65 ms a tick
-between 30 and 50 s. Its cost is the contacts, 70 to 150 a call; only one in five
+between 30 and 50 s. Its cost is the contacts, 100 to 160 a call; only one in five
 is in a house, and what share of those houses is within a man's 30 m was not
 measured. An early return for squads with no house about would save nothing here:
 there was one near nearly every squad that asked. `SightLines.sees_vehicle` is
