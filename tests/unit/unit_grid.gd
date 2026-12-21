@@ -173,15 +173,6 @@ func _asks_after_despawns(use_grid: bool) -> Array:
 	return out
 
 
-func test_units_taken_off_in_the_tick_are_never_named() -> void:
-	if not ClassDB.class_exists("UnitGrid"):
-		return
-	var by_cells := _asks_after_despawns(false)
-	var by_grid := _asks_after_despawns(true)
-	for i in by_cells.size():
-		eq(by_grid[i], by_cells[i], "ask %d" % i)
-
-
 func test_near_misses_check_the_live_side_and_life_at_the_instant_of_the_shot() -> void:
 	var w := World.new()
 	w.grid = UnitGrid.new()
@@ -275,3 +266,12 @@ func test_overlapping_men_draw_the_same_dice_and_skip_a_flying_opponent() -> voi
 	eq(man._sep, push, "same push")
 	eq(w.rng.state, after, "same draws")
 	w.free()
+
+
+func test_units_taken_off_in_the_tick_are_never_named() -> void:
+	if not ClassDB.class_exists("UnitGrid"):
+		return
+	var by_cells := _asks_after_despawns(false)
+	var by_grid := _asks_after_despawns(true)
+	for i in by_cells.size():
+		eq(by_grid[i], by_cells[i], "ask %d" % i)
