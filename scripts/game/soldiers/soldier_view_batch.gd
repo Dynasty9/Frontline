@@ -30,6 +30,12 @@ const CELL := 64.0
 ## may be before it's drawn in again.
 const BOX_ROOM := 1.0
 const BOX_SLACK := 6.0
+## How much sooner the distant men's shadows step down their levels of detail
+## than the men the eye sees (a group's lod_bias): the sun draws every group
+## again into each of its shadow maps. Half, not the quarter that hulls and
+## houses cast at (ShadowProxies.SHADOW_LOD_BIAS): a man is thin, and at a
+## quarter his long shadow under a low sun is plainly thinner.
+const SHADOW_BIAS := 0.5
 var groups := {}
 var poses := {}
 var prototypes := {}
@@ -426,6 +432,10 @@ func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 	# (a man far off is drawn larger than life, so his group keeps that much more detail)
 	node.lod_bias = Soldier.VIEW_GROW
 	node.position = Vector3(cell.x * CELL, 0, cell.y * CELL)
+	# (an outline casts no shadow, so only the men themselves need a twin that does;
+	# it shares their MultiMesh, so placing them and fitting their box moves both)
+	if shared:
+		ShadowProxies.cast_copies_through_proxy(node).lod_bias = node.lod_bias * SHADOW_BIAS
 	add_child(node)
 	var group := DrawGroup.new()
 	group.mm = mm
