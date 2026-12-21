@@ -30,6 +30,13 @@ const CELL := 64.0
 ## may be before it's drawn in again.
 const BOX_ROOM := 1.0
 const BOX_SLACK := 6.0
+## How much sooner the men's shadows step down their levels of detail than the
+## men do. These figures aren't only far off: men out of the picture whose
+## shadows fall into it, and men waiting for a model of their own, are drawn
+## with them as near as 15 m, each into up to four shadow maps. Half, not the
+## quarter of the other shadow twins (ShadowProxies.SHADOW_LOD_BIAS): at a
+## quarter a man's shadow visibly thins and loses its arms from 60 m.
+const SHADOW_LOD_BIAS := 0.5
 var groups := {}
 var poses := {}
 var prototypes := {}
@@ -426,6 +433,9 @@ func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 	# (a man far off is drawn larger than life, so his group keeps that much more detail)
 	node.lod_bias = Soldier.VIEW_GROW
 	node.position = Vector3(cell.x * CELL, 0, cell.y * CELL)
+	# (not the shapes of hidden men, which cast nothing)
+	if shared:
+		ShadowProxies.cast_copies_through_proxy(node).lod_bias = Soldier.VIEW_GROW * SHADOW_LOD_BIAS
 	add_child(node)
 	var group := DrawGroup.new()
 	group.mm = mm

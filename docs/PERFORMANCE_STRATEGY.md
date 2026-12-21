@@ -469,6 +469,34 @@ triangles -20% at 18 m, -13% at 45 and -45% at 60, the same at 30, 90 and 140;
 in the picture -12% at 45 m and -20% at 60. Counts, not GPU time. The same
 holds for any mesh drawn through a MultiMesh at another scale than its own.
 
+**Done (the shared soldier figures' shadows, 21 December 2026).** The figures of
+`SoldierViewBatch` aren't only far off. Men out of the picture, whose shadows
+fall into it, and men waiting for a model of their own are drawn with them from
+15 m out, and they cast at the detail the view draws. They now cast through a
+shadows-only twin (`ShadowProxies.cast_copies_through_proxy`) at half the
+figures' `lod_bias`. An estimate over the scene (480 + 20, map 2048, High,
+30 s in, stand-in renderer), culled by the camera and the sun's four shadow
+maps, both ways on the same frame:
+
+| Battle | Figures' shadows, triangles | All shadows |
+| --- | --- | --- |
+| combat, seed 1 | 6.0M -> 4.0M | 12.6M -> 10.6M |
+| combat, seed 3 | 1.8M -> 1.3M | 5.3M -> 4.8M |
+| march, seed 2 | 0.77M -> 0.52M | 7.7M -> 7.5M |
+
+A run's camera follows the fight, so the same seed gives another frame each
+time: compare both ways on one frame, never two runs. GPU time and FPS were not
+measured. At a quarter, as the other twins have, the figures' shadows would be
+0.1M to 2.5M, but a man's shadow visibly thins and loses its arms from 60 m.
+
+What the same count puts next: in the picture, grass (1.7M to 3.5M triangles,
+the largest part in two of the three) and the shared figures (up to 3.1M); in the shadows,
+meshes hung on the world itself that cast without a proxy (0.6M to 2.0M; probably
+merged scenery's foliage, not looked into) and the men's own models (up to 1.6M, two draws a man in each shadow map). A lower `lod_bias`
+is a coarser mesh: an estimate that has it the other way round ranks the
+shadow twins first. And a group's box is set through the RenderingServer, so the
+MultiMesh's own `custom_aabb` is out of date: read `DrawGroup.box`.
+
 **The renderer's triangle counts leave out a MultiMesh's copies.** Measured in
 Forward+ on Godot 4.8: `RENDER_INFO_PRIMITIVES` counts one instance for each
 MultiMesh draw (a wall of 390 bags at 288 triangles counts as 288). Multiply by

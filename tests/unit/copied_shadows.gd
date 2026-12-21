@@ -1,6 +1,6 @@
 extends UnitTest
-## Tracks and sandbag walls, one shape drawn many times over, cast their
-## shadows through a shadows-only twin (ShadowProxies.cast_copies_through_proxy)
+## Tracks, sandbag walls and the men's shared figures, one shape drawn many
+## times over, cast their shadows through a shadows-only twin (ShadowProxies.cast_copies_through_proxy)
 ## that steps down its levels of detail sooner than what the eye sees.
 
 
@@ -39,3 +39,22 @@ func test_a_sandbag_wall_casts_through_a_lighter_twin() -> void:
 			seen += 1
 	check(seen > 0, "the wall is laid of bags")
 	wall.free()
+
+
+func test_the_shared_figures_cast_through_a_lighter_twin() -> void:
+	var world := World.new()
+	world.has_view = false
+	var batch := SoldierViewBatch.new()
+	batch.world = world
+	add_child(batch)
+	batch.set_process(false)
+	batch.prepare("rifleman", 0)
+	var pose: int = batch._types["rifleman"][0]
+	batch._make_pose(pose, "rifleman", 0, 0, 0)
+	_check_twin(batch._group_for(pose, Vector2i.ZERO).node, "a group of men")
+	# the shape of a hidden man is only drawn over what hides him
+	var outline := batch._shape_for(pose, Vector2i.ZERO, 0).node
+	eq(outline.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a hidden man's shape casts nothing")
+	eq(outline.get_child_count(), 0, "nor has it a twin that would")
+	batch.free()
+	world.free()
