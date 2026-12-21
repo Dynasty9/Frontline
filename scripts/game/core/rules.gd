@@ -1594,7 +1594,7 @@ func _seen_by(t: int, eyes: PackedVector4Array, nights: PackedFloat64Array) -> P
 	var g := world.terrain
 	var hills := PackedFloat32Array() if g.landform.heights.is_empty() else g.dh  # (as TerrainMap.ray_ground)
 	return SideSight.seen(t, eyes, nights, _vis_at, _vis_mid, _vis_hide, _vis_marks, VC, g.netted,
-			hills, g.trench, TerrainMap.H, g.landform.peak + 0.6, world)
+			hills, g.trench, g.landform.peak + 0.6, world, g.high_ground())
 
 
 func _picked_out(e: Entity) -> void:

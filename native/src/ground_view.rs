@@ -74,23 +74,31 @@ fn foot_speed(kind: u8) -> f64 {
     }
 }
 
+/// `v.floor() as i64`. The oldest processors the game runs on have no floor
+/// of their own, so f64::floor calls a library: four times a step of a line.
+#[inline(always)]
+pub(crate) fn whole(v: f64) -> i64 {
+    let cut = v as i64;
+    cut.saturating_sub(i64::from(cut as f64 > v))
+}
+
 /// TerrainMap's heights, two samples a metre, as TerrainMap.deform_at reads
 /// them (`dn` across, `h` metres from the map's middle to its edge).
-struct Heights<'a> {
-    dh: &'a [f32],
-    dn: i64,
-    h: f64,
-    dres: f64,
+pub(crate) struct Heights<'a> {
+    pub dh: &'a [f32],
+    pub dn: i64,
+    pub h: f64,
+    pub dres: f64,
 }
 
 impl Heights<'_> {
     /// TerrainMap.deform_at, sum for sum (GDScript's floats are doubles).
     #[inline(always)]
-    fn at(&self, p: Vector3) -> f64 {
+    pub(crate) fn at(&self, p: Vector3) -> f64 {
         let fx = (f64::from(p.x) + self.h) * self.dres - 0.5;
         let fz = (f64::from(p.z) + self.h) * self.dres - 0.5;
-        let x0 = (fx.floor() as i64).clamp(0, self.dn - 2);
-        let z0 = (fz.floor() as i64).clamp(0, self.dn - 2);
+        let x0 = whole(fx).clamp(0, self.dn - 2);
+        let z0 = whole(fz).clamp(0, self.dn - 2);
         let tx = (fx - x0 as f64).clamp(0.0, 1.0);
         let tz = (fz - z0 as f64).clamp(0.0, 1.0);
         let i = (z0 * self.dn + x0) as usize;
@@ -99,6 +107,225 @@ impl Heights<'_> {
         let a = g(i) + (g(i + 1) - g(i)) * tx;
         let b = g(below) + (g(below + 1) - g(below)) * tx;
         a + (b - a) * tz
+    }
+}
+
+/// The ground a line is walked over: the heights, and the trench cells (`n`
+/// across the map), whose floor is the world's to say.
+pub(crate) struct Lie<'a> {
+    pub heights: Heights<'a>,
+    pub trench: &'a [u8],
+    pub n: i64,
+}
+
+impl Lie<'_> {
+    /// The row or column of the map's cells a place is in (TerrainMap.idx_of).
+    #[inline(always)]
+    fn along(&self, v: f32) -> i64 {
+        whole(f64::from(v) + self.heights.h).clamp(0, self.n - 1)
+    }
+
+    #[inline(always)]
+    pub(crate) fn dug(&self, p: Vector3) -> bool {
+        self.trench[(self.along(p.z) * self.n + self.along(p.x)) as usize] > 0
+    }
+
+    #[inline(always)]
+    pub(crate) fn on_map(&self, p: Vector3) -> bool {
+        let h = self.heights.h;
+        f64::from(p.x.abs()) <= h && f64::from(p.z.abs()) <= h
+    }
+}
+
+/// How many cells (metres) of the map are in a square of HighGround, a side.
+const SQUARE: i64 = 8;
+
+/// The highest the ground gets in each 8 m square of the map (TerrainMap.high),
+/// so that a line passing over all of it needn't ask how high it is anywhere
+/// in it. The heights of a 2 km map are 64 MB, a row of them 16 KB, and a line
+/// walked over them mostly waited for memory, a step at a time; these are 256
+/// KB, and most steps of most lines need nothing else.
+///
+/// A square is worked out when a line first comes to it, and kept until the
+/// ground there is raised or dug (forget). Ground that has only been lowered
+/// since is still under what's kept.
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+pub struct HighGround {
+    base: Base<RefCounted>,
+    /// squares across the map
+    across: i64,
+    /// no number: not worked out. Endless: a trench is dug in it, whose floor
+    /// is the world's to say.
+    top: Vec<f32>,
+}
+
+impl HighGround {
+    /// Whether `p`, on the map, is surely above the ground and over no trench.
+    #[inline(always)]
+    pub(crate) fn clears(&mut self, p: Vector3, lie: &Lie) -> bool {
+        let across = (lie.n + SQUARE - 1) / SQUARE;
+        if self.across != across {
+            self.across = across;
+            self.top = vec![f32::NAN; (across * across) as usize];
+        }
+        let (x, z) = (lie.along(p.x) / SQUARE, lie.along(p.z) / SQUARE);
+        let k = (z * across + x) as usize;
+        if self.top[k].is_nan() {
+            self.top[k] = Self::highest(x, z, lie);
+        }
+        p.y >= self.top[k]
+    }
+
+    /// No lower than Heights::at anywhere in square (x, z).
+    #[cold]
+    fn highest(x: i64, z: i64, lie: &Lie) -> f32 {
+        let to = |v: i64| ((v + 1) * SQUARE).min(lie.n);
+        for row in z * SQUARE..to(z) {
+            let row = row * lie.n;
+            let cells = (row + x * SQUARE) as usize..(row + to(x)) as usize;
+            if lie.trench[cells].iter().any(|&t| t > 0) {
+                return f32::INFINITY;
+            }
+        }
+        // (a place takes its height from the samples either side of it, so
+        // one more all round)
+        let g = &lie.heights;
+        let first = |v: i64| ((v * SQUARE) as f64 * g.dres - 0.5).floor() as i64;
+        let last = |v: i64| (to(v) as f64 * g.dres - 0.5).floor() as i64 + 1;
+        let on = |v: i64| v.clamp(0, g.dn - 1);
+        let mut top = f32::NEG_INFINITY;
+        for row in on(first(z))..=on(last(z)) {
+            let row = row * g.dn;
+            for &y in &g.dh[(row + on(first(x))) as usize..=(row + on(last(x))) as usize] {
+                top = top.max(y);
+            }
+        }
+        // (the sums between samples may round a hair over the higher one)
+        top + 0.001
+    }
+}
+
+#[godot_api]
+impl HighGround {
+    /// Where the line from `a` to `b` goes into the ground, and which way the
+    /// ground faces there (TerrainMap.ray_ground's walk, a metre at a time,
+    /// then halved in on): [place, normal], or nothing if it never does. The
+    /// ground in a trench is the world's to say (World.ground_y), so it is
+    /// asked there. Arrays not the map's size: nothing.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn line_hits(
+        &mut self,
+        a: Vector3,
+        b: Vector3,
+        dh: PackedFloat32Array,
+        dn: i64,
+        dres: f64,
+        trench: PackedByteArray,
+        n: i64,
+        h: f64,
+        world: Variant,
+    ) -> PackedVector3Array {
+        let mut out = PackedVector3Array::new();
+        let trench = trench.as_slice();
+        if dn < 2 || n < 1 || dh.len() as i64 != dn * dn || trench.len() as i64 != n * n {
+            return out;
+        }
+        let lie = Lie {
+            heights: Heights {
+                dh: dh.as_slice(),
+                dn,
+                h,
+                dres,
+            },
+            trench,
+            n,
+        };
+        let ground = &lie.heights;
+        // (TerrainMap._ray_height)
+        let height = |p: Vector3| {
+            if lie.dug(p) {
+                (world.try_to::<Gd<Object>>().ok())
+                    .and_then(|mut w| w.call("ground_y", &[p.to_variant()]).try_to::<f64>().ok())
+                    .unwrap_or_else(|| ground.at(p))
+            } else {
+                ground.at(p)
+            }
+        };
+        let line = Line::new(a, b);
+        let mut previous = 0.0;
+        for i in 1..=line.steps {
+            let t = line.share(i);
+            let p = line.at(i);
+            if lie.on_map(p) && !self.clears(p, &lie) && f64::from(p.y) < height(p) {
+                let mut lo = previous;
+                let mut hi = t;
+                for _ in 0..8 {
+                    let mid = (lo + hi) * 0.5;
+                    let q = along(a, b, mid);
+                    if f64::from(q.y) < height(q) {
+                        hi = mid;
+                    } else {
+                        lo = mid;
+                    }
+                }
+                let p = along(a, b, hi);
+                let (x, z) = (Vector3::RIGHT * 0.5, Vector3::BACK * 0.5);
+                let dx = ground.at(p + x) - ground.at(p - x);
+                let dz = ground.at(p + z) - ground.at(p - z);
+                let up = Vector3::new(-dx as f32, 1.0, -dz as f32);
+                let len = (up.x * up.x + up.y * up.y + up.z * up.z).sqrt();
+                out.push(p);
+                out.push(Vector3::new(up.x / len, up.y / len, up.z / len));
+                return out;
+            }
+            previous = t;
+        }
+        out
+    }
+
+    /// The ground has been raised, or a trench dug, in the cells from
+    /// (x0, z0) to (x1, z1): what's kept of the squares there is worked out
+    /// again when next asked for.
+    #[func]
+    fn forget(&mut self, x0: i64, z0: i64, x1: i64, z1: i64) {
+        // (a cell more all round: a square reads the samples just past it)
+        let on = |v: i64| v.div_euclid(SQUARE).clamp(0, (self.across - 1).max(0));
+        if self.top.is_empty() {
+            return;
+        }
+        for z in on(z0 - 1)..=on(z1 + 1) {
+            for x in on(x0 - 1)..=on(x1 + 1) {
+                self.top[(z * self.across + x) as usize] = f32::NAN;
+            }
+        }
+    }
+}
+
+/// A line walked over the ground a metre at a time (TerrainMap.ray_ground).
+pub(crate) struct Line {
+    a: Vector3,
+    b: Vector3,
+    pub steps: i64,
+}
+
+impl Line {
+    pub(crate) fn new(a: Vector3, b: Vector3) -> Self {
+        let to = b - a;
+        let steps = (f64::from((to.x * to.x + to.z * to.z).sqrt()).ceil() as i64).max(1);
+        Line { a, b, steps }
+    }
+
+    /// How far along it step `i` is, 0 to 1.
+    #[inline(always)]
+    fn share(&self, i: i64) -> f64 {
+        i as f64 / self.steps as f64
+    }
+
+    #[inline(always)]
+    pub(crate) fn at(&self, i: i64) -> Vector3 {
+        along(self.a, self.b, self.share(i))
     }
 }
 
@@ -276,80 +503,6 @@ impl GroundView {
             v[2] *= c;
         }
         values
-    }
-
-    /// Where the line from `a` to `b` goes into the ground, and which way the
-    /// ground faces there (TerrainMap.ray_ground's walk, a metre at a time,
-    /// then halved in on): [place, normal], or nothing if it never does. The
-    /// ground in a trench is the world's to say (World.ground_y), so it is
-    /// asked there. Arrays not the map's size: nothing.
-    #[func]
-    #[allow(clippy::too_many_arguments)]
-    fn line_hits(
-        a: Vector3,
-        b: Vector3,
-        dh: PackedFloat32Array,
-        dn: i64,
-        dres: f64,
-        trench: PackedByteArray,
-        n: i64,
-        h: f64,
-        mut world: Option<Gd<Object>>,
-    ) -> PackedVector3Array {
-        let mut out = PackedVector3Array::new();
-        let trench = trench.as_slice();
-        if dn < 2 || n < 1 || dh.len() as i64 != dn * dn || trench.len() as i64 != n * n {
-            return out;
-        }
-        let ground = Heights {
-            dh: dh.as_slice(),
-            dn,
-            h,
-            dres,
-        };
-        let cell = |v: f32| ((f64::from(v) + h).floor() as i64).clamp(0, n - 1);
-        // (TerrainMap._ray_height)
-        let mut height = |p: Vector3| {
-            if trench[(cell(p.z) * n + cell(p.x)) as usize] > 0 {
-                (world.as_mut())
-                    .and_then(|w| w.call("ground_y", &[p.to_variant()]).try_to::<f64>().ok())
-                    .unwrap_or_else(|| ground.at(p))
-            } else {
-                ground.at(p)
-            }
-        };
-        let to = b - a;
-        let count = (f64::from((to.x * to.x + to.z * to.z).sqrt()).ceil() as i64).max(1);
-        let mut previous = 0.0;
-        for i in 1..=count {
-            let t = i as f64 / count as f64;
-            let p = along(a, b, t);
-            if f64::from(p.x.abs()) <= h && f64::from(p.z.abs()) <= h && f64::from(p.y) < height(p)
-            {
-                let mut lo = previous;
-                let mut hi = t;
-                for _ in 0..8 {
-                    let mid = (lo + hi) * 0.5;
-                    let q = along(a, b, mid);
-                    if f64::from(q.y) < height(q) {
-                        hi = mid;
-                    } else {
-                        lo = mid;
-                    }
-                }
-                let p = along(a, b, hi);
-                let (x, z) = (Vector3::RIGHT * 0.5, Vector3::BACK * 0.5);
-                let dx = ground.at(p + x) - ground.at(p - x);
-                let dz = ground.at(p + z) - ground.at(p - z);
-                let up = Vector3::new(-dx as f32, 1.0, -dz as f32);
-                let len = (up.x * up.x + up.y * up.y + up.z * up.z).sqrt();
-                out.push(p);
-                out.push(Vector3::new(up.x / len, up.y / len, up.z / len));
-                return out;
-            }
-            previous = t;
-        }
-        out
     }
 
     /// Holds the map's arrays as TerrainMap has them now (`n` cells
