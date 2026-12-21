@@ -168,3 +168,22 @@ func test_units_taken_off_in_the_tick_are_never_named() -> void:
 	var by_grid := _asks_after_despawns(true)
 	for i in by_cells.size():
 		eq(by_grid[i], by_cells[i], "ask %d" % i)
+
+
+func test_rebuilding_after_an_empty_tick_preserves_cell_order() -> void:
+	if not ClassDB.class_exists("UnitGrid"):
+		return
+	var grid: RefCounted = ClassDB.instantiate("UnitGrid")
+	var a := Node3D.new()
+	var b := Node3D.new()
+	var c := Node3D.new()
+	b.position.x = -48.0
+	for order: Array in [[a, b, c], [c, b, a]]:
+		var xz := PackedFloat64Array([0, 0, -48, 0, 0, 0])
+		check(grid.rebuild(12.0, order, xz, PackedInt32Array([0, 1, 0]), PackedByteArray([0, 0, 0])), "rebuild")
+		eq(grid.near(0.0, 0.0, 60.0, -1), [b, order[0], order[2]])
+		check(grid.rebuild(12.0, [], PackedFloat64Array(), PackedInt32Array(), PackedByteArray()), "empty tick")
+		eq(grid.near(0.0, 0.0, 60.0, -1), [])
+	a.free()
+	b.free()
+	c.free()
