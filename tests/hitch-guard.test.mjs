@@ -90,12 +90,14 @@ test("the budget check names what's over it", () => {
 });
 
 /** The C library's settings for taking memory from the kernel 64 MB at a time
- * and not handing it back (see the top). They are glibc's own (mallopt(3)),
- * so they mean nothing to other systems. */
+ * and not handing it back, and for keeping a finished thread's stack for the
+ * next one (every building built in slices has a thread: SlicedBuild). See the
+ * top. They are glibc's own, so they mean nothing to other systems. */
 const BIG_STEPS = {
   MALLOC_TOP_PAD_: String(64 << 20),
   MALLOC_TRIM_THRESHOLD_: String(4 * 1024 ** 3),
   MALLOC_MMAP_THRESHOLD_: String(32 << 20),
+  GLIBC_TUNABLES: `glibc.pthread.stack_cache_size=${1 << 30}`,
 };
 
 /** Plays the battle once, its hitch log at `log`: the battle's tally. */
