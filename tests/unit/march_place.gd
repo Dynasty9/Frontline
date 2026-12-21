@@ -1,8 +1,9 @@
 extends UnitTest
 ## A marching man whose place round the leader is behind a wall makes for the
 ## nearest spot to it a short search from the leader reaches. The search reads
-## the grid straight and keeps each open cell's distance, and must still come
-## to the same spot as the search done step by step.
+## the grid straight and keeps each open cell's distance, natively where there
+## is the extension, and both ways must still come to the same spot as the
+## search done step by step.
 
 
 ## The search as it was: every open cell's distance worked out again at each
@@ -89,6 +90,12 @@ func test_a_man_behind_a_wall_makes_for_the_same_spot() -> void:
 		var want := _by_the_book(sq, from, ideal)
 		var got := SquadMarch.reachable_place(sq, from, ideal)
 		assert(got == want, "the place from %s for %s: %s, by the book %s" % [from, ideal, got, want])
+		var a := nav.cell_of(from)
+		var b := nav.cell_of(ideal)
+		if not nav.inf.is_point_solid(a):
+			var cell := nav.inf.nearest_reached(a, b)
+			var in_script := nav.inf._nearest_reached(a, b)
+			assert(cell == in_script, "from cell %s for %s: %s, in script %s" % [a, b, cell, in_script])
 		if not nav.walkable(ideal):
 			flooded += 1
 		if got != ideal and got != from:

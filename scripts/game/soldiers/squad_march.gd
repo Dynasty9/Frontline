@@ -212,8 +212,8 @@ static func ground_shape(sq: Squad, p: Vector3, dir: Vector3) -> String:
 
 ## The place to make for: `ideal` if the leader's way reaches it in a
 ## straight line, otherwise the nearest point to it a short search from
-## `from` reaches (64 cells: the far side of a long wall is out of reach,
-## and so he stays on the leader's side of it).
+## `from` reaches (NavRaster.nearest_reached: the far side of a long wall is
+## out of reach, and so he stays on the leader's side of it).
 static func reachable_place(sq: Squad, from: Vector3, ideal: Vector3) -> Vector3:
 	var nav: Nav = sq.world.nav
 	if nav.walkable(ideal) and nav._line_free(from, ideal, false):
@@ -223,55 +223,5 @@ static func reachable_place(sq: Squad, from: Vector3, ideal: Vector3) -> Vector3
 	var aim := nav.cell_of(ideal)
 	if g.is_point_solid(start):
 		return from
-	# (a squad hemmed in by walls asks this for most of its men in a tick,
-	# so the grid is read here directly and each open cell keeps how far it
-	# is from the place, worked out once as it's found rather than at every
-	# step; the cells, their order and the ties come out just as before)
-	var solid := g.solid  # (read only: no copy is made)
-	var n := g.side
-	var best := start
-	var bd := Vector2(start - aim).length_squared()
-	var seen := {start.y * n + start.x: true}
-	var open: Array[Vector2i] = [start]
-	var near := PackedFloat64Array([bd])
-	var steps := 0
-	while not open.is_empty() and steps < 64:
-		# (greedy: always on from the open cell nearest the place, the
-		# first found of those as near)
-		var bi := 0
-		var bo := INF
-		for i in near.size():
-			var dq := near[i]
-			if dq < bo:
-				bo = dq
-				bi = i
-		var c: Vector2i = open[bi]
-		open.remove_at(bi)
-		near.remove_at(bi)
-		steps += 1
-		if bo < bd:
-			bd = bo
-			best = c
-			if c == aim:
-				break
-		for dz in range(-1, 2):
-			var qz := c.y + dz
-			if qz < 0 or qz >= n:
-				continue  # (off the map counts as solid)
-			for dx in range(-1, 2):
-				if dx == 0 and dz == 0:
-					continue
-				var qx := c.x + dx
-				if qx < 0 or qx >= n:
-					continue
-				var qi := qz * n + qx
-				if seen.has(qi) or solid[qi] != 0:
-					continue
-				# (no cutting a corner between two solid cells)
-				if dx != 0 and dz != 0 and (solid[c.y * n + qx] != 0 or solid[qz * n + c.x] != 0):
-					continue
-				seen[qi] = true
-				var q := Vector2i(qx, qz)
-				open.append(q)
-				near.append(Vector2(q - aim).length_squared())
+	var best := g.nearest_reached(start, aim)
 	return ideal if best == aim else nav.center(best)
