@@ -3945,6 +3945,10 @@ timers, ms, main -> this:
 | combat, seed 7, 480 + 20, from 30 s | main | 3.13 -> 3.15 | +0.02 (0.05) | 49% | +1.12 (0.37) |
 | the same | this | 2.82 -> 2.80 | -0.02 (0.04) | 57% | -0.32 (0.32) |
 | main against itself, combat, seed 5, 480 + 20, from 10 s | | 2.31 -> 2.27 | -0.04 (0.03) | 53% | -0.18 (0.19) |
+| with #1049 in both: idle, seed 3, from 10 s | main | 0.46 -> 0.34 | -0.12 (0.01) | 96% | -0.07 (0.07) |
+| idle, seed 5, from 10 s | this | 0.51 -> 0.38 | -0.13 (0.01) | 93% | -0.15 (0.07) |
+| combat, seed 5, 240 + 64, from 30 s | main | 4.31 -> 4.05 | -0.26 (0.05) | 76% | -0.28 (0.19) |
+| combat, seed 5, 480 + 20, from 30 s | this | 2.39 -> 2.35 | -0.04 (0.03) | 56% | +0.15 (0.32) |
 
 `tools/perf_ab.py --rounds 6 --warmup 8 --duration 6 -- --stress-generated`,
 seed 3, median paired change:
