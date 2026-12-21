@@ -4105,6 +4105,78 @@ being changed in `squad.gd`.
 Next in this step, ms a summary at the height of the fight: the orders of every
 squad 0.5, what the side's eyes have seen 0.5, the sort by age 0.4.
 
+## A route's two ends go into the graph and out for less (21 December 2026)
+
+Each route found afresh puts its start and its goal into the route graph, with a
+link to every entrance round them (some 40 to 45), searches, and takes them out
+again (`RouteGraph.path_between`). In a 480-man fight that took 140 to 190 us, of
+which the search itself was mostly 30 to 85.
+
+- Linking two points worked out afresh, for every neighbour of both, what a step
+  there costs at the least. A link only changes that for the two it joins
+  (`RouteGraph.join`), and an entrance has dozens of neighbours.
+- The ends and their links are gone before anyone else looks, so they are no
+  longer listed by id, and each entrance is looked up once.
+- The least any step costs is the same once the ends are out, so it is put back
+  as it was, not looked for again over all 180,000 points (0.4 ms) after a route
+  whose own end had been the cheapest.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at d612953. Both builds side by side on the same battle, stepped one tick at a
+time in turn through the test port, on the same fingerprint throughout (every 75
+ticks), timed by temporary lines in both; ms a tick, main -> this:
+
+| case | routes a tick | putting in, searching, taking out | mean paired change (SE) | ticks quicker | all of pathing, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 45 s, 450 ticks | 2.5 | 0.489 -> 0.326 | -0.163 (0.012) | 88% | -0.195 (0.032) |
+| the same, run again | 2.5 | 0.493 -> 0.333 | -0.161 (0.012) | 85% | -0.168 (0.040) |
+| combat, seed 5, from 40 s, 450 ticks | 1.7 | 0.438 -> 0.330 | -0.108 (0.009) | 82% | -0.062 (0.025) |
+| the same, checkouts swapped | 1.7 | 0.432 -> 0.322 | -0.111 (0.012) | 94% | -0.135 (0.029) |
+| combat, seed 7, from 40 s, 450 ticks | 1.2 | 0.397 -> 0.302 | -0.095 (0.011) | 62% | -0.061 (0.032) |
+| march, seed 5, from 15 s, 300 ticks | 1.1 | 0.094 -> 0.080 | -0.014 (0.004) | 48% | -0.005 (0.017) |
+| main against itself, combat, seed 5 | 1.7 | 0.424 -> 0.413 | -0.011 (0.008) | 47% | -0.019 (0.022) |
+
+(Ticks with no route count as not quicker: of those with one, 89 to 93% were in
+combat and 79% on the march.)
+
+`tools/perf_ab.py --mode combat --rounds 8 --warmup 30 --duration 10 --
+--stress-generated`, seed 3, median paired change:
+
+| | main | this | change | faster in |
+| --- | --- | --- | --- | --- |
+| pathing | 1.32 ms | 1.22 ms | -0.13 | 7 of 8 |
+| tick total | 27.73 ms | 27.40 ms | -1.30 | 5 of 8 |
+| tick p50 | 26.81 ms | 26.55 ms | -0.26 | 5 of 8 |
+
+A first run (`--warmup 38 --duration 12`) was stopped after two rounds to look
+into it, both a little slower (+0.01 and +0.05 ms of pathing).
+
+So a quarter to a third off these calls, 0.1 to 0.16 ms (about 0.5%) off the
+average fighting tick, and next to nothing on the march. The whole tick can't
+show that much, and no gain in its p95 was shown.
+
+Fights don't change: 74 of 74 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, trenches s2, town s2, tactics s5, tank
+s1, naval s1, roster s3 and bridge_ai s1 for 60 s, every 15 s in AI battles on
+seeds 3 and 7 for 150 s). Test: `route_graph.gd` puts 1,500 routes' ends into one
+graph natively and into its twin by calls; every route must be the same one.
+
+Tried and not kept: the search over one cluster's cells (`Grid::solve`, all of
+`costs_between` and `costs_from`, 1.3 to 1.6 ms a tick between them), on 24,000
+searches taken from a battle and run by themselves. What is left to go worked out
+for every cell first, with no divisions, was about 8% quicker (18.9 -> 17.4 us a
+repair's search), within what its runs differed by. Looking for an open cell
+rather than keeping its place was 10 to 15% slower: of the 510 times a search
+finds a better way to a cell, 190 are to one on the list already.
+
+The profiler overstates calls handed a whole map's cells: it put
+`NavRaster.disconnected` at 143 us and `nearest_reached` at 235 us a call, which
+timed in the battle are 13 and 7. Time one before going after it.
+
+Next: `_ground`, the ground under a man asked natively (0.35 to 0.4 ms a tick, see
+#1096), once #1082 lets go of `soldier.gd`.
+
 ## What shows of a man, worked out from his native row (21 December 2026)
 
 A step towards the soldier's target search in Rust: what shows of a man to
