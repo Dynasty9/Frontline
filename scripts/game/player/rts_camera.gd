@@ -106,7 +106,13 @@ var bookmarks := {}
 var shadow := 0
 
 
+## Which scenery can throw a shadow into the view.
+var sun_reach := SunReach.new()
+
+
 func _ready() -> void:
+	sun_reach.world = world
+	add_child(sun_reach)
 	cam = Camera3D.new()
 	cam.fov = _lens_fov()
 	cam.near = 0.3
