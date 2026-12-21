@@ -153,9 +153,11 @@ func setup(character: SkinnedRifleman) -> void:
 			crouch_offsets.append(offset)
 	if measured.is_empty():
 		_setups[actor.model_asset] = {"grip": support_grip, "phases": phase_offsets, "crouch": crouch_offsets}
-		# (the first man's tables for what anyone might do next, rather than a
-		# hitch the first time someone crouches or reloads)
+		# (the first man's tables for what anyone might do next, behind the
+		# loading screen, rather than a hitch the first time someone stands,
+		# walks, runs or sidesteps up close, crouches or reloads)
 		var common: Array[String] = [PACK + "reloading", "mixamo_activities__Rifle_Stand_To_Kneel", "mixamo_activities__Rifle_Kneel_To_Stand"]
+		for clip: String in LOCOMOTION: common.append(PACK + clip)
 		if has_crouch_pack:
 			for direction: Variant in CROUCH_DIRECTIONS: common.append(CROUCH_PACK + direction)
 		for clip in common:
