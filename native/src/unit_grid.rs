@@ -3,6 +3,7 @@ use std::hash::{BuildHasherDefault, Hasher};
 
 use godot::classes::Node3D;
 use godot::prelude::*;
+use godot::sys;
 
 use crate::soldier_body::{
     neighbour, row_of, skips_round, squad_row, Row, LIFE_ALIVE, LIFE_DEAD, LIFE_HIDDEN,
@@ -34,7 +35,71 @@ impl Hasher for IdHasher {
 #[derive(Clone)]
 struct Unit {
     node: Gd<Node3D>,
+    // the unit as the scripts gave it: what a list hands back to them (making
+    // one from the node looks it up in the engine again)
+    given: Variant,
     row: Option<Row>,
+}
+
+/// Reads where a unit stands. A big fight asks thousands of times a tick, and
+/// before each call the bindings look the unit up in the engine's list of
+/// everything alive, which costs several times the read itself. A soldier's
+/// row says as much for less: it's freed with him, and what was held of it no
+/// longer fits (`neighbour`). So a man whose row still stands has his position
+/// read straight from the engine. Anyone else goes through the bindings, which
+/// check him as they always did.
+#[derive(Clone, Copy)]
+struct Whereabouts {
+    get_position: sys::GDExtensionMethodBindPtr,
+    call: unsafe extern "C" fn(
+        sys::GDExtensionMethodBindPtr,
+        sys::GDExtensionObjectPtr,
+        *const sys::GDExtensionConstTypePtr,
+        sys::GDExtensionTypePtr,
+    ),
+}
+
+impl Whereabouts {
+    /// None if the engine doesn't know Node3D.get_position by its hash.
+    fn find() -> Option<Whereabouts> {
+        let class = StringName::from("Node3D");
+        let method = StringName::from("get_position");
+        // SAFETY: the engine is up (a func of a registered class is running),
+        // and both names are live StringNames.
+        let get_position = unsafe {
+            sys::interface_fn!(classdb_get_method_bind)(
+                class.string_sys(),
+                method.string_sys(),
+                3360562783,
+            )
+        };
+        (!get_position.is_null()).then(|| Whereabouts {
+            get_position,
+            call: sys::interface_fn!(object_method_bind_ptrcall),
+        })
+    }
+}
+
+impl Unit {
+    fn position(&self, ask: Option<Whereabouts>) -> Vector3 {
+        let there = self.row.is_some_and(|row| neighbour(row).is_some());
+        let Some(ask) = ask.filter(|_| there) else {
+            return self.node.get_position();
+        };
+        let mut at = Vector3::ZERO;
+        // SAFETY: the node is a Node3D (checked when it was met) and alive:
+        // his row is freed with the soldier who owns it, and it hasn't been.
+        // get_position takes nothing and answers with a Vector3.
+        unsafe {
+            (ask.call)(
+                ask.get_position,
+                self.node.obj_sys(),
+                std::ptr::null(),
+                &mut at as *mut Vector3 as sys::GDExtensionTypePtr,
+            );
+        }
+        at
+    }
 }
 
 /// Every soldier (not hidden) and vehicle, filed in square cells by where it
@@ -70,6 +135,8 @@ pub struct UnitGrid {
     keys: Vec<Option<(i64, i64)>>,
     // (the names enemy_squads reads off each soldier, made once)
     names: Option<(StringName, StringName)>,
+    // (how a man's position is read: found with the first units filed)
+    ask: Option<Whereabouts>,
 }
 
 impl UnitGrid {
@@ -138,7 +205,7 @@ impl UnitGrid {
                         continue;
                     }
                     let Some(e) = &self.units[u] else { continue };
-                    let p = e.node.get_position();
+                    let p = e.position(self.ask);
                     let dx = p.x as f64 - x;
                     let dz = p.z as f64 - z;
                     if dx * dx + dz * dz <= r2 {
@@ -160,7 +227,7 @@ impl UnitGrid {
     ) -> VarArray {
         let mut out = VarArray::new();
         self.near_each(x, z, r, enemy_of, soldiers_only, not_team, |e| {
-            out.push(&e.node.to_variant())
+            out.push(&e.given)
         });
         out
     }
@@ -256,6 +323,7 @@ impl UnitGrid {
             return false;
         }
         self.cell = cell;
+        self.ask = self.ask.or_else(Whereabouts::find);
         self.team.extend_from_slice(team);
         self.soldier.extend(soldier.iter().map(|&s| s != 0));
         self.units.resize(n, None);
@@ -269,7 +337,8 @@ impl UnitGrid {
                 Some(e) => Some(e.clone()),
                 None => v.try_to::<Gd<Node3D>>().ok().map(|node| {
                     let row = if self.soldier[u] { row_of(&node) } else { None };
-                    let e = Unit { node, row };
+                    let given = v.clone();
+                    let e = Unit { node, given, row };
                     self.known.insert(id, e.clone());
                     e
                 }),
@@ -375,7 +444,7 @@ impl UnitGrid {
             {
                 continue;
             }
-            let at = unit.node.get_position();
+            let at = unit.position(self.ask);
             if in_reach(p, at, radius) {
                 return Some(unit.node.clone());
             }
@@ -396,7 +465,7 @@ impl UnitGrid {
             if id == own_id {
                 continue;
             }
-            let at = unit.node.get_position();
+            let at = unit.position(self.ask);
             if !in_reach(p, at, radius) {
                 continue;
             }
@@ -421,7 +490,7 @@ impl UnitGrid {
     #[func]
     fn by_line(&self, ax: f64, az: f64, bx: f64, bz: f64, w: f64) -> VarArray {
         let mut out = VarArray::new();
-        self.line_each(ax, az, bx, bz, w, |e| out.push(&e.node.to_variant()));
+        self.line_each(ax, az, bx, bz, w, |e| out.push(&e.given));
         out
     }
 
@@ -433,10 +502,9 @@ impl UnitGrid {
     fn by_line_within(&self, ax: f64, az: f64, bx: f64, bz: f64, w: f64, reach: f64) -> VarArray {
         let mut out = VarArray::new();
         self.line_each(ax, az, bx, bz, w, |unit| {
-            let e = &unit.node;
-            let p = e.get_position();
+            let p = unit.position(self.ask);
             if flat_dist_to_segment(p.x as f64, p.z as f64, ax, az, bx, bz) <= reach {
-                out.push(&e.to_variant());
+                out.push(&unit.given);
             }
         });
         out
@@ -461,7 +529,7 @@ impl UnitGrid {
                 if unit.row.is_some_and(|row| skips_round(row, team)) {
                     return;
                 }
-                let p = unit.node.get_position() + Vector3::UP;
+                let p = unit.position(self.ask) + Vector3::UP;
                 let closest = if l2 < 0.0001 {
                     a
                 } else {
@@ -470,7 +538,7 @@ impl UnitGrid {
                 };
                 let d = f64::from(p.distance_to(closest));
                 if d < radius {
-                    out.push(&unit.node.to_variant());
+                    out.push(&unit.given);
                     out.push(&d.to_variant());
                 }
             },

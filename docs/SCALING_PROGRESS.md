@@ -4048,3 +4048,50 @@ Anything new that raises the ground or digs a trench must call
 Next: `VehicleGunnery._candidates` (190 us a look round, one a tick with 20
 vehicles, profiler on) scores every enemy in reach though the crew look at eight
 at most. Larger, and spread thin: `HNav._relink` (1.1 ms with all it calls).
+
+## Where a man stands, read without looking him up first (21 December 2026)
+
+Everything that asks who is near a spot (`UnitGrid`: rounds passing men, the
+squads a shot wakes, men keeping apart, crews looking round) reads where each
+man in the cells stands now. Before every call the bindings look the man up in
+the engine's list of everything alive, to be sure he hasn't been freed, and
+that costs several times the read.
+
+- A soldier's row in `SoldierBody`'s table is freed with him, and what was held
+  of it no longer fits (`neighbour`). So a man whose row still stands has his
+  position read straight from the engine (`Whereabouts`). A vehicle, or a man
+  whose row is gone, is read through the bindings with their check, as before.
+- A list hands back the units as the scripts gave them when they were filed,
+  rather than making each anew from its node, which looked him up once more.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at 58d627e, each build with its own native library. Both builds side by side on
+the same battle, one tick at a time in turn through the test port, on the same
+fingerprint throughout (every 75 ticks). Six of the grid's calls (`near`,
+`soldiers`, `enemy_squads`, `near_misses`, `separation`, `melee_candidate`)
+timed by temporary lines in both; ms a tick, main -> this:
+
+| case | started first | ticks | the six together | separation | near | soldiers | enemy squads |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 40 s | main | 450 | 0.92 -> 0.66 | 0.175 -> 0.134 | 0.122 -> 0.065 | 0.158 -> 0.089 | 0.310 -> 0.237 |
+| combat, seed 5, from 40 s | this | 450 | 0.90 -> 0.66 | 0.186 -> 0.142 | 0.119 -> 0.063 | 0.121 -> 0.068 | 0.317 -> 0.236 |
+| combat, seed 7, from 40 s | main | 450 | 0.88 -> 0.62 | 0.162 -> 0.123 | 0.117 -> 0.061 | 0.131 -> 0.072 | 0.323 -> 0.238 |
+| march, seed 3, from 20 s | this | 300 | 0.35 -> 0.32 | 0.153 -> 0.134 | 0.048 -> 0.032 | 0.022 -> 0.022 | 0.011 -> 0.011 |
+| idle, seed 3, from 10 s | main | 300 | 0.24 -> 0.21 | 0.127 -> 0.111 | 0.010 -> 0.010 | 0.007 -> 0.001 | 0.005 -> 0.006 |
+
+PERFAB
+
+Fights don't change: FINGERPRINTS. Test: `unit_grid.gd` frees men in the middle
+of a tick and puts newcomers in their rows; neither may be found, and the grid
+must answer as the world's own cells do.
+
+**Left for the owner to decide.** The bindings can be built without that check
+anywhere (`features = ["safeguards-release-disengaged"]` in `native/Cargo.toml`).
+Three paired runs of the whole tick, the main thread's CPU time, main against
+main built that way: 27.38 -> 25.94 (-1.44, SE 0.30), 28.14 -> 27.34 (-0.81, SE
+0.27, started the other way round) and 31.20 -> 30.52 ms (-0.69, SE 0.39), every
+fingerprint the same; so perhaps 3 to 5% of a fighting tick, more than this
+change takes. Not done here, as it gives something up: native code that touches
+something already freed logs an error today and play goes on, and without the
+check it could crash the game or quietly corrupt it.
