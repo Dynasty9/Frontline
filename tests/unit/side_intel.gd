@@ -1,7 +1,7 @@
 extends UnitTest
 ## The side's map intel (Rules.team_summary) takes each enemy's freshest
-## report from the squads' flat copies of what they know
-## (Squad.freshest_contacts), and looks at the man only once it has it. That
+## report from the squads' flat copies of what they know (Rules.reported,
+## SideIntel natively), and looks at the man only once it has it. That
 ## must give what going over every squad's `known` gave: the same enemies,
 ## where the freshest report put them, how old it is, in the same order,
 ## whatever mix of shared, stale, fallen and gone contacts the squads hold.
@@ -25,17 +25,11 @@ func _as_before(squads: Array[Squad], now: float) -> Dictionary:
 
 ## The way team_summary gathers it now.
 func _as_now(squads: Array[Squad], now: float) -> Dictionary:
-	var fresh_age := {}
-	var fresh_pos := {}
-	var fresh_e := {}
-	for s in squads:
-		s.freshest_contacts(now, 90.0, fresh_age, fresh_pos, fresh_e)
 	var intel := {}
-	for id: Variant in fresh_e:
-		var e: Variant = fresh_e[id]
-		if e == null or e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
-			continue
-		intel[id] = [fresh_pos[id], fresh_age[id]]
+	var told := Rules.reported(squads, now)
+	for id: Variant in told:
+		eq(told[id][1], "inf", "a man is shown as infantry")
+		intel[id] = [told[id][0], told[id][2]]
 	return intel
 
 
@@ -77,3 +71,28 @@ func test_the_same_intel_in_the_same_order_as_going_over_every_report() -> void:
 		eq(now.values(), was.values(), "step %d: where and how long ago" % step)
 		found += now.size()
 	check(found > 200, "enemies on the map over the run: %d" % found)
+
+
+## What a side has in the field is counted for both sides in one pass.
+func test_each_side_is_counted_on_its_own() -> void:
+	var world := World.new()
+	var rules := Rules.new(world)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	var want := [0, 0]
+	for i in 200:
+		var man := Soldier.new()
+		man.world = world
+		man.team = rng.randi_range(-1, 1)
+		man.life = [Soldier.Life.ALIVE, Soldier.Life.DOWNED, Soldier.Life.DEAD, Soldier.Life.SURRENDER, Soldier.Life.HIDDEN][rng.randi_range(0, 4)]
+		man.hidden_reason = ["", "tent", "tunnel_wait", "tunnel_travel", "vehicle"][rng.randi_range(0, 4)]
+		if rng.randf() < 0.1:
+			man.udef = {"bearer": true}
+		world.soldiers.append(man)
+		var counts := man.life == Soldier.Life.ALIVE or man.life == Soldier.Life.DOWNED \
+				or (man.life == Soldier.Life.HIDDEN and man.hidden_reason in ["tent", "tunnel_wait", "tunnel_travel"])
+		if man.team >= 0 and counts and not man.is_bearer():
+			want[man.team] += 1
+	check(want[0] > 20 and want[1] > 20, "men on both sides count: %s" % [want])
+	eq(Array(rules.used_by_side()), want, "both sides at once")
+	eq([rules.used(0), rules.used(1)], want, "and each asked for")
