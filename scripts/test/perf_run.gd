@@ -415,10 +415,18 @@ func tick() -> void:
 	if _started and OS.has_environment("FL_DEBUG_HIDE"):
 		_debug_hide(OS.get_environment("FL_DEBUG_HIDE").split(","))
 	var pt := float(args["perf-at"])
-	if _ready_ms >= 0 and Time.get_ticks_msec() - _ready_ms >= pt * 1000.0 and not _started:
-		_start()
-	elif _t0 > 0 and Time.get_ticks_msec() - _t0 > maxf(1.0, float(args.get("perf-duration", 10))) * 1000.0:
-		_report()
+	# A standalone host at --fixed-fps 30 can measure the same ticks on
+	# every machine. Separate server and client processes share wall time.
+	var ticks := int(args.get("perf-ticks", 0)) if world.srv and not LocalServer.child else 0
+	if _ready_ms >= 0 and not _started:
+		var warm: bool = world.time >= pt if ticks > 0 else Time.get_ticks_msec() - _ready_ms >= pt * 1000.0
+		if warm:
+			_start()
+	elif _t0 > 0:
+		var duration := maxf(1.0, float(args.get("perf-duration", 10)))
+		var done: bool = world.measured_ticks.size() >= ticks if ticks > 0 else Time.get_ticks_msec() - _t0 > duration * 1000.0
+		if done:
+			_report()
 
 
 ## One frame of the measured stretch: its length, and every few frames the

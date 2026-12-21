@@ -3568,3 +3568,78 @@ costs are in the soldiers' own tick (`Soldier._alive`, `_weapon_tick_work`,
 `_move_tick_work`: 1.2, 0.7 and 0.6 ms of their own on the march, profiler on).
 `soldier.gd` is held by #1049, so they wait for that. In trench fights,
 `World.ground_y` is 0.44 of 3.5 ms; `world.gd` is held by it too.
+
+## The open ground a squad is placed on, asked for in one call (21 December 2026)
+
+When a squad is sent somewhere or takes its next rush, `TerrainMap.slots` finds
+its men places: 0.7 to 0.8 squads a tick at the height of a 480-man fight, 0.6
+ms each. The largest part of that was `_formation_ground`, which asked of each
+of some hundred cells round the spot, one at a time in script, whether a man can
+stand there and walk straight to it.
+
+- `NavCells.places_round` answers that for the whole circle in one call, with
+  the line walk `Nav._line_free` already used, on the grid it already kept.
+  Water on the way, and a squad put down in a trench, are still left to the
+  scripts, cell by cell.
+- Whether a cell has cover from the threat is asked only where it has any.
+- A player's own copy of the battle (`FootGrid`) has no such grid, and its order
+  preview goes through the cells as before.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, each build
+with its own native library. Both builds side by side on the same battle,
+stepped one tick at a time in turn through the test port, 450 ticks (idle 300),
+every battle on the same fingerprint throughout (checked every 75 ticks).
+`TerrainMap.slots` is timed by a temporary line in both builds; ms, main -> this:
+
+| case | started first | a squad's places | every tick, mean paired change (SE) | ticks that place a squad, change (SE) | quicker | whole tick, every tick (SE) |
+| --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 30 s | main | 0.60 -> 0.40 | -0.15 (0.01) | -0.29 (0.01) | 98% | -0.36 (0.22) |
+| combat, seed 5, from 30 s | this | 0.60 -> 0.40 | -0.16 (0.01) | -0.28 (0.02) | 96% | -0.18 (0.24) |
+| combat, seed 7, from 30 s | main | 0.61 -> 0.41 | -0.16 (0.01) | -0.28 (0.02) | 98% | -0.15 (0.17) |
+| combat, seed 3, before merging main | this | 0.60 -> 0.40 | -0.15 (0.01) | -0.30 (0.01) | 99% | -0.15 (0.16) |
+| combat, seed 5, before merging main | main | 0.57 -> 0.37 | -0.17 (0.01) | -0.29 (0.02) | 99% | -0.18 (0.17) |
+| combat, seed 7, before merging main | this | 0.64 -> 0.43 | -0.16 (0.01) | -0.28 (0.02) | 97% | -0.16 (0.27) |
+| march, seed 3, from 25 s | main | 0.59 -> 0.31 | -0.02 (0.01) | -0.31 (0.03) | 100% | -0.15 (0.16) |
+| idle, seed 3, from 10 s | this | none placed | 0.00 | | | -0.05 (0.08) |
+| main against itself, combat, seed 5 | | 0.56 -> 0.57 | +0.01 (0.01) | +0.01 (0.01) | 52% | -0.12 (0.15) |
+
+The first three rows are against main at 8ffd9a3, the rest against bb70627.
+
+`tools/perf_ab.py --rounds 6 -- --stress-generated`, seed 3, against bb70627
+(combat `--warmup 25 --duration 8`, march 10 and 6, idle 6 and 6), median paired
+change:
+
+| mode | squads' step | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| combat | 1.44 -> 1.35 ms (-0.13) | 5 of 6 | -0.34 ms | 3 of 6 |
+| march | 1.85 -> 1.93 ms (+0.12) | 2 of 6 | +1.01 ms | 1 of 6 |
+| idle | 0.85 -> 0.90 ms (+0.06) | 1 of 6 | +0.43 ms | 1 of 6 |
+
+The march and idle came out slower, but at rest nothing here is ever called, and
+on the march all of it is 0.05 ms a tick. So those two were run again with the
+checkouts swapped, main now being the build the tool counts as the change:
+
+| mode, swapped | squads' step, main's change | main faster in | whole tick, main's change | main faster in |
+| --- | --- | --- | --- | --- |
+| march | +0.01 ms | 2 of 6 | +0.26 ms | 1 of 6 |
+| idle | +0.01 ms | 2 of 6 | +0.01 ms | 3 of 6 |
+
+Then it's main that is slower or level, so the difference is the bench's.
+
+So a third off placing a squad: 0.15 ms off the average fighting tick (about
+0.6%) and 0.3 off each of the half that place one. The whole tick was lower in
+all six fights side by side, but by no more than main against itself moves.
+
+Fights don't change: 106 of 106 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1, roster s3, sling s1 and bridge_ai s1 for 60 s,
+AI battles on seeds 3 and 7 for 150 s, a 480-man fight on seed 11 for 40 s).
+Test: `traversal.gd` asks for the ground round 600 spots among walls, water,
+fires and the map's edge, and needs each cell's answer to be what asking of it by
+itself says.
+
+Next in this step: the places behind cover (`Cover._round_squad`), 0.07 ms a tick
+with the profiler on. Outside it, what each vehicle works out every tick
+(`Vehicle.sim`, 2 ms a tick for 15 of them, profiler on, spread thin over some
+forty functions).
