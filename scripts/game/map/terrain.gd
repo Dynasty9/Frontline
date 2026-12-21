@@ -1512,6 +1512,9 @@ func best_spot_near(p: Vector3, r: float, from: Vector3, taken: Array, group_cen
 
 
 
+const ASK_EACH := 2  # (Nav.places_round: this cell's own checks have to say)
+
+
 ## All men in one order consider the same ground against the same threat.
 func _formation_ground(c: Vector3, radius: float, from: Vector3, search: Dictionary) -> Array:
 	var candidates := []
@@ -1522,21 +1525,37 @@ func _formation_ground(c: Vector3, radius: float, from: Vector3, search: Diction
 	var cz := cell / N
 	var ri := ceili(radius)
 	var nav: Variant = foot_nav()
+	# (the host asks the way to every cell in one call; a player's own copy,
+	# with no routes to ask, goes through them below)
+	var routes := nav as Nav
+	var asked := routes.places_round(c, radius) if routes != null else PackedByteArray()
+	var from_trench: bool = routes != null and routes.terrain != null and trench[cell] > 0
+	var k := -1
 	var indoors := search.has("house")
 	for z in range(maxi(0, cz - ri), mini(N, cz + ri + 1)):
 		for x in range(maxi(0, cx - ri), mini(N, cx + ri + 1)):
+			k += 1
+			var known: int = asked[k] if not asked.is_empty() else ASK_EACH
+			if known == 0:
+				continue
 			var i := z * N + x
 			if solid[i] > 0:
 				continue
-			# (group_spot, asked of a hundred cells in a row: the circle, then the way there)
 			var q := center(i)
-			var off := q - c
-			off.y = 0.0
-			if off.length_squared() > radius * radius or not nav.walkable(q) or not nav._line_free(c, q, false):
-				continue
+			# (along a trench he keeps to it, which is weighed cell by cell)
+			if known == ASK_EACH or (from_trench and trench[i] > 0):
+				# (group_spot, asked of a hundred cells in a row: the circle, then the way there)
+				var off := q - c
+				off.y = 0.0
+				if off.length_squared() > radius * radius or not nav.walkable(q) or not nav._line_free(c, q, false):
+					continue
 			if indoors and not _in_house(q, search):
 				continue
-			var cover := cover_vs(q, from) * 3.0
+			# (most ground has no cover, whichever way the threat is: cover_vs)
+			var level: int = cov[i] - 1
+			if level > NONE:
+				level = cover_vs(q, from)
+			var cover := level * 3.0
 			var dug := 2.5 if trench[i] > 0 else 0.0
 			candidates.append([q, cover, dug])
 			points.append(q)
