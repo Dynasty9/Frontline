@@ -411,15 +411,24 @@ func cap(team: int) -> int:
 
 
 func used(team: int) -> int:
-	var n := 0
+	return used_by_side()[team] if team == 0 or team == 1 else 0
+
+
+## What each side has in the field, counted against its cap, in one pass.
+func used_by_side() -> PackedInt32Array:
+	var n := PackedInt32Array([0, 0])
 	for s in world.soldiers:
-		if s.team != team or s.is_bearer():
+		var team := s.team
+		if team < 0 or team > 1:
 			continue
-		if s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.DOWNED or (s.life == Soldier.Life.HIDDEN and s.hidden_reason in ["tent", "tunnel_wait", "tunnel_travel"]):
-			n += 1
+		var life := s.life
+		if life != Soldier.Life.ALIVE and life != Soldier.Life.DOWNED and not (life == Soldier.Life.HIDDEN and s.hidden_reason in ["tent", "tunnel_wait", "tunnel_travel"]):
+			continue
+		if not s.is_bearer():
+			n[team] += 1
 	for v in world.vehicles:
-		if v.team == team:
-			n += int(v.vdef.cap)
+		if v.team == 0 or v.team == 1:
+			n[v.team] += int(v.vdef.cap)
 	return n
 
 
@@ -1647,6 +1656,7 @@ func _note_sighting(e: Entity, t: int) -> void:
 
 func team_summary() -> Array:
 	var out := []
+	var in_field := used_by_side()
 	for t in 2:
 		var fl := []
 		var sup := 0
@@ -1669,44 +1679,32 @@ func team_summary() -> Array:
 			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == SquadOrder.MOVE else ("bound" if s.technique == "bound" else s.order))
 			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(s.morale) if s.morale >= 0.0 else -1, s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
-		# (every squad of a side knows most of the same enemies: the freshest
-		# report of each is found first, from the squads' flat copies of what
-		# they know, and only those few are looked at. A man's or a vehicle's
-		# reports all name the same one, so whether he still counts is the
-		# same for each)
-		var intel := {}
-		var fresh_age := {}  # eid -> the freshest report's age
-		var fresh_pos := {}  # eid -> where it put him
-		var fresh_e := {}  # eid -> him
-		for s: Variant in world.squads.values():
-			if s.team == t:
-				s.freshest_contacts(world.time, 90.0, fresh_age, fresh_pos, fresh_e)
-		for id: Variant in fresh_e:
-			var e: Variant = fresh_e[id]
-			if e == null or e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
-				continue
-			var kind := "inf"
-			if e is Vehicle:
-				kind = String(MapSymbols.vehicle_symbol(e.vkind)[0])
-			elif e is Structure:
-				kind = "post"
-			intel[id] = [fresh_pos[id], kind, fresh_age[id]]
+		var telling: Array[Squad] = []
+		for s: Squad in world.squads.values():
+			if s.team == t and not s.known.is_empty():
+				telling.append(s)
+		var intel := reported(telling, world.time)
 		# and everything the side's eyes have seen - its towers, drones and
 		# recon flights as much as its men - where it was last seen
 		var sg: Dictionary = sighted[t]
 		for id: Variant in sg.keys():
 			var it: Array = sg[id]
-			var e2: Variant = it[0]
 			var age2: float = world.time - float(it[2])
-			if not is_instance_valid(e2) or e2.gone or (e2 is Soldier and e2.life != Soldier.Life.ALIVE) or age2 > 90.0:
+			if age2 > 90.0 or not is_instance_valid(it[0]):
+				sg.erase(id)
+				continue
+			var e2: Entity = it[0]
+			var man := e2 as Soldier
+			if e2.gone or (man != null and man.life != Soldier.Life.ALIVE):
 				sg.erase(id)
 				continue
 			if age2 < 2.0 or (intel.has(id) and float(intel[id][2]) <= age2):
 				continue  # in sight right now (drawn as itself), or a squad has a fresher report
-			intel[id] = [it[1], String(MapSymbols.vehicle_symbol(e2.vkind)[0]) if e2 is Vehicle else "inf", age2]
+			var v2 := e2 as Vehicle
+			intel[id] = [it[1], String(MapSymbols.vehicle_symbol(v2.vkind)[0]) if v2 != null else "inf", age2]
 		var il := intel.values()
 		if il.size() > 80:
-			il.sort_custom(func(a: Variant, b: Variant) -> bool: return float(a[2]) < float(b[2]))
+			il.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
 			il = il.slice(0, 80)
 		# the towns held: [eid, name, in the dump, status, supply a minute, the FOB its trucks run to]
 		var tl := []
@@ -1714,7 +1712,43 @@ func team_summary() -> Array:
 			if tn.team == t:
 				var to: String = tn.supply_parent.sname if tn.supply_parent and not tn.supply_parent.gone else ""
 				tl.append([tn.eid, tn.sname, int(tn.supply), tn.supply_status, int(round(tn.town_rate())), to])
-		out.append({"supply": sup, "units": used(t), "cap": cap(t), "fobs": fl, "up": upgrades[t].keys(), "sup": (support_ready[t] as Dictionary).duplicate(), "sq": sq, "intel": il,
+		out.append({"supply": sup, "units": in_field[t], "cap": cap(t), "fobs": fl, "up": upgrades[t].keys(), "sup": (support_ready[t] as Dictionary).duplicate(), "sq": sq, "intel": il,
 			"marks": (marks[t] as Array).duplicate(), "towns": tl, "inc": income(t),
 			"dg": world.delegation.summary(t) if world.delegation else [], "nk": nuke.summary()})
 	return out
+
+
+## Every enemy these squads of one side have had word of in the last 90 s, as
+## the map shows them: eid -> [where, what kind, how long ago], the freshest
+## report of each. (The squads know most of the same enemies: the freshest
+## reports are found first, natively, from the squads' flat copies of what they
+## know, and only those few are looked at. A man's or a vehicle's reports all
+## name the same one, so whether he still counts is the same for each.)
+static func reported(squads: Array[Squad], now: float) -> Dictionary:
+	var ids: Array[PackedInt64Array] = []
+	var times: Array[PackedFloat64Array] = []
+	for s in squads:
+		if s._tp_stale:
+			s._copy_contacts()
+		ids.append(s._tp_id)
+		times.append(s._tp_t)
+	var intel := {}
+	var fresh := SideIntel.freshest(ids, times, now, 90.0)
+	for q in range(0, fresh.size(), 2):
+		var by := squads[fresh[q]]
+		var i := fresh[q + 1]
+		if not is_instance_valid(by._tp_e[i]):
+			continue
+		var e := by._tp_e[i]
+		var man := e as Soldier
+		if e.gone or (man != null and man.life != Soldier.Life.ALIVE):
+			continue
+		var kind := "inf"
+		if man == null:
+			var v := e as Vehicle
+			if v != null:
+				kind = String(MapSymbols.vehicle_symbol(v.vkind)[0])
+			elif e is Structure:
+				kind = "post"
+		intel[by._tp_id[i]] = [by._tp_pos[i], kind, now - by._tp_t[i]]
+	return intel

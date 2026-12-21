@@ -1365,6 +1365,15 @@ terrain retains the fine deformation grid. Woodland bark and foliage can join th
 and shadow proxies are packed on a worker (`StructureView.BatchMeshes`) and attached on the main thread when done;
 a block given up meanwhile has its worker seen out (`tests/unit/structure_batches.gd`).
 
+The engine draws into each of the sun's shadow maps whatever stands in a loose box round its part of the view, so
+scenery beside and behind the camera is drawn there though its shadow never shows. `SunReach`
+(`scripts/game/rendering/sun_reach.gd`, under the player's camera) lists blocks that stay where they are, each with its
+box. When a box swept along the light down to the lowest ground misses the view, its meshes move to a layer the sun
+takes no shadow from; other lights and cameras still have them. Scenery blocks are found as they're shown and rip rap
+lists its own squares. Anything else static that casts can be listed with `SunReach.watch`, with a box worked out by
+the caller: `MultiMesh.get_aabb` asks the renderer, which waits on the render thread and, on the dummy renderer, comes
+back empty. Moving things can't be listed: the box is taken once.
+
 
 ### Alpine surface variation
 

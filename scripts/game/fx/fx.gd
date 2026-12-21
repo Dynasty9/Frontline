@@ -75,6 +75,10 @@ func _ready() -> void:
 	gunfx.world = world
 	gunfx.vfx = vfx
 	add_child(gunfx)
+	var ahead := VehiclesAhead.new()
+	ahead.name = "VehiclesAhead"
+	ahead.world = world
+	add_child(ahead)
 	_prewarm.call_deferred()
 	# (none in the browser build: the first time a light falls on something, the
 	# browser compiles that thing's shaders again for it, a hitch mid-battle)
