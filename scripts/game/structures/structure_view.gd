@@ -190,7 +190,8 @@ func _build_vehicles() -> void:
 	var finished := build.step(VEHICLE_BUDGET_US)
 	if OS.has_environment("FL_DEBUG_MODELS"):
 		print("MODELSTEP %s %.1f ms%s" % [job[0], (Time.get_ticks_usec() - started) / 1000.0, " done" if finished else ""])
-	if not finished:
+	# (a turret to be laid beside its hull is measured first, a mesh a frame)
+	if not finished or (_loses_turret(job) and build.k.measure_turret()):
 		world.vp("vehicle models", started)
 		return
 	_vehicle_jobs.pop_front()
@@ -211,6 +212,18 @@ func _build_vehicles() -> void:
 	if OS.has_environment("FL_DEBUG_MODELS"):
 		print("MODELDONE %s handed to %d in %.1f ms" % [job[0], (job[2] as Array).size(), (Time.get_ticks_usec() - handing) / 1000.0])
 	world.vp("vehicle models", started)
+
+
+## Whether a model being built (_vehicle_jobs) is for a hulk with its turret
+## blown off, or may be copied for one (a look the stock keeps).
+static func _loses_turret(job: Array) -> bool:
+	if not (job[0] as String).begins_with("#"):
+		return true
+	for waiting: Array in job[2]:
+		var st: Variant = waiting[0]
+		if is_instance_valid(st) and (st as Structure).turret_off:
+			return true
+	return false
 
 
 func add(st: Structure) -> void:
