@@ -743,21 +743,233 @@ impl ClusterCosts {
         pairs: PackedInt32Array,
         graph: i64,
     ) -> PackedFloat64Array {
-        if side < 1
-            || !(1..=255).contains(&c)
-            || x0 < 0
-            || z0 < 0
-            || x0 + c > side
-            || z0 + c > side
-            || !pairs.len().is_multiple_of(4)
-            || !(0..=1).contains(&graph)
-        {
+        let Some(at) = Patch::of(&solid, &weight, side, c, x0, z0, graph) else {
             return PackedFloat64Array::new();
+        };
+        let out = self.search_pairs(solid.as_slice(), weight.as_slice(), &at, pairs.as_slice());
+        PackedFloat64Array::from(out.unwrap_or_default().as_slice())
+    }
+
+    /// HNav._relink's two looks over every pair of a cluster's entrances, and
+    /// the searches between them, in one call: which costs aren't known yet
+    /// (searched as costs_between does, at most `per_step` of them), and which
+    /// pairs are to be linked again, and how.
+    ///
+    /// `nodes` are the entrances' ids as listed now, `cells` their cells (x,
+    /// then z), `before` the ids as listed when the links were last worked
+    /// out, `basis` the ids `costs` is a table by. `place` is the map's width,
+    /// the cluster's, its first cell (x, z) and which of the two graphs this
+    /// is; `step` whether its ground has changed since the links and since the
+    /// costs were worked out (1 or 0 each), the most searches and links to
+    /// make now, and the pair (i, j) to go on linking from.
+    ///
+    /// Returns nothing if the inputs don't fit together, else:
+    /// 0. the costs, by `nodes` if 1. says so (else still by `basis`)
+    /// 1. whether they are listed anew
+    /// 2. how many were searched for
+    /// 3. whether every cost needed is known (if not, nothing is linked yet)
+    /// 4. the pairs to link, as places in `nodes` (i, then j)
+    /// 5. each one's cost
+    /// 6. and the weight its middle point takes for that (below nought: the
+    ///    two are so close that they're joined directly)
+    /// 7. where to go on from (i, j), empty if that was all
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn relink(
+        &mut self,
+        solid: PackedByteArray,
+        weight: PackedFloat32Array,
+        place: PackedInt64Array,
+        nodes: PackedInt64Array,
+        cells: PackedInt32Array,
+        before: PackedInt64Array,
+        basis: PackedInt64Array,
+        costs: PackedFloat64Array,
+        step: PackedInt64Array,
+    ) -> VarArray {
+        let mut result = VarArray::new();
+        let &[side, c, x0, z0, graph] = place.as_slice() else {
+            return result;
+        };
+        let &[regrid, stale, per_step, links_per_step, from_i, from_j] = step.as_slice() else {
+            return result;
+        };
+        let Some(patch) = Patch::of(&solid, &weight, side, c, x0, z0, graph) else {
+            return result;
+        };
+        let (nodes, cells, basis) = (nodes.as_slice(), cells.as_slice(), basis.as_slice());
+        let n = nodes.len();
+        if cells.len() != n * 2 || (stale == 0 && costs.len() != basis.len() * basis.len()) {
+            return result;
         }
-        let (side, c, x0, z0) = (side as usize, c as usize, x0 as usize, z0 as usize);
-        if solid.len() != side * side || weight.len() != side * side {
-            return PackedFloat64Array::new();
+        let find = |list: &[i64], id: i64| list.iter().position(|&other| other == id);
+        // each entrance's place in `before` (none: new, or the ground changed)
+        let at: Vec<Option<usize>> = nodes
+            .iter()
+            .map(|&id| (regrid == 0 && stale == 0).then(|| find(before.as_slice(), id))?)
+            .collect();
+        // and in the table
+        let mut bp: Vec<usize> = Vec::with_capacity(n);
+        if stale == 0 {
+            bp.extend(nodes.iter().map_while(|&id| find(basis, id)));
         }
+        let fresh = stale != 0 || bp.len() < n;
+        let mut wide = basis.len();
+        let mut table;
+        if fresh {
+            // the ground changed, or there are new entrances: a new table, by
+            // today's entrances, keeping what's still known
+            table = vec![UNKNOWN; n * n];
+            if stale == 0 {
+                let was: Vec<Option<usize>> = nodes.iter().map(|&id| find(basis, id)).collect();
+                for (i, a) in was.iter().enumerate() {
+                    let Some(a) = a else { continue };
+                    for (j, b) in was.iter().enumerate() {
+                        if let Some(b) = b {
+                            table[i * n + j] = costs.as_slice()[a * wide + b];
+                        }
+                    }
+                }
+            }
+            bp = (0..n).collect();
+            wide = n;
+        } else {
+            table = costs.to_vec();
+        }
+        // (a pair whose ends are both old keeps its link while it is still
+        // costed the same way round, from the entrance listed first)
+        let keeps = |i: usize, j: usize| at[i].is_some_and(|a| at[j].is_some_and(|b| b > a));
+        let mut pairs = Vec::new();
+        let mut known = Vec::new();
+        let mut finished = true;
+        'look: for i in 0..n {
+            for j in i + 1..n {
+                let to = bp[i] * wide + bp[j];
+                if keeps(i, j) || table[to] != UNKNOWN {
+                    continue;
+                }
+                if known.len() as i64 >= per_step {
+                    finished = false;
+                    break 'look;
+                }
+                pairs.extend_from_slice(&cells[i * 2..i * 2 + 2]);
+                pairs.extend_from_slice(&cells[j * 2..j * 2 + 2]);
+                known.push(to);
+            }
+        }
+        if !known.is_empty() {
+            let Some(got) = self.search_pairs(solid.as_slice(), weight.as_slice(), &patch, &pairs)
+            else {
+                return result;
+            };
+            for (&to, cost) in known.iter().zip(got) {
+                table[to] = cost;
+            }
+        }
+        let mut linked: Vec<i32> = Vec::new();
+        let mut linked_costs = Vec::new();
+        let mut weights = Vec::new();
+        let mut next: Vec<i32> = Vec::new();
+        if finished {
+            'link: for i in from_i.max(0) as usize..n {
+                let resumed = i as i64 == from_i && from_j > from_i;
+                let first = if resumed { from_j as usize } else { i + 1 };
+                for j in first..n {
+                    if keeps(i, j) {
+                        continue; // (linked at this cost already)
+                    }
+                    let cost = table[bp[i] * wide + bp[j]];
+                    if at[i].is_some() && at[j].is_some() && cost == table[bp[j] * wide + bp[i]] {
+                        continue; // (turned round, but linked at this cost the other way)
+                    }
+                    if linked_costs.len() as i64 >= links_per_step {
+                        next = vec![i as i32, j as i32];
+                        break 'link;
+                    }
+                    linked.extend([i as i32, j as i32]);
+                    linked_costs.push(cost);
+                    let dx = (cells[i * 2] - cells[j * 2]) as f32;
+                    let dz = (cells[i * 2 + 1] - cells[j * 2 + 1]) as f32;
+                    let length = f64::from((dx * dx + dz * dz).sqrt());
+                    weights.push(if length < 0.5 {
+                        -1.0
+                    } else {
+                        (2.0 * cost / length - 1.0).clamp(0.05, 60.0)
+                    });
+                }
+            }
+        }
+        result.push(&PackedFloat64Array::from(table.as_slice()).to_variant());
+        result.push(&fresh.to_variant());
+        result.push(&(known.len() as i64).to_variant());
+        result.push(&finished.to_variant());
+        result.push(&PackedInt32Array::from(linked.as_slice()).to_variant());
+        result.push(&PackedFloat64Array::from(linked_costs.as_slice()).to_variant());
+        result.push(&PackedFloat64Array::from(weights.as_slice()).to_variant());
+        result.push(&PackedInt32Array::from(next.as_slice()).to_variant());
+        result
+    }
+}
+
+/// One cluster of a map, checked to lie on it: the map's width in cells, the
+/// cluster's, its first cell, and which of two graphs' ground it is.
+struct Patch {
+    side: usize,
+    c: usize,
+    x0: usize,
+    z0: usize,
+    graph: i64,
+}
+
+impl Patch {
+    fn of(
+        solid: &PackedByteArray,
+        weight: &PackedFloat32Array,
+        side: i64,
+        c: i64,
+        x0: i64,
+        z0: i64,
+        graph: i64,
+    ) -> Option<Patch> {
+        let fits = side >= 1
+            && (1..=255).contains(&c)
+            && x0 >= 0
+            && z0 >= 0
+            && x0 + c <= side
+            && z0 + c <= side
+            && (0..=1).contains(&graph)
+            && solid.len() == (side * side) as usize
+            && weight.len() == (side * side) as usize;
+        fits.then_some(Patch {
+            side: side as usize,
+            c: c as usize,
+            x0: x0 as usize,
+            z0: z0 as usize,
+            graph,
+        })
+    }
+}
+
+impl ClusterCosts {
+    /// costs_between, for a cluster known to lie on the map: none if one of
+    /// `pairs` isn't in it.
+    fn search_pairs(
+        &mut self,
+        solid: &[u8],
+        weight: &[f32],
+        patch: &Patch,
+        pairs: &[i32],
+    ) -> Option<Vec<f64>> {
+        if !pairs.len().is_multiple_of(4) {
+            return None;
+        }
+        let &Patch {
+            side,
+            c,
+            x0,
+            z0,
+            graph,
+        } = patch;
         if self.grid.as_ref().is_none_or(|g| g.c != c) {
             self.grid = Some(Grid::new(c));
             self.repairs.clear();
@@ -765,14 +977,14 @@ impl ClusterCosts {
         }
         let grid = self.grid.as_mut().unwrap();
         let mut at = Vec::with_capacity(pairs.len() / 2);
-        for q in pairs.as_slice().chunks_exact(2) {
+        for q in pairs.chunks_exact(2) {
             let (x, z) = (q[0] as i64 - x0 as i64, q[1] as i64 - z0 as i64);
             if x < 0 || z < 0 || x as usize >= c || z as usize >= c {
-                return PackedFloat64Array::new();
+                return None;
             }
             at.push(grid.at(x as usize, z as usize));
         }
-        grid.load(solid.as_slice(), weight.as_slice(), side, x0, z0);
+        grid.load(solid, weight, side, x0, z0);
         // What's known of this cluster from before, less the pairs whose
         // searches read ground that has changed since
         if self.remembered + at.len() / 2 > REMEMBER {
@@ -821,6 +1033,6 @@ impl ClusterCosts {
         }
         grid.watch = false;
         self.repairs.insert((graph, x0, z0), known);
-        PackedFloat64Array::from(out.as_slice())
+        Some(out)
     }
 }

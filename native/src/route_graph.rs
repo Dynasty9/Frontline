@@ -270,56 +270,38 @@ impl RouteGraph {
 
     /// These points' weights become `by` times what they are on `plain`, the
     /// graph this one is a side's view of. The same weights as a
-    /// set_point_weight_scale for each, but each point round them has its
-    /// ratio redone once, not once for every neighbour that changed: a
-    /// cluster's entrances and the links between them are all neighbours.
+    /// set_point_weight_scale for each, with the ratios redone as in `reweigh`.
     #[func]
     fn scale_from(&mut self, plain: Gd<RouteGraph>, ids: PackedInt64Array, by: f64) {
         let plain = plain.bind();
-        // No route search can run during this mutable call. Reuse its
-        // visitation stamps to collect each affected point just once.
-        let generation = self.next_generation();
-        let mut touched = Vec::with_capacity(ids.len());
-        for id in ids.as_slice() {
-            let Some(&index) = self.ids.get(id) else {
-                continue;
-            };
+        let changes = ids.as_slice().iter().filter_map(|id| {
+            let &index = self.ids.get(id)?;
             // (the graphs are built in step, so it's nearly always in the same
             // place in both, which saves looking its id up again)
             let same = plain.points.get(index).and_then(|p| p.as_ref());
-            let Some(from) = same.filter(|p| p.id == *id).or_else(|| {
+            let from = same.filter(|p| p.id == *id).or_else(|| {
                 let &at = plain.ids.get(id)?;
                 plain.points[at].as_ref()
-            }) else {
-                continue;
-            };
-            let weight = from.weight * by;
-            if !weight.is_finite() || weight < 0.0 {
-                continue;
-            }
-            let point = self.points[index].as_mut().unwrap();
-            if point.weight == weight {
-                continue;
-            }
-            point.weight = weight;
-            if self.visited[index] != generation {
-                self.visited[index] = generation;
-                touched.push(index);
-            }
-            // Only a two-edge neighbour uses this weight in ratio_of.
-            for edge in 0..point.edges.len() {
-                let n = self.points[index].as_ref().unwrap().edges[edge].0;
-                if self.visited[n] != generation
-                    && self.points[n].as_ref().unwrap().edges.len() == 2
-                {
-                    self.visited[n] = generation;
-                    touched.push(n);
-                }
-            }
-        }
-        for index in touched {
-            self.refresh(index);
-        }
+            })?;
+            Some((index, from.weight * by))
+        });
+        let changes: Vec<(usize, f64)> = changes.collect();
+        self.weigh(&changes);
+    }
+
+    /// Each of these points takes the weight listed for it, times `by`: the
+    /// same as a set_point_weight_scale for each, in one call, and each point
+    /// round them has its ratio redone once however many of its neighbours
+    /// changed.
+    #[func]
+    fn reweigh(&mut self, ids: PackedInt64Array, weights: PackedFloat64Array, by: f64) {
+        let changes: Vec<(usize, f64)> = ids
+            .as_slice()
+            .iter()
+            .zip(weights.as_slice())
+            .filter_map(|(id, weight)| Some((*self.ids.get(id)?, weight * by)))
+            .collect();
+        self.weigh(&changes);
     }
 
     /// The way from `from` to `to`, two places not in the graph, by the ids it
@@ -525,6 +507,44 @@ impl RouteGraph {
             next += 1;
         }
         self.parts_fresh = true;
+    }
+
+    /// These points (by place) take these weights, and each point that hangs
+    /// on one has its ratio redone once, not once for every neighbour that
+    /// changed: a cluster's entrances and the links between them are all
+    /// neighbours.
+    fn weigh(&mut self, changes: &[(usize, f64)]) {
+        // No route search can run during this mutable call. Reuse its
+        // visitation stamps to collect each affected point just once.
+        let generation = self.next_generation();
+        let mut touched = Vec::with_capacity(changes.len());
+        for &(index, weight) in changes {
+            if !weight.is_finite() || weight < 0.0 {
+                continue;
+            }
+            let point = self.points[index].as_mut().unwrap();
+            if point.weight == weight {
+                continue;
+            }
+            point.weight = weight;
+            if self.visited[index] != generation {
+                self.visited[index] = generation;
+                touched.push(index);
+            }
+            // Only a two-edge neighbour uses this weight in ratio_of.
+            for edge in 0..point.edges.len() {
+                let n = self.points[index].as_ref().unwrap().edges[edge].0;
+                if self.visited[n] != generation
+                    && self.points[n].as_ref().unwrap().edges.len() == 2
+                {
+                    self.visited[n] = generation;
+                    touched.push(n);
+                }
+            }
+        }
+        for index in touched {
+            self.refresh(index);
+        }
     }
 
     fn next_generation(&mut self) -> u64 {
