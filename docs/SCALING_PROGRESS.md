@@ -3386,3 +3386,127 @@ and idle don't reach the search.
 Fights don't change: 25 of 25 fingerprints match main (attack s3, tactics s5,
 breach s2, town s2 and trenches s2 every 15 s for 60 s; the AI battle on seed 3
 every 30 s for 150 s), as did 26 of 26 in the march bench runs.
+
+## Whether a man is down in a trench, by the box round each section first (21 December 2026)
+
+In a trench fight the largest cost in the tick was finding out whether a man's
+spot is down in a trench: 0.69 of 3.8 ms with the profiler on
+(`--scenario=trenches`, seed 2, 27 men). It was asked 18 times a tick, and each
+time every section dug in his 16 m square, 7.6 as a rule, was measured, its rear
+recess too. He's metres off nearly all of them.
+
+- `TrenchNet.inside` now asks first whether he's in the box round the whole
+  section, recess included, made a centimetre wider than it is. Only then is his
+  place measured, as before, so a close call is still settled by the same sums.
+- The recess is measured only if he isn't in the bay itself.
+- `TrenchNet.sd_seg` drops the heights itself rather than through two calls.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), against main at 5609848. Both builds side by side on the same
+battle, stepped one tick at a time in turn through the test port, from t=10 s,
+on the same fingerprint throughout (every 75 ticks); the game's main thread's
+CPU time, ms, main -> this:
+
+| case | started first | ticks | whole tick | mean paired change (SE) | p95 | ticks quicker |
+| --- | --- | --- | --- | --- | --- | --- |
+| trenches, seed 2 | main | 600 | 2.31 -> 2.14 | -0.17 (0.01) | 3.35 -> 3.25 | 79% |
+| the same | this | 900 | 2.46 -> 2.34 | -0.12 (0.02) | 3.94 -> 3.59 | 64% |
+| trenches, seed 5 | main | 900 | 2.83 -> 2.64 | -0.19 (0.02) | 4.58 -> 4.21 | 67% |
+| trenches, seed 3 | this | 900 | 2.99 -> 2.86 | -0.13 (0.02) | 5.38 -> 4.83 | 62% |
+| main against itself, trenches, seed 2 | | 900 | 2.27 -> 2.25 | -0.02 (0.01) | 3.58 -> 3.41 | 54% |
+| 480 + 20, generated: march, seed 3 | this | 450 | 16.73 -> 16.71 | -0.02 (0.13) | 22.17 -> 22.32 | 51% |
+| the same | main | 450 | 12.74 -> 12.62 | -0.12 (0.07) | 16.29 -> 15.96 | 50% |
+| combat, seed 5 | main | 450 | 18.77 -> 18.29 | -0.48 (0.18) | 27.10 -> 26.44 | 53% |
+| idle, seed 3 | this | 600 | 5.94 -> 5.91 | -0.03 (0.02) | 7.44 -> 7.52 | 52% |
+| the same | main | 600 | 4.74 -> 4.77 | +0.03 (0.02) | 6.01 -> 5.91 | 51% |
+
+`tools/perf_ab.py`, median paired change. The trench fights are `--mode combat
+--warmup 8 --duration 10 -- --scenario=trenches`, the others `--warmup 10
+--duration 8 -- --stress-generated`, seed 3:
+
+| case | soldiers | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| trenches, seed 2 | 1.66 -> 1.57 ms (-0.07) | 5 of 8 | -0.07 ms | 5 of 8 |
+| trenches, seed 5 | 1.69 -> 1.56 ms (-0.11) | 7 of 8 | -0.11 ms | 6 of 8 |
+| march | 9.74 -> 9.79 ms (-0.07) | 4 of 6 | -0.07 ms | 4 of 6 |
+| combat | 10.01 -> 10.06 ms (-0.13) | 5 of 6 | -0.11 ms | 4 of 6 |
+| idle | 3.93 -> 3.98 ms (+0.14) | 1 of 6 | +0.26 ms | 1 of 6 |
+
+So a fight in the trenches costs 4 to 7% less a tick. The 480-man battles, where
+few men are near one, show no change the bench can tell from noise: idle came
+out slower in one table and level in the other, tick by tick, and combat's 0.48
+is several times what the profiler says the trenches cost there (0.04 ms).
+
+Fights don't change: 90 of 90 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2 and s4, naval s1, gdrill s1 and fire s1 for 60 s, AI battles on seeds 3 and 7
+for 150 s). `trench_queries.gd` puts 36,000 spots round 600 sections, thickest
+along their edges, and needs every answer to match the old sums.
+
+Next: `World.ground_y` measures every section in the square again for a man who
+is down in one, to find how near its edge he stands. The same box would spare
+most of that.
+
+## Cover round a changed spot, worked out from what stands near it (21 December 2026)
+
+When a wall goes up, is hit or comes down, or a vehicle is wrecked, the 30 to
+340 cells round it have their cover worked out again (`TerrainMap.tick`). In a
+480-man fight on a generated map that is 9 to 16% of ticks, at 0.9 to 1.6 ms
+each, and over half of it went on laying out what stands near the cells
+(`_lay_out`) before any cell was looked at.
+
+- It went over every bucket of structures the map has (16,900 on a 2 km map) to
+  find the one to four the cells lie in. Now only the buckets round the cells
+  are gone through, in the same order.
+- Each structure was listed in every 2 m square it reaches. Now only in those
+  the batch has cells in.
+- What can't matter to a cell (a floor, a wire, a tree, a wall not up yet) is
+  left out, rather than met and passed over at every cell.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally, 480 men + 20 vehicles, map 2048, `--stress-generated`, against main at
+a3cd5ab. Both builds side by side on the same battle, stepped one tick at a time
+in turn through the test port, 450 ticks, every battle on the same fingerprint
+throughout (checked every 5 s). The cover step (`TerrainMap.tick`) is timed by a
+temporary line in both builds, and "with work" is the ticks where main spent
+over 0.1 ms on it; ms, main -> this:
+
+| case | started first | ticks with work | cover step on those | mean paired change (SE) | quicker | cover step p95, every tick | whole tick, every tick (SE) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 10 s | main | 40 | 1.11 -> 0.75 | -0.35 (0.04) | 95% | 1.01 -> 0.66 | +0.14 (0.17) |
+| combat, seed 5, from 30 s | this | 62 | 1.44 -> 1.06 | -0.38 (0.04) | 95% | 1.58 -> 1.09 | -0.13 (0.20) |
+| combat, seed 7, from 30 s | main | 70 | 1.59 -> 1.19 | -0.40 (0.03) | 93% | 1.73 -> 1.34 | -0.11 (0.15) |
+| march, seed 5, from 30 s | main | 19 | 1.39 -> 1.02 | -0.36 (0.05) | 95% | 0.02 -> 0.02 | +0.14 (0.10) |
+
+Before main's trench change (#1062) was merged in, the same way: -0.31 to -0.46
+ms on the ticks with work over five battles, quicker in 95 to 100% of them;
+main against itself (combat, seed 5) +0.05 (0.06), 45%. At rest nothing changes
+the ground and the step costs nothing on either build. In the `nuke` scenario,
+where a batch is thousands of cells, the gain is lost in the cells' own work.
+
+`tools/perf_ab.py --mode combat --rounds 6 -- --stress-generated`, seed 3:
+
+| run | cover step | faster in | tick p50 | faster in |
+| --- | --- | --- | --- | --- |
+| `--warmup 25 --duration 10`, the step timed as above | -26% (0.02 -> 0.01 ms a tick) | 6 of 6 | -0.12 ms | 3 of 6 |
+| `--warmup 15 --duration 8`, before #1062 | not timed | | +0.22 ms | 3 of 6 |
+
+March, the same way (`--warmup 8 --duration 6`, before #1062): tick p50 -0.02
+ms, faster in 4 of 6.
+
+So about 0.35 to 0.4 ms (a quarter to a third of the step) off the ticks in which
+something is hit or built. Spread over every tick that is 0.02 to 0.06 ms, which
+the whole tick can't show.
+
+Fights don't change: 94 of 94 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, firemission s1, fire s1 and roster s3 for 60 s, nuke s1 for 40 s, AI
+battles on seeds 3 and 7 for 150 s). Test: `terrain_cover.gd` works out four
+crowded spots, two of them corners of the map, in one batch and then in
+scattered patches, and needs every cell the same; the old layout gives that
+batch the same cells to the byte.
+
+Next in this step: each cell's own look at what is near it (`CoverJob`, about 0.3
+ms a batch), then telling the routes of cells whose rubble changed (0.13).
+Outside it, and larger: `TerrainMap.slots`, 0.7 ms a call for a squad's places,
+0.3 calls a tick in combat (0.22 ms a tick, profiler on).
