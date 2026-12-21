@@ -30,3 +30,16 @@ test("performance reports attribute the worst measured tick including terrain wo
     assert.ok(peak <= data.nested_total_ms[key] + 0.001);
   }
 });
+
+test("fixed-step reports sample the requested simulation ticks", async () => {
+  const { stdout, stderr } = await promisify(execFile)(process.env.GODOT || "godot", [
+    "--headless", "--fixed-fps", "30", "--path", ROOT, "--", "--scenario=stress",
+    "--units=12", "--seed=3", "--stress-mode=idle", "--perf-at=1", "--perf-ticks=45",
+  ], { timeout: 120_000 });
+  assert.doesNotMatch(stdout + stderr, /SCRIPT ERROR|Parse Error/);
+  const line = stdout.split("\n").find((s) => s.startsWith("BENCHMARK "));
+  assert.ok(line);
+  const report = JSON.parse(line.slice("BENCHMARK ".length));
+  assert.equal(report.ticks.count, 45);
+  assert.ok(report.worst_tick.time >= 1 && report.worst_tick.time < 2.6);
+});

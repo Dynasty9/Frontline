@@ -102,3 +102,23 @@ func test_shared_cells_follow_movement_and_team_changes() -> void:
 	w._rebuild_uhash()
 	assert(w.scan_neighbours(origin, 1).is_empty())
 	w.free()
+
+
+func test_seventh_contact_breaks_distance_ties_by_id_after_rebuild() -> void:
+	if not ClassDB.class_exists("PerceptionSearch"):
+		return
+	var search: RefCounted = ClassDB.instantiate("PerceptionSearch")
+	var meta := PackedInt32Array()
+	var values := PackedFloat64Array()
+	# Visit the larger ids first across two cells. The last, closer contact
+	# must displace the seventh result even after the list has filled.
+	for id in range(10, 0, -1):
+		meta.append_array(PackedInt32Array([id, 1, 0]))
+		values.append_array(PackedFloat64Array([-24 if id > 5 else 24, 0, 1]))
+	meta.append_array(PackedInt32Array([11, 1, 0]))
+	values.append_array(PackedFloat64Array([1, 0, 1]))
+	for _pass_index in 2:
+		check(search.rebuild(meta, values), "build contacts")
+		eq(search.nearest(0.0, 0.0, 0, 56.0), PackedInt32Array([11, 1, 2, 3, 4, 5, 6]))
+		check(search.rebuild(PackedInt32Array(), PackedFloat64Array()), "clear contacts")
+		eq(search.nearest(0.0, 0.0, 0, 56.0), PackedInt32Array())

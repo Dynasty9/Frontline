@@ -61,7 +61,17 @@ struct PerceptionSearch {
     contacts: Vec<Contact>,
     // (rebuild's own, kept for their memory)
     unsorted: Vec<Contact>,
-    fill: Vec<u32>,
+}
+
+/// Convert cell counts to exclusive ends, including a final empty
+/// sentinel. Filling backwards turns each end into the cell's start
+/// without copying the offsets or reversing the order within a cell.
+fn cell_ends(counts: &mut [u32]) {
+    let mut end = 0;
+    for count in counts {
+        end += *count;
+        *count = end;
+    }
 }
 
 impl PerceptionSearch {
@@ -125,20 +135,14 @@ impl PerceptionSearch {
         self.start.resize(self.w * self.h + 1, 0);
         for k in 0..self.unsorted.len() {
             let i = at(self, &self.unsorted[k]);
-            self.start[i + 1] += 1;
+            self.start[i] += 1;
         }
-        let mut sum = 0;
-        for n in self.start.iter_mut() {
-            sum += *n;
-            *n = sum;
-        }
-        self.fill.clone_from(&self.start);
+        cell_ends(&mut self.start);
         self.contacts.resize(self.unsorted.len(), self.unsorted[0]);
-        for k in 0..self.unsorted.len() {
-            let c = self.unsorted[k];
+        for &c in self.unsorted.iter().rev() {
             let i = at(self, &c);
-            self.contacts[self.fill[i] as usize] = c;
-            self.fill[i] += 1;
+            self.start[i] -= 1;
+            self.contacts[self.start[i] as usize] = c;
         }
         true
     }
@@ -150,7 +154,8 @@ impl PerceptionSearch {
         if self.contacts.is_empty() {
             return PackedInt32Array::new();
         }
-        let mut best: Vec<(f64, i32)> = Vec::with_capacity(8);
+        let mut best = [(0.0, 0); 7];
+        let mut len = 0;
         let radius = sight.max(85.0);
         let z_from = self.place(z - radius, self.z0, self.h);
         let z_to = self.place(z + radius, self.z0, self.h);
@@ -170,13 +175,16 @@ impl PerceptionSearch {
                 if d2 > range * range {
                     continue;
                 }
-                let at = best.partition_point(|&(d, id)| d < d2 || (d == d2 && id < c.id));
-                if at < 7 {
-                    best.insert(at, (d2, c.id));
-                    best.truncate(7);
+                let candidate = (d2, c.id);
+                if len == best.len() && candidate >= best[len - 1] {
+                    continue;
                 }
+                let at = best[..len].partition_point(|&other| other < candidate);
+                len = (len + 1).min(best.len());
+                best.copy_within(at..len - 1, at + 1);
+                best[at] = candidate;
             }
         }
-        best.iter().map(|&(_, id)| id).collect()
+        best[..len].iter().map(|&(_, id)| id).collect()
     }
 }
