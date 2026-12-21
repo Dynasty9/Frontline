@@ -3931,9 +3931,12 @@ wrapper in both builds; ms a tick, main -> this, mean paired change (SE):
 
 | case | started first | the lookups | ticks quicker | `Squad.building_contacts`, with its lookups | whole tick, change (SE) |
 | --- | --- | --- | --- | --- | --- |
-| combat, seed 3 | this | 0.70 -> 0.44, -0.26 (0.01) | 95% | 1.23 -> 1.02, -0.21 (0.02) | +0.03 (0.31) |
-| combat, seed 5 | main | 0.67 -> 0.40, -0.27 (0.01) | 98% | 1.16 -> 0.94, -0.22 (0.02) | -0.37 (0.31) |
-| combat, seed 7 | this | 0.81 -> 0.43, -0.38 (0.02) | 96% | 1.36 -> 1.05, -0.31 (0.03) | +0.67 (0.46) |
+| combat, seed 3 | main | 0.64 -> 0.38, -0.26 (0.01) | 97% | 1.17 -> 0.96, -0.21 (0.02) | +0.08 (0.25) |
+| combat, seed 5 | this | 0.61 -> 0.38, -0.24 (0.01) | 97% | 1.07 -> 0.90, -0.18 (0.01) | -0.45 (0.30) |
+| combat, seed 7 | main | 0.74 -> 0.37, -0.37 (0.02) | 99% | 1.23 -> 0.89, -0.34 (0.02) | -0.97 (0.35) |
+| combat, seed 3, before #1049 | this | 0.70 -> 0.44, -0.26 (0.01) | 95% | 1.23 -> 1.02, -0.21 (0.02) | +0.03 (0.31) |
+| combat, seed 5, before #1049 | main | 0.67 -> 0.40, -0.27 (0.01) | 98% | 1.16 -> 0.94, -0.22 (0.02) | -0.37 (0.31) |
+| combat, seed 7, before #1049 | this | 0.81 -> 0.43, -0.38 (0.02) | 96% | 1.36 -> 1.05, -0.31 (0.03) | +0.67 (0.46) |
 | combat, seed 3, before merging main | main | 0.72 -> 0.41, -0.31 (0.01) | 98% | 1.33 -> 1.05, -0.29 (0.03) | -0.66 (0.34) |
 | combat, seed 5, before merging main | this | 0.71 -> 0.42, -0.29 (0.01) | 98% | 1.23 -> 1.00, -0.23 (0.02) | -0.41 (0.31) |
 | combat, seed 5, before merging main | main | 0.68 -> 0.40, -0.27 (0.01) | 96% | 1.17 -> 0.93, -0.23 (0.02) | -0.54 (0.38) |
@@ -3942,7 +3945,8 @@ wrapper in both builds; ms a tick, main -> this, mean paired change (SE):
 | idle, seed 3, before merging main | this | none | | | -0.06 (0.08) |
 | main against itself, combat, seed 5 | | 0.65 -> 0.67, +0.01 (0.01) | 50% | 1.12 -> 1.16, +0.03 (0.02) | +0.38 (0.33) |
 
-The first three rows are against main at 8e950f6, the rest against aa609e2.
+The first three rows are against main at eba8925, with #1049 in both; the next three
+against 8e950f6, the rest against aa609e2.
 
 `tools/perf_ab.py --mode combat --rounds 6 --warmup 30 --duration 12 --
 --stress-generated`, seed 3, at aa609e2, came out slower, so it was run again
@@ -3959,7 +3963,7 @@ in 7, and half the difference between the two runs is -0.3 ms: in line with the
 timers, but no proof by itself. Swap the checkouts before believing the tool on
 a change under 1 ms.
 
-So the lookups cost 40 to 50% less: 0.26 to 0.4 ms a tick (about 1%) while
+So the lookups cost 40 to 50% less: 0.24 to 0.4 ms a tick (about 1%) while
 houses are being fought over, and nothing at other times. The whole tick can't
 show that much, and no gain in the p95 was shown.
 
@@ -3973,7 +3977,7 @@ with the native index and without, and needs the old search's answer each time.
 Next, same battle: the rest of `Squad.building_contacts`, 1 ms a tick for 4 to 5
 calls. Every contact is looked at, though only houses within 30 m of a man are
 ever stormed: leaving out whoever is far from the whole squad would save most of
-it. It waits for #1049, which changes `squad.gd`. `SoldierBrain.grenade_close` was
+it, and `squad.gd` is free again now that #1049 is in. `SoldierBrain.grenade_close` was
 measured at 5 us a look in #1070 and passed over; between 35 and 55 s of these
 battles, with 20 to 45 grenades about, it is 20 to 50 us, 0.6 to 1.7 ms a tick
 (with some noise from the machine), so it is worth measuring again there.
