@@ -4049,62 +4049,6 @@ Next: `VehicleGunnery._candidates` (190 us a look round, one a tick with 20
 vehicles, profiler on) scores every enemy in reach though the crew look at eight
 at most. Larger, and spread thin: `HNav._relink` (1.1 ms with all it calls).
 
-## The side's map intel picks the freshest reports in one native call (21 December 2026)
-
-Twice a second the host sums up both sides for the map (`Rules.team_summary`),
-all in one tick. At the height of a 480-man fight that took 4 to 5 ms, about
-half of it finding the freshest report of each enemy: a side's squads know much
-the same 100 to 240, up to 15,000 reports a time, each looked up in script.
-
-- `SideIntel.freshest` (native) takes every squad's flat lists of whom and when,
-  as they stand, and says where each enemy's freshest report is: 0.1 to 0.2 ms
-  for both sides.
-  `Rules.reported` looks only at those, in the order they always came.
-- What each side has in the field is counted for both in one pass over the men
-  (`Rules.used_by_side`), not one pass each.
-- The loops over the enemies found, and the sort by age, read typed values.
-
-Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
-(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
-at e53f017. Both builds side by side on the same battle, stepped one tick at a
-time in turn through the test port, on the same fingerprint throughout (every 75
-ticks). The summary is timed by temporary lines in both; ms, main -> this:
-
-| case | started first | summaries | a summary | mean paired change (SE) | quicker | p95 |
-| --- | --- | --- | --- | --- | --- | --- |
-| combat, seed 5, from 30 s | this | 28 | 4.68 -> 3.07 | -1.61 (0.24) | 89% | 7.44 -> 4.49 |
-| combat, seed 3, from 30 s | main | 28 | 4.64 -> 3.06 | -1.58 (0.41) | 93% | 7.98 -> 3.75 |
-| combat, seed 7, from 30 s | this | 28 | 4.10 -> 2.98 | -1.11 (0.20) | 89% | 5.86 -> 4.70 |
-| march, seed 3, from 10 s | this | 75 | 1.55 -> 1.51 | -0.04 (0.05) | 56% | 2.17 -> 1.99 |
-| march, seed 5, from 10 s | main | 56 | 1.61 -> 1.52 | -0.09 (0.08) | 50% | 2.75 -> 2.08 |
-| idle, seed 3, from 10 s | this | 19 | 1.36 -> 1.41 | +0.05 (0.11) | 47% | 3.29 -> 2.44 |
-
-A first march run on seed 5 (19 summaries) gave +0.24 (0.18); the longer one
-above was run to settle it. So a third off a summary while a big fight goes on,
-1.1 to 1.6 ms of one tick in 15 (0.1 ms of the average tick), and nothing where
-few enemies are known.
-
-`tools/perf_ab.py --mode combat --rounds 6 --warmup 30 --duration 10 --
---stress-generated`, seed 3: whole tick 28.35 -> 25.48 ms, faster in 5 of 6
-rounds, median tick in 4 of 6. That is far more than this can save (main had two
-slow rounds), so only the direction counts. The whole tick side by side can't
-show 0.1 ms: -0.90 (SE 0.29), +0.34 (0.41) and -0.05 (0.26) on seeds 3, 5 and 7,
-and no gain in the p95 of all ticks was shown.
-
-Fights don't change: 88 of 88 fingerprints match main, with every summary beside
-them written out in full, and every behaviour counter (every 10 s; attack s3,
-breach s2, trenches s2, town s2, tactics s5, tank s1, naval s1, roster s3 and
-firemission s1 for 60 s, a 480-man fight on seed 11 for 40 s, AI battles on seeds
-3 and 7 for 150 s). So did all 253 summaries compared side by side above. Tests:
-`side_intel.gd` holds `Rules.reported` to going over every report, and counts
-each side among men in every state.
-
-`Squad.freshest_contacts` is no longer called: it can go once nothing else is
-being changed in `squad.gd`.
-
-Next in this step, ms a summary at the height of the fight: the orders of every
-squad 0.5, what the side's eyes have seen 0.5, the sort by age 0.4.
-
 ## A man looks for grenades about his own patch of ground (21 December 2026)
 
 Every man who thinks looks out for a live grenade within 7.5 m of him, and
@@ -4172,3 +4116,131 @@ measured. An early return for squads with no house about would save nothing here
 there was one near nearly every squad that asked. `SightLines.sees_vehicle` is
 the largest call into the native side (0.77 ms for 169 calls, profiler on), and
 waits for #1082, which holds `sight_lines.rs` and `combat.gd`.
+
+## The side's map intel picks the freshest reports in one native call (21 December 2026)
+
+Twice a second the host sums up both sides for the map (`Rules.team_summary`),
+all in one tick. At the height of a 480-man fight that took 4 to 5 ms, about
+half of it finding the freshest report of each enemy: a side's squads know much
+the same 100 to 240, up to 15,000 reports a time, each looked up in script.
+
+- `SideIntel.freshest` (native) takes every squad's flat lists of whom and when,
+  as they stand, and says where each enemy's freshest report is: 0.1 to 0.2 ms
+  for both sides.
+  `Rules.reported` looks only at those, in the order they always came.
+- What each side has in the field is counted for both in one pass over the men
+  (`Rules.used_by_side`), not one pass each.
+- The loops over the enemies found, and the sort by age, read typed values.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at e53f017. Both builds side by side on the same battle, stepped one tick at a
+time in turn through the test port, on the same fingerprint throughout (every 75
+ticks). The summary is timed by temporary lines in both; ms, main -> this:
+
+| case | started first | summaries | a summary | mean paired change (SE) | quicker | p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 5, from 30 s | this | 28 | 4.68 -> 3.07 | -1.61 (0.24) | 89% | 7.44 -> 4.49 |
+| combat, seed 3, from 30 s | main | 28 | 4.64 -> 3.06 | -1.58 (0.41) | 93% | 7.98 -> 3.75 |
+| combat, seed 7, from 30 s | this | 28 | 4.10 -> 2.98 | -1.11 (0.20) | 89% | 5.86 -> 4.70 |
+| march, seed 3, from 10 s | this | 75 | 1.55 -> 1.51 | -0.04 (0.05) | 56% | 2.17 -> 1.99 |
+| march, seed 5, from 10 s | main | 56 | 1.61 -> 1.52 | -0.09 (0.08) | 50% | 2.75 -> 2.08 |
+| idle, seed 3, from 10 s | this | 19 | 1.36 -> 1.41 | +0.05 (0.11) | 47% | 3.29 -> 2.44 |
+
+A first march run on seed 5 (19 summaries) gave +0.24 (0.18); the longer one
+above was run to settle it. So a third off a summary while a big fight goes on,
+1.1 to 1.6 ms of one tick in 15 (0.1 ms of the average tick), and nothing where
+few enemies are known.
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 30 --duration 10 --
+--stress-generated`, seed 3: whole tick 28.35 -> 25.48 ms, faster in 5 of 6
+rounds, median tick in 4 of 6. That is far more than this can save (main had two
+slow rounds), so only the direction counts. The whole tick side by side can't
+show 0.1 ms: -0.90 (SE 0.29), +0.34 (0.41) and -0.05 (0.26) on seeds 3, 5 and 7,
+and no gain in the p95 of all ticks was shown.
+
+Fights don't change: 88 of 88 fingerprints match main, with every summary beside
+them written out in full, and every behaviour counter (every 10 s; attack s3,
+breach s2, trenches s2, town s2, tactics s5, tank s1, naval s1, roster s3 and
+firemission s1 for 60 s, a 480-man fight on seed 11 for 40 s, AI battles on seeds
+3 and 7 for 150 s). So did all 253 summaries compared side by side above. Tests:
+`side_intel.gd` holds `Rules.reported` to going over every report, and counts
+each side among men in every state.
+
+`Squad.freshest_contacts` is no longer called: it can go once nothing else is
+being changed in `squad.gd`.
+
+Next in this step, ms a summary at the height of the fight: the orders of every
+squad 0.5, what the side's eyes have seen 0.5, the sort by age 0.4.
+
+## A route's two ends go into the graph and out for less (21 December 2026)
+
+Each route found afresh puts its start and its goal into the route graph, with a
+link to every entrance round them (some 40 to 45), searches, and takes them out
+again (`RouteGraph.path_between`). In a 480-man fight that took 140 to 190 us, of
+which the search itself was mostly 30 to 85.
+
+- Linking two points worked out afresh, for every neighbour of both, what a step
+  there costs at the least. A link only changes that for the two it joins
+  (`RouteGraph.join`), and an entrance has dozens of neighbours.
+- The ends and their links are gone before anyone else looks, so they are no
+  longer listed by id, and each entrance is looked up once.
+- The least any step costs is the same once the ends are out, so it is put back
+  as it was, not looked for again over all 180,000 points (0.4 ms) after a route
+  whose own end had been the cheapest.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at d612953. Both builds side by side on the same battle, stepped one tick at a
+time in turn through the test port, on the same fingerprint throughout (every 75
+ticks), timed by temporary lines in both; ms a tick, main -> this:
+
+| case | routes a tick | putting in, searching, taking out | mean paired change (SE) | ticks quicker | all of pathing, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 45 s, 450 ticks | 2.5 | 0.489 -> 0.326 | -0.163 (0.012) | 88% | -0.195 (0.032) |
+| the same, run again | 2.5 | 0.493 -> 0.333 | -0.161 (0.012) | 85% | -0.168 (0.040) |
+| combat, seed 5, from 40 s, 450 ticks | 1.7 | 0.438 -> 0.330 | -0.108 (0.009) | 82% | -0.062 (0.025) |
+| the same, checkouts swapped | 1.7 | 0.432 -> 0.322 | -0.111 (0.012) | 94% | -0.135 (0.029) |
+| combat, seed 7, from 40 s, 450 ticks | 1.2 | 0.397 -> 0.302 | -0.095 (0.011) | 62% | -0.061 (0.032) |
+| march, seed 5, from 15 s, 300 ticks | 1.1 | 0.094 -> 0.080 | -0.014 (0.004) | 48% | -0.005 (0.017) |
+| main against itself, combat, seed 5 | 1.7 | 0.424 -> 0.413 | -0.011 (0.008) | 47% | -0.019 (0.022) |
+
+(Ticks with no route count as not quicker: of those with one, 89 to 93% were in
+combat and 79% on the march.)
+
+`tools/perf_ab.py --mode combat --rounds 8 --warmup 30 --duration 10 --
+--stress-generated`, seed 3, median paired change:
+
+| | main | this | change | faster in |
+| --- | --- | --- | --- | --- |
+| pathing | 1.32 ms | 1.22 ms | -0.13 | 7 of 8 |
+| tick total | 27.73 ms | 27.40 ms | -1.30 | 5 of 8 |
+| tick p50 | 26.81 ms | 26.55 ms | -0.26 | 5 of 8 |
+
+A first run (`--warmup 38 --duration 12`) was stopped after two rounds to look
+into it, both a little slower (+0.01 and +0.05 ms of pathing).
+
+So a quarter to a third off these calls, 0.1 to 0.16 ms (about 0.5%) off the
+average fighting tick, and next to nothing on the march. The whole tick can't
+show that much, and no gain in its p95 was shown.
+
+Fights don't change: 74 of 74 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, trenches s2, town s2, tactics s5, tank
+s1, naval s1, roster s3 and bridge_ai s1 for 60 s, every 15 s in AI battles on
+seeds 3 and 7 for 150 s). Test: `route_graph.gd` puts 1,500 routes' ends into one
+graph natively and into its twin by calls; every route must be the same one.
+
+Tried and not kept: the search over one cluster's cells (`Grid::solve`, all of
+`costs_between` and `costs_from`, 1.3 to 1.6 ms a tick between them), on 24,000
+searches taken from a battle and run by themselves. What is left to go worked out
+for every cell first, with no divisions, was about 8% quicker (18.9 -> 17.4 us a
+repair's search), within what its runs differed by. Looking for an open cell
+rather than keeping its place was 10 to 15% slower: of the 510 times a search
+finds a better way to a cell, 190 are to one on the list already.
+
+The profiler overstates calls handed a whole map's cells: it put
+`NavRaster.disconnected` at 143 us and `nearest_reached` at 235 us a call, which
+timed in the battle are 13 and 7. Time one before going after it.
+
+Next: `_ground`, the ground under a man asked natively (0.35 to 0.4 ms a tick, see
+#1096), once #1082 lets go of `soldier.gd`.
