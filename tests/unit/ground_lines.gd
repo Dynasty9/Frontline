@@ -125,6 +125,57 @@ func test_a_trench_is_the_worlds_to_say() -> void:
 	check(not t.ray_ground(a + Vector3(0, 0, 6), b + Vector3(0, 0, 6)).is_empty(), "under the open ground it isn't")
 
 
+## The highest ground in each 8 m square is kept from one line to the next
+## (HighGround). A shell hole's rim or a trench since dug must not be missed.
+func test_lines_mind_ground_that_has_changed_since() -> void:
+	var w := _world()
+	var t := w.terrain
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 14
+	_compare(t, rng, 1500)
+	for i in 12:
+		for k in 8:
+			t._stamp_crater(Vector3(rng.randf_range(-33, 33), 0, rng.randf_range(-33, 33)), rng.randf_range(0.5, 3.0))
+		_compare(t, rng, 300)
+	# over the rim of a fresh hole, close enough to the ground to meet it
+	var caught := 0
+	for i in 60:
+		var at := Vector3(rng.randf_range(-28, 28), 0, rng.randf_range(-28, 28))
+		var a := at + Vector3(-1.0, 0, 0)
+		var b := at + Vector3(1.0, 0, 0)
+		a.y = t.deform_at(a) + 0.02
+		b.y = t.deform_at(b) + 0.02
+		var open := t.ray_ground(a, b).is_empty()
+		t._stamp_crater(at + Vector3(0, 0, rng.randf_range(1.0, 2.5)), 2.0)
+		var now := t.ray_ground(a, b)
+		eq(now, _as_before(t, a, b), "a line beside fresh hole %d" % i)
+		caught += int(open and not now.is_empty())
+	check(caught > 5, "some lines are closed by a new rim (%d)" % caught)
+	eq(w.asked, 0, "no trench yet")
+	# a trench dug since is the world's to say, though its square was known
+	var st := Structure.new()
+	st.world = w
+	st.eid = 1
+	st.skind = StructureKind.TRENCH
+	st.size = Vector3.ONE
+	st.position = Vector3(3, 0, 3)
+	w._register(st)
+	w.add_child(st)
+	st.on_spawned()
+	w._shash_add(st)
+	var over := st.position + Vector3(0.3, 0, 0)
+	over.y = t.landform.peak + 0.5  # (above all the ground in its square)
+	t.ray_ground(over, over + Vector3(0.1, 0, 0))
+	eq(w.asked, 0, "a line over where it will be asks nothing")
+	t.structure_changed(st, true)
+	t.tick(1 << 30)
+	check(t.trench[t.idx_of(st.position)] > 0, "the trench is dug")
+	t.ray_ground(over, over + Vector3(0.1, 0, 0))
+	check(w.asked > 0, "a line over it asks how deep it is")
+	_compare(t, rng, 1500)
+	w.free()
+
+
 func test_level_country_has_nothing_to_hit() -> void:
 	var w := _world()
 	w.terrain.install_landform(PackedFloat32Array())

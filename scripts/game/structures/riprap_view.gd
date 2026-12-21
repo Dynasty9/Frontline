@@ -48,6 +48,8 @@ class Laying extends RefCounted:
 
 var _laying: Laying
 var _tm: TerrainMap
+var _world: World
+var _unlisted: Array = []  # squares not yet listed with the sun's reach: [their meshes, the box round them]
 
 
 ## Lays the stones of `rr` on `world`'s banks (again, if they were laid before).
@@ -58,6 +60,7 @@ func build(world: Variant, rr: RipRap, deform_tex: Texture2DArray, later := fals
 	_drop_laying()
 	for c in get_children():
 		c.queue_free()
+	_unlisted.clear()
 	stones = 0
 	if rr == null or rr.is_empty():
 		return
@@ -67,6 +70,7 @@ func build(world: Variant, rr: RipRap, deform_tex: Texture2DArray, later := fals
 	material.set_shader_parameter("deform_tex", deform_tex)
 	material.set_shader_parameter("water_level", WaterMap.LEVEL)
 	_tm = world.terrain
+	_world = world
 	if not later:
 		_raise(lay(rr, _tm, world.water, _tm.base, _tm.solid))
 		return
@@ -88,12 +92,17 @@ func warming() -> bool:
 
 
 func _ready() -> void:
-	set_process(_laying != null)
+	set_process(_laying != null or not _unlisted.is_empty())
 
 
 func _process(_dt: float) -> void:
 	if _laying == null:
-		set_process(false)
+		# (the banks may be laid before there's a camera to list them with)
+		if _world.cam != null:
+			for square: Array in _unlisted:
+				_world.cam.sun_reach.watch(square[0], square[1])
+			_unlisted.clear()
+			set_process(false)
 	elif ViewJobs.is_done(_laying.task):
 		var chunks := _laying.chunks
 		_drop_laying()
@@ -170,12 +179,20 @@ func _raise(chunks: Dictionary) -> void:
 	var meshes: Array[ArrayMesh] = [Res.alpine_stone(0), Res.alpine_stone(2), Res.alpine_stone(3)]
 	for ck: Vector2i in chunks:
 		var parts: Array = chunks[ck]
+		var square: Array[GeometryInstance3D] = []
+		var bounds := AABB()
 		for m in meshes.size():
 			var xf: Array = parts[0][m]
 			if xf.is_empty():
 				continue
-			add_child(_mm(meshes[m], xf, parts[1][m], _tm))
+			var laid := _mm(meshes[m], xf, parts[1][m], _tm)
+			add_child(laid)
+			var box := laid.multimesh.custom_aabb
+			bounds = box if square.is_empty() else bounds.merge(box)
+			square.append(laid)
 			stones += xf.size()
+		_unlisted.append([square, bounds])
+	set_process(true)
 	if OS.has_environment("FL_DEBUG_WATER"):
 		print("RIPRAP view: %d stones in %d squares" % [stones, chunks.size()])
 
@@ -220,14 +237,21 @@ func _mm(mesh: Mesh, xf: Array, cd: Array, tm: TerrainMap) -> MultiMeshInstance3
 	mm.instance_count = xf.size()
 	var low := INF
 	var high := -INF
+	var bounds := AABB((xf[0] as Transform3D).origin, Vector3.ZERO)
+	var widest := 0.0
 	for i in xf.size():
 		mm.set_instance_transform(i, xf[i])
+		bounds = bounds.expand((xf[i] as Transform3D).origin)
+		var size := (xf[i] as Transform3D).basis.get_scale()
+		widest = maxf(widest, maxf(size.x, size.z))
 		mm.set_instance_custom_data(i, cd[i])
 		var y: float = tm.deform_at(xf[i].origin)
 		low = minf(low, y)
 		high = maxf(high, y)
+	# (worked out here: asked of the renderer, the frame waits for the answer.
+	# A corner lies up to 1.1 from its stone's middle, and is knocked out by 1.18)
+	bounds = bounds.grow(widest * 1.3)
 	# (the transforms hold the height above the ground, which the shader adds)
-	var bounds := mm.get_aabb()
 	bounds.position.y += low - 2.0
 	bounds.size.y += high - low + 4.0
 	mm.custom_aabb = bounds
