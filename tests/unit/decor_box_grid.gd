@@ -180,3 +180,28 @@ static func _lod_parts(groups: Array) -> int:
 	for g: Dictionary in groups:
 		n += (g.get("lod", []) as Array).size()
 	return n
+
+
+## A vehicle surface needs UVs, ordinary concrete does not. Putting them in
+## one mesh must keep the same surface arrays as a mesh per material.
+func test_merged_surfaces_keep_their_own_uv_layout() -> void:
+	var separate := []
+	for single: bool in [false, true]:
+		var bake := Mats.Bake.new(single)
+		var box := Res.box(Vector3(2, 1, 3))
+		for kind: String in [VehicleMaterials.key("paint", "marine"), "concrete"]:
+			bake.part(box, Mats.get_mat(kind), Transform3D.IDENTITY, Color.CORAL, false)
+		var root := Node3D.new()
+		bake.commit(root)
+		var surfaces := []
+		for child: MeshInstance3D in root.get_children():
+			for i in child.mesh.get_surface_count():
+				surfaces.append(child.mesh.surface_get_arrays(i))
+		root.free()
+		eq(surfaces.size(), 2, "one surface per material")
+		if single:
+			check(surfaces == separate, "both layouts keep the same triangles, normals, colours and UVs")
+		else:
+			separate = surfaces
+			check(surfaces[0][Mesh.ARRAY_TEX_UV] != null, "paint carries UVs")
+			check(surfaces[1][Mesh.ARRAY_TEX_UV] == null, "concrete has none")
