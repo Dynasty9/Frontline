@@ -244,6 +244,10 @@ func test_client_finishes_construction_in_either_update_order() -> void:
 		site.on_spawned()
 		var frame := site._scaffold
 		check(frame != null and site.model.position.y < 0.0, "Barracks should rise inside scaffolding")
+		site.set_view_active(false)
+		check(not site.model.visible and not frame.visible, "Hiding the site must hide its scaffold too")
+		site.set_view_active(true)
+		check(site.model.visible and frame.visible, "Revisiting an unfinished site must show its scaffold again")
 		var props := {"built": true, "progress": 1.0}
 		if props_first:
 			var delayed := StreamPeerBuffer.new()

@@ -81,3 +81,5 @@ static func refile(grid: RefCounted, st: Structure, was: Array) -> void:
 	var cells := st.hash_cells
 	if not cells.is_empty():
 		grid.file(st, st.position, st.radius, st.foot, st.yaw, cells[0], cells[-1])
+		if st.skind == StructureKind.FLOOR:
+			grid.file_floor(st, st.position, st.size, st.yaw, cells[0], cells[-1])
