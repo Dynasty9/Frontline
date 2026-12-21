@@ -338,8 +338,18 @@ static func cook_time(s: Soldier, target: Entity, d: float) -> float:
 ## The house (its floor) that p is in, or null.
 ## A floor is in the world's index under every cell it reaches, so the cell p
 ## stands on has any floor he could be on, and over open ground, where most
-## men are, that cell has none.
+## men are, that cell has none. The host's battle asks the native copy of the
+## index: a squad about to storm a house asks it of every enemy it knows of,
+## some three hundred times a tick at the height of a big fight.
 static func house_at(w: World, p: Vector3) -> Structure:
+	var grid: RefCounted = w.combat.standing if w.combat != null else null
+	if grid != null:
+		var on: Variant = grid.floor_at(p, World.SCELL)
+		if on == null:
+			return null
+		if on is Structure and not (on as Structure).gone:
+			return on
+		# (on the very edge of a floor, or where two overlap: worked out below)
 	var floors: Variant = w._house_hash.get(Vector2i(floori(p.x / World.SCELL), floori(p.z / World.SCELL)))
 	if floors == null:
 		return null
