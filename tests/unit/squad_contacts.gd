@@ -211,6 +211,78 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 	world.free()
 
 
+## The native index goes over all of a squad's contacts in one call. The
+## houses it names must be the old search's, whoever has moved, fallen, left
+## the field or been freed since the unit grid was built.
+func test_the_native_grid_finds_the_same_men_in_houses() -> void:
+	if not ClassDB.class_exists("UnitGrid"):
+		return
+	var world := World.new()
+	world.time = 100.0
+	world.combat = Combat.new(world)
+	world.grid = ClassDB.instantiate("UnitGrid")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 37
+	var floors := _town(world, rng)
+	var squad := Squad.new()
+	squad.world = world
+	var units: Array[Entity] = []
+	for i in 80:
+		var unit: Entity = Vehicle.new() if i % 10 == 9 else Soldier.new()
+		unit.world = world
+		unit.eid = i + 1
+		units.append(unit)
+	var housed := 0
+	var freed := 0
+	for step in 300:
+		world.time += 9.0 if step % 40 == 39 else 0.4
+		if step % 5 == 0:
+			# (one in eight isn't in the grid: come since it was built)
+			var ents: Array[Entity] = []
+			var xz := PackedFloat64Array()
+			var teams := PackedInt32Array()
+			var men := PackedByteArray()
+			for unit in units:
+				if unit.eid % 8 != 0:
+					ents.append(unit)
+					xz.append_array([unit.position.x, unit.position.z])
+					teams.append(1)
+					men.append(int(unit is Soldier))
+			check(world.grid.rebuild(World.HCELL, ents, xz, teams, men), "the grid is built")
+		for n in 6:
+			var unit := units[rng.randi_range(0, units.size() - 1)]
+			unit.position = Vector3(rng.randf_range(-80.0, 80.0), 0.0, rng.randf_range(-80.0, 80.0))
+			unit.gone = rng.randf() < 0.1
+			if unit is Soldier:
+				(unit as Soldier).life = Soldier.Life.ALIVE if rng.randf() < 0.8 else Soldier.Life.DOWNED
+			squad.report(unit)
+		if step % 20 == 13:
+			# freed while the squad still lists him, his place in the grid too, and
+			# a newcomer who may be given his row
+			var at := rng.randi_range(0, units.size() - 1)
+			var lost := units[at]
+			squad.report(lost)
+			if squad._tp_stale:
+				squad._copy_contacts()
+			squad.known.erase(lost.eid)
+			lost.free()
+			freed += 1
+			units[at] = Soldier.new()
+			units[at].world = world
+			units[at].eid = 1000 + step
+			units[at].position = floors[step % 60].position
+		squad._buildings_t = -1.0  # (asked afresh)
+		var got := squad.building_contacts()
+		check(got == _buildings_before(squad), "step %d: who is in a house" % step)
+		housed += got.size()
+	check(housed > 300 and freed == 15, "%d in houses, %d freed" % [housed, freed])
+	for unit in units:
+		unit.free()
+	for st in floors:
+		st.free()
+	world.free()
+
+
 func test_reports_follow_a_man_who_moves_between_two_looks_in_a_tick() -> void:
 	var world := World.new()
 	world.time = 10.0
