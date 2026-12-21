@@ -3287,6 +3287,139 @@ of it rays; `SoldierBrain.can_breach` 0.46 for 51 calls, most of it
 `Squad.building_contacts`; `Soldier._sector_dir` 0.5 for 45; and on the march the
 squads' step is still 1.6 ms, twice what it is in a fight.
 
+## Giving soldiers less to do between decisions (20 December 2026)
+
+Against 2400e781, Godot 4.8 headless on Linux with each build's release
+extension. The script profiler put the soldier loop at 15.83 ms of a 21.9 ms
+profiled tick on the combat stress map. Weapon handling took 4.55 ms including
+the calls it made. Tracy was unavailable here. The timings below are without
+the script profiler.
+
+* A soldier due only to fight advances his think and fight clocks together in
+  his row. He checks again at his turn in case a shot, order or other change
+  since upkeep calls for his full tick. Between rounds a man in the open
+  still takes up his stance but can leave checking whom to shoot until ready.
+* A scan keeps the seven nearest contacts in a fixed array ordered by distance
+  and id. A sight check reads exposed points only until one is visible.
+* The unit grid walks the cells under a shot, checks the men's current side
+  and life and measures the gap to the round in three dimensions. The script
+  applies suppression in the original order. Empty trench maps skip the lookup.
+
+### Cost and repeatability
+
+Using tests/lib/game.mjs, start one process per build. Load scenario stress,
+480 soldiers and 20 vehicles, combat, 2048 m, seed 3. Step 60 ticks to warm up.
+Then step each process 15 ticks at a time for 40 pairs, reversing which goes
+first each pair. Read the main thread's user and system CPU time from Linux
+procfs around each step (10 ms resolution per block). Check the game hash
+after each block. For wall time, sample elapsed microseconds in
+World._note_tick_cost on both builds. Sampling was temporary.
+
+| 600 ticks each | Base | Change |
+| --- | ---: | ---: |
+| Main thread CPU including engine and test port, ms/tick | 22.25 | 20.58 |
+| Simulation wall time, median ms | 19.47 | 19.03 |
+| p95 ms | 33.52 | 26.98 |
+| p99 ms | 50.40 | 34.75 |
+| Over 33.33 ms / over 50 ms | 32 / 7 | 8 / 1 |
+
+CPU fell in 27 pairs, tied in 5 and rose in 8. The median paired reduction
+was 5.3%. The last three blocks were particularly slow on the base build.
+Treat tails and the overall CPU delta with caution. In six separate pairs
+stepping 250 ticks per build (ticks 60–240 timed), the median of run medians
+went from 17.77 to 17.06 ms, but pooled p95 rose from 32.95 to 40.38 ms.
+Wall times varied too much to claim a consistent improvement in spikes.
+
+All 40 block hashes matched, as did all 12 shorter runs at tick 250.
+A separate fixed 30 Hz run with the test port's fingerprint computed every
+tick matched for all 271 ticks. No decision frequency or graphics changes.
+
+## Shorter searches and fewer checks before a shot (20 December 2026)
+
+Against d4b8447, the Godot script profiler put 17.97 ms of a 25.4 ms
+combat tick in soldier updates. Weapon handling ran 278 times and took
+4.97 ms including callees. Nearby soldier lists were built 120 times and
+ground height requested 262 times per tick. These are profiled costs.
+
+- Wait for a chance to fire before checking the target, except when the
+  crew needs to turn the gun or a soldier has to time a peek.
+- Walk the grid directly for separation and melee. Read current positions,
+  sides and life in cell order. Overlapping soldiers still pick a direction
+  in script so the same men draw the same dice in the same order.
+- Reuse the ground sample under the same conditions as before, skip duplicate
+  sightings and refresh route weights for a whole cluster in one call.
+
+Godot 4.8 headless, Linux, release extension. Same timing method as above,
+480 soldiers and 20 vehicles, with both main threads pinned to CPU 3.
+Two runs starting the builds in opposite orders, alternating which stepped
+first each block. Warm up 60 ticks per case. Pool both runs below. CPU is
+the main thread including engine and test port, measured in 10 ms increments
+over 15 ticks. Median and p95 are elapsed simulation time per tick in ms.
+
+| Case | Ticks/build | Mean CPU before → after | Median before → after | p95 before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Combat, flat 2048 m, seed 3 | 1200 | 18.62 → 18.17 | 16.93 → 16.16 | 25.99 → 28.46 |
+| Combat, generated 1024 m, seed 5 | 720 | 18.79 → 18.40 | 17.59 → 17.16 | 23.82 → 24.09 |
+| March, flat 1024 m, seed 7 | 600 | 16.07 → 15.98 | 14.61 → 14.54 | 22.02 → 21.69 |
+| Idle, flat 1024 m, seed 7 | 480 | 7.88 → 7.71 | 6.66 → 6.37 | 10.62 → 10.35 |
+| All | 3000 | 16.43 → 16.11 | 15.90 → 15.42 | 24.02 → 24.22 |
+
+Mean main thread CPU fell by 1.9%. All 200 pairs matched at the end of
+each block. Typical combat ticks got shorter in both runs, but the slowest
+5% showed no consistent gain. These headless runs do not measure rendered FPS.
+The median paired CPU difference was zero at this sampling resolution.
+In the 2048 m fight p95 rose in both runs. Across the four cases, 38 ticks
+exceeded 33.33 ms before and 47 after. Investigate spikes separately before
+drawing conclusions about frame pacing.
+
+## Shortening periodic battle updates (20 December 2026)
+
+Against cebc817. Per-stage timing on the two combat maps above showed
+bursts every 13 ticks (visibility) and 31 ticks (danger). They coincide
+at tick 404. Keep both timers, tick order and the sequence of sightings.
+
+- Accumulate fixed-radius threats in one native pass per team. Round to
+  the map's precision after every contribution. Keep the first-touch
+  order and leave variable-radius nuclear zones in script.
+- When a cluster changes weight, use the route search's visitation
+  stamps to refresh affected points once. Only two-edge neighbours
+  use a changed weight in their own cost bound. Skip unchanged weights.
+- Apply the visibility results directly for soldiers on the two sides.
+  Their own side always sees them. Preserve the visibility mask, intel
+  timestamps, night spotting counters and replication flags.
+
+Godot 4.8 headless on Linux with release extensions. Same 480 soldiers,
+20 vehicles, 60 warm-up ticks and alternating 15-tick blocks. Both main
+threads pinned to CPU 3. Temporary timing around the two updates and the
+whole tick in both builds. A tick doing both counts once in the combined
+sample. Times are milliseconds. These runs measure simulation only.
+
+Two runs with launch order reversed, 600 measured ticks on the 2048 m
+flat map (seed 3) and 360 on the 1024 m generated map (seed 5) per run.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Danger update median (64 calls) | 3.09 | 1.97 |
+| Visibility median (148 calls) | 2.49 | 2.20 |
+| Whole tick with either update, median (208 ticks) | 20.62 | 19.47 |
+| Whole tick with either update, p95 | 31.40 | 26.89 |
+| All 1,920 ticks, median | 17.76 | 17.46 |
+| All ticks, p95 | 25.36 | 25.64 |
+| All ticks, p99 | 32.94 | 34.37 |
+| Ticks over 33.33 ms | 16 | 23 |
+| Ticks over 50 ms | 5 | 6 |
+
+All 128 paired end-of-block fingerprints matched.
+For ticks with either update, p95 fell on both maps (29.79 to 26.30 ms
+on flat ground and 33.03 to 29.98 ms on generated terrain). Across all
+ticks, p95 rose on flat ground (24.87 to 25.65 ms) and fell on generated
+terrain (26.11 to 25.25 ms). Mean main thread CPU fell from 19.10 to
+18.96 ms. Only tick 404 on generated terrain exceeded 33.33 ms in both
+baseline runs. No tick exceeded that budget in both runs of the change
+on the same map. Individual stalls varied across soldier, vehicle and
+squad updates. The aggregate tail worsened in this sample, so these
+measurements support a narrower gain in the periodic work only.
+
 ## A moving hull, and a crew's look round, ask for less (20 December 2026)
 
 With the profiler on, a 480-man fight on a generated map spent 2.6 of its 25 ms

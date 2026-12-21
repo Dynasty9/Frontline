@@ -384,6 +384,49 @@ impl Grid {
 
 #[godot_api]
 impl ClusterCosts {
+    /// Accumulate Rules._threat in sighting order. Positions and distances
+    /// are vector precision, weights are summed in doubles and rounded back
+    /// to the map after each contribution, just as in PackedFloat32Array.
+    #[func]
+    fn threat_map(&self, threats: PackedVector4Array, nc: i32, cs: f64, half: f64) -> VarArray {
+        let mut result = VarArray::new();
+        if nc <= 0 || cs <= 0.0 {
+            return result;
+        }
+        let mut map = PackedFloat32Array::new();
+        map.resize(nc as usize * nc as usize);
+        let cells = map.as_mut_slice();
+        let mut hot = Vec::new();
+        let cell = |v: f64| ((v / cs).floor() as i32).clamp(0, nc - 1);
+        let centre = |c: i32| (f64::from(c) * cs - half + cs * 0.5) as f32;
+        for p in threats.as_slice() {
+            let (x, z, r, w) = (
+                f64::from(p.x) + half,
+                f64::from(p.y) + half,
+                f64::from(p.z),
+                f64::from(p.w),
+            );
+            for cz in cell(z - r)..=cell(z + r) {
+                let dz = centre(cz) - p.y;
+                for cx in cell(x - r)..=cell(x + r) {
+                    let dx = centre(cx) - p.x;
+                    let d = f64::from((dx * dx + dz * dz).sqrt());
+                    if d < r {
+                        let i = cz * nc + cx;
+                        let value = &mut cells[i as usize];
+                        if *value == 0.0 {
+                            hot.push(i);
+                        }
+                        *value = (f64::from(*value) + w * (1.0 - 0.5 * d / r)) as f32;
+                    }
+                }
+            }
+        }
+        result.push(&map.to_variant());
+        result.push(&PackedInt32Array::from(hot.as_slice()).to_variant());
+        result
+    }
+
     /// AStarGrid2D.get_id_path(p, q) on a grid of the `c`-cell square at
     /// `corner` set up as HNav._local_from sets a cluster's (its cells as
     /// `solid` and `weight`, the whole map's, `side` across, have them): the

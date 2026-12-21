@@ -153,7 +153,20 @@ func test_cheap_links_still_route_by_the_cheapest_way_round() -> void:
 				if third:
 					graph.connect_points(mid, (i + width + 1) % (width * width))
 			mid += 1
-	for phase in 4:
+	for phase in 5:
+		if phase == 4:
+			# Rescale adjacent points after edits and slot reuse. A point can
+			# occur twice and also be a neighbour of another changed point.
+			var plain: Object = ClassDB.instantiate("RouteGraph")
+			plain.copy_from(native)
+			var ids := PackedInt64Array()
+			for id in range(0, mid + 2, 2):
+				if reference.has_point(id):
+					ids.append(id)
+					ids.append(id)
+					reference.set_point_weight_scale(id, reference.get_point_weight_scale(id) * 0.25)
+			native.scale_from(plain, ids, 0.25)
+			native.scale_from(plain, ids, 0.25)
 		for graph: Object in [reference, native]:
 			if phase == 1:
 				for id in range(width * width, mid, 6):

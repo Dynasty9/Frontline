@@ -1,0 +1,14 @@
+{
+  "entry": "changelog/unreleased/simulation-cost.md",
+  "summary": "Soldiers do less work between shots and the game updates visibility and danger maps more quickly.",
+  "medium": "text",
+  "stage": "Headless combat with 480 soldiers and 20 vehicles on flat 2048 m and generated 1024 m maps",
+  "rationale": "The battle looks and plays the same. Tick timings show the change.",
+  "source_ref": "142eb231e96cd2a4be76dfd4c00aab559fd1c40b",
+  "capture": {
+    "baseline": "cebc817",
+    "method": "Two paired runs with reversed launch order, 1920 measured ticks per build. For ticks updating visibility or danger, p95 fell from 31.40 to 26.89 ms. Overall p95 rose from 25.36 to 25.64 ms. See docs/SCALING_PROGRESS.md."
+  },
+  "sources": [],
+  "output": null
+}

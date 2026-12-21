@@ -104,7 +104,7 @@ impl SightLines {
     }
 
     /// Whether any of `pts` shows from `eye` (Combat.can_see_from's loop).
-    fn sees(&mut self, eye: Vector3, pts: &[Vector3], smoky: bool) -> bool {
+    fn sees(&mut self, eye: Vector3, pts: impl IntoIterator<Item = Vector3>, smoky: bool) -> bool {
         let (Some(space), Some(q), Some(hit), Some(ground), Some(calls)) = (
             self.space.as_ref(),
             self.q.as_ref(),
@@ -125,7 +125,7 @@ impl SightLines {
             &objs[0] as *const sys::GDExtensionObjectPtr as sys::GDExtensionConstTypePtr,
             &objs[1] as *const sys::GDExtensionObjectPtr as sys::GDExtensionConstTypePtr,
         ];
-        for &pt in pts {
+        for pt in pts {
             if smoky {
                 if let Some(s) = self.smoke.as_mut() {
                     self.smoke_tests += 1;
@@ -208,7 +208,7 @@ impl SightLines {
             pos + ahead + Vector3::new(0.0, 1.0, 0.0),
         ];
         self.exclude(rid);
-        self.sees(eye, &pts, smoky)
+        self.sees(eye, pts, smoky)
     }
 
     /// The rays asked of the physics so far.
@@ -227,11 +227,12 @@ impl SightLines {
     /// passed through.
     #[func]
     fn sees_points(&mut self, eye: Vector3, pts: VarArray, smoky: bool) -> bool {
-        let v: Vec<Vector3> = pts
-            .iter_shared()
-            .filter_map(|p| p.try_to::<Vector3>().ok())
-            .collect();
+        // A clear first point settles it. Read the rest only if needed.
         self.exclude(Rid::Invalid);
-        self.sees(eye, &v, smoky)
+        self.sees(
+            eye,
+            pts.iter_shared().filter_map(|p| p.try_to::<Vector3>().ok()),
+            smoky,
+        )
     }
 }
