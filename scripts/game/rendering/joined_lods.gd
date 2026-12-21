@@ -11,8 +11,10 @@ extends RefCounted
 ## (m; the renderer draws it once that is under a pixel or so, Settings' mesh
 ## LOD threshold) and its triangles. None is further off than `most`. With
 ## `hold_parts`, a separate part larger than a level is off by (a buckle) stays
-## in it, where the thinning would have dropped it whole.
-static func levels(arrays: Array, most: float, hold_parts := false) -> Dictionary:
+## in it, where the thinning would have dropped it whole. Corners are joined
+## where they share a cell of a grid with `per_metre` cells to the metre: a scan
+## in loose pieces whose edges nearly meet takes a coarse one, to close its cracks.
+static func levels(arrays: Array, most: float, hold_parts := false, per_metre := 100000.0) -> Dictionary:
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var ids := {}  # a place -> its joined corner
@@ -21,7 +23,7 @@ static func levels(arrays: Array, most: float, hold_parts := false) -> Dictionar
 	var joined := PackedInt32Array()
 	var seen := {}
 	for index in indices:
-		var key := Vector3i((vertices[index] * 100000.0).round())
+		var key := Vector3i((vertices[index] * per_metre).round())
 		var id: int = ids.get(key, -1)
 		if id < 0:
 			id = places.size()

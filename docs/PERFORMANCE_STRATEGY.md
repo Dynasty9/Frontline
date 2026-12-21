@@ -487,6 +487,38 @@ At a quarter, as hulls and houses cast (`SHADOW_LOD_BIAS`), it was 0.62M where
 half was 1.69M and all of it 2.52M, but a man's long shadow under a low sun
 was plainly thinner, so that was not kept.
 
+**Done (woodland roots' shadows, 21 December 2026).** An estimate of whole
+frames of an AI battle on High, grass and woodland floor included this time, had
+the shadow maps at 9 to 16 million triangles against 1 to 4 in the picture. The
+largest single mesh in a town and a wood was the scanned stump that lies,
+squashed, at the foot of every tree: 2,200 triangles a copy, since the importer
+calls its lighter versions 0.46 m off and more. Stumps now cast with the first
+of those, which measures at most 6 cm off, and root flares with one made by
+`JoinedLods` with the scan's cracks joined (`Woodland._cast_lighter`). Stumps
+and flares, summed over the shadow maps, with the shadow maps' whole:
+
+| View | Stumps and flares | All shadows | Shadow draws |
+| --- | --- | --- | --- |
+| town, 45 m | 1.74M -> 0.50M | 13.9M -> 12.7M | 3,683 -> 3,798 |
+| wood, 45 m | 1.69M -> 0.49M | 15.8M -> 14.6M | 4,053 -> 4,172 |
+| town, 90 m | none cast | 14.0M, the same | 5,995 -> 5,998 |
+
+Still there in the town at 45 m, in millions: merged scenery's proxies 4 to 5,
+leaf cards 1.4, pine saplings 1.1, riprap 0.9, the ground 0.8.
+
+Tried the same day and not kept:
+
+- **Plain boxes for bevelled ones in shadow proxies** (12 triangles for 44, as a
+  level 5 cm off): 4% fewer shadow triangles in the town, for a good deal of
+  code in the merge.
+- **The scan's own second version (441 triangles) for flares**: its outline is
+  right, but it has holes in the top, and up to half of what shows of the
+  shadow was gone under a low sun. Compare whole shadows, not outlines.
+- **One lighter mesh for stumps and flares alike** (no more draws than before):
+  close to, up to nine times as many pixels differed.
+- **The fallen trunk's and mossy rocks' first versions for their shadows**: the
+  edge moves by up to 10 cm for the trunk and 7 for a rock.
+
 **The renderer's triangle counts leave out a MultiMesh's copies.** Measured in
 Forward+ on Godot 4.8: `RENDER_INFO_PRIMITIVES` counts one instance for each
 MultiMesh draw (a wall of 390 bags at 288 triangles counts as 288). Multiply by
