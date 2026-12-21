@@ -225,3 +225,99 @@ func test_a_goal_cut_off_from_the_start_has_no_route() -> void:
 		assert(native.get_id_path(first, last).size() == last - first + 1, "along an island")
 		assert(native.get_id_path(last, first).size() == last - first + 1, "and back")
 	assert(not native.get_id_path(0, width * width - 1).is_empty(), "and across the mainland")
+
+
+## A route's ends go into the graph and out again in one call (path_between),
+## without the bookkeeping a point that stays needs. Its twin has them put in
+## and taken out by calls: every route must be the same one, ties and all, and
+## so must one between the graph's own points afterwards, with links to the
+## ends cheaper than any in the graph and ends at points with one link or two.
+func test_a_routes_ends_come_and_go_as_they_do_by_calls() -> void:
+	var twins: Array[Object] = [ClassDB.instantiate("RouteGraph"), ClassDB.instantiate("RouteGraph")]
+	var spare: Array[Object] = [ClassDB.instantiate("RouteGraph"), ClassDB.instantiate("RouteGraph")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1207
+	var width := 14
+	var own := width * width
+	var places := PackedVector3Array()
+	for i in own:
+		places.append(Vector3(i % width, 0, i / width) * 16.0)
+		for g: Object in twins:
+			g.add_point(i, places[i], 1.0)
+	var mid := own
+	for i in own:
+		for other: int in [i + 1 if i % width + 1 < width else -1, i + width if i + width < own else -1]:
+			if other < 0 or rng.randf() < 0.55:  # (gaps leave points with a link or two, or none)
+				continue
+			var weight: float = [1.0, 1.0, 1.3, 3.0][rng.randi_range(0, 3)]
+			for g: Object in twins:
+				g.add_point(mid, places[i].lerp(places[other], 0.5), weight)
+				g.connect_points(i, mid)
+				g.connect_points(mid, other)
+			mid += 1
+	var start := 1 << 52  # (as path_between numbers them: the start, the goal, then the rest)
+	var found := 0
+	var cheap := 0
+	for turn in 1500:
+		var ends: Array[Vector3] = []
+		var entrances: Array[PackedInt64Array] = []
+		var costs: Array[PackedFloat64Array] = []
+		var by: Array[float] = []
+		for k in 2:
+			var at := rng.randi_range(0, own - 1)
+			# (now and then right on a point, which is then linked straight to it)
+			ends.append(places[at] + (Vector3.ZERO if rng.randf() < 0.1 else Vector3(rng.randf_range(1, 9), 0, rng.randf_range(1, 9))))
+			var ids := PackedInt64Array()
+			var each := PackedFloat64Array()
+			for id: int in [at, at + 1, at + width, at - 1, at - width]:
+				if id >= 0 and id < own:
+					ids.append(id)
+					each.append(-1.0 if rng.randf() < 0.2 else ends[k].distance_to(places[id]) * (0.3 if rng.randf() < 0.3 else rng.randf_range(0.5, 2.0)))
+			entrances.append(ids)
+			costs.append(each)
+			by.append([1.0, 2.5][rng.randi_range(0, 1)])
+		var direct := ends[0].distance_to(ends[1]) * 1.2 if turn % 9 == 0 else -1.0
+		var mine: PackedInt64Array = twins[0].path_between(ends[0], ends[1], entrances[0], costs[0], by[0], entrances[1], costs[1], by[1], direct, spare[0], spare[1])
+		var calls := twins[1]
+		calls.add_point(start, ends[0], by[0])
+		calls.add_point(start + 1, ends[1], by[1])
+		var next := start + 2
+		for k in 3:
+			var last := k == 2  # (straight from the start to the goal)
+			for i in (1 if last else entrances[k].size()):
+				var dear := direct if last else costs[k][i]
+				if dear < 0.0:
+					continue
+				var a := start if last else start + k
+				var b := start + 1 if last else entrances[k][i]
+				var pa: Vector3 = calls.get_point_position(a)
+				var pb: Vector3 = calls.get_point_position(b)
+				var length := pa.distance_to(pb)
+				if length < 0.5:
+					calls.connect_points(a, b)
+					continue
+				var weight := clampf(2.0 * dear / length - 1.0, 0.05, 60.0)
+				cheap += int(weight < 1.0)
+				calls.add_point(next, (pa + pb) * 0.5, weight * (by[0] if last else by[k]))
+				calls.connect_points(a, next)
+				calls.connect_points(next, b)
+				next += 1
+		var theirs: PackedInt64Array = calls.get_id_path(start, start + 1)
+		for id in range(start + 2, next):
+			calls.remove_point(id)
+		calls.remove_point(start)
+		calls.remove_point(start + 1)
+		if mine != theirs:
+			eq(mine, theirs, "turn %d" % turn)
+			return
+		found += int(not mine.is_empty())
+		var from := rng.randi_range(0, own - 1)
+		var to := rng.randi_range(0, own - 1)
+		eq(twins[0].get_id_path(from, to), calls.get_id_path(from, to), "turn %d, between two of the graph's own points" % turn)
+		if turn % 5 == 0:  # (and the graph changes between routes)
+			var id := rng.randi_range(own, mid - 1)
+			var weight: float = [1.0, 1.3, 3.0][rng.randi_range(0, 2)]
+			for g: Object in twins:
+				g.set_point_weight_scale(id, weight)
+	check(found > 500 and found < 1500 and cheap > 500, "%d routes found of 1500, %d links to an end cheaper than the graph's own" % [found, cheap])
+	eq(twins[0].get_point_count(), twins[1].get_point_count(), "No end is left behind")
