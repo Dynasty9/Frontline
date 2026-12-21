@@ -543,6 +543,9 @@ func _steer(e: float, err: float, kappa: float, swing: bool, tracks: bool, vmax:
 ## Rolling to a stop where it is.
 func _coast(dt: float) -> void:
 	var veh := _v
+	if veh.speed == 0.0 and veh.yaw_rate == 0.0 and veh.position == veh.grounded_at:
+		veh.velocity = Vector3.ZERO  # at rest where it was set down: nothing to bleed off
+		return
 	veh.speed = move_toward(veh.speed, 0.0, float(veh._handling()[1]) * dt)
 	# (unless the hull is pivoting to a facing: _face drives the turn, and
 	# bleeding it off here first held it to a creep of a degree a second)

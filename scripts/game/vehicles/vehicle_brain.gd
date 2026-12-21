@@ -70,18 +70,18 @@ static func _threat_near(v: Vehicle, r: float) -> Entity:
 	var bd := r
 	var at := v.position
 	var team := v.team
-	for e: Entity in v.world.units_near(at, r, team):  # (none of its own side's, nor anyone on no side)
-		if e.team == team or e.team < 0 or e.gone:
-			continue
+	# (what he carries comes first: of the hundreds in reach a few are tank
+	# killers, and only of those is the rest worth asking)
+	for e: Entity in v.world.units_near(at, r, team):
 		var s := e as Soldier
 		if s != null:
-			if s.life != Soldier.Life.ALIVE or not (s.rockets > 0 or s.utype in _AT_MEN):
+			if (s.rockets <= 0 and not s.utype in _AT_MEN) or s.life != Soldier.Life.ALIVE:
 				continue
 		else:
 			var o := e as Vehicle
 			if o == null or o.is_air() or not (o.vdef.get("cannon", false) or o.atgm_left > 0):
 				continue
-		if not e.visible_to_team(team):
+		if e.team == team or e.team < 0 or e.gone or not e.visible_to_team(team):
 			continue
 		var d: float = Defs.flat(e.position - at).length()
 		if d < bd:

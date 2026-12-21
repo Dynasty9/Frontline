@@ -34,6 +34,8 @@ func tick(dt: float) -> void:
 func move_by(step: Vector3, dt: float) -> void:
 	var v := _v
 	v.velocity = step
+	if step == Vector3.ZERO and v.position == v.grounded_at:
+		return  # going nowhere, and already set down where it stands
 	var np := v.position + v.velocity * dt
 	if v.world.nav == null:
 		# (a pilot's own computer, moving her ahead of the host's word: it has

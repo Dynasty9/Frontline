@@ -3707,3 +3707,77 @@ is about 0.28 ms on the one tick in twelve that has any, and 150 ms once on the
 main thread while a 2 km map loads. A native version would take most of both.
 Next among the vehicles: `World.vehicles_near` (0.17 ms a tick for 24 calls,
 profiler on), which waits for #1049 as it is in `world.gd`.
+
+## Vehicles standing still, and crews watching for tank killers (21 December 2026)
+
+A vehicle standing still went through its whole move every tick (the ground's
+height, a check of the step to the spot it's already on) to stay where it was.
+With the profiler on that was all 20 at rest, and 20 to 27 of the 48 left in a
+64-vehicle fight.
+
+- One with no way on and no turn left, where it was last set down
+  (`Vehicle.grounded_at`), is left alone (`VehicleDriver._coast`,
+  `HullContact.move_by`).
+- A tank crew at a halt looks for the nearest enemy that could knock it out
+  (`VehicleBrain._threat_near`). It asked every enemy in 120 m for his side and
+  his state first; now what he carries comes first, which rules out nearly all.
+  Among 260 men a look costs 77 -> 56 us, besides finding who is in reach.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), map 2048, `--stress-generated`, against main at 608f718. Both builds
+side by side on the same battle, stepped one tick at a time in turn through the
+test port, 450 ticks, less those where the world's timers were cleared (337 to
+414 left), on the same fingerprint throughout (every 30 ticks); by the world's own
+timers, ms, main -> this:
+
+| case | started first | vehicles' step | mean paired change (SE) | ticks quicker | whole tick, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| idle, seed 3, from 10 s | main | 0.46 -> 0.35 | -0.12 (0.01) | 91% | -0.09 (0.10) |
+| idle, seed 5, from 10 s | this | 0.39 -> 0.28 | -0.11 (0.01) | 91% | -0.20 (0.07) |
+| combat, seed 5, 240 men + 64 vehicles, from 30 s | main | 3.69 -> 3.47 | -0.22 (0.02) | 79% | -0.04 (0.13) |
+| the same | this | 4.12 -> 3.86 | -0.26 (0.05) | 71% | -0.22 (0.22) |
+| combat, seed 3, 240 + 64, from 10 s | main | 5.67 -> 5.62 | -0.05 (0.08) | 57% | +0.26 (0.24) |
+| the same | this | 6.03 -> 5.83 | -0.20 (0.09) | 58% | -0.43 (0.26) |
+| march, seed 5, 480 + 20, from 10 s | this | 1.53 -> 1.49 | -0.04 (0.01) | 56% | -0.13 (0.08) |
+| combat, seed 5, 480 + 20, from 10 s | this | 2.20 -> 2.13 | -0.08 (0.03) | 58% | -0.14 (0.22) |
+| combat, seed 5, 480 + 20, from 30 s | main | 2.61 -> 2.54 | -0.07 (0.03) | 60% | -0.06 (0.34) |
+| combat, seed 3, 480 + 20, from 10 s | this | 2.37 -> 2.35 | -0.01 (0.04) | 54% | +0.20 (0.27) |
+| combat, seed 3, 480 + 20, from 30 s | main | 2.23 -> 2.18 | -0.05 (0.03) | 58% | -0.04 (0.26) |
+| combat, seed 7, 480 + 20, from 30 s | main | 3.13 -> 3.15 | +0.02 (0.05) | 49% | +1.12 (0.37) |
+| the same | this | 2.82 -> 2.80 | -0.02 (0.04) | 57% | -0.32 (0.32) |
+| main against itself, combat, seed 5, 480 + 20, from 10 s | | 2.31 -> 2.27 | -0.04 (0.03) | 53% | -0.18 (0.19) |
+
+`tools/perf_ab.py --rounds 6 --warmup 8 --duration 6 -- --stress-generated`,
+seed 3, median paired change:
+
+| mode | vehicles+projectiles | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| idle | 0.48 -> 0.35 ms (-0.12) | 6 of 6 | -0.10 ms | 4 of 6 |
+| march | 2.18 -> 2.17 ms (-0.02) | 3 of 6 | -0.13 ms | 3 of 6 |
+| combat | 2.29 -> 2.45 ms (+0.24) | 1 of 6 | +2.60 ms | 1 of 6 |
+| combat, checkouts swapped: main's change | +0.08 ms | 1 of 6 | +0.48 ms | 1 of 6 |
+
+Combat came out slower there, but so did main when it was the build the tool
+counts as the change, and the same fights tick by tick show no such cost. So that
+bench can't tell in a fight.
+
+So a vehicle at rest costs a quarter less, and a fight with 64 vehicles 1 to 6%
+less in their step. A march or a fight with 20, nearly all on the move, shows
+nothing beyond main against itself, nor does the whole tick anywhere.
+
+Fights don't change: 92 of 92 fingerprints match main, with each vehicle's
+heading, turret, speed, turn, aim, target and view flags added to them for this,
+and every behaviour counter (every 10 s; attack s3, breach s2, tank s1, tactics
+s5, town s2, trenches s2, naval s1, gdrill s1, fire s1, roster s3, sling s1 and
+bridge_ai s1 for 60 s, every 15 s in AI battles on seeds 3 and 7 for 150 s).
+`vehicle_upkeep.gd` leaves 200 at rest on open and forbidden slopes just where a
+whole move does, and needs the crew's pick to be the by-the-book one in 60 looks.
+
+Looked at and left: `CellPockets.apart`, asked of every route, looks like 40 to
+90 us a call in the profiler but is 7 to 12 timed where it's called (0.05 ms a
+tick). A sight line's walk over the ground (`GroundView.line_hits`) is asked only
+some 17 to 20 times a tick, as walls and smoke close most lines first.
+
+Next among the vehicles: what a crew weighs up in a look round
+(`VehicleGunnery._candidates`, 0.14 to 0.3 ms a tick, profiler on). The largest
+costs are the soldiers' own tick and `HNav`, in files #1049 holds.
