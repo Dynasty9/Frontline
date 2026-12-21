@@ -4244,3 +4244,68 @@ timed in the battle are 13 and 7. Time one before going after it.
 
 Next: `_ground`, the ground under a man asked natively (0.35 to 0.4 ms a tick, see
 #1096), once #1082 lets go of `soldier.gd`.
+
+## Where a man stands, read without looking him up first (21 December 2026)
+
+Everything that asks who is near a spot (`UnitGrid`: rounds passing men, the
+squads a shot wakes, men keeping apart, crews looking round) reads where each
+man in the cells stands now. Before every call the bindings look the man up in
+the engine's list of everything alive, to be sure he hasn't been freed, and
+that was a good part of what these searches cost.
+
+- A soldier's row in `SoldierBody`'s table is freed with him, and what was held
+  of it no longer fits (`neighbour`). So a man whose row still stands has his
+  position read straight from the engine (`Whereabouts`). A vehicle, or a man
+  whose row is gone, is read through the bindings with their check, as before.
+- A list hands back the units as the scripts gave them when they were filed,
+  rather than making each anew from its node, which looked him up once more.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at 58d627e, each build with its own native library. Both builds side by side on
+the same battle, one tick at a time in turn through the test port, on the same
+fingerprint throughout (every 75 ticks). Six of the grid's calls (`near`,
+`soldiers`, `enemy_squads`, `near_misses`, `separation`, `melee_candidate`)
+timed by temporary lines in both; ms a tick, main -> this:
+
+| case | started first | ticks | the six together | separation | near | soldiers | enemy squads |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 40 s | main | 450 | 0.92 -> 0.66 | 0.175 -> 0.134 | 0.122 -> 0.065 | 0.158 -> 0.089 | 0.310 -> 0.237 |
+| combat, seed 5, from 40 s | this | 450 | 0.90 -> 0.66 | 0.186 -> 0.142 | 0.119 -> 0.063 | 0.121 -> 0.068 | 0.317 -> 0.236 |
+| combat, seed 7, from 40 s | main | 450 | 0.88 -> 0.62 | 0.162 -> 0.123 | 0.117 -> 0.061 | 0.131 -> 0.072 | 0.323 -> 0.238 |
+| march, seed 3, from 20 s | this | 300 | 0.35 -> 0.32 | 0.153 -> 0.134 | 0.048 -> 0.032 | 0.022 -> 0.022 | 0.011 -> 0.011 |
+| idle, seed 3, from 10 s | main | 300 | 0.24 -> 0.21 | 0.127 -> 0.111 | 0.010 -> 0.010 | 0.007 -> 0.001 | 0.005 -> 0.006 |
+
+So over a quarter off these calls in a fight, 0.24 to 0.26 ms of the average tick
+(about 0.9%), and a few hundredths on the march and at rest. The same on main at
+d612953, with this merged into it: 0.73 -> 0.53 and 0.83 -> 0.59 on seeds 3 and 5.
+
+`tools/perf_ab.py --rounds 6 -- --stress-generated`, seed 3 (combat from 30 s, the
+others from 8 s, 8 s each), whole tick:
+
+| mode | main -> this, median paired change | faster in |
+| --- | --- | --- |
+| combat | 29.03 -> 27.10 ms (-2.20) | 5 of 6 |
+| march | 19.27 -> 19.18 ms (-1.29) | 4 of 6 |
+| idle | 7.82 -> 7.79 ms (-0.06) | 3 of 6 |
+
+The first two are many times what these calls cost to begin with, so only their
+direction counts. Side by side, the whole tick came out between -0.73 and -0.09
+ms in five fights, each give or take 0.24 to 0.40, too loose to show it.
+
+Fights don't change: 134 of 134 fingerprints match main, and so does every
+behaviour counter in the scenarios and AI battles (attack s3, breach s2, tank s1, tactics s5,
+town s2, trenches s2, naval s1, gdrill s1, fire s1, roster s3 and sling s1 for
+60 s, AI battles on seeds 3 and 7 for 150 s). Test: `unit_grid.gd` frees men in
+the middle of a tick and puts newcomers in their rows; neither may be found, and
+the grid must answer as the world's own cells do.
+
+**Left for the owner to decide.** The bindings can be built without that check
+anywhere (`features = ["safeguards-release-disengaged"]` in `native/Cargo.toml`).
+Three paired runs of the whole tick, the main thread's CPU time, main against
+main built that way: 27.38 -> 25.94 (-1.44, SE 0.30), 28.14 -> 27.34 (-0.81, SE
+0.27, started the other way round) and 31.20 -> 30.52 ms (-0.69, SE 0.39), every
+fingerprint the same; so perhaps 3 to 5% of a fighting tick, more than this
+change takes. Not done here, as it gives something up: native code that touches
+something already freed logs an error today and play goes on, and without the
+check it could crash the game or quietly corrupt it.
