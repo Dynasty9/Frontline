@@ -209,3 +209,29 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 	for st in floors:
 		st.free()
 	world.free()
+
+
+func test_reports_follow_a_man_who_moves_between_two_looks_in_a_tick() -> void:
+	var world := World.new()
+	world.time = 10.0
+	var squad := Squad.new()
+	squad.world = world
+	var man := Soldier.new()
+	man.world = world
+	man.eid = 1
+	squad.report(man)
+	squad._copy_contacts()
+	var first: Dictionary = squad.known[man.eid]
+	squad.report_pos(Vector3.RIGHT)
+	squad.report(man)
+	check(is_same(first, squad.known[man.eid]), "no new record for an identical report")
+	check(squad.in_combat(), "seeing him again confirms contact")
+	man.position = Vector3(3, 0, 4)
+	squad.report(man)
+	eq(squad.known[man.eid].pos, man.position, "a move in the same tick is reported")
+	eq(first.pos, Vector3.ZERO, "the earlier report is still a snapshot")
+	world.time += 1.0
+	squad.report(man)
+	eq(squad.last_known_near(man.position, 1.0, 0.1).t, world.time, "a later sighting renews the time")
+	man.free()
+	world.free()

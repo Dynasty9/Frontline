@@ -73,6 +73,18 @@ func _asks(w: World) -> Array:
 		var b3 := b + Vector3(0, rng.randf_range(-1.0, 3.0), 0)
 		var near_flight := func(s: Soldier) -> bool: return Defs.dist_point_segment(s.position + Vector3(0, 1.0, 0), a3, b3) < 3.0
 		out.append(_ids(w.soldiers_near_line(a3, b3, 3.0).filter(near_flight)))
+		var misses := []
+		if w.grid:
+			var pairs: Array = w.grid.near_misses(a3, b3, 3.0, 0)
+			for k: int in range(0, pairs.size(), 2):
+				misses.append([(pairs[k] as Soldier).eid, pairs[k + 1]])
+		else:
+			for man: Soldier in w.soldiers_by_line(a3, b3, 3.0):
+				if man.team != 0 and man.life == Soldier.Life.ALIVE:
+					var d := Defs.dist_point_segment(man.position + Vector3.UP, a3, b3)
+					if d < 3.0:
+						misses.append([man.eid, d])
+		out.append(misses)
 	return out
 
 
@@ -159,6 +171,101 @@ func _asks_after_despawns(use_grid: bool) -> Array:
 			e.free()
 	w.free()
 	return out
+
+
+func test_near_misses_check_the_live_side_and_life_at_the_instant_of_the_shot() -> void:
+	var w := World.new()
+	w.grid = UnitGrid.new()
+	w.perception = PerceptionSearch.new()
+	w.terrain = TerrainMap.new(w)
+	var man := Soldier.new()
+	man.world = w
+	man.team = 0
+	man.eid = 1
+	w.soldiers.append(man)
+	w.add_child(man)
+	w._rebuild_uhash()
+	var at := Vector3.UP
+	eq(w.grid.near_misses(at, at, 3.0, 0), [], "a friendly at the muzzle")
+	man.team = 1
+	eq(w.grid.near_misses(at, at, 3.0, 0), [man, 0.0], "changed sides after the grid was built")
+	man.position.x = 3.0
+	eq(w.grid.near_misses(at, at, 3.0, 0), [], "exactly at the radius")
+	man.position.x = 2.0
+	eq(w.grid.near_misses(at, at, 3.0, 0), [man, 2.0], "inside it")
+	man.life = Soldier.Life.DOWNED
+	eq(w.grid.near_misses(at, at, 3.0, 0), [], "downed since the last round")
+	w.free()
+
+
+func test_close_foot_searches_follow_the_live_men_in_cell_order() -> void:
+	var w := _world()
+	w.grid = UnitGrid.new()
+	w.perception = PerceptionSearch.new()
+	# Dense enough to have several neighbours, across four cells.
+	for s: Soldier in w.soldiers:
+		s.position *= 0.02
+	w._rebuild_uhash()
+	var native: RefCounted = w.grid
+	for turn: int in 2:
+		if turn == 1:
+			_step_all(w, 0.25, 1.0)
+			for i: int in range(0, w.soldiers.size(), 7):
+				w.soldiers[i].team = 1 - w.soldiers[i].team
+				w.soldiers[i].life = Soldier.Life.DEAD if i % 2 else Soldier.Life.ALIVE
+		for s: Soldier in w.soldiers:
+			if s.life != Soldier.Life.ALIVE:
+				continue
+			var first: Soldier = null
+			for other: Soldier in w.soldiers_near(s.position, 1.9):
+				if other.team >= 0 and other.team != s.team and other.life == Soldier.Life.ALIVE:
+					first = other
+					break
+			eq(native.melee_candidate(s.position, s.team, 1.9), first, "first opponent in reach")
+			var push := Vector3.ZERO
+			for other: Soldier in w.soldiers_near(s.position, 0.85):
+				if other == s or other.life in [Soldier.Life.HIDDEN, Soldier.Life.DEAD]:
+					continue
+				var d := Defs.flat(s.position - other.position)
+				if d.length() < 0.01:
+					push = Vector3.INF
+					break
+				push += d.normalized() * (0.85 - d.length())
+			eq(native.separation(s.position, s.get_instance_id(), 0.85), push, "same push or a draw of the dice")
+	w.free()
+
+
+func test_overlapping_men_draw_the_same_dice_and_skip_a_flying_opponent() -> void:
+	var w := World.new()
+	w.grid = UnitGrid.new()
+	w.perception = PerceptionSearch.new()
+	w.terrain = TerrainMap.new(w)
+	w.rng.seed = 13
+	for i: int in 3:
+		var s := Soldier.new()
+		s.world = w
+		s.team = mini(i, 1)
+		s.eid = i + 1
+		w.add_child(s)
+		w.soldiers.append(s)
+	var man := w.soldiers[0]
+	man.wdef = {"range": 40.0}
+	w.soldiers[1].flinging = true
+	w._rebuild_uhash()
+	var before := w.rng.state
+	man._compute_sep_work()
+	var push := man._sep
+	var after := w.rng.state
+	check(after != before, "the men had to choose which way to step")
+	check(SoldierSpecialWeapons.try_melee(man), "an opponent in reach")
+	eq(man.act_data.target, w.soldiers[2], "the man behind the one in flight")
+	w.grid = null
+	w._rebuild_uhash()
+	w.rng.state = before
+	man._compute_sep_work()
+	eq(man._sep, push, "same push")
+	eq(w.rng.state, after, "same draws")
+	w.free()
 
 
 func test_units_taken_off_in_the_tick_are_never_named() -> void:
