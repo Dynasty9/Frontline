@@ -72,6 +72,14 @@ pub struct UnitGrid {
     names: Option<(StringName, StringName)>,
 }
 
+/// Whether a unit stands within r of (x, z) now.
+fn within(e: &Unit, x: f64, z: f64, r: f64) -> bool {
+    let p = e.node.get_position();
+    let dx = p.x as f64 - x;
+    let dz = p.z as f64 - z;
+    dx * dx + dz * dz <= r * r
+}
+
 impl UnitGrid {
     fn key(&self, v: f64) -> i64 {
         (v / self.cell).floor() as i64
@@ -119,10 +127,29 @@ impl UnitGrid {
         not_team: i32,
         mut f: impl FnMut(&Unit),
     ) {
+        self.cells_each(x, z, r, enemy_of, soldiers_only, not_team, |e| {
+            if within(e, x, z, r) {
+                f(e);
+            }
+        });
+    }
+
+    /// near_each, but for how far off each stands: that is left to `f`, as
+    /// it's a call into the engine for every unit, and the dearest part.
+    #[allow(clippy::too_many_arguments)]
+    fn cells_each(
+        &self,
+        x: f64,
+        z: f64,
+        r: f64,
+        enemy_of: i32,
+        soldiers_only: bool,
+        not_team: i32,
+        mut f: impl FnMut(&Unit),
+    ) {
         if self.start.is_empty() {
             return;
         }
-        let r2 = r * r;
         for cx in self.key(x - r)..=self.key(x + r) {
             for cz in self.key(z - r)..=self.key(z + r) {
                 for &i in self.cell_items(cx, cz) {
@@ -138,12 +165,7 @@ impl UnitGrid {
                         continue;
                     }
                     let Some(e) = &self.units[u] else { continue };
-                    let p = e.node.get_position();
-                    let dx = p.x as f64 - x;
-                    let dz = p.z as f64 - z;
-                    if dx * dx + dz * dz <= r2 {
-                        f(e);
-                    }
+                    f(e);
                 }
             }
         }
@@ -490,18 +512,23 @@ impl UnitGrid {
         let mut out = VarArray::new();
         let mut seen: Vec<InstanceId> = Vec::new();
         let mut seen_rows: Vec<Row> = Vec::new();
-        self.near_each(x, z, r, -1, true, team, |e| {
-            // (his row knows his squad and his life: only the first man of
-            // each squad is asked for it)
+        self.cells_each(x, z, r, -1, true, team, |e| {
+            // One man in reach is enough for his whole squad, and most in
+            // reach are of a squad already found. His row knows his squad
+            // and his life, so how far off he is is asked only of a man who
+            // could add one (and only the first in reach for the squad).
             let known = e.row.and_then(|r| squad_row(r, alive).ok());
             if let Some(squad) = known {
                 match squad {
-                    Some(row) if !seen_rows.contains(&row) => {
+                    Some(row) if !seen_rows.contains(&row) && within(e, x, z, r) => {
                         seen_rows.push(row);
                         out.push(&e.node.get(&squad_n));
                     }
                     _ => {}
                 }
+                return;
+            }
+            if !within(e, x, z, r) {
                 return;
             }
             let sq = e.node.get(&squad_n);
