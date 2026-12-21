@@ -423,7 +423,7 @@ static func _lettering(k: VehicleModels, m: Node3D, p: Dictionary, s: float, tex
 ## A thin panel laid on the quad face p0-p1-p2-p3 (a window, a hatch, a
 ## door), `inset` in from its edges, `t` thick, standing `lift` proud of the
 ## face (outward = away from `inside`).
-static func _panel(k: VehicleModels, parent: Node3D, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, inside: Vector3, inset: float, t: float, mat: String, col: Variant = null, lift := 0.0) -> void:
+static func _panel(k: VehicleModels, parent: Node3D, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, inside: Vector3, inset: float, t: float, mat: String, col: Variant = null, lift := 0.0, door := false) -> void:
 	var u := ((p1 - p0) + (p2 - p3)) * 0.5
 	var v := ((p3 - p0) + (p2 - p1)) * 0.5
 	var c := (p0 + p1 + p2 + p3) * 0.25
@@ -432,26 +432,22 @@ static func _panel(k: VehicleModels, parent: Node3D, p0: Vector3, p1: Vector3, p
 		n = -n
 	var x := u.normalized()
 	var y := n.cross(x).normalized()
-	var b := Basis(x, y, n)
-	if mat == "glass":
-		VehicleGlazing.rectangle(k, parent, Vector2(maxf(u.length() - inset * 2.0, 0.02), maxf(v.length() - inset * 2.0, 0.02)), c + n * lift, b.get_euler(), false, col, t)
+	var rotation := Basis(x, y, n).get_euler()
+	var center := c + n * lift
+	var size := Vector3(maxf(u.length() - inset * 2.0, 0.02), maxf(v.length() - inset * 2.0, 0.02), t)
+	if door:
+		VehicleDoors.leaf(k, parent, size, center, mat, col, rotation, 2)
+	elif mat == "glass":
+		VehicleGlazing.rectangle(k, parent, Vector2(size.x, size.y), center, rotation, false, col, t)
 	else:
-		k._box(parent, Vector3(maxf(u.length() - inset * 2.0, 0.02), maxf(v.length() - inset * 2.0, 0.02), t), c + n * lift, mat, col, b.get_euler(), false)
+		k._box(parent, size, center, mat, col, rotation, false)
 
 
 ## A door leaf laid on the quad face p0-p1-p2-p3 as _panel lays a panel there
 ## (same inset, thickness and lift), with a door's folded edge, gasket and
 ## screws; its hinges and handle stay with the caller.
 static func _leaf(k: VehicleModels, parent: Node3D, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, inside: Vector3, inset: float, t: float, mat: String, col: Variant = null, lift := 0.0) -> void:
-	var u := ((p1 - p0) + (p2 - p3)) * 0.5
-	var v := ((p3 - p0) + (p2 - p1)) * 0.5
-	var c := (p0 + p1 + p2 + p3) * 0.25
-	var n := u.cross(v).normalized()
-	if n.dot(c - inside) < 0.0:
-		n = -n
-	var x := u.normalized()
-	var y := n.cross(x).normalized()
-	VehicleDoors.leaf(k, parent, Vector3(maxf(u.length() - inset * 2.0, 0.02), maxf(v.length() - inset * 2.0, 0.02), t), c + n * lift, mat, col, Basis(x, y, n).get_euler(), 2)
+	_panel(k, parent, p0, p1, p2, p3, inside, inset, t, mat, col, lift, true)
 
 
 ## A point of a flat [x, z, ...] outline at height y.
