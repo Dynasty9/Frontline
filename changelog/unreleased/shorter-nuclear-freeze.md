@@ -1,6 +1,6 @@
 +++
 title = "Shorter freeze when a nuclear strike lands"
-summary = "The picture still froze for a moment as a nuclear strike brought a street down. That freeze is now clearly shorter, often about half as long."
+summary = "The picture still froze for a moment as a nuclear strike brought a street down. That freeze is now shorter."
 kind = "improved"
 +++
 
