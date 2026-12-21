@@ -373,7 +373,7 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 	var yaw := veh.rotation.y
 	var tracks := veh.is_tracked()
 	var to_end := Defs.flat(pts[n - 1] - pos).length()
-	if _done_here(pts, i, to_end):
+	if i >= n - 1 and _done_here(pts, i, to_end):
 		_coast(dt)
 		return n if absf(veh.speed) < 0.4 else i
 	vmax *= veh.world.terrain.speed_mul(pos, true, tracks)
@@ -389,7 +389,9 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 	var fwd := Defs.dir_of(yaw)
 	var others := others_ahead(fwd)
 	if not veh.rev:
-		la = avoid(la, fwd, others)
+		veh.avoid_cap = INF
+		if not others.is_empty():
+			la = avoid(la, fwd, others)
 	var to := la - here
 	var err := wrapf(Defs.yaw_of(to) - yaw, -PI, PI)
 	if _plan == TurnPlan.REV and may_reverse and _route_left(pts, i) > 15.0 and veh.approach != VehicleApproach.REV:
@@ -421,7 +423,8 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 	v_t = minf(v_t, sqrt(2.0 * float(h[1]) * maxf(0.0, to_end - 1.5)) + 0.3)
 	v_t = _steer(e, err, kappa, swing, tracks, vmax, v_t, h, dt)
 	if not veh.rev:
-		v_t = minf(minf(v_t, minf(veh.avoid_cap, veh.column.cap)), traffic_limit(fwd, v_t, others))
+		var free := v_t if others.is_empty() else traffic_limit(fwd, v_t, others)
+		v_t = minf(minf(v_t, minf(veh.avoid_cap, veh.column.cap)), free)
 	var want := -v_t if veh.rev else v_t
 	var speed := veh.speed
 	var rate: float = float(h[0]) if absf(want) > absf(speed) and signf(want) == signf(speed + want * 0.001) else float(h[1])
@@ -436,12 +439,16 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 func _passed(pts: PackedVector3Array, i: int) -> int:
 	var veh := _v
 	var n := pts.size()
+	var here := veh.position
+	here.y = 0.0
 	while i < n - 1:
-		var pi := Defs.flat(pts[i])
-		var seg := Defs.flat(pts[i + 1]) - pi
-		if Defs.flat(veh.position).distance_to(pi) < 2.5:
+		var pi := pts[i]
+		pi.y = 0.0
+		var seg := pts[i + 1] - pi
+		seg.y = 0.0
+		if here.distance_to(pi) < 2.5:
 			i += 1
-		elif seg.length() > 0.01 and (Defs.flat(veh.position) - pi).dot(seg) > 0.0 and veh.world.nav.can_step(veh.position, pts[i + 1], true, veh.is_tracked()):
+		elif seg.length() > 0.01 and (here - pi).dot(seg) > 0.0 and veh.world.nav.can_step(veh.position, pts[i + 1], true, veh.is_tracked()):
 			# (by it, and the next is in plain view: drifted wide at a corner,
 			# the corner is still to be got round, not cut across)
 			i += 1
@@ -561,14 +568,15 @@ func drive(dt: float) -> void:
 		return
 	# attack-move: halt for steady shots - but close in on men dug into a trench,
 	# whom a round from range just bursts over
-	var halt := 65.0 if veh.vdef.cannon else 50.0
-	if veh._target_ok() and veh.target is Soldier and veh.world.terrain.in_trench(veh.target.position) and veh.hp > veh.max_hp * 0.45:
-		halt = 32.0
-	if veh.assault and veh._target_ok() and Defs.flat(veh.target.position - veh.position).length() < halt:
-		_coast(dt)
-		veh._stuck_t = 0.0
-		_face(dt)
-		return
+	if veh.assault and veh._target_ok():
+		var halt := 65.0 if veh.vdef.cannon else 50.0
+		if veh.target is Soldier and veh.world.terrain.in_trench(veh.target.position) and veh.hp > veh.max_hp * 0.45:
+			halt = 32.0
+		if Defs.flat(veh.target.position - veh.position).length() < halt:
+			_coast(dt)
+			veh._stuck_t = 0.0
+			_face(dt)
+			return
 	# watchdog: hung up on something -> back off, turn, and plan again
 	veh._stuck_t += dt
 	if unstick_t > 0.0:
