@@ -127,6 +127,15 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 	var housed := 0
 	var found := 0
 	var forgotten := 0
+	# (a man at the door of each house, who remembers whom he saw in there last)
+	var breachers: Array[Soldier] = []
+	for house in floors:
+		var breacher := Soldier.new()
+		breacher.world = world
+		breacher.squad = squad
+		breacher.bt_breach = [house, [], null]
+		breachers.append(breacher)
+	var kept := 0
 	for step in 400:
 		# (a lull now and then, long enough for contacts to go cold and be forgotten)
 		world.time += 26.0 if step % 90 == 89 else (9.0 if step % 40 == 39 else 0.4)
@@ -160,10 +169,16 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 			var inside := squad.contact_in(house)
 			check(inside == _inside_before(squad, house), "step %d: who is in house %d" % [step, house.eid])
 			found += int(inside != null)
+		for breacher in breachers:
+			var last: Variant = breacher.bt_breach[2]
+			var there := SoldierBrain._still_inside(breacher, breacher.bt_breach[0])
+			check(there == (_inside_before(squad, breacher.bt_breach[0]) != null), "step %d: whether anyone is still in house %d" % [step, breacher.bt_breach[0].eid])
+			kept += int(there and is_same(last, breacher.bt_breach[2]))
 	check(fighting > 100 and fighting < 400, "in contact at %d of 400 steps" % fighting)
 	check(found > 100, "%d times someone in the house asked about" % found)
+	check(kept > 100, "%d times the man seen in there last still was" % kept)
 	check(nearest > 100 and housed > 100 and forgotten > 50, "%d nearest, %d in houses, %d forgotten" % [nearest, housed, forgotten])
-	for man in men:
+	for man in men + breachers:
 		man.free()
 	for st in floors:
 		st.free()
