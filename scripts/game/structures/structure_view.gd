@@ -146,9 +146,12 @@ const VEHICLE_BUDGET_US := 4000
 const PRIME_KINDS: Array[String] = ["depot", "church", "fob", "barracks", "factory", "research"]
 var _prime: Array[Structure] = []
 const SPARE_BUDGET_US := 2000
+var _images_due := true  # the vehicles' images (VehicleMaterials.read_ahead) not all in yet
 
 func _ready() -> void:
 	process_priority = 20
+	if world != null and not world.loaded:
+		VehicleMaterials.read_ahead()
 
 
 func _exit_tree() -> void:
@@ -701,6 +704,8 @@ func _part(what: String, since: int) -> void:
 
 func _process(_dt: float) -> void:
 	var started := Time.get_ticks_usec()
+	if _images_due:
+		_images_due = not VehicleMaterials.take_read()
 	if world.cam:
 		var camera := world.cam.get_viewport().get_camera_3d()
 		focus_at(world.cam.focus_pos, camera)
