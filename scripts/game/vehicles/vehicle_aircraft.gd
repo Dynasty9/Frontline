@@ -1413,9 +1413,6 @@ static func paint(k: VehicleModels, parent: Node3D, surface: VehicleSurface, lay
 		var data := [[], [], []]
 		for j in range(0, tris.size() - 2, 3):
 			surface._triangle(data, tris[j], tris[j + 1], tris[j + 2], lift + 0.005 * float(i), divisions, false)
-			# (a word along a fuselage is laid on it a point at a time, 20 ms and
-			# more: a model built in slices hands back here, see SlicedBuild)
-			Mats.breathe()
 		k._add(parent, VehicleSurface._mesh(data), String(layer[2]) if layer.size() > 2 else mat, layer[1], Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 
 

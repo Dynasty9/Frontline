@@ -83,6 +83,9 @@ func _triangle(data: Array, a: Vector2, b: Vector2, c: Vector2, lift: float, div
 		_triangle(data, ca, bc, c, lift, divisions - 1, reverse)
 		_triangle(data, ab, bc, ca, lift, divisions - 1, reverse)
 		return
+	# (a marking is laid on a curved skin a point at a time, up to 38 ms for a
+	# word along a fuselage: a model built in slices hands back here, see SlicedBuild)
+	Mats.breathe()
 	var n := normal((a + b + c) / 3.0) * (-1.0 if reverse else 1.0)
 	var order := [a, b, c]
 	if (point(b) - point(a)).cross(point(c) - point(a)).dot(n) > 0.0:
