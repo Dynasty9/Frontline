@@ -228,7 +228,10 @@ func test_the_native_grid_finds_the_same_men_in_houses() -> void:
 	squad.world = world
 	var units: Array[Entity] = []
 	for i in 80:
-		var unit: Entity = Vehicle.new() if i % 10 == 9 else Soldier.new()
+		var unit: Entity = Soldier.new()
+		if i % 10 == 9:
+			unit.free()
+			unit = Vehicle.new()
 		unit.world = world
 		unit.eid = i + 1
 		units.append(unit)
