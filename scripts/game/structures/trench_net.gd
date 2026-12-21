@@ -304,26 +304,54 @@ static func layout(a: Vector3, b: Vector3, zig := true, seg_len := 6.0, max_n :=
 ## Signed distance from p to the dug footprint of the segment a-b: a box the
 ## trench's width, square-ended (run on a little so corners and junctions fill).
 static func sd_seg(a: Vector3, b: Vector3, p: Vector3) -> float:
-	var d := Defs.flat(b - a)
+	var d := b - a
+	d.y = 0.0
 	var l := d.length()
 	if l < 0.001:
 		return Defs.flat(p - a).length() - HALF_W
 	d /= l
-	var c := (a + b) * 0.5
-	var rel := Defs.flat(p - c)
+	var rel := p - (a + b) * 0.5
+	rel.y = 0.0
 	var u := absf(rel.dot(d)) - (l * 0.5 + HALF_W - CORNER)
 	var v := absf(rel.dot(Vector3(-d.z, 0, d.x))) - (HALF_W - CORNER)
 	return Vector2(maxf(u, 0.0), maxf(v, 0.0)).length() + minf(maxf(u, v), 0.0) - CORNER
 
 
-static func inside(st: Variant, p: Vector3, margin := 0.0) -> bool:
+## How far the dug ground reaches to either side of a section's centre line:
+## half the trench's width, and with a rear recess (recess_of), as far back as
+## that goes.
+const REACH_PLAIN := HALF_W
+const REACH_RECESS := 1.25 + HALF_W
+
+
+## Whether p is in the ground dug for `st`, `margin` in from its edge. Asked
+## for every man near a trench several times a tick, of every section in his
+## square of the map, and he's metres off nearly all of them: so whether he's
+## in the box round the whole section comes first (a hair wider than it is, so
+## it never settles a close call), and only then is his place measured.
+static func inside(st: Structure, p: Vector3, margin := 0.0) -> bool:
+	var at := st.position
+	var dx := p.x - at.x
+	var dz := p.z - at.z
+	var ca := cos(st.yaw)
+	var sa := sin(st.yaw)
+	var long := st.size.x
+	var slack := 0.01 - margin
+	if absf(dx * ca - dz * sa) > long * 0.5 + HALF_W + slack:
+		return false
+	if absf(dx * sa + dz * ca) > (REACH_RECESS if long >= RECESS_MIN else REACH_PLAIN) + slack:
+		return false
 	var sg := seg_of(st)
+	if sd_seg(sg[0], sg[1], p) < -margin:
+		return true
+	if not has_recess(st):
+		return false
 	var recess := recess_of(st)
-	return minf(sd_seg(sg[0], sg[1], p), sd_seg(recess[0], recess[1], p) if not recess.is_empty() else INF) < -margin
+	return sd_seg(recess[0], recess[1], p) < -margin
 
 
 ## Exposed ends slope up to the surface; a connected end stays level through the junction.
-static func depth_at(st: Variant, p: Vector3, w: World, margin := 0.05) -> float:
+static func depth_at(st: Structure, p: Vector3, w: World, margin := 0.05) -> float:
 	if not inside(st, p, margin):
 		return 0.0
 	var depth: float = st.trench_depth()
@@ -358,9 +386,12 @@ func segments() -> Array:
 	return out
 
 
+const RECESS_MIN := 5.0  # the shortest bay (m) with a recess
+
+
 ## Long bays have a rear recess, leaving the through route clear for passing.
 static func has_recess(st: Variant) -> bool:
-	return st.size.x >= 5.0 and st.eid % 3 == 0
+	return st.size.x >= RECESS_MIN and st.eid % 3 == 0
 
 
 ## What a rear recess holds: a dugout's entrance (the stairs down to a shelter

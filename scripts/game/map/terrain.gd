@@ -1138,67 +1138,78 @@ func _lay_out(cells: PackedInt32Array) -> CoverLay:
 	var slot_of := {}  # eid -> slot
 	var buckets: Dictionary = world._shash
 	var nbu := 0
-	for w in nb * nb:
-		if want[w] == 0:
-			continue
-		var bx := w / nb + bx0
-		var bz := w % nb + bx0
-		var a: Variant = buckets.get(Vector2i(bx, bz))
-		if a == null:
-			continue
-		var list := PackedInt32Array()  # its structures standing, as slots, in its order
-		for st: Variant in a:
-			if not is_instance_valid(st) or st.gone:
+	# (only the buckets round the cells are gone through, in the order they lie in
+	# the map: most batches are the ground round one wall, and the map has
+	# seventeen thousand of them)
+	var z0b := floori((lo.y - 1.6) / sc)
+	var z1b := floori((hi.y + 1.6) / sc)
+	for bx in range(floori((lo.x - 1.6) / sc), floori((hi.x + 1.6) / sc) + 1):
+		for bz in range(z0b, z1b + 1):
+			var w := (bx - bx0) * nb + (bz - bx0)
+			if want[w] == 0:
 				continue
-			var reach: float = st.radius + 1.7
-			var sp: Vector3 = st.position
-			if sp.x + reach < lo.x or sp.x - reach > hi.x or sp.z + reach < lo.y or sp.z - reach > hi.y:
+			var a: Variant = buckets.get(Vector2i(bx, bz))
+			if a == null:
 				continue
-			var s: int = slot_of.get(st.eid, -1)
-			if s < 0:
-				s = lay.slots
-				slot_of[st.eid] = s
-				_add_slot(lay, st)
-			list.append(s)
-		if list.is_empty():
-			continue
-		lay.bucket[w] = nbu
-		nbu += 1
-		# the 2 m squares each structure can reach a cell in (1.6 m past its radius)
-		var ox: float = bx * sc - SUB_PAD
-		var oz: float = bz * sc - SUB_PAD
-		var counts := PackedInt32Array()
-		counts.resize(SUB_LEN)
-		counts.fill(0)
-		var spans := PackedInt32Array()
-		for s in list:
-			var r: float = 1.6 + lay.rad[s] + 0.05
-			var p := lay.pos[s]
-			var x0 := maxi(0, floori((p.x - r - ox) / SUB))
-			var x1 := mini(SUB_N - 1, floori((p.x + r - ox) / SUB))
-			var z0 := maxi(0, floori((p.z - r - oz) / SUB))
-			var z1 := mini(SUB_N - 1, floori((p.z + r - oz) / SUB))
-			spans.append(x0)
-			spans.append(x1)
-			spans.append(z0)
-			spans.append(z1)
-			for z in range(z0, z1 + 1):
-				for x in range(x0, x1 + 1):
-					counts[z * SUB_N + x + 1] += 1
-		var at := lay.idx.size()
-		for t in SUB_N * SUB_N:
-			counts[t + 1] += counts[t]
-		lay.idx.resize(at + counts[SUB_N * SUB_N])
-		var fill := counts.duplicate()
-		for k in list.size():
-			for z in range(spans[k * 4 + 2], spans[k * 4 + 3] + 1):
-				for x in range(spans[k * 4], spans[k * 4 + 1] + 1):
-					var t := z * SUB_N + x
-					lay.idx[at + fill[t]] = list[k]
-					fill[t] += 1
-		for t in SUB_LEN:
-			counts[t] += at
-		lay.starts.append_array(counts)
+			var list := PackedInt32Array()  # its structures standing, as slots, in its order
+			for st: Variant in a:
+				if not is_instance_valid(st) or st.gone:
+					continue
+				var reach: float = st.radius + 1.7
+				var sp: Vector3 = st.position
+				if sp.x + reach < lo.x or sp.x - reach > hi.x or sp.z + reach < lo.y or sp.z - reach > hi.y:
+					continue
+				var s: int = slot_of.get(st.eid, -1)
+				if s < 0:
+					if st.skind != StructureKind.TRENCH and st.skind != StructureKind.RUBBLE and (not st.built or st.skind in NO_COVER):
+						continue  # (a floor, a wire, a tree, a wall not up yet: nothing to a cell)
+					s = lay.slots
+					slot_of[st.eid] = s
+					_add_slot(lay, st)
+				list.append(s)
+			if list.is_empty():
+				continue
+			lay.bucket[w] = nbu
+			nbu += 1
+			# the 2 m squares each structure can reach a cell in (1.6 m past its
+			# radius), of those the batch has cells in
+			var ox: float = bx * sc - SUB_PAD
+			var oz: float = bz * sc - SUB_PAD
+			var from_x := maxi(0, floori((lo.x - ox) / SUB))
+			var to_x := mini(SUB_N - 1, floori((hi.x - ox) / SUB))
+			var from_z := maxi(0, floori((lo.y - oz) / SUB))
+			var to_z := mini(SUB_N - 1, floori((hi.y - oz) / SUB))
+			var counts := PackedInt32Array()
+			counts.resize(SUB_LEN)
+			counts.fill(0)
+			var spans := PackedInt32Array()
+			for s in list:
+				var r: float = 1.6 + lay.rad[s] + 0.05
+				var p := lay.pos[s]
+				var x0 := maxi(from_x, floori((p.x - r - ox) / SUB))
+				var x1 := mini(to_x, floori((p.x + r - ox) / SUB))
+				var z0 := maxi(from_z, floori((p.z - r - oz) / SUB))
+				var z1 := mini(to_z, floori((p.z + r - oz) / SUB))
+				spans.append(x0)
+				spans.append(x1)
+				spans.append(z0)
+				spans.append(z1)
+				for z in range(z0, z1 + 1):
+					for x in range(x0, x1 + 1):
+						counts[z * SUB_N + x + 1] += 1
+			# (from how many each square lists to where its list starts)
+			var at := lay.idx.size()
+			for t in SUB_LEN:
+				at += counts[t]
+				counts[t] = at
+			lay.idx.resize(at)
+			lay.starts.append_array(counts)
+			for k in list.size():
+				for z in range(spans[k * 4 + 2], spans[k * 4 + 3] + 1):
+					for x in range(spans[k * 4], spans[k * 4 + 1] + 1):
+						var t := z * SUB_N + x
+						lay.idx[counts[t]] = list[k]
+						counts[t] += 1
 	return lay
 
 

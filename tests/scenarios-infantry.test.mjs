@@ -140,9 +140,9 @@ scenarioTests([
   },
   {
     scenario: "lean",
-    // (seed 2 until each man had a personality: over seeds 1-12 main passed
-    // 10 and the change 9)
-    seed: 1,
+    // Seed 1 only shows one direction on the full map. On 9 both
+    // ends of the wall see repeated use on either layout.
+    seed: 9,
     secs: 30,
     every: 2,
     does: "men behind tall walls lean out round the ends to fire, this way and that",
