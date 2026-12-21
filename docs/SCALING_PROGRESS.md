@@ -4241,3 +4241,65 @@ fingerprint the same; so perhaps 3 to 5% of a fighting tick, more than this
 change takes. Not done here, as it gives something up: native code that touches
 something already freed logs an error today and play goes on, and without the
 check it could crash the game or quietly corrupt it.
+
+## No map summary for a side nobody is watching (21 December 2026)
+
+Twice a second the host sums up both sides for the map (`Rules.team_summary`:
+every squad's orders, every enemy known of), 2.5 to 3 ms in one tick in 15 in a
+480-man fight. A player is only ever sent his own side's. A solo battle runs in a
+process of its own with one player to send to, so the AI's side was worked out
+and thrown away each time.
+
+- `Rules.sides_read` says whose summary somebody gets: the sides the players are
+  on; both for an observer, a battle being recorded, or a host with a window of
+  its own. The other side's is left empty. What is sent, and when, is unchanged.
+- What a side's eyes have seen (`sighted`) is still forgotten in its time for
+  both (`_sightings`), as the air defence goes by it.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at cf152dc. Both builds side by side on the same battle, stepped one tick at a
+time in turn through the test port, on the same fingerprint throughout (every 75
+ticks). The summary is timed by temporary lines in both; ms, main -> this:
+
+| case | started first | summaries | a summary | mean paired change (SE) | quicker | p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| one player's side watched: combat, seed 3, from 30 s | main | 28 | 2.47 -> 1.87 | -0.59 (0.12) | 89% | 2.93 -> 2.41 |
+| combat, seed 5, from 30 s | this | 28 | 2.92 -> 2.06 | -0.86 (0.14) | 93% | 4.44 -> 3.23 |
+| combat, seed 7, from 30 s | main | 28 | 2.76 -> 2.15 | -0.61 (0.13) | 79% | 3.37 -> 2.86 |
+| march, seed 3, from 15 s | this | 18 | 1.19 -> 0.95 | -0.25 (0.07) | 89% | 1.48 -> 1.07 |
+| idle, seed 3, from 10 s | main | 19 | 1.10 -> 0.81 | -0.30 (0.05) | 100% | 1.56 -> 1.19 |
+| nobody watching: combat, seed 3, from 30 s | this | 28 | 2.75 -> 0.60 | -2.15 (0.13) | 100% | 3.82 -> 0.75 |
+| combat, seed 5, from 30 s | main | 28 | 2.74 -> 0.60 | -2.14 (0.10) | 100% | 3.68 -> 0.75 |
+| combat, seed 7, from 30 s | this | 28 | 2.66 -> 0.71 | -1.95 (0.06) | 100% | 3.08 -> 0.94 |
+| march, seed 5, from 15 s | main | 18 | 1.44 -> 0.07 | -1.37 (0.12) | 100% | 1.64 -> 0.08 |
+| main against itself, combat, seed 5, one side watched | | 28 | 2.63 -> 2.69 | +0.05 (0.10) | 36% | 3.60 -> 3.36 |
+
+`tools/perf_ab.py --rounds 6 -- --stress-generated`, seed 3, where nobody is
+watching (combat `--warmup 20 --duration 10`, march 8 and 6), median paired
+change:
+
+| mode | team + reveal | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| combat | 0.15 -> 0.04 ms (-0.11) | 6 of 6 | -0.19 ms | 3 of 6 |
+| march | 0.08 -> 0.01 ms (-0.07) | 6 of 6 | -0.67 ms | 5 of 6 |
+
+So 0.6 to 0.9 ms off one tick in 15 while a big fight goes on in a solo battle
+or with everybody on one side, 0.05 ms of the average tick; 2 ms and 0.1 ms with
+nobody watching, as in the bench. With players on both sides nothing changes. The
+whole tick can't show that much: side by side it came out between -0.57 and +0.37
+ms, and no gain in the p95 of all ticks was shown (march's -0.67 above is ten
+times what the summary costs there).
+
+Fights don't change: 80 of 80 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, fire s1, roster s3 and firemission s1 for 60 s, every 15 s in AI
+battles on seeds 3 and 7 for 150 s). Test: `side_intel.gd` puts players on one
+side, both, neither and over both, and needs each watched side's summary whole,
+the others' empty, and the same enemies forgotten.
+
+Next: the interface's performance overlay (`perf_overlay.gd`) still draws its
+frame rate in a process without a window, about 0.1 ms a frame with the profiler
+on. In the tick itself: what is left of `VehicleGunnery._candidates` and
+`VehicleBrain._threat_near`, 0.26 ms between them with 20 vehicles (profiler on),
+and the soldiers' own tick once #1082 lets go of `soldier.gd`.
