@@ -54,6 +54,7 @@ var version := 0  # bumps whenever cover / kinds change (UI caches)
 const DRES := 2  # 50 cm, like the ground mesh (a 512 m map at 25 cm would be 16 MB per upload)
 static var DN := 1024 * DRES
 var dh := PackedFloat32Array()
+var high: HighGround = null  # (null: no line has asked yet, see high_ground)
 var deform_dirty: Array[Rect2i] = []  # keep distant blasts separate instead of dirtying the ground between them
 var deform_img: Image  # (view only) the same heights as a texture
 var landform: Landform
@@ -96,6 +97,7 @@ func install_landform(samples: PackedFloat32Array, crags := true) -> void:
 	for h in samples:
 		landform.peak = maxf(landform.peak, h)
 	heights_rev += 1
+	high = null
 	if samples.is_empty():
 		landform_progress = 1.0
 		return
@@ -326,14 +328,25 @@ func slope_at(p: Vector3) -> float:
 ## Server sight and ballistics use the same ground even without a renderer.
 ## Where the line goes into the ground, as a ray's answer, else {}. The line is
 ## walked a metre at a time, and on hilly ground every look and every round asks
-## it, so natively (GroundView.line_hits; it asks World.ground_y in a trench).
+## it, so natively (HighGround.line_hits; it asks World.ground_y in a trench).
 func ray_ground(a: Vector3, b: Vector3) -> Dictionary:
 	if landform.heights.is_empty() or minf(a.y, b.y) > landform.peak + 0.6:
 		return {}
-	var hit := GroundView.line_hits(a, b, dh, DN, DRES, trench, N, H, world)
+	var ground := high if high else high_ground()
+	var hit := ground.line_hits(a, b, dh, DN, DRES, trench, N, H, world)
 	if hit.is_empty():
 		return {}
 	return {"position": hit[0], "normal": hit[1], "collider": null, "shape": -1}
+
+
+## How high the ground gets in each 8 m square, for lines passing over it.
+## Made for the first line asked, on the main thread: a client lays its ground
+## out on a worker, where nothing native can be made. Whatever raises the
+## ground or digs a trench must say so (HighGround.forget).
+func high_ground() -> HighGround:
+	if high == null:
+		high = HighGround.new()
+	return high
 
 
 ## The last seed's biome and the mud it lays (a test loads battle after battle,
@@ -915,6 +928,8 @@ func tick(budget := 2500) -> void:
 			var i := jc[q]
 			_dirty[i] = 0
 			var same := not tell_all and rubble[i] == out[q * 5] and trench[i] == out[q * 5 + 1]
+			if high and trench[i] != out[q * 5 + 1]:
+				high.forget(i % N, i / N, i % N, i / N)
 			rubble[i] = out[q * 5]
 			trench[i] = out[q * 5 + 1]
 			solid[i] = out[q * 5 + 2]
@@ -1450,6 +1465,8 @@ func _stamp_crater(p: Vector3, size: float) -> void:
 			dh[i] = ground + clampf(nh, -1.4, 0.55)
 			if deform_img:
 				deform_img.set_pixel(x, z, Color(dh[i], ground, 0))
+	if high:
+		high.forget(x0 / DRES, z0 / DRES, x1 / DRES, z1 / DRES)
 	var rect := Rect2i(x0, z0, x1 - x0 + 1, z1 - z0 + 1)
 	if deform_img:
 		deform_dirty.append(rect)
