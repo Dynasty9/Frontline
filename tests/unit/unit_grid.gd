@@ -173,6 +173,52 @@ func _asks_after_despawns(use_grid: bool) -> Array:
 	return out
 
 
+## Men killed off and gone for good in the middle of a tick leave their rows in
+## SoldierBody's table to whoever comes next. Neither they nor the newcomers in
+## their rows (who aren't in the grid till it's next built) may be found, and
+## the rest are measured where they stand.
+func test_a_newcomer_in_a_freed_mans_row_is_not_taken_for_him() -> void:
+	if not ClassDB.class_exists("UnitGrid"):
+		return
+	var answers := []
+	for use_grid: bool in [false, true]:
+		var w := _world()
+		w.perception = ClassDB.instantiate("PerceptionSearch")
+		if use_grid:
+			w.grid = ClassDB.instantiate("UnitGrid")
+		w._rebuild_uhash()
+		var out: Array[Soldier] = []
+		for i in range(4, w.soldiers.size(), 9):
+			out.append(w.soldiers[i])
+		var rows := {}
+		for s in out:
+			rows[s.body.slot()] = true
+			w.despawn(s)
+			if use_grid:  # (the cells still list them, by name)
+				s.free()
+		var newcomers: Array[Soldier] = []
+		var in_their_rows := 0
+		for i in out.size():
+			var s := Soldier.new()
+			s.team = i % 2
+			s.position = Vector3(i, 0, -i)
+			in_their_rows += int(rows.has(s.body.slot()))
+			newcomers.append(s)
+		if use_grid:
+			check(in_their_rows > 30, "newcomers in freed men's rows (%d)" % in_their_rows)
+		_step_all(w, 3.0, 1.0)
+		answers.append(_asks(w))
+		for s in newcomers:
+			s.free()
+		if not use_grid:
+			for s in out:
+				if not s.is_queued_for_deletion():
+					s.free()
+		w.free()
+	for i: int in answers[0].size():
+		eq(answers[1][i], answers[0][i], "ask %d" % i)
+
+
 func test_near_misses_check_the_live_side_and_life_at_the_instant_of_the_shot() -> void:
 	var w := World.new()
 	w.grid = UnitGrid.new()
