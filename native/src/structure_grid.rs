@@ -208,6 +208,23 @@ impl StructureGrid {
         on.map_or_else(Variant::nil, |floor| floor.node.to_variant())
     }
 
+    /// floor_at for a list of spots in one call, leaving out those surely on no
+    /// floor: the places in `spots` of the others, and what floor_at says of
+    /// each.
+    #[func]
+    fn floors_at(&self, spots: PackedVector3Array, side: f64) -> VarArray {
+        let mut places = Vec::new();
+        let mut floors = VarArray::new();
+        for (i, &at) in spots.as_slice().iter().enumerate() {
+            let on = self.floor_at(at, side);
+            if !on.is_nil() {
+                places.push(i as i32);
+                floors.push(&on);
+            }
+        }
+        varray![&PackedInt32Array::from(places.as_slice()), &floors]
+    }
+
     /// Takes a structure off the lists of the cells from `first` to `last`.
     #[func]
     fn strike(&mut self, thing: Gd<Node3D>, first: Vector2i, last: Vector2i) {

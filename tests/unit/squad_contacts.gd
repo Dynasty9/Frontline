@@ -134,8 +134,21 @@ func _same_house(natively: bool) -> void:
 
 
 func test_every_ask_about_contacts_gets_the_old_answer() -> void:
+	_same_answers(false)
+
+
+func test_every_ask_gets_the_old_answer_with_the_native_index() -> void:
+	if ClassDB.class_exists("StructureGrid"):
+		_same_answers(true)
+
+
+func _same_answers(natively: bool) -> void:
 	var world := World.new()
 	world.time = 100.0
+	if natively:
+		world.has_view = false
+		world.combat = Combat.new(world)
+		check(world.combat.standing != null, "A new battle's structures are listed natively")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23
 	var floors := _town(world, rng)
@@ -188,6 +201,9 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 			nearest += int(not got.is_empty())
 		var fresh: Array = squad.known.values().filter(func(k: Dictionary) -> bool: return world.time - float(k.t) <= 6.0).map(func(k: Dictionary) -> Entity: return k.e)
 		check(Array(squad.contacts_within(6.0)) == fresh, "step %d: reported in the last 6 s" % step)
+		if step == 200:
+			# (a house brought down that the index still lists, as for a moment in play)
+			floors[7].gone = true
 		squad._buildings_t = -1.0  # (asked afresh)
 		eq(squad.building_contacts(), _buildings_before(squad), "step %d: who is in a house" % step)
 		housed += squad.building_contacts().size()

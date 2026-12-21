@@ -306,29 +306,43 @@ func building_contacts() -> Array:
 	_building_contacts.clear()
 	if _tp_stale:
 		_copy_contacts()
-	var now := world.time
-	var seen := _tp_t
-	# (most of them are out in the open, where the cell they stand on has no
-	# floor in it: that's asked first, and needs no look at the man)
-	var floors := world._house_hash
-	if floors.is_empty():
+	if world._house_hash.is_empty():
 		return _building_contacts
-	for i in seen.size():
-		if now - seen[i] > 25.0:
-			continue
-		var e := _tp_e[i]
-		if not is_instance_valid(e):
-			continue
-		var p := e.position
-		if not floors.has(Vector2i(floori(p.x / World.SCELL), floori(p.z / World.SCELL))):
-			continue
-		var s := e as Soldier
-		if s == null or s.gone or s.life != Soldier.Life.ALIVE:
-			continue
-		var house := SoldierBrain.house_at(world, p)
-		if house:
-			_building_contacts.append([e, house])
+	# Where the structures are listed natively, which house each contact
+	# stands in is asked for all of them in one call. Only one in five or so
+	# is in any, and only he is looked at further.
+	var grid: RefCounted = world.combat.standing if world.combat != null else null
+	if grid == null:
+		for i in _tp_e.size():
+			if is_instance_valid(_tp_e[i]):
+				_add_building_contact(i, SoldierBrain.house_at(world, _tp_e[i].position))
+		return _building_contacts
+	var spots := PackedVector3Array()
+	spots.resize(_tp_e.size())
+	var n := 0
+	for e in _tp_e:
+		spots[n] = e.position if is_instance_valid(e) else Vector3.INF
+		n += 1
+	var on: Array = grid.floors_at(spots, World.SCELL)
+	var who: PackedInt32Array = on[0]
+	var floors: Array = on[1]
+	for q in who.size():
+		var i := who[q]
+		var house: Variant = floors[q]
+		if house is Structure and not (house as Structure).gone:
+			_add_building_contact(i, house)
+		else:
+			# (on the very edge of a floor, or where two overlap: the scripts' own sums tell)
+			_add_building_contact(i, SoldierBrain.house_at(world, spots[i]))
 	return _building_contacts
+
+
+func _add_building_contact(i: int, house: Structure) -> void:
+	if house == null or world.time - _tp_t[i] > 25.0:
+		return
+	var s := _tp_e[i] as Soldier
+	if s != null and not s.gone and s.life == Soldier.Life.ALIVE:
+		_building_contacts.append([s, house])
 
 
 ## The first man it knows of (word of him in the last 30 s) who is still
