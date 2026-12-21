@@ -323,4 +323,46 @@ impl NavCells {
             CLEAR
         }
     }
+
+    /// Which cells of the square round `c` a man could be placed on in a squad
+    /// put down there: within `radius` of it, ground he can stand on, and a
+    /// straight walk from it (Nav.walkable and _line_free of each cell's
+    /// middle). The square is the cells up to `radius` (rounded up) either way,
+    /// cut off at the map's edge, row by row: BLOCKED, CLEAR, or ASK_SCRIPTS
+    /// where there is water to weigh. Empty with no table.
+    #[func]
+    fn places_round(&self, c: Vector3, radius: f64) -> PackedByteArray {
+        if self.n == 0 {
+            return PackedByteArray::new();
+        }
+        let n = self.n;
+        let reach = radius.ceil().max(0.0) as usize;
+        let (cx, cz) = (self.cell(c.x as f64), self.cell(c.z as f64));
+        let (x0, x1) = (cx.saturating_sub(reach), (cx + reach).min(n - 1));
+        let (z0, z1) = (cz.saturating_sub(reach), (cz + reach).min(n - 1));
+        // (a man in a fire already may walk through it: that's the way out)
+        let mind_fire = self.cells[cz * n + cx] & HOT == 0;
+        let mut out = Vec::with_capacity((x1 - x0 + 1) * (z1 - z0 + 1));
+        for z in z0..=z1 {
+            for x in x0..=x1 {
+                let q = Vector3::new(
+                    (x as f64 - self.h + 0.5) as f32,
+                    0.0,
+                    (z as f64 - self.h + 0.5) as f32,
+                );
+                let (dx, dz) = (q.x - c.x, q.z - c.z);
+                let f = self.cells[z * n + x];
+                let answer = if (dx * dx + dz * dz) as f64 > radius * radius || f & INF_SOLID != 0 {
+                    BLOCKED
+                } else {
+                    match self.line(c, q, false, false, mind_fire) {
+                        CLEAR if f & WET != 0 => ASK_SCRIPTS,
+                        plain => plain,
+                    }
+                };
+                out.push(answer as u8);
+            }
+        }
+        PackedByteArray::from(out)
+    }
 }
