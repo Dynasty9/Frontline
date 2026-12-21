@@ -15,6 +15,8 @@ const POCKET_REACH := 31
 ## costs it a hundred times as much, and every route asks. Most pockets are a
 ## man's own place or two, and a bigger one is left to the full search.
 const SCRIPT_CELLS := 24
+## How many cells nearest_reached steps to at most (as in cell_pockets.rs).
+const NEAREST_STEPS := 64
 var _pockets: RefCounted = ClassDB.instantiate("CellPockets") if ClassDB.class_exists("CellPockets") else null
 
 func _init(n: int) -> void:
@@ -172,3 +174,64 @@ func _closed_in(from: Vector2i, to: Vector2i, most := SCRIPT_CELLS) -> bool:
 			seen[q] = true
 			found.append(q)
 	return true
+
+
+## The cell nearest `aim` that a short search from the open cell `from`
+## reaches: always on from the open cell nearest `aim`, 64 cells at most. (A
+## squad hemmed in by walls asks this for most of its men in a tick.)
+func nearest_reached(from: Vector2i, aim: Vector2i) -> Vector2i:
+	if _pockets:
+		return _pockets.call("nearest", solid, side, from, aim)
+	return _nearest_reached(from, aim)
+
+
+## The search in script (cell_pockets.rs does the same, cell for cell). The
+## grid is read here directly and each open cell keeps how far it is from
+## `aim`, worked out once as it's found rather than at every step.
+func _nearest_reached(from: Vector2i, aim: Vector2i) -> Vector2i:
+	var best := from
+	var bd := Vector2(from - aim).length_squared()
+	var seen := {from.y * side + from.x: true}
+	var open: Array[Vector2i] = [from]
+	var near := PackedFloat64Array([bd])
+	var steps := 0
+	while not open.is_empty() and steps < NEAREST_STEPS:
+		# (greedy: always on from the open cell nearest the place, the
+		# first found of those as near)
+		var bi := 0
+		var bo := INF
+		for i in near.size():
+			var dq := near[i]
+			if dq < bo:
+				bo = dq
+				bi = i
+		var c: Vector2i = open[bi]
+		open.remove_at(bi)
+		near.remove_at(bi)
+		steps += 1
+		if bo < bd:
+			bd = bo
+			best = c
+			if c == aim:
+				break
+		for dz in range(-1, 2):
+			var qz := c.y + dz
+			if qz < 0 or qz >= side:
+				continue  # (off the map counts as solid)
+			for dx in range(-1, 2):
+				if dx == 0 and dz == 0:
+					continue
+				var qx := c.x + dx
+				if qx < 0 or qx >= side:
+					continue
+				var qi := qz * side + qx
+				if seen.has(qi) or solid[qi] != 0:
+					continue
+				# (no cutting a corner between two solid cells)
+				if dx != 0 and dz != 0 and (solid[c.y * side + qx] != 0 or solid[qz * side + c.x] != 0):
+					continue
+				seen[qi] = true
+				var q := Vector2i(qx, qz)
+				open.append(q)
+				near.append(Vector2(q - aim).length_squared())
+	return best
