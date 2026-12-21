@@ -3353,3 +3353,36 @@ calls, most of it asking which house each known enemy is in, when several squads
 ask about the same men; `Squad.report` 0.50 for 93 calls, each making a new
 dictionary; the links in script of a route repair (`HNav._relink`) 1.26 with all
 it calls.
+
+## A marching man's place behind a wall, found for less (21 December 2026)
+
+When a marching man's place round his leader is behind a wall,
+`SquadMarch.reachable_place` searches up to 64 cells for the nearest spot he
+can reach. It now reads the grid's bytes directly rather than through two calls
+a neighbour, and each open cell keeps its distance to the place, worked out
+once as it is found rather than again at every step. The cells visited, their
+order and the ties come out as before: `tests/unit/march_place.gd` runs 3,000
+searches among random walls and the map's edge and needs every answer to match
+the old search.
+
+How often: on the 480-man march (seed 3, generated map) the squads asked this
+16 times a tick, and 1.6 of those searched, about 38 steps each, over an open
+list of about 23 cells.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally. `tools/perf_ab.py --base origin/main --mode march --system squads
+--system "tick total" -- --stress-generated`, seed 3:
+
+| run | squads' step | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| warmup 10 s, 6 rounds | 1.93 -> 1.86 ms (-0.13) | 4 of 6 | -0.26 ms | 3 of 6 |
+| warmup 25 s, 5 rounds | 1.79 -> 1.60 ms (-0.17) | 4 of 5 | -0.49 ms | 4 of 5 |
+| warmup 25 s, 6 rounds (main at 3ead16f) | 1.52 -> 1.46 ms (-0.06) | 6 of 6 | +0.04 ms | 2 of 6 |
+
+So the squads' step is 4 to 9% cheaper on the march (faster in 14 of 17
+rounds); the whole tick shows no change the bench can tell from noise. Combat
+and idle don't reach the search.
+
+Fights don't change: 25 of 25 fingerprints match main (attack s3, tactics s5,
+breach s2, town s2 and trenches s2 every 15 s for 60 s; the AI battle on seed 3
+every 30 s for 150 s), as did 26 of 26 in the march bench runs.
