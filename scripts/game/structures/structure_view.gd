@@ -821,7 +821,7 @@ func _process(_dt: float) -> void:
 	if World.load_prof:
 		World.lacc("scenery view: merging blocks", merging)
 	if Structure._debug_slow and Time.get_ticks_usec() - started > 15000:
-		print("SLOW SCENERY %.1f ms (merging %.1f ms, %d blocks merging%s) main %s at t=%.2f" % [(Time.get_ticks_usec() - started) / 1000.0, (Time.get_ticks_usec() - merging) / 1000.0, _batch_jobs.size(), _parts, SlicedBuild.since(psc), world.time])
+		print("SLOW SCENERY %.1f ms (merging %.1f ms, %d blocks merging%s) main %s span %d %d at t=%.2f" % [(Time.get_ticks_usec() - started) / 1000.0, (Time.get_ticks_usec() - merging) / 1000.0, _batch_jobs.size(), _parts, SlicedBuild.since(psc), started, Time.get_ticks_usec(), world.time])
 	world.vp("scenery construction", started)
 	var vstart := Time.get_ticks_usec()
 	_build_vehicles()

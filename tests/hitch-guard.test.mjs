@@ -112,7 +112,7 @@ async function battle(log) {
     });
   });
   const text = Buffer.concat(out).toString();
-  for (const l of text.split("\n")) if (/^(HAND|TP|SLOW SCENERY|SLOW BUILD|MODELPIECE|DECOR slow|DECOR slices|ENV)/.test(l) && !/t=0\.[01]/.test(l)) console.log(`TRACE ${l.slice(0, 900)}`);
+  for (const l of text.split("\n")) if (/^(BEAT|HAND|TP|SLOW SCENERY|SLOW BUILD|MODELPIECE|DECOR slow|DECOR slices|ENV)/.test(l) && !/t=0\.[01]/.test(l)) console.log(`TRACE ${l.slice(0, 900)}`);
   for (const l of fs.readFileSync(log, "utf8").split("\n")) if (l && !l.includes("\"second\"")) console.log(`HITCH ${l.slice(0, 700)}`);
   const tail = () => `\n--- the game's last output ---\n${text.split("\n").slice(-80).join("\n")}`;
   assert.ok(!stuck, `the battle was still going after ${limit_s} s, so it was stopped (hung?)${tail()}`);

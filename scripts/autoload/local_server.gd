@@ -649,7 +649,19 @@ func _beat(path: String, now: int) -> void:
 		if not WorkerThreadPool.is_task_completed(_beat_task):
 			return
 		WorkerThreadPool.wait_for_task_completion(_beat_task)
-	_beat_task = WorkerThreadPool.add_task(_write_to.bind(path, ".heartbeat", {"sequence": now}), false, "heartbeat")
+	_beat_task = WorkerThreadPool.add_task(_timed_beat.bind(path, now), false, "heartbeat")
+
+
+func _timed_beat(path: String, now: int) -> void:
+	var a := Time.get_ticks_usec()
+	var file := FileAccess.open(path + ".heartbeat.tmp", FileAccess.WRITE)
+	var b := Time.get_ticks_usec()
+	file.store_string(JSON.stringify({"sequence": now}))
+	file.close()
+	var c := Time.get_ticks_usec()
+	DirAccess.rename_absolute(path + ".heartbeat.tmp", path + ".heartbeat")
+	var d := Time.get_ticks_usec()
+	print("BEAT %d %d open %.1f write %.1f rename %.1f on_render_thread %s" % [a, d, (b - a) / 1000.0, (c - b) / 1000.0, (d - c) / 1000.0, RenderingServer.is_on_render_thread()])
 
 
 ## Waits for a heartbeat still being written (before its files are cleared away).
