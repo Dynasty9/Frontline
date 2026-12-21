@@ -1,22 +1,10 @@
-extends UnitTest
+extends "res://tests/lib/input_test.gd"
 ## The coach's prompts on their own: key names filled in from the player's own
 ## bindings, the sentence broken into words and keys, and where the prompt
 ## card sits beside the thing it points at.
 
 const VIEW := Vector2(1280, 720)
 const CARD := Vector2(340, 120)
-
-var _was: Dictionary
-
-
-func before_each() -> void:
-	super()
-	_was = Keys.binds.duplicate(true)
-
-
-func after_each() -> void:
-	Keys.binds = _was
-	super()
 
 
 func test_fills_binding() -> void:

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ROOT } from "./lib/game.mjs";
+import { checkReplay } from "./lib/replay.mjs";
 
 // Every battle is kept as its orders (BattleOrders: its start settings and
 // every input a player gave), and plays again from them exactly, StarCraft's
@@ -28,22 +29,10 @@ function run(args, extra = []) {
   });
 }
 
-const feed = (output) => output.split("\n").filter((l) => /ORDERFEED (done|drift|checkpoint.*(differ=[1-9]|missing=[1-9]))/.test(l)).join("\n");
-
 async function playedAgain(dir, orders) {
-  const kinds = {};
-  for (const line of fs.readFileSync(orders, "utf8").split("\n").slice(1).filter(Boolean)) {
-    const kind = JSON.parse(line)[2];
-    kinds[kind] = (kinds[kind] ?? 0) + 1;
-  }
   const again = await run([`--play-orders=${orders}`, `--check-replay=${path.join(dir, "rec")}`], ["--headless", "--fixed-fps", "30"]);
   assert.equal(again.code, 0, again.output);
-  assert.doesNotMatch(again.output, /SCRIPT ERROR/);
-  assert.match(again.output, /ORDERFEED done checkpoints=([1-9]\d*) diverged_at=never/, feed(again.output));
-  // The orders file's own fingerprints (one every 2 s of battle) all match too.
-  const sums = again.output.match(/fingerprints=(\d+)\/(\d+) drift=(\S+)/);
-  assert.ok(sums && Number(sums[2]) > 0 && sums[1] === sums[2] && sums[3] === "never", feed(again.output));
-  return kinds;
+  return checkReplay(again.output, orders);
 }
 
 test("a single-player battle plays again exactly from its orders", { timeout: 600_000 }, async () => {
