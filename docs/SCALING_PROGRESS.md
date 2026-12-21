@@ -3708,6 +3708,72 @@ main thread while a 2 km map loads. A native version would take most of both.
 Next among the vehicles: `World.vehicles_near` (0.17 ms a tick for 24 calls,
 profiler on), which waits for #1049 as it is in `world.gd`.
 
+## Whether anyone is still in the house, asked of the last man seen there (21 December 2026)
+
+A man on his way to a door asks every tick whether anyone his squad knows of is
+still in the house, and gives up if not. Each time all of his squad's contacts
+were gone over (`Squad.contact_in`), dozens in a big fight, though he only needs
+a yes or a no and whoever was in there a tick ago nearly always still is.
+
+- `SoldierBrain._still_inside` looks at the man found last time first, by the
+  same rules (reported in the last 30 s, still fighting, on that house's floor),
+  and at the rest only once he won't do.
+- A man checking a house nobody is known to be in never used the answer, and no
+  longer asks.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`. Both builds
+side by side on the same battle, stepped one tick at a time in turn through the
+test port, 450 ticks (march and idle 300), every battle on the same fingerprint
+throughout (checked every 75 ticks). `_breach_to_door` is timed by a temporary
+line in both builds, some 8 to 11 men a tick; ms a tick, main -> this:
+
+| case | started first | going to the door | mean paired change (SE) | ticks quicker | whole tick (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 5, from 40 s | this | 0.62 -> 0.45 | -0.17 (0.01) | 84% | +0.16 (0.27) |
+| combat, seed 3, from 45 s | main | 0.57 -> 0.43 | -0.14 (0.01) | 91% | -0.12 (0.19) |
+| combat, seed 7, from 40 s | this | 0.57 -> 0.36 | -0.21 (0.01) | 94% | -0.07 (0.33) |
+| combat, seed 5, from 40 s, before merging main | main | 0.61 -> 0.44 | -0.18 (0.01) | 85% | -0.32 (0.27) |
+| combat, seed 3, from 45 s, before merging main | this | 0.61 -> 0.45 | -0.16 (0.01) | 90% | -0.16 (0.21) |
+| combat, seed 7, from 40 s, before merging main | main | 0.52 -> 0.34 | -0.18 (0.01) | 94% | +0.01 (0.23) |
+| combat, seed 5, from 30 s, before merging main | this | 0.54 -> 0.39 | -0.15 (0.01) | 91% | -0.08 (0.16) |
+| march, seed 3, from 25 s | main | nobody storms a house | | | +0.04 (0.32) |
+| idle, seed 3, from 10 s | this | nobody storms a house | | | -0.06 (0.09) |
+
+The first three rows and the last two are against main at 608f718, the rest
+against bf3dbb3.
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 40 --duration 10 --
+--stress-generated`, seed 3, against bf3dbb3, median paired change:
+
+| | main | this | change | faster in |
+| --- | --- | --- | --- | --- |
+| soldiers | 17.66 ms | 16.86 ms | -0.35 | 4 of 6 |
+| tick total | 26.40 ms | 25.18 ms | -0.58 | 4 of 6 |
+| tick p50 | 25.58 ms | 24.64 ms | -0.67 | 5 of 6 |
+
+So a quarter to a third off going to the door, 0.14 to 0.21 ms (about 0.6%) off
+the average tick while houses are being stormed, and nothing at other times. The
+whole tick can't show that much side by side, and perf_ab's larger figures are
+within what its rounds differ by. No gain in the p95 was shown.
+
+Fights don't change: 90 of 90 fingerprints match main, and every behaviour
+counter (every 10 s; breach s2 and s4, town s2, attack s3, tactics s5, tank s1,
+trenches s2, naval s1, gdrill s1 and fire s1 for 60 s, AI battles on seeds 3 and
+7 for 150 s). Test: `squad_contacts.gd` has a man at the door of each of 60
+houses for 400 steps and needs his yes or no to match the old search.
+
+Tried and not kept: passing over a floor in `SoldierBrain.house_at` by how far
+off its middle is, before putting the man on it. Nine floors in ten looked at are
+ones he is nowhere near, yet `Squad.building_contacts`, which asks most, went
+237 -> 235 and 296 -> 283 us a call (seeds 5 and 3): in script the sums cost
+what they save.
+
+Next, same battle, profiler off: `Nav.update_hier` 1.5 ms and
+`Nav.process_paths` 1.3 (most of both in `HNav`), and `Squad.building_contacts`
+0.4 to 0.5 for about 2 calls, which a native look over the floors could answer
+at once. `hnav.gd` and `squad.gd` are held by #1049.
+
 ## Vehicles standing still, and crews watching for tank killers (21 December 2026)
 
 A vehicle standing still went through its whole move every tick (the ground's

@@ -14,7 +14,7 @@ func _rifle() -> ArrayMesh:
 
 
 ## How far `p` is from the nearest of the triangles in `tris`, up to `cap`.
-func _stray(p: Vector3, v: PackedVector3Array, tris: PackedInt32Array, boxes: Array[AABB], cap: float) -> float:
+static func _stray(p: Vector3, v: PackedVector3Array, tris: PackedInt32Array, boxes: Array[AABB], cap: float) -> float:
 	var best := cap
 	for t in boxes.size():
 		if not boxes[t].grow(best).has_point(p):
