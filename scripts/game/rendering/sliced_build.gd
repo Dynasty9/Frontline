@@ -46,8 +46,28 @@ var resume := Callable()
 var end := Callable()
 var _tid := 0
 var _posted := 0
+var _sched0 := [0, 0, 0]
+
+
+## [CPU ns, ns runnable but waiting for a core, page faults] of the calling thread.
+static func sched() -> Array:
+	var f := FileAccess.open("/proc/thread-self/schedstat", FileAccess.READ)
+	if f == null:
+		return [0, 0, 0]
+	var p := f.get_line().split(" ")
+	var g := FileAccess.open("/proc/thread-self/stat", FileAccess.READ)
+	var q := g.get_line().get_slice(") ", 1).split(" ")
+	return [int(p[0]), int(p[1]), int(q[7]) + int(q[9])]
+
+
+static func since(a: Array) -> String:
+	var b := sched()
+	return "cpu %.1f wait %.1f faults %d" % [(b[0] - a[0]) / 1e6, (b[1] - a[1]) / 1e6, b[2] - a[2]]
+
+
 var _woke := 0
 var _gave := 0
+var _said := ""
 var _last := 0
 var _long: Array[String] = []
 
@@ -69,9 +89,11 @@ func _run(work: Callable) -> void:
 	Mats.slicer_tid = _tid
 	if resume.is_valid():
 		resume.call()
+	_sched0 = sched()
 	work.call()
 	if end.is_valid():
 		end.call()
+	_said = since(_sched0)
 	finished = true
 	_gave = Time.get_ticks_usec()
 	if _gave - _last > 8000:
@@ -96,7 +118,7 @@ func slice(budget_us: int) -> bool:
 	var t1 := Time.get_ticks_usec()
 	Mats.slicer = outer
 	if t1 - t0 > 10000:
-		print("HAND %.1f ms budget %.1f: asleep %.1f, run %.1f, waking me %.1f%s [%s]" % [(t1 - t0) / 1000.0, budget_us / 1000.0, (_woke - t0) / 1000.0, (_gave - _woke) / 1000.0, (t1 - _gave) / 1000.0, " done" if finished else "", ", ".join(_long)])
+		print("HAND %.1f ms budget %.1f: asleep %.1f, run %.1f, waking me %.1f%s | %s [%s]" % [(t1 - t0) / 1000.0, budget_us / 1000.0, (_woke - t0) / 1000.0, (_gave - _woke) / 1000.0, (t1 - _gave) / 1000.0, " done" if finished else "", _said, ", ".join(_long)])
 	_long.clear()
 	if finished:
 		let_end(thread)
@@ -136,10 +158,12 @@ func check() -> void:
 		if pause.is_valid():
 			pause.call()
 		Mats.slicer_tid = 0
+		_said = since(_sched0)
 		_gave = Time.get_ticks_usec()
 		back.post()
 		go.wait()
 		_woke = Time.get_ticks_usec()
+		_sched0 = sched()
 		_last = _woke
 		_gap_at = _woke
 		Mats.slicer_tid = _tid

@@ -725,6 +725,7 @@ func _t(what: String, since: int, over := 3000) -> void:
 
 
 func _process(_dt: float) -> void:
+	var psc := SlicedBuild.sched()
 	var started := Time.get_ticks_usec()
 	if _images_due:
 		_images_due = not VehicleMaterials.take_read()
@@ -820,7 +821,7 @@ func _process(_dt: float) -> void:
 	if World.load_prof:
 		World.lacc("scenery view: merging blocks", merging)
 	if Structure._debug_slow and Time.get_ticks_usec() - started > 15000:
-		print("SLOW SCENERY %.1f ms (merging %.1f ms, %d blocks merging%s) at t=%.2f" % [(Time.get_ticks_usec() - started) / 1000.0, (Time.get_ticks_usec() - merging) / 1000.0, _batch_jobs.size(), _parts, world.time])
+		print("SLOW SCENERY %.1f ms (merging %.1f ms, %d blocks merging%s) main %s at t=%.2f" % [(Time.get_ticks_usec() - started) / 1000.0, (Time.get_ticks_usec() - merging) / 1000.0, _batch_jobs.size(), _parts, SlicedBuild.since(psc), world.time])
 	world.vp("scenery construction", started)
 	var vstart := Time.get_ticks_usec()
 	_build_vehicles()
@@ -930,8 +931,9 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		job.next += 1
 		var t0 := Time.get_ticks_usec()
 		Mats.tp_parts = {}
+		var sc := SlicedBuild.sched()
 		_take_triangles(job, st)
-		_t("take %s v%s %s" % [st.skind if is_instance_valid(st) else '-', st.variant if is_instance_valid(st) else '-', Mats.tp_parts], t0)
+		_t("take | %s | %s v%s %s" % [SlicedBuild.since(sc) if world.loaded and Time.get_ticks_usec() - t0 > 3000 else "", st.skind if is_instance_valid(st) else '-', st.variant if is_instance_valid(st) else '-', Mats.tp_parts], t0)
 		if started >= 0 and Time.get_ticks_usec() - started > _batch_budget():
 			return
 	var tc := Time.get_ticks_usec()
