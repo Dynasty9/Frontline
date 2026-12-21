@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-blown-turrets.md",
+  "summary": "A wreck's blown-off turret is measured before the wreck appears, not in the frame it does.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A shorter pause has nothing to see in a clip, and the wrecks look the same.",
+  "source_ref": "3ead16f + turrets measured ahead",
+  "sources": [],
+  "output": null
+}

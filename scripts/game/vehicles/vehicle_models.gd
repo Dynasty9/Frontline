@@ -232,13 +232,31 @@ static func stocked(look_key: String) -> VehicleModels:
 	return kept.copy() if kept != null else null
 
 
-## Keeps a copy of a finished model to copy for its look.
+## Keeps a copy of a finished model to copy for its look. A hulk's turret is
+## measured with it, while the battle loads (its corners stay with the meshes,
+## which every copy shares): the first hulk of its look to come into view with
+## its turret blown off measured them in that frame, half of a 15-20 ms build.
 static func stock(look_key: String, k: VehicleModels) -> void:
 	if look_key == "" or look_key.begins_with("#") or _stock.has(look_key):
 		return  # ("#eid": one vehicle's own model, see Structure._vehicle_model)
 	if _stock.size() >= STOCK_KEEP:
 		clear_stock()  # (a long run's worth of looks: start again)
 	_stock[look_key] = k.copy()
+	while k.measure_turret():
+		pass
+
+
+## A wreck's turret blown off is laid on the ground by the corners of its
+## meshes (WreckModel.blow_turret): finds the next mesh's that aren't known
+## yet, false if there are none left to find.
+func measure_turret() -> bool:
+	if not wreck or turret == null:
+		return false
+	for mi: MeshInstance3D in turret.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh != null and not mi.has_meta(&"shadow_proxy") and not mi.mesh.has_meta(&"corners"):
+			WreckModel.corners_of(mi.mesh)
+			return true
+	return false
 
 
 ## Lets every kept model go (their roots are in no tree: nothing else frees them).

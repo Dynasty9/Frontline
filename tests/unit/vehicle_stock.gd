@@ -163,3 +163,65 @@ func _mat(m: Material) -> String:
 func fail(message: String) -> void:
 	push_error(message)
 	print("VEHICLE_STOCK failed: ", message)
+
+
+## How many of a model's turret meshes have yet to be measured for laying the
+## turret on the ground (WreckModel.corners_of).
+func unmeasured(k: VehicleModels) -> int:
+	var meshes := {}
+	for mi: MeshInstance3D in k.turret.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh != null and not mi.has_meta(&"shadow_proxy") and not mi.mesh.has_meta(&"corners"):
+			meshes[mi.mesh] = true
+	return meshes.size()
+
+
+## A hulk's turret is measured as its look goes into the stock, not in the
+## frame the first copy with its turret blown off comes into view.
+func test_a_stocked_hulk_has_its_turret_measured() -> void:
+	VehicleModels.clear_stock()
+	var k := VehicleModels.build("old_tank", -1, 7, true, true)
+	check(unmeasured(k) > 0, "a new hulk's turret isn't measured")
+	VehicleModels.stock("test/hulk", k)
+	var copy := VehicleModels.stocked("test/hulk")
+	check(unmeasured(copy) == 0, "a copy's turret is measured already")
+	copy.root.free()
+	k.root.free()
+	VehicleModels.clear_stock()
+
+
+class Hulk extends Structure:
+	var unmeasured_at := -1
+	var count: Callable
+
+	func _vehicle_ready(k: VehicleModels) -> void:
+		unmeasured_at = count.call(k)
+		k.root.free()
+
+
+## A battle's wreck gets its model once its turret is measured, a mesh a
+## frame, if the turret was blown off; one that kept its turret needn't wait.
+func test_a_wreck_s_turret_is_measured_before_the_wreck_is_shown() -> void:
+	for blown: bool in [true, false]:
+		var w := World.new()
+		var view := StructureView.new()
+		view.world = w
+		w.add_child(view)
+		var hulk := Hulk.new()
+		hulk.world = w
+		hulk.count = unmeasured
+		hulk.turret_off = blown
+		hulk.model = Node3D.new()
+		hulk.add_child(hulk.model)
+		w.add_child(hulk)
+		view.build_vehicle(hulk, "slammer", 0, 5, false, "#5", true)
+		var build: VehicleModels.Build = view._vehicle_jobs[0][1]
+		build.step(-1)
+		var waiting := unmeasured(build.k)
+		check(waiting > 0, "the turret has meshes to measure")
+		var frames := 0
+		while not view._vehicle_jobs.is_empty() and frames < 100:
+			view._build_vehicles()
+			frames += 1
+		check(frames == (waiting + 1 if blown else 1), "a mesh a frame, and only for a turret blown off (%d frames, %d meshes, blown %s)" % [frames, waiting, blown])
+		check(hulk.unmeasured_at == (0 if blown else waiting), "the wreck has its model with its turret measured")
+		w.free()
