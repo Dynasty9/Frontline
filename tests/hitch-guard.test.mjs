@@ -100,7 +100,7 @@ async function battle(log) {
   const limit_s = budget.battle_s + 420;
   let stuck = false;
   const code = await new Promise((resolve) => {
-    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], detached: true, env: { ...process.env, FL_DEBUG_SLOW_BUILD: "1", FL_DEBUG_MODELS: "1", MALLOC_TOP_PAD_: "67108864", MALLOC_TRIM_THRESHOLD_: "4294967296", MALLOC_MMAP_THRESHOLD_: "33554432" } });
+    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], detached: true, env: { ...process.env, FL_DEBUG_SLOW_BUILD: "1", FL_DEBUG_MODELS: "1", MALLOC_TOP_PAD_: "67108864", MALLOC_TRIM_THRESHOLD_: "4294967296", MALLOC_MMAP_THRESHOLD_: "33554432", GLIBC_TUNABLES: "glibc.pthread.stack_cache_size=1073741824" } });
     const timer = setTimeout(() => {
       stuck = true;
       try {
