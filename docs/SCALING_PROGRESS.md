@@ -3510,3 +3510,61 @@ Next in this step: each cell's own look at what is near it (`CoverJob`, about 0.
 ms a batch), then telling the routes of cells whose rubble changed (0.13).
 Outside it, and larger: `TerrainMap.slots`, 0.7 ms a call for a squad's places,
 0.3 calls a tick in combat (0.22 ms a tick, profiler on).
+
+## A marching man's place behind a wall, searched for natively (21 December 2026)
+
+The search for the nearest spot a marching man can reach when his place is behind
+a wall (`SquadMarch.reachable_place`, made quicker in script earlier today) was
+still the largest part of the squads' step on the march: 0.38 of 18.2 ms with the
+profiler on. It is now one native call, `CellPockets.nearest`, beside the look
+round a route's ends, which reads the same grid. `NavRaster.nearest_reached` asks
+it, and keeps the script search for where there is no extension (the browser).
+
+4,000 searches among random walls: 160 us each in script, 4.9 native.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`. Both builds
+side by side on the same battle, stepped one tick at a time in turn through the
+test port, 450 ticks from t=25 s (idle from 10 s), on the same fingerprint
+throughout (every 75 ticks); by the world's own timers, ms, main -> this:
+
+| case | started first | squads' step | mean paired change (SE) | ticks quicker | whole tick, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| march, seed 3 | main | 1.54 -> 1.39 | -0.15 (0.01) | 73% | -0.18 (0.07) |
+| march, seed 5 | this | 1.41 -> 1.30 | -0.11 (0.02) | 66% | -0.07 (0.09) |
+| march, seed 7 | main | 1.52 -> 1.34 | -0.17 (0.01) | 74% | -0.10 (0.07) |
+| march, seed 3, with #1064 in both | this | 1.48 -> 1.33 | -0.16 (0.02) | 74% | -0.33 (0.09) |
+| march, seed 5, with #1064 in both | main | 1.32 -> 1.19 | -0.13 (0.01) | 70% | -0.08 (0.08) |
+| combat, seed 3 | main | 1.52 -> 1.53 | +0.01 (0.01) | 49% | -0.15 (0.13) |
+| combat, seed 5 | this | 1.39 -> 1.42 | +0.03 (0.01) | 46% | +0.49 (0.17) |
+| the same | main | 1.65 -> 1.60 | -0.04 (0.02) | 52% | -0.68 (0.30) |
+| the same | this | 1.35 -> 1.36 | +0.01 (0.01) | 47% | +0.10 (0.12) |
+| combat, seed 7 | main | 1.36 -> 1.37 | +0.01 (0.01) | 46% | -0.17 (0.11) |
+| idle, seed 3 | this | 0.77 -> 0.77 | +0.01 (0.01) | 48% | +0.03 (0.05) |
+| main against itself, march, seed 3 | | 1.43 -> 1.44 | +0.01 (0.01) | 52% | +0.14 (0.09) |
+| main against itself, combat, seed 5 | | 1.28 -> 1.30 | +0.02 (0.01) | 48% | -0.11 (0.11) |
+
+`tools/perf_ab.py --rounds 6 --warmup 25 --duration 8 -- --stress-generated`,
+seed 3, main at d636eb4, median paired change:
+
+| mode | squads' step | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| march | 1.54 -> 1.30 ms (-0.20) | 6 of 6 | -0.40 ms | 3 of 6 |
+| combat | 1.34 -> 1.39 ms (+0.02) | 1 of 6 | +0.38 ms | 2 of 6 |
+
+So the squads' step costs 8 to 13% less on the march, 0.1 to 0.2 ms, about 1% of
+the tick. A fight and a rest hardly use the search: the differences there are no
+bigger than main's against itself, or change sign when the same battle is run
+again.
+
+Fights don't change: 50 of 50 fingerprints match main (attack s3, breach s2, tank
+s1, tactics s5, town s2, trenches s2, naval s1, gdrill s1, fire s1 and roster s3
+every 15 s for 60 s, AI battles on seeds 3 and 7 every 30 s for 150 s), and 66 of
+66 in the side-by-side battles. `march_place.gd` runs 3,000 searches and needs the
+native one, the script one and the old step-by-step one to agree.
+
+Next: nothing left in the squads' step stands out on the march. The largest
+costs are in the soldiers' own tick (`Soldier._alive`, `_weapon_tick_work`,
+`_move_tick_work`: 1.2, 0.7 and 0.6 ms of their own on the march, profiler on).
+`soldier.gd` is held by #1049, so they wait for that. In trench fights,
+`World.ground_y` is 0.44 of 3.5 ms; `world.gd` is held by it too.
