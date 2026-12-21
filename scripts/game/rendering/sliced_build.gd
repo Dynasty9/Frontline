@@ -45,6 +45,11 @@ var pause := Callable()
 var resume := Callable()
 var end := Callable()
 var _tid := 0
+var _posted := 0
+var _woke := 0
+var _gave := 0
+var _last := 0
+var _long: Array[String] = []
 
 
 func _init(work: Callable, on_pause := Callable(), on_resume := Callable(), on_end := Callable()) -> void:
@@ -58,6 +63,8 @@ func _run(work: Callable) -> void:
 	_tid = OS.get_thread_caller_id()
 	Thread.set_thread_safety_checks_enabled(false)
 	go.wait()
+	_woke = Time.get_ticks_usec()
+	_last = _woke
 	_gap_at = 0
 	Mats.slicer_tid = _tid
 	if resume.is_valid():
@@ -66,6 +73,9 @@ func _run(work: Callable) -> void:
 	if end.is_valid():
 		end.call()
 	finished = true
+	_gave = Time.get_ticks_usec()
+	if _gave - _last > 8000:
+		_long.append("to the end %.1f" % ((_gave - _last) / 1000.0))
 	Mats.slicer_tid = 0
 	back.post()
 
@@ -79,9 +89,15 @@ func slice(budget_us: int) -> bool:
 	ends_at = Time.get_ticks_usec() + budget_us if budget_us >= 0 else 0x7fffffffffffffff
 	var outer: Object = Mats.slicer
 	Mats.slicer = self
+	var t0 := Time.get_ticks_usec()
+	_posted = t0
 	go.post()
 	back.wait()
+	var t1 := Time.get_ticks_usec()
 	Mats.slicer = outer
+	if t1 - t0 > 10000:
+		print("HAND %.1f ms budget %.1f: asleep %.1f, run %.1f, waking me %.1f%s [%s]" % [(t1 - t0) / 1000.0, budget_us / 1000.0, (_woke - t0) / 1000.0, (_gave - _woke) / 1000.0, (t1 - _gave) / 1000.0, " done" if finished else "", ", ".join(_long)])
+	_long.clear()
 	if finished:
 		let_end(thread)
 	return finished
@@ -109,15 +125,23 @@ func finish() -> void:
 ## (the work's thread) Handed back to the main thread once the slice's time is
 ## up. Anyone else (a worker merging something of its own) goes on.
 func check() -> void:
-	if _debug_gaps and OS.get_thread_caller_id() == _tid:
-		_note_gap()
+	if OS.get_thread_caller_id() == _tid:
+		var nw := Time.get_ticks_usec()
+		if nw - _last > 8000:
+			_long.append("gap %.1f before %s marks %s" % [(nw - _last) / 1000.0, _where(), " ".join(_marks)])
+		_last = nw
+		_gap_at = nw
+		_marks.clear()
 	if Time.get_ticks_usec() >= ends_at and OS.get_thread_caller_id() == _tid:
 		if pause.is_valid():
 			pause.call()
 		Mats.slicer_tid = 0
+		_gave = Time.get_ticks_usec()
 		back.post()
 		go.wait()
-		_gap_at = 0
+		_woke = Time.get_ticks_usec()
+		_last = _woke
+		_gap_at = _woke
 		Mats.slicer_tid = _tid
 		if resume.is_valid():
 			resume.call()

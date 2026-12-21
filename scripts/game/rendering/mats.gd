@@ -1216,6 +1216,15 @@ static func collect(node: Node, xf: Transform3D, groups: Dictionary, victims: Ar
 ## One part onto the merged meshes: each surface of `mesh` (under its material
 ## in `mats`) placed by `cx` in the root's space, its tint (an sRGB colour, or
 ## null for none) as vertex colour.
+static var tp_parts := {}
+
+
+static func _tp(k: String, t0: int) -> int:
+	var n := Time.get_ticks_usec()
+	tp_parts[k] = int(tp_parts.get(k, 0)) + n - t0
+	return n
+
+
 static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, tint: Variant, cx: Transform3D, single: bool) -> void:
 	# Match source_color uniforms: Compatibility shades in sRGB, Forward+ in linear light.
 	var col: Color = tint if tint is Color else Color(1, 1, 1)
@@ -1228,17 +1237,23 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 		# plain triangle lists, so parts are appended with native array
 		# ops (no index offsetting loop in script)
 		breathe()
+		var t0 := Time.get_ticks_usec()
 		var fa := _flat(mesh, si)
+		t0 = _tp('flat', t0)
 		mark("flat")
 		var verts: PackedVector3Array = fa[0]
 		_append_lod(g, fa, sm, mesh, cx)
+		t0 = _tp('lod', t0)
 		g.v.append_array(cx * verts)
 		g.n.append_array(nb * (fa[1] as PackedVector3Array))
 		mark("v n")
+		t0 = _tp('vn', t0)
 		var vehicle: bool = sm.get_shader_parameter("vehicle_surface") == true
 		_append_uv(g, fa, sm, vehicle, verts.size())
 		_append_colours(g, fa, sm, vehicle, col, verts.size())
 		mark("appended")
+		t0 = _tp('uvcol', t0)
+		tp_parts['corners'] = int(tp_parts.get('corners', 0)) + verts.size()
 
 
 ## The merged mesh that surfaces drawn with `sm` (and, unless `single`, cast

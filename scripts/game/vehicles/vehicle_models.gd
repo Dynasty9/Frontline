@@ -540,6 +540,8 @@ class Sliced:
 	var ends_at := 0
 	var finished := false
 	var _tid := 0
+	var _woke := 0
+	var _gave := 0
 
 	func _init(model: VehicleModels, make: Callable) -> void:
 		k = model
@@ -548,9 +550,11 @@ class Sliced:
 	func _run(make: Callable) -> void:
 		_tid = OS.get_thread_caller_id()
 		go.wait()
+		_woke = Time.get_ticks_usec()
 		Mats.slicer_tid = _tid
 		make.call()
 		finished = true
+		_gave = Time.get_ticks_usec()
 		Mats.slicer_tid = 0
 		back.post()
 
@@ -561,9 +565,13 @@ class Sliced:
 		ends_at = Time.get_ticks_usec() + budget_us
 		k._slice = self
 		Mats.slicer = self
+		var t0 := Time.get_ticks_usec()
 		go.post()
 		back.wait()
+		var t1 := Time.get_ticks_usec()
 		Mats.slicer = null
+		if t1 - t0 > 10000:
+			print("HAND vehicle %.1f ms budget %.1f: asleep %.1f, run %.1f, waking me %.1f" % [(t1 - t0) / 1000.0, budget_us / 1000.0, (_woke - t0) / 1000.0, (_gave - _woke) / 1000.0, (t1 - _gave) / 1000.0])
 		if finished:
 			SlicedBuild.let_end(thread)  # (joined later: SlicedBuild.reap)
 			k._slice = null
@@ -574,8 +582,10 @@ class Sliced:
 	func check() -> void:
 		if Time.get_ticks_usec() >= ends_at and OS.get_thread_caller_id() == _tid:
 			Mats.slicer_tid = 0
+			_gave = Time.get_ticks_usec()
 			back.post()
 			go.wait()
+			_woke = Time.get_ticks_usec()
 			Mats.slicer_tid = _tid
 
 

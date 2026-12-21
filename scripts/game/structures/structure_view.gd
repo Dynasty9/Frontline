@@ -715,6 +715,15 @@ func _part(what: String, since: int) -> void:
 		_parts += "; %s %.1f" % [what, (Time.get_ticks_usec() - since) / 1000.0]
 
 
+static var _tp := ""
+
+
+func _t(what: String, since: int, over := 3000) -> void:
+	var d := Time.get_ticks_usec() - since
+	if world.loaded and d > over:
+		print("TP %s %.1f t=%.2f" % [what, d / 1000.0, world.time])
+
+
 func _process(_dt: float) -> void:
 	var started := Time.get_ticks_usec()
 	if _images_due:
@@ -919,9 +928,13 @@ func _step_batch(job: BatchJob, started: int) -> void:
 	while job.holder == null and job.next < job.candidates.size():
 		var st: Variant = job.candidates[job.next]
 		job.next += 1
+		var t0 := Time.get_ticks_usec()
+		Mats.tp_parts = {}
 		_take_triangles(job, st)
+		_t("take %s v%s %s" % [st.skind if is_instance_valid(st) else '-', st.variant if is_instance_valid(st) else '-', Mats.tp_parts], t0)
 		if started >= 0 and Time.get_ticks_usec() - started > _batch_budget():
 			return
+	var tc := Time.get_ticks_usec()
 	if not _batch_current(job):
 		_drop_batch(job, true)
 		return
@@ -940,17 +953,24 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		job.keys = job.groups.keys()
 		if job.proxied:
 			_plan_shadows(job)
+	_t("current+holder", tc)
+	tc = Time.get_ticks_usec()
 	if job.making == null:
 		job.making = _begin_meshes(job, started < 0)
+		_t("begin_meshes", tc)
 	var making := job.making
 	if making.task >= 0:
 		if started >= 0 and not ViewJobs.is_done(making.task):
 			return
 		ViewJobs.finish(making.task)
 		making.task = -1
+	tc = Time.get_ticks_usec()
 	_hang_meshes(job)
+	_t("hang", tc)
+	tc = Time.get_ticks_usec()
 	_batch_jobs.erase(job.cell)
 	_finish_batch(job)
+	_t("finish", tc)
 
 
 ## Whether every piece whose triangles were taken is still as it was.
