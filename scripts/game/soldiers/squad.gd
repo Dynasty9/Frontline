@@ -312,9 +312,10 @@ func building_contacts() -> Array:
 	if floors.is_empty():
 		return _building_contacts
 	var houses: RefCounted = world.combat.standing if world.combat != null else null
-	if houses != null and world.grid != null:
-		# (dozens to hundreds of them, few in a house: the native index goes over
-		# the lot in one call, and only those on a floor are looked at here)
+	if houses != null and world.grid != null and _tp_t.size() >= 16:
+		# (dozens to hundreds of them in a big fight, few in a house: the native
+		# grid goes over the lot in one call, and only those on a floor are
+		# looked at here. A handful cost less to look over in script)
 		var on: Array = world.grid.housed(houses, _tp_e, _tp_t, world.time, 25.0, World.SCELL)
 		for i in range(0, on.size(), 2):
 			var man := _tp_e[int(on[i])] as Soldier
