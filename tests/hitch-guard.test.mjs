@@ -118,7 +118,7 @@ async function battle(log) {
   });
   const text = Buffer.concat(out).toString();
   await Promise.race([sampled, new Promise((r) => setTimeout(r, 90000))]);
-  if (fs.existsSync(sam)) for (const l of fs.readFileSync(sam, 'utf8').split('\n')) console.log(`SAM ${l.slice(0, 260)}`);
+  if (fs.existsSync(sam)) for (const l of fs.readFileSync(sam, 'utf8').split('\n')) console.log(`SAM ${l.slice(0, 420)}`);
   for (const l of text.split("\n")) if (/^(VJOB|STALL|BEAT|HAND|TP|SLOW SCENERY|SLOW BUILD|MODELPIECE|DECOR slow|DECOR slices|ENV)/.test(l) && !/t=0\.[01]/.test(l)) console.log(`TRACE ${l.slice(0, 900)}`);
   for (const l of fs.readFileSync(log, "utf8").split("\n")) if (l && !l.includes("\"second\"")) console.log(`HITCH ${l.slice(0, 700)}`);
   const tail = () => `\n--- the game's last output ---\n${text.split("\n").slice(-80).join("\n")}`;

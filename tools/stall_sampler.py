@@ -10,6 +10,7 @@ def find():
 pid = None
 while pid is None:
     pid = find(); time.sleep(0.2)
+holders = collections.Counter(); next_scan = 0
 ring = collections.deque(maxlen=600000)
 names = {}
 def rd(p):
@@ -36,6 +37,16 @@ while os.path.exists(f'/proc/{pid}'):
         fr = [re.sub(r'\[<.*?>\] |\+0x.*', '', x) for x in k.split('\n')[:7]]
         row.append((t, state + ' ' + '<'.join(sys.intern(x) for x in fr if x)))
     ring.append((now, row))
+    main = next((w for t, w in row if t == pid), '')
+    if main.startswith('D') and now > next_scan:
+        next_scan = now + 0.01
+        for d in os.listdir('/proc'):
+            if d.isdigit() and d != pid:
+                for t in (os.listdir(f'/proc/{d}/task') if os.path.exists(f'/proc/{d}/task') else []):
+                    k = rd(f'/proc/{d}/task/{t}/stack')
+                    if re.search('smap|show_map|m_start|m_next|task_mmu|pagemap|khugepaged_scan|walk_page|access_remote|mmget', k):
+                        who = rd(f'/proc/{d}/comm').strip()
+                        holders[(who, '<'.join(re.sub(r'\[<.*?>\] |\+0x.*', '', x) for x in k.split('\n')[:9]))] += 1
     time.sleep(0.0015)
 text = ''
 for _ in range(100):
@@ -46,6 +57,7 @@ rows = list(ring)
 with open(out_path, 'w') as f:
     gaps = sorted(b[0] - a[0] for a, b in zip(rows, rows[1:]))
     print(f'SAMPLES {len(rows)} median gap {gaps[len(gaps)//2]*1000:.1f} ms', file=f)
+    for (who, k), n in holders.most_common(12): print(f'OUTSIDE {n} {who}: {k}', file=f)
     for m in re.finditer(r'STALL ([\d.]+) ([\d.]+) (.*)', text):
         a, b = float(m[1]), float(m[2])
         c = collections.Counter(); n = 0
