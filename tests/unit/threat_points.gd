@@ -107,3 +107,37 @@ func test_a_contact_seen_again_a_new_one_and_a_forgotten_one_count_at_once() -> 
 	squad.report(last)
 	check(squad.threat_points(Vector3(5.0, 0.0, 5.0), 1) == [Vector3(5.0, 1.5, 5.0)], "a man seen again counts where he was seen last")
 	check(squad.known.size() < 30, "some contacts were forgotten (%d known)" % squad.known.size())
+
+
+func test_fallen_contacts_do_not_hide_the_rest_of_a_sector() -> void:
+	var world := World.new()
+	world.time = 20.0
+	var squad := Squad.new()
+	squad.world = world
+	# All six are the same distance away. Their reporting order decides
+	# which side he watches, even when he must look beyond the first four.
+	var men: Array[Soldier] = []
+	for p: Vector3 in [Vector3(5, 0, 0), Vector3(3, 0, 4), Vector3(0, 0, 5),
+			Vector3(-3, 0, 4), Vector3(-5, 0, 0), Vector3(-3, 0, -4)]:
+		var man := Soldier.new()
+		man.world = world
+		man.eid = men.size() + 1
+		man.position = p
+		men.append(man)
+		squad.report(man)
+	eq(squad.threat_points(Vector3.ZERO, 3), _as_before(squad, Vector3.ZERO, 3), "ties in the first three")
+	men[0].life = Soldier.Life.DOWNED
+	men[2].gone = true
+	men[3].life = Soldier.Life.DEAD
+	for n: int in [1, 3, 4, 5]:
+		eq(squad.threat_points(Vector3.ZERO, n), _as_before(squad, Vector3.ZERO, n), "ties with casualties")
+	squad.report_pos(Vector3.ZERO)
+	eq(squad.threat_points(Vector3.ZERO, 4), _as_before(squad, Vector3.ZERO, 4), "include the heard shot")
+	# Just four within reach, even though the squad knows about six.
+	for i in [4, 5]:
+		men[i].position.x = 130.0
+		squad.report(men[i])
+	eq(squad.threat_points(Vector3.ZERO, 3), _as_before(squad, Vector3.ZERO, 3), "no more within reach")
+	for man in men:
+		man.free()
+	world.free()
