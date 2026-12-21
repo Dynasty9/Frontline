@@ -225,23 +225,43 @@ var _last_dir: Vector3:
 		body.last_dir = v
 
 # cover
-var cover_type: int = Cov.NONE
+var cover_type: int = Cov.NONE:
+	set(v):
+		if v != cover_type:  # (most writes leave it as it was: no call to the table then)
+			cover_type = v
+			body.show_cover_type = v
 var cover_pos := Vector3.ZERO
 var at_cover := false:
 	set(v):
 		if v != at_cover:  # (most writes leave it as it was: no call to the table then)
 			at_cover = v
 			body.at_cover_now = v
-var lean_dir := Vector3.ZERO
+var lean_dir := Vector3.ZERO:
+	set(v):
+		if v != lean_dir:  # (most writes leave it as it was: no call to the table then)
+			lean_dir = v
+			body.show_lean = v
 var cover_threat := Vector3.FORWARD
 var next_cover_eval := 0.0
 # the fighting position he's at or going to (see Cover)
-var cover_n := Vector3.ZERO  # which way he faces across the barrier (zero: no barrier)
-var cover_h := 0.0  # how high the barrier is there (0: ground cover or none)
+var cover_n := Vector3.ZERO:  # which way he faces across the barrier (zero: no barrier)
+	set(v):
+		if v != cover_n:  # (most writes leave it as it was: no call to the table then)
+			cover_n = v
+			body.show_cover_n = v
+var cover_h := 0.0:  # how high the barrier is there (0: ground cover or none)
+	set(v):
+		if v != cover_h:  # (most writes leave it as it was: no call to the table then)
+			cover_h = v
+			body.show_cover_h = v
 var cover_mat := -1  # Cover.SOFT / MEDIUM / HARD / FORT, -1 none
 var cover_st: Structure = null
 var cover_ai := -1
-var blind := false  # firing blind over the top, head down
+var blind := false:  # firing blind over the top, head down
+	set(v):
+		if v != blind:  # (most writes leave it as it was: no call to the table then)
+			blind = v
+			body.show_blind = v
 var cov_net := 0  # clients: the cover byte (see cov_code)
 var _peek_from := 0.0  # when he came up: a moment to find his target first
 var _up_supp := 0.0  # suppression when he came up (drew fire: move along before coming up again)
@@ -341,7 +361,11 @@ var idle_next := 0.0
 var chat_with: Variant = null  # untyped: the other man may be freed
 var banter_due: Array = []  # [time, text]: his lines still to come in a chat (SoldierDowntime)
 var laugh_until := 0.0
-var peek_up := false
+var peek_up := false:
+	set(v):
+		if v != peek_up:  # (most writes leave it as it was: no call to the table then)
+			peek_up = v
+			body.show_peek = v
 var peek_t := 0.0
 
 # combat
@@ -537,6 +561,7 @@ var mounted: Structure = null:
 	set(v):
 		mounted = v
 		body.mounted = v != null
+		body.show_nest = v != null and v.skind in _MG_NESTS
 var perch := -1  # (a man up a tower: Vantage) his place up there
 # (coming down a tower) the tower, the place he left, the climb left
 var _down: Structure = null:

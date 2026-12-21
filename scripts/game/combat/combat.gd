@@ -249,6 +249,8 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
 		if e is Vehicle:
 			var v := e as Vehicle
 			return _sight.sees_vehicle(eye, v.position, v.rotation.y, v.body.get_rid() if v.body else RID(), _smoke_ready())
+		if e is Soldier:
+			return _sight.sees_man(eye, (e as Soldier).body, _smoke_ready())
 		return _sight.sees_points(eye, e.exposed_points(), _smoke_ready())
 	var own := e.get_exclude()
 	_aim(eye, eye, own if ex.is_empty() else (ex if own.is_empty() else ex + own))

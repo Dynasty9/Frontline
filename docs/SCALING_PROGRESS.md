@@ -3906,3 +3906,31 @@ Next, same battle, profiler off: `Nav.update_hier` 1.5 ms and
 `Nav.process_paths` 1.3 (most of both in `HNav`), and `Squad.building_contacts`
 0.4 to 0.5 for about 2 calls, which a native look over the floors could answer
 at once. `hnav.gd` and `squad.gd` are held by #1049.
+
+## What shows of a man, worked out from his native row (21 December 2026)
+
+A step towards the soldier's target search in Rust: what shows of a man to
+someone looking at him (`Soldier.exposed_points`) now comes from his native
+row, so a look at a soldier (`Combat.can_see_from`, through `SightLines`) is
+one call with no point array built in the script. The row keeps a live copy
+of what the points depend on: his life, posture and whether he's at cover
+(already there), and now his peek, firing blind, cover type, the barrier's
+height and facing, his lean, and whether the gun he's on is a machine-gun
+nest. The script writes each through a setter that calls the table only when
+the value changes. Counted in a big fight (stress, 480 units, seed 3) these
+fields are written about 95 times a tick, nearly all to the value they had:
+under one write a tick changes anything, so the copy costs next to nothing.
+The points are the script's sums (a Vector3's floats, heights in double), and
+the man's place is read from his node as the script's `position` is.
+
+A look at a crouching man, 20,000 times in a test scene: 3.0 -> 2.35 us.
+Stress battle (480 units, combat, map 2048), 12 paired runs over seeds 1-6:
+soldiers 14.0 ms a tick on main and 14.2 ms here, median pair +0.1 ms, within
+the noise (pairs -2.2 to +2.2 ms): the gain is in the looks, a few hundred a
+tick. What it opens is the next step, the target search loop in Rust, which
+needs a man's shown points without asking his script. Five fingerprinted
+battles (attack s3, breach s2, tank s1, tactics s5, stress 160) are identical
+to main. Test: `shown_points.gd` sets a man in 600 random states (life,
+posture, cover, barrier height on each side of the kneeling and prone
+limits, peek, blind, lean, on a nest, another gun or none) and compares his
+row's points with `exposed_points` exactly.
