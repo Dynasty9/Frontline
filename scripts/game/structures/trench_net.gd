@@ -22,6 +22,7 @@ var wall_mat: ShaderMaterial
 var berm_mat: ShaderMaterial
 var floor_mat: ShaderMaterial
 var board_mat: ShaderMaterial
+var casters: GroundCasters  # what the ground round the camera casts its shadow from
 var _drawn := {}  # what's on screen: a system's key (see Raster) -> its System
 var _dirty := true
 var _cool := 0.0
@@ -51,6 +52,12 @@ func _ready() -> void:
 	board_mat.set_shader_parameter("wood_surface", load("res://assets/town/weathered_planks_surface.png"))
 	for material: ShaderMaterial in [wall_mat, berm_mat, floor_mat]:
 		_bind_earth(material)
+	# (this net is made as soon as the ground's chunks are; a browser has no
+	# worker to make the casters on)
+	var atmo := get_parent() as Atmosphere
+	if atmo and world.terrain and world.terrain.deform_img and not OS.has_feature("web") and not OS.has_feature("nothreads"):
+		casters = GroundCasters.new(atmo)
+		add_child(casters)
 
 
 func _mat(code: String) -> ShaderMaterial:

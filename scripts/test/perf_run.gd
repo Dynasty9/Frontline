@@ -293,16 +293,21 @@ func _ground_profile(path: String) -> void:
 	# (no further than 220 m: past that a chunk can be in a block, GROUND_GROUP_LOD)
 	var trials := [["grids to 40/80/150 m", Vector3(40, 80, 150)], ["grids to 80/140/200 m", Vector3(80, 140, 200)],
 		["grids to 110/160/220 m", Vector3(110, 160, 220)], ["no ground shadows", Vector3(-1, 0, 0)]]
+	var casters: Variant = world.atmo.trench_net.casters
 	for _pass in GROUND_PROFILE_ROUNDS:
 		for t: Array in trials:
 			var with := await _census_frames()
 			var ranges: Vector3 = t[1]
 			if ranges.x < 0.0:
 				atmo.call(&"ground_shadow_trial", false)
+				if casters != null:
+					casters.hold(true)
 			else:
 				atmo.call(&"ground_grid_trial", ranges)
 			var without := await _census_frames()
 			atmo.call(&"ground_shadow_trial", true)
+			if casters != null:
+				casters.hold(false)
 			atmo.call(&"ground_grid_trial", Vector3.ZERO)
 			var part: String = t[0]
 			if not diffs.has(part):
