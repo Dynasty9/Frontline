@@ -1,5 +1,7 @@
 use godot::prelude::*;
 
+use crate::ground_view::{whole, Heights, HighGround, Lie, Line};
+
 /// Which units a side's eyes see (Rules._visibility), worked out in one go:
 /// every unit against every eye of the other side, and the ground between
 /// them. The same sums, in the same widths, as the script did a pair at a
@@ -23,45 +25,51 @@ const PICKED_OUT: u8 = 2;
 
 struct Eye {
     at: Vector3,
-    /// how far it sees by day, and in the dark, squared
-    day2: f64,
+    /// how far it sees in the dark, squared
     dark2: f64,
     /// the squares of the map its reach touches, from and to
     x: (i64, i64),
     z: (i64, i64),
 }
 
+/// How many eyes are measured from a unit at once.
+const ABREAST: usize = 8;
+
+/// Where a few eyes are on the map and how far each sees by day, squared,
+/// side by side: nearly every eye is too far off to see a given unit, and
+/// this is all it takes to say so.
+struct Abreast {
+    x: [f32; ABREAST],
+    z: [f32; ABREAST],
+    day2: [f64; ABREAST],
+}
+
+impl Abreast {
+    /// How far each eye is from `p` on the map, squared, and whether that's
+    /// too far for it to see something so hidden.
+    #[inline(always)]
+    fn measure(&self, p: Vector3, hide: f64) -> ([f32; ABREAST], [bool; ABREAST]) {
+        let mut d2 = [0.0; ABREAST];
+        let mut beyond = [true; ABREAST];
+        for i in 0..ABREAST {
+            let (dx, dz) = (self.x[i] - p.x, self.z[i] - p.z);
+            d2[i] = dx * dx + dz * dz;
+            beyond[i] = f64::from(d2[i]) > self.day2[i] * hide * hide;
+        }
+        (d2, beyond)
+    }
+}
+
 /// The ground a look has to pass over (TerrainMap's arrays).
 struct Ground<'a> {
-    dh: &'a [f32],
-    dn: i64,
-    dres: f64,
-    trench: &'a [u8],
-    n: i64,
-    h: f64,
+    lie: Lie<'a>,
+    high: Gd<HighGround>,
     /// a line wholly above this meets no ground
     top: f64,
     world: Option<Gd<Object>>,
 }
 
 impl Ground<'_> {
-    /// TerrainMap.deform_at
-    #[inline(always)]
-    fn height(&self, p: Vector3) -> f64 {
-        let fx = (f64::from(p.x) + self.h) * self.dres - 0.5;
-        let fz = (f64::from(p.z) + self.h) * self.dres - 0.5;
-        let x0 = (fx.floor() as i64).clamp(0, self.dn - 2);
-        let z0 = (fz.floor() as i64).clamp(0, self.dn - 2);
-        let tx = (fx - x0 as f64).clamp(0.0, 1.0);
-        let tz = (fz - z0 as f64).clamp(0.0, 1.0);
-        let i = (z0 * self.dn + x0) as usize;
-        let below = i + self.dn as usize;
-        let g = |k: usize| f64::from(self.dh[k]);
-        let a = g(i) + (g(i + 1) - g(i)) * tx;
-        let b = g(below) + (g(below + 1) - g(below)) * tx;
-        a + (b - a) * tz
-    }
-
     /// Whether TerrainMap.ray_ground(a, b) finds nothing: the same points, a
     /// metre apart. Only whether any is under the ground counts, not which is
     /// first, so those over a trench, whose floor is the world's to say
@@ -70,45 +78,47 @@ impl Ground<'_> {
         if f64::from(a.y.min(b.y)) > self.top {
             return true;
         }
-        let to = b - a;
-        let count = (f64::from((to.x * to.x + to.z * to.z).sqrt()).ceil() as i64).max(1);
-        let point = |i: i64| {
-            let t = (i as f64 / count as f64) as f32;
-            Vector3::new(a.x + to.x * t, a.y + to.y * t, a.z + to.z * t)
-        };
-        let cell = |v: f32| ((f64::from(v) + self.h).floor() as i64).clamp(0, self.n - 1);
+        let lie = &self.lie;
+        let line = Line::new(a, b);
+        let mut high = self.high.bind_mut();
         let mut dug = false;
-        for i in 1..=count {
-            let p = point(i);
-            if f64::from(p.x.abs()) > self.h || f64::from(p.z.abs()) > self.h {
+        for i in 1..=line.steps {
+            let p = line.at(i);
+            if !lie.on_map(p) || high.clears(p, lie) {
                 continue;
             }
-            if self.trench[(cell(p.z) * self.n + cell(p.x)) as usize] > 0 {
+            if lie.dug(p) {
                 dug = true;
-            } else if f64::from(p.y) < self.height(p) {
+            } else if f64::from(p.y) < lie.heights.at(p) {
                 return false;
             }
         }
         if !dug {
             return true;
         }
-        for i in 1..=count {
-            let p = point(i);
-            if f64::from(p.x.abs()) > self.h
-                || f64::from(p.z.abs()) > self.h
-                || self.trench[(cell(p.z) * self.n + cell(p.x)) as usize] == 0
-            {
+        for i in 1..=line.steps {
+            let p = line.at(i);
+            if !lie.on_map(p) || !lie.dug(p) {
                 continue;
             }
             let floor = (self.world.as_mut())
                 .and_then(|w| w.call("ground_y", &[p.to_variant()]).try_to::<f64>().ok())
-                .unwrap_or_else(|| self.height(p));
+                .unwrap_or_else(|| lie.heights.at(p));
             if f64::from(p.y) < floor {
                 return false;
             }
         }
         true
     }
+}
+
+/// TerrainMap.high_ground of the world's own ground, or one to work out for
+/// this look alone where there is no such world (the tests').
+fn high_ground(world: Option<&Gd<Object>>) -> Gd<HighGround> {
+    let terrain = world.and_then(|w| w.get("terrain").try_to::<Gd<Object>>().ok());
+    (terrain.filter(|t| t.has_method("high_ground")))
+        .and_then(|mut t| t.call("high_ground", &[]).try_to().ok())
+        .unwrap_or_else(HighGround::new_gd)
 }
 
 #[godot_api]
@@ -166,24 +176,44 @@ impl SideSight {
                 let night = nights.as_slice().get(i).copied().unwrap_or(1.0);
                 Eye {
                     at: Vector3::new(e.x, e.y, e.z),
-                    day2: r * r,
                     dark2: r * r * night * night,
                     x: (in_square(x - r), in_square(x + r)),
                     z: (in_square(z - r), in_square(z + r)),
                 }
             })
             .collect();
+        // (a place left over at the end sees nothing: its reach squared is
+        // less than nothing)
+        let abreast: Vec<Abreast> = (eyes.as_slice().chunks(ABREAST))
+            .map(|some| {
+                let mut a = Abreast {
+                    x: [0.0; ABREAST],
+                    z: [0.0; ABREAST],
+                    day2: [-1.0; ABREAST],
+                };
+                for (i, e) in some.iter().enumerate() {
+                    let r = f64::from(e.w);
+                    (a.x[i], a.z[i], a.day2[i]) = (e.x, e.z, r * r);
+                }
+                a
+            })
+            .collect();
         let mut ground = Ground {
-            dh: dh.as_slice(),
-            dn,
-            dres: dn as f64 / n as f64,
-            trench: trench.as_slice(),
-            n,
-            h,
+            lie: Lie {
+                heights: Heights {
+                    dh: dh.as_slice(),
+                    dn,
+                    h,
+                    dres: dn as f64 / n as f64,
+                },
+                trench: trench.as_slice(),
+                n,
+            },
+            high: high_ground(world.as_ref()),
             top,
             world,
         };
-        let cell = |v: f32| ((f64::from(v) + h).floor() as i64).clamp(0, n - 1);
+        let cell = |v: f32| whole(f64::from(v) + h).clamp(0, n - 1);
         let (netted, mid) = (netted.as_slice(), mid.as_slice());
         let (hides, marks) = (hides.as_slice(), marks.as_slice());
         for (k, (p, seen)) in (at.as_slice().iter().zip(out.as_mut_slice())).enumerate() {
@@ -194,24 +224,23 @@ impl SideSight {
             let under_net = mark & FLIES == 0 && netted[(cell(p.z) * n + cell(p.x)) as usize] > 0;
             let hide = if under_net { 0.5 * hides[k] } else { hides[k] };
             let (x, z) = (in_square(f64::from(p.x)), in_square(f64::from(p.z)));
-            for eye in &looking {
-                let (dx, dz) = (eye.at.x - p.x, eye.at.z - p.z);
-                let d2 = f64::from(dx * dx + dz * dz);
-                if d2 > eye.day2 * hide * hide
-                    || x < eye.x.0
-                    || x > eye.x.1
-                    || z < eye.z.0
-                    || z > eye.z.1
-                {
+            'looks: for (some, near) in looking.chunks(ABREAST).zip(&abreast) {
+                let (d2, beyond) = near.measure(*p, hide);
+                if beyond == [true; ABREAST] {
                     continue;
                 }
-                let far = d2 > eye.dark2 * hide * hide;
-                if far && mark & LIT == 0 {
-                    continue;
-                }
-                if !hilly || ground.clear(eye.at, mid[k]) {
-                    *seen = if far { PICKED_OUT } else { SEEN };
-                    break;
+                for (i, eye) in some.iter().enumerate() {
+                    if beyond[i] || x < eye.x.0 || x > eye.x.1 || z < eye.z.0 || z > eye.z.1 {
+                        continue;
+                    }
+                    let far = f64::from(d2[i]) > eye.dark2 * hide * hide;
+                    if far && mark & LIT == 0 {
+                        continue;
+                    }
+                    if !hilly || ground.clear(eye.at, mid[k]) {
+                        *seen = if far { PICKED_OUT } else { SEEN };
+                        break 'looks;
+                    }
                 }
             }
         }
