@@ -4111,7 +4111,7 @@ Everything that asks who is near a spot (`UnitGrid`: rounds passing men, the
 squads a shot wakes, men keeping apart, crews looking round) reads where each
 man in the cells stands now. Before every call the bindings look the man up in
 the engine's list of everything alive, to be sure he hasn't been freed, and
-that costs several times the read.
+that was a good part of what these searches cost.
 
 - A soldier's row in `SoldierBody`'s table is freed with him, and what was held
   of it no longer fits (`neighbour`). So a man whose row still stands has his
@@ -4136,11 +4136,29 @@ timed by temporary lines in both; ms a tick, main -> this:
 | march, seed 3, from 20 s | this | 300 | 0.35 -> 0.32 | 0.153 -> 0.134 | 0.048 -> 0.032 | 0.022 -> 0.022 | 0.011 -> 0.011 |
 | idle, seed 3, from 10 s | main | 300 | 0.24 -> 0.21 | 0.127 -> 0.111 | 0.010 -> 0.010 | 0.007 -> 0.001 | 0.005 -> 0.006 |
 
-PERFAB
+So over a quarter off these calls in a fight, 0.24 to 0.26 ms of the average tick
+(about 0.9%), and a few hundredths on the march and at rest. The same on main at
+d612953, with this merged into it: 0.73 -> 0.53 and 0.83 -> 0.59 on seeds 3 and 5.
 
-Fights don't change: FINGERPRINTS. Test: `unit_grid.gd` frees men in the middle
-of a tick and puts newcomers in their rows; neither may be found, and the grid
-must answer as the world's own cells do.
+`tools/perf_ab.py --rounds 6 -- --stress-generated`, seed 3 (combat from 30 s, the
+others from 8 s, 8 s each), whole tick:
+
+| mode | main -> this, median paired change | faster in |
+| --- | --- | --- |
+| combat | 29.03 -> 27.10 ms (-2.20) | 5 of 6 |
+| march | 19.27 -> 19.18 ms (-1.29) | 4 of 6 |
+| idle | 7.82 -> 7.79 ms (-0.06) | 3 of 6 |
+
+The first two are many times what these calls cost to begin with, so only their
+direction counts. Side by side, the whole tick came out between -0.73 and -0.09
+ms in five fights, each give or take 0.24 to 0.40, too loose to show it.
+
+Fights don't change: 134 of 134 fingerprints match main, and so does every
+behaviour counter in the scenarios and AI battles (attack s3, breach s2, tank s1, tactics s5,
+town s2, trenches s2, naval s1, gdrill s1, fire s1, roster s3 and sling s1 for
+60 s, AI battles on seeds 3 and 7 for 150 s). Test: `unit_grid.gd` frees men in
+the middle of a tick and puts newcomers in their rows; neither may be found, and
+the grid must answer as the world's own cells do.
 
 **Left for the owner to decide.** The bindings can be built without that check
 anywhere (`features = ["safeguards-release-disengaged"]` in `native/Cargo.toml`).

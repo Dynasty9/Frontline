@@ -43,8 +43,8 @@ struct Unit {
 
 /// Reads where a unit stands. A big fight asks thousands of times a tick, and
 /// before each call the bindings look the unit up in the engine's list of
-/// everything alive, which costs several times the read itself. A soldier's
-/// row says as much for less: it's freed with him, and what was held of it no
+/// everything alive, a good part of what a search costs. A soldier's row
+/// says as much for less: it's freed with him, and what was held of it no
 /// longer fits (`neighbour`). So a man whose row still stands has his position
 /// read straight from the engine. Anyone else goes through the bindings, which
 /// check him as they always did.
