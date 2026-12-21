@@ -167,3 +167,50 @@ func test_fog_shading_fades_out_through_the_commanders_eyes() -> void:
 	cv.free()
 	p.free()
 	w.free()
+
+
+class Reports extends Rules:
+	var observations: Array[PackedByteArray] = [PackedByteArray(), PackedByteArray()]
+
+	func _seen_by(t: int, _eyes: PackedVector4Array, _nights: PackedFloat64Array) -> PackedByteArray:
+		return observations[t]
+
+
+func test_soldier_masks_and_intel_follow_the_individual_reports() -> void:
+	var w := World.new()
+	w.has_view = false
+	w.flares = Flares.new(w)
+	var rules := Reports.new(w)
+	var reference_rules := Rules.new(w)
+	for i in 36:
+		var s := Soldier.new()
+		s.world = w
+		s.team = i % 3 - 1
+		s.eid = i + 1
+		s.life = [Soldier.Life.ALIVE, Soldier.Life.HIDDEN, Soldier.Life.DOWNED, Soldier.Life.DEAD][i / 9]
+		w.add_child(s)
+		w.soldiers.append(s)
+		for t in 2:
+			rules.observations[t].append(0 if s.team == t else (i / 3) % 3)
+	for turn in 2:
+		w.time += 1.0
+		var expected := []
+		for i in w.soldiers.size():
+			var s := w.soldiers[i]
+			s.position.x += 1.0
+			var before := s.vis_mask
+			s.net_dirty = false
+			reference_rules._vis_ent(s, rules.observations[0][i], rules.observations[1][i])
+			expected.append([s.vis_mask, s.net_dirty])
+			s.vis_mask = before
+			s.net_dirty = false
+		var stats := w.stats.duplicate()
+		w.stats.clear()
+		rules._visibility()
+		eq(w.stats, stats, "the same sightings in the dark")
+		w.stats.clear()
+		eq(rules.sighted, reference_rules.sighted, "same intel after turn %d" % turn)
+		for i in w.soldiers.size():
+			var s := w.soldiers[i]
+			eq([s.vis_mask, s.net_dirty], expected[i], "same mask and replication for %d" % i)
+	w.free()

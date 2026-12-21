@@ -876,7 +876,7 @@ func _soldiers_tick(dt: float) -> void:
 			_rows[k] = men[k].body.slot()
 	var due := SoldierBody.upkeep_all(_rows, dt, time)
 	for k in men.size():
-		var e: Variant = men[k]
+		var e: Soldier = men[k]
 		if e.gone:
 			continue
 		var bits := due[k]
@@ -1143,6 +1143,8 @@ func ground_y(p: Vector3) -> float:
 
 
 func trench_depth(p: Vector3, margin := 0.05) -> float:
+	if _trench_hash.is_empty():
+		return 0.0
 	var depth := 0.0
 	for st: Structure in _trenches_at(p):
 		if is_instance_valid(st) and not st.gone:
@@ -1151,7 +1153,7 @@ func trench_depth(p: Vector3, margin := 0.05) -> float:
 
 
 func in_trench(p: Vector3) -> bool:
-	return trench_depth(p) >= 0.6
+	return not _trench_hash.is_empty() and trench_depth(p) >= 0.6
 
 
 ## Why `team` can't put up a `kind` at `pos` facing `yaw`, or "" if it can
@@ -1285,7 +1287,7 @@ func _simulate(dt: float) -> void:
 		pilot.local_tick(dt)
 	_soldiers_tick(dt)
 	tp = _p("soldiers", tp)
-	for e: Variant in sim_structures.duplicate():
+	for e: Structure in sim_structures.duplicate():
 		if not e.gone:
 			e.sim(dt)
 	tp = _p("structures", tp)
@@ -1305,7 +1307,7 @@ func _simulate(dt: float) -> void:
 					e.ip_capture()
 	defence.tick()
 	tp = _p("vehicles+projectiles", tp)
-	for sq: Variant in squads.values():
+	for sq: Squad in squads.values():
 		sq.tick(dt)
 	tp = _p("squads", tp)
 	rules.tick(dt)
