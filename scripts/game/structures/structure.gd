@@ -472,6 +472,8 @@ func set_view_active(value: bool) -> void:
 		_update_wreck_soot()
 	if model:
 		model.visible = value
+	if _scaffold:
+		_scaffold.visible = value
 	if not srv and body:
 		body.collision_layer = Defs.L_COVER if value else 0
 	if is_instance_valid(_fire_fx):
@@ -3414,6 +3416,7 @@ func _vis_height() -> float:
 
 func _build_scaffold(h: float) -> void:
 	_scaffold = Node3D.new()
+	_scaffold.visible = view_active
 	add_child(_scaffold)
 	var hx := foot.x + 0.45
 	var hz := foot.y + 0.45

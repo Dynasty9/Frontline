@@ -53,8 +53,9 @@ impl Turned {
 }
 
 /// How much nearer two footprints may be than they are and still be called
-/// apart by `apart` (m): far more than the few figures the scripts' own sums
-/// drop.
+/// apart by `apart`, and how near the edge of a floor a spot must be for
+/// `floor_at` to leave it to the scripts (m): far more than the few figures
+/// the scripts' own sums drop.
 const HAIR: f64 = 0.01;
 
 /// Are two oblong footprints surely clear of each other, `dx`, `dz` between
@@ -87,6 +88,26 @@ struct Listed {
     nodes: Vec<Gd<Node3D>>,
 }
 
+/// A house's floor as it was filed.
+struct Floor {
+    x: f64,
+    z: f64,
+    half: (f64, f64),
+    turned: Turned,
+    node: Gd<Node3D>,
+}
+
+impl Floor {
+    /// How far inside its nearest edge (x, z) is (m): less than nothing for a
+    /// spot beside it.
+    fn depth(&self, x: f64, z: f64) -> f64 {
+        let (dx, dz) = (x - self.x, z - self.z);
+        let across = (dx * self.turned.cos - dz * self.turned.sin).abs();
+        let along = (dx * self.turned.sin + dz * self.turned.cos).abs();
+        (self.half.0 - across).min(self.half.1 - along)
+    }
+}
+
 /// The world's structures in the same square cells, and in the same order in
 /// each, as its own index (World._shash): what StructureSearch asks for what
 /// stands near a spot. In a town the few cells round a lorry list dozens of
@@ -96,6 +117,8 @@ struct Listed {
 struct StructureGrid {
     base: Base<RefCounted>,
     cells: HashMap<u64, Listed, BuildHasherDefault<CellHasher>>,
+    /// The houses' floors among them, on their own.
+    floors: HashMap<u64, Vec<Floor>, BuildHasherDefault<CellHasher>>,
 }
 
 fn key(x: i32, z: i32) -> u64 {
@@ -135,6 +158,56 @@ impl StructureGrid {
         }
     }
 
+    /// Lists a house's floor, `size` across and turned by `yaw`, among the
+    /// floors of every cell from `first` to `last`, for `floor_at`.
+    #[func]
+    fn file_floor(
+        &mut self,
+        floor: Gd<Node3D>,
+        at: Vector3,
+        size: Vector3,
+        yaw: f64,
+        first: Vector2i,
+        last: Vector2i,
+    ) {
+        for x in first.x..=last.x {
+            for z in first.y..=last.y {
+                self.floors.entry(key(x, z)).or_default().push(Floor {
+                    x: f64::from(at.x),
+                    z: f64::from(at.z),
+                    half: (f64::from(size.x) * 0.5, f64::from(size.z) * 0.5),
+                    turned: Turned::by(yaw),
+                    node: floor.clone(),
+                });
+            }
+        }
+    }
+
+    /// The floor `at` is on: the floor itself where it's surely on that one
+    /// and no other, null where it's surely on none, and true where only the
+    /// scripts' own sums can say (a hair from an edge, or where two floors
+    /// overlap). `side` is how far across a cell is.
+    #[func]
+    fn floor_at(&self, at: Vector3, side: f64) -> Variant {
+        let (x, z) = (f64::from(at.x), f64::from(at.z));
+        let cell = key((x / side).floor() as i32, (z / side).floor() as i32);
+        let Some(floors) = self.floors.get(&cell) else {
+            return Variant::nil();
+        };
+        let mut on: Option<&Floor> = None;
+        for floor in floors {
+            let depth = floor.depth(x, z);
+            if depth < -HAIR {
+                continue;
+            }
+            if depth < HAIR || on.is_some() {
+                return true.to_variant();
+            }
+            on = Some(floor);
+        }
+        on.map_or_else(Variant::nil, |floor| floor.node.to_variant())
+    }
+
     /// Takes a structure off the lists of the cells from `first` to `last`.
     #[func]
     fn strike(&mut self, thing: Gd<Node3D>, first: Vector2i, last: Vector2i) {
@@ -151,6 +224,13 @@ impl StructureGrid {
                 if let Some(i) = at {
                     cell.things.remove(i);
                     cell.nodes.remove(i);
+                }
+                // (a cell with no floor left keeps no list: most asked about have none)
+                if let Some(floors) = self.floors.get_mut(&key(x, z)) {
+                    floors.retain(|f| f.node.instance_id_unchecked() != id);
+                    if floors.is_empty() {
+                        self.floors.remove(&key(x, z));
+                    }
                 }
             }
         }

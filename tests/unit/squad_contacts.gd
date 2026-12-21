@@ -85,20 +85,46 @@ func _town(world: World, rng: RandomNumberGenerator) -> Array[Structure]:
 
 
 func test_a_man_is_found_in_the_same_house() -> void:
+	_same_house(false)
+
+
+func test_the_native_index_finds_a_man_in_the_same_house() -> void:
+	if ClassDB.class_exists("StructureGrid"):
+		_same_house(true)
+
+
+func _same_house(natively: bool) -> void:
 	var world := World.new()
+	world.has_view = false
+	if natively:
+		world.combat = Combat.new(world)
+		check(world.combat.standing != null, "A new battle's structures are listed natively")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var floors := _town(world, rng)
 	floors[7].gone = true
+	# (one taken off the index, and one put down again elsewhere, turned)
+	world._shash_remove(floors[8])
+	world._shash_remove(floors[9])
+	floors[9].position += Vector3(9.0, 0.0, -6.0)
+	floors[9].yaw += 0.7
+	world._shash_add(floors[9])
 	var inside := 0
 	var overlapped := 0
 	for i in 6000:
 		var p := Vector3(rng.randf_range(-90.0, 90.0), rng.randf_range(0.0, 4.0), rng.randf_range(-90.0, 90.0))
+		if i % 4 == 0:
+			# right on the edge of a floor, or a hair to either side of it
+			var st := floors[rng.randi_range(0, 59)]
+			var off := Vector3(st.size.x * 0.5 + rng.randf_range(-0.02, 0.02) * (i % 3), 0.0, rng.randf_range(-0.5, 0.5) * st.size.z)
+			p = st.position + Basis(Vector3.UP, st.yaw) * off
+		elif i % 4 == 1:
+			p = floors[rng.randi_range(0, 59)].position
 		var got := SoldierBrain.house_at(world, p)
 		check(got == _house_before(world, p), "the house at %s" % p)
 		if got != null:
 			inside += 1
-		if floors.filter(func(st: Structure) -> bool: return not st.gone and SoldierBrain._on_floor(st, p)).size() > 1:
+		if floors.filter(func(st: Structure) -> bool: return not st.gone and not st.hash_cells.is_empty() and SoldierBrain._on_floor(st, p)).size() > 1:
 			overlapped += 1
 	# (this town is crowded on purpose: floors that overlap must give the same one)
 	check(inside > 500 and inside < 6000 and overlapped > 50, "%d of 6000 spots in a house, %d in two" % [inside, overlapped])
