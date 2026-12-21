@@ -3981,3 +3981,70 @@ it, and `squad.gd` is free again now that #1049 is in. `SoldierBrain.grenade_clo
 measured at 5 us a look in #1070 and passed over; between 35 and 55 s of these
 battles, with 20 to 45 grenades about, it is 20 to 50 us, 0.6 to 1.7 ms a tick
 (with some noise from the machine), so it is worth measuring again there.
+
+## Lines over the ground, by the highest ground in each square first (21 December 2026)
+
+On hilly ground every look and every round is a line walked over the heights a
+metre at a time (`TerrainMap.ray_ground`), and so is each pair of eye and unit
+in the look over who sees whom (`Rules._visibility`, every 13th tick). The first
+took 0.12 to 0.26 ms a tick in a 480-man fight on a generated map (14 to 67
+lines), the second about 1 ms a time. Most of a line went on waiting for memory:
+the heights of a 2 km map are 64 MB, a row of them 16 KB, so nearly every step
+reads ground nobody has read lately. A line that costs 2 us over ground in the
+processor's cache took 7 to 9 us in a battle.
+
+- `HighGround` keeps the highest the ground gets in each 8 m square, 256 KB for
+  a 2 km map. A step above that is open, with no height or trench read. A square
+  is worked out when a line first comes to it, and forgotten when a shell hole
+  is stamped in it or a trench dug or filled. A square with a trench in it is
+  never passed over: how deep that is stays the world's to say.
+- The look over who sees whom measured each unit against every eye one at a
+  time, 6 ns each and some 6,000 a tick. Now eight eyes are measured at once.
+- Rounding down (`f64::floor`) was a library call, four times a step. The world
+  was unpacked for every line, 0.4 us, though only a trench needs it.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at eba8925 (with #1049), each build with its own native library. Both builds side
+by side on the same battle, stepped one tick at a time in turn through the test
+port, on the same fingerprint throughout (every 75 ticks). The lines and the look
+over who sees whom are timed by temporary lines in both builds; ms, main -> this:
+
+| case | started first | ticks | lines, a tick | who sees whom, a time | both, a tick | mean paired change (SE) | ticks quicker | both, p95 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 10 s | main | 450 | 0.123 -> 0.050 | 0.98 -> 0.41 | 0.198 -> 0.081 | -0.117 (0.009) | 99% | 0.94 -> 0.41 |
+| combat, seed 5, from 40 s | this | 450 | 0.217 -> 0.118 | 1.00 -> 0.47 | 0.292 -> 0.154 | -0.139 (0.008) | 97% | 1.11 -> 0.54 |
+| combat, seed 7, from 30 s | main | 450 | 0.262 -> 0.143 | 1.04 -> 0.45 | 0.340 -> 0.177 | -0.163 (0.009) | 96% | 1.18 -> 0.54 |
+| march, seed 5, from 10 s | main | 300 | 0.047 -> 0.017 | 0.37 -> 0.26 | 0.076 -> 0.036 | -0.039 (0.003) | 82% | 0.37 -> 0.27 |
+| idle, seed 3, from 10 s | this | 300 | 0.001 -> 0.001 | 0.24 -> 0.21 | 0.020 -> 0.017 | -0.003 (0.001) | few lines | 0.23 -> 0.20 |
+
+The whole tick the same way with no timing lines, against main at 9b1e390, 900
+ticks from 30 s, the main thread's CPU time: 28.30 -> 28.20 (-0.10, SE 0.19),
+27.13 -> 27.10 (-0.03, SE 0.20) and 26.83 -> 26.59 (-0.24, SE 0.16) on seeds 5,
+7 and 3. `tools/perf_ab.py --mode combat -- --stress-generated`, seed 3, whole
+tick: `--warmup 10 --duration 8`, before #1049, 18.29 -> 18.20 ms (-0.14), faster
+in 5 of 6 rounds; `--warmup 30 --duration 8`, with it, faster in 2 of the 5
+rounds run, the rounds 2 to 4 ms apart either way.
+
+So half off this work: 0.12 to 0.16 ms of the average fighting tick (about 0.6%)
+and 0.5 to 0.6 ms of every 13th. The whole tick moves by more than that from one
+run to the next, so it can't show it, nor was a gain in its p95 shown.
+
+Fights don't change: 106 of 106 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2 and s4, naval s1, gdrill s1, fire s1, roster s3, sling s1 and firemission s1
+for 60 s, nuke s1 for 40 s, every 15 s in AI battles on seeds 3 and 7 for 150 s,
+a 480-man fight on seed 11 for 40 s). Test: `ground_lines.gd` stamps holes and
+digs a trench between lines over ground already known, and needs every answer to
+be the old walk's; it fails if either change isn't told to `HighGround`.
+
+Tried and not kept: sending for the heights a dozen steps ahead of the walk
+(prefetching). On its own it took a cold 80 m line from 9.0 to 3.6 us, but only a
+quarter off the lines of a battle and 7% off who sees whom.
+
+Anything new that raises the ground or digs a trench must call
+`HighGround.forget`.
+
+Next: `VehicleGunnery._candidates` (190 us a look round, one a tick with 20
+vehicles, profiler on) scores every enemy in reach though the crew look at eight
+at most. Larger, and spread thin: `HNav._relink` (1.1 ms with all it calls).
