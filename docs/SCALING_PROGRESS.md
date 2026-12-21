@@ -3979,4 +3979,4 @@ some 17 to 20 times a tick, as walls and smoke close most lines first.
 
 Next among the vehicles: what a crew weighs up in a look round
 (`VehicleGunnery._candidates`, 0.14 to 0.3 ms a tick, profiler on). The largest
-costs are the soldiers' own tick and `HNav`, in files #1049 holds.
+costs are the soldiers' own tick and `HNav`.
