@@ -4440,6 +4440,7 @@ fifth step, and needs the old search's answer at every one of 300 steps.
 Where the time goes now: of the 0.2 ms the native call takes for 300 contacts,
 about 0.13 is waiting on memory (the same call made again at once takes 0.08);
 reading them in separate passes, so the waits overlap, gained nothing.
+
 ## The spatial grid is handed the list it was built from (22 December 2026)
 
 Once a tick `World._rebuild_grid` copied every man and vehicle (about 500) into
@@ -4468,3 +4469,10 @@ A combat run (`--mode combat --rounds 6`) came out -1.58 ms on the whole tick,
 faster in 5 of 6, but its soldier time moved by as much, which this change
 doesn't touch: that run is noise, and only the spatial hash figure above is
 claimed.
+
+Measured again against main at ac9f903 (the same cloud machine, the same
+command): spatial hash 0.57 -> 0.48 (-0.09, -16%), faster in 6 of 6 rounds;
+the whole tick 7.41 -> 7.65, faster in 2 of 6, within its noise. The battle
+plays the same: the test port's fingerprints match main's at every check over
+attack (seed 3), tactics (2), tank (1), breach (5) and a full-map AI battle
+(seed 3, 120 s).
