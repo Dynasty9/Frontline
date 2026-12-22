@@ -98,3 +98,89 @@ func test_a_part_larger_than_the_error_is_kept() -> void:
 	check(part_of[0] == part_of[2] and part_of[3] == part_of[5] and part_of[0] != part_of[3], "two separate parts")
 	check(JoinedLods._dropped(finer, PackedInt32Array(), part_of, places, 0.05) == PackedInt32Array([0, 1, 2]), "the large part comes back, the speck doesn't")
 	check(JoinedLods._dropped(finer, PackedInt32Array([0, 1, 2]), part_of, places, 0.005) == PackedInt32Array([3, 4, 5]), "only what was dropped comes back")
+
+
+## The body his shadow is cast by is his own, lighter: as near him as its
+## versions say, and hung on the same bones.
+func test_his_shadow_is_cast_by_a_lighter_body_on_the_same_bones() -> void:
+	if InfantryAssets.gameplay_model != Assets.SWAT:
+		return
+	var man := SoldierLevels.of(_imported())
+	var cast := SoldierLevels.shadow_mesh(man)
+	check(SoldierLevels.shadow_mesh(man) == cast, "it is made once")
+	eq(cast.get_surface_count(), 1, "one draw for each shadow map")
+	var full := PackedInt32Array()
+	var v := PackedVector3Array()
+	var hung := {}  # a place -> the bones and weights of each corner there
+	for s in man.get_surface_count():
+		var arrays := man.surface_get_arrays(s)
+		var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var each := bones.size() / places.size()
+		for i in places.size():
+			if not hung.has(places[i]):
+				hung[places[i]] = []
+			(hung[places[i]] as Array).append([bones.slice(i * each, (i + 1) * each), weights.slice(i * each, (i + 1) * each)])
+		for index: int in arrays[Mesh.ARRAY_INDEX]:
+			full.append(v.size() + index)
+		v.append_array(places)
+	var own := cast.surface_get_arrays(0)
+	var corners: PackedVector3Array = own[Mesh.ARRAY_VERTEX]
+	var own_bones: PackedInt32Array = own[Mesh.ARRAY_BONES]
+	var own_weights: PackedFloat32Array = own[Mesh.ARRAY_WEIGHTS]
+	var own_each := own_bones.size() / corners.size()
+	eq(own_each, SoldierLevels.SHADOW_BONES, "each corner follows the bones that pull it most")
+	var astray := 0
+	for i in corners.size():
+		var found := false
+		for his: Array in hung.get(corners[i], []):
+			var fits := true
+			for k in own_each:
+				var pulled := own_weights[i * own_each + k]
+				fits = fits and (pulled < 0.001 or own_bones[i * own_each + k] == his[0][k]) and absf(pulled - float(his[1][k])) < 0.1
+			found = found or fits
+		if not found:
+			astray += 1
+	eq(astray, 0, "every corner is one of his, hung as he is")
+	check(corners.size() * 3 < v.size(), "with under a third of his corners to pose (%d of %d)" % [corners.size(), v.size()])
+	var last := (own[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+	check(last * 3 < full.size(), "its fullest is under a third of him (%d of %d corners)" % [last, full.size()])
+	# (the corners of both in one list, his first)
+	var both := v.duplicate()
+	both.append_array(corners)
+	var checked := 0
+	for level: Array in MergeLods.engine_lods(cast, 0):
+		var tris: PackedInt32Array = level[1]
+		check(tris.size() < last, "each version is lighter than the one before")
+		last = tris.size()
+		if float(level[0]) > 0.02:
+			for t in tris.size():
+				tris[t] += v.size()
+			var worst := _worst(both, full, tris, level[0])
+			check(worst <= float(level[0]), "a version said to be %.4f m off is %.4f" % [level[0], worst])
+			checked += 1
+	check(checked >= 2, "it has coarse versions (%d)" % checked)
+
+
+func test_only_the_lighter_body_casts() -> void:
+	if InfantryAssets.gameplay_model != Assets.SWAT:
+		return
+	var world := World.new()
+	var model := SoldierModel.new()
+	model.host_world = world
+	add_child(model)
+	model.build("rifleman", 0, 7)
+	var parts := model.skinned.skeleton.find_children("*", "MeshInstance3D", false, false)
+	eq(parts.size(), 2, "he and the body that casts for him")
+	var man: MeshInstance3D = parts[0]
+	var caster: MeshInstance3D = parts[1]
+	eq(man.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "he casts nothing himself")
+	eq(caster.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "what casts for him is never seen")
+	eq(caster.mesh, SoldierLevels.shadow_mesh(man.mesh), "it is his shape")
+	eq(caster.skin, man.skin, "hung on his bones")
+	eq(caster.get_node(caster.skeleton), man.get_node(man.skeleton), "and posed with him")
+	eq(caster.global_transform, man.global_transform, "where he stands")
+	check(caster.lod_bias < man.lod_bias, "and steps down its versions sooner")
+	model.free()
+	world.free()

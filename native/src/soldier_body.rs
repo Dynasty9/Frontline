@@ -7,10 +7,10 @@ use godot::prelude::*;
 use crate::ground_view::GroundView;
 
 // as Soldier
-const LIFE_ALIVE: i32 = 0;
+pub(crate) const LIFE_ALIVE: i32 = 0;
 const LIFE_DOWNED: i32 = 1;
-const LIFE_DEAD: i32 = 2;
-const LIFE_HIDDEN: i32 = 5;
+pub(crate) const LIFE_DEAD: i32 = 2;
+pub(crate) const LIFE_HIDDEN: i32 = 5;
 const POST_STAND: i32 = 0;
 const POST_CROUCH: i32 = 1;
 const POST_PRONE: i32 = 2;
@@ -557,16 +557,7 @@ impl Table {
     /// settled man has not moved since his last full tick).
     fn settle(&mut self, slot: usize, dt: f64, time: f64) -> Result<bool, usize> {
         let m = &self.men[slot];
-        if m.life != LIFE_ALIVE
-            || m.on_task
-            || m.think_t - dt <= 0.0
-            || m.special
-            || m.dazed_t > 0.0
-            || m.dive_t > 0.0
-            || m.act_t > 0.0
-            || m.flinch_t > 0.0
-            || m.ctl
-        {
+        if m.needs_script(dt) {
             self.men[slot].every_now = 0;
             return Ok(false);
         }
@@ -599,6 +590,38 @@ impl Table {
 }
 
 impl Man {
+    fn needs_script(&self, dt: f64) -> bool {
+        self.life != LIFE_ALIVE
+            || self.on_task
+            || self.think_t - dt <= 0.0
+            || self.special
+            || self.dazed_t > 0.0
+            || self.dive_t > 0.0
+            || self.act_t > 0.0
+            || self.flinch_t > 0.0
+            || self.ctl
+    }
+
+    fn take_fight_dt(&mut self, dt: f64, every: i32) -> f64 {
+        self.every_now = 0;
+        if every == 1 {
+            let all = self.quiet_dt + dt;
+            self.quiet_dt = 0.0;
+            return all;
+        }
+        if self.quiet_n < 0 {
+            self.quiet_n = self.eid % 6; // spread the men across the ticks
+        }
+        self.quiet_n += 1;
+        self.quiet_dt += dt;
+        if self.quiet_n % every != 0 {
+            return 0.0;
+        }
+        let all = self.quiet_dt;
+        self.quiet_dt = 0.0;
+        all
+    }
+
     /// His weapon reaches the spot (the test Soldier._weapon_tick_work makes
     /// before he aims at his squad's covering fire).
     fn reaches(&self, x: f64, z: f64) -> bool {
@@ -805,6 +828,22 @@ pub(crate) fn row_of(man: &Gd<Node3D>) -> Option<Row> {
     Some(row)
 }
 
+/// A neighbour's current side and life, even if he changed sides or
+/// fell after the grid was built. A reused slot is no longer his.
+pub(crate) fn neighbour(row: Row) -> Option<(i32, i32)> {
+    TABLE.with_borrow(|t| {
+        let m = &t.men[row.slot];
+        (t.men_gen[row.slot] == row.gen).then_some((m.team, m.life))
+    })
+}
+
+/// A shot can only suppress a living man on another side. He may have
+/// fallen or changed sides since the grid was built. Leave unknown rows
+/// for the caller to check.
+pub(crate) fn skips_round(man: Row, team: i32) -> bool {
+    neighbour(man).is_some_and(|(side, life)| side == team || life != LIFE_ALIVE)
+}
+
 /// The row of the squad of the man in this row, if his life is `life`: None
 /// if it isn't or he has none, Err if either row has since been freed.
 pub(crate) fn squad_row(man: Row, life: i32) -> Result<Option<Row>, ()> {
@@ -986,10 +1025,14 @@ row_api!(SquadBody, squads, [
         });
     }
 
+    #[constant]
+    const SHORTLIST: i32 = 4;
+
     /// Which of a squad's contacts (Squad._tp_pos, _tp_t) it has had word of
     /// in the last `max_age` seconds and within `reach` of `origin` on the
     /// ground, by their places in its lists, the nearest first (those as far
-    /// off as each other in the lists' order).
+    /// off as each other in the lists' order). For a sector check keep
+    /// just the first four: three threats and a spare if one has fallen.
     #[func]
     fn nearest_contacts(
         at: PackedVector3Array,
@@ -998,9 +1041,10 @@ row_api!(SquadBody, squads, [
         now: f64,
         max_age: f64,
         reach: f64,
+        shortlist: bool,
     ) -> PackedInt32Array {
         let (ox, oz) = (f64::from(origin.x), f64::from(origin.z));
-        let mut near: Vec<(f64, i32)> = (at.as_slice().iter())
+        let candidates = at.as_slice().iter()
             .zip(seen.as_slice())
             .enumerate()
             .filter_map(|(i, (p, t))| {
@@ -1010,8 +1054,25 @@ row_api!(SquadBody, squads, [
                 let (dx, dz) = (f64::from(p.x) - ox, f64::from(p.z) - oz);
                 let d2 = dx * dx + dz * dz;
                 (d2 <= reach * reach).then_some((d2, i as i32))
-            })
-            .collect();
+            });
+        if shortlist {
+            let mut best = [(f64::INFINITY, i32::MAX); Self::SHORTLIST as usize];
+            let mut len = 0;
+            for candidate in candidates {
+                if candidate >= best[best.len() - 1] {
+                    continue;
+                }
+                let mut i = len.min(best.len() - 1);
+                while i > 0 && candidate < best[i - 1] {
+                    best[i] = best[i - 1];
+                    i -= 1;
+                }
+                best[i] = candidate;
+                len = (len + 1).min(best.len());
+            }
+            return best[..len].iter().map(|&(_, i)| i).collect();
+        }
+        let mut near: Vec<_> = candidates.collect();
         near.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         near.iter().map(|&(_, i)| i).collect()
     }
@@ -1667,6 +1728,21 @@ row_api!(SoldierBody, men, [
         with_squads(time, |t| t.every(&t.men[slot], time))
     }
 
+    /// Most men coming out of upkeep are due only their fight tick. Check
+    /// again at their turn: an earlier shot may have made one flinch. On
+    /// -1 leave both clocks untouched for Soldier._alive's full path.
+    #[func]
+    fn ready_fight(&mut self, dt: f64) -> f64 {
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[self.row.slot];
+            if m.every_now == 0 || m.needs_script(dt) {
+                return -1.0;
+            }
+            m.think_t -= dt;
+            m.take_fight_dt(dt, m.every_now)
+        })
+    }
+
     /// The time this tick's fight tick should cover: 0 to skip it.
     #[func]
     fn fight_dt(&mut self, dt: f64, time: f64) -> f64 {
@@ -1679,23 +1755,7 @@ row_api!(SoldierBody, men, [
                 t.every(m, time)?
             };
             let m = &mut t.men[slot];
-            m.every_now = 0;
-            if every == 1 {
-                let all = m.quiet_dt + dt;
-                m.quiet_dt = 0.0;
-                return Ok(all);
-            }
-            if m.quiet_n < 0 {
-                m.quiet_n = m.eid % 6; // spread the men across the ticks
-            }
-            m.quiet_n += 1;
-            m.quiet_dt += dt;
-            if m.quiet_n % every != 0 {
-                return Ok(0.0);
-            }
-            let all = m.quiet_dt;
-            m.quiet_dt = 0.0;
-            Ok(all)
+            Ok(m.take_fight_dt(dt, every))
         })
     }
 

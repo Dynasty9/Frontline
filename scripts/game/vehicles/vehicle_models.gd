@@ -113,7 +113,11 @@ static func build_car(variant: int, col: Color, is_burnt := false) -> VehicleMod
 	return k
 
 
+## An aircraft built ahead for its call (want_aircraft) is handed over instead,
+## if one is waiting.
 static func build(kind: String, team: int, rng_seed: int, is_burnt := false, is_wreck := false) -> VehicleModels:
+	if not is_burnt and not is_wreck and _aircraft.has("%s/%d" % [kind, team]) and has_spare(kind, team):
+		return (_spares["%s/%d" % [kind, team]] as Array).pop_back()
 	var b := start(kind, team, rng_seed, is_burnt, is_wreck)
 	b.step(-1)
 	return b.k
@@ -163,6 +167,7 @@ static func look(kind: String, team: int, rng_seed: int, is_burnt := false) -> S
 static var _spares := {}  # "kind/team" -> Array of finished models, out of the tree
 static var _spare_jobs: Array = []  # [key, Build], the oldest first
 static var _spare_seed := 0
+static var _aircraft := {}  # "kind/team" of the spares that wait for a call from off the map (want_aircraft)
 const SPARES := {"truck": 3}  # how many to keep of a kind (others: one)
 
 
@@ -186,6 +191,19 @@ static func want_spare(kind: String, team: int) -> void:
 	for i in int(SPARES.get(kind, 1)) - have:
 		_spare_seed += 1
 		_spare_jobs.append([key, start(kind, team, 7919 * _spare_seed + team)])
+
+
+## A spare of the aircraft a side can soon call in, for whoever builds one next
+## (see build). Unlike a truck's, it isn't replaced as it's taken: the next call
+## is minutes off (VehiclesAhead asks again in time).
+static func want_aircraft(kind: String, team: int) -> void:
+	_aircraft["%s/%d" % [kind, team]] = true
+	want_spare(kind, team)
+
+
+## Whether a finished spare of that kind and side is waiting.
+static func has_spare(kind: String, team: int) -> bool:
+	return not (_spares.get("%s/%d" % [kind, team], []) as Array).is_empty()
 
 
 ## The spare being built gets on, for up to `budget_us`.
@@ -223,6 +241,7 @@ static func clear_spares() -> void:
 			if is_instance_valid(k.root):
 				k.root.free()
 	_spares.clear()
+	_aircraft.clear()
 	_spare_seed = 0
 
 
@@ -232,13 +251,31 @@ static func stocked(look_key: String) -> VehicleModels:
 	return kept.copy() if kept != null else null
 
 
-## Keeps a copy of a finished model to copy for its look.
+## Keeps a copy of a finished model to copy for its look. A hulk's turret is
+## measured with it, while the battle loads (its corners stay with the meshes,
+## which every copy shares): the first hulk of its look to come into view with
+## its turret blown off measured them in that frame, half of a 15-20 ms build.
 static func stock(look_key: String, k: VehicleModels) -> void:
 	if look_key == "" or look_key.begins_with("#") or _stock.has(look_key):
 		return  # ("#eid": one vehicle's own model, see Structure._vehicle_model)
 	if _stock.size() >= STOCK_KEEP:
 		clear_stock()  # (a long run's worth of looks: start again)
 	_stock[look_key] = k.copy()
+	while k.measure_turret():
+		pass
+
+
+## A wreck's turret blown off is laid on the ground by the corners of its
+## meshes (WreckModel.blow_turret): finds the next mesh's that aren't known
+## yet, false if there are none left to find.
+func measure_turret() -> bool:
+	if not wreck or turret == null:
+		return false
+	for mi: MeshInstance3D in turret.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh != null and not mi.has_meta(&"shadow_proxy") and not mi.mesh.has_meta(&"corners"):
+			WreckModel.corners_of(mi.mesh)
+			return true
+	return false
 
 
 ## Lets every kept model go (their roots are in no tree: nothing else frees them).

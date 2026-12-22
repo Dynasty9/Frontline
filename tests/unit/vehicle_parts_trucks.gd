@@ -1,56 +1,10 @@
-extends UnitTest
+extends "res://tests/lib/vehicle_part_test.gd"
 ## The truck, technical and launcher parts of the second extraction pass: cargo
 ## beds, box bodies and their doors and shutters, weapon pedestals, shields and
 ## rings, roll bars and bull bars, box launchers. Each folds into its parent
 ## (leaving only the caller's own turret nodes), registers no animation, stays
 ## inside the envelope of the geometry it replaces and drops its lenses on
 ## wrecks.
-
-func kit(burnt := false) -> VehicleModels:
-	var k := VehicleModels.new()
-	k.root = Node3D.new()
-	k._baking = true
-	k.burnt = burnt
-	return k
-
-## Every noted part, wherever it hangs below the root, in the root's frame.
-func bounds(k: VehicleModels) -> AABB:
-	var box := AABB()
-	var first := true
-	for node: Node3D in k._parts:
-		var place := Transform3D.IDENTITY
-		var n := node
-		while n != null and n != k.root:
-			place = n.transform * place
-			n = n.get_parent() as Node3D
-		for part: Array in k._parts[node]:
-			var basis: Basis = part[7] if part[7] is Basis else Basis.from_euler(part[5]) * Basis.from_scale(part[6])
-			var aabb := place * Transform3D(basis, part[4]) * (part[0] as Mesh).get_aabb()
-			box = aabb if first else box.merge(aabb)
-			first = false
-	return box
-
-func parts(k: VehicleModels) -> Array:
-	var out := []
-	for node: Node3D in k._parts:
-		out.append_array(k._parts[node])
-	return out
-
-func vertices(k: VehicleModels) -> int:
-	var total := 0
-	for part: Array in parts(k):
-		var mesh: Mesh = part[0]
-		for i in mesh.get_surface_count():
-			total += (mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	return total
-
-func count(k: VehicleModels, kind: String) -> int:
-	var mat := Mats.get_mat(VehicleMaterials.key(kind, k.surface_family))
-	var n := 0
-	for part: Array in parts(k):
-		if part[1] == mat:
-			n += 1
-	return n
 
 ## `heads` are the caller's own turret nodes, the only nodes allowed to remain.
 func check_part(k: VehicleModels, envelope: AABB, label: String, heads: Array = []) -> void:
@@ -91,7 +45,7 @@ func test_truck_mount_tubework_and_launcher_parts_fold_stay_in_their() -> void:
 		# a chamfered kung with double doors; clearance lenses go on a wreck.
 		k = kit(burnt)
 		VehicleCargo.shelter(k, k.root, -2.32, 4.98, 2.44, 1.39, 3.01, "camo_tank", null, Rect2(Vector2(0.45, 2.15), Vector2(0.9, 1.4)), 1, 0, 0.0, 0.0, -0.6, 2)
-		assert(count(k, "signal_lens") == (0 if burnt else 4), "shelter markers keep their lenses (one fluted mesh each) only while intact: %d" % count(k, "signal_lens"))
+		assert(count_material(k, "signal_lens") == (0 if burnt else 4), "shelter markers keep their lenses (one fluted mesh each) only while intact: %d" % count_material(k, "signal_lens"))
 		check_part(k, AABB(Vector3(-1.26, 1.27, -2.345), Vector3(2.52, 2.0, 7.425)), "square shelter")
 		k = kit(burnt)
 		VehicleCargo.shelter(k, k.root, -0.2, 2.85, 2.48, 1.44, 2.98, "paint", olive, Rect2(), 2, -1, 0.06, 0.06)

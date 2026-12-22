@@ -318,7 +318,7 @@ static func _pedestal(k: VehicleModels, p: Node3D, cst: Array, seat: float, floo
 	var hh := float(qc[3])
 	var yt := float(qc[1]) + clampf(hh * 0.55, hh * floor_v + 0.04, hh - 0.1)
 	var gap := maxf(float(qc[7]) - float(qc[2]) * 0.55, 0.05)
-	k._add(p, VehicleCab._rolled(Vector3(snappedf(gap * 2.0 + 0.04, 0.05), 0.09, 0.28), 0.03), "plain_dark", Color(0.06, 0.065, 0.07), Vector3(0, yt - 0.045, zc), Vector3.ZERO, Vector3.ONE, false)
+	k._add(p, BevelMesh.rolled(Vector3(snappedf(gap * 2.0 + 0.04, 0.05), 0.09, 0.28), 0.03), "plain_dark", Color(0.06, 0.065, 0.07), Vector3(0, yt - 0.045, zc), Vector3.ZERO, Vector3.ONE, false)
 	var qs: Array = VmPlane.st_at(cst, seat - 0.2)
 	var y_t := float(qs[1]) + float(qs[3]) * floor_v
 	var z0 := zc + 0.1

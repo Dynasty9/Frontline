@@ -359,3 +359,70 @@ func test_native_line_check_agrees_with_the_walk() -> void:
 		assert((plain == 1) == w.nav._line_walk(a, b, vehicle, tracks, mind_fire, false), "The native line check must agree with the walk: %s -> %s (vehicle %s, tracks %s)" % [a, b, vehicle, tracks])
 	assert(decided > 8000 and clear > 2000, "Most lines are answered natively (%d of 20000, %d clear)" % [decided, clear])
 	w.free()
+
+
+## A squad's open ground is asked for in one call (NavCells.places_round):
+## every cell of the square it answers, plainly or by leaving it to the
+## scripts, is what asking of that cell by itself says, in the middle of the
+## map and cut off at its edge, among walls, water and fires.
+func test_the_ground_round_a_squad_is_what_each_cell_says() -> void:
+	MapDims.N = 64
+	MapDims.HALF = 32.0
+	MapDims.SIZE = 64.0
+	TerrainMap.N = 64
+	TerrainMap.H = 32.0
+	TerrainMap.DN = 128
+	Nav.N = 64
+	Nav.H = 32.0
+	HNav.C = 16
+	HNav.NC = 4
+	var w := World.new()
+	w.srv = true
+	w.settings = {"seed": 7}
+	w.terrain = TerrainMap.new(w)
+	w.water = WaterMap.new(w)
+	w.nav = Nav.new()
+	w.nav.terrain = w.terrain
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
+	for k in 60:
+		var i := rng.randi_range(0, 64 * 64 - 1)
+		w.terrain.base[i] = TerrainMap.WATER if rng.randf() < 0.5 else TerrainMap.SHALLOW
+		w.nav.terrain_changed(i)
+	for k in 200:
+		var i := rng.randi_range(0, 64 * 64 - 1)
+		w.nav.ikind[i] = rng.randi_range(0, 3)
+		w.nav.sync_cell(i)
+	for k in 60:
+		var i := rng.randi_range(0, 64 * 64 - 1)
+		w.nav.heat[i] = 1
+		w.nav.sync_cell(i)
+	var clear := 0
+	var asked := 0
+	var wrong := 0
+	for k in 600:
+		var c := Vector3(rng.randf_range(-32.0, 32.0), rng.randf_range(0.0, 3.0), rng.randf_range(-32.0, 32.0))
+		if k % 3 == 0:
+			c = w.nav.center(w.nav.cell_of(c))
+		var radius := 6.5 if k % 2 == 0 else 5.5
+		var got := w.nav.places_round(c, radius)
+		var mid := w.nav.cell_of(c)
+		var reach := ceili(radius)
+		var n := 0
+		for z in range(maxi(0, mid.y - reach), mini(64, mid.y + reach + 1)):
+			for x in range(maxi(0, mid.x - reach), mini(64, mid.x + reach + 1)):
+				var q := w.nav.center(Vector2i(x, z))
+				var off := q - c
+				off.y = 0.0
+				var there := off.length_squared() <= radius * radius and w.nav.walkable(q) and w.nav._line_free(c, q, false)
+				var said := got[n]
+				n += 1
+				if said == 2:
+					asked += 1
+				elif (said == 1) != there:
+					wrong += 1
+				clear += int(said == 1)
+		eq(got.size(), n, "an answer for each cell of the square")
+	eq(wrong, 0, "cells the one call answers otherwise than asking of each")
+	check(clear > 8000 and asked > 0, "it finds ground, and leaves some to the scripts (%d clear, %d left)" % [clear, asked])
+	w.free()

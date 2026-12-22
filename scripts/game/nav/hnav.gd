@@ -851,8 +851,12 @@ func _fresh_danger(k: int) -> void:
 			continue
 		mid_f[t * NCC + k] = f
 		var g: Variant = g_team[t]
-		for m: int in cl_mids[k]:
-			g.set_point_weight_scale(m, float(node_base[m]) * f)
+		if g is AStar3D:
+			for m: int in cl_mids[k]:
+				g.set_point_weight_scale(m, float(node_base[m]) * f)
+		else:
+			# As in _danger_cell, update shared neighbours just once.
+			g.scale_from(graphs[PLAIN], PackedInt64Array((cl_mids[k] as Dictionary).keys()), f)
 
 
 # --- graph plumbing (all three copies move together) --------------------------------------

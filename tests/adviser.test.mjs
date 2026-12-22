@@ -22,9 +22,16 @@ async function adviser() {
   return (await game.query("adviser")).adviser;
 }
 
-test("a commander who does nothing is pointed at a town, then nudged about idle squads and supply", async (t) => {
+// A returning player's settings may have the adviser switched off.
+// The test game keeps console changes in memory.
+async function startWithAdviser() {
   await game.load({ skirmish: true, play: true, seed: 4 });
+  await game.send("console", { line: "set adviser true" });
   await game.step(3);
+}
+
+test("a commander who does nothing is pointed at a town, then nudged about idle squads and supply", async (t) => {
+  await startWithAdviser();
   let a = await adviser();
   assert.ok(a, "Play vs AI has an adviser");
   assert.equal(a.on, true);
@@ -62,8 +69,7 @@ test("a commander who does nothing is pointed at a town, then nudged about idle 
 });
 
 test("Settings > Interface > Adviser off hides it all", async () => {
-  await game.load({ skirmish: true, play: true, seed: 4 });
-  await game.step(3);
+  await startWithAdviser();
   assert.ok((await adviser()).objs.length >= 1);
   await game.send("console", { line: "set adviser false" });
   await game.step(2);

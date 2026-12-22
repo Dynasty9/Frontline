@@ -984,6 +984,13 @@ func _line_free(a: Vector3, b: Vector3, vehicle: bool, tracks := false) -> bool:
 	return _line_walk(a, b, vehicle, tracks, mind_fire, mind_trench)
 
 
+## The cells round c a man of a squad put down there could be placed on, all in
+## one call: walkable, and _line_free from c, for the middle of each cell within
+## `radius` (see NavCells.places_round: 0 no, 1 yes, 2 ask them of that cell).
+func places_round(c: Vector3, radius: float) -> PackedByteArray:
+	return step_cells.places_round(c, radius)
+
+
 ## _line_free, worked out by walking the line half a metre at a time.
 func _line_walk(a: Vector3, b: Vector3, vehicle: bool, tracks: bool, mind_fire: bool, mind_trench: bool) -> bool:
 	var d := b - a

@@ -111,7 +111,68 @@ const CHAR := {
 }
 
 static var _presets := {}
-static var _maps := {}
+
+## The images the finishes draw with, by path, held once read. Read in the
+## frame the first vehicle that wants them comes into view, they are 5 to 10 ms
+## each and the armour's paint wear 50: a battle's first hulk was a frame of
+## 60 ms, all of it these. So a battle's view asks for them as it starts to
+## load (StructureView) and they're read on the loader's threads meanwhile.
+static var _images := {}
+static var _asked := PackedStringArray()  # (asked for and not taken yet)
+static var late_reads := 0  # images read by whatever wanted them (the tests)
+const STEEL_WEAR := "res://assets/vehicles/steel-wear.jpg"
+const ARMOUR_FIELD := "res://assets/vehicles/abrams-weathering.png"
+
+
+static func surface_file(map_name: String) -> String:
+	return "res://assets/vehicles/surfaces/%s.png" % map_name
+
+
+## Every one of them.
+static func image_files() -> PackedStringArray:
+	var files := PackedStringArray([ARMOUR_FIELD, STEEL_WEAR])
+	for finish: String in PROFILES:
+		var map_name: String = PROFILES[finish].get("map", "coating")
+		for file: String in [surface_file(map_name), surface_file(map_name + "_normal")]:
+			if not file in files:
+				files.append(file)
+	return files
+
+
+static func read_ahead() -> void:
+	for path: String in image_files():
+		if not _images.has(path) and not path in _asked and ResourceLoader.load_threaded_request(path) == OK:
+			_asked.append(path)
+
+
+## Takes those read by now: true once none is still to come.
+static func take_read() -> bool:
+	for i in range(_asked.size() - 1, -1, -1):
+		if ResourceLoader.load_threaded_get_status(_asked[i]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			image(_asked[i])
+	return _asked.is_empty()
+
+
+## One of them, waiting for it if it's still being read.
+static func image(path: String) -> Texture2D:
+	if not _images.has(path):
+		var at := _asked.find(path)
+		if at >= 0:
+			_asked.remove_at(at)
+			_images[path] = ResourceLoader.load_threaded_get(path)
+		else:
+			late_reads += 1
+			_images[path] = load(path)
+	return _images[path]
+
+
+## Lets go of them all (the tests).
+static func forget_images() -> void:
+	for path: String in _asked.duplicate():
+		image(path)
+	_images.clear()
+	late_reads = 0
+
 
 static func family(model: String) -> String:
 	if model in VmBoat.KEYS or model in VmShips.KEYS or model in VmWarships.KEYS:
@@ -230,13 +291,8 @@ static func preset(material_key: String) -> Dictionary:
 		p["surface_grain"] = 0.38
 		p["surface_scale"] = 2.1
 	var map_name: String = settings.get("map", "coating")
-	if not _maps.has(map_name):
-		_maps[map_name] = load("res://assets/vehicles/surfaces/%s.png" % map_name)
-	p["surface_map"] = _maps[map_name]
-	var normal_name := map_name + "_normal"
-	if not _maps.has(normal_name):
-		_maps[normal_name] = load("res://assets/vehicles/surfaces/%s.png" % normal_name)
-	p["surface_normal_map"] = _maps[normal_name]
+	p["surface_map"] = image(surface_file(map_name))
+	p["surface_normal_map"] = image(surface_file(map_name + "_normal"))
 	# Vehicle camouflage needs broad, legible paint colours rather than the
 	# close-value mottling used by small equipment and uniforms.
 	if kind == "camo_tank":

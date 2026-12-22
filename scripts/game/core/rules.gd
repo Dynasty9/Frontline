@@ -411,15 +411,24 @@ func cap(team: int) -> int:
 
 
 func used(team: int) -> int:
-	var n := 0
+	return used_by_side()[team] if team == 0 or team == 1 else 0
+
+
+## What each side has in the field, counted against its cap, in one pass.
+func used_by_side() -> PackedInt32Array:
+	var n := PackedInt32Array([0, 0])
 	for s in world.soldiers:
-		if s.team != team or s.is_bearer():
+		var team := s.team
+		if team < 0 or team > 1:
 			continue
-		if s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.DOWNED or (s.life == Soldier.Life.HIDDEN and s.hidden_reason in ["tent", "tunnel_wait", "tunnel_travel"]):
-			n += 1
+		var life := s.life
+		if life != Soldier.Life.ALIVE and life != Soldier.Life.DOWNED and not (life == Soldier.Life.HIDDEN and s.hidden_reason in ["tent", "tunnel_wait", "tunnel_travel"]):
+			continue
+		if not s.is_bearer():
+			n[team] += 1
 	for v in world.vehicles:
-		if v.team == team:
-			n += int(v.vdef.cap)
+		if v.team == 0 or v.team == 1:
+			n[v.team] += int(v.vdef.cap)
 	return n
 
 
@@ -1371,24 +1380,38 @@ func _danger_maps() -> void:
 	var nav: Nav = world.nav
 	if nav == null or nav.hnav_i == null:
 		return
+	var costs := HNav.native_costs()
 	for t in 2:
-		var dm := PackedFloat32Array()
-		dm.resize(HNav.NC * HNav.NC)
-		var hot := PackedInt32Array()  # the clusters any threat reaches, each once
+		# A soldier, vehicle or building has a fixed, integral reach and
+		# weight. Keep the order of addition when passing them all at once.
+		var threats := PackedVector4Array()
 		for s in world.soldiers:
 			if s.team == t or s.team < 0 or s.life != Soldier.Life.ALIVE or not s.visible_to_team(t):
 				continue
 			var w := 2.0 if s.utype in Soldier.MG_TYPES else 1.0
-			_threat(dm, hot, s.position, 42.0, w)
+			var at := s.position
+			threats.append(Vector4(at.x, at.z, 42.0, w))
 		for v in world.vehicles:
 			if v.team == t or v.team < 0 or v.is_auto() or not v.visible_to_team(t):
 				continue
-			_threat(dm, hot, v.position, 60.0, 3.0 if v.vdef.get("cannon", false) else 2.0)
+			var at := v.position
+			threats.append(Vector4(at.x, at.z, 60.0, 3.0 if v.vdef.get("cannon", false) else 2.0))
 		for st in world.owned_structures:
 			if st.team == t or st.team < 0 or not st.built or not ((st.seen_mask >> t) & 1):
 				continue
 			if st.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.BUNKER, StructureKind.AT_POST]:
-				_threat(dm, hot, st.position, 55.0, 3.0)
+				var at := st.position
+				threats.append(Vector4(at.x, at.z, 55.0, 3.0))
+		var dm := PackedFloat32Array()
+		var hot := PackedInt32Array()
+		if costs:
+			var field: Array = costs.threat_map(threats, HNav.NC, HNav.C, MapDims.HALF)
+			dm = field[0]
+			hot = field[1]
+		else:
+			dm.resize(HNav.NC * HNav.NC)
+			for p in threats:
+				_threat(dm, hot, Vector3(p.x, 0, p.y), p.z, p.w)
 		# a nuclear strike coming down, or the ground it has poisoned: as bad as it gets
 		for z: Array in nuke.zones:
 			_threat(dm, hot, z[0], float(z[1]) + 15.0, 8.0)
@@ -1473,7 +1496,28 @@ func _visibility() -> void:
 		seen.append(_seen_by(t, obs, PackedFloat64Array(_dims)))
 	var by_0 := seen[0]
 	var by_1 := seen[1]
-	for i in units.size():
+	# Soldiers are first in units. Each belongs to at most one enemy's
+	# intel picture in a two-sided battle. Keep unusual teams on _vis_ent.
+	var count := world.soldiers.size()
+	for i in count:
+		var s := world.soldiers[i]
+		var side := s.team
+		if side != 0 and side != 1:
+			_vis_ent(s, by_0[i], by_1[i])
+			continue
+		var other := 1 - side
+		var seen_by := by_1[i] if side == 0 else by_0[i]
+		var mask := 1 << side
+		if seen_by == 2 and (s.vis_mask & (1 << other)) == 0:
+			_picked_out(s)
+		if seen_by != 0 and s.life != Soldier.Life.HIDDEN:
+			mask = 3
+		if mask != s.vis_mask:
+			s.vis_mask = mask
+			s.net_dirty = true
+		if mask == 3 and s.life == Soldier.Life.ALIVE:
+			_note_sighting(s, other)
+	for i in range(count, units.size()):
 		_vis_ent(units[i], by_0[i], by_1[i])
 	if OS.has_environment("FL_DEBUG_VISION"):
 		_debug_vision()
@@ -1559,7 +1603,7 @@ func _seen_by(t: int, eyes: PackedVector4Array, nights: PackedFloat64Array) -> P
 	var g := world.terrain
 	var hills := PackedFloat32Array() if g.landform.heights.is_empty() else g.dh  # (as TerrainMap.ray_ground)
 	return SideSight.seen(t, eyes, nights, _vis_at, _vis_mid, _vis_hide, _vis_marks, VC, g.netted,
-			hills, g.trench, TerrainMap.H, g.landform.peak + 0.6, world)
+			hills, g.trench, g.landform.peak + 0.6, world, g.high_ground())
 
 
 func _picked_out(e: Entity) -> void:
@@ -1591,12 +1635,7 @@ func _vis_ent(e: Entity, by_0: int, by_1: int) -> void:
 		# what each side has seen, and where: the intel picture it keeps
 		for t in 2:
 			if t != e.team and ((m >> t) & 1) == 1:
-				var sg: Variant = sighted[t].get(e.eid)
-				if sg == null:
-					sighted[t][e.eid] = [e, e.position, world.time]
-				else:
-					sg[1] = e.position
-					sg[2] = world.time
+				_note_sighting(e, t)
 	if est:
 		var sm: int = e.seen_mask | m
 		if sm != e.seen_mask:
@@ -1604,11 +1643,28 @@ func _vis_ent(e: Entity, by_0: int, by_1: int) -> void:
 			e.net_dirty = true
 
 
+func _note_sighting(e: Entity, t: int) -> void:
+	var sg: Variant = sighted[t].get(e.eid)
+	if sg == null:
+		sighted[t][e.eid] = [e, e.position, world.time]
+	else:
+		sg[1] = e.position
+		sg[2] = world.time
+
+
 # --- HUD summary -------------------------------------------------------------------------
 
-func team_summary() -> Array:
+## Each side's summary for its players' maps, or {} for a side whose summary
+## nobody gets (`everyone`: both, whoever is looking).
+func team_summary(everyone := false) -> Array:
 	var out := []
+	var read := 3 if everyone else sides_read()
+	var in_field := used_by_side() if read != 0 else PackedInt32Array()
 	for t in 2:
+		if (read >> t) & 1 == 0:
+			_sightings(t, {}, false)
+			out.append({})
+			continue
 		var fl := []
 		var sup := 0
 		for f: Variant in fobs(t):
@@ -1630,44 +1686,17 @@ func team_summary() -> Array:
 			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == SquadOrder.MOVE else ("bound" if s.technique == "bound" else s.order))
 			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(s.morale) if s.morale >= 0.0 else -1, s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
-		# (every squad of a side knows most of the same enemies: the freshest
-		# report of each is found first, from the squads' flat copies of what
-		# they know, and only those few are looked at. A man's or a vehicle's
-		# reports all name the same one, so whether he still counts is the
-		# same for each)
-		var intel := {}
-		var fresh_age := {}  # eid -> the freshest report's age
-		var fresh_pos := {}  # eid -> where it put him
-		var fresh_e := {}  # eid -> him
-		for s: Variant in world.squads.values():
-			if s.team == t:
-				s.freshest_contacts(world.time, 90.0, fresh_age, fresh_pos, fresh_e)
-		for id: Variant in fresh_e:
-			var e: Variant = fresh_e[id]
-			if e == null or e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
-				continue
-			var kind := "inf"
-			if e is Vehicle:
-				kind = String(MapSymbols.vehicle_symbol(e.vkind)[0])
-			elif e is Structure:
-				kind = "post"
-			intel[id] = [fresh_pos[id], kind, fresh_age[id]]
+		var telling: Array[Squad] = []
+		for s: Squad in world.squads.values():
+			if s.team == t and not s.known.is_empty():
+				telling.append(s)
+		var intel := reported(telling, world.time)
 		# and everything the side's eyes have seen - its towers, drones and
 		# recon flights as much as its men - where it was last seen
-		var sg: Dictionary = sighted[t]
-		for id: Variant in sg.keys():
-			var it: Array = sg[id]
-			var e2: Variant = it[0]
-			var age2: float = world.time - float(it[2])
-			if not is_instance_valid(e2) or e2.gone or (e2 is Soldier and e2.life != Soldier.Life.ALIVE) or age2 > 90.0:
-				sg.erase(id)
-				continue
-			if age2 < 2.0 or (intel.has(id) and float(intel[id][2]) <= age2):
-				continue  # in sight right now (drawn as itself), or a squad has a fresher report
-			intel[id] = [it[1], String(MapSymbols.vehicle_symbol(e2.vkind)[0]) if e2 is Vehicle else "inf", age2]
+		_sightings(t, intel, true)
 		var il := intel.values()
 		if il.size() > 80:
-			il.sort_custom(func(a: Variant, b: Variant) -> bool: return float(a[2]) < float(b[2]))
+			il.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
 			il = il.slice(0, 80)
 		# the towns held: [eid, name, in the dump, status, supply a minute, the FOB its trucks run to]
 		var tl := []
@@ -1675,7 +1704,82 @@ func team_summary() -> Array:
 			if tn.team == t:
 				var to: String = tn.supply_parent.sname if tn.supply_parent and not tn.supply_parent.gone else ""
 				tl.append([tn.eid, tn.sname, int(tn.supply), tn.supply_status, int(round(tn.town_rate())), to])
-		out.append({"supply": sup, "units": used(t), "cap": cap(t), "fobs": fl, "up": upgrades[t].keys(), "sup": (support_ready[t] as Dictionary).duplicate(), "sq": sq, "intel": il,
+		out.append({"supply": sup, "units": in_field[t], "cap": cap(t), "fobs": fl, "up": upgrades[t].keys(), "sup": (support_ready[t] as Dictionary).duplicate(), "sq": sq, "intel": il,
 			"marks": (marks[t] as Array).duplicate(), "towns": tl, "inc": income(t),
 			"dg": world.delegation.summary(t) if world.delegation else [], "nk": nuke.summary()})
 	return out
+
+
+## The sides whose summary somebody gets, a bit each: those the players are on,
+## both for an observer or a recording, and both on a host with a window of its
+## own (its map can show either). In a solo battle, simulated in a process of
+## its own, that leaves out the AI's side, whose summary was never sent.
+func sides_read() -> int:
+	if world.has_view or world.recording:
+		return 3
+	var read := 1 << world.local_team if world.local_team >= 0 else 0
+	for p: int in world.ready_peers:
+		var view := world.replication.view_of(p)
+		if view < 0:
+			return 3
+		read |= 1 << view
+	return read
+
+
+## What side `t`'s eyes have seen: whoever has fallen, gone or not been seen for
+## 90 s is forgotten (whether or not anyone is shown the rest: the battle asks
+## `sighted` too), and when it's `shown` the others are added to `intel`, where
+## no squad has a fresher report.
+func _sightings(t: int, intel: Dictionary, shown: bool) -> void:
+	var sg: Dictionary = sighted[t]
+	for id: Variant in sg.keys():
+		var it: Array = sg[id]
+		var age: float = world.time - float(it[2])
+		if age > 90.0 or not is_instance_valid(it[0]):
+			sg.erase(id)
+			continue
+		var e: Entity = it[0]
+		var man := e as Soldier
+		if e.gone or (man != null and man.life != Soldier.Life.ALIVE):
+			sg.erase(id)
+			continue
+		if not shown or age < 2.0 or (intel.has(id) and float(intel[id][2]) <= age):
+			continue  # in sight right now (drawn as itself), or a squad has a fresher report
+		var v := e as Vehicle
+		intel[id] = [it[1], String(MapSymbols.vehicle_symbol(v.vkind)[0]) if v != null else "inf", age]
+
+
+## Every enemy these squads of one side have had word of in the last 90 s, as
+## the map shows them: eid -> [where, what kind, how long ago], the freshest
+## report of each. (The squads know most of the same enemies: the freshest
+## reports are found first, natively, from the squads' flat copies of what they
+## know, and only those few are looked at. A man's or a vehicle's reports all
+## name the same one, so whether he still counts is the same for each.)
+static func reported(squads: Array[Squad], now: float) -> Dictionary:
+	var ids: Array[PackedInt64Array] = []
+	var times: Array[PackedFloat64Array] = []
+	for s in squads:
+		if s._tp_stale:
+			s._copy_contacts()
+		ids.append(s._tp_id)
+		times.append(s._tp_t)
+	var intel := {}
+	var fresh := SideIntel.freshest(ids, times, now, 90.0)
+	for q in range(0, fresh.size(), 2):
+		var by := squads[fresh[q]]
+		var i := fresh[q + 1]
+		if not is_instance_valid(by._tp_e[i]):
+			continue
+		var e := by._tp_e[i]
+		var man := e as Soldier
+		if e.gone or (man != null and man.life != Soldier.Life.ALIVE):
+			continue
+		var kind := "inf"
+		if man == null:
+			var v := e as Vehicle
+			if v != null:
+				kind = String(MapSymbols.vehicle_symbol(v.vkind)[0])
+			elif e is Structure:
+				kind = "post"
+		intel[by._tp_id[i]] = [by._tp_pos[i], kind, now - by._tp_t[i]]
+	return intel

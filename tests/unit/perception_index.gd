@@ -79,6 +79,18 @@ func test_the_perception_index_finds_what_a_full_scan_finds() -> void:
 	w.free()
 
 
+func test_seven_nearest_break_ties_by_id_even_across_cell_edges() -> void:
+	var search := PerceptionSearch.new()
+	var meta := PackedInt32Array()
+	var values := PackedFloat64Array()
+	for i: int in range(12, 0, -1):
+		meta.append_array(PackedInt32Array([i, 1, 0]))
+		values.append_array(PackedFloat64Array([24.0 if i % 2 else -24.0, 0.0, 1.0]))
+	search.rebuild(meta, values)
+	eq(search.nearest(0, 0, 0, 24), PackedInt32Array([1, 2, 3, 4, 5, 6, 7]), "at the edge of sight")
+	eq(search.nearest(0, 0, 1, 24), PackedInt32Array(), "all friendly")
+
+
 func test_shared_cells_follow_movement_and_team_changes() -> void:
 	var w := World.new()
 	var s := Soldier.new()
@@ -102,3 +114,23 @@ func test_shared_cells_follow_movement_and_team_changes() -> void:
 	w._rebuild_uhash()
 	assert(w.scan_neighbours(origin, 1).is_empty())
 	w.free()
+
+
+func test_seventh_contact_breaks_distance_ties_by_id_after_rebuild() -> void:
+	if not ClassDB.class_exists("PerceptionSearch"):
+		return
+	var search: RefCounted = ClassDB.instantiate("PerceptionSearch")
+	var meta := PackedInt32Array()
+	var values := PackedFloat64Array()
+	# Visit the larger ids first across two cells. The last, closer contact
+	# must displace the seventh result even after the list has filled.
+	for id in range(10, 0, -1):
+		meta.append_array(PackedInt32Array([id, 1, 0]))
+		values.append_array(PackedFloat64Array([-24 if id > 5 else 24, 0, 1]))
+	meta.append_array(PackedInt32Array([11, 1, 0]))
+	values.append_array(PackedFloat64Array([1, 0, 1]))
+	for _pass_index in 2:
+		check(search.rebuild(meta, values), "build contacts")
+		eq(search.nearest(0.0, 0.0, 0, 56.0), PackedInt32Array([11, 1, 2, 3, 4, 5, 6]))
+		check(search.rebuild(PackedInt32Array(), PackedFloat64Array()), "clear contacts")
+		eq(search.nearest(0.0, 0.0, 0, 56.0), PackedInt32Array())

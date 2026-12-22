@@ -314,8 +314,8 @@ func apply_props(d: Dictionary) -> void:
 	if d.has("dark"):
 		var was_dark := dark
 		dark = d.dark
-		if dark and not was_dark and model and _lit_glass:
-			_rebuild_model()  # the same walls with the lamps out
+		if dark and not was_dark:
+			_lamps_out()
 	if d.has("holes"):
 		holes = d.holes
 		if model:
@@ -472,6 +472,8 @@ func set_view_active(value: bool) -> void:
 		_update_wreck_soot()
 	if model:
 		model.visible = value
+	if _scaffold:
+		_scaffold.visible = value
 	if not srv and body:
 		body.collision_layer = Defs.L_COVER if value else 0
 	if is_instance_valid(_fire_fx):
@@ -2829,9 +2831,21 @@ func go_dark() -> bool:
 	dark = true
 	net_dirty = true
 	world.push_props(self, {"dark": true})
-	if world.has_view and model and _lit_glass:
-		_rebuild_model()
+	if world.has_view:
+		_lamps_out()
 	return true
+
+
+## (view) The same walls with the lamps out, if any of them showed. A house goes
+## dark all at once and each wall of it takes a few milliseconds to build again,
+## so in a battle they wait their turn (StructureView.lamps_out).
+func _lamps_out() -> void:
+	if model == null or not _lit_glass:
+		return
+	if world and world.loaded and world.structure_view:
+		world.structure_view.lamps_out(self)
+	else:
+		_rebuild_model()
 
 
 ## Whether `p` is on this floor (or within `margin` of its edge, where its
@@ -3414,6 +3428,7 @@ func _vis_height() -> float:
 
 func _build_scaffold(h: float) -> void:
 	_scaffold = Node3D.new()
+	_scaffold.visible = view_active
 	add_child(_scaffold)
 	var hx := foot.x + 0.45
 	var hz := foot.y + 0.45

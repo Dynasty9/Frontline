@@ -286,9 +286,9 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	var finish := kind.get_file().trim_prefix("cast_")
 	if finish in ["camo_tank", "camo_tank_rebel", "camo_ru", "abrams_olive", "abrams_sand", "abrams_scorched"]:
 		m.set_shader_parameter("worn_armour", true)
-		m.set_shader_parameter("wear_tex", load("res://assets/vehicles/steel-wear.jpg"))
+		m.set_shader_parameter("wear_tex", VehicleMaterials.image(VehicleMaterials.STEEL_WEAR))
 	if finish.begins_with("abrams_"):
-		m.set_shader_parameter("armour_field", load("res://assets/vehicles/abrams-weathering.png"))
+		m.set_shader_parameter("armour_field", VehicleMaterials.image(VehicleMaterials.ARMOUR_FIELD))
 	var p := MaterialPresets.of(kind)
 	if p.get("interior_rooms", false) and RenderingServer.get_current_rendering_method() != "gl_compatibility":
 		m.set_shader_parameter("room_atlas", load(WindowRooms.ATLAS))
@@ -664,13 +664,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		var flat := {}
 		for key: Variant in groups:
 			var g2: Dictionary = groups[key]
-			var arrays2 := []
-			arrays2.resize(Mesh.ARRAY_MAX)
-			arrays2[Mesh.ARRAY_VERTEX] = g2.v
-			arrays2[Mesh.ARRAY_NORMAL] = g2.n
-			arrays2[Mesh.ARRAY_COLOR] = g2.c
-			if not g2.uv.is_empty():
-				arrays2[Mesh.ARRAY_TEX_UV] = g2.uv
+			var arrays2 := _group_arrays(g2)
 			if keep_flat:
 				flat[am2.get_surface_count()] = _flat_of(g2)
 			var lods2 := _lods_of(arrays2, g2)
@@ -804,7 +798,8 @@ static func _emit_cut(root: Node3D, g: Dictionary, from: int, to: int, proxied: 
 ## _attach_group.
 static func _cut_arrays(cut: Dictionary, g: Dictionary, from: int, to: int) -> Array:
 	cut.merge(_cut_of(g, from, to))
-	return _group_arrays(cut)
+	var arrays := _group_arrays(cut)
+	return [arrays, _lods_of(arrays, cut), 0]
 
 
 ## The groups a proxy is made of, from its cuts ([[group, first corner, end]...]).
@@ -890,7 +885,7 @@ static func _job_step(job: MeshJob) -> bool:
 	return job.step()
 
 
-## _emit_group's arrays, for a MeshJob.
+## The same surface layout for a single mesh, a mesh per material or a worker job.
 static func _group_arrays(g: Dictionary) -> Array:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -899,7 +894,7 @@ static func _group_arrays(g: Dictionary) -> Array:
 	arrays[Mesh.ARRAY_COLOR] = g.c
 	if not g.uv.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = g.uv
-	return [arrays, _lods_of(arrays, g), 0]
+	return arrays
 
 
 ## _emit_group's mesh, made, put under `root`.
@@ -946,30 +941,14 @@ static func _attach_proxy(am: ArrayMesh, root: Node3D) -> void:
 
 ## One material's merged mesh, under `root`.
 static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = g.v
-	arrays[Mesh.ARRAY_NORMAL] = g.n
-	arrays[Mesh.ARRAY_COLOR] = g.c
-	if not g.uv.is_empty():
-		arrays[Mesh.ARRAY_TEX_UV] = g.uv
+	var arrays := _group_arrays(g)
 	mark("emit group")
 	var am := ArrayMesh.new()
 	var lods := _lods_of(arrays, g)
 	pack(am, arrays, lods)
 	if bench:
 		bench_note(am, arrays, lods)
-	_remember_lods(am, 0, g)
-	if keep_flat:
-		am.set_meta(&"flat", {0: _flat_of(g)})
-		am.set_meta(&"flat_kept", true)
-	var mi := MeshInstance3D.new()
-	mi.mesh = am
-	mi.material_override = g.mat if uses_vcolor(g.mat) else vc_variant(g.mat)
-	mi.cast_shadow = g.shadow
-	if proxied:
-		ShadowProxies.cast_through_proxy(mi, g.shadow)
-	root.add_child(mi)
+	_attach_group(am, root, g, proxied)
 
 
 ## `arrays` (and their levels of detail) packed into `am` for the renderer.
