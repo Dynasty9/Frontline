@@ -45,6 +45,17 @@ func set_point_solid(c: Vector2i, value: bool) -> void:
 			if is_in_boundsv(q) and not is_point_solid(q):
 				region_parent[_region_root(regions[q.y * side + q.x])] = _region_root(regions[i])
 
+## set_point_solid and set_point_weight_scale in one, for the cell at index i:
+## the weight as it is now stored (to a float's precision), for HNav.mark_cell.
+func set_cell(c: Vector2i, i: int, value: bool, w: float) -> float:
+	assert(i == c.y * side + c.x and is_finite(w) and w >= 0.0)
+	if solid[i] != 0 and not value:
+		set_point_solid(c, false)  # (an opening joins regions: see there)
+	else:
+		solid[i] = 1 if value else 0
+	weight[i] = w
+	return weight[i]
+
 func get_point_weight_scale(c: Vector2i) -> float:
 	assert(is_in_boundsv(c))
 	return weight[c.y * side + c.x]
