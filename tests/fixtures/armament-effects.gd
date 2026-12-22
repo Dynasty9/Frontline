@@ -331,6 +331,7 @@ func check_bouncing_clods(field: World, p: Vector3) -> void:
 	var physics := PhysicsFx.new(field)
 	field.add_child(physics)
 	physics.blast_chunks(p, 1.4)
+	physics._launch_thrown()  # (as the frame or the physics step that follows does)
 	check(not physics._chunks.is_empty(), "The impact throws visible clods")
 	for i in physics._chunks.size():
 		var entry: Array = physics._chunks[i]
@@ -338,6 +339,7 @@ func check_bouncing_clods(field: World, p: Vector3) -> void:
 		var collider := (entry[0] as Node).get_child(0) as CollisionShape3D
 		check((entry[6] as Vector3).is_equal_approx((collider.shape as BoxShape3D).size * 0.5), "The clod fits its physical dimensions")
 	physics.debris(p, Color.GRAY, 1)
+	physics._launch_thrown()
 	check(Res.box_size(PhysicsFx.chunk_mesh(physics._chunks.back()[1])) != Vector3.ZERO, "Manufactured debris retains its cut edges")
 	# (all of them drawn by a MultiMesh per shape: a few draw calls, not one each)
 	physics._process(0.016)

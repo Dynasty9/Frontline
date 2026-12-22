@@ -4049,6 +4049,74 @@ Next: `VehicleGunnery._candidates` (190 us a look round, one a tick with 20
 vehicles, profiler on) scores every enemy in reach though the crew look at eight
 at most. Larger, and spread thin: `HNav._relink` (1.1 ms with all it calls).
 
+## A man looks for grenades about his own patch of ground (21 December 2026)
+
+Every man who thinks looks out for a live grenade within 7.5 m of him, and
+measured his way to every one in the battle to do it
+(`SoldierBrain.grenade_close`). #1070 timed that at 5 us a look and passed it
+over, but early in the fight, with few about. At the height of a 480-man fight,
+30 to 50 s in, some 40 lie on the field: 20 to 32 us a look, 32 to 43 looks a
+tick.
+
+- `GrenadeWatch` lists the grenades by 16 m patch of ground, drawn up at the
+  first look of a tick, and hands a man those within reach of his own patch: one
+  or two rather than all of them. It is drawn up again when one is thrown, thrown
+  back or taken off the field while the men have their turn. Drawing it up costs
+  0.1 ms a tick with 40 grenades about. Patches of 32 m were quicker to draw up
+  but handed each man three times as many, and cost more in all.
+- With none on the field he is told so at once.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+with the installed Rust (not the pinned 1.94), 480 men + 20 vehicles, map 2048,
+`--stress-generated`, main at 9b1e390. Both builds side by side on the same
+battle, stepped one tick at a time in turn through the test port, combat from
+30 s for 450 ticks, march from 25 s and idle from 10 s for 300, every battle on
+the same fingerprint throughout (checked every 75 ticks). The looks are timed by
+a temporary wrapper in both builds; ms a tick, main -> this, mean paired change
+(SE):
+
+| case | started first | the looks | ticks quicker | p95 of the looks | whole tick, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3 | this | 0.97 -> 0.40, -0.58 (0.02) | 99% | 1.76 -> 0.66 | -0.33 (0.33) |
+| combat, seed 5 | main | 0.82 -> 0.38, -0.44 (0.01) | 98% | 1.51 -> 0.63 | -0.91 (0.30) |
+| combat, seed 7 | this | 1.00 -> 0.40, -0.60 (0.03) | 99% | 1.63 -> 0.66 | -1.17 (0.32) |
+| march, seed 5 | this | 0.05 -> 0.05, 0.00 (0.00) | 53% | 0.09 -> 0.08 | -0.10 (0.19) |
+| idle, seed 3 | main | 0.04 -> 0.04, 0.00 (0.00) | 45% | 0.07 -> 0.06 | -0.04 (0.09) |
+| main against itself, combat, seed 5 | | 0.94 -> 0.94, 0.00 (0.02) | 47% | 1.59 -> 1.65 | +0.08 (0.32) |
+
+Before the quick answer for a field with none, the same three fights gave the
+looks -0.58, -0.47 and -0.48, and the whole tick -0.41, -0.07 and -0.33.
+
+`tools/perf_ab.py --mode combat --warmup 30 --duration 10 -- --stress-generated`,
+seed 3, did not show it. The checkouts were swapped for the second run, so main
+is the build the tool counts as the change there:
+
+| | rounds | soldiers, median paired change | whole tick | this change quicker (whole tick) |
+| --- | --- | --- | --- | --- |
+| this against main | 6 | +0.83 ms | +1.23 ms | 3 of 6 |
+| main against this | 8 | -0.13 ms | -0.39 ms | 3 of 8 |
+
+One round to the next differed by 2 to 6 ms either way, about ten times what is
+being measured, so 6 of 14 says nothing for or against it. In step on the same
+battle it is clear: 0.44 to 0.6 ms, some 2% of the tick, while grenades are
+flying, and nothing at other times. No gain in the whole tick's p95 was shown.
+
+Fights don't change: 85 of 85 fingerprints match main, and every behaviour
+counter (every 10 s; breach s2 and s4, town s2, attack s3, tactics s5, tank s1,
+trenches s2, naval s1, gdrill s1 and fire s1 for 60 s, AI battles on seeds 3 and
+7 every 15 s for 150 s, a 480-man fight on seed 11 for 50 s, with 1,167 dives and
+91 grenades picked up). Test: `grenade_watch.gd` has 1,800 looks among 45
+grenades thrown, picked up, thrown back and gone off between them, half of them
+from the very edge of 7.5 m, and needs the grenade the old search found.
+
+Next, same battle and wrapper: `Squad.building_contacts`, 0.45 to 0.65 ms a tick
+between 30 and 50 s. Its cost is the contacts, 100 to 160 a call; only one in five
+is in a house, and what share of those houses is within a man's 30 m was not
+measured. An early return for squads with no house about would save nothing here:
+there was one near nearly every squad that asked. `SightLines.sees_vehicle` is
+the largest call into the native side (0.77 ms for 169 calls, profiler on), and
+waits for #1082, which holds `sight_lines.rs` and `combat.gd`.
+
 ## The side's map intel picks the freshest reports in one native call (21 December 2026)
 
 Twice a second the host sums up both sides for the map (`Rules.team_summary`),
@@ -4241,3 +4309,65 @@ fingerprint the same; so perhaps 3 to 5% of a fighting tick, more than this
 change takes. Not done here, as it gives something up: native code that touches
 something already freed logs an error today and play goes on, and without the
 check it could crash the game or quietly corrupt it.
+
+## No map summary for a side nobody is watching (21 December 2026)
+
+Twice a second the host sums up both sides for the map (`Rules.team_summary`:
+every squad's orders, every enemy known of), 2.5 to 3 ms in one tick in 15 in a
+480-man fight. A player is only ever sent his own side's. A solo battle runs in a
+process of its own with one player to send to, so the AI's side was worked out
+and thrown away each time.
+
+- `Rules.sides_read` says whose summary somebody gets: the sides the players are
+  on; both for an observer, a battle being recorded, or a host with a window of
+  its own. The other side's is left empty. What is sent, and when, is unchanged.
+- What a side's eyes have seen (`sighted`) is still forgotten in its time for
+  both (`_sightings`), as the air defence goes by it.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at cf152dc. Both builds side by side on the same battle, stepped one tick at a
+time in turn through the test port, on the same fingerprint throughout (every 75
+ticks). The summary is timed by temporary lines in both; ms, main -> this:
+
+| case | started first | summaries | a summary | mean paired change (SE) | quicker | p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| one player's side watched: combat, seed 3, from 30 s | main | 28 | 2.47 -> 1.87 | -0.59 (0.12) | 89% | 2.93 -> 2.41 |
+| combat, seed 5, from 30 s | this | 28 | 2.92 -> 2.06 | -0.86 (0.14) | 93% | 4.44 -> 3.23 |
+| combat, seed 7, from 30 s | main | 28 | 2.76 -> 2.15 | -0.61 (0.13) | 79% | 3.37 -> 2.86 |
+| march, seed 3, from 15 s | this | 18 | 1.19 -> 0.95 | -0.25 (0.07) | 89% | 1.48 -> 1.07 |
+| idle, seed 3, from 10 s | main | 19 | 1.10 -> 0.81 | -0.30 (0.05) | 100% | 1.56 -> 1.19 |
+| nobody watching: combat, seed 3, from 30 s | this | 28 | 2.75 -> 0.60 | -2.15 (0.13) | 100% | 3.82 -> 0.75 |
+| combat, seed 5, from 30 s | main | 28 | 2.74 -> 0.60 | -2.14 (0.10) | 100% | 3.68 -> 0.75 |
+| combat, seed 7, from 30 s | this | 28 | 2.66 -> 0.71 | -1.95 (0.06) | 100% | 3.08 -> 0.94 |
+| march, seed 5, from 15 s | main | 18 | 1.44 -> 0.07 | -1.37 (0.12) | 100% | 1.64 -> 0.08 |
+| main against itself, combat, seed 5, one side watched | | 28 | 2.63 -> 2.69 | +0.05 (0.10) | 36% | 3.60 -> 3.36 |
+
+`tools/perf_ab.py --rounds 6 -- --stress-generated`, seed 3, where nobody is
+watching (combat `--warmup 20 --duration 10`, march 8 and 6), median paired
+change:
+
+| mode | team + reveal | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| combat | 0.15 -> 0.04 ms (-0.11) | 6 of 6 | -0.19 ms | 3 of 6 |
+| march | 0.08 -> 0.01 ms (-0.07) | 6 of 6 | -0.67 ms | 5 of 6 |
+
+So 0.6 to 0.9 ms off one tick in 15 while a big fight goes on in a solo battle
+or with everybody on one side, 0.05 ms of the average tick; 2 ms and 0.1 ms with
+nobody watching, as in the bench. With players on both sides nothing changes. The
+whole tick can't show that much: side by side it came out between -0.57 and +0.37
+ms, and no gain in the p95 of all ticks was shown (march's -0.67 above is ten
+times what the summary costs there).
+
+Fights don't change: 80 of 80 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, fire s1, roster s3 and firemission s1 for 60 s, every 15 s in AI
+battles on seeds 3 and 7 for 150 s). Test: `side_intel.gd` puts players on one
+side, both, neither and over both, and needs each watched side's summary whole,
+the others' empty, and the same enemies forgotten.
+
+Next: the interface's performance overlay (`perf_overlay.gd`) still draws its
+frame rate in a process without a window, about 0.1 ms a frame with the profiler
+on. In the tick itself: what is left of `VehicleGunnery._candidates` and
+`VehicleBrain._threat_near`, 0.26 ms between them with 20 vehicles (profiler on),
+and the soldiers' own tick once #1082 lets go of `soldier.gd`.

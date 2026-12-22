@@ -35,6 +35,12 @@ var _mat: ShaderMaterial
 var _light: OmniLight3D
 var _flash: ColorRect
 var _flash_layer: CanvasLayer
+## The bursts of earth thrown up in a ring round the foot of the fireball, still
+## to come: one a frame, for seven bursts begun at once took 45 ms in the very
+## frame of the flash. They're all up inside a tenth of a second, while the
+## flash still fills the screen and before the fireball has swollen out to them.
+const SPOUTS := 6
+var _spouts := 0
 var _shook := false
 var _scorched := 0.0  # how far out the heat has burnt the ground so far (m)
 var _shake_at := 0.0
@@ -89,9 +95,7 @@ func _ready() -> void:
 		vfx.craters.add(gz, 6.0)
 		# earth and wreckage thrown up at its foot, under the fireball
 		vfx.explode(gz + Vector3(0, 0.5, 0), 3.0, "he")
-		for i in 6:
-			var a := TAU * i / 6.0 + 0.4
-			vfx.explode(gz + Vector3(cos(a), 0.0, sin(a)) * 34.0 + Vector3(0, 0.4, 0), 2.2, "he")
+		_spouts = SPOUTS  # (and round it, over the next frames)
 	if world.atmo and world.atmo.grass:
 		world.atmo.grass.scar(gz, 70.0, 1.0)  # the grass burnt off round ground zero
 		_scorch_to(SCORCH_R * 0.2)
@@ -105,6 +109,12 @@ func _ready() -> void:
 	_shake_at = late
 	world.stat("nuke_fx")
 	_step()
+
+
+func _next_spout() -> void:
+	var a := TAU * (SPOUTS - _spouts) / float(SPOUTS) + 0.4
+	_spouts -= 1
+	(world.fx.vfx as Vfx).explode(gz + Vector3(cos(a), 0.0, sin(a)) * 34.0 + Vector3(0, 0.4, 0), 2.2, "he")
 
 
 ## Burns the ground out to `to` metres from ground zero, the ring past what's
@@ -259,6 +269,8 @@ func _play_later(snd: String, after: float, vol: float) -> void:
 
 func _process(dt: float) -> void:
 	tt += dt
+	if _spouts > 0:
+		_next_spout()
 	# the ground burnt outwards with the heat, behind the shock front
 	if _scorched < SCORCH_R:
 		_scorch_to(minf(SCORCH_R, SCORCH_R * (0.2 + tt * 0.32)))
