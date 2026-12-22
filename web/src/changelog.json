@@ -1,6 +1,194 @@
 {
   "releases": [
     {
+      "version": "2.9.1",
+      "tag": "v2.9.1",
+      "name": "Lighter shadows for distant soldiers",
+      "date": "2026-12-22",
+      "summary": "The shadows of soldiers far from the camera were drawn in as much detail as the soldiers themselves. They now take about a third fewer triangles in a big firefight, and look the same.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.9.1",
+      "pull_requests": [
+        1043,
+        1045,
+        1048,
+        1049,
+        1050,
+        1066,
+        1068,
+        1072,
+        1073,
+        1074,
+        1077,
+        1079,
+        1087,
+        1092,
+        1093,
+        1098
+      ],
+      "entries": [
+        {
+          "slug": "lighter-shadows-for-distant-soldiers",
+          "title": "Lighter shadows for distant soldiers",
+          "kind": "improved",
+          "summary": "The shadows of soldiers far from the camera were drawn in as much detail as the soldiers themselves. They now take about a third fewer triangles in a big firefight, and look the same.",
+          "body": "- Distant soldiers are drawn in groups, and the sun draws each group again for its shadow, up to four times. Those\n  shadows now come from a plainer shape of each man. The men themselves are drawn as before.\n- In three test battles that took away between a quarter and a half of the triangles drawn for those shadows.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "lighter-shadows-for-nearby-soldiers",
+          "title": "Lighter shadows for nearby soldiers",
+          "kind": "improved",
+          "summary": "Soldiers near the camera cast their shadows in as much detail as they were drawn themselves. Those shadows now take about a third fewer triangles in a big firefight, and look the same.",
+          "body": "- The sun draws each soldier again for his shadow, up to four times. The shadow now comes from a plainer shape of him\n  that moves with him. The soldier himself is drawn as before.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "lighter-tank-tracks",
+          "title": "Fewer triangles in tank tracks",
+          "kind": "improved",
+          "summary": "The tracks of an Abrams or a Bradley, seen from 20 to 50 metres away at High, now take under a third of the triangles they did, and look the same.",
+          "body": "- Each track is some eighty separate shoes, and at the usual camera distances every one was drawn with its rounded\n  edges and pin heads. A tank's two tracks took three times the triangles of its hull.\n- Past the distance where those edges are smaller than a pixel or two, the shoes are now drawn with square ones, in the\n  picture and in their shadows.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "shadows-out-of-view",
+          "title": "No more shadows drawn where you can't see them",
+          "kind": "improved",
+          "summary": "Woods, houses and river banks beside and behind the view were drawn into the sun's shadows every frame, though their shadows fell off the screen. They are now left out, and the picture is the same.",
+          "body": "- That takes away 11 to 27 percent of all the triangles drawn for shadows in a battle, most when the camera is high up.\n- Anything out of view whose shadow does reach into it still casts one: a tall pine just off the edge of the screen, or\n  a hillside wood when the sun is low.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "shorter-nuclear-freeze",
+          "title": "Shorter freeze when a nuclear strike lands",
+          "kind": "improved",
+          "summary": "The picture still froze for a moment as a nuclear strike brought a street down. That freeze is now shorter.",
+          "body": "- The burst, the rubble and the debris left lying about look the same.\n- When a house loses its lights, its walls and roof go dark one after another over a few frames instead of all in one.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "simulation-cost",
+          "title": "Less CPU work in crowded firefights",
+          "kind": "improved",
+          "summary": "Soldiers spend less time finding nearby enemies, checking their weapons and tracking rounds that pass close enough to make them duck. The game also updates what each side can see and where its troops expect danger more quickly, at the same intervals.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "smoother-air-support",
+          "title": "No freeze when an aircraft is called in",
+          "kind": "improved",
+          "summary": "Calling in a strike jet, gunship, drone or transport stopped the picture for up to half a second, every time, whichever side called it. The aircraft is now made ready before it can be called.",
+          "body": "- The A-10 was the worst, at about half a second.\n- Aircraft arrive as quickly as before, and look the same.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "smoother-blown-turrets",
+          "title": "Smaller hitch from tanks with their turret blown off",
+          "kind": "improved",
+          "summary": "The picture could catch for a moment as a wreck with its turret lying beside it first appeared. That catch is now about half as long.",
+          "body": "- It happened when a tank's ammunition went up, and when the camera first reached an old hulk that had lost its turret.\n- The wrecks look the same, and the turret lies where it did.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "smoother-first-tank",
+          "title": "No hitch at the first tank wreck of a battle",
+          "kind": "improved",
+          "summary": "The picture could freeze for a moment when the first burnt-out tank of a battle came into view. What it needs is now read while the battle loads.",
+          "body": "- It happened once a battle, when the camera first reached a burnt-out tank.\n- Vehicles and wrecks look the same.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "smoother-new-vehicles",
+          "title": "No freeze when a vehicle you ordered arrives",
+          "kind": "improved",
+          "summary": "The picture could stop for up to a third of a second as the first tank, helicopter or other vehicle of its kind was delivered. It is now made ready while it's on order.",
+          "body": "- It happened with the first of each kind you ordered from a factory, helipad or dock.\n- Vehicles take as long to arrive as before, and look the same.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "squad-threat-search",
+          "title": "Squads pick out nearby threats faster",
+          "kind": "improved",
+          "summary": "In a crowded firefight, soldiers can usually decide where to watch by checking just the four nearest reports. If several of those enemies have fallen, the squad looks farther down the list.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "visibility-ticks",
+          "title": "Less work to find nearby enemies",
+          "kind": "improved",
+          "summary": "In crowded firefights, soldiers reuse space for tracking nearby units and picking out the seven closest threats.",
+          "body": "Soldiers still check the same enemies in the same order, even when several are equally close.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "construction-scaffolding",
+          "title": "Scaffolding comes down when construction finishes",
+          "kind": "fixed",
+          "summary": "In multiplayer, buildings could stay partly underground and surrounded by timber framing on a joining player’s screen. They now rise fully into place when the crew finishes work.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "scaffold-visibility",
+          "title": "Scaffolding stays with the building",
+          "kind": "fixed",
+          "summary": "Moving the camera away from a construction site could leave timber framing visible on its own. The framing now disappears and returns with the unfinished building.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "skyhook-kingpin-autopilot",
+          "title": "Mission autopilot in Skyhook and Kingpin",
+          "kind": "fixed",
+          "summary": "In Skyhook, the Nyx looks for another shot after backing away from armour. In Kingpin, the autopilot holds one Hunter back to cover the return trip.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "smoother-first-steps",
+          "title": "No hitch at the first steps seen up close",
+          "kind": "fixed",
+          "summary": "The first soldiers you saw up close could make the picture catch as they began to walk, run or sidestep. Their moves are now made ready while the battle loads.",
+          "body": "- It happened early in the first battle after starting the game, once for each way of moving.\n- Soldiers look and move the same.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        }
+      ]
+    },
+    {
       "version": "2.9.0",
       "tag": "v2.9.0",
       "name": "Machine-gun sections and sniper teams",
