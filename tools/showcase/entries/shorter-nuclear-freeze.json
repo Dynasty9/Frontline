@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/shorter-nuclear-freeze.md",
+  "summary": "Debris that is thrown out at once, lamps going out and the burst's ring of earth no longer land in one frame.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A shorter pause has nothing to see in a clip, and the strike looks the same.",
+  "source_ref": "9b1e390 + debris bodies capped, lamps out a few a frame",
+  "sources": [],
+  "output": null
+}

@@ -27,6 +27,12 @@ var _mat: PhysicsMaterial
 var _chunk_mat: PhysicsMaterial
 var ragdolls: Array = []
 var _chunks: Array = []  # [body, kind, prev, curr, t, life, shape scale, colour]
+## Pieces thrown since the last frame or physics step, which have no body yet:
+## [position, size, colour, velocity, life, stone variant]. A street coming down
+## throws over a thousand in one frame, and only the newest MAX_CHUNKS are ever
+## kept. A body each, most of them freed again before anyone saw them, held that
+## frame up for over a tenth of a second.
+var _thrown: Array = []
 ## The chunks are drawn as one MultiMesh per shape (CHUNK_BOX, or a stone
 ## variant), each instance its own size and colour: up to MAX_CHUNKS clods and
 ## splinters lying about cost a handful of draw calls rather than one each, and
@@ -234,6 +240,11 @@ func blast_chunks(p: Vector3, size: float) -> void:
 			b.sleeping = false
 			var d := b.global_position - p
 			b.apply_central_impulse((d.normalized() + Vector3.UP) * size * 2.5 * b.mass / maxf(1.0, d.length()))
+	# (the same push for those with no body yet, this blast's own among them)
+	for c: Array in _thrown:
+		var d: Vector3 = (c[0] as Vector3) - p
+		if d.length() < r:
+			c[3] = (c[3] as Vector3) + (d.normalized() + Vector3.UP) * size * 2.5 / maxf(1.0, d.length())
 
 
 ## Pieces of a wall, a crate or a vehicle when it's destroyed.
@@ -245,8 +256,24 @@ func debris(p: Vector3, col: Color, n: int) -> void:
 
 
 func _chunk(p: Vector3, size: Vector3, col: Color, v: Vector3, life: float, stone_variant := -1) -> void:
-	if _chunks.size() >= MAX_CHUNKS:
+	if _thrown.size() >= MAX_CHUNKS:
+		_thrown.pop_front()
+	_thrown.append([p, size, col, v, life, stone_variant])
+
+
+## Gives the pieces thrown since the last time their bodies, the oldest lying
+## about making way for them.
+func _launch_thrown() -> void:
+	if _thrown.is_empty():
+		return
+	for i in _chunks.size() + _thrown.size() - MAX_CHUNKS:
 		(_chunks.pop_front()[0] as RigidBody3D).queue_free()
+	for c: Array in _thrown:
+		_launch(c[0], c[1], c[2], c[3], c[4], c[5])
+	_thrown.clear()
+
+
+func _launch(p: Vector3, size: Vector3, col: Color, v: Vector3, life: float, stone_variant: int) -> void:
 	var b := RigidBody3D.new()
 	b.mass = maxf(0.5, size.x * size.y * size.z * 1600.0)
 	b.physics_material_override = _chunk_mat
@@ -417,6 +444,7 @@ func prop(model: Node3D, from_xf: Transform3D, vel: Vector3, spin: Vector3, size
 # --- stepping --------------------------------------------------------------------------
 
 func _physics_process(_dt: float) -> void:
+	_launch_thrown()  # (before the step, so they fly from the tick they were thrown in)
 	for r: Variant in ragdolls:
 		if is_instance_valid(r):
 			r.capture()
@@ -440,6 +468,7 @@ func _process(dt: float) -> void:
 	_update_ground_tiles()
 	world.vp("cosmetic terrain collision", terrain_started)
 	var bodies_started := Time.get_ticks_usec()
+	_launch_thrown()
 	var a := Engine.get_physics_interpolation_fraction()
 	_tick_ragdolls(dt, a)
 	_tick_chunks(dt)
