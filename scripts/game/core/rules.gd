@@ -1654,10 +1654,17 @@ func _note_sighting(e: Entity, t: int) -> void:
 
 # --- HUD summary -------------------------------------------------------------------------
 
-func team_summary() -> Array:
+## Each side's summary for its players' maps, or {} for a side whose summary
+## nobody gets (`everyone`: both, whoever is looking).
+func team_summary(everyone := false) -> Array:
 	var out := []
-	var in_field := used_by_side()
+	var read := 3 if everyone else sides_read()
+	var in_field := used_by_side() if read != 0 else PackedInt32Array()
 	for t in 2:
+		if (read >> t) & 1 == 0:
+			_sightings(t, {}, false)
+			out.append({})
+			continue
 		var fl := []
 		var sup := 0
 		for f: Variant in fobs(t):
@@ -1686,22 +1693,7 @@ func team_summary() -> Array:
 		var intel := reported(telling, world.time)
 		# and everything the side's eyes have seen - its towers, drones and
 		# recon flights as much as its men - where it was last seen
-		var sg: Dictionary = sighted[t]
-		for id: Variant in sg.keys():
-			var it: Array = sg[id]
-			var age2: float = world.time - float(it[2])
-			if age2 > 90.0 or not is_instance_valid(it[0]):
-				sg.erase(id)
-				continue
-			var e2: Entity = it[0]
-			var man := e2 as Soldier
-			if e2.gone or (man != null and man.life != Soldier.Life.ALIVE):
-				sg.erase(id)
-				continue
-			if age2 < 2.0 or (intel.has(id) and float(intel[id][2]) <= age2):
-				continue  # in sight right now (drawn as itself), or a squad has a fresher report
-			var v2 := e2 as Vehicle
-			intel[id] = [it[1], String(MapSymbols.vehicle_symbol(v2.vkind)[0]) if v2 != null else "inf", age2]
+		_sightings(t, intel, true)
 		var il := intel.values()
 		if il.size() > 80:
 			il.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
@@ -1716,6 +1708,45 @@ func team_summary() -> Array:
 			"marks": (marks[t] as Array).duplicate(), "towns": tl, "inc": income(t),
 			"dg": world.delegation.summary(t) if world.delegation else [], "nk": nuke.summary()})
 	return out
+
+
+## The sides whose summary somebody gets, a bit each: those the players are on,
+## both for an observer or a recording, and both on a host with a window of its
+## own (its map can show either). In a solo battle, simulated in a process of
+## its own, that leaves out the AI's side, whose summary was never sent.
+func sides_read() -> int:
+	if world.has_view or world.recording:
+		return 3
+	var read := 1 << world.local_team if world.local_team >= 0 else 0
+	for p: int in world.ready_peers:
+		var view := world.replication.view_of(p)
+		if view < 0:
+			return 3
+		read |= 1 << view
+	return read
+
+
+## What side `t`'s eyes have seen: whoever has fallen, gone or not been seen for
+## 90 s is forgotten (whether or not anyone is shown the rest: the battle asks
+## `sighted` too), and when it's `shown` the others are added to `intel`, where
+## no squad has a fresher report.
+func _sightings(t: int, intel: Dictionary, shown: bool) -> void:
+	var sg: Dictionary = sighted[t]
+	for id: Variant in sg.keys():
+		var it: Array = sg[id]
+		var age: float = world.time - float(it[2])
+		if age > 90.0 or not is_instance_valid(it[0]):
+			sg.erase(id)
+			continue
+		var e: Entity = it[0]
+		var man := e as Soldier
+		if e.gone or (man != null and man.life != Soldier.Life.ALIVE):
+			sg.erase(id)
+			continue
+		if not shown or age < 2.0 or (intel.has(id) and float(intel[id][2]) <= age):
+			continue  # in sight right now (drawn as itself), or a squad has a fresher report
+		var v := e as Vehicle
+		intel[id] = [it[1], String(MapSymbols.vehicle_symbol(v.vkind)[0]) if v != null else "inf", age]
 
 
 ## Every enemy these squads of one side have had word of in the last 90 s, as

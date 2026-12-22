@@ -36,7 +36,7 @@ static func text(w: World) -> String:
 ## supply, income, FOBs, towns, buildings and each squad's nerve.
 static func _side(w: World, t: int, c: Dictionary, own: Dictionary) -> String:
 	var out := ""
-	var ti: Dictionary = w.rules.team_summary()[t] if w.rules else {}
+	var ti: Dictionary = w.rules.team_summary(true)[t] if w.rules else {}
 	out += " | %s %s own=%s veh=%d sup=%d inc=%d/min fobs=%d towns=%d" % [Defs.TEAM_NAMES[t], str(c), str(own), _vehicles_of(w, t), int(ti.get("supply", 0)), int(ti.get("inc", 0)),
 		(ti.get("fobs", []) as Array).size(), (ti.get("towns", []) as Array).size()]
 	var bl := {}
