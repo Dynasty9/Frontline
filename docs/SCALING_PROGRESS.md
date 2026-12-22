@@ -4388,3 +4388,55 @@ Mac M4 Pro, 1728x1080 Cinematic:
 - Distant cached grass keeps about 80% of its local contrast.
 
 Switches: FL_NO_GROUND_CACHE, FL_DEBUG_GROUND_CACHE, FL_GROUND_CACHE_TINT, FL_GROUND_CACHE_SHARP, FL_GROUND_CACHE_FLOOR, FL_GC_*.
+
+## Which of a squad's contacts are in a house, asked natively (21 December 2026)
+
+A man deciding whether to storm a house (`SoldierBrain.can_breach`) asks his
+squad which of the enemies it knows of are in houses (`Squad.building_contacts`),
+and in a big fight the squad worked that out again for nearly every ask: some
+300 contacts a tick looked at in script, of which about 50 stand on a floor.
+
+- The unit grid goes over all of them in one call (`UnitGrid.housed`), reading
+  where each man stands the quick way (`Whereabouts`) and asking the native
+  index which floor he is on. Only those on a floor come back to the script. A
+  squad that knows of fewer than 16 is still looked over in script, as the call
+  costs more than that.
+- The man asking passes over houses more than 31 m off along either axis
+  before anything else, as he would a little later on their distance.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at cf152dc. Both builds side by side on the same battle, one tick at a time in
+turn through the test port, on the same fingerprint throughout (every 75
+ticks), each function timed by a temporary wrapper in both; ms a tick, main ->
+this, mean paired change (SE):
+
+| case | started first | ticks | `building_contacts` | ticks quicker | `can_breach`, with it | whole tick |
+| --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 5, from 40 s | this | 300 | 0.57 -> 0.28, -0.29 (0.02) | 94% | 0.78 -> 0.48, -0.29 (0.02) | +0.22 (0.28) |
+| combat, seed 3, from 40 s | main | 300 | 0.64 -> 0.33, -0.31 (0.02) | 89% | 0.90 -> 0.56, -0.34 (0.02) | -0.39 (0.45) |
+| combat, seed 7, from 40 s | this | 300 | 0.50 -> 0.28, -0.23 (0.01) | 92% | 0.71 -> 0.46, -0.25 (0.01) | -0.02 (0.24) |
+| combat, seed 5, from 40 s, with the 16 | main | 150 | 0.55 -> 0.29, -0.26 (0.02) | 96% | 0.74 -> 0.47, -0.27 (0.02) | +0.15 (0.31) |
+| march, seed 3, from 20 s, with the 16 | main | 150 | 0.012 -> 0.017, +0.005 (0.001) | | 0.097 -> 0.103, +0.006 (0.003) | +0.13 (0.12) |
+| idle, seed 3, from 10 s, with the 16 | this | 150 | 0.011 -> 0.011, +0.001 (0.002) | | 0.080 -> 0.084, +0.004 (0.002) | -0.00 (0.05) |
+
+Without the 16, the march and idle rows were +0.02 ms.
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 30 --duration 8 --
+--stress-generated`, seed 3 (both builds with this library): soldiers 17.76 ->
+17.21 ms (-0.28), faster in 4 of 6; whole tick 24.85 -> 24.33 (-0.23), faster in
+3 of 6. Its rounds differ by 2 to 9 ms, many times the 0.3 being measured, so it
+can't show this.
+
+So half off the squad's ask and a third off the whole decision while houses are
+fought over: 0.25 to 0.34 ms of the average fighting tick (about 1%), and nothing
+on the march or at rest. No gain in the whole tick or its p95 was shown.
+
+Fights don't change: every fingerprint matched main (20 checks over the runs
+above). Test: `squad_contacts.gd` reports 80 units, vehicles among them, moving,
+falling, leaving the field, freed and replaced with the grid built only every
+fifth step, and needs the old search's answer at every one of 300 steps.
+
+Where the time goes now: of the 0.2 ms the native call takes for 300 contacts,
+about 0.13 is waiting on memory (the same call made again at once takes 0.08);
+reading them in separate passes, so the waits overlap, gained nothing.

@@ -8,6 +8,7 @@ use godot::sys;
 use crate::soldier_body::{
     neighbour, row_of, skips_round, squad_row, Row, LIFE_ALIVE, LIFE_DEAD, LIFE_HIDDEN,
 };
+use crate::structure_grid::StructureGrid;
 
 /// Hashes an instance id: they're the engine's own, so nothing like the
 /// standard hasher's guard against chosen keys is called for.
@@ -420,6 +421,51 @@ impl UnitGrid {
     #[func]
     fn soldiers(&self, x: f64, z: f64, r: f64) -> VarArray {
         self.near_impl(x, z, r, -1, true, -1)
+    }
+
+    /// Of the units in `who`, each last heard of at the time beside it in
+    /// `seen`, those heard of in the last `max_age` seconds and standing on a
+    /// house's floor now: where each is in the list, and what
+    /// `StructureGrid.floor_at` says of him, by turns, in the list's order. The
+    /// fallen may be left out, and one since freed always is.
+    /// (Squad.building_contacts)
+    #[func]
+    fn housed(
+        &self,
+        houses: Gd<StructureGrid>,
+        who: AnyArray,
+        seen: PackedFloat64Array,
+        now: f64,
+        max_age: f64,
+        side: f64,
+    ) -> VarArray {
+        let houses = houses.bind();
+        let mut out = VarArray::new();
+        for (i, (given, &t)) in who.iter_shared().zip(seen.as_slice()).enumerate() {
+            if now - t > max_age {
+                continue;
+            }
+            // (a man met before whose row still stands is alive in the engine
+            // and can be asked straight away, see Whereabouts)
+            let met = given
+                .object_id_unchecked()
+                .and_then(|id| self.known.get(&id.to_i64()));
+            let row = met.and_then(|unit| unit.row).and_then(neighbour);
+            let at = match (met, row) {
+                (Some(_), Some((_, life))) if life != LIFE_ALIVE => continue,
+                (Some(unit), Some(_)) => unit.position(self.ask),
+                _ => match given.try_to::<Gd<Node3D>>() {
+                    Ok(node) => node.get_position(),
+                    Err(_) => continue,
+                },
+            };
+            let floor = houses.on_floor(at, side);
+            if !floor.is_nil() {
+                out.push(&(i as i64).to_variant());
+                out.push(&floor);
+            }
+        }
+        out
     }
 
     /// The soldiers within r of (x, z) now, on another side than `team` and
