@@ -328,9 +328,11 @@ func _step(eye: Vector3) -> void:
 func _pick(eye: Vector3) -> void:
 	_full_at = Vector2.INF
 	for k in TILES_A_FRAME:
-		var next := _next_tile(eye)
+		var stale_ok := k == 0 and _frame % STALE_EVERY == 0
+		var next := _next_tile(eye, stale_ok)
 		if next.is_empty():
-			if k == 0:
+			# (nothing left to bake, stale ones counted: rest till the camera moves)
+			if stale_ok:
 				_full_at = Vector2(eye.x, eye.z)
 				_full_look = _ahead
 			break
@@ -414,7 +416,7 @@ func _refresh_ready() -> void:
 ## the finest ring's, a few metres across, went stale whenever the camera
 ## moved, and kept the coarser rings from being baked at all (two thirds of
 ## the ground left as worked out live, on the Mac).
-func _next_tile(eye: Vector3) -> Array:
+func _next_tile(eye: Vector3, want_stale := true) -> Array:
 	var at := Vector2(eye.x, eye.z)
 	var half := READY_TILES / 2
 	var stale := []
@@ -429,18 +431,20 @@ func _next_tile(eye: Vector3) -> Array:
 		for dx in range(-half, half):
 			for dz in range(-half, half):
 				var t := _middle[r] + Vector2i(dx, dz)
-				if _pending.has(Vector3i(r, t.x, t.y)) or not _seen(t, ts):
-					continue
 				var d := at.distance_to(Vector2((t.x + 0.5) * ts, (t.y + 0.5) * ts))
+				# (the view test, the dearest, only for a tile that would win)
 				if _baked[r].has(t):
+					if not want_stale:
+						continue
 					# (stale once the camera has moved a fifth of the way to it,
 					# or a tile, whichever is more)
 					var moved := at.distance_to(_baked[r][t])
-					if moved >= maxf(ts, d * STALE_PART) and moved / maxf(d, 1.0) > stale_most:
+					if moved >= maxf(ts, d * STALE_PART) and moved / maxf(d, 1.0) > stale_most \
+							and not _pending.has(Vector3i(r, t.x, t.y)) and _seen(t, ts):
 						stale_most = moved / maxf(d, 1.0)
 						stale = [r, t, true]
 					continue
-				if d < best_d:
+				if d < best_d and not _pending.has(Vector3i(r, t.x, t.y)) and _seen(t, ts):
 					best_d = d
 					best = t
 		if best_d < INF:
