@@ -4049,6 +4049,74 @@ Next: `VehicleGunnery._candidates` (190 us a look round, one a tick with 20
 vehicles, profiler on) scores every enemy in reach though the crew look at eight
 at most. Larger, and spread thin: `HNav._relink` (1.1 ms with all it calls).
 
+## A man looks for grenades about his own patch of ground (21 December 2026)
+
+Every man who thinks looks out for a live grenade within 7.5 m of him, and
+measured his way to every one in the battle to do it
+(`SoldierBrain.grenade_close`). #1070 timed that at 5 us a look and passed it
+over, but early in the fight, with few about. At the height of a 480-man fight,
+30 to 50 s in, some 40 lie on the field: 20 to 32 us a look, 32 to 43 looks a
+tick.
+
+- `GrenadeWatch` lists the grenades by 16 m patch of ground, drawn up at the
+  first look of a tick, and hands a man those within reach of his own patch: one
+  or two rather than all of them. It is drawn up again when one is thrown, thrown
+  back or taken off the field while the men have their turn. Drawing it up costs
+  0.1 ms a tick with 40 grenades about. Patches of 32 m were quicker to draw up
+  but handed each man three times as many, and cost more in all.
+- With none on the field he is told so at once.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+with the installed Rust (not the pinned 1.94), 480 men + 20 vehicles, map 2048,
+`--stress-generated`, main at 9b1e390. Both builds side by side on the same
+battle, stepped one tick at a time in turn through the test port, combat from
+30 s for 450 ticks, march from 25 s and idle from 10 s for 300, every battle on
+the same fingerprint throughout (checked every 75 ticks). The looks are timed by
+a temporary wrapper in both builds; ms a tick, main -> this, mean paired change
+(SE):
+
+| case | started first | the looks | ticks quicker | p95 of the looks | whole tick, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3 | this | 0.97 -> 0.40, -0.58 (0.02) | 99% | 1.76 -> 0.66 | -0.33 (0.33) |
+| combat, seed 5 | main | 0.82 -> 0.38, -0.44 (0.01) | 98% | 1.51 -> 0.63 | -0.91 (0.30) |
+| combat, seed 7 | this | 1.00 -> 0.40, -0.60 (0.03) | 99% | 1.63 -> 0.66 | -1.17 (0.32) |
+| march, seed 5 | this | 0.05 -> 0.05, 0.00 (0.00) | 53% | 0.09 -> 0.08 | -0.10 (0.19) |
+| idle, seed 3 | main | 0.04 -> 0.04, 0.00 (0.00) | 45% | 0.07 -> 0.06 | -0.04 (0.09) |
+| main against itself, combat, seed 5 | | 0.94 -> 0.94, 0.00 (0.02) | 47% | 1.59 -> 1.65 | +0.08 (0.32) |
+
+Before the quick answer for a field with none, the same three fights gave the
+looks -0.58, -0.47 and -0.48, and the whole tick -0.41, -0.07 and -0.33.
+
+`tools/perf_ab.py --mode combat --warmup 30 --duration 10 -- --stress-generated`,
+seed 3, did not show it. The checkouts were swapped for the second run, so main
+is the build the tool counts as the change there:
+
+| | rounds | soldiers, median paired change | whole tick | this change quicker (whole tick) |
+| --- | --- | --- | --- | --- |
+| this against main | 6 | +0.83 ms | +1.23 ms | 3 of 6 |
+| main against this | 8 | -0.13 ms | -0.39 ms | 3 of 8 |
+
+One round to the next differed by 2 to 6 ms either way, about ten times what is
+being measured, so 6 of 14 says nothing for or against it. In step on the same
+battle it is clear: 0.44 to 0.6 ms, some 2% of the tick, while grenades are
+flying, and nothing at other times. No gain in the whole tick's p95 was shown.
+
+Fights don't change: 85 of 85 fingerprints match main, and every behaviour
+counter (every 10 s; breach s2 and s4, town s2, attack s3, tactics s5, tank s1,
+trenches s2, naval s1, gdrill s1 and fire s1 for 60 s, AI battles on seeds 3 and
+7 every 15 s for 150 s, a 480-man fight on seed 11 for 50 s, with 1,167 dives and
+91 grenades picked up). Test: `grenade_watch.gd` has 1,800 looks among 45
+grenades thrown, picked up, thrown back and gone off between them, half of them
+from the very edge of 7.5 m, and needs the grenade the old search found.
+
+Next, same battle and wrapper: `Squad.building_contacts`, 0.45 to 0.65 ms a tick
+between 30 and 50 s. Its cost is the contacts, 100 to 160 a call; only one in five
+is in a house, and what share of those houses is within a man's 30 m was not
+measured. An early return for squads with no house about would save nothing here:
+there was one near nearly every squad that asked. `SightLines.sees_vehicle` is
+the largest call into the native side (0.77 ms for 169 calls, profiler on), and
+waits for #1082, which holds `sight_lines.rs` and `combat.gd`.
+
 ## The side's map intel picks the freshest reports in one native call (21 December 2026)
 
 Twice a second the host sums up both sides for the map (`Rules.team_summary`),

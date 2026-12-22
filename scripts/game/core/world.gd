@@ -166,6 +166,7 @@ var vehicles: Array[Vehicle] = []
 var structures: Array[Structure] = []
 var projectiles: Array[Projectile] = []
 var smoke_projectiles: Array[Projectile] = []
+var grenades := GrenadeWatch.new(self)  # the hand grenades among them, by where they lie
 var drones: Array = []
 var pets: Array = []  # village dogs and cats (Pet)
 
@@ -970,6 +971,7 @@ func _register(e: Entity) -> void:
 
 
 func refresh_smoke_projectile(e: Projectile) -> void:
+	grenades.changed()
 	if combat:
 		combat.smoke_changed()
 	if e.ptype == ProjectileKind.SMOKE and not e.gone:
@@ -1050,6 +1052,7 @@ func _forget_structure(e: Structure) -> void:
 ## (despawn) A projectile out of the lists (smoke clears the sight lines).
 func _forget_projectile(e: Projectile) -> void:
 	projectiles.erase(e)
+	grenades.changed()
 	if e.ptype == ProjectileKind.SMOKE and combat:
 		combat.smoke_changed()
 	smoke_projectiles.erase(e)
