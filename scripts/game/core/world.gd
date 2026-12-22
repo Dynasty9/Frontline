@@ -183,7 +183,6 @@ var perception: RefCounted
 # are now and hands them back. A unit taken off the field during the tick
 # (despawn) is forgotten.
 var grid: RefCounted
-var _grid_ents: Array[Entity] = []
 var _grid_xz := PackedFloat64Array()
 var _grid_team := PackedInt32Array()
 var _grid_soldier := PackedByteArray()
@@ -2184,11 +2183,13 @@ func _rebuild_grid() -> void:
 		contact_values.append(pos.x)
 		contact_values.append(pos.z)
 		contact_values.append(factor)
-	_grid_ents.assign(ents)
+	# (the native grid takes any list and keeps its own copy of who is in
+	# it: copying ~500 men into a typed list first checked each one's class
+	# every tick, for nothing)
 	_grid_xz = xz
 	_grid_team = team
 	_grid_soldier = soldier
-	grid.rebuild(HCELL, _grid_ents, _grid_xz, _grid_team, _grid_soldier)
+	grid.rebuild(HCELL, ents, _grid_xz, _grid_team, _grid_soldier)
 	contact_values = terrain.conceal_contacts(contact_meta, contact_values)
 	perception.rebuild(contact_meta, contact_values)
 

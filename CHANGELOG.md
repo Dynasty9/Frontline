@@ -4,6 +4,169 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.9.1: Lighter shadows for distant soldiers
+
+*22 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.1)
+
+### Improved
+
+#### Lighter shadows for distant soldiers
+
+The shadows of soldiers far from the camera were drawn in as much detail as the soldiers themselves. They now take about a third fewer triangles in a big firefight, and look the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- Distant soldiers are drawn in groups, and the sun draws each group again for its shadow, up to four times. Those
+  shadows now come from a plainer shape of each man. The men themselves are drawn as before.
+- In three test battles that took away between a quarter and a half of the triangles drawn for those shadows.
+
+</details>
+
+#### Lighter shadows for nearby soldiers
+
+Soldiers near the camera cast their shadows in as much detail as they were drawn themselves. Those shadows now take about a third fewer triangles in a big firefight, and look the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- The sun draws each soldier again for his shadow, up to four times. The shadow now comes from a plainer shape of him
+  that moves with him. The soldier himself is drawn as before.
+
+</details>
+
+#### Fewer triangles in tank tracks
+
+The tracks of an Abrams or a Bradley, seen from 20 to 50 metres away at High, now take under a third of the triangles they did, and look the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- Each track is some eighty separate shoes, and at the usual camera distances every one was drawn with its rounded
+  edges and pin heads. A tank's two tracks took three times the triangles of its hull.
+- Past the distance where those edges are smaller than a pixel or two, the shoes are now drawn with square ones, in the
+  picture and in their shadows.
+
+</details>
+
+#### No more shadows drawn where you can't see them
+
+Woods, houses and river banks beside and behind the view were drawn into the sun's shadows every frame, though their shadows fell off the screen. They are now left out, and the picture is the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- That takes away 11 to 27 percent of all the triangles drawn for shadows in a battle, most when the camera is high up.
+- Anything out of view whose shadow does reach into it still casts one: a tall pine just off the edge of the screen, or
+  a hillside wood when the sun is low.
+
+</details>
+
+#### Shorter freeze when a nuclear strike lands
+
+The picture still froze for a moment as a nuclear strike brought a street down. That freeze is now shorter.
+
+<details>
+<summary>Explore this change</summary>
+
+- The burst, the rubble and the debris left lying about look the same.
+- When a house loses its lights, its walls and roof go dark one after another over a few frames instead of all in one.
+
+</details>
+
+#### Less CPU work in crowded firefights
+
+Soldiers spend less time finding nearby enemies, checking their weapons and tracking rounds that pass close enough to make them duck. The game also updates what each side can see and where its troops expect danger more quickly, at the same intervals.
+
+#### No freeze when an aircraft is called in
+
+Calling in a strike jet, gunship, drone or transport stopped the picture for up to half a second, every time, whichever side called it. The aircraft is now made ready before it can be called.
+
+<details>
+<summary>Explore this change</summary>
+
+- The A-10 was the worst, at about half a second.
+- Aircraft arrive as quickly as before, and look the same.
+
+</details>
+
+#### Smaller hitch from tanks with their turret blown off
+
+The picture could catch for a moment as a wreck with its turret lying beside it first appeared. That catch is now about half as long.
+
+<details>
+<summary>Explore this change</summary>
+
+- It happened when a tank's ammunition went up, and when the camera first reached an old hulk that had lost its turret.
+- The wrecks look the same, and the turret lies where it did.
+
+</details>
+
+#### No hitch at the first tank wreck of a battle
+
+The picture could freeze for a moment when the first burnt-out tank of a battle came into view. What it needs is now read while the battle loads.
+
+<details>
+<summary>Explore this change</summary>
+
+- It happened once a battle, when the camera first reached a burnt-out tank.
+- Vehicles and wrecks look the same.
+
+</details>
+
+#### No freeze when a vehicle you ordered arrives
+
+The picture could stop for up to a third of a second as the first tank, helicopter or other vehicle of its kind was delivered. It is now made ready while it's on order.
+
+<details>
+<summary>Explore this change</summary>
+
+- It happened with the first of each kind you ordered from a factory, helipad or dock.
+- Vehicles take as long to arrive as before, and look the same.
+
+</details>
+
+#### Squads pick out nearby threats faster
+
+In a crowded firefight, soldiers can usually decide where to watch by checking just the four nearest reports. If several of those enemies have fallen, the squad looks farther down the list.
+
+#### Less work to find nearby enemies
+
+In crowded firefights, soldiers reuse space for tracking nearby units and picking out the seven closest threats.
+
+<details>
+<summary>Explore this change</summary>
+
+Soldiers still check the same enemies in the same order, even when several are equally close.
+
+</details>
+
+### Fixed
+
+#### Scaffolding comes down when construction finishes
+
+In multiplayer, buildings could stay partly underground and surrounded by timber framing on a joining player’s screen. They now rise fully into place when the crew finishes work.
+
+#### Scaffolding stays with the building
+
+Moving the camera away from a construction site could leave timber framing visible on its own. The framing now disappears and returns with the unfinished building.
+
+#### Mission autopilot in Skyhook and Kingpin
+
+In Skyhook, the Nyx looks for another shot after backing away from armour. In Kingpin, the autopilot holds one Hunter back to cover the return trip.
+
+#### No hitch at the first steps seen up close
+
+The first soldiers you saw up close could make the picture catch as they began to walk, run or sidestep. Their moves are now made ready while the battle loads.
+
+<details>
+<summary>Explore this change</summary>
+
+- It happened early in the first battle after starting the game, once for each way of moving.
+- Soldiers look and move the same.
+
+</details>
+
 ## v2.9.0: Machine-gun sections and sniper teams
 
 *20 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.0)
