@@ -131,8 +131,8 @@ func _lamp(p: Vector3) -> OmniLight3D:
 ## when nothing is lit or nothing is wet, and is a stub in the browser's
 ## renderer.
 func test_the_ground_roads_and_streets_draw_the_reflection() -> void:
-	check(Atmosphere.GROUND_SHADER.contains("EMISSION += wet_light_streaks(wpos, n, CAMERA_POSITION_WORLD, ROUGHNESS, wet_k)"), "the ground draws it")
-	check(Atmosphere.GROUND_SHADER.contains("float wet_k = max(puddle, wet *"), "on the ground's puddles and wet film only")
+	check(Atmosphere.GROUND_SHADER.contains("EMISSION += wet_light_streaks(wpos, n, CAMERA_POSITION_WORLD, ROUGHNESS, g_wet_k)"), "the ground draws it")
+	check(Atmosphere.GROUND_SHADER.contains("g_wet_k = max(puddle, wet *"), "on the ground's puddles and wet film only")
 	check(Atmosphere.ROAD_SHADER.contains("EMISSION += wet_light_streaks(") and Atmosphere.ROAD_SHADER.contains("(wet * 0.55 + pud2 * 0.45) * paved"), "the town's road ribbons draw it")
 	check(Mats.SURFACE_SHADER.contains("EMISSION += wet_light_streaks(") and Mats.SURFACE_SHADER.contains("wet * 0.55 + pud * 0.45"), "the street paving draws it")
 	# and the stone beside the road soaks with it, so a town reads wet from above
