@@ -43,7 +43,8 @@ func _ready() -> void:
 	# (the wear map and the battle scars are Forward+ only, behind
 	# CURRENT_RENDERER: the browser's renderer has no texture unit to spare for them;
 	# the decal atlas's slot is the browser's only, and nothing reads it: ShaderBudget.DECAL_SLOT)
-	var wear := Atmosphere.GROUND_SHADER.count("uniform sampler2D ground_wear") + Atmosphere.GROUND_SHADER.count("uniform sampler2DArray battle_scars") + Atmosphere.GROUND_SHADER.count("uniform sampler2D %s" % ShaderBudget.DECAL_SLOT_NAME)
+	# (the colour cache's textures are only compiled in behind GROUND_CACHE)
+	var wear := Atmosphere.GROUND_SHADER.count("uniform sampler2DArray ground_cache_") + Atmosphere.GROUND_SHADER.count("uniform sampler2D ground_wear") + Atmosphere.GROUND_SHADER.count("uniform sampler2DArray battle_scars") + Atmosphere.GROUND_SHADER.count("uniform sampler2D %s" % ShaderBudget.DECAL_SLOT_NAME)
 	assert(Atmosphere.GROUND_SHADER.count("uniform sampler") - wear == 12, "Beach detail must reuse the existing terrain sampler budget")
 	var Asphalt: Texture2D = preload("res://assets/town/road_damaged_clean_surface.png")
 	var original := Image.new()
