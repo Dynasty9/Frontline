@@ -8,8 +8,8 @@ extends RefCounted
 
 
 static func react_grenade(s: Soldier, dive_only: bool) -> bool:
-	for g in s.world.projectiles:
-		if g.ptype != ProjectileKind.FRAG or g.held_by != null:
+	for g: Projectile in s.world.grenades.about(s.position):
+		if g.held_by != null or g.gone:
 			continue
 		var d := Defs.flat(g.position - s.position).length()
 		if d > 7.5:

@@ -487,6 +487,35 @@ At a quarter, as hulls and houses cast (`SHADOW_LOD_BIAS`), it was 0.62M where
 half was 1.69M and all of it 2.52M, but a man's long shadow under a low sun
 was plainly thinner, so that was not kept.
 
+**Done (how fast a man's limbs move, worked out when he dies, 21 December
+2026).** In an AI battle of about 50 men the "soldiers" row, posing the men near
+the camera, is the largest part of the view's scripts: 3.3 to 3.5 ms of a 17 ms
+frame, about 7 men posed a frame. After every pose `capture_motion` worked out
+the speed and spin of 14 limbs, which only his ragdoll reads, once. The last two
+poses are now kept as they stand and the sums made when they're asked for. Both
+ways switched every 20 frames of one battle (2-core cloud VM, the stand-in
+renderer, `--local-server --aivai`, each block against the mean of its
+neighbours):
+
+| Seed | One capture | "soldiers", ms a frame | Men posed a frame |
+| --- | --- | --- | --- |
+| 3 | 44 -> 9 us | -0.14 (SE 0.04), lower in 97 of 139 | +0.23 (SE 0.07) |
+| 7 | 42 -> 9 us | -0.09 (SE 0.04), lower in 89 of 136 | +0.24 (SE 0.06) |
+
+On this machine the frame's posing time (`POSE_BUDGET_US`) is always spent, so
+part of what is saved goes on posing men more often, not on the frame.
+
+**Looked at the same day and left:**
+
+- **Judge a view script in `--aivai`, not only in the stress battle.** Distant
+  soldiers are the largest row in the stress battle (4.5 to 5.9 ms) and 0.4 to
+  0.5 ms in an AI battle; the order of battle is 0.9 to 1.8 against 0.3.
+- **Writing a distant man's place as three `Vector4` rows** rather than twelve
+  floats (`SoldierViewBatch._place`): 0.65 -> 0.52 us a man, under 0.1 ms a frame.
+  The loop round it is ten small costs, none over 0.8 ms in the stress battle.
+- **The minimap's grid**, redrawn every fourth frame: 0.07 ms a frame.
+- **Air layers**: eight steps, none over 0.5 ms a frame in the stress battle.
+
 **The renderer's triangle counts leave out a MultiMesh's copies.** Measured in
 Forward+ on Godot 4.8: `RENDER_INFO_PRIMITIVES` counts one instance for each
 MultiMesh draw (a wall of 390 bags at 288 triangles counts as 288). Multiply by
