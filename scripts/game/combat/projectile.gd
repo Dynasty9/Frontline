@@ -864,6 +864,7 @@ func release_throw(s: Soldier, pos: Vector3) -> void:
 	thrown_back += 1
 	var from := s.position + Vector3(0, 1.7, 0)
 	position = from
+	world.grenades.changed()
 	vel = world.combat.ballistic_vel(from, pos)
 
 

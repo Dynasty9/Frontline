@@ -715,8 +715,34 @@ func _part(what: String, since: int) -> void:
 		_parts += "; %s %.1f" % [what, (Time.get_ticks_usec() - since) / 1000.0]
 
 
+## Walls and roofs whose house has lost its lights, still drawn with their lamps
+## lit: each is built again without them, in the order they went out, as many a
+## frame as fit in DARK_BUDGET_US (one at least). A strike on a village puts out
+## every house in it at once: done in the frame they went out, that held it up
+## for 50 to 70 ms, and a single house for 20 to 50. Under a heavy strike
+## most have fallen before their turn comes, and are never built again at all.
+var _going_dark: Array[Structure] = []
+const DARK_BUDGET_US := 3000
+
+
+func lamps_out(st: Structure) -> void:
+	_going_dark.append(st)
+
+
+func _put_lamps_out() -> void:
+	var until := Time.get_ticks_usec() + DARK_BUDGET_US
+	while not _going_dark.is_empty() and Time.get_ticks_usec() < until:
+		var st: Structure = _going_dark.pop_front()
+		# (fallen since, put away, or built again already for something else)
+		if not st.gone and st.model != null and st._lit_glass:
+			st._rebuild_model()
+
+
 func _process(_dt: float) -> void:
 	var started := Time.get_ticks_usec()
+	if not _going_dark.is_empty():
+		_put_lamps_out()
+		_part("lamps out", started)
 	if _images_due:
 		_images_due = not VehicleMaterials.take_read()
 	if world.cam:
