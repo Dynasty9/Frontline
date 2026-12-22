@@ -4372,6 +4372,23 @@ on. In the tick itself: what is left of `VehicleGunnery._candidates` and
 `VehicleBrain._threat_near`, 0.26 ms between them with 20 vehicles (profiler on),
 and the soldiers' own tick once #1082 lets go of `soldier.gd`.
 
+## Ground colour cache (GroundCache)
+
+The ground's colour work (about 9-13 ms a frame at Cinematic on the Mac, 11.9 ms on the PC at 1440p) is baked into a clipmap of eight rings, 2048 texels across each, 2 cm a texel in the finest. Each pixel at least 20 m away reads the finest ring that is no finer than half its footprint's width. It takes up to four taps along the footprint's length, as anisotropic filtering does, and reads the colour through a Catmull-Rom cubic. Ring middles sit ahead of the camera (FL_GC_AHEAD 0.75 of their reach), because ground behind the camera is never seen. Only tiles inside the view are baked, rings finer than the camera can use are skipped, and stale tiles are re-baked on one frame in four. On for High, Ultra and Cinematic, at about 1 GB of video memory.
+
+Mac M4 Pro, 1728x1080 Cinematic:
+
+| Camera | Off | On |
+|---|---|---|
+| Still: frame p50 | 47.7 ms | 42.5 ms |
+| Moving, fixed path: frame p50 | 50.5 ms | 46.0 ms |
+| Moving, fixed path: frames over 50 ms | about 550 | about 210 |
+
+- Neither added shimmer nor wrong tiles.
+- Distant cached grass keeps about 80% of its local contrast.
+
+Switches: FL_NO_GROUND_CACHE, FL_DEBUG_GROUND_CACHE, FL_GROUND_CACHE_TINT, FL_GROUND_CACHE_SHARP, FL_GROUND_CACHE_FLOOR, FL_GC_*.
+
 ## Which of a squad's contacts are in a house, asked natively (21 December 2026)
 
 A man deciding whether to storm a house (`SoldierBrain.can_breach`) asks his
