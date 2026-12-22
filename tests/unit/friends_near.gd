@@ -53,7 +53,7 @@ func _squad(world: World, rng: RandomNumberGenerator, team: int, straight := fal
 func _centres_known(world: World) -> Array:
 	var out := []
 	for sq: Squad in world.squads.values():
-		if sq._centroid_t == world.time:
+		if sq.body.middle_t == world.time:
 			out.append(sq.sid)
 	return out
 
@@ -86,7 +86,7 @@ func test_the_same_friends_and_centres_as_checking_every_squad() -> void:
 		var worked_out := _centres_known(world)
 		for sq: Squad in world.squads.values():
 			if not known.has(sq.sid):
-				sq._centroid_t = -1.0
+				sq.body.middle_t = -1.0
 		var now := SquadBrain._friends_near(q, r)
 		eq(now == 0, before == 0, "no friends, or some (trial %d)" % trial)
 		eq(mini(now, 3), mini(before, 3), "friends up to three (trial %d)" % trial)
@@ -94,6 +94,68 @@ func test_the_same_friends_and_centres_as_checking_every_squad() -> void:
 		counts[mini(before, 3)] += 1
 	# (the trials see no friends, a few and more than three)
 	check(counts[0] > 0 and counts[3] > 0, "a spread of answers: %s" % counts)
+
+
+## Squad.centroid as it was in script: its members in turn.
+func _middle_in_script(sq: Squad) -> Vector3:
+	var c := Vector3.ZERO
+	var n := 0
+	for m in sq.members:
+		if is_instance_valid(m) and not m.gone and m.life != Soldier.Life.DEAD and m.life != Soldier.Life.HIDDEN:
+			c += m.position
+			n += 1
+	return sq.order_pos if n == 0 else c / n
+
+
+## Men join, change squads, die, hide, leave the battle and are freed, and each
+## squad's middle stays what its members make it, to the bit.
+func test_a_squads_middle_is_its_members() -> void:
+	var world := World.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var squads: Array[Squad] = []
+	var men: Array[Soldier] = []
+	for i in 8:
+		var sq := world.new_squad(i % 2, 0, "rifle")
+		sq.order_pos = Vector3(i, 2.0, -i)
+		squads.append(sq)
+	var empty := 0
+	for trial in 600:
+		world.time += 1.0 / 30.0
+		var sq := squads[rng.randi_range(0, squads.size() - 1)]
+		match rng.randi_range(0, 6) if men.size() > 12 else 0:
+			0, 1:
+				var man := Soldier.new()
+				man.world = world
+				man.position = Vector3(rng.randf_range(-900.0, 900.0), rng.randf_range(0.0, 60.0), rng.randf_range(-900.0, 900.0))
+				sq.add(man)
+				men.append(man)
+			2:
+				var man := men[rng.randi_range(0, men.size() - 1)]
+				if man.squad != null:
+					man.squad.remove(man)
+				sq.add(man)
+			3:
+				men[rng.randi_range(0, men.size() - 1)].life = rng.randi_range(0, 5)
+			4:
+				var man: Soldier = men.pop_at(rng.randi_range(0, men.size() - 1))
+				man.gone = true  # (as World.despawn)
+				if man.squad != null:
+					man.squad.members.erase(man)
+				if rng.randf() < 0.5:
+					man.free()
+			5:
+				for man in men:
+					man.position += Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0))
+			6:
+				for man in sq.members:
+					man.life = Soldier.Life.DEAD
+		world.time += 1.0 / 30.0
+		for o in squads:
+			var by_members := _middle_in_script(o)
+			empty += int(by_members == o.order_pos)
+			eq(o.centroid(), by_members, "its middle (trial %d)" % trial)
+	check(empty > 0, "some squads with nobody left to take it from")
 
 
 func _man_at(world: World, sq: Squad, at: Vector3) -> void:

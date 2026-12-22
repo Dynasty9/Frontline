@@ -5,21 +5,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import dgram from "node:dgram";
 import { ROOT } from "./lib/game.mjs";
-
-async function freePort() {
-  const socket = dgram.createSocket("udp4");
-  await new Promise((resolve) => socket.bind(0, "127.0.0.1", resolve));
-  const port = socket.address().port;
-  await new Promise((resolve) => socket.close(resolve));
-  return port;
-}
+import { freeUdpPort } from "./lib/ports.mjs";
 
 // Runs the lobby; `readyAfter`: seconds the second player waits, once the
 // countdown shows, before pressing Ready (-1: never). Resolves to each one's output.
 async function lobby(t, readyAfter) {
-  const port = await freePort();
+  const port = await freeUdpPort();
   const exe = process.env.GODOT || "godot";
   const base = ["--headless", "--path", ROOT, "--script", "tests/fixtures/lobby-ready.gd", "--", `--port=${port}`];
   const out = { host: "", able: "", baker: "" };

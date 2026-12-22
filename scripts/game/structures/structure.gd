@@ -212,6 +212,7 @@ func is_player_building() -> bool:
 
 
 func apply_props(d: Dictionary) -> void:
+	var was_built := built
 	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
 	var light := d.has("burnt") or d.has("door") or d.has("pos") or d.has("yaw") or d.has("size") or d.has("variant") or d.has("toss")
 	if light:
@@ -297,6 +298,8 @@ func apply_props(d: Dictionary) -> void:
 			_start_toss()
 	if not srv and not parts.is_empty() and (d.has("toss") or d.has("built")):
 		_compute_cover_pts()  # thrown somewhere else, or finished: its fighting positions moved
+	if built and not was_built:
+		_construction_changed()
 	if skind == StructureKind.TRENCH and not parts.is_empty():
 		_trench_changed(old_depth)
 	if skind == StructureKind.BRIDGE and (d.has("built") or d.has("progress")):
@@ -311,8 +314,8 @@ func apply_props(d: Dictionary) -> void:
 	if d.has("dark"):
 		var was_dark := dark
 		dark = d.dark
-		if dark and not was_dark and model and _lit_glass:
-			_rebuild_model()  # the same walls with the lamps out
+		if dark and not was_dark:
+			_lamps_out()
 	if d.has("holes"):
 		holes = d.holes
 		if model:
@@ -469,6 +472,8 @@ func set_view_active(value: bool) -> void:
 		_update_wreck_soot()
 	if model:
 		model.visible = value
+	if _scaffold:
+		_scaffold.visible = value
 	if not srv and body:
 		body.collision_layer = Defs.L_COVER if value else 0
 	if is_instance_valid(_fire_fx):
@@ -2569,26 +2574,39 @@ func write_state(b: StreamPeerBuffer) -> void:
 
 
 func read_state(b: StreamPeerBuffer) -> void:
-	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
-	hp = b.get_u16() / 65535.0 * max_hp
-	progress = b.get_u8() / 255.0
+	var health := b.get_u16()
+	var construction := b.get_u8()
 	var t := b.get_8()
-	cap_prog = b.get_u8()
-	cap_team = b.get_8()
-	supply = b.get_u16()
+	var capture := b.get_u8()
+	var capturing_team := b.get_8()
+	var stock := b.get_u16()
 	var f := b.get_u8()
-	vis_mask = b.get_u8()
-	seen_mask = b.get_u8()
-	queue_frac = b.get_u8() / 255.0
-	inside_n = b.get_u8()
+	var visibility := b.get_u8()
+	var seen := b.get_u8()
+	var production := b.get_u8()
+	var occupants := b.get_u8()
 	var nb := b.get_u8() / 255.0
+	var town_intact := b.get_u8() / 255.0 if skind == StructureKind.TOWN else intact
+	# Completion arrives reliably on a separate channel. An unfinished
+	# snapshot for the same building can only be older, even during loading.
+	if built and (f & 1) == 0:
+		return
+	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
+	hp = health / 65535.0 * max_hp
+	progress = construction / 255.0
+	cap_prog = capture
+	cap_team = capturing_team
+	supply = stock
+	vis_mask = visibility
+	seen_mask = seen
+	queue_frac = production / 255.0
+	inside_n = occupants
 	if nb != burn:
 		if OS.has_environment("FL_DEBUG_FIRE") and (nb <= 0.0) != (burn <= 0.0):
 			print("FIRE client %s %d %s" % [skind, eid, "alight" if nb > 0.0 else "out"])
 		burn = nb
 		_burn_view()
-	if skind == StructureKind.TOWN:
-		intact = b.get_u8() / 255.0
+	intact = town_intact
 	var was_built := built
 	built = (f & 1) != 0
 	wrecked = (f & 2) != 0
@@ -2600,16 +2618,24 @@ func read_state(b: StreamPeerBuffer) -> void:
 	if t != team:
 		team = t
 		_recolor()
-	if was_built != built or not built:
+	if built != was_built:
+		_construction_changed()
+	elif not built:
 		_update_visual()
-	if built and not was_built and not srv and world.has_view and view_active:
-		_make_body()
 	_trench_changed(old_depth)
-	if built != was_built and world.terrain:
-		world.terrain.structure_changed(self, true)
 	if skind == StructureKind.BRIDGE:
 		_bridge_check()
 	_ford_check()
+
+
+## Either the reliable properties or a snapshot can announce completion first.
+## The second update will already see a finished building.
+func _construction_changed() -> void:
+	_update_visual()
+	if built and not srv and world.has_view and view_active:
+		_make_body()
+	if world.terrain:
+		world.terrain.structure_changed(self, true)
 
 
 # --- visuals -----------------------------------------------------------------------
@@ -2805,9 +2831,21 @@ func go_dark() -> bool:
 	dark = true
 	net_dirty = true
 	world.push_props(self, {"dark": true})
-	if world.has_view and model and _lit_glass:
-		_rebuild_model()
+	if world.has_view:
+		_lamps_out()
 	return true
+
+
+## (view) The same walls with the lamps out, if any of them showed. A house goes
+## dark all at once and each wall of it takes a few milliseconds to build again,
+## so in a battle they wait their turn (StructureView.lamps_out).
+func _lamps_out() -> void:
+	if model == null or not _lit_glass:
+		return
+	if world and world.loaded and world.structure_view:
+		world.structure_view.lamps_out(self)
+	else:
+		_rebuild_model()
 
 
 ## Whether `p` is on this floor (or within `margin` of its edge, where its
@@ -3390,6 +3428,7 @@ func _vis_height() -> float:
 
 func _build_scaffold(h: float) -> void:
 	_scaffold = Node3D.new()
+	_scaffold.visible = view_active
 	add_child(_scaffold)
 	var hx := foot.x + 0.45
 	var hz := foot.y + 0.45

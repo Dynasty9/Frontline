@@ -2768,6 +2768,56 @@ a fifth of the searches left are pairs first asked about in play, though the
 map's build has been over every square once: see whether it could hand its
 answers over.
 
+## Only ground that changed is told to the routes (19 December 2026)
+
+When something is built or brought down, the cover map works out the cells
+round it again, up to 2,500 a tick (`TerrainMap.tick`). With that many it was
+the longest part of the tick: 35 ms, of which 27 went on telling the routes of
+every cell looked at, changed or not. Nearly all come out as they went in, and
+the routes then worked out the weights they already had (`Nav._recompute`) and
+dropped them (`HNav.mark_dirty`).
+
+Only a cell whose rubble or trench came out otherwise is told now, as loading
+already did. Whatever else changes a cell (craters, trees, roads, fords, fires,
+the structure itself) tells the routes when it happens.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, AI battle on a 2048 m map, a
+nuclear strike's burst set off over the middle town at 22 s by a temporary line.
+The five seconds from the burst (154 ticks), main at b84035f and this in turn,
+three runs each:
+
+| | main | this |
+| --- | --- | --- |
+| seed 3: worst tick | 50 / 47 / 45 ms | 42 / 47 / 39 ms |
+| seed 7: worst tick | 52 / 52 / 55 ms | 48 / 45 / 50 ms |
+| seed 3: p99 | 47 / 44 / 43 ms | 27 / 28 / 29 ms |
+| seed 7: p99 | 47 / 48 / 50 ms | 34 / 32 / 35 ms |
+| seed 3: ticks over 33 ms | 24 / 24 / 20 | 1 / 1 / 2 |
+| seed 7: ticks over 33 ms | 22 / 22 / 26 | 7 / 1 / 8 |
+| seed 7: ticks over 50 ms | 2 / 2 / 3 | 0 / 0 / 0 |
+
+The blast comes down over about a second (#951), and every tick of that had
+cover to work out.
+
+Sixteen bombs on the same town, one every four ticks, gain little: their worst
+ticks (28 to 32 ms either way, one run each) are the structures coming down, not
+the cover.
+
+Fights don't change: 76 of 76 fingerprints match main (every 10 s; AI battles
+on seeds 3 and 7 for 180 s, attack s3, breach s2, trenches s2, tactics s5, town
+s2, firemission s1 for 60 s, nuke s1 for 40 s). In eight longer battles every
+cell passed over was told to the routes after all, as a check: 49,718 of them,
+and none changed anything. Test: `map_loading.gd`.
+
+Looked at and left (measured before #983): men sent where there is no way at all (both banks of a river
+with its bridge down) search all the ground they can reach, 9 ms a man on the
+`bridge_down` scenario's map, since `NavRaster.disconnected` never learns of a
+way closed. With every bridge down in AI battles on seeds 3 and 7 and in
+Bridgehead there was still a way round and no such search took 4 ms, so it isn't
+worth a relabelling yet.
+
+Next: `rules + fog` in the second after a strike, about 20 ms a tick over a town.
+
 ## A man walking asks only what his walk needs (19 December 2026)
 
 On the march the weapon tick was the dearest script function of all: 1.4 ms a
@@ -3089,3 +3139,1235 @@ listing who is near (about 9). `Combat.ground_blocks` is still called back from
 native code for each line the rays leave open, 7 a tick at 9 us.
 `Squad.centroid` is worked out for every squad of a side each time one of them
 weighs its morale (`SquadBrain._friends_near`, 0.4 ms with the profiler on).
+
+## A route search weighs a cell's eight ways on at once (20 December 2026)
+
+Repairing the route graphs as the ground changes was the largest cost outside
+the soldiers, squads and vehicles: 1.5 to 1.9 ms a tick in the busy stretch of a
+480-man fight on a generated map. Timed inside the game (profiler off) two
+thirds to three quarters of it was one native call, `ClusterCosts.costs_between`,
+5.5 times a tick at 200 us, and nearly all of that the searches: some 30 a tick.
+
+- Everything the search knows of a cell was in one record, and it went through
+  a cell's neighbours one by one, with two divisions and three or four `if`s
+  each, which the processor can't guess. Now each thing known has a list of its
+  own, the neighbours a cell can be left for are worked out as the ground is
+  loaded, and all eight are weighed at once; only those better reached from here
+  (two, as a rule) are looked at further.
+- Repairs, a route's two ends, its legs and a map's first costing all use this
+  search, so all of them gain.
+
+On 58,000 searches taken from a fight and a march, with nothing else running:
+25.0 -> 20.1 us and 22.1 -> 18.2 us each, every cost and every cell read the same.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated`, against main at d8adeec, each build with its own
+native library. Both builds side by side on the same battle, stepped one tick at
+a time in turn through the test port, 450 ticks, every battle on the same
+fingerprint throughout; ms by the world's own timers, main -> this:
+
+| case | started first | navigation rebuild | mean paired change (SE) | pathing | mean paired change (SE) | whole tick | mean paired change (SE) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 5, from 40 s | main | 1.82 -> 1.60 | -0.22 (0.01) | 1.70 -> 1.56 | -0.15 (0.01) | 26.11 -> 25.52 | -0.59 (0.11) |
+| combat, seed 3, from 50 s | this | 1.66 -> 1.51 | -0.15 (0.02) | 1.92 -> 1.85 | -0.07 (0.02) | 23.10 -> 23.04 | -0.06 (0.15) |
+| combat, seed 7, from 40 s | main | 1.80 -> 1.60 | -0.21 (0.02) | 1.82 -> 1.71 | -0.11 (0.02) | 26.41 -> 25.96 | -0.45 (0.18) |
+| march, seed 3, from 20 s | this | 0.76 -> 0.72 | -0.05 (0.01) | 0.65 -> 0.65 | +0.00 (0.01) | 17.06 -> 16.93 | -0.13 (0.08) |
+| main against itself, combat, seed 5, from 40 s | | 1.69 -> 1.67 | -0.01 (0.01) | 1.50 -> 1.50 | 0.00 (0.01) | 23.48 -> 23.33 | -0.14 (0.22) |
+
+`tools/perf_ab.py --rounds 6 -- --stress-generated`, seed 3 (combat `--warmup 40
+--duration 12`, the others 8 and 8), against main at cc57b0f, median paired
+change:
+
+| mode | navigation rebuild | faster in | pathing | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- | --- | --- |
+| combat | 1.57 -> 1.40 ms (-0.19) | 6 of 6 | 1.47 -> 1.38 ms (-0.07) | 6 of 6 | +0.09 ms | 3 of 6 |
+| march | 1.30 -> 1.13 ms (-0.18) | 6 of 6 | 1.19 -> 1.02 ms (-0.16) | 6 of 6 | -1.31 ms | 5 of 6 |
+| idle | 0.02 -> 0.02 ms | 4 of 6 | 0.01 -> 0.01 ms | 5 of 6 | -0.32 ms | 4 of 6 |
+
+So 9 to 14% off repairs and 4 to 14% off planning routes once squads are
+crossing the map, 0.2 to 0.4 ms a tick together, or 1 to 2% of it. That is less
+than the bench can tell from noise in the whole tick, and the whole-tick gains
+on the march and at rest are the bench's: idle asks for next to no routes.
+
+Fights don't change: 96 of 96 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1, roster s3 and bridge_ai s1 for 60 s, AI battles
+on seeds 3 and 7 for 150 s). `cluster_costs.gd` already holds the search to
+Godot's own, to the bit.
+
+Looked at and not worth it:
+- A blocked cell's weight is never read by a search, yet a change of it (a fire
+  in a house) makes the repairs forget the pairs that passed by it. That is 0.5
+  to 1.2% of the pairs forgotten.
+- Keeping the open list as bare slices, or the grid's width fixed when the search
+  is compiled: 3 to 6% better at best, near what two runs differ by.
+
+`HNav._intra`, listed as a next cost in some entries above, is no cost of a
+battle's. It links a new map's graph and nothing else. `tools/script_profile.py`
+counts its `--start` from the game's launch, loading included, so on a generated
+map `--start 25` caught the end of the load (12,288 calls in the window: three
+graphs of 4,096 squares). Use `--start 45` there, and look at the calls.
+
+Next: what's left of a repair is the searches (about 60%), then the links in
+script (`HNav._relink`, 0.4 ms a tick, 7 calls), where each step goes over every
+pair of the square's entrances again to find where the last one stopped. Of the
+pairs a repair asks for, 47% are answered from memory and 14% from the other
+vehicles' graph. Nearly every search is for a pair it knew until the ground
+changed: some 17 cells at a time, nine in ten of them a change of weight only.
+
+## The friends near a squad, counted on the squads' own rows (20 December 2026)
+
+Twice a second each squad's morale counts the friendly squads within 45 m
+(`SquadBrain._friends_near`), and that works out the middle of every squad of
+its side: some 160 asks of `Squad.centroid` a tick in a 480-man fight, 0.35 ms
+of the squads' 1.3 ms step with the profiler on, nearly all of it going over
+the men one by one in script.
+
+- A squad's row in the native table (`SquadBody`) keeps its roll: a man puts
+  himself on it and takes himself off as his `squad` is set, so it holds them in
+  the order of `Squad.members`, which the sum's last bit hangs on.
+  `SquadBody.middle` reads where each of them stands from the man himself, and
+  keeps the answer for the tick as the script did.
+- `SquadBody.friends_near` goes over the side's squads in one call. It works out
+  the same squads' middles as before, three friends found or not, as they are
+  kept for whoever asks later in the tick.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men + 20 vehicles, map
+2048, `--stress-generated` but for the flat row, against main at 1ffb457. Both
+builds side by side on the same battle, stepped one tick at a time in turn
+through the test port, 450 ticks from t=10 s, every battle on the same
+fingerprint throughout (checked every 5 s). The squads' step is by the world's
+own timer, the whole tick the game's main thread's CPU time; ms, main -> this:
+
+| case | started first | squads' step | mean paired change (SE) | whole tick | mean paired change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3 | main | 0.86 -> 0.73 | -0.12 (0.01) | 14.79 -> 14.64 | -0.15 (0.05) |
+| combat, seed 5 | main | 0.80 -> 0.68 | -0.12 (0.02) | 15.88 -> 15.68 | -0.20 (0.05) |
+| combat, seed 7 | this | 0.82 -> 0.72 | -0.10 (0.02) | 14.97 -> 15.13 | +0.16 (0.08) |
+| the same | main | 0.88 -> 0.75 | -0.13 (0.02) | 15.83 -> 15.80 | -0.03 (0.08) |
+| combat, seed 3, flat | main | 0.89 -> 0.75 | -0.13 (0.02) | 13.68 -> 13.42 | -0.27 (0.05) |
+| march, seed 3 | main | 1.81 -> 1.56 | -0.25 (0.04) | 15.38 -> 15.29 | -0.09 (0.06) |
+| the same | this | 1.87 -> 1.61 | -0.26 (0.03) | 15.67 -> 15.51 | -0.16 (0.07) |
+| the same | main | 1.78 -> 1.53 | -0.25 (0.03) | 14.92 -> 14.83 | -0.09 (0.07) |
+| march, seed 5 | this | 1.87 -> 1.54 | -0.33 (0.04) | 17.61 -> 17.09 | -0.52 (0.09) |
+| march, seed 7 | main | 1.99 -> 1.66 | -0.33 (0.04) | 16.72 -> 16.60 | -0.12 (0.07) |
+| idle, seed 3 | main | 0.88 -> 0.70 | -0.18 (0.02) | 6.65 -> 6.29 | -0.36 (0.05) |
+| main against itself, combat, seed 5 | | 0.83 -> 0.83 | +0.00 (0.02) | 16.33 -> 16.40 | +0.07 (0.09) |
+
+`tools/perf_ab.py --rounds 6 --warmup 10 --duration 8 --system squads --system
+"tick total" --system "tick p50" -- --stress-generated`, seed 3, against a
+checkout of main with its own native library, median paired change:
+
+| mode | squads | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| combat | 0.98 -> 0.78 ms (-0.17) | 6 of 6 | -0.44 ms | 5 of 6 |
+| march | 1.93 -> 1.71 ms (-0.24) | 6 of 6 | +0.37 ms | 2 of 6 |
+| march, the checkouts swapped | 2.16 -> 1.81 ms (-0.39) | 6 of 6 | -0.57 ms | 4 of 6 |
+
+Run again with main at 1732991 merged in, the same way: squads' step -0.15 to
+-0.16 ms in combat and -0.29 to -0.30 on the march; whole tick, combat -0.13
+(0.10), -0.28 (0.07) and -0.27 (0.08) on seeds 5, 3 and 7, march -0.37 (0.08)
+and -0.20 (0.08) on seeds 3 and 5, this build started first in three of the
+five. `perf_ab.py`, combat: squads 0.97 -> 0.81 ms, faster in 6 of 6; whole tick
+-0.17, faster in 3 of 6.
+
+So the squads' step costs 12 to 20% less, 0.1 to 0.3 ms: about 1% of a fighting
+or marching tick, which is at the edge of what the bench tells from noise there
+(the march at real speed went with whichever checkout held this build).
+
+Fights don't change: 102 of 102 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1, roster s3, sling s1 and bridge_ai s1 for 60 s,
+AI battles on seeds 3 and 7 for 150 s). Test: `friends_near.gd` has men join,
+change squads, die, hide, leave and be freed 600 times over, and needs every
+squad's middle to be what its members make it, to the bit.
+
+Next (combat, profiler on): 161 looks at a vehicle a tick are 0.6 ms, nearly all
+of it rays; `SoldierBrain.can_breach` 0.46 for 51 calls, most of it
+`Squad.building_contacts`; `Soldier._sector_dir` 0.5 for 45; and on the march the
+squads' step is still 1.6 ms, twice what it is in a fight.
+
+## Giving soldiers less to do between decisions (20 December 2026)
+
+Against 2400e781, Godot 4.8 headless on Linux with each build's release
+extension. The script profiler put the soldier loop at 15.83 ms of a 21.9 ms
+profiled tick on the combat stress map. Weapon handling took 4.55 ms including
+the calls it made. Tracy was unavailable here. The timings below are without
+the script profiler.
+
+* A soldier due only to fight advances his think and fight clocks together in
+  his row. He checks again at his turn in case a shot, order or other change
+  since upkeep calls for his full tick. Between rounds a man in the open
+  still takes up his stance but can leave checking whom to shoot until ready.
+* A scan keeps the seven nearest contacts in a fixed array ordered by distance
+  and id. A sight check reads exposed points only until one is visible.
+* The unit grid walks the cells under a shot, checks the men's current side
+  and life and measures the gap to the round in three dimensions. The script
+  applies suppression in the original order. Empty trench maps skip the lookup.
+
+### Cost and repeatability
+
+Using tests/lib/game.mjs, start one process per build. Load scenario stress,
+480 soldiers and 20 vehicles, combat, 2048 m, seed 3. Step 60 ticks to warm up.
+Then step each process 15 ticks at a time for 40 pairs, reversing which goes
+first each pair. Read the main thread's user and system CPU time from Linux
+procfs around each step (10 ms resolution per block). Check the game hash
+after each block. For wall time, sample elapsed microseconds in
+World._note_tick_cost on both builds. Sampling was temporary.
+
+| 600 ticks each | Base | Change |
+| --- | ---: | ---: |
+| Main thread CPU including engine and test port, ms/tick | 22.25 | 20.58 |
+| Simulation wall time, median ms | 19.47 | 19.03 |
+| p95 ms | 33.52 | 26.98 |
+| p99 ms | 50.40 | 34.75 |
+| Over 33.33 ms / over 50 ms | 32 / 7 | 8 / 1 |
+
+CPU fell in 27 pairs, tied in 5 and rose in 8. The median paired reduction
+was 5.3%. The last three blocks were particularly slow on the base build.
+Treat tails and the overall CPU delta with caution. In six separate pairs
+stepping 250 ticks per build (ticks 60–240 timed), the median of run medians
+went from 17.77 to 17.06 ms, but pooled p95 rose from 32.95 to 40.38 ms.
+Wall times varied too much to claim a consistent improvement in spikes.
+
+All 40 block hashes matched, as did all 12 shorter runs at tick 250.
+A separate fixed 30 Hz run with the test port's fingerprint computed every
+tick matched for all 271 ticks. No decision frequency or graphics changes.
+
+## Shorter searches and fewer checks before a shot (20 December 2026)
+
+Against d4b8447, the Godot script profiler put 17.97 ms of a 25.4 ms
+combat tick in soldier updates. Weapon handling ran 278 times and took
+4.97 ms including callees. Nearby soldier lists were built 120 times and
+ground height requested 262 times per tick. These are profiled costs.
+
+- Wait for a chance to fire before checking the target, except when the
+  crew needs to turn the gun or a soldier has to time a peek.
+- Walk the grid directly for separation and melee. Read current positions,
+  sides and life in cell order. Overlapping soldiers still pick a direction
+  in script so the same men draw the same dice in the same order.
+- Reuse the ground sample under the same conditions as before, skip duplicate
+  sightings and refresh route weights for a whole cluster in one call.
+
+Godot 4.8 headless, Linux, release extension. Same timing method as above,
+480 soldiers and 20 vehicles, with both main threads pinned to CPU 3.
+Two runs starting the builds in opposite orders, alternating which stepped
+first each block. Warm up 60 ticks per case. Pool both runs below. CPU is
+the main thread including engine and test port, measured in 10 ms increments
+over 15 ticks. Median and p95 are elapsed simulation time per tick in ms.
+
+| Case | Ticks/build | Mean CPU before → after | Median before → after | p95 before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Combat, flat 2048 m, seed 3 | 1200 | 18.62 → 18.17 | 16.93 → 16.16 | 25.99 → 28.46 |
+| Combat, generated 1024 m, seed 5 | 720 | 18.79 → 18.40 | 17.59 → 17.16 | 23.82 → 24.09 |
+| March, flat 1024 m, seed 7 | 600 | 16.07 → 15.98 | 14.61 → 14.54 | 22.02 → 21.69 |
+| Idle, flat 1024 m, seed 7 | 480 | 7.88 → 7.71 | 6.66 → 6.37 | 10.62 → 10.35 |
+| All | 3000 | 16.43 → 16.11 | 15.90 → 15.42 | 24.02 → 24.22 |
+
+Mean main thread CPU fell by 1.9%. All 200 pairs matched at the end of
+each block. Typical combat ticks got shorter in both runs, but the slowest
+5% showed no consistent gain. These headless runs do not measure rendered FPS.
+The median paired CPU difference was zero at this sampling resolution.
+In the 2048 m fight p95 rose in both runs. Across the four cases, 38 ticks
+exceeded 33.33 ms before and 47 after. Investigate spikes separately before
+drawing conclusions about frame pacing.
+
+## Shortening periodic battle updates (20 December 2026)
+
+Against cebc817. Per-stage timing on the two combat maps above showed
+bursts every 13 ticks (visibility) and 31 ticks (danger). They coincide
+at tick 404. Keep both timers, tick order and the sequence of sightings.
+
+- Accumulate fixed-radius threats in one native pass per team. Round to
+  the map's precision after every contribution. Keep the first-touch
+  order and leave variable-radius nuclear zones in script.
+- When a cluster changes weight, use the route search's visitation
+  stamps to refresh affected points once. Only two-edge neighbours
+  use a changed weight in their own cost bound. Skip unchanged weights.
+- Apply the visibility results directly for soldiers on the two sides.
+  Their own side always sees them. Preserve the visibility mask, intel
+  timestamps, night spotting counters and replication flags.
+
+Godot 4.8 headless on Linux with release extensions. Same 480 soldiers,
+20 vehicles, 60 warm-up ticks and alternating 15-tick blocks. Both main
+threads pinned to CPU 3. Temporary timing around the two updates and the
+whole tick in both builds. A tick doing both counts once in the combined
+sample. Times are milliseconds. These runs measure simulation only.
+
+Two runs with launch order reversed, 600 measured ticks on the 2048 m
+flat map (seed 3) and 360 on the 1024 m generated map (seed 5) per run.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Danger update median (64 calls) | 3.09 | 1.97 |
+| Visibility median (148 calls) | 2.49 | 2.20 |
+| Whole tick with either update, median (208 ticks) | 20.62 | 19.47 |
+| Whole tick with either update, p95 | 31.40 | 26.89 |
+| All 1,920 ticks, median | 17.76 | 17.46 |
+| All ticks, p95 | 25.36 | 25.64 |
+| All ticks, p99 | 32.94 | 34.37 |
+| Ticks over 33.33 ms | 16 | 23 |
+| Ticks over 50 ms | 5 | 6 |
+
+All 128 paired end-of-block fingerprints matched.
+For ticks with either update, p95 fell on both maps (29.79 to 26.30 ms
+on flat ground and 33.03 to 29.98 ms on generated terrain). Across all
+ticks, p95 rose on flat ground (24.87 to 25.65 ms) and fell on generated
+terrain (26.11 to 25.25 ms). Mean main thread CPU fell from 19.10 to
+18.96 ms. Only tick 404 on generated terrain exceeded 33.33 ms in both
+baseline runs. No tick exceeded that budget in both runs of the change
+on the same map. Individual stalls varied across soldier, vehicle and
+squad updates. The aggregate tail worsened in this sample, so these
+measurements support a narrower gain in the periodic work only.
+
+## A moving hull, and a crew's look round, ask for less (20 December 2026)
+
+With the profiler on, a 480-man fight on a generated map spent 2.6 of its 25 ms
+a tick on 13 ground vehicles. Two parts of that were mostly spent finding out
+that there was nothing to do: 0.55 ms keeping hulls out of walls (47 us a move)
+and 0.52 ms for the crews to look round (650 us a look, 0.8 looks a tick).
+
+- A vehicle that moves asks what its hull touched on the way. It listed all that
+  stands near it, then tested each footprint in script, and in most moves found
+  none. The native index (`StructureGrid`) now knows each structure's footprint
+  and heading, and names only those the hull may touch (`touching`). What it
+  names goes through the same test in script as before, so the last word hasn't
+  moved. `HullContact.smash` asks the same way.
+- A crew went through its whole list again for each thing it looked at, those it
+  passes over as lately hidden included. Now the scores are sorted once.
+- Scoring what's in reach reads the crew's orders and place once a look, not
+  once for each man.
+- A vehicle close to enemy infantry was reported to a squad once for each of its
+  men. Now each squad is told once (`World.enemy_squads_near`).
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, 480 men, map 2048,
+`--stress-generated`, against main at 3488d64, each build with its own native
+library. Both builds side by side on the same battle, stepped one tick at a time
+in turn through the test port, 450 ticks, every battle on the same fingerprint
+throughout (checked every 5 s); ms, main -> this. The vehicles' step is by the
+world's own timer, the whole tick is the main thread's CPU time:
+
+| case | started first | vehicles' step | mean paired change (SE) | ticks quicker | whole tick, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 5, from 10 s | this | 2.41 -> 2.20 | -0.21 (0.01) | 85% | -0.09 (0.11) |
+| combat, seed 3, from 10 s | main | 2.16 -> 1.95 | -0.22 (0.02) | 77% | -0.45 (0.11) |
+| combat, seed 7, from 40 s | main | 2.77 -> 2.60 | -0.17 (0.03) | 77% | -0.01 (0.17) |
+| combat, seed 5, 60 vehicles | main | 5.74 -> 5.36 | -0.38 (0.03) | 81% | -0.18 (0.13) |
+| march, seed 5, from 10 s | this | 1.92 -> 1.81 | -0.11 (0.01) | 72% | +0.25 (0.09) |
+| the same | main | 1.70 -> 1.60 | -0.10 (0.01) | 72% | +0.05 (0.09) |
+| idle, seed 5, from 10 s | this | 0.51 -> 0.51 | 0.00 (0.01) | 45% | -0.07 (0.05) |
+
+The hull alone, before the crews' part: -0.16 (0.02), -0.10 (0.02) and -0.07
+(0.02) in combat on seeds 5, 3 and 7.
+
+`tools/perf_ab.py --rounds 6 --warmup 10 --duration 8 -- --stress-generated`,
+seed 3, against a checkout of main with its own native library:
+
+| mode | vehicles+projectiles | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| combat | 2.32 -> 1.99 ms (-0.31) | 5 of 6 | -0.89 ms | 5 of 6 |
+| march | 1.77 -> 1.61 ms (-0.21) | 6 of 6 | -0.88 ms | 5 of 6 |
+| idle | 0.60 -> 0.57 ms (-0.01) | 3 of 6 | -0.27 ms | 4 of 6 |
+
+So the vehicles' step costs 6 to 13% less where they move and fight: 0.1 to 0.3
+ms, or about 1% of the whole tick. The whole-tick gains in the second table are
+several times what the vehicles' step saved, so most of them are the bench's.
+
+Fights don't change: 102 of 102 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1, roster s3, sling s1 and bridge_ai s1 for 60 s,
+AI battles on seeds 3 and 7 for 150 s). Tests: `structure_search.gd` moves 4,000
+hulls among 300 footprints, and everything one touches must be named;
+`crew_lookout.gd` needs a crew to look at the same things in the same order as
+going through the list by the book does, and passes on main too.
+
+Next, with the profiler on (ms a tick): `Squad.building_contacts` 0.68 for 6.6
+calls, most of it asking which house each known enemy is in, when several squads
+ask about the same men; `Squad.report` 0.50 for 93 calls, each making a new
+dictionary; the links in script of a route repair (`HNav._relink`) 1.26 with all
+it calls.
+
+## A marching man's place behind a wall, found for less (21 December 2026)
+
+When a marching man's place round his leader is behind a wall,
+`SquadMarch.reachable_place` searches up to 64 cells for the nearest spot he
+can reach. It now reads the grid's bytes directly rather than through two calls
+a neighbour, and each open cell keeps its distance to the place, worked out
+once as it is found rather than again at every step. The cells visited, their
+order and the ties come out as before: `tests/unit/march_place.gd` runs 3,000
+searches among random walls and the map's edge and needs every answer to match
+the old search.
+
+How often: on the 480-man march (seed 3, generated map) the squads asked this
+16 times a tick, and 1.6 of those searched, about 38 steps each, over an open
+list of about 23 cells.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally. `tools/perf_ab.py --base origin/main --mode march --system squads
+--system "tick total" -- --stress-generated`, seed 3:
+
+| run | squads' step | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| warmup 10 s, 6 rounds | 1.93 -> 1.86 ms (-0.13) | 4 of 6 | -0.26 ms | 3 of 6 |
+| warmup 25 s, 5 rounds | 1.79 -> 1.60 ms (-0.17) | 4 of 5 | -0.49 ms | 4 of 5 |
+| warmup 25 s, 6 rounds (main at 3ead16f) | 1.52 -> 1.46 ms (-0.06) | 6 of 6 | +0.04 ms | 2 of 6 |
+
+So the squads' step is 4 to 9% cheaper on the march (faster in 14 of 17
+rounds); the whole tick shows no change the bench can tell from noise. Combat
+and idle don't reach the search.
+
+Fights don't change: 25 of 25 fingerprints match main (attack s3, tactics s5,
+breach s2, town s2 and trenches s2 every 15 s for 60 s; the AI battle on seed 3
+every 30 s for 150 s), as did 26 of 26 in the march bench runs.
+
+## Whether a man is down in a trench, by the box round each section first (21 December 2026)
+
+In a trench fight the largest cost in the tick was finding out whether a man's
+spot is down in a trench: 0.69 of 3.8 ms with the profiler on
+(`--scenario=trenches`, seed 2, 27 men). It was asked 18 times a tick, and each
+time every section dug in his 16 m square, 7.6 as a rule, was measured, its rear
+recess too. He's metres off nearly all of them.
+
+- `TrenchNet.inside` now asks first whether he's in the box round the whole
+  section, recess included, made a centimetre wider than it is. Only then is his
+  place measured, as before, so a close call is still settled by the same sums.
+- The recess is measured only if he isn't in the bay itself.
+- `TrenchNet.sd_seg` drops the heights itself rather than through two calls.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), against main at 5609848. Both builds side by side on the same
+battle, stepped one tick at a time in turn through the test port, from t=10 s,
+on the same fingerprint throughout (every 75 ticks); the game's main thread's
+CPU time, ms, main -> this:
+
+| case | started first | ticks | whole tick | mean paired change (SE) | p95 | ticks quicker |
+| --- | --- | --- | --- | --- | --- | --- |
+| trenches, seed 2 | main | 600 | 2.31 -> 2.14 | -0.17 (0.01) | 3.35 -> 3.25 | 79% |
+| the same | this | 900 | 2.46 -> 2.34 | -0.12 (0.02) | 3.94 -> 3.59 | 64% |
+| trenches, seed 5 | main | 900 | 2.83 -> 2.64 | -0.19 (0.02) | 4.58 -> 4.21 | 67% |
+| trenches, seed 3 | this | 900 | 2.99 -> 2.86 | -0.13 (0.02) | 5.38 -> 4.83 | 62% |
+| main against itself, trenches, seed 2 | | 900 | 2.27 -> 2.25 | -0.02 (0.01) | 3.58 -> 3.41 | 54% |
+| 480 + 20, generated: march, seed 3 | this | 450 | 16.73 -> 16.71 | -0.02 (0.13) | 22.17 -> 22.32 | 51% |
+| the same | main | 450 | 12.74 -> 12.62 | -0.12 (0.07) | 16.29 -> 15.96 | 50% |
+| combat, seed 5 | main | 450 | 18.77 -> 18.29 | -0.48 (0.18) | 27.10 -> 26.44 | 53% |
+| idle, seed 3 | this | 600 | 5.94 -> 5.91 | -0.03 (0.02) | 7.44 -> 7.52 | 52% |
+| the same | main | 600 | 4.74 -> 4.77 | +0.03 (0.02) | 6.01 -> 5.91 | 51% |
+
+`tools/perf_ab.py`, median paired change. The trench fights are `--mode combat
+--warmup 8 --duration 10 -- --scenario=trenches`, the others `--warmup 10
+--duration 8 -- --stress-generated`, seed 3:
+
+| case | soldiers | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| trenches, seed 2 | 1.66 -> 1.57 ms (-0.07) | 5 of 8 | -0.07 ms | 5 of 8 |
+| trenches, seed 5 | 1.69 -> 1.56 ms (-0.11) | 7 of 8 | -0.11 ms | 6 of 8 |
+| march | 9.74 -> 9.79 ms (-0.07) | 4 of 6 | -0.07 ms | 4 of 6 |
+| combat | 10.01 -> 10.06 ms (-0.13) | 5 of 6 | -0.11 ms | 4 of 6 |
+| idle | 3.93 -> 3.98 ms (+0.14) | 1 of 6 | +0.26 ms | 1 of 6 |
+
+So a fight in the trenches costs 4 to 7% less a tick. The 480-man battles, where
+few men are near one, show no change the bench can tell from noise: idle came
+out slower in one table and level in the other, tick by tick, and combat's 0.48
+is several times what the profiler says the trenches cost there (0.04 ms).
+
+Fights don't change: 90 of 90 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2 and s4, naval s1, gdrill s1 and fire s1 for 60 s, AI battles on seeds 3 and 7
+for 150 s). `trench_queries.gd` puts 36,000 spots round 600 sections, thickest
+along their edges, and needs every answer to match the old sums.
+
+Next: `World.ground_y` measures every section in the square again for a man who
+is down in one, to find how near its edge he stands. The same box would spare
+most of that.
+
+## Cover round a changed spot, worked out from what stands near it (21 December 2026)
+
+When a wall goes up, is hit or comes down, or a vehicle is wrecked, the 30 to
+340 cells round it have their cover worked out again (`TerrainMap.tick`). In a
+480-man fight on a generated map that is 9 to 16% of ticks, at 0.9 to 1.6 ms
+each, and over half of it went on laying out what stands near the cells
+(`_lay_out`) before any cell was looked at.
+
+- It went over every bucket of structures the map has (16,900 on a 2 km map) to
+  find the one to four the cells lie in. Now only the buckets round the cells
+  are gone through, in the same order.
+- Each structure was listed in every 2 m square it reaches. Now only in those
+  the batch has cells in.
+- What can't matter to a cell (a floor, a wire, a tree, a wall not up yet) is
+  left out, rather than met and passed over at every cell.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally, 480 men + 20 vehicles, map 2048, `--stress-generated`, against main at
+a3cd5ab. Both builds side by side on the same battle, stepped one tick at a time
+in turn through the test port, 450 ticks, every battle on the same fingerprint
+throughout (checked every 5 s). The cover step (`TerrainMap.tick`) is timed by a
+temporary line in both builds, and "with work" is the ticks where main spent
+over 0.1 ms on it; ms, main -> this:
+
+| case | started first | ticks with work | cover step on those | mean paired change (SE) | quicker | cover step p95, every tick | whole tick, every tick (SE) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 10 s | main | 40 | 1.11 -> 0.75 | -0.35 (0.04) | 95% | 1.01 -> 0.66 | +0.14 (0.17) |
+| combat, seed 5, from 30 s | this | 62 | 1.44 -> 1.06 | -0.38 (0.04) | 95% | 1.58 -> 1.09 | -0.13 (0.20) |
+| combat, seed 7, from 30 s | main | 70 | 1.59 -> 1.19 | -0.40 (0.03) | 93% | 1.73 -> 1.34 | -0.11 (0.15) |
+| march, seed 5, from 30 s | main | 19 | 1.39 -> 1.02 | -0.36 (0.05) | 95% | 0.02 -> 0.02 | +0.14 (0.10) |
+
+Before main's trench change (#1062) was merged in, the same way: -0.31 to -0.46
+ms on the ticks with work over five battles, quicker in 95 to 100% of them;
+main against itself (combat, seed 5) +0.05 (0.06), 45%. At rest nothing changes
+the ground and the step costs nothing on either build. In the `nuke` scenario,
+where a batch is thousands of cells, the gain is lost in the cells' own work.
+
+`tools/perf_ab.py --mode combat --rounds 6 -- --stress-generated`, seed 3:
+
+| run | cover step | faster in | tick p50 | faster in |
+| --- | --- | --- | --- | --- |
+| `--warmup 25 --duration 10`, the step timed as above | -26% (0.02 -> 0.01 ms a tick) | 6 of 6 | -0.12 ms | 3 of 6 |
+| `--warmup 15 --duration 8`, before #1062 | not timed | | +0.22 ms | 3 of 6 |
+
+March, the same way (`--warmup 8 --duration 6`, before #1062): tick p50 -0.02
+ms, faster in 4 of 6.
+
+So about 0.35 to 0.4 ms (a quarter to a third of the step) off the ticks in which
+something is hit or built. Spread over every tick that is 0.02 to 0.06 ms, which
+the whole tick can't show.
+
+Fights don't change: 94 of 94 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, firemission s1, fire s1 and roster s3 for 60 s, nuke s1 for 40 s, AI
+battles on seeds 3 and 7 for 150 s). Test: `terrain_cover.gd` works out four
+crowded spots, two of them corners of the map, in one batch and then in
+scattered patches, and needs every cell the same; the old layout gives that
+batch the same cells to the byte.
+
+Next in this step: each cell's own look at what is near it (`CoverJob`, about 0.3
+ms a batch), then telling the routes of cells whose rubble changed (0.13).
+Outside it, and larger: `TerrainMap.slots`, 0.7 ms a call for a squad's places,
+0.3 calls a tick in combat (0.22 ms a tick, profiler on).
+
+## A marching man's place behind a wall, searched for natively (21 December 2026)
+
+The search for the nearest spot a marching man can reach when his place is behind
+a wall (`SquadMarch.reachable_place`, made quicker in script earlier today) was
+still the largest part of the squads' step on the march: 0.38 of 18.2 ms with the
+profiler on. It is now one native call, `CellPockets.nearest`, beside the look
+round a route's ends, which reads the same grid. `NavRaster.nearest_reached` asks
+it, and keeps the script search for where there is no extension (the browser).
+
+4,000 searches among random walls: 160 us each in script, 4.9 native.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`. Both builds
+side by side on the same battle, stepped one tick at a time in turn through the
+test port, 450 ticks from t=25 s (idle from 10 s), on the same fingerprint
+throughout (every 75 ticks); by the world's own timers, ms, main -> this:
+
+| case | started first | squads' step | mean paired change (SE) | ticks quicker | whole tick, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| march, seed 3 | main | 1.54 -> 1.39 | -0.15 (0.01) | 73% | -0.18 (0.07) |
+| march, seed 5 | this | 1.41 -> 1.30 | -0.11 (0.02) | 66% | -0.07 (0.09) |
+| march, seed 7 | main | 1.52 -> 1.34 | -0.17 (0.01) | 74% | -0.10 (0.07) |
+| march, seed 3, with #1064 in both | this | 1.48 -> 1.33 | -0.16 (0.02) | 74% | -0.33 (0.09) |
+| march, seed 5, with #1064 in both | main | 1.32 -> 1.19 | -0.13 (0.01) | 70% | -0.08 (0.08) |
+| combat, seed 3 | main | 1.52 -> 1.53 | +0.01 (0.01) | 49% | -0.15 (0.13) |
+| combat, seed 5 | this | 1.39 -> 1.42 | +0.03 (0.01) | 46% | +0.49 (0.17) |
+| the same | main | 1.65 -> 1.60 | -0.04 (0.02) | 52% | -0.68 (0.30) |
+| the same | this | 1.35 -> 1.36 | +0.01 (0.01) | 47% | +0.10 (0.12) |
+| combat, seed 7 | main | 1.36 -> 1.37 | +0.01 (0.01) | 46% | -0.17 (0.11) |
+| idle, seed 3 | this | 0.77 -> 0.77 | +0.01 (0.01) | 48% | +0.03 (0.05) |
+| main against itself, march, seed 3 | | 1.43 -> 1.44 | +0.01 (0.01) | 52% | +0.14 (0.09) |
+| main against itself, combat, seed 5 | | 1.28 -> 1.30 | +0.02 (0.01) | 48% | -0.11 (0.11) |
+
+`tools/perf_ab.py --rounds 6 --warmup 25 --duration 8 -- --stress-generated`,
+seed 3, main at d636eb4, median paired change:
+
+| mode | squads' step | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| march | 1.54 -> 1.30 ms (-0.20) | 6 of 6 | -0.40 ms | 3 of 6 |
+| combat | 1.34 -> 1.39 ms (+0.02) | 1 of 6 | +0.38 ms | 2 of 6 |
+
+So the squads' step costs 8 to 13% less on the march, 0.1 to 0.2 ms, about 1% of
+the tick. A fight and a rest hardly use the search: the differences there are no
+bigger than main's against itself, or change sign when the same battle is run
+again.
+
+Fights don't change: 50 of 50 fingerprints match main (attack s3, breach s2, tank
+s1, tactics s5, town s2, trenches s2, naval s1, gdrill s1, fire s1 and roster s3
+every 15 s for 60 s, AI battles on seeds 3 and 7 every 30 s for 150 s), and 66 of
+66 in the side-by-side battles. `march_place.gd` runs 3,000 searches and needs the
+native one, the script one and the old step-by-step one to agree.
+
+Next: nothing left in the squads' step stands out on the march. The largest
+costs are in the soldiers' own tick (`Soldier._alive`, `_weapon_tick_work`,
+`_move_tick_work`: 1.2, 0.7 and 0.6 ms of their own on the march, profiler on).
+`soldier.gd` is held by #1049, so they wait for that. In trench fights,
+`World.ground_y` is 0.44 of 3.5 ms; `world.gd` is held by it too.
+
+## The open ground a squad is placed on, asked for in one call (21 December 2026)
+
+When a squad is sent somewhere or takes its next rush, `TerrainMap.slots` finds
+its men places: 0.7 to 0.8 squads a tick at the height of a 480-man fight, 0.6
+ms each. The largest part of that was `_formation_ground`, which asked of each
+of some hundred cells round the spot, one at a time in script, whether a man can
+stand there and walk straight to it.
+
+- `NavCells.places_round` answers that for the whole circle in one call, with
+  the line walk `Nav._line_free` already used, on the grid it already kept.
+  Water on the way, and a squad put down in a trench, are still left to the
+  scripts, cell by cell.
+- Whether a cell has cover from the threat is asked only where it has any.
+- A player's own copy of the battle (`FootGrid`) has no such grid, and its order
+  preview goes through the cells as before.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, each build
+with its own native library. Both builds side by side on the same battle,
+stepped one tick at a time in turn through the test port, 450 ticks (idle 300),
+every battle on the same fingerprint throughout (checked every 75 ticks).
+`TerrainMap.slots` is timed by a temporary line in both builds; ms, main -> this:
+
+| case | started first | a squad's places | every tick, mean paired change (SE) | ticks that place a squad, change (SE) | quicker | whole tick, every tick (SE) |
+| --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 30 s | main | 0.60 -> 0.40 | -0.15 (0.01) | -0.29 (0.01) | 98% | -0.36 (0.22) |
+| combat, seed 5, from 30 s | this | 0.60 -> 0.40 | -0.16 (0.01) | -0.28 (0.02) | 96% | -0.18 (0.24) |
+| combat, seed 7, from 30 s | main | 0.61 -> 0.41 | -0.16 (0.01) | -0.28 (0.02) | 98% | -0.15 (0.17) |
+| combat, seed 3, before merging main | this | 0.60 -> 0.40 | -0.15 (0.01) | -0.30 (0.01) | 99% | -0.15 (0.16) |
+| combat, seed 5, before merging main | main | 0.57 -> 0.37 | -0.17 (0.01) | -0.29 (0.02) | 99% | -0.18 (0.17) |
+| combat, seed 7, before merging main | this | 0.64 -> 0.43 | -0.16 (0.01) | -0.28 (0.02) | 97% | -0.16 (0.27) |
+| march, seed 3, from 25 s | main | 0.59 -> 0.31 | -0.02 (0.01) | -0.31 (0.03) | 100% | -0.15 (0.16) |
+| idle, seed 3, from 10 s | this | none placed | 0.00 | | | -0.05 (0.08) |
+| main against itself, combat, seed 5 | | 0.56 -> 0.57 | +0.01 (0.01) | +0.01 (0.01) | 52% | -0.12 (0.15) |
+
+The first three rows are against main at 8ffd9a3, the rest against bb70627.
+
+`tools/perf_ab.py --rounds 6 -- --stress-generated`, seed 3, against bb70627
+(combat `--warmup 25 --duration 8`, march 10 and 6, idle 6 and 6), median paired
+change:
+
+| mode | squads' step | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| combat | 1.44 -> 1.35 ms (-0.13) | 5 of 6 | -0.34 ms | 3 of 6 |
+| march | 1.85 -> 1.93 ms (+0.12) | 2 of 6 | +1.01 ms | 1 of 6 |
+| idle | 0.85 -> 0.90 ms (+0.06) | 1 of 6 | +0.43 ms | 1 of 6 |
+
+The march and idle came out slower, but at rest nothing here is ever called, and
+on the march all of it is 0.05 ms a tick. So those two were run again with the
+checkouts swapped, main now being the build the tool counts as the change:
+
+| mode, swapped | squads' step, main's change | main faster in | whole tick, main's change | main faster in |
+| --- | --- | --- | --- | --- |
+| march | +0.01 ms | 2 of 6 | +0.26 ms | 1 of 6 |
+| idle | +0.01 ms | 2 of 6 | +0.01 ms | 3 of 6 |
+
+Then it's main that is slower or level, so the difference is the bench's.
+
+So a third off placing a squad: 0.15 ms off the average fighting tick (about
+0.6%) and 0.3 off each of the half that place one. The whole tick was lower in
+all six fights side by side, but by no more than main against itself moves.
+
+Fights don't change: 106 of 106 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, gdrill s1, fire s1, roster s3, sling s1 and bridge_ai s1 for 60 s,
+AI battles on seeds 3 and 7 for 150 s, a 480-man fight on seed 11 for 40 s).
+Test: `traversal.gd` asks for the ground round 600 spots among walls, water,
+fires and the map's edge, and needs each cell's answer to be what asking of it by
+itself says.
+
+Next in this step: the places behind cover (`Cover._round_squad`), 0.07 ms a tick
+with the profiler on. Outside it, what each vehicle works out every tick
+(`Vehicle.sim`, 2 ms a tick for 15 of them, profiler on, spread thin over some
+forty functions).
+
+## What every vehicle asks itself each tick (21 December 2026)
+
+With the profiler on, each vehicle cost about 0.1 ms a tick, spread thin over
+some forty functions: 2.4 of 18.8 ms for 20 of them in a 480-man fight, 6.2 of
+18.2 for 60. Much of that was asking again what hadn't changed.
+
+- What kind it is (a tank, a lorry, a boat, whether it flies, its size, its
+  weight, tracks or wheels) was looked up in the table of vehicles by name each
+  time it was asked, some twenty times a tick for each. `Vehicle.vdef` now reads
+  those out once, when it is given.
+- One standing where it was last set down on the ground, or driven to a spot
+  whose height the move has just asked, isn't set down again.
+- Guns with nothing to lay on, already at rest dead ahead, are left alone. The
+  bearing to a target is worked out once for laying the guns and once for firing
+  them, not three times.
+- The driver asks how near he must halt to shoot only when told to attack on the
+  move, and passes over giving way to others when there is nobody ahead.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at 8ffd9a3 (the last row at bf3dbb3, with #1071 in both). Both builds side by side
+on the same battle, stepped one tick at a time in turn through the test port, on
+the same fingerprint throughout (every 75 ticks); by the world's own timers, ms,
+main -> this:
+
+| case | started first | ticks | vehicles' step | mean paired change (SE) | ticks quicker | whole tick, change (SE) |
+| --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 10 s | main | 300 | 2.16 -> 1.99 | -0.18 (0.02) | 80% | -0.19 (0.13) |
+| combat, seed 5, from 10 s | this | 450 | 2.29 -> 2.12 | -0.17 (0.02) | 78% | -0.57 (0.15) |
+| combat, seed 7, from 30 s | main | 450 | 2.91 -> 2.73 | -0.18 (0.03) | 72% | -0.21 (0.23) |
+| march, seed 5, from 10 s | this | 300 | 1.83 -> 1.70 | -0.13 (0.02) | 80% | -0.02 (0.09) |
+| march, seed 3, from 10 s | main | 450 | 1.70 -> 1.55 | -0.16 (0.02) | 81% | -0.27 (0.16) |
+| idle, seed 3, from 10 s | this | 300 | 0.56 -> 0.40 | -0.16 (0.01) | 97% | -0.22 (0.08) |
+| combat, seed 5, 240 men + 64 vehicles | main | 300 | 6.51 -> 5.89 | -0.63 (0.08) | 79% | -0.44 (0.23) |
+| the same | this | 300 | 5.56 -> 4.98 | -0.57 (0.06) | 81% | -0.69 (0.15) |
+| combat, seed 3, with #1071 in both | this | 450 | 2.08 -> 1.89 | -0.19 (0.02) | 83% | -0.27 (0.09) |
+
+`tools/perf_ab.py --rounds 6 --warmup 10 --duration 8 -- --stress-generated`,
+seed 3, median paired change:
+
+| mode | vehicles+projectiles | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| combat | 2.12 -> 1.85 ms (-0.24) | 5 of 6 | -0.77 ms | 5 of 6 |
+| march | 1.47 -> 1.36 ms (-0.13) | 6 of 6 | +0.15 ms | 3 of 6 |
+| idle | 0.57 -> 0.46 ms (-0.15) | 6 of 6 | -0.02 ms | 3 of 6 |
+
+So the vehicles' step costs 6 to 10% less where they move and fight, and about a
+quarter less where they stand: 0.13 to 0.19 ms with 20 vehicles, 0.6 with 64.
+That is about 1% of the whole tick with 20, which `perf_ab.py` can't tell from
+noise; combat's -0.77 there is several times what the vehicles' step saved.
+
+Fights don't change: 92 of 92 fingerprints match main, with each vehicle's
+heading, turret, speed, aim and view flags added to them for this, and every
+behaviour counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town
+s2, trenches s2, naval s1, gdrill s1, fire s1, roster s3, sling s1 and bridge_ai
+s1 for 60 s, every 15 s in AI battles on seeds 3 and 7 for 150 s).
+`vehicle_upkeep.gd` holds what is read out once to the table for every kind.
+
+Looked at and left: `CoverJob.run`, each cell's own look at the cover near it,
+is about 0.28 ms on the one tick in twelve that has any, and 150 ms once on the
+main thread while a 2 km map loads. A native version would take most of both.
+Next among the vehicles: `World.vehicles_near` (0.17 ms a tick for 24 calls,
+profiler on), which waits for #1049 as it is in `world.gd`.
+
+## Whether anyone is still in the house, asked of the last man seen there (21 December 2026)
+
+A man on his way to a door asks every tick whether anyone his squad knows of is
+still in the house, and gives up if not. Each time all of his squad's contacts
+were gone over (`Squad.contact_in`), dozens in a big fight, though he only needs
+a yes or a no and whoever was in there a tick ago nearly always still is.
+
+- `SoldierBrain._still_inside` looks at the man found last time first, by the
+  same rules (reported in the last 30 s, still fighting, on that house's floor),
+  and at the rest only once he won't do.
+- A man checking a house nobody is known to be in never used the answer, and no
+  longer asks.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`. Both builds
+side by side on the same battle, stepped one tick at a time in turn through the
+test port, 450 ticks (march and idle 300), every battle on the same fingerprint
+throughout (checked every 75 ticks). `_breach_to_door` is timed by a temporary
+line in both builds, some 8 to 11 men a tick; ms a tick, main -> this:
+
+| case | started first | going to the door | mean paired change (SE) | ticks quicker | whole tick (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 5, from 40 s | this | 0.62 -> 0.45 | -0.17 (0.01) | 84% | +0.16 (0.27) |
+| combat, seed 3, from 45 s | main | 0.57 -> 0.43 | -0.14 (0.01) | 91% | -0.12 (0.19) |
+| combat, seed 7, from 40 s | this | 0.57 -> 0.36 | -0.21 (0.01) | 94% | -0.07 (0.33) |
+| combat, seed 5, from 40 s, before merging main | main | 0.61 -> 0.44 | -0.18 (0.01) | 85% | -0.32 (0.27) |
+| combat, seed 3, from 45 s, before merging main | this | 0.61 -> 0.45 | -0.16 (0.01) | 90% | -0.16 (0.21) |
+| combat, seed 7, from 40 s, before merging main | main | 0.52 -> 0.34 | -0.18 (0.01) | 94% | +0.01 (0.23) |
+| combat, seed 5, from 30 s, before merging main | this | 0.54 -> 0.39 | -0.15 (0.01) | 91% | -0.08 (0.16) |
+| march, seed 3, from 25 s | main | nobody storms a house | | | +0.04 (0.32) |
+| idle, seed 3, from 10 s | this | nobody storms a house | | | -0.06 (0.09) |
+
+The first three rows and the last two are against main at 608f718, the rest
+against bf3dbb3.
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 40 --duration 10 --
+--stress-generated`, seed 3, against bf3dbb3, median paired change:
+
+| | main | this | change | faster in |
+| --- | --- | --- | --- | --- |
+| soldiers | 17.66 ms | 16.86 ms | -0.35 | 4 of 6 |
+| tick total | 26.40 ms | 25.18 ms | -0.58 | 4 of 6 |
+| tick p50 | 25.58 ms | 24.64 ms | -0.67 | 5 of 6 |
+
+So a quarter to a third off going to the door, 0.14 to 0.21 ms (about 0.6%) off
+the average tick while houses are being stormed, and nothing at other times. The
+whole tick can't show that much side by side, and perf_ab's larger figures are
+within what its rounds differ by. No gain in the p95 was shown.
+
+Fights don't change: 90 of 90 fingerprints match main, and every behaviour
+counter (every 10 s; breach s2 and s4, town s2, attack s3, tactics s5, tank s1,
+trenches s2, naval s1, gdrill s1 and fire s1 for 60 s, AI battles on seeds 3 and
+7 for 150 s). Test: `squad_contacts.gd` has a man at the door of each of 60
+houses for 400 steps and needs his yes or no to match the old search.
+
+Tried and not kept: passing over a floor in `SoldierBrain.house_at` by how far
+off its middle is, before putting the man on it. Nine floors in ten looked at are
+ones he is nowhere near, yet `Squad.building_contacts`, which asks most, went
+237 -> 235 and 296 -> 283 us a call (seeds 5 and 3): in script the sums cost
+what they save.
+
+Next, same battle, profiler off: `Nav.update_hier` 1.5 ms and
+`Nav.process_paths` 1.3 (most of both in `HNav`), and `Squad.building_contacts`
+0.4 to 0.5 for about 2 calls, which a native look over the floors could answer
+at once. `hnav.gd` and `squad.gd` are held by #1049.
+
+## Which house a man is in, asked natively (21 December 2026)
+
+A squad about to storm a house works out which house every enemy it knows of is
+in, and a man on his way to a door asks it of whoever he saw in there. At the
+height of a 480-man fight that is some 300 lookups a tick
+(`SoldierBrain.house_at`), each turning the man's place into every floor's own
+axes in script.
+
+- `StructureGrid`, the native copy of the world's index, lists the houses'
+  floors on their own too, and `floor_at` says which one a spot is on.
+- Within a centimetre of a floor's edge, or where two floors overlap, it leaves
+  the answer to the script, whose sums keep fewer figures. So does a player's
+  own copy of the battle, which has no such index.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+with the installed Rust (not the pinned 1.94), 480 men + 20 vehicles, map 2048,
+`--stress-generated`. Both builds side by side on the same battle, stepped one
+tick at a time in turn through the test port, combat from 30 s for 450 ticks,
+march from 25 s and idle from 10 s for 300, every battle on the same fingerprint
+throughout (checked every 75 ticks). Each function is timed by a temporary
+wrapper in both builds; ms a tick, main -> this, mean paired change (SE):
+
+| case | started first | the lookups | ticks quicker | `Squad.building_contacts`, with its lookups | whole tick, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3 | main | 0.64 -> 0.38, -0.26 (0.01) | 97% | 1.17 -> 0.96, -0.21 (0.02) | +0.08 (0.25) |
+| combat, seed 5 | this | 0.61 -> 0.38, -0.24 (0.01) | 97% | 1.07 -> 0.90, -0.18 (0.01) | -0.45 (0.30) |
+| combat, seed 7 | main | 0.74 -> 0.37, -0.37 (0.02) | 99% | 1.23 -> 0.89, -0.34 (0.02) | -0.97 (0.35) |
+| combat, seed 3, before #1049 | this | 0.70 -> 0.44, -0.26 (0.01) | 95% | 1.23 -> 1.02, -0.21 (0.02) | +0.03 (0.31) |
+| combat, seed 5, before #1049 | main | 0.67 -> 0.40, -0.27 (0.01) | 98% | 1.16 -> 0.94, -0.22 (0.02) | -0.37 (0.31) |
+| combat, seed 7, before #1049 | this | 0.81 -> 0.43, -0.38 (0.02) | 96% | 1.36 -> 1.05, -0.31 (0.03) | +0.67 (0.46) |
+| combat, seed 3, before merging main | main | 0.72 -> 0.41, -0.31 (0.01) | 98% | 1.33 -> 1.05, -0.29 (0.03) | -0.66 (0.34) |
+| combat, seed 5, before merging main | this | 0.71 -> 0.42, -0.29 (0.01) | 98% | 1.23 -> 1.00, -0.23 (0.02) | -0.41 (0.31) |
+| combat, seed 5, before merging main | main | 0.68 -> 0.40, -0.27 (0.01) | 96% | 1.17 -> 0.93, -0.23 (0.02) | -0.54 (0.38) |
+| combat, seed 7, before merging main | main | 0.82 -> 0.43, -0.40 (0.02) | 98% | 1.36 -> 1.02, -0.34 (0.02) | -0.93 (0.43) |
+| march, seed 3, before merging main | main | hardly any | | | +0.42 (0.22) |
+| idle, seed 3, before merging main | this | none | | | -0.06 (0.08) |
+| main against itself, combat, seed 5 | | 0.65 -> 0.67, +0.01 (0.01) | 50% | 1.12 -> 1.16, +0.03 (0.02) | +0.38 (0.33) |
+
+The first three rows are against main at eba8925, with #1049 in both; the next three
+against 8e950f6, the rest against aa609e2.
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 30 --duration 12 --
+--stress-generated`, seed 3, at aa609e2, came out slower, so it was run again
+with the checkouts swapped, main being the build the tool counts as the change:
+
+| | soldiers, median paired change | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| this against main | +0.76 ms | 2 of 6 | +1.17 ms | 2 of 6 |
+| main against this | +1.41 ms | 1 of 6 | +1.82 ms | 1 of 6 |
+
+Whichever build sat in the tool's "this" place came out about 1 ms slower, three
+times what is being measured. Over the twelve rounds this change was the faster
+in 7, and half the difference between the two runs is -0.3 ms: in line with the
+timers, but no proof by itself. Swap the checkouts before believing the tool on
+a change under 1 ms.
+
+So the lookups cost 40 to 50% less: 0.24 to 0.4 ms a tick (about 1%) while
+houses are being fought over, and nothing at other times. The whole tick can't
+show that much, and no gain in the p95 was shown.
+
+Fights don't change: 80 of 80 fingerprints match main, and every behaviour
+counter (every 10 s; breach s2 and s4, town s2, attack s3, tactics s5, tank s1,
+trenches s2, naval s1, gdrill s1 and fire s1 for 60 s, every 15 s in AI battles
+on seeds 3 and 7 for 150 s). Test: `squad_contacts.gd` asks for the house at 6,000
+spots among 60 crowded floors, a quarter of them on or within 2 cm of an edge,
+with the native index and without, and needs the old search's answer each time.
+
+Next, same battle: the rest of `Squad.building_contacts`, 1 ms a tick for 4 to 5
+calls. Every contact is looked at, though only houses within 30 m of a man are
+ever stormed: leaving out whoever is far from the whole squad would save most of
+it, and `squad.gd` is free again now that #1049 is in. `SoldierBrain.grenade_close` was
+measured at 5 us a look in #1070 and passed over; between 35 and 55 s of these
+battles, with 20 to 45 grenades about, it is 20 to 50 us, 0.6 to 1.7 ms a tick
+(with some noise from the machine), so it is worth measuring again there.
+
+## Lines over the ground, by the highest ground in each square first (21 December 2026)
+
+On hilly ground every look and every round is a line walked over the heights a
+metre at a time (`TerrainMap.ray_ground`), and so is each pair of eye and unit
+in the look over who sees whom (`Rules._visibility`, every 13th tick). The first
+took 0.12 to 0.26 ms a tick in a 480-man fight on a generated map (14 to 67
+lines), the second about 1 ms a time. Most of a line went on waiting for memory:
+the heights of a 2 km map are 64 MB, a row of them 16 KB, so nearly every step
+reads ground nobody has read lately. A line that costs 2 us over ground in the
+processor's cache took 7 to 9 us in a battle.
+
+- `HighGround` keeps the highest the ground gets in each 8 m square, 256 KB for
+  a 2 km map. A step above that is open, with no height or trench read. A square
+  is worked out when a line first comes to it, and forgotten when a shell hole
+  is stamped in it or a trench dug or filled. A square with a trench in it is
+  never passed over: how deep that is stays the world's to say.
+- The look over who sees whom measured each unit against every eye one at a
+  time, 6 ns each and some 6,000 a tick. Now eight eyes are measured at once.
+- Rounding down (`f64::floor`) was a library call, four times a step. The world
+  was unpacked for every line, 0.4 us, though only a trench needs it.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at eba8925 (with #1049), each build with its own native library. Both builds side
+by side on the same battle, stepped one tick at a time in turn through the test
+port, on the same fingerprint throughout (every 75 ticks). The lines and the look
+over who sees whom are timed by temporary lines in both builds; ms, main -> this:
+
+| case | started first | ticks | lines, a tick | who sees whom, a time | both, a tick | mean paired change (SE) | ticks quicker | both, p95 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 10 s | main | 450 | 0.123 -> 0.050 | 0.98 -> 0.41 | 0.198 -> 0.081 | -0.117 (0.009) | 99% | 0.94 -> 0.41 |
+| combat, seed 5, from 40 s | this | 450 | 0.217 -> 0.118 | 1.00 -> 0.47 | 0.292 -> 0.154 | -0.139 (0.008) | 97% | 1.11 -> 0.54 |
+| combat, seed 7, from 30 s | main | 450 | 0.262 -> 0.143 | 1.04 -> 0.45 | 0.340 -> 0.177 | -0.163 (0.009) | 96% | 1.18 -> 0.54 |
+| march, seed 5, from 10 s | main | 300 | 0.047 -> 0.017 | 0.37 -> 0.26 | 0.076 -> 0.036 | -0.039 (0.003) | 82% | 0.37 -> 0.27 |
+| idle, seed 3, from 10 s | this | 300 | 0.001 -> 0.001 | 0.24 -> 0.21 | 0.020 -> 0.017 | -0.003 (0.001) | few lines | 0.23 -> 0.20 |
+
+The whole tick the same way with no timing lines, against main at 9b1e390, 900
+ticks from 30 s, the main thread's CPU time: 28.30 -> 28.20 (-0.10, SE 0.19),
+27.13 -> 27.10 (-0.03, SE 0.20) and 26.83 -> 26.59 (-0.24, SE 0.16) on seeds 5,
+7 and 3. `tools/perf_ab.py --mode combat -- --stress-generated`, seed 3, whole
+tick: `--warmup 10 --duration 8`, before #1049, 18.29 -> 18.20 ms (-0.14), faster
+in 5 of 6 rounds; `--warmup 30 --duration 8`, with it, faster in 2 of the 5
+rounds run, the rounds 2 to 4 ms apart either way.
+
+So half off this work: 0.12 to 0.16 ms of the average fighting tick (about 0.6%)
+and 0.5 to 0.6 ms of every 13th. The whole tick moves by more than that from one
+run to the next, so it can't show it, nor was a gain in its p95 shown.
+
+Fights don't change: 106 of 106 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2 and s4, naval s1, gdrill s1, fire s1, roster s3, sling s1 and firemission s1
+for 60 s, nuke s1 for 40 s, every 15 s in AI battles on seeds 3 and 7 for 150 s,
+a 480-man fight on seed 11 for 40 s). Test: `ground_lines.gd` stamps holes and
+digs a trench between lines over ground already known, and needs every answer to
+be the old walk's; it fails if either change isn't told to `HighGround`.
+
+Tried and not kept: sending for the heights a dozen steps ahead of the walk
+(prefetching). On its own it took a cold 80 m line from 9.0 to 3.6 us, but only a
+quarter off the lines of a battle and 7% off who sees whom.
+
+Anything new that raises the ground or digs a trench must call
+`HighGround.forget`.
+
+Next: `VehicleGunnery._candidates` (190 us a look round, one a tick with 20
+vehicles, profiler on) scores every enemy in reach though the crew look at eight
+at most. Larger, and spread thin: `HNav._relink` (1.1 ms with all it calls).
+
+## A man looks for grenades about his own patch of ground (21 December 2026)
+
+Every man who thinks looks out for a live grenade within 7.5 m of him, and
+measured his way to every one in the battle to do it
+(`SoldierBrain.grenade_close`). #1070 timed that at 5 us a look and passed it
+over, but early in the fight, with few about. At the height of a 480-man fight,
+30 to 50 s in, some 40 lie on the field: 20 to 32 us a look, 32 to 43 looks a
+tick.
+
+- `GrenadeWatch` lists the grenades by 16 m patch of ground, drawn up at the
+  first look of a tick, and hands a man those within reach of his own patch: one
+  or two rather than all of them. It is drawn up again when one is thrown, thrown
+  back or taken off the field while the men have their turn. Drawing it up costs
+  0.1 ms a tick with 40 grenades about. Patches of 32 m were quicker to draw up
+  but handed each man three times as many, and cost more in all.
+- With none on the field he is told so at once.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+with the installed Rust (not the pinned 1.94), 480 men + 20 vehicles, map 2048,
+`--stress-generated`, main at 9b1e390. Both builds side by side on the same
+battle, stepped one tick at a time in turn through the test port, combat from
+30 s for 450 ticks, march from 25 s and idle from 10 s for 300, every battle on
+the same fingerprint throughout (checked every 75 ticks). The looks are timed by
+a temporary wrapper in both builds; ms a tick, main -> this, mean paired change
+(SE):
+
+| case | started first | the looks | ticks quicker | p95 of the looks | whole tick, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3 | this | 0.97 -> 0.40, -0.58 (0.02) | 99% | 1.76 -> 0.66 | -0.33 (0.33) |
+| combat, seed 5 | main | 0.82 -> 0.38, -0.44 (0.01) | 98% | 1.51 -> 0.63 | -0.91 (0.30) |
+| combat, seed 7 | this | 1.00 -> 0.40, -0.60 (0.03) | 99% | 1.63 -> 0.66 | -1.17 (0.32) |
+| march, seed 5 | this | 0.05 -> 0.05, 0.00 (0.00) | 53% | 0.09 -> 0.08 | -0.10 (0.19) |
+| idle, seed 3 | main | 0.04 -> 0.04, 0.00 (0.00) | 45% | 0.07 -> 0.06 | -0.04 (0.09) |
+| main against itself, combat, seed 5 | | 0.94 -> 0.94, 0.00 (0.02) | 47% | 1.59 -> 1.65 | +0.08 (0.32) |
+
+Before the quick answer for a field with none, the same three fights gave the
+looks -0.58, -0.47 and -0.48, and the whole tick -0.41, -0.07 and -0.33.
+
+`tools/perf_ab.py --mode combat --warmup 30 --duration 10 -- --stress-generated`,
+seed 3, did not show it. The checkouts were swapped for the second run, so main
+is the build the tool counts as the change there:
+
+| | rounds | soldiers, median paired change | whole tick | this change quicker (whole tick) |
+| --- | --- | --- | --- | --- |
+| this against main | 6 | +0.83 ms | +1.23 ms | 3 of 6 |
+| main against this | 8 | -0.13 ms | -0.39 ms | 3 of 8 |
+
+One round to the next differed by 2 to 6 ms either way, about ten times what is
+being measured, so 6 of 14 says nothing for or against it. In step on the same
+battle it is clear: 0.44 to 0.6 ms, some 2% of the tick, while grenades are
+flying, and nothing at other times. No gain in the whole tick's p95 was shown.
+
+Fights don't change: 85 of 85 fingerprints match main, and every behaviour
+counter (every 10 s; breach s2 and s4, town s2, attack s3, tactics s5, tank s1,
+trenches s2, naval s1, gdrill s1 and fire s1 for 60 s, AI battles on seeds 3 and
+7 every 15 s for 150 s, a 480-man fight on seed 11 for 50 s, with 1,167 dives and
+91 grenades picked up). Test: `grenade_watch.gd` has 1,800 looks among 45
+grenades thrown, picked up, thrown back and gone off between them, half of them
+from the very edge of 7.5 m, and needs the grenade the old search found.
+
+Next, same battle and wrapper: `Squad.building_contacts`, 0.45 to 0.65 ms a tick
+between 30 and 50 s. Its cost is the contacts, 100 to 160 a call; only one in five
+is in a house, and what share of those houses is within a man's 30 m was not
+measured. An early return for squads with no house about would save nothing here:
+there was one near nearly every squad that asked. `SightLines.sees_vehicle` is
+the largest call into the native side (0.77 ms for 169 calls, profiler on), and
+waits for #1082, which holds `sight_lines.rs` and `combat.gd`.
+
+## The side's map intel picks the freshest reports in one native call (21 December 2026)
+
+Twice a second the host sums up both sides for the map (`Rules.team_summary`),
+all in one tick. At the height of a 480-man fight that took 4 to 5 ms, about
+half of it finding the freshest report of each enemy: a side's squads know much
+the same 100 to 240, up to 15,000 reports a time, each looked up in script.
+
+- `SideIntel.freshest` (native) takes every squad's flat lists of whom and when,
+  as they stand, and says where each enemy's freshest report is: 0.1 to 0.2 ms
+  for both sides.
+  `Rules.reported` looks only at those, in the order they always came.
+- What each side has in the field is counted for both in one pass over the men
+  (`Rules.used_by_side`), not one pass each.
+- The loops over the enemies found, and the sort by age, read typed values.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at e53f017. Both builds side by side on the same battle, stepped one tick at a
+time in turn through the test port, on the same fingerprint throughout (every 75
+ticks). The summary is timed by temporary lines in both; ms, main -> this:
+
+| case | started first | summaries | a summary | mean paired change (SE) | quicker | p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 5, from 30 s | this | 28 | 4.68 -> 3.07 | -1.61 (0.24) | 89% | 7.44 -> 4.49 |
+| combat, seed 3, from 30 s | main | 28 | 4.64 -> 3.06 | -1.58 (0.41) | 93% | 7.98 -> 3.75 |
+| combat, seed 7, from 30 s | this | 28 | 4.10 -> 2.98 | -1.11 (0.20) | 89% | 5.86 -> 4.70 |
+| march, seed 3, from 10 s | this | 75 | 1.55 -> 1.51 | -0.04 (0.05) | 56% | 2.17 -> 1.99 |
+| march, seed 5, from 10 s | main | 56 | 1.61 -> 1.52 | -0.09 (0.08) | 50% | 2.75 -> 2.08 |
+| idle, seed 3, from 10 s | this | 19 | 1.36 -> 1.41 | +0.05 (0.11) | 47% | 3.29 -> 2.44 |
+
+A first march run on seed 5 (19 summaries) gave +0.24 (0.18); the longer one
+above was run to settle it. So a third off a summary while a big fight goes on,
+1.1 to 1.6 ms of one tick in 15 (0.1 ms of the average tick), and nothing where
+few enemies are known.
+
+`tools/perf_ab.py --mode combat --rounds 6 --warmup 30 --duration 10 --
+--stress-generated`, seed 3: whole tick 28.35 -> 25.48 ms, faster in 5 of 6
+rounds, median tick in 4 of 6. That is far more than this can save (main had two
+slow rounds), so only the direction counts. The whole tick side by side can't
+show 0.1 ms: -0.90 (SE 0.29), +0.34 (0.41) and -0.05 (0.26) on seeds 3, 5 and 7,
+and no gain in the p95 of all ticks was shown.
+
+Fights don't change: 88 of 88 fingerprints match main, with every summary beside
+them written out in full, and every behaviour counter (every 10 s; attack s3,
+breach s2, trenches s2, town s2, tactics s5, tank s1, naval s1, roster s3 and
+firemission s1 for 60 s, a 480-man fight on seed 11 for 40 s, AI battles on seeds
+3 and 7 for 150 s). So did all 253 summaries compared side by side above. Tests:
+`side_intel.gd` holds `Rules.reported` to going over every report, and counts
+each side among men in every state.
+
+`Squad.freshest_contacts` is no longer called: it can go once nothing else is
+being changed in `squad.gd`.
+
+Next in this step, ms a summary at the height of the fight: the orders of every
+squad 0.5, what the side's eyes have seen 0.5, the sort by age 0.4.
+
+## A route's two ends go into the graph and out for less (21 December 2026)
+
+Each route found afresh puts its start and its goal into the route graph, with a
+link to every entrance round them (some 40 to 45), searches, and takes them out
+again (`RouteGraph.path_between`). In a 480-man fight that took 140 to 190 us, of
+which the search itself was mostly 30 to 85.
+
+- Linking two points worked out afresh, for every neighbour of both, what a step
+  there costs at the least. A link only changes that for the two it joins
+  (`RouteGraph.join`), and an entrance has dozens of neighbours.
+- The ends and their links are gone before anyone else looks, so they are no
+  longer listed by id, and each entrance is looked up once.
+- The least any step costs is the same once the ends are out, so it is put back
+  as it was, not looked for again over all 180,000 points (0.4 ms) after a route
+  whose own end had been the cheapest.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at d612953. Both builds side by side on the same battle, stepped one tick at a
+time in turn through the test port, on the same fingerprint throughout (every 75
+ticks), timed by temporary lines in both; ms a tick, main -> this:
+
+| case | routes a tick | putting in, searching, taking out | mean paired change (SE) | ticks quicker | all of pathing, change (SE) |
+| --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 45 s, 450 ticks | 2.5 | 0.489 -> 0.326 | -0.163 (0.012) | 88% | -0.195 (0.032) |
+| the same, run again | 2.5 | 0.493 -> 0.333 | -0.161 (0.012) | 85% | -0.168 (0.040) |
+| combat, seed 5, from 40 s, 450 ticks | 1.7 | 0.438 -> 0.330 | -0.108 (0.009) | 82% | -0.062 (0.025) |
+| the same, checkouts swapped | 1.7 | 0.432 -> 0.322 | -0.111 (0.012) | 94% | -0.135 (0.029) |
+| combat, seed 7, from 40 s, 450 ticks | 1.2 | 0.397 -> 0.302 | -0.095 (0.011) | 62% | -0.061 (0.032) |
+| march, seed 5, from 15 s, 300 ticks | 1.1 | 0.094 -> 0.080 | -0.014 (0.004) | 48% | -0.005 (0.017) |
+| main against itself, combat, seed 5 | 1.7 | 0.424 -> 0.413 | -0.011 (0.008) | 47% | -0.019 (0.022) |
+
+(Ticks with no route count as not quicker: of those with one, 89 to 93% were in
+combat and 79% on the march.)
+
+`tools/perf_ab.py --mode combat --rounds 8 --warmup 30 --duration 10 --
+--stress-generated`, seed 3, median paired change:
+
+| | main | this | change | faster in |
+| --- | --- | --- | --- | --- |
+| pathing | 1.32 ms | 1.22 ms | -0.13 | 7 of 8 |
+| tick total | 27.73 ms | 27.40 ms | -1.30 | 5 of 8 |
+| tick p50 | 26.81 ms | 26.55 ms | -0.26 | 5 of 8 |
+
+A first run (`--warmup 38 --duration 12`) was stopped after two rounds to look
+into it, both a little slower (+0.01 and +0.05 ms of pathing).
+
+So a quarter to a third off these calls, 0.1 to 0.16 ms (about 0.5%) off the
+average fighting tick, and next to nothing on the march. The whole tick can't
+show that much, and no gain in its p95 was shown.
+
+Fights don't change: 74 of 74 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, trenches s2, town s2, tactics s5, tank
+s1, naval s1, roster s3 and bridge_ai s1 for 60 s, every 15 s in AI battles on
+seeds 3 and 7 for 150 s). Test: `route_graph.gd` puts 1,500 routes' ends into one
+graph natively and into its twin by calls; every route must be the same one.
+
+Tried and not kept: the search over one cluster's cells (`Grid::solve`, all of
+`costs_between` and `costs_from`, 1.3 to 1.6 ms a tick between them), on 24,000
+searches taken from a battle and run by themselves. What is left to go worked out
+for every cell first, with no divisions, was about 8% quicker (18.9 -> 17.4 us a
+repair's search), within what its runs differed by. Looking for an open cell
+rather than keeping its place was 10 to 15% slower: of the 510 times a search
+finds a better way to a cell, 190 are to one on the list already.
+
+The profiler overstates calls handed a whole map's cells: it put
+`NavRaster.disconnected` at 143 us and `nearest_reached` at 235 us a call, which
+timed in the battle are 13 and 7. Time one before going after it.
+
+Next: `_ground`, the ground under a man asked natively (0.35 to 0.4 ms a tick, see
+#1096), once #1082 lets go of `soldier.gd`.
+
+## Where a man stands, read without looking him up first (21 December 2026)
+
+Everything that asks who is near a spot (`UnitGrid`: rounds passing men, the
+squads a shot wakes, men keeping apart, crews looking round) reads where each
+man in the cells stands now. Before every call the bindings look the man up in
+the engine's list of everything alive, to be sure he hasn't been freed, and
+that was a good part of what these searches cost.
+
+- A soldier's row in `SoldierBody`'s table is freed with him, and what was held
+  of it no longer fits (`neighbour`). So a man whose row still stands has his
+  position read straight from the engine (`Whereabouts`). A vehicle, or a man
+  whose row is gone, is read through the bindings with their check, as before.
+- A list hands back the units as the scripts gave them when they were filed,
+  rather than making each anew from its node, which looked him up once more.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at 58d627e, each build with its own native library. Both builds side by side on
+the same battle, one tick at a time in turn through the test port, on the same
+fingerprint throughout (every 75 ticks). Six of the grid's calls (`near`,
+`soldiers`, `enemy_squads`, `near_misses`, `separation`, `melee_candidate`)
+timed by temporary lines in both; ms a tick, main -> this:
+
+| case | started first | ticks | the six together | separation | near | soldiers | enemy squads |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| combat, seed 3, from 40 s | main | 450 | 0.92 -> 0.66 | 0.175 -> 0.134 | 0.122 -> 0.065 | 0.158 -> 0.089 | 0.310 -> 0.237 |
+| combat, seed 5, from 40 s | this | 450 | 0.90 -> 0.66 | 0.186 -> 0.142 | 0.119 -> 0.063 | 0.121 -> 0.068 | 0.317 -> 0.236 |
+| combat, seed 7, from 40 s | main | 450 | 0.88 -> 0.62 | 0.162 -> 0.123 | 0.117 -> 0.061 | 0.131 -> 0.072 | 0.323 -> 0.238 |
+| march, seed 3, from 20 s | this | 300 | 0.35 -> 0.32 | 0.153 -> 0.134 | 0.048 -> 0.032 | 0.022 -> 0.022 | 0.011 -> 0.011 |
+| idle, seed 3, from 10 s | main | 300 | 0.24 -> 0.21 | 0.127 -> 0.111 | 0.010 -> 0.010 | 0.007 -> 0.001 | 0.005 -> 0.006 |
+
+So over a quarter off these calls in a fight, 0.24 to 0.26 ms of the average tick
+(about 0.9%), and a few hundredths on the march and at rest. The same on main at
+d612953, with this merged into it: 0.73 -> 0.53 and 0.83 -> 0.59 on seeds 3 and 5.
+
+`tools/perf_ab.py --rounds 6 -- --stress-generated`, seed 3 (combat from 30 s, the
+others from 8 s, 8 s each), whole tick:
+
+| mode | main -> this, median paired change | faster in |
+| --- | --- | --- |
+| combat | 29.03 -> 27.10 ms (-2.20) | 5 of 6 |
+| march | 19.27 -> 19.18 ms (-1.29) | 4 of 6 |
+| idle | 7.82 -> 7.79 ms (-0.06) | 3 of 6 |
+
+The first two are many times what these calls cost to begin with, so only their
+direction counts. Side by side, the whole tick came out between -0.73 and -0.09
+ms in five fights, each give or take 0.24 to 0.40, too loose to show it.
+
+Fights don't change: 134 of 134 fingerprints match main, and so does every
+behaviour counter in the scenarios and AI battles (attack s3, breach s2, tank s1, tactics s5,
+town s2, trenches s2, naval s1, gdrill s1, fire s1, roster s3 and sling s1 for
+60 s, AI battles on seeds 3 and 7 for 150 s). Test: `unit_grid.gd` frees men in
+the middle of a tick and puts newcomers in their rows; neither may be found, and
+the grid must answer as the world's own cells do.
+
+**Left for the owner to decide.** The bindings can be built without that check
+anywhere (`features = ["safeguards-release-disengaged"]` in `native/Cargo.toml`).
+Three paired runs of the whole tick, the main thread's CPU time, main against
+main built that way: 27.38 -> 25.94 (-1.44, SE 0.30), 28.14 -> 27.34 (-0.81, SE
+0.27, started the other way round) and 31.20 -> 30.52 ms (-0.69, SE 0.39), every
+fingerprint the same; so perhaps 3 to 5% of a fighting tick, more than this
+change takes. Not done here, as it gives something up: native code that touches
+something already freed logs an error today and play goes on, and without the
+check it could crash the game or quietly corrupt it.
+
+## No map summary for a side nobody is watching (21 December 2026)
+
+Twice a second the host sums up both sides for the map (`Rules.team_summary`:
+every squad's orders, every enemy known of), 2.5 to 3 ms in one tick in 15 in a
+480-man fight. A player is only ever sent his own side's. A solo battle runs in a
+process of its own with one player to send to, so the AI's side was worked out
+and thrown away each time.
+
+- `Rules.sides_read` says whose summary somebody gets: the sides the players are
+  on; both for an observer, a battle being recorded, or a host with a window of
+  its own. The other side's is left empty. What is sent, and when, is unchanged.
+- What a side's eyes have seen (`sighted`) is still forgotten in its time for
+  both (`_sightings`), as the air defence goes by it.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), 480 men + 20 vehicles, map 2048, `--stress-generated`, against main
+at cf152dc. Both builds side by side on the same battle, stepped one tick at a
+time in turn through the test port, on the same fingerprint throughout (every 75
+ticks). The summary is timed by temporary lines in both; ms, main -> this:
+
+| case | started first | summaries | a summary | mean paired change (SE) | quicker | p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| one player's side watched: combat, seed 3, from 30 s | main | 28 | 2.47 -> 1.87 | -0.59 (0.12) | 89% | 2.93 -> 2.41 |
+| combat, seed 5, from 30 s | this | 28 | 2.92 -> 2.06 | -0.86 (0.14) | 93% | 4.44 -> 3.23 |
+| combat, seed 7, from 30 s | main | 28 | 2.76 -> 2.15 | -0.61 (0.13) | 79% | 3.37 -> 2.86 |
+| march, seed 3, from 15 s | this | 18 | 1.19 -> 0.95 | -0.25 (0.07) | 89% | 1.48 -> 1.07 |
+| idle, seed 3, from 10 s | main | 19 | 1.10 -> 0.81 | -0.30 (0.05) | 100% | 1.56 -> 1.19 |
+| nobody watching: combat, seed 3, from 30 s | this | 28 | 2.75 -> 0.60 | -2.15 (0.13) | 100% | 3.82 -> 0.75 |
+| combat, seed 5, from 30 s | main | 28 | 2.74 -> 0.60 | -2.14 (0.10) | 100% | 3.68 -> 0.75 |
+| combat, seed 7, from 30 s | this | 28 | 2.66 -> 0.71 | -1.95 (0.06) | 100% | 3.08 -> 0.94 |
+| march, seed 5, from 15 s | main | 18 | 1.44 -> 0.07 | -1.37 (0.12) | 100% | 1.64 -> 0.08 |
+| main against itself, combat, seed 5, one side watched | | 28 | 2.63 -> 2.69 | +0.05 (0.10) | 36% | 3.60 -> 3.36 |
+
+`tools/perf_ab.py --rounds 6 -- --stress-generated`, seed 3, where nobody is
+watching (combat `--warmup 20 --duration 10`, march 8 and 6), median paired
+change:
+
+| mode | team + reveal | faster in | whole tick | faster in |
+| --- | --- | --- | --- | --- |
+| combat | 0.15 -> 0.04 ms (-0.11) | 6 of 6 | -0.19 ms | 3 of 6 |
+| march | 0.08 -> 0.01 ms (-0.07) | 6 of 6 | -0.67 ms | 5 of 6 |
+
+So 0.6 to 0.9 ms off one tick in 15 while a big fight goes on in a solo battle
+or with everybody on one side, 0.05 ms of the average tick; 2 ms and 0.1 ms with
+nobody watching, as in the bench. With players on both sides nothing changes. The
+whole tick can't show that much: side by side it came out between -0.57 and +0.37
+ms, and no gain in the p95 of all ticks was shown (march's -0.67 above is ten
+times what the summary costs there).
+
+Fights don't change: 80 of 80 fingerprints match main, and every behaviour
+counter (every 10 s; attack s3, breach s2, tank s1, tactics s5, town s2, trenches
+s2, naval s1, fire s1, roster s3 and firemission s1 for 60 s, every 15 s in AI
+battles on seeds 3 and 7 for 150 s). Test: `side_intel.gd` puts players on one
+side, both, neither and over both, and needs each watched side's summary whole,
+the others' empty, and the same enemies forgotten.
+
+Next: the interface's performance overlay (`perf_overlay.gd`) still draws its
+frame rate in a process without a window, about 0.1 ms a frame with the profiler
+on. In the tick itself: what is left of `VehicleGunnery._candidates` and
+`VehicleBrain._threat_near`, 0.26 ms between them with 20 vehicles (profiler on),
+and the soldiers' own tick once #1082 lets go of `soldier.gd`.

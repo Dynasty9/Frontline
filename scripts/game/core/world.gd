@@ -166,6 +166,7 @@ var vehicles: Array[Vehicle] = []
 var structures: Array[Structure] = []
 var projectiles: Array[Projectile] = []
 var smoke_projectiles: Array[Projectile] = []
+var grenades := GrenadeWatch.new(self)  # the hand grenades among them, by where they lie
 var drones: Array = []
 var pets: Array = []  # village dogs and cats (Pet)
 
@@ -876,7 +877,7 @@ func _soldiers_tick(dt: float) -> void:
 			_rows[k] = men[k].body.slot()
 	var due := SoldierBody.upkeep_all(_rows, dt, time)
 	for k in men.size():
-		var e: Variant = men[k]
+		var e: Soldier = men[k]
 		if e.gone:
 			continue
 		var bits := due[k]
@@ -970,6 +971,7 @@ func _register(e: Entity) -> void:
 
 
 func refresh_smoke_projectile(e: Projectile) -> void:
+	grenades.changed()
 	if combat:
 		combat.smoke_changed()
 	if e.ptype == ProjectileKind.SMOKE and not e.gone:
@@ -1050,6 +1052,7 @@ func _forget_structure(e: Structure) -> void:
 ## (despawn) A projectile out of the lists (smoke clears the sight lines).
 func _forget_projectile(e: Projectile) -> void:
 	projectiles.erase(e)
+	grenades.changed()
 	if e.ptype == ProjectileKind.SMOKE and combat:
 		combat.smoke_changed()
 	smoke_projectiles.erase(e)
@@ -1143,6 +1146,8 @@ func ground_y(p: Vector3) -> float:
 
 
 func trench_depth(p: Vector3, margin := 0.05) -> float:
+	if _trench_hash.is_empty():
+		return 0.0
 	var depth := 0.0
 	for st: Structure in _trenches_at(p):
 		if is_instance_valid(st) and not st.gone:
@@ -1151,7 +1156,7 @@ func trench_depth(p: Vector3, margin := 0.05) -> float:
 
 
 func in_trench(p: Vector3) -> bool:
-	return trench_depth(p) >= 0.6
+	return not _trench_hash.is_empty() and trench_depth(p) >= 0.6
 
 
 ## Why `team` can't put up a `kind` at `pos` facing `yaw`, or "" if it can
@@ -1285,7 +1290,7 @@ func _simulate(dt: float) -> void:
 		pilot.local_tick(dt)
 	_soldiers_tick(dt)
 	tp = _p("soldiers", tp)
-	for e: Variant in sim_structures.duplicate():
+	for e: Structure in sim_structures.duplicate():
 		if not e.gone:
 			e.sim(dt)
 	tp = _p("structures", tp)
@@ -1305,7 +1310,7 @@ func _simulate(dt: float) -> void:
 					e.ip_capture()
 	defence.tick()
 	tp = _p("vehicles+projectiles", tp)
-	for sq: Variant in squads.values():
+	for sq: Squad in squads.values():
 		sq.tick(dt)
 	tp = _p("squads", tp)
 	rules.tick(dt)

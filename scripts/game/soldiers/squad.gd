@@ -25,8 +25,6 @@ var _newest_t := -INF  # when the freshest of them was reported
 var _tp_stale := true
 var _combat_cache_t := -1.0
 var _combat_cache := false
-var _centroid_t := -1.0
-var _centroid := Vector3.ZERO
 var _briefing_t := -1.0
 var _briefing: Array = []
 var _buildings_t := -1.0
@@ -82,6 +80,7 @@ var _in_fight := false  # (host) in a firefight since it was last quiet (Veteran
 var drill := "":  # under way: "contact", "displace", "dugout", "withdraw", "rout", "nuke" (or "")
 	set(v):
 		drill = v
+		body.routed = v == SquadDrill.ROUT
 		_pin_at = -1.0
 var nuke_cd := 0.0  # not back out of a nuclear strike zone before this (SquadBrain.nuke_tick)
 var drill_t := 0.0
@@ -171,7 +170,7 @@ func add(s: Soldier) -> void:
 	if s in members:
 		return
 	members.append(s)
-	_centroid_t = -1.0
+	body.middle_t = -1.0
 	s.squad = self
 	s.sid = sid
 	if world.battle:
@@ -182,7 +181,7 @@ func add(s: Soldier) -> void:
 
 func remove(s: Soldier) -> void:
 	members.erase(s)
-	_centroid_t = -1.0
+	body.middle_t = -1.0
 	if s.squad == self:
 		s.squad = null
 		s.sid = 0
@@ -203,18 +202,10 @@ func has_alive_members() -> bool:
 	return false
 
 
+## The middle of its men (but the dead and the hidden), worked out once a tick:
+## on its body, which knows where each of them stands.
 func centroid() -> Vector3:
-	if _centroid_t == world.time:
-		return _centroid
-	var c := Vector3.ZERO
-	var n := 0
-	for m in members:
-		if is_instance_valid(m) and not m.gone and m.life != Soldier.Life.DEAD and m.life != Soldier.Life.HIDDEN:
-			c += m.position
-			n += 1
-	_centroid_t = world.time
-	_centroid = order_pos if n == 0 else c / n
-	return _centroid
+	return body.middle(world.time, order_pos)
 
 
 # --- knowledge ------------------------------------------------------------------------
@@ -226,23 +217,32 @@ func report(e: Entity) -> void:
 	if fresh:
 		_briefing_t = -1.0
 		_buildings_t = -1.0
-	known[e.eid] = {"e": e, "pos": e.position, "t": world.time}
-	_set_combat(world.time, true)
+	var now := world.time
+	var at := e.position
+	if _combat_cache_t != now or not _combat_cache:
+		_set_combat(now, true)
+	# Two men can spot the same enemy in a tick. Keep the second report
+	# when he has moved between their turns.
+	if not fresh and not _tp_stale:
+		var index: int = _tp_idx[e.eid]
+		if _tp_t[index] == now and _tp_pos[index] == at and _tp_e[index] == e:
+			return
+	known[e.eid] = {"e": e, "pos": at, "t": now}
 	if _tp_stale:
 		return
-	_newest_t = world.time
+	_newest_t = now
 	# (a new contact goes last in `known`, as here; one seen again keeps its place)
 	if fresh:
 		_tp_idx[e.eid] = _tp_t.size()
 		_tp_e.append(e)
 		_tp_id.append(e.eid)
-		_tp_pos.append(e.position)
-		_tp_t.append(world.time)
+		_tp_pos.append(at)
+		_tp_t.append(now)
 	else:
 		var i: int = _tp_idx[e.eid]
 		_tp_e[i] = e
-		_tp_pos[i] = e.position
-		_tp_t[i] = world.time
+		_tp_pos[i] = at
+		_tp_t[i] = now
 
 
 func report_pos(p: Vector3) -> void:
@@ -311,6 +311,8 @@ func building_contacts() -> Array:
 	# (most of them are out in the open, where the cell they stand on has no
 	# floor in it: that's asked first, and needs no look at the man)
 	var floors := world._house_hash
+	if floors.is_empty():
+		return _building_contacts
 	for i in seen.size():
 		if now - seen[i] > 25.0:
 			continue
@@ -362,26 +364,19 @@ func threat_points(origin: Vector3, n: int) -> Array:
 	var arr := []
 	if n <= 0:
 		return arr
-	# (Every man's sector check asks this, and a squad in a fight knows of
-	# dozens: which are in reach, the nearest first, is worked out natively
-	# over its flat copy of them, and only as many men are looked at as it
-	# takes to find n still fighting.)
 	if _tp_stale:
 		_copy_contacts()
 	if not _tp_t.is_empty():
-		for i in SquadBody.nearest_contacts(_tp_pos, _tp_t, origin, world.time, 15.0, 120.0):
-			var e := _tp_e[i]
-			if e.gone:
-				continue
-			var s := e as Soldier
-			if s != null and s.life != Soldier.Life.ALIVE:
-				continue
-			var p := _tp_pos[i]
-			var dx := p.x - origin.x
-			var dz := p.z - origin.z
-			arr.append([dx * dx + dz * dz, p])
-			if arr.size() >= n:
-				break
+		# A sector needs three marks. Only ask for the rest if too many of
+		# the nearest have fallen. Keep our place so nobody is counted twice.
+		var short := n <= SquadBody.SHORTLIST
+		var ids := SquadBody.nearest_contacts(_tp_pos, _tp_t, origin, world.time, 15.0, 120.0, short)
+		_add_sightings(arr, origin, n, ids, 0)
+		if short and arr.size() < n and ids.size() == SquadBody.SHORTLIST and _tp_t.size() > ids.size():
+			var all_ids := SquadBody.nearest_contacts(_tp_pos, _tp_t, origin, world.time, 15.0, 120.0, false)
+			_add_sightings(arr, origin, n, all_ids, ids.size())
+	if heard.is_empty():
+		return arr
 	for h: Variant in heard:
 		if world.time - float(h[1]) < 8.0:
 			var diff: Vector3 = h[0] - origin
@@ -392,6 +387,28 @@ func threat_points(origin: Vector3, n: int) -> Array:
 			break
 		out.append(arr[i][1] + Vector3(0, 1.5, 0))
 	return out
+
+
+## Sightings are already in range and in order. Only keep distances when
+## we have to weigh unseen shots against them as well.
+func _add_sightings(out: Array, origin: Vector3, n: int, ids: PackedInt32Array, start: int) -> void:
+	for k in range(start, ids.size()):
+		var i := ids[k]
+		var e := _tp_e[i]
+		if e.gone:
+			continue
+		var s := e as Soldier
+		if s != null and s.life != Soldier.Life.ALIVE:
+			continue
+		var p := _tp_pos[i]
+		if heard.is_empty():
+			out.append(p + Vector3(0, 1.5, 0))
+		else:
+			var dx := p.x - origin.x
+			var dz := p.z - origin.z
+			out.append([dx * dx + dz * dz, p])
+		if out.size() == n:
+			break
 
 
 ## `known` was changed other than through report() or _forget_stale_contacts().

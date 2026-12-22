@@ -580,7 +580,7 @@ var _scenery_bake: SubViewport
 var _scenery_material: ShaderMaterial
 var _terrain_probe: ReflectionProbe
 var GROUND_HALF := MapDims.HALF + 8.0
-var GROUND_CHUNKS := ceili(GROUND_HALF * 2.0 / 64.0)
+var GROUND_CHUNKS := ceili(GROUND_HALF * 2.0 / WebDecals.CHUNK_MAX)  # (WebDecals.chunk_side follows these)
 ## Chunks a side in a distant block of ground (see _build_ground), and how far
 ## from the camera a block's middle must be for it to stand in for its chunks:
 ## far enough that none of them is near enough for its fine grid (a chunk's
@@ -2787,7 +2787,21 @@ func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
 
 
 ## The mesh of a kind of road's ribbons, from RoadRibbons.road_arrays.
+## In the browser it's tiles, one per ground chunk, under an empty holder:
+## Compatibility draws at most 8 scorch marks on an instance, and one across
+## the map showed only 8 on every road there was (WebDecals).
 func road_mesh(arrays: Array, team: int) -> MeshInstance3D:
+	var mi := _road_piece(arrays, team)
+	if WebDecals.compat and not WebDecals.off and not arrays.is_empty():
+		mi.mesh = null
+		for tile in RoadRibbons.split_by_chunk(arrays):
+			var piece := _road_piece(tile, team)
+			piece.add_to_group(WebDecals.ROAD_TILES)
+			mi.add_child(piece)
+	return mi
+
+
+func _road_piece(arrays: Array, team: int) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	if not arrays.is_empty():
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

@@ -85,20 +85,46 @@ func _town(world: World, rng: RandomNumberGenerator) -> Array[Structure]:
 
 
 func test_a_man_is_found_in_the_same_house() -> void:
+	_same_house(false)
+
+
+func test_the_native_index_finds_a_man_in_the_same_house() -> void:
+	if ClassDB.class_exists("StructureGrid"):
+		_same_house(true)
+
+
+func _same_house(natively: bool) -> void:
 	var world := World.new()
+	world.has_view = false
+	if natively:
+		world.combat = Combat.new(world)
+		check(world.combat.standing != null, "A new battle's structures are listed natively")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var floors := _town(world, rng)
 	floors[7].gone = true
+	# (one taken off the index, and one put down again elsewhere, turned)
+	world._shash_remove(floors[8])
+	world._shash_remove(floors[9])
+	floors[9].position += Vector3(9.0, 0.0, -6.0)
+	floors[9].yaw += 0.7
+	world._shash_add(floors[9])
 	var inside := 0
 	var overlapped := 0
 	for i in 6000:
 		var p := Vector3(rng.randf_range(-90.0, 90.0), rng.randf_range(0.0, 4.0), rng.randf_range(-90.0, 90.0))
+		if i % 4 == 0:
+			# right on the edge of a floor, or a hair to either side of it
+			var st := floors[rng.randi_range(0, 59)]
+			var off := Vector3(st.size.x * 0.5 + rng.randf_range(-0.02, 0.02) * (i % 3), 0.0, rng.randf_range(-0.5, 0.5) * st.size.z)
+			p = st.position + Basis(Vector3.UP, st.yaw) * off
+		elif i % 4 == 1:
+			p = floors[rng.randi_range(0, 59)].position
 		var got := SoldierBrain.house_at(world, p)
 		check(got == _house_before(world, p), "the house at %s" % p)
 		if got != null:
 			inside += 1
-		if floors.filter(func(st: Structure) -> bool: return not st.gone and SoldierBrain._on_floor(st, p)).size() > 1:
+		if floors.filter(func(st: Structure) -> bool: return not st.gone and not st.hash_cells.is_empty() and SoldierBrain._on_floor(st, p)).size() > 1:
 			overlapped += 1
 	# (this town is crowded on purpose: floors that overlap must give the same one)
 	check(inside > 500 and inside < 6000 and overlapped > 50, "%d of 6000 spots in a house, %d in two" % [inside, overlapped])
@@ -127,6 +153,15 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 	var housed := 0
 	var found := 0
 	var forgotten := 0
+	# (a man at the door of each house, who remembers whom he saw in there last)
+	var breachers: Array[Soldier] = []
+	for house in floors:
+		var breacher := Soldier.new()
+		breacher.world = world
+		breacher.squad = squad
+		breacher.bt_breach = [house, [], null]
+		breachers.append(breacher)
+	var kept := 0
 	for step in 400:
 		# (a lull now and then, long enough for contacts to go cold and be forgotten)
 		world.time += 26.0 if step % 90 == 89 else (9.0 if step % 40 == 39 else 0.4)
@@ -160,11 +195,43 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 			var inside := squad.contact_in(house)
 			check(inside == _inside_before(squad, house), "step %d: who is in house %d" % [step, house.eid])
 			found += int(inside != null)
+		for breacher in breachers:
+			var last: Variant = breacher.bt_breach[2]
+			var there := SoldierBrain._still_inside(breacher, breacher.bt_breach[0])
+			check(there == (_inside_before(squad, breacher.bt_breach[0]) != null), "step %d: whether anyone is still in house %d" % [step, breacher.bt_breach[0].eid])
+			kept += int(there and is_same(last, breacher.bt_breach[2]))
 	check(fighting > 100 and fighting < 400, "in contact at %d of 400 steps" % fighting)
 	check(found > 100, "%d times someone in the house asked about" % found)
+	check(kept > 100, "%d times the man seen in there last still was" % kept)
 	check(nearest > 100 and housed > 100 and forgotten > 50, "%d nearest, %d in houses, %d forgotten" % [nearest, housed, forgotten])
-	for man in men:
+	for man in men + breachers:
 		man.free()
 	for st in floors:
 		st.free()
+	world.free()
+
+
+func test_reports_follow_a_man_who_moves_between_two_looks_in_a_tick() -> void:
+	var world := World.new()
+	world.time = 10.0
+	var squad := Squad.new()
+	squad.world = world
+	var man := Soldier.new()
+	man.world = world
+	man.eid = 1
+	squad.report(man)
+	squad._copy_contacts()
+	var first: Dictionary = squad.known[man.eid]
+	squad.report_pos(Vector3.RIGHT)
+	squad.report(man)
+	check(is_same(first, squad.known[man.eid]), "no new record for an identical report")
+	check(squad.in_combat(), "seeing him again confirms contact")
+	man.position = Vector3(3, 0, 4)
+	squad.report(man)
+	eq(squad.known[man.eid].pos, man.position, "a move in the same tick is reported")
+	eq(first.pos, Vector3.ZERO, "the earlier report is still a snapshot")
+	world.time += 1.0
+	squad.report(man)
+	eq(squad.last_known_near(man.position, 1.0, 0.1).t, world.time, "a later sighting renews the time")
+	man.free()
 	world.free()

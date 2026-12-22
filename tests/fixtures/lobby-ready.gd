@@ -29,13 +29,18 @@ func run() -> void:
 		while net.unready().size() > 1:
 			await process_frame
 		var started := [false]
-		net.game_start.connect(func(_s: Dictionary): started[0] = true)
+		# (who wasn't ready is noted as the battle starts: the players quit once
+		# they see it start, and may be gone by the host's next frame)
+		var unready := []
+		net.game_start.connect(func(_s: Dictionary) -> void:
+			started[0] = true
+			unready.assign(net.unready_names()))
 		t0 = Time.get_ticks_msec()
 		net.request_start()
 		print("LOBBY host pressed start: waiting on %s, countdown %.1f" % [", ".join(net.unready_names()), net.countdown_left()])
 		while not started[0] and Time.get_ticks_msec() - t0 < 40000:
 			await process_frame
-		print("LOBBY host started=%s after %.1f s unready=%s" % [str(started[0]), (Time.get_ticks_msec() - t0) / 1000.0, str(net.unready_names())])
+		print("LOBBY host started=%s after %.1f s unready=%s" % [str(started[0]), (Time.get_ticks_msec() - t0) / 1000.0, str(unready)])
 		await create_timer(1.0).timeout
 	else:
 		net.my_name = String(_args.get("name", "Player"))

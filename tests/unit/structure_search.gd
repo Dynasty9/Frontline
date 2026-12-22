@@ -72,6 +72,62 @@ func _search_like_the_world(natively: bool) -> void:
 	w.free()
 
 
+## Asked only for what a hull may touch on its way, the index leaves out nothing
+## it does touch at any step of it, and keeps the rest of near()'s in their order.
+func test_a_hull_is_told_of_everything_it_could_touch() -> void:
+	if not ClassDB.class_exists("StructureGrid"):
+		return
+	var w := World.new()
+	w.has_view = false
+	w.combat = Combat.new(w)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 300:
+		var st := Structure.new()
+		st.foot = Vector2(rng.randf_range(0.2, 9.0), rng.randf_range(0.1, 2.0))
+		st.yaw = rng.randf_range(-PI, PI) if i % 3 else PI * 0.5 * rng.randi_range(-2, 2)
+		_put_up(w, "house_wall", -1, Vector3(rng.randf_range(-70, 70), 0, rng.randf_range(-70, 70)), st.foot.length() + 0.5, st)
+	# one thrown aside by a blast, and turned
+	var thrown: Structure = w.structures[7]
+	w._shash_remove(thrown)
+	thrown.position += Vector3(6, 0, -4)
+	thrown.yaw += 0.8
+	w._shash_add(thrown)
+	var asked := 0
+	var told := 0
+	var touched := 0
+	for k in 4000:
+		var half := Vector2(rng.randf_range(0.8, 1.9), rng.randf_range(1.6, 6.0))
+		var from := Vector3(rng.randf_range(-75, 75), rng.randf_range(0, 5), rng.randf_range(-75, 75))
+		var to := from + Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * (2.0 if k % 5 == 0 else 0.4)
+		var yaw := rng.randf_range(-7, 7)
+		var turn := rng.randf_range(-0.1, 0.1) if k % 4 else 0.0
+		if k % 10 == 0:
+			thrown.gone = not thrown.gone  # (still listed: passed over while it is)
+		var r := half.length() + from.distance_to(to) * 0.5
+		var steps := 1 + k % 4
+		var all := StructureSearch.near(w, (to + from) * 0.5, r)
+		var got := StructureSearch.touching(w, from, to, yaw, turn, steps, half, r)
+		asked += all.size()
+		told += got.size()
+		check(got == all.filter(func(st: Structure) -> bool: return st in got), "They come in the order near() has them")
+		for st in all:
+			for i in range(1, steps + 1):
+				var at := from.lerp(to, float(i) / steps)
+				if Defs.obb_overlap(Vector2(at.x, at.z), half, yaw + turn * float(i) / steps, Vector2(st.position.x, st.position.z), st.foot, st.yaw):
+					touched += 1
+					check(st in got, "What it touches at step %d of %d is among them" % [i, steps])
+					break
+	check(touched > 1000, "Plenty of these moves must touch something (%d)" % touched)
+	check(told <= touched + 30 and asked > told * 2, "Little it doesn't touch is among them (%d near, %d named, %d touched)" % [asked, told, touched])
+	thrown.gone = false
+	for st: Structure in w.structures.duplicate():
+		w.despawn(st)
+	await get_tree().process_frame
+	w._exit_tree()
+	w.free()
+
+
 func test_a_gun_looks_for_a_building_only_where_the_enemy_has_one() -> void:
 	var w := World.new()
 	w.has_view = false
@@ -106,8 +162,7 @@ class SeeingCombat extends Combat:
 		return true
 
 
-func _put_up(w: World, kind: String, side: int, at: Vector3, r: float) -> Structure:
-	var st := Structure.new()
+func _put_up(w: World, kind: String, side: int, at: Vector3, r: float, st := Structure.new()) -> Structure:
 	st.world = w
 	st.eid = w.entities.size() + 1
 	while w.entities.has(st.eid):

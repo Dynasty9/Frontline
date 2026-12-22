@@ -107,8 +107,10 @@ static func drone(s: Soldier) -> int:
 ## A live grenade near him he hasn't reacted to yet (kept in s.bt_g).
 static func grenade_close(s: Soldier) -> bool:
 	s.bt_g = null
-	for g in s.world.projectiles:
-		if g.ptype != ProjectileKind.FRAG or g.held_by != null or g.gone:
+	if s.world.projectiles.is_empty():
+		return false
+	for g: Projectile in s.world.grenades.about(s.position):
+		if g.held_by != null or g.gone:
 			continue
 		var d := Defs.flat(g.position - s.position).length()
 		if d > 7.5 or s.seen_grenades.has(g.eid):
@@ -338,8 +340,18 @@ static func cook_time(s: Soldier, target: Entity, d: float) -> float:
 ## The house (its floor) that p is in, or null.
 ## A floor is in the world's index under every cell it reaches, so the cell p
 ## stands on has any floor he could be on, and over open ground, where most
-## men are, that cell has none.
+## men are, that cell has none. The host's battle asks the native copy of the
+## index: a squad about to storm a house asks it of every enemy it knows of,
+## some three hundred times a tick at the height of a big fight.
 static func house_at(w: World, p: Vector3) -> Structure:
+	var grid: RefCounted = w.combat.standing if w.combat != null else null
+	if grid != null:
+		var on: Variant = grid.floor_at(p, World.SCELL)
+		if on == null:
+			return null
+		if on is Structure and not (on as Structure).gone:
+			return on
+		# (on the very edge of a floor, or where two overlap: worked out below)
 	var floors: Variant = w._house_hash.get(Vector2i(floori(p.x / World.SCELL), floori(p.z / World.SCELL)))
 	if floors == null:
 		return null
@@ -400,6 +412,28 @@ static func _stack_spot(s: Soldier, o: Array) -> Vector3:
 
 static func _anyone_inside(s: Soldier, h: Structure) -> Soldier:
 	return s.squad.contact_in(h) if s.squad else null
+
+
+## Whether anyone his squad knows of is still in the house h: what
+## _anyone_inside would say, but for who it is. A man on his way to the door
+## asks every tick, and whoever was in there a tick ago nearly always still is:
+## he's looked at first (kept in s.bt_breach), and the squad's other contacts,
+## dozens in a big fight, only once he's gone, dead or out of there.
+static func _still_inside(s: Soldier, h: Structure) -> bool:
+	if s.squad == null:
+		return false
+	var last: Variant = s.bt_breach[2]
+	if is_instance_valid(last):
+		var e: Soldier = last
+		var k: Variant = s.squad.known.get(e.eid)
+		if k != null and is_same(k.e, e) and s.world.time - float(k.t) < 30.0 \
+				and not e.gone and e.life == Soldier.Life.ALIVE and house_at(s.world, e.position) == h:
+			return true
+	var found := _anyone_inside(s, h)
+	if found == null:
+		return false
+	s.bt_breach[2] = found
+	return true
 
 
 ## An enemy his squad has seen in a house nearby, the way in he's best placed
@@ -545,7 +579,7 @@ static func _breach_to_door(s: Soldier, dt: float, h: Structure) -> void:
 	if Defs.flat(s.task_pos - s.position).length() < 5.0:
 		s.posture = Soldier.Post.CROUCH
 	s._choose_act(moving)
-	if _anyone_inside(s, h) == null and not s.bt_clear:
+	if not s.bt_clear and not _still_inside(s, h):
 		end_breach(s)  # they've gone, or they're dead
 		return
 	# (right up against the wall the last few centimetres don't matter)

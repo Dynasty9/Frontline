@@ -83,11 +83,11 @@ static func _say_as(q: Squad, moment: int, arr: Array) -> void:
 		s.say(s.line(moment, arr), true)
 
 
-static func avg_supp(alive: Array) -> float:
+static func avg_supp(alive: Array[Soldier]) -> float:
 	if alive.is_empty():
 		return 0.0
 	var t := 0.0
-	for m: Variant in alive:
+	for m in alive:
 		t += m.suppression
 	return t / alive.size()
 
@@ -137,8 +137,8 @@ static func state(morale: float, routed := false) -> int:
 const STATE_NAMES := ["Steady", "Shaken", "Breaking", "Routed"]
 
 
-static func _armour_threat(q: Squad, alive: Array) -> bool:
-	for m: Variant in alive:
+static func _armour_threat(q: Squad, alive: Array[Soldier]) -> bool:
+	for m in alive:
 		if m.rockets > 0 or m.utype in _AT_TYPES:
 			return false  # something to fight it with
 	var c := q.centroid()
@@ -153,26 +153,7 @@ static func _armour_threat(q: Squad, alive: Array) -> bool:
 ## there are none and how many up to three, so it stops looking at three.
 static func _friends_near(q: Squad, r: float) -> int:
 	var c := q.centroid()
-	var now := q.world.time
-	var n := 0
-	for o: Squad in q.world.team_squads(q.team):
-		if o == q:
-			continue
-		if o._centroid_t == now:
-			# its middle is already worked out this tick: a squad too far off, or
-			# past the three that count, is passed over without looking at its men
-			if n >= 3 or Defs.flat(o._centroid - c).length() >= r:
-				continue
-			if o.drill != SquadDrill.ROUT and o.has_alive_members():
-				n += 1
-			continue
-		if o.drill == SquadDrill.ROUT or not o.has_alive_members():
-			continue
-		# working out its middle keeps it for the rest of the tick, so this is
-		# done for the same squads as before, three friends or not
-		var oc := o.centroid()
-		if n < 3 and Defs.flat(oc - c).length() < r:
-			n += 1
+	var n := q.body.friends_near(q.world.team_squads(q.team), c, r, q.world.time)
 	if n >= 3:
 		return n
 	for v in q.world.vehicles_near(c, r):

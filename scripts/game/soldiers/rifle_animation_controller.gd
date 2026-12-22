@@ -115,7 +115,7 @@ func setup(character: SkinnedRifleman) -> void:
 				# Seat the glove under this M4 handguard, within reach throughout the run.
 				support_grip.origin += Vector3(0.0, 0.04, -0.03)
 			continue
-		var animation := actor.native_player.get_animation(PACK + clip)
+		var animation := actor.native_clips.get_animation(PACK + clip)
 		var travel: Vector3 = animation.get_meta("root_travel", Vector3.ZERO)
 		var stride := (actor.skeleton.global_basis * travel).length()
 		# shortcut: in-place clips need an authored stride when they replace these traveling clips.
@@ -124,7 +124,7 @@ func setup(character: SkinnedRifleman) -> void:
 			continue
 		# These packs start on different feet. Align the left swing apex before
 		# blending directions or speeds so the legs do not cancel each other.
-		var length := actor.native_player.get_animation(PACK + clip).length
+		var length := actor.native_clips.get_animation(PACK + clip).length
 		var peak_height := -INF
 		for frame in 32:
 			_sample(clip, length * float(frame) / 32.0)
@@ -132,11 +132,11 @@ func setup(character: SkinnedRifleman) -> void:
 			if height > peak_height:
 				peak_height = height
 				phase_offsets[clip] = float(frame) / 32.0
-	has_crouch_pack = CROUCH_DIRECTIONS.all(func(direction: String) -> bool: return actor.native_player.has_animation(CROUCH_PACK + direction))
+	has_crouch_pack = CROUCH_DIRECTIONS.all(func(direction: String) -> bool: return actor.native_clips.has_animation(CROUCH_PACK + direction))
 	if has_crouch_pack:
 		for direction: Variant in CROUCH_DIRECTIONS:
 			var clip: String = CROUCH_PACK + direction
-			var animation := actor.native_player.get_animation(clip)
+			var animation := actor.native_clips.get_animation(clip)
 			var travel: Vector3 = animation.get_meta("root_travel", Vector3.ZERO)
 			crouch_strides.append(maxf(0.3, (actor.skeleton.global_basis * travel).length()))
 			if not measured.is_empty():
@@ -144,7 +144,7 @@ func setup(character: SkinnedRifleman) -> void:
 			var peak := -INF
 			var offset := 0.0
 			for frame in 32:
-				actor.native_player.play(clip, 0.0)
+				actor.play_native(clip)
 				actor.native_player.seek(animation.length * frame / 32.0, true)
 				var height := actor.joint("LeftFoot").origin.y
 				if height > peak:
@@ -153,13 +153,15 @@ func setup(character: SkinnedRifleman) -> void:
 			crouch_offsets.append(offset)
 	if measured.is_empty():
 		_setups[actor.model_asset] = {"grip": support_grip, "phases": phase_offsets, "crouch": crouch_offsets}
-		# (the first man's tables for what anyone might do next, rather than a
-		# hitch the first time someone crouches or reloads)
+		# (the first man's tables for what anyone might do next, behind the
+		# loading screen, rather than a hitch the first time someone stands,
+		# walks, runs or sidesteps up close, crouches or reloads)
 		var common: Array[String] = [PACK + "reloading", "mixamo_activities__Rifle_Stand_To_Kneel", "mixamo_activities__Rifle_Kneel_To_Stand"]
+		for clip: String in LOCOMOTION: common.append(PACK + clip)
 		if has_crouch_pack:
 			for direction: Variant in CROUCH_DIRECTIONS: common.append(CROUCH_PACK + direction)
 		for clip in common:
-			if actor.native_player.has_animation(clip): _clip(clip)
+			if actor.native_clips.has_animation(clip): _clip(clip)
 	else:
 		support_grip = measured.grip
 		phase_offsets = measured.phases
@@ -168,7 +170,7 @@ func setup(character: SkinnedRifleman) -> void:
 		var paths := {}
 		for clip: Variant in LOCOMOTION:
 			var points := PackedVector3Array()
-			var length := actor.native_player.get_animation(PACK + clip).length
+			var length := actor.native_clips.get_animation(PACK + clip).length
 			for frame in 64:
 				_sample(clip, length * frame / 64.0)
 				for joint_name: String in ["LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]:
@@ -188,7 +190,7 @@ func _blend_foot_paths() -> void:
 		if blend_weights[i] <= 0.0001: continue
 		var clip: String = LOCOMOTION[i]
 		var cycle := fposmod(phase + float(phase_offsets.get(clip, 0.0)), 1.0)
-		if i == 0: cycle = fposmod(elapsed / actor.native_player.get_animation(PACK + clip).length, 1.0)
+		if i == 0: cycle = fposmod(elapsed / actor.native_clips.get_animation(PACK + clip).length, 1.0)
 		var sample := cycle * 64.0
 		var frame := int(sample)
 		var points: PackedVector3Array = foot_paths[clip]
@@ -254,7 +256,7 @@ func reset() -> void:
 	plant_weights = [0.0, 0.0]
 
 func _sample(clip: String, seconds: float) -> void:
-	actor.native_player.play(PACK + clip, 0.0)
+	actor.play_native(PACK + clip)
 	actor.native_player.seek(seconds, true)
 
 
@@ -283,7 +285,7 @@ func _clip(clip: String) -> Baked:
 	baked = shared.get(clip)
 	if baked == null:
 		baked = Baked.new()
-		var animation := actor.native_player.get_animation(clip)
+		var animation := actor.native_clips.get_animation(clip)
 		var skeleton := actor.skeleton
 		baked.length = animation.length
 		baked.frames = maxi(1, ceili(animation.length * Baked.FPS))
@@ -293,7 +295,7 @@ func _clip(clip: String) -> Baked:
 		baked.rot.resize(baked.poses.size())
 		# (the skeleton is posed again by whoever asked for the clip)
 		for frame in baked.frames + 1:
-			actor.native_player.play(clip, 0.0)
+			actor.play_native(clip)
 			actor.native_player.seek(animation.length * frame / baked.frames, true)
 			for i in baked.bones:
 				var k := frame * baked.bones + i
@@ -441,8 +443,8 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 		poses[spine].basis = poses[hips].basis.inverse() * aim_basis
 		state = "Crouch walk" if speed > 0.1 else "Crouch"
 	var stance_clip := "mixamo_activities__Rifle_Stand_To_Kneel" if crouching else "mixamo_activities__Rifle_Kneel_To_Stand"
-	if grounded and actor.native_player.has_animation(stance_clip):
-		var stance_length := actor.native_player.get_animation(stance_clip).length
+	if grounded and actor.native_clips.has_animation(stance_clip):
+		var stance_length := actor.native_clips.get_animation(stance_clip).length
 		var stance_weight := 1.0 - smoothstep(0.05, 0.35, speed)
 		if not crouching: stance_weight *= 1.0 - smoothstep(stance_length - 0.12, stance_length, stance_clock)
 		if stance_weight > 0.0:
@@ -464,12 +466,12 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 			poses[spine].basis = poses[hips].basis.inverse() * aim
 	if reload_progress >= 0.0:
 		action = "reloading"
-		action_time = clampf(reload_progress, 0.0, 1.0) * actor.native_player.get_animation(PACK + action).length
+		action_time = clampf(reload_progress, 0.0, 1.0) * actor.native_clips.get_animation(PACK + action).length
 	var target_socket := actor.native_socket
 	if action != "":
 		if reload_progress < 0.0: action_time += dt
-		var action_clip := JUMP_CLIP if action == "rifle_jump" and actor.native_player.has_animation(JUMP_CLIP) else PACK + action
-		var animation := actor.native_player.get_animation(action_clip)
+		var action_clip := JUMP_CLIP if action == "rifle_jump" and actor.native_clips.has_animation(JUMP_CLIP) else PACK + action
+		var animation := actor.native_clips.get_animation(action_clip)
 		var length := animation.length
 		var t := minf(action_time, length)
 		if action == "rifle_jump":
@@ -578,11 +580,11 @@ func _hold_rifle(grip_weight: float) -> void:
 	actor.set_world(int(actor.bones["LeftHand"]), hand)
 
 func advance_prone(dt: float, velocity := Vector3.ZERO, act := Soldier.Act.IDLE, progress := 0.0) -> void:
-	if not actor.native_player.has_animation(PRONE_PACK + "Prone_Idle"):
+	if not actor.native_clips.has_animation(PRONE_PACK + "Prone_Idle"):
 		_legacy_prone(dt)
 		return
-	var entry := PRONE_PACK + "Crouch_To_Prone" if actor.native_player.has_animation(PRONE_PACK + "Crouch_To_Prone") else PRONE_CLIP
-	var entry_length := actor.native_player.get_animation(entry).length
+	var entry := PRONE_PACK + "Crouch_To_Prone" if actor.native_clips.has_animation(PRONE_PACK + "Crouch_To_Prone") else PRONE_CLIP
+	var entry_length := actor.native_clips.get_animation(entry).length
 	# A dive is over in half a second: the lie-down keeps pace with the body hitting
 	# the ground instead of kneeling slowly after he has already landed.
 	prone_time += dt * (maxf(1.0, entry_length * 0.85 / Soldier.DIVE_SECONDS) if act == Soldier.Act.DIVE else 1.0)
@@ -591,24 +593,24 @@ func advance_prone(dt: float, velocity := Vector3.ZERO, act := Soldier.Act.IDLE,
 	var motion := "Prone_Idle"
 	if moving:
 		motion = "Moving_Backward_In_Prone_Position" if backwards else "Prone_Forward"
-		if backwards and (not prone_moving or (prone_clip.ends_with("Prone_Backwards_Start") and prone_clock < actor.native_player.get_animation(prone_clip).length)) and actor.native_player.has_animation(PRONE_PACK + "Prone_Backwards_Start"):
+		if backwards and (not prone_moving or (prone_clip.ends_with("Prone_Backwards_Start") and prone_clock < actor.native_clips.get_animation(prone_clip).length)) and actor.native_clips.has_animation(PRONE_PACK + "Prone_Backwards_Start"):
 			motion = "Prone_Backwards_Start"
 	elif prone_moving:
 		motion = "Prone_Backwards_Stop" if prone_backwards else "Prone_Forward_Stop"
-	elif prone_clip.ends_with("_Stop") and prone_clock < actor.native_player.get_animation(prone_clip).length:
+	elif prone_clip.ends_with("_Stop") and prone_clock < actor.native_clips.get_animation(prone_clip).length:
 		motion = prone_clip.trim_prefix(PRONE_PACK)
 	elif act == Soldier.Act.RELOAD:
 		motion = "Prone_Reloading"
 	elif act == Soldier.Act.SHOOT:
 		motion = "Prone_Firing_Rifle"
-	if not actor.native_player.has_animation(PRONE_PACK + motion): motion = "Prone_Idle"
+	if not actor.native_clips.has_animation(PRONE_PACK + motion): motion = "Prone_Idle"
 	var clip := PRONE_PACK + motion
 	if prone_time < entry_length: clip = entry
 	if clip != prone_clip:
 		actor._begin_pose(10 if clip == entry else 30 + PRONE_MOTIONS.find(motion))
 		prone_clip = clip
 		prone_clock = 0.0
-	var animation := actor.native_player.get_animation(clip)
+	var animation := actor.native_clips.get_animation(clip)
 	var rate := 1.0
 	if moving and clip != entry:
 		var travel: Vector3 = animation.get_meta("root_travel", Vector3.ZERO)
@@ -617,7 +619,7 @@ func advance_prone(dt: float, velocity := Vector3.ZERO, act := Soldier.Act.IDLE,
 	var sample := fmod(prone_clock, animation.length) if animation.loop_mode != Animation.LOOP_NONE else minf(prone_clock, animation.length)
 	if clip == entry: sample = minf(prone_time, entry_length)
 	elif motion == "Prone_Reloading": sample = clampf(progress, 0.0, 1.0) * animation.length
-	actor.native_player.play(clip, 0.0)
+	actor.play_native(clip)
 	actor.native_player.seek(sample, true)
 	actor._blend_pose(dt)
 	actor._apply_hit(dt)
@@ -628,7 +630,7 @@ func advance_prone(dt: float, velocity := Vector3.ZERO, act := Soldier.Act.IDLE,
 		_hold_rifle(smoothstep(0.0, actor._transition_duration, actor._transition_time))
 	actor.weapon.visible = true
 	# shortcut: prone magazine events reuse standing timing until the new reload is calibrated.
-	actor.magazine.update(progress * actor.native_player.get_animation(PACK + "reloading").length, motion == "Prone_Reloading")
+	actor.magazine.update(progress * actor.native_clips.get_animation(PACK + "reloading").length, motion == "Prone_Reloading")
 	actor.last_velocity = actor.global_basis * velocity
 	prone_moving = moving
 	prone_backwards = backwards if moving else prone_backwards
@@ -636,11 +638,11 @@ func advance_prone(dt: float, velocity := Vector3.ZERO, act := Soldier.Act.IDLE,
 
 func recover_prone(dt: float, speed := 0.0) -> bool:
 	var clip := "mixamo_transition__Rifle_Prone_To_Kneel"
-	if actor.native_player.has_animation(PRONE_PACK + "Prone_To_Crouch_Transition"): clip = PRONE_PACK + "Prone_To_Crouch_Transition"
-	if not actor.native_player.has_animation(clip):
+	if actor.native_clips.has_animation(PRONE_PACK + "Prone_To_Crouch_Transition"): clip = PRONE_PACK + "Prone_To_Crouch_Transition"
+	if not actor.native_clips.has_animation(clip):
 		prone_clip = ""
 		return false
-	var animation := actor.native_player.get_animation(clip)
+	var animation := actor.native_clips.get_animation(clip)
 	if prone_recovery >= animation.length:
 		prone_clip = ""
 		prone_recovery = 0.0
@@ -650,7 +652,7 @@ func recover_prone(dt: float, speed := 0.0) -> bool:
 	# Getting up to move off, he is on his feet in a few steps: the rise hurries with
 	# his pace so it never drags along the ground behind him.
 	prone_recovery += dt * (1.0 + clampf(speed, 0.0, 3.0) * 1.2)
-	actor.native_player.play(clip, 0.0)
+	actor.play_native(clip)
 	actor.native_player.seek(minf(prone_recovery, animation.length), true)
 	actor._blend_pose(dt)
 	actor._apply_hit(dt)
@@ -663,8 +665,8 @@ func _legacy_prone(dt: float) -> void:
 	action = ""
 	state = "Prone"
 	prone_time += dt
-	var length := actor.native_player.get_animation(PRONE_CLIP).length
-	actor.native_player.play(PRONE_CLIP, 0.0)
+	var length := actor.native_clips.get_animation(PRONE_CLIP).length
+	actor.play_native(PRONE_CLIP)
 	actor.native_player.seek(minf(prone_time, length), true)
 	actor._blend_pose(dt)
 	actor._apply_hit(dt)
@@ -684,7 +686,7 @@ func _legacy_prone(dt: float) -> void:
 
 func reload_in_place(progress: float) -> void:
 	# Low cover and prone reloads keep the firing shoulder and grounded body.
-	var seconds := clampf(progress, 0.0, 1.0) * actor.native_player.get_animation(PACK + "reloading").length
+	var seconds := clampf(progress, 0.0, 1.0) * actor.native_clips.get_animation(PACK + "reloading").length
 	var hand := actor.joint("LeftHand")
 	var fingers := actor.joint("LeftHandMiddle1").origin - hand.origin
 	var magwell := actor.weapon.global_transform * Vector3(0, -0.035, 0.145) - fingers
@@ -700,7 +702,7 @@ func overlay_reload(progress: float) -> void:
 	for i in poses.size(): poses[i] = actor.skeleton.get_bone_pose(i)
 	var previous_weapon := actor.weapon.global_transform
 	var clip := PACK + "reloading"
-	var length := actor.native_player.get_animation(clip).length
+	var length := actor.native_clips.get_animation(clip).length
 	action = "reloading"
 	action_time = clampf(progress, 0.0, 1.0) * length
 	var weight := minf(smoothstep(0.0, 0.18, action_time), 1.0 - smoothstep(length - 0.22, length, action_time))

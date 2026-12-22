@@ -142,23 +142,41 @@ const FIELD_BRIDGE_MAX := 60.0
 ## Where a field bridge laid across the water at `pos` would run, `yaw` the way
 ## across: [its middle, its length], from a couple of metres up one bank to a
 ## couple up the other; [] if there's no bank within reach either way, or the
-## way across meets a bridge already there.
-static func field_bridge_span(w: World, pos: Vector3, yaw: float) -> Array:
+## way across meets a bridge already there. Given `shorter_than`, also [] for
+## any span that would come out at least that long, found without walking all
+## of it: along a river the water runs on for the full reach either way.
+static func field_bridge_span(w: World, pos: Vector3, yaw: float, shorter_than: float = INF) -> Array:
 	if w.water.is_empty() or not w.water.wet_at(pos):
 		return []
 	var f := Defs.dir_of(yaw)
 	var reach := PackedFloat32Array()
+	# (the ground and deck cells read straight off the maps, as wet_at and
+	# on_deck would: the AI tries two dozen ways across at each of a few
+	# dozen spots, walking each half a metre at a time)
+	var base := w.terrain.base
+	var deck := w.water.deck
+	var decked := not deck.is_empty()
+	var n := TerrainMap.N
+	var h := TerrainMap.H
 	for sd: float in [-1.0, 1.0]:
+		# (wet still this far out, this side's reach is longer than 2 m more,
+		# and the other side's at least 2.5 m: the span is already too long)
+		var other := 2.5 if reach.is_empty() else reach[0]
+		var too_far := shorter_than - 2.0 - other
 		var d := 0.0
 		var dry := -1.0
 		while d < FIELD_BRIDGE_MAX:
 			d += 0.5
 			var q := pos + f * (sd * d)
-			if w.water.on_deck(q):
+			var i := clampi(floori(q.z + h), 0, n - 1) * n + clampi(floori(q.x + h), 0, n - 1)
+			if decked and deck[i] == 1:
 				return []
-			if not w.water.wet_at(q):
+			var b := base[i]
+			if b != TerrainMap.WATER and b != TerrainMap.SHALLOW:
 				dry = d
 				break
+			if d >= too_far:
+				return []
 		if dry < 0.0:
 			return []
 		reach.append(dry + 2.0)
@@ -176,7 +194,7 @@ static func field_bridge_yaw(w: World, pos: Vector3) -> float:
 	var best_len := INF
 	for i in 24:
 		var y := i * PI / 24.0
-		var sp := field_bridge_span(w, pos, y)
+		var sp := field_bridge_span(w, pos, y, best_len - 0.01)
 		if not sp.is_empty() and float(sp[1]) < best_len - 0.01:
 			best_len = sp[1]
 			best = y

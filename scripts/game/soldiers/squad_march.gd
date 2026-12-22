@@ -212,8 +212,8 @@ static func ground_shape(sq: Squad, p: Vector3, dir: Vector3) -> String:
 
 ## The place to make for: `ideal` if the leader's way reaches it in a
 ## straight line, otherwise the nearest point to it a short search from
-## `from` reaches (64 cells: the far side of a long wall is out of reach,
-## and so he stays on the leader's side of it).
+## `from` reaches (NavRaster.nearest_reached: the far side of a long wall is
+## out of reach, and so he stays on the leader's side of it).
 static func reachable_place(sq: Squad, from: Vector3, ideal: Vector3) -> Vector3:
 	var nav: Nav = sq.world.nav
 	if nav.walkable(ideal) and nav._line_free(from, ideal, false):
@@ -223,37 +223,5 @@ static func reachable_place(sq: Squad, from: Vector3, ideal: Vector3) -> Vector3
 	var aim := nav.cell_of(ideal)
 	if g.is_point_solid(start):
 		return from
-	var best := start
-	var bd := Vector2(start - aim).length_squared()
-	var seen := {start: true}
-	var open: Array[Vector2i] = [start]
-	var steps := 0
-	while not open.is_empty() and steps < 64:
-		# (greedy: always on from the open cell nearest the place)
-		var bi := 0
-		var bo := INF
-		for i in open.size():
-			var dq := Vector2(open[i] - aim).length_squared()
-			if dq < bo:
-				bo = dq
-				bi = i
-		var c: Vector2i = open[bi]
-		open.remove_at(bi)
-		steps += 1
-		if bo < bd:
-			bd = bo
-			best = c
-			if c == aim:
-				break
-		for dz in range(-1, 2):
-			for dx in range(-1, 2):
-				if dx == 0 and dz == 0:
-					continue
-				var q := Vector2i(c.x + dx, c.y + dz)
-				if seen.has(q) or g.is_point_solid(q):
-					continue
-				if dx != 0 and dz != 0 and (g.is_point_solid(Vector2i(c.x + dx, c.y)) or g.is_point_solid(Vector2i(c.x, c.y + dz))):
-					continue
-				seen[q] = true
-				open.append(q)
+	var best := g.nearest_reached(start, aim)
 	return ideal if best == aim else nav.center(best)

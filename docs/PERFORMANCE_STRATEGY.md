@@ -425,6 +425,27 @@ So a saving in renderer calls measured on the dummy renderer is not one until a
 real renderer shows it too: `GunFx.Ring.put` looked like 4 ms a frame in the
 profiler, and sending each ring as one buffer would have been slower in play.
 
+**Done (a soldier's lighter version for the middle distance, 19 December
+2026).** Men are drawn in full out to 90 m, and most on screen stand at 35 to
+90 (mean 37 past 45 m in a 480 + 20 combat battle, up to 79). Of the levels his
+mesh was imported with, his kit's third was said to be 0.17 m off, having lost
+whole parts, so from 25 m out he stayed at 11,574 triangles. `SoldierLevels`
+thins it with the split corners joined (`JoinedLods`, as the rifle's), keeps
+any part larger than the level is off by, and has the coarse levels say about
+what they measure. Triangles for 24 men, the renderer's own counts (software
+Vulkan, 2560x1440, 48 degrees, High; GPU time and FPS not measured):
+
+| Distance | Picture | Shadows |
+| --- | --- | --- |
+| up to 40 m | the same | the same |
+| 47 m | 278k -> 203k | 556k -> 405k |
+| 55 m | 278k -> 140k | 556k -> 279k |
+| 70 and 88 m | 237k -> 140k | 475k -> 279k |
+
+Nothing changes at the finest mesh detail (1 pixel) at that size: there the new
+level would come in past 90 m. Making it takes about 130 to 170 ms on the cloud
+VM, once, while the battle loads.
+
 **Tried the same day and not kept** (480 + 20, map 2048, High, dummy renderer,
 blocks of 20 frames in one battle, each set against the mean of its neighbours):
 
@@ -437,6 +458,68 @@ blocks of 20 frames in one battle, each set against the mean of its neighbours):
   is a trip to the X server, about 0.2 ms here). Input and camera: 0.80 -> 0.60
   and 0.49 -> 0.37 ms in combat, 0.26 -> 0.24 on the march (39 of 74); no change
   in the whole frame.
+
+**Done (sandbags judged by their size, 20 December 2026).** The renderer takes
+a level of detail's error in the mesh's own metres and knows nothing of an
+instance's scale, so a 1 m bag mesh laid at half that kept its detail too long.
+`SandbagWalls` now sets `lod_bias` to the biggest bag's size, on the wall and on
+its shadow's twin (`ShadowProxies.cast_copies_through_proxy`). A ring of 1,560
+bags alone, software Vulkan, 2560x1440, High, on top of the twin: shadow
+triangles -20% at 18 m, -13% at 45 and -45% at 60, the same at 30, 90 and 140;
+in the picture -12% at 45 m and -20% at 60. Counts, not GPU time. The same
+holds for any mesh drawn through a MultiMesh at another scale than its own.
+
+**Done (distant men's shadows from a plainer level, 21 December 2026).** With
+grass left out, soldiers cast most of the shadow triangles in a battle, and
+the groups of distant men (`SoldierViewBatch`) cast at the level the view draws,
+into each of the sun's shadow maps. Each group now casts through a shadows-only
+twin of its MultiMesh, at half its `lod_bias` (`SHADOW_BIAS`). The distant men
+of three recorded stress battles, drawn alone by software Vulkan, triangles
+times the copies, the mean of the 4 or 5 moments of each; counts, not GPU time:
+
+| Battle | Shadows, High | Shadows, finest detail |
+| --- | --- | --- |
+| combat, seed 1 | 2.37M -> 1.62M | 3.33M -> 2.37M |
+| combat, seed 3 | 3.64M -> 2.63M | 5.04M -> 3.64M |
+| march, seed 2 | 0.62M -> 0.31M | 0.85M -> 0.62M |
+
+At a quarter, as hulls and houses cast (`SHADOW_LOD_BIAS`), it was 0.62M where
+half was 1.69M and all of it 2.52M, but a man's long shadow under a low sun
+was plainly thinner, so that was not kept.
+
+**Done (how fast a man's limbs move, worked out when he dies, 21 December
+2026).** In an AI battle of about 50 men the "soldiers" row, posing the men near
+the camera, is the largest part of the view's scripts: 3.3 to 3.5 ms of a 17 ms
+frame, about 7 men posed a frame. After every pose `capture_motion` worked out
+the speed and spin of 14 limbs, which only his ragdoll reads, once. The last two
+poses are now kept as they stand and the sums made when they're asked for. Both
+ways switched every 20 frames of one battle (2-core cloud VM, the stand-in
+renderer, `--local-server --aivai`, each block against the mean of its
+neighbours):
+
+| Seed | One capture | "soldiers", ms a frame | Men posed a frame |
+| --- | --- | --- | --- |
+| 3 | 44 -> 9 us | -0.14 (SE 0.04), lower in 97 of 139 | +0.23 (SE 0.07) |
+| 7 | 42 -> 9 us | -0.09 (SE 0.04), lower in 89 of 136 | +0.24 (SE 0.06) |
+
+On this machine the frame's posing time (`POSE_BUDGET_US`) is always spent, so
+part of what is saved goes on posing men more often, not on the frame.
+
+**Looked at the same day and left:**
+
+- **Judge a view script in `--aivai`, not only in the stress battle.** Distant
+  soldiers are the largest row in the stress battle (4.5 to 5.9 ms) and 0.4 to
+  0.5 ms in an AI battle; the order of battle is 0.9 to 1.8 against 0.3.
+- **Writing a distant man's place as three `Vector4` rows** rather than twelve
+  floats (`SoldierViewBatch._place`): 0.65 -> 0.52 us a man, under 0.1 ms a frame.
+  The loop round it is ten small costs, none over 0.8 ms in the stress battle.
+- **The minimap's grid**, redrawn every fourth frame: 0.07 ms a frame.
+- **Air layers**: eight steps, none over 0.5 ms a frame in the stress battle.
+
+**The renderer's triangle counts leave out a MultiMesh's copies.** Measured in
+Forward+ on Godot 4.8: `RENDER_INFO_PRIMITIVES` counts one instance for each
+MultiMesh draw (a wall of 390 bags at 288 triangles counts as 288). Multiply by
+the instances before comparing it with anything else in a frame.
 
 ## The loop for every performance change
 

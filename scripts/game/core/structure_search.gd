@@ -48,6 +48,22 @@ static func near(world: World, p: Vector3, r: float) -> Array[Structure]:
 	return out
 
 
+## Those of near(), round halfway from `from` to `to`, that a hull may touch on
+## its way there, turning from the heading `yaw` by `turn` as it goes, as seen
+## in `steps` steps: `half` is half its width and length. Nothing it could touch
+## is left out, though one it only just misses may be in. Most moves touch
+## nothing, and the index can say so in one go.
+static func touching(world: World, from: Vector3, to: Vector3, yaw: float, turn: float, steps: int, half: Vector2, r: float) -> Array[Structure]:
+	var mid := (to + from) * 0.5
+	if world.combat == null or world.combat.standing == null:
+		return near(world, mid, r)
+	var out: Array[Structure] = []
+	for st: Structure in world.combat.standing.touching(mid, from, to, yaw, turn, steps, half, r, World.SCELL):
+		if not st.gone and Defs.flat(st.position - mid).length() <= r + st.radius:
+			out.append(st)
+	return out
+
+
 ## A native copy of the world's index, kept as structures are listed in it and
 ## taken off (Structure.hash_cells). Null without the extension, or where the
 ## world lists some already: how they're ordered is only the index's to know.
@@ -64,4 +80,6 @@ static func refile(grid: RefCounted, st: Structure, was: Array) -> void:
 		grid.strike(st, was[0], was[-1])
 	var cells := st.hash_cells
 	if not cells.is_empty():
-		grid.file(st, st.position, st.radius, cells[0], cells[-1])
+		grid.file(st, st.position, st.radius, st.foot, st.yaw, cells[0], cells[-1])
+		if st.skind == StructureKind.FLOOR:
+			grid.file_floor(st, st.position, st.size, st.yaw, cells[0], cells[-1])

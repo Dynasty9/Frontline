@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/lighter-shadows-for-nearby-soldiers.md",
+  "summary": "Each soldier drawn in full casts through a shadows-only body on his own skeleton, one surface of his coarser levels of detail, instead of casting both of his surfaces at the detail the view draws.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Less to draw with nothing to see on screen: shown by triangle and draw counts and matched pictures (in the pull request) and tests/unit/soldier_levels.gd.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

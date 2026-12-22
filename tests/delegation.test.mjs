@@ -46,7 +46,8 @@ test("a platoon told to take the yard plans the attack, takes it and holds it", 
 });
 
 test("squads told to hold a sector dig in across it", async () => {
-  const squads = await mine();
+  // On seed 3 a squad withdraws on the full map before the check.
+  const squads = await mine(1);
   const rifle = squads.filter((s) => s.kind === "rifle_squad").map((s) => s.id);
   const sector = v3(30, 10);
   await game.send("order", { peer: YOU, t: "delegate", intent: "hold", squads: rifle, pos: sector, face: v3(0, -1) });

@@ -209,9 +209,12 @@ func _reset_actor() -> void:
 	for state in soldier.feet: state.locked = false
 	soldier.source.tree.active = false
 	var player := _active_player()
-	player.play(selected, 0.0)
-	if _is_native(): soldier._native_clip = selected
-	else: soldier.source._clip = selected
+	if _is_native():
+		soldier.play_native(selected)
+		soldier._native_clip = selected
+	else:
+		player.play(selected, 0.0)
+		soldier.source._clip = selected
 	player.seek(0.0, true)
 	soldier.hold_weapon = not selected.begins_with("MOB1_") and not selected.begins_with("mixamo_activities__")
 	soldier.visual.visible = not preview_source

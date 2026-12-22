@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/settings_test.gd"
 ## Cloud shadows on everything, without a battle: the setting and how saved
 ## settings take it up, every shader that should take the shade carrying the
 ## marks, what each lighting path compiles to, the setting recoding shaders,
@@ -12,7 +12,6 @@ func test_cloud_shadows_follow_the_setting_reach_every_surfaces_shader_and() -> 
 
 
 func run_checks() -> void:
-	Settings.no_save = true
 	_check_presets()
 	_check_saved_settings()
 	_check_marks()
@@ -28,32 +27,16 @@ func _check_presets() -> void:
 		assert(Settings.PRESETS[p].has("cloud_shadows"), "preset %s leaves out cloud shadows" % p)
 	check(not Settings.PRESETS.low.cloud_shadows and not Settings.PRESETS.medium.cloud_shadows, "Low and Medium draw no cloud shadows")
 	check(Settings.PRESETS.high.cloud_shadows and Settings.PRESETS.ultra.cloud_shadows, "High and Ultra draw cloud shadows")
-	assert(bool(Settings.v.cloud_shadows))
+	check(bool(_fresh_settings().v.cloud_shadows), "Cloud shadows default to on before loading a preset")
 
 
 ## A settings file from before the setting takes its preset's (a custom one the default).
 func _check_saved_settings() -> void:
-	var saved := Settings.v.duplicate()
-	var saved_preset := Settings.preset
-	var path := "user://cloud_shadows_test.cfg"
-	# [the file's preset, the setting before it's read (the default is on), after]
 	for case in [["low", true, false], ["high", false, true], ["custom", true, true]]:
-		var cf := ConfigFile.new()
-		cf.set_value("main", "preset", case[0])
-		cf.set_value("main", "cfg_version", 2)
-		cf.save(path)
-		Settings.v.cloud_shadows = case[1]
-		Settings._load(path)
-		assert(bool(Settings.v.cloud_shadows) == case[2], "a %s settings file from before gets cloud shadows %s" % [case[0], case[2]])
-	var cf2 := ConfigFile.new()
-	cf2.set_value("main", "preset", "low")
-	cf2.set_value("main", "cloud_shadows", true)
-	cf2.save(path)
-	Settings._load(path)
-	assert(bool(Settings.v.cloud_shadows), "a choice once saved stands")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	Settings.v = saved
-	Settings.preset = saved_preset
+		var v := _saved_settings({"preset": case[0], "cfg_version": 2}, {"cloud_shadows": case[1]})
+		eq(bool(v.cloud_shadows), case[2], "Cloud shadows from an older %s setup" % case[0])
+	var chosen := _saved_settings({"preset": "low", "cloud_shadows": true}, {"cloud_shadows": false})
+	check(bool(chosen.cloud_shadows), "A saved choice overrides the preset")
 
 
 ## Everything that stands in the sun (and the ground's own surfaces) reads the shade.

@@ -130,6 +130,9 @@ func _ready() -> void:
 	check(field.fx.gunfx._fl.i == (flash_index + 2) % field.fx.gunfx._fl.mm.instance_count, "Airbursts immediately queue their brief flash and its glare in the shared batch")
 	check(not layers.flash.visible, "A batched flash does not double up with a delayed particle flash")
 	var air: BlastFlipbooks.Blast = v.blasts._pools.fuel[-2]
+	var dust_fade := float(dust.material.get_shader_parameter("fade_start"))
+	var smoke_fade := float(air.material.get_shader_parameter("fade_start"))
+	check(dust_fade < smoke_fade, "Ground dust starts to thin earlier in its animation than airborne smoke")
 	check(is_equal_approx(float(air.material.get_shader_parameter("fuel")), 0.0), "HE airbursts never inherit fuel emission")
 	var charge: BlastFlipbooks.Blast = v.blasts._pools.fuel[-1]
 	check(float(charge.material.get_shader_parameter("burn")) > 0.0 and float(charge.material.get_shader_parameter("burn")) < 1.5, "The charge inside a burst is fire for an instant, not a fuel fire")
@@ -328,6 +331,7 @@ func check_bouncing_clods(field: World, p: Vector3) -> void:
 	var physics := PhysicsFx.new(field)
 	field.add_child(physics)
 	physics.blast_chunks(p, 1.4)
+	physics._launch_thrown()  # (as the frame or the physics step that follows does)
 	check(not physics._chunks.is_empty(), "The impact throws visible clods")
 	for i in physics._chunks.size():
 		var entry: Array = physics._chunks[i]
@@ -335,6 +339,7 @@ func check_bouncing_clods(field: World, p: Vector3) -> void:
 		var collider := (entry[0] as Node).get_child(0) as CollisionShape3D
 		check((entry[6] as Vector3).is_equal_approx((collider.shape as BoxShape3D).size * 0.5), "The clod fits its physical dimensions")
 	physics.debris(p, Color.GRAY, 1)
+	physics._launch_thrown()
 	check(Res.box_size(PhysicsFx.chunk_mesh(physics._chunks.back()[1])) != Vector3.ZERO, "Manufactured debris retains its cut edges")
 	# (all of them drawn by a MultiMesh per shape: a few draw calls, not one each)
 	physics._process(0.016)

@@ -61,8 +61,91 @@ fn closed_in(solid: &[u8], side: i64, from: (i64, i64), to: (i64, i64)) -> bool 
     true
 }
 
+/// The most cells `nearest` steps to (NavRaster.NEAREST_STEPS). Each step
+/// goes one cell on at most, so none is further off than this from the start.
+const STEPS: usize = 64;
+const SPAN: usize = 2 * STEPS + 1;
+/// The most cells found but not yet stepped to: up to eight more a step.
+const OPEN: usize = 8 * STEPS + 1;
+
+/// The cell nearest `aim` of those a search from `from` steps to, always on
+/// from the open cell nearest `aim`, the first found of those as near. The
+/// cells, their order and the ties are NavRaster._nearest_reached's.
+fn nearest(solid: &[u8], side: i64, from: (i64, i64), aim: (i64, i64)) -> (i64, i64) {
+    // (whole cells, squared: the figures Vector2.length_squared gives)
+    let off = |c: (i64, i64)| (c.0 - aim.0).pow(2) + (c.1 - aim.1).pow(2);
+    let shut = |x: i64, y: i64| solid[(y * side + x) as usize] != 0;
+    let mut seen = [[0u64; SPAN / 64 + 1]; SPAN];
+    let mut open = [(0i64, 0i64); OPEN];
+    let mut near = [0i64; OPEN];
+    let mut n = 1;
+    let (mut best, mut best_off) = (from, off(from));
+    open[0] = from;
+    near[0] = best_off;
+    seen[STEPS][STEPS / 64] |= 1 << (STEPS % 64);
+    for _ in 0..STEPS {
+        // (min_by_key gives the first of equals)
+        let Some((i, &d)) = near[..n].iter().enumerate().min_by_key(|e| *e.1) else {
+            break;
+        };
+        let c = open[i];
+        open.copy_within(i + 1..n, i);
+        near.copy_within(i + 1..n, i);
+        n -= 1;
+        if d < best_off {
+            (best, best_off) = (c, d);
+            if c == aim {
+                break;
+            }
+        }
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                let (x, y) = (c.0 + dx, c.1 + dy);
+                // (off the map counts as solid)
+                if (dx == 0 && dy == 0) || x < 0 || y < 0 || x >= side || y >= side {
+                    continue;
+                }
+                let row = (y - from.1 + STEPS as i64) as usize;
+                let col = (x - from.0 + STEPS as i64) as usize;
+                let bit = 1u64 << (col % 64);
+                if seen[row][col / 64] & bit != 0 || shut(x, y) {
+                    continue;
+                }
+                // (no cutting a corner beside a solid cell)
+                if dx != 0 && dy != 0 && (shut(x, c.1) || shut(c.0, y)) {
+                    continue;
+                }
+                seen[row][col / 64] |= bit;
+                open[n] = (x, y);
+                near[n] = off((x, y));
+                n += 1;
+            }
+        }
+    }
+    best
+}
+
 #[godot_api]
 impl CellPockets {
+    /// The cell nearest `aim` that a short search from the open cell `from`
+    /// reaches, on a grid `side` cells across (NavRaster.nearest_reached).
+    #[func]
+    fn nearest(
+        &self,
+        solid: PackedByteArray,
+        side: i64,
+        from: Vector2i,
+        aim: Vector2i,
+    ) -> Vector2i {
+        let (x, y) = (i64::from(from.x), i64::from(from.y));
+        if x < 0 || y < 0 || x >= side || y >= side || solid.len() as i64 != side * side {
+            return from;
+        }
+        let aim = (i64::from(aim.x), i64::from(aim.y));
+        let (x, y) = nearest(solid.as_slice(), side, (x, y), aim);
+        Vector2i::new(x as i32, y as i32)
+    }
+
     /// Whether `a` or `b`, two open cells of a grid `side` cells across, is
     /// closed in without the other.
     #[func]
