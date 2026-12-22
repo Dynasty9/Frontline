@@ -4388,3 +4388,32 @@ Mac M4 Pro, 1728x1080 Cinematic:
 - Distant cached grass keeps about 80% of its local contrast.
 
 Switches: FL_NO_GROUND_CACHE, FL_DEBUG_GROUND_CACHE, FL_GROUND_CACHE_TINT, FL_GROUND_CACHE_SHARP, FL_GROUND_CACHE_FLOOR, FL_GC_*.
+
+## The spatial grid is handed the list it was built from (22 December 2026)
+
+Once a tick `World._rebuild_grid` copied every man and vehicle (about 500) into
+the typed `_grid_ents` before handing it to the native grid. The copy checked
+each entry's class, and the native `UnitGrid.rebuild` takes any list and keeps
+its own copy of who is in it. Nothing else read `_grid_ents`, so the list that
+`SoldierBody.grid_rows` built goes to the grid as it is, and the member is gone.
+What the grid holds, and so every lookup, is the same.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), against main at d797555. `python3 tools/perf_ab.py --base
+origin/main --mode idle --rounds 6 --system "spatial hash" --system "tick total"`,
+ms per tick, main -> this:
+
+| round | spatial hash | tick total |
+| --- | --- | --- |
+| 1 | 1.03 -> 0.79 | 13.44 -> 12.94 |
+| 2 | 1.02 -> 0.81 | 13.21 -> 13.39 |
+| 3 | 1.16 -> 0.80 | 13.75 -> 13.39 |
+| 4 | 0.97 -> 0.71 | 12.60 -> 12.14 |
+| 5 | 1.00 -> 0.76 | 12.62 -> 12.55 |
+| 6 | 1.05 -> 0.77 | 12.83 -> 12.27 |
+| median change | -0.26 (-25%), 6 of 6 | -0.41 (-3%), 5 of 6 |
+
+A combat run (`--mode combat --rounds 6`) came out -1.58 ms on the whole tick,
+faster in 5 of 6, but its soldier time moved by as much, which this change
+doesn't touch: that run is noise, and only the spatial hash figure above is
+claimed.
