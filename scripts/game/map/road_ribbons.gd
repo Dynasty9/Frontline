@@ -20,6 +20,11 @@ static func street_wides(decor: Array) -> Array:
 
 ## The corners of a road panel's two triangles, of its four.
 const ROAD_QUAD: Array[int] = [0, 2, 1, 0, 3, 2]
+## How many crosswise strips a panel has: enough to follow the camber and the
+## ground beneath both shoulders.
+const STRIPS := 8
+## Each panel's vertices: two triangles a strip.
+const PANEL_VERTS := STRIPS * 6
 
 
 ## A kind of road's ribbons as the arrays of its mesh (Atmosphere.road_mesh
@@ -27,21 +32,47 @@ const ROAD_QUAD: Array[int] = [0, 2, 1, 0, 3, 2]
 ## player's roads are worked out on a worker while the ground is still being
 ## shaped (ClientLoad._roads_job): the town's streets were half a second of the
 ## loading screen in one frame.
+##
+## In a battle it's done in the frame a side's roads change (a supply route to
+## a town just taken), so it writes straight into arrays sized for it: added
+## up a vertex at a time it took 75-190 ms for one side's few routes, and the
+## picture stopped for that long. Each row of a road's points is worked out
+## once (its nine points across, how far each is off a bridge deck), and the
+## two panels either side of it take their corners from there.
 static func road_arrays(polys: Array, team: int, wides: Array, bridges: Array) -> Array:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var road_hw := 2.9 if team == 2 else 2.4
 	var y := Vector3(0, 0.02 if team == 2 else 0.026 + team * 0.004, 0)
-	var any := false
+	var roads: Array[_Kerbs] = []
+	var panels := 0
 	for poly: Variant in polys:
 		var pts := _points(poly)
 		if pts.size() < 2:
 			continue
-		var kerbs := _Kerbs.new(pts, road_hw, y, wides)
-		for i in pts.size() - 1:
-			_lay_panel(st, kerbs, i, bridges)
-			any = true
-	return st.commit_to_arrays() if any else []
+		roads.append(_Kerbs.new(pts, road_hw, y, wides))
+		panels += pts.size() - 1
+	if panels == 0:
+		return []
+	var n := panels * PANEL_VERTS
+	var verts := PackedVector3Array()
+	verts.resize(n)
+	var normals := PackedVector3Array()
+	normals.resize(n)
+	normals.fill(Vector3.UP)
+	var uvs := PackedVector2Array()
+	uvs.resize(n)
+	var uv2s := PackedVector2Array()
+	uv2s.resize(n)
+	var decks := _Decks.new(bridges)
+	var at := 0
+	for k: _Kerbs in roads:
+		at = _lay_road(k, decks, verts, uvs, uv2s, at)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+	return arrays
 
 
 ## A road's points on the flat, near-duplicates dropped and long stretches cut
@@ -89,32 +120,49 @@ class _Kerbs:
 			halves.append(half)
 
 
-## The panels between a road's points `i` and `i + 1`: eight crosswise strips,
-## so they follow the camber and the ground beneath both shoulders. (UV.x runs
-## 0 to 1 kerb to kerb, the shoulders beyond; UV2 is how far outside a bridge
-## deck it is and how wide the road is.)
-static func _lay_panel(st: SurfaceTool, k: _Kerbs, i: int, bridges: Array) -> void:
-	var q: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
-	var uv: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
-	var e0 := 1.5 / (k.halves[i] * 2.0)
-	var e1 := 1.5 / (k.halves[i + 1] * 2.0)
-	var wide: Array[float] = [k.halves[i] * 2.0, k.halves[i] * 2.0, k.halves[i + 1] * 2.0, k.halves[i + 1] * 2.0]
-	for strip in 8:
-		var u0 := float(strip) / 8.0
-		var u1 := float(strip + 1) / 8.0
-		q[0] = k.lefts[i].lerp(k.rights[i], u0)
-		q[1] = k.lefts[i].lerp(k.rights[i], u1)
-		q[2] = k.lefts[i + 1].lerp(k.rights[i + 1], u1)
-		q[3] = k.lefts[i + 1].lerp(k.rights[i + 1], u0)
-		uv[0] = Vector2(lerpf(-e0, 1.0 + e0, u0), k.vs[i])
-		uv[1] = Vector2(lerpf(-e0, 1.0 + e0, u1), k.vs[i])
-		uv[2] = Vector2(lerpf(-e1, 1.0 + e1, u1), k.vs[i + 1])
-		uv[3] = Vector2(lerpf(-e1, 1.0 + e1, u0), k.vs[i + 1])
-		for idx: int in ROAD_QUAD:
-			st.set_normal(Vector3.UP)
-			st.set_uv(uv[idx])
-			st.set_uv2(Vector2(deck_distance(q[idx], bridges), wide[idx]))
-			st.add_vertex(q[idx])
+## A road's panels, written into the arrays from `at` on; returns where the
+## next road's begin. Between each two of its points `i` and `i + 1`, STRIPS
+## crosswise strips, so they follow the camber and the ground beneath both
+## shoulders. (UV.x runs 0 to 1 kerb to kerb, the shoulders beyond; UV2 is how
+## far outside a bridge deck it is and how wide the road is.)
+static func _lay_road(k: _Kerbs, decks: _Decks, verts: PackedVector3Array, uvs: PackedVector2Array, uv2s: PackedVector2Array, at: int) -> int:
+	var across := STRIPS + 1
+	# each row's points across, kerb to kerb: [row * across + s]
+	var rows := k.lefts.size()
+	var row_p := PackedVector3Array()
+	row_p.resize(rows * across)
+	var row_uv := PackedVector2Array()
+	row_uv.resize(rows * across)
+	var row_uv2 := PackedVector2Array()
+	row_uv2.resize(rows * across)
+	for i in rows:
+		var e := 1.5 / (k.halves[i] * 2.0)
+		var wide := k.halves[i] * 2.0
+		var left := k.lefts[i]
+		var right := k.rights[i]
+		var v := k.vs[i]
+		for s in across:
+			var u := float(s) / float(STRIPS)
+			var p := left.lerp(right, u)
+			row_p[i * across + s] = p
+			row_uv[i * across + s] = Vector2(lerpf(-e, 1.0 + e, u), v)
+			row_uv2[i * across + s] = Vector2(decks.distance(p), wide)
+	# each strip's corners, from its first: q0 this row at s, q1 this row at
+	# s + 1, q2 the next row at s + 1, q3 the next row at s, in ROAD_QUAD's order
+	var corner_of: Array[int] = [0, 1, across + 1, across]
+	var steps := PackedInt32Array()
+	for idx: int in ROAD_QUAD:
+		steps.append(corner_of[idx])
+	for i in rows - 1:
+		for s in STRIPS:
+			var c0 := i * across + s
+			for step: int in steps:
+				var c := c0 + step
+				verts[at] = row_p[c]
+				uvs[at] = row_uv[c]
+				uv2s[at] = row_uv2[c]
+				at += 1
+	return at
 
 
 ## How wide a road is at `p` (kerb to middle) running along `tang`: a town's
@@ -136,20 +184,45 @@ static func _street_half(p: Vector3, tang: Vector3, base: float, wides: Array) -
 
 ## How far `p` is outside the nearest of `bridges`' decks (WaterMap.bridges).
 static func deck_distance(p: Vector3, bridges: Array) -> float:
-	var distance := 10000.0
-	for bridge: Array in bridges:
-		var a: Vector3 = bridge[0]
-		var b: Vector3 = bridge[1]
-		var axis := Defs.flat(b - a)
-		var length := axis.length()
-		if length < 0.001:
-			continue
-		axis /= length
-		var offset := p - (a + b) * 0.5
-		var across := absf(offset.dot(axis.cross(Vector3.UP))) - float(bridge[2])
-		var along := absf(offset.dot(axis)) - length * 0.5
-		distance = minf(distance, maxf(across, along))
-	return distance
+	return _Decks.new(bridges).distance(p)
+
+
+## The bridges' decks, measured once for the thousands of points a side's
+## roads ask about: each one's middle, its axis and the way across it, half
+## its length and half its width. (The same sums in the same order as
+## measuring each deck afresh for each point, so the distances are the same to
+## the last bit: kept as 64-bit numbers, as a script's are.)
+class _Decks:
+	var mids := PackedVector3Array()
+	var axes := PackedVector3Array()
+	var sides := PackedVector3Array()
+	var half_lengths := PackedFloat64Array()
+	var half_widths := PackedFloat64Array()
+
+	func _init(bridges: Array) -> void:
+		for bridge: Array in bridges:
+			var a: Vector3 = bridge[0]
+			var b: Vector3 = bridge[1]
+			var axis := b - a
+			axis.y = 0.0
+			var length := axis.length()
+			if length < 0.001:
+				continue
+			axis /= length
+			mids.append((a + b) * 0.5)
+			axes.append(axis)
+			sides.append(axis.cross(Vector3.UP))
+			half_lengths.append(length * 0.5)
+			half_widths.append(float(bridge[2]))
+
+	func distance(p: Vector3) -> float:
+		var d := 10000.0
+		for j in mids.size():
+			var offset := p - mids[j]
+			var across := absf(offset.dot(sides[j])) - half_widths[j]
+			var along := absf(offset.dot(axes[j])) - half_lengths[j]
+			d = minf(d, maxf(across, along))
+		return d
 
 
 ## A kind of road's arrays cut into tiles, one per ground chunk
