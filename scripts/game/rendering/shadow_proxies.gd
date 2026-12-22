@@ -96,6 +96,24 @@ static func shadow_proxy_of(am: ArrayMesh) -> MeshInstance3D:
 	return mi
 
 
+## A merged mesh that can't share a proxy (it alone casts in its block, or its
+## material isn't the surface shader: a wood's crowns, paving cut over a
+## crater) casts instead through a shadows-only twin: the same mesh and
+## material, so its leaves sway and its holes show in the shadow as before,
+## but at `bias`, so each of the sun's maps takes a lighter version of it.
+## The same draws as the mesh casting for itself.
+static func cast_through_twin(mi: MeshInstance3D, bias: float) -> MeshInstance3D:
+	var twin := MeshInstance3D.new()
+	twin.name = &"ShadowTwin"
+	twin.mesh = mi.mesh
+	twin.material_override = mi.material_override
+	twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	twin.lod_bias = mi.lod_bias * bias
+	twin.layers = mi.layers
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return twin
+
+
 ## How much sooner a shadow proxy steps down its levels of detail than the
 ## meshes it shadows for (GeometryInstance3D.lod_bias; 1 is the same). The sun
 ## draws a block's proxy into each of its four shadow maps, three times the
