@@ -536,14 +536,19 @@ func _recompute(idx: int) -> void:
 		ik = maxi(ik, o[1])
 		vk = maxi(vk, o[2])
 		tk = maxi(tk, o[2])
-	if terrain and terrain.world.water and terrain.world.water.cell_too_deep(terrain.center(idx)):
+	var b := -1
+	if terrain and not terrain.base.is_empty():
+		b = terrain.base[idx]
+	# (a dry cell is never too deep: WaterMap.cell_too_deep would only find it dry)
+	var wet := b < 0 or b == TerrainMap.WATER or b == TerrainMap.SHALLOW
+	if wet and terrain and terrain.world.water and terrain.world.water.cell_too_deep(terrain.center(idx)):
 		ik = SOLID  # deep water: nobody walks or drives through it (boats have their own grid)
 		vk = SOLID
 		tk = SOLID
 	ikind[idx] = ik
 	vkind[idx] = vk
 	tkind[idx] = tk
-	sync_cell(idx)
+	step_cells.set_cell(idx, ik, vk, tk, b, heat[idx] > 0)  # (sync_cell, the ground read once)
 	var c := Vector2i(idx % N, idx / N)
 	var ti := terrain.nav_weight(idx, false) if terrain else 1.0
 	var tv := terrain.nav_weight(idx, true) if terrain else 1.0
@@ -552,19 +557,23 @@ func _recompute(idx: int) -> void:
 		# drivers would rather not
 		ti *= 8.0
 		tv *= 2.5
-	inf.set_point_solid(c, ik == SOLID)
-	inf.set_point_weight_scale(c, [1.0, 4.0, 7.0, 1.0][ik] * ti)
 	var rim := c.x < 3 or c.y < 3 or c.x >= N - 3 or c.y >= N - 3
-	veh.set_point_solid(c, vk == SOLID or rim)
-	veh.set_point_weight_scale(c, (1.0 if vk == FREE else 9.0) * tv)
-	tracked.set_point_solid(c, tk == SOLID or rim)
-	tracked.set_point_weight_scale(c, (1.0 if tk == FREE else 9.0) * tv)
-	if hnav_i:
-		hnav_i.mark_dirty(c)
+	var i_solid := ik == SOLID
+	var v_solid := vk == SOLID or rim
+	var t_solid := tk == SOLID or rim
+	# (each grid answers with the weight as it keeps it, and the hierarchical
+	# graphs are handed that, rather than each asking its grid back)
+	var iw := inf.set_cell(c, idx, i_solid, _INF_COST[ik] * ti)
+	var vw := veh.set_cell(c, idx, v_solid, (1.0 if vk == FREE else 9.0) * tv)
+	var tw := tracked.set_cell(c, idx, t_solid, (1.0 if tk == FREE else 9.0) * tv)
+	if hnav_i == null:
+		return
+	var ci: int = hnav_i.cluster_of(c)
+	hnav_i.mark_cell(c, idx, ci, i_solid, iw)
 	if hnav_v:
-		hnav_v.mark_dirty(c)
+		hnav_v.mark_cell(c, idx, ci, v_solid, vw)
 	if hnav_t:
-		hnav_t.mark_dirty(c)
+		hnav_t.mark_cell(c, idx, ci, t_solid, tw)
 
 
 func terrain_changed(idx: int) -> void:
