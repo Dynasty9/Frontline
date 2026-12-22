@@ -4476,3 +4476,35 @@ the whole tick 7.41 -> 7.65, faster in 2 of 6, within its noise. The battle
 plays the same: the test port's fingerprints match main's at every check over
 attack (seed 3), tactics (2), tank (1), breach (5) and a full-map AI battle
 (seed 3, 120 s).
+
+## No frame rate drawn where there is no screen (22 December 2026)
+
+The performance overlay (F3) shows the frame rate by default (`perf` 1), and
+it laid out and drew that text every frame in every process, including those
+with no window: the headless process a solo battle's simulation runs in, and
+headless clients. A script profile of the 480 + 20 combat stress battle had its
+`draw_string` and `draw_string_outline` calls at about 0.17 ms a tick (profiler
+on). `PerfOverlay.drawn` is false under the headless display server; there the
+overlay still watches the line to the host (headless clients log it for
+`tools/benchmark_hosted.py`) but is never shown or drawn.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally,
+against main at f196084. The overlay's own work (`_process` and `_draw_overlay`)
+timed by temporary lines in both builds, `--fixed-fps 30`, us a frame:
+
+| run | frames | main | this |
+| --- | --- | --- | --- |
+| stress, 10 men at rest, map 1024, seed 3 | 900 | 47.96 | 5.90 |
+| the same again | 900 | 53.42 | 6.16 |
+| `attack`, seed 3 | 900 | 51.08 | 8.60 |
+| stress, 480 + 20, combat, map 2048, seed 3 | 750 | 129.94 | 20.35 |
+
+What is left is the net watch. So 40 to 110 us off every frame of a window-less
+process, 0.04 to 0.11 ms of each simulated tick at 30 a second: under 1% of a
+big fight, but work nobody could see. The whole process's CPU time over a light
+battle (stress, 10 men at rest, 60 s, 8 rounds alternating): 13.53 -> 13.35 s
+median, faster in 6 of 8, a noise of about 0.4 s against the 0.1 s saved, so
+only the direct timing above is claimed. Nothing simulated changes: the test
+port's fingerprints match main at all 17 checks (attack s3 for 60 s, tactics s5,
+tank s1 and breach s2 for 45 s, a full-map AI battle s3 for 120 s). Test:
+`headless_overlay.gd`.
