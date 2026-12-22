@@ -68,6 +68,9 @@ const REACH_BAND := 30.0
 ## frame at the usual height for shadows too small to make out.
 const STONE_SHADOW_RANGE := 60.0
 var _stone_shadow_t := 0.0
+## Each built chunk's stones (STONE_SHADOW_RANGE): [the chunk's nodes, its stones' node or null].
+var _stones_of: Dictionary[Vector2i, Array] = {}
+const _NO_STONES: Array = [null, null]
 
 
 func _ready() -> void:
@@ -310,6 +313,10 @@ func _view_process(dt: float) -> void:
 		_stone_shadow_t = 0.25
 		for key: Vector2i in _built:
 			_shade_stones(key, _built[key], camera.global_position)
+		if _stones_of.size() > _built.size() + 64:
+			for key: Vector2i in _stones_of.keys():
+				if not _built.has(key):
+					_stones_of.erase(key)
 	if _chunk_task >= 0 and ViewJobs.is_done(_chunk_task):
 		ViewJobs.finish(_chunk_task)
 		_chunk_task = -1
@@ -1510,9 +1517,23 @@ func _nodes_for(job: ChunkJob) -> Array:
 func _shade_stones(key: Vector2i, nodes: Array, eye: Vector3) -> void:
 	var middle := Vector3((key.x + 0.5) * CHUNK, eye.y, (key.y + 0.5) * CHUNK)
 	var near := eye.distance_to(middle) - CHUNK * 0.71 < STONE_SHADOW_RANGE  # (its nearest corner)
-	for node: Variant in nodes:
-		if node is MultiMeshInstance3D and (node as Node).has_meta(&"stones"):
-			(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var want := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# (a chunk's stones are found once, not among all its patches every pass: a
+	# chunk built again is a new list of nodes)
+	var held: Array = _stones_of.get(key, _NO_STONES)
+	if not is_same(held[0], nodes):
+		var found: Object = null
+		for node: Variant in nodes:
+			if node is MultiMeshInstance3D and (node as Node).has_meta(&"stones"):
+				found = node
+				break
+		held = [nodes, found]
+		_stones_of[key] = held
+	var stones: Object = held[1]
+	# (set only when it changes: every setting is a call the renderer queues and
+	# works through, a hundred and more a pass when they were all set again)
+	if is_instance_valid(stones) and (stones as GeometryInstance3D).cast_shadow != want:
+		(stones as GeometryInstance3D).cast_shadow = want
 
 
 const WET_CELLS := 5  # moisture lattice points across a chunk (8 m apart)
