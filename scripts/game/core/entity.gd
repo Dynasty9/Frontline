@@ -16,8 +16,19 @@ var owner_peer := 0
 var hp := 100.0
 var max_hp := 100.0
 var srv := false
+## How many men and vehicles have left the battle so far (any world), and
+## how many of anything else (rounds, shells, buildings, trees: they come and
+## go by the hundred): a squad looks over its contacts for the gone only when
+## one that could be among them has gone since it last did.
+static var gone_n := 0
+static var gone_other := 0
 var gone := false:
 	set(value):
+		if value and not gone:
+			if self is Soldier or self is Vehicle:
+				gone_n += 1
+			else:
+				gone_other += 1
 		gone = value
 		if self is Soldier:
 			(self as Soldier).body.gone = value  # (his row: his squad's middle leaves him out)

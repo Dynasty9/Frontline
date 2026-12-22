@@ -22,6 +22,14 @@ var _tp_id := PackedInt64Array()  # their eids (the keys of `known`)
 var _tp_pos := PackedVector3Array()
 var _tp_t := PackedFloat64Array()
 var _newest_t := -INF  # when the freshest of them was reported
+# No later than the stalest of them was reported (exact after each look for
+# the forgotten; a contact seen again since only makes it earlier than need
+# be), and Entity.gone_n at that look (and gone_other, if anything but men
+# and vehicles is among them): while none of those has moved on, nobody is due to be forgotten.
+var _tp_oldest := INF
+var _gone_seen := -1
+var _other_seen := -1
+var _tp_other := false  # anything but men and vehicles among them
 var _tp_stale := true
 var _combat_cache_t := -1.0
 var _combat_cache := false
@@ -227,7 +235,15 @@ func report(e: Entity) -> void:
 		var index: int = _tp_idx[e.eid]
 		if _tp_t[index] == now and _tp_pos[index] == at and _tp_e[index] == e:
 			return
-	known[e.eid] = {"e": e, "pos": at, "t": now}
+	if fresh:
+		known[e.eid] = {"e": e, "pos": at, "t": now}
+	else:
+		# (his entry, brought up to date where it stands: nothing keeps one
+		# for later, and the key keeps its place in `known` either way)
+		var k: Dictionary = known[e.eid]
+		k.e = e
+		k.pos = at
+		k.t = now
 	if _tp_stale:
 		return
 	_newest_t = now
@@ -238,6 +254,9 @@ func report(e: Entity) -> void:
 		_tp_id.append(e.eid)
 		_tp_pos.append(at)
 		_tp_t.append(now)
+		_tp_oldest = minf(_tp_oldest, now)
+		if not (e is Soldier or e is Vehicle):
+			_tp_other = true
 	else:
 		var i: int = _tp_idx[e.eid]
 		_tp_e[i] = e
@@ -464,6 +483,9 @@ func _copy_contacts() -> void:
 	_tp_pos.resize(n)
 	_tp_t.resize(n)
 	_newest_t = -INF
+	_tp_oldest = INF
+	_gone_seen = -1  # (so the next look for the forgotten goes over them all)
+	_tp_other = false
 	var i := 0
 	for id: Variant in known:
 		var k: Dictionary = known[id]
@@ -473,6 +495,9 @@ func _copy_contacts() -> void:
 		_tp_pos[i] = k.pos
 		_tp_t[i] = k.t
 		_newest_t = maxf(_newest_t, _tp_t[i])
+		_tp_oldest = minf(_tp_oldest, _tp_t[i])
+		if not (k.e is Soldier or k.e is Vehicle):
+			_tp_other = true
 		i += 1
 	_tp_stale = false
 
@@ -1131,20 +1156,29 @@ func _forget_stale_contacts() -> void:
 		_copy_contacts()
 	var now := world.time
 	var n := _tp_t.size()
-	var kept := 0
-	for i in n:
-		if now - _tp_t[i] > 20.0 or _tp_e[i].gone:
-			known.erase(_tp_id[i])
-			_tp_idx.erase(_tp_id[i])
-			continue
-		if kept != i:
-			# (close the gap, so the copy keeps `known`'s order)
-			_tp_e[kept] = _tp_e[i]
-			_tp_id[kept] = _tp_id[i]
-			_tp_pos[kept] = _tp_pos[i]
-			_tp_t[kept] = _tp_t[i]
-			_tp_idx[_tp_id[i]] = kept
-		kept += 1
+	var kept := n
+	# (none reported over 20 s ago, and nobody gone from the battle since the
+	# last look: it would find nothing to forget)
+	if now - _tp_oldest > 20.0 or _gone_seen != Entity.gone_n or (_tp_other and _other_seen != Entity.gone_other):
+		_gone_seen = Entity.gone_n
+		_other_seen = Entity.gone_other
+		_tp_oldest = INF
+		kept = 0
+		for i in n:
+			var t := _tp_t[i]
+			if now - t > 20.0 or _tp_e[i].gone:
+				known.erase(_tp_id[i])
+				_tp_idx.erase(_tp_id[i])
+				continue
+			_tp_oldest = minf(_tp_oldest, t)
+			if kept != i:
+				# (close the gap, so the copy keeps `known`'s order)
+				_tp_e[kept] = _tp_e[i]
+				_tp_id[kept] = _tp_id[i]
+				_tp_pos[kept] = _tp_pos[i]
+				_tp_t[kept] = t
+				_tp_idx[_tp_id[i]] = kept
+			kept += 1
 	if kept < n:
 		_tp_e.resize(kept)
 		_tp_id.resize(kept)
