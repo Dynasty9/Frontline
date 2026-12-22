@@ -306,13 +306,31 @@ func building_contacts() -> Array:
 	_building_contacts.clear()
 	if _tp_stale:
 		_copy_contacts()
-	var now := world.time
-	var seen := _tp_t
 	# (most of them are out in the open, where the cell they stand on has no
-	# floor in it: that's asked first, and needs no look at the man)
+	# floor in it)
 	var floors := world._house_hash
 	if floors.is_empty():
 		return _building_contacts
+	var houses: RefCounted = world.combat.standing if world.combat != null else null
+	if houses != null and world.grid != null and _tp_t.size() >= 16:
+		# (dozens to hundreds of them in a big fight, few in a house: the native
+		# grid goes over the lot in one call, and only those on a floor are
+		# looked at here. A handful cost less to look over in script)
+		var on: Array = world.grid.housed(houses, _tp_e, _tp_t, world.time, 25.0, World.SCELL)
+		for i in range(0, on.size(), 2):
+			var man := _tp_e[int(on[i])] as Soldier
+			if man == null or man.gone or man.life != Soldier.Life.ALIVE:
+				continue
+			var floor_on: Variant = on[i + 1]
+			var house: Structure = floor_on if floor_on is Structure else null
+			if house == null or house.gone:
+				# (on the very edge of a floor, or where two overlap)
+				house = SoldierBrain.house_at(world, man.position)
+			if house:
+				_building_contacts.append([man, house])
+		return _building_contacts
+	var now := world.time
+	var seen := _tp_t
 	for i in seen.size():
 		if now - seen[i] > 25.0:
 			continue
