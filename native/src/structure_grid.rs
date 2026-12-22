@@ -114,7 +114,7 @@ impl Floor {
 /// things, of which it wants two or three.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-struct StructureGrid {
+pub(crate) struct StructureGrid {
     base: Base<RefCounted>,
     cells: HashMap<u64, Listed, BuildHasherDefault<CellHasher>>,
     /// The houses' floors among them, on their own.
@@ -189,23 +189,7 @@ impl StructureGrid {
     /// overlap). `side` is how far across a cell is.
     #[func]
     fn floor_at(&self, at: Vector3, side: f64) -> Variant {
-        let (x, z) = (f64::from(at.x), f64::from(at.z));
-        let cell = key((x / side).floor() as i32, (z / side).floor() as i32);
-        let Some(floors) = self.floors.get(&cell) else {
-            return Variant::nil();
-        };
-        let mut on: Option<&Floor> = None;
-        for floor in floors {
-            let depth = floor.depth(x, z);
-            if depth < -HAIR {
-                continue;
-            }
-            if depth < HAIR || on.is_some() {
-                return true.to_variant();
-            }
-            on = Some(floor);
-        }
-        on.map_or_else(Variant::nil, |floor| floor.node.to_variant())
+        self.on_floor(at, side)
     }
 
     /// Takes a structure off the lists of the cells from `first` to `last`.
@@ -284,6 +268,27 @@ impl StructureGrid {
 }
 
 impl StructureGrid {
+    /// What `floor_at` says.
+    pub(crate) fn on_floor(&self, at: Vector3, side: f64) -> Variant {
+        let (x, z) = (f64::from(at.x), f64::from(at.z));
+        let cell = key((x / side).floor() as i32, (z / side).floor() as i32);
+        let Some(floors) = self.floors.get(&cell) else {
+            return Variant::nil();
+        };
+        let mut on: Option<&Floor> = None;
+        for floor in floors {
+            let depth = floor.depth(x, z);
+            if depth < -HAIR {
+                continue;
+            }
+            if depth < HAIR || on.is_some() {
+                return true.to_variant();
+            }
+            on = Some(floor);
+        }
+        on.map_or_else(Variant::nil, |floor| floor.node.to_variant())
+    }
+
     /// What `near` finds, of which `wanted` is true.
     fn pick(&self, x: f64, z: f64, r: f64, side: f64, wanted: impl Fn(&Filed) -> bool) -> VarArray {
         let mut out = VarArray::new();

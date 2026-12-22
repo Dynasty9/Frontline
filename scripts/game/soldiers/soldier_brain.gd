@@ -450,11 +450,18 @@ static func can_breach(s: Soldier) -> bool:
 	var contacts: Array = s.squad.building_contacts()
 	if contacts.is_empty():
 		return false
-	var mine := house_at(s.world, s.position)
+	var here := s.position
+	var mine := house_at(s.world, here)
 	for contact: Variant in contacts:
 		var e: Soldier = contact[0]
 		var h: Structure = contact[1]
-		if not is_instance_valid(e) or not is_instance_valid(h) or e.gone or h.gone or e.life != Soldier.Life.ALIVE:
+		if not is_instance_valid(e) or not is_instance_valid(h):
+			continue
+		# (nearly all are in houses too far off by a long way)
+		var at := h.position
+		if absf(at.x - here.x) > 31.0 or absf(at.z - here.z) > 31.0:
+			continue
+		if e.gone or h.gone or e.life != Soldier.Life.ALIVE:
 			continue
 		if h == mine:
 			continue
