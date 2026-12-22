@@ -137,7 +137,58 @@ static func bare(root: Node) -> Array:
 
 
 ## [instances, triangles, shadow triangles] by kind of cover, by owner.
+static func _lod_tris(mesh: ArrayMesh, scale: float, dist: float, mult: float, thr: float) -> int:
+	var tot := 0
+	for si in mesh.get_surface_count():
+		var d: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), si)
+		var full: int = mesh.surface_get_array_index_len(si) / 3
+		var pick := full
+		for l: Dictionary in d.get("lods", []):
+			var ss: float = float(l["edge_length"]) * scale / (dist * mult)
+			if ss > thr:
+				break
+			var data: PackedByteArray = l["index_data"]
+			pick = (data.size() / (4 if full * 3 > 65535 else 2)) / 3
+		tot += pick
+	return tot
+
+
+static func _twin_probe(root: Node) -> void:
+	var cam := root.get_viewport().get_camera_3d()
+	var mult := cam.get_camera_projection().get_lod_multiplier()
+	var thr := root.get_viewport().mesh_lod_threshold / 2560.0
+	var shadow_far := 0.0
+	var sums := {}
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children(true):
+			stack.append(c)
+		if not (n is MeshInstance3D and n.name.begins_with("ShadowTwin") and (n as Node3D).is_visible_in_tree()):
+			continue
+		var mi := n as MeshInstance3D
+		var box := mi.global_transform * mi.get_aabb()
+		var o := cam.global_position
+		var dist := 0.0
+		if not box.has_point(o):
+			var cl := o.clamp(box.position, box.end)
+			dist = o.distance_to(cl)
+		dist = maxf(dist, 1.0)
+		if dist > 300.0:
+			continue
+		var sm := mi.material_override as ShaderMaterial
+		var kind := "surface" if sm and Mats.is_surface(sm.shader) else "other"
+		var row: Array = sums.get(kind, [0, 0, 0])
+		row[0] += 1
+		row[1] += _lod_tris(mi.mesh as ArrayMesh, 1.0, dist, mult, thr)
+		row[2] += _lod_tris(mi.mesh as ArrayMesh, mi.lod_bias, dist, mult, thr)
+		sums[kind] = row
+	print("TWINPROBE mult=%.3f thr=%.6f %s" % [mult, thr, sums])
+
+
 static func audit(root: Node) -> Dictionary:
+	if OS.has_environment("FL_PROBE"):
+		_twin_probe(root)
 	var owners := {}
 	var lods := {}
 	var stack: Array[Node] = [root]
