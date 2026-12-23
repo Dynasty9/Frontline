@@ -3,6 +3,8 @@ extends RefCounted
 ## Deformation is uploaded in small layers. A one-sample border preserves
 ## linear filtering across tile edges without re-uploading the entire map.
 
+signal changed(rect: Rect2i)  # the heights within it are others now
+
 const TILE := 512  # 144 layers at 3 km, below the baseline 256-layer limit
 var texture := Texture2DArray.new()
 var source: Image
@@ -34,6 +36,7 @@ func mark_dirty(rect: Rect2i) -> void:
 	for z in range(from.y, to.y + 1):
 		for x in range(from.x, to.x + 1):
 			pending[z * count + x] = true
+	changed.emit(rect)
 
 
 func flush(limit := 2) -> void:

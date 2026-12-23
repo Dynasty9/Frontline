@@ -228,10 +228,15 @@ static func _key(a: int, b: int) -> int:
 ## Nav changed a cell's solidity / weight: mirror it and queue the cluster.
 ## (Nav reports every cell it sets, from the start: see _solid.)
 func mark_dirty(c: Vector2i) -> void:
-	var ci := cluster_of(c)
-	var solid: bool = grid.is_point_solid(c)
-	var w: float = grid.get_point_weight_scale(c)
-	var i := c.y * MapDims.N + c.x
+	mark_cell(c, c.y * MapDims.N + c.x, cluster_of(c), grid.is_point_solid(c), grid.get_point_weight_scale(c))
+
+
+## mark_dirty with what the grid now holds of the cell already in hand: its
+## index, its cluster, and its solidity and weight as the grid stores them
+## (NavRaster.set_cell's answer). Nav._recompute sets three grids' cells at
+## a time, and asking each grid back what it had just been told, cell by
+## cell, was a third of what putting up a building cost the routes.
+func mark_cell(c: Vector2i, i: int, ci: int, solid: bool, w: float) -> void:
 	if (_solid[i] != 0) == solid and _weight[i] == w:
 		return
 	if built:

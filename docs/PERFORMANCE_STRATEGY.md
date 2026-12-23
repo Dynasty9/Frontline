@@ -487,6 +487,38 @@ At a quarter, as hulls and houses cast (`SHADOW_LOD_BIAS`), it was 0.62M where
 half was 1.69M and all of it 2.52M, but a man's long shadow under a low sun
 was plainly thinner, so that was not kept.
 
+**Done (woodland roots' shadows, 21 December 2026).** An estimate of whole
+frames of an AI battle on High, grass and woodland floor included this time, had
+the shadow maps at 9 to 16 million triangles against 1 to 4 in the picture. The
+largest single mesh in a town and a wood was the scanned stump that lies,
+squashed, at the foot of every tree: 2,200 triangles a copy, since the importer
+calls its lighter versions 0.46 m off and more. Stumps now cast with the first
+of those, which measures at most 6 cm off, and root flares with one that
+`JoinedLods` makes with the scan's cracks joined (`Woodland._cast_lighter`). Stumps
+and flares, summed over the shadow maps, with the shadow maps' whole:
+
+| View | Stumps and flares | All shadows | Shadow draws |
+| --- | --- | --- | --- |
+| town, 45 m | 1.74M -> 0.50M | 13.9M -> 12.7M | 3,683 -> 3,798 |
+| wood, 45 m | 1.69M -> 0.49M | 15.8M -> 14.6M | 4,053 -> 4,172 |
+| town, 90 m | none cast | 14.0M, the same | 5,995 -> 5,998 |
+
+Still there in the town at 45 m, in millions: merged scenery's proxies 4 to 5,
+leaf cards 1.4, pine saplings 1.1, riprap 0.9, the ground 0.8.
+
+Tried the same day and not kept:
+
+- **Plain boxes for bevelled ones in shadow proxies** (12 triangles for 44, as a
+  level 5 cm off): 4% fewer shadow triangles in the town, for a good deal of
+  code in the merge.
+- **The scan's own second version (441 triangles) for flares**: its outline is
+  right, but it has holes in the top, and up to half of what shows of the
+  shadow was gone under a low sun. Compare whole shadows, not outlines.
+- **One lighter mesh for stumps and flares alike** (no more draws than before):
+  close to, up to nine times as many pixels differed.
+- **The fallen trunk's and mossy rocks' first versions for their shadows**: the
+  edge moves by up to 10 cm for the trunk and 7 for a rock.
+
 **Done (how fast a man's limbs move, worked out when he dies, 21 December
 2026).** In an AI battle of about 50 men the "soldiers" row, posing the men near
 the camera, is the largest part of the view's scripts: 3.3 to 3.5 ms of a 17 ms
@@ -515,6 +547,33 @@ part of what is saved goes on posing men more often, not on the frame.
   The loop round it is ten small costs, none over 0.8 ms in the stress battle.
 - **The minimap's grid**, redrawn every fourth frame: 0.07 ms a frame.
 - **Air layers**: eight steps, none over 0.5 ms a frame in the stress battle.
+
+**Done (the ground's shadow from fewer triangles, 21 December 2026).** Near the
+camera the ground is drawn on a 0.5 m grid (28,800 triangles a 61 m chunk), and
+the sun drew all of it again into each of its shadow maps. Casting it all from a
+2 m grid was tried in December and dropped: the coarse caster floated over the
+shell holes. `GroundCasters` picks a grid for each 4 m block instead, the
+coarsest that lies within 2 cm of the real surface, and keeps the grid the eye
+sees where none does (a crater, a cutting, a crag). A chunk casts for itself
+until its caster is made on a worker, and again from the moment it's dug.
+Shadow triangles estimated from the scene on the stand-in renderer (2560x1440,
+High), both ways on the same frame at five moments of each battle:
+
+| Battle | The ground's | All shadows |
+| --- | --- | --- |
+| 480 + 20 combat, seed 3, flat map | 0.69-0.94M -> 0.05-0.31M | -5% to -38% |
+| AI against AI, seed 3, generated hills | 0.63-1.10M -> 0.41-0.65M | -9% to -13% |
+
+The main thread spends about 1.5 ms on it for each second of play (cloud VM),
+2 ms at most at once; a chunk takes a worker about 10 ms.
+
+**Looked at the same day and not kept: trees' bark.** Bark merged into blocks of
+trees casts up to 1.5M shadow triangles a frame, nearly always in full: a block
+is 30-60 m wide, so its nearest point is at the camera, and its first lighter
+version comes in at 100 m. But the scanned trunks and boughs are thin open tubes,
+and the first version of most is really 15 to 30 cm off in places. Joining their split
+corners (`JoinedLods`) gives nothing better. The leaf cards cast about as many
+again. Lighter bark needs to be modelled, not simplified.
 
 **The renderer's triangle counts leave out a MultiMesh's copies.** Measured in
 Forward+ on Godot 4.8: `RENDER_INFO_PRIMITIVES` counts one instance for each
