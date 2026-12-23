@@ -77,7 +77,8 @@ plays exactly as before, and determinism holds.
   tower; `SoldierShelter`: a man garrisoning, boarding, in a tunnel, dugout or
   tent; `StructureModelShare`: walls of one shape sharing one built model);
   their per-frame and per-tick code stays on them. A projectile's model
-  building is `ProjectileModels`; its per-frame views stay on `Projectile`.
+  building is `ProjectileModels`, the A-10's gun run and the gunship's orbit
+  `SupportRuns`; its per-frame views stay on `Projectile`.
   `Prisoners` holds what `Rules` did with men who surrendered: captors,
   marching them off, rescue and the intel they give up.
 - **Per-frame code stays where it is.** Reading another object's member costs
