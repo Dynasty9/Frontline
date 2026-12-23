@@ -176,6 +176,12 @@ var boat := AStarGrid2D.new()
 var boat_n := 0
 var has_boats := false
 var _boat_open := PackedByteArray()  # per boat cell: 1 where it's water all through (as the grid has it: not solid)
+## How many open boat cells each block of BOAT_BLOCK x BOAT_BLOCK holds, so a
+## search for the nearest water can tell at once that there's none near (a
+## squad far inland) instead of looking at every cell round it.
+const BOAT_BLOCK := 16
+var _boat_blocks := PackedInt32Array()
+var _boat_blocks_n := 0
 ## The bodies of water (the sea, the river, each pond), as the stretches of
 ## open cells along each row: the cell each starts at, in the map's order, and
 ## the body it belongs to.
@@ -200,6 +206,9 @@ func build_boat_grid(w: Variant) -> void:
 	var tb: PackedByteArray = terrain.base
 	_boat_open.resize(boat_n * boat_n)
 	_boat_open.fill(0)
+	_boat_blocks_n = (boat_n + BOAT_BLOCK - 1) / BOAT_BLOCK
+	_boat_blocks.resize(_boat_blocks_n * _boat_blocks_n)
+	_boat_blocks.fill(0)
 	for bz in boat_n:
 		var row := bz * BR * N
 		for bx in boat_n:
@@ -223,6 +232,7 @@ func _open_boat_cell(bx: int, bz: int, w: WaterMap) -> void:
 			elif k != TerrainMap.SHALLOW:
 				return
 	_boat_open[bz * boat_n + bx] = 1
+	_boat_blocks[(bz / BOAT_BLOCK) * _boat_blocks_n + bx / BOAT_BLOCK] += 1
 	boat.set_point_solid(Vector2i(bx, bz), false)
 	if deep < BR * BR:
 		boat.set_point_weight_scale(Vector2i(bx, bz), 5.0)
@@ -242,6 +252,8 @@ func boats_under(cells: PackedInt32Array, w: WaterMap) -> void:
 		seen[c] = true
 		var j := c.y * boat_n + c.x
 		var was := _boat_open[j]
+		if was == 1:
+			_boat_blocks[(c.y / BOAT_BLOCK) * _boat_blocks_n + c.x / BOAT_BLOCK] -= 1
 		_boat_open[j] = 0
 		boat.set_point_solid(c, true)
 		_open_boat_cell(c.x, c.y, w)
@@ -343,7 +355,11 @@ func nearest_boat(p: Vector3, r := 60.0, body := -1) -> Vector3:
 	var c := boat_cell(p)
 	if not boat.is_point_solid(c) and (body < 0 or _body_of(c) == body):
 		return boat_center(c)
-	for k in range(1, int(r / BR) + 1):
+	var reach := int(r / BR)
+	var k0 := _first_wet_ring(c, reach)
+	if k0 < 0:
+		return Vector3.INF
+	for k in range(k0, reach + 1):
 		var best := Vector2i(-1, -1)
 		var bd := 1e9
 		for dz in range(-k, k + 1):
@@ -360,6 +376,30 @@ func nearest_boat(p: Vector3, r := 60.0, body := -1) -> Vector3:
 		if best.x >= 0:
 			return boat_center(best)
 	return Vector3.INF
+
+
+## The nearest ring round boat cell c (counted out from 1, as nearest_boat
+## goes) that could have open water on it, from the blocks' counts: no ring
+## nearer has a single open cell, so nearest_boat starts there and finds what
+## it would have found ring by ring. -1 if there's none within `reach`.
+func _first_wet_ring(c: Vector2i, reach: int) -> int:
+	var bn := _boat_blocks_n
+	var x0 := maxi(0, (c.x - reach) / BOAT_BLOCK)
+	var x1 := mini(bn - 1, (c.x + reach) / BOAT_BLOCK)
+	var z0 := maxi(0, (c.y - reach) / BOAT_BLOCK)
+	var z1 := mini(bn - 1, (c.y + reach) / BOAT_BLOCK)
+	var best := reach + 1
+	for bz in range(z0, z1 + 1):
+		var dz := maxi(0, maxi(bz * BOAT_BLOCK - c.y, c.y - (bz * BOAT_BLOCK + BOAT_BLOCK - 1)))
+		if dz >= best:
+			continue
+		for bx in range(x0, x1 + 1):
+			if _boat_blocks[bz * bn + bx] == 0:
+				continue
+			var d := maxi(dz, maxi(0, maxi(bx * BOAT_BLOCK - c.x, c.x - (bx * BOAT_BLOCK + BOAT_BLOCK - 1))))
+			if d < best:
+				best = d
+	return maxi(1, best) if best <= reach else -1
 
 
 ## A boat's way across the water to (the water nearest) `to`; empty if
