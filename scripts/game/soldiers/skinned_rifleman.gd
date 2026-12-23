@@ -133,12 +133,24 @@ var side_key := Vector3(-1, -1, -1)
 
 
 func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
+	return build_source(clips) and build_skin(role_prop, uniform_tint)
+
+
+## The first half of build(): the character his motion is read from. (A man
+## coming up close is made a step a frame: see SoldierModel.step.)
+func build_source(clips: Dictionary = MocapCharacter.CLIPS) -> bool:
 	source = MocapCharacter.new()
 	source.drawn = show_source
 	add_child(source)
 	if not source.build(clips, model_asset == Assets.SWAT):
 		return false
 	source.visible = false
+	return true
+
+
+## The second half of build(): the character he wears, set to follow the
+## source's skeleton.
+func build_skin(role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
 	if not ResourceLoader.exists(model_asset):
 		push_error("Character asset missing: " + model_asset)
 		return false

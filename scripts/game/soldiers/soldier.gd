@@ -4542,6 +4542,8 @@ func supp_value() -> float:
 # --- view ----------------------------------------------------------------------------------
 
 var _corpse_t := 0.0
+## His own model while it's made, a step a frame (_make_model_step).
+var _making: SoldierModel
 
 
 func _process(dt: float) -> void:
@@ -4639,8 +4641,8 @@ func _choose_view_lod(view_camera: Camera3D) -> void:
 		var distance := view_camera.global_position.distance_to(position)
 		view_scale = view_grow(distance)
 		view_lod = distance > (80.0 if view_lod else 90.0) or not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0))
-		if not view_lod and model == null and not world.soldier_view.acquire_detail_slot():
-			view_lod = true  # keep the shared model visible while detail warms up
+		if not view_lod and model == null and not _make_model_step():
+			view_lod = true  # keep the shared model visible while his own is made
 	else:
 		view_lod = false
 		view_scale = 1.0
@@ -4661,11 +4663,43 @@ func _ensure_model() -> void:
 	if model != null:
 		return
 	var lt := Time.get_ticks_usec()
-	model = SoldierModel.new()
-	add_child(model)
-	model.build(utype, team, eid * 31 + 7)
+	_begin_model()
+	while not _making.step():
+		pass
+	_model_made()
 	if World.load_prof:
 		World.lacc("models: soldiers (full)", lt)
+
+
+## The next step of his own model, as the frame allows (may_make_model): true
+## once it's whole and he has it. It's made over a few frames, hidden, while
+## the shared distant figure stands in for him.
+func _make_model_step() -> bool:
+	if not world.soldier_view.may_make_model():
+		return false
+	var started := Time.get_ticks_usec()
+	if _making == null:
+		_begin_model()
+	var whole := _making.step()
+	world.soldier_view.made_model(Time.get_ticks_usec() - started)
+	if whole:
+		_model_made()
+	return whole
+
+
+func _begin_model() -> void:
+	if _making != null:
+		return
+	_making = SoldierModel.new()
+	_making.visible = false
+	add_child(_making)
+	_making.begin(utype, team, eid * 31 + 7)
+
+
+func _model_made() -> void:
+	model = _making
+	_making = null
+	model.visible = true
 
 
 ## Whether he's posed this frame: every frame close up, every other or third
