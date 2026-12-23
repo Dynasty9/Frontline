@@ -406,19 +406,15 @@ static func hare_mesh() -> ArrayMesh:
 	for sx: float in [1.0, -1.0]:
 		if lod == 0:
 			_stick(st, Vector3(sx * 0.045, 0.24, -0.215), Vector3(sx * 0.052, 0.24, -0.225), 0.012, 0.011, P_TIP, P_TIP)
-		# the long ears, flat leaves up and back, black at the tips
+		# the long ears up and back, cupped forward, black at the tips
 		var en := Vector3(sx, 0.1, -0.3).normalized()
-		var b1 := Vector3(sx * 0.015, 0.25, -0.195)
-		var b2 := Vector3(sx * 0.025, 0.26, -0.16)
-		var m1 := Vector3(sx * 0.03, 0.37, -0.17)
-		var m2 := Vector3(sx * 0.04, 0.36, -0.125)
-		var tip := Vector3(sx * 0.045, 0.43, -0.12)
-		_flat(st, [[b1, P_BACK, 0.0], [m1, P_BACK, 0.0], [m2, P_BACK, 0.0]], en)
-		_flat(st, [[b1, P_BACK, 0.0], [m2, P_BACK, 0.0], [b2, P_BACK, 0.0]], en)
-		_flat(st, [[m1, P_TIP, 0.0], [tip, P_TIP, 0.0], [m2, P_TIP, 0.0]], en)
+		_ear(st, Vector3(sx * 0.015, 0.25, -0.195), Vector3(sx * 0.025, 0.26, -0.16), Vector3(sx * 0.03, 0.37, -0.17), Vector3(sx * 0.04, 0.36, -0.125),
+			Vector3(sx * 0.045, 0.43, -0.12), -en * 0.012, P_BACK, P_TIP, P_TIP, 0.0)
 		_stick(st, Vector3(sx * 0.035, 0.12, -0.07), Vector3(sx * 0.03, 0.0, -0.09), 0.014, 0.01, P_BELLY, P_BELLY)
-		# the long hind feet along the ground, under the haunch
-		_stick(st, Vector3(sx * 0.06, 0.08, 0.14), Vector3(sx * 0.055, 0.01, 0.0), 0.022, 0.014, P_BACK, P_BELLY)
+		# the big hind leg folded under the haunch: the thigh forward to the
+		# knee, back to the heel, and the long foot flat along the ground
+		_chain(st, [Vector3(sx * 0.055, 0.16, 0.12), Vector3(sx * 0.07, 0.08, 0.05), Vector3(sx * 0.066, 0.03, 0.15), Vector3(sx * 0.058, 0.014, 0.05), Vector3(sx * 0.055, 0.012, -0.01)],
+			[Vector2(0.04, 0.065), Vector2(0.03, 0.04), Vector2(0.018, 0.022), Vector2(0.016, 0.014), Vector2(0.014, 0.01)], P_BACK, 0.0, 6, [], true)
 	_loft(st, [[0.2, 0.0, 0.0, 0.17], [0.225, 0.032, 0.03, 0.175], [0.26, 0.0, 0.0, 0.175]], 6, P_BILL, P_BILL)
 	return st.commit()
 
@@ -499,36 +495,110 @@ static func dolphin_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-## A leg from the hip down: the thigh, the shank, and a hoof or paw. UV x is
-## which leg it is (1 fore left, 2 fore right, 3 hind left, 4 hind right), UV
-## y how far down it (0 at the hip, 1 at the foot): the shader swings it from
-## the hip and lifts the foot as it comes forward.
-static func _leg(st: SurfaceTool, leg: int, hip: Vector3, knee: Vector3, foot: Vector3, r: Vector3, paw: int) -> void:
+## A smooth limb or neck: one tube through the points, an ellipse round each
+## ([half width (x), half depth across the axis]), so a joint bends instead of
+## showing two sticks meeting. The start is buried in the body (left open);
+## `cap` domes the end. `uvs` gives each ring's UV (a leg's: which leg, how
+## far down it); UV2 x is `w` (1 on the neck: it comes down to graze).
+static func _chain(st: SurfaceTool, pts: Array[Vector3], rad: Array[Vector2], part: int, w: float, seg: int, uvs: Array[Vector2] = [], cap := false) -> void:
+	seg = maxi(4, int(seg * [1.0, 0.75, 0.5][lod]))
+	var n := pts.size()
+	var rings: Array = []
+	for i in n:
+		var ax := (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var side := (Vector3.RIGHT - ax * ax.x).normalized()
+		var fwd := ax.cross(side)
+		var r := rad[i]
+		var ring: Array = []
+		for k in seg:
+			var a := TAU * k / seg
+			var ca := cos(a)
+			var sa := sin(a)
+			ring.append([pts[i] + side * ca * r.x + fwd * sa * r.y, (side * ca * maxf(r.y, 1e-4) + fwd * sa * maxf(r.x, 1e-4)).normalized(), uvs[i] if i < uvs.size() else Vector2.ZERO])
+		rings.append(ring)
+	for i in n - 1:
+		var r0: Array = rings[i]
+		var r1: Array = rings[i + 1]
+		for k in seg:
+			var k2 := (k + 1) % seg
+			for v: Array in [r0[k], r1[k], r1[k2], r0[k], r1[k2], r0[k2]]:
+				_vert(st, v[0], v[1], v[2], w, part)
+	if cap:
+		var out := (pts[n - 1] - pts[n - 2]).normalized()
+		var tip := pts[n - 1] + out * minf(rad[n - 1].x, rad[n - 1].y) * 0.6
+		var last: Array = rings[n - 1]
+		for k in seg:
+			var a: Array = last[k]
+			var b: Array = last[(k + 1) % seg]
+			_vert(st, a[0], ((a[1] as Vector3) + out).normalized(), a[2], w, part)
+			_vert(st, b[0], ((b[1] as Vector3) + out).normalized(), b[2], w, part)
+			_vert(st, tip, out, a[2], w, part)
+
+
+static func _vert(st: SurfaceTool, p: Vector3, nrm: Vector3, uv: Vector2, w: float, part: int) -> void:
+	st.set_uv(uv)
+	st.set_uv2(Vector2(w, float(part) / 8.0))
+	st.set_normal(nrm)
+	st.add_vertex(p)
+
+
+## An ear: a leaf from its base (front and back corners) out through its
+## widest (mf, mb) to the tip, cupped: its middle drawn back by `cup`, so it
+## reads as a hollow from the front. The lower half is `part`, the upper
+## half's edge `mid` and its tip `tip_part`.
+static func _ear(st: SurfaceTool, bf: Vector3, bb: Vector3, mf: Vector3, mb: Vector3, tip: Vector3, cup: Vector3, part: int, mid: int, tip_part: int, w: float) -> void:
+	var s0 := (bf + bb) * 0.5 + cup
+	var sm := (mf + mb) * 0.5 + cup * 0.7
+	if lod == 2:
+		s0 = (bf + bb) * 0.5
+		sm = (mf + mb) * 0.5
+	for t: Array in [[bf, s0, sm, part, part], [bf, sm, mf, part, part], [s0, bb, mb, part, part], [s0, mb, sm, part, part],
+			[mf, sm, tip, mid, tip_part], [sm, mb, tip, mid, tip_part]]:
+		var a: Vector3 = t[0]
+		var b: Vector3 = t[1]
+		var c: Vector3 = t[2]
+		var nrm := (b - a).cross(c - a).normalized()
+		_flat(st, [[a, t[3], w], [b, t[3], w], [c, t[4] if c == tip else t[3], w]], nrm)
+
+
+## A leg from the shoulder or hip down through each joint: one smooth tube to
+## the fetlock, wrist or heel, then the hoof or paw (`paw`) through the last
+## `foot` points to the toe. UV x is which leg it is (1 fore left, 2 fore
+## right, 3 hind left, 4 hind right), UV y how far down it (0 at the hip, 1 at
+## the toe): the shader swings it from the hip and lifts the foot as it comes
+## forward.
+static func _limb(st: SurfaceTool, leg: int, pts: Array[Vector3], rad: Array[Vector2], paw: int, foot: int) -> void:
 	var u := float(leg + 1)
-	var hy := hip.y
-	var ank := foot + Vector3(0.0, r.z * 1.8, 0.0)
-	var kd := 1.0 - knee.y / hy
-	var ad := 1.0 - ank.y / hy
-	_stick(st, hip, knee, r.x, r.y, P_WING, P_WING, 0.0, Vector2(u, 0.0), Vector2(u, kd))
-	_stick(st, knee, ank, r.y, r.z, P_WING, P_WING, 0.0, Vector2(u, kd), Vector2(u, ad))
-	# the hoof or paw, set forward under the ankle
-	_stick(st, ank, foot + Vector3(0.0, r.z * 0.7, -r.z * 1.1), r.z * 1.0, r.z * 0.75, paw, paw, 0.0, Vector2(u, ad), Vector2(u, 1.0))
+	var hy := pts[0].y
+	var n := pts.size()
+	var uvs: Array[Vector2] = []
+	for p in pts:
+		uvs.append(Vector2(u, clampf(1.0 - p.y / hy, 0.0, 1.0)))
+	var k := n - foot + 1
+	_chain(st, pts.slice(0, k), rad.slice(0, k), P_WING, 0.0, 6, uvs.slice(0, k))
+	_chain(st, pts.slice(k - 1), rad.slice(k - 1), paw, 0.0, 6, uvs.slice(k - 1), true)
 
 
-## Four legs, a pair at each hip (left is -x: it faces -z).
-static func _legs(st: SurfaceTool, fore: Array, hind: Array, rf: Vector3, rh: Vector3, paw: int) -> void:
+## Four legs, a pair at each hip (left is -x: it faces -z), each through its
+## joints [point (the right one), its ring], the last `foot` points the hoof
+## or paw.
+static func _limbs(st: SurfaceTool, fore: Array, hind: Array, paw: int, foot := 2) -> void:
 	for leg in 4:
 		var sx := -1.0 if leg % 2 == 0 else 1.0
-		var pts: Array = fore if leg < 2 else hind
-		var a: Vector3 = pts[0]
-		var b: Vector3 = pts[1]
-		var c: Vector3 = pts[2]
-		_leg(st, leg, Vector3(a.x * sx, a.y, a.z), Vector3(b.x * sx, b.y, b.z), Vector3(c.x * sx, c.y, c.z), rf if leg < 2 else rh, paw)
+		var pts: Array[Vector3] = []
+		var rad: Array[Vector2] = []
+		for j: Array in (fore if leg < 2 else hind):
+			var p: Vector3 = j[0]
+			pts.append(Vector3(p.x * sx, p.y, p.z))
+			rad.append(j[1])
+		_limb(st, leg, pts, rad, paw, foot)
 
 
 ## A white-tailed deer, a doe of 1.6 m: a deep chest and slim legs, a long
 ## neck, big ears, and the tail brown on top and white under (it goes up when
-## she runs).
+## she runs). The legs bend where a deer's do: the foreleg's elbow tucked
+## under the chest and the knee low; the hind leg's ham and stifle, the hock
+## high and pointing back, slim cannons and pasterns down to the hooves.
 static func deer_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -538,8 +608,10 @@ static func deer_mesh() -> ArrayMesh:
 	_loft(st, [[-0.68, 0.0, 0.0, 0.88], [-0.63, 0.09, 0.12, 0.88], [-0.54, 0.145, 0.2, 0.84], [-0.4, 0.165, 0.225, 0.8], [-0.2, 0.16, 0.2, 0.81],
 		[0.02, 0.148, 0.172, 0.84], [0.22, 0.165, 0.19, 0.84], [0.38, 0.16, 0.18, 0.85], [0.5, 0.125, 0.14, 0.87], [0.57, 0.06, 0.07, 0.89],
 		[0.6, 0.0, 0.0, 0.9]], 10, P_BACK, P_BELLY)
-	# the neck, up and forward, and the long head: they come down together to graze
-	_stick(st, Vector3(0.0, 0.86, -0.48), Vector3(0.0, 1.22, -0.8), 0.145, 0.082, P_BACK, P_BACK, 1.0)
+	# the neck, deep where it leaves the chest and slim at the throat, up and
+	# forward to the long head: they come down together to graze
+	_chain(st, [Vector3(0.0, 0.86, -0.4), Vector3(0.0, 0.98, -0.58), Vector3(0.0, 1.12, -0.71), Vector3(0.0, 1.25, -0.79)],
+		[Vector2(0.11, 0.17), Vector2(0.085, 0.12), Vector2(0.066, 0.086), Vector2(0.06, 0.072)], P_BACK, 1.0, 8)
 	_loft(st, [[-1.08, 0.0, 0.0, 1.19], [-1.05, 0.026, 0.03, 1.19], [-0.98, 0.04, 0.05, 1.21], [-0.9, 0.055, 0.065, 1.25],
 		[-0.82, 0.068, 0.078, 1.28], [-0.76, 0.06, 0.065, 1.3], [-0.72, 0.0, 0.0, 1.3]], 8, P_BACK, P_HEAD, no, 1.0)
 	# the black nose, and the white band behind it
@@ -549,16 +621,10 @@ static func deer_mesh() -> ArrayMesh:
 	for sx: float in [1.0, -1.0]:
 		if lod == 0:
 			_stick(st, Vector3(sx * 0.052, 1.3, -0.87), Vector3(sx * 0.06, 1.3, -0.885), 0.014, 0.012, P_TIP, P_TIP, 1.0)
-		# the big ears, a leaf each, held out and turned to listen
-		var bf := Vector3(sx * 0.04, 1.33, -0.8)
-		var bb := Vector3(sx * 0.05, 1.35, -0.75)
-		var mf := Vector3(sx * 0.12, 1.43, -0.8)
-		var mb := Vector3(sx * 0.14, 1.39, -0.72)
-		var tip := Vector3(sx * 0.2, 1.45, -0.75)
+		# the big ears, cupped, held out and turned to listen
 		var en := Vector3(0.0, 0.3, -1.0).normalized()
-		_flat(st, [[bf, P_BACK, 1.0], [mf, P_BACK, 1.0], [mb, P_BACK, 1.0]], en)
-		_flat(st, [[bf, P_BACK, 1.0], [mb, P_BACK, 1.0], [bb, P_BACK, 1.0]], en)
-		_flat(st, [[mf, P_BACK, 1.0], [tip, P_TIP, 1.0], [mb, P_BACK, 1.0]], en)
+		_ear(st, Vector3(sx * 0.04, 1.33, -0.8), Vector3(sx * 0.05, 1.35, -0.75), Vector3(sx * 0.12, 1.43, -0.8), Vector3(sx * 0.14, 1.39, -0.72),
+			Vector3(sx * 0.2, 1.45, -0.75), -en * 0.024, P_BACK, P_BACK, P_TIP, 1.0)
 		# a buck's antlers (UV x -2: a doe's are folded away): the main beam
 		# back, out and round forward, a brow tine and two points up off it
 		var ua := Vector2(-2.0, 0.0)
@@ -575,13 +641,18 @@ static func deer_mesh() -> ArrayMesh:
 		if lod == 0:
 			_stick(st, Vector3(sx * 0.07, 1.38, -0.81), Vector3(sx * 0.075, 1.47, -0.86), 0.01, 0.006, P_HEAD, P_HEAD, 1.0, ua, ua)
 	_loft(st, [[0.55, 0.0, 0.0, 0.88], [0.58, 0.045, 0.022, 0.88], [0.68, 0.055, 0.024, 0.84], [0.77, 0.0, 0.0, 0.8]], 6, P_BACK, P_BILL, no, 0.0, -1.0)
-	_legs(st, [Vector3(0.1, 0.78, -0.42), Vector3(0.09, 0.42, -0.4), Vector3(0.08, 0.0, -0.42)],
-		[Vector3(0.11, 0.8, 0.38), Vector3(0.09, 0.4, 0.47), Vector3(0.08, 0.0, 0.4)], Vector3(0.065, 0.034, 0.022), Vector3(0.095, 0.036, 0.022), P_TIP)
+	_limbs(st, [[Vector3(0.1, 0.84, -0.44), Vector2(0.06, 0.12)], [Vector3(0.1, 0.6, -0.36), Vector2(0.048, 0.075)], [Vector3(0.09, 0.45, -0.385), Vector2(0.032, 0.044)],
+			[Vector3(0.085, 0.34, -0.405), Vector2(0.027, 0.034)], [Vector3(0.082, 0.2, -0.415), Vector2(0.018, 0.024)], [Vector3(0.08, 0.08, -0.42), Vector2(0.022, 0.028)],
+			[Vector3(0.08, 0.04, -0.43), Vector2(0.019, 0.024)], [Vector3(0.08, 0.0, -0.465), Vector2(0.014, 0.016)]],
+		[[Vector3(0.11, 0.86, 0.36), Vector2(0.075, 0.15)], [Vector3(0.12, 0.6, 0.3), Vector2(0.06, 0.11)], [Vector3(0.1, 0.47, 0.41), Vector2(0.038, 0.06)],
+			[Vector3(0.09, 0.38, 0.5), Vector2(0.025, 0.04)], [Vector3(0.085, 0.22, 0.46), Vector2(0.018, 0.025)], [Vector3(0.08, 0.08, 0.42), Vector2(0.022, 0.028)],
+			[Vector3(0.08, 0.04, 0.41), Vector2(0.019, 0.024)], [Vector3(0.08, 0.0, 0.375), Vector2(0.014, 0.016)]], P_TIP)
 	return st.commit()
 
 
 ## A coyote, 0.85 m and long-legged: grizzled grey-brown, tawny legs, a narrow
-## muzzle, tall ears, and a bushy tail carried low.
+## muzzle, tall cupped ears, and a bushy tail carried low. It stands on its
+## toes (furred, the leg's colour): the wrist and the hock are up off the ground.
 static func coyote_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -590,26 +661,31 @@ static func coyote_mesh() -> ArrayMesh:
 	_loft(st, [[-0.43, 0.0, 0.0, 0.5], [-0.39, 0.065, 0.1, 0.49], [-0.3, 0.1, 0.145, 0.47], [-0.16, 0.095, 0.13, 0.48],
 		[0.02, 0.078, 0.095, 0.5], [0.18, 0.085, 0.1, 0.5], [0.32, 0.075, 0.085, 0.51], [0.39, 0.0, 0.0, 0.52]], 10, P_BACK, P_BELLY)
 	# (the ruff makes the neck thick)
-	_stick(st, Vector3(0.0, 0.5, -0.3), Vector3(0.0, 0.62, -0.44), 0.1, 0.07, P_BACK, P_BACK, 1.0)
+	_chain(st, [Vector3(0.0, 0.48, -0.26), Vector3(0.0, 0.56, -0.36), Vector3(0.0, 0.63, -0.44)],
+		[Vector2(0.08, 0.13), Vector2(0.072, 0.1), Vector2(0.06, 0.075)], P_BACK, 1.0, 8)
 	_loft(st, [[-0.72, 0.0, 0.0, 0.58], [-0.7, 0.018, 0.02, 0.585], [-0.62, 0.028, 0.032, 0.6], [-0.54, 0.055, 0.055, 0.635],
 		[-0.46, 0.068, 0.07, 0.655], [-0.41, 0.0, 0.0, 0.66]], 8, P_BACK, P_HEAD, no, 1.0)
 	_loft(st, [[-0.735, 0.0, 0.0, 0.58], [-0.72, 0.014, 0.014, 0.58], [-0.7, 0.0, 0.0, 0.58]], 5, P_TIP, P_TIP, no, 1.0)
 	for sx: float in [1.0, -1.0]:
 		if lod == 0:
 			_stick(st, Vector3(sx * 0.042, 0.66, -0.555), Vector3(sx * 0.05, 0.662, -0.565), 0.01, 0.009, P_TIP, P_TIP, 1.0)
-		# tall pointed ears, dark at the back
+		# tall pointed ears, cupped forward, dark at the tips
 		var en := Vector3(0.0, 0.2, -1.0).normalized()
-		_flat(st, [[Vector3(sx * 0.02, 0.69, -0.5), P_BACK, 1.0], [Vector3(sx * 0.065, 0.81, -0.475), P_TIP, 1.0], [Vector3(sx * 0.075, 0.68, -0.45), P_BACK, 1.0]], en)
+		_ear(st, Vector3(sx * 0.02, 0.69, -0.5), Vector3(sx * 0.075, 0.68, -0.45), Vector3(sx * 0.038, 0.75, -0.492), Vector3(sx * 0.078, 0.745, -0.458),
+			Vector3(sx * 0.065, 0.81, -0.475), -en * 0.014, P_BACK, P_BACK, P_TIP, 1.0)
 	# the bushy tail carried low, black at the tip
 	_loft(st, [[0.36, 0.0, 0.0, 0.49], [0.4, 0.035, 0.04, 0.46], [0.5, 0.05, 0.055, 0.38], [0.58, 0.044, 0.047, 0.29], [0.64, 0.0, 0.0, 0.22]], 7, P_BACK, P_BELLY, no, 0.0, -1.0)
 	_loft(st, [[0.59, 0.0, 0.0, 0.28], [0.61, 0.036, 0.038, 0.255], [0.66, 0.0, 0.0, 0.2]], 6, P_TIP, P_TIP, no, 0.0, -1.0)
-	_legs(st, [Vector3(0.06, 0.47, -0.27), Vector3(0.055, 0.24, -0.27), Vector3(0.05, 0.0, -0.29)],
-		[Vector3(0.07, 0.47, 0.25), Vector3(0.055, 0.2, 0.3), Vector3(0.05, 0.0, 0.26)], Vector3(0.05, 0.024, 0.016), Vector3(0.075, 0.025, 0.016), P_TIP)
+	_limbs(st, [[Vector3(0.06, 0.5, -0.27), Vector2(0.04, 0.08)], [Vector3(0.065, 0.33, -0.22), Vector2(0.032, 0.048)], [Vector3(0.055, 0.2, -0.25), Vector2(0.022, 0.03)],
+			[Vector3(0.05, 0.1, -0.27), Vector2(0.018, 0.022)], [Vector3(0.05, 0.04, -0.28), Vector2(0.02, 0.024)], [Vector3(0.05, 0.0, -0.32), Vector2(0.02, 0.016)]],
+		[[Vector3(0.07, 0.5, 0.24), Vector2(0.05, 0.1)], [Vector3(0.075, 0.33, 0.2), Vector2(0.042, 0.075)], [Vector3(0.065, 0.24, 0.28), Vector2(0.028, 0.045)],
+			[Vector3(0.058, 0.16, 0.335), Vector2(0.018, 0.026)], [Vector3(0.052, 0.04, 0.29), Vector2(0.018, 0.022)], [Vector3(0.05, 0.0, 0.25), Vector2(0.02, 0.016)]], P_WING)
 	return st.commit()
 
 
-## A black bear, 1.6 m: a heavy body higher at the rump, thick legs, a short
-## neck, small round ears and a pale muzzle.
+## A black bear, 1.6 m: a heavy body higher at the rump, thick legs on broad
+## flat paws (it walks on its soles), a short neck, a broad head with small
+## round ears, and a pale muzzle.
 static func bear_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -617,18 +693,21 @@ static func bear_mesh() -> ArrayMesh:
 	# (a hump of muscle over the shoulders, the back sagging behind it, the rump high)
 	_loft(st, [[-0.68, 0.0, 0.0, 0.6], [-0.62, 0.16, 0.19, 0.6], [-0.5, 0.25, 0.29, 0.61], [-0.36, 0.28, 0.33, 0.63], [-0.12, 0.29, 0.3, 0.6],
 		[0.18, 0.3, 0.31, 0.61], [0.4, 0.27, 0.285, 0.63], [0.54, 0.17, 0.18, 0.63], [0.62, 0.0, 0.0, 0.6]], 10, P_BACK, P_BELLY)
-	_stick(st, Vector3(0.0, 0.68, -0.55), Vector3(0.0, 0.72, -0.74), 0.2, 0.16, P_BACK, P_BACK, 1.0)
-	# the big round head, and the pale muzzle out in front of it
-	_loft(st, [[-0.88, 0.0, 0.0, 0.73], [-0.86, 0.1, 0.09, 0.73], [-0.8, 0.15, 0.135, 0.74], [-0.73, 0.145, 0.13, 0.735], [-0.67, 0.0, 0.0, 0.72]], 8, P_BACK, P_BACK, no, 1.0)
+	_chain(st, [Vector3(0.0, 0.68, -0.5), Vector3(0.0, 0.71, -0.64), Vector3(0.0, 0.73, -0.76)],
+		[Vector2(0.2, 0.25), Vector2(0.17, 0.19), Vector2(0.14, 0.15)], P_BACK, 1.0, 8)
+	# the big round head, broader than it is tall, and the pale muzzle out in front of it
+	_loft(st, [[-0.88, 0.0, 0.0, 0.73], [-0.86, 0.11, 0.09, 0.73], [-0.8, 0.165, 0.135, 0.745], [-0.73, 0.16, 0.13, 0.74], [-0.67, 0.0, 0.0, 0.72]], 8, P_BACK, P_BACK, no, 1.0)
 	_loft(st, [[-1.02, 0.0, 0.0, 0.67], [-1.0, 0.04, 0.04, 0.67], [-0.94, 0.06, 0.056, 0.68], [-0.86, 0.08, 0.075, 0.7], [-0.8, 0.0, 0.0, 0.71]], 7, P_HEAD, P_HEAD, no, 1.0)
 	_loft(st, [[-1.035, 0.0, 0.0, 0.675], [-1.02, 0.028, 0.025, 0.675], [-1.0, 0.0, 0.0, 0.675]], 5, P_TIP, P_TIP, no, 1.0)
 	for sx: float in [1.0, -1.0]:
 		if lod == 0:
 			_stick(st, Vector3(sx * 0.07, 0.79, -0.85), Vector3(sx * 0.078, 0.79, -0.866), 0.013, 0.011, P_TIP, P_TIP, 1.0)
 		# small round ears, well apart
-		_stick(st, Vector3(sx * 0.095, 0.83, -0.76), Vector3(sx * 0.11, 0.885, -0.755), 0.042, 0.036, P_BACK, P_BACK, 1.0)
-	_legs(st, [Vector3(0.15, 0.55, -0.38), Vector3(0.14, 0.28, -0.37), Vector3(0.14, 0.0, -0.42)],
-		[Vector3(0.16, 0.58, 0.36), Vector3(0.15, 0.28, 0.4), Vector3(0.14, 0.0, 0.34)], Vector3(0.12, 0.085, 0.07), Vector3(0.14, 0.09, 0.075), P_TIP)
+		_stick(st, Vector3(sx * 0.1, 0.83, -0.76), Vector3(sx * 0.115, 0.885, -0.755), 0.042, 0.036, P_BACK, P_BACK, 1.0)
+	_limbs(st, [[Vector3(0.15, 0.58, -0.38), Vector2(0.11, 0.16)], [Vector3(0.155, 0.36, -0.33), Vector2(0.09, 0.11)], [Vector3(0.15, 0.2, -0.355), Vector2(0.07, 0.08)],
+			[Vector3(0.145, 0.1, -0.375), Vector2(0.065, 0.07)], [Vector3(0.145, 0.04, -0.42), Vector2(0.075, 0.05)], [Vector3(0.145, 0.0, -0.5), Vector2(0.07, 0.03)]],
+		[[Vector3(0.16, 0.6, 0.36), Vector2(0.13, 0.18)], [Vector3(0.165, 0.38, 0.3), Vector2(0.1, 0.12)], [Vector3(0.155, 0.2, 0.36), Vector2(0.075, 0.085)],
+			[Vector3(0.15, 0.1, 0.42), Vector2(0.07, 0.075)], [Vector3(0.15, 0.04, 0.34), Vector2(0.075, 0.05)], [Vector3(0.15, 0.0, 0.24), Vector2(0.07, 0.03)]], P_TIP, 3)
 	return st.commit()
 
 

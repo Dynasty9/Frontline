@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/jointed-legs-for-deer-coyotes-and-bears.md",
+  "summary": "WildlifeModels legs and necks are smooth tubes through each joint (_chain, _limb), ears cupped leaves (_ear); deer, coyote, bear and hare.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Pending a matched before/after of the wildlife lineup rendered at Cinematic on a real graphics card.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
