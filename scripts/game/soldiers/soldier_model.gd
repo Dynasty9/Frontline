@@ -153,15 +153,58 @@ const LONG_ARMS := ["rifle", "ak", "smg", "lmg", "gpmg", "sniper_rifle"]
 ## Only the joints and the kit the animated character carries are made: its
 ## own body takes the place of the one built here (see build).
 var _kit_only := false
+## The steps of the model being made (begin, step), and what each leaves the next.
+var _job := {}
 var _as_built := false  # drawn as built here, whatever he is (the character couldn't be had)
 
 
 func build(utype: String, team: int, rng_seed: int) -> void:
+	begin(utype, team, rng_seed)
+	while not step():
+		pass
+
+
+## The model build() makes, begun to be made a step at a time (step()): a man
+## coming up close is made over a few frames, rather than one frame stopping
+## for all of him.
+func begin(utype: String, team: int, rng_seed: int) -> void:
+	_job = {"utype": utype, "team": team, "seed": rng_seed, "stage": 0}
+
+
+## Makes the next step of the model begun (begin), what one frame can spare:
+## his own kit; its surfaces; a mesh to a joint; the character his motion is
+## read from; the character he wears; the two put together. True once he's
+## whole.
+func step() -> bool:
 	# (his parts take the men's copies of their materials, lifted from afar)
 	var was_man := Mats.for_man
 	var was_team := Mats.for_team
 	Mats.for_man = true
-	Mats.for_team = team
+	Mats.for_team = _job.team
+	var stage: int = _job.stage
+	_job.stage = stage + 1
+	var whole := false
+	match stage:
+		0:
+			_make_kit(_job.utype, _job.team, _job.seed)
+		1:
+			_make_surfaces()
+		2:
+			whole = _make_merged()
+		3:
+			_make_source()
+		4:
+			_make_skin()
+		_:
+			_make_whole()
+			whole = true
+	Mats.for_man = was_man
+	Mats.for_team = was_team
+	return whole
+
+
+## The first step: his joints, and the kit and weapon built here.
+func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rng_seed
 	seedf = float(rng_seed % 997) * 0.731
@@ -350,8 +393,20 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 		for x: float in [-0.33, 0.33]:
 			Res.mi(stretcher, Res.box(Vector3(0.04, 0.04, 2.5)), Res.mat(Color(0.5, 0.45, 0.35)), Vector3(x, 0, 0), Vector3.ZERO, false)
 	stretcher.visible = false
+	_job.merge({"rng": rng, "k": k, "will_skin": will_skin, "skin_world": skin_world, "colours": {dark: "gunmetal", steel: "gunmetal", wood: "wood_l", fde: "plain", pack: "canvas_l"}})
+
+
+## The second step: his kit on the shared surfaces.
+func _make_surfaces() -> void:
 	# the weapons and carried kit go from flat colours onto the shared surfaces
-	_skin(self, {dark: "gunmetal", steel: "gunmetal", wood: "wood_l", fde: "plain", pack: "canvas_l"})
+	_skin(self, _job.colours)
+
+
+## The third step: a mesh to a joint. True if that's all of him (a man who
+## doesn't wear the animated character).
+func _make_merged() -> bool:
+	var rng: RandomNumberGenerator = _job.rng
+	var will_skin: bool = _job.will_skin
 	# one mesh per joint (a surface per material): animation is untouched and
 	# each body part is a single render instance to move
 	# (and where on the bolt of cloth his uniform was cut from: each man's
@@ -365,66 +420,84 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 	# takes its dim, tinted ambient, not the open sky's (the distant men's baked
 	# poses copy these meshes, so they do as well)
 	LightProbes.probe_surfaces(self)
-	# Every man on foot wears the animated character, whatever his job, so a
-	# squad's gunners and specialists move and look like its riflemen: each
-	# holds his own weapon on the character's rifle grip (a rifleman keeps the
-	# character's own carbine) and carries his launcher, mortar or spade on
-	# its back. Crews (in their vehicles' hatches and seats), stretcher
-	# bearers (no weapon to hold) and the drone operator (a pistol and a
-	# tablet) stay as they're built here.
-	if will_skin:
-		skinned = SkinnedRifleman.new()
-		skinned.model_asset = InfantryAssets.gameplay_model
-		add_child(skinned)
-		var role_prop := gun if utype != "rifleman" else null
-		skinned.camo_pattern = k.swat_pattern
-		skinned.camo_gear = k.swat_gear
-		skinned.camo_seed = Vector2(float(rng_seed % 101) * 0.37, float(rng_seed % 89) * 0.53)
-		skinned.side_key = Mats.man_key(team)
-		if skinned.build(MocapCharacter.CLIPS, role_prop):
-			skinned.bind_procedural(self)
-			_ground_fn = skin_world.ground_y
-			skinned.ground_height = _ground_fn
-			if skinned.model_asset == InfantryAssets.SWAT:
-				MixamoClips.install(skinned, true)
-				if (RifleDriver.LOCOMOTION + ["reloading"]).all(func(clip: String) -> bool: return skinned.native_clips.has_animation(RifleDriver.PACK + clip)):
-					rifle_driver = RifleDriver.new()
-					rifle_driver.setup(skinned)
-					if utype == "rifleman":
-						skin_world.stat("native_riflemen")
-			# (on a mount that keeps them in the procedural back's frame, so
-			# a launcher still swings from the back socket to the shoulder)
-			for item: Node3D in [tube, back_item]:
-				if item:
-					_attach_kit(_mount(item), "Spine2")
-			if medical_band:
-				_attach_kit(medical_pack, "Spine2")
-				var shoulder: Vector3 = skinned.target_rest[skinned.bones["LeftArm"]].origin
-				var elbow: Vector3 = skinned.target_rest[skinned.bones["LeftForeArm"]].origin
-				var sleeve_axis := Basis(Quaternion(Vector3.DOWN, shoulder.direction_to(elbow)))
-				medical_band.global_transform = skinned.global_transform * Transform3D(sleeve_axis, shoulder)
-				_attach_kit(medical_band, "LeftArm")
-			if role_prop:
-				skinned_muzzle = Basis(Vector3.UP, PI) * muzzle_local
-			root.visible = false
-			# Keep pose/attachment pivots, but discard geometry replaced by the skin.
-			for mesh in root.find_children("*", "MeshInstance3D", true, false):
-				if mesh.get_child_count() == 0: mesh.queue_free()
-		else:
-			# (the character can't be had: drawn as built here after all)
-			skinned.queue_free()
-			skinned = null
-			remove_child(root)
-			root.queue_free()
-			medical_band = null
-			medical_pack = null
-			Mats.for_man = was_man
-			Mats.for_team = was_team
-			_as_built = true
-			build(utype, team, rng_seed)
-			return
-	Mats.for_man = was_man
-	Mats.for_team = was_team
+	return not will_skin
+
+
+# Every man on foot wears the animated character, whatever his job, so a
+# squad's gunners and specialists move and look like its riflemen: each
+# holds his own weapon on the character's rifle grip (a rifleman keeps the
+# character's own carbine) and carries his launcher, mortar or spade on
+# its back. Crews (in their vehicles' hatches and seats), stretcher
+# bearers (no weapon to hold) and the drone operator (a pistol and a
+# tablet) stay as they're built here.
+
+## The fourth step: the character his motion is read from.
+func _make_source() -> void:
+	var k: Dictionary = _job.k
+	var rng_seed: int = _job.seed
+	skinned = SkinnedRifleman.new()
+	skinned.model_asset = InfantryAssets.gameplay_model
+	add_child(skinned)
+	skinned.camo_pattern = k.swat_pattern
+	skinned.camo_gear = k.swat_gear
+	skinned.camo_seed = Vector2(float(rng_seed % 101) * 0.37, float(rng_seed % 89) * 0.53)
+	skinned.side_key = Mats.man_key(_job.team)
+	if not skinned.build_source(MocapCharacter.CLIPS):
+		_without_skin()
+
+
+## The fifth step: the character he wears.
+func _make_skin() -> void:
+	if not skinned.build_skin(gun if _job.utype != "rifleman" else null):
+		_without_skin()
+
+
+## The character can't be had: he's begun again, to be drawn as built here.
+func _without_skin() -> void:
+	skinned.queue_free()
+	skinned = null
+	remove_child(root)
+	root.queue_free()
+	medical_band = null
+	medical_pack = null
+	_as_built = true
+	begin(_job.utype, _job.team, _job.seed)
+
+
+## The last step: the character he wears put on the joints and kit built here.
+func _make_whole() -> void:
+	var utype: String = _job.utype
+	var skin_world: World = _job.skin_world
+	var role_prop := gun if utype != "rifleman" else null
+	skinned.bind_procedural(self)
+	_ground_fn = skin_world.ground_y
+	skinned.ground_height = _ground_fn
+	if skinned.model_asset == InfantryAssets.SWAT:
+		MixamoClips.install(skinned, true)
+		if (RifleDriver.LOCOMOTION + ["reloading"]).all(func(clip: String) -> bool: return skinned.native_clips.has_animation(RifleDriver.PACK + clip)):
+			rifle_driver = RifleDriver.new()
+			rifle_driver.setup(skinned)
+			if utype == "rifleman":
+				skin_world.stat("native_riflemen")
+	# (on a mount that keeps them in the procedural back's frame, so
+	# a launcher still swings from the back socket to the shoulder)
+	for item: Node3D in [tube, back_item]:
+		if item:
+			_attach_kit(_mount(item), "Spine2")
+	if medical_band:
+		_attach_kit(medical_pack, "Spine2")
+		var shoulder: Vector3 = skinned.target_rest[skinned.bones["LeftArm"]].origin
+		var elbow: Vector3 = skinned.target_rest[skinned.bones["LeftForeArm"]].origin
+		var sleeve_axis := Basis(Quaternion(Vector3.DOWN, shoulder.direction_to(elbow)))
+		medical_band.global_transform = skinned.global_transform * Transform3D(sleeve_axis, shoulder)
+		_attach_kit(medical_band, "LeftArm")
+	if role_prop:
+		skinned_muzzle = Basis(Vector3.UP, PI) * muzzle_local
+	root.visible = false
+	# Keep pose/attachment pivots, but discard geometry replaced by the skin.
+	for mesh in root.find_children("*", "MeshInstance3D", true, false):
+		if mesh.get_child_count() == 0: mesh.queue_free()
+	_job = {}
 
 
 ## Preserve the kit's authored position as the animated bone takes over.
@@ -679,6 +752,11 @@ func _boot(sh: Node3D, k: Dictionary) -> void:
 ## a belt with its pouches, a drop pouch on the right thigh and knee pads -
 ## kit an infantryman of any modern army would recognise.
 func _kit_coalition(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> void:
+	if _kit_only and not medic:
+		# (none of it is kept on the animated character: only his luck is
+		# drawn, the pack, so the rest of him comes out as it always has)
+		rng.randf()
+		return
 	var ar: Color = k.armor
 	var web: Color = k.web
 	var pouch: Color = k.pouch
@@ -734,6 +812,12 @@ func _kit_coalition(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> v
 ## over the hips with its collar turned up, the belt over it, a chest rig of
 ## magazine pouches (or a bandolier) - each man a little different.
 func _kit_rebel(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> void:
+	if _kit_only and not medic:
+		# (as _kit_coalition: the bandolier, the pack and the knee pads drawn)
+		rng.randf()
+		rng.randf()
+		rng.randf()
+		return
 	var top: Color = k.top
 	var tk: String = k.top_kind
 	var rig: Color = k.armor
