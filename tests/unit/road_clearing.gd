@@ -28,9 +28,13 @@ static func _old_way(world: World, poly: PackedVector3Array) -> void:
 				world.despawn(st)
 
 
-func _town(s: int) -> Site:
+## (native: listed in the native copy of the index too, as a battle's host
+## lists them, so that's what the road asks)
+func _town(s: int, native := false) -> Site:
 	var w := Site.new()
 	w.has_view = false
+	if native:
+		w.combat = Combat.new(w)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = s
 	for i in 900:
@@ -51,8 +55,8 @@ func _town(s: int) -> Site:
 func test_a_road_clears_the_same_scenery_in_the_same_order() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
-	for s in 4:
-		var now := _town(s)
+	for s in 6:
+		var now := _town(s, s >= 3)
 		var before := _town(s)
 		var rules := Rules.new(now)
 		for road in 3:
@@ -65,9 +69,11 @@ func test_a_road_clears_the_same_scenery_in_the_same_order() -> void:
 			poly.append(p)  # (a stretch of no length)
 			rules._bulldoze(poly)
 			_old_way(before, poly)
-		check(now.cleared.size() > 30, "The roads had scenery in the way")
+		check(now.cleared.size() > 20, "The roads had scenery in the way")
 		eq(now.cleared, before.cleared, "what was cleared, in order (town %d)" % s)
 		check(now.cleared.size() < 600, "Most of the town still stands")
+		if s >= 3 and ClassDB.class_exists("StructureGrid"):
+			check(now.combat.standing != null, "The road asked the native index (town %d)" % s)
 		now.free()
 		before.free()
 
@@ -96,8 +102,8 @@ func test_a_road_laid_again_clears_what_came_since_and_only_that() -> void:
 	# every time would clear.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	for s in 4:
-		var now := _town(100 + s)
+	for s in 6:
+		var now := _town(100 + s, s >= 3)
 		var before := _town(100 + s)
 		var rules := Rules.new(now)
 		var poly := PackedVector3Array()

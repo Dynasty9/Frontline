@@ -672,6 +672,7 @@ func _bulldoze(poly: PackedVector3Array) -> void:
 	var hash_cells := world._shash
 	var filed_at := world._shash_filed_at
 	var hit: Array[Structure] = []
+	var standing: RefCounted = world.combat.standing if world.combat != null else null
 	if _cleared.size() > 8192:
 		_cleared.clear()
 	for i in range(poly.size() - 1):
@@ -696,6 +697,20 @@ func _bulldoze(poly: PackedVector3Array) -> void:
 				continue
 		_cleared[stretch] = world._shash_filed
 		hit.clear()
+		if standing != null:
+			# The native copy of the index names only what reaches the
+			# stretch's round, in the order the cells below would come to it
+			# (each once): a town's streets hold a hundred walls a cell, and
+			# reading each one's place here was most of the clearing.
+			for st: Structure in standing.near(mid.x, mid.z, r, cell):
+				if st.team >= 0 or not st.smashable or st.gone:
+					continue
+				var at := Vector3(st.position.x, 0.0, st.position.z)
+				if at.distance_to(mid) <= r + st.radius and Defs.dist_point_segment(at, a, b) < 2.6 + st.foot.length() * 0.5:
+					hit.append(st)
+			for st: Structure in hit:
+				world.despawn(st)
+			continue
 		for x in range(x0, x1 + 1):
 			for z in range(z0, z1 + 1):
 				var here: Variant = hash_cells.get(Vector2i(x, z))
