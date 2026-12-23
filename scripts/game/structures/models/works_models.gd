@@ -98,6 +98,13 @@ static func _rod(root: Node3D, a: Vector3, b: Vector3, r: float, kind: String, c
 	return _xf(root, Res.cyl(r, r, 1.0, segs), kind, Transform3D(Basis(x, y * ln, z), (a + b) * 0.5), col, shadow)
 
 
+## A length of rolled steel along `ax`, centred on `c`, cut to `section`
+## ((z, y) pairs, z running against `side`, y along ax x side).
+static func _section_beam(root: Node3D, c: Vector3, ax: Vector3, side: Vector3, section: PackedVector2Array, length: float, kind: String, col: Variant = null) -> MeshInstance3D:
+	var up := ax.cross(side).normalized()
+	return _xf(root, BevelMesh.profile(section, length, 0.003), kind, Transform3D(Basis(ax, up, ax.cross(up)), c), col)
+
+
 ## A box along `ax` (its length), turned so its local x lies along `side`.
 static func _beam(root: Node3D, c: Vector3, ax: Vector3, side: Vector3, s: Vector3, kind: String, col: Variant = null) -> MeshInstance3D:
 	var up := ax.cross(side).normalized()
@@ -110,6 +117,22 @@ static func _commit(v: PackedVector3Array, n: PackedVector3Array, uv := PackedVe
 		arrays[Mesh.ARRAY_TEX_UV] = uv
 	return MeshArrays.kept_mesh(arrays)
 
+
+## A T-wall's section, as (z, y): foot 0.86 m wide and 0.3 m deep, haunches
+## up to 0.5 m, the stem 0.3 m thick at the haunch and 0.22 m at the top, 2.65 m
+## high.
+static var T_WALL_SECTION := PackedVector2Array([Vector2(-0.43, 0.0), Vector2(0.43, 0.0), Vector2(0.43, 0.3), Vector2(0.33, 0.3),
+	Vector2(0.15, 0.5), Vector2(0.11, 2.6), Vector2(0.085, 2.65), Vector2(-0.085, 2.65), Vector2(-0.11, 2.6),
+	Vector2(-0.15, 0.5), Vector2(-0.33, 0.3), Vector2(-0.43, 0.3)])
+
+## A hedgehog's beams in section, as (z, y) round the beam's axis: a 120 mm
+## steel angle, and the Rebels' old flat-bottomed rail.
+static var ANGLE_SECTION := PackedVector2Array([Vector2(0.007, -0.007), Vector2(0.007, 0.12), Vector2(-0.007, 0.12),
+	Vector2(-0.007, 0.007), Vector2(-0.12, 0.007), Vector2(-0.12, -0.007)])
+static var RAIL_SECTION := PackedVector2Array([Vector2(-0.07, -0.072), Vector2(0.07, -0.072), Vector2(0.07, -0.062),
+	Vector2(0.012, -0.048), Vector2(0.009, 0.035), Vector2(0.035, 0.046), Vector2(0.035, 0.082), Vector2(0.028, 0.088),
+	Vector2(-0.028, 0.088), Vector2(-0.035, 0.082), Vector2(-0.035, 0.046), Vector2(-0.009, 0.035), Vector2(-0.012, -0.048),
+	Vector2(-0.07, -0.062)])
 
 static var _meshes := {}
 
@@ -447,16 +470,9 @@ static func _hedgehog(model: Node3D, rebel: bool, rng: RandomNumberGenerator) ->
 		# the beam's own frame: one flange (or the rail's foot) square to the
 		# next beam round, so the three nest together at the crossing
 		var side: Vector3 = axes[(k + 1) % 3]
-		var up: Vector3 = ax.cross(side)
-		if rebel:
-			# a rail: head, web and foot
-			_beam(model, c + up * 0.065, ax, side, Vector3(0.07, 0.045, length), kind, col)
-			_beam(model, c, ax, side, Vector3(0.018, 0.1, length), kind, col)
-			_beam(model, c - up * 0.065, ax, side, Vector3(0.14, 0.014, length), kind, col)
-		else:
-			# an angle: two flanges at right angles, the corner on the axis
-			_beam(model, c + side * 0.06, ax, side, Vector3(0.12, 0.014, length), kind, col)
-			_beam(model, c + up * 0.06, ax, side, Vector3(0.014, 0.12, length), kind, col)
+		# rolled steel cut to length: a rail's head, web and flared foot, or an
+		# angle's two flanges with the corner on the axis, its edges eased
+		_section_beam(model, c, ax, side, RAIL_SECTION if rebel else ANGLE_SECTION, length, kind, col)
 		# the end that bears on the ground has bitten into it
 		var foot := c - ax * length * 0.5
 		var mound := _mk(model, Res.dome(0.2, 8), "earth", Vector3(foot.x, -0.02, foot.z), Vector3.ZERO, Color(0.24, 0.19, 0.13), false)
@@ -578,41 +594,18 @@ static func _twalls(model: Node3D, length: float, rng: RandomNumberGenerator) ->
 		var ww := w - 0.04
 		var tone := Color(0.46, 0.45, 0.42) * rng.randf_range(0.92, 1.04)
 		tone.a = 1.0
-		_mk(holder, Res.box(Vector3(ww, 0.3, 0.86)), "precast", Vector3(0, 0.15, 0), Vector3.ZERO, tone)
-		_mk(holder, Res.box(Vector3(ww, 2.32, 0.26)), "precast", Vector3(0, 1.45, 0), Vector3.ZERO, tone)
-		# the top of the stem, a shade narrower: the slab tapers as it rises
-		_mk(holder, Res.box(Vector3(ww, 0.05, 0.22)), "precast", Vector3(0, 2.625, 0), Vector3.ZERO, tone.darkened(0.04))
-		for sd: float in [-1.0, 1.0]:
-			_mk(holder, _haunch(ww), "precast", Vector3(0, 0.3, sd * 0.13), Vector3(0, -sd * PI * 0.5, 0), tone)
+		# the slab in one casting, cut to its section: the wide foot, the
+		# haunches sloping up into the stem, the stem tapering as it rises to a
+		# chamfered top, every arris broken as a precast mould leaves it
+		_mk(holder, BevelMesh.profile(T_WALL_SECTION, ww, 0.02), "precast", Vector3.ZERO, Vector3.ZERO, tone)
+		# a forklift slot through the foot each side of the stem
+		for fz: float in [-0.3, 0.3]:
+			_mk(holder, Res.box(Vector3(ww + 0.004, 0.07, 0.12)), "paint", Vector3(0, 0.05, fz), Vector3.ZERO, Color(0.06, 0.06, 0.055), false)
 		for lx: Variant in [-ww * 0.28, ww * 0.28]:
 			_mk(holder, Res.torus(0.022, 0.06), "steel", Vector3(lx, 2.64, 0), Vector3(PI * 0.5, 0, 0), RUST, false)
 		# a painted serial on a few of them
 		if rng.randf() < 0.45:
-			_mk(holder, Res.box(Vector3(0.34, 0.12, 0.004)), "paint", Vector3(rng.randf_range(-0.2, 0.2), 1.95, 0.132), Vector3.ZERO, Color(0.12, 0.12, 0.12), false)
-
-
-## The fillet between a T-wall's foot and its stem: a right-angled wedge,
-## upright face against the stem (turned to the slab's side by the caller).
-static func _haunch(w: float) -> Mesh:
-	var key := "haunch%.3f" % w
-	if _meshes.has(key):
-		return _meshes[key]
-	var m := PrismMesh.new()
-	m.left_to_right = 0.0
-	m.size = Vector3(0.2, 0.2, w)
-	# PrismMesh is centred: lift it so its base sits on the foot
-	var v := PackedVector3Array()
-	var nrm := PackedVector3Array()
-	var arr := m.get_mesh_arrays()
-	var pv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var pn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-	for k in idx:
-		v.append(pv[k] + Vector3(0.1, 0.1, 0))
-		nrm.append(pn[k])
-	var out := _commit(v, nrm)
-	_meshes[key] = out
-	return out
+			_mk(holder, Res.box(Vector3(0.34, 0.12, 0.004)), "paint", Vector3(rng.randf_range(-0.2, 0.2), 1.95, 0.125), Vector3.ZERO, Color(0.12, 0.12, 0.12), false)
 
 
 # --- HESCO ------------------------------------------------------------------------------
