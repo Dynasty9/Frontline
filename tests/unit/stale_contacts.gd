@@ -89,3 +89,32 @@ func test_a_contact_that_leaves_the_field_is_forgotten_at_the_next_look() -> voi
 	eq(squad.known.keys(), [], "20 s unseen: forgotten")
 	man.free()
 	world.free()
+
+
+## Contacts put into `known` some other way (contacts_changed) may have left
+## the field before the squad last looked, when the world's count of departed
+## contacts already stood where it stands now: those are still looked at.
+func test_a_contact_copied_in_after_it_left_is_forgotten() -> void:
+	var world := World.new()
+	world.time = 10.0
+	var squad := Squad.new()
+	squad.world = world
+	var man := Soldier.new()
+	man.world = world
+	man.eid = 5
+	man.reported = true
+	man.gone = true  # (gone before the squad ever heard of him)
+	var other := Soldier.new()
+	other.world = world
+	other.eid = 6
+	squad.report(other)
+	squad._forget_stale_contacts()
+	eq(squad.known.keys(), [6], "a fresh contact is kept")
+	squad.known[5] = {"e": man, "pos": Vector3.ZERO, "t": world.time}
+	squad.contacts_changed()
+	world.time += 0.5
+	squad._forget_stale_contacts()
+	eq(squad.known.keys(), [6], "the one already gone: forgotten")
+	man.free()
+	other.free()
+	world.free()

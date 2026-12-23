@@ -16,7 +16,7 @@ var known := {}  # eid -> {"e": Entity, "pos": Vector3, "t": float}
 # end and updates one seen again in place; _forget_stale_contacts() closes the
 # gaps the forgotten ones leave. So `known` changes only through those two, or
 # whatever changes it calls contacts_changed().
-var _tp_idx := {}  # eid -> index
+var _tp_idx := {}  # eid -> index, or a later one (see report)
 var _tp_e: Array[Entity] = []
 var _tp_id := PackedInt64Array()  # their eids (the keys of `known`)
 var _tp_pos := PackedVector3Array()
@@ -229,8 +229,17 @@ func report(e: Entity) -> void:
 		_set_combat(now, true)
 	# Two men can spot the same enemy in a tick. Keep the second report
 	# when he has moved between their turns.
+	var index := -1
 	if not fresh and not _tp_stale:
-		var index: int = _tp_idx[e.eid]
+		# (where he is in the flat copy: a sweep closes its gaps by moving the
+		# later contacts up without noting each one's new place (_forget_now),
+		# so he is never further down than noted: look back from there)
+		var noted: int = _tp_idx[e.eid]
+		index = mini(noted, _tp_id.size() - 1)
+		while _tp_id[index] != e.eid:
+			index -= 1
+		if index != noted:
+			_tp_idx[e.eid] = index
 		if _tp_t[index] == now and _tp_pos[index] == at and _tp_e[index] == e:
 			return
 	known[e.eid] = {"e": e, "pos": at, "t": now}
@@ -246,10 +255,10 @@ func report(e: Entity) -> void:
 		_tp_pos.append(at)
 		_tp_t.append(now)
 	else:
-		var i: int = _tp_idx[e.eid]
-		_tp_e[i] = e
-		_tp_pos[i] = at
-		_tp_t[i] = now
+		_tp_e[index] = e
+		_tp_pos[index] = at
+		_tp_t[index] = now
+
 
 
 func report_pos(p: Vector3) -> void:
@@ -483,6 +492,7 @@ func _copy_contacts() -> void:
 		i += 1
 	_tp_stale = false
 	_tp_floor = -INF
+	_tp_gone_n = -1  # (copied in from elsewhere, any of them may have gone already)
 
 
 func _insert_threat(out: Array, n: int, distance: float, point: Vector3) -> void:
@@ -1150,35 +1160,40 @@ func _forget_stale_contacts() -> void:
 
 
 ## Strikes off every contact older than 20 s or gone, and notes the oldest
-## kept and the count of departed contacts it looked at.
+## kept and the count of departed contacts it looked at. A sweep strikes off
+## a man or two out of scores, so the arrays close each gap themselves and
+## the contacts after it are found again when next reported (report). It asks
+## whether a contact has gone only when one may have: when the world's count
+## of departed contacts has moved since the last look.
 func _forget_now(now: float) -> void:
+	var look_gone := _tp_gone_n != world.contacts_gone
 	_tp_gone_n = world.contacts_gone
-	var n := _tp_t.size()
-	var kept := 0
 	var oldest := INF
-	for i in n:
+	var newest := -INF
+	var struck := false
+	var n := _tp_t.size()
+	var i := 0
+	while i < n:
 		var seen := _tp_t[i]
-		if now - seen > 20.0 or _tp_e[i].gone:
-			known.erase(_tp_id[i])
-			_tp_idx.erase(_tp_id[i])
+		if now - seen > 20.0 or (look_gone and _tp_e[i].gone):
+			var id := _tp_id[i]
+			known.erase(id)
+			_tp_idx.erase(id)
+			# (closing the gap, so the copy keeps `known`'s order)
+			_tp_e.remove_at(i)
+			_tp_id.remove_at(i)
+			_tp_pos.remove_at(i)
+			_tp_t.remove_at(i)
+			n -= 1
+			struck = true
 			continue
-		oldest = minf(oldest, seen)
-		if kept != i:
-			# (close the gap, so the copy keeps `known`'s order)
-			_tp_e[kept] = _tp_e[i]
-			_tp_id[kept] = _tp_id[i]
-			_tp_pos[kept] = _tp_pos[i]
-			_tp_t[kept] = _tp_t[i]
-			_tp_idx[_tp_id[i]] = kept
-		kept += 1
-	if kept < n:
-		_tp_e.resize(kept)
-		_tp_id.resize(kept)
-		_tp_pos.resize(kept)
-		_tp_t.resize(kept)
-		_newest_t = -INF
-		for t in _tp_t:
-			_newest_t = maxf(_newest_t, t)
+		if seen < oldest:
+			oldest = seen
+		if seen > newest:
+			newest = seen
+		i += 1
+	if struck:
+		_newest_t = newest
 		_set_combat(-1.0, _combat_cache)
 	_tp_floor = oldest
 
