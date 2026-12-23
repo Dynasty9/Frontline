@@ -2,6 +2,16 @@
 title = "Deer, coyotes, bears and hares stand on real jointed legs"
 summary = "The animals' legs bend where the real ones do instead of being three straight sticks: a deer's knee and high hock, a coyote up on its toes, a bear on broad flat paws. Necks run smoothly into the head, and ears are cupped."
 kind = "improved"
+
+[[comparisons]]
+before = "deer-before.jpg"
+after = "deer-after.jpg"
+caption = "A buck standing and a doe grazing: jointed legs with a knee in front and a high hock behind, and a smooth neck down to the grass."
+
+[[comparisons]]
+before = "beast-before.jpg"
+after = "beast-after.jpg"
+caption = "A coyote up on its toes, wrist and hock off the ground, instead of on straight posts."
 +++
 
 - **Deer:** the foreleg tucks its elbow under the chest and bends at a low knee; the hind leg has its ham, stifle and a
