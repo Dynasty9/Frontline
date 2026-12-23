@@ -658,18 +658,46 @@ func _town_road(tn: Structure, polys: Array) -> void:
 ## all of them clear of it: so the hash is read here, each piece asked first
 ## what rules it out soonest, rather than every stretch's neighbours being
 ## listed (World.structures_near) and then looked through.
+##
+## Every road a side has is laid again whenever its network changes (a town
+## taken, a FOB built or lost), and most of each runs by the same turning
+## points as before. A stretch cleared once stays clear: scenery doesn't walk
+## onto it, it can only be put there (rubble from a house that came down, a
+## wall thrown by a blast), and whatever is put anywhere is listed in the
+## index again. So a stretch is looked over again only if something has been
+## listed since in a cell it looked in (World._shash_filed_at); looking over
+## them all was half of the frame in which a town changed hands.
 func _bulldoze(poly: PackedVector3Array) -> void:
 	var cell := World.SCELL
 	var hash_cells := world._shash
+	var filed_at := world._shash_filed_at
 	var hit: Array[Structure] = []
+	if _cleared.size() > 8192:
+		_cleared.clear()
 	for i in range(poly.size() - 1):
 		var a := Defs.flat(poly[i])
 		var b := Defs.flat(poly[i + 1])
 		var mid := (a + b) * 0.5
 		var r := poly[i].distance_to(poly[i + 1]) * 0.5 + 4.0
+		var x0 := floori((mid.x - r) / cell)
+		var x1 := floori((mid.x + r) / cell)
+		var z0 := floori((mid.z - r) / cell)
+		var z1 := floori((mid.z + r) / cell)
+		var stretch := AABB(poly[i], poly[i + 1])  # (the two ends, as the key)
+		var known: Variant = _cleared.get(stretch)
+		if known != null:
+			var since: int = known
+			var clear := true
+			for x in range(x0, x1 + 1):
+				for z in range(z0, z1 + 1):
+					if int(filed_at.get(Vector2i(x, z), 0)) > since:
+						clear = false
+			if clear:
+				continue
+		_cleared[stretch] = world._shash_filed
 		hit.clear()
-		for x in range(floori((mid.x - r) / cell), floori((mid.x + r) / cell) + 1):
-			for z in range(floori((mid.z - r) / cell), floori((mid.z + r) / cell) + 1):
+		for x in range(x0, x1 + 1):
+			for z in range(z0, z1 + 1):
 				var here: Variant = hash_cells.get(Vector2i(x, z))
 				if here == null:
 					continue
@@ -681,6 +709,11 @@ func _bulldoze(poly: PackedVector3Array) -> void:
 						hit.append(st)
 		for st in hit:
 			world.despawn(st)  # (one found in two cells goes once)
+
+
+## Stretches of road cleared (_bulldoze), by their two ends: World._shash_filed
+## as each was looked over.
+var _cleared := {}
 
 
 func route_to(f: Structure) -> PackedVector3Array:
