@@ -24,6 +24,11 @@ var _net_said := 0
 ## nothing the host sends as having come, as if it had gone quiet.
 var _hush := Vector2(-1, -1)
 var _hush_snaps := -1
+## Whether there is a screen to draw on. A process with no window (the one a
+## solo battle's simulation runs in, a headless client) still watches the line
+## to the host, but laying out and drawing the frame rate there cost it 45 to
+## 130 us a frame for nobody to see.
+var drawn := DisplayServer.get_name() != "headless"
 
 
 func _ready() -> void:
@@ -55,6 +60,9 @@ func _world() -> Node3D:
 
 func _process(_dt: float) -> void:
 	_watch_net()
+	if not drawn:
+		canvas.visible = false
+		return
 	var lvl := int(Settings.get_v("perf"))
 	var net_up := net.mode != NetWatch.Mode.NONE and (bool(Settings.get_v("ping")) or net.not_responding or net.restored_s > 0.0 or net.quality() != NetWatch.Quality.GOOD)
 	canvas.visible = lvl > 0 or net_up
