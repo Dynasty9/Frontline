@@ -813,7 +813,7 @@ func queue_fire(pos: Vector3, kind: String, peer: int, fm: Dictionary = {}) -> v
 	gunner.say("Fire mission, %s! Rounds out!" % {"smoke": "smoke", "illum": "illum"}.get(kind, "HE"), true)
 	# (a mission goes ahead of whatever the crew were looking for on their own)
 	gunner.mortar_cd = minf(gunner.mortar_cd, world.time)
-	gunner._pit_aim = Vector3.INF
+	gunner.pit_aim = Vector3.INF
 
 
 func front_dir() -> Vector3:
@@ -1809,7 +1809,7 @@ func sim(dt: float) -> void:
 		StructureKind.TOWN:
 			_town_tick(dt)
 		StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.HELIPAD, StructureKind.DOCK:
-			_prod_tick(dt)
+			StructureProduction.tick(self, dt)
 		StructureKind.MEDIC_TENT:
 			_tent_tick()
 		StructureKind.MG_NEST, StructureKind.WATCHTOWER, StructureKind.HMG_NEST, StructureKind.MORTAR_PIT, StructureKind.AT_POST:
@@ -2014,122 +2014,15 @@ func _count_houses() -> void:
 
 
 func queue_item(peer: int, item: String) -> void:
-	if not built or skind == StructureKind.RESEARCH:
-		return
-	var prods: Array = Defs.BUILDINGS[skind].produces[team]
-	if not item in prods or queue.size() >= 6:
-		return
-	var def: Dictionary = Defs.SQUADS[item] if Defs.SQUADS.has(item) else Defs.VEHICLES[item]
-	var need := world.rules.tier_needed(team, item)
-	if need != "":
-		world.rules.notify(peer, team, "%s needs research first: %s." % [def.name, need])
-		return
-	if not world.rules.spend(team, position, def.cost):
-		world.rules.notify(peer, team, "Not enough supply at a nearby FOB for %s (%d)." % [def.name, def.cost])
-		return
-	world.battle.spent(peer, team, def.cost)
-	queue.append({"item": item, "t": float(def.time), "total": float(def.time), "owner": peer, "cost": def.cost})
-	_queue_changed()
+	StructureProduction.queue_item(self, peer, item)
 
 
 func queue_research(peer: int, item: String) -> void:
-	if not built or skind != StructureKind.RESEARCH or not Defs.UPGRADES.has(item):
-		return
-	var def: Dictionary = Defs.UPGRADES[item]
-	if not team in def.teams or world.rules.has_upgrade(team, item) or queue.size() >= 4:
-		return
-	for rq: Variant in Defs.requires_of(item):
-		if not world.rules.has_upgrade(team, String(rq)):
-			world.rules.notify(peer, team, "%s needs %s first." % [def.name, Defs.item_name(String(rq))])
-			return
-	for q: Variant in queue:
-		if q.item == item:
-			return
-	if not world.rules.spend(team, position, def.cost):
-		world.rules.notify(peer, team, "Not enough supply for %s (%d)." % [def.name, def.cost])
-		return
-	world.battle.spent(peer, team, def.cost)
-	queue.append({"item": item, "t": float(def.time), "total": float(def.time), "owner": peer, "cost": def.cost})
-	_queue_changed()
+	StructureProduction.queue_research(self, peer, item)
 
 
 func cancel_last(_peer: int) -> void:
-	if queue.is_empty():
-		return
-	var q: Dictionary = queue.pop_back()
-	world.rules.refund(team, position, int(q.cost))
-	world.battle.spent(int(q.owner), team, -int(q.cost))
-	_queue_changed()
-
-
-func _queue_changed() -> void:
-	queue_items = []
-	for q: Variant in queue:
-		queue_items.append(q.item)
-	net_dirty = true
-	world.push_props(self, {"queue": queue_items})
-
-
-func _prod_tick(dt: float) -> void:
-	if queue.is_empty():
-		if queue_frac != 0.0:
-			queue_frac = 0.0
-			net_dirty = true
-		return
-	var q: Dictionary = queue[0]
-	if skind != StructureKind.RESEARCH:
-		var capn := 0
-		if Defs.SQUADS.has(q.item):
-			capn = (Defs.SQUADS[q.item].members as Array).size()
-		else:
-			capn = int(Defs.VEHICLES[q.item].cap)
-		if not world.rules.has_cap(team, capn):
-			if prod_status != "cap":
-				prod_status = "cap"
-				world.rules.notify(int(q.owner), team, "Unit cap reached. Build another FOB to raise it.")
-			return
-	prod_status = ""
-	q.t -= dt
-	var f: float = 1.0 - q.t / q.total
-	if absf(f - queue_frac) > 0.02:
-		queue_frac = f
-		net_dirty = true
-	if q.t > 0.0:
-		return
-	queue.pop_front()
-	_queue_changed()
-	# (ordered by someone who has since left: whoever took over their forces
-	# gets it, and it goes back to them if they rejoin)
-	var by := int(q.owner)
-	var owner_id := world.players.acting_owner(by, team)
-	world.battle.fielded(owner_id, team, String(q.item))
-	if skind == StructureKind.RESEARCH:
-		world.rules.apply_upgrade(team, String(q.item))
-		return
-	var dest := rally if rally != Vector3.INF else exit_pos() + front_dir() * 8.0
-	if Defs.SQUADS.has(q.item):
-		world.players.hold_for(by, world.rules.spawn_squad(String(q.item), team, owner_id, exit_pos(), dest))
-	else:
-		var heli: bool = Defs.VEHICLES.has(q.item) and Defs.VEHICLES[q.item].get("air", false)
-		var spawn_at: Vector3 = position if heli else world.nav.nearest_walkable(exit_pos() + front_dir() * 2.0, true)
-		if String(Defs.VEHICLES.get(q.item, {}).get("base", "")) == "boat":
-			# off the end of the jetty
-			spawn_at = world.nav.nearest_boat(position + front_dir() * (size.z * 0.5 + 16.0), 50.0)
-			if spawn_at == Vector3.INF:
-				spawn_at = position + front_dir() * (size.z * 0.5 + 16.0)
-			dest = rally if rally != Vector3.INF else spawn_at + front_dir() * 14.0
-		var v := world.spawn("vehicle", {"vkind": q.item, "team": team, "owner": owner_id, "pos": spawn_at, "yaw": yaw})
-		if heli:
-			v.heli_home = self
-			if not v.vdef.get("supply", false):
-				v.embark_new_squad()  # a troop helicopter comes with its section aboard
-			if v.base() == "uav":
-				v.order_move(dest)
-		else:
-			v.embark_new_squad()
-			v.order_move(dest)
-		world.players.hold_for(by, v)
-	world.send_msg(team, "info", "%s ready." % Defs.item_name(String(q.item)), null)
+	StructureProduction.cancel_last(self, _peer)
 
 
 func _tent_tick() -> void:
