@@ -52,10 +52,10 @@
   "scripts/ui/field_manual.gd": [
     "\t[\"c_sandbags\", \"Sandbag wall\", \"sandbags\", 0, Vector3(4, 3, 0.9), 1.0, \"Built by engineers and diggers; around checkpoints\","
   ],
-  "scripts/ui/ui_fx.gd": [
+  "scripts/ui/kit/ui_fx.gd": [
     "## A label's number counting up to `value`, written by `fmt` (a Callable"
   ],
-  "scripts/ui/ui_motion.gd": [
+  "scripts/ui/kit/ui_motion.gd": [
     "## A figure counting to its value, written by `fmt` (a Callable taking the"
   ],
   "web/.gitignore": [

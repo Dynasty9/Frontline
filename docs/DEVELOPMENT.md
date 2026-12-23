@@ -130,7 +130,7 @@ library update staging. Run the full local suite with `python tools/check_scalin
 
 **Esc > Settings** (or Settings in the main menu): quality presets (Low / Medium / High / Ultra / Cinematic, which is
 Ultra with all of the cinematic lighting on top), Detect (the preset for this computer: see "Graphics picked for the
-computer" in FEATURES.md, `scripts/ui/graphics_tuner.gd`) and every option on its own, laid out like a PC game's
+computer" in FEATURES.md, `scripts/ui/menu/graphics_tuner.gd`) and every option on its own, laid out like a PC game's
 options screen. A test run never picks or changes the preset itself (its settings are the test's); `FL_TUNER=1` (or
 `FL_TUNER=high`, to start from that preset) runs the check in one anyway, saving nothing (`FL_TUNER=offer` shows
 the Optimize card as the battle starts, to look at it), and `FL_DEBUG_TUNER=1`
@@ -250,20 +250,20 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`game/weather/fog_view.gd`](../scripts/game/weather/fog_view.gd) | The fog of war drawn on the battlefield and the minimap (a sight map and a full-screen pass) |
 | [`game/weather/atmosphere.gd`](../scripts/game/weather/atmosphere.gd) | Sky, sun, fog, ground shader, post effects, moods |
 | [`game/weather/cloud_shadow.gd`](../scripts/game/weather/cloud_shadow.gd) | Moving cloud shadows shared across materials through global shader uniforms |
-| [`ui/hud_objectives.gd`](../scripts/ui/hud_objectives.gd) | A mission's objectives panel, clock and banners |
+| [`ui/hud/hud_objectives.gd`](../scripts/ui/hud/hud_objectives.gd) | A mission's objectives panel, clock and banners |
 | [`ui/field_manual.gd`](../scripts/ui/field_manual.gd) | Unit catalogue with stats and 3D previews |
-| [`ui/curtain.gd`](../scripts/ui/curtain.gd) | The title and loading screens |
-| [`ui/stats_panel.gd`](../scripts/ui/stats_panel.gd) | After-action report. `stats_page.gd` draws the selected summary, commanders, units or timeline tab |
-| [`ui/hud_coop.gd`](../scripts/ui/hud_coop.gd) | Co-commanders on the battlefield and the Command Net in `hud_coop_roster.gd` |
-| [`ui/console.gd`](../scripts/ui/console.gd) | Console input, history and completion. `console_cmds.gd` handles commands and `perf_graph.gd` draws frame times |
-| [`ui/perf_probe.gd`](../scripts/ui/perf_probe.gd) | Measures every frame for the overlay and the console (and logs the stutters) |
-| [`ui/hud.gd`](../scripts/ui/hud.gd), [`ui/menu.gd`](../scripts/ui/menu.gd) | Battle interface and menus. Use `ui_kit.gd` theme values at draw time so theme changes appear immediately. See also `settings_panel.gd` and `perf_overlay.gd` |
-| [`ui/ui_frame.gd`](../scripts/ui/ui_frame.gd) | Panel backgrounds, borders, corner brackets and glow |
-| [`ui/hud_overlay.gd`](../scripts/ui/hud_overlay.gd) | Everything drawn over the battlefield (labels, speech, symbols, orders, plans, intel) |
-| [`ui/hud_orbat.gd`](../scripts/ui/hud_orbat.gd) | Order of battle and related HUD widgets in hud_layers.gd, hud_sel_info.gd, hud_minimap.gd, hud_top_info.gd and hud_toasts.gd |
-| [`ui/map_symbols.gd`](../scripts/ui/map_symbols.gd) | NATO symbols and status icons |
-| [`ui/topo_backdrop.gd`](../scripts/ui/topo_backdrop.gd) | Animated map behind the title, menu and loading screen. A shared clock and cursor keep it continuous across screens |
-| [`ui/topo_survey.gd`](../scripts/ui/topo_survey.gd) | CPU sampling of the same map for contour and summit labels |
+| [`ui/menu/curtain.gd`](../scripts/ui/menu/curtain.gd) | The title and loading screens |
+| [`ui/stats/stats_panel.gd`](../scripts/ui/stats/stats_panel.gd) | After-action report. `stats_page.gd` draws the selected summary, commanders, units or timeline tab |
+| [`ui/hud/hud_coop.gd`](../scripts/ui/hud/hud_coop.gd) | Co-commanders on the battlefield and the Command Net in `hud_coop_roster.gd` |
+| [`ui/console/console.gd`](../scripts/ui/console/console.gd) | Console input, history and completion. `console_cmds.gd` handles commands and `perf_graph.gd` draws frame times |
+| [`ui/debug/perf_probe.gd`](../scripts/ui/debug/perf_probe.gd) | Measures every frame for the overlay and the console (and logs the stutters) |
+| [`ui/hud/hud.gd`](../scripts/ui/hud/hud.gd), [`ui/menu/menu.gd`](../scripts/ui/menu/menu.gd) | Battle interface and menus. Use `ui_kit.gd` theme values at draw time so theme changes appear immediately. See also `settings_panel.gd` and `perf_overlay.gd` |
+| [`ui/kit/ui_frame.gd`](../scripts/ui/kit/ui_frame.gd) | Panel backgrounds, borders, corner brackets and glow |
+| [`ui/hud/hud_overlay.gd`](../scripts/ui/hud/hud_overlay.gd) | Everything drawn over the battlefield (labels, speech, symbols, orders, plans, intel) |
+| [`ui/hud/hud_orbat.gd`](../scripts/ui/hud/hud_orbat.gd) | Order of battle and related HUD widgets in hud_layers.gd, hud_sel_info.gd, hud_minimap.gd, hud_top_info.gd and hud_toasts.gd |
+| [`ui/kit/map_symbols.gd`](../scripts/ui/kit/map_symbols.gd) | NATO symbols and status icons |
+| [`ui/menu/topo_backdrop.gd`](../scripts/ui/menu/topo_backdrop.gd) | Animated map behind the title, menu and loading screen. A shared clock and cursor keep it continuous across screens |
+| [`ui/menu/topo_survey.gd`](../scripts/ui/menu/topo_survey.gd) | CPU sampling of the same map for contour and summit labels |
 
 Networking is server-authoritative. Clients send command dictionaries (`World.send_cmd`). The host simulates at 30 Hz and
 sends compact per-entity snapshots at 15 Hz (length-prefixed records chunked into roughly 1.1 KB unreliable packets), reliable
@@ -922,7 +922,7 @@ godot --headless --path . -- --mission=bridgehead --play --autoplay --quit-on-wi
   --matchmaker=http://127.0.0.1:8787 --account=user://test_account.cfg --login=a@example.test:password1 --signup=Tester
 ```
 
-After changing the insignia (`scripts/ui/insignia.gd` for the catalog, `insignia_art.gd` for the drawing), run
+After changing the insignia (`scripts/ui/kit/insignia.gd` for the catalog, `insignia_art.gd` for the drawing), run
 `--insignia-dump=web` and commit what it writes: the website and the matchmaker's tests read it.
 
 ### Join links
