@@ -239,7 +239,7 @@ func tick(dt: float) -> void:
 		_t_sec = 1.0
 		_reserves()
 		_hq_priority()
-		_prisoners()
+		Prisoners.tick(self)
 		_check_victory()
 		var stamp := Time.get_ticks_usec() if world.measure_details else 0
 		_danger_maps()
@@ -1128,7 +1128,7 @@ func tunnel_exit(st: Structure, ex: Structure, peer: int) -> void:
 		world.send_msg(st.team, "info", "%d soldiers moving through the tunnels to %s." % [moved, Defs.grid_ref(ex.position)])
 
 
-# --- prisoners & intel -----------------------------------------------------------------
+# --- HQ reserves (prisoners and their intel: Prisoners) -------------------------------
 
 var _reserve_t := [0.0, 0.0]
 
@@ -1161,215 +1161,16 @@ func _reserves() -> void:
 		world.send_msg(t, "info", "Reserves have arrived at HQ.", hq.position)
 
 
-func _prisoners() -> void:
-	for s in world.soldiers:
-		if s.gone:
-			continue
-		match s.life:
-			Soldier.Life.SURRENDER:
-				if not _captor_ok(s):
-					_seek_captor(s)
-			Soldier.Life.CAPTIVE:
-				if not _captor_ok(s):
-					s.captor = null
-					s.life = Soldier.Life.SURRENDER
-					s.stop_moving()
-				else:
-					_due_intel(s, 10.0, "march")
-			Soldier.Life.HIDDEN:
-				if s.hidden_reason == "interrogation" or s.hidden_reason == "held":
-					_due_intel(s, 7.0, s.hidden_reason)
-
-
-## A man who gave up with nobody holding him: freed if a friend is at his
-## side, else the nearest enemy who can take him walks him off.
-func _seek_captor(s: Soldier) -> void:
-	s.captor = null
-	if _friend_near(s, 6.0):
-		_free(s)
-		return
-	var c := _find_captor(s)
-	if c == null:
-		return
-	if world.mission != null and Defs.flat(_prison_dest(c.team, s.position).position - s.position).length() > 200.0:
-		# in a mission the nearest FOB is likely the far end of the map:
-		# nobody leaves the fight to walk him there; he sits it out
-		return
-	s.captor = c
-	SoldierCaptivity.start_captor(c, s)
-
-
-## A prisoner with something left to tell gives one piece every `gap` seconds.
-func _due_intel(s: Soldier, gap: float, how: String) -> void:
-	if s.intel_left > 0 and world.time > s.intel_t:
-		s.intel_left -= 1
-		s.intel_t = world.time + gap
-		_give_intel(s, how)
-
-
-func _captor_ok(s: Soldier) -> bool:
-	var c := s.captor
-	return c != null and not c.gone and c.life == Soldier.Life.ALIVE and c.task == SoldierTask.CAPTOR and c.task_ent == s
-
-
-func _friend_near(s: Soldier, r: float) -> bool:
-	for o in world.soldiers_near(s.position, r):
-		if o != s and o.team == s.team and o.life == Soldier.Life.ALIVE and not o.is_bearer():
-			return true
-	return false
-
-
-func _find_captor(s: Soldier) -> Soldier:
-	var best: Soldier = null
-	var bd := 35.0
-	for o in world.soldiers_near(s.position, 35.0):
-		if o.team == s.team or o.team < 0 or o.life != Soldier.Life.ALIVE or o.task != "" or o.is_bearer() or o.wdef.is_empty():
-			continue
-		var d: float = Defs.flat(o.position - s.position).length()
-		if d < bd:
-			bd = d
-			best = o
-	return best
-
-
-func _free(s: Soldier) -> void:
-	s.life = Soldier.Life.ALIVE
-	s.act = Soldier.Act.IDLE
-	s.wdef = Defs.WEAPONS.get(s.udef.weapon, {})
-	if not s.wdef.is_empty():
-		s.mag = int(s.wdef.mag)
-		s.reserve = int(s.wdef.mag)
-	s.say("Thanks! Get me out of here!", true)
-	world.stat("prisoner_freed")
-	world.send_msg(s.team, "info", "%s has been freed!" % s.sname, s.position)
-	rejoin_squad(s)
-
-
-func _prison_dest(team: int, pos: Vector3) -> Structure:
-	var best: Structure = null
-	var bd := 1e9
-	for st in world.owned_structures:
-		if st.team != team or not st.built:
-			continue
-		var ok: bool = st.skind == StructureKind.FOB or (team == Defs.REBELS and st.skind == StructureKind.TUNNEL)
-		if not ok:
-			continue
-		var d: float = Defs.flat(st.position - pos).length() - (40.0 if st.skind == StructureKind.TUNNEL else 0.0)
-		if d < bd:
-			bd = d
-			best = st
-	if best == null:
-		best = depots[team]
-	return best
-
-
 func take_prisoner(p: Soldier, c: Soldier) -> void:
-	world.battle.prisoner(p, c)
-	p.life = Soldier.Life.CAPTIVE
-	world.stat("prisoner_taken")
-	p.captor = c
-	var dest := _prison_dest(c.team, p.position)
-	p.prison_dest = dest
-	p.go_to(dest.position, "prison", 0)
-	if c.team == Defs.ARMY:
-		p.intel_left = 3
-		p.intel_t = world.time + 6.0
-	world.send_msg(c.team, "info", "%s took a prisoner. Escorting him to %s." % [c.sname, dest.display_name()], p.position)
+	Prisoners.take(self, p, c)
 
 
 func prisoner_arrived(p: Soldier) -> void:
-	var c := p.captor
-	p.captor = null
-	if c and not c.gone and c.task == SoldierTask.CAPTOR:
-		c._return_to_hold()
-	var dest := p.prison_dest
-	if dest and dest.skind == StructureKind.TUNNEL:
-		p.intel_left = 4
-		p.intel_t = world.time + 4.0
-		p.hide_in("interrogation", 34.0, dest)
-		world.send_msg(dest.team, "intel", "Prisoner %s has been taken into the tunnels for interrogation." % p.sname)
-	else:
-		p.hide_in("held", 8.0 + p.intel_left * 10.0, dest)
-	world.send_msg(p.team, "alert", "%s has been taken prisoner by the enemy." % p.sname)
+	Prisoners.arrived(self, p)
 
 
 func prisoner_done(p: Soldier) -> void:
-	world.despawn(p)
-
-
-func _give_intel(p: Soldier, mode: String) -> void:
-	var about := p.team
-	var to_team := 1 - p.team
-	var facts := []
-	var fl := fobs(about)
-	for f: Variant in fl:
-		var n := 0
-		for s in world.soldiers_near(f.position, 25.0):
-			if s.team == about and s.life == Soldier.Life.ALIVE:
-				n += 1
-		facts.append(["fob%d" % f.eid, "%s at %s has %d supply and %d men guarding it." % [f.display_name(), Defs.grid_ref(f.position), int(f.supply), n], f.position])
-	for st in world.owned_structures:
-		if st.team != about or not st.built:
-			continue
-		var f := nearest_fob(about, st.position)
-		var where := ("%s of %s" % [Defs.compass(f.position, st.position), f.display_name()]) if f and Defs.flat(f.position - st.position).length() < 80.0 else ("at " + Defs.grid_ref(st.position))
-		match st.skind:
-			StructureKind.MG_NEST:
-				facts.append(["mg%d" % st.eid, "There's an MG nest %s." % where, st.position])
-			StructureKind.HMG_NEST:
-				facts.append(["hm%d" % st.eid, "There's a .50 cal %s. Don't go near it." % where, st.position])
-			StructureKind.MORTAR_PIT:
-				facts.append(["mp%d" % st.eid, "Our mortars are dug in %s." % where, st.position])
-			StructureKind.BUNKER:
-				facts.append(["bk%d" % st.eid, "There's a bunker %s." % where, st.position])
-			StructureKind.AT_POST:
-				facts.append(["at%d" % st.eid, "An anti-tank post covers the approach %s." % where, st.position])
-			StructureKind.TRENCH:
-				facts.append(["tr%d" % st.eid, "The trenches are %s." % where, st.position])
-			StructureKind.WATCHTOWER:
-				facts.append(["wt%d" % st.eid, "We have a watchtower %s." % where, st.position])
-			StructureKind.MINES:
-				facts.append(["mn%d" % st.eid, "There are mines at %s. Watch your step." % Defs.grid_ref(st.position), st.position])
-			StructureKind.TUNNEL:
-				facts.append(["tn%d" % st.eid, "One of the tunnel entrances is at %s." % Defs.grid_ref(st.position), st.position])
-			StructureKind.BARRACKS, StructureKind.FACTORY:
-				if not st.queue.is_empty():
-					facts.append(["pq%d_%s" % [st.eid, st.queue[0].item], "They're making %s at the %s %s." % [Defs.item_name(String(st.queue[0].item)), st.display_name().to_lower(), where], st.position])
-			StructureKind.MEDIC_TENT:
-				facts.append(["mt%d" % st.eid, "Our medic tent is %s." % where, st.position])
-	for f: Variant in fl:
-		if f.truck and not f.truck.gone:
-			facts.append(["tr%d" % f.truck.eid, "A supply truck is driving to %s right now. It's at %s." % [f.display_name(), Defs.grid_ref(f.truck.position)], f.truck.position])
-	for tn: Variant in towns(about):
-		facts.append(["tn%d" % tn.eid, "We hold %s. There's %d supply in the dump there." % [tn.sname, int(tn.supply)], tn.zone_c])
-		if tn.truck and not tn.truck.gone:
-			facts.append(["tt%d" % tn.truck.eid, "A truck is bringing supply from %s. It's at %s." % [tn.sname, Defs.grid_ref(tn.truck.position)], tn.truck.position])
-	var men := 0
-	var veh := 0
-	for s in world.soldiers:
-		if s.team == about and s.life == Soldier.Life.ALIVE and not s.is_bearer():
-			men += 1
-	for v in world.vehicles:
-		if v.team == about and v.vkind != "truck":
-			veh += 1
-	facts.append(["army", "We've only got about %d men and %d vehicles left." % [men, veh], null])
-	for c: Variant in world.commanders:
-		if c.team == about and c.attack_target and not c.attack_target.gone:
-			facts.append(["plan%d" % c.attack_target.eid, "They're planning to hit %s." % c.attack_target.display_name(), c.attack_target.position])
-	var given: Array = p.get_meta("given", [])
-	var pool := []
-	for fct: Variant in facts:
-		if not fct[0] in given:
-			pool.append(fct)
-	if pool.is_empty():
-		pool = facts
-	var pick: Array = pool[world.rng.randi() % pool.size()]
-	world.stat("intel")
-	given.append(pick[0])
-	p.set_meta("given", given)
-	var openers := ["Okay, okay! ", "Please... ", "I'll talk! ", "Fine. ", "Don't hurt me! ", ""]
-	var tag := "Interrogation" if mode == "interrogation" else "Prisoner"
-	world.send_msg(to_team, "intel", "[%s] %s: \"%s%s\"" % [tag, p.sname, openers[world.rng.randi() % openers.size()], pick[1]], pick[2])
+	Prisoners.done(self, p)
 
 
 # --- danger maps (tactical pathing) -------------------------------------------------------
@@ -1652,62 +1453,12 @@ func _note_sighting(e: Entity, t: int) -> void:
 		sg[2] = world.time
 
 
-# --- HUD summary -------------------------------------------------------------------------
+# --- HUD summary (the summary itself: SideSummary) ------------------------------------------
 
 ## Each side's summary for its players' maps, or {} for a side whose summary
 ## nobody gets (`everyone`: both, whoever is looking).
 func team_summary(everyone := false) -> Array:
-	var out := []
-	var read := 3 if everyone else sides_read()
-	var in_field := used_by_side() if read != 0 else PackedInt32Array()
-	for t in 2:
-		if (read >> t) & 1 == 0:
-			_sightings(t, {}, false)
-			out.append({})
-			continue
-		var fl := []
-		var sup := 0
-		for f: Variant in fobs(t):
-			var status: String = "Wrecked" if f.wrecked else f.supply_status
-			fl.append([f.eid, f.sname, int(f.supply), status])
-			sup += int(f.supply)
-		# every squad's current orders, for the map graphics: sid -> [order, where, facing, order number]
-		var sq := {}
-		for s: Variant in world.squads.values():
-			if s.team != t or not s.has_alive_members():
-				continue
-			var pl: Variant = null
-			if s.plan != null:
-				var role := "assault"
-				for e: Variant in s.plan.support:
-					if e.sq == s and int(e.team) < 0:
-						role = "support"
-				pl = s.plan.info() + [role]
-			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == SquadOrder.MOVE else ("bound" if s.technique == "bound" else s.order))
-			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(s.morale) if s.morale >= 0.0 else -1, s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
-		# intelligence: every enemy the team knows about, freshest report each
-		var telling: Array[Squad] = []
-		for s: Squad in world.squads.values():
-			if s.team == t and not s.known.is_empty():
-				telling.append(s)
-		var intel := reported(telling, world.time)
-		# and everything the side's eyes have seen - its towers, drones and
-		# recon flights as much as its men - where it was last seen
-		_sightings(t, intel, true)
-		var il := intel.values()
-		if il.size() > 80:
-			il.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
-			il = il.slice(0, 80)
-		# the towns held: [eid, name, in the dump, status, supply a minute, the FOB its trucks run to]
-		var tl := []
-		for tn: Variant in town_list:
-			if tn.team == t:
-				var to: String = tn.supply_parent.sname if tn.supply_parent and not tn.supply_parent.gone else ""
-				tl.append([tn.eid, tn.sname, int(tn.supply), tn.supply_status, int(round(tn.town_rate())), to])
-		out.append({"supply": sup, "units": in_field[t], "cap": cap(t), "fobs": fl, "up": upgrades[t].keys(), "sup": (support_ready[t] as Dictionary).duplicate(), "sq": sq, "intel": il,
-			"marks": (marks[t] as Array).duplicate(), "towns": tl, "inc": income(t),
-			"dg": world.delegation.summary(t) if world.delegation else [], "nk": nuke.summary()})
-	return out
+	return SideSummary.of(self, everyone)
 
 
 ## The sides whose summary somebody gets, a bit each: those the players are on,
@@ -1715,71 +1466,5 @@ func team_summary(everyone := false) -> Array:
 ## own (its map can show either). In a solo battle, simulated in a process of
 ## its own, that leaves out the AI's side, whose summary was never sent.
 func sides_read() -> int:
-	if world.has_view or world.recording:
-		return 3
-	var read := 1 << world.local_team if world.local_team >= 0 else 0
-	for p: int in world.ready_peers:
-		var view := world.replication.view_of(p)
-		if view < 0:
-			return 3
-		read |= 1 << view
-	return read
+	return SideSummary.sides_read(self)
 
-
-## What side `t`'s eyes have seen: whoever has fallen, gone or not been seen for
-## 90 s is forgotten (whether or not anyone is shown the rest: the battle asks
-## `sighted` too), and when it's `shown` the others are added to `intel`, where
-## no squad has a fresher report.
-func _sightings(t: int, intel: Dictionary, shown: bool) -> void:
-	var sg: Dictionary = sighted[t]
-	for id: Variant in sg.keys():
-		var it: Array = sg[id]
-		var age: float = world.time - float(it[2])
-		if age > 90.0 or not is_instance_valid(it[0]):
-			sg.erase(id)
-			continue
-		var e: Entity = it[0]
-		var man := e as Soldier
-		if e.gone or (man != null and man.life != Soldier.Life.ALIVE):
-			sg.erase(id)
-			continue
-		if not shown or age < 2.0 or (intel.has(id) and float(intel[id][2]) <= age):
-			continue  # in sight right now (drawn as itself), or a squad has a fresher report
-		var v := e as Vehicle
-		intel[id] = [it[1], String(MapSymbols.vehicle_symbol(v.vkind)[0]) if v != null else "inf", age]
-
-
-## Every enemy these squads of one side have had word of in the last 90 s, as
-## the map shows them: eid -> [where, what kind, how long ago], the freshest
-## report of each. (The squads know most of the same enemies: the freshest
-## reports are found first, natively, from the squads' flat copies of what they
-## know, and only those few are looked at. A man's or a vehicle's reports all
-## name the same one, so whether he still counts is the same for each.)
-static func reported(squads: Array[Squad], now: float) -> Dictionary:
-	var ids: Array[PackedInt64Array] = []
-	var times: Array[PackedFloat64Array] = []
-	for s in squads:
-		if s._tp_stale:
-			s._copy_contacts()
-		ids.append(s._tp_id)
-		times.append(s._tp_t)
-	var intel := {}
-	var fresh := SideIntel.freshest(ids, times, now, 90.0)
-	for q in range(0, fresh.size(), 2):
-		var by := squads[fresh[q]]
-		var i := fresh[q + 1]
-		if not is_instance_valid(by._tp_e[i]):
-			continue
-		var e := by._tp_e[i]
-		var man := e as Soldier
-		if e.gone or (man != null and man.life != Soldier.Life.ALIVE):
-			continue
-		var kind := "inf"
-		if man == null:
-			var v := e as Vehicle
-			if v != null:
-				kind = String(MapSymbols.vehicle_symbol(v.vkind)[0])
-			elif e is Structure:
-				kind = "post"
-		intel[by._tp_id[i]] = [by._tp_pos[i], kind, now - by._tp_t[i]]
-	return intel

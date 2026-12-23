@@ -40,8 +40,8 @@ var shot_down := false  # (server) broken up in the air by a defence (MissileDef
 var _whistled := false
 # aircraft
 var _fire_el := -1.0
-var _hits: Array = []  # A-10: [arrive_time, pos]
-var _next := {}  # AC-130: gun -> next shot time
+var a10_hits: Array = []  # A-10: [arrive_time, pos]
+var gun_next := {}  # AC-130: gun -> next shot time
 var _gun_sound_delay := -1.0
 var _gun_smoke: GeometryInstance3D  # (GPU or CPU particles: see Vfx.part)
 var _drone: AudioStreamPlayer
@@ -139,7 +139,7 @@ func on_spawned() -> void:
 	if ptype in [ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.NAVAL, ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25, ProjectileKind.NUKE]:
 		position = origin
 	if ptype == ProjectileKind.AC130:
-		position = _ac_pos(life_t)  # where its run-in starts
+		position = SupportRuns.orbit_pos(self, life_t)  # where its run-in starts
 	net_pos = position
 	net_init = true
 	if ptype == ProjectileKind.JET or ptype == ProjectileKind.A10:
@@ -200,9 +200,9 @@ func sim(dt: float) -> void:
 		ProjectileKind.JET:
 			_jet(dt)
 		ProjectileKind.A10:
-			_a10(dt)
+			SupportRuns.a10_tick(self, dt)
 		ProjectileKind.AC130:
-			_ac130(dt)
+			SupportRuns.ac130_tick(self, dt)
 		ProjectileKind.BOMB:
 			_bomb(dt)
 
@@ -1029,92 +1029,7 @@ func on_despawn() -> void:
 
 
 func _build_model() -> void:
-	model = Node3D.new()
-	add_child(model)
-	match ptype:
-		ProjectileKind.FRAG:
-			_build_grenade(false)
-		ProjectileKind.SMOKE:
-			_build_grenade(true)
-			if world.fx and world.fx.vfx:
-				smoke_fx = world.fx.vfx.projectiles.make_smoke_screen()
-				smoke_fx.position = Vector3(0, 0.6, 0)
-				add_child(smoke_fx)
-		ProjectileKind.JET:
-			_vm = VehicleModels.build(mk if mk != "" else "jet", team if team >= 0 else 0, eid)
-			model.add_child(_vm.root)
-			_blur_props(_vm)
-			if _vm.wheels.is_empty():
-				var exhaust := Sfx.make_loop_player("jet_engine", 42.0, -1.0)
-				exhaust.max_distance = 570.0
-				exhaust.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_IDLE_STEP
-				add_child(exhaust)
-			else:
-				add_child(Sfx.make_loop_player("prop", 30.0, 2.0))  # a light plane droning over
-		ProjectileKind.BOMB:
-			Sfx.play("rack_release", position, -1.0)
-			var air := Sfx.make_loop_player("falling_air", 12.0, -6.0)
-			air.max_distance = 115.0
-			add_child(air)
-			_build_bomb()
-		ProjectileKind.GRAD:
-			_build_grad()
-		ProjectileKind.MORTAR, ProjectileKind.MORTAR_SMOKE, ProjectileKind.MORTAR_ILLUM, ProjectileKind.ARTY, ProjectileKind.NAVAL:
-			# drawn a little larger than life so the arc reads from the air;
-			# neither a mortar bomb nor a shell leaves smoke behind it (a trail
-			# at a shell's speed piles up into a thick white streak)
-			if ptype == ProjectileKind.ARTY or ptype == ProjectileKind.NAVAL:
-				_build_shell(2.4 if ptype == ProjectileKind.NAVAL else 1.7)
-			else:
-				_build_mortar_bomb(Color(0.2, 0.23, 0.15) if ptype == ProjectileKind.MORTAR else Color(0.55, 0.58, 0.52))
-		ProjectileKind.TORPEDO:
-			_build_torpedo()
-		ProjectileKind.NUKE:
-			# the re-entry vehicle: a long cone, drawn big, glowing from the way down
-			_build_shell(5.0)
-			if world.fx and world.fx.vfx:
-				trail = world.fx.vfx.projectiles.make_shell_trail(true)
-				model.add_child(trail)
-			Sfx.play_far("jet", 2.0, 0.6)
-		ProjectileKind.AC105:
-			_build_shell(1.5)
-			if world.fx and world.fx.vfx:
-				trail = world.fx.vfx.projectiles.make_shell_trail(true)
-				model.add_child(trail)
-		ProjectileKind.AC40, ProjectileKind.AC25:
-			# tracer: a glowing streak raining down from the orbit
-			var ln := 7.0 if ptype == ProjectileKind.AC40 else 4.5
-			var tm := StandardMaterial3D.new()
-			tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			tm.albedo_color = Color(1.0, 0.45, 0.2) if ptype == ProjectileKind.AC40 else Color(1.0, 0.75, 0.35)
-			tm.emission_enabled = true
-			tm.emission = tm.albedo_color
-			tm.emission_energy_multiplier = 9.0
-			Res.mi(model, Res.cyl(0.07 if ptype == ProjectileKind.AC40 else 0.05, 0.07 if ptype == ProjectileKind.AC40 else 0.05, ln, 6), tm, Vector3(0, 0, ln * 0.5), Vector3(PI / 2, 0, 0), false)
-		ProjectileKind.A10:
-			_vm = VehicleModels.build(mk if mk != "" else "a10", team if team >= 0 else 0, eid)
-			model.add_child(_vm.root)
-			Sfx.play_far("jet", -2.0, 0.82)
-			if world.fx and world.fx.vfx:
-				_gun_smoke = world.fx.vfx.projectiles.make_gun_smoke()
-				world.fx.vfx.add_child(_gun_smoke)
-		ProjectileKind.AC130:
-			_vm = VehicleModels.build(mk if mk != "" else "ac130", team if team >= 0 else 0, eid)
-			model.add_child(_vm.root)
-			_blur_props(_vm)
-			_drone = AudioStreamPlayer.new()
-			_drone.bus = &"Effects"
-			if Sfx.enabled:
-				_drone.stream = Sfx.stream("prop")
-				_drone.volume_db = -30.0
-				_drone.autoplay = true
-			add_child(_drone)
-		ProjectileKind.ROCKET, ProjectileKind.ATGM, ProjectileKind.RECOILLESS, ProjectileKind.SAM:
-			_build_rocket()
-			if ptype == ProjectileKind.ATGM and world.fx and world.fx.vfx:
-				_wire = GuideWire.new()
-				world.fx.vfx.add_child(_wire)
-				_wire.start(world, position)
+	ProjectileModels.build(self)
 
 
 # --- grenades in the air and on the ground ------------------------------------------------
@@ -1134,30 +1049,6 @@ var _seen_vel := Vector3.ZERO  # how fast it was seen to be going,
 var _bounce_wait := 0.0  # and how long since it was last heard to land
 var _wisp_t := 0.0
 var _hiss := -1.0  # (view) a smoke grenade: seconds since it began to burn
-
-
-## A fragmentation grenade: the round steel body, the fuze screwed into the
-## top of it, the stub of the striker housing. Or a smoke grenade: a can with
-## its band of colour and the fuze on its lid.
-func _build_grenade(smoke: bool) -> void:
-	_tumbler = Node3D.new()
-	model.add_child(_tumbler)
-	var steel := Res.mat(Color(0.2, 0.2, 0.19), 0.55)
-	if smoke:
-		var body := Res.mat(Color(0.36, 0.4, 0.33), 0.75)
-		Res.mi(_tumbler, Res.cyl(0.03, 0.03, 0.115, 10), body, Vector3.ZERO, Vector3.ZERO, false)
-		Res.mi(_tumbler, Res.cyl(0.0305, 0.0305, 0.016, 10), Res.mat(Color(0.82, 0.8, 0.72), 0.8), Vector3(0, 0.036, 0), Vector3.ZERO, false)
-		Res.mi(_tumbler, Res.cyl(0.011, 0.013, 0.03, 8), steel, Vector3(0, 0.071, 0), Vector3.ZERO, false)
-	else:
-		var body := Res.mat(Color(0.19, 0.22, 0.14), 0.7)
-		Res.mi(_tumbler, Res.sphere(0.032, 10), body, Vector3.ZERO, Vector3.ZERO, false)
-		# (the seam round its middle, where the two halves of the body meet)
-		Res.mi(_tumbler, Res.cyl(0.0326, 0.0326, 0.004, 12), Res.mat(Color(0.14, 0.16, 0.1), 0.7), Vector3.ZERO, Vector3.ZERO, false)
-		Res.mi(_tumbler, Res.cyl(0.01, 0.012, 0.026, 8), steel, Vector3(0, 0.04, 0), Vector3.ZERO, false)
-		Res.mi(_tumbler, Res.box(Vector3(0.012, 0.008, 0.016)), steel, Vector3(0, 0.056, 0.004), Vector3.ZERO, false)
-	var h := float(eid) * 12.9898
-	_tumble_axis = Vector3(sin(h), sin(h * 1.7) * 0.4, cos(h)).normalized()
-	_tumbler.basis = Basis(_tumble_axis, fposmod(h, TAU)).scaled(Vector3.ONE * GRENADE_DRAWN)
 
 
 ## (view) The safety lever springs off as it leaves his hand.
@@ -1262,73 +1153,13 @@ void fragment() {
 	ALPHA = col.a * (1.0 - x * x) * pow(UV.y, 1.8);
 }
 """
-static var _streak_mat: ShaderMaterial
 var _streak: Node3D
-
-
-## The blur behind a falling shell (pointing down -Z): two crossed blades a
-## metre long, drawn out by its speed (see _streak_view).
-func _add_streak(width: float) -> void:
-	if _streak_mat == null:
-		var sh := Shader.new()
-		sh.code = Mats.code(STREAK_SHADER)
-		_streak_mat = ShaderMaterial.new()
-		_streak_mat.shader = sh
-	_streak = Node3D.new()
-	model.add_child(_streak)
-	var blade := QuadMesh.new()
-	blade.size = Vector2(width, 1.0)
-	for i in 2:
-		var mi := Res.mi(_streak, blade, _streak_mat, Vector3(0, 0, 0.5), Vector3(PI / 2, 0, 0), false)
-		mi.rotate_z(PI * 0.5 * i)
-	_streak.visible = false
 
 
 ## (view) The streak as long as the shell goes in a thirtieth of a second.
 func _streak_view(speed: float) -> void:
 	_streak.visible = speed > 12.0
 	_streak.scale = Vector3(1.0, 1.0, clampf(speed / 30.0, 0.3, 6.0))
-
-
-## A mortar bomb, nose down -Z: the fuze, the swelling body, the boat tail
-## narrowing to the tail boom, and the ring of fins that keeps it nose-first.
-func _build_mortar_bomb(paint: Color) -> void:
-	var k := 1.6
-	var body := Res.mat(paint, 0.65)
-	var steel := Res.mat(Color(0.3, 0.3, 0.28), 0.45)
-	var aft := Vector3(PI / 2, 0, 0)  # (a cylinder's +Y to +Z, aft)
-	Res.mi(model, Res.cyl(0.02 * k, 0.008 * k, 0.045 * k, 8), steel, Vector3(0, 0, -0.2 * k), aft, false)
-	Res.mi(model, Res.cyl(0.04 * k, 0.02 * k, 0.085 * k, 10), body, Vector3(0, 0, -0.135 * k), aft, false)
-	Res.mi(model, Res.cyl(0.04 * k, 0.04 * k, 0.07 * k, 10), body, Vector3(0, 0, -0.058 * k), aft, false)
-	# (the gas-check band round its widest part)
-	Res.mi(model, Res.cyl(0.0412 * k, 0.0412 * k, 0.012 * k, 10), steel, Vector3(0, 0, -0.03 * k), aft, false)
-	Res.mi(model, Res.cyl(0.013 * k, 0.04 * k, 0.1 * k, 10), body, Vector3(0, 0, 0.027 * k), aft, false)
-	Res.mi(model, Res.cyl(0.012 * k, 0.012 * k, 0.11 * k, 8), steel, Vector3(0, 0, 0.13 * k), aft, false)
-	for i in 3:
-		var fin := Res.mi(model, Res.box(Vector3(0.075 * k, 0.003 * k, 0.05 * k)), steel, Vector3(0, 0, 0.16 * k), Vector3.ZERO, false)
-		fin.rotate_z(PI / 3.0 * i)
-	_add_streak(0.11)
-
-
-## A heavyweight torpedo, nose -Z, drawn true to size (533 mm, 6 m): a
-## dark-green steel tube, a round nose holding the seeker, the warhead's band,
-## the tail cone, four control fins and the pump-jet shroud. It runs a couple
-## of metres down, so what's seen is a dark shape under the surface and the
-## track it leaves (_torpedo_view).
-func _build_torpedo() -> void:
-	var body := Res.mat(Color(0.14, 0.17, 0.15), 0.5)
-	var nose := Res.mat(Color(0.32, 0.33, 0.3), 0.55)
-	var band := Res.mat(Color(0.5, 0.42, 0.15), 0.5)
-	var aft := Vector3(PI / 2, 0, 0)
-	var r := 0.266
-	Res.mi(model, Res.sphere(r, 12), nose, Vector3(0, 0, -2.6), Vector3.ZERO, false)
-	Res.mi(model, Res.cyl(r, r, 1.2, 14), nose, Vector3(0, 0, -2.0), aft, false)
-	Res.mi(model, Res.cyl(r * 1.01, r * 1.01, 0.12, 14), band, Vector3(0, 0, -1.36), aft, false)
-	Res.mi(model, Res.cyl(r, r, 3.6, 14), body, Vector3(0, 0, 0.4), aft, false)
-	Res.mi(model, Res.cyl(r, r * 0.42, 0.8, 14), body, Vector3(0, 0, 2.6), aft, false)
-	for a: float in [0.0, PI * 0.5]:
-		Res.mi(model, Res.box(Vector3(0.9, 0.02, 0.36)), body, Vector3(0, 0, 2.7), Vector3(0, 0, a), false)
-	Res.mi(model, Res.cyl(0.17, 0.17, 0.26, 14), body, Vector3(0, 0, 3.05), aft, false)
 
 
 ## (view) The torpedo's track on the surface: the exhaust and the churn of its
@@ -1352,19 +1183,6 @@ func _torpedo_view(dt: float) -> void:
 	if _bubble_t <= 0.0:
 		_bubble_t = 0.12
 		wv.foam(lv - f * 4.0, 0.9, 6.0, WaterView.BOIL)
-
-
-## A gun's shell, nose down -Z: the long ogive, the body, the copper driving
-## band near its base.
-func _build_shell(k: float) -> void:
-	var body := Res.mat(Color(0.2, 0.22, 0.16), 0.6)
-	var aft := Vector3(PI / 2, 0, 0)
-	Res.mi(model, Res.cyl(0.022 * k, 0.006 * k, 0.05 * k, 8), Res.mat(Color(0.32, 0.31, 0.28), 0.4), Vector3(0, 0, -0.335 * k), aft, false)
-	Res.mi(model, Res.cyl(0.052 * k, 0.022 * k, 0.2 * k, 10), body, Vector3(0, 0, -0.21 * k), aft, false)
-	Res.mi(model, Res.cyl(0.052 * k, 0.052 * k, 0.24 * k, 10), body, Vector3(0, 0, 0.01 * k), aft, false)
-	Res.mi(model, Res.cyl(0.054 * k, 0.054 * k, 0.022 * k, 10), Res.mat(Color(0.62, 0.36, 0.2), 0.4), Vector3(0, 0, 0.1 * k), aft, false)
-	Res.mi(model, Res.cyl(0.044 * k, 0.052 * k, 0.05 * k, 10), body, Vector3(0, 0, 0.155 * k), aft, false)
-	_add_streak(0.16)
 
 
 # --- rockets in flight -----------------------------------------------------------------
@@ -1397,7 +1215,6 @@ void fragment() {
 	ALBEDO = mix(col, vec3(1.0, 0.96, 0.88), k * k) * intensity * k;
 }
 """
-static var _flame_mats: Array[ShaderMaterial] = []
 var _flame: Node3D
 var _motor_sz := 1.0  # (view) how big its flame and smoke are drawn
 var _unlit := false  # (view) a missile thrown out of its tube, its flight motor not yet alight
@@ -1415,229 +1232,10 @@ var _fins: Array[Node3D] = []  # (view) an RPG's folding fins, on their hinges
 var _rail := false  # (view) a helicopter's rocket: lit on the rail, not kicked out of a tube
 
 
-static func _flame_mat(i: int) -> ShaderMaterial:
-	if _flame_mats.is_empty():
-		var sh := Shader.new()
-		sh.code = Mats.code(FLAME_SHADER)
-		# the white-hot core, and the orange plume round it
-		for c: Variant in [[Color(1.0, 0.82, 0.55), 9.0], [Color(1.0, 0.5, 0.16), 3.5]]:
-			var m := ShaderMaterial.new()
-			m.shader = sh
-			m.set_shader_parameter("col", c[0])
-			m.set_shader_parameter("intensity", c[1])
-			_flame_mats.append(m)
-	return _flame_mats[i]
-
-
-## The round (pointing down -Z, as look_at leaves it), each at its own shape:
-## an infantryman's RPG grenade, a recoilless gun's rocket-assisted round, a
-## helicopter's rocket off its pod, an anti-tank missile, an anti-aircraft
-## missile; its flame where its motor's nozzles are, and its trail.
-func _build_rocket() -> void:
-	var sz: float = ROCKET_SIZE.get(ptype, 1.0)
-	var nozzle := 0.43 * sz
-	_body = Node3D.new()
-	model.add_child(_body)
-	_rail = ptype == ProjectileKind.ROCKET and world != null and world.entity(thrower_id) is Vehicle
-	var side := 0.0
-	match ptype:
-		ProjectileKind.SAM:
-			nozzle = _build_missile(AirDefence.missile(mk))
-			sz = _motor_sz
-		ProjectileKind.ATGM:
-			nozzle = _build_atgm()
-			side = 0.075 * ATGM_DRAWN
-		ProjectileKind.ROCKET, ProjectileKind.RECOILLESS:
-			if _rail:
-				nozzle = _build_rail_rocket()
-			else:
-				nozzle = _build_at_grenade()
-				_flame_len = 1.8
-	_motor_sz = sz
-	_add_motor(nozzle, sz, true, side)
-
-
 ## Drawn this much over life size, as the shells are: a hand's-breadth round
 ## at a hundred metres is otherwise a speck.
 const ROCKET_DRAWN := 1.35
 const ATGM_DRAWN := 1.25
-
-
-## An RPG grenade (or, from a recoilless gun, its longer, slimmer round),
-## nose down -Z: the fuze probe, the long ogive of the shaped-charge warhead
-## and its body, the waist where the motor screws on, the motor with its
-## ring of nozzles at the front, angled out so the jet clears the tail, and
-## the tail boom with the fins that spring open as it leaves the tube.
-## Returns where the nozzles are (m aft of the middle).
-func _build_at_grenade() -> float:
-	var k := ROCKET_DRAWN
-	var rr := ptype == ProjectileKind.RECOILLESS
-	var wr := (0.037 if rr else 0.047) * k  # (73 mm and 93 mm: the warheads' calibres)
-	var probe := 0.06 * k
-	var ogive := (0.2 if rr else 0.24) * k
-	var head := (0.1 if rr else 0.12) * k
-	var waist := 0.07 * k
-	var motor := (0.36 if rr else 0.24) * k
-	var mr := (0.024 if rr else 0.026) * k
-	var boom := (0.22 if rr else 0.26) * k
-	var length := probe + ogive + head + waist + motor + boom
-	var down := Vector3(PI / 2, 0, 0)
-	var drab := Res.mat(Color(0.33, 0.35, 0.27) if not rr else Color(0.28, 0.31, 0.29), 0.6)
-	var steel := Res.mat(Color(0.2, 0.2, 0.19), 0.45)
-	var z := -length * 0.5
-	Res.mi(_body, Res.cyl(0.006 * k, 0.012 * k, probe, 6), steel, Vector3(0, 0, z + probe * 0.5), down, false)
-	z += probe
-	Res.mi(_body, Res.cyl(0.012 * k, wr, ogive, 12), drab, Vector3(0, 0, z + ogive * 0.5), down, false)
-	z += ogive
-	Res.mi(_body, Res.cyl(wr, wr, head, 12), drab, Vector3(0, 0, z + head * 0.5), down, false)
-	z += head
-	Res.mi(_body, Res.cyl(wr, mr * 1.1, waist, 12), drab, Vector3(0, 0, z + waist * 0.5), down, false)
-	z += waist
-	var nozzles := z + 0.01 * k
-	Res.mi(_body, Res.cyl(mr * 1.25, mr * 1.25, 0.025 * k, 10), steel, Vector3(0, 0, z + 0.0125 * k), down, false)
-	Res.mi(_body, Res.cyl(mr, mr, motor, 10), steel, Vector3(0, 0, z + motor * 0.5), down, false)
-	z += motor
-	Res.mi(_body, Res.cyl(mr * 0.55, mr * 0.55, boom, 8), steel, Vector3(0, 0, z + boom * 0.5), down, false)
-	# its four fins, folded round the boom in the tube, spring out on their
-	# hinges as it leaves
-	var chord := boom * 0.45
-	var span := wr * 1.3 - mr * 0.55
-	for i in 4:
-		var hinge := Node3D.new()
-		_body.add_child(hinge)
-		var a := PI * 0.25 + PI * 0.5 * i
-		hinge.position = Vector3(cos(a) * mr * 0.55, sin(a) * mr * 0.55, z + boom - chord * 0.5)
-		hinge.rotation.z = a + FIN_FOLD
-		Res.mi(hinge, Res.box(Vector3(span, 0.005 * k, chord)), steel, Vector3(span * 0.5, 0, 0), Vector3.ZERO, false)
-		_fins.append(hinge)
-	if rr:
-		# (the tracer in its base, alight from the muzzle on)
-		_beacon = Res.mi(_body, Res.sphere(1.0, 8), _flame_mat(1), Vector3(0, 0, length * 0.5 + 0.01), Vector3.ZERO, false)
-		_beacon_r = 0.035
-	return nozzles
-
-
-## A helicopter's rocket off its pod (a 70 or 80 mm folding-fin rocket), nose
-## down -Z: the warhead's ogive, the long motor tube, the small curved fins
-## round the nozzle. It is lit on the rail and leaves already burning.
-func _build_rail_rocket() -> float:
-	var k := ROCKET_DRAWN
-	var r := 0.037 * k
-	var length := 1.45 * k
-	var nose := 0.32 * k
-	var down := Vector3(PI / 2, 0, 0)
-	var drab := Res.mat(Color(0.3, 0.32, 0.25), 0.6)
-	var steel := Res.mat(Color(0.2, 0.2, 0.19), 0.45)
-	Res.mi(_body, Res.cyl(r * 0.18, r, nose, 12), drab, Vector3(0, 0, -length * 0.5 + nose * 0.5), down, false)
-	Res.mi(_body, Res.cyl(r, r, length - nose, 10), steel, Vector3(0, 0, nose * 0.5), down, false)
-	Res.mi(_body, Res.cyl(r * 1.04, r * 1.04, 0.03 * k, 10), Res.mat(Color(0.78, 0.66, 0.2), 0.6), Vector3(0, 0, -length * 0.5 + nose + 0.05 * k), down, false)
-	for a: float in [PI * 0.25, PI * 0.75]:
-		Res.mi(_body, Res.box(Vector3(r * 4.6, 0.005 * k, 0.12 * k)), steel, Vector3(0, 0, length * 0.5 - 0.07 * k), Vector3(0, 0, a), false)
-	return length * 0.5 + 0.01
-
-
-## A wire-guided anti-tank missile, nose down -Z: the stand-off probe that
-## sets the charge off at the right distance from the armour, the fat body,
-## four long wings amidships that spring out of the tube, the control fins at
-## the tail, the two nozzles of the flight motor at its sides, angled out so
-## the jet misses the wires; and the flare at its tail the launcher's sight
-## follows, burning from the moment it leaves. It rolls slowly as it flies.
-## Returns where the nozzles are (m aft of the middle).
-func _build_atgm() -> float:
-	var k := ATGM_DRAWN
-	var r := 0.075 * k
-	var length := 1.16 * k
-	var down := Vector3(PI / 2, 0, 0)
-	var skin := Res.mat(Color(0.36, 0.37, 0.29), 0.6)
-	var steel := Res.mat(Color(0.2, 0.21, 0.2), 0.45)
-	var probe := 0.3 * k
-	Res.mi(_body, Res.cyl(0.018 * k, 0.022 * k, probe, 8), steel, Vector3(0, 0, -length * 0.5 - probe * 0.5), down, false)
-	Res.mi(_body, Res.cyl(r * 0.5, r, 0.12 * k, 12), skin, Vector3(0, 0, -length * 0.5 + 0.06 * k), down, false)
-	Res.mi(_body, Res.cyl(r, r, length - 0.12 * k, 12), skin, Vector3(0, 0, 0.06 * k), down, false)
-	var mid := -0.08 * k
-	Res.mi(_body, Res.cyl(r * 1.06, r * 1.06, 0.05 * k, 12), steel, Vector3(0, 0, mid), down, false)
-	for a: float in [PI * 0.25, PI * 0.75]:
-		Res.mi(_body, Res.box(Vector3(r * 2.0 + 0.3 * k, 0.006 * k, 0.12 * k)), steel, Vector3(0, 0, 0.14 * k), Vector3(0, 0, a), false)
-		Res.mi(_body, Res.box(Vector3(r * 2.0 + 0.1 * k, 0.006 * k, 0.08 * k)), steel, Vector3(0, 0, length * 0.5 - 0.05 * k), Vector3(0, 0, a + PI * 0.25), false)
-	_beacon = Res.mi(_body, Res.sphere(1.0, 8), _flame_mat(0), Vector3(0, 0, length * 0.5 + 0.02), Vector3.ZERO, false)
-	_beacon_r = 0.045
-	return mid
-
-
-## The motor's flame at the nozzle (`nozzle` m aft of the middle), its light on
-## its own smoke (AirLights) and, after dark, if `ground_light`, the small
-## harsh light it throws on the ground near it.
-func _add_motor(nozzle: float, sz: float, ground_light: bool, side := 0.0) -> void:
-	_flame = Node3D.new()
-	_flame.position = Vector3(0, 0, nozzle)
-	(_body if _body else model).add_child(_flame)
-	var sph := Res.sphere(1.0, 8)
-	# (one jet out of the tail; or, `side` m out from the axis, two, each
-	# angled out from the body)
-	var jets: Array[Transform3D] = [Transform3D.IDENTITY]
-	if side > 0.0:
-		jets = [Transform3D(Basis(Vector3.UP, 0.55), Vector3(side, 0, 0)), Transform3D(Basis(Vector3.UP, -0.55), Vector3(-side, 0, 0))]
-	var js := sz if side <= 0.0 else sz * 0.6
-	for tr_v in jets:
-		var jet := Node3D.new()
-		jet.transform = tr_v
-		_flame.add_child(jet)
-		var core := Res.mi(jet, sph, _flame_mat(0), Vector3(0, 0, 0.06 * js), Vector3.ZERO, false)
-		core.scale = Vector3(0.035, 0.035, 0.11) * js
-		var plume := Res.mi(jet, sph, _flame_mat(1), Vector3(0, 0, 0.2 * js), Vector3.ZERO, false)
-		plume.scale = Vector3(0.075, 0.075, 0.3) * js
-	if not (world and world.fx and world.fx.vfx):
-		return
-	var vfx: Vfx = world.fx.vfx
-	if world.fx.gunfx == null:
-		trail = vfx.projectiles.make_trail(maxf(vel.length(), ROCKET_TOP.get(ptype, 60.0)), true)
-		trail.position = Vector3(0, 0, nozzle + 0.15)
-		model.add_child(trail)
-		return
-	var dk: float = world.fx.gunfx.darkness()
-	var air: AirLights = world.atmo.air.lights if world.atmo and world.atmo.air else null
-	if air:
-		air.motor(_flame, MOTOR_LIGHT, 2.2 * vfx.fire_light * sz, 7.0 * sz)
-	if ground_light and not Vfx.gl and dk > 0.15:
-		# (no lights in the browser build; by day it would only be a glint)
-		_motor_light = OmniLight3D.new()
-		_motor_light.light_color = MOTOR_LIGHT
-		_motor_light.omni_range = MOTOR_REACH * sz
-		_motor_light.omni_attenuation = 1.6  # (harsh: bright close in, gone a few metres off)
-		_motor_light.shadow_enabled = false
-		_motor_light.light_volumetric_fog_energy = 0.5
-		_motor_light.position = Vector3(0, 0, 0.5 * sz)
-		_motor_e = MOTOR_ENERGY * dk * sz
-		_motor_light.light_energy = _motor_e
-		_flame.add_child(_motor_light)
-
-
-## A retarded 500 lb bomb, nose down -Z: the drab body with the yellow band
-## of a live filling, the fuze in its nose, the tail can; and behind it on
-## its tether the air bag that tail lets out as it leaves the rack - a cloth
-## balloon-parachute that snaps open, brakes the bomb and stands it on its
-## nose, so it falls steeply and lands well behind the jet that dropped it
-## (see _bomb_step). The bag fills in a moment and shakes in the airflow.
-func _build_bomb() -> void:
-	var down := Vector3(PI / 2, 0, 0)
-	var drab := Res.mat(Color(0.29, 0.32, 0.24), 0.55)
-	var steel := Res.mat(Color(0.22, 0.23, 0.22), 0.45)
-	var r := 0.137
-	Res.mi(model, Res.cyl(r, r * 0.25, 0.55, 12), drab, Vector3(0, 0, -0.825), down, false)
-	Res.mi(model, Res.cyl(r * 0.25, r * 0.1, 0.08, 8), steel, Vector3(0, 0, -1.14), down, false)
-	Res.mi(model, Res.cyl(r, r, 0.9, 12), drab, Vector3(0, 0, -0.1), down, false)
-	Res.mi(model, Res.cyl(r * 1.01, r * 1.01, 0.05, 12), Res.mat(Color(0.86, 0.7, 0.14), 0.6), Vector3(0, 0, -0.47), down, false)
-	Res.mi(model, Res.cyl(r * 0.6, r, 0.4, 12), drab, Vector3(0, 0, 0.55), down, false)
-	Res.mi(model, Res.cyl(r * 0.6, r * 0.6, 0.36, 10), steel, Vector3(0, 0, 0.93), down, false)
-	_ballute = Node3D.new()
-	_ballute.position = Vector3(0, 0, 1.11)
-	model.add_child(_ballute)
-	var cloth := Res.mat(Color(0.62, 0.56, 0.4), 0.95)
-	Res.mi(_ballute, Res.cyl(0.012, 0.012, 1.0, 4), Res.mat(Color(0.5, 0.48, 0.42), 0.9), Vector3(0, 0, 0.5), down, false)
-	Res.mi(_ballute, Res.cyl(0.55, 0.1, 0.55, 12), cloth, Vector3(0, 0, 1.25), down, false)
-	var bag := Res.mi(_ballute, Res.sphere(0.55, 12), cloth, Vector3(0, 0, 1.52), Vector3.ZERO, false)
-	bag.scale = Vector3(1.0, 1.0, 0.55)
-	_ballute.scale = Vector3(0.2, 0.2, 0.3)
 
 
 var _ballute: Node3D  # (view) a bomb's air bag, behind it on its tether
@@ -1652,36 +1250,6 @@ func _ballute_view(dt: float) -> void:
 	var breathe := 1.0 + 0.04 * sin(t * 23.0)
 	_ballute.scale = Vector3(lerpf(0.2, 1.0, fill) * breathe, lerpf(0.2, 1.0, fill) * breathe, lerpf(0.3, 1.0, fill))
 	_ballute.rotation = Vector3(sin(t * 13.0) * 0.05 + sin(t * 31.0) * 0.02, cos(t * 11.0) * 0.05 + sin(t * 27.0) * 0.02, 0.0) * fill
-
-
-## A Grad rocket, nose down -Z, at its own length and drawn a little fatter
-## than life: the pointed nose and its fuze, the long drab tube of the motor,
-## the four fins that spring open round the tail as it leaves its tube. The
-## coalition's launchers (team 0) fire the bigger 227 mm rocket, nearly four
-## metres of it; everyone else the 122 mm Grad. Its motor burns for the first
-## GRAD_BURN seconds of the flight - the flame, a thick white trail and the
-## motor's light on it - and then the rest of the way it coasts, dark, a
-## streak against the sky (_grad_view).
-func _build_grad() -> void:
-	var big := team == 0
-	var length := 3.9 if big else 2.9
-	var r := 0.12 if big else 0.075
-	var nose := length * 0.145
-	var down := Vector3(PI / 2, 0, 0)
-	var skin := Res.mat(Color(0.27, 0.3, 0.23), 0.65)
-	var steel := Res.mat(Color(0.2, 0.21, 0.2), 0.5)
-	Res.mi(model, Res.cyl(r, r, length - nose, 10), skin, Vector3(0, 0, nose * 0.5), down, false)
-	Res.mi(model, Res.cyl(r, r * 0.14, nose, 10), skin, Vector3(0, 0, -length * 0.5 + nose * 0.5), down, false)
-	Res.mi(model, Res.cyl(r * 0.16, r * 0.06, 0.06, 6), steel, Vector3(0, 0, -length * 0.5 - 0.02), down, false)
-	# (the joint where the warhead screws onto the motor, and the nozzle block)
-	Res.mi(model, Res.cyl(r * 1.04, r * 1.04, 0.04, 10), steel, Vector3(0, 0, -length * 0.5 + length * 0.28), down, false)
-	Res.mi(model, Res.cyl(r * 0.82, r * 0.98, 0.07, 10), steel, Vector3(0, 0, length * 0.5 - 0.02), down, false)
-	for a: float in [PI * 0.25, PI * 0.75]:
-		Res.mi(model, Res.box(Vector3(r * 2.0 + r * 3.0, 0.008, r * 2.6)), steel, Vector3(0, 0, length * 0.5 - r * 1.9), Vector3(0, 0, a), false)
-	_add_streak(r * 1.9)
-	_streak.position.z = length * 0.5 - 0.5
-	_motor_sz = 2.5 if big else 1.9
-	_add_motor(length * 0.5 + 0.02, _motor_sz, false)
 
 
 ## How long a Grad's motor burns (s): it is all used in the first part of the
@@ -1699,34 +1267,6 @@ func _grad_view() -> void:
 	_flame.visible = false
 	if trail:
 		Vfx.set_emitting(trail, false)
-
-
-## An anti-aircraft missile at its own size (AirDefence.MISSILES "len", "dia"):
-## the pointed nose over the seeker, the long body, four fins at the tail in
-## an X and, on the big radar missile, four wings amidships; pale grey for
-## the Defender's, drab for the others. A round thinner than a hand's breadth
-## is drawn a little fatter than life, or it would be a hair at any distance.
-## Returns where its nozzle is (m aft of the middle).
-func _build_missile(md: Dictionary) -> float:
-	var length := float(md.len)
-	var r := maxf(float(md.dia), 0.1) * 0.5
-	var down := Vector3(PI / 2, 0, 0)
-	var pale := mk == "radar"
-	var skin := Res.mat(Color(0.74, 0.75, 0.76) if pale else (Color(0.3, 0.33, 0.29) if mk == "radar_cold" else Color(0.26, 0.28, 0.22)), 0.6)
-	var steel := Res.mat(Color(0.2, 0.21, 0.2), 0.5)
-	var nose := length * 0.16
-	Res.mi(model, Res.cyl(r, r, length - nose, 10), skin, Vector3(0, 0, nose * 0.5), down, false)
-	Res.mi(model, Res.cyl(r, r * 0.12, nose, 10), Res.mat(Color(0.86, 0.86, 0.84), 0.5) if pale else steel, Vector3(0, 0, -length * 0.5 + nose * 0.5), down, false)
-	Res.mi(model, Res.cyl(r * 0.8, r * 0.95, length * 0.03, 10), steel, Vector3(0, 0, length * 0.5), down, false)
-	# (each pair of fins is one thin plate through the body, the two pairs crossed)
-	var sets: Array = [[length * 0.5 - length * 0.07, r * 3.4, length * 0.1]]
-	if md.get("wings", false):
-		sets.append([length * 0.04, r * 3.0, length * 0.12])
-	for f: Array in sets:
-		for a: float in [PI * 0.25, PI * 0.75]:
-			Res.mi(model, Res.box(Vector3(float(f[1]) * 2.0, 0.012, float(f[2]))), steel if not pale else skin, Vector3(0, 0, float(f[0])), Vector3(0, 0, a), false)
-	_motor_sz = maxf(float(md.dia), 0.07) / 0.084
-	return length * 0.5
 
 
 ## (view) How long after it leaves the tube its motor lights (s). A missile
@@ -1947,7 +1487,7 @@ func add_eyes(out: PackedVector3Array) -> void:
 ## circle: clients aren't sent its velocity).
 func heading() -> Vector3:
 	if ptype == ProjectileKind.AC130:
-		return Defs.flat(_ac_pos(life_t + 0.1) - _ac_pos(life_t)).normalized()
+		return Defs.flat(SupportRuns.orbit_pos(self, life_t + 0.1) - SupportRuns.orbit_pos(self, life_t)).normalized()
 	return Defs.flat(vel).normalized()
 
 
@@ -1961,7 +1501,7 @@ func _photograph(dt: float) -> void:
 	world.rules.add_mark(team, position, sight, PHOTO_LINGER)
 
 
-# --- A-10 gun run ----------------------------------------------------------------------
+# --- A-10 gun run (the run itself: SupportRuns) -------------------------------------------
 # The gun is fixed in the nose, so the pilot aims it with the whole aircraft: he
 # runs in at height, pushes over into a shallow dive with the target in his
 # sight, opens fire at slant range and walks the burst through it by easing
@@ -1979,66 +1519,9 @@ const A10_CLIMB := 0.42  # rad: the pull-off climb
 const A10_BREAK := 1.7  # rad: how far round he turns coming off
 
 
-## Where the burst is falling `k` (0..1) of the way through it.
-func _a10_pip(k: float) -> Vector3:
-	var p := target + heading_run() * lerpf(-A10_STRIP, A10_STRIP, k)
-	p.y = world.terrain.landform.height(p)
-	return p
-
-
 ## The run-in heading (the client has only the heading it was launched on).
 func heading_run() -> Vector3:
 	return _run if _run != Vector3.ZERO else Defs.flat(vel).normalized()
-
-
-## Runs in level, dives on the target and walks a one-second burst of 30 mm
-## through it; the BRRRT reaches the ground after the shells do.
-func _a10(dt: float) -> void:
-	_start_run()
-	var k := clampf(_fire_el / A10_BURST, 0.0, 1.0) if _fire_el >= 0.0 else 0.0
-	var pip := _a10_pip(k)
-	var to := pip - position
-	var los := atan2(to.y, Defs.flat(to).length())
-	match _phase:
-		0:
-			# the run-in, level, swinging in along the track onto the line
-			var ahead := _track_point(Defs.flat(position - target).dot(_run) + _spd * 0.9)
-			_fly(dt, ahead - position, minf(0.45, maxf(_hold_y(world.terrain.landform.height(target) + _alt), _clear_gamma(_run, 30.0))), 1.2, 3.0, 1.2)
-			if -los >= A10_ROLL_IN:
-				_phase = 1
-		1, 2:
-			# in the dive, the flight path on the pipper (steering onto the
-			# strafing line as he goes), unless the ground coming up in front
-			# would have him into it first
-			var line := target + _run * (Defs.flat(position - target).dot(_run) + _spd * 1.5)
-			var steer := Defs.flat(line - position) if Defs.flat(to).length() > _spd * 1.5 else to
-			_fly(dt, steer, maxf(los, _clear_gamma(Defs.flat(vel).normalized(), 12.0, 2.0)), 0.9, 3.5, 1.2)
-			if _phase == 1 and to.length() <= A10_RANGE:
-				_phase = 2
-				_fire_el = 0.0
-				fire_at = world.time
-				world.push_props(self, {"fire": fire_at})
-				world.stat("a10_run")
-		_:
-			# coming off: a climbing turn away from his own bursts
-			_fly(dt, _run.rotated(Vector3.UP, _side * A10_BREAK), maxf(A10_CLIMB, _clear_gamma(Defs.flat(vel).normalized(), 40.0)), deg_to_rad(60.0), 4.0, 1.4)
-	if _phase == 2:
-		var side := _run.cross(Vector3.UP)
-		var n := int(round(30.0 * dt + world.rng.randf() * 0.5))
-		for i in n:
-			var aim := _a10_pip(clampf(_fire_el / A10_BURST, 0.0, 1.0)) + side * world.rng.randf_range(-3.0, 3.0) + _run * world.rng.randf_range(-2.0, 2.0)
-			aim.y = world.ground_y(aim) + 0.15
-			_hits.append([world.time + position.distance_to(aim) / 950.0, aim])
-		_fire_el += dt
-		if _fire_el >= A10_BURST:
-			_phase = 3
-	for i in range(_hits.size() - 1, -1, -1):
-		var h: Array = _hits[i]
-		if world.time >= float(h[0]):
-			_hits.remove_at(i)
-			world.combat.explode(h[1], {"dmg": 75.0, "radius": 2.6, "fling": 5.0, "at": 170.0, "top": true, "src": null, "team": team, "by": by, "size": 0.68, "struct_mult": 1.6, "vfx": "gau8"})
-	if (_phase == 3 and _hits.is_empty() and Defs.flat(position - target).length() > 460.0) or life_t > 40.0:
-		world.despawn(self)
 
 
 func _a10_view(dt: float) -> void:
@@ -2061,7 +1544,7 @@ func _a10_view(dt: float) -> void:
 			_gun_sound_delay = 0.55
 		if randf() < 0.7 and world.fx:
 			var side := Defs.flat(fw).normalized().cross(Vector3.UP)
-			var aim := _a10_pip(clampf(el / A10_BURST, 0.0, 1.0)) + side * randf_range(-3.0, 3.0)
+			var aim := SupportRuns.a10_pip(self, clampf(el / A10_BURST, 0.0, 1.0)) + side * randf_range(-3.0, 3.0)
 			world.fx._tracer(nose, aim, 3.5, 1.4)
 			world.fx._flash(nose, 0.04, 2.2)
 	if _gun_sound_delay > 0.0:
@@ -2070,7 +1553,7 @@ func _a10_view(dt: float) -> void:
 			Sfx.play_far("brrt", 2.0, 1.0, maxf(0.0, (world.cam.focus_pos.distance_to(target) if world.cam else 0.0) - 40.0))
 
 
-# --- AC-130 ----------------------------------------------------------------------------
+# --- AC-130 (its orbit and guns: SupportRuns) ---------------------------------------------
 
 const AC_R := 165.0
 const AC_ALT := 88.0
@@ -2089,36 +1572,6 @@ const AC_GUNS := {
 ## How long an orbit stays over the target (a drone keeping watch, longer).
 func on_station() -> float:
 	return stay if stay > 0.0 else AC_ON_STATION
-
-
-## How long it has been circling (0 until it rolls into the orbit, on_station()
-## once it rolls out).
-func _ac_orbit_t(t: float) -> float:
-	return clampf(t - AC_IN, 0.0, on_station())
-
-
-## Where an orbiting aircraft is at time `t`: in on a straight line that meets
-## the circle on its tangent, round the circle, and off along the tangent
-## where it rolls out, climbing away. Worked out the same on every peer.
-func _ac_pos(t: float) -> Vector3:
-	var a := fuse - _ac_orbit_t(t) * AC_SPEED / AC_R  # a left-hand orbit: the target off the port wing, where the guns are
-	var p := target + Vector3(cos(a) * AC_R, AC_ALT, sin(a) * AC_R)
-	p.y = maxf(p.y, world.terrain.landform.peak + AC_ALT)
-	var along := Vector3(sin(a), 0.0, -cos(a))  # the way it's flying round the circle
-	if t < AC_IN:
-		p -= along * ((AC_IN - t) * AC_SPEED)
-	elif t - AC_IN > on_station():
-		var out := (t - AC_IN - on_station()) * AC_SPEED
-		p += along * out + Vector3.UP * (out * 0.08)
-	return p
-
-
-## Its bank at time `t`: level on the run-in, rolled into the steady turn the
-## circle needs (tan(bank) = V^2 / (R g)), and level again flying off.
-func _ac_bank(t: float) -> float:
-	var u := t - AC_IN
-	var full := atan2(AC_SPEED * AC_SPEED, AC_R * G)
-	return full * smoothstep(-AC_ROLL * 0.75, AC_ROLL * 0.25, u) * (1.0 - smoothstep(on_station() - AC_ROLL * 0.25, on_station() + AC_ROLL * 0.75, u))
 
 
 ## Other orbiting aircraft's weapons: a VTOL gunship's 30 mm and rockets, an
@@ -2140,65 +1593,10 @@ const GUNSETS := {
 }
 
 
-## Orbits the target in a slow pylon turn for AC_ON_STATION seconds. Every gun
-## fires on its own rhythm; the report is heard at once, the rounds take one to
-## three seconds to come down.
-func _ac130(_dt: float) -> void:
-	position = _ac_pos(life_t)
-	vel = (_ac_pos(life_t + 0.1) - position) / 0.1
-	var u := life_t - AC_IN
-	if u < 1.0 or u > on_station() - 2.0:
-		if u > on_station() + AC_OUT:
-			world.despawn(self)
-		return
-	var gset: Dictionary = GUNSETS.get(guns, AC_GUNS)
-	for g: Variant in gset:
-		var gd: Dictionary = gset[g]
-		if not _next.has(g):
-			_next[g] = [life_t + world.rng.randf_range(0.0, float(gd.every)), 0]
-		var nx: Array = _next[g]
-		if life_t < float(nx[0]):
-			continue
-		var aim := _ac_aim()
-		var spread: float = gd.spread
-		aim += Vector3(world.rng.randf_range(-spread, spread), 0, world.rng.randf_range(-spread, spread))
-		aim.y = world.ground_y(aim) + 0.15
-		var muzzle := aircraft_muzzle(String(g))
-		world.spawn("projectile", {"ptype": g, "team": team, "pos": muzzle, "origin": muzzle, "target": aim, "T": float(gd.T) * world.rng.randf_range(0.9, 1.1), "thrower": eid, "by": by})
-		if String(gd.snd) != "":
-			world.fx_event([Fx.FAR_SOUND, String(gd.snd), float(gd.vol), target])
-		elif int(nx[1]) == 0:
-			world.fx_event([Fx.FAR_SOUND, "ac25", 0.0, target])
-		nx[1] = int(nx[1]) + 1
-		if int(nx[1]) >= int(gd.burst):
-			nx[1] = 0
-			nx[0] = life_t + float(gd.every) * world.rng.randf_range(0.8, 1.2)
-		else:
-			nx[0] = life_t + float(gd.gap)
-
-
-## Something worth shooting near the target: soldiers and vehicles of the other
-## side (any side, for an observer's demo), else the ground near the centre.
-func _ac_aim() -> Vector3:
-	var cands := []
-	for s in world.soldiers_near(target, 38.0):
-		if s.life == Soldier.Life.ALIVE and (team < 0 or s.team != team):
-			cands.append(s.position)
-	for v in world.vehicles_near(target, 40.0):
-		if team < 0 or v.team != team:
-			cands.append(v.position)
-			cands.append(v.position)
-	if not cands.is_empty():
-		return cands[world.rng.randi() % cands.size()]
-	var a := world.rng.randf() * TAU
-	var r := sqrt(world.rng.randf()) * 25.0
-	return target + Vector3(cos(a) * r, 0, sin(a) * r)
-
-
 ## The same bank and heading as the rendered airframe, also available headless.
 func aircraft_pose() -> Transform3D:
 	var fw := heading()
-	return Transform3D(flight_basis(fw, _ac_bank(life_t)), position)
+	return Transform3D(flight_basis(fw, SupportRuns.orbit_bank(self, life_t)), position)
 
 
 func aircraft_muzzle(weapon: String) -> Vector3:
@@ -2216,22 +1614,12 @@ func muzzle_world(weapon: String) -> Vector3:
 	return tip.global_position if tip else Vector3.INF
 
 
-## (view) An aircraft's propellers turn at full speed the whole time it's in
-## sight, faster than the frame rate can show a blade: each shows its blur
-## disc alone, as the eye sees a running propeller (the blades would strobe).
-static func _blur_props(vm: VehicleModels) -> void:
-	for pv: Variant in vm.wheels:
-		var blades := (pv as Node3D).get_node_or_null("Blades") as Node3D
-		if blades and (pv as Node3D).get_node_or_null("Blur") != null:
-			blades.visible = false
-
-
 func _ac130_view(dt: float) -> void:
 	if not srv:
 		life_t += dt
-		position = _ac_pos(life_t)
+		position = SupportRuns.orbit_pos(self, life_t)
 	# banked left into the turn, the guns on the target
-	model.global_basis = flight_basis(_ac_pos(life_t + 0.1) - _ac_pos(life_t), _ac_bank(life_t))
+	model.global_basis = flight_basis(SupportRuns.orbit_pos(self, life_t + 0.1) - SupportRuns.orbit_pos(self, life_t), SupportRuns.orbit_bank(self, life_t))
 	if _vm:
 		for w: Variant in _vm.wheels:
 			(w as Node3D).rotate_object_local(Vector3(0, 0, 1), dt * 40.0)

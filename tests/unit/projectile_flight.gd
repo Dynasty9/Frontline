@@ -26,7 +26,7 @@ func test_a_grad_burns_out_before_the_shortest_flight_lands() -> void:
 
 func test_its_flame_goes_out_when_the_motor_has_burnt() -> void:
 	var p := _round("grad", 1)
-	p._build_grad()
+	ProjectileModels.grad(p)
 	check(p._flame != null and p._flame.visible, "it leaves with its motor alight")
 	p.life_t = Projectile.GRAD_BURN + 0.05
 	p._grad_view()
@@ -38,7 +38,7 @@ func test_the_coalition_fires_the_bigger_rocket() -> void:
 	var lengths: Array[float] = []
 	for team in 2:
 		var p := _round("grad", team)
-		p._build_grad()
+		ProjectileModels.grad(p)
 		lengths.append(p._flame.position.z)
 		p.free()
 	check(lengths[0] > lengths[1] + 0.4, "the 227 mm rocket is the longer by half a metre (%.2f, %.2f)" % [lengths[0], lengths[1]])
@@ -46,7 +46,7 @@ func test_the_coalition_fires_the_bigger_rocket() -> void:
 
 func test_a_bombs_air_bag_fills_in_a_moment_and_then_holds() -> void:
 	var p := _round("bomb", 0)
-	p._build_bomb()
+	ProjectileModels.bomb(p)
 	var packed := p._ballute.scale.x
 	check(packed < 0.3, "it leaves the rack with the bag still packed")
 	var t := 0.0
@@ -84,7 +84,7 @@ func _burn(p: Projectile, secs: float) -> Array:
 func test_an_rpg_lights_its_motor_clear_of_the_firer_and_coasts_dark() -> void:
 	for kind: String in ["rocket", "recoilless"]:
 		var p := _round(kind, 1)
-		p._build_rocket()
+		ProjectileModels.rocket(p)
 		p._unlit = p._ignite_after() > 0.0
 		var b := _burn(p, 3.0)
 		check(not b[0], "%s: kicked out of the tube dark" % kind)
@@ -97,7 +97,7 @@ func test_an_rpg_lights_its_motor_clear_of_the_firer_and_coasts_dark() -> void:
 
 func test_an_anti_tank_missile_burns_all_the_way_and_rolls() -> void:
 	var p := _round("atgm", 0)
-	p._build_rocket()
+	ProjectileModels.rocket(p)
 	p._unlit = p._ignite_after() > 0.0
 	check(p._beacon != null, "it carries its tracking flare")
 	var b := _burn(p, 6.0)
@@ -113,7 +113,7 @@ func test_an_anti_tank_missile_burns_all_the_way_and_rolls() -> void:
 func test_a_shoulder_fired_missile_burns_out_and_coasts_on() -> void:
 	var p := _round("sam", 0)
 	p.mk = "ir"
-	p._build_rocket()
+	ProjectileModels.rocket(p)
 	p._unlit = p._ignite_after() > 0.0
 	var md := AirDefence.missile("ir")
 	var b := _burn(p, float(md.life))
@@ -122,7 +122,7 @@ func test_a_shoulder_fired_missile_burns_out_and_coasts_on() -> void:
 	p.free()
 	var big := _round("sam", 0)
 	big.mk = "radar"
-	big._build_rocket()
+	ProjectileModels.rocket(big)
 	check(_burn(big, 8.0)[2] < 0.0, "a big radar missile burns the whole way")
 	big.free()
 
@@ -130,7 +130,7 @@ func test_a_shoulder_fired_missile_burns_out_and_coasts_on() -> void:
 func test_an_rpgs_fins_spring_out_as_it_leaves_the_tube() -> void:
 	for kind: String in ["rocket", "recoilless"]:
 		var p := _round(kind, 1)
-		p._build_rocket()
+		ProjectileModels.rocket(p)
 		check(p._fins.size() == 4, "%s: four fins" % kind)
 		var square := PI * 0.25
 		check(absf(p._fins[0].rotation.z - square) > 1.0, "%s: folded round the boom in the tube" % kind)

@@ -20,6 +20,10 @@ const PARTS := [
 ]
 var actor: SkinnedRifleman
 var bodies := {}
+## The joints between the parts, made on the physics server itself: a joint
+## node would hook itself up twice over (once for each body it is given),
+## remaking the joint and every limit each time, before ours replaced it.
+var joints: Array[RID] = []
 var anchors := {}
 var bone_positions := {}
 var bone_directions := {}
@@ -35,6 +39,13 @@ var collision_mask := 1
 var prop_query := PhysicsShapeQueryParameters3D.new()
 var _moved := true  # the physics has stepped since the skin was last posed
 var _posed_at := Transform3D()  # where the skeleton stood then: the pose is worked out against it
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		# (before the bodies they join go)
+		for rid: RID in joints: PhysicsServer3D.free_rid(rid)
+		joints.clear()
 
 
 func _ready() -> void:
@@ -92,9 +103,6 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		if part[1] == "":
 			continue
 		var nm: String = part[0]
-		var joint := Generic6DOFJoint3D.new()
-		add_child(joint)
-		joint.global_transform = Transform3D(actor.global_basis.orthonormalized(), (rests[nm] as Transform3D).origin)
 		var limits := Vector3(0.35, 0.25, 0.25)
 		var low := -limits
 		var high := limits
@@ -117,8 +125,6 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		elif nm == "Head":
 			low = Vector3(-0.65,-0.8,-0.5)
 			high = -low
-		joint.node_a = joint.get_path_to(bodies[part[1]])
-		joint.node_b = joint.get_path_to(bodies[nm])
 		# Shoulder/spine bones between simulated parts move the attachment point.
 		# Match their captured positions without redefining anatomical angle limits.
 		var parent_pose: Transform3D = poses[part[1]]
@@ -144,7 +150,8 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 				var lateral := 0.08 if nm.ends_with("ForeArm") else 0.04
 				low = Vector3(-2.4, -lateral, -lateral)
 				high = Vector3(0.03, lateral, lateral)
-		var rid := joint.get_rid()
+		var rid := PhysicsServer3D.joint_create()
+		joints.append(rid)
 		PhysicsServer3D.joint_make_generic_6dof(rid, bodies[part[1]].get_rid(), frame_a, bodies[nm].get_rid(), frame_b)
 		PhysicsServer3D.joint_disable_collisions_between_bodies(rid, true)
 		for axis in 3:
