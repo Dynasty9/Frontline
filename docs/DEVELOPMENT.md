@@ -224,7 +224,8 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`game/map/water.gd`](../scripts/game/map/water.gd) | River, pond and sea shapes rasterised into terrain types and heights |
 | [`game/map/water_view.gd`](../scripts/game/map/water_view.gd) | Swell, surf, reflections, wakes, foam and oil on the water |
 | [`game/map/terrain.gd`](../scripts/game/map/terrain.gd) | Ground types, cover map, craters, speed / hit / concealment modifiers |
-| [`game/map/mapgen.gd`](../scripts/game/map/mapgen.gd) | Procedural battlefields and test scenarios |
+| [`game/map/mapgen.gd`](../scripts/game/map/mapgen.gd) | Procedural battlefields |
+| [`game/map/test_scenarios.gd`](../scripts/game/map/test_scenarios.gd) | The hand-built test scenarios (`--scenario=NAME`), one function each |
 | [`game/map/towngen.gd`](../scripts/game/map/towngen.gd) | The town's street plan and lots, hamlet, farms, fields, power lines |
 | [`game/map/grass.gd`](../scripts/game/map/grass.gd) | Instanced grass, bushes and stones |
 | [`game/nav/nav.gd`](../scripts/game/nav/nav.gd) | Navigation grids for infantry and vehicles, including vaulting, slow ground and breakable obstacles |

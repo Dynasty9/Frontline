@@ -28,7 +28,7 @@ scripts/game/                  the game itself, one folder per part of it (a new
                                its star shells, commander_pings.gd its answers to allies' pings; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans;
                                delegation, behaviour trees (bt.gd), cover
   nav/                         nav.gd, hnav.gd, nav_raster.gd, foot_grid.gd: pathfinding grids (HPA*) and where a man can step
-  map/                         mapgen.gd map generation and the --scenario test setups; towngen.gd the town; terrain.gd ground kinds
+  map/                         mapgen.gd map generation; test_scenarios.gd the --scenario test setups; towngen.gd the town; terrain.gd ground kinds
                                and cover map; water.gd the water (water_view.gd how it looks); woodland, grass, wildlife
   weather/                     atmosphere (sky, ground, rain, snow), time of day, clouds, fog, lightning, weather grid
   fx/                          effects: vfx.gd, fx.gd (GunFx), round trails and smoke screens (projectile_fx.gd), fires (ground_fires.gd draws grass fires), craters (craters.gd), strike smoke (strike_plumes.gd), vehicle dust, bow spray and rotor wash (vehicle_fx.gd), collapses (collapse_fx.gd), cook-offs (cook_off_fx.gd), how fires look (fire_views.gd), sinking boats, flares, smoke, battle scars
