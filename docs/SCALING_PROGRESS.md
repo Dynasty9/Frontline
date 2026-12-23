@@ -4707,3 +4707,44 @@ The commander's spikes are gone; what is left at the top is a single tick of
 look at. The p99 doesn't move (the spike was a tick in 1,000). The battle
 plays the same: the test port's fingerprints match main at all 11 checks
 (battle, seed 3, 2048 m, every 150 s to 1650 s).
+
+## A cell set on the routes' grids in one go (22 December 2026)
+
+When the AI commander puts down a building, the tick it does so was its worst:
+nearly all of it `Nav.add_structure`, which weighs every cell under the
+footprint (`Nav._recompute`), about 11 µs a cell in script: 130 cells for a
+barracks (2 ms), 290 for a FOB (5.5 ms). Each cell was set on the three grids
+in six calls, and each of the three route graphs then asked its grid back what
+it had just been told (`HNav.mark_dirty`: two calls more and its cluster worked
+out again). Now each grid sets the cell in one call and answers with the
+weight as it keeps it (`NavRaster.set_cell`), the cluster is worked out once,
+and the graphs are handed what they would have read (`HNav.mark_cell`). A dry
+cell no longer asks the water whether it is too deep (`WaterMap.cell_too_deep`
+answers no for any dry cell), and the cell's ground is read once for the
+native step check.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally, against main at f196084. Re-weighing 16,384 cells of the attack
+scenario's map 12 times: 10.6 to 11.3 µs a cell -> 4.3 to 6.4. The AI battle
+of the hitch guard (`--aivai --map-size=2048 --seed=3 --fixed-fps 30
+--perf-at=1 --perf-ticks=11400`, 380 s), 7 runs each, main and this in turn;
+the ticks in which a commander places a building, median of 4 runs (ms, main
+-> this):
+
+| tick | what goes up | whole tick | AI commanders |
+| --- | --- | --- | --- |
+| 311.03 s | a FOB | 10.4 -> 7.9 | 8.6 -> 6.1 |
+| 371.03 s | a trench line | 11.0 -> 8.7 | 9.5 -> 7.1 |
+| 264.03 s | a factory | 7.3 -> 6.5 | 5.2 -> 4.6 |
+| 353.03 s | | 7.7 -> 7.3 | 4.4 -> 4.0 |
+
+The battle's worst tick, 7 runs: main 10.7 to 18.8 (median 12.5), this 8.7 to
+13.9 (median 9.2); p99 4.2 to 4.6 either way; no tick over 16.7 ms in either
+but one run of main's. The battle plays the same: every run of both counted
+the same events, and the determinism test passes.
+
+What's left of those ticks: the rest of the cell's weighing (its ground's
+weight asked twice, the objects in it), the structure's cover points (0.8 ms
+for a FOB) and, in the first seconds, the commanders' river-crossing search
+(3 ms at 3 s). The other long ticks of this battle are route planning (8 ms
+at 51 s) and a structure's own update (4 to 6 ms, from 96 s).
