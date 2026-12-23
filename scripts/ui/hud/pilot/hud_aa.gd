@@ -1,4 +1,4 @@
-extends "res://scripts/ui/pilot/hud_armour.gd"
+extends "res://scripts/ui/hud/pilot/hud_armour.gd"
 ## What the crew of an anti-aircraft vehicle have in front of them: the
 ## search radar's scope with its sweep going round and every aircraft this
 ## side can see painted on it, the optical sight with its lead rings for the

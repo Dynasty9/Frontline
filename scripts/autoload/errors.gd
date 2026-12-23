@@ -22,7 +22,7 @@ extends Node
 ## error reports).
 ##
 ## A crash also comes with what the game was doing before it: the frame times,
-## game logic and GPU of its last minutes (RunRecord, scripts/ui/run_record.gd,
+## game logic and GPU of its last minutes (RunRecord, scripts/ui/debug/run_record.gd,
 ## keeps them on disk as it goes) and the last lines it logged. That works even
 ## when the engine's own log of the crash is gone (another copy of the game
 ## started since, say). After each battle the game sends its performance

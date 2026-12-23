@@ -2,7 +2,7 @@ extends UnitTest
 
 func test_the_support_demo_launches_a_real_aircraft_and_keeps_it_in_frame() -> void:
 	for kind in ["wipeout", "airstrike", "ac130"]:
-		var demo = load("res://scripts/ui/support_demo.gd").new()
+		var demo = load("res://scripts/ui/debug/support_demo.gd").new()
 		demo.settings = {"map_size": 1024, "seed": 7, "mood": "day"}
 		demo.process_mode = Node.PROCESS_MODE_DISABLED
 		add_child(demo)

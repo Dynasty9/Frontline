@@ -56,6 +56,36 @@ plays exactly as before, and determinism holds.
    enums: replays and messages store these as text. Not every dictionary key:
    only strings where a typo would silently change behaviour.
 
+7. **Sub-folders where one folder grew too wide, and the last long
+   functions outside the simulation** (December 23). The test scenarios left
+   `MapGen` for `TestScenarios`, one function each (#1132).
+   `scripts/game/vehicles/` split into `models/`, `air/` and `sea/` (#1134),
+   and `scripts/ui/` into `kit/`, `hud/`, `menu/`, `stats/`, `console/` and
+   `debug/` (#1136). The battle's key handler, the AI commander's main loop and
+   its production were split into named steps (#1133), and wildlife's
+   debugging aids left `Wildlife` for `WildlifeDebug`, made only when a
+   switch asks for it.
+
+## What is left (December 23)
+
+- **The simulation's big classes**: soldier.gd (~4,800 lines), structure.gd
+  (~3,950), world.gd (~2,750), projectile.gd (~2,250), rules.gd (~1,800).
+  Their rarely-run behaviour moves to helper classes of static functions of
+  the entity, whose state stays on it (`StructureBridges`: bridges, fords and
+  demolition charges; `StructureProduction`: a building's training and
+  research queue; `SoldierCrewPosts`: a man on an emplacement's gun or up a
+  tower; `SoldierShelter`: a man garrisoning, boarding, in a tunnel, dugout or
+  tent; `StructureModelShare`: walls of one shape sharing one built model);
+  their per-frame and per-tick code stays on them.
+- **Per-frame code stays where it is.** Reading another object's member costs
+  about twice reading one's own in GDScript, so a function that runs for every
+  animal, man or vehicle every frame stays a method of its owner, split into
+  named steps if it must be. That is why `Wildlife`'s animals are not split
+  into a class per kind.
+- **Long builder functions** in the model scripts (a vehicle's `_abrams`, a
+  building's `dress`) read top to bottom as the model is put together; they are
+  split only alongside work on the models themselves.
+
 ## How a step is checked
 
 - `godot --headless --path . --import` prints no script errors, and
