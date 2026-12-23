@@ -212,8 +212,8 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`game/soldiers/ragdoll.gd`](../scripts/game/soldiers/ragdoll.gd) | The jointed ragdoll |
 | [`game/soldiers/weapon_models.gd`](../scripts/game/soldiers/weapon_models.gd) | Crew-served machine guns and their tripods (M240B, M2HB, PKM, DShKM) |
 | [`game/vehicles/vehicle_brain.gd`](../scripts/game/vehicles/vehicle_brain.gd) | Crew decisions about smoke, reversing, armour orientation, infantry support and repairs |
-| [`game/vehicles/flight_model.gd`](../scripts/game/vehicles/flight_model.gd) | Fixed-wing flight and autopilot for player-controlled and support aircraft |
-| [`game/vehicles/vehicle_models.gd`](../scripts/game/vehicles/vehicle_models.gd) | Procedural models for vehicles, wrecks and menu previews, dispatched by family |
+| [`game/vehicles/air/flight_model.gd`](../scripts/game/vehicles/air/flight_model.gd) | Fixed-wing flight and autopilot for player-controlled and support aircraft |
+| [`game/vehicles/models/vehicle_models.gd`](../scripts/game/vehicles/models/vehicle_models.gd) | Procedural models for vehicles, wrecks and menu previews, dispatched by family |
 | [`game/vehicles/`](../scripts/game/vehicles/) | Vehicle families in `vm_*.gd`, including helicopters, planes, ships and support aircraft |
 | [`game/vehicles/vehicle_roster.gd`](../scripts/game/vehicles/vehicle_roster.gd) | The Arma 3 roster (stats, behaviour, tiers, patterns) and the Field Manual's garage |
 | [`game/combat/missile_defence.gd`](../scripts/game/combat/missile_defence.gd) | Active protection systems on tanks and gun trucks |
