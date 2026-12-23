@@ -4781,6 +4781,9 @@ moved by noise only (-31, -5, +81, +71 ms over 100,000 reports).
 squads --system soldiers --system "tick total"`, ms a tick: squads 1.03 → 0.92
 (-0.10), faster in 6 of 6 rounds. Soldiers and the tick total came out faster
 too (-0.85 and -1.25, 6 of 6), far more than this change can save: the stress
-run's drift, not claimed. The battle plays the same: the test port's
+run's drift. With main's next three merges taken in (main at 3e2d999), two
+more runs could not see it: squads 0.96 → 0.95 (-0.01, 3 of 6 rounds) and,
+over 8 rounds, 0.85 → 0.85 (-0.01, 5 of 8). About 0.05 ms a tick is below what
+the stress run can resolve, so only the direct timing is claimed. The battle plays the same: the test port's
 fingerprints match main at all 19 checks (attack s3 60 s, tactics s2 60 s,
 breach s1 45 s, stress 160 + 6 combat s5 40 s, a full-map AI battle s3 120 s).
