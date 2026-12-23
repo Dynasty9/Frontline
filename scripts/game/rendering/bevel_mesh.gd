@@ -131,3 +131,91 @@ static func _poly(pts: Array[Vector3], n: Vector3, verts: PackedVector3Array, no
 		else:
 			idx.append(base + t)
 			idx.append(base + t + 1)
+
+
+static var _profiles := {}
+
+
+## A side profile extruded across X: `pts` outline the part as seen from the
+## right (+X), as (z, y) pairs going round it either way, `w` wide, every edge
+## chamfered `b`. A gun's receiver with its steps, a stock's swept toe, a
+## grip's rake: shapes a box can't make, at about the faces of two boxes.
+## The outline may be concave; it must not cross itself. Cached by shape.
+static func profile(pts: PackedVector2Array, w: float, b: float) -> BevelMesh:
+	var key := "%s|%.4f|%.4f" % [var_to_str(pts), w, b]
+	if _profiles.has(key):
+		return _profiles[key]
+	var ring := pts.duplicate()
+	if _area(ring) < 0.0:
+		ring.reverse()  # (counter-clockwise in (z, y) from here on)
+	var c := minf(b, w * 0.45)
+	var inner := _inset(ring, c)
+	var hx := w * 0.5
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	# the two flat sides, the outline drawn in by the chamfer
+	var tris := Geometry2D.triangulate_polygon(inner)
+	for sx: float in [-1.0, 1.0]:
+		for t in range(0, tris.size(), 3):
+			var tri: Array[Vector3] = []
+			for k in 3:
+				var q: Vector2 = inner[tris[t + k]]
+				tri.append(Vector3(sx * hx, q.y, q.x))
+			_poly(tri, Vector3(sx, 0, 0), verts, norms, uvs, idx)
+	# round the outline: the band of faces across, and a chamfer each side
+	var n := ring.size()
+	for i in n:
+		var a: Vector2 = ring[i]
+		var e: Vector2 = ring[(i + 1) % n]
+		var along := e - a
+		if along.length_squared() < 1e-10:
+			continue
+		# (outward, for a counter-clockwise outline)
+		var out := Vector2(along.y, -along.x).normalized()
+		var fn := Vector3(0, out.y, out.x)
+		var band: Array[Vector3] = [Vector3(-hx + c, a.y, a.x), Vector3(hx - c, a.y, a.x), Vector3(hx - c, e.y, e.x), Vector3(-hx + c, e.y, e.x)]
+		_poly(band, fn, verts, norms, uvs, idx)
+		var ia: Vector2 = inner[i]
+		var ie: Vector2 = inner[(i + 1) % n]
+		for sx2: float in [-1.0, 1.0]:
+			var ch: Array[Vector3] = [Vector3(sx2 * (hx - c), a.y, a.x), Vector3(sx2 * hx, ia.y, ia.x), Vector3(sx2 * hx, ie.y, ie.x), Vector3(sx2 * (hx - c), e.y, e.x)]
+			_poly(ch, (fn + Vector3(sx2, 0, 0)).normalized(), verts, norms, uvs, idx)
+	var m := _mesh(Vector3(w, 0, 0), verts, norms, uvs, idx)
+	_profiles[key] = m
+	return m
+
+
+## Twice the signed area of a (z, y) outline: positive counter-clockwise.
+static func _area(p: PackedVector2Array) -> float:
+	var s := 0.0
+	for i in p.size():
+		var a: Vector2 = p[i]
+		var e: Vector2 = p[(i + 1) % p.size()]
+		s += a.x * e.y - e.x * a.y
+	return s
+
+
+## A counter-clockwise outline drawn in by `d` at every corner, keeping its
+## corners (a sharp corner moves in no more than three times `d`).
+static func _inset(p: PackedVector2Array, d: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := p.size()
+	for i in n:
+		var prev: Vector2 = p[(i - 1 + n) % n]
+		var cur: Vector2 = p[i]
+		var nxt: Vector2 = p[(i + 1) % n]
+		var e0 := (cur - prev).normalized()
+		var e1 := (nxt - cur).normalized()
+		# inward normals of the two edges meeting here (left of the direction)
+		var n0 := Vector2(-e0.y, e0.x)
+		var n1 := Vector2(-e1.y, e1.x)
+		var bis := n0 + n1
+		if bis.length_squared() < 1e-8:
+			out.append(cur + n0 * d)
+			continue
+		bis = bis.normalized()
+		var cos_half := maxf(bis.dot(n0), 0.34)
+		out.append(cur + bis * (d / cos_half))
+	return out

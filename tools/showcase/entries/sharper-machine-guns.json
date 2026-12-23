@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/sharper-machine-guns.md",
+  "summary": "The crew-served machine guns (WeaponModels) are built from chamfered side profiles (BevelMesh.profile) instead of boxes, with the pintle, bore, grips and muzzle where they were.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Pending a matched before/after rendered at Cinematic on a real graphics card.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
