@@ -1305,10 +1305,10 @@ func apply_settings() -> void:
 	sun.directional_shadow_split_3 = 0.5
 	_fit_far = -1.0
 	if int(s.get_v("light_shadows")) > 0:
-		# soft shadows from the lights' own size (PCSS), as good as the sun's
-		var pq := sh if not OS.has_environment("FL_FXSH_FILTER") else int(OS.get_environment("FL_FXSH_FILTER"))
+		# soft shadows from the lights' own size (PCSS)
+		var temporal := int(s.get_v("aa")) == 4 or int(s.get_v("upscaler")) == 2
 		RenderingServer.positional_soft_shadow_filter_set_quality(
-			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][pq])
+			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][light_filter(sh, temporal)])
 	_light_shadows_t = 0.0
 	if _clock_on:
 		_clock_step = -INF  # (Physical sky, say, may have changed: the next step relights all of it)
@@ -2113,6 +2113,19 @@ static func fit_cascades(c: Camera3D, focus_y: float, peak: float, reach: float,
 	return out
 
 
+## How finely the fires' and flares' soft shadows are filtered (0 hard ..
+## 3 soft high), for the sun's shadow quality `sh`. Their penumbra is sampled
+## afresh in a turning pattern every frame; with a temporal resolve (FSR 2 or
+## TAA) the frames blend it smooth, so the fewest samples look the same as the
+## most (a fire's light flickers anyway), and with up to six lights lending
+## shadows the high filter cost 3 ms of a night battle's frame on an M4 Pro.
+## Without one, the samples are all there is, and it follows the sun's.
+static func light_filter(sh: int, temporal: bool) -> int:
+	if sh <= 0:
+		return 0
+	return 1 if temporal else sh
+
+
 ## Lights that may throw shadows (explosions, muzzle flashes, fires, flares,
 ## street lamps) are in this group; "Shadows from fire and flares" lends
 ## shadows to the brightest few near the camera.
@@ -2150,7 +2163,7 @@ func _light_shadows_tick(dt: float) -> void:
 		if not l.has_meta(&"own_shadow"):
 			l.set_meta(&"own_shadow", l.shadow_enabled)
 			# a flame or a flare is a body of fire, not a point: soft-edged shadows
-			l.light_size = maxf(l.light_size, 0.35) if not OS.has_environment("FL_FXSH_SIZE") else float(OS.get_environment("FL_FXSH_SIZE"))
+			l.light_size = maxf(l.light_size, 0.35)
 			l.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 			l.shadow_bias = 0.08
 			l.shadow_normal_bias = 1.5
