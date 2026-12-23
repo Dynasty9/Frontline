@@ -4602,3 +4602,47 @@ projectiles 1.44 → 1.38, the whole tick 11.70 → 11.32 (paired −0.30, −3%
 each faster in 4 of 6 rounds. That is more than the direct timing allows and
 within the run's noise, so only the direct timing above is claimed: under 1%
 of a big fight's tick, in a function that cost three times what it needed to.
+
+## A squad forgets stale contacts only when one can be stale (23 December 2026)
+
+Every half second each squad (`Squad._forget_stale_contacts`) walked its whole
+contact list to strike off anyone not seen for 20 s or gone from the field. In
+the 480 + 20 combat stress battle a squad knows of about 70 men, and a script
+profile (profiler on, seconds 35 to 60) had the walk at 0.16 ms a tick of its
+own time. Most half seconds nobody on the list is that old or has gone. A
+contact is only ever reported again later than before, and a new one now, so
+none can be older than the oldest the squad kept at its last walk; and an
+entity that was ever reported (`Entity.reported`) counts its going
+(`World.contacts_gone`, bumped by the `gone` setter). The squad walks the list
+only when the oldest it kept may be past 20 s or that count has moved since,
+and otherwise has nothing to forget, so whom it forgets is unchanged.
+
+How often it still walks (temporary stats, `--fixed-fps 30`, seed 3, 50 s):
+combat 3,632 of 10,335 calls, the rest skipped; at rest it almost never walks.
+A temporary check that the old walk would have struck off nobody whenever the
+list was skipped never fired over the combat and march stress battles, attack
+s3 and a full-map AI battle (300 s at `--timescale=4`).
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built locally
+(Rust 1.97), against main at 5d79f5a. The call timed directly in both builds
+(a temporary wrapper), stress 480 + 20 combat, seed 3, `--fixed-fps 30`, 50 s,
+8,617 calls each: main 22.5 / 22.6 us a call, this 14.3 / 16.3 (about −0.04 to
+−0.05 ms a tick). `python3 tools/perf_ab.py --base origin/main --mode combat
+--rounds 6 --system squads --system soldiers --system "tick total"`, three
+runs, ms a tick, paired median change in squads:
+
+| run | squads main → this | paired | rounds faster |
+| --- | --- | --- | --- |
+| 1 (the count kept in `World.despawn`, an earlier form) | 0.78 → 0.69 | −0.04 | 5 of 6 |
+| 2 | 0.80 → 0.84 | +0.01 | 3 of 6 |
+| 3 | 0.76 → 0.67 | −0.06 | 6 of 6 |
+
+The second run's whole tick drifted 0.7 ms worse in soldiers, which this
+doesn't touch, and the third came out 4 of 6 faster there: the stress run's
+noise. So only the direct timing is claimed: a small cut (under 1% of a big
+fight's tick). The battle plays the same: the test port's fingerprints match
+main at all 22 checks (attack s3 60 s, tactics s2 60 s, breach s1 45 s, stress
+160 + 6 combat s5 40 s, stress 120 + 6 march s3 30 s, a full-map AI battle s3
+120 s). Test: `stale_contacts.gd` asks for the forgetting 600 times as contacts
+come, are seen again, go cold, leave the field and come back, against the old
+walk.
