@@ -1,0 +1,93 @@
+{
+  "api": "4.0",
+  "baseline_ms": 54.3440017700195,
+  "baseline_quick_ms": 54.3440017700195,
+  "baseline_spread_ms": 0.0,
+  "battle_time_end": 25.0000000000004,
+  "battle_time_start": 25.0000000000004,
+  "cinematic_keys": [
+    "shadow_fit",
+    "light_shadows",
+    "phys_sky",
+    "lens",
+    "shafts",
+    "local_exp",
+    "eye_adapt",
+    "film",
+    "heat_haze",
+    "motion_blur",
+    "time_passes",
+    "vol_clouds"
+  ],
+  "control_ok": true,
+  "cycles": 14,
+  "frames": 20,
+  "gpu": "Apple Apple M4 Pro (Apple9)",
+  "mood": "golden",
+  "no_save": true,
+  "quick_fraction": 0.2,
+  "renderer": "forward_plus",
+  "restored": true,
+  "scale": 1.0,
+  "scope": "stationary",
+  "settings": [
+    {
+      "cost_ms": 18.8090000152588,
+      "key": "scale",
+      "label": "Render scale 50%",
+      "off": 0.5,
+      "off_ms": 25.3080005645752,
+      "on": 1.0,
+      "on_ms": 44.1660003662109,
+      "pairs": [
+        17.6179990768433,
+        17.7804975509644,
+        17.9980001449585,
+        18.3219985961914,
+        18.3745002746582,
+        18.4314994812012,
+        18.7790012359619,
+        18.8090000152588,
+        18.8870000839233,
+        18.9165000915527,
+        19.0314998626709,
+        19.1549997329712,
+        19.5265007019043,
+        19.5735015869141
+      ],
+      "spread_ms": 0.709501266479492
+    },
+    {
+      "cost_ms": -1.02799987792969,
+      "key": "light_shadows",
+      "label": "Shadows from fire and flares off",
+      "off": 0,
+      "off_ms": 44.2999992370605,
+      "on": 2,
+      "on_ms": 43.3250007629395,
+      "pairs": [
+        -1.63349723815918,
+        -1.51200103759766,
+        -1.21799850463867,
+        -1.1560001373291,
+        -1.11000061035156,
+        -1.08099746704102,
+        -1.0674991607666,
+        -1.02799987792969,
+        -0.97199821472168,
+        -0.96550178527832,
+        -0.690998077392578,
+        -0.595998764038086,
+        -0.590000152587891,
+        -0.392499923706055
+      ],
+      "spread_ms": 0.465002059936523
+    }
+  ],
+  "settle": 8,
+  "size": [
+    1244,
+    700
+  ],
+  "unmeasured_settings": []
+}
