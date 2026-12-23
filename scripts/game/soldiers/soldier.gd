@@ -1309,7 +1309,7 @@ func sim_after_upkeep(dt: float, bits: int) -> void:
 			Life.SURRENDER, Life.CAPTIVE:
 				SoldierCaptivity.captive_tick(self, dt)
 			Life.HIDDEN:
-				_hidden(dt)
+				SoldierShelter.hidden_tick(self, dt)
 	motion_velocity = ((position - motion_start) / maxf(dt, 0.001)).limit_length(15.0)
 	_posture_sanity(dt)  # (and his body works out his flags once every man has had his tick)
 
@@ -1610,11 +1610,11 @@ func _task_tick(dt: float) -> void:
 		SoldierTask.MAN:
 			SoldierCrewPosts.man_tick(self, dt)
 		SoldierTask.TUNNEL:
-			_tunnel_tick(dt)
+			SoldierShelter.tunnel_tick(self, dt)
 		SoldierTask.DUGOUT:
-			_dugout_tick(dt)
+			SoldierShelter.dugout_tick(self, dt)
 		SoldierTask.BOARD:
-			_board_tick(dt)
+			SoldierShelter.board_tick(self, dt)
 		SoldierTask.RESUPPLY:
 			SoldierSupply.resupply_tick(self, dt)
 		SoldierTask.GRENADE_PICKUP:
@@ -3863,79 +3863,15 @@ func rope_fall(v: Vector3) -> void:
 
 
 func hide_in(reason: String, t: float, where: Structure) -> void:
-	life = Life.HIDDEN
-	hidden_reason = reason
-	hidden_t = t
-	hidden_in = where
-	stop_moving()
-	carried_by.clear()
-	dragged_by = null
-	if where:
-		position = where.position
+	SoldierShelter.hide_in(self, reason, t, where)
 
 
 func unhide(p: Vector3) -> void:
-	life = Life.ALIVE
-	hidden_reason = ""
-	hidden_in = null
-	position = world.nav.nearest_walkable(p)
-	position.y = world.ground_y(position)
-	act = Act.IDLE
-	at_cover = false
-	next_cover_eval = 0.0
-	hold_pos = position
-
-
-func _hidden(dt: float) -> void:
-	if hidden_reason == "vehicle":
-		if riding != null and is_instance_valid(riding) and not riding.gone:
-			position = riding.position
-			return
-		# the vehicle's gone: bail out wherever it was
-		riding = null
-		unhide(position)
-		return
-	if hidden_reason == "dugout":
-		# below until the squad stands to, or the stairs come in
-		var st := hidden_in
-		if st == null or not is_instance_valid(st) or not TrenchNet.has_dugout(st) or squad == null or squad.drill != SquadDrill.DUGOUT:
-			leave_dugout()
-		return
-	hidden_t -= dt
-	if hidden_t > 0.0:
-		return
-	match hidden_reason:
-		"tent":
-			_leave_tent()
-		"tunnel_travel":
-			if hidden_in and is_instance_valid(hidden_in):
-				hidden_in.inside.erase(self)
-			unhide(task_pos)
-		"interrogation", "held":
-			world.rules.prisoner_done(self)
-		_:
-			hidden_t = 9999.0
+	SoldierShelter.unhide(self, p)
 
 
 func enter_tent(tent: Structure) -> void:
-	tent_dead = life == Life.DEAD
-	world.stat("into_tent")
-	if squad:
-		squad.remove(self)
-	hide_in("tent", 35.0 if tent_dead else 20.0, tent)
-
-
-func _leave_tent() -> void:
-	var tent := hidden_in
-	world.stat("out_of_tent")
-	life = Life.ALIVE
-	revive(true)
-	var p: Vector3 = tent.exit_pos() if tent and not tent.gone else position
-	unhide(p)
-	var f: Structure = world.rules.nearest_fob(team, position)
-	task = SoldierTask.LIMP
-	go_to(f.position + Vector3(world.rng.randf_range(-5, 5), 0, world.rng.randf_range(-5, 5)) if f else position, "task", 0)
-	world.send_msg(team, "info", "%s is patched up and limping back to base." % sname)
+	SoldierShelter.enter_tent(self, tent)
 
 
 func _limp_tick(dt: float) -> void:
@@ -4018,118 +3954,27 @@ func _react_shells(dive_only: bool) -> bool:
 
 
 func cmd_garrison(st: Structure) -> void:
-	if not can_take_orders():
-		return
-	cmd_move(st.position, 1, st.front_dir())
-	leash = 2.6
+	SoldierShelter.cmd_garrison(self, st)
 
 
 ## Go and climb into a friendly vehicle.
 func order_board(v: Vehicle) -> void:
-	if not can_take_orders():
-		return
-	_clear_task()
-	task = SoldierTask.BOARD
-	task_ent = v
-	go_to(v.position, "task", 1)
-
-
-func _board_tick(dt: float) -> void:
-	var v := task_ent as Vehicle
-	if v == null or v.gone or v.seats_free() <= 0 or (v.is_heli() and v.position.y - world.ground_y(v.position) > 1.0):
-		task = ""
-		return
-	var d := Defs.flat(v.position - position).length()
-	var boat := v.is_boat()
-	if d < 3.6 or (boat and (d < 8.0 or (d < 18.0 and not is_moving()))):
-		task = ""
-		v.board(self)
-		return
-	var moving := _move_tick(dt, _speed())
-	if boat and not moving and Defs.flat(v.position - position).length() < 18.0:
-		# waded out as far as he can: hauled over the side
-		task = ""
-		v.board(self)
-		return
-	if not moving or Defs.flat(goal - v.position).length() > 3.0:
-		go_to(v.position, "task", 1)
-	_choose_act(true)
+	SoldierShelter.order_board(self, v)
 
 
 func order_tunnel(st: Structure) -> void:
-	if not can_take_orders():
-		return
-	_clear_task()
-	task = SoldierTask.TUNNEL
-	task_ent = st
-	go_to(st.position, "task", 1)
-
-
-func _tunnel_tick(dt: float) -> void:
-	var st := task_ent as Structure
-	if st == null or st.gone or not st.built:
-		task = ""
-		return
-	if _move_tick(dt, _speed()):
-		_choose_act(true)
-		return
-	if Defs.flat(st.position - position).length() > 2.5:
-		go_to(st.position, "task", 1)
-		return
-	task = ""
-	hide_in("tunnel_wait", 9999.0, st)
-	world.stat("tunnel_in")
-	st.inside.append(self)
-	st.net_dirty = true
+	SoldierShelter.order_tunnel(self, st)
 
 
 ## Down the dugout stairs while the shells come over (see SquadBrain.shelter).
 func order_dugout(st: Structure) -> void:
-	if not can_take_orders():
-		return
-	_clear_task()
-	task = SoldierTask.DUGOUT
-	task_ent = st
-	go_to(TrenchNet.dugout_door(st), "task", 2)
-
-
-func _dugout_tick(dt: float) -> void:
-	var st := task_ent as Structure
-	if st == null or not TrenchNet.has_dugout(st) or TrenchNet.dugout_room(st) <= 0 or squad == null or squad.drill != SquadDrill.DUGOUT:
-		task = ""
-		return
-	var door := TrenchNet.dugout_door(st)
-	if _move_tick(dt, _speed()):
-		_choose_act(true)
-		return
-	if Defs.flat(door - position).length() > 1.8:
-		go_to(door, "task", 2)
-		return
-	task = ""
-	hide_in("dugout", 9999.0, st)
-	position = door
-	st.inside.append(self)
-	st.net_dirty = true
-	world.stat("dugout_in")
+	SoldierShelter.order_dugout(self, st)
 
 
 ## Up the stairs and out into the trench. A section brought in on top of the
 ## dugout buries its entrance: the men dig themselves out, bruised and cut.
 func leave_dugout() -> void:
-	var st := hidden_in
-	var door := position
-	var along := Vector3.RIGHT
-	var buried := false
-	if st != null and is_instance_valid(st):
-		st.inside.erase(self)
-		st.net_dirty = true
-		door = TrenchNet.dugout_door(st)
-		along = Basis(Vector3.UP, st.yaw) * Vector3.RIGHT
-		buried = st.gone or (st.built and st.trench_depth() < 0.85)
-	unhide(door + along * world.rng.randf_range(-1.2, 1.2))
-	if buried:
-		world.stat("dugout_buried")
-		take_damage(world.rng.randf_range(12.0, 35.0), null, Vector3.UP, "explosion")
+	SoldierShelter.leave_dugout(self)
 
 
 func _pilot_tick(dt: float) -> void:
