@@ -2534,7 +2534,25 @@ func _trenches_at(p: Vector3) -> Array:
 	return _trench_hash.get(Vector2i(floori(p.x / SCELL), floori(p.z / SCELL)), [])
 
 
+## Every structure whose own radius comes within r of p on the ground, in the
+## order the index lists them (floors_only: the houses' floors). The host's
+## battle asks the native copy of the index (StructureSearch), which names
+## only those within reach rather than handing every wall and tree of the
+## cells round p to the script to measure; the answer is the same.
 func structures_near(p: Vector3, r: float, floors_only := false) -> Array:
+	if not floors_only and combat != null and combat.standing != null:
+		var out := []
+		for st: Structure in combat.standing.near(p.x, p.z, r, SCELL):
+			# (its sums keep more figures than a Vector3 does: the last word is ours)
+			if not st.gone and Defs.flat(st.position - p).length() <= r + st.radius:
+				out.append(st)
+		return out
+	return _structures_near_script(p, r, floors_only)
+
+
+## structures_near by the script's own index: on a client, in a world whose
+## structures were listed before its Combat was made, and for floors.
+func _structures_near_script(p: Vector3, r: float, floors_only: bool) -> Array:
 	var index := _house_hash if floors_only else _shash
 	var out := []
 	var seen := {}
