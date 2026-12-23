@@ -68,6 +68,8 @@ static func build(st: Variant, model: Node3D, rng: RandomNumberGenerator, bags: 
 
 # --- helpers ---------------------------------------------------------------------------
 
+## One part: `mesh` at `p`, turned by `rot`, in `kind`'s material (tinted by `col`
+## when it is a Color). The dock and the trench fittings build with it too.
 static func _mk(root: Node3D, mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col: Variant = null, shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -103,10 +105,7 @@ static func _beam(root: Node3D, c: Vector3, ax: Vector3, side: Vector3, s: Vecto
 
 
 static func _commit(v: PackedVector3Array, n: PackedVector3Array, uv := PackedVector2Array()) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = n
+	var arrays := MeshArrays.surface(v, n)
 	if not uv.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = uv
 	return MeshArrays.kept_mesh(arrays)
@@ -1249,9 +1248,6 @@ static func trench(job: StructureModelJob) -> void:
 		var z := rng.randf_range(-0.35, 0.35)
 		Res.mi(damage, Res.box(Vector3(0.12, 0.08, rng.randf_range(0.4, 0.9))), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(x, 0.18, z), Vector3(0.15, rng.randf() * TAU, 0.2), false)
 	st._make_trench_furnishings()
-
-
-## A bunker's model (_build_model).
 
 
 ## A bunker's model (_build_model).

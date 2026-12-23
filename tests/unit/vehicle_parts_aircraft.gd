@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/vehicle_part_test.gd"
 ## The aircraft stores and fittings of the second construction pass: missiles,
 ## store pods, engine faces, stub-wing pylons and rotor hub caps. Each folds
 ## into its parent, registers no animation, keeps the point it was given,
@@ -9,26 +9,6 @@ extends UnitTest
 const GREY := Color(0.55, 0.56, 0.55)
 const LIGHT := Color(0.68, 0.69, 0.68)
 const DRAB := Color(0.3, 0.33, 0.26)
-
-func kit(burnt := false) -> VehicleModels:
-	var k := VehicleModels.new()
-	k.root = Node3D.new()
-	k._baking = true
-	k.burnt = burnt
-	return k
-
-func parts(k: VehicleModels, node: Node3D) -> Array:
-	return k._parts.get(node, [])
-
-func bounds(k: VehicleModels, node: Node3D) -> AABB:
-	var box := AABB()
-	var first := true
-	for part: Array in parts(k, node):
-		var xf: Transform3D = Transform3D(part[7], part[4]) if part[7] is Basis else Mats.place(part[4], part[5], part[6])
-		var aabb := xf * (part[0] as Mesh).get_aabb()
-		box = aabb if first else box.merge(aabb)
-		first = false
-	return box
 
 func check_part(k: VehicleModels, envelope: AABB, label: String, node: Node3D = null) -> void:
 	var on := node if node else k.root

@@ -56,3 +56,31 @@ test("the squads under it run, the burst kills what's left, the ground stays hot
   const inZone = (await game.query("soldiers", {})).soldiers.filter((s) => s.life === "ALIVE" && near(s, 80)).length;
   assert.ok(inZone === 0 || counters.nuke_dose > 0, "anyone on the fallout is dosed");
 });
+
+// Everything round ground zero used to come down in the tick of the burst,
+// and over a town that held the battle up for half a second.
+test("what stands round ground zero goes down over a second, and all of it goes", async () => {
+  // (scenario "nuke": the missile is on its way to a hamlet at (0, -40) as it starts)
+  await game.load({ scenario: "nuke", seed: 3 });
+  const from = (st) => Math.hypot(st.pos[0], st.pos[1] + 40);
+  const standing = async () => {
+    const out = new Set();
+    for (const [kind, r] of [["tree", 118], ["house_wall", 74], ["roof", 74], ["floor", 74], ["low_wall", 74], ["fence", 74], ["car", 74]]) {
+      for (const st of (await game.query("structures", { kind })).structures) if (from(st) < r) out.add(st.id);
+    }
+    return out;
+  };
+  const before = await standing();
+  assert.ok(before.size >= 60, `there's a hamlet and its trees to bring down (${before.size})`);
+  await game.step(9.5);
+  const left = [(await standing()).size];
+  for (let i = 0; i < 75; i++) {
+    await game.step(1 / 30);
+    left.push((await standing()).size);
+  }
+  const most = Math.max(...left.slice(1).map((n, i) => left[i] - n));
+  assert.ok(most <= 32, `no tick brings down more than a few of them (${most} of ${before.size}: ${left.join(" ")})`);
+  assert.equal(left.at(-1), 0, `nothing is left standing (${left.join(" ")})`);
+  const { counters } = await game.stats();
+  assert.equal(counters.nuke_burst, 1);
+});

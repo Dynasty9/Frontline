@@ -15,6 +15,10 @@ var recording: BattleRecording
 ## Battle ticks completed on the host since the battle began: the clock a battle's
 ## orders are logged against (--record-orders) and given again by (OrderFeed).
 var battle_ticks := 0
+## How many times a contact squads were told of (Entity.reported) has left the
+## field: a squad looks for gone contacts only when this has moved
+## (Squad._forget_stale_contacts).
+var contacts_gone := 0
 ## Called at the start of every battle tick on the host, before anything moves
 ## (OrderFeed: a battle played again from its orders).
 var tick_hook := Callable()
@@ -166,6 +170,7 @@ var vehicles: Array[Vehicle] = []
 var structures: Array[Structure] = []
 var projectiles: Array[Projectile] = []
 var smoke_projectiles: Array[Projectile] = []
+var grenades := GrenadeWatch.new(self)  # the hand grenades among them, by where they lie
 var drones: Array = []
 var pets: Array = []  # village dogs and cats (Pet)
 
@@ -182,7 +187,6 @@ var perception: RefCounted
 # are now and hands them back. A unit taken off the field during the tick
 # (despawn) is forgotten.
 var grid: RefCounted
-var _grid_ents: Array[Entity] = []
 var _grid_xz := PackedFloat64Array()
 var _grid_team := PackedInt32Array()
 var _grid_soldier := PackedByteArray()
@@ -876,7 +880,7 @@ func _soldiers_tick(dt: float) -> void:
 			_rows[k] = men[k].body.slot()
 	var due := SoldierBody.upkeep_all(_rows, dt, time)
 	for k in men.size():
-		var e: Variant = men[k]
+		var e: Soldier = men[k]
 		if e.gone:
 			continue
 		var bits := due[k]
@@ -970,6 +974,7 @@ func _register(e: Entity) -> void:
 
 
 func refresh_smoke_projectile(e: Projectile) -> void:
+	grenades.changed()
 	if combat:
 		combat.smoke_changed()
 	if e.ptype == ProjectileKind.SMOKE and not e.gone:
@@ -1050,6 +1055,7 @@ func _forget_structure(e: Structure) -> void:
 ## (despawn) A projectile out of the lists (smoke clears the sight lines).
 func _forget_projectile(e: Projectile) -> void:
 	projectiles.erase(e)
+	grenades.changed()
 	if e.ptype == ProjectileKind.SMOKE and combat:
 		combat.smoke_changed()
 	smoke_projectiles.erase(e)
@@ -1143,6 +1149,8 @@ func ground_y(p: Vector3) -> float:
 
 
 func trench_depth(p: Vector3, margin := 0.05) -> float:
+	if _trench_hash.is_empty():
+		return 0.0
 	var depth := 0.0
 	for st: Structure in _trenches_at(p):
 		if is_instance_valid(st) and not st.gone:
@@ -1151,7 +1159,7 @@ func trench_depth(p: Vector3, margin := 0.05) -> float:
 
 
 func in_trench(p: Vector3) -> bool:
-	return trench_depth(p) >= 0.6
+	return not _trench_hash.is_empty() and trench_depth(p) >= 0.6
 
 
 ## Why `team` can't put up a `kind` at `pos` facing `yaw`, or "" if it can
@@ -1285,7 +1293,7 @@ func _simulate(dt: float) -> void:
 		pilot.local_tick(dt)
 	_soldiers_tick(dt)
 	tp = _p("soldiers", tp)
-	for e: Variant in sim_structures.duplicate():
+	for e: Structure in sim_structures.duplicate():
 		if not e.gone:
 			e.sim(dt)
 	tp = _p("structures", tp)
@@ -1305,7 +1313,7 @@ func _simulate(dt: float) -> void:
 					e.ip_capture()
 	defence.tick()
 	tp = _p("vehicles+projectiles", tp)
-	for sq: Variant in squads.values():
+	for sq: Squad in squads.values():
 		sq.tick(dt)
 	tp = _p("squads", tp)
 	rules.tick(dt)
@@ -2179,11 +2187,13 @@ func _rebuild_grid() -> void:
 		contact_values.append(pos.x)
 		contact_values.append(pos.z)
 		contact_values.append(factor)
-	_grid_ents.assign(ents)
+	# (the native grid takes any list and keeps its own copy of who is in
+	# it: copying ~500 men into a typed list first checked each one's class
+	# every tick, for nothing)
 	_grid_xz = xz
 	_grid_team = team
 	_grid_soldier = soldier
-	grid.rebuild(HCELL, _grid_ents, _grid_xz, _grid_team, _grid_soldier)
+	grid.rebuild(HCELL, ents, _grid_xz, _grid_team, _grid_soldier)
 	contact_values = terrain.conceal_contacts(contact_meta, contact_values)
 	perception.rebuild(contact_meta, contact_values)
 
@@ -2397,9 +2407,14 @@ func remove_door(st: Structure) -> void:
 			door_cells.erase(k)
 
 
+## The square of door_cells that p is in.
+static func door_cell(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / 1.5), floori(p.z / 1.5))
+
+
 ## The shut door a man at p heading dir is about to walk into, or null.
 func door_in_way(p: Vector3, dir: Vector3) -> Structure:
-	var l: Variant = door_cells.get(Vector2i(floori(p.x / 1.5), floori(p.z / 1.5)))
+	var l: Variant = door_cells.get(door_cell(p))
 	if l == null:
 		return null
 	for st: Variant in l:
@@ -2411,13 +2426,68 @@ func door_in_way(p: Vector3, dir: Vector3) -> Structure:
 func vehicles_near(p: Vector3, r: float) -> Array[Vehicle]:
 	var out: Array[Vehicle] = []
 	var r2 := r * r
-	for v: Vehicle in vehicles:
+	var lo_x := floori((p.x - r - VGRID_PAD) / VGRID_CELL)
+	var hi_x := floori((p.x + r + VGRID_PAD) / VGRID_CELL)
+	var lo_z := floori((p.z - r - VGRID_PAD) / VGRID_CELL)
+	var hi_z := floori((p.z + r + VGRID_PAD) / VGRID_CELL)
+	if vehicles.size() < VGRID_MIN or (hi_x - lo_x + 1) * (hi_z - lo_z + 1) > VGRID_MOST_CELLS:
+		for v: Vehicle in vehicles:
+			var vp_v := v.position
+			var dx := vp_v.x - p.x
+			var dz := vp_v.z - p.z
+			if dx * dx + dz * dz <= r2:
+				out.append(v)
+		return out
+	_vgrid_fresh()
+	var picked := PackedInt32Array()
+	for cx in range(lo_x, hi_x + 1):
+		for cz in range(lo_z, hi_z + 1):
+			var cell: Variant = _vgrid.get(cx * 65536 + cz)
+			if cell != null:
+				picked.append_array(cell)
+	picked.sort()  # (in the order of `vehicles`, as a scan of it gives them)
+	var n := vehicles.size()
+	for i in picked:
+		if i >= n:
+			continue
+		var v: Vehicle = vehicles[i]
 		var vp_v := v.position
 		var dx := vp_v.x - p.x
 		var dz := vp_v.z - p.z
 		if dx * dx + dz * dz <= r2:
 			out.append(v)
 	return out
+
+
+## vehicles_near's buckets: the vehicles' indices by 32 m square, made afresh
+## each tick and frame (and when the list changes). Asked twice a tick by every
+## vehicle on the move (following, steering round), a scan of every vehicle was
+## N squared: ~2.5 ms a tick with 50 of them. A vehicle moves a little within
+## a tick after it's bucketed: the squares looked in reach VGRID_PAD further.
+const VGRID_CELL := 32.0
+const VGRID_PAD := 6.0
+const VGRID_MIN := 12  # fewer vehicles than this: the plain scan is quicker
+const VGRID_MOST_CELLS := 16  # a wider look: the plain scan
+var _vgrid := {}
+var _vgrid_key := Vector3i(-1, -1, -1)
+
+
+func _vgrid_fresh() -> void:
+	var key := Vector3i(sim_ticks, Engine.get_process_frames(), vehicles.size())
+	if key == _vgrid_key:
+		return
+	_vgrid_key = key
+	_vgrid.clear()
+	for i in vehicles.size():
+		var v: Vehicle = vehicles[i]
+		var k := floori(v.position.x / VGRID_CELL) * 65536 + floori(v.position.z / VGRID_CELL)
+		var cell: Variant = _vgrid.get(k)
+		if cell == null:
+			_vgrid[k] = PackedInt32Array([i])
+		else:
+			var ids: PackedInt32Array = cell
+			ids.append(i)
+			_vgrid[k] = ids
 
 
 func _shash_cells(e: Structure) -> Array:
@@ -2468,7 +2538,25 @@ func _trenches_at(p: Vector3) -> Array:
 	return _trench_hash.get(Vector2i(floori(p.x / SCELL), floori(p.z / SCELL)), [])
 
 
+## Every structure whose own radius comes within r of p on the ground, in the
+## order the index lists them (floors_only: the houses' floors). The host's
+## battle asks the native copy of the index (StructureSearch), which names
+## only those within reach rather than handing every wall and tree of the
+## cells round p to the script to measure; the answer is the same.
 func structures_near(p: Vector3, r: float, floors_only := false) -> Array:
+	if not floors_only and combat != null and combat.standing != null:
+		var out := []
+		for st: Structure in combat.standing.near(p.x, p.z, r, SCELL):
+			# (its sums keep more figures than a Vector3 does: the last word is ours)
+			if not st.gone and Defs.flat(st.position - p).length() <= r + st.radius:
+				out.append(st)
+		return out
+	return _structures_near_script(p, r, floors_only)
+
+
+## structures_near by the script's own index: on a client, in a world whose
+## structures were listed before its Combat was made, and for floors.
+func _structures_near_script(p: Vector3, r: float, floors_only: bool) -> Array:
 	var index := _house_hash if floors_only else _shash
 	var out := []
 	var seen := {}

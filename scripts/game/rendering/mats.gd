@@ -286,9 +286,9 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	var finish := kind.get_file().trim_prefix("cast_")
 	if finish in ["camo_tank", "camo_tank_rebel", "camo_ru", "abrams_olive", "abrams_sand", "abrams_scorched"]:
 		m.set_shader_parameter("worn_armour", true)
-		m.set_shader_parameter("wear_tex", load("res://assets/vehicles/steel-wear.jpg"))
+		m.set_shader_parameter("wear_tex", VehicleMaterials.image(VehicleMaterials.STEEL_WEAR))
 	if finish.begins_with("abrams_"):
-		m.set_shader_parameter("armour_field", load("res://assets/vehicles/abrams-weathering.png"))
+		m.set_shader_parameter("armour_field", VehicleMaterials.image(VehicleMaterials.ARMOUR_FIELD))
 	var p := MaterialPresets.of(kind)
 	if p.get("interior_rooms", false) and RenderingServer.get_current_rendering_method() != "gl_compatibility":
 		m.set_shader_parameter("room_atlas", load(WindowRooms.ATLAS))
@@ -664,13 +664,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		var flat := {}
 		for key: Variant in groups:
 			var g2: Dictionary = groups[key]
-			var arrays2 := []
-			arrays2.resize(Mesh.ARRAY_MAX)
-			arrays2[Mesh.ARRAY_VERTEX] = g2.v
-			arrays2[Mesh.ARRAY_NORMAL] = g2.n
-			arrays2[Mesh.ARRAY_COLOR] = g2.c
-			if not g2.uv.is_empty():
-				arrays2[Mesh.ARRAY_TEX_UV] = g2.uv
+			var arrays2 := _group_arrays(g2)
 			if keep_flat:
 				flat[am2.get_surface_count()] = _flat_of(g2)
 			var lods2 := _lods_of(arrays2, g2)
@@ -701,28 +695,125 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		breathe()
 
 
+## The most corners in one mesh, or one shadow proxy, of those made a step at a
+## time (as StructureView.MESH_CAP is for a block of scenery): a town block
+## with a few bays of barbed wire was one mesh of 700,000 corners, 60 ms of one
+## frame wherever it's made on the main thread (the browser), and its shadow
+## another.
+const STEP_CAP := 65536
+
+
 ## _emit's work (a mesh per material) as steps to take one at a time, each a
 ## material's mesh and then the shadow proxy, so that whoever has a frame's
 ## budget to keep (decor built during a battle) can spread them over frames.
-## With `async` (and async_meshes) each step hands its mesh's making to a
-## worker thread (see MeshJob) and says it isn't done (false) till it's made.
-static func _emit_steps(root: Node3D, groups: Dictionary, async := false) -> Array[Callable]:
+## With `spread` a material of more than STEP_CAP corners goes into several
+## meshes, a step each, and so does the proxy; and (where async_meshes) each
+## step hands its mesh's making to a worker thread (see MeshJob) and says it
+## isn't done (false) till it's made.
+static func _emit_steps(root: Node3D, groups: Dictionary, spread := false) -> Array[Callable]:
 	var casters := ShadowProxies.casters_of(groups)
 	var proxied := casters.size() >= 2
 	var steps: Array[Callable] = []
-	async = async and async_meshes
-	for key: Variant in groups:
-		var p: bool = proxied and key in casters
-		if async:
-			steps.append(MeshJob.new(_group_arrays.bind(groups[key]), _attach_group.bind(root, groups[key], p)).as_step())
-		else:
-			steps.append(_emit_group.bind(root, groups[key], p))
-	if proxied:
-		if async:
-			steps.append(MeshJob.new(_proxy_arrays.bind(groups, casters), _attach_proxy.bind(root)).as_step())
-		else:
+	if not spread:
+		for key: Variant in groups:
+			steps.append(_emit_group.bind(root, groups[key], proxied and key in casters))
+		if proxied:
 			steps.append(ShadowProxies.add_proxy.bind(root, groups, casters))
+		return steps
+	var shadows: Array[Array] = []  # each proxy's cuts: [[group, first corner, end]...]
+	var corners := 0
+	for key: Variant in groups:
+		var g: Dictionary = groups[key]
+		var p: bool = proxied and key in casters
+		var from := 0
+		for to: int in _cut_ends(g, STEP_CAP):
+			if async_meshes:
+				var cut := {}  # (filled as its turn comes: copying them all at once is a frame's work too)
+				steps.append(MeshJob.new(_cut_arrays.bind(cut, g, from, to), _attach_group.bind(root, cut, p)).as_step())
+			else:
+				steps.append(_emit_cut.bind(root, g, from, to, p))
+			if p:
+				if shadows.is_empty() or corners + to - from > STEP_CAP:
+					shadows.append([])
+					corners = 0
+				shadows[-1].append([g, from, to])
+				corners += to - from
+			from = to
+	for cuts: Array in shadows:
+		if async_meshes:
+			steps.append(MeshJob.new(_proxy_arrays.bind(cuts), _attach_proxy.bind(root)).as_step())
+		else:
+			steps.append(_emit_proxy.bind(root, cuts))
 	return steps
+
+
+## Where a group's corners are cut so that no piece has more than `cap`: the
+## end of each piece, in order. A part with lighter versions of its own (see
+## MergeLods) is never cut through, so one bigger than that stays whole.
+static func _cut_ends(g: Dictionary, cap: int) -> PackedInt32Array:
+	var count := (g.v as PackedVector3Array).size()
+	var parts: Array = g.get("lod", [])
+	var ends := PackedInt32Array()
+	var whole := cap - cap % 3  # (whole triangles)
+	var from := 0
+	var i := 0
+	while count - from > cap:
+		var to := from + whole
+		while i < parts.size() and int(parts[i][0]) + int(parts[i][1]) <= to:
+			i += 1
+		if i < parts.size() and int(parts[i][0]) < to:
+			to = int(parts[i][0])
+			if to <= from:
+				to = from + int(parts[i][1])
+		ends.append(to)
+		from = to
+	if from < count or ends.is_empty():
+		ends.append(count)
+	return ends
+
+
+## The corners `from` to `to` of a group, as a group of their own (the group
+## itself, if that's all of it). `shape_only`: without colours and UVs.
+static func _cut_of(g: Dictionary, from: int, to: int, shape_only := false) -> Dictionary:
+	if from == 0 and to == (g.v as PackedVector3Array).size():
+		return g
+	var out := {"mat": g.mat, "shadow": g.shadow, "v": g.v.slice(from, to), "n": g.n.slice(from, to)}
+	if not shape_only:
+		out["c"] = g.c.slice(from, to)
+		out["uv"] = g.uv.slice(from, to)
+	var parts := []
+	for part: Array in g.get("lod", []):
+		if int(part[0]) >= from and int(part[0]) < to:
+			parts.append(part)
+	MergeLods.add_lod(out, parts, -from, 1.0)
+	return out
+
+
+## One piece of a material's merged mesh (_cut_ends), under `root`.
+static func _emit_cut(root: Node3D, g: Dictionary, from: int, to: int, proxied: bool) -> void:
+	_emit_group(root, _cut_of(g, from, to), proxied)
+
+
+## _emit_cut's arrays, for a MeshJob; `cut` is filled with the piece, for
+## _attach_group.
+static func _cut_arrays(cut: Dictionary, g: Dictionary, from: int, to: int) -> Array:
+	cut.merge(_cut_of(g, from, to))
+	var arrays := _group_arrays(cut)
+	return [arrays, _lods_of(arrays, cut), 0]
+
+
+## The groups a proxy is made of, from its cuts ([[group, first corner, end]...]).
+static func _proxy_groups(cuts: Array) -> Dictionary:
+	var out := {}
+	for cut: Array in cuts:
+		out[out.size()] = _cut_of(cut[0], cut[1], cut[2], true)
+	return out
+
+
+## One shadow proxy made of those cuts, under `root`.
+static func _emit_proxy(root: Node3D, cuts: Array) -> void:
+	var groups := _proxy_groups(cuts)
+	ShadowProxies.add_proxy(root, groups, groups.keys())
 
 
 ## Whether merged meshes made a step at a time (scenery's decor during a
@@ -774,12 +865,12 @@ class MeshJob extends RefCounted:
 			# slot in the renderer's list of meshes, which on the dummy
 			# renderer the tests use isn't safe from two threads at once)
 			_am = ArrayMesh.new()
-			_task = WorkerThreadPool.add_task(_build, false, "merged mesh")
+			_task = ViewJobs.add(_build, "merged mesh")
 			if not Mats.steps_block:
 				return false
-		if not Mats.steps_block and not WorkerThreadPool.is_task_completed(_task):
+		if not Mats.steps_block and not ViewJobs.is_done(_task):
 			return false
-		WorkerThreadPool.wait_for_task_completion(_task)
+		ViewJobs.finish(_task)
 		if Mats.bench:
 			Mats.bench_note(_am, _arrays, _lods)
 		attach.call(_am)
@@ -794,7 +885,7 @@ static func _job_step(job: MeshJob) -> bool:
 	return job.step()
 
 
-## _emit_group's arrays, for a MeshJob.
+## The same surface layout for a single mesh, a mesh per material or a worker job.
 static func _group_arrays(g: Dictionary) -> Array:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -803,7 +894,7 @@ static func _group_arrays(g: Dictionary) -> Array:
 	arrays[Mesh.ARRAY_COLOR] = g.c
 	if not g.uv.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = g.uv
-	return [arrays, _lods_of(arrays, g), 0]
+	return arrays
 
 
 ## _emit_group's mesh, made, put under `root`.
@@ -821,12 +912,13 @@ static func _attach_group(am: ArrayMesh, root: Node3D, g: Dictionary, proxied: b
 	root.add_child(mi)
 
 
-## add_proxy's arrays, for a MeshJob.
-static func _proxy_arrays(groups: Dictionary, keys: Array) -> Array:
+## _emit_proxy's arrays, for a MeshJob.
+static func _proxy_arrays(cuts: Array) -> Array:
+	var groups := _proxy_groups(cuts)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var lod := {}
-	for key: Variant in keys:
+	for key: Variant in groups:
 		MergeLods.add_lod(lod, groups[key].get("lod", []), v.size(), 1.0)
 		v.append_array(groups[key].v)
 		n.append_array(groups[key].n)
@@ -849,30 +941,14 @@ static func _attach_proxy(am: ArrayMesh, root: Node3D) -> void:
 
 ## One material's merged mesh, under `root`.
 static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = g.v
-	arrays[Mesh.ARRAY_NORMAL] = g.n
-	arrays[Mesh.ARRAY_COLOR] = g.c
-	if not g.uv.is_empty():
-		arrays[Mesh.ARRAY_TEX_UV] = g.uv
+	var arrays := _group_arrays(g)
 	mark("emit group")
 	var am := ArrayMesh.new()
 	var lods := _lods_of(arrays, g)
 	pack(am, arrays, lods)
 	if bench:
 		bench_note(am, arrays, lods)
-	_remember_lods(am, 0, g)
-	if keep_flat:
-		am.set_meta(&"flat", {0: _flat_of(g)})
-		am.set_meta(&"flat_kept", true)
-	var mi := MeshInstance3D.new()
-	mi.mesh = am
-	mi.material_override = g.mat if uses_vcolor(g.mat) else vc_variant(g.mat)
-	mi.cast_shadow = g.shadow
-	if proxied:
-		ShadowProxies.cast_through_proxy(mi, g.shadow)
-	root.add_child(mi)
+	_attach_group(am, root, g, proxied)
 
 
 ## `arrays` (and their levels of detail) packed into `am` for the renderer.
@@ -1326,7 +1402,7 @@ class Bake:
 		groups = {}
 
 	## commit as steps, to be called in order (one or a few a frame): the same
-	## meshes in the end. The bake is spent once they're made. A step that
+	## triangles in the end, in meshes of up to STEP_CAP corners. The bake is spent once they're made. A step that
 	## returns false isn't done (its mesh is still being made on a worker:
 	## Mats.MeshJob): call it again next frame, or with Mats.steps_block set.
 	func commit_steps(root: Node3D) -> Array[Callable]:

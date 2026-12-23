@@ -43,7 +43,15 @@ var anc_n := PackedVector3Array()
 var anc_h := PackedFloat32Array()
 var anc_k := PackedByteArray()
 var nav_cells: Array = []
-var hash_cells: Array = []
+## The cells of the world's index it's listed in (World._shash_add), x by x.
+## Whoever lists it or takes it off says so here, so the native copy of the
+## index that StructureSearch asks always holds the same.
+var hash_cells: Array = []:
+	set(cells):
+		var was := hash_cells
+		hash_cells = cells
+		if world != null and world.combat != null and world.combat.standing != null:
+			StructureSearch.refile(world.combat.standing, self, was)
 var body: StaticBody3D
 var model: Node3D
 var view_active := true
@@ -204,6 +212,7 @@ func is_player_building() -> bool:
 
 
 func apply_props(d: Dictionary) -> void:
+	var was_built := built
 	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
 	var light := d.has("burnt") or d.has("door") or d.has("pos") or d.has("yaw") or d.has("size") or d.has("variant") or d.has("toss")
 	if light:
@@ -289,6 +298,8 @@ func apply_props(d: Dictionary) -> void:
 			_start_toss()
 	if not srv and not parts.is_empty() and (d.has("toss") or d.has("built")):
 		_compute_cover_pts()  # thrown somewhere else, or finished: its fighting positions moved
+	if built and not was_built:
+		_construction_changed()
 	if skind == StructureKind.TRENCH and not parts.is_empty():
 		_trench_changed(old_depth)
 	if skind == StructureKind.BRIDGE and (d.has("built") or d.has("progress")):
@@ -303,8 +314,8 @@ func apply_props(d: Dictionary) -> void:
 	if d.has("dark"):
 		var was_dark := dark
 		dark = d.dark
-		if dark and not was_dark and model and _lit_glass:
-			_rebuild_model()  # the same walls with the lamps out
+		if dark and not was_dark:
+			_lamps_out()
 	if d.has("holes"):
 		holes = d.holes
 		if model:
@@ -461,6 +472,8 @@ func set_view_active(value: bool) -> void:
 		_update_wreck_soot()
 	if model:
 		model.visible = value
+	if _scaffold:
+		_scaffold.visible = value
 	if not srv and body:
 		body.collision_layer = Defs.L_COVER if value else 0
 	if is_instance_valid(_fire_fx):
@@ -2561,26 +2574,39 @@ func write_state(b: StreamPeerBuffer) -> void:
 
 
 func read_state(b: StreamPeerBuffer) -> void:
-	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
-	hp = b.get_u16() / 65535.0 * max_hp
-	progress = b.get_u8() / 255.0
+	var health := b.get_u16()
+	var construction := b.get_u8()
 	var t := b.get_8()
-	cap_prog = b.get_u8()
-	cap_team = b.get_8()
-	supply = b.get_u16()
+	var capture := b.get_u8()
+	var capturing_team := b.get_8()
+	var stock := b.get_u16()
 	var f := b.get_u8()
-	vis_mask = b.get_u8()
-	seen_mask = b.get_u8()
-	queue_frac = b.get_u8() / 255.0
-	inside_n = b.get_u8()
+	var visibility := b.get_u8()
+	var seen := b.get_u8()
+	var production := b.get_u8()
+	var occupants := b.get_u8()
 	var nb := b.get_u8() / 255.0
+	var town_intact := b.get_u8() / 255.0 if skind == StructureKind.TOWN else intact
+	# Completion arrives reliably on a separate channel. An unfinished
+	# snapshot for the same building can only be older, even during loading.
+	if built and (f & 1) == 0:
+		return
+	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
+	hp = health / 65535.0 * max_hp
+	progress = construction / 255.0
+	cap_prog = capture
+	cap_team = capturing_team
+	supply = stock
+	vis_mask = visibility
+	seen_mask = seen
+	queue_frac = production / 255.0
+	inside_n = occupants
 	if nb != burn:
 		if OS.has_environment("FL_DEBUG_FIRE") and (nb <= 0.0) != (burn <= 0.0):
 			print("FIRE client %s %d %s" % [skind, eid, "alight" if nb > 0.0 else "out"])
 		burn = nb
 		_burn_view()
-	if skind == StructureKind.TOWN:
-		intact = b.get_u8() / 255.0
+	intact = town_intact
 	var was_built := built
 	built = (f & 1) != 0
 	wrecked = (f & 2) != 0
@@ -2592,16 +2618,24 @@ func read_state(b: StreamPeerBuffer) -> void:
 	if t != team:
 		team = t
 		_recolor()
-	if was_built != built or not built:
+	if built != was_built:
+		_construction_changed()
+	elif not built:
 		_update_visual()
-	if built and not was_built and not srv and world.has_view and view_active:
-		_make_body()
 	_trench_changed(old_depth)
-	if built != was_built and world.terrain:
-		world.terrain.structure_changed(self, true)
 	if skind == StructureKind.BRIDGE:
 		_bridge_check()
 	_ford_check()
+
+
+## Either the reliable properties or a snapshot can announce completion first.
+## The second update will already see a finished building.
+func _construction_changed() -> void:
+	_update_visual()
+	if built and not srv and world.has_view and view_active:
+		_make_body()
+	if world.terrain:
+		world.terrain.structure_changed(self, true)
 
 
 # --- visuals -----------------------------------------------------------------------
@@ -2797,9 +2831,21 @@ func go_dark() -> bool:
 	dark = true
 	net_dirty = true
 	world.push_props(self, {"dark": true})
-	if world.has_view and model and _lit_glass:
-		_rebuild_model()
+	if world.has_view:
+		_lamps_out()
 	return true
+
+
+## (view) The same walls with the lamps out, if any of them showed. A house goes
+## dark all at once and each wall of it takes a few milliseconds to build again,
+## so in a battle they wait their turn (StructureView.lamps_out).
+func _lamps_out() -> void:
+	if model == null or not _lit_glass:
+		return
+	if world and world.loaded and world.structure_view:
+		world.structure_view.lamps_out(self)
+	else:
+		_rebuild_model()
 
 
 ## Whether `p` is on this floor (or within `margin` of its edge, where its
@@ -3382,6 +3428,7 @@ func _vis_height() -> float:
 
 func _build_scaffold(h: float) -> void:
 	_scaffold = Node3D.new()
+	_scaffold.visible = view_active
 	add_child(_scaffold)
 	var hx := foot.x + 0.45
 	var hz := foot.y + 0.45
@@ -3788,7 +3835,13 @@ func _share_keep(key: int, before: Dictionary, children: int) -> void:
 ## slices as scenery is (can_slice_model): a barricade going up was a 40-65 ms
 ## frame on the MacBook, most of it packing its merged meshes for the renderer.
 const STILL_WORKS: Array[String] = [StructureKind.BARRICADE, StructureKind.SANDBAGS, StructureKind.HESCO, StructureKind.TANK_TRAP, StructureKind.CONCRETE_WALL, StructureKind.WIRE]
+## A side's base buildings, built in slices too: nothing on them moves by
+## itself (a site rises as a whole, scaffolding and all, once its model is
+## whole: _update_visual), and each was a frame of 15 to 100 ms as the
+## commander's men broke ground.
+const BASE_WORKS: Array[String] = [StructureKind.FOB, StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.MEDIC_TENT, StructureKind.HELIPAD, StructureKind.TUNNEL]
 var _job: SlicedBuild = null
+var _job_team := -1  # whose colours the build under way began in
 var _job_model: Node3D = null
 var _job_mats := []  # Mats' and the builders' settings of the build under way, kept aside between its slices
 var _main_mats := []  # (the main thread's, while the build runs)
@@ -3798,12 +3851,13 @@ var _sliced_model := false  # built in slices, not yet shown (set_view_active)
 ## Whether this piece's model is worth building in slices: the scenery's,
 ## not the cars and wrecks (StructureView builds them a step at a time
 ## already), nor one that copies a model already made. Of a side's own works
-## only the plain ones (STILL_WORKS): a gun pit's or a post's view works its
-## parts every frame, and must have them all there at once.
+## only the plain ones (STILL_WORKS) and its base (BASE_WORKS): a gun pit's
+## or a post's view works its parts every frame, and must have them all there
+## at once.
 func can_slice_model() -> bool:
 	if not SlicedBuild.allowed() or model != null or srv or skind in [StructureKind.CAR, StructureKind.WRECK]:
 		return false
-	if team >= 0 and not skind in STILL_WORKS:
+	if team >= 0 and not skind in STILL_WORKS and not skind in BASE_WORKS:
 		return false
 	var share := _share_key()
 	return not (share > 0 and _shared.get(share) != null)
@@ -3815,6 +3869,7 @@ func build_model_step(budget_us: int) -> bool:
 	if _sliced_model or model != null:
 		return true
 	if _job == null:
+		_job_team = team
 		_job = SlicedBuild.new(_build_model, _job_pause, _job_resume, _job_end)
 	if not _job.slice(budget_us):
 		return false
@@ -3828,6 +3883,8 @@ func _job_done() -> void:
 	_sliced_model = model != null
 	if model != null and model.get_parent() == null:
 		add_child(model)
+	if model != null and team != _job_team:
+		_recolor()  # (captured between two slices)
 
 
 ## Finished here and now, if one's under way (anything that needs the model).

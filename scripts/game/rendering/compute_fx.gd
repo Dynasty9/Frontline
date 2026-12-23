@@ -42,6 +42,37 @@ static func _compute_shader(device: RenderingDevice, source: String, name: Strin
 	return sh
 
 
+## A uniform buffer of `bytes` bytes on `device` (a pass's settings), all
+## zero until the first frame writes it.
+static func _zeroed_ubo(device: RenderingDevice, bytes: int) -> RID:
+	return device.uniform_buffer_create(bytes, _zeros(bytes))
+
+
+## A storage buffer of `bytes` bytes on `device`, all zero until a pass
+## writes it.
+static func _zeroed_storage(device: RenderingDevice, bytes: int) -> RID:
+	return device.storage_buffer_create(bytes, _zeros(bytes))
+
+
+## A sampler on `device` that clamps at the texture's edges, so taps past the
+## border repeat the edge texel instead of wrapping to the far side; `linear`
+## blends between texels, otherwise it reads the nearest one.
+static func _clamped_sampler(device: RenderingDevice, linear: bool) -> RID:
+	var state := RDSamplerState.new()
+	if linear:
+		state.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+		state.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	state.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
+	state.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
+	return device.sampler_create(state)
+
+
+static func _zeros(bytes: int) -> PackedByteArray:
+	var zero := PackedByteArray()
+	zero.resize(bytes)
+	return zero
+
+
 ## Frees the effect's GPU objects on the render thread, which owns them: with
 ## the renderer on a thread of its own, freeing them from the main thread is
 ## refused (and they leak).
@@ -83,4 +114,32 @@ func _img(binding: int, tex: RID) -> RDUniform:
 	u.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
 	u.binding = binding
 	u.add_id(tex)
+	return u
+
+
+## The pass's parameter block: a uniform buffer, always at binding 0.
+func _params(ubo: RID) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER
+	u.binding = 0
+	u.add_id(ubo)
+	return u
+
+
+## A texture read through `sampler`.
+func _sampled(binding: int, sampler: RID, tex: RID) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	u.binding = binding
+	u.add_id(sampler)
+	u.add_id(tex)
+	return u
+
+
+## A storage buffer uniform.
+func _buf(binding: int, buf: RID) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+	u.binding = binding
+	u.add_id(buf)
 	return u

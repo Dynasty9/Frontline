@@ -8,6 +8,9 @@ extends RefCounted
 
 const SCAN_RAYS := 8
 const SCAN_BLOCKED_HOLD := 1.0
+const STRUCTURE_REACH := 55.0  # (m) how far off it looks for a building to shell
+const NOT_SHELLED := [StructureKind.MINES, StructureKind.WIRE, StructureKind.TANK_TRAP, StructureKind.TRENCH,
+		StructureKind.CAMO_NET, StructureKind.HESCO, StructureKind.BARRICADE]
 
 var _v: Vehicle
 ## (scratch for scan, kept to spare an allocation each look round)
@@ -55,7 +58,8 @@ func scan() -> void:
 		var fd := Defs.flat(veh.forced_target.position - veh.position).length()
 		if fd < 75.0:
 			best = veh.forced_target
-	if (best == null or not (best is Vehicle and best.is_air())) and (veh.sam_left > 0 or veh.vdef.get("aa", false)) and not veh.is_air():
+	var best_v := best as Vehicle
+	if (best_v == null or not best_v.is_air()) and (veh.sam_left > 0 or veh.vdef.get("aa", false)) and not veh.is_air():
 		# nothing flying near: an anti-aircraft crew looks up for a jet or a gunship overhead
 		var sortie := AirDefence.of(veh.world).sortie_for(veh)
 		if sortie != null:
@@ -74,40 +78,42 @@ func _candidates(scores: PackedFloat64Array) -> Array[Entity]:
 	var shoots_air: bool = veh.vdef.get("aa", false) or veh.sam_left > 0
 	var heavy_mg: bool = Defs.WEAPONS.get(String(veh.vdef.get("mg", "")), {}).get("ap", false)
 	var vs_vehicle := 110.0 if veh.vdef.cannon else (70.0 if veh.base() == "attack_heli" else 40.0)
-	var found := veh.world.units_near(veh.position, maxf(72.0, sight + 20.0), veh.team)
+	var prio: int = veh.prio
+	var armour_by := 80.0 if prio == Vehicle.Prio.ARMOUR else (-60.0 if prio == Vehicle.Prio.INFANTRY else 0.0)
+	var men_by := 70.0 if prio == Vehicle.Prio.INFANTRY else (-30.0 if prio == Vehicle.Prio.ARMOUR else 0.0)
+	var at := veh.position
+	var target: Entity = veh.target if is_instance_valid(veh.target) else null
+	var found := veh.world.units_near(at, maxf(72.0, sight + 20.0), veh.team)
 	var cands: Array[Entity] = _scan_cands
 	cands.clear()
 	for e: Entity in found:
 		if e.team < 0:
 			continue
-		if e is Soldier and e.life != Soldier.Life.ALIVE:
-			continue
-		var d: float = Defs.flat(e.position - veh.position).length()
-		if night < 1.0 and e is Soldier and d > night_r and not veh.world.rules.seen_in_dark(e):
-			continue  # at night the thermal sight finds a man only so far, unless he's lit or firing
+		var off := e.position - at
+		off.y = 0.0
+		var d := off.length()
 		var sc := 0.0
-		if e is Vehicle and e.is_air():
-			if shoots_air:
+		var s := e as Soldier
+		if s != null:
+			if s.life != Soldier.Life.ALIVE:
+				continue
+			if d > night_r and night < 1.0 and not veh.world.rules.seen_in_dark(e):
+				continue  # at night the thermal sight finds a man only so far, unless he's lit or firing
+			sc = 50.0 - d
+			if s.rockets > 0:
+				sc += 25.0
+			sc += men_by
+		else:
+			var v := e as Vehicle
+			if not v.is_air():
+				sc = vs_vehicle - d + armour_by
+			elif shoots_air:
 				sc = 160.0 - d
 			elif heavy_mg:
 				sc = 20.0 - d  # a heavy MG or a cannon will have a go at a helicopter
 			else:
 				continue
-		elif e is Vehicle:
-			sc = vs_vehicle - d
-			if veh.prio == Vehicle.Prio.ARMOUR:
-				sc += 80.0
-			elif veh.prio == Vehicle.Prio.INFANTRY:
-				sc -= 60.0
-		else:
-			sc = 50.0 - d
-			if e.rockets > 0:
-				sc += 25.0
-			if veh.prio == Vehicle.Prio.INFANTRY:
-				sc += 70.0
-			elif veh.prio == Vehicle.Prio.ARMOUR:
-				sc -= 30.0
-		if e == veh.target:
+		if e == target:
 			sc += 8.0
 		cands.append(e)
 		scores.append(sc)
@@ -121,24 +127,23 @@ func _first_seen(cands: Array[Entity], scores: PackedFloat64Array, eye: Vector3,
 	var veh := _v
 	var best: Entity = null
 	var bs := -1e9
-	var left := cands.size()
 	var rays := 0
 	var now := veh.world.time
 	if _scan_blocked.size() > 96:
 		for k: int in _scan_blocked.keys():
 			if float(_scan_blocked[k]) <= now:
 				_scan_blocked.erase(k)
-	while left > 0 and rays < SCAN_RAYS:
-		var top := -1
-		var top_sc := -INF
-		for i in cands.size():
-			if scores[i] > top_sc:
-				top_sc = scores[i]
-				top = i
-		if top < 0 or top_sc <= bs:
+	# (best score first, and of those that score the same the earliest found)
+	var ranked := scores.duplicate()
+	ranked.sort()
+	for n in range(ranked.size() - 1, -1, -1):
+		if rays >= SCAN_RAYS:
 			break
+		var top_sc := ranked[n]
+		if top_sc <= bs:
+			break
+		var top := scores.find(top_sc)
 		scores[top] = -INF
-		left -= 1
 		var e: Entity = cands[top]
 		if e != veh.target and float(_scan_blocked.get(e.eid, -1.0)) > now:
 			continue  # (looked at a moment ago, and something was in the way)
@@ -156,24 +161,39 @@ func _first_seen(cands: Array[Entity], scores: PackedFloat64Array, eye: Vector3,
 ## (a gun) An enemy building in sight to shell: null if none.
 func _structure_target(eye: Vector3) -> Entity:
 	var veh := _v
-	for st: Variant in veh.world.structures_near(veh.position, 55.0):
-		# (an HQ can't be shot down, only overrun: a gun that shelled it
-		# would shell it for ever. A wrecked FOB it carries on at, to raze it.)
-		if st.team < 0 or st.team == veh.team or st.indestructible or not st.is_player_building() or st.skind in [StructureKind.MINES, StructureKind.WIRE, StructureKind.TANK_TRAP, StructureKind.TRENCH, StructureKind.CAMO_NET, StructureKind.HESCO, StructureKind.BARRICADE]:
-			continue
-		if not st.visible_to_team(veh.team):
-			continue
-		if veh.world.combat.sees_structure(eye, st):
+	if not _enemy_building_near():
+		return null
+	for st in StructureSearch.near(veh.world, veh.position, STRUCTURE_REACH):
+		if _shells(st) and veh.world.combat.sees_structure(eye, st):
 			return st
 	return null
 
 
+## Is any building this gun would shell in its reach? (Nearly always none is,
+## and the enemy's buildings are a short list, where the town round it is
+## hundreds of houses, walls and trees.)
+func _enemy_building_near() -> bool:
+	var at := _v.position
+	for st in _v.world.owned_structures:
+		if st.team != _v.team and Defs.flat(st.position - at).length() <= STRUCTURE_REACH + st.radius and _shells(st):
+			return true
+	return false
+
+
+## An enemy building known to its side and worth a shell. (An HQ can't be shot
+## down, only overrun: a gun that shelled it would shell it for ever. A wrecked
+## FOB it carries on at, to raze it.)
+func _shells(st: Structure) -> bool:
+	return (st.team >= 0 and st.team != _v.team and not st.indestructible and st.is_player_building()
+			and not st.skind in NOT_SHELLED and st.visible_to_team(_v.team))
+
+
 ## Enemy infantry close by know it's there (their squads are told).
 func _report_self() -> void:
-	var veh := _v
-	for s in veh.world.soldiers_near(veh.position, 30.0):
-		if s.team != veh.team and s.team >= 0 and s.squad and s.life == Soldier.Life.ALIVE:
-			s.squad.report(veh)
+	# (each squad once: a report says no more for coming from two of its men)
+	for squad in _v.world.enemy_squads_near(_v.position, 30.0, _v.team):
+		if squad.team >= 0:
+			squad.report(_v)
 
 
 func fire_tick() -> void:
@@ -191,24 +211,26 @@ func fire_tick() -> void:
 		return
 	if veh.vdef.cannon and veh.cannon_t <= 0.0 and err < 0.05 and (veh.base() != "tank" or veh._aim_time >= 0.3):
 		var worth := veh.target is Vehicle or veh.target is Structure
-		if veh.target is Soldier:
+		var ts := veh.target as Soldier
+		if ts != null:
 			var n := 0
-			for o in veh.world.soldiers_near(veh.target.position, 5.0):
-				if o.team == veh.target.team and o.life == Soldier.Life.ALIVE:
+			for o in veh.world.soldiers_near(ts.position, 5.0):
+				if o.team == ts.team and o.life == Soldier.Life.ALIVE:
 					n += 1
-			worth = n >= 2 or veh.target.rockets > 0 or veh.target.mounted != null or veh.world.rng.randf() < 0.25
+			worth = n >= 2 or ts.rockets > 0 or ts.mounted != null or veh.world.rng.randf() < 0.25
 			if veh.prio != Vehicle.Prio.AUTO:
 				# infantry first: high explosive on any of them; armour first: the
 				# main gun is saved for vehicles (the machine gun takes the men)
-				worth = veh.prio == Vehicle.Prio.INFANTRY or (worth and (veh.target.rockets > 0 or veh.target.mounted != null))
+				worth = veh.prio == Vehicle.Prio.INFANTRY or (worth and (ts.rockets > 0 or ts.mounted != null))
 		if worth:
 			veh._fire_cannon()
 			veh.cannon_t = veh.cannon_interval()
 			return
 	var mg: String = veh.vdef.mg
 	var gs := veh.base() == "attack_heli"
+	var tv := veh.target as Vehicle
 	var mg_range := 70.0 if not (gs or veh.base() == "spaa" or AirDefence.flies(veh.target)) else 105.0
-	if mg != "" and veh.mg_t <= 0.0 and err < 0.15 and dist < mg_range and not (veh.target is Structure and not gs) and not (veh.target is Vehicle and veh.vdef.armor >= 2 and veh.target.vdef.armor >= 2 and mg != "chaingun"):
+	if mg != "" and veh.mg_t <= 0.0 and err < 0.15 and dist < mg_range and not (veh.target is Structure and not gs) and not (tv != null and veh.vdef.armor >= 2 and tv.vdef.armor >= 2 and mg != "chaingun"):
 		var w: Dictionary = Defs.WEAPONS[mg]
 		if veh.mg_burst <= 0:
 			veh.mg_burst = veh.world.rng.randi_range(w.burst.x, w.burst.y)
@@ -231,7 +253,8 @@ func _try_missiles(err: float, dist: float) -> bool:
 			return true
 		return false
 	if veh.atgm_left > 0 and veh.world.time > veh.atgm_t and err < 0.4 and dist > 22.0 and dist < float(veh.vdef.get("atgm_range", 125.0)):
-		var worth: bool = veh.target is Vehicle or (veh.target is Structure and veh.target.skind in [StructureKind.BUNKER, StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.AT_POST, StructureKind.WATCHTOWER])
+		var tst := veh.target as Structure
+		var worth: bool = veh.target is Vehicle or (tst != null and tst.skind in [StructureKind.BUNKER, StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.AT_POST, StructureKind.WATCHTOWER])
 		if worth:
 			launch("atgm", veh.target)
 			veh.atgm_left -= 1

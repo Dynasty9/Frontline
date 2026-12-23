@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/input_test.gd"
 ## Photo mode gives back everything it borrowed: the camera, the battle's speed
 ## (held as the pause key holds it alone, and as the replay's own speed holds a
 ## replay; never in multiplayer), the interface, every value of the look, and

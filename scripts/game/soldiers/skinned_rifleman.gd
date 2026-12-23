@@ -5,8 +5,28 @@ extends Node3D
 
 const Assets := preload("res://scripts/autoload/infantry_assets.gd")
 const RifleMagazine := preload("res://scripts/game/soldiers/rifle_magazine.gd")
+const SoldierLevels := preload("res://scripts/game/soldiers/soldier_levels.gd")
+
+## A man's limbs and what he carries as he was last posed (capture_motion).
+class MotionFrame:
+	var dt := 0.0  # since the pose before it (none: nothing kept)
+	var at := Vector3.ZERO
+	var skeleton := Transform3D.IDENTITY
+	var limbs: Array[Transform3D] = []  # in the skeleton's space
+	var weapon := Transform3D.IDENTITY
+	var magazine := Transform3D.IDENTITY
+	var has_magazine := false
+	var tool := Transform3D.IDENTITY
+	var has_tool := false
+
+	func _init() -> void:
+		limbs.resize(SkinnedRagdoll.PARTS.size())
+
 var model_asset := Assets.SWAT if "--swat-units" in OS.get_cmdline_user_args() or "--swat" in OS.get_cmdline_user_args() else Assets.SOLDIER
 var native_player: AnimationPlayer
+## Every captured clip, shared by all the men (MixamoClips.libraries): ask this
+## what there is. His own player is given only the ones he has played (play_native).
+var native_clips: AnimationLibrary
 var _native_clip := ""
 var native_socket := Transform3D.IDENTITY
 var native_support_basis := Basis.IDENTITY
@@ -51,9 +71,27 @@ var grip_error := 0.0
 var max_grip_error := 0.0
 var foot_error := 0.0
 var last_velocity := Vector3.ZERO
-var motion_poses := {}
-var limb_velocity := {}
-var limb_spin := {}
+## His limbs as last posed, and how fast each was moving and turning, by part:
+## what his ragdoll carries on with (capture_motion).
+var motion_poses: Dictionary:
+	get:
+		_work_out_motion()
+		return _motion_poses
+var limb_velocity: Dictionary:
+	get:
+		_work_out_motion()
+		return _limb_velocity
+var limb_spin: Dictionary:
+	get:
+		_work_out_motion()
+		return _limb_spin
+var _motion_poses := {}
+var _limb_velocity := {}
+var _limb_spin := {}
+var _motion_now := MotionFrame.new()
+var _motion_before := MotionFrame.new()
+var _motion_worked_out := true
+var _motion_bones := PackedInt32Array()  # SkinnedRagdoll.PARTS' bones
 var _last_position := Vector3.ZERO
 var _socket_ready := false
 var procedural_corrections := {}
@@ -105,6 +143,7 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 	visual.rotation.y = PI if model_asset.ends_with(".fbx") else 0.0
 	if model_asset.ends_with("Swat.fbx"):
 		for mesh in visual.find_children("*", "MeshInstance3D", true, false):
+			mesh.mesh = SoldierLevels.of(mesh.mesh)
 			for surface: Variant in mesh.mesh.get_surface_count():
 				var material: StandardMaterial3D = mesh.mesh.surface_get_material(surface).duplicate()
 				# FBX imports the supplied normal maps with zero strength.
@@ -124,8 +163,10 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 				var skin := LightProbes.skin_material(material)
 				skin.set_shader_parameter("man_key", side_key)
 				mesh.set_surface_override_material(surface, skin)
+			SoldierLevels.cast_through_lighter(mesh)
 
 	skeleton = visual.find_children("*", "Skeleton3D", true, false)[0]
+	MocapCharacter.still_unless_posed(skeleton)
 	for player in visual.find_children("*", "AnimationPlayer", true, false):
 		player.free()
 	for i in skeleton.get_bone_count():
@@ -443,43 +484,91 @@ func kill(impulse: Vector3, kind := 1) -> void:
 	ragdoll.build(self, last_velocity, impulse, kind)
 
 
+## His pose kept, for how fast his limbs are moving should he die in the next
+## moment. Every man near the camera does this every time he's posed and few of
+## them die, so the last two poses are kept as they stand, and the sums made
+## only when they're asked for (_work_out_motion).
 func capture_motion(dt: float) -> void:
 	if dead: return
 	if dt <= 0.0 or dt > 0.1:
-		motion_poses.clear()
-		limb_velocity.clear()
-		limb_spin.clear()
+		_forget_motion()
 		return
-	var skeleton_world := skeleton.global_transform
-	for part: Variant in SkinnedRagdoll.PARTS:
-		_sample_motion(part[0], skeleton_world * skeleton.get_bone_global_pose(int(bones[part[0]])), dt)
-	_sample_motion("weapon", weapon.global_transform, dt)
-	if magazine.mesh != null and magazine.mesh.visible:
-		_sample_motion("magazine", magazine.mesh.global_transform, dt)
-	else:
-		motion_poses.erase("magazine")
-		limb_velocity.erase("magazine")
-		limb_spin.erase("magazine")
-	if shovel != null and shovel.visible:
-		_sample_motion("tool", shovel.global_transform, dt)
-	else:
-		motion_poses.erase("tool")
-		limb_velocity.erase("tool")
-		limb_spin.erase("tool")
+	if _motion_bones.is_empty():
+		for part: Array in SkinnedRagdoll.PARTS:
+			_motion_bones.append(int(bones[part[0]]))
+	var frame := _motion_before
+	_motion_before = _motion_now
+	_motion_now = frame
+	frame.dt = dt
+	frame.at = global_position
+	frame.skeleton = skeleton.global_transform
+	var limbs := frame.limbs
+	for i in _motion_bones.size():
+		limbs[i] = skeleton.get_bone_global_pose(_motion_bones[i])
+	frame.weapon = weapon.global_transform
+	frame.has_magazine = magazine.mesh != null and magazine.mesh.visible
+	if frame.has_magazine:
+		frame.magazine = magazine.mesh.global_transform
+	frame.has_tool = shovel != null and shovel.visible
+	if frame.has_tool:
+		frame.tool = shovel.global_transform
+	_motion_worked_out = false
 
 
-func _sample_motion(nm: String, pose_v: Transform3D, dt: float) -> void:
+func _forget_motion() -> void:
+	_motion_poses.clear()
+	_limb_velocity.clear()
+	_limb_spin.clear()
+	_motion_now.dt = 0.0
+	_motion_before.dt = 0.0
+	_motion_worked_out = true
+
+
+## How each part moved from the pose before last to the last.
+func _work_out_motion() -> void:
+	if _motion_worked_out:
+		return
+	_motion_worked_out = true
+	for part: Array in SkinnedRagdoll.PARTS:
+		_forget_part(part[0])
+	for nm: String in ["weapon", "magazine", "tool"]:
+		_forget_part(nm)
+	for frame: MotionFrame in [_motion_before, _motion_now]:
+		if frame.dt <= 0.0:
+			continue  # (his first pose: there's none before it)
+		for i in _motion_bones.size():
+			_sample_motion(SkinnedRagdoll.PARTS[i][0], frame.skeleton * frame.limbs[i], frame.dt, frame.at)
+		_sample_motion("weapon", frame.weapon, frame.dt, frame.at)
+		# (a magazine or a tool put away and out again starts afresh)
+		if frame.has_magazine:
+			_sample_motion("magazine", frame.magazine, frame.dt, frame.at)
+		else:
+			_forget_part("magazine")
+		if frame.has_tool:
+			_sample_motion("tool", frame.tool, frame.dt, frame.at)
+		else:
+			_forget_part("tool")
+
+
+func _forget_part(nm: String) -> void:
+	_motion_poses.erase(nm)
+	_limb_velocity.erase(nm)
+	_limb_spin.erase(nm)
+
+
+## `at`: where he stood.
+func _sample_motion(nm: String, pose_v: Transform3D, dt: float, at := global_position) -> void:
 	# Travel is supplied by gameplay; retain only motion around the actor root.
-	pose_v.origin -= global_position
+	pose_v.origin -= at
 	# Store a unit basis once; its transpose is the inverse next frame.
 	pose_v.basis = pose_v.basis.orthonormalized()
-	if motion_poses.has(nm):
-		var previous: Transform3D = motion_poses[nm]
-		limb_velocity[nm] = ((pose_v.origin - previous.origin) / dt).limit_length(8.0)
+	if _motion_poses.has(nm):
+		var previous: Transform3D = _motion_poses[nm]
+		_limb_velocity[nm] = ((pose_v.origin - previous.origin) / dt).limit_length(8.0)
 		var rot := (pose_v.basis * previous.basis.transposed()).get_rotation_quaternion()
 		var angle := wrapf(rot.get_angle(), -PI, PI)
-		limb_spin[nm] = (rot.get_axis() * angle / dt).limit_length(12.0)
-	motion_poses[nm] = pose_v
+		_limb_spin[nm] = (rot.get_axis() * angle / dt).limit_length(12.0)
+	_motion_poses[nm] = pose_v
 
 
 func bind_procedural(model: Variant) -> void:
@@ -595,11 +684,11 @@ func finish_equipment(dt: float, stow: bool, urgent := false) -> void:
 	var fraction := equip_time / duration
 	equip_fraction = fraction
 	var clip := "mixamo_transition__Grab_Rifle_From_Back"
-	if not native_player.has_animation(clip): return
+	if not native_clips.has_animation(clip): return
 	equip_poses.resize(skeleton.get_bone_count())
 	for i in equip_poses.size(): equip_poses[i] = skeleton.get_bone_pose(i)
-	native_player.play(clip, 0.0)
-	native_player.seek(native_player.get_animation(clip).length * (1.0 - fraction if stow else fraction), true)
+	play_native(clip)
+	native_player.seek(native_clips.get_animation(clip).length * (1.0 - fraction if stow else fraction), true)
 	# Keep the gameplay legs and torso; only the arms reach for the sling.
 	var weight := 0.0 if urgent else smoothstep(0.0, 0.15, fraction) * (1.0 - smoothstep(0.75, 1.0, fraction))
 	for bone_name: Variant in bones:
@@ -645,9 +734,7 @@ func reset_motion() -> void:
 	if weapon != null: equip_previous = global_transform.affine_inverse() * weapon.global_transform
 	foot_offsets = [Vector2.ZERO, Vector2.ZERO]
 	for foot: Variant in feet: foot.locked = false
-	motion_poses.clear()
-	limb_velocity.clear()
-	limb_spin.clear()
+	_forget_motion()
 	last_velocity = Vector3.ZERO
 	_last_position = global_position
 	reaction.offset = Vector3.ZERO
@@ -724,13 +811,23 @@ func apply_native_recoil(dt: float, weapon_socket: Transform3D) -> void:
 	set_world(int(bones["Spine2"]), spine)
 
 
+## Starts one of the captured clips, from its first frame. A player that's given
+## a clip looks over every track of every clip it has before it next plays, so
+## with all of them (139 clips, 18,000 tracks) that was the largest part of
+## making a man as he came near the camera. He gets each as he first needs it.
+func play_native(clip: String) -> void:
+	if not native_player.has_animation(clip):
+		native_player.get_animation_library(&"").add_animation(clip, native_clips.get_animation(clip))
+	native_player.play(clip, 0.0)
+
+
 func pose_native(dt: float, clip: String) -> void:
 	if dead:
 		if is_instance_valid(ragdoll): ragdoll.draw()
 		return
 	_begin_pose(2)
 	if _native_clip != clip:
-		native_player.play(clip, 0.0)
+		play_native(clip)
 		_native_clip = clip
 	native_player.advance(dt)
 	_apply_hit(dt)
@@ -759,16 +856,16 @@ func pose_activity(dt: float, clip: String, throw_time := -1.0, prone_throw := f
 	if throw_time >= 0.0:
 		for i in skeleton.get_bone_count(): lower.append(skeleton.get_bone_pose(i))
 	if _activity_clip != clip or native_player.current_animation != clip:
-		native_player.play(clip, 0.0)
+		play_native(clip)
 		_activity_clip = clip
 	if throw_time >= 0.0:
-		var sample_time := minf(throw_time / 0.6, 1.0) * native_player.get_animation(clip).length
+		var sample_time := minf(throw_time / 0.6, 1.0) * native_clips.get_animation(clip).length
 		if clip == "mixamo_activities__Crouch_Throw_Grenade":
 			# Keep the captured release at the shared visual grenade release, omitting the long pin-pull lead-in.
 			sample_time = lerpf(1.2, 1.75, clampf(throw_time / 0.36, 0.0, 1.0)) if throw_time < 0.36 else lerpf(1.75, 2.3, clampf((throw_time - 0.36) / 0.24, 0.0, 1.0))
 		native_player.seek(sample_time, true)
 	else:
-		var animation := native_player.get_animation(clip)
+		var animation := native_clips.get_animation(clip)
 		var travel: Vector3 = animation.get_meta("root_travel", Vector3.ZERO)
 		var rate := move_speed * animation.length / travel.length() if move_speed > 0.0 and travel.length() > 0.05 else 1.0
 		if terrain_step:
@@ -894,12 +991,12 @@ func sync_grenade(model: SoldierModel) -> void:
 
 
 func _ladder_contacts(dt: float) -> void:
-	if native_player == null or not _activity_clip.ends_with("Climbing_Ladder") or not native_player.has_animation(_activity_clip): return
+	if native_player == null or not _activity_clip.ends_with("Climbing_Ladder") or not native_clips.has_animation(_activity_clip): return
 	_ladder_draw = true
 	var frame := Transform3D(Basis(Vector3.UP, ladder.yaw), ladder.position)
 	var root := frame.affine_inverse() * global_position
 	var transfer := clampf((root.y - 3.3) / 0.95, 0.0, 1.0)
-	var phase := fmod(_activity_clock / native_player.get_animation(_activity_clip).length, 1.0)
+	var phase := fmod(_activity_clock / native_clips.get_animation(_activity_clip).length, 1.0)
 	for bone_name: String in ["LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
 		var hand: bool = bone_name.ends_with("Hand")
 		var left: bool = bone_name.begins_with("Left")

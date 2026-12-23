@@ -74,7 +74,7 @@ func _stick() -> void:
 
 
 func _fly(kind: String) -> void:
-	var demo = load("res://scripts/ui/support_demo.gd").new()
+	var demo = load("res://scripts/ui/debug/support_demo.gd").new()
 	demo.settings = {"map_size": 1024, "seed": 7, "mood": "day"}
 	demo.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(demo)

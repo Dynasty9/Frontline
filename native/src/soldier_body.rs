@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::collections::HashMap;
 
 use godot::classes::Node3D;
 use godot::prelude::*;
@@ -6,9 +7,10 @@ use godot::prelude::*;
 use crate::ground_view::GroundView;
 
 // as Soldier
-const LIFE_ALIVE: i32 = 0;
+pub(crate) const LIFE_ALIVE: i32 = 0;
 const LIFE_DOWNED: i32 = 1;
-const LIFE_HIDDEN: i32 = 5;
+pub(crate) const LIFE_DEAD: i32 = 2;
+pub(crate) const LIFE_HIDDEN: i32 = 5;
 const POST_STAND: i32 = 0;
 const POST_CROUCH: i32 = 1;
 const POST_PRONE: i32 = 2;
@@ -76,6 +78,9 @@ const WALKED_STUCK: i64 = 3;
 const WALKED_ARRIVED: i64 = 4;
 const WALKED_SCRIPTS: i64 = 5;
 const WALKED_BLOCKED: i64 = 6;
+/// or'd with one of those: he's on ground whose height he found here (floor_y),
+/// not asked of Soldier._ground
+const WALKED_FLOOR: i64 = 8;
 /// and above them: `vaulting` is as WALKED_VAULTING says; he slid into
 /// cover; path_i moved on (to the answer's bits from 8 up)
 const WALKED_VAULT_SET: i64 = 16;
@@ -145,6 +150,8 @@ struct Man {
     has_target: bool,
     has_forced: bool,
     sees_any: bool,
+    /// and nothing of it is anything he'd fire at (a tank, from a rifleman)
+    sees_no_mark: bool,
     vaulting: bool,
     /// a machine gunner, or on a gun not his own
     gunner: bool,
@@ -199,6 +206,16 @@ struct Man {
     team: i32,
     posture_now: i32,
     at_cover_now: bool,
+    /// what shows of him to a man looking (Soldier.exposed_points), copied
+    /// as the script writes it: peek_up, blind, cover_type, cover_h,
+    /// cover_n, lean_dir, and whether the gun he's on is a machine-gun nest
+    show_peek: bool,
+    show_blind: bool,
+    show_cover_type: i32,
+    show_cover_h: f64,
+    show_cover_n: Vector3,
+    show_lean: Vector3,
+    show_nest: bool,
     last_shot_now: f64,
     /// his walking step's own (SoldierBody.walk): a nervous man's beat of
     /// hesitation before he moves out, the stuck watchdog's time and where
@@ -208,7 +225,11 @@ struct Man {
     stuck_t: f64,
     stuck_p: Vector3,
     slide_cd: f64,
+    /// the ground's height where his last step took him (walk)
+    floor_y: f64,
     last_dir: Vector3,
+    /// out of the battle (Entity.gone)
+    gone: bool,
     /// the Soldier himself, and his route (Soldier.path, as his setter
     /// leaves it), for walk()
     me: Option<Gd<Node3D>>,
@@ -242,6 +263,7 @@ impl Default for Man {
             has_target: false,
             has_forced: false,
             sees_any: false,
+            sees_no_mark: false,
             vaulting: false,
             gunner: false,
             reach: -1.0,
@@ -282,12 +304,21 @@ impl Default for Man {
             team: -1,
             posture_now: POST_STAND,
             at_cover_now: false,
+            show_peek: false,
+            show_blind: false,
+            show_cover_type: COV_NONE,
+            show_cover_h: 0.0,
+            show_cover_n: Vector3::ZERO,
+            show_lean: Vector3::ZERO,
+            show_nest: false,
             last_shot_now: -99.0,
             hesit_t: 0.0,
             stuck_t: 0.0,
             stuck_p: Vector3::ZERO,
             slide_cd: 0.0,
+            floor_y: 0.0,
             last_dir: Vector3::FORWARD,
+            gone: false,
             me: None,
             path: None,
         }
@@ -309,6 +340,14 @@ struct SquadRow {
     owner: Option<InstanceId>,
     /// the man leading it
     leader: Option<Row>,
+    /// its men, in the order they joined (Squad.members; a man puts himself
+    /// on it and takes himself off as his squad is set)
+    roll: Vec<Row>,
+    /// running from a lost fight (Squad.drill)
+    routed: bool,
+    /// where its middle is, and the world time that was worked out for
+    middle: Vector3,
+    middle_t: f64,
 }
 
 impl Default for SquadRow {
@@ -321,6 +360,10 @@ impl Default for SquadRow {
             combat: false,
             owner: None,
             leader: None,
+            roll: Vec::new(),
+            routed: false,
+            middle: Vector3::ZERO,
+            middle_t: -1.0,
         }
     }
 }
@@ -328,7 +371,7 @@ impl Default for SquadRow {
 /// A row of one of the tables: its index, and which use of that index (a
 /// freed row is reused, and a man may outlive his squad's handle).
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct Row {
+pub(crate) struct Row {
     slot: usize,
     gen: u32,
 }
@@ -345,6 +388,8 @@ struct Table {
     squads: Vec<SquadRow>,
     squads_gen: Vec<u32>,
     free_squads: Vec<usize>,
+    /// each Squad's row, by the Squad itself
+    squad_slots: HashMap<InstanceId, usize>,
 }
 
 thread_local! {
@@ -393,6 +438,65 @@ impl Table {
         m.squad
             .filter(|r| self.squads_gen[r.slot] == r.gen)
             .map(|r| &self.squads[r.slot])
+    }
+
+    /// Puts the man in this slot on a squad's roll, and takes him off the one
+    /// he was on.
+    fn join(&mut self, slot: usize, squad: Option<Row>) {
+        let me = Row {
+            slot,
+            gen: self.men_gen[slot],
+        };
+        let was = self.men[slot].squad;
+        if was != squad {
+            if let Some(r) = was.filter(|r| self.squads_gen[r.slot] == r.gen) {
+                self.squads[r.slot].roll.retain(|m| *m != me);
+            }
+        }
+        self.men[slot].squad = squad;
+        if let Some(r) = squad.filter(|r| self.squads_gen[r.slot] == r.gen) {
+            let roll = &mut self.squads[r.slot].roll;
+            if !roll.contains(&me) {
+                roll.push(me);
+            }
+        }
+    }
+
+    /// The men on a squad's roll who are still about.
+    fn men_of(&self, squad: usize) -> impl Iterator<Item = &Man> {
+        (self.squads[squad].roll.iter())
+            .filter(|r| self.men_gen[r.slot] == r.gen)
+            .map(|r| &self.men[r.slot])
+            .filter(|m| !m.gone)
+    }
+
+    /// Where a squad's middle is (Squad.centroid): its men's, but the dead
+    /// and the hidden, kept for the rest of the tick. `alone` with none.
+    fn middle(&mut self, squad: usize, time: f64, alone: Vector3) -> Vector3 {
+        let s = &self.squads[squad];
+        if s.middle_t == time {
+            return s.middle;
+        }
+        let mut sum = Vector3::ZERO;
+        let mut n = 0;
+        for m in self.men_of(squad) {
+            if m.life == LIFE_DEAD || m.life == LIFE_HIDDEN {
+                continue;
+            }
+            if let Some(e) = m.me.as_ref().filter(|e| e.is_instance_valid()) {
+                sum += e.get_position();
+                n += 1;
+            }
+        }
+        let s = &mut self.squads[squad];
+        s.middle_t = time;
+        s.middle = if n == 0 {
+            alone
+        } else {
+            let n = n as f32;
+            Vector3::new(sum.x / n, sum.y / n, sum.z / n)
+        };
+        s.middle
     }
 
     /// Whether the man in this slot leads his squad.
@@ -470,16 +574,7 @@ impl Table {
     /// settled man has not moved since his last full tick).
     fn settle(&mut self, slot: usize, dt: f64, time: f64) -> Result<bool, usize> {
         let m = &self.men[slot];
-        if m.life != LIFE_ALIVE
-            || m.on_task
-            || m.think_t - dt <= 0.0
-            || m.special
-            || m.dazed_t > 0.0
-            || m.dive_t > 0.0
-            || m.act_t > 0.0
-            || m.flinch_t > 0.0
-            || m.ctl
-        {
+        if m.needs_script(dt) {
             self.men[slot].every_now = 0;
             return Ok(false);
         }
@@ -512,6 +607,38 @@ impl Table {
 }
 
 impl Man {
+    fn needs_script(&self, dt: f64) -> bool {
+        self.life != LIFE_ALIVE
+            || self.on_task
+            || self.think_t - dt <= 0.0
+            || self.special
+            || self.dazed_t > 0.0
+            || self.dive_t > 0.0
+            || self.act_t > 0.0
+            || self.flinch_t > 0.0
+            || self.ctl
+    }
+
+    fn take_fight_dt(&mut self, dt: f64, every: i32) -> f64 {
+        self.every_now = 0;
+        if every == 1 {
+            let all = self.quiet_dt + dt;
+            self.quiet_dt = 0.0;
+            return all;
+        }
+        if self.quiet_n < 0 {
+            self.quiet_n = self.eid % 6; // spread the men across the ticks
+        }
+        self.quiet_n += 1;
+        self.quiet_dt += dt;
+        if self.quiet_n % every != 0 {
+            return 0.0;
+        }
+        let all = self.quiet_dt;
+        self.quiet_dt = 0.0;
+        all
+    }
+
     /// His weapon reaches the spot (the test Soldier._weapon_tick_work makes
     /// before he aims at his squad's covering fire).
     fn reaches(&self, x: f64, z: f64) -> bool {
@@ -565,9 +692,11 @@ impl Man {
         {
             return true;
         }
+        // (what he sees but would never fire at doesn't keep him on every
+        // tick: he only takes on something new at his next look, a full tick)
         !self.has_target
             && !self.has_forced
-            && !self.sees_any
+            && (!self.sees_any || self.sees_no_mark)
             && self.cf_until <= time
             && squad_cf <= time
             && !self.gunner
@@ -709,6 +838,44 @@ impl Man {
     }
 }
 
+/// The row of the soldier this is (his body is his for life), if he is one.
+pub(crate) fn row_of(man: &Gd<Node3D>) -> Option<Row> {
+    let body = man.get("body").try_to::<Gd<SoldierBody>>().ok()?;
+    let row = body.bind().row;
+    Some(row)
+}
+
+/// A neighbour's current side and life, even if he changed sides or
+/// fell after the grid was built. A reused slot is no longer his.
+pub(crate) fn neighbour(row: Row) -> Option<(i32, i32)> {
+    TABLE.with_borrow(|t| {
+        let m = &t.men[row.slot];
+        (t.men_gen[row.slot] == row.gen).then_some((m.team, m.life))
+    })
+}
+
+/// A shot can only suppress a living man on another side. He may have
+/// fallen or changed sides since the grid was built. Leave unknown rows
+/// for the caller to check.
+pub(crate) fn skips_round(man: Row, team: i32) -> bool {
+    neighbour(man).is_some_and(|(side, life)| side == team || life != LIFE_ALIVE)
+}
+
+/// The row of the squad of the man in this row, if his life is `life`: None
+/// if it isn't or he has none, Err if either row has since been freed.
+pub(crate) fn squad_row(man: Row, life: i32) -> Result<Option<Row>, ()> {
+    TABLE.with_borrow(|t| {
+        if t.men_gen[man.slot] != man.gen {
+            return Err(());
+        }
+        let m = &t.men[man.slot];
+        match m.squad {
+            Some(r) if t.squads_gen[r.slot] != r.gen => Err(()),
+            squad => Ok(squad.filter(|_| m.life == life)),
+        }
+    })
+}
+
 /// Has the squad in this row work out whether it is in contact this tick
 /// (Squad.in_combat, which refreshes the row's copy). The table must not be
 /// borrowed: the squad's script sets the copy.
@@ -771,6 +938,11 @@ fn free_row(row: Row, men: bool) {
     let _ = TABLE.try_with(|t| {
         if let Ok(mut t) = t.try_borrow_mut() {
             let t = &mut *t;
+            if men {
+                t.join(row.slot, None); // (off his squad's roll)
+            } else if let Some(owner) = t.squads[row.slot].owner {
+                t.squad_slots.remove(&owner);
+            }
             let (gen, free) = if men {
                 (&mut t.men_gen, &mut t.free_men)
             } else {
@@ -805,6 +977,56 @@ pub(crate) fn let_go_of_the_engine() {
     });
 }
 
+const POST_LEAN_L: i32 = 3;
+const POST_LEAN_R: i32 = 4;
+const COVER_PRONE_MAX: f64 = 0.62; // Cover.PRONE_MAX
+const COVER_KNEEL_MAX: f64 = 1.12; // Cover.KNEEL_MAX
+
+/// What shows of the man in this row to a man looking at him
+/// (Soldier.exposed_points, sum for sum in a Vector3's floats, its heights
+/// summed in double as GDScript's floats are): one or two points, or None if
+/// his row has gone or he has no node.
+pub(crate) fn shown_points(row: Row) -> Option<([Vector3; 2], usize)> {
+    TABLE.with_borrow(|t| {
+        if t.men_gen[row.slot] != row.gen {
+            return None;
+        }
+        let m = &t.men[row.slot];
+        let p = m.me.as_ref()?.get_position();
+        let up = |h: f64| p + Vector3::new(0.0, h as f32, 0.0);
+        let one = |v: Vector3| Some(([v, v], 1));
+        let two = |a: Vector3, b: Vector3| Some(([a, b], 2));
+        if m.life == LIFE_DOWNED || m.life == LIFE_DEAD {
+            return one(up(0.22));
+        }
+        let h = m.show_cover_h;
+        // Soldier._over: at a low barrier with some height, on no gun
+        if m.at_cover_now && m.show_cover_type == COV_LOW && h > 0.0 && !m.mounted {
+            if m.show_peek && !m.show_blind {
+                // only his head and shoulders show over the top
+                let top = p + m.show_cover_n * 0.1;
+                return two(
+                    top + Vector3::new(0.0, (h + 0.1) as f32, 0.0),
+                    top + Vector3::new(0.0, (h + 0.26) as f32, 0.0),
+                );
+            }
+            if m.posture_now == POST_PRONE {
+                return one(up(0.22));
+            }
+            if (COVER_PRONE_MAX..COVER_KNEEL_MAX).contains(&h) {
+                return two(up(h - 0.34), up(h - 0.16));
+            }
+        }
+        match m.posture_now {
+            POST_CROUCH if m.mounted && m.show_nest => two(up(1.15), up(1.35)),
+            POST_CROUCH => two(up(0.8), up(1.05)),
+            POST_PRONE => one(up(0.25)),
+            POST_LEAN_L | POST_LEAN_R => one(p + m.show_lean * 0.65 + Vector3::new(0.0, 1.45, 0.0)),
+            _ => two(up(1.3), up(1.6)),
+        }
+    })
+}
+
 /// One squad's row in the table; the Squad holds it for life.
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
@@ -817,6 +1039,10 @@ pub struct SquadBody {
     combat_t: PhantomVar<f64>,
     #[var(get = get_combat, set = set_combat)]
     combat: PhantomVar<bool>,
+    #[var(get = get_routed, set = set_routed)]
+    routed: PhantomVar<bool>,
+    #[var(get = get_middle_t, set = set_middle_t)]
+    middle_t: PhantomVar<f64>,
 }
 
 #[godot_api]
@@ -828,6 +1054,8 @@ impl IRefCounted for SquadBody {
             cover_fire_until: PhantomVar::default(),
             combat_t: PhantomVar::default(),
             combat: PhantomVar::default(),
+            routed: PhantomVar::default(),
+            middle_t: PhantomVar::default(),
         }
     }
 }
@@ -842,6 +1070,8 @@ row_api!(SquadBody, squads, [
     cover_fire_until, get_cover_fire_until, set_cover_fire_until: f64;
     combat_t, get_combat_t, set_combat_t: f64;
     combat, get_combat, set_combat: bool;
+    routed, get_routed, set_routed: bool;
+    middle_t, get_middle_t, set_middle_t: f64;
 ]
     /// The man leading it (none: nobody).
     #[func]
@@ -862,11 +1092,103 @@ row_api!(SquadBody, squads, [
         });
     }
 
+    #[constant]
+    const SHORTLIST: i32 = 4;
+
+    /// Which of a squad's contacts (Squad._tp_pos, _tp_t) it has had word of
+    /// in the last `max_age` seconds and within `reach` of `origin` on the
+    /// ground, by their places in its lists, the nearest first (those as far
+    /// off as each other in the lists' order). For a sector check keep
+    /// just the first four: three threats and a spare if one has fallen.
+    #[func]
+    fn nearest_contacts(
+        at: PackedVector3Array,
+        seen: PackedFloat64Array,
+        origin: Vector3,
+        now: f64,
+        max_age: f64,
+        reach: f64,
+        shortlist: bool,
+    ) -> PackedInt32Array {
+        let (ox, oz) = (f64::from(origin.x), f64::from(origin.z));
+        let candidates = at.as_slice().iter()
+            .zip(seen.as_slice())
+            .enumerate()
+            .filter_map(|(i, (p, t))| {
+                if now - t > max_age {
+                    return None;
+                }
+                let (dx, dz) = (f64::from(p.x) - ox, f64::from(p.z) - oz);
+                let d2 = dx * dx + dz * dz;
+                (d2 <= reach * reach).then_some((d2, i as i32))
+            });
+        if shortlist {
+            let mut best = [(f64::INFINITY, i32::MAX); Self::SHORTLIST as usize];
+            let mut len = 0;
+            for candidate in candidates {
+                if candidate >= best[best.len() - 1] {
+                    continue;
+                }
+                let mut i = len.min(best.len() - 1);
+                while i > 0 && candidate < best[i - 1] {
+                    best[i] = best[i - 1];
+                    i -= 1;
+                }
+                best[i] = candidate;
+                len = (len + 1).min(best.len());
+            }
+            return best[..len].iter().map(|&(_, i)| i).collect();
+        }
+        let mut near: Vec<_> = candidates.collect();
+        near.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        near.iter().map(|&(_, i)| i).collect()
+    }
+
     /// The squad to ask when the copy is out of date.
     #[func]
     fn set_owner(&mut self, owner: Gd<Object>) {
         let slot = self.row.slot;
-        TABLE.with_borrow_mut(|t| t.squads[slot].owner = Some(owner.instance_id()));
+        let id = owner.instance_id();
+        TABLE.with_borrow_mut(|t| {
+            t.squads[slot].owner = Some(id);
+            t.squad_slots.insert(id, slot);
+        });
+    }
+
+    /// Where its middle is this tick (Squad.centroid); `alone`: with nobody
+    /// left to take it from.
+    #[func]
+    fn middle(&self, time: f64, alone: Vector3) -> Vector3 {
+        let slot = self.row.slot;
+        TABLE.with_borrow_mut(|t| t.middle(slot, time, alone))
+    }
+
+    /// How many of `squads` (the Squads of its side, itself among them) have
+    /// their middle within `reach` of `at` on the ground, not routed and with
+    /// someone still standing, up to three. Their middles are kept for the
+    /// rest of the tick, as `middle` keeps one: every one that could count is
+    /// worked out, three friends found or not, so that what a squad's middle
+    /// is later in the tick doesn't hang on who its neighbours were.
+    #[func]
+    fn friends_near(&self, squads: VarArray, at: Vector3, reach: f64, time: f64) -> i32 {
+        let me = self.row.slot;
+        TABLE.with_borrow_mut(|t| {
+            let mut n = 0;
+            for squad in squads.iter_shared() {
+                let id = squad.object_id_unchecked();
+                let Some(&o) = id.and_then(|id| t.squad_slots.get(&id)) else {
+                    continue;
+                };
+                if o == me || t.squads[o].routed || !t.men_of(o).any(|m| m.life == LIFE_ALIVE) {
+                    continue;
+                }
+                let c = t.middle(o, time, Vector3::ZERO);
+                if n < 3 && f64::from(flat_len(c - at)) < reach {
+                    n += 1;
+                }
+            }
+            n
+        })
     }
 );
 
@@ -879,7 +1201,7 @@ row_api!(SquadBody, squads, [
 #[class(base=RefCounted)]
 pub struct SoldierBody {
     base: Base<RefCounted>,
-    row: Row,
+    pub(crate) row: Row,
     #[var(get = get_doing_t, set = set_doing_t)]
     doing_t: PhantomVar<f64>,
     #[var(get = get_suppression, set = set_suppression)]
@@ -906,6 +1228,8 @@ pub struct SoldierBody {
     frozen: PhantomVar<bool>,
     #[var(get = get_life, set = set_life)]
     life: PhantomVar<i32>,
+    #[var(get = get_gone, set = set_gone)]
+    gone: PhantomVar<bool>,
     #[var(get = get_posture, set = set_posture)]
     posture: PhantomVar<i32>,
     #[var(get = get_on_task, set = set_on_task)]
@@ -928,6 +1252,8 @@ pub struct SoldierBody {
     has_forced: PhantomVar<bool>,
     #[var(get = get_sees_any, set = set_sees_any)]
     sees_any: PhantomVar<bool>,
+    #[var(get = get_sees_no_mark, set = set_sees_no_mark)]
+    sees_no_mark: PhantomVar<bool>,
     #[var(get = get_vaulting, set = set_vaulting)]
     vaulting: PhantomVar<bool>,
     #[var(get = get_gunner, set = set_gunner)]
@@ -996,6 +1322,20 @@ pub struct SoldierBody {
     team: PhantomVar<i32>,
     #[var(get = get_posture_now, set = set_posture_now)]
     posture_now: PhantomVar<i32>,
+    #[var(get = get_show_peek, set = set_show_peek)]
+    show_peek: PhantomVar<bool>,
+    #[var(get = get_show_blind, set = set_show_blind)]
+    show_blind: PhantomVar<bool>,
+    #[var(get = get_show_cover_type, set = set_show_cover_type)]
+    show_cover_type: PhantomVar<i32>,
+    #[var(get = get_show_cover_h, set = set_show_cover_h)]
+    show_cover_h: PhantomVar<f64>,
+    #[var(get = get_show_cover_n, set = set_show_cover_n)]
+    show_cover_n: PhantomVar<Vector3>,
+    #[var(get = get_show_lean, set = set_show_lean)]
+    show_lean: PhantomVar<Vector3>,
+    #[var(get = get_show_nest, set = set_show_nest)]
+    show_nest: PhantomVar<bool>,
     #[var(get = get_at_cover_now, set = set_at_cover_now)]
     at_cover_now: PhantomVar<bool>,
     #[var(get = get_last_shot_now, set = set_last_shot_now)]
@@ -1031,6 +1371,7 @@ impl IRefCounted for SoldierBody {
             eid: PhantomVar::default(),
             frozen: PhantomVar::default(),
             life: PhantomVar::default(),
+            gone: PhantomVar::default(),
             posture: PhantomVar::default(),
             on_task: PhantomVar::default(),
             special: PhantomVar::default(),
@@ -1042,6 +1383,7 @@ impl IRefCounted for SoldierBody {
             has_target: PhantomVar::default(),
             has_forced: PhantomVar::default(),
             sees_any: PhantomVar::default(),
+            sees_no_mark: PhantomVar::default(),
             vaulting: PhantomVar::default(),
             gunner: PhantomVar::default(),
             reach: PhantomVar::default(),
@@ -1076,6 +1418,13 @@ impl IRefCounted for SoldierBody {
             flags: PhantomVar::default(),
             team: PhantomVar::default(),
             posture_now: PhantomVar::default(),
+            show_peek: PhantomVar::default(),
+            show_blind: PhantomVar::default(),
+            show_cover_type: PhantomVar::default(),
+            show_cover_h: PhantomVar::default(),
+            show_cover_n: PhantomVar::default(),
+            show_lean: PhantomVar::default(),
+            show_nest: PhantomVar::default(),
             at_cover_now: PhantomVar::default(),
             last_shot_now: PhantomVar::default(),
             hesit_t: PhantomVar::default(),
@@ -1107,6 +1456,7 @@ row_api!(SoldierBody, men, [
     eid, get_eid, set_eid: i32;
     frozen, get_frozen, set_frozen: bool;
     life, get_life, set_life: i32;
+    gone, get_gone, set_gone: bool;
     posture, get_posture, set_posture: i32;
     on_task, get_on_task, set_on_task: bool;
     special, get_special, set_special: bool;
@@ -1118,6 +1468,7 @@ row_api!(SoldierBody, men, [
     has_target, get_has_target, set_has_target: bool;
     has_forced, get_has_forced, set_has_forced: bool;
     sees_any, get_sees_any, set_sees_any: bool;
+    sees_no_mark, get_sees_no_mark, set_sees_no_mark: bool;
     vaulting, get_vaulting, set_vaulting: bool;
     gunner, get_gunner, set_gunner: bool;
     reach, get_reach, set_reach: f64;
@@ -1152,6 +1503,13 @@ row_api!(SoldierBody, men, [
     flags, get_flags, set_flags: i32;
     team, get_team, set_team: i32;
     posture_now, get_posture_now, set_posture_now: i32;
+    show_peek, get_show_peek, set_show_peek: bool;
+    show_blind, get_show_blind, set_show_blind: bool;
+    show_cover_type, get_show_cover_type, set_show_cover_type: i32;
+    show_cover_h, get_show_cover_h, set_show_cover_h: f64;
+    show_cover_n, get_show_cover_n, set_show_cover_n: Vector3;
+    show_lean, get_show_lean, set_show_lean: Vector3;
+    show_nest, get_show_nest, set_show_nest: bool;
     at_cover_now, get_at_cover_now, set_at_cover_now: bool;
     last_shot_now, get_last_shot_now, set_last_shot_now: f64;
     hesit_t, get_hesit_t, set_hesit_t: f64;
@@ -1160,6 +1518,16 @@ row_api!(SoldierBody, men, [
     slide_cd, get_slide_cd, set_slide_cd: f64;
     last_dir, get_last_dir, set_last_dir: Vector3;
 ]
+    /// What shows of him to a man looking (shown_points): what
+    /// Soldier.exposed_points gives, worked out from his row.
+    #[func]
+    fn shown(&self) -> PackedVector3Array {
+        match shown_points(self.row) {
+            Some((pts, n)) => pts[..n].iter().copied().collect(),
+            None => PackedVector3Array::new(),
+        }
+    }
+
     /// His row in the table, for the world's list of rows to run.
     #[func]
     fn slot(&self) -> i32 {
@@ -1247,7 +1615,8 @@ row_api!(SoldierBody, men, [
     /// floats are). He's moved and turned here. What only the scripts can do
     /// they're asked, with nothing of the table borrowed: whether a low wall
     /// is in his way (_barrier_ahead), a step the native cells can't decide
-    /// (_step_ok), the ground's height when his is out of date (_ground;
+    /// (_step_ok), the ground's height when his is out of date and it isn't
+    /// the open ground's (GroundView.height, else Soldier._ground;
     /// `gy` and `gy_t` are Soldier._gy and _gy_t) and his turn on a gun post
     /// (_face). Where the step needs more than that (a door may be in the
     /// way, trench works or trench ground near him, no ground held) it's
@@ -1387,8 +1756,21 @@ row_api!(SoldierBody, men, [
             return out | WALKED_BLOCKED;
         }
         let floor_y = if hilly || time > gy_t {
-            me.set_position(next);
-            me.call("_ground", &[]).try_to::<f64>().unwrap_or(gy)
+            let found = if hilly {
+                if !ground.bind().lent() {
+                    me.call("_lend_heights", &[]);
+                }
+                ground.bind().height(next)
+            } else {
+                None
+            };
+            if let Some(y) = found {
+                out |= WALKED_FLOOR;
+                y
+            } else {
+                me.set_position(next);
+                me.call("_ground", &[]).try_to::<f64>().unwrap_or(gy)
+            }
         } else {
             gy
         };
@@ -1410,6 +1792,7 @@ row_api!(SoldierBody, men, [
         // slide into cover when dashing under fire
         TABLE.with_borrow_mut(|t| {
             let m = &mut t.men[slot];
+            m.floor_y = floor_y;
             if flags & WALK_COVER != 0
                 && m.move_mode >= 1
                 && pi == n - 1
@@ -1427,11 +1810,19 @@ row_api!(SoldierBody, men, [
         out | WALKED_TRUE
     }
 
+    /// The height of the ground his last step (walk) took him to: with
+    /// WALKED_FLOOR, what Soldier._ground would have found there.
+    #[func]
+    fn floor_y(&self) -> f64 {
+        let slot = self.row.slot;
+        TABLE.with_borrow(|t| t.men[slot].floor_y)
+    }
+
     #[func]
     fn set_squad(&mut self, squad: Option<Gd<SquadBody>>) {
         let slot = self.row.slot;
         let row = squad.map(|s| s.bind().row);
-        TABLE.with_borrow_mut(|t| t.men[slot].squad = row);
+        TABLE.with_borrow_mut(|t| t.join(slot, row));
     }
 
     /// How often his fight tick runs: every tick (1), or every ALERT_EVERY
@@ -1440,6 +1831,21 @@ row_api!(SoldierBody, men, [
     fn fight_every(&self, time: f64) -> i32 {
         let slot = self.row.slot;
         with_squads(time, |t| t.every(&t.men[slot], time))
+    }
+
+    /// Most men coming out of upkeep are due only their fight tick. Check
+    /// again at their turn: an earlier shot may have made one flinch. On
+    /// -1 leave both clocks untouched for Soldier._alive's full path.
+    #[func]
+    fn ready_fight(&mut self, dt: f64) -> f64 {
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[self.row.slot];
+            if m.every_now == 0 || m.needs_script(dt) {
+                return -1.0;
+            }
+            m.think_t -= dt;
+            m.take_fight_dt(dt, m.every_now)
+        })
     }
 
     /// The time this tick's fight tick should cover: 0 to skip it.
@@ -1454,23 +1860,7 @@ row_api!(SoldierBody, men, [
                 t.every(m, time)?
             };
             let m = &mut t.men[slot];
-            m.every_now = 0;
-            if every == 1 {
-                let all = m.quiet_dt + dt;
-                m.quiet_dt = 0.0;
-                return Ok(all);
-            }
-            if m.quiet_n < 0 {
-                m.quiet_n = m.eid % 6; // spread the men across the ticks
-            }
-            m.quiet_n += 1;
-            m.quiet_dt += dt;
-            if m.quiet_n % every != 0 {
-                return Ok(0.0);
-            }
-            let all = m.quiet_dt;
-            m.quiet_dt = 0.0;
-            Ok(all)
+            Ok(m.take_fight_dt(dt, every))
         })
     }
 
@@ -1533,7 +1923,20 @@ row_api!(SoldierBody, men, [
     fn grid_rows(slots: PackedInt32Array, men: VarArray, time: f64) -> VarArray {
         let slots = slots.as_slice();
         let n = slots.len().min(men.len());
+        // (the men come across in runs, between one left out and the next:
+        // taking each from one list, checking he is a Node3D and adding him
+        // to the other cost more than reading where they all stand)
+        let mut all = VarArray::new();
+        all.extend_array(&men);
         let mut ents = VarArray::new();
+        let mut run = 0;
+        let mut keep = |from: usize, to: usize| {
+            if from == 0 && to == all.len() {
+                ents = all.clone();
+            } else if from < to {
+                ents.extend_array(&all.subarray_shallow(from..to, None));
+            }
+        };
         let mut xz: Vec<f64> = Vec::with_capacity(n * 2);
         let mut team: Vec<i32> = Vec::with_capacity(n);
         let mut meta: Vec<i32> = Vec::with_capacity(n * 3);
@@ -1541,15 +1944,15 @@ row_api!(SoldierBody, men, [
         TABLE.with_borrow(|t| {
             for (k, &slot) in slots.iter().enumerate().take(n) {
                 let m = &t.men[slot as usize];
-                if m.life == LIFE_HIDDEN {
-                    continue;
-                }
-                let v = men.at(k);
-                let Ok(e) = v.try_to::<Gd<Node3D>>() else {
+                // (his row holds the Soldier himself: no need to look at
+                // what the list has for him)
+                let me = (m.me.as_ref()).filter(|e| m.life != LIFE_HIDDEN && e.is_instance_valid());
+                let Some(e) = me else {
+                    keep(run, k);
+                    run = k + 1;
                     continue;
                 };
                 let pos = e.get_position();
-                ents.push(&v);
                 xz.push(pos.x as f64);
                 xz.push(pos.z as f64);
                 team.push(m.team);
@@ -1570,6 +1973,7 @@ row_api!(SoldierBody, men, [
                 }
             }
         });
+        keep(run, n);
         let count = team.len();
         let mut out = VarArray::new();
         out.push(&ents.to_variant());

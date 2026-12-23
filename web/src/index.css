@@ -11,7 +11,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* The game's own palette (scripts/ui/ui_kit.gd and the splash), so the site
+/* The game's own palette (scripts/ui/kit/ui_kit.gd and the splash), so the site
    and the menu look like one thing. The game is dark only, and so is this. */
 @theme inline {
     --font-sans: Bahnschrift, "Barlow", "Segoe UI", system-ui, sans-serif;

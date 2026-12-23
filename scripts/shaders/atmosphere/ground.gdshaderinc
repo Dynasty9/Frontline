@@ -6,6 +6,175 @@ varying float rock_damp;
 
 // BACKDROP_HEIGHT
 
+// The ground's colour cache (GroundCache): what the colour work below worked
+// out, baked once into rings round the camera, each a layer of three texture
+// arrays at twice the last one's spacing, laid out by world position and
+// wrapping round (a clipmap), so as the camera moves only the strip it moves
+// onto is baked again. Steep faces, the water's edges and anything nearer
+// than ground_cache_near are worked out every frame as before.
+const float GROUND_CACHE_STEEP = 0.7;
+#ifdef GROUND_BAKE
+// where the camera was as the tile was baked (GroundCache keeps tiles baked
+// from a camera near where it is now): the fades with distance below
+uniform vec3 ground_bake_eye = vec3(0.0);
+#endif
+// How far the camera is from here, for what fades with distance (the bake
+// from far above: as from the camera that will see it).
+float ground_view_d(vec3 at, vec3 cam) {
+#ifdef GROUND_BAKE
+	return distance(ground_bake_eye, at);
+#else
+	return distance(cam, at);
+#endif
+}
+#ifdef GROUND_BAKE
+uniform int ground_bake_pass = 0;
+// four opaque passes, RGB each (what the bake clears to, 0, reads as "not kept"):
+// [col.rgb] / [ao, rough, spec + 2 where it's kept] / [n.x, n.z, puddle] /
+// [rock_damp, wet_k, ring_on + grey's 16ths]
+vec3 ground_bake_pack(vec3 col, float ao, vec3 n, float rough, float spec, float pud, float damp, float wet_k, float ring_on, float grey, bool keep) {
+	if (ground_bake_pass == 0) {
+		return col;
+	}
+	if (ground_bake_pass == 1) {
+		return vec3(ao, rough, clamp(spec, 0.0, 1.0) + (keep ? 2.0 : 0.0));
+	}
+	if (ground_bake_pass == 2) {
+		return vec3(n.x * 0.5 + 0.5, n.z * 0.5 + 0.5, pud);
+	}
+	return vec3(damp, wet_k, clamp(ring_on, 0.0, 1.0) * 0.5 + floor(clamp(grey, 0.0, 1.0) * 15.0 + 0.5));
+}
+#endif
+#ifdef GROUND_CACHE
+uniform sampler2DArray ground_cache_a : filter_linear, repeat_enable;
+uniform sampler2DArray ground_cache_b : filter_linear, repeat_enable;
+uniform sampler2DArray ground_cache_c : filter_linear, repeat_enable;
+uniform sampler2DArray ground_cache_d : filter_linear, repeat_enable;
+// how much of each ring has been baked: a tile a texel, wrapping as the rings do
+uniform sampler2DArray ground_cache_ready : filter_nearest, repeat_enable;
+// each ring: the middle it's baked round (x, z), its spacing, and how far
+// from the middle it reaches (0: not yet)
+uniform vec4 ground_cache_rings[GROUND_CACHE_RINGS];
+uniform float ground_cache_size = 1024.0;  // texels across a ring
+uniform float ground_cache_near = 20.0;
+// the most a cache texel may be across, in pixels' footprints on the ground
+uniform float ground_cache_sharp = 1.25;
+// and the finest, likewise (GroundCache.FLOOR)
+uniform float ground_cache_floor = 0.5;
+// (measuring: what's read from the cache tinted red)
+uniform bool ground_cache_tint = false;
+
+// The colour read through a Catmull-Rom cubic (in five bilinear reads), not
+// plain bilinear: the bake has already filtered to its texel, and bilinear
+// blurred by about a texel again, a second softening the live ground hasn't
+// (distant turf kept three quarters of its grain, on the Mac).
+vec3 ground_cache_sharp_read(sampler2DArray tex, vec3 uv) {
+	float size = ground_cache_size;
+	vec2 at = uv.xy * size;
+	vec2 t1 = floor(at - 0.5) + 0.5;
+	vec2 f = at - t1;
+	vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+	vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+	vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+	vec2 w3 = f * f * (-0.5 + 0.5 * f);
+	vec2 w12 = w1 + w2;
+	vec2 t0 = (t1 - 1.0) / size;
+	vec2 t3 = (t1 + 2.0) / size;
+	vec2 t12 = (t1 + w2 / w12) / size;
+	vec3 c = textureLod(tex, vec3(t12.x, t0.y, uv.z), 0.0).rgb * (w12.x * w0.y);
+	c += textureLod(tex, vec3(t0.x, t12.y, uv.z), 0.0).rgb * (w0.x * w12.y);
+	c += textureLod(tex, vec3(t12, uv.z), 0.0).rgb * (w12.x * w12.y);
+	c += textureLod(tex, vec3(t3.x, t12.y, uv.z), 0.0).rgb * (w3.x * w12.y);
+	c += textureLod(tex, vec3(t12.x, t3.y, uv.z), 0.0).rgb * (w12.x * w3.y);
+	float w = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+	return max(c / w, vec3(0.0));
+}
+
+bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out float ao, out vec3 n, out float rough, out float spec, out float pud, out float damp, out float wet_k, out float ring_on, out float grey) {
+	col = vec3(0.0); ao = 1.0; n = vec3(0.0, 1.0, 0.0); rough = 1.0; spec = 0.5; pud = 0.0; damp = 0.0; wet_k = 0.0; ring_on = 0.0; grey = 0.0;
+	if (dist < ground_cache_near) {
+		return false;
+	}
+	// A pixel's footprint on the ground is long and thin where the ground is
+	// seen at a slant: the ring is picked by its width (the finest detail the
+	// pixel can still show), and up to four taps along its length average what
+	// it covers that way, as the hardware's anisotropic filtering does for the
+	// ground's own textures. (Picked by its length, distant ground came out
+	// soft across: the grain of the turf and the small stones smoothed away.)
+	float lx = length(fdx);
+	float ly = length(fdy);
+	vec2 along = lx > ly ? fdx : fdy;
+	float footprint = max(min(lx, ly), 1e-5);
+	float reach_out = 0.5 * max(lx, ly);
+	for (int i = 0; i < GROUND_CACHE_RINGS; i++) {
+		vec4 ring = ground_cache_rings[i];
+		vec2 off = abs(p - ring.xy);
+		// (three texels short of the edge, so the filtering never reaches past it)
+		// (and no finer than a pixel's footprint over the ground: the rings have
+		// no mipmaps, and a finer one would shimmer)
+		if (ring.w <= 0.0 || max(off.x, off.y) > ring.w - ring.z * 3.0 - reach_out || ring.z < footprint * ground_cache_floor) {
+			continue;
+		}
+		// (nor much coarser than one: there the bake would blur what the
+		// pixels can still show, the grain of the soil and the shapes of the
+		// stones, so it's worked out as before)
+		if (ring.z > footprint * ground_cache_sharp) {
+			return false;
+		}
+		float span = ring.z * ground_cache_size;
+		vec3 uv = vec3(p / span, float(i));
+		// every tile the filtering reaches baked (the corners of its footprint)
+		// (two texels out: the cubic reads that far)
+		float h = 2.0 * ring.z / span;
+		float ready = textureLod(ground_cache_ready, vec3(uv.xy + vec2(-h, -h), uv.z), 0.0).r;
+		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(h, h), uv.z), 0.0).r);
+		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(h, -h), uv.z), 0.0).r);
+		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(-h, h), uv.z), 0.0).r);
+		// (and the ends of the taps)
+		vec2 tap_uv = along * 0.5 / span;
+		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + tap_uv, uv.z), 0.0).r);
+		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy - tap_uv, uv.z), 0.0).r);
+		if (ready < 0.5) {
+			continue;
+		}
+		int taps = int(clamp(ceil(2.0 * reach_out / max(ring.z, footprint)), 1.0, 4.0));
+		vec3 b = vec3(0.0);
+		vec3 c = vec3(0.0);
+		vec3 a = vec3(0.0);
+		vec2 dxy = vec2(0.0);
+		for (int k = 0; k < taps; k++) {
+			vec3 tuv = vec3(uv.xy + tap_uv * ((float(k) + 0.5) / float(taps) * 2.0 - 1.0), uv.z);
+			b += textureLod(ground_cache_b, tuv, 0.0).rgb;
+			a += ground_cache_sharp_read(ground_cache_a, tuv);
+			c += textureLod(ground_cache_c, tuv, 0.0).rgb;
+			dxy += textureLod(ground_cache_d, tuv, 0.0).rg;
+		}
+		float inv = 1.0 / float(taps);
+		b *= inv;
+		// (any texel the filtering blends in not kept pulls this under 2)
+		if (b.z < 1.999) {
+			return false;
+		}
+		col = a * inv;
+		c *= inv;
+		// (the packed ring and grey from the middle only: an average would mix the packing)
+		vec3 d = vec3(dxy * inv, textureLod(ground_cache_d, uv, 0.0).b);
+		ao = b.x;
+		rough = b.y;
+		spec = b.z - 2.0;
+		vec2 nxz = c.xy * 2.0 - 1.0;
+		n = normalize(vec3(nxz.x, sqrt(max(0.0, 1.0 - dot(nxz, nxz))), nxz.y));
+		pud = c.z;
+		damp = d.x;
+		wet_k = d.y;
+		grey = floor(d.z) / 15.0;
+		ring_on = fract(d.z) * 2.0;
+		return true;
+	}
+	return false;
+}
+#endif
+
 float dfm(vec2 p) {
 	if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) { return backdrop(p); }
 	return terrain_height(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
@@ -307,6 +476,48 @@ void fragment() {
 	// discard keeps from being dropped as unused) cost ~4 ms a frame on High
 	// drawn again into each shadow cascade.
 	if (!IN_SHADOW_PASS) {
+		float edge = max(abs(p.x), abs(p.y));
+		vec3 g_col = vec3(0.0);
+		vec3 g_n = vec3(0.0, 1.0, 0.0);
+		float g_ao = 1.0;
+		float g_rough = 1.0;
+		float g_spec = 0.5;
+		float g_wet_k = 0.0;
+		float g_ring_on = 0.0;
+		float g_grey = 0.0;
+		bool g_keep = false;
+		bool from_cache = false;
+#ifdef GROUND_CACHE
+		float c_puddle = 0.0;
+		float c_damp = 0.0;
+		from_cache = ground_cache_read(p, distance(CAMERA_POSITION_WORLD, wpos), dFdx(p), dFdy(p), g_col, g_ao, g_n, g_rough, g_spec, c_puddle, c_damp, g_wet_k, g_ring_on, g_grey);
+		// (the whole of each 2x2 block of pixels one way or the other: the colour
+		// work takes screen derivatives, which need all four of them running it.
+		// Twice, as a block's diagonal pixels see each other only through a third.)
+#ifndef GROUND_CACHE_ONLY
+		float fc = from_cache ? 1.0 : 0.0;
+		fc = fwidthFine(fc) > 0.0 ? 0.0 : fc;
+		fc = fwidthFine(fc) > 0.0 ? 0.0 : fc;
+		from_cache = fc > 0.5;
+#endif
+		if (from_cache && ground_cache_tint) {
+			g_col = mix(g_col, vec3(0.6, 0.0, 0.0), 0.6);
+		}
+		if (from_cache) {
+			puddle = c_puddle;
+			rock_damp = c_damp;
+			// (the hills' and the scenery's shadow, which the sun moves: never kept)
+			terrain_sun = min(texture(surface_bake, (p + __MAP_HALF__) / __MAP_SIZE__).b,
+				texture(scenery_bake, (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0)).b);
+		}
+#endif
+#ifdef GROUND_CACHE_ONLY
+		// (measuring: nothing but the cache drawn; what it doesn't hold flat grey)
+		if (!from_cache) {
+			g_col = vec3(0.18);
+		}
+#else
+		if (!from_cache) {
 		float b = texture(biome_tex, (p + __BIOME_HALF__) / __BIOME__).r;
 		float d1 = texture(detail_tex, p / 41.0).r;
 		float d2 = texture(detail_tex, p / 7.0 + 0.37).r;
@@ -321,7 +532,6 @@ void fragment() {
 		soil *= 0.9 + 0.2 * d2;
 		col = mix(col, soil, dirt_m);
 		col *= 0.9 + 0.2 * d3;
-		float edge = max(abs(p.x), abs(p.y));
 		puddle = wet * smoothstep(0.6, 0.66, d1 * 0.7 + d2 * 0.3 + dirt_m * 0.12);
 		col *= 1.0 - wet * 0.3;
 		col = mix(col, col * 0.35 + vec3(0.01, 0.012, 0.015), puddle);
@@ -479,7 +689,7 @@ void fragment() {
 		float secondary_mix = smoothstep(0.25, 0.72, patch) * 0.55;
 		// Up close a third, finer pass of the same rock brings back the cracks and grain
 		// a 48 m scan blurs away; it fades out before it could shimmer at distance.
-		float near_rock = terrain_detail ? 1.0 - smoothstep(60.0, 160.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
+		float near_rock = terrain_detail ? 1.0 - smoothstep(60.0, 160.0, ground_view_d(wpos, CAMERA_POSITION_WORLD)) : 0.0;
 		vec3 fine_uv = rock_uv * 6.5 + vec3(0.13, 0.47, 0.71);
 		// (the reads' screen derivatives, taken where every pixel runs: the secondary
 		// and fine passes are the rock's own coordinate scaled)
@@ -549,7 +759,7 @@ void fragment() {
 		// Mud lies where the biome map slows the men down (TerrainMap's MUD): rutted, puddled soil.
 		float mud_cover = smoothstep(0.35, 1.0, dirt_m) * turf * (1.0 - land_sand);
 		// (close by it reads as a bog; from high above, as a darker patch of grass)
-		mud_cover *= 1.0 - 0.55 * smoothstep(120.0, 600.0, distance(CAMERA_POSITION_WORLD, wpos));
+		mud_cover *= 1.0 - 0.55 * smoothstep(120.0, 600.0, ground_view_d(wpos, CAMERA_POSITION_WORLD));
 		if (mud_cover > 0.001) {
 			vec2 rut_uv = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0;
 			vec4 rutted = texture(material_colors, vec3(rut_uv, 8.0));
@@ -611,7 +821,7 @@ void fragment() {
 			// (black looking down into it; towards the horizon it takes the sky)
 			float skim = pow(1.0 - clamp(normalize(CAMERA_POSITION_WORLD - wpos).y, 0.0, 1.0), 3.0);
 			// (and from far off the reeds standing round it half hide it)
-			pool *= 1.0 - 0.6 * skim * smoothstep(120.0, 300.0, distance(CAMERA_POSITION_WORLD, wpos));
+			pool *= 1.0 - 0.6 * skim * smoothstep(120.0, 300.0, ground_view_d(wpos, CAMERA_POSITION_WORLD));
 			moss = mix(moss, vec3(0.014, 0.016, 0.013) + vec3(0.17, 0.2, 0.225) * skim, pool * 0.92);
 			puddle = max(puddle, pool * 0.95);
 			bog_still = pool;
@@ -1254,40 +1464,25 @@ void fragment() {
 		// Combine photographic crevices with broad shelter; do not bake a second direct-light shadow.
 		float crevice = clamp(rock_data.x * mix(1.0, 0.72, shelter), 0.25, 1.0);
 		float material_ao = mix(moss_data.x, crevice, exposed);
-		// (the sky shut out round the men and vehicles standing here: UnitShade)
-		col *= 1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD));
-		AO = sky * mix(1.0, max(0.25, mix(material_ao, snow_data.x, snow)), clean);
-		AO_LIGHT_AFFECT = 0.25;
+		// What the ground is made of here, worked out once: what the colour
+		// cache (GroundCache) keeps of it, and all the rest needs.
+		g_ao = sky * mix(1.0, max(0.25, mix(material_ao, snow_data.x, snow)), clean);
 		col *= mix(vec3(0.72, 0.80, 0.90), vec3(1.0), sky);
 
-		// Thin low-altitude air separates ranges without whitening their sunlit faces.
-		float optical_depth = max(0.0, distance(CAMERA_POSITION_WORLD, wpos) - 500.0) * terrain_air;
-		// (thinning with height, as clear air does; in the rain after dark the
-		// cloud sits down on the hills, and the peaks go into it the most of all)
-		float aerial = min(air_max, 1.0 - exp(-optical_depth * exp(-max(wpos.y, 0.0) / 520.0 * (1.0 - air_inside))));
-		aerial *= max(smoothstep(__MAP_HALF__, __MAP_HALF__ + 200.0, edge), air_inside);
-		ALBEDO = col * (1.0 - aerial);
-		// (in the rain after dark the murk is lit as the fog over the sky is,
-		// so a hill fades into the cloud behind it: RAIN_VEIL_GLOW)
-		EMISSION = air_color * aerial * air_glow;
-		// Surface blends above are linear; Compatibility expects sRGB material output.
-		if (OUTPUT_IS_SRGB) {
-			ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO));
-		}
-		ROUGHNESS = mix(mix(0.96, 0.82, dirt_m), clamp(material_data.y, 0.55, 1.0), clean);
-		ROUGHNESS = mix(ROUGHNESS, clamp(snow_data.y + snow_ripple * 0.06, 0.6, 1.0), snow);
+		float rough = mix(mix(0.96, 0.82, dirt_m), clamp(material_data.y, 0.55, 1.0), clean);
+		rough = mix(rough, clamp(snow_data.y + snow_ripple * 0.06, 0.6, 1.0), snow);
 		rock_damp *= exposed * clean * (1.0 - snow);
-		ROUGHNESS = mix(ROUGHNESS, 0.28, rock_damp);
-		ROUGHNESS = mix(ROUGHNESS, 0.55, wet * 0.5);
-		ROUGHNESS = mix(ROUGHNESS, mix(shore_roughness, 0.45, wet_sand), shore_stone);
-		ROUGHNESS = mix(ROUGHNESS, 0.45, max(wm.a * 0.8, wet_sand * 0.6));
-		ROUGHNESS = mix(ROUGHNESS, 0.07, film);
-		ROUGHNESS = mix(ROUGHNESS, 0.16, puddle);
-		ROUGHNESS = mix(ROUGHNESS, 0.04, bog_still);  // (calm enough to mirror the reeds and the sky)
-		ROUGHNESS = mix(ROUGHNESS, 0.5, slush);
-		ROUGHNESS = mix(ROUGHNESS, 0.45, road_slush);
-		ROUGHNESS = mix(ROUGHNESS, 0.42, thawed);
-		SPECULAR = mix(mix(0.25, 0.38, wet), 0.5, film);
+		rough = mix(rough, 0.28, rock_damp);
+		rough = mix(rough, 0.55, wet * 0.5);
+		rough = mix(rough, mix(shore_roughness, 0.45, wet_sand), shore_stone);
+		rough = mix(rough, 0.45, max(wm.a * 0.8, wet_sand * 0.6));
+		rough = mix(rough, 0.07, film);
+		rough = mix(rough, 0.16, puddle);
+		rough = mix(rough, 0.04, bog_still);  // (calm enough to mirror the reeds and the sky)
+		rough = mix(rough, 0.5, slush);
+		rough = mix(rough, 0.45, road_slush);
+		g_rough = mix(rough, 0.42, thawed);
+		g_spec = mix(mix(0.25, 0.38, wet), 0.5, film);
 		float e = 0.12;
 		float hc = hgt(p);
 		float hx = hgt(p + vec2(e, 0.0));
@@ -1314,13 +1509,46 @@ void fragment() {
 		n = surface_relief(n, sas_h * 0.05, sas_keep);
 		n = surface_relief(n, road_bank, 1.0);
 		n = normalize(mix(n, shore_normal, shore_stone));
-		n = normalize(mix(n, vec3(0.0, 1.0, 0.0), puddle * 0.9));
+			g_n = normalize(mix(n, vec3(0.0, 1.0, 0.0), puddle * 0.9));
+			g_ring_on = max(puddle, wet * dirt_m * 0.3 * (1.0 - smoothstep(0.08, 0.25, slope)));
+			g_wet_k = max(puddle, wet * (road_track * 0.5 + dirt_m * 0.2));
+			g_grey = snow_cover > 0.0 && wood_floor > 0.0 ? wood_floor * snow_cover * 0.8 : 0.0;
+			g_col = col;
+			// (the cache keeps only what moves with nothing but the ground itself:
+			// not where the surf runs, the banks the water's edge draws on by the
+			// centimetre, nor steep faces, which a map seen from above stretches)
+			g_keep = wm.b <= 0.0 && wm.g <= 0.0 && wm.a <= 0.0 && slope < GROUND_CACHE_STEEP && !outside;
+		}
+#endif
+#ifdef GROUND_BAKE
+		ALBEDO = ground_bake_pack(g_col, g_ao, g_n, g_rough, g_spec, puddle, rock_damp, g_wet_k, g_ring_on, g_grey, g_keep);
+#else
+		// (the sky shut out round the men and vehicles standing here: UnitShade)
+		vec3 col = g_col * (1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD)));
+		AO = g_ao;
+		AO_LIGHT_AFFECT = 0.25;
+		// Thin low-altitude air separates ranges without whitening their sunlit faces.
+		float optical_depth = max(0.0, distance(CAMERA_POSITION_WORLD, wpos) - 500.0) * terrain_air;
+		// (thinning with height, as clear air does; in the rain after dark the
+		// cloud sits down on the hills, and the peaks go into it the most of all)
+		float aerial = min(air_max, 1.0 - exp(-optical_depth * exp(-max(wpos.y, 0.0) / 520.0 * (1.0 - air_inside))));
+		aerial *= max(smoothstep(__MAP_HALF__, __MAP_HALF__ + 200.0, edge), air_inside);
+		ALBEDO = col * (1.0 - aerial);
+		// (in the rain after dark the murk is lit as the fog over the sky is,
+		// so a hill fades into the cloud behind it: RAIN_VEIL_GLOW)
+		EMISSION = air_color * aerial * air_glow;
+		// Surface blends above are linear; Compatibility expects sRGB material output.
+		if (OUTPUT_IS_SRGB) {
+			ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO));
+		}
+		ROUGHNESS = g_rough;
+		SPECULAR = g_spec;
+		vec3 n = g_n;
 		// The rain rings the standing water and, faintly, wet bare soil. Further
 		// off the rings are too fine to draw, but they still roughen the water.
-		float ring_on = max(puddle, wet * dirt_m * 0.3 * (1.0 - smoothstep(0.08, 0.25, slope)));
-		if (rain_fx.x > 0.0 && ring_on > 0.001) {
+		if (rain_fx.x > 0.0 && g_ring_on > 0.001) {
 			float footprint = length(fwidth(p));
-			vec2 ring = rain_rings(p, footprint, ring_on);
+			vec2 ring = rain_rings(p, footprint, g_ring_on);
 			n = normalize(n - vec3(ring.x, 0.0, ring.y));
 			ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.24), rain_far(footprint) * puddle);
 		}
@@ -1328,18 +1556,17 @@ void fragment() {
 		// the lamps, headlights and fires smeared toward the eye down the wet
 		// ground (WetLights): in the puddles, and fainter in the film of water on
 		// the tracks and the bare soil; the grass's blades glint for it (Grass)
-		float wet_k = max(puddle, wet * (road_track * 0.5 + dirt_m * 0.2));
-		if (wet_k > 0.001) {
-			EMISSION += wet_light_streaks(wpos, n, CAMERA_POSITION_WORLD, ROUGHNESS, wet_k);
+		if (g_wet_k > 0.001) {
+			EMISSION += wet_light_streaks(wpos, n, CAMERA_POSITION_WORLD, ROUGHNESS, g_wet_k);
 		}
 		// CLOUD_FRAGMENT cloud_sun(wpos)
 		// (in snow the crowns are laden and the floor white, so the light under a
 		// wood is grey, not the green the probes' leaves give it in summer)
-		if (snow_cover > 0.0 && wood_floor > 0.0) {
-			float grey_wood = wood_floor * snow_cover * 0.8;
-			ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.5, 0.2))), grey_wood);
-			EMISSION = mix(EMISSION, vec3(dot(EMISSION, vec3(0.3, 0.5, 0.2))), grey_wood);
+		if (g_grey > 0.0) {
+			ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.5, 0.2))), g_grey);
+			EMISSION = mix(EMISSION, vec3(dot(EMISSION, vec3(0.3, 0.5, 0.2))), g_grey);
 		}
+#endif
 	}
 }
 

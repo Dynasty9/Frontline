@@ -54,12 +54,18 @@ var version := 0  # bumps whenever cover / kinds change (UI caches)
 const DRES := 2  # 50 cm, like the ground mesh (a 512 m map at 25 cm would be 16 MB per upload)
 static var DN := 1024 * DRES
 var dh := PackedFloat32Array()
+var high: HighGround = null  # (null: no line has asked yet, see high_ground)
 var deform_dirty: Array[Rect2i] = []  # keep distant blasts separate instead of dirtying the ground between them
 var deform_img: Image  # (view only) the same heights as a texture
 var landform: Landform
 var slopes := PackedFloat32Array()
 var vehicle_slopes := PackedFloat32Array()
 var landform_progress := 0.0
+## Moved on by whatever can change how high the ground is under a man who stays
+## where he is in a battle: a shell hole, a bridge's deck laid or fallen
+## (refresh_cells, as WaterMap.set_deck ends), trench works put down. While it
+## stands, the height a soldier found under him still holds (Soldier._ground).
+var heights_rev := 0
 
 
 func _init(w: Variant) -> void:
@@ -90,6 +96,8 @@ func install_landform(samples: PackedFloat32Array, crags := true) -> void:
 	landform.peak = 0.0
 	for h in samples:
 		landform.peak = maxf(landform.peak, h)
+	heights_rev += 1
+	high = null
 	if samples.is_empty():
 		landform_progress = 1.0
 		return
@@ -318,34 +326,27 @@ func slope_at(p: Vector3) -> float:
 
 
 ## Server sight and ballistics use the same ground even without a renderer.
+## Where the line goes into the ground, as a ray's answer, else {}. The line is
+## walked a metre at a time, and on hilly ground every look and every round asks
+## it, so natively (HighGround.line_hits; it asks World.ground_y in a trench).
 func ray_ground(a: Vector3, b: Vector3) -> Dictionary:
 	if landform.heights.is_empty() or minf(a.y, b.y) > landform.peak + 0.6:
 		return {}
-	var count := maxi(1, ceili(Defs.flat(b - a).length() / 1.0))
-	var previous := 0.0
-	for i in range(1, count + 1):
-		var t := float(i) / count
-		var p := a.lerp(b, t)
-		if absf(p.x) <= H and absf(p.z) <= H and p.y < _ray_height(p):
-			var lo := previous
-			var hi := t
-			for iteration in 8:
-				var mid := (lo + hi) * 0.5
-				var q := a.lerp(b, mid)
-				if q.y < _ray_height(q):
-					hi = mid
-				else:
-					lo = mid
-			p = a.lerp(b, hi)
-			var dx := deform_at(p + Vector3.RIGHT * 0.5) - deform_at(p - Vector3.RIGHT * 0.5)
-			var dz := deform_at(p + Vector3.BACK * 0.5) - deform_at(p - Vector3.BACK * 0.5)
-			return {"position": p, "normal": Vector3(-dx, 1.0, -dz).normalized(), "collider": null, "shape": -1}
-		previous = t
-	return {}
+	var ground := high if high else high_ground()
+	var hit := ground.line_hits(a, b, dh, DN, DRES, trench, N, H, world)
+	if hit.is_empty():
+		return {}
+	return {"position": hit[0], "normal": hit[1], "collider": null, "shape": -1}
 
 
-func _ray_height(p: Vector3) -> float:
-	return world.ground_y(p) if trench[idx_of(p)] > 0 else deform_at(p)
+## How high the ground gets in each 8 m square, for lines passing over it.
+## Made for the first line asked, on the main thread: a client lays its ground
+## out on a worker, where nothing native can be made. Whatever raises the
+## ground or digs a trench must say so (HighGround.forget).
+func high_ground() -> HighGround:
+	if high == null:
+		high = HighGround.new()
+	return high
 
 
 ## The last seed's biome and the mud it lays (a test loads battle after battle,
@@ -619,25 +620,9 @@ func concealment(p: Vector3) -> float:
 ## concealment() of every man's ground at once, for the perception's contact
 ## list: `values` holds x, z and a factor for each contact, `meta` its id,
 ## side and kind (0 a man). Each man's factor is multiplied by his ground's.
-## (Every man every tick: the sums written out rather than two calls a man.)
+## (Every man every tick, so natively: GroundView does the sums of concealment().)
 func conceal_contacts(meta: PackedInt32Array, values: PackedFloat64Array) -> PackedFloat64Array:
-	var n := N
-	var h := H
-	for j: int in range(0, values.size(), 3):
-		if meta[j + 2] != 0:
-			continue
-		var i := clampi(floori(values[j + 1] + h), 0, n - 1) * n + clampi(floori(values[j] + h), 0, n - 1)
-		var c := 0.5 if netted[i] > 0 else 1.0
-		if trench[i] > 0:
-			c = 0.7 * c
-		elif base[i] >= WATER:
-			pass
-		elif crater[i] > 0:
-			c = 0.85 * c
-		elif rubble[i] == 0 and woods[i] > 0 and base[i] != ROAD:
-			c = 0.6 * c
-		values[j + 2] = c * values[j + 2]
-	return values
+	return world.ground_view.conceal_contacts(N, H, netted, trench, base, crater, rubble, woods, meta, values)
 
 
 ## Under a camouflage net: whatever's there is seen at half the range.
@@ -678,45 +663,94 @@ func _surface_weight(idx: int, vehicle: bool) -> float:
 
 # --- building the map ------------------------------------------------------------------
 
+## Lays roads over the ground, every cell within `half_w` of a line. In a battle
+## a lorry's new road mostly runs along roads that are there already, each
+## stretch over the end of the last: nine cells in ten of a long one were road,
+## and working out their routes afresh, to the answer they had, was most of a
+## 125 ms tick when a town fell. Nav hears of everything else that changes a
+## cell as it happens, so only ground that becomes road is news to it.
 func paint_roads(polys: Array, half_w := 2.2) -> void:
+	var routed: bool = world.nav and world.nav.hnav_i and world.nav.hnav_i.built
 	# (a cell that's road already is passed over while the ground is fresh: see _fresh)
-	var keep: bool = _fresh and not (world.nav and world.nav.hnav_i and world.nav.hnav_i.built)
+	var keep: bool = _fresh and not routed
+	# Once the battle is on, a road is laid a few stretches a tick (tick): a
+	# side's whole network at once held up the battle for as long as it took.
+	# While it loads, all at once: how many ticks that takes hangs on the
+	# computer, and a seed's battle must not.
+	if routed and world.loaded and world.time > 0.0:
+		for poly: PackedVector3Array in polys:
+			for k in range(poly.size() - 1):
+				_laying.append([poly[k], poly[k + 1], half_w])
+		_lay_step = maxi(LAY_STRETCHES, ceili(float(_laying.size()) / LAY_TICKS))
+		return
 	for poly: Variant in polys:
 		var pts: PackedVector3Array = poly
 		for k in range(pts.size() - 1):
-			var a := pts[k]
-			var b := pts[k + 1]
-			var x0 := floori(minf(a.x, b.x) - half_w - 1.0 + H)
-			var x1 := floori(maxf(a.x, b.x) + half_w + 1.0 + H)
-			var z0 := floori(minf(a.z, b.z) - half_w - 1.0 + H)
-			var z1 := floori(maxf(a.z, b.z) + half_w + 1.0 + H)
-			# (Defs.dist_point_segment, worked through here for every cell)
-			var sa := Vector3(a.x, 0, a.z)
-			var ab := Vector3(b.x, 0, b.z) - sa
-			var l2 := ab.length_squared()
-			var dot := l2 >= 0.0001
-			for z in range(maxi(0, z0), mini(N - 1, z1) + 1):
-				var row := z * N
-				var lo := x0
-				var hi := x1
-				# Only the part of a diagonal road crossing this row can paint it.
-				if absf(ab.z) > 0.0001:
-					var ta := clampf((z - H + 0.5 - half_w - a.z) / ab.z, 0.0, 1.0)
-					var tb := clampf((z - H + 0.5 + half_w - a.z) / ab.z, 0.0, 1.0)
-					var xa := a.x + ab.x * ta
-					var xb := a.x + ab.x * tb
-					lo = maxi(lo, floori(minf(xa, xb) - half_w + H - 1.0))
-					hi = mini(hi, ceili(maxf(xa, xb) + half_w + H + 1.0))
-				for x in range(maxi(0, lo), mini(N - 1, hi) + 1):
-					var was: int = base[row + x]
-					if was >= WATER or (keep and was == ROAD):
-						continue
-					var c := Vector3(x - H + 0.5, 0, z - H + 0.5)
-					var d := c.distance_to(sa + ab * clampf((c - sa).dot(ab) / l2, 0.0, 1.0)) if dot else c.distance_to(sa)
-					if d <= half_w:
-						base[row + x] = ROAD
-						_refresh_cell(row + x)
+			_paint_stretch(pts[k], pts[k + 1], half_w, routed, keep)
 	version += 1
+
+
+## Stretches of road still to be laid in the battle ([from, to, half its
+## width]), in order, and how many go down a tick: LAY_STRETCHES, or more for
+## a long network, so that it's all down within LAY_TICKS. Counted, not timed:
+## a seed's battle has the same ground on the same tick whatever the computer.
+var _laying: Array[Array] = []
+var _lay_step := 0
+const LAY_STRETCHES := 16
+const LAY_TICKS := 15
+
+
+func _lay_roads(n: int) -> void:
+	var end := mini(n, _laying.size())
+	for i in end:
+		var s := _laying[i]
+		_paint_stretch(s[0], s[1], s[2], true, false)
+	_laying = _laying.slice(end)
+	if _laying.is_empty():
+		version += 1
+
+
+## A straight stretch of road. `routed`: the route graphs are built, and hear
+## only of ground that becomes road. `keep`: road already is passed over.
+func _paint_stretch(a: Vector3, b: Vector3, half_w: float, routed: bool, keep: bool) -> void:
+	var x0 := floori(minf(a.x, b.x) - half_w - 1.0 + H)
+	var x1 := floori(maxf(a.x, b.x) + half_w + 1.0 + H)
+	var z0 := floori(minf(a.z, b.z) - half_w - 1.0 + H)
+	var z1 := floori(maxf(a.z, b.z) + half_w + 1.0 + H)
+	# (Defs.dist_point_segment, worked through here for every cell)
+	var sa := Vector3(a.x, 0, a.z)
+	var ab := Vector3(b.x, 0, b.z) - sa
+	var l2 := ab.length_squared()
+	var dot := l2 >= 0.0001
+	for z in range(maxi(0, z0), mini(N - 1, z1) + 1):
+		var row := z * N
+		var lo := x0
+		var hi := x1
+		# Only the part of a diagonal road crossing this row can paint it.
+		if absf(ab.z) > 0.0001:
+			var ta := clampf((z - H + 0.5 - half_w - a.z) / ab.z, 0.0, 1.0)
+			var tb := clampf((z - H + 0.5 + half_w - a.z) / ab.z, 0.0, 1.0)
+			var xa := a.x + ab.x * ta
+			var xb := a.x + ab.x * tb
+			# (a cell's middle is half a metre in, with a centimetre to spare)
+			lo = maxi(lo, ceili(minf(xa, xb) - half_w + H - 0.51))
+			hi = mini(hi, floori(maxf(xa, xb) + half_w + H - 0.49))
+		for x in range(maxi(0, lo), mini(N - 1, hi) + 1):
+			var was: int = base[row + x]
+			if was >= WATER or (keep and was == ROAD):
+				continue
+			# (a lorry's road lies mostly along the roads there already:
+			# bare road whose cover says so would be given it again)
+			if routed and was == ROAD and cov[row + x] == EXPOSED + 1 and cdir[row + x] == 255 and crater[row + x] == 0 and rubble[row + x] == 0:
+				continue
+			var c := Vector3(x - H + 0.5, 0, z - H + 0.5)
+			var d := c.distance_to(sa + ab * clampf((c - sa).dot(ab) / l2, 0.0, 1.0)) if dot else c.distance_to(sa)
+			if d <= half_w:
+				if routed and was == ROAD:
+					_refresh_cover(row + x)
+					continue
+				base[row + x] = ROAD
+				_refresh_cell(row + x)
 
 
 ## Sets the ground kind over a rectangle (sidewalks and squares are road).
@@ -744,8 +778,7 @@ var _queue := PackedInt32Array()
 ## nothing then, so paint_roads passes over it - the map's roads are painted
 ## three times while a battle's laid out, each stretch over the one before.
 ## (After a recompute it would: a road cell with nothing round it is "no
-## cover" there, "exposed" from _refresh_cell. And once the routes' graphs are
-## built, Nav marks every cell it's told of for a repair.)
+## cover" there, "exposed" from _refresh_cell.)
 var _fresh := true
 
 
@@ -757,8 +790,10 @@ func structure_changed(st: Variant, added := true) -> void:
 	if st.skind == StructureKind.TREE:
 		_tree_woods(st.position, 1 if added else -1)
 		return
-	if st.skind == StructureKind.TRENCH and world.atmo and world.atmo.trench_net:
-		world.atmo.trench_net.mark_dirty()
+	if st.skind == StructureKind.TRENCH:
+		heights_rev += 1
+		if world.atmo and world.atmo.trench_net:
+			world.atmo.trench_net.mark_dirty()
 	if st.skind == StructureKind.CAMO_NET:
 		_nets_changed(st, added)
 		return
@@ -851,6 +886,8 @@ func _nets_changed(st: Variant, added: bool) -> void:
 ## worker threads, a slice of the queue each; nothing a cell's working-out
 ## reads is written until they're all done.
 func tick(budget := 2500) -> void:
+	if not _laying.is_empty():
+		_lay_roads(_lay_step)
 	if _queue.is_empty():
 		return
 	var end := mini(_qhead + budget, _queue.size())
@@ -875,14 +912,15 @@ func tick(budget := 2500) -> void:
 		var task := WorkerThreadPool.add_group_task(func(j: int) -> void: (jobs[j] as CoverJob).run(), jobs.size(), -1, true, "Cover")
 		World.wait_group(task)
 	# Of what's written here the routes weigh only a cell's rubble and trench
-	# (nav_weight). A battle's map has had every cell weighed by now, as it
-	# stood when it was laid out (release_nav), and nearly all of the fifty
-	# thousand cells round its walls come out with neither, as they went in:
-	# weighing each again was most of a second of a host's loading. A cell
-	# never weighed (a scenario's), or one changed once the routes' graphs are
-	# built (a repair is queued by the telling), is told as before.
+	# (nav_weight), and whatever else changes a cell tells them itself, so only
+	# a cell whose rubble or trench came out otherwise is news to them. Nearly
+	# all of the cells round a wall come out as they went in: telling them of
+	# each was most of a second of a host's loading, and four fifths of a 35 ms
+	# tick when a strike brought part of a town down. A cell never weighed (a
+	# scenario's) is told as before.
 	var nav: Variant = world.nav
-	var tell_all: bool = not _nav_weighed or _nav_hold or nav == null or nav.hnav_i == null or nav.hnav_i.built
+	var tell_all: bool = not _nav_weighed or _nav_hold or nav == null or nav.hnav_i == null
+	world.ground_written()
 	for job: CoverJob in jobs:
 		var out := job.out
 		var jc := job.cells
@@ -890,6 +928,8 @@ func tick(budget := 2500) -> void:
 			var i := jc[q]
 			_dirty[i] = 0
 			var same := not tell_all and rubble[i] == out[q * 5] and trench[i] == out[q * 5 + 1]
+			if high and trench[i] != out[q * 5 + 1]:
+				high.forget(i % N, i / N, i % N, i / N)
 			rubble[i] = out[q * 5]
 			trench[i] = out[q * 5 + 1]
 			solid[i] = out[q * 5 + 2]
@@ -1113,67 +1153,78 @@ func _lay_out(cells: PackedInt32Array) -> CoverLay:
 	var slot_of := {}  # eid -> slot
 	var buckets: Dictionary = world._shash
 	var nbu := 0
-	for w in nb * nb:
-		if want[w] == 0:
-			continue
-		var bx := w / nb + bx0
-		var bz := w % nb + bx0
-		var a: Variant = buckets.get(Vector2i(bx, bz))
-		if a == null:
-			continue
-		var list := PackedInt32Array()  # its structures standing, as slots, in its order
-		for st: Variant in a:
-			if not is_instance_valid(st) or st.gone:
+	# (only the buckets round the cells are gone through, in the order they lie in
+	# the map: most batches are the ground round one wall, and the map has
+	# seventeen thousand of them)
+	var z0b := floori((lo.y - 1.6) / sc)
+	var z1b := floori((hi.y + 1.6) / sc)
+	for bx in range(floori((lo.x - 1.6) / sc), floori((hi.x + 1.6) / sc) + 1):
+		for bz in range(z0b, z1b + 1):
+			var w := (bx - bx0) * nb + (bz - bx0)
+			if want[w] == 0:
 				continue
-			var reach: float = st.radius + 1.7
-			var sp: Vector3 = st.position
-			if sp.x + reach < lo.x or sp.x - reach > hi.x or sp.z + reach < lo.y or sp.z - reach > hi.y:
+			var a: Variant = buckets.get(Vector2i(bx, bz))
+			if a == null:
 				continue
-			var s: int = slot_of.get(st.eid, -1)
-			if s < 0:
-				s = lay.slots
-				slot_of[st.eid] = s
-				_add_slot(lay, st)
-			list.append(s)
-		if list.is_empty():
-			continue
-		lay.bucket[w] = nbu
-		nbu += 1
-		# the 2 m squares each structure can reach a cell in (1.6 m past its radius)
-		var ox: float = bx * sc - SUB_PAD
-		var oz: float = bz * sc - SUB_PAD
-		var counts := PackedInt32Array()
-		counts.resize(SUB_LEN)
-		counts.fill(0)
-		var spans := PackedInt32Array()
-		for s in list:
-			var r: float = 1.6 + lay.rad[s] + 0.05
-			var p := lay.pos[s]
-			var x0 := maxi(0, floori((p.x - r - ox) / SUB))
-			var x1 := mini(SUB_N - 1, floori((p.x + r - ox) / SUB))
-			var z0 := maxi(0, floori((p.z - r - oz) / SUB))
-			var z1 := mini(SUB_N - 1, floori((p.z + r - oz) / SUB))
-			spans.append(x0)
-			spans.append(x1)
-			spans.append(z0)
-			spans.append(z1)
-			for z in range(z0, z1 + 1):
-				for x in range(x0, x1 + 1):
-					counts[z * SUB_N + x + 1] += 1
-		var at := lay.idx.size()
-		for t in SUB_N * SUB_N:
-			counts[t + 1] += counts[t]
-		lay.idx.resize(at + counts[SUB_N * SUB_N])
-		var fill := counts.duplicate()
-		for k in list.size():
-			for z in range(spans[k * 4 + 2], spans[k * 4 + 3] + 1):
-				for x in range(spans[k * 4], spans[k * 4 + 1] + 1):
-					var t := z * SUB_N + x
-					lay.idx[at + fill[t]] = list[k]
-					fill[t] += 1
-		for t in SUB_LEN:
-			counts[t] += at
-		lay.starts.append_array(counts)
+			var list := PackedInt32Array()  # its structures standing, as slots, in its order
+			for st: Variant in a:
+				if not is_instance_valid(st) or st.gone:
+					continue
+				var reach: float = st.radius + 1.7
+				var sp: Vector3 = st.position
+				if sp.x + reach < lo.x or sp.x - reach > hi.x or sp.z + reach < lo.y or sp.z - reach > hi.y:
+					continue
+				var s: int = slot_of.get(st.eid, -1)
+				if s < 0:
+					if st.skind != StructureKind.TRENCH and st.skind != StructureKind.RUBBLE and (not st.built or st.skind in NO_COVER):
+						continue  # (a floor, a wire, a tree, a wall not up yet: nothing to a cell)
+					s = lay.slots
+					slot_of[st.eid] = s
+					_add_slot(lay, st)
+				list.append(s)
+			if list.is_empty():
+				continue
+			lay.bucket[w] = nbu
+			nbu += 1
+			# the 2 m squares each structure can reach a cell in (1.6 m past its
+			# radius), of those the batch has cells in
+			var ox: float = bx * sc - SUB_PAD
+			var oz: float = bz * sc - SUB_PAD
+			var from_x := maxi(0, floori((lo.x - ox) / SUB))
+			var to_x := mini(SUB_N - 1, floori((hi.x - ox) / SUB))
+			var from_z := maxi(0, floori((lo.y - oz) / SUB))
+			var to_z := mini(SUB_N - 1, floori((hi.y - oz) / SUB))
+			var counts := PackedInt32Array()
+			counts.resize(SUB_LEN)
+			counts.fill(0)
+			var spans := PackedInt32Array()
+			for s in list:
+				var r: float = 1.6 + lay.rad[s] + 0.05
+				var p := lay.pos[s]
+				var x0 := maxi(from_x, floori((p.x - r - ox) / SUB))
+				var x1 := mini(to_x, floori((p.x + r - ox) / SUB))
+				var z0 := maxi(from_z, floori((p.z - r - oz) / SUB))
+				var z1 := mini(to_z, floori((p.z + r - oz) / SUB))
+				spans.append(x0)
+				spans.append(x1)
+				spans.append(z0)
+				spans.append(z1)
+				for z in range(z0, z1 + 1):
+					for x in range(x0, x1 + 1):
+						counts[z * SUB_N + x + 1] += 1
+			# (from how many each square lists to where its list starts)
+			var at := lay.idx.size()
+			for t in SUB_LEN:
+				at += counts[t]
+				counts[t] = at
+			lay.idx.resize(at)
+			lay.starts.append_array(counts)
+			for k in list.size():
+				for z in range(spans[k * 4 + 2], spans[k * 4 + 3] + 1):
+					for x in range(spans[k * 4], spans[k * 4 + 1] + 1):
+						var t := z * SUB_N + x
+						lay.idx[counts[t]] = list[k]
+						counts[t] += 1
 	return lay
 
 
@@ -1235,13 +1286,18 @@ func _add_slot(lay: CoverLay, st: Variant) -> void:
 
 
 func _refresh_cell(i: int) -> void:
+	_refresh_cover(i)
+	_nav_refresh(i)
+
+
+## The cover the ground gives in a cell, unless something standing there gives more.
+func _refresh_cover(i: int) -> void:
 	var lvl: int = cov[i] - 1
 	var d: int = cdir[i]
 	if lvl <= LIGHT and (d == 255 or d == OMNI):
 		var b := _base_cover(i)
 		cov[i] = b + 1
 		cdir[i] = OMNI if b == LIGHT else 255
-	_nav_refresh(i)
 
 
 ## _refresh_cell for each of `cells`, in turn (the same, without two calls a cell).
@@ -1249,6 +1305,7 @@ func refresh_cells(cells: PackedInt32Array) -> void:
 	var nav: Variant = world.nav
 	if world:
 		world.ground_written()
+	heights_rev += 1
 	for i in cells:
 		var lvl: int = cov[i] - 1
 		var d: int = cdir[i]
@@ -1337,6 +1394,14 @@ func add_crater(p: Vector3, size: float) -> void:
 	version += 1
 
 
+## Lends the soldiers' native walking step the ground's heights and the bridges'
+## decks, beside the cells World.bind_ground gave it, till it lets go of them
+## all: at the end of the soldiers' tick, or before a shell hole is written.
+func lend_heights() -> void:
+	var water: WaterMap = world.water
+	(world.ground_view as GroundView).hold_heights(dh, DN, DRES, water.deck if water else PackedByteArray())
+
+
 ## Total ground height at p, bilinear between samples, including geology and craters.
 func deform_at(p: Vector3) -> float:
 	var fx := (p.x + H) * DRES - 0.5
@@ -1374,6 +1439,9 @@ func _stamp_crater(p: Vector3, size: float) -> void:
 	var z1 := mini(DN - 1, ceili(cz + ext * DRES))
 	if x1 < x0 or z1 < z0:
 		return  # off the edge of the map
+	if world:
+		world.ground_written()
+	heights_rev += 1
 	for z in range(z0, z1 + 1):
 		var wz := (z + 0.5) / DRES - H
 		for x in range(x0, x1 + 1):
@@ -1397,6 +1465,8 @@ func _stamp_crater(p: Vector3, size: float) -> void:
 			dh[i] = ground + clampf(nh, -1.4, 0.55)
 			if deform_img:
 				deform_img.set_pixel(x, z, Color(dh[i], ground, 0))
+	if high:
+		high.forget(x0 / DRES, z0 / DRES, x1 / DRES, z1 / DRES)
 	var rect := Rect2i(x0, z0, x1 - x0 + 1, z1 - z0 + 1)
 	if deform_img:
 		deform_dirty.append(rect)
@@ -1459,28 +1529,56 @@ func best_spot_near(p: Vector3, r: float, from: Vector3, taken: Array, group_cen
 
 
 
+const ASK_EACH := 2  # (Nav.places_round: this cell's own checks have to say)
+
+
 ## All men in one order consider the same ground against the same threat.
 func _formation_ground(c: Vector3, radius: float, from: Vector3, search: Dictionary) -> Array:
 	var candidates := []
+	var points := PackedVector3Array()
+	var scores := PackedFloat64Array()
 	var cell := idx_of(c)
 	var cx := cell % N
 	var cz := cell / N
 	var ri := ceili(radius)
+	var nav: Variant = foot_nav()
+	# (the host asks the way to every cell in one call; a player's own copy,
+	# with no routes to ask, goes through them below)
+	var routes := nav as Nav
+	var asked := routes.places_round(c, radius) if routes != null else PackedByteArray()
+	var from_trench: bool = routes != null and routes.terrain != null and trench[cell] > 0
+	var k := -1
+	var indoors := search.has("house")
 	for z in range(maxi(0, cz - ri), mini(N, cz + ri + 1)):
 		for x in range(maxi(0, cx - ri), mini(N, cx + ri + 1)):
+			k += 1
+			var known: int = asked[k] if not asked.is_empty() else ASK_EACH
+			if known == 0:
+				continue
 			var i := z * N + x
 			if solid[i] > 0:
 				continue
 			var q := center(i)
-			if group_spot_cached(q, c, radius, Vector3.ZERO, search):
-				candidates.append([q, cover_vs(q, from) * 3.0, 2.5 if trench[i] > 0 else 0.0])
+			# (along a trench he keeps to it, which is weighed cell by cell)
+			if known == ASK_EACH or (from_trench and trench[i] > 0):
+				# (group_spot, asked of a hundred cells in a row: the circle, then the way there)
+				var off := q - c
+				off.y = 0.0
+				if off.length_squared() > radius * radius or not nav.walkable(q) or not nav._line_free(c, q, false):
+					continue
+			if indoors and not _in_house(q, search):
+				continue
+			# (most ground has no cover, whichever way the threat is: cover_vs)
+			var level: int = cov[i] - 1
+			if level > NONE:
+				level = cover_vs(q, from)
+			var cover := level * 3.0
+			var dug := 2.5 if trench[i] > 0 else 0.0
+			candidates.append([q, cover, dug])
+			points.append(q)
+			scores.append(cover)
+			scores.append(dug)
 	if ClassDB.class_exists("FormationGround"):
-		var points := PackedVector3Array()
-		var scores := PackedFloat64Array()
-		for candidate: Array in candidates:
-			points.append(candidate[0])
-			scores.append(candidate[1])
-			scores.append(candidate[2])
 		var scorer: Object = ClassDB.instantiate("FormationGround")
 		if scorer.prepare(points, scores):
 			search.native_ground = scorer
@@ -1491,14 +1589,22 @@ func _formation_ground(c: Vector3, radius: float, from: Vector3, search: Diction
 func group_spot_cached(p: Vector3, c: Vector3, radius: float, normal: Vector3, search: Dictionary) -> bool:
 	var key := [p, normal]
 	if not search.has(key):
-		var ok := group_spot(p, c, radius, normal)
-		if ok and search.has("house"):
-			# (a place at a window is judged from the side it's taken from)
-			var home: Structure = search.house
-			var l: Vector3 = Basis(Vector3.UP, -home.yaw) * (p - normal * 0.8 - home.position)
-			ok = absf(l.x) < home.size.x * 0.5 and absf(l.z) < home.size.z * 0.5
-		search[key] = ok
+		search[key] = group_place(p, c, radius, normal, search)
 	return search[key]
+
+
+## Whether a man of a squad forming up round c may be put at p, not remembered:
+## for those who ask about a place once.
+func group_place(p: Vector3, c: Vector3, radius: float, normal: Vector3, search: Dictionary) -> bool:
+	# (a place at a window is judged from the side it's taken from)
+	return group_spot(p, c, radius, normal) and (not search.has("house") or _in_house(p - normal * 0.8, search))
+
+
+## Within the walls of the house the squad has been put in.
+func _in_house(p: Vector3, search: Dictionary) -> bool:
+	var home: Structure = search.house
+	var l: Vector3 = Basis(Vector3.UP, -home.yaw) * (p - home.position)
+	return absf(l.x) < home.size.x * 0.5 and absf(l.z) < home.size.z * 0.5
 
 
 func occupied_count(p: Vector3, radius: float, taken: Array, search: Dictionary) -> int:

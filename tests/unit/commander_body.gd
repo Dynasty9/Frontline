@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/input_test.gd"
 ## A player's commander: which way his hands push him and where the mark
 ## says his canopy lands him (Paradrop flies him down: tests/commander.test.mjs),
 ## how his feet take him over ground that lets him and along what
@@ -284,24 +284,6 @@ func test_the_keyboard_is_his_hands() -> void:
 	near(c.throttle, 0.0, 0.001, "let go: still")
 	cv.pilot.free()
 	cv.free()
-
-
-static func _key_ev(code: int, down: bool) -> void:
-	var e := InputEventKey.new()
-	e.keycode = code as Key
-	e.physical_keycode = code as Key
-	e.pressed = down
-	Input.parse_input_event(e)
-	Input.flush_buffered_events()
-
-
-static func _mouse_ev(button: MouseButton, down: bool) -> void:
-	var e := InputEventMouseButton.new()
-	e.button_index = button
-	e.pressed = down
-	e.button_mask = (1 << (button - 1)) if down else 0
-	Input.parse_input_event(e)
-	Input.flush_buffered_events()
 
 
 ## The butt of his rifle reaches the nearest enemy in arm's reach in front of

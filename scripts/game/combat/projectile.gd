@@ -829,7 +829,7 @@ func _shot_down() -> void:
 func _warn_target() -> void:
 	var tgt: Entity = world.entity(tgt_id) if tgt_id != 0 else null
 	if tgt is Vehicle:
-		tgt.threatened(position)
+		(tgt as Vehicle).threatened(position)
 		return
 	var dir := vel.normalized()
 	for v in world.vehicles_near(position + dir * 40.0, 45.0):
@@ -864,6 +864,7 @@ func release_throw(s: Soldier, pos: Vector3) -> void:
 	thrown_back += 1
 	var from := s.position + Vector3(0, 1.7, 0)
 	position = from
+	world.grenades.changed()
 	vel = world.combat.ballistic_vel(from, pos)
 
 
@@ -944,8 +945,8 @@ func _view_process(dt: float) -> void:
 	if is_shell():
 		if ptype in [ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25] and not _visual_launch_bound:
 			_visual_launch_bound = true
-			var aircraft := world.entity(thrower_id)
-			if aircraft is Projectile:
+			var aircraft := world.entity(thrower_id) as Projectile
+			if aircraft != null:
 				var muzzle: Vector3 = aircraft.muzzle_world(ptype)
 				if muzzle != Vector3.INF:
 					_visual_launch_offset = muzzle - origin

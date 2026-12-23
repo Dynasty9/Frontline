@@ -114,6 +114,8 @@ var rim: DirectionalLight3D
 var sky_mat: ShaderMaterial
 var _photo_sky: ShaderMaterial
 var ground_mat: ShaderMaterial
+## the ground's colour baked round the camera (Forward+): null where it's worked out every frame
+var ground_cache: GroundCache
 var post_layer: CanvasLayer
 var post_rect: ColorRect
 var cam_attr: CameraAttributesPractical
@@ -245,7 +247,7 @@ func _make_noise() -> void:
 		job.call()
 		_take_backdrop(true)
 	else:
-		_backdrop_task = WorkerThreadPool.add_task(job, false, "The country beyond the map")
+		_backdrop_task = ViewJobs.add(job, "The country beyond the map")
 
 
 var _backdrop_task := -1
@@ -256,9 +258,9 @@ var _backdrop_img: Image
 ## since what comes next is drawn or baked from it).
 func _take_backdrop(wait: bool) -> void:
 	if _backdrop_task >= 0:
-		if not wait and not WorkerThreadPool.is_task_completed(_backdrop_task):
+		if not wait and not ViewJobs.is_done(_backdrop_task):
 			return
-		WorkerThreadPool.wait_for_task_completion(_backdrop_task)
+		ViewJobs.finish(_backdrop_task)
 		_backdrop_task = -1
 	if _backdrop_img != null:
 		backdrop_tex.set_image(_backdrop_img)
@@ -578,7 +580,7 @@ var _scenery_bake: SubViewport
 var _scenery_material: ShaderMaterial
 var _terrain_probe: ReflectionProbe
 var GROUND_HALF := MapDims.HALF + 8.0
-var GROUND_CHUNKS := ceili(GROUND_HALF * 2.0 / 64.0)
+var GROUND_CHUNKS := ceili(GROUND_HALF * 2.0 / WebDecals.CHUNK_MAX)  # (WebDecals.chunk_side follows these)
 ## Chunks a side in a distant block of ground (see _build_ground), and how far
 ## from the camera a block's middle must be for it to stand in for its chunks:
 ## far enough that none of them is near enough for its fine grid (a chunk's
@@ -882,7 +884,8 @@ func ground_shadow_trial(on: bool) -> void:
 func _build_ground(staged := false) -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground_mat = ShaderMaterial.new()
-	ground_mat.shader = CloudShadow.make(ground_source(), GROUND_FLAGS)
+	var cached := GroundCache.usable()
+	ground_mat.shader = CloudShadow.make(GroundCache.with_defines(ground_source(), GroundCache.defines()) if cached else ground_source(), GROUND_FLAGS)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
 	ground_mat.set_shader_parameter("biome_tex", biome_tex)
 	ground_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -911,7 +914,13 @@ func _build_ground(staged := false) -> void:
 	else:
 		_deform_tiles = TerrainTexture.new(Image.create(TerrainTexture.TILE, TerrainTexture.TILE, false, Image.FORMAT_RH))
 	deform_tex = _deform_tiles.texture
+	_deform_tiles.uploaded.connect(_deform_uploaded)
 	ground_mat.set_shader_parameter("deform_tex", deform_tex)
+	if cached:
+		ground_cache = GroundCache.new()
+		ground_cache.name = "GroundCache"
+		add_child(ground_cache)
+		ground_cache.setup(ground_mat, GroundCache.bake_source(CloudShadow.shader(ground_source(), GROUND_FLAGS, false)))
 	Mats.set_ground_maps(deform_tex, null)
 	_lod_min = 0 if int(Settings.get_v("lod")) >= 1 else 1
 	var cs := GROUND_HALF * 2.0 / GROUND_CHUNKS
@@ -1854,10 +1863,29 @@ func base_exposure() -> float:
 	return float(_d.exposure) * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
+## A part of the dents and craters map is on the graphics card (TerrainTexture):
+## the ground's colour cache bakes it again, from the new map (told when it
+## was marked instead, a tile could be baked from the old one and keep it).
+func _deform_uploaded(rect: Rect2i) -> void:
+	if ground_cache:
+		# (deform cells to metres, and a cell over for the normals' reach)
+		var d := float(TerrainMap.DRES)
+		ground_cache.invalidate(Rect2(Vector2(rect.position) / d - Vector2.ONE * (MapDims.HALF + 1.0), Vector2(rect.size) / d + Vector2.ONE * 2.0))
+
+
 func _process(_dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
 	_ground_lod()
+	if ground_cache:
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			ground_cache.snow = maxf(snow_cover, 0.0)
+			var seen: Array[Plane] = []
+			seen.assign(cam.get_frustum())
+			var aim := cam.global_position - cam.global_basis.z * 60.0
+			ground_cache.step(cam.global_position, -cam.global_basis.z, seen, world.ground_y(aim) if world else 0.0,
+				2.0 * tan(deg_to_rad(cam.fov) * 0.5) / maxf(get_viewport().get_visible_rect().size.y, 1.0))
 	if _vc_on:
 		_vclouds_step(_dt)
 	if world:
@@ -2766,7 +2794,21 @@ func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
 
 
 ## The mesh of a kind of road's ribbons, from RoadRibbons.road_arrays.
+## In the browser it's tiles, one per ground chunk, under an empty holder:
+## Compatibility draws at most 8 scorch marks on an instance, and one across
+## the map showed only 8 on every road there was (WebDecals).
 func road_mesh(arrays: Array, team: int) -> MeshInstance3D:
+	var mi := _road_piece(arrays, team)
+	if WebDecals.compat and not WebDecals.off and not arrays.is_empty():
+		mi.mesh = null
+		for tile in RoadRibbons.split_by_chunk(arrays):
+			var piece := _road_piece(tile, team)
+			piece.add_to_group(WebDecals.ROAD_TILES)
+			mi.add_child(piece)
+	return mi
+
+
+func _road_piece(arrays: Array, team: int) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	if not arrays.is_empty():
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

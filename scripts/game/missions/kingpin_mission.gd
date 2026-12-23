@@ -174,7 +174,7 @@ func drive(d: MissionDirector) -> void:
 			force.append(sq)
 	_assault(d, force, at, stage)
 	_drone(d, stage, at)
-	_hunters(d, stage, at, force)
+	_lead_hunter(d, stage, at, force)
 
 
 ## (autopilot) The whole force goes in as one, the way a player sends it
@@ -334,13 +334,13 @@ func _drone(d: MissionDirector, stage: String, at: Vector3) -> void:
 	ctx.drone = d.world.rules.call_support(d.owners[0], d.side, "greyhawk", aim)
 
 
-## (autopilot) The Hunters: a fire base out of the RPGs' reach (they sit just
-## beyond the checkpoint) while the infantry takes it - brought up close if
-## the attack sticks and nobody has seen an RPG for a while, and kept there -
-## then up the street behind the assault on the house, their .50s in range of
-## wherever it's going, and after Kassem himself if he's seen running. Never
-## up to where an RPG gunner has been seen lately.
-func _hunters(d: MissionDirector, stage: String, at: Vector3, force: Array) -> void:
+## Keep the second Hunter at the extraction point. Sending both up the
+## same street can cost the raid its entire escort before the return trip.
+## The lead Hunter covers the advance and closes once the RPGs are gone.
+func _lead_hunter(d: MissionDirector, stage: String, at: Vector3, force: Array) -> void:
+	var v: Variant = ctx.vh.front()
+	if not _live(v):
+		return
 	var start: Vector3 = ctx.start
 	var cp: Vector3 = ctx.cp
 	var back := Defs.flat(start - at).normalized()
@@ -354,14 +354,11 @@ func _hunters(d: MissionDirector, stage: String, at: Vector3, force: Array) -> v
 	var h: Variant = ctx.hvt
 	var chase: bool = stage == "hvt" and is_instance_valid(h) and d.alive(h.eid) and h.visible_to_team(d.side) \
 		and Defs.flat(h.position - (ctx.hv as Vector3)).length() > 15.0 and not _rpgs(d, h.position, 90.0)
-	for v: Variant in ctx.vh:
-		if not _live(v):
-			continue
-		if chase:
-			if _once("vh%d" % v.eid, "chase", 10.0):
-				v.order_attack(h)
-		elif _once("vh%d" % v.eid, "%s%s" % [stage, str((fb / 20.0).round())]):
-			v.order_assault(fb)
+	if chase:
+		if _once("vh%d" % v.eid, "chase", 10.0):
+			v.order_attack(h)
+	elif _once("vh%d" % v.eid, "%s%s" % [stage, str((fb / 20.0).round())]):
+		v.order_assault(fb)
 
 
 ## Is an RPG gunner with rockets left known to be about (seen in the last

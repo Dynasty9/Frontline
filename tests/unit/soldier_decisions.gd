@@ -21,6 +21,15 @@ class Man extends Soldier:
 
 func test_direct_soldier_decisions_preserve_tree_priority_and_short_circuit() -> void:
 	var world := World.new()
+	# (a mortar bomb in the air far off: a man listens for incoming ones only
+	# while one is up, GrenadeWatch.shells_up, and here every man listens)
+	var bomb := Projectile.new()
+	bomb.world = world
+	bomb.eid = world.next_eid
+	world.next_eid += 1
+	bomb.ptype = ProjectileKind.MORTAR
+	bomb.position = Vector3(5000.0, 100.0, 5000.0)
+	world._register(bomb)
 	var reference := reference_tree()
 	for duty: String in ["", "smother", "retreat", "man", "pilot", "build"]:
 		for win: String in ["", "grenade", "shell", "drone", "melee", "scavenge", "mortar", "rocket", "launch drone", "throw grenade"]:
@@ -39,6 +48,7 @@ func test_direct_soldier_decisions_preserve_tree_priority_and_short_circuit() ->
 			assert(before.task == after.task and before._sector == after._sector)
 			before.free()
 			after.free()
+	bomb.free()
 	world.free()
 
 func reference_tree() -> BT.Branch:

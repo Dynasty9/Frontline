@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-bases-going-up.md",
+  "summary": "A side's base buildings are built in slices during a battle, as scenery is, so a barracks going up no longer holds a frame.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix: nothing to see in a clip. Found with --hitch-log and FL_DEBUG_SLOW_BUILD on 150 s AI battles, seeds 3 and 7, 1024 m map: a barracks breaking ground was the worst scenery frame in two of three battles.",
+  "source_ref": "perf/stutter-base-buildings",
+  "sources": [],
+  "output": null
+}

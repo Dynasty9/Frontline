@@ -79,7 +79,7 @@ func capture() -> void:
 			joints[bone] = point
 	if subject != null and subject.model != null and subject.model.skinned != null and elapsed > 0.5 and elapsed < 3.5:
 		var skin = subject.model.skinned
-		var phase: float = fmod(skin._activity_clock / skin.native_player.get_animation(skin._activity_clip).length, 1.0)
+		var phase: float = fmod(skin._activity_clock / skin.native_clips.get_animation(skin._activity_clip).length, 1.0)
 		for nm in skin.ladder_contacts:
 			var hand: bool = nm.ends_with("Hand")
 			var left: bool = nm.begins_with("Left")

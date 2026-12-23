@@ -788,10 +788,7 @@ static func _net_mesh() -> ArrayMesh:
 					vv.append(pos[g.y][g.x])
 					nn.append(n if n.y >= 0.0 else -n)
 					uu.append(Vector2(float(g.x) / nx, float(g.y) / nz))
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vv
-	arrays[Mesh.ARRAY_NORMAL] = nn
+	var arrays := MeshArrays.surface(vv, nn)
 	arrays[Mesh.ARRAY_TEX_UV] = uu
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

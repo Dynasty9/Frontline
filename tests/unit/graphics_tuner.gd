@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/settings_test.gd"
 ## The graphics preset picked for a new player (GraphicsTuner): the guess from
 ## the hardware, what timed frames say, and what a settings file from before
 ## the check gets.
@@ -13,6 +13,7 @@ var _preset: String
 
 
 func before_each() -> void:
+	super()
 	_v = Settings.v.duplicate(true)
 	_preset = Settings.preset
 
@@ -20,6 +21,7 @@ func before_each() -> void:
 func after_each() -> void:
 	Settings.v = _v
 	Settings.preset = _preset
+	super()
 
 
 func test_pipeline_sample_count_tracks_the_selected_antialiasing() -> void:
@@ -72,22 +74,11 @@ func test_steps_stay_between_low_and_high() -> void:
 
 
 func test_settings_from_before_the_check_may_only_be_lowered() -> void:
-	var path := "user://graphics_tuner_test.cfg"
 	for c in [["high", GraphicsTuner.LOWER], ["custom", GraphicsTuner.OFF]]:
-		var cf2 := ConfigFile.new()
-		cf2.set_value("main", "preset", c[0])
-		cf2.set_value("main", "cfg_version", 3)
-		cf2.save(path)
-		Settings._load(path)
-		eq(int(Settings.v.auto_graphics), int(c[1]), "a saved %s preset's check" % c[0])
-	var cf := ConfigFile.new()
-	cf.set_value("main", "preset", "medium")
-	cf.set_value("main", "cfg_version", 3)
-	cf.set_value("main", "auto_graphics", GraphicsTuner.DONE)
-	cf.save(path)
-	Settings._load(path)
-	eq(int(Settings.v.auto_graphics), GraphicsTuner.DONE, "a check that's been done stays done")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		var v := _saved_settings({"preset": c[0], "cfg_version": 3})
+		eq(int(v.auto_graphics), int(c[1]), "a saved %s preset's check" % c[0])
+	var done := _saved_settings({"preset": "medium", "cfg_version": 3, "auto_graphics": GraphicsTuner.DONE})
+	eq(int(done.auto_graphics), GraphicsTuner.DONE, "a check that's been done stays done")
 
 
 func test_the_tuner_stands_aside_in_test_runs() -> void:

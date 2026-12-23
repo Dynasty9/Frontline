@@ -906,7 +906,7 @@ func play_support(kind: String) -> bool:
 	_floor_mat.set_shader_parameter("cell", 10.0)
 	_floor_mat.set_shader_parameter("centre", Vector2.ZERO)
 	_floor_mat.set_shader_parameter("bay", Vector2(40, 18))
-	_demo = load("res://scripts/ui/support_demo.gd").new()
+	_demo = load("res://scripts/ui/debug/support_demo.gd").new()
 	_demo.set("settings", {"map_size": 1024, "seed": 7, "scenario": "support_preview", "mood": "day"})
 	_demo.process_mode = Node.PROCESS_MODE_DISABLED
 	_view.add_child(_demo)

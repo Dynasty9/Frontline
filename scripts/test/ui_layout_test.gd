@@ -2,7 +2,7 @@ extends Node
 ## Real UI layout without a battle or the matchmaker. The Node test wrapper
 ## runs this in CI; --ui-layout-shots=DIR also renders the populated screens.
 
-const MENU := preload("res://scripts/ui/menu.gd")
+const MENU := preload("res://scripts/ui/menu/menu.gd")
 
 var stage: Control
 var hud: Hud

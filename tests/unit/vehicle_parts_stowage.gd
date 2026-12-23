@@ -1,49 +1,10 @@
-extends UnitTest
+extends "res://tests/lib/vehicle_part_test.gd"
 ## Stowage carried outside the hull: 200-litre drums (VehicleEquipment.drum)
 ## and the hardware that holds a spare wheel (VehicleWheels.carrier). Each is
 ## built where an old hand-built copy stood, live and wrecked: it folds into
 ## its parent, registers no animation and stays inside the envelope of the
 ## geometry it replaces (a carrier: the spare it holds, the old bracket and the
 ## point it is mounted on, plus the allowances its doc comment states).
-
-func kit(burnt := false) -> VehicleModels:
-	var k := VehicleModels.new()
-	k.root = Node3D.new()
-	k._baking = true
-	k.burnt = burnt
-	return k
-
-## Every noted part, wherever it hangs below the root, in the root's frame.
-func bounds(k: VehicleModels) -> AABB:
-	var box := AABB()
-	var first := true
-	for node: Node3D in k._parts:
-		var place := Transform3D.IDENTITY
-		var n := node
-		while n != null and n != k.root:
-			place = n.transform * place
-			n = n.get_parent() as Node3D
-		for part: Array in k._parts[node]:
-			# (as Mats.place sets a noted part: its scale is local to its rotation)
-			var basis: Basis = part[7] if part[7] is Basis else Basis.from_euler(part[5]) * Basis.from_scale(part[6])
-			var aabb := place * Transform3D(basis, part[4]) * (part[0] as Mesh).get_aabb()
-			box = aabb if first else box.merge(aabb)
-			first = false
-	return box
-
-func parts(k: VehicleModels) -> Array:
-	var out := []
-	for node: Node3D in k._parts:
-		out.append_array(k._parts[node])
-	return out
-
-func vertices(k: VehicleModels) -> int:
-	var total := 0
-	for part: Array in parts(k):
-		var mesh: Mesh = part[0]
-		for i in mesh.get_surface_count():
-			total += (mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	return total
 
 func check_part(k: VehicleModels, envelope: AABB, label: String) -> void:
 	assert(k.root.get_child_count() == 0, label + ": construction pivots must fold into their parent")

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/construction-scaffolding.md",
+  "summary": "Finished buildings shed their scaffolding on multiplayer clients.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The regression test covers both network update orders. A matched comparison still needs capture on the reference GPU.",
+  "source_ref": "86f42951b307f03c3ab41453f1eb7e4edbfd2fd7",
+  "sources": [],
+  "output": null
+}

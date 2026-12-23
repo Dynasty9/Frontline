@@ -28,7 +28,7 @@ static func think(s: Soldier) -> void:
 	if busy(s):
 		if SoldierReflexes.react_grenade(s, true):
 			s.bt_path = "dive from a grenade"
-		elif s._react_shells(true):
+		elif s.world.grenades.shells_up() and s._react_shells(true):
 			s.bt_path = "dive from a shell"
 		return
 	if grenade_close(s):
@@ -48,7 +48,7 @@ static func think(s: Soldier) -> void:
 			dive_clear(s)
 			s.bt_path = "dive clear"
 		return
-	if s._react_shells(false):
+	if s.world.grenades.shells_up() and s._react_shells(false):
 		s.bt_path = "shell incoming"
 		return
 	if drone(s) != BT.FAIL:
@@ -107,8 +107,10 @@ static func drone(s: Soldier) -> int:
 ## A live grenade near him he hasn't reacted to yet (kept in s.bt_g).
 static func grenade_close(s: Soldier) -> bool:
 	s.bt_g = null
-	for g in s.world.projectiles:
-		if g.ptype != ProjectileKind.FRAG or g.held_by != null or g.gone:
+	if s.world.projectiles.is_empty():
+		return false
+	for g: Projectile in s.world.grenades.about(s.position):
+		if g.held_by != null or g.gone:
 			continue
 		var d := Defs.flat(g.position - s.position).length()
 		if d > 7.5 or s.seen_grenades.has(g.eid):
@@ -127,7 +129,7 @@ static func grenade_close(s: Soldier) -> bool:
 ## Nobody else is already dealing with it.
 static func _free(g: Projectile) -> bool:
 	var h: Soldier = g.handler
-	return h == null or not is_instance_valid(h) or h.gone or h.life != Soldier.Life.ALIVE or not (h.task in _TASKS_ON_GRENADE or h.act_kind in _GRENADE_REFLEXES)
+	return not is_instance_valid(h) or h.gone or h.life != Soldier.Life.ALIVE or not (h.task in _TASKS_ON_GRENADE or h.act_kind in _GRENADE_REFLEXES)
 
 
 static func _g_dist(s: Soldier) -> float:
@@ -209,7 +211,7 @@ static func smother_tick(s: Soldier, dt: float) -> void:
 ## carry far.
 static func smothered(g: Projectile) -> bool:
 	var s: Soldier = g.smothered_by
-	if s == null or not is_instance_valid(s) or s.gone or s.life != Soldier.Life.ALIVE or s.task != SoldierTask.SMOTHER:
+	if not is_instance_valid(s) or s.gone or s.life != Soldier.Life.ALIVE or s.task != SoldierTask.SMOTHER:
 		return false
 	var chest := s.position + Defs.dir_of(s.rotation.y) * 0.75
 	if Defs.flat(chest - g.position).length() > 0.9:
@@ -336,14 +338,40 @@ static func cook_time(s: Soldier, target: Entity, d: float) -> float:
 # --- clearing a house ---------------------------------------------------------------
 
 ## The house (its floor) that p is in, or null.
+## A floor is in the world's index under every cell it reaches, so the cell p
+## stands on has any floor he could be on, and over open ground, where most
+## men are, that cell has none. The host's battle asks the native copy of the
+## index: a squad about to storm a house asks it of every enemy it knows of,
+## some three hundred times a tick at the height of a big fight.
 static func house_at(w: World, p: Vector3) -> Structure:
-	for st: Variant in w.structures_near(p, 9.0, true):
-		if st.skind != StructureKind.FLOOR or st.gone:
+	var grid: RefCounted = w.combat.standing if w.combat != null else null
+	if grid != null:
+		var on: Variant = grid.floor_at(p, World.SCELL)
+		if on == null:
+			return null
+		if on is Structure and not (on as Structure).gone:
+			return on
+		# (on the very edge of a floor, or where two overlap: worked out below)
+	var floors: Variant = w._house_hash.get(Vector2i(floori(p.x / World.SCELL), floori(p.z / World.SCELL)))
+	if floors == null:
+		return null
+	var found: Structure = null
+	for st: Structure in floors:
+		if st.gone or not _on_floor(st, p):
 			continue
-		var l: Vector3 = Basis(Vector3.UP, -st.yaw) * (p - st.position)
-		if absf(l.x) < st.size.x * 0.5 and absf(l.z) < st.size.z * 0.5:
-			return st
-	return null
+		if found != null:
+			# (two floors overlap here: the first the wider search comes to)
+			for other: Structure in w.structures_near(p, 9.0, true):
+				if not other.gone and _on_floor(other, p):
+					return other
+			break
+		found = st
+	return found
+
+
+static func _on_floor(st: Structure, p: Vector3) -> bool:
+	var l := Basis(Vector3.UP, -st.yaw) * (p - st.position)
+	return absf(l.x) < st.size.x * 0.5 and absf(l.z) < st.size.z * 0.5
 
 
 ## Its doorways and windows: [wall, centre, outward normal, is a door]. A
@@ -383,13 +411,29 @@ static func _stack_spot(s: Soldier, o: Array) -> Vector3:
 
 
 static func _anyone_inside(s: Soldier, h: Structure) -> Soldier:
+	return s.squad.contact_in(h) if s.squad else null
+
+
+## Whether anyone his squad knows of is still in the house h: what
+## _anyone_inside would say, but for who it is. A man on his way to the door
+## asks every tick, and whoever was in there a tick ago nearly always still is:
+## he's looked at first (kept in s.bt_breach), and the squad's other contacts,
+## dozens in a big fight, only once he's gone, dead or out of there.
+static func _still_inside(s: Soldier, h: Structure) -> bool:
 	if s.squad == null:
-		return null
-	for k: Variant in s.squad.known.values():
-		var e: Variant = k.e
-		if e is Soldier and not e.gone and e.life == Soldier.Life.ALIVE and s.world.time - float(k.t) < 30.0 and house_at(s.world, e.position) == h:
-			return e
-	return null
+		return false
+	var last: Variant = s.bt_breach[2]
+	if is_instance_valid(last):
+		var e: Soldier = last
+		var k: Variant = s.squad.known.get(e.eid)
+		if k != null and is_same(k.e, e) and s.world.time - float(k.t) < 30.0 \
+				and not e.gone and e.life == Soldier.Life.ALIVE and house_at(s.world, e.position) == h:
+			return true
+	var found := _anyone_inside(s, h)
+	if found == null:
+		return false
+	s.bt_breach[2] = found
+	return true
 
 
 ## An enemy his squad has seen in a house nearby, the way in he's best placed
@@ -403,11 +447,21 @@ static func can_breach(s: Soldier) -> bool:
 	var cl: Soldier = s.squad.breach_by
 	if is_instance_valid(cl) and cl != s and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
 		return false
-	var mine := house_at(s.world, s.position)
-	for contact: Variant in s.squad.building_contacts():
+	var contacts: Array = s.squad.building_contacts()
+	if contacts.is_empty():
+		return false
+	var here := s.position
+	var mine := house_at(s.world, here)
+	for contact: Variant in contacts:
 		var e: Soldier = contact[0]
 		var h: Structure = contact[1]
-		if not is_instance_valid(e) or not is_instance_valid(h) or e.gone or h.gone or e.life != Soldier.Life.ALIVE:
+		if not is_instance_valid(e) or not is_instance_valid(h):
+			continue
+		# (nearly all are in houses too far off by a long way)
+		var at := h.position
+		if absf(at.x - here.x) > 31.0 or absf(at.z - here.z) > 31.0:
+			continue
+		if e.gone or h.gone or e.life != Soldier.Life.ALIVE:
 			continue
 		if h == mine:
 			continue
@@ -495,7 +549,7 @@ static func _room_target(s: Soldier, h: Structure) -> Vector3:
 	var c: Vector3 = o[1]
 	var n: Vector3 = o[2]
 	var along := Vector3(n.z, 0, -n.x)
-	var e: Soldier = s.task_ent2 if s.task_ent2 is Soldier and not s.task_ent2.gone and s.task_ent2.life == Soldier.Life.ALIVE else _anyone_inside(s, h)
+	var e: Soldier = s.task_ent2 if s.task_ent2 is Soldier and not s.task_ent2.gone and (s.task_ent2 as Soldier).life == Soldier.Life.ALIVE else _anyone_inside(s, h)
 	var t := (e.position if e else h.position) - c
 	var depth := clampf(t.dot(-n), 1.2, 3.6)
 	var lat := clampf(t.dot(along), -1.4, 1.4)
@@ -532,7 +586,7 @@ static func _breach_to_door(s: Soldier, dt: float, h: Structure) -> void:
 	if Defs.flat(s.task_pos - s.position).length() < 5.0:
 		s.posture = Soldier.Post.CROUCH
 	s._choose_act(moving)
-	if _anyone_inside(s, h) == null and not s.bt_clear:
+	if not s.bt_clear and not _still_inside(s, h):
 		end_breach(s)  # they've gone, or they're dead
 		return
 	# (right up against the wall the last few centimetres don't matter)

@@ -97,7 +97,9 @@ func _ready() -> void:
 				orders.append(o)
 	if end_tick < 0:
 		# (the game stopped without saying how the battle ended: as far as it was played)
-		end_tick = last
+		# Verification reads a fingerprint or input stamped N at the start
+		# of the next tick, after N ticks have completed.
+		end_tick = last + 1 if main.args.has("check-replay") else last
 	if main.args.has("check-replay"):
 		_load_checkpoints(String(main.args["check-replay"]))
 	if main.args.has("state-dump"):
@@ -235,7 +237,10 @@ func _check(world: World) -> void:
 	if checkpoints.has(key):
 		_compare(world, checkpoints[key])
 		checkpoints.erase(key)
-	if world.time >= last_time + 0.01 or world.winner >= 0:
+	# A checkpoint starts a chunk. Orders and fingerprints can still arrive
+	# in the last chunk. Only older recordings lack a battle tick to stop at.
+	var at_end := world.battle_ticks >= end_tick if drive else world.time >= last_time + 0.01
+	if at_end or world.winner >= 0:
 		_report_check()
 		TestRun.quit(get_tree())
 

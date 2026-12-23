@@ -5,6 +5,8 @@ extends Node3D
 
 class DrawGroup:
 	var mm: MultiMesh
+	var rid: RID  # the MultiMesh as the renderer knows it
+	var shown := 0  # how many men it was last told to draw
 	var node: MultiMeshInstance3D
 	var origin: Vector3
 	var count := 0
@@ -15,9 +17,25 @@ class DrawGroup:
 	## the distant men cost a frame; and the copy kept here means growing a
 	## cell never reads its buffer back from the render thread (a stall).
 	var buf := PackedFloat32Array()
+	## Where this frame's men stand, how far a man's pose reaches from his feet,
+	## and the box the renderer was last given (_fit).
+	var feet := AABB()
+	var reach := 0.0
+	var box := AABB()
 
 var world: World
 const CELL := 64.0
+## How much room a group's box is given round its men (metres), so that men on
+## the move don't need a new one every frame, and how much larger than them it
+## may be before it's drawn in again.
+const BOX_ROOM := 1.0
+const BOX_SLACK := 6.0
+## How much sooner the distant men's shadows step down their levels of detail
+## than the men the eye sees (a group's lod_bias): the sun draws every group
+## again into each of its shadow maps. Half, not the quarter that hulls and
+## houses cast at (ShadowProxies.SHADOW_LOD_BIAS): a man is thin, and at a
+## quarter his long shadow under a low sun is plainly thinner.
+const SHADOW_BIAS := 0.5
 var groups := {}
 var poses := {}
 var prototypes := {}
@@ -161,7 +179,11 @@ func _process(dt: float) -> void:
 		UnitSilhouette.set_ground(world.terrain.landform if world.terrain else null)
 		if world.cam:
 			eye = world.cam.cam.global_position
-	var walk_clock := int(world.time * 8.0)
+	var now := world.time
+	var walk_clock := int(now * 8.0)
+	# (a squad stands together, so most men are in the cell of the man before)
+	var last_cell := Vector2i.MAX
+	var last_seen := true
 	for s: Soldier in world.soldiers:
 		# (the man the player is looking out of: his own eyes are inside him,
 		# so the distant figure would stand round the lens)
@@ -174,18 +196,23 @@ func _process(dt: float) -> void:
 			var th := Time.get_ticks_usec()
 			shape = shapes and life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
 			hide_us += Time.get_ticks_usec() - th
-		else:
-			shape = shapes and life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
+		elif shapes and life != Soldier.Life.DEAD and s.riding == null:
+			# (the last look still holds for nearly every man: no call for those)
+			var looked: float = _hideable.get(s.eid, 0.0)
+			shape = looked > 0.0 if looked != 0.0 and now < absf(looked) - 1.0 else _may_be_hidden(s, eye)
 		if not s.view_lod and not shape:
 			continue
 		var at := s.position
 		var cell := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
 		if not planes.is_empty() and absf(at.y) < 60.0:
-			var seen: Variant = visible_cells.get(cell)
-			if seen == null:
-				seen = _cell_visible(cell, planes)
-				visible_cells[cell] = seen
-			if not seen:
+			if cell != last_cell:
+				var seen: Variant = visible_cells.get(cell)
+				if seen == null:
+					seen = _cell_visible(cell, planes)
+					visible_cells[cell] = seen
+				last_cell = cell
+				last_seen = seen
+			if not last_seen:
 				continue
 		var posture := s.posture
 		if life == Soldier.Life.DEAD or life == Soldier.Life.DOWNED:
@@ -211,13 +238,17 @@ func _process(dt: float) -> void:
 					continue
 		var xform := s.transform * s.body_offset
 		if s.view_lod:
-			var group := _group_for(key, cell)
+			var group: DrawGroup = groups.get(Vector3i(cell.x, cell.y, key))
+			if group == null:
+				group = _group_for(key, cell)
 			if group.count == 0:
+				group.last_used = now
 				_active.append(group)
 			_place(group, xform)
 		if shape:
 			var outline := _shape_for(key, cell, team)
 			if outline.count == 0:
+				outline.last_used = now
 				_shapes_active.append(outline)
 			_place(outline, xform)
 	if split:
@@ -226,12 +257,12 @@ func _process(dt: float) -> void:
 		t0 = Time.get_ticks_usec()
 	for group: DrawGroup in previous_groups:
 		if group.count == 0:
-			group.mm.visible_instance_count = 0
+			_show(group)
 	for group: DrawGroup in _active:
 		_send(group)
 	for group: DrawGroup in previous_shapes:
 		if group.count == 0:
-			group.mm.visible_instance_count = 0
+			_show(group)
 	for group: DrawGroup in _shapes_active:
 		_send(group)
 	if split:
@@ -391,18 +422,30 @@ func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 	mm.visible_instance_count = 0
 	# Separate spatial batches let culling and mesh LOD consider nearby men,
 	# rather than the bounding box of every soldier of this type on the map.
+	# (a box of its own from the start, so the renderer never works one out from
+	# the men; _fit draws it in round them)
 	mm.custom_aabb = AABB(Vector3(-3, -4, -3), Vector3(CELL + 6, 16, CELL + 6))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	# (the poses are men: lifted from afar as their own models are)
 	node.material_override = DistantMeshes.distant_man_material(_pose_team.get(pose, -1))
+	# (a man far off is drawn larger than life, so his group keeps that much more detail)
+	node.lod_bias = Soldier.VIEW_GROW
 	node.position = Vector3(cell.x * CELL, 0, cell.y * CELL)
+	# (an outline casts no shadow, so only the men themselves need a twin that does;
+	# it shares their MultiMesh, so placing them and fitting their box moves both)
+	if shared:
+		ShadowProxies.cast_copies_through_proxy(node).lod_bias = node.lod_bias * SHADOW_BIAS
 	add_child(node)
 	var group := DrawGroup.new()
 	group.mm = mm
+	group.rid = mm.get_rid()
 	group.buf.resize(mm.instance_count * 12)
 	group.node = node
 	group.origin = node.position
+	group.box = mm.custom_aabb
+	var shape := mm.mesh.get_aabb()
+	group.reach = shape.position.abs().max(shape.end.abs()).length() * Soldier.VIEW_GROW
 	group.last_used = world.time
 	if shared:
 		groups[key] = group
@@ -435,14 +478,36 @@ func _place(group: DrawGroup, xform: Transform3D) -> void:
 	buf[o + 9] = b.y.z
 	buf[o + 10] = b.z.z
 	buf[o + 11] = p.z
+	group.feet = group.feet.expand(p) if slot > 0 else AABB(p, Vector3.ZERO)
 	group.count = slot + 1
-	group.last_used = world.time
 
 
 ## A group's men for this frame handed to the renderer, in one call.
 static func _send(group: DrawGroup) -> void:
-	RenderingServer.multimesh_set_buffer(group.mm.get_rid(), group.buf)
-	group.mm.visible_instance_count = group.count
+	RenderingServer.multimesh_set_buffer(group.rid, group.buf)
+	_fit(group)
+	_show(group)
+
+
+## Keeps a group's box close round its men. The renderer takes one level of
+## detail for the whole group, from the box's nearest point: with a box the size
+## of the cell, three men at its far side were drawn as finely as if they stood
+## 70 m nearer. And a box at a fixed height missed men up on a hill altogether.
+static func _fit(group: DrawGroup) -> void:
+	var men := group.feet.grow(group.reach)
+	var spare := group.box.size - men.size
+	if spare.x < BOX_SLACK and spare.y < BOX_SLACK and spare.z < BOX_SLACK and group.box.encloses(men):
+		return
+	group.box = men.grow(BOX_ROOM)
+	RenderingServer.multimesh_set_custom_aabb(group.rid, group.box)
+
+
+## How many of a group's men are drawn, told to the renderer only when it
+## changes: most groups hold as many men as they did last frame.
+static func _show(group: DrawGroup) -> void:
+	if group.shown != group.count:
+		group.shown = group.count
+		group.mm.visible_instance_count = group.count
 
 
 ## The shapes of one side's men in one pose in one cell, washed in their

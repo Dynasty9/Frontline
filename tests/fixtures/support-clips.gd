@@ -15,7 +15,7 @@ func _ready() -> void:
 	Settings.v.post = false
 	Settings.v.grass = 1
 	seed(712)
-	var demo = preload("res://scripts/ui/support_demo.gd").new()
+	var demo = preload("res://scripts/ui/debug/support_demo.gd").new()
 	demo.settings = {"map_size": 1024, "seed": 712, "scenario": "support_preview", "mood": "day"}
 	demo.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(demo)

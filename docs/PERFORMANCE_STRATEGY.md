@@ -30,6 +30,9 @@ FL_DEBUG_LOAD=1 godot --headless --fixed-fps 30 --path . -- --aivai --seed=3 --s
 godot --headless --path . -- --scenario=stress --units=480 --vehicles=20 --stress-mode=combat --map-size=2048 --seed=3 --perf-at=10 --perf-duration=20 --quit-after=40
 ```
 
+The stress map is flat. Add `--stress-generated --scenery=0` for the hills every
+standard map has: sight, rounds and footing all cost more there.
+
 Add `--perf-details` for the per-method soldier timers. Note that `--quit-after`
 counts simulated seconds. A slow simulation takes longer than that in wall time.
 
@@ -374,6 +377,208 @@ HUD shown), draw calls from soldier batches, and overlay retention. Keep it
 separate from the simulation work. Since solo play runs the simulation in its
 own process, a slow tick no longer costs frames directly, but it still makes
 units react late.
+
+**Done (skeletons nobody poses, 19 December 2026).** Godot gives every
+`Skeleton3D` a `PhysicalBoneSimulator3D`, and a skeleton with any such modifier
+under it works its whole pose out again every frame, whether or not a bone
+moved and whether or not it is shown. Each man with a model of his own has two
+skeletons, so a battle had 80 to 600 doing that. The game uses no skeleton
+modifiers (`SkinnedRagdoll` poses the bones itself), so
+`MocapCharacter.still_unless_posed` sets their modifiers to manual, and a
+skeleton is worked out only when it is posed. Set any new character's skeleton
+the same way.
+
+Both ways switched in alternating blocks of 20 frames of one battle (2-core
+cloud VM, 480 + 20, map 2048, High, the dummy renderer, so main-thread time
+only; means of the blocks' medians, ms a frame):
+
+| Case | Flush | Whole frame |
+| --- | --- | --- |
+| combat, seed 1 | 12.60 -> 9.62, lower in 30 of 30 | 41.95 -> 37.81, 23 of 30 |
+| combat, seed 3 | 11.35 -> 9.03, 28 of 32 | 39.38 -> 36.40, 19 of 32 |
+| march, seed 2 | 6.91 -> 6.25, 39 of 54 | 22.56 -> 21.79, 35 of 54 |
+
+Measured the same way on the way there:
+
+- **No gain:** keeping the hidden model of a man drawn as a distant figure from
+  following him about (`top_level` while hidden), in combat and on the march.
+- **Still the largest part of the flush:** the interface, 4.9 ms a frame on the
+  march and 7.2 in combat with all of it hidden. The order of battle is about
+  0.6 of that. The battlefield overlay (`hud_overlay.gd`) wasn't hidden on its
+  own, but its timers add up to more than any other part's.
+
+**The dummy renderer makes calls into the renderer look dear (19 December 2026).**
+The game draws on a thread of its own. Under `--rendering-driver dummy` that
+thread is idle, so every call into it (a `MultiMesh`'s `set_instance_*`, say)
+wakes it. With a renderer that is busy drawing, the calls only queue. The same
+benchmark both ways, main-thread time to write N particles to six rings, three
+calls a particle against one `multimesh_set_buffer` a ring (2-core cloud VM,
+medians):
+
+| Particles a frame | Dummy: calls / buffer | Forward+ on llvmpipe: calls / buffer |
+| --- | --- | --- |
+| 60 | 147 / 71 us | 39 / 57 us |
+| 300 | 834 / 197 us | 127 / 195 us |
+| 700 | 1965 / 424 us | 276 / 421 us |
+
+So a saving in renderer calls measured on the dummy renderer is not one until a
+real renderer shows it too: `GunFx.Ring.put` looked like 4 ms a frame in the
+profiler, and sending each ring as one buffer would have been slower in play.
+
+**Done (a soldier's lighter version for the middle distance, 19 December
+2026).** Men are drawn in full out to 90 m, and most on screen stand at 35 to
+90 (mean 37 past 45 m in a 480 + 20 combat battle, up to 79). Of the levels his
+mesh was imported with, his kit's third was said to be 0.17 m off, having lost
+whole parts, so from 25 m out he stayed at 11,574 triangles. `SoldierLevels`
+thins it with the split corners joined (`JoinedLods`, as the rifle's), keeps
+any part larger than the level is off by, and has the coarse levels say about
+what they measure. Triangles for 24 men, the renderer's own counts (software
+Vulkan, 2560x1440, 48 degrees, High; GPU time and FPS not measured):
+
+| Distance | Picture | Shadows |
+| --- | --- | --- |
+| up to 40 m | the same | the same |
+| 47 m | 278k -> 203k | 556k -> 405k |
+| 55 m | 278k -> 140k | 556k -> 279k |
+| 70 and 88 m | 237k -> 140k | 475k -> 279k |
+
+Nothing changes at the finest mesh detail (1 pixel) at that size: there the new
+level would come in past 90 m. Making it takes about 130 to 170 ms on the cloud
+VM, once, while the battle loads.
+
+**Tried the same day and not kept** (480 + 20, map 2048, High, dummy renderer,
+blocks of 20 frames in one battle, each set against the mean of its neighbours):
+
+- **Skipping the view of distant men at rest** (nothing new from the host, his
+  turn and stride run out, the camera still or he still far off). About a third
+  of the men qualify over a combat run, 90% at its start and 15% at its height,
+  since men in a fight keep turning. The soldiers' view without posing went
+  4.70 -> 4.76 ms, lower in 8 of 34: the test cost what it saved.
+- **Asking where the pointer is once a frame, not five times** (on Linux each
+  is a trip to the X server, about 0.2 ms here). Input and camera: 0.80 -> 0.60
+  and 0.49 -> 0.37 ms in combat, 0.26 -> 0.24 on the march (39 of 74); no change
+  in the whole frame.
+
+**Done (sandbags judged by their size, 20 December 2026).** The renderer takes
+a level of detail's error in the mesh's own metres and knows nothing of an
+instance's scale, so a 1 m bag mesh laid at half that kept its detail too long.
+`SandbagWalls` now sets `lod_bias` to the biggest bag's size, on the wall and on
+its shadow's twin (`ShadowProxies.cast_copies_through_proxy`). A ring of 1,560
+bags alone, software Vulkan, 2560x1440, High, on top of the twin: shadow
+triangles -20% at 18 m, -13% at 45 and -45% at 60, the same at 30, 90 and 140;
+in the picture -12% at 45 m and -20% at 60. Counts, not GPU time. The same
+holds for any mesh drawn through a MultiMesh at another scale than its own.
+
+**Done (distant men's shadows from a plainer level, 21 December 2026).** With
+grass left out, soldiers cast most of the shadow triangles in a battle, and
+the groups of distant men (`SoldierViewBatch`) cast at the level the view draws,
+into each of the sun's shadow maps. Each group now casts through a shadows-only
+twin of its MultiMesh, at half its `lod_bias` (`SHADOW_BIAS`). The distant men
+of three recorded stress battles, drawn alone by software Vulkan, triangles
+times the copies, the mean of the 4 or 5 moments of each; counts, not GPU time:
+
+| Battle | Shadows, High | Shadows, finest detail |
+| --- | --- | --- |
+| combat, seed 1 | 2.37M -> 1.62M | 3.33M -> 2.37M |
+| combat, seed 3 | 3.64M -> 2.63M | 5.04M -> 3.64M |
+| march, seed 2 | 0.62M -> 0.31M | 0.85M -> 0.62M |
+
+At a quarter, as hulls and houses cast (`SHADOW_LOD_BIAS`), it was 0.62M where
+half was 1.69M and all of it 2.52M, but a man's long shadow under a low sun
+was plainly thinner, so that was not kept.
+
+**Done (woodland roots' shadows, 21 December 2026).** An estimate of whole
+frames of an AI battle on High, grass and woodland floor included this time, had
+the shadow maps at 9 to 16 million triangles against 1 to 4 in the picture. The
+largest single mesh in a town and a wood was the scanned stump that lies,
+squashed, at the foot of every tree: 2,200 triangles a copy, since the importer
+calls its lighter versions 0.46 m off and more. Stumps now cast with the first
+of those, which measures at most 6 cm off, and root flares with one that
+`JoinedLods` makes with the scan's cracks joined (`Woodland._cast_lighter`). Stumps
+and flares, summed over the shadow maps, with the shadow maps' whole:
+
+| View | Stumps and flares | All shadows | Shadow draws |
+| --- | --- | --- | --- |
+| town, 45 m | 1.74M -> 0.50M | 13.9M -> 12.7M | 3,683 -> 3,798 |
+| wood, 45 m | 1.69M -> 0.49M | 15.8M -> 14.6M | 4,053 -> 4,172 |
+| town, 90 m | none cast | 14.0M, the same | 5,995 -> 5,998 |
+
+Still there in the town at 45 m, in millions: merged scenery's proxies 4 to 5,
+leaf cards 1.4, pine saplings 1.1, riprap 0.9, the ground 0.8.
+
+Tried the same day and not kept:
+
+- **Plain boxes for bevelled ones in shadow proxies** (12 triangles for 44, as a
+  level 5 cm off): 4% fewer shadow triangles in the town, for a good deal of
+  code in the merge.
+- **The scan's own second version (441 triangles) for flares**: its outline is
+  right, but it has holes in the top, and up to half of what shows of the
+  shadow was gone under a low sun. Compare whole shadows, not outlines.
+- **One lighter mesh for stumps and flares alike** (no more draws than before):
+  close to, up to nine times as many pixels differed.
+- **The fallen trunk's and mossy rocks' first versions for their shadows**: the
+  edge moves by up to 10 cm for the trunk and 7 for a rock.
+
+**Done (how fast a man's limbs move, worked out when he dies, 21 December
+2026).** In an AI battle of about 50 men the "soldiers" row, posing the men near
+the camera, is the largest part of the view's scripts: 3.3 to 3.5 ms of a 17 ms
+frame, about 7 men posed a frame. After every pose `capture_motion` worked out
+the speed and spin of 14 limbs, which only his ragdoll reads, once. The last two
+poses are now kept as they stand and the sums made when they're asked for. Both
+ways switched every 20 frames of one battle (2-core cloud VM, the stand-in
+renderer, `--local-server --aivai`, each block against the mean of its
+neighbours):
+
+| Seed | One capture | "soldiers", ms a frame | Men posed a frame |
+| --- | --- | --- | --- |
+| 3 | 44 -> 9 us | -0.14 (SE 0.04), lower in 97 of 139 | +0.23 (SE 0.07) |
+| 7 | 42 -> 9 us | -0.09 (SE 0.04), lower in 89 of 136 | +0.24 (SE 0.06) |
+
+On this machine the frame's posing time (`POSE_BUDGET_US`) is always spent, so
+part of what is saved goes on posing men more often, not on the frame.
+
+**Looked at the same day and left:**
+
+- **Judge a view script in `--aivai`, not only in the stress battle.** Distant
+  soldiers are the largest row in the stress battle (4.5 to 5.9 ms) and 0.4 to
+  0.5 ms in an AI battle; the order of battle is 0.9 to 1.8 against 0.3.
+- **Writing a distant man's place as three `Vector4` rows** rather than twelve
+  floats (`SoldierViewBatch._place`): 0.65 -> 0.52 us a man, under 0.1 ms a frame.
+  The loop round it is ten small costs, none over 0.8 ms in the stress battle.
+- **The minimap's grid**, redrawn every fourth frame: 0.07 ms a frame.
+- **Air layers**: eight steps, none over 0.5 ms a frame in the stress battle.
+
+**Done (the ground's shadow from fewer triangles, 21 December 2026).** Near the
+camera the ground is drawn on a 0.5 m grid (28,800 triangles a 61 m chunk), and
+the sun drew all of it again into each of its shadow maps. Casting it all from a
+2 m grid was tried in December and dropped: the coarse caster floated over the
+shell holes. `GroundCasters` picks a grid for each 4 m block instead, the
+coarsest that lies within 2 cm of the real surface, and keeps the grid the eye
+sees where none does (a crater, a cutting, a crag). A chunk casts for itself
+until its caster is made on a worker, and again from the moment it's dug.
+Shadow triangles estimated from the scene on the stand-in renderer (2560x1440,
+High), both ways on the same frame at five moments of each battle:
+
+| Battle | The ground's | All shadows |
+| --- | --- | --- |
+| 480 + 20 combat, seed 3, flat map | 0.69-0.94M -> 0.05-0.31M | -5% to -38% |
+| AI against AI, seed 3, generated hills | 0.63-1.10M -> 0.41-0.65M | -9% to -13% |
+
+The main thread spends about 1.5 ms on it for each second of play (cloud VM),
+2 ms at most at once; a chunk takes a worker about 10 ms.
+
+**Looked at the same day and not kept: trees' bark.** Bark merged into blocks of
+trees casts up to 1.5M shadow triangles a frame, nearly always in full: a block
+is 30-60 m wide, so its nearest point is at the camera, and its first lighter
+version comes in at 100 m. But the scanned trunks and boughs are thin open tubes,
+and the first version of most is really 15 to 30 cm off in places. Joining their split
+corners (`JoinedLods`) gives nothing better. The leaf cards cast about as many
+again. Lighter bark needs to be modelled, not simplified.
+
+**The renderer's triangle counts leave out a MultiMesh's copies.** Measured in
+Forward+ on Godot 4.8: `RENDER_INFO_PRIMITIVES` counts one instance for each
+MultiMesh draw (a wall of 390 bags at 288 triangles counts as 288). Multiply by
+the instances before comparing it with anything else in a frame.
 
 ## The loop for every performance change
 
