@@ -195,25 +195,33 @@ static func morale_tick(q: Squad, dt: float) -> void:
 		drain *= 0.5
 	elif q.plan != null and q.plan.support_set:
 		drain *= 0.7  # going in under covering fire: the guns on their side steady them
-	var friends := _friends_near(q, 45.0)
-	if friends == 0 and contact:
-		drain += 0.15
-	var rec := 0.0
-	if not contact:
-		rec = 1.4 + (0.8 if _near_fob(q, 45.0) else 0.0)
-	elif supp < 15.0:
-		rec = 0.35
-	if led:
-		rec *= 1.25
-	rec += 0.2 * mini(friends, 3)
+	# Friends about it matter in contact (alone, it frays) and to coming back
+	# (below its usual morale). A squad out of contact and steady needs
+	# neither, and most squads most of the time are that: the look round
+	# for friends (all its side's squads) waits until it's wanted.
+	var friends := -1
+	if contact:
+		friends = _friends_near(q, 45.0)
+		if friends == 0:
+			drain += 0.15
 	# what the men are made of: steady men take the strain better, drilled
 	# men pull themselves together sooner
 	drain *= clampf(1.0 - 0.3 * nerve, 0.6, 1.5)
 	drain *= Veterancy.drain_mult(q.vet)  # it's been here before
-	rec *= clampf(1.0 + 0.25 * disc, 0.7, 1.4)
 	var b := base_morale(q)
 	var m2 := q.morale - drain * dt
 	if m2 < b:
+		if friends < 0:
+			friends = _friends_near(q, 45.0)
+		var rec := 0.0
+		if not contact:
+			rec = 1.4 + (0.8 if _near_fob(q, 45.0) else 0.0)
+		elif supp < 15.0:
+			rec = 0.35
+		if led:
+			rec *= 1.25
+		rec += 0.2 * mini(friends, 3)
+		rec *= clampf(1.0 + 0.25 * disc, 0.7, 1.4)
 		m2 = minf(b, m2 + rec * dt)
 	elif not contact:
 		m2 = maxf(b, m2 - 0.15 * dt)  # the elation of a won fight wears off

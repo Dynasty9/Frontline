@@ -4535,6 +4535,37 @@ Nothing simulated changes: the test port's fingerprints match main at all 24
 checks (attack s3 60 s, tactics s2 60 s, breach s1 and sling s1 45 s, stress 120
 + 6 march s3 30 s, a full-map AI battle s3 120 s).
 
+## A squad looks for friends about it only when they count (23 December 2026)
+
+Twice a second each squad's morale (`SquadBrain.morale_tick`) counted the
+friendly squads within 45 m (`_friends_near`: the native
+`SquadBody.friends_near` over every squad of its side, about 20 us a call).
+The count only matters in contact (alone, a squad frays faster) or when its
+morale is below its usual level (friends help it come back). A steady squad
+out of contact, which is most of them most of the time, threw it away. Now it
+is asked only then, and morale comes out the same to the bit.
+
+How often it is still asked (`--fixed-fps 30`, seed 3, counted by temporary
+stats): stress 480 + 20 at rest, 0 of 3303 morale ticks; on the march 886 of
+5051; in combat 4889 of 5085; a full-map AI battle (240 s at `--timescale=4`)
+50 of 4754.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally (Rust 1.97), against main at ebc8b30. `python3 tools/perf_ab.py --base
+origin/main --mode M --rounds 6`, ms a tick, median:
+
+| mode | squads main → this | tick total | rounds faster |
+| --- | --- | --- | --- |
+| idle | 0.76 → 0.58 (paired −0.18, −24%) | 6.39 → 6.13 (paired −0.22) | squads 6 of 6, total 5 of 6 |
+| march | 1.33 → 1.28 (paired −0.12, −9%) | 11.66 → 12.18 (paired −0.08) | squads 6 of 6, total 3 of 6: within its noise |
+
+In a standing fight nearly every squad is in contact, so nothing changes
+there. Nothing simulated changes: the test port's fingerprints match main at
+all 22 checks (attack s3 60 s, tactics s2 60 s, breach s1 45 s, stress 120 + 6
+march s3 30 s, stress 160 + 6 combat s5 40 s, a full-map AI battle s3 120 s).
+Test: `friends_near.gd` plays 400 morale ticks (steady, shaken, in contact or
+not, led or not, with friends and alone) against the old rule.
+
 ## What shows of a man, worked out from his native row (21 December 2026)
 
 A step towards the soldier's target search in Rust: what shows of a man to
