@@ -145,3 +145,64 @@ func test_any_deck_on_any_water_matches_the_whole_map_afresh() -> void:
 				laid.append(d)
 				w.water.set_deck(d[0], d[1], d[2], true)
 			_check_grid(w, "water %d, deck %d" % [round_i, k])
+
+
+## The nearest water as nearest_boat found it before it asked the blocks
+## first: ring by ring out from p, every cell of each ring looked at.
+func _nearest_ring_by_ring(nav: Nav, p: Vector3, r: float, body: int) -> Vector3:
+	var c := nav.boat_cell(p)
+	if not nav.boat.is_point_solid(c) and (body < 0 or nav._body_of(c) == body):
+		return nav.boat_center(c)
+	for k in range(1, int(r / Nav.BR) + 1):
+		var best := Vector2i(-1, -1)
+		var bd := 1e9
+		for dz in range(-k, k + 1):
+			for dx: Variant in [-k, k] if absi(dz) != k else range(-k, k + 1):
+				var q := c + Vector2i(dx, dz)
+				if q.x < 0 or q.y < 0 or q.x >= nav.boat_n or q.y >= nav.boat_n or nav.boat.is_point_solid(q):
+					continue
+				if body >= 0 and nav._body_of(q) != body:
+					continue
+				var d := float(dx * dx + dz * dz)
+				if d < bd:
+					bd = d
+					best = q
+		if best.x >= 0:
+			return nav.boat_center(best)
+	return Vector3.INF
+
+
+## The nearest water within reach, from anywhere (on it, beside it, far
+## inland, in another body of water), is the same cell the ring-by-ring
+## search finds, however the decks over it come and go.
+func test_the_nearest_water_is_found_as_ring_by_ring() -> void:
+	var rng := RandomNumberGenerator.new()
+	var wrong := 0
+	var asked := 0
+	var inland := 0
+	for round_i in 4:
+		rng.seed = 200 + round_i
+		var w := _field()
+		var noise := FastNoiseLite.new()
+		noise.seed = 10 + round_i
+		noise.frequency = 0.02 + 0.015 * round_i
+		for z in SIDE:
+			for x in SIDE:
+				var v := noise.get_noise_2d(x, z)
+				if v > 0.25:
+					_paint(w, x, z, TerrainMap.WATER if v > 0.32 else TerrainMap.SHALLOW)
+		w.nav.build_boat_grid(w.water)
+		for k in 6:
+			if k > 0:
+				w.water.set_deck(Vector3(rng.randf_range(-50, 50), 0, rng.randf_range(-50, 50)), Vector2(rng.randf_range(1.5, 5), rng.randf_range(6, 40)), rng.randf() * TAU, true)
+			for q in 120:
+				var p := Vector3(rng.randf_range(-70, 70), 0, rng.randf_range(-70, 70))
+				var r := rng.randf_range(2.0, 120.0)
+				var body := -1 if rng.randf() < 0.5 else w.nav.water_body(Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-60, 60)))
+				var want := _nearest_ring_by_ring(w.nav, p, r, body)
+				if w.nav.nearest_boat(p, r, body) != want:
+					wrong += 1
+				asked += 1
+				inland += 1 if want == Vector3.INF else 0
+	eq(wrong, 0, "of %d searches, found other water than ring by ring" % asked)
+	check(inland > 20 and inland < asked - 20, "some searches find no water and some do (%d of %d none)" % [inland, asked])

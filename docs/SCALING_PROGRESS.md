@@ -4671,3 +4671,39 @@ checks a tick). `python3 tools/perf_ab.py --base origin/main --mode combat
 --rounds 6` could not see so little: soldiers 10.42 → 10.48 ms a tick, faster in
 3 of 6 rounds, with rounds ±1 ms apart. So only the direct timing is claimed:
 about 0.5% of a big fight's tick.
+
+## The nearest water, found without searching dry land (23 December 2026)
+
+The worst simulation ticks of the hitch guard's battle (2048 m map, seed 3, AI
+against AI) were one side's commander, 18 to 32 ms every 36 s from about
+1270 s on. Timing each step of `CommanderAI.tick` put it in `NavalAI.tick`:
+the idle landing boat looks for a reserve squad to raid with
+(`NavalAI._raid_squad`), and asks `Nav.nearest_boat(centroid, 200 m)` for each.
+For a squad far inland that searched every 2 m cell of every ring out to
+200 m (about 40,000 cells) and found nothing, 5.9 ms a squad, two to four
+squads a time, and the boat tried again 30 s later.
+
+Now the boat grid also counts its open cells in 16 x 16 blocks
+(`Nav._boat_blocks`, kept as cells open and shut: `_open_boat_cell`,
+`boats_under`). `nearest_boat` asks the blocks within reach first
+(`_first_wet_ring`): none with water, and it answers at once; otherwise it
+starts at the first ring that can have water on it. The rings it skips have
+no open cell at all, so it finds the very cell it found before
+(`boat_grid.gd` checks it against the ring-by-ring search over 2,880 searches
+on ragged water, decks laid over it).
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally, against main at ebc8b30. `--aivai --map-size=2048 --seed=3
+--perf-at=5 --perf-duration=235 --perf-details`, `--fixed-fps 30` (about
+2,800 s of battle, 84,000 ticks), three runs on main and four with the change:
+
+| | worst tick (ms) | made of | ticks over 16.7 ms | over 20 ms | p99 (ms) |
+| --- | --- | --- | --- | --- | --- |
+| main | 35.1, 35.0, 35.2 | AI commanders 32.4 | 46, 46, 46 | 31, 32, 32 | 6.75 to 6.85 |
+| this | 33.4, 33.9, 35.4, 33.9 | structures 27 to 32 | 8, 8, 7, 7 | 6, 6, 6, 5 | 6.7 to 7.4 |
+
+The commander's spikes are gone; what is left at the top is a single tick of
+`structures` (once a battle, at a different time each run), the next one to
+look at. The p99 doesn't move (the spike was a tick in 1,000). The battle
+plays the same: the test port's fingerprints match main at all 11 checks
+(battle, seed 3, 2048 m, every 150 s to 1650 s).
