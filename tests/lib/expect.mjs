@@ -5,7 +5,7 @@
 //
 //   scenarioTests([
 //     {
-//       scenario: "breach",       // mapgen.gd scenario()
+//       scenario: "breach",       // test_scenarios.gd
 //       seed: 1,                  // the same fight every run
 //       secs: 45,                 // game time to run it for
 //       does: "the fighter cell in the house is cleared out", // the test's name
