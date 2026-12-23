@@ -688,10 +688,34 @@ func _military(sqs: Array) -> void:
 	var fobs: Array = r.fobs(team)
 	if fobs.is_empty():
 		return
-	var t := world.time
 	for sid: Variant in roles.keys():
 		if not world.squads.has(sid):
 			roles.erase(sid)
+	var fighters := _fighters(sqs)
+	_retreat_battered(fighters)
+	_defend_bases(fighters, fobs)
+	_garrison(fighters, fobs)
+	_overwatch(fighters)
+	_reinforce(fighters)
+	_towns(fighters)
+	_outposts(fighters)
+	# pick a target
+	if attack_target == null or attack_target.gone or attack_target.team == team:
+		attack_target = _pick_target()
+	var attackers := _attackers(fighters)
+	var fleet := _fleet()
+	var fbase := _front_fob()
+	NavalAI.tick(self, fleet.boats)
+	air.sling_loads(fleet.lifters, fbase)
+	_keep_guns_back(fleet.back, fbase)
+	_drones_over(fleet.drones, fbase)
+	_send_wave(attackers, fleet.vehs)
+	_lay_ambush(attackers, fighters)
+	_tunnel_progress()
+
+
+## The squads that fight: not engineers at their work, not crews on foot, not wiped out.
+func _fighters(sqs: Array) -> Array:
 	var fighters := []
 	for sq: Variant in sqs:
 		if _is_engineer_squad(sq) and sq.kind in ["engineer_team", "digger_team"]:
@@ -699,14 +723,25 @@ func _military(sqs: Array) -> void:
 		if not sq.has_alive_members() or sq.kind in ["crew", "r_crew"]:
 			continue  # (a crew that bailed out is on its way back to the vehicle park)
 		fighters.append(sq)
-	# retreat battered squads
+	return fighters
+
+
+## Battered squads fall back.
+func _retreat_battered(fighters: Array) -> void:
+	var t := world.time
 	for sq: Variant in fighters:
 		var alive: int = sq.alive_members().size()
 		var total: int = maxi(1, sq.members.size())
 		if alive * 1.0 / total < retreat_at and roles.get(sq.sid, {}).get("role", "") != "retreat":
 			roles[sq.sid] = {"role": "retreat", "t": t}
 			_cmd({"t": "retreat", "squads": [sq.sid]})
-	# defence: answer threats near our FOBs, and at HQ (overrun, it loses the battle)
+
+
+## Threats near our FOBs, and at HQ (overrun, it loses the battle), are answered by the
+## nearest squads.
+func _defend_bases(fighters: Array, fobs: Array) -> void:
+	var r := world.rules
+	var t := world.time
 	var guard: Array = fobs.duplicate()
 	var own_hq: Structure = r.depots[team]
 	if own_hq and not own_hq.gone:
@@ -725,7 +760,11 @@ func _military(sqs: Array) -> void:
 				roles[sq.sid] = {"role": "defend", "t": t}
 				_cmd({"t": "defend", "squads": [sq.sid], "pos": f.position + _enemy_dir() * 8.0, "face": _enemy_dir()})
 				sent += 1
-	# garrison: one squad per FOB
+
+
+## One squad garrisons each FOB: in its bunker if it has one, else dug in on the enemy side.
+func _garrison(fighters: Array, fobs: Array) -> void:
+	var t := world.time
 	var defenders := {}
 	for sq: Variant in fighters:
 		var role: Dictionary = roles.get(sq.sid, {})
@@ -748,13 +787,12 @@ func _military(sqs: Array) -> void:
 				var spot: Vector3 = f.position + _enemy_dir() * 9.0 + Vector3(rng.randf_range(-6, 6), 0, 0)
 				_cmd({"t": "defend", "squads": [sq.sid], "pos": spot, "face": _enemy_dir()})
 			break
-	_overwatch(fighters)
-	_reinforce(fighters)
-	_towns(fighters)
-	_outposts(fighters)
-	# pick a target
-	if attack_target == null or attack_target.gone or attack_target.team == team:
-		attack_target = _pick_target()
+
+
+## The squads free for the next wave: idle ones, and attackers whose assault is over;
+## defenders and retreaters go back to idle after a while.
+func _attackers(fighters: Array) -> Array:
+	var t := world.time
 	var attackers := []
 	for sq: Variant in fighters:
 		var role2: String = roles.get(sq.sid, {}).get("role", "idle")
@@ -770,33 +808,38 @@ func _military(sqs: Array) -> void:
 			attackers.append(sq)
 		elif role2 in ["defend", "retreat"] and t - float(roles[sq.sid].t) > 45.0:
 			roles[sq.sid] = {"role": "idle", "t": t}
-	var vehs := []
-	var back := []
-	var drones := []
-	var boats := []
-	var lifters := []
-	var fbase := _front_fob()
+	return attackers
+
+
+## The side's own vehicles, by job: "vehs" fight, "back" (guns, support trucks, air
+## defence) keep station behind the front, "drones", "boats" (see NavalAI), and
+## "lifters" (empty troop helicopters that can carry a sling load).
+func _fleet() -> Dictionary:
+	var fleet := {"vehs": [], "back": [], "drones": [], "boats": [], "lifters": []}
 	for v in world.vehicles:
 		if v.team != team or v.owner_peer != peer or v.is_auto() or v.gone:
 			continue
 		var vb: String = v.base()
 		if vb == "boat":
-			boats.append(v)  # (the navy has its own orders: see NavalAI)
+			fleet.boats.append(v)  # (the navy has its own orders: see NavalAI)
 		elif vb == "uav":
-			drones.append(v)
+			fleet.drones.append(v)
 		elif vb == "arty" or v.vdef.has("service") or v.vdef.has("cram") or v.vdef.has("radar"):
 			# (a gun truck guards the base the guns and the trucks stand at: its dome covers them all;
 			# a missile battery stands back with the guns: its reach covers the front from there)
-			back.append(v)
+			fleet.back.append(v)
 		elif vb == "lift_heli" and v.passengers.is_empty():
 			if int(v.vdef.get("sling", -1)) >= 0:
-				lifters.append(v)
+				fleet.lifters.append(v)
 			continue  # an empty troop helicopter waits at the pad (or ferries vehicles on its sling)
 		else:
-			vehs.append(v)
-	NavalAI.tick(self, boats)
-	air.sling_loads(lifters, fbase)
-	# guns and support vehicles keep station behind the front
+			fleet.vehs.append(v)
+	return fleet
+
+
+## Guns and support vehicles keep station behind the front FOB.
+func _keep_guns_back(back: Array, fbase: Structure) -> void:
+	var t := world.time
 	if fbase and t > _back_t:
 		_back_t = t + 30.0
 		var ed := _enemy_dir()
@@ -812,11 +855,20 @@ func _military(sqs: Array) -> void:
 						break
 			if Defs.flat(bv.position - spot).length() > 14.0 and bv.path_i >= bv.path.size():
 				_cmd({"t": "move", "vehicles": [bv.eid], "pos": spot})
-	# drones circle over whatever we're attacking, or ahead of the front
+
+
+## Drones circle over whatever we're attacking, or ahead of the front.
+func _drones_over(drones: Array, fbase: Structure) -> void:
 	for dv: Variant in drones:
 		var over: Vector3 = attack_target.position if attack_target else (fbase.position + _enemy_dir() * 45.0 if fbase else dv.position)
 		if Defs.flat(dv.uav_dest - over).length() > 25.0:
 			_cmd({"t": "move", "vehicles": [dv.eid], "pos": over})
+
+
+## A wave goes in once enough squads are free (or after a lull), with the fighting
+## vehicles behind it; between waves the vehicles gather at the front FOB.
+func _send_wave(attackers: Array, vehs: Array) -> void:
+	var t := world.time
 	var wave := (3 if t < 600.0 else 4) + wave_add
 	if attack_target and (attackers.size() >= wave or (attackers.size() >= 2 and t - last_wave_t > lull)):
 		if t - last_wave_t > wave_gap:
@@ -853,7 +905,12 @@ func _military(sqs: Array) -> void:
 					vids2.append(v.eid)
 			if not vids2.is_empty():
 				_cmd({"t": "move", "vehicles": vids2, "pos": f2.position + _enemy_dir() * 15.0})
-	# lay an ambush on a road they use (their supply trucks, their squads)
+
+
+## An ambush is laid on a road they use (their supply trucks, their squads), by the
+## free squad with a gun or rockets nearest the site, one at a time.
+func _lay_ambush(attackers: Array, fighters: Array) -> void:
+	var t := world.time
 	var lying := 0
 	for sid: Variant in roles.keys():
 		if roles[sid].role != "ambush":
@@ -892,7 +949,6 @@ func _military(sqs: Array) -> void:
 					roles[best.sid] = {"role": "ambush", "t": t}
 					AmbushPlan.make(world, best, site[0], site[1], site[2])
 					world.stat("ai_ambush")
-	_tunnel_progress()
 
 
 ## Sniper teams don't go in with the waves: each takes up a hide in overwatch,
