@@ -1453,7 +1453,7 @@ func _note_sighting(e: Entity, t: int) -> void:
 		sg[2] = world.time
 
 
-# --- HUD summary (built by SideSummary) ----------------------------------------------------
+# --- HUD summary (the summary itself: SideSummary) ------------------------------------------
 
 ## Each side's summary for its players' maps, or {} for a side whose summary
 ## nobody gets (`everyone`: both, whoever is looking).
