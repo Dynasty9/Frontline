@@ -4748,3 +4748,42 @@ weight asked twice, the objects in it), the structure's cover points (0.8 ms
 for a FOB) and, in the first seconds, the commanders' river-crossing search
 (3 ms at 3 s). The other long ticks of this battle are route planning (8 ms
 at 51 s) and a structure's own update (4 to 6 ms, from 96 s).
+
+## A squad's sweep for stale contacts closes its gaps for less (23 December 2026)
+
+Every half second a squad strikes off contacts not seen for 20 s or gone from
+the field (`Squad._forget_now`). #1126 made it skip the sweep when nobody can
+be due, but in the 480 + 20 combat stress battle most sweeps that still run
+do strike someone off: of 2,500 sweeps (about 1.7 a tick, 80 contacts each)
+only 46 found nobody due. The cost was closing the gaps: every contact after
+the first one struck off was copied down a place in four arrays and had its
+new place written into `_tp_idx`, and `_newest_t` was worked out again in a
+second pass.
+
+Now the four arrays close each gap themselves (`remove_at`, about one a
+sweep), the freshest and oldest kept come out of the same pass, and the
+places are not rewritten: a contact only ever moves up, so `report` looks back
+from the place noted until it finds him, and notes the new one. A contact is
+asked whether it has gone only when the world's count of departed contacts has
+moved since the last sweep (`_copy_contacts` sets that count unknown, since
+what it copies in may have gone already). Whom it forgets and the order of
+`known` and its copy are exactly as before (`stale_contacts.gd`, with a new
+test for a contact copied in after it left the field).
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally, against main at b2cc140. The sweep timed directly in both builds (a
+temporary wrapper), stress 480 + 20 combat, seed 3, `--fixed-fps 30`, 50 s,
+2,500 identical sweeps with the same contacts kept: main 121 to 170 ms in all,
+this 46 to 65 ms (about 50 → 19 µs a sweep). `report` timed the same way
+moved by noise only (-31, -5, +81, +71 ms over 100,000 reports).
+
+`python3 tools/perf_ab.py --base origin/main --mode combat --rounds 6 --system
+squads --system soldiers --system "tick total"`, ms a tick: squads 1.03 → 0.92
+(-0.10), faster in 6 of 6 rounds. Soldiers and the tick total came out faster
+too (-0.85 and -1.25, 6 of 6), far more than this change can save: the stress
+run's drift. With main's next three merges taken in (main at 3e2d999), two
+more runs could not see it: squads 0.96 → 0.95 (-0.01, 3 of 6 rounds) and,
+over 8 rounds, 0.85 → 0.85 (-0.01, 5 of 8). About 0.05 ms a tick is below what
+the stress run can resolve, so only the direct timing is claimed. The battle plays the same: the test port's
+fingerprints match main at all 19 checks (attack s3 60 s, tactics s2 60 s,
+breach s1 45 s, stress 160 + 6 combat s5 40 s, a full-map AI battle s3 120 s).
