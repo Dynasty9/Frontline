@@ -8,6 +8,10 @@ extends RefCounted
 ## The list is drawn up at the first look of a tick. Grenades fly, roll and go
 ## off after the men have had their turn (World._simulate), and one thrown or
 ## taken off the field meanwhile has it drawn up again (changed).
+##
+## It notes too whether any mortar bomb is in the air: a man listens for the
+## ones coming down near him (Soldier._react_shells) only then, rather than
+## going over every round in flight to find there isn't one.
 
 const REACH := 7.6  # how near one has to be for a man to mind it (7.5 m), and a hair
 const PATCH := 16.0
@@ -17,6 +21,7 @@ var _world: World
 var _patches := {}  # patch -> the grenades within REACH of any of it, in the order of World.projectiles
 var _none := true  # there isn't one on the field
 var _tick := -1  # the tick it was drawn up in (-1: out of date)
+var _shells := false  # a mortar bomb is in the air
 
 
 func _init(world: World) -> void:
@@ -38,11 +43,25 @@ func about(p: Vector3) -> Array:
 	return _patches.get(Vector2i(floori(p.x / PATCH), floori(p.z / PATCH)), _NONE)
 
 
+## Whether a mortar bomb is in the air. Rounds are fired, change kind and
+## leave the field only through World, which says so (changed), so the answer
+## drawn up at the first look of a tick holds all through the men's turn.
+func shells_up() -> bool:
+	if _world.projectiles.is_empty():
+		return false
+	if _tick != _world.sim_ticks:
+		_draw_up()
+	return _shells
+
+
 func _draw_up() -> void:
 	_tick = _world.sim_ticks
 	_patches.clear()
+	_shells = false
 	for g in _world.projectiles:
 		if g.ptype != ProjectileKind.FRAG:
+			if g.ptype == ProjectileKind.MORTAR:
+				_shells = true
 			continue
 		var at := g.position
 		var x1 := floori((at.x + REACH) / PATCH)
