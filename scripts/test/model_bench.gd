@@ -22,7 +22,7 @@ static func run(world: Node) -> void:
 	if n <= 0:
 		return
 	var picked := _pick(world, n)
-	Structure._shared.clear()  # (the shared models made again, their meshes noted as the bench builds them)
+	StructureModelShare.shared.clear()  # (the shared models made again, their meshes noted as the bench builds them)
 	var rounds := maxi(1, int(OS.get_environment("FL_MODEL_BENCH_ROUNDS")) if OS.has_environment("FL_MODEL_BENCH_ROUNDS") else 4)
 	var total_old := 0
 	var total_new := 0
