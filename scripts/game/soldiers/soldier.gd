@@ -42,7 +42,7 @@ const F_SHOOTING := 16
 const F_MEDIC := 32
 const F_LEADER := 64
 const F_OVERWALL := 128  # firing over low cover: half-crouched, weapon rested on the wall
-const SPEEDS := [3.4, 4.6, 5.3]
+const SPEEDS: Array[float] = [3.4, 4.6, 5.3]
 const PISTOL := {"name": "Pistol", "dmg": 16.0, "range": 25.0, "interval": 0.45, "burst": Vector2i(1, 2), "acc": 0.35, "mag": 12, "ammo": 9999, "reload": 1.6, "supp": 4.0, "snd": "pistol"}
 
 ## His every-tick upkeep and the copies it reads (see SoldierBody, native):
@@ -52,7 +52,12 @@ var body := SoldierBody.new()
 var utype := "rifleman":
 	set(v):
 		utype = v
+		is_mg = v in MG_TYPES
 		_sync_gunner()
+## A machine gunner by trade (his utype one of MG_TYPES): his pace, his
+## posture, his fire and how the other side rates him ask it several times a
+## tick, so it's worked out once, as his type is set.
+var is_mg := false
 var udef: Dictionary = {}
 var wdef: Dictionary = {}:
 	set(v):
@@ -814,7 +819,7 @@ func _sync_body() -> void:
 
 
 func _sync_gunner() -> void:
-	body.gunner = not gun_override.is_empty() or utype in MG_TYPES
+	body.gunner = not gun_override.is_empty() or is_mg
 
 
 ## What a task asks of his breath, for his body: 2 heavy going even at a
@@ -1701,7 +1706,7 @@ func _scan_work() -> void:
 			elif e is Soldier:
 				if e.life == Life.DOWNED:
 					s -= 35.0
-				if e.utype in MG_TYPES:
+				if (e as Soldier).is_mg:
 					s += 5.0
 			elif e is Vehicle:
 				if rockets > 0:
@@ -1746,7 +1751,7 @@ func _mark_worth(e: Soldier, s: float) -> float:
 		return v - 60.0
 	if o.cur_weapon().has("aim") or o.udef.get("spotter", false):
 		v += 40.0
-	elif o.utype in MG_TYPES:
+	elif o.is_mg:
 		v += 30.0
 	elif o.rockets > 0 or o.manpads > 0:
 		v += 25.0
@@ -2040,8 +2045,8 @@ func _crawling() -> bool:
 func _speed(upright := false) -> float:
 	if not upright and (goal_kind == MoveGoal.COVER or stance == Stance.PRONE) and _crawling():
 		return 0.95
-	var s: float = SPEEDS[clampi(move_mode, 0, 2)]
-	if utype in MG_TYPES:
+	var s := SPEEDS[clampi(move_mode, 0, 2)]
+	if is_mg:
 		s *= 0.9
 	if move_mode == 0 and posture == Post.CROUCH:
 		s *= 0.8
@@ -2719,7 +2724,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 			want = Post.PRONE if supp > 35.0 else Post.CROUCH
 		elif _sector != Vector3.ZERO:
 			# out in the open at a halt: take a knee; the gun goes down on its bipod
-			want = Post.PRONE if utype in MG_TYPES else Post.CROUCH
+			want = Post.PRONE if is_mg else Post.CROUCH
 		else:
 			want = Post.STAND
 		# pinned flat in the open he mostly hugs the ground: now and then he
@@ -2758,7 +2763,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		own_cf = cf_until > world.time
 		cf = own_cf or (squad != null and squad.cover_fire_until > world.time)
 		want_fire = target_ok or (cf and may_fire())
-	if not want_fire and gun_override.is_empty() and not utype in MG_TYPES and not w.has("deploy"):
+	if not want_fire and gun_override.is_empty() and not is_mg and not w.has("deploy"):
 		return  # nothing to fire at, and no machine gun to keep on where they were last seen
 	if squad and squad.ambush and mode == FireMode.NORMAL and forced_target == null and not w.has("aim") and not w.has("deploy"):
 		return  # holding fire till the leader springs it (a sniper's shot doesn't spring it: they can't tell where it came from;
@@ -2786,7 +2791,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 			aim_pt = _beaten_zone(cfp)
 		else:
 			aim_pt = cfp + Vector3(world.rng.randf_range(-2.5, 2.5), world.rng.randf_range(0.6, 1.4), world.rng.randf_range(-2.5, 2.5))
-	elif squad and (utype in MG_TYPES or not gun_override.is_empty()):
+	elif squad and (is_mg or not gun_override.is_empty()):
 		# a machine gun keeps firing on where they went to ground: that's how
 		# it pins them (a tripod gun longer, sweeping the ground round the spot)
 		var lk: Dictionary = squad.last_known_near(position, float(w.range), LK_SUPPRESS if tripod else 5.0)
