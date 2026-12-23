@@ -88,7 +88,7 @@ func test_cars_and_trucks_get_the_wheeled_instruments() -> void:
 	for kind: String in sights:
 		var v := _seat(kind)
 		eq(PilotHud.family(v), "wheeled", "%s's family" % kind)
-		eq((hud.get_script() as Script).resource_path, "res://scripts/ui/pilot/hud_wheeled.gd", "%s's HUD" % kind)
+		eq((hud.get_script() as Script).resource_path, "res://scripts/ui/hud/pilot/hud_wheeled.gd", "%s's HUD" % kind)
 		eq(String(hud.call("sight_kind")), String(sights[kind]), "%s is aimed with" % kind)
 		eq(bool(hud.call("plain")), kind in ["hemtt", "truck"], "%s has a lorry's plain panel" % kind)
 		_tele({"mg": 1.0, "cannon": 1.0, "atgm": 6, "atgm_ready": 1.0, "hp": 1.0})
@@ -127,7 +127,7 @@ func test_guns_and_launchers_get_the_laying_panel() -> void:
 	for kind: String in ["scorcher", "sochor", "sandstorm", "zamak_mrl"]:
 		var v := _seat(kind)
 		eq(PilotHud.family(v), "arty", "%s's family" % kind)
-		eq((hud.get_script() as Script).resource_path, "res://scripts/ui/pilot/hud_arty.gd", "%s's HUD" % kind)
+		eq((hud.get_script() as Script).resource_path, "res://scripts/ui/hud/pilot/hud_arty.gd", "%s's HUD" % kind)
 		eq(bool(hud.call("rockets")), kind in ["sandstorm", "zamak_mrl"], "%s fires rockets" % kind)
 		_tele({"arty": 1.0, "hp": 1.0})
 		await _draw_every_view(kind)

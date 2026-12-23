@@ -39,6 +39,9 @@ var native_hit_time := INF
 var native_hit_strength := 0.0
 var native_sockets := {}
 var magazine: RifleMagazine
+## Whether the source character he is animated from is ever shown itself (the
+## motion viewer's source preview): otherwise it comes without its meshes.
+static var show_source := false
 var source: MocapCharacter
 var visual: Node3D
 var skeleton: Skeleton3D
@@ -130,11 +133,24 @@ var side_key := Vector3(-1, -1, -1)
 
 
 func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
+	return build_source(clips) and build_skin(role_prop, uniform_tint)
+
+
+## The first half of build(): the character his motion is read from. (A man
+## coming up close is made a step a frame: see SoldierModel.step.)
+func build_source(clips: Dictionary = MocapCharacter.CLIPS) -> bool:
 	source = MocapCharacter.new()
+	source.drawn = show_source
 	add_child(source)
 	if not source.build(clips, model_asset == Assets.SWAT):
 		return false
 	source.visible = false
+	return true
+
+
+## The second half of build(): the character he wears, set to follow the
+## source's skeleton.
+func build_skin(role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
 	if not ResourceLoader.exists(model_asset):
 		push_error("Character asset missing: " + model_asset)
 		return false
@@ -145,6 +161,14 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 		for mesh in visual.find_children("*", "MeshInstance3D", true, false):
 			mesh.mesh = SoldierLevels.of(mesh.mesh)
 			for surface: Variant in mesh.mesh.get_surface_count():
+				if camo_pattern != "" or camo_gear != null:
+					# his uniform reprinted in his side's camouflage (Camo), lit
+					# by the light probes like the rest of him (the shared
+					# material, made once: no copy of his own is needed)
+					mesh.set_surface_override_material(surface, Camo.swat_material(mesh.mesh.surface_get_material(surface), surface, camo_pattern, camo_gear, side_key))
+					if not Mats.per_material:
+						mesh.set_instance_shader_parameter(&"camo_seed", camo_seed)
+					continue
 				var material: StandardMaterial3D = mesh.mesh.surface_get_material(surface).duplicate()
 				# FBX imports the supplied normal maps with zero strength.
 				material.albedo_color *= uniform_tint
@@ -152,13 +176,6 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 				material.metallic = 0.0
 				material.roughness = 0.85
 				material.metallic_specular = 0.25
-				if camo_pattern != "" or camo_gear != null:
-					# his uniform reprinted in his side's camouflage (Camo), lit
-					# by the light probes like the rest of him
-					mesh.set_surface_override_material(surface, Camo.swat_material(mesh.mesh.surface_get_material(surface), surface, camo_pattern, camo_gear, side_key))
-					if not Mats.per_material:
-						mesh.set_instance_shader_parameter(&"camo_seed", camo_seed)
-					continue
 				# (the same, reading the light probes: a man indoors or under trees takes their shade)
 				var skin := LightProbes.skin_material(material)
 				skin.set_shader_parameter("man_key", side_key)

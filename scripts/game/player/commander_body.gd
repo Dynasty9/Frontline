@@ -238,7 +238,7 @@ static func _perched(s: Soldier, dt: float) -> bool:
 		s.task_phase = 1
 		s.task_t += dt
 		var k := minf(s.task_t / Vantage.climb_time(st), 1.0)
-		s._climb_pose(st, k, s.perch)
+		SoldierCrewPosts.climb_pose(s, st, k, s.perch)
 		if k >= 1.0:
 			s.task_phase = 2
 			s.world.stat("vantage_up")

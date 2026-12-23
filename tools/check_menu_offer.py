@@ -62,7 +62,7 @@ script=ExtResource("1")
 ''')
     # Inject only the platform decision, so the web path can also be tested
     # without sockets or a browser. This does not claim web runtime coverage.
-    menu_path = path / 'scripts/ui/menu.gd'
+    menu_path = path / 'scripts/ui/menu/menu.gd'
     menu = menu_path.read_text()
     a = menu.index('func _mission_solo()')
     b = menu.index('\n\n## Host the chosen', a)

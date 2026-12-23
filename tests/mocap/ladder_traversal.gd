@@ -43,7 +43,7 @@ func _process(dt: float) -> void:
 	elapsed += dt
 	world.time += dt
 	subject._ip_moving = false
-	if subject.task_phase < 2: subject._man_tick(dt)
+	if subject.task_phase < 2: SoldierCrewPosts.man_tick(subject, dt)
 	maximum_step = maxf(maximum_step, subject.position.distance_to(previous_position))
 	previous_position = subject.position
 	if subject.act == subject.Act.CLIMB and subject.position.y <= tower.position.y + 3.3:

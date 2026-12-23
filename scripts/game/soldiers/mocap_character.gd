@@ -20,6 +20,11 @@ var bone_map := {}
 var rest_global := {}
 var _clip := ""
 var weapon_socket := Transform3D.IDENTITY
+## Whether its own character is ever drawn. The animated soldiers only read
+## its skeleton (SkinnedRifleman wears a character of his own), so theirs
+## comes without its meshes: each one was skinned to the skeleton, and every
+## pose then moved its skin as well, unseen.
+var drawn := true
 
 
 func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline_user_args() or "--swat" in OS.get_cmdline_user_args()) -> bool:
@@ -32,6 +37,9 @@ func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline
 	character = Assets.scene(asset).instantiate()
 	for camera in character.find_children("*", "Camera3D", true, false):
 		camera.free()
+	if not drawn:
+		for mesh in character.find_children("*", "MeshInstance3D", true, false):
+			mesh.free()
 	add_child(character)
 	character.rotation.y = PI  # the vendor faces +Z; Frontline faces -Z
 	skeleton = character.find_children("*", "Skeleton3D", true, false)[0]

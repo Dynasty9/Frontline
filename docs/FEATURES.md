@@ -12,7 +12,7 @@ The long version: how each system works and why. For the short version, see the 
 
 ## Full controls reference
 
-These are the default keys. **Settings Ã¢â€ â€™ Controls** (`scripts/autoload/keys.gd`, `scripts/ui/controls_page.gd`)
+These are the default keys. **Settings Ã¢â€ â€™ Controls** (`scripts/autoload/keys.gd`, `scripts/ui/menu/controls_page.gd`)
 changes any of them:
 
 - **By category:** camera, saved views, orders, abilities and fire support, building, control groups,
@@ -69,7 +69,7 @@ they're doing). The observer bar at the top has pause, speed (0.25x to 4x), dire
 ## Photo mode
 
 **F9** (Settings > Controls) opens photo mode in any battle, a replay or while spectating (`scripts/game/player/photo_mode.gd`,
-its panel `scripts/ui/photo_panel.gd`):
+its panel `scripts/ui/hud/photo_panel.gd`):
 
 - **The action holds still** in a solo battle or offline, the way the pause key holds it (the director's speed,
   which a solo battle's private host follows too), and in a replay by the replay's own speed. In multiplayer it
@@ -103,7 +103,7 @@ run and save the screen or a picture (listed with the other screenshot flags in 
 ## Multiplayer in detail
 
 - The host is the authoritative server and runs the entire simulation, including the AI.
-- **The line to the host** (`scripts/ui/net_watch.gd`, drawn by the performance overlay). **Ping** (Settings >
+- **The line to the host** (`scripts/ui/debug/net_watch.gd`, drawn by the performance overlay). **Ping** (Settings >
   Display, off to begin with) shows the round trip beside the frame rate with four signal bars: LOCAL for a solo
   battle's own simulation on this computer, HOST in a battle you host in this window. Whatever the settings, a **LAG**
   warning comes up on the same line while the battle lags, saying why: the host's simulation running behind real time,
@@ -227,7 +227,7 @@ run and save the screen or a picture (listed with the other screenshot flags in 
     database's clock. Before, a "win" reported a moment after starting counted as a battle won.
   - **Moderation**: a player marked `hidden` in the database is on no board and has no page
     (`matchmaker/README.md`).
-- **Ranks and insignia** (`ui/insignia.gd`, `ui/insignia_art.gd`, `matchmaker/src/ranks.js`). Signed in, every
+- **Ranks and insignia** (`ui/kit/insignia.gd`, `ui/kit/insignia_art.gd`, `matchmaker/src/ranks.js`). Signed in, every
   battle you fight earns XP, and you climb 50 ranks from Recruit to General of the Army (Private I-V, Corporal,
   Sergeant, Staff Sergeant, Master Sergeant, Lieutenant, Captain, Major and Colonel I-V, then the five grades of
   general). Each rank takes 20 XP more than the last: 150 for the first, 32,000 in all.
@@ -276,7 +276,7 @@ run and save the screen or a picture (listed with the other screenshot flags in 
     it had. The record is dropped when the battle is decided, when nobody answers, or when the host is back in a lobby.
   - **A crash**: the host can't tell a dead link from a quiet one for 45-90 s (the long ENet timeouts), so when the
     same token connects again it lets the old link go at once and the new one takes the place.
-- **Co-commanders** (`co_command.gd`, `ui/hud_coop.gd`, `ui/hud_coop_roster.gd`): you see what the other
+- **Co-commanders** (`co_command.gd`, `ui/hud/hud_coop.gd`, `ui/hud/hud_coop_roster.gd`): you see what the other
   commanders on your side are doing, as they do it, the way officers in one command post see each other's
   map markings and hear what each is calling for.
   - **Colours.** Each player is given a colour in the lobby (the swatch by their name), kept all battle and
@@ -347,7 +347,7 @@ batched debris still run in shaders; explosions, muzzle flashes and fires don't 
 ## God mode
 
 The console's `god` command opens an editor over any battle (solo or multiplayer, not a replay) (`scripts/game/player/god_mode.gd`, its
-panel `scripts/ui/god_panel.gd`): pick a side, then a soldier, a squad, a vehicle or a building from the tables (the
+panel `scripts/ui/hud/god_panel.gd`): pick a side, then a soldier, a squad, a vehicle or a building from the tables (the
 list grouped by production page, bases before defences), and each click puts one down where the cursor points, facing the way R (or Shift + the wheel) has turned it. A right click, or
 Delete, takes the soldier or vehicle under the cursor off the field (a vehicle with whoever rides in it; never one
 a player is driving, nor a player's own body). The panel's Pause holds the battle as the pause key does (alone
@@ -455,7 +455,7 @@ Ctrl+0 resets it. Scrollback is bounded to 600 paragraphs and command history to
 - **`report`** writes all of it (and the last bench) to `perf_report.txt` in the game's user folder and copies it
   to the clipboard, to send to whoever is helping.
 
-Every frame is measured (`scripts/ui/perf_probe.gd`) for the overlay and the console: how long it took, the game
+Every frame is measured (`scripts/ui/debug/perf_probe.gd`) for the overlay and the console: how long it took, the game
 logic and view scripts run in it, the renderer's CPU and GPU time, shader compilations and engine errors, kept
 frame by frame for ten seconds. Each system's own frame-by-frame cost (its worst frame, which system a stutter was
 in) starts being kept when the console first opens, since it costs a little every frame.
@@ -521,7 +521,7 @@ fewer stragglers or men running for home; after five minutes the next comes anyw
   wave points (x0.7 to x2.1), the starting supply (900 to 450), the wave pay (x1.2 to x0.7), the bosses' hit points
   (x0.8 to x1.8) and how soon the second event a wave comes. Each human player on the side past the first adds 40%
   to the waves (and room for more groups), 25% to a boss.
-- **Perk trees** (`HoldoutPerks`, `scripts/ui/holdout_perks.gd`, kept in `user://holdout.cfg`): a run earns command
+- **Perk trees** (`HoldoutPerks`, `scripts/ui/menu/holdout_perks.gd`, kept in `user://holdout.cfg`): a run earns command
   points for its side (5 a wave held, 10 a boss, 25 a win, times the level: x0.6 to x2.4), banked by each player's
   own game at the end (not for an autopilot run) and shown in the end report. In the menu's Perk trees panel they buy
   perks in three branches of four, in order: Logistics (+150 start supply, +20% wave pay, bigger drops and kill pay, a
@@ -532,8 +532,8 @@ fewer stragglers or men running for home; after five minutes the next comes anyw
 - **End:** the report adds the waves held, the bosses destroyed, the level and the points earned (and a new best);
   an endless run ends as "Run over", not failed.
 
-The code: `scripts/game/missions/holdout.gd` (ground, waves, offers, autopilot), `scripts/ui/hud_holdout.gd`,
-`scripts/ui/holdout_perks.gd` and `scripts/ui/holdout_perk_panel.gd` (the menu's perk trees). `FL_DEBUG_HOLDOUT=1` prints the enemy still in the field every 20 s.
+The code: `scripts/game/missions/holdout.gd` (ground, waves, offers, autopilot), `scripts/ui/hud/hud_holdout.gd`,
+`scripts/ui/menu/holdout_perks.gd` and `scripts/ui/menu/holdout_perk_panel.gd` (the menu's perk trees). `FL_DEBUG_HOLDOUT=1` prints the enemy still in the field every 20 s.
 
 The mission report records optional objectives separately from required completion. Hover over the optional count to inspect each result.
 
@@ -551,7 +551,7 @@ The mission report records optional objectives separately from required completi
 - The end screen says what happened and what it cost (time, objectives, men lost, enemy killed), with **Try Again**.
 
 The code: `scripts/game/missions/mission_director.gd` (the machinery), `scripts/game/missions/*_mission.gd` (the content, one operation each),
-`scripts/game/missions/mission_list.gd` (the catalogue), `scripts/ui/hud_objectives.gd` (the panel). Adding a mission is a
+`scripts/game/missions/mission_list.gd` (the catalogue), `scripts/ui/hud/hud_objectives.gd` (the panel). Adding a mission is a
 catalogue entry in `MissionList.LIST`, a setup function and an autopilot function.
 
 Ambush Alley autoplay can call its existing mortar support against spotted, stopped convoy vehicles before extracting; player resources and mission objectives are unchanged.
@@ -1177,7 +1177,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   with its crew swimming out. The crossing is gone from the map - the deck is lifted off the water, so routes go
   round by the next bridge or ford, and boats can now pass under where it stood - until engineers of either side
   mend it, working from the banks (right-click a fallen bridge with engineers selected). A quay can't be brought
-  down. Anyone already on his way over it is told at once (`Structure._reroute`): every man and vehicle whose
+  down. Anyone already on his way over it is told at once (`StructureBridges.reroute`): every man and vehicle whose
   route on runs over the gap plans another from where he is, rather than going on to the brink to find out.
   Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
   later sees the same crossings. `--scenario=bridge_down` bombs a bridge, strands a squad and has it mended.
@@ -1193,7 +1193,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the `detonate` order), when it goes two seconds later. Only that side is told it's rigged (a bit in the bridge's
   state, sent to that side's players alone), and only it can fire it.
   The other side's engineers can save it: one standing on the deck for 4 s (`Structure.CUT_TIME`) finds the
-  charges, laid or still being laid, and cuts them away (`Structure._cut_tick`), even with the fuse lit if he's out
+  charges, laid or still being laid, and cuts them away (`StructureBridges.cut_tick`), even with the fuse lit if he's out
   there in time. Both sides are told. Other soldiers walk over without finding them.
   The AI commander holds the rivers on its side of the map the same way (`CommanderBridges.tick`): the bridges within
   500 m of its bases and nearer them than the enemy's. Once its barracks is up, and while it has engineers to spare
@@ -2214,7 +2214,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Coalition's engineers launch a Bailey panel bridge, the Rebels' float a pontoon bridge; it reaches further
   across as they work, and nothing crosses it until it touches the far bank. Anybody can cross it once it's up,
   and it can be brought down and mended like any bridge.
-- **Stone ford** (`Structure._ford_check`, the ground kind `TerrainMap.FORD`): quarry stone tipped into one of the
+- **Stone ford** (`StructureBridges.ford_check`, the ground kind `TerrainMap.FORD`): quarry stone tipped into one of the
   river's natural fords and graded into a firm bed, with an apron up each bank. A click within 18 m of a ford
   lays it on that ford, square across the stream from bank to bank (the ford within reach of a working FOB).
   Once it's down the water is still there and men still wade it (two thirds of their pace instead of half), but
@@ -3458,7 +3458,7 @@ This is an opt-in evaluation, not a complete production animation library. Autho
 ### Taking a vehicle's controls
 
 Any vehicle on your side can be driven, flown or steered by hand, the supply haulers that otherwise run themselves
-included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_view.gd`; `scripts/ui/pilot_hud.gd`).
+included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_view.gd`; `scripts/ui/hud/pilot_hud.gd`).
 
 - **Taking and handing back.** Select one vehicle and press M. Its crew drop what they were doing, orders pass it
   by, and nothing fires unless you fire it. F, M or Esc hands it back where it stands (or flies) and the crew carry
@@ -3510,7 +3510,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
   unarmed vehicles the view turns with the hull; otherwise the sight holds its bearing while the hull turns under it.
 - **Instruments.** `PilotHud` shows speed, heading tape with the sight's bearing, height and climb for aircraft,
   engines and helm for boats, the hull's state, and each weapon's readiness and count. A vehicle family's own
-  instruments are a script at `scripts/ui/pilot/hud_<family>.gd` extending it (`PilotHud.family`: armour, aa,
+  instruments are a script at `scripts/ui/hud/pilot/hud_<family>.gd` extending it (`PilotHud.family`: armour, aa,
   arty, heli, uav, naval, wheeled), picked up by name.
 - **One glass for every vehicle.** The families build from shared parts in `pilot_hud.gd` (`part_dial`, `part_lamp`,
   `part_readout`, `part_scope`, `part_eyepiece`, `part_console`, `part_ident`...) and one layout, in Signal's tokens:
@@ -3550,7 +3550,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
   loading) and its rounds or tubes; a north-up plan with the piece's reach as rings and the fall of shot with
   its spread; the fall of shot marked on the ground. Sight: a panoramic telescope graduated in true mils at
   each magnification, under an azimuth scale.
-- **Afloat** (`scripts/ui/pilot/hud_naval.gd`). From the seat an open boat (under 9 m: the RHIB, the motorboat)
+- **Afloat** (`scripts/ui/hud/hud/pilot/hud_naval.gd`). From the seat an open boat (under 9 m: the RHIB, the motorboat)
   has an outboard's console: tachometer, knots, compass, running trim, helm, engine and the depth under her.
   Anything bigger has a bridge: gyro repeater (the card turns, the lubber line stays), speed log, rudder angle
   indicator (the pointer is `_rudder`, the marker the helm ordered) over a rate-of-turn bar, engines (levers, or
@@ -3606,7 +3606,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
 ### The commander
 
 Each player has one soldier who is himself: his commander (`scripts/game/player/commander_body.gd`, `commander_view.gd`,
-`scripts/ui/commander_hud.gd`; the seat and the wire are `Pilot`'s, as for a vehicle; his parachute is the
+`scripts/ui/hud/commander_hud.gd`; the seat and the wire are `Pilot`'s, as for a vehicle; his parachute is the
 paratroopers', `paradrop.gd`).
 
 - **Towers.** At the foot of a tower's stairs or ladder the use key takes him up it (the prompt says so); up
