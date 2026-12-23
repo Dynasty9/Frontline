@@ -1,8 +1,8 @@
 extends UnitTest
-## The flight recorder kept for crash reports (scripts/ui/run_record.gd) and
+## The flight recorder kept for crash reports (scripts/ui/debug/run_record.gd) and
 ## what the next launch makes of the file a run left behind (Errors).
 
-const RunRecord := preload("res://scripts/ui/run_record.gd")
+const RunRecord := preload("res://scripts/ui/debug/run_record.gd")
 
 
 func _write_run(pid: int, rec: Dictionary) -> String:

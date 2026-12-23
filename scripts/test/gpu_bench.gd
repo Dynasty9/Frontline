@@ -93,7 +93,7 @@ func _ready() -> void:
 	for key: Variant in DYNAMIC:
 		if bool(_orig.get(key, false)) and (only.is_empty() or key in only):
 			_unmeasured.append({"key": key, "reason": DYNAMIC[key], "requires": "advancing_battle_clock"})
-	var bench: Array = (load("res://scripts/ui/console_cmds.gd") as Script).get_script_constant_map()["BENCH"]
+	var bench: Array = (load("res://scripts/ui/console/console_cmds.gd") as Script).get_script_constant_map()["BENCH"]
 	for b: Variant in bench + EXTRA:
 		var key: String = b[0]
 		if DYNAMIC.has(key) or key.begins_with("(") or not Settings.v.has(key) or (not only.is_empty() and not key in only and key != CONTROL):

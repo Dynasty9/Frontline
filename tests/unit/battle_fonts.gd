@@ -4,7 +4,7 @@ extends UnitTest
 ## frame while the computer's fonts were searched for it.
 
 ## Where a battle's writing is done: the HUD, and the figures over men's heads.
-const PLACES := ["res://scripts/ui", "res://scripts/ui/pilot", "res://scripts/game/fx", "res://scripts/game/player"]
+const PLACES := ["res://scripts/ui", "res://scripts/ui/hud", "res://scripts/ui/hud/pilot", "res://scripts/ui/kit", "res://scripts/ui/menu", "res://scripts/ui/stats", "res://scripts/ui/console", "res://scripts/ui/debug", "res://scripts/game/fx", "res://scripts/game/player"]
 
 
 ## Every face asked for by its weight in the scripts of a folder: how to

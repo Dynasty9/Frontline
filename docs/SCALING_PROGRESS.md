@@ -518,7 +518,7 @@ contacts, and the fixed per-man work every tick.
 Measured on the reference PC (RTX 3090, i9-11900K, Vulkan Forward+), `stress`
 480 soldiers + 20 vehicles, 2048 m, High, 2560x1440, local server, through
 `tools/benchmark_scaling.py --rendered --local-server`. The report now carries
-`anatomy_ms` (scripts/ui/frame_anatomy.gd), the main thread split by engine
+`anatomy_ms` (scripts/ui/debug/frame_anatomy.gd), the main thread split by engine
 phase. `process_cpu` (Performance.TIME_PROCESS) includes RenderingServer sync
 and draw, so it is not script time.
 

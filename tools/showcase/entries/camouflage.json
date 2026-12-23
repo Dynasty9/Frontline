@@ -33,7 +33,7 @@
     {
       "before_ref": "7f762159f20763e9bbd4053f342ad2f3b6d4b31f",
       "after_ref": "a6218fcf04111a03ffa1aaffe3fba830eafea8a3",
-      "stage": "scripts/ui/soldier_sheet.gd --sheet-motion (posed native SoldierModel fixture, not combat)",
+      "stage": "scripts/ui/debug/soldier_sheet.gd --sheet-motion (posed native SoldierModel fixture, not combat)",
       "fixture_sha256": "576eefee4b5ec85fdaccc0b1ce129a1adf58c57f06b4514e9fe905dc2dab782b",
       "renderer": "Godot 4.7.2 Compatibility; Mesa llvmpipe LLVM 19.1.7 software renderer",
       "command": "godot --path PROJECT --rendering-method gl_compatibility --fixed-fps 12 --resolution 1280x720 -- --soldier-sheet=OUT.png --sheet-unit=fighter --sheet-seed=1 --sheet-seeds=3 --sheet-pose=idle --sheet-motion=FRAMES",

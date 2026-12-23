@@ -40,7 +40,10 @@ scripts/game/                  the game itself, one folder per part of it (a new
                                co_command.gd co-commanders (each player's view, cursor and plans, relayed to their side only)
   missions/                    missions.gd picks the mission, *_mission.gd one operation each (MissionScript); mission_director.gd runs them; Holdout, tutorial, adviser
   bots/                        the bot API and what a bot sees
-scripts/ui/                    HUD, minimap, Field Manual, menus
+scripts/ui/                    the interface: kit/ the shared look (UiKit, frames, meters, map symbols, insignia); hud/ the
+                               battle's HUD and its panels (pilot/ each vehicle family's instruments); menu/ the main menu, lobby,
+                               server browser, settings, account; stats/ the after-battle figures; console/ the console and its
+                               commands; debug/ the perf overlay, frame probe, flight recorder and dev sheets; field_manual.gd
 scripts/test/                  test runs: their exit code (test_run.gd), the test port (test_port.gd), the camera and key tests
 tests/                         the tests (Node, no dependencies): unit/ logic checked in one Godot (UnitTest), scenes-*.test.mjs
                                scenes that check themselves, the rest drive the game through its test port (lib/game.mjs)

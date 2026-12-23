@@ -22,7 +22,7 @@ const EVERY_S := 300.0
 const SETTLE_S := 600
 const GAP_S := 2.0
 const MAX_A_PASS := 40
-const ReplayBrowserScript := preload("res://scripts/ui/replay_browser.gd")
+const ReplayBrowserScript := preload("res://scripts/ui/menu/replay_browser.gd")
 
 var enabled := true
 var error := ""  # why the last fetch failed

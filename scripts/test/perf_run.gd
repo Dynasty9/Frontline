@@ -465,7 +465,7 @@ func _start() -> void:
 	if world.has_view:
 		RenderingServer.viewport_set_measure_render_time(main.get_viewport().get_viewport_rid(), true)
 		if _anatomy == null:
-			_anatomy = preload("res://scripts/ui/frame_anatomy.gd").new()
+			_anatomy = preload("res://scripts/ui/debug/frame_anatomy.gd").new()
 			_anatomy.world = world
 			main.add_child(_anatomy)
 		_anatomy.clear()
