@@ -4509,6 +4509,32 @@ port's fingerprints match main at all 17 checks (attack s3 for 60 s, tactics s5,
 tank s1 and breach s2 for 45 s, a full-map AI battle s3 for 120 s). Test:
 `headless_overlay.gd`.
 
+## Whether a man is a machine gunner, asked once (23 December 2026)
+
+A script profile of the 480 + 20 march stress battle (profiler on) had
+`Soldier._speed` at 0.54 ms a tick of its own time over about 900 calls: every
+man on the move asks his pace twice a tick, and each time compared his type
+name with the four names in `MG_TYPES`. The weapon tick asks the same thing up
+to three times (his posture at a halt, whether a machine gun keeps firing on
+where they went to ground), and the look round once for each man he sees. Now
+the utype setter works it out once (`Soldier.is_mg`), and those hot paths read
+the flag; `SPEEDS` is a typed `Array[float]` (the same values). The colder
+callers (AI plans, vantage points, rules) still use `MG_TYPES`.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally, against main at b31e51c. `python3 tools/perf_ab.py --base origin/main
+--mode M --rounds 6`, ms a tick, median:
+
+| mode | soldiers main → this | tick total | rounds faster |
+| --- | --- | --- | --- |
+| march | 8.08 → 7.91 (paired −0.40) | 11.80 → 11.60 (paired −0.50) | 6 of 6 (soldiers and total) |
+| combat | 8.30 → 7.91 (paired −0.14) | 11.73 → 11.19 (paired −0.18) | 3 of 6: within the noise |
+
+So the gain is men on the move; in a standing fight it is too small to tell.
+Nothing simulated changes: the test port's fingerprints match main at all 24
+checks (attack s3 60 s, tactics s2 60 s, breach s1 and sling s1 45 s, stress 120
++ 6 march s3 30 s, a full-map AI battle s3 120 s).
+
 ## A cell set on the routes' grids in one go (22 December 2026)
 
 When the AI commander puts down a building, the tick it does so was its worst:
