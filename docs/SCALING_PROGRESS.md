@@ -4647,6 +4647,31 @@ main at all 22 checks (attack s3 60 s, tactics s2 60 s, breach s1 45 s, stress
 come, are seen again, go cold, leave the field and come back, against the old
 walk.
 
+## A man listens for mortar bombs only when one is in the air (23 December 2026)
+
+Every man who thinks checks for a mortar bomb about to land near him
+(`Soldier._react_shells`, from `SoldierBrain.think`), and did it by going over
+every round in flight (`World.projectiles`). In the 480 + 20 combat stress
+battle that is about 45 checks a tick over some 20 rounds each, and not one of
+some 80,000 checks found a mortar bomb among them (in a full-map AI battle, seed
+3, 300 s at `--timescale=2`, 208 of 40,000 did). Now `GrenadeWatch`, which goes
+over the rounds once a tick already for the hand grenades, also notes whether a
+mortar bomb is in the air (`shells_up`), and the man checks only then. Rounds
+are fired, change kind and leave the field only through `World`, which tells the
+watch, so the answer holds all through the men's turn and nothing he does
+changes. Test: `grenade_watch.gd` checks the watch against every round on the
+field over 1,600 looks while rounds are fired, change kind and land.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally (Rust 1.97), against main at 5d79f5a. Both ways timed on the same live
+call when no bomb was up, 20 times each, in alternating order (a temporary
+wrapper), `--fixed-fps 30`, stress 480 + 20 combat, seed 3, 60 s, 80,472 calls:
+the old check 1.59 us a call, the new one 0.25 us, so about −0.06 ms a tick (45
+checks a tick). `python3 tools/perf_ab.py --base origin/main --mode combat
+--rounds 6` could not see so little: soldiers 10.42 → 10.48 ms a tick, faster in
+3 of 6 rounds, with rounds ±1 ms apart. So only the direct timing is claimed:
+about 0.5% of a big fight's tick.
+
 ## The nearest water, found without searching dry land (23 December 2026)
 
 The worst simulation ticks of the hitch guard's battle (2048 m map, seed 3, AI
