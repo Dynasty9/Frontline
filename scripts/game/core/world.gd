@@ -15,6 +15,10 @@ var recording: BattleRecording
 ## Battle ticks completed on the host since the battle began: the clock a battle's
 ## orders are logged against (--record-orders) and given again by (OrderFeed).
 var battle_ticks := 0
+## How many times a contact squads were told of (Entity.reported) has left the
+## field: a squad looks for gone contacts only when this has moved
+## (Squad._forget_stale_contacts).
+var contacts_gone := 0
 ## Called at the start of every battle tick on the host, before anything moves
 ## (OrderFeed: a battle played again from its orders).
 var tick_hook := Callable()
