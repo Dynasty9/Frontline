@@ -23,6 +23,11 @@ var _tp_pos := PackedVector3Array()
 var _tp_t := PackedFloat64Array()
 var _newest_t := -INF  # when the freshest of them was reported
 var _tp_stale := true
+# No contact was reported before _tp_floor (-INF: not known), and none had gone
+# when the world's count of departed contacts stood at _tp_gone_n: while both
+# still hold, _forget_stale_contacts() has nothing to forget.
+var _tp_floor := -INF
+var _tp_gone_n := -1
 var _combat_cache_t := -1.0
 var _combat_cache := false
 var _briefing_t := -1.0
@@ -217,6 +222,7 @@ func report(e: Entity) -> void:
 	if fresh:
 		_briefing_t = -1.0
 		_buildings_t = -1.0
+		e.reported = true  # (so World.despawn counts it when it goes)
 	var now := world.time
 	var at := e.position
 	if _combat_cache_t != now or not _combat_cache:
@@ -233,6 +239,7 @@ func report(e: Entity) -> void:
 	_newest_t = now
 	# (a new contact goes last in `known`, as here; one seen again keeps its place)
 	if fresh:
+		_tp_floor = minf(_tp_floor, now)
 		_tp_idx[e.eid] = _tp_t.size()
 		_tp_e.append(e)
 		_tp_id.append(e.eid)
@@ -475,6 +482,7 @@ func _copy_contacts() -> void:
 		_newest_t = maxf(_newest_t, _tp_t[i])
 		i += 1
 	_tp_stale = false
+	_tp_floor = -INF
 
 
 func _insert_threat(out: Array, n: int, distance: float, point: Vector3) -> void:
@@ -1125,18 +1133,36 @@ func _strike_off() -> void:
 
 
 ## Contacts not seen for 20 s are forgotten; anything known or heard lately
-## keeps it alert.
+## keeps it alert. A squad in a big fight knows of scores of men, and most
+## half seconds none of them is that old or has left the field, so it goes
+## through the list only when one may be: a contact is reported again only
+## later than before, and a new one now, so none can be older than the oldest
+## it had when it last looked; and none has gone while the world's count of
+## departed contacts stands where it did then.
 func _forget_stale_contacts() -> void:
 	if _tp_stale:
 		_copy_contacts()
 	var now := world.time
+	if now - _tp_floor > 20.0 or _tp_gone_n != world.contacts_gone:
+		_forget_now(now)
+	if not known.is_empty() or (not heard.is_empty() and world.time - float(heard.back()[1]) < 10.0):
+		alert_t = world.time
+
+
+## Strikes off every contact older than 20 s or gone, and notes the oldest
+## kept and the count of departed contacts it looked at.
+func _forget_now(now: float) -> void:
+	_tp_gone_n = world.contacts_gone
 	var n := _tp_t.size()
 	var kept := 0
+	var oldest := INF
 	for i in n:
-		if now - _tp_t[i] > 20.0 or _tp_e[i].gone:
+		var seen := _tp_t[i]
+		if now - seen > 20.0 or _tp_e[i].gone:
 			known.erase(_tp_id[i])
 			_tp_idx.erase(_tp_id[i])
 			continue
+		oldest = minf(oldest, seen)
 		if kept != i:
 			# (close the gap, so the copy keeps `known`'s order)
 			_tp_e[kept] = _tp_e[i]
@@ -1154,8 +1180,7 @@ func _forget_stale_contacts() -> void:
 		for t in _tp_t:
 			_newest_t = maxf(_newest_t, t)
 		_set_combat(-1.0, _combat_cache)
-	if not known.is_empty() or (not heard.is_empty() and world.time - float(heard.back()[1]) < 10.0):
-		alert_t = world.time
+	_tp_floor = oldest
 
 
 ## A firefight come through: it learns from every one (Veterancy).
