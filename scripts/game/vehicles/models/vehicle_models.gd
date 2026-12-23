@@ -5,7 +5,7 @@ extends RefCounted
 ## surface from Mats. `burnt` builds the same shape as a charred wreck.
 ## Local -Z is forward; y = 0 is the ground.
 
-const ImpactPlate := preload("res://scripts/game/vehicles/impact_plate.gd")
+const ImpactPlate := preload("res://scripts/game/vehicles/models/impact_plate.gd")
 
 static var _cache := {}
 

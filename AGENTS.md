@@ -19,7 +19,10 @@ scripts/game/                  the game itself, one folder per part of it (a new
   combat/                      combat (server ballistics, sight lines, explosions), projectile, air and missile defence, nuke, paradrop
   soldiers/                    the soldier (soldier*.gd: simulation, behaviour tree soldier_brain.gd, procedural model), squads
                                (squad_brain.gd: drills, morale; tactics.gd), rigs, mocap, ragdolls, personality, veterancy
-  vehicles/                    vehicles: driving, crews (vehicle_brain.gd), models (vehicle_models.gd + vm_*.gd), flight models
+  vehicles/                    vehicle.gd and what every vehicle does: driving, crews (vehicle_brain.gd), gunnery, carrying men,
+                               supply runs, the roster (vehicle_roster.gd); models/ what they look like (vehicle_models.gd
+                               dispatches to the vm_*.gd family builders, vehicle_*.gd shared parts); air/ helicopters, planes
+                               and drones (flight models, pilots, fast ropes, sling loads); sea/ boats and warships
   structures/                  structure.gd and its views; models/ what each kind looks like (StructureModels maps kind to builder);
                                building_*.gd shared building construction: BuildingKit, materials, walls,
                                roofs, openings, fittings, wire (docs/building-components.md); trenches, bridges, docks, vantage points
