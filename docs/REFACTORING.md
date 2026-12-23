@@ -75,7 +75,8 @@ plays exactly as before, and determinism holds.
   demolition charges; `StructureProduction`: a building's training and
   research queue; `SoldierCrewPosts`: a man on an emplacement's gun or up a
   tower; `SoldierShelter`: a man garrisoning, boarding, in a tunnel, dugout or
-  tent); their per-frame and per-tick code stays on them.
+  tent; `StructureModelShare`: walls of one shape sharing one built model);
+  their per-frame and per-tick code stays on them.
 - **Per-frame code stays where it is.** Reading another object's member costs
   about twice reading one's own in GDScript, so a function that runs for every
   animal, man or vehicle every frame stays a method of its owner, split into
