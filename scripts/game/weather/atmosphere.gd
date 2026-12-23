@@ -1305,8 +1305,9 @@ func apply_settings() -> void:
 	_fit_far = -1.0
 	if int(s.get_v("light_shadows")) > 0:
 		# soft shadows from the lights' own size (PCSS), as good as the sun's
+		var pq := sh if not OS.has_environment("FL_FXSH_FILTER") else int(OS.get_environment("FL_FXSH_FILTER"))
 		RenderingServer.positional_soft_shadow_filter_set_quality(
-			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][sh])
+			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][pq])
 	_light_shadows_t = 0.0
 	if _clock_on:
 		_clock_step = -INF  # (Physical sky, say, may have changed: the next step relights all of it)
@@ -2148,7 +2149,7 @@ func _light_shadows_tick(dt: float) -> void:
 		if not l.has_meta(&"own_shadow"):
 			l.set_meta(&"own_shadow", l.shadow_enabled)
 			# a flame or a flare is a body of fire, not a point: soft-edged shadows
-			l.light_size = maxf(l.light_size, 0.35)
+			l.light_size = maxf(l.light_size, 0.35) if not OS.has_environment("FL_FXSH_SIZE") else float(OS.get_environment("FL_FXSH_SIZE"))
 			l.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 			l.shadow_bias = 0.08
 			l.shadow_normal_bias = 1.5

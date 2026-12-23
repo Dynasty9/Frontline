@@ -213,7 +213,7 @@ func apply_global() -> void:
 		var aq := int(v.ao_q)
 		RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM,
 			RenderingServer.ENV_SSAO_QUALITY_HIGH, RenderingServer.ENV_SSAO_QUALITY_ULTRA][clampi(aq, 0, 3)], aq < 2, 0.5, 2, 50.0, 300.0)
-		vp.positional_shadow_atlas_size = [1024, 2048, 4096, 8192][int(v.shadows)]
+		vp.positional_shadow_atlas_size = [1024, 2048, 4096, 8192][int(v.shadows)] if not OS.has_environment("FL_FXSH_ATLAS") else int(OS.get_environment("FL_FXSH_ATLAS"))
 	var ds: int = [1024, 2048, 4096, 8192][int(v.shadows)]
 	RenderingServer.directional_shadow_atlas_set_size(ds, true)
 	if DisplayServer.get_name() != "headless":
