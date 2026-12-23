@@ -93,3 +93,41 @@ func test_a_man_finds_the_grenade_the_whole_search_found() -> void:
 	man.free()
 	hand.free()
 	world.free()
+
+
+## A man listens for incoming mortar bombs (Soldier._react_shells) only when
+## the watch says one is in the air: it must say so whenever one is, whatever
+## has been fired, has changed kind or has landed since the tick began.
+func test_it_knows_whenever_a_mortar_bomb_is_up() -> void:
+	var world := World.new()
+	world.has_view = false
+	world.combat = Combat.new(world)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var kinds: Array[String] = [ProjectileKind.FRAG, ProjectileKind.MORTAR, ProjectileKind.SMOKE, ProjectileKind.ARTY]
+	var all: Array[Projectile] = []
+	var up := 0
+	var down := 0
+	for tick in 200:
+		world.sim_ticks += 1
+		for look in 8:
+			var live := world.projectiles
+			var roll := rng.randf()
+			if roll < 0.3 and live.size() < 12:
+				all.append(_thrown(world, rng))
+			elif roll < 0.6 and not live.is_empty():
+				var out := live[rng.randi_range(0, live.size() - 1)]
+				out.gone = true
+				world._forget_projectile(out)
+			elif roll < 0.75 and not live.is_empty():
+				live[rng.randi_range(0, live.size() - 1)].ptype = kinds[rng.randi_range(0, kinds.size() - 1)]
+			var want := false
+			for g in live:
+				want = want or g.ptype == ProjectileKind.MORTAR
+			check(world.grenades.shells_up() == want, "tick %d, look %d" % [tick, look])
+			up += int(want)
+			down += int(not want)
+	check(up > 200 and down > 200, "one up at %d looks, none at %d" % [up, down])
+	for g in all:
+		g.free()
+	world.free()

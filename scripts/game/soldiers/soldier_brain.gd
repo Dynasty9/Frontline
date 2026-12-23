@@ -28,7 +28,7 @@ static func think(s: Soldier) -> void:
 	if busy(s):
 		if SoldierReflexes.react_grenade(s, true):
 			s.bt_path = "dive from a grenade"
-		elif s._react_shells(true):
+		elif s.world.grenades.shells_up() and s._react_shells(true):
 			s.bt_path = "dive from a shell"
 		return
 	if grenade_close(s):
@@ -48,7 +48,7 @@ static func think(s: Soldier) -> void:
 			dive_clear(s)
 			s.bt_path = "dive clear"
 		return
-	if s._react_shells(false):
+	if s.world.grenades.shells_up() and s._react_shells(false):
 		s.bt_path = "shell incoming"
 		return
 	if drone(s) != BT.FAIL:
