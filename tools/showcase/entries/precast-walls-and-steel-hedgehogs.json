@@ -1,10 +1,33 @@
 {
   "entry": "changelog/unreleased/precast-walls-and-steel-hedgehogs.md",
   "summary": "T-walls (WorksModels._twalls) are one BevelMesh.profile casting of the slab's section; hedgehog beams are profile extrusions of a steel angle and a flat-bottomed rail.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "Pending a matched before/after rendered at Cinematic on a real graphics card.",
-  "source_ref": "HEAD",
-  "sources": [],
+  "medium": "still",
+  "stage": "tools/showcase/building-surfaces.tscn",
+  "rationale": "Appearance change: two matched before/after stills from the studio stage, a run of Coalition T-walls (concrete_wall:0) and the Rebels' rail tank trap (tank_trap:1), rendered on the machine-gun branch tip this is stacked on and on this branch with the same camera (--building-match) and lighting; the T-walls cropped to the same 1440x810 region and the trap to the same 1200x675 region, clear of the stage label. Raw 1600x900 captures, including the Coalition angle trap, stay outside Git.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1600x900",
+  "source_ref": "64eeca4742399722714e81a4cc3a255c49ce8277",
+  "before_ref": "7344b18c82d2dacba99960ba8a23a01a14737c41",
+  "sources": [
+    {
+      "file": "changelog/unreleased/precast-walls-and-steel-hedgehogs/twall-before.jpg",
+      "sha256": "58379f779fa2faa4d974b362d30fcb61437afbdafbcad0aa0d9e293a1d69c966"
+    },
+    {
+      "file": "changelog/unreleased/precast-walls-and-steel-hedgehogs/twall-after.jpg",
+      "sha256": "2fbedbd7065ccdf1f579b59552cc18ad4cc404664dd4fbf9533e7c7a550a198b"
+    },
+    {
+      "file": "changelog/unreleased/precast-walls-and-steel-hedgehogs/trap-before.jpg",
+      "sha256": "1e3f346972bdf4bac94a504151ae7516a3c88d14d4419f946be02561c24cf19f"
+    },
+    {
+      "file": "changelog/unreleased/precast-walls-and-steel-hedgehogs/trap-after.jpg",
+      "sha256": "18f5454dd5d2b4737c6379449ad6364d834e0fd9c1452cffdd662a397b431498"
+    },
+    {
+      "file": "changelog/unreleased/precast-walls-and-steel-hedgehogs/capture.json",
+      "sha256": "6c2c48f7211b1155d50f1da013ddde020cb589c6414b72a05b9117a9635cbe5f"
+    }
+  ],
   "output": null
 }
