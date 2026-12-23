@@ -993,8 +993,9 @@ func _build_ground(staged := false) -> void:
 	road_mat.set_shader_parameter("street_noise", Mats.noise_tex())
 	road_mat.set_shader_parameter("paving_surface", preload("res://assets/town/road_damaged_clean_surface.png"))
 	# see-through (its edges fade into the verges), so it draws with the smoke
-	# and fire: before them, or it paints over every blast on a road
-	road_mat.render_priority = -1
+	# and fire: before them, or it paints over every blast on a road (and under
+	# the paving, paint and oil laid on it: Mats.paving)
+	road_mat.render_priority = -4
 	road_mat.set_shader_parameter("trench_mask", _blank_mask)
 	road_mat.set_shader_parameter("deform_tex", deform_tex)
 	road_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
