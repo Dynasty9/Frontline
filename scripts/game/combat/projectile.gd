@@ -40,8 +40,8 @@ var shot_down := false  # (server) broken up in the air by a defence (MissileDef
 var _whistled := false
 # aircraft
 var _fire_el := -1.0
-var _hits: Array = []  # A-10: [arrive_time, pos]
-var _next := {}  # AC-130: gun -> next shot time
+var a10_hits: Array = []  # A-10: [arrive_time, pos]
+var gun_next := {}  # AC-130: gun -> next shot time
 var _gun_sound_delay := -1.0
 var _gun_smoke: GeometryInstance3D  # (GPU or CPU particles: see Vfx.part)
 var _drone: AudioStreamPlayer
@@ -139,7 +139,7 @@ func on_spawned() -> void:
 	if ptype in [ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.NAVAL, ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25, ProjectileKind.NUKE]:
 		position = origin
 	if ptype == ProjectileKind.AC130:
-		position = _ac_pos(life_t)  # where its run-in starts
+		position = SupportRuns.orbit_pos(self, life_t)  # where its run-in starts
 	net_pos = position
 	net_init = true
 	if ptype == ProjectileKind.JET or ptype == ProjectileKind.A10:
@@ -200,9 +200,9 @@ func sim(dt: float) -> void:
 		ProjectileKind.JET:
 			_jet(dt)
 		ProjectileKind.A10:
-			_a10(dt)
+			SupportRuns.a10_tick(self, dt)
 		ProjectileKind.AC130:
-			_ac130(dt)
+			SupportRuns.ac130_tick(self, dt)
 		ProjectileKind.BOMB:
 			_bomb(dt)
 
@@ -1487,7 +1487,7 @@ func add_eyes(out: PackedVector3Array) -> void:
 ## circle: clients aren't sent its velocity).
 func heading() -> Vector3:
 	if ptype == ProjectileKind.AC130:
-		return Defs.flat(_ac_pos(life_t + 0.1) - _ac_pos(life_t)).normalized()
+		return Defs.flat(SupportRuns.orbit_pos(self, life_t + 0.1) - SupportRuns.orbit_pos(self, life_t)).normalized()
 	return Defs.flat(vel).normalized()
 
 
@@ -1501,7 +1501,7 @@ func _photograph(dt: float) -> void:
 	world.rules.add_mark(team, position, sight, PHOTO_LINGER)
 
 
-# --- A-10 gun run ----------------------------------------------------------------------
+# --- A-10 gun run (the run itself: SupportRuns) -------------------------------------------
 # The gun is fixed in the nose, so the pilot aims it with the whole aircraft: he
 # runs in at height, pushes over into a shallow dive with the target in his
 # sight, opens fire at slant range and walks the burst through it by easing
@@ -1519,66 +1519,9 @@ const A10_CLIMB := 0.42  # rad: the pull-off climb
 const A10_BREAK := 1.7  # rad: how far round he turns coming off
 
 
-## Where the burst is falling `k` (0..1) of the way through it.
-func _a10_pip(k: float) -> Vector3:
-	var p := target + heading_run() * lerpf(-A10_STRIP, A10_STRIP, k)
-	p.y = world.terrain.landform.height(p)
-	return p
-
-
 ## The run-in heading (the client has only the heading it was launched on).
 func heading_run() -> Vector3:
 	return _run if _run != Vector3.ZERO else Defs.flat(vel).normalized()
-
-
-## Runs in level, dives on the target and walks a one-second burst of 30 mm
-## through it; the BRRRT reaches the ground after the shells do.
-func _a10(dt: float) -> void:
-	_start_run()
-	var k := clampf(_fire_el / A10_BURST, 0.0, 1.0) if _fire_el >= 0.0 else 0.0
-	var pip := _a10_pip(k)
-	var to := pip - position
-	var los := atan2(to.y, Defs.flat(to).length())
-	match _phase:
-		0:
-			# the run-in, level, swinging in along the track onto the line
-			var ahead := _track_point(Defs.flat(position - target).dot(_run) + _spd * 0.9)
-			_fly(dt, ahead - position, minf(0.45, maxf(_hold_y(world.terrain.landform.height(target) + _alt), _clear_gamma(_run, 30.0))), 1.2, 3.0, 1.2)
-			if -los >= A10_ROLL_IN:
-				_phase = 1
-		1, 2:
-			# in the dive, the flight path on the pipper (steering onto the
-			# strafing line as he goes), unless the ground coming up in front
-			# would have him into it first
-			var line := target + _run * (Defs.flat(position - target).dot(_run) + _spd * 1.5)
-			var steer := Defs.flat(line - position) if Defs.flat(to).length() > _spd * 1.5 else to
-			_fly(dt, steer, maxf(los, _clear_gamma(Defs.flat(vel).normalized(), 12.0, 2.0)), 0.9, 3.5, 1.2)
-			if _phase == 1 and to.length() <= A10_RANGE:
-				_phase = 2
-				_fire_el = 0.0
-				fire_at = world.time
-				world.push_props(self, {"fire": fire_at})
-				world.stat("a10_run")
-		_:
-			# coming off: a climbing turn away from his own bursts
-			_fly(dt, _run.rotated(Vector3.UP, _side * A10_BREAK), maxf(A10_CLIMB, _clear_gamma(Defs.flat(vel).normalized(), 40.0)), deg_to_rad(60.0), 4.0, 1.4)
-	if _phase == 2:
-		var side := _run.cross(Vector3.UP)
-		var n := int(round(30.0 * dt + world.rng.randf() * 0.5))
-		for i in n:
-			var aim := _a10_pip(clampf(_fire_el / A10_BURST, 0.0, 1.0)) + side * world.rng.randf_range(-3.0, 3.0) + _run * world.rng.randf_range(-2.0, 2.0)
-			aim.y = world.ground_y(aim) + 0.15
-			_hits.append([world.time + position.distance_to(aim) / 950.0, aim])
-		_fire_el += dt
-		if _fire_el >= A10_BURST:
-			_phase = 3
-	for i in range(_hits.size() - 1, -1, -1):
-		var h: Array = _hits[i]
-		if world.time >= float(h[0]):
-			_hits.remove_at(i)
-			world.combat.explode(h[1], {"dmg": 75.0, "radius": 2.6, "fling": 5.0, "at": 170.0, "top": true, "src": null, "team": team, "by": by, "size": 0.68, "struct_mult": 1.6, "vfx": "gau8"})
-	if (_phase == 3 and _hits.is_empty() and Defs.flat(position - target).length() > 460.0) or life_t > 40.0:
-		world.despawn(self)
 
 
 func _a10_view(dt: float) -> void:
@@ -1601,7 +1544,7 @@ func _a10_view(dt: float) -> void:
 			_gun_sound_delay = 0.55
 		if randf() < 0.7 and world.fx:
 			var side := Defs.flat(fw).normalized().cross(Vector3.UP)
-			var aim := _a10_pip(clampf(el / A10_BURST, 0.0, 1.0)) + side * randf_range(-3.0, 3.0)
+			var aim := SupportRuns.a10_pip(self, clampf(el / A10_BURST, 0.0, 1.0)) + side * randf_range(-3.0, 3.0)
 			world.fx._tracer(nose, aim, 3.5, 1.4)
 			world.fx._flash(nose, 0.04, 2.2)
 	if _gun_sound_delay > 0.0:
@@ -1610,7 +1553,7 @@ func _a10_view(dt: float) -> void:
 			Sfx.play_far("brrt", 2.0, 1.0, maxf(0.0, (world.cam.focus_pos.distance_to(target) if world.cam else 0.0) - 40.0))
 
 
-# --- AC-130 ----------------------------------------------------------------------------
+# --- AC-130 (its orbit and guns: SupportRuns) ---------------------------------------------
 
 const AC_R := 165.0
 const AC_ALT := 88.0
@@ -1629,36 +1572,6 @@ const AC_GUNS := {
 ## How long an orbit stays over the target (a drone keeping watch, longer).
 func on_station() -> float:
 	return stay if stay > 0.0 else AC_ON_STATION
-
-
-## How long it has been circling (0 until it rolls into the orbit, on_station()
-## once it rolls out).
-func _ac_orbit_t(t: float) -> float:
-	return clampf(t - AC_IN, 0.0, on_station())
-
-
-## Where an orbiting aircraft is at time `t`: in on a straight line that meets
-## the circle on its tangent, round the circle, and off along the tangent
-## where it rolls out, climbing away. Worked out the same on every peer.
-func _ac_pos(t: float) -> Vector3:
-	var a := fuse - _ac_orbit_t(t) * AC_SPEED / AC_R  # a left-hand orbit: the target off the port wing, where the guns are
-	var p := target + Vector3(cos(a) * AC_R, AC_ALT, sin(a) * AC_R)
-	p.y = maxf(p.y, world.terrain.landform.peak + AC_ALT)
-	var along := Vector3(sin(a), 0.0, -cos(a))  # the way it's flying round the circle
-	if t < AC_IN:
-		p -= along * ((AC_IN - t) * AC_SPEED)
-	elif t - AC_IN > on_station():
-		var out := (t - AC_IN - on_station()) * AC_SPEED
-		p += along * out + Vector3.UP * (out * 0.08)
-	return p
-
-
-## Its bank at time `t`: level on the run-in, rolled into the steady turn the
-## circle needs (tan(bank) = V^2 / (R g)), and level again flying off.
-func _ac_bank(t: float) -> float:
-	var u := t - AC_IN
-	var full := atan2(AC_SPEED * AC_SPEED, AC_R * G)
-	return full * smoothstep(-AC_ROLL * 0.75, AC_ROLL * 0.25, u) * (1.0 - smoothstep(on_station() - AC_ROLL * 0.25, on_station() + AC_ROLL * 0.75, u))
 
 
 ## Other orbiting aircraft's weapons: a VTOL gunship's 30 mm and rockets, an
@@ -1680,65 +1593,10 @@ const GUNSETS := {
 }
 
 
-## Orbits the target in a slow pylon turn for AC_ON_STATION seconds. Every gun
-## fires on its own rhythm; the report is heard at once, the rounds take one to
-## three seconds to come down.
-func _ac130(_dt: float) -> void:
-	position = _ac_pos(life_t)
-	vel = (_ac_pos(life_t + 0.1) - position) / 0.1
-	var u := life_t - AC_IN
-	if u < 1.0 or u > on_station() - 2.0:
-		if u > on_station() + AC_OUT:
-			world.despawn(self)
-		return
-	var gset: Dictionary = GUNSETS.get(guns, AC_GUNS)
-	for g: Variant in gset:
-		var gd: Dictionary = gset[g]
-		if not _next.has(g):
-			_next[g] = [life_t + world.rng.randf_range(0.0, float(gd.every)), 0]
-		var nx: Array = _next[g]
-		if life_t < float(nx[0]):
-			continue
-		var aim := _ac_aim()
-		var spread: float = gd.spread
-		aim += Vector3(world.rng.randf_range(-spread, spread), 0, world.rng.randf_range(-spread, spread))
-		aim.y = world.ground_y(aim) + 0.15
-		var muzzle := aircraft_muzzle(String(g))
-		world.spawn("projectile", {"ptype": g, "team": team, "pos": muzzle, "origin": muzzle, "target": aim, "T": float(gd.T) * world.rng.randf_range(0.9, 1.1), "thrower": eid, "by": by})
-		if String(gd.snd) != "":
-			world.fx_event([Fx.FAR_SOUND, String(gd.snd), float(gd.vol), target])
-		elif int(nx[1]) == 0:
-			world.fx_event([Fx.FAR_SOUND, "ac25", 0.0, target])
-		nx[1] = int(nx[1]) + 1
-		if int(nx[1]) >= int(gd.burst):
-			nx[1] = 0
-			nx[0] = life_t + float(gd.every) * world.rng.randf_range(0.8, 1.2)
-		else:
-			nx[0] = life_t + float(gd.gap)
-
-
-## Something worth shooting near the target: soldiers and vehicles of the other
-## side (any side, for an observer's demo), else the ground near the centre.
-func _ac_aim() -> Vector3:
-	var cands := []
-	for s in world.soldiers_near(target, 38.0):
-		if s.life == Soldier.Life.ALIVE and (team < 0 or s.team != team):
-			cands.append(s.position)
-	for v in world.vehicles_near(target, 40.0):
-		if team < 0 or v.team != team:
-			cands.append(v.position)
-			cands.append(v.position)
-	if not cands.is_empty():
-		return cands[world.rng.randi() % cands.size()]
-	var a := world.rng.randf() * TAU
-	var r := sqrt(world.rng.randf()) * 25.0
-	return target + Vector3(cos(a) * r, 0, sin(a) * r)
-
-
 ## The same bank and heading as the rendered airframe, also available headless.
 func aircraft_pose() -> Transform3D:
 	var fw := heading()
-	return Transform3D(flight_basis(fw, _ac_bank(life_t)), position)
+	return Transform3D(flight_basis(fw, SupportRuns.orbit_bank(self, life_t)), position)
 
 
 func aircraft_muzzle(weapon: String) -> Vector3:
@@ -1759,9 +1617,9 @@ func muzzle_world(weapon: String) -> Vector3:
 func _ac130_view(dt: float) -> void:
 	if not srv:
 		life_t += dt
-		position = _ac_pos(life_t)
+		position = SupportRuns.orbit_pos(self, life_t)
 	# banked left into the turn, the guns on the target
-	model.global_basis = flight_basis(_ac_pos(life_t + 0.1) - _ac_pos(life_t), _ac_bank(life_t))
+	model.global_basis = flight_basis(SupportRuns.orbit_pos(self, life_t + 0.1) - SupportRuns.orbit_pos(self, life_t), SupportRuns.orbit_bank(self, life_t))
 	if _vm:
 		for w: Variant in _vm.wheels:
 			(w as Node3D).rotate_object_local(Vector3(0, 0, 1), dt * 40.0)
