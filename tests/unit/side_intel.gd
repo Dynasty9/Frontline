@@ -26,7 +26,7 @@ func _as_before(squads: Array[Squad], now: float) -> Dictionary:
 ## The way team_summary gathers it now.
 func _as_now(squads: Array[Squad], now: float) -> Dictionary:
 	var intel := {}
-	var told := Rules.reported(squads, now)
+	var told := SideSummary.reported(squads, now)
 	for id: Variant in told:
 		eq(told[id][1], "inf", "a man is shown as infantry")
 		intel[id] = [told[id][0], told[id][2]]

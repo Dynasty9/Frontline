@@ -1453,62 +1453,12 @@ func _note_sighting(e: Entity, t: int) -> void:
 		sg[2] = world.time
 
 
-# --- HUD summary -------------------------------------------------------------------------
+# --- HUD summary (the summary itself: SideSummary) ------------------------------------------
 
 ## Each side's summary for its players' maps, or {} for a side whose summary
 ## nobody gets (`everyone`: both, whoever is looking).
 func team_summary(everyone := false) -> Array:
-	var out := []
-	var read := 3 if everyone else sides_read()
-	var in_field := used_by_side() if read != 0 else PackedInt32Array()
-	for t in 2:
-		if (read >> t) & 1 == 0:
-			_sightings(t, {}, false)
-			out.append({})
-			continue
-		var fl := []
-		var sup := 0
-		for f: Variant in fobs(t):
-			var status: String = "Wrecked" if f.wrecked else f.supply_status
-			fl.append([f.eid, f.sname, int(f.supply), status])
-			sup += int(f.supply)
-		# every squad's current orders, for the map graphics: sid -> [order, where, facing, order number]
-		var sq := {}
-		for s: Variant in world.squads.values():
-			if s.team != t or not s.has_alive_members():
-				continue
-			var pl: Variant = null
-			if s.plan != null:
-				var role := "assault"
-				for e: Variant in s.plan.support:
-					if e.sq == s and int(e.team) < 0:
-						role = "support"
-				pl = s.plan.info() + [role]
-			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == SquadOrder.MOVE else ("bound" if s.technique == "bound" else s.order))
-			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(s.morale) if s.morale >= 0.0 else -1, s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
-		# intelligence: every enemy the team knows about, freshest report each
-		var telling: Array[Squad] = []
-		for s: Squad in world.squads.values():
-			if s.team == t and not s.known.is_empty():
-				telling.append(s)
-		var intel := reported(telling, world.time)
-		# and everything the side's eyes have seen - its towers, drones and
-		# recon flights as much as its men - where it was last seen
-		_sightings(t, intel, true)
-		var il := intel.values()
-		if il.size() > 80:
-			il.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
-			il = il.slice(0, 80)
-		# the towns held: [eid, name, in the dump, status, supply a minute, the FOB its trucks run to]
-		var tl := []
-		for tn: Variant in town_list:
-			if tn.team == t:
-				var to: String = tn.supply_parent.sname if tn.supply_parent and not tn.supply_parent.gone else ""
-				tl.append([tn.eid, tn.sname, int(tn.supply), tn.supply_status, int(round(tn.town_rate())), to])
-		out.append({"supply": sup, "units": in_field[t], "cap": cap(t), "fobs": fl, "up": upgrades[t].keys(), "sup": (support_ready[t] as Dictionary).duplicate(), "sq": sq, "intel": il,
-			"marks": (marks[t] as Array).duplicate(), "towns": tl, "inc": income(t),
-			"dg": world.delegation.summary(t) if world.delegation else [], "nk": nuke.summary()})
-	return out
+	return SideSummary.of(self, everyone)
 
 
 ## The sides whose summary somebody gets, a bit each: those the players are on,
@@ -1516,71 +1466,5 @@ func team_summary(everyone := false) -> Array:
 ## own (its map can show either). In a solo battle, simulated in a process of
 ## its own, that leaves out the AI's side, whose summary was never sent.
 func sides_read() -> int:
-	if world.has_view or world.recording:
-		return 3
-	var read := 1 << world.local_team if world.local_team >= 0 else 0
-	for p: int in world.ready_peers:
-		var view := world.replication.view_of(p)
-		if view < 0:
-			return 3
-		read |= 1 << view
-	return read
+	return SideSummary.sides_read(self)
 
-
-## What side `t`'s eyes have seen: whoever has fallen, gone or not been seen for
-## 90 s is forgotten (whether or not anyone is shown the rest: the battle asks
-## `sighted` too), and when it's `shown` the others are added to `intel`, where
-## no squad has a fresher report.
-func _sightings(t: int, intel: Dictionary, shown: bool) -> void:
-	var sg: Dictionary = sighted[t]
-	for id: Variant in sg.keys():
-		var it: Array = sg[id]
-		var age: float = world.time - float(it[2])
-		if age > 90.0 or not is_instance_valid(it[0]):
-			sg.erase(id)
-			continue
-		var e: Entity = it[0]
-		var man := e as Soldier
-		if e.gone or (man != null and man.life != Soldier.Life.ALIVE):
-			sg.erase(id)
-			continue
-		if not shown or age < 2.0 or (intel.has(id) and float(intel[id][2]) <= age):
-			continue  # in sight right now (drawn as itself), or a squad has a fresher report
-		var v := e as Vehicle
-		intel[id] = [it[1], String(MapSymbols.vehicle_symbol(v.vkind)[0]) if v != null else "inf", age]
-
-
-## Every enemy these squads of one side have had word of in the last 90 s, as
-## the map shows them: eid -> [where, what kind, how long ago], the freshest
-## report of each. (The squads know most of the same enemies: the freshest
-## reports are found first, natively, from the squads' flat copies of what they
-## know, and only those few are looked at. A man's or a vehicle's reports all
-## name the same one, so whether he still counts is the same for each.)
-static func reported(squads: Array[Squad], now: float) -> Dictionary:
-	var ids: Array[PackedInt64Array] = []
-	var times: Array[PackedFloat64Array] = []
-	for s in squads:
-		if s._tp_stale:
-			s._copy_contacts()
-		ids.append(s._tp_id)
-		times.append(s._tp_t)
-	var intel := {}
-	var fresh := SideIntel.freshest(ids, times, now, 90.0)
-	for q in range(0, fresh.size(), 2):
-		var by := squads[fresh[q]]
-		var i := fresh[q + 1]
-		if not is_instance_valid(by._tp_e[i]):
-			continue
-		var e := by._tp_e[i]
-		var man := e as Soldier
-		if e.gone or (man != null and man.life != Soldier.Life.ALIVE):
-			continue
-		var kind := "inf"
-		if man == null:
-			var v := e as Vehicle
-			if v != null:
-				kind = String(MapSymbols.vehicle_symbol(v.vkind)[0])
-			elif e is Structure:
-				kind = "post"
-		intel[by._tp_id[i]] = [by._tp_pos[i], kind, now - by._tp_t[i]]
-	return intel
