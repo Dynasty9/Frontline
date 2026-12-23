@@ -71,14 +71,14 @@ void fragment() {
 	// Earth thrown up comes in streaks along the way it flew: clods and their
 	// trails of grit drawn out by the speed, not a flat sheet stippled with
 	// dots. So the noise runs long along the ribbon and fine across it.
-	vec2 uv = vec2(UV.x * 3.2, UV.y * 1.3) + vec2(seed * 17.0, seed * 9.0 - progress * 0.4);
+	vec2 uv = vec2(UV.x * 2.4, UV.y * 2.8) + vec2(seed * 17.0, seed * 9.0 - progress * 0.4);
 	vec3 noise = texture(noise_tex, uv).rgb;
 	float streak = texture(noise_tex, vec2(UV.x * 7.0, UV.y * 2.4) + vec2(seed * 5.3, seed * 3.1 - progress * 0.6)).g;
 	// Break the silhouette into uneven lobes as the ribbon opens.
 	float edge = abs(UV.x * 2.0 - 1.0 + (noise.b - 0.5) * 0.75);
-	float shape = 1.0 - smoothstep(0.15, 0.95, edge + (noise.g - 0.5) * 0.6 + (streak - 0.5) * 0.35);
+	float shape = 1.0 - smoothstep(0.15, 0.95, edge + (noise.g - 0.5) * 0.6 + (streak - 0.5) * 0.2);
 	shape *= smoothstep(0.0, 0.08, UV.y) * smoothstep(0.0, 0.22, 1.0 - UV.y);
-	float breakup = smoothstep(0.1 + progress * mix(0.45, 0.3, step(0.001, hold)), 0.65, noise.r * 0.5 + streak * 0.5);
+	float breakup = smoothstep(0.1 + progress * mix(0.45, 0.3, step(0.001, hold)), 0.65, noise.r * 0.6 + streak * 0.4);
 	// (a column's sheets stay solid earth most of their climb, and only
 	// thin to rags as they fall; a jet's spray breaks up at once)
 	float torn = hold > 0.0 ? smoothstep(0.2, 0.95, progress) : smoothstep(0.02, 0.48, progress);
@@ -94,6 +94,6 @@ void fragment() {
 	// sides, where only fine dust is left and the light comes through it, so
 	// it reads as a body of earth with depth, not a card cut out of one.
 	float thick = smoothstep(0.0, 0.8, shape) * (0.6 + 0.4 * streak);
-	ALBEDO = tint.rgb * light * mix(0.6, 1.15, noise.g) * mix(1.25, 0.75, thick);
+	ALBEDO = tint.rgb * light * mix(0.6, 1.15, noise.g) * mix(1.1, 0.8, thick);
 	ALPHA = opacity;
 }

@@ -14,11 +14,11 @@ instance uniform float rot = 0.0;
 instance uniform float rays = 1.0;
 void vertex() {
 	float bs = length(MODEL_MATRIX[0].xyz);
-	// (drawn half its size nearer the eye: a burst goes off on the ground, and a
+	// (drawn nearer the eye by a third of its size: a burst goes off on the ground, and a
 	// sprite stood at its heart had its lower half cut off by the ground along
 	// a hard line wherever the ground rose toward the eye. The flash is light,
 	// not a thing in the air, so nothing sees it move.)
-	vec4 at = MODEL_MATRIX[3] + vec4(normalize(INV_VIEW_MATRIX[2].xyz) * bs * 0.5, 0.0);
+	vec4 at = MODEL_MATRIX[3] + vec4(normalize(INV_VIEW_MATRIX[2].xyz) * bs * 0.3, 0.0);
 	mat4 mw = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), at);
 	float ang = INSTANCE_CUSTOM.x + rot;
 	mw = mw * mat4(vec4(cos(ang), -sin(ang), 0.0, 0.0), vec4(sin(ang), cos(ang), 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
