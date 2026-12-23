@@ -132,6 +132,15 @@ static func _front_post(parent: Node3D, y: float, z: float, h: float, ring_r: fl
 	_tube(parent, y, z + 0.016, z - 0.016, ring_r)
 
 
+## A spade grip: an upright handle on two arms reaching back from the
+## backplate, centred where the crew's hands close on it (GUNS' grip_r and
+## grip_l, 2 cm under the bore).
+static func _spade_grip(b: Node3D, x: float, y: float, kind: String) -> void:
+	_p(b, Res.cyl(0.022, 0.022, 0.13, 8), kind, Vector3(x, y - 0.02, 0.5))
+	for ay: float in [-0.075, 0.035]:
+		_side(b, PackedVector2Array([Vector2(0.42, ay - 0.012), Vector2(0.5, ay - 0.008), Vector2(0.5, ay + 0.008), Vector2(0.42, ay + 0.012)]), 0.024, x, y)
+
+
 static func _m240(b: Node3D, y: float) -> void:
 	# receiver, its feed tray cover raised over the front half
 	_side(b, PackedVector2Array([Vector2(-0.12, -0.048), Vector2(0.27, -0.048), Vector2(0.27, 0.04), Vector2(0.245, 0.05), Vector2(-0.12, 0.05)]), 0.068, 0.0, y)
@@ -146,7 +155,7 @@ static func _m240(b: Node3D, y: float) -> void:
 	_p(b, Res.cyl(0.011, 0.011, 0.03, 8), "gunmetal", Vector3(0, y + 0.162, 0.055))  # elevation turret
 	_p(b, Res.cyl(0.011, 0.011, 0.03, 8), "gunmetal", Vector3(0.026, y + 0.135, 0.055), Vector3(0, 0, PI / 2))
 	# polymer stock swept down to the butt, rubber pad
-	_side(b, PackedVector2Array([Vector2(0.27, 0.04), Vector2(0.52, 0.032), Vector2(0.555, 0.028), Vector2(0.56, 0.012), Vector2(0.56, -0.106), Vector2(0.55, -0.118), Vector2(0.515, -0.12), Vector2(0.42, -0.09), Vector2(0.34, -0.066), Vector2(0.27, -0.048)]), 0.046, 0.0, y)
+	_side(b, PackedVector2Array([Vector2(0.27, 0.03), Vector2(0.53, 0.03), Vector2(0.56, 0.02), Vector2(0.56, -0.11), Vector2(0.54, -0.12), Vector2(0.47, -0.105), Vector2(0.4, -0.07), Vector2(0.33, -0.042), Vector2(0.27, -0.036)]), 0.042, 0.0, y)
 	_side(b, PackedVector2Array([Vector2(0.56, 0.03), Vector2(0.578, 0.03), Vector2(0.578, -0.12), Vector2(0.56, -0.12)]), 0.05, 0.0, y, "rubber")
 	# pistol grip raked back, trigger in its guard
 	_side(b, PackedVector2Array([Vector2(0.17, -0.048), Vector2(0.235, -0.048), Vector2(0.268, -0.168), Vector2(0.256, -0.18), Vector2(0.222, -0.18), Vector2(0.198, -0.1), Vector2(0.17, -0.072)]), 0.034, 0.0, y)
@@ -222,10 +231,8 @@ static func _m2(b: Node3D, y: float) -> void:
 	for sx: float in [-1.0, 1.0]:
 		_rivets(b, sx * 0.076, y - 0.06, [-0.05, 0.07, 0.19, 0.31])
 		_rivets(b, sx * 0.076, y + 0.05, [0.07, 0.31])
-	for sx: float in [-0.085, 0.085]:  # spade grips
-		_p(b, Res.cyl(0.022, 0.022, 0.14, 8), "rubber", Vector3(sx, y + 0.08, 0.5))
-		_side(b, PackedVector2Array([Vector2(0.44, -0.01), Vector2(0.5, 0.0), Vector2(0.5, 0.02), Vector2(0.44, 0.02)]), 0.025, sx, y)
-		_side(b, PackedVector2Array([Vector2(0.44, 0.14), Vector2(0.5, 0.14), Vector2(0.5, 0.16), Vector2(0.44, 0.17)]), 0.025, sx, y)
+	for sx: float in [-0.085, 0.085]:  # spade grips, off the backplate where the gunner's hands are
+		_spade_grip(b, sx, y, "rubber")
 	_box(b, Vector3(0.07, 0.035, 0.025), Vector3(0, y + 0.05, 0.47))  # butterfly trigger
 	# charging handle on the right
 	_side(b, PackedVector2Array([Vector2(-0.02, -0.01), Vector2(0.12, -0.01), Vector2(0.12, 0.03), Vector2(-0.02, 0.03)]), 0.02, 0.085, y)
@@ -258,10 +265,8 @@ static func _dshk(b: Node3D, elev: Node3D, y: float) -> void:
 	_side(b, PackedVector2Array([Vector2(0.18, 0.078), Vector2(0.24, 0.078), Vector2(0.23, 0.15), Vector2(0.2, 0.15)]), 0.012, 0.0, y)  # ladder sight
 	for sx: float in [-1.0, 1.0]:
 		_rivets(b, sx * 0.061, y - 0.03, [-0.08, 0.08, 0.24, 0.36])
-	for sx: float in [-0.085, 0.085]:  # spade grips, wood
-		_p(b, Res.cyl(0.024, 0.024, 0.14, 8), "wood_l", Vector3(sx, y + 0.08, 0.5))
-		_side(b, PackedVector2Array([Vector2(0.43, -0.01), Vector2(0.5, 0.0), Vector2(0.5, 0.02), Vector2(0.43, 0.02)]), 0.025, sx, y)
-		_side(b, PackedVector2Array([Vector2(0.43, 0.14), Vector2(0.5, 0.14), Vector2(0.5, 0.16), Vector2(0.43, 0.17)]), 0.025, sx, y)
+	for sx: float in [-0.085, 0.085]:  # spade grips, wood, off the backplate
+		_spade_grip(b, sx, y, "wood_l")
 	_tube(b, y, -0.16, -1.2, 0.028)  # barrel
 	for i in 7:  # cooling fins
 		var z := -0.2 - i * 0.05
@@ -281,7 +286,7 @@ static func _dshk(b: Node3D, elev: Node3D, y: float) -> void:
 	var steel := Color(0.3, 0.32, 0.24)
 	_plate(elev, PackedVector2Array([Vector2(-0.36, -0.21), Vector2(0.36, -0.21), Vector2(0.36, 0.17), Vector2(0.31, 0.21), Vector2(0.06, 0.21), Vector2(0.06, 0.13), Vector2(-0.06, 0.13), Vector2(-0.06, 0.21), Vector2(-0.31, 0.21), Vector2(-0.36, 0.17)]), 0.014, Vector3(0, y + 0.02, -0.3), 0.12, "paint", steel)
 	for sx: float in [-1.0, 1.0]:
-		var wing := _plate(elev, PackedVector2Array([Vector2(-0.07, -0.2), Vector2(0.07, -0.2), Vector2(0.07, 0.16), Vector2(-0.07, 0.19)]), 0.014, Vector3(sx * 0.42, y + 0.0, -0.26), 0.12, "paint", steel)
+		var wing := _plate(elev, PackedVector2Array([Vector2(-0.07, -0.2), Vector2(0.07, -0.2), Vector2(0.07, 0.16), Vector2(-0.07, 0.19)]), 0.014, Vector3(sx * 0.418, y + 0.0, -0.265), 0.12, "paint", steel)
 		wing.basis = Basis(Vector3.UP, -sx * 0.5) * wing.basis
 	for sx: float in [-0.25, 0.25]:
 		_p(elev, Res.cyl(0.012, 0.012, 0.03, 6), "paint", Vector3(sx, y - 0.12, -0.29), Vector3(PI / 2 + 0.12, 0, 0), steel.darkened(0.2))  # mounting bolts

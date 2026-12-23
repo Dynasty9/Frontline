@@ -64,5 +64,6 @@ func test_it_keeps_to_the_outline_and_width() -> void:
 
 
 func test_the_same_shape_is_made_once() -> void:
-	var pts := PackedVector2Array(L_SHAPE)
-	check(BevelMesh.profile(pts, 0.04, 0.004) == BevelMesh.profile(pts, 0.04, 0.004), "cached by shape")
+	var first := BevelMesh.profile(PackedVector2Array(L_SHAPE), 0.04, 0.004)
+	var again := BevelMesh.profile(PackedVector2Array(L_SHAPE), 0.04, 0.004)
+	check(first == again, "cached by shape")
