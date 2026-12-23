@@ -1,4 +1,4 @@
-// What each air, sea and support scenario (mapgen.gd scenario()) is there to
+// What each air, sea and support scenario (test_scenarios.gd) is there to
 // show, as an expectation: run with its seed, it must still happen. See
 // lib/expect.mjs for how a row works, and docs/DEVELOPMENT.md ("Scenario
 // expectations") for how to add one.
