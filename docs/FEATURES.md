@@ -1177,7 +1177,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   with its crew swimming out. The crossing is gone from the map - the deck is lifted off the water, so routes go
   round by the next bridge or ford, and boats can now pass under where it stood - until engineers of either side
   mend it, working from the banks (right-click a fallen bridge with engineers selected). A quay can't be brought
-  down. Anyone already on his way over it is told at once (`Structure._reroute`): every man and vehicle whose
+  down. Anyone already on his way over it is told at once (`StructureBridges.reroute`): every man and vehicle whose
   route on runs over the gap plans another from where he is, rather than going on to the brink to find out.
   Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
   later sees the same crossings. `--scenario=bridge_down` bombs a bridge, strands a squad and has it mended.
@@ -1193,7 +1193,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the `detonate` order), when it goes two seconds later. Only that side is told it's rigged (a bit in the bridge's
   state, sent to that side's players alone), and only it can fire it.
   The other side's engineers can save it: one standing on the deck for 4 s (`Structure.CUT_TIME`) finds the
-  charges, laid or still being laid, and cuts them away (`Structure._cut_tick`), even with the fuse lit if he's out
+  charges, laid or still being laid, and cuts them away (`StructureBridges.cut_tick`), even with the fuse lit if he's out
   there in time. Both sides are told. Other soldiers walk over without finding them.
   The AI commander holds the rivers on its side of the map the same way (`CommanderBridges.tick`): the bridges within
   500 m of its bases and nearer them than the enemy's. Once its barracks is up, and while it has engineers to spare
@@ -2214,7 +2214,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Coalition's engineers launch a Bailey panel bridge, the Rebels' float a pontoon bridge; it reaches further
   across as they work, and nothing crosses it until it touches the far bank. Anybody can cross it once it's up,
   and it can be brought down and mended like any bridge.
-- **Stone ford** (`Structure._ford_check`, the ground kind `TerrainMap.FORD`): quarry stone tipped into one of the
+- **Stone ford** (`StructureBridges.ford_check`, the ground kind `TerrainMap.FORD`): quarry stone tipped into one of the
   river's natural fords and graded into a firm bed, with an apron up each bank. A click within 18 m of a ford
   lays it on that ford, square across the stream from bank to bank (the ford within reach of a working FOB).
   Once it's down the water is still there and men still wade it (two thirds of their pace instead of half), but

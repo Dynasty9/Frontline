@@ -69,9 +69,10 @@ plays exactly as before, and determinism holds.
 ## What is left (December 23)
 
 - **The simulation's big classes**: soldier.gd (~4,800 lines), structure.gd
-  (~4,250), world.gd (~2,750), projectile.gd (~2,250), rules.gd (~1,800). They
-  wait for the work speeding up the simulation to settle, so the two don't
-  fight over the same lines.
+  (~3,950), world.gd (~2,750), projectile.gd (~2,250), rules.gd (~1,800).
+  Their rarely-run behaviour moves to helper classes of static functions of
+  the entity, whose state stays on it (`StructureBridges`: bridges, fords and
+  demolition charges); their per-frame and per-tick code stays on them.
 - **Per-frame code stays where it is.** Reading another object's member costs
   about twice reading one's own in GDScript, so a function that runs for every
   animal, man or vehicle every frame stays a method of its owner, split into
