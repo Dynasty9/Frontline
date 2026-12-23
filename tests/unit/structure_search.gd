@@ -58,10 +58,11 @@ func _search_like_the_world(natively: bool) -> void:
 			# right at the edge of one thing's reach
 			var st := all[rng.randi_range(0, 399)]
 			p = st.position + Vector3(r + st.radius, 0, 0)
-		var want := w.structures_near(p, r)
+		var want := w._structures_near_script(p, r, false)
 		var got := StructureSearch.near(w, p, r)
 		found += want.size()
 		check(Array(got) == want, "The same things in the same order within %.1f m of %s" % [r, p])
+		check(w.structures_near(p, r) == want, "The world's own search answers the same within %.1f m of %s" % [r, p])
 	check(found > 5000, "The spots asked about must have things near them")
 	for st: Structure in all:
 		if not st.gone:
