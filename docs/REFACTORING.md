@@ -80,7 +80,8 @@ plays exactly as before, and determinism holds.
   building is `ProjectileModels`, the A-10's gun run and the gunship's orbit
   `SupportRuns`; its per-frame views stay on `Projectile`.
   `Prisoners` holds what `Rules` did with men who surrendered: captors,
-  marching them off, rescue and the intel they give up.
+  marching them off, rescue and the intel they give up; `SideSummary` builds
+  each side's map summary (orders, supply, the enemies it knows of).
 - **Per-frame code stays where it is.** Reading another object's member costs
   about twice reading one's own in GDScript, so a function that runs for every
   animal, man or vehicle every frame stays a method of its owner, split into
