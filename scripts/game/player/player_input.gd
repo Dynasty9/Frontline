@@ -304,28 +304,41 @@ func _key(ev: InputEvent) -> void:
 	if (world.hud and world.hud.typing) or Keys.capturing or Keys.console_open:
 		return
 	if ev is InputEventKey and (ev as InputEventKey).keycode == KEY_ESCAPE:
-		if pinging or sketching:
-			pinging = false
-			sketching = false
-			sketch_pts = PackedVector3Array()
-		elif place_kind != "" or ability != "" or order_mode != "":
-			cancel_modes()
-		elif world.cam.mount_label != &"":
-			world.cam.leave_mount()
-		elif has_units() or sel_structure != 0:
-			clear_selection()
-		elif world.hud:
-			world.hud.toggle_menu()
+		_escape()
 		return
 	var act := Keys.action_for(ev, (PLACE_ACTIONS + KEY_ACTIONS) if place_kind != "" else KEY_ACTIONS)
 	if act == "":
 		return
+	if not _group_key(act) and not _order_key(act) and not _camera_key(act) and not _panel_key(act):
+		_director_key(act)
+
+
+## Esc backs out of one thing at a time: a ping or sketch, then a mode, then a
+## mounted camera, then the selection; with nothing left, it opens the menu.
+func _escape() -> void:
+	if pinging or sketching:
+		pinging = false
+		sketching = false
+		sketch_pts = PackedVector3Array()
+	elif place_kind != "" or ability != "" or order_mode != "":
+		cancel_modes()
+	elif world.cam.mount_label != &"":
+		world.cam.leave_mount()
+	elif has_units() or sel_structure != 0:
+		clear_selection()
+	elif world.hud:
+		world.hud.toggle_menu()
+
+
+## Ctrl+number sets a group, a number picks it (twice quickly: the camera goes
+## to it), and the saved views: true if ACT was one of those.
+func _group_key(act: String) -> bool:
 	if act.begins_with("group_set_"):
 		var n := int(act.right(1))
 		groups[n] = {"s": sel_squads.duplicate(), "v": sel_vehicles.duplicate()}
 		if world.hud:
 			world.hud.flash("Group %d set." % n)
-		return
+		return true
 	if act.begins_with("group_"):
 		var g := int(act.right(1))
 		if groups.has(g):
@@ -337,15 +350,17 @@ func _key(ev: InputEvent) -> void:
 				_focus_selection()
 			_last_group = g
 			_last_group_t = now
-		return
+		return true
 	if act.begins_with("view_save_") or act.begins_with("view_go_"):
 		# saved views 1-4 are the camera's slots 5-8 (they were F5-F8 to begin with)
 		world.cam.bookmark(int(act.right(1)) + 4, act.begins_with("view_save_"))
-		return
+		return true
+	return false
+
+
+## A key for the units picked out, or for an order, ability or build: true if ACT was one.
+func _order_key(act: String) -> bool:
 	match act:
-		"chat", "chat_team":
-			if world.hud:
-				world.hud.open_chat(act == "chat_team")
 		"support":
 			if world.local_team >= 0:
 				var sup: Dictionary = world.team_info[world.local_team].get("sup", {})
@@ -401,8 +416,6 @@ func _key(ev: InputEvent) -> void:
 			if has_units():
 				cancel_modes()
 				order_mode = "defend"
-		"cam_mount":
-			world.cam.cycle_mount()
 		"delegate":
 			if has_units() and sel_unit == 0 and world.hud:
 				world.hud.show_intents()
@@ -412,8 +425,6 @@ func _key(ev: InputEvent) -> void:
 			if has_units() and sel_unit == 0 and (act != "intent_ambush" or not sel_squads.is_empty()):
 				cancel_modes()
 				order_mode = "intent:" + act.trim_prefix("intent_")
-		"cam_follow":
-			world.cam.toggle_follow()
 		"demolish":
 			if not sel_squads.is_empty() and _has_engineers():
 				ability = "blow_bridge"
@@ -424,13 +435,11 @@ func _key(ev: InputEvent) -> void:
 			if aiming_fire_mission():
 				# pressed again while aiming: the other sheaf
 				fm_toggle_sheaf()
-				return
+				return true
 			if selection_has_mortar():
 				ability = "mortar_he"
 			elif selection_has_arty():
 				ability = "arty_he"
-		"cam_reset":
-			world.cam.reset_view()
 		"rotate_build":
 			place_yaw += PI * 0.5
 		"retreat":
@@ -444,12 +453,27 @@ func _key(ev: InputEvent) -> void:
 			_tab_peek = false
 		"cycle_fob":
 			_cycle_fob()
-		"orbat":
-			if world.hud:
-				world.hud.toggle_orbat()
-		"doctrine":
-			if world.hud:
-				world.hud.toggle_doctrine()
+		"ping":
+			# a tap pings what's under the cursor; held, it opens the wheel there
+			if not pinging and place_kind == "" and ability == "":
+				pinging = true
+				_ping_by_key = true
+				ping_at = _mouse()
+				_ping_ms = Time.get_ticks_msec()
+		_:
+			return false
+	return true
+
+
+## A key that moves the camera: true if ACT was one.
+func _camera_key(act: String) -> bool:
+	match act:
+		"cam_mount":
+			world.cam.cycle_mount()
+		"cam_follow":
+			world.cam.toggle_follow()
+		"cam_reset":
+			world.cam.reset_view()
 		"jump_alert":
 			# the newest of the alerts and the co-commanders' pings
 			var at := Vector3.INF
@@ -461,6 +485,34 @@ func _key(ev: InputEvent) -> void:
 				at = world.coop.last_ping_pos
 			if at != Vector3.INF:
 				world.cam.glide_to(at)
+		"coop_next":
+			var all: Array = world.coop.list() if world.coop else []
+			if all.is_empty():
+				if world.hud:
+					world.hud.flash("No other commanders on your side")
+			else:
+				_coop_i = (_coop_i + 1) % all.size()
+				var p: Variant = all[_coop_i]
+				world.cam.glide_to(p.focus, p.dist, p.yaw, p.tilt)
+				if world.hud:
+					world.hud.flash("%s's view" % Net.player_name(p.peer))
+		_:
+			return false
+	return true
+
+
+## A key that opens or hides a panel of the HUD, the chat or photo mode: true if ACT was one.
+func _panel_key(act: String) -> bool:
+	match act:
+		"chat", "chat_team":
+			if world.hud:
+				world.hud.open_chat(act == "chat_team")
+		"orbat":
+			if world.hud:
+				world.hud.toggle_orbat()
+		"doctrine":
+			if world.hud:
+				world.hud.toggle_doctrine()
 		"log":
 			if world.hud:
 				world.hud.toggle_log()
@@ -477,6 +529,14 @@ func _key(ev: InputEvent) -> void:
 			if world.photo and world.photo.enter():
 				# (the same press mustn't reach photo mode and close it again)
 				get_viewport().set_input_as_handled()
+		_:
+			return false
+	return true
+
+
+## A key for the director camera (spectators and replays).
+func _director_key(act: String) -> void:
+	match act:
 		"director":
 			if world.director:
 				world.cam.leave_mount()
@@ -497,24 +557,6 @@ func _key(ev: InputEvent) -> void:
 				world.director.cycle_view()
 				if world.hud:
 					world.hud.flash("Viewing: %s" % ("everything" if world.view_team < 0 else Defs.TEAM_NAMES[world.view_team] + " fog of war"))
-		"ping":
-			# a tap pings what's under the cursor; held, it opens the wheel there
-			if not pinging and place_kind == "" and ability == "":
-				pinging = true
-				_ping_by_key = true
-				ping_at = _mouse()
-				_ping_ms = Time.get_ticks_msec()
-		"coop_next":
-			var all: Array = world.coop.list() if world.coop else []
-			if all.is_empty():
-				if world.hud:
-					world.hud.flash("No other commanders on your side")
-			else:
-				_coop_i = (_coop_i + 1) % all.size()
-				var p: Variant = all[_coop_i]
-				world.cam.glide_to(p.focus, p.dist, p.yaw, p.tilt)
-				if world.hud:
-					world.hud.flash("%s's view" % Net.player_name(p.peer))
 
 
 ## Alt+click on one of your allied men picks him out of his squad (rather than pinging).
