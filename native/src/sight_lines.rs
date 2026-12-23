@@ -3,6 +3,7 @@ use godot::prelude::*;
 use godot::sys;
 
 use crate::smoke_set::SmokeSet;
+use crate::soldier_body::{shown_points, SoldierBody};
 
 /// Combat.can_see_from's look at one thing, done in one call: the points of
 /// it that show, the smoke between, the ray into the physics world and the
@@ -209,6 +210,18 @@ impl SightLines {
         ];
         self.exclude(rid);
         self.sees(eye, pts, smoky)
+    }
+
+    /// A soldier, by what shows of him as his body's row has it
+    /// (Soldier.exposed_points), nothing passed through.
+    #[func]
+    fn sees_man(&mut self, eye: Vector3, body: Gd<SoldierBody>, smoky: bool) -> bool {
+        let row = body.bind().row;
+        let Some((pts, n)) = shown_points(row) else {
+            return false;
+        };
+        self.exclude(Rid::Invalid);
+        self.sees(eye, pts[..n].iter().copied(), smoky)
     }
 
     /// The rays asked of the physics so far.

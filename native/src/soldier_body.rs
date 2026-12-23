@@ -206,6 +206,16 @@ struct Man {
     team: i32,
     posture_now: i32,
     at_cover_now: bool,
+    /// what shows of him to a man looking (Soldier.exposed_points), copied
+    /// as the script writes it: peek_up, blind, cover_type, cover_h,
+    /// cover_n, lean_dir, and whether the gun he's on is a machine-gun nest
+    show_peek: bool,
+    show_blind: bool,
+    show_cover_type: i32,
+    show_cover_h: f64,
+    show_cover_n: Vector3,
+    show_lean: Vector3,
+    show_nest: bool,
     last_shot_now: f64,
     /// his walking step's own (SoldierBody.walk): a nervous man's beat of
     /// hesitation before he moves out, the stuck watchdog's time and where
@@ -294,6 +304,13 @@ impl Default for Man {
             team: -1,
             posture_now: POST_STAND,
             at_cover_now: false,
+            show_peek: false,
+            show_blind: false,
+            show_cover_type: COV_NONE,
+            show_cover_h: 0.0,
+            show_cover_n: Vector3::ZERO,
+            show_lean: Vector3::ZERO,
+            show_nest: false,
             last_shot_now: -99.0,
             hesit_t: 0.0,
             stuck_t: 0.0,
@@ -960,6 +977,56 @@ pub(crate) fn let_go_of_the_engine() {
     });
 }
 
+const POST_LEAN_L: i32 = 3;
+const POST_LEAN_R: i32 = 4;
+const COVER_PRONE_MAX: f64 = 0.62; // Cover.PRONE_MAX
+const COVER_KNEEL_MAX: f64 = 1.12; // Cover.KNEEL_MAX
+
+/// What shows of the man in this row to a man looking at him
+/// (Soldier.exposed_points, sum for sum in a Vector3's floats, its heights
+/// summed in double as GDScript's floats are): one or two points, or None if
+/// his row has gone or he has no node.
+pub(crate) fn shown_points(row: Row) -> Option<([Vector3; 2], usize)> {
+    TABLE.with_borrow(|t| {
+        if t.men_gen[row.slot] != row.gen {
+            return None;
+        }
+        let m = &t.men[row.slot];
+        let p = m.me.as_ref()?.get_position();
+        let up = |h: f64| p + Vector3::new(0.0, h as f32, 0.0);
+        let one = |v: Vector3| Some(([v, v], 1));
+        let two = |a: Vector3, b: Vector3| Some(([a, b], 2));
+        if m.life == LIFE_DOWNED || m.life == LIFE_DEAD {
+            return one(up(0.22));
+        }
+        let h = m.show_cover_h;
+        // Soldier._over: at a low barrier with some height, on no gun
+        if m.at_cover_now && m.show_cover_type == COV_LOW && h > 0.0 && !m.mounted {
+            if m.show_peek && !m.show_blind {
+                // only his head and shoulders show over the top
+                let top = p + m.show_cover_n * 0.1;
+                return two(
+                    top + Vector3::new(0.0, (h + 0.1) as f32, 0.0),
+                    top + Vector3::new(0.0, (h + 0.26) as f32, 0.0),
+                );
+            }
+            if m.posture_now == POST_PRONE {
+                return one(up(0.22));
+            }
+            if (COVER_PRONE_MAX..COVER_KNEEL_MAX).contains(&h) {
+                return two(up(h - 0.34), up(h - 0.16));
+            }
+        }
+        match m.posture_now {
+            POST_CROUCH if m.mounted && m.show_nest => two(up(1.15), up(1.35)),
+            POST_CROUCH => two(up(0.8), up(1.05)),
+            POST_PRONE => one(up(0.25)),
+            POST_LEAN_L | POST_LEAN_R => one(p + m.show_lean * 0.65 + Vector3::new(0.0, 1.45, 0.0)),
+            _ => two(up(1.3), up(1.6)),
+        }
+    })
+}
+
 /// One squad's row in the table; the Squad holds it for life.
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
@@ -1134,7 +1201,7 @@ row_api!(SquadBody, squads, [
 #[class(base=RefCounted)]
 pub struct SoldierBody {
     base: Base<RefCounted>,
-    row: Row,
+    pub(crate) row: Row,
     #[var(get = get_doing_t, set = set_doing_t)]
     doing_t: PhantomVar<f64>,
     #[var(get = get_suppression, set = set_suppression)]
@@ -1255,6 +1322,20 @@ pub struct SoldierBody {
     team: PhantomVar<i32>,
     #[var(get = get_posture_now, set = set_posture_now)]
     posture_now: PhantomVar<i32>,
+    #[var(get = get_show_peek, set = set_show_peek)]
+    show_peek: PhantomVar<bool>,
+    #[var(get = get_show_blind, set = set_show_blind)]
+    show_blind: PhantomVar<bool>,
+    #[var(get = get_show_cover_type, set = set_show_cover_type)]
+    show_cover_type: PhantomVar<i32>,
+    #[var(get = get_show_cover_h, set = set_show_cover_h)]
+    show_cover_h: PhantomVar<f64>,
+    #[var(get = get_show_cover_n, set = set_show_cover_n)]
+    show_cover_n: PhantomVar<Vector3>,
+    #[var(get = get_show_lean, set = set_show_lean)]
+    show_lean: PhantomVar<Vector3>,
+    #[var(get = get_show_nest, set = set_show_nest)]
+    show_nest: PhantomVar<bool>,
     #[var(get = get_at_cover_now, set = set_at_cover_now)]
     at_cover_now: PhantomVar<bool>,
     #[var(get = get_last_shot_now, set = set_last_shot_now)]
@@ -1337,6 +1418,13 @@ impl IRefCounted for SoldierBody {
             flags: PhantomVar::default(),
             team: PhantomVar::default(),
             posture_now: PhantomVar::default(),
+            show_peek: PhantomVar::default(),
+            show_blind: PhantomVar::default(),
+            show_cover_type: PhantomVar::default(),
+            show_cover_h: PhantomVar::default(),
+            show_cover_n: PhantomVar::default(),
+            show_lean: PhantomVar::default(),
+            show_nest: PhantomVar::default(),
             at_cover_now: PhantomVar::default(),
             last_shot_now: PhantomVar::default(),
             hesit_t: PhantomVar::default(),
@@ -1415,6 +1503,13 @@ row_api!(SoldierBody, men, [
     flags, get_flags, set_flags: i32;
     team, get_team, set_team: i32;
     posture_now, get_posture_now, set_posture_now: i32;
+    show_peek, get_show_peek, set_show_peek: bool;
+    show_blind, get_show_blind, set_show_blind: bool;
+    show_cover_type, get_show_cover_type, set_show_cover_type: i32;
+    show_cover_h, get_show_cover_h, set_show_cover_h: f64;
+    show_cover_n, get_show_cover_n, set_show_cover_n: Vector3;
+    show_lean, get_show_lean, set_show_lean: Vector3;
+    show_nest, get_show_nest, set_show_nest: bool;
     at_cover_now, get_at_cover_now, set_at_cover_now: bool;
     last_shot_now, get_last_shot_now, set_last_shot_now: f64;
     hesit_t, get_hesit_t, set_hesit_t: f64;
@@ -1423,6 +1518,16 @@ row_api!(SoldierBody, men, [
     slide_cd, get_slide_cd, set_slide_cd: f64;
     last_dir, get_last_dir, set_last_dir: Vector3;
 ]
+    /// What shows of him to a man looking (shown_points): what
+    /// Soldier.exposed_points gives, worked out from his row.
+    #[func]
+    fn shown(&self) -> PackedVector3Array {
+        match shown_points(self.row) {
+            Some((pts, n)) => pts[..n].iter().copied().collect(),
+            None => PackedVector3Array::new(),
+        }
+    }
+
     /// His row in the table, for the world's list of rows to run.
     #[func]
     fn slot(&self) -> i32 {
