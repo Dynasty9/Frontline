@@ -112,7 +112,7 @@ func _fly(kind: String) -> void:
 		var spd: float = maxf(plane.vel.length(), 1.0)
 		max_step = maxf(max_step, plane.position.distance_to(last) / (spd * dt))
 		last = plane.position
-		var roll: float = plane._ac_bank(plane.life_t) if plane.ptype == "ac130" else plane.bank
+		var roll: float = SupportRuns.orbit_bank(plane, plane.life_t) if plane.ptype == "ac130" else plane.bank
 		if first_bank < 0.0:
 			first_bank = absf(roll)
 		max_bank = maxf(max_bank, absf(roll))
@@ -121,7 +121,7 @@ func _fly(kind: String) -> void:
 		if plane.ptype == "a10" and plane._phase == 2 and fire_err < 0.0:
 			# the gun points where the nose does: the burst's first rounds must be in front of it
 			var nose: Vector3 = Projectile.flight_basis(plane.vel, plane.bank) * Vector3.FORWARD
-			fire_err = rad_to_deg(nose.angle_to(plane._a10_pip(0.0) - plane.position))
+			fire_err = rad_to_deg(nose.angle_to(SupportRuns.a10_pip(plane, 0.0) - plane.position))
 			fire_dive = rad_to_deg(-asin(plane.vel.normalized().y))
 		if debug and step % 15 == 0:
 			print("FLIGHT %s t=%.1f pos=(%.0f, %.0f, %.0f) agl=%.0f v=%.0f climb=%.0f bank=%.0f phase=%d" % [kind, demo.time, plane.position.x, plane.position.y, plane.position.z,
@@ -144,7 +144,7 @@ func _fly(kind: String) -> void:
 			check(max_climb > 0.25 and max_bank > deg_to_rad(40.0), "pulls off in a climbing turn")
 		"ac130":
 			check(first_bank < 0.01, "runs in wings level")
-			check(absf(plane._ac_bank(Projectile.AC_IN + plane.on_station() + Projectile.AC_OUT)) < 0.01, "rolls out to fly off")
+			check(absf(SupportRuns.orbit_bank(plane, Projectile.AC_IN + plane.on_station() + Projectile.AC_OUT)) < 0.01, "rolls out to fly off")
 		"gryphon_recon":
 			check(max_bank > 0.1 and max_bank < deg_to_rad(65.0), "a recon pass banks gently through the bends of its track (%.0f deg)" % rad_to_deg(max_bank))
 	var damaged: bool = demo.vehicles.size() < 3
