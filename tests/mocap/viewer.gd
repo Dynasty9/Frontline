@@ -53,6 +53,7 @@ func _scan(path: String, clips: Dictionary) -> void:
 
 func _ready() -> void:
 	RenderingServer.set_debug_generate_wireframes(true)
+	SkinnedRifleman.show_source = true  # (the source preview draws it)
 	super._ready()
 	if not ready_to_run: return
 	for node in get_children():

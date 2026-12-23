@@ -679,6 +679,11 @@ func _boot(sh: Node3D, k: Dictionary) -> void:
 ## a belt with its pouches, a drop pouch on the right thigh and knee pads -
 ## kit an infantryman of any modern army would recognise.
 func _kit_coalition(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> void:
+	if _kit_only and not medic:
+		# (none of it is kept on the animated character: only his luck is
+		# drawn, the pack, so the rest of him comes out as it always has)
+		rng.randf()
+		return
 	var ar: Color = k.armor
 	var web: Color = k.web
 	var pouch: Color = k.pouch
@@ -734,6 +739,12 @@ func _kit_coalition(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> v
 ## over the hips with its collar turned up, the belt over it, a chest rig of
 ## magazine pouches (or a bandolier) - each man a little different.
 func _kit_rebel(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> void:
+	if _kit_only and not medic:
+		# (as _kit_coalition: the bandolier, the pack and the knee pads drawn)
+		rng.randf()
+		rng.randf()
+		rng.randf()
+		return
 	var top: Color = k.top
 	var tk: String = k.top_kind
 	var rig: Color = k.armor
