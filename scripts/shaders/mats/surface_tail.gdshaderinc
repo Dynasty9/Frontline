@@ -170,7 +170,9 @@ vec4 photo_relief(vec2 uv) {
 }
 
 void vertex() {
-	vehicle_normal_basis = transpose(inverse(mat3(MODELVIEW_MATRIX)));
+	// (only a vehicle's own surface relief reads it: the inverse is skipped for
+	// every other wall, roof and crate that draws with this shader)
+	vehicle_normal_basis = vehicle_surface ? transpose(inverse(mat3(MODELVIEW_MATRIX))) : mat3(1.0);
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	ground_y = 0.0;
 	if (terrain_bound && !local_space && grime > 0.0) {
