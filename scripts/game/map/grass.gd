@@ -49,6 +49,7 @@ var _blocked := PackedByteArray()
 var _wash := PackedFloat32Array()  # the helipads, for the grass round them (wash_at)
 var _bounds := {}  # local terrain heights for chunks still waiting to be built
 var _built := {}  # Vector2i -> Array of nodes
+var _stones: Dictionary[Vector2i, MultiMeshInstance3D] = {}  # each built chunk's stones, if it has any (_shade_stones)
 var _stale := {}  # Vector2i -> Array of nodes: a changed chunk's old grass, shown till its new grass is made
 var _center := Vector2i(999999, 999999)
 const REACH := 7  # beyond the bushes' 170 m fade, including a chunk and pan margin
@@ -310,8 +311,7 @@ func _view_process(dt: float) -> void:
 	_stone_shadow_t -= dt
 	if _stone_shadow_t <= 0.0:
 		_stone_shadow_t = 0.25
-		for key: Vector2i in _built:
-			_shade_stones(key, _built[key], camera.global_position)
+		_shade_all_stones(camera.global_position)
 	if _chunk_task >= 0 and ViewJobs.is_done(_chunk_task):
 		ViewJobs.finish(_chunk_task)
 		_chunk_task = -1
@@ -421,6 +421,7 @@ func _lay_out() -> void:
 		if _built.has(c):
 			_stale[c] = _built[c]
 			_built.erase(c)
+			_stones.erase(c)
 	_center = Vector2i(999999, 999999)  # (queued again from where the camera is: the changed ones and any not built)
 
 
@@ -436,6 +437,7 @@ func _stream(pos: Vector3) -> void:
 			for node: Variant in _built[key]:
 				node.queue_free()
 			_built.erase(key)
+			_stones.erase(key)
 	for key: Vector2i in _stale.keys():
 		if absi(key.x - center.x) > REACH + 2 or absi(key.y - center.y) > REACH + 2:
 			_free_stale(key)
@@ -570,6 +572,7 @@ func _clear() -> void:
 			node.hide()
 			node.queue_free()
 	_built.clear()
+	_stones.clear()
 	_free_stale_all()
 	_queue.clear()
 	_generation += 1
@@ -1476,6 +1479,7 @@ func _build_chunk(c: Vector2i) -> void:
 
 func _nodes_for(job: ChunkJob) -> Array:
 	var nodes := []
+	_stones.erase(job.cell)
 	if not job.xf.is_empty():
 		var reach := GRASS_REACH_HIGH if level == 2 else GRASS_REACH
 		mat.set_shader_parameter("grass_reach", reach)
@@ -1494,8 +1498,8 @@ func _nodes_for(job: ChunkJob) -> Array:
 			sx.append(pose)
 			sc.append(job.stone_cd[sx.size() - 1])
 		var sn := _mm(stone, stone_mat, sx, sc, 140.0)
-		sn.set_meta(&"stones", true)
 		nodes.append(sn)
+		_stones[job.cell] = sn
 	if woodland and not job.wood_xf.is_empty():
 		woodland.add_nodes(self, job, nodes)
 	if clutter:
@@ -1503,18 +1507,27 @@ func _nodes_for(job: ChunkJob) -> Array:
 	if waterside:
 		waterside.add_nodes(self, job, nodes)
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if camera:
-		_shade_stones(job.cell, nodes, camera.global_position)
+	if camera and _stones.has(job.cell):
+		_shade_stones(job.cell, _stones[job.cell], camera.global_position)
 	return nodes
 
 
 ## A patch's stones cast a shadow only near the camera (STONE_SHADOW_RANGE).
-func _shade_stones(key: Vector2i, nodes: Array, eye: Vector3) -> void:
+## Each chunk's stones are kept to hand (`_stones`) and told only when the
+## camera has crossed that line. Looking through every node of every chunk
+## four times a second, and telling the renderer each time, came to about a
+## tenth of a millisecond a frame, in lumps of one to two milliseconds.
+func _shade_stones(key: Vector2i, node: GeometryInstance3D, eye: Vector3) -> void:
 	var middle := Vector3((key.x + 0.5) * CHUNK, eye.y, (key.y + 0.5) * CHUNK)
 	var near := eye.distance_to(middle) - CHUNK * 0.71 < STONE_SHADOW_RANGE  # (its nearest corner)
-	for node: Variant in nodes:
-		if node is MultiMeshInstance3D and (node as Node).has_meta(&"stones"):
-			(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var want := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if node.cast_shadow != want:
+		node.cast_shadow = want
+
+
+func _shade_all_stones(eye: Vector3) -> void:
+	for key: Vector2i in _stones:
+		_shade_stones(key, _stones[key], eye)
 
 
 const WET_CELLS := 5  # moisture lattice points across a chunk (8 m apart)

@@ -4815,3 +4815,42 @@ over 8 rounds, 0.85 → 0.85 (-0.01, 5 of 8). About 0.05 ms a tick is below what
 the stress run can resolve, so only the direct timing is claimed. The battle plays the same: the test port's
 fingerprints match main at all 19 checks (attack s3 60 s, tactics s2 60 s,
 breach s1 45 s, stress 160 + 6 combat s5 40 s, a full-map AI battle s3 120 s).
+
+## Meadow stones told about their shadow only when it changes (23 December 2026)
+
+Stones in the grass cast a shadow only within 60 m of the camera
+(`Grass.STONE_SHADOW_RANGE`). Four times a second the grass looked through
+every node of every built chunk (up to 15 by 15 chunks, a dozen kinds of plant
+and clutter each) for the stones and set their shadow again, changed or not.
+Each chunk's stones are now kept to hand (`Grass._stones`) and set only when
+the camera crosses the line. What casts a shadow is exactly what did before
+(`tests/unit/grass_stones.gd`).
+
+Both ways in one AI battle, switched every 30 frames, the pass timed by
+temporary lines from 10 s on (2-core cloud VM, 8 GB, Godot 4.8, stand-in
+renderer, 2560x1440, High, `--aivai --quit-after=75`), us a frame:
+
+| Seed | Frames each | main | this | Worst single pass |
+| --- | --- | --- | --- | --- |
+| 3 | 1,920 | 97.0 | 9.3 | not timed |
+| 7 | 1,930 | 113.2 | 9.5 | not timed |
+| 5 | 1,910 | 104.0 | 10.0 | 2,172 -> 363 |
+
+About 0.1 ms off an average frame, under 1% of it; part is calls into the
+renderer, which the stand-in renderer makes look dearer than they are.
+Main-thread script time only: no GPU time or frame rate measured.
+
+Looked at in the same run and left:
+
+- **View scripts in an AI battle** (seed 3, same setup, us a frame): soldiers
+  1,485 (posing, held to its budget), scenery construction 1,427 (the battle
+  still building in slices), interface 352, wildlife 319, grass 276, camera 272,
+  distant soldiers 263, minimap 224, atmosphere 187, air layers 182.
+- **Wildlife** has no single large part: flocks 75, soaring birds 54, rats and
+  hares 42, crabs 24, and the batches' flush with carcasses 48.
+- **The camera**: about 250 of its 272 us is asking where the pointer is for
+  edge panning, a trip to the X server on Linux (already tried, see "Asking
+  where the pointer is once a frame" in PERFORMANCE_STRATEGY.md).
+- **`--lod-audit` of an AI battle on software Vulkan** no longer fits this
+  machine's 8 GB, even at 1280x720 with the ground cache off: killed for memory
+  while loading.
