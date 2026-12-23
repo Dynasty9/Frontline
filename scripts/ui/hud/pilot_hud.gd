@@ -16,7 +16,7 @@ var face: Control
 
 ## The HUD for the vehicle `view` is flying: its family's if there is one.
 static func make(for_view: PilotView) -> PilotHud:
-	var path := "res://scripts/ui/pilot/hud_%s.gd" % family(for_view.v)
+	var path := "res://scripts/ui/hud/pilot/hud_%s.gd" % family(for_view.v)
 	var h: PilotHud = (load(path) as GDScript).new() if ResourceLoader.exists(path) else PilotHud.new()
 	h.view = for_view
 	h.v = for_view.v

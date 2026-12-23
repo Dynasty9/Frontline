@@ -573,14 +573,14 @@ var _down: Structure = null:
 	set(v):
 		_down = v
 		_sync_special()
-var _down_i := 0
-var _down_t := 0.0
-var _pit_aim := Vector3.INF
-var _pit_kind := "he"
-var _pit_fm: Array = []  # the fire mission the round being laid belongs to (Combat.fire_mortar)
-var _pit_delay := 5.0
-var _mount_target: Vehicle
-var _mount_scan_t := 0.0
+var down_i := 0
+var down_t := 0.0
+var pit_aim := Vector3.INF
+var pit_kind := "he"
+var pit_fm: Array = []  # the fire mission the round being laid belongs to (Combat.fire_mortar)
+var pit_delay := 5.0
+var mount_target: Vehicle
+var mount_scan_t := 0.0
 var intel_left := 0
 var intel_t := 0.0
 var prison_dest: Structure = null
@@ -1309,7 +1309,7 @@ func sim_after_upkeep(dt: float, bits: int) -> void:
 			Life.SURRENDER, Life.CAPTIVE:
 				SoldierCaptivity.captive_tick(self, dt)
 			Life.HIDDEN:
-				_hidden(dt)
+				SoldierShelter.hidden_tick(self, dt)
 	motion_velocity = ((position - motion_start) / maxf(dt, 0.001)).limit_length(15.0)
 	_posture_sanity(dt)  # (and his body works out his flags once every man has had his tick)
 
@@ -1489,7 +1489,7 @@ var _dry_v := -1
 
 
 func _alive(dt: float) -> void:
-	if _down != null and _descend_tick(dt):
+	if _down != null and SoldierCrewPosts.descend_tick(self, dt):
 		return
 	var water := world.water
 	if water != null and (position != _dry_at or water.version != _dry_v):
@@ -1608,13 +1608,13 @@ func _task_tick(dt: float) -> void:
 		SoldierTask.CAPTOR:
 			SoldierCaptivity.captor_tick(self, dt)
 		SoldierTask.MAN:
-			_man_tick(dt)
+			SoldierCrewPosts.man_tick(self, dt)
 		SoldierTask.TUNNEL:
-			_tunnel_tick(dt)
+			SoldierShelter.tunnel_tick(self, dt)
 		SoldierTask.DUGOUT:
-			_dugout_tick(dt)
+			SoldierShelter.dugout_tick(self, dt)
 		SoldierTask.BOARD:
-			_board_tick(dt)
+			SoldierShelter.board_tick(self, dt)
 		SoldierTask.RESUPPLY:
 			SoldierSupply.resupply_tick(self, dt)
 		SoldierTask.GRENADE_PICKUP:
@@ -3863,79 +3863,15 @@ func rope_fall(v: Vector3) -> void:
 
 
 func hide_in(reason: String, t: float, where: Structure) -> void:
-	life = Life.HIDDEN
-	hidden_reason = reason
-	hidden_t = t
-	hidden_in = where
-	stop_moving()
-	carried_by.clear()
-	dragged_by = null
-	if where:
-		position = where.position
+	SoldierShelter.hide_in(self, reason, t, where)
 
 
 func unhide(p: Vector3) -> void:
-	life = Life.ALIVE
-	hidden_reason = ""
-	hidden_in = null
-	position = world.nav.nearest_walkable(p)
-	position.y = world.ground_y(position)
-	act = Act.IDLE
-	at_cover = false
-	next_cover_eval = 0.0
-	hold_pos = position
-
-
-func _hidden(dt: float) -> void:
-	if hidden_reason == "vehicle":
-		if riding != null and is_instance_valid(riding) and not riding.gone:
-			position = riding.position
-			return
-		# the vehicle's gone: bail out wherever it was
-		riding = null
-		unhide(position)
-		return
-	if hidden_reason == "dugout":
-		# below until the squad stands to, or the stairs come in
-		var st := hidden_in
-		if st == null or not is_instance_valid(st) or not TrenchNet.has_dugout(st) or squad == null or squad.drill != SquadDrill.DUGOUT:
-			leave_dugout()
-		return
-	hidden_t -= dt
-	if hidden_t > 0.0:
-		return
-	match hidden_reason:
-		"tent":
-			_leave_tent()
-		"tunnel_travel":
-			if hidden_in and is_instance_valid(hidden_in):
-				hidden_in.inside.erase(self)
-			unhide(task_pos)
-		"interrogation", "held":
-			world.rules.prisoner_done(self)
-		_:
-			hidden_t = 9999.0
+	SoldierShelter.unhide(self, p)
 
 
 func enter_tent(tent: Structure) -> void:
-	tent_dead = life == Life.DEAD
-	world.stat("into_tent")
-	if squad:
-		squad.remove(self)
-	hide_in("tent", 35.0 if tent_dead else 20.0, tent)
-
-
-func _leave_tent() -> void:
-	var tent := hidden_in
-	world.stat("out_of_tent")
-	life = Life.ALIVE
-	revive(true)
-	var p: Vector3 = tent.exit_pos() if tent and not tent.gone else position
-	unhide(p)
-	var f: Structure = world.rules.nearest_fob(team, position)
-	task = SoldierTask.LIMP
-	go_to(f.position + Vector3(world.rng.randf_range(-5, 5), 0, world.rng.randf_range(-5, 5)) if f else position, "task", 0)
-	world.send_msg(team, "info", "%s is patched up and limping back to base." % sname)
+	SoldierShelter.enter_tent(self, tent)
 
 
 func _limp_tick(dt: float) -> void:
@@ -3952,286 +3888,16 @@ func _limp_tick(dt: float) -> void:
 
 
 func start_man(st: Structure) -> void:
-	_clear_task()
-	task = SoldierTask.MAN
-	world.stat("manned")
-	task_ent = st
-	mounted = st
-	task_phase = 0
-	if Vantage.is_vantage(st):
-		# up a tower: a place of his own up there, then to the foot of the way up
-		task_t = 0.0
-		perch = Vantage.free_spot(st, team)
-		if perch < 0:
-			release_mount()
-			return
-		Vantage.claim(st, self, perch)
-		go_to(Vantage.foot(st), "task", 1)
-		return
-	go_to(st.ladder_pos(0.0) if st.skind == StructureKind.WATCHTOWER else Vector3(st.mount_pos().x, 0, st.mount_pos().z), "task", 1)
+	SoldierCrewPosts.start_man(self, st)
 
 
 func release_mount(fall := false) -> void:
-	_pit_aim = Vector3.INF
-	_mount_target = null
-	_mount_scan_t = 0.0
-	var st := mounted
-	mounted = null
-	gun_override = {}
-	var tower := st != null and st.skind in Vantage.KINDS
-	if tower:
-		Vantage.leave(st, self)
-		if not fall and not st.gone and life == Life.ALIVE and perch >= 0 and task_phase >= 1 and base_y > 0.4:
-			# he comes down the way he went up, as long as that took (_descend_tick)
-			_down = st
-			_down_i = perch
-			_down_t = (Vantage.climb_time(st) if task_phase == 2 else task_t) / Vantage.DOWN_FASTER
-		elif base_y > 0.0:
-			position = world.nav.nearest_walkable(Vantage.foot(st))
-			base_y = 0.0
-		perch = -1
-	elif base_y > 0.0 and st:
-		position = world.nav.nearest_walkable(st.position + Vector3(2.0, 0, 0))
-	if _down == null:
-		base_y = 0.0
-		position.y = world.ground_y(position)
-	task = ""
-	task_ent = null
-	at_cover = false
-	cover_type = Cov.NONE
-	_clear_cover()
-	next_cover_eval = 0.0
-
-
-func _man_tick(dt: float) -> void:
-	var st := task_ent as Structure
-	if st == null or st.gone or not st.built:
-		release_mount()
-		return
-	if perch >= 0:
-		_perch_tick(dt, st)
-		return
-	if st.skind == StructureKind.WATCHTOWER and task_phase < 2: posture = Post.STAND
-	match task_phase:
-		0:
-			if is_moving():
-				_move_tick(dt, _speed())
-				_choose_act(true)
-				return
-			if st.skind == StructureKind.WATCHTOWER:
-				task_phase = 1
-				task_t = LADDER_SECONDS + LADDER_EXIT_SECONDS
-				position = st.ladder_pos(0.0)
-				rotation.y = st.yaw
-			else:
-				task_phase = 2
-				position = st.mount_pos()
-				gun_override = st.mount_weapon()
-				match st.skind:
-					StructureKind.MORTAR_PIT:
-						say("On the mortar!", true)
-						rotation.y = st.yaw  # (he takes the tube as it stands, laid on the pit's front)
-					StructureKind.AT_POST:
-						say("AT post manned!", true)
-					_:
-						say("Manning the gun!", true)
-		1:
-			task_t -= dt
-			var elapsed := LADDER_SECONDS + LADDER_EXIT_SECONDS - task_t
-			act = Act.CLIMB if elapsed < LADDER_SECONDS + LADDER_TRANSFER_SECONDS else Act.WALK
-			position = st.ladder_pos(elapsed / LADDER_SECONDS)
-			if elapsed >= LADDER_SECONDS:
-				var exit_time := elapsed - LADDER_SECONDS
-				var landing := st.position + Basis(Vector3.UP, st.yaw) * Vector3(0, 4.25, 1.0)
-				if exit_time < LADDER_TRANSFER_SECONDS:
-					position = position.lerp(landing, smoothstep(0.0, LADDER_TRANSFER_SECONDS, exit_time))
-				else:
-					position = landing.lerp(st.mount_pos(), clampf((exit_time - LADDER_TRANSFER_SECONDS) / (LADDER_EXIT_SECONDS - LADDER_TRANSFER_SECONDS), 0.0, 1.0))
-			if task_t <= 0.0:
-				task_phase = 2
-				base_y = 4.25
-				position = st.mount_pos()
-	if task_phase != 2:
-		return
-	position = st.mount_pos()
-	match st.skind:
-		StructureKind.MORTAR_PIT:
-			_mortar_pit_tick(dt, st)
-			return
-		StructureKind.AT_POST:
-			_at_post_tick(dt, st)
-			return
-		StructureKind.MG_NEST, StructureKind.HMG_NEST:
-			at_cover = true
-			cover_type = Cov.LOW
-			cover_threat = _threat_dir(_threats())
-			_weapon_tick(dt, false, FireMode.CREW)
-			_choose_act(false)
-			return
-	at_cover = true
-	cover_type = Cov.LOW
-	cover_threat = _threat_dir(_threats())
-	_weapon_tick(dt, false, FireMode.NORMAL)
-	_choose_act(false)
-
-
-## Up a tower (Vantage): to the foot of its stairs or its ladder, up it, and
-## out to his place at the parapet, where he keeps watch over the country and
-## fights from behind it as from a wall.
-func _perch_tick(dt: float, st: Structure) -> void:
-	match task_phase:
-		0:
-			task_t += dt
-			if is_moving():
-				_move_tick(dt, _speed())
-				_choose_act(true)
-				return
-			var foot := Vantage.foot(st)
-			if Defs.flat(foot - position).length() > 2.5:
-				if task_t > 45.0:
-					world.stat("vantage_no_way")
-					release_mount()
-					return
-				go_to(foot, "task", 1)
-				return
-			task_phase = 1
-			task_t = 0.0
-			say(_pick(Barks.GOING_UP[1 if team == 1 else 0]), true)
-		1:
-			task_t += dt
-			var k := minf(task_t / Vantage.climb_time(st), 1.0)
-			_climb_pose(st, k, perch)
-			if k >= 1.0:
-				task_phase = 2
-				world.stat("vantage_up")
-				say(_pick(Barks.UP_TOP[1 if team == 1 else 0]), true)
-	if task_phase != 2:
-		return
-	position = Vantage.spot(st, perch)
-	base_y = position.y - world.ground_y(position)
-	at_cover = true
-	cover_type = Cov.LOW
-	cover_threat = _threat_dir(_threats())
-	if not _target_valid(target):
-		_face(Vantage.facing(st, perch), dt, 3.0)
-	_weapon_tick(dt, false, FireMode.NORMAL)
-	_choose_act(false)
-
-
-## On the way up or down a tower (Vantage), `k` of the way up: up the ladder
-## facing into it, or the stairs inside.
-func _climb_pose(st: Structure, k: float, i: int) -> void:
-	posture = Post.STAND
-	position = Vantage.climb_point(st, k, i)
-	base_y = position.y - world.ground_y(position)
-	var on_ladder := Vantage.ladder(st) and k < 0.88
-	act = Act.CLIMB if on_ladder else Act.WALK
-	if on_ladder:
-		var into := Defs.flat(st.position - position)
-		if into.length_squared() > 0.01:
-			rotation.y = Defs.yaw_of(into)
-
-
-## Coming down a tower after being given something else to do (release_mount):
-## true while he's still on the way down, his orders waiting.
-func _descend_tick(dt: float) -> bool:
-	if _down == null:
-		return false
-	var st := _down
-	if not is_instance_valid(st) or st.gone or life != Life.ALIVE:
-		_down = null
-		base_y = 0.0
-		position = world.nav.nearest_walkable(position)
-		position.y = world.ground_y(position)
-		return false
-	_down_t -= dt
-	var t_total := Vantage.climb_time(st) / Vantage.DOWN_FASTER
-	if _down_t > 0.0:
-		_climb_pose(st, _down_t / t_total, _down_i)
-		return true
-	_down = null
-	base_y = 0.0
-	position = world.nav.nearest_walkable(Vantage.foot(st))
-	position.y = world.ground_y(position)
-	world.stat("vantage_down")
-	if is_moving():
-		# (the way to where he's going was worked out from up top)
-		if Defs.flat(goal - position).length() > 1.0:
-			go_to(goal, goal_kind, move_mode)
-	return false
-
-
-func _mortar_pit_tick(dt: float, st: Structure) -> void:
-	posture = Post.CROUCH
-	act = Act.LAUNCH if world.time - last_shot_t < 0.7 else Act.IDLE
-	if world.time < mortar_cd:
-		if _pit_aim == Vector3.INF and st.fire_queue.is_empty():
-			_face(st.front_dir(), dt, 3.0)  # (between missions the tube is laid back on the pit's front)
-		return
-	if _pit_aim == Vector3.INF:
-		_pit_kind = "he"
-		_pit_delay = 2.2 if not st.fire_queue.is_empty() else 5.0
-		_pit_fm = []
-		if not st.fire_queue.is_empty():
-			var fm: Array = st.fire_queue.pop_front()
-			_pit_aim = fm[0]
-			_pit_kind = fm[1]
-			_pit_fm = fm.slice(2)
-		else:
-			_pit_aim = world.rules.mortar_target(team, st.position, 30.0, 160.0)
-		if _pit_aim == Vector3.INF:
-			mortar_cd = world.time + 2.0
-			_face(st.front_dir(), dt, 3.0)
-			return
-	var dir := Defs.flat(_pit_aim - position)
-	_face(dir, dt)
-	if absf(wrapf(Defs.yaw_of(dir) - rotation.y, -PI, PI)) > 0.035:
-		return
-	# (the second star shell waits till the first is well alight: one burns as the next comes)
-	mortar_cd = world.time + (ILLUM_GAP if _pit_kind == "illum" and _next_illum(st.fire_queue) else _pit_delay)
-	last_shot_t = world.time
-	world.combat.fire_mortar(self, st.position + Vector3(0, 1.0, 0), _pit_aim, _pit_kind, "pit", _pit_fm)
-	_pit_aim = Vector3.INF
-
-
-func _at_post_tick(dt: float, st: Structure) -> void:
-	posture = Post.CROUCH
-	act = Act.LAUNCH if world.time - last_shot_t < 1.0 else Act.IDLE
-	var eye := st.position + Vector3(0, 1.3, 0)
-	_mount_scan_t -= dt
-	if _mount_scan_t <= 0.0:
-		_mount_scan_t = 0.7
-		_mount_target = null
-		var bd := 130.0
-		for v in world.vehicles:
-			if v.team == team or v.team < 0 or not v.visible_to_team(team):
-				continue
-			var d: float = Defs.flat(v.position - st.position).length()
-			if d > bd or not world.combat.can_see_from(eye, v, []):
-				continue
-			bd = d
-			_mount_target = v
-	if not is_instance_valid(_mount_target) or _mount_target.gone:
-		return
-	var dir := Defs.flat(_mount_target.position - st.position).normalized()
-	_face(dir, dt)
-	if world.time < rocket_cd or absf(wrapf(Defs.yaw_of(dir) - rotation.y, -PI, PI)) > 0.035:
-		return
-	if not world.combat.can_see_from(eye, _mount_target, []):
-		return
-	rocket_cd = world.time + 7.0
-	last_shot_t = world.time
-	world.combat.fire_at(self, eye + dir * 0.9, _mount_target, team == Defs.ARMY)
-	say("Missile away!" if team == Defs.ARMY else "Recoilless, fire!")
+	SoldierCrewPosts.release_mount(self, fall)
 
 
 ## Seconds between one star shell of a fire mission and the next: the next
 ## goes up as the first is half burnt, so the ground stays lit.
 const ILLUM_GAP := 18.0
-
-
-static func _next_illum(queue: Array) -> bool:
-	return not queue.is_empty() and String(queue[0][1]) == "illum"
 
 
 ## Mobile mortar teams: fire missions first, otherwise shell spotted enemies.
@@ -4259,7 +3925,7 @@ func _try_mortar() -> bool:
 		if tp == Vector3.INF:
 			return false
 	mortar_rounds -= 1
-	mortar_cd = world.time + (ILLUM_GAP if kind == "illum" and _next_illum(squad.fire_queue) else 3.5)
+	mortar_cd = world.time + (ILLUM_GAP if kind == "illum" and SoldierCrewPosts.next_illum(squad.fire_queue) else 3.5)
 	_begin_action("mortar", 1.0, {"pos": tp, "kind": kind, "fm": mission})
 	if world.rng.randf() < 0.4:
 		say(_pick(Barks.MORTAR))
@@ -4288,118 +3954,27 @@ func _react_shells(dive_only: bool) -> bool:
 
 
 func cmd_garrison(st: Structure) -> void:
-	if not can_take_orders():
-		return
-	cmd_move(st.position, 1, st.front_dir())
-	leash = 2.6
+	SoldierShelter.cmd_garrison(self, st)
 
 
 ## Go and climb into a friendly vehicle.
 func order_board(v: Vehicle) -> void:
-	if not can_take_orders():
-		return
-	_clear_task()
-	task = SoldierTask.BOARD
-	task_ent = v
-	go_to(v.position, "task", 1)
-
-
-func _board_tick(dt: float) -> void:
-	var v := task_ent as Vehicle
-	if v == null or v.gone or v.seats_free() <= 0 or (v.is_heli() and v.position.y - world.ground_y(v.position) > 1.0):
-		task = ""
-		return
-	var d := Defs.flat(v.position - position).length()
-	var boat := v.is_boat()
-	if d < 3.6 or (boat and (d < 8.0 or (d < 18.0 and not is_moving()))):
-		task = ""
-		v.board(self)
-		return
-	var moving := _move_tick(dt, _speed())
-	if boat and not moving and Defs.flat(v.position - position).length() < 18.0:
-		# waded out as far as he can: hauled over the side
-		task = ""
-		v.board(self)
-		return
-	if not moving or Defs.flat(goal - v.position).length() > 3.0:
-		go_to(v.position, "task", 1)
-	_choose_act(true)
+	SoldierShelter.order_board(self, v)
 
 
 func order_tunnel(st: Structure) -> void:
-	if not can_take_orders():
-		return
-	_clear_task()
-	task = SoldierTask.TUNNEL
-	task_ent = st
-	go_to(st.position, "task", 1)
-
-
-func _tunnel_tick(dt: float) -> void:
-	var st := task_ent as Structure
-	if st == null or st.gone or not st.built:
-		task = ""
-		return
-	if _move_tick(dt, _speed()):
-		_choose_act(true)
-		return
-	if Defs.flat(st.position - position).length() > 2.5:
-		go_to(st.position, "task", 1)
-		return
-	task = ""
-	hide_in("tunnel_wait", 9999.0, st)
-	world.stat("tunnel_in")
-	st.inside.append(self)
-	st.net_dirty = true
+	SoldierShelter.order_tunnel(self, st)
 
 
 ## Down the dugout stairs while the shells come over (see SquadBrain.shelter).
 func order_dugout(st: Structure) -> void:
-	if not can_take_orders():
-		return
-	_clear_task()
-	task = SoldierTask.DUGOUT
-	task_ent = st
-	go_to(TrenchNet.dugout_door(st), "task", 2)
-
-
-func _dugout_tick(dt: float) -> void:
-	var st := task_ent as Structure
-	if st == null or not TrenchNet.has_dugout(st) or TrenchNet.dugout_room(st) <= 0 or squad == null or squad.drill != SquadDrill.DUGOUT:
-		task = ""
-		return
-	var door := TrenchNet.dugout_door(st)
-	if _move_tick(dt, _speed()):
-		_choose_act(true)
-		return
-	if Defs.flat(door - position).length() > 1.8:
-		go_to(door, "task", 2)
-		return
-	task = ""
-	hide_in("dugout", 9999.0, st)
-	position = door
-	st.inside.append(self)
-	st.net_dirty = true
-	world.stat("dugout_in")
+	SoldierShelter.order_dugout(self, st)
 
 
 ## Up the stairs and out into the trench. A section brought in on top of the
 ## dugout buries its entrance: the men dig themselves out, bruised and cut.
 func leave_dugout() -> void:
-	var st := hidden_in
-	var door := position
-	var along := Vector3.RIGHT
-	var buried := false
-	if st != null and is_instance_valid(st):
-		st.inside.erase(self)
-		st.net_dirty = true
-		door = TrenchNet.dugout_door(st)
-		along = Basis(Vector3.UP, st.yaw) * Vector3.RIGHT
-		buried = st.gone or (st.built and st.trench_depth() < 0.85)
-	unhide(door + along * world.rng.randf_range(-1.2, 1.2))
-	if buried:
-		world.stat("dugout_buried")
-		take_damage(world.rng.randf_range(12.0, 35.0), null, Vector3.UP, "explosion")
+	SoldierShelter.leave_dugout(self)
 
 
 func _pilot_tick(dt: float) -> void:

@@ -37,7 +37,7 @@ func _ready() -> void:
 	var ground := MeshInstance3D.new()
 	ground.mesh = floor_mesh
 	add_child(ground)
-	demo = load("res://scripts/ui/support_demo.gd").new()
+	demo = load("res://scripts/ui/debug/support_demo.gd").new()
 	demo.set("settings", {"map_size": 1024, "seed": 7, "scenario": "support_preview", "mood": "day"})
 	demo.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(demo)

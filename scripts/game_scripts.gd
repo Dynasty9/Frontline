@@ -10,7 +10,7 @@ extends RefCounted
 const WORLD := "res://scripts/game/core/world.gd"
 const TERRAIN := "res://scripts/game/map/terrain.gd"
 const FIELD_MANUAL := "res://scripts/ui/field_manual.gd"
-const STATS_PANEL := "res://scripts/ui/stats_panel.gd"
+const STATS_PANEL := "res://scripts/ui/stats/stats_panel.gd"
 
 
 ## A browser has no worker for this. Let the first screen that needs game

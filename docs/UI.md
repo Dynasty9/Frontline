@@ -2,7 +2,7 @@
 
 Signal is the interface's design: a battle management display laid straight onto the scene. It decides how every
 screen is drawn, from the status line to the after-action report, and how anything on them moves. This page is the
-reference; the code that carries it out is in `scripts/ui/ui_kit.gd` (tokens, fonts, the shared Theme, drawn parts),
+reference; the code that carries it out is in `scripts/ui/kit/ui_kit.gd` (tokens, fonts, the shared Theme, drawn parts),
 `ui_frame.gd`, `ui_motion.gd`, `ui_seg.gd`, `ui_steps.gd`, `ui_scrim.gd` and `ui_fx.gd`.
 `--ui-gallery=out.png [--gallery-theme=KEY] [--gallery-scene=scene.png]` saves every component in every state on
 one screen (over a battle scene, if you give it one) and quits.

@@ -79,7 +79,7 @@ func test_every_vessel_gets_the_naval_set_and_every_view_draws() -> void:
 	for kind: String in ["rhib", "motorboat", "speedboat_minigun", "patrol_ship", "gun_trawler"]:
 		_board(kind)
 		eq(PilotHud.family(boat), "naval", "%s is naval" % kind)
-		eq((hud.get_script() as GDScript).resource_path, "res://scripts/ui/pilot/hud_naval.gd", "%s has the naval instruments" % kind)
+		eq((hud.get_script() as GDScript).resource_path, "res://scripts/ui/hud/pilot/hud_naval.gd", "%s has the naval instruments" % kind)
 		_under_way()
 		for i in view.views.size():
 			view.view_i = i

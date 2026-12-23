@@ -99,8 +99,8 @@
 ### Task 3: The coach overlay
 
 **Files:**
-- Create: `scripts/ui/hud_coach.gd` (`class_name HudCoach extends Control`)
-- Modify: `scripts/autoload/keys.gd` (`fill`), `scripts/ui/hud.gd` (create `coach`, `rect_of`), `scripts/ui/hud_top_info.gd` (publish the supply row's rect), `scripts/ui/hud_objectives.gd` (publish the panel rect)
+- Create: `scripts/ui/hud/hud_coach.gd` (`class_name HudCoach extends Control`)
+- Modify: `scripts/autoload/keys.gd` (`fill`), `scripts/ui/hud/hud.gd` (create `coach`, `rect_of`), `scripts/ui/hud/hud_top_info.gd` (publish the supply row's rect), `scripts/ui/hud/hud_objectives.gd` (publish the panel rect)
 - Create: `tests/fixtures/coach.gd` + `.tscn`; row in the matching `tests/scenes-*.test.mjs`
 - Test: `tests/unit/keys_fill.gd`
 
@@ -120,7 +120,7 @@
 ### Task 4: The first-launch offer, the missions list, the closing card
 
 **Files:**
-- Modify: `scripts/autoload/settings.gd`, `scripts/ui/menu.gd`, `scripts/ui/hud.gd` (end screen) or `scripts/ui/end_banner.gd`
+- Modify: `scripts/autoload/settings.gd`, `scripts/ui/menu/menu.gd`, `scripts/ui/hud/hud.gd` (end screen) or `scripts/ui/hud/end_banner.gd`
 - Test: `tests/unit/settings_tutorial.gd`; a menu row in the scenes test that already renders the menu, if one exists
 
 **Interfaces:**

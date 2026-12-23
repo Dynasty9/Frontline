@@ -84,7 +84,7 @@ func _draw_every_view(hud: PilotHud) -> void:
 func test_armour_gets_its_own_hud_and_every_view_draws() -> void:
 	for kind: String in ["slammer", "varsuk", "panther", "kamysh", "nyx_at"]:
 		var hud := _hud(_vehicle(kind))
-		eq(String((hud.get_script() as GDScript).resource_path), "res://scripts/ui/pilot/hud_armour.gd", "%s's HUD" % kind)
+		eq(String((hud.get_script() as GDScript).resource_path), "res://scripts/ui/hud/pilot/hud_armour.gd", "%s's HUD" % kind)
 		await _draw_every_view(hud)
 		hud.view.queue_free()
 
@@ -131,7 +131,7 @@ func test_the_laser_reads_the_ground_and_what_stands_on_the_line() -> void:
 func test_anti_air_gets_its_own_hud_and_every_view_draws() -> void:
 	for kind: String in ["cheetah", "tigris", "nyx_aa", "aa_tech"]:
 		var hud := _hud(_vehicle(kind))
-		eq(String((hud.get_script() as GDScript).resource_path), "res://scripts/ui/pilot/hud_aa.gd", "%s's HUD" % kind)
+		eq(String((hud.get_script() as GDScript).resource_path), "res://scripts/ui/hud/pilot/hud_aa.gd", "%s's HUD" % kind)
 		# something for the scope to plot and the seeker to growl at
 		var heli := _vehicle("gunship", Vector3(10.0, 30.0, -90.0), 1)
 		await _draw_every_view(hud)

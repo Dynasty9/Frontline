@@ -50,7 +50,7 @@ A visitor on a phone or tablet (`guessDevice`), where the game doesn't run, is o
 share sheet, or the link copied) instead of a download, on Home and on Play.
 
 Every page sits on the game's menu backdrop, its living topographic map (`src/components/topo-backdrop.tsx`, with the
-shader ported line for line from `scripts/ui/topo_backdrop.gd` in `src/lib/topo-shader.ts`: port it again when the
+shader ported line for line from `scripts/ui/menu/topo_backdrop.gd` in `src/lib/topo-shader.ts`: port it again when the
 game's changes). It's a WebGL 2 canvas fixed behind the page, quieter behind the content column, drawn thirty times a
 second at no more than about 2.6 million pixels, still for reduced motion, resting in a hidden tab, and not drawn at
 all without WebGL 2 or with only a software renderer (the page keeps its plain ground). The body has no background of
@@ -69,7 +69,7 @@ a session of its own in a `frontline://sign-in/...` link (`src/lib/game-sign-in.
 `--insignia-dump=web`, so the site and the game always agree; don't edit them by hand, change the game and dump again.
 
 React 19, Vite, TypeScript, Tailwind 4 and [shadcn/ui](https://ui.shadcn.com) (the Lyra style, recoloured with the
-game's palette from `scripts/ui/ui_kit.gd`). Needs Node 22.12 or newer.
+game's palette from `scripts/ui/kit/ui_kit.gd`). Needs Node 22.12 or newer.
 
 ```bash
 npm install

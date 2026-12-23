@@ -575,8 +575,8 @@ var _bog_rects: Array[Rect2i] = []  # where the bogs were painted last (paint_bo
 ## its half width and half length, turned to `yaw` (a Structure's frame). The
 ## water under a deck is still the river's, carved to its bed, so what a cell
 ## is once the deck is off is read off how deep it is there: deep water, or a
-## shallow a man can wade. Every peer does this for itself (Structure's
-## _sync_deck), from the same ground, so it comes out the same everywhere.
+## shallow a man can wade. Every peer does this for itself
+## (StructureBridges.sync_deck), from the same ground, so it comes out the same everywhere.
 ## Returns how many cells changed.
 func set_deck(c: Vector3, half: Vector2, yaw: float, on: bool) -> int:
 	var tm := world.terrain as TerrainMap

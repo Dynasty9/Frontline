@@ -239,7 +239,7 @@ func _run_tool() -> bool:
 		return true
 	if args.has("soldier-sheet"):
 		# a lineup of every kind of soldier, saved as an image (no menu, no game)
-		var ss := _test_script("res://scripts/ui/soldier_sheet.gd")
+		var ss := _test_script("res://scripts/ui/debug/soldier_sheet.gd")
 		if ss == null:
 			TestRun.quit(get_tree())
 			return true
@@ -263,7 +263,7 @@ func _add_perf_tools() -> void:
 		probe.hitch_ms = float(args.get("hitch-ms", 50.0))
 	add_child(probe)
 	# the last minutes of that, kept on disk for a crash report (and sent after a battle)
-	var record: Node = preload("res://scripts/ui/run_record.gd").new()
+	var record: Node = preload("res://scripts/ui/debug/run_record.gd").new()
 	record.name = "RunRecord"
 	record.probe = probe
 	record.main = self
@@ -273,7 +273,7 @@ func _add_perf_tools() -> void:
 	tuner.probe = probe
 	tuner.main = self
 	add_child(tuner)
-	var overlay: CanvasLayer = preload("res://scripts/ui/perf_overlay.gd").new()
+	var overlay: CanvasLayer = preload("res://scripts/ui/debug/perf_overlay.gd").new()
 	overlay.name = "PerfOverlay"  # (photo mode puts it away while it's on)
 	overlay.probe = probe
 	add_child(overlay)
@@ -292,7 +292,7 @@ func _add_menu() -> void:
 	# compiling and building at every start, and a test run starts many games
 	# (loaded, not preloaded, so this file doesn't compile them either)
 	if not args.has("test-port"):
-		menu = load("res://scripts/ui/menu.gd").new()
+		menu = load("res://scripts/ui/menu/menu.gd").new()
 		var layer := CanvasLayer.new()
 		layer.layer = 10
 		add_child(layer)
