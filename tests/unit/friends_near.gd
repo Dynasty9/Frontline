@@ -185,3 +185,101 @@ func test_a_squad_put_straight_into_the_list_counts() -> void:
 	eq(SquadBrain._friends_near(q, 45.0), 1, "the squad put straight in")
 	world.remove_squad(close)
 	eq(SquadBrain._friends_near(q, 45.0), 0, "and gone again")
+
+
+## SquadBrain.morale_tick as it was before it waited to ask: the friends
+## about it looked for on every tick. Returns the morale it leaves.
+func _morale_as_before(q: Squad, dt: float) -> float:
+	var alive := q.alive_members()
+	var supp := SquadBrain.avg_supp(alive)
+	var dug := 0
+	var nerve := 0.0
+	var disc := 0.0
+	for m in alive:
+		if m._gy < -0.6 or (m.at_cover and m.cover_mat >= Cover.HARD):
+			dug += 1
+		nerve += m.nerve_now()
+		disc += m.disc
+	nerve /= alive.size()
+	disc /= alive.size()
+	var contact := q.in_combat()
+	var drain := 0.0
+	if supp > 30.0:
+		drain += (supp - 30.0) / 70.0 * 1.4
+	if SquadBrain._armour_threat(q, alive):
+		drain += 0.9
+	var ld: Variant = q.leader
+	var led: bool = is_instance_valid(ld) and not ld.gone and ld.life == Soldier.Life.ALIVE
+	if not led:
+		drain += 0.2
+	if dug * 2 >= alive.size():
+		drain *= 0.5
+	elif q.plan != null and q.plan.support_set:
+		drain *= 0.7
+	var friends := SquadBrain._friends_near(q, 45.0)
+	if friends == 0 and contact:
+		drain += 0.15
+	var rec := 0.0
+	if not contact:
+		rec = 1.4 + (0.8 if SquadBrain._near_fob(q, 45.0) else 0.0)
+	elif supp < 15.0:
+		rec = 0.35
+	if led:
+		rec *= 1.25
+	rec += 0.2 * mini(friends, 3)
+	drain *= clampf(1.0 - 0.3 * nerve, 0.6, 1.5)
+	drain *= Veterancy.drain_mult(q.vet)
+	rec *= clampf(1.0 + 0.25 * disc, 0.7, 1.4)
+	var b := SquadBrain.base_morale(q)
+	var m2 := q.morale - drain * dt
+	if m2 < b:
+		m2 = minf(b, m2 + rec * dt)
+	elif not contact:
+		m2 = maxf(b, m2 - 0.15 * dt)
+	return clampf(m2, 0.0, 100.0)
+
+
+## Morale asks for the friends about a squad only in contact or below its
+## usual morale, the only times they count; it must come out the same, to
+## the bit, as asking every time: steady, shaken, in contact or not, led or
+## not, with friends about or alone.
+func test_morale_the_same_as_asking_for_friends_every_tick() -> void:
+	var world := World.new()
+	world.rules = Rules.new(world)
+	world.time = 30.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var seen := {}
+	for trial in 400:
+		world.time += 0.5
+		if world.squads.size() < 12 or rng.randf() < 0.1:
+			var sq := world.new_squad(rng.randi_range(0, 1), 0, "rifle")
+			var at := Vector3(rng.randf_range(-60.0, 60.0), 0.0, rng.randf_range(-60.0, 60.0))
+			for i in rng.randi_range(1, 6):
+				_man_at(world, sq, at + Vector3(rng.randf_range(-5.0, 5.0), 0.0, rng.randf_range(-5.0, 5.0)))
+			if rng.randf() < 0.7:
+				sq.leader = sq.members[0]
+		var q: Squad = world.squads.values()[rng.randi_range(0, world.squads.size() - 1)]
+		if not q.has_alive_members():
+			continue
+		for m in q.members:
+			m.suppression = rng.randf_range(0.0, 100.0) if rng.randf() < 0.4 else 0.0
+			m.disc = rng.randf_range(-1.0, 1.0)
+			m.nerve = rng.randf_range(-1.0, 1.0)
+		q.vet = rng.randi_range(0, 3)
+		var b := SquadBrain.base_morale(q)
+		q.morale = [b, b + rng.randf_range(0.0, 20.0), b - rng.randf_range(0.0, 40.0), rng.randf_range(0.0, 100.0)][rng.randi_range(0, 3)]
+		if rng.randf() < 0.4:
+			q.report_pos(q.centroid() + Vector3(30, 0, 0))  # shot at: in contact
+		var contact := q.in_combat()
+		var start := q.morale
+		var before := _morale_as_before(q, 0.5)
+		q.morale = start
+		SquadBrain.morale_tick(q, 0.5)
+		eq(q.morale, before, "morale (trial %d)" % trial)
+		seen["contact" if contact else ("below" if start < b else "steady")] = true
+		seen["friends" if SquadBrain._friends_near(q, 45.0) > 0 else "alone"] = true
+		# (the shot heard wears off, so the next trial may be out of contact)
+		q.heard.clear()
+		q._set_combat(-1.0, false)
+	eq(seen.size(), 5, "in contact, below and steady, with friends and alone: %s" % seen.keys())
