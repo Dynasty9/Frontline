@@ -914,6 +914,7 @@ func _build_ground(staged := false) -> void:
 	else:
 		_deform_tiles = TerrainTexture.new(Image.create(TerrainTexture.TILE, TerrainTexture.TILE, false, Image.FORMAT_RH))
 	deform_tex = _deform_tiles.texture
+	_deform_tiles.uploaded.connect(_deform_uploaded)
 	ground_mat.set_shader_parameter("deform_tex", deform_tex)
 	if cached:
 		ground_cache = GroundCache.new()
@@ -1862,6 +1863,16 @@ func base_exposure() -> float:
 	return float(_d.exposure) * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
+## A part of the dents and craters map is on the graphics card (TerrainTexture):
+## the ground's colour cache bakes it again, from the new map (told when it
+## was marked instead, a tile could be baked from the old one and keep it).
+func _deform_uploaded(rect: Rect2i) -> void:
+	if ground_cache:
+		# (deform cells to metres, and a cell over for the normals' reach)
+		var d := float(TerrainMap.DRES)
+		ground_cache.invalidate(Rect2(Vector2(rect.position) / d - Vector2.ONE * (MapDims.HALF + 1.0), Vector2(rect.size) / d + Vector2.ONE * 2.0))
+
+
 func _process(_dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
@@ -2741,10 +2752,6 @@ func _update_deform(dt: float) -> void:
 		_deform_t = 0.22
 		for rect: Rect2i in tm.deform_dirty:
 			_deform_tiles.mark_dirty(rect)
-			if ground_cache:
-				# (deform cells to metres, and a cell over for the normals' reach)
-				var d := float(TerrainMap.DRES)
-				ground_cache.invalidate(Rect2(Vector2(rect.position) / d - Vector2.ONE * (MapDims.HALF + 1.0), Vector2(rect.size) / d + Vector2.ONE * 2.0))
 			if world.phys:
 				world.phys.update_deform(rect)
 			if light_probes:
