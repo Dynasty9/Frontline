@@ -4566,6 +4566,43 @@ march s3 30 s, stress 160 + 6 combat s5 40 s, a full-map AI battle s3 120 s).
 Test: `friends_near.gd` plays 400 morale ticks (steady, shaken, in contact or
 not, led or not, with friends and alone) against the old rule.
 
+## What stands near a spot, asked of the native index everywhere (23 December 2026)
+
+`World.structures_near` still searched the script's own index (`_shash`): every
+wall, house and tree listed in the cells round the spot was read and measured,
+and a dictionary kept what had been seen. Its callers in a battle (blasts and
+cover in `Combat`, fires, building sites, the AI commander's plans and more)
+were left on it when `StructureSearch.near` moved to the native copy of the
+index (`StructureGrid`). Now, wherever that copy exists (the host's battle),
+`structures_near` asks it too and keeps the script's last word on each thing it
+names, as `StructureSearch.near` does; on a client, for floors, or in a world
+listed before its `Combat` was made, it searches as before. The answer is the
+same in the same order.
+
+Asked both ways on every live call (a temporary check), the two never
+differed: 2,500 calls over attack s3, breach s2, town s2, fire s1, tank s1 and
+trenches s2 (60 s each), 1,200 in the 480 + 20 combat stress battle (generated
+map, seed 5) and 2,200 in a full-map AI battle (seed 3, 150 s at
+`--timescale=2`). Test: `structure_search.gd` now also asks the world's own
+search against the script index's answer.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally (Rust 1.97), against main at f65ba7c. Both ways timed on the same live
+call, in alternating order (a temporary wrapper), `--fixed-fps 30`, us a call:
+
+| battle | calls | script index | native | so, a tick |
+| --- | --- | --- | --- | --- |
+| stress 480 + 20 combat, generated, seed 5, 50 s | 2,000 | 90.0 | 26.9 | about −0.08 ms (1.3 calls a tick) |
+| full-map AI battle, seed 3, 240 s at `--timescale=2` | 3,500 | 38.0 | 18.1 | about −0.01 ms (0.5 calls a tick) |
+
+`python3 tools/perf_ab.py --base origin/main --mode combat --rounds 6 --system
+soldiers --system "vehicles+projectiles" --system "tick total" --
+--stress-generated`, ms a tick, median: soldiers 7.86 → 7.60, vehicles and
+projectiles 1.44 → 1.38, the whole tick 11.70 → 11.32 (paired −0.30, −3%),
+each faster in 4 of 6 rounds. That is more than the direct timing allows and
+within the run's noise, so only the direct timing above is claimed: under 1%
+of a big fight's tick, in a function that cost three times what it needed to.
+
 ## The nearest water, found without searching dry land (23 December 2026)
 
 The worst simulation ticks of the hitch guard's battle (2048 m map, seed 3, AI
