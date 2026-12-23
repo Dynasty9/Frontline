@@ -516,6 +516,33 @@ part of what is saved goes on posing men more often, not on the frame.
 - **The minimap's grid**, redrawn every fourth frame: 0.07 ms a frame.
 - **Air layers**: eight steps, none over 0.5 ms a frame in the stress battle.
 
+**Done (the ground's shadow from fewer triangles, 21 December 2026).** Near the
+camera the ground is drawn on a 0.5 m grid (28,800 triangles a 61 m chunk), and
+the sun drew all of it again into each of its shadow maps. Casting it all from a
+2 m grid was tried in December and dropped: the coarse caster floated over the
+shell holes. `GroundCasters` picks a grid for each 4 m block instead, the
+coarsest that lies within 2 cm of the real surface, and keeps the grid the eye
+sees where none does (a crater, a cutting, a crag). A chunk casts for itself
+until its caster is made on a worker, and again from the moment it's dug.
+Shadow triangles estimated from the scene on the stand-in renderer (2560x1440,
+High), both ways on the same frame at five moments of each battle:
+
+| Battle | The ground's | All shadows |
+| --- | --- | --- |
+| 480 + 20 combat, seed 3, flat map | 0.69-0.94M -> 0.05-0.31M | -5% to -38% |
+| AI against AI, seed 3, generated hills | 0.63-1.10M -> 0.41-0.65M | -9% to -13% |
+
+The main thread spends about 1.5 ms on it for each second of play (cloud VM),
+2 ms at most at once; a chunk takes a worker about 10 ms.
+
+**Looked at the same day and not kept: trees' bark.** Bark merged into blocks of
+trees casts up to 1.5M shadow triangles a frame, nearly always in full: a block
+is 30-60 m wide, so its nearest point is at the camera, and its first lighter
+version comes in at 100 m. But the scanned trunks and boughs are thin open tubes,
+and the first version of most is really 15 to 30 cm off in places. Joining their split
+corners (`JoinedLods`) gives nothing better. The leaf cards cast about as many
+again. Lighter bark needs to be modelled, not simplified.
+
 **The renderer's triangle counts leave out a MultiMesh's copies.** Measured in
 Forward+ on Godot 4.8: `RENDER_INFO_PRIMITIVES` counts one instance for each
 MultiMesh draw (a wall of 390 bags at 288 triangles counts as 288). Multiply by
