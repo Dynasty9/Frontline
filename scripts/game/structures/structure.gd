@@ -303,9 +303,9 @@ func apply_props(d: Dictionary) -> void:
 	if skind == StructureKind.TRENCH and not parts.is_empty():
 		_trench_changed(old_depth)
 	if skind == StructureKind.BRIDGE and (d.has("built") or d.has("progress")):
-		_bridge_check()
+		StructureBridges.bridge_check(self)
 	if skind == StructureKind.STONE_FORD and d.has("built"):
-		_ford_check()
+		StructureBridges.ford_check(self)
 	if d.has("burnt"):
 		var was := burnt
 		burnt = d.burnt
@@ -407,9 +407,9 @@ func on_spawned() -> void:
 			supply = CACHE_STOCK
 	_compute_cover_pts()  # every peer: the move preview shows the same spots
 	if skind == StructureKind.BRIDGE:
-		_bridge_stage = _stage_of_bridge()
-		_sync_deck()
-	_ford_check()
+		_bridge_stage = StructureBridges.stage_of_bridge(self)
+		StructureBridges.sync_deck(self)
+	StructureBridges.ford_check(self)
 	if world.has_view:
 		if defer_view:
 			view_active = false
@@ -1525,7 +1525,7 @@ func _destroyed(quiet := false) -> void:
 		StructureKind.AMMO_CACHE:
 			_cook_off()
 		StructureKind.BRIDGE:
-			_bridge_down()
+			StructureBridges.bridge_down(self)
 			return
 		StructureKind.WRECK:
 			_obliterate()
@@ -1651,7 +1651,7 @@ func add_work(amount: float) -> bool:
 			_complete()
 		_trench_changed(old_depth)
 		if skind == StructureKind.BRIDGE:
-			_bridge_check()
+			StructureBridges.bridge_check(self)
 		return true
 	if burn > 0.0:
 		fuel -= amount * 4.0  # engineers beat the flames out before they patch anything up
@@ -1664,7 +1664,7 @@ func add_work(amount: float) -> bool:
 		_trench_changed(old_depth)
 		if skind == StructureKind.BRIDGE:
 			if wrecked and hp >= max_hp:
-				_bridge_up()
+				StructureBridges.bridge_up(self)
 			return true
 		if skind == StructureKind.FOB and wrecked and raze > 0.0:
 			# (the rubble is cleared back as fast as the walls go up again)
@@ -1698,175 +1698,38 @@ func _complete() -> void:
 	world.push_props(self, {"built": true, "progress": 1.0})
 	world.rules.on_built(self)
 	if skind == StructureKind.BRIDGE:
-		_bridge_check()
+		StructureBridges.bridge_check(self)
 	if skind == StructureKind.STONE_FORD:
 		# (anybody's to use once it's down: nothing of it to hold or knock down)
 		team = -1
 		net_dirty = true
 		world.send_msg(-1, "info", "A stone ford is laid at %s." % Defs.grid_ref(position), position)
-		_ford_check()
+		StructureBridges.ford_check(self)
 	if world.has_view:
 		_update_visual()
 
 
-# --- stone fords ---------------------------------------------------------------------
-#
-# Engineers pave a natural ford (Defs "stone_ford"): quarry stone tipped into
-# the river where it's shallow enough to wade and graded into a firm bed, an
-# apron of it up each bank where the wheels churn. The water stays (men
-# still wade it), but nothing bogs down on the bottom any more, so vehicles
-# cross at nearly their pace on the road: the Irish bridge of a farm track,
-# or an assault force's own hard crossing. Stone tipped in the river can't be
-# blown away, so it's anybody's once it's down.
+# --- bridges and stone fords (their state: the rules are StructureBridges) ---------
 
 ## Whether this ford's bed is marked on the ground (TerrainMap.ford).
-var _ford_laid := false
-
-
-## (every peer) A finished stone ford marks the cells under it as paved, the
-## same everywhere, from its replicated place and size: the routes and the
-## going there change with them.
-func _ford_check() -> void:
-	if skind != StructureKind.STONE_FORD or _ford_laid or not built or world == null or world.terrain == null:
-		return
-	_ford_laid = true
-	var tm: TerrainMap = world.terrain
-	var cells := PackedInt32Array()
-	var ax := Vector2(cos(yaw), -sin(yaw))
-	var az := Vector2(sin(yaw), cos(yaw))
-	var hx := size.x * 0.5
-	var hz := size.z * 0.5
-	var r := Vector2(hx, hz).length() + 1.0
-	var map_h := TerrainMap.H
-	var n := TerrainMap.N
-	for z in range(maxi(0, floori(position.z - r + map_h)), mini(n - 1, floori(position.z + r + map_h)) + 1):
-		for x in range(maxi(0, floori(position.x - r + map_h)), mini(n - 1, floori(position.x + r + map_h)) + 1):
-			var d := Vector2(x - map_h + 0.5 - position.x, z - map_h + 0.5 - position.z)
-			if absf(d.dot(ax)) > hx or absf(d.dot(az)) > hz:
-				continue
-			var i := z * n + x
-			if tm.base[i] == TerrainMap.WATER:
-				continue  # (past the ford's edge: deep water stays deep)
-			tm.ford[i] = 1
-			cells.append(i)
-	tm.refresh_cells(cells)
-	tm.version += 1
-	world.stat("ford_paved")
+var ford_laid := false
 
 
 const BRIDGE_SCRATCH := 25.0
 ## The bridge's stage as its deck and model show it: 0 standing, 1 down (its
 ## middle in the river), 2 not across yet; -1 before it's spawned.
 var _bridge_stage := -1
-## The stage the water map's deck shows (_sync_deck).
-var _deck_stage := 0
-## (view) What the model shows (_bridge_look), so it's built again only when
+## The stage the water map's deck shows (StructureBridges.sync_deck).
+var deck_stage := 0
+## (view) What the model shows (StructureBridges.bridge_look), so it's built again only when
 ## that changes: down, mended, or a tenth further across.
-var _bridge_shown := -1
-
-
-func _bridge_look() -> int:
-	return _stage_of_bridge() * 100 + (10 if built else clampi(int(progress * 10.0), 0, 9))
-
-
-func _stage_of_bridge() -> int:
-	if variant == BridgeModels.QUAY:
-		return 0
-	return 2 if not built else (1 if wrecked else 0)
-
-
-## The deck on the water map made to match the bridge (on every peer). With
-## `force`, laid or lifted afresh whatever it was: once a peer has laid out its
-## water, which paints every one of the map's own bridges as standing.
-func _sync_deck(force := false) -> void:
-	if skind != StructureKind.BRIDGE or variant == BridgeModels.QUAY or world == null or world.water == null:
-		return
-	var want := _stage_of_bridge()
-	if want == _deck_stage and not force:
-		return
-	var w: WaterMap = world.water
-	if w.deck.is_empty():
-		return  # (a peer still to lay out its water: it comes back here when it has)
-	_deck_stage = want
-	var half := Vector2(size.x * 0.5, size.z * 0.5)
-	if want == 2:
-		w.set_deck(position, half, yaw, false)
-	else:
-		w.set_deck(position, half, yaw, true)
-		if want == 1:
-			w.set_deck(position, Vector2(half.x, size.z * BridgeModels.GAP), yaw, false)
-	if OS.has_environment("FL_DEBUG_BRIDGE"):
-		print("BRIDGE %s eid=%d stage=%d deck=%s t=%.1f" % ["host" if srv else "client", eid, want, deck_line(), world.time])
+var bridge_shown := -1
 
 
 ## (diagnostics, tests) The deck along the bridge's middle line, a metre at a
 ## time from its -z end: "#" where the water map has a deck, "." where not.
 func deck_line() -> String:
-	var out := ""
-	var b := Basis(Vector3.UP, yaw)
-	for i in int(size.z):
-		out += "#" if world.water.on_deck(position + b * Vector3(0, 0, i + 0.5 - size.z * 0.5)) else "."
-	return out
-
-
-## (every peer) Whatever about the bridge has changed since it was last looked
-## at: its parts (what's solid, what's cover), its deck, its model.
-func _bridge_check() -> void:
-	if _bridge_stage < 0:
-		return
-	var stage := _stage_of_bridge()
-	if stage != _bridge_stage:
-		_bridge_stage = stage
-		if world.nav:
-			world.nav.remove_structure(self)
-		_define_parts()
-		if world.nav:
-			world.nav.add_structure(self)
-		if body:
-			remove_child(body)
-			body.queue_free()
-			body = null
-		if built and (srv or (world.has_view and view_active)):
-			_make_body()
-		_sync_deck()
-		world.terrain.structure_changed(self, true)
-		_compute_cover_pts()
-		if srv and stage != 0:
-			_reroute()
-	if world.has_view and model != null and _bridge_look() != _bridge_shown:
-		_rebuild_model()
-
-
-## (server) Brought down: the middle spans drop into the river, and whatever
-## was on them goes in too.
-func _bridge_down() -> void:
-	wrecked = true
-	charge = 0.0
-	armed = false
-	net_dirty = true
-	hp = 0.0
-	world.stat("bridge_down")
-	var b := Basis(Vector3.UP, yaw)
-	var gap := size.z * BridgeModels.GAP
-	var col := BridgeModels.color_of(variant)
-	for k: float in [-0.6, 0.0, 0.6]:
-		world.fx_event([Fx.DEBRIS, position + b * Vector3(0, 0.6, k * gap), col, 14])
-	world.fx_event([Fx.COLLAPSE, position, Vector3(size.x * 0.5, 1.5, gap), yaw, col])
-	# who was on the spans that fell: the men go into the water with them (and
-	# swim for the bank: Soldier._alive), a vehicle goes to the bottom
-	var inv := b.inverse()
-	var fell := func(p: Vector3) -> bool:
-		var l := inv * (p - position)
-		return absf(l.x) < size.x * 0.5 + 0.3 and absf(l.z) < gap + 0.5
-	for s: Soldier in world.soldiers_near(position, gap + size.x):
-		if s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.DOWNED:
-			if fell.call(s.position):
-				s.take_damage(world.rng.randf_range(25.0, 60.0), null, Vector3.DOWN, "explosion")
-	for v: Vehicle in world.vehicles_near(position, gap + size.x):
-		if not v.gone and not v.is_air() and not v.is_boat() and fell.call(v.position):
-			v.into_river()
-	world.send_msg(-1, "alert", "The %s at %s is down." % [display_name().to_lower(), Defs.grid_ref(position)], position)
-	_bridge_check()
+	return StructureBridges.deck_line(self)
 
 
 ## (server) Engineers blowing the bridge: how far their charges are laid (0 to
@@ -1878,33 +1741,23 @@ var fuse_t := -1.0
 ## The charges are all set but held, wired to fire when the enemy comes (a
 ## reserved demolition: fire_charges).
 var armed := false
-## The fuse: long enough for the men who lit it to get off the spans.
-const FUSE := 10.0
-## Held charges fired from the bank: no one's out there to get clear.
-const FIRE_DELAY := 2.0
 ## (client) The bridge is rigged by our side: only the side that rigged it is
 ## told (write_state).
 var _armed_seen := false
 ## (server) How long another side's engineers have been out on the spans
 ## cutting the charges away, and when they were last looked for.
-var _cut_t := 0.0
-var _cut_look := 0.0
-## Seconds an engineer on the deck takes to find the charges and cut their
-## leads: wire and fuse cord cut with pliers, the packs levered off the
-## girders into the river.
-const CUT_TIME := 4.0
+var cut_t := 0.0
+var cut_look := 0.0
 
 
 ## Is this bridge rigged to blow by side `t`, waiting for the word?
 func armed_for(t: int) -> bool:
-	if srv:
-		return armed and charge_team == t and fuse_t < 0.0
-	return _armed_seen and t == world.local_team
+	return StructureBridges.armed_for(self, t)
 
 
 ## Can engineers blow this bridge? A standing one (a quay is the harbour wall).
 func can_demolish() -> bool:
-	return skind == StructureKind.BRIDGE and built and not wrecked and not gone and variant != BridgeModels.QUAY
+	return StructureBridges.can_demolish(self)
 
 
 ## (server) An engineer's work laying charges on the bridge. Another side's
@@ -1913,193 +1766,37 @@ func can_demolish() -> bool:
 ## enemy (`hold`): then they're armed, to fire on the word (fire_charges).
 ## True while there's more to lay.
 func add_charge(amount: float, by_team: int, hold := false) -> bool:
-	if not can_demolish() or fuse_t >= 0.0 or (armed and charge_team == by_team):
-		return false
-	if by_team != charge_team:
-		charge = 0.0
-		armed = false
-		charge_team = by_team
-	charge = minf(1.0, charge + amount / BridgeModels.charge_time(variant))
-	if charge < 1.0:
-		return true
-	if hold:
-		armed = true
-		world.stat("bridge_rigged")
-		world.send_msg(by_team, "info", "The %s at %s is rigged to blow." % [display_name().to_lower(), Defs.grid_ref(position)], position)
-		return false
-	fuse_t = FUSE
-	world.stat("bridge_charged")
-	world.send_msg(by_team, "info", "Charges set on the %s at %s. Firing in %d seconds." % [display_name().to_lower(), Defs.grid_ref(position), int(FUSE)], position)
-	return false
+	return StructureBridges.add_charge(self, amount, by_team, hold)
 
 
 ## (server) The held charges fired: the bridge goes in a moment.
 func fire_charges(by_team: int) -> bool:
-	if not armed or charge_team != by_team or fuse_t >= 0.0 or not can_demolish():
-		return false
-	armed = false
-	fuse_t = FIRE_DELAY
-	world.stat("bridge_fired")
-	return true
-
-
-## (server) The fuse burning down, and the charges going off.
-func _fuse_tick(dt: float) -> void:
-	if charge > 0.0 and charge_team >= 0:
-		_cut_tick(dt)
-	if fuse_t < 0.0:
-		return
-	if not can_demolish():
-		fuse_t = -1.0  # (brought down some other way first)
-		charge = 0.0
-		armed = false
-		return
-	fuse_t -= dt
-	if fuse_t > 0.0:
-		return
-	fuse_t = -1.0
-	charge = 0.0
-	world.stat("bridge_demolished")
-	_bridge_down()
-	# the charges on the piers under the middle spans: their blast and their
-	# splinters, for whoever was still out there
-	var b := Basis(Vector3.UP, yaw)
-	var gap := size.z * BridgeModels.GAP
-	for k: float in [-0.5, 0.5]:
-		world.combat.explode(position + b * Vector3(0, 0.3, k * gap), {"dmg": 140.0, "radius": 5.0, "size": 1.6, "team": -1})
-
-
-## (server) The other side's engineers out on a bridge with charges on it,
-## laid or being laid: they find them and cut them away, the way the men who
-## rushed the Remagen bridge went under the deck with pliers for the firing
-## leads. Anyone can see charges strapped under a deck from on it; it takes an
-## engineer to know which wire to cut. A lit fuse can be beaten the same way
-## if he's out there in time.
-func _cut_tick(dt: float) -> void:
-	_cut_look -= dt
-	if _cut_look > 0.0:
-		return
-	var step := 0.5 - _cut_look
-	_cut_look = 0.5
-	var cutter: Soldier = null
-	var inv := Basis(Vector3.UP, yaw).inverse()
-	for s: Soldier in world.soldiers_near(position, size.z * 0.5 + 2.0):
-		if s.life != Soldier.Life.ALIVE or s.team < 0 or s.team == charge_team or s.riding != null \
-				or not s.udef.get("engineer", false):
-			continue
-		var l := inv * (s.position - position)
-		if absf(l.x) < size.x * 0.5 + 0.5 and absf(l.z) < size.z * 0.5:
-			cutter = s
-			break
-	if cutter == null:
-		_cut_t = 0.0
-		return
-	_cut_t += step
-	if _cut_t < CUT_TIME:
-		return
-	var what := display_name().to_lower()
-	var at := Defs.grid_ref(position)
-	world.stat("bridge_charges_cut")
-	world.send_msg(cutter.team, "info", "Our engineers cut the charges off the %s at %s." % [what, at], position)
-	world.send_msg(charge_team, "alert", "The enemy have cut our charges on the %s at %s." % [what, at], position)
-	cutter.say("Leads cut! Bridge is safe!", true)
-	charge = 0.0
-	charge_team = -1
-	armed = false
-	fuse_t = -1.0
-	_cut_t = 0.0
+	return StructureBridges.fire_charges(self, by_team)
 
 
 ## Where an engineer lays his charges: on the deck over the middle spans, on
 ## the side he comes from.
 func charge_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
-	var b := Basis(Vector3.UP, yaw)
-	var end := 1.0 if (b * Vector3(0, 0, 1)).dot(from - position) > 0.0 else -1.0
-	var gap := size.z * BridgeModels.GAP
-	return position + b * Vector3(rng.randf_range(-0.3, 0.3) * size.x, 0, end * rng.randf_range(0.3, 0.8) * gap)
+	return StructureBridges.charge_spot(self, from, rng)
 
 
 ## Where the men who set the charges wait for them to go: up the road from the
 ## end they came from, well clear of the spans.
 func charge_cover(from: Vector3) -> Vector3:
-	var b := Basis(Vector3.UP, yaw)
-	var end := 1.0 if (b * Vector3(0, 0, 1)).dot(from - position) > 0.0 else -1.0
-	return world.nav.nearest_walkable(position + b * Vector3(0, 0, end * (size.z * 0.5 + 14.0)))
-
-
-## (server) The bridge is shut (a span down, or not up yet): everyone whose
-## route on still runs over its middle plans another now, the way a driver
-## told the bridge is out turns off for the next one, rather than driving on
-## to the brink and sitting there till he finds out for himself. (Their
-## watchdogs would get them there in the end, a few seconds stuck later.)
-func _reroute() -> void:
-	var inv := Basis(Vector3.UP, yaw).inverse()
-	var hx := size.x * 0.5 + 1.0
-	var hz := size.z * BridgeModels.GAP + 1.0
-	var over := func(pts: PackedVector3Array, from: int) -> bool:
-		for i in range(maxi(from - 1, 0), pts.size() - 1):
-			var a := inv * (pts[i] - position)
-			var d := inv * (pts[i + 1] - position) - a
-			# (the leg against the gap's box, in the bridge's own frame)
-			var t0 := 0.0
-			var t1 := 1.0
-			for ax: int in [0, 2]:
-				var lo: float = -hx if ax == 0 else -hz
-				var hi: float = -lo
-				var o: float = a[ax]
-				var dd: float = d[ax]
-				if absf(dd) < 0.0001:
-					if o < lo or o > hi:
-						t0 = 2.0
-					continue
-				var u := (lo - o) / dd
-				var v := (hi - o) / dd
-				t0 = maxf(t0, minf(u, v))
-				t1 = minf(t1, maxf(u, v))
-			if t0 <= t1:
-				return true
-		return false
-	for s: Soldier in world.soldiers:
-		if s.life != Soldier.Life.ALIVE or s.path_i >= s.path.size() or not over.call(s.path, s.path_i):
-			continue
-		world.stat("bridge_reroute")
-		var g := s.path[s.path.size() - 1]
-		s.path = PackedVector3Array()
-		s.go_to(g, s.goal_kind, s.move_mode)
-	for v: Vehicle in world.vehicles:
-		if v.gone or v.is_air() or v.is_boat() or v.path_i >= v.path.size() or not over.call(v.path, v.path_i):
-			continue
-		world.stat("bridge_reroute")
-		v.reroute()
-
-
-## (server) Mended: the spans are back across.
-func _bridge_up() -> void:
-	wrecked = false
-	hp = max_hp
-	net_dirty = true
-	world.stat("bridge_repaired")
-	world.send_msg(-1, "info", "The %s at %s is open again." % [display_name().to_lower(), Defs.grid_ref(position)], position)
-	_bridge_check()
+	return StructureBridges.charge_cover(self, from)
 
 
 ## Where an engineer works on a bridge: on the bank at the end nearest him,
 ## beside the deck (a fallen span is mended, and a new one launched, from the
 ## bank).
 func bridge_work_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
-	var b := Basis(Vector3.UP, yaw)
-	var along := b * Vector3(0, 0, 1)
-	var end := 1.0 if along.dot(from - position) > 0.0 else -1.0
-	if not built:
-		end = -1.0  # (a new bridge goes out from the bank it's launched from)
-	var p := position + b * Vector3(rng.randf_range(-0.5, 0.5) * size.x, 0, end * (size.z * 0.5 + 1.5))
-	return world.nav.nearest_walkable(p)
+	return StructureBridges.bridge_work_spot(self, from, rng)
 
 # --- simulation --------------------------------------------------------------------
 
 func sim(dt: float) -> void:
 	if skind == StructureKind.BRIDGE:
-		_fuse_tick(dt)
+		StructureBridges.fuse_tick(self, dt)
 		return
 	if (team < 0 and skind != StructureKind.TOWN) or not built:
 		return
@@ -2624,8 +2321,8 @@ func read_state(b: StreamPeerBuffer) -> void:
 		_update_visual()
 	_trench_changed(old_depth)
 	if skind == StructureKind.BRIDGE:
-		_bridge_check()
-	_ford_check()
+		StructureBridges.bridge_check(self)
+	StructureBridges.ford_check(self)
 
 
 ## Either the reliable properties or a snapshot can announce completion first.
