@@ -813,7 +813,7 @@ func queue_fire(pos: Vector3, kind: String, peer: int, fm: Dictionary = {}) -> v
 	gunner.say("Fire mission, %s! Rounds out!" % {"smoke": "smoke", "illum": "illum"}.get(kind, "HE"), true)
 	# (a mission goes ahead of whatever the crew were looking for on their own)
 	gunner.mortar_cd = minf(gunner.mortar_cd, world.time)
-	gunner._pit_aim = Vector3.INF
+	gunner.pit_aim = Vector3.INF
 
 
 func front_dir() -> Vector3:

@@ -72,7 +72,9 @@ plays exactly as before, and determinism holds.
   (~3,950), world.gd (~2,750), projectile.gd (~2,250), rules.gd (~1,800).
   Their rarely-run behaviour moves to helper classes of static functions of
   the entity, whose state stays on it (`StructureBridges`: bridges, fords and
-  demolition charges); their per-frame and per-tick code stays on them.
+  demolition charges; `StructureProduction`: a building's training and
+  research queue; `SoldierCrewPosts`: a man on an emplacement's gun or up a
+  tower); their per-frame and per-tick code stays on them.
 - **Per-frame code stays where it is.** Reading another object's member costs
   about twice reading one's own in GDScript, so a function that runs for every
   animal, man or vehicle every frame stays a method of its owner, split into
