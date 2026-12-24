@@ -84,7 +84,7 @@ func _every_view_draws(kind: String, how: String) -> void:
 func _check(kind: String, family: String) -> void:
 	_board(kind)
 	eq(PilotHud.family(craft), family, "%s is %s" % [kind, family])
-	eq((hud.get_script() as GDScript).resource_path, "res://scripts/ui/pilot/hud_%s.gd" % family, "%s has the %s instruments" % [kind, family])
+	eq((hud.get_script() as GDScript).resource_path, "res://scripts/ui/hud/pilot/hud_%s.gd" % family, "%s has the %s instruments" % [kind, family])
 	await _every_view_draws(kind, "on the ground")
 	# in flight: nose down, banked right, sliding and sinking, hover hold off
 	craft.position = Vector3(10.0, 30.0, -20.0)

@@ -4,7 +4,7 @@ extends UnitTest
 ## laying out its text cost that process every frame. With a screen it shows
 ## as the settings say.
 
-const Overlay := preload("res://scripts/ui/perf_overlay.gd")
+const Overlay := preload("res://scripts/ui/debug/perf_overlay.gd")
 
 
 func test_nothing_is_drawn_without_a_screen() -> void:

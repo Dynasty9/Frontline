@@ -39,7 +39,7 @@ extends RefCounted
 ## river (Defs "field_bridge"), launched from one bank until it reaches the
 ## other. What a man or a vehicle can cross is the deck on the water map
 ## (WaterMap.deck), which every peer lays or lifts for itself as the bridge's
-## state comes to it (Structure._sync_deck).
+## state comes to it (StructureBridges.sync_deck).
 
 const GIRDER := 0
 const QUAY := 1
@@ -691,6 +691,6 @@ static func lamp(bridge: Structure, p: Vector3) -> void:
 static func build_bridge(job: StructureModelJob) -> void:
 	var st := job.st
 	build_for(st, job.rng)
-	st._bridge_shown = st._bridge_look()
+	st.bridge_shown = StructureBridges.bridge_look(st)
 	if st.variant != QUAY and (st.wrecked or not st.built):
 		cut(st, job.rng)

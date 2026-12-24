@@ -39,7 +39,7 @@
   "scripts/game/vehicles/vehicle.gd": [
     "## Missiles back to a full load (built with them; an ammo truck refills them)."
   ],
-  "scripts/game/vehicles/vm_civ.gd": [
+  "scripts/game/vehicles/models/vm_civ.gd": [
     "## A faded paint for this vehicle: `salt` keeps different models built with the"
   ],
   "scripts/game/fx/fire_views.gd": [
@@ -52,10 +52,10 @@
   "scripts/ui/field_manual.gd": [
     "\t[\"c_sandbags\", \"Sandbag wall\", \"sandbags\", 0, Vector3(4, 3, 0.9), 1.0, \"Built by engineers and diggers; around checkpoints\","
   ],
-  "scripts/ui/ui_fx.gd": [
+  "scripts/ui/kit/ui_fx.gd": [
     "## A label's number counting up to `value`, written by `fmt` (a Callable"
   ],
-  "scripts/ui/ui_motion.gd": [
+  "scripts/ui/kit/ui_motion.gd": [
     "## A figure counting to its value, written by `fmt` (a Callable taking the"
   ],
   "web/.gitignore": [
@@ -76,7 +76,7 @@
   "docs/vehicle-components.md": [
     "| 7 | Closed round hatches / Ifrit | Marid, Varsuk | `hatch`: lid seal, seat, hinge knuckles/pin and open handle. Core/CSAT helpers and matching NATO/independent closed lids. Cupola pedestals, open lids and rectangular hatches remain authored by their families. |"
   ],
-  "scripts/game/vehicles/vehicle_fittings.gd": [
+  "scripts/game/vehicles/models/vehicle_fittings.gd": [
     "## and guard remain authored by the vehicle; optics fit inside the old lens size."
   ]
 }

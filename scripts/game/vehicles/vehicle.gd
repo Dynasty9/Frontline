@@ -732,7 +732,7 @@ func order_sling(v: Vehicle) -> void:
 
 
 ## (server) Plans the way to where it's going afresh, from here: the road it
-## was on has been cut (Structure._reroute).
+## was on has been cut (StructureBridges.reroute).
 func reroute() -> void:
 	if path.is_empty():
 		return

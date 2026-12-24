@@ -169,23 +169,12 @@ var _plan_t := 0.0
 var _spawns := 0  # this frame's: a few a frame, so a jump across the map doesn't hitch
 var _first := true  # nothing placed yet: the first lot may appear in view
 var _call_t := 2.0  # until the next call or song may be heard
-var _dbg_us := 0
-var _dbg_n := 0
-var _dbg_t := 0.0
-var _dbg_fright := {}  # (FL_DEBUG_WILDLIFE) what took fright at what, since the last report
-var _dbg := OS.has_environment("FL_DEBUG_WILDLIFE")
-var _look_q := Vector3.INF  # (FL_WILDLIFE_LOOK) where the camera looks, eased
-var _look_xf := Transform3D.IDENTITY  # (FL_WILDLIFE_LOOK) the camera, as last placed
-var _look_eye := Vector3.INF  # (FL_WILDLIFE_LOOK) where the camera is, eased behind a bird put off its nest
-var _launched: Soarer = null  # (FOLLOW=nest) the last bird put off its nest, followed up as it climbs away
-var _launched_t := 0.0  # and how long ago
-var _followed_nest := Vector3.INF  # (FOLLOW=nest) the nest the camera keeps on (the first found with its bird home)
+var debug: WildlifeDebug = null  # (FL_DEBUG_WILDLIFE, FL_WILDLIFE_FOLLOW) null unless one is set
 
 
 func _ready() -> void:
 	rng.seed = int(world.settings.get("seed", 1)) * 31 + 7
-	if OS.has_environment("FL_WILDLIFE_LOOK"):
-		process_priority = 1000  # (after the camera rig: its framing is what's kept)
+	debug = WildlifeDebug.from_env(self)
 	_country = Biomes.of(world.settings)
 	# every kind built three times over, finest first (see Batch), each level
 	# with materials of its own that skip the detail it can't show
@@ -298,131 +287,8 @@ func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_tick(dt)
 	world.vp("wildlife", t0)
-	if _dbg:
-		_debug_report(t0, dt)
-	# FL_WILDLIFE_FOLLOW=dolphins (birds, waders, heron, cranes, eagle, nest, ducks, soarer, bat, rat, hare, fish, crab, deer, coyote, bear, dead): the camera keeps on one (for a look at it)
-	if OS.has_environment("FL_WILDLIFE_FOLLOW"):
-		var q := _one_of(OS.get_environment("FL_WILDLIFE_FOLLOW"))
-		if q.x != INF:
-			# (at its own height: a flock in the air, a soaring bird, framed against the sky)
-			world.cam.focus(world.cam.focus_pos.lerp(q, minf(1.0, dt * 3.0)))
-			# FL_WILDLIFE_LOOK=dx,dy,dz (with FOLLOW): the camera that far off it and
-			# looking at it, in the air too (the camera's own focus keeps to the ground)
-			if OS.has_environment("FL_WILDLIFE_LOOK"):
-				var o := OS.get_environment("FL_WILDLIFE_LOOK").split_floats(",")
-				if o.size() == 3:
-					_look_q = _look_q.lerp(q, minf(1.0, dt * 4.0)) if _look_q.x != INF else q
-					var eye := _look_q + Vector3(o[0], o[1], o[2])
-					if _launched != null and _launched.on:
-						# (a bird off its nest: the camera holds and turns to watch it go,
-						# then keeps 9-20 m off it, below it, so it climbs against the sky)
-						_launched_t += dt
-						var bird := _launched.p
-						var off := Vector3(_look_eye.x - bird.x, 0.0, _look_eye.z - bird.z)
-						var dist := off.length()
-						var want := bird + (off / maxf(dist, 0.01)) * clampf(dist, 9.0, 20.0)
-						want.y = maxf(_gy(want) + 1.8, bird.y - 4.0)
-						var rate := 0.0 if _launched_t < 1.2 else minf(1.4, (_launched_t - 1.2) * 0.6)
-						if dist < 7.0:
-							rate = 3.0  # (never so close it fills the frame)
-						_look_eye = _look_eye.lerp(want, minf(1.0, dt * rate))
-						eye = _look_eye
-					else:
-						_look_eye = eye
-					_look_xf = Transform3D(Basis.looking_at(_look_q - eye), eye)
-		if _look_xf != Transform3D.IDENTITY:
-			# (and once it's gone - put up, flown off - the camera stays where it
-			# was rather than going back to the battle's)
-			world.cam.cam.global_transform = _look_xf
-
-
-## (FL_DEBUG_WILDLIFE) Every five seconds: what it costs, how many of each are
-## drawn, what took fright at what, and where one of each is.
-func _debug_report(t0: int, dt: float) -> void:
-	_dbg_us += Time.get_ticks_usec() - t0
-	_dbg_n += 1
-	_dbg_t += dt
-	if _dbg_t < 5.0:
-		return
-	var drawn: Array = []
-	for b: Variant in _b:
-		drawn.append((b as Batch).drawn())
-	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin crab deer coyote bear heron crane eagle perched)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
-	_dbg_fright.clear()
-	var at := ""
-	for k: String in ["birds", "waders", "heron", "cranes", "eagle", "nest", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
-		var q := _one_of(k)
-		if q.x != INF:
-			at += "  %s %d,%d" % [k, int(q.x), int(q.z)]
-	var down := 0
-	var up := 0
-	for f: Variant in _flocks:
-		if f.on:
-			if f.air:
-				up += 1
-			else:
-				down += 1
-	print("WILDLIFE at" + at + "  (flocks down %d, up %d)" % [down, up])
-	for f: Flock in _flocks:
-		if f.on and f.shore and not f.air:
-			# (sanderlings: how far each stands up the sand from the water's edge just now, m)
-			var from_edge := ""
-			for i in f.n:
-				from_edge += " %.1f" % (_swash_edge(f.p[i].z) - f.p[i].x)
-			print("WILDLIFE waders %d at %d,%d from the water's edge:%s" % [f.n, int(f.c.x), int(f.c.z), from_edge])
-	if t < 6.0:  # (the first report: where the water is, to look at the fish and ducks)
-		var wat := ""
-		for r: Variant in world.water.rivers:
-			var pts: PackedVector3Array = r.pts
-			wat += "  river %d,%d" % [int(pts[pts.size() / 2].x), int(pts[pts.size() / 2].z)]
-		for pd: Variant in world.water.ponds:
-			wat += "  pond %d,%d" % [int(pd.c.x), int(pd.c.z)]
-		print("WILDLIFE water" + wat)
-	_dbg_us = 0
-	_dbg_n = 0
-	_dbg_t = 0.0
-
-
-## (debugging) Where the first of a kind is (a flock down on the ground
-## first); INF if there's none about.
-func _one_of(kind: String) -> Vector3:
-	if kind == "dead":
-		return (_dead[0] as Carcass).p if not _dead.is_empty() else Vector3.INF
-	if kind == "nest":
-		# (the one nest, then its bird once it's put up: never another's)
-		if _launched != null and _launched.on:
-			return _launched.p
-		if _followed_nest.x == INF and _nests != null:
-			_followed_nest = _nests.one_home()
-		return _followed_nest
-	var groups: Array = {"birds": _flocks, "ducks": _ducks, "soarer": _soarers, "bat": _bats, "rat": _runners, "hare": _runners,
-		"fish": _schools, "dolphins": _pods, "crab": _crabs, "deer": _herds, "coyote": _herds, "bear": _herds}.get(kind, [])
-	var flying := Vector3.INF
-	if kind == "heron" or kind == "cranes" or kind == "eagle":
-		for w: Wader in _waders:
-			if kind != "eagle" and w.on and w.crane == (kind == "cranes"):
-				return w.c
-		for s: Soarer in _soarers:
-			if kind == "eagle" and s.on and _eagle(s):
-				return s.p
-		return Vector3.INF
-	if kind == "waders":
-		for f: Flock in _flocks:
-			if f.on and f.shore:
-				return f.c
-	for e: Variant in groups:
-		if not e.on or (e is Runner and e.hare != (kind == "hare")) or (e is Herd and BEAST_NAME[e.kind - DEER] != kind):
-			continue
-		if e is Herd:
-			return e.c
-		if e is Runner or e is Soarer or e is Crab:
-			return e.p
-		if e is Flock and e.air:
-			if flying.x == INF:
-				flying = e.c
-			continue
-		return e.c
-	return flying
+	if debug:
+		debug.after_tick(t0, dt)
 
 
 func _tick(dt: float) -> void:
@@ -1659,9 +1525,8 @@ func launch_eagle(p: Vector3, from_p: Vector3) -> void:
 	s.alt0 = s.alt
 	s.lift = s.alt + 2.5 * sin(t * 0.13 + s.k) - p.y
 	s.heave = 0.0
-	if _followed_nest.x == INF or p.distance_to(_followed_nest) < 1.0:
-		_launched = s
-		_launched_t = 0.0
+	if debug:
+		debug.launched(s, p)
 
 
 ## The mesh a soaring bird (or a bat) is drawn with.
@@ -3342,8 +3207,8 @@ static func _in_arc(from: Vector3, fwd: Vector3, q: Vector3, bd: float) -> float
 ## What it costs goes in the performance overlay (and FL_DEBUG_WILDLIFE's report).
 func _cost(t0: int) -> void:
 	world.vp("wildlife", t0)
-	if _dbg:
-		_dbg_us += Time.get_ticks_usec() - t0
+	if debug and debug.report:
+		debug.us += Time.get_ticks_usec() - t0
 
 
 func _shot(a: Vector3, b: Vector3) -> void:
@@ -3677,10 +3542,8 @@ static func _seg_d2(a: Vector3, ab: Vector3, ll: float, p: Vector3) -> float:
 
 ## (FL_DEBUG_WILDLIFE) Counts a fright (or a death): what, and at what.
 func _fright(what: String, at: String) -> void:
-	if not _dbg:
-		return
-	var k := what + "@" + at
-	_dbg_fright[k] = int(_dbg_fright.get(k, 0)) + 1
+	if debug and debug.report:
+		debug.frightened(what, at)
 
 
 ## A group that isn't about yet looks for somewhere to appear, now and then
