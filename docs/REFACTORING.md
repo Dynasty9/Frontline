@@ -77,7 +77,8 @@ plays exactly as before, and determinism holds.
   tower; `SoldierShelter`: a man garrisoning, boarding, in a tunnel, dugout or
   tent; `SoldierWounds`: a man hit, going down, dying, thrown or dazed, and
   lying wounded; `StructureModelShare`: walls of one shape sharing one built model;
-  `StructureRuin`: shell holes, a building smashed, destroyed or falling in);
+  `StructureRuin`: shell holes, a building smashed, destroyed or falling in;
+  `VehicleHits`: rounds and blasts striking a vehicle, her smoke dischargers);
   their per-frame and per-tick code stays on them. A projectile's model
   building is `ProjectileModels`, the A-10's gun run and the gunship's orbit
   `SupportRuns`; its per-frame views stay on `Projectile`.
