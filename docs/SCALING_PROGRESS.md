@@ -5087,3 +5087,24 @@ run that was killed, a 127 ms frame at 47 s was 107 ms of street furniture
 with no slow piece or step named, most likely the memory running out. The
 next run here should measure rendered-view hitches only up to 40 s, or
 find a bigger machine.
+
+### Looked again, nothing to fix: main at 71da58e (24 December 2026, late)
+
+Same cloud machine (2 cores, 8 GB, Godot 4.8 headless, native extension
+built with the installed stable cargo, since the pinned 1.94.0 toolchain
+couldn't be fetched). `--aivai --seed=5 --perf-at=5 --perf-ticks=9000
+--perf-details --quit-after=310`, `--fixed-fps 30`, default 1024 m map, one
+run alone on the machine: worst tick 14.65 ms at 30.1 s (`pathing` 9.97, one
+route), p95 2.64 ms, p99 4.05 ms, no tick over 16.7 ms. Worst frame 18.5 ms,
+one frame over 16.7 ms, none over 20 ms. So seeds 3, 4 and 5 now show no
+simulation stall worth a change.
+
+Main's hitch guard on CI (run of 71da58e): 45 frames over 33 ms and 5 over
+50 ms in 240 s; scenery construction worst 45.4 ms at 190.5 s, street
+furniture 31.9 ms at 29.7 s, vehicle models 20.5 ms at 189.4 s. The hitch
+guard's own battle for 40 s here with `FL_DEBUG_DECOR=1` is no use for the
+views: frames of 0.3 to 1.9 s from 22 s on, in every system at once (grass
+1,854 ms, roster drawing 688 ms), so the machine is swamped, not the street
+furniture. Its only slow pieces were behind the loading screen (a fence 75.6
+ms, a pole 22.5 ms, at 0.1 s). Rendered and view hitches need a bigger
+machine or the reference PC; neither was reachable from this run.
