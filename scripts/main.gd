@@ -28,7 +28,7 @@ extends Node
 ##   --god=KIND:KEY        god mode open with that unit picked and one put down (squad:fighter_cell, vehicle:tank)
 ##   --sampler-audit       at --shot-at: check every scene shader drawn keeps to Compatibility's textures (ShaderBudget)
 ##   --lod-audit           at --shot-at: print what each script's models draw and how much has a level of detail (ModelLod)
-##   --sound-dump=DIR      write every synthesised sound and music sample to DIR as WAVs, then quit
+##   --sound-dump=DIR      write every synthesised sound to DIR as WAVs, then quit
 ##   --insignia-dump=DIR   write the insignia art and catalog for the website (DIR = web), then quit
 ##   --insignia-sheet=PATH the whole collection of insignia on one image, then quit
 
@@ -87,7 +87,7 @@ func _ready() -> void:
 		return
 	if args.has("offscreen") and DisplayServer.get_name() != "headless":
 		_move_window_off_screen()
-	if await _run_tool():
+	if _run_tool():
 		return
 	_add_perf_tools()
 	_add_menu()
@@ -211,7 +211,6 @@ func _move_window_off_screen() -> void:
 func _run_tool() -> bool:
 	if args.has("sound-dump"):
 		Sfx.dump(String(args["sound-dump"]))
-		await Music.dump(String(args["sound-dump"]))
 		TestRun.quit(get_tree())
 		return true
 	if args.has("insignia-dump") or args.has("insignia-sheet"):

@@ -18,8 +18,6 @@ func _ready() -> void:
 		if arg.begins_with("--ui-layout-shots="):
 			await _screenshots(arg.trim_prefix("--ui-layout-shots="))
 			Sfx._ensure()
-			while Music._task >= 0:
-				await get_tree().process_frame
 			TestRun.quit(get_tree())
 			return
 	await _run()
