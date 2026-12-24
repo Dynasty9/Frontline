@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/shorter-stall-town-changes-hands.md",
+  "summary": "A captured town's road is laid at once and both sides' supply networks are laid again over the next two ticks, and road stretches already cleared are not searched again unless something has been listed near them since, so a town changing hands no longer stalls the host for 15 to 30 ms.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A simulation-time fix: nothing to see in a clip, and the roads look and run as before.",
+  "source_ref": "a652fb4 + road networks laid again over two ticks, cleared stretches passed over",
+  "sources": [],
+  "output": null
+}
