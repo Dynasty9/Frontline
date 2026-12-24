@@ -1,0 +1,55 @@
+Snow, streets and clouds: before and after, Cinematic, 24 Dec 2026, Mac (M4 Pro)
+
+BEFORE is main at 189ec8e43. AFTER is the branch tip 872614da3 for the snow pictures.
+The AFTER cloud and rain pictures (clouds-foot, clouds-day, rain-sky) were made at 4fcb9f07e; the two commits after it change only the street and snow shading.
+Rendered at 1728x1080 with seed 3, saved at 1600x1000, JPEG quality 85. One still per picture, so real flicker over time cannot be judged from these.
+No SHADER ERROR or SCRIPT ERROR in any log. The red FPS counter is the game's own overlay.
+The camera stands a little differently in each run, so before and after do not line up exactly.
+
+NOT DONE YET: dry-town (the crossroads in dry weather). The Mac fell to 5.2 GB free, below the 6 GB limit, so it was not started.
+
+COMMANDS (GODOT = Godot 4.8, each through: python3 tools/machine_queue.py run render --label NAME -- ...)
+
+snow-town-before (189ec8e43): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=snow --focus-town --zoom=60 --screenshot=/Users/alex/Documents/fl-snow-clouds/snow-town-before.png --shot-at=40 --quit-after=43
+snow-close-before (189ec8e43): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=snow --focus-town --zoom=34 --screenshot=/Users/alex/Documents/fl-snow-clouds/snow-close-before.png --shot-at=40 --quit-after=43
+clouds-foot-before (189ec8e43): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=shelling --play --mood=day --drop=-2,30 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=aim:0.8 --screenshot=/Users/alex/Documents/fl-snow-clouds/clouds-foot-before.png --shot-at=20 --quit-after=23
+clouds-day-before (189ec8e43): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=day --focus-town --zoom=120 --pitch=-8 --screenshot=/Users/alex/Documents/fl-snow-clouds/clouds-day-before.png --shot-at=30 --quit-after=33
+clouds-foot-after (4fcb9f07e): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=shelling --play --mood=day --drop=-2,30 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=aim:0.8 --screenshot=/Users/alex/Documents/fl-snow-clouds/clouds-foot-after.png --shot-at=20 --quit-after=23
+clouds-day-after (4fcb9f07e): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=day --focus-town --zoom=120 --pitch=-8 --screenshot=/Users/alex/Documents/fl-snow-clouds/clouds-day-after.png --shot-at=30 --quit-after=33
+rain-sky-after (4fcb9f07e): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=rain --focus-town --zoom=120 --pitch=-8 --screenshot=/Users/alex/Documents/fl-snow-clouds/rain-sky-after.png --shot-at=30 --quit-after=33
+snow-town-after (872614da3): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=snow --focus-town --zoom=60 --screenshot=/Users/alex/Documents/fl-snow-clouds/snow-town-after.png --shot-at=40  --quit-after=43
+snow-close-after (872614da3): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=snow --focus-town --zoom=34 --screenshot=/Users/alex/Documents/fl-snow-clouds/snow-close-after.png --shot-at=40  --quit-after=43
+dry-town-after (872614da3): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=day --focus-town --zoom=34 --screenshot=/Users/alex/Documents/fl-snow-clouds/dry-town-after.png --shot-at=40  --quit-after=43
+
+WHAT I SAW (positions are x,y pixels in the 1600x1000 JPEG)
+
+snow-town and snow-close
+  FIXED the flat grey square with white cloud shapes in the middle of the crossroads. Before: town (680 to 935, 420 to 590), close (655 to 935, 415 to 600). After: it is road like the rest.
+  FIXED wheel tracks run on across the crossroads and line up with the streets' own on all four sides: close (740 to 880, 400 to 560), town (745 to 860, 430 to 560).
+  FIXED the banks curve round the corners without a break: close (900,400), (670,610) and (960,590); town (905,420) and (905,590). Before, the bank by the square stopped in square steps short of the corner, close (940,610).
+  FIXED the long pale bar through the zebra crossings. Before: close (785,690) and (815,360). After: gone.
+  FIXED in town the side street at the top right, before (1420,130), no longer ends in a slanted cut; it turns with its bank.
+  Zebra crossings and parking bay lines look right. No striping.
+  LEFT (minor) in the middle of the crossroads the tracks fade in and out unevenly, so they read as a grid of dark and pale pieces: close (750 to 890, 420 to 540).
+  LEFT (minor) the bank at the square's corner comes to a blunt point instead of a round curve: close (945,595).
+  LEFT (minor) the banks have a blocky grain close up, before and after alike: close (985,640).
+  LEFT (minor) where the bank meets the big drift at the lower left, the edge is stepped, and half a zebra bar shows beside it: close (703,645) and (757,668).
+  LEFT (minor) two tiny leftover scraps of lane paint in the crossroads: close (781,413) and (938,486).
+  LEFT the big drift on the left pavement still has a torn, paper-like edge with a dark line and covers part of the road: close (705,250) and (790,780).
+  LEFT the road out of town still ends flat between two plain grey slabs: town (290,130), close (60,155).
+
+clouds-foot
+  FIXED the straight wall at x 685, y 0 to 135. After: that cloud ends in a lumpy, rounded edge at about x 675.
+  Much less cloud on the left half than before; more open blue sky, and it looks natural.
+  LEFT the grey cloud at the top right still ends in a near-straight vertical edge at x 1530, y 0 to 75, the same as before.
+  LEFT flat grey-blue undersides with little shape: (60,290), (600,80), (940,285).
+  LEFT the lone upright spindle at (712,100) is now two pieces, one above the other, and still looks odd.
+
+clouds-day
+  A smaller change than on foot. The low flat slab at the left, before (165,185), is now lumpy cloud.
+  LEFT steep, near-straight sides: (282, 10 to 90), (1236, 0 to 65) and (1129, 78 to 130).
+  LEFT the flat grey slab at the top right, (1100,35).
+  Town, trees and mountains clean.
+
+rain-sky (after only)
+  Clean. A closed grey sky with soft bright gaps, no straight walls and no holes. The wet road and its reflections look right.
