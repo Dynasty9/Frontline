@@ -9,19 +9,19 @@
   "before_ref": "e1afab9b8",
   "sources": [
     {
-      "file": "photographed-rooms-behind-windows/close-day-after.jpg",
+      "file": "changelog/unreleased/photographed-rooms-behind-windows/close-day-after.jpg",
       "sha256": "a454bb6f842e39e459f9aa3cb352bde01c29689834d54c52a233c962a8662813"
     },
     {
-      "file": "photographed-rooms-behind-windows/close-day-before.jpg",
+      "file": "changelog/unreleased/photographed-rooms-behind-windows/close-day-before.jpg",
       "sha256": "cf174232ed3662bb3bd4e23269b323466459d5dfd46fae9e40f6fb11fba55241"
     },
     {
-      "file": "photographed-rooms-behind-windows/close-night-after.jpg",
+      "file": "changelog/unreleased/photographed-rooms-behind-windows/close-night-after.jpg",
       "sha256": "cdc2421b4ed8dacfaf7d3d45d489574ce3e36a790d50f0022c0caff21f1acf3e"
     },
     {
-      "file": "photographed-rooms-behind-windows/close-night-before.jpg",
+      "file": "changelog/unreleased/photographed-rooms-behind-windows/close-night-before.jpg",
       "sha256": "3a302481f2da21b2396345f323eb8b6f93bf2d71ef386e9e138b6ef1f6f20bae"
     }
   ],
