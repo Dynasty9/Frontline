@@ -1,4 +1,4 @@
-// The living map behind the game's menus (scripts/ui/topo_backdrop.gd and the
+// The living map behind the game's menus (scripts/ui/menu/topo_backdrop.gd and the
 // ground's constants from topo_survey.gd), drawn behind the site's pages: fine
 // contours with every fifth an index contour, a map grid with a cross at each
 // corner and a ruler round the margins, the lines tinted in colours that

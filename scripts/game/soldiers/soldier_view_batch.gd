@@ -61,8 +61,10 @@ const LOADING_BAKING_MAX := 32
 ## own aren't yet: a few pixels tall at that range, for a few frames.
 var _stand_in := {}
 var _detail_frame := -1
-var _detail_count := 0
-const DETAIL_BUILDS := 1
+var _detail_spent := 0
+## How long a frame may spend making men's own close-up models (some 4 ms a
+## man), a step at a time (SoldierModel.step): it always makes one step.
+const DETAIL_US := 1000
 var _active: Array[DrawGroup] = []
 ## The shapes of men out of the camera's sight behind buildings and trees
 ## (UnitSilhouette), drawn from the same poses, close men's too.
@@ -112,19 +114,21 @@ func warming() -> bool:
 	return not _warmup.is_empty() or not _baking.is_empty()
 
 
-## Whether a man may have his full model built this frame: one a frame (a
-## full model, the skinned character with its rifle and clips, is some 25 ms;
-## two in a frame was a stutter each time a squad walked up to the camera).
-## The rest stand in the shared distant figures a frame or two longer.
-func acquire_detail_slot() -> bool:
+## Whether a man may make the next step of his own model this frame: one
+## step at least, more while the frame's DETAIL_US last. (A whole man in one
+## frame was a stutter each time a squad walked up to the camera.) Men whose
+## models aren't whole stand in the shared distant figures meanwhile.
+func may_make_model() -> bool:
 	var frame := Engine.get_process_frames()
 	if frame != _detail_frame:
 		_detail_frame = frame
-		_detail_count = 0
-	if _detail_count >= DETAIL_BUILDS:
-		return false
-	_detail_count += 1
-	return true
+		_detail_spent = 0
+	return _detail_spent < DETAIL_US
+
+
+## The time a step of a man's model took (may_make_model).
+func made_model(usec: int) -> void:
+	_detail_spent += usec
 
 
 func _ready() -> void:

@@ -267,4 +267,89 @@ impl LandformRowsNative {
         }
         result
     }
+
+    /// PhysicsFx._tile_heights for the samples no trench cuts: the deformed
+    /// ground (`dh`, `dn` a side, `dres` samples a metre) every whole metre of
+    /// a `side` by `side` tile whose first sample is at whole metres
+    /// (`x0`, `z0`) from the map's corner, `half` the map's half-width and
+    /// `h` the height grid's. The same sums in the same order and precision as
+    /// the script: doubles, stored as f32. Returns nothing if `dh` is too small.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn tile_heights(
+        &self,
+        dh: PackedFloat32Array,
+        dn: i64,
+        dres: f64,
+        half: f64,
+        h: f64,
+        x0: i64,
+        z0: i64,
+        side: i64,
+    ) -> PackedFloat32Array {
+        let g = dh.as_slice();
+        if dn < 2 || side <= 0 || g.len() < (dn * dn) as usize {
+            return PackedFloat32Array::new();
+        }
+        let n = dn as usize;
+        let side = side as usize;
+        let last = dn - 2;
+        // (GDScript: clampi(floori(f), 0, dn - 2), then clampf(f - c, 0, 1))
+        let cell = |f: f64| -> (usize, f64) {
+            let c = (f.floor() as i64).clamp(0, last);
+            (c as usize, clampf(f - c as f64, 0.0, 1.0))
+        };
+        let cols: Vec<(usize, f64)> = (0..side)
+            .map(|x| cell(((x0 + x as i64) as f64 - half + h) * dres - 0.5))
+            .collect();
+        let mut out = PackedFloat32Array::new();
+        out.resize(side * side);
+        let o = out.as_mut_slice();
+        for z in 0..side {
+            let (cz, tz) = cell(((z0 + z as i64) as f64 - half + h) * dres - 0.5);
+            let row = cz * n;
+            for (x, &(cx, tx)) in cols.iter().enumerate() {
+                let i = row + cx;
+                o[z * side + x] = lerpf(
+                    lerpf(g[i] as f64, g[i + 1] as f64, tx),
+                    lerpf(g[i + n] as f64, g[i + n + 1] as f64, tx),
+                    tz,
+                ) as f32;
+            }
+        }
+        out
+    }
+
+    /// The samples of that tile a trench cuts: those whose texel of the
+    /// trench `mask` (`mn` a side, `res` texels a metre) is over 150, as
+    /// indices into the tile's heights (PhysicsFx._tile_heights).
+    #[func]
+    fn tile_cuts(
+        &self,
+        mask: PackedByteArray,
+        mn: i64,
+        res: i64,
+        x0: i64,
+        z0: i64,
+        side: i64,
+    ) -> PackedInt32Array {
+        let m = mask.as_slice();
+        let mut out = PackedInt32Array::new();
+        if mn <= 0 || side <= 0 || m.len() < (mn * mn) as usize {
+            return out;
+        }
+        let side_u = side as usize;
+        let cols: Vec<usize> = (0..side)
+            .map(|x| ((x0 + x) * res).clamp(0, mn - 1) as usize)
+            .collect();
+        for z in 0..side_u {
+            let pz = ((z0 + z as i64) * res).clamp(0, mn - 1) as usize * mn as usize;
+            for (x, &c) in cols.iter().enumerate() {
+                if m[pz + c] > 150 {
+                    out.push((z * side_u + x) as i32);
+                }
+            }
+        }
+        out
+    }
 }

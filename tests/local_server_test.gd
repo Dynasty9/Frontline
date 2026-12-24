@@ -14,7 +14,7 @@ func check(ok: bool, message: String) -> void:
 
 func _ready() -> void:
 	# The real menu must not mistake the private connection for a cancelled join.
-	var menu := load("res://scripts/ui/menu.gd").new() as Control
+	var menu := load("res://scripts/ui/menu/menu.gd").new() as Control
 	add_child(menu)
 	Net.game_start.connect(_started)
 	Net.net_error.connect(func(_message): error_seen = true)

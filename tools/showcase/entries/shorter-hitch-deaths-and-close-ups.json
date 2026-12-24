@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/shorter-hitch-deaths-and-close-ups.md",
+  "summary": "Ragdoll joints are made once, and a soldier's close-up model is made a step a frame within a millisecond, so deaths and squads walking up to the camera hitch less.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix with nothing to see: bodies fall the same and men look the same (proved by pose and model comparisons), only the frames are shorter.",
+  "source_ref": "dines/project-thread-j9kl9t: ragdoll joints on the physics server, close-up models made in steps",
+  "sources": [],
+  "output": null
+}

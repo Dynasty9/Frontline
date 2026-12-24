@@ -1282,9 +1282,11 @@ func apply_settings() -> void:
 	var sh := int(s.get_v("shadows"))
 	sun.shadow_enabled = sh > 0
 	# Blending the cascades filters the shadow in two of them for every pixel in
-	# the band where one hands over to the next, about 0.6 ms a frame at 1080p;
-	# below Ultra that hand-over is a line instead of a fade.
-	sun.directional_shadow_blend_splits = sh >= 3
+	# the band where one hands over to the next: 0.8 ms a frame at 1728x1080 on
+	# the Mac at Cinematic. Off at every level: with the cascades fitted to the
+	# view and soft-filtered, a film zooming 40 to 120 m through the hand-overs
+	# showed no line nor step in sharpness against the blended one.
+	sun.directional_shadow_blend_splits = false
 	match sh:
 		1:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -1298,8 +1300,12 @@ func apply_settings() -> void:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 			sun.directional_shadow_max_distance = 1200.0
 			sun.light_angular_distance = _sun_soft()
+	# (Ultra and Cinematic too take the sun's soft shadows at medium: the high
+	# filter's extra taps cost 0.9 ms a frame at 1728x1080 on the Mac, and its
+	# penumbrae, enlarged three times round trees, bushes, trenches and rocks,
+	# came out the same)
 	RenderingServer.directional_soft_shadow_filter_set_quality(
-		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][sh])
+		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sh])
 	# the cascades' own splits; the adaptive fit (_fit_shadows) moves them next frame
 	sun.directional_shadow_split_1 = 0.1
 	sun.directional_shadow_split_2 = 0.2
@@ -1318,7 +1324,9 @@ func apply_settings() -> void:
 	_apply_cinematic()
 	passes.apply_ssgi()
 	passes.apply_contact()
-	RenderingServer.environment_set_volumetric_fog_volume_size(128 if sh >= 3 else 96, 96 if sh >= 3 else 64)
+	# (96 x 64 froxels at every level: 128 x 96 cost 0.8 ms a frame at 1728x1080
+	# on the Mac and the glow and haze round fires at dusk came out the same)
+	RenderingServer.environment_set_volumetric_fog_volume_size(96, 64)
 	post_layer.visible = s.get_v("post")
 	cam_attr.dof_blur_far_enabled = s.get_v("dof")
 	cam_attr.dof_blur_near_enabled = s.get_v("dof")

@@ -51,3 +51,14 @@ func test_a_saved_high_takes_fsr_2() -> void:
 	eq(int(_read("custom_msaa.cfg").v.upscaler), 1, "and its upscaler")
 	_write("high_v4.cfg", {"preset": "high", "aa": 5, "upscaler": 1, "cfg_version": 4})
 	eq(int(_read("high_v4.cfg").v.aa), 5, "a setup saved since is left alone")
+
+
+## (and Ultra's and Cinematic's texture filtering, 16x to 8x)
+func test_a_saved_cinematic_filters_8x() -> void:
+	for p: String in ["ultra", "cinematic"]:
+		_write("%s_v4.cfg" % p, {"preset": p, "aniso": 4, "cfg_version": 4})
+		eq(int(_read("%s_v4.cfg" % p).v.aniso), 3, "%s saved at 16x takes 8x" % p)
+	_write("custom_16x.cfg", {"preset": "custom", "aniso": 4, "cfg_version": 4})
+	eq(int(_read("custom_16x.cfg").v.aniso), 4, "a custom setup keeps its 16x")
+	_write("cinematic_v5.cfg", {"preset": "cinematic", "aniso": 4, "cfg_version": 5})
+	eq(int(_read("cinematic_v5.cfg").v.aniso), 4, "a setup saved since is left alone")
