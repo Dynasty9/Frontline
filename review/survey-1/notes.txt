@@ -1,6 +1,6 @@
 Visual artifact survey 1, Cinematic, 24 Dec 2026, Mac (M4 Pro)
 
-Commit 6fca74aa1. Rendered at 1728x1080 with seed 3, saved at 1600 wide, JPEG quality 90. Sound was sent to a dummy driver.
+Commit 6fca74aa1 (scene 14: 373bb1ed3, JPEG quality 85). Rendered at 1728x1080 with seed 3, saved at 1600 wide, JPEG quality 90. Sound was sent to a dummy driver.
 _0, _1, _2 are three shots about 0.5 s apart. Every still was looked at full size. The red FPS counter at top right is the game's own overlay; --nohud leaves it on.
 No causes are given, only what shows.
 
@@ -19,6 +19,7 @@ COMMANDS (GODOT = Godot 4.8, each through: python3 tools/machine_queue.py run re
 11-trenches-dawn: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=trenches --mood=dawn --screenshot=/Users/alex/Documents/fl-survey/11-trenches-dawn.png --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
 12-burn-night: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=burn --mood=night --screenshot=/Users/alex/Documents/fl-survey/12-burn-night.png --shot-at=25 --shots=3 --shot-every=0.5 --quit-after=28
 13-desert-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --biome=desert --mood=day --focus-town --zoom=60 --screenshot=/Users/alex/Documents/fl-survey/13-desert-day.png --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+14-marsh-dawn (373bb1ed3): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --biome=marsh --mood=dawn --zoom=60 --shots=3 --shot-every=0.5 --screenshot=/Users/alex/Documents/fl-survey/14-marsh-dawn.png --shot-at=40 --quit-after=43
 
 WHAT I SAW, per scene (positions are x,y pixels in the 1600x1000 JPEG)
 
@@ -118,3 +119,12 @@ WHAT I SAW, per scene (positions are x,y pixels in the 1600x1000 JPEG)
   DEFECT (minor) stray single dashes of paint in the crossroads: (910,511) and (782,581).
   DEFECT (minor) rubble in the ruined shop, (1310,750), is flat overlapping sheets of grey with straight edges and no height.
   Shop signs carry made-up letters, as in scene 4. Zebra crossings, kerbs, roofs, square, trees and shadows clean. No flicker between the three.
+
+14-marsh-dawn_0, _1, _2 (made later, at 373bb1ed3; the camera moves with the battle, so shots cannot be compared for flicker)
+  This view shows a farm and a road, no open water or reeds, so it says little about the marsh itself.
+  DEFECT the picket fence runs out onto the road and ends there in mid-lane: _0 (990,420), _1 (940,440), _2 (912,440). A power pole stands on the road too: _0 (998,300), _2 (906,310).
+  DEFECT the soldiers are almost black, with thin black outlines round every part, like an ink drawing: _0 (940,425), _2 (810,565).
+  DEFECT (minor) the right edge of the screen, about x 1585 to 1599, is grainy and over-sharpened, with dark specks in the grass: _0 y 640 to 720, _1 y 240 to 420. The same as in scenes 10 and 11.
+  DEFECT (minor) the power lines over the road are broken into dashes: _2 (850,480).
+  DEFECT (minor) the farmhouse gable is a patchwork of flat grey and brown blocks: _0 (1380,40), _2 (1270,40).
+  Road surface, long shadows, dry grass, tractor, barn and wrecked tank clean.

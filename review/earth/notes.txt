@@ -1,0 +1,33 @@
+Thrown earth: before and after earth-clods.patch, Cinematic, 24 Dec 2026, Mac (M4 Pro)
+
+BEFORE is 373bb1ed3. AFTER is the same commit with review/earth/earth-clods.patch applied (one shader, scripts/shaders/blast_ejecta.gdshader). The patch was taken off again afterwards.
+Rendered at 1728x1080 with seed 3. The full pictures are saved at 1600x1000, JPEG quality 85. The -crop pictures are one burst at the size it was rendered, 300x300 from (430,180) of the 1728x1080 picture.
+No SHADER ERROR or SCRIPT ERROR in any log.
+The bursts do not fall at exactly the same moment in each run (earth-day-after caught a fireball that earth-day-before did not), so the shapes of single bursts differ for that reason too. One still each: whether the earth swims or flickers in motion cannot be judged from these.
+
+COMMANDS (GODOT = Godot 4.8, each through: python3 tools/machine_queue.py run render --label NAME -- ...)
+
+earth-day-before (373bb1ed3): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=shelling --static --focus=-2,-8 --zoom=46 --pitch=-38 --set=dof:false --mood=day --screenshot=/Users/alex/Documents/fl-earth/earth-day-before.png --shot-at=20 --quit-after=22
+earth-dusk-before (373bb1ed3): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=shelling --static --focus=-2,-8 --zoom=46 --pitch=-38 --set=dof:false --mood=dusk --screenshot=/Users/alex/Documents/fl-earth/earth-dusk-before.png --shot-at=20 --quit-after=22
+earth-day-after (373bb1ed3 + earth-clods.patch): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=shelling --static --focus=-2,-8 --zoom=46 --pitch=-38 --set=dof:false --mood=day --screenshot=/Users/alex/Documents/fl-earth/earth-day-after.png --shot-at=20 --quit-after=22
+earth-dusk-after (373bb1ed3 + earth-clods.patch): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=shelling --static --focus=-2,-8 --zoom=46 --pitch=-38 --set=dof:false --mood=dusk --screenshot=/Users/alex/Documents/fl-earth/earth-dusk-after.png --shot-at=20 --quit-after=22
+
+WHAT I SAW (positions are x,y pixels in the 1600x1000 JPEG)
+
+In short: better in both lights, and nothing clearly worse, but it does not read as clods yet. It went from combed hair to ragged, torn clumps, closer to dirty smoke than to lumps of soil.
+
+BETTER
+  The long parallel hairs are mostly gone. Before, day: the left burst (530,300) and the curtain at (1230,210). Before, dusk: (530,310), (945,240) and (1205,250).
+  Edges are uneven and broken into lobes instead of a fringe of even strands: day after (760,200) and (815,320), dusk after (765,215).
+  In the crops the left burst was a combed head of hair and is now a torn column with gaps in it.
+  Before, dusk, the curtain at (1205,310) ended in a level cut; nothing like it shows on that burst after.
+
+NOT FIXED
+  No single clods can be made out. The pieces are soft smudges, without lit and shaded sides.
+  Shorter strands remain on the thin outer sheets: day after (930,255), dusk after (600,320) and (1010,240).
+  The dense parts are still one flat brown with no shading inside: day after (1150,210), dusk after (1010,320) and (1150,240).
+  A small sheet at the upper left still ends in a ragged cut: before and after alike, day (685,212), dusk (690,215).
+
+POSSIBLY WORSE (minor)
+  Some edges now have a fine feathery fringe, like fur: dusk after (1170,270).
+  A small loose strip of dark flecks hangs by itself: dusk after (1205,305). A similar strip was there before in daylight, (1190,280), so it may not be new.

@@ -6,7 +6,7 @@ Rendered at 1728x1080 with seed 3, saved at 1600x1000, JPEG quality 85. One stil
 No SHADER ERROR or SCRIPT ERROR in any log. The red FPS counter is the game's own overlay.
 The camera stands a little differently in each run, so before and after do not line up exactly.
 
-NOT DONE YET: dry-town (the crossroads in dry weather). The Mac fell to 5.2 GB free, below the 6 GB limit, so it was not started.
+The dry-town picture was made later, at 373bb1ed3 (the street and sky shading is the same as at 872614da3).
 
 COMMANDS (GODOT = Godot 4.8, each through: python3 tools/machine_queue.py run render --label NAME -- ...)
 
@@ -19,7 +19,7 @@ clouds-day-after (4fcb9f07e): $GODOT --path . --resolution 1728x1080 --audio-dri
 rain-sky-after (4fcb9f07e): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=rain --focus-town --zoom=120 --pitch=-8 --screenshot=/Users/alex/Documents/fl-snow-clouds/rain-sky-after.png --shot-at=30 --quit-after=33
 snow-town-after (872614da3): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=snow --focus-town --zoom=60 --screenshot=/Users/alex/Documents/fl-snow-clouds/snow-town-after.png --shot-at=40  --quit-after=43
 snow-close-after (872614da3): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=snow --focus-town --zoom=34 --screenshot=/Users/alex/Documents/fl-snow-clouds/snow-close-after.png --shot-at=40  --quit-after=43
-dry-town-after (872614da3): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=day --focus-town --zoom=34 --screenshot=/Users/alex/Documents/fl-snow-clouds/dry-town-after.png --shot-at=40  --quit-after=43
+dry-town-after (373bb1ed3): $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=day --focus-town --zoom=34 --screenshot=/Users/alex/Documents/fl-snow-clouds/dry-town-after.png --shot-at=40 --quit-after=43
 
 WHAT I SAW (positions are x,y pixels in the 1600x1000 JPEG)
 
@@ -53,3 +53,9 @@ clouds-day
 
 rain-sky (after only)
   Clean. A closed grey sky with soft bright gaps, no straight walls and no holes. The wet road and its reflections look right.
+
+dry-town (after only, 373bb1ed3)
+  CLEAN. The middle of the crossroads is normal dry asphalt, the same grey and grain as the streets that meet it: no pale or odd-coloured square, no stripes, no seam at any of the four sides or the corners. Looked at close up, (500 to 1200, 310 to 800).
+  Zebra crossings, parking lines, manhole cover and kerbs are in place and crisp.
+  LEFT (minor) stray single dashes of paint, (822,398) and (975,517), as in the desert town.
+  LEFT (minor) a road repair patch lies half under the top zebra crossing, (865,360); its outline shows between the bars.
