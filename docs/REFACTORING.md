@@ -100,7 +100,11 @@ plays exactly as before, and determinism holds.
   into a class per kind.
 - **Long builder functions** in the model scripts (a vehicle's `_abrams`, a
   building's `dress`) read top to bottom as the model is put together; they are
-  split only alongside work on the models themselves.
+  split only alongside work on the models themselves. A file holding several
+  vehicles' builders is split into one file per vehicle, the parts several of
+  them use staying behind: `VmCore` keeps the core roster's key table and
+  shared parts, and `VmAbrams`, `VmT55`, `VmHilux`, `VmHumvee`, `VmBtr80`,
+  `VmBradley`, `VmCoreHelis` and `VmM35` build one vehicle each.
 
 ## How a step is checked
 

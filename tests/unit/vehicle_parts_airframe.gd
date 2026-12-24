@@ -122,12 +122,12 @@ func test_helicopter_gear_dispensers_formation_lights_receptacles_bombs_and() ->
 			VmHeli._tube(o, o.root, Vector3(-0.8, 1.0, -3.65), Vector3(-1.32, 0.48, -3.2), 0.07, "gunmetal_w", null, 8)
 			VmHeli._tube(o, o.root, Vector3(-0.85, 1.55, -3.4), Vector3(-1.3, 0.55, -3.22), 0.06, "steel", null, 8),
 			Vector3(-0.8, 1.0, -3.65), Vector3(-0.85, 1.55, -3.4), Vector3(-1.38, 0.42, -3.2), Vector2(0.42, 0.28), 0.07, 0.06)
-		# VmCore._apache: trailing arms off the avionics bays
+		# VmCoreHelis.apache: trailing arms off the avionics bays
 		gear(burnt, "apache gear", func(o: VehicleModels, _wp: Node3D) -> void:
 			VmHeli._tube(o, o.root, Vector3(0.8, 1.02, -3.55), Vector3(1.08, 0.4, -3.05), 0.07, "gunmetal_w", null, 8)
 			VmHeli._tube(o, o.root, Vector3(0.84, 1.5, -3.2), Vector3(1.06, 0.5, -3.08), 0.055, "steel", null, 8),
 			Vector3(0.8, 1.02, -3.55), Vector3(0.84, 1.5, -3.2), Vector3(1.12, 0.34, -3.05), Vector2(0.34, 0.22), 0.07, 0.055)
-		# VmCore._blackhawk: the drag beam, the strut and its shock absorber
+		# VmCoreHelis.blackhawk: the drag beam, the strut and its shock absorber
 		gear(burnt, "black hawk gear", func(o: VehicleModels, _wp: Node3D) -> void:
 			VmHeli._tube(o, o.root, Vector3(0.8, 0.66, -4.35), Vector3(1.38, 0.4, -3.95), 0.07, "gunmetal_w", null, 8)
 			VmHeli._tube(o, o.root, Vector3(1.12, 1.35, -3.8), Vector3(1.4, 0.5, -3.92), 0.08, "gunmetal_w", null, 8)
@@ -257,7 +257,7 @@ func test_helicopter_gear_dispensers_formation_lights_receptacles_bombs_and() ->
 				o._box(t, Vector3(0.2, 0.3, 0.7), Vector3(s * 0.25, -0.34, 0.05), "aircraft", DRAB), at)
 		turret(burnt, "kajman turret", old_turret, at, func(k2: VehicleModels, t: Node3D) -> void:
 			VehicleAircraft.chin_turret(k2, t, Vector3.ZERO, Vector2(0.26, 0.3), 0.16, Vector3(0, -0.36, -0.2), Vector3(0.24, 0.24, 0.9), "aircraft", DRAB, 0.0, Vector3(0.2, 0.3, 0.7)), 0.03)
-		# VmCore._apache (M230): the feed box on the right becomes the feeder and chute
+		# VmCoreHelis.apache (M230): the feed box on the right becomes the feeder and chute
 		at = Vector3(0, 0.92, -3.85)
 		old_turret = old_bounds(func(o: VehicleModels, t: Node3D) -> void:
 			o._cyl(t, 0.24, 0.28, 0.16, Vector3(0, 0.02, 0), Vector3.ZERO, "aircraft", DRAB, 12)
