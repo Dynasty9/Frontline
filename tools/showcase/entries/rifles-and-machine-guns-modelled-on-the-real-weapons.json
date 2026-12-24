@@ -1,0 +1,12 @@
+{
+  "entry": "changelog/unreleased/rifles-and-machine-guns-modelled-on-the-real-weapons.md",
+  "summary": "Small arms are baked triangle parts (BakedParts, assets/arms) in SoldierModel and CommanderHands instead of boxes and cylinders built in code.",
+  "medium": "text",
+  "stage": "scripts/ui/debug/soldier_sheet.gd",
+  "rationale": "Appearance change: matched before and after stills at Cinematic are being rendered.",
+  "rendered_on": null,
+  "source_ref": null,
+  "before_ref": null,
+  "sources": [],
+  "output": null
+}
