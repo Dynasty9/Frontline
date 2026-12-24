@@ -18,6 +18,9 @@ static func build(k: VehicleModels, team: int) -> void:
 		mat = "camo_tank_rebel"
 		col = null
 	VehiclePhotoBody.add(k, "hellcat", col if col is Color else Color.WHITE, {"camo": mat} if col == null else {})
+	# (the body has the pipes in it: their mouths, for the heat over them)
+	for s: float in [-1.0, 1.0]:
+		k.exhaust_at(k.root, Vector3(s * 0.98, 2.62, 1.1), Vector3(s * 0.7, 0, 0.7))
 	VmHeli._aircrew(k, m, [Vector3(0.4, 2.05, -3.75), Vector3(-0.4, 2.05, -3.75)] as Array[Vector3])
 	VehicleRotors.mast(k, m, Vector3(0, 3.12, -0.7), 0.14, 0.18, 0.45, [Vector2(3.02, 0.3)])
 	# the sensor turret standing on its neck on the nose, pitots, wire cutters

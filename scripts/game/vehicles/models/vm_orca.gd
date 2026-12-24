@@ -19,6 +19,9 @@ static func build(k: VehicleModels, team: int, armed: bool) -> void:
 	elif team != 1:
 		col = VmHeli.NATO_GREY
 	VehiclePhotoBody.add(k, "orca", col if col is Color else Color.WHITE, {"camo": mat} if col == null else {})
+	# (the body has the pipes in it: their mouths, for the heat over them)
+	for s: float in [-1.0, 1.0]:
+		k.exhaust_at(k.root, Vector3(s * 0.85, 2.45, 1.6), Vector3(s * 0.7, -0.1, 0.8))
 	VmHeli._aircrew(k, m, [Vector3(0.4, 1.95, -3.75), Vector3(-0.4, 1.95, -3.75)] as Array[Vector3])
 	for s: float in [-1.0, 1.0]:
 		VmPlane.nav_light(k, m, Vector3(s * 0.96, 1.3, -3.6), Vector3(0.05, 0.06, 0.06), s)

@@ -18,6 +18,8 @@ static func build(k: VehicleModels, team: int, rng_seed: int, v: int) -> void:
 		mat = "car_paint"
 		col = [Color(0.2, 0.3, 0.42), Color(0.75, 0.72, 0.65), Color(0.34, 0.17, 0.14), Color(0.55, 0.52, 0.45)][rng_seed % 4]
 	VehiclePhotoBody.add(k, "hummingbird", col if col is Color else Color.WHITE, {"camo": mat} if col == null else {})
+	# (the body has the pipe in it: its mouth, for the heat over it)
+	k.exhaust_at(k.root, Vector3(0, 1.33, 1.36), Vector3(0, -0.2, 1))
 	VmHeli._aircrew(k, m, [Vector3(0.3, 1.6, -1.15), Vector3(-0.3, 1.6, -1.15)] as Array[Vector3], Color(0.13, 0.135, 0.14) if v == 2 else Color(0.3, 0.31, 0.28), Color(0.22, 0.25, 0.31) if v == 2 else Color(0.4, 0.42, 0.33))
 	VehicleRotors.mast(k, m, Vector3(0, 2.36, -0.25), 0.1, 0.12, 0.38, [Vector2(2.38, 0.2)])
 	var boom := VmHeli._tube_skin(Vector3(0, 1.64, 1.2), Vector3(0, 1.76, 4.8), 0.2, 0.1)

@@ -18,6 +18,10 @@ static func build(k: VehicleModels, team: int) -> void:
 		lo = ["aircraft", VmHeli.CSAT_SAND]
 		hi = ["aircraft", VmHeli.CSAT_SAND.darkened(0.12)]
 	VehiclePhotoBody.add(k, "mohawk", hi[1])
+	# (the body has the pipes in it: their mouths, for the heat over them)
+	for s: float in [-1.0, 1.0]:
+		k.exhaust_at(k.root, Vector3(s * 1.42, 3.3, -1.0), Vector3(s * 0.7, 0.1, 0.7))
+	k.exhaust_at(k.root, Vector3(-0.6, 3.75, 2.3), Vector3(-0.4, 0.1, 0.9))
 	VmHeli._aircrew(k, m, [Vector3(0.6, 2.35, -8.2), Vector3(-0.6, 2.35, -8.2)] as Array[Vector3])
 	# the twin-wheel main gear under the sponsons, the twin nosewheel
 	for s: float in [-1.0, 1.0]:

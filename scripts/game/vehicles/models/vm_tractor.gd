@@ -18,6 +18,8 @@ static func build(k: VehicleModels) -> void:
 	var fr := 0.44
 	var fy := 0.46
 	VehiclePhotoBody.add(k, "tractor", Color.WHITE)
+	# (the body has the pipe in it: its mouth, for the heat over it)
+	k.exhaust_at(k.root, Vector3(0.22, 2.83, -0.62), Vector3.UP)
 	# wheels: small fronts, big rears with chevron lugs
 	for s: float in [-1.0, 1.0]:
 		k._wheel(m, Vector3(s * 0.72, fy, zf), fr, 0.2, "paint", red)

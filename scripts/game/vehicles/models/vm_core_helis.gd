@@ -34,6 +34,9 @@ static func apache(k: VehicleModels, team: int) -> void:
 	var mat := "aircraft"
 	var col: Color = HELO_DRAB if team != 1 else HELO_SAND
 	VehiclePhotoBody.add(k, "gunship", col, {}, 0.0, false, b)
+	# (the body has the pipes in it: their mouths, for the heat over them)
+	for s: float in [-1.0, 1.0]:
+		k.exhaust_at(k.root, Vector3(s * 0.84, 1.55, 1.33), Vector3(s * 0.4, -0.2, 0.9))
 	VmHeli._aircrew(k, b, [Vector3(0, 1.95, -4.15), Vector3(0, 2.4, -2.75)] as Array[Vector3])
 	# --- stub wings: Hellfires outboard, rocket pods inboard, rails at the tips
 	for s: float in [-1.0, 1.0]:
