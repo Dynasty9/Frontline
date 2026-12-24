@@ -193,7 +193,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 					ab_gp = world.cam.ground_point(mb.position)
 					return
 				if ability != "":
-					_use_ability()
+					PlayerOrders.use_ability(self)
 					return
 				if order_mode != "":
 					_begin_order(mb, true)
@@ -214,7 +214,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 				if FM_ABILITIES.has(ability):
 					var to := fm_line_end()
 					ab_drag = false
-					_use_ability_at(ab_gp, to)
+					PlayerOrders.use_ability_at(self, ab_gp, to)
 				else:
 					_call_support()
 				ab_drag = false
@@ -426,10 +426,10 @@ func _order_key(act: String) -> bool:
 				cancel_modes()
 				order_mode = "intent:" + act.trim_prefix("intent_")
 		"demolish":
-			if not sel_squads.is_empty() and _has_engineers():
+			if not sel_squads.is_empty() and PlayerOrders.has_engineers(self):
 				ability = "blow_bridge"
 		"rig_bridge":
-			if not sel_squads.is_empty() and _has_engineers():
+			if not sel_squads.is_empty() and PlayerOrders.has_engineers(self):
 				ability = "rig_bridge"
 		"fire_mission":
 			if aiming_fire_mission():
@@ -809,26 +809,9 @@ func fm_step_rounds(step: int) -> void:
 	Sfx.ui("click")
 
 
-## A fire_mission command's laying: its target, sheaf, rounds and, for a
-## line, where the line ends.
-func fm_command(gp: Vector3, to: Vector3) -> Dictionary:
-	var cmd := {"t": "fire_mission", "pos": gp, "rounds": fm_rounds_now()}
-	if to != Vector3.INF:
-		cmd["sheaf"] = FireMission.LINE
-		cmd["to"] = to
-	else:
-		cmd["sheaf"] = fm_sheaf_now()
-	return cmd
-
-
 ## A battery's laying for a support call (empty for anything else).
 func battery_lay() -> Dictionary:
-	if not FireMission.BATTERIES.has(ability.get_slice(":", 1)):
-		return {}
-	var to := fm_line_end()
-	if to != Vector3.INF:
-		return {"sheaf": FireMission.LINE, "to": to}
-	return {"sheaf": fm_sheaf_now()}
+	return PlayerOrders.battery_lay(self)
 
 
 func cancel_modes() -> void:
@@ -923,7 +906,7 @@ func _box_select(a: Vector2, b: Vector2, add: bool) -> void:
 	PlayerPicking.box_select(self, a, b, add)
 
 
-# --- orders ------------------------------------------------------------------------------
+# --- orders (the orders themselves: PlayerOrders) ---------------------------------------
 
 func _begin_order(mb: InputEventMouseButton, left: bool) -> void:
 	rmb = true
@@ -945,7 +928,7 @@ func _end_order(pos: Vector2) -> void:
 	var kind := order_mode
 	if kind == "" and rmb_ctrl:
 		kind = "assault"
-	_order(rmb_start, rmb_shift, face, kind)
+	PlayerOrders.order(self, rmb_start, rmb_shift, face, kind)
 	if not rmb_shift:
 		order_mode = ""
 
@@ -959,159 +942,8 @@ func drag_face() -> Vector3:
 	return Vector3.ZERO
 
 
-func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -> void:
-	if not can_command():
-		return
-	var gp := world.cam.ground_point(screen)
-	if sel_unit != 0:
-		_unit_order(screen, gp, shift, face_in)
-		return
-	if not has_units():
-		var st := world.entity(sel_structure) as Structure
-		if st and st.team == world.local_team and Defs.BUILDINGS.get(st.skind, {}).has("produces"):
-			world.send_cmd({"t": "rally", "building": sel_structure, "pos": gp})
-			_marker(gp, Color(0.4, 1.0, 0.4))
-		return
-	if kind.begins_with("intent:"):
-		# command by intent: the XO places them and carries it out (see Delegation)
-		world.send_cmd({"t": "delegate", "intent": kind.trim_prefix("intent:"), "squads": sel_squads, "vehicles": sel_vehicles, "pos": gp, "face": face_in})
-		_marker(gp, UiKit.ACCENT)
-		Sfx.ui("click")
-		return
-	if kind == "rope":
-		# transport helicopters hover over the spot and their men go down the ropes
-		world.send_cmd({"t": "rope", "vehicles": sel_vehicles, "pos": gp})
-		_marker(gp, Color(0.6, 0.9, 1.0))
-		Sfx.ui("click")
-		return
-	var tgt := pick(screen)
-	# (GDScript doesn't narrow a type on `is`: name each kind the target can be)
-	var tst := tgt as Structure
-	var tv := tgt as Vehicle
-	var lt := world.local_team
-	if tst and tst.skind == StructureKind.TOWN and tst.team != lt:
-		# a town that isn't ours: go and take it - fight in if the enemy holds
-		# it, then hold its ground until the flag is ours
-		world.send_cmd({"t": "assault" if tst.team >= 0 else "defend", "squads": sel_squads, "vehicles": sel_vehicles, "pos": tst.zone_c})
-		_marker(tst.zone_c, Color(1.0, 0.85, 0.3))
-		Sfx.ui("click")
-		return
-	if tgt and tgt.is_hostile_to(lt) and tgt.seen_by_local():
-		var ok := true
-		var ts := tgt as Soldier
-		if ts and ts.life != Soldier.Life.ALIVE and ts.life != Soldier.Life.DOWNED:
-			ok = false
-		if tst and tst.skind in [StructureKind.MINES]:
-			ok = false
-		if ok:
-			world.send_cmd({"t": "attack", "squads": sel_squads, "vehicles": sel_vehicles, "target": tgt.eid})
-			_marker(tgt.position, Color(1.0, 0.3, 0.25))
-			Sfx.ui("click")
-			return
-	if tst and tst.skind == StructureKind.BRIDGE and tst.needs_work() and not sel_squads.is_empty():
-		world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
-		_marker(tgt.position, Color(1.0, 0.85, 0.3))
-		Sfx.ui("click")
-		return
-	if Vantage.is_vantage(tgt) and not sel_squads.is_empty() and not tgt.is_hostile_to(lt):
-		# a tower to climb (whoever's it is): men up it
-		world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
-		_marker(Vantage.foot(tst), Color(0.6, 0.9, 1.0))
-		Sfx.ui("click")
-		return
-	if tst and tst.team == lt and not sel_squads.is_empty():
-		# (a dug trench that's been knocked about is still a trench to get
-		# into: a click on it is a move into it, not a call for shovels)
-		if tst.needs_work() and not (tst.skind == StructureKind.TRENCH and tst.built):
-			world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
-			_marker(tgt.position, Color(1.0, 0.85, 0.3))
-			Sfx.ui("click")
-			return
-		if tst.skind in [StructureKind.TUNNEL, StructureKind.MG_NEST, StructureKind.WATCHTOWER]:
-			world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
-			_marker(tgt.position, Color(0.6, 0.9, 1.0))
-			Sfx.ui("click")
-			return
-		# a dugout's doorway (anywhere else on a trench is a place to move to)
-		if tst.skind == StructureKind.TRENCH and TrenchNet.has_dugout(tst) and Defs.flat(world.cam.ground_point(screen) - TrenchNet.dugout_door(tst)).length() < 1.6:
-			world.send_cmd({"t": "enter", "squads": sel_squads, "target": tst.eid})
-			_marker(TrenchNet.dugout_door(tst), Color(0.6, 0.9, 1.0))
-			Sfx.ui("click")
-			return
-	if tv and tv.team == lt and not sel_vehicles.is_empty() and sel_squads.is_empty():
-		# a lift helicopter picks up one of our vehicles on its sling
-		for id: Variant in sel_vehicles:
-			var hv := world.entity(id) as Vehicle
-			if hv and hv.base() == "lift_heli" and int(hv.vdef.get("sling", -1)) >= tv.weight() and not tv.is_heli() and not tv.is_boat() and tv != hv:
-				world.send_cmd({"t": "sling", "vehicles": [hv.eid], "target": tv.eid})
-				# Show the order just outside the load, where the hull cannot hide it.
-				var hull: Vector3 = tv._hull_size()
-				_marker(tv.position, Color(0.6, 0.9, 1.0), maxf(0.8, 0.56 * maxf(hull.x, hull.z)))
-				Sfx.ui("click")
-				return
-	if tv and tv.team == lt and not sel_squads.is_empty() and tv.seats() > 0 and tv.health_frac() > 0.3 \
-			and not (tv.is_heli() and tv.position.y - world.ground_y(tv.position) > 1.0) and not _has_engineers():
-		world.send_cmd({"t": "board", "squads": sel_squads, "target": tv.eid})
-		_marker(tv.position, Color(0.6, 0.9, 1.0))
-		Sfx.ui("click")
-		return
-	if tv and tv.team == lt and not sel_squads.is_empty() and (tv.health_frac() < 0.99 or (tv.flags & Vehicle.F_TRACK) != 0):
-		world.send_cmd({"t": "work", "squads": sel_squads, "target": tv.eid})
-		_marker(tv.position, Color(1.0, 0.85, 0.3))
-		return
-	var c := Vector3.ZERO
-	var n := 0
-	for s: Variant in selected_soldiers():
-		c += s.position
-		n += 1
-	for id: Variant in sel_vehicles:
-		var v := world.entity(id)
-		if v:
-			c += v.position
-			n += 1
-	var face := face_in
-	if n > 0:
-		c /= n
-		if face.length() < 0.1:
-			face = Defs.flat(gp - c).normalized()
-	var t := kind if kind != "" else "move"
-	# "faced": the facing was dragged out, so the vehicles end up that way too
-	world.send_cmd({"t": t, "squads": sel_squads, "vehicles": sel_vehicles, "pos": gp, "face": face, "mode": 1 if shift else 0,
-		"faced": face_in.length() > 0.1})
-	_marker(gp, {"assault": Color(1.0, 0.55, 0.3), "defend": Color(0.45, 0.75, 1.0)}.get(t, Color(0.5, 1.0, 0.5)))
-	Sfx.ui("click")
-
-
-## Orders for one hand-picked soldier: move (into the best cover there), attack,
-## man a weapon, or (with abilities) throw.
-func _unit_order(screen: Vector2, gp: Vector3, shift: bool, face: Vector3) -> void:
-	var tgt := pick(screen)
-	var lt := world.local_team
-	if tgt and tgt.is_hostile_to(lt) and tgt.seen_by_local():
-		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "attack", "target": tgt.eid})
-		_marker(tgt.position, Color(1.0, 0.3, 0.25))
-	elif tgt is Structure and ((tgt.team == lt and (tgt as Structure).is_mount()) or Vantage.is_vantage(tgt)):
-		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "man", "target": tgt.eid})
-		_marker(tgt.position, Color(0.6, 0.9, 1.0))
-	else:
-		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "move", "pos": gp, "face": face, "mode": 1 if shift else 0})
-		_marker(gp, Color(0.5, 1.0, 0.5))
-	Sfx.ui("click")
-
-
 func order_at(gp: Vector3) -> void:
-	if not can_command() or not has_units():
-		return
-	world.send_cmd({"t": "move", "squads": sel_squads, "vehicles": sel_vehicles, "pos": gp, "face": Vector3.ZERO, "mode": 0})
-	_marker(gp, Color(0.5, 1.0, 0.5))
-
-
-## Engineers in the selection (they'd rather repair a damaged vehicle than ride in it).
-func _has_engineers() -> bool:
-	for s: Variant in selected_soldiers():
-		if s.udef.get("engineer", false):
-			return true
-	return false
+	PlayerOrders.order_at(self, gp)
 
 
 ## Is a troop helicopter with men aboard among the selection (one that could
@@ -1132,50 +964,6 @@ func selection_has_arty() -> bool:
 	return false
 
 
-func _use_ability() -> void:
-	_use_ability_at(world.cam.ground_point(_mouse()), Vector3.INF)
-
-
-## `to`: a fire mission dragged out into a line ends there (INF: clicked).
-func _use_ability_at(gp: Vector3, to: Vector3) -> void:
-	if ability == "blow_bridge" or ability == "rig_bridge":
-		var br := bridge_at(gp)
-		if br == null or (ability == "rig_bridge" and br.armed_for(world.local_team)):
-			Sfx.ui("error")
-			return  # (still choosing: a click off any bridge doesn't spend the order)
-		if br.armed_for(world.local_team):
-			# (rigged already: the word to fire it)
-			world.send_cmd({"t": "detonate", "target": br.eid})
-		else:
-			world.send_cmd({"t": "demolish", "squads": sel_squads, "target": br.eid, "hold": ability == "rig_bridge"})
-		_marker(br.position, Color(1.0, 0.45, 0.2))
-		Sfx.ui("click")
-		ability = ""
-		return
-	var round_kind := ability.get_slice("_", 1)  # he, smoke or illum
-	var fm := fm_command(gp, to)
-	match ability:
-		"mortar_he", "mortar_smoke", "mortar_illum":
-			fm.merge({"squads": sel_squads, "kind": round_kind})
-			world.send_cmd(fm)
-		"pit_he", "pit_smoke", "pit_illum":
-			fm.merge({"building": sel_structure, "kind": round_kind})
-			world.send_cmd(fm)
-		"arty_he":
-			fm.merge({"vehicles": sel_vehicles, "kind": "he"})
-			world.send_cmd(fm)
-		"support":
-			pass
-		_:
-			if sel_unit != 0:
-				world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "throw", "pos": gp, "kind": ability})
-			else:
-				world.send_cmd({"t": "throw", "squads": sel_squads, "pos": gp, "kind": ability})
-	_marker(gp, Color(0.85, 0.85, 0.85) if round_kind in ["smoke", "illum"] else Color(1.0, 0.6, 0.2))
-	Sfx.ui("click")
-	ability = ""
-
-
 ## The standing bridge whose deck is under a point on the ground, if any (one
 ## engineers could blow).
 func bridge_at(gp: Vector3) -> Structure:
@@ -1187,7 +975,7 @@ func bridge_at(gp: Vector3) -> Structure:
 
 ## Can the selection blow a bridge (has it engineers)?
 func selection_can_demolish() -> bool:
-	return not sel_squads.is_empty() and _has_engineers()
+	return not sel_squads.is_empty() and PlayerOrders.has_engineers(self)
 
 
 func selection_has_mortar() -> bool:
