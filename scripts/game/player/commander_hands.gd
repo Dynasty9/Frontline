@@ -70,7 +70,6 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 	gun = Node3D.new()
 	rig.add_child(gun)
 	var dark := Color(0.1, 0.1, 0.1)
-	var steel := Color(0.15, 0.15, 0.15)
 	var fore := -0.3
 	var real: Dictionary = FirstPersonArms.baked(host) if host != null else {}
 	if not real.is_empty():
@@ -80,14 +79,14 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 		else:
 			_real_carbine(real)
 	elif weapon == "ak":
-		SoldierModel.akm(gun, dark, Color(0.3, 0.2, 0.12), steel)
+		SoldierModel.akm(gun, dark, Color(0.3, 0.2, 0.12))
 		sight_y = 0.064  # the notch of the rear sight and the tip of the front post
 		_iron_sights(dark)
 		optic = false
 		muzzle = Vector3(0.0, 0.0, -0.565)
 		fore = -0.25
 	else:
-		SoldierModel.m4(gun, dark, dark, steel, false, fore)
+		SoldierModel.m4(gun, dark, dark, false)
 	if real.is_empty():
 		# the hands on it, and his sleeves going back to where his arms are:
 		# the right on the grip, the left round the handguard
@@ -228,14 +227,8 @@ static func _ring_dot() -> ImageTexture:
 
 ## An AK's open sights as the eye behind them sees them: the rear leaf with
 ## its notch, and the front post between its protecting ears, the post's tip
-## in the notch on the line of the eye. (The soldier's model has a solid block
-## for the rear sight, right from across a field and a wall across the glass
-## this close: it's hidden here.)
+## in the notch on the line of the eye.
 func _iron_sights(dark: Color) -> void:
-	for m: Node in gun.get_children():
-		var mi := m as MeshInstance3D
-		if mi != null and absf(mi.position.z + 0.16) < 0.005 and mi.position.y > 0.04:
-			mi.visible = false
 	var steel := Res.mat(dark)
 	var top := sight_y
 	# the leaf, solid to a few millimetres under the line, and two cheeks
