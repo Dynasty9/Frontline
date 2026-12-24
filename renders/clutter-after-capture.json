@@ -1,0 +1,23 @@
+{
+  "cameras": {
+    "clutter": [
+      0.0,
+      0.449999988079071,
+      0.0,
+      6.64165258407593,
+      31.7403259277344
+    ]
+  },
+  "components": false,
+  "motion": false,
+  "motion_frames": 0,
+  "motion_stage": "",
+  "orbit_review": false,
+  "renderer": "forward_plus",
+  "single": true,
+  "stop_review": false,
+  "subjects": [
+    "clutter"
+  ],
+  "view_direction": "(1.0, 0.7, -1.35)"
+}
