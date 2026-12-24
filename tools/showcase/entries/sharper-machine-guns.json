@@ -5,7 +5,7 @@
   "stage": "tools/showcase/building-surfaces.tscn",
   "rationale": "Appearance change: two matched before/after stills from the studio stage, a Coalition M240B nest (mg_nest:0) and a Rebel DShK nest (hmg_nest:1), each rendered on the merge base and on this branch with the same camera (--building-match) and lighting, then cropped to the same 1200x675 region round the gun. Raw 1600x900 captures stay outside Git.",
   "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1600x900",
-  "source_ref": "78f915cd5a6da521c8a70c61840eba55525cf839",
+  "source_ref": "7344b18c82d2dacba99960ba8a23a01a14737c41",
   "before_ref": "1e30503c3e79f77da1acad8ca410aa368d4c6fc6",
   "sources": [
     {
@@ -14,7 +14,7 @@
     },
     {
       "file": "changelog/unreleased/sharper-machine-guns/mg-after.jpg",
-      "sha256": "474300e7303084a021900cc061ec9e136c26767bb26c76c53bc08b77e20ed3c7"
+      "sha256": "1d19a09fc5f8df70be0a8834e02018d38f6c2f64d715770eca0f99fec3e2ebbd"
     },
     {
       "file": "changelog/unreleased/sharper-machine-guns/hmg-before.jpg",
@@ -22,7 +22,7 @@
     },
     {
       "file": "changelog/unreleased/sharper-machine-guns/hmg-after.jpg",
-      "sha256": "042474b40fb19851a2d3f73528b94a4a77306b2ec48f6985a96a858ba84d7318"
+      "sha256": "836618bd49381684f758909cc06a3c51a3a668987568c0b8de4bc3036ea7003a"
     },
     {
       "file": "changelog/unreleased/sharper-machine-guns/capture.json",
