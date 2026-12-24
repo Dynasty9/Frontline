@@ -79,6 +79,7 @@ plays exactly as before, and determinism holds.
   lying wounded; `SoldierOrders`: a man given an order or let go of one;
   `StructureModelShare`: walls of one shape sharing one built model;
   `StructureRuin`: shell holes, a building smashed, destroyed or falling in;
+  `StructureHulk`: a parked car's or a wreck's vehicle model;
   `VehicleHits`: rounds and blasts striking a vehicle, her smoke dischargers);
   their per-frame and per-tick code stays on them. A projectile's model
   building is `ProjectileModels`, the A-10's gun run and the gunship's orbit
