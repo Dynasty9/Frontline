@@ -4876,6 +4876,54 @@ reference-counted handles taken and dropped, 0.45 us), the trench-works
 square looked up in a Godot Dictionary (0.15), and placing and turning the
 man's node (0.47).
 
+## A man's look round for a target in one native call (24 December 2026)
+
+The next stage of the soldier's tick in Rust: a man on foot's look round for
+a target (`Soldier._scan_work`) is now one call, `SightLines.search`, for
+every man who is no marksman and not on a machine-gun nest. It picks his
+contacts from the perception index (`PerceptionSearch.nearest`), drops those
+the script drops (gone, dead, downed more than 2 s since they last fired, out
+in the dark unless `Rules.seen_in_dark` says they give themselves away, asked
+only at night), looks at the first seven (`sees_man` for a soldier from his
+native row, `sees_vehicle` for a vehicle) and scores each one seen as the
+script does (downed -35, machine gunner +5, a vehicle by rockets, armour and
+an armour-piercing weapon, his current target +6). It answers the nearest
+contact's distance, the one he'd take and those he sees, in order; the
+script then reports them to his squad and handles drones and a given target
+as before. A marksman, a nest gunner, or anything the search doesn't know
+still goes through the script.
+
+What it needs of the world is handed over once: the perception index, the
+entities and `Rules.seen_in_dark` (`set_world`, again only when the world's
+index or rules change). A man's facts come from his native row, found by his
+id (`Table.by_eid`, kept by his `eid` setter): his place, life, when he last
+fired, whether he's gone and whether he's a machine gunner (`show_mg`, set
+with his `utype`). A vehicle's armour is read from its `vdef` the first time
+it's seen. The physics world and whether there's smoke are asked of the
+script (`Combat._look_ready`) once a tick, and again after
+`Combat.smoke_changed`; asked on every search they cost 4.9 us of its 28.
+
+Per search with someone in range (stress 480 + 20 combat, seed 3, timed
+inside the call): picking contacts 6.6 us for 3.6 contacts, the looks
+16.5 us. `--perf-details`, three runs each, ms a tick: the look round
+(`_scan`) 2.36 on main and 1.97 here.
+Stress battle (480 units, combat, map 2048), 12 paired runs over seeds 1-6:
+soldiers 14.3 ms a tick on main and 15.1 here, but the machine's speed
+drifted between runs (squads, which this doesn't touch, moved with soldiers
+by up to 28% in a pair). Taken against squads in the same run, soldiers
+changed by a median -0.6% (8 of 12 pairs faster), within the noise: the gain
+is the 0.4 ms in the look round. What it opens is the next stage in Rust,
+posture and what to do each tick.
+
+Five fingerprinted battles (attack s3, breach s2, tank s1, tactics s5, stress
+160) are identical to main. Test: `target_search.gd` builds a field of 260
+men (alive, downed, dead, every posture, machine gunners, some with rockets),
+12 vehicles and 30 walls, has every man look round with the script and with
+the native search, with and without smoke, and compares his target, what he
+sees, in order, and the nearest distance; it also checks that the native
+search answered for most men, since one that fails falls back to the script
+without a word.
+
 ## A man's step borrows the held ground rather than taking new handles (24 December 2026)
 
 The walking step (`SoldierBody.walk`) took a new reference-counted handle to
