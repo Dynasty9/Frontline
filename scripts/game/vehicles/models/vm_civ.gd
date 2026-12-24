@@ -89,7 +89,10 @@ static func look(key: String, rng_seed: int, is_burnt: bool) -> String:
 			paint = _paint(rng_seed, 23, false)
 		_:
 			return ""
-	return key + ("/burnt" if is_burnt else "/" + str(paint))
+	if is_burnt:
+		# (its paint is gone, but still tells which of the family cars it was)
+		return key + "/burnt" + ("/" + str(_hatch_body(paint)[0]) if key == "hatchback" else "")
+	return key + "/" + str(paint)
 
 
 ## A faded paint for this vehicle: `salt` keeps different models built with the
@@ -1067,6 +1070,10 @@ const HATCH_BODIES := [
 ]
 
 
+static func _hatch_body(paint: Color) -> Array:
+	return HATCH_BODIES[absi(hash([paint, 57])) % HATCH_BODIES.size()]
+
+
 ## A small family car, or `sport`, the hatchback lowered on dark wheels in a
 ## rally livery.
 static func _hatch(k: VehicleModels, rng_seed: int, sport: bool, team := -1) -> void:
@@ -1084,7 +1091,7 @@ static func _hatch(k: VehicleModels, rng_seed: int, sport: bool, team := -1) -> 
 		livery = {"stripes": acc}
 	var dy := -0.045 if sport else 0.0
 	var wr := 0.31
-	var body: Array = HATCH_BODIES[0 if sport else absi(hash([col, 57])) % HATCH_BODIES.size()]
+	var body: Array = HATCH_BODIES[0] if sport else _hatch_body(col)
 	VehiclePhotoBody.add(k, body[0], col, livery, dy)
 	k._box(m, Vector3(1.2, 0.16, 3.4), Vector3(0, 0.3 + dy, 0.0), "gunmetal_w")
 	k._cyl(m, 0.05, 0.05, 1.3, Vector3(0, 0.31 + dy, 1.34), Vector3(0, 0, PI / 2), "gunmetal_w", null, 8)
