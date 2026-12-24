@@ -36,6 +36,15 @@ class DrawLayer extends Control:
 		map._draw_layer(self, phase)
 
 var _layers: Array[DrawLayer] = []
+## Drawn behind the minimap's own marks, in this order: the baked map with the
+## fog of war over it (BASE, redrawn with the marks), then the grid and its
+## letters (GRID). The grid moves only when the map turns or changes size, and
+## laying out its sixteen letters was half of every fourth frame's minimap, so
+## it is drawn again only then.
+const BASE := 5
+const GRID := 6
+var _base_layer: DrawLayer
+var _grid_layer: DrawLayer
 var _phase := 0
 var _layer_xf := Transform2D.IDENTITY
 var _layer_size := Vector2.ZERO
@@ -75,6 +84,18 @@ func _ready() -> void:
 
 
 func prepare_layers() -> void:
+	for phase: int in [BASE, GRID]:
+		var under := DrawLayer.new()
+		under.map = self
+		under.phase = phase
+		under.show_behind_parent = true
+		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		under.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(under)
+		if phase == BASE:
+			_base_layer = under
+		else:
+			_grid_layer = under
 	for phase in range(1, 5):
 		var layer := DrawLayer.new()
 		layer.map = self
@@ -94,11 +115,14 @@ func refresh_layers() -> void:
 		_layer_xf = _xf
 		_layer_size = size
 		queue_redraw()
+		_base_layer.queue_redraw()
+		_grid_layer.queue_redraw()
 		for layer in _layers:
 			layer.queue_redraw()
 		return
 	if _phase == 0:
 		queue_redraw()
+		_base_layer.queue_redraw()
 	else:
 		_layers[_phase - 1].queue_redraw()
 	_layers[3].queue_redraw()
@@ -554,7 +578,7 @@ func _draw_content(phase := -1) -> void:
 	var w := hud.world
 	_update_xf()
 	var sc := clampf(size.x / 240.0, 0.85, 1.35)
-	if phase <= 0:
+	if phase == -1 or phase == BASE:
 		_check_bake()
 		_ink.draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.075, 0.08))
 		if _static:
@@ -563,7 +587,9 @@ func _draw_content(phase := -1) -> void:
 			if w.fog and w.fog.active:
 				_ink.draw_texture_rect_region(w.fog.dark_tex, Rect2(Vector2.ZERO, size), w.fog.map_region(), Color(1, 1, 1, 0.55))
 			_ink.draw_set_transform_matrix(Transform2D.IDENTITY)
+	if phase == -1 or phase == GRID:
 		_draw_grid()
+	if phase <= 0:
 		_draw_objectives(w)
 		_draw_nuke(w)
 		_draw_structures(w, sc)
