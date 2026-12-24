@@ -100,7 +100,7 @@ var _sk_last := Vector2.ZERO
 func _ready() -> void:
 	place_yaw = 0.0 if world.local_team != 1 else PI
 	if world.has_view and can_command():
-		_prepare_grid()
+		PlayerPlacing.prepare_grid(self)
 
 
 func can_command() -> bool:
@@ -256,10 +256,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			elif place_drag:
 				place_drag = false
 				if line_items.size() >= 2:
-					_confirm_line(with_shift(mb))
+					PlayerPlacing.confirm_line(self, with_shift(mb))
 				else:
 					_confirm_place(with_shift(mb))
-				_clear_line()
+				PlayerPlacing.clear_line(self)
 			elif lmb:
 				lmb = false
 				if dragging:
@@ -901,7 +901,7 @@ func cancel_modes() -> void:
 	order_mode = ""
 	rmb = false
 	place_drag = false
-	_clear_line()
+	PlayerPlacing.clear_line(self)
 	if ghost:
 		ghost.queue_free()
 		ghost = null
@@ -1264,185 +1264,19 @@ static func has_mortar(soldiers: Array) -> bool:
 	return false
 
 
-func _clear_line() -> void:
-	line_items.clear()
-	for g: Variant in _line_ghosts:
-		g.visible = false
-
-
-## Click-and-drag a line of walls / trenches / wire / tank traps.
-func _update_line(gp: Vector3) -> void:
-	var def: Dictionary = Defs.BUILDINGS[place_kind]
-	line_items.clear()
-	var lay := line_layout(place_kind, place_a, gp, not alt_held())
-	if lay.is_empty():
-		for g: Variant in _line_ghosts:
-			g.visible = false
-		ghost.visible = true
-		return
-	ghost.visible = false
-	var n := lay.size()
-	var cost := int(def.cost)
-	var info: Dictionary = world.team_info[world.local_team] if world.local_team >= 0 else {}
-	var budget := int(info.get("supply", 0))
-	var h: float = {"concrete_wall": 2.6, "hesco": 1.37, "barricade": 1.2}.get(place_kind, 1.0)
-	while _line_ghosts.size() < n:
-		var g := MeshInstance3D.new()
-		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		world.add_child(g)
-		_line_ghosts.append(g)
-	for i in _line_ghosts.size():
-		var g: MeshInstance3D = _line_ghosts[i]
-		if i >= n:
-			g.visible = false
-			continue
-		var p: Vector3 = lay[i][0]
-		var y: float = lay[i][1]
-		var ln: float = lay[i][2]
-		var ok := world.placement_error(world.local_team, place_kind, p, y) == "" and budget >= cost
-		if ok:
-			budget -= cost
-		line_items.append([p, y, ok, ln])
-		g.visible = true
-		g.mesh = Res.box(Vector3(ln + (1.2 if place_kind == "trench" else 0.0), h, def.size.y if place_kind != "trench" else 1.44))
-		g.position = p + Vector3(0, h * 0.5, 0)
-		g.rotation.y = y
-		g.material_override = Res.mat(Color(0.3, 1.0, 0.4, 0.35) if ok else Color(1.0, 0.3, 0.25, 0.35), 0.5, 0.0, true)
-	var good := 0
-	for it: Variant in line_items:
-		if it[2]:
-			good += 1
-	ghost_err = "" if good > 0 else "Can't build any of these here."
-
-
-## The pieces of a line of `kind` dragged from `a` (already on the build
-## grid) to `b`: [[middle, yaw, length], ...]. Lines run along the build grid,
-## 45 degree headings from a whole-metre start, at most 24 pieces; a trench
-## zigzags (TrenchNet.layout) unless `zig` is off. [] if the drag is too short
-## for one. (God mode lays its lines out the same way.)
-static func line_layout(kind: String, a: Vector3, b: Vector3, zig := true) -> Array:
-	var def: Dictionary = Defs.BUILDINGS[kind]
-	var seg: float = def.size.x + (1.2 if kind == "tank_trap" else 0.0)
-	var to := Defs.flat(b - a)
-	if to.length() < seg * 0.6:
-		return []
-	if kind == "trench":
-		return TrenchNet.layout(a, b, zig, def.size.x, 24)
-	var dir := TrenchNet.snap_dir(to)
-	var yaw := atan2(-dir.z, dir.x)
-	var out := []
-	for i in clampi(int(round(to.dot(dir) / seg)), 1, 24):
-		out.append([a + dir * seg * (i + 0.5), yaw, float(def.size.x)])
-	return out
-
-
-func _confirm_line(keep: bool) -> void:
-	var items := []
-	for it: Variant in line_items:
-		if it[2]:
-			items.append([it[0], it[1], it[3]] if place_kind == "trench" else [it[0], it[1]])
-	if items.is_empty():
-		if world.hud:
-			world.hud.flash(ghost_err if ghost_err != "" else "Can't build there.")
-		return
-	world.send_cmd({"t": "build_many", "kind": place_kind, "items": items, "squads": sel_squads})
-	Sfx.ui("click")
-	if not keep:
-		cancel_modes()
-
-
-static var _grid_material: ShaderMaterial
+static var grid_material: ShaderMaterial
 
 
 func start_place(kind: String) -> void:
-	if not can_command():
-		return
-	cancel_modes()
-	place_kind = kind
-	_bridge_cell = Vector2i(1 << 30, 0)
-	var def: Dictionary = Defs.BUILDINGS[kind]
-	var s: Vector2 = def.size
-	var h := 3.0
-	if kind in ["sandbags", "trench", "wire", "mines", "tank_trap", "tunnel"]:
-		h = 1.0
-	elif kind in ["hesco", "barricade", "ammo_cache"]:
-		h = 1.3
-	ghost = MeshInstance3D.new()
-	ghost.mesh = Res.box(Vector3(s.x, h, s.y))
-	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	world.add_child(ghost)
-	var arrow := MeshInstance3D.new()
-	arrow.mesh = Res.box(Vector3(0.3, 0.1, 1.5))
-	arrow.material_override = Res.mat(Color(1, 1, 1, 0.7), 0.5, 0.0, true)
-	arrow.position = Vector3(0, -h * 0.5 + 0.1, -s.y * 0.5 - 1.0)
-	ghost.add_child(arrow)
-	_prepare_grid()
-	build_grid.show()
+	PlayerPlacing.start_place(self, kind)
 
 
-## Instance the placement shader during loading so the first click only
-## has to reveal it. Reuse the same grid for subsequent orders.
-func _prepare_grid() -> void:
-	if build_grid:
-		return
-	build_grid = MeshInstance3D.new()
-	build_grid.hide()
-	build_grid.mesh = Res.plane(34.0)
-	if _grid_material == null:
-		_grid_material = ShaderMaterial.new()
-		_grid_material.shader = Shader.new()
-		_grid_material.shader.code = GRID_SHADER
-	build_grid.material_override = _grid_material
-	build_grid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	world.add_child(build_grid)
-
-
-## (placing a field bridge) The bridge laid across the water under the cursor
-## the shortest way, square across the stream: the ghost stretched from bank
-## to bank, and where its middle is (what's sent). Worked out again only when
-## the cursor moves a metre.
-func _bridge_ghost(gp: Vector3) -> Vector3:
-	var cell := Vector2i(roundi(gp.x), roundi(gp.z))
-	if cell != _bridge_cell:
-		_bridge_cell = cell
-		var y := BuildSites.field_bridge_yaw(world, gp)
-		if y != INF:
-			place_yaw = y
-		_bridge_span = BuildSites.field_bridge_span(world, gp, place_yaw)
-	if _bridge_span.is_empty():
-		ghost.scale = Vector3.ONE
-		return gp
-	ghost.scale = Vector3(1.0, 1.0, float(_bridge_span[1]) / (Defs.BUILDINGS.field_bridge.size as Vector2).y)
-	return _bridge_span[0]
-
-
-var _bridge_cell := Vector2i(1 << 30, 0)
-var _bridge_span: Array = []
-
-
-## (placing a stone ford) Snapped to the ford nearest the cursor, square
-## across the stream and stretched from bank to bank.
-func _ford_ghost(gp: Vector3) -> Vector3:
-	var sf := BuildSites.stone_ford_at(world, gp)
-	if sf.is_empty():
-		ghost.scale = Vector3.ONE
-		return gp
-	place_yaw = sf[1]
-	ghost.scale = Vector3(1.0, 1.0, float(sf[2]) / (Defs.BUILDINGS.stone_ford.size as Vector2).y)
-	return sf[0]
+var bridge_cell := Vector2i(1 << 30, 0)
+var bridge_span: Array = []
 
 
 func _confirm_place(keep: bool) -> void:
-	if ghost_err != "":
-		if world.hud:
-			world.hud.flash(ghost_err)
-		return
-	var gp: Vector3 = ghost.position
-	gp.y = 0.0
-	world.send_cmd({"t": "build", "kind": place_kind, "pos": gp, "yaw": place_yaw, "squads": sel_squads})
-	Sfx.ui("click")
-	if not (keep or place_kind in LINE_KINDS and shift_held()):
-		cancel_modes()
+	PlayerPlacing.confirm_place(self, keep)
 
 
 func _marker(p: Vector3, c: Color, radius := 0.8) -> void:
@@ -1575,9 +1409,9 @@ func _view_process(dt: float) -> void:
 		var gp := world.cam.ground_point(_mouse())
 		gp = TrenchNet.snap_pos(gp) if place_drag else TrenchNet.snap_foot(gp, place_kind, place_yaw)
 		if place_kind == "field_bridge":
-			gp = _bridge_ghost(gp)
+			gp = PlayerPlacing.bridge_ghost(self, gp)
 		elif place_kind == "stone_ford":
-			gp = _ford_ghost(gp)
+			gp = PlayerPlacing.ford_ghost(self, gp)
 		gp.y = world.terrain.landform.height(gp)
 		if build_grid:
 			build_grid.position = Vector3(round(gp.x), gp.y + 0.04, round(gp.z))
@@ -1591,7 +1425,7 @@ func _view_process(dt: float) -> void:
 			ghost_err = "Not enough supply (%d needed)." % cost
 		ghost.material_override = Res.mat(Color(0.3, 1.0, 0.4, 0.35) if ghost_err == "" else Color(1.0, 0.3, 0.25, 0.35), 0.5, 0.0, true)
 		if place_drag:
-			_update_line(gp)
+			PlayerPlacing.update_line(self, gp)
 	_hover_t -= dt
 	if _hover_t <= 0.0:
 		_hover_t = 0.1
