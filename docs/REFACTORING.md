@@ -104,7 +104,10 @@ plays exactly as before, and determinism holds.
   vehicles' builders is split into one file per vehicle, the parts several of
   them use staying behind: `VmCore` keeps the core roster's key table and
   shared parts, and `VmAbrams`, `VmT55`, `VmHilux`, `VmHumvee`, `VmBtr80`,
-  `VmBradley`, `VmCoreHelis` and `VmM35` build one vehicle each.
+  `VmBradley`, `VmCoreHelis` and `VmM35` build one vehicle each. The
+  helicopters (`VmHeli`), civilian vehicles (`VmCiv`), NATO and CSAT
+  ground vehicles (`VmNato`, `VmCsat`) and planes (`VmPlane`) are split the
+  same way.
 
 ## How a step is checked
 
