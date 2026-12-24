@@ -1,0 +1,33 @@
+{
+  "entry": "changelog/unreleased/sharper-machine-guns.md",
+  "summary": "The crew-served machine guns (WeaponModels) are built from chamfered side profiles (BevelMesh.profile) instead of boxes, with the pintle, bore, grips and muzzle where they were.",
+  "medium": "still",
+  "stage": "tools/showcase/building-surfaces.tscn",
+  "rationale": "Appearance change: two matched before/after stills from the studio stage, a Coalition M240B nest (mg_nest:0) and a Rebel DShK nest (hmg_nest:1), each rendered on the merge base and on this branch with the same camera (--building-match) and lighting, then cropped to the same 1200x675 region round the gun. Raw 1600x900 captures stay outside Git.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1600x900",
+  "source_ref": "78f915cd5a6da521c8a70c61840eba55525cf839",
+  "before_ref": "1e30503c3e79f77da1acad8ca410aa368d4c6fc6",
+  "sources": [
+    {
+      "file": "changelog/unreleased/sharper-machine-guns/mg-before.jpg",
+      "sha256": "76643fe66de0f5582d01e9ca7b4f2f345c0317678e2729cbbcc93bda864b0bce"
+    },
+    {
+      "file": "changelog/unreleased/sharper-machine-guns/mg-after.jpg",
+      "sha256": "474300e7303084a021900cc061ec9e136c26767bb26c76c53bc08b77e20ed3c7"
+    },
+    {
+      "file": "changelog/unreleased/sharper-machine-guns/hmg-before.jpg",
+      "sha256": "3132d795d82cf5d7ca0d10fdf8f4c58349cb4d6e0a4c026eaef5cbbca15d89fd"
+    },
+    {
+      "file": "changelog/unreleased/sharper-machine-guns/hmg-after.jpg",
+      "sha256": "042474b40fb19851a2d3f73528b94a4a77306b2ec48f6985a96a858ba84d7318"
+    },
+    {
+      "file": "changelog/unreleased/sharper-machine-guns/capture.json",
+      "sha256": "4e4f9c859e5e420f5393d6b25f5a4f73d025345e34fe36aa7cbe95443ae98bb9"
+    }
+  ],
+  "output": null
+}
