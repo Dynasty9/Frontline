@@ -1,0 +1,5 @@
+extends "res://tools/showcase/building-surfaces.gd"
+func _ready() -> void:
+	Settings.no_save = true
+	Settings.apply_preset("cinematic")
+	super._ready()
