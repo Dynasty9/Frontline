@@ -4875,3 +4875,28 @@ What's left of the step: finding the held view and Nav's cells (two
 reference-counted handles taken and dropped, 0.45 us), the trench-works
 square looked up in a Godot Dictionary (0.15), and placing and turning the
 man's node (0.47).
+
+## Still open: men at their base asking for the same cross-map route (24 December 2026)
+
+Found, not fixed. In the AI battle at 2048 m, seed 4 (`--aivai --map-size=2048
+--seed=4 --perf-at=5 --perf-ticks=80000 --perf-details`, `--fixed-fps 30`),
+the worst ticks are route planning: 18.6 ms worst (`pathing` 18.55), 179 ticks
+over 16.7 ms and 32 over 20 ms in 2,667 s, p99 6.7 ms, longest single route
+18.5 ms (cloud machine, 2 cores, one run, with other runs beside it part of
+the time, so the counts are high). A temporary timer round `Nav._route` (not
+committed) split a route of 1.9 to 2.0 km, about 2,000 cells: the abstract
+route (`HNav.route`) 3.5 to 6.4 ms, refining its legs 0.9 to 2.3 ms,
+smoothing 0.6 ms.
+
+Most of the slow routes in the first 600 s come from three men of one squad
+standing still at their base, about (-153, -986), under an `assault` order
+with their goal their `slot` on the far side of the map (care 0.8, so the
+route weighs danger). Each asks for the same 2 km route again every 10 to 20
+seconds without moving a centimetre (one man 22 times in 600 s, 4 to 6 ms a
+time). The route cache doesn't help: its key carries the side's danger
+revision, which moves on between asks, and for the squad-mates who share a
+key the cached route's first leg isn't a straight free line from where each
+one stands. Next: find what sends these men to their place again without
+their walking off (they come back with a route of 149 points, so it isn't
+"no way"), and whether a man who already holds a route to the same place
+should keep it while the danger picture only shifts.
