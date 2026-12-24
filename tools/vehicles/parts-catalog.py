@@ -42,9 +42,10 @@ def sections(function, item):
     flush()
     return result
 
-def matches_category(category, section):
+def matches_category(category, section, family):
     function = section['function']
-    if category.get('owners') and function.split('.')[0] not in category['owners']:
+    cls = function.split('.')[0]
+    if category.get('owners') and family.get(cls, cls) not in category['owners']:
         return False
     if function in category.get('exclude_functions', []):
         return False
@@ -63,11 +64,12 @@ def build(root=ROOT):
         seen, pending = set(), list(starts)
         while pending:
             key = pending.pop()
-            if key in seen or (key.startswith('Vm') and key.endswith('.build')):
+            if key in seen or indexer.is_dispatcher(key, functions):
                 continue
             seen.add(key); pending.extend(graph.get(key, set()) - seen)
         return seen
     index = indexer.make_index(root)
+    family = indexer.families(functions)
     categories = json.loads(Path(__file__).with_name('part-categories.json').read_text())
     all_sections, by_function = {}, {}
     for key, f in functions.items():
@@ -83,7 +85,7 @@ def build(root=ROOT):
             section['candidates'] = []
             if section['local_geometry']:
                 for category in categories:
-                    if matches_category(category, section):
+                    if matches_category(category, section, family):
                         # Conservative: do not rank a section that already delegates
                         # this feature, even if some other local geometry remains.
                         if not any(c.startswith(prefix) for c in called for prefix in category.get('shared', [])):
@@ -95,10 +97,10 @@ def build(root=ROOT):
     for model, info in index['models'].items():
         design = ' / '.join(info['roots'])
         if design not in designs:
-            family = sorted(k for k in reachable(info['roots']) if k in by_function)
-            refs = sorted({s for f in family for s in by_function[f]},
+            built_by = sorted(k for k in reachable(info['roots']) if k in by_function)
+            refs = sorted({s for f in built_by for s in by_function[f]},
                           key=lambda s: (all_sections[s]['file'], all_sections[s]['line']))
-            designs[design] = {'models': [], 'roots': info['roots'], 'functions': family,
+            designs[design] = {'models': [], 'roots': info['roots'], 'functions': built_by,
                                'sections': refs, 'shared': sorted(c for c in info['shared_calls'] if '._' not in c),
                                'counted': model != 'truck'}
         designs[design]['models'].append(model)
