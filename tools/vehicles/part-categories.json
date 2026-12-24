@@ -473,7 +473,7 @@
     ],
     "reuse": "Round or box tanks on the frame rail; aircraft drop tanks are a different store.",
     "exclude_functions": [
-      "VmCore._fuel_tank"
+      "VmCoreHelis._fuel_tank"
     ]
   },
   {

@@ -49,7 +49,7 @@ var _view_was := -1
 ## Why the building picked can't go where the cursor is ("" where it can).
 var blocked := ""
 ## A line of walls, wire or trench being dragged out: where it starts (INF:
-## none), its pieces as PlayerInput.line_layout gives them with whether each
+## none), its pieces as PlayerPlacing.line_layout gives them with whether each
 ## can go there ([middle, yaw, length, ok]), their see-through models, and
 ## how many there are and fit, for the card ("" while there's no line).
 var _line_from := Vector3.INF
@@ -557,7 +557,7 @@ func begin_line(screen: Vector2) -> void:
 ## build menu lays them, each tried against the ground and what stands there,
 ## and shown as the pick's see-through model (dark where it can't go).
 func _drag_line(gp: Vector3) -> void:
-	var lay := PlayerInput.line_layout(key, _line_from, gp, not Input.is_key_pressed(KEY_ALT))
+	var lay := PlayerPlacing.line_layout(key, _line_from, gp, not Input.is_key_pressed(KEY_ALT))
 	_line.clear()
 	var fit := 0
 	for it: Array in lay:

@@ -183,7 +183,8 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`autoload/defs.gd`](../scripts/autoload/defs.gd) | Data tables for units, weapons, squads, vehicles, buildings and upgrades |
 | [`autoload/net.gd`](../scripts/autoload/net.gd) | ENet host/join, lobby, teams, start |
 | [`autoload/online.gd`](../scripts/autoload/online.gd) | Match listings, Find Match, STUN, hole punching and account access |
-| [`autoload/sfx.gd`](../scripts/autoload/sfx.gd) | Procedurally synthesised sounds, the mixer's buses |
+| [`autoload/sfx.gd`](../scripts/autoload/sfx.gd) | Sound players, travel time, the mixer's buses; which sound each recipe makes |
+| [`audio/`](../scripts/audio/) | How each sound is synthesised: battle, interface and wildlife sounds |
 | [`autoload/music.gd`](../scripts/autoload/music.gd) | Synthesised instruments, sequencer, menu and battle scores and stings |
 | [`test/test_run.gd`](../scripts/test/test_run.gd) | Sets exit code 1 on a script error or a failed check |
 | [`test/test_port.gd`](../scripts/test/test_port.gd) | Accepts commands from tests over a local socket (see [The test port](#the-test-port)) |
