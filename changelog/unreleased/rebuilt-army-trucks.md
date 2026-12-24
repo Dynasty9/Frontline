@@ -6,7 +6,7 @@ kind = "improved"
 [[comparisons]]
 before = "front-before.jpg"
 after = "front-after.jpg"
-caption = "The trucks of four armies side by side. Before, boxes with flat fronts; now cabs with shaped panels, lamps, grilles and seats behind the glass."
+caption = "The HEMTT, the Tempest and the Zamak side by side. Before, boxes with flat fronts; now cabs with shaped panels, lamps, grilles and seats behind the glass."
 +++
 
 - **New cabs** for the supply truck, the FIA lorry, the HEMTT, the Tempest and the Zamak, on every version that
