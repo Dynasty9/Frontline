@@ -43,17 +43,19 @@ func _initialize() -> void:
 	mesh.resource_name = args[0].capitalize() + " body"
 	assert(ResourceSaver.save(mesh, "res://assets/vehicles/%s/body.res" % args[0], ResourceSaver.FLAG_COMPRESS) == OK)
 	var panes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[1].path_join("glass.json")))
-	for part: String in panes:
-		if not (panes[part] as Array).is_empty():
-			var glass := _glass(panes[part], mesh.get_aabb().get_center())
+	for part: String in ["cab", "windows"]:
+		var canopy: Array = panes.get("canopy", []) if part == "cab" else []
+		if not (panes[part] as Array).is_empty() or not canopy.is_empty():
+			var glass := _glass(panes[part], mesh.get_aabb().get_center(), canopy)
 			glass.resource_name = "%s %s glass" % [args[0].capitalize(), part]
 			assert(ResourceSaver.save(glass, "res://assets/vehicles/%s/glass_%s.res" % [args[0], part], ResourceSaver.FLAG_COMPRESS) == OK)
 	print("%d triangles, lighter from %s, %s" % [full.size() / 3, levels.keys(), mesh.get_aabb()])
 	quit()
 
 
-## Panes in one sheet, each two rows of corners, facing away from `middle`.
-func _glass(panes: Array, middle: Vector3) -> ArrayMesh:
+## Panes in one sheet, each two rows of corners, facing away from `middle`, with
+## a glazed cockpit's `canopy`, triangles counter-clockwise from outside.
+func _glass(panes: Array, middle: Vector3, canopy: Array) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for pane: Array in panes:
@@ -74,6 +76,13 @@ func _glass(panes: Array, middle: Vector3) -> ArrayMesh:
 				# (leaning out toward the edges, as pressed glass curves)
 				st.set_normal((face + (at - centre).normalized() * VehicleGlazing.CROWN).normalized())
 				st.add_vertex(at)
+	for face: Array in canopy:
+		var a := _point(face[0])
+		var b := _point(face[1])
+		var c := _point(face[2])
+		st.set_normal((b - a).cross(c - a).normalized())
+		for at: Vector3 in [a, c, b]:
+			st.add_vertex(at)
 	st.index()
 	return st.commit()
 

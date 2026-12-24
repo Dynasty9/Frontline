@@ -28,6 +28,15 @@ const BODIES := {
 	"hunter": {"paint_was": Color(0.69, 0.61, 0.49), "dust_reach": Vector2(0.8, 1.6)},
 	"ifrit": {"paint_was": Color(0.76, 0.69, 0.57), "dust_reach": Vector2(0.6, 1.5)},
 	"strider": {"paint_was": Color(0.78, 0.69, 0.57), "dust_reach": Vector2(0.6, 1.4)},
+	"ghosthawk": {"paint_was": Color(0.3, 0.3, 0.25), "dust_reach": Vector2(0.3, 0.9)},
+	"heli": {"paint_was": Color(0.38, 0.37, 0.33), "dust_reach": Vector2(0.3, 0.9)},
+	"gunship": {"paint_was": Color(0.4, 0.39, 0.35), "dust_reach": Vector2(0.5, 1.2)},
+	"hummingbird": {"paint_was": Color(0.38, 0.36, 0.32), "dust_reach": Vector2(0.3, 0.8)},
+	"hellcat": {"paint_was": Color(0.4, 0.39, 0.33), "dust_reach": Vector2(0.3, 0.8)},
+	"orca": {"paint_was": Color(0.44, 0.45, 0.4), "dust_reach": Vector2(0.3, 0.8)},
+	"mohawk": {"paint_was": Color(0.4, 0.39, 0.33), "dust_reach": Vector2(0.3, 0.9)},
+	"btr": {"paint_was": Color(0.36, 0.36, 0.27), "dust_reach": Vector2(0.7, 1.5)},
+	"tractor": {"paint_was": Color(0.8, 0.2, 0.2), "dust_reach": Vector2(0.5, 1.3)},
 	"jeep": {"paint_was": Color(0.8, 0.72, 0.58), "dust_reach": Vector2(0.4, 1.0)},
 	"jeep_open": {"paint_was": Color(0.8, 0.72, 0.58), "dust_reach": Vector2(0.4, 1.0)},
 }
@@ -41,15 +50,17 @@ static var _materials := {}  # look -> ShaderMaterial, shared by every vehicle w
 ## sand_daubs) for vehicles that have them, and "camo" the army's painted steel
 ## (camo_tank and its like) it wears, `col` then being the tint over it, as on
 ## the parts built round it; `panelled` closes the windows a
-## panel van has none of with body-coloured sheet.
-static func add(k: VehicleModels, key: String, col: Color, extras := {}, up := 0.0, panelled := false) -> void:
+## panel van has none of with body-coloured sheet. It goes on `parent`, the
+## model's root unless its hull is a node of its own.
+static func add(k: VehicleModels, key: String, col: Color, extras := {}, up := 0.0, panelled := false, parent: Node3D = null) -> void:
+	var hull: Node3D = k.root if parent == null else parent
 	var mesh: ArrayMesh = load(_file(key, "body.res"))
 	var at := Vector3(0, up, 0)
 	var body := MeshInstance3D.new()
 	body.name = "PhotoBody"
 	body.mesh = mesh
 	body.position = at
-	k.root.add_child(body)
+	hull.add_child(body)
 	Mats.set_material(body, _material(key, {} if k.burnt else extras, k.burnt))
 	if not k.burnt:  # (no paint left to colour)
 		var tint := col
@@ -60,17 +71,17 @@ static func add(k: VehicleModels, key: String, col: Color, extras := {}, up := 0
 	ShadowProxies.cast_through_proxy(body, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	var shadow := ShadowProxies.shadow_proxy_of(mesh)
 	shadow.position = at
-	k.root.add_child(shadow)
+	hull.add_child(shadow)
 	# (armour's small dark panes are part of the body itself)
 	var cab := _file(key, "glass_cab.res")
 	if not k.wreck and ResourceLoader.exists(cab):
-		VehicleCab.mesh_glass(k, k.root, load(cab) as ArrayMesh, at)
+		VehicleCab.mesh_glass(k, hull, load(cab) as ArrayMesh, at)
 	var windows := _file(key, "glass_windows.res")
 	if ResourceLoader.exists(windows):
 		if panelled:
-			k._add(k.root, load(windows) as ArrayMesh, "car_paint", col, at, Vector3.ZERO, Vector3.ONE, false)
+			k._add(hull, load(windows) as ArrayMesh, "car_paint", col, at, Vector3.ZERO, Vector3.ONE, false)
 		elif not k.wreck:
-			VehicleCab.mesh_glass(k, k.root, load(windows) as ArrayMesh, at)
+			VehicleCab.mesh_glass(k, hull, load(windows) as ArrayMesh, at)
 
 
 static func _file(key: String, file: String) -> String:

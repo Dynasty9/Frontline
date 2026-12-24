@@ -8,12 +8,21 @@ SOURCE.glb is the body as it was generated: 1 unit long, nose along +X, Z up.
 BODY names it in bodies.json, which says, in the generated mesh's units unless
 it says otherwise:
 
+    turn            quarter turns (left, seen from above) that point its nose
+                    along +X, if it came facing elsewhere; the rest is said as
+                    it lies then
     length, height  where its landmarks (axles, sills, roof) lie in the
                     generated mesh and in the game (metres, z and y)
     width           how much its width is scaled
     triangles       how many the full body may have
     size            width of the colour picture (the other two are half that)
     paint           how light its paint starts, and is surely paint
+    even            true where the paint came lit from above, pale on top and dark
+                    below: that light is taken back out of it
+    lean            how far aside its middle came along its length, as pairs of
+                    where and how far, to be straightened
+    pitch           how much it rises toward the nose for each unit forward, if
+                    it came nose down
     vivid           from what saturation a colour is rust or a lamp, not paint
     keep            boxes in the game's metres (x either side) that never take
                     the vehicle's colour
@@ -21,12 +30,16 @@ it says otherwise:
                     dark glass where they are
     panes           windows that came as solid panels, as an axis they face and
                     a box, taken out so they can be glazed
+    clear           boxes whose glass came as painted sheets, taken out wherever
+                    the skin there isn't the paint's olive or sand
     cut             boxes the game has parts of its own for (axles, an aerial)
     glass           what to glaze: "front" and "back" as half the width and the
                     height at the foot, then at the top; "sides" and "windows"
                     (the ones a panel van has none of) as corners seen from the
                     side; "roof" as half its width and where it starts and ends
-                    along the body. Corners lie just outside the opening, on its frame,
+                    along the body; "canopy" as boxes round a cockpit glazed all
+                    over, whose panes are one sheet just under its outermost
+                    shape, seen wherever its frames leave a gap. Corners lie just outside the opening, on its frame,
                     which is where the pane's depth is read from.
 
 The body is moved onto its landmarks, lightened, given new UVs in large pieces
@@ -120,6 +133,25 @@ def paint_mask(color: np.ndarray, at: np.ndarray, body: dict) -> np.ndarray:
     return mask
 
 
+def even_out(color: np.ndarray, mask: np.ndarray, at: np.ndarray, way: np.ndarray):
+    """Takes out of the paint the light it was pictured in: how its colour goes
+    with which way it faces and how high it lies."""
+    side, along_, up = np.moveaxis(way * 2.0 - 1.0, 2, 0)
+    height = at[:, :, 2] / 4.0
+    terms = np.stack(
+        [np.ones_like(up), up, up * up, up**3, height, height**2, np.abs(side), along_], 2
+    )
+    paint = mask > 0.8
+    seen = np.maximum(color, 0.02)
+    rows = terms[paint]
+    for band in range(3):
+        value = np.log(seen[:, :, band])
+        fitted, *_ = np.linalg.lstsq(rows[::7], value[paint][::7], rcond=None)
+        light = np.tensordot(terms, fitted, 1)
+        light = np.clip(light - np.median(light[paint]), -1.2, 0.8)
+        color[:, :, band] *= np.exp(-light * mask)
+
+
 def inside(at: np.ndarray, box: list[list[float]]) -> np.ndarray:
     """Where a box in the game's metres, x either side, holds the point baked."""
     place = np.dstack([np.abs(at[:, :, 0]), at[:, :, 2], -at[:, :, 1]])
@@ -154,6 +186,48 @@ def cut_panes(mesh: bpy.types.Mesh, panes: list[dict]) -> None:
         )
     ]
     bmesh.ops.delete(shape, geom=list(set(gone)), context="FACES")
+    shape.to_mesh(mesh)
+    shape.free()
+
+
+def clear_panes(high: bpy.types.Object, boxes: list) -> None:
+    """Takes out the glass painted on the skin in the boxes, by its colour."""
+    if not boxes:
+        return
+    from mathutils.bvhtree import BVHTree
+
+    mesh = high.data
+    picture = next(
+        n.image
+        for n in mesh.materials[0].node_tree.nodes
+        if n.type == "TEX_IMAGE" and n.image.name.startswith("Color")
+    )
+    wide, tall = picture.size
+    color = np.empty(wide * tall * 4, dtype=np.float32)
+    picture.pixels.foreach_get(color)
+    color = color.reshape(tall, wide, 4)
+    tree = BVHTree.FromPolygons(
+        points(mesh).tolist(), [p.vertices[:] for p in mesh.polygons]
+    )
+    import bmesh  # (there only once bpy is loaded)
+
+    shape = bmesh.new()
+    shape.from_mesh(mesh)
+    layer = shape.loops.layers.uv.active
+    gone = []
+    for face in shape.faces:
+        at = face.calc_center_median()
+        if not any(
+            all(a < v < b for a, b, v in zip(*box, at, strict=True)) for box in boxes
+        ):
+            continue
+        u, v = np.mean([loop[layer].uv[:] for loop in face.loops], axis=0)
+        r, _, b, _ = color[int(v % 1 * tall) % tall, int(u % 1 * wide) % wide]
+        if (r - b) > 0.09 * max(r, 0.05):
+            continue
+        if tree.ray_cast(at + face.normal * 0.003, face.normal, 0.3)[0] is None:
+            gone.append(face)
+    bmesh.ops.delete(shape, geom=gone, context="FACES")
     shape.to_mesh(mesh)
     shape.free()
 
@@ -274,7 +348,7 @@ def glaze(high: bpy.types.Object, body: dict) -> dict:
                 faces.append(
                     ("windows" if name == "windows" else "cab", corners, 0, way, 1)
                 )
-    out = {"cab": [], "windows": []}
+    out = {"cab": [], "windows": [], "canopy": canopy(high, body)}
     for part, corners, axis, way, columns in faces:
         steps = np.linspace(0, 1, 9)[:-1, None]
         rim = np.concatenate(
@@ -294,6 +368,60 @@ def glaze(high: bpy.types.Object, body: dict) -> dict:
                 row.append([round(float(c), 4) for c in (x, z, -y)])
             rows.append(row)
         out[part].append(rows)
+    return out
+
+
+def canopy(high: bpy.types.Object, body: dict) -> list:
+    """The sheet of glass under each glazed cockpit's frames, as triangles."""
+    import bmesh  # (there only once bpy is loaded)
+
+    out = []
+    for first, last in body.get("glass", {}).get("canopy", []):
+        box = fit(np.array([first, last], dtype=float), body)
+        low, top = box.min(axis=0), box.max(axis=0)
+        shape = bmesh.new()
+        shape.from_mesh(high.data)
+        for axis in range(3):
+            for end, way in ((low, -1.0), (top, 1.0)):
+                facing = [0.0, 0.0, 0.0]
+                facing[axis] = way
+                everything = [*shape.verts, *shape.edges, *shape.faces]
+                bmesh.ops.bisect_plane(
+                    shape, geom=everything, plane_co=end, plane_no=facing, clear_outer=True
+                )
+        outside = bmesh.ops.convex_hull(shape, input=shape.verts, use_existing_faces=False)
+        skin = {f for f in outside["geom"] if isinstance(f, bmesh.types.BMFace)}
+        bmesh.ops.delete(
+            shape, geom=[f for f in shape.faces if f not in skin], context="FACES"
+        )
+        bmesh.ops.delete(
+            shape, geom=[v for v in shape.verts if not v.link_faces], context="VERTS"
+        )
+        bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
+        bmesh.ops.dissolve_limit(
+            shape, angle_limit=np.radians(3), verts=shape.verts, edges=shape.edges
+        )
+        shape.normal_update()
+        inner = {v: v.co - v.normal * 0.018 for v in shape.verts}
+        for v, co in inner.items():
+            v.co = co
+        # (not where the box itself cut the cockpit off)
+        middle = (low + top) / 2
+        cut = []
+        for face in shape.faces:
+            axis = int(np.argmax(np.abs(face.normal)))
+            end = top if face.normal[axis] > 0 else low
+            flat = abs(face.normal[axis]) > 0.98
+            if flat and abs(face.calc_center_median()[axis] - end[axis]) < 0.03:
+                cut.append(face)
+        bmesh.ops.delete(shape, geom=cut, context="FACES")
+        bmesh.ops.triangulate(shape, faces=shape.faces)
+        for face in shape.faces:
+            corners = [v.co for v in face.verts]
+            if face.normal.dot(face.calc_center_median() - type(face.normal)(middle)) < 0:
+                corners.reverse()
+            out.append([[round(c, 4) for c in (v.x, v.z, -v.y)] for v in corners])
+        shape.free()
     return out
 
 
@@ -370,8 +498,19 @@ def main(name: str, source: str, out: Path) -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=source)
     high = next(o for o in bpy.context.scene.objects if o.type == "MESH")
+    for _ in range(body.get("turn", 0) % 4):
+        co = points(high.data)
+        turned = np.stack([-co[:, 1], co[:, 0], co[:, 2]], axis=1)
+        high.data.vertices.foreach_set("co", turned.ravel())
+    if "lean" in body or "pitch" in body:
+        co = points(high.data)
+        lean = np.array(sorted(body.get("lean", [[0, 0]])))
+        co[:, 1] -= np.interp(co[:, 0], *lean.T)
+        co[:, 2] += co[:, 0] * body.get("pitch", 0.0)
+        high.data.vertices.foreach_set("co", co.ravel())
     boxed(high.data, body.get("cut", []))
     cut_panes(high.data, body.get("panes", []))
+    clear_panes(high, body.get("clear", []))
     high.data.vertices.foreach_set("co", fit(points(high.data), body).ravel())
     high.data.update()
 
@@ -439,7 +578,15 @@ def main(name: str, source: str, out: Path) -> None:
     at = bake(low, high, "EMIT", flat).copy()
 
     # (sRGB values baked as they are; the mask judged on them too)
-    surface = np.dstack([maps["ORM"][:, :, :2], paint_mask(maps["Color"], at, body)])
+    mask = paint_mask(maps["Color"], at, body)
+    surface = np.dstack([maps["ORM"][:, :, :2], mask])
+    if body.get("even"):
+        half = tree.nodes.new("ShaderNodeVectorMath")
+        half.operation = "MULTIPLY_ADD"
+        half.inputs[1].default_value = half.inputs[2].default_value = (0.5,) * 3
+        tree.links.new(where.outputs["Normal"], half.inputs[0])
+        tree.links.new(half.outputs[0], glow.inputs[0])
+        even_out(maps["Color"], mask, at, bake(low, high, "EMIT", flat).copy())
     darken_panes(maps["Color"], surface, at, body)
     for name, data in (
         ("color.jpg", maps["Color"]),
