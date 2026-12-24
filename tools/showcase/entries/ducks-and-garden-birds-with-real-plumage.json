@@ -1,12 +1,29 @@
 {
   "entry": "changelog/unreleased/ducks-and-garden-birds-with-real-plumage.md",
   "summary": "PaintedBirds: baked bird bodies with painted skins (assets/birds) for the two near levels of detail of songbirds, ducks and the perched eagle; the bird shader levels them and tucks their wings away.",
-  "medium": "text",
+  "medium": "still",
   "stage": "tools/showcase/wildlife-motion.gd",
-  "rationale": "Appearance change: matched before and after stills at Cinematic are being rendered.",
-  "rendered_on": null,
-  "source_ref": null,
-  "before_ref": null,
-  "sources": [],
+  "rationale": "Matched stills of the same birds in the same spot show the new shapes and plumage directly.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1600x900",
+  "source_ref": "a1b33a31da02c6cb37904115828a77223c26a95c",
+  "before_ref": "8a7f0d5ccc7b5545d81e14a13ef19e21afac42a9",
+  "sources": [
+    {
+      "file": "changelog/unreleased/ducks-and-garden-birds-with-real-plumage/mallards-before.jpg",
+      "sha256": "b543198f5a83890fd0b9dd6421b6503e06d433cd4b400a4f7e23be2c021cc944"
+    },
+    {
+      "file": "changelog/unreleased/ducks-and-garden-birds-with-real-plumage/mallards-after.jpg",
+      "sha256": "97e407a315b4f0291976c0bb2a9ffae09055657b629e2491cf100bfddeaf5139"
+    },
+    {
+      "file": "changelog/unreleased/ducks-and-garden-birds-with-real-plumage/garden-before.jpg",
+      "sha256": "3a5facd4957d0b744df56e1c5124e729bcd17a1fd0b76cb38fc3d7d72dc3cc7d"
+    },
+    {
+      "file": "changelog/unreleased/ducks-and-garden-birds-with-real-plumage/garden-after.jpg",
+      "sha256": "220b8c72eeeb03fe4fad036c61c4038d617b1d3480daeb5533305b66db1f3152"
+    }
+  ],
   "output": null
 }
