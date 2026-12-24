@@ -102,7 +102,7 @@ def make_index(root):
                 owners[model] = cls
                 roots[model] = calls(body, cls, functions)
     # Convoy routing depends on team; avoid expanding whole family dispatchers.
-    roots['truck'] = {'VmHemtt.build', 'VmIndep._zamak', 'VmM35.build'} & functions.keys()
+    roots['truck'] = {'VmHemtt.build', 'VmZamak.build', 'VmM35.build'} & functions.keys()
     for i in range(5):
         owners[f'civilian_{i}'] = 'VehicleModels.build_car'
         roots[f'civilian_{i}'] = {'VehicleModels._car'}
