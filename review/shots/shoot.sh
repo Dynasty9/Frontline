@@ -15,7 +15,11 @@ if [ "$WHAT" = vehicles ]; then
 		push "$n $WHEN"
 	done
 else
-	for set in walls:low_wall_stone,tall_wall,church roofs:watchtower,barracks,dock; do
+	for set in walls:low_wall_stone,tall_wall,church roofs:watchtower,barracks,dock weapons:mortar_pit:0,at_post:0,at_post:1; do
+		if [ "$WHEN" = after ]; then
+			case $set in weapons:*) need=assets/arms/mortar.res ;; *) need=assets/town/rubble_wall_color.jpg ;; esac
+			[ -f "$need" ] || continue
+		fi
 		d="$OUT/${set%%:*}-$WHEN"; ls "$d"/*.jpg >/dev/null 2>&1 && continue
 		mkdir -p "$d"
 		match=(); [ -f "$OUT/${set%%:*}-before/capture.json" ] && match=("--building-match=$OUT/${set%%:*}-before/capture.json")
