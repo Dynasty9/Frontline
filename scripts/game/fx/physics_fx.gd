@@ -23,6 +23,9 @@ var ground: StaticBody3D
 var _ground_tiles := {}
 var _ground_dirty := {}
 var _ground_center := Vector2i(-999, -999)
+## The native extension's sums for the ground tiles (_native_tiles), if it's there.
+static var _tiles_native: RefCounted
+static var _tiles_native_checked := false
 var _mat: PhysicsMaterial
 var _chunk_mat: PhysicsMaterial
 var ragdolls: Array = []
@@ -140,12 +143,45 @@ func _rebuild_ground_tile(key: Vector2i) -> void:
 
 
 ## A tile's heights, every whole metre: the ground (World.ground_y) where a
-## trench is dug, the deformed ground elsewhere, with TerrainMap.deform_at's
-## sums written out and their column and row terms worked out once a tile (the
-## same sums, so the same heights to the bit). A call or two a sample, a
-## thousand samples a tile, was nearly 3 ms a tile, and a camera following a
-## squad brings a dozen new tiles at a time.
+## trench is dug, the deformed ground elsewhere. The deformed ground's sums are
+## done in the native extension when it's there (LandformRowsNative.tile_heights,
+## the same sums in the same precision, so the same heights to the bit), else by
+## _tile_heights_gd. In script the sums were about 0.2 ms of a tile's 0.3 to
+## 0.4, natively about 25 us, and a camera panning over the battle brings a new
+## row of thirteen tiles every 32 m, built two a frame.
 func _tile_heights(key: Vector2i) -> PackedFloat32Array:
+	var side := GROUND_TILE + 1
+	var tm: TerrainMap = world.terrain
+	if tm == null or not _native_tiles():
+		return _tile_heights_gd(key)
+	var x0 := key.x * GROUND_TILE
+	var z0 := key.y * GROUND_TILE
+	var data: PackedFloat32Array = _tiles_native.tile_heights(tm.dh, TerrainMap.DN, float(TerrainMap.DRES), MapDims.HALF, TerrainMap.H, x0, z0, side)
+	if data.size() != side * side:
+		return _tile_heights_gd(key)
+	if not _mask.is_empty():
+		var cuts: PackedInt32Array = _tiles_native.tile_cuts(_mask, int(TrenchNet.N), TrenchNet.RES, x0, z0, side)
+		for i: int in cuts:
+			var wx := x0 + i % side
+			var wz := z0 + i / side
+			data[i] = world.ground_y(Vector3(wx - MapDims.HALF, 0, wz - MapDims.HALF))
+	return data
+
+
+## Whether the tiles' sums go to the native extension (FL_GD_GROUND_TILES keeps
+## them in script, to compare the two).
+static func _native_tiles() -> bool:
+	if not _tiles_native_checked:
+		_tiles_native_checked = true
+		if ClassDB.class_exists("LandformRowsNative") and not OS.has_environment("FL_GD_GROUND_TILES"):
+			_tiles_native = ClassDB.instantiate("LandformRowsNative")
+	return _tiles_native != null
+
+
+## The same heights in script, with TerrainMap.deform_at's sums written out and
+## their column and row terms worked out once a tile (the same sums, so the same
+## heights to the bit). A call or two a sample was nearly 3 ms a tile.
+func _tile_heights_gd(key: Vector2i) -> PackedFloat32Array:
 	var side := GROUND_TILE + 1
 	var data := PackedFloat32Array()
 	data.resize(side * side)
