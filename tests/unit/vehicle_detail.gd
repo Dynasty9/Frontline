@@ -60,7 +60,7 @@ func test_shared_detail_preserves_real_openings_equipment_sizes_and_wreck() -> v
 				assert(part[1] == Mats.get_mat(VehicleMaterials.key("burnt", k.surface_family)))
 		k.root.free()
 	k = kit()
-	VmCsat._tempest(k, 0, "ammo")
+	VmTempest.build(k, 0, "ammo")
 	assert(occupied(k, Vector3(0.75, 2.40, -0.55)), "Missile cases should occupy the load bed")
 	assert(not occupied(k, Vector3(0.75, 2.47, -0.55)), "Palletized cases must leave clearance below the folded crane boom")
 	k.root.free()
