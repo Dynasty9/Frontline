@@ -28,7 +28,7 @@ extends Node
 ##   --god=KIND:KEY        god mode open with that unit picked and one put down (squad:fighter_cell, vehicle:tank)
 ##   --sampler-audit       at --shot-at: check every scene shader drawn keeps to Compatibility's textures (ShaderBudget)
 ##   --lod-audit           at --shot-at: print what each script's models draw and how much has a level of detail (ModelLod)
-##   --sound-dump=DIR      write every synthesised sound to DIR as WAVs, then quit
+##   --sound-dump=DIR      write every sound to DIR as WAVs, then quit
 ##   --insignia-dump=DIR   write the insignia art and catalog for the website (DIR = web), then quit
 ##   --insignia-sheet=PATH the whole collection of insignia on one image, then quit
 
