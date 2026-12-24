@@ -53,6 +53,7 @@ var utype := "rifleman":
 	set(v):
 		utype = v
 		is_mg = v in MG_TYPES
+		body.show_mg = is_mg
 		_sync_gunner()
 ## A machine gunner by trade (his utype one of MG_TYPES): his pace, his
 ## posture, his fire and how the other side rates him ask it several times a
@@ -452,6 +453,11 @@ var _path_pending := false:
 		_path_pending = v
 		_sync_moving()
 var _path_revision := 0
+## where he last asked for a route from ground a building stands on (see
+## _plan_again), and the ground and danger as they were then
+var _walled_in_at := Vector3.INF
+var _walled_in_ground := -1
+var _walled_in_danger := -1
 ## Marching in formation, his squad nudges his pace to keep his place: a
 ## little quicker when he's dropped behind it, a little slower when he's
 ## got ahead (see SquadMarch.follow_tick). It lapses unless renewed.
@@ -1697,14 +1703,34 @@ func _scan_work() -> void:
 	if is_bearer():
 		target = null
 		return
-	var arr := scan_candidates()
+	var marksman := cur_weapon().has("aim")
+	var eye := scan_eye()
 	var best: Entity = null
+	# (a man on foot who is no marksman and on no machine-gun nest: his search
+	# in one native call; it answers nothing when only the script can look)
+	var found := PackedFloat64Array()
+	var w := cur_weapon()
+	if not marksman and not (task == SoldierTask.MAN and task_phase == 2 and mounted and mounted.skind in _MG_NESTS) and world.combat.can_search():
+		found = world.combat.search(self, eye, sight_range(), Vision.night_share(world, team), target, rockets > 0, w.get("ap", false))
+	if not found.is_empty():
+		_near_d2 = found[0]
+		var ents := world.entities
+		for k in range(2, found.size()):
+			var e: Entity = ents[int(found[k])]
+			vis_targets.append(e)
+			if squad:
+				squad.report(e)
+		if found[1] >= 0.0:
+			best = ents[int(found[1])]
+		if phase:
+			world.detail("scan LOS", phase)
+		_scan_rest(eye, best)
+		return
+	var arr := scan_candidates()
 	if phase:
 		world.detail("scan candidates", phase)
 		phase = Time.get_ticks_usec()
 	var best_s := -1e9
-	var marksman := cur_weapon().has("aim")
-	var eye := scan_eye()
 	var near := INF
 	var seen := 0
 	if not arr.is_empty():
@@ -1749,6 +1775,12 @@ func _scan_work() -> void:
 				best = e
 	if phase:
 		world.detail("scan LOS", phase)
+	_scan_rest(eye, best)
+
+
+## The end of a look round (_scan_work): the drones near enough to see, then
+## the target he was given, over the one he'd pick (`best`).
+func _scan_rest(eye: Vector3, best: Entity) -> void:
 	for d: Variant in world.drones:
 		if d.team == team or d.dead:
 			continue
@@ -2149,20 +2181,42 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 		_WALKED_PATH_WAIT:
 			world.stat("path_wait")  # (a tick stood still for want of a route)
 		_WALKED_STUCK:
-			world.stat("repath")
-			var g2 := path[path.size() - 1]
-			path = PackedVector3Array()  # (a fresh route from here, not more of this one)
-			go_to(g2, goal_kind, move_mode)
+			_plan_again()
 		_WALKED_ARRIVED:
 			_arrived()
 			return false
 		_WALKED_SCRIPTS:
 			return _walk_rest(dt, speed)
 		_WALKED_BLOCKED:
-			var g3 := path[path.size() - 1]
-			path = PackedVector3Array()
-			go_to(g3, goal_kind, move_mode)
+			_plan_again(false)
 	return true
+
+
+## (blocked, or held up too long) A fresh route from where he stands to the
+## end of this one, not more of this one. Except when he stands on ground a
+## building has since gone up on, and nothing has changed since he was last
+## given his route from this very spot: not the ground, not his side's
+## picture of the danger, no repairs to the routes waiting. The search
+## would find him the same route, which sets off with the same step he
+## can't take, and asking again each tick had the whole map searched for
+## him several times a second, 5 to 15 ms each time for a route across it.
+## Then he keeps the route he has and tries its first step again.
+func _plan_again(held_up := true) -> void:
+	var nav: Nav = world.nav
+	var h: HNav = nav.hnav_i
+	if nav.inf.is_point_solid(nav.cell_of(position)) and not h.has_work():
+		var ground: int = h.terrain_revision
+		var danger: int = h.danger_revision[team] if team == 0 or team == 1 else 0
+		if ground == _walled_in_ground and danger == _walled_in_danger and position == _walled_in_at:
+			return
+		_walled_in_ground = ground
+		_walled_in_danger = danger
+		_walled_in_at = position
+	if held_up:
+		world.stat("repath")
+	var g := path[path.size() - 1]
+	path = PackedVector3Array()  # (a fresh route from here, not more of this one)
+	go_to(g, goal_kind, move_mode)
 
 
 ## (for SoldierBody.walk) Whether he can step from where he stands to `b`.
@@ -2191,10 +2245,7 @@ func _walk_script(dt: float, speed: float) -> bool:
 	_stuck_t += dt
 	if _stuck_t > 3.0:
 		if Defs.flat(position - _stuck_p).length() < 0.8 and slide_t <= 0.0:
-			world.stat("repath")
-			var g2 := path[path.size() - 1]
-			path = PackedVector3Array()  # (a fresh route from here, not more of this one)
-			go_to(g2, goal_kind, move_mode)
+			_plan_again()
 			return true  # replanning still counts as travelling to the task
 		_stuck_t = 0.0
 		_stuck_p = position
@@ -2261,9 +2312,7 @@ func _walk_rest(dt: float, speed: float) -> bool:
 	_last_dir = dir
 	var next := position + dir * step
 	if not world.nav.can_step(position, next):
-		var g3 := path[path.size() - 1]
-		path = PackedVector3Array()
-		go_to(g3, goal_kind, move_mode)
+		_plan_again(false)
 		return true
 	position = next
 	var floor_y := _ground()

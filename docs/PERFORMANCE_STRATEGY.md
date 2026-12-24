@@ -575,6 +575,35 @@ and the first version of most is really 15 to 30 cm off in places. Joining their
 corners (`JoinedLods`) gives nothing better. The leaf cards cast about as many
 again. Lighter bark needs to be modelled, not simplified.
 
+**Done (the minimap's grid drawn only when the map moves, 23 December 2026).**
+The minimap draws its marks in turns, one layer a frame, and the turn that
+redrew the baked map also laid out the grid and its sixteen letters and
+numbers: about 290 us every fourth frame, half of that turn, for lines that
+move only when the map turns or changes size. The baked map and the grid are
+now layers of their own under the marks (`show_behind_parent`), in the same
+order as before; the grid is drawn again only when the map turns or is
+resized. The minimap drawing's script time, both ways switched every 30 frames
+of one battle from 10 s on (2-core cloud VM, `--aivai --preset=high`, the
+stand-in renderer under xvfb at 2560x1440, us a frame, about 2,100 frames each
+way):
+
+| Seed | Every turn | Grid only when it moves |
+| --- | --- | --- |
+| 3 | 299 | 239 |
+| 7 | 315 | 247 |
+| 5 | 321 | 254 |
+| 11 | 313 | 246 |
+
+So about 0.065 ms a frame. Main-thread time only; GPU time and FPS weren't
+measured. The minimap in a Compatibility (llvmpipe) screenshot of `attack`,
+seed 3, is the same pixel for pixel as main's but for the camera's wedge, the
+compass and the pulse over the fighting, which move between any two runs.
+
+Looked at in the same battle (seed 3, us a frame): the air layers are 270,
+spread over eight steps (the smoke's shadow 94, dust trails 75, the weather
+grid 48, none larger); of the minimap's other turns, the units 72, the camera's
+wedge and the compass (every frame) 57.
+
 **The renderer's triangle counts leave out a MultiMesh's copies.** Measured in
 Forward+ on Godot 4.8: `RENDER_INFO_PRIMITIVES` counts one instance for each
 MultiMesh draw (a wall of 390 bags at 288 triangles counts as 288). Multiply by

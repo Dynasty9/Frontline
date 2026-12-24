@@ -224,6 +224,8 @@ func _support_tick() -> void:
 
 
 func tick(dt: float) -> void:
+	if not _network_due.is_empty():
+		_rebuild_due()
 	if not _support_q.is_empty():
 		_support_tick()
 	nuke.tick(dt)
@@ -592,7 +594,25 @@ func register_start_fob(f: Structure) -> void:
 	f.completed_order = fob_order
 
 
+## Sides whose network is to be laid again in a later tick (_rebuild_in):
+## their team, and the World.sim_ticks it's due at.
+var _network_due := {}
+
+
+func _rebuild_in(team: int, ticks: int) -> void:
+	if not _network_due.has(team):
+		_network_due[team] = world.sim_ticks + ticks
+
+
+## (each tick) the networks put off till now, in team order.
+func _rebuild_due() -> void:
+	for team: int in [0, 1]:
+		if _network_due.has(team) and int(_network_due[team]) <= world.sim_ticks:
+			rebuild_network(team)
+
+
 func rebuild_network(team: int) -> void:
+	_network_due.erase(team)  # (laid now: whatever was put off is done with it)
 	var depot: Structure = depots[team]
 	if depot == null:
 		return
@@ -658,18 +678,61 @@ func _town_road(tn: Structure, polys: Array) -> void:
 ## all of them clear of it: so the hash is read here, each piece asked first
 ## what rules it out soonest, rather than every stretch's neighbours being
 ## listed (World.structures_near) and then looked through.
+##
+## Every road a side has is laid again whenever its network changes (a town
+## taken, a FOB built or lost), and most of each runs by the same turning
+## points as before. A stretch cleared once stays clear: scenery doesn't walk
+## onto it, it can only be put there (rubble from a house that came down, a
+## wall thrown by a blast), and whatever is put anywhere is listed in the
+## index again. So a stretch is looked over again only if something has been
+## listed since in a cell it looked in (World._shash_filed_at); looking over
+## them all was half of the frame in which a town changed hands.
 func _bulldoze(poly: PackedVector3Array) -> void:
 	var cell := World.SCELL
 	var hash_cells := world._shash
+	var filed_at := world._shash_filed_at
 	var hit: Array[Structure] = []
+	var standing: RefCounted = world.combat.standing if world.combat != null else null
+	if _cleared.size() > 8192:
+		_cleared.clear()
 	for i in range(poly.size() - 1):
 		var a := Defs.flat(poly[i])
 		var b := Defs.flat(poly[i + 1])
 		var mid := (a + b) * 0.5
 		var r := poly[i].distance_to(poly[i + 1]) * 0.5 + 4.0
+		var x0 := floori((mid.x - r) / cell)
+		var x1 := floori((mid.x + r) / cell)
+		var z0 := floori((mid.z - r) / cell)
+		var z1 := floori((mid.z + r) / cell)
+		var stretch := AABB(poly[i], poly[i + 1])  # (the two ends, as the key)
+		var known: Variant = _cleared.get(stretch)
+		if known != null:
+			var since: int = known
+			var clear := true
+			for x in range(x0, x1 + 1):
+				for z in range(z0, z1 + 1):
+					if int(filed_at.get(Vector2i(x, z), 0)) > since:
+						clear = false
+			if clear:
+				continue
+		_cleared[stretch] = world._shash_filed
 		hit.clear()
-		for x in range(floori((mid.x - r) / cell), floori((mid.x + r) / cell) + 1):
-			for z in range(floori((mid.z - r) / cell), floori((mid.z + r) / cell) + 1):
+		if standing != null:
+			# The native copy of the index names only what reaches the
+			# stretch's round, in the order the cells below would come to it
+			# (each once): a town's streets hold a hundred walls a cell, and
+			# reading each one's place here was most of the clearing.
+			for st: Structure in standing.near(mid.x, mid.z, r, cell):
+				if st.team >= 0 or not st.smashable or st.gone:
+					continue
+				var at := Vector3(st.position.x, 0.0, st.position.z)
+				if at.distance_to(mid) <= r + st.radius and Defs.dist_point_segment(at, a, b) < 2.6 + st.foot.length() * 0.5:
+					hit.append(st)
+			for st: Structure in hit:
+				world.despawn(st)
+			continue
+		for x in range(x0, x1 + 1):
+			for z in range(z0, z1 + 1):
 				var here: Variant = hash_cells.get(Vector2i(x, z))
 				if here == null:
 					continue
@@ -681,6 +744,11 @@ func _bulldoze(poly: PackedVector3Array) -> void:
 						hit.append(st)
 		for st in hit:
 			world.despawn(st)  # (one found in two cells goes once)
+
+
+## Stretches of road cleared (_bulldoze), by their two ends: World._shash_filed
+## as each was looked over.
+var _cleared := {}
 
 
 func route_to(f: Structure) -> PackedVector3Array:
@@ -924,9 +992,15 @@ func capture_town(tn: Structure, new_team: int) -> void:
 	tn.supply_status = "OK"
 	tn.net_dirty = true
 	world.push_props(tn, {"team": new_team, "owner": tn.owner_peer})
+	# Only the town's own road is laid now: its lorry's (the radio names the
+	# FOB it will run to). Neither side's FOB roads change with a town, so
+	# the rest of each network is laid again over the next two ticks, the
+	# loser's then the taker's. Both laid in the capture's tick were the
+	# battle's worst tick, 20 to 30 ms. (The lorry waits its six seconds.)
 	if old >= 0:
-		rebuild_network(old)
-	rebuild_network(new_team)
+		_rebuild_in(old, 1)
+	_town_road(tn, [])
+	_rebuild_in(new_team, 2)
 	var what := "town" if tn.variant == 1 else "village"
 	var txt := "We hold %s." % tn.sname
 	if int(tn.supply) > 0:

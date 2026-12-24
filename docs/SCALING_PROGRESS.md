@@ -4876,6 +4876,54 @@ reference-counted handles taken and dropped, 0.45 us), the trench-works
 square looked up in a Godot Dictionary (0.15), and placing and turning the
 man's node (0.47).
 
+## A man's look round for a target in one native call (24 December 2026)
+
+The next stage of the soldier's tick in Rust: a man on foot's look round for
+a target (`Soldier._scan_work`) is now one call, `SightLines.search`, for
+every man who is no marksman and not on a machine-gun nest. It picks his
+contacts from the perception index (`PerceptionSearch.nearest`), drops those
+the script drops (gone, dead, downed more than 2 s since they last fired, out
+in the dark unless `Rules.seen_in_dark` says they give themselves away, asked
+only at night), looks at the first seven (`sees_man` for a soldier from his
+native row, `sees_vehicle` for a vehicle) and scores each one seen as the
+script does (downed -35, machine gunner +5, a vehicle by rockets, armour and
+an armour-piercing weapon, his current target +6). It answers the nearest
+contact's distance, the one he'd take and those he sees, in order; the
+script then reports them to his squad and handles drones and a given target
+as before. A marksman, a nest gunner, or anything the search doesn't know
+still goes through the script.
+
+What it needs of the world is handed over once: the perception index, the
+entities and `Rules.seen_in_dark` (`set_world`, again only when the world's
+index or rules change). A man's facts come from his native row, found by his
+id (`Table.by_eid`, kept by his `eid` setter): his place, life, when he last
+fired, whether he's gone and whether he's a machine gunner (`show_mg`, set
+with his `utype`). A vehicle's armour is read from its `vdef` the first time
+it's seen. The physics world and whether there's smoke are asked of the
+script (`Combat._look_ready`) once a tick, and again after
+`Combat.smoke_changed`; asked on every search they cost 4.9 us of its 28.
+
+Per search with someone in range (stress 480 + 20 combat, seed 3, timed
+inside the call): picking contacts 6.6 us for 3.6 contacts, the looks
+16.5 us. `--perf-details`, three runs each, ms a tick: the look round
+(`_scan`) 2.36 on main and 1.97 here.
+Stress battle (480 units, combat, map 2048), 12 paired runs over seeds 1-6:
+soldiers 14.3 ms a tick on main and 15.1 here, but the machine's speed
+drifted between runs (squads, which this doesn't touch, moved with soldiers
+by up to 28% in a pair). Taken against squads in the same run, soldiers
+changed by a median -0.6% (8 of 12 pairs faster), within the noise: the gain
+is the 0.4 ms in the look round. What it opens is the next stage in Rust,
+posture and what to do each tick.
+
+Five fingerprinted battles (attack s3, breach s2, tank s1, tactics s5, stress
+160) are identical to main. Test: `target_search.gd` builds a field of 260
+men (alive, downed, dead, every posture, machine gunners, some with rockets),
+12 vehicles and 30 walls, has every man look round with the script and with
+the native search, with and without smoke, and compares his target, what he
+sees, in order, and the nearest distance; it also checks that the native
+search answered for most men, since one that fails falls back to the script
+without a word.
+
 ## A man's step borrows the held ground rather than taking new handles (24 December 2026)
 
 The walking step (`SoldierBody.walk`) took a new reference-counted handle to
@@ -4905,6 +4953,45 @@ full-map AI battle s3 120 s).
 
 What's left of the step: the trench-works square looked up in a Godot
 Dictionary (about 0.15 us), and placing and turning the man's node (0.47).
+
+## Meadow stones told about their shadow only when it changes (23 December 2026)
+
+Stones in the grass cast a shadow only within 60 m of the camera
+(`Grass.STONE_SHADOW_RANGE`). Four times a second the grass looked through
+every node of every built chunk (up to 15 by 15 chunks, a dozen kinds of plant
+and clutter each) for the stones and set their shadow again, changed or not.
+Each chunk's stones are now kept to hand (`Grass._stones`) and set only when
+the camera crosses the line. What casts a shadow is exactly what did before
+(`tests/unit/grass_stones.gd`).
+
+Both ways in one AI battle, switched every 30 frames, the pass timed by
+temporary lines from 10 s on (2-core cloud VM, 8 GB, Godot 4.8, stand-in
+renderer, 2560x1440, High, `--aivai --quit-after=75`), us a frame:
+
+| Seed | Frames each | main | this | Worst single pass |
+| --- | --- | --- | --- | --- |
+| 3 | 1,920 | 97.0 | 9.3 | not timed |
+| 7 | 1,930 | 113.2 | 9.5 | not timed |
+| 5 | 1,910 | 104.0 | 10.0 | 2,172 -> 363 |
+
+About 0.1 ms off an average frame, under 1% of it; part is calls into the
+renderer, which the stand-in renderer makes look dearer than they are.
+Main-thread script time only: no GPU time or frame rate measured.
+
+Looked at in the same run and left:
+
+- **View scripts in an AI battle** (seed 3, same setup, us a frame): soldiers
+  1,485 (posing, held to its budget), scenery construction 1,427 (the battle
+  still building in slices), interface 352, wildlife 319, grass 276, camera 272,
+  distant soldiers 263, minimap 224, atmosphere 187, air layers 182.
+- **Wildlife** has no single large part: flocks 75, soaring birds 54, rats and
+  hares 42, crabs 24, and the batches' flush with carcasses 48.
+- **The camera**: about 250 of its 272 us is asking where the pointer is for
+  edge panning, a trip to the X server on Linux (already tried, see "Asking
+  where the pointer is once a frame" in PERFORMANCE_STRATEGY.md).
+- **`--lod-audit` of an AI battle on software Vulkan** no longer fits this
+  machine's 8 GB, even at 1280x720 with the ground cache off: killed for memory
+  while loading.
 
 ## Still open: men at their base asking for the same cross-map route (24 December 2026)
 
