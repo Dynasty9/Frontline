@@ -123,7 +123,8 @@ static func usable() -> bool:
 
 ## The shader's defines for the ground drawn with a cache.
 static func defines() -> String:
-	return "#define GROUND_CACHE\n#define GROUND_CACHE_RINGS %d\n%s" % [RINGS, "#define GROUND_CACHE_ONLY\n" if ONLY else ""]
+	return "#define GROUND_CACHE\n#define GROUND_CACHE_RINGS %d\n%s%s" % [RINGS, "#define GROUND_CACHE_ONLY\n" if ONLY else "",
+		"#define GROUND_CACHE_WHY\n" if OS.has_environment("FL_GROUND_CACHE_WHY") else ""]
 
 
 ## The ground's source with `defs` put in after its render_mode.
