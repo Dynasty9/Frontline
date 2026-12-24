@@ -32,8 +32,9 @@ static func add(k: VehicleModels, key: String, col: Color, extras := {}, up := 0
 	body.mesh = mesh
 	body.position = at
 	k.root.add_child(body)
-	Mats.set_material(body, _material(key, extras, k.burnt))
-	Mats.set_inst(body, &"tint", col)
+	Mats.set_material(body, _material(key, {} if k.burnt else extras, k.burnt))
+	if not k.burnt:  # (no paint left to colour)
+		Mats.set_inst(body, &"tint", col)
 	# (its shadow from the same mesh, stepping down its detail sooner)
 	ShadowProxies.cast_through_proxy(body, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	var shadow := ShadowProxies.shadow_proxy_of(mesh)
