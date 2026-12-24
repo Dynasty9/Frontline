@@ -1,0 +1,29 @@
+{
+  "entry": "changelog/unreleased/repainted-walls-and-roofs.md",
+  "summary": "Stone, concrete, painted wood, canvas and tin have their own hand-painted surfaces in place of generated patterns.",
+  "medium": "still",
+  "stage": "six buildings on the plain studio stage",
+  "rationale": "The same places, camera, light and settings before and after; each picture is cropped from a 2560x1440 frame to what changed.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 2560x1440",
+  "source_ref": "502811eca",
+  "before_ref": "6d3260a",
+  "sources": [
+    {
+      "file": "changelog/unreleased/repainted-walls-and-roofs/roofs-after.jpg",
+      "sha256": "a8b941c8f0c130658589cd1e1eee419dce0aefc68fa1a36890b9176c7d9439ed"
+    },
+    {
+      "file": "changelog/unreleased/repainted-walls-and-roofs/roofs-before.jpg",
+      "sha256": "6c1afc8b0ab97f09d5d87df2fed21eb6c3ccee06cf8febd24ba73d54f3ece86c"
+    },
+    {
+      "file": "changelog/unreleased/repainted-walls-and-roofs/walls-after.jpg",
+      "sha256": "59979094ac9001e469f9da1eade9c9a7275130f1c1325c8ded234bf22abea8c0"
+    },
+    {
+      "file": "changelog/unreleased/repainted-walls-and-roofs/walls-before.jpg",
+      "sha256": "d0a6e240e879a980125d2907a8cdf6abff15fbd4ba967b818921ed5fa1377ad0"
+    }
+  ],
+  "output": null
+}
