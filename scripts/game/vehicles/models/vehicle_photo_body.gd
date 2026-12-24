@@ -8,12 +8,17 @@ extends RefCounted
 
 const SHADER := "res://scripts/shaders/vehicle_photo_body.gdshader"
 
+## (the cars were all pictured in the same cream)
+const CREAM := {"paint_was": Color(0.87, 0.85, 0.8), "dust_reach": Vector2(0.3, 0.75)}
 ## Each body: the colour of the paint in its pictures (which the vehicle's own
 ## takes the place of) and how high the road's dust climbs it (see the
 ## shader's dust_reach).
 const BODIES := {
 	# (its bed floor 0.885 m up, its axles at z -1.65 and 1.4, its roof at 1.82 m)
 	"pickup": {"paint_was": Color(0.86, 0.835, 0.775), "dust_reach": Vector2(0.45, 1.05)},
+	"hatchback": CREAM, "saloon": CREAM, "estate": CREAM, "suv": CREAM, "van": CREAM, "ranch_pickup": CREAM,
+	"jeep": {"paint_was": Color(0.8, 0.72, 0.58), "dust_reach": Vector2(0.4, 1.0)},
+	"jeep_open": {"paint_was": Color(0.8, 0.72, 0.58), "dust_reach": Vector2(0.4, 1.0)},
 }
 
 static var _shader: Shader

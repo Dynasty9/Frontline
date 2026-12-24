@@ -1,6 +1,8 @@
 extends "res://scripts/main.gd"
 ## Place one parked vehicle in an ordinary offline scenario, using the
 ## actual terrain, lighting and game camera. Standard screenshot flags apply.
+## --showcase-models=KIND:SEED:X:Z:YAW,... stands models there instead (YAW in
+## degrees, team from a sixth field), for the parked cars and vans nobody drives.
 var _showcase_spawned := false
 
 func _process(dt: float) -> void:
@@ -8,6 +10,9 @@ func _process(dt: float) -> void:
 	if _showcase_spawned or world == null or not world.is_node_ready():
 		return
 	_showcase_spawned = true
+	if args.has("showcase-models"):
+		_stand_models(String(args["showcase-models"]))
+		return
 	var coords := String(args.get("showcase-pos", "-20,-10")).split(",")
 	var x := float(coords[0])
 	var z := float(coords[1])
@@ -19,3 +24,15 @@ func _process(dt: float) -> void:
 	vehicle.vdef["speed"] = 0.0
 	world.cam.focus(vehicle.position)
 	print("VEHICLE_WORLD_SHOWCASE spawned at ", vehicle.position)
+
+
+func _stand_models(list: String) -> void:
+	for each: String in list.split(","):
+		var parts := each.split(":")
+		var model := VehicleModels.build(parts[0], int(parts[5]) if parts.size() > 5 else -1, int(parts[1]))
+		var at := Vector3(float(parts[2]), 0, float(parts[3]))
+		at.y = world.ground_y(at)
+		model.root.position = at
+		model.root.rotation.y = deg_to_rad(float(parts[4]))
+		world.add_child(model.root)
+	print("VEHICLE_WORLD_SHOWCASE stood ", list)

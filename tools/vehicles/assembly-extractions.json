@@ -390,13 +390,6 @@
     "boundary": "Members as the old tubes' points, with base plates and optional lamp tabs."
   },
   {
-    "name": "Wheel-well tubs",
-    "apis": [
-      "VehicleWheelArches.tub"
-    ],
-    "boundary": "The old dark well box, opened at one or both ends with a curved roof and rolled lip; armour flat-roofed bays stay authored."
-  },
-  {
     "name": "Aircraft store pods",
     "apis": [
       "VehicleAircraft.pod"

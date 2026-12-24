@@ -16,6 +16,12 @@ uniform vec3 dust : source_color = vec3(0.47, 0.4, 0.3);
 // a rear door off another truck, still in grey primer; sand brushed over the paint
 uniform bool primer_door = false;
 uniform bool sand_daubs = false;
+// a livery: twin stripes over bonnet, roof and tail (alpha 1 where there are
+// any), a band round the flanks between two heights and behind the bonnet
+// (metres: from y, to y, from z)
+uniform vec4 stripes : source_color = vec4(0.0);
+uniform vec4 band : source_color = vec4(0.0);
+uniform vec3 band_at = vec3(0.0);
 // burnt out: the paint gone to soot and rust, the lamps cracked and black
 uniform bool burnt = false;
 // (in the shared surface's order: see Mats.INSTANCE_SLOTS)
@@ -58,6 +64,10 @@ void fragment() {
 		coat = mix(coat, vec3(0.18, 0.18, 0.165), door);
 		rough = mix(rough, 0.95, door * paint);
 	}
+	float edge = max(fwidth(part.x), 0.001);
+	coat = mix(coat, linear(stripes.rgb), stripes.a * smoothstep(0.09 + edge, 0.09, abs(abs(part.x) - 0.14)));
+	float rim = max(fwidth(part.y), 0.001);
+	coat = mix(coat, linear(band.rgb), band.a * smoothstep(-rim, 0.0, part.y - band_at.x) * smoothstep(rim, 0.0, part.y - band_at.y) * step(band_at.z, part.z));
 	// the paint's own wear and shading kept: only its colour is swapped
 	col = mix(col, col / linear(paint_was) * coat, paint);
 
