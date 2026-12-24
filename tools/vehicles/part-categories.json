@@ -258,7 +258,6 @@
     "pattern": "\\bwindows?|\\bwindscreen|\\bwindshield|\\bcanopy",
     "shared": [
       "VehicleGlazing.",
-      "VehicleCab.framed_face",
       "VehicleCloth.canopy"
     ],
     "reuse": "Extend fitted glazing where compatible; do not enable transparency over solid hulls."

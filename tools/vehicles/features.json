@@ -6,12 +6,6 @@
     "boundary": "Authored planar and curved surface adapters; family silhouettes remain local."
   },
   {
-    "id": 2,
-    "name": "Real body openings and reveals",
-    "api": "VehicleCab.framed_face",
-    "boundary": "Rectangular apertures in quad cabin faces; curved full-body cutouts remain specialized."
-  },
-  {
     "id": 3,
     "name": "Outline-aware glazing assemblies",
     "api": "VehicleGlazing.polygon",

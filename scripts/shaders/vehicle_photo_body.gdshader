@@ -22,6 +22,15 @@ uniform bool sand_daubs = false;
 uniform vec4 stripes : source_color = vec4(0.0);
 uniform vec4 band : source_color = vec4(0.0);
 uniform vec3 band_at = vec3(0.0);
+// camouflage in place of one colour: the four colours and the scale of the
+// army's painted steel (VehicleMaterials), whose patches it carries on, with
+// `tint` over them as on that
+uniform bool camo = false;
+uniform vec3 camo_a : source_color = vec3(0.3);
+uniform vec3 camo_b : source_color = vec3(0.3);
+uniform vec3 camo_c : source_color = vec3(0.3);
+uniform vec3 camo_d : source_color = vec3(0.3);
+uniform float camo_scale = 0.7;
 // burnt out: the paint gone to soot and rust, the lamps cracked and black
 uniform bool burnt = false;
 // (in the shared surface's order: see Mats.INSTANCE_SLOTS)
@@ -38,6 +47,8 @@ varying vec3 wpos;
 
 float tnoise(vec2 p) { return (texture(noise_tex, p * 0.0625).r - 0.467) * 1.103 + 0.5; }
 
+float tfbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * tnoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
+
 vec3 linear(vec3 c) { return OUTPUT_IS_SRGB ? mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)) : c; }
 
 void vertex() {
@@ -53,6 +64,15 @@ void fragment() {
 	vec2 flank = vec2(part.z, part.y);
 
 	vec3 coat = linear(tint.rgb);
+	if (camo) {
+		vec3 side = abs(normalize(cross(dFdx(part), dFdy(part))));
+		vec2 at = (side.y > 0.6 ? part.xz : side.x > side.z ? part.zy : part.xy) * camo_scale * 2.4;
+		float soft = 0.02 + fwidth(at.x + at.y) * 0.25;
+		vec3 patches = linear(camo_a);
+		patches = mix(patches, linear(camo_b), smoothstep(0.5 - soft, 0.53 + soft, tfbm(at)));
+		patches = mix(patches, linear(camo_c), smoothstep(0.56 - soft, 0.59 + soft, tfbm(at * 1.25 + 13.0)));
+		coat *= mix(patches, linear(camo_d), smoothstep(0.62 - soft, 0.65 + soft, tfbm(at * 1.6 + 29.0)));
+	}
 	if (sand_daubs) {
 		// brushed on by hand: ragged patches, dry at their edges
 		float daub = tnoise(flank * 1.3 + part.x * 0.4 + 3.1) * 0.75 + tnoise(vec2(flank.x * 3.0, flank.y * 14.0)) * 0.25;

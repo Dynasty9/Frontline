@@ -127,11 +127,6 @@ static func _light(k: VehicleModels, p: Node3D, pos: Vector3, w: float, h: float
 		VehicleFittings.lamp_unit(k, p, pos, housing, face, [Rect2(Vector2(-w * 0.18, 0), Vector2(w * 0.55, h * 0.72))], Rect2(Vector2(w * 0.3, 0), Vector2(w * 0.25, h * 0.5)), rails, reach)
 
 
-## A round headlight in a deep housing facing -Z, with a crossed wire guard.
-static func _round_light(k: VehicleModels, p: Node3D, pos: Vector3, r: float) -> void:
-	VehicleFittings.lamp_unit(k, p, pos, Vector3(r * 2.6, r * 2.4, 0.16), -1.0, [r], Rect2(), "cross", Vector3(r * 2.3, r * 2.3, 0.13), "round")
-
-
 ## A cluster of n smoke-grenade dischargers on their bracket, fanned out, the
 ## bracket turned by yaw (0 faces forward) and the tubes pitched up.
 static func _smoke(k: VehicleModels, p: Node3D, pos: Vector3, n: int, yaw: float, pitch := 0.45, r := 0.045) -> void:
@@ -1026,49 +1021,15 @@ static func _zamak_cab(k: VehicleModels, team: int, cam: String, col: Variant) -
 	VehicleRunningGear.frame(k, m, Vector3(0, 1.0, 0.1), 0.48, 7.2, Vector2(0.14, 0.22), [-3.3, -1.0, 0.2, 1.56, 3.55])
 	for z: float in ZK_AXLES:
 		VehicleRunningGear.axle(k, m, Vector3(0, 0.6, z), 1.7, 0.08)
-	# the bonnet: louvres down its sides, the grille in front
-	k._add(m, _armour([_ring(_oct(-0.6, 0.6, -3.62, -2.12, 0.08), 1.12), _ring(_oct(-0.5, 0.5, -3.48, -2.12, 0.14), 1.84)], "indep_zk_bonnet", 0.035), cam, col, Vector3.ZERO)
-	_zamak_grille(k, m, Vector3(0, 1.48, -3.62), Vector2(0.92, 0.65), Vector3(-0.20, PI, 0), cam, col, 7)
-	k._box(m, Vector3(0.9, 0.03, 0.04), Vector3(0, 1.84, -2.2), "gunmetal_w", null, Vector3.ZERO, false)
-	k._box(m, Vector3(0.03, 0.02, 1.3), Vector3(0, 1.845, -2.85), "gunmetal_w", null, Vector3.ZERO, false)
+	# the cab, bonnet, wings and bumper, modelled whole
+	VehiclePhotoBody.add(k, "zamak", Color.WHITE if col == null else col, {"camo": cam})
 	for s: float in [-1.0, 1.0]:
-		VehicleBody.panel(k, m, Vector3(s * 0.57, 1.54, -2.75), Vector2(0.62, 0.42), Vector3(0, s * PI / 2, s * 0.14), cam, col, true)
-		# the wing over the front wheel: flat top, raked front, a valance
-		var fx: float = s * 0.93
-		VehicleBody.fender(k, m, Vector3(fx, 1.42, -2.56), Vector3(0.68, 0.05, 1.12), s, cam, col, Vector3.ZERO, 0.2)
-		_plate(k, m, fx, 0.68, Vector2(-3.42, 1.02), Vector2(-3.12, 1.42), 0.05, cam, col, -0.025)
-		_plate(k, m, fx, 0.68, Vector2(-2.0, 1.42), Vector2(-1.86, 1.2), 0.05, cam, col, -0.025)
-		# a round headlight on the wing's front, the sidelight on top of it
-		_round_light(k, m, Vector3(s * 0.88, 1.24, -3.34), 0.1)
-		VehicleFittings.marker(k, m, Vector3(s * 1.12, 1.47, -3.0), Vector3(0.1, 0.06, 0.08), 2.0, Color(0.62, 0.45, 0.12))
-	# the bumper with its tow hooks and plate
-	VehicleMounts.bumper(k, m, Vector3(2.42, 0.22, 0.2), Vector3(0, 0.95, -3.72), cam, col)
-	for s: float in [-1.0, 1.0]:
-		VehicleFittings.tow_shackle(k, m, Vector3(s * 0.72, 0.88, -3.85), -1.0, Vector3(0.1, 0.16, 0.12), 0.05)
-	VehicleMarkings.plate(k, m, Vector3(0, 0.96, -3.83), Vector2(0.5, 0.12), Vector3.FORWARD, 0.0, "", 0.02, Color(0.82, 0.8, 0.72), VehicleMarkings.PLATE_INK, false)
-	# the cab: vertical lower half, the glasshouse leaning in a little
-	k._add(m, VehicleModels.solid([_ring(_oct(-1.2, 1.2, -2.15, -0.72, 0.08), 1.22), _ring(_oct(-1.2, 1.2, -2.15, -0.72, 0.08), 2.0)], "indep_zk_open_cab"), cam, col, Vector3.ZERO)
-	for side: float in [-1.0, 1.0]:
-		VehicleDoors.rectangle(k, m, Vector3(side * 1.21, 1.63, -1.59), Vector2(0.80, 0.48), Vector3(0, side * PI / 2, 0), cam, col)
-	VehicleCab.upper(k, Vector2(1.2, 1.12), Vector2(2.0, 2.72), Vector2(-2.15, -2.0), -0.76, cam, col)
-	var wa := Vector2(-2.15, 2.0)
-	var wb := Vector2(-2.0, 2.72)
-	for s: float in [-1.0, 1.0]:
-		VehicleFittings.wiper(k, m, Vector3(s * 0.5, 2.09, -2.15), Vector3(s * 0.5, 2.39, -2.09), Vector3.RIGHT, Vector3(0, 0.2, -1), 0.38)
-	_plate(k, m, 0.0, 0.1, wa.lerp(wb, 0.05), wa.lerp(wb, 0.95), 0.035, cam, col, 0.0)
-	for s: float in [-1.0, 1.0]:
-		# the door's shut lines up the lower cab to the window line, the step
-		# and grab handle, the mirror on its arm
-		for dz: float in [-2.04, -1.13]:
-			VehicleBody.seam(k, m, [Vector3(s * 1.2, 2.0, dz), Vector3(s * 1.2, 1.23, dz)], 0.01)
+		# the step, the mirror on its arm
 		VehicleFrames.step(k, m, Vector3(s * 1.12, 0.92, -1.58), Vector2(0.32, 0.44))
 		k._box(m, Vector3(0.04, 0.34, 0.04), Vector3(s * 1.2, 1.1, -1.38), "gunmetal_w", null, Vector3.ZERO, false)
 		VehicleFittings.mirror(k, m, Vector3(s * 1.56, 2.22, -2.1), Vector2(0.22, 0.36), -s * 0.3, [Vector3(s * 1.23, 2.32, -2.1), Vector3(s * 1.23, 1.75, -2.1)])
 		k._team_mark(m, team, Vector3(s * 1.205, 1.65, -1.6), Vector3(0.03, 0.24, 0.5))
-	# the roof hatch and marker lights, an antenna on the back corner
-	VehicleFittings.hatch(k, m, Vector3(0.42, 2.745, -1.35), 0.3, cam, col, 1.0, 0.05)
-	for x: float in [-0.3, 0.0, 0.3]:
-		VehicleFittings.marker(k, m, Vector3(x, 2.74, -1.94), Vector3(0.06, 0.05, 0.09), 2.0, Color(0.62, 0.45, 0.12))
+	# an antenna on the roof's back corner
 	_antenna(k, m, Vector3(-1.0, 2.72, -0.86), 1.6)
 	# (no air-recognition panel on the cab roof: even folded and faded it was
 	# the loudest patch on the truck from the battle camera, a pink or orange
@@ -1085,32 +1046,6 @@ static func _zamak_cab(k: VehicleModels, team: int, cam: String, col: Variant) -
 	VehicleEquipment.storage(k, m, Vector3(0.98, 0.95, -0.18), Vector3(0.6, 0.4, 0.42), cam, col, Vector3(0, -PI / 2, 0))
 	# the exhaust's silencer under the right side of the cab
 	VehicleFittings.silencer(k, m, Vector3(0.78, 0.8, -1.35), Vector3(0.2, 0.2, 0.6), "metal_dark")
-
-
-## The KamAZ's radiator grille, placed as VehicleFittings.grille is: a pressed
-## frame round `bars` deep vertical bars in the truck's paint, flat-faced and
-## standing 2 cm proud of the opening, running 5 cm back into it, and the
-## radiator's black core behind them, its tubes across. (The shared grille is
-## an armoured louvre bank pressed at 8 cm or less over a core in the paint's
-## shade: on the truck's nose that read as a fine, muddy mesh where a truck's
-## grille is a few bold bars with black between them. A wreck keeps it.)
-static func _zamak_grille(k: VehicleModels, p: Node3D, center: Vector3, size: Vector2, rotation: Vector3, material: String, col: Variant, bars: int) -> void:
-	if k.wreck:
-		VehicleFittings.grille(k, p, center, size, rotation, material, col, bars, true)
-		return
-	var basis := Basis.from_euler(rotation)
-	var surface := VehicleSurface.plane(center, basis.x, basis.y)
-	var x := size.x * 0.5
-	var y := size.y * 0.5
-	var cut := minf(0.035, minf(x, y) * 0.12)
-	var outline := PackedVector2Array([Vector2(-x + cut, -y), Vector2(x - cut, -y), Vector2(x, -y + cut), Vector2(x, y - cut), Vector2(x - cut, y), Vector2(-x + cut, y), Vector2(-x, y - cut), Vector2(-x, -y + cut)])
-	var bounds := Rect2(-x, -y, size.x, size.y)
-	var rim := minf(0.025, minf(size.x, size.y) * 0.065)
-	var inset := Geometry2D.offset_polygon(outline, -rim * 1.5)
-	k._add(p, surface.patch(outline, -0.025, 0.012), "plain_dark", Color(0.03, 0.032, 0.03), Vector3.ZERO)
-	VehicleBody.boundary(k, p, surface, outline, 0.0, rim * 0.7, true, 0, material, col)
-	VehicleFittings._slats(k, p, surface, inset[0], bounds, 1, clampi(ceili(size.y / 0.055), 6, 40), 0.22, -0.012, 0.0, "gunmetal", Color(0.12, 0.13, 0.12))
-	VehicleFittings._slats(k, p, surface, inset[0], bounds, 0, bars, 0.46, 0.02, 0.05, material, col, 0.0)
 
 
 ## The flatbed on the chassis, on its runners; `sides` > 0 gives it dropsides

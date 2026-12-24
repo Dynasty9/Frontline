@@ -17,6 +17,11 @@ const BODIES := {
 	# (its bed floor 0.885 m up, its axles at z -1.65 and 1.4, its roof at 1.82 m)
 	"pickup": {"paint_was": Color(0.86, 0.835, 0.775), "dust_reach": Vector2(0.45, 1.05)},
 	"hatchback": CREAM, "saloon": CREAM, "estate": CREAM, "suv": CREAM, "van": CREAM, "ranch_pickup": CREAM,
+	"supply_truck": {"paint_was": Color(0.68, 0.645, 0.545), "dust_reach": Vector2(0.7, 1.5)},
+	"lorry": {"paint_was": Color(0.8, 0.78, 0.71), "dust_reach": Vector2(0.7, 1.4)},
+	"hemtt": {"paint_was": Color(0.69, 0.62, 0.49), "dust_reach": Vector2(0.8, 1.6)},
+	"tempest": {"paint_was": Color(0.71, 0.64, 0.52), "dust_reach": Vector2(0.8, 1.6)},
+	"zamak": {"paint_was": Color(0.69, 0.65, 0.53), "dust_reach": Vector2(0.8, 1.5)},
 	"jeep": {"paint_was": Color(0.8, 0.72, 0.58), "dust_reach": Vector2(0.4, 1.0)},
 	"jeep_open": {"paint_was": Color(0.8, 0.72, 0.58), "dust_reach": Vector2(0.4, 1.0)},
 }
@@ -27,7 +32,9 @@ static var _materials := {}  # look -> ShaderMaterial, shared by every vehicle w
 
 ## The body `key` (see BODIES) on the hull, in paint `col`, `up` metres higher
 ## than it was made. `extras` sets the shader's own touches (primer_door,
-## sand_daubs) for vehicles that have them; `panelled` closes the windows a
+## sand_daubs) for vehicles that have them, and "camo" the army's painted steel
+## (camo_tank and its like) it wears, `col` then being the tint over it, as on
+## the parts built round it; `panelled` closes the windows a
 ## panel van has none of with body-coloured sheet.
 static func add(k: VehicleModels, key: String, col: Color, extras := {}, up := 0.0, panelled := false) -> void:
 	var mesh: ArrayMesh = load(_file(key, "body.res"))
@@ -77,7 +84,14 @@ static func _material(key: String, extras: Dictionary, burnt: bool) -> ShaderMat
 	m.set_shader_parameter("dust_reach", body.dust_reach)
 	m.set_shader_parameter("burnt", burnt)
 	for touch: String in extras:
-		m.set_shader_parameter(touch, extras[touch])
+		if touch != "camo":
+			m.set_shader_parameter(touch, extras[touch])
+			continue
+		var steel := VehicleMaterials.preset(VehicleMaterials.key(extras.camo, "armor"))
+		m.set_shader_parameter("camo", true)
+		m.set_shader_parameter("camo_scale", steel.scale)
+		for part: String in ["a", "b", "c", "d"]:
+			m.set_shader_parameter("camo_" + part, steel["col_" + part])
 	m.set_meta(&"takes_snow", true)
 	_materials[look] = m
 	return m

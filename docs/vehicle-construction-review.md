@@ -26,7 +26,6 @@ remain authored in family builders. The component guide defines the
 | # | Technique / shared entry point | Representative model keys | Result and reuse boundary |
 |---|---|---|---|
 | 1 | Surface-following polygon panels — `VehicleBody.fitted` | `ac130`, `hemtt`, `zamak`, `humvee`, `hunter` (7 roots) | Fitted edge/gasket on access leaves. Authored planar and curved surface adapters; family silhouettes remain local. |
-| 2 | Real body openings and reveals — `VehicleCab.framed_face` | `hemtt`, `zamak`, `tempest` (3 roots) | Cab reveal and continuous opening frames. Rectangular apertures in quad cabin faces; curved full-body cutouts remain specialized. |
 | 3 | Outline-aware glazing assemblies — `VehicleGlazing.polygon` | `suv`, `heli`, `m900`, `orca`, `taru` (27 roots) | Outline seals and retaining beads. Opaque glass by default. Authored faceted pane meshes may be supplied to preserve creases. |
 | 4 | Door and access-panel assemblies — `VehicleDoors.closed` | `ac130`, `hemtt`, `zamak`, `humvee`, `hunter` (7 roots) | Joined leaf, hinges and raised pull. Closed leaves and access panels; sliding rails and opening animation remain vehicle-specific. |
 | 5 | Surface boundary seams and fastener layouts — `VehicleBody.boundary` | `suv`, `heli`, `m900`, `orca`, `taru` (27 roots) | Single fitted boundary; cheaper seam mesh. Sampled seams and corner fasteners; no automatic arbitrary hole drilling. |

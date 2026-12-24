@@ -323,6 +323,7 @@ def add_levels(low: bpy.types.Object) -> list[bpy.types.Object]:
     group = low.vertex_groups.new(name="inner")
     group.add(range(len(low.data.vertices)), 0.1, "REPLACE")
     group.add(inner, 1.0, "REPLACE")
+    low.data.calc_loop_triangles()
     levels = []
     for share in LEVELS:
         level = low.copy()
@@ -331,12 +332,25 @@ def add_levels(low: bpy.types.Object) -> list[bpy.types.Object]:
         bpy.ops.object.select_all(action="DESELECT")
         level.select_set(True)
         bpy.context.view_layer.objects.active = level
-        lighten = level.modifiers.new("lighten", "DECIMATE")
-        lighten.ratio = share
-        lighten.use_collapse_triangulate = True
-        lighten.vertex_group = "inner"
-        lighten.vertex_group_factor = 1.0
-        bpy.ops.object.modifier_apply(modifier="lighten")
+        goal = share * len(low.data.loop_triangles)
+        # (slats and the like, all loose edges, only give way once their
+        # corners are welded, wider each time)
+        for weld in (0.0, 0.01, 0.02, 0.04, 0.08):
+            level.data.calc_loop_triangles()
+            if weld and len(level.data.loop_triangles) < goal * 1.2:
+                break
+            if weld:
+                bpy.ops.object.mode_set(mode="EDIT")
+                bpy.ops.mesh.select_all(action="SELECT")
+                bpy.ops.mesh.remove_doubles(threshold=weld)
+                bpy.ops.object.mode_set(mode="OBJECT")
+                level.data.calc_loop_triangles()
+            lighten = level.modifiers.new("lighten", "DECIMATE")
+            lighten.ratio = min(1.0, goal / len(level.data.loop_triangles))
+            lighten.use_collapse_triangulate = True
+            lighten.vertex_group = "inner"
+            lighten.vertex_group_factor = 1.0
+            bpy.ops.object.modifier_apply(modifier="lighten")
         level.data.validate()
         shade_flat(level)
         tree = BVHTree.FromPolygons(
