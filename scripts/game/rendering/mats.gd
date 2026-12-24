@@ -331,15 +331,17 @@ static func paving(kind: String) -> ShaderMaterial:
 		sh.code = m.shader.code.replace("ALBEDO = col;", "ALBEDO = col; ALPHA = 1.0;")
 		m.shader = sh
 		# (above the ribbons, so their gutters and edges never show through a
-		# junction; paint above both)
-		m.render_priority = 0 if kind == "asphalt" else 1
+		# junction; paint above both; and all of it below the smoke, dust and
+		# fire, at 0, which stand in front of the road: above them, a junction's
+		# paint was drawn over every cloud that drifted across it)
+		m.render_priority = -3 if kind == "asphalt" else -2
 	elif kind == "oil":
 		# a stain soaked into the road: drawn over the road and its paint, as
 		# thick as the film the pattern leaves (none at its rim)
 		var sh := Shader.new()
 		sh.code = m.shader.code.replace("ALBEDO = col;", "ALBEDO = col; ALPHA = film;")
 		m.shader = sh
-		m.render_priority = 2
+		m.render_priority = -1
 	m.set_shader_parameter("crater_cut", true)
 	m.set_shader_parameter("crater_half", MapDims.HALF)
 	if _crater_tex:

@@ -26,6 +26,9 @@ const EMBER_GLOW := 1.5
 ## The effects these fires are part of: their nodes are its children, and
 ## its fires, materials and particle helpers make them.
 var vfx: Vfx
+## The draw order of what lies on the ground or a wall, among the see-through
+## things: before the smoke, dust and flames (0), which always stand in front of it.
+const GROUND_LAYER := -1
 var embers: Array = []  # [decal, age, flicker seed, life]: fires that have gone out, cooling
 var _ground_fires: Array = []  # [holder, t, life, radius, scars done, embers (Decal or null)]
 var _burn_shader: Shader
@@ -256,6 +259,11 @@ func _burn_disc(r: float, centre: Vector3) -> MeshInstance3D:
 	m.set_shader_parameter(&"noise_tex", vfx.noise_tex)
 	m.set_shader_parameter(&"front", 0.0)
 	m.set_shader_parameter(&"seed", randf() * 10.0)
+	# (drawn before the smoke and dust: it lies on the ground, so all of them
+	# stand in front of it. Sorted with them by distance, the burn's middle,
+	# often nearer the eye than a cloud's, painted it over the dust and smoke
+	# rising out of it, a dark star on top of the cloud.)
+	m.render_priority = GROUND_LAYER
 	mi.material_override = m
 	return mi
 

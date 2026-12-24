@@ -994,8 +994,9 @@ func _build_ground(staged := false) -> void:
 	road_mat.set_shader_parameter("street_noise", Mats.noise_tex())
 	road_mat.set_shader_parameter("paving_surface", preload("res://assets/town/road_damaged_clean_surface.png"))
 	# see-through (its edges fade into the verges), so it draws with the smoke
-	# and fire: before them, or it paints over every blast on a road
-	road_mat.render_priority = -1
+	# and fire: before them, or it paints over every blast on a road (and under
+	# the paving, paint and oil laid on it: Mats.paving)
+	road_mat.render_priority = -4
 	road_mat.set_shader_parameter("trench_mask", _blank_mask)
 	road_mat.set_shader_parameter("deform_tex", deform_tex)
 	road_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
@@ -1311,9 +1312,10 @@ func apply_settings() -> void:
 	sun.directional_shadow_split_3 = 0.5
 	_fit_far = -1.0
 	if int(s.get_v("light_shadows")) > 0:
-		# soft shadows from the lights' own size (PCSS), as good as the sun's
+		# soft shadows from the lights' own size (PCSS)
+		var temporal := int(s.get_v("aa")) == 4 or int(s.get_v("upscaler")) == 2
 		RenderingServer.positional_soft_shadow_filter_set_quality(
-			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][sh])
+			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][light_filter(sh, temporal)])
 	_light_shadows_t = 0.0
 	if _clock_on:
 		_clock_step = -INF  # (Physical sky, say, may have changed: the next step relights all of it)
@@ -2128,6 +2130,19 @@ static func fit_cascades(c: Camera3D, focus_y: float, peak: float, reach: float,
 		var f := float(i) / float(count)
 		out.append(lerpf(n + (far - n) * f, n * pow(far / n, f), 0.7) / far)
 	return out
+
+
+## How finely the fires' and flares' soft shadows are filtered (0 hard ..
+## 3 soft high), for the sun's shadow quality `sh`. Their penumbra is sampled
+## afresh in a turning pattern every frame; with a temporal resolve (FSR 2 or
+## TAA) the frames blend it smooth, so the fewest samples look the same as the
+## most (a fire's light flickers anyway), and with up to six lights lending
+## shadows the high filter cost 3 ms of a night battle's frame on an M4 Pro.
+## Without one, the samples are all there is, and it follows the sun's.
+static func light_filter(sh: int, temporal: bool) -> int:
+	if sh <= 0:
+		return 0
+	return 1 if temporal else sh
 
 
 ## Lights that may throw shadows (explosions, muzzle flashes, fires, flares,
