@@ -1,0 +1,56 @@
+Black picture: Cinematic battle starting zoomed in (24 Dec 2026)
+Tree: origin/main 82f281003, native library rebuilt from that commit (aarch64).
+Screen locked during every run: yes (IOConsoleLocked=true; the Quartz module is not installed, so checked with ioreg). B rendered fine while locked, so the lock is not the cause.
+
+Base command (from worktree root, each through tools/machine_queue.py run render):
+  $GODOT --path . --resolution 1728x1080 -- --local-server --map-size=2048 --team=-1 --seed=3 --preset=cinematic --focus=100,100 --zoom=30 --screenshot=OUT.png --shot-at=40 --quit-after=42 [extra]
+
+mean = whole-frame luminance mean; view_mean = mean of the 3D area only (x from 40%, y from 10%), as the HUD alone lifts the whole frame to about 9.4.
+Black = view_mean under 8. (A's view_mean was measured from its JPEG.)
+
+run                      env / extra args                         mean  view_mean black
+A                                                                 9.41       0.81 yes
+B                        --zoom=70                               61.50      66.84 no
+A_eye_adapt              --set=eye_adapt:false                    9.41       0.66 yes
+A_local_exp              --set=local_exp:false                    9.41       0.66 yes
+A_motion_blur            --set=motion_blur:0                      9.41       0.66 yes
+A_dof                    --set=dof:false                          9.41       0.66 yes
+A_upscaler               --set=upscaler:1                         9.41       0.66 yes
+A_gi                     --set=gi:false                           9.41       0.66 yes
+A_vol_clouds             --set=vol_clouds:false                   9.41       0.66 yes
+A_heat_haze              --set=heat_haze:false                    9.41       0.66 yes
+A_shafts                 --set=shafts:false                       9.41       0.66 yes
+A_lens                   --set=lens:false                         9.41       0.66 yes
+A_film                   --set=film:false                         9.41       0.66 yes
+A_phys_sky               --set=phys_sky:false                     9.41       0.66 yes
+A_terrain_reflections    --set=terrain_reflections:false         58.83      61.18 no
+A_light_shadows          --set=light_shadows:0                    9.41       0.66 yes
+A_post                   --set=post:false                         9.28       0.50 yes
+A_no_ground_cache        FL_NO_GROUND_CACHE=1                     9.41       0.66 yes
+
+Result: only --set=terrain_reflections:false brings the picture back. None of the other switches, post:false, or FL_NO_GROUND_CACHE=1 change it.
+Code: terrain_reflections makes atmosphere.gd (_update_terrain_probe) add one map-wide ReflectionProbe (UPDATE_ONCE, box 2x map by 1200 m, centred at y=4).
+
+Run A log excerpt (ERROR / WARNING / NaN lines, counted, digits shown as N; only engine leak reports at exit and FBX UID warnings, nothing during the battle):
+5780 WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+   1 WARNING: N RIDs of type "VertexBuffer" were leaked.
+   1 WARNING: N RIDs of type "VertexArray" were leaked.
+   1 WARNING: N RIDs of type "UniformBuffer" were leaked.
+   1 WARNING: N RIDs of type "Texture" were leaked.
+   1 WARNING: N RIDs of type "IndexBuffer" were leaked.
+   1 WARNING: N RIDs of type "IndexArray" were leaked.
+   1 WARNING: N ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   1 WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #N, invalid UID: 'uid://nnhemNcarNxh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_N.png'.
+   1 WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #N, invalid UID: 'uid://judlNcyNvhwN' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_N.png'.
+   1 WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #N, invalid UID: 'uid://jNdevqlNsh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_N.png'.
+   1 WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #N, invalid UID: 'uid://dsNmNtiiNohN' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_N.png'.
+   1 WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #N, invalid UID: 'uid://dnjtadnoqNwhd' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_N.png'.
+   1 ERROR: Pages in use exist at exit in PagedAllocator: NNRendererSceneRenderImplementationNRenderForwardClusteredNGeometryInstanceSurfaceDataCacheE
+   1 ERROR: Pages in use exist at exit in PagedAllocator: NNRendererSceneRenderImplementationNRenderForwardClusteredNGeometryInstanceForwardClusteredE
+   1 ERROR: N shaders of type SceneForwardClusteredShaderRD were never freed
+   1 ERROR: N resources still in use at exit (run with --verbose for details).
+   1 ERROR: N RID allocations of type 'NNRendererSceneCullNInstanceE' were leaked at exit.
+   1 ERROR: N RID allocations of type 'NNRendererRDNTextureStorageNTextureE' were leaked at exit.
+   1 ERROR: N RID allocations of type 'NNRendererRDNMeshStorageNMeshE' were leaked at exit.
+   1 ERROR: N RID allocations of type 'NNRendererRDNMaterialStorageNShaderE' were leaked at exit.
+   1 ERROR: N RID allocations of type 'NNRendererRDNMaterialStorageNMaterialE' were leaked at exit.
