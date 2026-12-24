@@ -9,14 +9,9 @@ after = "pkm-after.jpg"
 caption = "A Rebel machine gunner with the PKM: belt box, bipod, carrying handle and skeleton stock."
 
 [[comparisons]]
-before = "carbine-before.jpg"
-after = "carbine-after.jpg"
-caption = "A Coalition rifleman with the M4: front sight, slim handguard, optic and curved magazine."
-
-[[comparisons]]
 before = "rpg-before.jpg"
 after = "rpg-after.jpg"
-caption = "An RPG-7 slung on a Rebel soldier: flared breech, wooden heat guard, sight and a proper warhead."
+caption = "An RPG-7 slung on a Rebel soldier, with its flared breech, sight and warhead, and an AKM in his hands."
 +++
 
 - **Coalition:** the M4 carbine and its short version, the M249 and M240 machine guns, the M2010 sniper rifle and the AT4.
