@@ -8,9 +8,9 @@ shell of the gun pickup and the anti-aircraft pickup.
   of the game's own truck so the proportions match. It carries no maker's badge.
 - That picture was turned into a textured mesh with Tripo H3.1 through
   Higgsfield.
-- `tools/vehicles/pickup/fit_body.py` fitted it to the truck's axles and bed,
+- `tools/vehicles/photo_bodies/fit_body.py` fitted it to the truck's axles and bed,
   took it from 21,000 triangles to 14,000 and baked its textures onto new UVs.
-  `tools/vehicles/pickup/pack_body.gd` packed the mesh with its levels of detail.
+  `tools/vehicles/photo_bodies/pack_body.gd` packed the mesh with its levels of detail.
 
 `body_surface.jpg` holds occlusion (red), roughness (green) and how far the
 paint takes the truck's own colour (blue).

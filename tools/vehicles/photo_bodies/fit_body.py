@@ -1,19 +1,22 @@
-"""Fits a generated pickup body to the game's truck and bakes its textures.
+"""Fits a generated vehicle body to the game's model of it and bakes its textures.
 
 Run with Blender's Python module (pip install bpy pillow numpy):
 
-    python tools/vehicles/pickup/fit_body.py SOURCE.glb OUT_DIR
+    python tools/vehicles/photo_bodies/fit_body.py BODY SOURCE.glb OUT_DIR
 
-SOURCE.glb is the body as it was generated: 1 unit long, nose along +X. The
-body is moved onto the truck's axles and bed floor, lightened to TRIANGLES,
-given new UVs in large pieces (the generated ones are thousands of scraps,
-which bleed into each other at a distance) and its colour, normals and
-roughness are baked across. OUT_DIR gets body.glb, body_color.jpg,
-body_normal.png and body_surface.jpg (occlusion, roughness, and how far the
-paint takes the truck's own colour). Copy the three pictures to
-assets/vehicles/pickup and pack the mesh with pack_body.gd.
+SOURCE.glb is the body as it was generated: 1 unit long, nose along +X. BODY
+names it in bodies.json, which says where its landmarks (axles, floor, roof)
+lie in the generated mesh and in the game, how much its width is scaled and
+how many triangles it may have. The body is moved onto them, lightened, given
+new UVs in large pieces (the generated ones are thousands of scraps, which
+bleed into each other at a distance) and its colour, normals and roughness are
+baked across. OUT_DIR gets body.glb, body_color.jpg, body_normal.png and
+body_surface.jpg (occlusion, roughness, and how far the paint takes the
+vehicle's own colour). Copy the three pictures to assets/vehicles/BODY and pack
+the mesh with pack_body.gd.
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -21,37 +24,25 @@ import bpy
 import numpy as np
 from PIL import Image
 
-TRIANGLES = 14000
 SIZE = 2048
-
-# The generated body's landmarks, in its own units ...
-FRONT_AXLE = 0.330
-REAR_AXLE = -0.223
-BED_END = -0.310  # behind the rear arch
-TAIL = -0.490
-BED_FLOOR = -0.050
-# ... and where the truck has them, in metres (its nose is along -Z).
-GAME_FRONT_AXLE = -1.65
-GAME_REAR_AXLE = 1.40
-GAME_TAIL = 2.66
-GAME_BED_FLOOR = 0.885
-HEIGHT_SCALE = 5.1
-WIDTH_SCALE = 5.5
+BODIES = json.loads((Path(__file__).parent / "bodies.json").read_text())
 
 
-def fit(co: np.ndarray) -> np.ndarray:
+def along(values: np.ndarray, marks: list[list[float]]) -> np.ndarray:
+    """Values carried from the generated body's landmarks to the game's."""
+    was, now = np.array(sorted(marks)).T
+    out = np.interp(values, was, now)
+    first = (now[1] - now[0]) / (was[1] - was[0])
+    last = (now[-1] - now[-2]) / (was[-1] - was[-2])
+    out = np.where(values < was[0], now[0] + (values - was[0]) * first, out)
+    return np.where(values > was[-1], now[-1] + (values - was[-1]) * last, out)
+
+
+def fit(co: np.ndarray, body: dict) -> np.ndarray:
     """The generated body's points as the game has them, in Blender's axes."""
-    slope = (GAME_REAR_AXLE - GAME_FRONT_AXLE) / (REAR_AXLE - FRONT_AXLE)
-    z = GAME_FRONT_AXLE + (co[:, 0] - FRONT_AXLE) * slope
-    # the tail drawn in behind the rear arch, to the length of the truck's bed
-    z_end = GAME_FRONT_AXLE + (BED_END - FRONT_AXLE) * slope
-    behind = co[:, 0] < BED_END
-    z[behind] = z_end + (BED_END - co[behind, 0]) / (BED_END - TAIL) * (
-        GAME_TAIL - z_end
-    )
-    x = -co[:, 1] * WIDTH_SCALE
-    y = GAME_BED_FLOOR + (co[:, 2] - BED_FLOOR) * HEIGHT_SCALE
-    return np.stack([x, -z, y], axis=1)
+    z = along(co[:, 0], body["length"])
+    y = along(co[:, 2], body["height"])
+    return np.stack([-co[:, 1] * body["width"], -z, y], axis=1)
 
 
 def points(mesh: bpy.types.Mesh) -> np.ndarray:
@@ -101,12 +92,13 @@ def paint_mask(color: np.ndarray) -> np.ndarray:
     )
 
 
-def main(source: str, out: Path) -> None:
+def main(name: str, source: str, out: Path) -> None:
+    body = BODIES[name]
     out.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=source)
     high = next(o for o in bpy.context.scene.objects if o.type == "MESH")
-    high.data.vertices.foreach_set("co", fit(points(high.data)).ravel())
+    high.data.vertices.foreach_set("co", fit(points(high.data), body).ravel())
     high.data.update()
 
     low = high.copy()
@@ -122,7 +114,7 @@ def main(source: str, out: Path) -> None:
     bpy.ops.object.mode_set(mode="OBJECT")
     low.data.calc_loop_triangles()
     lighten = low.modifiers.new("lighten", "DECIMATE")
-    lighten.ratio = min(1.0, TRIANGLES / len(low.data.loop_triangles))
+    lighten.ratio = min(1.0, body["triangles"] / len(low.data.loop_triangles))
     lighten.use_collapse_triangulate = True
     bpy.ops.object.modifier_apply(modifier="lighten")
     bpy.ops.object.shade_smooth_by_angle(angle=np.radians(38))
@@ -189,4 +181,4 @@ def main(source: str, out: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[-2], Path(sys.argv[-1]))
+    main(sys.argv[-3], sys.argv[-2], Path(sys.argv[-1]))
