@@ -965,7 +965,7 @@ func _hud_hooks() -> void:
 		world.send_cmd({"t": "delegate", "intent": dp[0], "squads": dsq, "vehicles": dvs, "pos": dpos, "face": dface})
 	if args.has("card-page") and world.hud and world.time > float(args.get("shot-at", 8.0)) - 1.0 and not main.has_meta("card_page"):
 		main.set_meta("card_page", true)
-		world.hud._card_page = String(args["card-page"])
+		world.hud.card_page = String(args["card-page"])
 	# --report-at=SECONDS: ask the host for the battle statistics then (a client's view of them)
 	if args.has("report-at") and not main.has_meta("report_asked") and world.time >= float(args["report-at"]):
 		main.set_meta("report_asked", true)
