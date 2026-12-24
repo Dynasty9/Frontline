@@ -50,13 +50,6 @@
     "boundary": "Open floor, rails and stanchions; keep cargo outside the helper."
   },
   {
-    "name": "Engine cowlings",
-    "apis": [
-      "VehicleAircraft.cowling"
-    ],
-    "boundary": "Authored helicopter station loops with skin, seams and fasteners; aircraft nozzle and inlet topology remains specific."
-  },
-  {
     "name": "Light guards",
     "apis": [
       "VehicleMounts.light_guard"
@@ -69,13 +62,6 @@
       "VehicleMounts.boom"
     ],
     "boundary": "Endpoint or box adapters retain folded pose and hydraulics; rescue winch housings remain local."
-  },
-  {
-    "name": "Dashboards",
-    "apis": [
-      "VehicleCab.dashboard"
-    ],
-    "boundary": "Three open ground cabs; hull-shaped marine consoles retain their shell."
   },
   {
     "name": "Steering wheels",
@@ -125,13 +111,6 @@
       "VehicleFittings.filler"
     ],
     "boundary": "Explicit outward normal, gasket, neck and cap grip."
-  },
-  {
-    "name": "Wire cutters",
-    "apis": [
-      "VehicleAircraft.wire_cutter"
-    ],
-    "boundary": "Blade profile and fasteners with original attachment axes."
   },
   {
     "name": "Slat armour",
@@ -426,13 +405,6 @@
     "boundary": "Turret-top machine-gun posts and cradles, including the Merkava loader's gun that floated over the roof."
   },
   {
-    "name": "Trim vanes",
-    "apis": [
-      "VehicleMounts.trim_vane"
-    ],
-    "boundary": "Amphibians' bow trim boards with their hinge brackets, latches and ribs."
-  },
-  {
     "name": "Tow cables",
     "apis": [
       "VehicleFittings.tow_cable"
@@ -446,13 +418,6 @@
       "VehicleFittings.silencer"
     ],
     "boundary": "Single exhaust pipe cylinders and box silencers under civilian cars, trucks and military trucks."
-  },
-  {
-    "name": "Air cleaners",
-    "apis": [
-      "VehicleFittings.air_cleaner"
-    ],
-    "boundary": "Truck and tractor air-cleaner cans with their caps, straps and intake hoses."
   },
   {
     "name": "Searchlights and light bars",
@@ -556,8 +521,7 @@
   {
     "name": "Door levers and slide rails",
     "apis": [
-      "VehicleDoors.lever",
-      "VehicleDoors.slide_rail"
+      "VehicleDoors.lever"
     ],
     "boundary": "Door handle stubs on armoured hulls and the helicopters' sliding-door rails."
   },

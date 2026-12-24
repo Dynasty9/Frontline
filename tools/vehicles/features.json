@@ -36,12 +36,6 @@
     "boundary": "Projected polygons; national symbols and text layouts remain authored."
   },
   {
-    "id": 8,
-    "name": "Wheel arches, liners and fender lips",
-    "api": "VehicleWheelArches._flare",
-    "boundary": "Convex cut-body strips, arc flares and liners; faceted military arches retain their shape."
-  },
-  {
     "id": 9,
     "name": "Chassis, axles and suspension layouts",
     "api": "VehicleRunningGear.frame",
@@ -88,12 +82,6 @@
     "name": "Cargo support and restraint layouts",
     "api": "VehicleCargo.restraints",
     "boundary": "Pallet supports and bound-fitting straps; covers stay in VehicleCloth."
-  },
-  {
-    "id": 17,
-    "name": "Windshield wiper assemblies",
-    "api": "VehicleFittings.wiper",
-    "boundary": "Static parked blades and raised arms; no new animation."
   },
   {
     "id": 18,

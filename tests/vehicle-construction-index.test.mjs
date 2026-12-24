@@ -27,7 +27,7 @@ test('construction index follows active ownership and does not expand all dispat
     assert.ok(models.hunter.shared_calls['VehicleFittings.jerrycan']);
     assert.ok(models.ac130.shared_calls['VehiclePropellers.blade']);
     const features = JSON.parse(readFileSync(join(ROOT, 'tools/vehicles/features.json')));
-    assert.equal(features.length, 28);
+    assert.equal(features.length, 26);
     for (const feature of features) {
       const roots = new Set(Object.entries(models).filter(([key, model]) =>
         key !== 'truck' && model.shared_calls[feature.api]).flatMap(([, model]) => model.roots));
