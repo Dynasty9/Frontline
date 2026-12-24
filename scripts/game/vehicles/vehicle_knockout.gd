@@ -174,11 +174,11 @@ func toss_class() -> Array:
 func _toss_plan(p: Vector3, y: float) -> Array:
 	var v := _v
 	var rng := v.world.rng
-	if v._last_blast.is_empty() or v.world.time - float(v._last_blast[2]) > 0.6:
+	if v.last_blast.is_empty() or v.world.time - float(v.last_blast[2]) > 0.6:
 		return [p, y, Vector2(rng.randf_range(-0.03, 0.03), rng.randf_range(-0.04, 0.04)), Vector3.ZERO, Vector3.ZERO]
 	var cls := toss_class()
-	var bp: Vector3 = v._last_blast[0]
-	var bsize: float = v._last_blast[1]
+	var bp: Vector3 = v.last_blast[0]
+	var bsize: float = v.last_blast[1]
 	var away := Defs.flat(p - bp)
 	var dist := away.length()
 	away = away.normalized() if dist > 0.1 else Defs.dir_of(rng.randf() * TAU)

@@ -1303,13 +1303,13 @@ func sim_after_upkeep(dt: float, bits: int) -> void:
 	elif chute >= 0.0 or chute_cut > 0.0:
 		Paradrop.fall(self, dt)  # under his canopy, or just down and getting out of it
 	elif flinging:
-		_fling_tick(dt)
+		SoldierWounds.fling_tick(self, dt)
 	else:
 		match life:
 			Life.ALIVE:
 				_alive(dt)
 			Life.DOWNED:
-				_downed(dt)
+				SoldierWounds.downed_tick(self, dt)
 			Life.DEAD:
 				_dead(dt)
 			Life.SURRENDER, Life.CAPTIVE:
@@ -1521,7 +1521,7 @@ func _before_fight(dt: float) -> float:
 	if body.special:
 		_fatigue_tick(dt)
 	if dazed_t > 0.0:
-		_dazed_tick(dt)
+		SoldierWounds.dazed_tick(self, dt)
 		return 0.0
 	if dive_t > 0.0:
 		_dive_tick(dt)
@@ -3498,115 +3498,15 @@ func add_suppression(amount: float, from_pos: Vector3) -> void:
 
 
 func take_damage(amount: float, src: Variant, _dir: Vector3, kind := "bullet") -> void:
-	if life == Life.DEAD or life == Life.HIDDEN:
-		return
-	if world.battle:
-		world.battle.soldier_hit(self, amount, src)
-	_hit_dir = _dir
-	_hit_kind = kind
-	if life == Life.ALIVE and amount > 0.0 and kind in _HITS_THAT_HURT:
-		world.fx_event([Fx.UNIT_HIT, eid, _dir, clampf(amount / 70.0, 0.12, 1.0)])
-		world.stat("soldier_hit_reaction")
-	if life == Life.DOWNED:
-		bleed -= amount * 0.3
-		if (kind == "explosion" and amount > 45.0) or bleed <= 0.0 or world.rng.randf() < amount / 300.0:
-			_die()
-		return
-	hp -= amount
-	# a side being spared (the tutorial's, while its player learns) is hurt and
-	# pinned like anyone, but nobody on it goes down
-	if team == world.spare_team:
-		hp = maxf(hp, minf(world.spare_floor, hp + amount))
-	body.suppression = minf(100.0, body.suppression + 22.0)
-	if src is Entity and src.team != team and src.team >= 0:
-		_fired_on()
-	if src is Entity and squad and not src.gone:
-		squad.report(src)
-	if hp <= 0.0 and OS.has_environment("FL_DEBUG_DEATH"):
-		print("DEATH %s team=%d kind=%s src=%s pos=%s in_trench=%s terrain_trench=%s posture=%d cover=%d at_cover=%s" % [sname, team, kind, (src.ekind() if src is Entity else "?"), str(position.snapped(Vector3.ONE * 0.1)), str(world.in_trench(position)), str(world.terrain.in_trench(position)), posture, cover_type, str(at_cover)])
-	if world.settings.get("debug", false) and life == Life.ALIVE:
-		# what he was doing when it hit him (tuning the cover game)
-		var st := "moving" if is_moving() else ("up" if peek_up else ("cover" if at_cover and cover_type != Cov.NONE else "open"))
-		world.stat("t%d_hitwhile_%s%s_%s" % [team, st, ("_" + task) if task != "" else "", Post.keys()[posture]])
-	if hp <= 0.0 and world.settings.get("debug", false):
-		var who := "unknown"
-		if src is Vehicle:
-			who = src.vkind
-		elif src is Soldier:
-			who = src.utype + ("@" + src.mounted.skind if src.mounted else "")
-		world.stat("t%d_hit_by_%s_%s" % [team, who, kind])
-	if hp <= 0.0 and src is Soldier and src.squad and src.team != team and life == Life.ALIVE:
-		src.squad.morale = minf(100.0, src.squad.morale + 3.0)  # winning the firefight
-		Veterancy.gain(src.squad, Veterancy.XP_DOWN)
-		SoldierTemperament.on_kill(src)
-	if life == Life.ALIVE and amount > 0.0:
-		strain = minf(1.0, strain + 0.12)  # being hit stays with a man
-		_fought = true
-	if hp <= 0.0:
-		if life == Life.SURRENDER or life == Life.CAPTIVE or is_bearer() and world.rng.randf() < 0.3:
-			_die()
-			return
-		var over := -hp
-		var p_die := 0.14 + over / 150.0 + (0.25 if kind == "explosion" else 0.0)
-		if times_downed >= 3:
-			p_die = 1.0
-		if world.rng.randf() < p_die:
-			_die()
-		else:
-			_go_down()
-	elif world.rng.randf() < 0.3:
-		say(line(Personality.HIT, Barks.HIT))
+	SoldierWounds.take(self, amount, src, _dir, kind)
 
 
 func _go_down() -> void:
-	_hit_kind = ""
-	life = Life.DOWNED
-	act = Act.IDLE
-	hp = 0.0
-	bleed_max = [50.0, 38.0, 26.0, 16.0][mini(times_downed, 3)]
-	bleed = bleed_max
-	posture = Post.PRONE
-	peek_up = false
-	blind = false
-	_release_all()
-	stop_moving()
-	scream_t = 0.4
-	pistol_t = 2.5
-	crawl_t = 1.5
-	downed_t = world.time
-	world.stat("downed")
-	if world.battle:
-		world.battle.soldier_down(self)
-	stretcher_claimed = false
-	rescue_claimed = null
-	if squad:
-		squad.on_member_down(self)
+	SoldierWounds.go_down(self)
 
 
 func _die() -> void:
-	if life == Life.DEAD:
-		return
-	_death_velocity = motion_velocity
-	if world.battle:
-		world.battle.soldier_died(self)
-	life = Life.DEAD
-	act = Act.IDLE
-	hp = 0.0
-	dead_t = world.time
-	loot = 0
-	world.stat("killed")
-	if not wdef.is_empty() and int(wdef.ammo) < 9000:
-		loot = maxi(30, total_ammo())
-	mag = 0
-	reserve = 0
-	dragged_by = null
-	rescue_claimed = null
-	_release_all()
-	stop_moving()
-	if squad:
-		squad.on_member_down(self)
-	# once this tick's blast (if any) has thrown him: send how he goes down
-	call_deferred("_death_fx")
+	SoldierWounds.die(self)
 
 
 ## The clients turn him into a ragdoll with this impulse: thrown by the blast
@@ -3632,206 +3532,22 @@ func _death_fx() -> void:
 
 
 func _release_all() -> void:
-	if task == SoldierTask.RESCUE and task_ent is Soldier:
-		if task_ent.dragged_by == self:
-			task_ent.dragged_by = null
-		if task_ent.rescue_claimed == self:
-			task_ent.rescue_claimed = null
-	if task == SoldierTask.STRETCHER and task_ent is Soldier:
-		task_ent.carried_by.erase(self)
-	if mounted:
-		if perch >= 0:
-			Vantage.leave(mounted, self)
-			perch = -1
-		mounted = null
-		gun_override = {}
-		base_y = 0.0
-	if _down != null:
-		_down = null
-		base_y = 0.0
-	if drone_ctrl and not drone_ctrl.gone:
-		drone_ctrl.lose_control()
-	drone_ctrl = null
-	if task == SoldierTask.BREACH and squad and squad.breach_by == self:
-		squad.breach_by = null
-	_queued_throw = {}
-	task = ""
-	task_ent = null
-	task_ent2 = null
-	backwards = false
-	act_t = 0.0
-	act_kind = ""
+	SoldierWounds.release_all(self)
 
 
 func revive(full := false) -> void:
-	times_downed += 1
-	world.stat("revived")
-	if world.battle:
-		world.battle.revived(self)
-	life = Life.ALIVE
-	var mult: float = [1.0, 0.8, 0.62, 0.45, 0.35][mini(times_downed, 4)]
-	max_hp = base_hp * mult
-	hp = max_hp * (1.0 if full else 0.85)
-	act = Act.IDLE
-	posture = Post.CROUCH
-	body.suppression = 25.0
-	dragged_by = null
-	rescue_claimed = null
-	carried_by.clear()
-	stretcher_claimed = false
-	at_cover = false
-	next_cover_eval = 0.0
-	if position.y < world.ground_y(position):
-		position.y = world.ground_y(position)
-	if wdef.is_empty() and Defs.WEAPONS.has(udef.weapon):
-		wdef = Defs.WEAPONS[udef.weapon]
-		mag = int(wdef.mag)
-		reserve = 0
-	world.push_props(self, {"max_hp": max_hp})
-	say(line(Personality.HEALED, Barks.HEALED), true)
+	SoldierWounds.revive(self, full)
 
 
 func fling_from(c: Vector3, power: float) -> void:
-	if life == Life.HIDDEN or power <= 0.8 or not carried_by.is_empty() or flinging or chute >= 0.0:
-		return
-	var d := Defs.flat(position - c)
-	var dir := d.normalized() if d.length() > 0.05 else Defs.dir_of(world.rng.randf() * TAU)
-	fling_v = dir * power + Vector3.UP * (2.5 + power * 0.45)
-	world.stat("flung")
-	flinging = true
-	act = Act.FLUNG
-	if dragged_by:
-		dragged_by = null
-	if life == Life.ALIVE:
-		_release_all()
-	stop_moving()
-
-
-func _fling_tick(dt: float) -> void:
-	act = Act.FLUNG
-	var np := position + fling_v * dt
-	if (world.water and world.water.too_deep(np)) or (not world.nav.can_step(position, np) and np.y < world.ground_y(np) + 1.5):
-		fling_v.x = -fling_v.x * 0.2
-		fling_v.z = -fling_v.z * 0.2
-		np = position + Vector3(0, fling_v.y * dt, 0)
-	position = np
-	fling_v.y -= 20.0 * dt
-	if position.y <= world.ground_y(position) and fling_v.y < 0.0:
-		position.y = world.ground_y(position)
-		flinging = false
-		act = Act.IDLE
-		if life == Life.ALIVE:
-			dazed_t = world.rng.randf_range(2.5, 5.0)
-			world.stat("dazed")
-			posture = Post.STAND
-			task_t = 0.0
-			if world.rng.randf() < 0.5:
-				say(_pick(Barks.DAZED), true)
+	SoldierWounds.fling_from(self, c, power)
 
 
 func flinch_from(_c: Vector3, dist: float, max_r: float) -> void:
-	if life != Life.ALIVE or flinging or dazed_t > 0.0:
-		return
-	body.suppression = minf(100.0, body.suppression + 45.0 * (1.0 - dist / max_r))
-	if dist < max_r * 0.75 and act_t <= 0.0 and dive_t <= 0.0 and task != SoldierTask.STRETCHER and not (task == SoldierTask.RESCUE and task_phase >= 1):
-		flinch_t = 0.5
-		act = Act.FLINCH
-
-
-func _dazed_tick(dt: float) -> void:
-	dazed_t -= dt
-	act = Act.DAZED
-	posture = Post.STAND
-	task_t -= dt
-	if task_t <= 0.0:
-		task_t = world.rng.randf_range(0.6, 1.3)
-		dive_dir = Defs.dir_of(world.rng.randf() * TAU)
-	var np := position + dive_dir * 0.8 * dt
-	if world.nav.can_step(position, np) and (not world.in_trench(position) or world.in_trench(np)):
-		position = np
-	_face(dive_dir, dt, 2.0)
-	if dazed_t <= 0.0:
-		act = Act.IDLE
-		at_cover = false
-		next_cover_eval = 0.0
+	SoldierWounds.flinch_from(self, _c, dist, max_r)
 
 
 # --- downed / dead / captive / hidden -------------------------------------------------------
-
-func _downed(dt: float) -> void:
-	var rate := 1.0
-	if dragged_by or not carried_by.is_empty():
-		rate = 0.35
-	if world.rules.has_upgrade(team, "medicine"):
-		rate *= 0.67
-	var aided := aid_by != null and is_instance_valid(aid_by) and not aid_by.gone
-	if aided and aid_by.task != SoldierTask.AID:
-		rate *= 0.3  # patched up by the other side's medic
-	bleed -= dt * rate
-	if bleed <= 0.0:
-		_die()
-		return
-	if dragged_by and (dragged_by.gone or dragged_by.life != Life.ALIVE or dragged_by.task != SoldierTask.RESCUE):
-		dragged_by = null
-	if not carried_by.is_empty():
-		var ok := false
-		for b: Variant in carried_by:
-			if is_instance_valid(b) and not b.gone and b.life == Life.ALIVE:
-				ok = true
-		if not ok:
-			carried_by.clear()
-	scream_t -= dt
-	if scream_t <= 0.0:
-		scream_t = world.rng.randf_range(4.0, 8.0)
-		say(line(Personality.DOWNED, Barks.DOWNED), true)
-	if not carried_by.is_empty():
-		act = Act.CARRIED
-		return
-	pistol_t -= dt
-	if pistol_t <= 0.0:
-		pistol_t = world.rng.randf_range(0.9, 1.7)
-		if not aided:  # an enemy medic's hands on him: he's done fighting
-			_pistol_fire()
-	if dragged_by:
-		act = Act.DRAGGED
-		return
-	position.y = lerpf(position.y, _ground(), 1.0 - exp(-dt * 8.0))
-	if goal_kind == MoveGoal.CRAWL and is_moving():
-		act = Act.CRAWL
-		_move_tick(dt, 0.55)
-		return
-	act = Act.PISTOL if world.time - last_shot_t < 0.6 else Act.IDLE
-	crawl_t -= dt
-	if crawl_t <= 0.0:
-		crawl_t = 3.0
-		if bleed > bleed_max * 0.5:
-			var threats := _threats()
-			if world.combat.prot_at(position, threats, 0.3) < 0.99:
-				var res: Dictionary = world.combat.find_cover(self, position, 8.0, threats, true)
-				if not res.is_empty() and Defs.flat(res.pos - position).length() > 0.8:
-					go_to(res.pos, "crawl", 0)
-					world.stat("crawl_to_cover")
-
-
-func _pistol_fire() -> void:
-	var eye := position + Vector3(0, 0.45, 0)
-	var best: Entity = null
-	var bd := 22.0
-	for e in world.soldiers_near(position, 22.0):
-		if e.team == team or e.team < 0 or e.life != Life.ALIVE:
-			continue
-		var d := Defs.flat(e.position - position).length()
-		if d < bd and world.combat.can_see_from(eye, e, []):
-			bd = d
-			best = e
-	if best == null:
-		return
-	if dragged_by == null:
-		_face_now(Defs.flat(best.position - position))
-	world.stat("pistol_while_down")
-	last_shot_t = world.time
-	world.combat.fire_bullet(self, eye + Defs.flat(best.position - position).normalized() * 0.4, _aim_point(best), best, PISTOL, 0.75)
-
 
 func _dead(_dt: float) -> void:
 	position.y = lerpf(position.y, _ground(), 0.2) if carried_by.is_empty() else position.y

@@ -959,41 +959,10 @@ func selection_centre() -> Vector3:
 	return Defs.flat(c / n) if n > 0 else Vector3.INF
 
 
-# --- picking & selection ---------------------------------------------------------------
+# --- picking & selection (the work itself: PlayerPicking) ------------------------------
 
 func pick(screen: Vector2) -> Entity:
-	var cam := world.cam.cam
-	var best: Entity = null
-	var bd := 20.0
-	for arr: Variant in [world.soldiers, world.vehicles]:
-		for e: Variant in arr:
-			if e.gone or not e.visible:
-				continue
-			# (the dead lie where they fell, often right by a building: clicking
-			# there means the building)
-			if e is Soldier and (e.life == Soldier.Life.HIDDEN or e.life == Soldier.Life.DEAD):
-				continue
-			var p: Vector3 = e.position + Vector3(0, 0.9 if e is Soldier else 1.2, 0)
-			if cam.is_position_behind(p):
-				continue
-			var d := cam.unproject_position(p).distance_to(screen)
-			if e is Vehicle:
-				d *= 0.5
-			if d < bd:
-				bd = d
-				best = e
-	var st := _pick_structure(screen)
-	if best and st:
-		# a man (or a vehicle) wholly behind the building the cursor is on is
-		# hidden by it: the click means the building. One in front of it, or
-		# in its yard, is still the one taken. (Behind its body, the footprint
-		# by its height: a mast or an aerial hides no one.)
-		var o := cam.project_ray_origin(screen)
-		var exit := _ray_footprint(st, o, cam.project_ray_normal(screen)).y
-		if exit == INF or o.distance_to(best.position) <= exit + 0.5:
-			return best
-		return st
-	return best if best else st
+	return PlayerPicking.pick(self, screen)
 
 
 ## How tall a building stands for the cursor: the walls and roof you click on,
@@ -1005,207 +974,16 @@ const PICK_H := {"sandbags": 1.1, "concrete_wall": 3.6, "hesco": 1.5, "barricade
 const PICK_TOP := 12.0  # nothing that can be selected stands taller than this
 
 
-## The building under the cursor: the one whose wall the cursor's ray meets
-## first, or failing that the nearest whose box (footprint by height) the ray
-## goes into. Testing only where the ray meets the ground
-## missed the walls and roof of anything tall, since from a slanting camera
-## that point lies behind the building. Works stand inside one another (an MG
-## nest within the FOB's perimeter, sandbags at a tower's foot, a trench run
-## through a gun pit), so of the boxes the ray reaches while still inside the
-## nearest, the smallest is the one meant: the big one has the rest of its area.
-func _pick_structure(screen: Vector2) -> Structure:
-	var cam := world.cam.cam
-	var o := cam.project_ray_origin(screen)
-	var d := cam.project_ray_normal(screen)
-	var gp := world.cam.ground_point(screen)
-	var t_g := (gp - o).length()
-	# the stretch of the ray from PICK_TOP above the ground down to it
-	var t_top := maxf(0.0, t_g - PICK_TOP / maxf(-d.y, 0.05))
-	# first the walls themselves (the collision boxes cover is built from): the
-	# one the cursor is on, whatever stands round or behind it
-	if _ray_q == null:
-		_ray_q = PhysicsRayQueryParameters3D.new()
-		_ray_q.collision_mask = Defs.L_COVER
-	_ray_q.from = o
-	_ray_q.to = o + d * (t_g + 1.0)
-	var at := Time.get_ticks_usec()
-	var hit3: Dictionary = cam.get_world_3d().direct_space_state.intersect_ray(_ray_q)
-	_slow_part("pick ray", at)
-	if not hit3.is_empty() and hit3.collider is Node:
-		var owner_st := (hit3.collider as Node).get_parent() as Structure
-		if owner_st and _pickable(owner_st):
-			return owner_st
-	# then the space a building takes up: a yard inside its fence, a net, a minefield
-	var mid := o + d * ((t_top + t_g) * 0.5)
-	# (+ PICK_SPILL: what's drawn of a building reaches past the radius its
-	# footprint gives it, an aerial or a porch roof)
-	var reach := Defs.flat(d * (t_g - t_top)).length() * 0.5 + 2.0 + PICK_SPILL
-	var hits: Array = []  # [structure, entry, exit]
-	var near_exit := INF
-	var near_t := INF
-	for st: Structure in world.structures_near(mid, reach):
-		if not _pickable(st):
-			continue
-		var span := _ray_pick_box(st, o, d)
-		if span.x == INF:
-			continue
-		hits.append([st, span.x, span.y])
-		if span.x < near_t:
-			near_t = span.x
-			near_exit = span.y
-	var best: Structure = null
-	var best_a := INF
-	for hit: Variant in hits:
-		var st: Structure = hit[0]
-		var a: float = st.foot.x * st.foot.y
-		if float(hit[1]) <= near_exit and a < best_a:
-			best_a = a
-			best = st
-	return best
-
-
-var _ray_q: PhysicsRayQueryParameters3D
+var ray_q: PhysicsRayQueryParameters3D
 const PICK_SPILL := 4.0
 
 
-## Where the cursor's ray (from `o` along `d`) enters and leaves the box a
-## building is picked by (Structure.pick_box: all of it that's drawn), or
-## INF, INF if it misses. Without a model (no view) the footprint by height.
-func _ray_pick_box(st: Structure, o: Vector3, d: Vector3) -> Vector2:
-	if st.model == null or not st.is_inside_tree():
-		return _ray_footprint(st, o, d)
-	var box := st.pick_box()
-	var inv := st.global_transform.affine_inverse()
-	return _ray_aabb(inv * o, inv.basis * d, box)
-
-
-## The same for the building's body: its footprint, by the height it stands.
-func _ray_footprint(st: Structure, o: Vector3, d: Vector3) -> Vector2:
-	var h: float = PICK_H.get(st.skind, st._vis_height())
-	return _ray_box(o - st.position, d, st.yaw, st.foot + Vector2(0.4, 0.4), h + 0.3)
-
-
-## Where a ray enters and leaves an axis-aligned box (slab test), as distances
-## along `d`; INF, INF if it misses or the box is all behind it.
-static func _ray_aabb(o: Vector3, d: Vector3, box: AABB) -> Vector2:
-	var mn := box.position
-	var mx := box.end
-	var t0 := 0.0
-	var t1 := INF
-	for i in 3:
-		if absf(d[i]) < 1e-6:
-			if o[i] < mn[i] or o[i] > mx[i]:
-				return Vector2(INF, INF)
-			continue
-		var a := (mn[i] - o[i]) / d[i]
-		var b := (mx[i] - o[i]) / d[i]
-		t0 = maxf(t0, minf(a, b))
-		t1 = minf(t1, maxf(a, b))
-		if t0 > t1:
-			return Vector2(INF, INF)
-	return Vector2(t0, t1)
-
-
-## A building the cursor can pick: a side's own works, or a town (not the
-## houses, walls and trees the map is made of).
-func _pickable(st: Structure) -> bool:
-	# (and a bridge that's down or half built: a job for engineers, whoever's)
-	return st.visible and not st.gone and (st.team >= 0 or st.skind == StructureKind.TOWN or (st.skind == StructureKind.BRIDGE and st.needs_work()))
-
-
-## Where a ray (from `rel`, relative to a building's base) enters and leaves
-## its box, or INF, INF if it misses: half extents `half` on the ground turned
-## by `yaw`, from a little below the ground (a trench) up to `h`.
-static func _ray_box(rel: Vector3, d: Vector3, yaw: float, half: Vector2, h: float) -> Vector2:
-	var c := cos(yaw)
-	var s := sin(yaw)
-	# into the building's frame (the axes Defs.point_in_obb uses)
-	var lo := Vector3(rel.x * c - rel.z * s, rel.y, rel.x * s + rel.z * c)
-	var ld := Vector3(d.x * c - d.z * s, d.y, d.x * s + d.z * c)
-	return _ray_aabb(lo, ld, AABB(Vector3(-half.x, -1.0, -half.y), Vector3(half.x * 2.0, h + 1.0, half.y * 2.0)))
-
-
 func _click_select(screen: Vector2, add: bool, dbl: bool) -> void:
-	var e := pick(screen)
-	var es := e as Soldier
-	if es and is_mine(es) and alt_held() and es.life == Soldier.Life.ALIVE:
-		select_unit(es)
-		return
-	if not add:
-		clear_selection()
-	if e == null:
-		return
-	sel_unit = 0
-	if es and is_mine(es) and es.sid != 0:
-		if dbl:
-			var kind_sids := _same_kind_on_screen(es)
-			for sid: Variant in kind_sids:
-				if not sid in sel_squads:
-					sel_squads.append(sid)
-		elif es.sid in sel_squads and add:
-			sel_squads.erase(es.sid)
-		elif not es.sid in sel_squads:
-			sel_squads.append(es.sid)
-		sel_structure = 0
-		Sfx.ui("click")
-	elif e is Vehicle and is_mine(e):
-		if not e.eid in sel_vehicles:
-			sel_vehicles.append(e.eid)
-		sel_structure = 0
-		Sfx.ui("click")
-	elif e is Structure and (e.team == world.local_team or world.local_team < 0 or (e as Structure).skind == StructureKind.TOWN):
-		sel_squads.clear()
-		sel_vehicles.clear()
-		sel_structure = e.eid
-		Sfx.ui("click")
-	elif world.hud:
-		world.hud.inspect(e)
-
-
-func _same_kind_on_screen(ref: Soldier) -> Array:
-	var out := []
-	var vs := get_viewport().get_visible_rect().size
-	var kind := _squad_kind_of(ref.sid)
-	for s in world.soldiers:
-		if not is_mine(s) or s.sid == 0 or s.sid in out:
-			continue
-		if _squad_kind_of(s.sid) != kind:
-			continue
-		var sp := world.cam.cam.unproject_position(s.position)
-		if sp.x >= 0 and sp.y >= 0 and sp.x <= vs.x and sp.y <= vs.y:
-			out.append(s.sid)
-	return out
-
-
-func _squad_kind_of(sid: int) -> String:
-	var types := []
-	for s in world.soldiers:
-		if s.sid == sid:
-			types.append(s.utype)
-	types.sort()
-	return ",".join(types)
+	PlayerPicking.click_select(self, screen, add, dbl)
 
 
 func _box_select(a: Vector2, b: Vector2, add: bool) -> void:
-	var r := Rect2(a, Vector2.ZERO).expand(b)
-	if not add:
-		clear_selection()
-	var cam := world.cam.cam
-	for s in world.soldiers:
-		if not is_mine(s) or s.sid == 0 or s.gone or s.life == Soldier.Life.HIDDEN or s.life == Soldier.Life.DEAD:
-			continue
-		if cam.is_position_behind(s.position):
-			continue
-		if r.has_point(cam.unproject_position(s.position + Vector3(0, 0.8, 0))) and not s.sid in sel_squads:
-			sel_squads.append(s.sid)
-	for v in world.vehicles:
-		if not is_mine(v) or v.is_auto():
-			continue
-		if not cam.is_position_behind(v.position) and r.has_point(cam.unproject_position(v.position + Vector3(0, 1, 0))) and not v.eid in sel_vehicles:
-			sel_vehicles.append(v.eid)
-	if has_units():
-		sel_structure = 0
-		Sfx.ui("click")
+	PlayerPicking.box_select(self, a, b, add)
 
 
 # --- orders ------------------------------------------------------------------------------
