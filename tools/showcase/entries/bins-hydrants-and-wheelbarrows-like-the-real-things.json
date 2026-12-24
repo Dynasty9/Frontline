@@ -1,0 +1,12 @@
+{
+  "entry": "changelog/unreleased/bins-hydrants-and-wheelbarrows-like-the-real-things.md",
+  "summary": "Street and farmyard clutter is baked triangle parts (BakedParts, assets/clutter) drawn by BuildingYards, BuildingStreet, BuildingKerbside and BuildingFarm through BuildingKit.model.",
+  "medium": "text",
+  "stage": "tools/showcase/building-surfaces.tscn",
+  "rationale": "Appearance change: matched before and after stills at Cinematic are being rendered.",
+  "rendered_on": null,
+  "source_ref": null,
+  "before_ref": null,
+  "sources": [],
+  "output": null
+}
