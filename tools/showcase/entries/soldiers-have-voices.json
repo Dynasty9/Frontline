@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/soldiers-have-voices.md",
+  "summary": "The lines soldiers shout, squads answer, HQ sends and a mission's briefing says are now heard as well as read. Each army has four soldiers' voices and the radio has eight of its own; squads answer with the grid square they were sent to, and Settings has a Voices slider.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A sound change with nothing new to see on screen. The game's own audio output was recorded with order replies, shouts from both armies and a briefing playing, and a transcription of it matched the lines apart from one of two short shouts said over each other. Each recording was also checked against the words it should hold when it was cut.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
