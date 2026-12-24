@@ -1,0 +1,18 @@
+Black picture at close zoom: main against the relief guard (24 Dec 2026, Mac, Cinematic, 1728x1080)
+
+Command A (each through: python3 tools/machine_queue.py run render --label NAME -- ...):
+  $GODOT --path . --resolution 1728x1080 -- --local-server --map-size=2048 --team=-1 --seed=3 --preset=cinematic --focus=100,100 --zoom=30 --screenshot=NAME.png --shot-at=40 --quit-after=42
+"extra" below is what was added to it. GODOT = Godot 4.8. Once beforehand: $GODOT --headless --path . --import
+Checkouts: git checkout --detach 9a7dc4aaa (fix), 81c823303 (main, the fix's parent). No local edits.
+
+Brightness: mean grey, 0 to 255, of the 3D view only (x from 40 percent, y from 10 percent). Black = under 8.
+Shader compile errors: none in any log. The "shader errors 2" counted below are leak notices Godot prints at exit, the same on both commits.
+Screen locked in every run.
+
+before.jpg = main_nohud, after.jpg = fix_nohud, before_hud.jpg = main1, after_hud.jpg = fix1
+
+fix1 | 9a7dc4aaa | brightness 59.90 | rc 0 | disk 13GB | locked <true/> | shader errors 2 | 10:27:10 | extra: 
+fix2 | 9a7dc4aaa | brightness 59.83 | rc 0 | disk 13GB | locked <true/> | shader errors 2 | 10:32:13 | extra: 
+main1 | 81c823303 | brightness 0.66 | rc 0 | disk 13GB | locked <true/> | shader errors 2 | 10:44:05 | extra: 
+main_nohud | 81c823303 | brightness 0.17 | rc 0 | disk 12GB | locked <true/> | shader errors 2 | 10:48:32 | extra: --nohud
+fix_nohud | 9a7dc4aaa | brightness 63.46 | rc 0 | disk 12GB | locked <true/> | shader errors 2 | 10:53:19 | extra: --nohud
