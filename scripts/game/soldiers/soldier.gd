@@ -53,6 +53,7 @@ var utype := "rifleman":
 	set(v):
 		utype = v
 		is_mg = v in MG_TYPES
+		body.show_mg = is_mg
 		_sync_gunner()
 ## A machine gunner by trade (his utype one of MG_TYPES): his pace, his
 ## posture, his fire and how the other side rates him ask it several times a
@@ -1702,14 +1703,34 @@ func _scan_work() -> void:
 	if is_bearer():
 		target = null
 		return
-	var arr := scan_candidates()
+	var marksman := cur_weapon().has("aim")
+	var eye := scan_eye()
 	var best: Entity = null
+	# (a man on foot who is no marksman and on no machine-gun nest: his search
+	# in one native call; it answers nothing when only the script can look)
+	var found := PackedFloat64Array()
+	var w := cur_weapon()
+	if not marksman and not (task == SoldierTask.MAN and task_phase == 2 and mounted and mounted.skind in _MG_NESTS) and world.combat.can_search():
+		found = world.combat.search(self, eye, sight_range(), Vision.night_share(world, team), target, rockets > 0, w.get("ap", false))
+	if not found.is_empty():
+		_near_d2 = found[0]
+		var ents := world.entities
+		for k in range(2, found.size()):
+			var e: Entity = ents[int(found[k])]
+			vis_targets.append(e)
+			if squad:
+				squad.report(e)
+		if found[1] >= 0.0:
+			best = ents[int(found[1])]
+		if phase:
+			world.detail("scan LOS", phase)
+		_scan_rest(eye, best)
+		return
+	var arr := scan_candidates()
 	if phase:
 		world.detail("scan candidates", phase)
 		phase = Time.get_ticks_usec()
 	var best_s := -1e9
-	var marksman := cur_weapon().has("aim")
-	var eye := scan_eye()
 	var near := INF
 	var seen := 0
 	if not arr.is_empty():
@@ -1754,6 +1775,12 @@ func _scan_work() -> void:
 				best = e
 	if phase:
 		world.detail("scan LOS", phase)
+	_scan_rest(eye, best)
+
+
+## The end of a look round (_scan_work): the drones near enough to see, then
+## the target he was given, over the one he'd pick (`best`).
+func _scan_rest(eye: Vector3, best: Entity) -> void:
 	for d: Variant in world.drones:
 		if d.team == team or d.dead:
 			continue
