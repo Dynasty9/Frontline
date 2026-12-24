@@ -4837,3 +4837,41 @@ about −0.05 ms a tick. `python3 tools/perf_ab.py --base origin/main --mode
 combat --rounds 8` cannot see so little: soldiers 6.89 → 7.08 ms a tick (paired
 +0.01), the tick 9.75 → 9.99 (paired −0.01), each faster in 4 of 8 rounds. So
 only the direct timing is claimed: about 0.5% of a big fight's tick.
+
+## The ground a man steps on, read without asking where it is (24 December 2026)
+
+A walking man's step (`SoldierBody.walk`) reads the ground under him from the
+map's arrays the soldiers' tick holds (`GroundView.look`: the ground's kind
+from seven cell arrays, and the slope). Each read began with `as_slice` on
+every array, and in the extension's Godot bindings that is three calls into
+the engine (empty? where? how long?): two dozen a step, for a handful of
+byte reads. Timed inside the step (480 + 20 march stress, seed 3), the step
+took 2.1 us and the ground's look 0.47 of it. Now the view notes where each
+array's elements are and how many as it takes the arrays (`hold`,
+`hold_heights`), and forgets as it lets go (`release`); the reads are the
+same bytes. A packed array copies itself before it is written while another
+holder has it, so what the view holds stays put for as long as it holds it.
+The heights a step on hilly ground reads (`GroundView.height`) go the same way.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally with the installed stable cargo (the pinned toolchain could not be
+downloaded), against main at 1f0b36f. The step timed in both builds (a
+temporary timer round `walk`), 480 + 20 march stress, seed 3, `--fixed-fps 30`,
+40 s, 400,000 steps a run, 3 runs each in turn: main 2.08, 2.02, 2.14 us a
+step; this 1.65, 1.82, 1.68 (about -0.4 us, 20 %). At some 350 steps a tick
+in the march stress battle that is about 0.14 ms a tick, at the edge of what
+the stress run resolves. `python3 tools/perf_ab.py --mode march --rounds 6
+--system soldiers --system "tick total"` against a main checkout with main's
+own library: soldiers 7.65 -> 7.51 (paired -0.14), tick total -0.10, each
+faster in 3 of 6 rounds; again with 8 rounds: soldiers 6.60 ±0.21 -> 6.44
+±0.13 (paired -0.09), tick total 9.69 -> 9.52 (paired -0.08), each faster in
+7 of 8 rounds.
+The battle plays the same: the test port's fingerprints match main at all 19
+checks (attack s3 60 s, tactics s2 60 s, breach s1 45 s, trenches s2 40 s,
+stress 160 + 6 march s5 40 s, stress 160 + 6 combat on hills s4 40 s, a
+full-map AI battle s3 120 s).
+
+What's left of the step: finding the held view and Nav's cells (two
+reference-counted handles taken and dropped, 0.45 us), the trench-works
+square looked up in a Godot Dictionary (0.15), and placing and turning the
+man's node (0.47).
