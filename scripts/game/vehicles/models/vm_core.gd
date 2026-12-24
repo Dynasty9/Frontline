@@ -1408,7 +1408,7 @@ static func _hilux(k: VehicleModels, team: int, rng_seed: int, aa: bool) -> void
 	var zf := -1.65
 	var zr := 1.4
 	var wr := 0.385
-	VehiclePhotoBody.pickup(k, col, (h >> 5) % 2 == 0, (h >> 7) % 3 == 0)
+	VehiclePhotoBody.add(k, "pickup", col, {"primer_door": (h >> 5) % 2 == 0, "sand_daubs": (h >> 7) % 3 == 0})
 	# ladder frame, the front diff and the rear axle, the exhaust, fuel tank
 	VehicleRunningGear.frame(k, m, Vector3(0, 0.44, 0), 0.36, 4.6, Vector2(0.12, 0.18), [zf, 0.0, zr])
 	VehicleRunningGear.axle(k, m, Vector3(0, wr, zr), 1.35, 0.055, 0.36, 0.8)

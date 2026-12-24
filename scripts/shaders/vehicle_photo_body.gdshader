@@ -10,6 +10,8 @@ uniform sampler2D body_surface : hint_default_white, filter_linear_mipmap_anisot
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 // the colour of the paint in the picture, which `tint` takes the place of
 uniform vec3 paint_was : source_color = vec3(0.86, 0.835, 0.775);
+// how high up the body the road's dust reaches: thick at x, gone by y (metres)
+uniform vec2 dust_reach = vec2(0.45, 1.05);
 uniform vec3 dust : source_color = vec3(0.47, 0.4, 0.3);
 // a rear door off another truck, still in grey primer; sand brushed over the paint
 uniform bool primer_door = false;
@@ -63,7 +65,7 @@ void fragment() {
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	// dust thrown up over the sills and arches, thinning toward the bonnet, and
 	// a film of it lying on the flat tops
-	float low = 1.0 - smoothstep(0.45, 1.05, part.y + (grain - 0.5) * 0.35);
+	float low = 1.0 - smoothstep(dust_reach.x, dust_reach.y, part.y + (grain - 0.5) * 0.35);
 	float dusty = clamp(low * 0.5 + smoothstep(0.7, 1.0, wn.y) * smoothstep(0.35, 0.8, grain) * 0.24, 0.0, 1.0);
 	if (burnt) {
 		float rust = smoothstep(0.45, 0.75, grain);

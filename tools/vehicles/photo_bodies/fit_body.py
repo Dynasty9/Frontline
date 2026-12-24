@@ -6,8 +6,11 @@ Run with Blender's Python module (pip install bpy pillow numpy):
 
 SOURCE.glb is the body as it was generated: 1 unit long, nose along +X. BODY
 names it in bodies.json, which says where its landmarks (axles, floor, roof)
-lie in the generated mesh and in the game, how much its width is scaled and
-how many triangles it may have. The body is moved onto them, lightened, given
+lie in the generated mesh and in the game, how much its width is scaled, how
+many triangles it may have and how light its paint starts ("paint"). "panes"
+are windows the generator filled in, as boxes in the generated mesh with the
+axis they face, cut out so the game can glaze them; "keep" are boxes in the
+game's metres (x either side) whose colour is never the paint's. The body is moved onto them, lightened, given
 new UVs in large pieces (the generated ones are thousands of scraps, which
 bleed into each other at a distance) and its colour, normals and roughness are
 baked across. OUT_DIR gets body.glb, body_color.jpg, body_normal.png and
@@ -74,8 +77,8 @@ def bake(
     return out.reshape(SIZE, SIZE, 4)[::-1, :, :3]
 
 
-def paint_mask(color: np.ndarray) -> np.ndarray:
-    """1 on the cream paint, 0 on rust, black trim, lamps and bare metal."""
+def paint_mask(color: np.ndarray, at: np.ndarray, body: dict) -> np.ndarray:
+    """1 on the paint, 0 on rust, black trim, lamps and bare metal."""
     high = color.max(axis=2)
     low = color.min(axis=2)
     saturation = (high - low) / np.maximum(high, 1e-4)
@@ -85,11 +88,35 @@ def paint_mask(color: np.ndarray) -> np.ndarray:
         t = np.clip((v - a) / (b - a), 0.0, 1.0)
         return t * t * (3.0 - 2.0 * t)
 
-    return (
-        step(0.1, 0.2, high)
-        * (1.0 - step(0.26, 0.45, saturation))
-        * step(0.004, 0.02, warm)
-    )
+    mask = step(*body["paint"], high) * (1.0 - step(0.26, 0.45, saturation))
+    mask = mask * step(0.004, 0.02, warm)
+    place = np.dstack([np.abs(at[:, :, 0]), at[:, :, 2], -at[:, :, 1]])
+    for first, last in body.get("keep", []):
+        mask[np.all((place > first) & (place < last), axis=2)] = 0.0
+    return mask
+
+
+def cut_panes(mesh: bpy.types.Mesh, panes: list[dict]) -> None:
+    """Takes out windows that came as solid panels."""
+    if not panes:
+        return
+    import bmesh  # (there only once bpy is loaded)
+
+    shape = bmesh.new()
+    shape.from_mesh(mesh)
+    gone = [
+        face
+        for face in shape.faces
+        for pane in panes
+        if abs(face.normal[pane["axis"]]) > 0.85
+        and all(
+            a < v < b
+            for a, b, v in zip(*pane["box"], face.calc_center_median(), strict=True)
+        )
+    ]
+    bmesh.ops.delete(shape, geom=list(set(gone)), context="FACES")
+    shape.to_mesh(mesh)
+    shape.free()
 
 
 def main(name: str, source: str, out: Path) -> None:
@@ -98,6 +125,7 @@ def main(name: str, source: str, out: Path) -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=source)
     high = next(o for o in bpy.context.scene.objects if o.type == "MESH")
+    cut_panes(high.data, body.get("panes", []))
     high.data.vertices.foreach_set("co", fit(points(high.data), body).ravel())
     high.data.update()
 
@@ -158,8 +186,12 @@ def main(name: str, source: str, out: Path) -> None:
         tree.links.new(textures[name].outputs[0], glow.inputs[0])
         maps[name] = bake(low, high, "EMIT", flat).copy()
 
+    where = tree.nodes.new("ShaderNodeNewGeometry")
+    tree.links.new(where.outputs["Position"], glow.inputs[0])
+    at = bake(low, high, "EMIT", flat).copy()
+
     # (sRGB values baked as they are; the mask judged on them too)
-    surface = np.dstack([maps["ORM"][:, :, :2], paint_mask(maps["Color"])])
+    surface = np.dstack([maps["ORM"][:, :, :2], paint_mask(maps["Color"], at, body)])
     for name, data in (
         ("color.jpg", maps["Color"]),
         ("normal.png", normal),
