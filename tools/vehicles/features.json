@@ -102,12 +102,6 @@
     "boundary": "Static supported routes with optional sag and collars; no rope simulation."
   },
   {
-    "id": 19,
-    "name": "Winch and fairlead assemblies",
-    "api": "VehicleEquipment.winch",
-    "boundary": "Compact recovery spool and fairlead; powered crane drums remain specialized."
-  },
-  {
     "id": 20,
     "name": "Mounted fuel and pressure vessels",
     "api": "VehicleEquipment.vessel",

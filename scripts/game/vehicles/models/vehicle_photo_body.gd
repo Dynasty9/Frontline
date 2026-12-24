@@ -22,6 +22,12 @@ const BODIES := {
 	"hemtt": {"paint_was": Color(0.69, 0.62, 0.49), "dust_reach": Vector2(0.8, 1.6)},
 	"tempest": {"paint_was": Color(0.71, 0.64, 0.52), "dust_reach": Vector2(0.8, 1.6)},
 	"zamak": {"paint_was": Color(0.69, 0.65, 0.53), "dust_reach": Vector2(0.8, 1.5)},
+	"humvee": {"paint_was": Color(0.69, 0.60, 0.48), "dust_reach": Vector2(0.6, 1.25)},
+	"jltv": {"paint_was": Color(0.74, 0.67, 0.56), "dust_reach": Vector2(0.75, 1.6)},
+	"tigr": {"paint_was": Color(0.70, 0.62, 0.49), "dust_reach": Vector2(0.75, 1.5)},
+	"hunter": {"paint_was": Color(0.69, 0.61, 0.49), "dust_reach": Vector2(0.8, 1.6)},
+	"ifrit": {"paint_was": Color(0.76, 0.69, 0.57), "dust_reach": Vector2(0.6, 1.5)},
+	"strider": {"paint_was": Color(0.78, 0.69, 0.57), "dust_reach": Vector2(0.6, 1.4)},
 	"jeep": {"paint_was": Color(0.8, 0.72, 0.58), "dust_reach": Vector2(0.4, 1.0)},
 	"jeep_open": {"paint_was": Color(0.8, 0.72, 0.58), "dust_reach": Vector2(0.4, 1.0)},
 }
@@ -46,14 +52,19 @@ static func add(k: VehicleModels, key: String, col: Color, extras := {}, up := 0
 	k.root.add_child(body)
 	Mats.set_material(body, _material(key, {} if k.burnt else extras, k.burnt))
 	if not k.burnt:  # (no paint left to colour)
-		Mats.set_inst(body, &"tint", col)
+		var tint := col
+		if extras.has("camo") and col != Color.WHITE:
+			tint = Mats.tint_for(VehicleMaterials.key(extras.camo, "armor"), col)
+		Mats.set_inst(body, &"tint", tint)
 	# (its shadow from the same mesh, stepping down its detail sooner)
 	ShadowProxies.cast_through_proxy(body, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	var shadow := ShadowProxies.shadow_proxy_of(mesh)
 	shadow.position = at
 	k.root.add_child(shadow)
-	if not k.wreck:
-		VehicleCab.mesh_glass(k, k.root, load(_file(key, "glass_cab.res")) as ArrayMesh, at)
+	# (armour's small dark panes are part of the body itself)
+	var cab := _file(key, "glass_cab.res")
+	if not k.wreck and ResourceLoader.exists(cab):
+		VehicleCab.mesh_glass(k, k.root, load(cab) as ArrayMesh, at)
 	var windows := _file(key, "glass_windows.res")
 	if ResourceLoader.exists(windows):
 		if panelled:

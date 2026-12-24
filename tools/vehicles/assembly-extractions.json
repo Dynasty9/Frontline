@@ -470,12 +470,11 @@
     "boundary": "Boat thwarts, troop-bed benches and rear seats drawn as cushion boxes on plain legs."
   },
   {
-    "name": "Roof racks and crate stacks",
+    "name": "Crate stacks",
     "apis": [
-      "VehicleCargo.roof_rack",
       "VehicleCargo.crate_stack"
     ],
-    "boundary": "Roof-rack rails and cross bars, and loads of crates and ammunition boxes stacked by hand on cargo beds."
+    "boundary": "Loads of crates and ammunition boxes stacked by hand on cargo beds."
   },
   {
     "name": "Tanker and supply equipment",
