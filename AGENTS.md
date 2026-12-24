@@ -10,8 +10,10 @@ Frontline is a squad-level military RTS written entirely in **GDScript for Godot
 
 ```
 project.godot, main.tscn       entry point (main.gd: menu <-> world, command-line test modes)
-scripts/autoload/              singletons: defs.gd (all data tables), net.gd (ENet lobby), sfx.gd (synthesised sound), settings,
+scripts/autoload/              singletons: defs.gd (all data tables), net.gd (ENet lobby), sfx.gd (the sound players and mixer), settings,
                                keys.gd (every key binding: ask it, never test a keycode in gameplay or UI code)
+scripts/audio/                 how each sound is synthesised (Sfx._recipes names them): synth.gd the shared tools,
+                               synth_battle.gd, synth_ui.gd, synth_wildlife.gd
 scripts/game/                  the game itself, one folder per part of it (a new script goes in the folder it belongs to;
                                never back in scripts/game/ itself):
   core/                        world.gd (entity registry, replication, commands: execute_cmd, spatial queries), entity, rules,
