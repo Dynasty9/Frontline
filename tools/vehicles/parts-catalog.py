@@ -97,10 +97,10 @@ def build(root=ROOT):
     for model, info in index['models'].items():
         design = ' / '.join(info['roots'])
         if design not in designs:
-            built_by = sorted(k for k in reachable(info['roots']) if k in by_function)
-            refs = sorted({s for f in built_by for s in by_function[f]},
+            builders = sorted(k for k in reachable(info['roots']) if k in by_function)
+            refs = sorted({s for f in builders for s in by_function[f]},
                           key=lambda s: (all_sections[s]['file'], all_sections[s]['line']))
-            designs[design] = {'models': [], 'roots': info['roots'], 'functions': built_by,
+            designs[design] = {'models': [], 'roots': info['roots'], 'functions': builders,
                                'sections': refs, 'shared': sorted(c for c in info['shared_calls'] if '._' not in c),
                                'counted': model != 'truck'}
         designs[design]['models'].append(model)
