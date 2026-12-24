@@ -5060,3 +5060,30 @@ battle (client and local server, dummy renderer) can't be measured on this
 machine: it runs short of memory at about 50 s of battle, frames climb to
 seconds as it swaps, and the client is killed. A machine with 16 GB or more
 is needed for that one.
+
+### Also tried, no gain shown: a base's camouflage net made ahead (24 December 2026)
+
+The hitch guard on main (three CI runs, 71da58e and two before it) is held
+up most by scenery construction (16-54 ms worst, varying) and street
+furniture (28-37 ms, always in the first 30 s); 9 to 45 frames over 33 ms a
+battle, most of them named for no view system.
+
+On the cloud machine (2 cores, 8 GB, the hitch guard's own command at 70
+and 45 s, `FL_DEBUG_SLOW_BUILD=1`), the longest stretch of a sliced build
+that could not hand back was a side's first forward base
+(`BaseModels.fob`): 44.7 and 31.1 ms in two runs, from the corner poles to
+the first guy wire. Waypoints split one of them: the net's shape
+(`WorksModels.net_mesh`) 16 ms, the netting's first material
+(`Mats.netting_tent`) 14.5 ms. On their own in a unit run they take 4 ms
+each. Making both nets' shapes and the netting during the menu's warm-up
+and the battle's loading left the stretch at 19.5 and 32.2 ms in two runs,
+so the change was not kept. The stretch looks to be mostly the machine's
+contention. A quiet machine, or a Tracy capture, would settle whether the
+net is worth making ahead.
+
+This machine runs out of memory on the hitch guard's battle at about 45 s
+(the kernel kills the game; with the CI's malloc settings sooner). In the
+run that was killed, a 127 ms frame at 47 s was 107 ms of street furniture
+with no slow piece or step named, most likely the memory running out. The
+next run here should measure rendered-view hitches only up to 40 s, or
+find a bigger machine.
