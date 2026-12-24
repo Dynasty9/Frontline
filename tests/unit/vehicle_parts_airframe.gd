@@ -265,7 +265,7 @@ func test_helicopter_gear_dispensers_formation_lights_receptacles_bombs_and() ->
 			o._box(t, Vector3(0.16, 0.14, 0.34), Vector3(0.18, -0.16, 0.12), "gunmetal_w"), at)
 		turret(burnt, "apache turret", old_turret, at, func(k2: VehicleModels, t: Node3D) -> void:
 			VehicleAircraft.chin_turret(k2, t, Vector3(0, 0.02, 0), Vector2(0.24, 0.28), 0.16, Vector3(0, -0.2, -0.05), Vector3(0.24, 0.26, 0.56), "aircraft", DRAB, 1.0), 0.13)
-		# VmPlane._xian (twin 23 mm): the ball, the guns' box out of its front
+		# VmXian.build (twin 23 mm): the ball, the guns' box out of its front
 		at = Vector3(0, 1.05, -7.2)
 		old_turret = old_bounds(func(o: VehicleModels, t: Node3D) -> void:
 			o._add(t, Res.sphere(0.36, 14), "aircraft", GREY, Vector3(0, -0.05, 0), Vector3.ZERO, Vector3(1, 0.75, 1))
