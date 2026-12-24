@@ -1,0 +1,53 @@
+Visual artifact survey 1, Cinematic, 24 Dec 2026, Mac (M4 Pro)
+
+Commit 6fca74aa1. Rendered at 1728x1080 with seed 3, saved at 1600 wide, JPEG quality 90. Sound was sent to a dummy driver.
+_0, _1, _2 are three shots about 0.5 s apart. Every still was looked at full size. The red FPS counter at top right is the game's own overlay; --nohud leaves it on.
+No causes are given, only what shows.
+
+COMMANDS (GODOT = Godot 4.8, each through: python3 tools/machine_queue.py run render --label NAME -- ...)
+
+01-shelling-dusk: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=shelling --play --mood=dusk --focus=-2,-8 --zoom=46 --pitch=-38 --screenshot=/Users/alex/Documents/fl-survey/01-shelling-dusk.png --shot-at=25 --shots=3 --shot-every=0.5 --quit-after=28
+02-shelling-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=shelling --play --mood=day --focus=-2,-8 --zoom=46 --pitch=-38 --screenshot=/Users/alex/Documents/fl-survey/02-shelling-day.png --shot-at=25 --shots=3 --shot-every=0.5 --quit-after=28
+03-clouds-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=day --focus-town --zoom=120 --pitch=-8 --screenshot=/Users/alex/Documents/fl-survey/03-clouds-day.png --shot-at=30 --shots=3 --shot-every=0.5 --quit-after=33
+04-clouds-golden: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=golden --focus-town --zoom=120 --pitch=-8 --screenshot=/Users/alex/Documents/fl-survey/04-clouds-golden.png --shot-at=30 --shots=3 --shot-every=0.5 --quit-after=33
+05-on-foot: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=shelling --play --mood=day --drop=-2,30 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=aim:0.8 --screenshot=/Users/alex/Documents/fl-survey/05-on-foot.png --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
+06-town-night: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=night --focus-town --zoom=40 --screenshot=/Users/alex/Documents/fl-survey/06-town-night.png --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+
+WHAT I SAW, per scene (positions are x,y pixels in the 1600x1000 JPEG)
+
+01-shelling-dusk_0, _1, _2
+  DEFECT smeared earth: thrown earth is drawn as combed brush strokes, long parallel hairs instead of clods. _0 (1000,220) and (1100,230); _1 (790,220), (900,260), (1180,240); _2 (1230,290).
+  DEFECT flat brown patches: soft-edged blobs of one solid red-brown with no shading inside. _0 (780,240) and (1190,270); _1 (980,205) and (1210,240); _2 (995,200) and (1120,210).
+  DEFECT sparks: tight clusters of tiny square white dots. _0 (780,320) and (945,325); _1 (1072,316) and (898,392); _2 (1090,290).
+  DEFECT dark smoke puff at (950,480) in all three has a sharp slanted lower edge and hangs clear of the ground.
+  DEFECT flat pale dust: the grey-green haze over the right half (1300,350) is flat and paler than the ground light, with little shape.
+  Note: the straight pale bar at (1315,185) to (1520,415) is a low wall (clear in scene 2), half hidden by dust, not an effect.
+  No flicker seen between shots beyond the movement of the smoke.
+
+02-shelling-day_0, _1, _2
+  DEFECT smeared earth, worse than at dusk because it is better lit: _0 (760,200), (880,170), (1200,260); _1 (770,190), (870,260), (1210,340), (1110,460); _2 (890,300), (1200,320), (1090,480). In _2 the strokes hang like curtains of hair.
+  DEFECT _2 (1120,190): a single thrown jet reads as a smooth dark sausage with a round end.
+  DEFECT cut-out smoke: a dark grey puff sits on bright tan dust with a crisp outline and no blending, like a sticker. _0 (930,640) and (950,480); _1 (940,620); _2 (415,605), (690,465), (940,640).
+  DEFECT the large grey puffs end in a sharp slanted lower edge: _0 (600,450), _1 (590,430), _2 (600,440).
+  DEFECT flat dust: brown haze right of centre (1300,300) is one even tone in all three.
+  Ground, bushes, wall and craters clean. No flicker seen on them.
+
+03-clouds-day_0, _1, _2
+  DEFECT cloud slabs: flat, dark grey-blue areas of even tone with hardly any shape inside, next to bright lumpy cloud. (190,40), (540,90), (810,70), (480,200), (1400,30).
+  DEFECT straight cuts in clouds: near-vertical right edge at x 585, y 20 to 110; near-vertical left edge at x 740, y 60 to 120; level lower edge at (1400,45).
+  DEFECT small round loose balls of cloud: (297,3), (325,65), (1470,130), (1480,145), (1582,50).
+  Town, road, trees and mountains clean. Clouds steady between shots, no flicker. Leaves differ between shots as the wind moves them.
+
+04-clouds-golden_0, _1, _2
+  DEFECT (minor) smeared fir: the needles of the fir in front of the street are a flat olive smudge with no needles, beside sharp leaves at the same distance. (1000,385), (1010,540), (870,680), all three.
+  DEFECT (minor) garbled signs: billboard at (1310,640) and place sign at (1525,800) carry made-up letter strings (TLLTUE, FLLTTO) in blocky type. It may be meant.
+  Clouds clean in this view: no straight cuts, no slabs. Town, ground and mountains clean. No flicker.
+  Note: black specks at (215,185) and nearby are birds; they move between shots.
+
+05-on-foot_0, _1, _2
+  DEFECT straight cuts in clouds, the clearest of the survey so far: big grey cloud ends in a vertical line at x 685, y 0 to 135; the one at top right ends in a vertical line at x 1530, y 0 to 80.
+  DEFECT cloud slabs: flat grey-blue undersides, (600,80), (940,285), (740,295), (1350,70).
+  DEFECT odd cloud shapes: lone upright spindle at (712,100), and small loose lumps at (828,115), (900,172), (535,355), (628,410).
+  DEFECT smeared earth against the sky: vertical streaks at _1 (1510,260) and _2 (1500,250).
+  Rifle, glove, grass, bushes and distance clean. No flicker.
+
