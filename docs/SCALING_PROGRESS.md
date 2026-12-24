@@ -4954,6 +4954,34 @@ full-map AI battle s3 120 s).
 What's left of the step: the trench-works square looked up in a Godot
 Dictionary (about 0.15 us), and placing and turning the man's node (0.47).
 
+## A man's look for room to lie down kept by his native row (24 December 2026)
+
+The first piece of the weapon step in Rust. In the 480 + 20 combat stress
+battle (seed 3, main at ae40ea1) the weapon step (`_weapon_tick_work`) is
+about 3.3 ms a tick over 260 men: choosing a posture 0.95, the checks before
+it 0.65, and firing 1.2 (about 9 shots a tick). A man lying down, or about
+to, asks whether there's room for him (`Soldier._room_for_prone`) about 144
+times a tick, each from the weapon step or the end of his tick; 38 of those
+ask the physics (a box query), and the rest reuse his last look, which holds
+for 0.2 s while he stands where he stood to within
+`Transform3D.is_equal_approx`.
+
+That look is now his row's: `SoldierBody.prone_room` reads where he stands
+and answers from the held look, or asks for a new one; the new one is a
+query every man shares, made from Rust (`prone_room_at`, the engine's
+`intersect_shape_into` called directly, as the sight rays are) and kept by
+`prone_room_held`. The box is set on him sum for sum as the script set it
+(his basis, his basis applied to (0, 0.88, -0.1) plus his place), and the
+comparison is the engine's, in single precision. A script hook,
+`_prone_look_here`, stays for tests that stand in for the physics.
+
+The check, timed inside it in both builds, three runs each, ms a tick: 0.29
+on main, 0.22 here. Five fingerprinted battles (attack s3, breach s2, tank s1,
+tactics s5, stress 160) are identical to main. Test: `prone_room.gd` stands
+400 men among 40 walls (some on another layer) and compares each answer with
+the old look made in the script; then checks that a look holds for 0.2 s, for
+a hair's turn, and not for a step. It fails if the box is set 0.5 m off.
+
 ## Meadow stones told about their shadow only when it changes (23 December 2026)
 
 Stones in the grass cast a shadow only within 60 m of the camera

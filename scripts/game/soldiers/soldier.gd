@@ -397,9 +397,10 @@ var _aim_on: Entity = null  # a sniper's: the mark he's laying his sights on
 var _aim_ready := 0.0  # (and when the shot will be ready)
 static var _prone_shape: BoxShape3D
 var _prone_query: PhysicsShapeQueryParameters3D
-# (_prone_check_t, how long his last look for room to lie down holds: SoldierBody.prone_check_t)
-var _prone_checked := Transform3D.IDENTITY
-var _prone_clear := false
+# (his last look for room to lie down, where he was and whether there was
+# room, is his body's: SoldierBody.prone_room; how long it holds is its
+# prone_check_t)
+static var _prone_room_query: PhysicsShapeQueryParameters3D  # (the query every man's look shares)
 var _prone_back_goal := Vector3.INF
 var _prone_back_speed := 0.0
 var _prone_settle := 0.0
@@ -1365,24 +1366,40 @@ const OWN_ROOM_ASKED := 128
 
 
 func _room_for_prone() -> bool:
-	var pose := global_transform
-	if _prone_query != null and body.prone_check_t > 0.0 and pose.is_equal_approx(_prone_checked):
-		return _prone_clear
+	# (his body holds his last look and whether it still stands; a new one is
+	# asked of the physics there too, with one query every man shares)
+	var held := body.prone_room()
+	if held >= 0:
+		return held == 1
+	return body.prone_room_held(_prone_look_here())
+
+
+## A new look for room to lie down where he stands, asked of the physics
+## (SoldierBody.prone_room_at; _room_for_prone keeps it).
+func _prone_look_here() -> bool:
+	if _prone_room_query == null:
+		_prone_room_query = PhysicsShapeQueryParameters3D.new()
+		_prone_room_query.shape = _prone_box()
+		_prone_room_query.collision_mask = Defs.L_COVER
+		SoldierBody.hold_prone(_prone_room_query, _prone_overlap)
+	return body.prone_room_at(get_world_3d().direct_space_state)
+
+
+## The box a man needs to go from his knees to lying flat, arms out and
+## boots behind him.
+static func _prone_box() -> BoxShape3D:
 	if _prone_shape == null:
 		_prone_shape = BoxShape3D.new()
 		# Reserve the whole kneel-to-prone sweep, including outstretched arms and boots.
 		_prone_shape.size = Vector3(1.6, 1.6, 2.6)
-	if _prone_query == null:
-		_prone_query = PhysicsShapeQueryParameters3D.new()
-		_prone_query.shape = _prone_shape
-		_prone_query.collision_mask = Defs.L_COVER
-	_prone_checked = pose
-	_prone_clear = _prone_clear_at(pose.origin)
-	body.prone_check_t = 0.2
-	return _prone_clear
+	return _prone_shape
 
 
 func _prone_clear_at(at: Vector3) -> bool:
+	if _prone_query == null:
+		_prone_query = PhysicsShapeQueryParameters3D.new()
+		_prone_query.shape = _prone_box()
+		_prone_query.collision_mask = Defs.L_COVER
 	var pose := global_transform
 	var box := pose * Transform3D(Basis.IDENTITY, Vector3(0, 0.88, -0.1))
 	box.origin += at - pose.origin
