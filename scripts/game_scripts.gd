@@ -38,6 +38,14 @@ static func load_script(path: String) -> Script:
 	return load(path)
 
 
+## Whether the battle's own script compiled, and so whether a battle can begin
+## at all. (A checkout run without the native extension built, or with an old
+## one, is missing classes that the scripts name.)
+static func battle_compiles() -> bool:
+	var world_script := load_script(WORLD)
+	return world_script != null and world_script.can_instantiate()
+
+
 ## The game is closing: lets a compile still going behind the title finish
 ## first. Quitting cuts the loader's threads off mid-compile, and every class
 ## it was part-way through then fails on its preloads (a hundred script errors,
@@ -69,7 +77,7 @@ const ASSETS_AT_ONCE := 4
 ## are built a piece a frame, for `budget_us` of it. Called every frame; it
 ## does nothing until the compile is done, and nothing once all is ready.
 static func warm_view(budget_us: int) -> void:
-	if OS.has_feature("web") or not compiled():
+	if OS.has_feature("web") or not compiled() or not battle_compiles():
 		return
 	var world_script := load_script(WORLD)
 	if not _assets_done:

@@ -769,6 +769,11 @@ func _loading_curtain(s: Dictionary) -> Curtain:
 		await get_tree().process_frame
 	if not is_instance_valid(cur) or cur.is_queued_for_deletion():
 		return null
+	# (without them there's no battle to wait for: said, not waited on for ever)
+	if not GameScripts.battle_compiles():
+		push_error("The battle's scripts didn't compile. Running from source? Build the native extension (python tools/build_native.py), then import the project again.")
+		return_to_menu("The battle couldn't be loaded: some of the game's files are missing or out of date.")
+		return null
 	# The battle's biome noise, on a worker while the loading screen draws
 	# (most of a second of the frame that sets the world up otherwise)
 	cur.set_stage("Sampling the terrain", 0.08)

@@ -6,3 +6,5 @@ kind = "fixed"
 
 - On a computer that keeps up, nothing changes: the battle still appears complete.
 - On a slower one, a few things may still be filling in as the loading screen lifts.
+- If some of the game's files are missing or out of date, starting a battle takes you back to the menu and says so,
+  where the loading screen used to stay up for good.
