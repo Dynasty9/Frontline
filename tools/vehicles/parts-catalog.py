@@ -42,10 +42,10 @@ def sections(function, item):
     flush()
     return result
 
-def matches_category(category, section, family={}):  # (read only)
+def matches_category(category, section, family=None):
     function = section['function']
     cls = function.split('.')[0]
-    if category.get('owners') and family.get(cls, cls) not in category['owners']:
+    if category.get('owners') and (family or {}).get(cls, cls) not in category['owners']:
         return False
     if function in category.get('exclude_functions', []):
         return False
