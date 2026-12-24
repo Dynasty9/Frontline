@@ -1632,9 +1632,9 @@ func _task_tick(dt: float) -> void:
 		SoldierTask.BREACH:
 			SoldierBrain.breach_tick(self, dt)
 		SoldierTask.RETREAT:
-			_retreat_tick(dt)
+			SoldierOrders.retreat_tick(self, dt)
 		SoldierTask.THROW:
-			_throw_tick(dt)
+			SoldierOrders.throw_tick(self, dt)
 		SoldierTask.PILOT:
 			_pilot_tick(dt)
 		_:
@@ -3166,7 +3166,7 @@ func _return_to_hold() -> void:
 		go_to(hold_pos, "slot", 1)
 
 
-# --- orders (from Squad) ----------------------------------------------------------------
+# --- orders from Squad or the player (the orders themselves: SoldierOrders) --------------
 
 func can_take_orders() -> bool:
 	if life != Life.ALIVE or ctl_peer != 0:
@@ -3179,42 +3179,13 @@ func can_take_orders() -> bool:
 
 
 func cmd_move(slot: Vector3, mode: int, face: Vector3) -> void:
-	if not can_take_orders():
-		return
-	if task == SoldierTask.BREACH and task_phase >= 1:
-		# stacked on the door with the pin out: the grenade goes in first, then
-		# he comes on to wherever the squad is going (see SoldierBrain)
-		hold_pos = slot
-		hold_face = face if face.length() > 0.1 else hold_face
-		leash = 9.0
-		bt_reordered = true
-		return
-	_clear_task()
-	hold_pos = slot
-	hold_face = face if face.length() > 0.1 else hold_face
-	leash = 9.0
-	at_cover = false
-	cover_type = Cov.NONE
-	_clear_cover()
-	peek_up = false
-	forced_target = null
-	go_to(slot, "slot", mode)
+	SoldierOrders.move(self, slot, mode, face)
 
 
 ## Contact: down where he is - the best cover a few metres round him - facing
 ## the enemy, and return fire; the squad moves on when it has the upper hand.
 func cmd_halt(face: Vector3) -> void:
-	if not can_take_orders() or task != "":
-		return
-	stop_moving()
-	hold_pos = world.nav.nearest_walkable(position)
-	hold_face = face if face.length() > 0.1 else hold_face
-	leash = 8.0
-	at_cover = false
-	cover_type = Cov.NONE
-	_clear_cover()
-	peek_up = false
-	next_cover_eval = 0.0
+	SoldierOrders.halt(self, face)
 
 
 ## Keep station in the squad's formation (no change of task, no fuss).
@@ -3231,37 +3202,15 @@ func follow_to(p: Vector3, mode: int, face: Vector3, near := 3.0) -> void:
 
 
 func cmd_attack(t: Entity, slot: Vector3) -> void:
-	if not can_take_orders():
-		return
-	_clear_task()
-	forced_target = t
-	hold_pos = slot
-	hold_face = Defs.flat(t.position - slot).normalized()
-	leash = 10.0
-	at_cover = false
-	go_to(slot, "slot", 0)
+	SoldierOrders.attack(self, t, slot)
 
 
 func cmd_retreat(p: Vector3) -> void:
-	if life != Life.ALIVE or task in _TASKS_NO_ORDERS:
-		return
-	_clear_task()
-	task = SoldierTask.RETREAT
-	forced_target = null
-	hold_pos = p
-	at_cover = false
-	go_to(p, "task", 2)
+	SoldierOrders.retreat(self, p)
 
 
 func cmd_throw(p: Vector3, kind: String) -> void:
-	if not can_take_orders():
-		return
-	_clear_task()
-	task = SoldierTask.THROW
-	task_pos = p
-	throw_kind = kind
-	if Defs.flat(p - position).length() > 24.0:
-		go_to(position + Defs.flat(p - position).normalized() * (Defs.flat(p - position).length() - 22.0), "task", 1)
+	SoldierOrders.throw_at(self, p, kind)
 
 
 # --- standing orders: stance and fire discipline ------------------------------------
@@ -3320,131 +3269,21 @@ func _stance_post(want: int, pinned: bool) -> Array:
 ## until changed, through every other order. Nothing else changes: he doesn't
 ## leave his squad's formation for it.
 func set_standing(kind: String, value: int) -> void:
-	if kind == "stance":
-		stance = clampi(value, 0, Stance.size() - 1)
-		next_cover_eval = 0.0
-	else:
-		roe = clampi(value, 0, Roe.size() - 1)
-	world.push_props(self, {kind: stance if kind == "stance" else roe})
+	SoldierOrders.set_standing(self, kind, value)
 
 
 ## A direct order from the player to this one soldier. He leaves the squad's
 ## formation (still shares what it knows) until the squad is given an order.
 func unit_order(d: Dictionary) -> void:
-	if not can_take_orders():
-		return
-	var o := String(d.get("o", "move"))
-	match o:
-		"move":
-			var p: Vector3 = d.pos
-			var face: Vector3 = d.get("face", Vector3.ZERO)
-			if face.length() < 0.1:
-				face = Defs.flat(p - position).normalized()
-			var q := world.terrain.best_cover_near(p, 2.0, p + face * 40.0, [])
-			cmd_move(world.nav.nearest_walkable(q), int(d.get("mode", 0)), face)
-			leash = 5.0
-		"attack":
-			var t: Variant = world.entities.get(int(d.get("target", 0)))
-			if not (t is Entity) or not t.is_hostile_to(team):
-				return
-			var w := cur_weapon()
-			var rng := float(w.get("range", 40.0)) * 0.8 if not w.is_empty() else 25.0
-			var dd: Vector3 = Defs.flat(t.position - position)
-			var slot: Vector3 = position if dd.length() <= rng else t.position - dd.normalized() * rng
-			cmd_attack(t, world.nav.nearest_walkable(slot))
-		"throw":
-			var kind := String(d.get("kind", "frag"))
-			if kind == "smoke" and smokes <= 0 or kind == "frag" and frags <= 0:
-				say("I'm out!", true)
-				return
-			cmd_throw(d.pos, kind)
-		"stop":
-			cmd_stop()
-		"retreat":
-			var f: Structure = world.rules.nearest_fob(team, position)
-			if f:
-				cmd_retreat(world.nav.nearest_walkable(f.position + Vector3(world.rng.randf_range(-4, 4), 0, world.rng.randf_range(-4, 4))))
-		"man":
-			var st: Variant = world.entities.get(int(d.get("target", 0)))
-			if st is Structure and st.team == team and st.built and st.is_mount() and (st.gunner == null or st.gunner.gone or st.gunner.mounted != st):
-				start_man(st)
-				st.gunner = self
-			elif Vantage.is_vantage(st) and Vantage.free_spot(st, team) >= 0 and mounted != st:
-				start_man(st)
-	detached = true
-	say(_pick(Barks.ORDER_ACK), true)
+	SoldierOrders.unit_order(self, d)
 
 
 func cmd_stop() -> void:
-	if not can_take_orders():
-		return
-	_clear_task()
-	forced_target = null
-	stop_moving()
-	hold_pos = position
-	at_cover = false
-	next_cover_eval = 0.0
+	SoldierOrders.stop(self)
 
 
 func _clear_task() -> void:
-	_cancel_prone_backstep()
-	match task:
-		SoldierTask.RESCUE:
-			if task_ent is Soldier:
-				if task_ent.dragged_by == self:
-					task_ent.dragged_by = null
-				if task_ent.rescue_claimed == self:
-					task_ent.rescue_claimed = null
-		SoldierTask.MAN:
-			if mounted:
-				release_mount()
-				return
-		SoldierTask.PILOT:
-			pass
-		SoldierTask.BUILD:
-			pass
-		SoldierTask.BREACH:
-			if squad and squad.breach_by == self:
-				squad.breach_by = null
-		SoldierTask.AID:
-			if task_ent is Soldier and task_ent.aid_by == self and task_phase < 2:
-				task_ent.aid_by = null
-	task = ""
-	task_ent = null
-	task_ent2 = null
-	backwards = false
-
-
-func _throw_tick(dt: float) -> void:
-	if Defs.flat(task_pos - position).length() <= 25.0:
-		var kind := throw_kind
-		if kind == "smoke" and smokes <= 0 or kind == "frag" and frags <= 0:
-			task = ""
-			return
-		if kind == "smoke":
-			smokes -= 1
-			world.stat("smoke")
-		else:
-			frags -= 1
-		task = ""
-		_begin_action("throw", 0.6, {"pos": task_pos, "kind": kind})
-		say("Smoke out!" if kind == "smoke" else "Frag out!", true)
-		return
-	if not _move_tick(dt, _speed()):
-		task = ""
-	_choose_act(true)
-
-
-func _retreat_tick(dt: float) -> void:
-	posture = Post.STAND
-	if _move_tick(dt, SPEEDS[2]):
-		act = Act.RUN
-		return
-	task = ""
-	act = Act.IDLE
-	hold_pos = position
-	at_cover = false
-	next_cover_eval = 0.0
+	SoldierOrders.clear_task(self)
 
 
 # --- damage / states ---------------------------------------------------------------------
