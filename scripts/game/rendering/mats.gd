@@ -10,6 +10,9 @@ extends RefCounted
 ## people walk on beside it.
 const STREET_WET: Array[String] = ["asphalt", "road_paint", "oil", "pavement", "square_paving", "curbstone", "tactile"]
 
+## The patterns that read where on the street they are (Decor.STREET_MARK).
+const STREET_MARKED := [MaterialPresets.ASPHALT, MaterialPresets.ROAD_PAINT]
+
 # One world-space surface keeps junction overlays continuous with street ribbons.
 ## (On Compatibility the street's aggregate photograph gives way to the aerial
 ## scan it is given, keeping the building shader to its 16 textures: ShaderBudget.)
@@ -1281,7 +1284,7 @@ static func _append_lod(g: Dictionary, fa: Array, sm: ShaderMaterial, mesh: Mesh
 
 
 ## The UVs of a flattened surface (`fa`, `count` corners) onto group `g`, for
-## the materials that read them: vehicles, photographed foliage, windows.
+## the materials that read them: vehicles, photographed foliage, windows, streets.
 static func _append_uv(g: Dictionary, fa: Array, sm: ShaderMaterial, vehicle: bool, count: int) -> void:
 	if vehicle:
 		if fa[3] != null:
@@ -1294,9 +1297,10 @@ static func _append_uv(g: Dictionary, fa: Array, sm: ShaderMaterial, vehicle: bo
 	elif sm.get_shader_parameter("leaf_cards") == true:
 		assert(fa[3] != null, "Photographed foliage keeps its card coordinates through batching")
 		g.uv.append_array(fa[3])
-	elif sm.get_shader_parameter("interior_rooms") == true:
+	elif sm.get_shader_parameter("interior_rooms") == true or sm.get_shader_parameter("pattern") in STREET_MARKED:
 		# (a window's pane carries the room behind it on its UVs: WindowRooms;
-		# any other glass has none, and shows no room)
+		# any other glass has none, and shows no room. The streets' asphalt and
+		# paint carry where on the street they are: Decor.STREET_MARK)
 		if fa[3] != null:
 			g.uv.append_array(fa[3])
 		else:

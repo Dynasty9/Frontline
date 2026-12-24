@@ -34,3 +34,22 @@ func test_the_shader_s_streets_are_the_town_s() -> void:
 	for line: String in ["vec2(%s) + %s * vec2(" % [TownGen.ROAD_HW, TownGen.PARK_LANE], "length(half_size + %s - abs(p)) - %s" % [TownGen.CORNER_R, TownGen.CORNER_R],
 			"length(mark + %.1f) - %s" % [Decor.STREET_MARK, TownGen.CORNER_R]]:
 		assert(source.contains(line), "street_plough (surface_tail.gdshaderinc) is written for other streets: no %s" % line)
+
+
+## A street block's paving is drawn as one mesh, which keeps the marks: left
+## out of the merge, every junction read as the middle of a street and lost
+## its wheel tracks and banks.
+func test_merged_paving_keeps_its_marks() -> void:
+	for kind: String in ["asphalt", "road_paint"]:
+		var bake := Mats.Bake.new()
+		var paved := MeshArrays.kept_mesh(Decor.box_grid(Vector3(4.0, 0.01, 2.0), 1, 1))
+		var marked := Decor._marked(paved, func(v: Vector3) -> Vector2: return Decor._kerb_mark(1.2 - absf(v.z)))
+		var plain := Res.triangles(PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.BACK]), PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP]))
+		bake.part(plain, Mats.paving(kind), Transform3D.IDENTITY)
+		bake.part(marked, Mats.paving(kind), Transform3D(Basis.IDENTITY, Vector3(7, 0, 0)))
+		var groups: Array = bake.groups.values()
+		assert(groups.size() == 1)
+		var g: Dictionary = groups[0]
+		assert(g.uv.size() == g.v.size(), "%s: %d marks for %d corners" % [kind, g.uv.size(), g.v.size()])
+		for i: int in range(3, g.v.size()):
+			assert(absf(g.uv[i].y + Decor.STREET_MARK - (1.2 - absf(g.v[i].z))) < 1e-3)
