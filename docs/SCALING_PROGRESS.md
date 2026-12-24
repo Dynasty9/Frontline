@@ -5046,3 +5046,17 @@ per side. Next: whether a man re-sent to the goal he is already walking to
 should keep his route (`cmd_move` with the same goal), checked with the
 determinism test and the test port's fingerprints, since it changes which
 route he walks.
+
+Looked again on main at 2addf06 (24 December, evening), same cloud machine
+(2 cores, 8 GB, Godot 4.8 headless, native extension built with the installed
+stable cargo). `--aivai --map-size=2048 --seed=3 --perf-at=5
+--perf-ticks=7000 --perf-details`, `--fixed-fps 30`, one run alone on the
+machine: worst tick 7.16 ms at 51 s (pathing 6.1, one route), p95 1.79 ms,
+p99 2.58 ms, none over 16.7 ms. No simulation stall left to chase on that
+seed. The worst frames are now the views': main's hitch guard on CI (run of
+2addf06) had scenery construction 49.6 ms at 109.5 s, vehicle models 45.6 ms
+at 220.8 s and street furniture 45.5 ms at 22.5 s. The hitch guard's own
+battle (client and local server, dummy renderer) can't be measured on this
+machine: it runs short of memory at about 50 s of battle, frames climb to
+seconds as it swaps, and the client is killed. A machine with 16 GB or more
+is needed for that one.
