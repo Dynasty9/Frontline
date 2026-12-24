@@ -1,0 +1,21 @@
+{
+  "entry": "changelog/unreleased/rebuilt-armoured-cars.md",
+  "summary": "Armoured cars have shaped hulls, doors, glass and lamps in place of flat plates.",
+  "medium": "still",
+  "stage": "the armoured cars parked in a row in a field",
+  "rationale": "The same places, camera, light and settings before and after; each picture is cropped from a 2560x1440 frame to what changed.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 2560x1440",
+  "source_ref": "7721b284b",
+  "before_ref": "6d3260a",
+  "sources": [
+    {
+      "file": "changelog/unreleased/rebuilt-armoured-cars/front-after.jpg",
+      "sha256": "d02ab148c4d373f1a9d5cab9f0b09db883bae1df70bfecf9aa6a2ca54a92cf7e"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-armoured-cars/front-before.jpg",
+      "sha256": "7b1aa99e7c2409e9db1484f996192d6c91a5f05a6b07e222283c601864c634bb"
+    }
+  ],
+  "output": null
+}
