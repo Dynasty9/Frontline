@@ -23,7 +23,7 @@ uniform float lead = 0.0; // seconds of the simulation skipped at the start
 uniform float inner_glow = 0.0; // a shell's dust: how hot its heart glows from the burst inside it, for the first moments
 uniform float fade_start = 0.84; // how far through its life it starts to thin away
 uniform float relief = 0.0; // how much its billows are picked out by the sky's light
-uniform float relief_dark = 0.03;
+uniform float relief_dark = 0.11;
 uniform float relief_gain = 1.5;
 uniform float lean = 1.0; // how far its top is carried off to one side
 uniform float last_frame = 63.0; // how much of the simulation it plays
@@ -227,7 +227,10 @@ void fragment() {
 	vec3 body_tint = mix(thin_tint, tint, max(smoothstep(0.05, 0.5, alpha), smoothstep(0.5, 1.5, age - lead)));
 	// (relief: seen from above, a dark cloud in its own shade is a flat stain.
 	// Its billows' tops take the sky and the folds between them go dark, so
-	// it has a shape whichever side the sun is on)
+	// it has a shape whichever side the sun is on. Not black, though: light
+	// scatters on through a cloud of dust and smoke many times over, and the
+	// sunlit ground and the dust round it light its folds from below, so they
+	// are a softer shade of the cloud, not soot in the cracks of a cauliflower)
 	float sky_lit = mix(0.16 + sky * 0.55, min(relief_dark + sky * sky * relief_gain, 0.9), relief);
 	vec3 color = body_tint * (sun_col * sun_energy * sunlight + amb_col * amb_energy * sky_lit);
 	// The dense earth core stays darker than dust at the sunlit perimeter.

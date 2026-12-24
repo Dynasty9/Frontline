@@ -63,11 +63,14 @@ void fragment() {
 		length_inside = min(length_inside, max(0.0, dot(surface.xyz / surface.w - local_position, ray)));
 	}
 	float stride = length_inside / float(steps);
+	// (each pixel starts its steps at its own point along the first one, so
+	// they don't show as contour lines round the bank: smoke_screen.gdshader)
+	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	vec3 accumulated = vec3(0.0);
 	float opacity = 0.0;
 	for (int i = 0; i < 32; i++) {
 		if (i >= steps || opacity > 0.98 || length_inside <= 0.0) { break; }
-		vec3 p = local_position + ray * (float(i) + 0.5) * stride;
+		vec3 p = local_position + ray * (float(i) + jitter) * stride;
 		float d = density(p);
 		if (d <= 0.0) { continue; }
 		float a = 1.0 - exp(-d * stride * 12.0);
