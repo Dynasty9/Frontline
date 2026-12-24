@@ -4,12 +4,13 @@ extends Node
 ## saves PREFIX_kingpin.png and PREFIX_steppe.png (a mission's key, or a comma and a kind of country).
 
 func _ready() -> void:
-	var a := OS.get_cmdline_user_args()
+	# (tools/launch.py puts switches of its own first)
+	var a := Array(OS.get_cmdline_user_args()).filter(func(s: String) -> bool: return not s.begins_with("--"))
 	Settings.v.reduce_motion = false
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	Settings.set_ui_menu(true)
-	for shot in a.slice(1):
+	for shot: String in a.slice(1):
 		var bits := shot.split(",")
 		var s := {"mission": bits[0]} if bits[0] != "" else {"biome": bits[1]}
 		var c := Curtain.new()
