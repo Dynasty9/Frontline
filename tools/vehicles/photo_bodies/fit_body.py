@@ -4,19 +4,39 @@ Run with Blender's Python module (pip install bpy pillow numpy):
 
     python tools/vehicles/photo_bodies/fit_body.py BODY SOURCE.glb OUT_DIR
 
-SOURCE.glb is the body as it was generated: 1 unit long, nose along +X. BODY
-names it in bodies.json, which says where its landmarks (axles, floor, roof)
-lie in the generated mesh and in the game, how much its width is scaled, how
-many triangles it may have and how light its paint starts ("paint"). "panes"
-are windows the generator filled in, as boxes in the generated mesh with the
-axis they face, cut out so the game can glaze them; "keep" are boxes in the
-game's metres (x either side) whose colour is never the paint's. The body is moved onto them, lightened, given
-new UVs in large pieces (the generated ones are thousands of scraps, which
-bleed into each other at a distance) and its colour, normals and roughness are
-baked across. OUT_DIR gets body.glb, body_color.jpg, body_normal.png and
-body_surface.jpg (occlusion, roughness, and how far the paint takes the
-vehicle's own colour). Copy the three pictures to assets/vehicles/BODY and pack
-the mesh with pack_body.gd.
+SOURCE.glb is the body as it was generated: 1 unit long, nose along +X, Z up.
+BODY names it in bodies.json, which says, in the generated mesh's units unless
+it says otherwise:
+
+    length, height  where its landmarks (axles, sills, roof) lie in the
+                    generated mesh and in the game (metres, z and y)
+    width           how much its width is scaled
+    triangles       how many the full body may have
+    size            width of the colour picture (the other two are half that)
+    paint           how light its paint starts, and is surely paint
+    vivid           from what saturation a colour is rust or a lamp, not paint
+    keep            boxes in the game's metres (x either side) that never take
+                    the vehicle's colour
+    dark            boxes, likewise, whose windows came as pale solid panels, made
+                    dark glass where they are
+    panes           windows that came as solid panels, as an axis they face and
+                    a box, taken out so they can be glazed
+    cut             boxes the game has parts of its own for (axles, an aerial)
+    glass           what to glaze: "front" and "back" as half the width and the
+                    height at the foot, then at the top; "sides" and "windows"
+                    (the ones a panel van has none of) as corners seen from the
+                    side; "roof" as half its width and where it starts and ends
+                    along the body. Corners lie just outside the opening, on its frame,
+                    which is where the pane's depth is read from.
+
+The body is moved onto its landmarks, lightened, given new UVs in large pieces
+(the generated ones are thousands of scraps, which bleed into each other at a
+distance) and its colour, normals and roughness are baked across. OUT_DIR gets
+body_color.jpg, body_normal.png and body_surface.jpg (occlusion, roughness, and
+how far the paint takes the vehicle's own colour), to copy to
+assets/vehicles/BODY, and for pack_body.gd body.glb, with LEVELS lighter
+versions for the distance on the same UVs, each named for how far (in metres)
+it strays from the full one, and glass.json.
 """
 
 import json
@@ -28,6 +48,7 @@ import numpy as np
 from PIL import Image
 
 SIZE = 2048
+LEVELS = [0.5, 0.25, 0.1, 0.035]  # shares of the full body's triangles
 BODIES = json.loads((Path(__file__).parent / "bodies.json").read_text())
 
 
@@ -88,12 +109,30 @@ def paint_mask(color: np.ndarray, at: np.ndarray, body: dict) -> np.ndarray:
         t = np.clip((v - a) / (b - a), 0.0, 1.0)
         return t * t * (3.0 - 2.0 * t)
 
-    mask = step(*body["paint"], high) * (1.0 - step(0.26, 0.45, saturation))
-    mask = mask * step(0.004, 0.02, warm)
-    place = np.dstack([np.abs(at[:, :, 0]), at[:, :, 2], -at[:, :, 1]])
-    for first, last in body.get("keep", []):
-        mask[np.all((place > first) & (place < last), axis=2)] = 0.0
+    mask = step(*body["paint"], high) * (
+        1.0 - step(*body.get("vivid", [0.26, 0.45]), saturation)
+    )
+    # (grey is trim, unless it's too light to be anything but shining paint)
+    warmth = warm / np.maximum(high, 1e-4)
+    mask = mask * np.maximum(step(0.015, 0.045, warmth), step(0.66, 0.78, high))
+    for box in body.get("keep", []):
+        mask[inside(at, box)] = 0.0
     return mask
+
+
+def inside(at: np.ndarray, box: list[list[float]]) -> np.ndarray:
+    """Where a box in the game's metres, x either side, holds the point baked."""
+    place = np.dstack([np.abs(at[:, :, 0]), at[:, :, 2], -at[:, :, 1]])
+    return np.all((place > box[0]) & (place < box[1]), axis=2)
+
+
+def darken_panes(color: np.ndarray, surface: np.ndarray, at: np.ndarray, body: dict):
+    """Windows painted on as pale sheets made dark, shining glass."""
+    warm = color[:, :, 0] - color[:, :, 2]
+    for box in body.get("dark", []):
+        pane = inside(at, box) & (warm < 0.02)
+        color[pane] = color[pane] * 0.12 + 0.03
+        surface[pane] = [1.0, 0.08, 0.0]
 
 
 def cut_panes(mesh: bpy.types.Mesh, panes: list[dict]) -> None:
@@ -119,15 +158,210 @@ def cut_panes(mesh: bpy.types.Mesh, panes: list[dict]) -> None:
     shape.free()
 
 
+def boxed(mesh: bpy.types.Mesh, boxes: list) -> None:
+    """Takes out everything inside the boxes."""
+    if not boxes:
+        return
+    import bmesh  # (there only once bpy is loaded)
+
+    shape = bmesh.new()
+    shape.from_mesh(mesh)
+    # (cut along the boxes' sides first, for a clean edge)
+    for first, last in boxes:
+        for axis in range(3):
+            for end, way in ((first, -1.0), (last, 1.0)):
+                facing = [0.0, 0.0, 0.0]
+                facing[axis] = way
+                near = [
+                    face
+                    for face in shape.faces
+                    if all(
+                        max(v.co[i] for v in face.verts) > first[i]
+                        and min(v.co[i] for v in face.verts) < last[i]
+                        for i in range(3)
+                    )
+                ]
+                parts = {*near}
+                for face in near:
+                    parts.update(face.edges, face.verts)
+                bmesh.ops.bisect_plane(
+                    shape, geom=list(parts), plane_co=end, plane_no=facing
+                )
+    gone = [
+        face
+        for face in shape.faces
+        if any(
+            all(
+                a < v < b
+                for a, b, v in zip(*box, face.calc_center_median(), strict=True)
+            )
+            for box in boxes
+        )
+    ]
+    bmesh.ops.delete(shape, geom=gone, context="FACES")
+    shape.to_mesh(mesh)
+    shape.free()
+
+
+def depth_of(tree: "BVHTree", rim: np.ndarray, axis: int, way: float) -> np.ndarray:  # noqa: F821
+    """How deep a window lies, as a curve a + b v + c u + d u2 over its face,
+    from what the rays through its rim meet (a mirror or wiper in the way of
+    some of them left out)."""
+    rows, depths = [], []
+    for u, v in rim:
+        start, to = [u, v], [0.0, 0.0]
+        start.insert(axis, way * 9.0)
+        to.insert(axis, -way)
+        hit = tree.ray_cast(start, to)[0]
+        if hit is not None:
+            rows.append([1.0, v, u, u * u])
+            depths.append(hit[axis])
+    rows, depths = np.array(rows), np.array(depths)
+    pick = np.random.default_rng(1)
+    # (flat, unless more of the rim agrees that a side leans in along its
+    # length, or that a windscreen bends, alike on both sides)
+    best, terms = np.zeros(len(rows), dtype=bool), [0]
+    for some_terms in ([0, 1], [0, 1, 2 if axis == 0 else 3]):
+        for _ in range(400):
+            some = pick.choice(len(rows), len(some_terms) + 1, replace=False)
+            curve = np.linalg.lstsq(
+                rows[some][:, some_terms], depths[some], rcond=None
+            )[0]
+            if len(curve) == 3 and abs(curve[2]) > 0.6:  # (no glass bends so)
+                continue
+            near = np.abs(rows[:, some_terms] @ curve - depths) < 0.02
+            if near.sum() > best.sum():
+                best, terms = near, some_terms
+    curve = np.zeros(4)
+    curve[terms] = np.linalg.lstsq(rows[best][:, terms], depths[best], rcond=None)[0]
+    return curve
+
+
+def glaze(high: bpy.types.Object, body: dict) -> dict:
+    """The panes, in the game's metres: each a grid of two rows of corners."""
+    from mathutils.bvhtree import BVHTree
+
+    tree = BVHTree.FromPolygons(
+        points(high.data).tolist(), [p.vertices[:] for p in high.data.polygons]
+    )
+    glass = body.get("glass", {})
+    faces = []
+    for name, way in (("front", 1.0), ("back", -1.0)):
+        if name in glass:
+            (w0, v0), (w1, v1) = glass[name]
+            corners = np.array([[-w0, v0], [w0, v0], [w1, v1], [-w1, v1]])
+            corners = corners * [body["width"], 1.0]
+            corners[:, 1] = along(corners[:, 1], body["height"])
+            faces.append(("cab", corners, 1, way, 4))
+    if "roof" in glass:
+        # (seen from above: half its width, where it starts and ends)
+        w, first, last = glass["roof"]
+        ends = -along(np.array([first, last]), body["length"])
+        w = w * body["width"]
+        corners = np.array([[-w, ends[0]], [w, ends[0]], [w, ends[1]], [-w, ends[1]]])
+        faces.append(("cab", corners, 2, 1.0, 1))
+    for name in ("sides", "windows"):
+        for pane in glass.get(name, []):
+            corners = np.array(pane, dtype=float)
+            corners = np.stack(
+                [
+                    -along(corners[:, 0], body["length"]),
+                    along(corners[:, 1], body["height"]),
+                ],
+                axis=1,
+            )
+            for way in (1.0, -1.0):
+                faces.append(
+                    ("windows" if name == "windows" else "cab", corners, 0, way, 1)
+                )
+    out = {"cab": [], "windows": []}
+    for part, corners, axis, way, columns in faces:
+        steps = np.linspace(0, 1, 9)[:-1, None]
+        rim = np.concatenate(
+            [
+                c + (d - c) * steps
+                for c, d in zip(corners, np.roll(corners, -1, 0), strict=True)
+            ]
+        )
+        curve = depth_of(tree, rim, axis, way)
+        rows = []
+        for foot, end in ((corners[0], corners[1]), (corners[3], corners[2])):
+            row = []
+            for t in np.linspace(0, 1, columns + 1):
+                u, v = foot + (end - foot) * t
+                deep = curve @ [1.0, v, u, u * u] - way * 0.006
+                x, y, z = np.insert([u, v], axis, deep)
+                row.append([round(float(c), 4) for c in (x, z, -y)])
+            rows.append(row)
+        out[part].append(rows)
+    return out
+
+
+def shade_flat(mesh: bpy.types.Object) -> None:
+    """Smooth over the bends, with the panels between them flat up to them."""
+    bpy.ops.object.shade_smooth_by_angle(angle=np.radians(38))
+    mesh.modifiers.new("flat", "WEIGHTED_NORMAL").keep_sharp = True
+    bpy.ops.object.modifier_apply(modifier="flat")
+
+
+def add_levels(low: bpy.types.Object) -> list[bpy.types.Object]:
+    """Lighter versions of the body, on its UVs."""
+    import bmesh  # (there only once bpy is loaded)
+    from mathutils.bvhtree import BVHTree
+
+    # the corners where two pieces of the textures meet are kept the longest: a
+    # face across them would show a smear of everything in between
+    shape = bmesh.new()
+    shape.from_mesh(low.data)
+    layer = shape.loops.layers.uv.active
+    inner = [
+        v.index
+        for v in shape.verts
+        if len({tuple(np.round(loop[layer].uv, 5)) for loop in v.link_loops}) == 1
+    ]
+    shape.free()
+    group = low.vertex_groups.new(name="inner")
+    group.add(range(len(low.data.vertices)), 0.1, "REPLACE")
+    group.add(inner, 1.0, "REPLACE")
+    levels = []
+    for share in LEVELS:
+        level = low.copy()
+        level.data = low.data.copy()
+        bpy.context.collection.objects.link(level)
+        bpy.ops.object.select_all(action="DESELECT")
+        level.select_set(True)
+        bpy.context.view_layer.objects.active = level
+        lighten = level.modifiers.new("lighten", "DECIMATE")
+        lighten.ratio = share
+        lighten.use_collapse_triangulate = True
+        lighten.vertex_group = "inner"
+        lighten.vertex_group_factor = 1.0
+        bpy.ops.object.modifier_apply(modifier="lighten")
+        level.data.validate()
+        shade_flat(level)
+        tree = BVHTree.FromPolygons(
+            points(level.data).tolist(), [p.vertices[:] for p in level.data.polygons]
+        )
+        off = [tree.find_nearest(v.co)[3] for v in low.data.vertices]
+        level.name = level.data.name = f"level {np.percentile(off, 95):.4f}"
+        levels.append(level)
+        level.data.calc_loop_triangles()
+        print(f"{level.name}: {len(level.data.loop_triangles)} triangles")
+    return levels
+
+
 def main(name: str, source: str, out: Path) -> None:
     body = BODIES[name]
     out.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=source)
     high = next(o for o in bpy.context.scene.objects if o.type == "MESH")
+    boxed(high.data, body.get("cut", []))
     cut_panes(high.data, body.get("panes", []))
     high.data.vertices.foreach_set("co", fit(points(high.data), body).ravel())
     high.data.update()
+
+    (out / "glass.json").write_text(json.dumps(glaze(high, body)))
 
     low = high.copy()
     low.data = high.data.copy()
@@ -145,7 +379,7 @@ def main(name: str, source: str, out: Path) -> None:
     lighten.ratio = min(1.0, body["triangles"] / len(low.data.loop_triangles))
     lighten.use_collapse_triangulate = True
     bpy.ops.object.modifier_apply(modifier="lighten")
-    bpy.ops.object.shade_smooth_by_angle(angle=np.radians(38))
+    shade_flat(low)
     while low.data.uv_layers:
         low.data.uv_layers.remove(low.data.uv_layers[0])
     low.data.uv_layers.new(name="UVMap")
@@ -192,16 +426,21 @@ def main(name: str, source: str, out: Path) -> None:
 
     # (sRGB values baked as they are; the mask judged on them too)
     surface = np.dstack([maps["ORM"][:, :, :2], paint_mask(maps["Color"], at, body)])
+    darken_panes(maps["Color"], surface, at, body)
     for name, data in (
         ("color.jpg", maps["Color"]),
         ("normal.png", normal),
         ("surface.jpg", surface),
     ):
         picture = Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8))
+        size = body.get("size", SIZE) // (1 if name == "color.jpg" else 2)
+        picture = picture.resize((size, size), Image.Resampling.LANCZOS)
         picture.save(out / f"body_{name}", quality=94, subsampling=0)
 
     bpy.data.objects.remove(high)
     low.data.materials.clear()
+    low.name = low.data.name = "body"
+    add_levels(low)
     bpy.ops.export_scene.gltf(
         filepath=str(out / "body.glb"), export_tangents=True, export_materials="NONE"
     )

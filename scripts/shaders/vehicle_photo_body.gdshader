@@ -66,7 +66,7 @@ void fragment() {
 	// dust thrown up over the sills and arches, thinning toward the bonnet, and
 	// a film of it lying on the flat tops
 	float low = 1.0 - smoothstep(dust_reach.x, dust_reach.y, part.y + (grain - 0.5) * 0.35);
-	float dusty = clamp(low * 0.5 + smoothstep(0.7, 1.0, wn.y) * smoothstep(0.35, 0.8, grain) * 0.24, 0.0, 1.0);
+	float dusty = clamp(low * 0.5 + smoothstep(0.7, 1.0, wn.y) * smoothstep(0.25, 0.9, grain) * 0.16, 0.0, 1.0);
 	if (burnt) {
 		float rust = smoothstep(0.45, 0.75, grain);
 		col = mix(vec3(0.02, 0.018, 0.017), vec3(0.1, 0.045, 0.02), rust * mix(0.25, 1.0, paint)) * mix(0.6, 1.0, paint);
