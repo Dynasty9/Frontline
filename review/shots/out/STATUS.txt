@@ -1,0 +1,21 @@
+Disk clean-up before the remaining shots, 24 Dec 2026
+
+fl-stills-before: worktree at 8a7f0d5cc (main, #1211), last change 12:47, no process in it.
+fl-stills-after: worktree at 16b48d11c (armoured-cars branch), last change 12:47, no process in it.
+Both were made for this job (the armoured-cars stills). Neither had unpushed commits.
+Uncommitted in them: tmp-stills and tmp-measure scratch scenes, and in "before" a
+vehicle-in-world.gd identical to the pushed one in 16b48d11c.
+The scratch files were copied to ~/fl-stills-leftovers-2026-12-24, then both
+were removed with git worktree remove --force. No other folder was touched.
+
+pid 75835: not running any more; nothing was stopped. Logs from earlier today show it was a
+Godot run of tools/showcase/tmp-stills.tscn, in the temporary folder frontline-launch/8019a70a441b
+that the launcher makes. Which checkout started it was not established.
+
+df -h / before:
+Filesystem        Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk3s1s1   460Gi    17Gi   5.1Gi    77%    453k   54M    1%   /
+
+df -h / after:
+Filesystem        Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk3s1s1   460Gi    17Gi   7.9Gi    68%    453k   83M    1%   /
