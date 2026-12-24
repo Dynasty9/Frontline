@@ -76,7 +76,8 @@ plays exactly as before, and determinism holds.
   research queue; `SoldierCrewPosts`: a man on an emplacement's gun or up a
   tower; `SoldierShelter`: a man garrisoning, boarding, in a tunnel, dugout or
   tent; `SoldierWounds`: a man hit, going down, dying, thrown or dazed, and
-  lying wounded; `StructureModelShare`: walls of one shape sharing one built model;
+  lying wounded; `SoldierOrders`: a man given an order or let go of one;
+  `StructureModelShare`: walls of one shape sharing one built model;
   `StructureRuin`: shell holes, a building smashed, destroyed or falling in;
   `VehicleHits`: rounds and blasts striking a vehicle, her smoke dischargers);
   their per-frame and per-tick code stays on them. A projectile's model
