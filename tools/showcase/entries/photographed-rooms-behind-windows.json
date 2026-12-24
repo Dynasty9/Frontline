@@ -1,0 +1,29 @@
+{
+  "entry": "changelog/unreleased/photographed-rooms-behind-windows.md",
+  "summary": "Rooms behind windows are painted scenes with real wallpaper, books and lamps instead of flat blocks.",
+  "medium": "still",
+  "stage": "a cottage in a town battle, by day and at night, cropped to its windows",
+  "rationale": "The same windows, camera and light before and after; the game frames are cropped to the windows, because the rooms are what changed.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1600x900",
+  "source_ref": "f55f2b3a5",
+  "before_ref": "e1afab9b8",
+  "sources": [
+    {
+      "file": "photographed-rooms-behind-windows/close-day-after.jpg",
+      "sha256": "a454bb6f842e39e459f9aa3cb352bde01c29689834d54c52a233c962a8662813"
+    },
+    {
+      "file": "photographed-rooms-behind-windows/close-day-before.jpg",
+      "sha256": "cf174232ed3662bb3bd4e23269b323466459d5dfd46fae9e40f6fb11fba55241"
+    },
+    {
+      "file": "photographed-rooms-behind-windows/close-night-after.jpg",
+      "sha256": "cdc2421b4ed8dacfaf7d3d45d489574ce3e36a790d50f0022c0caff21f1acf3e"
+    },
+    {
+      "file": "photographed-rooms-behind-windows/close-night-before.jpg",
+      "sha256": "3a302481f2da21b2396345f323eb8b6f93bf2d71ef386e9e138b6ef1f6f20bae"
+    }
+  ],
+  "output": null
+}
