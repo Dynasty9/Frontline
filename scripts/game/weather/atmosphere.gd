@@ -1320,7 +1320,9 @@ func apply_settings() -> void:
 	_apply_cinematic()
 	passes.apply_ssgi()
 	passes.apply_contact()
-	RenderingServer.environment_set_volumetric_fog_volume_size(128 if sh >= 3 else 96, 96 if sh >= 3 else 64)
+	# (96 x 64 froxels at every level: 128 x 96 cost 0.8 ms a frame at 1728x1080
+	# on the Mac and the glow and haze round fires at dusk came out the same)
+	RenderingServer.environment_set_volumetric_fog_volume_size(96, 64)
 	post_layer.visible = s.get_v("post")
 	cam_attr.dof_blur_far_enabled = s.get_v("dof")
 	cam_attr.dof_blur_near_enabled = s.get_v("dof")
