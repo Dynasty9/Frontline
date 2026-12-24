@@ -12,6 +12,10 @@ COMMANDS (GODOT = Godot 4.8, each through: python3 tools/machine_queue.py run re
 04-clouds-golden: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=golden --focus-town --zoom=120 --pitch=-8 --screenshot=/Users/alex/Documents/fl-survey/04-clouds-golden.png --shot-at=30 --shots=3 --shot-every=0.5 --quit-after=33
 05-on-foot: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=shelling --play --mood=day --drop=-2,30 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=aim:0.8 --screenshot=/Users/alex/Documents/fl-survey/05-on-foot.png --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
 06-town-night: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=night --focus-town --zoom=40 --screenshot=/Users/alex/Documents/fl-survey/06-town-night.png --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+07-town-rain: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=rain --focus-town --zoom=30 --screenshot=/Users/alex/Documents/fl-survey/07-town-rain.png --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+08-town-snow: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=snow --focus-town --zoom=60 --screenshot=/Users/alex/Documents/fl-survey/08-town-snow.png --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+09-naval-golden: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=naval --mood=golden --screenshot=/Users/alex/Documents/fl-survey/09-naval-golden.png --shot-at=25 --shots=3 --shot-every=0.5 --quit-after=28
+10-bridges-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=bridges --mood=day --screenshot=/Users/alex/Documents/fl-survey/10-bridges-day.png --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
 
 WHAT I SAW, per scene (positions are x,y pixels in the 1600x1000 JPEG)
 
@@ -50,4 +54,35 @@ WHAT I SAW, per scene (positions are x,y pixels in the 1600x1000 JPEG)
   DEFECT odd cloud shapes: lone upright spindle at (712,100), and small loose lumps at (828,115), (900,172), (535,355), (628,410).
   DEFECT smeared earth against the sky: vertical streaks at _1 (1510,260) and _2 (1500,250).
   Rifle, glove, grass, bushes and distance clean. No flicker.
+
+06-town-night_0, _1, _2
+  DEFECT hard-edged lamplight: the pool on the crossing at (545,430) is a wedge with ruler-straight sides and a dark straight band across it, more like a cut-out than a pool of light.
+  DEFECT (minor) bright yellow rectangle on the wall end at (178,552), sharp on every side, on an otherwise dark wall.
+  DEFECT (minor) roof gravel at (300,700) and (120,60 to 230) is a field of tiny bright blue-white dots, too bright for night.
+  DEFECT (minor) stone wall at (80,650) reads as flat blocks of plain grey, a patchwork without mortar or relief.
+  Shop signs carry made-up letters, as in scene 4. Streets, square, cars, trees and shadows otherwise clean. No flicker.
+
+07-town-rain_0, _1, _2
+  DEFECT orange glow block: at (515,403) a small blocky H-shaped white and orange blob sits on the pavement edge with no lamp there, throwing a thin level streak to about x 730. In all three.
+  DEFECT dark rectangle on the wet road at (545,450), about 120 x 90 px, with a straight ragged right edge at x 570 and a level lower edge at y 510; a black upside-down traffic light stands beside it at (588,440).
+  DEFECT rain splashes are round white dots all over the road, the same size near and far, so it reads as light snow. For example _0 (750,690).
+  DEFECT (minor) black smudges on the road with soft edges: (700,75) and (720,240).
+  Buildings, cars and square clean.
+
+08-town-snow_0, _1, _2
+  DEFECT square patch, the worst still in the survey so far: the middle of the crossroads (690 to 915, 425 to 585) is a flat grey square with blurred white cloud shapes on it. Its edges are ruler-straight, and tyre tracks, road colour and markings all stop dead at them.
+  DEFECT the same at other road ends: (880,110), and (1420,130), where the dark road ends in a straight slanted cut.
+  DEFECT snow bank left of the road, (740,250) and (650,800), ends in a torn, paper-like edge with a dark line under it, hiding half the road; the bank on the right side is a narrow neat strip.
+  DEFECT road markings overlap: a long pale bar runs through the crossing at (790,650), and another at (815,360).
+  DEFECT (minor) red roofs with streaked snow, (1130,240) and (1240,260), look like smeared paint.
+  Falling snow, trees, square and statue clean. No flicker.
+
+09-naval-golden_0, _1, _2 (the camera moves by itself in this scenario, so shots cannot be compared for flicker)
+  DEFECT surf cut along a line: the white foam at the water's edge ends dead on its shore side in one smooth curve, with ragged foam only seaward. _0 (1370,380) and (1550,690); _1 (785,330) and (745,600); _2 (450,320) and (300,570).
+  DEFECT _2 (1330,660): a big flat cream oval of foam with no waves or shading in it.
+  DEFECT _2 (1385,565): a black smoke column starts from open water in a blunt tip, with no boat or fire under it.
+  DEFECT _2: a thin, dead-level pale line crosses the waves from (800,550) to (1220,548).
+  DEFECT (minor) sea bed patches with blocky, squared outlines: _2 (665,665), (715,765), (790,950).
+  DEFECT (minor) clusters of blue-white glitter dots that do not match the golden light: _1 (1240,640), _2 (1180,600), (1140,760).
+  Sand, wrack line, grass and soldiers clean.
 
