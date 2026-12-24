@@ -1,0 +1,289 @@
+diff --git a/scripts/game/fx/blast_flipbooks.gd b/scripts/game/fx/blast_flipbooks.gd
+index 88e8f5b..892c134 100644
+--- a/scripts/game/fx/blast_flipbooks.gd
++++ b/scripts/game/fx/blast_flipbooks.gd
+@@ -257,6 +257,7 @@ func _shape(b: Blast, size: float, kind: String, key: String, ground: bool, core
+ 	# (the charge's smoke goes up before the wind has it: it must not slide off
+ 	# sideways as one stiff plank)
+ 	b.material.set_shader_parameter("relief", 1.0 if core else (0.8 if key == "dust" else 0.0))
++	b.material.set_shader_parameter("rooted", 4.6 * b.mesh.scale.x if core and ground else 0.0)
+ 	b.material.set_shader_parameter("lean", (0.75 if with else 0.3) if core else (0.45 if key == "dust" else 1.0))
+ 	# (a charge's smoke thins away as it climbs, and never grows into the tall
+ 	# column a fuel fire feeds)
+@@ -286,7 +287,7 @@ func _shape(b: Blast, size: float, kind: String, key: String, ground: bool, core
+ func _colour(b: Blast, p: Vector3, size: float, kind: String, key: String, ground: bool, core: bool, roll: float, with: Blast) -> void:
+ 	var loose_soil := smoothstep(0.25, 0.92, roll)
+ 	var small_soil := ground and kind == "he" and size < 0.75
+-	var tint := Color(0.12, 0.115, 0.11) if kind == "fuel" else Color(0.55, 0.49, 0.40)
++	var tint := Color(0.12, 0.115, 0.11) if kind == "fuel" else Color(0.44, 0.39, 0.315)
+ 	if core:
+ 		tint = Color(0.43, 0.39, 0.34) if kind == "core" else Color(0.37, 0.355, 0.33)
+ 		if not ground:
+diff --git a/scripts/game/structures/models/bridge_models.gd b/scripts/game/structures/models/bridge_models.gd
+index 00e3116..00713a0 100644
+--- a/scripts/game/structures/models/bridge_models.gd
++++ b/scripts/game/structures/models/bridge_models.gd
+@@ -125,7 +125,7 @@ static func half_width(kind: String) -> float:
+ 	return HALF_WIDTH[variant_of(kind)]
+ 
+ 
+-## Builds a bridge of `variant`, W wide and L long (the deck's top at y 0, its
++## Builds a bridge of `variant`, W wide and L long (the deck's top just over y 0, clear of the banks, its
+ ## length along z), into the kit.
+ static func build(k: BuildingKit, variant: int, width: float, length: float, rng: RandomNumberGenerator) -> void:
+ 	match variant:
+@@ -312,13 +312,13 @@ static func _timber(k: BuildingKit, width: float, length: float, rng: RandomNumb
+ 	# the stringers, then the planks across them (no two laid quite alike), the
+ 	# running strips for the wheels along the top
+ 	for j in 5:
+-		k.block(Vector3(0.24, 0.42, length), Vector3(lerpf(-width * 0.5 + 0.4, width * 0.5 - 0.4, j / 4.0), -0.33, 0), "wood_dark", old)
++		k.block(Vector3(0.24, 0.5, length), Vector3(lerpf(-width * 0.5 + 0.4, width * 0.5 - 0.4, j / 4.0), -0.29, 0), "wood_dark", old)
+ 	var planks := int(length / 0.3)
+ 	for i in planks:
+ 		var z := -length * 0.5 + (i + 0.5) * length / planks
+-		k.block(Vector3(width - rng.randf_range(0.0, 0.25), 0.08, 0.27), Vector3(rng.randf_range(-0.06, 0.06), -0.03, z), "wood", wood.lightened(rng.randf_range(-0.08, 0.06)), Vector3(0, rng.randf_range(-0.012, 0.012), 0), false)
++		k.block(Vector3(width - rng.randf_range(0.0, 0.25), 0.08, 0.27), Vector3(rng.randf_range(-0.06, 0.06), 0.0, z), "wood", wood.lightened(rng.randf_range(-0.08, 0.06)), Vector3(0, rng.randf_range(-0.012, 0.012), 0), false)
+ 	for sx: float in [-1.0, 1.0]:
+-		k.block(Vector3(0.9, 0.05, length - 0.4), Vector3(sx * 0.95, 0.03, 0), "wood", wood.lightened(0.08), Vector3.ZERO, false)
++		k.block(Vector3(0.9, 0.05, length - 0.4), Vector3(sx * 0.95, 0.055, 0), "wood", wood.lightened(0.08), Vector3.ZERO, false)
+ 		# the wheel guards and the fence: posts, a top and a middle rail, a
+ 		# brace out from each post to the end of the bent under it
+ 		var gx: float = sx * (width * 0.5 - 0.35)
+@@ -375,10 +375,10 @@ static func _bailey(k: BuildingKit, width: float, length: float, rng: RandomNumb
+ 	for i in n * 2 + 1:
+ 		k.block(Vector3(width + 0.7, 0.26, 0.18), Vector3(0, -0.36, z0 + i * 1.525), "paint", olive.darkened(0.2))
+ 	for j in 6:
+-		k.block(Vector3(0.12, 0.14, length_p), Vector3(lerpf(-width * 0.5 + 1.0, width * 0.5 - 1.0, j / 5.0), -0.16, 0), "paint", olive.darkened(0.25))
++		k.block(Vector3(0.12, 0.205, length_p), Vector3(lerpf(-width * 0.5 + 1.0, width * 0.5 - 1.0, j / 5.0), -0.1275, 0), "paint", olive.darkened(0.25))
+ 	var chess := int(length_p / 0.55)
+ 	for i in chess:
+-		k.block(Vector3(width - 1.5, 0.07, 0.5), Vector3(0, -0.04, z0 + (i + 0.5) * length_p / chess), "wood", wood.lightened(rng.randf_range(-0.06, 0.05)), Vector3.ZERO, false)
++		k.block(Vector3(width - 1.5, 0.07, 0.5), Vector3(0, 0.01, z0 + (i + 0.5) * length_p / chess), "wood", wood.lightened(rng.randf_range(-0.06, 0.05)), Vector3.ZERO, false)
+ 	for sx: float in [-1.0, 1.0]:
+ 		k.block(Vector3(0.22, 0.2, length_p), Vector3(sx * (width * 0.5 - 0.82), 0.08, 0), "wood_dark", wood.darkened(0.3))
+ 		# two trusses of panels a side (and a storey of them over those on a
+@@ -395,7 +395,7 @@ static func _bailey(k: BuildingKit, width: float, length: float, rng: RandomNumb
+ 			k.block(Vector3(0.7, 0.2, 0.9), Vector3(sx * (width * 0.5 - 0.3), -0.5, sz * length_p * 0.5), "metal_dark", Color(0.17, 0.17, 0.16))
+ 	for sz: float in [-1.0, 1.0]:
+ 		var rl := maxf(0.5, (length - length_p) * 0.5)
+-		k.block(Vector3(width - 1.7, 0.1, rl), Vector3(0, -0.04, sz * (length_p + rl) * 0.5), "paint", olive.darkened(0.12), Vector3.ZERO, false)
++		k.block(Vector3(width - 1.7, 0.1, rl), Vector3(0, 0.0, sz * (length_p + rl) * 0.5), "paint", olive.darkened(0.12), Vector3.ZERO, false)
+ 		k.block(Vector3(width + 0.6, 0.3, 1.1), Vector3(0, -0.62, sz * length_p * 0.5), "wood_dark", Color(0.3, 0.26, 0.2))
+ 		# the military load class, a yellow disc on a post at each end
+ 		var sp := Vector3(-width * 0.5 - 0.3, 0, sz * (length_p * 0.5 + 0.8))
+@@ -425,10 +425,10 @@ static func _pontoon(k: BuildingKit, width: float, length: float, rng: RandomNum
+ 				k.rod(Vector3(sx * (width * 0.5 + 1.3), -0.25, z), Vector3(sx * (width * 0.5 + 11.0), -1.8, z + rng.randf_range(-1.0, 1.0)), 0.018, "metal_dark", Color(0.12, 0.12, 0.11), 4, false)
+ 	# the balks along over them, the chess across, the curbs
+ 	for j in 5:
+-		k.block(Vector3(0.15, 0.16, length - 6.0), Vector3(lerpf(-width * 0.5 + 0.5, width * 0.5 - 0.5, j / 4.0), -0.2, 0), "wood_dark", old)
++		k.block(Vector3(0.15, 0.265, length - 6.0), Vector3(lerpf(-width * 0.5 + 0.5, width * 0.5 - 0.5, j / 4.0), -0.1475, 0), "wood_dark", old)
+ 	var chess := int((length - 1.0) / 0.34)
+ 	for i in chess:
+-		k.block(Vector3(width - 0.3, 0.06, 0.31), Vector3(0, -0.06, -length * 0.5 + 0.5 + (i + 0.5) * (length - 1.0) / chess), "wood", wood.lightened(rng.randf_range(-0.07, 0.05)), Vector3.ZERO, false)
++		k.block(Vector3(width - 0.3, 0.06, 0.31), Vector3(0, 0.015, -length * 0.5 + 0.5 + (i + 0.5) * (length - 1.0) / chess), "wood", wood.lightened(rng.randf_range(-0.07, 0.05)), Vector3.ZERO, false)
+ 	for sx: float in [-1.0, 1.0]:
+ 		var cx: float = sx * (width * 0.5 - 0.3)
+ 		k.block(Vector3(0.2, 0.2, length - 1.0), Vector3(cx, 0.08, 0), "wood_dark", old)
+@@ -445,7 +445,7 @@ static func _pontoon(k: BuildingKit, width: float, length: float, rng: RandomNum
+ 		k.block(Vector3(width + 0.6, 0.3, 0.3), Vector3(0, -0.32, tz), "paint", grey.darkened(0.15))
+ 		for sx: float in [-1.0, 1.0]:
+ 			k.block(Vector3(0.22, 2.4, 0.22), Vector3(sx * (width * 0.5 + 0.1), -1.5, tz), "paint", grey.darkened(0.15))
+-		k.block(Vector3(width - 0.4, 0.1, 2.6), Vector3(0, -0.03, sz * (length * 0.5 - 1.3)), "paint", grey.darkened(0.05), Vector3(sz * 0.02, 0, 0), false)
++		k.block(Vector3(width - 0.4, 0.1, 2.6), Vector3(0, 0.01, sz * (length * 0.5 - 1.3)), "paint", grey.darkened(0.05), Vector3(sz * 0.02, 0, 0), false)
+ 
+ 
+ # --- footbridges --------------------------------------------------------------------
+@@ -459,10 +459,10 @@ static func _foot(k: BuildingKit, width: float, length: float, rng: RandomNumber
+ 		k.block(Vector3(0.14, 0.7, length), Vector3(sx * (width * 0.5 - 0.07), -0.3, 0), "paint", paint)
+ 		k.block(Vector3(0.3, 0.04, length), Vector3(sx * (width * 0.5 - 0.15), 0.05, 0), "paint", paint)
+ 		k.block(Vector3(0.3, 0.04, length), Vector3(sx * (width * 0.5 - 0.15), -0.63, 0), "paint", paint)
+-	k.block(Vector3(width - 0.2, 0.06, length), Vector3(0, -0.02, 0), "galvanised", galv)
++	k.block(Vector3(width - 0.2, 0.06, length), Vector3(0, 0.005, 0), "galvanised", galv)
+ 	var bars := int(length / 0.5)
+ 	for i in bars:
+-		k.block(Vector3(width - 0.25, 0.01, 0.04), Vector3(0, 0.015, -length * 0.5 + (i + 0.5) * length / bars), "metal_dark", Color(0.3, 0.3, 0.3), Vector3.ZERO, false)
++		k.block(Vector3(width - 0.25, 0.01, 0.04), Vector3(0, 0.04, -length * 0.5 + (i + 0.5) * length / bars), "metal_dark", Color(0.3, 0.3, 0.3), Vector3.ZERO, false)
+ 	# the railings: posts, a handrail, two rails under it, a kick plate
+ 	for sx: float in [-1.0, 1.0]:
+ 		var x: float = sx * (width * 0.5 - 0.06)
+@@ -497,9 +497,9 @@ static func _suspension(k: BuildingKit, width: float, length: float, rng: Random
+ 	var planks := int(length / 0.26)
+ 	for i in planks:
+ 		var z := -length * 0.5 + (i + 0.5) * length / planks
+-		k.block(Vector3(width - rng.randf_range(0.0, 0.12), 0.06, 0.22), Vector3(0, -0.04, z), "wood", wood.lightened(rng.randf_range(-0.08, 0.06)), Vector3(0, rng.randf_range(-0.02, 0.02), 0), false)
++		k.block(Vector3(width - rng.randf_range(0.0, 0.12), 0.06, 0.22), Vector3(0, 0.012, z), "wood", wood.lightened(rng.randf_range(-0.08, 0.06)), Vector3(0, rng.randf_range(-0.02, 0.02), 0), false)
+ 	for sx: float in [-1.0, 1.0]:
+-		k.block(Vector3(0.12, 0.2, length), Vector3(sx * (width * 0.5 - 0.06), -0.17, 0), "wood_dark", old)
++		k.block(Vector3(0.12, 0.252, length), Vector3(sx * (width * 0.5 - 0.06), -0.144, 0), "wood_dark", old)
+ 		k.block(Vector3(0.05, 0.14, length - 0.2), Vector3(sx * (width * 0.5 - 0.03), 0.06, 0), "wood_dark", old)
+ 	var bearers := int(length / 1.5)
+ 	for i in bearers + 1:
+diff --git a/scripts/shaders/blast_ejecta.gdshader b/scripts/shaders/blast_ejecta.gdshader
+index 4e4fccb..cc0bffc 100644
+--- a/scripts/shaders/blast_ejecta.gdshader
++++ b/scripts/shaders/blast_ejecta.gdshader
+@@ -10,6 +10,7 @@ varying float seed;
+ varying float hold;
+ varying float facing;
+ varying float pace;
++varying vec2 span;  // the sheet's own size, across and along (m)
+ #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+ #define NDC_Z(d) ((d) * 2.0 - 1.0)
+ #else
+@@ -32,6 +33,9 @@ void vertex() {
+ 	vec3 point = cam + INV_VIEW_MATRIX[2].xyz;
+ 	facing = 1.0;
+ 	pace = 0.0;
++	// (its size over most of its life: one size for its whole flight, or the
++	// earth in it would swim as the sheet opens)
++	span = vec2(params.x * 2.0, length(velocity) * 0.6);
+ 	if (age >= 0.0 && age < life) {
+ 		float along = 1.0 - UV.y;
+ 		// The dense fast head pulls ahead of finer earth, which loses speed
+@@ -67,13 +71,50 @@ void vertex() {
+ 	VERTEX = (VIEW_MATRIX * vec4(point, 1.0)).xyz;
+ }
+ 
++float clod_hash(vec2 p) {
++	vec3 q = fract(vec3(p.xyx) * 0.1031);
++	q += dot(q, q.yzx + 33.33);
++	return fract((q.x + q.y) * q.z);
++}
++
++// The lumps of soil flying in the sheet at `at` (m): x how much of one covers
++// this point, y how its face stands to the sky (-1 its underside, 1 its top).
++// `share` is how many of the places for one hold one.
++vec2 clods(vec2 at, float size, float share) {
++	vec2 st = at / size - 0.5;
++	vec2 id = floor(st);
++	vec2 f = st - id;
++	vec2 best = vec2(0.0);
++	for (int k = 0; k < 4; k++) {
++		vec2 o = vec2(float(k & 1), float(k >> 1));
++		vec2 cell = id + o + floor(seed * 91.0);
++		float h = clod_hash(cell);
++		if (h > share) {
++			continue;
++		}
++		float h2 = clod_hash(cell.yx + 7.7);
++		vec2 d = f - o - (vec2(h2, fract(h2 * 7.31)) - 0.5) * 0.5;
++		// (no two of a shape: longer one way than the other, and turned)
++		float a = h2 * 6.283;
++		vec2 turned = vec2(d.x * cos(a) + d.y * sin(a), (d.y * cos(a) - d.x * sin(a)) * mix(1.1, 1.9, fract(h2 * 3.7)));
++		float radius = mix(0.14, 0.42, fract(h2 * 13.7));
++		float cover = 1.0 - smoothstep(0.65, 1.0, length(turned) / radius);
++		if (cover > best.x) {
++			best = vec2(cover, clamp(-d.y / radius, -1.0, 1.0));
++		}
++	}
++	return best;
++}
++
+ void fragment() {
+-	// Earth thrown up comes in streaks along the way it flew: clods and their
+-	// trails of grit drawn out by the speed, not a flat sheet stippled with
+-	// dots. So the noise runs long along the ribbon and fine across it.
+-	vec2 uv = vec2(UV.x * 2.4, UV.y * 2.8) + vec2(seed * 17.0, seed * 9.0 - progress * 0.4);
++	// Earth thrown up comes in clods and their trails of grit, drawn out a
++	// little along the way it flew. The noise is laid on the sheet by the
++	// metre: laid by the sheet's own proportions, one several times as long as
++	// wide drew every clod out into a hair, and a column was a head of hair.
++	vec2 at = (UV - 0.5) * span;
++	vec2 uv = at * vec2(0.17, 0.15) + vec2(seed * 17.0, seed * 9.0 - progress * 0.12);
+ 	vec3 noise = texture(noise_tex, uv).rgb;
+-	float streak = texture(noise_tex, vec2(UV.x * 7.0, UV.y * 2.4) + vec2(seed * 5.3, seed * 3.1 - progress * 0.6)).g;
++	float streak = texture(noise_tex, at * vec2(0.6, 0.42) + vec2(seed * 5.3, seed * 3.1 - progress * 0.3)).g;
+ 	// Break the silhouette into uneven lobes as the ribbon opens.
+ 	float edge = abs(UV.x * 2.0 - 1.0 + (noise.b - 0.5) * 0.75);
+ 	float shape = 1.0 - smoothstep(0.15, 0.95, edge + (noise.g - 0.5) * 0.6 + (streak - 0.5) * 0.2);
+@@ -82,7 +123,15 @@ void fragment() {
+ 	// (a column's sheets stay solid earth most of their climb, and only
+ 	// thin to rags as they fall; a jet's spray breaks up at once)
+ 	float torn = hold > 0.0 ? smoothstep(0.2, 0.95, progress) : smoothstep(0.02, 0.48, progress);
++	// (the lumps fill the sheet's own outline and hold together where the
++	// fine earth between them has thinned away)
++	float body = shape;
+ 	shape *= mix(0.55 + 0.45 * noise.r, breakup, torn);
++	vec2 big = clods(at, 0.62, 0.7);
++	vec2 small = clods(at + 3.1, 0.3, 0.75);
++	vec2 lump = big.x > small.x ? big : small;
++	lump.x *= smoothstep(0.08, 0.35, body + (noise.r - 0.5) * 0.3) * mix(0.75, 0.95, torn);
++	shape = max(shape * mix(0.9, 0.7, torn), lump.x);
+ 	// Where the path turns over, the climbing and the falling earth lie in the
+ 	// same few metres and the sheet is squeezed to a flat, streaked lid: it
+ 	// thins out there instead, so a column ends in a ragged crown.
+@@ -94,6 +143,7 @@ void fragment() {
+ 	// sides, where only fine dust is left and the light comes through it, so
+ 	// it reads as a body of earth with depth, not a card cut out of one.
+ 	float thick = smoothstep(0.0, 0.8, shape) * (0.6 + 0.4 * streak);
+-	ALBEDO = tint.rgb * light * mix(0.6, 1.15, noise.g) * mix(1.1, 0.8, thick);
++	ALBEDO = tint.rgb * light * mix(0.6, 1.15, noise.g) * mix(1.1, 0.8, thick)
++		* mix(1.0, 1.0 + 0.5 * lump.y, lump.x);
+ 	ALPHA = opacity;
+ }
+diff --git a/scripts/shaders/blast_flipbook.gdshader b/scripts/shaders/blast_flipbook.gdshader
+index 0b9928d..900e6f5 100644
+--- a/scripts/shaders/blast_flipbook.gdshader
++++ b/scripts/shaders/blast_flipbook.gdshader
+@@ -22,6 +22,7 @@ uniform float burn = 0.0; // a charge going off: how many seconds its fire lasts
+ uniform float lead = 0.0; // seconds of the simulation skipped at the start
+ uniform float inner_glow = 0.0; // a shell's dust: how hot its heart glows from the burst inside it, for the first moments
+ uniform float fade_start = 0.84; // how far through its life it starts to thin away
++uniform float rooted = 0.0; // a charge's smoke: how high (m) the dust it climbs out of stands round its foot
+ uniform float relief = 0.0; // how much its billows are picked out by the sky's light
+ uniform float relief_dark = 0.11;
+ uniform float relief_gain = 1.5;
+@@ -225,6 +226,15 @@ void fragment() {
+ 	// (only its thin rim, and only while it is still in the dust: old smoke is
+ 	// thin all through, and took the dust's pale colour as it rose)
+ 	vec3 body_tint = mix(thin_tint, tint, max(smoothstep(0.05, 0.5, alpha), smoothstep(0.5, 1.5, age - lead)));
++	// (and its foot stands in that dust: seen through it, the smoke there takes
++	// its colour and thins into it, up to a ragged line its billows make. Laid
++	// whole on top of the dust it was a dark shape cut out and stuck on a pale one)
++	float sunk = 0.0;
++	if (rooted > 0.0) {
++		float billow = clamp(p.g / max(alpha, 0.003), 0.0, 1.0);
++		sunk = 1.0 - smoothstep(0.1, 1.0, relative_pos.y / rooted + (billow - 0.4) * 0.6);
++		body_tint = mix(body_tint, thin_tint, 0.75 * sunk);
++	}
+ 	// (relief: seen from above, a dark cloud in its own shade is a flat stain.
+ 	// Its billows' tops take the sky and the folds between them go dark, so
+ 	// it has a shape whichever side the sun is on. Not black, though: light
+@@ -360,6 +370,6 @@ void fragment() {
+ 	// density. Preserve a little transmission through soil, while fuel smoke
+ 	// keeps its denser core. Density scales extinction, not final coverage.
+ 	float transmission_floor = mix(0.0001, 0.008, ground_dust);
+-	float dense_alpha = 1.0 - pow(max(1.0 - alpha, transmission_floor), opacity * animation.w * visible_density);
++	float dense_alpha = 1.0 - pow(max(1.0 - alpha, transmission_floor), opacity * (1.0 - 0.85 * sunk) * animation.w * visible_density);
+ 	ALPHA = mix(dense_alpha * smoke_k, max(dense_alpha, alpha * 0.9), fire_k) * animation.y;
+ }
+diff --git a/tests/unit/bridges.gd b/tests/unit/bridges.gd
+index 865b7bd..c8ff030 100644
+--- a/tests/unit/bridges.gd
++++ b/tests/unit/bridges.gd
+@@ -192,3 +192,25 @@ func test_charges_take_longer_on_stronger_bridges() -> void:
+ 	check(rope < road and road < stone, "rope %.0f < road %.0f < stone %.0f engineer-seconds" % [rope, road, stone])
+ 	# (a team of three engineers, each twice as quick as a rifleman)
+ 	check(road / 6.0 > 20.0 and road / 6.0 < 40.0, "three engineers rig a road bridge in about half a minute (%.0f s)" % (road / 6.0))
++
++
++## Over the banks the ground comes up to the road's level: the deck lies on
++## top of it there all the way out to its ends, not under the grass.
++func test_the_deck_lies_over_the_banks() -> void:
++	for v in range(BridgeModels.ARCH, BridgeModels.KINDS.size()):
++		var span := 32.0
++		var root := _build(v, span)
++		for step in 9:
++			for side: float in [-1.0, 1.0]:
++				var z := side * (span * 0.5 - 0.7 - step * 0.6)
++				# (men and wheels are drawn at WaterMap.deck_y, 0.06)
++				var stretch := AABB(Vector3(-0.1, -0.3, z - 0.2), Vector3(0.2, 0.4, 0.4))
++				var top := -1.0
++				for child in root.get_children():
++					var mi := child as MeshInstance3D
++					if mi != null and mi.mesh != null:
++						var box: AABB = mi.transform * mi.mesh.get_aabb()
++						if box.intersects(stretch):
++							top = maxf(top, box.end.y)
++				check(top >= 0.03 and top < 0.12, "%s: the deck's top at z %.1f is %.3f" % [BridgeModels.KINDS[v], z, top])
++		root.free()

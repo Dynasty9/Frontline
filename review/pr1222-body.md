@@ -28,7 +28,7 @@ Both were there before.
 - [x] Every script compiles (`godot --headless --path . --import` shows no `SCRIPT ERROR`), and the Mac renders log no shader errors
 - [x] New unit tests in `tests/unit/street_marks.gd`: the crossroads marks read back as the arms and widths they were made from, the pieces keep their shape, and the marks survive the merge into one mesh
 - [x] AI battle in a snowy town, shelling seen on foot, and a rain sky, all at Cinematic on the MacBook Pro (M4 Pro), one still of each
-- [ ] Dry crossroads: checked in a small test scene only, not yet in a battle on a real GPU
+- [x] Dry crossroads in a battle at Cinematic on the MacBook Pro: they look like the road round them
 - [ ] Multiplayer: not applicable, no replication change
 
 The camera stands a little differently from run to run, so the pairs don't line up exactly. Stills can't show flicker over time.
