@@ -4,7 +4,7 @@ Notes for AI coding agents (Claude Code, Codex, Copilot and the like) working on
 
 ## The project in one paragraph
 
-Frontline is a squad-level military RTS written entirely in **GDScript for Godot 4.8** (standard build, not .NET). Models and sounds are generated in code at runtime, except some small models kept as baked triangles (`BakedParts`; made by `tools/generated/bake_parts.gd` from the list beside it, credits in the `LICENSE.md` of `assets/arms/`). Explosion clouds use baked CC0 fluid simulations (credits in `assets/vfx/LICENSE.md`, offline tools in `tools/vfx/`); ground materials use bundled CC0 photographs (credits in `assets/terrain/LICENSE.md`). Multiplayer is server-authoritative. The host simulates everything, including the AI, and clients only draw what they're sent.
+Frontline is a squad-level military RTS written entirely in **GDScript for Godot 4.8** (standard build, not .NET). Models and sounds are generated in code at runtime, except some small models kept as baked triangles (`BakedParts`; made by `tools/generated/bake_parts.gd` from the list beside it, credits in the `LICENSE.md` of `assets/arms/` and `assets/clutter/`). Explosion clouds use baked CC0 fluid simulations (credits in `assets/vfx/LICENSE.md`, offline tools in `tools/vfx/`); ground materials use bundled CC0 photographs (credits in `assets/terrain/LICENSE.md`). Multiplayer is server-authoritative. The host simulates everything, including the AI, and clients only draw what they're sent.
 
 ## Where things are
 
