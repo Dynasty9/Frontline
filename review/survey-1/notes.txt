@@ -16,6 +16,9 @@ COMMANDS (GODOT = Godot 4.8, each through: python3 tools/machine_queue.py run re
 08-town-snow: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=snow --focus-town --zoom=60 --screenshot=/Users/alex/Documents/fl-survey/08-town-snow.png --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
 09-naval-golden: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=naval --mood=golden --screenshot=/Users/alex/Documents/fl-survey/09-naval-golden.png --shot-at=25 --shots=3 --shot-every=0.5 --quit-after=28
 10-bridges-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=bridges --mood=day --screenshot=/Users/alex/Documents/fl-survey/10-bridges-day.png --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
+11-trenches-dawn: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=trenches --mood=dawn --screenshot=/Users/alex/Documents/fl-survey/11-trenches-dawn.png --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
+12-burn-night: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=burn --mood=night --screenshot=/Users/alex/Documents/fl-survey/12-burn-night.png --shot-at=25 --shots=3 --shot-every=0.5 --quit-after=28
+13-desert-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --biome=desert --mood=day --focus-town --zoom=60 --screenshot=/Users/alex/Documents/fl-survey/13-desert-day.png --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
 
 WHAT I SAW, per scene (positions are x,y pixels in the 1600x1000 JPEG)
 
@@ -86,3 +89,32 @@ WHAT I SAW, per scene (positions are x,y pixels in the 1600x1000 JPEG)
   DEFECT (minor) clusters of blue-white glitter dots that do not match the golden light: _1 (1240,640), _2 (1180,600), (1140,760).
   Sand, wrack line, grass and soldiers clean.
 
+10-bridges-day_0, _1, _2 (the camera drifts by itself, so shots cannot be compared for flicker)
+  DEFECT dark specks on the screen edge: a broken column of near-black dots, one or two pixels wide, on the left edge of _1, x 0 to 3, y 575 to 780. The same shows in scene 11.
+  DEFECT an olive strip crosses the pontoon bridge between the grey ramp plate and the planks, as if the ground came up through the deck: _0 (1350,320).
+  DEFECT (minor) the pale bridge's land end stops as a clean-cut slab on the grass, no ramp or worn ground: _0 (965,650), _2 (1050,680).
+  DEFECT (minor) ragged pale fringe where the pale bridge's side meets the water, like torn paper: _0 (1180,830) to (1260,890).
+  DEFECT (minor) single blue-white dots scattered on the dark water: _0 (1480,690), _1 (1355,975), _2 (1500,890).
+  DEFECT (minor) a few rocks in the bank are flat near-white facets among grey ones: _0 (990,855), (1465,300).
+  Shadows of reeds on the pale deck look right. Armoured car, soldiers, bushes and bare earth clean.
+
+11-trenches-dawn_0, _1, _2 (the camera drifts here too)
+  DEFECT dark specks on the screen edge: right edge of _1 and _2, x 1590 to 1599, y 60 to 320, black dots, with the grass beside them looking over-sharpened.
+  DEFECT (minor) the trench rim reads as a smooth, thick clay roll laid on the grass, with a clean outline and little loose earth: _0 (690,700), (560,470).
+  DEFECT (minor) thin dark cracks where two rim pieces meet: _1 (705,565), (775,535).
+  DEFECT (minor) the tank's top plates are flat pale shapes with hard edges, much brighter than its sides, almost like snow: _0 (800,20).
+  White rings at _0 (497,274), (586,271), (619,311), (800,526) are drawn over the trench walls. They look like unit markers that --nohud leaves on, not a rendering fault.
+  Smoke, sparks, grass, sandbags and duckboards clean.
+
+12-burn-night_0, _1, _2 (the camera drifts here too)
+  DEFECT smoke in lumps: beside the burning vehicles the smoke is separate, hard-edged balls like cauliflower, not a plume. _0 (590,400), (620,412), (1425,560), (1565,720); _1 (565,400), (1425,535); _2 (555,395), (735,240).
+  DEFECT (minor) the ground gets little light from big fires: a dull dark red patch round the truck, _0 (690,560), and near black a few metres away.
+  DEFECT (minor) pale blue-grey stones and scraps stand out on black ground: _0 (865,640), (600,970).
+  DEFECT (minor) pale angular chips on the dark brick wall, bright as if lit by themselves: _2 (1385,160), (1405,177), (1332,188).
+  Flames, burning house and truck bed clean. The scene is very dark overall: the soldiers at _0 (715,660) can hardly be seen.
+
+13-desert-day_0, _1, _2
+  DEFECT (minor) two dark patches with hard outlines on the crossroads, (783,428) and (767,525). They read as road repairs, but both are plain and much alike.
+  DEFECT (minor) stray single dashes of paint in the crossroads: (910,511) and (782,581).
+  DEFECT (minor) rubble in the ruined shop, (1310,750), is flat overlapping sheets of grey with straight edges and no height.
+  Shop signs carry made-up letters, as in scene 4. Zebra crossings, kerbs, roofs, square, trees and shadows clean. No flicker between the three.
