@@ -238,25 +238,27 @@ func pieces_of(voice: String, text: String) -> Array:
 
 # --- saying it ------------------------------------------------------------------------
 
-## A man shouting something, heard from where he is.
-func shout(man: Entity, text: String) -> void:
+## A man of `team` shouting something, heard from where he stands, `at`; `who` is
+## his entity's number. (Told apart rather than as an Entity: naming a game
+## class in an autoload compiles them all before the menu, see GameScripts.)
+func shout(who: int, team: int, at: Vector3, text: String) -> void:
 	if not enabled:
 		return
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or camera.global_position.distance_to(man.global_position) > EARSHOT:
+	if camera == null or camera.global_position.distance_to(at) > EARSHOT:
 		return
-	var line := _free_shout(man.eid)
+	var line := _free_shout(who)
 	if line == null:
 		return
-	var voice := voice_for(man.team, man.eid, text)
+	var voice := voice_for(team, who, text)
 	var bank := _bank(voice) if voice != "" else null
 	if _debug:
 		print("VOICE %s: %s" % [voice if bank else "(none)", text])
 	if bank == null:
 		return
-	line.who = man.eid
-	line.place.global_position = man.global_position + Vector3.UP * 1.6
-	line.say(bank, pieces_of(voice, text), 1.0 + (posmod(man.eid * 7, 11) - 5) * 0.012)
+	line.who = who
+	line.place.global_position = at + Vector3.UP * 1.6
+	line.say(bank, pieces_of(voice, text), 1.0 + (posmod(who * 7, 11) - 5) * 0.012)
 	_keep_time()
 
 

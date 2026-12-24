@@ -800,7 +800,7 @@ func _say(id: int, text: String) -> void:
 	if not prev.is_empty() and now - int(prev[1]) < 2500 and (prev[0] as Vector3).distance_to(e.position) < 18.0:
 		return
 	_said[text] = [e.position, now]
-	Speech.shout(e, text)
+	Speech.shout(e.eid, e.team, e.global_position, text)
 	if not Settings.get_v("bubbles"):
 		return
 	if world.cam and world.cam.cam.global_position.distance_to(e.position) > 160.0:

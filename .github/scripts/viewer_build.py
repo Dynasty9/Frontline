@@ -8,7 +8,8 @@ every script loading as it does, and the real ones go beside it as packs of
 their own (tools/web_packs.gd) with the characters (infantry.zip). The page
 fetches the ones its address asks for before the game starts
 (viewer_manifest.py), and the game mounts them over the thumbnails
-(InfantryAssets).
+(InfantryAssets). The recorded voices are a pack too, and the small game has
+none: what they say is text there.
 
     python3 .github/scripts/viewer_build.py OUT [--godot PATH] [--keep]
 
@@ -28,6 +29,8 @@ import sys
 root = pathlib.Path(__file__).resolve().parents[2]
 # the packs, and the folder each one's textures come from (InfantryAssets.WEB_PACKS)
 PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/foliage", "vfx": "assets/vfx", "sky": "assets/sky"}
+# and the voices, which the game leaves out altogether (Speech goes without them)
+VOICES = "assets/audio/voice"
 # how wide a thumbnail is: enough to give a surface its colour
 THUMBNAIL = 64
 # a texture file this small (bytes) stays as it is
@@ -46,7 +49,7 @@ def godot(*arguments):
     subprocess.run([options.godot, "--headless", "--path", str(root), *arguments], check=True, stdout=subprocess.DEVNULL)
 
 
-godot("-s", "tools/web_packs.gd", "--", str(out), *(f"{name}={folder}" for name, folder in PACKS.items()))
+godot("-s", "tools/web_packs.gd", "--", str(out), *(f"{name}={folder}" for name, folder in {**PACKS, "voice": VOICES}.items()))
 shutil.copyfile(root / "assets/infantry/infantry.zip", out / "infantry.zip")
 
 changed = {}
@@ -59,13 +62,17 @@ try:
                 assert "process/size_limit=0" in text, f"{settings} already limits its size"
                 changed[settings] = text
                 settings.write_text(text.replace("process/size_limit=0", f"process/size_limit={THUMBNAIL}"))
-    # the characters go beside the game, not in it
+    # the characters and the voices go beside the game, not in it
     presets = root / "export_presets.cfg"
     text = presets.read_text()
     web = re.search(r'name="Web".*?include_filter="assets/infantry/\*\.zip"', text, re.S)
     assert web and "[preset." not in web[0], "The Web preset no longer includes the characters by name"
     changed[presets] = text
-    presets.write_text(text[: web.end() - len('assets/infantry/*.zip"')] + '"' + text[web.end() :])
+    leaves_out = 'exclude_filter="'
+    rest = text[web.end() :]
+    assert rest.lstrip().startswith(leaves_out), "The Web preset no longer says what it leaves out after what it includes"
+    rest = rest.replace(leaves_out, f"{leaves_out}{VOICES}/*, ", 1)
+    presets.write_text(text[: web.end() - len('assets/infantry/*.zip"')] + '"' + rest)
     godot("--import")
     godot("--export-release", "Web", str(out / "index.html"))
 finally:
