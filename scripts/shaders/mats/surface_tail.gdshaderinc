@@ -39,9 +39,12 @@ float tfbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) {
 // kerb in metres, and how much it lies in a wheel path (`wheel`). The streets
 // run on the world's axes, 2.9 m a lane, a main one with a 2.2 m parking lane
 // down each side, and their kerbs turn the corners on a 1.6 m radius (TownGen).
-float street_wheel(float across, float ahead, float behind) {
+// (On a street with no parking lanes the wheel path by the kerb is under the
+// ploughed bank, so it has none to carry across: `wide`.)
+float street_wheel(float across, float wide, float ahead, float behind) {
 	float lane = abs(across) / 2.9 - 0.5;
-	return (1.0 - smoothstep(0.03, 0.12, abs(abs(lane) - 0.27))) * max(ahead, behind);
+	float path = 1.0 - smoothstep(0.03, 0.12, abs(abs(lane) - 0.27));
+	return path * (lane > 0.0 ? wide : 1.0) * max(ahead, behind);
 }
 float street_plough(vec2 mark, out float wheel) {
 	wheel = 0.0;
@@ -58,7 +61,7 @@ float street_plough(vec2 mark, out float wheel) {
 	// give out in the middle, where the traffic turns, if there is none)
 	vec2 ahead = smoothstep(vec2(-2.2), vec2(0.4), p);
 	vec2 behind = smoothstep(vec2(-2.2), vec2(0.4), -p);
-	wheel = max(street_wheel(p.y, ahead.x * arm.x, behind.x * arm.y), street_wheel(p.x, ahead.y * arm.z, behind.y * arm.w));
+	wheel = max(street_wheel(p.y, float((wide >> 1) & 1), ahead.x * arm.x, behind.x * arm.y), street_wheel(p.x, float(wide & 1), ahead.y * arm.z, behind.y * arm.w));
 	// (where they cross and turn they churn one another to an even slush)
 	vec2 in_from = half_size - abs(p);
 	float churn = smoothstep(0.0, 1.8, min(in_from.x, in_from.y)) * smoothstep(0.15, 0.5, tnoise(wpos.xz * 1.1 + 9.4));
@@ -2105,7 +2108,9 @@ void fragment() {
 		ALBEDO *= mix(1.0, slush, lying * wheel);
 		ALBEDO = mix(mix(ALBEDO, grey, film_snow), white, bank);
 		ROUGHNESS = mix(mix(ROUGHNESS, 0.32, lying * wheel), 0.85, max(film_snow, heap));
-		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, bank * 0.4));
+		// (the banks shaded as low ridges, as the road's are)
+		vec3 ridge = bank_relief(wpos, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), heap * 0.24 * (0.7 + 0.6 * tnoise(wpos.xz * 5.33)));
+		NORMAL = normalize((VIEW_MATRIX * vec4(ridge, 0.0)).xyz);
 	} else if (snow_cover > 0.0 && snow_hold > 0.0 && pattern != 13 && pattern != 14 && !(vehicle_surface && (surface_finish == 8 || surface_finish == 6))) {
 		// Snow settles on whatever faces the sky and slides off whatever doesn't:
 		// a roof's pitch, the top of a sandbag wall and every sill and ledge hold
