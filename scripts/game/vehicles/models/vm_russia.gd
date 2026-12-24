@@ -430,7 +430,7 @@ static func _bmp3(k: VehicleModels, team: int, rng_seed: int) -> void:
 ## the left of the roof, the stabiliser's box on the back - and the spall
 ## liner's extra bolts round the troop compartment's sides.
 static func _btr82a(k: VehicleModels, team: int, rng_seed: int) -> void:
-	VmCore._btr80(k, team, rng_seed, false, CAM)
+	VmBtr80.build(k, team, rng_seed, false, CAM)
 	var c := CAM
 	var t := k._pivot(k.root, Vector3(0, 2.05, -1.15))
 	k.turret = t

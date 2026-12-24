@@ -571,7 +571,7 @@ class Flock:
 
 func _flock(f: Flock, dt: float) -> void:
 	if not f.on:
-		_appear(f, _spawn_flock, dt)
+		_appear(f, WildlifeSpawns.flock, dt)
 		return
 	var far := _d2(f.c, focus) > reach * reach * 1.7
 	if f.air:
@@ -1071,94 +1071,6 @@ func _land(f: Flock) -> void:
 	f.fdir = _upwind() + rng.randf_range(-0.7, 0.7)  # (feeding their way up into the wind)
 
 
-func _spawn_flock(f: Flock) -> void:
-	var spot := Vector3.INF
-	f.shore = false
-	if not f.duck:
-		# where there's a beach about, the first flock is its sanderlings (and now and then another)
-		var others := 0
-		for o: Flock in _flocks:
-			if o.on and o.shore:
-				others += 1
-		if others == 0 or (others == 1 and rng.randf() < 0.3):
-			spot = _shore_spot(focus, reach * 0.9)
-			f.shore = spot.x != INF
-	for k in (0 if f.shore else 12):
-		var q := _around(0.1, 0.9)
-		if (_fresh(q) if f.duck else _feeding(q)) and _threat(q, 30.0, 60.0) < 0:
-			spot = q
-			break
-	if spot.x == INF:
-		return
-	var li := level - 1
-	var fs: int = FLOCK_SIZE[li]
-	if f.duck:
-		f.kind = DRAKE
-		f.resize(rng.randi_range(3, 6))
-	elif f.shore:
-		f.kind = SANDERLING
-		f.along = 1.0 if rng.randf() < 0.5 else -1.0
-		f.resize(rng.randi_range(5, 9))
-	else:
-		# pigeons about the town, sparrows anywhere, starlings out on the fields
-		var town := world.town_rect.size.x > 0.0 and world.town_rect.grow(15.0).has_point(Vector2(spot.x, spot.z))
-		var r := rng.randf()
-		f.kind = (PIGEON if r < 0.55 else SPARROW) if town else (STARLING if r < 0.45 else SPARROW)
-		f.resize(fs + rng.randi_range(-2, 3) - (3 if f.kind == PIGEON else 0))
-	f.sz = 1.9 if f.kind == PIGEON else (1.25 if f.kind == STARLING or f.shore else 1.0)
-	f.cruise = rng.randf_range(5.0, 8.0) if f.duck else rng.randf_range(5.0, 12.0)
-	f.speed = rng.randf_range(13.0, 16.0) if f.duck else rng.randf_range(9.0, 12.0)
-	# a loose cloud, wider than it is tall and longer than it is wide, thicker
-	# in the middle; starlings bunch closer than sparrows. Ducks fly in a line
-	# or a ragged V, each just off the wing of the one ahead.
-	var spread := Vector3(2.6, 0.9, 3.2) * sqrt(f.sz) * (0.8 if f.kind == STARLING else 1.0)
-	f.k = rng.randf() * 100.0
-	var arm := 1.0 if rng.randf() < 0.5 else -1.0
-	for i in f.n:
-		f.sp[i] = ((DRAKE if rng.randf() < 0.5 else HEN) if f.duck else f.kind) / BIRD_ROWS
-		if f.duck:
-			var rank := (i + 1) >> 1
-			var side := arm if i % 2 == 1 or rng.randf() < 0.3 else -arm
-			f.slot[i] = Vector3(side * rank * 1.0, rank * 0.12, rank * 1.4) + Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.1, 0.1), rng.randf_range(-0.2, 0.2))
-		else:
-			var u := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
-			f.slot[i] = u * u.length() * 0.8 * spread  # (more of them towards the middle)
-		f.ph[i] = rng.randf() * TAU
-		f.lag[i] = rng.randf_range(0.0, 0.35)
-		f.bank[i] = 0.0
-	f.on = true
-	f.leaving = false
-	f.goal = spot
-	f.gy = _surf(spot) if f.duck else _gy(spot)
-	if _first:
-		# the battle opens with them already down
-		f.c = spot
-		f.p.fill(spot)
-		f.hd = rng.randf() * TAU
-		_land(f)
-		f.mix = 1.0
-		f.stay = rng.randf_range(5.0, 60.0)
-		return
-	# otherwise they fly in from beyond the camera's surroundings
-	var a := rng.randf() * TAU
-	for k in 6:
-		if _unseen(focus + Vector3(cos(a), 0.0, sin(a)) * reach * 1.15 + Vector3(0, 10, 0), SEE_SMALL):
-			break
-		a += TAU / 6.0
-	f.c = focus + Vector3(cos(a), 0.0, sin(a)) * reach * 1.15
-	f.c.y = f.cruise
-	f.air = true
-	f.mix = 1.0
-	var to := spot - f.c
-	f.hd = atan2(-to.x, -to.z)
-	f.turn = 0.0
-	var hb := Basis(Vector3.UP, f.hd)
-	for i in f.n:
-		f.p[i] = f.c + hb * f.slot[i]
-		f.v[i] = Vector3(-sin(f.hd), 0.0, -cos(f.hd)) * f.speed
-		f.bh[i] = f.hd
-
-
 # --- soaring birds and bats ----------------------------------------------------------------------
 
 ## A crow, gull or buzzard turning circles on the air, or a bat flitting
@@ -1202,7 +1114,7 @@ class Soarer:
 
 func _soar(s: Soarer, dt: float) -> void:
 	if not s.on:
-		_appear(s, _spawn_soarer, dt)
+		_appear(s, WildlifeSpawns.soarer, dt)
 		return
 	if not s.shown and not _scanned and (_frame + int(s.k)) % 2 == 0:
 		s.owed += dt
@@ -1419,68 +1331,6 @@ func _scare(s: Soarer, from_p: Vector3, spread := true) -> void:
 	s.flap = rng.randf_range(1.5, 3.0)
 
 
-func _spawn_soarer(s: Soarer) -> void:
-	var bat := s.kind == BAT
-	for o: Soarer in _soarers:
-		if o.lead == s:
-			o.lead = null  # (that one's gone: this is another bird)
-	s.lead = null
-	s.glide = 0.0
-	s.pend = false
-	s.thermal = rng.randf_range(5.0, 30.0)
-	var sea := not world.water.coast.is_empty() and absf(world.water.coast_x(focus.z) - focus.x) < reach
-	if not bat:
-		s.kind = GULL if sea and rng.randf() < 0.75 else (BUZZARD if rng.randf() < 0.35 else CROW)
-		if s.kind != GULL and rng.randf() < float(EAGLE_ODDS.get(_country, 0.1)) and not _eagle_about():
-			var wet := sea or _country == Biomes.MARSH or _near_water(focus)
-			if wet:
-				s.kind = BALD_EAGLE if rng.randf() < 0.55 else (SEA_EAGLE if rng.randf() < 0.7 else EAGLE)
-			else:
-				s.kind = BALD_EAGLE if rng.randf() < 0.3 else EAGLE
-	match s.kind:
-		BAT:
-			s.r = rng.randf_range(4.0, 9.0)
-			s.alt = rng.randf_range(3.0, 7.0)
-		CROW:
-			s.r = rng.randf_range(12.0, 30.0)
-			s.alt = rng.randf_range(14.0, 30.0)
-		GULL:
-			s.r = rng.randf_range(15.0, 40.0)
-			s.alt = rng.randf_range(12.0, 35.0)
-		BUZZARD:
-			s.r = rng.randf_range(25.0, 45.0)
-			s.alt = rng.randf_range(35.0, 60.0)
-		EAGLE, SEA_EAGLE, BALD_EAGLE:
-			s.r = rng.randf_range(40.0, 70.0)
-			s.alt = rng.randf_range(60.0, 110.0)
-	var speed := 6.0 if bat else (7.0 if s.kind == BUZZARD else (9.5 if _eagle(s) else 9.0))
-	s.w = speed / s.r * (1.0 if rng.randf() < 0.5 else -1.0)
-	s.k = rng.randf() * 100.0
-	s.drift = Vector3.ZERO if bat else _wind_drift()
-	s.climb = 0.0
-	s.scared = 0.0
-	s.lift = 0.0
-	s.heave = 1.0
-	s.flap = 0.0
-	s.rest = rng.randf_range(0.5, 4.0)
-	# somewhere it isn't seen arriving (a bat over open ground or the trees)
-	for k in 8:
-		var c := _around(0.0, 0.85)
-		if s.kind == GULL:
-			c.z = clampf(focus.z + rng.randf_range(-0.7, 0.7) * reach, -MapDims.HALF, MapDims.HALF)
-			c.x = world.water.coast_x(c.z) + rng.randf_range(-25.0, 50.0)
-		s.c = c
-		s.a = rng.randf() * TAU
-		s.p = s.c + Vector3(cos(s.a) * s.r, s.alt, sin(s.a) * s.r)
-		if _unseen(s.p, 400.0) and (not bat or _field(c)):
-			break
-	s.hd = s.a
-	s.alt0 = s.alt
-	s.on = true
-	if not bat:
-		_company(s)
-
-
 ## A bald eagle put up off its nest at `p` by what's at `from_p` (WildlifeNests):
 ## from there it goes off away from it beating hard, climbing, and turns to
 ## soar like the rest. (It takes the place of a soaring bird that's not about,
@@ -1665,7 +1515,7 @@ class Wader:
 
 func _wade(w: Wader, dt: float) -> void:
 	if not w.on:
-		_appear(w, _spawn_wader, dt)
+		_appear(w, WildlifeSpawns.wader, dt)
 		return
 	var far := reach * (1.6 if w.air else 1.3)
 	if _d2(w.c, focus) > far * far and _unseen(w.c + Vector3(0.0, 1.0, 0.0), 400.0):
@@ -1814,100 +1664,6 @@ func _wader_spot(q: Vector3, crane: bool) -> bool:
 	return k == TerrainMap.WATER and world.terrain.deform_at(q) > WaterMap.LEVEL - 0.45
 
 
-## Somewhere near the camera's focus a heron or cranes might be: round the
-## edges of ponds and along rivers, out on the bogs (cranes: the open fields too).
-func _wader_place(crane: bool) -> Vector3:
-	var wm: WaterMap = world.water
-	for k in 14:
-		var q := Vector3.INF
-		var pick := rng.randi() % 3
-		if pick == 0 and not wm.bogs.is_empty():
-			var bg: Dictionary = wm.bogs[rng.randi() % wm.bogs.size()]
-			var a := rng.randf() * TAU
-			q = (bg.c as Vector3) + Vector3(cos(a), 0.0, sin(a)) * float(bg.r) * rng.randf_range(0.0, 0.8)
-		elif pick == 1 and not crane and not wm.ponds.is_empty():
-			var pd: Dictionary = wm.ponds[rng.randi() % wm.ponds.size()]
-			var a := rng.randf() * TAU
-			q = (pd.c as Vector3) + Vector3(cos(a), 0.0, sin(a)) * float(pd.r) * rng.randf_range(0.82, 1.0)
-		elif pick == 1 and not crane and not wm.rivers.is_empty():
-			var rv: Dictionary = wm.rivers[rng.randi() % wm.rivers.size()]
-			var pts: PackedVector3Array = rv.pts
-			if pts.size() >= 2:
-				var j := rng.randi() % (pts.size() - 1)
-				var along := pts[j + 1] - pts[j]
-				var off := Vector3(-along.z, 0.0, along.x).normalized() * float(rv.w) * 0.5 * rng.randf_range(0.8, 1.0) * (1.0 if rng.randf() < 0.5 else -1.0)
-				q = pts[j].lerp(pts[j + 1], rng.randf()) + off
-		else:
-			q = _around(0.2, 0.95)
-		q.y = 0.0
-		if _d2(q, focus) > reach * reach * 0.9 or not _wader_spot(q, crane):
-			continue
-		q.y = _gy(q)
-		if _unseen(q + Vector3(0.0, 1.0, 0.0), 300.0):
-			return q
-	return Vector3.INF
-
-
-func _spawn_wader(w: Wader) -> void:
-	w.clear()
-	w.air = false
-	var odds: float = (CRANE_ODDS if w.crane else HERON_ODDS).get(_country, 0.3)
-	if rng.randf() >= odds:
-		w.wait = rng.randf_range(20.0, 45.0)
-		return
-	var cross := w.crane and rng.randf() < 0.35
-	var q := Vector3.INF
-	if cross:
-		# a skein going over, high up, across the camera's surroundings
-		var a := rng.randf() * TAU
-		q = focus + Vector3(cos(a), 0.0, sin(a)) * reach * 1.25
-		q.y = _gy(Vector3(clampf(q.x, -MapDims.HALF + 3.0, MapDims.HALF - 3.0), 0.0, clampf(q.z, -MapDims.HALF + 3.0, MapDims.HALF - 3.0))) + rng.randf_range(45.0, 70.0)
-	else:
-		q = _wader_place(w.crane)
-	if q.x == INF:
-		w.wait = rng.randf_range(6.0, 12.0)
-		return
-	var num := 1
-	if w.crane:
-		num = rng.randi_range(4, 12 if _country == Biomes.MARSH or _country == Biomes.STEPPE else 7)
-	w.c = q
-	for i in num:
-		var s := rng.randf_range(0.92, 1.08)
-		var r := CRANE
-		if not w.crane:
-			r = BLUE_HERON if rng.randf() < BLUE_ODDS else HERON
-			s *= 1.15 if r == BLUE_HERON else 1.0  # (a great blue stands taller than a grey)
-		var at := q
-		if w.crane and not cross:
-			for tries in 4:
-				at = q + Vector3(rng.randf_range(-6.0, 6.0), 0.0, rng.randf_range(-6.0, 6.0))
-				if _wader_spot(at, true):
-					break
-				at = q
-			at.y = _gy(at)
-		w.add(at, rng.randf() * TAU, s, r)
-	w.on = true
-	w.cry = rng.randf_range(2.0, 6.0)
-	if cross:
-		w.air = true
-		w.hd = atan2(-(focus.x - q.x), -(focus.z - q.z)) + rng.randf_range(-0.5, 0.5)
-		w.speed = rng.randf_range(13.0, 15.0)
-		w.alt = q.y - _gy(focus)
-		w.ph = rng.randf() * TAU
-		for i in w.n:
-			w.lift[i] = 1.0
-		_wader_fly(w, 0.0)
-
-
-## A heron or crane killed (the rest go up).
-func _kill_wader(w: Wader, i: int, v: Vector3) -> void:
-	var r: int = int(w.row[i])
-	var mesh := CRANE_M if w.crane else HERON_M
-	var q: Vector3 = w.p[i] + Vector3(0.0, (WADER_BODY if w.air and w.lift[i] > 0.0 else REST_Y[mesh]) * w.sz[i], 0.0)
-	_kill(CRANE_M if w.crane else HERON_M, q, v, w.yaw[i], w.sz[i], Color(0.62, r / BIRD_ROWS, 0.35, 0.0), FEATHER[r])
-	w.remove(i)
-
-
 # --- rats and hares -------------------------------------------------------------------------------
 
 ## A rat in town, scurrying along the walls from one bit of cover to the next,
@@ -1940,7 +1696,7 @@ class Runner:
 
 func _run(r: Runner, dt: float) -> void:
 	if not r.on:
-		_appear(r, _spawn_runner, dt)
+		_appear(r, WildlifeSpawns.runner, dt)
 		return
 	if not r.shown and r.state == Runner.SIT and not _scanned and (_frame + int(r.zig * 10.0)) % 4 != 0:
 		r.owed += dt
@@ -2047,7 +1803,7 @@ func _crab(c: Crab, dt: float) -> void:
 	if not c.on:
 		# (only where there's a beach about)
 		if not world.water.coast.is_empty() and absf(world.water.coast_x(focus.z) - focus.x) < reach + 12.0:
-			_appear(c, _spawn_crab, dt)
+			_appear(c, WildlifeSpawns.crab, dt)
 		return
 	if not c.shown and c.state == Crab.SIT and not _scanned and (_frame + c.slot) % 4 != 0:
 		c.owed += dt
@@ -2113,23 +1869,6 @@ func _crab_flee(c: Crab) -> void:
 	c.yaw = bear if c.side > 0.0 else PI + bear
 
 
-func _spawn_crab(c: Crab) -> void:
-	for k in 8:
-		var z := focus.z + rng.randf_range(-0.9, 0.9) * reach
-		var q := Vector3(world.water.coast_x(z) - rng.randf_range(0.6, 9.0), 0.0, z)
-		if absf(q.x - focus.x) > reach or not _crab_sand(q) or not _unseen(q, SEE_CRAB) or _threat(q, 8.0, 20.0) >= 0:
-			continue
-		c.p = q
-		c.yaw = rng.randf() * TAU
-		c.state = Crab.SIT
-		c.timer = rng.randf_range(0.3, 4.0)
-		c.size = rng.randf_range(1.3, 2.1)
-		c.slot = rng.randi() % 4
-		c.ph = rng.randf() * TAU
-		c.on = true
-		return
-
-
 ## The beach's sand, above the water: a crab's ground.
 func _crab_sand(q: Vector3) -> bool:
 	if not _in_map(q) or _solid(q) or world.water.wet_at(q) or world.water.on_deck(q):
@@ -2179,49 +1918,6 @@ func _passable(p: Vector3, hare: bool) -> bool:
 		return false
 	var k := world.terrain.kind_at(p)
 	return k != TerrainMap.WATER and k != TerrainMap.SHALLOW and k != TerrainMap.FORD and k != TerrainMap.TRENCH and (not hare or k != TerrainMap.ROAD)
-
-
-func _spawn_runner(r: Runner) -> void:
-	for k in 14:
-		var q := _around(0.05, 0.9)
-		if not _unseen(q, SEE_RAT):
-			continue
-		if (_hare_spot(q) if r.hare else _rat_spot(q)) and _threat(q, 25.0 if r.hare else 8.0, 40.0) < 0:
-			r.p = q
-			r.home = q
-			r.yaw = rng.randf() * TAU
-			r.state = Runner.SIT
-			r.timer = rng.randf_range(0.5, 4.0)
-			r.up = 0.0
-			r.zig = rng.randf() * 7.0
-			r.on = true
-			return
-
-
-## Beside a wall, or among the rubble.
-func _rat_spot(q: Vector3) -> bool:
-	if not _feeding(q):
-		return false
-	if world.terrain.rubble[world.terrain.idx_of(q)] > 0:
-		return true
-	for k in 8:
-		var a := TAU * k / 8.0
-		if _solid(q + Vector3(cos(a), 0, sin(a)) * 1.3):
-			return true
-	return false
-
-
-## Out in the grass, well clear of the town and of buildings.
-func _hare_spot(q: Vector3) -> bool:
-	if not _field(q) or world.terrain.kind_at(q) != TerrainMap.GROUND or world.atmo.grass_amount(q) < 0.45:
-		return false
-	if world.town_rect.size.x > 0.0 and world.town_rect.grow(25.0).has_point(Vector2(q.x, q.z)):
-		return false
-	for k in 4:
-		var a := TAU * k / 4.0
-		if _solid(q + Vector3(cos(a), 0, sin(a)) * 8.0):
-			return false
-	return true
 
 
 # --- deer, coyotes and bears ----------------------------------------------------------------------
@@ -2305,7 +2001,7 @@ class Herd:
 
 func _herd(h: Herd, dt: float) -> void:
 	if not h.on:
-		_appear(h, _spawn_herd, dt)
+		_appear(h, WildlifeSpawns.herd, dt)
 		return
 	if not h.shown and h.mode == Herd.GRAZE and not _scanned and (_frame + h.kind) % 4 != 0:
 		h.owed += dt  # (out of sight and at peace: looked at every fourth frame)
@@ -2618,97 +2314,9 @@ func _beast_draw(h: Herd, i: int, sp: int) -> void:
 	(_b[h.kind] as Batch).put(q, bas, s, Color(cyc, sp / 8.0 + (h.rise if sp == 2 else float(h.buck[i])) * 0.1, amp, gait * 2.0 + minf(h.head[i], 0.99)))
 
 
-func _kill_beast(h: Herd, i: int, v: Vector3) -> void:
-	var sp := h.kind - DEER
-	var q := h.p[i]
-	q.y = _gy(q) + float(BACK_Y[sp]) * h.sz[i] * 0.5
-	_kill(h.kind, q, v, h.yaw[i], h.sz[i], Color(0.0, sp / 8.0 + h.buck[i] * 0.1, 0.0, 0.0))
-	h.remove(i)
-	if h.on and h.mode != Herd.FLEE:
-		_bolt(h, q)
-
-
 func _beast_wait(sp: int) -> float:
 	var w: Vector2 = BEAST_WAIT[sp]
 	return rng.randf_range(w.x, w.y)
-
-
-func _spawn_herd(h: Herd) -> void:
-	var sp := h.kind - DEER
-	# (they're rarely about: most chances, there's none)
-	if rng.randf() > float(BEAST_ODDS[sp]):
-		h.wait = _beast_wait(sp)
-		return
-	var shy: Vector2 = SHY_BEAST[sp]
-	for k in 12:
-		var q := _around(0.3, 0.95)
-		if _unseen(q, SEE_BEAST) and _beast_spot(q, sp) and _threat(q, shy.x * 1.6, shy.y * 1.6) < 0:
-			_place_herd(h, q)
-			return
-
-
-## A herd out at q: a few deer (or a buck on his own), a coyote or a pair, a
-## bear (now and then a sow with her cub).
-func _place_herd(h: Herd, q: Vector3) -> void:
-	var sp := h.kind - DEER
-	var n := 1
-	match sp:
-		0:
-			n = 1 if rng.randf() < 0.2 else rng.randi_range(2, 5)
-		1:
-			n = 1 if rng.randf() < 0.55 else (2 if rng.randf() < 0.8 else 3)
-		_:
-			n = 2 if rng.randf() < 0.2 else 1
-	h.resize(n)
-	h.hd = rng.randf() * TAU
-	for i in n:
-		var o := q + Vector3(rng.randf_range(-4.0, 4.0), 0.0, rng.randf_range(-4.0, 4.0)) * (1.0 if sp == 0 else 0.5)
-		h.p[i] = o if i > 0 and _passable(o, false) else q
-		h.yaw[i] = h.hd + rng.randf_range(-1.2, 1.2)
-		h.aim[i] = h.yaw[i]
-		h.spd[i] = 0.0
-		h.go[i] = 0.0
-		h.ph[i] = rng.randf()
-		h.head[i] = 1.0 if rng.randf() < 0.6 else 0.0
-		h.act[i] = Herd.A_GRAZE
-		h.tmr[i] = rng.randf_range(0.5, 4.0)
-		h.lag[i] = 0.0
-		h.hop[i] = 0.0
-		h.sz[i] = rng.randf_range(0.9, 1.08)
-		h.buck[i] = 0
-	if sp == 0:
-		# (a deer alone is most often a buck; with the does, now and then one
-		# walks with them, the biggest of them)
-		if n == 1 and rng.randf() < 0.7 or n > 1 and rng.randf() < 0.3:
-			h.buck[0] = 1
-			h.sz[0] = maxf(h.sz[0], 1.06)
-	if sp == 2 and n == 2:
-		h.sz[1] = rng.randf_range(0.42, 0.5)  # (a cub, with its mother)
-	h.c = q
-	h.mode = Herd.GRAZE
-	h.timer = 0.0
-	h.rise = 0.0
-	h.shown = false
-	h.owed = 0.0
-	h.on = true
-
-
-## Where each is found: deer at the edge of the woods (among the trees or in
-## the grass beside them), a coyote where there's a little cover about, a bear
-## only deep in the forest; none of them in or by the town.
-func _beast_spot(q: Vector3, sp: int) -> bool:
-	if not _in_map(q) or _solid(q) or world.water.on_deck(q) or _town(q):
-		return false
-	var k := world.terrain.kind_at(q)
-	if k != TerrainMap.GROUND and k != TerrainMap.WOODS and k != TerrainMap.MUD:
-		return false
-	var w := _woodland(q)
-	match sp:
-		0:
-			return w >= 0.2
-		1:
-			return w >= 0.1 and w <= 0.7
-	return w >= 0.55
 
 
 ## How wooded it is round q (0..1): how much of the ground about it has trees.
@@ -2793,7 +2401,7 @@ class School:
 
 func _swim(s: School, dt: float) -> void:
 	if not s.on:
-		_appear(s, _spawn_school, dt)
+		_appear(s, WildlifeSpawns.school, dt)
 		return
 	if _d2(s.c, focus) > pow(reach * 1.15, 2.0) and s.jumper < 0:
 		s.on = false  # (under the water: nobody sees it go)
@@ -2951,42 +2559,6 @@ func _dart(s: School, from_p: Vector3) -> void:
 		s.v[i] = dir * rng.randf_range(2.8, 4.2)
 
 
-func _spawn_school(s: School) -> void:
-	for k in 10:
-		var q := _around(0.0, 1.0)
-		if _fish_water(q):
-			s.c = q
-			s.sea = _sea(q)
-			# mostly shoals of small fish; now and then a few big ones about together
-			s.big = rng.randf() < 0.3
-			var li := level - 1
-			if s.big:
-				s.resize(rng.randi_range(2, 4))
-				s.sz = rng.randf_range(1.25, 1.55)
-				s.speed = rng.randf_range(0.3, 0.55)
-			else:
-				s.resize(rng.randi_range(5, 8) + li * 4)
-				s.sz = rng.randf_range(0.6, 0.8)
-				s.speed = rng.randf_range(0.5, 0.95)
-			var spread := Vector2(1.6, 2.4) if s.big else Vector2(0.55, 0.9) * sqrt(s.n / 6.0)
-			s.yaw = rng.randf() * TAU
-			s.aim = s.yaw
-			var hb := Basis(Vector3.UP, s.yaw)
-			for i in s.n:
-				s.off[i] = Vector3(rng.randf_range(-spread.x, spread.x), 0.0, rng.randf_range(-spread.y, spread.y))
-				s.p[i] = q + hb * s.off[i]
-				s.v[i] = Vector3(-sin(s.yaw), 0.0, -cos(s.yaw)) * s.speed
-				s.fy[i] = s.yaw
-				s.ph[i] = rng.randf() * TAU
-				s.depth[i] = rng.randf_range(0.45, 1.0) + (0.2 if s.big else 0.0)
-				s.go[i] = -rng.randf_range(0.01, 1.0)
-			s.dart = 0.0
-			s.jumper = -1
-			s.next_jump = rng.randf_range(3.0, 20.0)
-			s.on = true
-			return
-
-
 # --- dolphins -------------------------------------------------------------------------------------
 
 ## A pod of dolphins cruising out at sea, each rolling up through the surface
@@ -3032,7 +2604,7 @@ const LEAP := 0.45
 
 func _pod(s: Pod, dt: float) -> void:
 	if not s.on:
-		_appear(s, _spawn_pod, dt)
+		_appear(s, WildlifeSpawns.pod, dt)
 		return
 	if _d2(s.c, focus) > pow(reach * 1.25, 2.0):
 		s.on = false
@@ -3110,41 +2682,6 @@ static func _breath_y(s: float, leap: bool) -> float:
 	return -0.75 - 0.8 * sin(PI * (s - up) / (1.0 - up))
 
 
-func _spawn_pod(s: Pod) -> void:
-	if world.water.coast.is_empty():
-		return
-	for k in 10:
-		var q := _around(0.15, 1.0)
-		if not _open_sea(q):
-			continue
-		s.c = q
-		s.n = rng.randi_range(2, 5)
-		s.off.resize(s.n)
-		s.cyc.resize(s.n)
-		s.dur.resize(s.n)
-		s.beat.resize(s.n)
-		s.was.resize(s.n)
-		s.size.resize(s.n)
-		s.leap.resize(s.n)
-		var base := rng.randf()
-		for i in s.n:
-			s.off[i] = Vector3(rng.randf_range(-4.0, 4.0), 0.0, rng.randf_range(-3.0, 5.0))
-			s.cyc[i] = fmod(base + rng.randf_range(0.0, 0.2), 1.0)  # (they tend to come up together)
-			s.dur[i] = rng.randf_range(2.8, 4.2)
-			s.beat[i] = rng.randf() * TAU
-			s.was[i] = -1.0
-			s.leap[i] = 0
-			s.size[i] = rng.randf_range(0.85, 1.1)
-		if s.n >= 4:
-			s.size[s.n - 1] = 0.6  # a calf
-			s.off[s.n - 1] = s.off[0] + Vector3(1.2, 0.0, 0.6)
-		s.yaw = rng.randf() * TAU
-		s.aim = s.yaw
-		s.speed = rng.randf_range(3.5, 5.5)
-		s.on = true
-		return
-
-
 # --- shot, blown up, dead ---------------------------------------------------------------------
 
 ## A round's flight from a to b (Fx calls this for every shot): a bird or a
@@ -3155,7 +2692,7 @@ func shot(a: Vector3, b: Vector3) -> void:
 	if level <= 0 or _cam == null:
 		return
 	var t0 := Time.get_ticks_usec()
-	_shot(a, b)
+	WildlifeKills.shot(self, a, b)
 	_cost(t0)
 
 
@@ -3165,48 +2702,7 @@ func shot(a: Vector3, b: Vector3) -> void:
 ## hit it, Personality.Q_*], or [] if there's none. A hunter only looks at
 ## game: deer, hares, ducks and the coyote after the scraps.
 func quarry(from: Vector3, fwd: Vector3, range_m: float, game_only: bool) -> Array:
-	if level <= 0:
-		return []
-	var best: Array = []
-	var bd := range_m * range_m
-	for r: Runner in _runners:
-		if not r.on or r.state == Runner.FLEE or (game_only and not r.hare):
-			continue
-		var mesh := HARE if r.hare else RAT
-		var d := _in_arc(from, fwd, r.p, bd)
-		if d >= 0.0:
-			bd = d
-			best = [r.p + Vector3(0.0, REST_Y[mesh], 0.0), Personality.Q_HARE if r.hare else Personality.Q_RAT]
-	for h: Herd in _herds:
-		if not h.on or h.kind == BEAR or h.mode == Herd.FLEE:
-			continue
-		var by: float = BACK_Y[h.kind - DEER]
-		for i in h.n:
-			var d := _in_arc(from, fwd, h.p[i], bd)
-			if d >= 0.0:
-				bd = d
-				best = [Vector3(h.p[i].x, _gy(h.p[i]) + by * h.sz[i] * 0.8, h.p[i].z), Personality.Q_DEER if h.kind == DEER else Personality.Q_COYOTE]
-	for g in 2:
-		for f: Flock in (_flocks if g == 0 else _ducks):
-			if not f.on or f.air or f.n <= 0 or (game_only and not f.duck):
-				continue
-			var mesh := DUCK if f.duck else SONG
-			var q := Vector3(f.p[0].x, f.gy + REST_Y[mesh] * f.sz, f.p[0].z)
-			var d := _in_arc(from, fwd, q, bd)
-			if d >= 0.0:
-				bd = d
-				best = [q, Personality.Q_DUCK if f.duck else Personality.Q_BIRD]
-	return best
-
-
-## How far (squared) `q` is from `from` if it's in front of him (within 50
-## degrees), past arm's length and nearer than `bd`; else -1.
-static func _in_arc(from: Vector3, fwd: Vector3, q: Vector3, bd: float) -> float:
-	var to := Vector3(q.x - from.x, 0.0, q.z - from.z)
-	var d := to.length_squared()
-	if d >= bd or d < 64.0:
-		return -1.0
-	return d if to.dot(fwd) > 0.64 * sqrt(d) else -1.0
+	return WildlifeKills.quarry(self, from, fwd, range_m, game_only)
 
 
 ## What it costs goes in the performance overlay (and FL_DEBUG_WILDLIFE's report).
@@ -3216,124 +2712,6 @@ func _cost(t0: int) -> void:
 		debug.us += Time.get_ticks_usec() - t0
 
 
-func _shot(a: Vector3, b: Vector3) -> void:
-	var ab := b - a
-	var ll := ab.length_squared()
-	if ll < 0.01 or _seg_d2(Vector3(a.x, 0, a.z), Vector3(ab.x, 0, ab.z), maxf(ab.x * ab.x + ab.z * ab.z, 0.0001), Vector3(focus.x, 0, focus.z)) > pow(reach + 20.0, 2.0):
-		return
-	var dir := ab / sqrt(ll)
-	for g in 2:
-		for f: Flock in (_flocks if g == 0 else _ducks):
-			if not f.on:
-				continue
-			var mid := f.c if f.air else Vector3(f.c.x, f.gy, f.c.z)
-			var d2 := _seg_d2(a, ab, ll, mid)
-			if d2 > 10.0 * 10.0 and _d2(b, mid) > 12.0 * 12.0:
-				continue
-			var mesh := DUCK if f.duck else SONG
-			var hr: float = HIT_R[mesh] * f.sz
-			for i in range(f.n - 1, -1, -1):
-				var q := f.p[i] if f.air else Vector3(f.p[i].x, f.gy + REST_Y[mesh] * f.sz, f.p[i].z)
-				if _seg_d2(a, ab, ll, q) < hr * hr:
-					_kill_bird(f, i, dir)
-			if f.on and not f.air:
-				_fright("ducks" if f.duck else "birds", "round")
-				_take_off(f, a + ab * _seg_t(a, ab, ll, mid))
-	for g in 2:
-		for s: Soarer in (_soarers if g == 0 else _bats):
-			if not s.on:
-				continue
-			var d2 := _seg_d2(a, ab, ll, s.p)
-			var mesh := _soar_mesh(s)
-			var hr: float = HIT_R[mesh] * float(SOAR_SIZE[s.kind])
-			if d2 < hr * hr:
-				_kill(mesh, s.p, Vector3(-sin(s.hd), 0.0, -cos(s.hd)) * 6.0 + dir * 2.0, s.hd, SOAR_SIZE[s.kind], Color(0.62, s.kind / BIRD_ROWS, 0.35, 0.0), FEATHER[s.kind])
-				s.on = false
-			elif d2 < 12.0 * 12.0 and s.scared <= 0.0:
-				_scare(s, a + ab * _seg_t(a, ab, ll, s.p))
-	for w: Wader in _waders:
-		if not w.on or (_seg_d2(a, ab, ll, w.c) > 40.0 * 40.0 and _d2(b, w.c) > 30.0 * 30.0):
-			continue
-		var wm := CRANE_M if w.crane else HERON_M
-		for i in range(w.n - 1, -1, -1):
-			var q: Vector3 = w.p[i] + Vector3(0.0, WADER_BODY * w.sz[i], 0.0)
-			var hr: float = HIT_R[wm] * w.sz[i]
-			if _seg_d2(a, ab, ll, q) < hr * hr:
-				_kill_wader(w, i, dir * 2.0 + Vector3(0.0, 1.0, 0.0))
-		if w.on and not w.air:
-			_fright("cranes" if w.crane else "heron", "round")
-			_wader_off(w, a + ab * _seg_t(a, ab, ll, w.c))
-	for r: Runner in _runners:
-		if not r.on:
-			continue
-		var mesh := HARE if r.hare else RAT
-		var q := r.p + Vector3(0.0, REST_Y[mesh], 0.0)
-		var d2 := _seg_d2(a, ab, ll, q)
-		if d2 < HIT_R[mesh] * HIT_R[mesh]:
-			_kill(mesh, q, dir * 1.5 + Vector3(0.0, 1.5, 0.0), r.yaw, 1.0, Color(0.0, (C_HARE if r.hare else C_RAT) / 8.0, 0.0, 0.0))
-			r.on = false
-		elif r.state != Runner.FLEE and (d2 < 6.0 * 6.0 or _d2(b, r.p) < 8.0 * 8.0):
-			_fright("hare" if r.hare else "rat", "round")
-			_flee(r, b)
-	for c: Crab in _crabs:
-		if not c.on:
-			continue
-		var cq := c.p + Vector3(0.0, REST_Y[CRAB], 0.0)
-		var cd2 := _seg_d2(a, ab, ll, cq)
-		if cd2 < HIT_R[CRAB] * HIT_R[CRAB] * c.size * c.size:
-			_kill(CRAB, cq, dir * 1.5 + Vector3(0.0, 1.5, 0.0), c.yaw, c.size, Color(0.0, C_CRAB / 8.0, 0.0, 1.0))
-			c.on = false
-		elif c.state != Crab.FLEE and (cd2 < 4.0 * 4.0 or _d2(b, c.p) < 6.0 * 6.0):
-			_fright("crab", "round")
-			_crab_flee(c)
-	for h: Herd in _herds:
-		if not h.on or _seg_d2(a, ab, ll, h.c) > 30.0 * 30.0 and _d2(b, h.c) > 30.0 * 30.0:
-			continue
-		var by: float = BACK_Y[h.kind - DEER]
-		for i in range(h.n - 1, -1, -1):
-			var s := h.sz[i]
-			var q := Vector3(h.p[i].x, _gy(h.p[i]) + by * s * 0.8, h.p[i].z)
-			var fw := Vector3(-sin(h.yaw[i]), 0.0, -cos(h.yaw[i])) * 0.42 * s
-			var hr: float = HIT_R[h.kind] * s
-			for k in 3:
-				if _seg_d2(a, ab, ll, q + fw * (k - 1)) < hr * hr:
-					_kill_beast(h, i, dir * 1.2 + Vector3(0.0, 0.6, 0.0))
-					break
-		if h.on and h.mode != Herd.FLEE:
-			_fright(BEAST_NAME[h.kind - DEER], "round")
-			_bolt(h, b)
-	# into the water: a fish right under where it struck, and a dolphin at the surface
-	var wet: bool = world.water.wet_at(b) and b.y < 0.3
-	for sc: School in _schools:
-		if not sc.on or not wet or _d2(sc.c, b) > 6.0 * 6.0:
-			continue
-		for i in range(sc.n - 1, -1, -1):
-			var q := sc.p[i]
-			if _d2(q, b) < pow(0.45 * sc.sz, 2.0):
-				q.y = _surf(q) - sc.depth[i]
-				_kill(FISH, q, Vector3.ZERO, sc.fy[i], sc.sz, Color(0.0, (C_SEAFISH if sc.sea else C_FISH) / 8.0, 0.0, 0.0))
-				sc.remove(i)
-		if sc.on:
-			_dart(sc, b)
-	for pd: Pod in _pods:
-		if not pd.on or _d2(pd.c, b) > 15.0 * 15.0 and _seg_d2(a, ab, ll, pd.c) > 15.0 * 15.0:
-			continue
-		var hb := Basis(Vector3.UP, pd.yaw)
-		for i in range(pd.n - 1, -1, -1):
-			var y := _breath_y(pd.cyc[i], pd.leap[i] == 1)
-			if y < -0.5:
-				continue  # (under the water: the round never gets to it)
-			var q := _dolphin_at(pd, hb, i)
-			q.y = _surf(q) + y
-			var hr: float = HIT_R[DOLPHIN] * pd.size[i]
-			if _seg_d2(a, ab, ll, q) < hr * hr:
-				_kill(DOLPHIN, q, Vector3.ZERO, pd.yaw, pd.size[i], Color(0.0, C_DOLPHIN / 8.0, 0.0, 1.0))
-				pd.remove(i)
-		if pd.on:
-			pd.aim = _yaw_away(pd.c, b)
-			pd.hurry = 6.0
-
-
 ## A shell, a bomb, a grenade at p (Fx calls this, `size` as it's drawn): what's
 ## close is killed and thrown; in the water, the fish near it are stunned and
 ## float up. (startle() then sends everything further off running.)
@@ -3341,78 +2719,8 @@ func blast(p: Vector3, size: float) -> void:
 	if level <= 0 or _cam == null or _d2(p, focus) > pow(reach + 30.0, 2.0):
 		return
 	var t0 := Time.get_ticks_usec()
-	_blast(p, size)
+	WildlifeKills.blast(self, p, size)
 	_cost(t0)
-
-
-func _blast(p: Vector3, size: float) -> void:
-	var kr := 1.5 + 2.5 * size
-	var kr2 := kr * kr
-	for g in 2:
-		for f: Flock in (_flocks if g == 0 else _ducks):
-			if not f.on or _d2(f.c, p) > pow(kr + 6.0, 2.0):
-				continue
-			for i in range(f.n - 1, -1, -1):
-				var q := f.p[i] if f.air else Vector3(f.p[i].x, f.gy, f.p[i].z)
-				if q.distance_squared_to(p) < kr2:
-					_kill_bird(f, i, (q - p).normalized(), (q - p).normalized() * (4.0 + 5.0 * size) + Vector3(0.0, 3.0 + 3.0 * size, 0.0))
-	for g in 2:
-		for s: Soarer in (_soarers if g == 0 else _bats):
-			if s.on and s.p.distance_squared_to(p) < kr2 * 1.5:
-				var mesh := _soar_mesh(s)
-				_kill(mesh, s.p, (s.p - p).normalized() * 6.0, s.hd, SOAR_SIZE[s.kind], Color(0.62, s.kind / BIRD_ROWS, 0.35, 0.0), FEATHER[s.kind])
-				s.on = false
-	for r: Runner in _runners:
-		if r.on and _d2(r.p, p) < kr2:
-			var mesh := HARE if r.hare else RAT
-			var away := r.p - p
-			away.y = 0.0
-			_kill(mesh, r.p + Vector3(0.0, REST_Y[mesh], 0.0), away.normalized() * (3.0 + 4.0 * size) + Vector3(0.0, 3.0 + 2.0 * size, 0.0), r.yaw, 1.0,
-				Color(0.0, (C_HARE if r.hare else C_RAT) / 8.0, 0.0, 0.0))
-			r.on = false
-	for c: Crab in _crabs:
-		if c.on and _d2(c.p, p) < kr2:
-			var flung := c.p - p
-			flung.y = 0.0
-			_kill(CRAB, c.p + Vector3(0.0, REST_Y[CRAB], 0.0), flung.normalized() * (3.0 + 4.0 * size) + Vector3(0.0, 3.0 + 2.0 * size, 0.0), c.yaw, c.size,
-				Color(0.0, C_CRAB / 8.0, 0.0, 1.0))
-			c.on = false
-	for h: Herd in _herds:
-		if not h.on or _d2(h.c, p) > pow(kr + 15.0, 2.0):
-			continue
-		for i in range(h.n - 1, -1, -1):
-			if _d2(h.p[i], p) < kr2 * 1.2:
-				var away := h.p[i] - p
-				away.y = 0.0
-				_kill_beast(h, i, away.normalized() * (1.0 + 1.5 * size) + Vector3(0.0, 1.0 + size, 0.0))
-	for w: Wader in _waders:
-		if not w.on or _d2(w.c, p) > pow(kr + 25.0, 2.0):
-			continue
-		for i in range(w.n - 1, -1, -1):
-			var q: Vector3 = w.p[i] + Vector3(0.0, WADER_BODY * w.sz[i], 0.0)
-			if q.distance_squared_to(p) < kr2 * 1.2:
-				_kill_wader(w, i, (q - p).normalized() * (3.0 + 4.0 * size) + Vector3(0.0, 2.0 + 2.0 * size, 0.0))
-	if world.water.wet_at(p) and p.y < 1.0:
-		var fr := 3.0 + 6.0 * size
-		for sc: School in _schools:
-			if not sc.on or _d2(sc.c, p) > pow(fr + 3.0, 2.0):
-				continue
-			for i in range(sc.n - 1, -1, -1):
-				var q := sc.p[i]
-				if _d2(q, p) < fr * fr:
-					q.y = _surf(q) - sc.depth[i]
-					_kill(FISH, q, Vector3.ZERO, sc.fy[i] + rng.randf_range(-1, 1), sc.sz, Color(0.0, (C_SEAFISH if sc.sea else C_FISH) / 8.0, 0.0, 0.0))
-					sc.remove(i)
-		for pd: Pod in _pods:
-			if not pd.on:
-				continue
-			var hb := Basis(Vector3.UP, pd.yaw)
-			for i in range(pd.n - 1, -1, -1):
-				var q := _dolphin_at(pd, hb, i)
-				if _d2(q, p) < pow(1.5 + 2.0 * size, 2.0):
-					q.y = _surf(q) + _breath_y(pd.cyc[i], pd.leap[i] == 1)
-					_kill(DOLPHIN, q, Vector3.ZERO, pd.yaw, pd.size[i], Color(0.0, C_DOLPHIN / 8.0, 0.0, 1.0))
-					pd.remove(i)
 
 
 ## A grass fire at p (Fx calls this): everything keeps clear of it while it burns.
@@ -3421,55 +2729,6 @@ func fire(p: Vector3, r: float, secs: float) -> void:
 		return
 	_fires.append([p, t + secs])
 	startle(p, r + 20.0)
-
-
-func _kill_bird(f: Flock, i: int, dir: Vector3, thrown := Vector3.INF) -> void:
-	var mesh := DUCK if f.duck else SONG
-	var q := f.p[i] if f.air else Vector3(f.p[i].x, f.gy + REST_Y[mesh] * f.sz, f.p[i].z)
-	var v := thrown
-	if v.x == INF:
-		# shot: out of the air with the way it was flying; on the ground, knocked over
-		v = Vector3(-sin(f.hd) * f.speed * 0.5, f.vy, -cos(f.hd) * f.speed * 0.5) if f.air else dir * 0.6 + Vector3(0.0, 0.8, 0.0)
-	var sp: int = int(f.sp[i] * BIRD_ROWS + 0.5)
-	_kill(mesh, q, v, f.yaw[i] if not f.air else f.hd, f.sz, Color(0.62, f.sp[i], 0.35, 0.0), FEATHER[sp])
-	f.remove(i)
-
-
-## Something killed at p, moving at v: a puff of blood (and feathers, from a
-## bird), the rest nearby take fright, and the body falls and lies there.
-func _kill(mesh: int, p: Vector3, v: Vector3, yaw: float, sz: float, c: Color, feather := Color(0, 0, 0, 0)) -> void:
-	_fright(["bird", "crow", "duck", "rat", "hare", "fish", "dolphin", "crab", "deer", "coyote", "bear", "heron", "crane", "eagle"][mesh], "killed")
-	var k := Carcass.new()
-	k.b = mesh
-	k.p = p
-	k.v = v
-	k.yaw = yaw
-	k.sz = sz
-	k.c = c
-	k.side = 1.0 if rng.randf() < 0.5 else -1.0
-	k.tumble = rng.randf_range(4.0, 9.0) if v.length() > 2.0 and (mesh < DEER or mesh == EAGLE_M) else 0.0  # (a deer doesn't cartwheel)
-	k.water = mesh == FISH or mesh == DOLPHIN or (world.water.wet_at(p) and world.terrain.deform_at(p) < WaterMap.LEVEL - 0.1)
-	if _dead.size() >= DEAD_MAX:
-		# room for it: the oldest out of sight goes (the oldest of all if none is)
-		var gone := 0
-		for i in _dead.size():
-			if _unseen((_dead[i] as Carcass).p, 60.0):
-				gone = i
-				break
-		_dead.remove_at(gone)
-	_dead.append(k)
-	var g: GunFx = world.fx.gunfx if world.fx else null
-	if g and cam_pos.distance_to(p) < 130.0 and mesh != FISH:
-		var s := sqrt(sz) * (2.0 if mesh == DOLPHIN or mesh >= DEER else (1.0 if mesh == BIG or mesh == DUCK or mesh == HARE else 0.6))
-		g.puff(p, v * 0.2 + Vector3(0.0, 0.4, 0.0), 0.02 * s, 0.14 * s, 0.35, Color(0.3, 0.03, 0.02, 0.6), 8.0, 0.0, 1.0, 0.2)
-		if feather.a > 0.0:
-			for i in int(4 + 6 * s):
-				var fv := Vector3(rng.randf_range(-1, 1), rng.randf_range(0.2, 1.2), rng.randf_range(-1, 1)) * rng.randf_range(0.8, 2.2) + v * 0.15
-				var fl := rng.randf_range(0.025, 0.045) * s
-				g.chunk(p, fv, Vector3(fl * 0.6, fl * 0.06, fl), rng.randf_range(6.0, 10.0), feather * rng.randf_range(0.85, 1.15), _gy(p), 5.0, 3.6)
-	if mesh == RAT and cam_pos.distance_to(p) < 35.0:
-		_call("squeak", p, -9.0, rng.randf_range(1.1, 1.3), true)
-	startle(p, 14.0)
 
 
 ## A dead creature: falling (a bird out of the air, something thrown by a
@@ -3558,7 +2817,7 @@ func _appear(g: Object, spawn: Callable, dt: float) -> void:
 	g.wait -= dt
 	if not g.want or g.wait > 0.0 or not _can_spawn():
 		return
-	spawn.call(g)
+	spawn.call(self, g)
 	if not g.on and g.wait <= 0.0:
 		g.wait = rng.randf_range(1.5, 3.0)
 
