@@ -410,8 +410,8 @@ struct Table {
 
 thread_local! {
     static TABLE: RefCell<Table> = RefCell::default();
-    /// the physics query a look for room to lie down is made with, and what
-    /// it fills in (SoldierBody.hold_prone)
+    /// the physics query every look for room to lie down asks, and what it
+    /// fills in (SoldierBody.hold_prone)
     static PRONE: RefCell<Option<ProneQuery>> = const { RefCell::new(None) };
     /// the ground walk() reads (World.bind_ground)
     static GROUND: RefCell<Option<Gd<GroundView>>> = const { RefCell::new(None) };
@@ -1699,8 +1699,8 @@ row_api!(SoldierBody, men, [
         room
     }
 
-    /// The query every man's look for room to lie down is made with (its
-    /// box and mask set) and the result it fills: false if they aren't a
+    /// The query every man's look for room to lie down asks (its box and
+    /// mask set) and the result it fills: false if they aren't a
     /// PhysicsShapeQueryParameters3D and a PhysicsIntersectShapeResult3D or
     /// the engine lacks their methods.
     #[func]
