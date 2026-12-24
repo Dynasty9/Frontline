@@ -87,6 +87,12 @@ plays exactly as before, and determinism holds.
   each side's map summary (orders, supply, the enemies it knows of).
 - **Sound synthesis** left the `Sfx` autoload for `scripts/audio/` (`Synth`,
   `SynthBattle`, `SynthUi`, `SynthWildlife`); `Sfx` keeps the players.
+- **The player's input and the HUD**: `PlayerInput` keeps reading the mouse
+  and keys and the selection itself; picking and selecting with the mouse is
+  `PlayerPicking`, laying out lines and buildings to place `PlayerPlacing`, and
+  the orders a click gives the selection `PlayerOrders`. The HUD's orders card
+  is filled by `HudOrdersCard`; `Hud` still decides, every frame, whether the
+  selection changed.
 - **Per-frame code stays where it is.** Reading another object's member costs
   about twice reading one's own in GDScript, so a function that runs for every
   animal, man or vehicle every frame stays a method of its owner, split into
