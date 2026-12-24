@@ -1,0 +1,42 @@
+diff --git a/scripts/shaders/blast_ejecta.gdshader b/scripts/shaders/blast_ejecta.gdshader
+index 4e4fccb..9c2b19f 100644
+--- a/scripts/shaders/blast_ejecta.gdshader
++++ b/scripts/shaders/blast_ejecta.gdshader
+@@ -10,6 +10,7 @@ varying float seed;
+ varying float hold;
+ varying float facing;
+ varying float pace;
++varying vec2 span;  // the sheet's own size, across and along (m)
+ #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+ #define NDC_Z(d) ((d) * 2.0 - 1.0)
+ #else
+@@ -32,6 +33,9 @@ void vertex() {
+ 	vec3 point = cam + INV_VIEW_MATRIX[2].xyz;
+ 	facing = 1.0;
+ 	pace = 0.0;
++	// (its size over most of its life: one size for its whole flight, or the
++	// earth in it would swim as the sheet opens)
++	span = vec2(params.x * 2.0, length(velocity) * 0.6);
+ 	if (age >= 0.0 && age < life) {
+ 		float along = 1.0 - UV.y;
+ 		// The dense fast head pulls ahead of finer earth, which loses speed
+@@ -68,12 +72,14 @@ void vertex() {
+ }
+ 
+ void fragment() {
+-	// Earth thrown up comes in streaks along the way it flew: clods and their
+-	// trails of grit drawn out by the speed, not a flat sheet stippled with
+-	// dots. So the noise runs long along the ribbon and fine across it.
+-	vec2 uv = vec2(UV.x * 2.4, UV.y * 2.8) + vec2(seed * 17.0, seed * 9.0 - progress * 0.4);
++	// Earth thrown up comes in clods and their trails of grit, drawn out a
++	// little along the way it flew. The noise is laid on the sheet by the
++	// metre: laid by the sheet's own proportions, one several times as long as
++	// wide drew every clod out into a hair, and a column was a head of hair.
++	vec2 at = (UV - 0.5) * span;
++	vec2 uv = at * vec2(0.17, 0.15) + vec2(seed * 17.0, seed * 9.0 - progress * 0.12);
+ 	vec3 noise = texture(noise_tex, uv).rgb;
+-	float streak = texture(noise_tex, vec2(UV.x * 7.0, UV.y * 2.4) + vec2(seed * 5.3, seed * 3.1 - progress * 0.6)).g;
++	float streak = texture(noise_tex, at * vec2(0.6, 0.42) + vec2(seed * 5.3, seed * 3.1 - progress * 0.3)).g;
+ 	// Break the silhouette into uneven lobes as the ribbon opens.
+ 	float edge = abs(UV.x * 2.0 - 1.0 + (noise.b - 0.5) * 0.75);
+ 	float shape = 1.0 - smoothstep(0.15, 0.95, edge + (noise.g - 0.5) * 0.6 + (streak - 0.5) * 0.2);
