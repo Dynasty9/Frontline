@@ -17,7 +17,7 @@ static func _extrude_z(key: String, sec: Array, z0: float, z1: float, bevel := 0
 ## pairs forward, the tandem aft) on huge tyres, the exhaust stack and air
 ## cleaner behind the cab, fuel tank and boxes along the frame rails. The
 ## bodies start at z -2.45 with their deck at y 1.36.
-static func _hemtt_chassis(k: VehicleModels, team: int, paint: Color, detailed := false) -> void:
+static func _hemtt_chassis(k: VehicleModels, team: int, paint: Color) -> void:
 	var m := k.root
 	var cab := "camo_tank" if team != 1 else "camo_tank_rebel"
 	var wr := 0.63
