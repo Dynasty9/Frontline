@@ -1,0 +1,54 @@
+extends "res://scripts/main.gd"
+## Every line-up of --lineups=FILE (JSON) in one battle, a picture of each in --pictures=FOLDER.
+var _shots: Array = []
+var _at := -1
+var _wait := 0
+var _stood: Array[Node3D] = []
+
+func _process(dt: float) -> void:
+	super._process(dt)
+	if world == null or not world.is_node_ready() or world.client_loading() or world.cam == null:
+		return
+	if _at < 0:
+		_shots = JSON.parse_string(FileAccess.get_file_as_string(String(args["lineups"])))
+		_next()
+		return
+	if _at >= _shots.size():
+		return
+	_frame(_shots[_at])
+	_wait -= 1
+	if _wait > 0:
+		return
+	var path := String(args["pictures"]).path_join(String(_shots[_at].name) + "-" + String(args["when"]) + ".jpg")
+	get_viewport().get_texture().get_image().save_jpg(path, 0.9)
+	print("SHOT ", path)
+	_next()
+
+func _next() -> void:
+	for m in _stood:
+		m.queue_free()
+	_stood.clear()
+	_at += 1
+	if _at >= _shots.size():
+		get_tree().quit()
+		return
+	_wait = int(args.get("settle", 90 if _at == 0 else 60))
+	var models: GDScript = load("res://scripts/game/vehicles/models/vehicle_models.gd")
+	for m: Array in _shots[_at].models:
+		var k: Variant = models.call(&"build", String(m[0]), int(m[5]), int(m[1]))
+		var at := Vector3(float(m[2]), 0, float(m[3]))
+		at.y = world.ground_y(at)
+		k.root.position = at
+		k.root.rotation.y = deg_to_rad(float(m[4]))
+		world.add_child(k.root)
+		_stood.append(k.root)
+
+func _frame(shot: Dictionary) -> void:
+	world.cam.focus(Vector3(-20, 0, -10))
+	world.focused = true
+	if world.director:
+		world.director.active = false
+	world.cam.pitch_deg = float(shot.pitch)
+	world.cam.yaw = 5.59
+	world.cam.target_dist = float(shot.zoom)
+	world.cam.dist = float(shot.zoom)
