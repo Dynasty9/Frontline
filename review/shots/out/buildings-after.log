@@ -1,4 +1,10 @@
-machine_queue: render slot free, starting launch.py film --building-out=/Users/alex/Frontline-ioz7ex-shots/review/shots/out/buildings-after --building-single --building-kinds=lo
+machine_queue: render slot free, starting launch.py film --building-out=/Users/alex/Frontline-ioz7ex-shots/review/shots/out/weapons-after --building-single --building-kinds=low_
+Initialize godot-rust (API v4.6.stable.official, runtime v4.8.stable.official, safeguards balanced)
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M4 Pro (Apple9)
+
+launch.py: stopped after 900 s
+machine_queue: render slot free, starting Frontline shots buildings after
 Initialize godot-rust (API v4.6.stable.official, runtime v4.8.stable.official, safeguards balanced)
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M4 Pro (Apple9)
