@@ -11,7 +11,7 @@ func _process(dt: float) -> void:
 	var coords := String(args.get("showcase-pos", "-20,-10")).split(",")
 	var x := float(coords[0])
 	var z := float(coords[1])
-	var vehicle: Node3D = world.spawn("vehicle", {"vkind": String(args.get("showcase-vehicle", "truck")), "team": 0, "owner": -1, "pos": Vector3(x, world.ground_y(Vector3(x, 0, z)), z), "yaw": 0.0})
+	var vehicle: Node3D = world.spawn("vehicle", {"vkind": String(args.get("showcase-vehicle", "truck")), "team": int(args.get("showcase-team", "0")), "owner": -1, "pos": Vector3(x, world.ground_y(Vector3(x, 0, z)), z), "yaw": 0.0})
 	# A supply truck without a route immediately returns home and despawns.
 	vehicle.route = PackedVector3Array([vehicle.position + Vector3(0, 0, -100)])
 	# Keep the review vehicle parked without modifying the shared definition.
