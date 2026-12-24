@@ -28,12 +28,15 @@ import sys
 
 root = pathlib.Path(__file__).resolve().parents[2]
 # the packs, and the folder each one's textures come from (InfantryAssets.WEB_PACKS)
-PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/foliage", "vfx": "assets/vfx", "sky": "assets/sky", "vehicles": "assets/vehicles"}
+PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/foliage", "vfx": "assets/vfx", "sky": "assets/sky", "vehicles": "assets/vehicles", "rooms": "assets/rooms"}
 # how wide a thumbnail is: enough to give a surface its colour
 THUMBNAIL = 64
-# (the vehicles' own pictures are what the stage shows, so those stay legible,
-# and the rest of their folder, shared by them all, stays whole)
-BODIES = {"body_color.jpg": 512, "body_normal.png": 256, "body_surface.jpg": 256}
+# What the stage does show stays legible: the vehicles' own pictures (the rest
+# of their folder, shared by them all, stays whole), the rooms behind windows
+WIDTHS = {
+    "vehicles": {"body_color.jpg": 512, "body_normal.png": 256, "body_surface.jpg": 256},
+    "rooms": {"rooms.jpg": 1024},
+}
 # a texture file this small (bytes) stays as it is
 SMALL = 65536
 
@@ -58,7 +61,7 @@ try:
     for name, folder in PACKS.items():
         for settings in (root / folder).rglob("*.import"):
             text = settings.read_text()
-            width = BODIES.get(settings.stem) if name == "vehicles" else THUMBNAIL
+            width = WIDTHS[name].get(settings.stem) if name in WIDTHS else THUMBNAIL
             # (a small one is left alone: some are tables a shader reads, not pictures)
             if width and 'importer="texture"' in text and settings.with_suffix("").stat().st_size > SMALL:
                 assert "process/size_limit=0" in text, f"{settings} already limits its size"
