@@ -6,7 +6,7 @@ kind = "improved"
 [[comparisons]]
 before = "front-before.jpg"
 after = "front-after.jpg"
-caption = "The Black Hawk, the attack helicopter, the Huron and the Hummingbird, before and after."
+caption = "The Huron, with the Hummingbird behind it, before and after."
 
 [[comparisons]]
 before = "ground-before.jpg"
