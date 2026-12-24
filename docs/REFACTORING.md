@@ -98,7 +98,8 @@ plays exactly as before, and determinism holds.
   animal, man or vehicle every frame stays a method of its owner, split into
   named steps if it must be. That is why `Wildlife`'s animals are not split
   into a class per kind. What happens when one is shot or blown up (rare, not per
-  frame) is `WildlifeKills`.
+  frame) is `WildlifeKills`, and where each kind turns up
+  `WildlifeSpawns`.
 - **Long builder functions** in the model scripts (a vehicle's `_abrams`, a
   building's `dress`) read top to bottom as the model is put together; they are
   split only alongside work on the models themselves. A file holding several
