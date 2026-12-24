@@ -1,12 +1,29 @@
 {
   "entry": "changelog/unreleased/bins-hydrants-and-wheelbarrows-like-the-real-things.md",
   "summary": "Street and farmyard clutter is baked triangle parts (BakedParts, assets/clutter) drawn by BuildingYards, BuildingStreet, BuildingKerbside and BuildingFarm through BuildingKit.model.",
-  "medium": "text",
+  "medium": "still",
   "stage": "tools/showcase/building-surfaces.tscn",
-  "rationale": "Appearance change: matched before and after stills at Cinematic are being rendered.",
-  "rendered_on": null,
-  "source_ref": null,
-  "before_ref": null,
-  "sources": [],
+  "rationale": "Appearance change: matched before and after stills from the building studio stage (--building-kinds=clutter --building-single, framed with --building-match) on main and on this branch, same camera, light and random seed, cropped to the same two 672x378 regions at native size, clear of the stage label.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1600x900",
+  "source_ref": "1e819d35c5b67442f5531a64e65ddfdc3108ccf8",
+  "before_ref": "8a7f0d5ccc7b5545d81e14a13ef19e21afac42a9",
+  "sources": [
+    {
+      "file": "changelog/unreleased/bins-hydrants-and-wheelbarrows-like-the-real-things/street-before.jpg",
+      "sha256": "655e8449ec3bc44c8dc2b413fa453896ea184e852af035e48e09958ca4eb5d86"
+    },
+    {
+      "file": "changelog/unreleased/bins-hydrants-and-wheelbarrows-like-the-real-things/street-after.jpg",
+      "sha256": "488e1e82bd19a1b82ea796163be5eb558a2890979d95e8b3f666fdd08321ee52"
+    },
+    {
+      "file": "changelog/unreleased/bins-hydrants-and-wheelbarrows-like-the-real-things/yard-before.jpg",
+      "sha256": "0e79365f40513d3bcb2eb23624f9954ab51c3f5d5e65c65dd57a5362184e64bc"
+    },
+    {
+      "file": "changelog/unreleased/bins-hydrants-and-wheelbarrows-like-the-real-things/yard-after.jpg",
+      "sha256": "0b164893eddc24c8784882c04aa9045233a9bb3afaeb58bdafdc3badbcab9e8b"
+    }
+  ],
   "output": null
 }
