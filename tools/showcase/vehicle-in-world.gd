@@ -27,9 +27,12 @@ func _process(dt: float) -> void:
 
 
 func _stand_models(list: String) -> void:
+	# (loaded here, not named: naming the class above main.gd's own scripts
+	# changes their load order, and the ground's shader loses its snow)
+	var models: GDScript = load("res://scripts/game/vehicles/models/vehicle_models.gd")
 	for each: String in list.split(","):
 		var parts := each.split(":")
-		var model := VehicleModels.build(parts[0], int(parts[5]) if parts.size() > 5 else -1, int(parts[1]))
+		var model: Variant = models.call(&"build", parts[0], int(parts[5]) if parts.size() > 5 else -1, int(parts[1]))
 		var at := Vector3(float(parts[2]), 0, float(parts[3]))
 		at.y = world.ground_y(at)
 		model.root.position = at
