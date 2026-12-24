@@ -8,5 +8,8 @@
 	"m2010": {"to": "assets/arms/m2010.res", "turn": -90, "length": 1.18, "grip": 0.767, "parts": {"metal": ["#1c1e1e", "#404040"], "chassis": ["#a08a6c", "#c0ac90"]}},
 	"svd": {"to": "assets/arms/svd.res", "turn": -90, "length": 1.2, "grip": 0.775, "parts": {"metal": ["#2c3032", "#606060"], "wood": ["#9c4414", "#702c10"]}},
 	"rpg7": {"to": "assets/arms/rpg7.res", "turn": -90, "length": 1.33, "grip": 0.61, "muzzle": 0.2, "parts": {"metal": ["#2c2e30", "#606060"], "wood": ["#8a4228", "#b06040"], "round": ["#5a5a30", "#7c7c4c"]}},
-	"at4": {"to": "assets/arms/at4.res", "turn": -90, "length": 1.0, "grip": 0.55, "muzzle": 0.06, "parts": {"tube": ["#5a5c40", "#74765a"], "metal": ["#22241f", "#33353a"]}}
+	"at4": {"to": "assets/arms/at4.res", "turn": -90, "length": 1.0, "grip": 0.55, "muzzle": 0.06, "parts": {"tube": ["#5a5c40", "#74765a"], "metal": ["#22241f", "#33353a"]}},
+	"mortar": {"to": "assets/arms/mortar.res", "turn": -90, "length": 1.28, "along": "y", "parts": {"paint": ["#55543a", "#3f3e2a"], "metal": ["#2b2723"]}, "where": [["paint", [-0.6, -0.1, 0.0], [0.6, 0.14, 0.7]]]},
+	"spg9": {"to": "assets/arms/spg9.res", "turn": -90, "length": 2.2, "grip": 0.6, "legs": [-0.22, 1.7], "parts": {"paint": ["#55543a", "#3f3e2a"], "metal": ["#2a2624", "#433c38"]}},
+	"javelin": {"to": "assets/arms/javelin.res", "turn": 90, "length": 1.2, "grip": 0.5, "parts": {"tube": ["#4c5034", "#3a3e26"], "unit": ["#a8946f", "#c0ac86"], "metal": ["#1a1b1c", "#303132"]}}
 }

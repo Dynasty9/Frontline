@@ -1038,44 +1038,23 @@ const MORTAR_PALM_R := MORTAR_SOCKET + MORTAR_AXIS * 0.86 + Vector3(0.045, 0, 0.
 const MORTAR_PALM_L := MORTAR_SOCKET + MORTAR_AXIS * 0.65 + Vector3(-0.045, 0, 0.026)
 
 
+## A modelled weapon (assets/arms) stood at `at`: `looks` gives each part its
+## surface and colour.
+static func _modelled(model: Node3D, weapon: String, looks: Dictionary, at: Transform3D) -> void:
+	var parts := BakedParts.of("res://assets/arms/%s.res" % weapon)
+	for made_of: String in parts:
+		var look: Array = looks[made_of]
+		_xf(model, parts[made_of] as Mesh, look[0], at, look[1])
+
+
 ## The mortar in its pit: an 81 mm M252 for the Coalition, an 82 mm 2B14 for
 ## the Rebels - the round baseplate dug in, the tube laid at about sixty
 ## degrees, the bipod with its elevating and traversing gear and the sight on
 ## the left, and bombs laid out ready on their crates beside the gunner.
 static func _mortar(model: Node3D, rebel: bool, rng: RandomNumberGenerator) -> void:
 	var tube_col := OD_DARK if not rebel else Color(0.24, 0.27, 0.2)
-	var base := Vector3(0, 0.05, 0.25)
-	_mk(model, Res.cyl(0.27, 0.31, 0.06, 16), "paint", base, Vector3.ZERO, tube_col.darkened(0.1))
-	for i in 6:
-		var a := TAU * i / 6.0
-		_mk(model, Res.box(Vector3(0.03, 0.05, 0.25)), "paint", base + Vector3(sin(a) * 0.13, 0.04, cos(a) * 0.13), Vector3(0, a, 0), tube_col.darkened(0.15))
-	# the tube, from the ball at its base up and out over the front of the pit
-	var dir := MORTAR_AXIS
-	var b0 := MORTAR_SOCKET
-	var b1 := b0 + dir * 1.27
-	_mk(model, Res.sphere(0.065, 8), "gunmetal_w", b0)
-	_rod(model, b0, b1, 0.05, "paint", tube_col, 12)
-	_rod(model, b1 - dir * 0.05, b1 + dir * 0.03, 0.062, "paint", tube_col.darkened(0.1), 12)
-	# the bipod: a collar on the tube, two legs splayed to the ground, the
-	# elevating screw between them and the traversing gear across the top
-	var collar := b0 + dir * 0.82
-	_rod(model, collar - dir * 0.05, collar + dir * 0.05, 0.068, "gunmetal_w", null, 10)
-	var yoke := collar + Vector3(0, -0.1, -0.12)
-	_rod(model, collar, yoke, 0.03, "gunmetal_w", null, 6)
-	_rod(model, yoke + Vector3(-0.17, 0, 0), yoke + Vector3(0.17, 0, 0), 0.025, "gunmetal_w", null, 6)
-	var feet := [Vector3(-0.36, 0.0, -0.62), Vector3(0.36, 0.0, -0.62)]
-	for f: Variant in feet:
-		_rod(model, yoke + Vector3(signf(f.x) * 0.15, 0, 0), f, 0.022, "paint", tube_col, 6)
-		_mk(model, Res.cyl(0.04, 0.05, 0.03, 8), "gunmetal_w", f + Vector3(0, 0.015, 0))
-	var mid: Vector3 = (feet[0] + feet[1]) * 0.5 + Vector3(0, 0.32, 0.02)
-	_rod(model, feet[0] + Vector3(0, 0.3, 0), feet[1] + Vector3(0, 0.3, 0), 0.012, "gunmetal_w", null, 5)
-	_rod(model, yoke, mid, 0.026, "gunmetal_w", null, 6)
-	# the handwheels and the sight on the left
-	_mk(model, Res.torus(0.04, 0.06), "gunmetal_w", yoke + Vector3(0.24, 0, 0), Vector3(0, 0, PI * 0.5), null, false)
-	_mk(model, Res.torus(0.035, 0.05), "gunmetal_w", mid + Vector3(0, -0.12, 0.05), Vector3(PI * 0.5, 0, 0), null, false)
-	var sight := yoke + Vector3(-0.24, 0.1, 0.04)
-	_mk(model, Res.box(Vector3(0.08, 0.1, 0.12)), "paint", sight, Vector3.ZERO, Color(0.2, 0.22, 0.18))
-	_mk(model, Res.cyl(0.022, 0.022, 0.12, 8), "gunmetal_w", sight + Vector3(0, 0.1, 0.02), Vector3(-0.4, 0, 0))
+	# (modelled so its tube lies on MORTAR_AXIS from MORTAR_SOCKET: the crew's hands go there)
+	_modelled(model, "mortar", {"paint": ["paint", tube_col], "metal": ["gunmetal_w", null]}, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.08)))
 	# bombs laid out on their crates beside him, and more in the open crate
 	var crate_c := Color(0.4, 0.31, 0.2) if rebel else OD
 	for i in 2:
@@ -1105,52 +1084,28 @@ static func _bomb(model: Node3D, p: Vector3, rot: Vector3, rebel: bool) -> void:
 		_mk(holder, Res.box(Vector3(0.003, 0.06, 0.07)), "paint", Vector3(0, -0.04, 0), Vector3(0, a * PI * 0.25, 0), body.darkened(0.25), false)
 
 
-## The anti-tank weapon: a Javelin (the launch tube on the parapet, the command
+## The anti-tank weapon: a Javelin (the launch tube on a tripod, the command
 ## launch unit clamped to it, spare rounds in their tubes behind) for the
 ## Coalition; an SPG-9 recoilless rifle on its tripod, the venturi flaring at
 ## the back, rounds in an open crate, for the Rebels.
 static func _at_weapon(model: Node3D, rebel: bool, rng: RandomNumberGenerator) -> void:
 	if rebel:
-		var g := Node3D.new()
-		g.position = Vector3(0, 0.82, -0.55)
-		g.rotation.y = rng.randf_range(-0.12, 0.12)
-		model.add_child(g)
-		var tc := Color(0.27, 0.3, 0.21)
-		# the barrel: 2.1 m, the muzzle, the breech and its venturi
-		_mk(g, Res.cyl(0.055, 0.055, 1.6, 12), "paint", Vector3(0, 0.12, -0.35), Vector3(PI * 0.5, 0, 0), tc)
-		_mk(g, Res.cyl(0.062, 0.062, 0.1, 12), "paint", Vector3(0, 0.12, -1.15), Vector3(PI * 0.5, 0, 0), tc.darkened(0.1))
-		_mk(g, Res.cyl(0.09, 0.09, 0.3, 12), "paint", Vector3(0, 0.12, 0.55), Vector3(PI * 0.5, 0, 0), tc.darkened(0.05))
-		_mk(g, Res.cyl(0.07, 0.12, 0.2, 12), "gunmetal_w", Vector3(0, 0.12, 0.8), Vector3(PI * 0.5, 0, 0))
-		# the sight and the firing grip
-		_mk(g, Res.box(Vector3(0.07, 0.12, 0.16)), "paint", Vector3(-0.12, 0.2, 0.2), Vector3.ZERO, Color(0.18, 0.2, 0.16))
-		_mk(g, Res.cyl(0.025, 0.025, 0.14, 8), "gunmetal_w", Vector3(-0.12, 0.27, 0.3), Vector3(PI * 0.5, 0, 0))
-		_mk(g, Res.box(Vector3(0.04, 0.12, 0.05)), "gunmetal_w", Vector3(0.03, 0.03, 0.3), Vector3(0.3, 0, 0))
-		# the tripod (its little wheels folded up)
-		_rod(g, Vector3(0, 0.05, 0.1), Vector3(0, -0.82, -0.75), 0.022, "paint", tc.darkened(0.1))
-		for sx: float in [-1.0, 1.0]:
-			_rod(g, Vector3(sx * 0.03, 0.05, 0.12), Vector3(sx * 0.5, -0.82, 0.55), 0.022, "paint", tc.darkened(0.1))
-			_mk(g, Res.cyl(0.08, 0.08, 0.04, 10), "rubber", Vector3(sx * 0.33, -0.48, 0.38), Vector3(0, 0, PI * 0.5), null, false)
+		_modelled(model, "spg9", {"paint": ["paint", Color(0.27, 0.3, 0.21)], "metal": ["gunmetal_w", null]},
+			Transform3D(Basis(Vector3.UP, rng.randf_range(-0.12, 0.12)), Vector3(0, 0.945, -0.55)))
 		# PG-9 rounds in their crate
 		_mk(model, Res.box(Vector3(1.05, 0.25, 0.4)), "wood_painted", Vector3(0.9, 0.13, 0.6), Vector3(0, 0.3, 0), Color(0.33, 0.37, 0.24))
 		for i in 2:
 			_rpg_round(model, Vector3(0.75 + i * 0.22, 0.29, 0.6) + Vector3(0, 0, 0.05 * i), rng)
 		return
-	# the Javelin on the parapet, pointing out
-	var lg := Node3D.new()
-	lg.position = Vector3(0, 0.97, -1.1)
-	lg.rotation = Vector3(0.03, rng.randf_range(-0.1, 0.1), 0)
-	model.add_child(lg)
+	# the Javelin, pointing out over the parapet
 	var tube := Color(0.3, 0.32, 0.23)
-	_mk(lg, Res.cyl(0.07, 0.07, 1.2, 12), "paint", Vector3(0, 0.0, 0), Vector3(PI * 0.5, 0, 0), tube)
-	for z: float in [-0.58, 0.58]:
-		_mk(lg, Res.cyl(0.088, 0.088, 0.09, 12), "rubber", Vector3(0, 0, z), Vector3(PI * 0.5, 0, 0), null)
-	_mk(lg, Res.box(Vector3(0.02, 0.06, 0.32)), "paint", Vector3(0, -0.075, 0.1), Vector3.ZERO, tube.darkened(0.2))
-	# the CLU: a box of electronics with its sight and handles, clamped on the left
-	_mk(lg, Res.box(Vector3(0.26, 0.24, 0.3)), "paint", Vector3(-0.16, 0.05, 0.2), Vector3.ZERO, Color(0.36, 0.36, 0.3))
-	_mk(lg, Res.cyl(0.05, 0.05, 0.12, 10), "gunmetal_w", Vector3(-0.16, 0.08, 0.4), Vector3(PI * 0.5, 0, 0))
-	_mk(lg, Res.box(Vector3(0.18, 0.1, 0.05)), "gunmetal_w", Vector3(-0.16, 0.2, 0.04))
-	for sx: float in [-0.28, -0.04]:
-		_mk(lg, Res.box(Vector3(0.03, 0.12, 0.04)), "gunmetal_w", Vector3(sx, -0.02, 0.28), Vector3(0.3, 0, 0))
+	_modelled(model, "javelin", {"tube": ["paint", tube], "unit": ["paint", Color(0.42, 0.38, 0.29)], "metal": ["rubber", null]},
+		Transform3D(Basis.from_euler(Vector3(0.03, rng.randf_range(-0.1, 0.1), 0)), Vector3(0, 1.08, -0.62)))
+	# (on its tripod behind the wall, the muzzle over the bags)
+	var head := Vector3(0, 0.98, -0.5)
+	_mk(model, Res.cyl(0.05, 0.06, 0.08, 8), "gunmetal_w", head)
+	for foot: Vector3 in [Vector3(0, 0, -0.95), Vector3(-0.42, 0, -0.22), Vector3(0.42, 0, -0.22)]:
+		_rod(model, head, foot, 0.018, "paint", tube.darkened(0.2))
 	# spare rounds in their tubes, laid on the floor behind the parapet
 	for i in 2:
 		_mk(model, Res.cyl(0.07, 0.07, 1.2, 12), "paint", Vector3(1.0 + i * 0.17, 0.08, 0.35), Vector3(PI * 0.5, 0.2, 0), tube.darkened(0.05))
