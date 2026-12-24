@@ -1,5 +1,7 @@
 extends Node
-## Synthesised effects and recorded heavy vehicle sounds share the spatial mixer.
+## Recorded effects (assets/audio/sfx, one file per sound, named as the recipes
+## below), the heavy vehicle recordings and the few sounds still synthesised
+## share the spatial mixer.
 ## Every player feeds one of the mixer's buses, so music, effects, ambience and
 ## the interface each have their own volume (Settings sets the levels).
 
@@ -15,6 +17,11 @@ const RECORDINGS := {
 	"hull_strike": "res://assets/audio/tracked/strike.wav",
 	"tank_report": "res://assets/audio/tracked/report.wav",
 }
+
+## Where each effect's recording is: <name>.wav. A sound with no file here is
+## synthesised by its recipe instead (and FL_SYNTH_SOUNDS=1 synthesises them all,
+## to hear the old set).
+const RECORDED_DIR := "res://assets/audio/sfx/"
 
 var streams := {}
 var _cabin_filters := {}
@@ -149,8 +156,8 @@ func stream(sname: String) -> AudioStream:
 	return streams.get(sname)
 
 
-## Every sound: its name, and the synthesis that makes it (called with the
-## sound's own RandomNumberGenerator).
+## Every sound: its name, and the synthesis that makes it if it has no recording
+## in RECORDED_DIR (called with the sound's own RandomNumberGenerator).
 func _recipes() -> Array:
 	return [
 		["rifle", SynthBattle.gun.bind(0.16, 0.9, 1400.0, 0.55)],
@@ -264,12 +271,17 @@ func _recipes() -> Array:
 	]
 
 
-## (On a worker thread.) Makes sound i of the recipes into made[i]. A recipe
+## (On a worker thread.) Loads sound i of the recipes into made[i], or makes it if
+## it has no recording. A recipe
 ## several sounds share (_gun, _boom, _burst...) and the helpers they all call
 ## (_wav, _normalize, _seamless) run on several threads at once, so they keep
 ## to typed values and never divide whole numbers with / or %: that can crash
 ## (see HNav.build_all).
 func _make(i: int, recipes: Array, made: Array) -> void:
+	var file := RECORDED_DIR + String(recipes[i][0]) + ".wav"
+	if not OS.has_environment("FL_SYNTH_SOUNDS") and ResourceLoader.exists(file):
+		made[i] = load(file)
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(String(recipes[i][0]))
 	made[i] = (recipes[i][1] as Callable).call(rng)
@@ -303,7 +315,7 @@ func cabin_listening(inside: bool) -> void:
 		AudioServer.set_bus_effect_enabled(bus, _cabin_filters[bus_name], inside)
 
 
-## --sound-dump=DIR: write every synthesised sound to DIR as a WAV and quit
+## --sound-dump=DIR: write every sound to DIR as a WAV and quit
 ## (main.gd), so a sound can be listened to or measured on its own.
 func dump_dir() -> String:
 	for a in OS.get_cmdline_user_args():
@@ -318,7 +330,11 @@ func dump(dir: String) -> void:
 		stream(sname)
 	DirAccess.make_dir_recursive_absolute(dir)
 	for k: Variant in streams:
-		(streams[k] as AudioStreamWAV).save_to_wav(dir.path_join(String(k) + ".wav"))
+		var w := streams[k] as AudioStreamWAV
+		if w.format == AudioStreamWAV.FORMAT_QOA:  # (compressed on import: copy its source)
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(String(RECORDINGS.get(k, RECORDED_DIR + String(k) + ".wav"))), dir.path_join(String(k) + ".wav"))
+		else:
+			w.save_to_wav(dir.path_join(String(k) + ".wav"))
 
 
 ## Where travel time and near misses are measured from (INF: no camera).
