@@ -21,6 +21,7 @@ it says otherwise:
                     below: that light is taken back out of it
     lean            how far aside its middle came along its length, as pairs of
                     where and how far, to be straightened
+    shade           how much of its brightness the picture keeps
     pitch           how much it rises toward the nose for each unit forward, if
                     it came nose down
     vivid           from what saturation a colour is rust or a lamp, not paint
@@ -62,6 +63,8 @@ from PIL import Image
 
 SIZE = 2048
 LEVELS = [0.5, 0.25, 0.1, 0.035]  # shares of the full body's triangles
+# metres: how far off the body a level may lie
+STRAY = 0.14
 BODIES = json.loads((Path(__file__).parent / "bodies.json").read_text())
 
 
@@ -135,8 +138,16 @@ def paint_mask(color: np.ndarray, at: np.ndarray, body: dict) -> np.ndarray:
 
 def even_out(color: np.ndarray, mask: np.ndarray, at: np.ndarray, way: np.ndarray):
     """Takes out of the paint the light it was pictured in: how its colour goes
-    with which way it faces and how high it lies."""
+    with which way it faces and how high it lies. The mask gains the paint that
+    light hid from it: bleached to grey on top, nearly black underneath."""
     side, along_, up = np.moveaxis(way * 2.0 - 1.0, 2, 0)
+    high = color.max(axis=2)
+    warm = color[:, :, 0] - color[:, :, 2]
+    bleached = np.clip((up - 0.2) * 4, 0, 1) * np.clip((high - 0.24) * 10, 0, 1)
+    bleached *= np.clip(1.0 + warm * 30, 0, 1)
+    shaded = np.clip((-up - 0.3) * 4, 0, 1) * np.clip((high - 0.04) * 20, 0, 1)
+    shaded *= np.clip((warm / np.maximum(high, 1e-4) - 0.1) * 10, 0, 1)
+    np.maximum(mask, np.maximum(bleached, shaded), out=mask)
     height = at[:, :, 2] / 4.0
     terms = np.stack(
         [np.ones_like(up), up, up * up, up**3, height, height**2, np.abs(side), along_], 2
@@ -172,6 +183,7 @@ def cut_panes(mesh: bpy.types.Mesh, panes: list[dict]) -> None:
     if not panes:
         return
     import bmesh  # (there only once bpy is loaded)
+    from mathutils.kdtree import KDTree
 
     shape = bmesh.new()
     shape.from_mesh(mesh)
@@ -185,7 +197,29 @@ def cut_panes(mesh: bpy.types.Mesh, panes: list[dict]) -> None:
             for a, b, v in zip(*pane["box"], face.calc_center_median(), strict=True)
         )
     ]
-    bmesh.ops.delete(shape, geom=list(set(gone)), context="FACES")
+    gone = list(set(gone))
+    was = KDTree(len(gone))
+    for i, face in enumerate(gone):
+        was.insert(face.calc_center_median(), i)
+    was.balance()
+    bmesh.ops.delete(shape, geom=gone, context="FACES")
+    # the crumbs a rough pane leaves hanging in its opening
+    left = set(shape.verts)
+    crumbs = []
+    while left:
+        piece, edge = [], [left.pop()]
+        while edge:
+            corner = edge.pop()
+            piece.append(corner)
+            for link in corner.link_edges:
+                other = link.other_vert(corner)
+                if other in left:
+                    left.remove(other)
+                    edge.append(other)
+        span = np.ptp([v.co for v in piece], axis=0).max()
+        if span < 0.04 and was.find(piece[0].co)[2] < 0.03:
+            crumbs += piece
+    bmesh.ops.delete(shape, geom=crumbs, context="VERTS")
     shape.to_mesh(mesh)
     shape.free()
 
@@ -452,21 +486,30 @@ def add_levels(low: bpy.types.Object) -> list[bpy.types.Object]:
     group.add(range(len(low.data.vertices)), 0.1, "REPLACE")
     group.add(inner, 1.0, "REPLACE")
     low.data.calc_loop_triangles()
-    levels = []
-    for share in LEVELS:
+
+    def stray(level: bpy.types.Object) -> float:
+        """How far, in metres, a level lies off the body it stands in for."""
+        tree = BVHTree.FromPolygons(
+            points(level.data).tolist(), [p.vertices[:] for p in level.data.polygons]
+        )
+        return np.percentile(
+            [tree.find_nearest(v.co)[3] for v in low.data.vertices], 95
+        )
+
+    def lighter(goal: float) -> bpy.types.Object:
         level = low.copy()
         level.data = low.data.copy()
         bpy.context.collection.objects.link(level)
         bpy.ops.object.select_all(action="DESELECT")
         level.select_set(True)
         bpy.context.view_layer.objects.active = level
-        goal = share * len(low.data.loop_triangles)
         # (slats and the like, all loose edges, only give way once their
         # corners are welded, wider each time)
         for weld in (0.0, 0.01, 0.02, 0.04, 0.08):
             level.data.calc_loop_triangles()
             if weld and len(level.data.loop_triangles) < goal * 1.2:
                 break
+            before = level.data.copy()
             if weld:
                 bpy.ops.object.mode_set(mode="EDIT")
                 bpy.ops.mesh.select_all(action="SELECT")
@@ -479,16 +522,34 @@ def add_levels(low: bpy.types.Object) -> list[bpy.types.Object]:
             lighten.vertex_group = "inner"
             lighten.vertex_group_factor = 1.0
             bpy.ops.object.modifier_apply(modifier="lighten")
+            # (a weld that eats a thin boom or a whole pane goes too far)
+            if weld and stray(level) > STRAY:
+                level.data = before
+                break
         level.data.validate()
-        shade_flat(level)
-        tree = BVHTree.FromPolygons(
-            points(level.data).tolist(), [p.vertices[:] for p in level.data.polygons]
-        )
-        off = [tree.find_nearest(v.co)[3] for v in low.data.vertices]
-        level.name = level.data.name = f"level {np.percentile(off, 95):.4f}"
-        levels.append(level)
         level.data.calc_loop_triangles()
-        print(f"{level.name}: {len(level.data.loop_triangles)} triangles")
+        return level
+
+    levels = []
+    count = len(low.data.loop_triangles)
+    for share in LEVELS:
+        # (as light as it can be with its thin parts still there)
+        for more in (1.0, 1.5, 2.2):
+            level = lighter(share * more * len(low.data.loop_triangles))
+            far = stray(level)
+            if far <= STRAY:
+                break
+            bpy.data.objects.remove(level)
+        if far > STRAY:
+            continue
+        if len(level.data.loop_triangles) > count * 0.75:
+            bpy.data.objects.remove(level)
+            continue
+        count = len(level.data.loop_triangles)
+        shade_flat(level)
+        level.name = level.data.name = f"level {far:.4f}"
+        levels.append(level)
+        print(f"{level.name}: {count} triangles")
     return levels
 
 
@@ -579,7 +640,6 @@ def main(name: str, source: str, out: Path) -> None:
 
     # (sRGB values baked as they are; the mask judged on them too)
     mask = paint_mask(maps["Color"], at, body)
-    surface = np.dstack([maps["ORM"][:, :, :2], mask])
     if body.get("even"):
         half = tree.nodes.new("ShaderNodeVectorMath")
         half.operation = "MULTIPLY_ADD"
@@ -587,6 +647,8 @@ def main(name: str, source: str, out: Path) -> None:
         tree.links.new(where.outputs["Normal"], half.inputs[0])
         tree.links.new(half.outputs[0], glow.inputs[0])
         even_out(maps["Color"], mask, at, bake(low, high, "EMIT", flat).copy())
+    maps["Color"] *= body.get("shade", 1.0)
+    surface = np.dstack([maps["ORM"][:, :, :2], mask])
     darken_panes(maps["Color"], surface, at, body)
     for name, data in (
         ("color.jpg", maps["Color"]),
