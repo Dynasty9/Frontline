@@ -85,10 +85,10 @@ void fragment() {
 		float depth = clamp(snow_cover * snow_k.x, 0.0, 1.0);
 		vec2 at = part.xz + fract(snow_k.y) * vec2(13.7, 7.9);
 		float drift = tnoise(at * vec2(0.9, 0.5)) * 0.5 + tnoise(at * 1.7 + 2.1) * 0.38 + tnoise(at * 6.0) * 0.12;
-		float lying = (drift - 0.5) * 3.8 + (depth - 0.68) * 2.4 - (1.0 - smoothstep(0.8, 0.96, wn.y)) * 1.2;
+		float lying = (drift - 0.5) * 3.8 + (depth - 0.68) * 2.4;
 		// (the bonnet over the engine is warm, barer the longer it has run)
 		lying -= (1.0 - smoothstep(0.5, 1.1, abs(part.z - snow_k.w))) * (0.4 + floor(snow_k.y) * 0.5);
-		float settled = smoothstep(0.0, 0.35, lying);
+		float settled = smoothstep(0.0, 0.35, lying) * smoothstep(0.72, 0.92, wn.y);
 		col = mix(col, vec3(0.78, 0.81, 0.86), settled);
 		rough = mix(rough, 0.85, settled);
 	}
