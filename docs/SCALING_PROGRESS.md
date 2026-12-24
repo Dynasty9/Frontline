@@ -5017,3 +5017,32 @@ one stands. Next: find what sends these men to their place again without
 their walking off (they come back with a route of 149 points, so it isn't
 "no way"), and whether a man who already holds a route to the same place
 should keep it while the danger picture only shifts.
+
+Looked at again on main at 4107d2e (same machine, alone on it, native
+extension built locally with the installed stable cargo): the men standing
+at their base no longer ask again. With a temporary print in `Soldier.go_to`
+for every route over 1.2 km (not committed), 400 s of the same battle had 15
+such asks: one squad's first moves at 39 and 52 s, and one man of squad 8
+sent to the same place again every 60 s while he walks there
+(`_assault_or_defend` -> `order_defend` -> `order_move` -> `cmd_move`, his goal
+unchanged, at 101, 163, 225 and 285 s), each a fresh 1.7 km route from where
+he is. One measured run, `--perf-at=5 --perf-ticks=9000 --perf-details`:
+worst tick 14.6 ms at 39.07 s (`pathing` 11.84, that squad's first 1.9 km
+route), no tick over 16.7 ms, p99 4.85 ms, p95 3.40 ms. So in 300 s there is
+no stall of 16.7 ms or more left to remove here.
+
+What the worst routes are made of, timed inside (temporary timers, which
+slow them): the abstract search (`HNav.route` -> `RouteGraph.path_between`)
+4.4 to 11.7 ms of a careful route across the map, refining its legs 1.9 to
+4.9 ms, smoothing 0.4 to 1.0 ms. The search pops 7,253 nodes of 176,327 for
+a 1.9 km route: its estimate of what's left is the straight distance times
+the graph's floor (0.85 on the danger graph, 0.6 on the vehicles'), while
+the route it finds costs about 1.1 a metre, so it looks well to either side.
+A tighter estimate would change which route is found, so it isn't a free
+fix. Also seen: the AI commanders' river crossing check
+(`CommanderBridges._way_open` -> `Nav.way_length`) asks the vehicles' way
+across the map both ways in turn, 3.2 and 4.0 ms (3,406 and 5,451 pops), once
+per side. Next: whether a man re-sent to the goal he is already walking to
+should keep his route (`cmd_move` with the same goal), checked with the
+determinism test and the test port's fingerprints, since it changes which
+route he walks.
