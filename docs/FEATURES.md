@@ -1596,6 +1596,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   On a Mac's trackpad (which scrolls in gestures, not wheel clicks) two fingers grab the map at the middle of the
   screen, a pinch zooms toward the fingers, and Option + two fingers turn and tilt; a setting, shown only on a
   Mac, makes two fingers zoom instead, for a Magic Mouse.
+  **Played with the trackpad alone** (no keyboard), Settings > Interface > Trackpad tools (on by default on a Mac)
+  adds a column beside the map layers (`hud_trackpad.gd`) for what only keys did: Back (Esc: cancel, deselect, then
+  the menu), a view dial (drag to turn and tilt, click to square up), Shift and Option latched on until clicked
+  off (every click reads as if they were held: add to the selection, run, queue, pick out one man, ping, draw),
+  Follow (Turn the building while placing), the order of battle, the doctrine tree and the controls. The control
+  groups get a strip of chips (`hud_groups.gd`): click selects, twice goes there, a two-finger click sets it, +
+  makes the selection the next free group. At a vehicle's controls or on foot (`TrackpadStick`), two fingers slid
+  up open a throttle that stays open (a telegraph, not a held key) until slid back through the stop, slid sideways
+  steer and spring back when the fingers rest; a pinch steps the sight's magnification and a hard pinch in hands
+  the controls back, as Esc does.
   Jumps (the last alert, a base, a group, a unit in the order of battle, a saved view) glide rather than cut.
   Backspace turns back to the heading the battle started on, Ctrl+F follows the selection until you pan away,
   and Ctrl+F5..F8 save views that F5..F8 glide back to. Select one vehicle, building or individual soldier and press F10 to cycle its views. Each has behind and aerial views. Vehicle models can also offer tracks or wheels, barrel, roof gun and engine deck. Rotorcraft offer a cabin-side view. Sling-capable helicopters offer a wide view of the lift and a cargo-door view looking down at the load. The stern-quarter view looks past a boat's cabin with the horizon level as the hull rolls. On the patrol ship, Bridge roof looks down past the port rail as boats come alongside. Boats also offer bow and waterline views. On a RHIB the starboard camera looks forward past the console. The Helm view rides behind the driverâ€™s right shoulder as he sits at the controls. Escape returns to command with the object still selected.
