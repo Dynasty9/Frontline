@@ -224,6 +224,8 @@ func _support_tick() -> void:
 
 
 func tick(dt: float) -> void:
+	if not _network_due.is_empty():
+		_rebuild_due()
 	if not _support_q.is_empty():
 		_support_tick()
 	nuke.tick(dt)
@@ -592,7 +594,25 @@ func register_start_fob(f: Structure) -> void:
 	f.completed_order = fob_order
 
 
+## Sides whose network is to be laid again in a later tick (_rebuild_in):
+## their team, and the World.sim_ticks it's due at.
+var _network_due := {}
+
+
+func _rebuild_in(team: int, ticks: int) -> void:
+	if not _network_due.has(team):
+		_network_due[team] = world.sim_ticks + ticks
+
+
+## (each tick) the networks put off till now, in team order.
+func _rebuild_due() -> void:
+	for team: int in [0, 1]:
+		if _network_due.has(team) and int(_network_due[team]) <= world.sim_ticks:
+			rebuild_network(team)
+
+
 func rebuild_network(team: int) -> void:
+	_network_due.erase(team)  # (laid now: whatever was put off is done with it)
 	var depot: Structure = depots[team]
 	if depot == null:
 		return
@@ -972,9 +992,15 @@ func capture_town(tn: Structure, new_team: int) -> void:
 	tn.supply_status = "OK"
 	tn.net_dirty = true
 	world.push_props(tn, {"team": new_team, "owner": tn.owner_peer})
+	# Only the town's own road is laid now: its lorry's (the radio names the
+	# FOB it will run to). Neither side's FOB roads change with a town, so
+	# the rest of each network is laid again over the next two ticks, the
+	# loser's then the taker's. Both laid in the capture's tick were the
+	# battle's worst tick, 20 to 30 ms. (The lorry waits its six seconds.)
 	if old >= 0:
-		rebuild_network(old)
-	rebuild_network(new_team)
+		_rebuild_in(old, 1)
+	_town_road(tn, [])
+	_rebuild_in(new_team, 2)
 	var what := "town" if tn.variant == 1 else "village"
 	var txt := "We hold %s." % tn.sname
 	if int(tn.supply) > 0:
