@@ -4816,6 +4816,28 @@ the stress run can resolve, so only the direct timing is claimed. The battle pla
 fingerprints match main at all 19 checks (attack s3 60 s, tactics s2 60 s,
 breach s1 45 s, stress 160 + 6 combat s5 40 s, a full-map AI battle s3 120 s).
 
+## A man's look round sees other men from their native rows (24 December 2026)
+
+When a man looks round (`Combat.look_round`, through `Soldier._scan`), each
+soldier among the things he looks at was asked about by building that man's
+shown points in script (`Soldier.exposed_points`, an Array of one or two
+points) and handing them to the native `SightLines.sees_points`. A single look
+(`Combat.can_see_from`) has asked `SightLines.sees_man` with the man's native
+row since the shown points moved there; now the look round does too, so no
+array is made or read across for a man. The points are the same ones
+(`shown_points.gd`), so what he sees is unchanged: `combat_rays.gd` checks the
+look round against each look by script.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally (Rust 1.97), against main at 1f0b36f. Both ways asked of the same live
+look, in alternating order (a temporary wrapper), stress 480 + 20 combat, seed
+3, `--fixed-fps 30`, 60 s: 160,000 looks at a man (about 89 a tick), the two
+answers the same every time; the old way 1.76 us a look, the new 1.21, so
+about −0.05 ms a tick. `python3 tools/perf_ab.py --base origin/main --mode
+combat --rounds 8` cannot see so little: soldiers 6.89 → 7.08 ms a tick (paired
++0.01), the tick 9.75 → 9.99 (paired −0.01), each faster in 4 of 8 rounds. So
+only the direct timing is claimed: about 0.5% of a big fight's tick.
+
 ## The ground a man steps on, read without asking where it is (24 December 2026)
 
 A walking man's step (`SoldierBody.walk`) reads the ground under him from the
