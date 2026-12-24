@@ -1,3 +1,24 @@
+diff --git a/scripts/game/fx/blast_flipbooks.gd b/scripts/game/fx/blast_flipbooks.gd
+index 88e8f5b..892c134 100644
+--- a/scripts/game/fx/blast_flipbooks.gd
++++ b/scripts/game/fx/blast_flipbooks.gd
+@@ -257,6 +257,7 @@ func _shape(b: Blast, size: float, kind: String, key: String, ground: bool, core
+ 	# (the charge's smoke goes up before the wind has it: it must not slide off
+ 	# sideways as one stiff plank)
+ 	b.material.set_shader_parameter("relief", 1.0 if core else (0.8 if key == "dust" else 0.0))
++	b.material.set_shader_parameter("rooted", 4.6 * b.mesh.scale.x if core and ground else 0.0)
+ 	b.material.set_shader_parameter("lean", (0.75 if with else 0.3) if core else (0.45 if key == "dust" else 1.0))
+ 	# (a charge's smoke thins away as it climbs, and never grows into the tall
+ 	# column a fuel fire feeds)
+@@ -286,7 +287,7 @@ func _shape(b: Blast, size: float, kind: String, key: String, ground: bool, core
+ func _colour(b: Blast, p: Vector3, size: float, kind: String, key: String, ground: bool, core: bool, roll: float, with: Blast) -> void:
+ 	var loose_soil := smoothstep(0.25, 0.92, roll)
+ 	var small_soil := ground and kind == "he" and size < 0.75
+-	var tint := Color(0.12, 0.115, 0.11) if kind == "fuel" else Color(0.55, 0.49, 0.40)
++	var tint := Color(0.12, 0.115, 0.11) if kind == "fuel" else Color(0.44, 0.39, 0.315)
+ 	if core:
+ 		tint = Color(0.43, 0.39, 0.34) if kind == "core" else Color(0.37, 0.355, 0.33)
+ 		if not ground:
 diff --git a/scripts/shaders/blast_ejecta.gdshader b/scripts/shaders/blast_ejecta.gdshader
 index 4e4fccb..9c2b19f 100644
 --- a/scripts/shaders/blast_ejecta.gdshader
@@ -40,3 +61,39 @@ index 4e4fccb..9c2b19f 100644
  	// Break the silhouette into uneven lobes as the ribbon opens.
  	float edge = abs(UV.x * 2.0 - 1.0 + (noise.b - 0.5) * 0.75);
  	float shape = 1.0 - smoothstep(0.15, 0.95, edge + (noise.g - 0.5) * 0.6 + (streak - 0.5) * 0.2);
+diff --git a/scripts/shaders/blast_flipbook.gdshader b/scripts/shaders/blast_flipbook.gdshader
+index 0b9928d..900e6f5 100644
+--- a/scripts/shaders/blast_flipbook.gdshader
++++ b/scripts/shaders/blast_flipbook.gdshader
+@@ -22,6 +22,7 @@ uniform float burn = 0.0; // a charge going off: how many seconds its fire lasts
+ uniform float lead = 0.0; // seconds of the simulation skipped at the start
+ uniform float inner_glow = 0.0; // a shell's dust: how hot its heart glows from the burst inside it, for the first moments
+ uniform float fade_start = 0.84; // how far through its life it starts to thin away
++uniform float rooted = 0.0; // a charge's smoke: how high (m) the dust it climbs out of stands round its foot
+ uniform float relief = 0.0; // how much its billows are picked out by the sky's light
+ uniform float relief_dark = 0.11;
+ uniform float relief_gain = 1.5;
+@@ -225,6 +226,15 @@ void fragment() {
+ 	// (only its thin rim, and only while it is still in the dust: old smoke is
+ 	// thin all through, and took the dust's pale colour as it rose)
+ 	vec3 body_tint = mix(thin_tint, tint, max(smoothstep(0.05, 0.5, alpha), smoothstep(0.5, 1.5, age - lead)));
++	// (and its foot stands in that dust: seen through it, the smoke there takes
++	// its colour and thins into it, up to a ragged line its billows make. Laid
++	// whole on top of the dust it was a dark shape cut out and stuck on a pale one)
++	float sunk = 0.0;
++	if (rooted > 0.0) {
++		float billow = clamp(p.g / max(alpha, 0.003), 0.0, 1.0);
++		sunk = 1.0 - smoothstep(0.1, 1.0, relative_pos.y / rooted + (billow - 0.4) * 0.6);
++		body_tint = mix(body_tint, thin_tint, 0.75 * sunk);
++	}
+ 	// (relief: seen from above, a dark cloud in its own shade is a flat stain.
+ 	// Its billows' tops take the sky and the folds between them go dark, so
+ 	// it has a shape whichever side the sun is on. Not black, though: light
+@@ -360,6 +370,6 @@ void fragment() {
+ 	// density. Preserve a little transmission through soil, while fuel smoke
+ 	// keeps its denser core. Density scales extinction, not final coverage.
+ 	float transmission_floor = mix(0.0001, 0.008, ground_dust);
+-	float dense_alpha = 1.0 - pow(max(1.0 - alpha, transmission_floor), opacity * animation.w * visible_density);
++	float dense_alpha = 1.0 - pow(max(1.0 - alpha, transmission_floor), opacity * (1.0 - 0.85 * sunk) * animation.w * visible_density);
+ 	ALPHA = mix(dense_alpha * smoke_k, max(dense_alpha, alpha * 0.9), fire_k) * animation.y;
+ }
