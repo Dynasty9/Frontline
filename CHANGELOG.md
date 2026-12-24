@@ -4,6 +4,228 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.9.2: Deer, coyotes, bears and hares stand on real jointed legs
+
+*24 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.2)
+
+### Improved
+
+#### Deer, coyotes, bears and hares stand on real jointed legs
+
+The animals' legs bend where the real ones do instead of being three straight sticks: a deer's knee and high hock, a coyote up on its toes, a bear on broad flat paws. Necks run smoothly into the head, and ears are cupped.
+
+| Before | After |
+| --- | --- |
+| ![Before: A buck standing and a doe grazing: jointed legs with a knee in front and a high hock behind, and a smooth neck down to the grass.](changelog/v2.9.2/jointed-legs-for-deer-coyotes-and-bears/deer-before.jpg) | ![After: A buck standing and a doe grazing: jointed legs with a knee in front and a high hock behind, and a smooth neck down to the grass.](changelog/v2.9.2/jointed-legs-for-deer-coyotes-and-bears/deer-after.jpg) |
+
+*A buck standing and a doe grazing: jointed legs with a knee in front and a high hock behind, and a smooth neck down to the grass.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A coyote up on its toes, wrist and hock off the ground, instead of on straight posts.](changelog/v2.9.2/jointed-legs-for-deer-coyotes-and-bears/beast-before.jpg) | ![After: A coyote up on its toes, wrist and hock off the ground, instead of on straight posts.](changelog/v2.9.2/jointed-legs-for-deer-coyotes-and-bears/beast-after.jpg) |
+
+*A coyote up on its toes, wrist and hock off the ground, instead of on straight posts.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Deer:** the foreleg tucks its elbow under the chest and bends at a low knee; the hind leg has its ham, stifle and a
+  hock standing high and back, over slim cannons and pasterns down to the hooves. The neck is deep at the chest and slim
+  at the throat.
+- **Coyotes** (and village dogs and cats, which share its frame) stand on their toes, with the wrist and hock off the
+  ground and a thick ruffed neck.
+- **Black bears** walk on broad flat paws, on thick jointed legs, with a broader head.
+- **Hares** fold their big hind legs under the haunch onto long feet flat along the ground.
+- Every one has cupped ears that read as hollows from the front.
+- About the same triangles as before: a deer about 10% more, the others within a few percent.
+
+</details>
+
+#### Lighter shadows for the ground
+
+The ground near the camera was drawn in full detail again for every shadow it casts, up to four times a frame. Smooth ground now takes a small part of those triangles, and looks the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- Shell holes, trenches and crags still cast their shadows in full detail. Only the smooth ground between them casts
+  from larger triangles, never more than two centimetres off.
+- In a large battle on open ground that takes away 5 to 38 percent of all the triangles drawn for shadows, and about a
+  tenth on a hilly map.
+
+</details>
+
+#### Lighter shadows in woods
+
+The roots at the foot of every tree were drawn in full detail again for their shadows, up to four times over. Those shadows now take under a third of the triangles, and look the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- With a wood or a leafy town close in view, that is about a twelfth less to draw for shadows. The roots and stumps
+  themselves are drawn as before.
+
+</details>
+
+#### Shorter freeze when a side opens a new supply route
+
+Each time a side took a town and a new supply road appeared on the map, the picture could stop for up to a fifth of a second. The road is now laid out eight times faster.
+
+<details>
+<summary>Explore this change</summary>
+
+- The longer a side's roads already were, the longer the stop: it grew with every town taken.
+- Roads look exactly as before.
+- The town's streets are laid out faster while a battle loads too.
+
+</details>
+
+#### No more hitch every half minute on maps with water
+
+When a side had a landing boat waiting for a raid and its squads were far from the water, the battle stalled for a moment every half minute while the AI looked for men to take. Now it sees at once that there's no water near them.
+
+<details>
+<summary>Explore this change</summary>
+
+- The more squads a side kept inland, the longer the stall: two to four of them made 12 to 24 ms.
+- The AI picks the same squads and lands them in the same places as before.
+
+</details>
+
+#### Fewer stalls when men are caught inside a new building
+
+When a side put up a building where some of its own men were standing, those men asked for their route across the map again several times a second, all battle long, and each search could hold up the game for 5 to 15 ms. Now they ask again only when something has changed that could give them another way out.
+
+<details>
+<summary>Explore this change</summary>
+
+- In an AI battle on a 2 km map where this happened, the worst moments came down from 17 to 25 ms to 10 to 12 ms, and the game spent a fortieth as long finding routes.
+- The men caught inside still behave as before: they set off as soon as the building comes down or the ground round them changes.
+
+</details>
+
+#### Concrete T-walls and tank traps cast and rolled like the real thing
+
+Concrete T-walls are cast in one piece now, haunched into a stem that tapers to a chamfered top, with forklift slots in the foot. Tank traps are made of proper steel angles, or old rails with a head, web and foot for the Rebels.
+
+| Before | After |
+| --- | --- |
+| ![Before: A run of precast T-walls: one casting each, haunched into a tapering stem, with forklift slots in the foot.](changelog/v2.9.2/precast-walls-and-steel-hedgehogs/twall-before.jpg) | ![After: A run of precast T-walls: one casting each, haunched into a tapering stem, with forklift slots in the foot.](changelog/v2.9.2/precast-walls-and-steel-hedgehogs/twall-after.jpg) |
+
+*A run of precast T-walls: one casting each, haunched into a tapering stem, with forklift slots in the foot.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A tank trap: real steel sections (an angle for the Coalition, an old rail for the Rebels) instead of flat strips.](changelog/v2.9.2/precast-walls-and-steel-hedgehogs/trap-before.jpg) | ![After: A tank trap: real steel sections (an angle for the Coalition, an old rail for the Rebels) instead of flat strips.](changelog/v2.9.2/precast-walls-and-steel-hedgehogs/trap-after.jpg) |
+
+*A tank trap: real steel sections (an angle for the Coalition, an old rail for the Rebels) instead of flat strips.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **T-walls:** the stem tapers as it rises, the haunches slope up into it from the wide foot, and every edge is eased
+  the way a precast mould leaves it. Each slab has a forklift slot through its foot either side of the stem.
+- **Tank traps:** the Coalition's hedgehogs are welded from 120 mm steel angles, the Rebels' from lengths of old
+  railway line, each with its real section instead of flat strips.
+- The tank traps cost about 10% fewer triangles than before; a T-wall about 4% more.
+
+</details>
+
+#### Machine guns on their tripods look like the real weapons
+
+The M240B, PKM, M2 and DShK in machine-gun nests and trench bays are cut to their real shapes instead of built from blocks: stepped receivers, swept stocks, raked grips, sights, rivets, vented barrel jackets and proper tripod feet.
+
+| Before | After |
+| --- | --- |
+| ![Before: A Coalition M240B nest: the gun's stepped receiver, swept stock, raked grip, optic and tripod feet.](changelog/v2.9.2/sharper-machine-guns/mg-before.jpg) | ![After: A Coalition M240B nest: the gun's stepped receiver, swept stock, raked grip, optic and tripod feet.](changelog/v2.9.2/sharper-machine-guns/mg-after.jpg) |
+
+*A Coalition M240B nest: the gun's stepped receiver, swept stock, raked grip, optic and tripod feet.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A Rebel DShK nest: the shield's sighting notch and bolted wings, the gun's receiver, sights and gas block.](changelog/v2.9.2/sharper-machine-guns/hmg-before.jpg) | ![After: A Rebel DShK nest: the shield's sighting notch and bolted wings, the gun's receiver, sights and gas block.](changelog/v2.9.2/sharper-machine-guns/hmg-after.jpg) |
+
+*A Rebel DShK nest: the shield's sighting notch and bolted wings, the gun's receiver, sights and gas block.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **M240B:** the feed cover stands proud of the receiver, the polymer stock sweeps down to a rubber butt pad, the grip
+  rakes back with its trigger in the guard, and the heat shield is vented. The optic has its bell and turrets.
+- **PKM:** the laminated skeleton stock, the riveted receiver, the tall front sight with its ears and the slotted
+  flash hider.
+- **M2 .50 cal:** the flat riveted receiver with its trunnion block and top cover, the leaf sight, the perforated
+  barrel support and a proper ammunition can with its lid and handle.
+- **DShK:** the gun shield has its sighting notch and bolted wings, and the gun its ladder sight and gas block.
+- Every tripod stands on flat feet, and the M240B's and M2's have the traversing handwheel.
+- The guns cost a nest about 2% more triangles.
+
+</details>
+
+#### Shell bursts flash white-hot and throw up darker earth
+
+A shell now goes off with a short white-hot flash before its fire turns orange, the earth it throws up is darker and thicker in the middle, and its dust cloud keeps more shade inside it. Smoke screens and cloud banks lose the faint banding they had up close.
+
+[Watch: The same barrage from the same camera: before on the left, after on the right.](https://web-production-5a4c1.up.railway.app/changelog/#v2.9.2) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.2/shell-bursts-flash-and-throw-earth/before-and-after.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- The flash of a shell burst is drawn a little nearer the eye, so rising ground in front of it no longer cuts its lower
+  half off along a hard line.
+- Earth thrown up by a burst is streaked along the way it flew, thick and dark where the clods are and thin at the
+  edges, instead of a flat sheet stippled with dots.
+- The billowing dust of a burst is shaded more deeply between its lobes, as thick dust is.
+- Smoke screens and cloud banks on the mountains no longer show faint rings when seen up close.
+- The ground and walls spend a little less of each frame on a lighting step only vehicles need.
+
+</details>
+
+#### Smaller hitches as men fall and as soldiers come close to the camera
+
+Each man who falls near the camera now costs the frame about 40% less to set up as a body. A soldier who comes into close view is made over several frames instead of all in one, so firefights and squads walking up to the camera stutter less.
+
+<details>
+<summary>Explore this change</summary>
+
+- A falling man's joints are now made once instead of being rebuilt several times over. A death costs 0.9 ms instead of 1.6 ms on our test machine, and its worst case drops from 4.5 ms to 1.6 ms. Bodies fall exactly as before.
+- A soldier brought into close view is now made in six small steps, as many each frame as fit in a millisecond, and he stays as the distant figure until his own model is whole. In a 480-man battle on our test machine, the time a frame spends on this went from 4 ms (7.5 ms in one frame in ten) to 1.4 ms (2.2 ms in one frame in ten).
+- The model no longer builds kit and materials that were thrown away straight after. The hidden character his animation is read from no longer carries its own meshes, which were also moved, unseen, every time he was posed. He looks exactly as before.
+
+</details>
+
+#### Shorter stall when a town changes hands
+
+When a side took a town from the other, the game on the host stopped for 15 to 30 ms while both sides' supply roads were laid out again. Now only the captured town's road is laid at once, and the two sides' networks follow over the next two ticks, so the worst capture costs about a third as much.
+
+<details>
+<summary>Explore this change</summary>
+
+- The town's lorry still waits its six seconds before it sets out, so its road is always ready before it leaves.
+- A stretch of road that was already cleared of trees and walls isn't searched again unless something has fallen onto it since.
+- Roads look and run exactly as before.
+
+</details>
+
+### Fixed
+
+#### Smoke and dust no longer show burnt ground through them
+
+A grass fire's burn, the char on a burning building, tank tracks and road markings sometimes drew on top of the smoke and dust in front of them. They now always sit under it. Shadows from fires and flares also cost far less on High and Cinematic.
+
+<details>
+<summary>Explore this change</summary>
+
+- A shell landing in grass threw up its dust and smoke, and the black, glowing burn of the grass fire it started was
+  drawn over the cloud instead of behind it.
+- Road paint, oil stains, the char on burning walls and roofs and tank tracks in the mud could do the same to any
+  smoke drifting over them.
+- The soft shadows that fires, flares and explosions throw are now filtered more lightly where the picture is
+  smoothed over several frames (High and Cinematic), which looks the same. In a burning village at night that took
+  about 3 ms off each frame on a MacBook Pro.
+
+</details>
+
 ## v2.9.1: Lighter shadows for distant soldiers
 
 *22 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.1)

@@ -72,6 +72,24 @@ def dispatch(body):
                 arms[key].append(line)
     return {k: '\n' + '\n'.join(v) for k, v in arms.items()}
 
+def is_dispatcher(key, functions):
+    """Whether this is a family's build(), which only picks a builder by model
+    key (VmCore.build), and not one vehicle's own (VmAbrams.build)."""
+    return (key.startswith('Vm') and key.endswith('.build')
+            and re.search(r'^\tmatch key:', functions[key]['body'], re.M) is not None)
+
+def families(functions):
+    """The family each class with one vehicle's builder belongs to: the
+    dispatcher that calls it (VmAbrams: VmCore)."""
+    result = {}
+    for cls in ORDER:
+        body = functions[f'{cls}.build']['body']
+        for key in calls(body, cls, functions):
+            owner = key.split('.')[0]
+            if owner.startswith('Vm') and owner not in ORDER and not is_dispatcher(key, functions):
+                result.setdefault(owner, cls)
+    return result
+
 def make_index(root):
     functions, classes = load_sources(root)
     graph = {key: calls(item['body'], item['class'], functions) for key, item in functions.items()}
@@ -84,7 +102,7 @@ def make_index(root):
                 owners[model] = cls
                 roots[model] = calls(body, cls, functions)
     # Convoy routing depends on team; avoid expanding whole family dispatchers.
-    roots['truck'] = {'VmNato._hemtt', 'VmIndep._zamak', 'VmCore._truck'} & functions.keys()
+    roots['truck'] = {'VmNato._hemtt', 'VmIndep._zamak', 'VmM35.build'} & functions.keys()
     for i in range(5):
         owners[f'civilian_{i}'] = 'VehicleModels.build_car'
         roots[f'civilian_{i}'] = {'VehicleModels._car'}
@@ -93,7 +111,7 @@ def make_index(root):
         seen, pending = set(), list(roots[model])
         while pending:
             key = pending.pop()
-            if key in seen or (key.endswith('.build') and key.split('.')[0].startswith('Vm')):
+            if key in seen or is_dispatcher(key, functions):
                 continue
             seen.add(key)
             pending.extend(graph.get(key, set()) - seen)
