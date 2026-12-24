@@ -185,6 +185,7 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`autoload/online.gd`](../scripts/autoload/online.gd) | Match listings, Find Match, STUN, hole punching and account access |
 | [`autoload/sfx.gd`](../scripts/autoload/sfx.gd) | Sound players, travel time, the mixer's buses; which sound each recipe makes |
 | [`audio/`](../scripts/audio/) | How each sound is synthesised: battle, interface and wildlife sounds |
+| [`autoload/speech.gd`](../scripts/autoload/speech.gd) | The recorded voices: shouts, the radio, briefings (see [Voices](#voices)) |
 | [`autoload/music.gd`](../scripts/autoload/music.gd) | Synthesised instruments, sequencer, menu and battle scores and stings |
 | [`test/test_run.gd`](../scripts/test/test_run.gd) | Sets exit code 1 on a script error or a failed check |
 | [`test/test_port.gd`](../scripts/test/test_port.gd) | Accepts commands from tests over a local socket (see [The test port](#the-test-port)) |
@@ -1217,6 +1218,39 @@ The motion scenario includes scheduled infantry and tank damage to make visual
 regressions repeatable; other movement and fire use normal game simulation.
 
 Scenario launches also honor --seed=N. For repeatable motion-demo comparisons, use --scenario=motion --seed=3 with --fixed-fps 60 before the argument separator. The seed fixes simulation initialization; it does not promise identical rendered particles or cross-platform physics.
+
+### Voices
+
+Every line the soldiers shout, squads answer, HQ sends and a briefing says is written in the scripts as text. If there
+is a recording of it, `Speech` ([`speech.gd`](../scripts/autoload/speech.gd)) plays it as the text appears. It finds
+the recording by the line's own words, so code that says something needs to know nothing about voices, and a line that
+hasn't been recorded is just text. **Changing a line's wording silences it until it's recorded again.**
+
+`assets/audio/voice/` holds one Ogg Vorbis file per voice and `voices.json`, which says where each line is in it. Each
+army has four soldiers' voices. A man keeps the same one all battle for the usual calls; rarer lines are read by one or
+two of the four, and he borrows the one that has it. The people who talk on the radio in missions have their own. Grid squares, bearings and ranges are recorded apart by each voice and put into the sentence as it's said
+("Moving to Delta eight, out."). Lines with a man's name in them are text only.
+
+To record lines that are new or have changed:
+
+```
+godot --headless --path . -s tools/voices/dump_lines.gd -- build/voices/tables.json    # the scripts' tables of lines
+python tools/voices/lines.py build/voices          # who reads what isn't recorded yet: sessions.json, requests_NNN.json
+#   ...send each request, and save its recording as build/voices/session_NNN.mp3
+python tools/voices/cut.py build/voices --report   # finds each line, cuts it out, levels it, packs the voices
+python tools/voices/lines.py build/voices --again  # requests for the lines the recording got wrong
+```
+
+`FL_DEBUG_VOICES=1` prints each line said near the camera or on the radio and the voice that says it, or `(none)`.
+
+The files keep every line that's still in the scripts, so only the new ones need recording. `lines.py --all` asks for
+the whole script again, for a new cast.
+
+The requests are for ElevenLabs v4 dialogue through Higgsfield; the cast is at the top of
+[`lines.py`](../tools/voices/lines.py). `cut.py` needs `torch`, `torchaudio`, `librosa`, `soundfile`, `faster-whisper`
+and `ffmpeg`. It checks each cut against the words it should hold and leaves out those that don't fit, so a slip is never heard in the
+game. The unit test `tests/unit/speech.gd` fails if the usual shouts, order replies or a mission's briefing lose their
+voices.
 
 ## Recording and replay tests
 

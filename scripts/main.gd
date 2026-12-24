@@ -759,6 +759,7 @@ func _loading_curtain(s: Dictionary) -> Curtain:
 		cur.allow_cancel(_cancel_deploy.bind(cur))
 	var mt := _mission_text(s)
 	cur.brief(int(s.get("seed", 1)), String(mt[0]), mt[1], String(mt[2]) if mt.size() > 2 else "", String(mt[3]) if mt.size() > 3 else "")
+	Speech.brief(String(s.get("mission", "")))
 	cur.set_stage("Loading battle scripts", 0.02)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -789,6 +790,8 @@ func _loading_curtain(s: Dictionary) -> Curtain:
 ## out ahead for this battle (true), or a new one; the menu and any last
 ## battle put away.
 func _new_world(s: Dictionary) -> bool:
+	for team in Speech.ARMIES.size():
+		Speech.load_army(team)
 	if menu:
 		menu.visible = false
 	Settings.set_ui_menu(false)
@@ -1054,6 +1057,8 @@ func return_to_menu(msg: String) -> void:
 		replay_viewer.queue_free()
 		replay_viewer = null
 	stop_replay_sim()
+	Speech.hush_radio()
+	Speech.hush_briefing()
 
 	if args.has("perf-json"):
 		push_error("Benchmark interrupted: " + msg)

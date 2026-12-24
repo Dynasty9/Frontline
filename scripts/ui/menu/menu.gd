@@ -688,7 +688,7 @@ func _build_mission_panel() -> void:
 		var card := _choice_row(String(m.title), op, Defs.TEAM_COLORS[int(m.side)], "%d MIN" % int(m.mins))
 		card.tooltip_text = "%s  \u00b7  %s" % [Defs.TEAM_NAMES[int(m.side)], String(m.blurb)]
 		var key: String = m.key
-		card.pressed.connect(func() -> void: _pick_mission(key))
+		card.pressed.connect(func() -> void: _pick_mission(key); Speech.brief(key, true))
 		v.add_child(card)
 		_ms_cards[key] = card
 	# the chosen mission's briefing: prose under a rule, then its facts
@@ -707,6 +707,10 @@ func _build_mission_panel() -> void:
 	bsc.add_child(_ms_detail)
 	var back := UiKit.button("Back", "quiet")
 	back.pressed.connect(func() -> void: ms_panel.visible = false)
+	# (its briefing stops with it, but reads on into the loading screen)
+	ms_panel.visibility_changed.connect(func() -> void:
+		if visible and not ms_panel.visible:
+			Speech.hush_briefing())
 	var rest := []
 	if not OS.has_feature("web"):
 		var co := UiKit.button("Host co-op", "secondary", 150, 40)

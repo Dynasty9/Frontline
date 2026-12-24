@@ -5,7 +5,7 @@ extends Node
 
 const RATE := 22050
 ## The mixer: each of these feeds Master.
-const BUSES := ["Music", "Effects", "Ambience", "Interface"]
+const BUSES := ["Music", "Effects", "Voices", "Ambience", "Interface"]
 
 const RECORDINGS := {
 	"tracked_engine": "res://assets/audio/tracked/diesel.wav",
