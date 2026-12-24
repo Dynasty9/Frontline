@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/mission-pictures.md",
+  "summary": "Ten mission pictures and five country pictures (assets/menu_art), shown at the head of the Missions panel and behind the loading screen's readout. They load on a worker, fade in when they arrive and are never waited for.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The stills are to be recorded on a real graphics card.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
