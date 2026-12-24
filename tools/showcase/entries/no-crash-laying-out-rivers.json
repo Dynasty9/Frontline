@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/no-crash-laying-out-rivers.md",
+  "summary": "Now and then the game could crash while a battle was loading, as it cut the rivers, ponds and coast into the ground. That can no longer happen.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A rare crash fix with nothing on screen to show: the ground comes out exactly as before.",
+  "source_ref": "dines/project-thread-2kprm2",
+  "sources": [],
+  "output": null
+}
