@@ -285,6 +285,13 @@ func look_round(eye: Vector3, found: Array, ex: Array) -> int:
 	var smoky := _smoke_ready()
 	for i in n:
 		var e: Entity = found[i][1]
+		# (a man by what shows of him as his native row has it, as can_see_from
+		# asks: no point array made here; the same points)
+		var s := e as Soldier
+		if s != null:
+			if _sight.sees_man(eye, s.body, smoky):
+				seen |= 1 << i
+			continue
 		var v := e as Vehicle
 		if v != null:
 			if _sight.sees_vehicle(eye, v.position, v.rotation.y, v.body.get_rid() if v.body else RID(), smoky):
