@@ -1,0 +1,12 @@
+{
+  "entry": "changelog/unreleased/ducks-and-garden-birds-with-real-plumage.md",
+  "summary": "PaintedBirds: baked bird bodies with painted skins (assets/birds) for the two near levels of detail of songbirds, ducks and the perched eagle; the bird shader levels them and tucks their wings away.",
+  "medium": "text",
+  "stage": "tools/showcase/wildlife-motion.gd",
+  "rationale": "Appearance change: matched before and after stills at Cinematic are being rendered.",
+  "rendered_on": null,
+  "source_ref": null,
+  "before_ref": null,
+  "sources": [],
+  "output": null
+}
