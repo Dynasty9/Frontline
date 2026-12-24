@@ -69,9 +69,6 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(output.path_join("%04d.png" % frame))
 	for target in targets: target.free()
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	print("MOTION_CLIP %s %s frames=144" % [side, mode])
 	get_tree().quit()
 

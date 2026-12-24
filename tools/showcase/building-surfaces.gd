@@ -111,9 +111,6 @@ func _ready() -> void:
 	manifest["cameras"] = cameras
 	FileAccess.open(output.path_join("capture.json"), FileAccess.WRITE).store_string(JSON.stringify(manifest, "  "))
 	print("BUILDING_AUDIT rendered=%d" % kinds.size())
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	TestRun.quit(get_tree())
 
 

@@ -331,8 +331,6 @@ func test_grass_keeps_its_triangle_budget_its_roots_on_the_ground_and_its() -> v
 	atmosphere.free()
 	world.free()
 	Sfx._ensure()
-	while Music._task >= 0:
-		await get_tree().process_frame
 
 
 func woodland_plants(nodes: Array, woodland: Woodland) -> PackedByteArray:
