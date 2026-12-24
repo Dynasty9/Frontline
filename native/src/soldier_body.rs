@@ -1695,28 +1695,31 @@ row_api!(SoldierBody, men, [
         let df = d as f32;
         let dir = Vector3::new(to.x / df, to.y / df, to.z / df);
         // what the scripts must walk: a door, trench works or trench ground
-        let Some(ground) = GROUND.with_borrow(|g| g.clone()) else {
-            return moved_on | WALKED_SCRIPTS;
-        };
-        let (look, kind, hilly, cells) = {
-            let ground = ground.bind();
-            let Some(cells) = ground.nav() else {
-                return moved_on | WALKED_SCRIPTS;
-            };
+        // (The held ground and its cells are read through the thread's own
+        // handle, borrowed, rather than a new one taken and dropped each
+        // step. No script is asked anything while it's borrowed, and none a
+        // step asks changes which ground is held: World._soldiers_tick sets
+        // it before the men's ticks and clears it after.)
+        let first = GROUND.with_borrow(|g| {
+            let ground = g.as_ref()?.bind();
+            let cells = ground.nav()?;
             let k = {
                 let c = cells.bind();
                 if !c.ready() {
-                    return moved_on | WALKED_SCRIPTS;
+                    return None;
                 }
                 c.kind_at(pos)
             };
             if flags & WALK_DOORS != 0 || ground.trench_works(pos) {
-                return moved_on | WALKED_SCRIPTS;
+                return None;
             }
             match ground.look(pos, pos + dir * 0.4) {
-                Some(l) if !l.trench_near => (l, k, ground.hilly(), cells),
-                _ => return moved_on | WALKED_SCRIPTS,
+                Some(l) if !l.trench_near => Some((l, k, ground.hilly())),
+                _ => None,
             }
+        });
+        let Some((look, kind, hilly)) = first else {
+            return moved_on | WALKED_SCRIPTS;
         };
         let vaulting = kind == NAV_LOW
             && life == LIFE_ALIVE
@@ -1744,7 +1747,14 @@ row_api!(SoldierBody, men, [
         mul *= look.foot_mul;
         let step = d.min(speed * mul * dt);
         let mut next = pos + dir * step as f32;
-        let ok = match cells.bind().step(pos, next, false, false) {
+        // (-1: no cells held, which can't be after the look above)
+        let stepped = GROUND.with_borrow(|g| {
+            g.as_ref()
+                .and_then(|v| v.bind().nav().map(|c| c.bind().step(pos, next, false, false)))
+                .unwrap_or(-1)
+        });
+        let ok = match stepped {
+            -1 => return out | WALKED_SCRIPTS,
             0 => false,
             1 => true,
             _ => me
@@ -1757,10 +1767,11 @@ row_api!(SoldierBody, men, [
         }
         let floor_y = if hilly || time > gy_t {
             let found = if hilly {
-                if !ground.bind().lent() {
+                let lent = GROUND.with_borrow(|g| g.as_ref().is_some_and(|v| v.bind().lent()));
+                if !lent {
                     me.call("_lend_heights", &[]);
                 }
-                ground.bind().height(next)
+                GROUND.with_borrow(|g| g.as_ref().and_then(|v| v.bind().height(next)))
             } else {
                 None
             };
