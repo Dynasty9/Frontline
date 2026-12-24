@@ -40,7 +40,7 @@
     "reuse": "Pivot-relative shrouds and supports; retain weapon sockets and recoil parents.",
     "exclude_functions": [
       "VmShips._liferaft",
-      "VmNato._hemtt"
+      "VmHemtt.build"
     ],
     "exclude_pattern": "beside the mantlet|either side of the mantlet|left of the cradle|plate welded",
     "shared": [
@@ -473,7 +473,7 @@
     ],
     "reuse": "Round or box tanks on the frame rail; aircraft drop tanks are a different store.",
     "exclude_functions": [
-      "VmCore._fuel_tank"
+      "VmCoreHelis._fuel_tank"
     ]
   },
   {

@@ -336,7 +336,15 @@ vec2 surface_data_grad(float layer, vec3 p, vec3 weights, vec3 geometric, vec3 d
 
 vec3 surface_relief(vec3 normal, float height, float strength) {
 	vec3 dx = dFdx(wpos); vec3 dy = dFdy(wpos);
-	vec3 face = normalize(cross(dx, dy));
+	// (a triangle folded shut or seen edge-on has no face: normalising nothing
+	// gives a NaN, and one of those in the terrain's reflection capture turns
+	// every surface on the map black)
+	vec3 face = cross(dx, dy);
+	float area = length(face);
+	if (!(area > 1e-16)) {
+		return normal;
+	}
+	face /= area;
 	face *= sign(dot(face, normal));
 	vec3 r1 = cross(dy, face); vec3 r2 = cross(face, dx);
 	float det = dot(dx, r1);
