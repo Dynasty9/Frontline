@@ -8,7 +8,7 @@ extends RefCounted
 ## grille and weights in front, small front wheels on a beam axle, the big
 ## rear wheels with deep chevron treads under wide mudguards, the glazed
 ## safety cab with its white roof, the exhaust stack, the three-point hitch.
-static func build(k: VehicleModels, rng_seed: int) -> void:
+static func build(k: VehicleModels) -> void:
 	var m := k.root
 	var red := Color(0.55, 0.13, 0.1)
 	var zf := -1.55

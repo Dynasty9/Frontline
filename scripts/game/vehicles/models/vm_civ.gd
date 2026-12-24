@@ -64,7 +64,7 @@ static func build(k: VehicleModels, key: String, team: int, rng_seed: int) -> bo
 		"kart":
 			VmKart.build(k, rng_seed)
 		"tractor":
-			VmTractor.build(k, rng_seed)
+			VmTractor.build(k)
 		"ed1":
 			VmEd1.build(k, team)
 		_:
@@ -299,36 +299,6 @@ static func _gap(k: VehicleModels, m: Node3D, pts: Array, r := 0.005) -> void:
 static func _pane(k: VehicleModels, parent: Node3D, key: String, c: Array, inside: Vector3, u0: float, u1: float, v0: float, v1: float, out: float, thick: float, mat: String, col: Variant = null) -> Variant:
 	var clear := mat == "glass" and (key.begins_with("civ_off_") or key.begins_with("civ_hb") or key.begins_with("civ_suv")) and not key.ends_with("_roof")
 	return VehicleGlazing.quad(k, parent, key, c, inside, Rect2(u0, v0, u1 - u0, v1 - v0), out, thick, mat, col, clear)
-
-
-## A cab's hollow faces and their clear glass: each face is [corners, inside,
-## openings] (rectangles normalised on the quad), its shell in `mat`, each
-## opening sealed in rubber as VehicleGlazing.polygon seals it. The panes are
-## gathered into one sheet of clear glass (VehicleCab.mesh_glass: a near and
-## a distant instance for the whole cab, where a pane each cost two more
-## instances per window). `extra` adds already placed glass meshes, each
-## [mesh, Transform3D], to the sheet.
-static func _clear_cab(k: VehicleModels, parent: Node3D, faces: Array, mat: String, col: Variant = null, extra: Array = []) -> void:
-	var glass := []
-	for f: Array in faces:
-		var surface := VehicleSurface.quad(f[0], f[1])
-		var holes: Array[Rect2] = []
-		holes.assign(f[2])
-		k._add(parent, surface.shell(Rect2(0, 0, 1, 1), holes, 0.065), mat, col, Vector3.ZERO)
-		for hole in holes:
-			var outline := PackedVector2Array([hole.position, Vector2(hole.end.x, hole.position.y), hole.end, Vector2(hole.position.x, hole.end.y)])
-			var shortest := INF
-			for i in outline.size():
-				shortest = minf(shortest, surface.point(outline[i]).distance_to(surface.point(outline[(i + 1) % outline.size()])))
-			var seal := minf(0.014, shortest * 0.045)
-			VehicleBody.boundary(k, parent, surface, outline, 0.012, seal, false, 0)
-			VehicleBody._seal(k, parent, surface, outline, 0.012 - seal, seal * 0.42, 0, "metal_dark", null, VehicleBody.SEAL_ALL)
-			glass.append([VehicleGlazing._crowned(surface.patch(outline, 0.012 * 0.6, 0.0, 0)), Transform3D.IDENTITY])
-	glass.append_array(extra)
-	# (joined from the arrays the panes keep: SurfaceTool.append_from read
-	# each back from the renderer, a wait on the render thread apiece)
-	if not glass.is_empty() and not k.burnt:
-		VehicleCab.mesh_glass(k, parent, MeshArrays.joined(glass))
 
 
 ## The corners of face i of a loft between two rings (bottom i, i+1, top i+1, i).

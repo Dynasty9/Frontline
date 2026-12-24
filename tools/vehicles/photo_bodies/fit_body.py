@@ -150,7 +150,8 @@ def even_out(color: np.ndarray, mask: np.ndarray, at: np.ndarray, way: np.ndarra
     np.maximum(mask, np.maximum(bleached, shaded), out=mask)
     height = at[:, :, 2] / 4.0
     terms = np.stack(
-        [np.ones_like(up), up, up * up, up**3, height, height**2, np.abs(side), along_], 2
+        [np.ones_like(up), up, up * up, up**3, height, height**2, np.abs(side), along_],
+        2,
     )
     paint = mask > 0.8
     seen = np.maximum(color, 0.02)
@@ -421,9 +422,15 @@ def canopy(high: bpy.types.Object, body: dict) -> list:
                 facing[axis] = way
                 everything = [*shape.verts, *shape.edges, *shape.faces]
                 bmesh.ops.bisect_plane(
-                    shape, geom=everything, plane_co=end, plane_no=facing, clear_outer=True
+                    shape,
+                    geom=everything,
+                    plane_co=end,
+                    plane_no=facing,
+                    clear_outer=True,
                 )
-        outside = bmesh.ops.convex_hull(shape, input=shape.verts, use_existing_faces=False)
+        outside = bmesh.ops.convex_hull(
+            shape, input=shape.verts, use_existing_faces=False
+        )
         skin = {f for f in outside["geom"] if isinstance(f, bmesh.types.BMFace)}
         bmesh.ops.delete(
             shape, geom=[f for f in shape.faces if f not in skin], context="FACES"
@@ -452,7 +459,10 @@ def canopy(high: bpy.types.Object, body: dict) -> list:
         bmesh.ops.triangulate(shape, faces=shape.faces)
         for face in shape.faces:
             corners = [v.co for v in face.verts]
-            if face.normal.dot(face.calc_center_median() - type(face.normal)(middle)) < 0:
+            if (
+                face.normal.dot(face.calc_center_median() - type(face.normal)(middle))
+                < 0
+            ):
                 corners.reverse()
             out.append([[round(c, 4) for c in (v.x, v.z, -v.y)] for v in corners])
         shape.free()

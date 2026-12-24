@@ -82,10 +82,9 @@ static func apache(k: VehicleModels, team: int) -> void:
 ## with swept tips and the bifilar absorber on its hub, the long tapering
 ## boom with the swept pylon, the canted tail rotor high on its right and
 ## the big stabilator low across it; fixed main gear on drag beams, the
-## tailwheel; the stores wings with a fuel tank each side.
+## tailwheel.
 static func blackhawk(k: VehicleModels, team: int) -> void:
 	var b := _airframe(k)
-	var mat := "aircraft"
 	var col: Color = HELO_DRAB if team != 1 else HELO_SAND
 	VehiclePhotoBody.add(k, "heli", col, {}, 0.0, false, b)
 	VmHeli._aircrew(k, b, [Vector3(0.5, 2.05, -4.75), Vector3(-0.5, 2.05, -4.75)] as Array[Vector3])
