@@ -1,12 +1,37 @@
 {
   "entry": "changelog/unreleased/rifles-and-machine-guns-modelled-on-the-real-weapons.md",
   "summary": "Small arms are baked triangle parts (BakedParts, assets/arms) in SoldierModel and CommanderHands instead of boxes and cylinders built in code.",
-  "medium": "text",
+  "medium": "still",
   "stage": "scripts/ui/debug/soldier_sheet.gd",
-  "rationale": "Appearance change: matched before and after stills at Cinematic are being rendered.",
-  "rendered_on": null,
-  "source_ref": null,
-  "before_ref": null,
-  "sources": [],
+  "rationale": "Appearance change: matched before and after stills from the soldier sheet (--sheet-unit=rifleman, pkm and rpg, --sheet-pose=shoot) with the same camera and light, on main and with these weapons (the branch tip stacked on this one, whose weapons are the same), cropped to the same 640x360 region at native size. The other three soldiers and the full frames stay outside Git.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1600x900",
+  "source_ref": "1e819d35c5b67442f5531a64e65ddfdc3108ccf8",
+  "before_ref": "8a7f0d5ccc7b5545d81e14a13ef19e21afac42a9",
+  "sources": [
+    {
+      "file": "changelog/unreleased/rifles-and-machine-guns-modelled-on-the-real-weapons/pkm-before.jpg",
+      "sha256": "e4dd7c074fe156b7a140fc46073a29789e422fea35374090d5e100f2fa069800"
+    },
+    {
+      "file": "changelog/unreleased/rifles-and-machine-guns-modelled-on-the-real-weapons/pkm-after.jpg",
+      "sha256": "8c0706fe71db9b73efaa154449dcc7fabb128fdd5d1e5e17cb236bab9a15f315"
+    },
+    {
+      "file": "changelog/unreleased/rifles-and-machine-guns-modelled-on-the-real-weapons/carbine-before.jpg",
+      "sha256": "2adb48743adf0b15604da4a3c0bc2d6166b5b7c1cfa078031ffd2a57aa932a6f"
+    },
+    {
+      "file": "changelog/unreleased/rifles-and-machine-guns-modelled-on-the-real-weapons/carbine-after.jpg",
+      "sha256": "e28818cd8aeed3b2c0b8edaf3102ddcbd3a0e8b158db1d3e29389e4223becfd6"
+    },
+    {
+      "file": "changelog/unreleased/rifles-and-machine-guns-modelled-on-the-real-weapons/rpg-before.jpg",
+      "sha256": "77766372b8c055083eb704e43a7b8e71be5a49512490cc007114fde65ce41cc7"
+    },
+    {
+      "file": "changelog/unreleased/rifles-and-machine-guns-modelled-on-the-real-weapons/rpg-after.jpg",
+      "sha256": "92ae68ae341d6c7cb23ca205185fbbca0bb606f9d3ef40dd3df15615860f19e3"
+    }
+  ],
   "output": null
 }
