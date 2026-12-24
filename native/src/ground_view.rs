@@ -14,6 +14,48 @@ const SHALLOW: u8 = 8;
 const RIPRAP: u8 = 9;
 const FORD: u8 = 10;
 
+/// Where a held array's elements are, and how many. `as_slice` asks Godot
+/// three times for it (empty? where? how long?), and a man's step read eight
+/// arrays: two dozen calls into the engine a step, a fifth of the step's time.
+/// The view takes each array's place once, as it holds the array.
+struct Span<T> {
+    at: *const T,
+    len: usize,
+}
+
+impl<T> Default for Span<T> {
+    fn default() -> Self {
+        Self {
+            at: std::ptr::null(),
+            len: 0,
+        }
+    }
+}
+
+impl<T> Span<T> {
+    fn of(a: &[T]) -> Self {
+        Self {
+            at: a.as_ptr(),
+            len: a.len(),
+        }
+    }
+
+    /// The elements, as `as_slice` gives them. Only for a span taken of an
+    /// array the view still holds, unchanged: a packed array copies itself
+    /// before it is written while another holder has it, so what the view
+    /// holds stays where it was for as long as it holds it.
+    #[inline(always)]
+    fn get(&self) -> &[T] {
+        if self.len == 0 {
+            &[]
+        } else {
+            // SAFETY: see above; the view sets its spans as it takes its
+            // arrays (hold, hold_heights) and empties them as it lets go.
+            unsafe { std::slice::from_raw_parts(self.at, self.len) }
+        }
+    }
+}
+
 /// What the walking step reads of the ground: TerrainMap's cell arrays,
 /// held for the soldiers' tick (World.bind_ground, then release once every
 /// man has had his tick). A GDScript packed array is one array however many
@@ -33,6 +75,9 @@ pub struct GroundView {
     /// base, ford, trench, crater, rubble, riprap, woods
     cells: [PackedByteArray; 7],
     slopes: PackedFloat32Array,
+    /// (where cells' and slopes' elements are: Span)
+    cell_spans: [Span<u8>; 7],
+    slope_span: Span<f32>,
     /// the map has a landform (Soldier._ground asks the ground every tick)
     hilly: bool,
     /// whether hold_heights has been called since the rest was held
@@ -43,6 +88,9 @@ pub struct GroundView {
     dn: i64,
     dres: f64,
     deck: PackedByteArray,
+    /// (where heights' and deck's elements are: Span)
+    height_span: Span<f32>,
+    deck_span: Span<u8>,
     /// World._trench_hash: the trench works in each 16 m square
     trenches: VarDictionary,
     scell: f64,
@@ -363,16 +411,16 @@ impl GroundView {
     /// bridge's deck or by trench works (the scripts decide those), or with
     /// no heights held.
     pub(crate) fn height(&self, p: Vector3) -> Option<f64> {
-        if !self.held || self.heights.is_empty() || self.trench_works(p) {
+        if !self.held || self.height_span.len == 0 || self.trench_works(p) {
             return None;
         }
-        let deck = self.deck.as_slice();
+        let deck = self.deck_span.get();
         if !deck.is_empty() && deck[self.idx(p)] == 1 {
             return None;
         }
         Some(
             Heights {
-                dh: self.heights.as_slice(),
+                dh: self.height_span.get(),
                 dn: self.dn,
                 h: self.h,
                 dres: self.dres,
@@ -407,15 +455,15 @@ impl GroundView {
             return None;
         }
         let [base, ford, trench, crater, rubble, riprap, woods] = [
-            &self.cells[0],
-            &self.cells[1],
-            &self.cells[2],
-            &self.cells[3],
-            &self.cells[4],
-            &self.cells[5],
-            &self.cells[6],
+            &self.cell_spans[0],
+            &self.cell_spans[1],
+            &self.cell_spans[2],
+            &self.cell_spans[3],
+            &self.cell_spans[4],
+            &self.cell_spans[5],
+            &self.cell_spans[6],
         ]
-        .map(|x| x.as_slice());
+        .map(|x| x.get());
         let i = self.idx(p);
         if trench[i] > 0 || trench[self.idx(ahead)] > 0 {
             return Some(Look {
@@ -441,7 +489,7 @@ impl GroundView {
             b
         };
         debug_assert!(kind != TRENCH);
-        let slopes = self.slopes.as_slice();
+        let slopes = self.slope_span.get();
         let slope = if slopes.is_empty() {
             0.0
         } else {
@@ -543,6 +591,8 @@ impl GroundView {
         self.h = h;
         self.cells = cells;
         self.slopes = slopes;
+        self.cell_spans = std::array::from_fn(|k| Span::of(self.cells[k].as_slice()));
+        self.slope_span = Span::of(self.slopes.as_slice());
         self.hilly = hilly;
         self.trenches = trenches;
         self.scell = scell;
@@ -565,6 +615,8 @@ impl GroundView {
             self.dn = dn;
             self.dres = dres;
             self.deck = deck;
+            self.height_span = Span::of(self.heights.as_slice());
+            self.deck_span = Span::of(self.deck.as_slice());
         }
     }
 
@@ -572,6 +624,10 @@ impl GroundView {
     #[func]
     fn release(&mut self) {
         self.held = false;
+        self.cell_spans = Default::default();
+        self.slope_span = Span::default();
+        self.height_span = Span::default();
+        self.deck_span = Span::default();
         self.cells = Default::default();
         self.slopes = PackedFloat32Array::new();
         self.lent = false;
