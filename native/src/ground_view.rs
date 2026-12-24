@@ -429,10 +429,12 @@ impl GroundView {
         )
     }
 
-    /// Nav's cells, while held.
-    pub(crate) fn nav(&self) -> Option<Gd<NavCells>> {
+    /// Nav's cells, while held. (Lent, not a handle of the caller's own: a
+    /// new handle is two calls into the engine to count it and two more to
+    /// drop it, and a man's step asks for them every tick.)
+    pub(crate) fn nav(&self) -> Option<&Gd<NavCells>> {
         if self.held {
-            self.nav.clone()
+            self.nav.as_ref()
         } else {
             None
         }
