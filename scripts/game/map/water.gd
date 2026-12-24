@@ -290,7 +290,7 @@ class Raster:
 				var i := row + x
 				if b < dh[i] and (b < level or span[i] == 0):
 					dh[i] = b
-					if listing and seen[i] == 0:
+					if seen[i] == 0:
 						seen[i] = 1
 						changed.append(i)
 			return
@@ -364,22 +364,32 @@ func _pass(res: int, carving: bool, span: PackedByteArray, quays: PackedByteArra
 	# What the bands write, each made this pass's own here and now: written
 	# while something else still shares it, an array is copied first, and the
 	# bands must not all start doing that at once. The terrain's heights and
-	# kinds are copied outright, and the copies put in their place once the
-	# bands are done: the terrain's own arrays are read meanwhile on other
-	# threads (a client lays its ground on a worker while its view hands the
-	# heights to native code each frame), and each such read shares them
-	# again for a moment; a band writing just then copied the array under the
-	# others' feet, a crash now and then (water.gd's _write, signal 11).
+	# kinds are copied outright, and what the bands changed in the copy is
+	# written back into the terrain's own once they are done, on this thread
+	# alone: the terrain's arrays are read meanwhile on other threads (a client
+	# lays its ground on a worker while its view hands the heights to native
+	# code each frame), and each such read shares them again for a moment; a
+	# band writing just then copied the array under the others' feet, a crash
+	# now and then (water.gd's _write, signal 11). (Written back, not swapped
+	# for the copy: what holds the terrain's arrays keeps seeing them.)
+	# (a duplicate shares the original's memory till it's first written: so it
+	# is written here, on this thread, and is the bands' own from then on)
 	var dh: PackedFloat32Array = tm.dh.duplicate() if carving else PackedFloat32Array()
 	var base: PackedByteArray = PackedByteArray() if carving else tm.base.duplicate()
 	var dk := deck
 	var mb := _mbytes
-	if not carving:
+	if carving:
+		dh[0] = dh[0]
+	else:
+		base[0] = base[0]
 		dk[0] = dk[0]
 		if not mb.is_empty():
 			mb[0] = mb[0]
-	if listing:
-		seen[0] = seen[0]
+	if carving and not listing:
+		# (the samples lowered are listed all the same, to be written back)
+		seen.resize(n * n)
+		seen.fill(0)
+	seen[0] = seen[0]
 	var rows := ceili(float(n) / BANDS)
 	var bands: Array = []
 	for b in BANDS:
@@ -416,13 +426,19 @@ func _pass(res: int, carving: bool, span: PackedByteArray, quays: PackedByteArra
 		bands.append(r)
 	var task := WorkerThreadPool.add_group_task(func(b: int) -> void: (bands[b] as Raster).run(), bands.size(), -1, true, "Water")
 	WorkerThreadPool.wait_for_group_task_completion(task)
-	if carving:
-		tm.dh = dh
-	else:
-		tm.base = base
 	var changed := PackedInt32Array()
 	for r: Raster in bands:
 		changed.append_array(r.changed)
+	if carving:
+		var to_dh: PackedFloat32Array = tm.dh
+		for i in changed:
+			to_dh[i] = dh[i]
+		if not listing:
+			return PackedInt32Array()
+	else:
+		var to_base: PackedByteArray = tm.base
+		for i in changed:
+			to_base[i] = base[i]
 	return changed
 
 
