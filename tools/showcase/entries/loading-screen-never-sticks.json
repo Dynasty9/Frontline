@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/loading-screen-never-sticks.md",
+  "summary": "The loading screen waits 12 seconds at most for the last of the view, then shows the battle.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A limit on a wait: there is nothing to picture.",
+  "source_ref": "dines/project-thread-2kprm2",
+  "sources": [],
+  "output": null
+}

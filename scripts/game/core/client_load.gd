@@ -41,6 +41,18 @@ var _ground_water: WaterMap  # the water laid out off the main thread, then hand
 var _landform_laid := false  # the landform went in on the main thread (native), not on the ground's worker
 var ground_part := 0  # (loading) which part of _ground_done is next
 var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last
+var _held_from := {}  # (FL_DEBUG_LOAD) and when it began to
+## (loading) How long the load has waited on the view (_load_done's holds), and
+## whether it has given up on it: the holds keep things from popping in after
+## the curtain lifts, but none may keep the loading screen up for ever. Past
+## HOLD_MAX_MS the battle is shown as it stands and the rest follows. A frame
+## counts for HOLD_FRAME_MS at most: a hidden window may draw none for minutes,
+## and nothing was being built then.
+var _hold_ms := 0
+var _hold_last := 0
+var gave_up := false
+const HOLD_MAX_MS := 12000
+const HOLD_FRAME_MS := 1000
 var _lf_last := 0  # (FL_DEBUG_LOAD profiling) when the last warming frame began
 
 # (client, loading) The roads' ribbons worked out ahead of the ground, on a
@@ -473,8 +485,16 @@ func _ground_part_ms(what: String, t0: int) -> void:
 
 ## (loading) Whether the load waits on this, noted.
 func _held(what: String, waits: bool) -> bool:
+	if waits and not gave_up and _hold_ms > HOLD_MAX_MS:
+		gave_up = true
+		push_warning("The loading screen waited %.0f s for the view (%s): showing the battle without it." % [HOLD_MAX_MS / 1000.0, what])
+	if gave_up:
+		return false
 	if waits:
-		_load_held[what] = Time.get_ticks_msec()
+		var now := Time.get_ticks_msec()
+		_load_held[what] = now
+		if not _held_from.has(what):
+			_held_from[what] = now
 		var label := "Preparing " + what.get_slice(":", 0)
 		if what == "light probes":
 			label = "Lighting terrain · %d tiles prepared" % w.atmo.light_probes.laid
@@ -483,6 +503,10 @@ func _held(what: String, waits: bool) -> bool:
 
 
 func _load_done() -> void:
+	var now := Time.get_ticks_msec()
+	if _hold_last > 0:
+		_hold_ms += mini(now - _hold_last, HOLD_FRAME_MS)
+	_hold_last = now
 	w._try_focus()
 	# the grass (its worker works out where nothing grows, the longest single
 	# job) set going with the rest, from the first frame the load waits: on
@@ -494,8 +518,7 @@ func _load_done() -> void:
 		return
 	if _held("soldiers", w.soldier_view != null and w.soldier_view.warming()):
 		return
-	if w.structure_view != null and w.structure_view.warming():
-		_held("scenery: " + w.structure_view.why, true)
+	if w.structure_view != null and w.structure_view.warming() and _held("scenery: " + w.structure_view.why, true):
 		return
 	if _held("street furniture", w._decor_node != null and w._decor_node.warming()):
 		return
@@ -507,7 +530,7 @@ func _load_done() -> void:
 	# the field in front of the camera filled in and the paths and yards it
 	# lays into the ground (its wear map) appeared a second or two into the
 	# battle
-	if w.atmo != null and w.atmo.grass != null and not w.atmo.grass.early:
+	if w.atmo != null and w.atmo.grass != null and not w.atmo.grass.early and not gave_up:
 		w.atmo.grass.early = true
 		w.atmo.grass.set_process(true)
 		return
@@ -516,7 +539,7 @@ func _load_done() -> void:
 	if OS.has_environment("FL_DEBUG_LOAD"):
 		var last := []
 		for k: String in _load_held:
-			last.append("%s %.1f s" % [k, (int(_load_held[k]) - w._load_started) / 1000.0])
+			last.append("%s %.1f s (for %.1f s)" % [k, (int(_load_held[k]) - w._load_started) / 1000.0, (int(_load_held[k]) - int(_held_from[k])) / 1000.0])
 		print("LOAD view: last waited on: " + ", ".join(last))
 	w.loaded = true
 	w._load_mark("client ready")
