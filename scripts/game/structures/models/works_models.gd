@@ -1053,6 +1053,15 @@ static func _modelled(model: Node3D, weapon: String, looks: Dictionary, at: Tran
 ## the left, and bombs laid out ready on their crates beside the gunner.
 static func _mortar(model: Node3D, rebel: bool, rng: RandomNumberGenerator) -> void:
 	var tube_col := OD_DARK if not rebel else Color(0.24, 0.27, 0.2)
+	# the round baseplate, its spades' ribs across it, and the breech end of the
+	# tube standing in it (matt: polished steel took the whole sky's white)
+	var base := Vector3(0, 0.05, 0.25)
+	_mk(model, Res.cyl(0.27, 0.31, 0.06, 20), "rubber", base, Vector3.ZERO, null)
+	_mk(model, Res.cyl(0.1, 0.13, 0.05, 12), "rubber", base + Vector3(0, 0.04, 0), Vector3.ZERO, null)
+	for i in 8:
+		var a := TAU * i / 8.0
+		_mk(model, Res.box(Vector3(0.022, 0.035, 0.19)), "rubber", base + Vector3(sin(a) * 0.17, 0.04, cos(a) * 0.17), Vector3(0, a, 0), null)
+	_rod(model, MORTAR_SOCKET, MORTAR_SOCKET + MORTAR_AXIS * 0.24, 0.047, "paint", tube_col, 12)
 	# (modelled so its tube lies on MORTAR_AXIS from MORTAR_SOCKET: the crew's hands go there)
 	_modelled(model, "mortar", {"paint": ["paint", tube_col], "metal": ["gunmetal_w", null]}, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.08)))
 	# bombs laid out on their crates beside him, and more in the open crate
