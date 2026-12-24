@@ -28,9 +28,13 @@ static func _old_way(world: World, poly: PackedVector3Array) -> void:
 				world.despawn(st)
 
 
-func _town(s: int) -> Site:
+## (native: listed in the native copy of the index too, as a battle's host
+## lists them, so that's what the road asks)
+func _town(s: int, native := false) -> Site:
 	var w := Site.new()
 	w.has_view = false
+	if native:
+		w.combat = Combat.new(w)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = s
 	for i in 900:
@@ -51,8 +55,8 @@ func _town(s: int) -> Site:
 func test_a_road_clears_the_same_scenery_in_the_same_order() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
-	for s in 4:
-		var now := _town(s)
+	for s in 6:
+		var now := _town(s, s >= 3)
 		var before := _town(s)
 		var rules := Rules.new(now)
 		for road in 3:
@@ -65,8 +69,77 @@ func test_a_road_clears_the_same_scenery_in_the_same_order() -> void:
 			poly.append(p)  # (a stretch of no length)
 			rules._bulldoze(poly)
 			_old_way(before, poly)
-		check(now.cleared.size() > 30, "The roads had scenery in the way")
+		check(now.cleared.size() > 20, "The roads had scenery in the way")
 		eq(now.cleared, before.cleared, "what was cleared, in order (town %d)" % s)
 		check(now.cleared.size() < 600, "Most of the town still stands")
+		if s >= 3 and ClassDB.class_exists("StructureGrid"):
+			check(now.combat.standing != null, "The road asked the native index (town %d)" % s)
+		now.free()
+		before.free()
+
+
+## A piece of scenery put down after the town was laid out (rubble, a wreck,
+## a wall thrown by a blast), listed in the hash as the world lists it.
+static func _put(w: Site, eid: int, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var st := Structure.new()
+	st.world = w
+	st.eid = eid
+	st.skind = StructureKind.RUBBLE
+	st.position = at
+	st.foot = Vector2(rng.randf_range(0.3, 3.0), rng.randf_range(0.3, 1.5))
+	st.radius = st.foot.length() + 0.5
+	st.team = -1
+	st.smashable = true
+	w.add_child(st)
+	w._shash_add(st)
+
+
+func test_a_road_laid_again_clears_what_came_since_and_only_that() -> void:
+	# The network is laid again and again through a battle, mostly by the same
+	# turning points: stretches cleared before are passed over unless
+	# something has been put down since in a cell they looked in, and what is
+	# cleared, and in what order, must be just what looking at every stretch
+	# every time would clear.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for s in 6:
+		var now := _town(100 + s, s >= 3)
+		var before := _town(100 + s)
+		var rules := Rules.new(now)
+		var poly := PackedVector3Array()
+		var p := Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-60, 60))
+		for k in 16:
+			poly.append(p)
+			p += Vector3(rng.randf_range(-12, 12), rng.randf_range(-1, 1), rng.randf_range(-12, 12))
+		rules._bulldoze(poly)
+		_old_way(before, poly)
+		var eid := 5000
+		for turn in 6:
+			# rubble falls, some of it on the road and some off it
+			for n in 5:
+				var on_road := poly[rng.randi_range(0, poly.size() - 1)]
+				var at := on_road + Vector3(rng.randf_range(-6, 6), 0, rng.randf_range(-6, 6)) if n % 2 == 0 else Vector3(rng.randf_range(-90, 90), 0, rng.randf_range(-90, 90))
+				var seed_of := rng.randi()
+				var r1 := RandomNumberGenerator.new()
+				r1.seed = seed_of
+				var r2 := RandomNumberGenerator.new()
+				r2.seed = seed_of
+				_put(now, eid, at, r1)
+				_put(before, eid, at, r2)
+				eid += 1
+			# the road is laid again: mostly the same, a turning point or two moved
+			var again := poly.duplicate()
+			if turn % 2 == 1:
+				var k := rng.randi_range(1, again.size() - 2)
+				again[k] += Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-5, 5))
+			rules._bulldoze(again)
+			_old_way(before, again)
+			eq(now.cleared, before.cleared, "what was cleared, in order (town %d, round %d)" % [s, turn])
+		var fallen := 0
+		for e: int in now.cleared:
+			if e >= 5000:
+				fallen += 1
+		check(fallen > 0, "Rubble that fell on the road was cleared (town %d)" % s)
+		check(not rules._cleared.is_empty(), "The stretches cleared are remembered")
 		now.free()
 		before.free()

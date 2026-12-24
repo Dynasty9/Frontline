@@ -203,6 +203,12 @@ func client_loading() -> bool:
 
 const SCELL := 16.0
 var _shash := {}
+## How many times a structure has been listed in the index (_shash_add), and
+## for each cell the count when something was last listed there: a lorry's
+## road cleared once needs looking over again only where something has come
+## since (Rules._bulldoze).
+var _shash_filed := 0
+var _shash_filed_at := {}
 var _house_hash := {}
 var _trench_hash := {}
 ## The ground as the soldiers' native walking step reads it (bind_ground).
@@ -2501,7 +2507,9 @@ func _shash_cells(e: Structure) -> Array:
 
 func _shash_add(e: Structure) -> void:
 	e.hash_cells = _shash_cells(e)
+	_shash_filed += 1
 	for k: Variant in e.hash_cells:
+		_shash_filed_at[k] = _shash_filed
 		var a: Variant = _shash.get(k)
 		if a == null:
 			a = []
