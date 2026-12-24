@@ -363,15 +363,18 @@ func _pass(res: int, carving: bool, span: PackedByteArray, quays: PackedByteArra
 		pz.append(float(p.s))
 	# What the bands write, each made this pass's own here and now: written
 	# while something else still shares it, an array is copied first, and the
-	# bands must not all start doing that at once.
-	var dh: PackedFloat32Array = tm.dh
-	var base: PackedByteArray = tm.base
+	# bands must not all start doing that at once. The terrain's heights and
+	# kinds are copied outright, and the copies put in their place once the
+	# bands are done: the terrain's own arrays are read meanwhile on other
+	# threads (a client lays its ground on a worker while its view hands the
+	# heights to native code each frame), and each such read shares them
+	# again for a moment; a band writing just then copied the array under the
+	# others' feet, a crash now and then (water.gd's _write, signal 11).
+	var dh: PackedFloat32Array = tm.dh.duplicate() if carving else PackedFloat32Array()
+	var base: PackedByteArray = PackedByteArray() if carving else tm.base.duplicate()
 	var dk := deck
 	var mb := _mbytes
-	if carving:
-		dh[0] = dh[0]
-	else:
-		base[0] = base[0]
+	if not carving:
 		dk[0] = dk[0]
 		if not mb.is_empty():
 			mb[0] = mb[0]
@@ -413,6 +416,10 @@ func _pass(res: int, carving: bool, span: PackedByteArray, quays: PackedByteArra
 		bands.append(r)
 	var task := WorkerThreadPool.add_group_task(func(b: int) -> void: (bands[b] as Raster).run(), bands.size(), -1, true, "Water")
 	WorkerThreadPool.wait_for_group_task_completion(task)
+	if carving:
+		tm.dh = dh
+	else:
+		tm.base = base
 	var changed := PackedInt32Array()
 	for r: Raster in bands:
 		changed.append_array(r.changed)
