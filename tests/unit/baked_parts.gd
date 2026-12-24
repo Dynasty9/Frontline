@@ -56,3 +56,20 @@ func test_faces_are_wound_with_their_normals() -> void:
 				if face.dot(n[i[t]]) > 0.1:
 					wrong += 1
 		eq(wrong, 0, "%s: faces lit from inside" % gun)
+
+
+func test_clutter_stands_on_the_ground_and_stays_light() -> void:
+	for file in DirAccess.get_files_at("res://assets/clutter"):
+		if not file.ends_with(".res"):
+			continue
+		var parts := BakedParts.of("res://assets/clutter/" + file)
+		check(not parts.is_empty(), "%s: loads" % file)
+		var count := 0
+		var low := INF
+		for stuff: String in parts:
+			var arrays: Array = (parts[stuff] as Mesh).get_meta(&"src")
+			count += (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+			for v in arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+				low = minf(low, v.y)
+		check(count <= 600, "%s: %d triangles" % [file, count])
+		check(low > -0.001 and low < 0.6, "%s: stands at %.3f" % [file, low])

@@ -32,6 +32,8 @@ func _bake(model: String, spec: Dictionary, sources: String) -> void:
 	var parts := {}
 	var line := ""
 	for name: String in spec["parts"]:
+		if name in spec.get("drop", []):
+			continue  # (wire too thin to come out whole: built in code)
 		var part := _part(corners, normals, made, name)
 		if part.is_empty():
 			continue
