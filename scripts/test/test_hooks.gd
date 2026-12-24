@@ -246,14 +246,14 @@ func _bot_cmds() -> void:
 func _model_sheet_tick() -> void:
 	var spec := String(args["model-sheet"])
 	var keys: Array[String] = []
-	# (a family's models are listed in its builder, scripts/game/vehicles/vm_<family>.gd;
+	# (a family's models are listed in its builder, scripts/game/vehicles/models/vm_<family>.gd;
 	# the fixed-wing ones span several builders, which VehicleModels gathers)
 	if spec in ["nato", "csat", "usarmy", "russia", "indep", "civ", "heli", "boat"]:
-		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/vm_%s.gd" % spec).KEYS)
+		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/models/vm_%s.gd" % spec).KEYS)
 	elif spec == "plane":
-		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/vehicle_models.gd").plane_keys())
+		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/models/vehicle_models.gd").plane_keys())
 	elif spec == "all":
-		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/vehicle_models.gd").family_keys())
+		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/models/vehicle_models.gd").family_keys())
 	else:
 		for k in spec.split(","):
 			keys.append(k)
@@ -441,7 +441,7 @@ func _demo_hooks() -> void:
 		main.set_meta("modeled", true)
 		var x := -12.0
 		for mk in String(args["model-test"]).split(","):
-			var vm: Variant = GameScripts.load_script("res://scripts/game/vehicles/vehicle_models.gd").build(mk, 0, 7)
+			var vm: Variant = GameScripts.load_script("res://scripts/game/vehicles/models/vehicle_models.gd").build(mk, 0, 7)
 			world.add_child(vm.root)
 			vm.root.position = world.cam.focus_pos + Vector3(x, float(args.get("model-y", 1.5)), 0)
 			x += 24.0

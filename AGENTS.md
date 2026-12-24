@@ -19,7 +19,10 @@ scripts/game/                  the game itself, one folder per part of it (a new
   combat/                      combat (server ballistics, sight lines, explosions), projectile, air and missile defence, nuke, paradrop
   soldiers/                    the soldier (soldier*.gd: simulation, behaviour tree soldier_brain.gd, procedural model), squads
                                (squad_brain.gd: drills, morale; tactics.gd), rigs, mocap, ragdolls, personality, veterancy
-  vehicles/                    vehicles: driving, crews (vehicle_brain.gd), models (vehicle_models.gd + vm_*.gd), flight models
+  vehicles/                    vehicle.gd and what every vehicle does: driving, crews (vehicle_brain.gd), gunnery, carrying men,
+                               supply runs, the roster (vehicle_roster.gd); models/ what they look like (vehicle_models.gd
+                               dispatches to the vm_*.gd family builders, vehicle_*.gd shared parts); air/ helicopters, planes
+                               and drones (flight models, pilots, fast ropes, sling loads); sea/ boats and warships
   structures/                  structure.gd and its views; models/ what each kind looks like (StructureModels maps kind to builder);
                                building_*.gd shared building construction: BuildingKit, materials, walls,
                                roofs, openings, fittings, wire (docs/building-components.md); trenches, bridges, docks, vantage points
@@ -28,7 +31,7 @@ scripts/game/                  the game itself, one folder per part of it (a new
                                its star shells, commander_pings.gd its answers to allies' pings; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans;
                                delegation, behaviour trees (bt.gd), cover
   nav/                         nav.gd, hnav.gd, nav_raster.gd, foot_grid.gd: pathfinding grids (HPA*) and where a man can step
-  map/                         mapgen.gd map generation and the --scenario test setups; towngen.gd the town; terrain.gd ground kinds
+  map/                         mapgen.gd map generation; test_scenarios.gd the --scenario test setups; towngen.gd the town; terrain.gd ground kinds
                                and cover map; water.gd the water (water_view.gd how it looks); woodland, grass, wildlife
   weather/                     atmosphere (sky, ground, rain, snow), time of day, clouds, fog, lightning, weather grid
   fx/                          effects: vfx.gd, fx.gd (GunFx), round trails and smoke screens (projectile_fx.gd), fires (ground_fires.gd draws grass fires), craters (craters.gd), strike smoke (strike_plumes.gd), vehicle dust, bow spray and rotor wash (vehicle_fx.gd), collapses (collapse_fx.gd), cook-offs (cook_off_fx.gd), how fires look (fire_views.gd), sinking boats, flares, smoke, battle scars

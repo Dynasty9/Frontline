@@ -1627,7 +1627,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   doesn't move under the mouse while it's being dragged.
 
 **Vehicles** (`vehicle.gd`, `vehicle_brain.gd`, `vehicle_roster.gd`, `drone.gd`, `projectile.gd`)
-- **The core vehicles rebuilt** (`vehicles/vm_core.gd`): the M1A2 SEP Abrams, a worn T-55A, Hilux technicals (DShK
+- **The core vehicles rebuilt** (`vehicles/models/vm_core.gd`): the M1A2 SEP Abrams, a worn T-55A, Hilux technicals (DShK
   or ZU-23-2 in the bed), the M1151 Humvee, the M2A3 Bradley, the BTR-80, the AH-64D Apache and the UH-60 Black
   Hawk - sloped armour, skirts, sights, stowage, rust and dents, each in its side's camouflage.
 - **Sling loads.** Select a lift helicopter and right-click one of your vehicles. A ring marks the load on the ground. The helicopter flies over, hovers, hooks
@@ -1639,7 +1639,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   its original sightline when the helicopter releases the vehicle. The AI uses its lift helicopters to ferry vehicles sitting idle far behind the lines up to its front.
 - **Boats and ships** (built at the **Boat Dock**, which goes on the shore of the sea or the river facing open
   water, on your own half of the map). Coalition: the RHIB (six men, fast, unarmed), the Speedboat Minigun
-  (armoured riverine craft, 40 mm GMG, a squad aboard) and the **Patrol Ship** (`vehicles/vm_ships.gd`, a Mk VI
+  (armoured riverine craft, 40 mm GMG, a squad aboard) and the **Patrol Ship** (`vehicles/models/vm_ships.gd`, a Mk VI
   with a stabilised 25 mm). Rebels: an armed motorboat (PKM, four men), the Speedboat HMG and the **Gun
   Trawler** (a converted steel fishing boat with a ZU-23-2 on the foredeck). Boats find their way on their own
   grid of open water (shallows only to nose in to a beach; the low bridge stops them), sit in the water at
@@ -1677,7 +1677,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the fire, foam boiling up along her as the air comes out, and leaves a rainbowed oil slick with wreckage
   drifting in it; whoever's aboard swims for the nearest bank. Shells landing in the water throw up a column of
   spray and leave a ring of foam spreading on the surface instead of a crater; bullets kick up white spouts.
-- **Warships and torpedoes** (`vehicles/warship.gd`, models in `vehicles/vm_warships.gd`; the sea branch's top
+- **Warships and torpedoes** (`vehicles/sea/warship.gd`, models in `vehicles/models/vm_warships.gd`; the sea branch's top
   steps). Three bigger hulls for each side, scaled down to the battle's sea (a cruiser 66 m, a battleship 92 m)
   with their fittings at full size:
   - **Torpedo Boat** (Coalition: a Norrköping-type fast attack craft with a 40 mm; CSAT: a Shershen with a 30 mm):

@@ -1,5 +1,5 @@
-// What each scenario about the ground and what's built on it (mapgen.gd
-// scenario(): towns, fire, works, guns, and the set pieces kept for looking
+// What each scenario about the ground and what's built on it (test_scenarios.gd:
+// towns, fire, works, guns, and the set pieces kept for looking
 // at) is there to show, as an expectation: run with its seed, it must still
 // happen. See lib/expect.mjs for how a row works, and docs/DEVELOPMENT.md
 // ("Scenario expectations") for how to add one.
@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { scenarioTests, dist } from "./lib/expect.mjs";
 
 // The cache scenario prints who the Coalition sees under the camouflage net and
-// out in the open, and who has filled up from the cache (mapgen.gd). The games
+// out in the open, and who has filled up from the cache (test_scenarios.gd). The games
 // this file starts inherit it; only that scenario looks.
 process.env.FL_DEBUG_WORKS = "1";
 
