@@ -1560,8 +1560,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   slams into it with a hit and a glint, your rating fills its bar and its word lands, then the report rises into
   place (click to skip). Every tab comes in row by row on cut-cornered glass: numbers count up with a tick, the
   head-to-head bars open out from the middle, rating dials and bars fill, honours land one at a time as medals
-  with a sweep of light, and the timeline's lines draw themselves across. The sounds are synthesised like the
-  rest: a whoosh, the ticks, the impact, the medal chime. The menu's account card, Service Record and sign-in
+  with a sweep of light, and the timeline's lines draw themselves across. It has sounds of its
+  own: a whoosh, the ticks, the impact, the medal chime. The menu's account card, Service Record and sign-in
   share the look.
 - A selected squad shows each man's watch sector as a faint wedge on the ground, so you can see its all-round
   cover and any gap. An attack that goes firm against a stronger enemy raises an alert with its grid reference
@@ -2922,7 +2922,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   They can be killed, only for the eye: every shot's path is tested against the animals round it (group first,
   then each), and a round through one, or a blast close by, kills it in a puff of blood and feathers - the round
   flies on as it would have. Birds tumble out of the air, the dead lie on their sides where they fell (up to 30,
-  cleared out of sight later), fish stunned by a shell in the water float up belly-up. Synthesised calls: birdsong, a coo, caws, a gull's cry, a
+  cleared out of sight later), fish stunned by a shell in the water float up belly-up. Calls: birdsong, a coo, caws, a gull's cry, a
   squeak, the splash of a fish or a dolphin. Only the camera's surroundings are alive: whatever falls behind is
   moved on ahead out of sight (birds fly in), so the cost doesn't grow with the map. Each kind is one MultiMesh
   written in one go a frame, with wings, tails and flukes moved in the shader; groups off the screen aren't
