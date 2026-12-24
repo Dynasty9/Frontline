@@ -3,12 +3,6 @@ Initialize godot-rust (API v4.6.stable.official, runtime v4.8.stable.official, s
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M4 Pro (Apple9)
 
-launch.py: stopped after 900 s
-machine_queue: render slot free, starting Frontline shots buildings after
-Initialize godot-rust (API v4.6.stable.official, runtime v4.8.stable.official, safeguards balanced)
-Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
-Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M4 Pro (Apple9)
-
 BUILDING_CAPTURE low_wall_stone
 BUILDING_CAPTURE tall_wall
 BUILDING_CAPTURE church
