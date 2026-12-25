@@ -389,7 +389,10 @@ var stance: int = Stance.AUTO:
 	set(v):
 		stance = v
 		body.standing = false
-var roe: int = Roe.FREE
+var roe: int = Roe.FREE:
+	set(v):
+		roe = v
+		body.standing = false
 var fired_on_t := -99.0  # the last round that cracked past him or hit him
 # downtime
 var calm_t := 0.0
@@ -419,6 +422,8 @@ var target: Entity = null:
 	set(v):
 		target = v
 		body.has_target = v != null
+		body.set_mark((v as Soldier).body if v is Soldier else null, v if v is Vehicle or v is Structure else null)
+		body.no_los_till = los_t if v != null and v == los_ent and not los_ok else -1.0
 var forced_target: Entity = null:
 	set(v):
 		forced_target = v
@@ -1388,6 +1393,7 @@ func sim_after_upkeep(dt: float, bits: int) -> void:
 ## stood and turned where he was to, or taken his step (`moving`), and it's his
 ## weapon that needs his script.
 func sim_from_weapon(dt: float, moving: bool) -> void:
+	_shuffle = false  # (his body doesn't step aside for him)
 	_arms_tick_work(body.get_rest_dt(), moving)
 	_tick_over(dt)
 
@@ -1674,7 +1680,10 @@ func _before_fight(dt: float) -> float:
 		_task_tick(dt)
 		return 0.0
 	# on no task, as most men are: he fights as his squad does
-	return _fight_dt(dt)
+	var fight_dt := _fight_dt(dt)
+	if fight_dt <= 0.0 and native_carry and _sector != Vector3.ZERO and calm_t == 0.0 and idle_act == 0 and not body.get_moving():
+		_stand_on(false)  # (what he has just thought over changes nothing yet)
+	return fight_dt
 
 
 ## A removed crossing must not leave a living man walking along the riverbed,
@@ -2028,6 +2037,8 @@ func _has_los_now(e: Entity) -> bool:
 			los_ok = world.combat.clear_line(eye_pos(), e.position)
 		else:
 			los_ok = world.combat.can_see_from(eye_pos(), e, get_exclude())
+		if e == target:
+			body.no_los_till = los_t if not los_ok else -1.0
 	return los_ok
 
 
@@ -2743,7 +2754,7 @@ func _stand_on(stepping: bool) -> void:
 		return
 	var off := Defs.flat(cover_pos - at).length()
 	body.may_stand(at, base_y + _gy, _sector, 8.0 * drive, _gy_rev, _gy_t, water.version if water != null else -1,
-			int(off > 0.02 and off < 0.9) | int(_sep != Vector3.ZERO) << 1 | int(_prone_retry > 0.0) << 2 | int(_watching) << 3)
+			int(off > 0.02 and off < 0.9) | int(_sep != Vector3.ZERO) << 1 | int(_prone_retry > 0.0) << 2 | int(_watching) << 3 | int(roe == Roe.FREE) << 4, _peek_from, _up_supp)
 
 
 # (his quiet moments: SoldierDowntime; how a fight changes him: SoldierTemperament)

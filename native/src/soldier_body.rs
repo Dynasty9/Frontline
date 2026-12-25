@@ -109,6 +109,11 @@ const STAND_CROWDED: i32 = 2;
 const STAND_PRONE_WAIT: i32 = 4;
 /// up over the top of his barrier keeping watch (Soldier._watching)
 const STAND_WATCHING: i32 = 8;
+/// he fires at will (Soldier.roe)
+const STAND_FREE: i32 = 16;
+/// as Soldier.DOOR_LOOK, and the side of World.door_cells' squares
+const DOOR_LOOK: f64 = 0.12;
+const DOOR_CELL: f64 = 1.5;
 /// as Soldier.PINS_NOBODY
 const PINS_NOBODY: f64 = 20.0;
 /// as Soldier.SPEEDS
@@ -188,6 +193,10 @@ struct Stand {
     water: i64,
     /// STAND_*
     bits: i32,
+    /// when he came up over his barrier, and the fire about him then
+    /// (Soldier._peek_from, _up_supp)
+    up_from: f64,
+    up_supp: f64,
     /// he's on the move (march): of the rest only `caution` and `base_y` hold
     marches: bool,
     base_y: f64,
@@ -328,6 +337,12 @@ struct Man {
     standing: bool,
     may_stand: bool,
     stand: Stand,
+    /// his target (Soldier.target), if it's a man (his row), or a vehicle or a
+    /// structure; and till when he's known to have no line of sight to it
+    /// (Soldier._has_los_now; -1: he has, or isn't known to)
+    mark: Option<Row>,
+    mark_node: Option<Gd<Node3D>>,
+    no_los_till: f64,
     /// where he is on his route (Soldier.path_i), whether another is on its
     /// way, whether he walks backwards, and when he next looks for a door
     path_i: i64,
@@ -455,6 +470,9 @@ impl Default for Man {
             standing: false,
             may_stand: false,
             stand: Stand::default(),
+            mark: None,
+            mark_node: None,
+            no_los_till: -1.0,
             path_i: 0,
             pending: false,
             backwards: false,
@@ -717,7 +735,25 @@ impl Table {
             && m.reach >= 0.0
             && m.fire_now - after <= 0.0
             && m.suppression < 88.0
-            && (m.has_target || m.gunner || m.deploys || self.covers(m, time))
+            && (m.gunner
+                || m.deploys
+                || self.covers(m, time)
+                // (with only a target he can't see just now, he holds his fire)
+                || (m.has_target && (m.show_blind || time > m.no_los_till)))
+    }
+
+    /// As Soldier._target_valid of his target; None if only his script can say.
+    fn marked(&self, m: &Man) -> Option<bool> {
+        if !m.has_target {
+            return Some(false);
+        }
+        if let Some(r) = m.mark {
+            let o = &self.men[r.slot];
+            return (self.men_gen[r.slot] == r.gen)
+                .then_some(!o.gone && (o.life == LIFE_ALIVE || o.life == LIFE_DOWNED));
+        }
+        let e = m.mark_node.as_ref().filter(|e| e.is_instance_valid())?;
+        e.get("gone").try_to::<bool>().ok().map(|gone| !gone)
     }
 
     /// Covering fire is asked for, of him or his squad, that he may give.
@@ -857,9 +893,17 @@ impl Man {
     /// Whether, at a halt over or round a barrier, his spell of the cover
     /// cycle goes on as it is through this fight tick, whatever he'd fire at
     /// (Soldier._cover_cycle): down till his next look over it or his gun is
-    /// loaded, or up over the top keeping watch. `covers`: there's covering
-    /// fire he might give (Table::covers).
-    fn keeps_cover(&self, dt: f64, time: f64, pinned: bool, covers: bool) -> bool {
+    /// loaded, up over the top keeping watch, or up with something to fire at.
+    /// `covers`: there's covering fire he might give (Table::covers); `marked`:
+    /// Table::marked.
+    fn keeps_cover(
+        &self,
+        dt: f64,
+        time: f64,
+        pinned: bool,
+        covers: bool,
+        marked: Option<bool>,
+    ) -> bool {
         let low = self.show_cover_type == COV_LOW && self.show_cover_h > 0.0;
         if !self.at_cover_now || !(low || self.show_cover_type == COV_LEAN) || self.show_blind {
             return false;
@@ -873,7 +917,19 @@ impl Man {
         if self.stand.bits & STAND_WATCHING != 0 {
             return calm && low && self.show_peek && !self.has_target && !covers;
         }
-        !calm && !self.show_peek && (self.peek_now - dt > 0.0 || self.reload_now > 0.0)
+        if self.show_peek {
+            let wants = self.stand.bits & STAND_FREE != 0 && (covers || marked == Some(true));
+            let drew =
+                self.suppression - self.stand.up_supp > 28.0 && time - self.stand.up_from > 1.1;
+            return low
+                && wants
+                && !drew
+                && !self.deploys
+                && self.peek_now - dt > 0.0
+                && self.reload_now <= 0.0
+                && self.suppression < 88.0;
+        }
+        !calm && (self.peek_now - dt > 0.0 || self.reload_now > 0.0)
     }
 
     /// As Soldier._holding_fire.
@@ -1388,8 +1444,8 @@ struct Now<'a> {
     ground_rev: i64,
     hilly: bool,
     water: i64,
-    /// there are doors about (World.door_cells)
-    doors: bool,
+    /// the squares doors are in (World.door_cells)
+    doors: &'a VarDictionary,
     /// PhysicsDirectSpaceState3D
     space: &'a Gd<Object>,
 }
@@ -1438,16 +1494,13 @@ fn stand(slot: usize, now: &Now) -> i64 {
             if s.bits & STAND_CREEPS != 0 {
                 return None;
             }
-            if since > 1.0 && m.show_cover_type != COV_LEAN {
-                if m.show_peek && m.has_target {
-                    return None; // (whether he's still a target)
-                }
+            if since > 1.0 && m.show_cover_type != COV_LEAN && !(m.show_peek && t.marked(m)?) {
                 (way, rate) = (m.show_cover_n, 5.0);
             }
-        } else if since > 1.2 && !(m.at_cover_now && m.show_cover_type != COV_NONE) {
-            if m.has_target {
-                return None;
-            }
+        } else if since > 1.2
+            && !(m.at_cover_now && m.show_cover_type != COV_NONE)
+            && !t.marked(m)?
+        {
             (way, rate) = (s.sector, 3.0);
         }
         let pinned = t.pinned(m)?;
@@ -1493,7 +1546,13 @@ fn stand(slot: usize, now: &Now) -> i64 {
         }
         let over = TABLE.with_borrow(|t| {
             let m = &t.men[slot];
-            m.keeps_cover(plan.fight_dt, time, plan.pinned, t.covers(m, time))
+            m.keeps_cover(
+                plan.fight_dt,
+                time,
+                plan.pinned,
+                t.covers(m, time),
+                t.marked(m),
+            )
         });
         let carried = carry(
             slot,
@@ -1601,6 +1660,12 @@ fn pace_of(gone: Vector3, dt: f64) -> Vector3 {
     v
 }
 
+/// World.door_cell
+fn door_cell(p: Vector3) -> Vector2i {
+    let cell = |v: f32| (f64::from(v) / DOOR_CELL).floor() as i32;
+    Vector2i::new(cell(p.x), cell(p.z))
+}
+
 /// Whether he's on a cell of water or shallows at `p` (Soldier._on_water_cell);
 /// None with no ground held.
 fn wet(p: Vector3) -> Option<bool> {
@@ -1615,19 +1680,19 @@ fn march(slot: usize, now: &Now) -> i64 {
     let (dt, time) = (now.dt, now.time);
     let plan = TABLE.with_borrow_mut(|t| {
         let m = &t.men[slot];
-        if m.every_now == 0
-            || m.needs_script(dt)
-            || !m.moving
-            || m.mounted
-            || m.hesit_t > 0.0
-            || (now.doors && time > m.door_t)
-        {
+        if m.every_now == 0 || m.needs_script(dt) || !m.moving || m.mounted || m.hesit_t > 0.0 {
             return None;
         }
         let pinned = t.pinned(m)?;
         let me = m.me.clone()?;
         let from = me.get_position();
         if now.water >= 0 && wet(from) != Some(false) {
+            return None;
+        }
+        // (a door in his way is one listed under the square he stands on; with
+        // none there his look for one is over: Soldier._move_tick_work)
+        let looks = time > m.door_t && !now.doors.is_empty();
+        if looks && now.doors.contains_key(&door_cell(from).to_variant()) {
             return None;
         }
         let m = &mut t.men[slot];
@@ -1638,9 +1703,10 @@ fn march(slot: usize, now: &Now) -> i64 {
         let flags =
             if m.pending { WALK_PENDING } else { 0 } | if m.backwards { WALK_BACKWARDS } else { 0 };
         let step = (m.path_i, flags, m.speed(time), m.stand.base_y, m.gy, m.gy_t);
-        Some((me, pinned, m.rest_dt, m.vaulting, step))
+        Some((me, pinned, m.rest_dt, m.vaulting, looks, step))
     });
-    let Some((me, pinned, fight_dt, vaulting, (path_i, flags, speed, base_y, gy, gy_t))) = plan
+    let Some((me, pinned, fight_dt, vaulting, looks, (path_i, flags, speed, base_y, gy, gy_t))) =
+        plan
     else {
         return MEN_TICK;
     };
@@ -1648,6 +1714,10 @@ fn march(slot: usize, now: &Now) -> i64 {
         return close(slot, now, me.get_position(), false, false, false);
     }
     let walked = walk(slot, path_i, flags, fight_dt, speed, time, base_y, gy, gy_t);
+    if looks && walked & WALKED_VAULT_SET != 0 {
+        // (he got as far as the step: he has looked)
+        TABLE.with_borrow_mut(|t| t.men[slot].door_t = time + DOOR_LOOK);
+    }
     let vaults = walked & WALKED_VAULT_SET != 0 && (walked & WALKED_VAULTING != 0) != vaulting;
     if walked & 7 != WALKED_TRUE || vaults || walked & WALKED_SLIDE != 0 {
         TABLE.with_borrow_mut(|t| t.men[slot].walked = walked);
@@ -1935,6 +2005,7 @@ fn free_row(row: Row, men: bool) {
                 let m = &mut t.men[row.slot];
                 m.me = None;
                 m.path = None;
+                m.mark_node = None;
             }
         }
     });
@@ -1959,6 +2030,7 @@ pub(crate) fn let_go_of_the_engine() {
             for m in t.men.iter_mut() {
                 m.me = None;
                 m.path = None;
+                m.mark_node = None;
             }
         }
     });
@@ -2414,6 +2486,8 @@ pub struct SoldierBody {
     gy_t: PhantomVar<f64>,
     #[var(get = get_gy_rev, set = set_gy_rev)]
     gy_rev: PhantomVar<i64>,
+    #[var(get = get_no_los_till, set = set_no_los_till)]
+    no_los_till: PhantomVar<f64>,
     #[var(get = get_walked, set = set_walked)]
     walked: PhantomVar<i64>,
     #[var(get = get_stood_from, set = set_stood_from)]
@@ -2520,6 +2594,7 @@ impl IRefCounted for SoldierBody {
             gy: PhantomVar::default(),
             gy_t: PhantomVar::default(),
             gy_rev: PhantomVar::default(),
+            no_los_till: PhantomVar::default(),
             walked: PhantomVar::default(),
             stood_from: PhantomVar::default(),
             act_now: PhantomVar::default(),
@@ -2621,6 +2696,7 @@ row_api!(SoldierBody, men, [
     gy_t, get_gy_t, set_gy_t: f64;
     gy_rev, get_gy_rev, set_gy_rev: i64;
     walked, get_walked, set_walked: i64;
+    no_los_till, get_no_los_till, set_no_los_till: f64;
     stood_from, get_stood_from, set_stood_from: Vector3;
     act_now, get_act_now, set_act_now: i32;
     deploys, get_deploys, set_deploys: bool;
@@ -2829,6 +2905,18 @@ row_api!(SoldierBody, men, [
     #[func]
     fn set_path(&self, path: PackedVector3Array) {
         self.on_his_way(|m| m.path = Some(path));
+    }
+
+    /// His target (Soldier.target): `man` if it's a man, `thing` if a vehicle
+    /// or a structure, neither for anything else (his script looks at it).
+    #[func]
+    fn set_mark(&self, man: Option<Gd<SoldierBody>>, thing: Option<Gd<Node3D>>) {
+        let row = man.map(|m| m.bind().row);
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[self.row.slot];
+            m.mark = row;
+            m.mark_node = thing;
+        });
     }
 
     #[func]
@@ -3118,8 +3206,8 @@ row_api!(SoldierBody, men, [
     /// to be done for him (MEN_*), or MEN_DONE past the last. The caller does
     /// it and asks again from the man after him (after MEN_DOING, from the
     /// same man). `ground_rev` is TerrainMap.heights_rev, `hilly` whether it
-    /// has any hills, `water` Water.version (-1: none), `doors` whether there are
-    /// any doors, `space` the world's
+    /// has any hills, `water` Water.version (-1: none), `doors`
+    /// World.door_cells, `space` the world's
     /// PhysicsDirectSpaceState3D.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -3130,7 +3218,7 @@ row_api!(SoldierBody, men, [
         ground_rev: i64,
         hilly: bool,
         water: i64,
-        doors: bool,
+        doors: VarDictionary,
         space: Gd<Object>,
     ) -> i64 {
         let now = Now {
@@ -3139,7 +3227,7 @@ row_api!(SoldierBody, men, [
             ground_rev,
             hilly,
             water,
-            doors,
+            doors: &doors,
             space: &space,
         };
         let mut k = from as usize;
@@ -3205,6 +3293,8 @@ row_api!(SoldierBody, men, [
         ground_t: f64,
         water: i64,
         bits: i32,
+        up_from: f64,
+        up_supp: f64,
     ) {
         TABLE.with_borrow_mut(|t| {
             let m = &mut t.men[self.row.slot];
@@ -3218,6 +3308,8 @@ row_api!(SoldierBody, men, [
                 ground_t,
                 water,
                 bits,
+                up_from,
+                up_supp,
                 ..Stand::default()
             };
         });

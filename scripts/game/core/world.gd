@@ -898,7 +898,7 @@ func _men_in_turn(men: Array[Soldier], dt: float, space: PhysicsDirectSpaceState
 	var k := 0
 	while true:
 		# (asked afresh each time: a man's tick may change the ground or the water)
-		var due := SoldierBody.run_men(k, dt, time, terrain.heights_rev, hilly, water.version if water else -1, not door_cells.is_empty(), space)
+		var due := SoldierBody.run_men(k, dt, time, terrain.heights_rev, hilly, water.version if water else -1, door_cells, space)
 		if due == 0:
 			break
 		k = due & 0xffffff
