@@ -351,7 +351,10 @@ func _bodies_tick() -> void:
 		if _held.has(peer) and not seats.has(peer):
 			s.ctl_in = (_held[peer] as PilotInput).copy()
 			s.ctl_starve = 0.0
-		if _tele_tick % 3 == 0:
+		if _tele_tick % 3 == 0 or s.ctl_news:
+			# (a hit is told the tick it lands: a mark on the glass a tenth of a
+			# second late is a mark for some other round)
+			s.ctl_news = false
 			if peer == world.local_peer:
 				_body_tele = _kit(s)
 			elif peer > 0 and peer in world.ready_peers:
@@ -360,7 +363,7 @@ func _bodies_tick() -> void:
 
 ## What a commander's player can't see from where he sits: his rounds, his
 ## grenades, how far through a reload he is, how whole he is.
-const BODY_TELE := ["hp", "mag", "reserve", "frags", "reload", "hits", "kills", "hurt_x", "hurt_z"]
+const BODY_TELE := ["hp", "mag", "reserve", "frags", "reload", "hits", "kills", "hurt_x", "hurt_z", "heads"]
 
 func _kit(s: Soldier) -> PackedFloat32Array:
 	var w := s.cur_weapon()
@@ -377,6 +380,7 @@ func _kit(s: Soldier) -> PackedFloat32Array:
 	t[6] = s.ctl_kills
 	t[7] = s._hit_dir.x
 	t[8] = s._hit_dir.z
+	t[9] = s.ctl_heads
 	return t
 
 
@@ -472,8 +476,7 @@ func take_input(from: int, eid: int, data: PackedByteArray) -> void:
 			if _last.has(from) and not PilotInput.newer(hands.seq, int(_last[from])):
 				continue
 			_last[from] = hands.seq
-			s.ctl_in = hands
-			s.ctl_starve = 0.0
+			CommanderBody.take_hands(s, hands)
 		return
 	if v.eid != eid:
 		return
@@ -584,15 +587,14 @@ func _body_tick(dt: float) -> void:
 			return
 		_clock -= dt
 	_seq = (_seq + 1) & 0xFFFF
-	var inp := controls.copy()
+	var inp := cview.hands_now() if cview != null and cview.s == body else controls.copy()
 	inp.seq = _seq
 	inp.snap()
 	if OS.has_environment("FL_DEBUG_PILOT") and _seq % 60 == 0:
 		print("PILOT commander at=%s height=%.1f canopy=%s life=%d hands=(%.1f, %.1f)" % [body.position.snapped(Vector3.ONE * 0.1), body.position.y - world.ground_y(body.position), CommanderBody.in_air(body), body.life, inp.throttle, inp.strafe])
 	if world.srv:
 		_log_own(body.eid, inp)
-		body.ctl_in = inp
-		body.ctl_starve = 0.0
+		CommanderBody.take_hands(body, inp)
 		return
 	var b := StreamPeerBuffer.new()
 	inp.write(b)

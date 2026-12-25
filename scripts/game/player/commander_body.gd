@@ -26,18 +26,16 @@ const GRAVITY := 9.8
 ## he was running whatever his keys say.
 const SLIDE_TIME := 0.9
 const SLIDE_START := 1.15  # of a sprint
-## How much surer his shots are (`Soldier._shoot`'s `steady`): looking down
-## the sights, or from the hip; and the steadier the lower he is.
-const STEADY_AIMED := 1.3
-const STEADY_HIP := 0.8
-const STEADY_KNEEL := 1.1
-const STEADY_PRONE := 1.25
+## How high his eyes are for each `Soldier.Post`: where his player looks from
+## (`CommanderView`), and so where his rounds are laid from.
+const EYE := {Soldier.Post.STAND: 1.62, Soldier.Post.CROUCH: 1.05, Soldier.Post.PRONE: 0.36}
 const THROW_NEAR := 8.0  # a grenade goes no nearer than this, and no further than THROW_FAR
 const THROW_FAR := 26.0
 const MELEE_REACH := 2.0  # how near a man must be for the butt of his rifle to reach him (m)
 const MELEE_CONE := 0.5  # and how square in front of him (the cosine off his look)
 const MELEE_CD := 0.8  # between strokes (s)
 const SIGHT_ASSIST := 0.55  # a man this near the sight line is what the sight is on (m)
+const TAPS := PilotInput.FIRE | PilotInput.MISSILE | PilotInput.SMOKE | PilotInput.JUMP | PilotInput.MELEE  # presses that count however short
 
 
 ## Which way his hands push him, flat on the map, no longer than 1: forward
@@ -63,6 +61,12 @@ static func in_air(s: Soldier) -> bool:
 ## while the reading settles).
 static func landing(pos: Vector3, drift: Vector3, fall: float, height: float) -> Vector3:
 	return pos + Defs.flat(drift) * (maxf(height, 0.0) / maxf(fall, float(Defs.PARA.fall) * 0.5))
+
+
+## Where his player looks from: his own eyes as he's standing now, which is
+## where the sights are, and so where his rounds are laid from.
+static func eye(s: Soldier) -> Vector3:
+	return s.position + Vector3.UP * float(EYE.get(s.posture, EYE[Soldier.Post.STAND]))
 
 
 ## How he holds himself as his hands have it (`PilotInput.lift`): standing
@@ -91,16 +95,6 @@ static func foot_speed(inp: PilotInput) -> float:
 	if sprinting(inp):
 		return Soldier.SPEEDS[2]
 	return Soldier.SPEEDS[0] * (AIM_SPEED if inp.has(PilotInput.AIM) else 1.0)
-
-
-## How sure a shot of his is as he's standing and holding the rifle now.
-static func steady(inp: PilotInput, posture: int) -> float:
-	var k := STEADY_AIMED if inp.has(PilotInput.AIM) else STEADY_HIP
-	if posture == Soldier.Post.PRONE:
-		k *= STEADY_PRONE
-	elif posture == Soldier.Post.CROUCH:
-		k *= STEADY_KNEEL
-	return k
 
 
 ## Where one tick on foot takes him at `speed`. `can_step(from, to)` says
@@ -136,12 +130,25 @@ static func hands(s: Soldier) -> PilotInput:
 	return still
 
 
+## (host) What his player's computer says his hands are doing. A press of the
+## trigger that came and went between two of the host's ticks is kept for the
+## next one (`tick`): two packets arriving together must not swallow a shot.
+static func take_hands(s: Soldier, inp: PilotInput) -> void:
+	s.ctl_taps |= inp.buttons & TAPS
+	s.ctl_in = inp
+	s.ctl_starve = 0.0
+
+
 ## (host) A tick on his feet in the player's hands: he looks where the sight
 ## is, goes where the keys push him, and the triggers work his weapon.
 static func tick(s: Soldier, dt: float) -> void:
 	var world := s.world
 	s.ctl_starve += dt
 	var inp := hands(s)
+	if s.ctl_taps & ~inp.buttons != 0 and s.ctl_starve <= STARVE and s.ctl_peer != 0:
+		inp = inp.copy()
+		inp.buttons |= s.ctl_taps
+	s.ctl_taps = 0
 	# up a tower (Vantage): on the stairs or the ladder the climb has him;
 	# up top he stays at his place, and looks, aims and fires from it
 	var up := false
@@ -169,6 +176,12 @@ static func tick(s: Soldier, dt: float) -> void:
 		s.posture = Soldier.Post.CROUCH  # (no room to lie down behind a parapet)
 	var moved := false if up else _walk(s, inp, dt)
 	s.ctl_ran = moved and sprinting(inp) and s.hop_h <= 0.0
+	# his rifle coming up to his eye and going down again, as his player sees it
+	var up_time := Gunplay.aim_time(s.cur_weapon())
+	s.ctl_ads = move_toward(s.ctl_ads, 1.0 if inp.has(PilotInput.AIM) and s.reload_t <= 0.0 else 0.0, dt / up_time)
+	s.ctl_bloom = maxf(0.0, s.ctl_bloom - dt * Gunplay.BLOOM_SETTLE)
+	if s.ctl_ran:
+		s.fire_t = maxf(s.fire_t, Gunplay.SPRINT_OUT)  # (the rifle's across him: round to fire first)
 	s.act = _act(s, inp, moved)
 	_use_weapon(s, inp, moved)
 
@@ -204,27 +217,42 @@ static func _use_weapon(s: Soldier, inp: PilotInput, moved: bool) -> void:
 		s.melee_cd = world.time + MELEE_CD
 		s._begin_action("melee", 0.45, {"target": mark})
 		world.stat("commander_melee")
-		if mark != null:
-			s.ctl_hits += 1
 		return
 	if inp.has(PilotInput.SMOKE) and s.frags > 0 and world.time >= s.grenade_cd:
 		_throw(s, inp)
 		return
 	if inp.has(PilotInput.FIRE) and s.fire_t <= 0.0 and s.reload_t <= 0.0:
-		var seen := fire_sight(s, inp, w)
-		var mark: Soldier = seen[1] as Soldier
-		var was := mark.hp if mark != null else 0.0
-		s._shoot(seen[0], seen[1], moved, false, steady(inp, s.posture), true)
-		if mark != null and (mark.hp < was or mark.life != Soldier.Life.ALIVE):
-			s.ctl_hits += 1
-			world.stat("commander_hit")
-			if mark.life != Soldier.Life.ALIVE:
-				s.ctl_kills += 1
+		var late := s.fire_t
+		var c := Gunplay.cone(s.posture, s.ctl_ads, 1.0 if moved else 0.0, s.hop_h > 0.0, s.ctl_bloom)
+		var dir := Gunplay.scatter(aim_dir(inp), c, world.rng.randf(), world.rng.randf())
+		var seen := fire_sight(s, dir, w)
+		var before := s.ctl_hits
+		s._shoot(seen[0], seen[1], moved, false, 1.0, seen[2])
+		if s.ctl_hits > before and float(seen[2]) > 1.0:
+			s.ctl_heads += 1
+			world.stat("commander_headshot")
+		s.ctl_bloom = minf(1.0, s.ctl_bloom + Gunplay.BLOOM_ROUND)
+		s.ctl_news = true
 		# (his finger, not a rifleman's habit of bursts and pauses: the
-		# weapon's own rate for as long as the trigger is held)
+		# weapon's own rate for as long as the trigger is held. What a round
+		# was late by, for falling between two ticks, comes off the next)
 		s.burst_left = 0
-		s.fire_t = float(w.interval)
+		s.fire_t = maxf(late, -World.SIMULATION_STEP) + Gunplay.interval(w)
 		world.stat("commander_shot")
+
+
+## (host) Something of his hurt the man `o` (who `was` alive, or down
+## already): counted for the mark on his player's glass, once for each blow,
+## and as a kill if it's what put him down.
+static func struck(s: Soldier, o: Soldier, was: int) -> void:
+	if o.team == s.team or was == Soldier.Life.DEAD or was == Soldier.Life.HIDDEN:
+		return
+	s.ctl_hits += 1
+	s.ctl_news = true
+	s.world.stat("commander_hit")
+	if was == Soldier.Life.ALIVE and o.life != Soldier.Life.ALIVE:
+		s.ctl_kills += 1
+		s.world.stat("commander_kill")
 
 
 ## (host) His tick on a tower: up the stairs or ladder (false while he's
@@ -342,34 +370,56 @@ static func sight(s: Soldier, inp: PilotInput, reach: float) -> Array:
 	return [end, what]
 
 
-## Where the round he fires goes, and who it finds: not straight down his
-## sight line but along the curve a round really flies with the sights at
+## Where a round he fires along `dir` goes, and who it finds: not straight down
+## his sight line but along the curve a round really flies with the sights at
 ## their zero (Ballistics.arc) - a touch high short of the zero, dropping away
 ## past it - out as far as the cartridge carries. Held on a man at 500 m it
 ## goes under him; held over him, it comes down on him. Traced a chord at a
-## time (ARC_STEP apart), each the same ground-and-walls ray and the same
-## sight assist as `sight`.
+## time (ARC_STEP apart): the first wall, hull or ground along it, or the
+## body of an enemy standing nearer than that (Gunplay.strike).
+## [where, what (an Entity or null), what it does there (Gunplay.HEAD: his head)]
 const ARC_STEP := 150.0
-static func fire_sight(s: Soldier, inp: PilotInput, w: Dictionary) -> Array:
-	var cart := Ballistics.of(w)
-	if cart.is_empty():
-		return sight(s, inp, float(w.range))
+static func fire_sight(s: Soldier, dir: Vector3, w: Dictionary) -> Array:
 	var world := s.world
-	var pts := Ballistics.arc(cart, s.eye_pos(), aim_dir(inp), float(cart[5]), ARC_STEP)
+	var cart := Ballistics.of(w)
+	var from := eye(s)
+	var pts := PackedVector3Array([from, from + dir * float(w.range)])
+	if not cart.is_empty():
+		pts = Ballistics.arc(cart, from, dir, float(cart[5]), ARC_STEP)
 	for i in pts.size() - 1:
 		var a: Vector3 = pts[i]
 		var b: Vector3 = pts[i + 1]
+		var along := (b - a).normalized()
 		var r: Dictionary = world.combat.ray(a, b)
 		var end: Vector3 = b if r.is_empty() else r.position
-		var man: Array = world.combat.man_on_line(a, (b - a).normalized(), a.distance_to(end), s.team, SIGHT_ASSIST, 0.0, s)
+		var man := man_struck(world, s, a, along, a.distance_to(end))
 		if not man.is_empty():
-			return [(man[1] as Entity).center_point(), man[1]]
+			return man
 		if not r.is_empty():
 			var what: Entity = world.combat.ent_of(r.get("collider"))
 			if what != null and (what.gone or not what.is_hostile_to(s.team)):
 				what = null
-			return [end, what]
-	return [pts[pts.size() - 1], null]
+			# (a little into it, so the round from his muzzle meets it too)
+			return [end + along * 0.2, what, 1.0]
+	return [pts[pts.size() - 1], null, 1.0]
+
+
+## The nearest enemy of `s` whose body a round from `from` along `dir` meets
+## inside `far` metres, as `fire_sight` answers; [] for nobody.
+static func man_struck(world: World, s: Soldier, from: Vector3, dir: Vector3, far: float) -> Array:
+	var best := far
+	var out := []
+	for o: Soldier in world.soldiers_near(from + dir * (far * 0.5), far * 0.5 + 2.0):
+		if o == s or o.gone or not o.is_hostile_to(s.team) or o.life == Soldier.Life.DEAD or o.life == Soldier.Life.HIDDEN:
+			continue
+		if is_instance_valid(o.riding):
+			continue  # (a man aboard is behind his vehicle's plates: the hull is what's hit)
+		var hit := Gunplay.strike(o, from, dir)
+		if hit.is_empty() or float(hit[0]) >= best:
+			continue
+		best = hit[0]
+		out = [from + dir * (best + 0.1), o, hit[1]]
+	return out
 
 
 ## A grenade where he is looking, no nearer than is safe and no further than

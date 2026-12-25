@@ -32,25 +32,30 @@ static func dock_wanted(c: CommanderAI, sup: int) -> bool:
 	return c.world.time > 420.0 and sup > int(Defs.BUILDINGS.dock.cost) + 60 + c.economy.fob_reserve()
 
 
-## A spot on our stretch of the coast, the jetty out into the sea: [pos, yaw] or [].
-static func dock_spot(c: CommanderAI) -> Array:
+const SHORE_STEP := 12  # metres between the places looked at along the shore
+
+
+## How many places along our stretch of the coast dock_spot looks at.
+static func shore_spots() -> int:
+	return maxi(0, ceili((int(MapDims.HALF - 70.0) - int(MapDims.HALF * 0.12)) / float(SHORE_STEP)))
+
+
+## A spot on our stretch of the coast, the jetty out into the sea: the best of
+## `count` places along it, the `from`th on, and the `best` of those before
+## them. [pos, yaw, how far along from our front FOB], or [] if none will do.
+static func dock_spot(c: CommanderAI, from: int, count: int, best: Array) -> Array:
 	var w: WaterMap = c.world.water
 	var front: Structure = c._front_fob()
-	var half := MapDims.HALF
 	var yaw := -PI * 0.5  # front (the jetty) to the east: the sea
-	var best := []
-	var bd := 1e9
-	var zs := range(int(half * 0.12), int(half - 70.0), 12)
-	for zi: int in zs:
-		var z := float(zi) * (1.0 if c.team == 0 else -1.0)
+	for i in range(from, mini(from + count, shore_spots())):
+		var z := float(int(MapDims.HALF * 0.12) + i * SHORE_STEP) * (1.0 if c.team == 0 else -1.0)
 		var p := TrenchNet.snap_pos(Vector3(w.coast_x(z) - 10.0, 0, z))
 		var err: String = c.world.placement_error(c.team, "dock", p, yaw)
 		if err != "":
 			continue
 		var d: float = absf(z - (front.position.z if front else z)) + c.rng.randf() * 10.0
-		if d < bd:
-			bd = d
-			best = [p, yaw]
+		if best.is_empty() or d < float(best[2]):
+			best = [p, yaw, d]
 	return best
 
 

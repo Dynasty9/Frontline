@@ -637,6 +637,41 @@ func _tracked_hold(time: float) -> Dictionary:
 	return out
 
 
+## The dropped man's sight brought onto the nearest enemy (--pilot-aim), and
+## his trigger held only while it's on him.
+func _lay_on_enemy(cv: Variant) -> void:
+	var on := false
+	for span: String in String(args["pilot-aim"]).split("/", false):
+		var ends := span.split("-")
+		on = on or (world.time >= float(ends[0]) and world.time < float(ends[1]))
+	if not on:
+		return
+	var from: Vector3 = cv.s.position + Vector3.UP * float(cv.eye_h)
+	var best: Variant = null
+	var nearest := 1e9
+	for o: Variant in world.soldiers:
+		if o.team == cv.s.team or o.life != 0 or not o.visible:
+			continue
+		var ahead: float = absf(wrapf(Defs.yaw_of(o.position - from) - float(cv.test_hold.get("aim", cv.s.rotation.y)), -PI, PI))
+		var far: float = o.position.distance_to(from) * (1.0 + ahead * 2.0)
+		if far < nearest and ahead < 1.2:
+			nearest = far
+			best = o
+	if best == null:
+		return
+	var to: Vector3 = best.eye_pos() + Vector3.DOWN * 0.3 - from
+	var yaw: float = Defs.yaw_of(to)
+	var pitch := atan2(to.y, Vector2(to.x, to.z).length())
+	var hold: Dictionary = cv.test_hold
+	var k: float = 1.0 - exp(-float(args.get("pilot-swing", 7.0)) * main.get_process_delta_time())
+	hold["aim"] = float(hold.get("aim", yaw)) + wrapf(yaw - float(hold.get("aim", yaw)), -PI, PI) * k
+	hold["pitch"] = lerpf(float(hold.get("pitch", 0.0)), pitch, k)
+	hold["laid"] = 1.0
+	var off := Vector2(wrapf(yaw - float(hold.aim), -PI, PI), pitch - float(hold.pitch)).length()
+	if off * to.length() > 0.35:
+		hold.erase("fire")
+
+
 ## A new vehicle of --pilot's kind at the start of the road --pilot-road picks.
 func _start_on_road() -> void:
 	var tracks: Array[PackedVector3Array] = []
@@ -730,7 +765,10 @@ func _pilot_hooks() -> void:
 	# goes prone; aim: the bearing he looks along, radians to the left of up the
 	# map; pitch; fire; ads: the rifle up to his eye; jump; missile: reload;
 	# smoke: a grenade), --pilot-view=Shoulder|Eyes picks the view and
-	# --pilot-card puts the controls card up.
+	# --pilot-card puts the controls card up. --pilot-track moves his hands as a
+	# take goes on, as it does a vehicle's; --pilot-aim=S1-S2/S3-S4 lays his
+	# sight on the nearest enemy he can see between those times, as a hand on a
+	# mouse would, and --pilot-swing=D is how briskly (default 7 a second).
 	if args.has("drop") and world.pilot and world.time > float(args.get("drop-after", 1.5)) and not world.has_meta("drop_asked"):
 		world.set_meta("drop_asked", true)
 		var spot := String(args["drop"]).split(",")
@@ -745,6 +783,17 @@ func _pilot_hooks() -> void:
 			hands[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
 		world.pilot.cview.test_hold = hands
 		world.pilot.cview.card = args.has("pilot-card")
+	if world.has_meta("drop_set") and world.pilot.cview != null and world.pilot.cview.s != null:
+		var laid: Dictionary = world.pilot.cview.test_hold
+		if args.has("pilot-track"):
+			var now := _tracked_hold(world.time)
+			if laid.has("laid"):  # (its own aim only till the first man's been picked)
+				for key: String in ["aim", "pitch", "laid"]:
+					if laid.has(key):
+						now[key] = laid[key]
+			world.pilot.cview.test_hold = now
+		if args.has("pilot-aim"):
+			_lay_on_enemy(world.pilot.cview)
 	# --pilot-mark=S: at that time the player marks what he's looking at, as
 	# the mark key does (on foot or at a vehicle's controls)
 	if args.has("pilot-mark") and world.pilot and not world.has_meta("pilot_marked") and world.time > float(args["pilot-mark"]):

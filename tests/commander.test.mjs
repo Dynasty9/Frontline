@@ -164,6 +164,43 @@ test("on foot he walks, runs, crouches and fires as his player has him", async (
   assert.equal(he.chute, false);
 });
 
+test("aimed, his rounds go where his sight is, and a head shot tells", async () => {
+  // men standing in a row up the field, and he drops 60 m short of them
+  await game.load({ scenario: "lineup", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(0, -60) });
+  await game.step(DESCENT);
+  const us = async () => (await commanders(0)).find((s) => s.ctl !== 0);
+  const he = await us();
+  const row = (await game.query("soldiers", { team: 1 })).soldiers.filter((s) => s.life === "ALIVE");
+  const counters = async () => (await game.stats()).counters;
+  // one click with the sight laid `up` metres above the feet of the man at `at`
+  const click = async (at, up, across = 0) => {
+    const [x, z] = [at.pos[0] + across - he.pos[0], at.pos[1] - he.pos[1]];
+    const lay = { aim: true, aim_yaw: Math.atan2(-x, -z), aim_pitch: Math.atan2(at.height + up - he.height - 1.62, Math.hypot(x, z)) };
+    await game.order(0, "pilot_input", lay);
+    await game.step(0.6);
+    const before = await counters();
+    await game.order(0, "pilot_input", { ...lay, fire: true });
+    await game.step(1 / 30);
+    await game.order(0, "pilot_input", lay);
+    await game.step(0.4);
+    const after = await counters();
+    const more = (k) => (after[k] ?? 0) - (before[k] ?? 0);
+    return { shots: more("commander_shot"), hits: more("commander_hit"), heads: more("commander_headshot"), kills: more("commander_kill") };
+  };
+  // six clicks at six chests: every one of them hits
+  for (const man of row.slice(0, 6)) {
+    const { shots, hits, heads } = await click(man, 1.15);
+    assert.deepEqual({ shots, hits, heads }, { shots: 1, hits: 1, heads: 0 }, `one round, one hit (${man.type})`);
+  }
+  // a metre wide of a man there's nothing to hit
+  assert.equal((await click(row[7], 1.15, 1.1)).hits, 0, "beside him");
+  // and the head
+  const head = await click(row[7], 1.68);
+  assert.equal(head.heads, 1, "a head shot");
+  assert.equal(head.kills, 1, "puts him down");
+});
+
 test("one a player, and only his own", async () => {
   await game.load({ scenario: "tank", seed: 3, static: true });
   await game.order(0, "drop", { pos: v3(...DROP) });

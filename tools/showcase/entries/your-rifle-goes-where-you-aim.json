@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/your-rifle-goes-where-you-aim.md",
+  "summary": "Aimed rounds go where the red dot is, head shots drop a man, and each shot answers at once with a layered bang, a kick that settles back, flying brass and an audible hit marker.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The clip is being recorded on the MacBook's GPU; the entry ships as text until it is in.",
+  "source_ref": "dines/project-thread-yzs94n",
+  "sources": [],
+  "output": null
+}
