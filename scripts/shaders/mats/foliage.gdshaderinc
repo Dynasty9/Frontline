@@ -97,11 +97,14 @@ void fragment() {
 			// Once a twig is thinner than a pixel, what the texture gives is how
 			// much of the pixel twigs cover. One cut-off turned that into solid
 			// clumps, like dead leaves, or into nothing: here a pixel in six is
-			// kept where a sixth is covered, always the same ones on the tree.
+			// kept where a sixth is covered, always the same ones on the tree. A
+			// far row keeps more, for a real crown has more twigs than its cards.
 			float grid = exp2(ceil(log2(max(max(length(dFdx(lpos)), length(dFdy(lpos))), 0.0005))));
 			vec3 cell = floor(lpos / grid);
 			float draw = fract(52.9829189 * fract(dot(cell, vec3(0.06711056, 0.00583715, 0.0317931))));
-			cut = mix(0.35, 0.1 + 0.85 * draw, smoothstep(0.5, 1.6, max(length(dFdx(UV)), length(dFdy(UV))) * float(textureSize(leaf_texture, 0).y) * 0.5));
+			float texels = max(length(dFdx(UV)), length(dFdy(UV))) * float(textureSize(leaf_texture, 0).y);
+			float kept = mix(0.1 + 0.85 * draw, 0.05 + 0.45 * draw, smoothstep(8.0, 24.0, texels));
+			cut = mix(0.35, kept, smoothstep(1.0, 3.2, texels));
 		}
 		if (photo.a < cut) { discard; }
 		if (OUTPUT_IS_SRGB) { photo.rgb = mix(photo.rgb / 12.92, pow((photo.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), photo.rgb)); }
