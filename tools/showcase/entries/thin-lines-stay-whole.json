@@ -8,11 +8,11 @@
   "sources": [
     {
       "file": "changelog/unreleased/thin-lines-stay-whole/tracers-before.jpg",
-      "sha256": "6f060168538c57fe44ee871d67b9bca93ebd503750939eadf91d562b08365ded"
+      "sha256": "61ca1864e1c17df4608c1f6ae2b070d9d3d764ed9dd157dc221126da22aa9d9d"
     },
     {
       "file": "changelog/unreleased/thin-lines-stay-whole/tracers-after.jpg",
-      "sha256": "6592bd109d13c1e16c93885ba0d6d163672a7477d6c90aa2c8a63482ff75b135"
+      "sha256": "7fe24984cae824524fa62f7b62d4c0d6fc05524208cbc028a4d9fb429bc29eee"
     },
     {
       "file": "changelog/unreleased/thin-lines-stay-whole/lines-before.jpg",

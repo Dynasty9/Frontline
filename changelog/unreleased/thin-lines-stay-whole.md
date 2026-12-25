@@ -6,7 +6,7 @@ kind = "fixed"
 [[comparisons]]
 before = "tracers-before.jpg"
 after = "tracers-after.jpg"
-caption = "Far tracers and sparks were rows of dots; now a tracer is one thin line and sparks are short streaks."
+caption = "A far tracer was a row of dots; now it is one thin line."
 
 [[comparisons]]
 before = "lines-before.jpg"
