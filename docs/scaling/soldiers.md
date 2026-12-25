@@ -75,7 +75,7 @@ ready and there may be something to fire at. A field another man or an order may
 his ticks (his stance, cover, `base_y`, a chat) takes `standing` back in its setter.
 `fire_t`, `reload_t` and `peek_t` now live in his row.
 
-In the battle above about 270 of 420 men a tick no longer reach the script. The
+In the battle above about 270 of the 480 men a tick no longer reach the script. The
 pass itself costs 0.4 ms a tick for all of them. Four paired runs against main,
 soldiers' ms a tick, median: 8.22 to 6.93 (stage 1's share included); the whole tick 11.0 to 9.7.
 
