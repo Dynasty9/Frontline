@@ -348,7 +348,7 @@ func prewarm(at: Vector3) -> void:
 	for kind: String in ["he", "fuel"]:
 		var b := burst(at, 1.4, kind, 1.0)
 		var generation := b.generation
-		get_tree().create_timer(0.6).timeout.connect(func() -> void:
+		Vfx.when_drawn(get_tree(), func() -> void:
 			if is_instance_valid(b.mesh) and b.generation == generation:
 				b.mesh.visible = false
 				b.start = -1000.0
