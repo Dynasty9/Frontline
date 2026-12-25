@@ -34,6 +34,46 @@ float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx 
 // instead of aliasing and crawling as the camera moves.
 float tnoise(vec2 p) { return (texture(noise_tex, p * 0.0625).r - 0.467) * 1.103 + 0.5; }  // matched to the old procedural noise's spread
 float tfbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * tnoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
+// Where on a street a point of the asphalt or the paint laid over it is, from
+// the marks in its UVs (Decor.STREET_MARK): how far it is from the nearest
+// kerb in metres, and how much it lies in a wheel path (`wheel`). The streets
+// run on the world's axes, 2.9 m a lane, a main one with a 2.2 m parking lane
+// down each side, and their kerbs turn the corners on a 1.6 m radius (TownGen).
+// (On a street with no parking lanes the wheel path by the kerb is under the
+// ploughed bank, so it has none to carry across: `wide`.)
+float street_wheel(float across, float wide, float ahead, float behind) {
+	float lane = abs(across) / 2.9 - 0.5;
+	float path = 1.0 - smoothstep(0.03, 0.12, abs(abs(lane) - 0.27));
+	return path * (lane > 0.0 ? wide : 1.0) * max(ahead, behind);
+}
+float street_plough(vec2 mark, out float wheel) {
+	wheel = 0.0;
+	if (mark.x < -32.0) { return length(mark + 64.0) - 1.6; }
+	if (mark.y < -32.0) { return mark.y + 64.0; }
+	vec2 band = floor((mark + 16.0) / 32.0);
+	if (band.x < 1.0) { return 100.0; }
+	vec2 p = mark - band * 32.0;
+	int arms = int(band.x) - 1;
+	int wide = int(band.y) - 1;
+	vec2 half_size = vec2(2.9) + 2.2 * vec2(float(wide & 1), float((wide >> 1) & 1));
+	vec4 arm = vec4(float(arms & 1), float((arms >> 1) & 1), float((arms >> 2) & 1), float((arms >> 3) & 1));  // +x, -x, +z, -z
+	// (a street's wheel paths run straight on across to the arm opposite, and
+	// give out in the middle, where the traffic turns, if there is none)
+	vec2 ahead = smoothstep(vec2(-2.2), vec2(0.4), p);
+	vec2 behind = smoothstep(vec2(-2.2), vec2(0.4), -p);
+	wheel = max(street_wheel(p.y, float((wide >> 1) & 1), ahead.x * arm.x, behind.x * arm.y), street_wheel(p.x, float(wide & 1), ahead.y * arm.z, behind.y * arm.w));
+	// (where they cross and turn they churn one another to an even slush)
+	vec2 in_from = half_size - abs(p);
+	float churn = smoothstep(0.0, 1.8, min(in_from.x, in_from.y)) * smoothstep(0.15, 0.5, tnoise(wpos.xz * 1.1 + 9.4));
+	wheel = mix(wheel, 0.3 + 0.35 * tnoise(wpos.xz * 2.3 + 2.2), churn * 0.8);
+	// a kerb along each side no street runs off, and round the corners between two
+	vec2 far = half_size - p;
+	vec2 near = half_size + p;
+	float kerb = min(min(far.x + arm.x * 100.0, near.x + arm.y * 100.0), min(far.y + arm.z * 100.0, near.y + arm.w * 100.0));
+	vec2 side = vec2(p.x > 0.0 ? arm.x : arm.y, p.y > 0.0 ? arm.z : arm.w);
+	if (side.x * side.y > 0.5) { kerb = min(kerb, length(half_size + 1.6 - abs(p)) - 1.6); }
+	return kerb;
+}
 // How much of a feature `period` units across survives at this pixel
 // footprint: 1 when it spans 5+ pixels, 0 when it's under 1.5.
 float keep(float period, float px) { return smoothstep(1.5, 5.0, period / max(px, 1e-5)); }
@@ -224,6 +264,8 @@ void fragment() {
 	vec2 off = local_space ? vec2(h12(seed.xz * 0.37), h12(seed.zx * 0.71)) * 37.0 : vec2(0.0);
 	uv *= scale;
 	if (grain_horizontal) { uv = uv.yx; }
+	// (a sheet roof's ridges run down its slope, whichever way it faces)
+	if (ridged_sheet && an.y > an.x && an.y > an.z && an.x > an.z) { uv = uv.yx; }
 	// pattern units per pixel here (how fine a detail can still be drawn)
 	vec2 fw = fwidth(uv);
 	float px = max(fw.x, fw.y);
@@ -860,6 +902,11 @@ void fragment() {
 		float streak = smoothstep(0.45, 0.72, tfbm(vec2(uv.x * 1.8, uv.y * 0.3) + off));
 		col *= mix(1.0, 0.85 + 0.3 * tnoise(uv * 0.7 + off), weathering);
 		col = mix(col, col * vec3(0.32, 0.38, 0.29), (damp * 0.5 + streak * 0.25) * weathering);
+		if (ridged_sheet) {
+			// rust runs down the sheet from its nails and laps
+			float bleed = tfbm(vec2(uv.x * 2.0, uv.y * 0.4) + off) + (tnoise(uv * 11.0 + off) - 0.5) * 0.12;
+			col = mix(col, col_b * (0.8 + 0.4 * tnoise(uv * 23.0 + off)), smoothstep(0.55, 0.85, bleed) * 0.8);
+		}
 		h = 0.5;
 	} else if (pattern == 19 || pattern == 20) {
 		col = texture(photo_color, uv).rgb;
@@ -2042,7 +2089,36 @@ void fragment() {
 			}
 		}
 	}
-	if (snow_cover > 0.0 && snow_hold > 0.0 && pattern != 13 && pattern != 14 && !(vehicle_surface && (surface_finish == 8 || surface_finish == 6))) {
+	if (snow_cover > 0.0 && snow_hold > 0.0 && (pattern == 18 || pattern == 22)) {
+		// The junctions, corners and markings laid over the streets are
+		// ploughed with them: a thin grey film, the wheel paths dark slush, and
+		// the snow thrown up along the kerbs, all as the road ribbons draw it
+		// (ROAD_SHADER, "in snow the street has been ploughed").
+		float n2 = tnoise(wpos.xz * 1.4 + 5.3);
+		float n3 = tnoise(wpos.xz * 26.0 + 1.7);
+		float lying = smoothstep(0.0, 0.35, snow_cover * snow_hold * 1.3 - 0.3 + (n2 - 0.5) * 0.4);
+		float melted = snow_thaw_0.z > 0.0 ? surface_thaw(wpos.xz, (n2 - 0.5) * 0.3) : 0.0;
+		lying *= 1.0 - smoothstep(0.1, 0.6, melted);
+		float wheel;
+		float kerb = street_plough(UV, wheel);
+		float heap = lying * (1.0 - smoothstep(0.2, 0.85 + (n2 - 0.5) * 0.35, kerb));
+		float film_snow = lying * (1.0 - wheel) * 0.45 * (1.0 - heap);
+		float bank = smoothstep(0.0, 0.25, heap);
+		vec3 grey = vec3(0.3, 0.31, 0.32) * (0.85 + 0.3 * n3);
+		vec3 white = vec3(0.78, 0.8, 0.84) * (0.9 + 0.12 * n3);
+		float slush = 0.5;
+		if (OUTPUT_IS_SRGB) {
+			grey = pow(grey, vec3(1.0 / 2.2));
+			white = pow(white, vec3(1.0 / 2.2));
+			slush = 0.73;
+		}
+		ALBEDO *= mix(1.0, slush, lying * wheel);
+		ALBEDO = mix(mix(ALBEDO, grey, film_snow), white, bank);
+		ROUGHNESS = mix(mix(ROUGHNESS, 0.32, lying * wheel), 0.85, max(film_snow, heap));
+		// (the banks shaded as low ridges, as the road's are)
+		vec3 ridge = bank_relief(wpos, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), heap * 0.24 * (0.7 + 0.6 * tnoise(wpos.xz * 5.33)));
+		NORMAL = normalize((VIEW_MATRIX * vec4(ridge, 0.0)).xyz);
+	} else if (snow_cover > 0.0 && snow_hold > 0.0 && pattern != 13 && pattern != 14 && !(vehicle_surface && (surface_finish == 8 || surface_finish == 6))) {
 		// Snow settles on whatever faces the sky and slides off whatever doesn't:
 		// a roof's pitch, the top of a sandbag wall and every sill and ledge hold
 		// it, walls stay bare. It never lies as an even coat: the wind scours some
@@ -2088,7 +2164,7 @@ void fragment() {
 			// Steep metal sheds it (sheet past twenty-five degrees or so, tiles
 			// and slates past forty), leaving a film in streaks down the fall
 			// line; it piles at the eaves (SnowRoof). A flat roof keeps a full coat.
-			float shed = pattern == 9 ? smoothstep(0.9, 0.78, pitch_cos) : (pattern == 15 ? smoothstep(0.77, 0.68, pitch_cos) : 0.0);
+			float shed = pattern == 9 || ridged_sheet ? smoothstep(0.9, 0.78, pitch_cos) : (pattern == 15 ? smoothstep(0.77, 0.68, pitch_cos) : 0.0);
 			if (shed > 0.0) {
 				vec2 fall_dir = gn.xz / max(length(gn.xz), 0.001);
 				float streak = tnoise(vec2(dot(tp.xz, vec2(-fall_dir.y, fall_dir.x)) * 3.1, dot(tp.xz, fall_dir) * 0.35) + seed.xz * 0.37);
@@ -2140,12 +2216,10 @@ void fragment() {
 			settled *= 1.0 - warm;
 		}
 		// trodden: the pavements, paths and the square to a grey, packed crust
-		// (a lane of it down the middle of a garden path), streets driven to
-		// slush; and the snow in a garden worn into paths
+		// (a lane of it down the middle of a garden path); and the snow in a
+		// garden worn into paths
 		float trodden = 0.0;
-		if (pattern == 18 || pattern == 22) {
-			settled *= mix(0.3, 0.85, smoothstep(0.35, 0.7, tfbm(wpos.xz * 0.4 + 7.0)));
-		} else if (pattern == 19) {
+		if (pattern == 19) {
 			// (a light packing all over, and the ways people take worn to a
 			// grey crust: meandering lanes a metre or two wide)
 			float lane = abs(tfbm(wpos.xz * 0.045 + 11.0) - 0.5);

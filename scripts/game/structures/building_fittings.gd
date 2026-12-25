@@ -709,7 +709,9 @@ static func pipe(k: BuildingKit, a: Vector3, b: Vector3, r: float, col: Color, w
 ## `guys` anchors round it, an aerial array at the top.
 ## `spread` is how far out the anchors are as a share of its height, `foot`
 ## the height they're made fast at (the ground, or the roof it stands on).
-static func mast(k: BuildingKit, base: Vector3, h: float, guys := 3, yaw := 0.0, col := Color(0.25, 0.26, 0.27), spread := 0.45, foot := NAN, levels: Array = [0.5, 0.9]) -> void:
+## `roof` is half that roof's width, about the model's middle, where it is too
+## small for them all: a guy that would miss it runs on down to the ground.
+static func mast(k: BuildingKit, base: Vector3, h: float, guys := 3, yaw := 0.0, col := Color(0.25, 0.26, 0.27), spread := 0.45, foot := NAN, levels: Array = [0.5, 0.9], roof := INF) -> void:
 	k.box(Vector3(0.36, 0.12, 0.36), base + Vector3(0, 0.06, 0), "concrete", Color(0.5, 0.49, 0.46))
 	var sections := 3
 	for i in sections:
@@ -728,7 +730,10 @@ static func mast(k: BuildingKit, base: Vector3, h: float, guys := 3, yaw := 0.0,
 		for i in guys:
 			var a := yaw + TAU * i / guys
 			var anchor := Vector3(base.x, fy, base.z) + Vector3(cos(a), 0, sin(a)) * h * spread
-			BuildingWire.guy(k, base + Vector3(0, h * lvl, 0), anchor, false, "picket" if is_nan(foot) else "block")
+			var on_roof := not is_nan(foot) and maxf(absf(anchor.x), absf(anchor.z)) < roof
+			if not on_roof and not is_nan(foot):
+				anchor.y = 0.0
+			BuildingWire.guy(k, base + Vector3(0, h * lvl, 0), anchor, false, "block" if on_roof else "picket")
 
 
 ## A whip aerial on its base at `base`.

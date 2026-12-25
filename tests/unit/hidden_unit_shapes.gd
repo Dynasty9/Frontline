@@ -150,6 +150,20 @@ func test_only_men_a_building_or_trees_may_hide_get_shapes() -> void:
 	check(batch._may_be_hidden(behind, eye + Vector3(40, 0, 0)), "and between him and the camera from the south again")
 
 
+func test_a_squadmate_in_front_hides_no_one_but_a_wall_as_high_does() -> void:
+	var eye := Vector3(0, 20, 30)
+	var back := _man(0, Vector3(0, 0, 0))
+	var front := _man(0, Vector3(0.3, 0, 1.5))
+	var alone := _man(0, Vector3(30, 0, 0))
+	for s: Soldier in field.soldiers:
+		s.visible = true
+	check(batch._another_in_front(back, eye), "the man behind has another in front of him")
+	check(not batch._another_in_front(front, eye), "the man in front has none")
+	check(not batch._another_in_front(alone, eye), "nor has one on his own")
+	eq(UnitSilhouette.material(0, 0, false).get_shader_parameter("comrade_near"), 0.0, "a man on his own is shaped behind anything man-high")
+	check(UnitSilhouette.material(0, 0, false, true).get_shader_parameter("comrade_near") > 0.0, "one behind a squadmate isn't shaped through him")
+
+
 func test_a_vehicle_is_shaped_by_its_coarse_meshes() -> void:
 	var k := VehicleModels.build("tank", 0, 7)
 	add_child(k.root)
@@ -176,6 +190,34 @@ func test_a_vehicle_is_shaped_by_its_coarse_meshes() -> void:
 	UnitSilhouette.dress(k.root, null)
 	await get_tree().process_frame
 	eq(k.root.find_children(UnitSilhouette.SHAPE_NODE, "MeshInstance3D", true, false).size(), 0, "shapes left once taken away")
+	k.root.free()
+
+
+func test_a_vehicle_knows_her_own_body_however_long_she_is() -> void:
+	var k := VehicleModels.build("supply", 0, 7)
+	add_child(k.root)
+	check(UnitSilhouette.dress(k.root, UnitSilhouette.material(0, 0, true)), "the truck dressed in her shape")
+	var back := Vector3(0, 2.0, INF)
+	var front := Vector3(0, 2.0, -INF)
+	for coarse: Node in k.root.find_children("*", "MeshInstance3D", true, false):
+		var part := coarse as MeshInstance3D
+		if part.visibility_range_begin > 0.0 and part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			var box := part.global_transform * part.mesh.get_aabb()
+			back.z = minf(back.z, box.position.z)
+			front.z = maxf(front.z, box.end.z)
+	check(front.z - back.z > UnitSilhouette.VEHICLE_SELF_DEPTH, "she is longer than the shape's own depth: %.1f m" % (front.z - back.z))
+	for shape: Node in k.root.find_children(UnitSilhouette.SHAPE_NODE, "MeshInstance3D", true, false):
+		var part := shape as MeshInstance3D
+		var from: Vector3 = part.get_instance_shader_parameter(&"own_from")
+		var to: Vector3 = part.get_instance_shader_parameter(&"own_to")
+		var own := AABB(from, to - from)
+		var into := part.global_transform.affine_inverse()
+		check(own.has_point(into * back) and own.has_point(into * front), "her tail and her nose are both her own")
+		if (part.get_parent() as MeshInstance3D).mesh.get_aabb().get_longest_axis_size() < 1.8 and part.get_parent().get_parent() != k.root:
+			for turn in 8:
+				var rolled := Basis(Vector3.RIGHT, turn * TAU / 8.0)
+				check(own.has_point(rolled * (into * back)), "a wheel knows her tail however far it has rolled")
+		check(not own.has_point(into * (back + Vector3(0, 0, -8.0))), "a wall 8 m behind her isn't")
 	k.root.free()
 
 

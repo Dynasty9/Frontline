@@ -611,6 +611,9 @@ func _blocked_job() -> BlockedJob:
 			if st.skind == StructureKind.BUNKER:
 				# The two-metre earth bank buries plants beyond the building walls.
 				cleared = cleared.max(Vector2(5.2, 5.2))
+			elif st.skind == StructureKind.BRIDGE:
+				# (reeds lean a metre out from where they stand, over the deck)
+				cleared += Vector2(0.6, 0.6)
 			elif st.skind == StructureKind.HELIPAD:
 				# Round a helipad the downwash scours the ground and flattens and
 				# dries the grass (see wash_at), and the trucks that come to it
@@ -1006,6 +1009,8 @@ class BlockedJob:
 
 	## A cell's say from the water's mask (R depth, G shore, B sea, A water).
 	func _shore(i: int, x: int, z: int) -> void:
+		if blocked[i] != 0:
+			return  # (a bridge's deck, a building: no reeds come up through it)
 		var shore := water[i * 4 + 1]
 		if water[i * 4 + 2] > 0:
 			# (the sand runs most of the way up the beach, and nothing grows on
@@ -1483,11 +1488,11 @@ func _nodes_for(job: ChunkJob) -> Array:
 	if not job.xf.is_empty():
 		var reach := GRASS_REACH_HIGH if level == 2 else GRASS_REACH
 		mat.set_shader_parameter("grass_reach", reach)
-		nodes.append(_shrinking(_mm(clump, mat, job.xf, job.cd, reach), reach))
+		nodes.append(_shrinking(_mm(clump, mat, job.xf, job.cd, reach, &"Blades"), reach))
 	if not job.reed_xf.is_empty():
-		nodes.append(_shrinking(_mm(reed, reed_mat, job.reed_xf, job.reed_cd, REED_REACH), REED_REACH))
+		nodes.append(_shrinking(_mm(reed, reed_mat, job.reed_xf, job.reed_cd, REED_REACH, &"Reeds"), REED_REACH))
 	if not job.bush_xf.is_empty():
-		var bn := _mm(bush, bush_mat, job.bush_xf, job.bush_cd, 170.0)
+		var bn := _mm(bush, bush_mat, job.bush_xf, job.bush_cd, 170.0, &"Bushes")
 		bn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		nodes.append(bn)
 	if not job.stone_xf.is_empty():
@@ -1497,7 +1502,7 @@ func _nodes_for(job: ChunkJob) -> Array:
 			pose.origin.y += atmo.world.ground_y(Vector3(pose.origin.x, 0, pose.origin.z))
 			sx.append(pose)
 			sc.append(job.stone_cd[sx.size() - 1])
-		var sn := _mm(stone, stone_mat, sx, sc, 140.0)
+		var sn := _mm(stone, stone_mat, sx, sc, 140.0, &"Stones")
 		nodes.append(sn)
 		_stones[job.cell] = sn
 	if woodland and not job.wood_xf.is_empty():
@@ -1572,7 +1577,8 @@ static func instance_buffer(xf: Array, cd: Array) -> PackedFloat32Array:
 	return buf
 
 
-func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMeshInstance3D:
+## (`label`: the node's name, so a draw census can tell blades from bushes)
+func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float, label := &"") -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -1609,7 +1615,9 @@ func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMesh
 	mi.visibility_range_end = vis
 	mi.visibility_range_end_margin = 12.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	add_child(mi)
+	if label != &"":
+		mi.name = label
+	add_child(mi, label != &"")  # (readable names: Blades2, not @MultiMeshInstance3D@123)
 	return mi
 
 
@@ -1780,69 +1788,83 @@ varying vec3 snow_v;  // drifted ((snow) lying deep 1, thin where the wind or th
 varying float cloud_v;  // the sunlight the clouds let through at the blade
 #endif
 
+#define PROBE_V_SKIP gone
 void vertex() {
 	float h = UV.y;
 	float head = step(0.75, UV.x);
 	float rnd = INSTANCE_CUSTOM.g;
 	blade_v = vec4(h, head, INSTANCE_CUSTOM.r, rnd);
 	vec3 o = MODEL_MATRIX[3].xyz;
-#ifdef CLOUD_PATTERN
-	cloud_v = cloud_sun(o);
-#endif
-	// (a reed is broader than life to show from a commander's height: close by
-	// it would be a lath, so there it thins to a stem. Grass has no UV2.)
-	VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(8.0, 50.0, distance(o, CAMERA_POSITION_WORLD)));
-	// shell holes and blast scars flatten and scorch the grass
-	vec4 marks = terrain_texel(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
-	float burnt = marks.r;
-	float thawed = marks.g;
-	// where shelling has turned the ground over the turf is blown away and
-	// buried under the earth thrown out; at the edge of it a tussock still
-	// stands here and there, its blades caked with soil
-	VERTEX *= 1.0 - smoothstep(0.32, 0.72, marks.b + (rnd - 0.5) * 0.55);
 	// towards the edge of its reach the grass shrinks into the ground, each
-	// tuft at its own distance (30 m, Grass.REACH_BAND): no line where it stops
+	// tuft at its own distance (30 m, Grass.REACH_BAND): no line where it stops.
+	// A tuft shrunk away altogether is drawn as nothing and skips the rest
+	// (its texture reads and its light probes): the tufts between the reach
+	// and the end of their patch's range, drawn but no longer standing
 	float far = distance(o, CAMERA_POSITION_WORLD) + (fract(rnd * 13.71) - 0.5) * 12.0;
-	VERTEX *= 1.0 - smoothstep(grass_reach - 30.0, grass_reach - 6.0, far);
-	float edge = smoothstep(grass_reach - 60.0, grass_reach - 6.0, far);
-	// nothing grows in a trench
-	if (trench_disturbed(trench_mask, (o.xz + __MAP_HALF__) / __MAP_SIZE__, 0.85 / __MAP_SIZE__) > 0.1) {
-		VERTEX *= 0.0;
+	bool gone = far >= grass_reach - 6.0;
+	if (gone) {
+		VERTEX = vec3(0.0);
+		ground_v = vec4(0.0);
+		snow_v = vec3(0.0);
+#ifdef CLOUD_PATTERN
+		cloud_v = 1.0;
+#endif
+	} else {
+#ifdef CLOUD_PATTERN
+		cloud_v = cloud_sun(o);
+#endif
+		// (a reed is broader than life to show from a commander's height: close by
+		// it would be a lath, so there it thins to a stem. Grass has no UV2.)
+		VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(8.0, 50.0, distance(o, CAMERA_POSITION_WORLD)));
+		// shell holes and blast scars flatten and scorch the grass
+		vec4 marks = terrain_texel(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
+		float burnt = marks.r;
+		float thawed = marks.g;
+		// where shelling has turned the ground over the turf is blown away and
+		// buried under the earth thrown out; at the edge of it a tussock still
+		// stands here and there, its blades caked with soil
+		VERTEX *= 1.0 - smoothstep(0.32, 0.72, marks.b + (rnd - 0.5) * 0.55);
+		VERTEX *= 1.0 - smoothstep(grass_reach - 30.0, grass_reach - 6.0, far);
+		float edge = smoothstep(grass_reach - 60.0, grass_reach - 6.0, far);
+		// nothing grows in a trench
+		if (trench_disturbed(trench_mask, (o.xz + __MAP_HALF__) / __MAP_SIZE__, 0.85 / __MAP_SIZE__) > 0.1) {
+			VERTEX *= 0.0;
+		}
+		VERTEX.y *= 1.0 - burnt * 0.85;
+		VERTEX.xz *= 1.0 + burnt * 0.4;
+		vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
+		float here = terrain_height(deform_tex, at);
+		// snow buries the blades and weighs the rest down: all but buried where
+		// it lies deep, standing out of it in clumps where it's thin (by the
+		// ground's own rule, SnowLie, so they stand where the ground shows)
+		float drifted = 0.0;
+		if (snow_cover > 0.0) {
+			float sp = 10.0 / __MAP_SIZE__;
+			vec4 around = vec4(terrain_height(deform_tex, at + vec2(sp, 0.0)), terrain_height(deform_tex, at - vec2(sp, 0.0)),
+				terrain_height(deform_tex, at + vec2(0.0, sp)), terrain_height(deform_tex, at - vec2(0.0, sp)));
+			drifted = smoothstep(0.2, 1.0, snow_lie(o.xz, here, around, 10.0, snow_sun()));
+			// (and where a fire or an engine has thawed it, the grass stands up again;
+			// heaped against a wall or a hedge, SnowDrift, it's buried altogether)
+			float banked = smoothstep(0.08, 0.4, texture(drift_tex, at).r) * (1.0 - burnt);
+			// (what stands out of it is bowed by the weight it carried: lower still)
+			float bury = clamp(drifted + (rnd - 0.5) * 0.25, 0.05, 0.97) * 0.75 + 0.25;
+			VERTEX.y *= 1.0 - snow_cover * (1.0 - thawed) * mix(bury, 1.0, banked);
+		}
+		// stand on the ground as it is now (shell holes, rims)
+		VERTEX.y += here / max(0.05, length(MODEL_MATRIX[1].xyz));
+		// each tuft laid over its own way and as far as it was (trodden, rained
+		// on, grown towards the light), so the one clump never stands twice alike
+		float lay = rnd * 43.7;
+		VERTEX.xz += vec2(cos(lay), sin(lay)) * fract(rnd * 7.31) * 0.35 * h * h;
+		float t = TIME * 1.7 + o.x * 0.21 + o.z * 0.13;
+		float gust = 0.6 + 0.4 * sin(TIME * 0.35 + o.x * 0.02 + o.z * 0.015);
+		float sway = (sin(t) + 0.45 * sin(t * 2.7 + 1.3)) * wind * gust * h * h;
+		VERTEX.x += sway;
+		VERTEX.z += sway * 0.5;
+		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.6));
+		ground_v = vec4(INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.a, burnt, marks.b);
+		snow_v = vec3(drifted, thawed, edge);
 	}
-	VERTEX.y *= 1.0 - burnt * 0.85;
-	VERTEX.xz *= 1.0 + burnt * 0.4;
-	vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
-	float here = terrain_height(deform_tex, at);
-	// snow buries the blades and weighs the rest down: all but buried where
-	// it lies deep, standing out of it in clumps where it's thin (by the
-	// ground's own rule, SnowLie, so they stand where the ground shows)
-	float drifted = 0.0;
-	if (snow_cover > 0.0) {
-		float sp = 10.0 / __MAP_SIZE__;
-		vec4 around = vec4(terrain_height(deform_tex, at + vec2(sp, 0.0)), terrain_height(deform_tex, at - vec2(sp, 0.0)),
-			terrain_height(deform_tex, at + vec2(0.0, sp)), terrain_height(deform_tex, at - vec2(0.0, sp)));
-		drifted = smoothstep(0.2, 1.0, snow_lie(o.xz, here, around, 10.0, snow_sun()));
-		// (and where a fire or an engine has thawed it, the grass stands up again;
-		// heaped against a wall or a hedge, SnowDrift, it's buried altogether)
-		float banked = smoothstep(0.08, 0.4, texture(drift_tex, at).r) * (1.0 - burnt);
-		// (what stands out of it is bowed by the weight it carried: lower still)
-		float bury = clamp(drifted + (rnd - 0.5) * 0.25, 0.05, 0.97) * 0.75 + 0.25;
-		VERTEX.y *= 1.0 - snow_cover * (1.0 - thawed) * mix(bury, 1.0, banked);
-	}
-	// stand on the ground as it is now (shell holes, rims)
-	VERTEX.y += here / max(0.05, length(MODEL_MATRIX[1].xyz));
-	// each tuft laid over its own way and as far as it was (trodden, rained
-	// on, grown towards the light), so the one clump never stands twice alike
-	float lay = rnd * 43.7;
-	VERTEX.xz += vec2(cos(lay), sin(lay)) * fract(rnd * 7.31) * 0.35 * h * h;
-	float t = TIME * 1.7 + o.x * 0.21 + o.z * 0.13;
-	float gust = 0.6 + 0.4 * sin(TIME * 0.35 + o.x * 0.02 + o.z * 0.015);
-	float sway = (sin(t) + 0.45 * sin(t * 2.7 + 1.3)) * wind * gust * h * h;
-	VERTEX.x += sway;
-	VERTEX.z += sway * 0.5;
-	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.6));
-	ground_v = vec4(INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.a, burnt, marks.b);
-	snow_v = vec3(drifted, thawed, edge);
 }
 
 void fragment() {

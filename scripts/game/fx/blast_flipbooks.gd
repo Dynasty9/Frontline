@@ -257,6 +257,7 @@ func _shape(b: Blast, size: float, kind: String, key: String, ground: bool, core
 	# (the charge's smoke goes up before the wind has it: it must not slide off
 	# sideways as one stiff plank)
 	b.material.set_shader_parameter("relief", 1.0 if core else (0.8 if key == "dust" else 0.0))
+	b.material.set_shader_parameter("rooted", 4.6 * b.mesh.scale.x if core and ground else 0.0)
 	b.material.set_shader_parameter("lean", (0.75 if with else 0.3) if core else (0.45 if key == "dust" else 1.0))
 	# (a charge's smoke thins away as it climbs, and never grows into the tall
 	# column a fuel fire feeds)
@@ -286,7 +287,7 @@ func _shape(b: Blast, size: float, kind: String, key: String, ground: bool, core
 func _colour(b: Blast, p: Vector3, size: float, kind: String, key: String, ground: bool, core: bool, roll: float, with: Blast) -> void:
 	var loose_soil := smoothstep(0.25, 0.92, roll)
 	var small_soil := ground and kind == "he" and size < 0.75
-	var tint := Color(0.12, 0.115, 0.11) if kind == "fuel" else Color(0.55, 0.49, 0.40)
+	var tint := Color(0.12, 0.115, 0.11) if kind == "fuel" else Color(0.44, 0.39, 0.315)
 	if core:
 		tint = Color(0.43, 0.39, 0.34) if kind == "core" else Color(0.37, 0.355, 0.33)
 		if not ground:
@@ -324,7 +325,7 @@ func _colour(b: Blast, p: Vector3, size: float, kind: String, key: String, groun
 			if ground_kind == GunFx.SNOW:
 				tint = Color(0.8, 0.82, 0.85)
 			elif ground_kind == GunFx.DRY:
-				tint = Color(0.66, 0.58, 0.45)
+				tint = Color(0.54, 0.465, 0.36)
 				density *= 1.1
 	b.tint = tint
 	b.material.set_shader_parameter("tint", tint)
