@@ -5060,3 +5060,35 @@ Looked at in the same runs and left (us a frame on main, AI battle, Low):
   nothing else waits, which ends on its own.
 - **The minimap's other layers**: the structures 262 each time they're drawn
   (every fourth frame), the units about 260 likewise.
+
+## The host's screen read for fellow commanders only when one is there (25 December 2026)
+
+Ten times a second the host read his own screen for the commanders on his
+side (`CoCommand._capture`: five rays from the camera walked over the ground,
+the selection, what is being lined up) and packed it, then had nobody to send
+it to in a battle played alone or against the AI. It is now read only when a
+connected commander on his side, or an observer, could see it
+(`CoCommand._anyone_sees`); one joining is sent it at the next send. Clients'
+presence, relayed by the host, is untouched. Test: `presence_listeners.gd`.
+
+Main and this alternated, three rounds each, one AI battle (2-core cloud VM,
+8 GB, Godot 4.8, dummy renderer under a virtual display, 1920x1080, Low,
+`--aivai --seed=3 --perf-at=20 --perf-ticks=900`), the co-commander layer's
+own time (`co-command`), us a frame:
+
+| round | main | this |
+| --- | --- | --- |
+| 1 | 38.6 | 4.5 |
+| 2 | 59.5 | 5.8 |
+| 3 | 41.4 | 5.3 |
+
+About 0.04 ms off an average frame, under 1% of it. Main-thread script time
+only: no GPU time or frame rate measured, and the whole frame (p50 9.4 to 11.9
+ms) varies far more between runs than this saves.
+
+Looked at in the same runs and left: a full AI battle drawn by software Vulkan
+no longer fits the VM's memory even at Low and 1280x720 (killed while the
+soldiers' models warm up), and a small scenario drawn by it ran at under one
+frame a second, too few to time. The largest view costs free of open pull
+requests, us a frame on main: vehicle models 200, minimap 180, battlefield
+overlay symbols 150, air layers 136, cosmetic terrain collision 133.
