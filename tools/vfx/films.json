@@ -1,0 +1,8 @@
+{
+	"shell": {"earth": true, "first": 14, "crop": [0.055, -0.072, 0.94], "ground": 0.868, "screen": "cyan"},
+	"spike": {"earth": true, "first": 11, "crop": [0.04, -0.008, 0.92], "ground": 0.912},
+	"fuel": {"first": 7, "crop": [0.07, 0.102, 0.86], "ground": 0.962, "screen": "cyan"},
+	"water": {"first": 1, "crop": [0.06, 0.055, 0.86], "ground": 0.915, "screen": "green"},
+	"over": {"earth": true, "even": 0.65, "first": 6, "crop": [0.0, 0.0, 1.0], "screen": "cyan"},
+	"fan": {"earth": true, "first": 9, "crop": [0.01, -0.088, 0.98], "ground": 0.892, "screen": "cyan"}
+}

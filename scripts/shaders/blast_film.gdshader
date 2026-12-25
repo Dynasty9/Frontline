@@ -1,0 +1,203 @@
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled;
+
+// A filmed blast (FilmedBlasts): the clip's own colours, cut out of its
+// screen, standing on the burst and lit by the battle's light. It was filmed
+// under an even sky, so its colours are what the earth and smoke are, with the
+// folds between billows already dark; the sun is laid on from the way each
+// billow faces.
+uniform sampler2D color_map : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D shape_map : filter_linear_mipmap, repeat_disable; // facing right and up, movement to the next frame
+uniform sampler2D bounds_map : filter_nearest, repeat_disable;
+uniform sampler2D over_color : source_color, filter_linear_mipmap, repeat_disable; // the same from straight above
+uniform sampler2D over_shape : filter_linear_mipmap, repeat_disable;
+uniform sampler2D over_bounds : filter_nearest, repeat_disable;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+uniform float age = 0.0;
+uniform float duration = 5.0;
+uniform float fade_start = 0.45; // how far through its life it starts to thin away
+uniform float rate = 24.0; // the film's frames a second, at this blast's size
+uniform float span = 14.0; // how wide (m) the film's picture is, on the ground
+uniform float over_span = 14.0;
+uniform float heading = 0.0;
+uniform float mirror = 1.0;
+uniform vec2 stretch = vec2(1.0); // no two alike: broader or taller
+uniform float opacity = 1.0;
+uniform float fire = 0.0; // how much of its orange is flame (a fuel blast; none in thrown earth)
+uniform float flash = 1.0; // how bright its white-hot first frames burn
+uniform float inner_glow = 0.0; // how brightly the charge lights the earth it throws, for a moment
+uniform vec3 tint = vec3(1.0); // the ground's colour, against the film's dark loam (linear)
+uniform vec2 top_view = vec2(0.93, 0.995); // how steeply the camera looks down (a sine) as it goes over to the view from above
+uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);
+uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.85);
+uniform float sun_energy = 1.5;
+uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
+uniform float amb_energy = 0.6;
+uniform vec3 wind = vec3(0.6, 0.0, 0.25);
+varying vec3 v_relative;
+varying vec3 v_sun; // the way to the sun, in the film's own frame
+varying flat vec2 v_frame; // which frame, and how thin it has gone
+varying flat float v_over;
+varying flat float v_down; // how steeply the camera looks down on it
+varying vec3 v_air;
+varying vec3 v_world;
+varying flat vec4 v_top;
+varying flat vec3 v_top_col;
+#include "res://scripts/game/fx/air_lights.gdshaderinc"
+#include "res://scripts/shaders/blast_cover.gdshaderinc"
+
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define NDC_Z(d) ((d) * 2.0 - 1.0)
+#else
+#define NDC_Z(d) (d)
+#endif
+
+// (PLAIN: the first frames are the film's own, one for one; the
+// rest are drawn out over the time its smoke takes to blow away)
+const float PLAIN = 30.0;
+
+vec4 frame_box(sampler2D boxes, float frame) {
+	vec4 a = texelFetch(boxes, ivec2(int(frame), 0), 0);
+	vec4 b = texelFetch(boxes, ivec2(min(int(frame) + 1, 63), 0), 0);
+	return vec4(min(a.xy, b.xy), max(a.zw, b.zw));
+}
+
+void vertex() {
+	float shot = age * rate;
+	float frame = shot < PLAIN ? shot : PLAIN + (shot - PLAIN) * (63.0 - PLAIN) / (duration * rate - PLAIN);
+	v_frame = vec2(min(frame, 63.0), 1.0 - smoothstep(fade_start, 1.0, age / duration));
+	v_over = smoothstep(top_view.x, top_view.y, abs(INV_VIEW_MATRIX[2].y));
+	vec4 box = v_over < 1.0 ? frame_box(bounds_map, floor(v_frame.x)) : vec4(1.0, 1.0, 0.0, 0.0);
+	if (v_over > 0.0) {
+		vec4 above = frame_box(over_bounds, floor(v_frame.x));
+		box = vec4(min(box.xy, above.xy), max(box.zw, above.zw));
+	}
+	box = clamp(box + vec4(-0.03, -0.03, 0.03, 0.03), vec4(0.0), vec4(1.0));
+	if (mirror < 0.0) box.xz = vec2(1.0 - box.z, 1.0 - box.x);
+	UV = mix(box.xy, box.zw, UV);
+	// The film stands on the burst, its foot on the ground, and tips back only
+	// part of the way to a camera looking down on it, or it would lie along the
+	// ground; from right overhead it gives way to the view from above.
+	float down = abs(INV_VIEW_MATRIX[2].y);
+	v_down = down;
+	float steep = smoothstep(0.62, 0.92, down);
+	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[1].xyz, mix(mix(0.45, 0.85, steep), 1.0, v_over)));
+	vec3 right = INV_VIEW_MATRIX[0].xyz;
+	vec3 out_dir = normalize(cross(right, up));
+	vec2 size = mix(vec2(span) * stretch, vec2(over_span), v_over);
+	float foot = mix(1.0, 0.5, v_over);
+	float c = cos(heading * v_over);
+	float s = sin(heading * v_over);
+	vec2 flat_at = vec2(UV.x - 0.5, foot - UV.y) * size;
+	flat_at = mat2(vec2(c, s), vec2(-s, c)) * flat_at;
+	vec3 at = right * flat_at.x + up * flat_at.y + vec3(0.0, 1.2 * v_over, 0.0);
+	// (its top goes off on the wind while its foot stays over the crater)
+	float aloft = mix(smoothstep(0.0, span, flat_at.y), 0.5, v_over);
+	at += wind * age * smoothstep(0.3, 2.5, age) * (0.1 + 0.6 * aloft);
+	v_relative = at;
+	v_world = MODEL_MATRIX[3].xyz + at;
+	MODELVIEW_MATRIX = VIEW_MATRIX;
+	VERTEX = v_world;
+	mat3 to_film = transpose(mat3(right, up, out_dir));
+	v_sun = normalize(to_film * sun_dir);
+	v_sun.xy = v_sun.xy * mat2(vec2(c, s), vec2(-s, c));
+	v_sun.x *= mirror;
+	v_air = vec3(0.0);
+	v_top = vec4(0.0, 0.0, 0.0, 1.0);
+	v_top_col = vec3(0.0);
+	int lights = int(air_light_info.x);
+	if (lights > 0) {
+		vec3 unused;
+		air_light_top(MODEL_MATRIX[3].xyz + up * span * 0.3, lights, v_top, v_top_col);
+		vec3 to = v_top.xyz - v_world;
+		v_air = max(air_light(v_world, lights, unused) - v_top_col * air_light_falloff(dot(to, to), v_top.w * v_top.w), vec3(0.0)) * air_light_info.w;
+		v_top_col *= air_light_info.w;
+	}
+}
+
+vec2 cell(vec2 uv, float frame) {
+	return (vec2(mod(frame, 8.0), floor(frame / 8.0)) + clamp(uv, vec2(0.006), vec2(0.994))) / 8.0;
+}
+
+// One moment of a film between two of its frames, each carried along the way
+// its billows move so they flow rather than fade from one to the other.
+void film_at(sampler2D colors, sampler2D shapes, vec2 uv, float frame, out vec4 color, out vec4 shape) {
+	float f0 = floor(frame);
+	float f1 = min(f0 + 1.0, 63.0);
+	float k = frame - f0;
+	vec2 move = (texture(shapes, cell(uv, f0)).ba * 2.0 - 1.0) * 0.125;
+	move *= step(0.012, max(abs(move.x), abs(move.y)) * 8.0);
+	vec2 uv0 = uv - move * k;
+	vec2 uv1 = uv + move * (1.0 - k);
+	vec4 c0 = texture(colors, cell(uv0, f0));
+	vec4 c1 = texture(colors, cell(uv1, f1));
+	color.a = mix(c0.a, c1.a, k);
+	color.rgb = mix(c0.rgb * c0.a, c1.rgb * c1.a, k) / max(color.a, 0.003);
+	shape = texture(shapes, cell(uv0, f0));
+}
+
+void fragment() {
+	float depth = texture(depth_tex, SCREEN_UV).r;
+	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(depth), 1.0);
+	float separation = -scene.z / scene.w + VERTEX.z;
+	float deepest = span * 0.12;
+	if (separation <= -deepest) discard;
+	vec2 uv = vec2(mirror < 0.0 ? 1.0 - UV.x : UV.x, UV.y);
+	vec4 film;
+	vec4 shape;
+	if (v_over <= 0.0) {
+		film_at(color_map, shape_map, uv, v_frame.x, film, shape);
+	} else {
+		film_at(over_color, over_shape, uv, v_frame.x, film, shape);
+		if (v_over < 1.0) {
+			vec4 side;
+			vec4 side_shape;
+			film_at(color_map, shape_map, uv, v_frame.x, side, side_shape);
+			film.rgb = mix(side.rgb * side.a, film.rgb * film.a, v_over);
+			film.a = mix(side.a, film.a, v_over);
+			film.rgb /= max(film.a, 0.003);
+			shape = mix(side_shape, shape, v_over);
+		}
+	}
+	float alpha = film.a;
+	// The film ends in a straight line where its ground began. Seen from above,
+	// the foot of a column is round: it curves up to either side, and frays.
+	float across = (uv.x - 0.5) * 2.0;
+	float foot = v_down * (0.01 + 0.15 * across * across + 0.05 * (shape.r - 0.5));
+	alpha *= mix(smoothstep(foot - 0.01, foot + 0.03 + 0.1 * v_down, 1.0 - uv.y), 1.0, v_over);
+	if (alpha < 0.004) discard;
+	vec3 facing = vec3(shape.rg * 2.0 - 1.0, 0.0);
+	facing.z = sqrt(max(1.0 - dot(facing.xy, facing.xy), 0.02));
+	// (light goes on through a cloud: its far side is dim, never black, and
+	// its thin edges glow with a sun behind them)
+	float wrap = clamp(dot(facing, v_sun) * 0.6 + 0.4, 0.0, 1.0);
+	float through = max(-v_sun.z, 0.0) * (1.0 - alpha) * 0.7;
+	vec3 stuff = film.rgb * mix(tint, vec3(1.0), fire);
+	vec3 color = stuff * (sun_col * sun_energy * (0.25 + 1.5 * wrap * wrap + through) + amb_col * amb_energy * (1.1 + 0.5 * facing.y));
+	vec3 lights = v_air * 0.7;
+	if (v_top_col.r + v_top_col.g + v_top_col.b > 1e-3) {
+		vec3 to = v_top.xyz - v_world;
+		lights += v_top_col * air_light_falloff(dot(to, to), v_top.w * v_top.w) * (0.35 + 0.65 * facing.z);
+	}
+	color += stuff * lights;
+	// The charge going off lights the earth it throws from inside: the folds
+	// nearest it glow a deep orange and it is gone in a third of a second.
+	float t = age * rate / 24.0;
+	float glow = inner_glow * exp(-t * 9.0);
+	if (glow > 0.01) {
+		vec3 from = v_relative - vec3(0.0, span * 0.05, 0.0);
+		float near = exp(-dot(from, from) / (span * span * 0.012));
+		float fold = 0.35 + 2.5 * dot(film.rgb, vec3(0.4));
+		color += mix(vec3(0.9, 0.22, 0.04), vec3(1.0, 0.62, 0.28), near) * glow * near * near * fold * 2.2;
+	}
+	// what the film caught as light, not as a thing lit: flame, by its orange,
+	// and the white-hot flash of the first frames
+	float white = flash * smoothstep(0.55, 0.85, min(film.r, film.g)) * (1.0 - smoothstep(4.0, 9.0, age * rate) * (1.0 - fire));
+	float flame = max(fire * smoothstep(0.02, 0.22, film.r - film.b), white);
+	color = mix(color, film.rgb * vec3(1.0, 0.86, 0.6) * mix(1.6, 2.9, smoothstep(0.3, 0.95, film.g)), flame);
+	// (soft against whatever stands in it: the cloud is as deep as it is thick)
+	float half_depth = deepest * (0.25 + 0.75 * sqrt(alpha));
+	float shown = smoothstep(-half_depth, half_depth, separation) * past_cover(v_relative);
+	ALBEDO = color;
+	ALPHA = (1.0 - pow(1.0 - min(alpha, 0.996), opacity * max(shown, 0.0))) * v_frame.y;
+}

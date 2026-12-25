@@ -1,0 +1,189 @@
+class_name FilmedBlasts
+extends Node3D
+## Blasts drawn from footage: a shell throwing up a field, a mortar bomb's low
+## fan of earth, a fuel fireball choking on its own smoke, a shell in a river.
+## Each clip was cut out of its screen and packed as 64 frames of colour, with
+## which way every billow faces so the battle's sun and fires light it
+## (tools/vfx/film_flipbooks.py, blast_film.gdshader). One surface a blast:
+## it stands in for the simulated cloud (BlastFlipbooks) and all the sheets
+## and puffs of earth GunFx used to build a column from.
+
+const FOLDER := "res://assets/blast_films/"
+const SHELL := "shell"
+const SPIKE := "spike"
+const FAN := "fan"
+const FUEL := "fuel"
+const WATER := "water"
+const OVER := "over"
+const CAPACITY := 26
+## Each film: how much of its picture's height the blast fills at its tallest,
+## and how long (s) it is in the air before the wind has the last of it.
+const FILMS := {SHELL: [0.72, 7.5], SPIKE: [0.85, 5.2], FAN: [0.45, 5.0], FUEL: [0.85, 8.0], WATER: [0.92, 4.8]}
+## The thrown earth's colour on each kind of ground, against the film's dark
+## loam (linear): GunFx.ground_kind.
+const GROUND := {
+	GunFx.LOAM: Color(1.08, 0.96, 0.82), GunFx.MUD: Color(0.68, 0.6, 0.52), GunFx.DRY: Color(1.9, 1.62, 1.26),
+	GunFx.SNOW: Color(2.9, 2.95, 3.05), GunFx.STONE: Color(1.75, 1.68, 1.56),
+}
+
+var vfx: Vfx
+var _shader: Shader
+var _pool: Array[BlastFlipbooks.Blast] = []
+var _maps := {}  # film: [colour, shape, bounds]
+var _clock := 0.0
+
+
+## Whether blasts are filmed here: not in the browser, whose download has no
+## room for the films, nor with effects on Low.
+static func wanted() -> bool:
+	return not Vfx.gl and Settings.fx_mult() > 0.4 and not OS.has_environment("FL_NO_FILMS")
+
+
+func _ready() -> void:
+	if wanted():
+		_load()
+
+
+func _load() -> void:
+	_shader = load("res://scripts/shaders/blast_film.gdshader")
+	for film: String in FILMS.keys() + [OVER]:
+		var maps: Array[Texture2D] = []
+		for part: String in ["color.webp", "shape.webp", "bounds.png"]:
+			maps.append(load(FOLDER + film + "_" + part))
+		_maps[film] = maps
+
+
+## A blast on the ground at `foot`, of the kind Vfx.explode was asked for: a
+## fireball for fuel, a grenade's and a light mortar's low fan of earth, and
+## for anything heavier a column of it, sometimes narrow, sometimes a crown.
+func blast(foot: Vector3, size: float, kind: String) -> BlastFlipbooks.Blast:
+	if kind == "fuel":
+		return play(FUEL, foot, 7.0 * pow(size, 0.8))
+	if kind == "frag":
+		return play(FAN, foot, 2.6 * sqrt(size))
+	if size < 0.75 or (size < 1.3 and randf() < 0.4):
+		return play(FAN, foot, 5.0 * pow(size, 0.8))
+	var film := SHELL if size >= 2.0 or randf() < 0.5 else SPIKE
+	return play(film, foot, 8.5 * pow(size, 0.8) * randf_range(0.85, 1.15))
+
+
+## Plays `film` at `p`, the blast standing `tall` metres high.
+func play(film: String, p: Vector3, tall: float, on_ground := true) -> BlastFlipbooks.Blast:
+	if _maps.is_empty():
+		_load()  # (the player has just raised the effects setting)
+	var b := _take()
+	var span: float = tall / float(FILMS[film][0])
+	b.start = _clock
+	b.generation += 1
+	# (a big blast's earth has further to climb and fall: it looks slower)
+	var pace := clampf(pow(9.0 / tall, 0.35), 0.75, 1.7) * randf_range(0.93, 1.07)
+	b.life = float(FILMS[film][1]) / pace
+	b.heading = randf_range(-PI, PI)
+	b.tint = Color.WHITE
+	b.opacity = 0.75
+	b.fuel = film == FUEL
+	var broad := randf_range(0.88, 1.14)
+	var m := b.material
+	var maps: Array[Texture2D] = _maps[film]
+	m.set_shader_parameter("color_map", maps[0])
+	m.set_shader_parameter("shape_map", maps[1])
+	m.set_shader_parameter("bounds_map", maps[2])
+	m.set_shader_parameter("age", 0.0)
+	m.set_shader_parameter("duration", b.life)
+	m.set_shader_parameter("rate", 24.0 * pace)
+	m.set_shader_parameter("span", span)
+	m.set_shader_parameter("over_span", span * 0.95)
+	m.set_shader_parameter("heading", b.heading)
+	m.set_shader_parameter("mirror", -1.0 if randf() < 0.5 else 1.0)
+	m.set_shader_parameter("stretch", Vector2(broad, 1.0 / sqrt(broad) * randf_range(0.92, 1.08)))
+	m.set_shader_parameter("fire", 1.0 if film == FUEL else 0.0)
+	m.set_shader_parameter("flash", 0.0 if film == WATER else 1.0)
+	m.set_shader_parameter("inner_glow", 0.0 if film in [WATER, FUEL] else 1.0)
+	m.set_shader_parameter("opacity", 1.0)
+	# (only the earth of a shell or a bomb was filmed from above; the others
+	# keep standing, tipped right back under a camera overhead)
+	m.set_shader_parameter("top_view", Vector2(0.93, 0.995) if film in [SHELL, SPIKE, FAN] else Vector2(2.0, 3.0))
+	m.set_shader_parameter("tint", _ground_tint(p) if on_ground and film not in [WATER, FUEL] else Color.WHITE)
+	b.set_cover(vfx.world.structures_near(p, span * 0.6 + 2.0) if on_ground and vfx.world else [], p, span * 0.6 + 2.0)
+	b.mesh.scale = Vector3.ONE * (span / 14.0)  # (what clouds() tells the shade it throws)
+	b.mesh.custom_aabb = AABB(Vector3(-7.5, -2.0, -7.5), Vector3(15.0, 17.0, 15.0))
+	b.mesh.global_position = p
+	b.mesh.visible = true
+	return b
+
+
+func _ground_tint(p: Vector3) -> Color:
+	var gunfx: GunFx = vfx.world.fx.gunfx if vfx.world and vfx.world.fx else null
+	return GROUND[gunfx.ground_kind(p)] if gunfx else GROUND[GunFx.LOAM]
+
+
+## A spent surface, a new one while there is room, else the oldest showing.
+func _take() -> BlastFlipbooks.Blast:
+	var oldest: BlastFlipbooks.Blast = null
+	for b: BlastFlipbooks.Blast in _pool:
+		if not b.mesh.visible:
+			return b
+		if oldest == null or b.start < oldest.start:
+			oldest = b
+	if _pool.size() >= CAPACITY:
+		return oldest
+	var fresh := BlastFlipbooks.Blast.new()
+	fresh.mesh = MeshInstance3D.new()
+	fresh.mesh.mesh = vfx.quad
+	fresh.mesh.visible = false
+	fresh.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fresh.mesh.extra_cull_margin = 6.0
+	fresh.mesh.sorting_offset = 2.0
+	fresh.mesh.visibility_range_end = 900.0
+	fresh.mesh.visibility_range_end_margin = 60.0
+	fresh.mesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	fresh.material = ShaderMaterial.new()
+	fresh.material.shader = _shader
+	fresh.material.set_shader_parameter("wind", Fires.WIND)
+	var above: Array[Texture2D] = _maps[OVER]
+	fresh.material.set_shader_parameter("over_color", above[0])
+	fresh.material.set_shader_parameter("over_shape", above[1])
+	fresh.material.set_shader_parameter("over_bounds", above[2])
+	fresh.mesh.material_override = fresh.material
+	add_child(fresh.mesh)
+	vfx.blasts.copy_light(fresh.material)
+	_pool.append(fresh)
+	return fresh
+
+
+## One of every film out of sight, so its shader compiles and its pictures
+## reach the graphics card while the battle loads.
+func prewarm(at: Vector3) -> void:
+	if not wanted():
+		return
+	for film: String in FILMS:
+		var b := play(film, at, 8.0, false)
+		var generation := b.generation
+		get_tree().create_timer(0.6).timeout.connect(func() -> void:
+			if is_instance_valid(b.mesh) and b.generation == generation:
+				b.mesh.visible = false)
+
+
+## The clouds hanging now, as BlastFlipbooks.clouds gives them (SmokeShadow).
+func clouds() -> Array:
+	var out := []
+	for b: BlastFlipbooks.Blast in _pool:
+		if b.mesh.visible:
+			out.append([b.mesh.global_position, b.mesh.scale.x, _clock - b.start, b.life, b.opacity, true, float(b.generation % 17) * 0.29])
+	return out
+
+
+func apply_lighting() -> void:
+	for b: BlastFlipbooks.Blast in _pool:
+		vfx.blasts.copy_light(b.material)
+
+
+func _process(dt: float) -> void:
+	_clock += dt
+	for b: BlastFlipbooks.Blast in _pool:
+		if b.mesh.visible:
+			var age := _clock - b.start
+			if age >= b.life:
+				b.mesh.visible = false
+			else:
+				b.material.set_shader_parameter("age", age)

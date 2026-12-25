@@ -44,9 +44,6 @@ uniform float sun_energy = 1.5;
 uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
 uniform float amb_energy = 0.6;
 uniform vec3 wind = vec3(0.6, 0.0, 0.25);
-uniform int face_count = 0;
-uniform vec4 faces[8]; // horizontal normal, distance and tangent midpoint
-uniform vec4 limits[8]; // half span, bottom and top relative to burst
 varying vec3 relative_pos;
 varying vec3 light_local;
 varying vec3 sky_positive;
@@ -60,6 +57,7 @@ varying flat vec4 v_top; // the strongest one near the cloud: where, and how far
 varying flat vec3 v_top_col; // and its colour times its strength
 varying vec3 v_world; // this point of the cloud's plane, in the world
 #include "res://scripts/game/fx/air_lights.gdshaderinc"
+#include "res://scripts/shaders/blast_cover.gdshaderinc"
 
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define NDC_Z(d) ((d) * 2.0 - 1.0)
@@ -354,18 +352,7 @@ void fragment() {
 	float half_depth = world_scale * (0.4 + 1.4 * sqrt(alpha));
 	float visible_density = smoothstep(-half_depth, half_depth, separation);
 	if (visible_density <= 0.0) discard;
-	for (int i = 0; i < face_count; i++) {
-		vec4 face = faces[i];
-		float along = dot(relative_pos.xz, face.xy);
-		if (along <= face.z) continue;
-		float across = dot(relative_pos.xz, vec2(-face.y, face.x)) * face.z / max(along, 0.0001);
-		float edge = limits[i].x - abs(across - face.w);
-		float h = max(relative_pos.y, 0.05);
-		float blocked = smoothstep(-0.12, 0.12, edge) * smoothstep(0.0, 0.18, along - face.z)
-			* smoothstep(limits[i].y - 0.12, limits[i].y, h)
-			* (1.0 - smoothstep(limits[i].z - 0.12, limits[i].z + 0.22, h));
-		visible_density *= 1.0 - blocked;
-	}
+	visible_density *= past_cover(relative_pos);
 	ALBEDO = color;
 	// Opacity represents integrated density: reduce optical depth, not the
 	// final alpha. Clamp opaque texels so their front edge can fade as well.
