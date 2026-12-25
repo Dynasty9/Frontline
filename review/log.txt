@@ -1,0 +1,1 @@
+2026-12-25 10:31 trench at e89f8c7: 70 s render, 317 s queued, shot-at 14, exit 0, 0 script/shader errors
