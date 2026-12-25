@@ -5335,7 +5335,7 @@ time, `--fixed-fps 30 --perf-at=1 --perf-details`:
 No tick over 33 ms anywhere, so no change. The 22 ms tick of the first run
 was 13.4 ms in the second (same tick, same events): a town changing hands.
 Temporary timers (not committed) put a capture at 5 to 9 ms in the town's
-own tick (`Rules.capture_town`: the town's road), then 3.7 and 5.4 ms of
+own tick (`Rules.capture_town`, which lays the town's road then; not split further), then 3.7 and 5.4 ms of
 `rules.tick` in the next two ticks (the two sides' supply roads laid again,
 as `_rebuild_in` spreads them), with `terrain.tick` (the cover map's work,
 2,500 a tick) at 2 to 3.6 ms beside them. The one cost that comes back in
