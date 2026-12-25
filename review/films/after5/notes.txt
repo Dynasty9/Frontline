@@ -1,0 +1,5 @@
+"After" stills, low golden camera, for pull request 1261 at commit 41d2cf865b82e487017615b151ea8193ae8bb040
+MacBook Pro (Apple M4 Pro), Metal, Forward+, film profile (Cinematic), 1600x900, no HUD, JPEG quality 90.
+Each low-after_N.jpg pairs with ../low-before_N.jpg: same switches, camera, seed and shot time.
+
+python3 tools/launch.py film -- --scenario=shelling --play --seed=3 --nohud --set=edge_pan:false --mood=golden --focus=-2,-8 --zoom=26 --pitch=-12 --shot-at=24 --shots=6 --shot-every=0.6 --quit-after=31 --screenshot=ABSOLUTE_PATH
