@@ -1,0 +1,8 @@
+Clip for pull request 1261, recorded at commit 08e876ff4c6d84a66566985a332e4ee26564dce5
+MacBook Pro (Apple M4 Pro), Metal, Forward+, film profile (Cinematic), 1600x900, 30 fps, one continuous take with the game's sound.
+
+Record: python3 tools/launch.py film --timeout 2400 --engine=--write-movie --engine=$PWD/build/films/clip.avi --engine=--fixed-fps --engine=30 -- --scenario=shelling --play --seed=3 --nohud --mood=golden "--cam-path=7,-4,-16,22,-9,-0.25;22.5,8,-12,26,-12,0.2" --quit-after=22
+Cut (7.5 s to 21.5 s of the take, no other cuts): ffmpeg -ss 7.5 -i clip.avi -t 14 -c:v libvpx-vp9 -crf 37 -b:v 0 -row-mt 1 -cpu-used 2 -pix_fmt yuv420p -c:a libopus -b:a 128k explosions.webm
+(crf 30 came to 19.7 MB, over the 15 MB limit.)
+poster.jpg: 17.27 s of the take, 9.77 s of the clip, from the raw take.
+frame-1 to frame-8: 0.87, 2.60, 4.37, 6.10, 7.87, 9.60, 11.37 and 13.10 s of the clip, from the encoded clip.
