@@ -1,8 +1,9 @@
 # Vehicle cabs
 
 What the player sees from a vehicle's seat: six modelled fronts (`truck`, `car`,
-`tank`, `attack` and `lift` helicopters, `boat`) and the three controls he holds
-(`wheel`, `bar`, `stick`). `VehicleInterior` puts them round him.
+`tank`, `attack` and `lift` helicopters, `boat`), what stands beside him
+(`truck_door`, `car_door`, `tank_side`, `heli_side`) and the three controls he
+holds (`wheel`, `bar`, `stick`). `VehicleInterior` puts them round him.
 
 - Each was drawn as a photograph with Nano Banana 3 through
   [Higgsfield](https://higgsfield.ai), its instrument panels left blank for the

@@ -75,9 +75,9 @@ const CABS := {
 			[Vector3(0.079, -0.264, -0.524), Vector3(0.282, -0.261, -0.525), Vector3(0.278, -0.481, -0.472), Vector3(0.081, -0.487, -0.471)]],
 		"sides": {"piece": "heli_side", "size": Vector3(1.2, 1.1, 0.6), "x": Vector2(-0.49, 0.49), "y": -0.62, "z": 0.03},
 		"walls": [
-			[Vector3(-0.55, -0.62, 0.05), Vector3(0.12, 0.62, 1.2), 0], [Vector3(0.55, -0.62, 0.05), Vector3(0.12, 0.62, 1.2), 0],
+			[Vector3(-0.55, -0.62, -0.35), Vector3(0.12, 0.62, 2.0), 0], [Vector3(0.55, -0.62, -0.35), Vector3(0.12, 0.62, 2.0), 0],
 			[Vector3(-0.52, -0.3, 0.05), Vector3(0.1, 0.05, 1.1), 1], [Vector3(0.52, -0.3, 0.05), Vector3(0.1, 0.05, 1.1), 1],
-			[Vector3(0.0, -0.95, 0.0), Vector3(1.1, 0.05, 1.5), 1], [Vector3(0.0, -0.4, 0.48), Vector3(0.52, 1.1, 0.14), 1],
+			[Vector3(0.0, -0.95, -0.4), Vector3(1.1, 0.05, 2.3), 1], [Vector3(0.0, -0.4, 0.48), Vector3(0.52, 1.1, 0.14), 1],
 			[Vector3(0.0, -0.6, 0.62), Vector3(1.2, 0.7, 0.08), 0], [Vector3(0.0, 0.36, 0.3), Vector3(0.05, 0.05, 1.0), 0],
 			[Vector3(-0.5, 0.05, 0.55), Vector3(0.05, 0.7, 0.06), 0], [Vector3(0.5, 0.05, 0.55), Vector3(0.05, 0.7, 0.06), 0],
 			[Vector3(0.0, 0.38, 0.55), Vector3(1.04, 0.05, 0.06), 0]]},
@@ -87,7 +87,7 @@ const CABS := {
 			[Vector3(0.155, -0.197, -0.848), Vector3(0.432, -0.197, -0.848), Vector3(0.433, -0.451, -0.815), Vector3(0.159, -0.451, -0.816)]],
 		"sides": {"piece": "heli_side", "size": Vector3(1.6, 1.0, 0.8), "x": Vector2(-0.55, 1.55), "y": -0.74, "z": -0.1},
 		"walls": [
-			[Vector3(0.5, 0.5, 0.2), Vector3(2.1, 0.06, 1.2), 0], [Vector3(0.5, -1.08, -0.2), Vector3(2.1, 0.05, 2.0), 1],
+			[Vector3(0.5, 0.5, 0.2), Vector3(2.1, 0.06, 1.2), 0], [Vector3(0.5, -1.08, -0.5), Vector3(2.1, 0.05, 2.6), 1],
 			[Vector3(-0.6, -0.75, -0.3), Vector3(0.1, 0.66, 2.1), 0], [Vector3(1.6, -0.75, -0.3), Vector3(0.1, 0.66, 2.1), 0],
 			[Vector3(-0.55, 0.05, 0.62), Vector3(0.08, 1.0, 0.16), 0], [Vector3(1.55, 0.05, 0.62), Vector3(0.08, 1.0, 0.16), 0],
 			[Vector3(0.0, -0.45, 0.46), Vector3(0.54, 1.0, 0.14), 1], [Vector3(1.0, -0.45, 0.46), Vector3(0.54, 1.0, 0.14), 1],
@@ -260,15 +260,15 @@ static func _sheet(col: Color) -> StandardMaterial3D:
 ## `corners`, a touch in front of it.
 func _panel(shell: Node3D, corners: Array) -> void:
 	var tl: Vector3 = corners[0]
-	var tr: Vector3 = corners[1]
+	var top_right: Vector3 = corners[1]
 	var br: Vector3 = corners[2]
 	var bl: Vector3 = corners[3]
-	var out := (br - tl).cross(tr - bl).normalized()
+	var out := (br - tl).cross(top_right - bl).normalized()
 	if out.z < 0.0:
 		out = -out
-	var middle := (tl + tr + br + bl) * 0.25
-	var wide := tl.distance_to(tr)
-	var tall := (tl + tr).distance_to(bl + br) * 0.5
+	var middle := (tl + top_right + br + bl) * 0.25
+	var wide := tl.distance_to(top_right)
+	var tall := (tl + top_right).distance_to(bl + br) * 0.5
 	var vp := SubViewport.new()
 	vp.disable_3d = true
 	var px := SCREEN_PX if wide < 0.3 else PANEL_PX
@@ -284,7 +284,7 @@ func _panel(shell: Node3D, corners: Array) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(out)
-	var at: Array[Vector3] = [tl, tr, br, bl]
+	var at: Array[Vector3] = [tl, top_right, br, bl]
 	var uv: Array[Vector2] = [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]
 	for i: int in [0, 1, 2, 0, 2, 3]:
 		st.set_uv(uv[i])

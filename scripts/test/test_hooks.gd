@@ -614,6 +614,29 @@ func _focus_hooks() -> void:
 				break
 
 
+## His hands at `time` along --pilot-track.
+func _tracked_hold(time: float) -> Dictionary:
+	var before := {}
+	var after := {}
+	for mark in String(args["pilot-track"]).split("/", false):
+		var held := {}
+		for part in mark.split(",", false):
+			var kv := part.split(":")
+			held[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
+		if float(held["at"]) <= time or before.is_empty():
+			before = held
+			after = held
+		else:
+			after = held
+			break
+	var u := smoothstep(float(before["at"]), maxf(float(after["at"]), float(before["at"]) + 0.01), time)
+	var out := {}
+	for key: String in before:
+		# (a button is down from its mark until one without it)
+		out[key] = lerpf(float(before[key]), float(after.get(key, 0.0)), u) if key in ["throttle", "steer", "strafe", "lift", "aim", "pitch"] else before[key]
+	return out
+
+
 ## A vehicle or a man taken over by hand for a test (--pilot, --drop and
 ## what the dropped-in man does next).
 func _pilot_hooks() -> void:
@@ -622,6 +645,9 @@ func _pilot_hooks() -> void:
 	# --pilot-hold=throttle:1,steer:0.3,aim:1.2,pitch:0.1,fire,hover holds the
 	# controls so (aim: the sight's bearing off the hull's, radians to the left).
 	# --pilot-card puts the controls card up (the help key's).
+	# --pilot-track=at:4,throttle:1,aim:0/at:6,throttle:1,steer:0.6,aim:-0.4
+	# moves his hands as a take goes on: each part is where they are at that
+	# time (s into the battle), eased from one to the next.
 	if args.has("pilot") and world.pilot and world.time > float(args.get("pilot-at", 1.5)) and not world.has_meta("pilot_asked"):
 		var seat := String(args["pilot"]).split(",")
 		var skip := maxi(0, int(seat[1])) if seat.size() > 1 else 0
@@ -643,6 +669,8 @@ func _pilot_hooks() -> void:
 			held[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
 		world.pilot.view.test_hold = held
 		world.pilot.view.card = args.has("pilot-card")
+	if args.has("pilot-track") and world.has_meta("pilot_set") and world.pilot.view.v != null:
+		world.pilot.view.test_hold = _tracked_hold(world.time)
 	# --drop=X,Z: the player's commander comes down by parachute over that spot
 	# (--drop-after=S, default 1.5: --drop-at is a client leaving the battle).
 	# --pilot-hold holds his hands as it holds a
