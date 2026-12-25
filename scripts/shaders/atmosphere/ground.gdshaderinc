@@ -1349,10 +1349,12 @@ void fragment() {
 		if (strand > 0.0) {
 			float wander = wrack_wander(p.y);
 			float lies = smoothstep(0.3, 0.62, texture(detail_tex, p / 23.0 + 0.5).r);
-			float fleck = smoothstep(0.42, 0.7, texture(detail_tex, p / 0.8 + 0.13).r);
+			// (in clots a hand or two across with soft edges: hard specks a finger
+			// wide drew as a dotted pattern from the command camera)
+			float fleck = smoothstep(0.32, 0.72, texture(detail_tex, p / 2.6 + 0.13).r * 0.65 + texture(detail_tex, p / 0.8 + 0.13).r * 0.35);
 			float tide = (1.0 - smoothstep(0.004, 0.024, abs(over - WRACK_TIDE - wander))) * mix(0.45, 1.0, lies);
 			float storm = (1.0 - smoothstep(0.002, 0.012, abs(over - WRACK_STORM - wander * 0.6))) * 0.55 * lies;
-			col = mix(col, vec3(0.04, 0.034, 0.021) * (0.7 + 0.6 * d3), max(tide, storm) * mix(0.3, 0.9, fleck) * strand);
+			col = mix(col, vec3(0.04, 0.034, 0.021) * (0.7 + 0.6 * d3), max(tide, storm) * mix(0.35, 0.85, fleck) * strand);
 		}
 		// Connected snowfields collect in sheltered bowls, leaving dark ribs and cliff faces.
 		float snow_field = (geology - local_snow_line) / 35.0 + cavity * 0.8 - geometric.x * 0.25 + (d1 - 0.5) * 0.3;

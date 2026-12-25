@@ -31,8 +31,9 @@ static func fob(job: StructureModelJob) -> void:
 	for x: float in [-2.2, 2.2]:
 		for z: float in [-2.2, 2.2]:
 			BuildingWire.guy(fk, Vector3(x * 1.6, 3.4, z * 1.6), Vector3(x * 2.1, 0.0, z * 2.1), true, "peg")
-	# the radio mast up through the net, guyed short to the roof of the block
-	BuildingFittings.mast(fk, Vector3(-1.8, 0, -1.8), 9.0, 3, PI * 0.25, Color(0.25, 0.26, 0.27), 0.42, 2.4)
+	# the radio mast up through the net, guyed to the roof of the block on one
+	# side and past it to the ground on the others
+	BuildingFittings.mast(fk, Vector3(-1.8, 0, -1.8), 9.0, 3, PI * 0.25, Color(0.25, 0.26, 0.27), 0.42, 2.4, [0.5, 0.9], 1.7)
 	base._flag = base._box(Vector3(-1.1, 7.6, -1.8), Vector3(1.4, 0.8, 0.04), tc)
 	BuildingFittings.whip(fk, Vector3(1.8, 2.4, 1.6), 3.6)
 	BuildingCargo.ammo_row(fk, Vector3(-4.6, 0, 3.8), 4, 3, rng)
