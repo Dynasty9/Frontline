@@ -129,10 +129,7 @@ static func bridge_check(st: Structure) -> void:
 		st._define_parts()
 		if st.world.nav:
 			st.world.nav.add_structure(st)
-		if st.body:
-			st.remove_child(st.body)
-			st.body.queue_free()
-			st.body = null
+		st._drop_body()
 		if st.built and (st.srv or (st.world.has_view and st.view_active)):
 			st._make_body()
 		StructureBridges.sync_deck(st)
