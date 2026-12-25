@@ -786,6 +786,7 @@ func _loading_curtain(s: Dictionary) -> Curtain:
 	var cur := _curtain("loading")
 	if LocalServer.pid > 0:
 		cur.allow_cancel(_cancel_deploy.bind(cur))
+	cur.picture(MissionArt.path_of(s))
 	var mt := _mission_text(s)
 	cur.brief(int(s.get("seed", 1)), String(mt[0]), mt[1], String(mt[2]) if mt.size() > 2 else "", String(mt[3]) if mt.size() > 3 else "")
 	cur.set_stage("Loading battle scripts", 0.02)
