@@ -68,11 +68,15 @@ const GLASS := [Vector2(-0.0065, 0.0152), Vector2(0.0065, 0.0152), Vector2(0.009
 	Vector2(0.0104, -0.003), Vector2(0.0104, -0.021), Vector2(-0.0104, -0.021), Vector2(-0.0104, -0.003),
 	Vector2(-0.0086, 0.002), Vector2(-0.0098, 0.012)]
 const GLASS_Z := -0.12
+## The burning gas at the muzzle as it looks from behind (on black, to be added
+## to what's there), and the smoke after it (white, as thick as its alpha).
+const FLAMES: Array[Texture2D] = [preload("res://assets/vfx/gun/flash_0.png"), preload("res://assets/vfx/gun/flash_1.png"),
+	preload("res://assets/vfx/gun/flash_2.png")]
+const SMOKE: Array[Texture2D] = [preload("res://assets/vfx/gun/smoke_0.png"), preload("res://assets/vfx/gun/smoke_1.png")]
 const EJECT := Vector3(0.024, 0.055, -0.06)  # the port the empty cases leave by
 const BRASS := 8
 const WISPS := 6
 const WISP_LIFE := 0.9
-var _stars: Array[ImageTexture] = []
 var _brass: Array[MeshInstance3D] = []
 var _brass_v: Array[Vector3] = []
 var _brass_t: Array[float] = []
@@ -131,20 +135,17 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 		_hand(Vector3(-0.012, -0.035, fore), Vector3(-0.2, -0.22, 0.02), sleeve, glove)
 	for m in rig.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# the muzzle flash: a star of light at the muzzle for a frame or two
+	# the muzzle flash: burning gas at the muzzle for a frame or two
 	flash = MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.24, 0.24)
+	q.size = Vector2(0.3, 0.3)
 	flash.mesh = q
 	var fm := StandardMaterial3D.new()
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	fm.billboard_keep_scale = true  # (a billboard drops its parent's scale otherwise: four times too big at the rig's quarter size)
-	fm.albedo_color = Color(2.6, 1.75, 0.85)  # (brighter than white: it's fire, seen against daylight)
-	_stars = [_star(5, 0.0), _star(6, 1.7), _star(4, 3.9)]
-	fm.albedo_texture = _stars[0]
+	fm.albedo_color = Color(2.4, 2.2, 2.0)  # (brighter than white: it's fire, seen against daylight)
+	fm.albedo_texture = FLAMES[0]
 	flash.material_override = fm
 	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flash.position = muzzle + Vector3(0.0, 0.0, -0.05)
@@ -313,27 +314,15 @@ func _make_brass() -> void:
 ## A thread of smoke off the muzzle after a burst: thin, and gone in a second,
 ## so it never stands between him and what he's shooting at.
 func _make_smoke() -> void:
-	var grad := GradientTexture2D.new()
-	grad.fill = GradientTexture2D.FILL_RADIAL
-	grad.fill_from = Vector2(0.5, 0.5)
-	grad.fill_to = Vector2(0.5, 0.0)
-	grad.width = 64
-	grad.height = 64
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
-	ramp.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
-	grad.gradient = ramp
 	for i in WISPS:
 		var mi := MeshInstance3D.new()
 		var quad := QuadMesh.new()
-		quad.size = Vector2(0.09, 0.09)
+		quad.size = Vector2(0.12, 0.12)
 		mi.mesh = quad
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		m.billboard_keep_scale = true
-		m.albedo_texture = grad
+		m.albedo_texture = SMOKE[i % SMOKE.size()]
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visible = false
@@ -359,6 +348,7 @@ func _loose(dt: float) -> void:
 		_wisp_i = (_wisp_i + 1) % WISPS
 		_wisp_t[_wisp_i] = 0.0
 		_wisps[_wisp_i].position = gun.transform * muzzle
+		_wisps[_wisp_i].rotation.z = _rounds * 2.1 + _wisp_i * 1.3
 	for i in WISPS:
 		if _wisp_t[i] > WISP_LIFE:
 			_wisps[i].visible = false
@@ -368,26 +358,7 @@ func _loose(dt: float) -> void:
 		_wisps[i].visible = u < 1.0
 		_wisps[i].position += Vector3(sin(_breath * 3.0 + i) * 0.03, 0.16, -0.02) * dt
 		_wisps[i].scale = Vector3.ONE * (0.35 + u * 1.3)
-		(_wisps[i].material_override as StandardMaterial3D).albedo_color = Color(0.72, 0.72, 0.72, 0.1 * minf(u * 6.0, 1.0) * (1.0 - u))
-
-
-## A ragged star of burning gas, white on clear, for the flash: `points` arms
-## of uneven length out of a hot middle.
-static func _star(points: int, turn: float) -> ImageTexture:
-	var n := 64
-	var img := Image.create(n, n, true, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var p := (Vector2(x, y) + Vector2(0.5, 0.5)) / float(n) * 2.0 - Vector2.ONE
-			var r := p.length()
-			var way := p.angle() + turn
-			var arm := pow(absf(cos(way * points * 0.5)), 9.0) * (0.62 + 0.3 * sin(way * 2.0 + turn * 3.0))
-			var core := exp(-r * r * 26.0)
-			var a := core + clampf(1.0 - r / maxf(arm, 0.02), 0.0, 1.0) * 0.85 + exp(-r * r * 7.0) * 0.22
-			a *= clampf((1.0 - r) * 5.0, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, clampf(a, 0.0, 1.0)))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+		(_wisps[i].material_override as StandardMaterial3D).albedo_color = Color(0.72, 0.72, 0.72, 0.2 * minf(u * 6.0, 1.0) * (1.0 - u))
 
 
 ## Stiff and nearly dead: the rifle snaps back and is home again before the
@@ -407,8 +378,8 @@ func fired(jump := 1.0, aim := 0.0) -> void:
 	_flash_t = 0.035
 	_heat = minf(1.0, _heat + 0.09)
 	flash.rotation.z = fmod(flash.rotation.z + 1.3, TAU)
-	flash.scale = Vector3.ONE * (0.85 + 0.3 * absf(off)) * lerpf(1.0, 0.85, aim)
-	(flash.material_override as StandardMaterial3D).albedo_texture = _stars[_rounds % _stars.size()]
+	flash.scale = Vector3.ONE * (0.85 + 0.3 * absf(off)) * lerpf(1.0, 0.62, aim)
+	(flash.material_override as StandardMaterial3D).albedo_texture = FLAMES[_rounds % FLAMES.size()]
 	_brass_i = (_brass_i + 1) % BRASS
 	var out := _brass[_brass_i]
 	out.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), EJECT)

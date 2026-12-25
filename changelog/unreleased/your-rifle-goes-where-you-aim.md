@@ -15,3 +15,5 @@ headline = true
 - **New gun sounds.** Your own rifle has its own close, heavy sound with the action working and an echo when you stop,
   and it no longer waits for the server.
 - **Hits you can feel.** A tick for a hit, a sharper one for the head, and a red cross for a kill.
+- **Real-looking fire and smoke.** Each round leaves a different burst of burning gas at the muzzle, and a thread of smoke
+  curls off it after a burst.
