@@ -63,6 +63,8 @@ uniform float ground_cache_sharp = 1.25;
 uniform float ground_cache_floor = 0.5;
 // (measuring: what's read from the cache tinted red)
 uniform bool ground_cache_tint = false;
+// (measuring, FL_GC_MAX_TAPS: the most taps along a slanted footprint)
+uniform float ground_cache_max_taps = 4.0;
 // (measuring, FL_GROUND_CACHE_WHY: every pixel the cache doesn't hold painted
 // by why: white nearer than ground_cache_near, green no ring fine enough
 // (or the finer ones' tiles not baked: yellow), blue outside every ring,
@@ -151,7 +153,7 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 			unready = true;
 			continue;
 		}
-		int taps = int(clamp(ceil(2.0 * reach_out / max(ring.z, footprint)), 1.0, 4.0));
+		int taps = int(clamp(ceil(2.0 * reach_out / max(ring.z, footprint)), 1.0, ground_cache_max_taps));
 		vec3 b = vec3(0.0);
 		vec3 c = vec3(0.0);
 		vec3 a = vec3(0.0);
@@ -159,7 +161,11 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		for (int k = 0; k < taps; k++) {
 			vec3 tuv = vec3(uv.xy + tap_uv * ((float(k) + 0.5) / float(taps) * 2.0 - 1.0), uv.z);
 			b += textureLod(ground_cache_b, tuv, 0.0).rgb;
+#ifdef GROUND_CACHE_BILINEAR
+			a += textureLod(ground_cache_a, tuv, 0.0).rgb;
+#else
 			a += ground_cache_sharp_read(ground_cache_a, tuv);
+#endif
 			c += textureLod(ground_cache_c, tuv, 0.0).rgb;
 			dxy += textureLod(ground_cache_d, tuv, 0.0).rg;
 		}
