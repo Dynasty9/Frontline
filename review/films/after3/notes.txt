@@ -7,3 +7,4 @@ common    python3 tools/launch.py film -- --scenario=shelling --play --seed=3 --
 low       --mood=golden --focus=-2,-8 --zoom=26 --pitch=-12 --shot-at=24 --shots=6 --shot-every=0.6 --quit-after=31
 day       --mood=day --focus=-2,-8 --zoom=46 --pitch=-38 --shot-at=24 --shots=6 --shot-every=0.6 --quit-after=31
 overhead  --mood=day --focus=-2,-12 --zoom=60 --pitch=-80 --shot-at=24 --shots=4 --shot-every=0.6 --quit-after=30
+night     --mood=night --focus=-2,-8 --zoom=36 --pitch=-20 --shot-at=24 --shots=4 --shot-every=0.6 --quit-after=30 (no "before" was taken)
