@@ -250,8 +250,8 @@ static func _trees(mg: MapGen, segs: Array) -> void:
 				if mg.rng.randf() < 0.2:
 					continue
 				var p := a + along * (i * 3.6 + row * 1.8 + mg.rng.randf_range(-0.8, 0.8)) + across * (row * 3.4 + mg.rng.randf_range(-0.6, 0.6))
-				# (what's left of most of them: a burnt trunk, tree_models' bit 16)
-				var variant := 0 if mg.rng.randf() < float(wb[2]) else 16
+				# (what's left of them: a bare burnt broadleaf, TreeModels' 16 and 4)
+				var variant := 0 if mg.rng.randf() < float(wb[2]) else 20
 				if _off_trench(p, segs) > 2.4:
 					mg._try("tree", p, mg.rng.randf_range(0.0, TAU), -1, {"variant": variant})
 
