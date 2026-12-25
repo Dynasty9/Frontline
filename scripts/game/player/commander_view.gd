@@ -382,6 +382,20 @@ func can_aim() -> bool:
 			and s.act != Soldier.Act.THROW
 
 
+## How far through changing his magazine his hands are drawn, 0 to 1 (-1: they
+## aren't): his soldier only says so ten times a second (`told`), so between
+## those they go on by `by`, eased towards what he last said.
+static func reload_after(now: float, told: float, by: float) -> float:
+	if told < 0.0 or told >= 1.0:
+		return -1.0
+	if now < 0.0 or absf(told - now) > 0.15:
+		return told
+	return clampf(maxf(now, now + by + (told - now) * minf(by * 4.0, 1.0)), 0.0, 1.0)
+
+
+var _reload := -1.0
+
+
 ## The feel of it, this frame: the rifle coming up or going down, his stride,
 ## his eyes dropping with his stance, and the rounds his rifle fires as this
 ## computer reckons them (the kick, the flash, the climb of a burst).
@@ -436,7 +450,7 @@ func _feel(dt: float) -> void:
 		want *= 0.65
 	spread = lerpf(spread, want + minf(_burst, 8) * 0.06, 1.0 - exp(-dt * 10.0))
 	if hands:
-		var reload := -1.0 if float(t.reload) >= 1.0 or float(t.reload) < 0.0 else float(t.reload)
+		_reload = reload_after(_reload, float(t.reload), dt / maxf(float(w.get("reload", 2.0)), 0.1))
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
 		# a grenade in his hand: the rifle dropped out of the way till it's gone
 		var throwing := s.act == Soldier.Act.THROW
@@ -448,7 +462,7 @@ func _feel(dt: float) -> void:
 			_jab_t = 0.0
 		var u := clampf(_jab_t / 0.45, 0.0, 1.0)
 		hands.jab = sin(minf(u * 2.2, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u)) if _jab_t > 0.0 else 0.0
-		hands.pose(dt, ads, sprint, reload, step, stride, _turn)
+		hands.pose(dt, ads, sprint, _reload, step, stride, _turn)
 
 
 ## A round goes (as this computer reckons it): the rifle kicks, the muzzle

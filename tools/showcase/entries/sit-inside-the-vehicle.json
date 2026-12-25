@@ -1,0 +1,37 @@
+{
+  "entry": "changelog/unreleased/sit-inside-the-vehicle.md",
+  "summary": "The seat view is a modelled cab with working dials and the driver's own hands on the controls.",
+  "medium": "motion",
+  "stage": "a drive through a village in a battle by day, and the same tank and helicopter seats before and after",
+  "rationale": "The clip shows the dials, the hands and the cab moving with the truck; the pairs show the same seat in the old and the new build.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1600x900",
+  "source_ref": "97105d1f8",
+  "before_ref": "8cac0b941",
+  "sources": [
+    {
+      "file": "changelog/unreleased/sit-inside-the-vehicle/drive.jpg",
+      "sha256": "e67ab3ab377ab86e269d4c13f77fb55b6451ffb0740f4c3894cc3bc9c75fce1f"
+    },
+    {
+      "file": "changelog/unreleased/sit-inside-the-vehicle/drive.webm",
+      "sha256": "ffbf281914a863f16e853fc3379690972f19f53d8d31fed6d31b229f5a8c023a"
+    },
+    {
+      "file": "changelog/unreleased/sit-inside-the-vehicle/helicopter-after.jpg",
+      "sha256": "0cea00cf145a3b40ef7a4fa4f94e81d5c6dfea031d68b054a9bf605a54bacbb8"
+    },
+    {
+      "file": "changelog/unreleased/sit-inside-the-vehicle/helicopter-before.jpg",
+      "sha256": "c5c7427fff1b0f42709abd6bd1f51b70fe6c0104e2191dafa0ef6dabf14b2c23"
+    },
+    {
+      "file": "changelog/unreleased/sit-inside-the-vehicle/tank-after.jpg",
+      "sha256": "df69d241024a141b89868eb04e455e49cb82b4bc6f5787e9fc0bdb4c016cdd85"
+    },
+    {
+      "file": "changelog/unreleased/sit-inside-the-vehicle/tank-before.jpg",
+      "sha256": "c864d36f5615f64cc2b96702bbd9a771950ef38ea73961c9331a0f4979b52a00"
+    }
+  ],
+  "output": null
+}
