@@ -44,7 +44,7 @@ static var TILES_A_FRAME := clampi(_env_int("FL_GC_TILES", 2), 1, 2)
 ## the finest a ring may be for a pixel, in parts of its footprint's width
 ## (FL_GROUND_CACHE_FLOOR): the shader skips finer ones, and so does the bakery
 static var FLOOR := clampf(_env_float("FL_GROUND_CACHE_FLOOR", 0.5), 0.2, 1.0)
-static var AHEAD := clampf(_env_float("FL_GC_AHEAD", 0.75), 0.0, 0.95)
+static var AHEAD := clampf(_env_float("FL_GC_AHEAD", 0.9), 0.0, 0.95)
 ## re-baked as the camera moves (what fades with distance): once it has moved
 ## this part of the way to a tile, and only one such tile a frame
 const STALE_PART := 0.2
@@ -89,7 +89,11 @@ var _ahead := Vector2.ZERO  # the way the camera looks, over the ground (step)
 var _frustum: Array[Plane] = []
 var _ground_y := 0.0
 var _full_look := Vector2.INF  # (_ahead when _full_at was set)
-const SEEN_SPAN := 40.0
+static var SEEN_SPAN := _env_float("FL_GC_SEEN_SPAN", 40.0)
+## (measuring, FL_GC_FINEST: the finest ring baked, in parts of the footprint
+## level ground has at the camera's height. A slope faced is seen finer than
+## that across the map, and asks for finer rings)
+static var FINEST := _env_float("FL_GC_FINEST", 1.0)
 ## a pixel's angle (radians, step): rings finer than half the narrowest
 ## footprint the camera can get (at NEAR, or its height) aren't baked: the
 ## shader never reads them
@@ -429,7 +433,7 @@ func _next_tile(eye: Vector3, want_stale := true) -> Array:
 	var half := READY_TILES / 2
 	var stale := []
 	var stale_most := 0.0  # (the stalest: moved furthest for how far off it is)
-	var finest := FLOOR * maxf(NEAR, _eye_height) * _pixel_angle
+	var finest := FLOOR * FINEST * maxf(NEAR, _eye_height) * _pixel_angle
 	for r in RINGS:
 		if spacing(r) < finest:
 			continue
