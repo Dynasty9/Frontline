@@ -1,2 +1,12 @@
-# round 5
+# round 6, FINAL: re-import first (main was merged in), then film. One line: name | game switches
+# Run every --nohud line with FL_DEBUG_SILHOUETTE=0 in the environment (no see-through shapes).
+# A name starting clip_ is a film, not a still: no --screenshot; record with launch.py film --res 1600x900
+#   --engine=--fixed-fps --engine=60 --engine=--write-movie --engine=ABSOLUTE.avi, quit at the time after "until", keep only
+#   the seconds "from".."until" of battle time (the loading screen is recorded too: find the first frame of the battle), and
+#   encode through machine_queue: libvpx-vp9 two-pass -crf 34 -b:v 7M -maxrate 9M -bufsize 14M -an (the clip MUST stay under 14 MB: raise crf if not), as review/NAME.webm, plus 4 evenly spaced frames as
+#   review/NAME_1.jpg to _4.jpg. Delete the .avi afterwards (disk is short).
+clip_trench | --mission=trench_assault --seed=21 --nohud --set=edge_pan:false --cam-path=57,7,74,25,-19,2.7;64,2,91,20,-20,2.95;71,-4,103,17,-22,3.25 --from=57 --until=71
+trench | --mission=trench_assault --seed=21 --nohud --set=edge_pan:false --focus=4,27 --zoom=26 --pitch=-24 --cam-yaw=0.7 --shot-at=14
 low5 | --mission=trench_assault --seed=21 --nohud --set=edge_pan:false --focus=-20,40 --zoom=9 --pitch=-14 --cam-yaw=0.5 --shot-at=8
+onfoot_defend | --mission=trench_defend --seed=22 --play --drop=0,98 --drop-after=3 --pilot-view=Eyes --shot-at=14
+hud | --mission=trench_assault --seed=21 --play --shot-at=14
