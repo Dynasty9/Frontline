@@ -427,6 +427,10 @@ func _check_shadow_fit() -> void:
 	assert(far[0] > nearby[0] and far[0] <= 800.0)
 	cam.global_transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-10.0), 0.3, 0.0)), Vector3(0, 8, 0))
 	assert(is_equal_approx(Atmosphere.fit_cascades(cam, 0.0, 0.0, 800.0, 4)[0], 800.0))
+	# through a man's own eyes the first stays close round him, at the same reach
+	var eyes := Atmosphere.fit_cascades(cam, 0.0, 0.0, 1200.0, 4, true)
+	assert(eyes[0] * eyes[1] < 30.0, "his nearest shadows are spread over %.0f m" % (eyes[0] * eyes[1]))
+	assert(eyes[1] < eyes[2] and eyes[2] < eyes[3] and eyes[3] < 1.0)
 	# Low shadows keep two cascades
 	assert(Atmosphere.fit_cascades(cam, 0.0, 0.0, 140.0, 2).size() == 2)
 	# mountains look further down into the valleys

@@ -477,6 +477,8 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 		Sfx.blast_layers(p, size, sound_bus)
 	if world.pilot and world.pilot.cview and world.pilot.cview.s != null and not on_hull:
 		world.pilot.cview.blast_near(p, size)  # (the commander on foot, close to it: stunned)
+	elif world.pilot and world.pilot.view and world.pilot.view.v != null:
+		world.pilot.view.blast_near(p, size)
 	_light(p, 4.5 * size, 12.0 + 9.0 * size, clampf(0.6 * sqrt(size), 0.35, 1.2) if above_ground < 1.6 else 0.0)
 	if world.atmo:
 		world.atmo.heat.blast(p, size)  # (the air shimmers round it for a moment)
@@ -628,6 +630,8 @@ func _cannon(from: Vector3, to: Vector3, src: Variant, report_bus := &"Effects")
 	if v and v.model:
 		v.recoil(dir)
 		v.gun_kick(0.26)
+		if world.pilot and world.pilot.view and world.pilot.view.v == v:
+			world.pilot.view.gun_fired(dir)
 	var cd := _cam_d(from)
 	var sound := "tank_report" if v and v._vm and v._vm.gun_mount else "cannon"
 	if sound == "tank_report":

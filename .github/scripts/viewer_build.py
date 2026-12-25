@@ -40,6 +40,10 @@ WIDTHS = {
     "vehicles": {"body_color.jpg": 512, "body_normal.png": 256, "body_surface.jpg": 256},
     "rooms": {"rooms.jpg": 1024},
 }
+# what the site has no use for: nobody sits in a vehicle on the stage, and
+# VehicleInterior does without a cab it can't find (tools/web_packs.gd leaves
+# the same folder out of the vehicles' pack)
+LEFT_OUT = "assets/vehicles/cockpits/*"
 # a texture file this small (bytes) stays as it is
 SMALL = 65536
 
@@ -76,11 +80,10 @@ try:
     web = re.search(r'name="Web".*?include_filter="assets/infantry/\*\.zip"', text, re.S)
     assert web and "[preset." not in web[0], "The Web preset no longer includes the characters by name"
     changed[presets] = text
-    leaves_out = 'exclude_filter="'
-    rest = text[web.end() :]
-    assert rest.lstrip().startswith(leaves_out), "The Web preset no longer says what it leaves out after what it includes"
-    rest = rest.replace(leaves_out, f"{leaves_out}{VOICES}/*, ", 1)
-    presets.write_text(text[: web.end() - len('assets/infantry/*.zip"')] + '"' + rest)
+    after = text[web.end() :]
+    assert re.match(r'\s*exclude_filter="', after), "The Web preset no longer lists what it leaves out after what it adds"
+    after = after.replace('exclude_filter="', f'exclude_filter="{LEFT_OUT}, {VOICES}/*, ', 1)
+    presets.write_text(text[: web.end() - len('assets/infantry/*.zip"')] + '"' + after)
     godot("--import")
     godot("--export-release", "Web", str(out / "index.html"))
 finally:
