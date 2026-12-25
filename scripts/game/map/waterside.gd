@@ -309,13 +309,13 @@ func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 		if xf.is_empty():
 			continue
 		var mesh: ArrayMesh = log_mesh if i == LOG else (tangle_mesh if i == TANGLE else grass.clutter.meshes[i])
-		var node := grass._mm(mesh, material, xf, job.shore_cd[i], 150.0 if i == LOG else 120.0)
+		var node := grass._mm(mesh, material, xf, job.shore_cd[i], 150.0 if i == LOG else 120.0, &"Shore")
 		node.extra_cull_margin = 0.5
 		nodes.append(node)
 	for i in job.lily_xf.size():
 		var xf: Array = job.lily_xf[i]
 		if not xf.is_empty():
-			nodes.append(grass._mm(lily_meshes[i], lily_mat, xf, job.lily_cd[i], 170.0))
+			nodes.append(grass._mm(lily_meshes[i], lily_mat, xf, job.lily_cd[i], 170.0, &"Lilies"))
 
 
 ## A trunk a unit long along x and a unit through: not turned on a lathe (it
