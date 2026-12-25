@@ -660,23 +660,23 @@ func _track_length(track: PackedVector3Array) -> float:
 
 
 ## Turns the held wheel toward the road a little way ahead of `v`.
-func _steer_on_road(v: Vehicle) -> void:
+func _steer_on_road(v: Variant) -> void:
 	var road: PackedVector3Array = world.get_meta("pilot_road")
 	var from := 1
 	var nearest := INF
 	for i in range(1, road.size()):
-		var d := Geometry3D.get_closest_point_to_segment(v.position, road[i - 1], road[i]).distance_squared_to(v.position)
+		var d: float = Geometry3D.get_closest_point_to_segment(v.position, road[i - 1], road[i]).distance_squared_to(v.position)
 		if d < nearest:
 			nearest = d
 			from = i
 	var at := Geometry3D.get_closest_point_to_segment(v.position, road[from - 1], road[from])
-	var left := 10.0 + absf(v.speed) * 0.7
+	var left: float = 10.0 + absf(v.speed) * 0.7
 	while from < road.size() - 1 and at.distance_to(road[from]) < left:
 		left -= at.distance_to(road[from])
 		at = road[from]
 		from += 1
 	at = at.move_toward(road[from], left)
-	var off := wrapf(Defs.yaw_of(at - v.position) - v.rotation.y, -PI, PI)
+	var off: float = wrapf(Defs.yaw_of(at - v.position) - v.rotation.y, -PI, PI)
 	world.pilot.view.test_hold["steer"] = clampf(-off * 2.2, -1.0, 1.0)
 
 

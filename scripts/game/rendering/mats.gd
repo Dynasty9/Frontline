@@ -1549,6 +1549,13 @@ static var DISTANT_SHADER: String = preload("res://scripts/shaders/mats/distant.
 ## surface_thaw(p, rag) is how far the snow at `p` has melted, as snow_melted.
 static var THAW_GLSL: String = preload("res://scripts/shaders/mats/thaw.gdshaderinc").code
 
+## The thaws of snow round fires and idling engines (SnowMelt), as the ground,
+## the roads and the paving read them: snow_melted(p, rag) is how far the snow
+## at `p` has melted, 0 (lying) to 1 (bare), its edge broken up by `rag`. A thaw
+## is bare across its core (the fire's own size) and out from it, and softest
+## at its rim.
+static var MELT_GLSL: String = preload("res://scripts/shaders/mats/melt.gdshaderinc").code
+
 
 static var SURFACE_SHADER: String = preload("res://scripts/shaders/mats/surface_head.gdshaderinc").code + THAW_GLSL + preload("res://scripts/shaders/mats/surface_body.gdshaderinc").code + UnitShade.GLSL + preload("res://scripts/shaders/mats/surface_tail.gdshaderinc").code
 
