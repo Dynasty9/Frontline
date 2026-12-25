@@ -17,58 +17,22 @@ static func _extrude_z(key: String, sec: Array, z0: float, z1: float, bevel := 0
 ## pairs forward, the tandem aft) on huge tyres, the exhaust stack and air
 ## cleaner behind the cab, fuel tank and boxes along the frame rails. The
 ## bodies start at z -2.45 with their deck at y 1.36.
-static func _hemtt_chassis(k: VehicleModels, team: int, paint: Color, detailed := false) -> void:
+static func _hemtt_chassis(k: VehicleModels, team: int, paint: Color) -> void:
 	var m := k.root
 	var cab := "camo_tank" if team != 1 else "camo_tank_rebel"
 	var wr := 0.63
 	var axles := [-3.8, -2.3, 2.15, 3.65]
 	for s: float in [-1.0, 1.0]:
 		for z: Variant in axles:
-			if detailed:
-				_hemtt_wheel(k, Vector3(s * 0.98, wr, z))
-			else:
-				k._wheel(m, Vector3(s * 0.98, wr, z), wr, 0.46)
+			_hemtt_wheel(k, Vector3(s * 0.98, wr, z))
 			k._box(m, Vector3(0.36, 0.14, 0.2), Vector3(s * 0.6, wr, z), "gunmetal_w")
 	# frame rails, the axles' beams and springs
 	VehicleRunningGear.frame(k, m, Vector3(0, 1.0, 0.1), 0.45, 9.9, Vector2(0.14, 0.3), axles)
 	for z: float in axles:
 		VehicleRunningGear.axle(k, m, Vector3(0, wr, z), 1.5, 0.08, 0.45, 0.9)
-	# the cab: a slightly raked windscreen, flat sides, the nose out in front
-	var cb := [-1.2, -4.5, 1.2, -4.5, 1.2, -2.85, -1.2, -2.85]
-	if detailed:
-		# Open upper cab: the windows must reveal seats, dash and the far side,
-		# not a solid painted box immediately behind transparent glass.
-		k._add(m, VehicleModels.solid([VehicleModels.ring_y(VehicleModels._v2(cb), 1.36), VehicleModels.ring_y(VehicleModels._v2(cb), 1.95)], "nato_hemtt_open_cab"), cab, null, Vector3.ZERO)
-		VehicleCab.upper(k, Vector2(1.20, 1.14), Vector2(1.95, 2.86), Vector2(-4.50, -4.34), -2.91, "paint", paint)
-	else:
-		k._add(m, VehicleModels.solid([VehicleModels.ring_y(VehicleModels._v2(cb), 1.36), VehicleModels.ring_y(VehicleModels._v2(cb), 1.95), VehicleModels.ring_y(VehicleModels._v2([-1.14, -4.34, 1.14, -4.34, 1.14, -2.88, -1.14, -2.88]), 2.86)], "nato_hemtt_cab"), cab, null, Vector3.ZERO)
-	var nose := [-5.12, 0.96, -4.45, 0.96, -4.45, 1.98, -4.88, 1.92, -5.12, 1.74]
-	k._add(m, VehicleModels.extrude_x("nato_hemtt_nose", nose, -1.1, 1.1, 0.03), cab, null, Vector3.ZERO)
-	# the big grille, the bumper with the headlights in its ends, tow eyes,
-	# the towing pintle
-	VehicleFittings.grille(k, m, Vector3(0, 1.4, -5.19), Vector2(1.86, 0.66), Vector3(0, PI, 0), cab, null, 12)
-	k._box(m, Vector3(2.0, 0.06, 0.08), Vector3(0, 1.76, -5.13), cab)
-	VehicleMounts.bumper(k, m, Vector3(2.44, 0.32, 0.24), Vector3(0, 0.9, -5.14), "paint" if detailed else "paint", paint.darkened(0.15))
+	# the cab, its blunt nose with the big grille and the bumper, modelled whole
+	VehiclePhotoBody.add(k, "hemtt", Color.WHITE, {"camo": cab})
 	for s: float in [-1.0, 1.0]:
-		# each lamp housing: the headlight outboard, the amber indicator inboard
-		VehicleFittings.lamp_unit(k, m, Vector3(s * 0.96, 0.94, -5.27), Vector3(0.3, 0.2, 0.06), -1.0, [Rect2(Vector2(s * 0.06, 0), Vector2(0.12, 0.12))], Rect2(Vector2(s * -0.08, 0), Vector2(0.08, 0.08)))
-		VmNato._shackle(k, m, Vector3(s * 0.55, 0.8, -5.2))
-		VehicleFittings.signal_lens(k, m, Vector3(s * 1.1, 1.82, -5.0), Vector2(0.12, 0.06), Color(0.55, 0.36, 0.08), -1.0)
-	VehicleMounts.hitch(k, m, Vector3(0, 0.84, -5.3), Vector3(0.3, 0.22, 0.16), Vector3(0, PI, 0))
-	# the sun visor over the windscreen
-	k._box(m, Vector3(2.24, 0.04, 0.32), Vector3(0, 2.84, -4.44), cab, null, Vector3(0.12, 0, 0))
-	# windscreen panes, door windows, door seams, handles, mirrors, steps
-	var wa := Vector2(-4.5, 1.95)
-	var wb := Vector2(-4.34, 2.86)
-	for s: float in [-1.0, 1.0]:
-		if detailed:
-			VehicleFittings.wiper(k, m, Vector3(s * 0.57, 2.10, -4.54), Vector3(s * 0.44, 2.49, -4.48), Vector3(s * 0.52, 0.12, 0.02), Vector3(0, 0.16, -1), 0.53)
-		else:
-			VmNato._zy(k, m, s * 0.56, 0.98, wa.lerp(wb, 0.12), wa.lerp(wb, 0.82), 0.04, 0.0, "glass", null, false)
-			VehicleGlazing.rectangle(k, m, Vector2(0.85, 0.6), Vector3(s * 1.2, 2.26, -3.72), (Basis.from_euler(Vector3(0, 0, s * 0.03)) * Basis(Vector3.UP, PI / 2)).get_euler(), false, null, 0.04)
-		VehicleBody.seam(k, m, [Vector3(s * 1.205, 1.92, -4.275), Vector3(s * 1.205, 1.92, -3.025)])
-		for dz: float in [-4.3, -3.05]:
-			VehicleBody.seam(k, m, [Vector3(s * 1.205, 1.4, dz), Vector3(s * 1.205, 2.7, dz)])
 		VehicleFittings.mirror(k, m, Vector3(s * 1.52, 2.28, -4.52), Vector2(0.24, 0.42), -s * 0.3, [Vector3(s * 1.2, 2.5, -4.35), Vector3(s * 1.2, 2.0, -4.35)])
 		# the ladder steps up to the door
 		VehicleFrames.ladder(k, m, Vector3(s * 1.12, 0.55, -3.05), 0.42, 0.36, 2, 0.3, Vector3(0, -s * PI / 2, 0))
@@ -76,12 +40,7 @@ static func _hemtt_chassis(k: VehicleModels, team: int, paint: Color, detailed :
 		VehicleBody.fender(k, m, Vector3(s * 0.98, 1.34, -3.08), Vector3(0.54, 0.06, 2.55), s, "rubber")
 		VehicleBody.fender(k, m, Vector3(s * 0.98, 1.24, -4.55), Vector3(0.54, 0.06, 0.5), s, "rubber", null, Vector3(0.45, 0, 0))
 		VehicleFittings.mudflap(k, m, Vector3(s * 0.98, 1.12, -1.8), Vector2(0.54, 0.45))
-	# the roof hatch, marker lights, antenna
-	# (on the detailed cab it sits on VehicleCab.upper's roof, 2.905 m up)
-	VehicleFittings.panel_hatch(k, m, Vector3(0.35, 2.935 if detailed else 2.87, -3.5), Vector3(0.7, 0.06, 0.7), cab)
-	for i in 3:
-		# facing two quarter turns from the marker's +Z: forward
-		VehicleFittings.marker(k, m, Vector3(-0.15 + i * 0.15, 2.86, -4.32), Vector3(0.05, 0.05, 0.08), 2.0, Color(0.55, 0.36, 0.08))
+	# the antenna on the roof's back corner
 	VmNato._antenna(k, m, Vector3(-1.05, 2.84, -2.95), 1.4)
 	# behind the cab: the engine's air cleaner (left) strapped to the cab's
 	# back, the exhaust stack (right), the spare wheel between
@@ -102,30 +61,6 @@ static func _hemtt_chassis(k: VehicleModels, team: int, paint: Color, detailed :
 		VmNato._tube(k, m, Vector3(s * 1.15, 0.7, -1.7), Vector3(s * 1.15, 0.7, 1.5), 0.04, "gunmetal_w", null, 6)
 	VmNato._team_mark(k, m, team, Vector3(1.205, 1.6, -3.7), Vector3(0.02, 0.24, 0.6))
 	VmNato._team_mark(k, m, team, Vector3(-1.205, 1.6, -3.7), Vector3(0.02, 0.24, 0.6))
-
-
-## Pressed cab panels shared by every mission body.
-static func _hemtt_cab_detail(k: VehicleModels, paint: Color) -> void:
-	var m := k.root
-	var dirt := Color(0.24, 0.21, 0.16)
-	# The cab's roof is VehicleCab.upper's one pressing, its edge rolled over
-	# into the sides and its top crowned, so the sun slides across it. (A flat
-	# cap laid over it here hid that roll under a slab with a sloped rim.)
-	# (no air-recognition panel on the cab roof: even folded and faded it was
-	# the loudest patch on the truck from the battle camera, a pink or orange
-	# tile; a truck's crew keeps its panel in the cab)
-	# the crew's own kit along the roof's right edge beside the hatch, where
-	# the man in it can reach down for it (a cab roof with one hatch on it
-	# read as a bare plate from the battle camera)
-	VmCore.roof_kit(k, m, Vector3(0.88, 2.9, -3.55), 0.0, Vector2(0.3, 0.9), 3, paint.lerp(VmNato.BAG, 0.6))
-	k._box(m, Vector3(1.88, 0.035, 0.30), Vector3(0, 1.98, -4.67), "paint", paint.darkened(0.15), Vector3(0.12, 0, 0))
-	for s: float in [-1.0, 1.0]:
-		# Door recess, raised inner pressing, hinges and a grab handle.
-		VehicleDoors.rectangle(k, m, Vector3(s * 1.25, 1.65, -3.71), Vector2(1.02, 0.51), Vector3(0, s * PI / 2, 0), "paint", paint)
-		# Worn step lips and lower door sill, where boots contact the paint.
-		k._box(m, Vector3(0.04, 0.05, 1.13), Vector3(s * 1.25, 1.39, -3.70), "paint", dirt)
-		for y: float in [0.57, 0.93]:
-			k._box(m, Vector3(0.27, 0.015, 0.06), Vector3(s * 1.13, y, -3.24), "steel", Color(0.35, 0.34, 0.30))
 
 
 static func _hemtt_wheel(k: VehicleModels, pos: Vector3) -> void:
@@ -160,8 +95,7 @@ static func build(k: VehicleModels, team: int, body: String, rng_seed := 0) -> v
 	var m := k.root
 	var paint := Color(0.3, 0.32, 0.23) if team != 1 else Color(0.46, 0.42, 0.32)
 	var cam := "camo_tank" if team != 1 else "camo_tank_rebel"
-	_hemtt_chassis(k, team, paint, true)
-	_hemtt_cab_detail(k, paint)
+	_hemtt_chassis(k, team, paint)
 	if team >= 0:
 		# the bumper code on the front bumper either side of the pintle, and on
 		# the back one's (but where the ambulance's wide step covers it)

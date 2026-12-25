@@ -10,6 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
+import mac_hidden  # noqa: E402  (a render with no window on macOS)
 import machine_queue  # noqa: E402  (one render, one encode at a time on the whole machine)
 
 
@@ -40,7 +41,7 @@ def main():
     if os.environ.get('FL_SHOW_WINDOW') == '1':
         display = []
     elif sys.platform == 'darwin':
-        display = ['--embedded', '--debug', '--ignore-error-breaks']
+        display = mac_hidden.args(resolution)
         env['FL_CAPTURE_SIZE'] = resolution
     command = [godot, *display, '--path', str(ROOT), '--rendering-method', renderer,
                '--audio-driver', 'Dummy', '--resolution', resolution,

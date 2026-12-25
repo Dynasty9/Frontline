@@ -15,5 +15,8 @@
 	"hydrant": {"to": "assets/clutter/hydrant.res", "turn": 90, "along": "y", "length": 0.78, "parts": {"paint": ["#b01418", "#801010"], "caps": ["#8c7a5c", "#6c6458"]}},
 	"pram": {"to": "assets/clutter/pram.res", "turn": -90, "along": "y", "length": 1.0, "parts": {"canvas": ["#141a34", "#0c1020"], "chrome": ["#c0c0c0", "#707070"]}, "drop": ["chrome"], "where": [["", [-0.5, 0.68, 0.28], [0.5, 1.0, 0.6]], ["", [-0.5, 0, -0.5], [-0.17, 0.34, 0.5]], ["", [0.17, 0, -0.5], [0.5, 0.34, 0.5]]]},
 	"litter": {"to": "assets/clutter/litter_bin.res", "along": "y", "length": 0.79, "parts": {"slats": ["#16463c", "#205448"], "liner": ["#20282a", "#14181a"]}, "where": [["slats", [-0.5, 0, -0.5], [0.5, 0.72, 0.5]]]},
-	"barrow": {"to": "assets/clutter/barrow.res", "turn": -90, "length": 1.4, "parts": {"tub": ["#4c4a36", "#5a5040"], "handles": ["#7c6c58"], "tyre": ["#202022"]}}
+	"barrow": {"to": "assets/clutter/barrow.res", "turn": -90, "length": 1.4, "parts": {"tub": ["#4c4a36", "#5a5040"], "handles": ["#7c6c58"], "tyre": ["#202022"]}},
+	"mortar": {"to": "assets/arms/mortar.res", "turn": -90, "length": 1.28, "along": "y", "parts": {"paint": ["#55543a", "#3f3e2a"], "metal": ["#2b2723"]}, "where": [["plate", [-0.6, -0.1, 0.0], [0.6, 0.23, 0.7]]]},
+	"spg9": {"to": "assets/arms/spg9.res", "turn": -90, "length": 2.2, "grip": 0.6, "legs": [-0.22, 1.7], "parts": {"paint": ["#55543a", "#3f3e2a"], "metal": ["#2a2624", "#433c38"]}},
+	"javelin": {"to": "assets/arms/javelin.res", "turn": 90, "length": 1.2, "grip": 0.5, "parts": {"tube": ["#4c5034", "#3a3e26"], "unit": ["#a8946f", "#c0ac86"], "metal": ["#1a1b1c", "#303132"]}}
 }

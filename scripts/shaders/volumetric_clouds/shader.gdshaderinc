@@ -49,7 +49,8 @@ vec3 vc_weather(vec2 xz) {
 	// One sky holds more than one kind of cloud. Read broader still, the
 	// pattern says which: some quarters of the sky are sheets of stratocumulus,
 	// flat and spread wide, others heaped cumulus standing apart.
-	float kn = smoothstep(0.38, 0.62, textureLod(vc_pattern, q * cloud_shadow.w * 0.083 + vec2(0.71, 0.29), 0.0).r);
+	float quarter = textureLod(vc_pattern, q * cloud_shadow.w * 0.083 + vec2(0.71, 0.29), 0.0).r;
+	float kn = smoothstep(0.38, 0.62, quarter);
 	// Cumulus is the sun's work: thermals off warm ground. Towards the weather
 	// coming on, under its thickening shield of high cloud, the ground is in
 	// shade: fewer of them there, and flatter.
@@ -68,8 +69,15 @@ vec3 vc_weather(vec2 xz) {
 	// stretch of sky, with gaps, where cumulus take a quarter of theirs)
 	c += (1.0 - smoothstep(0.47, 0.53, kind)) * 0.3 + tower * vc_kind.y * 0.08;
 	// (a sheet ends in clear air: there is a lane of sky between it and the
-	// cumulus beyond, not one kind of cloud turning into the other)
-	c -= 0.5 * (1.0 - smoothstep(0.03, 0.13, abs(kind - 0.5)));
+	// cumulus beyond, not one kind of cloud turning into the other. The lane is
+	// laid out across the ground, some hundreds of metres to each side of where
+	// the kinds change over, for each cloud by it to round off in: `kind` itself
+	// can change over within the width of one billow, and a lane as narrow as
+	// that cut the clouds off in tall flat walls.)
+	float over = 0.5 - (vc_layer.w - 0.4 * shade - 0.5) / max(2.0 * vc_kind.x, 0.01);  // (kn, where kind is a half)
+	float border = 0.38 + 0.24 * (0.5 - sin(asin(1.0 - 2.0 * clamp(over, 0.0, 1.0)) / 3.0));  // (and the pattern there: smoothstep, backwards)
+	// (a deck of rain cloud has no clear lanes in it)
+	c -= 0.6 * (1.0 - smoothstep(0.0, 0.3, vc_layer.z)) * (1.0 - smoothstep(0.0, 0.1, abs(quarter - border))) * smoothstep(-0.1, 0.05, over) * smoothstep(1.1, 0.95, over);
 	// (eased in: a faint patch of the pattern makes no cloud, not a scrap of one)
 	float a = clamp(vc_remap(c, vc_shape_k.x, vc_shape_k.y), 0.0, 1.0);
 	a = a * a * (3.0 - 2.0 * a);

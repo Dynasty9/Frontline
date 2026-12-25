@@ -94,6 +94,10 @@ right. Dialogs stay inside the scaled viewport: long content scrolls, and keyboa
 view. The lobby's roster scrolls independently so Join, Ready, Start and Leave stay reachable; browser filters
 and direct-connect controls wrap rather than pushing actions off the right edge.
 
+A mission's picture (`MissionArt`) runs across the head of the Missions panel and lies behind the loading screen.
+It always sinks into the ink where text or rows cross it, and it's never the only place something is said: until it
+has loaded, and in builds without it, the screen reads the same.
+
 ## Scrim
 
 `UiScrim` is the ink fading in from an edge of the screen: darkest at the edge, nothing a set distance in, and

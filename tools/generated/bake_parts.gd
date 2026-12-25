@@ -129,10 +129,13 @@ func _place(corners: PackedVector3Array, spec: Dictionary) -> PackedVector3Array
 		move = Vector3(-(left + right) * 0.5, -(low + high) * 0.5 + float(spec.get("bore", 0.0)) / k, -box.position.z - box.size.z * float(spec["grip"]) + 0.05 / k)
 	var out := PackedVector3Array()
 	var squeeze: Array = spec.get("shorten", [])  # [from z, share]: what's ahead of it drawn in
+	var legs: Array = spec.get("legs", [])  # [from y, share]: what's below it made that much taller
 	for c in corners:
 		var p := (turn * c + move) * k
 		if not squeeze.is_empty() and p.z < float(squeeze[0]):
 			p.z = float(squeeze[0]) + (p.z - float(squeeze[0])) * float(squeeze[1])
+		if not legs.is_empty() and p.y < float(legs[0]):
+			p.y = float(legs[0]) + (p.y - float(legs[0])) * float(legs[1])
 		out.append(p)
 	return out
 

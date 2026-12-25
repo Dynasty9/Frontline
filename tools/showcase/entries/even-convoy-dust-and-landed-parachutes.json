@@ -1,0 +1,35 @@
+{
+  "entry": "changelog/unreleased/even-convoy-dust-and-landed-parachutes.md",
+  "summary": "Convoys trail one long bank of dust, a landed parachute lies crumpled clear of the jumper, and the walls of a burning house no longer wobble like jelly.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+) of the convoy scenario at dawn and a parachute drop in the town by day, seed 3, the same cameras before and after",
+  "rationale": "The faults are how the dust and the canopy look in one view, so the same moment before and after shows each at a glance.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/even-convoy-dust-and-landed-parachutes/convoy-before.jpg",
+      "sha256": "70bd14f6a06553d0cdf21078f4895a7f333fe25371df23129248bec6bce064f9"
+    },
+    {
+      "file": "changelog/unreleased/even-convoy-dust-and-landed-parachutes/convoy-after.jpg",
+      "sha256": "72da11327e05ee11afd915d555da54509373964214586466717cbcd840e1f9f0"
+    },
+    {
+      "file": "changelog/unreleased/even-convoy-dust-and-landed-parachutes/canopy-before.jpg",
+      "sha256": "38e19017da011cddf5a3c0777e39f83c06491146c58d7c3e3f3668bbc36af728"
+    },
+    {
+      "file": "changelog/unreleased/even-convoy-dust-and-landed-parachutes/canopy-after.jpg",
+      "sha256": "8e8eead11f0ca24348cbb5a009539d4d578c20b4d19d9dc04c35d86f36ab9b6f"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "convoy: --preset=cinematic --seed=3 --nohud --scenario=convoy --mood=dawn --focus=0,0 --focus-vehicle=ifv --focus-vehicle-at=11.5 --zoom=42 --cam-yaw=3.9 --shot-at=12 --shots=3 --shot-every=0.5 (the third shot); canopy: --preset=cinematic --seed=3 --nohud --aivai --play --mood=day --focus=-23,-3 --zoom=16 --cam-yaw=-1.57 --pitch=-55 --drop=-28,-5 --drop-after=0.5 --drop-leave=17 --shot-at=18 --shots=4 --shot-every=1 (the second shot)",
+    "crop": "cut to 16:9 below the frame counter and saved at 1600x900, before and after alike",
+    "before": "841d895be",
+    "after": "0bb9628e9"
+  }
+}
