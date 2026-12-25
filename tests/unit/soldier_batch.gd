@@ -71,8 +71,6 @@ func test_soldier_batches_draw_distant_poses_cheaply_with_mesh_detail() -> void:
 	viewport.free()
 	batch.free()
 	world.free()
-	while Music._task >= 0:
-		await get_tree().process_frame
 
 
 ## Under the loading screen the distant poses are begun as many a frame as fit

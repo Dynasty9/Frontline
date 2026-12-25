@@ -45,9 +45,6 @@ func _ready() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out)
 	print("MOTION_VISUAL " + out)
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	get_tree().quit()
 
 func _tanks(camera: Camera3D) -> void:

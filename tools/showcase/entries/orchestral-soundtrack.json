@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/orchestral-soundtrack.md",
+  "summary": "Recorded orchestral music in place of the synthesised score: a menu theme, quiet and combat pieces that follow the fighting, and an ending each for victory and defeat.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Music: there is nothing to see, and the changelog's clips are silent.",
+  "source_ref": "recorded soundtrack, assets/audio/music",
+  "sources": [],
+  "output": null
+}

@@ -320,9 +320,6 @@ func _ready() -> void:
 	check(hull.transform.is_equal_approx(Transform3D.IDENTITY) and phys._tosses.is_empty(), "Wreck is at rest when the planned flight ends")
 	field.free()
 	trail.queue_free()
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	print("ARMAMENT_EFFECTS %s failures=%d" % ["CPU" if Vfx.gl else "GPU", failures])
 	get_tree().quit(1 if failures else 0)
 
