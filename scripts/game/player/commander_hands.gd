@@ -47,6 +47,12 @@ var flash: MeshInstance3D
 var light: OmniLight3D
 var support: Node3D  # the arm on the handguard, that changes the magazine (null on the simple rifle)
 var magazine: Node3D  # and the magazine it changes
+var holds := Transform3D.IDENTITY  # where that arm is on this rifle's handguard
+## The hands moved onto the carbine's own grip and handguard, and the trigger
+## hand onto the AKM's: the flat of it to the right side, not through it.
+const CARBINE_GRIP := Vector3(0.02, 0.035, -0.008)
+const CARBINE_GUARD := Vector3(0.0, 0.026, 0.0)
+const AKM_GRIP := Vector3(0.018, 0.0, 0.0)
 ## The rifle's own springs: how far it is off where he holds it (back into his
 ## shoulder in metres, climb and twist in radians), and how fast it's going.
 var _kick := Vector3.ZERO
@@ -173,6 +179,9 @@ func _real_carbine(real: Dictionary) -> void:
 		mi.transform = part[1]
 		mi.material_override = part[2]
 		gun.add_child(mi)
+	# (the character carries it a little high in his hands, which shows close to)
+	(gun.get_node(^"RightArm") as Node3D).position = CARBINE_GRIP
+	holds = Transform3D(Basis.IDENTITY, CARBINE_GUARD)
 	magazine = Node3D.new()
 	magazine.name = "Magazine"
 	gun.add_child(magazine)
@@ -195,6 +204,7 @@ func _real_carbine(real: Dictionary) -> void:
 ## The AKM in the character's hands: its grip under the trigger hand, its lower
 ## handguard in the other.
 func _real_akm() -> void:
+	(gun.get_node(^"RightArm") as Node3D).position = AKM_GRIP
 	magazine = ViewmodelAkm.build(gun).get_node("Magazine")
 	sight_y = ViewmodelAkm.SIGHT
 	muzzle = ViewmodelAkm.MUZZLE
@@ -331,7 +341,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	if reload >= 0.0:
 		# rolled to bring the magazine well round to his other hand, held
 		# there while it's changed, and back once it's home
-		var dip := smoothstep(0.0, 0.18, reload) * (1.0 - smoothstep(0.82, 1.0, reload))
+		var dip := smoothstep(0.0, 0.18, reload) * (1.0 - smoothstep(0.76, 0.93, reload))
 		at += reload_dip[0] * dip
 		rot += reload_dip[1] * dip
 	_change_magazine(reload)
@@ -371,18 +381,27 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	light.light_energy = 2.5 if _flash_t > 0.0 else 0.0
 
 
-## The hand's way through a change of magazine: [how far through, where it is
-## off the handguard, how it's turned]. To the magazine, down and away with it,
-## up with the next, a push to seat it, the bolt catch, and back.
+## His other hand round the magazine, from where it is round the handguard: his
+## palm flat to its left side, fingers round the front and his thumb behind,
+## the forearm coming up from low on his left.
+const ON_MAGAZINE := Transform3D(Basis(Vector3(0.0, 0.0, -1.0), Vector3(1.0, 0.0, 0.0), Vector3(0.0, -1.0, 0.0)), Vector3(-0.045, -0.335, -0.135))
+const PALM := Vector3(0.0, 0.07, -0.305)  # the hollow of that hand, in its arm's own frame
+## Its way through a change of magazine: [how far through, how far off the
+## magazine's place, how much of the turn onto the magazine is made (0 as on the
+## handguard)]. Down and away with the old one, up with the next, a push to
+## seat it, a slap at the bolt catch above, and back.
 const CHANGE := [
-	[0.0, Vector3.ZERO, Vector3.ZERO],
-	[0.17, Vector3(0.0, -0.075, 0.15), Vector3(0.25, 0.0, 0.6)],
-	[0.34, Vector3(-0.07, -0.36, 0.24), Vector3(0.5, 0.0, 0.8)],
-	[0.48, Vector3(-0.07, -0.38, 0.26), Vector3(0.5, 0.0, 0.8)],
-	[0.62, Vector3(-0.005, -0.12, 0.155), Vector3(0.28, 0.0, 0.63)],
-	[0.67, Vector3(0.0, -0.075, 0.15), Vector3(0.25, 0.0, 0.6)],
-	[0.8, Vector3(-0.045, 0.0, 0.17), Vector3(0.1, 0.0, 0.6)],
-	[1.0, Vector3.ZERO, Vector3.ZERO],
+	[0.0, Vector3.ZERO, 0.0],
+	[0.17, Vector3.ZERO, 1.0],
+	[0.22, Vector3(0.0, -0.07, -0.01), 1.0],
+	[0.36, Vector3(-0.1, -0.42, 0.06), 1.0],
+	[0.46, Vector3(-0.1, -0.44, 0.06), 1.0],
+	[0.6, Vector3(0.0, -0.09, -0.012), 1.0],
+	[0.67, Vector3.ZERO, 1.0],
+	[0.7, Vector3.ZERO, 1.0],
+	[0.79, Vector3(-0.025, 0.07, 0.02), 1.0],
+	[0.87, Vector3(-0.02, -0.02, 0.02), 0.9],
+	[1.0, Vector3.ZERO, 0.0],
 ]
 const TAKEN := 0.17  # when he has hold of the old magazine
 const HOME := 0.67  # and when the new one is in
@@ -393,30 +412,34 @@ const HOME := 0.67  # and when the new one is in
 func _change_magazine(reload: float) -> void:
 	if support == null:
 		return
+	magazine.transform = Transform3D.IDENTITY
 	if reload < 0.0:
-		support.transform = Transform3D.IDENTITY
-		magazine.transform = Transform3D.IDENTITY
+		support.transform = holds
 		_seated = false
 		return
 	support.transform = _change_at(reload)
-	magazine.transform = Transform3D.IDENTITY
 	if reload > TAKEN and reload < HOME:
-		magazine.transform = support.transform * _change_at(TAKEN).affine_inverse()
+		magazine.transform = support.transform * ON_MAGAZINE.affine_inverse()
 	elif reload >= HOME and not _seated:
 		# (the heel of his hand sends it home: the rifle jumps)
 		_seated = true
 		_kick_v += Vector3(0.0, 0.5, 0.35)
 
 
-## Where the hand is that far through, turned about where it holds the rifle.
-static func _change_at(reload: float) -> Transform3D:
+## Where the arm is that far through: the hollow of its hand moved from the
+## handguard to the magazine and about with it, the hand turning as it goes.
+func _change_at(reload: float) -> Transform3D:
 	var i := 1
 	while i < CHANGE.size() - 1 and reload > float(CHANGE[i][0]):
 		i += 1
-	var from: Array = CHANGE[i - 1]
-	var to: Array = CHANGE[i]
-	var u := smoothstep(float(from[0]), float(to[0]), reload)
-	var at: Vector3 = (from[1] as Vector3).lerp(to[1], u)
-	var turn: Vector3 = (from[2] as Vector3).lerp(to[2], u)
-	var hold := Vector3(0.0, 0.053, -0.305)
-	return Transform3D(Basis.from_euler(turn), at + hold) * Transform3D(Basis.IDENTITY, -hold)
+	var from := _palm_at(CHANGE[i - 1])
+	var to := _palm_at(CHANGE[i])
+	var u := smoothstep(float(CHANGE[i - 1][0]), float(CHANGE[i][0]), reload)
+	return from.interpolate_with(to, u) * Transform3D(Basis.IDENTITY, -PALM)
+
+
+## The hollow of his hand, and how the hand is turned, at one step of CHANGE.
+func _palm_at(step: Array) -> Transform3D:
+	var turned: float = step[2]
+	var place := (holds * PALM).lerp(ON_MAGAZINE * PALM + (step[1] as Vector3), turned)
+	return Transform3D(Basis(Quaternion.IDENTITY.slerp(ON_MAGAZINE.basis.get_rotation_quaternion(), turned)), place)

@@ -34,7 +34,11 @@ const WINDOW_INSIDE := AABB(Vector3(-0.0095, 0.166, -0.185), Vector3(0.019, 0.03
 
 ## The carbine's magazine below its well, in the gun's frame: taken off the
 ## rest of it, so the hand that changes it has it to carry.
-const MAGAZINE := AABB(Vector3(-0.04, -0.12, -0.21), Vector3(0.08, 0.184, 0.107))
+const MAGAZINE := AABB(Vector3(-0.017, -0.12, -0.21), Vector3(0.034, 0.19, 0.112))
+
+## How far the fingers of his other hand stay curled round what they hold, of
+## how far the character has them.
+const OPENED := 0.75
 
 ## The baked pose, once a game: {} without the assets.
 static var _baked: Dictionary = {}
@@ -42,8 +46,9 @@ static var _tried := false
 
 
 ## All in the gun's frame, {} if the character or the carbine isn't there:
-## "right_arm" the arm whose fist is closed on the grip, "left_arm" the same
-## mirrored, "support_arm" the one that holds the handguard (each an ArrayMesh
+## "right_arm" the arm whose hand is on the grip, its finger along the trigger
+## guard, "right_fist" and "left_fist" the same closed on a wheel, and its
+## mirror image, "support_arm" the one that holds the handguard (each an ArrayMesh
 ## with the character's two surfaces, "arm_mats" its own materials for them,
 ## "cut_ends" where the first and last were cut at the elbow), "rifle" and
 ## "magazine" [[Mesh, Transform3D, Material]], and where the "sight", "muzzle"
@@ -73,6 +78,12 @@ static func _bake(host: Node) -> Dictionary:
 	if OS.has_environment("FL_DEBUG_LOAD"):
 		print("FIRST PERSON ARMS character posed in %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	var skel := mc.skeleton
+	# his other hand opened a little: seen this close the character's is shut
+	# tighter than a handguard or a magazine is thick
+	for finger: String in ["Index", "Middle", "Ring", "Pinky"]:
+		for joint: String in ["1", "2", "3"]:
+			var bone: int = mc.bone_map["LeftHand" + finger + joint]
+			skel.set_bone_pose_rotation(bone, skel.get_bone_rest(bone).basis.get_rotation_quaternion().slerp(skel.get_bone_pose_rotation(bone), OPENED))
 	var weapon_at := mc.weapon.global_transform
 	# The gun's frame: the carbine's own (forward +z) turned to face -z, its
 	# origin on the carbine's centre line level with the trigger hand's knuckle.
@@ -92,7 +103,6 @@ static func _bake(host: Node) -> Dictionary:
 			continue
 		var right := ArrayMesh.new()
 		var support := ArrayMesh.new()
-		var left := ArrayMesh.new()
 		var mats: Array[Material] = []
 		var cut_right: Array[Vector3] = []
 		var cut_support: Array[Vector3] = []
@@ -102,16 +112,25 @@ static func _bake(host: Node) -> Dictionary:
 			if arm.is_empty() or hand.is_empty():
 				continue
 			right.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arm)
-			# (the trigger hand's fist and its mirror image: the two hands on a
-			# vehicle's wheel or tiller)
-			left.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _mirrored(arm))
 			support.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, hand)
 			mats.append(mi.mesh.surface_get_material(surface))
 		out["right_arm"] = right
-		out["left_arm"] = left
 		out["support_arm"] = support
 		out["arm_mats"] = mats
 		out["cut_ends"] = {"right_arm": cut_right, "support_arm": cut_support}
+		# for a vehicle's wheel or tiller, that hand as a whole fist, the
+		# trigger finger closed like the rest, and its mirror image
+		for joint: String in ["1", "2", "3"]:
+			skel.set_bone_pose_rotation(int(mc.bone_map["RightHandIndex" + joint]), skel.get_bone_pose_rotation(int(mc.bone_map["RightHandMiddle" + joint])))
+		var fist := ArrayMesh.new()
+		var other := ArrayMesh.new()
+		for surface in mi.mesh.get_surface_count():
+			var arm := _skin_arm(mi, surface, skel, mc.bone_map, to_gun, "Right", [])
+			if not arm.is_empty():
+				fist.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arm)
+				other.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _mirrored(arm))
+		out["right_fist"] = fist
+		out["left_fist"] = other
 		out["surfaces"] = mi.mesh.get_surface_count()
 		break
 	holder.free()

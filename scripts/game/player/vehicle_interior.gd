@@ -45,7 +45,8 @@ const CABS := {
 			[Vector3(-0.67, -0.27, -0.25), Vector3(0.05, 0.05, 1.7), 1], [Vector3(1.71, -0.27, -0.25), Vector3(0.05, 0.05, 1.7), 1],
 			[Vector3(0.52, -0.75, 0.62), Vector3(2.36, 1.15, 0.06), 0], [Vector3(0.52, 0.42, 0.62), Vector3(2.36, 0.3, 0.06), 0],
 			[Vector3(0.0, -0.55, 0.36), Vector3(0.5, 0.95, 0.12), 1], [Vector3(1.05, -0.55, 0.36), Vector3(0.5, 0.95, 0.12), 1],
-			[Vector3(1.05, -0.98, 0.1), Vector3(0.52, 0.16, 0.5), 1], [Vector3(0.52, -0.95, 0.05), Vector3(0.4, 0.6, 0.9), 0]]},
+			[Vector3(1.05, -0.98, 0.1), Vector3(0.52, 0.16, 0.5), 1], [Vector3(0.52, -0.95, 0.05), Vector3(0.4, 0.6, 0.9), 0],
+			[Vector3(0.52, -0.85, -0.78), Vector3(2.3, 0.9, 0.05), 1]]},
 	"car": {"seat": 0.36, "lift": 0.04, "hold": "wheel", "at": Vector3(0.0, -0.42, -0.47), "tip": 0.42, "size": 0.95,
 		"paint": Color(0.3, 0.3, 0.285), "trim": Color(0.06, 0.06, 0.06),
 		"panels": [[Vector3(-0.191, -0.197, -0.762), Vector3(0.191, -0.197, -0.762), Vector3(0.226, -0.308, -0.73), Vector3(-0.23, -0.308, -0.73)]],
@@ -315,7 +316,7 @@ func _arms(look: SkinnedRifleman, host: Node) -> void:
 	var real: Dictionary = FirstPersonArms.baked(host)
 	if real.is_empty():
 		return
-	for side: String in ["right_arm", "left_arm"]:
+	for side: String in ["right_fist", "left_fist"]:
 		var arm := MeshInstance3D.new()
 		arm.name = side.to_pascal_case()
 		arm.mesh = real[side]
