@@ -2,6 +2,11 @@
 title = "Fight the Battle of 73 Easting"
 summary = "Lead a cavalry troop of Abrams tanks and Bradleys through a sandstorm into the front of a Republican Guard brigade. It's the first of a new campaign of famous battles, on the Missions panel in the order they were fought."
 kind = "new"
+
+[[videos]]
+file = "crest.webm"
+poster = "crest.jpg"
+caption = "Over the rise: your Abrams fire along the crest and the dug-in T-72s burn, one after another"
 +++
 
 - Follow the real battle of 26 February 1991: the outpost that gives up, the village that opens fire, the tanks hidden behind a rise, and the reserve waiting beyond it.

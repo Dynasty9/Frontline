@@ -1,0 +1,24 @@
+{
+  "entry": "changelog/unreleased/fight-the-battle-of-73-easting.md",
+  "summary": "Lead a cavalry troop of Abrams tanks and Bradleys through a sandstorm into the front of a Republican Guard brigade. It's the first of a new campaign of famous battles, on the Missions panel in the order they were fought.",
+  "medium": "motion",
+  "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
+  "stage": "FL_DEBUG_SILHOUETTE=0 python3 tools/launch.py film --res 1600x900 --engine=--write-movie --engine=--fixed-fps --engine=30 -- --mission=easting --nohud --set=edge_pan:false \"--cam-path=124,-66,-34,24,-11,-1.75;129,-52,-14,34,-14,-1.62;134,-38,4,46,-17,-1.52;138,-28,14,54,-19,-1.45\" --quit-after=139, at 8fdddffa0; 14 s of one take from 124.17 s, 1600x900 at 30 fps, VP9 two-pass at 7 Mbit/s",
+  "rationale": "The fight over the rise is the heart of the battle and is all movement: tanks firing on the move, turrets blown off, dust on the wind. The reference PC was offline, so it was filmed on the Mac test machine at Cinematic.",
+  "source_ref": "dines/project-thread-see4u5",
+  "limitations": [
+    "The mission plays itself in this take; a player's battle goes its own way.",
+    "The village, the reserve and the counterattack are not in this take."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/fight-the-battle-of-73-easting/crest.jpg",
+      "sha256": "ea128f6b20810a7d4571e14e633cf9385a08f79830723706edeeffc704f6faa6"
+    },
+    {
+      "file": "changelog/unreleased/fight-the-battle-of-73-easting/crest.webm",
+      "sha256": "4fec6f385bca468b00cfca8f088a209623f2318b0c2aa4ec09ece05202fe3e92"
+    }
+  ],
+  "output": null
+}
