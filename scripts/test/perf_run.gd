@@ -527,6 +527,8 @@ func _report() -> void:
 		"snapshots": {"sent": world.replication.measured_snapshots, "mean_bytes": float(world.replication.measured_bytes) / maxi(1, world.replication.measured_snapshots)},
 		"events_since_start": world.stats.duplicate()}
 	print("BENCHMARK ", JSON.stringify(report))
+	if args.has("memory-census"):
+		MemoryCensus.take(main.get_tree().root).print_out()
 	if args.has("perf-json"):
 		var report_file := FileAccess.open(String(args["perf-json"]), FileAccess.WRITE)
 		if report_file:

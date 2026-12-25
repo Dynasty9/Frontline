@@ -10,8 +10,11 @@ const WALLS := ["tall_wall", "house_wall", "concrete_wall"]  # what a light vehi
 
 var last_block := 0  # the building it was last stopped by
 var _v: Vehicle
-var _squeeze_eid := 0  # (while _squeeze_t lasts) the building it's let through, to get unstuck
-var _squeeze_t := 0.0
+var _squeeze_eid := 0  # (while squeeze_t lasts) the building it's let through, to get unstuck
+var squeeze_t := 0.0  # (counted down by Vehicle.sim)
+## Where the tick's move began, if the hull is known to touch nothing on it
+## (VehicleDriver._down_the_road): settle has nothing to look for.
+var clear_from := Vector3.INF
 
 
 func _init(v: Vehicle) -> void:
@@ -22,11 +25,7 @@ func _init(v: Vehicle) -> void:
 ## that one for a few seconds.
 func squeeze_past() -> void:
 	_squeeze_eid = last_block
-	_squeeze_t = 6.0
-
-
-func tick(dt: float) -> void:
-	_squeeze_t -= dt
+	squeeze_t = 6.0
 
 
 ## The tick's move, as far as the ground lets it: a boat runs aground, and a
@@ -96,6 +95,9 @@ func _in_blocked_cell(np: Vector3) -> bool:
 ## through the wall, and wedged there. Only heavy tracked hulls were swept;
 ## now every ground vehicle is (`crush`: it flattens what it meets).
 func settle(before: Vector3, before_yaw: float, crush: bool) -> void:
+	if clear_from == before:
+		clear_from = Vector3.INF
+		return
 	var v := _v
 	var end_p := v.position
 	var end_yaw := v.rotation.y
@@ -155,7 +157,7 @@ func resolve(start: Vector3, start_yaw: float, crush := true) -> bool:
 				if crush and st.skind != StructureKind.RUBBLE:
 					crushed.append(st)
 				continue
-			if _squeeze_t > 0.0 and st.eid == _squeeze_eid:
+			if squeeze_t > 0.0 and st.eid == _squeeze_eid:
 				continue
 			for part: Variant in st.nav_parts():
 				# (a hull grazing a wall isn't stopped by it: only one that
