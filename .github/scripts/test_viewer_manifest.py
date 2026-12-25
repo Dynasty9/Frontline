@@ -13,7 +13,7 @@ PAGE = "<script>\nconst engine = new Engine(GODOT_CONFIG);\nengine.startGame({})
 
 def build(files):
     out = pathlib.Path(tempfile.mkdtemp())
-    for name, data in {"index.wasm": b"\0asm" * 64, "index.pck": b"GDPC" * 64, "index.js": b"//" * 64, **files}.items():
+    for name, data in {"index.wasm": b"\0asm" * 64, "index.side.wasm": b"\0asm" * 64, "frontline_sim.wasm": b"\0asm" * 64, "index.pck": b"GDPC" * 64, "index.js": b"//" * 64, **files}.items():
         (out / name).write_bytes(data)
     (out / "index.html").write_text(PAGE)
     subprocess.run([sys.executable, str(SCRIPT), str(out)], check=True)
@@ -25,7 +25,7 @@ class ViewerManifest(unittest.TestCase):
         out, manifest = build({})
         self.assertEqual(manifest["packs"], {})
         self.assertEqual((out / "index.html").read_text(), PAGE)
-        self.assertEqual(manifest["bytes"], sum((out / f"index.{kind}.gz").stat().st_size for kind in ("wasm", "pck", "js")))
+        self.assertEqual(manifest["bytes"], sum((out / f"{name}.gz").stat().st_size for name in ("index.wasm", "index.side.wasm", "frontline_sim.wasm", "index.pck", "index.js")))
 
     def test_packs_are_listed_with_what_each_downloads_and_the_page_fetches_them(self):
         noise = os.urandom(4096)
