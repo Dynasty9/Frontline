@@ -5143,3 +5143,26 @@ steps. None of it makes a tick over 16.7 ms on this machine, so nothing was
 changed. Next: time inside `CommanderEconomy.tick` to find which part grows
 with the base (where to build, likely), and spread it over turns or keep its
 answer, if a bigger battle shows it reaching a whole frame.
+
+Looked on 25 December, early (main at 841d895): what wasn't measured yet.
+Cloud machine, 2 cores, 7 GB, native extension built with the installed
+cargo, `--fixed-fps 30`, one run each, alone on the machine.
+- `--aivai --seed=7 --perf-at=5 --perf-ticks=9000 --perf-details`: worst
+  tick 10.07 ms, p50 1.10 ms, p95 2.04 ms, nothing over 16.7 ms.
+- `--mission=skyhook` and `--mission=ambush`, 300 s from 2 s: worst 5.94
+  and 6.80 ms (longest route 3.2 and 4.1 ms). Every mission has now been
+  measured, and none comes near a frame.
+- The hitch guard's battle, 40 s, `--hitch-ms=20`, twice: every frame here
+  is 20 to 30 ms, spread over all the view systems at once, and from about
+  15 s on the machine stalls (the effects and the sky 105 to 107 ms in one
+  run, nothing like it in the other). Before that, each system's worst
+  frame: street furniture 11.1 and 15.7 ms (27 to 37 ms on CI in four of
+  six runs), vehicle models 8.4 ms, scenery construction 126 and 18.9 ms.
+  So the view hitches CI shows can't be reproduced on this machine.
+- Main's hitch guard on CI, last six runs: street furniture's worst is 27 to
+  37 ms in four of them, always in the first 30 s (1.8, 10.6, 18.7, 29.7 s),
+  the one view hitch that repeats. Scenery construction's worst (15.9 to
+  64.2 ms) and vehicle models' (8.7 to 41.3 ms) land at a different time in
+  each run. Next, on a machine that can draw the battle: find what street
+  furniture does in its worst early frame (the hitch log names the frame;
+  Tracy names the piece).
