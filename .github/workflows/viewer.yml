@@ -56,8 +56,21 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      # The battle's sums for the browser (Dockerfile.web's "native" stage) are
+      # most of the wait: a big compiler to fetch and a minute of compiling. So
+      # what it makes is kept, by what it's made from, and given to the build in
+      # that stage's place; a change to any of it runs the stage as Railway does.
+      - name: Restore the browser's simulation extension
+        id: native
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/native
+          key: web-native-${{ hashFiles('native/Cargo.lock', 'native/Cargo.toml', 'native/rust-toolchain.toml', 'native/src/**', 'tools/build_native.py', 'Dockerfile.web') }}
+      - name: Build the browser's simulation extension
+        if: steps.native.outputs.cache-hit != 'true'
+        run: docker buildx build -f Dockerfile.web --target native-files --output "$RUNNER_TEMP/native" .
       - name: Build website and Godot viewer
-        run: docker build -f Dockerfile.web -t frontline-web .
+        run: docker buildx build --load -f Dockerfile.web --build-context "native=$RUNNER_TEMP/native" -t frontline-web .
       - name: Validate nginx configuration
         run: |
           docker run --rm frontline-web nginx -t
