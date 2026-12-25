@@ -1207,7 +1207,7 @@ static func trench(job: StructureModelJob) -> void:
 	st._make_trench_furnishings()
 
 
-const LOG := Color(0.3, 0.24, 0.17)  # a dugout's timber, cut green with the bark on
+const LOG := Color(0.24, 0.215, 0.18)  # a dugout's timber, cut with the bark on and gone grey
 
 
 ## The dugout's walls faced with logs laid one on another, from the earth

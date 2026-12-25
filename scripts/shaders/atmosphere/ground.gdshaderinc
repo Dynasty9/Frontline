@@ -1312,6 +1312,8 @@ void fragment() {
 				scar_col = mix(scar_col, vec3(0.13, 0.124, 0.11) * (0.75 + 0.5 * d3), stone * 0.5);
 				scar_col *= 1.0 - 0.3 * hole;
 				scar_col *= 1.0 - wet * 0.35;
+				// (the steppe's loam under a grey sky: brown, where the sky alone would turn it slate)
+				scar_col *= mix(vec3(1.0), vec3(1.42, 1.17, 0.88), hole_water);
 				float scar_cover = height_blend(moss_sample.a, earth.a, scar_churn);
 				moss = mix(moss, scar_col, scar_cover);
 				// (wet earth and the holes' bottoms have a sheen; dry thrown soil none)
@@ -1345,7 +1347,7 @@ void fragment() {
 					float pond = hole_water * smoothstep(level + 0.02, level - 0.1, sunk) * scar_churn;
 					moss *= 1.0 - 0.6 * shore;
 					moss_data.y = mix(moss_data.y, 0.42, shore);
-					moss = mix(moss, vec3(0.034, 0.027, 0.018) + air_color * 0.012 * pond, pond * 0.9);
+					moss = mix(moss, vec3(0.105, 0.08, 0.05) + air_color * 0.012 * pond, pond * 0.9);
 					puddle = max(puddle, pond * pond);
 					// and it stands on the flat too, where boots, tracks and wheels have
 					// puddled the soil till it holds water: long wheel ruts brim full, and
@@ -1357,11 +1359,11 @@ void fragment() {
 					float lie = textureLod(detail_tex, p / 13.0 + 0.27, 3.0).r * 0.6 + textureLod(detail_tex, p / 4.7 + 0.71, 3.0).r * 0.4;
 					float flat_ground = smoothstep(0.985, 0.998, geometric.y) * smoothstep(0.45, 0.8, scar_churn);
 					float brim = lie + rutted * 0.13 - clod * 0.015 + (d2 - 0.5) * 0.02;
-					float soaked = hole_water * flat_ground * smoothstep(0.52, 0.6, brim);
-					float standing = hole_water * flat_ground * smoothstep(0.603, 0.623, brim);
+					float soaked = hole_water * flat_ground * smoothstep(0.56, 0.65, brim);
+					float standing = hole_water * flat_ground * smoothstep(0.645, 0.675, brim);
 					moss *= 1.0 - 0.4 * soaked;
 					moss_data.y = mix(moss_data.y, 0.46, soaked * 0.8);
-					moss = mix(moss, vec3(0.05, 0.041, 0.03), standing * 0.85);
+					moss = mix(moss, vec3(0.1, 0.077, 0.049), standing * 0.85);
 					puddle = max(puddle, standing * 0.92);
 				}
 			}

@@ -453,6 +453,15 @@ static func dig(w: World) -> void:
 		w.terrain.add_crater(Vector3(c.x, w.terrain.landform.height(c), c.z), c.y)
 
 
+## The grass left standing in November: olive at the foot, the stems dull brown.
+const DEAD_GRASS := {
+	"base_col": Color(0.17, 0.16, 0.09),
+	"mid_col": Color(0.29, 0.25, 0.15),
+	"tip_col": Color(0.4, 0.34, 0.22),
+	"dry_col": Color(0.44, 0.36, 0.24),
+}
+
+
 ## Turns the ground over the way months of shelling do: black earth along the
 ## trenches and in the belt before each position, thinning out to dry grass,
 ## the holes' own earth and soot over it, and old rain standing in the holes.
@@ -467,14 +476,16 @@ static func scar(w: World) -> void:
 	for r: Array in RUTS:
 		grass.wheel_tracks.append(_curve(r))
 	grass.request_rebuild(0.1)
+	for k: String in DEAD_GRASS:
+		grass.mat.set_shader_parameter(k, DEAD_GRASS[k])
 	for c: Vector3 in holes(int(w.settings.get("seed", 0))):
 		BattleScars.blast(grass, Vector3(c.x, 0, c.z), c.y)
 	for sg: Array in segs:
 		BattleScars.blast(grass, sg[1], 1.5, "frag")
 	if w.atmo.ground_mat != null:
 		w.atmo.ground_mat.set_shader_parameter("hole_water", 1.0)
-		# late autumn: what grass is left has gone to straw
-		w.atmo.ground_mat.set_shader_parameter("land_straw", 1.0)
+		# late autumn: what grass is left is dead and rained on, brown rather than gold
+		w.atmo.ground_mat.set_shader_parameter("land_straw", 0.75)
 		w.atmo.ground_mat.set_shader_parameter("land_damp", -0.65)
 	w.atmo.ground_lift = 1.6
 	if w.atmo.trench_net != null:

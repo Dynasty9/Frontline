@@ -32,7 +32,7 @@ void fragment() {
 		if (bank_surface < 0.5 && run_out > mix(2.0, 0.88, fresh)) discard;
 		vec3 scan = earth_color(wpos.xz / 1.3 + vec2(0.41, 0.17), 10.0);
 		float light = max(dot(scan, vec3(0.2126, 0.7152, 0.0722)), 0.001);
-		vec3 turned = mix(scan / light * 0.042, vec3(0.046, 0.034, 0.023), 0.55) * pow(clamp(light / 0.1, 0.3, 1.7), 0.9);
+		vec3 turned = mix(scan / light * 0.042, vec3(0.046, 0.034, 0.023), 0.55) * pow(clamp(light / 0.1, 0.3, 1.7), 0.9) * vec3(1.42, 1.17, 0.88);
 		float dark = fresh * smoothstep(0.3, 0.72, run_out);
 		// black topsoil thrown up with the clay under it: lumps of each, the hollows
 		// between them dark, and a wet sheen where the rain has lain on it
