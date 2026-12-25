@@ -172,7 +172,7 @@ static func _village(mg: MapGen) -> void:
 
 
 static func _positions(mg: MapGen) -> void:
-	mg._spawn("bunker", OUTPOST, Defs.yaw_of(Vector3.LEFT), 1)
+	mg._spawn("bunker", OUTPOST, Defs.yaw_of(Vector3.LEFT), -1)  # (nobody's: its crew gives up)
 	for b: Vector3 in BUNKERS:
 		mg._spawn("bunker", b, Defs.yaw_of(Vector3.LEFT), 1)
 	for t: Array in TRENCHES:

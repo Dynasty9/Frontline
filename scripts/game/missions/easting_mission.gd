@@ -27,6 +27,7 @@ var _reserve: Array[Vehicle] = []
 var _roused := false  # the reserve has started its engines
 var _crested := false
 var _limit_told := false
+var _outpost_met := false
 var _pushed := false  # (autopilot) into the village itself
 var _foe_tanks := {}  # every enemy vehicle this battle has seen: eid -> its kind (for the count at the end)
 var _hold_at := Vector3.ZERO
@@ -107,7 +108,9 @@ func _village(d: MissionDirector) -> Array:
 	_dug_in(d, "fighter_cell", EastingMap.VILLAGE + Vector3(-20, 0, 8))
 	_dug_in(d, "rpg_team", EastingMap.VILLAGE + Vector3(-12, 0, -16))
 	_dug_in(d, "fighter_cell", EastingMap.VILLAGE + Vector3(4, 0, 30))
-	ctx["outpost"] = _garrison(d, "r_sniper_team", EastingMap.OUTPOST)
+	# the outpost's two men have had enough: they're out in front of it with
+	# their hands up before the scouts, coming out of the sand, can fire
+	_give_up(d.enemy("r_sniper_team", EastingMap.OUTPOST + Vector3(-5, 0, 0)).members)
 	# the one tank out ahead of the rise, in the lee of the houses
 	ids.append(_theirs(d, "t72m1", EastingMap.VILLAGE + Vector3(52, 0, -34), Defs.yaw_of(Vector3.LEFT)).eid)
 	return ids
@@ -243,7 +246,7 @@ func _wave(d: MissionDirector, units: Array, call_text: String) -> void:
 
 
 func _finish(d: MissionDirector) -> void:
-	_give_up(d, _hold_at, 170.0)
+	_give_up(d.world.soldiers.filter(func(s: Soldier) -> bool: return s.team == d.foe and Defs.flat(s.position - _hold_at).length() < 170.0))
 	d.radio("PSYOP team: Loudspeakers are up. They're coming out of the holes with their hands in the air. There are hundreds of them.", _hold_at)
 	var mine := (tanks + scouts).filter(func(v: Variant) -> bool: return _live(v)).size()
 	var all := tanks.size() + scouts.size()
@@ -265,15 +268,13 @@ func _finish(d: MissionDirector) -> void:
 
 func tick(d: MissionDirector) -> void:
 	var lead := -1e9
-	var outpost: Squad = ctx.get("outpost")
 	for v: Variant in tanks + scouts:
 		if not _live(v):
 			continue
 		lead = maxf(lead, (v as Vehicle).position.x)
-		if outpost and Defs.flat((v as Vehicle).position - EastingMap.OUTPOST).length() < 34.0:
-			ctx.erase("outpost")
-			outpost = null
-			_outpost_yields(d)
+		if not _outpost_met and Defs.flat((v as Vehicle).position - EastingMap.OUTPOST).length() < 40.0:
+			_outpost_met = true
+			_at_the_outpost(d)
 	if not _crested and lead > EastingMap.RIDGE_X - 34.0:
 		_crested = true
 		if _active(d, "line"):
@@ -283,17 +284,16 @@ func tick(d: MissionDirector) -> void:
 
 
 ## The two men in the bunker the lead Bradley all but drives over.
-func _outpost_yields(d: MissionDirector) -> void:
-	_give_up(d, EastingMap.OUTPOST, 14.0)
+func _at_the_outpost(d: MissionDirector) -> void:
 	d.radio("1st Platoon: We just drove up on a bunker. Two of them, hands up. It's an outpost, so they know we're here. Village dead ahead.", EastingMap.OUTPOST)
 	d.after(6.0, func() -> void:
 		d.radio("Troop command: Twenty-threes in the village, both ends. TOW to mark, then every tank puts one round of HE into it. Fire on my command.", EastingMap.VILLAGE))
 
 
-## Every enemy left on his feet near `c` throws down his rifle.
-func _give_up(d: MissionDirector, c: Vector3, r: float) -> void:
-	for s: Soldier in d.world.soldiers.duplicate():
-		if s.team == d.foe and Defs.flat(d.where(s) - c).length() < r and s.life == Soldier.Life.ALIVE:
+## Those of `men` still on their feet throw down their rifles.
+func _give_up(men: Array) -> void:
+	for s: Soldier in men.duplicate():
+		if s.life == Soldier.Life.ALIVE:
 			SoldierCaptivity.surrender(s)
 
 
