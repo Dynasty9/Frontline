@@ -5286,3 +5286,37 @@ support, navy, town, breach, heli, drone, cram, convoy.
 - Nothing above is over 16.7 ms in a battle a player plays, so no change was
   made. Rendered spikes were not measured: no reference PC was reachable from
   this run.
+
+Looked on 25 December, 15:40 (main at 04607e3): two battles not measured
+before, and the hitch guard's view hitches again. Cloud machine, 2 cores,
+8 GB, Godot 4.8 headless, native extension built with the installed Rust,
+`--fixed-fps 30 --perf-details`, one run each, alone on the machine:
+
+| run | worst tick | at | what | p99 tick | ticks over 16.7 ms |
+| --- | --- | --- | --- | --- | --- |
+| `--aivai --seed=10`, 300 s from 5 s | 9.62 ms | 305 s | rules + fog 7.23 (the danger map) | 3.24 ms | 0 |
+| `--aivai --map-size=2048 --seed=11`, 300 s | 8.98 ms | 50 s | pathing 7.76 (one route) | 2.54 ms | 0 |
+
+Main's hitch guard on CI (1279935 and 115e164): street furniture 57.6 and
+45.2 ms, scenery construction 49.0 and 51.4 ms, and once "ovl symbols"
+(the squad symbols on the map, `_nato_markers`) 37.8 ms at 92.2 s, a single
+frame. The hitch guard's battle here (40 s, `FL_DEBUG_DECOR=1`) again swamps
+the machine from about 26 s (frames of seconds in every view), and before
+that street furniture's slowest frames after loading were 8 to 10.6 ms, its
+slowest steps the merged meshes (`_emit_cut` 8.2 to 10.1 ms, `_emit_proxy`
+10.2 ms). Nothing reproducible over 16 ms, so no change.
+
+- **The Mac takes the hitch guard's slow path, and more.** project.godot draws
+  on the main thread on macOS (`thread_model.macos=1`). There
+  `Mats.async_meshes` is off, so every merged mesh of street furniture and
+  scenery is packed on the main thread, as on the dummy renderer; and
+  `SlicedBuild.allowed()` is false (`RenderingServer.is_on_render_thread()`),
+  so a chunk's pieces aren't laid out in slices either: a fence bay was
+  40 to 90 ms of one frame on the PC before slices. The note of 04:30 above
+  (street furniture's tally "likely the dummy renderer's, not a player's
+  stutter") holds for Windows and Linux only. Next, on the Mac under Tracy:
+  the hitch guard's battle, for street furniture's and scenery construction's
+  worst frames. A fix would have to make meshes off the main thread with the
+  renderer on it, which can't be tried without a Mac.
+- Rendered spikes were not measured: no reference PC was reachable from this
+  run.
