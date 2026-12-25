@@ -39,8 +39,8 @@ const WATER: u8 = 7; // (TerrainMap.WATER and SHALLOW)
 const SHALLOW: u8 = 8;
 
 /// step's answers.
-const BLOCKED: i32 = 0;
-const CLEAR: i32 = 1;
+pub(crate) const BLOCKED: i32 = 0;
+pub(crate) const CLEAR: i32 = 1;
 const ASK_SCRIPTS: i32 = 2;
 
 /// The most cells across a step whose whole box is looked at first (a man's
@@ -149,6 +149,12 @@ impl NavCells {
         } else {
             1
         }
+    }
+
+    /// Whether Nav.vkind_at(p, tracks) is SOLID (the table set).
+    pub(crate) fn shut_to_vehicles(&self, p: Vector3, tracks: bool) -> bool {
+        let f = self.cells[self.cell(f64::from(p.z)) * self.n + self.cell(f64::from(p.x))];
+        f & if tracks { TRACK_SOLID } else { VEH_SOLID } != 0
     }
 
     /// Nav.kind_at(p) (the table set).

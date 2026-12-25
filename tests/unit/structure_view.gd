@@ -63,23 +63,23 @@ func test_only_nearby_scenery_delays_loading_and_scenery_follows_the_camera() ->
 	actual.defer_view = true
 	world.add_child(actual)
 	actual.on_spawned()
-	check(actual.model == null and actual.body == null, "Deferred scenery must not allocate models or cosmetic bodies")
+	check(actual.model == null and not actual.body.is_valid(), "Deferred scenery must not allocate models or cosmetic bodies")
 	actual.set_view_active(true)
-	check(actual.model != null and actual.body == null, "An unfinished visible wall must draw without completed collision")
+	check(actual.model != null and not actual.body.is_valid(), "An unfinished visible wall must draw without completed collision")
 	actual.set_view_active(false)
 	actual.built = true
 	actual.set_view_active(true)
-	check(actual.body != null and actual.body.collision_layer == Defs.L_COVER, "Construction completed off-screen must gain collision when revisited")
+	check(actual.body.is_valid() and PhysicsServer3D.body_get_collision_layer(actual.body) == Defs.L_COVER, "Construction completed off-screen must gain collision when revisited")
 	actual.team = 0
 	actual._recolor()
 	check(actual.is_processing(), "Capturing neutral scenery must resume ownership and fog updates")
 	actual.set_view_active(false)
-	check(not actual.model.visible and actual.body.collision_layer == 0, "Inactive scenery must leave rendering and cosmetic collision")
+	check(not actual.model.visible and PhysicsServer3D.body_get_collision_layer(actual.body) == 0, "Inactive scenery must leave rendering and cosmetic collision")
 	actual.srv = true
-	actual.body.collision_layer = Defs.L_COVER
+	PhysicsServer3D.body_set_collision_layer(actual.body, Defs.L_COVER)
 	actual.set_view_active(true)
 	actual.set_view_active(false)
-	check(actual.body.collision_layer == Defs.L_COVER, "Hiding host scenery must retain authoritative projectile collision")
+	check(PhysicsServer3D.body_get_collision_layer(actual.body) == Defs.L_COVER, "Hiding host scenery must retain authoritative projectile collision")
 	var host_view := StructureView.new()
 	host_view.world = world
 	actual.eid = 3
@@ -87,7 +87,7 @@ func test_only_nearby_scenery_delays_loading_and_scenery_follows_the_camera() ->
 	actual.set_view_active(true)
 	host_view.add(actual)
 	host_view.focus_at(Vector3.ZERO)
-	check(not actual.view_active and actual.body.collision_layer == Defs.L_COVER, "Initial host residency hides distant models without changing combat")
+	check(not actual.view_active and PhysicsServer3D.body_get_collision_layer(actual.body) == Defs.L_COVER, "Initial host residency hides distant models without changing combat")
 	actual.position = Vector3(1500, 0, 0)
 	actual.set_view_active(true)
 	host_view.remove(actual)

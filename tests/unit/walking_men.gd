@@ -19,7 +19,7 @@ class Walker extends Soldier:
 	func _has_los_now(_e: Entity) -> bool:
 		return true
 
-	func _shoot(_aim_pt: Vector3, _aim_ent: Entity, _moving: bool, _cover_fire: bool, _steady := 1.0, _aimed := false) -> void:
+	func _shoot(_aim_pt: Vector3, _aim_ent: Entity, _moving: bool, _cover_fire: bool, _steady := 1.0, _zone := 0.0) -> void:
 		shots += 1
 
 

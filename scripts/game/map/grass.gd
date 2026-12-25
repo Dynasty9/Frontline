@@ -120,13 +120,13 @@ func _ready() -> void:
 		reed_mat.set_shader_parameter("head_col", Color(0.2, 0.15, 0.1))
 	bush_mat = ShaderMaterial.new()
 	bush_mat.shader = CloudShadow.make(MapDims.shader(BUSH_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
-	bush_mat.set_shader_parameter("leaf_texture", preload("res://assets/foliage/broadleaf.png"))
+	bush_mat.set_shader_parameter("leaf_texture", Pictures.of("res://assets/foliage/broadleaf.png"))
 	bush_mat.set_shader_parameter("scar", scar_tex)
 	# (a shader, not a StandardMaterial3D, so that the stones go into cloud shade too)
 	stone_mat = ShaderMaterial.new()
 	stone_mat.shader = CloudShadow.make(STONE_SHADER)
-	stone_mat.set_shader_parameter("stone_color", preload("res://assets/foliage/woodland/rock_moss_set_01-color.png"))
-	stone_mat.set_shader_parameter("stone_surface", preload("res://assets/foliage/woodland/rock_moss_set_01-surface.png"))
+	stone_mat.set_shader_parameter("stone_color", Pictures.of("res://assets/foliage/woodland/rock_moss_set_01-color.png"))
+	stone_mat.set_shader_parameter("stone_surface", Pictures.of("res://assets/foliage/woodland/rock_moss_set_01-surface.png"))
 	request_rebuild(1.2)
 
 

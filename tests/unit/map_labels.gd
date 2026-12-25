@@ -182,3 +182,74 @@ func test_map_labels_reuse_drawings_while_updating_anchors_text_fonts_and() -> v
 	world.free()
 	hud.free()
 	camera.free()
+
+
+class FakeSite extends Entity:
+	var label_h := 6.0
+	var wrecked := false
+	var skind := "fob"
+	var variant := 0
+	var title := "FOB Anvil"
+	func display_name() -> String:
+		return title
+
+
+func test_structure_name_plates_keep_their_drawing_while_the_camera_moves() -> void:
+	var hud := HudStub.new()
+	add_child(hud)
+	var world := World.new()
+	hud.world = world
+	var overlay := Overlay.new()
+	overlay.hud = hud
+	hud.add_child(overlay)
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.position = Vector3(0, 10, 40)
+	camera.look_at(Vector3.ZERO)
+	var site := FakeSite.new()
+	site.eid = 41
+	site.team = 0
+	add_child(site)
+	world.entities[41] = site
+	overlay._team_structs = [site]
+	var vs := Vector2(1920, 1080)
+	overlay._label_epoch = 1
+	overlay._clear_placed()
+	overlay._structure_labels(camera, vs, 20.0)
+	var plate: HudOverlay.NamePlate = overlay._plates[41]
+	var sp := camera.unproject_position(site.position + Vector3(0, site.label_h, 0))
+	# the plate lies where the drawing in the overlay's own _draw did
+	var tw := UiKit.caps_w("FOB Anvil", 13)
+	assert(plate.position == sp and plate.visible and plate.show_behind_parent)
+	assert(is_equal_approx(plate.left, -tw * 0.5 - 10) and is_equal_approx(plate.width, tw + 14))
+	assert(plate.mark == Defs.TEAM_COLORS[0] and plate.code == "")
+	assert(overlay._overlaps(Rect2(sp + Vector2(-2, -8), Vector2(4, 4))), "The plate keeps squad symbols off it")
+	await get_tree().process_frame
+	# moved, not drawn again; renamed or wrecked, drawn again
+	var draws := [0]
+	plate.draw.connect(func() -> void: draws[0] += 1)
+	camera.position.x = 3.0
+	overlay._label_epoch += 1
+	overlay._structure_labels(camera, vs, 20.0)
+	await get_tree().process_frame
+	assert(overlay._plates[41] == plate and plate.position != sp and draws[0] == 0)
+	site.wrecked = true
+	overlay._label_epoch += 1
+	overlay._structure_labels(camera, vs, 20.0)
+	await get_tree().process_frame
+	var cw := UiKit.mono_w("WRECKED", 11) + 8.0
+	assert(draws[0] == 1 and plate.code == "WRECKED" and is_equal_approx(plate.width, tw + cw + 14))
+	# off the screen, hidden; gone, freed
+	camera.look_at(Vector3(0, 10, 100))
+	overlay._label_epoch += 1
+	overlay._structure_labels(camera, vs, 20.0)
+	assert(not plate.visible and overlay._plates.has(41))
+	site.gone = true
+	overlay._label_epoch += 1
+	overlay._structure_labels(camera, vs, 20.0)
+	assert(overlay._plates.is_empty() and plate.is_queued_for_deletion())
+	await get_tree().process_frame
+	site.free()
+	camera.free()
+	world.free()
+	hud.free()
