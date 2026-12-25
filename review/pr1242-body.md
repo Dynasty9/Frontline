@@ -22,6 +22,8 @@
 
 **Soldiers.** Men in blue no longer glow in evening light. The marker for hidden men no longer shines through a squadmate standing in front. It still shows a man hidden behind a wall.
 
+**Vehicles.** A truck or a tank in plain view showed blue marks where its own front was hidden by its own back. It now knows its own body, and is still marked behind a house or under trees.
+
 ## What is left
 
 - Close up, the landed canopy reads as a soft mound more than thin cloth, and its edge can cut into a kerb.
@@ -31,8 +33,8 @@
 ## How I tested it
 
 - [x] Every script compiles (`godot --headless --path . --import` shows no `SCRIPT ERROR`), and the Mac renders log no script or shader errors
-- [x] New unit tests: a landed canopy lies in folds, and a squadmate in front hides no one while a wall does. The parachute, hidden-man marker, soldier batch, air layer, shader budget, lighting and typing tests pass
-- [x] Convoy from two sides, church, burning house, steppe base and a parachute drop, all at Cinematic on the MacBook Pro (M4 Pro)
+- [x] New unit tests: a landed canopy lies in folds, and a squadmate in front hides no one while a wall does, and a long vehicle counts all of itself as its own. The parachute, hidden-man marker, soldier batch, air layer, shader budget, lighting and typing tests pass
+- [x] Convoy from two sides, church, burning house, steppe base, a parachute drop, a truck in plain view and a tank behind a house, all at Cinematic on the MacBook Pro (M4 Pro)
 - [ ] Multiplayer: not played. The marker looks men up in the view's own list, so it should work the same for a player who joined
 - [ ] Frame time: not measured
 
