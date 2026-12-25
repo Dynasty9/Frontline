@@ -1,0 +1,21 @@
+{
+  "entry": "changelog/unreleased/rebuilt-army-trucks.md",
+  "summary": "Army trucks have shaped cabs with real grilles, lamps and seats behind clear glass in place of flat boxes.",
+  "medium": "still",
+  "stage": "a HEMTT, a Tempest and a Zamak parked side by side in a field",
+  "rationale": "The same places, camera, light and settings before and after; each picture is cropped from a 2560x1440 frame to what changed.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 2560x1440",
+  "source_ref": "9164ba134",
+  "before_ref": "6d3260a",
+  "sources": [
+    {
+      "file": "changelog/unreleased/rebuilt-army-trucks/front-after.jpg",
+      "sha256": "0c34ff651977b26665639db2156a776d366814a15517d95565e75d3d4fe2ec87"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-army-trucks/front-before.jpg",
+      "sha256": "5a0be59b35dddd4a12710836d85fc6a76855fb48b5c057f53e9b639511cfcb02"
+    }
+  ],
+  "output": null
+}

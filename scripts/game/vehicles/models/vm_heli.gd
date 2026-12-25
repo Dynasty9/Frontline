@@ -341,68 +341,6 @@ static func _skin(h: Hull, z0: float, z1: float, t0: float, t1: float, sx: float
 		return Vector3(v.x * sx, v.y, v.z), Vector3(out.x * sx, out.y, out.z))
 
 
-## A sliding door's rail laid along the hull between z0..z1 and t0..t1, on the
-## right (sx 1), the left (-1) or both (0): its flanges stand grow proud of
-## the skin and it is seated depth into it.
-static func _door_rail(k: VehicleModels, p: Node3D, h: Hull, z0: float, z1: float, t0: float, t1: float, grow := 0.012, depth := 0.03, sx := 0.0) -> void:
-	for s: float in ([1.0, -1.0] if sx == 0.0 else [sx]):
-		VehicleDoors.slide_rail(k, p, _skin(h, z0, z1, t0, t1, s), z1 - z0, grow, depth)
-
-
-## An open cabin doorway on the hull between z0..z1 and t0..t1, on the right
-## (sx 1), the left (-1) or both (0): the cabin dark beyond it, the floor's
-## worn edge at the sill (t0..floor_t) catching the light, and `seats` troop
-## seats facing out of it, as a Black Hawk's or a Chinook's are: each an
-## aluminium tube frame standing from the floor to the cabin roof with a
-## webbing pan (pan.x..pan.y) and back (pan.y..pan.z) slung between its rails.
-## The fuselage is a solid, so the cabin is laid on its skin a few millimetres
-## apart, back to front, which from the battle camera reads as a room behind
-## the door. The seats' webbing is kit-seeded: a crew re-slings a torn seat in
-## whatever webbing the depot has. Wrecks keep their doors shut. `dark` is
-## the cabin's lining as it shows in the doorway's shade.
-static func _cabin(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float, z1: float, t0: float, t1: float, floor_t: float, pan: Vector3, seats: int, web: Color, sx := 0.0, dark := Color(0.05, 0.05, 0.055)) -> void:
-	_patch(k, p, h, key + "_dark", z0, z1, t0, t1, "plain_dark", dark, 0.006, 0.02, sx)
-	if floor_t > t0:
-		_patch(k, p, h, key + "_floor", z0, z1, t0, floor_t, "nonslip", Color(0.2, 0.205, 0.2), 0.009, 0.02, sx)
-	var pitch := (z1 - z0) / float(seats)
-	var half := minf(0.22, pitch * 0.5 - 0.03)
-	var alloy := Color(0.5, 0.52, 0.53)
-	for s: float in ([1.0, -1.0] if sx == 0.0 else [sx]):
-		for i in seats:
-			var zc := z0 + pitch * (float(i) + 0.5)
-			var tag := "%s_s%d%s" % [key, i, "r" if s > 0.0 else "l"]
-			var c := web
-			var rng := VehicleCargo.kit(k, p, h.pt(zc, pan.y), 61 + i)
-			if rng != null:
-				c = VehicleCargo.kit_colour(rng, web, VehicleCargo.KIT_STRAP, 0.7)
-			_patch(k, p, h, tag + "b", zc - half, zc + half, pan.y, pan.z, "webbing", c, 0.012, 0.02, s)
-			_patch(k, p, h, tag + "p", zc - half, zc + half, pan.x, pan.y - 0.03, "webbing", c.lightened(0.12), 0.013, 0.02, s)
-			for e: float in [-1.0, 1.0]:
-				var ze := zc + e * (half + 0.012)
-				_patch(k, p, h, tag + ("u" if e > 0.0 else "v"), ze - 0.016, ze + 0.016, floor_t, t1 - 0.02, "steel", alloy, 0.016, 0.02, s)
-			_patch(k, p, h, tag + "t", zc - half - 0.03, zc + half + 0.03, pan.z, pan.z + 0.05, "steel", alloy, 0.016, 0.02, s)
-
-
-## The windscreen wipers on a nose windscreen (the patch over the hull's
-## z0..z1 and t0..t1, one pane across the nose, its foot at z0): at each
-## fraction `at` across it a dark arm parked up the glass from its pivot cap
-## at the foot, leaning in a little toward the middle, the rubber blade along
-## its outer part, all standing just proud of the pane. Every helicopter's
-## windscreen has them, and they give the glass its scale. Wrecks are left as
-## they were.
-static func _wipers(k: VehicleModels, p: Node3D, h: Hull, z0: float, z1: float, t0: float, t1: float, at := [0.36, 0.64], reach := 0.72) -> void:
-	if k.wreck or k.burnt:
-		return
-	var pane := _skin(h, z0, z1, t0, t1, 1.0)
-	for u: float in at:
-		var lean := 0.05 * signf(0.5 - u)
-		var a := pane.point(Vector2(0.07, u), 0.032)
-		var b := pane.point(Vector2(reach, u + lean), 0.032)
-		VehicleFrames.beam(k, p, a, b, 0.016, 0.01, "metal_dark", null, false)
-		VehicleFrames.beam(k, p, pane.point(Vector2(lerpf(0.07, reach, 0.3), u + lean * 0.3), 0.02), pane.point(Vector2(reach - 0.02, u + lean), 0.02), 0.012, 0.014, "rubber", null, false)
-		k._add(p, Res.sphere(0.022, 6), "metal_dark", null, a, Vector3.ZERO, Vector3.ONE, false)
-
-
 ## A tailplane (or a small wing) spanning the centreline, mirrored: airfoil
 ## sections from the root's leading edge `le` (chord `chord`, `depth` thick)
 ## out `span` to a tip `tip_chord` long, its leading edge swept back `sweep`
@@ -910,3 +848,17 @@ static func _atgm_tubes(k: VehicleModels, p: Node3D, pos: Vector3, ln := 1.9, r 
 		VehicleWeapons.launch_tube(k, p, pos + Vector3(x, y, 0), r, ln, "paint", Color(0.33, 0.35, 0.28))
 	for z: float in [-ln * 0.38, ln * 0.38]:
 		k._box(p, Vector3(r * 4.7, r * 4.6, 0.05), pos + Vector3(0, -0.18 - r * 2.15, z), "gunmetal_w", null, Vector3.ZERO, false)
+
+
+## The crew at the controls of a helicopter whose cockpit is modelled whole
+## (VehiclePhotoBody), seen through its glass from above: at each head's place
+## in `heads` a helmet with its visor down over his shoulders and chest in an
+## olive flying suit. Wrecks have none.
+static func _aircrew(k: VehicleModels, p: Node3D, heads: Array[Vector3], helmet := Color(0.3, 0.31, 0.28), suit := Color(0.4, 0.42, 0.33)) -> void:
+	if k.wreck or k.burnt:
+		return
+	for at: Vector3 in heads:
+		k._add(p, Res.sphere(0.22, 6), "fabric", suit, at + Vector3(0, -0.3, 0.05), Vector3.ZERO, Vector3(1.0, 1.05, 0.72), false)
+		k._add(p, Res.sphere(0.2, 6), "fabric", suit, at + Vector3(0, -0.2, 0.06), Vector3.ZERO, Vector3(1.15, 0.38, 0.4), false)
+		k._add(p, Res.sphere(0.135, 8), "plain", helmet, at, Vector3.ZERO, Vector3.ONE, false)
+		k._add(p, Res.sphere(0.128, 6), "glass", null, at + Vector3(0, -0.015, -0.05), Vector3.ZERO, Vector3(0.98, 0.6, 0.8), false)

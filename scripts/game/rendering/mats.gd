@@ -222,7 +222,7 @@ static func snow_parts(root: Node) -> Array[MeshInstance3D]:
 			continue
 		for si in maxi(1, mi.get_surface_override_material_count()):
 			var m := base_of(mi.material_override if mi.material_override else mi.get_active_material(si)) as ShaderMaterial
-			if m and is_surface(m.shader):
+			if m and (is_surface(m.shader) or m.has_meta(&"takes_snow")):
 				out.append(mi)
 				break
 	return out

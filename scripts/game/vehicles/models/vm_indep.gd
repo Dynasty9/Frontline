@@ -131,11 +131,6 @@ static func _light(k: VehicleModels, p: Node3D, pos: Vector3, w: float, h: float
 		VehicleFittings.lamp_unit(k, p, pos, housing, face, [Rect2(Vector2(-w * 0.18, 0), Vector2(w * 0.55, h * 0.72))], Rect2(Vector2(w * 0.3, 0), Vector2(w * 0.25, h * 0.5)), rails, reach)
 
 
-## A round headlight in a deep housing facing -Z, with a crossed wire guard.
-static func _round_light(k: VehicleModels, p: Node3D, pos: Vector3, r: float) -> void:
-	VehicleFittings.lamp_unit(k, p, pos, Vector3(r * 2.6, r * 2.4, 0.16), -1.0, [r], Rect2(), "cross", Vector3(r * 2.3, r * 2.3, 0.13), "round")
-
-
 ## A cluster of n smoke-grenade dischargers on their bracket, fanned out, the
 ## bracket turned by yaw (0 faces forward) and the tubes pitched up.
 static func _smoke(k: VehicleModels, p: Node3D, pos: Vector3, n: int, yaw: float, pitch := 0.45, r := 0.045) -> void:
