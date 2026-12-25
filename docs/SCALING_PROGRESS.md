@@ -5241,3 +5241,48 @@ the spare models (`VehicleModels.step_spares`) are the other thing timed
 under that name. One run in two isn't enough to measure a fix by, so nothing
 changed. Next, on the reference PC: whether `step_spares` overruns
 `SPARE_BUDGET_US` with a real renderer, and the fx frame (a first use?).
+
+Looked on 25 December, 13:45 (main at d94b67e): the missions and the
+scenarios with one big moment in them (a strike, a blast, a landing), for
+their worst ticks. Cloud machine, 2 cores, 7 GB, Godot 4.8 headless, native
+extension built with the installed Rust, `--fixed-fps 30 --perf-details`, one
+run each, alone on the machine. Main's hitch guard on CI (the run for
+d94b67e): worst frame 20.6 ms (scenery construction at 150 s), one frame over
+33 ms, none over 50.
+
+| run | worst tick | at | what | p99 frame | ticks over 16.7 ms |
+| --- | --- | --- | --- | --- | --- |
+| `--mission=beachhead --seed=3`, 200 s from 5 s | 12.20 ms | 42 s | soldiers 11.29 (one man's `_weapon_tick`, 10.0) | 4.80 ms | 0 |
+| `--mission=kingpin --seed=3`, 200 s | 5.67 ms | 94 s | rules + fog 4.89 | 3.42 ms | 0 |
+| `--mission=skyhook --seed=3`, 200 s | 3.02 ms | 120 s | soldiers 1.43 | 1.77 ms | 0 |
+| `--mission=bridgehead --seed=3`, 200 s | 11.23 ms | 137 s | pathing 6.03 | 3.95 ms | 0 |
+| `--mission=ambush --seed=3`, 200 s | 8.59 ms | 113 s | pathing 5.49 | 2.21 ms | 0 |
+| `--scenario=nuke --seed=1`, 50 s from 2 s | 21.75 ms | 10.1 s | terrain + cleanup 12.49 | 2.91 ms | 3 |
+| `--scenario=airdef --seed=1`, 50 s | 11.47 ms | 6.2 s | rules danger 10.58 | 6.08 ms | 0 |
+| `--scenario=fleet --seed=1`, 50 s | 10.05 ms | 17.2 s | vehicles+projectiles 9.59 | 1.94 ms | 0 |
+| `--scenario=bridge_blow --seed=1`, 50 s | 7.27 ms | 45.6 s | structures 7.07 | 0.66 ms | 0 |
+
+Under 6 ms at worst: paradrop, shelling, firemission, fire, towers, air,
+support, navy, town, breach, heli, drone, cram, convoy.
+
+- **The nuke's ticks over 16.7 ms are the scenario's, not a battle's.** With
+  temporary timers round `TerrainMap.tick` (not committed): the strike queues
+  some 4,000 cells of cover to work out again, 2,500 a tick. The cover jobs
+  take 2.3 ms for 1,417 cells, laying out the structures near them 1.7 ms, and
+  writing the results back 7.9 ms, nearly all of it telling the routes of
+  every cell (`_nav_refresh`). A scenario's map is never weighed by the routes
+  (`_nav_weighed` false), so it tells them of every cell; a battle's map
+  tells them only of the cells whose rubble or trench came out otherwise. Not
+  measured in a full battle with a nuke: that's next if anyone wants it.
+- **The side's danger map, once a second** (`Rules._danger_maps`), is airdef's
+  worst tick: each of the three route graphs takes about 1 ms per side for
+  some 45 to 110 hot clusters. Timed inside `HNav._danger_cell` (temporary):
+  of each 0.7 ms, 0.15 to 0.2 ms is building the cluster's id list
+  (`PackedInt64Array` from its nodes and its mids' keys) and 0.4 to 0.6 ms the
+  native `scale_from` over about 1,600 ids (some 0.3 us an id). Caching the id
+  lists would take a fifth off a tick that is under 12 ms already, so not
+  done; if it ever matters, doing all three graphs in one native call is the
+  bigger part.
+- Nothing above is over 16.7 ms in a battle a player plays, so no change was
+  made. Rendered spikes were not measured: no reference PC was reachable from
+  this run.
