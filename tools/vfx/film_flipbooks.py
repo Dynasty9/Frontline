@@ -143,6 +143,28 @@ def facing(colour, alpha):
     return x / length, y / length
 
 
+def torn(colour, alpha, share):
+    """The first fire of some clips is a block with upright sides. This tears it
+    into a fan, narrow where it leaves the ground and cooler towards its sides,
+    by `share` (0 to 1)."""
+    filled = np.argwhere(alpha > 0.3)
+    if share <= 0.0 or not len(filled):
+        return colour, alpha
+    (top, left), (bottom, right) = filled.min(axis=0), filled.max(axis=0)
+    yy, xx = np.mgrid[0:TILE, 0:TILE].astype(np.float32)
+    middle, half = (left + right) / 2.0, max((right - left) / 2.0, 1.0)
+    height = np.clip((bottom - yy) / max(bottom - top, 1), 0.0, 1.0)
+    # (its tongues lean out from the foot, so the tears run along them)
+    lean = (xx - middle) / (half * (0.5 + 0.6 * height))
+    noise = cv2.GaussianBlur(np.random.default_rng(7).random((16, 48), np.float32), (0, 0), 0.7)
+    noise = (noise - noise.min()) / (noise.max() - noise.min())
+    ragged = cv2.remap(noise, np.float32(lean * 6.0 + 24.0), np.float32(height * 4.0 + 4.0), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+    reach = 0.42 + 0.75 * np.sqrt(height) + (ragged - 0.5) * 0.6
+    across = np.abs(xx - middle) / half
+    cool = share * smooth(reach - 0.55, reach + 0.05, across)[..., None] * np.array([0.05, 0.55, 0.9])
+    return np.float32(colour * (1.0 - cool)), np.float32(alpha * (1.0 - share * smooth(reach - 0.2, reach + 0.12, across)))
+
+
 def pack(name, clip_path, preview):
     film = json.loads((Path(__file__).parent / "films.json").read_text())[name]
     clip = read_clip(clip_path)
@@ -186,6 +208,11 @@ def pack(name, clip_path, preview):
             light = colour.mean(axis=2, keepdims=True)
             colour = colour + (light * np.array([1.09, 1.0, 0.9], np.float32) - colour) * np.maximum(1.0 - smooth(0.35, 0.95, alpha), film.get("even", 0.0))[..., None] * (1.0 - fire_of(colour, young))[..., None]
             colour = level(np.clip(colour, 0.0, 1.0), alpha, near, young)
+        if "torn" in film:
+            colour, alpha = torn(colour, alpha, 1.0 - smooth(0.5, 1.0, (pick - first) / film["torn"]))
+        if young and film.get("earth"):
+            # (the fire's glow on the screen behind it is no part of it)
+            alpha *= smooth(0.3, 0.8, alpha)
         alpha *= edge
         alpha[alpha < 0.012] = 0.0
         colours.append(bleed(colour, alpha))
