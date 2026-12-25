@@ -1665,13 +1665,13 @@ const VERGE := 4.2
 static func frontage(mid: Vector3, t: Vector3, length: float, road: Callable) -> Vector2:
 	var ends := Vector2.ZERO
 	for way: float in [-1.0, 1.0]:
-		var reach := 0.0
-		while reach < length * 0.5 and float(road.call(mid + t * way * (reach + 0.5))) >= VERGE:
-			reach += 0.5
+		var clear := 0.0
+		while clear < length * 0.5 and float(road.call(mid + t * way * (clear + 0.5))) >= VERGE:
+			clear += 0.5
 		if way < 0.0:
-			ends.x = -reach
+			ends.x = -clear
 		else:
-			ends.y = reach
+			ends.y = clear
 	return ends
 
 
