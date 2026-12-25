@@ -180,7 +180,7 @@ func _trim_order() -> void:
 ## PATH_COST_METRES it runs. (A whole army ordered off at once is on its way
 ## in a few ticks. Where there's no idle thread to search on, the browser, a
 ## tick has to do them all itself, so it sends fewer.)
-static var SENT_PER_TICK := 24 if OS.has_feature("nothreads") else 64
+static var SENT_PER_TICK := 24 if OS.has_feature("nothreads") else 40
 ## And the most searched for on the spot at the start of a tick, of those asked
 ## for since the last one ended: a squad ordered off by its player sets off at
 ## once, as ever.
@@ -302,8 +302,11 @@ func take_paths() -> void:
 		process_paths()
 		return
 	_path_ticks += 1
+	var back := _sent_order.size()
 	_hand_out()
 	var left := SENT_AT_ONCE
+	if back > SENT_AT_ONCE or _path_jobs.size() > 2 * SENT_AT_ONCE:
+		return  # (an army's worth: they all go to the threads, at this tick's end)
 	for i in ROUNDS_AT_ONCE:
 		if left <= 0 or _path_jobs.is_empty():
 			break
