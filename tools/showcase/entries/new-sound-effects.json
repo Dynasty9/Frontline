@@ -1,0 +1,7 @@
+{
+  "entry": "changelog/unreleased/new-sound-effects.md",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The change is only heard, so there is no picture to show, and the changelog has no place for sound clips.",
+  "source_ref": "981c6c73c6ebf9a66aec977fa91fcd81f4d395e9"
+}
