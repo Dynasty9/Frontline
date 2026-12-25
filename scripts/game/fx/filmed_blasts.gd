@@ -23,9 +23,10 @@ const FILMS := {SHELL: [0.72, 7.5], HEAVY: [0.92, 7.5], SPIKE: [0.58, 6.0], FAN:
 ## The thrown earth's colour on each kind of ground, against the film's dark
 ## loam (linear): GunFx.ground_kind.
 const GROUND := {
-	GunFx.LOAM: Color(1.08, 0.96, 0.82), GunFx.MUD: Color(0.68, 0.6, 0.52), GunFx.DRY: Color(1.9, 1.62, 1.26),
-	GunFx.SNOW: Color(2.9, 2.95, 3.05), GunFx.STONE: Color(1.75, 1.68, 1.56),
+	GunFx.LOAM: Color(1.04, 0.97, 0.87), GunFx.MUD: Color(0.68, 0.6, 0.52), GunFx.DRY: Color(1.2, 1.09, 0.94),
+	GunFx.SNOW: Color(2.9, 2.95, 3.05), GunFx.STONE: Color(1.12, 1.06, 0.98),
 }
+const SAND := Color(1.9, 1.62, 1.26)  # (a dry patch of a meadow is still brown earth: this is a desert's)
 
 var vfx: Vfx
 var _shader: Shader
@@ -116,7 +117,10 @@ func play(film: String, p: Vector3, tall: float, on_ground := true) -> BlastFlip
 
 func _ground_tint(p: Vector3) -> Color:
 	var gunfx: GunFx = vfx.world.fx.gunfx if vfx.world and vfx.world.fx else null
-	return GROUND[gunfx.ground_kind(p)] if gunfx else GROUND[GunFx.LOAM]
+	if gunfx == null:
+		return GROUND[GunFx.LOAM]
+	var ground := gunfx.ground_kind(p)
+	return SAND if ground == GunFx.DRY and Biomes.dry(Biomes.of(vfx.world.settings)) else GROUND[ground]
 
 
 func _fog() -> FogView:

@@ -185,7 +185,9 @@ def pack(name, clip_path, preview):
     yy, xx = np.mgrid[0:TILE, 0:TILE].astype(np.float32) / (TILE - 1)
     # (soft: a cloud that leaves the picture thins away before its edge)
     soft = film.get("soft", 0.08)
-    edge = smooth(0.0, soft, xx) * smooth(0.0, soft, 1.0 - xx) * smooth(0.0, film.get("roof", soft), yy)
+    # (counted from where the clip's picture starts: a crop can reach above it)
+    sky = max(-top / span, 0.0)
+    edge = smooth(0.0, soft, xx) * smooth(0.0, soft, 1.0 - xx) * smooth(sky, sky + film.get("roof", soft), yy)
     edge *= smooth(0.0, 0.012, 1.0 - yy) if ground < side else smooth(0.0, 0.03, 1.0 - yy)
     if ground >= side:
         # (from above the late cloud runs out of the picture: it ends in a round, not a square)

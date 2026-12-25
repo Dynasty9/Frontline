@@ -157,6 +157,30 @@ void film_at(sampler2D colors, sampler2D shapes, vec2 uv, float frame, out vec4 
 	shape = texture(shapes, cell(uv0, f0));
 }
 
+float grain(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7)), dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5453);
+	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+
+// Flame by how hot it is, the film's brightness. A young fireball is only a few
+// texels of its film across, so close by the licks between them are drawn here,
+// streaming up and outwards as it swells.
+vec3 flame_color(vec3 film, vec2 uv, float shot) {
+	vec2 from = vec2(uv.x - v_sides.x, 1.0 - uv.y);
+	float out_way = length(from) + 0.02;
+	vec2 polar = vec2(atan(from.x, from.y + 0.03) * 7.0, log(out_way) * 5.0 - shot * 0.12);
+	polar += (vec2(grain(polar * 1.3 + 7.0), grain(polar * 1.3 + 31.0)) - 0.5) * 1.6;
+	float licks = grain(polar * 1.6) * 0.5 + grain(polar * 3.7 + 11.0) * 0.3 + grain(polar * 8.1 + 23.0) * 0.2;
+	float heat = dot(film, vec3(0.35, 0.5, 0.15));
+	heat = clamp(heat * (0.25 + 1.5 * licks) + (licks - 0.5) * 0.18, 0.0, 1.0);
+	vec3 color = mix(vec3(0.12, 0.012, 0.002), vec3(1.5, 0.3, 0.035), smoothstep(0.04, 0.3, heat));
+	color = mix(color, vec3(3.0, 1.15, 0.22), smoothstep(0.22, 0.55, heat));
+	return mix(color, vec3(4.6, 2.9, 1.2), smoothstep(0.5, 0.95, heat));
+}
+
 void fragment() {
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(depth), 1.0);
@@ -221,7 +245,10 @@ void fragment() {
 	float white = flash * smoothstep(0.55, 0.85, min(film.r, film.g)) * (1.0 - smoothstep(4.0, 9.0, age * rate) * (1.0 - fire));
 	float burning = max(fire, flash * (1.0 - smoothstep(14.0, 22.0, age * rate)));
 	float flame = max(burning * smoothstep(mix(0.1, 0.02, fire), mix(0.35, 0.22, fire), film.r - film.b), white);
-	color = mix(color, film.rgb * mix(vec3(1.0, 0.62, 0.24), vec3(1.0, 0.86, 0.6), fire) * mix(1.6, mix(2.8, 2.9, fire), smoothstep(0.3, 0.95, film.g)), flame);
+	if (flame > 0.004) {
+		vec3 burn = fire > 0.5 ? film.rgb * vec3(1.0, 0.86, 0.6) * mix(1.6, 2.9, smoothstep(0.3, 0.95, film.g)) : flame_color(film.rgb, uv, age * rate);
+		color = mix(color, burn, flame);
+	}
 	if (depth > 1e-7 && depth < 0.9999999) {
 		vec3 behind = (INV_VIEW_MATRIX * vec4(scene.xyz / scene.w, 1.0)).xyz;
 		// (the hills past the map's edge are left out of it, as FogView leaves them)
