@@ -2215,10 +2215,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   across as they work, and nothing crosses it until it touches the far bank. Anybody can cross it once it's up,
   and it can be brought down and mended like any bridge.
 - **Stone ford** (`StructureBridges.ford_check`, the ground kind `TerrainMap.FORD`): quarry stone tipped into one of the
-  river's natural fords and graded into a firm bed, with an apron up each bank. A click within 18 m of a ford
+  river's natural fords until it stands out of the water, graded into a firm bed with an apron up each bank. A click within 18 m of a ford
   lays it on that ford, square across the stream from bank to bank (the ford within reach of a working FOB).
-  Once it's down the water is still there and men still wade it (two thirds of their pace instead of half), but
-  vehicles cross at 0.8 of their pace (0.85 on tracks) instead of 0.45, and routes count it as a good way over
+  Once it's down the bed under it is raised clear of the water (`TerrainMap.raise_ford`), and nothing digs it out
+  again. Men pick their way over it at two thirds of their pace instead of wading at half of it, and vehicles cross at 0.8 of their pace (0.85 on tracks) instead of 0.45, and routes count it as a good way over
   rather than a last resort. Every peer marks the same cells under it from its replicated place and size
   (`TerrainMap.ford`), as rip rap is. Stone in a river can't be shelled or blown away, so it's indestructible
   and belongs to nobody once it's laid. `--scenario=stone_ford` shows a humvee wading the ford, then crossing
