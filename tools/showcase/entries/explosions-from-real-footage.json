@@ -1,0 +1,24 @@
+{
+  "entry": "changelog/unreleased/explosions-from-real-footage.md",
+  "summary": "Shells burst in a ball of fire that is swallowed by the column of earth they tear up, fuel goes up in a rolling fireball that chokes on its own black smoke, and rounds in the river throw up tall white water.",
+  "medium": "motion",
+  "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
+  "stage": "python3 tools/launch.py film --engine=--write-movie --engine=--fixed-fps --engine=30 -- --scenario=shelling --play --seed=3 --nohud --mood=golden \"--cam-path=7,-4,-16,22,-9,-0.25;22.5,8,-12,26,-12,0.2\" --quit-after=22, at 41d2cf865; 7.5 to 21.5 s of one take, 1600x900 at 30 fps, VP9 crf 37",
+  "rationale": "A burst is all movement: the fire, the climbing earth and the curtain that falls back only show in a clip. The reference PC was offline, so it was filmed on the Mac test machine at Cinematic.",
+  "source_ref": "dines/project-thread-riuhgu",
+  "limitations": [
+    "Which film each shell plays is random, so another take of the same barrage shows other bursts.",
+    "Fuel fires and hits in water are not in this take."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/explosions-from-real-footage/clip-poster.jpg",
+      "sha256": "600533a56d8a3b9521cabf75ef9a1b51d5a5d33e9bed2ce547003c2d0d98cc4f"
+    },
+    {
+      "file": "changelog/unreleased/explosions-from-real-footage/clip.webm",
+      "sha256": "fba0c6efa398e0bf38c10c61eb2baebd771b5b47b3946ff40732d9b750424969"
+    }
+  ],
+  "output": null
+}
