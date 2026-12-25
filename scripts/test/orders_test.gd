@@ -6,7 +6,7 @@ extends Node
 ## their digits), pings an AI ally answers, a vehicle flown by hand, the battle
 ## sped up and slowed down, and the player's connection dropped and taken up
 ## again. The simulation keeps the battle's orders beside its recording
-## (BattleOrders); tests/replay-orders.test.mjs then plays the battle again
+## (BattleOrders); tests/replay-orders*.test.mjs then plays the battle again
 ## from them (--play-orders, --check-replay) and expects it the same at every
 ## checkpoint.
 ##   ORDERS TEST gave=N walked=W flew=F pings=P reconnected=yes|no

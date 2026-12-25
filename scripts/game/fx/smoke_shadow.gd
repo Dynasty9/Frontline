@@ -259,6 +259,7 @@ func _gather() -> void:
 	if vfx:
 		if vfx.blasts:
 			_blast_clouds(vfx.blasts)
+			_blast_clouds(vfx.films)
 		_fire_columns(vfx, w3)
 		_strike_pillars(vfx, w3)
 	# the pall left hanging (volumetric fog's plumes) and dust down the roads

@@ -246,6 +246,7 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`game/fx/physics_fx.gd`](../scripts/game/fx/physics_fx.gd) | Client physics for trenches, ragdolls, debris and thrown props |
 | [`game/fx/fx.gd`](../scripts/game/fx/fx.gd) | Dispatches effect events from the server to `vfx.gd` and `gunfx.gd` |
 | [`game/fx/vfx.gd`](../scripts/game/fx/vfx.gd) | GPU particle explosions, smoke, flames, char, grass fires, decals, shockwaves and their shaders |
+| [`game/fx/filmed_blasts.gd`](../scripts/game/fx/filmed_blasts.gd) | Explosions on the ground and in water drawn from footage (`assets/blast_films`, cut by `tools/vfx/film_flipbooks.py`). Low effects, the browser and airbursts use `blast_flipbooks.gd` instead. `FL_NO_FILMS=1` turns the footage off, to compare |
 | [`game/fx/gunfx.gd`](../scripts/game/fx/gunfx.gd) | GPU rendering of tracers, muzzle flashes, impacts, sparks, grit and brass |
 | [`game/fx/smoke_shadow.gd`](../scripts/game/fx/smoke_shadow.gd) | Smoke and dust shadows projected along the sunlight direction |
 | [`game/weather/fog_view.gd`](../scripts/game/weather/fog_view.gd) | The fog of war drawn on the battlefield and the minimap (a sight map and a full-screen pass) |
@@ -426,6 +427,9 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --pilot-hold=throttle:1,steer:0.3,aim:1.2,fire        hold its controls so: throttle, steer, strafe, lift (-1..1), aim (the sight's bearing
                                                       off the hull's, radians to the left), pitch, and fire, fire2, missile, smoke, brake, hover
 --pilot-card                                          put the controls card (the help key's) up, in a vehicle or on foot
+--pilot=KIND --pilot-road=N --pilot-track=at:2,throttle:0/at:4,throttle:1,aim:0.4,pitch:-0.2
+                                                       (with --aivai --play) drive a new KIND along the map's Nth longest road,
+                                                       the hands and the look moving from mark to mark (footage from the seat)
 --drop=X,Z                                            the player's commander parachutes in over that spot (needs --play and a window: a headless
                                                       run drops him but has no view to put hands on him; --drop-after=SECONDS, default 1.5)
                                                       --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
@@ -646,7 +650,7 @@ cheapest that can show what you're checking:
 
 | kind | where | what it costs | for |
 | --- | --- | --- | --- |
-| unit test | `tests/unit/*.gd` | milliseconds: all of them run in one Godot | logic on its own classes: a `World` with no map, an `HNav` on a small grid, a flight model, a builder |
+| unit test | `tests/unit/*.gd` | milliseconds: hundreds of them run in one Godot | logic on its own classes: a `World` with no map, an `HNav` on a small grid, a flight model, a builder |
 | scene | a row in `tests/scenes-*.test.mjs` | a Godot of its own | what needs a loaded scenario, rendering, a server process or the real `main.gd` |
 | test-port test | `tests/*.test.mjs` | a game per file, a load per test | orders given as a commander would, and what the battle does with them |
 
@@ -659,8 +663,9 @@ file starts warns when it isn't loaded. CI runs everything in `tests/` and nothi
 starting its longest file first (`node run.mjs --shard=1/4` runs one quarter, `node run.mjs --plan=4` shows the split). A file
 that runs past four times its usual time (or five minutes) is taken to have hung: it's stopped, games and all, and
 its output so far printed under `TIMED OUT`, so the log names it; every two minutes a line says what's still running.
-When a file grows by a lot, or a new one arrives (counted as a middling one until then), refresh the times on a quiet
-machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a time, as on CI's four cores).
+When a file grows by a lot, or new ones arrive (each counted as a middling one until then), refresh the times from CI's
+own runs: `python3 .github/scripts/test_times.py` writes each file's median over the last passing runs on `main` (it needs
+`gh`, signed in). The times decide how long CI takes: with stale ones, one shard runs long after the others are done.
 
 Programs command sides of an ordinary battle through the game's bot API ([AI_BENCHMARK.md](AI_BENCHMARK.md)):
 `--aivai --bot-api=0 --bot-sides=0,1` opens a local socket (`BOTAPI listening 127.0.0.1:PORT`) on a battle that
@@ -691,21 +696,21 @@ func test_despawn_leaves_the_index() -> void:
 	w.free()
 ```
 
-`scripts/test/unit_runner.tscn` runs every one in a single Godot, each on a fresh instance of its file added to the
+`scripts/test/unit_runner.tscn` runs them many to a Godot, each on a fresh instance of its file added to the
 tree, so a test may add children and await frames. A test fails on any error while it runs: a failed `check`, `eq` or
 `near` (which name the test's own line, and carry on, so one run reports every check that failed), a failed `assert`,
 a `push_error`, or a script error. After each test the runner frees what it left at the root, resets
 `Engine.time_scale`, and puts back every global class's small static settings it changed (`MapDims`, `Nav.N`,
-`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own. The
-slow few files (`SLOW` in `tests/lib/unit.mjs`: every vehicle's materials, every gun's crew...) run in a second Godot,
-`tests/unit-slow.test.mjs`, beside the rest; a file that grows slow joins them (`--skip=` keeps it out of the first).
-Both run with the renderer on the main thread (`--render-thread safe`): headless, Godot's stand-in renderer keeps its
+`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own. It runs
+half the files, and `tests/unit-half.test.mjs` the other half in a Godot beside it (`HALVES` in `tests/lib/unit.mjs` deals
+them out by name). The slow few (`SLOW`: every vehicle's materials, every gun's crew...) run in a third,
+`tests/unit-slow.test.mjs`; a file that grows slow joins them. All three run with the renderer on the main thread (`--render-thread safe`): headless, Godot's stand-in renderer keeps its
 meshes in lists that two threads can't share, and with a render thread a test now and then lost a mesh or crashed.
-That turns building in slices off, so the files that check it (`SLICED`) run in a third Godot with the render thread
+That turns building in slices off, so the files that check it (`SLICED`) run in a fourth Godot with the render thread
 on, `tests/unit-sliced.test.mjs`:
 
 ```
-cd tests && node --test unit.test.mjs unit-slow.test.mjs unit-sliced.test.mjs   # all of them
+cd tests && node --test unit.test.mjs unit-half.test.mjs unit-slow.test.mjs unit-sliced.test.mjs   # all of them
 FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named (slow or not; SLICED: unit-sliced.test.mjs)
 FL_UNIT_GREP=corridor node --test unit.test.mjs         # the tests whose names have that in them
 godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=landform --grep=crater   # (straight)

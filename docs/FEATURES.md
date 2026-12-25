@@ -2980,7 +2980,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   theme for piano, solo horn and strings. A battle plays quiet pieces while little is happening and combat pieces once
   the fighting is hot; it goes back to the quiet ones when the fighting dies down or a combat piece has played
   through, and between quiet pieces it rests and leaves the battlefield to the wind. Victory and defeat each have a
-  short piece of their own.
+  short piece of their own. On the website each piece is downloaded when it's first played.
 - Separate volumes for music, effects, ambience and the interface (Settings > Audio).
 - Art direction: minimal modern-military hard-surface. Every box is chamfered so its edges catch the light; the
   palette is muted (low-contrast camo at a realistic scale, near-solid vehicle paint, parkerized gunmetal, faded
@@ -3222,7 +3222,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   (and is heard) each time it lands. A smoke grenade pops and spins on the ground with smoke jetting from its
   vents before the cloud builds. Mortar bombs and gun shells have their own shapes, and a dark streak behind
   them as long as the eye would smear them at their speed. The host draws all of them between simulation ticks.
-  Connected smoke and dust billows come from CC0 JangaFX fluid simulations baked into animated textures.
+  On Medium effects and up, bursts on the ground and in water are footage: two heavy shells' columns of earth, a
+  narrower one, a mortar bomb's or grenade's low fan, a fuel fireball and a water column, plus a view from straight
+  above for a camera overhead. Each is lit by the battle's sun and fires, tinted to its ground (mud, dry earth, snow,
+  stone), held behind walls and casts its shade on the field. Fragments, clods, a skirt of dust and a ring over the
+  ground are added in the scene (`FilmedBlasts`, `assets/blast_films`, `tools/vfx/film_flipbooks.py`).
+  Elsewhere (Low effects, the browser, airbursts and hits on armour) smoke and dust billows come from CC0
+  JangaFX fluid simulations baked into animated textures.
   Six directional lighting channels let them respond to the battlefield's sun and sky. Two elevation views and
   motion-assisted frame blending preserve detail as the cloud rolls and expands. Depth fading softens its
   contact with scenery. Road and rubble bursts are greyer; mud and rain suppress the fine dust.
@@ -3507,6 +3513,20 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
 - **Views.** Outside (behind the vehicle), Seat (the driver's, pilot's or coxswain's head), Sight (down the gun,
   three magnifications) and Hatch (the commander's head out of the top). From Seat, in anything that flies and in
   unarmed vehicles the view turns with the hull; otherwise the sight holds its bearing while the hull turns under it.
+- **The cab round him.** From Seat he sits in a modelled cab (`VehicleInterior`, models in
+  `assets/vehicles/cockpits`), one for each kind: a military truck's, a civilian pickup's, a tank's driver's
+  compartment, an attack helicopter's and a transport helicopter's cockpit, an open boat's console
+  (`VehicleInterior.cab_of`). Quad bikes, open buggies, drones and ships over 12 m have none and keep the plain view.
+  The dashboard's blank panels carry pictures the vehicle's own HUD draws twenty times a second
+  (`PilotHud.draw_panel`, `panel_readings`): dials for what drives, a flight page and the radar's or the engine's page
+  for what flies, so the glass keeps only her name, hull, weapons and heading. His own arms (`FirstPersonArms`, one
+  fist and its mirror image) hold the wheel, the tiller or the stick, which follow his controls. He sits on the
+  left in a road vehicle or a transport helicopter.
+- **What he feels.** The cab lies as the hull is drawn (`PilotView._hull_lie`: springs, flight or swell) and his head
+  goes 0.6 of the way with it, so she's seen to squat, dive, lean and rock; a helicopter's cockpit dips half as far as
+  she noses over and banks with her. The engine and the road shiver the view with speed (more in tracks), his own
+  main gun knocks it back (`gun_fired`), and shells bursting near slam it (`blast_near`, less in a tank). All of it goes
+  through `jolt` and is off with the camera shake setting.
 - **Instruments.** `PilotHud` shows speed, heading tape with the sight's bearing, height and climb for aircraft,
   engines and helm for boats, the hull's state, and each weapon's readiness and count. A vehicle family's own
   instruments are a script at `scripts/ui/hud/pilot/hud_<family>.gd` extending it (`PilotHud.family`: armour, aa,
@@ -3646,8 +3666,10 @@ paratroopers', `paradrop.gd`).
 - **Views.** Through his eyes by default, as a first-person game has it (`CommanderView`): his rifle and gloved
   hands in front of the lens (`CommanderHands`, drawn a quarter size a quarter as far off so it never pokes
   through a wall), held at the hip, brought to the eye with the right button (the sight on the line of the lens,
-  the view narrowing to 0.62 of the field), swung across him to sprint, dipped to reload, kicked by each round
-  with a flash. The hands are the infantry character's own (`FirstPersonArms`): posed once in its aiming idle,
+  the view narrowing to 0.62 of the field), swung across him to sprint, rising and falling with his breath, and
+  kicked by each round with a flash, on springs that let it run forward again past where it was. To reload he brings
+  it up and rolls it over while his other hand takes the magazine out, fetches the next, drives it home and slaps the
+  bolt catch (`CommanderHands.CHANGE`). The hands are the infantry character's own (`FirstPersonArms`): posed once in its aiming idle,
   skinned on the processor and cut down to the forearms, gloves and fingers, a still mesh in his uniform's
   camouflage round the textured carbine every rifleman carries, whose holographic sight lights its ring and dot
   when aimed. The rebels' commander holds a detailed AKM (`ViewmodelAkm`: stamped receiver, laminated wood,
