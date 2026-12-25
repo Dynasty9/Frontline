@@ -614,7 +614,7 @@ func _clear() -> void:
 const CLEARS_GROUND := {"floor": true, "fob": true, "barracks": true, "factory": true, "medic_tent": true, "research": true,
 	"depot": true, "helipad": true, "bunker": true, "mortar_pit": true, "hmg_nest": true, "mg_nest": true, "at_post": true,
 	"tunnel": true, "house_wall": true, "tall_wall": true, "concrete_wall": true, "hesco": true, "barricade": true,
-	"ammo_cache": true, "wreck": true, "car": true, "crates": true, "bridge": true, "town": true}
+	"ammo_cache": true, "wreck": true, "car": true, "crates": true, "bridge": true, "stone_ford": true, "town": true}
 
 var _job: BlockedJob = null  # where grass can't grow, being worked out on a worker thread
 var _task := -1
@@ -634,12 +634,12 @@ func _blocked_job() -> BlockedJob:
 			continue
 		if st.skind == StructureKind.TREE:
 			j.trees.append(Vector3(st.position.x, 4.0 if st.variant == 1 else 7.0, st.position.z))
-		if CLEARS_GROUND.has(st.skind):
+		if CLEARS_GROUND.has(st.skind) and (st.built or st.skind != StructureKind.STONE_FORD):
 			var cleared: Vector2 = st.foot + Vector2(0.4, 0.4)
 			if st.skind == StructureKind.BUNKER:
 				# The two-metre earth bank buries plants beyond the building walls.
 				cleared = cleared.max(Vector2(5.2, 5.2))
-			elif st.skind == StructureKind.BRIDGE:
+			elif st.skind == StructureKind.BRIDGE or st.skind == StructureKind.STONE_FORD:
 				# (reeds lean a metre out from where they stand, over the deck)
 				cleared += Vector2(0.6, 0.6)
 			elif st.skind == StructureKind.HELIPAD:
