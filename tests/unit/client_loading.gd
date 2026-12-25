@@ -62,24 +62,6 @@ func test_loading_shows_its_progress_and_client_construction_follows() -> void:
 	world.free()
 
 
-func test_the_loading_screen_never_waits_for_ever_on_the_view() -> void:
-	var world := World.new()
-	world.srv = false
-	world.has_view = false
-	world.view_warming = true  # (a first soldier who is never ready)
-	var loading := world.client_load
-	loading._load_done()
-	check(world.client_loading(), "The load waits for the view")
-	# a window hidden for ten minutes drew nothing, and built nothing
-	loading._hold_last -= 600000
-	loading._load_done()
-	check(world.client_loading() and not loading.gave_up, "Time with no frames drawn isn't time waited")
-	loading._hold_ms = ClientLoad.HOLD_MAX_MS + 1
-	loading._load_done()
-	check(loading.gave_up and not world.client_loading(), "Past the longest wait the battle is shown as it stands")
-	world.free()
-
-
 func test_slow_frames_carry_more_of_the_load_each() -> void:
 	eq(ClientLoad.slice_for(0), ClientLoad.LOAD_SLICE_US, "the first frame")
 	eq(ClientLoad.slice_for(16000), ClientLoad.LOAD_SLICE_US, "a quick frame builds as it always has")

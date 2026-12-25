@@ -969,10 +969,8 @@ func _warm_up(cur: Curtain) -> void:
 		var elapsed := Time.get_ticks_msec() - t0
 		# A covered Mac window can process events but draw no frames.
 		var drawn := Engine.get_frames_drawn() - f0
-		# (the first soldier and the minimap are waited for a few seconds at
-		# most: neither may keep the loading screen up for ever)
-		if not world.client_loading() and elapsed >= WARM_UP_MS:
-			if (map_ready and not world.view_warming and drawn >= WARM_UP_FRAMES) or elapsed >= MINIMAP_WAIT_MS:
+		if not world.client_loading() and not world.view_warming and elapsed >= WARM_UP_MS:
+			if (map_ready and drawn >= WARM_UP_FRAMES) or elapsed >= MINIMAP_WAIT_MS:
 				break
 		if not is_instance_valid(cur):
 			return
