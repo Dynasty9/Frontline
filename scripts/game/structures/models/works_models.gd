@@ -1212,7 +1212,7 @@ static func bunker(job: StructureModelJob) -> void:
 	var st := job.st
 	var rng := job.rng
 	var bags := job.bags
-	if st.team == 1:
+	if st.log_built():
 		# a log-and-earth dugout: earth banked against the walls up to the
 		# firing slits, a roof of logs under a mound of earth and bags,
 		# log posts at the corners and a lintel log over every slit

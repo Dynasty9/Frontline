@@ -2097,6 +2097,12 @@ func _damage_view() -> void:
 
 # --- fire --------------------------------------------------------------------------
 
+## Whether a bunker is one of the Rebels' log-and-earth dugouts. In the desert
+## there's no timber to build one of, so theirs are concrete like anyone's.
+func log_built() -> bool:
+	return skind == StructureKind.BUNKER and team == 1 and (world == null or Biomes.of(world.settings) != Biomes.DESERT)
+
+
 ## What it burns as (a key of Fires.FUEL), or "" if it won't burn: wood, cloth
 ## and fuel do; stone, brick, concrete, earth, sandbags and steel don't.
 func fire_kind() -> String:
@@ -2117,7 +2123,7 @@ func fire_kind() -> String:
 			# pitched roofs are tiles on timber; a church's slate on great oak trusses
 			return "church_roof" if BuildingMaterials.house(variant / 2) == "church" else "roof"
 		StructureKind.BUNKER:
-			return "log_bunker" if team == 1 else ""
+			return "log_bunker" if log_built() else ""
 		StructureKind.AMMO_CACHE:
 			return "crates"  # (and when it's burnt through, it cooks off)
 		StructureKind.CAMO_NET, StructureKind.BARRICADE:
@@ -3083,7 +3089,7 @@ func _build_model() -> void:
 	# (and the concrete bunker and the research post: their stains, which
 	# merge_static would leave as a draw call each, go into their merged
 	# meshes with the rest)
-	_bake = Mats.Bake.new() if skind in BAKED or (skind == StructureKind.BUNKER and team != 1) or skind == StructureKind.RESEARCH else null
+	_bake = Mats.Bake.new() if skind in BAKED or (skind == StructureKind.BUNKER and not log_built()) or skind == StructureKind.RESEARCH else null
 	_body = []
 	_ruined = _ruin_wall()
 	_crown_parts = []
@@ -3108,7 +3114,7 @@ func _draw_parts(rng: RandomNumberGenerator, bags: Array) -> void:
 	for p: Variant in parts:
 		if skind in [StructureKind.WATCHTOWER, StructureKind.TREE, StructureKind.TRENCH, StructureKind.CAR, StructureKind.WRECK, StructureKind.LOW_WALL, StructureKind.ROOF, StructureKind.BRIDGE, StructureKind.DOCK, StructureKind.TOWN, StructureKind.CHURCH, StructureKind.CRATES, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER] or skind in WorksModels.OWN_KINDS:
 			break
-		if skind == StructureKind.BUNKER and team != 1:
+		if skind == StructureKind.BUNKER and not log_built():
 			break  # (the pillbox draws its walls from its parts itself, as one pour)
 		if skind == StructureKind.FOB and p.s.y > 2.0:
 			continue  # (the command post: HESCO, drawn below)
