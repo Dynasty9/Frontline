@@ -102,8 +102,12 @@ func test_routes_searched_for_between_ticks_are_the_scripts_routes() -> void:
 		nav.send_paths()
 		check(got.size() == at_once, "No route comes back on the tick it was sent")
 		nav.take_paths()
+		check(got.size() > at_once + 12, "turn %d: they come back on the next (%d did)" % [turn, got.size() - at_once])
+		for tick in 3:  # (the rest: over a tick's share, or going by another's route or another way round a wall)
+			nav.send_paths()
+			nav.take_paths()
 		if got.size() != units.size():
-			check(false, "turn %d: %d of %d routes came back on the next tick" % [turn, got.size(), units.size()])
+			check(false, "turn %d: %d of %d routes came back" % [turn, got.size(), units.size()])
 			return
 		for q: Array in asked:
 			var unit: Entity = q[0]

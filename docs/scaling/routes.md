@@ -49,8 +49,8 @@ How it stays the same battle on any computer:
   back, fewer a tick.
 - `FL_GD_PATHS=1` in the environment goes back to the scripts' queue, to compare.
 
-The routes are the scripts' to the point: of 1,270 random ones in
-`tests/unit/route_planner.gd` all but two or three match exactly. That took some care:
+The routes are the scripts' to the point: of the 1,398 random ones with a way in
+`tests/unit/route_planner.gd`, 1,396 match exactly. That took some care:
 
 - **Squads need shared routes.** Men of a squad going to one block of ground go
   by the first man's route if they can walk to it. A first cut shared only long
