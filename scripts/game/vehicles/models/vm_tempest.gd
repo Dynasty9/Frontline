@@ -16,38 +16,14 @@ static func _typhoon(k: VehicleModels, team: int) -> void:
 	var m := k.root
 	var c := VmCsat.CAM
 	k._box(m, Vector3(0.95, 0.28, 8.4), Vector3(0, 0.96, 0.05), "gunmetal_w")
-	var cab := [
-		VmCsat._sec(-4.45, 0.86, 1.32, 1.04, 1.38, 1.08, 2.0, 1.03, 2.05),
-		VmCsat._sec(-4.15, 1.04, 1.3, 1.24, 1.36, 1.27, 2.1, 1.27, 2.1),
-		VmCsat._sec(-2.32, 1.04, 1.3, 1.24, 1.36, 1.27, 2.1, 1.27, 2.1),
-		VmCsat._sec(-2.24, 1.0, 1.34, 1.2, 1.4, 1.23, 2.1, 1.23, 2.1)]
-	k._add(m, VmCsat._hull(cab, "csat_typh_open_cab", 0.04, 0.03, 0.0), c, null, Vector3.ZERO)
-	for side: float in [-1.0, 1.0]:
-		VehicleDoors.rectangle(k, m, Vector3(side * 1.275, 1.75, -3.24), Vector2(1.30, 0.44), Vector3(0, side * PI / 2, 0), c)
-	VehicleCab.upper(k, Vector2(1.27, 1.14), Vector2(2.1, 3.12), Vector2(-4.44, -4.15), -2.27, c)
-	# the bumper block under the cab's nose
-	k._add(m, VehicleModels.loft("csat_typh_bump", [-1.18, -4.6, 1.18, -4.6, 1.18, -3.75, -1.18, -3.75], [-1.22, -4.66, 1.22, -4.66, 1.22, -3.72, -1.22, -3.72], 0.72, 1.34, 0.03), c, null, Vector3.ZERO)
-	# the windscreen: two big flat panes, a pillar between them
-	var wu := Vector3(0, 1.07, 0.3).normalized()
-	var wn := Vector3(0, 0.3, -1.07).normalized()
-	VmCsat._onface(k, m, Vector3(0, 2.6, -4.3), wn, wu, Vector3(0.12, 1.0, 0.04), c)
-	VmCsat._onface(k, m, Vector3(0, 3.06, -4.18), wn, wu, Vector3(2.1, 0.1, 0.06), c)
-	# a wiper parked along the foot of each pane, its spindle by the outer
-	# pillar (the panes lie in the cab's front face, 2.1 m up at -4.44 to
-	# 3.12 m at -4.15)
+	# the armoured cab with its bumper block, modelled whole
+	VehiclePhotoBody.add(k, "tempest", Color.WHITE, {"camo": c})
 	for s: float in [-1.0, 1.0]:
-		VehicleFittings.wiper(k, m, Vector3(s * 1.01, 2.161, -4.423) + wn * 0.004, Vector3(s * 0.622, 2.304, -4.382) + wn * 0.014, Vector3.RIGHT, wn, 0.62)
-	# the grille on the cab front, headlights and tow hooks in the bumper
-	VehicleFittings.grille(k, m, Vector3(0, 1.7, -4.51), Vector2(1.5, 0.48), Vector3(0, PI, 0), c, null, 5)
-	for s: float in [-1.0, 1.0]:
-		VmCsat._headlight(k, m, Vector3(s * 0.88, 1.18, -4.68))
-		VmCsat._tow(k, m, Vector3(s * 0.45, 0.8, -4.65), -1.0)
 		# the step ladder under the door, behind the front wheel
 		VehicleFrames.ladder(k, m, Vector3(s * 1.1, 0.62, -2.32), 0.3, 0.33, 2, 0.3, Vector3(0, -s * PI / 2, 0))
 		# mirrors on long arms
 		VehicleFittings.mirror(k, m, Vector3(s * 1.55, 2.5, -4.2), Vector2(0.22, 0.42), -s * 0.3, [Vector3(s * 1.2, 2.5, -4.25)])
-		# the front wheel under its faceted arch, the rear tandem
-		VmCsat._arch(k, m, s * 1.13, -3.05, 0.64, 0.26, 1.34, VmCsat.CAM, 0.85)
+		# the front wheel, the rear tandem
 		k._wheel(m, Vector3(s * 1.0, 0.62, -3.05), 0.62, 0.48)
 		k._wheel(m, Vector3(s * 1.0, 0.62, 1.55), 0.62, 0.48)
 		k._wheel(m, Vector3(s * 1.0, 0.62, 3.0), 0.62, 0.48)
@@ -61,18 +37,12 @@ static func _typhoon(k: VehicleModels, team: int) -> void:
 	VehicleFittings.exhaust(k, m, Vector3(1.05, 1.3, -2.18), Vector3.UP, 1.95, 0.06)
 	# the rear underrun bar
 	VehicleMounts.bumper(k, m, Vector3(2.2, 0.14, 0.14), Vector3(0, 0.75, 4.45), "paint", Color(0.3, 0.29, 0.25))
-	# roof: hatch, antennas, a twin work light facing forward
-	VmCsat._hatch(k, m, Vector3(0.3, 3.13, -3.0), 0.3)
+	# an antenna on the roof
 	VmCsat._antenna(k, m, Vector3(-0.85, 3.12, -2.5), 2.0)
-	VehicleFittings.light_bar(k, m, Vector3(-0.6, 3.18, -3.95), Vector3(0.3, 0.12, 0.12), [Color.WHITE, Color.WHITE], "work", Vector3.ZERO, -1.0, "gunmetal_w", null)
 	k._team_mark(m, team, Vector3(0.0, 3.145, -3.7), Vector3(0.6, 0.02, 0.4))
 	# (no air-recognition panel on the cab roof: even folded and faded it was
 	# the loudest patch on the truck from the battle camera, a pink or orange
 	# tile; a truck's crew keeps its panel in the cab)
-	# the crew's own kit beside the hatch on the roof's right, where the man
-	# in it can reach down for it (one hatch on a bare plate read as nothing
-	# from above)
-	VmCore.roof_kit(k, m, Vector3(0.88, 3.12, -3.15), 0.0, Vector2(0.3, 0.8), 3, Color(0.4, 0.38, 0.29))
 
 
 ## Tempest: the Typhoon-K with its mission module. `kind`: "" (troops under a

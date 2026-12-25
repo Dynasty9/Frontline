@@ -45,6 +45,36 @@ vec3 cas(ivec2 p, float sharp) {
 	return unsquash(clamp(r, vec3(0.0), vec3(0.999)));
 }
 
+// the pixel and those round it, averaged
+vec3 tent(ivec2 p) {
+	vec3 sum = tap(p) * 4.0;
+	sum += (tap(p + ivec2(-1, 0)) + tap(p + ivec2(1, 0)) + tap(p + ivec2(0, -1)) + tap(p + ivec2(0, 1))) * 2.0;
+	sum += tap(p + ivec2(-1, -1)) + tap(p + ivec2(1, -1)) + tap(p + ivec2(-1, 1)) + tap(p + ivec2(1, 1));
+	return unsquash(min(sum / 16.0, vec3(0.999)));
+}
+
+// How newly this pixel has come into the picture (1 this frame, 0 some frames
+// ago) as the camera moves. FSR 2 smooths a pixel over the frames before; what
+// has just come in at the picture's edge has none, and thin grass there was
+// left as raw specks, near black, down the side the camera moves to.
+const float FRESH_FRAMES = 6.0;
+const float FRESH_WIDTH = 240.0;  // pixels
+
+float newly_seen(ivec2 p, vec2 uv) {
+	float d = max(texelFetch(depth_tex, p, 0).r, 1e-6);
+	vec4 v = M.inv_proj * vec4(uv * 2.0 - 1.0, d, 1.0);
+	vec4 was = M.prev_vp * (M.cam * vec4(v.xyz / v.w, 1.0));
+	vec2 moved = uv - (was.xy / max(was.w, 1e-6) * 0.5 + 0.5);
+	// (how many frames ago it crossed the edge it came in by)
+	vec2 from = mix(vec2(1.0) - uv, uv, step(vec2(0.0), moved));
+	vec2 frames = from / max(abs(moved), vec2(1e-6));
+	// (a fast pan brings in a wide strip at once: it sharpens slowly inwards.
+	// Cut short at 60 pixels, the specks only began again inside it)
+	vec2 px = mix(vec2(1e6), from * P.size.xy, step(vec2(1e-6), abs(moved)));
+	return (1.0 - smoothstep(1.0, FRESH_FRAMES, min(frames.x, frames.y)))
+		* (1.0 - smoothstep(FRESH_WIDTH * 0.15, FRESH_WIDTH, min(px.x, px.y)));
+}
+
 // the blurred base brought up to full resolution, weighted towards the
 // quarter-resolution texels that look like this pixel
 float base_at(vec2 uv, float guide) {
@@ -148,14 +178,22 @@ void main() {
 	if (P.film.z > 0.0) {
 		c = cas(p, P.film.z);
 	}
+	if (M.info.w > 0.5) {
+		float raw = newly_seen(p, uv);
+		if (raw > 0.0) {
+			c = mix(c, tent(p), 0.8 * raw);
+		}
+	}
 	if (P.adapt.w > 0.5) {
 		// heat haze: what lies behind the hot air is seen through it, bent
 		vec4 hz = textureLod(heat_tex, uv, 0.0);
 		float d0 = texelFetch(depth_tex, p, 0).r;
 		if (hz.b > 0.003 && d0 > 1e-7) {
 			float front = hz.a / hz.b;
-			// only what lies behind the hot air is bent (and never the sky)
-			vec2 off = hz.rg * smoothstep(front - 0.5, front + 1.5, length(view_at(uv, d0)));
+			// only what lies behind the hot air is bent (and never the sky), the
+			// more the farther behind: the walls and floor the fire stands on are
+			// in it, not behind it, and bent like rubber
+			vec2 off = hz.rg * smoothstep(front, front + 9.0, length(view_at(uv, d0)));
 			float len = length(off);
 			if (len > 0.03) {
 				vec2 suv = uv + off / P.size.xy;

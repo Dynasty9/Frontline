@@ -74,11 +74,23 @@ void fragment() {
 	// they close up
 	vec2 gw = fwidth(g);
 	float near = smoothstep(0.45, 0.18, max(gw.x, gw.y));
-	// whole gaps only where it frays out at the hem
-	float garnish = (1.0 - cut * near) * step(0.3 * smoothstep(0.7, 0.95, edge), thick);
+	// It frays out at the hem in tongues and bays, each running in from the
+	// edge: how far depends only on where along the hem it is, so no scrap
+	// hangs in the air cut off from the net. The two sides of a corner fray
+	// alike where they meet, or one would leave a spike standing there.
+	float along = (abs(u.x) > abs(u.y) ? p.y + step(0.0, u.x) * 37.0 : p.x + 71.0 + step(0.0, u.y) * 37.0);
+	float bay = smoothstep(0.2, 0.8, vn(vec2(along * 1.1, 4.5)) * 0.55 + vn(vec2(along * 3.7, 9.5)) * 0.45);
+	float ragged = vn(vec2(along * 11.0, 2.5)) * 0.6 + vn(vec2(along * 27.0, 6.5)) * 0.4;
+	float corner = smoothstep(0.75, 0.95, min(abs(u.x), abs(u.y)));
+	float frayed = 0.985 - (0.03 + 0.38 * mix(bay, 0.5, corner) + 0.16 * mix(ragged, 0.5, corner)) / uv_m * 2.0;
+	float hem = step(edge, frayed);
+	// (no slit right at the hem: it would leave a leaf hanging by a thread)
+	cut *= step(edge, frayed - 0.24 / uv_m);
+	float garnish = (1.0 - cut * near) * hem;
 	vec2 weave = vec2(p.x + p.y, p.x - p.y) * 7.0;
 	vec2 cord_distance = abs(fract(weave) - 0.5);
-	float cord = (1.0 - smoothstep(0.015, 0.03, min(cord_distance.x, cord_distance.y))) * near;
+	// (the cords end with the leaves: bare ones below the hem break into dots)
+	float cord = (1.0 - smoothstep(0.015, 0.03, min(cord_distance.x, cord_distance.y))) * near * hem;
 	// through most slits there's another layer of garnish, deep in shadow
 	float under = step(0.4, h12(cell + 5.7)) * step(edge, 0.85) * cut;
 	if (max(max(garnish, cord), under) < 0.5) discard;

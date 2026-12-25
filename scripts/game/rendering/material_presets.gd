@@ -16,6 +16,12 @@ const ROAD_DAMAGED_CLEAN_COLOR := preload("res://assets/town/road_damaged_clean_
 const ROAD_DAMAGED_CLEAN_SURFACE := preload("res://assets/town/road_damaged_clean_surface.png")
 const TREE_BARK_03_COLOR := preload("res://assets/town/tree_bark_03_color.jpg")
 const TREE_BARK_03_SURFACE := preload("res://assets/town/tree_bark_03_surface.png")
+const CAST_CONCRETE_COLOR := preload("res://assets/town/cast_concrete_color.jpg")
+const CAST_CONCRETE_SURFACE := preload("res://assets/town/cast_concrete_surface.png")
+const RUBBLE_WALL_COLOR := preload("res://assets/town/rubble_wall_color.jpg")
+const RUBBLE_WALL_SURFACE := preload("res://assets/town/rubble_wall_surface.png")
+const TENT_CANVAS_COLOR := preload("res://assets/town/tent_canvas_color.jpg")
+const TENT_CANVAS_SURFACE := preload("res://assets/town/tent_canvas_surface.png")
 const WEATHERED_PLANKS_COLOR := preload("res://assets/town/weathered_planks_color.jpg")
 const WEATHERED_PLANKS_SURFACE := preload("res://assets/town/weathered_planks_surface.png")
 
@@ -75,7 +81,7 @@ static func of(kind: String) -> Dictionary:
 			return {"pattern": PAINT, "col_a": Color(0.5, 0.5, 0.5), "col_b": Color(0.35, 0.33, 0.3), "rough": 0.38, "metal": 0.3, "bump": 0.4, "grime": 0.9, "rust": 0.45}
 		"wood_painted":
 			# (old paint on boards out in the weather: matte, no sheen)
-			return {"pattern": WOOD, "col_a": Color(0.3, 0.34, 0.22), "col_b": Color(0.22, 0.25, 0.16), "rough": 0.93, "bump": 1.0, "grime": 0.7}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("painted_timber"), "col_a": Color(0.3, 0.34, 0.22), "col_b": Color(0.22, 0.25, 0.16), "rough": 0.93, "grime": 0.7, "bump": 0.0, "scale": 1.0, "weathering": 0.4, "photo_color": preload("res://assets/town/painted_timber_color.jpg"), "photo_surface": preload("res://assets/town/painted_timber_surface.png")}
 		"weapon":
 			# a gun's phosphated steel: near black with a grey-green cast,
 			# matte where it's dry and sheened where the oil lies
@@ -116,7 +122,7 @@ static func of(kind: String) -> Dictionary:
 		"brick":
 			return {"masonry": 0.9, "salts": 0.8, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": BRICK_WALL_001_COLOR, "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
 		"concrete":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.51, 0.48), "col_b": Color(0.36, 0.35, 0.32), "rough": 0.9, "bump": 0.0, "grime": 0.8, "scale": 0.5, "weathering": 0.5, "photo_color": CONCRETE_FLOOR_01_COLOR, "photo_surface": CONCRETE_FLOOR_01_SURFACE}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("cast_concrete"), "col_a": Color(0.52, 0.51, 0.48), "col_b": Color(0.36, 0.35, 0.32), "rough": 0.9, "grime": 0.8, "bump": 0.0, "scale": 0.5, "weathering": 0.5, "photo_color": CAST_CONCRETE_COLOR, "photo_surface": CAST_CONCRETE_SURFACE}
 		"asphalt":
 			return {"street_detail": ROAD_DAMAGED_CLEAN_COLOR, "pattern": ASPHALT, "col_a": Color(1, 1, 1), "rough": 0.88, "bump": 0.0, "grime": 0.0, "photo_color": AERIAL_ASPHALT_01_COLOR, "photo_surface": ROAD_DAMAGED_CLEAN_SURFACE}
 		"turf":
@@ -160,7 +166,7 @@ static func of(kind: String) -> Dictionary:
 		"fieldstone":
 			# a dry-laid or pointed field-stone wall (a garden's, a field's):
 			# random rubble, grey and brown stones, the mortar darker
-			return {"pattern": FIELDSTONE, "col_a": Color(0.58, 0.55, 0.49), "col_b": Color(0.4, 0.38, 0.34), "col_c": Color(0.5, 0.45, 0.37), "rough": 0.93, "bump": 2.4, "grime": 0.7}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("field_stones"), "col_a": Color(0.58, 0.55, 0.49), "col_b": Color(0.4, 0.38, 0.34), "col_c": Color(0.5, 0.45, 0.37), "rough": 0.93, "grime": 0.7, "bump": 0.0, "scale": 0.6667, "weathering": 0.4, "photo_color": preload("res://assets/town/field_stones_color.jpg"), "photo_surface": preload("res://assets/town/field_stones_surface.png")}
 		"ruin_core":
 			# the broken core of a ruin's wall between its leaves (Structure.
 			# _ruin_core): broken brick or rubble packed in lime, smaller than
@@ -172,11 +178,11 @@ static func of(kind: String) -> Dictionary:
 			# each part is a stone of its own, its shade in its vertex colours
 			return {"pattern": FIELDSTONE, "col_a": Color(0.58, 0.55, 0.49), "col_b": Color(0.4, 0.38, 0.34), "col_c": Color(0.5, 0.45, 0.37), "rough": 0.93, "bump": 1.6, "grime": 0.7, "seams": 0.0}
 		"stone":
-			return {"masonry": 0.8, "salts": 0.5, "pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.42, 0.4, 0.36), "col_c": Color(0.5, 0.46, 0.4), "rough": 0.9, "bump": 2.0, "grime": 0.7}
+			return {"masonry": 0.8, "salts": 0.5, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("rubble_wall"), "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.42, 0.4, 0.36), "col_c": Color(0.5, 0.46, 0.4), "rough": 0.9, "grime": 0.7, "bump": 0.0, "scale": 0.5, "weathering": 0.4, "photo_color": RUBBLE_WALL_COLOR, "photo_surface": RUBBLE_WALL_SURFACE}
 		"church_stone":
 			# a church's walls: coursed rubble, the stones smaller and more
 			# varied than a house's, a little lichen and grime in the joints
-			return {"masonry": 0.7, "salts": 0.5, "pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.47, 0.44, 0.39), "col_c": Color(0.56, 0.5, 0.42), "rough": 0.92, "bump": 2.2, "grime": 0.8, "scale": 1.6}
+			return {"masonry": 0.7, "salts": 0.5, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("rubble_wall"), "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.47, 0.44, 0.39), "col_c": Color(0.56, 0.5, 0.42), "rough": 0.92, "grime": 0.8, "bump": 0.0, "scale": 0.66, "weathering": 0.4, "photo_color": RUBBLE_WALL_COLOR, "photo_surface": RUBBLE_WALL_SURFACE}
 		"rubble":
 			return {"pattern": STONE, "col_a": Color(0.55, 0.52, 0.47), "col_b": Color(0.36, 0.34, 0.3), "col_c": Color(0.5, 0.33, 0.25), "rough": 0.95, "bump": 2.4, "grime": 0.5, "scale": 2.0}
 		"roof_tile":
@@ -199,11 +205,11 @@ static func of(kind: String) -> Dictionary:
 		"fence_metal":
 			return {"pattern": PAINT, "col_a": Color(0.6, 0.6, 0.6), "col_b": Color(0.28, 0.25, 0.21), "rough": 0.82, "metal": 0.35, "bump": 0.3, "grime": 0.65, "rust": 0.7, "scale": 1.7}
 		"corrugated":
-			return {"pattern": CORRUGATED, "col_a": Color(0.5, 0.51, 0.49), "col_b": Color(0.42, 0.24, 0.12), "rough": 0.55, "metal": 0.5, "bump": 1.0, "grime": 0.6}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("corrugated_sheet"), "ridged_sheet": true, "col_a": Color(0.5, 0.51, 0.49), "col_b": Color(0.42, 0.24, 0.12), "rough": 0.55, "metal": 0.5, "grime": 0.6, "bump": 0.0, "scale": 0.9259, "weathering": 0.4, "photo_color": preload("res://assets/town/corrugated_sheet_color.jpg"), "photo_surface": preload("res://assets/town/corrugated_sheet_surface.png")}
 		"canvas":
-			return {"pattern": CANVAS, "col_a": Color(0.36, 0.38, 0.25), "col_b": Color(0.28, 0.3, 0.2), "rough": 0.95, "bump": 0.8, "grime": 0.5}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tent_canvas"), "col_a": Color(0.36, 0.38, 0.25), "col_b": Color(0.28, 0.3, 0.2), "rough": 0.95, "grime": 0.5, "bump": 0.0, "scale": 0.8, "weathering": 0.3, "photo_color": TENT_CANVAS_COLOR, "photo_surface": TENT_CANVAS_SURFACE}
 		"canvas_white":
-			return {"pattern": CANVAS, "col_a": Color(0.85, 0.84, 0.79), "col_b": Color(0.7, 0.68, 0.62), "rough": 0.95, "bump": 0.8, "grime": 0.5}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tent_canvas"), "col_a": Color(0.85, 0.84, 0.79), "col_b": Color(0.7, 0.68, 0.62), "rough": 0.95, "grime": 0.5, "bump": 0.0, "scale": 0.8, "weathering": 0.3, "photo_color": TENT_CANVAS_COLOR, "photo_surface": TENT_CANVAS_SURFACE}
 		"charred":
 			# timber the fire went through (a ruin's frame and boards,
 			# Structure._ruin_timber): burned to charcoal, cracked across the
@@ -390,7 +396,7 @@ static func of(kind: String) -> Dictionary:
 		"precast":
 			# precast and cast-in-place defence concrete: smooth formwork faces,
 			# weathered and rain-streaked, none of the pitting of old walls
-			return {"pattern": CONCRETE, "col_a": Color(0.56, 0.55, 0.52), "col_b": Color(0.38, 0.37, 0.34), "rough": 0.88, "bump": 0.7, "grime": 0.85, "pitting": 0.15, "seams": 0.0}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("cast_concrete"), "col_a": Color(0.56, 0.55, 0.52), "col_b": Color(0.38, 0.37, 0.34), "rough": 0.88, "grime": 0.85, "seams": 0.0, "bump": 0.0, "scale": 0.4, "weathering": 0.4, "photo_color": CAST_CONCRETE_COLOR, "photo_surface": CAST_CONCRETE_SURFACE}
 		"mortar_bed":
 			# sand-and-cement mortar filled flush round a bollard's foot where
 			# the slabs were cut for it: coarse, mottled where it dried
