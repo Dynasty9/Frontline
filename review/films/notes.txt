@@ -1,0 +1,14 @@
+Stills for pull request 1261, all taken at commit 7916655396ba4edee9c0a61bc927cb194e7d3c3c
+MacBook (Apple M4 Pro), Godot 4.8 stable, Metal, Forward+, film profile (Cinematic), 1600x900, JPEG quality 90.
+"after" = as is. "before" = the same command with FL_NO_FILMS=1 in the environment.
+Files are VIEW-after_N.jpg and VIEW-before_N.jpg, N counting from 0.
+
+--set=edge_pan:false was added to every command: in the hidden macOS window the pointer
+rests in a corner, which scrolled the camera off the barrage. It is not saved to the settings.
+
+day       python3 tools/launch.py film -- --scenario=shelling --play --seed=3 --nohud --set=edge_pan:false --mood=day --focus=-2,-8 --zoom=46 --pitch=-38 --shot-at=24 --shots=6 --shot-every=0.6 --quit-after=31 --screenshot=ABSOLUTE_PATH/day-after.png
+low       python3 tools/launch.py film -- --scenario=shelling --play --seed=3 --nohud --set=edge_pan:false --mood=golden --focus=-2,-8 --zoom=26 --pitch=-12 --shot-at=24 --shots=6 --shot-every=0.6 --quit-after=31 --screenshot=ABSOLUTE_PATH/low-after.png
+overhead  python3 tools/launch.py film -- --scenario=shelling --play --seed=3 --nohud --set=edge_pan:false --mood=day --focus=-2,-12 --zoom=60 --pitch=-80 --shot-at=24 --shots=4 --shot-every=0.6 --quit-after=30 --screenshot=ABSOLUTE_PATH/overhead-after.png
+night     python3 tools/launch.py film -- --scenario=shelling --play --seed=3 --nohud --set=edge_pan:false --mood=night --focus=-2,-8 --zoom=36 --pitch=-20 --shot-at=24 --shots=4 --shot-every=0.6 --quit-after=30 --screenshot=ABSOLUTE_PATH/night-after.png
+
+Not shot (free disk fell under the limit): night before, fuel before and after.
