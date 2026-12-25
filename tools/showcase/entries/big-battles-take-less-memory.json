@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/big-battles-take-less-memory.md",
+  "summary": "Structures' collision is made on the physics server instead of as nodes, and a process with no view no longer reads the materials' photographs.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A saving in memory: battles look and play the same, so there is nothing to see.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
