@@ -484,6 +484,7 @@ func _start() -> void:
 	world.measured_views.clear()
 	world.measure_ticks = true
 	world.measure_details = args.has("perf-details")
+	world.replication.measuring = args.has("perf-snapshots") and world.srv
 	if world.nav:
 		world.nav.profile_paths = true
 
@@ -523,6 +524,7 @@ func _report() -> void:
 		"scenery_triangles": _scenery_triangles() if OS.has_environment("FL_DEBUG_SCENERY") else {},
 		"soldiers_alive": alive, "systems_total_ms": world.measured_systems.duplicate(), "worst_tick": world.measured_worst_tick.duplicate(true),
 		"nested_total_ms": world.measured_details.duplicate(), "nested_max_ms": world.measured_detail_max.duplicate(), "views_total_ms": world.measured_views.duplicate(),
+		"snapshots": {"sent": world.replication.measured_snapshots, "mean_bytes": float(world.replication.measured_bytes) / maxi(1, world.replication.measured_snapshots)},
 		"events_since_start": world.stats.duplicate()}
 	print("BENCHMARK ", JSON.stringify(report))
 	if args.has("perf-json"):

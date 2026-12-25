@@ -25,26 +25,31 @@ func test_loading_shows_its_progress_and_client_construction_follows() -> void:
 	world.client_load._join_ground = false
 	world.terrain = TerrainMap.new(world)
 	var batch := []
+	var source := Soldier.new()
+	source.world = world
+	var first := StreamPeerBuffer.new()
+	source.write_state(first)
 	for id in range(1, 19):
-		batch.append([id, "soldier", {"utype": "rifleman", "team": 0, "owner": 2, "pos": Vector3.ZERO, "name": "Before"}])
+		batch.append([id, "soldier", {"utype": "rifleman", "team": 0, "owner": 2, "pos": Vector3.ZERO, "name": "Before"}, first.data_array])
 	world._rpc_spawn(batch)
 	world._rpc_join_end()
 	world.client_load._load_step = 3
 	check(world.entities.is_empty() and world.client_loading(), "Receiving spawn batches must not build every object immediately")
 	world._rpc_props({1: {"name": "After", "owner": 3}})
 	world._rpc_despawn([18])
-	var source := Soldier.new()
-	source.world = world
 	source.position = Vector3(10, 0, 20)
 	source.life = Soldier.Life.DEAD
 	var state := StreamPeerBuffer.new()
 	source.write_state(state)
-	var packet := StreamPeerBuffer.new()
-	packet.put_float(1.0)
-	packet.put_u32(1)
-	packet.put_u8(state.data_array.size())
-	packet.put_data(state.data_array)
-	world._rpc_snap(packet.data_array)
+	var record := StreamPeerBuffer.new()
+	record.put_u32(1)
+	record.put_u8(SnapshotWriter.SOLDIER)
+	record.put_data(state.data_array)
+	var writer := SnapshotWriter.new()
+	writer.begin(0, 1.0)
+	writer.others(record.data_array)
+	for packet: PackedByteArray in writer.finish():
+		world._rpc_snap(packet)
 	world._process(0.016)
 	check(world.entities.size() <= 17, "Loading must build only entities still present")
 	for i in 20:

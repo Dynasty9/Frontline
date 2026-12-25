@@ -13,8 +13,16 @@ var team := -1:
 		if world != null and self is Structure:
 			world.refresh_owned_structure(self)
 var owner_peer := 0
-var hp := 100.0
-var max_hp := 100.0
+var hp := 100.0:
+	set(value):
+		hp = value
+		if self is Soldier:
+			(self as Soldier).body.hp = value  # (his row: his snapshot record is written from it)
+var max_hp := 100.0:
+	set(value):
+		max_hp = value
+		if self is Soldier:
+			(self as Soldier).body.max_hp = value
 var srv := false
 ## Ever reported to a squad as a contact (Squad.report): its going is counted
 ## (World.contacts_gone), so squads know to look for it.
@@ -26,14 +34,17 @@ var gone := false:
 			(self as Soldier).body.gone = value  # (his row: his squad's middle leaves him out)
 		if value and reported and world != null:
 			world.contacts_gone += 1  # (the squads that know of it look again)
-var vis_mask := 0
+var vis_mask := 0:
+	set(value):
+		vis_mask = value
+		if self is Soldier:
+			(self as Soldier).body.vis_mask = value
 var seen_mask := 0
 var net_dirty := true:
 	set(value):
 		net_dirty = value
 		if value and world != null and self is Structure:
 			world.mark_static_dirty(self)
-var resend_t := 0.0
 var net_pos := Vector3.ZERO
 var net_yaw := 0.0
 var net_init := false

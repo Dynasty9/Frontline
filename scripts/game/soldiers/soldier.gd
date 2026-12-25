@@ -70,7 +70,10 @@ var gun_override: Dictionary = {}:
 		_sync_gunner()
 		_sync_weapon()
 var sname := ""
-var sid := 0
+var sid := 0:
+	set(v):
+		sid = v
+		body.sid = v
 var squad: Squad = null:
 	set(v):
 		squad = v
@@ -84,7 +87,11 @@ var posture: int = Post.STAND:
 		if v != posture:  # (most writes leave it as it was: no call to the table then)
 			posture = v
 			body.posture_now = v
-var act: int = Act.IDLE
+var act: int = Act.IDLE:
+	set(v):
+		if v != act:  # (most writes leave it as it was: no call to the table then)
+			act = v
+			body.act_now = v
 ## What shows of him (F_*): his body works it out at the end of the tick.
 var flags: int:
 	get:
@@ -116,8 +123,14 @@ var suppression: float:
 		return body.suppression
 	set(v):
 		body.suppression = v
-var bleed := 0.0
-var bleed_max := 45.0
+var bleed := 0.0:
+	set(v):
+		bleed = v
+		body.bleed = v
+var bleed_max := 45.0:
+	set(v):
+		bleed_max = v
+		body.bleed_max = v
 var loot := 0
 ## Who he is (Personality): one int, made once on the host and sent with his
 ## other properties, and unpacked into what his decisions read.
@@ -555,8 +568,16 @@ var task_t := 0.0
 var task_pos := Vector3.ZERO
 var is_front := false
 var dragged_by: Soldier = null
-var doing := 0  # activity code shown to players (see DOING)
-var doing_ent := 0  # entity the activity refers to (patient, casualty, weapon)
+var doing := 0:  # activity code shown to players (see DOING)
+	set(v):
+		if v != doing:  # (most writes leave it as it was: no call to the table then)
+			doing = v
+			body.doing = v
+var doing_ent := 0:  # entity the activity refers to (patient, casualty, weapon)
+	set(v):
+		if v != doing_ent:  # (most writes leave it as it was: no call to the table then)
+			doing_ent = v
+			body.doing_ent = v
 var rescue_claimed: Soldier = null
 var carried_by: Array = []
 var stretcher_claimed := false
@@ -844,6 +865,12 @@ func _sync_body() -> void:
 	body.work = _work_of(task)
 	body.mag = mag
 	body.reserve = reserve
+	body.act_now = act
+	body.hp = hp
+	body.max_hp = max_hp
+	body.vis_mask = vis_mask
+	for f: String in ["bleed", "bleed_max", "sid", "doing", "doing_ent"]:
+		body.set(f, get(f))
 	_sync_gunner()
 	_sync_weapon()
 	_sync_moving()
@@ -868,6 +895,7 @@ func _sync_weapon() -> void:
 	var ammo := float(w.get("ammo", 9999))
 	body.ammo_low = int(ammo * 0.3) if not w.is_empty() and int(ammo) < 9000 else -1
 	body.reach = -1.0 if w.is_empty() else float(w.range) * 1.1
+	body.ammo_full = -1.0 if w.is_empty() or int(ammo) >= 9000 else ammo
 
 
 func _sync_moving() -> void:
@@ -3610,6 +3638,8 @@ func _pilot_tick(dt: float) -> void:
 
 # --- replication -------------------------------------------------------------------------
 
+## His whole record. (A battle's snapshots write it natively from his row, byte
+## for byte the same: SoldierBody.wire_state.)
 func write_state(b: StreamPeerBuffer) -> void:
 	put_v3(b, position)
 	put_ang(b, rotation.y)

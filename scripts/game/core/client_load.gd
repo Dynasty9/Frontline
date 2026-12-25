@@ -166,6 +166,7 @@ func queue_ent(id: int, kind: String, props: Dictionary, state := PackedByteArra
 	if w.entities.has(id) or queued.has(id):
 		return
 	w._spawn_states[id] = state
+	w.snap_reader.know(id, Replication.wire_kind_of(kind, props), state)
 	if w.loaded:
 		_build_ent(id, kind, props)
 		return

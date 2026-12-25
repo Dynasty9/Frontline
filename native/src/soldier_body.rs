@@ -244,6 +244,21 @@ struct Man {
     prone_pose: Option<Transform3D>,
     prone_clear: bool,
     prone_ask: Transform3D,
+    /// what else his snapshot record says of him (wire_state), copied as the
+    /// script writes it: his act this moment (`act` above is as his own()
+    /// last left it), his health, his bleeding, his squad's number, who sees
+    /// him, what he's busy with and with whom, and a full load of rounds for
+    /// his weapon (-1: it never runs dry, or he has none)
+    act_now: i32,
+    hp: f64,
+    max_hp: f64,
+    bleed: f64,
+    bleed_max: f64,
+    sid: i32,
+    vis_mask: i32,
+    doing: i32,
+    doing_ent: i64,
+    ammo_full: f64,
 }
 
 impl Default for Man {
@@ -335,6 +350,16 @@ impl Default for Man {
             prone_pose: None,
             prone_clear: false,
             prone_ask: Transform3D::IDENTITY,
+            act_now: 0,
+            hp: 100.0,
+            max_hp: 100.0,
+            bleed: 0.0,
+            bleed_max: 45.0,
+            sid: 0,
+            vis_mask: 0,
+            doing: 0,
+            doing_ent: 0,
+            ammo_full: -1.0,
         }
     }
 }
@@ -1093,6 +1118,82 @@ pub(crate) fn man_by_eid(eid: i32) -> Option<Contact> {
     })
 }
 
+/// Who a snapshot record is of, and what decides which side gets it.
+pub(crate) struct WireMan {
+    pub(crate) eid: i32,
+    pub(crate) team: i32,
+    pub(crate) vis_mask: i32,
+}
+
+/// Entity.put_ang: a bearing in 16 bits (Godot's wrapf to one turn first).
+fn wire_angle(a: f64) -> u16 {
+    let turn = std::f64::consts::TAU;
+    let mut a = a - turn * (a / turn).floor();
+    if (a - turn).abs() < 0.00001 * turn {
+        a = 0.0;
+    }
+    (a / turn * 65535.0) as i64 as u16
+}
+
+/// A share of 0 to 1, in a byte.
+fn wire_share(v: f64) -> u8 {
+    (v.clamp(0.0, 1.0) * 255.0) as u8
+}
+
+/// Soldier.write_state for each of these men (slots as for upkeep_all),
+/// from his row: byte for byte what the script writes. He stands where his
+/// node does.
+pub(crate) fn with_wire_men(slots: &[i32], mut f: impl FnMut(WireMan, &[u8; 31])) {
+    TABLE.with_borrow(|t| {
+        for &slot in slots {
+            let m = &t.men[slot as usize];
+            let Some(me) = m.me.as_ref().filter(|e| !m.gone && e.is_instance_valid()) else {
+                continue;
+            };
+            let pos = me.get_position();
+            let mut w = [0u8; 31];
+            w[0..4].copy_from_slice(&pos.x.to_le_bytes());
+            w[4..8].copy_from_slice(&pos.y.to_le_bytes());
+            w[8..12].copy_from_slice(&pos.z.to_le_bytes());
+            let yaw = wire_angle(f64::from(me.get_rotation().y));
+            w[12..14].copy_from_slice(&yaw.to_le_bytes());
+            w[14] = m.life as u8;
+            w[15] = m.posture_now as u8;
+            w[16] = m.act_now as u8;
+            w[17] = m.flags as u8;
+            w[18] = if m.life == LIFE_ALIVE {
+                wire_share(m.hp / m.max_hp.max(1.0))
+            } else {
+                wire_share(m.bleed / m.bleed_max.max(1.0))
+            };
+            w[19..21].copy_from_slice(&(m.sid as u16).to_le_bytes());
+            w[21] = m.vis_mask as u8;
+            w[22] = m.suppression as i64 as u8;
+            w[23] = if m.ammo_full < 0.0 {
+                255
+            } else {
+                wire_share(f64::from(m.mag + m.reserve) / m.ammo_full)
+            };
+            w[24] = m.team as u8;
+            w[25] = m.doing as u8;
+            w[26..30].copy_from_slice(&(m.doing_ent as u32).to_le_bytes());
+            // (Soldier.cov_code)
+            w[30] = if !m.at_cover_now || m.show_cover_h <= 0.0 || m.mounted || m.moving {
+                0
+            } else {
+                let h = (m.show_cover_h / 0.04).round().clamp(1.0, 63.0) as u8;
+                h | if m.show_blind { 2 } else { 1 } << 6
+            };
+            let man = WireMan {
+                eid: m.eid,
+                team: m.team,
+                vis_mask: m.vis_mask,
+            };
+            f(man, &w);
+        }
+    });
+}
+
 /// One squad's row in the table; the Squad holds it for life.
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
@@ -1418,6 +1519,26 @@ pub struct SoldierBody {
     slide_cd: PhantomVar<f64>,
     #[var(get = get_last_dir, set = set_last_dir)]
     last_dir: PhantomVar<Vector3>,
+    #[var(get = get_act_now, set = set_act_now)]
+    act_now: PhantomVar<i32>,
+    #[var(get = get_hp, set = set_hp)]
+    hp: PhantomVar<f64>,
+    #[var(get = get_max_hp, set = set_max_hp)]
+    max_hp: PhantomVar<f64>,
+    #[var(get = get_bleed, set = set_bleed)]
+    bleed: PhantomVar<f64>,
+    #[var(get = get_bleed_max, set = set_bleed_max)]
+    bleed_max: PhantomVar<f64>,
+    #[var(get = get_sid, set = set_sid)]
+    sid: PhantomVar<i32>,
+    #[var(get = get_vis_mask, set = set_vis_mask)]
+    vis_mask: PhantomVar<i32>,
+    #[var(get = get_doing, set = set_doing)]
+    doing: PhantomVar<i32>,
+    #[var(get = get_doing_ent, set = set_doing_ent)]
+    doing_ent: PhantomVar<i64>,
+    #[var(get = get_ammo_full, set = set_ammo_full)]
+    ammo_full: PhantomVar<f64>,
 }
 
 #[godot_api]
@@ -1501,6 +1622,16 @@ impl IRefCounted for SoldierBody {
             stuck_p: PhantomVar::default(),
             slide_cd: PhantomVar::default(),
             last_dir: PhantomVar::default(),
+            act_now: PhantomVar::default(),
+            hp: PhantomVar::default(),
+            max_hp: PhantomVar::default(),
+            bleed: PhantomVar::default(),
+            bleed_max: PhantomVar::default(),
+            sid: PhantomVar::default(),
+            vis_mask: PhantomVar::default(),
+            doing: PhantomVar::default(),
+            doing_ent: PhantomVar::default(),
+            ammo_full: PhantomVar::default(),
         }
     }
 }
@@ -1586,7 +1717,28 @@ row_api!(SoldierBody, men, [
     stuck_p, get_stuck_p, set_stuck_p: Vector3;
     slide_cd, get_slide_cd, set_slide_cd: f64;
     last_dir, get_last_dir, set_last_dir: Vector3;
+    act_now, get_act_now, set_act_now: i32;
+    hp, get_hp, set_hp: f64;
+    max_hp, get_max_hp, set_max_hp: f64;
+    bleed, get_bleed, set_bleed: f64;
+    bleed_max, get_bleed_max, set_bleed_max: f64;
+    sid, get_sid, set_sid: i32;
+    vis_mask, get_vis_mask, set_vis_mask: i32;
+    doing, get_doing, set_doing: i32;
+    doing_ent, get_doing_ent, set_doing_ent: i64;
+    ammo_full, get_ammo_full, set_ammo_full: f64;
 ]
+    /// His snapshot record as the host sends it from his row (what
+    /// Soldier.write_state writes), for checking one against the other.
+    #[func]
+    fn wire_state(slot: i32) -> PackedByteArray {
+        let mut out = PackedByteArray::new();
+        with_wire_men(&[slot], |_, whole| {
+            out = PackedByteArray::from(whole.as_slice());
+        });
+        out
+    }
+
     /// What shows of him to a man looking (shown_points): what
     /// Soldier.exposed_points gives, worked out from his row.
     #[func]

@@ -118,6 +118,7 @@ pause/resume, ownership after reconnect, and process cleanup.
 `tests/unit/client_loading.gd` covers updates arriving before entity construction;
 `tests/unit/map_placement.gd` compares indexed placement with exhaustive overlap checks.
 `tests/unit/snapshot_index.gd` verifies bounded scenery refresh and initial-state privacy.
+`tests/unit/snapshot_wire.gd` checks what the host sends of each kind of entity against what a player's copy reads.
 `tests/unit/terrain_cover.gd` compares bounded cover changes with exhaustive recomputation.
 `tests/unit/soldier_batch.gd` checks spatial batching and generated mesh LOD; run it rendered as well to verify GPU transform buffers.
 `tests/unit/terrain_updates.gd` checks texture/collision seams and mesh boundaries;
@@ -269,13 +270,23 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`ui/menu/topo_survey.gd`](../scripts/ui/menu/topo_survey.gd) | CPU sampling of the same map for contour and summit labels |
 
 Networking is server-authoritative. Clients send command dictionaries (`World.send_cmd`). The host simulates at 30 Hz and
-sends compact per-entity snapshots at 15 Hz (length-prefixed records chunked into roughly 1.1 KB unreliable packets), reliable
+sends snapshots at 15 Hz in unreliable packets of roughly 1.1 KB, reliable
 spawn/despawn/property events, and batched effect events. Clients interpolate. Team-only messages are only sent
 to that team. Human command authority is team-based, not recruitment ownership: the host resolves the sender
 from the RPC and filters every requested squad, vehicle and individual soldier against that sender's team.
 Strategic AI commanders keep their allocation; an explicit human order hands an AI unit into the shared human
 force through the existing replicated owner properties. `tests/allied-commands.test.mjs` checks selection,
 AI handoff and rejected enemy/observer commands both locally and through an ENet host/client pair.
+
+A snapshot holds only what changed. Every entity has a whole record of a fixed layout (its `write_state`), cut into
+parts (`LAYOUTS` in `native/src/snapshot.rs`: change one and change the other). The host remembers what each side was
+last told and sends the parts that differ, twice more in the next two snapshots in case a packet is lost, and every
+record whole every 2 s (a building that has changed, every 4 s). Each part is its value, never a difference, so
+whatever arrives is right. Places go out to 1/256 m. A man's record is written natively from his row
+(`SoldierBody.wire_state`), so a field added to `Soldier.write_state` needs its copy there too;
+`tests/unit/snapshot_wire.gd` compares the two, and plays a lossy line. The player's copy puts whole records together
+again (`SnapshotReader`) for `read_state`. Recorded battles keep whole records (`Replication.build_snapshot`,
+`World.take_whole_snapshot`).
 
 Models are built in script from parts (boxes, cylinders, lofted hulls) and merged (`Mats.merge_static`) into a mesh
 per material, each part's tint carried as vertex colour. A model merged whole puts its parts straight into the
@@ -304,7 +315,9 @@ python tools/launch.py sim -- --scenario=stress --units=500 --stress-mode=combat
 The report includes per-tick median, p95, p99 and maximum, mean system costs, and land-path query
 counts, total time, maximum time and full-grid search count. Path time is nested inside
 the calling system's time; do not add it to the total. Headless FPS is zero because no
-frames are rendered. The overlay's game-logic bar is time per rendered frame, which can
+frames are rendered. With nobody connected no snapshots are written, so they cost nothing in the report: add
+`--perf-snapshots` to write one side's all the same (`snapshots` in `systems_total_ms`, and their number and mean
+size under `snapshots`). The overlay's game-logic bar is time per rendered frame, which can
 contain several simulation ticks; its system table is time per tick.
 
 `--gpu-bench[=out.json]` prices graphics settings in a stationary scene on the graphics card. Windowed (it reads the renderer's
