@@ -141,6 +141,8 @@ func lay_out(sname: String) -> void:
 			_fire()
 		"burn":
 			_burn()
+		"strikes":
+			_strikes()
 		"shelling":
 			_shelling()
 		"smoke":
@@ -1395,6 +1397,38 @@ func _burn() -> void:
 			if st.skind == StructureKind.HOUSE_WALL and not st.gone and Defs.flat(st.position - Vector3(22, 0, -33)).length() < 3.0:
 				st.take_damage(st.hp + 1.0, null)
 				break)
+
+
+## everything that goes off but isn't a shell in the ground, side by side, over
+## and over: rounds against a tank's armour, shells bursting in the air, a
+## wreck's ammunition roaring out of its hatch, and a house brought down wall
+## by wall
+func _strikes() -> void:
+	var tank: Vehicle = world.spawn("vehicle", {"vkind": "tank", "team": 0, "owner": a, "pos": Vector3(-14, 0, -12), "yaw": 0.9})
+	var hulk: Vehicle = world.spawn("vehicle", {"vkind": "old_tank", "team": 1, "owner": b, "pos": Vector3(2, 0, -16), "yaw": 0.5})
+	hulk.brew_up_next = -1
+	gen._house(Vector3(20, 0, -20), 9.0, 7.0, 0.0, 1.0, false, 0.0)
+	r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 40), Vector3(0, 0, 0))
+	var cue := func(first: float, every: float, times: int, f: Callable) -> void:
+		for i: int in times:
+			world.timer(first + every * i, true, false, true).timeout.connect(func() -> void:
+				if is_instance_valid(world) and world.winner < 0:
+					f.call(i))
+	cue.call(1.0, 4.0, 8, func(i: int) -> void:
+		var side := Vector3(-0.4, 0, 1).normalized()
+		world.fx_event([Fx.EXPLODE, tank.position + Vector3(-1.2 + 0.8 * (i % 4), 1.5, 1.9), 1.0, "he", true, side]))
+	cue.call(2.0, 3.0, 10, func(i: int) -> void:
+		world.fx_event([Fx.EXPLODE, Vector3(-22 + 9 * (i % 4), 15.0 + 4.0 * (i % 3), -30), 1.0, "he"]))
+	cue.call(1.5, 1.0, 1, func(_i: int) -> void: hulk.take_damage(hulk.max_hp * 1.2, null))
+	cue.call(3.0, 3.0, 8, func(_i: int) -> void:
+		# (the wall nearest the camera first)
+		var next: Structure = null
+		for st: Structure in world.structures:
+			if st.skind == StructureKind.HOUSE_WALL and not st.gone and Defs.flat(st.position - Vector3(20, 0, -20)).length() < 7.0:
+				if next == null or st.position.z > next.position.z:
+					next = st
+		if next:
+			next.take_damage(next.hp + 1.0, null))
 
 
 ## what a minute's shelling does to a field, to look at: a barrage

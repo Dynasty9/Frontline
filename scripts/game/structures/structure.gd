@@ -2326,9 +2326,10 @@ func _burn_view() -> void:
 				# (most of the flame comes out of the vents as the fire burns
 				# through: along the ridge only a few tongues lick up, here and
 				# there, not a row of them)
-				var n := maxi(6, int(fl.get(&"amount")) / 4)
-				fl.set(&"amount", n)
-				fl.set_meta(&"amount", n)
+				if not fl is FilmedFire:
+					var n := maxi(6, int(fl.get(&"amount")) / 4)
+					fl.set(&"amount", n)
+					fl.set_meta(&"amount", n)
 				_draw_over_roof(_fire_fx)
 		world.fx.vfx.fire_views.set_fire(_fire_fx, burn)
 		if skind == StructureKind.ROOF:

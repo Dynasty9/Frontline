@@ -3224,10 +3224,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   them as long as the eye would smear them at their speed. The host draws all of them between simulation ticks.
   On Medium effects and up, bursts on the ground and in water are footage: two heavy shells' columns of earth, a
   narrower one, a mortar bomb's or grenade's low fan, a fuel fireball and a water column, plus a view from straight
-  above for a camera overhead. Each is lit by the battle's sun and fires, tinted to its ground (mud, dry earth, snow,
+  above for a camera overhead. So are the rest of a battle's blasts: a shell or rocket on armour (a white flash, burning
+  metal flung out of it and a knot of dirty smoke), a burst in the air, the ammunition jet out of a tank's hatch, the
+  bank of dust when masonry comes down, and the flames of burning vehicles, spilt fuel and buildings (`FilmedFire`, a
+  loop laid out as a few sheets in whatever burns). Each is lit by the battle's sun and fires, tinted to its ground (mud, dry earth, snow,
   stone), held behind walls and casts its shade on the field. Fragments, clods, a skirt of dust and a ring over the
   ground are added in the scene (`FilmedBlasts`, `assets/blast_films`, `tools/vfx/film_flipbooks.py`).
-  Elsewhere (Low effects, the browser, airbursts and hits on armour) smoke and dust billows come from CC0
+  Elsewhere (Low effects and the browser) smoke and dust billows come from CC0
   JangaFX fluid simulations baked into animated textures.
   Six directional lighting channels let them respond to the battlefield's sun and sky. Two elevation views and
   motion-assisted frame blending preserve detail as the cloud rolls and expands. Depth fading softens its

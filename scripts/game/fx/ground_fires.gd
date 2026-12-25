@@ -138,6 +138,10 @@ func _ground_fire_bed(h: Node3D, p: Vector3, r: float, fuel: float, flames: bool
 ## spilt fuel a pool of broad sheets of flame.
 func _ground_fire_flames(h: Node3D, r: float, fuel: float, oily: bool) -> void:
 	var fl := h.get_node("Fire") as GeometryInstance3D
+	if fl is FilmedFire:
+		h.set_meta(&"pool", true)  # (spilt fuel burns all over at once)
+		(fl as FilmedFire).pool(r * 0.8)
+		return
 	Vfx.pm_set(fl, &"emission_shape", ParticleProcessMaterial.EMISSION_SHAPE_RING)
 	Vfx.pm_set(fl, &"emission_ring_axis", Vector3.UP)
 	Vfx.pm_set(fl, &"emission_ring_height", 0.1)
@@ -317,7 +321,8 @@ func tick(dt: float, clock: float) -> void:
 			bm.set_shader_parameter(&"heat", 1.0 - smoothstep(0.75, 1.0, u) * 0.7)
 		# the same flames to the metre of front as it lengthens
 		var heat := 1.0 if int(gf[4]) == 0 else 0.4
-		Vfx.set_ratio(gfl, clampf((0.25 + 0.75 * heat) * maxf(0.7, Settings.fx_mult()) * ring / r, 0.05, 1.0))
+		if not gfl is FilmedFire:
+			Vfx.set_ratio(gfl, clampf((0.25 + 0.75 * heat) * maxf(0.7, Settings.fx_mult()) * ring / r, 0.05, 1.0))
 		# (the band the ragged front wanders through, BURN_SHADER)
 		Vfx.pm_set(gfl, &"emission_ring_radius", ring * 1.15)
 		# (a pool of spilt fuel burns all over until it's gone, not at a front)

@@ -48,11 +48,10 @@ var _smoulders: Array = []  # [holder, t, secs]
 ## (ground_fire), which throws up flecks of burning grass, not sparks.
 func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := false, ground := false) -> Node3D:
 	var h := Node3D.new()
-	var fuel := smoke_kind == Vfx.SMOKE_FUEL
 	var area := maxf(ext.x * ext.z * 4.0, 0.4)
 	var k := clampf(sqrt(area) * 0.5, 0.45, 2.6)
 	var aabb := AABB(Vector3(-ext.x - 16.0, -ext.y - 2.0, -ext.z - 16.0), Vector3(ext.x * 2.0 + 32.0, ext.y + 48.0, ext.z * 2.0 + 32.0))
-	_fire_flames(h, ext, fuel, area, aabb, ground)
+	_fire_flames(h, ext, smoke_kind, area, aabb, ground)
 	if k >= 1.0 and not engine_grille and not ground:
 		_fire_brands(h, ext, area)
 	_fire_smoke(h, ext, smoke_kind, k, area, engine_grille, aabb)
@@ -66,7 +65,23 @@ func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := fals
 
 
 ## A fire's flames, and the sparks (or, on the ground, burning grass) it throws up.
-func _fire_flames(h: Node3D, ext: Vector3, fuel: bool, area: float, aabb: AABB, ground: bool) -> void:
+func _fire_flames(h: Node3D, ext: Vector3, smoke_kind: int, area: float, aabb: AABB, ground: bool) -> void:
+	var fuel := smoke_kind == Vfx.SMOKE_FUEL
+	if FilmedBlasts.wanted() and (fuel or (smoke_kind == Vfx.SMOKE_WOOD and ext.y < maxf(ext.x, ext.z))):
+		var film := FilmedFire.new()
+		film.name = "Fire"
+		film.emission_box_extents = ext
+		h.add_child(film)
+	else:
+		h.add_child(Vfx.part(_flame_puffs(ext, fuel, area, aabb)))
+	if ground:
+		h.add_child(Vfx.part(_grass_flecks(ext, aabb)))
+	else:
+		h.add_child(Vfx.part(_sparks(ext, area, aabb)))
+
+
+## Flames drawn as particles: tongues rising out of the whole box.
+func _flame_puffs(ext: Vector3, fuel: bool, area: float, aabb: AABB) -> GPUParticles3D:
 	var fsz := clampf(0.75 + 0.5 * minf(ext.x, ext.z) + 0.35 * ext.y, 0.8, 2.6)
 	# flames: rising on their own heat, leaning a little with the wind
 	var pm := vfx._pm(Vector3.UP, 14.0, 0.4, 1.5, Vector3(0, 2.4, 0) + Vfx.WIND * 0.7, fsz * 0.7, fsz * 1.2)
@@ -90,11 +105,7 @@ func _fire_flames(h: Node3D, ext: Vector3, fuel: bool, area: float, aabb: AABB, 
 	fl.visibility_aabb = aabb
 	Mats.set_inst(fl, &"seed", randf() * 100.0)
 	fl.name = "Fire"
-	h.add_child(Vfx.part(fl))
-	if ground:
-		h.add_child(Vfx.part(_grass_flecks(ext, aabb)))
-	else:
-		h.add_child(Vfx.part(_sparks(ext, area, aabb)))
+	return fl
 
 
 ## A big fire lofts burning flecks high up its column, where the wind
@@ -482,7 +493,9 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 ## A burning thing's flames and embers, as strong as its fire.
 func _burn_flames(h: Node3D, f: GeometryInstance3D, e: GeometryInstance3D, fire: float, fx: float, grille: bool) -> void:
 	Vfx.set_emitting(f, fire > 0.02 and not grille and not h.has_meta(&"no_flames"))
-	if Vfx.is_emitting(f):
+	if f is FilmedFire:
+		(f as FilmedFire).strength = fire
+	elif Vfx.is_emitting(f):
 		Vfx.set_ratio(f, clampf((0.25 + 0.75 * fire) * fx, 0.05, 1.0))
 		# a fire dying down burns low
 		if not f.has_meta(&"own_sizes"):

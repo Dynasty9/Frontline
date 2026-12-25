@@ -21,6 +21,13 @@ uniform float span = 14.0; // how wide (m) the film's picture is, on the ground
 uniform float over_span = 14.0;
 uniform float heading = 0.0;
 uniform float mirror = 1.0;
+uniform float aspect = 1.0; // how high the picture is against its width
+uniform float aloft = 0.0; // bursts round the picture's middle, in the air or on armour
+uniform float grounded = 1.0; // its foot is on the ground, to be worn round
+uniform float licked = 0.0; // a flame filmed so bright that its tongues are drawn here
+uniform float sparks = 0.0; // its bright pale streaks are burning metal
+uniform float lift = 0.0; // how far (m) it is drawn nearer the camera than it is
+uniform float drift = 1.0; // how much of the wind takes it
 uniform vec2 stretch = vec2(1.0); // no two alike: broader or taller
 uniform float opacity = 1.0;
 uniform float fire = 0.0; // how much of its orange is flame (a fuel blast; none in thrown earth)
@@ -98,25 +105,26 @@ void vertex() {
 	float down = abs(INV_VIEW_MATRIX[2].y);
 	v_down = down;
 	float steep = smoothstep(0.62, 0.92, down);
-	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[1].xyz, mix(mix(0.45, 0.85, steep), 1.0, v_over)));
+	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[1].xyz, max(mix(mix(0.45, 0.85, steep), 1.0, v_over), aloft)));
 	vec3 right = INV_VIEW_MATRIX[0].xyz;
 	vec3 out_dir = normalize(cross(right, up));
-	vec2 size = mix(vec2(span) * stretch, vec2(over_span), v_over);
-	float foot = mix(1.0, 0.5, v_over);
-	float c = cos(heading * v_over);
-	float s = sin(heading * v_over);
+	vec2 size = mix(vec2(span, span * aspect) * stretch, vec2(over_span), v_over);
+	float foot = mix(1.0, 0.5, max(v_over, aloft));
+	float c = cos(heading * max(v_over, aloft));
+	float s = sin(heading * max(v_over, aloft));
 	vec2 flat_at = vec2(UV.x - 0.5, foot - UV.y) * size;
 	flat_at = mat2(vec2(c, s), vec2(-s, c)) * flat_at;
 	// (it swells from nothing over its first frames, not switched on full size)
 	flat_at *= mix(0.3, 1.0, sqrt(clamp(shot / 4.0, 0.0, 1.0)));
 	vec3 at = right * flat_at.x + up * flat_at.y + vec3(0.0, 1.2 * v_over, 0.0);
 	// (sunk a little, so what is worn off its foot is under the ground, not over the crater)
-	at.y -= span * 0.045 * (1.0 - v_over);
+	at.y -= span * aspect * 0.045 * (1.0 - v_over) * grounded;
 	// (what is seen of a round foot from above is its near side)
-	at += normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z) + vec3(1e-5)) * span * 0.1 * down * (1.0 - v_over);
+	at += normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z) + vec3(1e-5)) * span * 0.1 * down * (1.0 - v_over) * grounded;
+	at += INV_VIEW_MATRIX[2].xyz * lift;
 	// (its top goes off on the wind while its foot stays over the crater)
-	float aloft = mix(smoothstep(0.0, span, flat_at.y), 0.5, v_over);
-	at += wind * age * smoothstep(0.3, 2.5, age) * (0.1 + 0.6 * aloft);
+	float high = mix(smoothstep(0.0, span * aspect, flat_at.y), 0.5, max(v_over, aloft));
+	at += wind * age * smoothstep(0.3, 2.5, age) * (0.1 + 0.6 * high) * drift;
 	v_relative = at;
 	v_world = MODEL_MATRIX[3].xyz + at;
 	MODELVIEW_MATRIX = VIEW_MATRIX;
@@ -171,7 +179,7 @@ float grain(vec2 p) {
 // texels of its film across, so close by the licks between them are drawn here,
 // streaming up and outwards as it swells.
 vec3 flame_color(vec3 film, vec2 uv, float shot) {
-	vec2 from = vec2(uv.x - v_sides.x, 1.0 - uv.y);
+	vec2 from = vec2(uv.x - v_sides.x, mix(1.0, 0.5, aloft) - uv.y);
 	float out_way = length(from) + 0.02;
 	vec2 polar = vec2(atan(from.x, from.y + 0.03) * 7.0, log(out_way) * 5.0 - shot * 0.12);
 	polar += (vec2(grain(polar * 1.3 + 7.0), grain(polar * 1.3 + 31.0)) - 0.5) * 0.7;
@@ -215,7 +223,20 @@ void fragment() {
 	float foot = round_foot + 0.05 * (shape.r - 0.5) + 0.04 * (film.r - 0.3);
 	// (the fire of the first moments has no edge at all where it meets the dust)
 	float melt = flash * 0.05 * (1.0 - smoothstep(6.0, 14.0, age * rate));
-	alpha *= mix(smoothstep(foot - 0.01, foot + 0.05 + 0.08 * v_down + melt, 1.0 - uv.y), 1.0, v_over);
+	alpha *= mix(smoothstep(foot - 0.01, foot + 0.05 + 0.08 * v_down + melt, 1.0 - uv.y), 1.0, max(v_over, 1.0 - grounded));
+	if (sparks > 0.0) {
+		// (the film's streaks fly out as evenly as a firework's: torn here into
+		// a few uneven sheaves, and gone as soon as the metal is spent, not
+		// left hanging as threads of smoke)
+		vec2 out_way = uv - vec2(0.5);
+		float shot = age * rate;
+		float turn = atan(out_way.y, out_way.x) + heading * 9.0;
+		float sheaf = grain(vec2(turn * 1.7, heading * 31.0)) * 0.65 + grain(vec2(turn * 6.0, heading * 17.0)) * 0.35;
+		float far = length(out_way);
+		float kept = smoothstep(0.42, 0.62, sheaf + 0.25 * (0.26 - far)) * (1.0 - smoothstep(7.0, 17.0, shot + far * 12.0));
+		float streak = smoothstep(0.0, 0.04, far - mix(0.13, 0.07, smoothstep(6.0, 12.0, shot))) * smoothstep(0.2, 0.32, min(film.r, film.g)) * smoothstep(0.4, 0.2, film.r - film.b);
+		alpha *= mix(1.0, kept, streak);
+	}
 	if (alpha < 0.004) discard;
 	vec3 facing = vec3(shape.rg * 2.0 - 1.0, 0.0);
 	facing.z = sqrt(max(1.0 - dot(facing.xy, facing.xy), 0.02));
@@ -250,7 +271,15 @@ void fragment() {
 	float flame = max(burning * smoothstep(mix(0.1, 0.02, fire), mix(0.35, 0.22, fire), film.r - film.b), white);
 	if (flame > 0.004) {
 		vec3 burn = fire > 0.5 ? film.rgb * vec3(1.0, 0.86, 0.6) * mix(1.6, 2.9, smoothstep(0.3, 0.95, film.g)) : flame_color(film.rgb, uv, age * rate);
+		burn = mix(burn, flame_color(film.rgb * 0.5, uv, age * rate * 3.0) * vec3(0.55, 0.38, 0.2), licked * smoothstep(0.16, 0.45, min(film.r, film.g)));
 		color = mix(color, burn, flame);
+	}
+	if (sparks > 0.0) {
+		// (metal burns from white through yellow to a dull orange as it falls;
+		// the film's overexposed streaks only fade to grey)
+		float pale = min(film.r, film.g);
+		vec3 metal = mix(vec3(1.7, 0.42, 0.06), vec3(4.6, 2.9, 1.3), smoothstep(0.4, 0.95, pale));
+		color = mix(color, metal, smoothstep(0.24, 0.42, pale) * smoothstep(0.45, 0.2, film.r - film.b));
 	}
 	if (depth > 1e-7 && depth < 0.9999999) {
 		vec3 behind = (INV_VIEW_MATRIX * vec4(scene.xyz / scene.w, 1.0)).xyz;
