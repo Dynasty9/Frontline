@@ -8,3 +8,8 @@
 2026-12-25 11:06 onfoot_defend at c597753: 75 s render, 90 s queued, shot-at 14, exit 0, 0 script/shader errors
 2026-12-25 11:07 farm at 48fca24: 54 s render, 0 s queued, shot-at 14, exit 0, 0 script/shader errors
 2026-12-25 11:07 trench at 4dc14ea: 31 s render, 0 s queued, shot-at 14, exit 0, 0 script/shader errors
+2026-12-25 11:10 attack at cab0ed2: 123 s render, 0 s queued, shot-at 66, exit 0, 0 script/shader errors
+2026-12-25 11:10 hud at b0a2064: 30 s render, 0 s queued, shot-at 14, exit 0, 0 script/shader errors
+2026-12-25 11:11 jumpoff at 83c3271: 33 s render, 0 s queued, shot-at 14, exit 0, 0 script/shader errors
+2026-12-25 11:12 onfoot_attack at a4286df: 35 s render, 0 s queued, shot-at 14, exit 0, 0 script/shader errors
+2026-12-25 11:12 menu at 29a8f1a: 11 s render, 0 s queued, shot-at 6, exit 0, 0 script/shader errors
