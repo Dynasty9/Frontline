@@ -5449,3 +5449,37 @@ and none over 50 ms; worst per view system scenery construction 19.5 ms,
 street furniture 14.7, vehicle models 13.5, grass 11.4, soldiers 10.2. All
 well within budget. Rendered spikes were not measured: no reference PC was
 reachable from this run.
+
+**Christmas night, on main at 6a36334.** Cloud machine, 2 cores, 8 GB,
+Godot 4.8, native extension built with the installed cargo, one run at a
+time.
+
+- `--aivai --map-size=2048 --seed=7 --perf-at=5 --perf-ticks=1800
+  --perf-details`, `--fixed-fps 30`, 60 s: worst tick 7.18 ms at 53 s
+  (pathing 6.1, one route), p99 1.98 ms, nothing over 16.7 ms.
+- The hitch guard's battle on a 1024 m map (its own flags otherwise, dummy
+  renderer under `xvfb-run`, `FL_DEBUG_SLOW_BUILD=1`, 150 s): 8,550 frames,
+  76 over 33 ms and 3 over 50 ms, but no view system's worst frame over
+  24 ms (grass 24.0 at 8 s, scenery construction 22.8 at 8.3 s, vehicle
+  models 18.4 at 13.4 s). The frames over 33 ms are the machine: their view
+  time is spread over every system at once.
+- The same at 2048 m: clean for 43 s (scenery construction 35.9 ms at 26 s,
+  its parts spread over in view, slicing and hiding), then gaps of 100 ms
+  between two marks with no work between them, and at 50 s a 525 ms frame
+  as memory ran out. Stopped there.
+- One wreck built in the battle at 41 s took 14.9 ms, 7.2 of it under
+  "vehicle copied". Timed on their own (a temporary unit test, not
+  committed), a burnt hulk's copy takes 0.2 to 0.75 ms (tank 77 nodes,
+  0.32 to 0.75 ms; IFV, old tank and truck less). So that 7.2 ms was the
+  machine too, and copying hulks ahead would gain nothing.
+
+Main's hitch guard on CI, the last eight runs: scenery construction is the
+worst view system in seven of them, 23 to 77 ms, and most often late in the
+battle (90 to 145 s), not while it loads; street furniture is the other,
+30 to 66 ms at 15 to 42 s. CI keeps only the tally, so what those frames are
+made of can't be read back. The next step that can tell: the hitch guard's
+battle run with `FL_DEBUG_SLOW_BUILD=1` on a machine that can hold it (the
+reference PC, or a CI run whose log is read), to see which part of
+scenery construction (merging, slicing, in view, in turn, hiding) the late
+frames are. No code change. Rendered spikes were not measured: no reference
+PC was reachable from this run.
