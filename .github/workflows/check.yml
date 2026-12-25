@@ -1,8 +1,8 @@
 name: Check
 
 # The game: every script compiles (the import in .github/actions/godot), and
-# everything in tests/ passes: the unit tests (tests/unit/, all in one Godot:
-# unit.test.mjs), the tables of scenes that check themselves (scenes-*.test.mjs:
+# everything in tests/ passes: the unit tests (tests/unit/, in a few Godots:
+# unit*.test.mjs), the tables of scenes that check themselves (scenes-*.test.mjs:
 # the fixtures, the engine regressions, the infantry animation, the updater and
 # the game's own command line), and the tests that drive the game through its
 # test port. Each file runs in `node --test`, here as locally, split into
@@ -55,9 +55,9 @@ permissions:
   contents: read
 
 jobs:
-  # tests/run.mjs splits the files by how long they took last time; refresh
-  # tests/timings.json (node run.mjs --write-times) when a file grows or a
-  # new one arrives, and add a shard if they all creep up.
+  # tests/run.mjs splits the files by how long they usually take here; refresh
+  # tests/timings.json (python3 .github/scripts/test_times.py) when a file grows
+  # or new ones arrive, and add a shard if they all creep up.
   tests:
     name: Tests (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
