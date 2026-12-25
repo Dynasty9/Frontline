@@ -1,0 +1,44 @@
+Fifteenth render check: the ground dust under the nuke's stem
+Cinematic, Forward+ (Metal), 25 Dec 2026, Mac (M4 Pro)
+
+after/   commit a52ed9e54 (dines/project-thread-qec7wn-wakes)
+before/  commit d94b67e7a (origin/main): 20c only. The BEFORE of 20b is in review/survey-3 (same commit).
+Rendered at 1728x1080 with seed 3, saved at 1600x1000, JPEG quality 88. 20b shots are about 1 s apart.
+Positions are x,y pixels in the 1600x1000 JPEG. Colours are RGB, averaged over 24x24 pixels of it. crops/ are cut at rendered size (1728x1080).
+
+VERDICTS
+
+1. Clear round window at the foot of the stem (20b shot 0): MUCH FAINTER, NOT QUITE GONE.
+   The dust now runs on under the stem and the left side of the window, (525,545) to (600,640), has closed.
+   A faint curved step is still there low down, from about (610,650) through (800,695) to (900,680). Inside it, at (800,675): 154,142,124. Outside it, at (800,725): 163,149,130. That is about 9 levels; it was 20 at 32297ad84.
+   Easy to miss in play, but it can be found when looked for. No crisp rim. Not seen in shots 1 and 2.
+
+2. Green patch at ground zero (20b): STILL THERE.
+   A disc of light green grass with five or so dark bushes, about (670,400) to (935,615), with a ragged but plainly round lower edge at y 610.
+   At (790,575): 154,147,122, the same as at 32297ad84 (152,147,122). It is still the first thing the eye finds in shot 0. Fainter but visible in shots 1 and 2.
+   The dust passes over it but is too thin to hide it. It looks like ground that the blast did not scorch, so it is probably a matter of the ground and not of the dust. Cause not looked into.
+
+3. Is the dust even under the stem (20b)? MOSTLY.
+   Apart from the faint step in 1 it runs on without a hole. Shots 1 and 2 thin out in soft, torn patches with no rim.
+   As before: the dark red block across the top of shot 0, (500,0) to (1000,130), and the neat rubble rings, (377,403), (1284,608).
+
+4. From far off (20c): THE CAP LOOKS WHOLE; THE STEM CANNOT BE JUDGED.
+   The cap is full and billowing, with no holes or cuts. The camera looks down steeply, so the cap hides the stem and its foot completely.
+   Whether the stem stands in the dust or hovers is therefore NOT SHOWN. It needs a flatter camera.
+   20c looks the same before and after, by eye. The faults below are in both, so this branch did not cause them:
+   a. A near-black band on the ground outside the dust ring with a hard, saw-toothed edge and square corners: right (1350,270) to (1515,690), left (90,755) and (180,335), and a loose sliver at (92,580). The worst fault in this view.
+   b. The thin dust inside the ring is drawn in stepped, combed lines, like contour lines: (450,850), (700,740), (1000,740). The ring itself has fine ripples, (210,480), (1390,560).
+   c. A curved step in the dust under the cap, (610,650) through (800,720) to (980,650).
+
+LOGS
+SCRIPT ERROR: none. SHADER ERROR: none. All three renders and both imports searched. All ended with exit code 0.
+The renders print the engine's leak messages as the program closes ("resources still in use", "RID allocations ... leaked"), on main too.
+
+PAIRS (pairs/, 1600x900, JPEG quality 80): 20b shot 0, 1280x720 from (160,180) of the 1600x1000 JPEG, the same cut before (survey-3) and after (now).
+The green patch shows in the after picture; in the before picture the tan disc covers it.
+
+EXACT COMMANDS, one at a time from the repo root, after checking out the commit and running: $GODOT --headless --path . --import
+FOLDER is the output folder; GODOT is the path of the Godot 4.8 program.
+20b-nuke-day (a52ed9e54): python3 tools/machine_queue.py run render --label "fifteenth 20b-nuke-day" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/20b-nuke-day.png --shots=3 --shot-every=1 --scenario=nuke --mood=day --focus=0,-40 --zoom=120 --shot-at=20 --quit-after=23
+20c-nuke-far (a52ed9e54): python3 tools/machine_queue.py run render --label "fifteenth 20c-nuke-far" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/20c-nuke-far.png --shots=1 --shot-every=1 --scenario=nuke --mood=day --focus=0,-40 --zoom=420 --shot-at=20 --quit-after=23
+20c-nuke-far before (d94b67e7a): python3 tools/machine_queue.py run render --label "fifteenth 20c-before-nuke-far" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/20c-before-nuke-far.png --shots=1 --shot-every=1 --scenario=nuke --mood=day --focus=0,-40 --zoom=420 --shot-at=20 --quit-after=23
