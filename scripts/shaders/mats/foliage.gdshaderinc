@@ -103,7 +103,7 @@ void fragment() {
 			vec3 cell = floor(lpos / grid);
 			float draw = fract(52.9829189 * fract(dot(cell, vec3(0.06711056, 0.00583715, 0.0317931))));
 			float texels = max(length(dFdx(UV)), length(dFdy(UV))) * float(textureSize(leaf_texture, 0).y);
-			float kept = mix(0.1 + 0.85 * draw, 0.05 + 0.45 * draw, smoothstep(8.0, 24.0, texels));
+			float kept = mix(0.1 + 0.85 * draw, 0.05 + 0.45 * draw, smoothstep(45.0, 120.0, texels));
 			cut = mix(0.35, kept, smoothstep(1.0, 3.2, texels));
 		}
 		if (photo.a < cut) { discard; }
