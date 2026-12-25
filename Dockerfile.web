@@ -10,6 +10,12 @@ COPY native ./native
 COPY tools/build_native.py ./tools/
 RUN python3 tools/build_native.py --web
 
+# (only what it made, laid out as the stage above has it: viewer.yml keeps this
+# between CI's runs and hands it to the build in place of that stage)
+FROM scratch AS native-files
+COPY --from=native /src/bin/native /src/bin/native
+COPY --from=native /src/frontline_sim.gdextension /src/
+
 FROM debian:bookworm-slim AS viewer
 ARG GODOT_VERSION=4.8
 # A mirror that stalls is given up on in 30 s and tried again, rather than
