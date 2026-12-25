@@ -1,7 +1,7 @@
 """Export the website's browser build as a small game and the packs it fetches when asked.
 
 A browser downloads a whole pack before the game starts, and nearly all of the
-game's is photographs: ground, town walls, foliage, explosion clouds, the sky,
+game's is photographs: ground, town walls, foliage, explosion clouds, sky, waves,
 the soldiers. One vehicle on the Field Manual's stage shows none of them but
 its own body's, for which half the detail or less does. So
 the website's build carries those folders' textures as thumbnails, which keeps
@@ -9,7 +9,8 @@ every script loading as it does, and the real ones go beside it as packs of
 their own (tools/web_packs.gd) with the characters (infantry.zip). The page
 fetches the ones its address asks for before the game starts
 (viewer_manifest.py), and the game mounts them over the thumbnails
-(InfantryAssets).
+(InfantryAssets). The soundtrack is left out too, and served beside the game
+as it is: the game fetches a piece when it first wants to play it (music.gd).
 
     python3 .github/scripts/viewer_build.py OUT [--godot PATH] [--keep]
 
@@ -28,7 +29,9 @@ import sys
 
 root = pathlib.Path(__file__).resolve().parents[2]
 # the packs, and the folder each one's textures come from (InfantryAssets.WEB_PACKS)
-PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/foliage", "vfx": "assets/vfx", "sky": "assets/sky", "vehicles": "assets/vehicles", "rooms": "assets/rooms"}
+PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/foliage", "vfx": "assets/vfx", "sky": "assets/sky", "vehicles": "assets/vehicles", "rooms": "assets/rooms", "water": "assets/water"}
+# the recordings the game fetches one at a time from music/ (music.gd)
+MUSIC = "assets/audio/music"
 # how wide a thumbnail is: enough to give a surface its colour
 THUMBNAIL = 64
 # What the stage does show stays legible: the vehicles' own pictures (the rest
@@ -56,6 +59,10 @@ def godot(*arguments):
 godot("-s", "tools/web_packs.gd", "--", str(out), *(f"{name}={folder}" for name, folder in PACKS.items()))
 shutil.copyfile(root / "assets/infantry/infantry.zip", out / "infantry.zip")
 
+(out / "music").mkdir(exist_ok=True)
+for recording in (root / MUSIC).glob("*.mp3"):
+    shutil.copyfile(recording, out / "music" / recording.name)
+
 changed = {}
 try:
     for name, folder in PACKS.items():
@@ -67,13 +74,16 @@ try:
                 assert "process/size_limit=0" in text, f"{settings} already limits its size"
                 changed[settings] = text
                 settings.write_text(text.replace("process/size_limit=0", f"process/size_limit={width}"))
-    # the characters go beside the game, not in it
+    # the characters and the soundtrack go beside the game, not in it
     presets = root / "export_presets.cfg"
     text = presets.read_text()
     web = re.search(r'name="Web".*?include_filter="assets/infantry/\*\.zip"', text, re.S)
     assert web and "[preset." not in web[0], "The Web preset no longer includes the characters by name"
     changed[presets] = text
-    presets.write_text(text[: web.end() - len('assets/infantry/*.zip"')] + '"' + text[web.end() :])
+    rest = text[web.end() :]
+    assert rest.startswith('\nexclude_filter="'), "The Web preset no longer says what it leaves out next"
+    start = web.end() - len('assets/infantry/*.zip"')
+    presets.write_text(text[:start] + '"' + rest.replace('exclude_filter="', f'exclude_filter="{MUSIC}/*, ', 1))
     godot("--import")
     godot("--export-release", "Web", str(out / "index.html"))
 finally:

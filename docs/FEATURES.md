@@ -2980,7 +2980,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   theme for piano, solo horn and strings. A battle plays quiet pieces while little is happening and combat pieces once
   the fighting is hot; it goes back to the quiet ones when the fighting dies down or a combat piece has played
   through, and between quiet pieces it rests and leaves the battlefield to the wind. Victory and defeat each have a
-  short piece of their own.
+  short piece of their own. On the website each piece is downloaded when it's first played.
 - Separate volumes for music, effects, ambience and the interface (Settings > Audio).
 - Art direction: minimal modern-military hard-surface. Every box is chamfered so its edges catch the light; the
   palette is muted (low-contrast camo at a realistic scale, near-solid vehicle paint, parkerized gunmetal, faded
