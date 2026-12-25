@@ -215,6 +215,10 @@ vec2 sample_at(vec3 m, float fine, out float dist, out float part) {
 	if (part < 0.5 && fine > 0.0) { n = 0.5 + (mix(noise_at(nq2), n, w) - 0.5) * spread; }
 	// (the dust of the surge is torn about far more than the cap)
 	float base = clamp(-sh.x / soft + (n - 0.5) * (part > 2.5 && part < 3.5 ? 5.0 : (part > 1.5 ? 4.4 : 3.0)) + (part > 2.5 && part < 3.5 ? -0.1 : (part > 1.5 ? 0.1 : 0.45)), 0.0, 1.0);
+	// (the foot of the stem is torn and thins out into the dust it stands in:
+	// solid down to the ground, it was cut there in a disc with a rim like a plate's)
+	float foot = part > 0.5 && part < 1.5 ? 1.0 - smoothstep(4.0, 50.0, m.y) : 0.0;
+	base = clamp(base + foot * ((n - 0.5) * 5.0 - 0.25 - 0.9 * clamp(1.0 + sh.x / (stem_r * 1.2), 0.0, 1.0)), 0.0, 1.0);
 	float dens = base;
 	if (fine > 0.0 && base > 0.0 && base < 1.0) {
 		// (eroded only where it's thin: the edges break into billows, the heart stays solid)
@@ -226,6 +230,13 @@ vec2 sample_at(vec3 m, float fine, out float dist, out float part) {
 	}
 	dens = dens * dens * (3.0 - 2.0 * dens);
 	dens *= part > 5.5 ? 0.025 * pa : part > 4.5 ? 0.05 * pa : part > 3.5 ? 0.5 * pa : (part > 2.5 ? 0.12 * pa : (part > 1.5 ? 0.42 * pa : 1.0));
+	if (foot > 0.0) {
+		dens *= mix(1.0, 0.06, foot);
+		// (and the dust inside the surge's ring runs on under it)
+		float s_in = sd_ellipsoid(m, vec3(surge_R * 0.9, surge_r * 0.55, surge_R * 0.9));
+		float dust = clamp(-s_in / 6.0 + (n - 0.5) * 4.4 + 0.1, 0.0, 1.0);
+		dens = max(dens, dust * dust * (3.0 - 2.0 * dust) * 0.3 * surge_in);
+	}
 	// the shock front's shell: a thin white skin of condensed air racing out
 	if (shell_a > 0.0) {
 		float sd = abs(length(m - vec3(0.0, 6.0, 0.0)) - shell_r) - 3.0;
