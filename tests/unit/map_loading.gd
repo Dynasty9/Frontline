@@ -45,8 +45,7 @@ func _put(w: World, id: int, kind: String, pos: Vector3, yaw: float, size: Vecto
 ## What the routes hold of every cell.
 func _weighed(nav: Nav) -> Array:
 	return [nav.ikind.duplicate(), nav.vkind.duplicate(), nav.tkind.duplicate(), nav.inf.solid.duplicate(), nav.inf.weight.duplicate(),
-		nav.veh.solid.duplicate(), nav.veh.weight.duplicate(), nav.tracked.solid.duplicate(), nav.tracked.weight.duplicate(),
-		nav.hnav_i._solid.duplicate(), nav.hnav_i._weight.duplicate(), nav.hnav_v._solid.duplicate(), nav.hnav_v._weight.duplicate()]
+		nav.veh.solid.duplicate(), nav.veh.weight.duplicate(), nav.tracked.solid.duplicate(), nav.tracked.weight.duplicate()]
 
 
 func test_a_map_weighed_once_at_the_end_is_as_each_cell_weighed_afresh() -> void:
@@ -174,8 +173,6 @@ func test_graphs_handed_their_points_whole_are_those_built_call_by_call() -> voi
 	by_call.graphs = [AStar3D.new(), AStar3D.new(), AStar3D.new()]
 	by_call.g_team = [by_call.graphs[1], by_call.graphs[2]]
 	for h: HNav in [marked, calm, by_call]:
-		h._solid = w.nav.inf.solid
-		h._weight = w.nav.inf.weight
 		if h != calm:
 			h.danger[0] = danger
 		h.build()

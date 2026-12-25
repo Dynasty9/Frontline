@@ -67,17 +67,30 @@ func test_the_route_graphs_follow_a_building_going_up_and_coming_down() -> void:
 	w.nav.add_structure(wall)
 	assert(w.nav.inf.is_point_solid(c), "The wall's cell is blocked on the grid")
 	assert(h.ver[ci] > before and h.dirty.has(ci), "and its cluster is to be linked again")
-	_mirrors_match(w.nav)
+	_all_told(w.nav)
 	w.nav.remove_structure(wall)
 	assert(not w.nav.inf.is_point_solid(c), "Taken down, the cell is open again")
-	_mirrors_match(w.nav)
+	_all_told(w.nav)
 
 
-## Every cell of every route graph's copy is what its grid holds.
-func _mirrors_match(nav: Nav) -> void:
+## The route graphs have been told of every cell their grids changed.
+func _all_told(nav: Nav) -> void:
 	for h: HNav in [nav.hnav_i, nav.hnav_v, nav.hnav_t]:
-		var g: NavRaster = h.grid
-		for i in Nav.N * Nav.N:
-			var c := Vector2i(i % Nav.N, i / Nav.N)
-			assert((h._solid[i] != 0) == g.is_point_solid(c), "The graph's copy of cell %d is as shut as the grid's" % i)
-			assert(h._weight[i] == g.get_point_weight_scale(c), "and as heavy")
+		assert(h.grid.changed.is_empty(), "%d cells changed that the graph wasn't told of" % h.grid.changed.size())
+
+
+func test_a_cell_holds_whatever_stands_in_it_and_gives_each_up_in_turn() -> void:
+	var nav := _small_world().nav
+	nav._put_in(70, 5, Nav.LOW, Nav.SOLID)
+	eq(Nav._worst(nav.cell_objs[70]), Nav.LOW << 2 | Nav.SOLID, "One thing's own kinds")
+	nav._put_in(70, 900000, Nav.SOLID, Nav.FREE)
+	nav._put_in(70, 6, Nav.SLOW, Nav.SLOW)
+	nav._put_in(70, 900000, Nav.LOW, Nav.LOW)
+	eq(nav._standing_in(70).size(), 4, "A third and a fourth are kept too")
+	eq(Nav._worst(nav.cell_objs[70]), Nav.SOLID << 2 | Nav.SOLID, "The worst of them all")
+	nav._take_out(70, 900000)
+	eq(nav._standing_in(70), PackedInt64Array([Nav._packed(5, Nav.LOW, Nav.SOLID), Nav._packed(6, Nav.SLOW, Nav.SLOW)]), "Both parts of one building go together")
+	nav._take_out(70, 5)
+	eq(Nav._worst(nav.cell_objs[70]), Nav.SLOW << 2 | Nav.SLOW, "The one that's left")
+	nav._take_out(70, 6)
+	check(not nav.cell_objs.has(70), "And then the cell is empty")
