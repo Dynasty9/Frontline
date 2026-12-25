@@ -1287,10 +1287,10 @@ func _simulate(dt: float) -> void:
 		recording.before_tick()
 	replication.flush()
 	tp = _p("network", tp)
+	nav.take_paths()
+	tp = _p("pathing", tp)
 	nav.update_hier()
 	tp = _p("navigation rebuild", tp)
-	nav.process_paths()
-	tp = _p("pathing", tp)
 	_rebuild_uhash()
 	tp = _p("spatial hash", tp)
 	combat.land_cannon_rounds()
@@ -1349,6 +1349,8 @@ func _simulate(dt: float) -> void:
 		_reveal_t = 0.4
 		replication.reveal_pass()
 	tp = _p("team + reveal", tp)
+	nav.send_paths()  # (searched for while the next tick is waited for: see Nav)
+	_p("route orders", tp)
 	_note_tick_cost(t0, dt)
 
 

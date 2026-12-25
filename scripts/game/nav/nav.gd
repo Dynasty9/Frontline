@@ -46,6 +46,7 @@ var _path_head := 0
 var _path_ticks := 0  # process_paths calls so far (a job's retry waits count in them)
 var path_queue_peak := 0
 var path_wait_max_ms := 0.0
+var path_wait_max_ticks := 0
 var path_cache_hits := 0
 var _route_cache := {}
 const ROUTE_CACHE_LIMIT := 128
@@ -72,12 +73,14 @@ func request_path(unit: Entity, destination: Vector3, vehicle: bool, team: int, 
 		return
 	if not _path_jobs.has(id):
 		_path_order.append(id)
-	_path_jobs[id] = [weakref(unit), destination, vehicle, team, care, done, Time.get_ticks_msec(), tracks, 0, 0]
+	_sent.erase(id)
+	_path_jobs[id] = [weakref(unit), destination, vehicle, team, care, done, Time.get_ticks_msec(), tracks, 0, 0, _path_ticks]
 	path_queue_peak = maxi(path_queue_peak, _path_jobs.size())
 
 
 func cancel_path(id: int) -> void:
 	_path_jobs.erase(id)
+	_sent.erase(id)
 
 
 ## Routes planned a tick: a few as a rule, more while men stand waiting for
@@ -125,7 +128,7 @@ func process_paths(max_jobs := -1) -> void:
 			_path_jobs[id] = job
 			_path_order.append(id)
 			continue
-		path_wait_max_ms = maxf(path_wait_max_ms, Time.get_ticks_msec() - int(job[6]))
+		_note_wait(job)
 		var hits := path_cache_hits
 		var result := find_path(unit.position, job[1], job[2], job[3], job[4], job[7])
 		count += 1
@@ -134,18 +137,220 @@ func process_paths(max_jobs := -1) -> void:
 		if result.is_empty() and hierarchy.has_work():
 			# Missing edges during rebuilding do not mean unreachable. Retry
 			# later, while unaffected orders can still make progress.
-			job[8] = _path_ticks + mini(1 << int(job[9]), NO_WAY_RETRY_MAX_TICKS)
-			job[9] = int(job[9]) + 1
-			_path_jobs[id] = job
-			_path_order.append(id)
+			_try_again(id, job)
 			continue
 		(job[5] as Callable).call(result)
+	_trim_order()
+
+
+func _note_wait(job: Array) -> void:
+	path_wait_max_ms = maxf(path_wait_max_ms, Time.get_ticks_msec() - int(job[6]))
+	path_wait_max_ticks = maxi(path_wait_max_ticks, _path_ticks - int(job[10]))
+
+
+## No way yet, but the graph has repairs waiting: back in the queue, for later.
+func _try_again(id: int, job: Array) -> void:
+	job[8] = _path_ticks + mini(1 << int(job[9]), NO_WAY_RETRY_MAX_TICKS)
+	job[9] = int(job[9]) + 1
+	_path_jobs[id] = job
+	_path_order.append(id)
+
+
+## Drops the part of the queue already gone through.
+func _trim_order() -> void:
 	if _path_head == _path_order.size():
 		_path_order.clear()
 		_path_head = 0
 	elif _path_head >= 1024:
 		_path_order = _path_order.slice(_path_head)
 		_path_head = 0
+
+
+# --- routes searched for between ticks ----------------------------------------------
+#
+# A tick's last act hands the routes asked for to the native planner
+# (send_paths), whose threads search while the host waits for its next tick,
+# and the next tick begins by taking them back (take_paths), finishing any not
+# done. A route is never handed over early or late, so a battle plays out the
+# same on any computer. Without the extension the routes are searched here
+# instead, a few a tick (process_paths).
+
+## The most a tick sends: a route counts one, and one more for every
+## PATH_COST_METRES it runs. (A whole army ordered off at once is on its way
+## in a few ticks. Where there's no idle thread to search on, the browser, a
+## tick has to do them all itself, so it sends fewer.)
+static var SENT_PER_TICK := 24 if OS.has_feature("nothreads") else 64
+## Routes this long are looked for among those already found (_route_cache),
+## and one of a tick's several alike is searched for before the rest: a squad
+## sent across the map goes by one search, not eight.
+const SHARED_METRES := 128.0
+const ROUTE_NO_WAY := 0  # (the planner's answers: see route_planner.rs)
+const ROUTE_ROUGH := 2
+const ROUTE_ASK := 3
+var _planner: RefCounted = null
+var _sent := {}  # unit's id -> the job sent for it, till take_paths (gone if he's been given another order)
+var _sent_order: Array[Array] = []  # [id, job, its number with the planner or its answer, the free cell a blocked start sets off by, its cache key]
+var _told := PackedInt32Array()  # cells changed since the planner was last told
+var _tell_all := true
+
+
+## Hands the routes waiting to the planner, those asked for first going first.
+func send_paths() -> void:
+	if _planner == null or _path_jobs.is_empty():
+		return
+	_tell_planner()
+	var points := 0
+	var number := 0
+	var keys := {}
+	var end := _path_order.size()
+	while _path_head < end and points < SENT_PER_TICK:
+		var id := _path_order[_path_head]
+		_path_head += 1
+		var job: Array = _path_jobs.get(id, [])
+		_path_jobs.erase(id)
+		if job.is_empty():
+			continue
+		var unit: Entity = job[0].get_ref()
+		if unit == null or unit.gone:
+			continue
+		var h: HNav = hnav_t if job[7] else (hnav_v if job[2] else hnav_i)
+		if _path_ticks < int(job[8]) and h.has_work():
+			_path_jobs[id] = job
+			_path_order.append(id)
+			continue
+		var sent: Array = [id, job, number, null, ""]
+		if not _send(unit.position, h, sent, keys):
+			# (one just like it goes this tick: his can follow it)
+			_path_jobs[id] = job
+			_path_order.append(id)
+			continue
+		_note_wait(job)
+		points += 1
+		if sent[2] is int:
+			number += 1
+			points += int(Defs.flat(unit.position - (job[1] as Vector3)).length() / PATH_COST_METRES)
+		_sent[id] = job
+		_sent_order.append(sent)
+	_trim_order()
+	_planner.call("start")
+
+
+## Works out a route's two ends and hands it to the planner, or puts its
+## answer in sent[2] where that takes no search. False: not this tick.
+func _send(from: Vector3, h: HNav, sent: Array, keys: Dictionary) -> bool:
+	var job: Array = sent[1]
+	var to: Vector3 = job[1]
+	var vehicle: bool = job[2]
+	var tracks: bool = job[7]
+	var g: NavRaster = h.grid
+	var a := cell_of(from)
+	var from_exact := not g.is_point_solid(a)
+	if not from_exact:
+		# (by a free cell he can step to, on his own side of the wall: see _find_path)
+		var by := _free_start(g, a, from, vehicle, tracks)
+		if by != a:
+			sent[3] = by
+			a = by
+		else:
+			a = _nearest_free(g, a)
+	var b := cell_of(to)
+	var end_exact := not g.is_point_solid(b)
+	if not end_exact:
+		b = _nearest_free(g, b)
+	if g.is_point_solid(a) or g.is_point_solid(b) or g.disconnected(a, b):
+		sent[2] = PackedVector3Array()
+		return true
+	var last_step := end_exact or can_step(center(b), to, vehicle, tracks)
+	if a == b:
+		sent[2] = PackedVector3Array([to if last_step else center(b)])
+		return true
+	var team: int = job[3]
+	var policy := team if float(job[4]) > 0.0 and team >= 0 and team < 2 else -1
+	if end_exact and from.distance_squared_to(to) >= SHARED_METRES * SHARED_METRES:
+		var key := _cache_key(h, policy, a, b)
+		var shared := _shared_route(key, from, to, vehicle, tracks)
+		if not shared.is_empty():
+			sent[2] = shared
+			return true
+		if keys.has(key):
+			return false
+		keys[key] = true
+		sent[4] = key
+	var ca := h.cluster_of(a)
+	var cb := h.cluster_of(b)
+	var by_a := 1.0
+	var by_b := 1.0
+	if policy >= 0:
+		by_a += float(h.danger[policy][ca])
+		by_b += float(h.danger[policy][cb])
+	var ending := 0
+	if not end_exact:
+		ending = 2 if last_step and Defs.flat(center(b) - to).length() < 1.7 else 1
+	_planner.call("add", 2 if tracks else (1 if vehicle else 0), h.graphs[policy + 1], from, to, a, b, from_exact, ending,
+		PackedInt64Array(h.cl_nodes[ca] as Array), PackedInt64Array(h.cl_nodes[cb] as Array), by_a, by_b)
+	return true
+
+
+## Takes back the routes sent last tick and gives them to those who asked, in
+## the order they were sent.
+func take_paths() -> void:
+	if _planner == null:
+		process_paths()
+		return
+	_path_ticks += 1
+	if _sent_order.is_empty():
+		return
+	var answers: PackedByteArray = _planner.call("finish")
+	var taken := _sent_order
+	_sent_order = []
+	for sent: Array in taken:
+		var id: int = sent[0]
+		var job: Array = sent[1]
+		if not is_same(_sent.get(id), job):
+			continue  # (he's been told otherwise since)
+		_sent.erase(id)
+		var unit: Entity = job[0].get_ref()
+		if unit == null or unit.gone:
+			continue
+		var h: HNav = hnav_t if job[7] else (hnav_v if job[2] else hnav_i)
+		var route: PackedVector3Array = sent[2] if sent[2] is PackedVector3Array else _planned(sent, answers[sent[2]], unit, h)
+		if route.is_empty() and h.has_work():
+			_try_again(id, job)
+			continue
+		(job[5] as Callable).call(route)
+
+
+## The planner's answer to a route sent, finished off where only the scripts can.
+func _planned(sent: Array, answer: int, unit: Entity, h: HNav) -> PackedVector3Array:
+	var job: Array = sent[1]
+	var vehicle: bool = job[2]
+	var tracks: bool = job[7]
+	if answer == ROUTE_ASK:
+		return find_path(unit.position, job[1], vehicle, job[3], job[4], tracks)
+	if answer == ROUTE_NO_WAY:
+		return PackedVector3Array()
+	var route: PackedVector3Array = _planner.call("points", sent[2])
+	if answer == ROUTE_ROUGH:
+		route = _smooth(route, vehicle, tracks)
+	if sent[3] != null and not can_step(unit.position, route[0], vehicle, tracks):
+		route.insert(0, center(sent[3]))
+	if sent[4] != "" and not h.has_work():
+		_keep_route(sent[4], route)
+	return route
+
+
+func _tell_planner() -> void:
+	if not _tell_all and _told.is_empty():
+		return
+	var ground := terrain.base if terrain else PackedByteArray()
+	var trenches := terrain.trench if terrain else PackedByteArray()
+	var cells := [inf.solid, inf.weight, veh.solid, veh.weight, tracked.solid, tracked.weight, ikind, vkind, tkind, ground, trenches, heat]
+	if _tell_all:
+		_planner.call("reset", N, H, HNav.C, cells)
+	else:
+		_planner.call("tell", _told, cells)
+	_tell_all = false
+	_told.clear()
 
 
 func _init() -> void:
@@ -459,6 +664,9 @@ func finalize() -> void:
 		var task := WorkerThreadPool.add_group_task(func(g: int) -> void: grids[g].build_regions(), grids.size(), -1, true, "Nav: regions")
 		HNav.build_all([hnav_i, hnav_v, hnav_t])
 		World.wait_group(task)
+	if ClassDB.class_exists("RoutePlanner") and not OS.has_environment("FL_GD_PATHS"):
+		_planner = ClassDB.instantiate("RoutePlanner")
+		_tell_planner()  # (the whole map, 40 ms: while it's loading, not in the first tick)
 
 
 ## A tick's share of route repairs, in HNav.update's work points: a few
@@ -614,6 +822,8 @@ func _recompute(idx: int) -> void:
 	vkind[idx] = vk
 	tkind[idx] = tk
 	step_cells.set_cell(idx, ik, vk, tk, b, heat[idx] > 0)  # (sync_cell, the ground read once)
+	if not _tell_all:
+		_told.append(idx)
 	var c := Vector2i(idx % N, idx / N)
 	var ti := terrain.nav_weight(idx, false) if terrain else 1.0
 	var tv := terrain.nav_weight(idx, true) if terrain else 1.0
@@ -870,21 +1080,12 @@ func _route(from: Vector3, to: Vector3, vehicle: bool, team: int, care: float, t
 		return out
 	var ids: Array[Vector2i] = []
 	var h: HNav = hnav_t if tracks else (hnav_v if vehicle else hnav_i)
-	var graph := 2 if tracks else (1 if vehicle else 0)
 	var policy := team if care > 0.0 and team >= 0 and team < 2 else -1
-	# One side's changing threat picture does not invalidate the other side's
-	# routes, or a short move that never considered danger in the first place.
-	var danger_version: int = h.danger_revision[policy] if policy >= 0 else 0
-	var cache_key := "%d:%d:%d:%d:%d:%d:%d:%d" % [graph, policy, h.terrain_revision, danger_version, a.x / 32, a.y / 32, b.x / 32, b.y / 32]
-	if end_exact and _route_cache.has(cache_key):
-		var cached: PackedVector3Array = _route_cache[cache_key]
-		var last_from: Vector3 = from if cached.size() == 1 else cached[cached.size() - 2]
-		var first_to: Vector3 = to if cached.size() == 1 else cached[0]
-		if _line_free(from, first_to, vehicle, tracks) and _line_free(last_from, to, vehicle, tracks):
-			var reused := cached.duplicate()
-			reused[reused.size() - 1] = Vector3(to.x, 0, to.z)
-			path_cache_hits += 1
-			return reused
+	var cache_key := _cache_key(h, policy, a, b)
+	if end_exact:
+		var shared := _shared_route(cache_key, from, to, vehicle, tracks)
+		if not shared.is_empty():
+			return shared
 	if h and h.built:
 		ids = _hier_path(h, g, a, b, team, care)
 	else:
@@ -896,7 +1097,7 @@ func _route(from: Vector3, to: Vector3, vehicle: bool, team: int, care: float, t
 			ids = h.local_grid(h.cluster_of(a)).get_id_path(a, b)
 	if ids.is_empty():
 		return out
-	var pts: Array = []
+	var pts := PackedVector3Array()
 	for c in ids:
 		pts.append(center(c))
 	if ids[0] == a and cell_of(from) == a and pts.size() > 1:
@@ -909,7 +1110,17 @@ func _route(from: Vector3, to: Vector3, vehicle: bool, team: int, care: float, t
 	elif not end_exact and ids[ids.size() - 1] == b and Defs.flat(center(b) - to).length() < 1.7 and can_step(center(b), to, vehicle, tracks):
 		# goal sits in a padded cell next to a wall (e.g. a cover spot): finish with a short direct step
 		pts.append(Vector3(to.x, 0.0, to.z))
-	# string-pull smoothing through free cells
+	out = _smooth(pts, vehicle, tracks)
+	# Nearby members can follow the same corridor. Check their own first and
+	# last legs, and discard every cached route when terrain or danger changes.
+	if end_exact and not out.is_empty() and not h.has_work():
+		_keep_route(cache_key, out)
+	return out
+
+
+## String-pulls a route from cell to cell through free ground.
+func _smooth(pts: PackedVector3Array, vehicle: bool, tracks: bool) -> PackedVector3Array:
+	var out := PackedVector3Array()
 	var i := 0
 	var last := pts.size() - 1
 	while i < last:
@@ -918,13 +1129,37 @@ func _route(from: Vector3, to: Vector3, vehicle: bool, team: int, care: float, t
 			j -= 1
 		out.append(pts[j])
 		i = j
-	# Nearby members can follow the same corridor. Check their own first and
-	# last legs, and discard every cached route when terrain or danger changes.
-	if end_exact and not out.is_empty() and not h.has_work():
-		if _route_cache.size() >= ROUTE_CACHE_LIMIT:
-			_route_cache.erase(_route_cache.keys()[0])
-		_route_cache[cache_key] = out
 	return out
+
+
+## What a route kept for others to follow is kept by. One side's changing
+## threat picture does not invalidate the other side's routes, or a short move
+## that never considered danger in the first place (policy -1).
+func _cache_key(h: HNav, policy: int, a: Vector2i, b: Vector2i) -> String:
+	var graph := 2 if h == hnav_t else (1 if h == hnav_v else 0)
+	var danger_version: int = h.danger_revision[policy] if policy >= 0 else 0
+	return "%d:%d:%d:%d:%d:%d:%d:%d" % [graph, policy, h.terrain_revision, danger_version, a.x / 32, a.y / 32, b.x / 32, b.y / 32]
+
+
+func _keep_route(key: String, route: PackedVector3Array) -> void:
+	if _route_cache.size() >= ROUTE_CACHE_LIMIT:
+		_route_cache.erase(_route_cache.keys()[0])
+	_route_cache[key] = route
+
+
+## A route kept under `key`, if he can join it and leave it for his own place (else empty).
+func _shared_route(key: String, from: Vector3, to: Vector3, vehicle: bool, tracks: bool) -> PackedVector3Array:
+	if not _route_cache.has(key):
+		return PackedVector3Array()
+	var kept: PackedVector3Array = _route_cache[key]
+	var last_from: Vector3 = from if kept.size() == 1 else kept[kept.size() - 2]
+	var first_to: Vector3 = to if kept.size() == 1 else kept[0]
+	if not _line_free(from, first_to, vehicle, tracks) or not _line_free(last_from, to, vehicle, tracks):
+		return PackedVector3Array()
+	var reused := kept.duplicate()
+	reused[reused.size() - 1] = Vector3(to.x, 0, to.z)
+	path_cache_hits += 1
+	return reused
 
 
 ## Abstract route, then each leg refined on the cluster's own small grid.
@@ -1187,9 +1422,12 @@ func _plen(p: Array[Vector2i]) -> float:
 ## directly calls it after.
 func sync_cell(idx: int) -> void:
 	step_cells.set_cell(idx, ikind[idx], vkind[idx], tkind[idx], terrain.base[idx] if terrain and not terrain.base.is_empty() else -1, heat[idx] > 0)
+	if not _tell_all:
+		_told.append(idx)
 
 
 func _reset_cells() -> void:
+	_tell_all = true
 	step_cells.reset(N, H, ikind, vkind, tkind, terrain.base if terrain else PackedByteArray(), heat)
 
 

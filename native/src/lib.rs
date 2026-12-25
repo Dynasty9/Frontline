@@ -10,6 +10,7 @@ mod landform_rows;
 mod nav_cells;
 mod probe_voxels;
 mod route_graph;
+mod route_planner;
 mod side_intel;
 mod side_sight;
 mod sight_lines;

@@ -89,13 +89,14 @@ impl Open {
 /// cluster's edge needs no check of its own: `wide` cells a row, the cluster's
 /// own from (1, 1) (see `at`). Each thing known of a cell has a list of its
 /// own, so the eight round a cell are read side by side.
-struct Grid {
+pub(crate) struct Grid {
     c: usize,
     wide: usize,
     weight: Vec<f32>,
     solid: Vec<bool>,
     ways: Vec<u8>, // the neighbours it can be left for (a bit each, as AROUND lists them)
     g: Vec<f32>,   // the cost of the way found here so far (or UNREACHED, or CLOSED)
+    reached: Vec<f32>, // (flood's)
     prev: Vec<u32>,
     slot: Vec<u32>, // where in `open` it is (Godot looks for it; the same place, found at once)
     open: Vec<Open>,
@@ -130,7 +131,7 @@ fn apart(a: &[u64], b: &[u64]) -> bool {
 }
 
 impl Grid {
-    fn new(c: usize) -> Self {
+    pub(crate) fn new(c: usize) -> Self {
         let wide = c + 2;
         let n = wide * wide;
         Grid {
@@ -140,6 +141,7 @@ impl Grid {
             solid: vec![true; n],
             ways: vec![0; n],
             g: vec![UNREACHED; n],
+            reached: vec![UNREACHED; n],
             prev: vec![0; n],
             slot: vec![0; n],
             open: Vec::with_capacity(n),
@@ -152,7 +154,7 @@ impl Grid {
 
     /// Where the cluster's cell (x, z) is kept.
     #[inline(always)]
-    fn at(&self, x: usize, z: usize) -> usize {
+    pub(crate) fn at(&self, x: usize, z: usize) -> usize {
         (z + 1) * self.wide + x + 1
     }
 
@@ -163,7 +165,7 @@ impl Grid {
     }
 
     /// Takes the cluster's ground from the whole map's, `side` cells across.
-    fn load(&mut self, solid: &[u8], weight: &[f32], side: usize, x0: usize, z0: usize) {
+    pub(crate) fn load(&mut self, solid: &[u8], weight: &[f32], side: usize, x0: usize, z0: usize) {
         for z in 0..self.c {
             let row = (z0 + z) * side + x0;
             let to = self.at(0, z);
@@ -292,9 +294,35 @@ impl Grid {
     /// AStarGrid2D._solve from a to b (a != b, both open): whether it
     /// reaches b, the way back from it in `prev`.
     fn solve(&mut self, a: usize, b: usize) -> bool {
+        self.spread_from::<false>(a, b)
+    }
+
+    /// What it costs from the open cell a to every cell of the cluster, by
+    /// one search that goes on until there's nowhere left: ask `reached`.
+    pub(crate) fn flood(&mut self, a: usize) {
+        self.reached.fill(UNREACHED);
+        self.spread_from::<true>(a, 0);
+    }
+
+    /// The cost of getting to cell b, as the last flood found it, or NO_WAY.
+    pub(crate) fn reached(&self, b: usize) -> f64 {
+        let cost = self.reached[b];
+        if cost == UNREACHED {
+            NO_WAY
+        } else {
+            f64::from(cost)
+        }
+    }
+
+    /// solve, or with ALL flood (b is then the rim's first cell, never reached).
+    #[inline(always)]
+    fn spread_from<const ALL: bool>(&mut self, a: usize, b: usize) -> bool {
         let w = self.wide;
         let (bx, by) = self.place(b);
         let left_from = |x: i32, y: i32| -> f32 {
+            if ALL {
+                return 0.0;
+            }
             let dx = (bx - x).abs() as f32;
             let dy = (by - y).abs() as f32;
             OCTILE * dx.min(dy) + dx.max(dy)
@@ -314,6 +342,9 @@ impl Grid {
             self.pop_heap();
             let g = self.g[p];
             self.g[p] = CLOSED;
+            if ALL {
+                self.reached[p] = g;
+            }
             if self.watch {
                 self.mark(p);
             }
@@ -353,6 +384,24 @@ impl Grid {
             }
         }
         false
+    }
+
+    /// The cells of the way from a to b (a != b, both open), as places in the
+    /// cluster; none where there's no way.
+    pub(crate) fn way(&mut self, a: usize, b: usize) -> impl Iterator<Item = (i32, i32)> + '_ {
+        self.path.clear();
+        if self.solve(a, b) {
+            let mut at = b;
+            while at != a {
+                self.path.push(at as u32);
+                at = self.prev[at] as usize;
+            }
+            self.path.push(a as u32);
+        }
+        self.path.iter().rev().map(|&cell| {
+            let (x, z) = self.place(cell as usize);
+            (x - 1, z - 1)
+        })
     }
 
     /// The cost of the way solve found from a to b.
@@ -479,20 +528,7 @@ impl ClusterCosts {
         let grid = self.leg_grid.as_mut().unwrap();
         grid.load(solid.as_slice(), weight.as_slice(), side, x0, z0);
         let (a, b) = (grid.at(a.0, a.1), grid.at(b.0, b.1));
-        if !grid.solve(a, b) {
-            return out;
-        }
-        grid.path.clear();
-        let mut at = b;
-        while at != a {
-            grid.path.push(at as u32);
-            at = grid.prev[at] as usize;
-        }
-        grid.path.push(a as u32);
-        for &cell in grid.path.iter().rev() {
-            let (x, z) = grid.place(cell as usize);
-            out.push(corner + Vector2i::new(x - 1, z - 1));
-        }
+        out.extend(grid.way(a, b).map(|(x, z)| corner + Vector2i::new(x, z)));
         out
     }
 
