@@ -1334,9 +1334,15 @@ void fragment() {
 				// long after the rain, one more than its neighbour
 				if (hole_water > 0.0) {
 					float level = mix(-0.75, -0.34, smoothstep(0.35, 0.65, texture(detail_tex, p / 29.0 + 0.4).r));
-					float pond = hole_water * smoothstep(level, level - 0.05, hd + (d3 - 0.5) * 0.04) * scar_churn;
-					moss = mix(moss, vec3(0.032, 0.027, 0.019) + air_color * 0.018, pond * 0.92);  // (silt, and the sky lying in it)
-					puddle = max(puddle, pond);
+					float sunk = hd + (d3 - 0.5) * 0.05 + (d2 - 0.5) * 0.04;
+					// (a margin of soaked black mud, the shallows brown with silt,
+					// and the sky lying in what's deep enough to be still)
+					float shore = hole_water * smoothstep(level + 0.16, level + 0.01, sunk) * scar_churn;
+					float pond = hole_water * smoothstep(level + 0.02, level - 0.1, sunk) * scar_churn;
+					moss *= 1.0 - 0.6 * shore;
+					moss_data.y = mix(moss_data.y, 0.42, shore);
+					moss = mix(moss, vec3(0.034, 0.027, 0.018) + air_color * 0.012 * pond, pond * 0.9);
+					puddle = max(puddle, pond * pond);
 				}
 			}
 		}

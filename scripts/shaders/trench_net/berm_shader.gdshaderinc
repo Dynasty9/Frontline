@@ -25,7 +25,8 @@ void fragment() {
 	vec4 surface = mix(soil_surface, texture(earth_surfaces, vec3(wpos.xz * 0.4, 6.0)), grass);
 	vec3 col = mix(soil, turf * (1.0 - wet * 0.45), grass);
 	// (fresh spoil runs out into the churned black earth round it, no turf on it yet)
-	col = mix(col, vec3(0.058, 0.045, 0.031) * (0.6 + 0.8 * torn), fresh * smoothstep(0.3, 0.95, edge + (patches - 0.5) * 0.5) * 0.9);
+	col *= 1.0 - 0.22 * fresh;
+	col = mix(col, vec3(0.06, 0.046, 0.032) * (0.6 + 0.8 * torn), fresh * smoothstep(0.18, 0.74, edge + (patches - 0.5) * 0.45 + (torn - 0.5) * 0.2) * 0.95);
 	// in snow the old, grassed-over spoil and the tops of the banks lie white;
 	// the fresh-dug earth, turned over since it fell, stays dark mud
 	float snowed = 0.0;
