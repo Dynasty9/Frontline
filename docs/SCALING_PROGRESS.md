@@ -5187,3 +5187,34 @@ dummy renderer's, not a player's stutter. No change made. Next: run the
 battle on a machine with a real renderer (the reference PC) and see whether
 street furniture still has a frame over 16 ms there; if not, the hitch
 guard's street furniture budget is measuring the test, not the game.
+
+Looked on 25 December, 05:35 (main at 841d895): what hadn't been measured for
+its worst ticks. Cloud machine, 2 cores, 7 GB, Godot 4.8 headless, native
+extension built with the installed Rust, `--fixed-fps 30 --perf-details`, one
+run each, two at a time:
+
+- `--aivai --map-size=3072 --seed=8`, 300 s from 2 s: worst tick 13.79 ms,
+  p95 1.80 ms, nothing over 16.7 ms (longest route 12.6 ms).
+- `--aivai --seed=9`, 300 s from 1 s: worst 12.88 ms at 48 s (a route,
+  11.48), p95 1.60 ms, nothing over 16.7 ms.
+- `--mission=bridgehead --seed=3`, 300 s from 2 s: worst 10.76 ms, nothing
+  over 16.7 ms. Every mission has now been measured.
+- `--scenario=nuke --seed=1`, 50 s from 1 s: worst 19.6 to 28.4 ms over six
+  runs, 1 to 5 ticks over 16.7 ms, all as the bomb goes off (10.03 to 10.3 s),
+  most of it "terrain + cleanup". Timed inside it (temporary timers, not
+  committed): `TerrainMap.tick` writing back the cover map, 1,417 cells in
+  the first tick and 340 to 900 a tick for the next eight, and almost all of
+  that the routes being told of every cell (`Nav._recompute`, 5.4 us a
+  cell). That's the scenario's own map: its cells were never weighed
+  (`_nav_weighed` false), so `tell_all` is on and every cell is told. In a
+  generated battle the same bomb (set off by a temporary hook on the
+  harbour at 60 s, `--aivai --seed=3`, 30 s from 55 s) gave a worst tick of
+  14.52 ms, and no write-back told the routes of more than 100 cells. So
+  it's no player's stutter. Tried telling the routes only when a cell's
+  rubble or trench comes or goes (they weigh nothing finer): no gain in the
+  scenario, since `tell_all` skips that test, and nothing to gain in the
+  battle. Not kept.
+
+Nothing in the simulation reaches a 16.7 ms tick in any battle or mission
+measured here. What's left is in the views, and needs a machine that can
+draw the battle.
