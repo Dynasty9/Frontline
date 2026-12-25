@@ -65,7 +65,7 @@ void vertex() {
 		vec3 ph = from + dir * head;
 		// never thinner than a few pixels, however far off: it dims instead
 		float depth = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(VIEW_MATRIX * vec4(ph, 1.0)).z, 0.1);
-		float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+		float px = depth * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		float w = max(prm.y, px * 4.2);
 		v_k = clamp(prm.y / w, 0.4, 1.0);
 		// a round that has flown on past the fight toward the camera fades out

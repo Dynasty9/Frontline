@@ -34,7 +34,7 @@ void vertex() {
 			float sl = length(side);
 			side = sl > 1e-5 ? side / sl : INV_VIEW_MATRIX[0].xyz;
 			float depth = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(VIEW_MATRIX * vec4(a, 1.0)).z, 0.1);
-			float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+			float px = depth * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 			// (a spark is a point of light: it stays bright a few pixels across
 			// from the battle camera, where a grain of dirt only dims)
 			float w = max(prm.y, px * (grit ? 1.2 : 2.2));

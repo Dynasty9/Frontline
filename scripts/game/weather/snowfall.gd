@@ -106,7 +106,7 @@ void vertex() {
 	fade *= smoothstep(1.5, 5.0, d);
 	// never thinner than a pixel and a half: a smaller flake would sparkle on
 	// and off as it falls between pixels, so it grows and fades instead
-	float pixel = 2.0 * d / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float pixel = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float drawn = max(size, 1.5 * pixel / 0.1);
 	fade *= (size * size) / (drawn * drawn);
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * drawn, INV_VIEW_MATRIX[1] * drawn, INV_VIEW_MATRIX[2] * drawn, vec4(c, 1.0));
