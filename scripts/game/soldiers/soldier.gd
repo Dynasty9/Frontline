@@ -337,7 +337,12 @@ var hide_model := false  # (view) the player is looking through his eyes
 var view_muzzle: Node3D = null  # (view) then, the muzzle of the rifle drawn in front of his eyes (CommanderHands)
 var ctl_starve := 0.0
 var ctl_hits := 0  # (host) his player's rounds that have found a man (the hit marker on his glass)
+var ctl_heads := 0  # those in the head
 var ctl_kills := 0  # and the men they've put down
+var ctl_news := false  # one of those has changed since his player was last told
+var ctl_taps := 0  # (host) buttons pressed and let go between two ticks (PilotInput's)
+var ctl_ads := 0.0  # (host) how far up his rifle is, 0 at the hip to 1 at his eye
+var ctl_bloom := 0.0  # (host) how a burst has opened his fire from the hip (0 to 1)
 var hop_h := 0.0  # (host) a jump: how high it has him off the ground (m)
 var hop_v := 0.0  # and how fast he's going up (m/s)
 var ctl_slide_t := 0.0  # (host) a slide on his hip out of a sprint: how long it has left (s)
@@ -3122,7 +3127,7 @@ func spotter_near() -> Soldier:
 ## `steady`: how much surer the shot is than a rifleman's on the move or at
 ## rest (a player's commander: his rifle up at his shoulder, or fired from the
 ## hip; standing, kneeling or lying down).
-func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, steady := 1.0, aimed := false) -> void:
+func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, steady := 1.0, zone := 0.0) -> void:
 	var w := cur_weapon()
 	var infinite := int(w.ammo) >= 9000
 	if mag <= 0 and not infinite:
@@ -3142,6 +3147,11 @@ func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, st
 	last_shot_t = world.time
 	act = Act.SHOOT
 	var muzzle := eye_pos() + Defs.dir_of(rotation.y) * 0.55 - Vector3(0, 0.08, 0)
+	if zone > 0.0:
+		# (a player's own shot: from just under the sight he laid it with, or a
+		# wall he can see over would stop it)
+		var from := CommanderBody.eye(self)
+		muzzle = from + (aim_pt - from).normalized() * 0.3 - Vector3(0, 0.05, 0)
 	if crew_mount() != null:
 		muzzle = mounted.mg_muzzle(rotation.y)
 	var accm := 1.0
@@ -3159,7 +3169,7 @@ func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, st
 			accm *= 1.3  # the first volley of an ambush, at men who didn't know they were there
 	accm *= 0.75 + 0.25 * clampf(body.stamina / 0.5, 0.0, 1.0)  # the muzzle heaving with his breathing
 	accm *= steady
-	world.combat.fire_bullet(self, muzzle, aim_pt, aim_ent, w, accm, aimed)
+	world.combat.fire_bullet(self, muzzle, aim_pt, aim_ent, w, accm, zone)
 	if burst_left <= 0:
 		# a man under fire shoots less: longer between bursts the more rounds
 		# are cracking past him (that's what winning the firefight means)
@@ -3490,7 +3500,10 @@ func add_suppression(amount: float, from_pos: Vector3) -> void:
 
 
 func take_damage(amount: float, src: Variant, _dir: Vector3, kind := "bullet") -> void:
+	var was := life
 	SoldierWounds.take(self, amount, src, _dir, kind)
+	if src is Soldier and (src as Soldier).ctl_peer != 0 and amount > 0.0:
+		CommanderBody.struck(src, self, was)
 
 
 func _go_down() -> void:

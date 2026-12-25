@@ -3649,10 +3649,16 @@ paratroopers', `paradrop.gd`).
   and in front of him, `CommanderBody.melee_mark`, as a soldier's own melee lands), R to reload (he reloads by himself when the magazine is empty), G
   to throw a fragmentation grenade at the ground he looks at (no nearer than 8 m, no farther than 26). He walks at a soldier's pace
   over a soldier's ground: slowed by what slows them, stopped by walls and deep water, over low walls, through
-  doors. His rifle is a soldier's rifle (`Soldier._shoot`: its spread, its rate of fire, its magazine), laid on the
-  line he looks along, with a little help toward an enemy within half a metre of that line. How steady he holds it
-  scales his spread (`CommanderBody.steady`): aimed 1.3, from the hip 0.8, kneeling 1.1, prone 1.25. He has 130
-  health against a rifleman's 100 and two grenades.
+  doors. He has 130 health against a rifleman's 100 and two grenades.
+- **Shooting** (`Gunplay`). A soldier under his own head rolls for each shot; a player's rounds go where he puts them.
+  Aimed, a round goes exactly where the sight is, moving or not. From the hip it goes somewhere inside a cone (1.5
+  degrees standing, tighter crouched or prone, wider on the move, in the air and through a burst), and the cross on his
+  glass is drawn to that cone. What a round meets is the man's own shape, a body and a head: four body shots or one
+  in the head put down an unhurt rifleman close in. A running man is also hit where the player's screen still showed
+  him, 0.12 s back. The M4 fires 800 a minute and the AKM 600; the rifle is at his eye in 0.2 s (0.23), and ready
+  0.18 s out of a sprint. A burst climbs along the same path each time, hardest in its first rounds, so it can be
+  learnt and pulled down; let go of the trigger and the sight settles back to where he was aiming, less whatever he
+  pulled down himself. A click shorter than the host's tick still fires, with the sight as it was at the click.
 - **Into a vehicle.** Within 4 m of a vehicle of his side that nobody else is driving, F (or M) climbs in and takes its
   controls (the same piloting as above; he takes no passenger's seat). M hands the vehicle back and puts him on
   the ground beside it, still in the player's hands; from a boat he steps onto the bank within reach, and with no
@@ -3676,14 +3682,18 @@ paratroopers', `paradrop.gd`).
   gas tube, slant brake, curved ribbed magazine) and aims over its iron sights. Without the infantry pack (the
   browser build) the simple rifle and hands stand in, the M4's ACOG aiming as the scope's eyepiece at 0.27 of
   the field. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
-  bobs and rolls a little with his stride, and his own shots are shown at once on his computer (recoil, the
-  crosshair opening) ahead of the host's word on what they hit. Over his right shoulder is the other view (V);
+  bobs and rolls a little with his stride, and his own shots are shown and heard at once on his computer ahead of the
+  host's word on what they hit: a ragged flash, a different one each round and smaller when aimed, the empty case
+  thrown out of the side, a thread of smoke after a burst, and the shot in layers (`Sfx.own_shot`: one of three
+  takes, the action working, the echo rolling off once he stops, the rest of the battle ducked under it). The red dot
+  stays on the line of his eye while the rifle jumps round it (`CommanderHud._draw_reflex`). Over his right shoulder is the other view (V);
   aiming brings it in close. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the
   glass, looking down the descent.
 - **Instruments.** `CommanderHud` is a `PilotHud`, built from the same parts: the heading tape, his name, stance
   and health as steps bottom left, the magazine large bottom right with his reserve, a reload bar and grenade
-  pips, a crosshair that opens with his spread and fades as he aims, a hit marker (bigger for a kill, from
-  `hits` and `kills` in his telemetry), the edge reddening when he is hurt with an arc toward where it came
+  pips, a crosshair that opens with his spread and fades as he aims, a hit marker with a tick of sound
+  (heavier for the head, red with its own sound for a kill, from `hits`, `heads` and `kills` in his telemetry, sent
+  the tick it happens), the edge reddening when he is hurt with an arc toward where it came
   from, the prompt to climb into a vehicle in reach, and the keys along the foot. Under
   the canopy the console reads height, rate of descent, seconds to the ground and drift (how he is going
   across the ground, wind and slip together, read off how he moves).

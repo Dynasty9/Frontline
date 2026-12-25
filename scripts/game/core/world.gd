@@ -213,6 +213,7 @@ var _house_hash := {}
 var _trench_hash := {}
 ## The ground as the soldiers' native walking step reads it (bind_ground).
 var ground_view := GroundView.new()
+var ground_writes := 0  # how often the cells have been written (ground_written)
 
 
 func _ready() -> void:
@@ -869,6 +870,7 @@ func bind_ground() -> void:
 
 ## The map's cells changed: the soldiers' step lets its copies go.
 func ground_written() -> void:
+	ground_writes += 1
 	if ground_view.is_held():
 		ground_view.release()
 
@@ -978,6 +980,7 @@ func _register(e: Entity) -> void:
 			soldier_view.prepare(e.utype, e.team)
 	elif e is Vehicle:
 		vehicles.append(e)
+		_traffic_tick = -1
 	elif e is Structure:
 		structures.append(e)
 		if MINIMAP_KINDS.has(e.skind):
@@ -1029,6 +1032,7 @@ func despawn(e: Entity) -> void:
 		_forget_soldier(e as Soldier)
 	elif e is Vehicle:
 		vehicles.erase(e)
+		_traffic_tick = -1
 	elif e is Structure:
 		_forget_structure(e as Structure)
 	elif e is Projectile:
@@ -2580,6 +2584,25 @@ func _vgrid_fresh() -> void:
 			var ids: PackedInt32Array = cell
 			ids.append(i)
 			_vgrid[k] = ids
+
+
+## Where the vehicles are, for a driver looking ahead of him (VehicleDriver),
+## noted afresh for each tick's driving and whenever one comes or goes.
+var vehicle_traffic := VehicleTraffic.new()
+var _traffic_tick := -1
+
+
+## Notes it for this tick, unless it has been.
+func note_traffic() -> void:
+	if _traffic_tick == sim_ticks:
+		return
+	_traffic_tick = sim_ticks
+	var sizes := PackedVector2Array()
+	sizes.resize(vehicles.size())
+	for i in vehicles.size():
+		var size := vehicles[i]._size
+		sizes[i] = Vector2(size.x, size.z)
+	vehicle_traffic.note(vehicles, sizes)
 
 
 func _shash_cells(e: Structure) -> Array:
