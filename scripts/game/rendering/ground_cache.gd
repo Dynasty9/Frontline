@@ -429,13 +429,25 @@ func _refresh_ready() -> void:
 ## moved, and kept the coarser rings from being baked at all (two thirds of
 ## the ground left as worked out live, on the Mac).
 func _next_tile(eye: Vector3, want_stale := true) -> Array:
+	var finest := FLOOR * FINEST * maxf(NEAR, _eye_height) * _pixel_angle
+	var next := _next_of(eye, want_stale, finest, INF)
+	# (and once every ring the level ground needs is baked and fresh, the one
+	# finer still, which ground sloping towards the camera asks for: last, so
+	# a moving camera never spends its baking there)
+	if next.is_empty():
+		next = _next_of(eye, want_stale, finest * 0.5, finest)
+	return next
+
+
+## The nearest unbaked tile in view of the rings from `finest` up to (not
+## including) `coarsest` metres a texel, or failing that the stalest.
+func _next_of(eye: Vector3, want_stale: bool, finest: float, coarsest: float) -> Array:
 	var at := Vector2(eye.x, eye.z)
 	var half := READY_TILES / 2
 	var stale := []
 	var stale_most := 0.0  # (the stalest: moved furthest for how far off it is)
-	var finest := FLOOR * FINEST * maxf(NEAR, _eye_height) * _pixel_angle
 	for r in RINGS:
-		if spacing(r) < finest:
+		if spacing(r) < finest or spacing(r) >= coarsest:
 			continue
 		var ts := tile_size(r)
 		var best := Vector2i.ZERO
