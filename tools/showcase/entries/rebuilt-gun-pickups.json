@@ -1,0 +1,29 @@
+{
+  "entry": "changelog/unreleased/rebuilt-gun-pickups.md",
+  "summary": "The gun pickup has a rounded, dusty body with a real grille, lamps, seats and bed in place of flat pieces.",
+  "medium": "still",
+  "stage": "one parked gun pickup in a field, from the front and from behind",
+  "rationale": "The same places, camera, light and settings before and after; each picture is cropped from a 2560x1440 frame to what changed.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 2560x1440",
+  "source_ref": "5b85983de",
+  "before_ref": "6d3260a",
+  "sources": [
+    {
+      "file": "changelog/unreleased/rebuilt-gun-pickups/front-after.jpg",
+      "sha256": "1437cd32214de2ee8dd95afcf0d5618ca0713f6b82f35354fa4cca4674ffe544"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-gun-pickups/front-before.jpg",
+      "sha256": "c692523522c01036569dd8af02bfad309bdf5fb9e4afdddff9089c2614073bfd"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-gun-pickups/rear-after.jpg",
+      "sha256": "1db1de0816382a36d36d06fe03b3902a2bed7683904f85a75ccb39fb7bc576c7"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-gun-pickups/rear-before.jpg",
+      "sha256": "cbc7ac4ca34fc8517336e0d34caec891657d09edc47ab9e2fd22b41dea06e295"
+    }
+  ],
+  "output": null
+}

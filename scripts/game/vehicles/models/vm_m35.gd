@@ -29,53 +29,13 @@ static func build(k: VehicleModels, team: int) -> void:
 		VehicleRunningGear.axle(k, m, Vector3(0, wr, z), 1.7, 0.07)
 		for s: float in [-1.0, 1.0]:
 			k._wheel(m, Vector3(s * 0.95, wr, z), wr, 0.38, rim, rim_col)
-	# the bonnet with the radiator grille in its nose, the flat wings over the
-	# front wheels with the headlights on them, the brush guard, the bumper
-	# and its tow hooks (the grilles lean with the bonnet's faces)
-	k._add(m, VehicleModels.loft("core_trk_hood", [-0.56, -3.22, 0.56, -3.22, 0.56, -1.85, -0.56, -1.85], [-0.5, -3.16, 0.5, -3.16, 0.52, -1.85, -0.52, -1.85], 0.95, 1.66, 0.025), "paint", col, Vector3.ZERO)
-	VehicleFittings.grille(k, m, Vector3(0, 1.35, -3.215), Vector2(0.4, 0.6), Vector3(-0.084, PI, 0), "paint", col, 4, true)
-	# The deuce's bonnet opens in two halves, each folding up from its side on
-	# the piano hinge down the top's centre: the hinge's knuckle and the two
-	# halves' shut lines either side of it break the bonnet's long flat top,
-	# the face the battle camera sees most of on the truck's nose.
-	VmCore._tube(k, m, Vector3(0, 1.665, -3.14), Vector3(0, 1.665, -1.87), 0.011, "paint", col.darkened(0.12), 6, false)
+	# The nose, the flat wings with their caged headlights, the brush guard and
+	# bumper and the hard-top cab with its seats and wheel are modelled whole
+	# (VehiclePhotoBody); the mirrors stand out from its doors on their arms.
+	VehiclePhotoBody.add(k, "supply_truck", col)
 	for s: float in [-1.0, 1.0]:
-		VehicleBody.seam(k, m, [Vector3(s * 0.025, 1.662, -3.14), Vector3(s * 0.025, 1.662, -1.87)])
-	for s: float in [-1.0, 1.0]:
-		VehicleBody.fender(k, m, Vector3(s * 0.86, 1.24, -2.42), Vector3(0.6, 0.04, 1.6), s, "paint", col)
-		VmCore._bx(k, m, Vector3(0.04, 0.3, 1.6), Vector3(s * 0.58, 1.1, -2.42), "paint", col)
-		VehicleBody.fender(k, m, Vector3(s * 0.86, 1.12, -3.3), Vector3(0.58, 0.04, 0.4), s, "paint", col, Vector3(-0.6, 0, 0))
-		VmCore._lamp(k, m, Vector3(s * 0.86, 1.38, -3.05), 0.08)
-		VmCore._shackle(k, m, Vector3(s * 0.6, 0.86, -3.45))
-		# the louvres down the bonnet's sides
-		VehicleFittings.grille(k, m, Vector3(s * 0.555, 1.425, -2.5), Vector2(0.4, 0.28), Vector3(-0.07, s * PI / 2, 0), "paint", col, 4)
-	# the brush guard: its hoop and three uprights standing on the bumper
-	var guard := [[Vector3(-0.62, 0.95, -3.4), Vector3(-0.62, 1.62, -3.36), Vector3(0.62, 1.62, -3.36), Vector3(0.62, 0.95, -3.4)]]
-	for x: float in [-0.3, 0.0, 0.3]:
-		guard.append([Vector3(x, 0.95, -3.39), Vector3(x, 1.62, -3.36), 0.02])
-	VehicleFrames.bull_bar(k, m, guard, 0.025, "gunmetal_w", null, 0, 6)
-	VehicleMounts.bumper(k, m, Vector3(2.3, 0.22, 0.2), Vector3(0, 0.84, -3.38), "paint", col.darkened(0.25))
-	# the cab: its lower walls up to the waist, then the hard-top glasshouse
-	# (VehicleCab.upper): the flat windscreen in two panes, the door windows
-	# and the rear quarter lights, the rolled roof, and the seats, dash and
-	# wheel seen through the glass, as the battle camera sees into a truck's
-	# cab; a painted box behind dark panes read as a crate. Then the doors'
-	# seams and handles, mirrors on their arms.
-	var lo := [-1.08, -1.88, 1.08, -1.88, 1.08, -0.62, -1.08, -0.62]
-	var waist := [-1.06, -1.85, 1.06, -1.85, 1.06, -0.64, -1.06, -0.64]
-	k._add(m, VehicleModels.solid([VehicleModels.ring_y(VehicleModels._v2(lo), 1.1), VehicleModels.ring_y(VehicleModels._v2(waist), 1.85)], "core_trk_open_cab"), "paint", col, Vector3.ZERO)
-	VehicleCab.upper(k, Vector2(1.06, 1.04), Vector2(1.85, 2.55), Vector2(-1.85, -1.82), -0.67, "paint", col)
-	for s: float in [-1.0, 1.0]:
-		# (lying on the wall as it leans in toward the waist)
-		VehicleBody.seam(k, m, [Vector3(s * 1.065, 1.83, -0.7), Vector3(s * 1.082, 1.15, -0.7)])
-		VehicleDoors.pull(k, m, Vector3(s * 1.068, 1.72, -0.95), Vector3(s, 0, 0), Vector3.BACK, 0.14, 0.008, "gunmetal_w")
 		VehicleFittings.mirror(k, m, Vector3(s * 1.34, 2.08, -1.82), Vector2(0.20, 0.38), -s * 0.3, [Vector3(s * 1.06, 2.2, -1.8)])
-		VehicleFrames.step(k, m, Vector3(s * 0.98, 0.72, -1.25), Vector2(0.3, 0.22), Vector3.ZERO, "gunmetal_w", null)
-		# (hung from the cab's floor on two flat straps at its inboard end: a
-		# tread on its own floated under the door)
-		for z: float in [-1.33, -1.17]:
-			VmCore._bar(k, m, Vector3(s * 0.86, 0.71, z), Vector3(s * 0.86, 1.12, z), 0.04, 0.012, "gunmetal_w", null, false)
-		k._team_mark(m, team, Vector3(s * 1.09, 1.55, -1.35), Vector3(0.02, 0.24, 0.5))
+		k._team_mark(m, team, Vector3(s * 1.1, 1.55, -1.35), Vector3(0.02, 0.24, 0.5))
 	# behind the cab: the spare wheel standing up, the fuel tank, a tool box
 	# bolted through its hub to a carrier on the cab's back (its face against
 	# the cab plain, as nobody sees it)

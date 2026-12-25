@@ -611,6 +611,9 @@ func _blocked_job() -> BlockedJob:
 			if st.skind == StructureKind.BUNKER:
 				# The two-metre earth bank buries plants beyond the building walls.
 				cleared = cleared.max(Vector2(5.2, 5.2))
+			elif st.skind == StructureKind.BRIDGE:
+				# (reeds lean a metre out from where they stand, over the deck)
+				cleared += Vector2(0.6, 0.6)
 			elif st.skind == StructureKind.HELIPAD:
 				# Round a helipad the downwash scours the ground and flattens and
 				# dries the grass (see wash_at), and the trucks that come to it
@@ -1006,6 +1009,8 @@ class BlockedJob:
 
 	## A cell's say from the water's mask (R depth, G shore, B sea, A water).
 	func _shore(i: int, x: int, z: int) -> void:
+		if blocked[i] != 0:
+			return  # (a bridge's deck, a building: no reeds come up through it)
 		var shore := water[i * 4 + 1]
 		if water[i * 4 + 2] > 0:
 			# (the sand runs most of the way up the beach, and nothing grows on

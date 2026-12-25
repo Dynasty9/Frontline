@@ -34,7 +34,7 @@ const STREAK := Color(1.0, 0.92, 0.78, 0.55)  # a round without a tracer, close 
 const HOT := Color(1.0, 0.58, 0.24, 1.0)
 ## A muzzle flash's light in the volumetric fog, by day and by night (see Fx.BURST_FOG).
 const MUZZLE_FOG := Vector2(0.5, 6.0)
-const BRASS := Color(0.74, 0.52, 0.2, 1.0)
+const BRASS := Color(0.6, 0.51, 0.33, 1.0)  # (metal takes on the sky and sun: a purer yellow came out orange)
 const LINK := Color(0.2, 0.2, 0.19, 1.0)  # a belt's steel links, blackened
 
 var world: World
@@ -753,7 +753,7 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 			# heavy gun's cases drop out underneath and tumble off the deck)
 			port = breech + right * 0.06 * bs
 			bv = (right * randf_range(1.4, 2.6) + Vector3(0, randf_range(0.8, 2.0), 0)) / sqrt(bs) - dir * randf_range(0.1, 0.5)
-		chunk(port, bv, Vector3(0.011, 0.011, 0.04) * bs * 2.4 * sqrt(rk), randf_range(16.0, 26.0), BRASS, gy, 26.0 / sqrt(bs), 0.4, 0.0, true)
+		chunk(port, bv, Vector3(0.011, 0.011, 0.04) * bs * 1.5 * sqrt(rk), randf_range(16.0, 26.0), BRASS, gy, 26.0 / sqrt(bs), 0.4, 0.0, true)
 		if breech.is_finite() and kind in ["mg", "hmg"] and randf() < 0.6:
 			# the belt's link, freed as its round is stripped, falls out the left
 			chunk(breech - right * 0.05 * bs, -right * randf_range(0.6, 1.4) + Vector3(0, randf_range(0.2, 0.8), 0), Vector3(0.02, 0.004, 0.012) * bs, randf_range(12.0, 20.0), LINK, gy, 18.0, 0.5, 0.0, true)
@@ -1086,7 +1086,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 const MARK_LIFE := 120.0
 const MARK_COLS := {
 	Fx.HIT_DIRT: Color(0.11, 0.09, 0.065, 0.7),
-	Fx.HIT_STONE: Color(0.8, 0.78, 0.74, 0.75),
+	Fx.HIT_STONE: Color(0.62, 0.59, 0.54, 0.6),
 	Fx.HIT_SAND: Color(0.38, 0.32, 0.22, 0.6),
 	Fx.HIT_WOOD: Color(0.78, 0.64, 0.44, 0.8),
 }
@@ -1105,8 +1105,10 @@ func mark(kind: int, p: Vector3, n: Vector3, cal: float, cam_d: float, delay := 
 	t = t.rotated(nn, randf() * TAU)
 	var b := nn.cross(t)
 	# (a little over life size from the battle camera, or it's a pixel)
-	var size := (0.26 if kind == Fx.HIT_DIRT else 0.17) * sqrt(cal) * randf_range(0.8, 1.25) * pow(read_k(cam_d), 0.8)
-	var deep := 0.55 if kind == Fx.HIT_DIRT else 0.85
+	var size := (0.26 if kind == Fx.HIT_DIRT else 0.17) * sqrt(cal) * randf_range(0.55, 1.3) * pow(read_k(cam_d), 0.6)
+	# (some knock out a deep pock, some only chip the face)
+	var deep := (0.55 if kind == Fx.HIT_DIRT else 0.85) * randf_range(0.45, 1.0)
+	col = Color(col * randf_range(0.8, 1.05), col.a * randf_range(0.55, 1.0))
 	_mk.put(Transform3D(Basis(t * size, b * size, nn), p + nn * 0.012), col, Color(_t0() + delay, MARK_LIFE, randf(), deep))
 
 

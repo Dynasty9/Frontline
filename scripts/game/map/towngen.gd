@@ -1504,7 +1504,10 @@ func farms(k: int) -> void:
 		_fronts.append(hc - n * 4.0 + Vector3(0, 2.85, 0))
 		var no_doors: Array[Vector3] = []
 		mg._house(bc, 13.0, 10.0, axis, 1.0, false, 0.35, no_doors, true)
-		_d("fence", base - n * 2.0 + t * 1.0, yaw_along(t), Vector3(30.0, 1.1, BuildingFences.code(BuildingFences.POST_RAIL, int(absf(base.x)) % 2)))
+		var front := base - n * 2.0 + t * 1.0
+		var run := frontage(front, t, 30.0, _road_dist.bind(8.0))
+		if run.y - run.x > 4.0:
+			_d("fence", front + t * (run.x + run.y) * 0.5, yaw_along(t), Vector3(run.y - run.x, 1.1, BuildingFences.code(BuildingFences.POST_RAIL, int(absf(base.x)) % 2)))
 		for j in rng.randi_range(2, 4):
 			var hp := base + n * rng.randf_range(12.0, 15.0) + t * (rng.randf_range(-4, 4))
 			var hy := yaw_along(t) + rng.randf_range(-0.3, 0.3)
@@ -1518,10 +1521,65 @@ func farms(k: int) -> void:
 			for c in 4:
 				if rng.randf() < 0.85:
 					mg._try("tree", oc + n * r * 5.0 + t * (c * 5.0 - 7.5) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)), 0.0, -1, {"variant": 1})
-		_d("pole", base - n * 4.4 + t * 9.0, yaw_along(t), 1)
-		poles.append([base - n * 4.4 + t * 9.0, yaw_along(t), n])
+		var stand := verge_spot(base - n * 4.4 + t * 9.0, n, _road_dist.bind(8.0))
+		if stand != Vector3.INF:
+			_d("pole", stand, yaw_along(t), 1)
+			poles.append([stand, yaw_along(t), n])
 		farmsteads.append({"base": base, "t": t, "n": n})
 		made += 1
+
+
+## How far off a country road's middle a farm's fence and pole keep: past its
+## worn edge.
+const VERGE := 4.2
+
+
+## A farm is squared to the build grid's angles and the road it stands on
+## bends: how much of a straight fence `length` long about `mid`, along `t`,
+## stays off the road (from, to, in metres from `mid`). `road` gives a point's
+## distance from the nearest road.
+static func frontage(mid: Vector3, t: Vector3, length: float, road: Callable) -> Vector2:
+	var ends := Vector2.ZERO
+	for way: float in [-1.0, 1.0]:
+		var reach := 0.0
+		while reach < length * 0.5 and float(road.call(mid + t * way * (reach + 0.5))) >= VERGE:
+			reach += 0.5
+		if way < 0.0:
+			ends.x = -reach
+		else:
+			ends.y = reach
+	return ends
+
+
+## Nearer a road's middle than this is on it.
+const ON_ROAD := 3.2
+
+
+## The decor without the bays of fence that fell on a road, laid by yards and
+## plots squared to other angles than the road's: the way through a gap is
+## left, and the bay before it ends in a post of its own.
+static func fences_off_roads(from: Array, road: Callable) -> Array:
+	var kept := []
+	for e: Array in from:
+		if String(e[0]) == "fence" and float(road.call(e[1])) < ON_ROAD:
+			var last: Variant = kept.back() if not kept.is_empty() else null
+			if last != null and String((last as Array)[0]) == "fence":
+				var size: Vector3 = (last as Array)[3]
+				if int(size.z) & BuildingFences.LINKED and Defs.flat((last as Array)[1] - e[1]).length() < 2.6:
+					last[3] = Vector3(size.x, size.y, int(size.z) & ~BuildingFences.LINKED)
+			continue
+		kept.append(e)
+	return kept
+
+
+## The first place from `p` back from the road (along `n`) that is off it, for
+## a pole on the verge; INF where the road takes up all the verge there is.
+static func verge_spot(p: Vector3, n: Vector3, road: Callable) -> Vector3:
+	for step in 12:
+		var at := p + n * step * 0.4
+		if float(road.call(at)) >= VERGE:
+			return at
+	return Vector3.INF
 
 
 ## The parish church: on the edge of the town where one of its roads comes
@@ -1822,6 +1880,10 @@ func country_power() -> void:
 			var p: Vector3 = poly[i] + _perp(t) * side * 4.6
 			if rect.grow(2.0).has_point(Vector2(p.x, p.z)) or not Defs.in_map(p, 3.0) or not mg._is_free(p, Vector2(0.3, 0.3), 0.0, 0.3, true):
 				prev = null
+				continue
+			# (where the two roads cross, one's verge is the middle of the other:
+			# the line goes over it to the next pole)
+			if _road_dist(p, 8.0) < ON_ROAD:
 				continue
 			var pole := [p, yaw_along(t), _perp(t) * side]
 			var nest: Variant = null
@@ -2227,6 +2289,7 @@ func finish(build_view := true) -> void:
 	_street_decor = []
 	_church_decor = []
 	_lane_decor = []
+	decor = fences_off_roads(decor, _road_dist.bind(8.0))
 	if build_view:
 		world.set_decor(decor, rect)
 
