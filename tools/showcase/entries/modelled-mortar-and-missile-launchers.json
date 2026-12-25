@@ -1,0 +1,21 @@
+{
+  "entry": "changelog/unreleased/modelled-mortar-and-missile-launchers.md",
+  "summary": "The mortar, the Javelin and the recoilless gun are modelled on the real weapons in place of plain tubes and boxes.",
+  "medium": "still",
+  "stage": "the mortar pit and the two anti-tank posts on the plain studio stage",
+  "rationale": "The same places, camera, light and settings before and after; each picture is cropped from a 2560x1440 frame to what changed.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 2560x1440",
+  "source_ref": "1707d0ecf",
+  "before_ref": "6d3260a",
+  "sources": [
+    {
+      "file": "changelog/unreleased/modelled-mortar-and-missile-launchers/weapons-after.jpg",
+      "sha256": "7b9839614a4863c91b7c1420ab72e78dccbddb1ec1fedcb72b714a196950e9df"
+    },
+    {
+      "file": "changelog/unreleased/modelled-mortar-and-missile-launchers/weapons-before.jpg",
+      "sha256": "ce6d1635a0fc066d4fe790af1ae043e7a1175056738b793c0c2d484ee0fd771c"
+    }
+  ],
+  "output": null
+}
