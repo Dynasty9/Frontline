@@ -1,0 +1,15 @@
+Filmed armour hits, airbursts, jets, wall dust and fires, for pull request 1279
+Commit 518472317ef21d98f32f2080bdec91520a8ad3f1. MacBook Pro (Apple M4 Pro), Metal, Forward+, film profile (Cinematic), 1600x900, no HUD.
+
+Clip, one continuous take, 30 fps, game sound:
+python3 tools/launch.py film --engine=--write-movie --engine=OUT.avi --engine=--fixed-fps --engine=30 -- --scenario=burn --play --seed=3 --nohud --set=edge_pan:false "--cam-path=0,-3,-13,31,-9,-0.2;7,2,-15,24,-8,0.0;14,6,-18,28,-10,0.25" --quit-after=14.5
+Cut 0.8 s to 14 s, no other cuts: ffmpeg -ss 0.8 -i OUT.avi -t 13.2 -c:v libvpx-vp9 -crf 40 -b:v 0 -row-mt 1 -cpu-used 2 -pix_fmt yuv420p -c:a libopus -b:a 128k clip.webm
+clip-poster.jpg: 3.10 s of the take, 2.30 s of the clip, from the raw take.
+
+Stills, JPEG quality 90. VIEW-before_N has FL_NO_FILMS=1 set, VIEW-after_N does not; every other switch is the same.
+python3 tools/launch.py film -- --play --seed=3 --nohud --set=edge_pan:false VIEW --screenshot=ABS_PATH
+jet:    --scenario=burn --focus=-10,-10 --zoom=16 --pitch=-6 --shot-at=2.4 --shots=3 --shot-every=0.6 --quit-after=5
+wrecks: --scenario=burn --focus=0,-14 --zoom=26 --pitch=-9 --shot-at=9 --shots=3 --shot-every=1.0 --quit-after=13
+armour: --scenario=strikes --focus=-13,-11 --zoom=13 --pitch=-8 --shot-at=5.1 --shots=4 --shot-every=0.12 --quit-after=6.5
+air:    --scenario=strikes --focus=-6,-24 --zoom=40 --pitch=6 --shot-at=8.3 --shots=3 --shot-every=0.35 --quit-after=10
+wall:   --scenario=strikes --focus=18,-18 --zoom=22 --pitch=-12 --shot-at=3.2 --shots=4 --shot-every=0.5 --quit-after=6
