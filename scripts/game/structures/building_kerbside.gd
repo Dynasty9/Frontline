@@ -70,18 +70,7 @@ static func lantern_post(k: BuildingKit) -> void:
 ## A pillar hydrant: its flange on the pavement, the barrel, the bonnet
 ## with its operating nut, two hose outlets with their caps on chains.
 static func hydrant(k: BuildingKit, col := Color(0.7, 0.12, 0.08)) -> void:
-	k.cyl(0.17, 0.17, 0.05, Vector3(0, 0.025, 0), "paint", col.darkened(0.2), Vector3.ZERO, 12)
-	for i in 6:
-		var a := TAU * i / 6.0
-		k.cyl(0.02, 0.02, 0.03, Vector3(cos(a) * 0.14, 0.06, sin(a) * 0.14), "metal_dark", Color(0.2, 0.2, 0.2), Vector3.ZERO, 6, false)
-	k.cyl(0.11, 0.12, 0.55, Vector3(0, 0.33, 0), "paint", col, Vector3.ZERO, 12)
-	k.cyl(0.14, 0.14, 0.05, Vector3(0, 0.6, 0), "paint", col.darkened(0.08), Vector3.ZERO, 12, false)
-	k.part(Res.sphere(0.12, 10), "paint", Transform3D(Basis.from_scale(Vector3(1.0, 0.7, 1.0)), Vector3(0, 0.64, 0)), col)
-	k.cyl(0.03, 0.03, 0.06, Vector3(0, 0.74, 0), "metal_dark", Color(0.3, 0.3, 0.3), Vector3(0, PI * 0.2, 0), 5, false)
-	for sx: float in [-1.0, 1.0]:
-		k.cyl(0.045, 0.045, 0.1, Vector3(sx * 0.15, 0.42, 0), "paint", col, Vector3(0, 0, PI * 0.5), 10, false)
-		k.cyl(0.055, 0.055, 0.04, Vector3(sx * 0.21, 0.42, 0), "metal_dark", Color(0.62, 0.55, 0.32), Vector3(0, 0, PI * 0.5), 6, false)
-		k.rod(Vector3(sx * 0.21, 0.4, 0.03), Vector3(sx * 0.1, 0.5, 0.06), 0.005, "steel", Color(0.55, 0.55, 0.55), 3, false)
+	k.model("res://assets/clutter/hydrant.res", {"paint": ["paint", col], "caps": ["metal_dark", Color(0.5, 0.45, 0.33)]})
 
 
 ## Where the sign's face is: its middle's height, its half-width across the

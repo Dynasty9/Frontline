@@ -120,9 +120,6 @@ func _ready() -> void:
 		print("SURFACE_CAPTURE " + nm)
 		grid.free()
 	print("SURFACE_AUDIT rendered=%d team=%d" % [kinds.size(), team])
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	TestRun.quit(get_tree())
 
 func _cell(grid: GridContainer, kind: String, size: Vector2i) -> void:

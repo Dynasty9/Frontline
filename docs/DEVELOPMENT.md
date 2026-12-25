@@ -185,7 +185,7 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`autoload/online.gd`](../scripts/autoload/online.gd) | Match listings, Find Match, STUN, hole punching and account access |
 | [`autoload/sfx.gd`](../scripts/autoload/sfx.gd) | Sound players, travel time, the mixer's buses; which sound each recipe makes |
 | [`audio/`](../scripts/audio/) | How a sound with no recording in `assets/audio/sfx/` is synthesised: battle, interface and wildlife sounds |
-| [`autoload/music.gd`](../scripts/autoload/music.gd) | Synthesised instruments, sequencer, menu and battle scores and stings |
+| [`autoload/music.gd`](../scripts/autoload/music.gd) | Plays the soundtrack: the menu theme, quiet and combat pieces that follow the fighting, victory and defeat |
 | [`test/test_run.gd`](../scripts/test/test_run.gd) | Sets exit code 1 on a script error or a failed check |
 | [`test/test_port.gd`](../scripts/test/test_port.gd) | Accepts commands from tests over a local socket (see [The test port](#the-test-port)) |
 | [`test/cam_test.gd`](../scripts/test/cam_test.gd), [`test/keys_test.gd`](../scripts/test/keys_test.gd) | The camera and key bindings driven end to end (--cam-test, --keys-test) |
@@ -617,14 +617,14 @@ FL_NEST_FLUSH=SECONDS (env)                           every bald eagle sitting o
 --menu-shot=menu.png --shot-at=6                      screenshot of the main menu (with --curtain --intro-at=0 at
                                                       1920x1080 it is the boot splash: save it as assets/splash.png
                                                       whenever the title or the map changes)
---sound-dump=DIR                                      every sound and music sample as a WAV in DIR, then quit
+--sound-dump=DIR                                      every sound as a WAV in DIR, then quit
                                                       (works --headless)
 FL_SYNTH_SOUNDS=1 (env)                               every effect synthesised instead of its recording (assets/audio/sfx),
                                                       to compare the two
 --insignia-dump=web                                   every insignia as web/public/insignia/<id>.svg, and the catalog the
                                                       website reads as web/src/lib/insignia.json, then quit (--headless)
 --insignia-sheet=PATH [--px=96] [--only=r01,u07]      the whole collection of insignia (or those) on one image, then quit
-FL_DEBUG_MUSIC=1 (env)                                print the music's cue, battle heat and layer levels every 5 s
+FL_DEBUG_MUSIC=1 (env)                                print the music's cue, battle heat, mood and piece every 5 s
 ```
 
 To hear (or measure) the mix as a player does, record it: Godot's movie writer saves the game's audio with
@@ -1064,8 +1064,7 @@ What's different in a browser (`OS.has_feature("web")`):
   desktop downloads. Accounts and the service record work: they're plain HTTPS to the matchmaker, which allows any
   origin.
 - **No updater and no `frontline://` links** (the page always serves the latest release).
-- **No worker threads:** the music renders a sample a frame instead of on a thread, and map generation blocks the
-  page while it runs (about 20 s, as long as on the desktop).
+- **No worker threads:** map generation blocks the page while it runs (about 20 s, as long as on the desktop).
 - **Settings** a browser can't use (the screen-space effects, the upscalers, window size, VSync) are hidden.
 - **Water quality starts at Medium** (High's extras cost little, but the browser is often a weaker machine); the
   water works the sun's glitter out per pixel itself, since the lighting there is per vertex.

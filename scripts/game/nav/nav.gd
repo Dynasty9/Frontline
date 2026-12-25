@@ -187,6 +187,10 @@ var _boat_blocks_n := 0
 ## the body it belongs to.
 var _boat_runs := PackedInt32Array()
 var _boat_run_body := PackedInt32Array()
+## Each body of water's bounds in boat cells, four to a body (lowest x and z,
+## highest x and z), so a search for water of one body can tell at once that
+## it's out of reach, or how many rings out it can first be.
+var _boat_body_box := PackedInt32Array()
 
 
 ## Open water for boats, 2 m cells (built once the water's laid): deep water
@@ -297,13 +301,23 @@ func _label_boats() -> void:
 			k += 1
 		i = _boat_open.find(1, end) if end < _boat_open.size() else -1
 	_boat_run_body.resize(ends.size())
+	_boat_body_box.clear()
 	var label := 0
 	for run in ends.size():
+		var body := label
 		if first[run] == run:
 			_boat_run_body[run] = label
+			_boat_body_box.append_array([boat_n, boat_n, -1, -1])
 			label += 1
 		else:
-			_boat_run_body[run] = _boat_run_body[first[run]]  # (an earlier one, so it's numbered)
+			body = _boat_run_body[first[run]]  # (an earlier one, so it's numbered)
+			_boat_run_body[run] = body
+		var z := _boat_runs[run] / boat_n
+		var b := body * 4
+		_boat_body_box[b] = mini(_boat_body_box[b], _boat_runs[run] - z * boat_n)
+		_boat_body_box[b + 1] = mini(_boat_body_box[b + 1], z)
+		_boat_body_box[b + 2] = maxi(_boat_body_box[b + 2], ends[run] - 1 - z * boat_n)
+		_boat_body_box[b + 3] = maxi(_boat_body_box[b + 3], z)
 
 
 ## Which body of water a boat cell is in (-1: land).
@@ -359,6 +373,17 @@ func nearest_boat(p: Vector3, r := 60.0, body := -1) -> Vector3:
 	var k0 := _first_wet_ring(c, reach)
 	if k0 < 0:
 		return Vector3.INF
+	if body >= 0:
+		# (no ring nearer than the body's bounds has a cell of it: water of
+		# another body near p, a lake by a squad far from the sea, would
+		# otherwise have every ring out to `reach` searched cell by cell)
+		if body * 4 + 3 >= _boat_body_box.size():
+			return Vector3.INF
+		var b := body * 4
+		var off := maxi(maxi(_boat_body_box[b] - c.x, c.x - _boat_body_box[b + 2]), maxi(_boat_body_box[b + 1] - c.y, c.y - _boat_body_box[b + 3]))
+		if off > reach:
+			return Vector3.INF
+		k0 = maxi(k0, off)
 	for k in range(k0, reach + 1):
 		var best := Vector2i(-1, -1)
 		var bd := 1e9
