@@ -1,6 +1,58 @@
 {
   "releases": [
     {
+      "version": "2.9.3",
+      "tag": "v2.9.3",
+      "name": "New sound effects across the battlefield",
+      "date": "2026-12-25",
+      "summary": "Gunfire, shells, bullet strikes, aircraft, weather, footsteps and wildlife all sound new and far less like a synthesiser: 95 sounds replaced.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.9.3",
+      "pull_requests": [
+        1189,
+        1196,
+        1203
+      ],
+      "entries": [
+        {
+          "slug": "new-sound-effects",
+          "title": "New sound effects across the battlefield",
+          "kind": "improved",
+          "summary": "Gunfire, shells, bullet strikes, aircraft, weather, footsteps and wildlife all sound new and far less like a synthesiser: 95 sounds replaced.",
+          "body": "- Each weapon has its own report with an echo behind it, from pistols and rifles to tank guns and the A-10's cannon.\n- Shells rush in and are loudest just before they land.\n- The battle beyond the horizon is heard as distant guns rolling off the hills.\n- Wind, rain, fire, helicopters and drones have longer loops, so they repeat far less often.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "no-black-picture-close-up",
+          "title": "No more black screen when a battle starts zoomed in",
+          "kind": "fixed",
+          "summary": "On Cinematic, a battle that began with the camera zoomed in close could show nothing but black behind the interface for as long as it lasted. It now shows the battlefield from the first frame.",
+          "body": "- It happened with **Mountain reflections** turned on, which only Cinematic does by itself. Whether it struck depended\n  on the map and on where the camera started.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.3/no-black-picture-close-up/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.3/no-black-picture-close-up/after.jpg",
+              "caption": "The same battle started zoomed in: black before, the battlefield now."
+            }
+          ]
+        },
+        {
+          "slug": "no-crash-laying-out-rivers",
+          "title": "No more rare crash while a battle's rivers are laid out",
+          "kind": "fixed",
+          "summary": "Now and then the game could crash while a battle was loading, as it cut the rivers, ponds and coast into the ground. That can no longer happen.",
+          "body": "- The crash came while the banks were being shaped, most often when joining a battle with water on the map, and only\n  once in a long while.\n- The ground comes out exactly as before.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        }
+      ]
+    },
+    {
       "version": "2.9.2",
       "tag": "v2.9.2",
       "name": "Deer, coyotes, bears and hares stand on real jointed legs",
