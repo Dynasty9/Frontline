@@ -113,13 +113,13 @@ above a neighbouring ridge. This is a visual review stage, not a performance ben
 
 ### Record the two-ridge Abrams film
 
-Run the fixture from the repository root to capture a complete seeded encounter with stereo sound. On macOS the editor binary can record its render target directly with no visible game window. The local debugger initializes the embedded driver. No editor session or remote debugger is needed.
+Run the fixture from the repository root to capture a complete seeded encounter with stereo sound. On macOS the editor binary can record its render target directly with no visible game window. `tools/mac_hidden.py` stands in for the editor Godot's embedded mode expects.
 
 ```sh
-godot --embedded --debug --ignore-error-breaks --path . --fixed-fps 30 --write-movie /tmp/abrams-ridge.avi res://tests/fixtures/ridge-duel.tscn -- --ridge-fps=30
+python3 tools/mac_hidden.py godot --path . --fixed-fps 30 --write-movie /tmp/abrams-ridge.avi res://tests/fixtures/ridge-duel.tscn -- --ridge-fps=30
 ```
 
-On other platforms omit the three macOS embedded-mode switches. For a live presentation on macOS, omit them as well. The showcase capture tool and opt-in renderer tests select embedded mode automatically on macOS. Set `FL_SHOW_WINDOW=1` to see those runs. For a manually launched standalone Compatibility fixture, pass the same size in `FL_CAPTURE_SIZE` and `--resolution` (for example, `1280x720`). Godot 4.7.2 can report an empty OpenGL drawable until an editor host sends a resize.
+On other platforms, and for a live presentation on macOS, omit `python3 tools/mac_hidden.py`. The showcase capture tool and opt-in renderer tests select embedded mode automatically on macOS. Set `FL_SHOW_WINDOW=1` to see those runs. For a manually launched standalone Compatibility fixture, pass the same size in `FL_CAPTURE_SIZE` and `--resolution` (for example, `1280x720`). Godot 4.7.2 can report an empty OpenGL drawable until an editor host sends a resize.
 
 Add `--ridge-seed=13` after the final `--` to see a different route and winner. Each crew chooses among supply posts, relay posts and a forward objective. The west ridge uses the game’s Abrams rig and the east ridge its T-55A. The film reads the same named markers returned by `Entity.camera_mounts()` that F10 cycles in the game. Model-specific views attach to the animated part in its local coordinates. The opening overlook shows their separation. The optical insert uses a camera on the Abrams turret and filters the soundtrack while the eyepiece is on screen. The camera follows their decisions, and the capture ends after the winning shot. The one-minute movie uses the 30 fps capture above. Pass `--verify-ridge-duel` after the final `--` to log camera cuts, discharges and tracer arrivals in 60 Hz simulation ticks. The film uses each vehicle’s game cooldown. The pose export records each shot’s flight time for the Cycles cut. Keep the pose export at 30 fps.
 
