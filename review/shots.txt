@@ -3,7 +3,7 @@
 # A name starting clip_ is a film, not a still: no --screenshot; record with launch.py film --res 1600x900
 #   --engine=--fixed-fps --engine=60 --engine=--write-movie --engine=ABSOLUTE.avi, quit at the time after "until", keep only
 #   the seconds "from".."until" of battle time (the loading screen is recorded too: find the first frame of the battle), and
-#   encode through machine_queue: libvpx-vp9 -crf 34 -b:v 0 -an, as review/NAME.webm, plus 4 evenly spaced frames as
+#   encode through machine_queue: libvpx-vp9 two-pass -crf 34 -b:v 7M -maxrate 9M -bufsize 14M -an (the clip MUST stay under 14 MB: raise crf if not), as review/NAME.webm, plus 4 evenly spaced frames as
 #   review/NAME_1.jpg to _4.jpg. Delete the .avi afterwards (disk is short).
 overview | --mission=trench_assault --seed=21 --nohud --focus=0,40 --zoom=80 --pitch=-38 --cam-yaw=0.5 --shot-at=14
 * trench | --mission=trench_assault --seed=21 --nohud --focus=4,27 --zoom=26 --pitch=-24 --cam-yaw=0.7 --shot-at=14
@@ -14,4 +14,4 @@ hud | --mission=trench_assault --seed=21 --play --shot-at=14
 onfoot_attack | --mission=trench_assault --seed=21 --play --drop=0,160 --drop-after=3 --shot-at=14
 * onfoot_defend | --mission=trench_defend --seed=22 --play --drop=0,98 --drop-after=3 --pilot-view=Eyes --shot-at=14
 menu | --menu-missions=trench_assault --menu-shot=OUT --shot-at=6
-* clip_assault | --mission=trench_assault --seed=21 --nohud --cam-path=38,4,156,24,-13,0.15;47,2,128,28,-16,0.05;58,-4,104,24,-20,-0.35 --from=38 --until=59
+* clip_trench | --mission=trench_assault --seed=21 --nohud --cam-path=57,7,74,25,-19,2.7;64,2,91,20,-20,2.95;71,-4,103,17,-22,3.25 --from=57 --until=71
