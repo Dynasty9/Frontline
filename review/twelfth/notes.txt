@@ -1,0 +1,65 @@
+Twelfth render check: the hem of the base's camouflage net
+
+AFTER   40bccde5a22507768999f5fb181d6335dce09792
+BEFORE  aad691392973bc571a93ccf9c38c431b286db151
+Positions are x,y in the rendered 1728x1080 picture. The JPEGs in after/ and
+before/ are 1600x1000: multiply by 0.926. _0 and _1 are the shot's number.
+
+VERDICTS
+
+a) Loose scraps: fixed. Every scrap seen floating in BEFORE is gone.
+   BEFORE  15b_1 at 603,500 (the clearest) and at 240,407 by the crate;
+           15_1 at 544,638, at 505,759 and at 1280,970; 15c at 185,725.
+   AFTER   No scrap floats at any of those places, or anywhere else along the
+           hem that these views show.
+   Doubt   One small square tab at 1154,590 in 15_1 hangs on by a neck of a few
+           pixels and looks almost cut off. Seen only when zoomed in.
+           Crop 15-right.
+
+b) Hem: mostly reads as a frayed net, with one weak stretch.
+   Good    The long front side: uneven tongues and shallow bays of different
+           sizes, no repeat to be seen. 15b_1 from 250,440 to 500,500.
+   Weak    The shaded side next to the near corner post: three smooth, clean
+           notches in a row, two arched and one pointed, with the pale tent
+           wall showing through. They read as cut out with scissors.
+           15b_1 from 543,443 to 590,492. Crop 15b-side.
+   Edges   Smooth and sharp close up, with no loose threads. Not a saw.
+
+c) Shadow on the ground: right. It follows the new hem, tongue for tongue (15_1
+   right side from 1200,780 to 1300,1050), and the separate shadow spots of the
+   loose scraps are gone (15b_1 at 795,397; 15_1 at 1288,965).
+
+d) New in AFTER
+   1. A thin dark needle sticks out from the net's far corner over the
+      sandbags. 15b_1 from 772,280 to 790,291. Small, seen when zoomed in.
+      Crop 15b-far-corner.
+   2. The cord mesh that hung below the garnish is gone, since the cords now
+      stop at the same hem. The net ends higher and more of the tent and the
+      ground under it shows. It looks cleaner, but less like a net on cords.
+   No flicker along the hem between 15b_0 and 15b_1.
+
+e) The same in both builds: dark spots on the ground at 807,533 and 713,357 in
+   15b_1. They are not from the hem. What casts them was not looked into.
+
+15c looks down on the top of the net, so it shows little of the hem: only the
+left edge, from 0,1000 to 260,600. 15b is the view to judge by.
+
+LOGS  No SCRIPT ERROR and no SHADER ERROR in any log, renders and imports,
+both builds.
+
+COMMANDS  The same in both builds, each run through
+python3 tools/machine_queue.py run render --label NAME -- COMMAND
+
+$GODOT --headless --path . --import   once before each build's renders, then
+$GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/NAME.png  followed by
+
+15-fob-day            --aivai --mood=day --focus=0,0 --focus-fob=0 --shot-at=20 --shot-every=1 --quit-after=23 --zoom=22 --shots=2
+15b-fob-day-turned    --aivai --mood=day --focus=0,0 --focus-fob=0 --shot-at=20 --shot-every=1 --quit-after=23 --zoom=22 --shots=2 --cam-yaw=2
+15c-fob-near          --aivai --mood=day --focus=0,0 --focus-fob=0 --shot-at=20 --shot-every=1 --quit-after=23 --zoom=13 --shots=1
+
+CUTS (width:height:x:y, in the 1728x1080 picture, the same before and after)
+pairs/net   15b-fob-day-turned_1  640:360:130:230, enlarged to 1600x900
+crops       15-left 200:520:430:560; 15-right 200:520:1110:560 (15-fob-day_1)
+            15b-front 420:260:140:310; 15b-side 420:260:430:330;
+            15b-far-corner 300:200:560:220 (15b-fob-day-turned_1)
+            15c-edge 260:480:0:600 (15c-fob-near)
