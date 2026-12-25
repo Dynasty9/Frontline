@@ -9,7 +9,9 @@ every script loading as it does, and the real ones go beside it as packs of
 their own (tools/web_packs.gd) with the characters (infantry.zip). The page
 fetches the ones its address asks for before the game starts
 (viewer_manifest.py), and the game mounts them over the thumbnails
-(InfantryAssets).
+(InfantryAssets). Sea Battles' ships are tables, not pictures: they're left
+out altogether, and the game fetches their pack when the player first opens
+it (SeaDownload).
 
     python3 .github/scripts/viewer_build.py OUT [--godot PATH] [--keep]
 
@@ -29,6 +31,8 @@ import sys
 root = pathlib.Path(__file__).resolve().parents[2]
 # the packs, and the folder each one's textures come from (InfantryAssets.WEB_PACKS)
 PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/foliage", "vfx": "assets/vfx", "sky": "assets/sky", "vehicles": "assets/vehicles", "rooms": "assets/rooms"}
+# the tables the game fetches itself, once it needs them (SeaDownload), and leaves out
+LATER = {"sea": ("assets/sea/sections", "assets/sea/plans")}
 # how wide a thumbnail is: enough to give a surface its colour
 THUMBNAIL = 64
 # Each blast atlas contains 16 columns of frames. Four pixels per frame leave
@@ -56,7 +60,7 @@ def godot(*arguments):
     subprocess.run([options.godot, "--headless", "--path", str(root), *arguments], check=True, stdout=subprocess.DEVNULL)
 
 
-godot("-s", "tools/web_packs.gd", "--", str(out), *(f"{name}={folder}" for name, folder in PACKS.items()))
+godot("-s", "tools/web_packs.gd", "--", str(out), *(f"{name}={folder}" for name, folder in PACKS.items()), *(f"{name}=data:{'+'.join(folders)}" for name, folders in LATER.items()))
 shutil.copyfile(root / "assets/infantry/infantry.zip", out / "infantry.zip")
 
 changed = {}
@@ -76,7 +80,11 @@ try:
     web = re.search(r'name="Web".*?include_filter="assets/infantry/\*\.zip"', text, re.S)
     assert web and "[preset." not in web[0], "The Web preset no longer includes the characters by name"
     changed[presets] = text
-    presets.write_text(text[: web.end() - len('assets/infantry/*.zip"')] + '"' + text[web.end() :])
+    start = web.end() - len('assets/infantry/*.zip"')
+    leave_out = "".join(f"{folder}/*, " for folders in LATER.values() for folder in folders)
+    rest = text[web.end() :]
+    assert rest.startswith('\nexclude_filter="'), "The Web preset no longer says what it leaves out next"
+    presets.write_text(text[:start] + '"' + rest.replace('exclude_filter="', f'exclude_filter="{leave_out}', 1))
     godot("--import")
     godot("--export-release", "Web", str(out / "index.html"))
 finally:

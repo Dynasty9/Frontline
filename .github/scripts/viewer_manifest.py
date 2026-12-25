@@ -30,6 +30,9 @@ download = sum(compress(destination / filename) for filename in ("index.wasm", "
 # all of them when it doesn't say, as a battle needs) and hands them to the
 # game with its own pack, so they count in its loading bar and are there before
 # its first script runs.
+# A pack in LATER waits until the game asks for it itself (SeaDownload); the page
+# only tells it the size to expect.
+LATER = ("sea.pck",)
 files = sorted(p for p in destination.iterdir() if p.suffix in (".pck", ".zip") and p.name != "index.pck")
 packs = {p.stem: compress(p) for p in files}
 if packs:
@@ -52,7 +55,10 @@ if packs:
 		}));
 		return Promise.all([ready, fetched]);
 	};
-}());""" % json.dumps({p.name: p.stat().st_size for p in files})
+}());
+window.frontlineLaterPacks = %s;""" % tuple(
+        json.dumps({p.name: p.stat().st_size for p in files if (p.name in LATER) == later}) for later in (False, True)
+    )
     page.write_text(html.replace(anchor, anchor + loader))
 # bytes: what a first visit downloads (compressed) before any pack, which the
 # site says before it starts one; packs: what each of those adds

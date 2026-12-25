@@ -37,6 +37,7 @@ var menu: Control
 ## it doesn't compile them: they compile behind the title (GameScripts).
 var world: Node3D
 var sea: Node3D
+var _sea_download: SeaDownload  # while a browser fetches its ships
 var probe: PerfProbe
 ## --perf-at: the measured stretch of a battle and its report (PerfRun).
 var perf := PerfRun.new(self)
@@ -720,6 +721,16 @@ func _sea_mode() -> Node3D:
 
 
 func open_sea_port() -> void:
+	if SeaDownload.needed():
+		if _sea_download:
+			return
+		_sea_download = SeaDownload.new()
+		add_child(_sea_download)
+		var here := await _sea_download.fetch()
+		_sea_download.queue_free()
+		_sea_download = null
+		if not here:
+			return
 	_sea_mode().open_port(args)
 
 
