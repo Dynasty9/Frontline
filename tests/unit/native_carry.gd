@@ -1,0 +1,217 @@
+extends UnitTest
+## How a man carries himself (his posture, whether he could fire from it) and
+## what he's doing come from his body (SoldierBody.carry and own) for most men
+## on most ticks, and from the script (Soldier._weapon_tick_work,
+## _choose_act_work) for the rest. Both must answer the same: men in every
+## state a fight leaves them in have the same fight tick, one twin each way,
+## and end it the same to the last bit, the battle's dice included.
+
+const MEN := 3000
+const DT := 1.0 / 30.0
+
+var _wall_at := Vector3(6, 0, 6)
+var _rounds := 0
+
+
+## Counts the rounds a man fires, and lets none of them fly.
+class NoRounds extends Combat:
+	var fired := 0
+	func fire_bullet(_shooter: Entity, _muzzle: Vector3, _at: Vector3, _tgt: Entity, _w: Dictionary, _accm := 1.0, _aimed := false) -> void:
+		fired += 1
+
+
+func _world() -> World:
+	MapDims.N = 64
+	MapDims.HALF = 32.0
+	MapDims.SIZE = 64.0
+	TerrainMap.N = 64
+	TerrainMap.H = 32.0
+	TerrainMap.DN = 128
+	Nav.N = 64
+	Nav.H = 32.0
+	HNav.C = 16
+	HNav.NC = 4
+	var w := World.new()
+	w.srv = true
+	w.has_view = false
+	w.settings = {"seed": 3}
+	w.rules = Rules.new(w)
+	w.terrain = TerrainMap.new(w)
+	w.nav = Nav.new()
+	w.nav.terrain = w.terrain
+	w.nav.recompute_all()
+	w.combat = NoRounds.new(w)
+	w.time = 100.0
+	return w
+
+
+## A squad in contact or out of it, its morale and how much covering fire it owes.
+func _squad(w: World, rng: RandomNumberGenerator) -> Squad:
+	var q := Squad.new()
+	q.world = w
+	q.sid = 1
+	q.morale = rng.randf_range(5.0, 100.0)
+	if rng.randf() < 0.4:
+		q.heard.append([Vector3(20, 0, 0), w.time - rng.randf_range(0.0, 12.0)])
+	if rng.randf() < 0.4:
+		q.cover_fire_until = w.time + 5.0
+		q.cover_fire_pos = Vector3(0, 0, 30)
+	return q
+
+
+## A man in some state or other, all of it drawn from `rng`.
+func _man(w: World, q: Squad, rng: RandomNumberGenerator, seen: Entity) -> Soldier:
+	var s := Soldier.new()
+	s.world = w
+	s.srv = true
+	s.eid = 1 + rng.randi() % 40
+	s.body.eid = s.eid  # (as World._register tells it)
+	s.team = rng.randi() % 2
+	s.utype = "rifleman" if rng.randf() < 0.7 else "mg_gunner"
+	s.udef = Defs.UNITS[s.utype]
+	s.wdef = Defs.WEAPONS[s.udef.weapon]
+	s.hp = 100.0
+	s.max_hp = 100.0
+	s.mag = rng.randi_range(0, 30)
+	s.reserve = rng.randi_range(0, 90)
+	s.drive = rng.randf_range(-1.0, 1.0)
+	s.position = Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-10, 10))
+	if rng.randf() < 0.3:
+		s.position = _wall_at + Vector3(rng.randf_range(-2, 2), 0, rng.randf_range(-2, 2))
+	s.rotation.y = rng.randf_range(-PI, PI)
+	s._stuck_p = s.position
+	if q != null and rng.randf() < 0.8:
+		s.squad = q
+	s.body.suppression = [0.0, 3.0, 6.0, 15.0, 25.0, 40.0, 66.0, 90.0, 100.0][rng.randi() % 9]
+	s.posture = rng.randi() % 3 as Soldier.Post
+	s.act = [Soldier.Act.IDLE, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.CRAWL, Soldier.Act.SHOOT][rng.randi() % 5]
+	s.move_mode = rng.randi() % 3
+	s.stamina = rng.randf()
+	s.at_cover = rng.randf() < 0.6
+	s.cover_type = rng.randi() % 4
+	s.cover_h = [0.0, 0.0, 0.5, 0.9, 1.4][rng.randi() % 5]
+	s.cover_pos = s.position
+	if rng.randf() < 0.5:
+		s.cover_n = Vector3.FORWARD
+	s.peek_up = rng.randf() < 0.3
+	s.blind = rng.randf() < 0.1
+	s.peek_t = rng.randf_range(-0.1, 2.0)
+	s._shifting = rng.randf() < 0.15
+	s.stance = Soldier.Stance.AUTO if rng.randf() < 0.85 else rng.randi() % 4
+	if rng.randf() < 0.8:
+		s._sector = Vector3.RIGHT
+	if rng.randf() < 0.3:
+		s.vis_targets = [seen]
+	s.body.hit_dirt_t = 0.6 if rng.randf() < 0.1 else 0.0
+	s.last_shot_t = w.time - [0.1, 0.34, 0.36, 1.0, 60.0][rng.randi() % 5]
+	s.reload_t = rng.randf_range(0.0, 2.0) if rng.randf() < 0.15 else 0.0
+	s.fire_t = rng.randf_range(-0.4, 0.2)
+	s.door_kick = rng.randf() < 0.5
+	s._prone_retry = rng.randf_range(0.0, 0.5) if rng.randf() < 0.3 else 0.0
+	s.next_cover_eval = w.time + rng.randf_range(-1.0, 1.0)
+	if rng.randf() < 0.1:
+		s._prone_settle = 0.3
+	if rng.randf() < 0.5:
+		# on his way somewhere
+		s.path = PackedVector3Array([s.position, s.position + Vector3(rng.randf_range(-4, 4), 0, rng.randf_range(3, 5))])
+		s.path_i = 1
+		s.goal = s.path[1]
+		s.goal_kind = MoveGoal.COVER if rng.randf() < 0.25 else MoveGoal.SLOT
+		if rng.randf() < 0.1:
+			s.door_wait = 0.5
+		if rng.randf() < 0.1:
+			s.body.hesit_t = 0.4
+		if rng.randf() < 0.1:
+			s.slide_t = 0.3
+		if rng.randf() < 0.4:
+			s.set_pace(rng.randf_range(0.7, 1.3))
+	if rng.randf() < 0.3:
+		s._sep = Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
+	return s
+
+
+func _left_as(s: Soldier, w: World) -> Array:
+	return [(w.combat as NoRounds).fired, s.posture, s.act, s.peek_up, s.blind, s.peek_t, s.fire_t, s.reload_t, s.position, s.rotation, s._prone_retry,
+			s._prone_settle, s._prone_back_goal, s._watching, s._stayed, s._shuffle, s.mag, s.calm_t, s.stamina, w.rng.state]
+
+
+## Where two men's ticks first part: the tick, and each one's state after it.
+func _parting(a: Array, b: Array) -> String:
+	for k in a.size():
+		if a[k] != b[k]:
+			return "tick %d, native %s, script %s" % [k / 2, a[k], b[k]]
+	return "nowhere"
+
+
+func test_the_body_and_the_script_carry_every_man_the_same() -> void:
+	var wall := StaticBody3D.new()
+	wall.collision_layer = Defs.L_COVER
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(3.0, 1.0, 0.4)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = _wall_at + Vector3(0, 0.5, 0)
+	add_child(wall)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var w := _world()
+	var seen := Entity.new()
+	seen.gone = true  # (in view, and nothing he could fire at)
+	var postures := {}
+	var acts := {}
+	var carried := 0
+	var left_to_body := 0
+	var off := 0
+	for i in MEN:
+		var ends: Array = []
+		for native: bool in [true, false]:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 90000 + i
+			w.rng.seed = i
+			(w.combat as NoRounds).fired = 0
+			w.time = 100.0 + (i % 50) * 0.1
+			var s := _man(w, _squad(w, rng), rng, seen)
+			add_child(s)
+			s.set_process(false)
+			Soldier.native_carry = native
+			w.bind_ground()
+			var states: Array = []
+			for tick in 3:
+				s._push_own()
+				s._fight_tick_work(DT)
+				states.append(s.posture)
+				if native and s._act_due != 0:
+					left_to_body += 1
+				s._posture_sanity(DT)
+				states.append(_left_as(s, w))
+				w.time += DT
+			if native:
+				var sup := s.body.suppression
+				var pinned := sup > Soldier.PINS_NOBODY and sup >= (s.squad.pin_at() if s.squad else 60.0) + 8.0 * s.drive
+				if s.body.carry(s.is_moving(), pinned, s._shifting, s._sector != Vector3.ZERO, true, false, w.time) >= 0:
+					carried += 1
+			ends.append(states)
+			_rounds += (w.combat as NoRounds).fired
+			postures[s.posture] = int(postures.get(s.posture, 0)) + 1
+			acts[s.act] = int(acts.get(s.act, 0)) + 1
+			w.ground_view.release()
+			SoldierBody.walk_on(null)
+			s.squad = null
+			s.free()
+		Soldier.native_carry = true
+		if ends[0] != ends[1]:
+			off += 1
+			if off <= 3:
+				_fail("man %d: %s" % [i, _parting(ends[0], ends[1])])
+	eq(off, 0, "men the two ways carried differently")
+	check(carried > MEN / 3, "his body answered for most (%d of %d)" % [carried, MEN])
+	check(left_to_body > MEN, "and worked out what they were doing (%d)" % left_to_body)
+	check(_rounds > 300, "and some of them fired (%d rounds)" % _rounds)
+	for post: int in [Soldier.Post.STAND, Soldier.Post.CROUCH, Soldier.Post.PRONE]:
+		check(int(postures.get(post, 0)) > 100, "men ended in posture %d" % post)
+	for a: int in [Soldier.Act.IDLE, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.SHOOT, Soldier.Act.RELOAD, Soldier.Act.KICK]:
+		check(int(acts.get(a, 0)) > 20, "men ended doing %d" % a)
+	seen.free()
+	wall.free()
+	w.free()
