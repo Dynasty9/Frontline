@@ -193,6 +193,34 @@ func test_a_vehicle_is_shaped_by_its_coarse_meshes() -> void:
 	k.root.free()
 
 
+func test_a_vehicle_knows_her_own_body_however_long_she_is() -> void:
+	var k := VehicleModels.build("supply", 0, 7)
+	add_child(k.root)
+	check(UnitSilhouette.dress(k.root, UnitSilhouette.material(0, 0, true)), "the truck dressed in her shape")
+	var back := Vector3(0, 2.0, INF)
+	var front := Vector3(0, 2.0, -INF)
+	for coarse: Node in k.root.find_children("*", "MeshInstance3D", true, false):
+		var part := coarse as MeshInstance3D
+		if part.visibility_range_begin > 0.0 and part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			var box := part.global_transform * part.mesh.get_aabb()
+			back.z = minf(back.z, box.position.z)
+			front.z = maxf(front.z, box.end.z)
+	check(front.z - back.z > UnitSilhouette.VEHICLE_SELF_DEPTH, "she is longer than the shape's own depth: %.1f m" % (front.z - back.z))
+	for shape: Node in k.root.find_children(UnitSilhouette.SHAPE_NODE, "MeshInstance3D", true, false):
+		var part := shape as MeshInstance3D
+		var from: Vector3 = part.get_instance_shader_parameter(&"own_from")
+		var to: Vector3 = part.get_instance_shader_parameter(&"own_to")
+		var own := AABB(from, to - from)
+		var into := part.global_transform.affine_inverse()
+		check(own.has_point(into * back) and own.has_point(into * front), "her tail and her nose are both her own")
+		if (part.get_parent() as MeshInstance3D).mesh.get_aabb().get_longest_axis_size() < 1.8 and part.get_parent().get_parent() != k.root:
+			for turn in 8:
+				var rolled := Basis(Vector3.RIGHT, turn * TAU / 8.0)
+				check(own.has_point(rolled * (into * back)), "a wheel knows her tail however far it has rolled")
+		check(not own.has_point(into * (back + Vector3(0, 0, -8.0))), "a wall 8 m behind her isn't")
+	k.root.free()
+
+
 func test_the_shader_keeps_ground_and_own_body_out() -> void:
 	var code := UnitSilhouette.SHADER
 	check("depth_test_disabled" in code and "hint_depth_texture" in code, "the shape is tested against the depth it's drawn over")

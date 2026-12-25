@@ -40,6 +40,11 @@ uniform vec3 ground_grid = vec3(0.0);
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float self_depth = 0.6;
 uniform float ground_clear = 1.3;
+// The box her whole vehicle fills, in this part's own space (none: 0 to 0):
+// seen from behind, a truck's canopy stands further in front of her cab than
+// self_depth, and she shone through herself in plain view.
+instance uniform vec3 own_from = vec3(0.0);
+instance uniform vec3 own_to = vec3(0.0);
 uniform float comrade_height = 2.1;  // no taller than a man (m) ...
 uniform float comrade_near = 0.0;  // ... and as near as the man in front of him (0: no one is)
 
@@ -70,6 +75,12 @@ void fragment() {
 	// men behind shone in patches of their side's colour.
 	if (above < comrade_height && seen.z - VERTEX.z < comrade_near) {
 		discard;
+	}
+	if (own_to.y > own_from.y) {
+		vec3 on_her = (inverse(MODEL_MATRIX) * vec4(occluder, 1.0)).xyz;
+		if (all(greaterThan(on_her, own_from)) && all(lessThan(on_her, own_to))) {
+			discard;
+		}
 	}
 	// A flat wash, a little stronger at the edges where the shape turns away:
 	// enough to find the man, not a glowing figure.
@@ -150,7 +161,7 @@ static func _make(key: Vector3i) -> ShaderMaterial:
 	var vehicle := key.z == 1
 	if _shader == null:
 		_shader = Shader.new()
-		_shader.code = SHADER
+		_shader.code = Mats.code(SHADER)
 	var mat := ShaderMaterial.new()
 	mat.shader = _shader
 	# drawn after everything else that's see-through: smoke doesn't wash it out
@@ -225,7 +236,8 @@ static func dress(model: Node3D, mat: ShaderMaterial) -> bool:
 		old.queue_free()
 	if mat == null:
 		return true
-	var any := false
+	var shapes: Array[MeshInstance3D] = []
+	var fills := AABB()
 	for part: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var coarse := part as MeshInstance3D
 		# (not the far model's shadow, which is never seen: DistantMeshes.attach_distance_lod)
@@ -238,5 +250,36 @@ static func dress(model: Node3D, mat: ShaderMaterial) -> bool:
 		shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shape.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		coarse.add_child(shape)
-		any = true
-	return any
+		var box := _within(model, coarse) * coarse.mesh.get_aabb()
+		fills = box if shapes.is_empty() else fills.merge(box)
+		shapes.append(shape)
+	# (the browser's renderer has no values of an object's own: self_depth does there)
+	if not Mats.per_material:
+		for shape in shapes:
+			var own := _own_box(model, shape.get_parent() as MeshInstance3D, fills.grow(0.15))
+			shape.set_instance_shader_parameter(&"own_from", own.position)
+			shape.set_instance_shader_parameter(&"own_to", own.end)
+	return not shapes.is_empty()
+
+
+## Where `part` stands in `model`'s space.
+static func _within(model: Node3D, part: Node3D) -> Transform3D:
+	var at := part.transform
+	var up := part.get_parent() as Node3D
+	while up != null and up != model:
+		at = up.transform * at
+		up = up.get_parent() as Node3D
+	return at
+
+
+## The box `fills` (in `model`'s space) as `part` sees it. A part that turns on
+## the hull (a turret) sees one that holds it whichever way it's turned, and one
+## that rolls (a wheel: small) one as high as it's long.
+static func _own_box(model: Node3D, part: MeshInstance3D, fills: AABB) -> AABB:
+	var own := _within(model, part).affine_inverse() * fills
+	if part.get_parent() == model:
+		return own
+	var reach := maxf(Vector2(own.position.x, own.position.z).length(), Vector2(own.end.x, own.end.z).length())
+	if part.mesh.get_aabb().get_longest_axis_size() < 1.8:
+		return AABB(Vector3.ONE * -reach, Vector3.ONE * reach * 2.0)
+	return AABB(Vector3(-reach, own.position.y, -reach), Vector3(reach * 2.0, own.size.y, reach * 2.0))
