@@ -152,8 +152,11 @@ func _draw_census(path: String) -> void:
 			var key := (o.get_script() as Script).resource_path.get_file() if o else "?"
 			if o and key == "structure.gd":
 				key += ":" + String(o.get("skind"))  # (scenery by kind: trees, roofs, walls...)
-			elif o and OS.get_environment("FL_CENSUS_DETAIL") == key:
-				key += ":" + str(o.get_path_to(n)).replace("@", "").rstrip("0123456789") + ":" + n.get_class()
+			# (FL_CENSUS_DETAIL=owner splits one owner by node: structure.gd:roof
+			# for a kind of scenery)
+			if o and o != world and OS.get_environment("FL_CENSUS_DETAIL") == key:
+				key += ":" + str(o.get_path_to(n)).replace("@", "").rstrip("0123456789") + ":" + n.get_class() \
+					+ (":shadow_proxy" if n.has_meta(&"shadow_proxy") else "") + (":vr%d" % int((n as GeometryInstance3D).visibility_range_end) if (n as GeometryInstance3D).visibility_range_end > 0.0 else "")
 			elif o == world:
 				# (the world's own children: merged scenery blocks, roads, craters...)
 				var top: Node = n
