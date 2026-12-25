@@ -1,0 +1,76 @@
+Render check of the dust, canopy and hidden-man marker changes, Cinematic, 24 Dec 2026, Mac (M4 Pro)
+
+AFTER  = 75914999407454a1d3ea10cae0d93f00926b6fa6 (branch dines/project-thread-qec7wn-lights)
+BEFORE = 841d895be4fd96b9653ab6676c820ccc10222e89 (its merge base with main)
+Rendered at 1728x1080, seed 3, saved at 1600x1000, JPEG quality 88. crops/ holds cuts at rendered size.
+Positions are x,y in the 1600x1000 JPEG. NAME_0 is the first shot. Causes are guesses unless it says otherwise.
+16 runs, 64 stills (45 after, 19 before), all looked at. No SCRIPT ERROR and no SHADER ERROR in any log (imports included). Leak messages at exit in both builds.
+
+DO THE PAIRS LINE UP?
+  08b, 07c, 07e, 14d: yes, same camera (men, smoke and fire differ a little). Same crop box before and after.
+  11b: no. Same angle, but the view is shifted (the house is about 110 px further left in BEFORE). Each crop has its own box.
+  09b: no. BEFORE looks at the convoy from the other side, so light and dust cannot be laid over each other.
+  14, 14b, 12, 10b: AFTER only.
+
+VERDICTS
+
+a) Convoy dust: DISCS NEARLY GONE, BUT THE TRAIL IS LUMPY
+  The small pale discs on the road are plain in BEFORE: 09b_2 (260,705), (310,700), (360,740), (300,775). In AFTER only a few very faint smudges are left: 09b_1 (1265,755), (1330,800); 09b_2 (600,405), (650,430). You have to look for them.
+  Dust still shows, and strongly.
+  Still wrong: the big trail beside the road now reads as a row of separate round orange balls: 09b_1 (1155,510), (1385,690); 09b_2 (610,285), (1155,510), (1385,680). In BEFORE the trail was one even haze, but seen from the other side, so the light may be part of it.
+  Two grey round puffs at the left edge, 09b_2 (10,65), (45,70).
+
+b) Parachute
+  Landed canopy: BETTER, not yet cloth. BEFORE is a smooth flat disc across the road and over the planter, 14d_1 (850,390). AFTER is a small rumpled heap clear of the man, 14d_1 (915,265).
+  The pucker in the middle: GONE.
+  From above it reads fairly well as crumpled cloth. From the man's eyes it still reads as low soft hills, a rubber sheet more than thin silk: thick rounded folds, no weave, no seams, 14b_3 (760,480).
+  Edge: RAGGED IN A WRONG WAY. It runs out in pointed tongues all round, like a splash or a leaf, 14d_1 (770,250), (780,285), (930,370), (1055,270); 14b_3 (490,495), (930,610). Cloth would fold under or lie in soft curves.
+  It still cuts into the planter's kerb, 14d_1 (1005,300), 14b_3 (1140,500).
+  Suspension lines in the fall: NOT FIXED. In all 13 shots of the fall (14_0 to 14_12) two or three smooth white pipes hang across the view and stop in mid air, 14_1 (100,400), (925,100), (1400,110); 14_11 (110,200), (915,70). They are about a third to a half as thick as in the round before, still far too thick for cord. The lower ends are flat cuts, joined to nothing.
+  In paradrop.gd they are cylinders of 12 mm radius, scaled to 0.2 near the camera. They start at the shoulders, so very close to the eye. Hiding them in the man's own view, or a much thinner cord, may be the way.
+
+c) Blue soldiers
+  Flat bright patches in tight groups: GONE. BEFORE 11b_0 (1537,497) has them; AFTER 11b, 12 and 10b have none in the tight groups.
+  Glow: none in golden light, haze or forest.
+  Read as blue: ON THE ROAD YES, NEAR THE BASE HARDLY. Pairs on the road are clearly blue: 11b_0 (1045,125), 12_0 (928,130), 10b_0 (960,80). The squad by the tent and the group on the right are dark grey with a hint of blue at best: 11b_0 (890,465), 10b_0 (890,450), 10b_1 (1565,450). In haze the group is a little bluer, 12_0 (1460,480). BEFORE was equally dark in 11b, so this is not new.
+  One small bright blue fleck on the tent's top edge in the forest, all three shots, 10b (930,506). Probably the marker for a sliver of the medic behind it.
+  Men behind buildings: STILL MARKED. Man under the awning, 14d_2 and _3 (350,365), the same in both builds. Enemies behind the church front, 07e (800,85), the same in both.
+  Men behind trees: NOT TESTED. No shot has a man behind a tree.
+  LIKELY FAULT: a marked enemy is missing. By the ruined corner right of the church, BEFORE shows a red man at 07e_1 (980,100) and 07e_2 (975,95). AFTER shows none in the same place, with the rest of the view matching. The new rule drops the marker when what hides a man is under 2.1 m high and within 5 m of him, so it probably also drops men behind low walls and rubble. Not proven: the man could have stood elsewhere. See crops/c-red-marker-missing.
+
+d) Burning house: BETTER, STILL NOT STRAIGHT
+  Front wall, sill, shutters and wall top are straight now; in BEFORE they sagged round the window, 08b_1 (800,510).
+  Still bent in AFTER: the outer edge of the left wall, 08b_0 (638,400) and 08b_2 (635,410); the foot of the back wall, a wavy line, 08b_1 (740,455); floor tiles near it. The neighbouring house is straight.
+
+e) Spent cases and bullet marks: GOOD, clearly better than BEFORE
+  Cases: BEFORE large and bright orange, AFTER small and pale brass, 07c_2 (840,610). Some still hang in the grass tips, 07c_2 (1090,665).
+  Marks: BEFORE white flowers in a row, AFTER small grey-brown chips of differing size, 07e_2 (640,755). On the house front they are faint, 08b_1 (870,585).
+
+f) Anything else that looks wrong
+  New: the points on the canopy's edge (b), the lumps in the dust trail (a), the missing marker (c).
+  Not new, the same in both builds: saw-toothed joints between the wall's stones, 07e_2 (560,800); a man smeared and passing through the wall as he climbs it, 07e_0 (370,760); black specks round moving men's feet in grass, 11b_0 (1530,640).
+  AFTER only, no BEFORE to compare: a dotted fringe at the lower ends of the parachute lines, 14_1 (195,545); the rifle smears for a moment at landing, 14_13, 14b_0.
+
+LEFT OUT: speed. The FPS figure in the corner is not a measurement, as other work shared the machine.
+
+COMMANDS (GODOT = Godot 4.8; before each build: $GODOT --headless --path . --import; after/ and before/ in the screenshot path are folders)
+
+AFTER
+08b-breach-fixed: python3 tools/machine_queue.py run render --label "seventh after 08b-breach-fixed" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=after/08b-breach-fixed.png --scenario=breach --mood=day --focus=0,-31 --zoom=30 --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+07c-church-riflemen: python3 tools/machine_queue.py run render --label "seventh after 07c-church-riflemen" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=after/07c-church-riflemen.png --scenario=church --mood=day --focus=0.5,0 --zoom=16 --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+07e-church-wall-near: python3 tools/machine_queue.py run render --label "seventh after 07e-church-wall-near" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=after/07e-church-wall-near.png --scenario=church --mood=day --focus=0,-12 --zoom=7 --pitch=-30 --shot-at=15 --shots=3 --shot-every=1 --quit-after=19
+09b-convoy-dawn: python3 tools/machine_queue.py run render --label "seventh after 09b-convoy-dawn" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=after/09b-convoy-dawn.png --scenario=convoy --mood=dawn --focus-vehicle=ifv --focus-vehicle-at=11.5 --zoom=42 --shot-at=12 --shots=3 --shot-every=0.5 --quit-after=15
+14d-parachute-along-street: python3 tools/machine_queue.py run render --label "seventh after 14d-parachute-along-street" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=after/14d-parachute-along-street.png --aivai --play --mood=day --focus=-23,-3 --zoom=16 --cam-yaw=-1.57 --pitch=-55 --drop=-28,-5 --drop-after=0.5 --drop-leave=17 --shot-at=18 --shots=4 --shot-every=1 --quit-after=23
+11b-steppe-blue-base: python3 tools/machine_queue.py run render --label "seventh after 11b-steppe-blue-base" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=after/11b-steppe-blue-base.png --aivai --biome=steppe --mood=golden --focus-fob=0 --zoom=45 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+14-on-foot-town: python3 tools/machine_queue.py run render --label "seventh after 14-on-foot-town" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=after/14-on-foot-town.png --aivai --play --mood=day --focus-town --drop=-28,-5 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=aim:-1.45 --shot-at=2 --shots=14 --shot-every=1 --quit-after=20
+14b-on-foot-downwind: python3 tools/machine_queue.py run render --label "seventh after 14b-on-foot-downwind" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=after/14b-on-foot-downwind.png --aivai --play --mood=day --focus-town --drop=-28,-5 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=aim:-1.96,pitch:-0.35 --shot-at=15 --shots=6 --shot-every=1 --quit-after=23
+12-fob-hazy: python3 tools/machine_queue.py run render --label "seventh after 12-fob-hazy" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=after/12-fob-hazy.png --aivai --mood=hazy --focus-fob=0 --zoom=45 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+10b-forest-blue-base: python3 tools/machine_queue.py run render --label "seventh after 10b-forest-blue-base" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=after/10b-forest-blue-base.png --aivai --biome=forest --mood=day --focus-fob=0 --zoom=45 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+
+BEFORE
+08b-breach-fixed: python3 tools/machine_queue.py run render --label "seventh before 08b-breach-fixed" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=before/08b-breach-fixed.png --scenario=breach --mood=day --focus=0,-31 --zoom=30 --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+07c-church-riflemen: python3 tools/machine_queue.py run render --label "seventh before 07c-church-riflemen" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=before/07c-church-riflemen.png --scenario=church --mood=day --focus=0.5,0 --zoom=16 --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+07e-church-wall-near: python3 tools/machine_queue.py run render --label "seventh before 07e-church-wall-near" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=before/07e-church-wall-near.png --scenario=church --mood=day --focus=0,-12 --zoom=7 --pitch=-30 --shot-at=15 --shots=3 --shot-every=1 --quit-after=19
+09b-convoy-dawn: python3 tools/machine_queue.py run render --label "seventh before 09b-convoy-dawn" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=before/09b-convoy-dawn.png --scenario=convoy --mood=dawn --focus-vehicle=ifv --focus-vehicle-at=11.5 --zoom=42 --shot-at=12 --shots=3 --shot-every=0.5 --quit-after=15
+14d-parachute-along-street: python3 tools/machine_queue.py run render --label "seventh before 14d-parachute-along-street" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=before/14d-parachute-along-street.png --aivai --play --mood=day --focus=-23,-3 --zoom=16 --cam-yaw=-1.57 --pitch=-55 --drop=-28,-5 --drop-after=0.5 --drop-leave=17 --shot-at=18 --shots=4 --shot-every=1 --quit-after=23
+11b-steppe-blue-base: python3 tools/machine_queue.py run render --label "seventh before 11b-steppe-blue-base" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=before/11b-steppe-blue-base.png --aivai --biome=steppe --mood=golden --focus-fob=0 --zoom=45 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
