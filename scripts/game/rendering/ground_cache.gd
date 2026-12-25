@@ -98,6 +98,11 @@ static var FINEST := _env_float("FL_GC_FINEST", 1.0)
 ## footprint the camera can get (at NEAR, or its height) aren't baked: the
 ## shader never reads them
 var _pixel_angle := 0.0
+var _still := 0
+var _last_eye := Vector3.INF
+var _last_look := Vector3.ZERO
+## frames the camera holds still before the ring for sloped ground is baked
+const STILL_FRAMES := 30
 var _eye_height := 0.0
 var _frame := 0
 ## stale tiles re-baked on one frame in this many: moving, there's always one
@@ -261,6 +266,10 @@ func step(eye: Vector3, look := Vector3.ZERO, frustum: Array[Plane] = [], ground
 	_pixel_angle = pixel_angle
 	_eye_height = eye.y - ground_y
 	_frame += 1
+	# (frames the camera has held still for: see _next_tile)
+	_still = _still + 1 if eye.distance_to(_last_eye) < 0.02 and look.dot(_last_look) > 0.99999 else 0
+	_last_eye = eye
+	_last_look = look
 	var flat := Vector2(look.x, look.z)
 	# (looking straight down, nowhere is ahead)
 	_ahead = flat / maxf(flat.length(), 0.3)
@@ -433,10 +442,10 @@ func _refresh_ready() -> void:
 func _next_tile(eye: Vector3, want_stale := true) -> Array:
 	var finest := FLOOR * FINEST * maxf(NEAR, _eye_height) * _pixel_angle
 	var next := _next_of(eye, want_stale, finest, INF)
-	# (and once every ring the level ground needs is baked and fresh, the one
-	# finer still, which ground sloping towards the camera asks for: last, so
-	# a moving camera never spends its baking there)
-	if next.is_empty():
+	# (and once every ring the level ground needs is baked and fresh, and the
+	# camera has held still a while, the one finer still, which ground sloping
+	# towards the camera asks for: a moving camera never spends its baking there)
+	if next.is_empty() and _still >= STILL_FRAMES:
 		next = _next_of(eye, want_stale, finest * 0.5, finest)
 	return next
 
