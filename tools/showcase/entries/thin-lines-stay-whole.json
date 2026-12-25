@@ -1,0 +1,35 @@
+{
+  "entry": "changelog/unreleased/thin-lines-stay-whole.md",
+  "summary": "Seen from the battle camera, tracers, sparks and the lines of a parachute or a flare no longer break up into rows of dots.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+) of the mgfire scenario by night and the paradrop scenario at golden hour, seed 3, the same cameras before and after",
+  "rationale": "Each fault is how one still view looks, so the same view before and after shows it at a glance.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/thin-lines-stay-whole/tracers-before.jpg",
+      "sha256": "6f060168538c57fe44ee871d67b9bca93ebd503750939eadf91d562b08365ded"
+    },
+    {
+      "file": "changelog/unreleased/thin-lines-stay-whole/tracers-after.jpg",
+      "sha256": "6592bd109d13c1e16c93885ba0d6d163672a7477d6c90aa2c8a63482ff75b135"
+    },
+    {
+      "file": "changelog/unreleased/thin-lines-stay-whole/lines-before.jpg",
+      "sha256": "d9d838e12cda56afc96674c7eb94717c59fa5259e21a5bb321ed3bc9b6bfe1dc"
+    },
+    {
+      "file": "changelog/unreleased/thin-lines-stay-whole/lines-after.jpg",
+      "sha256": "a53cc531967d675a31e8e7dcff9a4b3bae9d7b9cf756dcaeaf8412b48833f884"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "tracers: --preset=cinematic --seed=3 --nohud --scenario=mgfire --mood=night --focus=5,-28 --zoom=75 --shot-at=3 --shots=8 --shot-every=0.3; lines: --preset=cinematic --seed=3 --nohud --scenario=paradrop --mood=golden --focus=-30,-30 --zoom=75 --shot-at=15 --shots=2 --shot-every=0.7",
+    "crop": "16:9 cuts enlarged to 1600x900, before and after alike",
+    "before": "966ee3f37",
+    "after": "b69ba8f2b"
+  }
+}
