@@ -289,8 +289,8 @@ static func straw(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGe
 
 ## A heap of rubble where a wall came down, `L` long and `D` deep, standing
 ## on y = 0 (its cover is the boxes Structure gives it: about 0.7 m high, a
-## metre at its crown off to one side): a faceted mound of broken masonry,
-## lumps of brick and slabs of plaster on it, a charred joist or two and
+## metre at its crown off to one side): a mound of broken masonry and
+## dust, lumps of brick, concrete and plaster on it, a charred joist or two and
 ## bent reinforcing rods sticking out. `made` says what the wall that came
 ## down was built of (BuildingMaterials' finish; `brick` the colour of its
 ## brick or stone, `face` its render's): a brick or rendered wall's heap is

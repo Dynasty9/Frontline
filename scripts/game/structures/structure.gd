@@ -52,7 +52,7 @@ var hash_cells: Array = []:
 		hash_cells = cells
 		if world != null and world.combat != null and world.combat.standing != null:
 			StructureSearch.refile(world.combat.standing, self, was)
-var body: StaticBody3D
+var body := RID()  # (its walls to the physics: StructureBody)
 var model: Node3D
 var view_active := true
 var defer_view := false
@@ -443,7 +443,7 @@ func set_view_active(value: bool) -> void:
 	if world and world.structure_view:
 		world.structure_view.unbatch(self, not value)
 	view_active = value
-	if value and not srv and (built or (skind == StructureKind.TRENCH and trench_depth() > 0.0)) and body == null:
+	if value and not srv and (built or (skind == StructureKind.TRENCH and trench_depth() > 0.0)) and not body.is_valid():
 		var bt := Time.get_ticks_usec()
 		_make_body()
 		if World.load_prof:
@@ -474,8 +474,8 @@ func set_view_active(value: bool) -> void:
 		model.visible = value
 	if _scaffold:
 		_scaffold.visible = value
-	if not srv and body:
-		body.collision_layer = Defs.L_COVER if value else 0
+	if not srv and body.is_valid():
+		PhysicsServer3D.body_set_collision_layer(body, Defs.L_COVER if value else 0)
 	if is_instance_valid(_fire_fx):
 		_fire_fx.visible = value
 	for wf: Variant in _window_fires:
@@ -598,31 +598,14 @@ func _inside_any_part(wp: Vector3) -> bool:
 
 
 func _make_body() -> void:
-	if body or parts.is_empty():
-		return
-	body = StaticBody3D.new()
-	body.collision_layer = Defs.L_COVER
-	body.collision_mask = 0
-	body.set_meta("eid", eid)
-	var any := false
-	for p: Variant in parts:
-		if not p.col:
-			continue
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = p.s
-		cs.shape = bs
-		cs.position = p.p
-		cs.rotation.y = p.r
-		if p.get("door", false):
-			cs.name = "Door"
-		body.add_child(cs)
-		any = true
-	if any:
-		add_child(body)
-	else:
-		body.free()
-		body = null
+	if not body.is_valid():
+		body = StructureBody.make(self)
+
+
+func _drop_body() -> void:
+	if body.is_valid():
+		StructureBody.free_body(body)
+		body = RID()
 
 
 func is_mount() -> bool:
@@ -849,10 +832,7 @@ func _trench_changed(old_depth: float) -> void:
 	_define_parts()
 	if world.nav:
 		world.nav.add_structure(self)
-	if body:
-		remove_child(body)
-		body.queue_free()
-		body = null
+	_drop_body()
 	# a client keeps bodies only for what it draws, as set_view_active does
 	if trench_depth() > 0.0 and (srv or (world.has_view and view_active)):
 		_make_body()
@@ -1065,13 +1045,10 @@ func open_door(by: Entity, kicked: bool) -> void:
 	net_dirty = true
 	for i in range(parts.size() - 1, -1, -1):
 		if parts[i].get("door", false):
+			if body.is_valid():
+				StructureBody.drop_part(self, body, i)
 			parts.remove_at(i)
 	_probes_changed()  # (the doorway lets the sky in)
-	if body:
-		var dn := body.get_node_or_null("Door")
-		if dn:
-			body.remove_child(dn)
-			dn.queue_free()
 	_swing_leaves(kicked)
 	if srv:
 		world.remove_door(self)
@@ -3045,8 +3022,23 @@ func _job_end() -> void:
 	_job_mats = []
 
 
+func _enter_tree() -> void:
+	if body.is_valid():
+		StructureBody.enter(self, body)
+
+
 func _exit_tree() -> void:
 	_finish_job()
+	if body.is_valid():
+		StructureBody.leave(body)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		if body.is_valid():
+			StructureBody.moved(self, body)
+	elif what == NOTIFICATION_PREDELETE:
+		_drop_body()
 
 
 func _build_model() -> void:

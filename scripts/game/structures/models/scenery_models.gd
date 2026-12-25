@@ -44,7 +44,7 @@ static func stone_ford(job: StructureModelJob) -> void:
 			var mat := StandardMaterial3D.new()
 			mat.vertex_color_use_as_albedo = true
 			mat.vertex_color_is_srgb = true
-			mat.albedo_texture = RipRapView.STONE_COLOR
+			mat.albedo_texture = Pictures.of("res://assets/scans/stones_color.jpg")
 			mat.roughness = 0.95
 			mi.material_override = mat
 		# (a hand's breadth of stone: lost in the river's own colour from a few

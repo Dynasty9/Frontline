@@ -26,8 +26,6 @@ const UNDER_DECK := -0.6
 const PALETTE: Array[Color] = [Color(0.11, 0.11, 0.105), Color(0.14, 0.11, 0.07), Color(0.17, 0.15, 0.115), Color(0.065, 0.065, 0.062),
 	Color(0.13, 0.125, 0.115), Color(0.155, 0.125, 0.085), Color(0.095, 0.09, 0.08)]
 const CONCRETE := Color(0.19, 0.19, 0.18)
-const STONE_COLOR := preload("res://assets/scans/stones_color.jpg")
-const STONE_SURFACE := preload("res://assets/scans/stones_surface.png")
 
 var material: ShaderMaterial
 var stones := 0  # how many were laid
@@ -69,8 +67,8 @@ func build(world: Variant, rr: RipRap, deform_tex: Texture2DArray, later := fals
 	if material == null:
 		material = ShaderMaterial.new()
 		material.shader = CloudShadow.make(MapDims.shader(SHADER))
-		material.set_shader_parameter("stone_color", STONE_COLOR)
-		material.set_shader_parameter("stone_surface", STONE_SURFACE)
+		material.set_shader_parameter("stone_color", Pictures.of("res://assets/scans/stones_color.jpg"))
+		material.set_shader_parameter("stone_surface", Pictures.of("res://assets/scans/stones_surface.png"))
 	material.set_shader_parameter("deform_tex", deform_tex)
 	material.set_shader_parameter("water_level", WaterMap.LEVEL)
 	_tm = world.terrain

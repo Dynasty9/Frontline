@@ -294,7 +294,7 @@ func _ready() -> void:
 ## it the battle's own, so the menu has them read in the background while
 ## it's up (GameScripts.warm_view), and the battle finds them in memory.
 static func view_assets() -> PackedStringArray:
-	var paths := PackedStringArray()
+	var paths := PackedStringArray(Pictures.FILES)
 	for suffix: String in Atmosphere.MATERIAL_SETS:
 		paths.append_array(Atmosphere.material_paths(suffix))
 	if not InfantryAssets.gameplay_model.is_empty():
@@ -315,6 +315,8 @@ static func view_assets() -> PackedStringArray:
 ## headquarters (BuildingDepot.warm_bags) and the shapes men and vehicles
 ## show through cover (UnitSilhouette.warm). True once they're all there.
 static func warm_models(budget_us: int) -> bool:
+	if not Pictures.ready():
+		return false
 	for side in 2:
 		VehicleModels.want_spare("truck", side)
 	VehicleModels.step_spares(budget_us)
@@ -772,6 +774,7 @@ func _breathe(text: String, frac: float) -> void:
 ## The sky, the ground and the batch the men are drawn by. (A client's, a
 ## piece a frame: _view_staged.)
 func _build_view_base() -> void:
+	Pictures.hold()
 	atmo = Atmosphere.new()
 	atmo.name = "Atmosphere"
 	add_child(atmo)
