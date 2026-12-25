@@ -10,3 +10,4 @@
 2026-12-25 11:07 trench at 4dc14ea: 31 s render, 0 s queued, shot-at 14, exit 0, 0 script/shader errors
 2026-12-25 11:10 attack at cab0ed2: 123 s render, 0 s queued, shot-at 66, exit 0, 0 script/shader errors
 2026-12-25 11:10 hud at b0a2064: 30 s render, 0 s queued, shot-at 14, exit 0, 0 script/shader errors
+2026-12-25 11:11 jumpoff at 83c3271: 33 s render, 0 s queued, shot-at 14, exit 0, 0 script/shader errors
