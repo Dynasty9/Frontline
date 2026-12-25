@@ -17,3 +17,4 @@ caption = "A landed parachute lay across the street like a lid; now it lies in a
 - While you hang under a parachute, its lines no longer cross your view as thick white bars.
 - Spent cases are smaller and brass coloured instead of bright orange, and bullet marks on walls differ from one another.
 - Soldiers in blue no longer glow in evening light, and a man standing behind a squadmate no longer shows bright patches through him.
+- Trucks and tanks in plain view no longer show blue marks through their own bodywork.
