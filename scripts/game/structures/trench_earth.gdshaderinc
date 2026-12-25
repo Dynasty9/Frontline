@@ -2,6 +2,7 @@
 uniform sampler2DArray earth_colors : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray earth_surfaces : filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform float rain_wet;
+uniform float black_earth = 0.0;  // 1: the steppe's deep black soil, dull brown clay under it (TrenchNet.set_fresh)
 float earth_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float earth_noise(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -29,6 +30,7 @@ void earth_material(vec2 uv, vec3 p, float depth, float wet, out vec3 color, out
 	float luma = dot(soil, vec3(0.299, 0.587, 0.114));
 	vec3 topsoil = mix(vec3(luma), soil, 0.65) * vec3(0.36, 0.32, 0.27);
 	vec3 subsoil = mix(vec3(luma), soil, 0.35) * mix(vec3(1.18, 0.87, 0.56), vec3(0.89, 0.81, 0.67), patch);
+	subsoil = mix(subsoil, vec3(luma) * mix(vec3(0.86, 0.68, 0.5), vec3(0.62, 0.52, 0.42), patch), black_earth * 0.8);
 	float lens_depth = 0.45 + patch * 0.2;
 	float lens = (1.0 - smoothstep(0.025, 0.09, abs(depth - lens_depth))) * smoothstep(0.35, 0.65, patch);
 	subsoil = mix(subsoil, vec3(luma) * vec3(1.25, 1.16, 0.96), lens * 0.65);

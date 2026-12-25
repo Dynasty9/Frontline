@@ -430,7 +430,7 @@ static func watchtower(st: Structure) -> void:
 
 ## A concrete bunker's parts: see BUILDERS.
 static func bunker(st: Structure) -> void:
-	var wc: Color = Structure.C_CONCRETE.darkened(0.22) if st.team != 1 else Color(0.42, 0.31, 0.2)  # weathered, stained
+	var wc: Color = Structure.C_CONCRETE.darkened(0.22) if st.team != 1 else Color(0.3, 0.24, 0.17)  # weathered, stained
 	var h := 2.2
 	var t := 0.6
 	var hz := 2.8 - t * 0.5

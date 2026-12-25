@@ -370,9 +370,9 @@ static func _litter(w: World, segs: Array) -> Array:
 			# men fight from the front, so what's roofed solid is the way up to it
 			var to_front := absf((turn * Vector3.RIGHT).z) > 0.8
 			if to_front:
-				drop.call("front_roof" if rng.randf() < 0.6 else "front_tarp", at, float(sg[2]), rng.randf_range(2.0, 2.8))
+				drop.call("front_roof" if rng.randf() < 0.75 else "front_tarp", at, float(sg[2]), rng.randf_range(2.0, 2.8))
 			else:
-				drop.call("front_net" if rng.randf() < 0.65 else "front_tarp", at, float(sg[2]))
+				drop.call("front_net" if rng.randf() < 0.75 else "front_tarp", at, float(sg[2]))
 	for wb: Array in WINDBREAKS:
 		var a: Vector3 = wb[0]
 		var b: Vector3 = wb[1]
@@ -476,6 +476,7 @@ static func scar(w: World) -> void:
 		# late autumn: what grass is left has gone to straw
 		w.atmo.ground_mat.set_shader_parameter("land_straw", 0.8)
 		w.atmo.ground_mat.set_shader_parameter("land_damp", -0.65)
+	w.atmo.ground_lift = 1.6
 	if w.atmo.trench_net != null:
 		w.atmo.trench_net.set_fresh(1.0)
 

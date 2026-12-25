@@ -1210,6 +1210,28 @@ static func trench(job: StructureModelJob) -> void:
 const LOG := Color(0.3, 0.24, 0.17)  # a dugout's timber, cut green with the bark on
 
 
+## The dugout's walls faced with logs laid one on another, from the earth
+## banked against them up to the roof, round the slits and the door.
+static func _log_walls(st: Structure, rng: RandomNumberGenerator) -> void:
+	const R := 0.125
+	for pt: Dictionary in st.parts:
+		var c: Vector3 = pt.p
+		var s: Vector3 = pt.s
+		if minf(s.x, s.z) > 1.0:
+			continue  # (the roof)
+		var along_x := s.x > s.z
+		var out := signf(c.z) if along_x else signf(c.x)
+		var y := maxf(c.y - s.y * 0.5, 0.45) + R
+		while y < c.y + s.y * 0.5 + R * 0.5:
+			var r := R * rng.randf_range(0.92, 1.12)
+			var long := (s.x if along_x else s.z) + rng.randf_range(0.0, 0.05)
+			var face := (s.z if along_x else s.x) * 0.5 + 0.03
+			var at := Vector3(c.x, y, c.z + out * face) if along_x else Vector3(c.x + out * face, y, c.z)
+			var log_mesh := st._mk(Res.cyl(1.0, 1.0, 1.0, 9), "bark", at, Vector3(0, 0, PI / 2) if along_x else Vector3(PI / 2, 0, 0), Res.vary(LOG, 0.07, rng))
+			log_mesh.scale = Vector3(r, long, r)
+			y += R * 1.92
+
+
 ## A bunker's model (_build_model).
 static func bunker(job: StructureModelJob) -> void:
 	var st := job.st
@@ -1228,6 +1250,7 @@ static func bunker(job: StructureModelJob) -> void:
 			for z: float in [-2.85, 2.85]:
 				st._mk(Res.cyl(0.16, 0.18, 2.5, 9), "bark", Vector3(x, 1.25, z), Vector3.ZERO, LOG)
 		st._mk(Res.cyl(0.13, 0.13, 3.0, 9), "bark", Vector3(0, 1.72, -2.86), Vector3(0, 0, PI / 2), LOG)
+		_log_walls(st, rng)
 		for sx: float in [-1.0, 1.0]:
 			st._mk(Res.cyl(0.13, 0.13, 2.2, 9), "bark", Vector3(sx * 2.86, 1.72, 0), Vector3(PI / 2, 0, 0), LOG)
 		WorksModels.berms(st.model, 2.8, 1.0, 2.0, true, st)

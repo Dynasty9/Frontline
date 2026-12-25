@@ -46,13 +46,13 @@ func _ready() -> void:
 	bank_material(true).set_shader_parameter("map_half", MapDims.HALF)
 	wall_mat = _mat(WALL_SHADER)
 	berm_mat = _mat(BERM_SHADER)
-	set_fresh(0.0)
 	floor_mat = _mat(FLOOR_SHADER)
 	board_mat = _mat(BOARD_SHADER)
 	board_mat.set_shader_parameter("wood_color", load("res://assets/town/weathered_planks_color.jpg"))
 	board_mat.set_shader_parameter("wood_surface", load("res://assets/town/weathered_planks_surface.png"))
 	for material: ShaderMaterial in [wall_mat, berm_mat, floor_mat]:
 		_bind_earth(material)
+	set_fresh(0.0)
 	# (this net is made as soon as the ground's chunks are; a browser has no
 	# worker to make the casters on)
 	var atmo := get_parent() as Atmosphere
@@ -98,6 +98,8 @@ static func bank_material(cut_trenches := false) -> ShaderMaterial:
 func set_fresh(amount: float) -> void:
 	for m: ShaderMaterial in [berm_mat, bank_material(false), bank_material(true)]:
 		m.set_shader_parameter("fresh", amount)
+	for m: ShaderMaterial in [berm_mat, wall_mat, floor_mat, bank_material(false), bank_material(true)]:
+		m.set_shader_parameter("black_earth", amount)
 
 
 func _mi(m: Material, mesh: Mesh) -> MeshInstance3D:

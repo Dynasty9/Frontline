@@ -12,7 +12,7 @@ extends RefCounted
 ## Decor's pieces (the "front_" kinds), each in a kit at its foot. Looks only:
 ## none of it is cover, and nobody trips on it.
 
-const EARTH := [Color(0.255, 0.205, 0.155), Color(0.22, 0.178, 0.138), Color(0.31, 0.24, 0.165), Color(0.2, 0.165, 0.13)]
+const EARTH := [Color(0.235, 0.2, 0.165), Color(0.2, 0.172, 0.145), Color(0.27, 0.225, 0.175), Color(0.18, 0.158, 0.134)]
 const BARK := Color(0.27, 0.22, 0.17)
 const HEARTWOOD := Color(0.62, 0.47, 0.3)  # (fresh-split timber shows pale from a long way off)
 const BOARD := [Color(0.38, 0.32, 0.25), Color(0.46, 0.38, 0.28), Color(0.3, 0.26, 0.21)]
@@ -219,12 +219,13 @@ static func sacks(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 ## (`h`: its mesh hangs there on its own, in the netting's own material), or a
 ## tarpaulin pulled over a ridge pole against the rain.
 static func cover(h: Node3D, k: BuildingKit, tarp: bool, rng: RandomNumberGenerator) -> void:
-	var pole: float = NET[1]
+	var pole: float = NET[1] if not tarp else 1.7
+	var wide := pole if not tarp else 1.4
 	var eave: float = NET[3]
 	var tops: Array[Vector3] = []
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		var foot := Vector3(corner.x * pole + rng.randf_range(-0.12, 0.12), -0.2, corner.y * pole + rng.randf_range(-0.12, 0.12))
-		var top := Vector3(corner.x * pole, eave + rng.randf_range(0.02, 0.12), corner.y * pole)
+		var foot := Vector3(corner.x * pole + rng.randf_range(-0.12, 0.12), -0.2, corner.y * wide + rng.randf_range(-0.12, 0.12))
+		var top := Vector3(corner.x * pole, eave + rng.randf_range(0.02, 0.12), corner.y * wide)
 		_pole(k, foot, top + Vector3(0, 0.1, 0), rng)
 		tops.append(top)
 	if not tarp:
@@ -254,10 +255,10 @@ static func cover(h: Node3D, k: BuildingKit, tarp: bool, rng: RandomNumberGenera
 		var t := float(j) / (ACROSS - 1) * 2.0 - 1.0
 		for i: int in ALONG:
 			var u := float(i) / (ALONG - 1) * 2.0 - 1.0
-			var y := lerpf(eave + 0.47, eave + 0.02, pow(absf(t), 1.15))
-			y -= 0.13 * (1.0 - u * u) * (0.3 + absf(t)) + 0.05 * sin(u * 7.0 + t * 3.0) * absf(t) + 0.11 * sin(PI * absf(t)) * (0.6 + 0.4 * sin(u * 4.0))
+			var y := lerpf(eave + 0.54, eave + 0.09, pow(absf(t), 1.15))
+			y -= 0.3 * (1.0 - u * u) * (0.12 + absf(t)) + 0.05 * sin(u * 7.0 + t * 3.0) * absf(t) + 0.11 * sin(PI * absf(t)) * (0.6 + 0.4 * sin(u * 4.0))
 			var ragged := 0.09 * sin(u * 11.0 + t * 4.0) * (1.0 if absf(t) > 0.95 else 0.0)
-			row.append(Vector3(u * (pole + 0.3), y - (0.12 if absf(t) > 0.95 else 0.0), t * (pole + 0.22) + ragged))
+			row.append(Vector3(u * (pole + 0.3), y - (0.2 if absf(t) > 0.95 else 0.0), t * (wide + 0.25) + ragged))
 		pts.append(row)
 	k.part(_cloth(pts), "canvas", Transform3D.IDENTITY, _pick(SHEET, rng))
 
