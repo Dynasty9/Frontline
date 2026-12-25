@@ -131,7 +131,9 @@ func traffic_limit(fwd: Vector3, vmax: float, others: Array[Vehicle]) -> float:
 		if Defs.dir_of(v.rotation.y).dot(fwd) < 0.3 or v.aloft():
 			continue  # oncoming: steered round
 		var gap := ahead - (me.z + oh.z) * 0.5
-		lim = minf(lim, maxf(absf(v.speed) * 0.9, (gap - 2.5) * 0.9))
+		# (nearer than its gap it drops back, the more the nearer: only easing
+		# off a tenth, two lanes that ran together drove on hull in hull)
+		lim = minf(lim, maxf(absf(v.speed) * clampf(gap / 2.5, 0.25, 0.9), (gap - 2.5) * 0.9))
 	return lim
 
 
@@ -669,6 +671,11 @@ func drive(dt: float) -> void:
 	if veh._stuck_t > 3.0 or circling:
 		# (a tank pivoting on the spot is going somewhere, if not anywhere yet)
 		if circling or Defs.flat(veh.position - veh._stuck_p).length() < 1.2 and absf(wrapf(veh.rotation.y - _stuck_yaw, -PI, PI)) < 0.5:
+			if _spot_taken():
+				veh.path_i = veh.path.size()
+				veh._stuck_t = 0.0
+				veh.world.stat("veh_pulled_up")
+				return
 			veh.world.stat("veh_unstick")
 			note_stuck()
 			unstick_t = 1.6
@@ -706,6 +713,18 @@ func drive(dt: float) -> void:
 			s.position = np
 
 
+## Pulled up against a vehicle that stands where it was told to go: it's as
+## near as it will get, and stops there.
+func _spot_taken() -> bool:
+	var veh := _v
+	var other := veh.hull.met
+	if other == null or not is_instance_valid(other) or other.gone or absf(other.speed) > 0.5:
+		return false
+	var spot := veh.path[veh.path.size() - 1]
+	var reach := (veh._hull_size().z + other._hull_size().z) * 0.5 + 2.0
+	return Defs.flat(spot - veh.position).length() < reach and Defs.flat(spot - other.position).length() < reach
+
+
 ## Standing still: a tracked hull turns on the spot to put its front plate
 ## (the thickest armour) towards the threat the crew's watching (see VehicleBrain).
 func _face(dt: float) -> void:
@@ -737,7 +756,9 @@ func note_stuck() -> void:
 	else:
 		_stuck_n = 1
 		_stuck_at = veh.position
-	if _stuck_n >= 3 and veh.hull.last_block != 0:
+	# (another vehicle may yet move, and going through one looks far worse than
+	# grazing a corner: only when it has tried for half a minute)
+	if _stuck_n >= (6 if veh.hull.met != null else 3) and veh.hull.last_block != 0:
 		veh.hull.squeeze_past()
 		_stuck_n = 0
 		veh.world.stat("veh_squeeze")

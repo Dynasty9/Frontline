@@ -6,6 +6,7 @@ extends RefCounted
 ## player's PilotDrive) moves it through here.
 
 const GRAZE := 0.12  # (m) how far into a wall the hull may go before it's stopped
+const SCRAPE := 1.5  # (m/s) how fast it may still go, scraping along another vehicle
 const WALLS := ["tall_wall", "house_wall", "concrete_wall"]  # what a light vehicle doesn't knock down
 
 var last_block := 0  # the building it was last stopped by
@@ -15,6 +16,7 @@ var squeeze_t := 0.0  # (counted down by Vehicle.sim)
 ## Where the tick's move began, if the hull is known to touch nothing on it
 ## (VehicleDriver._down_the_road): settle has nothing to look for.
 var clear_from := Vector3.INF
+var met: Vehicle = null  # the vehicle its last move ran up against, if it did
 
 
 func _init(v: Vehicle) -> void:
@@ -95,6 +97,52 @@ func _in_blocked_cell(np: Vector3) -> bool:
 ## through the wall, and wedged there. Only heavy tracked hulls were swept;
 ## now every ground vehicle is (`crush`: it flattens what it meets).
 func settle(before: Vector3, before_yaw: float, crush: bool) -> void:
+	_settle_among_walls(before, before_yaw, crush)
+	_settle_among_vehicles(before, before_yaw)
+
+
+## ... nor may it end up inside another vehicle. The driver steers round those
+## he sees and keeps his distance behind them, but swinging his tail out, or
+## closing up on one that stops, the hulls still met, and one drove on through
+## the other. Now it slides along the other's side, or stops against it; one
+## that is into another already may work its way out.
+func _settle_among_vehicles(before: Vector3, before_yaw: float) -> void:
+	var v := _v
+	met = null
+	var to := v.position
+	if to == before and v.rotation.y == before_yaw:
+		return
+	var size := v._hull_size()
+	var half := Vector2(size.x, size.z) * 0.5
+	var let_by := _squeeze_eid if squeeze_t > 0.0 else 0
+	v.world.note_traffic()
+	var traffic := v.world.vehicle_traffic
+	var hit: Array = traffic.pressed(v, before, before_yaw, to, v.rotation.y, half, GRAZE, let_by)
+	if hit.is_empty():
+		return
+	met = hit[0]
+	last_block = met.eid
+	var aside: Vector3 = to + (hit[1] as Vector3)
+	var tracks := v.is_tracked()
+	if (v.world.nav.can_step(before, aside, true, tracks) or _in_blocked_cell(aside)) \
+			and traffic.pressed(v, before, before_yaw, aside, v.rotation.y, half, GRAZE, let_by).is_empty():
+		var fwd := Defs.dir_of(v.rotation.y)
+		var meant := (to - before).dot(fwd)
+		var kept := clampf((aside - before).dot(fwd) / meant, 0.0, 1.0) if absf(meant) > 0.0001 else 0.0
+		# (its engine still pushes: taken down by that much each tick it came
+		# to a stand, and never scraped by)
+		v.speed = 0.0 if kept < 0.05 else signf(v.speed) * maxf(absf(v.speed) * kept, minf(absf(v.speed), SCRAPE))
+		v.position = aside
+		resolve(before, before_yaw, false)  # (nor aside into a wall or a wreck)
+		return
+	v.position = before
+	v.rotation.y = before_yaw
+	v.speed = 0.0
+	v.yaw_rate = 0.0
+	v.velocity = Vector3.ZERO
+
+
+func _settle_among_walls(before: Vector3, before_yaw: float, crush: bool) -> void:
 	if clear_from == before:
 		clear_from = Vector3.INF
 		return
