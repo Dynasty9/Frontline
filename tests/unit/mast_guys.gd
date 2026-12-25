@@ -5,8 +5,8 @@ extends UnitTest
 ## them.)
 
 
-## The boxes of the anchors (small parts low on the mast's guys) built by a
-## mast with these arguments.
+## The boxes of a mast's anchors (small parts at the feet of its guys), for a
+## roof this wide.
 func _anchor_boxes(roof: float) -> Array[AABB]:
 	var root := Node3D.new()
 	add_child(root)
