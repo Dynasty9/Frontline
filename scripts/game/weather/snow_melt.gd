@@ -34,9 +34,12 @@ const IDLE_AFTER := 10.0
 ## How fast a thaw spreads out to its full reach (m/s).
 const SPREAD := 0.08
 
-## The shaders' side (Mats.MELT_GLSL): snow_melted(p, rag), how far the snow
-## at `p` has melted, 0 (lying) to 1 (bare).
-static var GLSL: String = Mats.MELT_GLSL
+## The shaders' side: the ground, the roads and the paving read the thaws with
+## snow_melted(p, rag), how far the snow at `p` has melted, 0 (lying) to 1
+## (bare), its edge broken up by `rag`. A thaw is bare across its core (the
+## fire's own size) and out from it, and softest at its rim. (Loaded here, not
+## borrowed from another class: one not set up yet would hand over a blank)
+static var GLSL: String = preload("res://scripts/shaders/mats/melt.gdshaderinc").code
 
 var atmo: Variant  # Atmosphere (null in a test)
 ## [x, z, reach, melt, reach it spreads to, key (0: left behind), owner, warmed
