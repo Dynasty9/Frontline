@@ -685,9 +685,9 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 	var gy := world.ground_y(p) if world else 0.0
 	var ground := not on_hull and p.y - gy < 1.6
 	var sv := randf() * 100.0
-	_blast_flash(p, size, kind, cls, layers, sv)
 	var foot := Vector3(p.x, gy + 0.04, p.z) if ground else p
 	var filmed := ground and FilmedBlasts.wanted()
+	_blast_flash(p, size, kind, cls, layers, sv, filmed)
 	var cloud := films.blast(foot, size, kind) if filmed else blasts.burst(foot, size, kind, detail, ground)
 	if filmed:
 		pass  # (the footage has its own fire and smoke)
@@ -711,7 +711,7 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 
 ## A blast's flash: the gun effects' analytic flash and glare where there
 ## are gun effects, else the rig's own.
-func _blast_flash(p: Vector3, size: float, kind: String, cls: String, layers: Dictionary, sv: float) -> void:
+func _blast_flash(p: Vector3, size: float, kind: String, cls: String, layers: Dictionary, sv: float, filmed: bool) -> void:
 	(layers.flash as Node3D).position = Vector3(0, 0.9 * float(CLASSES[cls].k), 0)
 	var flash_scale := float(CLASSES[cls].k) * (0.22 if kind == "frag" else (0.55 if kind == "he" else 1.0))
 	pm_set(layers.flash, &"scale_min", 6.5 * flash_scale)
@@ -724,11 +724,13 @@ func _blast_flash(p: Vector3, size: float, kind: String, cls: String, layers: Di
 		var k := sqrt(maxf(size, 0.1))
 		var radius := (0.6 if kind == "frag" else (1.4 if kind == "he" else 0.92)) * k
 		var at := p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.8)) * k
-		world.fx.gunfx.flash(at, radius, flash_life + 0.03, GunFx.HOT)
+		# (a film burns white in its own first frames: only their glare is added)
+		if not filmed:
+			world.fx.gunfx.flash(at, radius, flash_life + 0.03, GunFx.HOT)
 		if kind != "fuel":
 			# the glare round it: for a couple of frames the burst is too bright
 			# to look at, and washes out what is near it
-			world.fx.gunfx.flash(at, radius * 2.1, flash_life * 2.0, Color(1.0, 0.72, 0.42, 0.22))
+			world.fx.gunfx.flash(at, radius * 2.1, flash_life * 2.0, Color(1.0, 0.5, 0.2, 0.08) if filmed else Color(1.0, 0.72, 0.42, 0.22))
 	else:
 		_fire_layer(layers.flash, 1.0, sv)
 

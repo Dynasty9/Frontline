@@ -91,6 +91,8 @@ void vertex() {
 	vec2 flat_at = vec2(UV.x - 0.5, foot - UV.y) * size;
 	flat_at = mat2(vec2(c, s), vec2(-s, c)) * flat_at;
 	vec3 at = right * flat_at.x + up * flat_at.y + vec3(0.0, 1.2 * v_over, 0.0);
+	// (what is seen of a round foot from above is its near side)
+	at += normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z) + vec3(1e-5)) * span * 0.1 * down * (1.0 - v_over);
 	// (its top goes off on the wind while its foot stays over the crater)
 	float aloft = mix(smoothstep(0.0, span, flat_at.y), 0.5, v_over);
 	at += wind * age * smoothstep(0.3, 2.5, age) * (0.1 + 0.6 * aloft);

@@ -15,7 +15,7 @@ const FAN := "fan"
 const FUEL := "fuel"
 const WATER := "water"
 const OVER := "over"
-const CAPACITY := 26
+const CAPACITY := 36
 ## Each film: how much of its picture's height the blast fills at its tallest,
 ## and how long (s) it is in the air before the wind has the last of it.
 const FILMS := {SHELL: [0.72, 7.5], SPIKE: [0.85, 5.2], FAN: [0.45, 5.0], FUEL: [0.85, 8.0], WATER: [0.92, 4.8]}

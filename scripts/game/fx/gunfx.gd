@@ -469,8 +469,6 @@ func _round_filmed_blast(p: Vector3, size: float, kind: String, q: float, gy: fl
 	if kind == "he" and size >= 0.9:
 		_smoking_debris(p, size, q, gy)
 		_ground_wave(p, k, int(16.0 * q))
-	if kind == "he" and size >= 0.8:
-		_hanging_dust(p, size, q, gy)
 	_falling_clods(p, k, gy, int((9.0 if kind == "frag" else 24.0 * k) * q), 1.15)
 
 
