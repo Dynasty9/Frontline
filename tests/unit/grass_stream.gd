@@ -369,7 +369,7 @@ func visible_ready(grass: Grass, camera: Camera3D, cell: Vector2i) -> bool:
 	# Each pass takes a batch off the queue, as one worker job would; picking
 	# yields after a budget, so a loaded machine gets eight passes.
 	for frame in 8:
-		for picked in grass._pick(camera):
+		for picked in grass._pick(camera, Grass.BATCH):
 			grass._build_chunk(picked)
 		if grass._built.has(cell):
 			return true
