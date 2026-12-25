@@ -1335,7 +1335,7 @@ void fragment() {
 				if (hole_water > 0.0) {
 					float level = mix(-0.75, -0.34, smoothstep(0.35, 0.65, texture(detail_tex, p / 29.0 + 0.4).r));
 					float pond = hole_water * smoothstep(level, level - 0.05, hd + (d3 - 0.5) * 0.04) * scar_churn;
-					moss = mix(moss, vec3(0.03, 0.025, 0.017) + air_color * 0.1, pond * 0.92);  // (silt, and the sky lying in it)
+					moss = mix(moss, vec3(0.032, 0.027, 0.019) + air_color * 0.018, pond * 0.92);  // (silt, and the sky lying in it)
 					puddle = max(puddle, pond);
 				}
 			}

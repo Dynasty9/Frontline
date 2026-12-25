@@ -3,6 +3,7 @@ shader_type spatial;
 #include "res://scripts/game/structures/trench_earth.gdshaderinc"
 uniform float bank_surface = 0.0;
 uniform bool cut_trench = false;
+uniform float fresh = 0.0;  // 1: dug this season, bare earth where old spoil has grassed over (TrenchMap)
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 uniform float map_half = 1.0;
 global uniform float snow_cover;  // (Atmosphere._snow_tick)
@@ -20,9 +21,11 @@ void fragment() {
 	earth_material(wpos.xz / 1.3, wpos, 0.65, wet, soil, soil_surface);
 	vec3 turf = earth_color(wpos.xz * 0.4, 6.0) * vec3(0.43, 0.53, 0.30);
 	float edge = mix(UV.x, upness * 0.7, bank_surface);
-	float grass = smoothstep(0.58, 0.96, edge + (patches - 0.5) * 0.8 + (torn - 0.5) * 0.3);
+	float grass = smoothstep(0.58, 0.96, edge + (patches - 0.5) * 0.8 + (torn - 0.5) * 0.3) * (1.0 - fresh);
 	vec4 surface = mix(soil_surface, texture(earth_surfaces, vec3(wpos.xz * 0.4, 6.0)), grass);
 	vec3 col = mix(soil, turf * (1.0 - wet * 0.45), grass);
+	// (fresh spoil runs out into the churned black earth round it, no turf on it yet)
+	col = mix(col, vec3(0.058, 0.045, 0.031) * (0.6 + 0.8 * torn), fresh * smoothstep(0.3, 0.95, edge + (patches - 0.5) * 0.5) * 0.9);
 	// in snow the old, grassed-over spoil and the tops of the banks lie white;
 	// the fresh-dug earth, turned over since it fell, stays dark mud
 	float snowed = 0.0;

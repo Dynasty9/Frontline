@@ -16,7 +16,8 @@ const LINK := 20.0  # and the line to the next
 const TILE := Vector2(56, 38)
 const TILE_GAP := 6.0
 const DROP_W := 132.0  # the drop-in button, first in the row
-const PLATE_H := 78.0
+const PLATE_H := 94.0
+const LEFT := 356.0  # clear of the order of battle
 
 var hud: Hud
 var _tiles: Array[Button] = []
@@ -66,7 +67,7 @@ func _process(_dt: float) -> void:
 		_build(st)
 	var shop: Array = st.shop
 	var row := shop.size() * (TILE.x + TILE_GAP) + DROP_W + 4.0
-	var x := roundf((size.x - row) * 0.5)
+	var x := maxf(LEFT, roundf((size.x - row) * 0.5))
 	for i: int in _tiles.size():
 		var b := _tiles[i]
 		b.visible = mine

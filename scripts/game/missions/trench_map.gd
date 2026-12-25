@@ -335,8 +335,10 @@ static func scar(w: World) -> void:
 	if w.atmo.ground_mat != null:
 		w.atmo.ground_mat.set_shader_parameter("hole_water", 1.0)
 		# late autumn: what grass is left has gone to straw
-		w.atmo.ground_mat.set_shader_parameter("land_straw", 1.0)
-		w.atmo.ground_mat.set_shader_parameter("land_damp", -0.8)
+		w.atmo.ground_mat.set_shader_parameter("land_straw", 0.8)
+		w.atmo.ground_mat.set_shader_parameter("land_damp", -0.65)
+	if w.atmo.trench_net != null:
+		w.atmo.trench_net.berm_mat.set_shader_parameter("fresh", 1.0)
 
 
 ## (scar) The churned belt, a texel a metre: how close each lies to a trench or
@@ -378,7 +380,7 @@ static func _churn(w: World, segs: Array) -> void:
 			var wide := 1.0 - smoothstep(38.0, 92.0, absf(x))
 			var n := noise.get_noise_2d(x, z) * 1.5
 			var earth := maxf(near[(z - Z0) * (X1 - X0) + x - X0] * 1.25, beaten * wide * 0.62 + wide * 0.12)
-			earth = smoothstep(0.2, 1.05, earth + n * 0.75)
+			earth = smoothstep(0.16, 0.95, earth + n * 0.75)
 			if earth < 0.02:
 				continue
 			var ix := int(x + half)
