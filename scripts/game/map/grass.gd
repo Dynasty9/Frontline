@@ -1483,11 +1483,11 @@ func _nodes_for(job: ChunkJob) -> Array:
 	if not job.xf.is_empty():
 		var reach := GRASS_REACH_HIGH if level == 2 else GRASS_REACH
 		mat.set_shader_parameter("grass_reach", reach)
-		nodes.append(_shrinking(_mm(clump, mat, job.xf, job.cd, reach), reach))
+		nodes.append(_shrinking(_mm(clump, mat, job.xf, job.cd, reach, &"Blades"), reach))
 	if not job.reed_xf.is_empty():
-		nodes.append(_shrinking(_mm(reed, reed_mat, job.reed_xf, job.reed_cd, REED_REACH), REED_REACH))
+		nodes.append(_shrinking(_mm(reed, reed_mat, job.reed_xf, job.reed_cd, REED_REACH, &"Reeds"), REED_REACH))
 	if not job.bush_xf.is_empty():
-		var bn := _mm(bush, bush_mat, job.bush_xf, job.bush_cd, 170.0)
+		var bn := _mm(bush, bush_mat, job.bush_xf, job.bush_cd, 170.0, &"Bushes")
 		bn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		nodes.append(bn)
 	if not job.stone_xf.is_empty():
@@ -1497,7 +1497,7 @@ func _nodes_for(job: ChunkJob) -> Array:
 			pose.origin.y += atmo.world.ground_y(Vector3(pose.origin.x, 0, pose.origin.z))
 			sx.append(pose)
 			sc.append(job.stone_cd[sx.size() - 1])
-		var sn := _mm(stone, stone_mat, sx, sc, 140.0)
+		var sn := _mm(stone, stone_mat, sx, sc, 140.0, &"Stones")
 		nodes.append(sn)
 		_stones[job.cell] = sn
 	if woodland and not job.wood_xf.is_empty():
@@ -1572,7 +1572,8 @@ static func instance_buffer(xf: Array, cd: Array) -> PackedFloat32Array:
 	return buf
 
 
-func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMeshInstance3D:
+## (`label`: the node's name, so a draw census can tell blades from bushes)
+func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float, label := &"") -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -1609,6 +1610,8 @@ func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMesh
 	mi.visibility_range_end = vis
 	mi.visibility_range_end_margin = 12.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	if label != &"":
+		mi.name = label
 	add_child(mi)
 	return mi
 
