@@ -4992,3 +4992,34 @@ Looked at in the same run and left:
 - **`--lod-audit` of an AI battle on software Vulkan** no longer fits this
   machine's 8 GB, even at 1280x720 with the ground cache off: killed for memory
   while loading.
+
+## The order of battle drawn again only when it changes (25 December 2026)
+
+The HUD asks the order of battle (`HudOrbat`) to redraw ten times a second,
+and every time it laid out and drew every row again, though it almost always
+drew what was already there. The rows are now drawn on a child sheet. The
+list's own redraw only works out a plain list of what the rows show (units,
+their men's states, codes and alarms, veterancy, vehicles' health and flags,
+the selections, the cursor, the scroll and the fold) and draws the sheet
+again only when that list differs from the one it was last drawn from. The
+sheet is drawn from the squads' states that comparison worked out, so no
+squad's state is worked out twice.
+
+Paired against main on a 2-core cloud VM (8 GB, Godot 4.8, headless,
+`--fixed-fps 30`): a throwaway scene with 40 squads of 8 asks for 300 redraws
+at the HUD's rate, three rounds each, us per redraw:
+
+| Case | main | this |
+| --- | --- | --- |
+| nothing changes | 2,616 / 2,490 / 2,488 | 707 / 713 / 707 |
+| a man changes before every redraw | 2,747 / 2,403 / 2,363 | 3,108 / 2,979 / 2,938 |
+
+The worst case (something changes before every redraw) costs about a fifth
+more, the comparison itself (about 700 us: grouping the men by squad 100,
+squad states 290, symbols 50, building and comparing the list the rest). In
+an AI battle the sheet was drawn again for 70 of 797 redraws, and the
+earlier run on the stand-in renderer at High (seed 3, `--perf-at=10
+--perf-duration=40`) measured 295-307 us a frame on main against 114 on this
+branch. That battle no longer fits this machine's memory under the stand-in
+renderer, even at Low and 1920x1080, so it wasn't run again. Main-thread
+script time only: no GPU time or frame rate measured.

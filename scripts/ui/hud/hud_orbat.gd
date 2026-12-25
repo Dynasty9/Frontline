@@ -171,6 +171,11 @@ func _pick_all(units: Array, add: bool) -> void:
 
 ## What the list showed when it was last drawn, as plain values (_signature).
 var _shown: Array = []
+## What the last comparison found, waiting for the sheet to be drawn from it.
+var _seen: Array = []
+## Each listed squad's state (Hud.squad_state) as the last comparison worked
+## it out, by squad id: the rows are drawn from these rather than asking again.
+var _states := {}
 
 
 ## Asked for ten times a second by the HUD, and whenever the cursor, the
@@ -181,7 +186,9 @@ var _shown: Array = []
 func _draw() -> void:
 	var started := Time.get_ticks_usec()
 	# (rows thrown away by a scroll are found again by drawing them)
-	if (open and _rows.is_empty()) or _signature() != _shown:
+	var now := _signature()
+	if (open and _rows.is_empty()) or now != _shown:
+		_seen = now
 		_paper.queue_redraw()
 	if hud and hud.world:
 		hud.world.vp("roster drawing", started)
@@ -190,9 +197,11 @@ func _draw() -> void:
 func _paint() -> void:
 	var started := Time.get_ticks_usec()
 	_draw_content()
-	# (what was drawn, not what was compared: anything that changed in
-	# between is drawn again next time)
-	_shown = _signature()
+	# The sheet is drawn from the squads' states the comparison worked out
+	# (_states), so it shows just what _seen describes. If anything moved on
+	# in between, the next comparison finds it and draws again: never a stale
+	# picture, and no second pass over every squad to describe it.
+	_shown = _seen
 	if hud and hud.world:
 		hud.world.vp("roster drawing", started)
 
@@ -211,6 +220,7 @@ func _signature() -> Array:
 	var vehs := _listed_vehicles(w, teams)
 	var inp: PlayerInput = w.input
 	var sig: Array = [lt, open, _scroll, size, _pointer, Keys.label("orbat"), sqs.size() + vehs.size()]
+	_states.clear()
 	if not open:
 		return sig
 	sig.append_array([inp.sel_squads.duplicate(), inp.sel_vehicles.duplicate(), hud.focus_sid, hud.focus_veh])
@@ -219,6 +229,7 @@ func _signature() -> Array:
 	for sid: int in sqs:
 		var mem: Array = by_sid[sid]
 		var st: Dictionary = hud.squad_state(sid, mem)
+		_states[sid] = st
 		var lives := PackedInt32Array()
 		for s: Soldier in mem:
 			lives.append(s.life)
@@ -454,7 +465,7 @@ func _squad_row(y: float, sid: int, mem: Array, top: float, bottom: float) -> fl
 	var sel: bool = sid in w.input.sel_squads
 	_rows.append([r, "sq", sid, mine])
 	_row_bg(r, sel)
-	var st: Dictionary = hud.squad_state(sid, mem)
+	var st: Dictionary = _states[sid] if _states.has(sid) else hud.squad_state(sid, mem)
 	var look: bool = sel or _is_hovered(r) or sid == hud.focus_sid
 	var sym: Array = MapSymbols.squad_symbol(mem)
 	MapSymbols.nato(_paper, Vector2(11, y + ROW_H * 0.5), 17.0, team == w.local_team or w.local_team < 0, team, sym[0], "", 1.0)
