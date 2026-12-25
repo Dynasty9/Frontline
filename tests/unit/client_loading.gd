@@ -69,6 +69,19 @@ func test_slow_frames_carry_more_of_the_load_each() -> void:
 	eq(ClientLoad.slice_for(5000000), ClientLoad.LOAD_SLICE_MAX_US, "never so long that the screen stops for it")
 
 
+func test_the_plants_are_shown_the_renderer_for_a_time_not_for_twenty_slow_frames() -> void:
+	eq(Grass.warm_left(19, 16), 19, "quick frames: all twenty")
+	eq(Grass.warm_left(19, 3000), 19, "one slow frame isn't enough")
+	eq(Grass.warm_left(15, 1000), 15, "nor five quicker ones")
+	eq(Grass.warm_left(15, 5000), 0, "five slow ones are")
+
+
+func test_the_grass_worker_is_handed_a_frame_s_work_while_loading() -> void:
+	eq(Grass.load_batch(16), Grass.BATCH, "a quick frame: as in battle")
+	eq(Grass.load_batch(240), 20, "a slow one: what's placed in as long")
+	eq(Grass.load_batch(9000), Grass.LOAD_BATCH_MAX, "a hidden window's: no more than can be drawn up")
+
+
 ## The lamps, benches, bins and hydrants of four chunks of a town, as the
 ## host lists them: [kind, where, facing, extra].
 func _street_furniture() -> Array:
