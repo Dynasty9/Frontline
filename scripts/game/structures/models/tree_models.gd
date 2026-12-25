@@ -98,7 +98,7 @@ static func _tree_shape(kind: int, conifer: bool, snag: bool, shape: int, shelle
 		if shelled:
 			# (a windbreak's own trees, two in five with the top shot off)
 			var whole := 1.0 if shape % 5 > 1 else rng.randf_range(0.2, 0.7)
-			BuildingFront.trunk(BuildingKit.baked(bake, rng), rng.randf_range(7.5, 11.5), rng.randf_range(0.11, 0.19), whole, rng)
+			BuildingFront.trunk(BuildingKit.baked(bake, rng), rng.randf_range(7.5, 11.5) if kind == 4 else rng.randf_range(5.5, 8.0), rng.randf_range(0.11, 0.19) if kind == 4 else rng.randf_range(0.08, 0.12), whole, rng)
 		elif kind == 3:
 			_forest_spruce(bake, rng)
 		elif conifer:

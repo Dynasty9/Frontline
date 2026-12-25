@@ -440,7 +440,7 @@ static func trunk(k: BuildingKit, tall: float, r: float, broken: float, rng: Ran
 		var from := _along(spine, u)
 		var out := Vector3(cos(angle), 0, sin(angle))
 		var thick := maxf(0.018, r * _girth(u) * rng.randf_range(0.3, 0.5))
-		var long := (0.5 + (1.0 - u) * tall * 0.3) * rng.randf_range(0.7, 1.25)
+		var long := (0.7 + (1.0 - u) * tall * 0.32) * rng.randf_range(0.7, 1.25)
 		var rise := (out + Vector3.UP * rng.randf_range(0.7, 1.5)).normalized()
 		if absf(angle_difference(angle, hit)) < bare or rng.randf() < 0.12:
 			_limb(k, from, from + rise * rng.randf_range(0.12, 0.5), thick, thick * 0.8, rng)
@@ -448,12 +448,12 @@ static func trunk(k: BuildingKit, tall: float, r: float, broken: float, rng: Ran
 		_bough(k, from, rise, long, thick, rng)
 	if broken >= 1.0:
 		for i: int in 3:
-			_spray(k, _along(spine, 0.8 + 0.09 * i), (up + Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))).normalized(), rng.randf_range(1.3, 1.9), rng)
+			_spray(k, _along(spine, 0.8 + 0.09 * i), (up + Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))).normalized(), rng.randf_range(0.8, 1.2), rng)
 		return
 	var top := _along(spine, broken)
 	var girth := r * _girth(broken)
 	_torn(k, top, (top - _along(spine, broken - 0.08)).normalized(), girth, rng)
-	if rng.randf() < 0.3 and top.y > 2.5:
+	if rng.randf() < 0.2 and top.y > 2.5:
 		# (the top still hangs by its bark, its twigs on the ground)
 		var swing := Vector3(cos(hit), 0, sin(hit))
 		var foot := top * Vector3(1, 0, 1) + swing * top.y * rng.randf_range(0.7, 1.1) + Vector3(0, 0.3, 0)
@@ -475,15 +475,32 @@ static func _along(spine: PackedVector3Array, u: float) -> Vector3:
 	return spine[i].lerp(spine[i + 1], x - i)
 
 
-## A bough in two bends, twigs along the outer half of it.
+## A bough in two bends, its side shoots left and right by turns, twigs on
+## the ends of them. The wood that shows against the sky is modelled, for a
+## crown of twig cards alone looks like dead leaves.
 static func _bough(k: BuildingKit, from: Vector3, dir: Vector3, long: float, r: float, rng: RandomNumberGenerator) -> void:
 	var knee := from + dir * long * 0.5
 	var on := (dir + Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, 0.45), rng.randf_range(-0.3, 0.3))).normalized()
 	var tip := knee + on * long * 0.5
 	_limb(k, from, knee, r, r * 0.7, rng)
 	_limb(k, knee, tip, r * 0.7, r * 0.32, rng)
-	_spray(k, knee, (on + dir.cross(Vector3.UP) * rng.randf_range(-0.8, 0.8)).normalized(), long * rng.randf_range(0.5, 0.75), rng)
-	_spray(k, knee.lerp(tip, 0.7), on, clampf(long * 0.7, 0.6, 1.7), rng)
+	_spray(k, knee.lerp(tip, 0.75), on, clampf(long * 0.5, 0.45, 1.1), rng)
+	var across := dir.cross(Vector3.UP).normalized()
+	var turn := 1.0 if rng.randf() < 0.5 else -1.0
+	var shoots := clampi(int(long * 2.2), 2, 5)
+	for i: int in shoots:
+		var u := 0.3 + 0.6 * (i + rng.randf()) / shoots
+		var foot := from.lerp(knee, u * 2.0) if u < 0.5 else knee.lerp(tip, u * 2.0 - 1.0)
+		var way := (on + across * turn * rng.randf_range(0.6, 1.3) + Vector3.UP * rng.randf_range(0.0, 0.6)).normalized()
+		var reach := long * (1.1 - u) * rng.randf_range(0.45, 0.8)
+		var bend := foot + way * reach * 0.55
+		var end := bend + (way + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.1, 0.6), rng.randf_range(-0.4, 0.4))).normalized() * reach * 0.45
+		var thick := maxf(0.011, r * (1.0 - 0.6 * u) * 0.5)
+		_limb(k, foot, bend, thick, thick * 0.75, rng)
+		_limb(k, bend, end, thick * 0.75, thick * 0.4, rng)
+		if i % 2 == 0:
+			_spray(k, bend, (end - bend).normalized(), clampf(reach * 0.8, 0.35, 0.9), rng)
+		turn = -turn
 
 
 static func _spray(k: BuildingKit, at: Vector3, dir: Vector3, size: float, rng: RandomNumberGenerator) -> void:
@@ -496,18 +513,18 @@ static func _spray(k: BuildingKit, at: Vector3, dir: Vector3, size: float, rng: 
 static func _torn(k: BuildingKit, at: Vector3, along: Vector3, r: float, rng: RandomNumberGenerator) -> void:
 	var frame := BuildingKit.aim(along)
 	var side := rng.randf() * TAU
-	for i: int in 11:
-		var a := side + (rng.randf_range(-0.9, 0.9) if i < 5 else rng.randf() * TAU)
+	for i: int in 9:
+		var a := side + (rng.randf_range(-0.8, 0.8) if i < 5 else rng.randf() * TAU)
 		var out := frame * Vector3(cos(a), 0, sin(a))
 		var tip := (along + out * rng.randf_range(-0.06, 0.12)).normalized()
-		var ln := rng.randf_range(0.35, 1.1) if i < 5 else rng.randf_range(0.1, 0.35)
-		k.part(Res.cyl(0.2, 1.0, 1.0, 4), "wood", Transform3D(BuildingKit.aim(tip) * Basis(Vector3.UP, -a) * Basis.from_scale(Vector3(r * rng.randf_range(0.18, 0.34), ln, r * rng.randf_range(0.3, 0.55))),
-			at + out * r * 0.62 + tip * (ln * 0.5 - 0.1)), Res.vary(HEARTWOOD, 0.08, rng))
+		var ln := r * (rng.randf_range(2.0, 6.0) if i < 5 else rng.randf_range(0.8, 2.2))
+		k.part(Res.cyl(0.12, 1.0, 1.0, 5), "wood", Transform3D(BuildingKit.aim(tip) * Basis(Vector3.UP, -a) * Basis.from_scale(Vector3(r * rng.randf_range(0.2, 0.34), ln, r * rng.randf_range(0.5, 0.85))),
+			at + out * r * 0.55 + tip * (ln * 0.5 - 0.1)), Res.vary(HEARTWOOD, 0.08, rng))
 	var face := frame * Vector3(cos(side), 0, sin(side))
 	for i: int in 3:
-		var ln := rng.randf_range(0.5, 1.7)
+		var ln := rng.randf_range(0.7, 2.6)
 		var off := (face + frame * Vector3(-sin(side), 0, cos(side)) * (i - 1) * 0.55).normalized()
-		k.part(Res.cyl(1.0, 0.3, 1.0, 5), "wood", Transform3D(frame * Basis.from_scale(Vector3(r * 0.42, ln, r * 0.42)), at + off * r * 0.68 - along * ln * 0.5), Res.vary(HEARTWOOD, 0.08, rng), false)
+		k.part(Res.cyl(1.0, 0.3, 1.0, 5), "wood", Transform3D(frame * Basis.from_scale(Vector3(r * 0.5, ln, r * 0.5)), at + off * r * 0.6 - along * ln * 0.5), Res.vary(HEARTWOOD, 0.08, rng), false)
 
 
 ## The scrub a shelterbelt stands in: suckers and thorn a man can't see through

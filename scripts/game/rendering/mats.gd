@@ -522,7 +522,7 @@ static func twigs() -> ShaderMaterial:
 		_twigs = foliage().duplicate() as ShaderMaterial
 		_twigs.set_shader_parameter("leaf_cards", true)
 		_twigs.set_shader_parameter("leaf_tone", 1.0)
-		_twigs.set_shader_parameter("leaf_warmth", 0.25)
+		_twigs.set_shader_parameter("leaf_warmth", 0.16)
 		_twigs.set_shader_parameter("leaf_through", 0.12)
 		_twigs.set_shader_parameter("leaf_hairs", true)
 		_twigs.set_shader_parameter("leaf_texture", preload("res://assets/foliage/twigs.png"))
