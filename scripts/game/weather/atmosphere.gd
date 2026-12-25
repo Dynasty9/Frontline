@@ -390,7 +390,7 @@ func _apply_sky() -> void:
 		var shader := Shader.new()
 		shader.code = PHOTO_SKY_SHADER
 		_photo_sky.shader = shader
-		_photo_sky.set_shader_parameter("panorama", PANORAMA)
+		_photo_sky.set_shader_parameter("panorama", Pictures.of(PANORAMA))
 	_photo_sky.set_shader_parameter("rotation", photo_rotation(float(_d.elev), float(_d.azim)))
 	env.sky.sky_material = _photo_sky
 	_apply_vclouds()  # (none in the photograph: the others' go)
@@ -893,7 +893,7 @@ func _build_ground(staged := false) -> void:
 	var materials := terrain_materials()
 	ground_mat.set_shader_parameter("material_colors", materials[0])
 	ground_mat.set_shader_parameter("material_surfaces", materials[1])
-	ground_mat.set_shader_parameter("meadow_grass", preload("res://assets/town/leafy_grass_color.jpg"))
+	ground_mat.set_shader_parameter("meadow_grass", Pictures.of("res://assets/town/leafy_grass_color.jpg"))
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
@@ -989,10 +989,10 @@ func _build_ground(staged := false) -> void:
 	road_mat = ShaderMaterial.new()
 	road_mat.shader = CloudShadow.make(road_source(), CloudShadow.PROBES)
 	road_mat.set_shader_parameter("detail_tex", detail_tex)
-	road_mat.set_shader_parameter("paving_noise", preload("res://assets/town/aerial_asphalt_01_color.jpg"))
-	road_mat.set_shader_parameter("street_detail", preload("res://assets/town/road_damaged_clean_color.jpg"))
+	road_mat.set_shader_parameter("paving_noise", Pictures.of("res://assets/town/aerial_asphalt_01_color.jpg"))
+	road_mat.set_shader_parameter("street_detail", Pictures.of("res://assets/town/road_damaged_clean_color.jpg"))
 	road_mat.set_shader_parameter("street_noise", Mats.noise_tex())
-	road_mat.set_shader_parameter("paving_surface", preload("res://assets/town/road_damaged_clean_surface.png"))
+	road_mat.set_shader_parameter("paving_surface", Pictures.of("res://assets/town/road_damaged_clean_surface.png"))
 	# see-through (its edges fade into the verges), so it draws with the smoke
 	# and fire: before them, or it paints over every blast on a road (and under
 	# the paving, paint and oil laid on it: Mats.paving)
@@ -1474,7 +1474,7 @@ func _apply_clock_sky() -> void:
 			var shader := Shader.new()
 			shader.code = PHOTO_SKY_SHADER
 			_photo_sky.shader = shader
-			_photo_sky.set_shader_parameter("panorama", PANORAMA)
+			_photo_sky.set_shader_parameter("panorama", Pictures.of(PANORAMA))
 		mat = _photo_sky
 	elif phys and sun_elev > PHYS_NIGHT.x:
 		if _phys_sky == null:
@@ -1486,7 +1486,7 @@ func _apply_clock_sky() -> void:
 		_phys_sky.set_shader_parameter("night_light", TimeOfDay.toward(float(_d.elev), float(_d.azim)))
 		mat = _phys_sky
 	# (set every step, whether it shows or not, so the sky holds nothing from earlier)
-	mat.set_shader_parameter("panorama", PANORAMA)
+	mat.set_shader_parameter("panorama", Pictures.of(PANORAMA))
 	mat.set_shader_parameter("rotation", photo_rotation(float(_d.elev), float(_d.azim)))
 	if mat != _photo_sky:
 		mat.set_shader_parameter("photo_mix", photo)
@@ -2864,7 +2864,7 @@ func _road_deck_distance(p: Vector3) -> float:
 
 
 ## The photographed midday sky (Atmosphere._apply_sky turns it to the sun).
-const PANORAMA := preload("res://assets/sky/kloofendal_partly_cloudy_2k.hdr")
+const PANORAMA := "res://assets/sky/kloofendal_partly_cloudy_2k.hdr"
 const PHOTO_SKY_FN := """
 uniform sampler2D panorama : source_color, filter_linear_mipmap, repeat_enable;
 uniform mat3 rotation;
