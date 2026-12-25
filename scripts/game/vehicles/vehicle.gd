@@ -27,6 +27,8 @@ var vdef: Dictionary = {}:
 		_size = d.get("size", SIZE)
 		_art = d.has("art")
 		_sam_setup = d.has("sam_setup")
+		_serves = d.has("service")
+		_top_speed = float(d.get("speed", 0.0))
 const SIZE := Vector3(2.3, 2.6, 6.0)  # a hull whose size nobody gives
 var _base := "tank"
 var _heli := false
@@ -36,6 +38,8 @@ var _weight := 1
 var _size := SIZE
 var _art := false
 var _sam_setup := false
+var _serves := false
+var _top_speed := 0.0
 var turret_yaw := 0.0
 var _traverse := 0.0
 var _motion_profile := {}
@@ -846,7 +850,8 @@ func sim(dt: float) -> void:
 		return  # shot down: she's just falling
 	cannon_t -= dt
 	mg_t -= dt
-	hull.tick(dt)
+	if hull.squeeze_t > 0.0:
+		hull.squeeze_t -= dt
 	if on_fire:
 		fire.tick(dt)
 		if gone:
@@ -942,7 +947,9 @@ func _boat_tick(dt: float) -> void:
 ## settling and the turret held on target through the turn (a `tank`),
 ## landing its men, laying and firing its guns, serving those nearby.
 func _ground_tick(dt: float, tank: bool) -> void:
-	if look_due(dt):
+	if scan_t > dt:
+		scan_t -= dt  # (look_due, not yet)
+	elif look_due(dt):
 		_scan()
 		if VehicleBrain.applies(self):
 			VehicleBrain.think(self)
@@ -965,7 +972,7 @@ func _ground_tick(dt: float, tank: bool) -> void:
 		_turret_tick(dt)
 	if target != null:
 		_fire_tick()
-	if vdef.has("service"):
+	if _serves:
 		_service_tick(dt)
 	smash_t -= dt
 	if not crushes and smash_t <= 0.0:

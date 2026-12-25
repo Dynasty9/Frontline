@@ -39,8 +39,8 @@ const WATER: u8 = 7; // (TerrainMap.WATER and SHALLOW)
 const SHALLOW: u8 = 8;
 
 /// step's answers.
-const BLOCKED: i32 = 0;
-const CLEAR: i32 = 1;
+pub(crate) const BLOCKED: i32 = 0;
+pub(crate) const CLEAR: i32 = 1;
 const ASK_SCRIPTS: i32 = 2;
 
 /// The most cells across a step whose whole box is looked at first (a man's

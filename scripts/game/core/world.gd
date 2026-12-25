@@ -213,6 +213,7 @@ var _house_hash := {}
 var _trench_hash := {}
 ## The ground as the soldiers' native walking step reads it (bind_ground).
 var ground_view := GroundView.new()
+var ground_writes := 0  # how often the cells have been written (ground_written)
 
 
 func _ready() -> void:
@@ -866,6 +867,7 @@ func bind_ground() -> void:
 
 ## The map's cells changed: the soldiers' step lets its copies go.
 func ground_written() -> void:
+	ground_writes += 1
 	if ground_view.is_held():
 		ground_view.release()
 
@@ -952,6 +954,7 @@ func _register(e: Entity) -> void:
 			soldier_view.prepare(e.utype, e.team)
 	elif e is Vehicle:
 		vehicles.append(e)
+		traffic_stale = true
 	elif e is Structure:
 		structures.append(e)
 		if MINIMAP_KINDS.has(e.skind):
@@ -1003,6 +1006,7 @@ func despawn(e: Entity) -> void:
 		_forget_soldier(e as Soldier)
 	elif e is Vehicle:
 		vehicles.erase(e)
+		traffic_stale = true
 	elif e is Structure:
 		_forget_structure(e as Structure)
 	elif e is Projectile:
@@ -1313,6 +1317,7 @@ func _simulate(dt: float) -> void:
 	if _debug_rockets:
 		_debug_rockets.tick(self)
 	tp = _p("fire", tp)
+	traffic_stale = true
 	for arr: Variant in [vehicles.duplicate(), projectiles.duplicate(), drones.duplicate(), pets]:
 		for e: Variant in arr:
 			if not e.gone:
@@ -2554,6 +2559,21 @@ func _vgrid_fresh() -> void:
 			var ids: PackedInt32Array = cell
 			ids.append(i)
 			_vgrid[k] = ids
+
+
+## Where the vehicles are, for a driver looking ahead of him (VehicleDriver),
+## noted afresh for each tick's driving and whenever one comes or goes.
+var traffic := VehicleTraffic.new()
+var traffic_stale := true
+
+
+func note_traffic() -> void:
+	traffic_stale = false
+	var widths := PackedFloat64Array()
+	widths.resize(vehicles.size())
+	for i in vehicles.size():
+		widths[i] = vehicles[i]._size.x
+	traffic.note(vehicles, widths)
 
 
 func _shash_cells(e: Structure) -> Array:

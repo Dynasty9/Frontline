@@ -39,6 +39,10 @@ var unstick_t := 0.0  # backing off what it's hung up on (driver or a lorry's wa
 var _prog_i := -1  # (no_progress: the leg of the route it's on, the nearest it's been to that leg's end, and for how long not nearer)
 var _prog_d := INF
 var _prog_t := 0.0
+var _step: HullStep = null  # (see _down_the_road)
+var _going_cell := -1  # (_going: the square metre it's on, and how fast that is)
+var _going_as_of := -1
+var _going_mul := 1.0
 var _v: Vehicle
 
 
@@ -74,15 +78,23 @@ func _traffic_look() -> float:
 	return 6.0 + absf(_v.speed) * 1.8
 
 
-## The other vehicles in the larger of those circles, which holds the smaller.
-## Nothing moves between the two looks in a tick, so they're gathered once for
-## both; most of the time there's nobody.
+## The other vehicles either look may mind: those ahead of him and not clear
+## of his side. Nothing moves between the two looks in a tick, so they're
+## gathered once for both; most of the time there's nobody.
 func others_ahead(fwd: Vector3) -> Array[Vehicle]:
-	var look := maxf(_avoid_look(), _traffic_look())
-	# (a hair more, for the sums' rounding where the two are the same size)
-	var out := _v.world.vehicles_near(_v.position + fwd * look * 0.5, look + 0.1)
-	out.erase(_v)
+	var out: Array[Vehicle] = []
+	var w := _v.world
+	if w.traffic_stale:
+		w.note_traffic()
+	for v: Vehicle in w.traffic.ahead(_v.position, fwd, _minding(), _v._size.x):
+		out.append(v)
 	return out
+
+
+## How far ahead of him anyone either look minds can be: the far side of the
+## larger circle.
+func _minding() -> float:
+	return maxf(_avoid_look(), _traffic_look()) * 1.5
 
 
 ## Up in the air (a helicopter, or a hull under one): nothing to steer round.
@@ -363,22 +375,26 @@ func avoid(la: Vector3, fwd: Vector3, others: Array[Vehicle]) -> Vector3:
 func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse := true, lane := 0.0) -> int:
 	var veh := _v
 	var n := pts.size()
-	var h: Array = veh._handling()
 	if i >= n:
 		_coast(dt)
 		return i
-	i = _passed(pts, i)
 	# (it stays where it is, facing the way it does, till the move at the end)
 	var pos := veh.position
 	var yaw := veh.rotation.y
 	var tracks := veh.is_tracked()
+	vmax *= _going(pos, tracks)
+	if veh._foot_mode >= 0:
+		vmax = minf(vmax, Soldier.SPEEDS[veh._foot_mode] * veh.world.terrain.speed_mul(pos, false))
+	if _plan == TurnPlan.FWD and may_reverse and lane == 0.0:
+		var got := _down_the_road(pts, i, dt, vmax)
+		if got >= 0:
+			return got
+	var h: Array = veh._handling()
+	i = _passed(pts, i)
 	var to_end := Defs.flat(pts[n - 1] - pos).length()
 	if i >= n - 1 and _done_here(pts, i, to_end):
 		_coast(dt)
 		return n if absf(veh.speed) < 0.4 else i
-	vmax *= veh.world.terrain.speed_mul(pos, true, tracks)
-	if veh._foot_mode >= 0:
-		vmax = minf(vmax, Soldier.SPEEDS[veh._foot_mode] * veh.world.terrain.speed_mul(pos, false))
 	# a long vehicle looks further down the road (and doesn't weave at a crawl)
 	var ld0 := maxf(4.0, veh._wheelbase() * 1.4)
 	var ld := clampf(ld0 + absf(veh.speed) * 0.9, ld0, 16.0)
@@ -432,6 +448,72 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 	veh.rotation.y = yaw + veh.yaw_rate * dt
 	veh.hull.move_by(Defs.dir_of(veh.rotation.y) * veh.speed, dt)
 	return i
+
+
+## How fast the ground at `p` lets it go (TerrainMap.speed_mul), asked once for
+## each square metre it drives over.
+func _going(p: Vector3, tracks: bool) -> float:
+	var w := _v.world
+	var cell := w.terrain.idx_of(p)
+	if cell != _going_cell or w.ground_writes != _going_as_of:
+		_going_cell = cell
+		_going_as_of = w.ground_writes
+		_going_mul = w.terrain.speed_mul(p, true, tracks)
+	return _going_mul
+
+
+## The tick's drive down an open road (HullStep, native): where on the route it
+## has got to, or -1 if there's more to it than that, and the rest of follow
+## must drive it. Both do the same sums. With someone ahead, who to steer round
+## and how near to follow are still worked out here.
+func _down_the_road(pts: PackedVector3Array, i: int, dt: float, vmax: float) -> int:
+	var veh := _v
+	if _step == null:
+		_step = _fitted()
+	var w := veh.world
+	if w.traffic_stale:
+		w.note_traffic()
+	var from := veh.position
+	var yaw := veh.rotation.y
+	var cap := veh.column.cap
+	var did := _step.down_the_road(pts, i, from, yaw, veh.speed, veh.yaw_rate, vmax, cap, _plan_sig, dt, Vector3.INF, true)
+	if did.is_empty():
+		return -1
+	veh.avoid_cap = INF
+	if did[0] < 0.0:
+		var fwd := Defs.dir_of(yaw)
+		var others := others_ahead(fwd)
+		var aim := avoid(Vector3.INF, fwd, others)
+		cap = minf(minf(cap, veh.avoid_cap), traffic_limit(fwd, INF, others))
+		did = _step.down_the_road(pts, i, from, yaw, veh.speed, veh.yaw_rate, vmax, cap, _plan_sig, dt, aim, false)
+		if did.is_empty():
+			return -1
+	veh.rev = false
+	veh.speed = did[1]
+	veh.yaw_rate = did[2]
+	veh.rotation.y = did[3]
+	var going := Vector3(did[4], 0.0, did[5])
+	if did[8] == 0.0:
+		veh.hull.move_by(going, dt)  # (up against something: it scrapes along)
+		return int(did[0])
+	veh.velocity = going
+	var to := Vector3(did[6], 0.0, did[7])
+	to.y = w.terrain.landform.height(to)
+	veh.position = to
+	veh.grounded_at = to
+	if did[9] != 0.0:
+		veh.hull.clear_from = from
+	return int(did[0])
+
+
+func _fitted() -> HullStep:
+	var veh := _v
+	var w := veh.world
+	var how := veh.motion_profile()
+	var out := HullStep.new()
+	out.fit(PackedFloat64Array(how.handling as Array), float(how.hull_turn), float(how.hull_accel), veh._wheelbase(), veh._max_steer(),
+			veh.is_tracked(), veh._hull_size(), w.nav.step_cells, w.traffic, w.combat.standing if w.combat != null else null)
+	return out
 
 
 ## Past the points of `pts` from `i` it has reached (or driven by): the
@@ -548,6 +630,9 @@ func _coast(dt: float) -> void:
 	# bleeding it off here first held it to a creep of a degree a second)
 	if not (veh.face_yaw != INF and veh.is_tracked() and not veh.track_broken and absf(wrapf(veh.face_yaw - veh.rotation.y, -PI, PI)) >= 0.12):
 		veh.yaw_rate = move_toward(veh.yaw_rate, 0.0, 2.0 * dt)
+	if veh.speed == 0.0 and veh.position == veh.grounded_at:
+		veh.velocity = Vector3.ZERO
+		return  # (standing where it was set down)
 	veh.hull.move_by(Defs.dir_of(veh.rotation.y) * veh.speed, dt)
 
 
@@ -624,7 +709,7 @@ func drive(dt: float) -> void:
 		veh._stuck_t = 0.0
 		veh._stuck_p = veh.position
 		_stuck_yaw = veh.rotation.y
-	veh.path_i = follow(veh.path, veh.path_i, dt, float(veh.vdef.speed))
+	veh.path_i = follow(veh.path, veh.path_i, dt, veh._top_speed)
 	# shove soldiers out of the way
 	var front := veh.position + Defs.dir_of(veh.rotation.y) * 2.5
 	for s in veh.world.soldiers_near(front, 2.6):
