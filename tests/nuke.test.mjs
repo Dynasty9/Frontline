@@ -84,3 +84,13 @@ test("what stands round ground zero goes down over a second, and all of it goes"
   const { counters } = await game.stats();
   assert.equal(counters.nuke_burst, 1);
 });
+
+test("the houses it flattens are strewn about, not left as neat rings of rubble", async () => {
+  await game.load({ scenario: "nuke", seed: 3 });
+  await game.step(20);
+  const { structures: heaps } = await game.query("structures", { kind: "rubble" });
+  assert.ok(heaps.length >= 10, `it leaves rubble (${heaps.length} heaps)`);
+  // (a heap where its wall stood lies square to the house, as every house here is built)
+  const square = heaps.filter((h) => Math.abs(Math.sin(2 * h.yaw)) < 0.05).length;
+  assert.ok(square < heaps.length * 0.4, `most lie every way round (${square} of ${heaps.length} square)`);
+});

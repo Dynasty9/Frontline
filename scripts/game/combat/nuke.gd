@@ -217,6 +217,7 @@ func _hit_building(st: Structure, p: Vector3) -> void:
 		return
 	var sd := _distance(st, p)
 	st.hole_from = p
+	st.swept_from = p
 	var k := clampf(1.0 - maxf(0.0, sd - FIREBALL_R) / (BLAST_R - FIREBALL_R), 0.1, 1.0)
 	var sdmg: float = (st.max_hp * 1.5 + 2000.0) if sd < FIREBALL_R else 3000.0 * k * k
 	if st.skind in SURVIVE:
@@ -262,12 +263,13 @@ func _razed(st: Structure, p: Vector3) -> bool:
 func _sweep(p: Vector3) -> void:
 	for st: Structure in world.structures_near(p, BLAST_R + 6.0):
 		if not st.gone and _razed(st, p):
+			st.swept_from = p
 			_raze(st)
 
 
 func _raze(st: Structure) -> void:
 	if st.skind == StructureKind.HOUSE_WALL and st.size.x > 1.5:
-		world.spawn("structure", {"skind": "rubble", "pos": st.position, "yaw": st.yaw, "size": Vector3(st.size.x * 0.8, st._rubble_of(), 1.2)})
+		StructureRuin.leave_heap(st, 1.2)
 	elif st.skind == StructureKind.CAR:
 		world.spawn("structure", {"skind": "wreck", "pos": st.position, "yaw": st.yaw, "variant": 6})
 	world.fx_event([Fx.DEBRIS, st.position + Vector3(0, 1.0, 0), Color(0.14, 0.13, 0.12), 6])
