@@ -1,0 +1,12 @@
+== a-start
+no SCRIPT ERROR or SHADER ERROR
+average FPS: not printed
+== b-close
+no SCRIPT ERROR or SHADER ERROR
+average FPS: not printed
+== c-village
+no SCRIPT ERROR or SHADER ERROR
+average FPS: not printed
+== d-line
+no SCRIPT ERROR or SHADER ERROR
+average FPS: not printed
