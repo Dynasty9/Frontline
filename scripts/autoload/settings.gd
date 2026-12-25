@@ -316,8 +316,8 @@ func upscaler_labels() -> Array:
 func metalfx() -> bool:
 	if RenderingServer.get_current_rendering_driver_name() != "metal" or OS.has_environment("FL_NO_METALFX"):
 		return false
-	var rd := RenderingServer.get_rendering_device()
-	return rd != null and rd.has_feature(RenderingDevice.SUPPORTS_METALFX_SPATIAL)
+	var rd := GpuPasses.device()
+	return rd != null and rd.call(&"has_feature", ClassDB.class_get_integer_constant(&"RenderingDevice", &"SUPPORTS_METALFX_SPATIAL"))
 
 
 ## Each volume slider sets its bus. The slider is squared on the way to

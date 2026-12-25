@@ -652,7 +652,7 @@ cheapest that can show what you're checking:
 
 Run them all with `npm test` in `tests/`, with `GODOT` set to your Godot executable (`FL_TEST_VERBOSE=1` echoes
 the games' output). On Windows or Linux, build the native extension first, as CI does (`python tools/build_native.py`,
-then `--import`): without it the game runs its GDScript fallbacks (as on macOS and in a browser), which keep the rules
+then `--import`): without it the game runs its GDScript fallbacks where it still has them, which keep the rules
 but can tip a close fight the other way, so a scenario's counters can fall short of what CI saw. The first game each
 file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways by
 `tests/run.mjs`: shards of about equal length, by how long each file took last time (`tests/timings.json`), each
@@ -1031,16 +1031,19 @@ with a higher `tag_name`). `--menu-update=0.1.2,ready` shows the notice for scre
 
 ### The browser build
 
-The Web preset exports the game to WebAssembly: `index.html` with the engine (`index.wasm`, about 40 MB) and the
-game (`index.pck`) beside it. It's the build without threads, so any static host serves it as it is, with no
+The Web preset exports the game to WebAssembly: `index.html` with the engine (`index.side.wasm`, about 36 MB, which
+the small `index.wasm` loads), the battle's sums (`frontline_sim.wasm`) and the game (`index.pck`) beside it. It's the build without threads, so any static host serves it as it is, with no
 cross-origin isolation headers. To try it, export it and serve the folder:
 
 ```
+python tools/build_native.py --web
 godot --headless --path . --export-release "Web" build/web/index.html
 python -m http.server 8000 --directory build/web
 ```
 
-then open `http://localhost:8000`. Exporting needs Godot's `web_nothreads_release.zip` template. Every release
+then open `http://localhost:8000`. Exporting needs Godot's `web_dlink_nothreads_release.zip` template, and
+the native extension built for the browser, as above: battles don't run without it. That needs Emscripten's `emcc`
+and `rustup` (`tools/build_native.py` says which versions, and `Dockerfile.web` shows a whole build). Every release
 attaches the export as `Frontline-web.zip`; the website on Railway is where it's to be played.
 
 The website's copy is split so that its Field Manual can show one model without downloading the battlefield:
@@ -1051,6 +1054,10 @@ See "Battle viewer" in [web/README.md](../web/README.md).
 
 What's different in a browser (`OS.has_feature("web")`):
 
+- **No `RenderingDevice`.** Godot leaves it and its `RD*` classes out of the web engine, and a script that names a
+  missing class doesn't compile, nor does any script that names *that* script. The compute passes and the ground cache
+  need them, so the game reaches those by path, through `GpuPasses`. `tests/browser-scripts.test.mjs` fails a script
+  that names one, and the Browser viewer check opens the built game in Chrome (`.github/scripts/browser_boot.mjs`).
 - **Alone only.** A browser can't open a port or send the UDP that ENet and the hole punching need, so a solo battle
   runs on an `OfflineMultiplayerPeer` (still as its own host), and the menu's multiplayer entries become a link to the
   desktop downloads. Accounts and the service record work: they're plain HTTPS to the matchmaker, which allows any

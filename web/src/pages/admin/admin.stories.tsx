@@ -306,7 +306,9 @@ export const OverviewPage: Story = {
     await expect(canvas.getByText(/Signed in as Raven/)).toBeVisible()
     // the header's menu has the way in
     await userEvent.click(canvas.getByRole("button", { name: /Your account/ }))
-    await expect(await within(document.body).findByRole("menuitem", { name: "Admin" })).toBeVisible()
+    // (the menu fades in too)
+    const admin = await within(document.body).findByRole("menuitem", { name: "Admin" })
+    await waitFor(() => expect(admin).toBeVisible())
     await userEvent.keyboard("{Escape}")
     await waitFor(() => expect(within(document.body).queryByRole("menu")).toBeNull())
   },

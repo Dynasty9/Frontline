@@ -30,6 +30,14 @@ unsafe impl ExtensionLibrary for FrontlineSimulation {
     }
 }
 
+/// How many threads to share a job over. The browser build has only the one.
+fn threads() -> usize {
+    if cfg!(target_family = "wasm") {
+        return 1;
+    }
+    std::thread::available_parallelism().map_or(1, |n| n.get())
+}
+
 #[derive(Clone, Copy)]
 struct Contact {
     id: i32,
