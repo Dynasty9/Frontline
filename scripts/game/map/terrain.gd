@@ -1474,7 +1474,7 @@ func _stamp_crater(p: Vector3, size: float) -> void:
 		deform_dirty.append(rect)
 
 
-const FORD_EDGE := 0.8  # how far in from its up- and downstream edges a stone ford's bed starts to fall away (m)
+const FORD_EDGE := 0.5  # how far in from its up- and downstream edges a stone ford's bed starts to fall away (m)
 
 
 ## A stone ford's bed, built up out of the river: level at `top` across the

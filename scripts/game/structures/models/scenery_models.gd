@@ -54,6 +54,9 @@ static func stone_ford(job: StructureModelJob) -> void:
 		st.model.add_child(mi)
 
 
+const CROWN := 0.08  # how far a ford's stones stand out of the ground they're bedded in (m)
+
+
 ## Where a ford's stones lie, in its own space: [their transforms, their
 ## colours], each by shape of stone. With `over_ground` a transform's height is
 ## above the ground (as RipRapView's shader wants it), else as the world has it.
@@ -73,16 +76,16 @@ static func ford_stones(st: Structure, rng: RandomNumberGenerator, over_ground: 
 	while z <= hz:
 		var x := -hx
 		while x <= hx:
-			var edge := absf(x) > hx - 0.9
+			var edge := absf(x) > hx - 0.6
 			var s := rng.randf_range(0.42, 0.58) * (1.3 if edge else 1.0)
-			var size := Vector3(s * rng.randf_range(0.9, 1.15), s * rng.randf_range(0.45, 0.6), s * rng.randf_range(0.8, 1.1))
+			var size := Vector3(s * rng.randf_range(0.9, 1.15), s * (rng.randf_range(0.45, 0.6) if edge else rng.randf_range(0.3, 0.4)), s * rng.randf_range(0.8, 1.1))
 			var lp := Vector3(x + rng.randf_range(-0.16, 0.16), 0.0, z + rng.randf_range(-0.16, 0.16))
 			var wp := st.position + b * lp
 			var gy: float = tm.deform_at(wp) if tm != null else st.position.y
 			# (bedded in the ground, the river's bed built up under them where
 			# they cross it (StructureBridges.raise_ford), and only their crowns
 			# showing: a wheel or a boot stands on the stone, not in it)
-			var lift := -size.y * 0.45 + (0.1 if edge else 0.0)
+			var lift := CROWN - size.y * (0.7 if edge else 0.85)
 			var orient := Basis.from_euler(Vector3(rng.randf_range(-0.14, 0.14), rng.randf() * TAU, rng.randf_range(-0.14, 0.14))) * Basis.from_scale(size)
 			var m := rng.randi() % RipRapView.SHAPES
 			(xfs[m] as Array[Transform3D]).append(Transform3D(orient, Vector3(lp.x, lift - st.position.y + (0.0 if over_ground else gy), lp.z)))

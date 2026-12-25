@@ -68,6 +68,8 @@ static func ford_check(st: Structure) -> void:
 	tm.refresh_cells(cells)
 	tm.version += 1
 	st.world.stat("ford_paved")
+	if st.world.atmo and st.world.atmo.grass and not st.world.building:
+		st.world.atmo.grass.request_rebuild(0.2)  # (the reeds under it are buried)
 
 
 static func bridge_look(st: Structure) -> int:

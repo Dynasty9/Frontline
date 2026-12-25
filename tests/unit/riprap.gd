@@ -237,6 +237,6 @@ func test_a_fords_stones_lie_level_and_bedded() -> void:
 		for xf: Transform3D in laid[0][m]:
 			stones += 1
 			var half := xf.basis.get_scale().y
-			check(xf.origin.y < 0.0 and xf.origin.y > -half * 0.6, "a stone at %s is bedded with its crown showing" % xf.origin)
+			check(xf.origin.y < 0.0 and xf.origin.y > -half * 0.9, "a stone at %s is bedded with its crown showing" % xf.origin)
 	check(stones > 400, "the ford is paved from side to side (%d)" % stones)
 	st.free()
