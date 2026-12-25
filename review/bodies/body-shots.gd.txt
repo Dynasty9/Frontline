@@ -1,0 +1,75 @@
+extends "res://scripts/main.gd"
+## Vehicles: every line-up of --lineups=FILE (JSON) in one battle, a picture of each in --pictures=FOLDER.
+var _shots: Array = []
+var _at := -1
+var _wait := 0
+var _stood: Array[Node3D] = []
+var _mid := Vector3.ZERO
+var _own: Camera3D
+
+func _process(dt: float) -> void:
+	super._process(dt)
+	if world == null or not world.is_node_ready() or world.client_loading() or world.cam == null:
+		return
+	if _at < 0:
+		_shots = JSON.parse_string(FileAccess.get_file_as_string(String(args["lineups"])))
+		_next()
+		return
+	if _at >= _shots.size():
+		return
+	_frame(_shots[_at])
+	_wait -= 1
+	if _wait > 0:
+		return
+	var path := String(args["pictures"]).path_join(String(_shots[_at].name) + "-" + String(args["when"]) + ".jpg")
+	get_viewport().get_texture().get_image().save_jpg(path, 0.92)
+	print("SHOT ", path)
+	_next()
+
+func _next() -> void:
+	for m in _stood:
+		m.queue_free()
+	_stood.clear()
+	_at += 1
+	if _at >= _shots.size():
+		get_tree().quit()
+		return
+	_wait = int(args.get("settle", 90 if _at == 0 else 60))
+	var shot: Dictionary = _shots[_at]
+	_mid = Vector3(float(shot.mid[0]), 0, float(shot.mid[1]))
+	if shot.has("coast"):
+		_mid.x = world.water.coast_x(_mid.z) + float(shot.coast)
+	var look := Basis.from_euler(Vector3(0, deg_to_rad(float(shot.yaw)), 0))
+	var models: GDScript = load("res://scripts/game/vehicles/models/vehicle_models.gd")
+	# [kind, team, seed, right, away, turn, height over the water]
+	for m: Array in shot.models:
+		var k: Variant = models.call(&"build", String(m[0]), int(m[1]), int(m[2]))
+		var at: Vector3 = _mid + look * Vector3(float(m[3]), 0, -float(m[4]))
+		at.y = -0.45 + float(m[6]) if shot.has("coast") else world.ground_y(at)
+		k.root.position = at
+		k.root.rotation.y = deg_to_rad(float(shot.yaw) + float(m[5]))
+		world.add_child(k.root)
+		_stood.append(k.root)
+	_mid.y = -0.45 if shot.has("coast") else world.ground_y(_mid)
+	_mid.y += float(shot.up)
+
+func _frame(shot: Dictionary) -> void:
+	world.cam.focus(_mid)
+	world.focused = true
+	if world.director:
+		world.director.active = false
+	world.cam.yaw = deg_to_rad(float(shot.yaw))
+	var game_cam := get_viewport().get_camera_3d()
+	if _own == null:
+		_own = Camera3D.new()
+		_own.attributes = game_cam.attributes
+		_own.environment = game_cam.environment
+		_own.compositor = game_cam.compositor
+		_own.cull_mask = game_cam.cull_mask
+		_own.near = 0.1
+		_own.far = game_cam.far
+		_own.fov = 40.0
+		world.add_child(_own)
+	_own.make_current()
+	_own.global_position = _mid + Basis.from_euler(Vector3(deg_to_rad(float(shot.pitch)), deg_to_rad(float(shot.yaw)), 0)) * Vector3(0, 0, float(shot.zoom))
+	_own.look_at(_mid)
