@@ -126,7 +126,7 @@ static func _env_float(nm: String, def: float) -> float:
 ## Low and Medium go without: their ground is cheaper, and the rings take
 ## about 1 GB of video memory.
 static func usable() -> bool:
-	return enabled and RenderingServer.get_rendering_device() != null and not OS.has_feature("web") \
+	return enabled and GpuPasses.device() != null \
 		and String(Settings.preset) not in ["low", "medium"]
 
 

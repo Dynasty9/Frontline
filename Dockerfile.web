@@ -1,5 +1,15 @@
 # Build the viewer and the website from the same checkout. Use repository-root
 # context and this Dockerfile for the Railway web service.
+
+# The battle's sums, compiled for the browser (tools/build_native.py --web)
+FROM emscripten/emsdk:6.0.12 AS native
+RUN curl -fsSL --retry 4 https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+ENV PATH="/root/.cargo/bin:${PATH}"
+WORKDIR /src
+COPY native ./native
+COPY tools/build_native.py ./tools/
+RUN python3 tools/build_native.py --web
+
 FROM debian:bookworm-slim AS viewer
 ARG GODOT_VERSION=4.8
 # A mirror that stalls is given up on in 30 s and tried again, rather than
@@ -10,10 +20,12 @@ RUN curl -fSL --retry 4 --connect-timeout 30 "https://github.com/godotengine/god
  && unzip -j /tmp/godot.zip -d /usr/local/bin && mv /usr/local/bin/Godot* /usr/local/bin/godot \
  && curl -fSL --retry 4 --connect-timeout 30 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o /tmp/templates.tpz \
  && mkdir -p /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable \
- && unzip -j /tmp/templates.tpz templates/web_nothreads_release.zip templates/version.txt -d /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable \
+ && unzip -j /tmp/templates.tpz templates/web_dlink_nothreads_release.zip templates/version.txt -d /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable \
  && rm /tmp/godot.zip /tmp/templates.tpz
 WORKDIR /src
 COPY . .
+COPY --from=native /src/bin/native ./bin/native
+COPY --from=native /src/frontline_sim.gdextension ./
 # (the game small, with its photographs in packs beside it: viewer_build.py)
 RUN godot --headless --path . --import \
  && python3 .github/scripts/viewer_build.py /viewer --keep
