@@ -617,6 +617,11 @@ func _check_exhaust_markers() -> void:
 		assert(out.z > 0.3, "an exhaust blows %s, not back" % out)
 		assert(absf(e.origin.x) > 0.3 and e.origin.y > 1.0, "an exhaust's mouth at %s" % e.origin)
 	k.root.free()
+	# (bodies modelled whole have the pipes in them, and must still note them)
+	for kind: String in ["hummingbird", "hellcat", "orca", "mohawk", "quadbike", "tractor", "suv"]:
+		var whole := VehicleModels.build(kind, 0, 1)
+		assert(not whole.exhausts.is_empty(), "the %s notes no exhaust" % kind)
+		whole.root.free()
 
 
 ## A fire on something taken out of the tree (a destroyed vehicle, kept a

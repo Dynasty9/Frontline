@@ -996,11 +996,6 @@ static func wiper(k: VehicleModels, parent: Node3D, pivot: Vector3, blade_center
 	VehicleFrames.tube(k, parent, blade_a, blade_b, 0.007, "rubber", null, 6, false)
 	VehicleFrames.beam(k, parent, blade_a.lerp(blade_b, 0.15) + n * 0.012, blade_a.lerp(blade_b, 0.85) + n * 0.012, 0.012, 0.008, "metal_dark")
 
-static func parked_wiper(k: VehicleModels, parent: Node3D, center: Vector3, length: float, rotation: Vector3) -> void:
-	var basis := Basis.from_euler(rotation)
-	wiper(k, parent, center + basis * Vector3(-length * 0.35, -0.065, 0), center, basis.x, -basis.z, length)
-
-
 ## Side marker housing, gasket and optical insert. No live light or new
 ## animation is needed for the coloured navigation cue. `facing` turns the
 ## lens about Y in quarter turns from +Z: 1 faces +X, -1 faces -X, 2 faces

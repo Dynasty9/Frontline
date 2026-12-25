@@ -27,7 +27,7 @@ test('construction index follows active ownership and does not expand all dispat
     assert.ok(models.hunter.shared_calls['VehicleFittings.jerrycan']);
     assert.ok(models.ac130.shared_calls['VehiclePropellers.blade']);
     const features = JSON.parse(readFileSync(join(ROOT, 'tools/vehicles/features.json')));
-    assert.equal(features.length, 30);
+    assert.equal(features.length, 26);
     for (const feature of features) {
       const roots = new Set(Object.entries(models).filter(([key, model]) =>
         key !== 'truck' && model.shared_calls[feature.api]).flatMap(([, model]) => model.roots));
@@ -35,8 +35,8 @@ test('construction index follows active ownership and does not expand all dispat
     }
     assert.ok(!models.hunter.shared_calls['VehicleRotors.main']);
     const details = JSON.parse(readFileSync(join(ROOT, 'tools/vehicles/detail-improvements.json')));
-    assert.equal(details.flatMap(d => d.improvements).length, 40);
-    assert.equal(new Set(details.flatMap(d => d.improvements.map(i => i.id))).size, 40);
+    assert.equal(details.flatMap(d => d.improvements).length, 38);
+    assert.equal(new Set(details.flatMap(d => d.improvements.map(i => i.id))).size, 38);
     const assemblies = JSON.parse(readFileSync(join(ROOT, 'tools/vehicles/assembly-extractions.json')));
     for (const assembly of assemblies) for (const api of assembly.apis) {
       const groups = new Set(Object.entries(models).filter(([key, model]) =>

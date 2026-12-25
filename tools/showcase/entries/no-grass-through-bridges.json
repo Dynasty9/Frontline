@@ -1,0 +1,35 @@
+{
+  "entry": "changelog/unreleased/no-grass-through-bridges.md",
+  "summary": "Grass and reeds no longer come up through bridge decks, farm fences and power poles stay off the road, and burnt-out vehicles no longer sit among glowing balls of smoke.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+) of the bridges scenario by day and a marsh map at dawn, seed 3, the same camera before and after",
+  "rationale": "Each fault stands in one place, so the same view before and after shows it at a glance.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/no-grass-through-bridges/bridge-before.jpg",
+      "sha256": "e0ff535a530e112dbfffb7dd94d48e0164a35aab449e44be0ed0d327b2c222c5"
+    },
+    {
+      "file": "changelog/unreleased/no-grass-through-bridges/bridge-after.jpg",
+      "sha256": "fd59da1ff5396c2dc2cd728ffee2edae95cb209383969ad38aa7748a7943901e"
+    },
+    {
+      "file": "changelog/unreleased/no-grass-through-bridges/farm-before.jpg",
+      "sha256": "728561db84a67e0215fd7bf835c33e5c4cf2cd94211fc10f8dc753aae12080b1"
+    },
+    {
+      "file": "changelog/unreleased/no-grass-through-bridges/farm-after.jpg",
+      "sha256": "b6f2bfb1d127f1ae62562fa726531383fa87d572c229b29978ef69ecab1c5e1d"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "Bridge: --scenario=bridges --static --mood=day with a camera path over each bridge, shot 5. Farm: --aivai --biome=marsh --mood=dawn --cam-path=0,1,350,42,-48,0",
+    "crop": "saved at 1600x1000, then 900 rows of it (bridge 60 to 960, farm 100 to 1000), both of a pair alike",
+    "before": "b36c389fc",
+    "after": "bridge acdbe7e9c, farm 4819ec68a"
+  }
+}
