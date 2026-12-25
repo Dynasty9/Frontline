@@ -1,0 +1,131 @@
+Visual artifact survey 2, Cinematic, 24 Dec 2026, Mac (M4 Pro)
+
+Commit f86bff984 (head of the edges branch). Rendered at 1728x1080 with seed 3, saved at 1600x1000, JPEG quality 85. Sound was sent to a dummy driver.
+_0, _1, _2 are three shots about 0.5 s apart. Every still was looked at full size. All 21 runs finished with no script or shader errors; 15 of the logs hold leak messages from the engine at exit.
+Positions are x,y pixels in the 1600x1000 JPEG. Only what shows is given; anything about a cause is marked as a guess.
+crops/ holds cuts at rendered size (1728x1080 pixels, not scaled).
+Faults already in survey 1 are left out or marked "as survey 1".
+
+THE WORST FIVE
+1. 08-breach-day: the burning house bends like rubber. Walls, wall tops, floor tiles, table and window frames are drawn as waves. crops/1-*
+2. 14-on-foot-town: a big smooth olive sheet with no folds or texture covers the road under the player and hides most of the lower screen. crops/2-*
+3. 11-steppe-golden: soldiers glow bright blue against golden grass, as if lit from inside. Weaker in 12-fob-hazy. crops/3-*
+4. 13-town-rainnight: a dead-level pale streak crosses the wet square through a white glare spot. The same in all three shots. crops/4-*
+5. 07-church-day: spent cases are bright orange, far too big and lie in heaps like flowers; bullet marks on the wall are one white stamp repeated and piled up. crops/5-*
+
+SCENES THAT ARE CLEAN
+No scene is wholly clean. Nearest: 05b-heli-golden, 10-forest-day and 01-attack-dusk, with minor faults only.
+
+REFRAMED ONCE (the "b" sets), because the first view showed little of the subject: 01, 03, 04, 05, 06, 07, 09.
+14 had --play added, because the drop needs it. No boats came into view in either navy set, so boats and wakes are not covered.
+
+PER SCENE
+
+01-attack-dusk, 01b-attack-dusk
+  MINOR smoke weave: the soft edges of the smoke show a fine woven dot pattern, and the smoke is one even tone. 01_2 (1350,150), 01b_0 (1350,600).
+  MINOR bullet marks are the same white stamp repeated: 01b_0 (650,405).
+  MINOR a tracer reads as an upright orange pole: 01b_0 (700,540).
+  Ground and walls otherwise clean.
+
+02-mgfire-night
+  MINOR a bush touching the burning jeep stays fresh yellow-green: (878,523).
+  MINOR the burning jeep's body is clean pale pink, not charred: (790,560).
+  MINOR dull purple patches of earth.
+
+03-flares-night, 03b-flares-night
+  MINOR window light on the grass is a hard-edged yellow patch with a crisp cross, parted from the wall by a dark gap: 03_0 (1435,690), 03b (1240,480).
+  MINOR a patch of bare earth ends in a ruler-straight right-angled corner: 03b (1045,935), 03_0 (635,805), 03_1 (915,655).
+  MINOR a tracer is a row of evenly spaced dots: 03_0 (755,60) to (650,300).
+  MINOR a tall thin orange flame with a grey-green rim, a little lower in each shot: 03b_0 (913,35), _1 (915,42), _2 (917,50).
+  The first view is very dark and the men can hardly be seen.
+
+04-smoke-day, 04b-smoke-day
+  MINOR the house roof's left edge is wavy near the fire, the same look as scene 08 but milder: 04b (742,400).
+  MINOR a loose scrap of flame on the roof with no burn mark: 04b (850,430).
+  MINOR a burning pickup is clean white: 04b (1160,510).
+  MINOR base flag is a rigid one-colour board without folds: 04_1 (865,697). Also 05_0 (511,48), 06_0 (668,580), 12 (780,462). The flags in 05b and at the dock do hang in folds.
+  Smoke in lumps as survey 1.
+
+05-heli-golden, 05b-heli-golden
+  MINOR the pale worn blots on the pad are flat with hard pixel edges: 05b_0 (730,525), (840,550).
+  Note: the helicopter is absent in 05b_0 and fully there, rotor turning, in 05b_1 half a second later.
+  Note: the white corner brackets round it look like a unit marker that --nohud leaves on.
+  Otherwise clean.
+
+06-navy-day, 06b-navy-day
+  MINOR (the worst of the minor ones) the line of wrack on the beach is a hard pixel stipple, like a dither pattern: 06b (850,680) to (985,960). crops/7-*
+  MINOR a flat black square on bare earth with nothing over it: 06_0 (558,897), a smaller one at (785,810). Also 10_0 (812,352), 10_2 (858,376). crops/8-*
+  MINOR the blocks at the ends of the base mast's wires stay bright white in deep shade: 06_0 (612,812), (842,727). Also in 04, 05, 09, 10, 12; in 09_0 (1512,643) one is stuck in the sandbag wall.
+  Surf cut along a line on its shore side, as survey 1, not worse.
+
+07-church-day, 07b-church-day
+  BAD spent cases, bright orange, oversized, in heaps like flowers: 07_0 (1310,830), (1075,935), (940,710).
+  BAD bullet marks are identical white ring stamps piled over each other: 07_0 (900,345) to (1050,355); church front 07_1 (920,40).
+  MINOR a man stands through the wall: 07_0 (870,335); he is behind it in _1, so perhaps mid-climb.
+  MINOR smoke weave as in 01: 07b_2 (1300,850).
+  Note: red scraps on the church wall, 07 (985,20), (1063,45), 07b_0 (822,308), (787,370), (775,425), (845,437), are the game's own marker for enemies behind walls (scripts/game/rendering/unit_silhouette.gd). They break into torn bits that cannot be read as men.
+
+08-breach-day
+  BAD the burning house is bent into waves: _0 (1015,560); _1 (1090,600), (1540,740); _2 (1130,600), (1570,740); floor tiles _2 (1200,600). The far house's eaves are wavy too: _0 (980,230).
+  MINOR the inside is one flat strong orange: _2 (1200,520).
+  MINOR small smoke puffs over it look cut out: _1 (1115,530).
+  MINOR pale round blobs of dust on the grass at the left.
+
+09-convoy-dawn, 09b-convoy-dawn
+  BAD pale round blurred discs hang over the road behind the vehicles: 09b_1 (257,662), (312,648), (278,720), (355,633); 09b_2 (313,643), (350,680), (945,388), (1020,425). crops/6-*
+  MINOR vehicles almost melt into the dust, with no shadow to be seen under them: 09b_0 (300,660).
+  MINOR mast wires break into dashes: 09_0.
+
+10-forest-day
+  MINOR the road ends in a square cut in the grass: _0 (265,50), _1 (315,45), _2 (365,35).
+  MINOR small black scribble-like balls on the ground: _0 (1385,845), _1 (1385,860).
+  Soldiers near black, as survey 1. Trees, grass and ground clean.
+
+11-steppe-golden
+  BAD soldiers glow bright blue: _0 (215,350), (970,760); _1 (240,315); _2 (265,290). On the road one man has a glowing blue back and the man beside him is near black: _1 (933,705).
+  MINOR the launcher tube floats clear above that man's back: _1 (933,690).
+  MINOR hay bales, two of them green, are pushed into the corner of the ruin's wall and into each other: _1 (245,890).
+  Ruin floor in flat overlapping grey-brown sheets, as survey 1's desert: _2 (450,850).
+  Dry grass, road and long shadows clean.
+
+12-fob-hazy
+  MINOR soldiers blue, with a bright blue patch on one man's back: _0 (945,125), (1505,500). Duller in _1 and _2.
+  Note: little haze can be seen. Buildings, truck, road and grass clean.
+
+13-town-rainnight
+  BAD a level pale streak crosses the square, x 1290 to 1600 at y 790, through a white glare spot at (1545,790). All three shots.
+  MINOR round glare spots on the wet ground with no lamp in view over them: (740,380), (1455,715), (1028,758), (905,215). They may be reflections of street lamps (a guess), but they are blown out to plain white.
+  MINOR small pinkish-white glowing lumps with no lamp there: (624,402), (1275,395). As survey 1's scene 7.
+  MINOR lamplight on the crossing is a wedge with ruler-straight sides: (608,406). As survey 1's scene 6.
+  Houses, cars, shop fronts and rain clean.
+
+14-on-foot-town
+  BAD a smooth flat olive sheet with an angular edge under the player: _0 (700,850), _1 the same, smaller in _2 (900,900) and (1350,880). It shrinks from shot to shot, so it may be the landed parachute (a guess).
+  MINOR kerb and stone bands are glittery white speckle: (250,690), (1480,390).
+  MINOR a traffic light head sits tilted across its pole: (1265,418).
+  MINOR ragged dark scraps where the sleeve's gear ends: (475,970).
+  Flat grey cloud slab as survey 1: (1230,70).
+
+COMMANDS (GODOT = Godot 4.8, each through: python3 tools/machine_queue.py run render --label NAME -- ...; each also had --screenshot=<folder>/NAME.png)
+
+01-attack-dusk: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=attack --mood=dusk --shot-at=25 --shots=3 --shot-every=0.5 --quit-after=28
+01b-attack-dusk: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=attack --mood=dusk --focus=-2,-36 --zoom=34 --shot-at=25 --shots=3 --shot-every=0.5 --quit-after=28
+02-mgfire-night: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=mgfire --mood=night --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+03-flares-night: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=flares --mood=night --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+03b-flares-night: FL_DEBUG_FLARE_AT=2,-34,14 $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=flares --mood=night --focus=4,-22 --zoom=55 --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
+04-smoke-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=smoke --mood=day --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
+04b-smoke-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=smoke --mood=day --focus=0,-20 --zoom=50 --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
+05-heli-golden: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=heli --mood=golden --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
+05b-heli-golden: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=heli --mood=golden --focus=30,98 --zoom=36 --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
+06-navy-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=navy --mood=day --shot-at=30 --shots=3 --shot-every=0.5 --quit-after=33
+06b-navy-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=navy --mood=day --focus-struct=dock --zoom=60 --shot-at=30 --shots=3 --shot-every=0.5 --quit-after=33
+07-church-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=church --mood=day --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+07b-church-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=church --mood=day --focus-struct=church --zoom=48 --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+08-breach-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=breach --mood=day --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+09-convoy-dawn: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=convoy --mood=dawn --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
+09b-convoy-dawn: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=convoy --mood=dawn --focus-vehicle=ifv --focus-vehicle-at=11.5 --zoom=42 --shot-at=12 --shots=3 --shot-every=0.5 --quit-after=15
+10-forest-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --biome=forest --mood=day --zoom=60 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+11-steppe-golden: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --biome=steppe --mood=golden --zoom=60 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+12-fob-hazy: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=hazy --focus-fob=0 --zoom=45 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+13-town-rainnight: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=rain_night --focus-town --zoom=45 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+14-on-foot-town: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --play --mood=day --focus-town --drop=-28,-5 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=aim:-1.45 --shot-at=22 --shots=3 --shot-every=0.5 --quit-after=25
