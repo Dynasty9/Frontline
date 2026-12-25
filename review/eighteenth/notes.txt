@@ -1,0 +1,64 @@
+Eighteenth render check: shell bursts at dusk and by day, main against the bursts branch
+Cinematic, Forward+ (Metal), 25 Dec 2026, Mac (M4 Pro)
+
+main/     commit d94b67e7a (main)
+bursts/   commit be9184482 (dines/project-thread-qec7wn-bursts)
+Rendered at 1728x1080 with seed 3, saved at 1600x1000, JPEG quality 88. Shots 0, 1 and 2 are about 0.7 s apart.
+Positions are x,y pixels in the 1600x1000 JPEG. Brightness is 0-255, averaged over 24x24 pixels of it.
+CAMERA: the same in both builds, apart from a shift of a few pixels as the bursts shake it.
+The shells land in the same places, but each plume has a different shape and lean, so plumes cannot be matched one to one.
+The bursts branch does not hold the newest main: grass and ground files differ too. The differences below are in the bursts only.
+
+VERDICTS
+
+What the branch fixed
+- Upright streaks: MOSTLY FIXED. On main every column hangs in combed strands: dusk 0 (940,200), (700,170); day 1 (770,220), (800,390); day 2 (790,250), (1180,270).
+  On the branch the earth is broken into lumps. Short upright dashes are left in thin, falling earth only: dusk 2 (790,230), day 2 (1180,290).
+- Straight planks of earth in a star round a fresh burst: SMALLER. Main dusk 1 (650,260) and day 1 (640,265); the branch has short, broken ones at the same places.
+- The foot of the smoke: PARTLY FIXED. It now fades into the dust instead of ending in a crisp rim: dusk 0 (800,520), day 1 (805,410).
+
+What is left on the branch, most visible at normal size first
+1. PLUMES LIKE CUT-OUTS: STILL THERE BY DAY, MILD AT DUSK.
+   Small grey smoke clouds with crisp edges lie on brown dust, and nothing grey joins the two.
+   Day 0 (805,375) and (825,497); day 1 (805,350), (835,475), (1080,425).
+   With the foot faded out, some now look like loose grey pieces hanging over the crater: day 0 (805,375), over (800,460).
+   The lower one in day 0 is squashed sideways, with a sharp slanted underside from (755,520) to (890,495).
+   At dusk the smoke is closer in colour to the dust and sits better: dusk 0 (800,460).
+2. FLAT BROWN MIDDLE: STILL THERE. The lumps show only round the rim; the middle of a big column is one even dark brown, red-brown at dusk.
+   Dusk 1 (1010,250), dusk 2 (1060,200), dusk 0 (1130,240) and (755,215), day 1 (1060,180), day 2 (1080,160).
+   At dusk these are the darkest, reddest shapes in the picture and read as stains on the pale dust.
+3. DUST BRIGHTER THAN THE GROUND AT DUSK: STILL THERE, HARDLY CHANGED. The dust is about twice as bright as the grass in both builds.
+     dusk, shot 0          main   branch
+     grass (300,480)         60     57
+     grass (600,900)         53     56
+     dust (620,300)         114    103
+     dust (850,200)         115    105
+     dust (900,90)          108    112
+     dust (1240,240)        107    111
+   In shots 1 and 2 the dust at (850,200) goes from 118 to 113 and from 120 to 115.
+   By day it is not a fault: dust about 110, grass about 100, in both builds.
+4. FLAT PATCH AT THE SIDE OF THE BIG PLUME, AT DUSK. The shaded right side is an even purple-brown film with no billows, over the wall and the grass.
+   Dusk 0 (1421,345), dusk 1 (1440,360), dusk 2 (1472,343). Clear on the branch; on main only a small trace, dusk 2 (1530,380).
+   The plume leans differently on main, so this may be an old fault that is now in view.
+5. SQUARE SHAPES AND STRAIGHT EDGES: SOME LEFT, no hard square blocks.
+   Falling earth in boxy sheets: dusk 2, (1120,190) to (1190,322) with a level lower edge, and a thin one (755,157) to (840,315) with a level top. A narrow upright bar at dusk 2 (675,175).
+   A straight cut between the lit and the dark side at the tip of the big plume, dusk 0 (1398,262): small, plain when zoomed in.
+6. THE BIG PLUME LEANS LIKE ONE STIFF PIECE and its billows are smeared along the lean: day 0 (1400,340), day 1 (1430,300), day 2 (1450,250). The same on main.
+
+FRAME RATE in the corner, main then branch
+   dusk  18 and 16, 13 and 11, 12 and 11 FPS
+   day   19 and 18, 13 and 12, 13 and 11 FPS
+   1 or 2 FPS lower on the branch in all six pictures. One reading each on a shared machine, with other differences between the builds, so it is a hint and not a measurement.
+
+These are stills: how the lumps move was not checked.
+
+LOGS
+SCRIPT ERROR: none. SHADER ERROR: none. Both imports and all four renders searched; all ended with exit code 0.
+The renders print the engine's leak messages as the program closes, as before.
+
+CROPS (crops/, at rendered size, JPEG quality 92). The number is the fault above; "-main" is the same place on main.
+
+EXACT COMMANDS, one at a time from the repo root, after checking out the commit and running: $GODOT --headless --path . --import
+FOLDER is the output folder; GODOT is the path of the Godot 4.8 program.
+34-shells-dusk: python3 tools/machine_queue.py run render --label "eighteenth 34-shells-dusk" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/34-shells-dusk.png --shots=3 --shot-every=0.7 --scenario=shelling --mood=dusk --static --focus=-2,-8 --zoom=46 --pitch=-38 --cam-yaw=0 --shot-at=20 --quit-after=23
+35-shells-day: the same with --mood=day and 35-shells-day in place of 34-shells-dusk
