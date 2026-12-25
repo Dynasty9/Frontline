@@ -5117,3 +5117,29 @@ the rebuild run six times), 2048 m map: seed 3, 97 spans of wire (5,580
 points, 181 poles), 0.98 to 1.30 ms; seed 4, 102 spans (6,000 points), 0.63
 to 0.98 ms. Too small to be the 31.9 ms frame at 29.7 s on CI; that one is
 more likely a chunk still being built in slices. No change made.
+
+Looked on 25 December (main at b36c389): the late game and the missions.
+Cloud machine, 2 cores, 8 GB, native extension built with the installed
+cargo, `--fixed-fps 30`, one run each, two at a time.
+- `--aivai --seed=3 --perf-at=600 --perf-ticks=9000 --perf-details`: worst
+  tick 12.03 ms at 897 s (AI commanders 9.46), p95 3.15 ms, nothing over
+  16.7 ms. Seed 6, same window: worst 9.61 ms at 837 s (a route, 6.71), p95
+  2.35 ms.
+- `--mission=beachhead` and `--mission=kingpin`, seed 3, 300 s from 2 s:
+  worst 6.66 and 4.84 ms. Missions are too small to stall.
+- Main's hitch guard on CI (b36c389): worst frames scenery construction 64.2
+  ms at 23.6 s, vehicle models 41.3 ms at 4.9 s, everything else under 13
+  ms; 7 frames over 33 ms, 4 over 50. The three runs before it put
+  scenery construction's worst at 25.7, 45.4 and 54.1 ms at different times
+  each, so it still can't be pinned to one piece from CI's tally alone.
+
+What the AI commanders' slow turns are made of (temporary timers round each
+step of `CommanderAI.tick`, not committed; seeds 3 and 6 to 905 s; turns
+over 3 ms, 45 of them): mostly `economy.tick`, the base building, at 4 to
+7.6 ms a turn and again and again from about 250 s on, in both seeds and
+both sides; once `_military` at 9.1 ms (the 897 s tick above) and 6.4 ms at
+627 s. The first turns at 3 to 4 s cost 8 to 9.5 ms in all, spread over the
+steps. None of it makes a tick over 16.7 ms on this machine, so nothing was
+changed. Next: time inside `CommanderEconomy.tick` to find which part grows
+with the base (where to build, likely), and spread it over turns or keep its
+answer, if a bigger battle shows it reaching a whole frame.
