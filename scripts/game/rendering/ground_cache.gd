@@ -123,7 +123,8 @@ static func usable() -> bool:
 
 ## The shader's defines for the ground drawn with a cache.
 static func defines() -> String:
-	return "#define GROUND_CACHE\n#define GROUND_CACHE_RINGS %d\n%s" % [RINGS, "#define GROUND_CACHE_ONLY\n" if ONLY else ""]
+	return "#define GROUND_CACHE\n#define GROUND_CACHE_RINGS %d\n%s%s" % [RINGS, "#define GROUND_CACHE_ONLY\n" if ONLY else "",
+		"#define GROUND_CACHE_WHY\n" if OS.has_environment("FL_GROUND_CACHE_WHY") else ""]
 
 
 ## The ground's source with `defs` put in after its render_mode.
@@ -392,9 +393,14 @@ func _set_rings() -> void:
 	var rings: Array[Vector4] = []
 	for r in RINGS:
 		var ts := tile_size(r)
-		var mid := Vector2((_middle[r].x + 0.5) * ts, (_middle[r].y + 0.5) * ts)
-		# (a tile short of half the ring: the middle tile is off centre by up to half of one)
-		rings.append(Vector4(mid.x, mid.y, spacing(r), (READY_TILES / 2 - 1) * ts if _middle[r].x < (1 << 29) else 0.0))
+		# (the ring holds the tiles _in_ring takes: half of them either side of
+		# the middle tile's corner. Given as a tile short of that each way round
+		# the middle tile's centre, the shader left a quarter of each ring's
+		# width unread, and a third of what the cache missed at the sides and
+		# far off was ground a ring held. The shader keeps its own margin from
+		# the edge, so filtering never reaches the tiles wrapped round past it)
+		var mid := Vector2(_middle[r].x * ts, _middle[r].y * ts)
+		rings.append(Vector4(mid.x, mid.y, spacing(r), (READY_TILES / 2) * ts if _middle[r].x < (1 << 29) else 0.0))
 	ground_mat.set_shader_parameter("ground_cache_rings", rings)
 
 
