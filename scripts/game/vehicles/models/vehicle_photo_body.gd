@@ -37,6 +37,11 @@ const BODIES := {
 	"orca": {"paint_was": Color(0.45, 0.45, 0.4), "dust_reach": Vector2(0.3, 0.8)},
 	"mohawk": {"paint_was": Color(0.4, 0.39, 0.33), "dust_reach": Vector2(0.3, 0.9)},
 	"btr": {"paint_was": Color(0.36, 0.36, 0.26), "dust_reach": Vector2(0.7, 1.5)},
+	"bmp3": {"paint_was": Color(0.65, 0.6, 0.48), "dust_reach": Vector2(0.35, 1.2)},
+	"nyx": {"paint_was": Color(0.58, 0.5, 0.35), "dust_reach": Vector2(0.3, 1.0)},
+	# (never on a road, and the submersible keeps its own black)
+	"sdv": {"paint_was": Color(0.2, 0.2, 0.2), "dust_reach": Vector2(-2.0, -1.0)},
+	"water_scooter": {"paint_was": Color(0.91, 0.49, 0.23), "dust_reach": Vector2(-2.0, -1.0)},
 	"quadbike": {"paint_was": Color(0.28, 0.33, 0.24), "dust_reach": Vector2(0.4, 0.9)},
 	"tractor": {"paint_was": Color(0.8, 0.2, 0.2), "dust_reach": Vector2(0.5, 1.3)},
 	"jeep": {"paint_was": Color(0.8, 0.72, 0.58), "dust_reach": Vector2(0.4, 1.0)},
