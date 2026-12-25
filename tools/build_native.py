@@ -7,8 +7,8 @@ the script fallback rounds differently, so a replay (a battle played again
 from its orders) comes out the same only where the same sums are done.
 
 --web builds the browser's instead, for whatever machine this is. It needs
-Emscripten's emcc (EMSCRIPTEN, the version Godot's own web build is made with:
-its first line in the browser's console says) and a nightly Rust, since the
+Emscripten's emcc, in the version Godot's web engine was compiled by (EMSCRIPTEN:
+the browser's console names it as the game starts) and a nightly Rust, since the
 standard library has to be built for it too."""
 from pathlib import Path
 import argparse
