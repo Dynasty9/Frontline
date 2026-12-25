@@ -5,3 +5,4 @@
 2026-12-25 10:56 hud at 6da5649: 65 s render, 323 s queued, shot-at 14, exit 0, 0 script/shader errors
 2026-12-25 11:00 trench at 51a8430: 69 s render, 149 s queued, shot-at 14, exit 0, 0 script/shader errors
 2026-12-25 11:03 overview at 5c8a51c: 78 s render, 106 s queued, shot-at 14, exit 0, 0 script/shader errors
+2026-12-25 11:06 onfoot_defend at c597753: 75 s render, 90 s queued, shot-at 14, exit 0, 0 script/shader errors
