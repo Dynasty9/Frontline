@@ -556,8 +556,8 @@ func _surface_speed(p: Vector3, vehicle: bool, tracked: bool) -> float:
 		SHALLOW:
 			return 0.45 if vehicle else 0.5  # wading: slow going for men and machines
 		FORD:
-			# the same water over a firm, graded bed of stone: a wheel finds
-			# its grip and a man his footing, though he still wades
+			# broken stone standing a hand's breadth out of the water, graded
+			# firm: a wheel finds its grip, a man picks his way from block to block
 			return (0.85 if tracked else 0.8) if vehicle else 0.66
 	return 1.0
 
@@ -1454,6 +1454,8 @@ func _stamp_crater(p: Vector3, size: float) -> void:
 			var ang := atan2(dz, dx)
 			var rr := r / (rad * (1.0 + amp * sin(ang * k1 + ph1) + amp * 0.5 * sin(ang * (k1 + 2.0) + ph2)))
 			var i := z * DN + x
+			if ford[(z / DRES) * N + x / DRES] > 0:
+				continue  # (a stone ford: nothing digs the stone out of the river)
 			var ground := landform.height(Vector3(wx, 0, wz))
 			var cur := dh[i] - ground
 			var nh := cur
@@ -1470,6 +1472,45 @@ func _stamp_crater(p: Vector3, size: float) -> void:
 	var rect := Rect2i(x0, z0, x1 - x0 + 1, z1 - z0 + 1)
 	if deform_img:
 		deform_dirty.append(rect)
+
+
+const FORD_EDGE := 0.8  # how far in from its up- and downstream edges a stone ford's bed starts to fall away (m)
+
+
+## A stone ford's bed, built up out of the river: level at `top` across the
+## stream and falling away to the bottom at its two edges, `half` the size of
+## it either way. Only ever raised, and the same however often it's asked, so
+## it doesn't matter to a peer which came first, the stone or a shell hole.
+func raise_ford(c: Vector3, yaw: float, half: Vector2, top: float) -> void:
+	var ax := Vector2(cos(yaw), -sin(yaw))
+	var az := Vector2(sin(yaw), cos(yaw))
+	var ext := half.length()
+	var x0 := maxi(0, floori((c.x - ext + H) * DRES))
+	var x1 := mini(DN - 1, ceili((c.x + ext + H) * DRES))
+	var z0 := maxi(0, floori((c.z - ext + H) * DRES))
+	var z1 := mini(DN - 1, ceili((c.z + ext + H) * DRES))
+	if x1 < x0 or z1 < z0:
+		return
+	if world:
+		world.ground_written()
+	heights_rev += 1
+	for z in range(z0, z1 + 1):
+		for x in range(x0, x1 + 1):
+			var wp := Vector3((x + 0.5) / DRES - H, 0.0, (z + 0.5) / DRES - H)
+			var d := Vector2(wp.x - c.x, wp.z - c.z)
+			var side := absf(d.dot(ax))
+			if side > half.x or absf(d.dot(az)) > half.y:
+				continue
+			var i := z * DN + x
+			var up := top - maxf(0.0, side - (half.x - FORD_EDGE)) * 0.8 / FORD_EDGE
+			if up > dh[i]:
+				dh[i] = up
+				if deform_img:
+					deform_img.set_pixel(x, z, Color(up, landform.height(wp), 0))
+	if high:
+		high.forget(x0 / DRES, z0 / DRES, x1 / DRES, z1 / DRES)
+	if deform_img:
+		deform_dirty.append(Rect2i(x0, z0, x1 - x0 + 1, z1 - z0 + 1))
 
 
 # --- cover snapping (Company of Heroes style) ---------------------------------------------

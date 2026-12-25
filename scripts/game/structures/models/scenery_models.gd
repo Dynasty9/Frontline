@@ -3,8 +3,8 @@ extends RefCounted
 ## The models of the scenery that stands about a map (Structure): low garden
 ## walls and compound walls, floors, rubble heaps, parked cars, stone fords.
 ## (view) The ford's stones: broken quarry stone packed across the bed and up
-## the aprons, their tops graded level just under the water, a ragged edge of
-## bigger ones up- and downstream holding the rest in place. The same stone as
+## the aprons, their tops graded level just clear of the water, a ragged edge
+## of bigger ones up- and downstream holding the rest in place. The same stone as
 ## the banks' rip rap, darkened where the river wets it.
 static func stone_ford(job: StructureModelJob) -> void:
 	var st := job.st
@@ -45,8 +45,8 @@ static func stone_ford(job: StructureModelJob) -> void:
 			mat.vertex_color_is_srgb = true
 			mat.roughness = 0.95
 			mi.material_override = mat
-		# (stone under a few inches of water: lost in the river's own colour from
-		# a few hundred metres, and casting nothing worth a shadow)
+		# (a hand's breadth of stone: lost in the river's own colour from a few
+		# hundred metres, and casting nothing worth a shadow)
 		mi.visibility_range_end = 300.0
 		mi.visibility_range_end_margin = 30.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
@@ -67,7 +67,6 @@ static func ford_stones(st: Structure, rng: RandomNumberGenerator, over_ground: 
 		cols.append(plain)
 	var hx := st.size.x * 0.5
 	var hz := st.size.z * 0.5
-	var top := WaterMap.LEVEL - 0.12  # (graded just under the surface)
 	var b := Basis(Vector3.UP, st.yaw)
 	var tm: TerrainMap = st.world.terrain if st.world != null else null
 	var z := -hz
@@ -80,9 +79,10 @@ static func ford_stones(st: Structure, rng: RandomNumberGenerator, over_ground: 
 			var lp := Vector3(x + rng.randf_range(-0.16, 0.16), 0.0, z + rng.randf_range(-0.16, 0.16))
 			var wp := st.position + b * lp
 			var gy: float = tm.deform_at(wp) if tm != null else st.position.y
-			# (on the bed a stone's crown is the graded level; up the bank it lies
-			# bedded in the ground, a hand's breadth of it showing)
-			var lift := maxf(size.y * 0.15, top - gy - size.y * 0.8) + (0.08 if edge else 0.0)
+			# (bedded in the ground, the river's bed built up under them where
+			# they cross it (StructureBridges.raise_ford), and only their crowns
+			# showing: a wheel or a boot stands on the stone, not in it)
+			var lift := -size.y * 0.45 + (0.1 if edge else 0.0)
 			var orient := Basis.from_euler(Vector3(rng.randf_range(-0.14, 0.14), rng.randf() * TAU, rng.randf_range(-0.14, 0.14))) * Basis.from_scale(size)
 			var m := rng.randi() % RipRapView.SHAPES
 			(xfs[m] as Array[Transform3D]).append(Transform3D(orient, Vector3(lp.x, lift - st.position.y + (0.0 if over_ground else gy), lp.z)))

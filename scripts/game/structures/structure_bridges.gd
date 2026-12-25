@@ -7,10 +7,10 @@ extends RefCounted
 ## replicated with it); these are the rules, as static functions of it.
 ##
 ## Engineers pave a natural ford (Defs "stone_ford"): quarry stone tipped into
-## the river where it's shallow enough to wade and graded into a firm bed, an
-## apron of it up each bank where the wheels churn. The water stays (men
-## still wade it), but nothing bogs down on the bottom any more, so vehicles
-## cross at nearly their pace on the road: the Irish bridge of a farm track,
+## the river where it's shallow enough to wade until it stands out of the
+## water, and graded into a firm bed, an apron of it up each bank where the
+## wheels churn. Nothing bogs down on the bottom any more, so vehicles cross
+## at nearly their pace on the road: the Irish bridge of a farm track,
 ## or an assault force's own hard crossing. Stone tipped in the river can't be
 ## blown away, so it's anybody's once it's down.
 
@@ -22,6 +22,20 @@ const FIRE_DELAY := 2.0
 ## leads: wire and fuse cord cut with pliers, the packs levered off the
 ## girders into the river.
 const CUT_TIME := 4.0
+
+
+## How high a stone ford's bed stands: a hand's breadth clear of the river, so
+## its stones are dry on top and the water laps at their sides.
+const FORD_TOP := WaterMap.LEVEL + 0.2
+
+
+## (every peer) A finished stone ford's bed on the ground's heights: what the
+## wheels and boots on it stand on. A client still laying out its ground does
+## this once the river has been cut into it (ClientLoad._ground_done).
+static func raise_ford(st: Structure) -> void:
+	if not st.ford_laid or st.world.client_load._ground_task >= 0:
+		return
+	st.world.terrain.raise_ford(st.position, st.yaw, Vector2(st.size.x, st.size.z) * 0.5, FORD_TOP)
 
 
 ## (every peer) A finished stone ford marks the cells under it as paved, the
@@ -50,6 +64,7 @@ static func ford_check(st: Structure) -> void:
 				continue  # (past the ford's edge: deep water stays deep)
 			tm.ford[i] = 1
 			cells.append(i)
+	StructureBridges.raise_ford(st)
 	tm.refresh_cells(cells)
 	tm.version += 1
 	st.world.stat("ford_paved")
