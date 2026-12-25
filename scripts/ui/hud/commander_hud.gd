@@ -17,6 +17,11 @@ extends PilotHud
 ## Under his canopy: how high he is, how fast he's coming down and how long
 ## he has, and a mark on the ground where he lands if he holds his line.
 
+const HIT_MARK := 0.24  # how long the mark of a hit stays (s)
+const KILL_MARK := 0.55  # and of a man put down
+const RING := 0.019  # the reflex sight's ring, the angle from its dot (rad)
+const SIGHT_RED := Color(1.0, 0.2, 0.12)
+
 var cv: CommanderView
 var _fall := 0.0  # how fast he's coming down, as it's drawn (m/s)
 var _drift := Vector3.ZERO  # and how he's going across the ground: the wind's carry and his slip together
@@ -25,6 +30,10 @@ var _hits_seen := -1.0  # the host's count of his rounds that found a man, as la
 var _kills_seen := -1.0
 var _hp_seen := -1.0
 var _hit_t := 0.0  # the hit marker, fading
+var _head_t := 0.0  # and for one in the head
+var _heads_seen := -1.0
+var _down_words := ""  # what's said under it for a man put down
+var _down_t := 0.0
 var _kill_t := 0.0
 var _hurt_t := 0.0  # the arc the last round that hit him came from, fading
 var _hurt_from := Vector3.ZERO  # (on the map: toward whoever fired it)
@@ -48,25 +57,38 @@ func _process(dt: float) -> void:
 func _news(dt: float) -> void:
 	_hit_t = maxf(0.0, _hit_t - dt)
 	_kill_t = maxf(0.0, _kill_t - dt)
+	_head_t = maxf(0.0, _head_t - dt)
+	_down_t = maxf(0.0, _down_t - dt)
 	_hurt_t = maxf(0.0, _hurt_t - dt)
 	var t := cv.pilot.body_telemetry()
 	if float(t.hp) < 0.0:
 		return
-	# a hit heard as well as seen (a tick, and a heavier one for a kill), as
-	# a shooter's own game tells him
+	# a hit heard as well as seen: a tick, a higher one for the head, and one
+	# with a knock under it for a man put down
+	var head := _heads_seen >= 0.0 and float(t.heads) > _heads_seen
 	if _kills_seen >= 0.0 and float(t.kills) > _kills_seen:
-		_kill_t = 0.6
-		Sfx.ui("ui_tick", -4.0, 0.7)
+		_kill_t = KILL_MARK
+		var n := int(float(t.kills) - _kills_seen)
+		_down_words = "enemy down" if n == 1 else "%d enemies down" % n
+		if head:
+			_down_words += " · headshot"
+		_down_t = 1.6
+		Sfx.ui("hit_mark_kill", -3.0, 1.12 if head else 1.0)
+	elif head:
+		Sfx.ui("hit_mark_head", -5.0)
 	elif _hits_seen >= 0.0 and float(t.hits) > _hits_seen:
-		Sfx.ui("ui_tick", -9.0, 1.5)
+		Sfx.ui("hit_mark", -8.0, randf_range(0.97, 1.03))
 	if _hits_seen >= 0.0 and float(t.hits) > _hits_seen:
-		_hit_t = 0.22
+		_hit_t = HIT_MARK
+		if head:
+			_head_t = HIT_MARK
 	if _hp_seen >= 0.0 and float(t.hp) < _hp_seen - 0.004:
 		_hurt_t = 1.4
 		_hurt_from = -Vector3(float(t.hurt_x), 0.0, float(t.hurt_z))
 		cv.flinch(_hurt_from)
 	_hits_seen = float(t.hits)
 	_kills_seen = float(t.kills)
+	_heads_seen = float(t.heads)
 	_hp_seen = float(t.hp)
 
 
@@ -274,14 +296,46 @@ func _draw_cross(ci: CanvasItem, size: Vector2) -> void:
 			c = p
 	var a := clampf(1.0 - cv.ads * 1.8, 0.0, 1.0) if eyes else 1.0
 	if a > 0.01:
-		var gap := (4.0 + cv.spread * 22.0) * k
+		# (the cone itself, as it looks through this lens: a round goes nowhere outside it)
+		var gap := maxf(4.0 * k, tan(cv.spread) / tan(deg_to_rad(cv.world.cam.cam.fov) * 0.5) * size.y * 0.5)
 		var arm := 9.0 * k
 		for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 			ci.draw_line(c + d * gap, c + d * (gap + arm), UiKit.fa(SHADE, 0.5 * a), 3.0)
 			ci.draw_line(c + d * (gap + 0.5), c + d * (gap + arm - 0.5), UiKit.fa(UiKit.TEXT, a), 1.5)
 		ci.draw_circle(c, 1.2, UiKit.fa(UiKit.TEXT, a * 0.8))
+	if eyes and cv.ads > 0.6 and cv.hands != null and cv.hands.reflex:
+		_draw_reflex(ci, size)
 	if cv.scoped():
 		_draw_scope(ci, size)
+
+
+## A reflex sight's ring and dot are a light a long way off: however the window
+## jumps about as the rifle kicks, they stay on what he's aiming at, and are
+## seen only through the glass. Drawn here and not on the rifle, where the
+## smoothing between frames drags them across the view.
+func _draw_reflex(ci: CanvasItem, size: Vector2) -> void:
+	var glass := PackedVector2Array()
+	for corner in cv.hands.glass():
+		var p := project(corner)
+		if not p.is_finite():
+			return
+		glass.append(p)
+	var c := size * 0.5
+	var px := size.y * 0.5 / tan(deg_to_rad(cv.world.cam.cam.fov) * 0.5)  # pixels a radian, near the middle
+	var r := RING * px
+	var was := c + Vector2(r, 0.0)
+	var lit := Geometry2D.is_point_in_polygon(was, glass)
+	for i in range(1, 49):
+		var now := c + Vector2.from_angle(TAU * i / 48.0) * r
+		var now_lit := Geometry2D.is_point_in_polygon(now, glass)
+		if lit and now_lit:
+			ci.draw_line(was, now, UiKit.fa(SIGHT_RED, 0.28), 4.5 * k)
+			ci.draw_line(was, now, SIGHT_RED, 1.6 * k, true)
+		was = now
+		lit = now_lit
+	if Geometry2D.is_point_in_polygon(c, glass):
+		ci.draw_circle(c, 3.6 * k, UiKit.fa(SIGHT_RED, 0.3))
+		ci.draw_circle(c, 1.7 * k, SIGHT_RED)
 
 
 ## Through the ACOG: the round picture with black all round it, its rim, the
@@ -310,20 +364,25 @@ func _draw_scope(ci: CanvasItem, size: Vector2) -> void:
 		UiKit.mono_at(ci, Vector2(c.x + half + 6.0 * k, yy + 4.0 * k), "%d" % (4 + i * 2), fs(9), UiKit.fa(EYEPIECE, 0.7), false)
 
 
-## A round of his found a man: four short strokes round the middle, red when
-## it put him down.
+## A round of his found a man: four short strokes round the middle, snapping
+## in from wide and gone in a blink; longer for his head; red, larger and
+## slower to go for the one that puts him down, with a word under it.
 func _draw_hit(ci: CanvasItem, size: Vector2) -> void:
-	var a := maxf(_hit_t / 0.22, _kill_t / 0.6)
-	if a <= 0.0:
-		return
 	var c := size * 0.5
-	var col := UiKit.BAD if _kill_t > 0.0 else UiKit.TEXT
-	var r0 := 7.0 * k
-	var r1 := 15.0 * k * (1.0 if _kill_t <= 0.0 else 1.25)
+	if _down_t > 0.0 and _down_words != "":
+		UiKit.caps_at(ci, c + Vector2(-UiKit.caps_w(_down_words, fs(12)) * 0.5, 62.0 * k), _down_words, fs(12), UiKit.fa(UiKit.TEXT, clampf(_down_t / 0.4, 0.0, 1.0)))
+	var down := _kill_t > 0.0
+	var left := _kill_t / KILL_MARK if down else _hit_t / HIT_MARK
+	if left <= 0.0:
+		return
+	var a := clampf(left * 1.8, 0.0, 1.0)
+	var col := UiKit.BAD if down else UiKit.TEXT
+	var out := (6.0 + 9.0 * pow(left, 5.0)) * k
+	var arm := (9.0 if _head_t <= 0.0 else 13.0) * (1.35 if down else 1.0) * k
 	for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		var u := d.normalized()
-		ci.draw_line(c + u * r0, c + u * r1, UiKit.fa(SHADE, 0.6 * a), 4.0)
-		ci.draw_line(c + u * r0, c + u * r1, UiKit.fa(col, a), 2.0)
+		ci.draw_line(c + u * out, c + u * (out + arm), UiKit.fa(SHADE, 0.6 * a), 4.5 * k)
+		ci.draw_line(c + u * out, c + u * (out + arm), UiKit.fa(col, a), 2.2 * k)
 
 
 ## Hurt: an arc at the edge of the glass the way the round came, fading; and

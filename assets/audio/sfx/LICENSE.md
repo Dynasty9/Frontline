@@ -4,6 +4,9 @@ One mono 32 kHz file per sound, named as `Sfx._recipes` names it. They were gene
 Higgsfield with its Mirelo SFX 2.0 text-to-sound model, then trimmed, levelled to the synthesised sound each one
 replaced and, for the loops, joined so the end runs into the start. None is taken from a sound library.
 
+The player's own rifle (`own_m4_*`, `own_ak_*`, `own_action`, `own_tail`, `brass`) is made the same way; its shots are
+layered with the crack of `rifle` and a synthesised thump.
+
 Godot compresses them on import (QOA). Loops (`drone`, `rotor`, `prop`, `jet_engine`, `falling_air`, `wind`, `rain`,
 `fire`) have their loop set in the `.import` file. `whistle` and `arty_whistle` last exactly 1.4 s and 2 s and are
 loudest just before their end, because they are started that long before the shell lands.

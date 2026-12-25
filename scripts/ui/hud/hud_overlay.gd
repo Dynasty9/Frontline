@@ -10,6 +10,7 @@ var _pt := 0
 var _team_structs: Array = []
 var _ts_t := 0
 var _map_labels := {}
+var _plates := {}  # structure eid -> its NamePlate
 var _marker_offsets := {}
 var _label_epoch := 0
 var _groups_at := -1000
@@ -442,23 +443,71 @@ func _structure_labels(cam: Camera3D, vs: Vector2, zoom: float) -> void:
 		var sp := cam.unproject_position(p)
 		if sp.x < -120 or sp.x > vs.x + 120 or sp.y < -30 or sp.y > vs.y + 30:
 			continue
-		var txt: String = st.display_name()
 		var code := "WRECKED" if st.wrecked else ""
 		if st.skind == "town":
 			code = "TOWN" if st.variant == 1 else "VILLAGE"
-		var tw := UiKit.caps_w(txt, fs)
-		var cw := UiKit.mono_w(code, fs - 2) + 8.0 if code != "" else 0.0
-		var r := Rect2(sp.x - (tw + cw) * 0.5 - 10, sp.y - fs - 5, tw + cw + 14, fs + 10)
 		var mc := UiKit.TEXT
 		if st.team >= 0:
 			mc = Defs.TEAM_COLORS[st.team]
 		elif st.skind == "town":
 			mc = Structure.C_TOWN_FLAG
-		draw_rect(Rect2(r.position.x, sp.y - fs * 0.5 - 3.0, 6, 6), mc)
-		UiKit.caps_at(self, Vector2(r.position.x + 12, sp.y), txt, fs, UiKit.TEXT)
+		var plate: NamePlate = _plates.get(st.eid)
+		if plate == null:
+			plate = NamePlate.new()
+			plate.show_behind_parent = true
+			add_child(plate)
+			_plates[st.eid] = plate
+		plate.set_plate(st.display_name(), code, fs, mc, st.wrecked)
+		plate.position = sp
+		plate.epoch = _label_epoch
+		plate.visible = true
+		_place_rect(Rect2(sp.x + plate.left, sp.y - fs - 5, plate.width, fs + 10))
+	for eid: Variant in _plates.keys():
+		var plate: NamePlate = _plates[eid]
+		if plate.epoch == _label_epoch:
+			continue
+		var e := hud.world.entity(int(eid))
+		if e != null and not e.gone:
+			plate.visible = false
+		else:
+			plate.queue_free()
+			_plates.erase(eid)
+
+
+## A structure's name plate (its colour's square, its name and what it is),
+## kept as drawn while only its place on the screen changes, as MapLabel keeps
+## a squad's name: shaping and laying out the same few words again on every
+## redraw of a moving camera cost more than moving them.
+class NamePlate extends Node2D:
+	var text := ""
+	var code := ""
+	var font_size := 0
+	var mark := Color.WHITE
+	var wrecked := false
+	var name_w := 0.0
+	var left := 0.0  # where the plate starts, from its anchor
+	var width := 0.0
+	var epoch := 0
+
+	func set_plate(t: String, c: String, fs: int, mc: Color, wr: bool) -> void:
+		if text == t and code == c and font_size == fs and mark == mc and wrecked == wr:
+			return
+		text = t
+		code = c
+		font_size = fs
+		mark = mc
+		wrecked = wr
+		name_w = UiKit.caps_w(t, fs)
+		var cw := UiKit.mono_w(c, fs - 2) + 8.0 if c != "" else 0.0
+		left = -(name_w + cw) * 0.5 - 10
+		width = name_w + cw + 14
+		queue_redraw()
+
+	func _draw() -> void:
+		draw_rect(Rect2(left, -font_size * 0.5 - 3.0, 6, 6), mark)
+		UiKit.caps_at(self, Vector2(left + 12, 0), text, font_size, UiKit.TEXT)
 		if code != "":
-			UiKit.mono_at(self, Vector2(r.position.x + 20 + tw, sp.y), code, fs - 2, UiKit.BAD if st.wrecked else UiKit.DIM)
-		_place_rect(r)
+			UiKit.mono_at(self, Vector2(left + 20 + name_w, 0), code, font_size - 2, UiKit.BAD if wrecked else UiKit.DIM)
 
 ## Each squad's orders drawn on the ground: dashed arrows for moves, a bold
 ## axis of advance and an objective ring for assaults, a defended arc for
