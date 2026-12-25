@@ -269,9 +269,38 @@ static func _compiles() -> int:
 		+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))
 
 
+## FL_DEBUG_PIPES: a line for each frame that compiled pipelines, by where
+## they were asked for (draw-time ones stall the frame), and the SubViewports
+## drawing then (one drawing a model into a target of another format asks for
+## pipelines of its own).
+static var _debug_pipes := OS.has_environment("FL_DEBUG_PIPES")
+var _pipes_last := PackedInt32Array()
+const PIPE_SOURCES := [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]
+
+
+func _note_pipes(ms: float) -> void:
+	var now := PackedInt32Array()
+	for src: int in PIPE_SOURCES:
+		now.append(int(Performance.get_monitor(src)))
+	if _pipes_last.size() == now.size() and _pipes_last != now:
+		var d := []
+		for i in now.size():
+			d.append(now[i] - _pipes_last[i])
+		var w := world()
+		var views := []
+		for vp: Node in get_tree().root.find_children("*", "SubViewport", true, false):
+			var sv := vp as SubViewport
+			if sv.render_target_update_mode != SubViewport.UPDATE_DISABLED and not sv.disable_3d:
+				views.append("%s(%s %dx%d)" % [sv.get_path(), sv.render_target_update_mode, sv.size.x, sv.size.y])
+		print("PIPES t=%.2f frame=%.0f ms canvas+%d mesh+%d surface+%d draw+%d spec+%d views=%s" % [float(w.time) if w else -1.0, ms, d[0], d[1], d[2], d[3], d[4], ", ".join(views)])
+	_pipes_last = now
+
+
 func _process(_dt: float) -> void:
 	var now := Time.get_ticks_usec()
 	var ms := (now - _last_us) / 1000.0 if _last_us > 0 else 16.7
+	if _debug_pipes:
+		_note_pipes(ms)
 	_last_us = now
 	_now_ms = Time.get_ticks_msec()
 	_now_s = _now_ms / 1000.0
