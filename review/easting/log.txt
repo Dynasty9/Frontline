@@ -10,3 +10,5 @@ average FPS: not printed
 == f-reserve
 no SCRIPT ERROR or SHADER ERROR
 average FPS: not printed
+== film take1
+no SCRIPT ERROR or SHADER ERROR
