@@ -47,7 +47,7 @@ jobs:
             !*.hdr
             !*.exr
             !*.glb
-            /web/public/media/
+            /web/public/media/*
 
       # no model names or unreviewed attribution in the project's text
       - name: Test the content guard
