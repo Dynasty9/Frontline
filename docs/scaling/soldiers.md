@@ -55,3 +55,32 @@ at the edge of what the runs resolve. It is there for the stages after it.
 
 All nine battles are identical to main. Test: `native_carry.gd` (20,000 men run once, 3,000
 in the suite). Run the script's way with `FL_GD_CARRY=1`.
+
+## Stage 2: a man standing his ground, in one visit (25 December 2026)
+
+The world no longer calls into script for each man in turn. `SoldierBody.run_men`
+goes down the list, runs each man's tick itself where it can, and comes back only
+for a man who needs his script (`World._men_in_turn`). The men keep their order, so
+none sees a later man's new state.
+
+A man at a halt on a war footing goes on doing the same, tick after tick, until
+something happens. At the end of a full tick his script says so (`may_stand`), with
+what his row hasn't got: where the ground is, the sector he watches, whether others
+stand too close. From then on `stand` runs his tick: his clocks, settling onto the
+ground, turning to his cover or sector, his posture, room to lie down (the physics
+asked from there), his reload, his spell ducked behind a barrier or keeping watch over it,
+and what he's doing. Anything it can't answer goes back to the script: at the top,
+with nothing changed, or from his weapon on (`Soldier.sim_from_weapon`) when his gun is
+ready and there may be something to fire at. A field another man or an order may change between
+his ticks (his stance, cover, `base_y`, a chat) takes `standing` back in its setter.
+`fire_t`, `reload_t` and `peek_t` now live in his row.
+
+In the battle above about 270 of 420 men a tick no longer reach the script. The
+pass itself costs 0.4 ms a tick for all of them. Four paired runs against main,
+soldiers' ms a tick, median: 8.22 to 6.93 (stage 1's share included); the whole tick 11.0 to 9.7.
+
+What is left, ms a tick: men due a look round and a decision 4 (45 of them at 85 us),
+men on the move 1.4, halted men the script still runs 1.2, the dead 0.2, labels 0.25.
+
+All nine battles are identical to main. Test: `native_carry.gd` runs 1,500 men twelve ticks each way,
+with orders, fire, reloads and shoves coming between the ticks.
