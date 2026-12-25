@@ -2,13 +2,13 @@ extends UnitTest
 
 
 ## Leave the live player's settings, worker and random state alone.
-class Synth extends "res://scripts/autoload/music.gd":
+class QuietMusic extends "res://scripts/autoload/music.gd":
 	func _ready() -> void:
 		set_process(false)
 
 
 func test_synthesizing_over_several_frames_preserves_each_note() -> void:
-	var synth := Synth.new()
+	var synth := QuietMusic.new()
 	add_child(synth)
 	for inst: String in ["choir", "piano", "timp"]:
 		synth._synth_rng.seed = 1944
