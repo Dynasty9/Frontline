@@ -1166,6 +1166,7 @@ void fragment() {
 		}
 		float scar_churn = 0.0;
 		float lane_rut = 0.0;  // (how deep a wheel has gone in here, for the shelled ground to draw over itself)
+		float lane_ridge = 0.0;  // (and the mud it squeezed up either side)
 	#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 		// Round the fields the farm's tractor has driven its headland, a few metres
 		// in from the wall or hedge (Grass.field_tracks): two wheel lines 1.8 m
@@ -1199,7 +1200,8 @@ void fragment() {
 				float lane_ground = turf * max(meadow_turf, dirt_m);
 				soft = max(soft, dirt_m);
 				float wheel = rut * soft * worn * lane_ground * (1.0 - road_track);
-				lane_rut = rut * mix(0.55, 1.0, soft) * (1.0 - road_track);
+				lane_rut = exp(-lk * lk) * (0.7 + 0.5 * lane_fine) * (1.0 - road_track);
+				lane_ridge = exp(-pow(abs(lk) - 1.7, 2.0) * 2.2) * (0.6 + 0.6 * lane_grain) * (1.0 - road_track);
 				// (the soil a deep wheel squeezed up either side of its rut)
 				float lane_lip = exp(-pow(abs(lk) - 1.45, 2.0) * 3.0) * max(churn, dirt_m * 0.6) * lane_ground * (1.0 - road_track);
 				moss = mix(moss, moss * vec3(0.7, 0.66, 0.52), lane_lip * 0.4);
@@ -1348,14 +1350,15 @@ void fragment() {
 					// and it stands on the flat too, where boots, tracks and wheels have
 					// puddled the soil till it holds water: long wheel ruts brim full, and
 					// shallow sheets of it a stride or two across in the low spots
-					float rutted = hole_water * lane_rut * scar_churn;
-					moss = mix(moss, vec3(0.026, 0.02, 0.014) * (0.7 + 0.6 * clods), rutted * 0.8);
-					moss_data.y = mix(moss_data.y, 0.5, rutted * 0.7);
+					float rutted = clamp(hole_water * lane_rut * scar_churn, 0.0, 1.0);
+					moss *= 1.0 + 0.7 * hole_water * lane_ridge * scar_churn * (1.0 - rutted);
+					moss = mix(moss, vec3(0.017, 0.013, 0.009) * (0.6 + 0.8 * clods), rutted * 0.9);
+					moss_data.y = mix(moss_data.y, 0.42, rutted * 0.8);
 					float lie = textureLod(detail_tex, p / 13.0 + 0.27, 3.0).r * 0.6 + textureLod(detail_tex, p / 4.7 + 0.71, 3.0).r * 0.4;
 					float flat_ground = smoothstep(0.985, 0.998, geometric.y) * smoothstep(0.45, 0.8, scar_churn);
-					float brim = lie + rutted * 0.17 - clod * 0.015 + (d2 - 0.5) * 0.02;
-					float soaked = hole_water * flat_ground * smoothstep(0.48, 0.57, brim);
-					float standing = hole_water * flat_ground * smoothstep(0.572, 0.592, brim);
+					float brim = lie + rutted * 0.13 - clod * 0.015 + (d2 - 0.5) * 0.02;
+					float soaked = hole_water * flat_ground * smoothstep(0.52, 0.6, brim);
+					float standing = hole_water * flat_ground * smoothstep(0.603, 0.623, brim);
 					moss *= 1.0 - 0.4 * soaked;
 					moss_data.y = mix(moss_data.y, 0.46, soaked * 0.8);
 					moss = mix(moss, vec3(0.05, 0.041, 0.03), standing * 0.85);

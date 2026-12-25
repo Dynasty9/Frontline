@@ -18,7 +18,8 @@ float earth_horizon(vec3 p, float depth) {
 	float broad = earth_noise(p.xz * 0.22 + vec2(2.8, 9.1));
 	float broken = earth_noise(p.xz * 3.8 + depth * 0.45);
 	float topsoil = 0.18 + broad * 0.22 + (broken - 0.5) * 0.08;
-	return smoothstep(topsoil - 0.045, topsoil + 0.075, depth);
+	// (where it was dug in haste the black runs down the face over the clay)
+	return smoothstep(topsoil - 0.045 - 0.1 * black_earth, topsoil + 0.075 + (0.25 + 0.3 * broken) * black_earth, depth);
 }
 void earth_material(vec2 uv, vec3 p, float depth, float wet, out vec3 color, out vec4 surface) {
 	vec3 soil = earth_color(uv, 10.0);

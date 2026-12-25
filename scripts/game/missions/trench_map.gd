@@ -146,15 +146,15 @@ const WINDBREAKS := [
 	[Vector3(-210, 0, 60), Vector3(-126, 0, 58), 0.0], [Vector3(126, 0, -40), Vector3(216, 0, -44), 0.0]]
 
 ## Where vehicles have come across the open to the line and back, each a pair of
-## ruts through the mud: ammunition and wounded to the rear of a position, the
+## ruts through the mud, clear of the trenches: ammunition and wounded to the rear of a position, the
 ## last attack's armour as far as it got.
 const RUTS := [
 	[Vector3(-83, 0, 176), Vector3(-66, 0, 158), Vector3(-56, 0, 144), Vector3(-44, 0, 134), Vector3(-28, 0, 131), Vector3(-12, 0, 118)],
 	[Vector3(84, 0, 172), Vector3(62, 0, 150), Vector3(40, 0, 136), Vector3(22, 0, 133), Vector3(8, 0, 116)],
-	[Vector3(-90, 0, 84), Vector3(-64, 0, 76), Vector3(-38, 0, 67), Vector3(-14, 0, 64), Vector3(4, 0, 48)],
-	[Vector3(91, 0, 84), Vector3(66, 0, 80), Vector3(50, 0, 72), Vector3(34, 0, 64), Vector3(20, 0, 47)],
-	[Vector3(-84, 0, 14), Vector3(-66, 0, 2), Vector3(-50, 0, 3), Vector3(-34, 0, 2), Vector3(-10, 0, 1)],
-	[Vector3(84, 0, 12), Vector3(64, 0, 6), Vector3(46, 0, 12), Vector3(30, 0, 2), Vector3(18, 0, -4)],
+	[Vector3(-90, 0, 84), Vector3(-64, 0, 76), Vector3(-42, 0, 66), Vector3(-26, 0, 58), Vector3(-15, 0, 44)],
+	[Vector3(91, 0, 84), Vector3(66, 0, 80), Vector3(50, 0, 70), Vector3(39, 0, 60), Vector3(33, 0, 46)],
+	[Vector3(-84, 0, 14), Vector3(-66, 0, 2), Vector3(-48, 0, -1), Vector3(-28, 0, -6), Vector3(-10, 0, -14)],
+	[Vector3(84, 0, 12), Vector3(66, 0, -6), Vector3(46, 0, -3), Vector3(28, 0, -8), Vector3(13, 0, -18)],
 	[Vector3(-88, 0, -58), Vector3(-60, 0, -58), Vector3(-38, 0, -60), Vector3(-14, 0, -56), Vector3(-7, 0, -58)],
 	[Vector3(91, 0, -60), Vector3(62, 0, -58), Vector3(38, 0, -60), Vector3(16, 0, -54), Vector3(8, 0, -50)],
 	[Vector3(-83, 0, -142), Vector3(-60, 0, -138), Vector3(-34, 0, -141), Vector3(-10, 0, -139)],
@@ -294,7 +294,7 @@ static func _off_trench(p: Vector3, segs: Array) -> float:
 const ON_THE_BANK := ["front_rubbish", "front_rubbish", "front_rubbish", "front_planks", "front_planks", "front_sacks", "front_sacks", "front_boxes", "front_tubes",
 	"front_tubes", "front_sheet", "front_tools", "front_logs", "front_brush"]
 const BEHIND := ["front_boxes", "front_logs", "front_planks", "front_rubbish", "front_brush", "front_sheet", "front_tubes"]
-const CLODS := 9  # to a bank of a bay
+const CLODS := 15  # to a bank of a bay
 const COVERS_APART := 13.0  # nets and roofs over the trench
 
 
@@ -339,7 +339,7 @@ static func _litter(w: World, segs: Array) -> Array:
 		for side: float in [-1.0, 1.0]:
 			for i: int in roundi(CLODS * half / 3.0):
 				# (clear of the sandbags along the front)
-				var off := rng.randf_range(0.8 if side == front else 0.12, 1.9)
+				var off := 0.02 + 1.9 * pow(rng.randf(), 1.6) if side != front else rng.randf_range(0.75, 1.9)
 				var local := Vector3(rng.randf_range(-half, half), 0, side * (TrenchNet.HALF_W + off))
 				var p := at + turn * local
 				if _off_trench(p, near) < TrenchNet.HALF_W + 0.08:
