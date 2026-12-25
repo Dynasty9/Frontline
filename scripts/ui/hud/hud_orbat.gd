@@ -25,9 +25,19 @@ var _head := Rect2()
 var _pointer := Vector2.INF  # where the cursor is over the list (rows are matched to it as they're drawn)
 
 
+## What the list is drawn on: a sheet over it, drawn again only when what
+## it shows has changed (_draw).
+var _paper: Control
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	open = bool(Settings.get_v("orbat"))
+	_paper = Control.new()
+	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_paper.draw.connect(_paint)
+	add_child(_paper)
 
 
 func _gui_input(ev: InputEvent) -> void:
@@ -159,11 +169,65 @@ func _pick_all(units: Array, add: bool) -> void:
 
 # --- drawing ------------------------------------------------------------------------------
 
+## What the list showed when it was last drawn, as plain values (_signature).
+var _shown: Array = []
+
+
+## Asked for ten times a second by the HUD, and whenever the cursor, the
+## scroll or the fold changes: the list is drawn again only if something it
+## shows has. Drawing it is a few hundred calls into the renderer (every
+## callsign and code twice, for its outline), about 2 ms of script each time
+## in an AI battle, and most of the time it drew just what it had before.
 func _draw() -> void:
 	var started := Time.get_ticks_usec()
-	_draw_content()
+	# (rows thrown away by a scroll are found again by drawing them)
+	if (open and _rows.is_empty()) or _signature() != _shown:
+		_paper.queue_redraw()
 	if hud and hud.world:
 		hud.world.vp("roster drawing", started)
+
+
+func _paint() -> void:
+	var started := Time.get_ticks_usec()
+	_draw_content()
+	# (what was drawn, not what was compared: anything that changed in
+	# between is drawn again next time)
+	_shown = _signature()
+	if hud and hud.world:
+		hud.world.vp("roster drawing", started)
+
+
+## Everything the list's drawing reads, in the order it's drawn: while this
+## stays the same, so does the picture. (Anything new shown on a row goes in
+## here too.)
+func _signature() -> Array:
+	var w := hud.world if hud else null
+	if w == null or w.input == null:
+		return [false]
+	var lt: int = w.local_team
+	var teams: Array = [lt] if lt >= 0 else [0, 1]
+	var by_sid := _squads_by_sid(w, teams)
+	var sqs := _living_squads(by_sid)
+	var vehs := _listed_vehicles(w, teams)
+	var inp: PlayerInput = w.input
+	var sig: Array = [lt, open, _scroll, size, _pointer, Keys.label("orbat"), sqs.size() + vehs.size()]
+	if not open:
+		return sig
+	sig.append_array([inp.sel_squads.duplicate(), inp.sel_vehicles.duplicate(), hud.focus_sid, hud.focus_veh])
+	if w.coop:
+		sig.append_array([w.coop.sel_sq.duplicate(), w.coop.sel_veh.duplicate()])
+	for sid: int in sqs:
+		var mem: Array = by_sid[sid]
+		var st: Dictionary = hud.squad_state(sid, mem)
+		var lives := PackedInt32Array()
+		for s: Soldier in mem:
+			lives.append(s.life)
+		sig.append_array([sid, mem[0].team, inp.is_mine(mem[0]), MapSymbols.squad_symbol(mem), lives,
+			String(st.code), int(st.vet), bool(st.low_ammo), bool(st.pinned), bool(st.contact), int(st.get("mstate", 0))])
+	for v: Vehicle in vehs:
+		sig.append_array([v.eid, v.team, inp.is_mine(v), v.vkind, String(v.display_name()), v.health_frac(), v.flags,
+			Defs.flat(v.position - v._last_pos).length() > 0.02])
+	return sig
 
 
 func _draw_content() -> void:
@@ -231,18 +295,18 @@ func _listed_vehicles(w: World, teams: Array) -> Array:
 ## at the end.
 func _draw_head(count: int) -> void:
 	_head = Rect2(0, 0, W, HEAD_H)
-	var x := UiKit.caps_at(self, Vector2(0, 15), "Orbat", 11, UiKit.DIM)
-	x += 8.0 + UiKit.mono_at(self, Vector2(x + 8.0, 15), "%02d" % count, 11, UiKit.FAINT)
+	var x := UiKit.caps_at(_paper, Vector2(0, 15), "Orbat", 11, UiKit.DIM)
+	x += 8.0 + UiKit.mono_at(_paper, Vector2(x + 8.0, 15), "%02d" % count, 11, UiKit.FAINT)
 	# the key in its hairline box (docs/UI.md, Keys), then open or folded
 	var ok := Keys.label("orbat")
 	var end := "-" if open else "+"
 	var ew := UiKit.mono_w(end, 11)
-	UiKit.mono_at(self, Vector2(W - ew, 15), end, 11, UiKit.DIM)
+	UiKit.mono_at(_paper, Vector2(W - ew, 15), end, 11, UiKit.DIM)
 	if ok != "":
 		var kw := UiKit.mono_w(ok.to_upper(), 10) + 8.0
-		UiKit.key(self, Vector2(W - ew - 6.0 - kw, 4.0), ok.to_upper(), false, 10)
+		UiKit.key(_paper, Vector2(W - ew - 6.0 - kw, 4.0), ok.to_upper(), false, 10)
 		ew += kw + 6.0
-	UiKit.rule(self, Vector2(x + 8.0, 11.5), Vector2(W - ew - 8.0, 11.5))
+	UiKit.rule(_paper, Vector2(x + 8.0, 11.5), Vector2(W - ew - 8.0, 11.5))
 
 
 ## One side's rows: infantry squads, support teams, then its vehicles by
@@ -291,7 +355,7 @@ func _scroll_bar() -> void:
 	var frac := size.y / _content_h
 	var bh := maxf(24.0, (size.y - HEAD_H - 4.0) * frac)
 	var by := HEAD_H + 2.0 + (_scroll / maxf(1.0, _content_h - size.y)) * (size.y - HEAD_H - 4.0 - bh)
-	draw_rect(Rect2(W + 3, by, 2, bh), UiKit.RULE2)
+	_paper.draw_rect(Rect2(W + 3, by, 2, bh), UiKit.RULE2)
 
 
 const DOMAINS := [["land", "Land"], ["air", "Air"], ["sea", "Sea"]]
@@ -345,16 +409,16 @@ func _visible_row(y: float, h: float, top: float, bottom: float) -> bool:
 func _team_header(y: float, t: int, top: float, bottom: float) -> float:
 	if _visible_row(y, SEC_H, top, bottom):
 		var tc: Color = Defs.TEAM_COLORS[t]
-		draw_rect(Rect2(0, y + 7, 7, 7), tc)
-		UiKit.caps_at(self, Vector2(13, y + 15), Defs.TEAM_NAMES[t], 11, tc.lightened(0.25))
+		_paper.draw_rect(Rect2(0, y + 7, 7, 7), tc)
+		UiKit.caps_at(_paper, Vector2(13, y + 15), Defs.TEAM_NAMES[t], 11, tc.lightened(0.25))
 	return y + SEC_H
 
 
 func _section(y: float, label: String, top: float, bottom: float, n := -1) -> float:
 	if _visible_row(y, SEC_H, top, bottom):
-		var lx := UiKit.caps_at(self, Vector2(0, y + 15), label, 10, UiKit.FAINT)
+		var lx := UiKit.caps_at(_paper, Vector2(0, y + 15), label, 10, UiKit.FAINT)
 		if n >= 0:
-			UiKit.mono_at(self, Vector2(lx + 6.0, y + 15), "%02d" % n, 10, UiKit.FAINT)
+			UiKit.mono_at(_paper, Vector2(lx + 6.0, y + 15), "%02d" % n, 10, UiKit.FAINT)
 	return y + SEC_H
 
 
@@ -364,10 +428,10 @@ func _row_bg(r: Rect2, sel: bool) -> void:
 	if sel:
 		var a := UiKit.fa(UiKit.ACCENT, 0.22)
 		var b := UiKit.fa(UiKit.ACCENT, 0.05)
-		draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray([a, b, b, a]))
+		_paper.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray([a, b, b, a]))
 	elif _is_hovered(r):
-		draw_rect(r, UiKit.fa(UiKit.TEXT, 0.05))
-	UiKit.rule(self, Vector2(r.position.x, r.end.y - 0.5), Vector2(r.end.x, r.end.y - 0.5))
+		_paper.draw_rect(r, UiKit.fa(UiKit.TEXT, 0.05))
+	UiKit.rule(_paper, Vector2(r.position.x, r.end.y - 0.5), Vector2(r.end.x, r.end.y - 0.5))
 
 
 ## A code's colour: dim unless it needs the commander.
@@ -393,17 +457,17 @@ func _squad_row(y: float, sid: int, mem: Array, top: float, bottom: float) -> fl
 	var st: Dictionary = hud.squad_state(sid, mem)
 	var look: bool = sel or _is_hovered(r) or sid == hud.focus_sid
 	var sym: Array = MapSymbols.squad_symbol(mem)
-	MapSymbols.nato(self, Vector2(11, y + ROW_H * 0.5), 17.0, team == w.local_team or w.local_team < 0, team, sym[0], "", 1.0)
+	MapSymbols.nato(_paper, Vector2(11, y + ROW_H * 0.5), 17.0, team == w.local_team or w.local_team < 0, team, sym[0], "", 1.0)
 	var by := int(w.coop.sel_sq.get(sid, 0)) if w.coop else 0
 	if by != 0:
 		# a co-commander has it selected: his colour down the row's edge
-		draw_rect(Rect2(0, y + 3, 2, ROW_H - 6), Net.player_color(by))
-	var x := 26.0 + UiKit.caps_at(self, Vector2(26, y + 17), Squad.callsign_of(team, sid), 13, UiKit.ACCENT if sel else UiKit.TEXT)
+		_paper.draw_rect(Rect2(0, y + 3, 2, ROW_H - 6), Net.player_color(by))
+	var x := 26.0 + UiKit.caps_at(_paper, Vector2(26, y + 17), Squad.callsign_of(team, sid), 13, UiKit.ACCENT if sel else UiKit.TEXT)
 	var tag := String(sym[1])
 	if tag != "":
-		x += 5.0 + UiKit.caps_at(self, Vector2(x + 5.0, y + 17), tag, 10, UiKit.FAINT)
+		x += 5.0 + UiKit.caps_at(_paper, Vector2(x + 5.0, y + 17), tag, 10, UiKit.FAINT)
 	if int(st.vet) > 0:
-		x += 6.0 + MapSymbols.vet_chevrons(self, x + 6.0, y + 12.0, int(st.vet), -1.0)
+		x += 6.0 + MapSymbols.vet_chevrons(_paper, x + 6.0, y + 12.0, int(st.vet), -1.0)
 	# strength: a pip per man, at the end
 	var alive := 0
 	var hurt := 0
@@ -413,7 +477,7 @@ func _squad_row(y: float, sid: int, mem: Array, top: float, bottom: float) -> fl
 		elif s.life != Soldier.Life.DEAD:
 			alive += 1
 	var pw := mem.size() * 5.0 - 2.0
-	UiKit.pips(self, Vector2(W - pw - 2.0, y + 8), alive, hurt, mem.size() - alive - hurt)
+	UiKit.pips(_paper, Vector2(W - pw - 2.0, y + 8), alive, hurt, mem.size() - alive - hurt)
 	# what it's doing, as a code, cut to fit: the whole of it under the hand,
 	# else only an alarm
 	var cx := maxf(x + 12.0, 128.0)
@@ -426,7 +490,7 @@ func _squad_row(y: float, sid: int, mem: Array, top: float, bottom: float) -> fl
 	var cc := _code_col(st, sel)
 	if not look:
 		cc = {"ROUTING": UiKit.BAD, "PINNED": UiKit.WARN, "LOW AMMO": UiKit.WARN}.get(code, UiKit.TEXT)
-	UiKit.mono_at(self, Vector2(cx, y + 17), code, 12, cc)
+	UiKit.mono_at(_paper, Vector2(cx, y + 17), code, 12, cc)
 	return y + ROW_H
 
 
@@ -442,12 +506,12 @@ func _vehicle_row(y: float, v: Vehicle, top: float, bottom: float) -> float:
 	var hf: float = v.health_frac()
 	var look: bool = sel or _is_hovered(r) or v.eid == hud.focus_veh
 	var vs: Array = MapSymbols.vehicle_symbol(v.vkind)
-	MapSymbols.nato(self, Vector2(11, y + ROW_H * 0.5), 17.0, v.team == w.local_team or w.local_team < 0, v.team, vs[0], "", 1.0)
+	MapSymbols.nato(_paper, Vector2(11, y + ROW_H * 0.5), 17.0, v.team == w.local_team or w.local_team < 0, v.team, vs[0], "", 1.0)
 	var by := int(w.coop.sel_veh.get(v.eid, 0)) if w.coop else 0
 	if by != 0:
-		draw_rect(Rect2(0, y + 3, 2, ROW_H - 6), Net.player_color(by))
-	var x := 26.0 + UiKit.caps_at(self, Vector2(26, y + 17), String(v.display_name()), 13, UiKit.ACCENT if sel else UiKit.TEXT)
-	UiKit.steps(self, Vector2(W - 40, y + 8), hf * 6.0, 6, UiKit.GOOD if hf > 0.6 else (UiKit.WARN if hf > 0.3 else UiKit.BAD), 5.0, 9.0)
+		_paper.draw_rect(Rect2(0, y + 3, 2, ROW_H - 6), Net.player_color(by))
+	var x := 26.0 + UiKit.caps_at(_paper, Vector2(26, y + 17), String(v.display_name()), 13, UiKit.ACCENT if sel else UiKit.TEXT)
+	UiKit.steps(_paper, Vector2(W - 40, y + 8), hf * 6.0, 6, UiKit.GOOD if hf > 0.6 else (UiKit.WARN if hf > 0.3 else UiKit.BAD), 5.0, 9.0)
 	var code := "HOLD" if look else ""
 	var col := UiKit.ACCENT if sel else UiKit.DIM
 	if (v.flags & Vehicle.F_TRACK) != 0:
@@ -461,5 +525,5 @@ func _vehicle_row(y: float, v: Vehicle, top: float, bottom: float) -> float:
 		col = UiKit.BAD
 	elif Defs.flat(v.position - v._last_pos).length() > 0.02 and look:
 		code = "MOVING"
-	UiKit.mono_at(self, Vector2(maxf(x + 12.0, 128.0), y + 17), code, 12, col)
+	UiKit.mono_at(_paper, Vector2(maxf(x + 12.0, 128.0), y + 17), code, 12, col)
 	return y + ROW_H
