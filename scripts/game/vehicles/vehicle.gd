@@ -469,6 +469,12 @@ func is_air() -> bool:
 	return _heli and (position.y - world.ground_y(position)) > 3.0
 
 
+## Up in the air (a helicopter, or a hull under one): nothing for a driver to
+## steer round.
+func aloft() -> bool:
+	return is_air() or (position.y - world.ground_y(position)) > 1.0
+
+
 func is_boat() -> bool:
 	return _boat
 

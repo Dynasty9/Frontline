@@ -18,7 +18,8 @@ struct Placed {
     node: Gd<Node3D>,
     x: f64,
     z: f64,
-    half_width: f64,
+    /// its width and its length
+    size: (f64, f64),
 }
 
 /// Where every vehicle of the battle is, for a driver looking for one to
@@ -45,7 +46,7 @@ impl VehicleTraffic {
     /// order: ahead of him within his reach, and not clear of his side. (What
     /// VehicleDriver.avoid and traffic_limit both pass over is left out, a hair
     /// generously: they still ask everything of the rest.)
-    fn minded<'a>(&'a self, who: &'a Lookout) -> impl Iterator<Item = &'a Gd<Node3D>> + 'a {
+    fn minded<'a>(&'a self, who: &'a Lookout) -> impl Iterator<Item = (&'a Placed, Vector3)> + 'a {
         let (px, pz) = (f64::from(who.at.x), f64::from(who.at.z));
         let (fx, fz) = (f64::from(who.fwd.x), f64::from(who.fwd.z));
         let far = who.reach + MOVED;
@@ -60,26 +61,26 @@ impl VehicleTraffic {
             let aside = (dx * fz - dz * fx).abs();
             (ahead > -HAIR
                 && ahead < who.reach + HAIR
-                && aside < who.half_width + v.half_width + 1.0 + HAIR
+                && aside < who.half_width + v.size.0 * 0.5 + 1.0 + HAIR
                 && ahead.abs() + aside > 0.0)
-                .then_some(&v.node)
+                .then_some((v, at))
         })
     }
 }
 
 #[godot_api]
 impl VehicleTraffic {
-    /// Notes where the vehicles are, and how wide (`widths`, one each).
+    /// Notes where the vehicles are, and how wide and long (`sizes`, one each).
     #[func]
-    fn note(&mut self, vehicles: VarArray, widths: PackedFloat64Array) {
+    fn note(&mut self, vehicles: VarArray, sizes: PackedVector2Array) {
         self.placed.clear();
-        for (v, width) in vehicles.iter_shared().zip(widths.as_slice()) {
+        for (v, size) in vehicles.iter_shared().zip(sizes.as_slice()) {
             if let Ok(node) = v.try_to::<Gd<Node3D>>() {
                 let at = node.get_position();
                 self.placed.push(Placed {
                     x: f64::from(at.x),
                     z: f64::from(at.z),
-                    half_width: width * 0.5,
+                    size: (f64::from(size.x), f64::from(size.y)),
                     node,
                 });
             }
@@ -95,7 +96,9 @@ impl VehicleTraffic {
             reach,
             half_width: width * 0.5,
         };
-        self.minded(&who).map(|v| v.to_variant()).collect()
+        self.minded(&who)
+            .map(|(v, _)| v.node.to_variant())
+            .collect()
     }
 }
 
@@ -140,6 +143,15 @@ fn yaw_of(d: Vector3) -> f64 {
 
 fn flat(v: Vector3) -> Vector3 {
     Vector3::new(v.x, 0.0, v.z)
+}
+
+/// Defs.dir_of
+fn dir_of(yaw: f64) -> Vector3 {
+    Vector3::new(-yaw.sin() as f32, 0.0, -yaw.cos() as f32)
+}
+
+fn dot(a: Vector3, b: Vector3) -> f64 {
+    f64::from(a.x * b.x + a.z * b.z)
 }
 
 /// The length of a level vector, in a Vector3's precision.
@@ -248,9 +260,7 @@ impl HullStep {
     /// [the point it has got to, its speed, its turning, its new heading, its
     /// velocity (x, z), its new place (x, z), whether it could go there,
     /// whether its hull surely touches nothing on the way], or nothing at all
-    /// for the scripts to drive. `aim`: where it steers for to pass someone
-    /// ahead (endless: straight down the road). With `alone`, it answers just
-    /// [-1] where there's someone ahead to mind.
+    /// for the scripts to drive.
     #[func]
     #[allow(clippy::too_many_arguments)] // (the scripts' call)
     fn down_the_road(
@@ -265,12 +275,7 @@ impl HullStep {
         cap: f64,
         plan: Vector4,
         dt: f64,
-        aim: Vector3,
-        alone: bool,
     ) -> PackedFloat64Array {
-        if alone && i < pts.len() as i64 && self.minds(pos, yaw, speed) {
-            return PackedFloat64Array::from([-1.0]);
-        }
         self.drive(
             pts.as_slice(),
             i,
@@ -282,23 +287,97 @@ impl HullStep {
             cap,
             plan,
             dt,
-            aim,
         )
         .map_or_else(PackedFloat64Array::new, PackedFloat64Array::from)
     }
 }
 
 impl HullStep {
-    /// Is there anyone to follow or steer round (VehicleDriver.others_ahead)?
-    fn minds(&self, pos: Vector3, yaw: f64, speed: f64) -> bool {
+    /// Whoever is ahead, driven round or followed at a gap: where to steer for
+    /// instead, if there's one to pass, and how fast that lets it go (`cap` if
+    /// there's nobody). VehicleDriver.avoid and traffic_limit, sum for sum.
+    fn give_way(
+        &self,
+        cells: &NavCells,
+        pos: Vector3,
+        yaw: f64,
+        speed: f64,
+        cap: f64,
+    ) -> (Option<Vector3>, f64) {
+        let Some(traffic) = self.traffic.as_ref().map(|t| t.bind()) else {
+            return (None, cap);
+        };
+        let how = &self.how;
+        let fwd = dir_of(yaw);
+        // (to the right)
+        let side = Vector3::new(-fwd.z, 0.0, fwd.x);
+        let (width, length) = (f64::from(how.half.x) * 2.0, f64::from(how.half.y) * 2.0);
+        // (_avoid_look and _traffic_look)
+        let look = [8.0 + speed.abs() * 1.5, 6.0 + speed.abs() * 1.8];
+        let mid = look.map(|l| pos + fwd * l as f32 * 0.5);
         let who = Lookout {
             at: pos,
-            fwd: Vector3::new(-yaw.sin() as f32, 0.0, -yaw.cos() as f32),
-            // (as VehicleDriver._minding)
-            reach: 9.0 + speed.abs() * 2.7,
-            half_width: f64::from(self.how.half.x),
+            fwd,
+            reach: look[0].max(look[1]) * 1.5,
+            half_width: width * 0.5,
         };
-        (self.traffic.as_ref()).is_some_and(|t| t.bind().minded(&who).next().is_some())
+        let within = |at: Vector3, k: usize| {
+            let dx = f64::from(at.x) - f64::from(mid[k].x);
+            let dz = f64::from(at.z) - f64::from(mid[k].z);
+            dx * dx + dz * dz <= look[k] * look[k]
+        };
+        let (mut best, mut round, mut limit) = (f64::INFINITY, None, f64::INFINITY);
+        let mut passing = f64::INFINITY;
+        for (v, at) in traffic.minded(&who) {
+            if v.node.get("gone").booleanize() {
+                continue;
+            }
+            let its_speed = v.node.get("speed").try_to::<f64>().unwrap_or(0.0).abs();
+            let standing = its_speed < 0.8;
+            let same_way = dot(dir_of(f64::from(v.node.get_rotation().y)), fwd);
+            let rel = flat(at - pos);
+            let ahead = dot(rel, fwd);
+            let lat = dot(rel, side);
+            // (whether it's off the ground costs most to tell: asked last)
+            let mut aloft = None;
+            let mut aloft =
+                || *aloft.get_or_insert_with(|| v.node.clone().call("aloft", &[]).booleanize());
+            let clear = (width + v.size.0) * 0.5 + 1.0;
+            if within(at, 0)
+                && ahead > 0.5
+                && ahead <= look[0]
+                && ahead <= best
+                && (standing || same_way <= 0.3)
+                && lat.abs() <= clear
+                && !aloft()
+            {
+                let mut go = 1.0;
+                if standing {
+                    if lat.abs() > 0.3 {
+                        go = -sign(lat);
+                    }
+                    let past = pos + fwd * ahead as f32 + side * go as f32 * clear as f32;
+                    if cells.shut_to_vehicles(past, how.tracked) {
+                        go = -go;
+                    }
+                    passing = 3.0;
+                }
+                best = ahead;
+                let on = fwd * ahead.max(4.0) as f32;
+                round = Some(flat(pos) + on + side * (lat + go * clear) as f32);
+            }
+            if !standing
+                && within(at, 1)
+                && ahead > 0.0
+                && lat.abs() <= (width + v.size.0) * 0.5 + 0.8
+                && same_way >= 0.3
+                && !aloft()
+            {
+                let gap = ahead - (length + v.size.1) * 0.5;
+                limit = limit.min((its_speed * 0.9).max((gap - 2.5) * 0.9));
+            }
+        }
+        (round, cap.min(passing).min(limit))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -314,7 +393,6 @@ impl HullStep {
         cap: f64,
         plan: Vector4,
         dt: f64,
-        steer_for: Vector3,
     ) -> Option<[f64; 10]> {
         let how = &self.how;
         let cells = self.cells.as_ref()?.bind();
@@ -357,8 +435,9 @@ impl HullStep {
         if cells.step(pos, aim, true, how.tracked) != CLEAR {
             return None;
         }
-        if steer_for.is_finite() {
-            aim = steer_for;
+        let (round, cap) = self.give_way(&cells, pos, yaw, speed, cap);
+        if let Some(round) = round {
+            aim = round;
         }
         let to = aim - here;
         let err = wrap_pi(yaw_of(to) - yaw);

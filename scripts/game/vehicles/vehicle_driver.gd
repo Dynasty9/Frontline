@@ -39,6 +39,8 @@ var unstick_t := 0.0  # backing off what it's hung up on (driver or a lorry's wa
 var _prog_i := -1  # (no_progress: the leg of the route it's on, the nearest it's been to that leg's end, and for how long not nearer)
 var _prog_d := INF
 var _prog_t := 0.0
+## (for the tests) false: every tick's drive is the script's own.
+static var native_drive := true
 var _step: HullStep = null  # (see _down_the_road)
 var _going_cell := -1  # (_going: the square metre it's on, and how fast that is)
 var _going_as_of := -1
@@ -84,9 +86,8 @@ func _traffic_look() -> float:
 func others_ahead(fwd: Vector3) -> Array[Vehicle]:
 	var out: Array[Vehicle] = []
 	var w := _v.world
-	if w.traffic_stale:
-		w.note_traffic()
-	for v: Vehicle in w.traffic.ahead(_v.position, fwd, _minding(), _v._size.x):
+	w.note_traffic()
+	for v: Vehicle in w.vehicle_traffic.ahead(_v.position, fwd, _minding(), _v._size.x):
 		out.append(v)
 	return out
 
@@ -95,11 +96,6 @@ func others_ahead(fwd: Vector3) -> Array[Vehicle]:
 ## larger circle.
 func _minding() -> float:
 	return maxf(_avoid_look(), _traffic_look()) * 1.5
-
-
-## Up in the air (a helicopter, or a hull under one): nothing to steer round.
-func _aloft(v: Vehicle) -> bool:
-	return v.is_air() or (v.position.y - _v.world.ground_y(v.position)) > 1.0
 
 
 ## How fast it may close on a vehicle ahead going the same way (m/s): it
@@ -132,7 +128,7 @@ func traffic_limit(fwd: Vector3, vmax: float, others: Array[Vehicle]) -> float:
 		var oh: Vector3 = v._hull_size()
 		if absf(rel.dot(side)) > (me.x + oh.x) * 0.5 + 0.8:
 			continue
-		if Defs.dir_of(v.rotation.y).dot(fwd) < 0.3 or _aloft(v):
+		if Defs.dir_of(v.rotation.y).dot(fwd) < 0.3 or v.aloft():
 			continue  # oncoming: steered round
 		var gap := ahead - (me.z + oh.z) * 0.5
 		lim = minf(lim, maxf(absf(v.speed) * 0.9, (gap - 2.5) * 0.9))
@@ -355,7 +351,7 @@ func avoid(la: Vector3, fwd: Vector3, others: Array[Vehicle]) -> Vector3:
 			continue  # going our way: followed instead
 		var lat := rel.dot(side)
 		var clear: float = (me.x + v._hull_size().x) * 0.5 + 1.0
-		if absf(lat) > clear or _aloft(v):
+		if absf(lat) > clear or v.aloft():
 			continue
 		var go := 1.0
 		if standing:
@@ -385,7 +381,7 @@ func follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse
 	vmax *= _going(pos, tracks)
 	if veh._foot_mode >= 0:
 		vmax = minf(vmax, Soldier.SPEEDS[veh._foot_mode] * veh.world.terrain.speed_mul(pos, false))
-	if _plan == TurnPlan.FWD and may_reverse and lane == 0.0:
+	if native_drive and _plan == TurnPlan.FWD and may_reverse and lane == 0.0:
 		var got := _down_the_road(pts, i, dt, vmax)
 		if got >= 0:
 			return got
@@ -464,30 +460,17 @@ func _going(p: Vector3, tracks: bool) -> float:
 
 ## The tick's drive down an open road (HullStep, native): where on the route it
 ## has got to, or -1 if there's more to it than that, and the rest of follow
-## must drive it. Both do the same sums. With someone ahead, who to steer round
-## and how near to follow are still worked out here.
+## must drive it. Both do the same sums.
 func _down_the_road(pts: PackedVector3Array, i: int, dt: float, vmax: float) -> int:
 	var veh := _v
 	if _step == null:
 		_step = _fitted()
 	var w := veh.world
-	if w.traffic_stale:
-		w.note_traffic()
+	w.note_traffic()
 	var from := veh.position
-	var yaw := veh.rotation.y
-	var cap := veh.column.cap
-	var did := _step.down_the_road(pts, i, from, yaw, veh.speed, veh.yaw_rate, vmax, cap, _plan_sig, dt, Vector3.INF, true)
+	var did := _step.down_the_road(pts, i, from, veh.rotation.y, veh.speed, veh.yaw_rate, vmax, veh.column.cap, _plan_sig, dt)
 	if did.is_empty():
 		return -1
-	veh.avoid_cap = INF
-	if did[0] < 0.0:
-		var fwd := Defs.dir_of(yaw)
-		var others := others_ahead(fwd)
-		var aim := avoid(Vector3.INF, fwd, others)
-		cap = minf(minf(cap, veh.avoid_cap), traffic_limit(fwd, INF, others))
-		did = _step.down_the_road(pts, i, from, yaw, veh.speed, veh.yaw_rate, vmax, cap, _plan_sig, dt, aim, false)
-		if did.is_empty():
-			return -1
 	veh.rev = false
 	veh.speed = did[1]
 	veh.yaw_rate = did[2]
@@ -512,7 +495,7 @@ func _fitted() -> HullStep:
 	var how := veh.motion_profile()
 	var out := HullStep.new()
 	out.fit(PackedFloat64Array(how.handling as Array), float(how.hull_turn), float(how.hull_accel), veh._wheelbase(), veh._max_steer(),
-			veh.is_tracked(), veh._hull_size(), w.nav.step_cells, w.traffic, w.combat.standing if w.combat != null else null)
+			veh.is_tracked(), veh._hull_size(), w.nav.step_cells, w.vehicle_traffic, w.combat.standing if w.combat != null else null)
 	return out
 
 

@@ -151,6 +151,12 @@ impl NavCells {
         }
     }
 
+    /// Whether Nav.vkind_at(p, tracks) is SOLID (the table set).
+    pub(crate) fn shut_to_vehicles(&self, p: Vector3, tracks: bool) -> bool {
+        let f = self.cells[self.cell(f64::from(p.z)) * self.n + self.cell(f64::from(p.x))];
+        f & if tracks { TRACK_SOLID } else { VEH_SOLID } != 0
+    }
+
     /// Nav.kind_at(p) (the table set).
     pub(crate) fn kind_at(&self, p: Vector3) -> u8 {
         self.ik[self.cell(p.z as f64) * self.n + self.cell(p.x as f64)]

@@ -954,7 +954,7 @@ func _register(e: Entity) -> void:
 			soldier_view.prepare(e.utype, e.team)
 	elif e is Vehicle:
 		vehicles.append(e)
-		traffic_stale = true
+		_traffic_tick = -1
 	elif e is Structure:
 		structures.append(e)
 		if MINIMAP_KINDS.has(e.skind):
@@ -1006,7 +1006,7 @@ func despawn(e: Entity) -> void:
 		_forget_soldier(e as Soldier)
 	elif e is Vehicle:
 		vehicles.erase(e)
-		traffic_stale = true
+		_traffic_tick = -1
 	elif e is Structure:
 		_forget_structure(e as Structure)
 	elif e is Projectile:
@@ -1317,7 +1317,6 @@ func _simulate(dt: float) -> void:
 	if _debug_rockets:
 		_debug_rockets.tick(self)
 	tp = _p("fire", tp)
-	traffic_stale = true
 	for arr: Variant in [vehicles.duplicate(), projectiles.duplicate(), drones.duplicate(), pets]:
 		for e: Variant in arr:
 			if not e.gone:
@@ -2563,17 +2562,21 @@ func _vgrid_fresh() -> void:
 
 ## Where the vehicles are, for a driver looking ahead of him (VehicleDriver),
 ## noted afresh for each tick's driving and whenever one comes or goes.
-var traffic := VehicleTraffic.new()
-var traffic_stale := true
+var vehicle_traffic := VehicleTraffic.new()
+var _traffic_tick := -1
 
 
+## Notes it for this tick, unless it has been.
 func note_traffic() -> void:
-	traffic_stale = false
-	var widths := PackedFloat64Array()
-	widths.resize(vehicles.size())
+	if _traffic_tick == sim_ticks:
+		return
+	_traffic_tick = sim_ticks
+	var sizes := PackedVector2Array()
+	sizes.resize(vehicles.size())
 	for i in vehicles.size():
-		widths[i] = vehicles[i]._size.x
-	traffic.note(vehicles, widths)
+		var size := vehicles[i]._size
+		sizes[i] = Vector2(size.x, size.z)
+	vehicle_traffic.note(vehicles, sizes)
 
 
 func _shash_cells(e: Structure) -> Array:
