@@ -305,7 +305,7 @@ static func _litter(w: World, segs: Array) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(w.settings.get("seed", 0)) * 6151 + 17
 	var out := []
-	var lay := func(kind: String, p: Vector3, yaw: float, ex: Variant = null, up := 0.0) -> void:
+	var drop := func(kind: String, p: Vector3, yaw: float, ex: Variant = null, up := 0.0) -> void:
 		out.append([kind, Vector3(p.x, w.terrain.landform.height(p) + up, p.z), yaw, ex])
 	var hollows := {}  # 8 m cell -> the shell holes in it
 	for c: Vector3 in holes(int(w.settings.get("seed", 0))):
@@ -349,7 +349,7 @@ static func _litter(w: World, segs: Array) -> Array:
 				spots.append(local)
 				spots.append(Vector3(rng.randf_range(0.05, 0.13) if rng.randf() < 0.75 else rng.randf_range(0.13, 0.24), 0, 0))
 		if not spots.is_empty():
-			lay.call("front_clods", at, float(sg[2]), spots)
+			drop.call("front_clods", at, float(sg[2]), spots)
 		if half < 2.0:
 			continue
 		for i: int in rng.randi_range(1, 3):
@@ -359,20 +359,20 @@ static func _litter(w: World, segs: Array) -> Array:
 			var p := at + turn * Vector3(x, 0, side * (TrenchNet.HALF_W + off))
 			if free.call(p, near, 0.6):
 				var up := TrenchNet.spoil_height(at + turn * Vector3(x, 0, side * TrenchNet.HALF_W), off)
-				lay.call(ON_THE_BANK[rng.randi() % ON_THE_BANK.size()], p, float(sg[2]) + rng.randf_range(-0.6, 0.6), null, up - 0.03)
+				drop.call(ON_THE_BANK[rng.randi() % ON_THE_BANK.size()], p, float(sg[2]) + rng.randf_range(-0.6, 0.6), null, up - 0.03)
 		if rng.randf() < 0.3:
 			var p := at + turn * Vector3(rng.randf_range(-half, half), 0, -front * rng.randf_range(4.5, 9.0))
 			if free.call(p, near, 1.6):
-				lay.call(BEHIND[rng.randi() % BEHIND.size()], p, rng.randf() * TAU)
+				drop.call(BEHIND[rng.randi() % BEHIND.size()], p, rng.randf() * TAU)
 		if rng.randf() < 0.34 and covers.all(func(c: Vector3) -> bool: return Defs.flat(c - at).length() > COVERS_APART * 0.6):
 			covers.append(at)
 			covers.append(at)
 			# men fight from the front, so what's roofed solid is the way up to it
 			var to_front := absf((turn * Vector3.RIGHT).z) > 0.8
 			if to_front:
-				lay.call("front_roof" if rng.randf() < 0.6 else "front_tarp", at, float(sg[2]), rng.randf_range(2.0, 2.8))
+				drop.call("front_roof" if rng.randf() < 0.6 else "front_tarp", at, float(sg[2]), rng.randf_range(2.0, 2.8))
 			else:
-				lay.call("front_net" if rng.randf() < 0.65 else "front_tarp", at, float(sg[2]))
+				drop.call("front_net" if rng.randf() < 0.65 else "front_tarp", at, float(sg[2]))
 	for wb: Array in WINDBREAKS:
 		var a: Vector3 = wb[0]
 		var b: Vector3 = wb[1]
@@ -386,11 +386,11 @@ static func _litter(w: World, segs: Array) -> Array:
 				continue
 			var u := rng.randf()
 			if u < 0.4:
-				lay.call("front_stump", p, rng.randf() * TAU, rng.randf_range(0.5, 1.4) if rng.randf() < 0.5 else rng.randf_range(1.5, 3.6))
+				drop.call("front_stump", p, rng.randf() * TAU, rng.randf_range(0.5, 1.4) if rng.randf() < 0.5 else rng.randf_range(1.5, 3.6))
 			elif u < 0.72:
-				lay.call("front_fallen", p, rng.randf() * TAU, rng.randf_range(3.2, 6.0))
+				drop.call("front_fallen", p, rng.randf() * TAU, rng.randf_range(3.2, 6.0))
 			else:
-				lay.call("front_brush", p, rng.randf() * TAU)
+				drop.call("front_brush", p, rng.randf() * TAU)
 	return out
 
 
@@ -477,7 +477,7 @@ static func scar(w: World) -> void:
 		w.atmo.ground_mat.set_shader_parameter("land_straw", 0.8)
 		w.atmo.ground_mat.set_shader_parameter("land_damp", -0.65)
 	if w.atmo.trench_net != null:
-		w.atmo.trench_net.berm_mat.set_shader_parameter("fresh", 1.0)
+		w.atmo.trench_net.set_fresh(1.0)
 
 
 ## (scar) A track driven through `pts`, rounded at each.

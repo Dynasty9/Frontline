@@ -1207,6 +1207,9 @@ static func trench(job: StructureModelJob) -> void:
 	st._make_trench_furnishings()
 
 
+const LOG := Color(0.3, 0.24, 0.17)  # a dugout's timber, cut green with the bark on
+
+
 ## A bunker's model (_build_model).
 static func bunker(job: StructureModelJob) -> void:
 	var st := job.st
@@ -1217,17 +1220,16 @@ static func bunker(job: StructureModelJob) -> void:
 		# firing slits, a roof of logs under a mound of earth and bags,
 		# log posts at the corners and a lintel log over every slit
 		for i in 9:
-			var lgg := Res.mi(st.model, Res.cyl(0.15, 0.16, 6.3, 7), Res.mat(Structure.C_WOOD.darkened(0.25)), Vector3(-2.8 + i * 0.7, 2.5, 0), Vector3(PI / 2, 0, 0))
-			lgg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			st._mk(Res.cyl(0.15, 0.16, 6.3, 9), "bark", Vector3(-2.8 + i * 0.7, 2.5, 0), Vector3(PI / 2, 0, 0), Res.vary(LOG, 0.06, rng), false)
 		var soil_variant := posmod(st.eid, 4)
 		var mound := st._mk(WorksModels.roof_soil(soil_variant), "bank", Vector3(0, 2.6, 0), Vector3.ZERO, Color(0.29, 0.27, 0.17))
 		mound.material_override = TrenchNet.bank_material()
 		for x: float in [-2.85, 2.85]:
 			for z: float in [-2.85, 2.85]:
-				Res.mi(st.model, Res.cyl(0.16, 0.18, 2.5, 7), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(x, 1.25, z))
-		Res.mi(st.model, Res.cyl(0.13, 0.13, 3.0, 7), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(0, 1.72, -2.86), Vector3(0, 0, PI / 2))
+				st._mk(Res.cyl(0.16, 0.18, 2.5, 9), "bark", Vector3(x, 1.25, z), Vector3.ZERO, LOG)
+		st._mk(Res.cyl(0.13, 0.13, 3.0, 9), "bark", Vector3(0, 1.72, -2.86), Vector3(0, 0, PI / 2), LOG)
 		for sx: float in [-1.0, 1.0]:
-			Res.mi(st.model, Res.cyl(0.13, 0.13, 2.2, 7), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(sx * 2.86, 1.72, 0), Vector3(PI / 2, 0, 0))
+			st._mk(Res.cyl(0.13, 0.13, 2.2, 9), "bark", Vector3(sx * 2.86, 1.72, 0), Vector3(PI / 2, 0, 0), LOG)
 		WorksModels.berms(st.model, 2.8, 1.0, 2.0, true, st)
 		for i in 6:
 			var x := -2.0 + i * 0.8

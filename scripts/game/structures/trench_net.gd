@@ -46,6 +46,7 @@ func _ready() -> void:
 	bank_material(true).set_shader_parameter("map_half", MapDims.HALF)
 	wall_mat = _mat(WALL_SHADER)
 	berm_mat = _mat(BERM_SHADER)
+	set_fresh(0.0)
 	floor_mat = _mat(FLOOR_SHADER)
 	board_mat = _mat(BOARD_SHADER)
 	board_mat.set_shader_parameter("wood_color", load("res://assets/town/weathered_planks_color.jpg"))
@@ -89,6 +90,14 @@ static func bank_material(cut_trenches := false) -> ShaderMaterial:
 			_cut_bank_material.set_shader_parameter("cut_trench", true)
 		return _cut_bank_material
 	return _bank_material
+
+
+## The earth of every bank as it was thrown up this season, bare and dark (1),
+## or grassed over since (0, as a battle begins: the banks' own material
+## outlives one).
+func set_fresh(amount: float) -> void:
+	for m: ShaderMaterial in [berm_mat, bank_material(false), bank_material(true)]:
+		m.set_shader_parameter("fresh", amount)
 
 
 func _mi(m: Material, mesh: Mesh) -> MeshInstance3D:
