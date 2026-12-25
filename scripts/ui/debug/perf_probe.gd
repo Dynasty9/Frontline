@@ -278,7 +278,26 @@ var _pipes_last := PackedInt32Array()
 const PIPE_SOURCES := [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]
 
 
+var _pipes_added: Array[String] = []
+var _pipes_prev: Array[String] = []  # (the frame before: what a frame draws was added in it, or the one before)
+var _pipes_hooked := false
+
+
+func _pipe_added(node: Node) -> void:
+	if node is GeometryInstance3D and _pipes_added.size() < 40:
+		var gi := node as GeometryInstance3D
+		var what := String(node.get_path()).rstrip("0123456789@")
+		var mat: Material = gi.material_override
+		if mat == null and node is MeshInstance3D and (node as MeshInstance3D).mesh != null and (node as MeshInstance3D).mesh.get_surface_count() > 0:
+			mat = (node as MeshInstance3D).mesh.surface_get_material(0)
+		var sh: Shader = (mat as ShaderMaterial).shader if mat is ShaderMaterial else null
+		_pipes_added.append("%s[%s %s]" % [what, node.get_class(), sh.resource_path.get_file() + ":" + str(sh.get_instance_id()) if sh else (mat.get_class() if mat else "-")])
+
+
 func _note_pipes(ms: float) -> void:
+	if not _pipes_hooked:
+		_pipes_hooked = true
+		get_tree().node_added.connect(_pipe_added)
 	var now := PackedInt32Array()
 	for src: int in PIPE_SOURCES:
 		now.append(int(Performance.get_monitor(src)))
@@ -292,8 +311,10 @@ func _note_pipes(ms: float) -> void:
 			var sv := vp as SubViewport
 			if sv.render_target_update_mode != SubViewport.UPDATE_DISABLED and not sv.disable_3d:
 				views.append("%s(%s %dx%d)" % [sv.get_path(), sv.render_target_update_mode, sv.size.x, sv.size.y])
-		print("PIPES t=%.2f frame=%.0f ms canvas+%d mesh+%d surface+%d draw+%d spec+%d views=%s" % [float(w.time) if w else -1.0, ms, d[0], d[1], d[2], d[3], d[4], ", ".join(views)])
+		print("PIPES t=%.2f frame=%.0f ms canvas+%d mesh+%d surface+%d draw+%d spec+%d views=%s added=%s" % [float(w.time) if w else -1.0, ms, d[0], d[1], d[2], d[3], d[4], ", ".join(views), ", ".join(_pipes_prev + _pipes_added)])
 	_pipes_last = now
+	_pipes_prev = _pipes_added.duplicate()
+	_pipes_added.clear()
 
 
 func _process(_dt: float) -> void:
