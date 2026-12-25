@@ -355,7 +355,7 @@ func _init() -> void:
 	for k: Variant in roster:
 		var d: Dictionary = roster[k]
 		var team := int(d.team)
-		if team < 0 or team > 1:
+		if team < 0 or team > 1 or d.get("campaign", false):
 			continue
 		var b := "helipad" if d.get("air", false) else ("dock" if String(d.get("base", "")) == "boat" else "factory")
 		(BUILDINGS[b].produces[team] as Array).append(k)

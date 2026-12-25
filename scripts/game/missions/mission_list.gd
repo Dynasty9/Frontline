@@ -69,6 +69,16 @@ const LIST := [
 		"force": "Two fighter cells, a PKM team, an RPG team and diggers; a Barracks, and the supply you earn",
 		"area": "A valley: three lanes, an outpost on each, the Redoubt at the end of them",
 		"brief": "Holdout without an end, from the Rebel side. The Coalition keeps coming, bigger each time, and its named vehicles come round again tougher than before. The run ends when the Redoubt falls."},
+	# The Battles campaign: famous battles of the last decades, each on its own
+	# ground, in the order they were fought ("battle": the real day, for the
+	# menu's date and the order; "place"; "biome": the country it lies in;
+	# "armour": a force of vehicles, beaten only when the last of them is gone)
+	{"key": "easting", "title": "73 Easting", "op": "Operation Desert Storm", "side": 0, "seed": 73, "mood": "sandstorm", "mins": 15,
+		"battle": "1991-02-26", "date": "26 February 1991", "place": "Southern Iraq", "biome": "desert", "arena": 1024, "armour": true,
+		"blurb": "Lead a cavalry troop through a sandstorm into the front of a Republican Guard brigade.",
+		"force": "Eagle Troop: nine M1A1 Abrams and twelve M3A2 Bradleys",
+		"area": "Open desert west of the Wadi al-Batin: a village on a track, and two low rises",
+		"brief": "The ground war is two days old and nobody knows where the Republican Guard's Tawakalna Division has dug in. You are the troop sent to find it. The sandstorm has grounded the air cavalry, but your thermal sights see twice as far through it as anything the Guard has. Silence the village, put the tanks in front, and go over the rise. Then don't stop: their reserve is asleep a little way beyond, and every minute you give it is a minute it will use."},
 	{"key": "survey", "title": "Survey", "op": "Survey", "side": 0, "seed": 1, "mood": "day", "mins": 1, "hidden": true,
 		"blurb": "", "force": "", "area": "", "brief": ""},
 ]
@@ -81,15 +91,22 @@ static func find(key: String) -> Dictionary:
 	return LIST[LIST.size() - 1]
 
 
-## The missions the menu offers.
 ## The side of the hand-laid map a mission is played on, in metres (0: the
 ## ordinary generated battlefield).
 static func arena(key: String) -> int:
 	return int(find(key).get("arena", 0)) if key != "" else 0
 
 
+## The missions the menu offers.
 static func playable() -> Array:
 	return LIST.filter(func(m: Variant) -> bool: return not m.get("hidden", false))
+
+
+## The Battles campaign, in the order the battles were fought.
+static func battles() -> Array:
+	var out := playable().filter(func(m: Variant) -> bool: return m.has("battle"))
+	out.sort_custom(func(a: Variant, b: Variant) -> bool: return String(a.battle) < String(b.battle))
+	return out
 
 
 ## Those of them that can be hosted for friends (one marked "solo" is laid out

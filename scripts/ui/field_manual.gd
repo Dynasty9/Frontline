@@ -1608,7 +1608,7 @@ static func _vehicle_entries(out: Array) -> void:
 			guns.append("rocket pods")
 		if v.has("art"):
 			guns.append(("%s, %d-%d m" % ["rocket artillery" if String(v.art.shell) == "grad" else "howitzer", int(v.art.min), int(v.art.max)]))
-		var where := "the Factory"
+		var where := "the Factory" if not v.get("campaign", false) else ""  # (a campaign's own: no building makes it)
 		for b: Variant in Defs.BUILDINGS:
 			var pr: Array = Defs.BUILDINGS[b].get("produces", [[], []])
 			for side_list: Variant in pr:
@@ -1640,7 +1640,7 @@ static func _vehicle_entries(out: Array) -> void:
 			var br := String(Defs.UPGRADES[by].get("branch", "land"))
 			st2.append(["Unlocked by", "%s (%s doctrine)" % [String(Defs.UPGRADES[by].name), br], -1.0])
 		var vpage := _vehicle_page(v)
-		var rel := ["Built at " + where] if int(v.cost) > 0 else ["Drives supply from your depot to the FOBs"]
+		var rel := ["Fielded only in the Battles campaign"] if where == "" else ["Built at " + where] if int(v.cost) > 0 else ["Drives supply from your depot to the FOBs"]
 		if v.has("faction"):
 			rel.append("%s - %s" % [String(v.faction), String(v.get("role", ""))])
 		out.append({"cat": vpage, "key": k, "name": String(v.name), "team": int(v.team),

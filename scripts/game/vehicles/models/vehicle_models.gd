@@ -152,7 +152,7 @@ static func look(kind: String, team: int, rng_seed: int, is_burnt := false) -> S
 	var civ := VmCiv.look(kind, rng_seed, is_burnt)
 	if civ != "":
 		return civ
-	if is_burnt and kind in ["tank", "old_tank"]:
+	if is_burnt and kind in ["tank", "old_tank", "m1a1"]:
 		return kind + "/burnt"  # (a hulk's paint is gone: nothing tells two apart)
 	return ""
 
@@ -327,7 +327,7 @@ func _same_in(other: Node3D, part: Node3D) -> Node3D:
 static var FAMILIES: Array[Callable] = [
 	VmCore.build, VmGunship.build, VmAttack.build, VmFighter.build,
 	VmNato.build, VmCsat.build, VmIndep.build, VmCiv.build, VmHeli.build, VmPlane.build,
-	VmBoat.build, VmShips.build, VmUsArmy.build, VmRussia.build, VmWarships.build,
+	VmBoat.build, VmShips.build, VmUsArmy.build, VmRussia.build, VmWarships.build, VmGulf.build,
 ]
 
 
@@ -407,7 +407,7 @@ func pose_skirts(mask: int) -> void:
 ## Every model key the families build (for the Field Manual's model pages).
 static func family_keys() -> Array[String]:
 	var out: Array[String] = []
-	for ks: Array in [VmNato.KEYS, VmCsat.KEYS, VmUsArmy.KEYS, VmRussia.KEYS, VmIndep.KEYS, VmCiv.KEYS, VmHeli.KEYS, plane_keys(), VmBoat.KEYS, VmShips.KEYS, VmWarships.KEYS]:
+	for ks: Array in [VmNato.KEYS, VmCsat.KEYS, VmUsArmy.KEYS, VmRussia.KEYS, VmIndep.KEYS, VmCiv.KEYS, VmHeli.KEYS, plane_keys(), VmBoat.KEYS, VmShips.KEYS, VmWarships.KEYS, VmGulf.KEYS]:
 		out.append_array(ks)
 	return out
 

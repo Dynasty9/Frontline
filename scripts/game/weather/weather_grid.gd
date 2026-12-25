@@ -62,6 +62,7 @@ const MOOD_AIR := {
 	"rain_night": [0.12, 0.6, 0.3, 0.0],
 	"hazy": [0.08, 0.25, 0.0, 0.32],
 	"snow": [0.06, 0.28, 0.0, 0.0],  # (the snow lies over the dust)
+	"sandstorm": [0.0, 0.0, 0.0, 0.85],
 }
 
 var world: Variant

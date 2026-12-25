@@ -512,6 +512,11 @@ func _force_gone() -> bool:
 	for s in world.soldiers:
 		if ours(s) and (s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.HIDDEN):
 			return false
+	if def.get("armour", false):
+		# (an armoured force has no men on foot: its crews are in their tanks)
+		for v in world.vehicles:
+			if ours(v) and not v.gone and v.hp > 0.0 and v.base() in ["tank", "afv"]:
+				return false
 	return true
 
 

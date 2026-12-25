@@ -18,7 +18,8 @@ extends RefCounted
 ## vehicles ahead of her nose and aircraft all round: see HeliRadar); flares (salvoes of decoy flares an aircraft carries: see
 ## AirDefence); service "repair" / "ammo" /
 ## "medical"; carry (squad that rides inside); sight (m); alt / orbit for
-## drones; model (shares another's model).
+## drones; model (shares another's model); campaign (only its missions field
+## it: no Factory builds it); gun.pierce (its rounds never glance off).
 
 static func table() -> Dictionary:
 	var t := {}
@@ -367,6 +368,30 @@ static func table() -> Dictionary:
 	t["tempest_cram"] = _v("Tempest Kashtan", 1, 3, "support", "CSAT", "Counter-rocket, artillery and mortar gun truck", "KamAZ-63968 Typhoon-K with a twin 30 mm Pantsir-style gun mount", 270, 30.0, 480.0, 1, 9.0, 1.6, "spaa",
 		Vector3(2.55, 4.0, 9.0), 1, {"mg": "cram30", "gun_h": 3.5, "cap": 3, "aa": true, "sight": 70.0, "cram": {"r": 60.0, "cd": 0.85, "p": 0.8, "n": 26},
 		"desc": "Twin 30 mm rotary cannon under a tracking radar on an armoured truck. Halted, it shoots down shells, rockets, mortar bombs and missiles coming into the 60 m round it: a little slower to fire than the Praetorian, a little surer, and as easily swamped by a salvo. 26 bursts, then it needs an ammo truck."})
+	# ---------------------------------------------------------------- 1991 (the Battles campaign)
+	# campaign: fielded only by the missions that name them (EastingMission), so
+	# no Factory builds them. The Gulf War's two armies as they met: the
+	# Coalition's thermal sights reach twice as far through the blowing sand,
+	# and its sabot rounds (gun.pierce) go through a T-72's front plate, where
+	# the T-72's own mostly break up on an Abrams.
+	t["m1a1"] = _v("M1A1 Abrams", 0, 2, "armour", "US Army, 1991", "Main battle tank", "M1A1 Abrams with the 120 mm M256, 2nd Armored Cavalry Regiment", 320, 30.0, 1700.0, 2, 7.5, 1.2, "tank",
+		Vector3(3.4, 2.2, 6.4), 2, {"cannon": true, "mg": "coax", "cap": 4, "tracked": true, "gun_h": 2.2, "sight": 95.0, "campaign": true,
+		"gun": {"dmg": 165.0, "at": 620.0, "radius": 5.5, "cd": 4.6, "pierce": true},
+		"desc": "The tank of 1991: a thermal sight that sees through blowing sand, a gun that kills at the first round, and armour a T-72's shot breaks up on."})
+	t["m3a2"] = _v("M3A2 Bradley", 0, 2, "armour", "US Army, 1991", "Cavalry scout vehicle", "M3A2 Bradley cavalry fighting vehicle, 2nd Armored Cavalry Regiment", 240, 26.0, 860.0, 1, 9.0, 1.5, "afv",
+		Vector3(2.7, 2.7, 6.0), 1, {"mg": "bushmaster", "cap": 3, "tracked": true, "gun_h": 2.2, "sight": 90.0, "campaign": true, "atgm": [7, 9.0], "atgm_range": 125.0,
+		"desc": "The cavalry's eyes: a 25 mm cannon for trucks, trenches and carriers, and seven TOW missiles for the tanks. Its own armour stops no tank round."})
+	t["t72m1"] = _v("T-72M1", 1, 2, "armour", "Republican Guard, 1991", "Main battle tank", "T-72M1 of the Tawakalna Division, Republican Guard", 240, 28.0, 780.0, 2, 6.5, 1.0, "tank",
+		Vector3(3.6, 2.3, 7.0), 2, {"cannon": true, "mg": "coax", "cap": 4, "tracked": true, "gun_h": 2.0, "sight": 48.0, "campaign": true,
+		"gun": {"dmg": 140.0, "at": 210.0, "radius": 5.0, "cd": 7.5},
+		"desc": "The Guard's best: a 125 mm gun and an autoloader, but night sights that are blind in a sandstorm. Dangerous close in, and to a Bradley always."})
+	t["bmp1"] = _v("BMP-1", 1, 2, "armour", "Republican Guard, 1991", "Infantry fighting vehicle", "BMP-1 with the 73 mm gun and the AT-3 missile", 170, 22.0, 520.0, 1, 9.0, 1.4, "afv",
+		Vector3(2.9, 2.0, 6.7), 1, {"cannon": true, "mg": "coax", "carry": "mech_cell", "cap": 3, "tracked": true, "gun_h": 1.7, "sight": 48.0, "campaign": true, "atgm": [2, 16.0], "atgm_range": 90.0,
+		"gun": {"dmg": 90.0, "at": 120.0, "radius": 4.0, "cd": 7.0, "size": 1.0},
+		"desc": "Low, thin-skinned and fast: a short 73 mm gun, a pair of wire-guided missiles and a squad in the back."})
+	t["zu23_gun"] = _v("ZU-23-2", 1, 1, "support", "Republican Guard, 1991", "Towed anti-aircraft gun", "ZU-23-2 twin 23 mm on its ground carriage", 90, 12.0, 260.0, 0, 0.0, 0.0, "spaa",
+		Vector3(2.4, 1.6, 3.0), 0, {"mg": "zu23", "aa": true, "cap": 2, "gun_h": 1.0, "sight": 62.0, "campaign": true,
+		"desc": "Two 23 mm cannon on a carriage dug in on the sand. Meant for aircraft, and just as deadly to anything thin-skinned on the ground."})
 	# aps {n, cd, arc, elev, p}: a hard-kill active protection system. n charges,
 	# each destroying (with chance p) a rocket or guided missile about to hit, a
 	# few metres off the hull; cd seconds to bring the next to bear; arc: how far

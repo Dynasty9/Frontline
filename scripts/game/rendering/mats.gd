@@ -287,7 +287,7 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	m.shader = shader()
 	m.set_shader_parameter("noise_tex", noise_tex())
 	var finish := kind.get_file().trim_prefix("cast_")
-	if finish in ["camo_tank", "camo_tank_rebel", "camo_ru", "abrams_olive", "abrams_sand", "abrams_scorched"]:
+	if finish in ["camo_tank", "camo_tank_rebel", "camo_ru", "camo_gulf", "abrams_olive", "abrams_sand", "abrams_scorched"]:
 		m.set_shader_parameter("worn_armour", true)
 		m.set_shader_parameter("wear_tex", VehicleMaterials.image(VehicleMaterials.STEEL_WEAR))
 	if finish.begins_with("abrams_"):

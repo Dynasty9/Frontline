@@ -827,7 +827,7 @@ func _roster() -> void:
 	for k: Variant in Defs.VEHICLES:
 		var d: Dictionary = Defs.VEHICLES[k]
 		var tm := int(d.team)
-		if tm < 0 or tm > 1 or d.get("auto", false):
+		if tm < 0 or tm > 1 or d.get("auto", false) or d.get("campaign", false):
 			continue
 		if String(d.base) == "boat" and (d.size as Vector3).z > 25.0:
 			continue  # (a warship won't fit a 12 m slot, nor sit on dry land: see the fleet scenario)

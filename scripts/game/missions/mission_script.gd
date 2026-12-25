@@ -21,6 +21,12 @@ func drive(_d: MissionDirector) -> void:
 	pass
 
 
+## Every tick, whoever commands: what the mission watches for that no
+## objective does.
+func tick(_d: MissionDirector) -> void:
+	pass
+
+
 func _active(d: MissionDirector, id: String) -> bool:
 	var o := d.obj(id)
 	return not o.is_empty() and int(o.state) == MissionDirector.ACTIVE

@@ -15,8 +15,10 @@ extends RefCounted
 ## and the loader's M240 behind its shield, M250 smoke dischargers, stowage
 ## boxes along the sides and the bustle rack round the back; the 120 mm in
 ## its thermal sleeve with the bore evacuator and the muzzle reference sensor.
-static func build(k: VehicleModels, team: int, rng_seed: int) -> void:
-	var cam := "abrams_sand" if team == 1 else "abrams_olive"
+## `paint`: another coat than the side's own (VmGulf's desert sand); `citv`: false
+## for the older M1A1, which has only the plated-over seat of the commander's viewer.
+static func build(k: VehicleModels, team: int, rng_seed: int, paint := "", citv := true) -> void:
+	var cam := paint if paint != "" else ("abrams_sand" if team == 1 else "abrams_olive")
 	var m := k.root
 	var roof := 1.42
 	# --- running gear: front idler, seven road wheels, rear sprocket
@@ -215,9 +217,13 @@ static func build(k: VehicleModels, team: int, rng_seed: int) -> void:
 		VehicleDoors.leaf(k, t, Vector3(0.24, 0.26, 0.04), Vector3(sx, tr_v + 0.24, -1.56), cam, null, Vector3(-0.3, PI, 0), 2)
 	if not k.burnt:
 		VmCore._bx(k, t, Vector3(0.4, 0.14, 0.02), Vector3(0.81, tr_v + 0.22, -1.6), "glass" if k.wreck else "armor_glass", (null as Variant) if k.wreck else VehicleMounts.OPTIC, Vector3(0.3, 0, 0), false)
-	k._cyl(t, 0.2, 0.22, 0.24, Vector3(-0.78, tr_v + 0.12, -0.95), Vector3.ZERO, "gunmetal_w", null, 14)
-	k._add(t, VehicleModels.loft("core_m1_citv", VmCore._oct(-0.98, -0.58, -1.18, -0.74, 0.06), VmCore._oct(-0.95, -0.61, -1.12, -0.77, 0.05), tr_v + 0.24, tr_v + 0.58, 0.02), cam, null, Vector3.ZERO)
-	if not k.burnt:
+	if citv:
+		k._cyl(t, 0.2, 0.22, 0.24, Vector3(-0.78, tr_v + 0.12, -0.95), Vector3.ZERO, "gunmetal_w", null, 14)
+	else:
+		k._cyl(t, 0.23, 0.24, 0.05, Vector3(-0.78, tr_v + 0.035, -0.95), Vector3.ZERO, cam, null, 18)
+	if citv:
+		k._add(t, VehicleModels.loft("core_m1_citv", VmCore._oct(-0.98, -0.58, -1.18, -0.74, 0.06), VmCore._oct(-0.95, -0.61, -1.12, -0.77, 0.05), tr_v + 0.24, tr_v + 0.58, 0.02), cam, null, Vector3.ZERO)
+	if citv and not k.burnt:
 		VmCore._bx(k, t, Vector3(0.26, 0.16, 0.02), Vector3(-0.78, tr_v + 0.42, -1.16), "glass" if k.wreck else "armor_glass", (null as Variant) if k.wreck else VehicleMounts.OPTIC, Vector3.ZERO, false)
 	# the commander's station on the right: the cupola ring with its vision
 	# blocks, the hatch, the .50 on its mount ahead of it
