@@ -37,7 +37,7 @@ func test_minimap_staggers_expensive_layers_and_keeps_camera_feedback_live() -> 
 		assert(expensive <= 1, "Expensive minimap layers must not refresh together")
 	for i in 4:
 		assert(totals[i] == 3, "Every layer must get an equal share of frames")
-	assert(totals[4] == 12, "Camera and pointer indicators must update every frame")
+	assert(totals[4] <= 1, "The camera's layer must not be drawn again while nothing it shows moves")
 	assert(totals[HudMinimap.BASE] == totals[0], "The baked map must refresh with the marks over it")
 	assert(totals[HudMinimap.GRID] == 0, "The grid must not be drawn again while the map stays put")
 	map.hide()
@@ -66,6 +66,46 @@ func test_minimap_staggers_expensive_layers_and_keeps_camera_feedback_live() -> 
 	for phases: Array in map.draws.values(): rotated.append_array(phases)
 	rotated.sort()
 	assert(rotated == [0, 1, 2, 3, 4, HudMinimap.BASE, HudMinimap.GRID], "Rotation must update all layers in the same coordinate system")
+	world.cam.free()
+	world.cam = null
+	map.free()
+	hud.free()
+	world.free()
+
+
+func test_camera_layer_follows_the_camera_and_pointer_at_once() -> void:
+	var world := World.new()
+	var hud := Hud.new()
+	hud.world = world
+	var map := TrackedMap.new()
+	map.hud = hud
+	map.size = Vector2(240, 240)
+	map.prepare_layers()
+	add_child(map)
+	world.cam = RtsCamera.new()
+	var lens := Camera3D.new()
+	add_child(lens)
+	world.cam.cam = lens
+	var top := func() -> int:
+		map.draws.clear()
+		map.refresh_layers()
+		await get_tree().process_frame
+		var n := 0
+		for phases: Array in map.draws.values():
+			n += phases.count(4)
+		return n
+	# (the first refresh lays every layer down, the next learns where the camera is)
+	await top.call()
+	await top.call()
+	eq(await top.call(), 0, "a still camera leaves the view and compass as drawn")
+	lens.position.x += 5.0
+	eq(await top.call(), 1, "the camera moving draws them again that frame")
+	world.cam.yaw += 0.3
+	eq(await top.call(), 1, "and so does it turning")
+	map._hover = Vector2(40, 60)
+	eq(await top.call(), 1, "and the pointer moving over the map")
+	eq(await top.call(), 0, "then they rest again")
+	lens.free()
 	world.cam.free()
 	world.cam = null
 	map.free()

@@ -22,8 +22,6 @@ func test_distant_ocean_covers_scenery_without_overlapping_playable_water() -> v
 		assert(WaterView.sea_surround_rects(inner, outer, 1e9).is_empty(), "Inland maps have no distant ocean")
 	MapDims.configure(1024)
 	Sfx._ensure()
-	while Music._task >= 0:
-		await get_tree().process_frame
 
 
 func test_current_map_tracks_rivers_across_rebuilds() -> void:

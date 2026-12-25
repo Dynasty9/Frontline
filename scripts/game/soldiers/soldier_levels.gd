@@ -17,7 +17,7 @@ const MOST := 0.1
 const COARSE := 0.05
 const COARSE_SHARE := 0.75
 ## How much sooner his shadow steps down its versions than he does (lod_bias):
-## as distant men's shadows, not the quarter that hulls and houses cast at
+## as distant men's shadows, not the far lighter levels hulls and houses cast at
 ## (ShadowProxies.SHADOW_LOD_BIAS), since a man is thin.
 const SHADOW_BIAS := 0.5
 ## The versions of him nearer than this (m) aren't kept for his shadow: its

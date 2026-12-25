@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/play-in-the-browser-again.md",
+  "summary": "Scripts reach the RenderingDevice classes by path (GpuPasses), since Godot 4.8's web engine leaves them out, and the Rust simulation is built for WebAssembly and exported with the browser build. Without either, main.gd and World didn't compile in a browser.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A repair: the browser build looks as it did before it broke, so there is nothing new to show. Checked by opening the exported build in Chromium: the menu, the First Command mission and the Field Manual's tank all load with no script or shader errors.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

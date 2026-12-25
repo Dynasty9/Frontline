@@ -3,8 +3,10 @@ use std::collections::HashMap;
 
 use godot::classes::Node3D;
 use godot::prelude::*;
+use godot::sys;
 
 use crate::ground_view::GroundView;
+use crate::sight_lines::Bind;
 
 // as Soldier
 pub(crate) const LIFE_ALIVE: i32 = 0;
@@ -236,6 +238,12 @@ struct Man {
     /// leaves it), for walk()
     me: Option<Gd<Node3D>>,
     path: Option<PackedVector3Array>,
+    /// his last look for room to lie down (Soldier._room_for_prone): where
+    /// he was then (None: never looked) and whether there was room; and
+    /// where he is as a look is asked (prone_room, for prone_room_at)
+    prone_pose: Option<Transform3D>,
+    prone_clear: bool,
+    prone_ask: Transform3D,
 }
 
 impl Default for Man {
@@ -324,6 +332,9 @@ impl Default for Man {
             gone: false,
             me: None,
             path: None,
+            prone_pose: None,
+            prone_clear: false,
+            prone_ask: Transform3D::IDENTITY,
         }
     }
 }
@@ -399,6 +410,9 @@ struct Table {
 
 thread_local! {
     static TABLE: RefCell<Table> = RefCell::default();
+    /// the physics query every look for room to lie down asks, and what it
+    /// fills in (SoldierBody.hold_prone)
+    static PRONE: RefCell<Option<ProneQuery>> = const { RefCell::new(None) };
     /// the ground walk() reads (World.bind_ground)
     static GROUND: RefCell<Option<Gd<GroundView>>> = const { RefCell::new(None) };
 }
@@ -969,8 +983,14 @@ fn free_row(row: Row, men: bool) {
 }
 
 /// Lets go of what the table holds of the engine's (the men's nodes and
-/// routes, the ground), before the engine goes.
+/// routes, the ground, the query for room to lie down), before the engine
+/// goes.
 pub(crate) fn let_go_of_the_engine() {
+    let _ = PRONE.try_with(|p| {
+        if let Ok(mut p) = p.try_borrow_mut() {
+            *p = None;
+        }
+    });
     let _ = GROUND.try_with(|g| {
         if let Ok(mut g) = g.try_borrow_mut() {
             *g = None;
@@ -1596,6 +1616,119 @@ row_api!(SoldierBody, men, [
         });
     }
 
+    /// Soldier._room_for_prone, the part without the physics: 1 if his last
+    /// look for room to lie down holds (made under 0.2 s ago, prone_check_t,
+    /// from where he stands now, to within Transform3D.is_equal_approx) and
+    /// found room, 0 if it holds and found none, -1 if he must look again
+    /// (prone_room_at).
+    #[func]
+    fn prone_room(&mut self) -> i32 {
+        let slot = self.row.slot;
+        let Some(me) = TABLE.with_borrow(|t| t.men[slot].me.clone()) else {
+            return -1;
+        };
+        let pose = me.get_global_transform();
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[slot];
+            if let Some(p) = &m.prone_pose {
+                if m.prone_check_t > 0.0 && near_pose(&pose, p) {
+                    return i32::from(m.prone_clear);
+                }
+            }
+            m.prone_ask = pose;
+            -1
+        })
+    }
+
+    /// The look prone_room asked for, in `space` (his world's
+    /// PhysicsDirectSpaceState3D): the box a man needs to go down, from his
+    /// knees to his outstretched arms, set 0.88 up and 0.1 forward of where
+    /// he stands; true if it touches no cover (false if no query is held).
+    #[func]
+    fn prone_room_at(&mut self, space: Gd<Object>) -> bool {
+        let slot = self.row.slot;
+        let pose = TABLE.with_borrow(|t| t.men[slot].prone_ask);
+        let shape = pose_at(&pose, Vector3::new(0.0, 0.88, -0.1));
+        PRONE.with_borrow(|p| {
+            let Some(p) = p.as_ref() else {
+                return false;
+            };
+            let (space_p, q_p, o_p) = (space.obj_sys(), p.query.obj_sys(), p.overlap.obj_sys());
+            let one: i64 = 1;
+            let objs = [q_p, o_p];
+            let mut hit: sys::GDExtensionBool = 0;
+            // SAFETY: query is a PhysicsShapeQueryParameters3D and overlap a
+            // PhysicsIntersectShapeResult3D (hold_prone checked them), space
+            // the caller's PhysicsDirectSpaceState3D; each call gets its
+            // arguments in the engine's layout.
+            unsafe {
+                p.set_transform.call(
+                    q_p,
+                    &[&shape as *const Transform3D as sys::GDExtensionConstTypePtr],
+                    std::ptr::null_mut(),
+                );
+                p.set_max.call(
+                    o_p,
+                    &[&one as *const i64 as sys::GDExtensionConstTypePtr],
+                    std::ptr::null_mut(),
+                );
+                p.shape_into.call(
+                    space_p,
+                    &[
+                        &objs[0] as *const sys::GDExtensionObjectPtr as sys::GDExtensionConstTypePtr,
+                        &objs[1] as *const sys::GDExtensionObjectPtr as sys::GDExtensionConstTypePtr,
+                    ],
+                    &mut hit as *mut sys::GDExtensionBool as sys::GDExtensionTypePtr,
+                );
+            }
+            hit == 0
+        })
+    }
+
+    /// Keeps the look prone_room asked for (whether there was `room`) for
+    /// 0.2 s, from where he stood; answers `room`.
+    #[func]
+    fn prone_room_held(&mut self, room: bool) -> bool {
+        let slot = self.row.slot;
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[slot];
+            m.prone_pose = Some(m.prone_ask);
+            m.prone_clear = room;
+            m.prone_check_t = 0.2;
+        });
+        room
+    }
+
+    /// The query every man's look for room to lie down asks (its box and
+    /// mask set) and the result it fills: false if they aren't a
+    /// PhysicsShapeQueryParameters3D and a PhysicsIntersectShapeResult3D or
+    /// the engine lacks their methods.
+    #[func]
+    fn hold_prone(query: Gd<Object>, overlap: Gd<Object>) -> bool {
+        if !query.is_class("PhysicsShapeQueryParameters3D")
+            || !overlap.is_class("PhysicsIntersectShapeResult3D")
+        {
+            return false;
+        }
+        let (Some(set_transform), Some(set_max), Some(shape_into)) = (
+            Bind::of("PhysicsShapeQueryParameters3D", "set_transform", 2952846383),
+            Bind::of("PhysicsIntersectShapeResult3D", "set_max_intersections", 1286410249),
+            Bind::of("PhysicsDirectSpaceState3D", "intersect_shape_into", 2386936143),
+        ) else {
+            return false;
+        };
+        PRONE.with_borrow_mut(|p| {
+            *p = Some(ProneQuery {
+                query,
+                overlap,
+                set_transform,
+                set_max,
+                shape_into,
+            })
+        });
+        true
+    }
+
     /// His row in the table, for the world's list of rows to run.
     #[func]
     fn slot(&self) -> i32 {
@@ -2112,3 +2245,51 @@ row_api!(SoldierBody, men, [
         out
     }
 );
+
+/// The box a man needs to lie down (Soldier._room_for_prone's query, its
+/// shape and mask set by his script), the result it fills, and the engine's
+/// methods for them, looked up once.
+struct ProneQuery {
+    query: Gd<Object>,
+    overlap: Gd<Object>,
+    set_transform: Bind,
+    set_max: Bind,
+    shape_into: Bind,
+}
+
+/// Godot's Math::is_equal_approx in single precision, `a` the one the
+/// tolerance is taken from.
+fn near_f(a: f32, b: f32) -> bool {
+    if a == b {
+        return true;
+    }
+    let mut tol = 0.00001_f32 * a.abs();
+    if tol < 0.00001 {
+        tol = 0.00001;
+    }
+    (a - b).abs() < tol
+}
+
+fn near_v(a: Vector3, b: Vector3) -> bool {
+    near_f(a.x, b.x) && near_f(a.y, b.y) && near_f(a.z, b.z)
+}
+
+/// Transform3D.is_equal_approx, as GDScript asks it (`a` the receiver).
+fn near_pose(a: &Transform3D, b: &Transform3D) -> bool {
+    near_v(a.basis.rows[0], b.basis.rows[0])
+        && near_v(a.basis.rows[1], b.basis.rows[1])
+        && near_v(a.basis.rows[2], b.basis.rows[2])
+        && near_v(a.origin, b.origin)
+}
+
+/// `pose * Transform3D(Basis.IDENTITY, at)`, sum for sum as the engine does
+/// it: the basis is his own, the origin his basis applied to `at` (each row
+/// dotted with it, x + y + z) plus his origin.
+fn pose_at(pose: &Transform3D, at: Vector3) -> Transform3D {
+    let r = &pose.basis.rows;
+    let d = |v: Vector3| v.x * at.x + v.y * at.y + v.z * at.z;
+    Transform3D {
+        basis: pose.basis,
+        origin: Vector3::new(d(r[0]), d(r[1]), d(r[2])) + pose.origin,
+    }
+}

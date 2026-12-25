@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/no-freeze-from-landing-boats-on-big-maps.md",
+  "summary": "The AI's landing boat no longer searches every cell round squads far from its water when it picks one for a raid, so the half-minute freezes late in big-map battles are gone.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A hitch in the simulation's timing: nothing to see in a clip, and the battle plays out the same.",
+  "source_ref": "perf/stutter-boat-body-bounds",
+  "sources": [],
+  "output": null
+}

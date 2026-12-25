@@ -25,9 +25,9 @@ func tick(real_dt: float) -> void:
 		_cine_ab(real_dt)
 
 
-var cine: CinematicFx  # the lens and eye passes (Settings > Lighting & Look > Camera and lens), once one is on
-var ssgi: SsgiFx  # bounce light (Settings > Graphics > Bounce light), once it is on
-var contact: ContactShadowFx  # contact shadows (Settings > Graphics > Contact shadows), once they are on
+var cine: CompositorEffect  # CinematicFx: the lens and eye passes (Settings > Lighting & Look > Camera and lens), once one is on
+var ssgi: CompositorEffect  # SsgiFx: bounce light (Settings > Graphics > Bounce light), once it is on
+var contact: CompositorEffect  # ContactShadowFx: contact shadows (Settings > Graphics > Contact shadows), once they are on
 var _heat_t := 0.0
 
 
@@ -44,8 +44,8 @@ func apply_lens() -> void:
 	var blur := int(atmo.look_v("motion_blur"))
 	var want := bool(atmo.look_v("lens")) or bool(atmo.look_v("shafts")) or bool(atmo.look_v("local_exp")) or bool(atmo.look_v("eye_adapt")) or bool(atmo.look_v("film")) \
 		or bool(atmo.look_v("heat_haze")) or blur > 0
-	if want and cine == null and atmo.world.has_view and CinematicFx.supported():
-		cine = CinematicFx.new()
+	if want and cine == null and atmo.world.has_view and GpuPasses.supported():
+		cine = load(GpuPasses.CINEMATIC).new()
 		_add_effect(cine)
 	if cine == null:
 		return
@@ -75,9 +75,9 @@ func _add_effect(fx: CompositorEffect) -> void:
 	if atmo.we.compositor == null:
 		atmo.we.compositor = Compositor.new()
 	var effects: Array[CompositorEffect] = atmo.we.compositor.compositor_effects
-	if fx is SsgiFx:
+	if fx == ssgi:
 		effects.push_front(fx)
-		effects.push_front((fx as SsgiFx).snap)
+		effects.push_front(ssgi.snap)
 	else:
 		effects.append(fx)
 	atmo.we.compositor.compositor_effects = effects
@@ -91,8 +91,8 @@ func apply_ssgi() -> void:
 		cmp.set("world", atmo.world)
 		atmo.add_child(cmp)
 	var q := int(Settings.get_v("ssgi"))
-	if q > 0 and ssgi == null and atmo.world.has_view and SsgiFx.supported():
-		ssgi = SsgiFx.new()
+	if q > 0 and ssgi == null and atmo.world.has_view and GpuPasses.supported():
+		ssgi = load(GpuPasses.SSGI).new()
 		_add_effect(ssgi)
 	if ssgi == null:
 		return
@@ -107,8 +107,8 @@ func apply_ssgi() -> void:
 ## (rendering/lights_and_shadows/contact_shadow/enabled) against them.
 func apply_contact() -> void:
 	var want := bool(Settings.get_v("contact_shadows")) and CloudShadow.wanted() and not OS.has_environment("FL_NO_CONTACT_FX")
-	if want and contact == null and atmo.world.has_view and ContactShadowFx.supported():
-		contact = ContactShadowFx.new()
+	if want and contact == null and atmo.world.has_view and GpuPasses.supported():
+		contact = load(GpuPasses.CONTACT_SHADOW).new()
 		_add_effect(contact)
 	if contact == null:
 		return
@@ -181,7 +181,7 @@ func _ssgi_tick() -> void:
 	if ssgi == null or not ssgi.enabled:
 		return
 	var p := PackedFloat32Array()
-	p.resize(SsgiFx.PARAMS)
+	p.resize(ssgi.PARAMS)
 	var sky := ((atmo._d.zenith as Color).srgb_to_linear().lerp((atmo._d.horizon as Color).srgb_to_linear(), 0.5))
 	var amb := sky * atmo.env.ambient_light_energy * atmo.env.ambient_light_sky_contribution
 	p[4] = maxf(amb.r, 0.002)
@@ -293,7 +293,7 @@ func _cine_tick(dt: float) -> void:
 	var c := atmo.world.cam.cam
 	var vp := c.get_viewport().get_visible_rect().size
 	var p := PackedFloat32Array()
-	p.resize(CinematicFx.PARAMS)
+	p.resize(cine.PARAMS)
 	var to_sun := atmo.sun.global_transform.basis.z
 	var sun_uv := Vector2(0.5, -2.0)
 	var seen := 0.0
@@ -356,7 +356,7 @@ func _heat_tick(c: Camera3D, dt: float) -> void:
 	cine.heat_bend = HEAT_BEND * (0.6 if still else 1.0)
 	cine.heat = atmo.heat.gather(atmo.world, c, dt)
 	if OS.has_environment("FL_DEBUG_CINE") and Engine.get_process_frames() % 150 == 0:
-		print("CINEMATIC heat haze: %d sources in view" % floori(cine.heat.size() / float(CinematicFx.HEAT_STRIDE)))
+		print("CINEMATIC heat haze: %d sources in view" % floori(cine.heat.size() / float(HeatHaze.STRIDE)))
 
 
 ## How far the hottest air bends what's seen through it (m, at the hot air).
