@@ -115,7 +115,7 @@ var sky_mat: ShaderMaterial
 var _photo_sky: ShaderMaterial
 var ground_mat: ShaderMaterial
 ## the ground's colour baked round the camera (Forward+): null where it's worked out every frame
-var ground_cache: GroundCache
+var ground_cache: Node3D  # GroundCache, where it runs (GpuPasses)
 var post_layer: CanvasLayer
 var post_rect: ColorRect
 var cam_attr: CameraAttributesPractical
@@ -884,8 +884,8 @@ func ground_shadow_trial(on: bool) -> void:
 func _build_ground(staged := false) -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground_mat = ShaderMaterial.new()
-	var cached := GroundCache.usable()
-	ground_mat.shader = CloudShadow.make(GroundCache.with_defines(ground_source(), GroundCache.defines()) if cached else ground_source(), GROUND_FLAGS)
+	var cache := GpuPasses.ground_cache()
+	ground_mat.shader = CloudShadow.make(cache.with_defines(ground_source(), cache.defines()) if cache else ground_source(), GROUND_FLAGS)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
 	ground_mat.set_shader_parameter("biome_tex", biome_tex)
 	ground_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -916,11 +916,11 @@ func _build_ground(staged := false) -> void:
 	deform_tex = _deform_tiles.texture
 	_deform_tiles.uploaded.connect(_deform_uploaded)
 	ground_mat.set_shader_parameter("deform_tex", deform_tex)
-	if cached:
-		ground_cache = GroundCache.new()
+	if cache:
+		ground_cache = cache.new()
 		ground_cache.name = "GroundCache"
 		add_child(ground_cache)
-		ground_cache.setup(ground_mat, GroundCache.bake_source(CloudShadow.shader(ground_source(), GROUND_FLAGS, false)))
+		ground_cache.setup(ground_mat, cache.bake_source(CloudShadow.shader(ground_source(), GROUND_FLAGS, false)))
 	Mats.set_ground_maps(deform_tex, null)
 	_lod_min = 0 if int(Settings.get_v("lod")) >= 1 else 1
 	var cs := GROUND_HALF * 2.0 / GROUND_CHUNKS

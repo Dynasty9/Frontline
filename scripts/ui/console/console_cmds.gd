@@ -232,7 +232,7 @@ func c_why(_a: PackedStringArray) -> void:
 	_why_stutters(p)
 	if p.err_rate >= 1.0:
 		con.bad("- The engine is logging %.0f errors and warnings a second, and each one is slow to write. errors lists them." % p.err_rate)
-	if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
+	if RenderingServer.get_video_adapter_type() == GraphicsTuner.Chip.INTEGRATED:
 		con.warn("- Drawing on an integrated graphics chip (%s). If this computer has a separate graphics card, set Frontline to use it (Windows: Settings > Display > Graphics)." % RenderingServer.get_video_adapter_name())
 	if Engine.time_scale > 1.01:
 		con.warn("- The battle is running at %.1fx speed: every frame simulates more." % Engine.time_scale)
@@ -512,8 +512,8 @@ func c_sys(_a: PackedStringArray) -> void:
 	con.out("  Processor     %s, %d threads" % [OS.get_processor_name(), OS.get_processor_count()])
 	con.out("  Memory        %.1f GB, %.1f GB free; the game uses %.0f MB" % [float(mem.get("physical", -1)) / 1073741824.0, float(mem.get("free", -1)) / 1073741824.0,
 		OS.get_static_memory_usage() / 1048576.0])
-	var gtype: String = {RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU: "integrated", RenderingDevice.DEVICE_TYPE_DISCRETE_GPU: "dedicated",
-		RenderingDevice.DEVICE_TYPE_VIRTUAL_GPU: "virtual", RenderingDevice.DEVICE_TYPE_CPU: "software"}.get(RenderingServer.get_video_adapter_type(), "")
+	var gtype: String = {GraphicsTuner.Chip.INTEGRATED: "integrated", GraphicsTuner.Chip.DISCRETE: "dedicated",
+		GraphicsTuner.Chip.VIRTUAL: "virtual", GraphicsTuner.Chip.CPU: "software"}.get(RenderingServer.get_video_adapter_type(), "")
 	var drv := OS.get_video_adapter_driver_info()
 	if RenderingServer.get_video_adapter_name() == "":
 		con.out("  Graphics      (none: no window)")

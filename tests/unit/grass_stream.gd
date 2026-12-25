@@ -331,8 +331,6 @@ func test_grass_keeps_its_triangle_budget_its_roots_on_the_ground_and_its() -> v
 	atmosphere.free()
 	world.free()
 	Sfx._ensure()
-	while Music._task >= 0:
-		await get_tree().process_frame
 
 
 func woodland_plants(nodes: Array, woodland: Woodland) -> PackedByteArray:
@@ -371,7 +369,7 @@ func visible_ready(grass: Grass, camera: Camera3D, cell: Vector2i) -> bool:
 	# Each pass takes a batch off the queue, as one worker job would; picking
 	# yields after a budget, so a loaded machine gets eight passes.
 	for frame in 8:
-		for picked in grass._pick(camera):
+		for picked in grass._pick(camera, Grass.BATCH):
 			grass._build_chunk(picked)
 		if grass._built.has(cell):
 			return true
