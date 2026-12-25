@@ -4992,3 +4992,43 @@ Looked at in the same run and left:
 - **`--lod-audit` of an AI battle on software Vulkan** no longer fits this
   machine's 8 GB, even at 1280x720 with the ground cache off: killed for memory
   while loading.
+
+## The minimap's camera layer drawn again only when the camera moves (25 December 2026)
+
+The minimap's top layer (the camera's view on the map, the compass and the
+grid square under the pointer) was drawn again every frame, while its other
+layers take turns. It is now drawn again only when something it shows has
+moved: the camera's place, turn or lens, the point it looks at, the screen's
+size or the pointer (`HudMinimap._view_moved`). A player looking at one part
+of the battle no longer pays for it. Test: `minimap_progressive.gd`.
+
+Main and this alternated in one build (a temporary switch), three rounds each,
+one AI battle with the camera held as a commander's is rather than turned by
+the observers' auto-camera (2-core cloud VM, 8 GB, Godot 4.8, dummy renderer
+under a virtual display, 1920x1080, Low, `--aivai --seed=3 --focus=0,0
+--zoom=120 --perf-at=20 --perf-ticks=900`), the minimap's drawing
+(`minimap drawing`), ms over the 900 frames:
+
+| round | main | this |
+| --- | --- | --- |
+| 1 | 193.6 | 153.2 |
+| 2 | 208.1 | 153.8 |
+| 3 | 234.8 | 150.5 |
+
+About 0.07 ms off a frame while the camera rests, nothing while it moves
+(the auto-camera's AI battle: 152 to 182 against 171 to 211, no difference).
+Under 1% of a frame. Main-thread script time only: no GPU time or frame rate
+measured, and the whole frame varies far more between runs than this saves.
+
+Looked at in the same runs and left (us a frame on main, AI battle, Low):
+
+- **Air layers** (about 320): no single large part. The smoke's shadow and
+  wet lights 97, the vehicles' dust 70, the weather grid 69, the battle's
+  lights 24, the volume's settings 22, rain curtains 15, plumes 8. The smoke
+  shadow is in an open pull request.
+- **Distant soldiers** (`FL_DEBUG_DISTANT`, about 375): placing the men 131,
+  new poses baked 118, the hidden-man test 61, sending the groups 58.
+- **Vehicle models** (about 230) is the spare models built in slices while
+  nothing else waits, which ends on its own.
+- **The minimap's other layers**: the structures 262 each time they're drawn
+  (every fourth frame), the units about 260 likewise.
