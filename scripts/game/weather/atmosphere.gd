@@ -42,7 +42,7 @@ const MOODS := {
 	# from everywhere, shadows only just there, and the desert gone a few
 	# hundred metres out in a wall of the same colour as the sky
 	"sandstorm": {"elev": 36.0, "azim": 35.0, "sun": Color(1.0, 0.9, 0.74), "energy": 1.15, "zenith": Color(0.68, 0.6, 0.48),
-		"horizon": Color(0.8, 0.71, 0.56), "fog": Color(0.77, 0.68, 0.53), "fog_d": 0.0052, "ambient": 0.85, "soft": 5.0, "clouds": 0.0, "exposure": 1.12},
+		"horizon": Color(0.8, 0.71, 0.56), "fog": Color(0.77, 0.68, 0.53), "fog_d": 0.0052, "ambient": 0.95, "soft": 5.0, "clouds": 0.0, "exposure": 1.22},
 }
 
 # Atmospheric haze is scenery, not concealment. Keep its optical depth low at
@@ -67,7 +67,7 @@ const CLEAR_REACH_ELSE := 300.0
 ## far past the clear reach the fog closes in (m), and how much of what's there
 ## it hides then. (Looks only, like the rest: who sees whom is Vision's.)
 const MURK_SPAN := {"sandstorm": 300.0}
-const MURK := {"sandstorm": 0.94}
+const MURK := {"sandstorm": 0.99}
 const VOLUME_STRENGTH := 0.15
 const HAZE_DISTANCE := 32.0
 ## How often a random battle's weather is snow (see pick_mood).
@@ -1175,7 +1175,7 @@ const LAMPLIGHT := {"night": 1.0, "rain_night": 1.0, "dusk": 0.55, "rain_dusk": 
 ## isn't listed takes the default given where it's used).
 const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "rain_dusk": 1.0, "rain_night": 1.0, "snow": 1.0, "sandstorm": 1.0, "day": 0.3}
 const VOLUME_FOG := {"hazy": 0.003, "snow": 0.0022, "sandstorm": 0.004}
-const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05, "rain_dusk": 0.9, "rain_night": 0.92, "sandstorm": 0.9}
+const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05, "rain_dusk": 0.9, "rain_night": 0.92, "sandstorm": 0.84}
 ## How far the painted sky's horizon away from the sun cools into the earth's
 ## shadow: the warm glow all round used to light dusk's shade the same brown
 ## as its sunlight, and the whole field went one muddy colour.

@@ -890,6 +890,8 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 		var paint := RandomNumberGenerator.new()
 		paint.seed = int(absf(c.x) * 13.0) * 7919 + int(absf(c.z) * 13.0) * 31 + 7
 		color += BuildingMaterials.HOUSE.size() * (paint.randi() % 3)
+		if plan.get("rendered", false):
+			color -= color % BuildingMaterials.HOUSE.size()  # (mud and plaster, never brick: a desert village)
 	plan["color"] = color  # (for what dresses the house from outside: a shop's fascia)
 	var ruined := rng.randf() < ruin_p
 	# the door: in the front, mostly, else in one end (drawn here, before the

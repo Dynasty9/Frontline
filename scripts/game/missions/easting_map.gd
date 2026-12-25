@@ -158,7 +158,7 @@ static func _shape(w: World) -> void:
 
 static func _village(mg: MapGen) -> void:
 	for h: Array in HOUSES:
-		mg._house(h[0], float(h[1]), float(h[2]), float(h[3]), 1.0, true, 0.0, [], false, {"flat": true})
+		mg._house(h[0], float(h[1]), float(h[2]), float(h[3]), 1.0, true, 0.0, [], false, {"flat": true, "rendered": true})
 	mg.world.key_points.append({"pos": VILLAGE, "kind": "village"})
 	for n: Vector3 in NESTS:
 		mg._spawn("hmg_nest", n, Defs.yaw_of(Vector3.LEFT), 1)
@@ -202,7 +202,7 @@ static func _laager(mg: MapGen) -> void:
 		mg._try("crates", RESERVE + Vector3(48.0 + 3.5 * k, 0, 8.0 + (k % 2) * 2.6), 0.3 * k, -1, {"variant": k % 2})
 
 
-## What little lies about on the open sand: stones, dry scrub, and the wrecks
+## What little lies about on the open sand: scattered stones and the wrecks
 ## the air war left along the road.
 static func _dress(mg: MapGen) -> void:
 	var w := mg.world
@@ -214,14 +214,13 @@ static func _dress(mg: MapGen) -> void:
 	var clumps := FastNoiseLite.new()
 	clumps.seed = 74
 	clumps.frequency = 0.02
-	for i: int in 5200:
+	for i: int in 2400:
 		var p := Vector3(rng.randf_range(-500.0, 500.0), 0, rng.randf_range(-330.0, 330.0))
 		var patch := clumps.get_noise_2d(p.x, p.z)
 		if rng.randf() > smoothstep(-0.1, 0.55, patch) * 0.6 + 0.03 or _on_road(p, 5.0) or not mg._is_free(p, Vector2(0.4, 0.4), 0.0, 1.2, true, 1.0):
 			continue
 		p.y = w.terrain.landform.height(p) - 0.06
-		var stone := rng.randf() < 0.35
-		decor.append(["desert_stones" if stone else "desert_scrub", p, rng.randf() * TAU, rng.randf_range(0.35, 0.9) if stone else rng.randf_range(0.5, 1.0)])
+		decor.append(["desert_stones", p, rng.randf() * TAU, rng.randf_range(0.25, 0.7)])
 	w.set_decor(decor, Rect2())
 
 

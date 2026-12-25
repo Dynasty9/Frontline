@@ -1123,6 +1123,10 @@ void fragment() {
 					gravel_col = mix(gravel_col, fines * 0.55, pothole);
 					stony *= 1.0 - pothole;
 					puddle = max(puddle, wet * pothole * gravelled * track);
+					// (a desert's roads lie under the sand that blows across them: tan
+					// like the ground beside them, only packed darker by the wheels)
+					float pale = dot(gravel_col, vec3(0.2126, 0.7152, 0.0722));
+					gravel_col = mix(gravel_col, vec3(0.34, 0.262, 0.16) * clamp(0.55 + pale * 2.2, 0.7, 1.15), land_sand * 0.8);
 					dust = mix(dust, gravel_col, gravelled);
 					road_data = mix(road_data, mix(vec2(trail_data.x, 0.7), stones_data, stony), gravelled);
 					road_n = normalize(mix(road_n, mix(normalize(mix(geometric, trail_n, 0.4)), stones_n, stony), gravelled));

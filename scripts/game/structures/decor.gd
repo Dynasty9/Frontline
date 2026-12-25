@@ -1119,14 +1119,14 @@ func _make(h: Node3D, kind: String, ex: Variant) -> void:
 		"alpine_stones":
 			_make_alpine_stones(ex)
 		"desert_stones":
-			_make_alpine_stones(ex, Color(0.47, 0.39, 0.28))
-		"alpine_scrub", "desert_scrub":
+			_make_alpine_stones(ex, Color(0.6, 0.54, 0.44))
+		"alpine_scrub":
 			var factor := float(ex)
 			for i in rng.randi_range(3, 6):
 				var p := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)) * factor
 				p.y = world.ground_y(_at * p) - _at.origin.y - 0.08
 				var r := rng.randf_range(0.22, 0.55) * factor
-				_leaf(r, p + Vector3(0, r * 0.35, 0), Res.vary(Color(0.19, 0.25, 0.10) if kind == "alpine_scrub" else Color(0.33, 0.29, 0.17), 0.1, rng), false)
+				_leaf(r, p + Vector3(0, r * 0.35, 0), Res.vary(Color(0.19, 0.25, 0.10), 0.1, rng), false)
 		"yard":
 			var size: Vector3 = ex
 			_m(Res.box(size), "turf", Vector3(0, size.y * 0.5, 0), null, Vector3.ZERO, false, true)

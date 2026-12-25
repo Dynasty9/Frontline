@@ -8,3 +8,4 @@ kind = "new"
 - Every minute counts. Reach the reserve quickly and its tanks are caught parked; stop to tidy up and they come at you in a line.
 - Command nine M1A1 Abrams and twelve M3A2 Bradleys against T-72M1 tanks, BMP-1 carriers and 23 mm guns, all newly modelled for the campaign.
 - Pick the new Sandstorm weather in any battle.
+- Tracks across a desert are sandy, no longer dark grey gravel.

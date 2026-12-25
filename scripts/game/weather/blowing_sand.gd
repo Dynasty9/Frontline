@@ -14,7 +14,7 @@ extends Node3D
 const HALF := 48.0  # the box: half its width and depth (m)
 const HEIGHT := 30.0
 const GRAINS := 5200
-const SHEETS := 90
+const SHEETS := 110
 const SHEET_HALF := 85.0
 ## How hard the wind drives each (m/s).
 const GRAIN_SPEED := Vector2(13.0, 20.0)
@@ -73,7 +73,7 @@ func follow(c: Camera3D, focus: Vector3) -> void:
 	if c == null or _grains == null:
 		return
 	_grains.global_position = c.global_position - c.global_basis.z * HALF * 0.7
-	_sheets.global_position = focus + Vector3.UP * 1.2
+	_sheets.global_position = focus + Vector3.UP * 2.2
 
 
 ## A grain: a hair of light drawn out along the wind, as an eye that follows
@@ -108,14 +108,14 @@ void vertex() {
 	fade *= wide / drawn;
 	vec3 along = normalize(wind + vec3(0.0, (rnd - 0.5) * 0.14, 0.0));
 	vec3 across = normalize(cross(along, c - cam));
-	vec3 p = c + along * VERTEX.x * size * 0.75 + across * VERTEX.y * drawn;
+	vec3 p = c + along * VERTEX.x * size * 0.5 + across * VERTEX.y * drawn;
 	MODELVIEW_MATRIX = VIEW_MATRIX;
 	VERTEX = p;
 }
 void fragment() {
 	float along = 1.0 - abs(UV.x * 2.0 - 1.0);
-	ALBEDO = tint.rgb * 1.25;
-	ALPHA = clamp(fade * along * 0.75, 0.0, 1.0);
+	ALBEDO = tint.rgb;
+	ALPHA = clamp(fade * along * 0.4, 0.0, 1.0);
 }
 """
 
@@ -149,10 +149,12 @@ void vertex() {
 	fade = smoothstep(0.0, 0.25, INSTANCE_CUSTOM.y) * (1.0 - smoothstep(0.7, 1.0, INSTANCE_CUSTOM.y));
 	fade *= smoothstep(14.0, 34.0, distance(cam, c));
 	vec3 along = normalize(vec3(wind.x, 0.0, wind.z));
-	// (seen from above it lies along the ground, seen from the side it stands
-	// a man's height off it: the quad leans to the eye round the wind's line)
-	vec3 across = normalize(cross(along, c - cam));
-	vec3 p = c + along * VERTEX.x * size * 34.0 + across * VERTEX.y * size * 9.0;
+	// (it lies along the ground, leaning a little to the eye, so that from low
+	// down it still has some depth to it and never stands up like a curtain)
+	vec3 flat_across = normalize(cross(vec3(0.0, 1.0, 0.0), along));
+	vec3 to_eye = normalize(cam - c);
+	vec3 across = normalize(flat_across + vec3(0.0, 1.0, 0.0) * 0.22 * sign(-dot(flat_across, to_eye)));
+	vec3 p = c + along * VERTEX.x * size * 38.0 + across * VERTEX.y * size * 13.0;
 	MODELVIEW_MATRIX = VIEW_MATRIX;
 	VERTEX = p;
 	eye = -(VIEW_MATRIX * vec4(p, 1.0)).z;
@@ -170,7 +172,7 @@ void fragment() {
 #endif
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	float behind = -v.z / v.w - eye;
-	a *= smoothstep(-2.5, 1.5, behind);
+	a *= smoothstep(0.0, 2.5, behind);
 	ALBEDO = tint.rgb;
 	ALPHA = clamp(a * fade * 0.42, 0.0, 1.0);
 }
