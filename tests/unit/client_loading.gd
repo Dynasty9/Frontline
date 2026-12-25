@@ -80,6 +80,13 @@ func test_the_loading_screen_never_waits_for_ever_on_the_view() -> void:
 	world.free()
 
 
+func test_slow_frames_carry_more_of_the_load_each() -> void:
+	eq(ClientLoad.slice_for(0), ClientLoad.LOAD_SLICE_US, "the first frame")
+	eq(ClientLoad.slice_for(16000), ClientLoad.LOAD_SLICE_US, "a quick frame builds as it always has")
+	eq(ClientLoad.slice_for(300000), 150000, "a slow one builds for half as long as it draws")
+	eq(ClientLoad.slice_for(5000000), ClientLoad.LOAD_SLICE_MAX_US, "never so long that the screen stops for it")
+
+
 ## The lamps, benches, bins and hydrants of four chunks of a town, as the
 ## host lists them: [kind, where, facing, extra].
 func _street_furniture() -> Array:
