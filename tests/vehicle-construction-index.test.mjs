@@ -15,10 +15,15 @@ test('construction index follows active ownership and does not expand all dispat
     assert.equal(models.blackwasp.owner, 'VmFighter');
     assert.equal(models.wipeout.owner, 'VmAttack');
     assert.equal(models.blackfish.owner, 'VmGunship');
+    // A vehicle with a file of its own still counts as its family's, and what
+    // its builder uses is still found.
+    assert.equal(models.tank.owner, 'VmCore');
+    assert.deepEqual(models.tank.roots, ['VmAbrams.build']);
+    assert.ok(Object.keys(models.tank.shared_calls).length > 5);
     // No family keeps a copy of a builder an earlier dispatcher already claims:
     // such a copy never runs, and only misleads a survey of the construction.
     assert.deepEqual(Object.keys(models).filter(key => models[key].shadowed.length), []);
-    assert.deepEqual(models.truck.roots, ['VmCore._truck', 'VmIndep._zamak', 'VmNato._hemtt']);
+    assert.deepEqual(models.truck.roots, ['VmHemtt.build', 'VmM35.build', 'VmZamak.build']);
     assert.ok(models.hunter.shared_calls['VehicleFittings.jerrycan']);
     assert.ok(models.ac130.shared_calls['VehiclePropellers.blade']);
     const features = JSON.parse(readFileSync(join(ROOT, 'tools/vehicles/features.json')));

@@ -295,7 +295,7 @@ func apply_props(d: Dictionary) -> void:
 		_toss_received_ms = Time.get_ticks_msec()
 		toss = d.toss
 		if toss != null and model:
-			_start_toss()
+			StructureRuin.start_toss(self)
 	if not srv and not parts.is_empty() and (d.has("toss") or d.has("built")):
 		_compute_cover_pts()  # thrown somewhere else, or finished: its fighting positions moved
 	if built and not was_built:
@@ -461,7 +461,7 @@ func set_view_active(value: bool) -> void:
 		_update_visual()
 		_apply_tilt()
 		if toss != null and Time.get_ticks_msec() - _toss_received_ms < 2000:
-			_start_toss()
+			StructureRuin.start_toss(self)
 		_burn_view()
 		if World.load_prof:
 			World.lacc("model: structure " + skind, stamp)
@@ -891,7 +891,7 @@ func take_damage(amount: float, _source: Variant = null) -> void:
 		world.send_msg(team, "alert", "%s is under attack at %s!" % [display_name(), Defs.grid_ref(position)], position)
 	if hp <= 0.0:
 		hp = 0.0
-		_destroyed()
+		StructureRuin.destroyed(self)
 	elif skind == StructureKind.WRECK:
 		_batter_hit()
 	elif skind == StructureKind.CAR and burn <= 0.0 and hp < max_hp * 0.5 and world.fires and world.rng.randf() < 0.35:
@@ -903,7 +903,7 @@ func take_damage(amount: float, _source: Variant = null) -> void:
 			world.stat("building_hit_fire")
 
 
-# --- shell holes -------------------------------------------------------------------
+# --- holes, doors, roofs and wrecks (a building coming apart: StructureRuin) -------
 #
 # A rocket, a shell or a heavy grenade that bursts on a house wall without
 # bringing it down punches a hole through it, as big as the blast was heavy:
@@ -921,47 +921,7 @@ const MAX_HOLES := 4
 
 ## (server) A blast at `p` that did `amount` holes this wall or roof.
 func _hole_at(p: Vector3, amount: float) -> void:
-	var l := Basis(Vector3.UP, -yaw) * (p - position)
-	var r: float
-	var at: Vector2
-	if skind == StructureKind.ROOF:
-		# (a burst inside the house: the round came down through the roof
-		# over it; a church's slate on its great trusses takes more than that)
-		if absf(l.x) > size.x * 0.5 or absf(l.z) > size.z * 0.5 or BuildingMaterials.house(variant / 2) == "church":
-			return
-		r = clampf(0.25 + amount / 400.0, 0.4, 1.1)
-		at = Vector2(clampf(l.x, -size.x * 0.5 + r, size.x * 0.5 - r), clampf(l.z, -size.z * 0.5 + r, size.z * 0.5 - r))
-	else:
-		if absf(l.z) > 1.3 or absf(l.x) > size.x * 0.5 + 0.3:
-			return  # (it burst off its end, or against the wall at right angles to it)
-		r = clampf(0.12 + amount / 450.0, 0.22, 0.7)
-		var half := size.x * 0.5 - r - 0.1
-		if half <= 0.0:
-			return
-		at = Vector2(clampf(l.x, -half, half), clampf(l.y, r + 0.3, 3.0 - r - 0.15))
-		# (a round through the window or the door leaves no hole: it went in)
-		for g: Rect2 in _openings():
-			if g.grow(r * 0.5).has_point(at):
-				return
-	# torn wider where it's holed already
-	var near := -1
-	for i in holes.size():
-		var h := holes[i]
-		if Vector2(h.x, h.y).distance_to(at) < (h.z + r) * 0.8:
-			near = i
-			break
-	if near < 0 and holes.size() >= MAX_HOLES:
-		return
-	if near >= 0:
-		var h := holes[near]
-		holes[near] = Vector3(h.x, h.y, minf(h.z + r * 0.5, 1.4 if skind == StructureKind.ROOF else 0.95))
-	else:
-		holes.append(Vector3(at.x, at.y, r))
-	net_dirty = true
-	world.push_props(self, {"holes": holes})
-	world.stat("wall_holed")
-	if world.has_view and model:
-		_draw_holes()
+	StructureRuin.hole_at(self, p, amount)
 
 
 ## (view) Its shell holes, as decals (Vfx.hole_texture): through both a
@@ -1014,17 +974,7 @@ static func _mark_layer(n: Node) -> void:
 
 
 func smash(_by: Variant) -> void:
-	if indestructible or not smashable or gone:
-		return
-	world.fx_event([Fx.DEBRIS, position + Vector3(0, 0.8, 0), _main_color(), 8])
-	world.fx_event([Fx.SOUND, "thud", position])
-	if skind == StructureKind.HOUSE_WALL:
-		house_dark()
-		_bring_down_floors(true)
-		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": Vector3(size.x * 0.8, _rubble_of(), 1.2)})
-	if skind == StructureKind.TREE:
-		world.fx_event([Fx.TREE_FALL, position, Defs.yaw_of(Defs.flat(position - _by.position)), eid, variant])
-	world.despawn(self)
+	StructureRuin.smash(self, _by)
 
 
 ## What a heap of rubble this leaves keeps of what it was built of, in its
@@ -1338,24 +1288,7 @@ func _level_debris() -> void:
 
 
 func _batter_hit() -> void:
-	var stage := 2 if hp < max_hp * 0.35 else (1 if hp < max_hp * 0.7 else 0)
-	if stage <= batter:
-		return
-	var d := {"batter": stage, "batter_t": world.time}
-	apply_props(d)
-	world.push_props(self, d)
-	world.fx_event([Fx.DEBRIS, position + Vector3(0, maxf(size.y, 1.2) * 0.6, 0), Color(0.13, 0.12, 0.11), 12 if stage == 1 else 18])
-	world.stat("wreck_battered")
-
-
-## (server) Hit once too often: what's left of the hull is blown apart and
-## scattered, and nothing stands there now.
-func _obliterate() -> void:
-	var half := Vector3(size.x, maxf(size.y, 1.2), size.z) * 0.5
-	world.fx_event([Fx.DEBRIS, position + Vector3(0, half.y, 0), Color(0.14, 0.13, 0.12), 30])
-	world.fx_event([Fx.COLLAPSE, position + Vector3(0, half.y * 0.6, 0), half, yaw, Color(0.3, 0.28, 0.25)])
-	world.stat("wreck_obliterated")
-	world.despawn(self)
+	StructureRuin.batter_hit(self)
 
 
 ## (view) Breaks the model up as far as `batter` says (see _batter_hit): each
@@ -1432,180 +1365,36 @@ func _update_turret_pose() -> void:
 	_loose_turret.transform = pose
 
 
-## The clients fly the model from where it was to where it is now.
-func _start_toss() -> void:
-	if toss == null or model == null or world.phys == null:
-		return
-	var tz: Array = toss
-	var from_xf := Transform3D(Basis(Vector3.UP, float(tz[1])), tz[0])
-	var mass: float = (float(Defs.VEHICLES[vk].get("mass", [2500.0, 16000.0, 42000.0][int(Defs.VEHICLES[vk].get("weight", 1))])) if Defs.VEHICLES.has(vk) else 2500.0) if skind != StructureKind.CRATES else 300.0
-	world.phys.toss(self, model, from_xf, tz[2], tz[3], Vector3(size.x, maxf(size.y, 0.8), size.z), mass)
-
-
 ## A big blast close by throws a car or a stack of crates across the ground:
 ## it lands somewhere else, maybe on its side or its roof, and the cover it gave
 ## goes with it.
 func toss_from(bp: Vector3, bsize: float) -> void:
-	if gone or not srv or not skind in [StructureKind.CAR, StructureKind.CRATES]:
-		return
-	var rng := world.rng
-	var away := Defs.flat(position - bp)
-	var dist := away.length()
-	away = away.normalized() if dist > 0.1 else Defs.dir_of(rng.randf() * TAU)
-	var pw := clampf(bsize * (1.0 - dist / (4.0 + bsize * 3.0)) / 2.6, 0.0, 1.0)
-	if pw < 0.15:
-		return
-	var light := skind == StructureKind.CRATES
-	var up := lerpf(3.0, 9.0 if light else 7.0, pw)
-	var out := lerpf(2.0, 7.0 if light else 5.0, pw)
-	var t_air := 2.0 * up / 19.6
-	var dest := position + away * out * t_air
-	if not Defs.in_map(dest, 4.0) or not world.nav.walkable(dest):
-		return
-	var old_p := position
-	var old_y := yaw
-	var pitch := rng.randf_range(-0.08, 0.08)
-	var roll := rng.randf_range(-0.08, 0.08)
-	var r := rng.randf()
-	if r < 0.35 * pw:
-		roll = PI
-	elif r < 0.7 * pw:
-		roll = PI * 0.5 * (1.0 if rng.randf() < 0.5 else -1.0)
-	var dyaw := rng.randf_range(-1.3, 1.3) * pw
-	world.nav.remove_structure(self)
-	world.terrain.structure_changed(self, false)
-	world._shash_remove(self)
-	position = Vector3(dest.x, 0.0, dest.z)
-	yaw = old_y + dyaw
-	rotation.y = yaw
-	tilt = Vector2(pitch, roll)
-	world._shash_add(self)
-	world.nav.add_structure(self)
-	world.terrain.structure_changed(self, true)
-	_compute_cover_pts()
-	var axis := away.cross(Vector3.UP).normalized()
-	var spin := -axis * (absf(roll) + 1.0) / maxf(t_air, 0.35) + Vector3.UP * dyaw / maxf(t_air, 0.35)
-	toss = [old_p, old_y, away * out + Vector3.UP * up, spin]
-	world.push_props(self, {"pos": position, "yaw": yaw, "tilt": tilt, "toss": toss})
-	if world.has_view:
-		_apply_tilt()
-		_start_toss()
-	world.get_tree().create_timer(3.0).timeout.connect(finish_toss)
+	StructureRuin.toss_from(self, bp, bsize)
 
 
 func finish_toss() -> void:
-	# A bound callback disconnects if its wreck or the preview is freed early.
-	if not gone:
-		toss = null
-		world.push_props(self, {"toss": null})
-
-
-## Destroyed. quiet: it burnt away (the fire's own collapse is the effect, no
-## blast debris or rubble).
-func _destroyed(quiet := false) -> void:
-	if world.battle and team >= 0 and is_player_building():
-		world.battle.building_destroyed(self)
-	match skind:
-		StructureKind.FOB:
-			wrecked = true
-			net_dirty = true
-			world.send_msg(team, "alert", "FOB %s has been wrecked! Repair it with engineers." % sname, position)
-			world.rules.on_fob_changed(team)
-			return
-		StructureKind.TUNNEL:
-			for s: Variant in inside:
-				if is_instance_valid(s) and not s.gone:
-					s.unhide(position + Vector3(world.rng.randf_range(-2, 2), 0, world.rng.randf_range(-2, 2)))
-			inside.clear()
-		StructureKind.MG_NEST, StructureKind.WATCHTOWER:
-			if gunner and not gunner.gone:
-				gunner.release_mount()
-		StructureKind.CHURCH, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR:
-			Vantage.fall_all(self)
-		StructureKind.AMMO_CACHE:
-			_cook_off()
-		StructureKind.BRIDGE:
-			StructureBridges.bridge_down(self)
-			return
-		StructureKind.WRECK:
-			_obliterate()
-			return
-	if skind == StructureKind.TREE:
-		# blown over, away from the blast
-		var away := Defs.flat(position - hit_from) if hit_from != Vector3.INF else Vector3.ZERO
-		var fy := Defs.yaw_of(away) if away.length() > 0.2 else world.rng.randf() * TAU
-		world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 8])
-		world.fx_event([Fx.TREE_FALL, position, fy, eid, variant])
-		world.despawn(self)
-		return
-	if skind in [StructureKind.HOUSE_WALL, StructureKind.ROOF]:
-		house_dark()  # a wall down or the roof gone: the rest of the house goes dark
-	if not quiet:
-		world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 14])
-	# (a house's walls are built in lengths of under 3 m, each one a wall that
-	# comes down in its own heap; anything else that small isn't worth one)
-	if not quiet and (size.x > 3.0 or (skind == StructureKind.HOUSE_WALL and size.x > 1.5)) and skind in [StructureKind.HOUSE_WALL, StructureKind.TALL_WALL, StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.CONCRETE_WALL, StructureKind.MEDIC_TENT, StructureKind.CHURCH]:
-		if skind != StructureKind.MEDIC_TENT:
-			# (masonry doesn't go up in a flash when it falls: it comes down in
-			# a cloud of its own dust)
-			# (a house wall's size.y names its colours: it's a storey high)
-			_collapse_dust(Vector3(size.x, 3.0 if skind == StructureKind.HOUSE_WALL else _vis_height(), size.z) * 0.5)
-		var rub := Vector3(size.x * 0.8, _rubble_of(), 1.6 if size.z < 2.0 else size.z * 0.6)
-		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": rub})
-	if team >= 0 and is_player_building():
-		world.send_msg(team, "alert", "%s destroyed at %s." % [display_name(), Defs.grid_ref(position)], position)
-	if skind == StructureKind.HOUSE_WALL:
-		_bring_down_floors()
-	world.despawn(self)
+	StructureRuin.finish_toss(self)
 
 
 ## A house wall knocked out brings down the storey drawn over it, and the
 ## roof that carries it, rather than leave them standing on air.
 func _bring_down_floors(rammed := false) -> void:
-	for st: Structure in world.structures_near(position, 16.0):
-		if st.gone or st.skind != StructureKind.ROOF:
-			continue
-		var half := Vector2(st.size.x * 0.5 + 0.3, st.size.z * 0.5 + 0.3)
-		if not Defs.point_in_obb(Vector2(position.x, position.z), Vector2(st.position.x, st.position.z), half, st.yaw):
-			continue
-		if rammed or st.size.y > BuildingStoreys.GROUND + 0.5 or st._walls_gone(half):
-			st.call_deferred("_fall_in", rammed)
+	StructureRuin.bring_down_floors(self, rammed)
 
 
 ## (server, a single storey's roof) Another of the walls under it is down:
 ## with a third of them gone it has too little left to stand on, and falls in.
-var _walls_lost := 0
-var _walls_had := 0
+var walls_lost := 0
+var walls_had := 0
 
 
 func _walls_gone(half: Vector2) -> bool:
-	if _walls_had == 0:
-		for w: Structure in world.structures_near(position, maxf(size.x, size.z)):
-			if w.skind == StructureKind.HOUSE_WALL and not w.gone and Defs.point_in_obb(Vector2(w.position.x, w.position.z), Vector2(position.x, position.z), half, yaw):
-				_walls_had += 1
-	_walls_lost += 1
-	return _walls_lost >= maxi(3, ceili(_walls_had * 0.34))
+	return StructureRuin.walls_gone(self, half)
 
 
 ## A roof (and the storey under it) falling in: the debris, and it's gone.
 func _fall_in(rammed := false) -> void:
-	if gone:
-		return
-	world.stat("storey_fell")
-	world.fx_event([Fx.DEBRIS, position + Vector3(0, size.y * 0.5, 0), _main_color(), 18])
-	if rammed:
-		world.fx_event([Fx.SOUND, "thud", position])
-	# the floors and the roof crash down inside the walls, and the dust of it
-	# all boils up out of the shell
-	_collapse_dust(Vector3(size.x * 0.5, size.y * 0.5, size.z * 0.5))
-	world.despawn(self)
-
-
-## The dust of it coming down (Fx.COLLAPSE), from the middle of the box
-## `half` (half extents) it filled.
-func _collapse_dust(half: Vector3) -> void:
-	world.stat("collapse_dust")
-	world.fx_event([Fx.COLLAPSE, position + Vector3(0, half.y, 0), half, yaw, _main_color()])
+	StructureRuin.fall_in(self, rammed)
 
 
 ## The storeys under the roof of a house that has them (its eaves above the
@@ -1927,7 +1716,7 @@ func _razed() -> void:
 	var old := team
 	world.stat("fob_razed")
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 18])
-	_collapse_dust(Vector3(size.x, _vis_height(), size.z) * 0.5)
+	StructureRuin.collapse_dust(self, Vector3(size.x, _vis_height(), size.z) * 0.5)
 	world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": Vector3(size.x * 0.8, 0.0, size.z * 0.6)})
 	world.despawn(self)
 	world.rules.fob_razed(self, old)
@@ -2352,7 +2141,7 @@ func burned_down() -> void:
 	var box := _fire_box()
 	world.fx_event([Fx.BURNT_OUT, to_global(box[0]), box[1], yaw])
 	world.stat("burnt_down")
-	_destroyed(true)
+	StructureRuin.destroyed(self, true)
 
 
 ## (server) Burnt out, and what's left still stands: a tree's bare black snag,
@@ -2715,61 +2504,13 @@ var _glow_set := -1.0
 ## and arrives in _vehicle_ready. Burning out, or while the world loads, it's
 ## built at once.
 func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> void:
-	var started := Time.get_ticks_usec()
-	var look_v := VehicleModels.look(kind, vteam, vseed, is_burnt)
-	var k := VehicleModels.stocked(look_v) if look_v != "" else null
-	_made("vehicle copied", started)
-	var how := "copied"
-	if k == null:
-		if _streamed and world != null and world.loaded and world.structure_view != null:
-			# (one that can't be shared, a tractor or a van whose seed shapes more
-			# than its paint, is built over the frames too, under a key of its own
-			# that never goes into the stock: built in the frame, it was 40-95 ms.
-			# A battle's wreck too: built in the frame, each vehicle knocked out
-			# was a frame of 75-160 ms; meanwhile the vehicle she was stands in.)
-			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look_v if look_v != "" else "#%d" % eid, skind == StructureKind.WRECK)
-			how = "queued"
-			if skind == StructureKind.WRECK:
-				_borrow_hulk(int(wreck_finish.get("seed", -1)))
-		else:
-			k = VehicleModels.build(kind, vteam, vseed, is_burnt, skind == StructureKind.WRECK)
-			VehicleModels.stock(look_v, k)
-			how = "built"
-	if k != null:
-		var dressed := Time.get_ticks_usec()
-		_dress_vehicle(k)
-		_made("dressed", dressed)
-	if OS.has_environment("FL_DEBUG_MODELS"):
-		print("MODELBUILD %s %s eid=%d at %.0f,%.0f %s %.1f ms" % [skind, look_v if look_v != "" else kind, eid, position.x, position.z, how, (Time.get_ticks_usec() - started) / 1000.0])
+	StructureHulk.vehicle_model(self, kind, vteam, vseed, is_burnt)
 
 
 ## (view) The model of the vehicle a wreck was, standing in for the wreck's
 ## own while that is built over the next frames (Vehicle.model, taken from the
 ## vehicle cleared away: World.gone_entity). Freed when the wreck's arrives.
 var _stand_in: Node3D
-
-
-func _borrow_hulk(vehicle_eid: int) -> void:
-	var v := world.gone_entity(vehicle_eid) as Vehicle if vehicle_eid >= 0 else null
-	if v == null or not is_instance_valid(v.model):
-		return
-	var hulk := v.model
-	var at := v.transform * hulk.transform  # (the vehicle is out of the tree, under the world as before)
-	v.model = null
-	hulk.get_parent().remove_child(hulk)
-	world.add_child(hulk)
-	hulk.transform = at
-	hulk.visible = true
-	_stand_in = hulk
-	# (it went up a moment ago: blackened already, never her clean paint)
-	if world.fx and world.fx.vfx:
-		var burnt_v := world.fx.vfx.char_material()
-		burnt_v.set_shader_parameter("amount", 0.85)
-		burnt_v.set_shader_parameter("glow", 0.6)
-		for mi: MeshInstance3D in hulk.find_children("*", "MeshInstance3D", true, false):
-			mi.material_overlay = burnt_v
-	# (should the build be given up, the stand-in still goes)
-	world.get_tree().create_timer(4.0).timeout.connect(_drop_stand_in)
 
 
 func _drop_stand_in() -> void:
@@ -2780,56 +2521,14 @@ func _drop_stand_in() -> void:
 
 ## (view) The vehicle model built for it over the last frames (see _vehicle_model).
 func _vehicle_ready(k: VehicleModels) -> void:
-	_drop_stand_in()
-	_dress_vehicle(k)
-	# (charred while it waited: the char goes on what has arrived)
-	_char_mats.clear()
-	if _char > 0.0 or burn > 0.0:
-		_apply_char(maxf(burn, 0.0))
+	StructureHulk.vehicle_ready(self, k)
 
 
 ## The model under `model`, and a wreck laid as it fell: the turret where it
 ## stopped or knocked askew, a helicopter broken up (see WreckModel.break_up), burnt out
 ## where it lay (WreckModel.ruin).
 func _dress_vehicle(wk: VehicleModels) -> void:
-	model.add_child(wk.root)
-	if skind != StructureKind.WRECK:
-		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = eid * 7919 + variant  # (as _build_model's)
-	var blown := false
-	if wk.turret and is_finite(wreck_turret_yaw):
-		wk.pose_skirts(bent_skirts)
-		wk.turret.rotation.y = wreck_turret_yaw
-		if wk.gun_mount:
-			wk.gun_mount.rotation.x = -0.095
-		blown = turret_off
-	elif wk.turret:
-		wk.turret.rotation = Vector3(rng.randf_range(-0.12, 0.08), rng.randf_range(-1.4, 1.4), rng.randf_range(-0.08, 0.08))
-		# (an old hulk on the map: some had theirs blown off)
-		blown = turret_off or (vk == "" and rng.randf() < 0.3)
-	if not is_finite(wreck_turret_yaw):
-		wk.root.rotation.z = rng.randf_range(-0.04, 0.04)
-	if wk.engine_deck.is_finite():
-		_wreck_engine_deck = wk.root.transform * wk.engine_deck
-	if blown:
-		_burn_source = wk.root.transform * (WreckModel.in_root(wk, wk.turret).origin + Vector3(0, 0.3, 0))  # (the ammunition went up under it)
-	var lost := 0
-	var at := Time.get_ticks_usec()
-	if wk.rotor and _heli_wreck():
-		lost = WreckModel.break_up(self, wk, rng)
-	WreckModel.ruin(self, wk, rng, lost)
-	_made("ruin", at)
-	if blown:
-		at = Time.get_ticks_usec()
-		WreckModel.blow_turret(self, wk, rng)
-		_made("turret blown", at)
-	_wk = wk
-	_battered = 0
-	if batter > 0:
-		at = Time.get_ticks_usec()
-		_batter_view(false)
-		_made("battered", at)
+	StructureHulk.dress(self, wk)
 
 
 ## (view) Lays the char (and the glow of the embers in it) over the model:
