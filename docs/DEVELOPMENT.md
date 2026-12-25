@@ -1179,7 +1179,8 @@ launcher lowers it again). On Windows the hidden window lives on a desktop of it
 (CreateDesktop): the graphics card draws it as usual, but nothing appears on screen or in the taskbar and it never
 takes the focus or sees the keyboard and mouse. An off-screen `--position` can't do that (Godot pulls the window
 back onto a screen and focuses it), nor can `--wid` (the window shows for a second before it's parented). Linux
-uses `xvfb-run` when it's installed, macOS Godot's `--embedded`; `--window minimized` is the older fallback, a
+uses `xvfb-run` when it's installed, macOS Godot's `--embedded` through
+`tools/mac_hidden.py`, which stands in for the editor it expects; `--window minimized` is the older fallback, a
 minimized, unfocusable window that `--offscreen` moves off the desktop.
 
 `web` needs a project setting (`force_vertex_shading`) that has no command-line switch, so it runs from a shadow

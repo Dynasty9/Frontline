@@ -98,6 +98,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import machine_queue  # noqa: E402
+import mac_hidden  # noqa: E402
 
 # the fallback hidden window: start minimized and unfocusable (main.gd's --offscreen moves it away)
 MINIMIZED_OVERRIDE = """[display]
@@ -561,7 +562,7 @@ def _command(a: argparse.Namespace, prof: dict, godot: str, game: list[str]) -> 
 	minimized = hidden and a.window == "minimized"
 	if hidden and not minimized and os.name != "nt":
 		if sys.platform == "darwin":
-			engine += ["--embedded", "--debug", "--ignore-error-breaks"]
+			engine += mac_hidden.args(f"{w}x{h}")
 		elif shutil.which("xvfb-run"):
 			prefix = ["xvfb-run", "-a", "-s", f"-screen 0 {w}x{h}x24"]
 		else:
