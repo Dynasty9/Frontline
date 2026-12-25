@@ -1231,10 +1231,10 @@ row_api!(SquadBody, squads, [
 
     /// How many of `squads` (the Squads of its side, itself among them) have
     /// their middle within `reach` of `at` on the ground, not routed and with
-    /// someone still standing, up to three. Their middles are kept for the
-    /// rest of the tick, as `middle` keeps one: every one that could count is
-    /// worked out, three friends found or not, so that what a squad's middle
-    /// is later in the tick doesn't hang on who its neighbours were.
+    /// someone still standing, up to three. A squad's middle is worked out
+    /// when it thinks, twice a second, and that one does here: only a middle
+    /// older than a second is worked out again. (Working out every squad's
+    /// each tick was 0.1 ms of it with 480 men.)
     #[func]
     fn friends_near(&self, squads: VarArray, at: Vector3, reach: f64, time: f64) -> i32 {
         let me = self.row.slot;
@@ -1248,9 +1248,17 @@ row_api!(SquadBody, squads, [
                 if o == me || t.squads[o].routed || !t.men_of(o).any(|m| m.life == LIFE_ALIVE) {
                     continue;
                 }
-                let c = t.middle(o, time, Vector3::ZERO);
-                if n < 3 && f64::from(flat_len(c - at)) < reach {
+                let kept = &t.squads[o];
+                let c = if (0.0..=1.0).contains(&(time - kept.middle_t)) {
+                    kept.middle
+                } else {
+                    t.middle(o, time, Vector3::ZERO)
+                };
+                if f64::from(flat_len(c - at)) < reach {
                     n += 1;
+                    if n == 3 {
+                        break;
+                    }
                 }
             }
             n

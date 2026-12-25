@@ -216,49 +216,67 @@ func centroid() -> Vector3:
 # --- knowledge ------------------------------------------------------------------------
 
 func report(e: Entity) -> void:
-	if e == null or e.gone:
+	if e != null and not e.gone:
+		_report_at(e, e.position, world.time)
+
+
+## Tells each of these squads of an enemy, as a shot does that gives its firer
+## away to every squad about.
+static func report_to(squads: Array[Squad], e: Entity) -> void:
+	if e == null or e.gone or squads.is_empty():
 		return
-	var fresh := not known.has(e.eid)
-	if fresh:
+	var at := e.position
+	var now := squads[0].world.time
+	for sq in squads:
+		sq._report_at(e, at, now)
+
+
+func _report_at(e: Entity, at: Vector3, now: float) -> void:
+	if _combat_cache_t != now or not _combat_cache:
+		_set_combat(now, true)
+	var id := e.eid
+	if _tp_stale:
+		_note_new(e, at, now)
+		return
+	# (where he is in the flat copy: a sweep closes its gaps by moving the
+	# later contacts up without noting each one's new place (_forget_now),
+	# so he is never further down than noted: look back from there)
+	var noted: int = _tp_idx.get(id, -1)
+	if noted < 0:
+		_note_new(e, at, now)
+		_newest_t = now
+		_tp_floor = minf(_tp_floor, now)
+		_tp_idx[id] = _tp_t.size()
+		_tp_e.append(e)
+		_tp_id.append(id)
+		_tp_pos.append(at)
+		_tp_t.append(now)
+		return
+	var index := mini(noted, _tp_id.size() - 1)
+	while _tp_id[index] != id:
+		index -= 1
+	if index != noted:
+		_tp_idx[id] = index
+	# Most reports are of a man it knows of already: only where and when are
+	# news, and they go into the entry he has.
+	var k: Dictionary = known[id]
+	k.pos = at
+	k.t = now
+	_newest_t = now
+	_tp_pos[index] = at
+	_tp_t[index] = now
+	if not is_same(_tp_e[index], e):
+		k.e = e
+		_tp_e[index] = e
+
+
+## A contact's entry in `known`, made afresh.
+func _note_new(e: Entity, at: Vector3, now: float) -> void:
+	if not known.has(e.eid):
 		_briefing_t = -1.0
 		_buildings_t = -1.0
 		e.reported = true  # (so World.despawn counts it when it goes)
-	var now := world.time
-	var at := e.position
-	if _combat_cache_t != now or not _combat_cache:
-		_set_combat(now, true)
-	# Two men can spot the same enemy in a tick. Keep the second report
-	# when he has moved between their turns.
-	var index := -1
-	if not fresh and not _tp_stale:
-		# (where he is in the flat copy: a sweep closes its gaps by moving the
-		# later contacts up without noting each one's new place (_forget_now),
-		# so he is never further down than noted: look back from there)
-		var noted: int = _tp_idx[e.eid]
-		index = mini(noted, _tp_id.size() - 1)
-		while _tp_id[index] != e.eid:
-			index -= 1
-		if index != noted:
-			_tp_idx[e.eid] = index
-		if _tp_t[index] == now and _tp_pos[index] == at and _tp_e[index] == e:
-			return
 	known[e.eid] = {"e": e, "pos": at, "t": now}
-	if _tp_stale:
-		return
-	_newest_t = now
-	# (a new contact goes last in `known`, as here; one seen again keeps its place)
-	if fresh:
-		_tp_floor = minf(_tp_floor, now)
-		_tp_idx[e.eid] = _tp_t.size()
-		_tp_e.append(e)
-		_tp_id.append(e.eid)
-		_tp_pos.append(at)
-		_tp_t.append(now)
-	else:
-		_tp_e[index] = e
-		_tp_pos[index] = at
-		_tp_t[index] = now
-
 
 
 func report_pos(p: Vector3) -> void:
@@ -1110,6 +1128,13 @@ func tick(dt: float) -> void:
 
 ## Men freed, despawned or moved to another squad come off its roll.
 func _drop_departed() -> void:
+	var gone := false
+	for m in members:
+		if not is_instance_valid(m) or m.gone or m.squad != self:
+			gone = true
+			break
+	if not gone:
+		return
 	var keep: Array[Soldier] = []
 	for m in members:
 		if is_instance_valid(m) and not m.gone and m.squad == self:

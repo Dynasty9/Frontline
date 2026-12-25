@@ -304,9 +304,46 @@ func test_reports_follow_a_man_who_moves_between_two_looks_in_a_tick() -> void:
 	man.position = Vector3(3, 0, 4)
 	squad.report(man)
 	eq(squad.known[man.eid].pos, man.position, "a move in the same tick is reported")
-	eq(first.pos, Vector3.ZERO, "the earlier report is still a snapshot")
+	check(is_same(first, squad.known[man.eid]), "in the entry he has")
 	world.time += 1.0
 	squad.report(man)
 	eq(squad.last_known_near(man.position, 1.0, 0.1).t, world.time, "a later sighting renews the time")
 	man.free()
+	world.free()
+
+
+## A shot tells every squad about of its firer in one call.
+func test_one_call_tells_several_squads() -> void:
+	var world := World.new()
+	world.time = 10.0
+	var squads: Array[Squad] = []
+	for i in 6:
+		var squad := Squad.new()
+		squad.world = world
+		squads.append(squad)
+	var men: Array[Soldier] = []
+	for i in 4:
+		var man := Soldier.new()
+		man.world = world
+		man.eid = i + 1
+		men.append(man)
+	for step in 12:
+		world.time += 0.3
+		var man := men[step % 4]
+		man.position = Vector3(step, 0, 0)
+		man.gone = step == 7
+		Squad.report_to(squads.slice(0, 3), man)
+		for squad in squads.slice(3):
+			squad.report(man)
+		if step % 5 == 4:
+			for squad in squads:
+				squad._forget_stale_contacts()
+	for squad in squads:
+		eq(squad.known, squads[3].known, "the same contacts as squads told one by one")
+	eq(squads[0].known.size(), 4, "every man known")
+	eq(squads[0].known[4].pos, Vector3(11, 0, 0), "where he was last seen")
+	Squad.report_to([], men[0])
+	Squad.report_to(squads, null)
+	for man in men:
+		man.free()
 	world.free()
