@@ -67,7 +67,7 @@ const HAZE_SPAN := 2500.0
 ## How far past the camera's focus the ground stays clear (m), by mood
 ## (otherwise CLEAR_REACH_ELSE): in rain, snow and haze the weather itself
 ## is in the air close by.
-const CLEAR_REACH := {"rain": 40.0, "rain_dusk": 40.0, "rain_night": 40.0, "snow": 80.0, "hazy": 120.0, "sandstorm": 45.0, "sand_dusk": 35.0}
+const CLEAR_REACH := {"rain": 40.0, "rain_dusk": 40.0, "rain_night": 40.0, "snow": 80.0, "hazy": 120.0, "sandstorm": 45.0, "sand_dusk": 45.0}
 const CLEAR_REACH_ELSE := 300.0
 ## Moods whose air really does hide what's beyond the battlefield in view: how
 ## far past the clear reach the fog closes in (m), and how much of what's there
