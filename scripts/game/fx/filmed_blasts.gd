@@ -117,6 +117,10 @@ func _ground_tint(p: Vector3) -> Color:
 	return GROUND[gunfx.ground_kind(p)] if gunfx else GROUND[GunFx.LOAM]
 
 
+func _fog() -> FogView:
+	return vfx.world.fog if vfx.world else null
+
+
 ## A spent surface, a new one while there is room, else the oldest showing.
 func _take() -> BlastFlipbooks.Blast:
 	var oldest: BlastFlipbooks.Blast = null
@@ -140,6 +144,10 @@ func _take() -> BlastFlipbooks.Blast:
 	fresh.material = ShaderMaterial.new()
 	fresh.material.shader = _shader
 	fresh.material.set_shader_parameter("wind", Fires.WIND)
+	if _fog():
+		fresh.material.set_shader_parameter("sight_tex", _fog().sight_tex)
+		fresh.material.set_shader_parameter("sight_origin", -MapDims.HALF - FogView.MARGIN)
+		fresh.material.set_shader_parameter("sight_span", FogView.span())
 	var above: Array[Texture2D] = _maps[OVER]
 	fresh.material.set_shader_parameter("over_color", above[0])
 	fresh.material.set_shader_parameter("over_shape", above[1])
@@ -180,6 +188,7 @@ func apply_lighting() -> void:
 
 func _process(dt: float) -> void:
 	_clock += dt
+	var fog := _fog()
 	for b: BlastFlipbooks.Blast in _pool:
 		if b.mesh.visible:
 			var age := _clock - b.start
@@ -187,3 +196,5 @@ func _process(dt: float) -> void:
 				b.mesh.visible = false
 			else:
 				b.material.set_shader_parameter("age", age)
+				if fog:
+					fog.tell(b.material)

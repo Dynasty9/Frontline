@@ -34,6 +34,14 @@ uniform float sun_energy = 1.5;
 uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
 uniform float amb_energy = 0.6;
 uniform vec3 wind = vec3(0.6, 0.0, 0.25);
+// The fog of war (FogView) is laid over the picture last, by the ground behind
+// each pixel: a tall column would be dark up to the horizon and bright above it.
+uniform sampler2D sight_tex : hint_default_white, filter_linear, repeat_disable;
+uniform float sight_origin = -500.0;
+uniform float sight_span = 1000.0;
+uniform vec3 sight_shade : source_color = vec3(1.0);
+uniform float sight_strength = 0.0;
+varying flat vec3 v_shade; // what the fog of war leaves of the light where it stands
 varying vec3 v_relative;
 varying vec3 v_sun; // the way to the sun, in the film's own frame
 varying flat vec2 v_frame; // which frame, and how thin it has gone
@@ -62,7 +70,14 @@ vec4 frame_box(sampler2D boxes, float frame) {
 	return vec4(min(a.xy, b.xy), max(a.zw, b.zw));
 }
 
+vec3 war_fog(vec2 at) {
+	vec2 uv = (at - sight_origin) / sight_span;
+	float seen = clamp(uv, 0.0, 1.0) == uv ? textureLod(sight_tex, uv, 0.0).r : 0.0;
+	return mix(vec3(1.0), sight_shade, (1.0 - smoothstep(0.1, 0.9, seen)) * sight_strength);
+}
+
 void vertex() {
+	v_shade = war_fog(MODEL_MATRIX[3].xz);
 	float shot = age * rate;
 	float frame = shot < PLAIN ? shot : PLAIN + (shot - PLAIN) * (63.0 - PLAIN) / (duration * rate - PLAIN);
 	v_frame = vec2(min(frame, 63.0), 1.0 - smoothstep(fade_start, 1.0, age / duration));
@@ -174,8 +189,9 @@ void fragment() {
 	// its thin edges glow with a sun behind them)
 	float wrap = clamp(dot(facing, v_sun) * 0.6 + 0.4, 0.0, 1.0);
 	float through = max(-v_sun.z, 0.0) * (1.0 - alpha) * 0.7;
-	vec3 stuff = film.rgb * mix(tint, vec3(1.0), fire);
-	vec3 color = stuff * (sun_col * sun_energy * (0.25 + 1.5 * wrap * wrap + through) + amb_col * amb_energy * (1.1 + 0.5 * facing.y));
+	// (the clips' deepest folds are pure black, darker than any earth is)
+	vec3 stuff = (film.rgb + vec3(0.01, 0.008, 0.006) * (1.0 - fire * 0.6)) * mix(tint, vec3(1.0), fire);
+	vec3 color = stuff * (sun_col * sun_energy * (0.25 + 1.5 * wrap * wrap + through) + amb_col * amb_energy * (1.5 + 0.5 * facing.y));
 	vec3 lights = v_air * 0.7;
 	if (v_top_col.r + v_top_col.g + v_top_col.b > 1e-3) {
 		vec3 to = v_top.xyz - v_world;
@@ -197,6 +213,14 @@ void fragment() {
 	float white = flash * smoothstep(0.55, 0.85, min(film.r, film.g)) * (1.0 - smoothstep(4.0, 9.0, age * rate) * (1.0 - fire));
 	float flame = max(fire * smoothstep(0.02, 0.22, film.r - film.b), white);
 	color = mix(color, film.rgb * vec3(1.0, 0.86, 0.6) * mix(1.6, 2.9, smoothstep(0.3, 0.95, film.g)), flame);
+	if (depth > 1e-7 && depth < 0.9999999) {
+		vec3 behind = (INV_VIEW_MATRIX * vec4(scene.xyz / scene.w, 1.0)).xyz;
+		// (the hills past the map's edge are left out of it, as FogView leaves them)
+		vec2 past = abs(behind.xz) - vec2(sight_origin + sight_span - 128.0);
+		float hill = step(0.0, max(past.x, past.y)) * smoothstep(16.0, 34.0, behind.y - v_world.y + v_relative.y);
+		color /= mix(war_fog(behind.xz), vec3(1.0), hill);
+	}
+	color *= v_shade;
 	// (soft against whatever stands in it: the cloud is as deep as it is thick)
 	float half_depth = deepest * (0.25 + 0.75 * sqrt(alpha));
 	float shown = smoothstep(-half_depth, half_depth, separation) * past_cover(v_relative);
