@@ -96,7 +96,6 @@ pub(crate) struct Grid {
     solid: Vec<bool>,
     ways: Vec<u8>, // the neighbours it can be left for (a bit each, as AROUND lists them)
     g: Vec<f32>,   // the cost of the way found here so far (or UNREACHED, or CLOSED)
-    reached: Vec<f32>, // (flood's)
     prev: Vec<u32>,
     slot: Vec<u32>, // where in `open` it is (Godot looks for it; the same place, found at once)
     open: Vec<Open>,
@@ -141,7 +140,6 @@ impl Grid {
             solid: vec![true; n],
             ways: vec![0; n],
             g: vec![UNREACHED; n],
-            reached: vec![UNREACHED; n],
             prev: vec![0; n],
             slot: vec![0; n],
             open: Vec::with_capacity(n),
@@ -262,7 +260,7 @@ impl Grid {
 
     /// The cost of the way AStarGrid2D finds from a to b (two of the
     /// cluster's cells, as `at` numbers them), or NO_WAY.
-    fn cost(&mut self, a: usize, b: usize) -> f64 {
+    pub(crate) fn cost(&mut self, a: usize, b: usize) -> f64 {
         if self.watch {
             self.read.fill(0);
         }
@@ -294,35 +292,9 @@ impl Grid {
     /// AStarGrid2D._solve from a to b (a != b, both open): whether it
     /// reaches b, the way back from it in `prev`.
     fn solve(&mut self, a: usize, b: usize) -> bool {
-        self.spread_from::<false>(a, b)
-    }
-
-    /// What it costs from the open cell a to every cell of the cluster, by
-    /// one search that goes on until there's nowhere left: ask `reached`.
-    pub(crate) fn flood(&mut self, a: usize) {
-        self.reached.fill(UNREACHED);
-        self.spread_from::<true>(a, 0);
-    }
-
-    /// The cost of getting to cell b, as the last flood found it, or NO_WAY.
-    pub(crate) fn reached(&self, b: usize) -> f64 {
-        let cost = self.reached[b];
-        if cost == UNREACHED {
-            NO_WAY
-        } else {
-            f64::from(cost)
-        }
-    }
-
-    /// solve, or with ALL flood (b is then the rim's first cell, never reached).
-    #[inline(always)]
-    fn spread_from<const ALL: bool>(&mut self, a: usize, b: usize) -> bool {
         let w = self.wide;
         let (bx, by) = self.place(b);
         let left_from = |x: i32, y: i32| -> f32 {
-            if ALL {
-                return 0.0;
-            }
             let dx = (bx - x).abs() as f32;
             let dy = (by - y).abs() as f32;
             OCTILE * dx.min(dy) + dx.max(dy)
@@ -342,9 +314,6 @@ impl Grid {
             self.pop_heap();
             let g = self.g[p];
             self.g[p] = CLOSED;
-            if ALL {
-                self.reached[p] = g;
-            }
             if self.watch {
                 self.mark(p);
             }

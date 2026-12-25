@@ -295,14 +295,14 @@ impl Tools {
     fn costs(&mut self, frozen: &Frozen, job: &Job, at: Vector2i, near: &[i64]) -> Vec<f64> {
         let (ground, graph) = (&*frozen.ground, &*frozen.graphs[job.graph]);
         self.load(ground, job.kind, ground.square(at));
-        self.grid.flood(self.at(at));
+        let from = self.at(at);
         let each = near.iter().map(|&id| {
             let Some(p) = graph.position(id) else {
                 return -1.0; // (gone from the graph)
             };
             // (the graph's places are counted from the map's corner)
-            self.grid
-                .reached(self.at(Vector2i::new(p.x as i32, p.z as i32)))
+            let to = self.at(Vector2i::new(p.x as i32, p.z as i32));
+            self.grid.cost(from, to)
         });
         each.collect()
     }

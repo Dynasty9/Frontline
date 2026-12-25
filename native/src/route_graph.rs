@@ -930,16 +930,23 @@ impl Graph {
             .map(|p| p.position)
     }
 
-    /// What going from (or to) an end by its entrance `near` costs, as
-    /// link_end's point between the two makes it: that point's own half, and
-    /// the half that weighs what is stepped onto (`onto`).
-    fn end_cost(at: Vector3, near: &Point, cost: f64, by: f64, onto: f64) -> f64 {
-        let length = at.distance_to(near.position) as f64;
+    /// An end joined to its entrance `near`, as link_end joins them by a point
+    /// halfway: what going from the end to the entrance costs, what coming
+    /// from the entrance to the end does, and that point's ratio (`ratio_of`).
+    /// The same sums in the same order, as many ways cost the same to the bit
+    /// and the least difference picks another of them.
+    fn end_link(end: &End, near: &Point, cost: f64) -> (f64, f64, f64) {
+        let length = end.at.distance_to(near.position) as f64;
         if length < 0.5 {
-            return length * onto;
+            return (length * near.weight, length * end.by, f64::INFINITY);
         }
-        let weight = (2.0 * cost / length - 1.0).clamp(0.05, 60.0);
-        length * 0.5 * (weight * by + onto)
+        let weight = (2.0 * cost / length - 1.0).clamp(0.05, 60.0) * end.by;
+        let mid = (end.at + near.position) * 0.5;
+        let from_end = end.at.distance_to(mid) as f64;
+        let from_near = near.position.distance_to(mid) as f64;
+        let out = from_end * weight + from_near * near.weight;
+        let back = from_near * weight + from_end * end.by;
+        (out, back, out.min(back) / length)
     }
 
     /// path_between's search without putting anything in the graph, so many
@@ -965,27 +972,29 @@ impl Graph {
         if self.parts_fresh && !starts.iter().any(|e| part(&goals, self.part[e.0])) {
             return None;
         }
-        // the ways onto the goal, and what is left at the least (see `ratio`)
+        let link = |end: &End, ends: &[(usize, f64)]| -> Vec<(usize, (f64, f64, f64))> {
+            let join = |&(i, cost): &(usize, f64)| {
+                (
+                    i,
+                    Self::end_link(end, self.points[i].as_ref().unwrap(), cost),
+                )
+            };
+            ends.iter().map(join).collect()
+        };
+        let (first, last) = (link(from, &starts), link(to, &goals));
+        // what is left costs this much a metre at the least (see `ratio`: the
+        // ends' links count too, and an entrance linked to one is stepped onto)
         let goal = self.points.len();
-        let mut per_metre = self.floor.min(to.by);
-        let mut last: Vec<(usize, f64)> = Vec::with_capacity(goals.len());
-        for &(near, cost) in &goals {
-            let point = self.points[near].as_ref().unwrap();
-            let cost = Self::end_cost(to.at, point, cost, to.by, to.by);
-            let length = to.at.distance_to(point.position) as f64;
-            if length > 0.0 {
-                per_metre = per_metre.min(cost / length);
-            }
-            // (never passed through here, so stepped onto at its own weight)
-            per_metre = per_metre.min(point.weight);
-            last.push((near, cost));
+        let mut per_metre = self.floor.min(from.by).min(to.by);
+        for &(near, (_, _, ratio)) in first.iter().chain(&last) {
+            let weight = self.points[near].as_ref().unwrap().weight;
+            per_metre = per_metre.min(ratio).min(weight);
         }
         let left = |at: Vector3| at.distance_to(to.at) as f64 * per_metre;
         s.ready(goal + 1);
-        for &(near, cost) in &starts {
-            let point = self.points[near].as_ref().unwrap();
-            let cost = Self::end_cost(from.at, point, cost, from.by, point.weight);
-            s.reach(near, cost, FROM_START, None, left(point.position));
+        for &(near, (cost, _, _)) in &first {
+            let at = self.points[near].as_ref().unwrap().position;
+            s.reach(near, cost, FROM_START, None, left(at));
         }
         let mut steps = 0;
         while let Some(step) = s.open.pop() {
@@ -999,7 +1008,7 @@ impl Graph {
             if step.index == goal {
                 return Some(self.way_back(s, goal, cluster));
             }
-            for &(_, cost) in last.iter().filter(|l| l.0 == step.index) {
+            for &(_, (_, cost, _)) in last.iter().filter(|l| l.0 == step.index) {
                 s.reach(goal, step.cost + cost, step.index, None, 0.0);
             }
             for &(neighbour, distance) in &self.points[step.index].as_ref().unwrap().edges {
@@ -1008,7 +1017,7 @@ impl Graph {
                 let mut cost = step.cost + distance * point.weight;
                 let mut via = None;
                 let mut at = point.position;
-                if point.edges.len() == 2 && !last.iter().any(|l| l.0 == neighbour) {
+                if point.edges.len() == 2 && !first.iter().chain(&last).any(|l| l.0 == neighbour) {
                     let &(other, length) = point.edges.iter().find(|e| e.0 != step.index).unwrap();
                     let other_point = self.points[other].as_ref().unwrap();
                     next = other;

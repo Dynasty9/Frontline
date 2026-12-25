@@ -71,11 +71,16 @@ func test_routes_searched_for_between_ticks_are_the_scripts_routes() -> void:
 	var routes := 0
 	var none := 0
 	var blocked := 0
+	var same := 0
+	var same_blocked := 0
 	var planned := 0.0
 	var scripted := 0.0
 	for turn in 30:
 		for i in 8:
 			_lay(nav, Vector2i(rng.randi_range(0, SIDE - 1), rng.randi_range(0, SIDE - 1)), rng.randf() < 0.6, 1.0)
+		for i in 14:  # (and one walled yard, with no way in or out)
+			for c: Vector2i in [Vector2i(20 + i, 20), Vector2i(20 + i, 33), Vector2i(20, 20 + i), Vector2i(33, 20 + i)] as Array[Vector2i]:
+				_lay(nav, c, true, 1.0)
 		if turn % 3 == 1:
 			var dm := PackedFloat32Array()
 			dm.resize(HNav.NCC)
@@ -114,17 +119,19 @@ func test_routes_searched_for_between_ticks_are_the_scripts_routes() -> void:
 			var g := nav.veh if q[2] else nav.inf
 			if g.is_point_solid(nav.cell_of(unit.position)):
 				blocked += 1
-				continue  # (either may set off by another free cell)
+				same_blocked += int(route == theirs)
+				continue
 			var prev := unit.position
 			for p in route:
 				if not nav._line_free(prev, p, q[2]) and nav.cell_of(prev) != nav.cell_of(p) and prev.distance_to(p) > 1.8:
 					check(false, "turn %d: a leg that can't be walked, %s to %s" % [turn, prev, p])
 					return
 				prev = p
+			same += int(route == theirs)
 			planned += _cost(nav, unit.position, route, g)
 			scripted += _cost(nav, unit.position, theirs, g)
-	print("ROUTE_PLANNER %d routes, %d with no way, %d from a blocked cell, cost %.1f against %.1f" % [routes, none, blocked, planned, scripted])
-	check(routes - none > 1000 and blocked > 100, "Enough of each kind to tell")
+	print("ROUTE_PLANNER %d routes, %d with no way, %d from a blocked cell (%d the same), %d others the same, cost %.1f against %.1f" % [routes, none, blocked, same_blocked, same, planned, scripted])
+	check(routes - none > 1000 and blocked > 100 and none > 10, "Enough of each kind to tell")
 	check(absf(planned / scripted - 1.0) < 0.005, "The routes cost what the scripts' do")
 	for unit in units:
 		unit.free()
@@ -182,10 +189,7 @@ func test_an_order_given_or_called_off_meanwhile_drops_the_old_route() -> void:
 	nav.send_paths()
 	nav.request_path(unit, Vector3(40, 0, -40), false, -1, 0.0, func(_p: PackedVector3Array) -> void: got.append("new"))
 	nav.take_paths()
-	check(got.is_empty(), "A route he no longer wants isn't given to him")
-	nav.send_paths()
-	nav.take_paths()
-	eq(got, ["new"] as Array[String], "His new one comes the tick after")
+	eq(got, ["new"] as Array[String], "He's given the route he wants now, not the one sent for before")
 	nav.request_path(unit, Vector3(40, 0, 40), false, -1, 0.0, func(_p: PackedVector3Array) -> void: got.append("called off"))
 	nav.send_paths()
 	nav.cancel_path(unit.eid)
@@ -214,7 +218,6 @@ func test_a_blocked_start_beside_a_shut_in_cell_still_finds_the_way() -> void:
 	var got: Array[PackedVector3Array] = []
 	nav.request_path(tank, goal, true, -1, 0.0, func(p: PackedVector3Array) -> void: got.append(p))
 	nav.send_paths()
-	check(nav._sent_order.size() == 1 and nav._sent_order[0][3] == Vector2i(63, 64), "He is taken to set off by the shut-in cell")
 	nav.take_paths()
 	check(not script_way.is_empty() and got.size() == 1 and got[0] == script_way, "He gets the way the scripts find (%s, not %s)" % [got, script_way])
 	tank.free()
