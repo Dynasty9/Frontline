@@ -55,6 +55,7 @@ var _tele := PackedFloat32Array()
 var _clock := 0.0  # (pilot's computer) battle time not yet made into ticks
 var _clock_at := 0.0
 var _lost_at := {}  # (host) peer -> when his last commander was lost
+var wait_s := CommanderBody.COOLDOWN  # (host) how long he waits for another (a mission may say)
 var _aloft := {}  # (host) peer -> his commander is in the air or still in his harness
 var _body_tele := PackedFloat32Array()
 var _tele_tick := 0
@@ -196,7 +197,7 @@ func in_hand(peer: int) -> Soldier:
 
 ## How long before `peer` can drop another commander (s; 0: now).
 func cooldown(peer: int) -> float:
-	return maxf(0.0, float(_lost_at.get(peer, -INF)) + CommanderBody.COOLDOWN - world.time)
+	return maxf(0.0, float(_lost_at.get(peer, -INF)) + wait_s - world.time)
 
 
 ## The "drop" order: `peer`'s commander comes down by parachute over `pos`.
@@ -247,6 +248,32 @@ func drop(peer: int, pos: Vector3) -> bool:
 	bodies[peer] = s
 	_take_body(peer, s)
 	world.stat("commander_drop")
+	return true
+
+
+## Puts `peer`'s commander straight on the ground at `pos`, looking along `yaw`,
+## in the player's hands (a mission's drop into its own trench). One already on
+## the field is taken up again where he stands.
+func deploy(peer: int, pos: Vector3, yaw: float) -> bool:
+	if not world.srv:
+		return false
+	var have := commander_of(peer)
+	if have != null:
+		if have.ctl_peer != peer and have.life == Soldier.Life.ALIVE:
+			_take_body(peer, have)
+		return false
+	var team := world.team_of_peer(peer)
+	if not team in [0, 1] or cooldown(peer) > 0.0:
+		return false
+	var pl: Variant = Net.players.get(peer)
+	var who := String(pl.get("name", "")) if pl is Dictionary else ""
+	var s: Soldier = world.spawn("soldier", {"utype": "commander" if team == 0 else "r_commander", "team": team, "owner": peer,
+		"pos": pos, "yaw": yaw, "name": who if not who in ["", "Commander"] else world.rules.random_name(team)})
+	s.hold_pos = s.position
+	s.hold_face = Defs.dir_of(yaw)
+	bodies[peer] = s
+	_take_body(peer, s)
+	world.stat("commander_deploy")
 	return true
 
 
@@ -308,7 +335,7 @@ func _bodies_tick() -> void:
 				s.ctl_peer = 0
 				world.push_props(s, {"ctl": 0})
 				body_changed(s)
-			world.send_msg_to(peer, "alert", "Your commander is down. Another can drop in %d s." % int(CommanderBody.COOLDOWN))
+			world.send_msg_to(peer, "alert", "Your commander is down. Another can drop in %d s." % int(wait_s))
 			continue
 		if s.chute >= 0.0 or s.chute_cut > 0.0:
 			# out of his harness he stays where he came down (a paratrooper

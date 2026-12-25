@@ -125,6 +125,11 @@ func draw_hud(ci: CanvasItem, size: Vector2) -> void:
 		_draw_vitals(ci, size)
 		_draw_ammo(ci, size)
 	_draw_keys(ci, Vector2(size.x * 0.5, size.y - 9.0 * k))
+	var front := HudTrench.state(cv.world)
+	if not front.is_empty():
+		HudTrench.front(ci, Vector2(roundf(size.x * 0.5), 62.0 * k), front, cv.world.local_team)
+		if cv.buying:
+			HudTrench.strip(ci, Vector2(size.x * 0.5, size.y - 128.0 * k), cv.world, front)
 
 
 ## Every key he answers to, for the controls card.
@@ -389,6 +394,8 @@ func _draw_keys(ci: CanvasItem, at: Vector2) -> void:
 		keys.push_front(["foot_fwd", "steer (with the movement keys)"])
 	else:
 		keys = [["foot_aim", "aim"], ["foot_crouch", "crouch"], ["foot_prone", "prone"], ["foot_grenade", "grenade"], ["foot_mark", "mark"]] + keys
+		if not HudTrench.state(cv.world).is_empty():
+			keys.push_front(["foot_supply", "supply %d" % HudTrench.supply(cv.world)])
 	var total := 0.0
 	for key: Array in keys:
 		total += UiKit.mono_w(Keys.label(String(key[0])), 10) + 8.0 + 6.0 + UiKit.caps_w(String(key[1]), 10) + 18.0

@@ -450,6 +450,7 @@ func _ground_done(part: int) -> void:
 				for st: Structure in w.structures:
 					if st.skind == StructureKind.BRIDGE and not st.gone:
 						StructureBridges.sync_deck(st, true)
+			Missions.shell(w)
 			w.terrain.version += 1
 			w._load_mark("ground")
 			_ground_part_ms("water, bridges", t0)

@@ -803,7 +803,7 @@ func _mission_marks(cam: Camera3D, vs: Vector2) -> void:
 			var k := minf((mid.x - margin) / maxf(absf(d.x), 0.001), (mid.y - margin) / maxf(absf(d.y), 0.001))
 			var e := mid + d * k
 			# (clear of the wave strip a Holdout run shows across the top centre)
-			if w.mission_info.has("hold") and absf(e.x - mid.x) < 190.0:
+			if (w.mission_info.has("hold") or w.mission_info.has("trench")) and absf(e.x - mid.x) < (190.0 if w.mission_info.has("hold") else 310.0):
 				e.y = maxf(e.y, 108.0)
 			var dn := d.normalized()
 			HudObjectives.diamond(self, e, 13.0, String(o[0]), col, 0.95)

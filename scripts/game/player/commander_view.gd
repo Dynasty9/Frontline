@@ -44,6 +44,7 @@ var hands: CommanderHands
 ## up it), "pitch", "fire", "missile" (reload), "smoke" (a grenade), "ads"
 ## (aiming), "jump"}.
 var test_hold := {}
+var buying := false  # (Trench Assault) what supply buys is up
 ## The controls card (the help key).
 var card := false
 ## How he means to hold himself (`Soldier.Post`): the crouch and prone keys
@@ -96,6 +97,7 @@ func enter(soldier: Soldier) -> void:
 	view_i = 0
 	test_hold = {}
 	card = false
+	buying = false
 	stance = Soldier.Post.STAND
 	ads = 0.0
 	sprint = 0.0
@@ -234,9 +236,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 		pilot.release()
 		get_viewport().set_input_as_handled()
 		return
-	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "help"]):
+	if buying and _buy(ev):
+		get_viewport().set_input_as_handled()
+		return
+	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "help"]):
 		"foot_map":
 			pilot.release()
+		"foot_supply":
+			buying = not buying and not HudTrench.state(world).is_empty()
 		"foot_mark":
 			mark()
 		"foot_use":
@@ -263,6 +270,20 @@ func _unhandled_input(ev: InputEvent) -> void:
 		_:
 			return
 	get_viewport().set_input_as_handled()
+
+
+## (Trench Assault) A number key with the supply strip up buys what it's on.
+func _buy(ev: InputEvent) -> bool:
+	var st := HudTrench.state(world)
+	if st.is_empty():
+		buying = false
+		return false
+	var shop: Array = st.shop
+	for i: int in mini(shop.size(), 9):
+		if Keys.is_event(ev, "group_%d" % (i + 1)):
+			HudTrench.buy(world, shop[i])
+			return true
+	return false
 
 
 ## He marks what he's looking at, for his side (`FieldMarks`): never

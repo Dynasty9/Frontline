@@ -1,0 +1,328 @@
+class_name TrenchMap
+extends RefCounted
+## The ground of Trench Assault: a defence in depth laid out on the small
+## arena. Flat, dry steppe cut up by shelling, with five positions dug in
+## one behind another between two dirt tracks: a windbreak shot to matchwood,
+## the first trench, a farm in ruins, the main line and the command post. The
+## attack comes from the south (+z), out of a jump-off trench of its own.
+##
+## The trenches are laid the way they're dug there: bays stepped back and forth
+## so that nobody can fire along one, a support line behind the front, and
+## communication trenches from each position to the next, so men come up and
+## fall back below ground. Wire and hedgehogs stand out in front of them, nets
+## over the guns, and burnt-out vehicles where the last attack stopped.
+##
+## Everything here is worked out from constants and the battle's seed, by the
+## host and by every player's own game alike. The host sends the structures and
+## the kinds of ground; it doesn't send shell holes, so each game digs the same
+## ones for itself (dig, scar).
+
+const EAST := Vector3(1, 0, 0)
+const WEST := Vector3(-1, 0, 0)
+const SOUTH := Vector3(0, 0, 1)  # where the attack comes from
+const NORTH := Vector3(0, 0, -1)
+const BAY := 6.0  # a bay of trench (TrenchNet.layout's segment)
+
+## Stretches of trench: [team, from, heading, bays, stepped]. An odd number of
+## bays ends in line with where it began, so the next can carry straight on.
+const RUNS := [
+	# the attackers' jump-off trench, and the way up to it
+	[0, Vector3(-42, 0, 166), EAST, 7, true], [0, Vector3(0, 0, 166), EAST, 7, true],
+	[0, Vector3(-24, 0, 166), SOUTH, 5, true], [0, Vector3(24, 0, 166), SOUTH, 5, true],
+	# A: the windbreak
+	[1, Vector3(-36, 0, 98), EAST, 5, true], [1, Vector3(-6, 0, 98), EAST, 5, true],
+	[1, Vector3(24, 0, 98), Vector3(1, 0, -1), 3, true], [1, Vector3(-36, 0, 98), Vector3(-1, 0, -1), 3, true],
+	[1, Vector3(-6, 0, 98), NORTH, 11, true], [1, Vector3(24, 0, 98), NORTH, 11, true],
+	# B: the first trench, front and support
+	[1, Vector3(-42, 0, 32), EAST, 7, true], [1, Vector3(0, 0, 32), EAST, 7, true],
+	[1, Vector3(42, 0, 32), Vector3(1, 0, -1), 3, true], [1, Vector3(-42, 0, 32), Vector3(-1, 0, -1), 3, true],
+	[1, Vector3(-30, 0, 14), EAST, 5, true], [1, Vector3(0, 0, 14), EAST, 5, true],
+	[1, Vector3(-24, 0, 32), NORTH, 3, false], [1, Vector3(24, 0, 32), NORTH, 3, false],
+	[1, Vector3(0, 0, 14), NORTH, 8, true],
+	# C: the farm
+	[1, Vector3(-30, 0, -34), EAST, 5, true], [1, Vector3(0, 0, -34), EAST, 5, true],
+	[1, Vector3(0, 0, -34), NORTH, 12, true],
+	# D: the main line
+	[1, Vector3(-42, 0, -106), EAST, 7, true], [1, Vector3(0, 0, -106), EAST, 7, true],
+	[1, Vector3(42, 0, -106), Vector3(1, 0, -1), 3, true], [1, Vector3(-42, 0, -106), Vector3(-1, 0, -1), 3, true],
+	[1, Vector3(-30, 0, -124), EAST, 5, true], [1, Vector3(0, 0, -124), EAST, 5, true],
+	[1, Vector3(-24, 0, -106), NORTH, 3, false], [1, Vector3(24, 0, -106), NORTH, 3, false],
+	[1, Vector3(0, 0, -124), NORTH, 9, true],
+	# E: the command post, dug in all round
+	[1, Vector3(-30, 0, -178), EAST, 5, true], [1, Vector3(0, 0, -178), EAST, 5, true],
+	[1, Vector3(-30, 0, -178), NORTH, 4, false], [1, Vector3(30, 0, -178), NORTH, 4, false],
+	[1, Vector3(-30, 0, -202), EAST, 5, true], [1, Vector3(0, 0, -202), EAST, 5, true],
+]
+
+## The positions, in the order they fall. `at` and `r`: the ground to take;
+## `posts`: where its men stand to, along the front; `rear`: where men come up
+## to it; `guns`: machine guns dug into a bay of its front, by [from, bay];
+## `works`: what else stands there ([kind, where, heading, what's particular]).
+const POINTS := [
+	{"name": "Windbreak", "at": Vector3(-6, 0, 98), "r": 26.0,
+		"posts": [Vector3(-26, 0, 98), Vector3(8, 0, 98), Vector3(-46, 0, 88), Vector3(33, 0, 89), Vector3(-10, 0, 98)],
+		"rear": [Vector3(-6, 0, 80), Vector3(24, 0, 80)],
+		"guns": [[Vector3(-36, 0, 98), 3], [Vector3(-6, 0, 98), 3]],
+		"works": [
+			["ammo_cache", Vector3(-16, 0, 89), PI, {}], ["camo_net", Vector3(-16, 0, 88), PI, {}],
+			["crates", Vector3(4, 0, 90), 0.4, {}], ["sandbags", Vector3(12, 0, 90), 0.1, {}]]},
+	{"name": "First Trench", "at": Vector3(0, 0, 27), "r": 27.0,
+		"posts": [Vector3(-30, 0, 32), Vector3(12, 0, 32), Vector3(-9, 0, 32), Vector3(33, 0, 32), Vector3(-15, 0, 14)],
+		"rear": [Vector3(-15, 0, 14), Vector3(15, 0, 14)],
+		"guns": [[Vector3(-42, 0, 32), 1], [Vector3(0, 0, 32), 5]],
+		"works": [
+			["hmg_nest", Vector3(13, 0, 24), PI, {}], ["bunker", Vector3(-12, 0, 23), PI, {}],
+			["mortar_pit", Vector3(-40, 0, 12), PI, {}], ["camo_net", Vector3(-40, 0, 12), 0.2, {}],
+			["ammo_cache", Vector3(14, 0, 5), PI, {}], ["camo_net", Vector3(14, 0, 5), 0.1, {}],
+			["crates", Vector3(-15, 0, 6), 0.7, {}], ["crates", Vector3(34, 0, 22), 1.4, {"variant": 1}],
+			["sandbags", Vector3(38, 0, 16), -0.4, {}]]},
+	{"name": "Ruined Farm", "at": Vector3(0, 0, -44), "r": 27.0,
+		"posts": [Vector3(-21, 0, -34), Vector3(15, 0, -34), Vector3(-6, 0, -34), Vector3(27, 0, -36), Vector3(3, 0, -58)],
+		"rear": [Vector3(0, 0, -70), Vector3(3, 0, -76)],
+		"guns": [[Vector3(-30, 0, -34), 1], [Vector3(0, 0, -34), 3]],
+		"works": [
+			["hmg_nest", Vector3(-10, 0, -44), PI, {}], ["barricade", Vector3(-38, 0, -34), 0.2, {}],
+			["barricade", Vector3(38, 0, -33), -0.15, {}], ["ammo_cache", Vector3(12, 0, -62), PI, {}],
+			["at_post", Vector3(11, 0, -44), PI, {}], ["crates", Vector3(-12, 0, -64), 0.3, {}]]},
+	{"name": "Main Line", "at": Vector3(0, 0, -111), "r": 27.0,
+		"posts": [Vector3(-30, 0, -106), Vector3(12, 0, -106), Vector3(-9, 0, -106), Vector3(33, 0, -106), Vector3(15, 0, -124)],
+		"rear": [Vector3(-15, 0, -124), Vector3(15, 0, -124)],
+		"guns": [[Vector3(-42, 0, -106), 1], [Vector3(0, 0, -106), 5], [Vector3(-42, 0, -106), 5]],
+		"works": [
+			["hmg_nest", Vector3(13, 0, -114), PI, {}], ["bunker", Vector3(-12, 0, -115), PI, {}],
+			["bunker", Vector3(38, 0, -117), PI, {}], ["at_post", Vector3(-37, 0, -115), PI, {}],
+			["mortar_pit", Vector3(40, 0, -130), PI, {}], ["camo_net", Vector3(40, 0, -130), -0.15, {}],
+			["mortar_pit", Vector3(-40, 0, -131), PI, {}], ["camo_net", Vector3(-40, 0, -131), 0.25, {}],
+			["ammo_cache", Vector3(-14, 0, -133), PI, {}], ["camo_net", Vector3(-14, 0, -133), 0.0, {}],
+			["crates", Vector3(16, 0, -132), 0.5, {}]]},
+	{"name": "Command Post", "at": Vector3(0, 0, -186), "r": 27.0,
+		"posts": [Vector3(-21, 0, -178), Vector3(15, 0, -178), Vector3(-6, 0, -178), Vector3(27, 0, -178), Vector3(9, 0, -202)],
+		"rear": [Vector3(-15, 0, -202), Vector3(15, 0, -202)],
+		"guns": [[Vector3(-30, 0, -178), 1], [Vector3(0, 0, -178), 3]],
+		"works": [
+			["bunker", Vector3(-15, 0, -189), PI, {}], ["bunker", Vector3(15, 0, -189), PI, {}],
+			["hmg_nest", Vector3(0, 0, -186), PI, {}], ["watchtower", Vector3(38, 0, -200), PI, {}],
+			["ammo_cache", Vector3(-20, 0, -196), PI, {}], ["camo_net", Vector3(-20, 0, -196), 0.1, {}],
+			["camo_net", Vector3(15, 0, -188), 0.0, {}], ["at_post", Vector3(-38, 0, -186), PI, {}],
+			["camo_net", Vector3(44, 0, -192), 0.3, {}], ["crates", Vector3(8, 0, -196), 0.2, {}]]},
+]
+## Where the attackers start: their jump-off trench, and what stands round it.
+const JUMP_OFF := {"posts": [Vector3(-30, 0, 166), Vector3(12, 0, 166), Vector3(-9, 0, 166), Vector3(33, 0, 166)],
+	"rear": [Vector3(-24, 0, 184), Vector3(24, 0, 184)],
+	"works": [
+		["ammo_cache", Vector3(-8, 0, 176), 0.0, {}], ["camo_net", Vector3(-8, 0, 177), 0.0, {}],
+		["mortar_pit", Vector3(10, 0, 182), 0.0, {}], ["camo_net", Vector3(10, 0, 182), 0.15, {}],
+		["crates", Vector3(-14, 0, 184), 0.4, {}], ["sandbags", Vector3(38, 0, 176), 0.3, {}],
+		["hesco", Vector3(-46, 0, 176), 0.0, {}], ["hesco", Vector3(-41.4, 0, 176), 0.0, {}]]}
+
+## Rows of wire: [z, from x, to x]; the gaps the attackers are to find in them.
+const WIRE := [[122.0, -50.0, 46.0], [127.0, -46.0, 50.0], [56.0, -58.0, 58.0], [61.0, -54.0, 54.0],
+	[-80.0, -60.0, 60.0], [-75.0, -56.0, 56.0], [-85.0, -48.0, 48.0], [-154.0, -44.0, 44.0]]
+const WIRE_GAPS := [-28.0, 13.0, 40.0]
+const HEDGEHOGS := [[68.0, -62.0, 62.0, 9.0], [-68.0, -66.0, 66.0, 8.0], [-148.0, -58.0, 58.0, 11.0]]  # [z, from, to, apart]
+const MINES := [Vector3(-52, 0, 74), Vector3(52, 0, 72), Vector3(-46, 0, -92), Vector3(48, 0, -92), Vector3(-66, 0, -66), Vector3(68, 0, -64)]
+## The farm: [where, heading, wide, deep, how likely a wall is down, a barn].
+const HOUSES := [
+	[Vector3(-27, 0, -51), 0.0, 9.0, 7.0, 1.0, false], [Vector3(25, 0, -52), PI * 0.5, 8.0, 6.0, 0.8, false],
+	[Vector3(-46, 0, -46), PI * 0.5, 8.0, 6.0, 1.0, false], [Vector3(46, 0, -48), 0.0, 8.0, 6.0, 1.0, false],
+	[Vector3(-30, 0, -70), 0.0, 11.0, 7.0, 0.8, true], [Vector3(28, 0, -70), PI * 0.5, 8.0, 6.0, 1.0, false],
+	[Vector3(-58, 0, 208), 0.0, 8.0, 6.0, 0.6, false]]
+## What the last attack left: [what it was, where, heading].
+const WRECKS := [["tank", Vector3(-52, 0, 138), 0.5], ["ifv", Vector3(36, 0, 134), -0.3], ["btr", Vector3(-34, 0, 66), 2.6],
+	["ifv", Vector3(56, 0, 78), 0.9], ["tank", Vector3(62, 0, 2), -0.5], ["old_tank", Vector3(-56, 0, -8), 2.9],
+	["btr", Vector3(-16, 0, -92), 1.7], ["old_tank", Vector3(58, 0, -146), 2.2], ["humvee", Vector3(-70, 0, 60), 0.2]]
+## The dirt tracks either side of it all: the only ground a vehicle can hurry on.
+const TRACKS := [
+	[Vector3(-86, 0, 254), Vector3(-82, 0, 170), Vector3(-90, 0, 90), Vector3(-84, 0, 10), Vector3(-90, 0, -70), Vector3(-82, 0, -150), Vector3(-60, 0, -214), Vector3(-30, 0, -236)],
+	[Vector3(86, 0, 254), Vector3(84, 0, 170), Vector3(92, 0, 90), Vector3(84, 0, 10), Vector3(92, 0, -70), Vector3(84, 0, -150), Vector3(62, 0, -214), Vector3(30, 0, -236)],
+]
+## The windbreaks: planted rows of trees along the edges of the fields, two
+## trees deep: [from, to, the share still standing in leaf].
+const WINDBREAKS := [
+	[Vector3(-74, 0, 105), Vector3(74, 0, 106), 0.12], [Vector3(-60, 0, 90), Vector3(-16, 0, 88), 0.05], [Vector3(30, 0, 88), Vector3(72, 0, 92), 0.1],
+	[Vector3(-112, 0, 230), Vector3(-114, 0, 40), 0.35], [Vector3(114, 0, 230), Vector3(112, 0, 30), 0.3],
+	[Vector3(-114, 0, 10), Vector3(-112, 0, -210), 0.3], [Vector3(113, 0, 0), Vector3(114, 0, -210), 0.35],
+	[Vector3(-72, 0, -146), Vector3(-36, 0, -150), 0.1], [Vector3(-44, 0, -216), Vector3(46, 0, -214), 0.4],
+	[Vector3(-210, 0, 60), Vector3(-126, 0, 58), 0.6], [Vector3(126, 0, -40), Vector3(216, 0, -44), 0.6]]
+
+const BASE_S := Vector3(0, 0, 226)  # the attackers' base
+const BASE_N := Vector3(0, 0, -232)  # and the defenders'
+const HOLES := 620  # shell holes tried for (some fall where none may be)
+
+
+## Every segment of trench: [team, where, heading, length].
+static func segments() -> Array:
+	var out := []
+	for run: Array in RUNS:
+		var a: Vector3 = run[1]
+		var dir: Vector3 = (run[2] as Vector3).normalized()
+		for it: Array in TrenchNet.layout(a, a + dir * BAY * int(run[3]), bool(run[4])):
+			out.append([int(run[0]), it[0], float(it[1]), float(it[2])])
+	return out
+
+
+## The middle of a front's bay number `i` counted from `from` (stepped forward
+## when it's odd: TrenchNet.layout).
+static func bay(from: Vector3, i: int) -> Vector3:
+	return from + EAST * BAY * (i + 0.5) + SOUTH * (TrenchNet.JOG if i % 2 == 1 else 0.0)
+
+
+# --- laying it (the host) ---------------------------------------------------------------
+
+static func lay(mg: MapGen) -> void:
+	var w := mg.world
+	var r := w.rules
+	var h := MapDims.HALF
+	r.depots = [mg._spawn("depot", Vector3(0, 0, h - 10.0), 0.0, 0), mg._spawn("depot", Vector3(0, 0, -(h - 10.0)), PI, 1)]
+	for team: int in 2:
+		var fob := mg._spawn("fob", BASE_S if team == 0 else BASE_N, 0.0 if team == 0 else PI, team,
+			{"sname": "Rally" if team == 0 else "Depot", "supply": 0.0})
+		r.register_start_fob(fob)
+		fob.seen_mask = 3
+		(r.depots[team] as Structure).seen_mask = 3
+	var segs := segments()
+	for sg: Array in segs:
+		mg._spawn("trench", sg[1], float(sg[2]), int(sg[0]), {"size": Vector3(float(sg[3]), 3.0, 3.2)})
+	var tracks := []
+	for t: Array in TRACKS:
+		tracks.append(mg._smooth(t))
+	w.roads[2] = tracks
+	w._rebuild_roads()
+	for p: Dictionary in POINTS:
+		_furnish(mg, p, 1)
+		for g: Array in p.guns:
+			mg._spawn("mg_nest", bay(g[0], int(g[1])), PI, 1, {"variant": 1})
+	_furnish(mg, JUMP_OFF, 0)
+	for hs: Array in HOUSES:
+		mg._house(hs[0], float(hs[2]), float(hs[3]), float(hs[1]), 1.0, false, float(hs[4]), [], bool(hs[5]))
+	w.key_points.append({"pos": Vector3(0, 0, -52), "kind": "village"})
+	for wr: Array in WRECKS:
+		mg._try("wreck", wr[1], float(wr[2]), -1, {"vk": String(wr[0])})
+	_obstacles(mg, segs)
+	_trees(mg, segs)
+	# the spoil and the feet of a winter: the ground along a trench is mud
+	for sg: Array in segs:
+		w.terrain.paint_box(sg[1], Vector2(float(sg[3]) * 0.5 + 2.4, 3.0), float(sg[2]), TerrainMap.MUD)
+	dig(w)
+	r.rebuild_network(0)
+	r.rebuild_network(1)
+	w.terrain.tick(1 << 30)  # (its men stand to in it at once, so its cover is worked out now)
+
+
+static func _furnish(mg: MapGen, p: Dictionary, team: int) -> void:
+	for wk: Array in p.works:
+		var kind := String(wk[0])
+		mg._spawn(kind, wk[1], float(wk[2]), -1 if kind == "crates" else team, wk[3])
+
+
+## Wire in broken rows, hedgehogs and mines, clear of the trenches.
+static func _obstacles(mg: MapGen, segs: Array) -> void:
+	for row: Array in WIRE:
+		var x := float(row[1])
+		while x <= float(row[2]):
+			var p := Vector3(x, 0, float(row[0]) + mg.rng.randf_range(-0.7, 0.7))
+			var gap := false
+			for g: float in WIRE_GAPS:
+				gap = gap or absf(x - g) < 4.0
+			if not gap and mg.rng.randf() < 0.9 and _off_trench(p, segs) > 3.4:
+				mg._try("wire", p, mg.rng.randf_range(-0.14, 0.14), 1)
+			x += 5.3
+	for row: Array in HEDGEHOGS:
+		var x := float(row[1])
+		while x <= float(row[2]):
+			var p := Vector3(x + mg.rng.randf_range(-1.5, 1.5), 0, float(row[0]) + mg.rng.randf_range(-2.0, 2.0))
+			if _off_trench(p, segs) > 3.0:
+				mg._try("tank_trap", p, mg.rng.randf_range(0.0, TAU), 1)
+			x += float(row[3])
+	for m: Vector3 in MINES:
+		mg._try("mines", m, 0.0, 1)
+
+
+static func _trees(mg: MapGen, segs: Array) -> void:
+	for wb: Array in WINDBREAKS:
+		var a: Vector3 = wb[0]
+		var b: Vector3 = wb[1]
+		var along := (b - a).normalized()
+		var across := along.cross(Vector3.UP)
+		var n := int(a.distance_to(b) / 3.6)
+		for i: int in n:
+			for row: int in 2:
+				if mg.rng.randf() < 0.2:
+					continue
+				var p := a + along * (i * 3.6 + row * 1.8 + mg.rng.randf_range(-0.8, 0.8)) + across * (row * 3.4 + mg.rng.randf_range(-0.6, 0.6))
+				# (what's left of most of them: a burnt trunk, tree_models' bit 16)
+				var variant := 0 if mg.rng.randf() < float(wb[2]) else 16
+				if _off_trench(p, segs) > 2.4:
+					mg._try("tree", p, mg.rng.randf_range(0.0, TAU), -1, {"variant": variant})
+
+
+## How far `p` is from the middle of the nearest trench.
+static func _off_trench(p: Vector3, segs: Array) -> float:
+	var best := 1e9
+	for sg: Array in segs:
+		var c: Vector3 = sg[1]
+		if absf(c.x - p.x) > 14.0 or absf(c.z - p.z) > 14.0:
+			continue
+		var ax := Basis(Vector3.UP, float(sg[2])) * Vector3.RIGHT * float(sg[3]) * 0.5
+		best = minf(best, Defs.flat(p - Geometry3D.get_closest_point_to_segment(p, c - ax, c + ax)).length())
+	return best
+
+
+# --- the shelling before it (every game for itself) ------------------------------------------
+
+## The shell holes: where, with the shell's size in y. The same from the same
+## seed in every game. Thickest in front of the trenches, where the fire was
+## aimed; none in a trench, under a work or on a track.
+static func holes(battle_seed: int) -> PackedVector3Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = battle_seed * 7919 + 41
+	var segs := segments()
+	var works := []  # [where, how far round it is kept clear]
+	for p: Dictionary in POINTS + [JUMP_OFF]:
+		for wk: Array in p.works:
+			works.append([wk[1], 4.4])
+	for hs: Array in HOUSES:
+		works.append([hs[0], 8.0])
+	for wr: Array in WRECKS:
+		works.append([wr[1], 4.0])
+	var out := PackedVector3Array()
+	for i: int in HOLES:
+		var p := Vector3(rng.randf_range(-118.0, 118.0), 0, rng.randf_range(-206.0, 200.0))
+		if rng.randf() < 0.62:
+			var at: Vector3 = (POINTS[rng.randi() % POINTS.size()] as Dictionary).at
+			p = Vector3(clampf(rng.randfn(0.0, 34.0), -80.0, 80.0), 0, at.z + rng.randfn(24.0, 15.0))
+		var u := rng.randf()
+		var size := rng.randf_range(0.6, 1.1) if u < 0.62 else (rng.randf_range(1.1, 1.9) if u < 0.94 else rng.randf_range(2.0, 3.0))
+		var rad := 0.6 + 0.8 * size  # (TerrainMap._stamp_crater's hole)
+		if _off_trench(p, segs) < rad * 1.5 + 1.3 or _off_track(p) < rad + 3.2:
+			continue
+		var clear := true
+		for wk: Array in works:
+			clear = clear and Defs.flat(p - (wk[0] as Vector3)).length() > float(wk[1]) + rad
+		if clear:
+			out.append(Vector3(p.x, size, p.z))
+	return out
+
+
+static func _off_track(p: Vector3) -> float:
+	var best := 1e9
+	for t: Array in TRACKS:
+		for i: int in t.size() - 1:
+			best = minf(best, Defs.flat(p - Geometry3D.get_closest_point_to_segment(p, t[i], t[i + 1])).length())
+	return best
+
+
+## Digs the holes into this game's ground.
+static func dig(w: World) -> void:
+	for c: Vector3 in holes(int(w.settings.get("seed", 0))):
+		w.terrain.add_crater(Vector3(c.x, w.terrain.landform.height(c), c.z), c.y)
+
+
+## Throws their earth over the grass, and the trenches' own spoil beside them.
+static func scar(w: World) -> void:
+	if w.atmo == null or w.atmo.grass == null:
+		return
+	for c: Vector3 in holes(int(w.settings.get("seed", 0))):
+		BattleScars.blast(w.atmo.grass, Vector3(c.x, 0, c.z), c.y)
+	for sg: Array in segments():
+		BattleScars.blast(w.atmo.grass, sg[1], 1.5, "frag")

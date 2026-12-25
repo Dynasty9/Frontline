@@ -278,7 +278,7 @@ static func rout_tick(q: Squad) -> int:
 static func shells_on_us(q: Squad) -> bool:
 	if q.drill in _DRILLS_FALLING_BACK or q.world.time < q.displace_cd:
 		return false
-	if q.plan != null and String(q.plan.phase) == "assault":
+	if q.press or (q.plan != null and String(q.plan.phase) == "assault"):
 		return false  # going in: push through it
 	var c := q.centroid()
 	var keep := []
@@ -585,7 +585,7 @@ static func should_break(q: Squad) -> bool:
 			return q.morale < ROUT + 6.0  # a crew stays on its gun till the very end
 	if q.morale < SHAKEN:
 		return true
-	if q.owner >= 0 or q.members.size() < 4 or q.order == SquadOrder.DEFEND:
+	if q.press or q.owner >= 0 or q.members.size() < 4 or q.order == SquadOrder.DEFEND:
 		return false  # a player's squad (or a team, or a line) that still has its nerve stays until told
 	return alive.size() * 2 <= q.members.size() and _enemies_near(q, 110.0) >= alive.size() * 2
 
