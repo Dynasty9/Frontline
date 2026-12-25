@@ -45,6 +45,7 @@ varying flat vec3 v_shade; // what the fog of war leaves of the light where it s
 varying vec3 v_relative;
 varying vec3 v_sun; // the way to the sun, in the film's own frame
 varying flat vec2 v_frame; // which frame, and how thin it has gone
+varying flat vec2 v_sides; // the middle of the frame's blast and half its width, across the picture
 varying flat float v_over;
 varying flat float v_down; // how steeply the camera looks down on it
 varying vec3 v_air;
@@ -83,6 +84,7 @@ void vertex() {
 	v_frame = vec2(min(frame, 63.0), 1.0 - smoothstep(fade_start, 1.0, age / duration));
 	v_over = smoothstep(top_view.x, top_view.y, abs(INV_VIEW_MATRIX[2].y));
 	vec4 box = v_over < 1.0 ? frame_box(bounds_map, floor(v_frame.x)) : vec4(1.0, 1.0, 0.0, 0.0);
+	v_sides = vec2((box.x + box.z) * 0.5, max((box.z - box.x) * 0.5, 0.02));
 	if (v_over > 0.0) {
 		vec4 above = frame_box(over_bounds, floor(v_frame.x));
 		box = vec4(min(box.xy, above.xy), max(box.zw, above.zw));
@@ -106,6 +108,8 @@ void vertex() {
 	vec2 flat_at = vec2(UV.x - 0.5, foot - UV.y) * size;
 	flat_at = mat2(vec2(c, s), vec2(-s, c)) * flat_at;
 	vec3 at = right * flat_at.x + up * flat_at.y + vec3(0.0, 1.2 * v_over, 0.0);
+	// (sunk a little, so what is worn off its foot is under the ground, not over the crater)
+	at.y -= span * 0.045 * (1.0 - v_over);
 	// (what is seen of a round foot from above is its near side)
 	at += normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z) + vec3(1e-5)) * span * 0.1 * down * (1.0 - v_over);
 	// (its top goes off on the wind while its foot stays over the crater)
@@ -177,11 +181,15 @@ void fragment() {
 		}
 	}
 	float alpha = film.a;
-	// The film ends in a straight line where its ground began. Seen from above,
-	// the foot of a column is round: it curves up to either side, and frays.
-	float across = (uv.x - 0.5) * 2.0;
-	float foot = v_down * (0.01 + 0.15 * across * across + 0.05 * (shape.r - 0.5));
-	alpha *= mix(smoothstep(foot - 0.01, foot + 0.03 + 0.1 * v_down, 1.0 - uv.y), 1.0, v_over);
+	// The film ends in a straight line where its ground began. The foot of a
+	// column is round: its near side curves up to the left and the right as
+	// steeply as it is looked down on, and it frays into the dust round it.
+	float across = min(abs(uv.x - v_sides.x) / v_sides.y, 1.0);
+	float round_foot = v_sides.y * max(v_down, 0.3) * (1.0 - sqrt(1.0 - across * across));
+	float foot = round_foot + 0.05 * (shape.r - 0.5) + 0.04 * (film.r - 0.3);
+	// (the fire of the first moments has no edge at all where it meets the dust)
+	float melt = flash * 0.05 * (1.0 - smoothstep(6.0, 14.0, age * rate));
+	alpha *= mix(smoothstep(foot - 0.01, foot + 0.05 + 0.08 * v_down + melt, 1.0 - uv.y), 1.0, v_over);
 	if (alpha < 0.004) discard;
 	vec3 facing = vec3(shape.rg * 2.0 - 1.0, 0.0);
 	facing.z = sqrt(max(1.0 - dot(facing.xy, facing.xy), 0.02));
@@ -191,7 +199,7 @@ void fragment() {
 	float through = max(-v_sun.z, 0.0) * (1.0 - alpha) * 0.7;
 	// (the clips' deepest folds are pure black, darker than any earth is)
 	vec3 stuff = (film.rgb + vec3(0.01, 0.008, 0.006) * (1.0 - fire * 0.6)) * mix(tint, vec3(1.0), fire);
-	vec3 color = stuff * (sun_col * sun_energy * (0.25 + 1.5 * wrap * wrap + through) + amb_col * amb_energy * (1.5 + 0.5 * facing.y));
+	vec3 color = stuff * (sun_col * sun_energy * (0.25 + 1.3 * wrap * wrap + through) + amb_col * amb_energy * (1.5 + 0.5 * facing.y));
 	vec3 lights = v_air * 0.7;
 	if (v_top_col.r + v_top_col.g + v_top_col.b > 1e-3) {
 		vec3 to = v_top.xyz - v_world;
@@ -206,13 +214,14 @@ void fragment() {
 		vec3 from = v_relative - vec3(0.0, span * 0.05, 0.0);
 		float near = exp(-dot(from, from) / (span * span * 0.012));
 		float fold = 0.35 + 2.5 * dot(film.rgb, vec3(0.4));
-		color += mix(vec3(0.9, 0.22, 0.04), vec3(1.0, 0.62, 0.28), near) * glow * near * near * fold * 2.2;
+		color += mix(vec3(0.9, 0.22, 0.04), vec3(1.0, 0.62, 0.28), near) * glow * near * near * fold * 3.6;
 	}
 	// what the film caught as light, not as a thing lit: flame, by its orange,
 	// and the white-hot flash of the first frames
 	float white = flash * smoothstep(0.55, 0.85, min(film.r, film.g)) * (1.0 - smoothstep(4.0, 9.0, age * rate) * (1.0 - fire));
-	float flame = max(fire * smoothstep(0.02, 0.22, film.r - film.b), white);
-	color = mix(color, film.rgb * vec3(1.0, 0.86, 0.6) * mix(1.6, 2.9, smoothstep(0.3, 0.95, film.g)), flame);
+	float burning = max(fire, flash * (1.0 - smoothstep(14.0, 22.0, age * rate)));
+	float flame = max(burning * smoothstep(mix(0.1, 0.02, fire), mix(0.35, 0.22, fire), film.r - film.b), white);
+	color = mix(color, film.rgb * mix(vec3(1.0, 0.62, 0.24), vec3(1.0, 0.86, 0.6), fire) * mix(1.6, mix(2.8, 2.9, fire), smoothstep(0.3, 0.95, film.g)), flame);
 	if (depth > 1e-7 && depth < 0.9999999) {
 		vec3 behind = (INV_VIEW_MATRIX * vec4(scene.xyz / scene.w, 1.0)).xyz;
 		// (the hills past the map's edge are left out of it, as FogView leaves them)

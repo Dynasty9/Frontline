@@ -724,13 +724,13 @@ func _blast_flash(p: Vector3, size: float, kind: String, cls: String, layers: Di
 		var k := sqrt(maxf(size, 0.1))
 		var radius := (0.6 if kind == "frag" else (1.4 if kind == "he" else 0.92)) * k
 		var at := p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.8)) * k
-		# (a film burns white in its own first frames: only their glare is added)
+		# (a film was shot with its own flash and fire)
 		if not filmed:
 			world.fx.gunfx.flash(at, radius, flash_life + 0.03, GunFx.HOT)
-		if kind != "fuel":
+		if kind != "fuel" and not filmed:
 			# the glare round it: for a couple of frames the burst is too bright
 			# to look at, and washes out what is near it
-			world.fx.gunfx.flash(at, radius * 2.1, flash_life * 2.0, Color(1.0, 0.5, 0.2, 0.08) if filmed else Color(1.0, 0.72, 0.42, 0.22))
+			world.fx.gunfx.flash(at, radius * 2.1, flash_life * 2.0, Color(1.0, 0.72, 0.42, 0.22))
 	else:
 		_fire_layer(layers.flash, 1.0, sv)
 

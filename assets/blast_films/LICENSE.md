@@ -1,7 +1,7 @@
 # Filmed blasts
 
-Six blasts the battle's explosions are drawn from: a heavy shell's column of
-earth (`shell`), a narrower one (`spike`), a mortar bomb's low fan (`fan`), a
+Seven blasts the battle's explosions are drawn from: a heavy shell's crown of
+earth (`shell`), another that burns at its heart (`heavy`), a narrower one (`spike`), a mortar bomb's low fan (`fan`), a
 fuel fireball (`fuel`), a shell in water (`water`) and a burst seen from
 straight above (`over`).
 

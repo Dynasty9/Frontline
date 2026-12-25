@@ -3223,7 +3223,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   (and is heard) each time it lands. A smoke grenade pops and spins on the ground with smoke jetting from its
   vents before the cloud builds. Mortar bombs and gun shells have their own shapes, and a dark streak behind
   them as long as the eye would smear them at their speed. The host draws all of them between simulation ticks.
-  On Medium effects and up, bursts on the ground and in water are footage: a heavy shell's column of earth, a
+  On Medium effects and up, bursts on the ground and in water are footage: two heavy shells' columns of earth, a
   narrower one, a mortar bomb's or grenade's low fan, a fuel fireball and a water column, plus a view from straight
   above for a camera overhead. Each is lit by the battle's sun and fires, tinted to its ground (mud, dry earth, snow,
   stone), held behind walls and casts its shade on the field. Fragments, clods, a skirt of dust and a ring over the

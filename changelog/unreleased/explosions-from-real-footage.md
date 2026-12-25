@@ -1,6 +1,6 @@
 +++
 title = "Explosions look like filmed ones"
-summary = "Shells tear up a column of earth that climbs, hangs and rains back down, fuel goes up in a rolling fireball that chokes on its own black smoke, and rounds in the river throw up tall white water."
+summary = "Shells burst in a ball of fire that is swallowed by the column of earth they tear up, fuel goes up in a rolling fireball that chokes on its own black smoke, and rounds in the river throw up tall white water."
 kind = "improved"
 +++
 

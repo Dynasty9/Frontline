@@ -30,6 +30,7 @@ FRAMES = 64
 PLAIN = 30
 TILE = 384
 SHAPE = 192
+EARTH = 0.21  # how bright thrown earth is in the sheets (sRGB, the mean of its thick part)
 FLOW_REACH = 0.125  # the furthest a texel moves between two frames, in tiles
 
 
@@ -87,6 +88,30 @@ def cut_out(frame, plate, film):
     return colour, alpha
 
 
+def fire_of(colour, young):
+    """How much of each pixel is flame, not earth: brown is orange too, but dim.
+    While the charge burns (`young`) even its dim edge is flame."""
+    orange, bright = ((0.1, 0.25), (0.3, 0.5)) if young else ((0.3, 0.5), (0.5, 0.75))
+    burning = smooth(*orange, colour[..., 0] - colour[..., 2]) * smooth(*bright, colour[..., 0]) + smooth(0.55, 0.8, colour.min(axis=2))
+    return np.clip(burning, 0.0, 1.0)
+
+
+def level(colour, alpha, near, young):
+    """Brings thrown earth to one brightness (EARTH) all through its film, so the
+    ground's tint and the battle's light decide it, and keeps its torn edges
+    from showing paler than the earth they are torn from. Fire is left be."""
+    earth = 1.0 - fire_of(colour, young)
+    weight = earth * (alpha > 0.85)
+    if weight.sum() < 60.0:
+        weight = earth * alpha + 1e-4
+    mean = float((colour.mean(axis=2) * weight).sum() / weight.sum())
+    gain = np.clip(EARTH / max(mean, 0.02), 0.6, 2.2)
+    limit = near.mean(axis=2) * 1.15
+    pale = np.minimum(1.0, limit / np.maximum(colour.mean(axis=2), 0.01))
+    scale = 1.0 + (gain * (1.0 + (pale - 1.0) * (1.0 - smooth(0.6, 0.95, alpha))) - 1.0) * earth
+    return np.clip(colour * scale[..., None], 0.0, 1.0)
+
+
 def bleed(colour, alpha):
     """Carries the blast's colour out past its edges, so filtering and
     compression never pull the empty picture's black into its rim."""
@@ -136,12 +161,15 @@ def pack(name, clip_path, preview):
         plate[ground:] = plate[ground - 12]
     colours, alphas, faces = [], [], []
     yy, xx = np.mgrid[0:TILE, 0:TILE].astype(np.float32) / (TILE - 1)
-    edge = smooth(0.0, 0.03, xx) * smooth(0.0, 0.03, 1.0 - xx) * smooth(0.0, 0.05, yy)
+    # (soft: a cloud that leaves the picture thins away before its edge)
+    soft = film.get("soft", 0.08)
+    edge = smooth(0.0, soft, xx) * smooth(0.0, soft, 1.0 - xx) * smooth(0.0, film.get("roof", soft), yy)
     edge *= smooth(0.0, 0.012, 1.0 - yy) if ground < side else smooth(0.0, 0.03, 1.0 - yy)
     if ground >= side:
         # (from above the late cloud runs out of the picture: it ends in a round, not a square)
         edge *= 1.0 - smooth(0.38, 0.5, np.hypot(xx - 0.5, yy - 0.5))
     for pick in picks:
+        young = pick - first < film.get("burns", 8)
         colour, alpha = cut_out(clip[pick], plate, film)
         alpha[ground:] = 0.0
         shift = np.float32([[1, 0, -left], [0, 1, -top]])
@@ -150,13 +178,14 @@ def pack(name, clip_path, preview):
         alpha = cv2.resize(alpha, (TILE, TILE), interpolation=cv2.INTER_AREA)
         colour = premultiplied / np.maximum(alpha[..., None], 0.004)
         # (a thin wisp's own colour is mostly guesswork: it takes that of the cloud it comes off)
-        near = cv2.GaussianBlur(premultiplied, (0, 0), 9) / np.maximum(cv2.GaussianBlur(alpha, (0, 0), 9)[..., None], 0.01)
+        solid = alpha ** 3
+        near = cv2.GaussianBlur(colour * solid[..., None], (0, 0), 9) / np.maximum(cv2.GaussianBlur(solid, (0, 0), 9)[..., None], 1e-4)
         colour = near + (colour - near) * smooth(0.12, 0.55, alpha)[..., None]
         if film.get("earth"):
             # (what the screen's colour hides in thin dust is that it is dust)
             light = colour.mean(axis=2, keepdims=True)
-            colour += (light * np.array([1.12, 1.0, 0.88], np.float32) - colour) * np.maximum(1.0 - smooth(0.35, 0.95, alpha), film.get("even", 0.0))[..., None]
-            colour = np.clip(colour, 0.0, 1.0)
+            colour = colour + (light * np.array([1.09, 1.0, 0.9], np.float32) - colour) * np.maximum(1.0 - smooth(0.35, 0.95, alpha), film.get("even", 0.0))[..., None] * (1.0 - fire_of(colour, young))[..., None]
+            colour = level(np.clip(colour, 0.0, 1.0), alpha, near, young)
         alpha *= edge
         alpha[alpha < 0.012] = 0.0
         colours.append(bleed(colour, alpha))

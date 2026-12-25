@@ -11,6 +11,7 @@ extends Node3D
 const FOLDER := "res://assets/blast_films/"
 const SHELL := "shell"
 const SPIKE := "spike"
+const HEAVY := "heavy"
 const FAN := "fan"
 const FUEL := "fuel"
 const WATER := "water"
@@ -18,7 +19,7 @@ const OVER := "over"
 const CAPACITY := 36
 ## Each film: how much of its picture's height the blast fills at its tallest,
 ## and how long (s) it is in the air before the wind has the last of it.
-const FILMS := {SHELL: [0.72, 7.5], SPIKE: [0.85, 5.2], FAN: [0.45, 5.0], FUEL: [0.85, 8.0], WATER: [0.92, 4.8]}
+const FILMS := {SHELL: [0.72, 7.5], HEAVY: [0.92, 7.5], SPIKE: [0.58, 6.0], FAN: [0.5, 5.0], FUEL: [0.85, 8.0], WATER: [0.92, 4.8]}
 ## The thrown earth's colour on each kind of ground, against the film's dark
 ## loam (linear): GunFx.ground_kind.
 const GROUND := {
@@ -63,7 +64,8 @@ func blast(foot: Vector3, size: float, kind: String) -> BlastFlipbooks.Blast:
 		return play(FAN, foot, 2.6 * sqrt(size))
 	if size < 0.75 or (size < 1.3 and randf() < 0.4):
 		return play(FAN, foot, 5.0 * pow(size, 0.8))
-	var film := SHELL if size >= 2.0 or randf() < 0.5 else SPIKE
+	var big: Array[String] = [SHELL, HEAVY, SPIKE]
+	var film: String = big[randi() % (2 if size >= 2.0 else 3)]
 	return play(film, foot, 8.5 * pow(size, 0.8) * randf_range(0.85, 1.15))
 
 
@@ -98,11 +100,11 @@ func play(film: String, p: Vector3, tall: float, on_ground := true) -> BlastFlip
 	m.set_shader_parameter("stretch", Vector2(broad, 1.0 / sqrt(broad) * randf_range(0.92, 1.08)))
 	m.set_shader_parameter("fire", 1.0 if film == FUEL else 0.0)
 	m.set_shader_parameter("flash", 0.0 if film == WATER else 1.0)
-	m.set_shader_parameter("inner_glow", 0.0 if film in [WATER, FUEL] else 1.0)
+	m.set_shader_parameter("inner_glow", 1.0 if film == SHELL else 0.0)  # (the others were filmed with their fire)
 	m.set_shader_parameter("opacity", 1.0)
 	# (only the earth of a shell or a bomb was filmed from above; the others
 	# keep standing, tipped right back under a camera overhead)
-	m.set_shader_parameter("top_view", Vector2(0.93, 0.995) if film in [SHELL, SPIKE, FAN] else Vector2(2.0, 3.0))
+	m.set_shader_parameter("top_view", Vector2(0.93, 0.995) if film not in [WATER, FUEL] else Vector2(2.0, 3.0))
 	m.set_shader_parameter("tint", _ground_tint(p) if on_ground and film not in [WATER, FUEL] else Color.WHITE)
 	b.set_cover(vfx.world.structures_near(p, span * 0.6 + 2.0) if on_ground and vfx.world else [], p, span * 0.6 + 2.0)
 	b.mesh.scale = Vector3.ONE * (span / 14.0)  # (what clouds() tells the shade it throws)
