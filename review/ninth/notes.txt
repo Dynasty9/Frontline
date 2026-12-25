@@ -1,0 +1,74 @@
+Ninth render check: the base's radio mast and the weed line on the beach
+
+AFTER   05bae8162f1df51225802478a42bfc38f5b255a5
+BEFORE  aad691392973bc571a93ccf9c38c431b286db151 (main)
+Positions are x,y in the rendered 1728x1080 picture. The JPEGs in after/ and
+before/ are 1600x1000: multiply by 0.926. crops/ are at rendered size.
+
+VERDICTS
+
+a) Radio mast: fixed.
+   BEFORE  Two pale concrete blocks hang in the air at the ends of the wires:
+           15-fob-day_1 at 419,754 and 809,520; 15b_1 at 753,369 and 667,221;
+           12_1 at 690,635 and 839,537. In 15b_1 one square black shadow lies on
+           the ground at 807,533, well away from its block.
+   AFTER   No blocks and no square shadows in any of the three base scenes, nor
+           at the base left of the dock in 06b. Two sides run to small pickets
+           in the ground: 461,870 in 15_1 and 759,473 in 15b_1. No single view
+           shows both. Both stand on bare earth inside the sandbags.
+           The third side still runs down to the roof under the net (15_1, right
+           of the mast). The net hides the roof end itself.
+   Wires   None goes through a man or a sandbag wall. The wires to the ground
+           pass through the camouflage net on their way (15b_1 about 700,340),
+           as the mast itself does. It does not catch the eye at play distance.
+
+b) Weed line: fixed, near and far.
+   BEFORE  An even pattern of small dark dots, like a print, clearest in
+           06c_1 from 960,680 to 1130,1070 and in 06b_1 from 910,650 to 1150,1070.
+   AFTER   The pattern is gone. The line is uneven clumps with gaps and soft
+           edges, and reads as washed-up weed with the loose fronds on it.
+           It is browner and softer than before. At zoom 25 the thinnest
+           stretches (06c_1 about 1060,960) come near to a stain, but the clumps
+           either side carry it. Not a smear.
+
+c) Other things that look wrong, worst first. All are in BEFORE as well.
+   1. Dirt track behind the base: the strip of grass down its middle is drawn as
+      the same kind of hard dark dots the weed had. 12_1, x 720 to 782,
+      y 935 to 1078. Crop 12-track.
+   2. Truck dust: separate round pale puffs, not one trail. 15b_0 at 285,155,
+      250,195, 200,190 and 190,213. Crop 15b-truck.
+   3. Spent wave on the beach: for a moment the foam breaks into separate closed
+      loops lying on the sand. 06c_2 at 1200,600 and 1360,780. Crop 06c-swash.
+   4. Base flag: a stiff flat board with no folds. 15_1 at 755,350.
+   5. Camouflage net: a few scraps at its edge float free of it. 15_1 at 545,638,
+      537,708 and 505,757.
+   6. Thin wires break up into dashes. 15b_1 about 700,340 and 12_1 right of the
+      mast.
+   7. White rings round the five men in 15b, although --nohud is set. They do not
+      show in 15. 15b_1 at 728,695, 870,595, 930,695, 848,739 and 946,824.
+      Possibly meant; worth a look.
+
+LOGS  No SCRIPT ERROR and no SHADER ERROR in any log, both builds.
+
+COMMANDS  The same in both builds, each run through
+python3 tools/machine_queue.py run render --label NAME -- COMMAND
+
+$GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/NAME.png  followed by
+
+06b-navy-dock         --scenario=navy --mood=day --focus=325,150 --focus-struct=dock --zoom=60 --shot-at=30 --shots=3 --shot-every=0.5 --quit-after=33
+06c-beach-near        --scenario=navy --mood=day --focus=325,171 --zoom=25 --shot-at=30 --shots=3 --shot-every=0.5 --quit-after=33
+12-fob-hazy           --aivai --mood=hazy --focus=0,0 --focus-fob=0 --zoom=45 --shot-at=20 --shots=2 --shot-every=1 --quit-after=23
+15-fob-day            --aivai --mood=day --focus=0,0 --focus-fob=0 --zoom=22 --shot-at=20 --shots=2 --shot-every=1 --quit-after=23
+15b-fob-day-turned    --aivai --mood=day --focus=0,0 --focus-fob=0 --zoom=22 --cam-yaw=2 --shot-at=20 --shots=2 --shot-every=1 --quit-after=23
+
+With only --focus-struct or --focus-fob the camera ended up in a different place
+in each build. Adding --focus as well makes the pictures pair up exactly.
+
+CUTS (x:y:width:height)
+pairs/base    15-fob-day_1      120:300:1200:675, enlarged to 1600x900
+pairs/beach   06c-beach-near_1  528:300:1200:675, enlarged to 1600x900
+crops: 15-mast 370:460:520:440; 15b-mast 480:160:400:420; 12-mast 620:360:500:420;
+06b-weed-south 900:640:340:430; 06b-weed-north 840:50:280:340; 06b-fob 0:370:340:290;
+06c-weed-a 780:380:360:300; 06c-weed-b 940:640:300:440; 12-track 640:910:260:170
+(all from picture 1); 06c-swash 1080:500:560:500 (picture 2);
+15b-truck 0:60:340:300 (picture 0)
