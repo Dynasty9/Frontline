@@ -11,6 +11,8 @@ uniform float leaf_warmth = 1.0;  // how far a crown on dry ground yellows (a co
 // how solid a leaf has to be to be drawn far off (close to it's 0.22, the cut
 // its distant versions are prepared for): lower fills the crown in
 uniform float leaf_far_cut = 0.22;
+uniform bool leaf_hairs = false;  // hairlines on an empty card (bare twigs), which no one cut-off keeps at every distance
+uniform float leaf_through = 1.0;  // how much light a leaf lets through (a bare twig next to none)
 uniform sampler2D leaf_texture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool use_vcolor = false;
 // on fire (a burning tree's own copy, see Structure._apply_char): the leaves
@@ -90,7 +92,18 @@ void fragment() {
 		// (how many metres a pixel covers, the lesser way across a card, so one
 		// seen edge on close by doesn't count as far)
 		float reach = min(length(dFdx(lpos)), length(dFdy(lpos)));
-		if (photo.a < mix(0.22, leaf_far_cut, smoothstep(0.15, 0.45, reach))) { discard; }
+		float cut = mix(0.22, leaf_far_cut, smoothstep(0.15, 0.45, reach));
+		if (leaf_hairs) {
+			// Once a twig is thinner than a pixel, what the texture gives is how
+			// much of the pixel twigs cover. One cut-off turned that into solid
+			// clumps, like dead leaves, or into nothing: here a pixel in six is
+			// kept where a sixth is covered, always the same ones on the tree.
+			float grid = exp2(ceil(log2(max(max(length(dFdx(lpos)), length(dFdy(lpos))), 0.0005))));
+			vec3 cell = floor(lpos / grid);
+			float draw = fract(52.9829189 * fract(dot(cell, vec3(0.06711056, 0.00583715, 0.0317931))));
+			cut = mix(0.35, 0.1 + 0.85 * draw, smoothstep(0.5, 1.6, max(length(dFdx(UV)), length(dFdy(UV))) * float(textureSize(leaf_texture, 0).y) * 0.5));
+		}
+		if (photo.a < cut) { discard; }
 		if (OUTPUT_IS_SRGB) { photo.rgb = mix(photo.rgb / 12.92, pow((photo.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), photo.rgb)); }
 		c = photo.rgb * leaf_tone * mix(vec3(0.75), vec3(1.15), clamp(c * 12.0, vec3(0.0), vec3(1.0)));
 		float warm = clamp((tone.y - 0.5) * 3.4 + (tone.x - 0.5) * 2.0, -1.0, 1.0);
@@ -131,7 +144,7 @@ void fragment() {
 	if (OUTPUT_IS_SRGB) { ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO)); }
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.25;
-	BACKLIGHT = vec3(0.35, 0.42, 0.18) * (1.0 - scorch) * (1.0 - snowed * 0.8);
+	BACKLIGHT = vec3(0.35, 0.42, 0.18) * leaf_through * (1.0 - scorch) * (1.0 - snowed * 0.8);
 	AO = 0.55 + 0.45 * shade;
 	AO_LIGHT_AFFECT = 0.6;
 	if (leaf_cards) {

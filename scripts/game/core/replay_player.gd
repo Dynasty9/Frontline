@@ -661,7 +661,7 @@ func _valid_map(value: Dictionary) -> bool:
 			return false
 		if item[0] == "front_clods" and not item[3] is PackedVector3Array:
 			return false
-		if item[0] in ["front_roof", "front_stump", "front_fallen"] and not item[3] is float:
+		if item[0] in ["front_roof", "front_stump", "front_fallen", "front_pole", "front_scrub"] and not item[3] is float:
 			return false
 		if item[0] == "wire" and (not item[3] is Array or item[3].size() != 2 or not item[3][0] is Vector3 or not item[3][1] is float):
 			return false

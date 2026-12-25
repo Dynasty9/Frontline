@@ -137,13 +137,13 @@ const TRACKS := [
 	[Vector3(86, 0, 254), Vector3(84, 0, 170), Vector3(92, 0, 90), Vector3(84, 0, 10), Vector3(92, 0, -70), Vector3(84, 0, -150), Vector3(62, 0, -214), Vector3(30, 0, -236)],
 ]
 ## The windbreaks: planted rows of trees along the edges of the fields, two
-## trees deep: [from, to, the share still standing in leaf].
+## trees deep with thinner stuff between: [from, to].
 const WINDBREAKS := [
-	[Vector3(-74, 0, 105), Vector3(74, 0, 106), 0.0], [Vector3(-60, 0, 90), Vector3(-16, 0, 88), 0.0], [Vector3(30, 0, 88), Vector3(72, 0, 92), 0.0],
-	[Vector3(-112, 0, 230), Vector3(-114, 0, 40), 0.0], [Vector3(114, 0, 230), Vector3(112, 0, 30), 0.0],
-	[Vector3(-114, 0, 10), Vector3(-112, 0, -210), 0.0], [Vector3(113, 0, 0), Vector3(114, 0, -210), 0.0],
-	[Vector3(-72, 0, -146), Vector3(-36, 0, -150), 0.0], [Vector3(-44, 0, -216), Vector3(46, 0, -214), 0.0],
-	[Vector3(-210, 0, 60), Vector3(-126, 0, 58), 0.0], [Vector3(126, 0, -40), Vector3(216, 0, -44), 0.0]]
+	[Vector3(-74, 0, 105), Vector3(74, 0, 106)], [Vector3(-60, 0, 90), Vector3(-16, 0, 88)], [Vector3(30, 0, 88), Vector3(72, 0, 92)],
+	[Vector3(-112, 0, 230), Vector3(-114, 0, 40)], [Vector3(114, 0, 230), Vector3(112, 0, 30)],
+	[Vector3(-114, 0, 10), Vector3(-112, 0, -210)], [Vector3(113, 0, 0), Vector3(114, 0, -210)],
+	[Vector3(-72, 0, -146), Vector3(-36, 0, -150)], [Vector3(-44, 0, -216), Vector3(46, 0, -214)],
+	[Vector3(-210, 0, 60), Vector3(-126, 0, 58)], [Vector3(126, 0, -40), Vector3(216, 0, -44)]]
 
 ## Where vehicles have come across the open to the line and back, each a pair of
 ## ruts through the mud, clear of the trenches: ammunition and wounded to the rear of a position, the
@@ -262,17 +262,15 @@ static func _trees(mg: MapGen, segs: Array) -> void:
 		var b: Vector3 = wb[1]
 		var along := (b - a).normalized()
 		var across := along.cross(Vector3.UP)
-		var n := int(a.distance_to(b) / 3.6)
+		var n := int(a.distance_to(b) / 2.9)
 		for i: int in n:
 			for row: int in 2:
-				if mg.rng.randf() < 0.2:
+				if mg.rng.randf() < 0.16:
 					continue
-				var p := a + along * (i * 3.6 + row * 1.8 + mg.rng.randf_range(-0.8, 0.8)) + across * (row * 3.4 + mg.rng.randf_range(-0.6, 0.6))
-				# (what's left of them: a bare burnt broadleaf, TreeModels' 16 and 4)
-				# (32: shot to pieces by shellfire rather than burnt black, as most are)
-				var variant := 0 if mg.rng.randf() < float(wb[2]) else (20 if posmod(hash(p), 100) < 22 else 52)
+				var p := a + along * (i * 2.9 + row * 1.4 + mg.rng.randf_range(-1.1, 1.1)) + across * (row * 3.2 + mg.rng.randf_range(-1.1, 1.1))
 				if _off_trench(p, segs) > 2.4:
-					mg._try("tree", p, mg.rng.randf_range(0.0, TAU), -1, {"variant": variant})
+					# (shot to pieces and out of leaf: TreeModels' 32, 16 and 4)
+					mg._try("tree", p, mg.rng.randf_range(0.0, TAU), -1, {"variant": 52})
 
 
 ## How far `p` is from the middle of the nearest trench.
@@ -380,14 +378,22 @@ static func _litter(w: World, segs: Array) -> Array:
 		var across := along.cross(Vector3.UP)
 		var x := 0.0
 		while x < a.distance_to(b):
-			x += rng.randf_range(2.0, 6.5)
-			var p := a + along * x + across * rng.randf_range(-3.0, 6.5)
-			if _off_trench(p, segs) < 4.0 or _off_track(p) < 4.0 or _in_hole(p, hollows):
+			x += rng.randf_range(0.35, 0.95)
+			var p := a + along * x + across * rng.randf_range(-3.2, 6.4)
+			if _off_trench(p, segs) < 2.6 or _off_track(p) < 3.5 or _in_hole(p, hollows):
 				continue
+			# scrub closes the strip from end to end, but for gaps torn in it; the
+			# young trees stand up out of it, and what's come down lies about in it
+			var thin := sin(x * 0.23 + a.x) + sin(x * 0.61 + a.z) < -1.0
 			var u := rng.randf()
-			if u < 0.4:
+			if u < 0.55:
+				if not thin:
+					drop.call("front_scrub", p, rng.randf() * TAU, rng.randf_range(0.9, 2.1))
+			elif u < 0.8:
+				drop.call("front_pole", p, rng.randf() * TAU, rng.randf_range(4.0, 8.5))
+			elif u < 0.86:
 				drop.call("front_stump", p, rng.randf() * TAU, rng.randf_range(0.5, 1.4) if rng.randf() < 0.5 else rng.randf_range(1.5, 3.6))
-			elif u < 0.72:
+			elif u < 0.94:
 				drop.call("front_fallen", p, rng.randf() * TAU, rng.randf_range(3.2, 6.0))
 			else:
 				drop.call("front_brush", p, rng.randf() * TAU)
@@ -475,6 +481,7 @@ static func scar(w: World) -> void:
 	grass.wheel_tracks.clear()
 	for r: Array in RUTS:
 		grass.wheel_tracks.append(_curve(r))
+	grass.shrubs_grow = false
 	grass.request_rebuild(0.1)
 	for k: String in DEAD_GRASS:
 		grass.mat.set_shader_parameter(k, DEAD_GRASS[k])
@@ -490,6 +497,8 @@ static func scar(w: World) -> void:
 	w.atmo.ground_lift = 1.6
 	if w.atmo.trench_net != null:
 		w.atmo.trench_net.set_fresh(1.0)
+	if w.fx != null and w.fx.vfx != null:
+		w.fx.vfx.ground_fires.sodden = true
 
 
 ## (scar) A track driven through `pts`, rounded at each.

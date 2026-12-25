@@ -1347,7 +1347,7 @@ void fragment() {
 					float pond = hole_water * smoothstep(level + 0.02, level - 0.1, sunk) * scar_churn;
 					moss *= 1.0 - 0.6 * shore;
 					moss_data.y = mix(moss_data.y, 0.42, shore);
-					moss = mix(moss, vec3(0.105, 0.08, 0.05) + air_color * 0.012 * pond, pond * 0.9);
+					moss = mix(moss, vec3(0.066, 0.05, 0.032) + air_color * 0.012 * pond, pond * 0.9);
 					puddle = max(puddle, pond * pond);
 					// and it stands on the flat too, where boots, tracks and wheels have
 					// puddled the soil till it holds water: long wheel ruts brim full, and
@@ -1360,10 +1360,10 @@ void fragment() {
 					float flat_ground = smoothstep(0.985, 0.998, geometric.y) * smoothstep(0.45, 0.8, scar_churn);
 					float brim = lie + rutted * 0.13 - clod * 0.015 + (d2 - 0.5) * 0.02;
 					float soaked = hole_water * flat_ground * smoothstep(0.56, 0.65, brim);
-					float standing = hole_water * flat_ground * smoothstep(0.645, 0.675, brim);
+					float standing = hole_water * flat_ground * smoothstep(0.66, 0.7, brim);
 					moss *= 1.0 - 0.4 * soaked;
 					moss_data.y = mix(moss_data.y, 0.46, soaked * 0.8);
-					moss = mix(moss, vec3(0.1, 0.077, 0.049), standing * 0.85);
+					moss = mix(moss, vec3(0.062, 0.047, 0.031), standing * 0.9);
 					puddle = max(puddle, standing * 0.92);
 				}
 			}

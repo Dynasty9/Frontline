@@ -14,6 +14,9 @@ uniform vec2 drive = vec2(0.0);
 // 1: spilt fuel burning as a pool (Vfx.ground_fire): the whole wet surface
 // burns at once, a low sheet of flame light over it, not coals and embers
 uniform float pool = 0.0;
+// 1: sodden ground (GroundFires.sodden): dead grass scorched off wet mud,
+// smoking, with hardly a coal alight in it
+uniform float sodden = 0.0;
 varying vec2 lp;
 
 void vertex() {
@@ -108,9 +111,13 @@ void fragment() {
 	float middle = 1.0 - smoothstep(0.15, 0.7, d / max(f, 0.01));
 	float sheet = patch * middle * (0.5 + 0.5 * swell) * burnt;
 	glow = mix(glow, vec3(0.5, 0.11, 0.015) * sheet * heat, pool);
+	float damp = sodden * (1.0 - pool);
+	glow *= 1.0 - 0.9 * damp;
+	col = mix(col, vec3(0.024, 0.018, 0.012) * (0.6 + 0.8 * grain), damp * 0.85);
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.05;
 	EMISSION = glow * step(0.001, front);
-	ALPHA = max(burnt * 0.95, singe) * step(0.001, front);
+	// (blotched, the mud showing through where the grass was too wet to go)
+	ALPHA = max(burnt * 0.95, singe) * mix(1.0, 0.25 + 0.6 * smoothstep(0.3, 0.65, n), damp) * step(0.001, front);
 }

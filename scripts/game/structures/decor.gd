@@ -1260,7 +1260,7 @@ func _make(h: Node3D, kind: String, ex: Variant) -> void:
 		"traffic_light", "phone_box", "post_box", "ad_column", "hoarding", "street_name", "belongings":
 			_make_street_item(kind, ex)
 		"front_clods", "front_rubbish", "front_tubes", "front_tools", "front_sacks", "front_planks", "front_logs", "front_boxes", "front_sheet", \
-		"front_net", "front_tarp", "front_roof", "front_stump", "front_fallen", "front_brush":
+		"front_net", "front_tarp", "front_roof", "front_stump", "front_fallen", "front_brush", "front_pole", "front_scrub":
 			_make_front_item(h, kind, ex)
 		"trough", "plough", "harrow", "churn_stand", "hen_house", "barrow":
 			_make_farm_item(kind, ex)
@@ -1581,6 +1581,11 @@ func _make_front_item(h: Node3D, kind: String, ex: Variant) -> void:
 			BuildingFront.fallen(k, float(ex), rng)
 		"front_brush":
 			BuildingFront.brush(k, rng)
+		"front_pole":
+			# (the thin ones between the planted trees)
+			BuildingFront.trunk(k, float(ex), rng.randf_range(0.05, 0.085), 1.0 if rng.randf() < 0.55 else rng.randf_range(0.25, 0.75), rng)
+		"front_scrub":
+			BuildingFront.scrub(k, float(ex), rng)
 
 
 func _make_lot_pave(ex: Variant) -> void:

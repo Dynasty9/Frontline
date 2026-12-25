@@ -9,8 +9,8 @@ class_name TreeModels
 ## (a third are conifers); variant 1 is an orchard tree, 2 an alpine conifer,
 ## 3 a tall forest spruce (the pine forest's), 4 a street tree (always a broadleaf: a town plants limes and planes). With 16 set the
 ## fire has been through it: the same tree as a bare black snag; with 32 set as
-## well it's bare because it was shelled, its bark still on it, and two in five
-## are snapped off part way up. Every part
+## well it's a slim tree of a shelled windbreak instead (BuildingFront.trunk),
+## out of leaf, two in five snapped off part way up. Every part
 ## of it is merged, so the parts go straight into the merged meshes (a
 ## battlefield has over a thousand trees, of twenty-odd parts each); `root`
 ## starts out empty.
@@ -95,12 +95,16 @@ static func _tree_shape(kind: int, conifer: bool, snag: bool, shape: int, shelle
 		var rng := RandomNumberGenerator.new()
 		rng.seed = (shape + 1) * 7919 + kind + (100 if conifer else 0)
 		var bake := Mats.Bake.new()
-		if kind == 3:
+		if shelled:
+			# (a windbreak's own trees, two in five with the top shot off)
+			var whole := 1.0 if shape % 5 > 1 else rng.randf_range(0.2, 0.7)
+			BuildingFront.trunk(BuildingKit.baked(bake, rng), rng.randf_range(7.5, 11.5), rng.randf_range(0.11, 0.19), whole, rng)
+		elif kind == 3:
 			_forest_spruce(bake, rng)
 		elif conifer:
 			_conifer(bake, rng)
 		else:
-			_broadleaf(bake, rng, kind == 1, shelled)
+			_broadleaf(bake, rng, kind == 1)
 		_snag = false
 		bake.commit(template)
 		_tree_shapes[key] = template
@@ -223,7 +227,7 @@ const LEAF_PALETTE: Array[Color] = [Color(0.18, 0.26, 0.12), Color(0.22, 0.29, 0
 
 ## Scanned branches break up the repeated forks in mature woodland trees.
 ## Orchard trees keep their compact, deliberately pruned crowns.
-static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool, shelled := false) -> void:
+static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool) -> void:
 	if not small:
 		# One scanned tree grown into many: no two trees in a field grow alike.
 		# Some shoot up tall and narrow where they were crowded as saplings,
@@ -243,7 +247,7 @@ static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool,
 		var yaw_v := rng.randf() * TAU
 		var lean := rng.randf_range(0.0, 0.09)
 		var leaf2 := Res.vary(LEAF_PALETTE[rng.randi() % LEAF_PALETTE.size()], 0.04, rng)
-		var color := C_CHAR if _snag and not shelled else Res.vary(Color(0.3, 0.24, 0.18), 0.08, rng)
+		var color := C_CHAR if _snag else Res.vary(Color(0.3, 0.24, 0.18), 0.08, rng)
 		var stems: Array[Transform3D] = []
 		var lean_axis := Vector3(cos(yaw_v), 0, sin(yaw_v))
 		stems.append(Transform3D(Basis(lean_axis, lean) * Basis(Vector3.UP, yaw_v).scaled(Vector3(factor * broad * rng.randf_range(0.88, 1.12), factor * tall, factor * broad)), Vector3.ZERO))
@@ -255,9 +259,6 @@ static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool,
 			var axis := away.cross(Vector3.UP)
 			stems.append(Transform3D(Basis(axis, -rng.randf_range(0.1, 0.2)) * Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s2 * broad, s2 * tall, s2 * broad)),
 				away * rng.randf_range(0.35, 0.6)))
-		if shelled and rng.randf() < 0.4:
-			_snapped(bake, stems[0], rng.randf_range(0.22, 0.5), color, rng)
-			return
 		for i in stems.size():
 			var pose := stems[i]
 			_bark_part(bake, _scan_lod("res://assets/foliage/woodland/tree_small_02-0-trunk.res", 0), pose, color)
@@ -302,49 +303,6 @@ static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool,
 	# the heart of the crown and its top
 	_leaves(bake, Vector3(top.x, crown - 0.2 * k, top.z), 1.5 * k, 0.8, leaf.darkened(0.18))
 	_leaves(bake, Vector3(top.x, crown + 0.9 * k, top.z), 1.35 * k, 0.8, leaf.lightened(0.05))
-
-
-## A trunk (stood by `pose`) broken off `share` of the way up by a splinter:
-## everything over the break gone, and split wood standing in the stump of it.
-static func _snapped(bake: Mats.Bake, pose: Transform3D, share: float, col: Color, rng: RandomNumberGenerator) -> void:
-	var rim := PackedVector3Array()
-	for path: String in ["res://assets/foliage/woodland/tree_small_02-0-trunk.res", "res://assets/foliage/woodland/tree_small_02-0-branches.res"]:
-		var mesh := _scan(path)
-		var cut := _scan("res://assets/foliage/woodland/tree_small_02-0-trunk.res").get_aabb().end.y * share
-		var trunk := path.ends_with("trunk.res")
-		var flat := Mats._flat(mesh, 0)
-		var from: PackedVector3Array = flat[0]
-		var normals: PackedVector3Array = flat[1]
-		var v := PackedVector3Array()
-		var n := PackedVector3Array()
-		for i in range(0, from.size() - 2, 3):
-			var low := minf(from[i].y, minf(from[i + 1].y, from[i + 2].y))
-			var high := maxf(from[i].y, maxf(from[i + 1].y, from[i + 2].y))
-			if high < cut:
-				for j in 3:
-					v.append(from[i + j])
-					n.append(normals[i + j])
-			elif trunk and low < cut:
-				rim.append(from[i] if from[i].y == low else (from[i + 1] if from[i + 1].y == low else from[i + 2]))
-		if not v.is_empty():
-			_bark_part(bake, Res.triangles(v, n), pose, col)
-	if rim.is_empty():
-		return
-	var middle := Vector3.ZERO
-	for p: Vector3 in rim:
-		middle += pose * p / rim.size()
-	var r := 0.0
-	for p: Vector3 in rim:
-		r += (pose * p).distance_to(middle) / rim.size()
-	r = clampf(r, 0.05, 0.3)
-	for i in 8:
-		var a := TAU * i / 8.0 + rng.randf_range(-0.3, 0.3)
-		var out := Vector3(cos(a), 0, sin(a))
-		var tip := (Vector3.UP + out * rng.randf_range(-0.1, 0.3)).normalized()
-		var long := rng.randf_range(0.1, 0.3) + (rng.randf_range(0.0, 0.5) if i < 3 else 0.0)
-		var side := tip.cross(out).normalized()
-		var tint := Mats.tint_for("wood", Res.vary(Color(0.48, 0.39, 0.29), 0.06, rng))
-		bake.part(Res.cyl(0.05, 1.0, 1.0, 4), Mats.get_mat("wood"), Transform3D(Basis(side * r * 0.35, tip * long, side.cross(tip) * r * 0.25), middle + out * r * 0.6 + tip * (long * 0.5 - 0.12)), tint)
 
 
 ## Mature firs keep the scanned gaps and bare lower branches of two real trees.

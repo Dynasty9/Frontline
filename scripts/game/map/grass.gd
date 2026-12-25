@@ -21,6 +21,7 @@ var atmo: Atmosphere
 var mat: ShaderMaterial
 var reed_mat: ShaderMaterial
 var bush_mat: ShaderMaterial
+var shrubs_grow := true  # (no green bush in a field shelled for months: TrenchMap.scar)
 var stone_mat: ShaderMaterial
 var clump: ArrayMesh
 var reed: ArrayMesh
@@ -586,7 +587,7 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 	j.grow_tall = float(Biomes.GRASS_TALL.get(country, 1.0))
 	j.dry_thick = float(Biomes.GRASS_DRY.get(country, 0.55))
 	j.sparse = float(Biomes.GRASS_AMOUNT.get(country, 1.0))
-	j.shrubs = float(Biomes.SHRUBS.get(country, 1.0))
+	j.shrubs = float(Biomes.SHRUBS.get(country, 1.0)) if shrubs_grow else 0.0
 	j.noise = FastNoiseLite.new()
 	j.noise.seed = _shrub_noise.seed
 	j.noise.frequency = _shrub_noise.frequency

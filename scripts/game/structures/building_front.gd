@@ -291,7 +291,7 @@ static func roof(k: BuildingKit, long: float, rng: RandomNumberGenerator) -> voi
 		var skew := rng.randf_range(-0.05, 0.05)
 		_log(k, Vector3(x + skew, y, -rng.randf_range(1.45, 1.75)), Vector3(x - skew, y, rng.randf_range(1.45, 1.75)), r, rng)
 		x += r * 2.05
-	_crumpled(k, Vector3(0, y + 0.06, 0), Vector2(long + 0.5, 2.9), 0.1, "film", Color(0.16, 0.17, 0.17), 0.0, rng)
+	_crumpled(k, Vector3(0, y + 0.06, 0), Vector2(long + 0.5, 2.9), 0.1, "canvas", Color(0.2, 0.185, 0.15), 0.0, rng)
 	k.part(_mound(), "earth", Mats.place(Vector3(0, y + 0.02, 0), Vector3.ZERO, Vector3(long * 0.54, 0.46, 1.3)), EARTH[0])
 	var spots := PackedVector3Array()
 	for i: int in 26:
@@ -390,7 +390,7 @@ static func fallen(k: BuildingKit, long: float, rng: RandomNumberGenerator) -> v
 	for i: int in rng.randi_range(5, 8):
 		var t := rng.randf_range(0.1, 1.0)
 		var out := Vector3(rng.randf_range(0.3, 1.0), rng.randf_range(0.0, 0.9), rng.randf_range(-1.0, 1.0)).normalized()
-		_branch(k, mid.lerp(tip, t), out, rng.randf_range(0.9, 2.2), r * 0.38, 2, rng)
+		_bough(k, mid.lerp(tip, t), out, rng.randf_range(0.9, 2.2), r * 0.38, rng)
 
 
 ## Brush and broken boughs heaped or lying about.
@@ -398,4 +398,128 @@ static func brush(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	for i: int in rng.randi_range(5, 9):
 		var a := rng.randf() * TAU
 		var at := Vector3(rng.randf_range(-0.9, 0.9), rng.randf_range(0.03, 0.2), rng.randf_range(-0.9, 0.9))
-		_branch(k, at, Vector3(cos(a), rng.randf_range(-0.02, 0.28), sin(a)).normalized(), rng.randf_range(0.7, 1.7), rng.randf_range(0.014, 0.035), 1, rng)
+		var dir := Vector3(cos(a), rng.randf_range(-0.02, 0.28), sin(a)).normalized()
+		_branch(k, at, dir, rng.randf_range(0.7, 1.7), rng.randf_range(0.014, 0.035), 1, rng)
+		if i % 2 == 0:
+			_spray(k, at, dir, rng.randf_range(0.8, 1.5), rng)
+
+
+const TWIG := [Color(0.12, 0.1, 0.085), Color(0.1, 0.09, 0.08), Color(0.135, 0.105, 0.085)]
+
+
+## A tree of a shelterbelt out of leaf, `tall` metres of it and `r` thick at the
+## foot: planted close, so it has gone up straight and slim with its boughs in
+## the top half, rising steeply. `broken` (0..1) is how far up a shell took the
+## top off, 1 a tree still whole; most have lost their boughs on one side.
+static func trunk(k: BuildingKit, tall: float, r: float, broken: float, rng: RandomNumberGenerator) -> void:
+	const PARTS := 7
+	var lean := rng.randf_range(0.0, 0.07) if rng.randf() < 0.8 else rng.randf_range(0.12, 0.3)
+	var way := rng.randf() * TAU
+	var up := (Vector3.UP + Vector3(cos(way), 0, sin(way)) * lean).normalized()
+	var at := Vector3(0, -0.2, 0)
+	var spine := PackedVector3Array([at])
+	for i: int in PARTS:
+		at += up * tall / PARTS
+		up = (up + Vector3(rng.randf_range(-0.09, 0.09), 0.03, rng.randf_range(-0.09, 0.09))).normalized()
+		spine.append(at)
+	var stop := broken * PARTS
+	for i: int in PARTS:
+		if i >= stop:
+			break
+		var end := spine[i].lerp(spine[i + 1], minf(1.0, stop - i))
+		_limb(k, spine[i], end, r * (1.12 if i == 0 else _girth(float(i) / PARTS)), r * _girth(minf(i + 1.0, stop) / PARTS), rng)
+	# the side the shells burst on: its boughs shot away to stubs
+	var hit := rng.randf() * TAU
+	var bare := rng.randf_range(0.6, 2.0)
+	var angle := rng.randf() * TAU
+	for i: int in rng.randi_range(9, 13):
+		angle += 2.4 + rng.randf_range(-0.5, 0.5)
+		var u := rng.randf_range(0.3, 0.97)
+		if u > broken - 0.03:
+			continue
+		var from := _along(spine, u)
+		var out := Vector3(cos(angle), 0, sin(angle))
+		var thick := maxf(0.018, r * _girth(u) * rng.randf_range(0.3, 0.5))
+		var long := (0.5 + (1.0 - u) * tall * 0.3) * rng.randf_range(0.7, 1.25)
+		var rise := (out + Vector3.UP * rng.randf_range(0.7, 1.5)).normalized()
+		if absf(angle_difference(angle, hit)) < bare or rng.randf() < 0.12:
+			_limb(k, from, from + rise * rng.randf_range(0.12, 0.5), thick, thick * 0.8, rng)
+			continue
+		_bough(k, from, rise, long, thick, rng)
+	if broken >= 1.0:
+		for i: int in 3:
+			_spray(k, _along(spine, 0.8 + 0.09 * i), (up + Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))).normalized(), rng.randf_range(1.3, 1.9), rng)
+		return
+	var top := _along(spine, broken)
+	var girth := r * _girth(broken)
+	_torn(k, top, (top - _along(spine, broken - 0.08)).normalized(), girth, rng)
+	if rng.randf() < 0.3 and top.y > 2.5:
+		# (the top still hangs by its bark, its twigs on the ground)
+		var swing := Vector3(cos(hit), 0, sin(hit))
+		var foot := top * Vector3(1, 0, 1) + swing * top.y * rng.randf_range(0.7, 1.1) + Vector3(0, 0.3, 0)
+		_limb(k, top + Vector3(0, 0.05, 0), foot, girth * 0.9, girth * 0.4, rng)
+		var down := (foot - top).normalized()
+		for i: int in 5:
+			var side := Vector3(rng.randf_range(-0.8, 0.8), rng.randf_range(0.0, 0.8), rng.randf_range(-0.8, 0.8))
+			_bough(k, top.lerp(foot, rng.randf_range(0.45, 1.0)), (down * Vector3(1, 0.1, 1) + side).normalized(), rng.randf_range(0.8, 1.7), girth * 0.3, rng)
+
+
+## How thick a trunk still is `u` of the way up it, against its foot.
+static func _girth(u: float) -> float:
+	return lerpf(1.0, 0.24, pow(u, 1.15))
+
+
+static func _along(spine: PackedVector3Array, u: float) -> Vector3:
+	var x := clampf(u, 0.0, 1.0) * (spine.size() - 1)
+	var i := mini(int(x), spine.size() - 2)
+	return spine[i].lerp(spine[i + 1], x - i)
+
+
+## A bough in two bends, twigs along the outer half of it.
+static func _bough(k: BuildingKit, from: Vector3, dir: Vector3, long: float, r: float, rng: RandomNumberGenerator) -> void:
+	var knee := from + dir * long * 0.5
+	var on := (dir + Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, 0.45), rng.randf_range(-0.3, 0.3))).normalized()
+	var tip := knee + on * long * 0.5
+	_limb(k, from, knee, r, r * 0.7, rng)
+	_limb(k, knee, tip, r * 0.7, r * 0.32, rng)
+	_spray(k, knee, (on + dir.cross(Vector3.UP) * rng.randf_range(-0.8, 0.8)).normalized(), long * rng.randf_range(0.5, 0.75), rng)
+	_spray(k, knee.lerp(tip, 0.7), on, clampf(long * 0.7, 0.6, 1.7), rng)
+
+
+static func _spray(k: BuildingKit, at: Vector3, dir: Vector3, size: float, rng: RandomNumberGenerator) -> void:
+	var pose := BuildingKit.aim(dir) * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(size * rng.randf_range(0.8, 1.15), size, size))
+	k.part_with(Res.twig_spray(), Mats.twigs(), Transform3D(pose, at), _pick(TWIG, rng))
+
+
+## A trunk torn through by a shell: long shards left standing on the side that
+## gave last, and the bark stripped from the pale wood down that side.
+static func _torn(k: BuildingKit, at: Vector3, along: Vector3, r: float, rng: RandomNumberGenerator) -> void:
+	var frame := BuildingKit.aim(along)
+	var side := rng.randf() * TAU
+	for i: int in 11:
+		var a := side + (rng.randf_range(-0.9, 0.9) if i < 5 else rng.randf() * TAU)
+		var out := frame * Vector3(cos(a), 0, sin(a))
+		var tip := (along + out * rng.randf_range(-0.06, 0.12)).normalized()
+		var ln := rng.randf_range(0.35, 1.1) if i < 5 else rng.randf_range(0.1, 0.35)
+		k.part(Res.cyl(0.2, 1.0, 1.0, 4), "wood", Transform3D(BuildingKit.aim(tip) * Basis(Vector3.UP, -a) * Basis.from_scale(Vector3(r * rng.randf_range(0.18, 0.34), ln, r * rng.randf_range(0.3, 0.55))),
+			at + out * r * 0.62 + tip * (ln * 0.5 - 0.1)), Res.vary(HEARTWOOD, 0.08, rng))
+	var face := frame * Vector3(cos(side), 0, sin(side))
+	for i: int in 3:
+		var ln := rng.randf_range(0.5, 1.7)
+		var off := (face + frame * Vector3(-sin(side), 0, cos(side)) * (i - 1) * 0.55).normalized()
+		k.part(Res.cyl(1.0, 0.3, 1.0, 5), "wood", Transform3D(frame * Basis.from_scale(Vector3(r * 0.42, ln, r * 0.42)), at + off * r * 0.68 - along * ln * 0.5), Res.vary(HEARTWOOD, 0.08, rng), false)
+
+
+## The scrub a shelterbelt stands in: suckers and thorn a man can't see through
+## from ten metres, bare in November.
+static func scrub(k: BuildingKit, tall: float, rng: RandomNumberGenerator) -> void:
+	for i: int in rng.randi_range(7, 11):
+		var a := rng.randf() * TAU
+		var foot := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.0, 1.0) + Vector3(0, -0.08, 0)
+		var dir := Vector3(cos(a) * rng.randf_range(0.0, 0.5), 1.0, sin(a) * rng.randf_range(0.0, 0.5)).normalized()
+		_spray(k, foot, dir, tall * rng.randf_range(0.55, 1.1), rng)
+	if rng.randf() < 0.5:
+		var stem := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
+		var top := stem + Vector3(rng.randf_range(-0.4, 0.4), tall * rng.randf_range(1.2, 1.9), rng.randf_range(-0.4, 0.4))
+		_limb(k, stem, top, 0.028, 0.014, rng)
+		_spray(k, stem.lerp(top, 0.6), (top - stem).normalized(), tall * 0.9, rng)

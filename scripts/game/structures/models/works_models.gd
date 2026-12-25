@@ -459,8 +459,8 @@ static func _hedgehog(model: Node3D, rebel: bool, rng: RandomNumberGenerator) ->
 	var th := acos(1.0 / sqrt(3.0))
 	var c := Vector3(0, length * 0.5 * cos(th) - 0.04, 0)
 	var phi0 := rng.randf() * TAU
-	var col: Color = Color(0.36, 0.23, 0.14) if rebel else Color(0.3, 0.29, 0.26)
-	var kind := "rust_steel" if rebel else "steel"
+	var col: Color = Color(0.23, 0.18, 0.14) if rebel else Color(0.3, 0.29, 0.26)
+	var kind := "steel"
 	var axes: Array[Vector3] = []
 	for k in 3:
 		var phi := phi0 + k * TAU / 3.0
