@@ -31,12 +31,12 @@ void earth_material(vec2 uv, vec3 p, float depth, float wet, out vec3 color, out
 	float luma = dot(soil, vec3(0.299, 0.587, 0.114));
 	vec3 topsoil = mix(vec3(luma), soil, 0.65) * mix(vec3(0.36, 0.32, 0.27), vec3(0.52, 0.4, 0.28), black_earth);
 	vec3 subsoil = mix(vec3(luma), soil, 0.35) * mix(vec3(1.18, 0.87, 0.56), vec3(0.89, 0.81, 0.67), patch);
-	subsoil = mix(subsoil, vec3(luma) * mix(vec3(0.66, 0.54, 0.41), vec3(0.5, 0.42, 0.33), patch), black_earth * 0.95);
+	subsoil = mix(subsoil, vec3(luma) * mix(vec3(0.74, 0.57, 0.4), vec3(0.56, 0.44, 0.32), patch), black_earth * 0.95);
 	float lens_depth = 0.45 + patch * 0.2;
 	float lens = (1.0 - smoothstep(0.025, 0.09, abs(depth - lens_depth))) * smoothstep(0.35, 0.65, patch);
 	subsoil = mix(subsoil, vec3(luma) * vec3(1.25, 1.16, 0.96), lens * 0.65);
 	// (the shore's yellow gravel would glow in black earth: its grain, in the clay's own brown)
-	gravel = mix(gravel, dot(gravel, vec3(0.299, 0.587, 0.114)) * vec3(0.85, 0.74, 0.6), black_earth * 0.9);
+	gravel = mix(gravel, dot(gravel, vec3(0.299, 0.587, 0.114)) * vec3(0.88, 0.69, 0.49), black_earth * 0.9);
 	color = mix(mix(topsoil, subsoil, mineral), gravel * vec3(0.62, 0.54, 0.43), stones) * mix(1.0, 0.45, wet);
 	vec4 organic_surface = texture(earth_surfaces, vec3(uv, 10.0));
 	vec4 mineral_surface = texture(earth_surfaces, vec3(uv * 0.65 + vec2(0.37, 0.61), 5.0));

@@ -38,13 +38,15 @@ void fragment() {
 		// between them dark, and a wet sheen where the rain has lain on it
 		float lump = earth_noise(wpos.xz * 3.1 + vec2(7.3, 1.9)) * 0.55 + earth_noise(wpos.xz * 7.7) * 0.45;
 		float loam = smoothstep(0.34, 0.66, patches * 0.55 + lump * 0.45);
-		col = mix(col * vec3(0.8, 0.74, 0.66), turned * 1.15, loam * 0.85 * fresh);
-		col *= mix(1.0, 0.55 + 0.75 * lump, fresh);
+		col = mix(col * vec3(0.95, 0.78, 0.6), turned * 1.15, loam * 0.85 * fresh);
+		col *= mix(1.0, 0.7 + 0.55 * lump, fresh);
 		float slick = fresh * smoothstep(0.5, 0.75, earth_noise(wpos.xz * 0.9 + vec2(3.1, 8.7)) * 0.7 + (1.0 - lump) * 0.3);
 		col *= 1.0 - 0.3 * slick;
 		wet = max(wet, slick * 0.9);
 		col = mix(col * (1.0 - 0.22 * fresh), turned * (0.85 + 0.3 * torn) * (1.0 - wet * 0.35), dark);
 		surface = mix(surface, texture(earth_surfaces, vec3(wpos.xz / 1.3 + vec2(0.41, 0.17), 10.0)), dark);
+		// (at the cut the bank breaks into crumbs, with the dark of the trench between them)
+		if (bank_surface < 0.5) col *= mix(1.0, mix(0.35 + 0.9 * crumbs, 1.0, smoothstep(0.0, 0.1 + 0.2 * torn, edge)), fresh);
 	}
 	// in snow the old, grassed-over spoil and the tops of the banks lie white;
 	// the fresh-dug earth, turned over since it fell, stays dark mud

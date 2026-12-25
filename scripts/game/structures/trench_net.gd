@@ -1070,9 +1070,24 @@ void fragment() {
 	float root_path = sin(cut_uv.x * 42.0 + sin(depth * 14.0 + patches * 6.0) * 1.7);
 	float roots = smoothstep(0.985, 0.998, root_path) * smoothstep(0.48, 0.7, patches) * (1.0 - smoothstep(0.05, 0.25 + patches * 0.15, depth));
 	soil = mix(soil, soil * 0.3, roots * 0.65);
+	vec3 face = NORMAL;
+	if (black_earth > 0.0) {
+		// Loose spoil has run over the lip and down the face in tongues, so no line
+		// parts the bank from the cut; below it the spade's strokes show.
+		float run = earth_noise(vec2(cut_uv.x * 2.3, depth * 0.8)) * 0.6 + earth_noise(vec2(cut_uv.x * 8.0, depth * 2.5)) * 0.4;
+		float spill = black_earth * (1.0 - smoothstep(0.02, 0.2, depth - (run - 0.3) * 0.9));
+		float crumb = earth_noise(cut_uv * 13.0) * 0.5 + earth_noise(cut_uv * 5.5) * 0.5;
+		float light = max(dot(soil, vec3(0.2126, 0.7152, 0.0722)), 0.001);
+		soil = mix(soil, vec3(0.07, 0.046, 0.026) * clamp(light / 0.05, 0.6, 1.5) * (0.55 + 0.9 * crumb), spill * 0.85);
+		float stroke = earth_noise(vec2(cut_uv.x * 6.5, depth * 1.1 + 3.7));
+		soil *= mix(1.0, 0.68 + 0.64 * stroke, black_earth * (1.0 - spill * 0.6));
+		// (the lip itself worn round: it takes the sky's light as the bank does)
+		float lip = black_earth * (1.0 - smoothstep(0.0, 0.16 + 0.12 * run, depth));
+		face = normalize(mix(face, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, lip * 0.75));
+	}
 	ALBEDO = earth_output(soil);
 	ROUGHNESS = mix(clamp(grain.a, 0.72, 0.98), 0.59, wet);
-	NORMAL = earth_detail_normal(NORMAL, VERTEX, cut_uv / 1.3, grain.xy, 0.7);
+	NORMAL = earth_detail_normal(face, VERTEX, cut_uv / 1.3, grain.xy, mix(0.7, 1.1, black_earth));
 	AO = mix(0.7, 1.0, grain.b) * mix(1.0, 0.76, depth);
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }
