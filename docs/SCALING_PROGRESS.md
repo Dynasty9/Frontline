@@ -5320,3 +5320,32 @@ slowest steps the merged meshes (`_emit_cut` 8.2 to 10.1 ms, `_emit_proxy`
   renderer on it, which can't be tried without a Mac.
 - Rendered spikes were not measured: no reference PC was reachable from this
   run.
+
+**Christmas Day, on main at 8cac0b9.** Cloud machine, 2 cores, 8 GB, Godot
+4.8 headless, native extension built with the installed cargo, one run at a
+time, `--fixed-fps 30 --perf-at=1 --perf-details`:
+
+| run | battle time | worst tick | made of | ticks over 16.7 / 20 / 33 ms | p99 |
+| --- | --- | --- | --- | --- | --- |
+| `--aivai --map-size=2048 --seed=3` | 2,500 s | 22.0 ms at 2483.8 s | rules + fog 8.0, terrain + cleanup 5.8 | 5 / 1 / 0 | 7.2 ms |
+| the same again (temporary timers in) | 2,490 s | 17.3 ms at 2337.6 s | pathing 11.8 (one route) | 4 / 0 / 0 | 6.2 ms |
+| `--aivai --map-size=2048 --seed=7` | 2,000 s | 17.7 ms at 1638.0 s | pathing 8.0 | 1 / 0 / 0 | 4.4 ms |
+| `--mission=beachhead`, `skyhook`, `kingpin` (seed 3) | 300 s each | 11.4, 3.2, 6.8 ms | soldiers 10.8 at 42 s (the landing), AI commanders, rules | 0 / 0 / 0 | 3.2, 1.2, 3.2 ms |
+
+No tick over 33 ms anywhere, so no change. The 22 ms tick of the first run
+was 13.4 ms in the second (same tick, same events): a town changing hands.
+Temporary timers (not committed) put a capture at 5 to 9 ms in the town's
+own tick (`Rules.capture_town`: the town's road), then 3.7 and 5.4 ms of
+`rules.tick` in the next two ticks (the two sides' supply roads laid again,
+as `_rebuild_in` spreads them), with `terrain.tick` (the cover map's work,
+2,500 a tick) at 2 to 3.6 ms beside them. The one cost that comes back in
+every battle is a single long route: 8 to 14 ms, most often a squad's first
+route across the map (seed 7 at 46.7 s: pathing 14.0 of a 15.5 ms tick).
+That is the next one, and needs the abstract search itself made cheaper
+without changing which route it finds.
+
+Main's hitch guard on CI (8cac0b9): 14,145 frames over 240 s, 3 over 33 ms
+and none over 50 ms; worst per view system scenery construction 19.5 ms,
+street furniture 14.7, vehicle models 13.5, grass 11.4, soldiers 10.2. All
+well within budget. Rendered spikes were not measured: no reference PC was
+reachable from this run.
