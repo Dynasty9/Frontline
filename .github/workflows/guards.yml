@@ -27,8 +27,27 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        # Every commit (the footage report counts the game's since the last render)
+        # and every text file, but of the pictures, clips, sounds and models (MEDIA
+        # in check_model_names.py) only the website's own footage
         with:
-          fetch-depth: 0  # the footage report counts game commits since the last render
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !*.jpg
+            !*.png
+            !*.gif
+            !*.webp
+            !*.mp4
+            !*.webm
+            !*.mp3
+            !*.wav
+            !*.hdr
+            !*.exr
+            !*.glb
+            /web/public/media/*
 
       # no model names or unreviewed attribution in the project's text
       - name: Test the content guard
@@ -53,6 +72,9 @@ jobs:
       - name: The daily release's decisions
         if: ${{ !cancelled() }}
         run: python3 -m unittest discover -s .github/scripts -p 'test_daily_release.py' -v
+      - name: The test times read from CI's logs
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s .github/scripts -p 'test_test_times.py' -v
       - name: Vehicle parts catalog
         if: ${{ !cancelled() }}
         run: python3 tests/vehicle-parts-catalog.test.py

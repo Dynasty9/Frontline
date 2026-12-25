@@ -17,6 +17,9 @@ EXCLUDED = {
     "docs/SCALING_PROGRESS.md",
     "changelog/v1.0.13/realistic-armament-effects/presentation-review.json",
 }
+# Pictures, clips, sounds and models hold no text, and guards.yml doesn't check
+# them out (its sparse-checkout list: keep the two the same).
+MEDIA = {".jpg", ".png", ".gif", ".webp", ".mp4", ".webm", ".mp3", ".wav", ".hdr", ".exr", ".glb"}
 AGENT_DIRS = (".agents/", ".claude/", ".codex/")
 # The AI benchmark ranks models against each other, so its entrant list, the
 # entries and the published results must say which model is which
@@ -48,6 +51,8 @@ def included(path):
     record = Path(path)
     if record.parent.as_posix() == "tools/showcase/entries" and record.suffix == ".json":
         return False  # Same capture/branch metadata as the legacy catalog.
+    if record.suffix.lower() in MEDIA:
+        return False
     return path not in EXCLUDED and not path.lower().startswith(AGENT_DIRS)
 
 
