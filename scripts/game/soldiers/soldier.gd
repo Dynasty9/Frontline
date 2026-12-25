@@ -84,7 +84,11 @@ var posture: int = Post.STAND:
 		if v != posture:  # (most writes leave it as it was: no call to the table then)
 			posture = v
 			body.posture_now = v
-var act: int = Act.IDLE
+var act: int = Act.IDLE:
+	set(v):
+		if v != act:  # (most writes leave it as it was: no call to the table then)
+			act = v
+			body.act_now = v
 ## What shows of him (F_*): his body works it out at the end of the tick.
 var flags: int:
 	get:
@@ -201,7 +205,10 @@ var move_mode := 0:
 	set(v):
 		move_mode = v
 		body.move_mode = v
-var base_y := 0.0
+var base_y := 0.0:
+	set(v):
+		base_y = v
+		body.standing = false
 var backwards := false
 var hold_pos := Vector3.ZERO
 var hold_face := Vector3.FORWARD
@@ -236,7 +243,10 @@ var cover_type: int = Cov.NONE:
 		if v != cover_type:  # (most writes leave it as it was: no call to the table then)
 			cover_type = v
 			body.show_cover_type = v
-var cover_pos := Vector3.ZERO
+var cover_pos := Vector3.ZERO:
+	set(v):
+		cover_pos = v
+		body.standing = false
 var at_cover := false:
 	set(v):
 		if v != at_cover:  # (most writes leave it as it was: no call to the table then)
@@ -260,7 +270,10 @@ var cover_h := 0.0:  # how high the barrier is there (0: ground cover or none)
 		if v != cover_h:  # (most writes leave it as it was: no call to the table then)
 			cover_h = v
 			body.show_cover_h = v
-var cover_mat := -1  # Cover.SOFT / MEDIUM / HARD / FORT, -1 none
+var cover_mat := -1:  # Cover.SOFT / MEDIUM / HARD / FORT, -1 none
+	set(v):
+		cover_mat = v
+		body.standing = false
 var cover_st: Structure = null
 var cover_ai := -1
 var blind := false:  # firing blind over the top, head down
@@ -356,12 +369,18 @@ enum Stance {AUTO, PRONE, CROUCH, STAND}
 enum Roe {FREE, RETURN, HOLD}
 const OVERRUN_R := 15.0
 const FIRED_ON_S := 10.0  # how long being shot at frees a "return fire" man's trigger
-var stance: int = Stance.AUTO
+var stance: int = Stance.AUTO:
+	set(v):
+		stance = v
+		body.standing = false
 var roe: int = Roe.FREE
 var fired_on_t := -99.0  # the last round that cracked past him or hit him
 # downtime
 var calm_t := 0.0
-var idle_act := 0
+var idle_act := 0:
+	set(v):
+		idle_act = v
+		body.standing = false
 var idle_until := 0.0
 var idle_next := 0.0
 var chat_with: Variant = null  # untyped: the other man may be freed
@@ -372,7 +391,12 @@ var peek_up := false:
 		if v != peek_up:  # (most writes leave it as it was: no call to the table then)
 			peek_up = v
 			body.show_peek = v
-var peek_t := 0.0
+## how long his spell up or down behind his barrier has left (his body's, as fire_t)
+var peek_t: float:
+	get:
+		return body.get_peek_now()
+	set(v):
+		body.peek_now = v
 
 # combat
 var target: Entity = null:
@@ -429,9 +453,18 @@ var vis_targets: Array = []:
 var los_ok := false
 var los_t := 0.0
 var los_ent: Entity = null
-var fire_t := 0.0
+## till his gun's next round (his body's: his ticks at a halt run it down there)
+var fire_t: float:
+	get:
+		return body.get_fire_now()
+	set(v):
+		body.fire_now = v
 var burst_left := 0
-var reload_t := 0.0
+var reload_t: float:
+	get:
+		return body.get_reload_now()
+	set(v):
+		body.reload_now = v
 var last_shot_t := -99.0:
 	set(v):
 		if v != last_shot_t:  # (most writes leave it as it was: no call to the table then)
@@ -868,6 +901,7 @@ func _sync_weapon() -> void:
 	var ammo := float(w.get("ammo", 9999))
 	body.ammo_low = int(ammo * 0.3) if not w.is_empty() and int(ammo) < 9000 else -1
 	body.reach = -1.0 if w.is_empty() else float(w.range) * 1.1
+	body.deploys = w.has("deploy")
 
 
 func _sync_moving() -> void:
@@ -883,7 +917,7 @@ func _sync_special() -> void:
 ## (`end`, `dt` and `now`, the battle's clock: at the end of his tick, see
 ## _posture_sanity)
 func _push_own(end := 0, dt := 0.0, now := 0.0) -> int:
-	return body.own(posture, cover_type, cover_mat, peek_t, fire_t, reload_t, door_wait, last_shot_t, position, act,
+	return body.own(posture, cover_type, cover_mat, door_wait, last_shot_t, position, act,
 			int(at_cover) | int(peek_up) << 1 | int(vaulting) << 2
 			| int(_prone_back_goal != Vector3.INF or _prone_settle > 0.0) << 3 | int(blind) << 4 | int(cover_h > 0.0) << 5
 			| end, dt, now)
@@ -1322,6 +1356,26 @@ func sim_after_upkeep(dt: float, bits: int) -> void:
 	_posture_sanity(dt)  # (and his body works out his flags once every man has had his tick)
 
 
+## The rest of a tick his body ran the start of (SoldierBody.run_men): he has
+## stood and turned where he was to, and it's his weapon that needs his script.
+func sim_from_weapon(dt: float) -> void:
+	var motion_start: Vector3 = body.get_stood_from()
+	_arms_tick_work(body.get_rest_dt(), false)
+	motion_velocity = ((position - motion_start) / maxf(dt, 0.001)).limit_length(15.0)
+	_posture_sanity(dt)
+
+
+## What his body changed of him in a tick it ran whole (SoldierBody.run_men):
+## `holds` is his posture, his act, whether he comes down off his barrier and
+## whether he settled further onto the ground, `dt` his tick's time.
+func stood(holds: int, dt: float) -> void:
+	motion_velocity = ((position - body.get_stood_from()) / maxf(dt, 0.001)).limit_length(15.0) if holds & 4096 else Vector3.ZERO
+	posture = holds & 7
+	act = holds >> 3 & 0xff
+	if holds & 2048:
+		peek_up = false
+
+
 ## A man settled where he is (at a halt, on no task, nothing on his hands)
 ## whose fight tick is skipped this tick (see _fight_dt), and who isn't due
 ## to think either, has nothing else to do this tick: he gets his breath back
@@ -1343,7 +1397,7 @@ func _settled_tick(dt: float) -> bool:
 ## (where _fight_tick_work left that to it) and checks the rest against how
 ## far he went (SoldierBody.own, OWN_END).
 func _posture_sanity(dt: float) -> void:
-	var end := OWN_END | _act_due
+	var end := OWN_END | _act_due | (OWN_DRIFTING if motion_velocity != Vector3.ZERO else 0)
 	_act_due = 0
 	if posture == Post.PRONE and life == Life.ALIVE and dt > 0.0:
 		body.prone_check_t -= dt
@@ -1369,6 +1423,7 @@ const OWN_ROOM_ASKED := 128
 const OWN_ACT := 256  # what he's doing is his body's to work out (as _choose_act_work)
 const OWN_ACT_MOVING := 512  # (he's on the move, or stepping aside)
 const OWN_ACT_KICK := 1024  # (the door he's stopped at he's kicking in)
+const OWN_DRIFTING := 2048  # he has moved this tick
 var _act_due := 0  # those of them that hold this tick (see _fight_tick_work)
 static var _debug_prone := OS.has_environment("FL_DEBUG_PRONE")
 
@@ -2573,6 +2628,13 @@ func _fight_tick_work(dt: float) -> void:
 			_face(_sector, dt, 3.0)
 	else:
 		_shuffle = false
+	_arms_tick_work(dt, moving)
+
+
+## The rest of his fight tick once he has moved, or stood and turned: his
+## weapon and how he carries himself, what he's doing, and his quiet moments.
+func _arms_tick_work(dt: float, moving: bool) -> void:
+	var timed: bool = world.measure_details
 	if timed:
 		_weapon_tick(dt, moving, FireMode.NORMAL)
 	else:
@@ -2596,8 +2658,29 @@ func _fight_tick_work(dt: float) -> void:
 		calm_t = 0.0
 		if idle_act != 0:
 			SoldierDowntime.end_idle(self)
+		if not moving and native_carry:
+			_stand_on(stepping)
 	else:
 		SoldierDowntime.tick(self, dt, moving)
+
+
+## A man halted where he watches his sector goes on doing the same, tick after
+## tick, till something happens: his body can run those ticks (SoldierBody.stand),
+## told here what it hasn't of him. Not for a man with anything on his hands,
+## or in water.
+func _stand_on(stepping: bool) -> void:
+	if stepping or stance != Stance.AUTO or mounted != null or door_wait > 0.0 or task != "" or _debug_prone \
+			or _prone_back_goal != Vector3.INF or _prone_back_speed != 0.0 or _prone_settle != 0.0:
+		return
+	var at := position
+	var water := world.water
+	if water != null and (at.x != _dry_at.x or at.z != _dry_at.z or water.version != _dry_v):
+		return
+	if _gy_rev >= 0 and (at.x != _gy_x or at.z != _gy_z):
+		return
+	var off := Defs.flat(cover_pos - at).length()
+	body.may_stand(at, base_y + _gy, _sector, 8.0 * drive, _gy_rev, _gy_t, water.version if water != null else -1,
+			int(off > 0.02 and off < 0.9) | int(_sep != Vector3.ZERO) << 1 | int(_prone_retry > 0.0) << 2 | int(_watching) << 3)
 
 
 # (his quiet moments: SoldierDowntime; how a fight changes him: SoldierTemperament)

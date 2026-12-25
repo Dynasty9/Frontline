@@ -880,6 +880,12 @@ func _check_ground() -> void:
 		push_error("the map's cells changed in the soldier loop without TerrainMap.ground_written")
 
 
+const _MEN_TICK := 1  # (as in soldier_body.rs, MEN_*)
+const _MEN_DOING := 2
+const _MEN_WEAPON := 3
+const _MEN_WRITE := 4
+
+
 func _soldiers_tick(dt: float) -> void:
 	bind_ground()
 	var men := soldiers.duplicate()
@@ -887,16 +893,33 @@ func _soldiers_tick(dt: float) -> void:
 		_rows.resize(men.size())
 		for k in men.size():
 			_rows[k] = men[k].body.slot()
-	var due := SoldierBody.upkeep_all(_rows, dt, time)
-	for k in men.size():
+	SoldierBody.upkeep_all(_rows, dt, time)
+	# (the men in turn, as far as their bodies can run their ticks, to the next
+	# who needs his script: SoldierBody.run_men)
+	var hilly := not terrain.landform.heights.is_empty()
+	var space := get_world_3d().direct_space_state
+	var k := 0
+	while true:
+		var due := SoldierBody.run_men(k, dt, time, terrain.heights_rev, hilly, water.version if water else -1, space)
+		if due == 0:
+			break
+		k = due & 0xffffff
 		var e: Soldier = men[k]
-		if e.gone:
-			continue
-		var bits := due[k]
-		if bits != 0 or e.motion_velocity != Vector3.ZERO:
-			e.sim_after_upkeep(dt, bits)
-		if has_view:
-			e.ip_capture()
+		match due >> 24 & 0xff:
+			_MEN_DOING:
+				e._update_doing()
+				continue  # (and on with the same man)
+			_MEN_TICK:
+				e.sim_after_upkeep(dt, 1)
+			_MEN_WEAPON:
+				e.sim_from_weapon(dt)
+			_MEN_WRITE:
+				e.stood(due >> 32, dt)
+		k += 1
+	if has_view:
+		for e: Soldier in men:
+			if not e.gone:
+				e.ip_capture()
 	SoldierBody.finish_all(_rows, time)  # (what shows of each man: his flags)
 	if OS.is_debug_build():
 		_check_ground()
