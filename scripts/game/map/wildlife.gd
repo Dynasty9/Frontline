@@ -205,6 +205,11 @@ func _ready() -> void:
 		for lv in LEVELS:
 			ms.append(by_level[lv][k])
 			mt.append(mats[lv][0 if k <= DUCK or k >= HERON_M else (1 if k <= CRAB else 2)])
+			var painted := PaintedBirds.of(k, lv, shaders[0])
+			if not painted.is_empty():
+				ms[lv] = painted[0]
+				mt[lv] = painted[1]
+				(mt[lv] as ShaderMaterial).set_shader_parameter("detail", LEVELS - 1 - lv)
 		var b := Batch.new(ms, mt, CAPS[k], LOD_LEN[k])
 		for mi in b.mi:
 			add_child(mi)

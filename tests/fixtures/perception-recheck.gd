@@ -132,6 +132,4 @@ func _ready() -> void:
 	assert(sight.can_see_from(eye, enemy, []), "Dissipated smoke restores visibility immediately")
 	world.free()
 	print("PERCEPTION_RECHECK passed")
-	while Music._task >= 0:
-		await get_tree().process_frame
 	get_tree().quit()

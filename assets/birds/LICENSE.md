@@ -1,0 +1,1 @@
+Birds: triangles and painted plumage generated for Frontline with Higgsfield (Meshy image to 3D, and Meshy repainting for the hen, starling, pigeon and sanderling) from pictures made for the purpose. `tools/generated/bake_parts.gd` turns the downloaded GLB files into the `.res` triangles, `tools/generated/pack_skins.py` their pictures into the `.jpg` strips.

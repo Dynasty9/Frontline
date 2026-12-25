@@ -97,8 +97,6 @@ func test_only_nearby_scenery_delays_loading_and_scenery_follows_the_camera() ->
 	world.free()
 	check_camera_residency()
 	Sfx._ensure()
-	while Music._task >= 0:
-		await get_tree().process_frame
 
 
 func check_camera_residency() -> void:

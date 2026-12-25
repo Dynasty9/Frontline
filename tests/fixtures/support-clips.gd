@@ -56,7 +56,4 @@ func _ready() -> void:
 		demo.rules._support_tick()
 		await RenderingServer.frame_post_draw
 	print("SUPPORT_CLIP ", kind, " frames=", frames, " launches=", demo.stats.get("support_" + kind, 0))
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	get_tree().quit()

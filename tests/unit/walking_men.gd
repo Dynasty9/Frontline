@@ -13,6 +13,9 @@ class Walker extends Soldier:
 	func _prone_clear_at(_at: Vector3) -> bool:
 		return true
 
+	func _prone_look_here() -> bool:
+		return true
+
 	func _has_los_now(_e: Entity) -> bool:
 		return true
 
