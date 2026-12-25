@@ -128,7 +128,7 @@ static func usable() -> bool:
 ## The shader's defines for the ground drawn with a cache.
 static func defines() -> String:
 	return "#define GROUND_CACHE\n#define GROUND_CACHE_RINGS %d\n%s%s" % [RINGS, "#define GROUND_CACHE_ONLY\n" if ONLY else "",
-		"#define GROUND_CACHE_WHY\n" if OS.has_environment("FL_GROUND_CACHE_WHY") else ""]
+		("#define GROUND_CACHE_WHY\n" if OS.has_environment("FL_GROUND_CACHE_WHY") else "") + ("#define GROUND_CACHE_BILINEAR\n" if OS.has_environment("FL_GC_BILINEAR") else "")]
 
 
 ## The ground's source with `defs` put in after its render_mode.
@@ -176,6 +176,8 @@ func setup(mat: ShaderMaterial, baker: String) -> void:
 		ground_mat.set_shader_parameter("ground_cache_sharp", OS.get_environment("FL_GROUND_CACHE_SHARP").to_float())
 	ground_mat.set_shader_parameter("ground_cache_tint", OS.has_environment("FL_GROUND_CACHE_TINT"))
 	ground_mat.set_shader_parameter("ground_cache_floor", FLOOR)
+	if OS.has_environment("FL_GC_MAX_TAPS"):
+		ground_mat.set_shader_parameter("ground_cache_max_taps", OS.get_environment("FL_GC_MAX_TAPS").to_float())
 	if ONLY:
 		ground_mat.set_shader_parameter("ground_cache_sharp", 1e9)
 	_set_rings()
