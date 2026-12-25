@@ -102,7 +102,8 @@ static func shadow_proxy_of(am: ArrayMesh) -> MeshInstance3D:
 ## triangles the view itself draws, and a shadow a few texels across shows
 ## none of the detail: at a quarter, a 3 km battle's shadows were some 1.6
 ## million triangles lighter and looked the same.
-const SHADOW_LOD_BIAS := 0.25
+## FL_SHADOW_LOD_BIAS: another bias, to measure.
+static var SHADOW_LOD_BIAS := float(OS.get_environment("FL_SHADOW_LOD_BIAS")) if OS.has_environment("FL_SHADOW_LOD_BIAS") else 0.25
 ## The same for a distant mesh's shadow (attach_distance_lod): from 100 m
 ## out a cascade's texel is wider than the detail its first levels keep.
 const DISTANT_SHADOW_LOD_BIAS := 0.1
