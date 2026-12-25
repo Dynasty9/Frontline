@@ -994,8 +994,9 @@ func _build_ground(staged := false) -> void:
 	road_mat.set_shader_parameter("street_noise", Mats.noise_tex())
 	road_mat.set_shader_parameter("paving_surface", preload("res://assets/town/road_damaged_clean_surface.png"))
 	# see-through (its edges fade into the verges), so it draws with the smoke
-	# and fire: before them, or it paints over every blast on a road
-	road_mat.render_priority = -1
+	# and fire: before them, or it paints over every blast on a road (and under
+	# the paving, paint and oil laid on it: Mats.paving)
+	road_mat.render_priority = -4
 	road_mat.set_shader_parameter("trench_mask", _blank_mask)
 	road_mat.set_shader_parameter("deform_tex", deform_tex)
 	road_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
@@ -1281,9 +1282,11 @@ func apply_settings() -> void:
 	var sh := int(s.get_v("shadows"))
 	sun.shadow_enabled = sh > 0
 	# Blending the cascades filters the shadow in two of them for every pixel in
-	# the band where one hands over to the next, about 0.6 ms a frame at 1080p;
-	# below Ultra that hand-over is a line instead of a fade.
-	sun.directional_shadow_blend_splits = sh >= 3
+	# the band where one hands over to the next: 0.8 ms a frame at 1728x1080 on
+	# the Mac at Cinematic. Off at every level: with the cascades fitted to the
+	# view and soft-filtered, a film zooming 40 to 120 m through the hand-overs
+	# showed no line nor step in sharpness against the blended one.
+	sun.directional_shadow_blend_splits = false
 	match sh:
 		1:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -1297,17 +1300,22 @@ func apply_settings() -> void:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 			sun.directional_shadow_max_distance = 1200.0
 			sun.light_angular_distance = _sun_soft()
+	# (Ultra and Cinematic too take the sun's soft shadows at medium: the high
+	# filter's extra taps cost 0.9 ms a frame at 1728x1080 on the Mac, and its
+	# penumbrae, enlarged three times round trees, bushes, trenches and rocks,
+	# came out the same)
 	RenderingServer.directional_soft_shadow_filter_set_quality(
-		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][sh])
+		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sh])
 	# the cascades' own splits; the adaptive fit (_fit_shadows) moves them next frame
 	sun.directional_shadow_split_1 = 0.1
 	sun.directional_shadow_split_2 = 0.2
 	sun.directional_shadow_split_3 = 0.5
 	_fit_far = -1.0
 	if int(s.get_v("light_shadows")) > 0:
-		# soft shadows from the lights' own size (PCSS), as good as the sun's
+		# soft shadows from the lights' own size (PCSS)
+		var temporal := int(s.get_v("aa")) == 4 or int(s.get_v("upscaler")) == 2
 		RenderingServer.positional_soft_shadow_filter_set_quality(
-			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][sh])
+			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][light_filter(sh, temporal)])
 	_light_shadows_t = 0.0
 	if _clock_on:
 		_clock_step = -INF  # (Physical sky, say, may have changed: the next step relights all of it)
@@ -1316,7 +1324,9 @@ func apply_settings() -> void:
 	_apply_cinematic()
 	passes.apply_ssgi()
 	passes.apply_contact()
-	RenderingServer.environment_set_volumetric_fog_volume_size(128 if sh >= 3 else 96, 96 if sh >= 3 else 64)
+	# (96 x 64 froxels at every level: 128 x 96 cost 0.8 ms a frame at 1728x1080
+	# on the Mac and the glow and haze round fires at dusk came out the same)
+	RenderingServer.environment_set_volumetric_fog_volume_size(96, 64)
 	post_layer.visible = s.get_v("post")
 	cam_attr.dof_blur_far_enabled = s.get_v("dof")
 	cam_attr.dof_blur_near_enabled = s.get_v("dof")
@@ -2120,6 +2130,19 @@ static func fit_cascades(c: Camera3D, focus_y: float, peak: float, reach: float,
 		var f := float(i) / float(count)
 		out.append(lerpf(n + (far - n) * f, n * pow(far / n, f), 0.7) / far)
 	return out
+
+
+## How finely the fires' and flares' soft shadows are filtered (0 hard ..
+## 3 soft high), for the sun's shadow quality `sh`. Their penumbra is sampled
+## afresh in a turning pattern every frame; with a temporal resolve (FSR 2 or
+## TAA) the frames blend it smooth, so the fewest samples look the same as the
+## most (a fire's light flickers anyway), and with up to six lights lending
+## shadows the high filter cost 3 ms of a night battle's frame on an M4 Pro.
+## Without one, the samples are all there is, and it follows the sun's.
+static func light_filter(sh: int, temporal: bool) -> int:
+	if sh <= 0:
+		return 0
+	return 1 if temporal else sh
 
 
 ## Lights that may throw shadows (explosions, muzzle flashes, fires, flares,

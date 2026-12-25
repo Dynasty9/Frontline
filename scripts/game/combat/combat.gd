@@ -23,6 +23,8 @@ func _init(w: World) -> void:
 		_sight = ClassDB.instantiate("SightLines")
 		if not _sight.hold(ground_blocks, _smoke_set, MASK):
 			_sight = null
+		else:
+			_sight.set_ready(_look_ready)
 
 
 func space() -> PhysicsDirectSpaceState3D:
@@ -131,6 +133,8 @@ var _sight_space: PhysicsDirectSpaceState3D  # the physics world it was last han
 ## gone: the next line asked about copies the clouds out afresh.
 func smoke_changed() -> void:
 	_smoke_stale = true
+	if _sight:
+		_sight.stale()
 
 
 ## The clouds copied out afresh if anything changed since; whether there are
@@ -285,6 +289,13 @@ func look_round(eye: Vector3, found: Array, ex: Array) -> int:
 	var smoky := _smoke_ready()
 	for i in n:
 		var e: Entity = found[i][1]
+		# (a man by what shows of him as his native row has it, as can_see_from
+		# asks: no point array made here; the same points)
+		var s := e as Soldier
+		if s != null:
+			if _sight.sees_man(eye, s.body, smoky):
+				seen |= 1 << i
+			continue
 		var v := e as Vehicle
 		if v != null:
 			if _sight.sees_vehicle(eye, v.position, v.rotation.y, v.body.get_rid() if v.body else RID(), smoky):
@@ -292,6 +303,40 @@ func look_round(eye: Vector3, found: Array, ex: Array) -> int:
 		elif _sight.sees_points(eye, e.exposed_points(), smoky):
 			seen |= 1 << i
 	return seen
+
+
+## (with the native library and its perception index) Soldier._scan_work for
+## a man on foot, in one native call: his contacts picked, the first LOOKS of
+## them looked at, and each one seen scored (SightLines.search). Answers the
+## nearest contact's distance squared, the id of the one he'd take (-1 none)
+## and the ids of those he sees, in order; or nothing if the script must look.
+func search(man: Soldier, eye: Vector3, sight: float, night: float, target: Entity, rockets: bool, ap: bool) -> PackedFloat64Array:
+	if world.perception != _search_index or world.rules != _search_rules:
+		_search_index = world.perception
+		_search_rules = world.rules
+		_sight.set_world(world.perception, world.entities, world.rules.seen_in_dark if world.rules else Callable())
+	return _sight.search(eye, man.position, man.team, sight, night, world.time, target.eid if target else -1, rockets, ap)
+
+
+var _search_index: RefCounted  # the perception index the native search was handed
+var _search_rules: RefCounted  # and the rules it asks about the dark
+
+
+## What a native search asks before its first look (and only if it has one
+## to make; once a tick, and again after smoke_changed): the physics world,
+## and whether there is smoke. (It answers them rather than hand them over:
+## the search is under way, and the SightLines can't be called into until
+## it's done.)
+func _look_ready() -> Array:
+	return [space(), _smoke_ready()]
+
+
+func can_search() -> bool:
+	return search_native and _sight != null and world.perception != null
+
+
+## (for the tests) false: every look round is the script's own
+var search_native := true
 
 
 ## The physics world the native look asks, for this physics frame.

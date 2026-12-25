@@ -44,7 +44,7 @@ static var TILES_A_FRAME := clampi(_env_int("FL_GC_TILES", 2), 1, 2)
 ## the finest a ring may be for a pixel, in parts of its footprint's width
 ## (FL_GROUND_CACHE_FLOOR): the shader skips finer ones, and so does the bakery
 static var FLOOR := clampf(_env_float("FL_GROUND_CACHE_FLOOR", 0.5), 0.2, 1.0)
-static var AHEAD := clampf(_env_float("FL_GC_AHEAD", 0.75), 0.0, 0.95)
+static var AHEAD := clampf(_env_float("FL_GC_AHEAD", 0.9), 0.0, 0.95)
 ## re-baked as the camera moves (what fades with distance): once it has moved
 ## this part of the way to a tile, and only one such tile a frame
 const STALE_PART := 0.2
@@ -89,11 +89,20 @@ var _ahead := Vector2.ZERO  # the way the camera looks, over the ground (step)
 var _frustum: Array[Plane] = []
 var _ground_y := 0.0
 var _full_look := Vector2.INF  # (_ahead when _full_at was set)
-const SEEN_SPAN := 40.0
+static var SEEN_SPAN := _env_float("FL_GC_SEEN_SPAN", 40.0)
+## (measuring, FL_GC_FINEST: the finest ring baked, in parts of the footprint
+## level ground has at the camera's height. A slope faced is seen finer than
+## that across the map, and asks for finer rings)
+static var FINEST := _env_float("FL_GC_FINEST", 1.0)
 ## a pixel's angle (radians, step): rings finer than half the narrowest
 ## footprint the camera can get (at NEAR, or its height) aren't baked: the
 ## shader never reads them
 var _pixel_angle := 0.0
+var _still := 0
+var _last_eye := Vector3.INF
+var _last_look := Vector3.ZERO
+## frames the camera holds still before the ring for sloped ground is baked
+const STILL_FRAMES := 30
 var _eye_height := 0.0
 var _frame := 0
 ## stale tiles re-baked on one frame in this many: moving, there's always one
@@ -123,7 +132,8 @@ static func usable() -> bool:
 
 ## The shader's defines for the ground drawn with a cache.
 static func defines() -> String:
-	return "#define GROUND_CACHE\n#define GROUND_CACHE_RINGS %d\n%s" % [RINGS, "#define GROUND_CACHE_ONLY\n" if ONLY else ""]
+	return "#define GROUND_CACHE\n#define GROUND_CACHE_RINGS %d\n%s%s" % [RINGS, "#define GROUND_CACHE_ONLY\n" if ONLY else "",
+		("#define GROUND_CACHE_WHY\n" if OS.has_environment("FL_GROUND_CACHE_WHY") else "") + ("#define GROUND_CACHE_BILINEAR\n" if OS.has_environment("FL_GC_BILINEAR") else "")]
 
 
 ## The ground's source with `defs` put in after its render_mode.
@@ -171,6 +181,8 @@ func setup(mat: ShaderMaterial, baker: String) -> void:
 		ground_mat.set_shader_parameter("ground_cache_sharp", OS.get_environment("FL_GROUND_CACHE_SHARP").to_float())
 	ground_mat.set_shader_parameter("ground_cache_tint", OS.has_environment("FL_GROUND_CACHE_TINT"))
 	ground_mat.set_shader_parameter("ground_cache_floor", FLOOR)
+	if OS.has_environment("FL_GC_MAX_TAPS"):
+		ground_mat.set_shader_parameter("ground_cache_max_taps", OS.get_environment("FL_GC_MAX_TAPS").to_float())
 	if ONLY:
 		ground_mat.set_shader_parameter("ground_cache_sharp", 1e9)
 	_set_rings()
@@ -254,6 +266,10 @@ func step(eye: Vector3, look := Vector3.ZERO, frustum: Array[Plane] = [], ground
 	_pixel_angle = pixel_angle
 	_eye_height = eye.y - ground_y
 	_frame += 1
+	# (frames the camera has held still for: see _next_tile)
+	_still = _still + 1 if eye.distance_to(_last_eye) < 0.02 and look.dot(_last_look) > 0.99999 else 0
+	_last_eye = eye
+	_last_look = look
 	var flat := Vector2(look.x, look.z)
 	# (looking straight down, nowhere is ahead)
 	_ahead = flat / maxf(flat.length(), 0.3)
@@ -297,8 +313,10 @@ func _step(eye: Vector3) -> void:
 	var moved := false
 	for r in RINGS:
 		var ts := tile_size(r)
-		var at := Vector2(eye.x, eye.z) + _ahead * AHEAD * float(READY_TILES / 2 - 1) * ts
-		var mid := Vector2i(floori(at.x / ts), floori(at.y / ts))
+		# (the middle is a tile corner, the one nearest that point: the ring
+		# holds half its tiles either side of it)
+		var at := Vector2(eye.x, eye.z) + _ahead * AHEAD * float(READY_TILES / 2) * ts
+		var mid := Vector2i(roundi(at.x / ts), roundi(at.y / ts))
 		# (a tile's leeway once placed, so turning on the spot doesn't drag the
 		# rings round a tile at a time, each move baking a row again)
 		var off := mid - _middle[r]
@@ -392,9 +410,14 @@ func _set_rings() -> void:
 	var rings: Array[Vector4] = []
 	for r in RINGS:
 		var ts := tile_size(r)
-		var mid := Vector2((_middle[r].x + 0.5) * ts, (_middle[r].y + 0.5) * ts)
-		# (a tile short of half the ring: the middle tile is off centre by up to half of one)
-		rings.append(Vector4(mid.x, mid.y, spacing(r), (READY_TILES / 2 - 1) * ts if _middle[r].x < (1 << 29) else 0.0))
+		# (the ring holds the tiles _in_ring takes: half of them either side of
+		# the middle tile's corner. Given as a tile short of that each way round
+		# the middle tile's centre, the shader left a quarter of each ring's
+		# width unread, and a third of what the cache missed at the sides and
+		# far off was ground a ring held. The shader keeps its own margin from
+		# the edge, so filtering never reaches the tiles wrapped round past it)
+		var mid := Vector2(_middle[r].x * ts, _middle[r].y * ts)
+		rings.append(Vector4(mid.x, mid.y, spacing(r), (READY_TILES / 2) * ts if _middle[r].x < (1 << 29) else 0.0))
 	ground_mat.set_shader_parameter("ground_cache_rings", rings)
 
 
@@ -417,13 +440,25 @@ func _refresh_ready() -> void:
 ## moved, and kept the coarser rings from being baked at all (two thirds of
 ## the ground left as worked out live, on the Mac).
 func _next_tile(eye: Vector3, want_stale := true) -> Array:
+	var finest := FLOOR * FINEST * maxf(NEAR, _eye_height) * _pixel_angle
+	var next := _next_of(eye, want_stale, finest, INF)
+	# (and once every ring the level ground needs is baked and fresh, and the
+	# camera has held still a while, the one finer still, which ground sloping
+	# towards the camera asks for: a moving camera never spends its baking there)
+	if next.is_empty() and _still >= STILL_FRAMES:
+		next = _next_of(eye, want_stale, finest * 0.5, finest)
+	return next
+
+
+## The nearest unbaked tile in view of the rings from `finest` up to (not
+## including) `coarsest` metres a texel, or failing that the stalest.
+func _next_of(eye: Vector3, want_stale: bool, finest: float, coarsest: float) -> Array:
 	var at := Vector2(eye.x, eye.z)
 	var half := READY_TILES / 2
 	var stale := []
 	var stale_most := 0.0  # (the stalest: moved furthest for how far off it is)
-	var finest := FLOOR * maxf(NEAR, _eye_height) * _pixel_angle
 	for r in RINGS:
-		if spacing(r) < finest:
+		if spacing(r) < finest or spacing(r) >= coarsest:
 			continue
 		var ts := tile_size(r)
 		var best := Vector2i.ZERO

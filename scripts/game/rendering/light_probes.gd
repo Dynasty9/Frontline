@@ -1448,7 +1448,11 @@ const VERTEX_USE := """
 	probe_v_k = 1.0;
 	probe_v_e = vec3(0.0);
 	probe_v_t = vec3(1.0);
+#ifdef PROBE_V_SKIP
+	if (probe_grid.z > 0.5 && !(PROBE_V_SKIP)) {
+#else
 	if (probe_grid.z > 0.5) {
+#endif
 		float probe_vm0;
 		vec4 probe_vsh;
 		vec3 probe_vlb;

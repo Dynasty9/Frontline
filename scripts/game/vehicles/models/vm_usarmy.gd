@@ -166,66 +166,24 @@ static func _jltv(k: VehicleModels, team: int, rng_seed: int) -> void:
 	var fz := -1.82
 	var rz := 1.7
 	var roof := 2.42
-	var glass := VmCsat.ARMOR_GLASS
-	# --- the V-hull under the capsule, the frame, the wheels on wishbones
-	k._add(m, VehicleModels.loft("us_jltv_v", [-0.2, -0.9, 0.2, -0.9, 0.2, 1.4, -0.2, 1.4], [-0.72, -1.05, 0.72, -1.05, 0.72, 1.55, -0.72, 1.55], 0.48, 1.1), cam, null, Vector3.ZERO)
-	k._box(m, Vector3(1.2, 0.2, 5.4), Vector3(0, 0.98, -0.05), "gunmetal_w")
+	# --- the V-hull, the long raked bonnet, the crew capsule and the cargo
+	# bed, modelled whole, on wheels hung from wishbones
+	VehiclePhotoBody.add(k, "jltv", Color.WHITE, {"camo": cam})
 	for s: float in [-1.0, 1.0]:
 		for z: float in [fz, rz]:
 			k._wheel(m, Vector3(s * 0.98, wr, z), wr, 0.42)
 			VehicleRunningGear.wishbone(k, m, Vector3(s * 0.3, 0.48, z), Vector3(s * 0.8, 0.55, z), Vector3(s * 0.32, 0.86, z - 0.04), Vector3(s * 0.78, 0.82, z - 0.04), Vector2(0.16, 0.07), Vector2(0.14, 0.07), Vector3(s * 0.45, 1.12, z + 0.24), Vector3(s * 0.66, 0.62, z + 0.24), 0.075)
-	# --- the bonnet: long and raked down steeply to a narrow nose, wide
-	# wings flared out over the front wheels, the grille's slots in the nose
-	var bon := [-3.05, 1.12, -1.0, 1.12, -1.0, 1.84, -2.0, 1.76, -3.0, 1.46]
-	k._add(m, VehicleModels.extrude_x("us_jltv_bonnet", bon, -0.78, 0.78, 0.04), cam, null, Vector3.ZERO)
-	var wing := [-2.6, 1.18, -1.0, 1.18, -1.0, 1.7, -1.9, 1.66, -2.62, 1.44]
-	for s: float in [-1.0, 1.0]:
-		k._add(m, VehicleModels.extrude_x("us_jltv_wing", wing, -0.22, 0.22, 0.03), cam, null, Vector3(s * 1.0, 0, 0))
-		VehicleBody.fender(k, m, Vector3(s * 1.02, 1.18, fz), Vector3(0.46, 0.05, 1.3), s, "gunmetal_w")
-		VehicleFittings.mudflap(k, m, Vector3(s * 1.0, 0.95, -1.16), Vector2(0.36, 0.48))
-		# the headlights low in the wings' fronts, the marker lights over them
-		VehicleFittings.lamp_unit(k, m, Vector3(s * 0.98, 1.3, -2.63), Vector3(0.3, 0.14, 0.08), -1.0, [Rect2(Vector2(-0.06, 0), Vector2(0.11, 0.09)), Rect2(Vector2(0.07, 0), Vector2(0.08, 0.07))])
-		VehicleFittings.signal_lens(k, m, Vector3(s * 0.98, 1.44, -2.6), Vector2(0.12, 0.04), Color(0.55, 0.36, 0.08), -1.0)
-		VmNato._shackle(k, m, Vector3(s * 0.5, 1.0, -3.12))
-	for i in 5:
-		k._box(m, Vector3(0.9, 0.035, 0.05), Vector3(0, 1.22 + i * 0.05, -3.06 + i * 0.012), "plain_dark", null, Vector3(-0.1, 0, 0), false)
-	VehicleMounts.bumper(k, m, Vector3(1.9, 0.24, 0.22), Vector3(0, 1.0, -3.1), "paint", Color(0.28, 0.3, 0.22))
-	VehicleEquipment.winch(k, m, Vector3(0, 1.0, -3.2), Vector3(0.56, 0.18, 0.12))
 	if team >= 0:
-		VehicleMarkings.bumper(k, m, VehicleMarkings.bumper_code(rng_seed, VehicleMarkings.US_INFANTRY + VehicleMarkings.US_CAVALRY), 0.075, 0.68, 1.0, -3.22, Vector3.FORWARD, 0.27)
-	# --- the crew capsule: near-vertical lower sides, the upper sides and the
-	# raked windscreen leaning in, the welded roof
-	var lo := [-1.22, -1.0, 1.22, -1.0, 1.22, 1.32, -1.22, 1.32]
-	var mid := [-1.25, -1.0, 1.25, -1.0, 1.25, 1.32, -1.25, 1.32]
-	var top := [-1.08, -0.62, 1.08, -0.62, 1.08, 1.24, -1.08, 1.24]
-	var capsule := VmCore._rings([lo, mid, top], [1.1, 1.72, roof])
-	k._add(m, VehicleModels.solid(capsule, "us_jltv_cab", false, 0.03), cam, null, Vector3.ZERO)
+		VehicleMarkings.bumper(k, m, VehicleMarkings.bumper_code(rng_seed, VehicleMarkings.US_INFANTRY + VehicleMarkings.US_CAVALRY), 0.075, 0.68, 1.0, -3.13, Vector3.FORWARD, 0.27)
 	for s: float in [-1.0, 1.0]:
-		VehicleMaterials.glaze(k, VmNato._zy(k, m, s * 0.5, 0.86, Vector2(-0.97, 1.8), Vector2(-0.66, 2.32), 0.05, 0.0, "glass", glass, false), "armor_glass", glass)
-		VmNato._zy(k, m, s * 0.5, 0.98, Vector2(-0.99, 1.76), Vector2(-0.64, 2.37), 0.03, -0.01, "gunmetal_w", null, false)
-		for wz: float in [-0.3, 0.78]:
-			VmNato._xy(k, m, s, wz, 0.74, Vector2(1.25, 1.78), Vector2(1.13, 2.3), 0.06, 0.0, cam)
-			VehicleMaterials.glaze(k, VmNato._xy(k, m, s, wz, 0.62, Vector2(1.25, 1.82), Vector2(1.14, 2.26), 0.03, 0.04, "glass", glass, false), "armor_glass", glass)
-		for ends: Vector2 in [Vector2(-0.9, 0.24), Vector2(0.24, 1.3)]:
-			VehicleBody.seam(k, m, [Vector3(s * 1.225, 1.1, ends.x), Vector3(s * 1.25, 1.72, ends.x), Vector3(s * 1.09, roof - 0.02, ends.x)])
-			VehicleDoors.lever(k, m, Vector3(s * 1.27, 1.62, ends.y - 0.16), Vector3(s, 0, 0), Vector3.BACK, 0.12, 0.03, 0.015)
-		VehicleFrames.step(k, m, Vector3(s * 1.22, 1.02, -0.35), Vector2(0.24, 0.5))
-		VehicleFrames.step(k, m, Vector3(s * 1.22, 1.02, 0.75), Vector2(0.24, 0.4))
 		VehicleFittings.mirror(k, m, Vector3(s * 1.48, 2.08, -0.86), Vector2(0.2, 0.32), -s * 0.3, [Vector3(s * 1.2, 2.12, -0.68)])
-		k._team_mark(m, team, Vector3(s * 1.255, 1.38, 0.24), Vector3(0.02, 0.2, 0.5))
-	# --- the cargo bed: its sides, the tailgate, the rear wheels' fenders,
-	# kit and jerrycans in it, lights and the pintle
-	k._add(m, VehicleModels.loft("us_jltv_bed", [-1.2, 1.3, 1.2, 1.3, 1.2, 2.95, -1.2, 2.95], [-1.2, 1.3, 1.2, 1.3, 1.2, 2.98, -1.2, 2.98], 1.1, 1.3), cam, null, Vector3.ZERO)
+		k._team_mark(m, team, Vector3(s * 1.275, 1.38, 0.24), Vector3(0.02, 0.2, 0.5))
+	# --- kit and jerrycans in the bed, lights and the pintle
 	for s: float in [-1.0, 1.0]:
-		k._box(m, Vector3(0.07, 0.5, 1.65), Vector3(s * 1.17, 1.55, 2.13), cam)
-		VehicleBody.fender(k, m, Vector3(s * 1.02, 1.18, rz), Vector3(0.46, 0.05, 1.3), s, "gunmetal_w")
-		VehicleFittings.mudflap(k, m, Vector3(s * 1.0, 0.95, 2.95), Vector2(0.36, 0.42))
 		VmNato._jerry(k, m, Vector3(s * 0.9, 1.5, 2.7))
-		VmNato._taillight(k, m, Vector3(s * 0.98, 1.3, 2.99))
-		VmNato._shackle(k, m, Vector3(s * 0.55, 1.05, 3.0), 1.0)
-	k._box(m, Vector3(2.3, 0.5, 0.06), Vector3(0, 1.55, 2.96), cam)
+		VmNato._taillight(k, m, Vector3(s * 0.98, 1.3, 3.1))
 	k._bag(m, Vector3(1.2, 0.34, 0.5), Vector3(-0.1, 1.48, 1.95), "canvas", BAG, Vector3(0, 0.08, 0))
-	VehicleMounts.hitch(k, m, Vector3(0, 0.95, 3.02), Vector3(0.16, 0.14, 0.18))
+	VehicleMounts.hitch(k, m, Vector3(0, 0.95, 3.1), Vector3(0.16, 0.14, 0.18))
 	# --- the roof: antennas, the lights over the windscreen, the CROWS .50
 	for s: float in [-1.0, 1.0]:
 		VmNato._antenna(k, m, Vector3(s * 0.9, roof, 1.1), 1.5)

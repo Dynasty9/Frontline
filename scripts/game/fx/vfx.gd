@@ -1059,6 +1059,7 @@ func char_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _char_shader
 	m.set_shader_parameter("noise_tex", noise_tex)
+	m.render_priority = GroundFires.GROUND_LAYER  # (under the smoke pouring off it)
 	return m
 
 
@@ -1077,6 +1078,7 @@ func roof_char_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _roof_char_shader
 	m.set_shader_parameter("noise_tex", noise_tex)
+	m.render_priority = GroundFires.GROUND_LAYER  # (under the smoke pouring off it)
 	return m
 
 
@@ -1092,6 +1094,7 @@ func tread_print(at: Vector3, forward: Vector3, width: float, pitch: float) -> v
 		plane.size = Vector2.ONE
 		var mud := ShaderMaterial.new()
 		mud.shader = preload("res://scripts/shaders/tread_print.gdshader")
+		mud.render_priority = GroundFires.GROUND_LAYER  # (under the dust the tracks throw up)
 		plane.material = mud
 		_tread_prints = MultiMesh.new()
 		_tread_prints.transform_format = MultiMesh.TRANSFORM_3D

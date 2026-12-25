@@ -542,13 +542,7 @@ func _production(sqs: Array) -> void:
 		counts[sq.kind] = int(counts.get(sq.kind, 0)) + 1
 		if _is_engineer_squad(sq):
 			eng_n += 1
-	var enemy_armor := 0
-	_enemy_aps = 0
-	for v in world.vehicles:
-		if v.team != team and v.team >= 0 and not v.is_auto() and v.visible_to_team(team):
-			enemy_armor += 1
-			if v.vdef.has("aps"):
-				_enemy_aps += 1
+	var enemy_armor := _count_enemy_armour()
 	# save up for a vehicle once we have a factory and few vehicles
 	var my_veh := 0
 	for v in world.vehicles:
@@ -582,17 +576,46 @@ func _production(sqs: Array) -> void:
 	if sqs.size() < 3:
 		saving = 0
 		room = 0
+	sup = _train_squads(sup, saving + boat_save, room, counts, eng_n, enemy_armor)
+	sup = _train_aircraft(sup, saving)
+	_research_doctrine(sup)
+
+
+## The enemy's vehicles the side can see (and, in _enemy_aps, how many of them
+## carry active protection against rockets).
+func _count_enemy_armour() -> int:
+	var enemy_armor := 0
+	_enemy_aps = 0
+	for v in world.vehicles:
+		if v.team != team and v.team >= 0 and not v.is_auto() and v.visible_to_team(team):
+			enemy_armor += 1
+			if v.vdef.has("aps"):
+				_enemy_aps += 1
+	return enemy_armor
+
+
+## Each barracks with room in its queue trains the next squad, keeping `saving`
+## in hand (and `room` of the unit cap for the vehicle being saved for);
+## returns the supply left.
+func _train_squads(sup: int, saving: int, room: int, counts: Dictionary, eng_n: int, enemy_armor: int) -> int:
+	var r := world.rules
 	for b: Variant in _my_structs("barracks", true):
 		if b.queue.size() >= 2 or not r.has_cap(team, 6 + room):
 			continue
 		var key := _pick_squad(counts, eng_n, enemy_armor)
 		var def: Dictionary = Defs.SQUADS[key]
-		if sup >= int(def.cost) + 30 + saving + boat_save:
+		if sup >= int(def.cost) + 30 + saving:
 			_cmd({"t": "train", "building": b.eid, "item": key})
 			if key == "aa_team" or key == "igla_team":
 				world.stat("ai_aa_team")
 			sup -= int(def.cost)
 			counts[key] = int(counts.get(key, 0)) + 1
+	return sup
+
+
+## A helipad with an empty queue builds the side's next aircraft: a supply
+## helicopter first, then attack helicopters, a drone, a lift; returns the supply left.
+func _train_aircraft(sup: int, saving: int) -> int:
 	for hp: Variant in _my_structs("helipad", true):
 		if not hp.queue.is_empty():
 			continue
@@ -620,8 +643,13 @@ func _production(sqs: Array) -> void:
 		if want != "" and sup >= int(Defs.VEHICLES[want].cost) + 80 + saving:
 			_cmd({"t": "train", "building": hp.eid, "item": want})
 			sup -= int(Defs.VEHICLES[want].cost)
-	# the doctrine tree: the infantry's kit and the land branch as they come
-	# due; the air and the sea only once there is a Helipad or a Dock to use them
+	return sup
+
+
+## The doctrine tree: the infantry's kit and the land branch as they come
+## due; the air and the sea only once there is a Helipad or a Dock to use them.
+func _research_doctrine(sup: int) -> void:
+	var r := world.rules
 	var has_pad := not _my_structs("helipad", true).is_empty()
 	var has_dock := not _my_structs("dock", true).is_empty()
 	for rs: Variant in _my_structs("research", true):

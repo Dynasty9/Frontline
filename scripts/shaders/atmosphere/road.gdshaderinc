@@ -13,7 +13,15 @@ void vertex() {
 // A height `bank` metres above the road shades it as a low ridge (world normal in and out).
 vec3 bank_relief(vec3 normal, float bank) {
 	vec3 dx = dFdx(wpos); vec3 dy = dFdy(wpos);
-	vec3 face = normalize(cross(dx, dy));
+	// (a triangle folded shut or seen edge-on has no face: normalising nothing
+	// gives a NaN, and one of those in the terrain's reflection capture turns
+	// every surface on the map black)
+	vec3 face = cross(dx, dy);
+	float area = length(face);
+	if (!(area > 1e-16)) {
+		return normal;
+	}
+	face /= area;
 	face *= sign(dot(face, normal));
 	vec3 r1 = cross(dy, face); vec3 r2 = cross(face, dx);
 	float det = dot(dx, r1);

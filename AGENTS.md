@@ -4,14 +4,16 @@ Notes for AI coding agents (Claude Code, Codex, Copilot and the like) working on
 
 ## The project in one paragraph
 
-Frontline is a squad-level military RTS written entirely in **GDScript for Godot 4.8** (standard build, not .NET). Models and sounds are generated in code at runtime. Explosion clouds use baked CC0 fluid simulations (credits in `assets/vfx/LICENSE.md`, offline tools in `tools/vfx/`); ground materials use bundled CC0 photographs (credits in `assets/terrain/LICENSE.md`). Multiplayer is server-authoritative. The host simulates everything, including the AI, and clients only draw what they're sent.
+Frontline is a squad-level military RTS written entirely in **GDScript for Godot 4.8** (standard build, not .NET). Models and music are generated in code at runtime, except some small models kept as baked triangles (made by `tools/generated/bake_parts.gd`, credits in the `LICENSE.md` beside them); sound effects are files (`assets/audio/sfx/`, one WAV per sound). Explosion clouds use baked CC0 fluid simulations (credits in `assets/vfx/LICENSE.md`, offline tools in `tools/vfx/`); ground materials use bundled CC0 photographs (credits in `assets/terrain/LICENSE.md`). Multiplayer is server-authoritative. The host simulates everything, including the AI, and clients only draw what they're sent.
 
 ## Where things are
 
 ```
 project.godot, main.tscn       entry point (main.gd: menu <-> world, command-line test modes)
-scripts/autoload/              singletons: defs.gd (all data tables), net.gd (ENet lobby), sfx.gd (synthesised sound), settings,
+scripts/autoload/              singletons: defs.gd (all data tables), net.gd (ENet lobby), sfx.gd (the sound players and mixer), settings,
                                keys.gd (every key binding: ask it, never test a keycode in gameplay or UI code)
+scripts/audio/                 how a sound with no recording in assets/audio/sfx/ is synthesised (Sfx._recipes names them): synth.gd the shared tools,
+                               synth_battle.gd, synth_ui.gd, synth_wildlife.gd
 scripts/game/                  the game itself, one folder per part of it (a new script goes in the folder it belongs to;
                                never back in scripts/game/ itself):
   core/                        world.gd (entity registry, replication, commands: execute_cmd, spatial queries), entity, rules,

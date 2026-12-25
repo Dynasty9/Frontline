@@ -203,6 +203,12 @@ func client_loading() -> bool:
 
 const SCELL := 16.0
 var _shash := {}
+## How many times a structure has been listed in the index (_shash_add), and
+## for each cell the count when something was last listed there: a lorry's
+## road cleared once needs looking over again only where something has come
+## since (Rules._bulldoze).
+var _shash_filed := 0
+var _shash_filed_at := {}
 var _house_hash := {}
 var _trench_hash := {}
 ## The ground as the soldiers' native walking step reads it (bind_ground).
@@ -1177,6 +1183,8 @@ func push_props(e: Entity, d: Dictionary) -> void:
 			structure_view.add(e)
 	if recording:
 		recording.changed(e.eid, d)
+	if not _join_touched.is_empty():
+		_join_touch(e)
 	if not srv or ready_peers.is_empty():
 		return
 	var cur: Dictionary = replication.pend_props.get(e.eid, {})
@@ -1442,6 +1450,8 @@ func _p(key: String, since: int) -> int:
 
 
 func mark_static_dirty(e: Entity) -> void:
+	if not _join_touched.is_empty():
+		_join_touch(e)
 	if recording and not recording.stopped:
 		recording.dirty_static(e.eid)
 	if srv and not e.gone and not ready_peers.is_empty():
@@ -1474,8 +1484,30 @@ func _client_ready() -> void:
 	# only players the lobby let in (not a peer that never said who it was)
 	if not Net.players.has(p):
 		return
+	if _joining.has(p):
+		return
 	var t0 := Time.get_ticks_usec()
 	var view := replication.view_of(p)
+	# A battle's buildings, trees and walls are thousands of records, 15 us
+	# each: made all in one frame they held the host's picture, and every
+	# player's battle, a tenth of a second and more whenever someone joined.
+	# So they're written up a few milliseconds a frame beforehand, and in the
+	# frame the battlefield is sent only what changed meanwhile is written
+	# again (a local server's one player is still loading: done at once).
+	var pre := {}
+	if not LocalServer.child:
+		_joining[p] = true
+		_join_touched[p] = {}
+		pre = await _join_prepare(view)
+		var touched: Dictionary = _join_touched.get(p, {})
+		_joining.erase(p)
+		_join_touched.erase(p)
+		if not is_inside_tree() or not srv or not Net.players.has(p) or not multiplayer.has_multiplayer_peer() \
+				or not p in multiplayer.get_peers() or p in ready_peers:
+			return
+		for eid: Variant in touched:
+			pre.erase(eid)
+	var t_send := Time.get_ticks_usec()
 	var kn := {}
 	replication.known[p] = kn
 	replication.unrevealed[p] = {}
@@ -1484,7 +1516,8 @@ func _client_ready() -> void:
 		if not Replication.can_know(e, view):
 			(replication.unrevealed[p] as Dictionary)[e.eid] = e
 			continue
-		recs.append(_join_rec(e, view))
+		var rec: Variant = pre.get(e.eid)
+		recs.append(rec if rec != null else _join_rec(e, view))
 		kn[e.eid] = true
 	# the battlefield as it stands, packed small (see Joining): the ground first,
 	# so the client lays its water out while the rest comes in, then everything
@@ -1498,7 +1531,8 @@ func _client_ready() -> void:
 		rpc_id(p, "_rpc_join_ents", pk)
 		sent += (pk[1] as PackedByteArray).size()
 	if OS.has_environment("FL_DEBUG_NET"):
-		print("JOIN sent peer %d %d entities in %d kB (%.1f ms)" % [p, recs.size(), sent / 1024, (Time.get_ticks_usec() - t0) / 1000.0])
+		print("JOIN sent peer %d %d entities in %d kB (%.1f ms, %.1f ms of it in the frame it went)" % [p, recs.size(), sent / 1024,
+				(Time.get_ticks_usec() - t0) / 1000.0, (Time.get_ticks_usec() - t_send) / 1000.0])
 	ready_peers.append(p)
 	if LocalServer.child and not _pump.is_valid():
 		_stay_on_the_line(true)
@@ -1509,6 +1543,38 @@ func _client_ready() -> void:
 		_join_held.append(p)
 	else:
 		_join_finish(p)
+
+
+var _joining := {}  # (host) peers whose battlefield is being written up (_join_prepare)
+var _join_touched := {}  # (host) for each of them, the entities changed meanwhile (push_props, mark_static_dirty)
+const JOIN_PREP_US := 3000  # (us) of a frame spent writing up a joining peer's battlefield
+
+
+## (host) The records of the battle's structures for a peer about to be sent
+## the battlefield, a few milliseconds of them a frame. Records of anything
+## that changes meanwhile are thrown away and written again at the end.
+func _join_prepare(view: int) -> Dictionary:
+	var out := {}
+	var todo: Array = structures.duplicate()
+	var t := Time.get_ticks_usec()
+	for it: Variant in todo:
+		if not is_instance_valid(it):
+			continue
+		var e: Structure = it
+		if not e.gone and Replication.can_know(e, view):
+			out[e.eid] = _join_rec(e, view)
+		if Time.get_ticks_usec() - t > JOIN_PREP_US:
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return {}
+			t = Time.get_ticks_usec()
+	return out
+
+
+## (host) Something a joining peer's records already hold has changed.
+func _join_touch(e: Entity) -> void:
+	for p: Variant in _join_touched:
+		(_join_touched[p] as Dictionary)[e.eid] = true
 
 
 ## (a local server) While its player is being sent the battlefield it comes
@@ -2501,7 +2567,9 @@ func _shash_cells(e: Structure) -> Array:
 
 func _shash_add(e: Structure) -> void:
 	e.hash_cells = _shash_cells(e)
+	_shash_filed += 1
 	for k: Variant in e.hash_cells:
+		_shash_filed_at[k] = _shash_filed
 		var a: Variant = _shash.get(k)
 		if a == null:
 			a = []

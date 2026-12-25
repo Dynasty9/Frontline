@@ -449,7 +449,7 @@ func _ground_done(part: int) -> void:
 				# standing: the ones down since, and those thrown across, as they are)
 				for st: Structure in w.structures:
 					if st.skind == StructureKind.BRIDGE and not st.gone:
-						st._sync_deck(true)
+						StructureBridges.sync_deck(st, true)
 			w.terrain.version += 1
 			w._load_mark("ground")
 			_ground_part_ms("water, bridges", t0)

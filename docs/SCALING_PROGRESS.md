@@ -4815,3 +4815,180 @@ over 8 rounds, 0.85 → 0.85 (-0.01, 5 of 8). About 0.05 ms a tick is below what
 the stress run can resolve, so only the direct timing is claimed. The battle plays the same: the test port's
 fingerprints match main at all 19 checks (attack s3 60 s, tactics s2 60 s,
 breach s1 45 s, stress 160 + 6 combat s5 40 s, a full-map AI battle s3 120 s).
+
+## A man's look round sees other men from their native rows (24 December 2026)
+
+When a man looks round (`Combat.look_round`, through `Soldier._scan`), each
+soldier among the things he looks at was asked about by building that man's
+shown points in script (`Soldier.exposed_points`, an Array of one or two
+points) and handing them to the native `SightLines.sees_points`. A single look
+(`Combat.can_see_from`) has asked `SightLines.sees_man` with the man's native
+row since the shown points moved there; now the look round does too, so no
+array is made or read across for a man. The points are the same ones
+(`shown_points.gd`), so what he sees is unchanged: `combat_rays.gd` checks the
+look round against each look by script.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally (Rust 1.97), against main at 1f0b36f. Both ways asked of the same live
+look, in alternating order (a temporary wrapper), stress 480 + 20 combat, seed
+3, `--fixed-fps 30`, 60 s: 160,000 looks at a man (about 89 a tick), the two
+answers the same every time; the old way 1.76 us a look, the new 1.21, so
+about −0.05 ms a tick. `python3 tools/perf_ab.py --base origin/main --mode
+combat --rounds 8` cannot see so little: soldiers 6.89 → 7.08 ms a tick (paired
++0.01), the tick 9.75 → 9.99 (paired −0.01), each faster in 4 of 8 rounds. So
+only the direct timing is claimed: about 0.5% of a big fight's tick.
+
+## The ground a man steps on, read without asking where it is (24 December 2026)
+
+A walking man's step (`SoldierBody.walk`) reads the ground under him from the
+map's arrays the soldiers' tick holds (`GroundView.look`: the ground's kind
+from seven cell arrays, and the slope). Each read began with `as_slice` on
+every array, and in the extension's Godot bindings that is three calls into
+the engine (empty? where? how long?): two dozen a step, for a handful of
+byte reads. Timed inside the step (480 + 20 march stress, seed 3), the step
+took 2.1 us and the ground's look 0.47 of it. Now the view notes where each
+array's elements are and how many as it takes the arrays (`hold`,
+`hold_heights`), and forgets as it lets go (`release`); the reads are the
+same bytes. A packed array copies itself before it is written while another
+holder has it, so what the view holds stays put for as long as it holds it.
+The heights a step on hilly ground reads (`GroundView.height`) go the same way.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally with the installed stable cargo (the pinned toolchain could not be
+downloaded), against main at 1f0b36f. The step timed in both builds (a
+temporary timer round `walk`), 480 + 20 march stress, seed 3, `--fixed-fps 30`,
+40 s, 400,000 steps a run, 3 runs each in turn: main 2.08, 2.02, 2.14 us a
+step; this 1.65, 1.82, 1.68 (about -0.4 us, 20 %). At some 350 steps a tick
+in the march stress battle that is about 0.14 ms a tick, at the edge of what
+the stress run resolves. `python3 tools/perf_ab.py --mode march --rounds 6
+--system soldiers --system "tick total"` against a main checkout with main's
+own library: soldiers 7.65 -> 7.51 (paired -0.14), tick total -0.10, each
+faster in 3 of 6 rounds; again with 8 rounds: soldiers 6.60 ±0.21 -> 6.44
+±0.13 (paired -0.09), tick total 9.69 -> 9.52 (paired -0.08), each faster in
+7 of 8 rounds.
+The battle plays the same: the test port's fingerprints match main at all 19
+checks (attack s3 60 s, tactics s2 60 s, breach s1 45 s, trenches s2 40 s,
+stress 160 + 6 march s5 40 s, stress 160 + 6 combat on hills s4 40 s, a
+full-map AI battle s3 120 s).
+
+What's left of the step: finding the held view and Nav's cells (two
+reference-counted handles taken and dropped, 0.45 us), the trench-works
+square looked up in a Godot Dictionary (0.15), and placing and turning the
+man's node (0.47).
+
+## A man's look round for a target in one native call (24 December 2026)
+
+The next stage of the soldier's tick in Rust: a man on foot's look round for
+a target (`Soldier._scan_work`) is now one call, `SightLines.search`, for
+every man who is no marksman and not on a machine-gun nest. It picks his
+contacts from the perception index (`PerceptionSearch.nearest`), drops those
+the script drops (gone, dead, downed more than 2 s since they last fired, out
+in the dark unless `Rules.seen_in_dark` says they give themselves away, asked
+only at night), looks at the first seven (`sees_man` for a soldier from his
+native row, `sees_vehicle` for a vehicle) and scores each one seen as the
+script does (downed -35, machine gunner +5, a vehicle by rockets, armour and
+an armour-piercing weapon, his current target +6). It answers the nearest
+contact's distance, the one he'd take and those he sees, in order; the
+script then reports them to his squad and handles drones and a given target
+as before. A marksman, a nest gunner, or anything the search doesn't know
+still goes through the script.
+
+What it needs of the world is handed over once: the perception index, the
+entities and `Rules.seen_in_dark` (`set_world`, again only when the world's
+index or rules change). A man's facts come from his native row, found by his
+id (`Table.by_eid`, kept by his `eid` setter): his place, life, when he last
+fired, whether he's gone and whether he's a machine gunner (`show_mg`, set
+with his `utype`). A vehicle's armour is read from its `vdef` the first time
+it's seen. The physics world and whether there's smoke are asked of the
+script (`Combat._look_ready`) once a tick, and again after
+`Combat.smoke_changed`; asked on every search they cost 4.9 us of its 28.
+
+Per search with someone in range (stress 480 + 20 combat, seed 3, timed
+inside the call): picking contacts 6.6 us for 3.6 contacts, the looks
+16.5 us. `--perf-details`, three runs each, ms a tick: the look round
+(`_scan`) 2.36 on main and 1.97 here.
+Stress battle (480 units, combat, map 2048), 12 paired runs over seeds 1-6:
+soldiers 14.3 ms a tick on main and 15.1 here, but the machine's speed
+drifted between runs (squads, which this doesn't touch, moved with soldiers
+by up to 28% in a pair). Taken against squads in the same run, soldiers
+changed by a median -0.6% (8 of 12 pairs faster), within the noise: the gain
+is the 0.4 ms in the look round. What it opens is the next stage in Rust,
+posture and what to do each tick.
+
+Five fingerprinted battles (attack s3, breach s2, tank s1, tactics s5, stress
+160) are identical to main. Test: `target_search.gd` builds a field of 260
+men (alive, downed, dead, every posture, machine gunners, some with rockets),
+12 vehicles and 30 walls, has every man look round with the script and with
+the native search, with and without smoke, and compares his target, what he
+sees, in order, and the nearest distance; it also checks that the native
+search answered for most men, since one that fails falls back to the script
+without a word.
+
+## A man's step borrows the held ground rather than taking new handles (24 December 2026)
+
+The walking step (`SoldierBody.walk`) took a new reference-counted handle to
+the held `GroundView` out of the thread-local, and another to Nav's cells
+through `GroundView.nav`, every step, and dropped both: four calls into the
+engine for the counting alone. Now the step reads the ground through the
+thread's own handle, borrowed for each read, and `GroundView.nav` lends its
+cells (`&Gd<NavCells>`). No script is asked anything while the handle is
+borrowed (`_lend_heights` is called between borrows), and none a step asks
+changes which ground is held: `World._soldiers_tick` sets it before the
+men's ticks and clears it after.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+locally with the installed stable cargo (the pinned toolchain could not be
+downloaded), against main at 2506825 with main's own library. The step timed
+in both builds (a temporary timer round the `walk` call), 480 + 20 march
+stress, seed 3, `--fixed-fps 30`, 40 s, 400,000 steps a run, 3 runs each in
+turn: main 2.32, 2.21, 2.67 us a step; this 1.94, 1.78, 1.70 (about -0.4 us,
+17 %). At some 350 steps a tick in the march stress battle that is about
+0.14 ms a tick. `python3 tools/perf_ab.py --mode march --rounds 8 --system
+soldiers --system "tick total"`: soldiers 11.72 ±0.34 -> 11.68 ±0.32 ms
+(paired -0.11), faster in 6 of 8 rounds; tick total paired -0.08, faster in
+5 of 8: too small for the stress run to resolve on its own.
+The battle plays the same: the test port's fingerprints match main at all 19
+checks (attack s3 60 s, tactics s2 60 s, trenches s2 40 s, breach s1 45 s, a
+full-map AI battle s3 120 s).
+
+What's left of the step: the trench-works square looked up in a Godot
+Dictionary (about 0.15 us), and placing and turning the man's node (0.47).
+
+## Meadow stones told about their shadow only when it changes (23 December 2026)
+
+Stones in the grass cast a shadow only within 60 m of the camera
+(`Grass.STONE_SHADOW_RANGE`). Four times a second the grass looked through
+every node of every built chunk (up to 15 by 15 chunks, a dozen kinds of plant
+and clutter each) for the stones and set their shadow again, changed or not.
+Each chunk's stones are now kept to hand (`Grass._stones`) and set only when
+the camera crosses the line. What casts a shadow is exactly what did before
+(`tests/unit/grass_stones.gd`).
+
+Both ways in one AI battle, switched every 30 frames, the pass timed by
+temporary lines from 10 s on (2-core cloud VM, 8 GB, Godot 4.8, stand-in
+renderer, 2560x1440, High, `--aivai --quit-after=75`), us a frame:
+
+| Seed | Frames each | main | this | Worst single pass |
+| --- | --- | --- | --- | --- |
+| 3 | 1,920 | 97.0 | 9.3 | not timed |
+| 7 | 1,930 | 113.2 | 9.5 | not timed |
+| 5 | 1,910 | 104.0 | 10.0 | 2,172 -> 363 |
+
+About 0.1 ms off an average frame, under 1% of it; part is calls into the
+renderer, which the stand-in renderer makes look dearer than they are.
+Main-thread script time only: no GPU time or frame rate measured.
+
+Looked at in the same run and left:
+
+- **View scripts in an AI battle** (seed 3, same setup, us a frame): soldiers
+  1,485 (posing, held to its budget), scenery construction 1,427 (the battle
+  still building in slices), interface 352, wildlife 319, grass 276, camera 272,
+  distant soldiers 263, minimap 224, atmosphere 187, air layers 182.
+- **Wildlife** has no single large part: flocks 75, soaring birds 54, rats and
+  hares 42, crabs 24, and the batches' flush with carcasses 48.
+- **The camera**: about 250 of its 272 us is asking where the pointer is for
+  edge panning, a trip to the X server on Linux (already tried, see "Asking
+  where the pointer is once a frame" in PERFORMANCE_STRATEGY.md).
+- **`--lod-audit` of an AI battle on software Vulkan** no longer fits this
+  machine's 8 GB, even at 1280x720 with the ground cache off: killed for memory
+  while loading.

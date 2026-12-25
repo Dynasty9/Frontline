@@ -216,6 +216,8 @@ struct Man {
     show_cover_n: Vector3,
     show_lean: Vector3,
     show_nest: bool,
+    /// a machine gunner by trade (Soldier.is_mg)
+    show_mg: bool,
     last_shot_now: f64,
     /// his walking step's own (SoldierBody.walk): a nervous man's beat of
     /// hesitation before he moves out, the stuck watchdog's time and where
@@ -311,6 +313,7 @@ impl Default for Man {
             show_cover_n: Vector3::ZERO,
             show_lean: Vector3::ZERO,
             show_nest: false,
+            show_mg: false,
             last_shot_now: -99.0,
             hesit_t: 0.0,
             stuck_t: 0.0,
@@ -390,6 +393,8 @@ struct Table {
     free_squads: Vec<usize>,
     /// each Squad's row, by the Squad itself
     squad_slots: HashMap<InstanceId, usize>,
+    /// each man's row, by his entity id (World._register sets it)
+    by_eid: HashMap<i32, usize>,
 }
 
 thread_local! {
@@ -951,6 +956,10 @@ fn free_row(row: Row, men: bool) {
             gen[row.slot] = gen[row.slot].wrapping_add(1);
             free.push(row.slot);
             if men {
+                let eid = t.men[row.slot].eid;
+                if t.by_eid.get(&eid) == Some(&row.slot) {
+                    t.by_eid.remove(&eid);
+                }
                 let m = &mut t.men[row.slot];
                 m.me = None;
                 m.path = None;
@@ -1024,6 +1033,43 @@ pub(crate) fn shown_points(row: Row) -> Option<([Vector3; 2], usize)> {
             POST_LEAN_L | POST_LEAN_R => one(p + m.show_lean * 0.65 + Vector3::new(0.0, 1.45, 0.0)),
             _ => two(up(1.3), up(1.6)),
         }
+    })
+}
+
+/// What the target search asks of a man, by his entity id: his row, where
+/// he stands (his node's place), his life, when he last fired, whether he
+/// has left the battle and whether he's a machine gunner. None if no live
+/// row has that id or he has no node.
+pub(crate) struct Contact {
+    pub(crate) row: Row,
+    pub(crate) pos: Vector3,
+    pub(crate) life: i32,
+    pub(crate) last_shot: f64,
+    pub(crate) gone: bool,
+    pub(crate) is_mg: bool,
+    pub(crate) me: Gd<Node3D>,
+}
+
+pub(crate) fn man_by_eid(eid: i32) -> Option<Contact> {
+    TABLE.with_borrow(|t| {
+        let &slot = t.by_eid.get(&eid)?;
+        let m = &t.men[slot];
+        if m.eid != eid {
+            return None;
+        }
+        let me = m.me.clone()?;
+        Some(Contact {
+            row: Row {
+                slot,
+                gen: t.men_gen[slot],
+            },
+            pos: me.get_position(),
+            life: m.life,
+            last_shot: m.last_shot_now,
+            gone: m.gone,
+            is_mg: m.show_mg,
+            me,
+        })
     })
 }
 
@@ -1336,6 +1382,8 @@ pub struct SoldierBody {
     show_lean: PhantomVar<Vector3>,
     #[var(get = get_show_nest, set = set_show_nest)]
     show_nest: PhantomVar<bool>,
+    #[var(get = get_show_mg, set = set_show_mg)]
+    show_mg: PhantomVar<bool>,
     #[var(get = get_at_cover_now, set = set_at_cover_now)]
     at_cover_now: PhantomVar<bool>,
     #[var(get = get_last_shot_now, set = set_last_shot_now)]
@@ -1425,6 +1473,7 @@ impl IRefCounted for SoldierBody {
             show_cover_n: PhantomVar::default(),
             show_lean: PhantomVar::default(),
             show_nest: PhantomVar::default(),
+            show_mg: PhantomVar::default(),
             at_cover_now: PhantomVar::default(),
             last_shot_now: PhantomVar::default(),
             hesit_t: PhantomVar::default(),
@@ -1453,7 +1502,6 @@ row_api!(SoldierBody, men, [
     quiet_dt, get_quiet_dt, set_quiet_dt: f64;
     quiet_n, get_quiet_n, set_quiet_n: i32;
     every_now, get_every_now, set_every_now: i32;
-    eid, get_eid, set_eid: i32;
     frozen, get_frozen, set_frozen: bool;
     life, get_life, set_life: i32;
     gone, get_gone, set_gone: bool;
@@ -1510,6 +1558,7 @@ row_api!(SoldierBody, men, [
     show_cover_n, get_show_cover_n, set_show_cover_n: Vector3;
     show_lean, get_show_lean, set_show_lean: Vector3;
     show_nest, get_show_nest, set_show_nest: bool;
+    show_mg, get_show_mg, set_show_mg: bool;
     at_cover_now, get_at_cover_now, set_at_cover_now: bool;
     last_shot_now, get_last_shot_now, set_last_shot_now: f64;
     hesit_t, get_hesit_t, set_hesit_t: f64;
@@ -1526,6 +1575,25 @@ row_api!(SoldierBody, men, [
             Some((pts, n)) => pts[..n].iter().copied().collect(),
             None => PackedVector3Array::new(),
         }
+    }
+
+    /// His entity id (World._register sets it); the table finds his row by it.
+    #[func]
+    fn get_eid(&self) -> i32 {
+        let slot = self.row.slot;
+        TABLE.with_borrow(|t| t.men[slot].eid)
+    }
+    #[func]
+    fn set_eid(&mut self, v: i32) {
+        let slot = self.row.slot;
+        TABLE.with_borrow_mut(|t| {
+            let old = t.men[slot].eid;
+            if t.by_eid.get(&old) == Some(&slot) {
+                t.by_eid.remove(&old);
+            }
+            t.men[slot].eid = v;
+            t.by_eid.insert(v, slot);
+        });
     }
 
     /// His row in the table, for the world's list of rows to run.
@@ -1695,28 +1763,31 @@ row_api!(SoldierBody, men, [
         let df = d as f32;
         let dir = Vector3::new(to.x / df, to.y / df, to.z / df);
         // what the scripts must walk: a door, trench works or trench ground
-        let Some(ground) = GROUND.with_borrow(|g| g.clone()) else {
-            return moved_on | WALKED_SCRIPTS;
-        };
-        let (look, kind, hilly, cells) = {
-            let ground = ground.bind();
-            let Some(cells) = ground.nav() else {
-                return moved_on | WALKED_SCRIPTS;
-            };
+        // (The held ground and its cells are read through the thread's own
+        // handle, borrowed, rather than a new one taken and dropped each
+        // step. No script is asked anything while it's borrowed, and none a
+        // step asks changes which ground is held: World._soldiers_tick sets
+        // it before the men's ticks and clears it after.)
+        let first = GROUND.with_borrow(|g| {
+            let ground = g.as_ref()?.bind();
+            let cells = ground.nav()?;
             let k = {
                 let c = cells.bind();
                 if !c.ready() {
-                    return moved_on | WALKED_SCRIPTS;
+                    return None;
                 }
                 c.kind_at(pos)
             };
             if flags & WALK_DOORS != 0 || ground.trench_works(pos) {
-                return moved_on | WALKED_SCRIPTS;
+                return None;
             }
             match ground.look(pos, pos + dir * 0.4) {
-                Some(l) if !l.trench_near => (l, k, ground.hilly(), cells),
-                _ => return moved_on | WALKED_SCRIPTS,
+                Some(l) if !l.trench_near => Some((l, k, ground.hilly())),
+                _ => None,
             }
+        });
+        let Some((look, kind, hilly)) = first else {
+            return moved_on | WALKED_SCRIPTS;
         };
         let vaulting = kind == NAV_LOW
             && life == LIFE_ALIVE
@@ -1744,7 +1815,14 @@ row_api!(SoldierBody, men, [
         mul *= look.foot_mul;
         let step = d.min(speed * mul * dt);
         let mut next = pos + dir * step as f32;
-        let ok = match cells.bind().step(pos, next, false, false) {
+        // (-1: no cells held, which can't be after the look above)
+        let stepped = GROUND.with_borrow(|g| {
+            g.as_ref()
+                .and_then(|v| v.bind().nav().map(|c| c.bind().step(pos, next, false, false)))
+                .unwrap_or(-1)
+        });
+        let ok = match stepped {
+            -1 => return out | WALKED_SCRIPTS,
             0 => false,
             1 => true,
             _ => me
@@ -1757,10 +1835,11 @@ row_api!(SoldierBody, men, [
         }
         let floor_y = if hilly || time > gy_t {
             let found = if hilly {
-                if !ground.bind().lent() {
+                let lent = GROUND.with_borrow(|g| g.as_ref().is_some_and(|v| v.bind().lent()));
+                if !lent {
                     me.call("_lend_heights", &[]);
                 }
-                ground.bind().height(next)
+                GROUND.with_borrow(|g| g.as_ref().and_then(|v| v.bind().height(next)))
             } else {
                 None
             };

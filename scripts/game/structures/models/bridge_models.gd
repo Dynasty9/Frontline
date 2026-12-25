@@ -39,7 +39,7 @@ extends RefCounted
 ## river (Defs "field_bridge"), launched from one bank until it reaches the
 ## other. What a man or a vehicle can cross is the deck on the water map
 ## (WaterMap.deck), which every peer lays or lifts for itself as the bridge's
-## state comes to it (Structure._sync_deck).
+## state comes to it (StructureBridges.sync_deck).
 
 const GIRDER := 0
 const QUAY := 1
@@ -125,7 +125,7 @@ static func half_width(kind: String) -> float:
 	return HALF_WIDTH[variant_of(kind)]
 
 
-## Builds a bridge of `variant`, W wide and L long (the deck's top at y 0, its
+## Builds a bridge of `variant`, W wide and L long (the deck's top just over y 0, clear of the banks, its
 ## length along z), into the kit.
 static func build(k: BuildingKit, variant: int, width: float, length: float, rng: RandomNumberGenerator) -> void:
 	match variant:
@@ -312,13 +312,13 @@ static func _timber(k: BuildingKit, width: float, length: float, rng: RandomNumb
 	# the stringers, then the planks across them (no two laid quite alike), the
 	# running strips for the wheels along the top
 	for j in 5:
-		k.block(Vector3(0.24, 0.42, length), Vector3(lerpf(-width * 0.5 + 0.4, width * 0.5 - 0.4, j / 4.0), -0.33, 0), "wood_dark", old)
+		k.block(Vector3(0.24, 0.5, length), Vector3(lerpf(-width * 0.5 + 0.4, width * 0.5 - 0.4, j / 4.0), -0.29, 0), "wood_dark", old)
 	var planks := int(length / 0.3)
 	for i in planks:
 		var z := -length * 0.5 + (i + 0.5) * length / planks
-		k.block(Vector3(width - rng.randf_range(0.0, 0.25), 0.08, 0.27), Vector3(rng.randf_range(-0.06, 0.06), -0.03, z), "wood", wood.lightened(rng.randf_range(-0.08, 0.06)), Vector3(0, rng.randf_range(-0.012, 0.012), 0), false)
+		k.block(Vector3(width - rng.randf_range(0.0, 0.25), 0.08, 0.27), Vector3(rng.randf_range(-0.06, 0.06), 0.0, z), "wood", wood.lightened(rng.randf_range(-0.08, 0.06)), Vector3(0, rng.randf_range(-0.012, 0.012), 0), false)
 	for sx: float in [-1.0, 1.0]:
-		k.block(Vector3(0.9, 0.05, length - 0.4), Vector3(sx * 0.95, 0.03, 0), "wood", wood.lightened(0.08), Vector3.ZERO, false)
+		k.block(Vector3(0.9, 0.05, length - 0.4), Vector3(sx * 0.95, 0.055, 0), "wood", wood.lightened(0.08), Vector3.ZERO, false)
 		# the wheel guards and the fence: posts, a top and a middle rail, a
 		# brace out from each post to the end of the bent under it
 		var gx: float = sx * (width * 0.5 - 0.35)
@@ -375,10 +375,10 @@ static func _bailey(k: BuildingKit, width: float, length: float, rng: RandomNumb
 	for i in n * 2 + 1:
 		k.block(Vector3(width + 0.7, 0.26, 0.18), Vector3(0, -0.36, z0 + i * 1.525), "paint", olive.darkened(0.2))
 	for j in 6:
-		k.block(Vector3(0.12, 0.14, length_p), Vector3(lerpf(-width * 0.5 + 1.0, width * 0.5 - 1.0, j / 5.0), -0.16, 0), "paint", olive.darkened(0.25))
+		k.block(Vector3(0.12, 0.205, length_p), Vector3(lerpf(-width * 0.5 + 1.0, width * 0.5 - 1.0, j / 5.0), -0.1275, 0), "paint", olive.darkened(0.25))
 	var chess := int(length_p / 0.55)
 	for i in chess:
-		k.block(Vector3(width - 1.5, 0.07, 0.5), Vector3(0, -0.04, z0 + (i + 0.5) * length_p / chess), "wood", wood.lightened(rng.randf_range(-0.06, 0.05)), Vector3.ZERO, false)
+		k.block(Vector3(width - 1.5, 0.07, 0.5), Vector3(0, 0.01, z0 + (i + 0.5) * length_p / chess), "wood", wood.lightened(rng.randf_range(-0.06, 0.05)), Vector3.ZERO, false)
 	for sx: float in [-1.0, 1.0]:
 		k.block(Vector3(0.22, 0.2, length_p), Vector3(sx * (width * 0.5 - 0.82), 0.08, 0), "wood_dark", wood.darkened(0.3))
 		# two trusses of panels a side (and a storey of them over those on a
@@ -395,7 +395,7 @@ static func _bailey(k: BuildingKit, width: float, length: float, rng: RandomNumb
 			k.block(Vector3(0.7, 0.2, 0.9), Vector3(sx * (width * 0.5 - 0.3), -0.5, sz * length_p * 0.5), "metal_dark", Color(0.17, 0.17, 0.16))
 	for sz: float in [-1.0, 1.0]:
 		var rl := maxf(0.5, (length - length_p) * 0.5)
-		k.block(Vector3(width - 1.7, 0.1, rl), Vector3(0, -0.04, sz * (length_p + rl) * 0.5), "paint", olive.darkened(0.12), Vector3.ZERO, false)
+		k.block(Vector3(width - 1.7, 0.1, rl), Vector3(0, 0.0, sz * (length_p + rl) * 0.5), "paint", olive.darkened(0.12), Vector3.ZERO, false)
 		k.block(Vector3(width + 0.6, 0.3, 1.1), Vector3(0, -0.62, sz * length_p * 0.5), "wood_dark", Color(0.3, 0.26, 0.2))
 		# the military load class, a yellow disc on a post at each end
 		var sp := Vector3(-width * 0.5 - 0.3, 0, sz * (length_p * 0.5 + 0.8))
@@ -425,10 +425,10 @@ static func _pontoon(k: BuildingKit, width: float, length: float, rng: RandomNum
 				k.rod(Vector3(sx * (width * 0.5 + 1.3), -0.25, z), Vector3(sx * (width * 0.5 + 11.0), -1.8, z + rng.randf_range(-1.0, 1.0)), 0.018, "metal_dark", Color(0.12, 0.12, 0.11), 4, false)
 	# the balks along over them, the chess across, the curbs
 	for j in 5:
-		k.block(Vector3(0.15, 0.16, length - 6.0), Vector3(lerpf(-width * 0.5 + 0.5, width * 0.5 - 0.5, j / 4.0), -0.2, 0), "wood_dark", old)
+		k.block(Vector3(0.15, 0.265, length - 6.0), Vector3(lerpf(-width * 0.5 + 0.5, width * 0.5 - 0.5, j / 4.0), -0.1475, 0), "wood_dark", old)
 	var chess := int((length - 1.0) / 0.34)
 	for i in chess:
-		k.block(Vector3(width - 0.3, 0.06, 0.31), Vector3(0, -0.06, -length * 0.5 + 0.5 + (i + 0.5) * (length - 1.0) / chess), "wood", wood.lightened(rng.randf_range(-0.07, 0.05)), Vector3.ZERO, false)
+		k.block(Vector3(width - 0.3, 0.06, 0.31), Vector3(0, 0.015, -length * 0.5 + 0.5 + (i + 0.5) * (length - 1.0) / chess), "wood", wood.lightened(rng.randf_range(-0.07, 0.05)), Vector3.ZERO, false)
 	for sx: float in [-1.0, 1.0]:
 		var cx: float = sx * (width * 0.5 - 0.3)
 		k.block(Vector3(0.2, 0.2, length - 1.0), Vector3(cx, 0.08, 0), "wood_dark", old)
@@ -445,7 +445,7 @@ static func _pontoon(k: BuildingKit, width: float, length: float, rng: RandomNum
 		k.block(Vector3(width + 0.6, 0.3, 0.3), Vector3(0, -0.32, tz), "paint", grey.darkened(0.15))
 		for sx: float in [-1.0, 1.0]:
 			k.block(Vector3(0.22, 2.4, 0.22), Vector3(sx * (width * 0.5 + 0.1), -1.5, tz), "paint", grey.darkened(0.15))
-		k.block(Vector3(width - 0.4, 0.1, 2.6), Vector3(0, -0.03, sz * (length * 0.5 - 1.3)), "paint", grey.darkened(0.05), Vector3(sz * 0.02, 0, 0), false)
+		k.block(Vector3(width - 0.4, 0.1, 2.6), Vector3(0, 0.03, sz * (length * 0.5 - 1.3)), "paint", grey.darkened(0.05), Vector3(sz * 0.02, 0, 0), false)
 
 
 # --- footbridges --------------------------------------------------------------------
@@ -459,10 +459,10 @@ static func _foot(k: BuildingKit, width: float, length: float, rng: RandomNumber
 		k.block(Vector3(0.14, 0.7, length), Vector3(sx * (width * 0.5 - 0.07), -0.3, 0), "paint", paint)
 		k.block(Vector3(0.3, 0.04, length), Vector3(sx * (width * 0.5 - 0.15), 0.05, 0), "paint", paint)
 		k.block(Vector3(0.3, 0.04, length), Vector3(sx * (width * 0.5 - 0.15), -0.63, 0), "paint", paint)
-	k.block(Vector3(width - 0.2, 0.06, length), Vector3(0, -0.02, 0), "galvanised", galv)
+	k.block(Vector3(width - 0.2, 0.06, length), Vector3(0, 0.005, 0), "galvanised", galv)
 	var bars := int(length / 0.5)
 	for i in bars:
-		k.block(Vector3(width - 0.25, 0.01, 0.04), Vector3(0, 0.015, -length * 0.5 + (i + 0.5) * length / bars), "metal_dark", Color(0.3, 0.3, 0.3), Vector3.ZERO, false)
+		k.block(Vector3(width - 0.25, 0.01, 0.04), Vector3(0, 0.04, -length * 0.5 + (i + 0.5) * length / bars), "metal_dark", Color(0.3, 0.3, 0.3), Vector3.ZERO, false)
 	# the railings: posts, a handrail, two rails under it, a kick plate
 	for sx: float in [-1.0, 1.0]:
 		var x: float = sx * (width * 0.5 - 0.06)
@@ -497,9 +497,9 @@ static func _suspension(k: BuildingKit, width: float, length: float, rng: Random
 	var planks := int(length / 0.26)
 	for i in planks:
 		var z := -length * 0.5 + (i + 0.5) * length / planks
-		k.block(Vector3(width - rng.randf_range(0.0, 0.12), 0.06, 0.22), Vector3(0, -0.04, z), "wood", wood.lightened(rng.randf_range(-0.08, 0.06)), Vector3(0, rng.randf_range(-0.02, 0.02), 0), false)
+		k.block(Vector3(width - rng.randf_range(0.0, 0.12), 0.06, 0.22), Vector3(0, 0.012, z), "wood", wood.lightened(rng.randf_range(-0.08, 0.06)), Vector3(0, rng.randf_range(-0.02, 0.02), 0), false)
 	for sx: float in [-1.0, 1.0]:
-		k.block(Vector3(0.12, 0.2, length), Vector3(sx * (width * 0.5 - 0.06), -0.17, 0), "wood_dark", old)
+		k.block(Vector3(0.12, 0.252, length), Vector3(sx * (width * 0.5 - 0.06), -0.144, 0), "wood_dark", old)
 		k.block(Vector3(0.05, 0.14, length - 0.2), Vector3(sx * (width * 0.5 - 0.03), 0.06, 0), "wood_dark", old)
 	var bearers := int(length / 1.5)
 	for i in bearers + 1:
@@ -691,6 +691,6 @@ static func lamp(bridge: Structure, p: Vector3) -> void:
 static func build_bridge(job: StructureModelJob) -> void:
 	var st := job.st
 	build_for(st, job.rng)
-	st._bridge_shown = st._bridge_look()
+	st.bridge_shown = StructureBridges.bridge_look(st)
 	if st.variant != QUAY and (st.wrecked or not st.built):
 		cut(st, job.rng)
