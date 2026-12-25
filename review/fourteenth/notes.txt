@@ -1,0 +1,61 @@
+Fourteenth render check: torpedo wakes, nuke stem, stone ford, missiles, shell plumes
+Cinematic, Forward+ (Metal), 25 Dec 2026, Mac (M4 Pro)
+
+after/   commit 32297ad84 (dines/project-thread-qec7wn-wakes), except 30-firemission-dusk-bursts, which is be9184482 (dines/project-thread-qec7wn-bursts)
+before/  commit d94b67e7a (origin/main): the ford by day only. Every other BEFORE is in review/survey-3 (same commit).
+Rendered at 1728x1080 with seed 3, saved at 1600x1000, JPEG quality 88. Shots are about 1 s apart.
+Positions are x,y pixels in the 1600x1000 JPEG. crops/ are cut at rendered size (1728x1080).
+
+VERDICTS
+
+1. Torpedo wakes (25b-fleet-day): FIXED.
+   The round white dots are gone and so are the thin V lines from the nose, on all four wakes. 25b_1 noses at (638,595), (711,618), (1056,420), (1110,430).
+   What is left reads as a torpedo's track: a narrow band of white water, solid behind the nose, widening and breaking up astern.
+   Brightness is about right: roughly 134,133,126 (RGB) at its whitest against open water at 15,47,57, about 100 further astern. Neither too faint nor too bright.
+   Minor: the fade is slow, so the band is still clear where it leaves the picture at (550,985). Further astern it is a fine, even salt-and-pepper grain, (565,860) and (640,880), more like static than foam. The grain was there before too.
+   Unrelated, seen in the same shots: hard-edged foam rings beside the ships, 25b_1 (905,205) and (940,300). Not in the survey-3 shots, but the fight differs a little between runs.
+
+2. Foot of the nuke stem (20b-nuke-day): THE DISC IS GONE, BUT THERE IS NOW A HOLE IN SHOT 0.
+   The tan disc with the crisp rim is gone in all three shots. In shots 1 and 2 the foot thins into the dust with torn, soft edges, and reads well.
+   Shot 0: a round, clear window is left where the disc was, darker and greener than the dust round it, with a visible curved edge from (525,545) through (620,650) and (800,700) to (1000,640). It is the old rim's line, now faint and inside out. In shot 1 only a trace is left, (560,610) to (800,705). Gone in shot 2.
+   Through it a disc of bright, unburnt green grass with bushes shows at ground zero, centre about (805,530), edge (670,540) to (935,520), ragged lower edge at y 610. Clearest in shot 0, faint in 1 and 2. The disc hid it before. Cause not looked into.
+   As before: the dark red block across the top of shot 0, (500,0) to (1000,130), and the neat rubble rings, (377,403), (1284,608).
+
+3. Stone ford (27b dawn, 27c day): FIXED, with small remarks.
+   Reads as packed broken stone, the same rock as the banks. The torn flat paving is gone, and so are the white shards on the grass.
+   Not hidden: the stones show clearly through shallow water, and both long edges stand a little proud. By day the middle is about 91,91,72 against 55,59,45 for the river. At dawn it is dark, about 62,47,38 against 37,26,20, but still easy to find.
+   Not too bumpy to believe as a crossing for vehicles; the two edge rows, y 460 and y 570, are the most jagged and look like a kerb of points.
+   No floating stone seen.
+   Minor: small bone-white faces are scattered over the ford by day, (720,463), (887,460), (820,547), (948,537). They look like the faces that stand out of the water, much paler than the stone beside them.
+   Minor: the stone on each bank ends in straight sides and square corners on the grass, (445,440), (410,560), (1125,440), (1170,570), beside the round heap of bank rubble.
+   Minor: a clump of reeds still grows up through the left end, (590,480). It was there before.
+
+4. Missiles and rockets (24b-modern-armour-day): FIXED.
+   No add_motor error in the log, and the run now ends with exit code 0 (it was 1).
+   The missile looks right: body, bright motor at its tail, 24b_0 (915,560), and an even smoke trail, (680,385) to (935,240). By day the light on the smoke makes no difference that can be seen against survey-3. A night scene was not rendered, so the light on the ground after dark is not checked.
+   As before: vehicles standing in each other, 24b_0 (975,330), and bright blue crewmen, (943,757), (1175,700).
+
+5. Shell plumes at dusk (30-firemission-dusk, bursts branch): LOOKS MUCH BETTER, BUT NOT A FAIR COMPARISON.
+   Here the plumes are no longer flat or brighter than the ground: they have dark hearts, lit rims and rounded billows, and the feet of two of them thin into the dust. Plume about 74,42,25 against ground 69,40,30; in survey-3 it was 137,82,51 against 72,39,27.
+   But this run looked from another side, though the command and seed were the same. In survey-3 the sun was behind the camera; here it is in front, so the plumes are lit from behind. Backlight alone could give the dark hearts and bright rims. The branch darkens the smoke colour by about a fifth, which does not explain halving it.
+   So whether the flat orange look is cured with the sun behind the camera is NOT SHOWN. It needs both commits rendered from the same side.
+   Faults seen here: the nearest plume, 30_0 (1000,430), leans and smears sideways in streaks with a thin bright outline, and looks like a flat sheet, worse in 30_1 (1010,430). The bright outline on all of them is a little drawn-on.
+
+LOGS
+SCRIPT ERROR: none. SHADER ERROR: none. All seven renders and three imports searched. All ended with exit code 0; none hung.
+20b, 30 and the ford by day on main print the engine's leak messages at exit ("resources still in use", "RID allocations ... leaked"). They are printed as the program closes. Whether survey-3 had them is not known.
+
+PAIRS (pairs/, 1600x900, JPEG quality 80), cut from the 1600x1000 JPEGs, the same cut before and after
+wake: shot 1, 1280x720 from (200,270). Before from survey-3.
+ford: by day, shot 0, 960x540 from (310,250). Before is the new render of d94b67e7a in before/.
+nuke: shot 1, 1280x720 from (160,180). Before from survey-3. Shot 1 is the more flattering moment: the hole described above is plainest in shot 0.
+
+EXACT COMMANDS, one at a time from the repo root, after checking out the commit and running: $GODOT --headless --path . --import
+FOLDER is the output folder; GODOT is the path of the Godot 4.8 program.
+25b-fleet-day (32297ad84): python3 tools/machine_queue.py run render --label "fourteenth 25b-fleet-day" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/25b-fleet-day.png --shots=2 --shot-every=1 --scenario=fleet --mood=day --focus=420,20 --zoom=110 --shot-at=20 --quit-after=23
+20b-nuke-day (32297ad84): python3 tools/machine_queue.py run render --label "fourteenth 20b-nuke-day" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/20b-nuke-day.png --shots=3 --shot-every=1 --scenario=nuke --mood=day --focus=0,-40 --zoom=120 --shot-at=20 --quit-after=23
+27b-stone-ford-dawn (32297ad84): python3 tools/machine_queue.py run render --label "fourteenth 27b-stone-ford-dawn" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/27b-stone-ford-dawn.png --shots=2 --shot-every=1 --scenario=stone_ford --mood=dawn --focus=-40,0 --zoom=45 --shot-at=60 --quit-after=63
+27c-stone-ford-day (32297ad84): python3 tools/machine_queue.py run render --label "fourteenth 27c-stone-ford-day" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/27c-stone-ford-day.png --shots=2 --shot-every=1 --scenario=stone_ford --mood=day --focus=-40,0 --zoom=45 --shot-at=60 --quit-after=63
+24b-modern-armour-day (32297ad84): python3 tools/machine_queue.py run render --label "fourteenth 24b-modern-armour-day" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/24b-modern-armour-day.png --shots=2 --shot-every=1 --scenario=modern_armour --mood=day --focus=0,0 --zoom=75 --shot-at=15 --quit-after=18
+30-firemission-dusk (be9184482): python3 tools/machine_queue.py run render --label "fourteenth 30-firemission-dusk" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/30-firemission-dusk.png --shots=2 --shot-every=1 --scenario=firemission --mood=dusk --shot-at=20 --quit-after=23
+27c-before-stone-ford-day (d94b67e7a): python3 tools/machine_queue.py run render --label "fourteenth 27c-before-stone-ford-day" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/27c-before-stone-ford-day.png --shots=2 --shot-every=1 --scenario=stone_ford --mood=day --focus=-40,0 --zoom=45 --shot-at=60 --quit-after=63
