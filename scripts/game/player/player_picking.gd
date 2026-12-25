@@ -68,8 +68,8 @@ static func pick_structure(pi: PlayerInput, screen: Vector2) -> Structure:
 	var at := Time.get_ticks_usec()
 	var hit3: Dictionary = cam.get_world_3d().direct_space_state.intersect_ray(pi.ray_q)
 	pi._slow_part("pick ray", at)
-	if not hit3.is_empty() and hit3.collider is Node:
-		var owner_st := (hit3.collider as Node).get_parent() as Structure
+	if not hit3.is_empty():
+		var owner_st := hit3.collider as Structure
 		if owner_st and pickable(owner_st):
 			return owner_st
 	# then the space a building takes up: a yard inside its fence, a net, a minefield

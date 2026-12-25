@@ -94,6 +94,8 @@ func ray_stop(from: Vector3, to: Vector3, ex: Array = []) -> Vector3:
 
 
 func ent_of(col: Variant) -> Entity:
+	if col is Structure:
+		return world.entity((col as Structure).eid)  # (its body is the physics server's own: StructureBody)
 	if col == null or not (col is Object) or not col.has_meta("eid"):
 		return null
 	return world.entity(int(col.get_meta("eid")))

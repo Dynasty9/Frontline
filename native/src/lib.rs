@@ -4,6 +4,7 @@ mod cell_pockets;
 mod cluster_costs;
 mod formation_ground;
 mod ground_view;
+mod hull_step;
 mod landform_erosion;
 mod landform_reserve;
 mod landform_rows;
