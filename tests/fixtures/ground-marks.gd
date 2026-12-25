@@ -100,8 +100,5 @@ func _ready() -> void:
 	if not output.is_empty():
 		clear.save_png(output.path_join("clear.png"))
 		FileAccess.open(output.path_join("results.json"), FileAccess.WRITE).store_string(JSON.stringify(results, "\t"))
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	print("GROUND_MARKS failures=%d" % failures)
 	get_tree().quit(1 if failures else 0)

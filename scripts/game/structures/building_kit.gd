@@ -147,6 +147,15 @@ func part(mesh: Mesh, kind: String, xf: Transform3D, col: Variant = null, shadow
 	Mats.apply(mi, kind, tint)
 
 
+## A model baked to triangles (BakedParts), each thing it's made of dressed
+## by `looks`: {what: [surface, colour]}.
+func model(path: String, looks: Dictionary, xf := Transform3D.IDENTITY, shadow := true) -> void:
+	var parts := BakedParts.of(path)
+	for made_of: String in parts:
+		var look: Array = looks[made_of]
+		part(parts[made_of], look[0], xf, look[1], shadow)
+
+
 ## A mesh under a material of its own rather than a surface preset (leaf
 ## cards: flowers in a window box), tinted to `col`.
 func part_with(mesh: Mesh, mat: ShaderMaterial, xf: Transform3D, col: Color, shadow := true) -> void:
