@@ -5108,3 +5108,12 @@ views: frames of 0.3 to 1.9 s from 22 s on, in every system at once (grass
 furniture. Its only slow pieces were behind the loading screen (a fence 75.6
 ms, a pole 22.5 ms, at 0.1 s). Rendered and view hitches need a bigger
 machine or the reference PC; neither was reachable from this run.
+
+Tried on 25 December (main at 71da58e): whether a pole knocked down is a
+street furniture hitch, since it rebuilds the whole map's overhead wires at
+once (`Decor._build_wires`). It isn't. Timed headless on the map itself
+(temporary lines, not committed: a `Decor` built from the map's own entries,
+the rebuild run six times), 2048 m map: seed 3, 97 spans of wire (5,580
+points, 181 poles), 0.98 to 1.30 ms; seed 4, 102 spans (6,000 points), 0.63
+to 0.98 ms. Too small to be the 31.9 ms frame at 29.7 s on CI; that one is
+more likely a chunk still being built in slices. No change made.
