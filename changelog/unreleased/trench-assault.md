@@ -3,6 +3,11 @@ title = "Trench Assault: drop into the battle for the line"
 summary = "A new battle for five dug-in trench positions on shelled steppe, one at a time. One side attacks, the other defends. Drop in on foot whenever you like, and spend the supply that comes in on special units."
 kind = "new"
 headline = true
+
+[[videos]]
+file = "trench-assault.webm"
+poster = "trench-assault.jpg"
+caption = "Attackers fight their way into the first trench as shells land along the shattered windbreak."
 +++
 
 - **Already going when you get there:** zigzag trenches, dugouts, gun nests, wire and both sides' soldiers are in place
