@@ -1,0 +1,107 @@
+Third round: edge specks, shell bursts, pontoon, farm fences, Cinematic, 24 Dec 2026, Mac (M4 Pro)
+
+BEFORE is 373bb1ed3. AFTER, and every third-* picture, is the same commit with review/next/next3.patch applied. The patch was taken off again and the tree is clean.
+Rendered at 1728x1080 with seed 3. Pictures are 1600 wide, JPEG quality 85. crop-edge-* are 300x300 enlarged 3 times without smoothing; other crop-* are 700x420 at the size they were rendered. In *-before-after, before is on the left.
+No SHADER ERROR, SCRIPT ERROR or failed shader in any log. The engine's usual "never freed" lines at exit are there as before.
+Unit tests with the patch on: bridges 10 tests, 0 failed; farm_verges 3 tests, 0 failed.
+
+IN SHORT
+  Edge specks   gone. At a slow camera no band shows. At a fast one a soft strip 100 to 200 px wide takes their place (added test).
+  Speed         no cost found.
+  Shell bursts  clearly better. Small bursts and the feet of big columns are mostly right; flat brown middles and straight sheet ends are left.
+  Pontoon       fixed.
+  Fences, poles fixed, seen at the farms themselves (the survey's own command did not show a farm this time).
+
+
+1. EDGE SPECKS
+
+Measured as in review/next/notes.txt: the share (%) of pixels in the outermost 3 columns darker than half the median of the same row 10 to 30 pixels in, right edge; "40 px in" is the same test 40 pixels further in. The script was written anew; on the old track-base pictures it gives the old numbers to within 0.13.
+
+a) The same slow camera track (3.4 m/s on average)
+run                    edge, shots 0/1/2    mean   40 px in, mean   ratio
+without the patch    5.90 / 7.41 / 14.14    9.15             2.49     3.7
+with the patch       0.62 / 0.56 / 1.14     0.77             1.82     0.4
+with the patch, 2    0.71 / 1.33 / 1.17     1.07             2.13     0.5
+
+The specks are gone (crop-edge-before, crop-edge-after). The edge now has fewer dark pixels than the inside, because it is softened.
+
+Is there a blurred band instead? Fine detail (mean step between a pixel and the one below it, over the mean brightness) by distance from the right edge, mean of the shots:
+px from the edge      0-3    3-6   6-10  10-15  15-20  20-30  30-40  40-60  60-100  300-340
+without              0.39   0.38   0.38   0.36   0.32   0.27   0.23   0.20   0.16   0.16
+with                 0.14   0.14   0.14   0.15   0.16   0.17   0.18   0.18   0.16   0.16
+The outer 10 pixels are a little softer than the middle of the picture (0.14 against 0.16). At normal size I see no band (edge-track-after). Before, the outer 40 pixels were much too sharp.
+
+Did anything else change? No sign of it. Away from the edges the mean brightness is the same to within 0.3 of 255, and a picture with the patch differs from one without it no more than the two patched runs differ from each other (grass sways, and shots fall at slightly different moments).
+
+b) Added: a camera nearly five times as fast (16 m/s on average, across the same ground), one run each
+run                    edge, shots 0/1/2    mean   40 px in, mean   ratio
+without the patch    7.81 / 5.90 / 3.30     5.67             3.98     1.4
+with the patch       1.17 / 1.27 / 0.68     1.04             1.37     0.8
+
+Fine detail, single shots:
+px from the edge     0-30  30-60  60-90 90-120 120-150 150-200 200-250 250-300 300-400
+without, shot 1      0.33   0.32   0.30   0.27    0.26    0.23    0.22    0.20    0.20
+without, shot 2      0.22   0.22   0.23   0.23    0.22    0.21    0.20    0.21    0.21
+with, shot 1         0.14   0.14   0.15   0.17    0.18    0.20    0.20    0.20    0.20
+with, shot 2         0.10   0.11   0.12   0.13    0.15    0.17    0.18    0.18    0.20
+
+The patch softens what came in during the last 6 frames, so the strip grows with the speed of the camera and with a low frame rate. Here it reaches 100 to 200 pixels in, and in shot 2 the outer 30 pixels have about half the detail of the middle. In a still at normal size the right side is a little out of focus (edge-fast-after, crop-edge-fast-after); there is no hard line where it ends. Without the patch the same strip is raw and gritty instead. I think soft is the better of the two, but stills cannot show how it looks in motion.
+To try, if it is too soft in play: a smaller FRESH_FRAMES (6 now), or a cap on the strip's width in pixels.
+
+
+2. SPEED: no cost found
+
+GPU time of a frame, median (ms), 10 s stretches at 1728x1080, vsync and frame cap off. Order: without, with, with, without.
+                      without        with
+still camera        30.17  30.24   30.26  30.26
+the slow track      28.44  29.72   28.59  28.61
+Still: a difference of about 0.05 ms, no more than between two runs of the same build. Moving: the two runs without the patch differ by 1.3 ms, so anything smaller cannot be told there; the patched runs lie inside that range. The stretch is timed by the wall clock and the camera by the game's, so part of each "track" stretch was before the camera set off.
+
+
+3. SHELL BURSTS: clearly better, the best so far
+
+Clods: yes in the thin parts. Lumps are finer and uneven, the leopard-skin spots of the last round are mostly gone, and crowns end in loose crumbs: third-shelling-day_0 (900,110) and (1050,230), third-shelling-day_2 (900,170).
+Small fresh bursts: mostly fixed. The dust is soil brown, not bright yellow, the smoke is a lighter grey, and its lower half sinks into the dust (crop-burst-small). The grey lump can still be told from the dust at its upper edge, most in third-shelling-day_2 (430,590), but it no longer looks stuck on.
+Big columns: mostly fixed. In third-shelling-day the two on the left stand in their craters, joined by thin dust. In third-day the one on the right leans away from its crater with a thin gap of paler dust at its foot (crop-column-day); much better than the last round, where it was cut off.
+Still wrong:
+  - Thick middles are one flat dark brown with no lumps in them: third-day_2 (1050,240) and (1170,210), third-dusk_0 (1150,220), third-dusk_2 (1160,220). At dusk they are flat red-brown patches with ragged edges, the weakest thing left.
+  - Some sheets still end in a thin, straight, slightly slanted line: third-day_2 (1185,325), third-shelling-day_2 (1210,405).
+  - In wind the smoke's billows are drawn out into slanted streaks, like scales: third-day_2 (1400,390), third-day_1 (1400,400). Also in the unpatched pictures.
+  - third-shelling-day_2 (645,410): a small black smudge in the foot of the big column.
+  - Dusk: the settled dust is still pale grey-green beside red-brown earth, third-dusk_0 (680,290) and (1420,560). Not better than the last round.
+  - Dusk: small columns stand out dark and crisp against the pale dust, third-dusk_0 (825,480), third-dusk_2 (850,450).
+The bursts do not fall at the same moment in every run, so single bursts cannot be compared one to one. Stills do not show flicker or swimming in motion.
+
+
+4. PONTOON: fixed
+
+No tan line through the ramp plate; it is one clean grey plate to its end (crop-pontoon-end, same crop as review/next/crop-pontoon-end-after.jpg). The other seven bridges look as in the last round. Reeds still grow up through the decks.
+
+
+5. FENCES AND POLES: fixed
+
+The survey's exact command follows the battle, and this time it went to a reed bed: third-marsh_0 to _2 show no farm, road, fence or pole, so they prove nothing here. Nothing wrong in them.
+So I looked at the farms themselves (added). The map is the same every time, and the game's test port lists every fence and pole. With the patch, eight farm fences are cut back or shifted, nine poles have moved and two are gone. Those places were rendered before and after with a fixed camera:
+  farm-6  the survey's own farm, from the other side (same wreck and white car): the fence ran up the road and a pole stood on it; the fence now stops short of the road and the pole is on the verge
+  farm-1  the pole stood on the road, now it is on the verge
+  farm-2  the clearest: fence and pole both stood on the road; the fence is gone from it and the pole is at its inner edge, its foot just out of the picture
+  farm-3  fence end and pole at the top on the road; the fence stops short, the pole is gone
+  farm-4  the fence ran along the road's edge at its left end, now it starts further on
+  farm-5  a pole in the middle of a junction is gone, and its wires with it
+No fence or pole stands on a road in any of the patched pictures. Only this map (marsh, seed 3) was looked at.
+Seen on the way, not from the patch: the lit side of the red corrugated roof in farm-1 shows a moire pattern, before and after.
+
+
+COMMANDS (GODOT = Godot 4.8, each through: python3 tools/machine_queue.py run render --label NAME -- ...)
+All start with: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud
+
+track (edge-track-*): --scenario=trenches --static --mood=dawn "--cam-path=14,-24,-20,30,-38,0;28,24,-20,30,-38,0" --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23 --screenshot=OUT.png
+fast (edge-fast-*): --scenario=trenches --static --mood=dawn "--cam-path=14,-80,-20,30,-38,0;24,80,-20,30,-38,0" --shot-at=18 --shots=3 --shot-every=0.5 --quit-after=21 --screenshot=OUT.png
+speed: with --max-fps 0 --disable-vsync before the --, then --scenario=trenches --static --mood=dawn PATH --perf-at=14 --perf-duration=10 --perf-json=OUT.json --perf-shot=OUT.png; PATH is the track's, or for the still camera "--cam-path=0,1,-20,30,-38,0;60,1,-20,30,-38,0"
+third-shelling-day: --scenario=shelling --play --mood=day --focus=-2,-8 --zoom=46 --pitch=-38 --shot-at=25 --shots=3 --shot-every=0.5 --quit-after=28 --screenshot=OUT.png
+third-day, third-dusk: --scenario=shelling --static --focus=-2,-8 --zoom=46 --pitch=-38 --set=dof:false --mood=day|dusk --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=24 --screenshot=OUT.png
+bridge-pontoon: the bridge-* command of review/next/notes.txt, shot 5
+third-marsh: --aivai --biome=marsh --mood=dawn --zoom=60 --shots=3 --shot-every=0.5 --screenshot=OUT.png --shot-at=40 --quit-after=43
+farm-1, farm-2 (shots 0 and 2): --aivai --biome=marsh --mood=dawn --shot-at=10.6 --shots=3 --shot-every=3 --quit-after=18 --screenshot=OUT.png "--cam-path=9.0,-16,-363,36,-48,3.1416;9.7,-16,-363,36,-48,3.1416;10.4,-16,-363,36,-48,3.1416;11.1,-16,-363,36,-48,3.1416;12.0,-4,-358,36,-48,0;12.7,-4,-358,36,-48,0;13.4,-4,-358,36,-48,0;14.1,-4,-358,36,-48,0;15.0,-196,-20,36,-48,0;15.7,-196,-20,36,-48,0;16.4,-196,-20,36,-48,0;17.1,-196,-20,36,-48,0"
+farm-3, farm-4, farm-5, farm-6 (shots 0, 5, 6 and 3; farm-6 is cut out at the size it was rendered): --aivai --biome=marsh --mood=dawn --shot-at=10.6 --shots=8 --shot-every=3 --quit-after=34 --screenshot=OUT.png "--cam-path=9.0,-5,132,42,-48,0;9.7,-5,132,42,-48,0;10.4,-5,132,42,-48,0;11.1,-5,132,42,-48,0;12.0,-4,-343,42,-48,0;12.7,-4,-343,42,-48,0;13.4,-4,-343,42,-48,0;14.1,-4,-343,42,-48,0;15.0,-196,-5,42,-48,0;15.7,-196,-5,42,-48,0;16.4,-196,-5,42,-48,0;17.1,-196,-5,42,-48,0;18.0,1,361,42,-48,0;18.7,1,361,42,-48,0;19.4,1,361,42,-48,0;20.1,1,361,42,-48,0;21.0,-15,-379,42,-48,0;21.7,-15,-379,42,-48,0;22.4,-15,-379,42,-48,0;23.1,-15,-379,42,-48,0;24.0,172,-10,42,-48,0;24.7,172,-10,42,-48,0;25.4,172,-10,42,-48,0;26.1,172,-10,42,-48,0;27.0,-12,-190,42,-48,0;27.7,-12,-190,42,-48,0;28.4,-12,-190,42,-48,0;29.1,-12,-190,42,-48,0;30.0,240,-10,42,-48,0;30.7,240,-10,42,-48,0;31.4,240,-10,42,-48,0;32.1,240,-10,42,-48,0"
+tests: $GODOT --headless --path . res://scripts/test/unit_runner.tscn -- --only=bridges (and --only=farm_verges)
