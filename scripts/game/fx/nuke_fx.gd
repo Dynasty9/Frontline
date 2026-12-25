@@ -117,6 +117,16 @@ func _next_spout() -> void:
 	(world.fx.vfx as Vfx).explode(gz + Vector3(cos(a), 0.0, sin(a)) * 34.0 + Vector3(0, 0.4, 0), 2.2, "he")
 
 
+## How badly the heat burns the ground `d` metres from ground zero, `ang` round
+## it: 1 near the middle, falling away to nothing by SCORCH_R whichever way.
+static func scorched_at(d: float, ang: float) -> float:
+	var rag := 1.0 + 0.14 * sin(ang * 5.0 + 1.3) + 0.08 * sin(ang * 13.0 - 0.4) + 0.05 * sin(d * 0.21 + ang * 3.0)
+	var f := d / (SCORCH_R * rag / 1.27)
+	if f < 0.27:
+		return 1.0
+	return clampf(lerpf(1.0, 0.0, (f - 0.27) / 0.73), 0.0, 1.0)
+
+
 ## Burns the ground out to `to` metres from ground zero, the ring past what's
 ## burnt already (the heat flash takes everything in sight at once; painted a
 ## ring a frame so the map's few hundred thousand cells don't all land in one
@@ -148,15 +158,15 @@ func _scorch_to(to: float) -> void:
 				var d := sqrt(dx * dx + dz * dz)
 				if d < from or d > to:
 					continue
-				var ang := atan2(dz, dx)
-				var rag := 1.0 + 0.14 * sin(ang * 5.0 + 1.3) + 0.08 * sin(ang * 13.0 - 0.4) + 0.05 * sin(d * 0.21 + ang * 3.0)
-				var f := d / (SCORCH_R * rag)
-				var v := 1.0 if f < 0.27 else clampf(0.78 - (f - 0.27) * 1.07, 0.0, 0.78)
+				var v := scorched_at(d, atan2(dz, dx))
 				if v <= 0.0:
 					continue
+				# (red the grass burnt off it, alpha the soot, BattleScars: the
+				# earth thrown up and the snow melted there stay as they are)
 				var cur := img.get_pixel(x, z)
-				if v > cur.r:
-					img.set_pixel(x, z, Color(v, cur.g, 0.0))
+				var burnt := Color(maxf(cur.r, v), cur.g, cur.b, maxf(cur.a, v * sqrt(v)))
+				if burnt != cur:
+					img.set_pixel(x, z, burnt)
 	grass.scar_changed(Rect2i(cx - ri, cz - ri, ri * 2 + 1, ri * 2 + 1))
 	_scorched = to
 
