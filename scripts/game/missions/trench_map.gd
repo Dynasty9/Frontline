@@ -318,11 +318,67 @@ static func dig(w: World) -> void:
 		w.terrain.add_crater(Vector3(c.x, w.terrain.landform.height(c), c.z), c.y)
 
 
-## Throws their earth over the grass, and the trenches' own spoil beside them.
+## Turns the ground over the way months of shelling do: black earth along the
+## trenches and in the belt before each position, thinning out to dry grass,
+## the holes' own earth and soot over it, and old rain standing in the holes.
 static func scar(w: World) -> void:
 	if w.atmo == null or w.atmo.grass == null:
 		return
+	var grass := w.atmo.grass
+	var segs := segments()
+	if grass.scar_img != null:
+		_churn(w, segs)
 	for c: Vector3 in holes(int(w.settings.get("seed", 0))):
-		BattleScars.blast(w.atmo.grass, Vector3(c.x, 0, c.z), c.y)
-	for sg: Array in segments():
-		BattleScars.blast(w.atmo.grass, sg[1], 1.5, "frag")
+		BattleScars.blast(grass, Vector3(c.x, 0, c.z), c.y)
+	for sg: Array in segs:
+		BattleScars.blast(grass, sg[1], 1.5, "frag")
+	if w.atmo.ground_mat != null:
+		w.atmo.ground_mat.set_shader_parameter("hole_water", 1.0)
+
+
+## (scar) The churned belt, a texel a metre: how close each lies to a trench or
+## to the beaten zone 10 to 45 m before a position, broken up by noise so the
+## grass survives in tongues and islands.
+static func _churn(w: World, segs: Array) -> void:
+	var img := w.atmo.grass.scar_img
+	var half := MapDims.HALF
+	var noise := FastNoiseLite.new()
+	noise.seed = int(w.settings.get("seed", 0))
+	noise.noise_type = FastNoiseLite.TYPE_PERLIN
+	noise.frequency = 0.055
+	noise.fractal_octaves = 4
+	var near := PackedFloat32Array()  # 1 at a trench, 0 ten metres off
+	const X0 := -110
+	const X1 := 110
+	const Z0 := -226
+	const Z1 := 206
+	const REACH := 11.0
+	near.resize((X1 - X0) * (Z1 - Z0))
+	for sg: Array in segs:
+		var c: Vector3 = sg[1]
+		var ax := Basis(Vector3.UP, float(sg[2])) * Vector3.RIGHT * float(sg[3]) * 0.5
+		var r := ceili(REACH + float(sg[3]) * 0.5)
+		for z: int in range(maxi(Z0, int(c.z) - r), mini(Z1, int(c.z) + r)):
+			for x: int in range(maxi(X0, int(c.x) - r), mini(X1, int(c.x) + r)):
+				var p := Vector3(x + 0.5, 0, z + 0.5)
+				var d := Defs.flat(p - Geometry3D.get_closest_point_to_segment(p, c - ax, c + ax)).length()
+				var i := (z - Z0) * (X1 - X0) + x - X0
+				near[i] = maxf(near[i], 1.0 - d / REACH)
+	for z: int in range(Z0, Z1):
+		# (how beaten the ground is this far before the nearest position to the north)
+		var beaten := 0.0
+		for pt: Dictionary in POINTS:
+			var ahead: float = z - (pt.at as Vector3).z
+			beaten = maxf(beaten, smoothstep(4.0, 16.0, ahead) * (1.0 - smoothstep(34.0, 52.0, ahead)))
+		for x: int in range(X0, X1):
+			var wide := 1.0 - smoothstep(38.0, 92.0, absf(x))
+			var n := noise.get_noise_2d(x, z) * 1.5
+			var earth := maxf(near[(z - Z0) * (X1 - X0) + x - X0] * 1.25, beaten * wide * 0.62 + wide * 0.12)
+			earth = smoothstep(0.22, 0.85, earth + n * 0.55)
+			if earth < 0.02:
+				continue
+			var ix := int(x + half)
+			var iz := int(z + half)
+			var cur := img.get_pixel(ix, iz)
+			img.set_pixel(ix, iz, Color(cur.r, cur.g, maxf(cur.b, earth * 0.92), cur.a))
+	w.atmo.grass.scar_changed(Rect2i(int(X0 + half), int(Z0 + half), X1 - X0, Z1 - Z0))

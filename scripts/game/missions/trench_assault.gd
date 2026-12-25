@@ -115,6 +115,7 @@ var _slot := [0, 0]
 var _storm_t := 1e9  # when the attackers next go over the top together
 var _broken_t := -1.0  # when the attackers ran out of men
 var _said_low := false
+var _scarred := false  # the ground's old shelling drawn, where the host draws one
 
 
 static func is_key(key: String) -> bool:
@@ -260,6 +261,9 @@ func _crew(d: MissionDirector, g: Dictionary) -> void:
 
 func tick(d: MissionDirector, dt: float) -> void:
 	var w := d.world
+	if not _scarred:
+		_scarred = true
+		TrenchMap.scar(w)  # (a client's own: Missions.shell)
 	_count_t -= dt
 	if _count_t <= 0.0:
 		_count_t = 0.5

@@ -4,8 +4,8 @@ extends Control
 ## front: the five positions as lettered squares in the order they fall, the
 ## ones taken filled in the attackers' colour and the one being fought over
 ## filling as it's taken, with its name, who's on it and what the attack has
-## left to spend. Under it, over the map, what supply buys (a tile each) and
-## the button that puts the player into the trench.
+## left to spend. Under it, over the map, the button that puts the player into
+## the trench and what supply buys (a tile each).
 ##
 ## On foot the same front is drawn on the glass (CommanderHud), and what
 ## supply buys is a strip along the foot of it, opened with a key and bought
@@ -13,9 +13,10 @@ extends Control
 
 const CELL := 26.0  # a position's square
 const LINK := 20.0  # and the line to the next
-const TILE := Vector2(66, 40)
+const TILE := Vector2(56, 38)
 const TILE_GAP := 6.0
-const PLATE_H := 96.0
+const DROP_W := 132.0  # the drop-in button, first in the row
+const PLATE_H := 78.0
 
 var hud: Hud
 var _tiles: Array[Button] = []
@@ -47,7 +48,7 @@ static func buy(w: World, it: Array) -> void:
 
 
 func _ready() -> void:
-	_drop = UiKit.primary_button("Drop in", 220, 40)
+	_drop = UiKit.primary_button("Drop in", DROP_W, TILE.y)
 	_drop.pressed.connect(func() -> void:
 		Sfx.ui("click")
 		hud.world.send_cmd({"t": "trench", "deploy": true}))
@@ -64,19 +65,19 @@ func _process(_dt: float) -> void:
 	if _built != int(st.side):
 		_build(st)
 	var shop: Array = st.shop
-	var row := shop.size() * (TILE.x + TILE_GAP) - TILE_GAP
+	var row := shop.size() * (TILE.x + TILE_GAP) + DROP_W + 4.0
 	var x := roundf((size.x - row) * 0.5)
 	for i: int in _tiles.size():
 		var b := _tiles[i]
 		b.visible = mine
-		b.position = Vector2(x + i * (TILE.x + TILE_GAP), PLATE_H)
+		b.position = Vector2(x + DROP_W + 10.0 + i * (TILE.x + TILE_GAP), PLATE_H)
 		b.disabled = not can_buy(w, shop[i])
 	_drop.visible = mine
-	_drop.position = Vector2(roundf((size.x - _drop.size.x) * 0.5), PLATE_H + TILE.y + 12.0)
+	_drop.position = Vector2(x, PLATE_H)
 	var left := maxf(0.0, float((st.wait as Dictionary).get(w.local_peer, 0.0)) - w.time)
 	var body := has_body(w)
 	_drop.disabled = left > 0.0 and not body
-	_drop.text = "BACK TO YOUR SOLDIER" if body else ("DROP IN  %d" % ceili(left) if left > 0.0 else "DROP IN")
+	_drop.text = "YOUR SOLDIER" if body else ("DROP IN  %d" % ceili(left) if left > 0.0 else "DROP IN")
 	_drop.tooltip_text = "Fight on foot, from your side's trench nearest the front (%s)." % Keys.label("commander_drop")
 	queue_redraw()
 
@@ -186,11 +187,11 @@ static func front(ci: CanvasItem, at: Vector2, st: Dictionary, team: int) -> voi
 ## (on foot) What supply buys, a strip centred on `at`, each with its number.
 static func strip(ci: CanvasItem, at: Vector2, w: World, st: Dictionary) -> void:
 	var shop: Array = st.shop
-	var row := shop.size() * (TILE.x + TILE_GAP) - TILE_GAP
+	var row := shop.size() * (TILE.x + TILE_GAP) + DROP_W + 4.0
 	var x := roundf(at.x - row * 0.5)
 	var t := "SUPPLY %d" % supply(w)
 	UiKit.caps_at(ci, Vector2(x, at.y - 10.0), t, 12, UiKit.ACCENT)
 	var up := "+%d/M" % int(float(st.inc) * 60.0)
 	UiKit.mono_at(ci, Vector2(x + UiKit.caps_w(t, 12) + 10.0, at.y - 10.0), up, 11, UiKit.DIM)
 	for i: int in shop.size():
-		tile(ci, Rect2(Vector2(x + i * (TILE.x + TILE_GAP), at.y), TILE), w, shop[i], i + 1)
+		tile(ci, Rect2(Vector2(x + DROP_W + 10.0 + i * (TILE.x + TILE_GAP), at.y), TILE), w, shop[i], i + 1)
