@@ -17,3 +17,4 @@
 2026-12-25 11:20 attack at 2cc89be: 144 s render, 0 s queued, shot-at 66, exit 0, 0 script/shader errors
 2026-12-25 11:21 trench at 48da0c6: 31 s render, 0 s queued, shot-at 14, exit 0, 0 script/shader errors
 2026-12-25 11:21 onfoot_defend at 6ef0bdf: 27 s render, 0 s queued, shot-at 14, exit 0, 0 script/shader errors
+2026-12-25 11:27 clip_trench at c0899f6: 285 s recording, 0 s queued, battle 57-71 s, 12.3 MB (crf 34), exit 0, 0 script/shader errors
