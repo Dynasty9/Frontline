@@ -37,7 +37,10 @@ static func build(gun: Node3D) -> Node3D:
 	_receiver(root)
 	_barrel(root)
 	_furniture(root)
-	_magazine(root)
+	var magazine := Node3D.new()
+	magazine.name = "Magazine"  # (CommanderHands takes it out to change it)
+	root.add_child(magazine)
+	_magazine(magazine)
 	_sights(root)
 	for m: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D

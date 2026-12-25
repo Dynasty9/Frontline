@@ -34,7 +34,8 @@ THUMBNAIL = 64
 # What the stage does show stays legible: the vehicles' own pictures (the rest
 # of their folder, shared by them all, stays whole), the rooms behind windows
 WIDTHS = {
-    "vehicles": {"body_color.jpg": 512, "body_normal.png": 256, "body_surface.jpg": 256},
+    "vehicles": {"body_color.jpg": 512, "body_normal.png": 256, "body_surface.jpg": 256,
+                 "color.jpg": 512, "normal.jpg": 256, "surface.jpg": 256},
     "rooms": {"rooms.jpg": 1024},
 }
 # a texture file this small (bytes) stays as it is

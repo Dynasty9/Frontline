@@ -370,7 +370,7 @@ static func add_motor(pr: Projectile, nozzle: float, sz: float, ground_light: bo
 	var dk: float = pr.world.fx.gunfx.darkness()
 	var air: AirLights = pr.world.atmo.air.lights if pr.world.atmo and pr.world.atmo.air else null
 	if air:
-		air.add_motor(pr._flame, Projectile.MOTOR_LIGHT, 2.2 * vfx.fire_light * sz, 7.0 * sz)
+		air.motor(pr._flame, Projectile.MOTOR_LIGHT, 2.2 * vfx.fire_light * sz, 7.0 * sz)
 	if ground_light and not Vfx.gl and dk > 0.15:
 		# (no lights in the browser build; by day it would only be a glint)
 		pr._motor_light = OmniLight3D.new()
