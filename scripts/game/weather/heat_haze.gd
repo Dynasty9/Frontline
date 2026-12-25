@@ -12,12 +12,13 @@ extends RefCounted
 ## how far it is drawn out along it, how hot it is, how fast the air rises and
 ## the size of its turbulence. They are gathered here on the main thread every
 ## frame (FireViews.heat_sources, Vehicle.heat_sources and the pulses), culled to the
-## view, and the strongest HEAT_MAX of them handed to CinematicFx, whose heat
+## view, and the strongest MAX of them handed to CinematicFx, whose heat
 ## pass bends the scene behind them. Looks only: nothing here reaches the
 ## simulation.
 
-const MAX := CinematicFx.HEAT_MAX
-const STRIDE := CinematicFx.HEAT_STRIDE
+const MAX := 48
+## Each is this many floats (CinematicFx.HEAT_DECL).
+const STRIDE := 12
 ## Beyond this a shimmer is too fine to see from the camera.
 const REACH := 280.0
 ## At most this many blasts and muzzles at once (the oldest go first).
