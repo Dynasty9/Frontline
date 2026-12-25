@@ -1932,7 +1932,7 @@ func _view_warm_up() -> void:
 			stand_in.visible = false
 			add_child(stand_in)
 			var rigged := stand_in.build(MocapCharacter.CLIPS, null)
-			while rigged and not SoldierModel.MixamoClips.prepare(stand_in, true, WARM_SLICE_US):
+			while rigged and not SoldierModel.MixamoClips.prepare(stand_in, true, maxi(WARM_SLICE_US, load_spare_us)):
 				if not await _warm_frame():
 					break
 			if is_instance_valid(stand_in):

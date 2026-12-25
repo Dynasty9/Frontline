@@ -372,3 +372,10 @@ func _check_occluders() -> void:
 	assert(LightProbes.OCC_SHADER.contains("blend_mul") and LightProbes.OCC_SHADER.contains("exp(-3.0 * d)"), "rounded, darkest at the contact line")
 	var px := LightProbes._pixel()
 	assert(px.contains("probe_occ_rect") and px.contains("#define PROBE_OCC_HEIGHT %.2f" % LightProbes.OCC_HEIGHT) and not px.contains("__OCC_HEIGHT__"))
+
+
+func test_the_last_of_the_load_is_all_the_probes() -> void:
+	eq(LightProbes.loading_budget(0, false), LightProbes.LAY_BUDGET_US, "a frame with nothing to spare")
+	eq(LightProbes.loading_budget(160000, false), LightProbes.LAY_LOADING_US, "a share while the scenery builds")
+	eq(LightProbes.loading_budget(160000, true), 160000, "all of it once the scenery is up")
+	eq(LightProbes.loading_budget(0, true), LightProbes.LAY_LOADING_US, "and never less than the share")

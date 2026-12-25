@@ -310,21 +310,7 @@ static func sacks(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 ## its frame, the handles back to +z, the wheel and legs; `paint` its colour.
 static func barrow(k: BuildingKit, paint: int) -> void:
 	var col: Color = (PAINTS[paint % PAINTS.size()] as Color).lerp(RUST, 0.25)
-	k.part(BuildingKit.shape("barrow_pan", func() -> Array:
-		var pieces := [BuildingKit.piece(Vector3(0.44, 0.03, 0.5), Vector3(0, 0.36, -0.05))]
-		for sx: float in [-1.0, 1.0]:
-			pieces.append([BuildingKit.plain(Vector3(0.03, 0.3, 0.62)), Transform3D(Basis(Vector3.BACK, sx * 0.35), Vector3(sx * 0.27, 0.5, -0.05))])
-		pieces.append([BuildingKit.plain(Vector3(0.6, 0.32, 0.03)), Transform3D(Basis(Vector3.RIGHT, -0.75), Vector3(0, 0.5, -0.42))])
-		pieces.append([BuildingKit.plain(Vector3(0.6, 0.28, 0.03)), Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, 0.5, 0.27))])
-		return pieces), "paint", Transform3D.IDENTITY, col)
-	k.part(BuildingKit.shape("barrow_frame", func() -> Array:
-		var pieces := []
-		for sx: float in [-1.0, 1.0]:
-			pieces.append([BuildingKit.plain(Vector3(0.035, 0.035, 1.3)), Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(sx * 0.2, 0.36, 0.08))])
-			pieces.append(BuildingKit.piece(Vector3(0.03, 0.34, 0.03), Vector3(sx * 0.18, 0.17, 0.22)))
-		pieces.append([Res.cyl(0.02, 0.02, 0.4, 6), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, 0.18, -0.58))])
-		return pieces), "metal_dark", Transform3D.IDENTITY, Color(0.18, 0.18, 0.17))
-	k.cyl(0.18, 0.18, 0.08, Vector3(0, 0.18, -0.58), "rubber", Color(0.08, 0.08, 0.08), Vector3(0, 0, PI * 0.5), 12)
+	k.model("res://assets/clutter/barrow.res", {"tub": ["paint", col], "handles": ["wood", Color(0.46, 0.38, 0.28)], "tyre": ["rubber", Color(0.08, 0.08, 0.08)]})
 
 
 ## The tools hung on a barn wall `length` long (its room kit: x along it, +z

@@ -676,9 +676,7 @@ impl ClusterCosts {
                 done.push((slot, out));
             }
         };
-        let threads = std::thread::available_parallelism()
-            .map_or(1, |n| n.get())
-            .min(jobs.len().max(1));
+        let threads = crate::threads().min(jobs.len().max(1));
         let parts: Vec<Vec<(usize, Vec<f64>)>> = std::thread::scope(|scope| {
             let hands: Vec<_> = (1..threads).map(|_| scope.spawn(work)).collect();
             let mut parts = vec![work()];

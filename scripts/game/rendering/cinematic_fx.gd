@@ -74,8 +74,8 @@ const RGBA16F := RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 ## The heat haze's sources: at most this many, each this many floats (three
 ## vec4s: centre and width; axis and stretch; strength, rise, cell, churn),
 ## after a header of the camera's two matrices and a vec4 (see HEAT_DECL).
-const HEAT_MAX := 48
-const HEAT_STRIDE := 12
+const HEAT_MAX := HeatHaze.MAX
+const HEAT_STRIDE := HeatHaze.STRIDE
 const HEAT_HEAD := 36
 
 # --- set by Atmosphere on the main thread ------------------------------------

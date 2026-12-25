@@ -1,4 +1,7 @@
 {
+	"duck": {"to": "assets/birds/duck.res", "painted": true, "turn": 180, "length": 0.5, "lift": -0.02},
+	"sparrow": {"to": "assets/birds/songbird.res", "painted": true, "turn": 180, "length": 0.175, "stand": 0.31, "tip": -11.5, "hip": 0.024, "legs_before": 0.02},
+	"perch": {"to": "assets/birds/eagle_perched.res", "painted": true, "turn": 180, "length": 0.76, "stand": 0.33},
 	"m4": {"to": "assets/arms/m4.res", "turn": -90, "length": 0.84, "grip": 0.685, "bore": 0.02, "parts": {"metal": ["#2c2e30", "#5a5a58"], "furniture": []}, "where": [["furniture", [-0.1, -0.2, -0.36], [0.1, 0.055, -0.155]], ["furniture", [-0.1, -0.2, 0.02], [0.1, -0.03, 0.14]], ["furniture", [-0.1, -0.2, 0.16], [0.1, 0.2, 0.5]]]},
 	"m4_short": {"source": "m4", "to": "assets/arms/m4_short.res", "turn": -90, "length": 0.84, "grip": 0.685, "bore": 0.02, "shorten": [-0.17, 0.66], "parts": {"metal": ["#2c2e30", "#5a5a58"]}},
 	"akm": {"to": "assets/arms/akm.res", "turn": -90, "length": 0.88, "grip": 0.69, "parts": {"metal": ["#303236", "#6a6a6a"], "wood": ["#8a3a1c", "#b0562c"]}},
@@ -9,6 +12,13 @@
 	"svd": {"to": "assets/arms/svd.res", "turn": -90, "length": 1.2, "grip": 0.775, "parts": {"metal": ["#2c3032", "#606060"], "wood": ["#9c4414", "#702c10"]}},
 	"rpg7": {"to": "assets/arms/rpg7.res", "turn": -90, "length": 1.33, "grip": 0.61, "muzzle": 0.2, "parts": {"metal": ["#2c2e30", "#606060"], "wood": ["#8a4228", "#b06040"], "round": ["#5a5a30", "#7c7c4c"]}},
 	"at4": {"to": "assets/arms/at4.res", "turn": -90, "length": 1.0, "grip": 0.55, "muzzle": 0.06, "parts": {"tube": ["#5a5c40", "#74765a"], "metal": ["#22241f", "#33353a"]}},
+	"bin": {"source": "bin", "to": "assets/clutter/wheelie_bin.res", "turn": 90, "along": "y", "length": 1.02, "parts": {"body": ["#565a60", "#70747a"], "wheels": []}, "where": [["wheels", [-0.4, 0, -0.5], [0.4, 0.2, -0.17]]]},
+	"case": {"to": "assets/clutter/suitcase.res", "along": "x", "length": 0.62, "parts": {"leather": ["#6e3020", "#8c4c34"], "straps": ["#3c1a12", "#70604a"]}},
+	"duffel": {"to": "assets/clutter/duffel.res", "along": "x", "length": 0.68, "crease": 60, "parts": {"canvas": ["#5c5e44"]}},
+	"hydrant": {"to": "assets/clutter/hydrant.res", "turn": 90, "along": "y", "length": 0.78, "parts": {"paint": ["#b01418", "#801010"], "caps": ["#8c7a5c", "#6c6458"]}},
+	"pram": {"to": "assets/clutter/pram.res", "turn": -90, "along": "y", "length": 1.0, "parts": {"canvas": ["#141a34", "#0c1020"], "chrome": ["#c0c0c0", "#707070"]}, "drop": ["chrome"], "where": [["", [-0.5, 0.68, 0.28], [0.5, 1.0, 0.6]], ["", [-0.5, 0, -0.5], [-0.17, 0.34, 0.5]], ["", [0.17, 0, -0.5], [0.5, 0.34, 0.5]]]},
+	"litter": {"to": "assets/clutter/litter_bin.res", "along": "y", "length": 0.79, "parts": {"slats": ["#16463c", "#205448"], "liner": ["#20282a", "#14181a"]}, "where": [["slats", [-0.5, 0, -0.5], [0.5, 0.72, 0.5]]]},
+	"barrow": {"to": "assets/clutter/barrow.res", "turn": -90, "length": 1.4, "parts": {"tub": ["#4c4a36", "#5a5040"], "handles": ["#7c6c58"], "tyre": ["#202022"]}},
 	"mortar": {"to": "assets/arms/mortar.res", "turn": -90, "length": 1.28, "along": "y", "parts": {"paint": ["#55543a", "#3f3e2a"], "metal": ["#2b2723"]}, "where": [["plate", [-0.6, -0.1, 0.0], [0.6, 0.23, 0.7]]]},
 	"spg9": {"to": "assets/arms/spg9.res", "turn": -90, "length": 2.2, "grip": 0.6, "legs": [-0.22, 1.7], "parts": {"paint": ["#55543a", "#3f3e2a"], "metal": ["#2a2624", "#433c38"]}},
 	"javelin": {"to": "assets/arms/javelin.res", "turn": 90, "length": 1.2, "grip": 0.5, "parts": {"tube": ["#4c5034", "#3a3e26"], "unit": ["#a8946f", "#c0ac86"], "metal": ["#1a1b1c", "#303132"]}}
