@@ -224,6 +224,8 @@ void fragment() {
 	vec2 off = local_space ? vec2(h12(seed.xz * 0.37), h12(seed.zx * 0.71)) * 37.0 : vec2(0.0);
 	uv *= scale;
 	if (grain_horizontal) { uv = uv.yx; }
+	// (a sheet roof's ridges run down its slope, whichever way it faces)
+	if (ridged_sheet && an.y > an.x && an.y > an.z && an.x > an.z) { uv = uv.yx; }
 	// pattern units per pixel here (how fine a detail can still be drawn)
 	vec2 fw = fwidth(uv);
 	float px = max(fw.x, fw.y);
@@ -860,6 +862,11 @@ void fragment() {
 		float streak = smoothstep(0.45, 0.72, tfbm(vec2(uv.x * 1.8, uv.y * 0.3) + off));
 		col *= mix(1.0, 0.85 + 0.3 * tnoise(uv * 0.7 + off), weathering);
 		col = mix(col, col * vec3(0.32, 0.38, 0.29), (damp * 0.5 + streak * 0.25) * weathering);
+		if (ridged_sheet) {
+			// rust runs down the sheet from its nails and laps
+			float bleed = tfbm(vec2(uv.x * 2.0, uv.y * 0.4) + off) + (tnoise(uv * 11.0 + off) - 0.5) * 0.12;
+			col = mix(col, col_b * (0.8 + 0.4 * tnoise(uv * 23.0 + off)), smoothstep(0.55, 0.85, bleed) * 0.8);
+		}
 		h = 0.5;
 	} else if (pattern == 19 || pattern == 20) {
 		col = texture(photo_color, uv).rgb;
@@ -2088,7 +2095,7 @@ void fragment() {
 			// Steep metal sheds it (sheet past twenty-five degrees or so, tiles
 			// and slates past forty), leaving a film in streaks down the fall
 			// line; it piles at the eaves (SnowRoof). A flat roof keeps a full coat.
-			float shed = pattern == 9 ? smoothstep(0.9, 0.78, pitch_cos) : (pattern == 15 ? smoothstep(0.77, 0.68, pitch_cos) : 0.0);
+			float shed = pattern == 9 || ridged_sheet ? smoothstep(0.9, 0.78, pitch_cos) : (pattern == 15 ? smoothstep(0.77, 0.68, pitch_cos) : 0.0);
 			if (shed > 0.0) {
 				vec2 fall_dir = gn.xz / max(length(gn.xz), 0.001);
 				float streak = tnoise(vec2(dot(tp.xz, vec2(-fall_dir.y, fall_dir.x)) * 3.1, dot(tp.xz, fall_dir) * 0.35) + seed.xz * 0.37);
