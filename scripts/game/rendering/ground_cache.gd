@@ -298,8 +298,10 @@ func _step(eye: Vector3) -> void:
 	var moved := false
 	for r in RINGS:
 		var ts := tile_size(r)
-		var at := Vector2(eye.x, eye.z) + _ahead * AHEAD * float(READY_TILES / 2 - 1) * ts
-		var mid := Vector2i(floori(at.x / ts), floori(at.y / ts))
+		# (the middle is a tile corner, the one nearest that point: the ring
+		# holds half its tiles either side of it)
+		var at := Vector2(eye.x, eye.z) + _ahead * AHEAD * float(READY_TILES / 2) * ts
+		var mid := Vector2i(roundi(at.x / ts), roundi(at.y / ts))
 		# (a tile's leeway once placed, so turning on the spot doesn't drag the
 		# rings round a tile at a time, each move baking a row again)
 		var off := mid - _middle[r]
