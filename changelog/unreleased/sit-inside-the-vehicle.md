@@ -3,6 +3,21 @@ title = "Sit inside the vehicle you drive"
 summary = "The seat view now puts you in a real cab, with working dials, your own hands on the controls and a view that rocks with the vehicle. On foot, your hands change the magazine and the rifle kicks harder."
 kind = "improved"
 headline = true
+
+[[videos]]
+file = "drive.webm"
+poster = "drive.jpg"
+caption = "Driving an army truck through a village from the seat: the dials follow the engine, your hands turn the wheel, and you can look round the cab."
+
+[[comparisons]]
+before = "tank-before.jpg"
+after = "tank-after.jpg"
+caption = "In a tank's driver's seat. Before, there was no tank round you; now you sit in a modelled compartment with working dials."
+
+[[comparisons]]
+before = "helicopter-before.jpg"
+after = "helicopter-after.jpg"
+caption = "In an attack helicopter's cockpit, with working screens and your hand on the stick."
 +++
 
 - **Six interiors:** army trucks and armoured cars, civilian pickups, the tank driver's compartment, attack and

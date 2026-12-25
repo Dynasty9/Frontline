@@ -202,9 +202,10 @@ func test_the_characters_arms_hold_the_rifle() -> void:
 			h.jab = pose[4]
 			h.pose(1.0, pose[1], pose[2], pose[3], 0.0, 0.0, Vector2.ZERO)
 			var xf := cam.global_transform.affine_inverse() * h.gun.global_transform
-			var fov := 62.0 * lerpf(1.0, 0.62, pose[1])
-			var into := maxf(_into_picture(cut_right, xf * right.transform, fov, 16.0 / 9.0), _into_picture(cut_support, xf * h.support.transform, fov, 16.0 / 9.0))
-			check(into <= -0.03, "%s %s: the sleeves' cut ends are out of the picture (%.2f in, reload %.2f)" % [weapon, pose[0], into, pose[3]])
+			for wide: float in [62.0, 78.0]:  # (the default field of view, and a wide one)
+				var fov := wide * lerpf(1.0, 0.62, pose[1])
+				var into := maxf(_into_picture(cut_right, xf * right.transform, fov, 16.0 / 9.0), _into_picture(cut_support, xf * h.support.transform, fov, 16.0 / 9.0))
+				check(into <= -0.03, "%s %s: the sleeves' cut ends are out of the picture (%.2f in at %.0f degrees, reload %.2f)" % [weapon, pose[0], into, wide, pose[3]])
 		h.jab = 0.0
 		h.free()
 	cam.free()
@@ -222,6 +223,23 @@ func _into_picture(points: Array[Vector3], xf: Transform3D, fov: float, aspect: 
 			continue  # behind the near plane
 		most = maxf(most, 1.0 - maxf(absf(c.y / -c.z) / half, absf(c.x / -c.z) / (half * aspect)))
 	return most
+
+
+## His soldier says how far through the change he is ten times a second; his
+## hands move every frame, never back, and stay with him.
+func test_the_magazine_change_runs_smoothly() -> void:
+	var now := -1.0
+	var most := 0.0
+	for frame in range(1, 110):
+		var u := frame / 120.0
+		var before := now
+		now = CommanderView.reload_after(now, floorf(u * 20.0) / 20.0, 1.0 / 120.0)
+		if before >= 0.0:
+			check(now > before, "frame %d: his hands move on" % frame)
+			most = maxf(most, now - before)
+		near(now, u, 0.06, "frame %d: with him" % frame)
+	check(most < 0.02, "no jumps (%.3f)" % most)
+	eq(CommanderView.reload_after(now, 1.0, 0.01), -1.0, "and done when he is")
 
 
 ## Shot from his right, his head is knocked to the left (turned and tilted

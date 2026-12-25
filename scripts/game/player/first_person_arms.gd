@@ -21,6 +21,9 @@ const Assets := preload("res://scripts/autoload/infantry_assets.gd")
 ## arm runs back to a shoulder behind the lens, and carries the straps of the
 ## character's kit).
 const ARM_BONES: Array[String] = ["ForeArm", "Hand"]
+## How far the sleeve goes on past the elbow, straight back, so that its end is
+## out of the picture in the widest field of view.
+const SLEEVE_ON := 0.3
 ## On the carbine (its own frame: forward +z): the middle of the reflex
 ## sight's window, and the muzzle.
 const SIGHT := Vector3(0.0, 0.155, 0.14)
@@ -213,8 +216,8 @@ static func _mirrored(arrays: Array) -> Array:
 
 ## One arm (`side`, "Left" or "Right") of one surface of the character, skinned
 ## to the pose, as mesh arrays in the gun's frame ([] if none of it is that
-## arm). Where the sleeve was cut (a kept corner of a triangle not kept) goes
-## in `cut`.
+## arm). Where it was cut at the elbow, each edge goes on straight back by
+## SLEEVE_ON, in the cloth before it turned about; where that ends goes in `cut`.
 static func _skin_arm(mi: MeshInstance3D, surface: int, skel: Skeleton3D, bone_map: Dictionary, to_gun: Transform3D, side: String, cut: Array[Vector3]) -> Array:
 	var src := mi.mesh.surface_get_arrays(surface)
 	var verts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
@@ -272,6 +275,9 @@ static func _skin_arm(mi: MeshInstance3D, surface: int, skel: Skeleton3D, bone_m
 		var tg := (to_gun.basis * t).normalized()
 		out_t.append_array([tg.x, tg.y, tg.z, tangents[v * 4 + 3] if has_t else 1.0])
 		out_uv.append(uvs[v])
+	var elbow := skel.get_bone_global_pose(int(bone_map[side + "ForeArm"])).origin
+	var wrist := skel.get_bone_global_pose(int(bone_map[side + "Hand"])).origin
+	var back := (to_gun.basis * (skel.global_transform.basis * (elbow - wrist))).normalized()
 	var out_i := PackedInt32Array()
 	for i in range(0, index.size(), 3):
 		var a := keep[index[i]]
@@ -279,10 +285,23 @@ static func _skin_arm(mi: MeshInstance3D, surface: int, skel: Skeleton3D, bone_m
 		var c := keep[index[i + 2]]
 		if a >= 0 and b >= 0 and c >= 0:
 			out_i.append_array([a, b, c])
-		else:
-			for k: int in [a, b, c]:
-				if k >= 0:
-					cut.append(out_v[k])
+			continue
+		var edge := PackedInt32Array([a, b] if c < 0 else ([b, c] if a < 0 else [c, a]))
+		if edge[0] < 0 or edge[1] < 0:
+			continue
+		# (which way the picture runs along the arm, from the corner lost)
+		var lost: int = index[i + (2 if c < 0 else (0 if a < 0 else 1))]
+		var run := maxf(0.01, (_skinned(verts[lost], lost, per, bones, weights, bind_xf, to_gun) - (out_v[edge[0]] + out_v[edge[1]]) * 0.5).length())
+		var per_metre := (uvs[lost] - (out_uv[edge[0]] + out_uv[edge[1]]) * 0.5) / run
+		var on := out_v.size()
+		for k in edge:
+			out_v.append(out_v[k] + back * SLEEVE_ON)
+			out_n.append(out_n[k])
+			for t in 4:
+				out_t.append(out_t[k * 4 + t])
+			out_uv.append(out_uv[k] - per_metre * SLEEVE_ON)
+			cut.append(out_v[out_v.size() - 1])
+		out_i.append_array([edge[0], edge[1], on + 1, edge[0], on + 1, on])
 	if out_i.is_empty():
 		return []
 	var arrays := []
@@ -294,3 +313,10 @@ static func _skin_arm(mi: MeshInstance3D, surface: int, skel: Skeleton3D, bone_m
 	arrays[Mesh.ARRAY_INDEX] = out_i
 	return arrays
 
+
+## Where the pose puts one of the character's vertices, in the gun's frame.
+static func _skinned(at: Vector3, v: int, per: int, bones: PackedInt32Array, weights: PackedFloat32Array, bind_xf: Array[Transform3D], to_gun: Transform3D) -> Vector3:
+	var p := Vector3.ZERO
+	for k in per:
+		p += bind_xf[bones[v * per + k]] * at * weights[v * per + k]
+	return to_gun * p
