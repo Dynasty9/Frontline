@@ -45,12 +45,21 @@ const port = await new Promise((found) => {
 const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page");
 const socket = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((open) => socket.addEventListener("open", open));
+// Each command waits for Chrome's answer. Sent together, the page could open
+// before the script below was in place, and the check then waited for nothing.
 let id = 0;
-const send = (method, params = {}) => socket.send(JSON.stringify({ id: ++id, method, params }));
+const answers = new Map();
+const send = (method, params = {}) =>
+  new Promise((done) => {
+    answers.set(++id, done);
+    socket.send(JSON.stringify({ id, method, params }));
+  });
 
 const errors = [];
 socket.addEventListener("message", ({ data }) => {
-  const { method, params } = JSON.parse(data);
+  const { id: answered, error, method, params } = JSON.parse(data);
+  if (error) finish(`Chrome refused a command: ${error.message}`);
+  answers.get(answered)?.();
   if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
   if (method !== "Runtime.consoleAPICalled") return;
   const text = params.args.map((a) => a.value ?? a.description ?? "").join(" ");
@@ -60,15 +69,15 @@ socket.addEventListener("message", ({ data }) => {
   if (errors.length === 1) setTimeout(() => finish(`${errors.length} errors, the first: ${errors[0]}`), 3000);
   if (text === `stage frontline-model-ready ${KEY}` && !errors.length) finish("");
 });
-send("Runtime.enable");
-send("Page.enable");
+await send("Runtime.enable");
+await send("Page.enable");
 // The website frames the stage and picks the model once it's loaded; on its
 // own the page is its own parent, so this does the same from inside it.
-send("Page.addScriptToEvaluateOnNewDocument", {
+await send("Page.addScriptToEvaluateOnNewDocument", {
   source: `addEventListener("message", ({ data }) => {
     if (!data?.type?.startsWith("frontline-model-")) return;
     console.log("stage " + data.type + " " + (data.key ?? ""));
     if (data.type === "frontline-model-loaded") postMessage({ type: "frontline-model", action: "select", key: "${KEY}" }, location.origin);
   });`,
 });
-send("Page.navigate", { url: `${origin}/game/index.html?manual=${KEY}&packs=vfx` });
+await send("Page.navigate", { url: `${origin}/game/index.html?manual=${KEY}&packs=vfx` });
