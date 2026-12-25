@@ -17,7 +17,7 @@ caption = "In a tank's driver's seat. Before, there was no tank round you; now y
 [[comparisons]]
 before = "helicopter-before.jpg"
 after = "helicopter-after.jpg"
-caption = "In an attack helicopter's cockpit, with working screens and your hand on the stick."
+caption = "In an attack helicopter's cockpit. Before, there was no cockpit round you; now its screens show your heading, speed, height and radar."
 +++
 
 - **Six interiors:** army trucks and armoured cars, civilian pickups, the tank driver's compartment, attack and
