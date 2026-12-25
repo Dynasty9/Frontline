@@ -20,7 +20,7 @@ func test_a_roof_falls_in_when_a_third_of_its_walls_are_down() -> void:
 	_thing(world, "house_wall", Vector3(14, 0, 0), Vector3(2.7, 16, 0.4))
 	var half := Vector2(4.3, 3.3)
 	check(not roof._walls_gone(half), "one wall down brought the roof in")
-	eq(roof._walls_had, 10, "the walls under the roof")
+	eq(roof.walls_had, 10, "the walls under the roof")
 	check(not roof._walls_gone(half), "two walls down brought the roof in")
 	check(not roof._walls_gone(half), "three of ten down brought the roof in")
 	check(roof._walls_gone(half), "four of ten down and the roof still stands")

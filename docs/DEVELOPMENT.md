@@ -130,7 +130,7 @@ library update staging. Run the full local suite with `python tools/check_scalin
 
 **Esc > Settings** (or Settings in the main menu): quality presets (Low / Medium / High / Ultra / Cinematic, which is
 Ultra with all of the cinematic lighting on top), Detect (the preset for this computer: see "Graphics picked for the
-computer" in FEATURES.md, `scripts/ui/graphics_tuner.gd`) and every option on its own, laid out like a PC game's
+computer" in FEATURES.md, `scripts/ui/menu/graphics_tuner.gd`) and every option on its own, laid out like a PC game's
 options screen. A test run never picks or changes the preset itself (its settings are the test's); `FL_TUNER=1` (or
 `FL_TUNER=high`, to start from that preset) runs the check in one anyway, saving nothing (`FL_TUNER=offer` shows
 the Optimize card as the battle starts, to look at it), and `FL_DEBUG_TUNER=1`
@@ -171,96 +171,102 @@ Settings are saved to `user://settings.cfg`, key bindings to `user://keybinds.cf
 
 ## Architecture
 
-```
-main.gd                 menu <-> World, command-line test modes
-game_scripts.gd         the game's classes compile on a worker while the title plays: the launch never names them
-test/test_run.gd        how a test run ends: exit code 1 on a script error or a failed check
-test/test_port.gd       the test port: a test drives the game over a local socket (see "The test port")
-test/cam_test.gd, keys_test.gd   the camera and key bindings driven end to end (--cam-test, --keys-test)
-test/platform_test.gd   updates and links as each system does them (--platform-test)
-                        (exported builds leave these four out, and ui/soldier_sheet.gd: run them from source)
-autoload/defs.gd        all data tables (units, weapons, squads, vehicles, buildings, upgrades)
-autoload/net.gd         ENet host/join, lobby, teams, start
-autoload/online.gd      the matchmaker client: listing, Find Match, STUN + hole punching, optional account
-autoload/sfx.gd         procedurally synthesised sounds, the mixer's buses
-autoload/music.gd       the soundtrack: synthesised instruments, a sequencer, the scores (menu, battle, stings)
-game/world.gd           entity registry, replication (spawn / snapshot / props / fx RPCs), commands, queries
-game/entity.gd          base class: props on spawn, packed state in snapshots
-game/soldier*.gd        brain + procedural articulated model (body_mesh.gd: the lofted body shapes)
-game/soldier_brain.gd   the soldier's priority decisions: reflexes (grenades, shells, drones, melee), clearing houses, the fight
-game/bt.gd              a small behaviour tree (selector, sequence, condition, action, cooldown)
-game/squad.gd           shared knowledge, rescues, smoke, surrender, auto-engineering
-game/squad_brain.gd     the squad's behaviour tree: battle drills, morale, fire discipline, ammo sharing
-game/water.gd           rivers, ponds, the sea: laid out as shapes, rasterized into ground kinds and heights
-game/water_view.gd      (view) the water surface: swell, surf, reflections, wakes, foam and oil on the water
-game/naval_ai.gd        the AI's navy: docks, gunboat patrols, amphibious raids
-game/tactics.gd         moving tactically (bounding overwatch, recon by fire), clearing houses, near ambush, stragglers, crews
-game/ambush_plan.gd     a deliberate road ambush: rally point, the L, the killing zone, spring, withdraw
-game/vehicle_brain.gd   the vehicle crew's behaviour tree: smoke and back out, front armour on, wait for infantry, repairs
-game/missile_defence.gd shooting down what's fired at the ground: tanks' active protection charges, the gun trucks' domes
-game/map_dims.gd        the map's size, which everything sized to the map derives from
-game/combat.gd          LOS, bullets (penetrating soft cover), suppression, explosions, choosing cover
-game/fires.gd           what burns, catching alight, spreading downwind, burning down (server; drawn by vfx.gd)
-game/cover.gd           fighting positions on everything solid, what each material stops, stances by height
-game/rules.gd           supply network, trucks, cap, placement, capture, prisoners/intel, fog, victory
-game/vision.gd          every eye a side has (men, vehicles, towers, drones, aircraft) as circles of sight
-game/commander_body.gd  a player's commander: his feet and rifle from his player's inputs (commander_view.gd his camera and keys, ui/commander_hud.gd his glass; pilot.gd drops him, and paradrop.gd flies him down as it does the paratroopers, slipping his canopy as his player pushes)
-game/flight_model.gd    a fixed-wing aircraft on stick and throttle (roll, g, thrust, drag, stall) and its autopilot; flies the support aircraft
-game/fog_view.gd        the fog of war drawn on the battlefield and the minimap (a sight map + a full-screen pass)
-game/nav.gd             two compact NavRaster layers (infantry: vaultable/slow cells; vehicles: smashable cells)
-game/hnav.gd            hierarchical A* (clusters, entrances, danger-weighted abstract graphs)
-game/terrain.gd         ground types, cover map, craters, speed / hit / concealment modifiers
-game/trench_net.gd      the dug trench network (mask, walls, spoil, duckboards)
-game/mapgen.gd          procedural battlefield + test scenarios
-game/mission_director.gd   a mission on the server: objectives, scripted events, the end, co-op ownership
-game/missions/*_mission.gd each operation's content: placing it by the map's features, its objectives and events
-game/mission_list.gd    the missions' catalogue (names, sides, briefings), apart so the menu needn't compile the game
-ui/hud_objectives.gd    a mission's objectives panel, clock and banners
-game/towngen.gd         the town's street plan and lots, hamlet, farms, fields, power lines
-game/physics_fx.gd      client physics: ground with the trenches cut in, ragdolls, chunks, tossed props
-game/ragdoll.gd         the jointed ragdoll
-game/decor.gd           street furniture built on each client (merged per chunk, wires, street lights)
-game/weapon_models.gd   crew-served machine guns and their tripods (M240B, M2HB, PKM, DShKM)
-ui/field_manual.gd      the field manual: catalog of everything with stats and 3D previews
-ui/curtain.gd           the title and loading screens
-game/bevel_mesh.gd      chamfered boxes (every Res.box thicker than a sheet)
-assets/                 splash.png: the boot splash, which is the title's first frame (see "Off-screen screenshots")
-game/fx.gd              plays the server's effect events: shots, explosions, who is saying what, debris; drives vfx.gd, gunfx.gd
-game/vfx.gd             GPU particle explosions, smoke, flames, char, grass fires, decals, shockwaves (+ their shaders)
-game/gunfx.gd           gunfire on the GPU: tracers, muzzle flashes, impacts, sparks, grit, brass (MultiMesh rings flown by their shaders)
-game/atmosphere.gd      sky, sun, fog, ground shader, post effects, moods
-game/cloud_shadow.gd    the clouds' drifting shade on everything (global shader uniforms; the engine's light model in a light())
-game/smoke_shadow.gd    the shade smoke and dust throw: a sun-projected opacity map read through cloud_sun()
-game/grass.gd           instanced grass, bushes and stones
-game/mats.gd            procedural surface uber-shader, foliage, camouflage netting
-game/vehicle_models.gd  lofted procedural vehicle models (also used for wrecks and the menu); dispatches to
-game/vehicles/          the Arma 3 models by family: vm_nato, vm_csat, vm_indep (AAF), vm_civ (FIA, Syndikat,
-                        civilian), vm_heli, vm_plane, vm_boat; vm_usarmy and vm_russia (the US and Russian
-                        Armies' current vehicles); the support aircraft in vm_gunship (AC-130U,
-                        V-44X Blackfish), vm_attack (A-10C, A-164 Wipeout) and vm_fighter (F/A-181, F-16C)
-game/vehicle_roster.gd  the Arma 3 roster (stats, behaviour, tiers, patterns) and the Field Manual's garage
-game/director.gd        observer camera and time controls
-game/battle_stats.gd    the after-action record: kills, losses, supply and production credited to each commander
-ui/stats_panel.gd       the battle statistics / after-action report (Summary, Commanders, Units, Timeline tabs)
-                        ui/stats_page.gd draws a tab; stats_summary, stats_commanders, stats_units and
-                        stats_timeline are the four tabs, stats_tab_bar the tab row
-game/co_command.gd      co-commanders: each player's presence (view, cursor, selection, what's being lined up),
-                        pings, sketches and committed actions, relayed by the host to that side only
-ui/hud_coop.gd          co-commanders drawn over the battlefield; ui/hud_coop_roster.gd the Command Net
-ui/console.gd           the console (` or ~): typing, history, Tab; ui/console_cmds.gd its commands (why, bench, top,
-                        hitches, render, sys, set, report...); ui/perf_graph.gd the frame graph
-ui/perf_probe.gd        measures every frame for the overlay and the console (and logs the stutters)
-ui/hud.gd, menu.gd      interface; ui/settings_panel.gd, ui/perf_overlay.gd, ui/ui_kit.gd (shared style and the
-                        interface themes: read UiKit.ACCENT and friends when drawing, so a new theme shows at once),
-ui/ui_frame.gd          the panels' tactical frame (a StyleBox: glass fill, hairline, accent corner brackets, glow),
-ui/hud_overlay.gd       everything drawn over the battlefield (labels, speech, symbols, orders, plans, intel)
-ui/hud_orbat.gd, hud_layers.gd, hud_sel_info.gd, hud_minimap.gd, hud_top_info.gd, hud_toasts.gd   HUD widgets
-ui/map_symbols.gd       NATO symbols and status icons
-game/attack_plan.gd     the deliberate attack (plan, support by fire, flank, assault, consolidate)
-ui/topo_backdrop.gd     the living topographic map behind the title, the menu and the loading screen (one
-                        shader; every copy shares one clock and cursor, so screens hand over without a seam)
-ui/topo_survey.gd       the same map's ground worked out on the CPU, to letter its contours and summits
-```
+Paths below are relative to [scripts/](../scripts/). Start with `main.gd` for launch and
+`game/core/world.gd` for a running battle. The boot splash is [assets/splash.png](../assets/splash.png),
+the first frame of the title sequence (see [Off-screen screenshots](#off-screen-screenshots)).
+See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded from packaged builds.
+
+| Script or folder | Responsibility |
+| --- | --- |
+| [`main.gd`](../scripts/main.gd) | Switches between the menu and the battlefield and handles command-line test modes |
+| [`game_scripts.gd`](../scripts/game_scripts.gd) | Loads game classes on a worker while the title plays |
+| [`autoload/defs.gd`](../scripts/autoload/defs.gd) | Data tables for units, weapons, squads, vehicles, buildings and upgrades |
+| [`autoload/net.gd`](../scripts/autoload/net.gd) | ENet host/join, lobby, teams, start |
+| [`autoload/online.gd`](../scripts/autoload/online.gd) | Match listings, Find Match, STUN, hole punching and account access |
+| [`autoload/sfx.gd`](../scripts/autoload/sfx.gd) | Sound players, travel time, the mixer's buses; which sound each recipe makes |
+| [`audio/`](../scripts/audio/) | How a sound with no recording in `assets/audio/sfx/` is synthesised: battle, interface and wildlife sounds |
+| [`autoload/music.gd`](../scripts/autoload/music.gd) | Plays the soundtrack: the menu theme, quiet and combat pieces that follow the fighting, victory and defeat |
+| [`test/test_run.gd`](../scripts/test/test_run.gd) | Sets exit code 1 on a script error or a failed check |
+| [`test/test_port.gd`](../scripts/test/test_port.gd) | Accepts commands from tests over a local socket (see [The test port](#the-test-port)) |
+| [`test/cam_test.gd`](../scripts/test/cam_test.gd), [`test/keys_test.gd`](../scripts/test/keys_test.gd) | The camera and key bindings driven end to end (--cam-test, --keys-test) |
+| [`test/platform_test.gd`](../scripts/test/platform_test.gd) | Updates and links as each system handles them (--platform-test) |
+| [`game/core/world.gd`](../scripts/game/core/world.gd) | Host simulation, client mirror, entity registry, commands and spatial queries |
+| [`game/core/entity.gd`](../scripts/game/core/entity.gd) | Base class for entities, with spawn properties and packed snapshot state |
+| [`game/core/map_dims.gd`](../scripts/game/core/map_dims.gd) | Map dimensions used throughout the simulation |
+| [`game/core/rules.gd`](../scripts/game/core/rules.gd) | Supply network, trucks, cap, placement, capture, prisoners/intel, fog, victory |
+| [`game/core/vision.gd`](../scripts/game/core/vision.gd) | Sight coverage from soldiers, vehicles, towers, drones and aircraft |
+| [`game/core/battle_stats.gd`](../scripts/game/core/battle_stats.gd) | Kills, losses, supply and production by commander for the after-action report |
+| [`game/core/replication.gd`](../scripts/game/core/replication.gd) | Spawns, despawns, property updates, effects and snapshots sent by the host |
+| [`game/core/unit_orders.gd`](../scripts/game/core/unit_orders.gd) | Command authority and the squads and vehicles that receive each order |
+| [`game/core/battle_orders.gd`](../scripts/game/core/battle_orders.gd) | Battle settings and player inputs recorded by tick for deterministic replays |
+| [`game/ai/commander_ai.gd`](../scripts/game/ai/commander_ai.gd) | Computer opponents that build bases and issue orders through the player command interface |
+| [`game/ai/bt.gd`](../scripts/game/ai/bt.gd) | A small behaviour tree (selector, sequence, condition, action, cooldown) |
+| [`game/ai/naval_ai.gd`](../scripts/game/ai/naval_ai.gd) | Docks, gunboat patrols and amphibious raids |
+| [`game/ai/ambush_plan.gd`](../scripts/game/ai/ambush_plan.gd) | Road ambush planning from rally point through withdrawal |
+| [`game/ai/cover.gd`](../scripts/game/ai/cover.gd) | Fighting positions on everything solid, what each material stops, stances by height |
+| [`game/ai/attack_plan.gd`](../scripts/game/ai/attack_plan.gd) | The deliberate attack (plan, support by fire, flank, assault, consolidate) |
+| [`game/soldiers/soldier*.gd`](../scripts/game/soldiers/) | Soldier simulation and articulated models, including body geometry in `body_mesh.gd` |
+| [`game/soldiers/soldier_brain.gd`](../scripts/game/soldiers/soldier_brain.gd) | Priorities for reflexes, clearing houses and fighting |
+| [`game/soldiers/squad.gd`](../scripts/game/soldiers/squad.gd) | Shared knowledge, rescues, smoke, surrender, auto-engineering |
+| [`game/soldiers/squad_brain.gd`](../scripts/game/soldiers/squad_brain.gd) | Behaviour tree for drills, morale, fire discipline and ammunition sharing |
+| [`game/soldiers/tactics.gd`](../scripts/game/soldiers/tactics.gd) | Moving tactically (bounding overwatch, recon by fire), clearing houses, near ambush, stragglers, crews |
+| [`game/soldiers/ragdoll.gd`](../scripts/game/soldiers/ragdoll.gd) | The jointed ragdoll |
+| [`game/soldiers/weapon_models.gd`](../scripts/game/soldiers/weapon_models.gd) | Crew-served machine guns and their tripods (M240B, M2HB, PKM, DShKM) |
+| [`game/vehicles/vehicle_brain.gd`](../scripts/game/vehicles/vehicle_brain.gd) | Crew decisions about smoke, reversing, armour orientation, infantry support and repairs |
+| [`game/vehicles/air/flight_model.gd`](../scripts/game/vehicles/air/flight_model.gd) | Fixed-wing flight and autopilot for player-controlled and support aircraft |
+| [`game/vehicles/models/vehicle_models.gd`](../scripts/game/vehicles/models/vehicle_models.gd) | Procedural models for vehicles, wrecks and menu previews, dispatched by family |
+| [`game/vehicles/`](../scripts/game/vehicles/) | Vehicle families in `vm_*.gd`, including helicopters, planes, ships and support aircraft |
+| [`game/vehicles/vehicle_roster.gd`](../scripts/game/vehicles/vehicle_roster.gd) | The Arma 3 roster (stats, behaviour, tiers, patterns) and the Field Manual's garage |
+| [`game/combat/missile_defence.gd`](../scripts/game/combat/missile_defence.gd) | Active protection systems on tanks and gun trucks |
+| [`game/combat/combat.gd`](../scripts/game/combat/combat.gd) | LOS, bullets (penetrating soft cover), suppression, explosions, choosing cover |
+| [`game/structures/trench_net.gd`](../scripts/game/structures/trench_net.gd) | The dug trench network (mask, walls, spoil, duckboards) |
+| [`game/structures/decor.gd`](../scripts/game/structures/decor.gd) | Street furniture built on each client (merged per chunk, wires, street lights) |
+| [`game/structures/structure.gd`](../scripts/game/structures/structure.gd) | Buildings and static cover, collision, navigation obstacles and cover points |
+| [`game/map/water.gd`](../scripts/game/map/water.gd) | River, pond and sea shapes rasterised into terrain types and heights |
+| [`game/map/water_view.gd`](../scripts/game/map/water_view.gd) | Swell, surf, reflections, wakes, foam and oil on the water |
+| [`game/map/terrain.gd`](../scripts/game/map/terrain.gd) | Ground types, cover map, craters, speed / hit / concealment modifiers |
+| [`game/map/mapgen.gd`](../scripts/game/map/mapgen.gd) | Procedural battlefields |
+| [`game/map/test_scenarios.gd`](../scripts/game/map/test_scenarios.gd) | The hand-built test scenarios (`--scenario=NAME`), one function each |
+| [`game/map/towngen.gd`](../scripts/game/map/towngen.gd) | The town's street plan and lots, hamlet, farms, fields, power lines |
+| [`game/map/grass.gd`](../scripts/game/map/grass.gd) | Instanced grass, bushes and stones |
+| [`game/nav/nav.gd`](../scripts/game/nav/nav.gd) | Navigation grids for infantry and vehicles, including vaulting, slow ground and breakable obstacles |
+| [`game/nav/hnav.gd`](../scripts/game/nav/hnav.gd) | Hierarchical A* (clusters, entrances, danger-weighted abstract graphs) |
+| [`game/missions/mission_director.gd`](../scripts/game/missions/mission_director.gd) | Mission objectives, scripted events, co-op ownership and victory checks on the server |
+| [`game/missions/*_mission.gd`](../scripts/game/missions/) | Setup, objectives, events and automated orders for each mission |
+| [`game/missions/mission_list.gd`](../scripts/game/missions/mission_list.gd) | The missions' catalogue (names, sides, briefings), apart so the menu needn't compile the game |
+| [`game/bots/bot_api.gd`](../scripts/game/bots/bot_api.gd) | Commands from external programs during a live battle |
+| [`game/bots/bot_view.gd`](../scripts/game/bots/bot_view.gd) | The battle information and orders available to a bot |
+| [`game/player/commander_body.gd`](../scripts/game/player/commander_body.gd) | Commander movement and rifle controls. See `commander_view.gd` for the camera, `pilot.gd` for leaving an aircraft and `game/combat/paradrop.gd` for the descent |
+| [`game/player/director.gd`](../scripts/game/player/director.gd) | Observer camera and time controls |
+| [`game/player/co_command.gd`](../scripts/game/player/co_command.gd) | Team-only sharing of views, cursors, selections, pings, sketches and planned orders |
+| [`game/rendering/bevel_mesh.gd`](../scripts/game/rendering/bevel_mesh.gd) | Chamfered boxes for models built from parts |
+| [`game/rendering/mats.gd`](../scripts/game/rendering/mats.gd) | Procedural surface uber-shader, foliage, camouflage netting |
+| [`game/rendering/mesh_arrays.gd`](../scripts/game/rendering/mesh_arrays.gd) | Source arrays retained for merging meshes without reading them back from the renderer |
+| [`game/fx/fires.gd`](../scripts/game/fx/fires.gd) | Server simulation of ignition, downwind spread and burnout. The client draws fires in `vfx.gd` |
+| [`game/fx/physics_fx.gd`](../scripts/game/fx/physics_fx.gd) | Client physics for trenches, ragdolls, debris and thrown props |
+| [`game/fx/fx.gd`](../scripts/game/fx/fx.gd) | Dispatches effect events from the server to `vfx.gd` and `gunfx.gd` |
+| [`game/fx/vfx.gd`](../scripts/game/fx/vfx.gd) | GPU particle explosions, smoke, flames, char, grass fires, decals, shockwaves and their shaders |
+| [`game/fx/filmed_blasts.gd`](../scripts/game/fx/filmed_blasts.gd) | Explosions on the ground and in water drawn from footage (`assets/blast_films`, cut by `tools/vfx/film_flipbooks.py`). Low effects, the browser and airbursts use `blast_flipbooks.gd` instead. `FL_NO_FILMS=1` turns the footage off, to compare |
+| [`game/fx/gunfx.gd`](../scripts/game/fx/gunfx.gd) | GPU rendering of tracers, muzzle flashes, impacts, sparks, grit and brass |
+| [`game/fx/smoke_shadow.gd`](../scripts/game/fx/smoke_shadow.gd) | Smoke and dust shadows projected along the sunlight direction |
+| [`game/weather/fog_view.gd`](../scripts/game/weather/fog_view.gd) | The fog of war drawn on the battlefield and the minimap (a sight map and a full-screen pass) |
+| [`game/weather/atmosphere.gd`](../scripts/game/weather/atmosphere.gd) | Sky, sun, fog, ground shader, post effects, moods |
+| [`game/weather/cloud_shadow.gd`](../scripts/game/weather/cloud_shadow.gd) | Moving cloud shadows shared across materials through global shader uniforms |
+| [`ui/hud/hud_objectives.gd`](../scripts/ui/hud/hud_objectives.gd) | A mission's objectives panel, clock and banners |
+| [`ui/field_manual.gd`](../scripts/ui/field_manual.gd) | Unit catalogue with stats and 3D previews |
+| [`ui/menu/curtain.gd`](../scripts/ui/menu/curtain.gd) | The title and loading screens |
+| [`ui/menu/mission_art.gd`](../scripts/ui/menu/mission_art.gd) | The pictures of the missions and countries (`assets/menu_art`), on the Missions panel and the loading screen. A new mission or country needs one, named after its key |
+| [`ui/stats/stats_panel.gd`](../scripts/ui/stats/stats_panel.gd) | After-action report. `stats_page.gd` draws the selected summary, commanders, units or timeline tab |
+| [`ui/hud/hud_coop.gd`](../scripts/ui/hud/hud_coop.gd) | Co-commanders on the battlefield and the Command Net in `hud_coop_roster.gd` |
+| [`ui/console/console.gd`](../scripts/ui/console/console.gd) | Console input, history and completion. `console_cmds.gd` handles commands and `perf_graph.gd` draws frame times |
+| [`ui/debug/perf_probe.gd`](../scripts/ui/debug/perf_probe.gd) | Measures every frame for the overlay and the console (and logs the stutters) |
+| [`ui/hud/hud.gd`](../scripts/ui/hud/hud.gd), [`ui/menu/menu.gd`](../scripts/ui/menu/menu.gd) | Battle interface and menus. Use `ui_kit.gd` theme values at draw time so theme changes appear immediately. See also `settings_panel.gd` and `perf_overlay.gd` |
+| [`ui/kit/ui_frame.gd`](../scripts/ui/kit/ui_frame.gd) | Panel backgrounds, borders, corner brackets and glow |
+| [`ui/hud/hud_overlay.gd`](../scripts/ui/hud/hud_overlay.gd) | Everything drawn over the battlefield (labels, speech, symbols, orders, plans, intel) |
+| [`ui/hud/hud_orbat.gd`](../scripts/ui/hud/hud_orbat.gd) | Order of battle and related HUD widgets in hud_layers.gd, hud_sel_info.gd, hud_minimap.gd, hud_top_info.gd and hud_toasts.gd |
+| [`ui/kit/map_symbols.gd`](../scripts/ui/kit/map_symbols.gd) | NATO symbols and status icons |
+| [`ui/menu/topo_backdrop.gd`](../scripts/ui/menu/topo_backdrop.gd) | Animated map behind the title, menu and loading screen. A shared clock and cursor keep it continuous across screens |
+| [`ui/menu/topo_survey.gd`](../scripts/ui/menu/topo_survey.gd) | CPU sampling of the same map for contour and summit labels |
 
 Networking is server-authoritative. Clients send command dictionaries (`World.send_cmd`). The host simulates at 30 Hz and
 sends compact per-entity snapshots at 15 Hz (length-prefixed records chunked into roughly 1.1 KB unreliable packets), reliable
@@ -283,9 +289,19 @@ for ten seconds and more).
 
 ## Automated test modes
 
-`--perf-at=N` measures ten wall-clock seconds at normal speed after reaching N simulation
-seconds (use `--timescale=5` to fast-forward). It also works without fast-forwarding. The
-report includes per-tick median, p95 and maximum, mean system costs, and land-path query
+`--perf-at=N` waits N wall-clock seconds after loading and then measures ten wall-clock
+seconds at normal speed. For a repeatable comparison on a standalone host, add
+`--perf-ticks=M` and use the sim profile (one tick per frame). This uses simulation
+seconds for the warmup and counts M ticks in place of `--perf-duration`. Separate
+server and client processes keep their wall-clock windows.
+
+This measures 900 ticks after three simulated seconds, with a fixed seed and 500 soldiers.
+
+```sh
+python tools/launch.py sim -- --scenario=stress --units=500 --stress-mode=combat --seed=3 --team=-1 --perf-at=3 --perf-ticks=900
+```
+
+The report includes per-tick median, p95, p99 and maximum, mean system costs, and land-path query
 counts, total time, maximum time and full-grid search count. Path time is nested inside
 the calling system's time; do not add it to the total. Headless FPS is zero because no
 frames are rendered. The overlay's game-logic bar is time per rendered frame, which can
@@ -411,6 +427,9 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --pilot-hold=throttle:1,steer:0.3,aim:1.2,fire        hold its controls so: throttle, steer, strafe, lift (-1..1), aim (the sight's bearing
                                                       off the hull's, radians to the left), pitch, and fire, fire2, missile, smoke, brake, hover
 --pilot-card                                          put the controls card (the help key's) up, in a vehicle or on foot
+--pilot=KIND --pilot-road=N --pilot-track=at:2,throttle:0/at:4,throttle:1,aim:0.4,pitch:-0.2
+                                                       (with --aivai --play) drive a new KIND along the map's Nth longest road,
+                                                       the hands and the look moving from mark to mark (footage from the seat)
 --drop=X,Z                                            the player's commander parachutes in over that spot (needs --play and a window: a headless
                                                       run drops him but has no view to put hands on him; --drop-after=SECONDS, default 1.5)
                                                       --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
@@ -601,12 +620,14 @@ FL_NEST_FLUSH=SECONDS (env)                           every bald eagle sitting o
 --menu-shot=menu.png --shot-at=6                      screenshot of the main menu (with --curtain --intro-at=0 at
                                                       1920x1080 it is the boot splash: save it as assets/splash.png
                                                       whenever the title or the map changes)
---sound-dump=DIR                                      every synthesised sound and music sample as a WAV in DIR, then quit
+--sound-dump=DIR                                      every sound as a WAV in DIR, then quit
                                                       (works --headless)
+FL_SYNTH_SOUNDS=1 (env)                               every effect synthesised instead of its recording (assets/audio/sfx),
+                                                      to compare the two
 --insignia-dump=web                                   every insignia as web/public/insignia/<id>.svg, and the catalog the
                                                       website reads as web/src/lib/insignia.json, then quit (--headless)
 --insignia-sheet=PATH [--px=96] [--only=r01,u07]      the whole collection of insignia (or those) on one image, then quit
-FL_DEBUG_MUSIC=1 (env)                                print the music's cue, battle heat and layer levels every 5 s
+FL_DEBUG_MUSIC=1 (env)                                print the music's cue, battle heat, mood and piece every 5 s
 ```
 
 To hear (or measure) the mix as a player does, record it: Godot's movie writer saves the game's audio with
@@ -635,7 +656,7 @@ cheapest that can show what you're checking:
 
 Run them all with `npm test` in `tests/`, with `GODOT` set to your Godot executable (`FL_TEST_VERBOSE=1` echoes
 the games' output). On Windows or Linux, build the native extension first, as CI does (`python tools/build_native.py`,
-then `--import`): without it the game runs its GDScript fallbacks (as on macOS and in a browser), which keep the rules
+then `--import`): without it the game runs its GDScript fallbacks where it still has them, which keep the rules
 but can tip a close fight the other way, so a scenario's counters can fall short of what CI saw. The first game each
 file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways by
 `tests/run.mjs`: shards of about equal length, by how long each file took last time (`tests/timings.json`), each
@@ -909,7 +930,7 @@ godot --headless --path . -- --mission=bridgehead --play --autoplay --quit-on-wi
   --matchmaker=http://127.0.0.1:8787 --account=user://test_account.cfg --login=a@example.test:password1 --signup=Tester
 ```
 
-After changing the insignia (`scripts/ui/insignia.gd` for the catalog, `insignia_art.gd` for the drawing), run
+After changing the insignia (`scripts/ui/kit/insignia.gd` for the catalog, `insignia_art.gd` for the drawing), run
 `--insignia-dump=web` and commit what it writes: the website and the matchmaker's tests read it.
 
 ### Join links
@@ -1014,16 +1035,19 @@ with a higher `tag_name`). `--menu-update=0.1.2,ready` shows the notice for scre
 
 ### The browser build
 
-The Web preset exports the game to WebAssembly: `index.html` with the engine (`index.wasm`, about 40 MB) and the
-game (`index.pck`) beside it. It's the build without threads, so any static host serves it as it is, with no
+The Web preset exports the game to WebAssembly: `index.html` with the engine (`index.side.wasm`, about 36 MB, which
+the small `index.wasm` loads), the battle's sums (`frontline_sim.wasm`) and the game (`index.pck`) beside it. It's the build without threads, so any static host serves it as it is, with no
 cross-origin isolation headers. To try it, export it and serve the folder:
 
 ```
+python tools/build_native.py --web
 godot --headless --path . --export-release "Web" build/web/index.html
 python -m http.server 8000 --directory build/web
 ```
 
-then open `http://localhost:8000`. Exporting needs Godot's `web_nothreads_release.zip` template. Every release
+then open `http://localhost:8000`. Exporting needs Godot's `web_dlink_nothreads_release.zip` template, and
+the native extension built for the browser, as above: battles don't run without it. That needs Emscripten's `emcc`
+and `rustup` (`tools/build_native.py` says which versions, and `Dockerfile.web` shows a whole build). Every release
 attaches the export as `Frontline-web.zip`; the website on Railway is where it's to be played.
 
 The website's copy is split so that its Field Manual can show one model without downloading the battlefield:
@@ -1034,13 +1058,16 @@ See "Battle viewer" in [web/README.md](../web/README.md).
 
 What's different in a browser (`OS.has_feature("web")`):
 
+- **No `RenderingDevice`.** Godot leaves it and its `RD*` classes out of the web engine, and a script that names a
+  missing class doesn't compile, nor does any script that names *that* script. The compute passes and the ground cache
+  need them, so the game reaches those by path, through `GpuPasses`. `tests/browser-scripts.test.mjs` fails a script
+  that names one, and the Browser viewer check opens the built game in Chrome (`.github/scripts/browser_boot.mjs`).
 - **Alone only.** A browser can't open a port or send the UDP that ENet and the hole punching need, so a solo battle
   runs on an `OfflineMultiplayerPeer` (still as its own host), and the menu's multiplayer entries become a link to the
   desktop downloads. Accounts and the service record work: they're plain HTTPS to the matchmaker, which allows any
   origin.
 - **No updater and no `frontline://` links** (the page always serves the latest release).
-- **No worker threads:** the music renders a sample a frame instead of on a thread, and map generation blocks the
-  page while it runs (about 20 s, as long as on the desktop).
+- **No worker threads:** map generation blocks the page while it runs (about 20 s, as long as on the desktop).
 - **Settings** a browser can't use (the screen-space effects, the upscalers, window size, VSync) are hidden.
 - **Water quality starts at Medium** (High's extras cost little, but the browser is often a weaker machine); the
   water works the sun's glitter out per pixel itself, since the lighting there is per vertex.
@@ -1058,6 +1085,11 @@ to what that renderer can do:
   define `NDC_Z` with `#if CURRENT_RENDERER == RENDERER_COMPATIBILITY` and rebuild positions with it.
 - **No multiply blending:** Compatibility tonemaps each draw as it goes, so a `blend_mul` pass darkens everything
   (the fog of war lays black over instead there).
+- **8 decals a mesh instance:** each instance (not each mesh resource) draws only the first 8 decals whose boxes
+  overlap its own, near or far, and drops the rest. A decal on `Res.GROUND_DECAL_LAYER` joins `WebDecals.GROUP`, and
+  a scorch or ember mark goes down only where `Vfx.room_for_ground_mark` finds room on every ground chunk (64 m at most) and
+  road tile under it (roads are cut into those tiles in the browser). `FL_DEBUG_WEB_DECALS=1` prints every 5 s how
+  many marks the renderer would drop; `FL_WEB_DECALS_OFF=1` lays every mark and draws roads whole, as before.
 - **No particle trails, fog volumes or view-depth particle sorting** (the last reads every particle back from the
   GPU each frame, which stalls WebGL). `Vfx.gl` says which renderer is drawing.
 - An unset `hint_default_black` texture reads alpha 1 there and 0 under Forward+: use `hint_default_transparent`
@@ -1158,7 +1190,8 @@ launcher lowers it again). On Windows the hidden window lives on a desktop of it
 (CreateDesktop): the graphics card draws it as usual, but nothing appears on screen or in the taskbar and it never
 takes the focus or sees the keyboard and mouse. An off-screen `--position` can't do that (Godot pulls the window
 back onto a screen and focuses it), nor can `--wid` (the window shows for a second before it's parented). Linux
-uses `xvfb-run` when it's installed, macOS Godot's `--embedded`; `--window minimized` is the older fallback, a
+uses `xvfb-run` when it's installed, macOS Godot's `--embedded` through
+`tools/mac_hidden.py`, which stands in for the editor it expects; `--window minimized` is the older fallback, a
 minimized, unfocusable window that `--offscreen` moves off the desktop.
 
 `web` needs a project setting (`force_vertex_shading`) that has no command-line switch, so it runs from a shadow
@@ -1252,6 +1285,16 @@ imported mesh's generated LODs), no visibility range, and not a distant stand-in
 share they have, which may only fall; take a kind off once it passes. A new model passes by being built from the
 shared builders, which already give it levels.
 
+The rifle in a soldier's hands gets its levels where it's split from its magazine (`RifleMagazine._levels`, held true
+by `tests/unit/rifle_levels.gd`). Cutting a mesh up and adding the pieces as new surfaces drops the levels it was
+imported with, so a new split must make its own.
+
+The soldier himself gets his where his character is built (`SoldierLevels`, held true by `tests/unit/soldier_levels.gd`).
+Both use `JoinedLods` (`scripts/game/rendering/joined_lods.gd`), for a mesh whose corners are split nearly everywhere:
+the engine's simplifier then drops whole parts and says the result is so far off that it's never drawn. Before trusting
+an imported mesh's levels, read how far off each says it is, not only that it has some: `--lod-audit` counts a mesh as
+covered whichever of its levels are ever used.
+
 `--lod-audit` (with `--shot-at`) prints, for each script that owns meshes in a rendered battle, its instances,
 triangles and shadow triangles by kind of cover (`mesh`, `range`, `range+mesh`, `distant` or `none`), the frame's
 scene and shadow objects, primitives and draws, and which scripts run every frame (`ModelLod`,
@@ -1337,6 +1380,15 @@ terrain retains the fine deformation grid. Woodland bark and foliage can join th
 64 m scenery batches, with destruction and fire restoring only the affected tree. A block's merged meshes
 and shadow proxies are packed on a worker (`StructureView.BatchMeshes`) and attached on the main thread when done;
 a block given up meanwhile has its worker seen out (`tests/unit/structure_batches.gd`).
+
+The engine draws into each of the sun's shadow maps whatever stands in a loose box round its part of the view, so
+scenery beside and behind the camera is drawn there though its shadow never shows. `SunReach`
+(`scripts/game/rendering/sun_reach.gd`, under the player's camera) lists blocks that stay where they are, each with its
+box. When a box swept along the light down to the lowest ground misses the view, its meshes move to a layer the sun
+takes no shadow from; other lights and cameras still have them. Scenery blocks are found as they're shown and rip rap
+lists its own squares. Anything else static that casts can be listed with `SunReach.watch`, with a box worked out by
+the caller: `MultiMesh.get_aabb` asks the renderer, which waits on the render thread and, on the dummy renderer, comes
+back empty. Moving things can't be listed: the box is taken once.
 
 
 ### Alpine surface variation

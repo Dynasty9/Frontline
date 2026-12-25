@@ -135,22 +135,10 @@ func _setup() -> void:
 	for k: Variant in PASSES:
 		if not _compile(k, String(PASSES[k])):
 			return
-	var ss := RDSamplerState.new()
-	ss.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	ss.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	ss.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	ss.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	_sampler = rd.sampler_create(ss)
-	var sn := RDSamplerState.new()
-	sn.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	sn.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	_nearest = rd.sampler_create(sn)
-	var zero := PackedByteArray()
-	zero.resize(PARAMS * 4)
-	_ubo = rd.uniform_buffer_create(PARAMS * 4, zero)
-	var cb := PackedByteArray()
-	cb.resize(CAM_FLOATS * 4)
-	_cam_buf = rd.storage_buffer_create(cb.size(), cb)
+	_sampler = _clamped_sampler(rd, true)
+	_nearest = _clamped_sampler(rd, false)
+	_ubo = _zeroed_ubo(rd, PARAMS * 4)
+	_cam_buf = _zeroed_storage(rd, CAM_FLOATS * 4)
 	_ready_rd = true
 
 
@@ -321,26 +309,13 @@ func _build_sets(color: RID, depth: RID, normal: RID, t: Dictionary) -> void:
 
 
 func _uniforms(shader: String, uniforms: Array[RDUniform]) -> RID:
-	var u := RDUniform.new()
-	u.uniform_type = RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER
-	u.binding = 0
-	u.add_id(_ubo)
-	var c := RDUniform.new()
-	c.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
-	c.binding = 10
-	c.add_id(_cam_buf)
-	var all: Array[RDUniform] = [u, c]
+	var all: Array[RDUniform] = [_params(_ubo), _buf(10, _cam_buf)]
 	all.append_array(uniforms)
 	return UniformSetCacheRD.get_cache(_shaders[shader], 0, all)
 
 
 func _smp(binding: int, tex: RID, nearest: bool) -> RDUniform:
-	var u := RDUniform.new()
-	u.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-	u.binding = binding
-	u.add_id(_nearest if nearest else _sampler)
-	u.add_id(tex)
-	return u
+	return _sampled(binding, _nearest if nearest else _sampler, tex)
 
 
 # --- the passes ---------------------------------------------------------------

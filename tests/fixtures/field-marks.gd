@@ -8,7 +8,7 @@ extends "res://scripts/main.gd"
 ## them behind the title, and a script that named one would compile them
 ## first, which main.gd reports as an error.)
 
-const FIELD_MARKS := "res://scripts/ui/field_marks.gd"
+const FIELD_MARKS := "res://scripts/ui/hud/field_marks.gd"
 
 
 func _process(dt: float) -> void:

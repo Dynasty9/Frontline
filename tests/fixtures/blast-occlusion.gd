@@ -90,6 +90,7 @@ func _ready() -> void:
 	# otherwise reducing the setting leaves a solid wall at the cloud's core.
 	cover.position.z = -3.1
 	material.set_shader_parameter("ground_dust", 1.0)
+	material.set_shader_parameter("fade_start", BlastFlipbooks.DUST_FADE_START)
 	material.set_shader_parameter("opacity", 0.4)
 	material.set_shader_parameter("duration", 3.8)
 	material.set_shader_parameter("age", 0.02)
@@ -99,6 +100,7 @@ func _ready() -> void:
 	material.set_shader_parameter("age", 3.4)
 	var clearing := await sample()
 	material.set_shader_parameter("ground_dust", 0.0)
+	material.set_shader_parameter("fade_start", BlastFlipbooks.SMOKE_FADE_START)
 	material.set_shader_parameter("opacity", 1.0)
 	material.set_shader_parameter("age", 0.3)
 	var dense := await sample()
@@ -108,8 +110,5 @@ func _ready() -> void:
 	if not output.is_empty():
 		var file := FileAccess.open(output, FileAccess.WRITE)
 		file.store_string(JSON.stringify({"renderer": RenderingServer.get_current_rendering_method(), "msaa": get_viewport().msaa_3d, "samples": results, "failures": failures}, "\t"))
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	print("BLAST_OCCLUSION failures=%d" % failures)
 	get_tree().quit(1 if failures else 0)

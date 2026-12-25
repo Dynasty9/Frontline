@@ -84,6 +84,7 @@ func _decal(p: Vector3, size: float) -> void:
 	dc.distance_fade_begin = 190.0
 	dc.distance_fade_length = 40.0
 	dc.cull_mask = Res.GROUND_DECAL_LAYER
+	dc.add_to_group(WebDecals.GROUP)
 	vfx.add_child(dc)
 	dc.global_position = Vector3(p.x, vfx.world.ground_y(p) if vfx.world else p.y, p.z)
 	dc.rotation.y = randf() * TAU

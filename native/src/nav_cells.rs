@@ -7,10 +7,11 @@ use godot::prelude::*;
 /// (Nav._recompute, and all of them at once after recompute_all), so it is
 /// what Nav has, cell for cell.
 ///
-/// `step` answers the common case, a short step over open dry ground, by
-/// itself; anything else (a blocked or wet cell anywhere near the step, a
-/// long step) it leaves to the scripts, which decide it as before. So the
-/// answer is always the one Nav.can_step gives.
+/// `step` answers the common cases by itself: a short step over open dry
+/// ground, and any other whose line keeps to open dry cells, or (a vehicle's)
+/// runs into a blocked one. The rest (water on the line, a man up against a
+/// wall) it leaves to the scripts, which decide it as before. So the answer
+/// is always the one Nav.can_step gives.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NavCells {
@@ -42,8 +43,8 @@ const BLOCKED: i32 = 0;
 const CLEAR: i32 = 1;
 const ASK_SCRIPTS: i32 = 2;
 
-/// The most cells across a step step looks at itself (a man's step is a
-/// cell or two; a vehicle's look ahead can be longer, and goes to the scripts).
+/// The most cells across a step whose whole box is looked at first (a man's
+/// step is a cell or two). A longer one, a vehicle's look ahead say, is walked.
 const MOST: usize = 6;
 
 fn flags(ik: u8, vk: u8, tk: u8, base: u8, hot: bool) -> u8 {
@@ -85,6 +86,69 @@ impl NavCells {
     /// Whether the table is set (empty: everything goes to the scripts).
     pub(crate) fn ready(&self) -> bool {
         self.n > 0
+    }
+
+    /// Nav._sweep(a, b, vehicle, tracks), walked the same way, half a metre at
+    /// a time with the same sums in the same precision (the points single, as
+    /// Vector3 is; the rest double, as GDScript's floats are). ASK_SCRIPTS as
+    /// soon as it comes to a wet cell, or a man to a blocked one: how deep the
+    /// water is, and how near a wall he may stand, are the scripts' to say.
+    fn sweep(&self, a: Vector3, b: Vector3, vehicle: bool, shut: u8) -> i32 {
+        let n = self.n;
+        let (dx, dz) = (b.x - a.x, b.z - a.z);
+        let length = (dx * dx + dz * dz).sqrt();
+        let steps = ((length as f64 * 2.0).ceil() as i64).max(1);
+        let (mut px, mut pz) = (self.cell(a.x as f64), self.cell(a.z as f64));
+        let (mut ppx, mut ppz) = (a.x, a.z);
+        for s in 1..=steps {
+            let t = (s as f64 / steps as f64) as f32;
+            let (x, z) = (a.x + dx * t, a.z + dz * t);
+            let (cx, cz) = (self.cell(x as f64), self.cell(z as f64));
+            let f = self.cells[cz * n + cx];
+            if f & WET != 0 {
+                return ASK_SCRIPTS;
+            }
+            if f & shut != 0 {
+                return if vehicle { BLOCKED } else { ASK_SCRIPTS };
+            }
+            if cx != px && cz != pz {
+                let (side_x, side_z) = (self.cells[pz * n + cx], self.cells[cz * n + px]);
+                if !vehicle {
+                    // (the scripts ask about the point he crosses at, which is
+                    // in one of the two: both open and dry, and it's clear)
+                    if (side_x | side_z) & (shut | WET) != 0 {
+                        return ASK_SCRIPTS;
+                    }
+                } else if (side_x | side_z) & shut != 0 {
+                    let side = self.corner_side((ppx, ppz), (x, z), (px, pz), (cx, cz));
+                    if (side != 1 && side_x & shut != 0) || (side != 0 && side_z & shut != 0) {
+                        return BLOCKED;
+                    }
+                }
+            }
+            (px, pz, ppx, ppz) = (cx, cz, x, z);
+        }
+        CLEAR
+    }
+
+    /// Nav._corner_side: which side cell the line from p0 (in cell a) to p1
+    /// (in its diagonal neighbour b) crosses the corner through.
+    fn corner_side(
+        &self,
+        p0: (f32, f32),
+        p1: (f32, f32),
+        a: (usize, usize),
+        b: (usize, usize),
+    ) -> i32 {
+        let tx = (a.0.max(b.0) as f64 - self.h - p0.0 as f64) / (p1.0 as f64 - p0.0 as f64);
+        let tz = (a.1.max(b.1) as f64 - self.h - p0.1 as f64) / (p1.1 as f64 - p0.1 as f64);
+        if (tx - tz).abs() < 0.0001 {
+            2
+        } else if tx < tz {
+            0
+        } else {
+            1
+        }
     }
 
     /// Nav.kind_at(p) (the table set).
@@ -156,10 +220,11 @@ impl NavCells {
     }
 
     /// Nav.can_step(a, b, vehicle, tracks) where that is plain: BLOCKED (0)
-    /// for a step off the map, CLEAR (1) when every cell the step's line can
-    /// touch (the box round it, a little wider) is open to the mover and dry,
-    /// otherwise ASK_SCRIPTS (2). Every point and corner can_step checks lies
-    /// in that box, and on open dry ground each of its checks passes.
+    /// for a step off the map, CLEAR (1) when every cell a short step's line
+    /// can touch (the box round it, a little wider) is open to the mover and
+    /// dry: every point and corner can_step checks lies in that box, and on
+    /// open dry ground each of its checks passes. Otherwise the line itself is
+    /// walked (`sweep`), which may still be the scripts' to answer (2).
     #[func]
     pub(crate) fn step(&self, a: Vector3, b: Vector3, vehicle: bool, tracks: bool) -> i32 {
         if (b.x as f64).abs() >= self.h || (b.z as f64).abs() >= self.h {
@@ -172,24 +237,24 @@ impl NavCells {
         let (ax, az, bx, bz) = (a.x as f64, a.z as f64, b.x as f64, b.z as f64);
         let (x0, x1) = (self.cell(ax.min(bx) - WIDER), self.cell(ax.max(bx) + WIDER));
         let (z0, z1) = (self.cell(az.min(bz) - WIDER), self.cell(az.max(bz) + WIDER));
-        if x1 - x0 >= MOST || z1 - z0 >= MOST {
-            return ASK_SCRIPTS;
+        let shut = if !vehicle {
+            INF_SOLID
+        } else if tracks {
+            TRACK_SOLID
+        } else {
+            VEH_SOLID
+        };
+        let open = x1 - x0 < MOST
+            && z1 - z0 < MOST
+            && (z0..=z1).all(|z| {
+                let row = &self.cells[z * self.n + x0..=z * self.n + x1];
+                row.iter().all(|&f| f & (shut | WET) == 0)
+            });
+        if open {
+            CLEAR
+        } else {
+            self.sweep(a, b, vehicle, shut)
         }
-        let shut = WET
-            | if !vehicle {
-                INF_SOLID
-            } else if tracks {
-                TRACK_SOLID
-            } else {
-                VEH_SOLID
-            };
-        for z in z0..=z1 {
-            let row = &self.cells[z * self.n + x0..=z * self.n + x1];
-            if row.iter().any(|&f| f & shut != 0) {
-                return ASK_SCRIPTS;
-            }
-        }
-        CLEAR
     }
 
     /// Nav._line_free(a, b, vehicle, tracks) where the scripts need not be
@@ -229,16 +294,7 @@ impl NavCells {
             };
             let (cx, cz) = (self.cell(x as f64), self.cell(z as f64));
             if cx != px && cz != pz {
-                // (Nav._corner_side)
-                let tx = (px.max(cx) as f64 - self.h - ppx as f64) / (x as f64 - ppx as f64);
-                let tz = (pz.max(cz) as f64 - self.h - ppz as f64) / (z as f64 - ppz as f64);
-                let side = if (tx - tz).abs() < 0.0001 {
-                    2
-                } else if tx < tz {
-                    0
-                } else {
-                    1
-                };
+                let side = self.corner_side((ppx, ppz), (x, z), (px, pz), (cx, cz));
                 if side != 1 && self.cells[pz * n + cx] & unfree != 0 {
                     return BLOCKED;
                 }
@@ -266,5 +322,47 @@ impl NavCells {
         } else {
             CLEAR
         }
+    }
+
+    /// Which cells of the square round `c` a man could be placed on in a squad
+    /// put down there: within `radius` of it, ground he can stand on, and a
+    /// straight walk from it (Nav.walkable and _line_free of each cell's
+    /// middle). The square is the cells up to `radius` (rounded up) either way,
+    /// cut off at the map's edge, row by row: BLOCKED, CLEAR, or ASK_SCRIPTS
+    /// where there is water to weigh. Empty with no table.
+    #[func]
+    fn places_round(&self, c: Vector3, radius: f64) -> PackedByteArray {
+        if self.n == 0 {
+            return PackedByteArray::new();
+        }
+        let n = self.n;
+        let reach = radius.ceil().max(0.0) as usize;
+        let (cx, cz) = (self.cell(c.x as f64), self.cell(c.z as f64));
+        let (x0, x1) = (cx.saturating_sub(reach), (cx + reach).min(n - 1));
+        let (z0, z1) = (cz.saturating_sub(reach), (cz + reach).min(n - 1));
+        // (a man in a fire already may walk through it: that's the way out)
+        let mind_fire = self.cells[cz * n + cx] & HOT == 0;
+        let mut out = Vec::with_capacity((x1 - x0 + 1) * (z1 - z0 + 1));
+        for z in z0..=z1 {
+            for x in x0..=x1 {
+                let q = Vector3::new(
+                    (x as f64 - self.h + 0.5) as f32,
+                    0.0,
+                    (z as f64 - self.h + 0.5) as f32,
+                );
+                let (dx, dz) = (q.x - c.x, q.z - c.z);
+                let f = self.cells[z * n + x];
+                let answer = if (dx * dx + dz * dz) as f64 > radius * radius || f & INF_SOLID != 0 {
+                    BLOCKED
+                } else {
+                    match self.line(c, q, false, false, mind_fire) {
+                        CLEAR if f & WET != 0 => ASK_SCRIPTS,
+                        plain => plain,
+                    }
+                };
+                out.push(answer as u8);
+            }
+        }
+        PackedByteArray::from(out)
     }
 }

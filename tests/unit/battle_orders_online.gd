@@ -1,7 +1,7 @@
 extends UnitTest
 ## A battle's orders go online under a key the game and the matchmaker work
 ## out alike (matchmaker/test/orders.test.js holds the same pair).
-const ReplayBrowserScript := preload("res://scripts/ui/replay_browser.gd")
+const ReplayBrowserScript := preload("res://scripts/ui/menu/replay_browser.gd")
 const LinksScript := preload("res://scripts/autoload/links.gd")
 
 

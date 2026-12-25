@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/vehicle_part_test.gd"
 ## The aircraft stores and fittings of the second construction pass: missiles,
 ## store pods, engine faces, stub-wing pylons and rotor hub caps. Each folds
 ## into its parent, registers no animation, keeps the point it was given,
@@ -9,26 +9,6 @@ extends UnitTest
 const GREY := Color(0.55, 0.56, 0.55)
 const LIGHT := Color(0.68, 0.69, 0.68)
 const DRAB := Color(0.3, 0.33, 0.26)
-
-func kit(burnt := false) -> VehicleModels:
-	var k := VehicleModels.new()
-	k.root = Node3D.new()
-	k._baking = true
-	k.burnt = burnt
-	return k
-
-func parts(k: VehicleModels, node: Node3D) -> Array:
-	return k._parts.get(node, [])
-
-func bounds(k: VehicleModels, node: Node3D) -> AABB:
-	var box := AABB()
-	var first := true
-	for part: Array in parts(k, node):
-		var xf: Transform3D = Transform3D(part[7], part[4]) if part[7] is Basis else Mats.place(part[4], part[5], part[6])
-		var aabb := xf * (part[0] as Mesh).get_aabb()
-		box = aabb if first else box.merge(aabb)
-		first = false
-	return box
 
 func check_part(k: VehicleModels, envelope: AABB, label: String, node: Node3D = null) -> void:
 	var on := node if node else k.root
@@ -178,7 +158,7 @@ func test_aircraft_stores_engine_faces_pylons_and_hub_caps_fold_keep_their() -> 
 		k = kit(burnt)
 		VehicleAircraft.pod(k, k.root, Vector3.ZERO, st, "aircraft", GREY, [-0.05 * length, 0.15 * length], VehicleAircraft.POD_TANK, 3)
 		check_part(k, env(Vector3(-0.4411, -0.5075, -2.3), Vector3(0.4411, 0.35, 2.3), 0.006, 0.04), "drop tank")
-		# VmCore._fuel_tank (the Black Hawk's 230-gallon tank on its adapter)
+		# VmCoreHelis._fuel_tank (the Black Hawk's 230-gallon tank on its adapter)
 		k = kit(burnt)
 		VehicleAircraft.pod(k, k.root, Vector3.ZERO, VehicleAircraft.tank_stations(-1.05, 1.05, 0.34, 0.57, 0.5), "aircraft", DRAB, [-1.05, 1.05], VehicleAircraft.POD_TANK, 0, [], Vector3(0.06, 0.13, 1.2))
 		check_part(k, env(Vector3(-0.34, -0.34, -1.6192), Vector3(0.34, 0.46, 1.5523)), "uh60 tank")

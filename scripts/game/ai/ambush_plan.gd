@@ -18,6 +18,8 @@ extends RefCounted
 ##                to the rally point (insurgents simply melt away).
 ## An ambush nobody walks into is given up after a few minutes.
 
+enum Phase { MOVE, WAIT, SPRING }
+
 const KZ_HALF := 22.0  # the killing zone: this far either side of its centre, along the road
 const STANDOFF := 24.0  # the assault line, back from the road
 const WAIT_MAX := 260.0
@@ -30,7 +32,7 @@ var road := Vector3.FORWARD  # along the road
 var side := Vector3.RIGHT  # from the road towards the ambush line
 var rally := Vector3.ZERO
 var mg_end := 1.0  # which end of the killing zone the gun sits at
-var phase := "move"
+var phase := Phase.MOVE
 var t0 := 0.0
 var fire_t := 0.0
 var quiet_t := 0.0
@@ -74,7 +76,7 @@ func tick() -> void:
 		return
 
 	match phase:
-		"move":
+		Phase.MOVE:
 			var near := Defs.flat(rally - sq.centroid()).length() < 14.0
 			var still := true
 			for m in alive:
@@ -87,15 +89,15 @@ func tick() -> void:
 				_occupy(alive)
 			elif world.time - t0 > 150.0:
 				_give_up("couldn't get into position")
-		"wait":
+		Phase.WAIT:
 			_wait(alive)
-		"spring":
+		Phase.SPRING:
 			_fire()
 
 
 ## In a fight of its own on the way (not just gunfire somewhere): the ambush
 ## is off - they know we're here.
-func _engaged(alive: Array) -> bool:
+func _engaged(alive: Array[Soldier]) -> bool:
 	if SquadBrain.avg_supp(alive) > 15.0 or world.time - sq.last_cas_t < 5.0:
 		return true
 	var c := sq.centroid()
@@ -106,11 +108,11 @@ func _engaged(alive: Array) -> bool:
 
 
 ## Into position: the gun at one end, the assault line, a man on the flank.
-func _occupy(alive: Array) -> void:
-	var gun: Array = []
-	var line: Array = []
+func _occupy(alive: Array[Soldier]) -> void:
+	var gun: Array[Soldier] = []
+	var line: Array[Soldier] = []
 	var guard: Soldier = null
-	for m: Variant in alive:
+	for m in alive:
 		if not m.can_take_orders() or m.mounted != null:
 			continue
 		if m.utype in Soldier.MG_TYPES and gun.is_empty():
@@ -119,7 +121,7 @@ func _occupy(alive: Array) -> void:
 			line.append(m)
 	if line.size() >= 4:
 		# the man furthest from the gun's end watches the far approach
-		line.sort_custom(func(a: Variant, b: Variant) -> bool: return Defs.flat(a.position - kz).dot(road) * mg_end < Defs.flat(b.position - kz).dot(road) * mg_end)
+		line.sort_custom(func(a: Soldier, b: Soldier) -> bool: return Defs.flat(a.position - kz).dot(road) * mg_end < Defs.flat(b.position - kz).dot(road) * mg_end)
 		guard = line.pop_front()
 	var face := -side
 	var lc: Vector3 = world.nav.nearest_walkable(kz + side * STANDOFF)
@@ -138,7 +140,7 @@ func _occupy(alive: Array) -> void:
 	sq.facing = face
 	sq.ambush = true
 	sq.shown_order = "ambush"
-	phase = "wait"
+	phase = Phase.WAIT
 	t0 = world.time
 	world.stat("ambush_laid")
 
@@ -150,25 +152,25 @@ func _post(m: Soldier, p: Vector3, face: Vector3) -> void:
 
 ## Lying in wait: sprung when they're in the killing zone, or the moment the
 ## ambush is found.
-func _wait(alive: Array) -> void:
+func _wait(alive: Array[Soldier]) -> void:
 	sq.ambush = true
 	var found := SquadBrain.avg_supp(alive) > 8.0 or world.time - sq.last_cas_t < 3.0
 	var inside := 0
 	var vehicle := false
 	var close := false
-	for e: Variant in world.units_near(kz, KZ_HALF + 30.0):
+	for e: Entity in world.units_near(kz, KZ_HALF + 30.0):
 		if e.team == sq.team or e.team < 0 or e.gone:
 			continue
-		if e is Soldier and e.life != Soldier.Life.ALIVE:
+		if e is Soldier and (e as Soldier).life != Soldier.Life.ALIVE:
 			continue
-		if e is Vehicle and e.is_air():
+		if e is Vehicle and (e as Vehicle).is_air():
 			continue
 		var rel := Defs.flat(e.position - kz)
 		if absf(rel.dot(road)) < KZ_HALF and absf(rel.dot(side)) < 12.0:
 			inside += 1
 			if e is Vehicle:
 				vehicle = true
-		for m: Variant in alive:
+		for m in alive:
 			if Defs.flat(e.position - m.position).length() < 14.0:
 				close = true  # walked right into one of us
 	if found or close or vehicle or inside >= 2 or (inside >= 1 and world.time - quiet_t > 4.0 and quiet_t > 0.0):
@@ -183,7 +185,7 @@ func _wait(alive: Array) -> void:
 
 
 func _spring(inside: int) -> void:
-	phase = "spring"
+	phase = Phase.SPRING
 	fire_t = world.time
 	quiet_t = 0.0
 	sq.ambush = false
@@ -201,8 +203,8 @@ func _spring(inside: int) -> void:
 ## they can bring their weight down.
 func _fire() -> void:
 	var live := 0
-	for e: Variant in world.units_near(kz, KZ_HALF + 25.0):
-		if e.team != sq.team and e.team >= 0 and not e.gone and (not (e is Soldier) or e.life == Soldier.Life.ALIVE) and not (e is Vehicle and e.is_air()):
+	for e: Entity in world.units_near(kz, KZ_HALF + 25.0):
+		if e.team != sq.team and e.team >= 0 and not e.gone and (not (e is Soldier) or (e as Soldier).life == Soldier.Life.ALIVE) and not (e is Vehicle and (e as Vehicle).is_air()):
 			live += 1
 	if live > 0:
 		quiet_t = world.time

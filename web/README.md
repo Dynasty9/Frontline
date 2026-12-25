@@ -50,7 +50,7 @@ A visitor on a phone or tablet (`guessDevice`), where the game doesn't run, is o
 share sheet, or the link copied) instead of a download, on Home and on Play.
 
 Every page sits on the game's menu backdrop, its living topographic map (`src/components/topo-backdrop.tsx`, with the
-shader ported line for line from `scripts/ui/topo_backdrop.gd` in `src/lib/topo-shader.ts`: port it again when the
+shader ported line for line from `scripts/ui/menu/topo_backdrop.gd` in `src/lib/topo-shader.ts`: port it again when the
 game's changes). It's a WebGL 2 canvas fixed behind the page, quieter behind the content column, drawn thirty times a
 second at no more than about 2.6 million pixels, still for reduced motion, resting in a hidden tab, and not drawn at
 all without WebGL 2 or with only a software renderer (the page keeps its plain ground). The body has no background of
@@ -69,7 +69,7 @@ a session of its own in a `frontline://sign-in/...` link (`src/lib/game-sign-in.
 `--insignia-dump=web`, so the site and the game always agree; don't edit them by hand, change the game and dump again.
 
 React 19, Vite, TypeScript, Tailwind 4 and [shadcn/ui](https://ui.shadcn.com) (the Lyra style, recoloured with the
-game's palette from `scripts/ui/ui_kit.gd`). Needs Node 22.12 or newer.
+game's palette from `scripts/ui/kit/ui_kit.gd`). Needs Node 22.12 or newer.
 
 ```bash
 npm install
@@ -207,10 +207,12 @@ or rotated with the buttons. The viewer is the game without its photographs. A b
 nearly all of the game's (about 290 MB compressed) is textures no model on the stage shows: ground, town walls,
 foliage, explosion clouds, the sky, the skinned soldiers. `viewer_build.py` exports the game with those folders'
 textures as 64-pixel thumbnails, so every script still loads, and writes the real ones beside it as packs
-(`terrain.pck`, `town.pck`, `foliage.pck`, `vfx.pck`, `sky.pck`, and `infantry.zip`). The exported page fetches the
+(`terrain.pck`, `town.pck`, `foliage.pck`, `vfx.pck`, `sky.pck`, and `infantry.zip`). The vehicles' own body textures
+and the rooms behind windows are on the stage, so the game keeps those at up to 512 and 1,024 pixels, with the full
+ones in `vehicles.pck` and `rooms.pck`. The exported page fetches the
 packs its address names (`?packs=vfx`; all of them when it names none, as `/watch` and a battle need) with the game's
 own pack, and the game mounts them over the thumbnails before its first script runs (`InfantryAssets`). The model
-stage asks for the explosions alone, for its sorties: about 42 MB on a first visit (`viewer.json`'s `bytes` and
+stage asks for the explosions alone, for its sorties: about 67 MB on a first visit (`viewer.json`'s `bytes` and
 `packs` give the sizes), which starts by itself. A build that isn't split is the whole game, and waits behind
 **Load 3D models**, with its size, until the visitor has agreed once on that device (remembered in `localStorage`).
 A texture folder added to the game that the stage never shows belongs in `viewer_build.py`'s `PACKS` and

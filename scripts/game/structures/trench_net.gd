@@ -14,7 +14,7 @@ const HALF_W := 0.72  # half the trench width (m)
 const FLOOR_Y := -1.2
 const TILE := 16  # (16: _raster_into shifts by 4)
 
-var world: Variant
+var world: World
 var mask := PackedByteArray()
 var img: Image
 var tex: ImageTexture
@@ -22,19 +22,18 @@ var wall_mat: ShaderMaterial
 var berm_mat: ShaderMaterial
 var floor_mat: ShaderMaterial
 var board_mat: ShaderMaterial
-var walls: MeshInstance3D
-var berms: MeshInstance3D
-var boards: MeshInstance3D
-var floor_mi: MeshInstance3D
+var casters: GroundCasters  # what the ground round the camera casts its shadow from
+var _drawn := {}  # what's on screen: a system's key (see Raster) -> its System
 var _dirty := true
 var _cool := 0.0
 var _sig := ""
 var _depth_shapes := {}
 var _depth_cache := {}  # shared mesh corners sample excavation once per rebuild
+var _depth_cells: Dictionary[Vector2i, Array] = {}  # World._trench_hash's squares, as _prepare_depths found them: the eids in _depth_shapes
 var _seg_keys := {}  # what was cut last time, so only the changed ground is redone
 
 
-func _init(w: Variant) -> void:
+func _init(w: World) -> void:
 	world = w
 	name = "TrenchNet"
 
@@ -51,19 +50,14 @@ func _ready() -> void:
 	board_mat = _mat(BOARD_SHADER)
 	board_mat.set_shader_parameter("wood_color", load("res://assets/town/weathered_planks_color.jpg"))
 	board_mat.set_shader_parameter("wood_surface", load("res://assets/town/weathered_planks_surface.png"))
-	for material: Variant in [wall_mat, berm_mat, floor_mat]:
+	for material: ShaderMaterial in [wall_mat, berm_mat, floor_mat]:
 		_bind_earth(material)
-
-	walls = _mi(wall_mat)
-	berms = _mi(berm_mat)
-	boards = _mi(board_mat)
-	floor_mi = _mi(floor_mat)
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(MapDims.SIZE + 14.0, MapDims.SIZE + 14.0)
-	floor_mi.mesh = pm
-	floor_mi.position = Vector3.ZERO
-	floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	floor_mi.visible = false
+	# (this net is made as soon as the ground's chunks are; a browser has no
+	# worker to make the casters on)
+	var atmo := get_parent() as Atmosphere
+	if atmo and world.terrain and world.terrain.deform_img and not OS.has_feature("web") and not OS.has_feature("nothreads"):
+		casters = GroundCasters.new(atmo)
+		add_child(casters)
 
 
 func _mat(code: String) -> ShaderMaterial:
@@ -97,9 +91,11 @@ static func bank_material(cut_trenches := false) -> ShaderMaterial:
 	return _bank_material
 
 
-func _mi(m: Material) -> MeshInstance3D:
+func _mi(m: Material, mesh: Mesh) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.material_override = m
+	mi.mesh = mesh
+	mi.visible = false
 	add_child(mi)
 	return mi
 
@@ -109,14 +105,39 @@ func mark_dirty() -> void:
 
 
 func _process(dt: float) -> void:
-	if _raster != null:
-		if not WorkerThreadPool.is_task_completed(_raster_task):
+	if _raster == null and _to_make.is_empty() and not _dirty:
+		return
+	var t0 := Time.get_ticks_usec()
+	_step(dt)
+	world.vp("trenches", t0)
+
+
+func _step(dt: float) -> void:
+	if _making != null:
+		if not ViewJobs.is_done(_making_task):
 			return
-		WorkerThreadPool.wait_for_task_completion(_raster_task)
+		_made_now()
+		if _to_make.is_empty():
+			_show()
+		return
+	if not _to_make.is_empty():
+		_making = _to_make.pop_back()
+		if OS.has_feature("nothreads"):
+			_made_arrays = _arrays_of(_making)
+			_made_now()
+			if _to_make.is_empty():
+				_show()
+			return
+		var sys := _making
+		_making_task = ViewJobs.add(func() -> void: _made_arrays = _arrays_of(sys), "Trench system meshes")
+		return
+	if _raster != null:
+		if not ViewJobs.is_done(_raster_task):
+			return
+		ViewJobs.finish(_raster_task)
 		var done := _raster
 		_raster = null
-		mask = done.mask
-		_rebuilt(done.segs, done.tiles)
+		_rebuilt(done, not world.loaded)
 		return
 	_cool -= dt
 	if _dirty and _cool <= 0.0:
@@ -126,8 +147,11 @@ func _process(dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	if _making != null:
+		ViewJobs.finish(_making_task)
+		_making = null
 	if _raster != null:
-		WorkerThreadPool.wait_for_task_completion(_raster_task)  # (nothing left running on a worker)
+		ViewJobs.finish(_raster_task)  # (nothing left running on a worker)
 		_raster = null
 
 
@@ -136,22 +160,71 @@ func _exit_tree() -> void:
 ## battle goes, not in a frame of its own (the old trenches a battle starts
 ## with were half a second of the loading screen; a trench dug, a hitch).
 ## The mask in use stays as it was until the new one is done.
+##
+## Trenches lie about the map in systems of their own, a line here and a few
+## bays there, and one is never drawn any differently for what's dug in
+## another. So the raster sorts the segments into systems, and only a system
+## that has changed has its meshes made again.
 class Raster:
 	var segs: Array
 	var mask := PackedByteArray()
-	var tiles := {}
+	var systems: Array[System] = []
 
 	func _init(segments_v: Array) -> void:
 		segs = segments_v
 
 	func run() -> void:
 		mask.resize(int(TrenchNet.N * TrenchNet.N))
+		var tiles := {}
+		var firsts: Array[Vector2i] = []  # a tile of each segment's
 		for s: Array in segs:
-			TrenchNet._raster_into(mask, s[0], s[1], tiles)
+			firsts.append(TrenchNet._raster_into(mask, s[0], s[1], tiles))
+		var of := {}  # tile -> which system it's in
+		for i in segs.size():
+			if not of.has(firsts[i]):
+				systems.append(System.new())
+				_flood(firsts[i], systems.size() - 1, tiles, of)
+			var sys := systems[int(of[firsts[i]])]
+			sys.segs.append(segs[i])
+			sys.key += str(segs[i]) + "|"
+		for t: Vector2i in tiles:
+			systems[int(of[t])].tiles.append(t)
+
+	## Every tile joined to `from`, corner to corner or closer, put in `system`.
+	## (Two systems are a clear tile, four metres, apart: further than the
+	## spoil of one looks for the cut of another, see _berm_strip.)
+	func _flood(from: Vector2i, system: int, tiles: Dictionary, of: Dictionary) -> void:
+		var todo: Array[Vector2i] = [from]
+		of[from] = system
+		while not todo.is_empty():
+			var t: Vector2i = todo.pop_back()
+			for z in range(-1, 2):
+				for x in range(-1, 2):
+					var next := Vector2i(t.x + x, t.y + z)
+					if tiles.has(next) and not of.has(next):
+						of[next] = system
+						todo.append(next)
+
+
+## Trenches that join or lie close by one another, drawn together.
+class System:
+	var key := ""  # its segments and how deep they are: the same key, the same meshes
+	var segs: Array = []
+	var tiles: Array[Vector2i] = []
+	var nodes: Array[MeshInstance3D] = []
 
 
 var _raster: Raster = null
 var _raster_task := -1
+## The systems that make up the network now, and those of them still to have
+## their meshes made: one a frame, and the new mask shown with all of them.
+var _systems: Array[System] = []
+var _to_make: Array[System] = []
+## The system whose meshes are being worked out on a view thread (_arrays_of),
+## and what came of it: a long line of trench was ~10 ms a section in a frame.
+var _making: System = null
+var _making_task := -1
+var _made_arrays := {}
 
 
 func _rebuild_later() -> void:
@@ -162,7 +235,7 @@ func _rebuild_later() -> void:
 		rebuild()
 		return
 	_raster = Raster.new(segs)
-	_raster_task = WorkerThreadPool.add_task(_raster.run, false, "Trench mask")
+	_raster_task = ViewJobs.add(_raster.run, "Trench mask")
 
 
 const JOG := 2.8  # how far each traverse steps the line sideways
@@ -238,26 +311,54 @@ static func layout(a: Vector3, b: Vector3, zig := true, seg_len := 6.0, max_n :=
 ## Signed distance from p to the dug footprint of the segment a-b: a box the
 ## trench's width, square-ended (run on a little so corners and junctions fill).
 static func sd_seg(a: Vector3, b: Vector3, p: Vector3) -> float:
-	var d := Defs.flat(b - a)
+	var d := b - a
+	d.y = 0.0
 	var l := d.length()
 	if l < 0.001:
 		return Defs.flat(p - a).length() - HALF_W
 	d /= l
-	var c := (a + b) * 0.5
-	var rel := Defs.flat(p - c)
+	var rel := p - (a + b) * 0.5
+	rel.y = 0.0
 	var u := absf(rel.dot(d)) - (l * 0.5 + HALF_W - CORNER)
 	var v := absf(rel.dot(Vector3(-d.z, 0, d.x))) - (HALF_W - CORNER)
 	return Vector2(maxf(u, 0.0), maxf(v, 0.0)).length() + minf(maxf(u, v), 0.0) - CORNER
 
 
-static func inside(st: Variant, p: Vector3, margin := 0.0) -> bool:
+## How far the dug ground reaches to either side of a section's centre line:
+## half the trench's width, and with a rear recess (recess_of), as far back as
+## that goes.
+const REACH_PLAIN := HALF_W
+const REACH_RECESS := 1.25 + HALF_W
+
+
+## Whether p is in the ground dug for `st`, `margin` in from its edge. Asked
+## for every man near a trench several times a tick, of every section in his
+## square of the map, and he's metres off nearly all of them: so whether he's
+## in the box round the whole section comes first (a hair wider than it is, so
+## it never settles a close call), and only then is his place measured.
+static func inside(st: Structure, p: Vector3, margin := 0.0) -> bool:
+	var at := st.position
+	var dx := p.x - at.x
+	var dz := p.z - at.z
+	var ca := cos(st.yaw)
+	var sa := sin(st.yaw)
+	var long := st.size.x
+	var slack := 0.01 - margin
+	if absf(dx * ca - dz * sa) > long * 0.5 + HALF_W + slack:
+		return false
+	if absf(dx * sa + dz * ca) > (REACH_RECESS if long >= RECESS_MIN else REACH_PLAIN) + slack:
+		return false
 	var sg := seg_of(st)
+	if sd_seg(sg[0], sg[1], p) < -margin:
+		return true
+	if not has_recess(st):
+		return false
 	var recess := recess_of(st)
-	return minf(sd_seg(sg[0], sg[1], p), sd_seg(recess[0], recess[1], p) if not recess.is_empty() else INF) < -margin
+	return sd_seg(recess[0], recess[1], p) < -margin
 
 
 ## Exposed ends slope up to the surface; a connected end stays level through the junction.
-static func depth_at(st: Variant, p: Vector3, w: Variant, margin := 0.05) -> float:
+static func depth_at(st: Structure, p: Vector3, w: World, margin := 0.05) -> float:
 	if not inside(st, p, margin):
 		return 0.0
 	var depth: float = st.trench_depth()
@@ -279,7 +380,7 @@ static func depth_at(st: Variant, p: Vector3, w: Variant, margin := 0.05) -> flo
 ## Excavated trench segments as [a, b, depth] centre lines.
 func segments() -> Array:
 	var out := []
-	for st: Variant in world.structures:
+	for st in world.structures:
 		if st.gone or st.skind != StructureKind.TRENCH or st.trench_depth() <= 0.0:
 			continue
 		var seg := seg_of(st)
@@ -292,9 +393,12 @@ func segments() -> Array:
 	return out
 
 
+const RECESS_MIN := 5.0  # the shortest bay (m) with a recess
+
+
 ## Long bays have a rear recess, leaving the through route clear for passing.
 static func has_recess(st: Variant) -> bool:
-	return st.size.x >= 5.0 and st.eid % 3 == 0
+	return st.size.x >= RECESS_MIN and st.eid % 3 == 0
 
 
 ## What a rear recess holds: a dugout's entrance (the stairs down to a shelter
@@ -363,18 +467,19 @@ func _changed_area(segs: Array) -> Rect2:
 	return Rect2() if first else area
 
 
-# shortcut: edits rebuild the full network; split meshes into chunks if large construction sites hitch.
+## The network drawn afresh at once, if it has changed.
 func rebuild() -> void:
 	var segs := segments()
+	if not _to_make.is_empty() or _making != null:
+		_make_rest()
 	if not _changed(segs):
 		return
 	if _raster != null:
-		WorkerThreadPool.wait_for_task_completion(_raster_task)
+		ViewJobs.finish(_raster_task)
 		_raster = null
 	var raster := Raster.new(segs)
 	raster.run()
-	mask = raster.mask
-	_rebuilt(segs, raster.tiles)
+	_rebuilt(raster, true)
 
 
 ## Whether the network's segments differ from those last drawn (and noted so).
@@ -388,15 +493,56 @@ func _changed(segs: Array) -> bool:
 	return true
 
 
-## The new mask in place: uploaded, and the walls and floor built for it.
-func _rebuilt(segs: Array, tiles: Dictionary) -> void:
+## The new mask worked out: the systems that changed have their meshes made,
+## at once (`now`) or one a frame, and then it's all shown.
+func _rebuilt(done: Raster, now: bool) -> void:
+	mask = done.mask
+	_systems = done.systems
+	_prepare_depths()
+	for sys in _systems:
+		if not _drawn.has(sys.key):
+			_to_make.append(sys)
+	if now or _to_make.is_empty():
+		_make_rest()
+
+
+func _make_rest() -> void:
+	if _making != null:
+		_made_now()
+	while not _to_make.is_empty():
+		_make(_to_make.pop_back())
+	_show()
+
+
+## The system being made off the main thread: waited for, and put up.
+func _made_now() -> void:
+	ViewJobs.finish(_making_task)
+	_place(_making, _made_arrays)
+	_making = null
+	_made_arrays = {}
+
+
+## The new mask in place: uploaded, with the meshes made for it, and those of
+## the systems that are no more (or no longer as they were) taken away.
+func _show() -> void:
 	img = Image.create_from_data(int(N), int(N), false, Image.FORMAT_R8, mask)  # (new each time: the renderer's thread may still read the last)
+	var segs := []
+	var drawn := {}
+	for sys in _systems:
+		segs.append_array(sys.segs)
+		var kept: System = _drawn.get(sys.key, sys)
+		drawn[sys.key] = kept
+		for mi in kept.nodes:
+			mi.visible = true
+	for key: String in _drawn:
+		if not drawn.has(key):
+			for mi in (_drawn[key] as System).nodes:
+				mi.queue_free()
+	_drawn = drawn
 	var area := _changed_area(segs)
 	if world and world.phys:
 		world.phys.update_ground(mask, area)
 	tex.update(img)
-	floor_mi.visible = not segs.is_empty()
-	_build_meshes(tiles, segs)
 	if world.atmo:
 		world.atmo.set_trench_mask(tex)
 		if world.atmo.light_probes:
@@ -407,8 +553,9 @@ static func edge_erosion(p: Vector3) -> float:
 	return 0.07 * sin(p.x * 1.17 + sin(p.z * 0.83)) + 0.04 * sin(p.z * 4.1 + p.x * 2.3)
 
 
-## (a worker's, Raster) One segment drawn into `m`, and the tiles it touches noted.
-static func _raster_into(m: PackedByteArray, a: Vector3, b: Vector3, tiles: Dictionary) -> void:
+## (a worker's, Raster) One segment drawn into `m`, and the tiles it touches
+## noted. Returns the first of them.
+static func _raster_into(m: PackedByteArray, a: Vector3, b: Vector3, tiles: Dictionary) -> Vector2i:
 	var r := HALF_W * 2.0 + 0.5
 	var n := int(N)
 	var x0 := clampi(floori((minf(a.x, b.x) - r + MapDims.HALF) * RES), 0, int(N) - 1)
@@ -428,6 +575,7 @@ static func _raster_into(m: PackedByteArray, a: Vector3, b: Vector3, tiles: Dict
 	for tz in range(z0 >> 4, (z1 >> 4) + 1):
 		for tx in range(x0 >> 4, (x1 >> 4) + 1):
 			tiles[Vector2i(tx, tz)] = true
+	return Vector2i(x0 >> 4, z0 >> 4)
 
 
 func _inside(x: int, z: int) -> bool:
@@ -464,7 +612,8 @@ func _wp(x: float, z: float) -> Vector3:
 func _prepare_depths() -> void:
 	_depth_cache.clear()
 	_depth_shapes.clear()
-	for st: Variant in world.structures:
+	_depth_cells.clear()
+	for st in world.structures:
 		if st.gone or st.skind != StructureKind.TRENCH or st.trench_depth() <= 0.0:
 			continue
 		if world.has_view and st.model != null:
@@ -479,8 +628,17 @@ func _prepare_depths() -> void:
 		var bounds := Rect2(Vector2(ends[0].x, ends[0].z), Vector2.ZERO).expand(Vector2(ends[1].x, ends[1].z))
 		for point: Variant in recess:
 			bounds = bounds.expand(Vector2(point.x, point.z))
-		_depth_shapes[st.eid] = {"a": ends[0], "b": ends[1], "recess": recess, "bounds": bounds.grow(HALF_W + 0.31), "depth": st.trench_depth(),
+		_depth_shapes[st.eid] = {"a": ends[0], "b": ends[1], "recess": recess, "bounds": bounds.grow(HALF_W + 0.31), "depth": st.trench_depth(), "pos": st.position,
 			"axis": Basis(Vector3.UP, st.yaw) * Vector3.RIGHT, "half": st.size.x * 0.5, "joins": joins}
+	# (the world's trench squares as they stand now: the meshes are worked out
+	# off the main thread while the battle goes on changing the world's own)
+	for cell: Vector2i in world._trench_hash:
+		var ids: Array[int] = []
+		for st: Variant in world._trench_hash[cell]:
+			if is_instance_valid(st) and _depth_shapes.has(st.eid):
+				ids.append(st.eid)
+		if not ids.is_empty():
+			_depth_cells[cell] = ids
 
 
 func _draw_depth(p: Vector3, margin: float) -> float:
@@ -488,10 +646,8 @@ func _draw_depth(p: Vector3, margin: float) -> float:
 	if _depth_cache.has(key):
 		return _depth_cache[key]
 	var result := 0.0
-	for st: Variant in world._trenches_at(p):
-		if not _depth_shapes.has(st.eid):
-			continue
-		var shape: Dictionary = _depth_shapes[st.eid]
+	for eid: int in _depth_cells.get(Vector2i(floori(p.x / World.SCELL), floori(p.z / World.SCELL)), []):
+		var shape: Dictionary = _depth_shapes[eid]
 		if not (shape.bounds as Rect2).has_point(Vector2(p.x, p.z)):
 			continue
 		var distance := sd_seg(shape.a, shape.b, p)
@@ -500,7 +656,7 @@ func _draw_depth(p: Vector3, margin: float) -> float:
 		if distance >= -margin:
 			continue
 		var depth: float = shape.depth
-		var along: float = Defs.flat(p - st.position).dot(shape.axis)
+		var along: float = Defs.flat(p - (shape.pos as Vector3)).dot(shape.axis)
 		var half: float = shape.half
 		if absf(along) > half - 0.6:
 			var joined: float = shape.joins[0 if along < 0.0 else 1]
@@ -513,8 +669,16 @@ func _draw_depth(p: Vector3, margin: float) -> float:
 	return result
 
 
-func _build_meshes(tiles: Dictionary, segs: Array) -> void:
-	_prepare_depths()
+## A system's floor, walls, spoil and boards, out of sight until _show.
+func _make(sys: System) -> void:
+	_place(sys, _arrays_of(sys))
+
+
+## The meshes' arrays worked out (from the mask, the ground and the sections
+## as _prepare_depths noted them, nothing that changes meanwhile: so on a view
+## thread as the battle goes, see _step), by material: floor, wall, berm, board.
+func _arrays_of(sys: System) -> Dictionary:
+	var out := {}
 	var fst := SurfaceTool.new()
 	fst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var floors := 0
@@ -524,7 +688,7 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 	bst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var nw := 0
 	var contour := []
-	for t: Variant in tiles:
+	for t in sys.tiles:
 		var tx: int = t.x * TILE
 		var tz: int = t.y * TILE
 		for z in range(tz - 1, tz + TILE):
@@ -569,14 +733,16 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 	if nw > 0:
 		wst.index()
 		bst.index()
-	floor_mi.mesh = fst.commit() if floors > 0 else null
-	walls.mesh = wst.commit() if nw > 0 else null
-	berms.mesh = bst.commit() if nw > 0 else null
+	if floors > 0:
+		out.floor = fst.commit_to_arrays()
+	if nw > 0:
+		out.wall = wst.commit_to_arrays()
+		out.berm = bst.commit_to_arrays()
 	# Short slats follow the slope instead of bridging between segment endpoints.
 	var dst := SurfaceTool.new()
 	dst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var board_count := 0
-	for s: Variant in segs:
+	for s: Variant in sys.segs:
 		if s[2] < 1.0:
 			continue
 		var a: Vector3 = s[0]
@@ -609,7 +775,22 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 				_board(dst, q, [Vector2(0.02, 0), Vector2(0.02, span), Vector2(0.29, span), Vector2(0.29, 0)], 0.09)
 	if board_count > 0:
 		dst.index()
-	boards.mesh = dst.commit() if board_count > 0 else null
+		out.board = dst.commit_to_arrays()
+	return out
+
+
+## A system's meshes put up (hidden till _show), from _arrays_of.
+func _place(sys: System, arrays: Dictionary) -> void:
+	for part: String in ["floor", "wall", "berm", "board"]:
+		if not arrays.has(part):
+			continue
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays[part])
+		var mat: Material = {"floor": floor_mat, "wall": wall_mat, "berm": berm_mat, "board": board_mat}[part]
+		var mi := _mi(mat, mesh)
+		if part == "floor":
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sys.nodes.append(mi)
 
 
 func _board(dst: SurfaceTool, q: Array, uv: Array, thickness: float) -> void:

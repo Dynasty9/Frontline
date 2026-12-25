@@ -114,6 +114,8 @@ var rim: DirectionalLight3D
 var sky_mat: ShaderMaterial
 var _photo_sky: ShaderMaterial
 var ground_mat: ShaderMaterial
+## the ground's colour baked round the camera (Forward+): null where it's worked out every frame
+var ground_cache: Node3D  # GroundCache, where it runs (GpuPasses)
 var post_layer: CanvasLayer
 var post_rect: ColorRect
 var cam_attr: CameraAttributesPractical
@@ -245,7 +247,7 @@ func _make_noise() -> void:
 		job.call()
 		_take_backdrop(true)
 	else:
-		_backdrop_task = WorkerThreadPool.add_task(job, false, "The country beyond the map")
+		_backdrop_task = ViewJobs.add(job, "The country beyond the map")
 
 
 var _backdrop_task := -1
@@ -256,9 +258,9 @@ var _backdrop_img: Image
 ## since what comes next is drawn or baked from it).
 func _take_backdrop(wait: bool) -> void:
 	if _backdrop_task >= 0:
-		if not wait and not WorkerThreadPool.is_task_completed(_backdrop_task):
+		if not wait and not ViewJobs.is_done(_backdrop_task):
 			return
-		WorkerThreadPool.wait_for_task_completion(_backdrop_task)
+		ViewJobs.finish(_backdrop_task)
 		_backdrop_task = -1
 	if _backdrop_img != null:
 		backdrop_tex.set_image(_backdrop_img)
@@ -578,7 +580,7 @@ var _scenery_bake: SubViewport
 var _scenery_material: ShaderMaterial
 var _terrain_probe: ReflectionProbe
 var GROUND_HALF := MapDims.HALF + 8.0
-var GROUND_CHUNKS := ceili(GROUND_HALF * 2.0 / 64.0)
+var GROUND_CHUNKS := ceili(GROUND_HALF * 2.0 / WebDecals.CHUNK_MAX)  # (WebDecals.chunk_side follows these)
 ## Chunks a side in a distant block of ground (see _build_ground), and how far
 ## from the camera a block's middle must be for it to stand in for its chunks:
 ## far enough that none of them is near enough for its fine grid (a chunk's
@@ -882,7 +884,8 @@ func ground_shadow_trial(on: bool) -> void:
 func _build_ground(staged := false) -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground_mat = ShaderMaterial.new()
-	ground_mat.shader = CloudShadow.make(ground_source(), GROUND_FLAGS)
+	var cache := GpuPasses.ground_cache()
+	ground_mat.shader = CloudShadow.make(cache.with_defines(ground_source(), cache.defines()) if cache else ground_source(), GROUND_FLAGS)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
 	ground_mat.set_shader_parameter("biome_tex", biome_tex)
 	ground_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -911,7 +914,13 @@ func _build_ground(staged := false) -> void:
 	else:
 		_deform_tiles = TerrainTexture.new(Image.create(TerrainTexture.TILE, TerrainTexture.TILE, false, Image.FORMAT_RH))
 	deform_tex = _deform_tiles.texture
+	_deform_tiles.uploaded.connect(_deform_uploaded)
 	ground_mat.set_shader_parameter("deform_tex", deform_tex)
+	if cache:
+		ground_cache = cache.new()
+		ground_cache.name = "GroundCache"
+		add_child(ground_cache)
+		ground_cache.setup(ground_mat, cache.bake_source(CloudShadow.shader(ground_source(), GROUND_FLAGS, false)))
 	Mats.set_ground_maps(deform_tex, null)
 	_lod_min = 0 if int(Settings.get_v("lod")) >= 1 else 1
 	var cs := GROUND_HALF * 2.0 / GROUND_CHUNKS
@@ -985,8 +994,9 @@ func _build_ground(staged := false) -> void:
 	road_mat.set_shader_parameter("street_noise", Mats.noise_tex())
 	road_mat.set_shader_parameter("paving_surface", preload("res://assets/town/road_damaged_clean_surface.png"))
 	# see-through (its edges fade into the verges), so it draws with the smoke
-	# and fire: before them, or it paints over every blast on a road
-	road_mat.render_priority = -1
+	# and fire: before them, or it paints over every blast on a road (and under
+	# the paving, paint and oil laid on it: Mats.paving)
+	road_mat.render_priority = -4
 	road_mat.set_shader_parameter("trench_mask", _blank_mask)
 	road_mat.set_shader_parameter("deform_tex", deform_tex)
 	road_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
@@ -1272,9 +1282,11 @@ func apply_settings() -> void:
 	var sh := int(s.get_v("shadows"))
 	sun.shadow_enabled = sh > 0
 	# Blending the cascades filters the shadow in two of them for every pixel in
-	# the band where one hands over to the next, about 0.6 ms a frame at 1080p;
-	# below Ultra that hand-over is a line instead of a fade.
-	sun.directional_shadow_blend_splits = sh >= 3
+	# the band where one hands over to the next: 0.8 ms a frame at 1728x1080 on
+	# the Mac at Cinematic. Off at every level: with the cascades fitted to the
+	# view and soft-filtered, a film zooming 40 to 120 m through the hand-overs
+	# showed no line nor step in sharpness against the blended one.
+	sun.directional_shadow_blend_splits = false
 	match sh:
 		1:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -1288,17 +1300,22 @@ func apply_settings() -> void:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 			sun.directional_shadow_max_distance = 1200.0
 			sun.light_angular_distance = _sun_soft()
+	# (Ultra and Cinematic too take the sun's soft shadows at medium: the high
+	# filter's extra taps cost 0.9 ms a frame at 1728x1080 on the Mac, and its
+	# penumbrae, enlarged three times round trees, bushes, trenches and rocks,
+	# came out the same)
 	RenderingServer.directional_soft_shadow_filter_set_quality(
-		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][sh])
+		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sh])
 	# the cascades' own splits; the adaptive fit (_fit_shadows) moves them next frame
 	sun.directional_shadow_split_1 = 0.1
 	sun.directional_shadow_split_2 = 0.2
 	sun.directional_shadow_split_3 = 0.5
 	_fit_far = -1.0
 	if int(s.get_v("light_shadows")) > 0:
-		# soft shadows from the lights' own size (PCSS), as good as the sun's
+		# soft shadows from the lights' own size (PCSS)
+		var temporal := int(s.get_v("aa")) == 4 or int(s.get_v("upscaler")) == 2
 		RenderingServer.positional_soft_shadow_filter_set_quality(
-			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][sh])
+			[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][light_filter(sh, temporal)])
 	_light_shadows_t = 0.0
 	if _clock_on:
 		_clock_step = -INF  # (Physical sky, say, may have changed: the next step relights all of it)
@@ -1307,7 +1324,9 @@ func apply_settings() -> void:
 	_apply_cinematic()
 	passes.apply_ssgi()
 	passes.apply_contact()
-	RenderingServer.environment_set_volumetric_fog_volume_size(128 if sh >= 3 else 96, 96 if sh >= 3 else 64)
+	# (96 x 64 froxels at every level: 128 x 96 cost 0.8 ms a frame at 1728x1080
+	# on the Mac and the glow and haze round fires at dusk came out the same)
+	RenderingServer.environment_set_volumetric_fog_volume_size(96, 64)
 	post_layer.visible = s.get_v("post")
 	cam_attr.dof_blur_far_enabled = s.get_v("dof")
 	cam_attr.dof_blur_near_enabled = s.get_v("dof")
@@ -1854,10 +1873,29 @@ func base_exposure() -> float:
 	return float(_d.exposure) * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
+## A part of the dents and craters map is on the graphics card (TerrainTexture):
+## the ground's colour cache bakes it again, from the new map (told when it
+## was marked instead, a tile could be baked from the old one and keep it).
+func _deform_uploaded(rect: Rect2i) -> void:
+	if ground_cache:
+		# (deform cells to metres, and a cell over for the normals' reach)
+		var d := float(TerrainMap.DRES)
+		ground_cache.invalidate(Rect2(Vector2(rect.position) / d - Vector2.ONE * (MapDims.HALF + 1.0), Vector2(rect.size) / d + Vector2.ONE * 2.0))
+
+
 func _process(_dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
 	_ground_lod()
+	if ground_cache:
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			ground_cache.snow = maxf(snow_cover, 0.0)
+			var seen: Array[Plane] = []
+			seen.assign(cam.get_frustum())
+			var aim := cam.global_position - cam.global_basis.z * 60.0
+			ground_cache.step(cam.global_position, -cam.global_basis.z, seen, world.ground_y(aim) if world else 0.0,
+				2.0 * tan(deg_to_rad(cam.fov) * 0.5) / maxf(get_viewport().get_visible_rect().size.y, 1.0))
 	if _vc_on:
 		_vclouds_step(_dt)
 	if world:
@@ -2017,7 +2055,12 @@ func _view_process(_dt: float) -> void:
 	if window_lights:
 		window_lights.tick(real_dt)
 	passes.tick(real_dt)
-	if not Settings.get_v("dof"):
+	# (that softness is for looking down on the battle: through a man's own eyes
+	# it would blur the rifle in his hands and the dials in front of him)
+	var soft: bool = Settings.get_v("dof") and not FogView.in_person(world)
+	cam_attr.dof_blur_far_enabled = soft
+	cam_attr.dof_blur_near_enabled = soft
+	if not soft:
 		return
 	# a gentle depth of field about the camera's target: the far blur begins
 	# well behind it and comes in slowly, so the middle distance stays sharp
@@ -2035,6 +2078,7 @@ func _view_process(_dt: float) -> void:
 ## The sun's shadow reach for each Shadow quality (as apply_settings sets it).
 const SHADOW_REACH := [0.0, 140.0, 800.0, 1200.0]
 var _fit_far := -1.0  # the reach the adaptive fit last set (-1: not fitted)
+var _fit_person := false  # and whether that was for someone's own eyes
 
 
 ## Adaptive shadows: the sun's cascades are fitted to the ground the camera can
@@ -2052,10 +2096,12 @@ func _fit_shadows() -> void:
 	if sh <= 0 or not bool(Settings.get_v("shadow_fit")) or world.cam == null or world.cam.cam == null:
 		return
 	var peak := world.terrain.landform.peak if world.terrain else 0.0
-	var fit := fit_cascades(world.cam.cam, world.cam.focus_pos.y, peak, SHADOW_REACH[clampi(sh, 0, 3)], 4 if sh >= 2 else 2)
-	if absf(fit[0] - _fit_far) < 0.01:
+	var person := FogView.in_person(world)
+	var fit := fit_cascades(world.cam.cam, world.cam.focus_pos.y, peak, SHADOW_REACH[clampi(sh, 0, 3)], 4 if sh >= 2 else 2, person)
+	if absf(fit[0] - _fit_far) < 0.01 and person == _fit_person:
 		return
 	_fit_far = fit[0]
+	_fit_person = person
 	sun.directional_shadow_max_distance = fit[0]
 	sun.directional_shadow_split_1 = fit[1]
 	if fit.size() > 2:
@@ -2064,8 +2110,11 @@ func _fit_shadows() -> void:
 
 
 ## [reach, split 1, (split 2, split 3)] for a camera looking at ground at
-## focus_y, on a map whose highest ground stands peak metres up.
-static func fit_cascades(c: Camera3D, focus_y: float, peak: float, reach: float, count: int) -> PackedFloat32Array:
+## focus_y, on a map whose highest ground stands peak metres up. Seen by a
+## `person` down there, his own hands and the dashboard are the nearest things
+## to him, so the first of them stays close round him: shared out over the
+## whole view, one texel of it was wider than his hand.
+static func fit_cascades(c: Camera3D, focus_y: float, peak: float, reach: float, count: int, person := false) -> PackedFloat32Array:
 	var size := c.get_viewport().get_visible_rect().size
 	var fwd := -c.global_transform.basis.z
 	# the far edge measured to below the focus (valleys beyond it are lower), the
@@ -2087,11 +2136,25 @@ static func fit_cascades(c: Camera3D, focus_y: float, peak: float, reach: float,
 	far = clampf(far * 1.25, 30.0, reach)
 	far = minf(reach, pow(1.1, ceilf(log(far) / log(1.1))))
 	var out := PackedFloat32Array([far])
-	var n := clampf(near * 0.6, 1.0, far * 0.3)
+	var n := 1.0 if person else clampf(near * 0.6, 1.0, far * 0.3)
+	var even := 0.05 if person else 0.3  # how near to equal shares, against each a multiple of the last
 	for i in range(1, count):
 		var f := float(i) / float(count)
-		out.append(lerpf(n + (far - n) * f, n * pow(far / n, f), 0.7) / far)
+		out.append(lerpf(n + (far - n) * f, n * pow(far / n, f), 1.0 - even) / far)
 	return out
+
+
+## How finely the fires' and flares' soft shadows are filtered (0 hard ..
+## 3 soft high), for the sun's shadow quality `sh`. Their penumbra is sampled
+## afresh in a turning pattern every frame; with a temporal resolve (FSR 2 or
+## TAA) the frames blend it smooth, so the fewest samples look the same as the
+## most (a fire's light flickers anyway), and with up to six lights lending
+## shadows the high filter cost 3 ms of a night battle's frame on an M4 Pro.
+## Without one, the samples are all there is, and it follows the sun's.
+static func light_filter(sh: int, temporal: bool) -> int:
+	if sh <= 0:
+		return 0
+	return 1 if temporal else sh
 
 
 ## Lights that may throw shadows (explosions, muzzle flashes, fires, flares,
@@ -2766,7 +2829,21 @@ func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
 
 
 ## The mesh of a kind of road's ribbons, from RoadRibbons.road_arrays.
+## In the browser it's tiles, one per ground chunk, under an empty holder:
+## Compatibility draws at most 8 scorch marks on an instance, and one across
+## the map showed only 8 on every road there was (WebDecals).
 func road_mesh(arrays: Array, team: int) -> MeshInstance3D:
+	var mi := _road_piece(arrays, team)
+	if WebDecals.compat and not WebDecals.off and not arrays.is_empty():
+		mi.mesh = null
+		for tile in RoadRibbons.split_by_chunk(arrays):
+			var piece := _road_piece(tile, team)
+			piece.add_to_group(WebDecals.ROAD_TILES)
+			mi.add_child(piece)
+	return mi
+
+
+func _road_piece(arrays: Array, team: int) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	if not arrays.is_empty():
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

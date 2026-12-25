@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/squad-threat-search.md",
+  "summary": "Squads spend less time choosing which nearby threats to watch.",
+  "medium": "text",
+  "stage": "Headless combat with 500 soldiers and a separate timed search over 12 to 256 contacts.",
+  "rationale": "The soldiers watch the same places in the same order. Only the time spent choosing them changes.",
+  "source_ref": "8ffd9a312b8b87ca5829222c7f24f33401f93f2e",
+  "sources": [],
+  "output": null
+}

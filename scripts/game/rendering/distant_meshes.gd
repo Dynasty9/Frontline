@@ -113,29 +113,30 @@ static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dict
 	if known != null:
 		return {"key": key, "mesh": known}
 	var importer := ImporterMesh.new()
-	var arrays := _distant_arrays(groups)
+	var parts := _distant_parts(groups)
 	if OS.has_feature("web"):
-		_make_distant(arrays, importer, distant_material(), unit_normals)  # (no threads in a browser)
+		_make_distant(_assemble(parts), importer, distant_material(), unit_normals)  # (no threads in a browser)
 		return {"key": key, "mesh": _keep_baked(key, importer)}
-	# (the task touches nothing but its own arrays and importer: see AGENTS.md on workers)
+	# (the task touches nothing but its own parts and importer: see AGENTS.md on workers)
 	# (its mesh made here and only filled on the worker, as MeshJob's)
-	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant_mesh.bind(arrays, importer, distant_material(), unit_normals, ArrayMesh.new()), false, "distant mesh")}
+	return {"key": key, "importer": importer, "task": ViewJobs.add(_make_distant_mesh.bind(parts, importer, distant_material(), unit_normals, ArrayMesh.new()), "distant mesh")}
 
 
-## _make_distant, and its mesh made there too (the importer keeps it, so
-## bake_result only picks it up): made on the main thread, a tank's was 4-6 ms.
-static func _make_distant_mesh(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals: bool, into: ArrayMesh) -> void:
-	_make_distant(arrays, importer, material, unit_normals)
+## The parts put together, _make_distant, and its mesh made there too (the
+## importer keeps it, so bake_result only picks it up): made on the main
+## thread, a tank's was 4-6 ms.
+static func _make_distant_mesh(parts: DistantParts, importer: ImporterMesh, material: ShaderMaterial, unit_normals: bool, into: ArrayMesh) -> void:
+	_make_distant(_assemble(parts), importer, material, unit_normals)
 	importer.get_mesh(into)
 
 
 static func bake_done(job: Dictionary) -> bool:
-	return job.has("mesh") or WorkerThreadPool.is_task_completed(int(job.task))
+	return job.has("mesh") or ViewJobs.is_done(int(job.task))
 
 
 static func bake_result(job: Dictionary) -> ArrayMesh:
 	if not job.has("mesh"):
-		WorkerThreadPool.wait_for_task_completion(int(job.task))
+		ViewJobs.finish(int(job.task))
 		job["mesh"] = _keep_baked(job.key, job.importer)
 	return job.mesh
 
@@ -162,12 +163,17 @@ static func _keep_baked(key: PackedInt64Array, importer: ImporterMesh) -> ArrayM
 
 ## The groups as one surface, each in its material's own colour.
 static func _distant_arrays(groups: Dictionary) -> Array:
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
+	return _assemble(_distant_parts(groups))
+
+
+## What each group gives the surface, read on the main thread: its vertices,
+## normals and tints, and the paint they're multiplied by and the dirt added
+## (read from its material). Putting them together (_assemble) is a pass over
+## every vertex in script, 2 to 3 ms for a man's pose, so bake_groups_later
+## leaves that to its worker.
+static func _distant_parts(groups: Dictionary) -> DistantParts:
+	var parts := DistantParts.new()
 	for group: Dictionary in groups.values():
-		vertices.append_array(group.v)
-		normals.append_array(group.n)
 		var material: ShaderMaterial = group.mat
 		var base: Color = material.get_shader_parameter("col_a")
 		if int(material.get_shader_parameter("pattern")) == MaterialPresets.CAMO:
@@ -184,12 +190,32 @@ static func _distant_arrays(groups: Dictionary) -> Array:
 		# (a vehicle part's mud and dust: the paint shows through by `keep`,
 		# under what the dirt adds)
 		var dirt := _distant_dirt(group, material)
-		var keep: float = scale * float(dirt[0])
-		var add: Color = dirt[1]
+		parts.vertices.append(group.v)
+		parts.normals.append(group.n)
+		parts.tints.append(group.c)
+		parts.base.append(base)
+		parts.keep.append(scale * float(dirt[0]))
+		parts.add.append(dirt[1])
+		Mats.breathe()
+	return parts
+
+
+## The parts as one surface's arrays. Typed values only, as it runs on workers
+## side by side (AGENTS.md, worker threads).
+static func _assemble(parts: DistantParts) -> Array:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	for g: int in parts.vertices.size():
+		vertices.append_array(parts.vertices[g])
+		normals.append_array(parts.normals[g])
+		var base: Color = parts.base[g]
+		var keep: float = parts.keep[g]
+		var add: Color = parts.add[g]
 		var at := colors.size()
-		var tints: PackedColorArray = group.c
+		var tints: PackedColorArray = parts.tints[g]
 		colors.resize(at + tints.size())
-		for i in tints.size():
+		for i: int in tints.size():
 			var tint := tints[i]
 			colors[at + i] = Color(base.r * tint.r * keep + add.r, base.g * tint.g * keep + add.g, base.b * tint.b * keep + add.b, 1.0)
 			if i & 2047 == 2047:
@@ -201,6 +227,17 @@ static func _distant_arrays(groups: Dictionary) -> Array:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	return arrays
+
+
+## A distant mesh's groups as read on the main thread (_distant_parts), one
+## entry per group in each array.
+class DistantParts:
+	var vertices: Array[PackedVector3Array] = []
+	var normals: Array[PackedVector3Array] = []
+	var tints: Array[PackedColorArray] = []
+	var base := PackedColorArray()
+	var keep := PackedFloat64Array()
+	var add := PackedColorArray()
 
 
 ## A vehicle part's mud and dust (see the surface shader's surface_mud) in its

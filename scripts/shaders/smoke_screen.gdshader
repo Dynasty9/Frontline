@@ -65,7 +65,12 @@ void fragment() {
 	float clipped = abs(surface.w) > 0.00001 ? max(0.0, (exit_view.z - surface.z / surface.w) / view_ray.z) : 0.0;
 	if (clipped >= back) discard;
 	float stride = (back - clipped) / 18.0;
-	vec3 p = end - ray * (back - 0.5 * stride);
+	// (each pixel starts its steps at its own point along the first one: from
+	// one start for all, the eighteen steps showed as rings through the smoke
+	// where they crossed its edges together; scattered, they blend into a fine
+	// grain that the picture's smoothing takes out)
+	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	vec3 p = end - ray * (back - jitter * stride);
 	float opacity = 0.0;
 	vec3 color = vec3(0.0);
 	for (int i = 0; i < 18; i++) {

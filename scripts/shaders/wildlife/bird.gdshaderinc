@@ -34,11 +34,20 @@ const float WING_CRANE = 0.894;
 // markings; 1 further: markings, no grain; 0 far: plain colours)
 uniform int detail = 2;
 
+// a bird with its plumage painted on (PaintedBirds; part 7): its kind's skins,
+// which of them each species wears (-1: none, the palette's plain colours), the
+// height of its shoulders, and how far its body tips forward to fly level
+uniform sampler2DArray skins : source_color, filter_linear_mipmap, repeat_disable;
+uniform int skin_of[16];
+uniform float shoulder = 0.0;
+uniform float level_out = 0.0;
+
 varying vec3 col;
 varying vec3 lp;  // where on the bird, as modelled (for the feathers' grain)
 varying vec3 mp;  // (the same, unscaled and unfolded: for a drake's markings)
 varying float pt;  // the part
 varying float spf;  // the species
+varying vec3 skin;  // a painted bird: where on its picture, and which (below 0: not painted)
 varying float mnz;  // (which way the surface faced, as modelled: forward or back)
 
 float hash(vec3 p) {
@@ -61,6 +70,8 @@ void vertex() {
 	mnz = NORMAL.z;
 	int species = clamp(int(INSTANCE_CUSTOM.g * 16.0 + 0.5), 0, 15);
 	float aloft = 1.0 - INSTANCE_CUSTOM.b;
+	bool painted = UV2.y > 0.8;
+	skin = vec3(UV, painted ? float(skin_of[species]) : -1.0);
 	if (species >= 12 && species <= 14) {
 		// a wader: in the air its long legs trail straight out behind (UV y the
 		// hip's height); a heron draws its neck back onto its shoulders, a crane
@@ -86,7 +97,17 @@ void vertex() {
 			VERTEX.y = at.x;
 			VERTEX.z = at.y;
 		}
-	} else {
+	} else if (painted) {
+		// (level and legs up as soon as it leaves the ground, and still so in the
+		// moments a small bird bounds along with its wings shut)
+		float up = min(aloft * 8.0, 1.0);
+		VERTEX.y += UV2.x * up - shoulder;
+		float c = cos(level_out * up);
+		float s = sin(level_out * up);
+		VERTEX.yz = vec2(VERTEX.y * c + VERTEX.z * s, VERTEX.z * c - VERTEX.y * s);
+		NORMAL.yz = vec2(NORMAL.y * c + NORMAL.z * s, NORMAL.z * c - NORMAL.y * s);
+		VERTEX.y += shoulder;
+	} else if (UV2.x < 0.5) {
 		// the legs: stood on, on the ground; drawn up into the feathers in the air
 		VERTEX.y += UV.y * aloft;
 	}
@@ -106,17 +127,20 @@ void vertex() {
 		float c = cos(th);
 		float s = sin(th);
 		// (about the shoulder: a wader's stands high above its feet)
-		float pivot = species == 12 ? WING_CRANE : (species == 13 || species == 14 ? WING_HERON : 0.0);
+		float pivot = species == 12 ? WING_CRANE : (species == 13 || species == 14 ? WING_HERON : shoulder);
 		VERTEX.y -= pivot;
 		VERTEX.xy = vec2(VERTEX.x * c - VERTEX.y * s, VERTEX.x * s + VERTEX.y * c);
+		if (UV2.x < 0.9) {
+			VERTEX *= 1.0 - fold;  // (a painted bird has its shut wings painted on)
+		}
 		VERTEX.y += pivot;
 		NORMAL.xy = vec2(NORMAL.x * c - NORMAL.y * s, NORMAL.x * s + NORMAL.y * c);
 	}
 	int sp = species;  // (Wildlife.BIRD_ROWS a row)
-	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
+	int part = painted ? 0 : clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
 	// (the back shades into the breast round the sides, not at a line)
 	col = part <= 1 && UV2.x < 0.5 ? mix(PAL[sp * 6 + 1], PAL[sp * 6], smoothstep(-0.5, 0.35, NORMAL.y)) : PAL[sp * 6 + part];
-	pt = float(part);
+	pt = painted ? 7.0 : float(part);
 	spf = float(sp);
 }
 
@@ -188,6 +212,9 @@ void fragment() {
 		n = vnoise(lp) * 0.6 + vnoise(lp * 2.7) * 0.4;
 	}
 	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2)) * (0.88 + 0.24 * n);
+	if (skin.z > -0.5) {
+		ALBEDO = texture(skins, skin).rgb;
+	}
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.35;
 	RIM = 0.3;

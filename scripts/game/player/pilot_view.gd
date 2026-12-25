@@ -22,6 +22,11 @@ extends Node
 ## than lifting its whole weight over every crest, and a crewman's head or a
 ## stabilised sight soaks up what's left, so he feels the ground go by without
 ## the view being thrown about by it.
+##
+## From the seat he's inside a modelled cab (`VehicleInterior`) that goes with
+## the hull: it pitches, leans and shakes, and his head goes part of the way
+## with it (`HEAD_TILT`). His own gun and shells landing near knock the view
+## (`jolt`), unless the shake is switched off in Settings.
 
 const OUTSIDE := &"Outside"
 const SEAT := &"Seat"
@@ -59,6 +64,11 @@ var _hull_yaw := 0.0
 var _still_t := 0.0  # since the mouse last moved (s)
 var _ride_y := NAN  # the height the camera rides the hull at (`_ride`); NAN: not yet
 var _ride_vy := 0.0  # and how fast it's moving (m/s)
+## The cab round him in the seat (null: he sits in the open, or hasn't been in the seat yet).
+var interior: VehicleInterior
+var _jolt := Vector3.ZERO  # how far the view is knocked off his line (pitch, yaw, roll, rad), springing back
+var _jolt_v := Vector3.ZERO
+var _shiver := 0.0  # the engine's clock
 ## The controls card (the help key): every key this vehicle answers to.
 var card := false
 ## The sight's line as he sees it down this view (where his eye is, which way
@@ -141,10 +151,13 @@ func enter(vehicle: Vehicle) -> void:
 	_still_t = 0.0
 	test_hold = {}
 	_ride_y = NAN
+	_jolt = Vector3.ZERO
+	_jolt_v = Vector3.ZERO
 	_hull_yaw = v.rotation.y
 	_saved = take_camera(world)
 	hud = PilotHud.make(self)
 	add_child(hud)
+	VehicleInterior.prepare(v)
 	set_process(true)
 	set_process_unhandled_input(true)
 	_place()
@@ -158,6 +171,9 @@ func leave() -> void:
 	if hud:
 		hud.queue_free()
 		hud = null
+	if interior:
+		interior.queue_free()
+		interior = null
 	Sfx.cabin_listening(false)
 	var was := v
 	v = null
@@ -173,7 +189,7 @@ func _typing() -> bool:
 
 
 func _process(dt: float) -> void:
-	if v == null or not is_instance_valid(v) or not v.is_inside_tree():
+	if not is_instance_valid(v) or not v.is_inside_tree():
 		return
 	if world.winner >= 0:
 		# the battle's over: out of the seat, for the end of it to be seen
@@ -488,6 +504,80 @@ static func smooth_damp(at: float, vel: float, to: float, lag: float, dt: float)
 	return Vector2(to + (off + pull) * e, (vel - w * pull) * e)
 
 
+const HEAD_TILT := 0.6  # how much of the hull's tilt a driver's head goes with
+const SEAT_FOV := 78.0  # wide enough for the dials to be in the foot of the view with his eyes on the road
+const JOLT_SPRING := 190.0
+const JOLT_DAMP := 15.0
+const JOLT_MOST := Vector3(0.12, 0.06, 0.07)
+
+
+## Knocks the view: `by` is how hard, as (pitch, yaw, roll) in rad/s.
+func jolt(by: Vector3) -> void:
+	if Settings.get_v("shake"):
+		_jolt_v += by
+
+
+## Her own gun has gone, along `dir`: the hull is driven back under him.
+func gun_fired(dir: Vector3) -> void:
+	var off := wrapf(bearing(dir).x - v.rotation.y, -PI, PI)
+	jolt(Vector3(cos(off) * 1.0, 0.0, sin(off) * 0.7) * (0.5 if view_name() == SIGHT else 1.0))
+
+
+## Something has burst at `p` (`size` as Fx.explosion has it): behind armour a
+## near one is a slam through the hull, further off nothing.
+func blast_near(p: Vector3, size: float) -> void:
+	if view_name() == OUTSIDE:
+		return
+	var from := v.position - p
+	var reach := 6.0 + 9.0 * size
+	var near := 1.0 - from.length() / reach
+	if near <= 0.0:
+		return
+	var hard := pow(near, 1.3) * clampf(size, 0.4, 1.6) * (0.6 if v.weight() >= 2 else 1.0)
+	var away := Basis(Vector3.UP, -v.rotation.y) * Defs.flat(from).normalized()
+	jolt(Vector3(-away.z * 0.9 + 0.5, away.x * 0.4, -away.x * 1.0) * hard * 1.6)
+
+
+## The knocks springing back, and in the seat the engine and the road felt
+## through it: how far the view is off his line this frame.
+func _shaken(dt: float) -> Vector3:
+	if dt > 0.0:
+		# (in steps short enough for the spring at any frame rate)
+		var steps := ceili(dt / 0.01)
+		var h := minf(dt, 0.1) / steps
+		for i in steps:
+			_jolt_v += (-_jolt * JOLT_SPRING - _jolt_v * JOLT_DAMP) * h
+			_jolt += _jolt_v * h
+		_jolt = _jolt.clamp(-JOLT_MOST, JOLT_MOST)
+	if view_name() != SEAT or not Settings.get_v("shake"):
+		return _jolt
+	var way := clampf(Defs.flat(v.velocity).length() / 10.0 if v.is_heli() else absf(v.speed) / 10.0, 0.0, 1.0)
+	_shiver += dt * (1.0 + way * 0.6)
+	var much := (0.0007 + 0.0016 * way) * (1.5 if v.is_tracked() else 1.0)
+	return _jolt + Vector3(sin(_shiver * 71.0) + sin(_shiver * 43.0), sin(_shiver * 37.0) * 0.5, sin(_shiver * 59.0) * 0.8) * much
+
+
+## How the hull lies this frame: her own bearing with the pitch and lean of
+## her springs, her flight or the swell, as she's drawn.
+func _hull_lie() -> Basis:
+	var lie := v.global_transform.basis
+	return (lie * v.model.transform.basis if v.model else lie).orthonormalized()
+
+
+## Sits him in the cab: the interior made the first time he takes the seat, and
+## put round his `eye`, lying as the hull does.
+func _seat_cab(eye: Vector3, lie: Basis, dt: float) -> void:
+	if interior == null:
+		var worn: SkinnedRifleman = pilot.body.model.skinned if is_instance_valid(pilot.body) and pilot.body.model != null else null
+		interior = VehicleInterior.make(v, hud, worn, world.cam.cam)
+		if interior == null:
+			return
+		add_child(interior)
+	interior.visible = true
+	interior.global_transform = Transform3D(lie, eye)
+	interior.tick(dt, pilot.controls)
+
+
 func _place(dt := 0.0) -> void:
 	var cam := world.cam.cam
 	var at := drawn()
@@ -499,13 +589,30 @@ func _place(dt := 0.0) -> void:
 	var roll := 0.0
 	var fov := clampf(float(Settings.get_v("fov")), 35.0, 75.0)
 	var inside := false
+	var lean := Basis.IDENTITY  # his head going with the hull
+	var shaken := _shaken(dt)
 	match view_name():
 		SEAT:
 			# the driver's, pilot's or coxswain's head, free to look about
-			eye = at * Vector3(0.0, size.y * 0.8, -size.z * (0.3 if v.is_heli() else 0.2))
-			roll = v.flight_roll if v.is_heli() else 0.0
-			fov = 70.0
+			var cab := VehicleInterior.cab_of(v)
+			var lie := _hull_lie()
+			var left := -float(VehicleInterior.CABS[cab]["seat"]) if cab != "" else 0.0
+			var seat := Vector3(left, size.y * 0.8, -size.z * (0.3 if v.is_heli() else 0.2))
+			eye = at.origin + (lie if cab != "" else at.basis) * seat
+			fov = 70.0 if cab == "" else SEAT_FOV
 			inside = true
+			if v.is_heli():
+				# (his head banks with her, but he keeps his eyes on the horizon
+				# as she noses over: the cockpit dips away in front of him, half as
+				# far as she does, or it would hide the view as she slows)
+				roll = v.flight_roll
+				lie = v.global_transform.basis.orthonormalized() * Basis.from_euler(Vector3(v.model.rotation.x * 0.5, 0.0, v.model.rotation.z)) if v.model else lie
+			elif cab != "":
+				var level := Basis(Vector3.UP, v.rotation.y)
+				lean = Basis.IDENTITY.slerp((lie * level.inverse()).orthonormalized(), HEAD_TILT)
+				dir = lean * dir
+			if cab != "":
+				_seat_cab(eye, lie, dt)
 		SIGHT:
 			# down the gun: what it points at is what he sees
 			dir = v.pilot_aim_dir()
@@ -526,12 +633,14 @@ func _place(dt := 0.0) -> void:
 	sight_dir = aim if view_name() == SIGHT else dir
 	if lays():
 		sight_range = ranged(sight_from, sight_dir)
-	var look_at := Basis.looking_at(dir, Vector3.UP)
+	if interior and view_name() != SEAT:
+		interior.visible = false
+	var look_at := Basis.looking_at(dir, lean.y)
 	if roll != 0.0:
 		look_at = look_at * Basis(Vector3.BACK, roll)
-	cam.global_transform = Transform3D(look_at, eye)
+	cam.global_transform = Transform3D(look_at * Basis.from_euler(shaken), eye)
 	cam.fov = fov
-	cam.near = 0.1 if inside else float(_saved.get("near", 0.5))
+	cam.near = 0.05 if inside else float(_saved.get("near", 0.5))
 	if v.model and v.model.visible == inside:
 		# (from inside, the hull would only be the backs of its own plates)
 		v.model.visible = not inside

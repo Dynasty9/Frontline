@@ -147,6 +147,15 @@ func part(mesh: Mesh, kind: String, xf: Transform3D, col: Variant = null, shadow
 	Mats.apply(mi, kind, tint)
 
 
+## A model baked to triangles (BakedParts), each thing it's made of dressed
+## by `looks`: {what: [surface, colour]}.
+func model(path: String, looks: Dictionary, xf := Transform3D.IDENTITY, shadow := true) -> void:
+	var parts := BakedParts.of(path)
+	for made_of: String in parts:
+		var look: Array = looks[made_of]
+		part(parts[made_of], look[0], xf, look[1], shadow)
+
+
 ## A mesh under a material of its own rather than a surface preset (leaf
 ## cards: flowers in a window box), tinted to `col`.
 func part_with(mesh: Mesh, mat: ShaderMaterial, xf: Transform3D, col: Color, shadow := true) -> void:
@@ -178,6 +187,15 @@ func shaded_part(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArr
 	arrays[Mesh.ARRAY_NORMAL] = n
 	arrays[Mesh.ARRAY_COLOR] = c
 	part_with(MeshArrays.kept_mesh(arrays, true), Mats.vc_variant(Mats.get_mat(kind)), xf, Color(1, 1, 1), false)
+
+
+## Tint `t` (sRGB) as a shaded_part's vertex colour holds it: linear light
+## outside the browser, scaled down by Mats.VC_K for the material to restore,
+## and made as the renderer stores it, `alpha` riding along.
+static func shade_color(t: Color, alpha := 1.0) -> Color:
+	if not Mats.per_material:
+		t = t.srgb_to_linear()
+	return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K, alpha))
 
 
 ## A box with chamfered edges (Res.box), centred on `p`.

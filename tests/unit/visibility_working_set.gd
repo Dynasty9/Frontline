@@ -13,6 +13,10 @@ class Observer extends Soldier:
 
 class Sight extends Combat:
 	var checks := 0
+	func _init(w: World) -> void:
+		super(w)
+		_sight = null  # (a look round asks can_see_from, below, of each thing)
+
 	func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
 		assert(eye == Vector3(2, 1, 3) and ex.is_empty())
 		checks += 1
@@ -81,20 +85,36 @@ func test_visibility_working_sets_preserve_smoke_lifecycle_and_scan() -> void:
 	w.free()
 
 
-func test_shared_observer_footprints_keep_eye_order_and_day_and_night_ranges() -> void:
+func test_eyes_on_one_spot_keep_their_order_and_day_and_night_ranges() -> void:
 	var w := World.new()
+	w.terrain = TerrainMap.new(w)
 	var rules := Rules.new(w)
-	var cells := {Vector2i(-1, -1): [], Vector2i.ZERO: [], Vector2i(2, 2): []}
-	var footprints := {}
-	var first := Vector3(0, 2, 0)
-	var second := Vector3(0, 4, 0)
+	w.rules = rules
+	w.flares = Flares.new(w)
+	w.time = 100.0
+	w.dark = true
 	var r := Rules.VC
-	rules._add_obs(cells, footprints, first, r, 0.5)
-	rules._add_obs(cells, footprints, second, r)
-	assert(footprints.size() == 1 and cells.size() == 3)
-	var expected := [[first, r * r, r * r * 0.25], [second, r * r, r * r]]
-	assert(cells[Vector2i(-1, -1)] == expected and cells[Vector2i.ZERO] == expected)
-	assert(cells[Vector2i(2, 2)].is_empty())
+	var first := Vector4(0, 2, 0, r)  # (half as far in the dark)
+	var second := Vector4(0, 4, 0, r)
+	# in the first eye's reach in the dark, past it, the same having just fired, and past both
+	var men: Array[Entity] = []
+	for x: float in [r * 0.4, r * 0.75, r * 0.75, r * 1.1]:
+		var s := Soldier.new()
+		s.world = w
+		s.team = 1
+		s.position = Vector3(x, 0, 0)
+		men.append(s)
+	(men[2] as Soldier).last_shot_t = w.time
+	rules._look_at(men)
+	var seen := func(eyes: Array, nights: Array) -> Array:
+		return Array(rules._seen_by(0, PackedVector4Array(eyes), PackedFloat64Array(nights)))
+	eq(seen.call([first], [0.5]), [1, 0, 2, 0], "the first eye alone: half its reach, but for a man who fired")
+	eq(seen.call([second], [1.0]), [1, 1, 1, 0], "the second alone: all its reach")
+	eq(seen.call([first, second], [0.5, 1.0]), [1, 1, 2, 0], "both: the first is asked first")
+	eq(seen.call([second, first], [1.0, 0.5]), [1, 1, 1, 0], "and so is the second, put first")
+	eq(seen.call([first], []), [1, 1, 1, 0], "by day: all its reach")
+	for m in men:
+		m.free()
 	w.free()
 
 
@@ -146,4 +166,51 @@ func test_fog_shading_fades_out_through_the_commanders_eyes() -> void:
 	s.free()
 	cv.free()
 	p.free()
+	w.free()
+
+
+class Reports extends Rules:
+	var observations: Array[PackedByteArray] = [PackedByteArray(), PackedByteArray()]
+
+	func _seen_by(t: int, _eyes: PackedVector4Array, _nights: PackedFloat64Array) -> PackedByteArray:
+		return observations[t]
+
+
+func test_soldier_masks_and_intel_follow_the_individual_reports() -> void:
+	var w := World.new()
+	w.has_view = false
+	w.flares = Flares.new(w)
+	var rules := Reports.new(w)
+	var reference_rules := Rules.new(w)
+	for i in 36:
+		var s := Soldier.new()
+		s.world = w
+		s.team = i % 3 - 1
+		s.eid = i + 1
+		s.life = [Soldier.Life.ALIVE, Soldier.Life.HIDDEN, Soldier.Life.DOWNED, Soldier.Life.DEAD][i / 9]
+		w.add_child(s)
+		w.soldiers.append(s)
+		for t in 2:
+			rules.observations[t].append(0 if s.team == t else (i / 3) % 3)
+	for turn in 2:
+		w.time += 1.0
+		var expected := []
+		for i in w.soldiers.size():
+			var s := w.soldiers[i]
+			s.position.x += 1.0
+			var before := s.vis_mask
+			s.net_dirty = false
+			reference_rules._vis_ent(s, rules.observations[0][i], rules.observations[1][i])
+			expected.append([s.vis_mask, s.net_dirty])
+			s.vis_mask = before
+			s.net_dirty = false
+		var stats := w.stats.duplicate()
+		w.stats.clear()
+		rules._visibility()
+		eq(w.stats, stats, "the same sightings in the dark")
+		w.stats.clear()
+		eq(rules.sighted, reference_rules.sighted, "same intel after turn %d" % turn)
+		for i in w.soldiers.size():
+			var s := w.soldiers[i]
+			eq([s.vis_mask, s.net_dirty], expected[i], "same mask and replication for %d" % i)
 	w.free()

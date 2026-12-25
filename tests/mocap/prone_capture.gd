@@ -11,5 +11,5 @@ func _physics_process(dt: float) -> void:
 	camera.position = Vector3(-3, 1.5, -3.3)
 	camera.look_at(Vector3(0, 0.65, 0))
 	if time > 5.0:
-		print("PRONE CAPTURE head=", soldier.joint("Head").origin, " hips=", soldier.joint("Hips").origin, " length=", soldier.native_player.get_animation(CLIP).length)
+		print("PRONE CAPTURE head=", soldier.joint("Head").origin, " hips=", soldier.joint("Hips").origin, " length=", soldier.native_clips.get_animation(CLIP).length)
 		get_tree().quit()

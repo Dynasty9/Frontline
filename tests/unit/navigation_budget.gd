@@ -69,6 +69,12 @@ func test_navigation_connects_clusters_shares_corridors_and_keeps_routes() -> vo
 	nav.request_path(unit, to, false, -1, 0.0, func(p: PackedVector3Array) -> void: delivered.append(p))
 	nav.process_paths()
 	check(delivered.is_empty(), "Orders must wait for a rebuilding graph")
+	# (and while it stays unrepaired, the search isn't made again every tick:
+	# after 1, 2, 4, 8 and 16 ticks, not 40 times)
+	for i in 40:
+		nav.process_paths()
+	var waiting: Array = nav._path_jobs.get(unit.eid, [])
+	check(delivered.is_empty() and not waiting.is_empty() and int(waiting[9]) <= 6, "A route with no way yet is retried less and less often while repairs wait")
 	while nav.hnav_i.has_work():
 		nav.hnav_i.update(1)
 	nav.process_paths(100000)

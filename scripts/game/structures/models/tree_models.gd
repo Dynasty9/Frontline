@@ -482,10 +482,7 @@ static func _tip_skirt() -> ArrayMesh:
 		# (lit from above, as the sprays' drooping cards are)
 		n.append((out * 0.5 + Vector3.UP).normalized())
 		uv.append(SOLID_NEEDLES)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = n
+	var arrays := MeshArrays.surface(v, n)
 	arrays[Mesh.ARRAY_TEX_UV] = uv
 	_skirt = MeshArrays.kept_mesh(arrays)
 	var cone := PackedInt32Array([2, 0, 3, 3, 0, 5, 5, 0, 6, 6, 0, 8, 8, 0, 2])

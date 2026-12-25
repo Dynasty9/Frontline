@@ -58,10 +58,10 @@ static func dock_spot(c: CommanderAI) -> Array:
 
 ## What to hold back from the barracks for the first boat out of an idle dock.
 static func saving(c: CommanderAI) -> int:
-	for dk: Variant in c._my_structs("dock", true):
+	for dk: Structure in c._my_structs("dock", true):
 		if not dk.queue.is_empty():
 			return 0
-		for v: Variant in c.world.vehicles:
+		for v in c.world.vehicles:
 			if v.team == c.team and not v.gone and v.is_boat():
 				return 0
 		var k := _pick(c, true)
@@ -74,12 +74,12 @@ static func saving(c: CommanderAI) -> int:
 ## Queues boats at idle docks; returns the supply spent.
 static func produce(c: CommanderAI, sup: int, saving_v: int) -> int:
 	var spent := 0
-	for dk: Variant in c._my_structs("dock", true):
+	for dk: Structure in c._my_structs("dock", true):
 		if not dk.queue.is_empty():
 			continue
 		var n_arm := 0
 		var n_tr := 0
-		for v: Variant in c.world.vehicles:
+		for v in c.world.vehicles:
 			if v.team != c.team or v.gone or not v.is_boat():
 				continue
 			if armed(v):
@@ -153,10 +153,10 @@ static func tick(c: CommanderAI, boats: Array) -> void:
 	# one boat that can carry men runs the raids (the unarmed one if there is
 	# one); the rest are gunboats
 	var ferry: Vehicle = null
-	for v: Variant in boats:
+	for v: Vehicle in boats:
 		if not v.gone and transport(v) and (ferry == null or (armed(ferry) and not armed(v)) or (armed(ferry) == armed(v) and v.eid < ferry.eid)):
 			ferry = v
-	for v: Variant in boats:
+	for v: Vehicle in boats:
 		if v.gone:
 			continue
 		if v == ferry:
@@ -182,7 +182,8 @@ static func _patrol(c: CommanderAI, v: Vehicle, roles: Dictionary) -> void:
 		return
 	var best := _nearest_by_water(c, v)
 	var r: Dictionary = roles.get(v.eid, {})
-	if best and v.vdef.has("art") and not (best is Vehicle and best.is_boat()):
+	var bv := best as Vehicle
+	if best and v.vdef.has("art") and not (bv and bv.is_boat()):
 		# a warship doesn't close the beach to fight what's on it: her guns
 		# reach far inland (VehicleArtillery.tick); she stands off, broadside on,
 		# out of the reach of anything ashore, and lets them work
@@ -218,9 +219,11 @@ static func _nearest_by_water(c: CommanderAI, v: Vehicle) -> Entity:
 	for e: Entity in w.units_near(v.position, 260.0):
 		if e.team == c.team or e.team < 0 or e.gone or not e.visible_to_team(c.team):
 			continue
-		if e is Soldier and e.life != Soldier.Life.ALIVE:
+		var es := e as Soldier
+		if es and es.life != Soldier.Life.ALIVE:
 			continue
-		if e is Vehicle and e.is_air():
+		var ev := e as Vehicle
+		if ev and ev.is_air():
 			continue
 		var wp: Vector3 = w.nav.nearest_boat(e.position, 45.0)
 		if wp == Vector3.INF:
@@ -246,7 +249,8 @@ static func _patrol_spot(c: CommanderAI, v: Vehicle) -> Vector3:
 	if path.is_empty() and not w.water.rivers.is_empty():
 		# (it's on the river)
 		var best_p := Vector3.INF
-		for p: Variant in w.water.rivers[0].pts:
+		var pts: PackedVector3Array = w.water.rivers[0].pts
+		for p in pts:
 			if best_p == Vector3.INF or absf(p.z - z) < absf(best_p.z - z):
 				best_p = p
 		cand = w.nav.nearest_boat(best_p, 30.0)
@@ -300,11 +304,11 @@ static func _raid_squad(c: CommanderAI, v: Vehicle) -> Squad:
 	# a reserve squad: one doing nothing, out at an outpost, or - if
 	# there are plenty - one of the squads garrisoning the FOBs
 	var garrisons := 0
-	for sq: Variant in w.squads.values():
+	for sq: Squad in w.squads.values():
 		if sq.team == c.team and sq.owner == c.peer and String(c.roles.get(sq.sid, {}).get("role", "")) == "garrison":
 			garrisons += 1
 	var ok_roles := ["idle", "outpost", "garrison"] if garrisons >= 3 else ["idle", "outpost"]
-	for sq: Variant in w.squads.values():
+	for sq: Squad in w.squads.values():
 		if sq.team != c.team or sq.owner != c.peer or sq.plan != null or sq.drill != "" or not sq.kind in ["rifle_squad", "fighter_cell", "mech_team", "mech_cell", "at_team", "rpg_team", "mg_team", "pkm_team"]:
 			continue  # (riflemen and the like: the engineers have building to do)
 		if not String(c.roles.get(sq.sid, {}).get("role", "idle")) in ok_roles or sq.alive_members().size() < 3 or sq.alive_members().size() > v.seats() + 2:
@@ -360,23 +364,23 @@ static func _raid_land(c: CommanderAI, v: Vehicle, roles: Dictionary, r: Diction
 static func _launch(c: CommanderAI, v: Vehicle, roles: Dictionary, sq: Squad) -> void:
 	var w: World = c.world
 	var body: int = w.nav.water_body(v.position)
-	var goals := []
+	var goals: Array[Vector3] = []
 	if c.attack_target and not c.attack_target.gone:
 		goals.append(c.attack_target.position)
-	for f: Variant in w.rules.fobs(1 - c.team):
+	for f: Structure in w.rules.fobs(1 - c.team):
 		goals.append(f.position)
-	for kp: Variant in w.key_points:
+	for kp: Dictionary in w.key_points:
 		goals.append(kp.pos)
 	var front: Structure = c._front_fob()
 	var best := Vector3.INF
 	var tgt := Vector3.INF
 	var bs := 1e9
-	for g: Variant in goals:
+	for g in goals:
 		var land: Vector3 = w.nav.nearest_boat(g, 200.0, body)
 		if land == Vector3.INF:
 			continue
 		var s := Defs.flat(land - g).length() + (Defs.flat(g - front.position).length() * 0.3 if front else 0.0)
-		for e: Variant in w.units_near(land, 45.0):
+		for e: Entity in w.units_near(land, 45.0):
 			if e.team != c.team and e.team >= 0 and e.visible_to_team(c.team):
 				s += 60.0  # not straight into them
 		if s < bs and not w.nav.find_boat_path(v.position, land).is_empty():

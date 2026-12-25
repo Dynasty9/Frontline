@@ -9,11 +9,11 @@ func _ready() -> void:
 	for rung in 16: _surface(Vector3(0, 0.2 + rung * 0.3, -0.3), Vector3(0.6, 0.035, 0.035), Color("69756a"), false)
 	for nm in CLIPS:
 		var key: String = "mixamo_activities__" + nm
-		assert(soldier.native_player.has_animation(key), "Missing new clip: " + key)
-		var clip := soldier.native_player.get_animation(key)
+		assert(soldier.native_clips.has_animation(key), "Missing new clip: " + key)
+		var clip := soldier.native_clips.get_animation(key)
 		assert(clip.length > 0.1 and clip.get_track_count() > 20)
 		for frame in 12:
-			soldier.native_player.play(key)
+			soldier.play_native(key)
 			soldier.native_player.seek(clip.length * frame / 12.0, true)
 			for bone in ["Hips", "Head", "LeftFoot", "RightFoot", "LeftHand", "RightHand"]:
 				assert(soldier.joint(bone).origin.is_finite(), "Invalid pose in " + key)

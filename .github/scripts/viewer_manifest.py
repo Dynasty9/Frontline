@@ -10,6 +10,8 @@ protocol = re.search(r"const NET_VERSION := (\d+)", (root / "scripts/autoload/ne
 assert protocol, "NET_VERSION missing"
 destination = pathlib.Path(sys.argv[1])
 assert (destination / "index.wasm").is_file() and (destination / "index.pck").is_file(), "Export the game first"
+# (the engine's code is in index.side.wasm: index.wasm only loads it and the battle's sums)
+assert (destination / "index.side.wasm").is_file() and (destination / "frontline_sim.wasm").is_file(), "The export has no native extension (tools/build_native.py --web)"
 
 
 # Compress once during the build, rather than on every first visit to a model
@@ -18,13 +20,13 @@ assert (destination / "index.wasm").is_file() and (destination / "index.pck").is
 def compress(source):
     raw = source.read_bytes()
     packed = gzip.compress(raw, mtime=0)
-    if len(packed) > 0.9 * len(raw) and source.stem != "index":
+    if len(packed) > 0.9 * len(raw) and source.name != "index.pck" and source.suffix not in (".wasm", ".js"):
         return len(raw)
     source.with_suffix(source.suffix + ".gz").write_bytes(packed)
     return len(packed)
 
 
-download = sum(compress(destination / filename) for filename in ("index.wasm", "index.pck", "index.js"))
+download = sum(compress(destination / filename) for filename in ("index.wasm", "index.side.wasm", "frontline_sim.wasm", "index.pck", "index.js"))
 # The packs viewer_build.py put beside the game (the real textures, the
 # characters): the page fetches the ones its address asks for (?packs=town,sky;
 # all of them when it doesn't say, as a battle needs) and hands them to the

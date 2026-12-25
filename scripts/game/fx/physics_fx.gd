@@ -23,10 +23,19 @@ var ground: StaticBody3D
 var _ground_tiles := {}
 var _ground_dirty := {}
 var _ground_center := Vector2i(-999, -999)
+## The native extension's sums for the ground tiles (_native_tiles), if it's there.
+static var _tiles_native: RefCounted
+static var _tiles_native_checked := false
 var _mat: PhysicsMaterial
 var _chunk_mat: PhysicsMaterial
 var ragdolls: Array = []
 var _chunks: Array = []  # [body, kind, prev, curr, t, life, shape scale, colour]
+## Pieces thrown since the last frame or physics step, which have no body yet:
+## [position, size, colour, velocity, life, stone variant]. A street coming down
+## throws over a thousand in one frame, and only the newest MAX_CHUNKS are ever
+## kept. A body each, most of them freed again before anyone saw them, held that
+## frame up for over a tenth of a second.
+var _thrown: Array = []
 ## The chunks are drawn as one MultiMesh per shape (CHUNK_BOX, or a stone
 ## variant), each instance its own size and colour: up to MAX_CHUNKS clods and
 ## splinters lying about cost a handful of draw calls rather than one each, and
@@ -134,12 +143,45 @@ func _rebuild_ground_tile(key: Vector2i) -> void:
 
 
 ## A tile's heights, every whole metre: the ground (World.ground_y) where a
-## trench is dug, the deformed ground elsewhere, with TerrainMap.deform_at's
-## sums written out and their column and row terms worked out once a tile (the
-## same sums, so the same heights to the bit). A call or two a sample, a
-## thousand samples a tile, was nearly 3 ms a tile, and a camera following a
-## squad brings a dozen new tiles at a time.
+## trench is dug, the deformed ground elsewhere. The deformed ground's sums are
+## done in the native extension when it's there (LandformRowsNative.tile_heights,
+## the same sums in the same precision, so the same heights to the bit), else by
+## _tile_heights_gd. In script the sums were about 0.2 ms of a tile's 0.3 to
+## 0.4, natively about 25 us, and a camera panning over the battle brings a new
+## row of thirteen tiles every 32 m, built two a frame.
 func _tile_heights(key: Vector2i) -> PackedFloat32Array:
+	var side := GROUND_TILE + 1
+	var tm: TerrainMap = world.terrain
+	if tm == null or not _native_tiles():
+		return _tile_heights_gd(key)
+	var x0 := key.x * GROUND_TILE
+	var z0 := key.y * GROUND_TILE
+	var data: PackedFloat32Array = _tiles_native.tile_heights(tm.dh, TerrainMap.DN, float(TerrainMap.DRES), MapDims.HALF, TerrainMap.H, x0, z0, side)
+	if data.size() != side * side:
+		return _tile_heights_gd(key)
+	if not _mask.is_empty():
+		var cuts: PackedInt32Array = _tiles_native.tile_cuts(_mask, int(TrenchNet.N), TrenchNet.RES, x0, z0, side)
+		for i: int in cuts:
+			var wx := x0 + i % side
+			var wz := z0 + i / side
+			data[i] = world.ground_y(Vector3(wx - MapDims.HALF, 0, wz - MapDims.HALF))
+	return data
+
+
+## Whether the tiles' sums go to the native extension (FL_GD_GROUND_TILES keeps
+## them in script, to compare the two).
+static func _native_tiles() -> bool:
+	if not _tiles_native_checked:
+		_tiles_native_checked = true
+		if ClassDB.class_exists("LandformRowsNative") and not OS.has_environment("FL_GD_GROUND_TILES"):
+			_tiles_native = ClassDB.instantiate("LandformRowsNative")
+	return _tiles_native != null
+
+
+## The same heights in script, with TerrainMap.deform_at's sums written out and
+## their column and row terms worked out once a tile (the same sums, so the same
+## heights to the bit). A call or two a sample was nearly 3 ms a tile.
+func _tile_heights_gd(key: Vector2i) -> PackedFloat32Array:
 	var side := GROUND_TILE + 1
 	var data := PackedFloat32Array()
 	data.resize(side * side)
@@ -234,6 +276,11 @@ func blast_chunks(p: Vector3, size: float) -> void:
 			b.sleeping = false
 			var d := b.global_position - p
 			b.apply_central_impulse((d.normalized() + Vector3.UP) * size * 2.5 * b.mass / maxf(1.0, d.length()))
+	# (the same push for those with no body yet, this blast's own among them)
+	for c: Array in _thrown:
+		var d: Vector3 = (c[0] as Vector3) - p
+		if d.length() < r:
+			c[3] = (c[3] as Vector3) + (d.normalized() + Vector3.UP) * size * 2.5 / maxf(1.0, d.length())
 
 
 ## Pieces of a wall, a crate or a vehicle when it's destroyed.
@@ -245,8 +292,24 @@ func debris(p: Vector3, col: Color, n: int) -> void:
 
 
 func _chunk(p: Vector3, size: Vector3, col: Color, v: Vector3, life: float, stone_variant := -1) -> void:
-	if _chunks.size() >= MAX_CHUNKS:
+	if _thrown.size() >= MAX_CHUNKS:
+		_thrown.pop_front()
+	_thrown.append([p, size, col, v, life, stone_variant])
+
+
+## Gives the pieces thrown since the last time their bodies, the oldest lying
+## about making way for them.
+func _launch_thrown() -> void:
+	if _thrown.is_empty():
+		return
+	for i in _chunks.size() + _thrown.size() - MAX_CHUNKS:
 		(_chunks.pop_front()[0] as RigidBody3D).queue_free()
+	for c: Array in _thrown:
+		_launch(c[0], c[1], c[2], c[3], c[4], c[5])
+	_thrown.clear()
+
+
+func _launch(p: Vector3, size: Vector3, col: Color, v: Vector3, life: float, stone_variant: int) -> void:
 	var b := RigidBody3D.new()
 	b.mass = maxf(0.5, size.x * size.y * size.z * 1600.0)
 	b.physics_material_override = _chunk_mat
@@ -366,15 +429,16 @@ func toss(who: Node3D, model: Node3D, from_xf: Transform3D, vel: Vector3, spin: 
 	var off := Transform3D(Basis.IDENTITY, Vector3(0, size.y * 0.5, 0))
 	# The cover collider is already at the landing spot. It belongs to
 	# this same prop and must not shove its airborne model away.
-	if who is Structure and who.body:
-		b.add_collision_exception_with(who.body)
+	var st := who as Structure
+	if st != null and st.body:
+		b.add_collision_exception_with(st.body)
 	b.global_transform = from_xf * off
 	b.linear_velocity = vel
 	b.angular_velocity = spin
 	model.global_transform = from_xf
 	# VehicleKnockout._toss_plan fixes both the horizontal endpoint and the flight
 	# time. Settle during descent, before the model appears parked.
-	var flight := 2.0 * vel.y / 19.6 if who is Structure and who.skind == StructureKind.WRECK else 0.0
+	var flight := 2.0 * vel.y / 19.6 if st != null and st.skind == StructureKind.WRECK else 0.0
 	_tosses.append([b, model, who, final_local, b.global_transform, b.global_transform, 0.0, off, from_xf, flight, from_xf.origin])
 
 
@@ -416,6 +480,7 @@ func prop(model: Node3D, from_xf: Transform3D, vel: Vector3, spin: Vector3, size
 # --- stepping --------------------------------------------------------------------------
 
 func _physics_process(_dt: float) -> void:
+	_launch_thrown()  # (before the step, so they fly from the tick they were thrown in)
 	for r: Variant in ragdolls:
 		if is_instance_valid(r):
 			r.capture()
@@ -439,6 +504,7 @@ func _process(dt: float) -> void:
 	_update_ground_tiles()
 	world.vp("cosmetic terrain collision", terrain_started)
 	var bodies_started := Time.get_ticks_usec()
+	_launch_thrown()
 	var a := Engine.get_physics_interpolation_fraction()
 	_tick_ragdolls(dt, a)
 	_tick_chunks(dt)

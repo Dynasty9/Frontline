@@ -37,7 +37,7 @@ func _ready() -> void:
 	proxy.pose(1.0 / 60.0, 0, Soldier.Post.PRONE, Soldier.Act.IDLE, 0.0, false, false)
 	assert(proxy.rifle_driver.prone_clip.ends_with("Prone_Idle"), "Throw recovery replayed the kneel-to-prone entry")
 	soldier.hit(Vector3.BACK)
-	assert(soldier.native_hit_clip == soldier.native_player.get_animation("mixamo_prone__Rifle_Prone_Hit_Reaction"), "Prone hit selected the standing flinch")
+	assert(soldier.native_hit_clip == soldier.native_clips.get_animation("mixamo_prone__Rifle_Prone_Hit_Reaction"), "Prone hit selected the standing flinch")
 	proxy.pose(1.0 / 60.0, 0, Soldier.Post.CROUCH, Soldier.Act.IDLE, 0.0, false, false)
 	assert(proxy.rifle_driver.state == "Prone recovery", "Get-up did not use captured recovery")
 	assert(proxy.rifle_driver.prone_clip == "mixamo_prone__Prone_To_Crouch_Transition", "Recovery did not select the new transition")

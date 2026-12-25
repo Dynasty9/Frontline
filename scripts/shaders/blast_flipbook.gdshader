@@ -22,8 +22,9 @@ uniform float burn = 0.0; // a charge going off: how many seconds its fire lasts
 uniform float lead = 0.0; // seconds of the simulation skipped at the start
 uniform float inner_glow = 0.0; // a shell's dust: how hot its heart glows from the burst inside it, for the first moments
 uniform float fade_start = 0.84; // how far through its life it starts to thin away
+uniform float rooted = 0.0; // a charge's smoke: how high (m) the dust it climbs out of stands round its foot
 uniform float relief = 0.0; // how much its billows are picked out by the sky's light
-uniform float relief_dark = 0.03;
+uniform float relief_dark = 0.11;
 uniform float relief_gain = 1.5;
 uniform float lean = 1.0; // how far its top is carried off to one side
 uniform float last_frame = 63.0; // how much of the simulation it plays
@@ -43,9 +44,6 @@ uniform float sun_energy = 1.5;
 uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
 uniform float amb_energy = 0.6;
 uniform vec3 wind = vec3(0.6, 0.0, 0.25);
-uniform int face_count = 0;
-uniform vec4 faces[8]; // horizontal normal, distance and tangent midpoint
-uniform vec4 limits[8]; // half span, bottom and top relative to burst
 varying vec3 relative_pos;
 varying vec3 light_local;
 varying vec3 sky_positive;
@@ -59,6 +57,7 @@ varying flat vec4 v_top; // the strongest one near the cloud: where, and how far
 varying flat vec3 v_top_col; // and its colour times its strength
 varying vec3 v_world; // this point of the cloud's plane, in the world
 #include "res://scripts/game/fx/air_lights.gdshaderinc"
+#include "res://scripts/shaders/blast_cover.gdshaderinc"
 
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define NDC_Z(d) ((d) * 2.0 - 1.0)
@@ -225,9 +224,24 @@ void fragment() {
 	// (only its thin rim, and only while it is still in the dust: old smoke is
 	// thin all through, and took the dust's pale colour as it rose)
 	vec3 body_tint = mix(thin_tint, tint, max(smoothstep(0.05, 0.5, alpha), smoothstep(0.5, 1.5, age - lead)));
+	// (and its foot stands in that dust: seen through it, the smoke there takes
+	// its colour and thins into it, up to a ragged line its billows make. Laid
+	// whole on top of the dust it was a dark shape cut out and stuck on a pale one)
+	float sunk = 0.0;
+	if (rooted > 0.0) {
+		float billow = clamp(p.g / max(alpha, 0.003), 0.0, 1.0);
+		sunk = 1.0 - smoothstep(0.1, 1.0, relative_pos.y / rooted + (billow - 0.4) * 0.6);
+		// (the dust settles before a big shell's smoke has gone: its foot comes
+		// back as it does, or the column would hang over its crater)
+		sunk *= mix(1.0, 0.45, smoothstep(1.8, 3.4, age - lead));
+		body_tint = mix(body_tint, thin_tint, 0.75 * sunk);
+	}
 	// (relief: seen from above, a dark cloud in its own shade is a flat stain.
 	// Its billows' tops take the sky and the folds between them go dark, so
-	// it has a shape whichever side the sun is on)
+	// it has a shape whichever side the sun is on. Not black, though: light
+	// scatters on through a cloud of dust and smoke many times over, and the
+	// sunlit ground and the dust round it light its folds from below, so they
+	// are a softer shade of the cloud, not soot in the cracks of a cauliflower)
 	float sky_lit = mix(0.16 + sky * 0.55, min(relief_dark + sky * sky * relief_gain, 0.9), relief);
 	vec3 color = body_tint * (sun_col * sun_energy * sunlight + amb_col * amb_energy * sky_lit);
 	// The dense earth core stays darker than dust at the sunlit perimeter.
@@ -338,18 +352,7 @@ void fragment() {
 	float half_depth = world_scale * (0.4 + 1.4 * sqrt(alpha));
 	float visible_density = smoothstep(-half_depth, half_depth, separation);
 	if (visible_density <= 0.0) discard;
-	for (int i = 0; i < face_count; i++) {
-		vec4 face = faces[i];
-		float along = dot(relative_pos.xz, face.xy);
-		if (along <= face.z) continue;
-		float across = dot(relative_pos.xz, vec2(-face.y, face.x)) * face.z / max(along, 0.0001);
-		float edge = limits[i].x - abs(across - face.w);
-		float h = max(relative_pos.y, 0.05);
-		float blocked = smoothstep(-0.12, 0.12, edge) * smoothstep(0.0, 0.18, along - face.z)
-			* smoothstep(limits[i].y - 0.12, limits[i].y, h)
-			* (1.0 - smoothstep(limits[i].z - 0.12, limits[i].z + 0.22, h));
-		visible_density *= 1.0 - blocked;
-	}
+	visible_density *= past_cover(relative_pos);
 	ALBEDO = color;
 	// Opacity represents integrated density: reduce optical depth, not the
 	// final alpha. Clamp opaque texels so their front edge can fade as well.
@@ -357,6 +360,6 @@ void fragment() {
 	// density. Preserve a little transmission through soil, while fuel smoke
 	// keeps its denser core. Density scales extinction, not final coverage.
 	float transmission_floor = mix(0.0001, 0.008, ground_dust);
-	float dense_alpha = 1.0 - pow(max(1.0 - alpha, transmission_floor), opacity * animation.w * visible_density);
+	float dense_alpha = 1.0 - pow(max(1.0 - alpha, transmission_floor), opacity * (1.0 - 0.85 * sunk) * animation.w * visible_density);
 	ALPHA = mix(dense_alpha * smoke_k, max(dense_alpha, alpha * 0.9), fire_k) * animation.y;
 }

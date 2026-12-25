@@ -15,7 +15,7 @@ func _ready() -> void:
 	Settings.v.post = false
 	Settings.v.grass = 1
 	seed(712)
-	var demo = preload("res://scripts/ui/support_demo.gd").new()
+	var demo = preload("res://scripts/ui/debug/support_demo.gd").new()
 	demo.settings = {"map_size": 1024, "seed": 712, "scenario": "support_preview", "mood": "day"}
 	demo.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(demo)
@@ -56,7 +56,4 @@ func _ready() -> void:
 		demo.rules._support_tick()
 		await RenderingServer.frame_post_draw
 	print("SUPPORT_CLIP ", kind, " frames=", frames, " launches=", demo.stats.get("support_" + kind, 0))
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	get_tree().quit()

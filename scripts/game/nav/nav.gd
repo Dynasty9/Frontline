@@ -43,6 +43,7 @@ var _hier_next := 0
 var _path_jobs := {}
 var _path_order: Array[int] = []
 var _path_head := 0
+var _path_ticks := 0  # process_paths calls so far (a job's retry waits count in them)
 var path_queue_peak := 0
 var path_wait_max_ms := 0.0
 var path_cache_hits := 0
@@ -71,7 +72,7 @@ func request_path(unit: Entity, destination: Vector3, vehicle: bool, team: int, 
 		return
 	if not _path_jobs.has(id):
 		_path_order.append(id)
-	_path_jobs[id] = [weakref(unit), destination, vehicle, team, care, done, Time.get_ticks_msec(), tracks]
+	_path_jobs[id] = [weakref(unit), destination, vehicle, team, care, done, Time.get_ticks_msec(), tracks, 0, 0]
 	path_queue_peak = maxi(path_queue_peak, _path_jobs.size())
 
 
@@ -91,11 +92,19 @@ const PATHS_BACKLOG_STEP := 8  # one more a tick for every this many waiting
 ## tick plans one of those, not three or four together, while the short
 ## ones and those reused from the cache count one each.
 const PATH_COST_METRES := 128.0
+## A route that found no way while the graph still had repairs waiting is
+## tried again after 1, 2, 4 ... ticks, at most this many apart, and once more
+## as soon as the repairs are all done. (Tried every tick, a spot closed off by
+## a new wall, too big for the quick look round its ends (NavRaster.
+## disconnected), had the whole map searched for it, 15 to 40 ms, tick after
+## tick until the graph caught up.)
+const NO_WAY_RETRY_MAX_TICKS := 16
 
 
 func process_paths(max_jobs := -1) -> void:
 	# Fixed quotas keep command completion independent of machine speed.
 	# Each query uses bounded local grids and the abstract graph.
+	_path_ticks += 1
 	if max_jobs < 0:
 		max_jobs = mini(PATHS_PER_TICK_MAX, PATHS_PER_TICK + _path_jobs.size() / PATHS_BACKLOG_STEP)
 	var count := 0
@@ -110,16 +119,23 @@ func process_paths(max_jobs := -1) -> void:
 		var unit: Entity = job[0].get_ref()
 		if unit == null or unit.gone:
 			continue
+		var hierarchy: HNav = hnav_t if job[7] else (hnav_v if job[2] else hnav_i)
+		if _path_ticks < int(job[8]) and hierarchy.has_work():
+			# (no way last time, and its wait isn't up: back in the queue untried)
+			_path_jobs[id] = job
+			_path_order.append(id)
+			continue
 		path_wait_max_ms = maxf(path_wait_max_ms, Time.get_ticks_msec() - int(job[6]))
 		var hits := path_cache_hits
 		var result := find_path(unit.position, job[1], job[2], job[3], job[4], job[7])
 		count += 1
 		if path_cache_hits == hits:
 			count += int(Defs.flat(unit.position - (job[1] as Vector3)).length() / PATH_COST_METRES)
-		var hierarchy: HNav = hnav_t if job[7] else (hnav_v if job[2] else hnav_i)
 		if result.is_empty() and hierarchy.has_work():
 			# Missing edges during rebuilding do not mean unreachable. Retry
-			# next tick, while unaffected orders can still make progress.
+			# later, while unaffected orders can still make progress.
+			job[8] = _path_ticks + mini(1 << int(job[9]), NO_WAY_RETRY_MAX_TICKS)
+			job[9] = int(job[9]) + 1
 			_path_jobs[id] = job
 			_path_order.append(id)
 			continue
@@ -141,6 +157,7 @@ func _init() -> void:
 	hnav_i = HNav.new(inf, false)
 	hnav_v = HNav.new(veh, true)
 	hnav_t = HNav.new(tracked, true)
+	hnav_t.share_repairs(hnav_v)
 	# keep vehicles off the outer rim (every cell set is passed on to the
 	# hierarchical graphs, which keep their own copy: see HNav._solid)
 	for i in N:
@@ -158,7 +175,22 @@ const BR := 2  # metres per boat cell
 var boat := AStarGrid2D.new()
 var boat_n := 0
 var has_boats := false
-var boat_body := PackedInt32Array()  # which stretch of water each cell is (-1 land): the sea, the river, each pond
+var _boat_open := PackedByteArray()  # per boat cell: 1 where it's water all through (as the grid has it: not solid)
+## How many open boat cells each block of BOAT_BLOCK x BOAT_BLOCK holds, so a
+## search for the nearest water can tell at once that there's none near (a
+## squad far inland) instead of looking at every cell round it.
+const BOAT_BLOCK := 16
+var _boat_blocks := PackedInt32Array()
+var _boat_blocks_n := 0
+## The bodies of water (the sea, the river, each pond), as the stretches of
+## open cells along each row: the cell each starts at, in the map's order, and
+## the body it belongs to.
+var _boat_runs := PackedInt32Array()
+var _boat_run_body := PackedInt32Array()
+## Each body of water's bounds in boat cells, four to a body (lowest x and z,
+## highest x and z), so a search for water of one body can tell at once that
+## it's out of reach, or how many rings out it can first be.
+var _boat_body_box := PackedInt32Array()
 
 
 ## Open water for boats, 2 m cells (built once the water's laid): deep water
@@ -176,72 +208,129 @@ func build_boat_grid(w: Variant) -> void:
 	boat.update()
 	boat.fill_solid_region(boat.region, true)
 	var tb: PackedByteArray = terrain.base
-	var open := PackedByteArray()  # per boat cell: water all through (as the grid has it: not solid)
-	open.resize(boat_n * boat_n)
-	open.fill(0)
+	_boat_open.resize(boat_n * boat_n)
+	_boat_open.fill(0)
+	_boat_blocks_n = (boat_n + BOAT_BLOCK - 1) / BOAT_BLOCK
+	_boat_blocks.resize(_boat_blocks_n * _boat_blocks_n)
+	_boat_blocks.fill(0)
 	for bz in boat_n:
 		var row := bz * BR * N
 		for bx in boat_n:
-			var i0 := row + bx * BR
-			if tb[i0] < TerrainMap.WATER:
-				continue
-			var deep := 0
-			var wet := 0
-			for dz in BR:
-				for dx in BR:
-					var i2 := i0 + dz * N + dx
-					var k: int = tb[i2]
-					if k == TerrainMap.WATER and not w.on_deck_i(i2):
-						deep += 1
-						wet += 1
-					elif k == TerrainMap.SHALLOW:
-						wet += 1
-			if wet == BR * BR:
-				open[bz * boat_n + bx] = 1
-				boat.set_point_solid(Vector2i(bx, bz), false)
-				if deep < BR * BR:
-					boat.set_point_weight_scale(Vector2i(bx, bz), 5.0)
+			if tb[row + bx * BR] >= TerrainMap.WATER:
+				_open_boat_cell(bx, bz, w)
 	has_boats = true
-	# label the separate bodies of water (a boat can't get from one to another)
-	boat_body.resize(boat_n * boat_n)
-	boat_body.fill(-1)
-	# (each body takes the next number as its first cell is come to, row by
-	# row; the open cells are found by the array's own search and read from
-	# it, not asked of the grid a quarter of a million times)
-	var label := 0
-	var stack := PackedInt32Array()
-	var i := open.find(1)
+	_label_boats()
+
+
+## Opens a boat cell to boats if it's water all through, dear where it shoals.
+func _open_boat_cell(bx: int, bz: int, w: WaterMap) -> void:
+	var tb: PackedByteArray = terrain.base
+	var i0 := bz * BR * N + bx * BR
+	var deep := 0
+	for dz in BR:
+		for dx in BR:
+			var i := i0 + dz * N + dx
+			var k: int = tb[i]
+			if k == TerrainMap.WATER and not w.on_deck_i(i):
+				deep += 1
+			elif k != TerrainMap.SHALLOW:
+				return
+	_boat_open[bz * boat_n + bx] = 1
+	_boat_blocks[(bz / BOAT_BLOCK) * _boat_blocks_n + bx / BOAT_BLOCK] += 1
+	boat.set_point_solid(Vector2i(bx, bz), false)
+	if deep < BR * BR:
+		boat.set_point_weight_scale(Vector2i(bx, bz), 5.0)
+
+
+## A deck laid over the water or dropped into it: the boat cells under the
+## map cells that changed are looked at again, and no others. (The whole grid
+## again was 40 ms of one tick for a bridge on a two-kilometre map, and 150 ms
+## where there's a coast.)
+func boats_under(cells: PackedInt32Array, w: WaterMap) -> void:
+	var seen := {}
+	var differs := false
+	for i in cells:
+		var c := Vector2i((i % N) / BR, (i / N) / BR)
+		if seen.has(c):
+			continue
+		seen[c] = true
+		var j := c.y * boat_n + c.x
+		var was := _boat_open[j]
+		if was == 1:
+			_boat_blocks[(c.y / BOAT_BLOCK) * _boat_blocks_n + c.x / BOAT_BLOCK] -= 1
+		_boat_open[j] = 0
+		boat.set_point_solid(c, true)
+		_open_boat_cell(c.x, c.y, w)
+		differs = differs or _boat_open[j] != was
+	if differs:
+		_label_boats()
+
+
+## Labels the separate bodies of water (a boat can't get from one to another),
+## each taking the next number as its first cell is come to, row by row. The
+## open stretches of each row are found by the array's own search, and one
+## that touches a stretch of the row before is of the same water.
+func _label_boats() -> void:
+	_boat_runs.clear()
+	var ends := PackedInt32Array()
+	var first := PackedInt32Array()  # per stretch: an earlier one of the same water (itself: the water's first)
+	var above := 0  # the first stretch that could still touch this one from the row before
+	var i := _boat_open.find(1)
 	while i >= 0:
-		if boat_body[i] < 0:
-			stack.append(i)
-			boat_body[i] = label
-			while not stack.is_empty():
-				var last := stack.size() - 1
-				var j := stack[last]
-				stack.resize(last)
-				var jx := j % boat_n
-				if jx < boat_n - 1 and open[j + 1] == 1 and boat_body[j + 1] < 0:
-					boat_body[j + 1] = label
-					stack.append(j + 1)
-				if jx > 0 and open[j - 1] == 1 and boat_body[j - 1] < 0:
-					boat_body[j - 1] = label
-					stack.append(j - 1)
-				if j + boat_n < open.size() and open[j + boat_n] == 1 and boat_body[j + boat_n] < 0:
-					boat_body[j + boat_n] = label
-					stack.append(j + boat_n)
-				if j >= boat_n and open[j - boat_n] == 1 and boat_body[j - boat_n] < 0:
-					boat_body[j - boat_n] = label
-					stack.append(j - boat_n)
+		var row_end := (i / boat_n + 1) * boat_n
+		var end := _boat_open.find(0, i)
+		if end < 0 or end > row_end:
+			end = row_end
+		var run := ends.size()
+		_boat_runs.append(i)
+		ends.append(end)
+		first.append(run)
+		var from := i - boat_n
+		var to := end - boat_n
+		while ends[above] <= from:
+			above += 1
+		var k := above
+		while k < run and _boat_runs[k] < to:
+			var a := k
+			while first[a] != a:
+				a = first[a]
+			var b := run
+			while first[b] != b:
+				b = first[b]
+			first[maxi(a, b)] = mini(a, b)
+			k += 1
+		i = _boat_open.find(1, end) if end < _boat_open.size() else -1
+	_boat_run_body.resize(ends.size())
+	_boat_body_box.clear()
+	var label := 0
+	for run in ends.size():
+		var body := label
+		if first[run] == run:
+			_boat_run_body[run] = label
+			_boat_body_box.append_array([boat_n, boat_n, -1, -1])
 			label += 1
-		i = open.find(1, i + 1)
+		else:
+			body = _boat_run_body[first[run]]  # (an earlier one, so it's numbered)
+			_boat_run_body[run] = body
+		var z := _boat_runs[run] / boat_n
+		var b := body * 4
+		_boat_body_box[b] = mini(_boat_body_box[b], _boat_runs[run] - z * boat_n)
+		_boat_body_box[b + 1] = mini(_boat_body_box[b + 1], z)
+		_boat_body_box[b + 2] = maxi(_boat_body_box[b + 2], ends[run] - 1 - z * boat_n)
+		_boat_body_box[b + 3] = maxi(_boat_body_box[b + 3], z)
+
+
+## Which body of water a boat cell is in (-1: land).
+func _body_of(c: Vector2i) -> int:
+	var i := c.y * boat_n + c.x
+	return _boat_run_body[_boat_runs.bsearch(i, false) - 1] if _boat_open[i] == 1 else -1
 
 
 ## Which body of water p is in (-1: none).
 func water_body(p: Vector3) -> int:
 	if not has_boats:
 		return -1
-	var c := boat_cell(p)
-	return boat_body[c.y * boat_n + c.x]
+	return _body_of(boat_cell(p))
 
 
 func boat_cell(p: Vector3) -> Vector2i:
@@ -278,9 +367,24 @@ func nearest_boat(p: Vector3, r := 60.0, body := -1) -> Vector3:
 	if not has_boats:
 		return Vector3.INF
 	var c := boat_cell(p)
-	if not boat.is_point_solid(c) and (body < 0 or boat_body[c.y * boat_n + c.x] == body):
+	if not boat.is_point_solid(c) and (body < 0 or _body_of(c) == body):
 		return boat_center(c)
-	for k in range(1, int(r / BR) + 1):
+	var reach := int(r / BR)
+	var k0 := _first_wet_ring(c, reach)
+	if k0 < 0:
+		return Vector3.INF
+	if body >= 0:
+		# (no ring nearer than the body's bounds has a cell of it: water of
+		# another body near p, a lake by a squad far from the sea, would
+		# otherwise have every ring out to `reach` searched cell by cell)
+		if body * 4 + 3 >= _boat_body_box.size():
+			return Vector3.INF
+		var b := body * 4
+		var off := maxi(maxi(_boat_body_box[b] - c.x, c.x - _boat_body_box[b + 2]), maxi(_boat_body_box[b + 1] - c.y, c.y - _boat_body_box[b + 3]))
+		if off > reach:
+			return Vector3.INF
+		k0 = maxi(k0, off)
+	for k in range(k0, reach + 1):
 		var best := Vector2i(-1, -1)
 		var bd := 1e9
 		for dz in range(-k, k + 1):
@@ -288,7 +392,7 @@ func nearest_boat(p: Vector3, r := 60.0, body := -1) -> Vector3:
 				var q := c + Vector2i(dx, dz)
 				if q.x < 0 or q.y < 0 or q.x >= boat_n or q.y >= boat_n or boat.is_point_solid(q):
 					continue
-				if body >= 0 and boat_body[q.y * boat_n + q.x] != body:
+				if body >= 0 and _body_of(q) != body:
 					continue
 				var d := float(dx * dx + dz * dz)
 				if d < bd:
@@ -297,6 +401,30 @@ func nearest_boat(p: Vector3, r := 60.0, body := -1) -> Vector3:
 		if best.x >= 0:
 			return boat_center(best)
 	return Vector3.INF
+
+
+## The nearest ring round boat cell c (counted out from 1, as nearest_boat
+## goes) that could have open water on it, from the blocks' counts: no ring
+## nearer has a single open cell, so nearest_boat starts there and finds what
+## it would have found ring by ring. -1 if there's none within `reach`.
+func _first_wet_ring(c: Vector2i, reach: int) -> int:
+	var bn := _boat_blocks_n
+	var x0 := maxi(0, (c.x - reach) / BOAT_BLOCK)
+	var x1 := mini(bn - 1, (c.x + reach) / BOAT_BLOCK)
+	var z0 := maxi(0, (c.y - reach) / BOAT_BLOCK)
+	var z1 := mini(bn - 1, (c.y + reach) / BOAT_BLOCK)
+	var best := reach + 1
+	for bz in range(z0, z1 + 1):
+		var dz := maxi(0, maxi(bz * BOAT_BLOCK - c.y, c.y - (bz * BOAT_BLOCK + BOAT_BLOCK - 1)))
+		if dz >= best:
+			continue
+		for bx in range(x0, x1 + 1):
+			if _boat_blocks[bz * bn + bx] == 0:
+				continue
+			var d := maxi(dz, maxi(0, maxi(bx * BOAT_BLOCK - c.x, c.x - (bx * BOAT_BLOCK + BOAT_BLOCK - 1))))
+			if d < best:
+				best = d
+	return maxi(1, best) if best <= reach else -1
 
 
 ## A boat's way across the water to (the water nearest) `to`; empty if
@@ -473,14 +601,19 @@ func _recompute(idx: int) -> void:
 		ik = maxi(ik, o[1])
 		vk = maxi(vk, o[2])
 		tk = maxi(tk, o[2])
-	if terrain and terrain.world.water and terrain.world.water.cell_too_deep(terrain.center(idx)):
+	var b := -1
+	if terrain and not terrain.base.is_empty():
+		b = terrain.base[idx]
+	# (a dry cell is never too deep: WaterMap.cell_too_deep would only find it dry)
+	var wet := b < 0 or b == TerrainMap.WATER or b == TerrainMap.SHALLOW
+	if wet and terrain and terrain.world.water and terrain.world.water.cell_too_deep(terrain.center(idx)):
 		ik = SOLID  # deep water: nobody walks or drives through it (boats have their own grid)
 		vk = SOLID
 		tk = SOLID
 	ikind[idx] = ik
 	vkind[idx] = vk
 	tkind[idx] = tk
-	sync_cell(idx)
+	step_cells.set_cell(idx, ik, vk, tk, b, heat[idx] > 0)  # (sync_cell, the ground read once)
 	var c := Vector2i(idx % N, idx / N)
 	var ti := terrain.nav_weight(idx, false) if terrain else 1.0
 	var tv := terrain.nav_weight(idx, true) if terrain else 1.0
@@ -489,19 +622,23 @@ func _recompute(idx: int) -> void:
 		# drivers would rather not
 		ti *= 8.0
 		tv *= 2.5
-	inf.set_point_solid(c, ik == SOLID)
-	inf.set_point_weight_scale(c, [1.0, 4.0, 7.0, 1.0][ik] * ti)
 	var rim := c.x < 3 or c.y < 3 or c.x >= N - 3 or c.y >= N - 3
-	veh.set_point_solid(c, vk == SOLID or rim)
-	veh.set_point_weight_scale(c, (1.0 if vk == FREE else 9.0) * tv)
-	tracked.set_point_solid(c, tk == SOLID or rim)
-	tracked.set_point_weight_scale(c, (1.0 if tk == FREE else 9.0) * tv)
-	if hnav_i:
-		hnav_i.mark_dirty(c)
+	var i_solid := ik == SOLID
+	var v_solid := vk == SOLID or rim
+	var t_solid := tk == SOLID or rim
+	# (each grid answers with the weight as it keeps it, and the hierarchical
+	# graphs are handed that, rather than each asking its grid back)
+	var iw := inf.set_cell(c, idx, i_solid, _INF_COST[ik] * ti)
+	var vw := veh.set_cell(c, idx, v_solid, (1.0 if vk == FREE else 9.0) * tv)
+	var tw := tracked.set_cell(c, idx, t_solid, (1.0 if tk == FREE else 9.0) * tv)
+	if hnav_i == null:
+		return
+	var ci: int = hnav_i.cluster_of(c)
+	hnav_i.mark_cell(c, idx, ci, i_solid, iw)
 	if hnav_v:
-		hnav_v.mark_dirty(c)
+		hnav_v.mark_cell(c, idx, ci, v_solid, vw)
 	if hnav_t:
-		hnav_t.mark_dirty(c)
+		hnav_t.mark_cell(c, idx, ci, t_solid, tw)
 
 
 func terrain_changed(idx: int) -> void:
@@ -796,9 +933,9 @@ func _hier_path(h: HNav, g: NavRaster, a: Vector2i, b: Vector2i, team: int, care
 	# A man shifting a few metres within one cluster can use that small grid.
 	# If a wall divides it, the abstract graph can still find a way around.
 	if h.cluster_of(a) == h.cluster_of(b):
-		out = h.local_grid(h.cluster_of(a)).get_id_path(a, b)
-		if not out.is_empty():
-			return out
+		var near := h.leg_path(h.cluster_of(a), a, b)
+		if not near.is_empty():
+			return near
 	var wps: Array[Vector2i] = h.route(a, b, team, care)
 	if wps.size() < 2:
 		return out
@@ -919,6 +1056,13 @@ func _line_free(a: Vector3, b: Vector3, vehicle: bool, tracks := false) -> bool:
 				push_error("Nav._line_free: the native check says %s for %s -> %s (vehicle %s, tracks %s)" % [plain == 1, a, b, vehicle, tracks])
 			return plain == 1
 	return _line_walk(a, b, vehicle, tracks, mind_fire, mind_trench)
+
+
+## The cells round c a man of a squad put down there could be placed on, all in
+## one call: walkable, and _line_free from c, for the middle of each cell within
+## `radius` (see NavCells.places_round: 0 no, 1 yes, 2 ask them of that cell).
+func places_round(c: Vector3, radius: float) -> PackedByteArray:
+	return step_cells.places_round(c, radius)
 
 
 ## _line_free, worked out by walking the line half a metre at a time.
@@ -1050,8 +1194,9 @@ func _reset_cells() -> void:
 
 
 ## Swept checks prevent fast steps, sliding and old routes from crossing a blocked strip.
-## (Every man asks this several times a tick: a short step over open dry
-## ground is answered natively, from `step_cells`; the rest by _sweep.)
+## (Every man asks this several times a tick, and every vehicle of the way
+## ahead: it is answered natively, from `step_cells`, but where water or a
+## man's nearness to a wall has to be weighed, which is for _sweep.)
 func can_step(a: Vector3, b: Vector3, vehicle := false, tracks := false) -> bool:
 	var plain := step_cells.step(a, b, vehicle, tracks)
 	if plain == 2:

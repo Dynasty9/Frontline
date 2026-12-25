@@ -32,6 +32,12 @@ impl PartialOrd for Step {
     }
 }
 
+/// The ids of a route's own points, in the graph only while path_between runs
+/// (the rest count up from FIRST_MID; HNav's own are all far below).
+const START: i64 = 1 << 52;
+const GOAL: i64 = START + 1;
+const FIRST_MID: i64 = START + 2;
+
 /// HPA's two-edge cost nodes need not become separate A* search states.
 /// Keep their directional costs and include them when reconstructing the path.
 #[derive(GodotClass)]
@@ -57,6 +63,15 @@ pub struct RouteGraph {
     /// none is (a route's own start, goal and links come and go every search).
     at_floor: usize,
     floor_stale: bool,
+    /// Which part of the graph each point is in (points with a way between
+    /// them share a number): worked out only once a search has found no way
+    /// since the graph's links last changed, and kept until they change
+    /// again. A route between parts with no way between them is then known
+    /// to have none without searching the whole of one part (see
+    /// `path_between`).
+    part: Vec<u32>,
+    parts_fresh: bool,
+    failed_since_change: bool,
 }
 
 #[godot_api]
@@ -94,27 +109,9 @@ impl RouteGraph {
             self.touch(index);
             return;
         }
-        let point = Some(Point {
-            id,
-            position,
-            weight,
-            edges: Vec::new(),
-        });
-        let index = if let Some(index) = self.free.pop() {
-            self.points[index] = point;
-            self.visited[index] = 0;
-            self.ratio[index] = f64::INFINITY;
-            index
-        } else {
-            let index = self.points.len();
-            self.points.push(point);
-            self.costs.push(0.0);
-            self.parents.push((index, None));
-            self.visited.push(0);
-            self.ratio.push(f64::INFINITY);
-            index
-        };
+        let index = self.place(id, position, weight);
         self.ids.insert(id, index);
+        self.links_changed();
     }
 
     #[func]
@@ -132,15 +129,8 @@ impl RouteGraph {
         {
             return;
         }
-        let distance = self.points[a]
-            .as_ref()
-            .unwrap()
-            .position
-            .distance_to(self.points[b].as_ref().unwrap().position) as f64;
-        self.points[a].as_mut().unwrap().edges.push((b, distance));
-        self.points[b].as_mut().unwrap().edges.push((a, distance));
-        self.touch(a);
-        self.touch(b);
+        self.join(a, b);
+        self.links_changed();
     }
 
     /// A new map's graph has a few hundred thousand points and as many links
@@ -188,6 +178,9 @@ impl RouteGraph {
         self.floor = other.floor;
         self.at_floor = other.at_floor;
         self.floor_stale = other.floor_stale;
+        self.part = other.part.clone();
+        self.parts_fresh = other.parts_fresh;
+        self.failed_since_change = other.failed_since_change;
         self.open.clear();
     }
 
@@ -207,11 +200,21 @@ impl RouteGraph {
             self.refresh(other);
         }
         self.free.push(index);
+        self.links_changed();
     }
 
     #[func]
     fn has_point(&self, id: i64) -> bool {
         self.ids.contains_key(&id)
+    }
+
+    /// The point's weight (-1 if there's none of that id).
+    #[func]
+    fn get_point_weight_scale(&self, id: i64) -> f64 {
+        self.ids
+            .get(&id)
+            .and_then(|&i| self.points[i].as_ref())
+            .map_or(-1.0, |p| p.weight)
     }
 
     #[func]
@@ -238,23 +241,150 @@ impl RouteGraph {
         }
     }
 
+    /// These points' weights become `by` times what they are on `plain`, the
+    /// graph this one is a side's view of. The same weights as a
+    /// set_point_weight_scale for each, but each point round them has its
+    /// ratio redone once, not once for every neighbour that changed: a
+    /// cluster's entrances and the links between them are all neighbours.
+    #[func]
+    fn scale_from(&mut self, plain: Gd<RouteGraph>, ids: PackedInt64Array, by: f64) {
+        let plain = plain.bind();
+        // No route search can run during this mutable call. Reuse its
+        // visitation stamps to collect each affected point just once.
+        let generation = self.next_generation();
+        let mut touched = Vec::with_capacity(ids.len());
+        for id in ids.as_slice() {
+            let Some(&index) = self.ids.get(id) else {
+                continue;
+            };
+            // (the graphs are built in step, so it's nearly always in the same
+            // place in both, which saves looking its id up again)
+            let same = plain.points.get(index).and_then(|p| p.as_ref());
+            let Some(from) = same.filter(|p| p.id == *id).or_else(|| {
+                let &at = plain.ids.get(id)?;
+                plain.points[at].as_ref()
+            }) else {
+                continue;
+            };
+            let weight = from.weight * by;
+            if !weight.is_finite() || weight < 0.0 {
+                continue;
+            }
+            let point = self.points[index].as_mut().unwrap();
+            if point.weight == weight {
+                continue;
+            }
+            point.weight = weight;
+            if self.visited[index] != generation {
+                self.visited[index] = generation;
+                touched.push(index);
+            }
+            // Only a two-edge neighbour uses this weight in ratio_of.
+            for edge in 0..point.edges.len() {
+                let n = self.points[index].as_ref().unwrap().edges[edge].0;
+                if self.visited[n] != generation
+                    && self.points[n].as_ref().unwrap().edges.len() == 2
+                {
+                    self.visited[n] = generation;
+                    touched.push(n);
+                }
+            }
+        }
+        for index in touched {
+            self.refresh(index);
+        }
+    }
+
+    /// The way from `from` to `to`, two places not in the graph, by the ids it
+    /// passes ([START] first, [GOAL] last; empty where there is none).
+    /// `near_from` are the entrances `from` can walk to, `costs_from` what each
+    /// costs (below nought: no way), `by_from` how dear the ground there is on
+    /// this graph; the same for `to`, its costs also counted from `to`.
+    /// `direct` is the cost of going straight from one to the other (below
+    /// nought: no way).
+    ///
+    /// The two ends and their links are put in, searched and taken out again
+    /// here, as HNav.route otherwise does a call at a time. It does so in all
+    /// three graphs. `other` and `third`, the two not searched, need only have their free
+    /// places handed round the same way, as a search breaks ties by place.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn path_between(
+        &mut self,
+        from: Vector3,
+        to: Vector3,
+        near_from: PackedInt64Array,
+        costs_from: PackedFloat64Array,
+        by_from: f64,
+        near_to: PackedInt64Array,
+        costs_to: PackedFloat64Array,
+        by_to: f64,
+        direct: f64,
+        mut other: Gd<RouteGraph>,
+        mut third: Gd<RouteGraph>,
+    ) -> PackedInt64Array {
+        if near_from.len() != costs_from.len() || near_to.len() != costs_to.len() {
+            return PackedInt64Array::new();
+        }
+        let sound = |at: Vector3, by: f64| at.is_finite() && by.is_finite() && by >= 0.0;
+        if !sound(from, by_from) || !sound(to, by_to) {
+            return PackedInt64Array::new();
+        }
+        let no_way = direct < 0.0 && self.apart(&near_from, &costs_from, &near_to, &costs_to);
+        // The ends and their links are gone again before anyone else looks at
+        // the graph, so they get places in it but aren't listed by id, its
+        // parts stay as they were, and so, once they're out, does its floor.
+        if !no_way {
+            self.find_floor();
+        }
+        let before = (self.floor, self.at_floor, self.floor_stale);
+        let start = self.place(START, from, by_from);
+        let goal = self.place(GOAL, to, by_to);
+        let mut mids = Vec::with_capacity(near_from.len() + near_to.len() + 1);
+        for (id, &cost) in near_from.as_slice().iter().zip(costs_from.as_slice()) {
+            if let Some(&near) = self.ids.get(id) {
+                self.link_end(start, near, cost, by_from, &mut mids);
+            }
+        }
+        for (id, &cost) in near_to.as_slice().iter().zip(costs_to.as_slice()) {
+            if let Some(&near) = self.ids.get(id) {
+                self.link_end(goal, near, cost, by_to, &mut mids);
+            }
+        }
+        self.link_end(start, goal, direct, by_from, &mut mids);
+        let path = if no_way {
+            PackedInt64Array::new()
+        } else {
+            self.way(start, goal)
+        };
+        let count = mids.len() + 2;
+        self.take_ends_out(start, goal, &mids);
+        (self.floor, self.at_floor, self.floor_stale) = before;
+        self.failed_since_change |= path.is_empty();
+        other.bind_mut().turn_free(count);
+        third.bind_mut().turn_free(count);
+        path
+    }
+
     #[func]
     fn get_id_path(&mut self, from: i64, to: i64) -> PackedInt64Array {
         let (Some(&start), Some(&goal)) = (self.ids.get(&from), self.ids.get(&to)) else {
             return PackedInt64Array::new();
         };
-        self.generation = self.generation.wrapping_add(1);
-        if self.generation == 0 {
-            self.visited.fill(0);
-            self.generation = 1;
+        self.way(start, goal)
+    }
+}
+
+impl RouteGraph {
+    /// The cheapest way between two of its points, by the ids it passes
+    /// (empty where there is none).
+    fn way(&mut self, start: usize, goal: usize) -> PackedInt64Array {
+        if self.cut_off(goal, start) {
+            return PackedInt64Array::new();
         }
-        let generation = self.generation;
+        let generation = self.next_generation();
         let destination = self.points[goal].as_ref().unwrap().position;
-        if self.floor_stale {
-            self.floor = self.ratio.iter().copied().fold(f64::INFINITY, f64::min);
-            self.at_floor = self.ratio.iter().filter(|&&r| r == self.floor).count();
-            self.floor_stale = false;
-        }
+        self.find_floor();
         // (the last step, onto the goal itself, is never folded)
         let per_metre = self.floor.min(self.points[goal].as_ref().unwrap().weight);
         self.open.clear();
@@ -270,7 +400,7 @@ impl RouteGraph {
                 continue;
             }
             if step.index == goal {
-                let mut path = vec![to];
+                let mut path = vec![self.points[goal].as_ref().unwrap().id];
                 let mut index = goal;
                 while index != start {
                     let (parent, via) = self.parents[index];
@@ -316,9 +446,223 @@ impl RouteGraph {
         }
         PackedInt64Array::new()
     }
-}
 
-impl RouteGraph {
+    /// Puts a point with no links in the first free place there is.
+    fn place(&mut self, id: i64, position: Vector3, weight: f64) -> usize {
+        let point = Some(Point {
+            id,
+            position,
+            weight,
+            edges: Vec::new(),
+        });
+        if let Some(index) = self.free.pop() {
+            self.points[index] = point;
+            self.visited[index] = 0;
+            self.ratio[index] = f64::INFINITY;
+            index
+        } else {
+            let index = self.points.len();
+            self.points.push(point);
+            self.costs.push(0.0);
+            self.parents.push((index, None));
+            self.visited.push(0);
+            self.ratio.push(f64::INFINITY);
+            index
+        }
+    }
+
+    /// Links two points that aren't linked yet. Only their own ratios can
+    /// change: a neighbour's hangs on its own links, and on where the points
+    /// at their ends are and what they weigh (see `ratio_of`).
+    fn join(&mut self, a: usize, b: usize) {
+        let distance = self.points[a]
+            .as_ref()
+            .unwrap()
+            .position
+            .distance_to(self.points[b].as_ref().unwrap().position) as f64;
+        self.points[a].as_mut().unwrap().edges.push((b, distance));
+        self.points[b].as_mut().unwrap().edges.push((a, distance));
+        self.refresh(a);
+        self.refresh(b);
+    }
+
+    fn find_floor(&mut self) {
+        if self.floor_stale {
+            self.floor = self.ratio.iter().copied().fold(f64::INFINITY, f64::min);
+            self.at_floor = self.ratio.iter().filter(|&&r| r == self.floor).count();
+            self.floor_stale = false;
+        }
+    }
+
+    fn links_changed(&mut self) {
+        self.parts_fresh = false;
+        self.failed_since_change = false;
+    }
+
+    /// Whether no entrance the start may set off by (a cost of nought or more)
+    /// is in the same part of the graph as any the goal may be reached by, so
+    /// a search would surely find no way. Only known once a search has found
+    /// none since the links last changed (the parts are worked out then);
+    /// until then, false.
+    fn apart(
+        &mut self,
+        near_from: &PackedInt64Array,
+        costs_from: &PackedFloat64Array,
+        near_to: &PackedInt64Array,
+        costs_to: &PackedFloat64Array,
+    ) -> bool {
+        if !self.parts_fresh {
+            if !self.failed_since_change {
+                return false;
+            }
+            self.find_parts();
+        }
+        let ends = |list: &PackedInt64Array, costs: &PackedFloat64Array| -> Vec<u32> {
+            let mut out = Vec::new();
+            for (&id, &cost) in list.as_slice().iter().zip(costs.as_slice()) {
+                if cost >= 0.0 {
+                    if let Some(&i) = self.ids.get(&id) {
+                        out.push(self.part[i]);
+                    }
+                }
+            }
+            out
+        };
+        let from = ends(near_from, costs_from);
+        let to = ends(near_to, costs_to);
+        !from.iter().any(|p| to.contains(p))
+    }
+
+    fn find_parts(&mut self) {
+        let n = self.points.len();
+        self.part.clear();
+        self.part.resize(n, u32::MAX);
+        let mut stack: Vec<usize> = Vec::new();
+        let mut next = 0u32;
+        for i in 0..n {
+            if self.points[i].is_none() || self.part[i] != u32::MAX {
+                continue;
+            }
+            self.part[i] = next;
+            stack.push(i);
+            while let Some(j) = stack.pop() {
+                for &(k, _) in &self.points[j].as_ref().unwrap().edges {
+                    if self.part[k] == u32::MAX {
+                        self.part[k] = next;
+                        stack.push(k);
+                    }
+                }
+            }
+            next += 1;
+        }
+        self.parts_fresh = true;
+    }
+
+    fn next_generation(&mut self) -> u64 {
+        self.generation = self.generation.wrapping_add(1);
+        if self.generation == 0 {
+            self.visited.fill(0);
+            self.generation = 1;
+        }
+        self.generation
+    }
+
+    /// Whether `goal` is one of a few points linked only to each other, and
+    /// `start` isn't among them: then there's no way, and the search needn't
+    /// go over every point `start` can reach (the whole map's, 15 ms) to find
+    /// that out. A man sent to a walled corner that the links don't reach yet
+    /// asked again every tick while the graph had repairs waiting.
+    fn cut_off(&mut self, goal: usize, start: usize) -> bool {
+        const MOST: usize = 96;
+        if goal == start {
+            return false;
+        }
+        let generation = self.next_generation();
+        let mut found = [0usize; MOST];
+        let mut n = 1;
+        found[0] = goal;
+        self.visited[goal] = generation;
+        let mut k = 0;
+        while k < n {
+            let at = found[k];
+            k += 1;
+            for e in 0..self.points[at].as_ref().unwrap().edges.len() {
+                let next = self.points[at].as_ref().unwrap().edges[e].0;
+                if next == start || n == MOST {
+                    return false;
+                }
+                if self.visited[next] != generation {
+                    self.visited[next] = generation;
+                    found[n] = next;
+                    n += 1;
+                }
+            }
+        }
+        true
+    }
+
+    /// HNav._link for one of a route's ends: `end` joined to `near` through a
+    /// point of its own, weighted so that going by it costs `cost` (below
+    /// nought: no way, and no link).
+    fn link_end(&mut self, end: usize, near: usize, cost: f64, by: f64, mids: &mut Vec<usize>) {
+        if cost.is_nan() || cost < 0.0 {
+            return;
+        }
+        let a = self.points[end].as_ref().unwrap().position;
+        let b = self.points[near].as_ref().unwrap().position;
+        let length = a.distance_to(b) as f64;
+        if length < 0.5 {
+            self.join(end, near);
+            return;
+        }
+        let weight = (2.0 * cost / length - 1.0).clamp(0.05, 60.0);
+        let mid = self.place(FIRST_MID + mids.len() as i64, (a + b) * 0.5, weight * by);
+        mids.push(mid);
+        self.join(end, mid);
+        self.join(mid, near);
+    }
+
+    /// Takes a route's ends and the points between them and their entrances
+    /// out again, freeing the places in the order HNav.route does: those
+    /// points, then the start and the goal.
+    fn take_ends_out(&mut self, start: usize, goal: usize, mids: &[usize]) {
+        for &index in mids.iter().chain(&[start, goal]) {
+            let point = self.points[index].take().unwrap();
+            self.ratio[index] = f64::INFINITY;
+            for (other, _) in point.edges {
+                // (the ends go whole, links and all)
+                if other == start || other == goal {
+                    continue;
+                }
+                let Some(near) = self.points[other].as_mut() else {
+                    continue;
+                };
+                near.edges.retain(|e| e.0 != index);
+                self.ratio[other] = self.ratio_of(other);
+            }
+            self.free.push(index);
+        }
+    }
+
+    /// Leaves the free places as path_between leaves them in the graph it
+    /// searches: `count` points put in (start, goal, then the rest) and taken
+    /// out again, the start and goal last.
+    fn turn_free(&mut self, count: usize) {
+        while self.free.len() < count {
+            let index = self.points.len();
+            self.points.push(None);
+            self.costs.push(0.0);
+            self.parents.push((index, None));
+            self.visited.push(0);
+            self.ratio.push(f64::INFINITY);
+            self.free.insert(0, index);
+        }
+        let first = self.free.len() - count;
+        let taken = &mut self.free[first..];
+        taken.reverse(); // (as they were handed out: start, goal, the rest)
+        taken.rotate_left(2);
+    }
+
     /// What a search step onto point `i` costs per metre that it brings the
     /// search nearer, at the least. A point with two links is passed straight
     /// through (a -> i -> b is one step), so it's that two-edge step, either

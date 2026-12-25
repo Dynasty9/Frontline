@@ -124,7 +124,7 @@ func _process(_dt: float) -> void:
 ## The battle, once it's running on this machine (null while it loads).
 func _running() -> World:
 	var w: World = main.world as World
-	if w == null or not is_instance_valid(w) or not w.is_inside_tree() or not w.srv or w.building or not w.loaded:
+	if not is_instance_valid(w) or not w.is_inside_tree() or not w.srv or w.building or not w.loaded:
 		return null
 	return w
 

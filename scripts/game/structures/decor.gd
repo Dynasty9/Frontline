@@ -400,7 +400,7 @@ const REBUILD_BUDGET_US := 4000  # of damaged chunks built again
 ## the scenery the loading screen waits for is built, then most of the frame.
 func _loading_budget() -> int:
 	if world.structure_view != null and world.structure_view.near_built:
-		return LOADING_BUDGET_US * 3
+		return maxi(LOADING_BUDGET_US * 3, world.load_spare_us)
 	return LOADING_BUDGET_US
 
 
@@ -762,12 +762,17 @@ func _walk_corner(ex: Vector3) -> void:
 	_m(_fan_mesh(walk, 0.12, at, w), "pavement", Vector3.ZERO, null, Vector3.ZERO, false, true)
 	var bite := PackedVector2Array([Vector2.ZERO])
 	bite.append_array(arc)
-	_m(_fan_mesh(bite, 0.04, at, -1.0), "asphalt", Vector3.ZERO, null, Vector3.ZERO, false, true)
+	# (how far each point is from the curve's middle: the snow ploughed off the
+	# street lies round the curve as it does along a straight kerb)
+	var mark := func(v: Vector3) -> Vector2:
+		return Vector2(v.x * sx + w * 0.5 - r, v.z * sz + w * 0.5 - r) - Vector2.ONE * STREET_MARK
+	_m(_marked(_fan_mesh(bite, 0.04, at, -1.0), mark), "asphalt", Vector3.ZERO, null, Vector3.ZERO, false, true)
 	# The road's own gutter runs on along its edge where the kerb has curved
 	# away; lay the junction's asphalt over that stretch of it too.
-	for strip: PackedVector2Array in [PackedVector2Array([Vector2(-0.6, -0.6), Vector2(0.0, -0.6), Vector2(0.0, r), Vector2(-0.6, r)]),
-			PackedVector2Array([Vector2(-0.6, -0.6), Vector2(r, -0.6), Vector2(r, 0.0), Vector2(-0.6, 0.0)])]:
-		_m(_fan_mesh(strip, 0.04, at, -1.0), "asphalt", Vector3.ZERO, null, Vector3.ZERO, false, true)
+	# (as far out as a ploughed bank of snow reaches)
+	for strip: PackedVector2Array in [PackedVector2Array([Vector2(-0.9, -0.04), Vector2(0.0, -0.04), Vector2(0.0, r), Vector2(-0.9, r)]),
+			PackedVector2Array([Vector2(-0.04, -0.9), Vector2(r, -0.9), Vector2(r, 0.0), Vector2(-0.04, 0.0)])]:
+		_m(_marked(_fan_mesh(strip, 0.04, at, -1.0), mark), "asphalt", Vector3.ZERO, null, Vector3.ZERO, false, true)
 	for i in 8:
 		var a0 := PI * 1.5 - PI * 0.5 * float(i) / 8.0
 		var a1 := PI * 1.5 - PI * 0.5 * float(i + 1) / 8.0
@@ -967,14 +972,56 @@ func _paving_mesh(box: Mesh, local: Transform3D, lowered := Vector2.INF, rows :=
 	return mesh
 
 
+## The asphalt and paint laid over the streets tell their material where on
+## the street each point is, in their UVs, so ploughed snow lies on them as it
+## does on the road round them (Mats "street_plough"). Three kinds of mark,
+## told apart by bands far wider than any piece:
+##  - a junction: metres from its middle, in a band that says which ways a
+##    street runs off it and which of the two is a main street;
+##  - a corner's curve: metres from the middle of its curve, less STREET_MARK;
+##  - paint: 0, and metres to the kerb less STREET_MARK.
+## (Everything else has a box's own UVs, 0 to 1: the middle of a street.)
+const STREET_MARK := 64.0
+const STREET_BAND := 32.0
+
+
+static func _kerb_mark(kerb: float) -> Vector2:
+	return Vector2(0.0, kerb - STREET_MARK)
+
+
+## The band a junction's marks lie in, `s` its size as TownGen lays it.
+static func _junction_mark(s: Vector3) -> Vector2:
+	var arms := floori(s.y)
+	if arms <= 0:
+		arms = 15  # (a battle saved before the junctions said which)
+	var wide := TownGen.ROAD_HW * 2.0 + TownGen.PARK_LANE
+	return Vector2(1.0 + arms, 1.0 + (1.0 if s.x > wide else 0.0) + (2.0 if s.z > wide else 0.0)) * STREET_BAND
+
+
+static func _marks(vertices: PackedVector3Array, mark: Callable) -> PackedVector2Array:
+	var uvs := PackedVector2Array()
+	uvs.resize(vertices.size())
+	for i in vertices.size():
+		uvs[i] = mark.call(vertices[i])
+	return uvs
+
+
+## `mesh` with each point's place on the street in its UVs.
+static func _marked(mesh: ArrayMesh, mark: Callable) -> ArrayMesh:
+	var arrays: Array = mesh.get_meta(&"src")
+	arrays[Mesh.ARRAY_TEX_UV] = _marks(arrays[Mesh.ARRAY_VERTEX], mark)
+	return MeshArrays.kept_mesh(arrays)
+
+
 ## Road paint the cars run over more in some places than others: a paving
 ## box (`size`, placed by `local`) whose vertex alpha says how much more worn
 ## the paint is there (`wear` of the vertex in the box, 0 to 1: the pattern
 ## wears it through and greys it with rubber), tinted `col`. Its material
 ## keeps the vertex colours (Mats.vc_variant), so it merges with the rest.
 ## `lengthwise`: rows of vertices every half metre along it (z), so the wear
-## can change along a short line.
-func _worn_paint(size: Vector3, local: Transform3D, col: Color, wear: Callable, lengthwise := false) -> void:
+## can change along a short line. `mark`: where on the street each point is
+## (_marked).
+func _worn_paint(size: Vector3, local: Transform3D, col: Color, wear: Callable, lengthwise := false, mark := Callable()) -> void:
 	var box: Mesh = Res.box(size)
 	if lengthwise:
 		var grid := BoxMesh.new()
@@ -992,6 +1039,8 @@ func _worn_paint(size: Vector3, local: Transform3D, col: Color, wear: Callable, 
 	for i in vertices.size():
 		colors[i] = Color(tn.r, tn.g, tn.b, 1.0 - clampf(float(wear.call(vertices[i])), 0.0, 1.0))
 	arrays[Mesh.ARRAY_COLOR] = colors
+	if mark.is_valid():
+		arrays[Mesh.ARRAY_TEX_UV] = _marks(vertices, mark)
 	var worn := ArrayMesh.new()
 	worn.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	MeshArrays.keep_arrays(worn, arrays)
@@ -1095,7 +1144,11 @@ func _make(h: Node3D, kind: String, ex: Variant) -> void:
 		"junction":
 			var s: Vector3 = ex
 			# (2 mm thick: its sides mustn't draw an outline on the road)
-			_m(Res.box(Vector3(s.x, 0.002, s.z)), "asphalt", Vector3(0, 0.04, 0), null, Vector3.ZERO, false, true)
+			var local := Transform3D(Basis.IDENTITY, Vector3(0, 0.04, 0))
+			var middle := _junction_mark(s)
+			var mark := func(v: Vector3) -> Vector2:
+				return Vector2(v.x, v.z) + middle
+			_m(_marked(_paving_mesh(Res.box(Vector3(s.x, 0.002, s.z)), local), mark), "asphalt", local.origin, null, Vector3.ZERO, false, true)
 		"zebra":
 			_make_zebra(ex)
 		"bays":
@@ -1306,7 +1359,11 @@ func _make_zebra(ex: Variant) -> void:
 	_m(Res.box(Vector3(6.6, 0.002, 0.5)), "asphalt", Vector3(0, 0.035, 0), null, Vector3.ZERO, false, true)
 	for i in n:
 		var z := -wd * 0.5 + (i + 0.5) * wd / n
-		_m(Res.box(Vector3(2.6, 0.01, wd / n * 0.5)), "road_paint", Vector3(0, 0.044, z), Color(0.95, 0.95, 0.93), Vector3.ZERO, false, true)
+		var local := Transform3D(Basis.IDENTITY, Vector3(0, 0.044, z))
+		# (its street's kerbs are a hand's breadth past the outer stripes: TownGen)
+		var mark := func(v: Vector3) -> Vector2:
+			return _kerb_mark(wd * 0.5 + 0.2 - absf(z + v.z))
+		_m(_marked(_paving_mesh(Res.box(Vector3(2.6, 0.01, wd / n * 0.5)), local), mark), "road_paint", local.origin, Color(0.95, 0.95, 0.93), Vector3.ZERO, false, true)
 
 
 func _make_bays(ex: Variant) -> void:
@@ -1329,7 +1386,8 @@ func _make_bays(ex: Variant) -> void:
 		var wear := func(v: Vector3) -> float:
 			var t := clampf(1.0 - absf(v.z + bay.y * 0.125 - lane_side) / 1.4, 0.0, 1.0)
 			return age + run_over * t * t
-		_worn_paint(Vector3(0.1, 0.01, TownGen.BAY_W - 0.25), Transform3D(Basis.IDENTITY, Vector3(bay.x * x, 0.044, bay.y * 0.125)), paint, wear, true)
+		_worn_paint(Vector3(0.1, 0.01, TownGen.BAY_W - 0.25), Transform3D(Basis.IDENTITY, Vector3(bay.x * x, 0.044, bay.y * 0.125)), paint, wear, true,
+			func(v: Vector3) -> Vector2: return _kerb_mark(TownGen.BAY_W * 0.5 + 0.125 + v.z * bay.y))
 	var middle := -bay.y * 0.1  # (a car stands nearer the kerb than the lane)
 	if rng.randf() < 0.9:
 		_stain(Vector3(rng.randf_range(-0.4, 0.4), 0.0, middle + rng.randf_range(-0.1, 0.1)), Vector2(rng.randf_range(2.3, 2.9), rng.randf_range(0.75, 0.95)), rng.randf_range(0.16, 0.26))

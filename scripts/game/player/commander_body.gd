@@ -238,7 +238,7 @@ static func _perched(s: Soldier, dt: float) -> bool:
 		s.task_phase = 1
 		s.task_t += dt
 		var k := minf(s.task_t / Vantage.climb_time(st), 1.0)
-		s._climb_pose(st, k, s.perch)
+		SoldierCrewPosts.climb_pose(s, st, k, s.perch)
 		if k >= 1.0:
 			s.task_phase = 2
 			s.world.stat("vantage_up")
@@ -291,7 +291,7 @@ static func _walk(s: Soldier, inp: PilotInput, dt: float) -> bool:
 			mul *= 0.7
 		# a shut door in his way he opens as he comes to it
 		if not world.door_cells.is_empty() and world.time > s._door_t:
-			s._door_t = world.time + 0.12
+			s._door_t = world.time + Soldier.DOOR_LOOK
 			var door: Structure = world.door_in_way(s.position, dir.normalized())
 			if door != null and not door.gone and door.door_shut:
 				door.open_door(s, false)

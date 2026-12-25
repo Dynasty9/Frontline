@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-new-vehicles.md",
+  "summary": "A vehicle's model is built a slice a frame while it's on order, not whole in the frame it's delivered.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix: nothing to see in a clip, and vehicles look the same.",
+  "source_ref": "9b1e390 + models of vehicles on order built ahead",
+  "sources": [],
+  "output": null
+}

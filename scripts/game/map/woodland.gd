@@ -2,9 +2,27 @@ class_name Woodland
 extends RefCounted
 ## Cosmetic woodland strata follow real canopies without changing cover or gameplay RNG.
 
+const JoinedLods := preload("res://scripts/game/rendering/joined_lods.gd")
+
 var meshes: Array[Mesh] = []
 var materials: Array[ShaderMaterial] = []
 var aabbs: Array[AABB] = []  # the meshes' bounds, read on Grass's worker thread (place)
+## The scanned stump: standing on its own here and there, and pressed down
+## round the foot of every tree as its root flare.
+const STUMP := 6
+## What each casts its shadow with. The scan is some fifty loose pieces that
+## nearly meet, so the importer calls its lighter versions half a metre off and
+## the renderer never drew one: every tree near the camera put 2,200 triangles
+## of flare into each shadow map, an eighth of all a town's shadows drew. The
+## first of those versions (1,085) is really within a few centimetres, and a
+## standing stump casts with it. The ones after have lost pieces of the top, so
+## a flare, pressed to a quarter of the height, casts with one made here, the
+## pieces joined first where they come within a twentieth of a metre (some
+## 550). (tests/unit/root_flares.gd holds both to the full scan's shadow.)
+const FLARE_JOINS := 20.0
+const FLARE_MOST := 0.4
+var stump_shadow: Mesh
+var flare_shadow: Mesh
 
 func setup() -> void:
 	meshes = [preload("res://assets/foliage/woodland/fern_02-0.res"), preload("res://assets/foliage/woodland/dead_tree_trunk_02-0.res"), _litter(), _fungi(), _butterfly(), preload("res://assets/foliage/woodland/fern_02-1.res"), preload("res://assets/foliage/woodland/tree_stump_01-0.res"), preload("res://assets/foliage/woodland/nettle_plant-0.res"), preload("res://assets/foliage/woodland/nettle_plant-4.res"), preload("res://assets/foliage/woodland/rock_moss_set_01-0.res"), preload("res://assets/foliage/woodland/rock_moss_set_01-2.res"), preload("res://assets/foliage/woodland/grass_medium_01-3.res"), preload("res://assets/foliage/woodland/grass_medium_01-4.res"), preload("res://assets/foliage/woodland/pine_sapling_small-0-leaves.res"), preload("res://assets/foliage/woodland/pine_sapling_small-0-trunk.res"), preload("res://assets/foliage/woodland/pine_sapling_small-1-leaves.res"), preload("res://assets/foliage/woodland/pine_sapling_small-1-trunk.res")]
@@ -29,6 +47,19 @@ func setup() -> void:
 			material.set_shader_parameter("surface", preload("res://assets/foliage/broadleaf.png"))
 		materials.append(material)
 		aabbs.append(meshes[i].get_aabb())
+	var scan: ArrayMesh = meshes[STUMP]
+	var arrays := scan.surface_get_arrays(0)
+	stump_shadow = _version(scan, arrays, MergeLods.engine_lods(scan, 0)[0][1])
+	flare_shadow = _version(scan, arrays, JoinedLods.levels(arrays, FLARE_MOST, false, FLARE_JOINS).values().back())
+
+
+## `mesh` drawn with only these triangles over its corners (`arrays`).
+static func _version(mesh: ArrayMesh, arrays: Array, triangles: PackedInt32Array) -> ArrayMesh:
+	arrays = arrays.duplicate()
+	arrays[Mesh.ARRAY_INDEX] = triangles
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, mesh.surface_get_format(0))
+	return out
 
 
 ## The trees whose floor reaches into a chunk (main thread: the world's index).
@@ -173,11 +204,48 @@ func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 		materials[i].set_shader_parameter("deform_tex", grass.mat.get_shader_parameter("deform_tex"))
 		materials[i].set_shader_parameter("trench_mask", grass.mat.get_shader_parameter("trench_mask"))
 		materials[i].set_shader_parameter("scar", grass.scar_tex)
-		var node := grass._mm(meshes[i], materials[i], transforms[i], colors[i], 95.0 if i in [1, 6, 9, 10, 13, 14, 15, 16] else 65.0)
+		var node := grass._mm(meshes[i], materials[i], transforms[i], colors[i], 95.0 if i in [1, 6, 9, 10, 13, 14, 15, 16] else 65.0, StringName("Wood%d_" % i))
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i in [1, 6, 9, 10, 13, 14, 15, 16] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Wind and butterfly flight move beyond the imported mesh bounds.
 		node.extra_cull_margin = 1.5
+		if i == STUMP:
+			_cast_lighter(node, transforms[i], colors[i])
 		nodes.append(node)
+
+
+## Has a patch's stumps and root flares cast their shadows through lighter
+## copies under them, which only the shadow maps see.
+func _cast_lighter(node: MultiMeshInstance3D, transforms: Array, colors: Array) -> void:
+	for flares: bool in [false, true]:
+		var xf := []
+		var cd := []
+		for i in transforms.size():
+			if ((colors[i] as Color).a > 0.5) == flares:
+				xf.append(transforms[i])
+				cd.append(colors[i])
+		if xf.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = flare_shadow if flares else stump_shadow
+		mm.instance_count = xf.size()
+		mm.custom_aabb = node.multimesh.custom_aabb
+		mm.buffer = Grass.instance_buffer(xf, cd)
+		var caster := MultiMeshInstance3D.new()
+		caster.name = &"FlareShadows" if flares else &"StumpShadows"
+		caster.multimesh = mm
+		caster.material_override = node.material_override
+		caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		caster.visibility_range_end = node.visibility_range_end
+		caster.visibility_range_end_margin = node.visibility_range_end_margin
+		caster.visibility_range_fade_mode = node.visibility_range_fade_mode
+		caster.extra_cull_margin = node.extra_cull_margin
+		caster.set_meta(&"shadow_proxy", true)
+		node.add_child(caster)
+	node.set_meta(&"shadow", node.cast_shadow)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 
 ## A tree's well in the snow: a disc a metre across before its scale, its
 ## vertex colour red how far out from the trunk (0 at it, 1 at the rim).

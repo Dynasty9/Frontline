@@ -34,7 +34,7 @@ const STREAK := Color(1.0, 0.92, 0.78, 0.55)  # a round without a tracer, close 
 const HOT := Color(1.0, 0.58, 0.24, 1.0)
 ## A muzzle flash's light in the volumetric fog, by day and by night (see Fx.BURST_FOG).
 const MUZZLE_FOG := Vector2(0.5, 6.0)
-const BRASS := Color(0.74, 0.52, 0.2, 1.0)
+const BRASS := Color(0.6, 0.51, 0.33, 1.0)  # (metal takes on the sky and sun: a purer yellow came out orange)
 const LINK := Color(0.2, 0.2, 0.19, 1.0)  # a belt's steel links, blackened
 
 var world: World
@@ -228,6 +228,14 @@ func stats_text() -> String:
 	return "shots %d" % shots
 
 
+## A colour chosen by eye, as an instance colour has to reach the shader:
+## Compatibility shades in sRGB and takes it as it stands, Forward+ shades in
+## linear light, so it's brought there first (alpha is left as it is).
+## Instance colours get no source_color conversion of their own.
+static func _shaded(col: Color) -> Color:
+	return col if Vfx.gl else col.srgb_to_linear()
+
+
 ## When a thing spawned now starts on the effects clock: the server fires
 ## during the physics step, before this frame's clock has moved on.
 func _t0() -> float:
@@ -307,10 +315,7 @@ func flame(p: Vector3, axis: Vector3, width: float, life: float, col: Color, del
 func puff(p: Vector3, v: Vector3, r0: float, r1: float, life: float, col: Color, drag := 2.0, rise := 0.0, grav := 0.0, wind_k := 1.0, delay := 0.0, heat := 0.0) -> void:
 	# (as chunk(): a colour chosen by eye, brought into the linear light
 	# Forward+ shades in, or all smoke and dust draws pale as chalk)
-	if not Vfx.gl:
-		var a := col.a
-		col = col.srgb_to_linear()
-		col.a = a
+	col = _shaded(col)
 	_pf.put(Transform3D(Basis(v, Vector3(r0, r1, drag), Vector3(rise, wind_k, heat)), p), col, Color(_t0() + delay, life, randf(), grav))
 
 
@@ -333,8 +338,7 @@ func chunk(p: Vector3, v: Vector3, ext: Vector3, life: float, col: Color, floor_
 	# (an instance's colour is taken as it stands: Forward+ works in linear
 	# light, so a colour chosen by eye has to be brought there first, or every
 	# clod comes out pale as chalk)
-	if not Vfx.gl:
-		col = col.srgb_to_linear()
+	col = _shaded(col)
 	(_br if brass else _ch).put(Transform3D(Basis(v, Vector3(1.0, spin, drag), ext), p), Color(col.r, col.g, col.b, 1.0 if brass else 0.0), Color(_t0() + delay, life, randf(), floor_y))
 
 
@@ -391,7 +395,7 @@ func _pick_ground(p: Vector3) -> void:
 ## Fragments are mostly dark, fast flecks, not a spray of burning stars.
 ## Shared instance rings animate the flight and delayed landing puffs entirely
 ## on the GPU, including on WebGL; a barrage creates no per-fragment nodes.
-func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail: float, cloud: BlastFlipbooks.Blast = null) -> void:
+func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail: float, cloud: BlastFlipbooks.Blast = null, filmed := false) -> void:
 	var q := Settings.fx_mult() * detail
 	var k := sqrt(maxf(size, 0.1))
 	_pick_ground(p if ground else Vector3.INF)
@@ -420,17 +424,12 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 			spark(p + Vector3(0, 0.3 * k, 0) + _jit(0.3 * k), Vector3(cos(a) * out, randf_range(2.5, 7.5) * k, sin(a) * out), randf_range(0.5, 1.2), Color(1.0, 0.38, 0.08, 0.5), 0.028 * k, 0.006, 1.8, 5.0, gy, randf_range(0.0, 0.12))
 	if not ground or detail < 0.5:
 		return
+	if filmed:
+		_round_filmed_blast(p, size, kind, q, gy, cloud)
+		return
 	if kind == "he" and size >= 0.9:
 		_smoking_debris(p, size, q, gy)
-		# The blast wave runs out along the ground ahead of the cloud, lifting
-		# the dust off it in a ring that is gone in a second.
-		var wave_n := int(16.0 * q)
-		for i in wave_n:
-			var angle := (float(i) + randf()) / float(wave_n) * TAU
-			var outward := Vector3(cos(angle), 0.0, sin(angle))
-			var at := p + outward * 0.8 * k
-			at.y = ground_y(at) + 0.12
-			puff(at, outward * randf_range(15.0, 22.0) * k, 0.3 * k, randf_range(0.8, 1.15) * k, randf_range(0.7, 1.05), Color(_soil.r, _soil.g, _soil.b, 0.2), 4.2, 0.05, 0.0, 0.3)
+		_ground_wave(p, k, int(16.0 * q))
 		# And when the cloud has gone, the charge's smoke still hangs and drifts.
 		var heavy := size >= 2.0
 		for i in int((7.0 if heavy else 5.0) * q):
@@ -441,12 +440,45 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 	# A burning vehicle throws fragments, but its fuel cloud does not drive
 	# the same dense fountain of soil as a shell detonating in the ground.
 	var earth := 0.5 if kind == "fuel" else 1.0
+	_dust_skirt(p, k * (0.45 if kind == "frag" else (0.52 if size < 0.75 else 1.0)), int(10.0 * q * earth), cloud)
+	# Custom MultiMesh colors have no source_color conversion. Match the
+	# authored dark soil in Forward+'s linear output and Compatibility's sRGB.
+	var earth_color := _shaded(_earth)  # (warm and solid: thin and dark over grass it read as foliage)
+	var jets := int((5.0 if kind == "frag" else 9.0) * q * earth)
+	for i in jets:
+		var azimuth := (float(i) / maxf(float(jets), 1.0) + randf_range(-0.045, 0.045)) * TAU
+		var up := 0.97 if i == 0 else randf_range(0.42, 0.92)
+		var radial := sqrt(1.0 - up * up)
+		var velocity := Vector3(cos(azimuth) * radial, up, sin(azimuth) * radial) * randf_range(12.0, 25.0) * (0.55 if kind == "frag" else k) * sqrt(earth)
+		var width := randf_range(0.7, 1.4) * k * (0.55 if kind == "frag" else 1.0) * sqrt(earth)
+		_ej.put(Transform3D(Basis(velocity, Vector3(width, randf_range(1.3, 2.3), gy), Vector3.ZERO), p), earth_color, Color(_t0(), randf_range(0.55, 0.85), randf(), 0.0))
+	if kind == "he" and size >= 0.8:
+		_earth_column(p, size, q, gy, earth_color)
+		_hanging_dust(p, size, q, gy)
+	_falling_clods(p, k, gy, int((7.0 if kind == "frag" else 18.0 * k) * q * earth), sqrt(earth))
+
+
+## What a filmed blast (FilmedBlasts) can't hold, as it comes at the camera or
+## runs out past the picture: the wave of dust along the ground, clods and
+## smoking pieces thrown clear, and the veil left hanging over the crater.
+func _round_filmed_blast(p: Vector3, size: float, kind: String, q: float, gy: float, cloud: BlastFlipbooks.Blast) -> void:
+	var k := sqrt(maxf(size, 0.1))
+	_dust_skirt(p, k * (0.45 if kind == "frag" else (0.52 if size < 0.75 else 1.1)), int(14.0 * q), cloud)
+	if kind == "fuel":
+		return
+	if kind == "he" and size >= 0.9:
+		_smoking_debris(p, size, q, gy)
+		_ground_wave(p, k, int(16.0 * q))
+	_falling_clods(p, k, gy, int((9.0 if kind == "frag" else 24.0 * k) * q), 1.15)
+
+
+## The low dust driven out round a burst's foot, stopped by the walls round it.
+func _dust_skirt(p: Vector3, skirt_k: float, count: int, cloud: BlastFlipbooks.Blast) -> void:
 	# A low, fast skirt joins the rising cloud to the ground; drag quickly
 	# spends its initial impulse. Reuse the shared smoke ring, even in a barrage.
-	for i in int(10.0 * q * earth):
-		var angle := float(i) / maxf(floor(10.0 * q * earth), 1.0) * TAU + randf_range(-0.15, 0.15)
+	for i in count:
+		var angle := float(i) / maxf(float(count), 1.0) * TAU + randf_range(-0.15, 0.15)
 		var outward := Vector3(cos(angle), 0.0, sin(angle))
-		var skirt_k := k * (0.45 if kind == "frag" else (0.52 if size < 0.75 else 1.0))
 		var at := p + outward * 0.4 * skirt_k
 		at.y = ground_y(at) + 0.18 * skirt_k
 		var velocity := outward * randf_range(7.0, 11.0) * skirt_k
@@ -459,27 +491,26 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 				wall_angle = -(atan2(face.y, face.x) + TAU)
 				clearance = face.z - (at.x - p.x) * face.x - (at.z - p.z) * face.y
 		puff(at, velocity, 0.22 * skirt_k, 1.4 * skirt_k, randf_range(1.2, 1.8), Color(_soil.r, _soil.g, _soil.b, 0.26), 3.5, 0.12, clearance, 0.35, 0.0, wall_angle)
-	var earth_color := _earth  # (warm and solid: thin and dark over grass it read as foliage)
-	# Custom MultiMesh colors have no source_color conversion. Match the
-	# authored dark soil in Forward+'s linear output and Compatibility's sRGB.
-	if not Vfx.gl:
-		earth_color = earth_color.srgb_to_linear()
-	var jets := int((5.0 if kind == "frag" else 9.0) * q * earth)
-	for i in jets:
-		var azimuth := (float(i) / maxf(float(jets), 1.0) + randf_range(-0.045, 0.045)) * TAU
-		var up := 0.97 if i == 0 else randf_range(0.42, 0.92)
-		var radial := sqrt(1.0 - up * up)
-		var velocity := Vector3(cos(azimuth) * radial, up, sin(azimuth) * radial) * randf_range(12.0, 25.0) * (0.55 if kind == "frag" else k) * sqrt(earth)
-		var width := randf_range(0.7, 1.4) * k * (0.55 if kind == "frag" else 1.0) * sqrt(earth)
-		_ej.put(Transform3D(Basis(velocity, Vector3(width, randf_range(1.3, 2.3), gy), Vector3.ZERO), p), earth_color, Color(_t0(), randf_range(0.55, 0.85), randf(), 0.0))
-	if kind == "he" and size >= 0.8:
-		_earth_column(p, size, q, gy, earth_color)
-		_hanging_dust(p, size, q, gy)
+
+
+## The blast wave runs out along the ground ahead of the cloud, lifting the
+## dust off it in a ring that is gone in a second.
+func _ground_wave(p: Vector3, k: float, wave_n: int) -> void:
+	for i in wave_n:
+		var angle := (float(i) + randf()) / float(wave_n) * TAU
+		var outward := Vector3(cos(angle), 0.0, sin(angle))
+		var at := p + outward * 0.8 * k
+		at.y = ground_y(at) + 0.12
+		puff(at, outward * randf_range(15.0, 22.0) * k, 0.3 * k, randf_range(0.8, 1.15) * k, randf_range(0.7, 1.05), Color(_soil.r, _soil.g, _soil.b, 0.2), 4.2, 0.05, 0.0, 0.3)
+
+
+## Clods lobbed out of the burst, each with the puff of dust it lands in.
+func _falling_clods(p: Vector3, k: float, gy: float, count: int, force: float) -> void:
 	# Resolve slower clods' landing positions at spawn; scheduling dust on
 	# the same clock keeps it after the landing without a per-frame update.
-	for i in int((7.0 if kind == "frag" else 18.0 * k) * q * earth):
+	for i in count:
 		var a := randf() * TAU
-		var v := Vector3(cos(a) * randf_range(3.0, 7.0), randf_range(4.0, 9.0), sin(a) * randf_range(3.0, 7.0)) * k * sqrt(earth)
+		var v := Vector3(cos(a) * randf_range(3.0, 7.0), randf_range(4.0, 9.0), sin(a) * randf_range(3.0, 7.0)) * k * force
 		var s := randf_range(0.035, 0.1) * k
 		var floor_y := gy
 		var t := 0.0
@@ -579,7 +610,7 @@ func _earth_column(p: Vector3, size: float, q: float, gy: float, earth_color: Co
 	# (dark: grit's colour goes to the shader as it stands, and a soil colour
 	# chosen by eye draws as pale streaks in Forward+'s linear light; short
 	# streaks, or the falling grit reads as rain)
-	var grit_col := _soil_grit * 0.7 if Vfx.gl else (_soil_grit * 0.7).srgb_to_linear()
+	var grit_col := _shaded(_soil_grit * 0.7)
 	grit_col.a = 0.9
 	for i in int((16.0 + 14.0 * k) * q):
 		var a := randf() * TAU
@@ -607,11 +638,7 @@ func _hanging_dust(p: Vector3, size: float, q: float, gy: float) -> void:
 
 ## A puff in the long-lived dust's own ring (puff() for the rest).
 func _ld_puff(p: Vector3, v: Vector3, r0: float, r1: float, life: float, col: Color, drag: float, rise: float, delay: float) -> void:
-	if not Vfx.gl:
-		var a := col.a
-		col = col.srgb_to_linear()
-		col.a = a
-	_ld.put(Transform3D(Basis(v, Vector3(r0, r1, drag), Vector3(rise, 1.0, 0.0)), p), col, Color(_t0() + delay, life, randf(), 0.0))
+	_ld.put(Transform3D(Basis(v, Vector3(r0, r1, drag), Vector3(rise, 1.0, 0.0)), p), _shaded(col), Color(_t0() + delay, life, randf(), 0.0))
 
 
 ## The bigger pieces a shell throws out of the ground go off in long arcs,
@@ -755,7 +782,7 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 			# heavy gun's cases drop out underneath and tumble off the deck)
 			port = breech + right * 0.06 * bs
 			bv = (right * randf_range(1.4, 2.6) + Vector3(0, randf_range(0.8, 2.0), 0)) / sqrt(bs) - dir * randf_range(0.1, 0.5)
-		chunk(port, bv, Vector3(0.011, 0.011, 0.04) * bs * 2.4 * sqrt(rk), randf_range(16.0, 26.0), BRASS, gy, 26.0 / sqrt(bs), 0.4, 0.0, true)
+		chunk(port, bv, Vector3(0.011, 0.011, 0.04) * bs * 1.5 * sqrt(rk), randf_range(16.0, 26.0), BRASS, gy, 26.0 / sqrt(bs), 0.4, 0.0, true)
 		if breech.is_finite() and kind in ["mg", "hmg"] and randf() < 0.6:
 			# the belt's link, freed as its round is stripped, falls out the left
 			chunk(breech - right * 0.05 * bs, -right * randf_range(0.6, 1.4) + Vector3(0, randf_range(0.2, 0.8), 0), Vector3(0.02, 0.004, 0.012) * bs, randf_range(12.0, 20.0), LINK, gy, 18.0, 0.5, 0.0, true)
@@ -1088,7 +1115,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 const MARK_LIFE := 120.0
 const MARK_COLS := {
 	Fx.HIT_DIRT: Color(0.11, 0.09, 0.065, 0.7),
-	Fx.HIT_STONE: Color(0.8, 0.78, 0.74, 0.75),
+	Fx.HIT_STONE: Color(0.62, 0.59, 0.54, 0.6),
 	Fx.HIT_SAND: Color(0.38, 0.32, 0.22, 0.6),
 	Fx.HIT_WOOD: Color(0.78, 0.64, 0.44, 0.8),
 }
@@ -1101,18 +1128,16 @@ const MARK_COLS := {
 func mark(kind: int, p: Vector3, n: Vector3, cal: float, cam_d: float, delay := 0.0) -> void:
 	if cam_d > 140.0 or not MARK_COLS.has(kind):
 		return
-	var col: Color = MARK_COLS[kind]
-	if not Vfx.gl:
-		var a := col.a
-		col = col.srgb_to_linear()
-		col.a = a
+	var col := _shaded(MARK_COLS[kind])
 	var nn := n.normalized()
 	var t := nn.cross(Vector3.UP if absf(nn.y) < 0.9 else Vector3.RIGHT).normalized()
 	t = t.rotated(nn, randf() * TAU)
 	var b := nn.cross(t)
 	# (a little over life size from the battle camera, or it's a pixel)
-	var size := (0.26 if kind == Fx.HIT_DIRT else 0.17) * sqrt(cal) * randf_range(0.8, 1.25) * pow(read_k(cam_d), 0.8)
-	var deep := 0.55 if kind == Fx.HIT_DIRT else 0.85
+	var size := (0.26 if kind == Fx.HIT_DIRT else 0.17) * sqrt(cal) * randf_range(0.55, 1.3) * pow(read_k(cam_d), 0.6)
+	# (some knock out a deep pock, some only chip the face)
+	var deep := (0.55 if kind == Fx.HIT_DIRT else 0.85) * randf_range(0.45, 1.0)
+	col = Color(col * randf_range(0.8, 1.05), col.a * randf_range(0.55, 1.0))
 	_mk.put(Transform3D(Basis(t * size, b * size, nn), p + nn * 0.012), col, Color(_t0() + delay, MARK_LIFE, randf(), deep))
 
 

@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/vehicle_part_test.gd"
 ## The airframe parts of the third construction pass: helicopter trailing-arm
 ## main gear and tail wheels, chaff and flare dispensers, formation lights,
 ## air-refuelling receptacles, bombs and chin-turret housings. Each folds into
@@ -11,42 +11,6 @@ extends UnitTest
 
 const DRAB := Color(0.3, 0.33, 0.26)
 const GREY := Color(0.42, 0.45, 0.48)
-
-func kit(burnt := false) -> VehicleModels:
-	var k := VehicleModels.new()
-	k.root = Node3D.new()
-	k._baking = true
-	k.burnt = burnt
-	return k
-
-func parts(k: VehicleModels, node: Node3D) -> Array:
-	return k._parts.get(node, [])
-
-func bounds(k: VehicleModels, node: Node3D) -> AABB:
-	var box := AABB()
-	var first := true
-	for part: Array in parts(k, node):
-		var xf: Transform3D = Transform3D(part[7], part[4]) if part[7] is Basis else Mats.place(part[4], part[5], part[6])
-		var aabb := xf * (part[0] as Mesh).get_aabb()
-		box = aabb if first else box.merge(aabb)
-		first = false
-	return box
-
-func vertices(k: VehicleModels, node: Node3D) -> int:
-	var total := 0
-	for part: Array in parts(k, node):
-		var mesh: Mesh = part[0]
-		for i in mesh.get_surface_count():
-			total += (Mats._flat(mesh, i)[0] as PackedVector3Array).size()
-	return total
-
-func count(k: VehicleModels, node: Node3D, kind: String) -> int:
-	var mat := Mats.get_mat(VehicleMaterials.key(kind, k.surface_family))
-	var n := 0
-	for part: Array in parts(k, node):
-		if part[1] == mat:
-			n += 1
-	return n
 
 ## The old geometry's bounds: `build` lays the replaced primitives in a kit of
 ## their own, on `node` when it needs a pivot (a turret).
@@ -71,7 +35,7 @@ func check_part(k: VehicleModels, old: AABB, label: String, node: Node3D = null,
 	assert(box.size.is_finite() and box.position.is_finite(), label + ": non-finite geometry")
 	var env := AABB(old.position - Vector3.ONE * side, old.size + Vector3.ONE * side * 2.0 + Vector3(0, up, 0))
 	if OS.has_environment("FL_DEBUG_PART_BOUNDS"):
-		print("PART %s %s..%s old %s..%s verts=%d" % [label, box.position, box.end, old.position, old.end, vertices(k, on)])
+		print("PART %s %s..%s old %s..%s verts=%d" % [label, box.position, box.end, old.position, old.end, flat_vertices(k, on)])
 	else:
 		assert(env.encloses(box), "%s: %s escapes %s" % [label, box, env])
 	if k.burnt:
@@ -139,7 +103,7 @@ func test_helicopter_gear_dispensers_formation_lights_receptacles_bombs_and() ->
 	for burnt in [false, true]:
 		# --- trailing-arm main gear, each site as its family built it -------------
 		for s: float in [-1.0, 1.0]:
-			# VmHeli._ghost_hawk: drag beam, shock strut, the faceted strut
+			# VmGhostHawk.build: drag beam, shock strut, the faceted strut
 			# fairing and hub cover
 			gear(burnt, "ghost hawk gear %d" % int(s), func(o: VehicleModels, wp: Node3D) -> void:
 				VmHeli._tube(o, o.root, Vector3(s * 0.78, 0.68, -4.35), Vector3(s * 1.36, 0.4, -3.95), 0.07, "gunmetal_w", null, 8)
@@ -147,23 +111,23 @@ func test_helicopter_gear_dispensers_formation_lights_receptacles_bombs_and() ->
 				o._box(o.root, Vector3(0.22, 0.62, 0.3), Vector3(s * 1.18, 1.05, -3.84), "aircraft", DRAB, Vector3(0, 0, s * 0.35))
 				o._cyl(wp, 0.3, 0.3, 0.04, Vector3(s * 0.14, 0, 0), Vector3(0, 0, PI / 2), "aircraft", DRAB, 8),
 				Vector3(s * 0.78, 0.68, -4.35), Vector3(s * 1.08, 1.3, -3.8), Vector3(s * 1.48, 0.38, -3.95), Vector2(0.38, 0.26), 0.07, 0.08, Vector3(0.22, 0.62, 0.3), 0.3, 8)
-		# VmHeli._blackfoot: legs out of their stubs, six-sided hub covers
+		# VmBlackfoot.build: legs out of their stubs, six-sided hub covers
 		gear(burnt, "blackfoot gear", func(o: VehicleModels, wp: Node3D) -> void:
 			VmHeli._tube(o, o.root, Vector3(0.82, 0.8, -3.1), Vector3(0.98, 0.34, -2.85), 0.06, "gunmetal_w", null, 8)
 			VmHeli._tube(o, o.root, Vector3(0.8, 0.86, -2.7), Vector3(0.95, 0.4, -2.85), 0.04, "steel", null, 6)
 			o._cyl(wp, 0.22, 0.22, 0.03, Vector3(0.08, 0, 0), Vector3(0, 0, PI / 2), "aircraft", DRAB, 6),
 			Vector3(0.82, 0.8, -3.1), Vector3(0.8, 0.86, -2.7), Vector3(1.04, 0.3, -2.85), Vector2(0.3, 0.16), 0.06, 0.04, Vector3.ZERO, 0.22, 6)
-		# VmHeli._kajman: trailing legs
+		# VmKajman.build: trailing legs
 		gear(burnt, "kajman gear", func(o: VehicleModels, _wp: Node3D) -> void:
 			VmHeli._tube(o, o.root, Vector3(-0.8, 1.0, -3.65), Vector3(-1.32, 0.48, -3.2), 0.07, "gunmetal_w", null, 8)
 			VmHeli._tube(o, o.root, Vector3(-0.85, 1.55, -3.4), Vector3(-1.3, 0.55, -3.22), 0.06, "steel", null, 8),
 			Vector3(-0.8, 1.0, -3.65), Vector3(-0.85, 1.55, -3.4), Vector3(-1.38, 0.42, -3.2), Vector2(0.42, 0.28), 0.07, 0.06)
-		# VmCore._apache: trailing arms off the avionics bays
+		# VmCoreHelis.apache: trailing arms off the avionics bays
 		gear(burnt, "apache gear", func(o: VehicleModels, _wp: Node3D) -> void:
 			VmHeli._tube(o, o.root, Vector3(0.8, 1.02, -3.55), Vector3(1.08, 0.4, -3.05), 0.07, "gunmetal_w", null, 8)
 			VmHeli._tube(o, o.root, Vector3(0.84, 1.5, -3.2), Vector3(1.06, 0.5, -3.08), 0.055, "steel", null, 8),
 			Vector3(0.8, 1.02, -3.55), Vector3(0.84, 1.5, -3.2), Vector3(1.12, 0.34, -3.05), Vector2(0.34, 0.22), 0.07, 0.055)
-		# VmCore._blackhawk: the drag beam, the strut and its shock absorber
+		# VmCoreHelis.blackhawk: the drag beam, the strut and its shock absorber
 		gear(burnt, "black hawk gear", func(o: VehicleModels, _wp: Node3D) -> void:
 			VmHeli._tube(o, o.root, Vector3(0.8, 0.66, -4.35), Vector3(1.38, 0.4, -3.95), 0.07, "gunmetal_w", null, 8)
 			VmHeli._tube(o, o.root, Vector3(1.12, 1.35, -3.8), Vector3(1.4, 0.5, -3.92), 0.08, "gunmetal_w", null, 8)
@@ -268,22 +232,22 @@ func test_helicopter_gear_dispensers_formation_lights_receptacles_bombs_and() ->
 			var old := old_bounds(func(o: VehicleModels, p: Node3D) -> void: VmPlane.bomb(o, p, Vector3.ZERO, length, radius, guided))
 			k = kit(burnt)
 			VehicleAircraft.bomb(k, k.root, Vector3.ZERO, length, radius, int(b[3]), VmPlane.OLIVE)
-			assert(count(k, k.root, "glass") == (1 if guided and not burnt else 0), String(b[0]) + ": only a live guided bomb's seeker has glass")
+			assert(count_material(k, "glass", k.root) == (1 if guided and not burnt else 0), String(b[0]) + ": only a live guided bomb's seeker has glass")
 			check_part(k, old, String(b[0]), null, 0.006, 0.016)
 		var jdam := old_bounds(func(o: VehicleModels, p: Node3D) -> void: VmFighter._gbu31(o, p, Vector3.ZERO))
 		k = kit(burnt)
 		VehicleAircraft.bomb(k, k.root, Vector3.ZERO, 3.88, 0.229, VehicleAircraft.BOMB_JDAM, VmPlane.OLIVE)
-		assert(count(k, k.root, "glass") == 0)
+		assert(count_material(k, "glass", k.root) == 0)
 		check_part(k, jdam, "gbu31", null, 0.006, 0.016)
 		# --- chin turret housings, built on the caller's turret pivot ----------------------------
-		# VmHeli._blackfoot (XM301): a faceted drum, the gun's housing tucked under it
+		# VmBlackfoot.build (XM301): a faceted drum, the gun's housing tucked under it
 		var at := Vector3(0, 0.68, -4.75)
 		var old_turret := old_bounds(func(o: VehicleModels, t: Node3D) -> void:
 			o._cyl(t, 0.2, 0.24, 0.2, Vector3(0, -0.02, 0), Vector3.ZERO, "aircraft", DRAB, 8)
 			o._box(t, Vector3(0.22, 0.2, 0.55), Vector3(0, -0.18, -0.18), "gunmetal_w"), at)
 		turret(burnt, "blackfoot turret", old_turret, at, func(k2: VehicleModels, t: Node3D) -> void:
 			VehicleAircraft.chin_turret(k2, t, Vector3(0, -0.02, 0), Vector2(0.2, 0.24), 0.2, Vector3(0, -0.18, -0.18), Vector3(0.22, 0.2, 0.55), "aircraft", DRAB, 0.0, Vector3.ZERO, false, 8), 0.012)
-		# VmHeli._kajman (2A42): the gun box hanging well below, a magazine each side
+		# VmKajman.build (2A42): the gun box hanging well below, a magazine each side
 		at = Vector3(0, 0.9, -6.75)
 		old_turret = old_bounds(func(o: VehicleModels, t: Node3D) -> void:
 			o._cyl(t, 0.26, 0.3, 0.16, Vector3.ZERO, Vector3.ZERO, "aircraft", DRAB, 12)
@@ -293,7 +257,7 @@ func test_helicopter_gear_dispensers_formation_lights_receptacles_bombs_and() ->
 				o._box(t, Vector3(0.2, 0.3, 0.7), Vector3(s * 0.25, -0.34, 0.05), "aircraft", DRAB), at)
 		turret(burnt, "kajman turret", old_turret, at, func(k2: VehicleModels, t: Node3D) -> void:
 			VehicleAircraft.chin_turret(k2, t, Vector3.ZERO, Vector2(0.26, 0.3), 0.16, Vector3(0, -0.36, -0.2), Vector3(0.24, 0.24, 0.9), "aircraft", DRAB, 0.0, Vector3(0.2, 0.3, 0.7)), 0.03)
-		# VmCore._apache (M230): the feed box on the right becomes the feeder and chute
+		# VmCoreHelis.apache (M230): the feed box on the right becomes the feeder and chute
 		at = Vector3(0, 0.92, -3.85)
 		old_turret = old_bounds(func(o: VehicleModels, t: Node3D) -> void:
 			o._cyl(t, 0.24, 0.28, 0.16, Vector3(0, 0.02, 0), Vector3.ZERO, "aircraft", DRAB, 12)
@@ -301,7 +265,7 @@ func test_helicopter_gear_dispensers_formation_lights_receptacles_bombs_and() ->
 			o._box(t, Vector3(0.16, 0.14, 0.34), Vector3(0.18, -0.16, 0.12), "gunmetal_w"), at)
 		turret(burnt, "apache turret", old_turret, at, func(k2: VehicleModels, t: Node3D) -> void:
 			VehicleAircraft.chin_turret(k2, t, Vector3(0, 0.02, 0), Vector2(0.24, 0.28), 0.16, Vector3(0, -0.2, -0.05), Vector3(0.24, 0.26, 0.56), "aircraft", DRAB, 1.0), 0.13)
-		# VmPlane._xian (twin 23 mm): the ball, the guns' box out of its front
+		# VmXian.build (twin 23 mm): the ball, the guns' box out of its front
 		at = Vector3(0, 1.05, -7.2)
 		old_turret = old_bounds(func(o: VehicleModels, t: Node3D) -> void:
 			o._add(t, Res.sphere(0.36, 14), "aircraft", GREY, Vector3(0, -0.05, 0), Vector3.ZERO, Vector3(1, 0.75, 1))

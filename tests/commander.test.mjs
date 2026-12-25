@@ -185,7 +185,8 @@ test("one a player, and only his own", async () => {
 
   // nowhere a man can't land
   await game.load({ scenario: "tank", seed: 3, static: true });
-  await game.order(0, "drop", { pos: v3(400, 0) });
+  const halfWidth = (game.arena || 1024) / 2;
+  await game.order(0, "drop", { pos: v3(halfWidth + 1, 0) });
   assert.equal((await commanders(0)).length, 0, "not off the map");
   await game.load({ scenario: "naval", seed: 1, static: true, map_size: 0 });
   const rhib = (await game.query("vehicles", { kind: "rhib" })).vehicles[0];

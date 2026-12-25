@@ -1,4 +1,4 @@
-// The machine-gun sections and the sniper pairs (mapgen.gd scenario()): what
+// The machine-gun sections and the sniper pairs (test_scenarios.gd): what
 // each is there to do, as an expectation. See lib/expect.mjs for how a row
 // works.
 

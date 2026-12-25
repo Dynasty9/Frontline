@@ -156,7 +156,7 @@ func test_the_helmet_display_and_radar_page_draw_in_every_view() -> void:
 	view.views = [PilotView.OUTSIDE, PilotView.SEAT, PilotView.SIGHT]
 	var hud := PilotHud.make(view)
 	add_child(hud)
-	eq((hud.get_script() as GDScript).resource_path, "res://scripts/ui/pilot/hud_heli.gd", "she has the helicopter's instruments")
+	eq((hud.get_script() as GDScript).resource_path, "res://scripts/ui/hud/pilot/hud_heli.gd", "she has the helicopter's instruments")
 	var pic: HeliPicture = hud.get("picture")
 	pic.refresh(heli)
 	eq(pic.hostiles, 4, "the four enemies she can see are in her picture")

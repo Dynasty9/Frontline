@@ -4,6 +4,823 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.9.3: New sound effects across the battlefield
+
+*25 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.3)
+
+### Improved
+
+#### New sound effects across the battlefield
+
+Gunfire, shells, bullet strikes, aircraft, weather, footsteps and wildlife all sound new and far less like a synthesiser: 95 sounds replaced.
+
+<details>
+<summary>Explore this change</summary>
+
+- Each weapon has its own report with an echo behind it, from pistols and rifles to tank guns and the A-10's cannon.
+- Shells rush in and are loudest just before they land.
+- The battle beyond the horizon is heard as distant guns rolling off the hills.
+- Wind, rain, fire, helicopters and drones have longer loops, so they repeat far less often.
+
+</details>
+
+### Fixed
+
+#### No more black screen when a battle starts zoomed in
+
+On Cinematic, a battle that began with the camera zoomed in close could show nothing but black behind the interface for as long as it lasted. It now shows the battlefield from the first frame.
+
+| Before | After |
+| --- | --- |
+| ![Before: The same battle started zoomed in: black before, the battlefield now.](changelog/v2.9.3/no-black-picture-close-up/before.jpg) | ![After: The same battle started zoomed in: black before, the battlefield now.](changelog/v2.9.3/no-black-picture-close-up/after.jpg) |
+
+*The same battle started zoomed in: black before, the battlefield now.*
+
+<details>
+<summary>Explore this change</summary>
+
+- It happened with **Mountain reflections** turned on, which only Cinematic does by itself. Whether it struck depended
+  on the map and on where the camera started.
+
+</details>
+
+#### No more rare crash while a battle's rivers are laid out
+
+Now and then the game could crash while a battle was loading, as it cut the rivers, ponds and coast into the ground. That can no longer happen.
+
+<details>
+<summary>Explore this change</summary>
+
+- The crash came while the banks were being shaped, most often when joining a battle with water on the map, and only
+  once in a long while.
+- The ground comes out exactly as before.
+
+</details>
+
+## v2.9.2: Deer, coyotes, bears and hares stand on real jointed legs
+
+*24 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.2)
+
+### Improved
+
+#### Deer, coyotes, bears and hares stand on real jointed legs
+
+The animals' legs bend where the real ones do instead of being three straight sticks: a deer's knee and high hock, a coyote up on its toes, a bear on broad flat paws. Necks run smoothly into the head, and ears are cupped.
+
+| Before | After |
+| --- | --- |
+| ![Before: A buck standing and a doe grazing: jointed legs with a knee in front and a high hock behind, and a smooth neck down to the grass.](changelog/v2.9.2/jointed-legs-for-deer-coyotes-and-bears/deer-before.jpg) | ![After: A buck standing and a doe grazing: jointed legs with a knee in front and a high hock behind, and a smooth neck down to the grass.](changelog/v2.9.2/jointed-legs-for-deer-coyotes-and-bears/deer-after.jpg) |
+
+*A buck standing and a doe grazing: jointed legs with a knee in front and a high hock behind, and a smooth neck down to the grass.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A coyote up on its toes, wrist and hock off the ground, instead of on straight posts.](changelog/v2.9.2/jointed-legs-for-deer-coyotes-and-bears/beast-before.jpg) | ![After: A coyote up on its toes, wrist and hock off the ground, instead of on straight posts.](changelog/v2.9.2/jointed-legs-for-deer-coyotes-and-bears/beast-after.jpg) |
+
+*A coyote up on its toes, wrist and hock off the ground, instead of on straight posts.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Deer:** the foreleg tucks its elbow under the chest and bends at a low knee; the hind leg has its ham, stifle and a
+  hock standing high and back, over slim cannons and pasterns down to the hooves. The neck is deep at the chest and slim
+  at the throat.
+- **Coyotes** (and village dogs and cats, which share its frame) stand on their toes, with the wrist and hock off the
+  ground and a thick ruffed neck.
+- **Black bears** walk on broad flat paws, on thick jointed legs, with a broader head.
+- **Hares** fold their big hind legs under the haunch onto long feet flat along the ground.
+- Every one has cupped ears that read as hollows from the front.
+- About the same triangles as before: a deer about 10% more, the others within a few percent.
+
+</details>
+
+#### Lighter shadows for the ground
+
+The ground near the camera was drawn in full detail again for every shadow it casts, up to four times a frame. Smooth ground now takes a small part of those triangles, and looks the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- Shell holes, trenches and crags still cast their shadows in full detail. Only the smooth ground between them casts
+  from larger triangles, never more than two centimetres off.
+- In a large battle on open ground that takes away 5 to 38 percent of all the triangles drawn for shadows, and about a
+  tenth on a hilly map.
+
+</details>
+
+#### Lighter shadows in woods
+
+The roots at the foot of every tree were drawn in full detail again for their shadows, up to four times over. Those shadows now take under a third of the triangles, and look the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- With a wood or a leafy town close in view, that is about a twelfth less to draw for shadows. The roots and stumps
+  themselves are drawn as before.
+
+</details>
+
+#### Shorter freeze when a side opens a new supply route
+
+Each time a side took a town and a new supply road appeared on the map, the picture could stop for up to a fifth of a second. The road is now laid out eight times faster.
+
+<details>
+<summary>Explore this change</summary>
+
+- The longer a side's roads already were, the longer the stop: it grew with every town taken.
+- Roads look exactly as before.
+- The town's streets are laid out faster while a battle loads too.
+
+</details>
+
+#### No more hitch every half minute on maps with water
+
+When a side had a landing boat waiting for a raid and its squads were far from the water, the battle stalled for a moment every half minute while the AI looked for men to take. Now it sees at once that there's no water near them.
+
+<details>
+<summary>Explore this change</summary>
+
+- The more squads a side kept inland, the longer the stall: two to four of them made 12 to 24 ms.
+- The AI picks the same squads and lands them in the same places as before.
+
+</details>
+
+#### Fewer stalls when men are caught inside a new building
+
+When a side put up a building where some of its own men were standing, those men asked for their route across the map again several times a second, all battle long, and each search could hold up the game for 5 to 15 ms. Now they ask again only when something has changed that could give them another way out.
+
+<details>
+<summary>Explore this change</summary>
+
+- In an AI battle on a 2 km map where this happened, the worst moments came down from 17 to 25 ms to 10 to 12 ms, and the game spent a fortieth as long finding routes.
+- The men caught inside still behave as before: they set off as soon as the building comes down or the ground round them changes.
+
+</details>
+
+#### Concrete T-walls and tank traps cast and rolled like the real thing
+
+Concrete T-walls are cast in one piece now, haunched into a stem that tapers to a chamfered top, with forklift slots in the foot. Tank traps are made of proper steel angles, or old rails with a head, web and foot for the Rebels.
+
+| Before | After |
+| --- | --- |
+| ![Before: A run of precast T-walls: one casting each, haunched into a tapering stem, with forklift slots in the foot.](changelog/v2.9.2/precast-walls-and-steel-hedgehogs/twall-before.jpg) | ![After: A run of precast T-walls: one casting each, haunched into a tapering stem, with forklift slots in the foot.](changelog/v2.9.2/precast-walls-and-steel-hedgehogs/twall-after.jpg) |
+
+*A run of precast T-walls: one casting each, haunched into a tapering stem, with forklift slots in the foot.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A tank trap: real steel sections (an angle for the Coalition, an old rail for the Rebels) instead of flat strips.](changelog/v2.9.2/precast-walls-and-steel-hedgehogs/trap-before.jpg) | ![After: A tank trap: real steel sections (an angle for the Coalition, an old rail for the Rebels) instead of flat strips.](changelog/v2.9.2/precast-walls-and-steel-hedgehogs/trap-after.jpg) |
+
+*A tank trap: real steel sections (an angle for the Coalition, an old rail for the Rebels) instead of flat strips.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **T-walls:** the stem tapers as it rises, the haunches slope up into it from the wide foot, and every edge is eased
+  the way a precast mould leaves it. Each slab has a forklift slot through its foot either side of the stem.
+- **Tank traps:** the Coalition's hedgehogs are welded from 120 mm steel angles, the Rebels' from lengths of old
+  railway line, each with its real section instead of flat strips.
+- The tank traps cost about 10% fewer triangles than before; a T-wall about 4% more.
+
+</details>
+
+#### Machine guns on their tripods look like the real weapons
+
+The M240B, PKM, M2 and DShK in machine-gun nests and trench bays are cut to their real shapes instead of built from blocks: stepped receivers, swept stocks, raked grips, sights, rivets, vented barrel jackets and proper tripod feet.
+
+| Before | After |
+| --- | --- |
+| ![Before: A Coalition M240B nest: the gun's stepped receiver, swept stock, raked grip, optic and tripod feet.](changelog/v2.9.2/sharper-machine-guns/mg-before.jpg) | ![After: A Coalition M240B nest: the gun's stepped receiver, swept stock, raked grip, optic and tripod feet.](changelog/v2.9.2/sharper-machine-guns/mg-after.jpg) |
+
+*A Coalition M240B nest: the gun's stepped receiver, swept stock, raked grip, optic and tripod feet.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A Rebel DShK nest: the shield's sighting notch and bolted wings, the gun's receiver, sights and gas block.](changelog/v2.9.2/sharper-machine-guns/hmg-before.jpg) | ![After: A Rebel DShK nest: the shield's sighting notch and bolted wings, the gun's receiver, sights and gas block.](changelog/v2.9.2/sharper-machine-guns/hmg-after.jpg) |
+
+*A Rebel DShK nest: the shield's sighting notch and bolted wings, the gun's receiver, sights and gas block.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **M240B:** the feed cover stands proud of the receiver, the polymer stock sweeps down to a rubber butt pad, the grip
+  rakes back with its trigger in the guard, and the heat shield is vented. The optic has its bell and turrets.
+- **PKM:** the laminated skeleton stock, the riveted receiver, the tall front sight with its ears and the slotted
+  flash hider.
+- **M2 .50 cal:** the flat riveted receiver with its trunnion block and top cover, the leaf sight, the perforated
+  barrel support and a proper ammunition can with its lid and handle.
+- **DShK:** the gun shield has its sighting notch and bolted wings, and the gun its ladder sight and gas block.
+- Every tripod stands on flat feet, and the M240B's and M2's have the traversing handwheel.
+- The guns cost a nest about 2% more triangles.
+
+</details>
+
+#### Shell bursts flash white-hot and throw up darker earth
+
+A shell now goes off with a short white-hot flash before its fire turns orange, the earth it throws up is darker and thicker in the middle, and its dust cloud keeps more shade inside it. Smoke screens and cloud banks lose the faint banding they had up close.
+
+[Watch: The same barrage from the same camera: before on the left, after on the right.](https://web-production-5a4c1.up.railway.app/changelog/#v2.9.2) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.2/shell-bursts-flash-and-throw-earth/before-and-after.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- The flash of a shell burst is drawn a little nearer the eye, so rising ground in front of it no longer cuts its lower
+  half off along a hard line.
+- Earth thrown up by a burst is streaked along the way it flew, thick and dark where the clods are and thin at the
+  edges, instead of a flat sheet stippled with dots.
+- The billowing dust of a burst is shaded more deeply between its lobes, as thick dust is.
+- Smoke screens and cloud banks on the mountains no longer show faint rings when seen up close.
+- The ground and walls spend a little less of each frame on a lighting step only vehicles need.
+
+</details>
+
+#### Smaller hitches as men fall and as soldiers come close to the camera
+
+Each man who falls near the camera now costs the frame about 40% less to set up as a body. A soldier who comes into close view is made over several frames instead of all in one, so firefights and squads walking up to the camera stutter less.
+
+<details>
+<summary>Explore this change</summary>
+
+- A falling man's joints are now made once instead of being rebuilt several times over. A death costs 0.9 ms instead of 1.6 ms on our test machine, and its worst case drops from 4.5 ms to 1.6 ms. Bodies fall exactly as before.
+- A soldier brought into close view is now made in six small steps, as many each frame as fit in a millisecond, and he stays as the distant figure until his own model is whole. In a 480-man battle on our test machine, the time a frame spends on this went from 4 ms (7.5 ms in one frame in ten) to 1.4 ms (2.2 ms in one frame in ten).
+- The model no longer builds kit and materials that were thrown away straight after. The hidden character his animation is read from no longer carries its own meshes, which were also moved, unseen, every time he was posed. He looks exactly as before.
+
+</details>
+
+#### Shorter stall when a town changes hands
+
+When a side took a town from the other, the game on the host stopped for 15 to 30 ms while both sides' supply roads were laid out again. Now only the captured town's road is laid at once, and the two sides' networks follow over the next two ticks, so the worst capture costs about a third as much.
+
+<details>
+<summary>Explore this change</summary>
+
+- The town's lorry still waits its six seconds before it sets out, so its road is always ready before it leaves.
+- A stretch of road that was already cleared of trees and walls isn't searched again unless something has fallen onto it since.
+- Roads look and run exactly as before.
+
+</details>
+
+### Fixed
+
+#### Smoke and dust no longer show burnt ground through them
+
+A grass fire's burn, the char on a burning building, tank tracks and road markings sometimes drew on top of the smoke and dust in front of them. They now always sit under it. Shadows from fires and flares also cost far less on High and Cinematic.
+
+<details>
+<summary>Explore this change</summary>
+
+- A shell landing in grass threw up its dust and smoke, and the black, glowing burn of the grass fire it started was
+  drawn over the cloud instead of behind it.
+- Road paint, oil stains, the char on burning walls and roofs and tank tracks in the mud could do the same to any
+  smoke drifting over them.
+- The soft shadows that fires, flares and explosions throw are now filtered more lightly where the picture is
+  smoothed over several frames (High and Cinematic), which looks the same. In a burning village at night that took
+  about 3 ms off each frame on a MacBook Pro.
+
+</details>
+
+## v2.9.1: Lighter shadows for distant soldiers
+
+*22 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.1)
+
+### Improved
+
+#### Lighter shadows for distant soldiers
+
+The shadows of soldiers far from the camera were drawn in as much detail as the soldiers themselves. They now take about a third fewer triangles in a big firefight, and look the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- Distant soldiers are drawn in groups, and the sun draws each group again for its shadow, up to four times. Those
+  shadows now come from a plainer shape of each man. The men themselves are drawn as before.
+- In three test battles that took away between a quarter and a half of the triangles drawn for those shadows.
+
+</details>
+
+#### Lighter shadows for nearby soldiers
+
+Soldiers near the camera cast their shadows in as much detail as they were drawn themselves. Those shadows now take about a third fewer triangles in a big firefight, and look the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- The sun draws each soldier again for his shadow, up to four times. The shadow now comes from a plainer shape of him
+  that moves with him. The soldier himself is drawn as before.
+
+</details>
+
+#### Fewer triangles in tank tracks
+
+The tracks of an Abrams or a Bradley, seen from 20 to 50 metres away at High, now take under a third of the triangles they did, and look the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- Each track is some eighty separate shoes, and at the usual camera distances every one was drawn with its rounded
+  edges and pin heads. A tank's two tracks took three times the triangles of its hull.
+- Past the distance where those edges are smaller than a pixel or two, the shoes are now drawn with square ones, in the
+  picture and in their shadows.
+
+</details>
+
+#### No more shadows drawn where you can't see them
+
+Woods, houses and river banks beside and behind the view were drawn into the sun's shadows every frame, though their shadows fell off the screen. They are now left out, and the picture is the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- That takes away 11 to 27 percent of all the triangles drawn for shadows in a battle, most when the camera is high up.
+- Anything out of view whose shadow does reach into it still casts one: a tall pine just off the edge of the screen, or
+  a hillside wood when the sun is low.
+
+</details>
+
+#### Shorter freeze when a nuclear strike lands
+
+The picture still froze for a moment as a nuclear strike brought a street down. That freeze is now shorter.
+
+<details>
+<summary>Explore this change</summary>
+
+- The burst, the rubble and the debris left lying about look the same.
+- When a house loses its lights, its walls and roof go dark one after another over a few frames instead of all in one.
+
+</details>
+
+#### Less CPU work in crowded firefights
+
+Soldiers spend less time finding nearby enemies, checking their weapons and tracking rounds that pass close enough to make them duck. The game also updates what each side can see and where its troops expect danger more quickly, at the same intervals.
+
+#### No freeze when an aircraft is called in
+
+Calling in a strike jet, gunship, drone or transport stopped the picture for up to half a second, every time, whichever side called it. The aircraft is now made ready before it can be called.
+
+<details>
+<summary>Explore this change</summary>
+
+- The A-10 was the worst, at about half a second.
+- Aircraft arrive as quickly as before, and look the same.
+
+</details>
+
+#### Smaller hitch from tanks with their turret blown off
+
+The picture could catch for a moment as a wreck with its turret lying beside it first appeared. That catch is now about half as long.
+
+<details>
+<summary>Explore this change</summary>
+
+- It happened when a tank's ammunition went up, and when the camera first reached an old hulk that had lost its turret.
+- The wrecks look the same, and the turret lies where it did.
+
+</details>
+
+#### No hitch at the first tank wreck of a battle
+
+The picture could freeze for a moment when the first burnt-out tank of a battle came into view. What it needs is now read while the battle loads.
+
+<details>
+<summary>Explore this change</summary>
+
+- It happened once a battle, when the camera first reached a burnt-out tank.
+- Vehicles and wrecks look the same.
+
+</details>
+
+#### No freeze when a vehicle you ordered arrives
+
+The picture could stop for up to a third of a second as the first tank, helicopter or other vehicle of its kind was delivered. It is now made ready while it's on order.
+
+<details>
+<summary>Explore this change</summary>
+
+- It happened with the first of each kind you ordered from a factory, helipad or dock.
+- Vehicles take as long to arrive as before, and look the same.
+
+</details>
+
+#### Squads pick out nearby threats faster
+
+In a crowded firefight, soldiers can usually decide where to watch by checking just the four nearest reports. If several of those enemies have fallen, the squad looks farther down the list.
+
+#### Less work to find nearby enemies
+
+In crowded firefights, soldiers reuse space for tracking nearby units and picking out the seven closest threats.
+
+<details>
+<summary>Explore this change</summary>
+
+Soldiers still check the same enemies in the same order, even when several are equally close.
+
+</details>
+
+### Fixed
+
+#### Scaffolding comes down when construction finishes
+
+In multiplayer, buildings could stay partly underground and surrounded by timber framing on a joining player’s screen. They now rise fully into place when the crew finishes work.
+
+#### Scaffolding stays with the building
+
+Moving the camera away from a construction site could leave timber framing visible on its own. The framing now disappears and returns with the unfinished building.
+
+#### Mission autopilot in Skyhook and Kingpin
+
+In Skyhook, the Nyx looks for another shot after backing away from armour. In Kingpin, the autopilot holds one Hunter back to cover the return trip.
+
+#### No hitch at the first steps seen up close
+
+The first soldiers you saw up close could make the picture catch as they began to walk, run or sidestep. Their moves are now made ready while the battle loads.
+
+<details>
+<summary>Explore this change</summary>
+
+- It happened early in the first battle after starting the game, once for each way of moving.
+- Soldiers look and move the same.
+
+</details>
+
+## v2.9.0: Machine-gun sections and sniper teams
+
+*20 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.0)
+
+### New
+
+#### Machine-gun sections and sniper teams
+
+Two new infantry squads at the Barracks: a machine-gun section that sets its gun up on cover and pins whoever it fires on, and a sniper and spotter in ghillie suits who drop the enemy's gunners and leaders from 150 m without being seen.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Machine-gun section** (Coalition M240, Rebel PKM crew): a gunner, an assistant gunner with the spare belts and
+  a rifleman. Wherever they halt, the gunner carries the gun onto the nearest wall, sandbags or trench parapet and
+  takes a few seconds to set it up, then opens fire by himself. He keeps sweeping the spot where men went to ground,
+  and the assistant keeps the gun fed.
+- **Suppression depends on cover**: machine-gun rounds crack past wide enough to rattle a whole squad. Men caught
+  in the open are pinned flat, men behind a hedge a little less, and men behind
+  sandbags or a stone wall are only kept down. A wall doesn't help once the gun is round behind it, and a trench
+  doesn't help when the gun fires straight down it.
+- **Sniper team** (Coalition M2010, Rebel Dragunov): a sniper and his spotter, both seeing further than anyone else
+  on foot. One round kills out to 150 m. The sniper takes a moment on each new target, less with his spotter
+  calling it, and goes for snipers, machine gunners, rocket men, leaders and medics first.
+- **Hard to find**: lying still in their ghillies they're spotted at under half the usual range, and only men close
+  by can tell where a shot came from.
+- The AI builds both: its machine-gun sections set up as the base of fire in an attack, and its snipers take a hide
+  on high, covered ground short of the objective.
+
+</details>
+
+#### Fight in marshes, steppe, pine forest or desert
+
+Four new countries to fight over besides the mountain valley. Marsh bogs slow tanks to a crawl and hide men in the reeds. Herons, cranes and eagles have come too.
+
+[Watch: The fen from above, a grey heron in its reed beds, the open steppe, the mixed spruce and Scots pine forest from above and along a road through it, and the desert coast.](https://web-production-5a4c1.up.railway.app/changelog/#v2.9.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.0/new-countries/new-countries.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Pick a country** under Country when you set up a battle, host a game or wait in the lobby: Mountain valley (as
+  before), Marsh, Steppe, Pine forest, Desert, or Random.
+- **Marsh:** a flat fen of open pools, reed beds and tawny sedge. Bog is soft going: tanks crawl at a third of their speed, trucks and
+  cars at a fifth, and men wade slowly, but the reeds and sedge hide them and give a little cover.
+- **Steppe:** rolling, almost treeless grassland of tall, sun-bleached grass. Nowhere to hide but the folds of the ground.
+- **Pine forest:** hills under dense spruce and Scots pine woods, with forest lakes. Close-range fighting, and hard going for armour.
+- **Desert:** sand, gravel and bare ridges, no river and no mud, with an oasis or two.
+- **Birds:** grey herons fish in the shallows and on the bogs, now and then a rare great blue heron. Flocks of
+  cranes walk the bogs and fields and fly over in a V, calling. Golden eagles and white-tailed sea eagles circle high
+  overhead. They're wary, and are up and away long before anyone gets close.
+- **Gentler depth of field** on Ultra and Cinematic: the middle distance stays sharp and only the horizon softens. Ducks
+  come round slowly instead of spinning on the spot, and a heron's stab at the water no longer snaps.
+
+</details>
+
+#### Bald eagles nest on the power poles out in the country
+
+Out along the country roads, far from the town and villages, a few power poles carry a big stick nest on the crossarm, often with a bald eagle sitting on it. Bald eagles also soar over rivers, lakes and marshes.
+
+[Watch: A country road with its line of power poles, a bald eagle sitting on its stick nest on top of one, and the eagle taking off from it.](https://web-production-5a4c1.up.railway.app/changelog/#v2.9.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.0/bald-eagles-and-nests/bald-eagles-and-nests.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Nests:** a bulky heap of sticks on a pole's crossarm, with the wires running through it, sticks trailing
+  underneath and droppings streaked down the pole. Only on country poles well away from the town and every village,
+  never two close together, and a few at most on a map.
+- **Bald eagles:** dark brown with the white head and tail, a yellow bill and a two-metre wingspan. One often sits
+  on its nest, looking about and now and then turning round. Men coming up the road, a vehicle,
+  gunfire or a shell nearby put it up: it drops off the edge, gathers way with slow, heavy beats, climbs away and soars. Later, when nobody's
+  looking, it's back.
+- Bald eagles also turn up among the soaring birds, mostly near water: over rivers, lakes, marshes and the coast.
+- Like the rest of the wildlife they cost next to nothing: a far-off nest is one distance check a frame, and the
+  nest's loose sticks fade out with the other fine scenery a little way off.
+
+</details>
+
+### Improved
+
+#### Less to draw when soldiers are in view
+
+Each soldier's rifle was drawn in full detail however small it was on screen, and again in his shadow. From a distance it is now drawn with far fewer triangles, and looks the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- The rifle in a soldier's hands is the same as ever up close. Further off, the game picks a lighter version of it, as
+  it already did for the soldier himself.
+- At 40 m on High, a rifle takes about an eighth of the triangles it did.
+
+</details>
+
+#### Less to draw in big battles
+
+Groups of soldiers far away or out of view were drawn in more detail than anyone could see, or drawn when nobody was looking at them. Now they aren't, and the battle looks the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- Soldiers far from the camera are drawn in groups. The game judged each group by the patch of ground it might cover,
+  70 m across, and not by where its men were. So men at the far side got the detail of men much nearer, and groups
+  just out of view were drawn all the same.
+- Each group is now judged by where its men stand. In two test battles that took away more than half of the triangles
+  drawn for them, shadows included.
+
+</details>
+
+#### Less to draw for soldiers further up the field
+
+From the middle distance, each soldier is now drawn with about half the triangles, in the picture and in his shadow, and looks the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- Up close nothing has changed. On High at 1440p the lighter soldier takes over about 47 m from the camera, where what
+  differs is under a pixel or two.
+- The finest mesh detail setting keeps the fuller soldier for longer.
+
+</details>
+
+#### Lighter shadows for tracks and sandbags
+
+The shadows of tank tracks and sandbag walls were worked out from every pad, pin and fold, far finer than a shadow can show. They now take less to draw, and look the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- Further from the camera, a track's shadow now comes from a plainer shape of each of its pads, as the rest of the
+  tank's shadow already did. A sandbag wall's shadow does the same. Up close nothing changes.
+- In three test battles that took away more than half of the triangles drawn for those shadows.
+
+</details>
+
+#### Fewer catches when a squad fills the view
+
+When a whole squad came into close view at once, the game ran slowly for a moment while it made each man's detailed model. Each one is quicker to make again, and the men look and move just the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- Every man was made ready for each of the 139 recorded movements he might ever use. Now he is given each one the
+  first time he needs it.
+
+</details>
+
+#### No stutter as barracks and other base buildings go up
+
+Breaking ground on a barracks, factory, research post, field hospital, helipad, tunnel or forward base no longer costs a stutter, on your side or the enemy's.
+
+<details>
+<summary>Explore this change</summary>
+
+- A new base building used to be put together in a single frame, the moment it came into view. It's now put together over a few frames, and looks exactly the same.
+- A building captured while it's still being put together flies its new owner's flag.
+
+</details>
+
+#### Shorter hitches as soldiers come into close view
+
+Moving the camera in on a squad could make the game catch as each man's detailed model was made. Each one now takes about half as long to make, and looks just the same.
+
+<details>
+<summary>Explore this change</summary>
+
+- A soldier seen from afar is a simple figure. His detailed model is made when the camera comes close, one man at a
+  time.
+- The game was making a second body for each man that was never shown, and working out again how he holds his rifle,
+  which is the same for everyone.
+
+</details>
+
+#### Smoother frames with many soldiers close by
+
+Big fights run a little smoother. Every soldier who had come close to the camera cost a bit of every frame from then on, even standing still or far away again. Now he only costs something when he moves.
+
+<details>
+<summary>Explore this change</summary>
+
+- The gain grows with the number of men you have seen up close, so it shows most in a long, crowded battle.
+- Nothing looks or plays differently.
+
+</details>
+
+#### Tall grass fades into the meadow instead of stopping at a line
+
+On foot, the field of tall grass no longer ends at a hard line where the green suddenly changes. Out towards the end of its reach the grass thins away tuft by tuft and takes on the far meadow's colour.
+
+| Before | After |
+| --- | --- |
+| ![Before: Looking across open grassland on foot. Before, a band of pale tall grass stopped at a line in front of the duller meadow beyond; now it thins out and its colour runs on into the meadow.](changelog/v2.9.0/tall-grass-blends-into-the-meadow/before.jpg) | ![After: Looking across open grassland on foot. Before, a band of pale tall grass stopped at a line in front of the duller meadow beyond; now it thins out and its colour runs on into the meadow.](changelog/v2.9.0/tall-grass-blends-into-the-meadow/after.jpg) |
+
+*Looking across open grassland on foot. Before, a band of pale tall grass stopped at a line in front of the duller meadow beyond; now it thins out and its colour runs on into the meadow.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Tall grass is drawn out to 75 m (105 m on the top grass setting). It used to switch off in square patches
+  32 m across, and far off you see only the tufts' pale, sunlit tips, so the field ended in a ragged pale line.
+- Now each tuft sinks into the ground at its own distance over the last 30 m, and the farthest blades darken
+  to the tone of the meadow beyond them, so there's no line to see. Reeds do the same at their own range.
+- Seen most on foot and from vehicles. Almost no extra cost to the graphics card.
+
+</details>
+
+#### Settings, sign-in and replays get a Frontline folder of their own
+
+The game now keeps your settings, sign-in, key bindings, replays and screenshots in a folder named Frontline, instead of a shared Godot folder. Everything you had comes over by itself the first time you start this version.
+
+<details>
+<summary>Explore this change</summary>
+
+- Where it lives: `%APPDATA%\Frontline` on Windows, `~/Library/Application Support/Frontline` on a Mac and
+  `~/.local/share/Frontline` on Linux. The browser version keeps its storage as before.
+- The first launch copies your settings, sign-in and key bindings across and moves your replays and screenshots, so
+  you stay signed in and nothing needs setting up again. Logs and graphics caches start fresh.
+- Before, copies of the game run by developers and test tools on the same computer shared that Godot folder, and
+  could read, refresh or wipe your sign-in. They no longer touch yours.
+
+</details>
+
+### Fixed
+
+#### Burn marks in the browser no longer vanish at random
+
+Playing in the browser with Scorch marks & craters on, every wreck now stands on its burnt ground, and where burn marks crowd together the newest always shows instead of random ones going missing.
+
+| Before | After |
+| --- | --- |
+| ![Before: The truck in the middle now stands on scorched ground like the other wrecks, and the pickup's burnt patch is bigger.](changelog/v2.9.0/browser-scorch-marks-stay/wrecks-before.jpg) | ![After: The truck in the middle now stands on scorched ground like the other wrecks, and the pickup's burnt patch is bigger.](changelog/v2.9.0/browser-scorch-marks-stay/wrecks-after.jpg) |
+
+*The truck in the middle now stands on scorched ground like the other wrecks, and the pickup's burnt patch is bigger.*
+
+<details>
+<summary>Explore this change</summary>
+
+- The browser can draw only 8 marks on one patch of ground. Where a barrage, a grass fire or a burning wreck left
+  more, some of them silently went missing, often the newest, and roads showed almost none. Now a crowded patch
+  lets its oldest burn mark go to make room for the new one.
+- In a long grass fire, the oldest burnt patches near the fire can fade out as new ones are laid.
+- Roads in the browser take burn marks like the ground round them.
+- In the browser a grass fire leaves one burnt patch rather than two marks laid one over the other. The glowing line
+  of the fire itself is unchanged.
+- The desktop game is unchanged.
+
+</details>
+
+#### Your settings survive the game being closed mid-save
+
+Settings are now saved in a way that a crash, a forced quit or a power cut at the wrong moment can't wipe, and playing in a browser no longer sends a needless error report every time you sign in.
+
+<details>
+<summary>Explore this change</summary>
+
+- The settings file is written whole beside the old one and then swapped in, so it's never left half-written. If a
+  save was cut short, the next launch picks up the finished copy instead of starting over on defaults.
+- In the browser, keeping your sign-in no longer trips an engine error (which the game reported home each time).
+
+</details>
+
+#### AI commanders' building work no longer catches the battle
+
+In a long battle, the game could catch for a moment each time an AI commander put up a building. It no longer does, and choosing a spot for a building far from your base is lighter too.
+
+<details>
+<summary>Explore this change</summary>
+
+- Finding out whether a spot was near enough to a FOB meant looking through every tree and wall on the map, twice for
+  each building the AI put down.
+- The outline of a building in your own hand did the same every frame while it was out of reach of a FOB, or when the
+  building was a new FOB.
+- Now only the bases and towns are looked at. Where you can build, and what the AI builds, is the same as before.
+
+</details>
+
+#### Smaller hitches as trenches are dug or shelled
+
+Each time a trench was dug deeper, finished or caved in, the picture could catch for a moment, wherever on the map it was. Those catches are now much shorter.
+
+<details>
+<summary>Explore this change</summary>
+
+- One section changing had every trench on the map drawn up again in a single frame. Now only the trenches it joins, or
+  lies close beside, are.
+- Trenches look the same, and the fighting in them isn't touched.
+
+</details>
+
+#### No hitch at the first shout of a battle
+
+The first speech bubble of a battle, and the first figure to float up over a soldier, each made the game pause for a moment while it fetched the lettering. That is now done while the battle loads.
+
+<details>
+<summary>Explore this change</summary>
+
+- It happened once or twice in every battle, often in the first few seconds, just as the shooting started.
+- The lettering looks the same as before.
+
+</details>
+
+#### Less of a freeze when a nuclear strike lands
+
+When a tactical nuclear strike burst over a town, the whole battle could stop for up to half a second. Now the blast rolls outwards, and that stop is about a tenth as long.
+
+<details>
+<summary>Explore this change</summary>
+
+- Every tree, wall and roof in reach used to come down at the same instant. They now go nearest first, over about a
+  second, while the flash and the fireball swell over them.
+- What the strike destroys, and who it hurts, works as before.
+
+</details>
+
+#### Smaller hitches as fences and street furniture appear
+
+Blocks with barbed wire or security fencing could catch the picture for a moment as they came into view. That catch is now much shorter, most of all in the browser.
+
+<details>
+<summary>Explore this change</summary>
+
+- A block's fences, lamps and benches were all put together in one go at the end. Now they're put together a piece at
+  a time.
+- They look the same as before.
+
+</details>
+
+#### No more freeze when a bridge falls or is finished
+
+Bringing down a bridge, mending one or throwing a new one across could stop the battle for a moment, longest on big maps with a coast. The battle now carries on without a catch.
+
+<details>
+<summary>Explore this change</summary>
+
+- A bridge opens or closes the water under it to boats. The battle used to work out every boat's water on the whole map
+  again each time; now it looks only at the water under that bridge.
+- Boats go exactly where they could before, including through the gap once a bridge is down.
+
+</details>
+
+#### Less of a hitch when a town changes hands
+
+The battle could catch for a moment when a town or village was captured or a new FOB was finished. That pause is now less than a third as long at its worst.
+
+<details>
+<summary>Explore this change</summary>
+
+- Winning a town or finishing a FOB lays out that side's supply roads again, and the whole battle waited while it was
+  done. The longer the roads, the longer the wait.
+- Only stretches of new road are worked out now, and a new road goes down over about half a second instead of all in one
+  go. The roads and the routes along them are the same as before.
+
+</details>
+
+#### No more stalls over a spot nobody can reach
+
+When a soldier was told to go to a spot that walls had just closed off, a big battle could stutter for seconds at a time. It no longer does.
+
+<details>
+<summary>Explore this change</summary>
+
+- The whole map was searched for a way to the spot, again and again, while the battle caught up with the new wall. Now
+  the game looks round the spot itself first and sees at once that it's closed in.
+- Soldiers and vehicles take the same routes as before.
+
+</details>
+
+#### Steadier battles with many vehicles
+
+Vehicles that reached the battle together all looked for targets at the same instant, twice a second, and with a dozen or more of them the battle hitched each time. Now crews that arrive together each look in their own turn.
+
+<details>
+<summary>Explore this change</summary>
+
+- Every crew still looks round twice a second, and at once when it arrives. Only the moment differs from one vehicle to
+  the next.
+- A soldier sent to a corner that new walls had cut off could also stall a big battle while a way was looked for all
+  over the map. That is now seen at once.
+
+</details>
+
 ## v2.8.0: Fire missions you aim like a real fire direction centre
 
 *15 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.8.0)

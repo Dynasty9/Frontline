@@ -66,7 +66,7 @@ func _ready() -> void:
 	# naming them here would compile them, and all they name, before any
 	# test, and so in another order than the game does)
 	load("res://scripts/game/structures/models/tree_models.gd").call("clear_tree_shapes")
-	load("res://scripts/game/vehicles/vehicle_models.gd").call("clear_stock")
+	load("res://scripts/game/vehicles/models/vehicle_models.gd").call("clear_stock")
 	load("res://scripts/game/rendering/sliced_build.gd").call("reap", true)
 	get_tree().quit(1 if failed > 0 or tests == 0 else 0)
 
@@ -166,8 +166,10 @@ static func _small(v: Variant) -> bool:
 
 
 static func _holds_objects(v: Variant) -> bool:
-	if v is Object:
-		return true
+	# A test may have freed a node still in a cache. Checking its class
+	# with "is" would raise another error and hide the original failure.
+	if typeof(v) == TYPE_OBJECT:
+		return is_instance_valid(v)
 	if v is Array:
 		for x: Variant in v:
 			if _holds_objects(x):

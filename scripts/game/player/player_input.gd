@@ -94,7 +94,7 @@ var _sk_last := Vector2.ZERO
 func _ready() -> void:
 	place_yaw = 0.0 if world.local_team != 1 else PI
 	if world.has_view and can_command():
-		_prepare_grid()
+		PlayerPlacing.prepare_grid(self)
 
 
 func can_command() -> bool:
@@ -106,7 +106,7 @@ func is_mine(e: Entity) -> bool:
 	if e == null:
 		return false
 	# Supply convoys run themselves; they are inspected, not ordered.
-	if world.local_team >= 0 and e is Vehicle and e.is_auto():
+	if world.local_team >= 0 and e is Vehicle and (e as Vehicle).is_auto():
 		return false
 	# observers may select anything to inspect it (they can't give orders)
 	return e.team >= 0 and (e.team == world.local_team or world.local_team < 0)
@@ -193,7 +193,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 					ab_gp = world.cam.ground_point(mb.position)
 					return
 				if ability != "":
-					_use_ability()
+					PlayerOrders.use_ability(self)
 					return
 				if order_mode != "":
 					_begin_order(mb, true)
@@ -214,7 +214,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 				if FM_ABILITIES.has(ability):
 					var to := fm_line_end()
 					ab_drag = false
-					_use_ability_at(ab_gp, to)
+					PlayerOrders.use_ability_at(self, ab_gp, to)
 				else:
 					_call_support()
 				ab_drag = false
@@ -223,10 +223,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			elif place_drag:
 				place_drag = false
 				if line_items.size() >= 2:
-					_confirm_line(mb.shift_pressed)
+					PlayerPlacing.confirm_line(self, mb.shift_pressed)
 				else:
 					_confirm_place(mb.shift_pressed)
-				_clear_line()
+				PlayerPlacing.clear_line(self)
 			elif lmb:
 				lmb = false
 				if dragging:
@@ -304,28 +304,41 @@ func _key(ev: InputEvent) -> void:
 	if (world.hud and world.hud.typing) or Keys.capturing or Keys.console_open:
 		return
 	if ev is InputEventKey and (ev as InputEventKey).keycode == KEY_ESCAPE:
-		if pinging or sketching:
-			pinging = false
-			sketching = false
-			sketch_pts = PackedVector3Array()
-		elif place_kind != "" or ability != "" or order_mode != "":
-			cancel_modes()
-		elif world.cam.mount_label != &"":
-			world.cam.leave_mount()
-		elif has_units() or sel_structure != 0:
-			clear_selection()
-		elif world.hud:
-			world.hud.toggle_menu()
+		_escape()
 		return
 	var act := Keys.action_for(ev, (PLACE_ACTIONS + KEY_ACTIONS) if place_kind != "" else KEY_ACTIONS)
 	if act == "":
 		return
+	if not _group_key(act) and not _order_key(act) and not _camera_key(act) and not _panel_key(act):
+		_director_key(act)
+
+
+## Esc backs out of one thing at a time: a ping or sketch, then a mode, then a
+## mounted camera, then the selection; with nothing left, it opens the menu.
+func _escape() -> void:
+	if pinging or sketching:
+		pinging = false
+		sketching = false
+		sketch_pts = PackedVector3Array()
+	elif place_kind != "" or ability != "" or order_mode != "":
+		cancel_modes()
+	elif world.cam.mount_label != &"":
+		world.cam.leave_mount()
+	elif has_units() or sel_structure != 0:
+		clear_selection()
+	elif world.hud:
+		world.hud.toggle_menu()
+
+
+## Ctrl+number sets a group, a number picks it (twice quickly: the camera goes
+## to it), and the saved views: true if ACT was one of those.
+func _group_key(act: String) -> bool:
 	if act.begins_with("group_set_"):
 		var n := int(act.right(1))
 		groups[n] = {"s": sel_squads.duplicate(), "v": sel_vehicles.duplicate()}
 		if world.hud:
 			world.hud.flash("Group %d set." % n)
-		return
+		return true
 	if act.begins_with("group_"):
 		var g := int(act.right(1))
 		if groups.has(g):
@@ -337,15 +350,17 @@ func _key(ev: InputEvent) -> void:
 				_focus_selection()
 			_last_group = g
 			_last_group_t = now
-		return
+		return true
 	if act.begins_with("view_save_") or act.begins_with("view_go_"):
 		# saved views 1-4 are the camera's slots 5-8 (they were F5-F8 to begin with)
 		world.cam.bookmark(int(act.right(1)) + 4, act.begins_with("view_save_"))
-		return
+		return true
+	return false
+
+
+## A key for the units picked out, or for an order, ability or build: true if ACT was one.
+func _order_key(act: String) -> bool:
 	match act:
-		"chat", "chat_team":
-			if world.hud:
-				world.hud.open_chat(act == "chat_team")
 		"support":
 			if world.local_team >= 0:
 				var sup: Dictionary = world.team_info[world.local_team].get("sup", {})
@@ -401,8 +416,6 @@ func _key(ev: InputEvent) -> void:
 			if has_units():
 				cancel_modes()
 				order_mode = "defend"
-		"cam_mount":
-			world.cam.cycle_mount()
 		"delegate":
 			if has_units() and sel_unit == 0 and world.hud:
 				world.hud.show_intents()
@@ -412,25 +425,21 @@ func _key(ev: InputEvent) -> void:
 			if has_units() and sel_unit == 0 and (act != "intent_ambush" or not sel_squads.is_empty()):
 				cancel_modes()
 				order_mode = "intent:" + act.trim_prefix("intent_")
-		"cam_follow":
-			world.cam.toggle_follow()
 		"demolish":
-			if not sel_squads.is_empty() and _has_engineers():
+			if not sel_squads.is_empty() and PlayerOrders.has_engineers(self):
 				ability = "blow_bridge"
 		"rig_bridge":
-			if not sel_squads.is_empty() and _has_engineers():
+			if not sel_squads.is_empty() and PlayerOrders.has_engineers(self):
 				ability = "rig_bridge"
 		"fire_mission":
 			if aiming_fire_mission():
 				# pressed again while aiming: the other sheaf
 				fm_toggle_sheaf()
-				return
+				return true
 			if selection_has_mortar():
 				ability = "mortar_he"
 			elif selection_has_arty():
 				ability = "arty_he"
-		"cam_reset":
-			world.cam.reset_view()
 		"rotate_build":
 			place_yaw += PI * 0.5
 		"retreat":
@@ -444,12 +453,27 @@ func _key(ev: InputEvent) -> void:
 			_tab_peek = false
 		"cycle_fob":
 			_cycle_fob()
-		"orbat":
-			if world.hud:
-				world.hud.toggle_orbat()
-		"doctrine":
-			if world.hud:
-				world.hud.toggle_doctrine()
+		"ping":
+			# a tap pings what's under the cursor; held, it opens the wheel there
+			if not pinging and place_kind == "" and ability == "":
+				pinging = true
+				_ping_by_key = true
+				ping_at = _mouse()
+				_ping_ms = Time.get_ticks_msec()
+		_:
+			return false
+	return true
+
+
+## A key that moves the camera: true if ACT was one.
+func _camera_key(act: String) -> bool:
+	match act:
+		"cam_mount":
+			world.cam.cycle_mount()
+		"cam_follow":
+			world.cam.toggle_follow()
+		"cam_reset":
+			world.cam.reset_view()
 		"jump_alert":
 			# the newest of the alerts and the co-commanders' pings
 			var at := Vector3.INF
@@ -461,6 +485,34 @@ func _key(ev: InputEvent) -> void:
 				at = world.coop.last_ping_pos
 			if at != Vector3.INF:
 				world.cam.glide_to(at)
+		"coop_next":
+			var all: Array = world.coop.list() if world.coop else []
+			if all.is_empty():
+				if world.hud:
+					world.hud.flash("No other commanders on your side")
+			else:
+				_coop_i = (_coop_i + 1) % all.size()
+				var p: Variant = all[_coop_i]
+				world.cam.glide_to(p.focus, p.dist, p.yaw, p.tilt)
+				if world.hud:
+					world.hud.flash("%s's view" % Net.player_name(p.peer))
+		_:
+			return false
+	return true
+
+
+## A key that opens or hides a panel of the HUD, the chat or photo mode: true if ACT was one.
+func _panel_key(act: String) -> bool:
+	match act:
+		"chat", "chat_team":
+			if world.hud:
+				world.hud.open_chat(act == "chat_team")
+		"orbat":
+			if world.hud:
+				world.hud.toggle_orbat()
+		"doctrine":
+			if world.hud:
+				world.hud.toggle_doctrine()
 		"log":
 			if world.hud:
 				world.hud.toggle_log()
@@ -477,6 +529,14 @@ func _key(ev: InputEvent) -> void:
 			if world.photo and world.photo.enter():
 				# (the same press mustn't reach photo mode and close it again)
 				get_viewport().set_input_as_handled()
+		_:
+			return false
+	return true
+
+
+## A key for the director camera (spectators and replays).
+func _director_key(act: String) -> void:
+	match act:
 		"director":
 			if world.director:
 				world.cam.leave_mount()
@@ -497,30 +557,12 @@ func _key(ev: InputEvent) -> void:
 				world.director.cycle_view()
 				if world.hud:
 					world.hud.flash("Viewing: %s" % ("everything" if world.view_team < 0 else Defs.TEAM_NAMES[world.view_team] + " fog of war"))
-		"ping":
-			# a tap pings what's under the cursor; held, it opens the wheel there
-			if not pinging and place_kind == "" and ability == "":
-				pinging = true
-				_ping_by_key = true
-				ping_at = _mouse()
-				_ping_ms = Time.get_ticks_msec()
-		"coop_next":
-			var all: Array = world.coop.list() if world.coop else []
-			if all.is_empty():
-				if world.hud:
-					world.hud.flash("No other commanders on your side")
-			else:
-				_coop_i = (_coop_i + 1) % all.size()
-				var p: Variant = all[_coop_i]
-				world.cam.glide_to(p.focus, p.dist, p.yaw, p.tilt)
-				if world.hud:
-					world.hud.flash("%s's view" % Net.player_name(p.peer))
 
 
 ## Alt+click on one of your allied men picks him out of his squad (rather than pinging).
 func _alt_picks(at: Vector2) -> bool:
-	var e := pick(at)
-	return e is Soldier and is_mine(e) and e.life == Soldier.Life.ALIVE
+	var s := pick(at) as Soldier
+	return s != null and is_mine(s) and s.life == Soldier.Life.ALIVE
 
 
 ## The ping wheel shows once the button has been held a moment, or dragged.
@@ -767,26 +809,9 @@ func fm_step_rounds(step: int) -> void:
 	Sfx.ui("click")
 
 
-## A fire_mission command's laying: its target, sheaf, rounds and, for a
-## line, where the line ends.
-func fm_command(gp: Vector3, to: Vector3) -> Dictionary:
-	var cmd := {"t": "fire_mission", "pos": gp, "rounds": fm_rounds_now()}
-	if to != Vector3.INF:
-		cmd["sheaf"] = FireMission.LINE
-		cmd["to"] = to
-	else:
-		cmd["sheaf"] = fm_sheaf_now()
-	return cmd
-
-
 ## A battery's laying for a support call (empty for anything else).
 func battery_lay() -> Dictionary:
-	if not FireMission.BATTERIES.has(ability.get_slice(":", 1)):
-		return {}
-	var to := fm_line_end()
-	if to != Vector3.INF:
-		return {"sheaf": FireMission.LINE, "to": to}
-	return {"sheaf": fm_sheaf_now()}
+	return PlayerOrders.battery_lay(self)
 
 
 func cancel_modes() -> void:
@@ -796,7 +821,7 @@ func cancel_modes() -> void:
 	order_mode = ""
 	rmb = false
 	place_drag = false
-	_clear_line()
+	PlayerPlacing.clear_line(self)
 	if ghost:
 		ghost.queue_free()
 		ghost = null
@@ -854,41 +879,10 @@ func selection_centre() -> Vector3:
 	return Defs.flat(c / n) if n > 0 else Vector3.INF
 
 
-# --- picking & selection ---------------------------------------------------------------
+# --- picking & selection (the work itself: PlayerPicking) ------------------------------
 
 func pick(screen: Vector2) -> Entity:
-	var cam := world.cam.cam
-	var best: Entity = null
-	var bd := 20.0
-	for arr: Variant in [world.soldiers, world.vehicles]:
-		for e: Variant in arr:
-			if e.gone or not e.visible:
-				continue
-			# (the dead lie where they fell, often right by a building: clicking
-			# there means the building)
-			if e is Soldier and (e.life == Soldier.Life.HIDDEN or e.life == Soldier.Life.DEAD):
-				continue
-			var p: Vector3 = e.position + Vector3(0, 0.9 if e is Soldier else 1.2, 0)
-			if cam.is_position_behind(p):
-				continue
-			var d := cam.unproject_position(p).distance_to(screen)
-			if e is Vehicle:
-				d *= 0.5
-			if d < bd:
-				bd = d
-				best = e
-	var st := _pick_structure(screen)
-	if best and st:
-		# a man (or a vehicle) wholly behind the building the cursor is on is
-		# hidden by it: the click means the building. One in front of it, or
-		# in its yard, is still the one taken. (Behind its body, the footprint
-		# by its height: a mast or an aerial hides no one.)
-		var o := cam.project_ray_origin(screen)
-		var exit := _ray_footprint(st, o, cam.project_ray_normal(screen)).y
-		if exit == INF or o.distance_to(best.position) <= exit + 0.5:
-			return best
-		return st
-	return best if best else st
+	return PlayerPicking.pick(self, screen)
 
 
 ## How tall a building stands for the cursor: the walls and roof you click on,
@@ -900,209 +894,19 @@ const PICK_H := {"sandbags": 1.1, "concrete_wall": 3.6, "hesco": 1.5, "barricade
 const PICK_TOP := 12.0  # nothing that can be selected stands taller than this
 
 
-## The building under the cursor: the one whose wall the cursor's ray meets
-## first, or failing that the nearest whose box (footprint by height) the ray
-## goes into. Testing only where the ray meets the ground
-## missed the walls and roof of anything tall, since from a slanting camera
-## that point lies behind the building. Works stand inside one another (an MG
-## nest within the FOB's perimeter, sandbags at a tower's foot, a trench run
-## through a gun pit), so of the boxes the ray reaches while still inside the
-## nearest, the smallest is the one meant: the big one has the rest of its area.
-func _pick_structure(screen: Vector2) -> Structure:
-	var cam := world.cam.cam
-	var o := cam.project_ray_origin(screen)
-	var d := cam.project_ray_normal(screen)
-	var gp := world.cam.ground_point(screen)
-	var t_g := (gp - o).length()
-	# the stretch of the ray from PICK_TOP above the ground down to it
-	var t_top := maxf(0.0, t_g - PICK_TOP / maxf(-d.y, 0.05))
-	# first the walls themselves (the collision boxes cover is built from): the
-	# one the cursor is on, whatever stands round or behind it
-	if _ray_q == null:
-		_ray_q = PhysicsRayQueryParameters3D.new()
-		_ray_q.collision_mask = Defs.L_COVER
-	_ray_q.from = o
-	_ray_q.to = o + d * (t_g + 1.0)
-	var at := Time.get_ticks_usec()
-	var hit3: Dictionary = cam.get_world_3d().direct_space_state.intersect_ray(_ray_q)
-	_slow_part("pick ray", at)
-	if not hit3.is_empty() and hit3.collider is Node:
-		var owner_st := (hit3.collider as Node).get_parent() as Structure
-		if owner_st and _pickable(owner_st):
-			return owner_st
-	# then the space a building takes up: a yard inside its fence, a net, a minefield
-	var mid := o + d * ((t_top + t_g) * 0.5)
-	# (+ PICK_SPILL: what's drawn of a building reaches past the radius its
-	# footprint gives it, an aerial or a porch roof)
-	var reach := Defs.flat(d * (t_g - t_top)).length() * 0.5 + 2.0 + PICK_SPILL
-	var hits: Array = []  # [structure, entry, exit]
-	var near_exit := INF
-	var near_t := INF
-	for st: Structure in world.structures_near(mid, reach):
-		if not _pickable(st):
-			continue
-		var span := _ray_pick_box(st, o, d)
-		if span.x == INF:
-			continue
-		hits.append([st, span.x, span.y])
-		if span.x < near_t:
-			near_t = span.x
-			near_exit = span.y
-	var best: Structure = null
-	var best_a := INF
-	for hit: Variant in hits:
-		var st: Structure = hit[0]
-		var a: float = st.foot.x * st.foot.y
-		if float(hit[1]) <= near_exit and a < best_a:
-			best_a = a
-			best = st
-	return best
-
-
-var _ray_q: PhysicsRayQueryParameters3D
+var ray_q: PhysicsRayQueryParameters3D
 const PICK_SPILL := 4.0
 
 
-## Where the cursor's ray (from `o` along `d`) enters and leaves the box a
-## building is picked by (Structure.pick_box: all of it that's drawn), or
-## INF, INF if it misses. Without a model (no view) the footprint by height.
-func _ray_pick_box(st: Structure, o: Vector3, d: Vector3) -> Vector2:
-	if st.model == null or not st.is_inside_tree():
-		return _ray_footprint(st, o, d)
-	var box := st.pick_box()
-	var inv := st.global_transform.affine_inverse()
-	return _ray_aabb(inv * o, inv.basis * d, box)
-
-
-## The same for the building's body: its footprint, by the height it stands.
-func _ray_footprint(st: Structure, o: Vector3, d: Vector3) -> Vector2:
-	var h: float = PICK_H.get(st.skind, st._vis_height())
-	return _ray_box(o - st.position, d, st.yaw, st.foot + Vector2(0.4, 0.4), h + 0.3)
-
-
-## Where a ray enters and leaves an axis-aligned box (slab test), as distances
-## along `d`; INF, INF if it misses or the box is all behind it.
-static func _ray_aabb(o: Vector3, d: Vector3, box: AABB) -> Vector2:
-	var mn := box.position
-	var mx := box.end
-	var t0 := 0.0
-	var t1 := INF
-	for i in 3:
-		if absf(d[i]) < 1e-6:
-			if o[i] < mn[i] or o[i] > mx[i]:
-				return Vector2(INF, INF)
-			continue
-		var a := (mn[i] - o[i]) / d[i]
-		var b := (mx[i] - o[i]) / d[i]
-		t0 = maxf(t0, minf(a, b))
-		t1 = minf(t1, maxf(a, b))
-		if t0 > t1:
-			return Vector2(INF, INF)
-	return Vector2(t0, t1)
-
-
-## A building the cursor can pick: a side's own works, or a town (not the
-## houses, walls and trees the map is made of).
-func _pickable(st: Structure) -> bool:
-	# (and a bridge that's down or half built: a job for engineers, whoever's)
-	return st.visible and not st.gone and (st.team >= 0 or st.skind == StructureKind.TOWN or (st.skind == StructureKind.BRIDGE and st.needs_work()))
-
-
-## Where a ray (from `rel`, relative to a building's base) enters and leaves
-## its box, or INF, INF if it misses: half extents `half` on the ground turned
-## by `yaw`, from a little below the ground (a trench) up to `h`.
-static func _ray_box(rel: Vector3, d: Vector3, yaw: float, half: Vector2, h: float) -> Vector2:
-	var c := cos(yaw)
-	var s := sin(yaw)
-	# into the building's frame (the axes Defs.point_in_obb uses)
-	var lo := Vector3(rel.x * c - rel.z * s, rel.y, rel.x * s + rel.z * c)
-	var ld := Vector3(d.x * c - d.z * s, d.y, d.x * s + d.z * c)
-	return _ray_aabb(lo, ld, AABB(Vector3(-half.x, -1.0, -half.y), Vector3(half.x * 2.0, h + 1.0, half.y * 2.0)))
-
-
 func _click_select(screen: Vector2, add: bool, dbl: bool) -> void:
-	var e := pick(screen)
-	if e is Soldier and is_mine(e) and Input.is_key_pressed(KEY_ALT) and e.life == Soldier.Life.ALIVE:
-		select_unit(e)
-		return
-	if not add:
-		clear_selection()
-	if e == null:
-		return
-	sel_unit = 0
-	if e is Soldier and is_mine(e) and e.sid != 0:
-		if dbl:
-			var kind_sids := _same_kind_on_screen(e)
-			for sid: Variant in kind_sids:
-				if not sid in sel_squads:
-					sel_squads.append(sid)
-		elif e.sid in sel_squads and add:
-			sel_squads.erase(e.sid)
-		elif not e.sid in sel_squads:
-			sel_squads.append(e.sid)
-		sel_structure = 0
-		Sfx.ui("click")
-	elif e is Vehicle and is_mine(e):
-		if not e.eid in sel_vehicles:
-			sel_vehicles.append(e.eid)
-		sel_structure = 0
-		Sfx.ui("click")
-	elif e is Structure and (e.team == world.local_team or world.local_team < 0 or e.skind == StructureKind.TOWN):
-		sel_squads.clear()
-		sel_vehicles.clear()
-		sel_structure = e.eid
-		Sfx.ui("click")
-	elif world.hud:
-		world.hud.inspect(e)
-
-
-func _same_kind_on_screen(ref: Soldier) -> Array:
-	var out := []
-	var vs := get_viewport().get_visible_rect().size
-	var kind := _squad_kind_of(ref.sid)
-	for s in world.soldiers:
-		if not is_mine(s) or s.sid == 0 or s.sid in out:
-			continue
-		if _squad_kind_of(s.sid) != kind:
-			continue
-		var sp := world.cam.cam.unproject_position(s.position)
-		if sp.x >= 0 and sp.y >= 0 and sp.x <= vs.x and sp.y <= vs.y:
-			out.append(s.sid)
-	return out
-
-
-func _squad_kind_of(sid: int) -> String:
-	var types := []
-	for s in world.soldiers:
-		if s.sid == sid:
-			types.append(s.utype)
-	types.sort()
-	return ",".join(types)
+	PlayerPicking.click_select(self, screen, add, dbl)
 
 
 func _box_select(a: Vector2, b: Vector2, add: bool) -> void:
-	var r := Rect2(a, Vector2.ZERO).expand(b)
-	if not add:
-		clear_selection()
-	var cam := world.cam.cam
-	for s in world.soldiers:
-		if not is_mine(s) or s.sid == 0 or s.gone or s.life == Soldier.Life.HIDDEN or s.life == Soldier.Life.DEAD:
-			continue
-		if cam.is_position_behind(s.position):
-			continue
-		if r.has_point(cam.unproject_position(s.position + Vector3(0, 0.8, 0))) and not s.sid in sel_squads:
-			sel_squads.append(s.sid)
-	for v in world.vehicles:
-		if not is_mine(v) or v.is_auto():
-			continue
-		if not cam.is_position_behind(v.position) and r.has_point(cam.unproject_position(v.position + Vector3(0, 1, 0))) and not v.eid in sel_vehicles:
-			sel_vehicles.append(v.eid)
-	if has_units():
-		sel_structure = 0
-		Sfx.ui("click")
+	PlayerPicking.box_select(self, a, b, add)
 
 
-# --- orders ------------------------------------------------------------------------------
+# --- orders (the orders themselves: PlayerOrders) ---------------------------------------
 
 func _begin_order(mb: InputEventMouseButton, left: bool) -> void:
 	rmb = true
@@ -1124,7 +928,7 @@ func _end_order(pos: Vector2) -> void:
 	var kind := order_mode
 	if kind == "" and rmb_ctrl:
 		kind = "assault"
-	_order(rmb_start, rmb_shift, face, kind)
+	PlayerOrders.order(self, rmb_start, rmb_shift, face, kind)
 	if not rmb_shift:
 		order_mode = ""
 
@@ -1138,217 +942,26 @@ func drag_face() -> Vector3:
 	return Vector3.ZERO
 
 
-func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -> void:
-	if not can_command():
-		return
-	var gp := world.cam.ground_point(screen)
-	if sel_unit != 0:
-		_unit_order(screen, gp, shift, face_in)
-		return
-	if not has_units():
-		var st := world.entity(sel_structure)
-		if st is Structure and st.team == world.local_team and Defs.BUILDINGS.get(st.skind, {}).has("produces"):
-			world.send_cmd({"t": "rally", "building": sel_structure, "pos": gp})
-			_marker(gp, Color(0.4, 1.0, 0.4))
-		return
-	if kind.begins_with("intent:"):
-		# command by intent: the XO places them and carries it out (see Delegation)
-		world.send_cmd({"t": "delegate", "intent": kind.trim_prefix("intent:"), "squads": sel_squads, "vehicles": sel_vehicles, "pos": gp, "face": face_in})
-		_marker(gp, UiKit.ACCENT)
-		Sfx.ui("click")
-		return
-	if kind == "rope":
-		# transport helicopters hover over the spot and their men go down the ropes
-		world.send_cmd({"t": "rope", "vehicles": sel_vehicles, "pos": gp})
-		_marker(gp, Color(0.6, 0.9, 1.0))
-		Sfx.ui("click")
-		return
-	var tgt := pick(screen)
-	var lt := world.local_team
-	if tgt is Structure and tgt.skind == StructureKind.TOWN and tgt.team != lt:
-		# a town that isn't ours: go and take it - fight in if the enemy holds
-		# it, then hold its ground until the flag is ours
-		world.send_cmd({"t": "assault" if tgt.team >= 0 else "defend", "squads": sel_squads, "vehicles": sel_vehicles, "pos": tgt.zone_c})
-		_marker(tgt.zone_c, Color(1.0, 0.85, 0.3))
-		Sfx.ui("click")
-		return
-	if tgt and tgt.is_hostile_to(lt) and tgt.seen_by_local():
-		var ok := true
-		if tgt is Soldier and tgt.life != Soldier.Life.ALIVE and tgt.life != Soldier.Life.DOWNED:
-			ok = false
-		if tgt is Structure and tgt.skind in [StructureKind.MINES]:
-			ok = false
-		if ok:
-			world.send_cmd({"t": "attack", "squads": sel_squads, "vehicles": sel_vehicles, "target": tgt.eid})
-			_marker(tgt.position, Color(1.0, 0.3, 0.25))
-			Sfx.ui("click")
-			return
-	if tgt is Structure and tgt.skind == StructureKind.BRIDGE and tgt.needs_work() and not sel_squads.is_empty():
-		world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
-		_marker(tgt.position, Color(1.0, 0.85, 0.3))
-		Sfx.ui("click")
-		return
-	if Vantage.is_vantage(tgt) and not sel_squads.is_empty() and not tgt.is_hostile_to(lt):
-		# a tower to climb (whoever's it is): men up it
-		world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
-		_marker(Vantage.foot(tgt), Color(0.6, 0.9, 1.0))
-		Sfx.ui("click")
-		return
-	if tgt is Structure and tgt.team == lt and not sel_squads.is_empty():
-		# (a dug trench that's been knocked about is still a trench to get
-		# into: a click on it is a move into it, not a call for shovels)
-		if tgt.needs_work() and not (tgt.skind == StructureKind.TRENCH and tgt.built):
-			world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
-			_marker(tgt.position, Color(1.0, 0.85, 0.3))
-			Sfx.ui("click")
-			return
-		if tgt.skind in [StructureKind.TUNNEL, StructureKind.MG_NEST, StructureKind.WATCHTOWER]:
-			world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
-			_marker(tgt.position, Color(0.6, 0.9, 1.0))
-			Sfx.ui("click")
-			return
-		# a dugout's doorway (anywhere else on a trench is a place to move to)
-		if tgt.skind == StructureKind.TRENCH and TrenchNet.has_dugout(tgt) and Defs.flat(world.cam.ground_point(screen) - TrenchNet.dugout_door(tgt)).length() < 1.6:
-			world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
-			_marker(TrenchNet.dugout_door(tgt), Color(0.6, 0.9, 1.0))
-			Sfx.ui("click")
-			return
-	if tgt is Vehicle and tgt.team == lt and not sel_vehicles.is_empty() and sel_squads.is_empty():
-		# a lift helicopter picks up one of our vehicles on its sling
-		for id: Variant in sel_vehicles:
-			var hv := world.entity(id)
-			if hv is Vehicle and hv.base() == "lift_heli" and int(hv.vdef.get("sling", -1)) >= tgt.weight() and not tgt.is_heli() and not tgt.is_boat() and tgt != hv:
-				world.send_cmd({"t": "sling", "vehicles": [hv.eid], "target": tgt.eid})
-				# Show the order just outside the load, where the hull cannot hide it.
-				var hull: Vector3 = tgt._hull_size()
-				_marker(tgt.position, Color(0.6, 0.9, 1.0), maxf(0.8, 0.56 * maxf(hull.x, hull.z)))
-				Sfx.ui("click")
-				return
-	if tgt is Vehicle and tgt.team == lt and not sel_squads.is_empty() and tgt.seats() > 0 and tgt.health_frac() > 0.3 \
-			and not (tgt.is_heli() and tgt.position.y - world.ground_y(tgt.position) > 1.0) and not _has_engineers():
-		world.send_cmd({"t": "board", "squads": sel_squads, "target": tgt.eid})
-		_marker(tgt.position, Color(0.6, 0.9, 1.0))
-		Sfx.ui("click")
-		return
-	if tgt is Vehicle and tgt.team == lt and not sel_squads.is_empty() and (tgt.health_frac() < 0.99 or (tgt.flags & Vehicle.F_TRACK) != 0):
-		world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
-		_marker(tgt.position, Color(1.0, 0.85, 0.3))
-		return
-	var c := Vector3.ZERO
-	var n := 0
-	for s: Variant in selected_soldiers():
-		c += s.position
-		n += 1
-	for id: Variant in sel_vehicles:
-		var v := world.entity(id)
-		if v:
-			c += v.position
-			n += 1
-	var face := face_in
-	if n > 0:
-		c /= n
-		if face.length() < 0.1:
-			face = Defs.flat(gp - c).normalized()
-	var t := kind if kind != "" else "move"
-	# "faced": the facing was dragged out, so the vehicles end up that way too
-	world.send_cmd({"t": t, "squads": sel_squads, "vehicles": sel_vehicles, "pos": gp, "face": face, "mode": 1 if shift else 0,
-		"faced": face_in.length() > 0.1})
-	_marker(gp, {"assault": Color(1.0, 0.55, 0.3), "defend": Color(0.45, 0.75, 1.0)}.get(t, Color(0.5, 1.0, 0.5)))
-	Sfx.ui("click")
-
-
-## Orders for one hand-picked soldier: move (into the best cover there), attack,
-## man a weapon, or (with abilities) throw.
-func _unit_order(screen: Vector2, gp: Vector3, shift: bool, face: Vector3) -> void:
-	var tgt := pick(screen)
-	var lt := world.local_team
-	if tgt and tgt.is_hostile_to(lt) and tgt.seen_by_local():
-		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "attack", "target": tgt.eid})
-		_marker(tgt.position, Color(1.0, 0.3, 0.25))
-	elif tgt is Structure and ((tgt.team == lt and tgt.is_mount()) or Vantage.is_vantage(tgt)):
-		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "man", "target": tgt.eid})
-		_marker(tgt.position, Color(0.6, 0.9, 1.0))
-	else:
-		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "move", "pos": gp, "face": face, "mode": 1 if shift else 0})
-		_marker(gp, Color(0.5, 1.0, 0.5))
-	Sfx.ui("click")
-
-
 func order_at(gp: Vector3) -> void:
-	if not can_command() or not has_units():
-		return
-	world.send_cmd({"t": "move", "squads": sel_squads, "vehicles": sel_vehicles, "pos": gp, "face": Vector3.ZERO, "mode": 0})
-	_marker(gp, Color(0.5, 1.0, 0.5))
-
-
-## Engineers in the selection (they'd rather repair a damaged vehicle than ride in it).
-func _has_engineers() -> bool:
-	for s: Variant in selected_soldiers():
-		if s.udef.get("engineer", false):
-			return true
-	return false
+	PlayerOrders.order_at(self, gp)
 
 
 ## Is a troop helicopter with men aboard among the selection (one that could
 ## put them down its ropes)?
 func selection_can_rope() -> bool:
 	for id: Variant in sel_vehicles:
-		var v := world.entity(id)
-		if v is Vehicle and v.base() == "lift_heli" and not v.pax.is_empty():
+		var v := world.entity(id) as Vehicle
+		if v and v.base() == "lift_heli" and not v.pax.is_empty():
 			return true
 	return false
 
 
 func selection_has_arty() -> bool:
 	for id: Variant in sel_vehicles:
-		var v := world.entity(id)
-		if v is Vehicle and v.vdef.has("art"):
+		var v := world.entity(id) as Vehicle
+		if v and v.vdef.has("art"):
 			return true
 	return false
-
-
-func _use_ability() -> void:
-	_use_ability_at(world.cam.ground_point(_mouse()), Vector3.INF)
-
-
-## `to`: a fire mission dragged out into a line ends there (INF: clicked).
-func _use_ability_at(gp: Vector3, to: Vector3) -> void:
-	if ability == "blow_bridge" or ability == "rig_bridge":
-		var br := bridge_at(gp)
-		if br == null or (ability == "rig_bridge" and br.armed_for(world.local_team)):
-			Sfx.ui("error")
-			return  # (still choosing: a click off any bridge doesn't spend the order)
-		if br.armed_for(world.local_team):
-			# (rigged already: the word to fire it)
-			world.send_cmd({"t": "detonate", "target": br.eid})
-		else:
-			world.send_cmd({"t": "demolish", "squads": sel_squads, "target": br.eid, "hold": ability == "rig_bridge"})
-		_marker(br.position, Color(1.0, 0.45, 0.2))
-		Sfx.ui("click")
-		ability = ""
-		return
-	var round_kind := ability.get_slice("_", 1)  # he, smoke or illum
-	var fm := fm_command(gp, to)
-	match ability:
-		"mortar_he", "mortar_smoke", "mortar_illum":
-			fm.merge({"squads": sel_squads, "kind": round_kind})
-			world.send_cmd(fm)
-		"pit_he", "pit_smoke", "pit_illum":
-			fm.merge({"building": sel_structure, "kind": round_kind})
-			world.send_cmd(fm)
-		"arty_he":
-			fm.merge({"vehicles": sel_vehicles, "kind": "he"})
-			world.send_cmd(fm)
-		"support":
-			pass
-		_:
-			if sel_unit != 0:
-				world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "throw", "pos": gp, "kind": ability})
-			else:
-				world.send_cmd({"t": "throw", "squads": sel_squads, "pos": gp, "kind": ability})
-	_marker(gp, Color(0.85, 0.85, 0.85) if round_kind in ["smoke", "illum"] else Color(1.0, 0.6, 0.2))
-	Sfx.ui("click")
-	ability = ""
 
 
 ## The standing bridge whose deck is under a point on the ground, if any (one
@@ -1362,7 +975,7 @@ func bridge_at(gp: Vector3) -> Structure:
 
 ## Can the selection blow a bridge (has it engineers)?
 func selection_can_demolish() -> bool:
-	return not sel_squads.is_empty() and _has_engineers()
+	return not sel_squads.is_empty() and PlayerOrders.has_engineers(self)
 
 
 func selection_has_mortar() -> bool:
@@ -1376,185 +989,19 @@ static func has_mortar(soldiers: Array) -> bool:
 	return false
 
 
-func _clear_line() -> void:
-	line_items.clear()
-	for g: Variant in _line_ghosts:
-		g.visible = false
-
-
-## Click-and-drag a line of walls / trenches / wire / tank traps.
-func _update_line(gp: Vector3) -> void:
-	var def: Dictionary = Defs.BUILDINGS[place_kind]
-	line_items.clear()
-	var lay := line_layout(place_kind, place_a, gp, not Input.is_key_pressed(KEY_ALT))
-	if lay.is_empty():
-		for g: Variant in _line_ghosts:
-			g.visible = false
-		ghost.visible = true
-		return
-	ghost.visible = false
-	var n := lay.size()
-	var cost := int(def.cost)
-	var info: Dictionary = world.team_info[world.local_team] if world.local_team >= 0 else {}
-	var budget := int(info.get("supply", 0))
-	var h: float = {"concrete_wall": 2.6, "hesco": 1.37, "barricade": 1.2}.get(place_kind, 1.0)
-	while _line_ghosts.size() < n:
-		var g := MeshInstance3D.new()
-		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		world.add_child(g)
-		_line_ghosts.append(g)
-	for i in _line_ghosts.size():
-		var g: MeshInstance3D = _line_ghosts[i]
-		if i >= n:
-			g.visible = false
-			continue
-		var p: Vector3 = lay[i][0]
-		var y: float = lay[i][1]
-		var ln: float = lay[i][2]
-		var ok := world.placement_error(world.local_team, place_kind, p, y) == "" and budget >= cost
-		if ok:
-			budget -= cost
-		line_items.append([p, y, ok, ln])
-		g.visible = true
-		g.mesh = Res.box(Vector3(ln + (1.2 if place_kind == "trench" else 0.0), h, def.size.y if place_kind != "trench" else 1.44))
-		g.position = p + Vector3(0, h * 0.5, 0)
-		g.rotation.y = y
-		g.material_override = Res.mat(Color(0.3, 1.0, 0.4, 0.35) if ok else Color(1.0, 0.3, 0.25, 0.35), 0.5, 0.0, true)
-	var good := 0
-	for it: Variant in line_items:
-		if it[2]:
-			good += 1
-	ghost_err = "" if good > 0 else "Can't build any of these here."
-
-
-## The pieces of a line of `kind` dragged from `a` (already on the build
-## grid) to `b`: [[middle, yaw, length], ...]. Lines run along the build grid,
-## 45 degree headings from a whole-metre start, at most 24 pieces; a trench
-## zigzags (TrenchNet.layout) unless `zig` is off. [] if the drag is too short
-## for one. (God mode lays its lines out the same way.)
-static func line_layout(kind: String, a: Vector3, b: Vector3, zig := true) -> Array:
-	var def: Dictionary = Defs.BUILDINGS[kind]
-	var seg: float = def.size.x + (1.2 if kind == "tank_trap" else 0.0)
-	var to := Defs.flat(b - a)
-	if to.length() < seg * 0.6:
-		return []
-	if kind == "trench":
-		return TrenchNet.layout(a, b, zig, def.size.x, 24)
-	var dir := TrenchNet.snap_dir(to)
-	var yaw := atan2(-dir.z, dir.x)
-	var out := []
-	for i in clampi(int(round(to.dot(dir) / seg)), 1, 24):
-		out.append([a + dir * seg * (i + 0.5), yaw, float(def.size.x)])
-	return out
-
-
-func _confirm_line(keep: bool) -> void:
-	var items := []
-	for it: Variant in line_items:
-		if it[2]:
-			items.append([it[0], it[1], it[3]] if place_kind == "trench" else [it[0], it[1]])
-	if items.is_empty():
-		if world.hud:
-			world.hud.flash(ghost_err if ghost_err != "" else "Can't build there.")
-		return
-	world.send_cmd({"t": "build_many", "kind": place_kind, "items": items, "squads": sel_squads})
-	Sfx.ui("click")
-	if not keep:
-		cancel_modes()
-
-
-static var _grid_material: ShaderMaterial
+static var grid_material: ShaderMaterial
 
 
 func start_place(kind: String) -> void:
-	if not can_command():
-		return
-	cancel_modes()
-	place_kind = kind
-	_bridge_cell = Vector2i(1 << 30, 0)
-	var def: Dictionary = Defs.BUILDINGS[kind]
-	var s: Vector2 = def.size
-	var h := 3.0
-	if kind in ["sandbags", "trench", "wire", "mines", "tank_trap", "tunnel"]:
-		h = 1.0
-	elif kind in ["hesco", "barricade", "ammo_cache"]:
-		h = 1.3
-	ghost = MeshInstance3D.new()
-	ghost.mesh = Res.box(Vector3(s.x, h, s.y))
-	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	world.add_child(ghost)
-	var arrow := MeshInstance3D.new()
-	arrow.mesh = Res.box(Vector3(0.3, 0.1, 1.5))
-	arrow.material_override = Res.mat(Color(1, 1, 1, 0.7), 0.5, 0.0, true)
-	arrow.position = Vector3(0, -h * 0.5 + 0.1, -s.y * 0.5 - 1.0)
-	ghost.add_child(arrow)
-	_prepare_grid()
-	build_grid.show()
+	PlayerPlacing.start_place(self, kind)
 
 
-## Instance the placement shader during loading so the first click only
-## has to reveal it. Reuse the same grid for subsequent orders.
-func _prepare_grid() -> void:
-	if build_grid:
-		return
-	build_grid = MeshInstance3D.new()
-	build_grid.hide()
-	build_grid.mesh = Res.plane(34.0)
-	if _grid_material == null:
-		_grid_material = ShaderMaterial.new()
-		_grid_material.shader = Shader.new()
-		_grid_material.shader.code = GRID_SHADER
-	build_grid.material_override = _grid_material
-	build_grid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	world.add_child(build_grid)
-
-
-## (placing a field bridge) The bridge laid across the water under the cursor
-## the shortest way, square across the stream: the ghost stretched from bank
-## to bank, and where its middle is (what's sent). Worked out again only when
-## the cursor moves a metre.
-func _bridge_ghost(gp: Vector3) -> Vector3:
-	var cell := Vector2i(roundi(gp.x), roundi(gp.z))
-	if cell != _bridge_cell:
-		_bridge_cell = cell
-		var y := BuildSites.field_bridge_yaw(world, gp)
-		if y != INF:
-			place_yaw = y
-		_bridge_span = BuildSites.field_bridge_span(world, gp, place_yaw)
-	if _bridge_span.is_empty():
-		ghost.scale = Vector3.ONE
-		return gp
-	ghost.scale = Vector3(1.0, 1.0, float(_bridge_span[1]) / (Defs.BUILDINGS.field_bridge.size as Vector2).y)
-	return _bridge_span[0]
-
-
-var _bridge_cell := Vector2i(1 << 30, 0)
-var _bridge_span: Array = []
-
-
-## (placing a stone ford) Snapped to the ford nearest the cursor, square
-## across the stream and stretched from bank to bank.
-func _ford_ghost(gp: Vector3) -> Vector3:
-	var sf := BuildSites.stone_ford_at(world, gp)
-	if sf.is_empty():
-		ghost.scale = Vector3.ONE
-		return gp
-	place_yaw = sf[1]
-	ghost.scale = Vector3(1.0, 1.0, float(sf[2]) / (Defs.BUILDINGS.stone_ford.size as Vector2).y)
-	return sf[0]
+var bridge_cell := Vector2i(1 << 30, 0)
+var bridge_span: Array = []
 
 
 func _confirm_place(keep: bool) -> void:
-	if ghost_err != "":
-		if world.hud:
-			world.hud.flash(ghost_err)
-		return
-	var gp: Vector3 = ghost.position
-	gp.y = 0.0
-	world.send_cmd({"t": "build", "kind": place_kind, "pos": gp, "yaw": place_yaw, "squads": sel_squads})
-	Sfx.ui("click")
-	if not (keep or place_kind in LINE_KINDS and Input.is_key_pressed(KEY_SHIFT)):
-		cancel_modes()
+	PlayerPlacing.confirm_place(self, keep)
 
 
 func _marker(p: Vector3, c: Color, radius := 0.8) -> void:
@@ -1687,9 +1134,9 @@ func _view_process(dt: float) -> void:
 		var gp := world.cam.ground_point(_mouse())
 		gp = TrenchNet.snap_pos(gp) if place_drag else TrenchNet.snap_foot(gp, place_kind, place_yaw)
 		if place_kind == "field_bridge":
-			gp = _bridge_ghost(gp)
+			gp = PlayerPlacing.bridge_ghost(self, gp)
 		elif place_kind == "stone_ford":
-			gp = _ford_ghost(gp)
+			gp = PlayerPlacing.ford_ghost(self, gp)
 		gp.y = world.terrain.landform.height(gp)
 		if build_grid:
 			build_grid.position = Vector3(round(gp.x), gp.y + 0.04, round(gp.z))
@@ -1703,7 +1150,7 @@ func _view_process(dt: float) -> void:
 			ghost_err = "Not enough supply (%d needed)." % cost
 		ghost.material_override = Res.mat(Color(0.3, 1.0, 0.4, 0.35) if ghost_err == "" else Color(1.0, 0.3, 0.25, 0.35), 0.5, 0.0, true)
 		if place_drag:
-			_update_line(gp)
+			PlayerPlacing.update_line(self, gp)
 	_hover_t -= dt
 	if _hover_t <= 0.0:
 		_hover_t = 0.1
@@ -1738,7 +1185,8 @@ func _update_preview() -> void:
 	var h := pick(screen)
 	if h and (h.is_hostile_to(world.local_team) or h is Vehicle):
 		return
-	if h is Structure and ((h.needs_work() and not (h.skind == StructureKind.TRENCH and h.built)) or h.skind in [StructureKind.TUNNEL, StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.WATCHTOWER, StructureKind.BUNKER, StructureKind.MORTAR_PIT, StructureKind.AT_POST] or Vantage.is_vantage(h)):
+	var hs := h as Structure
+	if hs and ((hs.needs_work() and not (hs.skind == StructureKind.TRENCH and hs.built)) or hs.skind in [StructureKind.TUNNEL, StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.WATCHTOWER, StructureKind.BUNKER, StructureKind.MORTAR_PIT, StructureKind.AT_POST] or Vantage.is_vantage(h)):
 		return
 	var mems := selected_soldiers()
 	var c := Vector3.ZERO
@@ -1826,8 +1274,8 @@ func _update_selection() -> void:
 	if sel_structure != 0 and world.entity(sel_structure) == null:
 		sel_structure = 0
 	if sel_unit != 0:
-		var su := world.entity(sel_unit)
-		if not (su is Soldier) or su.life != Soldier.Life.ALIVE or not is_mine(su):
+		var su := world.entity(sel_unit) as Soldier
+		if su == null or su.life != Soldier.Life.ALIVE or not is_mine(su):
 			sel_unit = 0
 	# Clearing an empty selection need only visit the men marked last frame.
 	for s in _marked_soldiers:

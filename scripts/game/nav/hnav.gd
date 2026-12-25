@@ -228,10 +228,15 @@ static func _key(a: int, b: int) -> int:
 ## Nav changed a cell's solidity / weight: mirror it and queue the cluster.
 ## (Nav reports every cell it sets, from the start: see _solid.)
 func mark_dirty(c: Vector2i) -> void:
-	var ci := cluster_of(c)
-	var solid: bool = grid.is_point_solid(c)
-	var w: float = grid.get_point_weight_scale(c)
-	var i := c.y * MapDims.N + c.x
+	mark_cell(c, c.y * MapDims.N + c.x, cluster_of(c), grid.is_point_solid(c), grid.get_point_weight_scale(c))
+
+
+## mark_dirty with what the grid now holds of the cell already in hand: its
+## index, its cluster, and its solidity and weight as the grid stores them
+## (NavRaster.set_cell's answer). Nav._recompute sets three grids' cells at
+## a time, and asking each grid back what it had just been told, cell by
+## cell, was a third of what putting up a building cost the routes.
+func mark_cell(c: Vector2i, i: int, ci: int, solid: bool, w: float) -> void:
 	if (_solid[i] != 0) == solid and _weight[i] == w:
 		return
 	if built:
@@ -747,14 +752,24 @@ static func native_costs() -> RefCounted:
 	return _native_costs if OS.get_thread_caller_id() == OS.get_main_thread_id() else null
 
 
-## This graph's own native search for repairs (one a graph: it remembers
-## what it searched on this graph's ground, and reuses a cost for as long as
-## none of the ground that search looked at has changed), where the game has
-## the native search at all.
+## This graph's native search for repairs (it remembers what it searched on
+## the graph's ground, and reuses a cost for as long as none of the ground that
+## search looked at has changed), where the game has the native search at all.
+## The vehicles' two graphs share one (share_repairs): most of what one
+## searches answers the other.
 var _repairs: RefCounted = null
+var _repairs_with: HNav = null
+
+
+## Has this graph's repairs use `h`'s native search, and what it remembers:
+## for two graphs whose ground is mostly alike (Nav's wheels and tracks).
+func share_repairs(h: HNav) -> void:
+	_repairs_with = h
 
 
 func _repair_costs() -> RefCounted:
+	if _repairs_with != null:
+		return _repairs_with._repair_costs()
 	if native_costs() == null:
 		return null
 	if _repairs == null:
@@ -796,7 +811,7 @@ func _cost_unknown(search: RefCounted, k: int, nodes: Array, at: PackedInt32Arra
 		return cm
 	_searched += where.size()
 	var o := _corner[k]
-	var got: PackedFloat64Array = search.call("costs_between", _solid, _weight, MapDims.N, C, o.x, o.y, cells)
+	var got: PackedFloat64Array = search.call("costs_between", _solid, _weight, MapDims.N, C, o.x, o.y, cells, int(_repairs_with != null))
 	if got.size() != where.size():
 		_unfinished = false
 		return cm  # (the scripts search them themselves)
@@ -841,8 +856,12 @@ func _fresh_danger(k: int) -> void:
 			continue
 		mid_f[t * NCC + k] = f
 		var g: Variant = g_team[t]
-		for m: int in cl_mids[k]:
-			g.set_point_weight_scale(m, float(node_base[m]) * f)
+		if g is AStar3D:
+			for m: int in cl_mids[k]:
+				g.set_point_weight_scale(m, float(node_base[m]) * f)
+		else:
+			# As in _danger_cell, update shared neighbours just once.
+			g.scale_from(graphs[PLAIN], PackedInt64Array((cl_mids[k] as Dictionary).keys()), f)
 
 
 # --- graph plumbing (all three copies move together) --------------------------------------
@@ -970,41 +989,47 @@ func _border_picks(a: int, b: int) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var run_start := -1
 	for i in C + 1:
-		var open := false
-		if i < C:
-			open = _solid[ia + i * step] == 0 and _solid[ib + i * step] == 0
-		if open and run_start < 0:
-			run_start = i
-		elif not open and run_start >= 0:
-			var run_end := i - 1
-			var picks := []
-			# (halves by >> 1, not / 2, on the workers: see build_all)
-			if run_end - run_start < 6:
-				picks.append((run_start + run_end) >> 1)
-			else:
-				picks.append(run_start + 2)
-				picks.append(run_end - 2)
-			# and wherever a road (a cheap stretch) crosses the border, so routes can follow it
-			var cheap_start := -1
-			for j in range(run_start, run_end + 2):
-				var cheap := false
-				if j <= run_end:
-					cheap = _weight[ib + j * step] < 0.95
-				if cheap and cheap_start < 0:
-					cheap_start = j
-				elif not cheap and cheap_start >= 0:
-					var mid := (cheap_start + j - 1) >> 1
-					var near := false
-					for q: Variant in picks:
-						if absi(int(q) - mid) < 3:
-							near = true
-					if not near:
-						picks.append(mid)
-					cheap_start = -1
-			for p: Variant in picks:
-				out.append(p)
+		var open := i < C and _solid[ia + i * step] == 0 and _solid[ib + i * step] == 0
+		if open:
+			if run_start < 0:
+				run_start = i
+		elif run_start >= 0:
+			_pick_run(out, ib, step, run_start, i - 1)
 			run_start = -1
 	return out
+
+
+## Adds to `out` the entrances for one open stretch, from..to along the
+## border (b's side of the border's cells being ib + i * step): one in the middle of a
+## short stretch, two in from the ends of a long one, and one wherever a road
+## (a cheap stretch) crosses, so routes can follow it.
+func _pick_run(out: PackedInt32Array, ib: int, step: int, from: int, to: int) -> void:
+	var first := out.size()
+	# (halves by >> 1, not / 2, on the workers: see build_all)
+	if to - from < 6:
+		out.append((from + to) >> 1)
+	else:
+		out.append(from + 2)
+		out.append(to - 2)
+	var cheap_start := -1
+	for j in range(from, to + 2):
+		var cheap := j <= to and _weight[ib + j * step] < 0.95
+		if cheap:
+			if cheap_start < 0:
+				cheap_start = j
+		elif cheap_start >= 0:
+			var mid := (cheap_start + j - 1) >> 1
+			if not _picked_near(out, first, mid):
+				out.append(mid)
+			cheap_start = -1
+
+
+## Whether one of out's picks from `first` on is within two cells of `at`.
+func _picked_near(out: PackedInt32Array, first: int, at: int) -> bool:
+	for k in range(first, out.size()):
+		if absi(out[k] - at) < 3:
+			return true
+	return false
 
 
 ## The entrances at `picks` on the border between a and b, linked across it.
@@ -1154,10 +1179,18 @@ func _danger_cell(team: int, ci: int, old: PackedFloat32Array, values: PackedFlo
 	danger_revision[team] += 1
 	var f := 1.0 + values[ci]
 	var g: Variant = graphs[team + 1]
-	for id: Variant in cl_nodes[ci]:
-		g.set_point_weight_scale(id, f)
-	for m: Variant in cl_mids[ci]:
-		g.set_point_weight_scale(m, float(node_base.get(m, 1.0)) * f)
+	if g is AStar3D:
+		for id: Variant in cl_nodes[ci]:
+			g.set_point_weight_scale(id, f)
+		for m: Variant in cl_mids[ci]:
+			g.set_point_weight_scale(m, float(node_base.get(m, 1.0)) * f)
+	else:
+		# (a battle moves the danger of a few hundred clusters in one tick, some
+		# ten thousand points: a call for each was most of that tick. The plain
+		# graph holds what each weighs before danger.)
+		var ids := PackedInt64Array(cl_nodes[ci] as Array)
+		ids.append_array(PackedInt64Array((cl_mids[ci] as Dictionary).keys()))
+		g.scale_from(graphs[PLAIN], ids, f)
 	mid_f[team * NCC + ci] = f
 
 
@@ -1167,10 +1200,18 @@ func _danger_cell(team: int, ci: int, old: PackedFloat32Array, values: PackedFlo
 ## or an empty array if they are not connected. Any care > 0 plans on the
 ## team's danger-weighted graph.
 func route(a: Vector2i, b: Vector2i, team: int, care: float) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
 	if not built:
 		build()
 	var gi := team + 1 if care > 0.0 and team >= 0 and team < 2 else PLAIN
+	var search := native_costs()
+	if search != null and not graphs[gi] is AStar3D:
+		return _route_native(search, a, b, gi)
+	return _route_by_calls(a, b, gi)
+
+
+## route on graph `gi`, a call at a time.
+func _route_by_calls(a: Vector2i, b: Vector2i, gi: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
 	var g: Variant = graphs[gi]
 	var ca := cluster_of(a)
 	var cb := cluster_of(b)
@@ -1208,6 +1249,72 @@ func route(a: Vector2i, b: Vector2i, team: int, care: float) -> Array[Vector2i]:
 	_g_remove(g_id)
 	_temp_free.append(g_id)
 	_temp_free.append(s_id)
+	return out
+
+
+## The same route found natively: what it costs from each end to the entrances
+## of its square in one call, and the two ends linked in, the way between them
+## found and the ends taken out again in another. One by one, the entrances
+## were a search each and a dozen calls into the graphs (_route_by_calls).
+func _route_native(search: RefCounted, a: Vector2i, b: Vector2i, gi: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var ca := cluster_of(a)
+	var cb := cluster_of(b)
+	var from_costs := _end_costs(search, a, ca)
+	var to_costs := _end_costs(search, b, cb)
+	var direct := -1.0
+	if ca == cb:
+		var straight: PackedFloat64Array = search.costs_from(_solid, _weight, MapDims.N, _corner[ca], C, a, PackedInt32Array([b.x, b.y]))
+		direct = straight[0]
+	var by_a := 1.0
+	var by_b := 1.0
+	if gi != PLAIN:
+		by_a += float(danger[gi - 1][ca])
+		by_b += float(danger[gi - 1][cb])
+	var ids: PackedInt64Array = graphs[gi].path_between(
+		Vector3(a.x + 0.5, 0, a.y + 0.5), Vector3(b.x + 0.5, 0, b.y + 0.5),
+		PackedInt64Array(cl_nodes[ca] as Array), from_costs, by_a,
+		PackedInt64Array(cl_nodes[cb] as Array), to_costs, by_b,
+		direct, graphs[(gi + 1) % 3], graphs[(gi + 2) % 3])
+	if ids.is_empty():
+		return out
+	out.append(a)
+	for id in ids:
+		if node_cell.has(id):
+			out.append(node_cell[id])
+	out.append(b)
+	return out
+
+
+## What walking from `at` to each of cluster ci's entrances costs, inside it.
+## Men held up in a fight ask for a way from where they stand again and again,
+## and a squad's routes end on the same few cells: in combat nearly half of
+## these were asked before, on the same ground. Each is a search an entrance,
+## so the last ENDS_KEPT are kept, good for as long as the cluster's ground
+## (ver) and its entrances stay as they were.
+const ENDS_KEPT := 1024
+var _ends := {}  # cell (z * N + x) -> [the cluster's ver, its entrances, their costs], oldest first
+
+
+func _end_costs(search: RefCounted, at: Vector2i, ci: int) -> PackedFloat64Array:
+	var nodes: Array = cl_nodes[ci]
+	var key := at.y * MapDims.N + at.x
+	var kept: Array = _ends.get(key, [])
+	if not kept.is_empty():
+		if kept[0] == ver[ci] and kept[1] == nodes:
+			return kept[2]
+		_ends.erase(key)  # (to go back in as the newest)
+	elif _ends.size() >= ENDS_KEPT:
+		for oldest: int in _ends:
+			_ends.erase(oldest)
+			break
+	var cells := PackedInt32Array()
+	for id: int in nodes:
+		var c: Vector2i = node_cell[id]
+		cells.append(c.x)
+		cells.append(c.y)
+	var out: PackedFloat64Array = search.costs_from(_solid, _weight, MapDims.N, _corner[ci], C, at, cells)
+	_ends[key] = [ver[ci], nodes.duplicate(), out]
 	return out
 
 

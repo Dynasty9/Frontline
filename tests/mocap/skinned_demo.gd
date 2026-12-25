@@ -158,7 +158,7 @@ func _physics_process(dt: float) -> void:
 			return
 		print("SKIN_DEMO complete grip_error=",soldier.max_grip_error," foot_error=",soldier.foot_error)
 		if second != null:
-			print("SKIN_DEMO ragdoll contacts=",second.ragdoll.contact_count)
+			print("SKIN_DEMO ragdoll contacts=",second.ragdoll.contacts())
 		get_tree().quit()
 
 func _process(_dt: float) -> void:

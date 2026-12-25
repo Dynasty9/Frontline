@@ -61,9 +61,6 @@ func _ready() -> void:
 	FileAccess.open(output.path_join("motion.json"), FileAccess.WRITE).store_string(JSON.stringify({"source_ref": OS.get_environment("FL_CAPTURE_REF"), "renderer": RenderingServer.get_current_rendering_method(), "frames": records}, "  "))
 	print("ROOM_MOTION frames=", frame_count, " renderer=", RenderingServer.get_current_rendering_method())
 	grid.free()
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	TestRun.quit(get_tree())
 
 

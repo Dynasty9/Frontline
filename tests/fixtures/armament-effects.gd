@@ -34,6 +34,8 @@ func _ready() -> void:
 	var field = load("res://tests/fixtures/effects-field.gd").new()
 	add_child(field)
 	var v: Vfx = field.fx.vfx
+	# (the simulated clouds and sprays, which Low and the browser still use)
+	OS.set_environment("FL_NO_FILMS", "1")
 	var first_spray := v.get_child_count()
 	check(v.wave_mat.render_priority < WaterView.SURFACE_PRIORITY, "Screen refraction draws before transparent water")
 	v.splash(Vector3.ZERO, 2.6)
@@ -130,6 +132,9 @@ func _ready() -> void:
 	check(field.fx.gunfx._fl.i == (flash_index + 2) % field.fx.gunfx._fl.mm.instance_count, "Airbursts immediately queue their brief flash and its glare in the shared batch")
 	check(not layers.flash.visible, "A batched flash does not double up with a delayed particle flash")
 	var air: BlastFlipbooks.Blast = v.blasts._pools.fuel[-2]
+	var dust_fade := float(dust.material.get_shader_parameter("fade_start"))
+	var smoke_fade := float(air.material.get_shader_parameter("fade_start"))
+	check(dust_fade < smoke_fade, "Ground dust starts to thin earlier in its animation than airborne smoke")
 	check(is_equal_approx(float(air.material.get_shader_parameter("fuel")), 0.0), "HE airbursts never inherit fuel emission")
 	var charge: BlastFlipbooks.Blast = v.blasts._pools.fuel[-1]
 	check(float(charge.material.get_shader_parameter("burn")) > 0.0 and float(charge.material.get_shader_parameter("burn")) < 1.5, "The charge inside a burst is fire for an instant, not a fuel fire")
@@ -232,6 +237,7 @@ func _ready() -> void:
 	check(low._textures.dust[2] != null and bool(low_blast.material.get_shader_parameter("motion_enabled")), "Raising quality loads optical flow for the next blast")
 	check(low._textures.fuel[2] == null, "Unused fuel optical flow stays unloaded")
 	low.queue_free()
+	check_filmed_blasts(field, v, p)
 	var exhaust := v.make_engine_exhaust(true)
 	add_child(exhaust)
 	check((exhaust is CPUParticles3D) == Vfx.gl, "Tank exhaust follows the renderer")
@@ -317,17 +323,55 @@ func _ready() -> void:
 	check(hull.transform.is_equal_approx(Transform3D.IDENTITY) and phys._tosses.is_empty(), "Wreck is at rest when the planned flight ends")
 	field.free()
 	trail.queue_free()
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	print("ARMAMENT_EFFECTS %s failures=%d" % ["CPU" if Vfx.gl else "GPU", failures])
 	get_tree().quit(1 if failures else 0)
+
+
+func check_filmed_blasts(field: World, v: Vfx, p: Vector3) -> void:
+	OS.unset_environment("FL_NO_FILMS")
+	check(FilmedBlasts.wanted() != Vfx.gl, "The browser keeps the simulated blasts")
+	if Vfx.gl:
+		return
+	for b: BlastFlipbooks.Blast in v.films._pool:
+		b.mesh.visible = false
+	v.blasts._process(20.0)
+	v.explode(p, 1.4, "he")
+	var shown := v.films._pool.filter(func(b: BlastFlipbooks.Blast) -> bool: return b.mesh.visible)
+	check(shown.size() == 1, "A shell in the ground plays one film")
+	check(not v.blasts._pools.dust.any(func(b: BlastFlipbooks.Blast) -> bool: return b.mesh.visible), "A filmed shell raises no simulated dust as well")
+	check(is_equal_approx((shown[0] as BlastFlipbooks.Blast).mesh.global_position.y, 40.04), "The filmed blast stands on elevated ground")
+	v.explode(p + Vector3.UP * 12.0, 1.4, "he")
+	check(v.films._pool.filter(func(b: BlastFlipbooks.Blast) -> bool: return b.mesh.visible).size() == 1, "An airburst is not a film of a field")
+	v.splash(p, 2.6)
+	check(v.films._pool.filter(func(b: BlastFlipbooks.Blast) -> bool: return b.mesh.visible).size() == 2, "A shell in the water plays its own film")
+	# a wall beside the burst holds the cloud, and the next one in the open is free of it
+	var wall := Structure.new()
+	wall.eid = 78
+	wall.radius = 3.0
+	wall.position = p + Vector3(0, 0, 1.5)
+	wall.parts = [StructureParts.part(Vector3.UP * 0.5, Vector3(4, 1, 0.6), Nav.LOW, Nav.LOW)]
+	field._shash_add(wall)
+	var held := v.films.play(FilmedBlasts.SHELL, p, 9.0)
+	check(held.face_count > 0, "A wall holds a filmed blast")
+	field._shash_remove(wall)
+	wall.free()
+	for i in FilmedBlasts.CAPACITY * 2:
+		v.films._process(0.01)
+		v.films.play(FilmedBlasts.FAN, p, 9.0)
+	check(v.films._pool.size() == FilmedBlasts.CAPACITY, "A barrage has a bounded pool of films")
+	check(int(held.material.get_shader_parameter("face_count")) == 0, "Reused films clear their cover")
+	v.films._process(20.0)
+	check(v.films.clouds().is_empty(), "Spent films stop drawing and throw no shade")
+	Settings.v.effects = 0
+	check(not FilmedBlasts.wanted(), "Low effects keep the simulated blasts")
+	Settings.v.effects = 2
 
 
 func check_bouncing_clods(field: World, p: Vector3) -> void:
 	var physics := PhysicsFx.new(field)
 	field.add_child(physics)
 	physics.blast_chunks(p, 1.4)
+	physics._launch_thrown()  # (as the frame or the physics step that follows does)
 	check(not physics._chunks.is_empty(), "The impact throws visible clods")
 	for i in physics._chunks.size():
 		var entry: Array = physics._chunks[i]
@@ -335,6 +379,7 @@ func check_bouncing_clods(field: World, p: Vector3) -> void:
 		var collider := (entry[0] as Node).get_child(0) as CollisionShape3D
 		check((entry[6] as Vector3).is_equal_approx((collider.shape as BoxShape3D).size * 0.5), "The clod fits its physical dimensions")
 	physics.debris(p, Color.GRAY, 1)
+	physics._launch_thrown()
 	check(Res.box_size(PhysicsFx.chunk_mesh(physics._chunks.back()[1])) != Vector3.ZERO, "Manufactured debris retains its cut edges")
 	# (all of them drawn by a MultiMesh per shape: a few draw calls, not one each)
 	physics._process(0.016)

@@ -101,8 +101,30 @@ static func shadow_proxy_of(am: ArrayMesh) -> MeshInstance3D:
 ## draws a block's proxy into each of its four shadow maps, three times the
 ## triangles the view itself draws, and a shadow a few texels across shows
 ## none of the detail: at a quarter, a 3 km battle's shadows were some 1.6
-## million triangles lighter and looked the same.
-const SHADOW_LOD_BIAS := 0.25
+## million triangles lighter and looked the same, and at 0.06 another 1.5
+## million (a third of the sun's shadow triangles, 0.6-0.7 ms of GPU on an
+## M4 Pro at Cinematic), with roofs', chimneys' and walls' shadows unchanged.
+## FL_SHADOW_LOD_BIAS: another bias, to measure.
+static var SHADOW_LOD_BIAS := float(OS.get_environment("FL_SHADOW_LOD_BIAS")) if OS.has_environment("FL_SHADOW_LOD_BIAS") else 0.06
 ## The same for a distant mesh's shadow (attach_distance_lod): from 100 m
 ## out a cascade's texel is wider than the detail its first levels keep.
 const DISTANT_SHADOW_LOD_BIAS := 0.1
+
+
+## One shape drawn many times over (a track's shoes, a wall's sandbags) casts
+## through a second, shadows-only instance of the same MultiMesh under it. The
+## two share the transforms, so laying the shoes afresh moves both at once, but
+## each picks its own level of detail: cast by the MultiMesh the eye sees, every
+## pad and pin of a track was drawn into all four shadow maps, four times what
+## the rest of the tank cast.
+static func cast_copies_through_proxy(mmi: MultiMeshInstance3D) -> MultiMeshInstance3D:
+	var proxy := MultiMeshInstance3D.new()
+	proxy.name = &"ShadowProxy"
+	proxy.multimesh = mmi.multimesh
+	proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	proxy.lod_bias = SHADOW_LOD_BIAS
+	proxy.set_meta(&"shadow_proxy", true)
+	mmi.set_meta(&"shadow", mmi.cast_shadow)
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.add_child(proxy)
+	return proxy

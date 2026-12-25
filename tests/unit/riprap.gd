@@ -171,3 +171,72 @@ func test_stones_laid_on_a_worker_are_the_stones_laid_at_once() -> void:
 	eq(later.stones, at_once.stones, "stones, laid again")
 	at_once.free()
 	later.free()
+
+
+## (view) The squares of stone are listed with the sun's reach (SunReach) as
+## soon as there's a camera to list them with, whichever comes first.
+func test_the_stones_are_listed_with_the_suns_reach() -> void:
+	world.water.carve()
+	var view := RipRapView.new()
+	add_child(view)
+	view.build(world, world.water.riprap, null)
+	await get_tree().process_frame
+	world.cam = RtsCamera.new()
+	var reach := world.cam.sun_reach
+	for i in 3:
+		await get_tree().process_frame
+	var listed := 0
+	for block: SunReach.Block in reach._blocks:
+		listed += block.meshes.size()
+		for mesh: MultiMeshInstance3D in block.meshes:
+			check(block.bounds.grow(0.01).encloses(mesh.multimesh.custom_aabb), "the box listed holds every shape of stone in the square")
+	eq(listed, view.get_child_count(), "every square of stones is listed, once")
+	# (each stone, its corners knocked out as far as the shader knocks them)
+	var laid := RipRapView.lay(world.water.riprap, world.terrain, world.water, world.terrain.base, world.terrain.solid)
+	for square: Array in laid.values():
+		for stones: Array in square[0]:
+			for i in range(0, stones.size(), 25):
+				var stone: Transform3D = stones[i]
+				var box := (stone * Res.alpine_stone(0).get_aabb().grow(0.1)).grow(-0.01)
+				box.position.y += world.terrain.deform_at(stone.origin)
+				check(reach._blocks.any(func(b: SunReach.Block) -> bool: return b.bounds.encloses(box)), "a stone at %s is in a listed box" % stone.origin)
+	world.cam.free()
+	view.free()
+
+
+## (view) A paved ford's stones: dry on the bed built up out of the river, each
+## bedded in the ground with its crown showing, not a corner.
+func test_a_fords_stones_lie_level_and_bedded() -> void:
+	world.water.carve()
+	var at := Vector3(-40, 0, -100)
+	check(world.water.depth_at(at) > 0.2, "men wade the ford as nature left it")
+	var st := Structure.new()
+	st.world = world
+	st.skind = StructureKind.STONE_FORD
+	st.built = true
+	st.position = at
+	st.yaw = PI * 0.5
+	st.size = Vector3(7.0, 0.6, 30.0)
+	StructureBridges.ford_check(st)
+	var across := Basis(Vector3.UP, st.yaw)
+	for k in range(-12, 13):
+		var p := at + across * Vector3(0, 0, k)
+		check(world.terrain.deform_at(p) >= StructureBridges.FORD_TOP - 0.01, "the bed is raised at %s" % p)
+		check(world.water.depth_at(p) == 0.0, "nobody wades at %s" % p)
+	check(world.water.depth_at(at + across * Vector3(6.0, 0, 0)) > 0.2, "the river beside it is as it was")
+	var laid_bed := world.terrain.dh.duplicate()
+	world.terrain._stamp_crater(at, 2.0)
+	StructureBridges.raise_ford(st)
+	check(world.terrain.deform_at(at) >= StructureBridges.FORD_TOP - 0.01, "a shell digs none of it out")
+	world.terrain.dh = laid_bed
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var laid := SceneryModels.ford_stones(st, rng, true)
+	var stones := 0
+	for m in RipRapView.SHAPES:
+		for xf: Transform3D in laid[0][m]:
+			stones += 1
+			var half := xf.basis.get_scale().y
+			check(xf.origin.y < 0.0 and xf.origin.y > -half * 0.9, "a stone at %s is bedded with its crown showing" % xf.origin)
+	check(stones > 400, "the ford is paved from side to side (%d)" % stones)
+	st.free()
