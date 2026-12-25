@@ -139,15 +139,15 @@ const TRACKS := [
 ## The windbreaks: planted rows of trees along the edges of the fields, two
 ## trees deep: [from, to, the share still standing in leaf].
 const WINDBREAKS := [
-	[Vector3(-74, 0, 105), Vector3(74, 0, 106), 0.12], [Vector3(-60, 0, 90), Vector3(-16, 0, 88), 0.05], [Vector3(30, 0, 88), Vector3(72, 0, 92), 0.1],
-	[Vector3(-112, 0, 230), Vector3(-114, 0, 40), 0.35], [Vector3(114, 0, 230), Vector3(112, 0, 30), 0.3],
-	[Vector3(-114, 0, 10), Vector3(-112, 0, -210), 0.3], [Vector3(113, 0, 0), Vector3(114, 0, -210), 0.35],
-	[Vector3(-72, 0, -146), Vector3(-36, 0, -150), 0.1], [Vector3(-44, 0, -216), Vector3(46, 0, -214), 0.4],
-	[Vector3(-210, 0, 60), Vector3(-126, 0, 58), 0.6], [Vector3(126, 0, -40), Vector3(216, 0, -44), 0.6]]
+	[Vector3(-74, 0, 105), Vector3(74, 0, 106), 0.0], [Vector3(-60, 0, 90), Vector3(-16, 0, 88), 0.0], [Vector3(30, 0, 88), Vector3(72, 0, 92), 0.0],
+	[Vector3(-112, 0, 230), Vector3(-114, 0, 40), 0.0], [Vector3(114, 0, 230), Vector3(112, 0, 30), 0.0],
+	[Vector3(-114, 0, 10), Vector3(-112, 0, -210), 0.0], [Vector3(113, 0, 0), Vector3(114, 0, -210), 0.0],
+	[Vector3(-72, 0, -146), Vector3(-36, 0, -150), 0.0], [Vector3(-44, 0, -216), Vector3(46, 0, -214), 0.0],
+	[Vector3(-210, 0, 60), Vector3(-126, 0, 58), 0.0], [Vector3(126, 0, -40), Vector3(216, 0, -44), 0.0]]
 
 const BASE_S := Vector3(0, 0, 226)  # the attackers' base
 const BASE_N := Vector3(0, 0, -232)  # and the defenders'
-const HOLES := 620  # shell holes tried for (some fall where none may be)
+const HOLES := 860  # shell holes tried for (some fall where none may be)
 
 
 ## Every segment of trench: [team, where, heading, length].
@@ -250,8 +250,8 @@ static func _trees(mg: MapGen, segs: Array) -> void:
 				if mg.rng.randf() < 0.2:
 					continue
 				var p := a + along * (i * 3.6 + row * 1.8 + mg.rng.randf_range(-0.8, 0.8)) + across * (row * 3.4 + mg.rng.randf_range(-0.6, 0.6))
-				# (what's left of most of them: a burnt trunk, tree_models' bit 16)
-				var variant := 0 if mg.rng.randf() < float(wb[2]) else 16
+				# (what's left of them: a bare burnt broadleaf, TreeModels' 16 and 4)
+				var variant := 0 if mg.rng.randf() < float(wb[2]) else 20
 				if _off_trench(p, segs) > 2.4:
 					mg._try("tree", p, mg.rng.randf_range(0.0, TAU), -1, {"variant": variant})
 
@@ -292,7 +292,7 @@ static func holes(battle_seed: int) -> PackedVector3Array:
 			var at: Vector3 = (POINTS[rng.randi() % POINTS.size()] as Dictionary).at
 			p = Vector3(clampf(rng.randfn(0.0, 34.0), -80.0, 80.0), 0, at.z + rng.randfn(24.0, 15.0))
 		var u := rng.randf()
-		var size := rng.randf_range(0.6, 1.1) if u < 0.62 else (rng.randf_range(1.1, 1.9) if u < 0.94 else rng.randf_range(2.0, 3.0))
+		var size := rng.randf_range(0.6, 1.1) if u < 0.5 else (rng.randf_range(1.1, 1.9) if u < 0.86 else rng.randf_range(2.0, 3.2))
 		var rad := 0.6 + 0.8 * size  # (TerrainMap._stamp_crater's hole)
 		if _off_trench(p, segs) < rad * 1.5 + 1.3 or _off_track(p) < rad + 3.2:
 			continue
@@ -334,6 +334,9 @@ static func scar(w: World) -> void:
 		BattleScars.blast(grass, sg[1], 1.5, "frag")
 	if w.atmo.ground_mat != null:
 		w.atmo.ground_mat.set_shader_parameter("hole_water", 1.0)
+		# late autumn: what grass is left has gone to straw
+		w.atmo.ground_mat.set_shader_parameter("land_straw", 1.0)
+		w.atmo.ground_mat.set_shader_parameter("land_damp", -0.8)
 
 
 ## (scar) The churned belt, a texel a metre: how close each lies to a trench or
@@ -346,7 +349,8 @@ static func _churn(w: World, segs: Array) -> void:
 	noise.seed = int(w.settings.get("seed", 0))
 	noise.noise_type = FastNoiseLite.TYPE_PERLIN
 	noise.frequency = 0.055
-	noise.fractal_octaves = 4
+	noise.fractal_octaves = 5
+	noise.fractal_gain = 0.62
 	var near := PackedFloat32Array()  # 1 at a trench, 0 ten metres off
 	const X0 := -110
 	const X1 := 110
@@ -374,11 +378,11 @@ static func _churn(w: World, segs: Array) -> void:
 			var wide := 1.0 - smoothstep(38.0, 92.0, absf(x))
 			var n := noise.get_noise_2d(x, z) * 1.5
 			var earth := maxf(near[(z - Z0) * (X1 - X0) + x - X0] * 1.25, beaten * wide * 0.62 + wide * 0.12)
-			earth = smoothstep(0.22, 0.85, earth + n * 0.55)
+			earth = smoothstep(0.2, 1.05, earth + n * 0.75)
 			if earth < 0.02:
 				continue
 			var ix := int(x + half)
 			var iz := int(z + half)
 			var cur := img.get_pixel(ix, iz)
-			img.set_pixel(ix, iz, Color(cur.r, cur.g, maxf(cur.b, earth * 0.92), cur.a))
+			img.set_pixel(ix, iz, Color(cur.r, cur.g, maxf(cur.b, earth * 0.8), cur.a))
 	w.atmo.grass.scar_changed(Rect2i(int(X0 + half), int(Z0 + half), X1 - X0, Z1 - Z0))

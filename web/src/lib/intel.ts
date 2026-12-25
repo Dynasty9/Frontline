@@ -155,7 +155,7 @@ export const MISSIONS: Mission[] = [
     key: "trench_assault",
     title: "Trench Assault",
     op: "Operation Black Earth",
-    time: "Overcast",
+    time: "Haze",
     blurb: "Drop into the trenches and take five dug-in positions, one at a time.",
     force: "An assault company already in the line, and the supply to call up guns, armour and artillery",
   },
