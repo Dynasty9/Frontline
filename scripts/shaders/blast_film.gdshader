@@ -107,6 +107,8 @@ void vertex() {
 	float s = sin(heading * v_over);
 	vec2 flat_at = vec2(UV.x - 0.5, foot - UV.y) * size;
 	flat_at = mat2(vec2(c, s), vec2(-s, c)) * flat_at;
+	// (it swells from nothing over its first frames, not switched on full size)
+	flat_at *= mix(0.3, 1.0, sqrt(clamp(shot / 4.0, 0.0, 1.0)));
 	vec3 at = right * flat_at.x + up * flat_at.y + vec3(0.0, 1.2 * v_over, 0.0);
 	// (sunk a little, so what is worn off its foot is under the ground, not over the crater)
 	at.y -= span * 0.045 * (1.0 - v_over);
@@ -172,7 +174,7 @@ vec3 flame_color(vec3 film, vec2 uv, float shot) {
 	vec2 from = vec2(uv.x - v_sides.x, 1.0 - uv.y);
 	float out_way = length(from) + 0.02;
 	vec2 polar = vec2(atan(from.x, from.y + 0.03) * 7.0, log(out_way) * 5.0 - shot * 0.12);
-	polar += (vec2(grain(polar * 1.3 + 7.0), grain(polar * 1.3 + 31.0)) - 0.5) * 1.6;
+	polar += (vec2(grain(polar * 1.3 + 7.0), grain(polar * 1.3 + 31.0)) - 0.5) * 0.7;
 	float licks = grain(polar * 1.6) * 0.5 + grain(polar * 3.7 + 11.0) * 0.3 + grain(polar * 8.1 + 23.0) * 0.2;
 	float heat = dot(film, vec3(0.35, 0.5, 0.15));
 	heat = clamp(heat * (0.25 + 1.5 * licks) + (licks - 0.5) * 0.18, 0.0, 1.0);
@@ -238,11 +240,12 @@ void fragment() {
 		vec3 from = v_relative - vec3(0.0, span * 0.05, 0.0);
 		float near = exp(-dot(from, from) / (span * span * 0.012));
 		float fold = 0.35 + 2.5 * dot(film.rgb, vec3(0.4));
-		color += mix(vec3(0.9, 0.22, 0.04), vec3(1.0, 0.62, 0.28), near) * glow * near * near * fold * 3.6;
+		float hot = min(glow * near * near * fold * 1.5, 0.8);
+		color = mix(color, flame_color(vec3(hot), uv, age * rate), smoothstep(0.04, 0.4, hot));
 	}
 	// what the film caught as light, not as a thing lit: flame, by its orange,
 	// and the white-hot flash of the first frames
-	float white = flash * smoothstep(0.55, 0.85, min(film.r, film.g)) * (1.0 - smoothstep(4.0, 9.0, age * rate) * (1.0 - fire));
+	float white = flash * smoothstep(0.55, 0.85, min(film.r, film.g)) * (1.0 - smoothstep(14.0, 20.0, age * rate) * (1.0 - fire));
 	float burning = max(fire, flash * (1.0 - smoothstep(14.0, 22.0, age * rate)));
 	float flame = max(burning * smoothstep(mix(0.1, 0.02, fire), mix(0.35, 0.22, fire), film.r - film.b), white);
 	if (flame > 0.004) {

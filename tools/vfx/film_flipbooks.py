@@ -246,7 +246,7 @@ def pack(name, clip_path, preview):
             box = [np.floor(low[1] * 255), np.floor(low[0] * 255), np.ceil(high[1] * 255), np.ceil(high[0] * 255)]
         bounds[0, i] = box
     OUT.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(colour_atlas).save(OUT / f"{name}_color.webp", quality=88, alpha_quality=92, exact=True, method=4)
+    Image.fromarray(colour_atlas).save(OUT / f"{name}_color.webp", quality=95, alpha_quality=92, exact=True, method=4)
     Image.fromarray(shape_atlas).save(OUT / f"{name}_shape.webp", quality=90, alpha_quality=90, exact=True, method=4)
     Image.fromarray(bounds).save(OUT / f"{name}_bounds.png")
     if preview:
