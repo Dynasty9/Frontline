@@ -1165,6 +1165,7 @@ void fragment() {
 			}
 		}
 		float scar_churn = 0.0;
+		float lane_rut = 0.0;  // (how deep a wheel has gone in here, for the shelled ground to draw over itself)
 	#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 		// Round the fields the farm's tractor has driven its headland, a few metres
 		// in from the wall or hedge (Grass.field_tracks): two wheel lines 1.8 m
@@ -1198,6 +1199,7 @@ void fragment() {
 				float lane_ground = turf * max(meadow_turf, dirt_m);
 				soft = max(soft, dirt_m);
 				float wheel = rut * soft * worn * lane_ground * (1.0 - road_track);
+				lane_rut = rut * mix(0.55, 1.0, soft) * (1.0 - road_track);
 				// (the soil a deep wheel squeezed up either side of its rut)
 				float lane_lip = exp(-pow(abs(lk) - 1.45, 2.0) * 3.0) * max(churn, dirt_m * 0.6) * lane_ground * (1.0 - road_track);
 				moss = mix(moss, moss * vec3(0.7, 0.66, 0.52), lane_lip * 0.4);
@@ -1343,6 +1345,21 @@ void fragment() {
 					moss_data.y = mix(moss_data.y, 0.42, shore);
 					moss = mix(moss, vec3(0.034, 0.027, 0.018) + air_color * 0.012 * pond, pond * 0.9);
 					puddle = max(puddle, pond * pond);
+					// and it stands on the flat too, where boots, tracks and wheels have
+					// puddled the soil till it holds water: long wheel ruts brim full, and
+					// shallow sheets of it a stride or two across in the low spots
+					float rutted = hole_water * lane_rut * scar_churn;
+					moss = mix(moss, vec3(0.026, 0.02, 0.014) * (0.7 + 0.6 * clods), rutted * 0.8);
+					moss_data.y = mix(moss_data.y, 0.5, rutted * 0.7);
+					float lie = texture(detail_tex, p / 11.0 + 0.27).r * 0.55 + texture(detail_tex, p / 3.1 + 0.71).r * 0.45;
+					float flat_ground = smoothstep(0.985, 0.998, geometric.y) * smoothstep(0.45, 0.8, scar_churn);
+					float brim = lie + rutted * 0.17 - clod * 0.02 + (d2 - 0.5) * 0.05;
+					float soaked = hole_water * flat_ground * smoothstep(0.48, 0.57, brim);
+					float standing = hole_water * flat_ground * smoothstep(0.572, 0.592, brim);
+					moss *= 1.0 - 0.4 * soaked;
+					moss_data.y = mix(moss_data.y, 0.46, soaked * 0.8);
+					moss = mix(moss, vec3(0.04, 0.032, 0.022), standing * 0.85);
+					puddle = max(puddle, standing * 0.92);
 				}
 			}
 		}

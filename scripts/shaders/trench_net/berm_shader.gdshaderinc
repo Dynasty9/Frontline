@@ -34,6 +34,15 @@ void fragment() {
 		float light = max(dot(scan, vec3(0.2126, 0.7152, 0.0722)), 0.001);
 		vec3 turned = mix(scan / light * 0.042, vec3(0.046, 0.034, 0.023), 0.55) * pow(clamp(light / 0.1, 0.3, 1.7), 0.9);
 		float dark = fresh * smoothstep(0.3, 0.72, run_out);
+		// black topsoil thrown up with the clay under it: lumps of each, the hollows
+		// between them dark, and a wet sheen where the rain has lain on it
+		float lump = earth_noise(wpos.xz * 3.1 + vec2(7.3, 1.9)) * 0.55 + earth_noise(wpos.xz * 7.7) * 0.45;
+		float loam = smoothstep(0.34, 0.66, patches * 0.55 + lump * 0.45);
+		col = mix(col * vec3(0.8, 0.74, 0.66), turned * 1.15, loam * 0.85 * fresh);
+		col *= mix(1.0, 0.55 + 0.75 * lump, fresh);
+		float slick = fresh * smoothstep(0.5, 0.75, earth_noise(wpos.xz * 0.9 + vec2(3.1, 8.7)) * 0.7 + (1.0 - lump) * 0.3);
+		col *= 1.0 - 0.3 * slick;
+		wet = max(wet, slick * 0.9);
 		col = mix(col * (1.0 - 0.22 * fresh), turned * (0.85 + 0.3 * torn) * (1.0 - wet * 0.35), dark);
 		surface = mix(surface, texture(earth_surfaces, vec3(wpos.xz / 1.3 + vec2(0.41, 0.17), 10.0)), dark);
 	}
@@ -46,7 +55,7 @@ void fragment() {
 	}
 	ALBEDO = earth_output(col);
 	ROUGHNESS = mix(mix(clamp(surface.a, 0.72, 0.98), 0.64, wet), 0.85, snowed);
-	NORMAL = earth_detail_normal(NORMAL, VERTEX, wpos.xz, surface.xy, 0.75);
+	NORMAL = earth_detail_normal(NORMAL, VERTEX, wpos.xz, surface.xy, mix(0.75, 1.15, fresh));
 	AO = surface.b;
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }

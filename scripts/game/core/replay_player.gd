@@ -659,6 +659,10 @@ func _valid_map(value: Dictionary) -> bool:
 			return false
 		if item[0] in ["zebra", "stall", "hay", "lane_edge", "stop_line"] and item[3] != null and not (item[3] is int or item[3] is float):
 			return false
+		if item[0] == "front_clods" and not item[3] is PackedVector3Array:
+			return false
+		if item[0] in ["front_roof", "front_stump", "front_fallen"] and not item[3] is float:
+			return false
 		if item[0] == "wire" and (not item[3] is Array or item[3].size() != 2 or not item[3][0] is Vector3 or not item[3][1] is float):
 			return false
 	var water: Dictionary = value.water

@@ -965,9 +965,9 @@ func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
 				reach = maxf(0.0, k - 0.45)
 				break
 		var depth: float = _draw_depth(p, -0.3)
-		var variation := 0.76 + 0.24 * sin(p.x * 1.3 + sin(p.z * 0.9))
+		var variation := _spoil_variation(p)
 		reach *= (0.4 + 0.6 * depth / 1.2) * variation
-		var h := (0.31 + 0.16 * sin(p.x * 1.7 + p.z * 0.71) + 0.07 * sin(p.z * 5.3)) * clampf(reach / 1.2, 0.0, 1.0) * depth / 1.2
+		var h := _spoil_crest(p, reach) * depth / 1.2
 		lip.append(p + Vector3.UP * rim_height(p, depth))
 		crest.append(p + o * minf(0.65, reach * (0.36 + 0.12 * variation)) + Vector3(0, maxf(0.1 * depth / 1.2, h), 0))
 		var outer := p + o * reach
@@ -992,6 +992,29 @@ func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
 			bst.set_normal(v[1])
 			bst.set_uv(Vector2(v[2], 0))
 			bst.add_vertex(v[0])
+
+
+## How wide the spoil lies at a point of the cut's edge, against its full reach.
+static func _spoil_variation(edge: Vector3) -> float:
+	return 0.76 + 0.24 * sin(edge.x * 1.3 + sin(edge.z * 0.9))
+
+
+## How high its crest stands there, beside a trench dug to its full depth.
+static func _spoil_crest(edge: Vector3, reach: float) -> float:
+	return (0.31 + 0.16 * sin(edge.x * 1.7 + edge.z * 0.71) + 0.07 * sin(edge.z * 5.3)) * clampf(reach / 1.2, 0.0, 1.0)
+
+
+## The height of the spoil over the ground `out` metres back from the cut's
+## edge at `edge`, along a finished trench with nothing dug beside it: what
+## lies on the bank lies on this.
+static func spoil_height(edge: Vector3, out: float) -> float:
+	var variation := _spoil_variation(edge)
+	var reach := 1.55 * variation
+	var crest := minf(0.65, reach * (0.36 + 0.12 * variation))
+	var top := maxf(0.1, _spoil_crest(edge, reach))
+	if out < crest:
+		return lerpf(rim_height(edge, 1.2), top, clampf(out / crest, 0.0, 1.0))
+	return top * clampf(1.0 - (out - crest) / (reach - crest), 0.0, 1.0)
 
 
 ## Light follows the actual mound and hillside, with one smooth crest at each join.

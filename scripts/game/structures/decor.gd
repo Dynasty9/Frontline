@@ -6,7 +6,7 @@ extends Node3D
 ## the square's fountain or statue and market stalls, playground kit, fences,
 ## vegetable patches, washing lines, hay bales, a water tower, what a farm
 ## keeps round its yard (troughs, ploughs and harrows, churn stands, hen
-## houses, barrows).
+## houses, barrows), and the litter of a front line (BuildingFront).
 ##
 ## Parts are baked into merged meshes per 32 m chunk (so they still cull), the
 ## wires are drawn as lines and the lamp lenses glow; at dusk and at night the
@@ -1259,6 +1259,9 @@ func _make(h: Node3D, kind: String, ex: Variant) -> void:
 			_make_yard_item(kind, ex)
 		"traffic_light", "phone_box", "post_box", "ad_column", "hoarding", "street_name", "belongings":
 			_make_street_item(kind, ex)
+		"front_clods", "front_rubbish", "front_tubes", "front_tools", "front_sacks", "front_planks", "front_logs", "front_boxes", "front_sheet", \
+		"front_net", "front_tarp", "front_roof", "front_stump", "front_fallen", "front_brush":
+			_make_front_item(h, kind, ex)
 		"trough", "plough", "harrow", "churn_stand", "hen_house", "barrow":
 			_make_farm_item(kind, ex)
 		"mailbox":
@@ -1540,6 +1543,44 @@ func _make_farm_item(kind: String, ex: Variant) -> void:
 			BuildingFarm.hen_house(fk, rng)
 		"barrow":
 			BuildingFarm.barrow(fk, int(ex) if ex != null else 0)
+
+
+func _make_front_item(h: Node3D, kind: String, ex: Variant) -> void:
+	# what lies about a front line (BuildingFront): the small things with the
+	# fine work, which isn't drawn from far off
+	var small := kind in ["front_clods", "front_rubbish", "front_tubes", "front_tools", "front_sacks"]
+	var k := BuildingKit.baked(_fine_bake if small else _bake, rng, _at)
+	match kind:
+		"front_clods":
+			BuildingFront.clods(k, ex, rng)
+		"front_rubbish":
+			BuildingFront.rubbish(k, rng)
+		"front_tubes":
+			BuildingFront.tubes(k, rng)
+		"front_tools":
+			BuildingFront.tools(k, rng)
+		"front_sacks":
+			BuildingFront.sacks(k, rng)
+		"front_planks":
+			BuildingFront.planks(k, rng)
+		"front_logs":
+			BuildingFront.logs(k, rng)
+		"front_boxes":
+			BuildingFront.boxes(k, rng)
+		"front_sheet":
+			BuildingFront.sheet(k, rng)
+		"front_net":
+			BuildingFront.cover(h, k, false, rng)
+		"front_tarp":
+			BuildingFront.cover(h, k, true, rng)
+		"front_roof":
+			BuildingFront.roof(k, float(ex), rng)
+		"front_stump":
+			BuildingFront.stump(k, float(ex), rng)
+		"front_fallen":
+			BuildingFront.fallen(k, float(ex), rng)
+		"front_brush":
+			BuildingFront.brush(k, rng)
 
 
 func _make_lot_pave(ex: Variant) -> void:

@@ -145,6 +145,23 @@ const WINDBREAKS := [
 	[Vector3(-72, 0, -146), Vector3(-36, 0, -150), 0.0], [Vector3(-44, 0, -216), Vector3(46, 0, -214), 0.0],
 	[Vector3(-210, 0, 60), Vector3(-126, 0, 58), 0.0], [Vector3(126, 0, -40), Vector3(216, 0, -44), 0.0]]
 
+## Where vehicles have come across the open to the line and back, each a pair of
+## ruts through the mud: ammunition and wounded to the rear of a position, the
+## last attack's armour as far as it got.
+const RUTS := [
+	[Vector3(-83, 0, 176), Vector3(-66, 0, 158), Vector3(-56, 0, 144), Vector3(-44, 0, 134), Vector3(-28, 0, 131), Vector3(-12, 0, 118)],
+	[Vector3(84, 0, 172), Vector3(62, 0, 150), Vector3(40, 0, 136), Vector3(22, 0, 133), Vector3(8, 0, 116)],
+	[Vector3(-90, 0, 84), Vector3(-64, 0, 76), Vector3(-38, 0, 67), Vector3(-14, 0, 64), Vector3(4, 0, 48)],
+	[Vector3(91, 0, 84), Vector3(66, 0, 80), Vector3(50, 0, 72), Vector3(34, 0, 64), Vector3(20, 0, 47)],
+	[Vector3(-84, 0, 14), Vector3(-66, 0, 2), Vector3(-50, 0, 3), Vector3(-34, 0, 2), Vector3(-10, 0, 1)],
+	[Vector3(84, 0, 12), Vector3(64, 0, 6), Vector3(46, 0, 12), Vector3(30, 0, 2), Vector3(18, 0, -4)],
+	[Vector3(-88, 0, -58), Vector3(-60, 0, -58), Vector3(-38, 0, -60), Vector3(-14, 0, -56), Vector3(-7, 0, -58)],
+	[Vector3(91, 0, -60), Vector3(62, 0, -58), Vector3(38, 0, -60), Vector3(16, 0, -54), Vector3(8, 0, -50)],
+	[Vector3(-83, 0, -142), Vector3(-60, 0, -138), Vector3(-34, 0, -141), Vector3(-10, 0, -139)],
+	[Vector3(85, 0, -142), Vector3(60, 0, -138), Vector3(32, 0, -139), Vector3(14, 0, -140)],
+	[Vector3(-60, 0, -212), Vector3(-36, 0, -196), Vector3(-34, 0, -184)], [Vector3(62, 0, -212), Vector3(38, 0, -208), Vector3(35, 0, -190)],
+]
+
 const BASE_S := Vector3(0, 0, 226)  # the attackers' base
 const BASE_N := Vector3(0, 0, -232)  # and the defenders'
 const HOLES := 860  # shell holes tried for (some fall where none may be)
@@ -207,6 +224,7 @@ static func lay(mg: MapGen) -> void:
 	r.rebuild_network(0)
 	r.rebuild_network(1)
 	w.terrain.tick(1 << 30)  # (its men stand to in it at once, so its cover is worked out now)
+	w.set_decor(_litter(w, segs), Rect2())
 
 
 static func _furnish(mg: MapGen, p: Dictionary, team: int) -> void:
@@ -251,7 +269,8 @@ static func _trees(mg: MapGen, segs: Array) -> void:
 					continue
 				var p := a + along * (i * 3.6 + row * 1.8 + mg.rng.randf_range(-0.8, 0.8)) + across * (row * 3.4 + mg.rng.randf_range(-0.6, 0.6))
 				# (what's left of them: a bare burnt broadleaf, TreeModels' 16 and 4)
-				var variant := 0 if mg.rng.randf() < float(wb[2]) else 20
+				# (32: shot to pieces by shellfire rather than burnt black, as most are)
+				var variant := 0 if mg.rng.randf() < float(wb[2]) else (20 if posmod(hash(p), 100) < 22 else 52)
 				if _off_trench(p, segs) > 2.4:
 					mg._try("tree", p, mg.rng.randf_range(0.0, TAU), -1, {"variant": variant})
 
@@ -266,6 +285,122 @@ static func _off_trench(p: Vector3, segs: Array) -> float:
 		var ax := Basis(Vector3.UP, float(sg[2])) * Vector3.RIGHT * float(sg[3]) * 0.5
 		best = minf(best, Defs.flat(p - Geometry3D.get_closest_point_to_segment(p, c - ax, c + ax)).length())
 	return best
+
+
+# --- what lies about -------------------------------------------------------------------------
+
+## What's laid along a trench's banks, as often as it's named here, and out on
+## the ground behind it (Decor's kinds).
+const ON_THE_BANK := ["front_rubbish", "front_rubbish", "front_rubbish", "front_planks", "front_planks", "front_sacks", "front_sacks", "front_boxes", "front_tubes",
+	"front_tubes", "front_sheet", "front_tools", "front_logs", "front_brush"]
+const BEHIND := ["front_boxes", "front_logs", "front_planks", "front_rubbish", "front_brush", "front_sheet", "front_tubes"]
+const CLODS := 9  # to a bank of a bay
+const COVERS_APART := 13.0  # nets and roofs over the trench
+
+
+## The litter of a line held for months (Decor's entries): clods and stores
+## along the banks, nets and tarpaulins over some bays and logs and earth over
+## others, stumps and the tops of trees along the windbreaks.
+static func _litter(w: World, segs: Array) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(w.settings.get("seed", 0)) * 6151 + 17
+	var out := []
+	var lay := func(kind: String, p: Vector3, yaw: float, ex: Variant = null, up := 0.0) -> void:
+		out.append([kind, Vector3(p.x, w.terrain.landform.height(p) + up, p.z), yaw, ex])
+	var hollows := {}  # 8 m cell -> the shell holes in it
+	for c: Vector3 in holes(int(w.settings.get("seed", 0))):
+		var cell := Vector2i(floori(c.x / 8.0), floori(c.z / 8.0))
+		if not hollows.has(cell):
+			hollows[cell] = []
+		(hollows[cell] as Array).append(c)
+	var covers: Array[Vector3] = []
+	var busy: Array[Vector3] = []  # works, houses and wrecks: nothing's dropped inside one
+	for p: Dictionary in POINTS + [JUMP_OFF]:
+		for wk: Array in p.works:
+			busy.append(wk[1])
+		for g: Array in p.get("guns", []):
+			covers.append(bay(g[0], int(g[1])))
+	for hs: Array in HOUSES:
+		busy.append(hs[0])
+	for wr: Array in WRECKS:
+		busy.append(wr[1])
+	covers.append_array(busy)
+	var free := func(p: Vector3, near: Array, room: float) -> bool:
+		if _off_trench(p, near) < TrenchNet.HALF_W + room or _in_hole(p, hollows):
+			return false
+		return busy.all(func(b: Vector3) -> bool: return Defs.flat(b - p).length() > 4.2)
+	for sg: Array in segs:
+		var at: Vector3 = sg[1]
+		var turn := Basis(Vector3.UP, float(sg[2]))
+		var half := float(sg[3]) * 0.5
+		var near := segs.filter(func(other: Array) -> bool: return Defs.flat((other[1] as Vector3) - at).length() < 11.0)
+		var front := signf((turn.inverse() * (SOUTH if int(sg[0]) == 1 else NORTH)).z)
+		var spots := PackedVector3Array()
+		for side: float in [-1.0, 1.0]:
+			for i: int in roundi(CLODS * half / 3.0):
+				# (clear of the sandbags along the front)
+				var off := rng.randf_range(0.8 if side == front else 0.12, 1.9)
+				var local := Vector3(rng.randf_range(-half, half), 0, side * (TrenchNet.HALF_W + off))
+				var p := at + turn * local
+				if _off_trench(p, near) < TrenchNet.HALF_W + 0.08:
+					continue
+				var edge := at + turn * Vector3(local.x, 0, side * TrenchNet.HALF_W)
+				local.y = TrenchNet.spoil_height(edge, off) + w.terrain.landform.height(p) - w.terrain.landform.height(at)
+				spots.append(local)
+				spots.append(Vector3(rng.randf_range(0.05, 0.13) if rng.randf() < 0.75 else rng.randf_range(0.13, 0.24), 0, 0))
+		if not spots.is_empty():
+			lay.call("front_clods", at, float(sg[2]), spots)
+		if half < 2.0:
+			continue
+		for i: int in rng.randi_range(1, 3):
+			var side := -front if rng.randf() < 0.7 else front
+			var off := rng.randf_range(0.75, 2.6)
+			var x := rng.randf_range(-half, half)
+			var p := at + turn * Vector3(x, 0, side * (TrenchNet.HALF_W + off))
+			if free.call(p, near, 0.6):
+				var up := TrenchNet.spoil_height(at + turn * Vector3(x, 0, side * TrenchNet.HALF_W), off)
+				lay.call(ON_THE_BANK[rng.randi() % ON_THE_BANK.size()], p, float(sg[2]) + rng.randf_range(-0.6, 0.6), null, up - 0.03)
+		if rng.randf() < 0.3:
+			var p := at + turn * Vector3(rng.randf_range(-half, half), 0, -front * rng.randf_range(4.5, 9.0))
+			if free.call(p, near, 1.6):
+				lay.call(BEHIND[rng.randi() % BEHIND.size()], p, rng.randf() * TAU)
+		if rng.randf() < 0.34 and covers.all(func(c: Vector3) -> bool: return Defs.flat(c - at).length() > COVERS_APART * 0.6):
+			covers.append(at)
+			covers.append(at)
+			# men fight from the front, so what's roofed solid is the way up to it
+			var to_front := absf((turn * Vector3.RIGHT).z) > 0.8
+			if to_front:
+				lay.call("front_roof" if rng.randf() < 0.6 else "front_tarp", at, float(sg[2]), rng.randf_range(2.0, 2.8))
+			else:
+				lay.call("front_net" if rng.randf() < 0.65 else "front_tarp", at, float(sg[2]))
+	for wb: Array in WINDBREAKS:
+		var a: Vector3 = wb[0]
+		var b: Vector3 = wb[1]
+		var along := (b - a).normalized()
+		var across := along.cross(Vector3.UP)
+		var x := 0.0
+		while x < a.distance_to(b):
+			x += rng.randf_range(2.0, 6.5)
+			var p := a + along * x + across * rng.randf_range(-3.0, 6.5)
+			if _off_trench(p, segs) < 4.0 or _off_track(p) < 4.0 or _in_hole(p, hollows):
+				continue
+			var u := rng.randf()
+			if u < 0.4:
+				lay.call("front_stump", p, rng.randf() * TAU, rng.randf_range(0.5, 1.4) if rng.randf() < 0.5 else rng.randf_range(1.5, 3.6))
+			elif u < 0.72:
+				lay.call("front_fallen", p, rng.randf() * TAU, rng.randf_range(3.2, 6.0))
+			else:
+				lay.call("front_brush", p, rng.randf() * TAU)
+	return out
+
+
+static func _in_hole(p: Vector3, hollows: Dictionary) -> bool:
+	for z: int in range(-1, 2):
+		for x: int in range(-1, 2):
+			for c: Vector3 in hollows.get(Vector2i(floori(p.x / 8.0) + x, floori(p.z / 8.0) + z), []):
+				if Vector2(p.x - c.x, p.z - c.z).length() < 0.8 + 0.8 * c.y:  # (TerrainMap._stamp_crater's hole)
+					return true
+	return false
 
 
 # --- the shelling before it (every game for itself) ------------------------------------------
@@ -328,6 +463,10 @@ static func scar(w: World) -> void:
 	var segs := segments()
 	if grass.scar_img != null:
 		_churn(w, segs)
+	grass.wheel_tracks.clear()
+	for r: Array in RUTS:
+		grass.wheel_tracks.append(_curve(r))
+	grass.request_rebuild(0.1)
 	for c: Vector3 in holes(int(w.settings.get("seed", 0))):
 		BattleScars.blast(grass, Vector3(c.x, 0, c.z), c.y)
 	for sg: Array in segs:
@@ -339,6 +478,16 @@ static func scar(w: World) -> void:
 		w.atmo.ground_mat.set_shader_parameter("land_damp", -0.65)
 	if w.atmo.trench_net != null:
 		w.atmo.trench_net.berm_mat.set_shader_parameter("fresh", 1.0)
+
+
+## (scar) A track driven through `pts`, rounded at each.
+static func _curve(pts: Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i: int in pts.size() - 1:
+		for s: int in 5:
+			out.append((pts[i] as Vector3).cubic_interpolate(pts[i + 1], pts[maxi(i - 1, 0)], pts[mini(i + 2, pts.size() - 1)], s / 5.0))
+	out.append(pts[-1])
+	return out
 
 
 ## (scar) The churned belt, a texel a metre: how close each lies to a trench or
@@ -370,6 +519,13 @@ static func _churn(w: World, segs: Array) -> void:
 				var d := Defs.flat(p - Geometry3D.get_closest_point_to_segment(p, c - ax, c + ax)).length()
 				var i := (z - Z0) * (X1 - X0) + x - X0
 				near[i] = maxf(near[i], 1.0 - d / REACH)
+	# (what has been driven over is mud a couple of metres either side of the ruts)
+	for r: Array in RUTS:
+		for p: Vector3 in _curve(r):
+			for z: int in range(maxi(Z0, int(p.z) - 5), mini(Z1, int(p.z) + 5)):
+				for x: int in range(maxi(X0, int(p.x) - 5), mini(X1, int(p.x) + 5)):
+					var i := (z - Z0) * (X1 - X0) + x - X0
+					near[i] = maxf(near[i], 1.0 - Vector2(x + 0.5 - p.x, z + 0.5 - p.z).length() / 5.5)
 	for z: int in range(Z0, Z1):
 		# (how beaten the ground is this far before the nearest position to the north)
 		var beaten := 0.0

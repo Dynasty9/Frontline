@@ -25,6 +25,9 @@ var stone_mat: ShaderMaterial
 var clump: ArrayMesh
 var reed: ArrayMesh
 var scar_img: Image
+## Wheel tracks a mission lays over its own ground, beside those round the
+## fields (field_tracks): lines of points, drawn from the next rebuild on.
+var wheel_tracks: Array[PackedVector3Array] = []
 ## The scar map on the graphics card, in tiles (TerrainTexture): a blast
 ## re-sends the tile or two it lands in. Sent whole, a 3 km map's scars were
 ## 19 MB copied and uploaded on every frame a shell landed.
@@ -681,6 +684,7 @@ func _blocked_job() -> BlockedJob:
 		j.roads.append_array(w.roads[t])
 	j.gravel.append_array(w.roads[2])  # (the civilian roads are gravelled; the sides' supply routes are bare earth)
 	j.field_walls = field_walls(w)
+	j.wheel_tracks = wheel_tracks.duplicate()
 	j.town = _town_of(w)
 	j.aprons = GroundClutter.aprons(w)
 	return j
@@ -921,6 +925,7 @@ class BlockedJob:
 	var bog := PackedByteArray()  # a fen's bogs (TerrainMap.bog): into the wear map's alpha, for the ground and the reeds
 	var roads: Array = []  # PackedVector3Array polylines
 	var gravel: Array = []  # the ones of them that are gravel roads
+	var wheel_tracks: Array[PackedVector3Array] = []  # Grass.wheel_tracks
 	var field_walls := {}  # Grass.field_walls, laid out into field_tracks on the worker
 	var town := Rect2()
 	var field_tracks: Array = []  # PackedVector3Array: Grass.field_tracks
@@ -996,6 +1001,7 @@ class BlockedJob:
 					canopy[index] = mini(255, canopy[index] + int(weight * 215.0))
 		wear.resize(MapDims.N * MapDims.N * 4)
 		field_tracks = Grass.lay_field_tracks(field_walls, town, roads)
+		field_tracks.append_array(wheel_tracks)
 		if not field_tracks.is_empty():
 			var field := Grass.road_field(field_tracks, MapDims.N, [], true)
 			for i in MapDims.N * MapDims.N:
