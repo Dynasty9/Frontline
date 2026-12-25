@@ -65,7 +65,7 @@ static func town(job: StructureModelJob) -> void:
 			if ix == 0 and iz == 0 and rng.randf() < 0.5:
 				continue
 			var dp := Vector3(-1.45 + ix * 0.6 + rng.randf_range(-0.04, 0.04), 0.0, -0.4 + iz * 0.6)
-			BuildingFittings.drum(tk, dp, drum_cols[rng.randi() % drum_cols.size()], false, (ix + iz) * 1.3, "paint")
+			BuildingFittings.drum(tk, dp, drum_cols[rng.randi() % drum_cols.size()], false, (ix + iz) * 1.3)
 	BuildingFittings.flagpole(tk, Vector3(-0.2, 0, -0.85), 7.2)
 	fly_flag(base, Vector3(-0.2, 7.05, -0.85), 0.08, Vector2(1.4, 0.86), tc)
 	base._add_label(base.display_name(), 8.4)

@@ -156,7 +156,7 @@ static var _bag: ArrayMesh
 
 
 ## A wall of sandbags `length` along x and `h` high, laid in courses as men lay
-## them: each course's bags (Structure's filled-sack mesh) broken over the
+## them: each course's bags (SandbagWalls.pillow) broken over the
 ## joints of the one under, the top course a little narrower, every bag its
 ## own lean and shade of hessian.
 static func sandbags(k: BuildingKit, length: float, h: float, rng: RandomNumberGenerator) -> void:
@@ -178,7 +178,7 @@ static func sandbags(k: BuildingKit, length: float, h: float, rng: RandomNumberG
 				x -= bl * 0.25
 			var col := SACKING.darkened(rng.randf_range(0.0, 0.14))
 			var turn := Basis.from_euler(Vector3(0, rng.randf_range(-0.06, 0.06) + (PI if rng.randf() < 0.5 else 0.0), rng.randf_range(-0.04, 0.04)))
-			k.part(_bag, "canvas", Transform3D(turn * Basis.from_scale(Vector3(w * 1.04, ch * 1.15, depth)), Vector3(x, (c + 0.5) * ch, 0)), col, c == courses - 1)
+			k.part(_bag, "scan_sack", Transform3D(turn * Basis.from_scale(Vector3(w * 1.04, ch * 1.15, depth)), Vector3(x, (c + 0.5) * ch, 0)), col, c == courses - 1)
 
 
 ## A run of sandbag wall `n` bags long (0.6 m each) and `courses` high, two
@@ -544,7 +544,7 @@ static func _front(k: BuildingKit, regular: bool, rng: RandomNumberGenerator) ->
 		k.part(bag_run(bags, 8, runs[r].y), "canvas", Mats.place(Vector3(x + bags * 0.3, 0, FRONT_Z)), SACKING.darkened(0.04 * runs[r].y))
 		x += bags * 0.6
 		if x < half - 0.8:
-			BuildingFittings.drum(k, Vector3(x + 0.3, 0, FRONT_Z + rng.randf_range(-0.05, 0.05)), Color(0.32, 0.3, 0.26).lerp(Color(0.45, 0.17, 0.12), rng.randf()), false, rng.randf() * TAU, "paint")
+			BuildingFittings.drum(k, Vector3(x + 0.3, 0, FRONT_Z + rng.randf_range(-0.05, 0.05)), Color(0.32, 0.3, 0.26).lerp(Color(0.45, 0.17, 0.12), rng.randf()), false, rng.randf() * TAU)
 			x += 0.6
 	for i in 2:
 		var sx := -1.0 if i == 0 else 1.0
@@ -684,7 +684,7 @@ static func _power(k: BuildingKit, regular: bool, rng: RandomNumberGenerator) ->
 	var fuel := Vector3(-7.6, 0, 5.35)
 	k.box(Vector3(1.3, 0.14, 1.3), fuel + Vector3(0, 0.07, 0), "paint", Color(0.2, 0.22, 0.2) if regular else Color(0.22, 0.3, 0.42))
 	for i in 4:
-		BuildingFittings.drum(k, fuel + Vector3(-0.3 + (i % 2) * 0.6, 0.14, -0.3 + floorf(i / 2.0) * 0.6), OLIVE if regular else Color(0.45, 0.17, 0.12), false, i * 0.9, "paint")
+		BuildingFittings.drum(k, fuel + Vector3(-0.3 + (i % 2) * 0.6, 0.14, -0.3 + floorf(i / 2.0) * 0.6), OLIVE if regular else Color(0.45, 0.17, 0.12), false, i * 0.9)
 	for i in 4:
 		k.box(Vector3(0.17, 0.46, 0.34), Vector3(-6.4 + i * 0.2, 0.23, 5.5), "paint", OLIVE.darkened(rng.randf_range(0.0, 0.12)), Vector3(0, rng.randf_range(-0.1, 0.1), 0))
 	k.box(Vector3(0.05, 1.0, 0.05), Vector3(-5.4, 0.5, 5.6), "steel", STEEL)
@@ -713,7 +713,7 @@ static func _entry(k: BuildingKit, regular: bool, flag_col: Color, rng: RandomNu
 		jersey(k.at_point(Vector3(GATE_X, 0, -0.85)), 2.9)
 	else:
 		for i in 4:
-			BuildingFittings.drum(k, Vector3(GATE_X, 0, -2.1 + i * 0.65), Color(0.32, 0.3, 0.26).lerp(Color(0.45, 0.17, 0.12), rng.randf()), false, rng.randf() * TAU, "paint")
+			BuildingFittings.drum(k, Vector3(GATE_X, 0, -2.1 + i * 0.65), Color(0.32, 0.3, 0.26).lerp(Color(0.45, 0.17, 0.12), rng.randf()), false, rng.randf() * TAU)
 	# the vehicle park
 	k.plate(Vector3(6.2, 0.04, 4.9), Vector3(5.75, 0.02, 3.05), "concrete", Color(0.5, 0.49, 0.45), Vector3.ZERO, false)
 	# and on out through the gate to the road's edge, the drive in

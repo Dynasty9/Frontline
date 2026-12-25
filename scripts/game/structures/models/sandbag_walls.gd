@@ -1,46 +1,17 @@
 class_name SandbagWalls
 extends RefCounted
 ## Sandbag walls (Structure): the runs of filled sacks round an FOB, a gun pit
-## or a trench, laid course on course as one MultiMesh of a single pillow
-## mesh, each sack in its side's mix of cloth, dusty on top and earthy below.
+## or a trench, laid course on course as one MultiMesh of a single scanned
+## bag, each sack in its side's mix of cloth, dusty on top and earthy below.
 
-## (one pillow mesh for every wall, made the first time one is laid)
+## (one mesh for every wall, made the first time one is laid)
 static var _bag_mesh: ArrayMesh
 
 
-## A filled sandbag in a unit box (its length along x): a pillow pressed flat
-## top and bottom by the bags above it, slumped along the middle, the tied
-## neck at +x narrower, lower and folded under (`segs` facets round it and
-## `rings` along it: fewer for a bag that's one of many in a merged model).
-static func pillow(segs := 16, rings := 9) -> ArrayMesh:
-	var k := 0.4
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var grid := []
-	for r in rings + 1:
-		var row := []
-		var th := PI * float(r) / rings
-		for sg in segs + 1:
-			var ph := TAU * float(sg) / segs
-			var n := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
-			var p := Vector3(signf(n.x) * pow(absf(n.x), k), signf(n.y) * pow(absf(n.y), k * 1.9), signf(n.z) * pow(absf(n.z), k * 1.1)) * 0.5
-			var e := smoothstep(0.2, 0.5, p.x)
-			p.y = p.y * (1.0 - 0.3 * e) - 0.07 * e
-			p.z *= 1.0 - 0.18 * e
-			if p.y > 0.0:
-				p.y -= 0.06 * (1.0 - 4.0 * p.x * p.x) * (p.y / 0.5)
-			row.append(p)
-		grid.append(row)
-	for r in rings:
-		for sg in segs:
-			var q := [grid[r][sg], grid[r][sg + 1], grid[r + 1][sg + 1], grid[r + 1][sg]]
-			for idx: int in [0, 2, 1, 0, 3, 2]:
-				st.add_vertex(q[idx])
-	st.index()
-	st.generate_normals()
-	# (lighter versions of its own: a FOB lays some eight hundred of them, each
-	# drawn in full in every shadow cascade wherever it stood)
-	return ModelLod.with_levels(st.commit())
+## A filled sandbag in a unit box (its length along x, the tied neck at +x): a
+## scanned one, for the "scan_sack" surface.
+static func pillow() -> ArrayMesh:
+	return BakedParts.of("res://assets/scans/field.res")["sandbag"]
 
 
 ## The bags each side fills, as [colour (against the bag cloth), share]: the
@@ -62,7 +33,7 @@ const BAG_COLS := [
 const BAG_DUST := Color(0.84, 0.82, 0.9)
 
 
-const BAG_CLOTH := Color(0.5, 0.45, 0.33)  # the "bag" surface's own colour
+const BAG_CLOTH := Color(0.5, 0.45, 0.33)  # the "scan_bag" surface's own colour
 
 
 ## Bags filled from a trench's own spoil and left out in it: all one hessian,
@@ -77,7 +48,9 @@ const TRENCH_BAGS := [[Color(0.86, 0.82, 0.76), 1.0]]
 ## face leans back; the odd bag a different colour, turned or askew.
 static func lay(owner: Structure, list: Array, rng: RandomNumberGenerator, parent: Node3D = null) -> void:
 	if _bag_mesh == null:
-		_bag_mesh = pillow()
+		# (lighter versions of its own: a FOB lays some eight hundred of them,
+		# each drawn in full in every shadow cascade wherever it stood)
+		_bag_mesh = ModelLod.with_levels(pillow())
 	var pal: Array = BAG_COLS[owner.team] if owner.team >= 0 and owner.team <= 1 else BAG_COLS[2]
 	if owner._trench_bags():
 		pal = TRENCH_BAGS
@@ -130,7 +103,7 @@ static func lay(owner: Structure, list: Array, rng: RandomNumberGenerator, paren
 	mm.custom_aabb = Structure.bounds_of(mm.mesh, xf)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.material_override = Mats.get_mat("bag")
+	mmi.material_override = Mats.get_mat("scan_bag")
 	# (and its shadow's twin, which steps down sooner still)
 	var big := widest(xf)
 	mmi.lod_bias = big

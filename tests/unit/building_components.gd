@@ -1576,6 +1576,8 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	var brick_mat := Mats.get_mat("brick")
 	var cap_mat := Mats.get_mat("fieldstone_cap")
 	var char_mat := Mats.get_mat("charred")
+	var scans := BakedParts.of("res://assets/scans/field.res")
+	var bricks: Array = [scans["brick"], scans["brickwork"]]
 	for made: String in ["brick", "render", "stone", "boards"]:
 		var wrong := 0
 		var own := 0
@@ -1592,19 +1594,11 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				if mi == null:
 					continue
 				var m := mi.material_override
-				if m == stone_mat or m == brick_mat:
+				var bricky := mi.mesh in bricks
+				if m == stone_mat or m == brick_mat or bricky and made in ["stone", "boards"] or m == cap_mat and made != "stone":
 					wrong += 1
-				elif made == "boards":
-					if m == cap_mat:
-						wrong += 1
-					elif m == char_mat:
-						own += 1
-				elif m == cap_mat:
-					var e := mi.mesh.get_aabb().size
-					var brick_size := absf(e.y - 0.065) < 0.004 and absf(e.z - 0.1) < 0.004
+				elif bricky or m == cap_mat or made == "boards" and m == char_mat:
 					own += 1
-					if brick_size == (made == "stone"):
-						wrong += 1
 		check(wrong == 0 and own > 20, "a %s wall falls as its own %s (%d pieces, %d of something else)" % [made, {"stone": "stone", "boards": "charred boards"}.get(made, "brick"), own, wrong])
 	var lit_wall := Structure.preview_model("house_wall", -1, 0, Vector3(2.8, 1.0, 0.4), false, 31)
 	var dark_wall := Structure.preview_model("house_wall", -1, 0, Vector3(2.8, 1.0, 0.4), false, 31, true)

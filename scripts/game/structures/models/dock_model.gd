@@ -92,7 +92,7 @@ static func _tyre(model: Node3D, p: Vector3, nrm: Vector3, hang: Vector3) -> voi
 
 ## A 200-litre drum standing at p (or lying, axis along `yaw`): BuildingFittings.drum.
 static func _drum(model: Node3D, p: Vector3, col: Color, lying := false, yaw := 0.0) -> void:
-	BuildingFittings.drum(BuildingKit.nodes(model), p, col, lying, yaw, "steel")
+	BuildingFittings.drum(BuildingKit.nodes(model), p, col, lying, yaw)
 
 
 ## A crate (w x h x l) with battens round it: BuildingFittings.crate.

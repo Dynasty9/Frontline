@@ -267,8 +267,7 @@ static func sill_bags(k: BuildingKit, c: Vector3, size: Vector2, rng: RandomNumb
 		var count := per if row == 0 else per - 1
 		for i in count:
 			var x := c.x + (float(i) - (count - 1) * 0.5) * size.x / per
-			k.box(Vector3(size.x / per + 0.02, 0.14, 0.24), Vector3(x, y + 0.07 + row * 0.13, 0.0), "sandbag",
-				col.darkened(rng.randf_range(0.0, 0.18)), Vector3(rng.randf_range(-0.04, 0.04), rng.randf_range(-0.08, 0.08), 0))
+			k.sack(Vector3(size.x / per + 0.02, 0.14, 0.24), Vector3(x, y + 0.07 + row * 0.13, 0.0), col.darkened(rng.randf_range(0.0, 0.18)), Vector3(rng.randf_range(-0.04, 0.04), rng.randf_range(-0.08, 0.08), 0))
 
 
 ## Straw strewn over a barn's floor (`size` its slab, `top` its height),
@@ -327,6 +326,11 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 		for hp: Vector4 in humps:
 			body = maxf(body, hp.w * exp(-(pow(x - hp.x, 2.0) + pow(z - hp.y, 2.0)) / (hp.z * hp.z)) * (1.0 - pow(ez, 2.5)) * (1.0 - pow(ex, 3.0)))
 		var rough := 0.0 if i == 0 or j == 0 or i == nx or j == nz else lumps[j * (nx + 1) + i] + 0.04 * sin(x * 6.0 + ph)
+		# (its foot straggles: no straight edge where it meets the ground)
+		if i == 0 or i == nx:
+			x -= signf(x) * absf(lumps[j * (nx + 1) + i]) * 1.2
+		if j == 0 or j == nz:
+			z -= signf(z) * absf(lumps[j * (nx + 1) + i]) * 1.1
 		return Vector3(x, maxf(0.0, maxf(body, crown) + rough), z)
 	# (its surface shaded smooth across the grid, not in facets: dust and
 	# small broken stuff, the concrete photograph's grit, which no slope
@@ -357,18 +361,19 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 				else:
 					v.append_array([a, b, c])
 					n.append_array([nrm[tri[0]], nrm[tri[1]], nrm[tri[2]]])
-	k.part(BuildingKit._commit(v, n), "concrete", Transform3D.IDENTITY, Color(0.24, 0.23, 0.22) if burned else (brick.lerp(MORTAR, 0.35) if bricky or stony else Color(0.5, 0.46, 0.41)))
+	k.part(BuildingKit._commit(v, n), "debris", Transform3D.IDENTITY, Color(0.24, 0.23, 0.22) if burned else (brick.lerp(MORTAR, 0.6) if bricky or stony else Color(0.5, 0.46, 0.41)))
 	var top := func(x: float, z: float) -> float:
 		var p: Vector3 = at.call(clampi(roundi((x / length + 0.5) * nx), 0, nx), clampi(roundi((z / depth + 0.5) * nz), 0, nz))
 		return p.y
 	# lumps of brick (some still mortared together) and of concrete and stone
 	# (a brick wall's in bricks: half as many again, as they're smaller than
 	# lumps, for as much brick on the heap)
-	var lumps_n := rng.randi_range(22, 32)
+	var lumps_n := rng.randi_range(22, 32) if burned else rng.randi_range(20, 26) * maxi(2, roundi(length))
 	for i in lumps_n + (lumps_n >> 1) if bricky else lumps_n:
 		var x := rng.randf_range(-length * 0.5, length * 0.5)
 		var z := rng.randf_range(-depth * 0.47, depth * 0.47)
-		var s := rng.randf_range(0.8, 2.0)
+		# (a few big ones, most of them small)
+		var s := rng.randf_range(0.8, 2.0) if burned else lerpf(0.8, 2.8, pow(rng.randf(), 1.6))
 		var roll := rng.randf()
 		if burned:
 			var turn := Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
@@ -389,7 +394,7 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 		if bricky or stony:
 			var turn := Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))
 			# (half bedded in the dust, some of them)
-			var y := maxf(float(top.call(x, z)) + rng.randf_range(-0.015, 0.025), 0.05 * s)
+			var y := maxf(float(top.call(x, z)) + rng.randf_range(0.0, 0.05), 0.05 * s)
 			if stony:
 				# (its stones, broken and whole)
 				k.block(Vector3(0.18, 0.09, 0.13) * s, Vector3(x, y, z), "fieldstone_cap", brick.darkened(rng.randf_range(-0.06, 0.2)), turn, false)
@@ -399,20 +404,29 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 				piece(k, Vector3(x, y, z), turn, brick.darkened(rng.randf_range(-0.05, 0.25)), 0 if s < 1.1 else (1 if s < 1.7 else 2))
 			else:
 				# (a crumbling lump of its mortar)
-				k.box(Vector3(0.1, 0.045, 0.08) * s, Vector3(x, y, z), "concrete", MORTAR.darkened(rng.randf_range(0.0, 0.2)), turn, false)
+				lump(k, "block", Vector3(x, y, z), Vector3(0.12, 0.06, 0.1) * s, turn, MORTAR.darkened(rng.randf_range(0.0, 0.2)))
 			continue
 		var col := Color(0.5, 0.29, 0.22) if roll < 0.55 else (Color(0.55, 0.54, 0.5) if roll < 0.85 else Color(0.62, 0.58, 0.5))
 		# (at the heap's foot on the ground, not into it)
-		k.box(Vector3(0.22, 0.08, 0.12) * s if roll < 0.55 else Vector3(0.2, 0.12, 0.16) * s, Vector3(x, maxf(float(top.call(x, z)) + 0.02, 0.07 * s), z), "paint" if roll < 0.55 else "concrete",
-			col.darkened(rng.randf_range(0.0, 0.3)).lerp(Color(0.5, 0.48, 0.44), 0.25), Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)), false)
+		lump(k, "brick" if roll < 0.55 else "block", Vector3(x, maxf(float(top.call(x, z)) + 0.05, 0.07 * s), z), Vector3(0.2, 0.08, 0.13) * s if roll < 0.55 else Vector3(0.22, 0.13, 0.19) * s,
+			Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)), col.darkened(rng.randf_range(0.0, 0.3)).lerp(Color(0.5, 0.48, 0.44), 0.25))
+	# great pieces of the wall that came down whole, bedded in the rest: of
+	# its brickwork, or cast concrete with its bars torn out of it
+	for i in rng.randi_range(2, 3) + roundi(length) if not burned and not stony else 0:
+		var x := rng.randf_range(-length * 0.38, length * 0.38)
+		var z := rng.randf_range(-depth * 0.3, depth * 0.3)
+		var thing: String = "brickwork" if bricky or rng.randf() < 0.45 else (["concrete", "slab"][rng.randi() % 2])
+		var size: Vector3 = (LUMPS[thing][1] as Vector3) * rng.randf_range(0.5, 1.0)
+		lump(k, thing, Vector3(x, float(top.call(x, z)) + size.y * 0.1, z), size, Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45)),
+			(brick if thing == "brickwork" else Color(0.5, 0.47, 0.42)).darkened(rng.randf_range(0.0, 0.15)), true)
 	# slabs of plaster, still painted on one side (a burned barn has none)
 	for i in rng.randi_range(3, 6) if not burned else 0:
 		var x := rng.randf_range(-length * 0.4, length * 0.4)
 		var z := rng.randf_range(-depth * 0.35, depth * 0.35)
 		# (outside, the render, painted on its face, where the wall had it)
 		var slab: Color = face if face is Color and rng.randf() < 0.5 else Color(0.74, 0.69, 0.6)
-		k.plate(Vector3(rng.randf_range(0.35, 0.8), 0.035, rng.randf_range(0.25, 0.55)), Vector3(x, float(top.call(x, z)) + 0.03, z), "plaster",
-			slab.darkened(rng.randf_range(0.0, 0.2)), Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45)), true)
+		lump(k, "plaster", Vector3(x, float(top.call(x, z)) + 0.03, z), Vector3(rng.randf_range(0.35, 0.7), rng.randf_range(0.06, 0.12), rng.randf_range(0.25, 0.55)),
+			Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45)), slab.darkened(rng.randf_range(0.0, 0.2)), true)
 	# a joist or two, charred or bare, run up out of the heap
 	# (lying on the heap, one end buried in it and the other resting on it
 	# or on the ground at its foot: nothing holds a joist up in the air)
@@ -576,10 +590,10 @@ static func tarp(k: BuildingKit, rng: RandomNumberGenerator, eave := 0.0, room :
 	for w: Array in weights:
 		var p: Vector2 = w[0]
 		if w[2]:
-			tk.box(Vector3(0.52, 0.16, 0.32), Vector3(p.x, 0.09, p.y), "sandbag", Color(0.55, 0.49, 0.34), Vector3(t.randf_range(-0.08, 0.08), t.randf() * TAU, 0))
+			tk.part(SandbagWalls.pillow(), "scan_sack", Transform3D(Basis.from_euler(Vector3(t.randf_range(-0.08, 0.08), t.randf() * TAU, 0)) * Basis.from_scale(Vector3(0.52, 0.18, 0.32)), Vector3(p.x, 0.09, p.y)), Color(0.55, 0.49, 0.34))
 		else:
 			var tilt := Basis.from_euler(Vector3(t.randf_range(-0.07, 0.07), t.randf() * TAU, t.randf_range(-0.07, 0.07)))
-			tk.part(Res.torus(0.2, 0.31), "rubber", Transform3D(tilt * Basis.from_scale(Vector3(1.0, 1.55, 1.0)), Vector3(p.x, 0.08, p.y)), Color(0.07, 0.07, 0.07))
+			tk.scan("tyre", Transform3D(tilt * Basis.from_scale(Vector3(0.74, 0.65, 0.74)), Vector3(p.x, 0.0, p.y)))
 	if t.randf() < 0.6:
 		tk.bar(Vector3(-hx + 0.08, 0.035, hz - 0.12), Vector3(hx - 0.08, 0.035, hz - 0.12), 0.07, 0.035, "wood", Color(0.46, 0.38, 0.27))
 
@@ -654,19 +668,43 @@ const FELT := Color(0.045, 0.04, 0.037)
 const MORTAR := Color(0.57, 0.53, 0.46)
 
 
+## The scanned lumps of a building (assets/scans/field.res): what colour each
+## is in its own picture, and its size.
+const LUMPS := {
+	"brick": [Color(0.524, 0.417, 0.352), Vector3(0.196, 0.079, 0.187)],
+	"brickwork": [Color(0.518, 0.419, 0.359), Vector3(0.707, 0.275, 0.749)],
+	"concrete": [Color(0.495, 0.463, 0.413), Vector3(0.769, 0.311, 0.801)],
+	"slab": [Color(0.522, 0.488, 0.435), Vector3(0.805, 0.245, 0.903)],
+	"plaster": [Color(0.553, 0.481, 0.423), Vector3(0.451, 0.213, 0.5)],
+	"block": [Color(0.48, 0.444, 0.393), Vector3(0.509, 0.229, 0.491)],
+}
+
+
+## One of LUMPS, `size` over all with its middle at `p`, turned `turn`, its
+## picture brought to the colour `col`.
+static func lump(k: BuildingKit, thing: String, p: Vector3, size: Vector3, turn: Vector3, col: Color, shadow := false) -> void:
+	var own: Color = LUMPS[thing][0]
+	var whole: Vector3 = LUMPS[thing][1]
+	var plain := MaterialPresets.SCAN_PLAIN
+	var tint := Color(col.r / own.r * plain.r, col.g / own.g * plain.g, col.b / own.b * plain.b)
+	# (a scan stands on its foot)
+	var at := Transform3D(Basis.from_euler(turn), p) * Transform3D(Basis.from_scale(size / whole), Vector3(0, -size.y * 0.5, 0))
+	k.scan(thing, at, tint, shadow)
+
+
 ## A broken piece of a brick wall, in bricks of colour `col`, its middle at
 ## `p` and turned `turn`: `n` 0 half a brick, 1 a whole one, 2 two courses
 ## still mortared together (the upper a half brick along on the lower, the
 ## bed joint between them showing). Its middle is half a course over its
 ## underside for 0 and 1, a course for 2 (whose bricks it is between).
 static func piece(k: BuildingKit, p: Vector3, turn: Vector3, col: Color, n: int) -> void:
-	var sz := Vector3(0.105 if n == 0 else 0.21, 0.065, 0.1)
+	var sz := Vector3(0.115 if n == 0 else 0.22, 0.07, 0.11)
 	if n < 2:
-		k.box(sz, p, "fieldstone_cap", col, turn, false)
+		lump(k, "brick", p, sz, turn, col)
 		return
 	var b := Basis.from_euler(turn)
-	k.box(sz, p + b * Vector3(-0.0525, -0.0385, 0.0), "fieldstone_cap", col, turn, false)
-	k.box(sz, p + b * Vector3(0.0525, 0.0385, 0.0), "fieldstone_cap", col.darkened(0.06), turn, false)
+	lump(k, "brick", p + b * Vector3(-0.0525, -0.0385, 0.0), sz, turn, col)
+	lump(k, "brick", p + b * Vector3(0.0525, 0.0385, 0.0), sz, turn, col.darkened(0.06))
 	k.block(Vector3(0.19, 0.012, 0.092), p + b * Vector3(0.0525, 0.0, 0.0), "concrete", MORTAR, turn, false)
 
 
@@ -699,14 +737,14 @@ static func spill(k: BuildingKit, length: float, wall: Color, rng: RandomNumberG
 				k.block(Vector3(s * 1.6, s * 0.8, s * 1.1), Vector3(p.x, s * 0.32, p.z), "fieldstone_cap", brick.darkened(rng.randf_range(-0.06, 0.2)), turn, false)
 			elif i % 4 == 3:
 				# (a lump of the mortar it was laid in)
-				k.box(Vector3(s * 1.2, s * 0.5, s), Vector3(p.x, s * 0.22, p.z), "concrete", MORTAR.darkened(rng.randf_range(0.0, 0.2)), turn, false)
+				lump(k, "block", Vector3(p.x, s * 0.24, p.z), Vector3(s * 1.2, s * 0.6, s), turn, MORTAR.darkened(rng.randf_range(0.0, 0.2)))
 			else:
 				# (a brick, half of one, or two still mortared together)
 				var n: int = [0, 1, 1, 2][rng.randi() % 4]
 				piece(k, Vector3(p.x, 0.027 + (0.0385 if n == 2 else 0.0), p.z), turn, brick.darkened(rng.randf_range(-0.05, 0.2)), n)
 			continue
-		k.box(Vector3(s * 1.5, s * 0.8, s), p, "rubble" if i % 3 != 0 else "brick",
-			Color(0.58, 0.55, 0.5).darkened(rng.randf_range(0.0, 0.3)) if i % 3 != 0 else Color(0.55, 0.3, 0.22), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0), false)
+		lump(k, "block" if i % 3 != 0 else "brick", p, Vector3(s * 1.5, s * 0.8, s), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0),
+			Color(0.58, 0.55, 0.5).darkened(rng.randf_range(0.0, 0.3)) if i % 3 != 0 else Color(0.55, 0.3, 0.22))
 	for i in rng.randi_range(4, 8):
 		# (render off a rendered wall, painted side up; off brick or stone,
 		# crumbs of the mortar)
