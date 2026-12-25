@@ -14,3 +14,5 @@ headline = true
   landing close slam into you. Turn off camera shake in Settings if you'd rather not.
 - **On foot:** you see your hand take the old magazine out and push the new one home, the rifle jumps in your shoulder
   with each round, and it moves with your breath.
+- **Sharper up close:** in the seat and on foot, the sun's shadows near you are much finer, and depth of field no longer
+  blurs your hands and dials.
