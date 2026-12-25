@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/trench-assault.md",
+  "summary": "A new mission, playable from either side: five dug-in trench positions on shelled steppe fought over one at a time, with garrisons and guns in place from the start, supply that comes in over time for special units, and a soldier of your own to drop in as.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Its clip is still to be recorded on a real graphics card.",
+  "source_ref": "dines/project-thread-f03olv",
+  "sources": [],
+  "output": null
+}

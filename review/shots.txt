@@ -7,4 +7,4 @@ attack | --mission=trench_assault --seed=21 --nohud --focus=0,112 --zoom=40 --pi
 hud | --mission=trench_assault --seed=21 --play --shot-at=10
 onfoot_attack | --mission=trench_assault --seed=21 --play --drop=0,160 --drop-after=3 --shot-at=9
 onfoot_defend | --mission=trench_defend --seed=22 --play --drop=0,98 --drop-after=3 --pilot-view=Eyes --shot-at=9
-menu | --menu-missions=trench_assault --menu-shot=1 --shot-at=6
+menu | --menu-missions=trench_assault --menu-shot=OUT --shot-at=6
