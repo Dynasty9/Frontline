@@ -5166,3 +5166,24 @@ cargo, `--fixed-fps 30`, one run each, alone on the machine.
   each run. Next, on a machine that can draw the battle: find what street
   furniture does in its worst early frame (the hitch log names the frame;
   Tracy names the piece).
+
+Looked on 25 December, 04:30 (main at 841d895): street furniture in the
+hitch guard's battle. Main's hitch guard on CI put its worst frame at 67.65
+ms at 44.9 s (4 frames over 16 ms); the three runs before at 31.3, 34.8 and
+42.6 ms, at 16.9, 21.3 and 10 s. Here (cloud machine, 2 cores, 7 GB) the
+hitch guard's own battle ran the whole 60 s this time, without CI's malloc
+settings, `--hitch-ms=30 --quit-after=60`, `FL_DEBUG_DECOR=1`, with temporary
+timers round each part of `Decor._process_inner` (not committed): street
+furniture worst 17.0 ms at 45.4 s, one frame over 16 ms. Every slow part was
+building chunks still to do (`_build_some`, 1,288 chunks at 0.4 s and still
+340 to go at 45 s); no piece was knocked down by a blast or crushed by a
+vehicle in those 60 s, and the street lights never came on. The only steps
+over 8 ms after loading were the merged meshes (`Mats._emit_cut`, 8.4 to 11.1
+ms, six times; `_emit_proxy` 8.3 to 9.1 ms, twice). Those run on the main
+thread only because the hitch guard draws with the dummy renderer
+(`Mats.async_meshes` is off there); on a graphics card the same steps go to a
+worker (`MeshJob`). So much of street furniture's tally on CI is likely the
+dummy renderer's, not a player's stutter. No change made. Next: run the
+battle on a machine with a real renderer (the reference PC) and see whether
+street furniture still has a frame over 16 ms there; if not, the hitch
+guard's street furniture budget is measuring the test, not the game.
