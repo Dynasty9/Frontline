@@ -111,6 +111,6 @@ func test_a_group_casts_its_shadow_through_a_lighter_twin() -> void:
 
 
 func test_a_mans_outline_casts_no_shadow() -> void:
-	var outline := batch._shape_for(batch.poses.keys()[0], Vector2i.ZERO, 0)
+	var outline := batch._shape_for(batch.poses.keys()[0], Vector2i.ZERO, 0, false)
 	eq(outline.node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "the outline casts nothing")
 	eq(outline.node.get_child_count(), 0, "and has no twin that would")

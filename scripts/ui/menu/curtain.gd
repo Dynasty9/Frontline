@@ -7,7 +7,8 @@ extends Control
 ##    dot that wakes the map and lights its contours, then lifts away and
 ##    leaves the menu on the same map;
 ##  - the loading screen before a battle: the operation, its conditions, a tip
-##    and the stages of the build over the map being surveyed, held while the
+##    and the stages of the build over the map being surveyed and the mission's
+##    picture (or its country's: MissionArt), held while the
 ##    first frames compile their shaders behind it, then fading into the
 ##    battlefield. It's a Signal readout (docs/UI.md): labels in faint
 ##    capitals, values in mono, rules under the lines, the field note as prose
@@ -50,6 +51,7 @@ const TAGLINE := "SQUAD TACTICS  \u00b7  COMBINED ARMS  \u00b7  COMMAND"
 var mode := "intro"  # "intro" or "loading"
 var hold_at := -1.0  # the title held at this moment (screenshots)
 var _map: TopoBackdrop
+var _art: MissionArt  # the loading screen's picture, over the map
 var _skip := false  # the title was clicked through
 var _alpha := 1.0
 var _fading := false
@@ -108,6 +110,17 @@ func _input(ev: InputEvent) -> void:
 			_cancel.pressed.emit()
 	if mode == "intro" and ev is InputEventKey and ev.pressed:
 		_skip = true
+
+
+## The loading screen's picture, over the map: dark under the briefing's
+## column, so it reads, and clear to the right of it.
+func picture(path: String) -> void:
+	if _art == null:
+		_art = MissionArt.new()
+		_art.show_behind_parent = true
+		add_child(_art)
+		_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_art.show_picture(path)
 
 
 ## The loading screen's briefing: who's fighting, where and when.
@@ -218,6 +231,11 @@ func _sync_map() -> void:
 		# battlefield fades up
 		var dive := 1.0 - clampf(_alpha, 0.0, 1.0)
 		_map.zoom = 1.0 + 0.4 * (1.0 - exp(-_t * 0.35)) + 1.6 * dive * dive
+		if _art:
+			var column := (_margin(size).x + _column(size)) / maxf(size.x, 1.0)  # (how far across the briefing reaches)
+			_art.stops = [Vector3(0, 0.8, 0.12), Vector3(column * 0.7, 0.85, 0.18), Vector3(minf(column + 0.15, 1.0), 1, 0.9), Vector3(1, 1, 1)]
+			_art.push = 0.0 if UiMotion.reduced() else 0.05 * (1.0 - exp(-_t * 0.1)) + 0.25 * dive * dive
+			_art.queue_redraw()
 
 
 ## The emblem's centre on the title, laid out as on the boot splash (1080
@@ -296,12 +314,21 @@ func _spaced(text: String, cx: float, base: float, w: float, fs: int, col: Color
 		x += adv[i] + gap
 
 
+## The loading screen's margins, and the width of its column.
+static func _margin(vs: Vector2) -> Vector2:
+	return Vector2(maxf(64.0, vs.x * 0.06), maxf(56.0, vs.y * 0.09))
+
+
+static func _column(vs: Vector2) -> float:
+	return minf(720.0, vs.x - _margin(vs).x * 2.0)
+
+
 ## The loading screen, down the left over the map: the name, the operation
 ## ruled off, the briefing as lines of a label and its value, and at the foot
 ## the field note and the build's progress, all in one column.
 func _draw_loading(vs: Vector2) -> void:
-	var m := Vector2(maxf(64.0, vs.x * 0.06), maxf(56.0, vs.y * 0.09))
-	var cw := minf(720.0, vs.x - m.x * 2.0)  # the column's width
+	var m := _margin(vs)
+	var cw := _column(vs)
 	var vx := m.x + 130.0  # where the values start
 	_emblem(m + Vector2(14, 14), 14.0)
 	UiKit.caps_at(self, m + Vector2(44, 19), "Frontline", 13, UiKit.DIM)
