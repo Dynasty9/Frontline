@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/lighter-online-battles.md",
+  "summary": "Snapshots send only the parts of each entity's record that changed, repeated twice and refreshed every two seconds: 22.6 KB to 3.2 KB at 480 men.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Less data between host and players: the battle looks and plays the same, so there is nothing to see in a clip.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
