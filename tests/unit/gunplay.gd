@@ -109,22 +109,22 @@ func test_a_quick_click_counts_and_goes_where_he_aimed() -> void:
 	cv.free()
 
 
-## The sight's dot stays on the line of his eye while the rifle jumps round it.
-func test_the_dot_stays_on_the_mark_as_the_rifle_kicks() -> void:
+## However the rifle jumps in a burst, his eye still looks through the sight's
+## glass, where the lit dot is; and a case flies out of the side.
+func test_the_sight_stays_round_the_mark_as_the_rifle_kicks() -> void:
 	var h := CommanderHands.make(0, "rifle", null, self)
-	if h.reticle == null:
+	if not h.reflex:
 		h.free()
 		return  # (no infantry pack in this build: no reflex sight)
 	add_child(h)
 	h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
-	check(h.reticle.visible, "lit when aimed")
 	for i in 24:
 		if i % 5 == 0:
 			h.fired(1.0, 1.0)
 		h.pose(1.0 / 60.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
-		if h.reticle.visible:
-			var p := h.gun.transform * h.reticle.position
-			near(p.x, 0.0, 0.0005, "frame %d: on the middle of the view" % i)
-			near(p.y, 0.0, 0.0005, "frame %d: at the height of his eye" % i)
+		var seen := PackedVector2Array()
+		for p in h.glass():
+			seen.append(Vector2(p.x, p.y) / -p.z)
+		check(Geometry2D.is_point_in_polygon(Vector2.ZERO, seen), "frame %d: the dot is in the glass" % i)
 	check(h._brass[1].visible, "an empty case in the air")
 	h.free()

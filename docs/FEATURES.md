@@ -3686,7 +3686,7 @@ paratroopers', `paradrop.gd`).
   host's word on what they hit: a ragged flash, a different one each round and smaller when aimed, the empty case
   thrown out of the side, a thread of smoke after a burst, and the shot in layers (`Sfx.own_shot`: one of three
   takes, the action working, the echo rolling off once he stops, the rest of the battle ducked under it). The red dot
-  stays on the line of his eye while the rifle jumps round it. Over his right shoulder is the other view (V);
+  stays on the line of his eye while the rifle jumps round it (`CommanderHud._draw_reflex`). Over his right shoulder is the other view (V);
   aiming brings it in close. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the
   glass, looking down the descent.
 - **Instruments.** `CommanderHud` is a `PilotHud`, built from the same parts: the heading tape, his name, stance

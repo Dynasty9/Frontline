@@ -19,6 +19,8 @@ extends PilotHud
 
 const HIT_MARK := 0.24  # how long the mark of a hit stays (s)
 const KILL_MARK := 0.55  # and of a man put down
+const RING := 0.019  # the reflex sight's ring, the angle from its dot (rad)
+const SIGHT_RED := Color(1.0, 0.2, 0.12)
 
 var cv: CommanderView
 var _fall := 0.0  # how fast he's coming down, as it's drawn (m/s)
@@ -301,8 +303,39 @@ func _draw_cross(ci: CanvasItem, size: Vector2) -> void:
 			ci.draw_line(c + d * gap, c + d * (gap + arm), UiKit.fa(SHADE, 0.5 * a), 3.0)
 			ci.draw_line(c + d * (gap + 0.5), c + d * (gap + arm - 0.5), UiKit.fa(UiKit.TEXT, a), 1.5)
 		ci.draw_circle(c, 1.2, UiKit.fa(UiKit.TEXT, a * 0.8))
+	if eyes and cv.ads > 0.6 and cv.hands != null and cv.hands.reflex:
+		_draw_reflex(ci, size)
 	if cv.scoped():
 		_draw_scope(ci, size)
+
+
+## A reflex sight's ring and dot are a light a long way off: however the window
+## jumps about as the rifle kicks, they stay on what he's aiming at, and are
+## seen only through the glass. Drawn here and not on the rifle, where the
+## smoothing between frames drags them across the view.
+func _draw_reflex(ci: CanvasItem, size: Vector2) -> void:
+	var glass := PackedVector2Array()
+	for corner in cv.hands.glass():
+		var p := project(corner)
+		if not p.is_finite():
+			return
+		glass.append(p)
+	var c := size * 0.5
+	var px := size.y * 0.5 / tan(deg_to_rad(cv.world.cam.cam.fov) * 0.5)  # pixels a radian, near the middle
+	var r := RING * px
+	var was := c + Vector2(r, 0.0)
+	var lit := Geometry2D.is_point_in_polygon(was, glass)
+	for i in range(1, 49):
+		var now := c + Vector2.from_angle(TAU * i / 48.0) * r
+		var now_lit := Geometry2D.is_point_in_polygon(now, glass)
+		if lit and now_lit:
+			ci.draw_line(was, now, UiKit.fa(SIGHT_RED, 0.28), 4.5 * k)
+			ci.draw_line(was, now, SIGHT_RED, 1.6 * k, true)
+		was = now
+		lit = now_lit
+	if Geometry2D.is_point_in_polygon(c, glass):
+		ci.draw_circle(c, 3.6 * k, UiKit.fa(SIGHT_RED, 0.3))
+		ci.draw_circle(c, 1.7 * k, SIGHT_RED)
 
 
 ## Through the ACOG: the round picture with black all round it, its rim, the

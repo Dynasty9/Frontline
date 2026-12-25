@@ -40,7 +40,7 @@ var jab_pose: Array = JAB
 ## scope's picture (`CommanderView.scoped`), not the back of its body.
 var optic := true
 var muzzle := Vector3(0.0, 0.02, -0.52)
-var reticle: MeshInstance3D  # the reflex sight's dot, when the rifle has one
+var reflex := false  # a reflex sight, whose lit ring and dot are drawn on the glass (CommanderHud)
 var rig: Node3D
 var gun: Node3D
 var flash: MeshInstance3D
@@ -62,8 +62,12 @@ var _breath := 0.0
 var _seated := false  # (this change of magazine) the new one has gone home
 var _flash_t := 0.0
 var lean := 0.0  # -1 .. 1, how he's stepping sideways (right is positive), as the view eases it
-const WINDOW_Z := -0.12  # the reflex sight's window, along the rifle
-const WINDOW_R := 0.017  # and half its width
+## The clear glass of the reflex sight as the eye behind it sees it, round from
+## its top left (off the middle of the ring), and where along the rifle it stands.
+const GLASS := [Vector2(-0.0065, 0.0152), Vector2(0.0065, 0.0152), Vector2(0.0098, 0.012), Vector2(0.0086, 0.002),
+	Vector2(0.0104, -0.003), Vector2(0.0104, -0.021), Vector2(-0.0104, -0.021), Vector2(-0.0104, -0.003),
+	Vector2(-0.0086, 0.002), Vector2(-0.0098, 0.012)]
+const GLASS_Z := -0.12
 const EJECT := Vector3(0.024, 0.055, -0.06)  # the port the empty cases leave by
 const BRASS := 8
 const WISPS := 6
@@ -138,7 +142,7 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	fm.billboard_keep_scale = true  # (a billboard drops its parent's scale otherwise: four times too big at the rig's quarter size)
-	fm.albedo_color = Color(1.0, 0.72, 0.38)
+	fm.albedo_color = Color(2.6, 1.75, 0.85)  # (brighter than white: it's fire, seen against daylight)
 	_stars = [_star(5, 0.0), _star(6, 1.7), _star(4, 3.9)]
 	fm.albedo_texture = _stars[0]
 	flash.material_override = fm
@@ -151,7 +155,8 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 	light.omni_range = 5.0
 	light.light_energy = 0.0
 	light.shadow_enabled = false
-	light.position = Vector3(0.05, -0.05, -0.3)
+	# (well ahead of the muzzle: right by it, it gilds the back of the sight and his cuff at every round)
+	light.position = Vector3(0.0, 0.05, -1.3)
 	add_child(light)
 	_make_brass()
 	_make_smoke()
@@ -215,7 +220,7 @@ func _real_carbine(real: Dictionary) -> void:
 	muzzle = real["muzzle"]
 	# a reflex sight: aimed through, the view stays the eye's own (no scope picture)
 	optic = false
-	_reticle()
+	reflex = true
 	_real_poses()
 	# aimed, his cheek on the stock with its short butt just behind the eye
 	aim_z = -0.2
@@ -243,41 +248,6 @@ func _real_poses() -> void:
 	sprint_pose = [Vector3(0.16, -0.34, -0.44), Vector3(-0.3, 0.45, 0.25)]
 	reload_dip = [Vector3(-0.07, 0.1, -0.05), Vector3(0.3, 0.12, -0.5)]
 	jab_pose = [Vector3(0.03, -0.06, -0.12), Vector3(-0.05, 0.05, 0.15)]
-
-
-## The holographic sight's reticle, a red dot in a ring, lit in its window:
-## seen only along the line through the window (aimed).
-func _reticle() -> void:
-	reticle = MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.022, 0.022)
-	reticle.mesh = q
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.albedo_color = Color(1.0, 0.12, 0.08)
-	m.albedo_texture = _ring_dot()
-	m.no_depth_test = true
-	reticle.material_override = m
-	reticle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	reticle.position = Vector3(0.0, sight_y, WINDOW_Z)
-	reticle.visible = false
-	gun.add_child(reticle)
-
-
-## A dot in a ring, white on clear, for the holographic sight.
-static func _ring_dot() -> ImageTexture:
-	var n := 64
-	var img := Image.create(n, n, true, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var r := ((Vector2(x, y) + Vector2(0.5, 0.5)) / float(n) * 2.0 - Vector2.ONE).length()
-			var dot := clampf(1.0 - r / 0.07, 0.0, 1.0)
-			var ring := clampf(1.0 - absf(r - 0.82) / 0.05, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, clampf(dot * 1.6 + ring, 0.0, 1.0)))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
 
 
 ## An AK's open sights as the eye behind them sees them: the rear leaf with
@@ -325,8 +295,8 @@ func _make_brass() -> void:
 	case.radial_segments = 8
 	case.rings = 1
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.72, 0.5, 0.2)
-	m.metallic = 0.85
+	m.albedo_color = Color(0.95, 0.68, 0.27)
+	m.metallic = 0.55
 	m.roughness = 0.32
 	for i in BRASS:
 		var mi := MeshInstance3D.new()
@@ -437,12 +407,12 @@ func fired(jump := 1.0, aim := 0.0) -> void:
 	_flash_t = 0.035
 	_heat = minf(1.0, _heat + 0.09)
 	flash.rotation.z = fmod(flash.rotation.z + 1.3, TAU)
-	flash.scale = Vector3.ONE * (0.85 + 0.3 * absf(off)) * lerpf(1.0, 0.55, aim)
+	flash.scale = Vector3.ONE * (0.85 + 0.3 * absf(off)) * lerpf(1.0, 0.85, aim)
 	(flash.material_override as StandardMaterial3D).albedo_texture = _stars[_rounds % _stars.size()]
 	_brass_i = (_brass_i + 1) % BRASS
 	var out := _brass[_brass_i]
 	out.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), EJECT)
-	_brass_v[_brass_i] = gun.transform.basis * Vector3(1.7 + 0.35 * off, 1.15 + 0.2 * cos(float(_rounds) * 1.9), 0.55)
+	_brass_v[_brass_i] = gun.transform.basis * Vector3(1.15 + 0.3 * off, 2.0 + 0.25 * cos(float(_rounds) * 1.9), -0.7)
 	_brass_t[_brass_i] = 0.55
 
 
@@ -492,7 +462,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		_kick_v += (-_kick * KICK_SPRING - _kick_v * KICK_DAMP) * h
 		_kick += _kick_v * h
 	at.z += _kick.x * (1.0 - aim * 0.35)
-	rot.x += _kick.y * (1.0 - aim * 0.55)
+	rot.x += _kick.y * (1.0 - aim * 0.4)
 	rot.z += _kick.z * (1.0 - aim * 0.5)
 	# leaning into a side-step, his rifle with him
 	rot.z -= lean * 0.045 * (1.0 - aim * 0.75)
@@ -501,25 +471,17 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	var lit := _flash_t > 0.0  # (one frame of it at least, however slow the frames)
 	_flash_t -= dt
 	flash.visible = lit
-	if reticle != null:
-		_lay_reticle(aim)
 	_loose(dt)
-	light.light_energy = lerpf(1.3, 0.6, aim) if lit else 0.0
+	light.light_energy = lerpf(2.2, 1.4, aim) if lit else 0.0
 
 
-## A reflex sight's dot is a light a long way off: however the window jumps
-## about as the rifle kicks, the dot stays on what he's aiming at. So it's drawn
-## where the line of his eye goes through the window, and gone when that's
-## outside the glass.
-func _lay_reticle(aim: float) -> void:
-	var eye := gun.transform.affine_inverse()
-	var ahead := eye.basis * Vector3.FORWARD
-	if aim < 0.85 or absf(ahead.z) < 0.5:
-		reticle.visible = false
-		return
-	var at := eye.origin + ahead * ((WINDOW_Z - eye.origin.z) / ahead.z)
-	reticle.position = at
-	reticle.visible = Vector2(at.x, at.y - sight_y).length() < WINDOW_R
+## The corners of the reflex sight's glass where the rifle is this frame, in the
+## world.
+func glass() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for p: Vector2 in GLASS:
+		out.append(gun.global_transform * Vector3(p.x, sight_y + p.y, GLASS_Z))
+	return out
 
 
 ## His other hand round the magazine, from where it is round the handguard: his
