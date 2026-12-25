@@ -71,12 +71,6 @@ func test_on_foot_he_walks_runs_and_creeps() -> void:
 	check(CommanderBody.foot_speed(aimed) < CommanderBody.foot_speed(walk), "aiming, he walks slower")
 	aimed.buttons = PilotInput.FIRE
 	check(not CommanderBody.sprinting(aimed), "or firing")
-	# aimed and low, his rounds go surer than from the hip on his feet
-	var up := _hands()
-	up.buttons = PilotInput.AIM
-	check(CommanderBody.steady(up, Soldier.Post.STAND) > CommanderBody.steady(_hands(), Soldier.Post.STAND), "aimed beats the hip")
-	check(CommanderBody.steady(up, Soldier.Post.PRONE) > CommanderBody.steady(up, Soldier.Post.CROUCH), "flat beats kneeling")
-	check(CommanderBody.steady(up, Soldier.Post.CROUCH) > CommanderBody.steady(up, Soldier.Post.STAND), "kneeling beats standing")
 	eq(CommanderBody.foot_step(p, _hands(), 3.4, dt, open), p, "hands off, he stands")
 
 

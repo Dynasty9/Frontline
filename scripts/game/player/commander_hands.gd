@@ -61,6 +61,23 @@ var _rounds := 0
 var _breath := 0.0
 var _seated := false  # (this change of magazine) the new one has gone home
 var _flash_t := 0.0
+var lean := 0.0  # -1 .. 1, how he's stepping sideways (right is positive), as the view eases it
+const WINDOW_Z := -0.12  # the reflex sight's window, along the rifle
+const WINDOW_R := 0.017  # and half its width
+const EJECT := Vector3(0.024, 0.055, -0.06)  # the port the empty cases leave by
+const BRASS := 8
+const WISPS := 6
+const WISP_LIFE := 0.9
+var _stars: Array[ImageTexture] = []
+var _brass: Array[MeshInstance3D] = []
+var _brass_v: Array[Vector3] = []
+var _brass_t: Array[float] = []
+var _brass_i := 0
+var _wisps: Array[MeshInstance3D] = []
+var _wisp_t: Array[float] = []
+var _wisp_i := 0
+var _wisp_in := 0.0
+var _heat := 0.0  # how hot the barrel is from firing (0 to 1)
 var _sway := Vector2.ZERO  # the rifle lagging the turn of his head (rad)
 var lowered := 0.0  # 0 .. 1, the rifle dropped out of the way (`LOWERED`), as the view eases it
 var jab := 0.0  # 0 .. 1, how far into a stroke with the butt (`JAB`)
@@ -113,7 +130,7 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 	# the muzzle flash: a star of light at the muzzle for a frame or two
 	flash = MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.16, 0.16)
+	q.size = Vector2(0.24, 0.24)
 	flash.mesh = q
 	var fm := StandardMaterial3D.new()
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -122,7 +139,8 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	fm.billboard_keep_scale = true  # (a billboard drops its parent's scale otherwise: four times too big at the rig's quarter size)
 	fm.albedo_color = Color(1.0, 0.72, 0.38)
-	fm.albedo_texture = _star()
+	_stars = [_star(5, 0.0), _star(6, 1.7), _star(4, 3.9)]
+	fm.albedo_texture = _stars[0]
 	flash.material_override = fm
 	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flash.position = muzzle + Vector3(0.0, 0.0, -0.05)
@@ -135,6 +153,8 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 	light.shadow_enabled = false
 	light.position = Vector3(0.05, -0.05, -0.3)
 	add_child(light)
+	_make_brass()
+	_make_smoke()
 
 
 ## The character's own forearms and gloved hands, posed on the grip and the
@@ -241,7 +261,7 @@ func _reticle() -> void:
 	m.no_depth_test = true
 	reticle.material_override = m
 	reticle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	reticle.position = Vector3(0.0, sight_y, -0.12)
+	reticle.position = Vector3(0.0, sight_y, WINDOW_Z)
 	reticle.visible = false
 	gun.add_child(reticle)
 
@@ -296,33 +316,134 @@ func _limb(a: Vector3, b: Vector3, r_a: float, r_b: float, m: Material) -> void:
 	mi.basis = Basis(x, y, x.cross(y))
 
 
-## A soft four-pointed star, white on clear, for the flash.
-static func _star() -> ImageTexture:
-	var n := 32
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+## The empty cases his rifle throws out to the right, a few in the air at once.
+func _make_brass() -> void:
+	var case := CylinderMesh.new()
+	case.top_radius = 0.0036
+	case.bottom_radius = 0.0048
+	case.height = 0.042
+	case.radial_segments = 8
+	case.rings = 1
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.72, 0.5, 0.2)
+	m.metallic = 0.85
+	m.roughness = 0.32
+	for i in BRASS:
+		var mi := MeshInstance3D.new()
+		mi.mesh = case
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = false
+		rig.add_child(mi)
+		_brass.append(mi)
+		_brass_v.append(Vector3.ZERO)
+		_brass_t.append(0.0)
+
+
+## A thread of smoke off the muzzle after a burst: thin, and gone in a second,
+## so it never stands between him and what he's shooting at.
+func _make_smoke() -> void:
+	var grad := GradientTexture2D.new()
+	grad.fill = GradientTexture2D.FILL_RADIAL
+	grad.fill_from = Vector2(0.5, 0.5)
+	grad.fill_to = Vector2(0.5, 0.0)
+	grad.width = 64
+	grad.height = 64
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+	ramp.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	grad.gradient = ramp
+	for i in WISPS:
+		var mi := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.09, 0.09)
+		mi.mesh = quad
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+		m.albedo_texture = grad
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = false
+		rig.add_child(mi)
+		_wisps.append(mi)
+		_wisp_t.append(9.0)
+
+
+## The cases tumbling away and the smoke rising, this frame.
+func _loose(dt: float) -> void:
+	for i in BRASS:
+		if _brass_t[i] <= 0.0:
+			continue
+		_brass_t[i] -= dt
+		_brass[i].visible = _brass_t[i] > 0.0
+		_brass_v[i].y -= 9.8 * dt
+		_brass[i].position += _brass_v[i] * dt
+		_brass[i].rotate(Vector3(0.6, 0.3, 0.74).normalized(), (16.0 + i * 1.7) * dt)
+	_heat = maxf(0.0, _heat - dt * 0.7)
+	_wisp_in -= dt
+	if _heat > 0.35 and _flash_t < -0.05 and _wisp_in <= 0.0:
+		_wisp_in = 0.09
+		_wisp_i = (_wisp_i + 1) % WISPS
+		_wisp_t[_wisp_i] = 0.0
+		_wisps[_wisp_i].position = gun.transform * muzzle
+	for i in WISPS:
+		if _wisp_t[i] > WISP_LIFE:
+			_wisps[i].visible = false
+			continue
+		_wisp_t[i] += dt
+		var u := _wisp_t[i] / WISP_LIFE
+		_wisps[i].visible = u < 1.0
+		_wisps[i].position += Vector3(sin(_breath * 3.0 + i) * 0.03, 0.16, -0.02) * dt
+		_wisps[i].scale = Vector3.ONE * (0.35 + u * 1.3)
+		(_wisps[i].material_override as StandardMaterial3D).albedo_color = Color(0.72, 0.72, 0.72, 0.1 * minf(u * 6.0, 1.0) * (1.0 - u))
+
+
+## A ragged star of burning gas, white on clear, for the flash: `points` arms
+## of uneven length out of a hot middle.
+static func _star(points: int, turn: float) -> ImageTexture:
+	var n := 64
+	var img := Image.create(n, n, true, Image.FORMAT_RGBA8)
 	for y in n:
 		for x in n:
 			var p := (Vector2(x, y) + Vector2(0.5, 0.5)) / float(n) * 2.0 - Vector2.ONE
-			var core := clampf(1.0 - p.length() * 1.8, 0.0, 1.0)
-			var spikes := clampf(1.0 - absf(p.x) * 9.0, 0.0, 1.0) * clampf(1.0 - absf(p.y), 0.0, 1.0)
-			spikes = maxf(spikes, clampf(1.0 - absf(p.y) * 9.0, 0.0, 1.0) * clampf(1.0 - absf(p.x), 0.0, 1.0))
-			var a := clampf(core + spikes * 0.8, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+			var r := p.length()
+			var way := p.angle() + turn
+			var arm := pow(absf(cos(way * points * 0.5)), 9.0) * (0.62 + 0.3 * sin(way * 2.0 + turn * 3.0))
+			var core := exp(-r * r * 26.0)
+			var a := core + clampf(1.0 - r / maxf(arm, 0.02), 0.0, 1.0) * 0.85 + exp(-r * r * 7.0) * 0.22
+			a *= clampf((1.0 - r) * 5.0, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, clampf(a, 0.0, 1.0)))
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
-const KICK_SPRING := Vector3(420.0, 330.0, 260.0)
-const KICK_DAMP := Vector3(26.0, 20.0, 15.0)
+## Stiff and nearly dead: the rifle snaps back and is home again before the
+## next round, so a burst is a string of blows and not one long wobble.
+const KICK_SPRING := Vector3(1150.0, 820.0, 560.0)
+const KICK_DAMP := Vector3(44.0, 34.0, 27.0)
 
 
-## A round has gone: the kick, the flash. Each goes a little differently, or a
-## burst would look like a machine shaking.
-func fired() -> void:
+## A round has gone: the kick, the flash, the empty case out of the side. Each
+## goes a little differently, or a burst would look like a machine shaking.
+## `jump`: how hard this rifle kicks; `aim`: how far up to his eye it is (the
+## flash is smaller there: it mustn't hide what he's shooting at).
+func fired(jump := 1.0, aim := 0.0) -> void:
 	_rounds += 1
 	var off := sin(float(_rounds) * 2.4)
-	_kick_v += Vector3(0.75, 1.15 + 0.25 * sin(float(_rounds) * 4.1), off * 0.9)
-	_flash_t = 0.05
+	_kick_v += Vector3(1.5, 1.7 + 0.35 * sin(float(_rounds) * 4.1), off * 1.5) * jump
+	_flash_t = 0.035
+	_heat = minf(1.0, _heat + 0.09)
 	flash.rotation.z = fmod(flash.rotation.z + 1.3, TAU)
+	flash.scale = Vector3.ONE * (0.85 + 0.3 * absf(off)) * lerpf(1.0, 0.55, aim)
+	(flash.material_override as StandardMaterial3D).albedo_texture = _stars[_rounds % _stars.size()]
+	_brass_i = (_brass_i + 1) % BRASS
+	var out := _brass[_brass_i]
+	out.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), EJECT)
+	_brass_v[_brass_i] = gun.transform.basis * Vector3(1.7 + 0.35 * off, 1.15 + 0.2 * cos(float(_rounds) * 1.9), 0.55)
+	_brass_t[_brass_i] = 0.55
 
 
 ## Where the rifle is this frame. `aim`: 0 at the hip to 1 at the eye; `sprint`
@@ -373,12 +494,32 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	at.z += _kick.x * (1.0 - aim * 0.35)
 	rot.x += _kick.y * (1.0 - aim * 0.55)
 	rot.z += _kick.z * (1.0 - aim * 0.5)
+	# leaning into a side-step, his rifle with him
+	rot.z -= lean * 0.045 * (1.0 - aim * 0.75)
+	at.x -= lean * 0.008 * (1.0 - aim)
 	gun.transform = Transform3D(Basis.from_euler(rot), at)
+	var lit := _flash_t > 0.0  # (one frame of it at least, however slow the frames)
 	_flash_t -= dt
-	flash.visible = _flash_t > 0.0
+	flash.visible = lit
 	if reticle != null:
-		reticle.visible = aim > 0.85
-	light.light_energy = 2.5 if _flash_t > 0.0 else 0.0
+		_lay_reticle(aim)
+	_loose(dt)
+	light.light_energy = lerpf(1.3, 0.6, aim) if lit else 0.0
+
+
+## A reflex sight's dot is a light a long way off: however the window jumps
+## about as the rifle kicks, the dot stays on what he's aiming at. So it's drawn
+## where the line of his eye goes through the window, and gone when that's
+## outside the glass.
+func _lay_reticle(aim: float) -> void:
+	var eye := gun.transform.affine_inverse()
+	var ahead := eye.basis * Vector3.FORWARD
+	if aim < 0.85 or absf(ahead.z) < 0.5:
+		reticle.visible = false
+		return
+	var at := eye.origin + ahead * ((WINDOW_Z - eye.origin.z) / ahead.z)
+	reticle.position = at
+	reticle.visible = Vector2(at.x, at.y - sight_y).length() < WINDOW_R
 
 
 ## His other hand round the magazine, from where it is round the handguard: his
