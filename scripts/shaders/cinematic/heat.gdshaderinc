@@ -96,7 +96,7 @@ void main() {
 	// hotter for being counted a dozen times)
 	off /= max(mask, 1.0);
 	// never more than a few pixels, however near the camera comes
-	float cap = 4.0 * P.size.y / 1080.0;
+	float cap = 2.5 * P.size.y / 1080.0;
 	float len = length(off);
 	if (len > cap) {
 		off *= cap / len;

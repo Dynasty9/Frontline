@@ -17,7 +17,9 @@ extends RefCounted
 ## lies near the ground (GROUND_CLEAR) is a fold of the ground, a crater's rim,
 ## a trench's lip, the grass he lies in or a low wall: that is cover a man
 ## lies in, not a building that hides him, and the ground would otherwise
-## outline every man's boots. Nor does the man beside him hide him. The ground's height comes from the landform's
+## outline every man's boots. Nor does a man beside him
+## hide him (COMRADE_NEAR, only where one stands there: a wall as high as a man
+## hides him as a building does). The ground's height comes from the landform's
 ## 4 m grid, as a small texture (set_ground).
 ##
 ## Men are drawn as one MultiMesh a pose (SoldierViewBatch: the baked distant
@@ -39,7 +41,7 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform float self_depth = 0.6;
 uniform float ground_clear = 1.3;
 uniform float comrade_height = 2.1;  // no taller than a man (m) ...
-uniform float comrade_near = 5.0;  // ... and as near as his squad stands
+uniform float comrade_near = 0.0;  // ... and as near as the man in front of him (0: no one is)
 
 void fragment() {
 	float depth = texture(depth_tex, SCREEN_UV).r;
@@ -88,6 +90,8 @@ const MAN_SELF_DEPTH := 0.6
 const VEHICLE_SELF_DEPTH := 3.5
 ## Occluders lower than this above the ground are the ground's (m).
 const GROUND_CLEAR := 1.3
+## A man this near (m) between another and the camera may cover part of him.
+const COMRADE_NEAR := 3.0
 ## Vehicles longer than this (ships) aren't outlined: they hide nothing's
 ## shape and their own decks stand further off than VEHICLE_SELF_DEPTH.
 const VEHICLE_MAX_LENGTH := 12.0
@@ -110,10 +114,11 @@ const SHAPE_NODE := "UnitShape"
 
 
 ## The material for a side's men (`vehicle` false) or vehicles, as seen by
-## `view_team` (-1: an observer, who sees both sides as their own).
-static func material(team: int, view_team: int, vehicle: bool) -> ShaderMaterial:
+## `view_team` (-1: an observer, who sees both sides as their own); `crowded`
+## for a man with another in front of him.
+static func material(team: int, view_team: int, vehicle: bool, crowded := false) -> ShaderMaterial:
 	var own := view_team < 0 or team == view_team
-	var key := Vector3i(team, 1 if own else 0, 1 if vehicle else 0)
+	var key := Vector3i(team, 1 if own else 0, 1 if vehicle else (2 if crowded else 0))
 	var mat: ShaderMaterial = _mats.get(key)
 	if mat != null:
 		return mat
@@ -130,14 +135,15 @@ static func warm() -> bool:
 		return true
 	for team in 2:
 		for own in 2:
-			for vehicle in 2:
-				var key := Vector3i(team, own, vehicle)
+			for kind in 3:
+				var key := Vector3i(team, own, kind)
 				if not _mats.has(key):
 					_make(key)
 	return true
 
 
-## The material for `key` (team, own side, vehicle) made and kept.
+## The material for `key` (team, own side; 0 a man, 1 a vehicle, 2 a man with
+## another in front of him) made and kept.
 static func _make(key: Vector3i) -> ShaderMaterial:
 	var team := key.x
 	var own := key.y == 1
@@ -154,6 +160,7 @@ static func _make(key: Vector3i) -> ShaderMaterial:
 	mat.set_shader_parameter("tint", colour)
 	mat.set_shader_parameter("self_depth", VEHICLE_SELF_DEPTH if vehicle else MAN_SELF_DEPTH)
 	mat.set_shader_parameter("ground_clear", GROUND_CLEAR)
+	mat.set_shader_parameter("comrade_near", COMRADE_NEAR if key.z == 2 else 0.0)
 	_apply_ground(mat)
 	_mats[key] = mat
 	return mat

@@ -150,6 +150,20 @@ func test_only_men_a_building_or_trees_may_hide_get_shapes() -> void:
 	check(batch._may_be_hidden(behind, eye + Vector3(40, 0, 0)), "and between him and the camera from the south again")
 
 
+func test_a_squadmate_in_front_hides_no_one_but_a_wall_as_high_does() -> void:
+	var eye := Vector3(0, 20, 30)
+	var back := _man(0, Vector3(0, 0, 0))
+	var front := _man(0, Vector3(0.3, 0, 1.5))
+	var alone := _man(0, Vector3(30, 0, 0))
+	for s: Soldier in field.soldiers:
+		s.visible = true
+	check(batch._another_in_front(back, eye), "the man behind has another in front of him")
+	check(not batch._another_in_front(front, eye), "the man in front has none")
+	check(not batch._another_in_front(alone, eye), "nor has one on his own")
+	eq(UnitSilhouette.material(0, 0, false).get_shader_parameter("comrade_near"), 0.0, "a man on his own is shaped behind anything man-high")
+	check(UnitSilhouette.material(0, 0, false, true).get_shader_parameter("comrade_near") > 0.0, "one behind a squadmate isn't shaped through him")
+
+
 func test_a_vehicle_is_shaped_by_its_coarse_meshes() -> void:
 	var k := VehicleModels.build("tank", 0, 7)
 	add_child(k.root)

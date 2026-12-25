@@ -48,7 +48,7 @@ static func heaped() -> ArrayMesh:
 	var folds := FastNoiseLite.new()
 	folds.seed = 5
 	folds.frequency = 1.0
-	var cells := 44
+	var cells := 64
 	# (a square of cloth drawn round into a disc: no point all its folds run to)
 	var at := func(x: int, z: int) -> Vector3:
 		var u := float(x) / cells * 2.0 - 1.0
@@ -56,12 +56,12 @@ static func heaped() -> ArrayMesh:
 		var p := Vector2(u * sqrt(1.0 - v * v * 0.5), v * sqrt(1.0 - u * u * 0.5))
 		var r := minf(p.length(), 1.0)
 		var way := p.normalized()
-		p *= 0.9 * (1.0 + r * (0.3 * folds.get_noise_2d(way.x * 1.3, way.y * 1.3 + 9.0) + 0.1 * folds.get_noise_2d(way.x * 6.0, way.y * 6.0)))
+		p *= 0.9 * (1.0 + r * (0.2 * folds.get_noise_2d(way.x * 1.1, way.y * 1.1 + 9.0) + 0.05 * folds.get_noise_2d(way.x * 2.6, way.y * 2.6)))
 		# (long creases one way, finer ones across them, low pockets of air)
-		var crease := 1.0 - absf(folds.get_noise_2d(p.x * 6.5 + p.y * 2.0, p.y * 2.2)) * 2.4
+		var crease := 1.0 - absf(folds.get_noise_2d(p.x * 9.0 + p.y * 3.0, p.y * 2.6)) * 2.4
 		var fine := 1.0 - absf(folds.get_noise_2d(p.x * 4.0 + 70.0, p.y * 11.0 - p.x * 4.0)) * 2.4
 		var pocket := 0.5 + folds.get_noise_2d(p.x * 1.6 + 40.0, p.y * 1.6)
-		var y := (0.03 + 0.06 * pow(clampf(crease, 0.0, 1.0), 2.0) + 0.03 * clampf(fine, 0.0, 1.0) + 0.13 * clampf(pocket, 0.0, 1.0)) * (1.0 - r * r * r)
+		var y := (0.03 + 0.05 * pow(clampf(crease, 0.0, 1.0), 3.0) + 0.035 * pow(clampf(fine, 0.0, 1.0), 2.0) + 0.08 * clampf(pocket, 0.0, 1.0)) * (1.0 - r * r * r)
 		y -= 0.09 * pow(r, 8.0)  # (its rim down on the ground, not hanging over it)
 		return Vector3(p.x, y, p.y)
 	var st := SurfaceTool.new()
@@ -465,13 +465,9 @@ class Canopy extends Node3D:
 		var k := Paradrop.CANOPY_R / 0.9
 		var breathe := 1.0 + 0.025 * sin(age * 2.3 + _ph)
 		_silk.scale = Vector3(k * lerpf(0.1, 1.0, open) * breathe, k * lerpf(1.7, 1.0, open), k * lerpf(0.1, 1.0, open) * breathe)
-		# (thin as cord from under the canopy: drawn thick enough to see from
-		# the command camera, they were white beams across his own eyes)
+		# (not from his own eyes, a hand's breadth from the risers: there they
+		# were white beams across the view, ending in mid air)
 		var cam := get_viewport().get_camera_3d()
-		var thin := 1.0
-		if cam:
-			thin = lerpf(0.2, 1.0, smoothstep(1.5, 12.0, cam.global_position.distance_to(man.global_position)))
+		var away := cam == null or cam.global_position.distance_to(_hang.global_position) > 2.5
 		for l in _lines:
-			l.visible = open > 0.6
-			l.scale.x = thin
-			l.scale.z = thin
+			l.visible = open > 0.6 and away
