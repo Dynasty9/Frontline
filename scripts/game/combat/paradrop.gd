@@ -48,26 +48,30 @@ static func heaped() -> ArrayMesh:
 	var folds := FastNoiseLite.new()
 	folds.seed = 5
 	folds.frequency = 1.0
-	var at := func(ring: int, segment: int) -> Vector3:
-		var phi := float(segment % 64) / 64.0 * TAU
-		var r := float(ring) / 24.0
-		var rim := 0.9 * (1.0 + 0.3 * folds.get_noise_2d(cos(phi) * 1.3, sin(phi) * 1.3 + 9.0) + 0.12 * folds.get_noise_2d(cos(phi) * 6.0, sin(phi) * 6.0))
-		var p := Vector2(cos(phi), sin(phi)) * r * rim
-		# (long creases one way, short ones across them, low pockets of air)
+	var cells := 44
+	# (a square of cloth drawn round into a disc: no point all its folds run to)
+	var at := func(x: int, z: int) -> Vector3:
+		var u := float(x) / cells * 2.0 - 1.0
+		var v := float(z) / cells * 2.0 - 1.0
+		var p := Vector2(u * sqrt(1.0 - v * v * 0.5), v * sqrt(1.0 - u * u * 0.5))
+		var r := minf(p.length(), 1.0)
+		var way := p.normalized()
+		p *= 0.9 * (1.0 + r * (0.3 * folds.get_noise_2d(way.x * 1.3, way.y * 1.3 + 9.0) + 0.1 * folds.get_noise_2d(way.x * 6.0, way.y * 6.0)))
+		# (long creases one way, finer ones across them, low pockets of air)
 		var crease := 1.0 - absf(folds.get_noise_2d(p.x * 6.5 + p.y * 2.0, p.y * 2.2)) * 2.4
-		var fine := 1.0 - absf(folds.get_noise_2d(p.x * 5.0 + 70.0, p.y * 13.0 - p.x * 4.0)) * 2.4
+		var fine := 1.0 - absf(folds.get_noise_2d(p.x * 4.0 + 70.0, p.y * 11.0 - p.x * 4.0)) * 2.4
 		var pocket := 0.5 + folds.get_noise_2d(p.x * 1.6 + 40.0, p.y * 1.6)
-		var y := (0.03 + 0.12 * pow(clampf(crease, 0.0, 1.0), 3.0) + 0.05 * pow(clampf(fine, 0.0, 1.0), 2.0) + 0.16 * clampf(pocket, 0.0, 1.0)) * (1.0 - r * r * r)
+		var y := (0.03 + 0.06 * pow(clampf(crease, 0.0, 1.0), 2.0) + 0.03 * clampf(fine, 0.0, 1.0) + 0.13 * clampf(pocket, 0.0, 1.0)) * (1.0 - r * r * r)
 		y -= 0.09 * pow(r, 8.0)  # (its rim down on the ground, not hanging over it)
 		return Vector3(p.x, y, p.y)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for ring in 24:
-		for segment in 64:
-			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-				var v: Vector3 = at.call(ring + corner.x, segment + corner.y)
+	for x in cells:
+		for z in cells:
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var v: Vector3 = at.call(x + corner.x, z + corner.y)
 				# (darker down in the folds)
-				var tint := clampf(0.62 + v.y * 2.2, 0.6, 1.0)
+				var tint := clampf(0.62 + v.y * 2.6, 0.6, 1.0)
 				st.set_color(Color(tint, tint, tint))
 				st.add_vertex(v)
 	st.index()
@@ -461,5 +465,13 @@ class Canopy extends Node3D:
 		var k := Paradrop.CANOPY_R / 0.9
 		var breathe := 1.0 + 0.025 * sin(age * 2.3 + _ph)
 		_silk.scale = Vector3(k * lerpf(0.1, 1.0, open) * breathe, k * lerpf(1.7, 1.0, open), k * lerpf(0.1, 1.0, open) * breathe)
+		# (thin as cord from under the canopy: drawn thick enough to see from
+		# the command camera, they were white beams across his own eyes)
+		var cam := get_viewport().get_camera_3d()
+		var thin := 1.0
+		if cam:
+			thin = lerpf(0.2, 1.0, smoothstep(1.5, 12.0, cam.global_position.distance_to(man.global_position)))
 		for l in _lines:
 			l.visible = open > 0.6
+			l.scale.x = thin
+			l.scale.z = thin

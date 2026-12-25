@@ -17,7 +17,7 @@ extends RefCounted
 ## lies near the ground (GROUND_CLEAR) is a fold of the ground, a crater's rim,
 ## a trench's lip, the grass he lies in or a low wall: that is cover a man
 ## lies in, not a building that hides him, and the ground would otherwise
-## outline every man's boots. The ground's height comes from the landform's
+## outline every man's boots. Nor does the man beside him hide him. The ground's height comes from the landform's
 ## 4 m grid, as a small texture (set_ground).
 ##
 ## Men are drawn as one MultiMesh a pose (SoldierViewBatch: the baked distant
@@ -38,6 +38,8 @@ uniform vec3 ground_grid = vec3(0.0);
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float self_depth = 0.6;
 uniform float ground_clear = 1.3;
+uniform float comrade_height = 2.1;  // no taller than a man (m) ...
+uniform float comrade_near = 5.0;  // ... and as near as his squad stands
 
 void fragment() {
 	float depth = texture(depth_tex, SCREEN_UV).r;
@@ -58,7 +60,13 @@ void fragment() {
 		vec2 cell = (occluder.xz + ground_grid.x) * ground_grid.y + 0.5;
 		ground = texture(ground_height, cell / ground_grid.z).r;
 	}
-	if (occluder.y - ground < ground_clear) {
+	float above = occluder.y - ground;
+	if (above < ground_clear) {
+		discard;
+	}
+	// Behind the man next to him, who is no building: in a tight group the
+	// men behind shone in patches of their side's colour.
+	if (above < comrade_height && seen.z - VERTEX.z < comrade_near) {
 		discard;
 	}
 	// A flat wash, a little stronger at the edges where the shape turns away:
