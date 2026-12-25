@@ -68,13 +68,7 @@ jobs:
           key: web-native-${{ hashFiles('native/Cargo.lock', 'native/Cargo.toml', 'native/rust-toolchain.toml', 'native/src/**', 'tools/build_native.py', 'Dockerfile.web') }}
       - name: Build the browser's simulation extension
         if: steps.native.outputs.cache-hit != 'true'
-        run: |
-          docker build -f Dockerfile.web --target native -t frontline-native .
-          docker create --name native frontline-native
-          mkdir -p "$RUNNER_TEMP/native/src/bin"
-          docker cp native:/src/bin/native "$RUNNER_TEMP/native/src/bin/native"
-          docker cp native:/src/frontline_sim.gdextension "$RUNNER_TEMP/native/src/"
-          docker rm native
+        run: docker buildx build -f Dockerfile.web --target native-files --output "$RUNNER_TEMP/native" .
       - name: Build website and Godot viewer
         run: docker buildx build --load -f Dockerfile.web --build-context "native=$RUNNER_TEMP/native" -t frontline-web .
       - name: Validate nginx configuration
