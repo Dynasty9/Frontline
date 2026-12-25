@@ -26,12 +26,17 @@ func _bake(model: String, spec: Dictionary, sources: String) -> void:
 		push_error("%s: nothing read" % model)
 		return
 	var corners: PackedVector3Array = tris[0]
+	if spec.has("painted"):
+		_bake_painted(model, spec, corners, tris[2])
+		return
 	corners = _place(corners, spec)
 	var made := _made_of(corners, tris[1], spec)
 	var normals := _normals(corners, cos(deg_to_rad(float(spec.get("crease", 38.0)))))
 	var parts := {}
 	var line := ""
 	for name: String in spec["parts"]:
+		if name in spec.get("drop", []):
+			continue  # (wire too thin to come out whole: built in code)
 		var part := _part(corners, normals, made, name)
 		if part.is_empty():
 			continue
@@ -51,7 +56,63 @@ func _bake(model: String, spec: Dictionary, sources: String) -> void:
 	print("%s: %d triangles, %s to %s,%s%s" % [model, corners.size() / 3, box.position.snappedf(0.001), box.end.snappedf(0.001), line, "" if failed == OK else "  NOT SAVED"])
 
 
-## The file's triangles: [corners, a colour for each triangle].
+## An animal, which keeps its painted skin (assets/birds/*.jpg, laid out by
+## `uv`): facing -z and `length` long, its feet at the origin (`stand`: how far
+## back from the front they are, as a share of its length), tipped by `tip`
+## degrees; below `hip` its legs, each corner with how far it draws up into the body in flight.
+func _bake_painted(model: String, spec: Dictionary, corners: PackedVector3Array, uv: PackedVector2Array) -> void:
+	var turn := Basis(Vector3.UP, deg_to_rad(float(spec.get("turn", 0.0))))
+	var box := AABB(turn * corners[0], Vector3.ZERO)
+	for c in corners:
+		box = box.expand(turn * c)
+	var k := float(spec["length"]) / box.size.z
+	var at := Vector3(box.get_center().x, box.position.y, box.position.z + box.size.z * float(spec.get("stand", 0.5)))
+	var tip := Basis(Vector3.RIGHT, deg_to_rad(float(spec.get("tip", 0.0))))
+	var hip := float(spec.get("hip", -INF))
+	var placed := PackedVector3Array()
+	for c in corners:
+		placed.append(tip * ((turn * c - at) * k) + Vector3(0.0, float(spec.get("lift", 0.0)), 0.0))
+	var normals := _normals(placed, cos(deg_to_rad(float(spec.get("crease", 70.0)))))
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var t := PackedVector2Array()
+	var up := PackedFloat32Array()
+	var index := PackedInt32Array()
+	var known := {}
+	for i in placed.size():
+		var key := [placed[i].snappedf(0.0001), normals[i].snappedf(0.01), uv[i].snappedf(0.0005)]
+		if not known.has(key):
+			known[key] = v.size()
+			v.append(placed[i])
+			n.append(normals[i])
+			t.append(uv[i])
+			up.append(maxf(hip - placed[i].y, 0.0) * 1.5 if placed[i].z < float(spec.get("legs_before", INF)) else 0.0)
+		index.append(known[key])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_TEX_UV] = t
+	arrays[Mesh.ARRAY_INDEX] = index
+	var light := ImporterMesh.new()
+	light.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	light.generate_lods(60.0, 25.0, [])
+	var levels := [index]
+	for li in light.get_surface_lod_count(0):
+		levels.append(light.get_surface_lod_indices(0, li))
+	var baked := Resource.new()
+	baked.resource_name = model
+	baked.set_meta(&"skin", {"v": v, "n": n, "uv": t, "up": up, "levels": levels})
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://%s" % (spec["to"] as String).get_base_dir()))
+	ResourceSaver.save(baked, "res://%s" % spec["to"], ResourceSaver.FLAG_COMPRESS)
+	var size := AABB(v[0], Vector3.ZERO)
+	for c in v:
+		size = size.expand(c)
+	print("%s: painted, %s to %s, triangles %s" % [model, size.position.snappedf(0.001), size.end.snappedf(0.001), levels.map(func(l: PackedInt32Array) -> int: return l.size() / 3)])
+
+
+## The file's triangles: [corners, a colour for each triangle, where each
+## corner is on the picture].
 func _read(path: String) -> Array:
 	var state := GLTFState.new()
 	var doc := GLTFDocument.new()
@@ -60,6 +121,7 @@ func _read(path: String) -> Array:
 	var scene := doc.generate_scene(state)
 	var corners := PackedVector3Array()
 	var colours := PackedColorArray()
+	var spots := PackedVector2Array()
 	for node: Node in scene.find_children("*", "ImporterMeshInstance3D", true, false) + scene.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Variant = node.get("mesh")
 		var xf := Transform3D.IDENTITY
@@ -79,9 +141,10 @@ func _read(path: String) -> Array:
 			for t in range(0, index.size(), 3):
 				for k in 3:
 					corners.append(xf * v[index[t + k]])
+					spots.append(uv[index[t + k]])
 				colours.append(_colour(image, uv[index[t]], uv[index[t + 1]], uv[index[t + 2]]))
 	scene.free()
-	return [corners, colours]
+	return [corners, colours, spots]
 
 
 ## The middling colour of a triangle of the picture (a dozen points in it).
@@ -127,10 +190,13 @@ func _place(corners: PackedVector3Array, spec: Dictionary) -> PackedVector3Array
 		move = Vector3(-(left + right) * 0.5, -(low + high) * 0.5 + float(spec.get("bore", 0.0)) / k, -box.position.z - box.size.z * float(spec["grip"]) + 0.05 / k)
 	var out := PackedVector3Array()
 	var squeeze: Array = spec.get("shorten", [])  # [from z, share]: what's ahead of it drawn in
+	var legs: Array = spec.get("legs", [])  # [from y, share]: what's below it made that much taller
 	for c in corners:
 		var p := (turn * c + move) * k
 		if not squeeze.is_empty() and p.z < float(squeeze[0]):
 			p.z = float(squeeze[0]) + (p.z - float(squeeze[0])) * float(squeeze[1])
+		if not legs.is_empty() and p.y < float(legs[0]):
+			p.y = float(legs[0]) + (p.y - float(legs[0])) * float(legs[1])
 		out.append(p)
 	return out
 

@@ -10,6 +10,25 @@ mat3 ground_surface_basis(vec3 position) {
 	return mat3(across, -normalize(cross(across, up)), up);
 }
 
+// A height `bank` metres above the road shades it as a low ridge (world normal in and out).
+vec3 bank_relief(vec3 position, vec3 normal, float bank) {
+	vec3 dx = dFdx(position); vec3 dy = dFdy(position);
+	// (a triangle folded shut or seen edge-on has no face: normalising nothing
+	// gives a NaN, and one of those in the terrain's reflection capture turns
+	// every surface on the map black)
+	vec3 face = cross(dx, dy);
+	float area = length(face);
+	if (!(area > 1e-16)) {
+		return normal;
+	}
+	face /= area;
+	face *= sign(dot(face, normal));
+	vec3 r1 = cross(dy, face); vec3 r2 = cross(face, dx);
+	float det = dot(dx, r1);
+	vec3 gradient = sign(det) * (dFdx(bank) * r1 + dFdy(bank) * r2);
+	return normalize(normal - gradient / max(abs(det), 0.000001));
+}
+
 // Asphalt cracks along and across the way it was laid: town streets run on
 // the world's axes, so two families of lines, each stretched along one
 // axis, give long cracks down a street and shorter ones across it. They are

@@ -24,6 +24,9 @@ var _ms_coop: Button  # hosting the chosen mission for friends (hidden for one t
 var _ms_key := ""
 var perk_panel: HoldoutPerkPanel  # the Holdout perk trees
 var _ms_cards := {}
+var _ms_art: MissionArt  # the chosen mission's picture, at the panel's head
+var _ms_title: Label  # and its name over it
+var _ms_op: Label
 var _ms_detail: VBoxContainer
 var _music_on := false
 var _op_side := 0  # 0 Coalition, 1 Rebels, -1 observe
@@ -75,6 +78,8 @@ const SIDES := [
 const MOODS := [["random", "Random"], ["dawn", "Dawn"], ["day", "Midday"], ["golden", "Golden"], ["dusk", "Dusk"], ["night", "Night"],
 	["overcast", "Overcast"], ["hazy", "Hazy"], ["rain", "Rain"], ["rain_dusk", "Dusk rain"], ["rain_night", "Night rain"], ["snow", "Snow"]]
 const MOOD_ROW := 6
+const MISSION_MARGIN := 26.0  # the Missions panel's (_side_panel's), which its picture reaches across
+const MISSION_ART_H := 310.0  # how far down the panel the picture goes, faded out by its end
 const ITEM_W := 520.0  # the column's entries (and the rules beside its section names)
 
 
@@ -668,10 +673,11 @@ func _answer_tutorial(begin: bool) -> void:
 
 # --- missions ------------------------------------------------------------------------------
 
-## The missions: a row for each, the chosen one's briefing, and play it
-## alone or host it for friends.
+## The missions: the chosen one's picture and name across the head of the
+## panel, a row for each, its briefing, and play it alone or host it for friends.
 func _build_mission_panel() -> void:
-	ms_panel = _side_panel(1260, -320, 330)
+	ms_panel = _side_panel(1260, -370, 330)
+	_build_mission_head()
 	# (the simulation in standby lays out the mission whose briefing is open,
 	# and the menu's battle again once it's closed)
 	ms_panel.visibility_changed.connect(_hint_battle)
@@ -679,9 +685,12 @@ func _build_mission_panel() -> void:
 	v.add_theme_constant_override("separation", 0)
 	ms_panel.add_child(v)
 	v.add_child(UiKit.caps("Missions", 12, UiKit.ACCENT))
-	v.add_child(UiKit.spacer(18))
-	v.add_child(UiKit.header("Operations", "%d" % MissionList.playable().size()))
-	v.add_child(UiKit.spacer(4))
+	v.add_child(UiKit.spacer(46))
+	_ms_title = UiKit.caps("", 34, UiKit.TEXT, 700, 2)
+	v.add_child(_ms_title)
+	_ms_op = UiKit.mono_label("", 13, UiKit.TEXT)
+	v.add_child(_ms_op)
+	v.add_child(UiKit.spacer(8))
 	for m: Variant in MissionList.playable():
 		# the side it's fought from by its marker, the operation as a code
 		var op := String(m.op).to_upper().replace("OPERATION ", "OP ")
@@ -692,7 +701,7 @@ func _build_mission_panel() -> void:
 		v.add_child(card)
 		_ms_cards[key] = card
 	# the chosen mission's briefing: prose under a rule, then its facts
-	v.add_child(UiKit.spacer(26))
+	v.add_child(UiKit.spacer(14))
 	v.add_child(UiKit.header("Briefing"))
 	v.add_child(UiKit.spacer(10))
 	# (in a scroll, so a long briefing, or one picked while the panel shows,
@@ -724,6 +733,23 @@ func _build_mission_panel() -> void:
 	v.add_child(UiKit.actions(back, rest))
 
 
+## The picture across the panel's head, out to its edges, sinking into the ink
+## behind the first rows.
+func _build_mission_head() -> void:
+	var under := Control.new()
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ms_panel.add_child(under)
+	_ms_art = MissionArt.new()
+	_ms_art.down = true
+	_ms_art.stops = [Vector3(0, 1, 0.55), Vector3(0.2, 1, 0.8), Vector3(0.45, 1, 0.45), Vector3(0.6, 0.7, 0.35), Vector3(1, 0, 0.2)]
+	under.add_child(_ms_art)
+	_ms_art.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_ms_art.offset_left = -MISSION_MARGIN
+	_ms_art.offset_right = MISSION_MARGIN
+	_ms_art.offset_top = -MISSION_MARGIN
+	_ms_art.offset_bottom = MISSION_ART_H - MISSION_MARGIN
+
+
 func _open_missions() -> void:
 	_close_panels()
 	if ms_panel == null:
@@ -742,6 +768,9 @@ func _pick_mission(key: String) -> void:
 	for c in _ms_detail.get_children():
 		c.queue_free()
 	var m := MissionList.find(key)
+	_ms_art.show_picture(MissionArt.path_of(_mission_options()))
+	_ms_title.text = String(m.title)
+	_ms_op.text = String(m.op).to_upper()
 	if _ms_coop:
 		_ms_coop.visible = not bool(m.get("solo", false))  # (the tutorial is for one)
 	var bl := UiKit.label(String(m.blurb), 15, UiKit.TEXT, 500)

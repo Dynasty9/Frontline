@@ -29,6 +29,9 @@ extends Node
 ## step up once too), DONE.
 
 enum { OFF, LOWER, TUNE, DONE }
+## The kinds of graphics chip, numbered as RenderingDevice.DEVICE_TYPE_* are
+## (a browser has no RenderingDevice to name: GpuPasses).
+enum Chip { OTHER, INTEGRATED, DISCRETE, VIRTUAL, CPU }
 
 ## Frames timed at a stretch (or as many as come in SAMPLE_S seconds, a slow
 ## computer's few: at least SAMPLE_MIN), and the frame rate the drawing must hold.
@@ -85,11 +88,10 @@ static func forced() -> bool:
 	return OS.has_environment("FL_TUNER")
 
 
-## The preset to start on, from the graphics chip's kind (RenderingDevice
-## DEVICE_TYPE_*), its name, how many pixels the screen has, and the renderer.
+## The preset to start on, from the graphics chip's kind (Chip), its name, how many pixels the screen has, and the renderer.
 static func guess(kind: int, adapter: String, pixels: int, method: String) -> String:
 	var dense := pixels >= 3_500_000  # (a Retina laptop, a 1440p monitor or more)
-	if method == "gl_compatibility" or kind == RenderingDevice.DEVICE_TYPE_CPU:
+	if method == "gl_compatibility" or kind == Chip.CPU:
 		return "low"
 	var a := adapter.to_lower()
 	if "apple" in a:
@@ -101,11 +103,11 @@ static func guess(kind: int, adapter: String, pixels: int, method: String) -> St
 			return "medium"
 		return "low" if dense else "medium"
 	match kind:
-		RenderingDevice.DEVICE_TYPE_DISCRETE_GPU:
+		Chip.DISCRETE:
 			return "high"
-		RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
+		Chip.INTEGRATED:
 			return "low" if dense else "medium"
-		RenderingDevice.DEVICE_TYPE_VIRTUAL_GPU:
+		Chip.VIRTUAL:
 			return "low"
 	return "medium"
 

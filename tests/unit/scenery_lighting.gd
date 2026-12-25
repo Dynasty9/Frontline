@@ -13,8 +13,6 @@ func test_scenery_lighting_shader_resolves_the_active_map_dimensions() -> void:
 		await check_river_continuation()
 		await check_height_edges()
 	Sfx._ensure()
-	while Music._task >= 0:
-		await get_tree().process_frame
 
 func check_coastal_buffer() -> void:
 	var view := SubViewport.new()

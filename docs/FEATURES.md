@@ -2984,12 +2984,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   sideways, up and a little roll, so a grenade nudges and a heavy shell close by throws the view about, and it dies
   away quickly. The ground wave arrives with the bang (`shake(amount, delay)`), a heavy shell is felt further off
   than a light one, and the jolt is scaled to the camera's height so it reads the same at any zoom.
-- Music (`music.gd`), synthesised at run time: a small orchestra (strings, low strings, horns, a wordless
-  choir, piano, timpani, a war drum, a snare) rendered into samples at start-up and played by a sequencer through a
-  hall reverb. The menu has a theme in D minor (piano, then the horn's tune over a parade snare, then the strings).
-  In battle the score is in layers that follow the fighting: a quiet bed of strings and a few piano notes while
-  it's calm, then low strings driving eighths, drums, and horns as it heats up; in a long lull it rests and
-  leaves the battlefield to the wind. Victory and defeat each get a short sting.
+- Music (`music.gd`): recorded orchestral pieces (`assets/audio/music/`), one at a time, crossfaded. The menu has a
+  theme for piano, solo horn and strings. A battle plays quiet pieces while little is happening and combat pieces once
+  the fighting is hot; it goes back to the quiet ones when the fighting dies down or a combat piece has played
+  through, and between quiet pieces it rests and leaves the battlefield to the wind. Victory and defeat each have a
+  short piece of their own.
 - Separate volumes for music, effects, ambience and the interface (Settings > Audio).
 - Art direction: minimal modern-military hard-surface. Every box is chamfered so its edges catch the light; the
   palette is muted (low-contrast camo at a realistic scale, near-solid vehicle paint, parkerized gunmetal, faded
