@@ -36,7 +36,7 @@ void vertex() {
 			// a flash is so bright it still twinkles a few pixels wide from far
 			// off, however small it really is
 			float px = length(o - cam) * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-			float rad = max(prm.x, px * 3.0);
+			float rad = max(prm.x, px * 1.5);
 			v_k *= mix(1.0, clamp(prm.x / rad, 0.0, 1.0), 0.5);
 			vec2 q = vec2(UV.x - 0.5, 0.5 - UV.y) * 2.0 * rad * (0.85 + 0.35 * u);
 			q = vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a));
