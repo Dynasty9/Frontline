@@ -40,13 +40,13 @@ def main():
     twig(marks, rng, 380, 990, -0.36, 560, 12, 1)
     twig(marks, rng, 388, 980, 0.36, 540, 12, 1)
     alpha = Image.new("L", (SIZE[0] * FINE, SIZE[1] * FINE), 0)
-    tone = Image.new("RGB", alpha.size, (92, 78, 66))
+    tone = Image.new("RGB", alpha.size, (88, 79, 68))
     ink, paint = ImageDraw.Draw(alpha), ImageDraw.Draw(tone)
     for depth, x0, y0, x1, y1, w in sorted(marks, key=lambda m: -m[0]):
         line = [x0 * FINE, y0 * FINE, x1 * FINE, y1 * FINE]
         wide = int(w * FINE)
         shade = rng.uniform(0.85, 1.12)
-        base = [(96, 82, 69), (92, 76, 63), (98, 74, 60), (104, 74, 60)][depth]
+        base = [(92, 84, 73), (88, 79, 68), (88, 77, 65), (90, 77, 64)][depth]
         ink.line(line, fill=255, width=wide)
         paint.line(line, fill=tuple(int(c * shade) for c in base), width=wide + 6 * FINE)
         r = wide / 2
