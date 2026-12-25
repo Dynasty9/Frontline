@@ -8,6 +8,10 @@ extends Node
 ## wind, and a whole combat piece by a breather, so a long fight isn't scored at
 ## full strength from end to end. Victory and defeat each have a piece of their
 ## own, played once.
+##
+## The website's build leaves the recordings out of the game, which a visitor
+## downloads whole before it starts, and serves them beside it: there each piece
+## is fetched when it's first wanted, and kept (.github/scripts/viewer_build.py).
 
 const DIR := "res://assets/audio/music/"
 ## What each mood can play, and each piece's level in dB. The recordings come at
@@ -25,6 +29,7 @@ const TAIL := 3.0  # a piece fades out over its last seconds, since not all of t
 const MENU_REST := 6.0  # silence before the theme comes round again
 const CALM_REST := Vector2(25.0, 50.0)
 const BREATHER := 45.0
+const FETCH_AGAIN := 30.0  # silence before a piece that didn't arrive is asked for again
 
 ## Combat music starts above the first and stops below the second, so fighting
 ## that comes and goes doesn't flick it on and off; nor does it stop before it
@@ -42,7 +47,10 @@ var _cue := ""  # what was asked for: "menu", "battle", "victory", "defeat", or 
 var _mood := ""  # the kind of piece playing for it: in battle "calm" or "combat", else the cue
 var _piece := ""
 var _last_of := {}  # mood -> the piece it played last
-var _loading := ""  # the piece on its way from the disk
+var _loading := ""  # the piece on its way from the disk, or from the website
+var _site := ""  # where the website keeps the recordings its build leaves out
+var _fetching := {}  # piece -> true while it's on its way from there
+var _fetched := {}  # piece -> its stream, once here
 var _left := 0.0  # seconds left of the piece, up to its tail
 var _rest := 0.0  # seconds of silence left before the next piece
 var _breather := 0.0  # seconds before combat music may come back
@@ -94,6 +102,8 @@ func _ready() -> void:
 		d.player.bus = &"Music"
 		add_child(d.player)
 		_decks.append(d)
+	if OS.has_feature("web"):
+		_site = str(JavaScriptBridge.eval("new URL('music/', location.href).href"))
 	_battle_on = bool(Settings.get_v("battle_music"))
 	Settings.changed.connect(_on_settings)
 	_rng.randomize()
@@ -213,21 +223,53 @@ func _play(mood: String, fade_out: float) -> void:
 	_rest = 0.0
 	# read on a worker, so a battle doesn't stop for it
 	_loading = _piece
-	ResourceLoader.load_threaded_request(_path(_piece))
+	if _shipped(_piece):
+		ResourceLoader.load_threaded_request(_path(_piece))
+	elif not _fetched.has(_piece) and not _fetching.has(_piece):
+		_fetch(_piece)
 
 
 func _start_loaded() -> void:
-	if _loading == "" or ResourceLoader.load_threaded_get_status(_path(_loading)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	if _loading == "" or _fetching.has(_loading):
 		return
-	var stream: AudioStream = ResourceLoader.load_threaded_get(_path(_loading))
+	var stream: AudioStream = _fetched.get(_loading)
+	if _shipped(_loading):
+		if ResourceLoader.load_threaded_get_status(_path(_loading)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		stream = ResourceLoader.load_threaded_get(_path(_loading))
 	_loading = ""
 	if stream == null:
 		_piece = ""
+		# (too late for an ending, but the menu's and a battle's can try again)
+		if _cue == "menu" or _cue == "battle":
+			_rest = FETCH_AGAIN
 		return
 	_live = 1 - _live
 	_left = stream.get_length() - TAIL
 	var db: float = PIECES[_mood][_piece]
 	_decks[_live].start(stream, db, float(FADE_IN.get(_mood, 0.0)))
+
+
+## Whether this build carries the recording itself.
+func _shipped(piece: String) -> bool:
+	return _site == "" or ResourceLoader.exists(_path(piece))
+
+
+## Downloads a recording from beside the browser build.
+func _fetch(piece: String) -> void:
+	_fetching[piece] = true
+	var request := HTTPRequest.new()
+	# A browser unpacks the reply itself. Asked to, the game would try again.
+	request.accept_gzip = false
+	add_child(request)
+	request.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+		if result == HTTPRequest.RESULT_SUCCESS and code == 200:
+			_fetched[piece] = AudioStreamMP3.load_from_buffer(body)
+		_fetching.erase(piece)
+		request.queue_free())
+	if request.request(_site + piece + ".mp3") != OK:
+		_fetching.erase(piece)
+		request.queue_free()
 
 
 func _path(piece: String) -> String:
