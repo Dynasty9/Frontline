@@ -70,9 +70,8 @@ const GLASS := [Vector2(-0.0065, 0.0152), Vector2(0.0065, 0.0152), Vector2(0.009
 const GLASS_Z := -0.12
 ## The burning gas at the muzzle as it looks from behind (on black, to be added
 ## to what's there), and the smoke after it (white, as thick as its alpha).
-const FLAMES: Array[Texture2D] = [preload("res://assets/vfx/gun/flash_0.png"), preload("res://assets/vfx/gun/flash_1.png"),
-	preload("res://assets/vfx/gun/flash_2.png")]
-const SMOKE: Array[Texture2D] = [preload("res://assets/vfx/gun/smoke_0.png"), preload("res://assets/vfx/gun/smoke_1.png")]
+var _flames: Array[Texture2D] = []
+var _smokes: Array[Texture2D] = []
 const EJECT := Vector3(0.024, 0.055, -0.06)  # the port the empty cases leave by
 const BRASS := 8
 const WISPS := 6
@@ -105,6 +104,8 @@ static func make(team: int, weapon: String, look: SkinnedRifleman = null, host: 
 func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> void:
 	rig = Node3D.new()
 	rig.scale = Vector3.ONE * SCALE
+	_flames = [Pictures.of("res://assets/vfx/gun/flash_0.png"), Pictures.of("res://assets/vfx/gun/flash_1.png"), Pictures.of("res://assets/vfx/gun/flash_2.png")]
+	_smokes = [Pictures.of("res://assets/vfx/gun/smoke_0.png"), Pictures.of("res://assets/vfx/gun/smoke_1.png")]
 	add_child(rig)
 	gun = Node3D.new()
 	rig.add_child(gun)
@@ -145,7 +146,7 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	fm.albedo_color = Color(2.4, 2.2, 2.0)  # (brighter than white: it's fire, seen against daylight)
-	fm.albedo_texture = FLAMES[0]
+	fm.albedo_texture = _flames[0]
 	flash.material_override = fm
 	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flash.position = muzzle + Vector3(0.0, 0.0, -0.05)
@@ -322,7 +323,7 @@ func _make_smoke() -> void:
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_texture = SMOKE[i % SMOKE.size()]
+		m.albedo_texture = _smokes[i % _smokes.size()]
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visible = false
@@ -379,7 +380,7 @@ func fired(jump := 1.0, aim := 0.0) -> void:
 	_heat = minf(1.0, _heat + 0.09)
 	flash.rotation.z = fmod(flash.rotation.z + 1.3, TAU)
 	flash.scale = Vector3.ONE * (0.85 + 0.3 * absf(off)) * lerpf(1.0, 0.62, aim)
-	(flash.material_override as StandardMaterial3D).albedo_texture = FLAMES[_rounds % FLAMES.size()]
+	(flash.material_override as StandardMaterial3D).albedo_texture = _flames[_rounds % _flames.size()]
 	_brass_i = (_brass_i + 1) % BRASS
 	var out := _brass[_brass_i]
 	out.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), EJECT)
