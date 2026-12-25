@@ -35,6 +35,8 @@ const LOT_D := 14.5  # lot depth
 ## back. Cars park there and the traffic gets by; the side streets have no
 ## room for it.
 const PARK_LANE := 2.2
+# The bits of a junction's arms, in order.
+const JUNCTION_ARMS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 ## Nests on the country power poles: at most this many on a map, on about
 ## this many poles in a hundred of those out in the open country, this far
 ## from the town's middle and a village's, and this far apart.
@@ -303,7 +305,12 @@ func streetscape() -> void:
 			# (as wide across x as the street running along z, and the other way)
 			var jx := maxf(_arm(p, Vector3.BACK) if dirs.has(Vector2i(0, 1)) else 0.0, _arm(p, Vector3.FORWARD) if dirs.has(Vector2i(0, -1)) else 0.0)
 			var jz := maxf(_arm(p, Vector3.RIGHT) if dirs.has(Vector2i(1, 0)) else 0.0, _arm(p, Vector3.LEFT) if dirs.has(Vector2i(-1, 0)) else 0.0)
-			_d("junction", p, 0.0, Vector3((ROAD_HW + jx) * 2.0 + 0.1, 0.02, (ROAD_HW + jz) * 2.0 + 0.1))
+			# (and in its height which ways a street runs off it: Decor)
+			var arms := 0
+			for i in 4:
+				if dirs.has(JUNCTION_ARMS[i]):
+					arms += 1 << i
+			_d("junction", p, 0.0, Vector3((ROAD_HW + jx) * 2.0 + 0.1, arms + 0.02, (ROAD_HW + jz) * 2.0 + 0.1))
 		for sx: int in [-1, 1]:
 			for sz: int in [-1, 1]:
 				var hx: bool = dirs.has(Vector2i(sx, 0))
