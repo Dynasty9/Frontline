@@ -974,20 +974,26 @@ func recompute_all() -> void:
 		h._weight = (h.grid as NavRaster).weight.duplicate()
 
 
-## A fire takes hold (d = 1) or goes out (d = -1) over the ground within r
-## of p: routes planned from now on go round it.
-func stamp_heat(p: Vector3, r: float, d: int) -> void:
+## The cells within r of p.
+func cells_within(p: Vector3, r: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
 	var c := cell_of(p)
 	var ri := int(ceil(r))
 	for z in range(maxi(0, c.y - ri), mini(N, c.y + ri + 1)):
 		for x in range(maxi(0, c.x - ri), mini(N, c.x + ri + 1)):
-			if Vector2(x + 0.5 - H - p.x, z + 0.5 - H - p.z).length() > r:
-				continue
-			var idx := z * N + x
-			var was := heat[idx] > 0
-			heat[idx] = clampi(heat[idx] + d, 0, 255)
-			if (heat[idx] > 0) != was:
-				_recompute(idx)
+			if Vector2(x + 0.5 - H - p.x, z + 0.5 - H - p.z).length() <= r:
+				out.append(z * N + x)
+	return out
+
+
+## One more fire (d = 1) or one fewer (d = -1) burns too close to stand in a
+## cell: men's routes go well round it if there's any way round at all, and
+## drivers would rather not (Fires._heat_up).
+func heat_cell(idx: int, d: int) -> void:
+	var was := heat[idx] > 0
+	heat[idx] = clampi(heat[idx] + d, 0, 255)
+	if (heat[idx] > 0) != was:
+		_recompute(idx)
 
 
 func _nearest_free(g: NavRaster, c: Vector2i, radius := 9) -> Vector2i:

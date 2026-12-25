@@ -12,6 +12,15 @@ var world: World
 var team := 0
 var expand_t := 150.0  # when the next FOB may go down
 var obstacle_t := 240.0  # when the next wire, mines or tank traps go out
+## This look's plan, worked through over the ticks after it (carry_on), with
+## how far that has got: the next thing on it, how much of that has been
+## looked for, and what's been found and is still to be put down.
+var _plan := []
+var _next := 0
+var _tried := 0
+var _dock_best := []
+var _site := []  # [kind, where, facing]
+var _line := []  # a trench line's pieces
 
 
 func _init(commander: CommanderAI) -> void:
@@ -20,26 +29,70 @@ func _init(commander: CommanderAI) -> void:
 	team = commander.team
 
 
-func tick(sqs: Array) -> void:
-	var r := world.rules
-	var fobs: Array = r.fobs(team)
+## A look at the bases: keeps the sites staffed and draws up what to build
+## next. carry_on does the building.
+func look(sqs: Array) -> void:
+	_plan = []
+	_next = 0
+	_tried = 0
+	_site = []
+	_line = []
+	var fobs: Array = world.rules.fobs(team)
 	if fobs.is_empty():
 		return
+	var engs := _engineers(sqs)
+	var unfinished := _staff_sites(engs)
+	if engs.is_empty() or unfinished >= 2:
+		return
+	var sup: int = world.rules.supply_total(team)  # (spending draws on every FOB: see Rules.spend)
+	var t := world.time
+	# (new ground, then a dock, come before anything at the bases there are)
+	if t > expand_t and sup > 300 and fobs.size() < 3 + int(MapDims.HALF / 128.0):  # (more ground, more bases)
+		_plan.append([EXPAND])
+	if NavalAI.dock_wanted(ai, sup):
+		_plan.append([DOCK])
+	_plan.append_array(_build_plan(fobs, fobs[0], ai._front_fob(), sup, t))
+
+
+const EXPAND := "expand"
+const DOCK := "dock"
+const SPOTS := 7  # places tried in a tick, of a building's SPOTS_TRIED
+const SPOTS_TRIED := 20
+const SHORE_SPOTS := 24  # and along the shore for a dock
+const TRENCHES := 1  # pieces of a trench line put down in a tick (1 ms each)
+
+
+## The next step of the plan, a tick each: a look for somewhere to put one
+## thing on it, or putting down what the last step found. True once there's no
+## more to do: something has been put down, or nothing can be. (A look and the
+## building it ended in were 5 to 7 ms of one tick, the commander's worst.)
+func carry_on(sqs: Array) -> bool:
+	var engs := _engineers(sqs)
+	if engs.is_empty():
+		return true
+	if not _site.is_empty():
+		place(String(_site[0]), _site[1], float(_site[2]), engs)
+		return true
+	if not _line.is_empty():
+		_dig_on(engs)
+		return _line.is_empty()
+	var sup: int = world.rules.supply_total(team)
+	while _next < _plan.size():
+		var p: Array = _plan[_next]
+		_next += 1
+		if p.size() > 1 and not is_instance_valid(p[1]):
+			continue  # (it has gone since)
+		if _look_for(p, sup):
+			return false
+	return true
+
+
+func _engineers(sqs: Array) -> Array:
 	var engs := []
 	for sq: Variant in sqs:
 		if ai._is_engineer_squad(sq):
 			engs.append(sq)
-	var unfinished := _staff_sites(engs)
-	if engs.is_empty() or unfinished >= 2:
-		return
-	var sup: int = r.supply_total(team)  # (spending draws on every FOB: see Rules.spend)
-	var main: Structure = fobs[0]
-	var front := ai._front_fob()
-	var t := world.time
-	var plan := _build_plan(fobs, main, front, sup, t)
-	if _expand(fobs, sup, t, engs):
-		return
-	_carry_out(plan, sup, engs)
+	return engs
 
 
 ## What's held back for the next FOB while one is due (more bases mean more
@@ -142,56 +195,65 @@ func _build_plan(fobs: Array, main: Structure, front: Structure, sup: int, t: fl
 	return plan
 
 
-## Another FOB on new ground, or a dock, when it's time: true if one was put down.
-func _expand(fobs: Array, sup: int, t: float, engs: Array) -> bool:
-	if t > expand_t and sup > 300 and fobs.size() < 3 + int(MapDims.HALF / 128.0):  # (more ground, more bases)
-		var spot := _expansion_spot()
-		if spot != Vector3.INF:
-			expand_t = t + ai.expand_mult * ai.rng.randf_range(120.0, 200.0)
-			place("fob", spot, Defs.yaw_of(ai._enemy_dir()), engs)
-			return true
-		expand_t = t + 30.0
-	if NavalAI.dock_wanted(ai, sup):
-		var ds := NavalAI.dock_spot(ai)
-		if not ds.is_empty():
-			place("dock", ds[0], ds[1], engs)
-			return true
-	return false
-
-
-## Puts down the first thing on the plan that can be afforded and has room.
-func _carry_out(plan: Array, sup: int, engs: Array) -> void:
-	for p: Variant in plan:
-		if p[0] == "trench_line":
-			if sup > 150 + fob_reserve() and _dig_line(p[1], float(p[2]), engs):
-				return
-			continue
-		if p[0] == "camo_net_over":
+## Looks for somewhere to put the thing on the plan `p` is, if it can be
+## afforded: into _site or _line. False if there was no call to look (so the
+## next can be looked at in the same tick).
+func _look_for(p: Array, sup: int) -> bool:
+	match String(p[0]):
+		EXPAND:
+			var spot := _expansion_spot()
+			if spot == Vector3.INF:
+				expand_t = world.time + 30.0
+			else:
+				expand_t = world.time + ai.expand_mult * ai.rng.randf_range(120.0, 200.0)
+				_site = ["fob", spot, Defs.yaw_of(ai._enemy_dir())]
+		DOCK:
+			_look_along_shore()
+		"trench_line":
+			if sup <= 150 + fob_reserve():
+				return false
+			_mark_line(p[1], float(p[2]))
+		"camo_net_over":
+			if sup <= int(Defs.BUILDINGS.camo_net.cost) + 60 + fob_reserve():
+				return false
 			var under: Structure = p[1]
-			if sup > int(Defs.BUILDINGS.camo_net.cost) + 60 + fob_reserve() and world.placement_error(team, "camo_net", under.position, under.yaw) == "":
+			if world.placement_error(team, "camo_net", under.position, under.yaw) == "":
 				world.stat("ai_camo_net")
-				place("camo_net", under.position, under.yaw, engs)
-				return
-			continue
-		var def: Dictionary = Defs.BUILDINGS[p[0]]
-		if not team in def.teams or sup < int(def.cost) + 40 + fob_reserve():
-			continue
-		var anchor: Structure = p[1]
-		if anchor == null:
-			continue
-		var pos := _find_spot(String(p[0]), anchor.position, float(p[2]), float(p[3]))
-		if pos != Vector3.INF:
-			# square to the front like everything else on the build grid
-			var yaw := TrenchNet.snap_yaw(Defs.yaw_of(ai._enemy_dir()))
-			place(String(p[0]), pos, yaw, engs)
-			return
+				_site = ["camo_net", under.position, under.yaw]
+		_:
+			var def: Dictionary = Defs.BUILDINGS[p[0]]
+			if not team in def.teams or sup < int(def.cost) + 40 + fob_reserve():
+				return false
+			var anchor: Structure = p[1]
+			var pos := _find_spot(String(p[0]), anchor.position, float(p[2]), float(p[3]))
+			if pos != Vector3.INF:
+				# square to the front like everything else on the build grid
+				_site = [String(p[0]), pos, TrenchNet.snap_yaw(Defs.yaw_of(ai._enemy_dir()))]
+			elif _tried < SPOTS_TRIED:
+				_next -= 1  # (the rest of the places to try, next tick)
+				return true
+			_tried = 0
+	return true
 
 
-## A zig-zag fire trench across the FOB's front, and a communication trench
-## running back from its middle.
-func _dig_line(f: Structure, dist: float, engs: Array) -> bool:
-	if f == null:
-		return false
+## A stretch of our shore looked over for the dock; the best place on all of
+## it once that's done.
+func _look_along_shore() -> void:
+	if _tried == 0:
+		_dock_best = []
+	_dock_best = NavalAI.dock_spot(ai, _tried, SHORE_SPOTS, _dock_best)
+	_tried += SHORE_SPOTS
+	if _tried < NavalAI.shore_spots():
+		_next -= 1
+		return
+	_tried = 0
+	if not _dock_best.is_empty():
+		_site = ["dock", _dock_best[0], _dock_best[1]]
+
+
+## Marks out a zig-zag fire trench across the FOB's front, and a communication
+## trench running back from its middle, where there's room for a line at all.
+func _mark_line(f: Structure, dist: float) -> void:
 	var fwd := ai._enemy_dir()
 	var side := fwd.cross(Vector3.UP)
 	var c := f.position + fwd * (dist + ai.rng.randf_range(-2.0, 3.0))
@@ -201,19 +263,28 @@ func _dig_line(f: Structure, dist: float, engs: Array) -> bool:
 		if world.placement_error(team, "trench", it[0], it[1]) == "":
 			items.append(it)
 	if items.size() < 3:
-		return false
+		return
 	var mid := TrenchNet.snap_pos(c)
 	for it: Variant in TrenchNet.layout(mid, mid - fwd * (dist - 8.0), false, 6.0, 2):
 		if world.placement_error(team, "trench", it[0], it[1]) == "":
 			items.append(it)
+	_line = items
+
+
+## The next pieces of the line marked out, from its far end back: each order
+## sets the diggers on the first piece in it, so the last leaves them at the
+## head of the line.
+func _dig_on(engs: Array) -> void:
+	var c: Vector3 = _line[0][0]
 	var best: Squad = null
 	for sq: Variant in engs:
 		if CommanderBridges.blowing(sq) and engs.size() > 1:
 			continue  # (rigging a bridge: another team digs)
 		if best == null or Defs.flat(sq.centroid() - c).length() < Defs.flat(best.centroid() - c).length():
 			best = sq
-	ai._cmd({"t": "build_many", "kind": "trench", "items": items, "squads": [best.sid] if best else []})
-	return true
+	var from := maxi(0, _line.size() - TRENCHES)
+	ai._cmd({"t": "build_many", "kind": "trench", "items": _line.slice(from), "squads": [best.sid] if best else []})
+	_line.resize(from)
 
 
 func _count_near(f: Structure, kind: String, r: float) -> int:
@@ -241,10 +312,12 @@ func place(kind: String, pos: Vector3, yaw: float, engs: Array) -> void:
 	ai._cmd({"t": "build", "kind": kind, "pos": pos, "yaw": yaw, "squads": [best.sid] if best else []})
 
 
+## A place for a `kind` between rmin and rmax of `center`, or INF: SPOTS places
+## are tried, going on from the last call's (_tried).
 func _find_spot(kind: String, center: Vector3, rmin: float, rmax: float) -> Vector3:
 	var fwd := ai._enemy_dir()
 	# machine guns go into the trench line when there is one: a bay facing the enemy
-	if kind in ["mg_nest", "hmg_nest"]:
+	if _tried == 0 and kind in ["mg_nest", "hmg_nest"]:
 		var cands := []
 		for st: Variant in world.structures_near(center, rmax + 6.0):
 			if st.skind == StructureKind.TRENCH and st.team == team and st.built and absf(Defs.dir_of(st.yaw).dot(fwd)) < 0.5:
@@ -261,7 +334,8 @@ func _find_spot(kind: String, center: Vector3, rmin: float, rmax: float) -> Vect
 					break
 			if not taken and world.placement_error(team, kind, spot.pos, float(spot.yaw)) == "":
 				return spot.pos
-	for i in 20:
+	for i in mini(SPOTS, SPOTS_TRIED - _tried):
+		_tried += 1
 		var a := ai.rng.randf_range(-PI, PI)
 		if kind in ["sandbags", "hesco", "barricade", "ammo_cache", "mg_nest", "hmg_nest", "wire", "mines", "tank_trap", "watchtower", "trench", "bunker", "at_post"] or rmin >= 40.0:
 			a = ai.rng.randf_range(-1.1, 1.1)
