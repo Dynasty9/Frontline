@@ -14,6 +14,9 @@
 			float m_sky = clamp((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0, 1.0);
 			float m_lum = dot(ALBEDO, vec3(0.3, 0.59, 0.11));
 			vec3 m_keyed = man_key * (m_lum / max(dot(man_key, vec3(0.3, 0.59, 0.11)), 0.01));
+			// (no channel far above his cloth's own: under a gold evening sky the
+			// Coalition's blue shone as if lit from inside)
+			m_keyed = min(m_keyed, vec3(m_lum * 1.6));
 			ALBEDO = mix(ALBEDO, m_keyed, m_far * (0.4 + 0.5 * m_sky));
 		}
 	}

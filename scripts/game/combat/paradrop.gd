@@ -37,6 +37,45 @@ static func is_drop(kind: String) -> bool:
 	return Defs.SUPPORT.get(kind, {}).has("drop")
 
 
+static var _heap: ArrayMesh
+
+
+## A canopy down on the ground: the silk in folds and pockets of air, its rim
+## ragged where it fell over itself (radius 0.9, as FlareViews.canopy).
+static func heaped() -> ArrayMesh:
+	if _heap:
+		return _heap
+	var folds := FastNoiseLite.new()
+	folds.seed = 5
+	folds.frequency = 1.0
+	var at := func(ring: int, segment: int) -> Vector3:
+		var phi := float(segment % 64) / 64.0 * TAU
+		var r := float(ring) / 24.0
+		var rim := 0.9 * (1.0 + 0.3 * folds.get_noise_2d(cos(phi) * 1.3, sin(phi) * 1.3 + 9.0) + 0.12 * folds.get_noise_2d(cos(phi) * 6.0, sin(phi) * 6.0))
+		var p := Vector2(cos(phi), sin(phi)) * r * rim
+		# (long creases one way, short ones across them, low pockets of air)
+		var crease := 1.0 - absf(folds.get_noise_2d(p.x * 6.5 + p.y * 2.0, p.y * 2.2)) * 2.4
+		var fine := 1.0 - absf(folds.get_noise_2d(p.x * 5.0 + 70.0, p.y * 13.0 - p.x * 4.0)) * 2.4
+		var pocket := 0.5 + folds.get_noise_2d(p.x * 1.6 + 40.0, p.y * 1.6)
+		var y := (0.03 + 0.12 * pow(clampf(crease, 0.0, 1.0), 3.0) + 0.05 * pow(clampf(fine, 0.0, 1.0), 2.0) + 0.16 * clampf(pocket, 0.0, 1.0)) * (1.0 - r * r * r)
+		y -= 0.09 * pow(r, 8.0)  # (its rim down on the ground, not hanging over it)
+		return Vector3(p.x, y, p.y)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring in 24:
+		for segment in 64:
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+				var v: Vector3 = at.call(ring + corner.x, segment + corner.y)
+				# (darker down in the folds)
+				var tint := clampf(0.62 + v.y * 2.2, 0.6, 1.0)
+				st.set_color(Color(tint, tint, tint))
+				st.add_vertex(v)
+	st.index()
+	st.generate_normals()
+	_heap = st.commit()
+	return _heap
+
+
 ## A transport on a drop run (alive, whoever's it is).
 static func is_plane(e: Variant) -> bool:
 	return e is Projectile and (e as Projectile).drop != "" and not (e as Projectile).gone
@@ -347,6 +386,7 @@ class Canopy extends Node3D:
 	var _lines: Array[MeshInstance3D] = []
 	var _ph := 0.0
 	var _sink_from := Vector3.ZERO
+	var _heaped := false
 
 	static func make(s: Soldier) -> Canopy:
 		var c := Canopy.new()
@@ -393,14 +433,22 @@ class Canopy extends Node3D:
 			return
 		# spilled: it sinks, sliding off downwind, and goes flat on the ground
 		var k := Paradrop.CANOPY_R / 0.9
-		var at := _sink_from + Fires.WIND * minf(down_t, 2.0) * 1.6
+		# (well clear of him: it lay round his feet like a lid)
+		var at := _sink_from + Fires.WIND * minf(down_t, 2.6) * 2.2
 		var floor_y: float = world.ground_y(at) + 0.12
 		at.y = maxf(_sink_from.y - 3.6 * down_t, floor_y)
 		var flat := clampf((at.y - floor_y) / Paradrop.LINE, 0.0, 1.0)
 		_hang.global_transform = Transform3D(Basis.IDENTITY, at)
 		_silk.position = Vector3.ZERO
 		var gone_k := clampf((Paradrop.LINGER - down_t) / 1.5, 0.0, 1.0)
-		_silk.scale = Vector3(k * lerpf(1.12, 0.9, flat), k * lerpf(0.1, 0.75, flat), k * lerpf(1.12, 0.9, flat)) * gone_k
+		if flat < 0.25 and not _heaped:
+			_heaped = true
+			_silk.mesh = Paradrop.heaped()
+		if _heaped:
+			var settle := k * lerpf(0.72, 0.8, flat / 0.25)
+			_silk.scale = Vector3(settle, k * lerpf(0.45, 1.6, flat / 0.25), settle) * gone_k
+		else:
+			_silk.scale = Vector3(k * lerpf(0.74, 0.9, flat), k * 0.75, k * lerpf(0.74, 0.9, flat)) * gone_k
 
 	func _follow(dt: float) -> void:
 		age += dt
