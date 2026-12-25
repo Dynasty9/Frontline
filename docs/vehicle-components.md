@@ -181,8 +181,7 @@ simple, ordered and nondegenerate; curved surfaces need explicit subdivisions.
 
 `VehicleBody.fitted` shares the outline with `boundary` seams and corner screws.
 Boundary seals form one low-section mesh, with no cylinder caps or hidden rings.
-`VehicleCab.framed_face` omits rectangular opening cells from the shell and adds
-reveals. It is not arbitrary CSG. `VehicleGlazing.polygon` accepts an optional
+`VehicleGlazing.polygon` accepts an optional
 authored mesh for faceted helicopter panes, preserving creases while sharing the
 seal. Never turn on clear glazing without a real opening and an interior.
 
@@ -840,9 +839,9 @@ and a distant glass instance: the M35 (27 to 39 nodes, 19 to 31 meshes) and the 
   Kuma's cages painted at 13 cm, the Angara's painted); `VmNato._module_paint` and `VmIndep._module_paint`
   draw about one bolt-on module in eight as a depot replacement from the kit seed. Graded soot on the
   Marshall, Angara and T-55; the Varsuk's launchers move forward off its number.
-- **Trucks and cars**: the HEMTT's cab cap is gone, so `VehicleCab.upper`'s roof shows. The technicals'
-  (`VmCore._hilux`) and `_car`'s roofs crown at 0.6, so the sun makes a glint, not a blob. The M35 (`VmCore._truck`) and FIA truck (`VmCiv._truck`) cabs are
-  `VehicleCab.upper` / `framed_face` with clear panes and `interior`, on `VehicleRunningGear.frame` ladder
+- **Trucks and cars**: the technicals'
+  (`VmCore._hilux`) and `_car`'s roofs crown at 0.6, so the sun makes a glint, not a blob. The M35 (`VmCore._truck`), FIA, HEMTT,
+  Tempest and Zamak truck cabs are whole textured bodies (`VehiclePhotoBody`) on `VehicleRunningGear.frame` ladder
   frames; the M35 has an `exhaust_run` stack (no new exhaust point). `VmCiv._mirror` gives `car_paint` a
   moulded shell, `_odd_bonnet` repaints one bonnet in four (`build_car`) or five (hatchbacks), and the
   Zamak's sacks are soft (`VehicleCloth._shell`).
