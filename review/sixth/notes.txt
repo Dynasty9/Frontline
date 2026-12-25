@@ -1,0 +1,59 @@
+Check of five visual fixes, Cinematic, 24 Dec 2026, Mac (M4 Pro)
+
+Commit 028cd5b48354ead62693c5f5a8841784655af505 (branch dines/project-thread-qec7wn-lights), compared with review/survey-2 (commit f86bff984).
+Rendered at 1728x1080 with seed 3, saved at 1600x1000, JPEG quality 88. crops/ holds cuts at rendered size (JPEG). Every still was looked at.
+18 runs, no SCRIPT ERROR or SHADER ERROR in any log. Most logs hold the engine's leak messages at exit, as before.
+Positions are x,y pixels in the 1600x1000 JPEG. Anything about a cause is a guess unless it says otherwise.
+
+THE VIEWS DO NOT ALL MATCH THE BEFORE SET. Where the game moves its own camera (04, 07, 08, 10, 11) it took another path this time with the same command, so those shots cannot be laid over each other. Views with a fixed aim were added to make up for it: 07c, 07d, 07e, 08b, 10b, 11b, 14b, 14c, 14d. These have no BEFORE of their own. The two commits also differ in other ways than the five fixes.
+
+VERDICTS
+
+a) 08 burning house: BETTER, not fully fixed
+  The near walls, floor tiles, table and window are straight. Fire and smoke are as good as before.
+  Still wrong: the far side of the house itself is still bent a little. 08b_0: the foot of the back wall is a wavy line (850,458) and the top of the left wall is uneven (640,400). 08_0: the left wall's outer edge (1345,680).
+  The house behind the fire has wavy eaves, 08_0 (1450,370), 08_1 (1130,350). That is the mild haze that was wanted, but on a straight white eave it still catches the eye.
+
+b) 14 parachute: BETTER
+  It falls clear downwind and lies as a crumpled heap a few metres from the man; the road round him is clear. Best seen in 14b_3 to _5 and from above in 14d. (14c is hidden by a tree and a roof.)
+  Still wrong: close up it reads as a little range of sharp hills more than thin cloth, with smooth shading and no weave or seams. 14_6 (1350,760).
+  From above the folds all run into a tight pucker at the middle: 14d_1 (920,235).
+  Its edge cuts into the kerb of the tree's planter: 14b_3 (1130,470), 14d_1 (1020,290).
+  Seen for the first time, as the earlier shots began after the landing: during the fall three thick cream bars hang across the view and end in mid air, 14_0 to 14_2. They are probably the parachute's own lines (they go when it lands), too close to the eye.
+
+c) 11 and 12 blue soldiers: BETTER
+  The glow on whole men is gone. 11 itself shows only the red base this time, so judge by 11b: men on the road are a quiet blue-grey (1050,115). In 12 they are steel blue.
+  The squad by the base in 11b is now near black-grey and hardly reads as blue (890,465).
+  Still wrong: single men keep a flat bright blue patch: 12_0 (1520,458), 11b_0 (1592,595), 10b_0 (1525,605), 10b_1 (1515,570). It comes and goes between shots, on men in a tight group. It may be the game's marker for hidden men (unit_silhouette.gd) showing through a man standing in front, and not the cloth colour.
+  Forest: 10 and 04 showed no blue men this time; in 10b they are dark blue-grey, near to how they looked before.
+
+d) 07 spent cases and bullet marks: FIXED
+  Cases are small and pale brass, 07c (840,610). Slightly yellow still, and some hang in the tips of grass tufts, 07c (1090,665).
+  The white ring stamps are gone. Marks are small chips that differ in size, depth and paleness, 07e_2 (780,790). From the normal battle height they can hardly be seen.
+  Noted on the same wall: the joints between the stones break into fine saw teeth close up, 07e_2 and crops/5-bullet-marks_07e_2. Not compared with the older build.
+  As before: a man passes through the wall as he climbs it, 07d_0 (685,430); red torn scraps on the church are the enemy marker.
+
+e) 09b convoy dust: NO BETTER
+  The pale round discs are still there, behind both vehicles: 09b_2 (240,553), (155,558), (172,637), (320,600), (1125,362), (1187,418); 09b_1 (705,458), (800,512), (845,412). Fainter in 09b_0 (800,520).
+  The dust itself is still there and looks right.
+
+COMMANDS (GODOT = Godot 4.8, each through: python3 tools/machine_queue.py run render --label NAME -- ...; each also had --screenshot=<folder>/NAME.png)
+
+08-breach-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=breach --mood=day --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+14-on-foot-town: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --play --mood=day --focus-town --drop=-28,-5 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=aim:-1.45 --shot-at=12 --shots=10 --shot-every=1 --quit-after=26
+07-church-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=church --mood=day --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+09b-convoy-dawn: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=convoy --mood=dawn --focus-vehicle=ifv --focus-vehicle-at=11.5 --zoom=42 --shot-at=12 --shots=3 --shot-every=0.5 --quit-after=15
+11-steppe-golden: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --biome=steppe --mood=golden --zoom=60 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+12-fob-hazy: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --mood=hazy --focus-fob=0 --zoom=45 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+04-smoke-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=smoke --mood=day --shot-at=20 --shots=3 --shot-every=0.5 --quit-after=23
+10-forest-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --biome=forest --mood=day --zoom=60 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+07c-church-riflemen: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=church --mood=day --focus=0.5,0 --zoom=16 --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+07d-church-wall: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=church --mood=day --focus=-1.5,-12 --zoom=14 --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+14b-on-foot-downwind: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --play --mood=day --focus-town --drop=-28,-5 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=aim:-1.96,pitch:-0.35 --shot-at=15 --shots=6 --shot-every=1 --quit-after=23
+14c-parachute-from-above: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --play --mood=day --focus=-23,-3 --zoom=20 --drop=-28,-5 --drop-after=0.5 --drop-leave=17 --shot-at=18 --shots=3 --shot-every=1 --quit-after=22
+11b-steppe-blue-base: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --biome=steppe --mood=golden --focus-fob=0 --zoom=45 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+08b-breach-fixed: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=breach --mood=day --focus=0,-31 --zoom=30 --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+10b-forest-blue-base: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --biome=forest --mood=day --focus-fob=0 --zoom=45 --shot-at=40 --shots=3 --shot-every=0.5 --quit-after=43
+14d-parachute-along-street: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --aivai --play --mood=day --focus=-23,-3 --zoom=16 --cam-yaw=-1.57 --pitch=-55 --drop=-28,-5 --drop-after=0.5 --drop-leave=17 --shot-at=18 --shots=4 --shot-every=1 --quit-after=23
+07b-church-day: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=church --mood=day --focus-struct=church --zoom=48 --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+07e-church-wall-near: $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --scenario=church --mood=day --focus=0,-12 --zoom=7 --pitch=-30 --shot-at=15 --shots=3 --shot-every=1 --quit-after=19
