@@ -2103,7 +2103,9 @@ func fire_kind() -> String:
 	if burnt or not built or gone:
 		return ""
 	match skind:
-		StructureKind.TREE, StructureKind.CRATES, StructureKind.WATCHTOWER, StructureKind.MEDIC_TENT, StructureKind.BARRACKS:
+		StructureKind.TREE:
+			return "" if (variant & 16) != 0 else skind  # (a bare snag has burnt already, TreeModels)
+		StructureKind.CRATES, StructureKind.WATCHTOWER, StructureKind.MEDIC_TENT, StructureKind.BARRACKS:
 			return skind
 		StructureKind.CAR:
 			return "car" if variant < 6 else ""

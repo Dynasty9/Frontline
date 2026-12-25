@@ -7,11 +7,11 @@
 #   review/NAME_1.jpg to _4.jpg. Delete the .avi afterwards (disk is short).
 overview | --mission=trench_assault --seed=21 --nohud --focus=0,40 --zoom=80 --pitch=-38 --cam-yaw=0.5 --shot-at=14
 * trench | --mission=trench_assault --seed=21 --nohud --focus=4,27 --zoom=26 --pitch=-24 --cam-yaw=0.7 --shot-at=14
-* farm | --mission=trench_assault --seed=21 --nohud --focus=0,-44 --zoom=48 --pitch=-26 --cam-yaw=2.6 --shot-at=14
+farm | --mission=trench_assault --seed=21 --nohud --focus=0,-44 --zoom=48 --pitch=-26 --cam-yaw=2.6 --shot-at=14
 jumpoff | --mission=trench_assault --seed=21 --nohud --focus=0,160 --zoom=30 --pitch=-20 --cam-yaw=0 --shot-at=14
 * attack | --mission=trench_assault --seed=21 --nohud --focus=0,104 --zoom=30 --pitch=-20 --cam-yaw=0.3 --shot-at=66
-* hud | --mission=trench_assault --seed=21 --play --shot-at=14
+hud | --mission=trench_assault --seed=21 --play --shot-at=14
 onfoot_attack | --mission=trench_assault --seed=21 --play --drop=0,160 --drop-after=3 --shot-at=14
 * onfoot_defend | --mission=trench_defend --seed=22 --play --drop=0,98 --drop-after=3 --pilot-view=Eyes --shot-at=14
 menu | --menu-missions=trench_assault --menu-shot=OUT --shot-at=6
-clip_assault | --mission=trench_assault --seed=21 --nohud --cam-path=38,4,156,24,-13,0.15;47,2,128,28,-16,0.05;58,-4,104,24,-20,-0.35 --from=38 --until=59
+* clip_assault | --mission=trench_assault --seed=21 --nohud --cam-path=38,4,156,24,-13,0.15;47,2,128,28,-16,0.05;58,-4,104,24,-20,-0.35 --from=38 --until=59

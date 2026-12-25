@@ -24,9 +24,19 @@ void fragment() {
 	float grass = smoothstep(0.58, 0.96, edge + (patches - 0.5) * 0.8 + (torn - 0.5) * 0.3) * (1.0 - fresh);
 	vec4 surface = mix(soil_surface, texture(earth_surfaces, vec3(wpos.xz * 0.4, 6.0)), grass);
 	vec3 col = mix(soil, turf * (1.0 - wet * 0.45), grass);
-	// (fresh spoil runs out into the churned black earth round it, no turf on it yet)
-	col *= 1.0 - 0.22 * fresh;
-	col = mix(col, vec3(0.06, 0.046, 0.032) * (0.6 + 0.8 * torn), fresh * smoothstep(0.18, 0.74, edge + (patches - 0.5) * 0.45 + (torn - 0.5) * 0.2) * 0.95);
+	// Fresh spoil runs out into the churned black earth round it: the same scan in
+	// the same tone as the ground shader's turned soil, the last of it lying in clods.
+	if (fresh > 0.0) {
+		float crumbs = earth_noise(wpos.xz * 11.0);
+		float run_out = edge + (patches - 0.5) * 0.4 + (torn - 0.5) * 0.3 + (crumbs - 0.5) * 0.2;
+		if (bank_surface < 0.5 && run_out > mix(2.0, 0.88, fresh)) discard;
+		vec3 scan = earth_color(wpos.xz / 1.3 + vec2(0.41, 0.17), 10.0);
+		float light = max(dot(scan, vec3(0.2126, 0.7152, 0.0722)), 0.001);
+		vec3 turned = mix(scan / light * 0.042, vec3(0.046, 0.034, 0.023), 0.55) * pow(clamp(light / 0.1, 0.3, 1.7), 0.9);
+		float dark = fresh * smoothstep(0.3, 0.72, run_out);
+		col = mix(col * (1.0 - 0.22 * fresh), turned * (0.85 + 0.3 * torn) * (1.0 - wet * 0.35), dark);
+		surface = mix(surface, texture(earth_surfaces, vec3(wpos.xz / 1.3 + vec2(0.41, 0.17), 10.0)), dark);
+	}
 	// in snow the old, grassed-over spoil and the tops of the banks lie white;
 	// the fresh-dug earth, turned over since it fell, stays dark mud
 	float snowed = 0.0;
