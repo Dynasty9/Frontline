@@ -1,0 +1,40 @@
+         [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+         [1] build (res://scripts/game/soldiers/mocap_character.gd:37)
+         [2] build_source (res://scripts/game/soldiers/skinned_rifleman.gd:145)
+         [3] build (res://scripts/game/soldiers/skinned_rifleman.gd:136)
+         [4] _view_warm_up (res://scripts/game/core/world.gd:1937)
+         [5] _warm_frame (res://scripts/game/core/world.gd:1965)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #4, invalid UID: 'uid://judl7cy4vhw7' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_8.png'.
+     at: open (core/io/resource_format_binary.cpp:1014)
+     GDScript backtrace (most recent call first):
+         [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+         [1] build (res://scripts/game/soldiers/mocap_character.gd:37)
+         [2] build_source (res://scripts/game/soldiers/skinned_rifleman.gd:145)
+         [3] build (res://scripts/game/soldiers/skinned_rifleman.gd:136)
+         [4] _view_warm_up (res://scripts/game/core/world.gd:1937)
+         [5] _warm_frame (res://scripts/game/core/world.gd:1965)
+screenshot saved /Users/alex/fl-scans/guides/review/field/out/bank-after.png
+FINAL t=10 ents=24 | Coalition { "ALIVE": 11 } own={ "ai": 11 } veh=0 sup=2000 inc=0/min fobs=2 towns=0 bld={ "fob": 2, "barracks": 1 } mor=78,78,78 | Rebels { "ALIVE": 6 } own={ "ai": 6 } veh=0 sup=2000 inc=0/min fobs=1 towns=0 bld={ "fob": 1 } mor=72
+   events={ "native_riflemen": 3, "march_wedge": 16, "ai_bridge_rig": 1, "bridge_charging": 1, "path_wait": 1 }
+   engineer Larsen t0 ALIVE pos=(-32.3, 0.1, -0.7) post=CROUCH cov=NONE at=true h=0.00 m=-1 up=false bl=false task=demolish goal= supp=0 ammo=180 hp=100 tgt=- vis=0
+   engineer Grant t0 ALIVE pos=(-33.0, 0.1, -1.3) post=CROUCH cov=NONE at=true h=0.00 m=-1 up=false bl=false task=demolish goal= supp=0 ammo=180 hp=100 tgt=- vis=0
+   engineer Lindqvist t0 ALIVE pos=(-36.5, 0.1, -0.9) post=CROUCH cov=NONE at=true h=0.00 m=-1 up=false bl=false task=demolish goal= supp=0 ammo=180 hp=100 tgt=- vis=0
+   engineer Haddad t0 ALIVE pos=(34.6, 0.0, 60.0) post=STAND cov=NONE at=true h=0.00 m=-1 up=false bl=false task= goal= supp=0 ammo=180 hp=100 tgt=- vis=0
+   engineer Reyes t0 ALIVE pos=(36.0, 0.0, 60.0) post=STAND cov=NONE at=true h=0.00 m=-1 up=false bl=false task= goal= supp=0 ammo=180 hp=100 tgt=- vis=0
+   engineer Murphy t0 ALIVE pos=(37.4, 0.0, 60.0) post=STAND cov=NONE at=true h=0.00 m=-1 up=false bl=false task= goal= supp=0 ammo=180 hp=100 tgt=- vis=0
+   rifleman Becker t0 ALIVE pos=(-17.2, 0.0, 10.3) post=CROUCH cov=NONE at=true h=0.00 m=-1 up=false bl=false task= goal= supp=0 ammo=210 hp=100 tgt=- vis=0
+   rifleman Walsh t0 ALIVE pos=(-15.4, 0.0, 7.7) post=CROUCH cov=NONE at=true h=0.00 m=-1 up=false bl=false task= goal= supp=0 ammo=210 hp=100 tgt=- vis=0
+   rifleman Hughes t0 ALIVE pos=(-18.2, 0.0, 7.6) post=CROUCH cov=NONE at=true h=0.00 m=-1 up=false bl=false task= goal= supp=0 ammo=210 hp=100 tgt=- vis=0
+   rifleman Kowalski t0 ALIVE pos=(-19.3, 0.0, 9.6) post=CROUCH cov=NONE at=true h=0.00 m=-1 up=false bl=false task= goal= supp=0 ammo=210 hp=100 tgt=- vis=0
+   medic Dubois t0 ALIVE pos=(-20.3, 0.0, 6.6) post=CROUCH cov=NONE at=true h=0.00 m=-1 up=false bl=false task= goal= supp=0 ammo=180 hp=100 tgt=- vis=0
+   fighter Bogdan t1 ALIVE pos=(-176.2, 0.0, -2.5) post=STAND cov=NONE at=false h=0.00 m=-1 up=false bl=false task= goal=slot supp=0 ammo=210 hp=100 tgt=- vis=0
+   fighter Ilya t1 ALIVE pos=(-178.0, 0.0, -5.6) post=STAND cov=NONE at=false h=0.00 m=-1 up=false bl=false task= goal=slot supp=0 ammo=210 hp=100 tgt=- vis=0
+   fighter Tariq t1 ALIVE pos=(-179.4, 0.0, -0.4) post=STAND cov=NONE at=false h=0.00 m=-1 up=false bl=false task= goal=slot supp=0 ammo=210 hp=100 tgt=- vis=0
+   fighter Faisal t1 ALIVE pos=(-182.3, 0.0, 2.9) post=STAND cov=NONE at=false h=0.00 m=-1 up=false bl=false task= goal=slot supp=0 ammo=210 hp=100 tgt=- vis=0
+   fighter Nikolai t1 ALIVE pos=(-180.3, 0.0, -7.8) post=STAND cov=NONE at=false h=0.00 m=-1 up=false bl=false task= goal=slot supp=0 ammo=210 hp=100 tgt=- vis=0
+   r_medic Omar t1 ALIVE pos=(-182.1, 0.0, -11.1) post=STAND cov=NONE at=false h=0.00 m=-1 up=false bl=false task= goal=slot supp=0 ammo=210 hp=95 tgt=- vis=0
+ AIR mist=0.00 rain=0.00 dust=0.035 smoke=0.000 plumes=0 trails=0 lights=0/0
+REPORT Coalition kills=0 lost=0 veh=0/0 bld=0/0 val=0/0 delivered=0
+   Rebels kills=0 lost=0 veh=0/0 bld=0/0 val=0/0 delivered=0
+WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2609)

@@ -1,0 +1,40 @@
+[  95% ] [90m[1m_update_scan_actions[22m | body_normal.png[39m[0m
+[  96% ] [90m[1m_update_scan_actions[22m | body_surface.jpg[39m[0m
+[  96% ] [90m[1m_update_scan_actions[22m | abrams-numbers.png[39m[0m
+[  96% ] [90m[1m_update_scan_actions[22m | abrams-weathering.png[39m[0m
+[  96% ] [90m[1m_update_scan_actions[22m | steel-wear.jpg[39m[0m
+[  97% ] [90m[1m_update_scan_actions[22m | dust_bounds.png[39m[0m
+[  97% ] [90m[1m_update_scan_actions[22m | dust_motion.png[39m[0m
+[  97% ] [90m[1m_update_scan_actions[22m | dust_negative.png[39m[0m
+[  97% ] [90m[1m_update_scan_actions[22m | dust_positive.png[39m[0m
+[  98% ] [90m[1m_update_scan_actions[22m | fuel_bounds.png[39m[0m
+[  98% ] [90m[1m_update_scan_actions[22m | fuel_motion.png[39m[0m
+[  98% ] [90m[1m_update_scan_actions[22m | fuel_negative.png[39m[0m
+[  98% ] [90m[1m_update_scan_actions[22m | fuel_positive.png[39m[0m
+[  99% ] [90m[1m_update_scan_actions[22m | sea_waves.png[39m[0m
+[  99% ] [90m[1m_update_scan_actions[22m | splash.png[39m[0m
+[  99% ] [90m[1m_update_scan_actions[22m | icon.svg[39m[0m
+[92m[ DONE ][39m [1m_update_scan_actions[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (4 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  20% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  40% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  60% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing pre-reimport operations...[39m[0m
+[   0% ] [90m[1mreimport[22m | field_color.jpg[39m[0m
+[  20% ] [90m[1mreimport[22m | field_surface.png[39m[0m
+[  40% ] [90m[1mreimport[22m | stones_color.jpg[39m[0m
+[  60% ] [90m[1mreimport[22m | stones_surface.png[39m[0m
+[  80% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (4 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing post-reimport operations...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
+[  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
+[92m[ DONE ][39m [1mloading_editor_layout[22m
+[0m

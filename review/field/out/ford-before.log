@@ -1,0 +1,40 @@
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #2, invalid UID: 'uid://ds5m7tii0oh4' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_1.png'.
+     at: open (core/io/resource_format_binary.cpp:1014)
+     GDScript backtrace (most recent call first):
+         [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+         [1] build (res://scripts/game/soldiers/mocap_character.gd:37)
+         [2] build_source (res://scripts/game/soldiers/skinned_rifleman.gd:145)
+         [3] build (res://scripts/game/soldiers/skinned_rifleman.gd:136)
+         [4] _view_warm_up (res://scripts/game/core/world.gd:1937)
+         [5] _warm_frame (res://scripts/game/core/world.gd:1965)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #3, invalid UID: 'uid://j541devql4sh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_2.png'.
+     at: open (core/io/resource_format_binary.cpp:1014)
+     GDScript backtrace (most recent call first):
+         [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+         [1] build (res://scripts/game/soldiers/mocap_character.gd:37)
+         [2] build_source (res://scripts/game/soldiers/skinned_rifleman.gd:145)
+         [3] build (res://scripts/game/soldiers/skinned_rifleman.gd:136)
+         [4] _view_warm_up (res://scripts/game/core/world.gd:1937)
+         [5] _warm_frame (res://scripts/game/core/world.gd:1965)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #4, invalid UID: 'uid://judl7cy4vhw7' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_8.png'.
+     at: open (core/io/resource_format_binary.cpp:1014)
+     GDScript backtrace (most recent call first):
+         [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+         [1] build (res://scripts/game/soldiers/mocap_character.gd:37)
+         [2] build_source (res://scripts/game/soldiers/skinned_rifleman.gd:145)
+         [3] build (res://scripts/game/soldiers/skinned_rifleman.gd:136)
+         [4] _view_warm_up (res://scripts/game/core/world.gd:1937)
+         [5] _warm_frame (res://scripts/game/core/world.gd:1965)
+screenshot saved /Users/alex/fl-scans/guides/review/field/out/ford-before.png
+FINAL t=62 ents=10 | Coalition { "ALIVE": 3 } own={ "ai": 3 } veh=1 sup=1910 inc=0/min fobs=2 towns=0 bld={ "fob": 2 } mor=78 | Rebels {  } own={  } veh=0 sup=2000 inc=0/min fobs=1 towns=0 bld={ "fob": 1 } mor=
+   events={ "native_riflemen": 2, "banter": 1, "built": 1, "built_stone_ford": 1, "ford_paved": 1, "path_wait": 3 }
+   humvee9 t0 pos=(-69.0, 0.0, 0.0) hp=460 track=false tgt=- path=9/9
+   engineer Larsen t0 ALIVE pos=(-39.9, -0.2, 0.1) post=STAND cov=NONE at=true h=0.00 m=-1 up=false bl=false task= goal= supp=0 ammo=180 hp=100 tgt=- vis=0
+   engineer Grant t0 ALIVE pos=(-40.3, -0.2, -0.7) post=STAND cov=NONE at=true h=0.00 m=-1 up=false bl=false task= goal= supp=0 ammo=180 hp=100 tgt=- vis=0
+   engineer Lindqvist t0 ALIVE pos=(-40.4, -0.2, 0.7) post=STAND cov=NONE at=true h=0.00 m=-1 up=false bl=false task= goal= supp=0 ammo=180 hp=100 tgt=- vis=0
+ AIR mist=0.00 rain=0.00 dust=0.025 smoke=0.000 plumes=0 trails=0 lights=0/0
+REPORT AI Commander(Coalition) kills=0 downs=0 veh=0/0 lost=0 shots=0 hits=0 val=0/0 spent=90 fielded=0 built=1 caps=0 towns=0 pris=0 rating=50
+   Coalition kills=0 lost=0 veh=0/0 bld=0/0 val=0/0 delivered=0
+   Rebels kills=0 lost=0 veh=0/0 bld=0/0 val=0/0 delivered=0
+WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2609)
