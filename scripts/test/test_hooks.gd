@@ -647,6 +647,9 @@ func _start_on_road() -> void:
 		return
 	tracks.sort_custom(func(p: PackedVector3Array, q: PackedVector3Array) -> bool: return _track_length(p) > _track_length(q))
 	var road := tracks[clampi(int(args["pilot-road"]), 0, tracks.size() - 1)]
+	# (roads start on the map's edge, where nothing flies)
+	while road.size() > 2 and not Defs.in_map(road[0], 20.0):
+		road.remove_at(0)
 	world.set_meta("pilot_road", road)
 	var kind := String(args.get("pilot", "humvee")).split(",")[0]
 	world.spawn("vehicle", {"vkind": kind, "team": world.local_team, "owner": 0, "pos": road[0], "yaw": Defs.yaw_of(road[1] - road[0])})

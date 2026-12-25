@@ -64,7 +64,7 @@ const CABS := {
 		"panels": [[Vector3(-0.19, -0.31, -0.398), Vector3(0.188, -0.309, -0.397), Vector3(0.183, -0.577, -0.397), Vector3(-0.21, -0.577, -0.398)]],
 		"sides": {"piece": "tank_side", "size": Vector3(1.36, 1.3, 1.0), "x": Vector2(-0.97, 0.97), "y": -0.26, "z": 0.05},
 		"walls": [
-			[Vector3(0.0, 0.42, 0.1), Vector3(2.04, 0.06, 1.3), 0], [Vector3(0.0, -0.95, 0.1), Vector3(2.0, 0.06, 1.4), 1],
+			[Vector3(0.0, 0.42, -0.05), Vector3(2.04, 0.06, 1.6), 0], [Vector3(0.0, -0.95, 0.1), Vector3(2.0, 0.06, 1.4), 1],
 			[Vector3(-1.0, -0.26, 0.1), Vector3(0.06, 1.4, 1.4), 0], [Vector3(1.0, -0.26, 0.1), Vector3(0.06, 1.4, 1.4), 0],
 			[Vector3(0.0, -0.26, 0.72), Vector3(2.04, 1.4, 0.06), 0],
 			[Vector3(0.0, -0.3, 0.4), Vector3(0.5, 0.9, 0.12), 1], [Vector3(0.0, -0.93, -0.55), Vector3(2.0, 0.06, 0.5), 1],
@@ -105,6 +105,7 @@ const FIST := Vector3(0.0, -0.012, 0.014)
 const GRIP_RUN := Vector3(0.0, 0.95, -0.31)
 const WHEEL_TURN := 1.7  # how far round the wheel goes at full lock (rad)
 const HAND_TURN := 0.75  # how far his hands go with it before they slide on the rim (rad)
+const HOLD_AT := 0.65  # how far up the rim from its sides his hands hold it (rad): at ten and two, in sight as he looks ahead
 const RIM := 0.2  # the wheel's rim from its middle (m)
 
 static var _materials := {}
@@ -343,7 +344,7 @@ func pose(steer: float, push: float, slide: float, lift: float) -> void:
 			hold.basis = tip * Basis(Vector3.BACK, -steer * WHEEL_TURN)
 			var held := tip * Basis(Vector3.BACK, -clampf(steer * WHEEL_TURN, -HAND_TURN, HAND_TURN))
 			for side: float in [1.0, -1.0]:
-				var a := 0.12 * side
+				var a := HOLD_AT * side
 				var out := Vector3(cos(a) * side, sin(a) * side, 0.0) * RIM * float(spec["size"])
 				grips.append(Transform3D(held * Basis(Vector3.BACK, a), hold.position + up + held * out))
 		"bar":
