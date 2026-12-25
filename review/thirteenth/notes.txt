@@ -1,0 +1,67 @@
+Thirteenth render check: the hem of the base's camouflage net
+
+AFTER   b6327b6e6bb45fabc8c2b64f67ff3f7cdb40a5ce
+Compared with review/twelfth/after (40bccde5a).
+Positions are x,y in the rendered 1728x1080 picture. The JPEGs in after/ are
+1600x1000: multiply by 0.926. _0 and _1 are the shot's number.
+
+VERDICTS
+
+a) Needle at the far corner: gone. The corner now ends in one broad flap that
+   lies over the sandbags, 15b_1 from 750,262 to 778,292. No spike beyond it.
+   Crop 15b-far-corner.
+
+b) Square tab nearly cut off: gone. At 1154,590 in 15_1 the net now has a
+   broad lobe, joined along its whole side, with no thin neck. Crop 15-right.
+
+c) Three smooth notches: better, not gone. The three openings are still there
+   and the pale tent wall still shows through, but they are clearly smaller
+   and their edges are now jagged, so they no longer look cut with scissors.
+   15b_1 at 553,479 to 561,496, at 561,470 to 577,490 and at 582,453 to
+   594,471. The dark tongue between the last two is still fairly
+   smooth. Crop 15b-side.
+
+d) Pieces floating free: none seen along the hem in either view. The doubtful
+   spots were checked at 16 times in both 15b shots: 655,416, 694,361 and
+   455,505. All three are joined to the net.
+
+e) Frayed net: yes. The long front side has uneven tongues and bays with small
+   torn teeth on them, and no repeat to be seen. 15b_1 from 220,430 to 560,520.
+   In 15_1 the left and right sides read the same way.
+
+f) Shadow: right. Its edge follows the hem and now has the same small teeth,
+   on the ground (15b_1 from 257,504 to 305,470, and 670,375 to 800,405) and
+   on top of the crate (200,460). No separate shadow spots from loose scraps.
+
+g) New, both small
+   1. A few more light spots inside the net's shadow: 15b_1 at 234,539,
+      283,544, 269,562 and 319,536. The twelfth showed the first and the third.
+      They look like sun through the slits. Some come and go between the shots:
+      one at 649,481 in 15b_0 is not in 15b_1.
+   2. The teeth at the lowest tip of the front, 15b_1 from 449,500 to 462,508,
+      are paler than the leaves around them. The tip was a little pale before.
+   Nothing else new looks wrong.
+
+The same as before: dark spots on the ground at 807,533 and 713,357 in 15b_1.
+They are not from the hem.
+
+Not rendered this time: 15c-fob-near.
+
+LOGS  No SCRIPT ERROR and no SHADER ERROR in the import log or either render
+log. The renders do print leak warnings when the game quits.
+
+COMMANDS  each run through
+python3 tools/machine_queue.py run render --label NAME -- COMMAND
+
+$GODOT --headless --path . --import   once, then
+$GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/NAME.png  followed by
+
+15-fob-day            --aivai --mood=day --focus=0,0 --focus-fob=0 --shot-at=20 --shot-every=1 --quit-after=23 --zoom=22 --shots=2
+15b-fob-day-turned    --aivai --mood=day --focus=0,0 --focus-fob=0 --shot-at=20 --shot-every=1 --quit-after=23 --zoom=22 --shots=2 --cam-yaw=2
+
+CUTS (width:height:x:y, in the 1728x1080 picture)
+pairs/net-before  the unchanged file from review/twelfth/pairs
+pairs/net-after   15b-fob-day-turned_1  640:360:130:230, enlarged to 1600x900
+crops       15-left 200:520:430:560; 15-right 200:520:1110:560 (15-fob-day_1)
+            15b-front 420:260:140:310; 15b-side 420:260:430:330;
+            15b-far-corner 300:200:560:220 (15b-fob-day-turned_1)
