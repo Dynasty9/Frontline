@@ -105,7 +105,7 @@ func mark_dirty() -> void:
 
 
 func _process(dt: float) -> void:
-	if _raster == null and _to_make.is_empty() and not _dirty:
+	if _raster == null and _making == null and _to_make.is_empty() and not _dirty:
 		return
 	var t0 := Time.get_ticks_usec()
 	_step(dt)

@@ -73,14 +73,14 @@ const LIST := [
 	# battle already under way and the player dropping into it on foot
 	# (TrenchAssault, on ground of its own: TrenchMap); "biome": the country
 	# it's fought over
-	{"key": "trench_assault", "title": "Trench Assault", "op": "Operation Black Earth", "side": 0, "seed": 21, "mood": "overcast", "mins": 12,
+	{"key": "trench_assault", "title": "Trench Assault", "op": "Operation Black Earth", "side": 0, "seed": 21, "mood": "hazy", "mins": 12,
 		"arena": 512, "lasts": true, "biome": "steppe",
 		"blurb": "Drop into the trenches and take five dug-in positions, one at a time.",
 		"force": "An assault company already in the line, and the supply to call up guns, armour and artillery",
 		"area": "Shelled steppe: a windbreak, two trench lines, a ruined farm and a command post",
 		"brief": "The line is dug in five positions deep, and only one of them can be taken at a time. The trenches, the guns and the men are already there, and the battle goes on by itself: drop into it on foot, in the trench nearest the fight, as often as you like. Outnumber them on the position to take it, then push on to the next. Supply comes in all the while. Spend it on machine guns, snipers, armour, smoke and artillery. Every man lost comes off your reinforcements: run out and the attack is over."},
 	# the same line held as the Rebels (picked by side in the menu)
-	{"key": "trench_defend", "title": "Trench Assault", "op": "Operation Black Earth", "side": 1, "seed": 22, "mood": "overcast", "mins": 12,
+	{"key": "trench_defend", "title": "Trench Assault", "op": "Operation Black Earth", "side": 1, "seed": 22, "mood": "hazy", "mins": 12,
 		"arena": 512, "lasts": true, "hidden": true, "biome": "steppe",
 		"blurb": "Drop into the trenches and hold five dug-in positions against a Coalition assault.",
 		"force": "The garrison of the line, its guns, and the supply to call up more",

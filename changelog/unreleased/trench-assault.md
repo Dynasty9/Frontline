@@ -14,3 +14,4 @@ headline = true
 - **Supply over time:** spend it on machine guns, snipers, anti-tank and mortar teams, smoke, attack drones, armoured
   cars, carriers and a tank. On foot, press X and a number.
 - Play the attackers or the defenders, alone or with friends in co-op, from the Missions panel. About twelve minutes.
+- Trenches dug in any battle always show now. A lone new trench could stay undrawn until another was dug.
