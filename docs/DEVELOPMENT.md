@@ -1047,6 +1047,8 @@ The website's copy is split so that its Field Manual can show one model without 
 `.github/scripts/viewer_build.py` exports the game with its heavy texture folders as thumbnails and writes the real
 textures and the characters as packs beside it, which the page fetches when its address asks (`?packs=`; all of them
 by default) and `InfantryAssets` mounts at startup. `FL_WEB_PACKS=DIR` mounts a folder of those packs in a desktop run.
+Sea Battles' ships (`assets/sea/sections` and `plans`) are left out of that copy and packed in `sea.pck`, which the page
+doesn't fetch: the game downloads it the first time a player opens Sea Battles (`SeaDownload`).
 See "Battle viewer" in [web/README.md](../web/README.md).
 
 What's different in a browser (`OS.has_feature("web")`):

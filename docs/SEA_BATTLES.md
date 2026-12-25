@@ -67,7 +67,7 @@ When a sinking ends the battle, select **Watch sinking** from the battle view or
 
 ## Multiplayer and replay
 
-Choose **LAN co-op** for three captains on one side, or **LAN versus** for one to three per side. On another desktop running the same build, use the Server Browser to connect to the host's LAN address on UDP port 7777. The host starts immediately. Crews sail unclaimed ships and take over when a captain leaves. The host runs the simulation and filters contacts and orders by team. The browser build has solo play and observation, without LAN hosting.
+Choose **LAN co-op** for three captains on one side, or **LAN versus** for one to three per side. On another desktop running the same build, use the Server Browser to connect to the host's LAN address on UDP port 7777. The host starts immediately. Crews sail unclaimed ships and take over when a captain leaves. The host runs the simulation and filters contacts and orders by team. The browser build has solo play and observation, without LAN hosting. The website downloads the ships (about 2.4 MB) the first time you open Sea Battles on a visit.
 
 **Watch AI** hands the whole battle to the crews. From Port, **Watch last battle** replays the host's most recent completed interactive match. The local replay holds the fleet, map seed, accepted orders and a checksum of the combat layouts. LAN peers and replays require the same layouts. Port rejects recordings from older builds with different combat layouts. Sea and land replays have separate files. The speed button cycles through 1×, 2× and 4× in offline play.
 
