@@ -5218,3 +5218,26 @@ run each, two at a time:
 Nothing in the simulation reaches a 16.7 ms tick in any battle or mission
 measured here. What's left is in the views, and needs a machine that can
 draw the battle.
+
+### The hitch guard's battle, first seconds (main at aad6913, 25 Dec)
+
+Cloud machine, 2 cores, 7 GB, Godot 4.8, native extension built with the
+installed cargo. The hitch guard's own battle under `xvfb-run` and the dummy
+renderer (`--local-server --map-size=2048 --team=-1 --seed=3`,
+`--hitch-ms=30`, `FL_DEBUG_MODELS=1`), two runs, 60 s and 14 s. Only the
+first ~12 s can be read: from about 13 s every view system's frame grows to
+0.2 to 1 s together, and in the second run the kernel killed a process for
+lack of memory. In those first seconds:
+
+- run 1: vehicle models 103 ms in one frame at 7.1 s; scenery construction
+  112 and 119 ms at 7.5 and 7.7 s; resource drawing 109 ms at 8.2 s; fx
+  104 ms at 12.2 s.
+- run 2: none of these. Worst view frame 95 ms at 5.0 s (grass 8 ms, the
+  rest unnamed); nothing over 60 ms from a single system.
+
+The vehicle models frame has no `MODELSTEP` line in either run, so it isn't
+a scenery vehicle's sliced build (`StructureView._build_vehicles` with jobs);
+the spare models (`VehicleModels.step_spares`) are the other thing timed
+under that name. One run in two isn't enough to measure a fix by, so nothing
+changed. Next, on the reference PC: whether `step_spares` overruns
+`SPARE_BUDGET_US` with a real renderer, and the fx frame (a first use?).
