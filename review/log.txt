@@ -1,3 +1,4 @@
 2026-12-25 10:31 trench at e89f8c7: 70 s render, 317 s queued, shot-at 14, exit 0, 0 script/shader errors
 2026-12-25 10:37 overview at 09bf6fb: 67 s render, 263 s queued, shot-at 14, exit 0, 0 script/shader errors
 2026-12-25 10:42 onfoot_defend at 83a074e: 55 s render, 255 s queued, shot-at 14, exit 0, 0 script/shader errors
+2026-12-25 10:49 attack at 9109597: 133 s render, 261 s queued, shot-at 52, exit 0, 0 script/shader errors
