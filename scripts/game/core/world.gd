@@ -886,6 +886,8 @@ const _MEN_TICK := 1  # (as in soldier_body.rs, MEN_*)
 const _MEN_DOING := 2
 const _MEN_WEAPON := 3
 const _MEN_WRITE := 4
+const _MEN_WALKED := 5
+const _MEN_WEAPON_MOVING := 6
 
 
 ## Each man's tick, in turn (the rows of `men` are those upkeep_all was given):
@@ -896,7 +898,7 @@ func _men_in_turn(men: Array[Soldier], dt: float, space: PhysicsDirectSpaceState
 	var k := 0
 	while true:
 		# (asked afresh each time: a man's tick may change the ground or the water)
-		var due := SoldierBody.run_men(k, dt, time, terrain.heights_rev, hilly, water.version if water else -1, space)
+		var due := SoldierBody.run_men(k, dt, time, terrain.heights_rev, hilly, water.version if water else -1, not door_cells.is_empty(), space)
 		if due == 0:
 			break
 		k = due & 0xffffff
@@ -908,9 +910,13 @@ func _men_in_turn(men: Array[Soldier], dt: float, space: PhysicsDirectSpaceState
 			_MEN_TICK:
 				e.sim_after_upkeep(dt, 1)
 			_MEN_WEAPON:
-				e.sim_from_weapon(dt)
+				e.sim_from_weapon(dt, false)
+			_MEN_WEAPON_MOVING:
+				e.sim_from_weapon(dt, true)
+			_MEN_WALKED:
+				e.sim_from_walk(dt)
 			_MEN_WRITE:
-				e.stood(due >> 32, dt)
+				e.stood(due >> 32)
 		k += 1
 
 

@@ -27,7 +27,10 @@ class Counted extends Soldier:
 	func sim_after_upkeep(dt: float, bits: int) -> void:
 		whole += 1
 		super(dt, bits)
-	func sim_from_weapon(dt: float) -> void:
+	func sim_from_weapon(dt: float, moving: bool) -> void:
+		rest += 1
+		super(dt, moving)
+	func sim_from_walk(dt: float) -> void:
 		rest += 1
 		super(dt)
 

@@ -440,6 +440,13 @@ impl GroundView {
         }
     }
 
+    /// Whether `p` is on a cell of water or shallows (Soldier._on_water_cell);
+    /// None when unbound.
+    pub(crate) fn wet(&self, p: Vector3) -> Option<bool> {
+        self.held
+            .then(|| matches!(self.cell_spans[0].get()[self.idx(p)], WATER | SHALLOW))
+    }
+
     /// Whether World.in_trench(p) has trench works to look at (any in p's
     /// square): the scripts decide those.
     pub(crate) fn trench_works(&self, p: Vector3) -> bool {
