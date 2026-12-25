@@ -183,7 +183,7 @@ func _check_wreck_on_slope() -> void:
 		assert(joining._wreck_engine_deck.z < -1.0, "The pickup fire starts at the bonnet")
 		assert(joining._wreck_soot != null, "The pickup keeps its body finish beneath the engine soot")
 	# a wreck built while it already burns: the fire's light char must not
-	# take the place of the burn it was built with, or it stands in clean paint
+	# take the place of the burn already on it, or it stands in clean paint
 	joining.model.free()
 	joining.model = Node3D.new()
 	joining.add_child(joining.model)
