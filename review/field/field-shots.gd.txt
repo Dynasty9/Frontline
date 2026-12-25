@@ -1,0 +1,73 @@
+extends "res://scripts/main.gd"
+## Structures: every line-up of --lineups=FILE (JSON) in one battle, a picture of each in --pictures=FOLDER.
+var _shots: Array = []
+var _at := -1
+var _wait := 0
+var _stood: Array[Node3D] = []
+
+func _process(dt: float) -> void:
+	super._process(dt)
+	if world == null or not world.is_node_ready() or world.client_loading() or world.cam == null:
+		return
+	if _at < 0:
+		_shots = JSON.parse_string(FileAccess.get_file_as_string(String(args["lineups"])))
+		_next()
+		return
+	if _at >= _shots.size():
+		return
+	_frame(_shots[_at])
+	_wait -= 1
+	if _wait > 0:
+		return
+	var path := String(args["pictures"]).path_join(String(_shots[_at].name) + "-" + String(args["when"]) + ".jpg")
+	get_viewport().get_texture().get_image().save_jpg(path, 0.9)
+	print("SHOT ", path)
+	_next()
+
+func _next() -> void:
+	for m in _stood:
+		m.queue_free()
+	_stood.clear()
+	_at += 1
+	if _at >= _shots.size():
+		get_tree().quit()
+		return
+	_wait = int(args.get("settle", 90 if _at == 0 else 60))
+	# [kind, side, variant, x, z, yaw, id, size]
+	for m: Array in _shots[_at].models:
+		var at := Vector3(float(m[3]), 0, float(m[4]))
+		at.y = world.ground_y(at)
+		var sz: Array = m[7]
+		var model := Structure.preview_model(String(m[0]), int(m[1]), int(m[2]), Vector3(sz[0], sz[1], sz[2]), false, int(m[6]))
+		model.position = at
+		model.rotation.y = deg_to_rad(float(m[5]))
+		world.add_child(model)
+		_stood.append(model)
+
+var _own: Camera3D
+
+## Its own camera, `zoom` metres from the middle of the line-up (the game's keeps further off).
+func _frame(shot: Dictionary) -> void:
+	world.cam.focus(Vector3(-20, 0, -10))
+	world.focused = true
+	if world.director:
+		world.director.active = false
+	world.cam.yaw = 5.59
+	var game_cam := get_viewport().get_camera_3d()
+	if _own == null:
+		_own = Camera3D.new()
+		_own.attributes = game_cam.attributes
+		_own.environment = game_cam.environment
+		_own.compositor = game_cam.compositor
+		_own.cull_mask = game_cam.cull_mask
+		_own.near = 0.1
+		_own.far = game_cam.far
+		_own.fov = 40.0
+		world.add_child(_own)
+	var mid := Vector3.ZERO
+	for m in _stood:
+		mid += m.position / _stood.size()
+	mid.y += 0.5
+	_own.make_current()
+	_own.global_position = mid + Basis.from_euler(Vector3(deg_to_rad(float(shot.pitch)), 5.59, 0)) * Vector3(0, 0, float(shot.zoom))
+	_own.look_at(mid)
