@@ -614,6 +614,75 @@ func _focus_hooks() -> void:
 				break
 
 
+## His hands at `time` along --pilot-track.
+func _tracked_hold(time: float) -> Dictionary:
+	var before := {}
+	var after := {}
+	for mark in String(args["pilot-track"]).split("/", false):
+		var held := {}
+		for part in mark.split(",", false):
+			var kv := part.split(":")
+			held[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
+		if float(held["at"]) <= time or before.is_empty():
+			before = held
+			after = held
+		else:
+			after = held
+			break
+	var u := smoothstep(float(before["at"]), maxf(float(after["at"]), float(before["at"]) + 0.01), time)
+	var out := {}
+	for key: String in before:
+		# (a button is down from its mark until one without it)
+		out[key] = lerpf(float(before[key]), float(after.get(key, 0.0)), u) if key in ["throttle", "steer", "strafe", "lift", "aim", "pitch"] else before[key]
+	return out
+
+
+## A new vehicle of --pilot's kind at the start of the road --pilot-road picks.
+func _start_on_road() -> void:
+	var tracks: Array[PackedVector3Array] = []
+	for track: PackedVector3Array in world.roads[2]:
+		if track.size() > 1:
+			tracks.append(track)
+	if tracks.is_empty():
+		return
+	tracks.sort_custom(func(p: PackedVector3Array, q: PackedVector3Array) -> bool: return _track_length(p) > _track_length(q))
+	var road := tracks[clampi(int(args["pilot-road"]), 0, tracks.size() - 1)]
+	# (roads start on the map's edge, where nothing flies)
+	while road.size() > 2 and not Defs.in_map(road[0], 20.0):
+		road.remove_at(0)
+	world.set_meta("pilot_road", road)
+	var kind := String(args.get("pilot", "humvee")).split(",")[0]
+	world.spawn("vehicle", {"vkind": kind, "team": world.local_team, "owner": 0, "pos": road[0], "yaw": Defs.yaw_of(road[1] - road[0])})
+
+
+func _track_length(track: PackedVector3Array) -> float:
+	var sum := 0.0
+	for i in range(1, track.size()):
+		sum += track[i].distance_to(track[i - 1])
+	return sum
+
+
+## Turns the held wheel toward the road a little way ahead of `v`.
+func _steer_on_road(v: Variant) -> void:
+	var road: PackedVector3Array = world.get_meta("pilot_road")
+	var from := 1
+	var nearest := INF
+	for i in range(1, road.size()):
+		var d: float = Geometry3D.get_closest_point_to_segment(v.position, road[i - 1], road[i]).distance_squared_to(v.position)
+		if d < nearest:
+			nearest = d
+			from = i
+	var at := Geometry3D.get_closest_point_to_segment(v.position, road[from - 1], road[from])
+	var left: float = 10.0 + absf(v.speed) * 0.7
+	while from < road.size() - 1 and at.distance_to(road[from]) < left:
+		left -= at.distance_to(road[from])
+		at = road[from]
+		from += 1
+	at = at.move_toward(road[from], left)
+	var off: float = wrapf(Defs.yaw_of(at - v.position) - v.rotation.y, -PI, PI)
+	world.pilot.view.test_hold["steer"] = clampf(-off * 2.2, -1.0, 1.0)
+
+
 ## A vehicle or a man taken over by hand for a test (--pilot, --drop and
 ## what the dropped-in man does next).
 func _pilot_hooks() -> void:
@@ -622,6 +691,13 @@ func _pilot_hooks() -> void:
 	# --pilot-hold=throttle:1,steer:0.3,aim:1.2,pitch:0.1,fire,hover holds the
 	# controls so (aim: the sight's bearing off the hull's, radians to the left).
 	# --pilot-card puts the controls card up (the help key's).
+	# --pilot-track=at:4,throttle:1,aim:0/at:6,throttle:1,steer:0.6,aim:-0.4
+	# moves his hands as a take goes on: each part is where they are at that
+	# time (s into the battle), eased from one to the next.
+	# --pilot-road=N puts him in a new vehicle of that kind at the start of the
+	# map's Nth longest road, and steers it along the road.
+	if args.has("pilot-road") and not world.has_meta("pilot_road"):
+		_start_on_road()
 	if args.has("pilot") and world.pilot and world.time > float(args.get("pilot-at", 1.5)) and not world.has_meta("pilot_asked"):
 		var seat := String(args["pilot"]).split(",")
 		var skip := maxi(0, int(seat[1])) if seat.size() > 1 else 0
@@ -643,6 +719,10 @@ func _pilot_hooks() -> void:
 			held[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
 		world.pilot.view.test_hold = held
 		world.pilot.view.card = args.has("pilot-card")
+	if args.has("pilot-track") and world.has_meta("pilot_set") and world.pilot.view.v != null:
+		world.pilot.view.test_hold = _tracked_hold(world.time)
+		if world.has_meta("pilot_road"):
+			_steer_on_road(world.pilot.vehicle)
 	# --drop=X,Z: the player's commander comes down by parachute over that spot
 	# (--drop-after=S, default 1.5: --drop-at is a client leaving the battle).
 	# --pilot-hold holds his hands as it holds a

@@ -157,6 +157,13 @@ func _sync_shown() -> void:
 		_mi.visible = active and not hidden and person < 1.0
 
 
+## Tells `m` how the shading lies, for something tall that has to answer for
+## where it stands and not for the ground behind it (blast_film.gdshader).
+func tell(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("sight_strength", 1.0 - person if _mi.visible else 0.0)
+	m.set_shader_parameter("sight_shade", _mat.get_shader_parameter("shade") if _light_rev >= 0 else SHADE)
+
+
 ## Whether the player here sees the field through someone's eyes: his
 ## commander's on foot, or from the seat of a vehicle he has.
 static func in_person(w: World) -> bool:

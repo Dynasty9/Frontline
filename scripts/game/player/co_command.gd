@@ -325,6 +325,11 @@ func _send_tick() -> void:
 	# a client waits until the host's world is up and talking to it
 	if not world.srv and world.entities.is_empty():
 		return
+	# the host alone, or with only the enemy and nobody watching: no one is
+	# there to see where he looks, so his screen isn't read for it (five rays
+	# walked over the ground and a packet, ten times a second, for nobody)
+	if world.srv and not _anyone_sees(world.local_peer):
+		return
 	var p: Presence = null
 	if puppets and puppets.bot and not puppets.list.is_empty():
 		if puppets.list[0][1] == Vector3.INF:
@@ -410,6 +415,15 @@ func _capture() -> Presence:
 
 
 # --- the network ------------------------------------------------------------------------------
+
+## Whether any other peer may see the commander at `from` at work.
+func _anyone_sees(from: int) -> bool:
+	var ft := world.team_of_peer(from)
+	for p: Variant in world.ready_peers:
+		if p != from and _sees(p, ft):
+			return true
+	return false
+
 
 ## Whether a peer may see a commander of `team` at work: his own side, and
 ## observers. (Never the enemy: where you're looking gives your plan away.)

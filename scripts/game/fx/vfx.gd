@@ -42,6 +42,7 @@ var wave_mat: ShaderMaterial
 var fragment_light := Color(1.0, 0.95, 0.9)
 var quad: QuadMesh
 var blasts: BlastFlipbooks
+var films: FilmedBlasts  # (the same blasts from footage, where the settings allow)
 var _rigs := {"s": [], "m": [], "l": []}
 var _small := {}  # kind -> [array, index]
 var _waves: Array = []  # [mi, t, size]
@@ -63,6 +64,9 @@ func _ready() -> void:
 	blasts = BlastFlipbooks.new()
 	blasts.vfx = self
 	add_child(blasts)
+	films = FilmedBlasts.new()
+	films.vfx = self
+	add_child(films)
 	var col := GPUParticlesCollisionBox3D.new()
 	col.size = Vector3((MapDims.HALF + 132.0) * 2.0, 20, (MapDims.HALF + 132.0) * 2.0)
 	col.position = Vector3(0, -10.0, 0)
@@ -84,6 +88,7 @@ func _ready() -> void:
 func prewarm(at: Vector3) -> void:
 	var p := at + Vector3(0, -30.0, 0)
 	blasts.prewarm(p)
+	films.prewarm(p)
 	for cls: String in ["s", "m", "l"]:
 		var rig := _get_rig(cls)
 		rig.global_position = p
@@ -358,6 +363,7 @@ func apply_lighting() -> void:
 	fire_light = at.by_mood(FIRE_LIGHT, 0.8)
 	if blasts:
 		blasts.apply_lighting()
+		films.apply_lighting()
 	if world.fx and world.fx.gunfx:
 		world.fx.gunfx.copy_lighting()
 
@@ -679,18 +685,22 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 	var gy := world.ground_y(p) if world else 0.0
 	var ground := not on_hull and p.y - gy < 1.6
 	var sv := randf() * 100.0
-	_blast_flash(p, size, kind, cls, layers, sv)
-	var cloud := blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, kind, detail, ground)
-	if on_hull:
+	var foot := Vector3(p.x, gy + 0.04, p.z) if ground else p
+	var filmed := ground and FilmedBlasts.wanted()
+	_blast_flash(p, size, kind, cls, layers, sv, filmed)
+	var cloud := films.blast(foot, size, kind) if filmed else blasts.burst(foot, size, kind, detail, ground)
+	if filmed:
+		pass  # (the footage has its own fire and smoke)
+	elif on_hull:
 		# A short flare leaves the vehicle’s own burner visible through the smoke.
 		cloud.life = 1.8
 		cloud.material.set_shader_parameter("duration", cloud.life)
 	elif kind != "fuel" and detail > 0.3:
 		# the charge itself: fire for an instant, then its dark smoke
-		blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, "core_frag" if kind == "frag" else "core", detail, ground, cloud)
+		blasts.burst(foot, size, "core_frag" if kind == "frag" else "core", detail, ground, cloud)
 	_fire_layer(layers.sparks, fx * (1.0 if kind == "fuel" else 0.08), sv)
 	if world and world.fx and world.fx.gunfx:
-		world.fx.gunfx.blast_fragments(p, size, kind, ground, detail, cloud)
+		world.fx.gunfx.blast_fragments(p, size, kind, ground, detail, cloud, filmed)
 	if layers.has("flaming") and kind == "fuel" and size >= 1.15:
 		_fire_layer(layers.flaming, fx * clampf((size - 0.9) / 2.4, 0.12, 0.4), sv + 6.0)
 	if ground:
@@ -701,7 +711,7 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 
 ## A blast's flash: the gun effects' analytic flash and glare where there
 ## are gun effects, else the rig's own.
-func _blast_flash(p: Vector3, size: float, kind: String, cls: String, layers: Dictionary, sv: float) -> void:
+func _blast_flash(p: Vector3, size: float, kind: String, cls: String, layers: Dictionary, sv: float, filmed: bool) -> void:
 	(layers.flash as Node3D).position = Vector3(0, 0.9 * float(CLASSES[cls].k), 0)
 	var flash_scale := float(CLASSES[cls].k) * (0.22 if kind == "frag" else (0.55 if kind == "he" else 1.0))
 	pm_set(layers.flash, &"scale_min", 6.5 * flash_scale)
@@ -714,8 +724,10 @@ func _blast_flash(p: Vector3, size: float, kind: String, cls: String, layers: Di
 		var k := sqrt(maxf(size, 0.1))
 		var radius := (0.6 if kind == "frag" else (1.4 if kind == "he" else 0.92)) * k
 		var at := p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.8)) * k
-		world.fx.gunfx.flash(at, radius, flash_life + 0.03, GunFx.HOT)
-		if kind != "fuel":
+		# (a film was shot with its own flash and fire)
+		if not filmed:
+			world.fx.gunfx.flash(at, radius, flash_life + 0.03, GunFx.HOT)
+		if kind != "fuel" and not filmed:
 			# the glare round it: for a couple of frames the burst is too bright
 			# to look at, and washes out what is near it
 			world.fx.gunfx.flash(at, radius * 2.1, flash_life * 2.0, Color(1.0, 0.72, 0.42, 0.22))
@@ -1185,6 +1197,13 @@ const FIRE_SMOKE_GLOW := Vector3(0.95, 0.28, 0.06)
 ## from a boil where the column came down.
 func splash(p: Vector3, size: float) -> void:
 	var k := clampf(size, 0.4, 2.6)
+	var wv := water_view()
+	if wv:
+		wv.foam(p, 2.2 + 3.2 * k, 7.0 + 3.0 * k, WaterView.RING)
+		wv.foam(p, 1.2 + 1.4 * k, 5.0 + 2.0 * k, WaterView.BOIL)
+	if FilmedBlasts.wanted():
+		films.play(FilmedBlasts.WATER, p, 7.5 * pow(k, 0.8), false)
+		return
 	var lift := sqrt(k)
 	# Slow spray fills the base while faster sheets rise, narrow and fall into the foam.
 	var col := _pm(Vector3.UP, 12.0, 2.0 * lift, 17.0 * lift, Vector3(0, -25, 0), 0.5 * k, 1.1 * k)
@@ -1210,10 +1229,6 @@ func splash(p: Vector3, size: float) -> void:
 		ps.global_position = p + Vector3(0, 0.1, 0)
 		set_emitting(ps, true)
 		get_tree().create_timer(4.5).timeout.connect(ps.queue_free)
-	var wv := water_view()
-	if wv:
-		wv.foam(p, 2.2 + 3.2 * k, 7.0 + 3.0 * k, WaterView.RING)
-		wv.foam(p, 1.2 + 1.4 * k, 5.0 + 2.0 * k, WaterView.BOIL)
 
 
 func water_view() -> WaterView:
