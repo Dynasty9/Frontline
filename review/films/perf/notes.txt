@@ -1,0 +1,21 @@
+Frame rate for pull request 1261 at commit 08e876ff4c6d84a66566985a332e4ee26564dce5
+MacBook Pro (Apple M4 Pro), Metal, Forward+, film profile (Cinematic), 1600x900, no frame cap, run in this order, one render at a time.
+"before" is the same command with FL_NO_FILMS=1.
+
+python3 tools/launch.py film --max-fps 0 --priority normal --timeout 600 -- --scenario=shelling --play --seed=3 --nohud --mood=golden "--cam-path=29,-4,-10,30,-11,-0.25;44,13,2,34,-13,0.2" --set=edge_pan:false --perf-at=20 --perf-duration=20 --perf-json=ABSOLUTE_PATH
+
+                                     1-after  2-before  3-before  4-after
+average FPS (as reported)               21.8      18.0      20.6     17.8
+average FPS without the one long stall  23.1      22.8      22.6     23.4
+frame time, median (ms)                 43.0      43.3      43.9     42.3
+frame time, 95th percentile (ms)        48.9      50.4      50.2     48.9
+frame time, 99th percentile (ms)        62.8      61.8      63.2     61.7
+FPS at the 99th percentile frame        15.9      16.2      15.8     16.2
+GPU time, median (ms)                   36.9      37.6      38.2     36.6
+GPU time, 95th percentile (ms)          40.8      41.8      42.8     39.9
+the one long stall (s)                   1.2       4.3       1.8      4.8
+
+- The stall is a single frame about 1.0 s into the measured battle time, when the first shells land. It happens before and after alike.
+- Reported 1% low is the 99th percentile frame, since the report keeps percentiles and not every frame.
+- The measured 20 s of real time covers roughly the first 12 to 15 s of the battle (56 to 68 shells), as the battle runs slower than real time here. The camera path starts at 29 s, so the camera holds its first pose throughout.
+- The report has no video memory figure.
