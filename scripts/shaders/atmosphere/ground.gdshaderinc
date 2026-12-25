@@ -1351,14 +1351,14 @@ void fragment() {
 					float rutted = hole_water * lane_rut * scar_churn;
 					moss = mix(moss, vec3(0.026, 0.02, 0.014) * (0.7 + 0.6 * clods), rutted * 0.8);
 					moss_data.y = mix(moss_data.y, 0.5, rutted * 0.7);
-					float lie = texture(detail_tex, p / 11.0 + 0.27).r * 0.55 + texture(detail_tex, p / 3.1 + 0.71).r * 0.45;
+					float lie = textureLod(detail_tex, p / 13.0 + 0.27, 3.0).r * 0.6 + textureLod(detail_tex, p / 4.7 + 0.71, 3.0).r * 0.4;
 					float flat_ground = smoothstep(0.985, 0.998, geometric.y) * smoothstep(0.45, 0.8, scar_churn);
-					float brim = lie + rutted * 0.17 - clod * 0.02 + (d2 - 0.5) * 0.05;
+					float brim = lie + rutted * 0.17 - clod * 0.015 + (d2 - 0.5) * 0.02;
 					float soaked = hole_water * flat_ground * smoothstep(0.48, 0.57, brim);
 					float standing = hole_water * flat_ground * smoothstep(0.572, 0.592, brim);
 					moss *= 1.0 - 0.4 * soaked;
 					moss_data.y = mix(moss_data.y, 0.46, soaked * 0.8);
-					moss = mix(moss, vec3(0.04, 0.032, 0.022), standing * 0.85);
+					moss = mix(moss, vec3(0.05, 0.041, 0.03), standing * 0.85);
 					puddle = max(puddle, standing * 0.92);
 				}
 			}

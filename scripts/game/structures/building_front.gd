@@ -14,20 +14,27 @@ extends RefCounted
 
 const EARTH := [Color(0.235, 0.2, 0.165), Color(0.2, 0.172, 0.145), Color(0.27, 0.225, 0.175), Color(0.18, 0.158, 0.134)]
 const BARK := Color(0.27, 0.22, 0.17)
-const HEARTWOOD := Color(0.62, 0.47, 0.3)  # (fresh-split timber shows pale from a long way off)
+const HEARTWOOD := Color(0.5, 0.41, 0.31)  # (fresh-split timber shows pale from a long way off)
 const BOARD := [Color(0.38, 0.32, 0.25), Color(0.46, 0.38, 0.28), Color(0.3, 0.26, 0.21)]
 const BOX_GREEN := [Color(0.24, 0.27, 0.17), Color(0.28, 0.29, 0.18), Color(0.2, 0.235, 0.16)]
 const TUBE := [Color(0.22, 0.24, 0.17), Color(0.3, 0.28, 0.2), Color(0.12, 0.13, 0.12)]
 const BOTTLE := [Color(0.52, 0.66, 0.74), Color(0.62, 0.72, 0.76), Color(0.36, 0.55, 0.7), Color(0.7, 0.74, 0.74)]
 const TIN := [Color(0.55, 0.54, 0.5), Color(0.5, 0.36, 0.18), Color(0.35, 0.36, 0.34)]
-const SHEET := [Color(0.25, 0.26, 0.2), Color(0.3, 0.29, 0.23), Color(0.23, 0.26, 0.28), Color(0.27, 0.24, 0.19)]
+const SHEET := [Color(0.24, 0.22, 0.18), Color(0.28, 0.255, 0.21), Color(0.2, 0.205, 0.2), Color(0.25, 0.215, 0.17)]
 const RAG := [Color(0.5, 0.48, 0.42), Color(0.32, 0.34, 0.26), Color(0.66, 0.65, 0.61)]
 const SACK := Color(0.5, 0.45, 0.35)
 
 ## The nets over the line: half their span, where their poles stand, and how
 ## high they hang (WorksModels.net_mesh): high enough at the edge for a man in
 ## the trench to see out under it.
-const NET := [2.7, 1.95, 1.95, 1.62, 1.0]
+const NET := [2.4, 1.75, 1.9, 1.6, 1.05]
+
+
+## The strips a net is garnished with, after a season out in the mud.
+const GARNISH := [
+	[Color(0.26, 0.26, 0.19), Color(0.22, 0.21, 0.16), Color(0.28, 0.235, 0.175), Color(0.17, 0.165, 0.135)],
+	[Color(0.3, 0.265, 0.2), Color(0.25, 0.225, 0.17), Color(0.24, 0.24, 0.18), Color(0.19, 0.17, 0.135)],
+]
 
 
 static func _pick(from: Array, rng: RandomNumberGenerator, by := 0.06) -> Color:
@@ -40,7 +47,7 @@ static func clods(k: BuildingKit, spots: PackedVector3Array, rng: RandomNumberGe
 	for i: int in spots.size() >> 1:
 		var r := spots[i * 2 + 1].x
 		var shape := Vector3(rng.randf_range(0.85, 1.4), rng.randf_range(0.5, 0.85), rng.randf_range(0.8, 1.2)) * r
-		k.part(Res.alpine_stone(rng.randi() % 4), "earth", Mats.place(spots[i * 2] + Vector3.UP * r * 0.12,
+		k.part(Res.alpine_stone(rng.randi() % 4), "bank", Mats.place(spots[i * 2] + Vector3.UP * r * 0.12,
 			Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4)), shape), _pick(EARTH, rng), r > 0.13)
 
 
@@ -235,7 +242,9 @@ static func cover(h: Node3D, k: BuildingKit, tarp: bool, rng: RandomNumberGenera
 		var net := MeshInstance3D.new()
 		net.mesh = WorksModels.net_mesh(rng.randi() % 3, NET[0], pole, NET[2], eave, NET[4])
 		net.material_override = Mats.netting_tent(float(NET[0]) * 2.0)
-		Camo.dress_net(net, 0 if rng.randf() < 0.7 else 1)
+		var garnish: Array = GARNISH[rng.randi() % GARNISH.size()]
+		for i: int in 4:
+			Mats.set_inst(net, [&"tint", &"net_b", &"net_c", &"net_d"][i], garnish[i])
 		net.visibility_range_end = 260.0
 		h.add_child(net)
 		return
@@ -339,12 +348,14 @@ static func stump(k: BuildingKit, tall: float, rng: RandomNumberGenerator) -> vo
 ## The torn end of a trunk: long shards of pale wood standing round it.
 static func _splinters(k: BuildingKit, at: Vector3, along: Vector3, r: float, rng: RandomNumberGenerator) -> void:
 	var frame := BuildingKit.aim(along)
-	for i: int in 9:
-		var a := TAU * i / 9.0 + rng.randf_range(-0.2, 0.2)
+	# (highest on the side that tore last)
+	var side := rng.randf() * TAU
+	for i: int in 13:
+		var a := rng.randf() * TAU
 		var off := frame * Vector3(cos(a), 0, sin(a)) * r * rng.randf_range(0.25, 0.85)
 		var tip := (along + frame * Vector3(cos(a), 0, sin(a)) * rng.randf_range(-0.1, 0.3)).normalized()
-		var ln := rng.randf_range(0.12, 0.5)
-		k.part(Res.cyl(0.08, 1.0, 1.0, 4), "wood", Transform3D(BuildingKit.aim(tip) * Basis.from_scale(Vector3(r * 0.32, ln, r * 0.2)), at + off + tip * (ln * 0.5 - 0.06)), Res.vary(HEARTWOOD, 0.07, rng))
+		var ln := rng.randf_range(0.06, 0.22) + 0.34 * pow(maxf(cos(a - side), 0.0), 2.0) * rng.randf()
+		k.part(Res.cyl(0.25, 1.0, 1.0, 4), "wood", Transform3D(BuildingKit.aim(tip) * Basis(Vector3.UP, -a) * Basis.from_scale(Vector3(r * rng.randf_range(0.18, 0.5), ln, r * 0.14)), at + off + tip * (ln * 0.5 - 0.06)), Res.vary(HEARTWOOD, 0.07, rng))
 
 
 static func _limb(k: BuildingKit, a: Vector3, b: Vector3, r0: float, r1: float, rng: RandomNumberGenerator) -> void:

@@ -1,5 +1,4 @@
-# round 1
-aerial | --mission=trench_assault --seed=21 --nohud --set=edge_pan:false --focus=4,27 --zoom=18 --pitch=-32 --cam-yaw=0.7 --shot-at=8
-low | --mission=trench_assault --seed=21 --nohud --set=edge_pan:false --focus=-20,40 --zoom=9 --pitch=-14 --cam-yaw=0.5 --shot-at=8
-trees | --mission=trench_assault --seed=21 --nohud --set=edge_pan:false --focus=-30,102 --zoom=16 --pitch=-16 --cam-yaw=0.4 --shot-at=8
-ruts | --mission=trench_assault --seed=21 --nohud --set=edge_pan:false --focus=10,60 --zoom=22 --pitch=-35 --cam-yaw=0.2 --shot-at=8
+# round 2
+aerial2 | --mission=trench_assault --seed=21 --nohud --set=edge_pan:false --focus=4,27 --zoom=18 --pitch=-32 --cam-yaw=0.7 --shot-at=8
+low2 | --mission=trench_assault --seed=21 --nohud --set=edge_pan:false --focus=-20,40 --zoom=9 --pitch=-14 --cam-yaw=0.5 --shot-at=8
+trees2 | --mission=trench_assault --seed=21 --nohud --set=edge_pan:false --focus=-30,102 --zoom=16 --pitch=-16 --cam-yaw=0.4 --shot-at=8

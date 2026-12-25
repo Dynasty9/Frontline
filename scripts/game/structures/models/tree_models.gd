@@ -341,9 +341,9 @@ static func _snapped(bake: Mats.Bake, pose: Transform3D, share: float, col: Colo
 		var a := TAU * i / 8.0 + rng.randf_range(-0.3, 0.3)
 		var out := Vector3(cos(a), 0, sin(a))
 		var tip := (Vector3.UP + out * rng.randf_range(-0.1, 0.3)).normalized()
-		var long := rng.randf_range(0.2, 0.75)
+		var long := rng.randf_range(0.1, 0.3) + (rng.randf_range(0.0, 0.5) if i < 3 else 0.0)
 		var side := tip.cross(out).normalized()
-		var tint := Mats.tint_for("wood", Res.vary(Color(0.6, 0.46, 0.3), 0.06, rng))
+		var tint := Mats.tint_for("wood", Res.vary(Color(0.48, 0.39, 0.29), 0.06, rng))
 		bake.part(Res.cyl(0.05, 1.0, 1.0, 4), Mats.get_mat("wood"), Transform3D(Basis(side * r * 0.35, tip * long, side.cross(tip) * r * 0.25), middle + out * r * 0.6 + tip * (long * 0.5 - 0.12)), tint)
 
 

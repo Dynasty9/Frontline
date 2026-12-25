@@ -364,7 +364,7 @@ static func _litter(w: World, segs: Array) -> Array:
 			var p := at + turn * Vector3(rng.randf_range(-half, half), 0, -front * rng.randf_range(4.5, 9.0))
 			if free.call(p, near, 1.6):
 				drop.call(BEHIND[rng.randi() % BEHIND.size()], p, rng.randf() * TAU)
-		if rng.randf() < 0.34 and covers.all(func(c: Vector3) -> bool: return Defs.flat(c - at).length() > COVERS_APART * 0.6):
+		if rng.randf() < 0.22 and covers.all(func(c: Vector3) -> bool: return Defs.flat(c - at).length() > COVERS_APART * 0.6):
 			covers.append(at)
 			covers.append(at)
 			# men fight from the front, so what's roofed solid is the way up to it
@@ -474,7 +474,7 @@ static func scar(w: World) -> void:
 	if w.atmo.ground_mat != null:
 		w.atmo.ground_mat.set_shader_parameter("hole_water", 1.0)
 		# late autumn: what grass is left has gone to straw
-		w.atmo.ground_mat.set_shader_parameter("land_straw", 0.8)
+		w.atmo.ground_mat.set_shader_parameter("land_straw", 1.0)
 		w.atmo.ground_mat.set_shader_parameter("land_damp", -0.65)
 	w.atmo.ground_lift = 1.6
 	if w.atmo.trench_net != null:

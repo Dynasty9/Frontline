@@ -859,7 +859,7 @@ func _boxes(st: Structure) -> Array:
 				out.append([xf * Transform3D(Basis(), Vector3(0, h + 0.35 + rise / 3.0, 0)), half, ROOF, 0.18])
 			return out
 		StructureKind.TREE:
-			if not st.burnt:
+			if not st.burnt and (st.variant & 16) == 0:  # (a bare snag has no crown to shade by)
 				# the crown, as TreeModels.tree_model grows it: a fir's cone in two
 				# tiers, a field tree's broad dome, an orchard tree's small one
 				var v := st.variant & 15
