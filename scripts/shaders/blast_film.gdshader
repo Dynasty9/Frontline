@@ -220,10 +220,10 @@ void fragment() {
 	// steeply as it is looked down on, and it frays into the dust round it.
 	float across = min(abs(uv.x - v_sides.x) / v_sides.y, 1.0);
 	float round_foot = v_sides.y * max(v_down, 0.3) * (1.0 - sqrt(1.0 - across * across));
-	float foot = round_foot + 0.05 * (shape.r - 0.5) + 0.04 * (film.r - 0.3);
+	float foot = round_foot + (0.05 * (shape.r - 0.5) + 0.04 * (film.r - 0.3)) / aspect;
 	// (the fire of the first moments has no edge at all where it meets the dust)
 	float melt = flash * 0.05 * (1.0 - smoothstep(6.0, 14.0, age * rate));
-	alpha *= mix(smoothstep(foot - 0.01, foot + 0.05 + 0.08 * v_down + melt, 1.0 - uv.y), 1.0, max(v_over, 1.0 - grounded));
+	alpha *= mix(smoothstep(foot - 0.01, foot + (0.05 + 0.08 * v_down) / aspect + melt, 1.0 - uv.y), 1.0, max(v_over, 1.0 - grounded));
 	if (sparks > 0.0) {
 		// (the film's streaks fly out as evenly as a firework's: torn here into
 		// a few uneven sheaves, and gone as soon as the metal is spent, not
@@ -233,8 +233,8 @@ void fragment() {
 		float turn = atan(out_way.y, out_way.x) + heading * 9.0;
 		float sheaf = grain(vec2(turn * 1.7, heading * 31.0)) * 0.65 + grain(vec2(turn * 6.0, heading * 17.0)) * 0.35;
 		float far = length(out_way);
-		float kept = smoothstep(0.42, 0.62, sheaf + 0.25 * (0.26 - far)) * (1.0 - smoothstep(7.0, 17.0, shot + far * 12.0));
-		float streak = smoothstep(0.0, 0.04, far - mix(0.13, 0.07, smoothstep(6.0, 12.0, shot))) * smoothstep(0.2, 0.32, min(film.r, film.g)) * smoothstep(0.4, 0.2, film.r - film.b);
+		float kept = smoothstep(0.46, 0.62, sheaf + 0.25 * (0.26 - far)) * (1.0 - smoothstep(7.0, 17.0, shot + far * 12.0));
+		float streak = smoothstep(0.0, 0.04, far - mix(0.1, 0.07, smoothstep(6.0, 12.0, shot))) * smoothstep(0.2, 0.32, min(film.r, film.g)) * smoothstep(0.4, 0.2, film.r - film.b);
 		alpha *= mix(1.0, kept, streak);
 	}
 	if (alpha < 0.004) discard;

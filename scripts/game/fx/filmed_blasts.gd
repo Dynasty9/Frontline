@@ -86,7 +86,7 @@ func blast(foot: Vector3, size: float, kind: String) -> BlastFlipbooks.Blast:
 
 ## A shell bursting over the ground: flak's ragged black star.
 func burst_aloft(p: Vector3, size: float) -> BlastFlipbooks.Blast:
-	return play(AIR, p, 5.5 * pow(size, 0.7))
+	return play(AIR, p, 6.5 * pow(size, 0.7))
 
 
 ## A shell or a rocket going off against armour: its white flash, burning

@@ -70,7 +70,9 @@ static func vehicle_ready(bd: Structure, k: VehicleModels) -> void:
 	dress(bd, k)
 	# (charred while it waited: the char goes on what has arrived)
 	bd._char_mats.clear()
-	if bd._char > 0.0 or bd.burn > 0.0:
+	if bd._wreck_soot:
+		bd._glow_set = -1.0  # (it came burnt out, WreckModel.ruin: only its embers are to be set)
+	elif bd._char > 0.0 or bd.burn > 0.0:
 		bd._apply_char(maxf(bd.burn, 0.0))
 
 

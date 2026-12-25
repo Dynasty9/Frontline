@@ -182,6 +182,17 @@ func _check_wreck_on_slope() -> void:
 		joining._build_model()
 		assert(joining._wreck_engine_deck.z < -1.0, "The pickup fire starts at the bonnet")
 		assert(joining._wreck_soot != null, "The pickup keeps its body finish beneath the engine soot")
+	# a wreck built while it already burns: the fire's light char must not
+	# take the place of the burn it was built with, or it stands in clean paint
+	joining.model.free()
+	joining.model = Node3D.new()
+	joining.add_child(joining.model)
+	joining.burn = 0.8
+	var late := VehicleModels.build("old_tank", 1, 2)
+	StructureHulk.vehicle_ready(joining, late)
+	var parts := late.root.find_children("*", "MeshInstance3D", true, false)
+	var burnt := parts.filter(func(part: MeshInstance3D) -> bool: return part.material_overlay == joining._wreck_soot)
+	assert(burnt.size() > parts.size() / 2.0, "a burning wreck stays burnt black once its own model arrives (%d of %d parts)" % [burnt.size(), parts.size()])
 	joining.free()
 	wreck.free()
 	field.free()

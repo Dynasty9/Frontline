@@ -94,12 +94,13 @@ func _smoke(k: float) -> GPUParticles3D:
 ## (narrow and fast, a torch's flame rather than a bonfire's: tongues
 ## no wider than the hatch, thrown up hard and swelling only near the
 ## top, where the column slows and rolls over into its smoke)
-## `filmed`: its flame is footage (FilmedBlasts.JET), and only its smoke and
-## sparks are added here.
+## `filmed`: its flame is footage (FilmedBlasts.JET), smoke and all, and only
+## its sparks are added here.
 func _jet(q: float, sq: QuadMesh, filmed: bool) -> Array[GeometryInstance3D]:
-	var parts: Array[GeometryInstance3D] = [_jet_smoke(q), _jet_sparks(q, sq)]
+	var parts: Array[GeometryInstance3D] = [_jet_sparks(q, sq)]
 	if filmed:
 		return parts
+	parts.append(_jet_smoke(q))
 	var pm := vfx._pm(Vector3.UP, 5.0, 12.0, 17.0, Vector3(0, -1.0, 0) + Vfx.WIND * 1.2, 0.7, 1.1)
 	pm.angle_min = 0.0
 	pm.angle_max = 0.0

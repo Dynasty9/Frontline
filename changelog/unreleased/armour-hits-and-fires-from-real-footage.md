@@ -6,4 +6,5 @@ kind = "improved"
 
 - Fires spread as wide as what is burning, and die down as it burns out.
 - Falling walls raise dust as tall and as wide as the masonry that came down, with a cast of its brick or plaster.
+- A knocked-out vehicle stays burnt black as it burns, where it used to turn back to its clean paint a moment after the blast.
 - Low effects and the browser version keep the earlier effects.
