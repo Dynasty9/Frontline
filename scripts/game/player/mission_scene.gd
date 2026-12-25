@@ -20,7 +20,7 @@ const BAR_IN := 0.45  # seconds they take to close in
 const CUT := 0.3  # the dark between the last shot and the player's own view
 const EYE := 0.55  # the lens never comes nearer the ground than this (m)
 const SWAY := 0.0045  # how far a hand-held camera wanders (rad)
-const LATE := 3.0  # a scene this long over, when the game first hears of it, isn't shown (s)
+const LATE := 12.0  # a scene this long gone, when the game first hears of it (still loading, or joining), isn't shown (s)
 
 var world: World
 var playing := false
@@ -60,7 +60,7 @@ func _spot() -> void:
 	for shot: Dictionary in s.shots:
 		secs += float(shot.secs)
 	var taken := world.pilot != null and (world.pilot.vehicle != null or world.pilot.body != null)
-	if world.local_team < 0 or taken or world.time - float(s.t) > LATE or world.cam.path != null or (world.photo and world.photo.active) or (world.god and world.god.active):
+	if taken or world.time - float(s.t) > LATE or world.cam.path != null or (world.photo and world.photo.active) or (world.god and world.god.active):
 		return
 	_shots = s.shots
 	_paths.clear()
@@ -138,7 +138,7 @@ func _finish() -> void:
 	else:
 		world.cam.focus(_at)
 	var v := world.entity(_seat) as Vehicle
-	if v != null and not v.gone and v.owner_peer == world.local_peer:
+	if v != null and not v.gone and world.local_team >= 0 and v.owner_peer == world.local_peer:
 		world.send_cmd({"t": "pilot", "vehicle": _seat})
 
 
@@ -171,7 +171,7 @@ func _draw_art() -> void:
 	if _age < 1.2:
 		_art.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, 1.0 - _age / 1.2))
 	_draw_title(sz)
-	_draw_net(sz, sz.y * (1.0 - BAR) - 58.0)
+	_draw_net(sz, sz.y * (1.0 - BAR) - 78.0)
 	var hint := "SPACE  SKIP"
 	UiKit.mono_at(_art, Vector2(sz.x - UiKit.mono_w(hint, 11) - 28.0, sz.y - bar * 0.4), hint, 11, UiKit.fa(UiKit.DIM, 0.7 * shut))
 

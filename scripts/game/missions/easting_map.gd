@@ -294,7 +294,7 @@ static func _poles(w: World, decor: Array) -> void:
 			var p := a + along * at + Vector3(along.z, 0, -along.x) * 8.0
 			if n not in gone and Defs.flat(p - VILLAGE).length() > 14.0:
 				p.y = w.terrain.landform.height(p)
-				decor.append(["pole", p, TownGen.yaw_along(along)])
+				decor.append(["pole", p, TownGen.yaw_along(along), 1 if n % 7 == 5 else 0])
 			n += 1
 			at += POLE_GAP
 
