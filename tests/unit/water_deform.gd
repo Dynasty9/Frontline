@@ -59,6 +59,18 @@ func test_wake_sample_carries_what_the_layer_draws() -> void:
 	assert(format & Mesh.ARRAY_FLAG_USE_2D_VERTICES, "Drawn on the layer's canvas")
 
 
+func test_a_torpedo_leaves_a_track_and_no_bow_wave() -> void:
+	var wk := WaterView.Wake.new()
+	wk.under = true
+	wk.put(3, Vector3(0, 0, 8), Vector3.ZERO, Vector3.RIGHT, 12.0, 0.35, 22.0, 0.8)
+	var a := 3 * WaterView.Wake.PER
+	for i in WaterView.Wake.PER:
+		if i < 3:
+			assert(wk.uvs[a + i].y == 12.0, "The wash is laid as a boat's is")
+		else:
+			assert(wk.uvs[a + i].y > 1e6, "The arms of the V are never laid: she runs under the water")
+
+
 func test_surface_reads_the_layer_at_every_quality() -> void:
 	for wq in 4:
 		var w := WaterView.WATER_SHADER.replace("__WQ__", str(wq))

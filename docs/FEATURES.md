@@ -2215,10 +2215,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   across as they work, and nothing crosses it until it touches the far bank. Anybody can cross it once it's up,
   and it can be brought down and mended like any bridge.
 - **Stone ford** (`StructureBridges.ford_check`, the ground kind `TerrainMap.FORD`): quarry stone tipped into one of the
-  river's natural fords and graded into a firm bed, with an apron up each bank. A click within 18 m of a ford
+  river's natural fords until it stands out of the water, graded into a firm bed with an apron up each bank. A click within 18 m of a ford
   lays it on that ford, square across the stream from bank to bank (the ford within reach of a working FOB).
-  Once it's down the water is still there and men still wade it (two thirds of their pace instead of half), but
-  vehicles cross at 0.8 of their pace (0.85 on tracks) instead of 0.45, and routes count it as a good way over
+  Once it's down the bed under it is raised clear of the water (`TerrainMap.raise_ford`), and nothing digs it out
+  again. Men pick their way over it at two thirds of their pace instead of wading at half of it, and vehicles cross at 0.8 of their pace (0.85 on tracks) instead of 0.45, and routes count it as a good way over
   rather than a last resort. Every peer marks the same cells under it from its replicated place and size
   (`TerrainMap.ford`), as rip rap is. Stone in a river can't be shelled or blown away, so it's indestructible
   and belongs to nobody once it's laid. `--scenario=stone_ford` shows a humvee wading the ford, then crossing
@@ -2976,12 +2976,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   sideways, up and a little roll, so a grenade nudges and a heavy shell close by throws the view about, and it dies
   away quickly. The ground wave arrives with the bang (`shake(amount, delay)`), a heavy shell is felt further off
   than a light one, and the jolt is scaled to the camera's height so it reads the same at any zoom.
-- Music (`music.gd`), synthesised at run time: a small orchestra (strings, low strings, horns, a wordless
-  choir, piano, timpani, a war drum, a snare) rendered into samples at start-up and played by a sequencer through a
-  hall reverb. The menu has a theme in D minor (piano, then the horn's tune over a parade snare, then the strings).
-  In battle the score is in layers that follow the fighting: a quiet bed of strings and a few piano notes while
-  it's calm, then low strings driving eighths, drums, and horns as it heats up; in a long lull it rests and
-  leaves the battlefield to the wind. Victory and defeat each get a short sting.
+- Music (`music.gd`): recorded orchestral pieces (`assets/audio/music/`), one at a time, crossfaded. The menu has a
+  theme for piano, solo horn and strings. A battle plays quiet pieces while little is happening and combat pieces once
+  the fighting is hot; it goes back to the quiet ones when the fighting dies down or a combat piece has played
+  through, and between quiet pieces it rests and leaves the battlefield to the wind. Victory and defeat each have a
+  short piece of their own.
 - Separate volumes for music, effects, ambience and the interface (Settings > Audio).
 - Art direction: minimal modern-military hard-surface. Every box is chamfered so its edges catch the light; the
   palette is muted (low-contrast camo at a realistic scale, near-solid vehicle paint, parkerized gunmetal, faded

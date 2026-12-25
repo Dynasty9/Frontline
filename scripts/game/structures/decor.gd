@@ -400,7 +400,7 @@ const REBUILD_BUDGET_US := 4000  # of damaged chunks built again
 ## the scenery the loading screen waits for is built, then most of the frame.
 func _loading_budget() -> int:
 	if world.structure_view != null and world.structure_view.near_built:
-		return LOADING_BUDGET_US * 3
+		return maxi(LOADING_BUDGET_US * 3, world.load_spare_us)
 	return LOADING_BUDGET_US
 
 

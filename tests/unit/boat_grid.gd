@@ -172,6 +172,48 @@ func _nearest_ring_by_ring(nav: Nav, p: Vector3, r: float, body: int) -> Vector3
 	return Vector3.INF
 
 
+## Each body of water's bounds hold every one of its cells and are no wider
+## than they need be, however the decks over it come and go: the search for
+## one body's water skips the rings short of them, and answers at once when
+## they're out of reach.
+func test_each_body_of_water_lies_within_its_bounds() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var w := _field()
+	var noise := FastNoiseLite.new()
+	noise.seed = 31
+	noise.frequency = 0.03
+	for z in SIDE:
+		for x in SIDE:
+			var v := noise.get_noise_2d(x, z)
+			if v > 0.25:
+				_paint(w, x, z, TerrainMap.WATER if v > 0.32 else TerrainMap.SHALLOW)
+	w.nav.build_boat_grid(w.water)
+	var bad := 0
+	var bodies := 0
+	for k in 4:
+		if k > 0:
+			w.water.set_deck(Vector3(rng.randf_range(-50, 50), 0, rng.randf_range(-50, 50)), Vector2(rng.randf_range(1.5, 5), rng.randf_range(6, 40)), rng.randf() * TAU, true)
+		var n := w.nav
+		var want := PackedInt32Array()
+		for i in n._boat_body_box.size() / 4:
+			want.append_array([n.boat_n, n.boat_n, -1, -1])
+		for cz in n.boat_n:
+			for cx in n.boat_n:
+				var b := n._body_of(Vector2i(cx, cz))
+				if b < 0:
+					continue
+				want[b * 4] = mini(want[b * 4], cx)
+				want[b * 4 + 1] = mini(want[b * 4 + 1], cz)
+				want[b * 4 + 2] = maxi(want[b * 4 + 2], cx)
+				want[b * 4 + 3] = maxi(want[b * 4 + 3], cz)
+		bodies = maxi(bodies, want.size() / 4)
+		if want != n._boat_body_box:
+			bad += 1
+	eq(bad, 0, "times a body's bounds weren't the box round its cells")
+	check(bodies > 1, "the field has several bodies of water (%d)" % bodies)
+
+
 ## The nearest water within reach, from anywhere (on it, beside it, far
 ## inland, in another body of water), is the same cell the ring-by-ring
 ## search finds, however the decks over it come and go.

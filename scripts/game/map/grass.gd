@@ -229,20 +229,33 @@ func warming() -> bool:
 ## the battle loads, so the renderer has built what it needs to draw them.
 ## The first lily pads or reeds to come into view mid-battle were otherwise
 ## a frame of 200-300 ms on the MacBook while that was built.
+## (The building takes time, not frames: where each frame is slow, WARM_MS and
+## a few frames do as well as all WARM_FRAMES, which were twenty seconds more
+## of loading screen at a second a frame.)
 const WARM_FRAMES := 20
+const WARM_FRAMES_LEAST := 5
+const WARM_MS := 1500
 var _warm_frames := -1  # (-1: not begun; 0: done)
+var _warm_from := 0  # when they were first drawn (ms)
 var _warm_nodes: Array[Node] = []
+
+
+## How many more frames they're drawn for, `left` of WARM_FRAMES to go and
+## `ms` since the first.
+static func warm_left(left: int, ms: int) -> int:
+	return 0 if ms >= WARM_MS and WARM_FRAMES - left >= WARM_FRAMES_LEAST else left
 
 
 func _warm_kinds(camera: Camera3D) -> void:
 	if _warm_frames > 0:
-		_warm_frames -= 1
+		_warm_frames = warm_left(_warm_frames - 1, Time.get_ticks_msec() - _warm_from)
 		if _warm_frames == 0:
 			for node: Node in _warm_nodes:
 				node.queue_free()
 			_warm_nodes.clear()
 		return
 	_warm_frames = WARM_FRAMES
+	_warm_from = Time.get_ticks_msec()
 	var eye := camera.global_position
 	var ahead := -camera.global_basis.z
 	var reach := 20.0
@@ -321,8 +334,10 @@ func _view_process(dt: float) -> void:
 	var started := Time.get_ticks_usec()
 	while not _placed.is_empty() and Time.get_ticks_usec() - started < (FINISH_BUDGET_US if atmo.world.loaded else LOAD_BUDGET_US):
 		_finish(_placed.pop_front())
+	var now := Time.get_ticks_msec()
 	if _chunk_task < 0 and not _queue.is_empty():
-		_dispatch(camera)
+		_dispatch(camera, now - _frame_at)
+	_frame_at = now
 
 
 func _exit_tree() -> void:
@@ -457,6 +472,12 @@ func _stream(pos: Vector3) -> void:
 ## (one worker: the placement isn't all typed, see AGENTS.md on worker
 ## threads) and the main thread spends FINISH_BUDGET_US a frame making meshes.
 const BATCH := 4  # chunks a job places
+## Behind the loading screen a job is handed what the worker can place in a
+## frame as long as the last one, up to this many: four a frame, with frames of
+## a second, kept the loading screen up for twenty-odd of them, and the worker
+## idle for most of each.
+const LOAD_BATCH_MAX := 32
+const CHUNK_MS := 12  # placing a dense chunk, about
 const PICK_BUDGET_US := 1500  # finding which queued chunks are in view
 const FINISH_BUDGET_US := 2000
 const LOAD_BUDGET_US := 25000  # (behind the loading screen)
@@ -465,11 +486,17 @@ var _chunk_task := -1
 var _running: Array[ChunkJob] = []  # on the worker
 var _placed: Array[ChunkJob] = []  # worked out, waiting for their meshes
 var _in_flight := {}  # Vector2i: taken off the queue, not built yet
+var _frame_at := 0  # when the last frame's went out (ms)
 var _generation := 0  # a rebuild leaves the jobs already out to be thrown away
 
 
-func _dispatch(camera: Camera3D) -> void:
-	for cell in _pick(camera):
+## (loading) How many chunks to hand the worker, the last frame having taken `ms`.
+static func load_batch(ms: int) -> int:
+	return clampi(ms / CHUNK_MS, BATCH, LOAD_BATCH_MAX)
+
+
+func _dispatch(camera: Camera3D, frame_ms: int) -> void:
+	for cell in _pick(camera, BATCH if atmo.world.loaded else load_batch(frame_ms)):
 		_in_flight[cell] = true
 		_running.append(_job_for(cell))
 	if OS.has_feature("nothreads"):
@@ -482,13 +509,14 @@ func _dispatch(camera: Camera3D) -> void:
 
 
 ## The next batch, taken off the queue: what's in view first, nearest first.
-func _pick(camera: Camera3D) -> Array[Vector2i]:
+func _pick(camera: Camera3D, batch: int) -> Array[Vector2i]:
 	var started := Time.get_ticks_usec()
+	var budget := PICK_BUDGET_US * batch / BATCH
 	var planes := camera.get_frustum()
 	var pos := camera.global_position
 	var picked: Array[int] = []
 	for i in _queue.size():
-		if picked.size() >= BATCH or Time.get_ticks_usec() - started > PICK_BUDGET_US:
+		if picked.size() >= batch or Time.get_ticks_usec() - started > budget:
 			break
 		var cell: Vector2i = _queue[i]
 		var center := Vector3((cell.x + 0.5) * CHUNK, 0, (cell.y + 0.5) * CHUNK)
@@ -504,7 +532,7 @@ func _pick(camera: Camera3D) -> Array[Vector2i]:
 			picked.append(i)
 	# (the rest of the batch: the nearest still to come, in view or not)
 	for i in _queue.size():
-		if picked.size() >= BATCH:
+		if picked.size() >= batch:
 			break
 		if not picked.has(i):
 			picked.append(i)
@@ -586,7 +614,7 @@ func _clear() -> void:
 const CLEARS_GROUND := {"floor": true, "fob": true, "barracks": true, "factory": true, "medic_tent": true, "research": true,
 	"depot": true, "helipad": true, "bunker": true, "mortar_pit": true, "hmg_nest": true, "mg_nest": true, "at_post": true,
 	"tunnel": true, "house_wall": true, "tall_wall": true, "concrete_wall": true, "hesco": true, "barricade": true,
-	"ammo_cache": true, "wreck": true, "car": true, "crates": true, "bridge": true, "town": true}
+	"ammo_cache": true, "wreck": true, "car": true, "crates": true, "bridge": true, "stone_ford": true, "town": true}
 
 var _job: BlockedJob = null  # where grass can't grow, being worked out on a worker thread
 var _task := -1
@@ -606,12 +634,12 @@ func _blocked_job() -> BlockedJob:
 			continue
 		if st.skind == StructureKind.TREE:
 			j.trees.append(Vector3(st.position.x, 4.0 if st.variant == 1 else 7.0, st.position.z))
-		if CLEARS_GROUND.has(st.skind):
+		if CLEARS_GROUND.has(st.skind) and (st.built or st.skind != StructureKind.STONE_FORD):
 			var cleared: Vector2 = st.foot + Vector2(0.4, 0.4)
 			if st.skind == StructureKind.BUNKER:
 				# The two-metre earth bank buries plants beyond the building walls.
 				cleared = cleared.max(Vector2(5.2, 5.2))
-			elif st.skind == StructureKind.BRIDGE:
+			elif st.skind == StructureKind.BRIDGE or st.skind == StructureKind.STONE_FORD:
 				# (reeds lean a metre out from where they stand, over the deck)
 				cleared += Vector2(0.6, 0.6)
 			elif st.skind == StructureKind.HELIPAD:

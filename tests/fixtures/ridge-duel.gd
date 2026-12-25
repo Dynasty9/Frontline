@@ -484,9 +484,6 @@ func _process(dt: float) -> void:
 	elapsed = sample_count / float(capture_fps) if capture_fps > 0 else elapsed + dt
 	if elapsed >= end_time - 0.00001 and not outcome_logged:
 		outcome_logged = true
-		if Music._task >= 0:
-			WorkerThreadPool.wait_for_task_completion(Music._task)
-			Music._task = -1
 		var claims := [contest.drivers[0].claims, contest.drivers[1].claims]
 		var visits := [Array(contest.drivers[0].visits), Array(contest.drivers[1].visits)]
 		print("RIDGE_RESULT ", JSON.stringify({"seed": battle_seed, "winner": contest.winner, "actions": contest.actions, "claims": claims, "visits": visits, "distance": driven, "separation": min_separation, "ticks": sim_tick, "cuts": camera_cuts, "glances": glances, "dirt_hits": dirt_hits, "shots": shots_seen, "vehicles": [tanks[0].vkind, tanks[1].vkind]}))

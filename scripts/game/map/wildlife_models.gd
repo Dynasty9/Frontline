@@ -147,20 +147,32 @@ static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: flo
 		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_TIP, 0.0], [Vector3(sx * tw, ty, h * 0.5 + tail), P_TIP, 0.0], [Vector3(0.0, ty, h * 0.55 + tail), P_TIP, 0.0]], Vector3.UP)
 	# the wings: inner half and outer, swept back to the tip
 	var wy := y + bw * 0.45
+	if fingers == 0:
+		plain_wings(st, span, chord, wy, bw * 0.6, 1.0)
+		return st.commit()
 	for sx: float in [1.0, -1.0]:
 		var rf := Vector3(sx * bw * 0.6, wy, -chord * 0.5)
 		var rb := Vector3(sx * bw * 0.6, wy, chord * 0.5)
 		var ef := Vector3(sx * span * 0.27, wy, -chord * 0.45)
 		var eb := Vector3(sx * span * 0.27, wy, chord * 0.62)
-		if fingers > 0:
-			_fingered_wing(st, sx, span, chord, wy, rf, rb, ef, eb, bw * 0.6, fingers)
-			continue
+		_fingered_wing(st, sx, span, chord, wy, rf, rb, ef, eb, bw * 0.6, fingers)
+	return st.commit()
+
+
+## A pair of wings `span` across at the height `wy`, joined `root` out from the
+## middle: each an inner half and an outer, swept back to the tip. `moves`:
+## what the shader knows them by (UV2 x).
+static func plain_wings(st: SurfaceTool, span: float, chord: float, wy: float, root: float, moves: float) -> void:
+	for sx: float in [1.0, -1.0]:
+		var rf := Vector3(sx * root, wy, -chord * 0.5)
+		var rb := Vector3(sx * root, wy, chord * 0.5)
+		var ef := Vector3(sx * span * 0.27, wy, -chord * 0.45)
+		var eb := Vector3(sx * span * 0.27, wy, chord * 0.62)
 		var tip := Vector3(sx * span * 0.5, wy, chord * 0.2)
 		var tb := Vector3(sx * span * 0.45, wy, chord * 0.7)
 		for tri: Array in [[[rf, P_WING], [ef, P_WING], [rb, P_WING]], [[ef, P_WING], [eb, P_WING], [rb, P_WING]],
 				[[ef, P_WING], [tip, P_TIP], [eb, P_WING]], [[tip, P_TIP], [tb, P_TIP], [eb, P_WING]]]:
-			_flat(st, [[tri[0][0], tri[0][1], 1.0], [tri[1][0], tri[1][1], 1.0], [tri[2][0], tri[2][1], 1.0]], Vector3.UP, bw * 0.6)
-	return st.commit()
+			_flat(st, [[tri[0][0], tri[0][1], moves], [tri[1][0], tri[1][1], moves], [tri[2][0], tri[2][1], moves]], Vector3.UP, root)
 
 
 ## A wader's neck: one smooth tube through the points (in the bird's middle
