@@ -204,7 +204,7 @@ func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 		materials[i].set_shader_parameter("deform_tex", grass.mat.get_shader_parameter("deform_tex"))
 		materials[i].set_shader_parameter("trench_mask", grass.mat.get_shader_parameter("trench_mask"))
 		materials[i].set_shader_parameter("scar", grass.scar_tex)
-		var node := grass._mm(meshes[i], materials[i], transforms[i], colors[i], 95.0 if i in [1, 6, 9, 10, 13, 14, 15, 16] else 65.0)
+		var node := grass._mm(meshes[i], materials[i], transforms[i], colors[i], 95.0 if i in [1, 6, 9, 10, 13, 14, 15, 16] else 65.0, StringName("Wood%d_" % i))
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i in [1, 6, 9, 10, 13, 14, 15, 16] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Wind and butterfly flight move beyond the imported mesh bounds.
 		node.extra_cull_margin = 1.5

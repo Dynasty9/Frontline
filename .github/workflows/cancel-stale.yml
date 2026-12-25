@@ -11,6 +11,10 @@ name: Cancel stale runs
 # before it closed). Runs on main are left alone: each merge's own result says
 # which merge broke something.
 #
+# This job can wait for a runner long enough that a newer push has started its
+# own runs. So after a push it only touches runs created before its own: a newer
+# commit's are never stale to it, and that commit's own job clears the rest.
+#
 # Never cancel what closing a pull request itself starts: merging a release's
 # pull request runs Publish release (publish.yml) on the same branch, at the
 # same moment, and cancelling that left v2.6.0 merged but unpublished. So
@@ -40,6 +44,8 @@ jobs:
           # runs from this moment on are the close's own (Publish release)
           CLOSED_AT: ${{ github.event.pull_request.closed_at }}
         run: |
+          STARTED_AT=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          export STARTED_AT
           n=0
           for status in queued in_progress waiting pending requested; do
             for id in $(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/runs" \
@@ -47,7 +53,7 @@ jobs:
                 --jq ".workflow_runs[]
                   | select(.id != $GITHUB_RUN_ID)
                   | select(.path | endswith(\"/publish.yml\") | not)
-                  | select(if env.CLOSED == \"true\" then .created_at < env.CLOSED_AT else .head_sha != env.HEAD_SHA end)
+                  | select(if env.CLOSED == \"true\" then .created_at < env.CLOSED_AT else .head_sha != env.HEAD_SHA and .created_at < env.STARTED_AT end)
                   | .id"); do
               if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" >/dev/null 2>&1; then
                 n=$((n + 1))
