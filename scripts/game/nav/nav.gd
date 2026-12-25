@@ -74,7 +74,7 @@ func request_path(unit: Entity, destination: Vector3, vehicle: bool, team: int, 
 	if not _path_jobs.has(id):
 		_path_order.append(id)
 	_sent.erase(id)
-	_path_jobs[id] = [weakref(unit), destination, vehicle, team, care, done, Time.get_ticks_msec(), tracks, 0, 0, _path_ticks]
+	_path_jobs[id] = [weakref(unit), destination, vehicle, team, care, done, Time.get_ticks_msec(), tracks, 0, 0, _path_ticks, false]
 	path_queue_peak = maxi(path_queue_peak, _path_jobs.size())
 
 
@@ -272,7 +272,8 @@ func _send(from: Vector3, h: HNav, sent: Array, keys: Dictionary) -> bool:
 		if not shared.is_empty():
 			sent[2] = shared
 			return true
-		if keys.has(key):
+		if keys.has(key) and not job[11]:
+			job[11] = true  # (once only: the way found may not do for him)
 			return false
 		keys[key] = true
 		sent[4] = key
@@ -314,6 +315,9 @@ func take_paths() -> void:
 			continue
 		var h: HNav = hnav_t if job[7] else (hnav_v if job[2] else hnav_i)
 		var route: PackedVector3Array = sent[2] if sent[2] is PackedVector3Array else _planned(sent, answers[sent[2]], unit, h)
+		if route.is_empty() and sent[3] != null:
+			# (the free cell beside him is shut in; there may be a way from another)
+			route = find_path(unit.position, job[1], job[2], job[3], job[4], job[7])
 		if route.is_empty() and h.has_work():
 			_try_again(id, job)
 			continue

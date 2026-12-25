@@ -192,3 +192,29 @@ func test_an_order_given_or_called_off_meanwhile_drops_the_old_route() -> void:
 	nav.take_paths()
 	eq(got, ["new"] as Array[String], "Nor one called off")
 	unit.free()
+
+
+func test_a_blocked_start_beside_a_shut_in_cell_still_finds_the_way() -> void:
+	if not ClassDB.class_exists("RoutePlanner"):
+		return
+	var nav := _nav(RandomNumberGenerator.new())
+	for z in SIDE:
+		for x in SIDE:
+			_lay(nav, Vector2i(x, z), false, 1.0)
+	# he stands in the wall's cell (64, 64), nearest to the cell on its left,
+	# which walls all round shut in; the ground ahead of him is open
+	for c: Vector2i in [Vector2i(64, 64), Vector2i(62, 63), Vector2i(62, 64), Vector2i(62, 65), Vector2i(63, 63), Vector2i(63, 65), Vector2i(64, 65)] as Array[Vector2i]:
+		_lay(nav, c, true, 1.0)
+	_repair(nav)
+	var tank := Vehicle.new()
+	tank.eid = 1
+	tank.position = Vector3(0.2, 0, 0.4)
+	var goal := Vector3(0.2, 0, -40)
+	var script_way := nav.find_path(tank.position, goal, true)
+	var got: Array[PackedVector3Array] = []
+	nav.request_path(tank, goal, true, -1, 0.0, func(p: PackedVector3Array) -> void: got.append(p))
+	nav.send_paths()
+	check(nav._sent_order.size() == 1 and nav._sent_order[0][3] == Vector2i(63, 64), "He is taken to set off by the shut-in cell")
+	nav.take_paths()
+	check(not script_way.is_empty() and got.size() == 1 and got[0] == script_way, "He gets the way the scripts find (%s, not %s)" % [got, script_way])
+	tank.free()
