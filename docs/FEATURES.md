@@ -492,10 +492,21 @@ of vehicles with nobody on foot: it's beaten when the last of them is gone, and 
 where they are dug in instead of driving back for repairs). Vehicles marked `campaign` in the roster (M1A1, M3A2,
 T-72M1, BMP-1, towed ZU-23) appear only here: no factory builds them and no AI asks for them.
 
+A battle is directed as well as fought. **Scenes** (`MissionScript.scene`, shown by `player/mission_scene.gd`): 73
+Easting opens on a short film of the troop coming out of the storm, catches the first volley over the crest, and ends
+looking back over the burning field, each under black bars with the place typed on and the radio as subtitles. The
+battle carries on under them, Space, Enter, Escape or a click skips one, and a player already in a vehicle isn't shown
+them. The opening puts the player **at the controls of the lead tank**, with the objective and the radio on the
+screen; the rest of the troop keeps its places round whatever he drives, and climbing out (M) gives the usual view from
+above. **Its own light** (`MissionScript.turn_light`): the sun goes down while the second line burns, so the last stand
+is fought by firelight and star shells. Lorries carrying shells blow up with their load, the reserve's
+ammunition dump goes up in a chain, the Guard's mortars and rockets fall round the troop, and the army's guns and
+rockets close the battle.
+
 The code: `scripts/game/missions/easting_map.gd` (the ground), `easting_mission.gd` (the battle and its autopilot),
 `scripts/game/vehicles/models/vm_gulf.gd` (the vehicles).
 
-**Sandstorm** is a weather of its own, for any battle: tan light with the sun a pale smear, the distance closing in a
+**Sandstorm** is a weather of its own, for any battle: a low sun burning through blown sand, the distance closing in a
 few hundred metres past the camera, grains and low sheets of dust streaming downwind (`weather/blowing_sand.gd`). It
 changes only the look.
 

@@ -8,6 +8,8 @@ extends RefCounted
 var ctx := {}  # the mission's own state: its places and units
 var _staged := {}  # (autopilot) squad / vehicle -> [the stage it was last ordered for, when]
 var _now := 0.0  # world time, for the above
+var _scene := {}  # the film showing (MissionScene): {"n", "t", "shots", "title", "seat"}
+var _light: Array = []  # [the mood the light turns to, when it starts to, when it has]
 
 
 ## Places the forces and sets the objectives.
@@ -25,6 +27,32 @@ func drive(_d: MissionDirector) -> void:
 ## objective does.
 func tick(_d: MissionDirector) -> void:
 	pass
+
+
+## What the players' games need of this mission beyond its objectives: its
+## film and its light.
+func info(_d: MissionDirector) -> Dictionary:
+	var out := {}
+	if not _scene.is_empty():
+		out["scene"] = _scene
+	if not _light.is_empty():
+		out["light"] = _light
+	return out
+
+
+## Shows every player a scene. Each shot is {"secs", "path" (a CameraPath, its
+## x and z measured from the shot's subject), and "on" (a vehicle's id) or "at"
+## (a place); "up", "fov"}. `seat`: the vehicle its player is at the controls
+## of when it's over.
+func scene(d: MissionDirector, shots: Array, title := [], seat := 0) -> void:
+	_scene = {"n": int(_scene.get("n", 0)) + 1, "t": d.world.time, "shots": shots, "title": title, "seat": seat}
+	d.dirty = true
+
+
+## The light goes from the battle's own to `mood` over the next `secs` seconds.
+func turn_light(d: MissionDirector, mood: String, secs: float) -> void:
+	_light = [mood, d.world.time, d.world.time + secs]
+	d.dirty = true
 
 
 func _active(d: MissionDirector, id: String) -> bool:

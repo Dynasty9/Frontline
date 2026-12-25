@@ -59,6 +59,7 @@ const LAYERS := {
 	"rain_night": [800.0, 1500.0, 0.45, 0.35, 0.035, 0.3, 0.0, 0.0],
 	"snow": [900.0, 1400.0, 0.56, 0.25, 0.03, 0.3, 0.0, 0.0],
 	"sandstorm": [900.0, 1400.0, 0.56, 0.25, 0.03, 0.3, 0.0, 0.0],
+	"sand_dusk": [900.0, 1400.0, 0.56, 0.25, 0.03, 0.3, 0.0, 0.0],
 }
 ## The flat layers far above them by mood: [cirrus (how much of the sky its
 ## streaks of ice take, at 9 km, once well into the coming weather), middle
@@ -80,6 +81,7 @@ const HIGH := {
 	"rain_night": [0.0, 0.95, 1.0, 0.0, 2.0],
 	"snow": [0.0, 0.9, 1.0, 0.0, 2.0],
 	"sandstorm": [0.0, 0.9, 1.0, 0.0, 2.0],
+	"sand_dusk": [0.0, 0.9, 1.0, 0.0, 2.0],
 }
 ## Over how many metres upwind the coming weather runs its whole order, from
 ## clear air to the grey sheet (vc_system).
@@ -96,12 +98,12 @@ const CIRRUS_SPAN := 16000.0
 const ALTO_SPAN := 8000.0
 ## How strongly the sun lights the cloud, as against the sky's light, by mood:
 ## under a deck the sunlight that reaches the cloud is already the deck's.
-const SUN_GAIN := {"overcast": 0.6, "rain": 0.45, "rain_dusk": 0.45, "snow": 0.55, "sandstorm": 0.55, "night": 0.3, "rain_night": 0.3}
+const SUN_GAIN := {"overcast": 0.6, "rain": 0.45, "rain_dusk": 0.45, "snow": 0.55, "sandstorm": 0.55, "sand_dusk": 0.45, "night": 0.3, "rain_night": 0.3}
 ## How much wider the cloud pattern (and so the shadows) is spread while these
 ## clouds are drawn (CloudShadow.set_spread).
 const SPREAD := 3.5
 ## How strongly the sun lights the high layers by mood: the night's is the moon.
-const HIGH_GAIN := {"night": 0.5, "rain_night": 0.2, "overcast": 0.45, "rain": 0.3, "rain_dusk": 0.3, "snow": 0.45, "sandstorm": 0.45}
+const HIGH_GAIN := {"night": 0.5, "rain_night": 0.2, "overcast": 0.45, "rain": 0.3, "rain_dusk": 0.3, "snow": 0.45, "sandstorm": 0.45, "sand_dusk": 0.35}
 ## Where in the slab, from its base up, the clouds are taken to lie when the
 ## sky reads the dome from somewhere the eye has moved on to (SKY).
 const REF := 0.3

@@ -43,6 +43,7 @@ const MOOD := {
 	# lights it: a flat grey-white murk, the same all round)
 	"snow": [4.0, 0.0008, 0.35, 0.3, 0.0],
 	"sandstorm": [4.0, 0.0016, 0.5, 0.45, 0.0016],
+	"sand_dusk": [4.0, 0.0016, 0.5, 0.45, 0.0016],
 }
 ## Densities (a metre) where the grid's channel is full: mist at the ground
 ## (a thin, dense band), and the far field's smoke, dust and rain (close up

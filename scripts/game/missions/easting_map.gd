@@ -31,21 +31,34 @@ const ROAD := [Vector3(-511, 0, 34), Vector3(-380, 0, 26), Vector3(-280, 0, 20),
 	Vector3(210, 0, 66), Vector3(360, 0, 58), Vector3(511, 0, 70)]
 const TRACK := [Vector3(210, 0, 66), Vector3(262, 0, 40), Vector3(326, 0, 34)]
 
-## The first line: where each tank is dug in, all facing west.
-const LINE_Z := [-116.0, -84.0, -52.0, -20.0, 12.0, 44.0, 92.0, 124.0]
-## The second: [kind, place].
-const SECOND := [["bmp1", Vector3(118, 0, -92)], ["t72m1", Vector3(150, 0, -66)], ["bmp1", Vector3(126, 0, -36)], ["t72m1", Vector3(158, 0, -10)],
-	["bmp1", Vector3(122, 0, 20)], ["t72m1", Vector3(156, 0, 44)], ["bmp1", Vector3(128, 0, 100)], ["t72m1", Vector3(160, 0, 122)]]
-## The reserve, drawn up in a ring (a "coil"), noses outward.
-const COIL := 8
-const COIL_R := 31.0
+## The first line: [where each tank is dug in, how far its nose is off west,
+## in degrees]. Crews who put themselves wherever the sand would take a blade:
+## no two the same distance apart, back from the crest or square to it.
+const LINE := [[Vector3(-2, 0, -128), 12.0], [Vector3(-10, 0, -108), -8.0], [Vector3(-3, 0, -71), 20.0], [Vector3(16, 0, -52), -14.0],
+	[Vector3(2, 0, -9), 6.0], [Vector3(-8, 0, 14), -18.0], [Vector3(13, 0, 60), 10.0], [Vector3(4, 0, 101), -22.0]]
+## The second: [kind, place, degrees off west]. A deeper, looser belt.
+const SECOND := [["bmp1", Vector3(112, 0, -101), 14.0], ["t72m1", Vector3(151, 0, -77), -6.0], ["bmp1", Vector3(134, 0, -66), 22.0], ["t72m1", Vector3(171, 0, -21), 5.0],
+	["bmp1", Vector3(120, 0, 3), -16.0], ["t72m1", Vector3(146, 0, 38), 9.0], ["bmp1", Vector3(137, 0, 53), -11.0], ["t72m1", Vector3(166, 0, 118), -20.0]]
+## The reserve, drawn up in a ring (a "coil") as tired crews park, noses
+## roughly outward: [degrees round the ring, how far out, degrees off outward].
+const COIL := [[18.0, 27.0, 12.0], [58.0, 36.0, -20.0], [96.0, 30.0, 31.0], [151.0, 25.0, -9.0], [187.0, 38.0, 16.0], [222.0, 29.0, -27.0], [284.0, 33.0, 8.0], [331.0, 40.0, -14.0]]
 ## The village's guns, out on the sand either side of its west end.
 const GUNS := [Vector3(-250, 0, -22), Vector3(-246, 0, 50)]
 const NESTS := [Vector3(-252, 0, 6), Vector3(-226, 0, -34)]
 ## The infantry's bunkers and trenches among the first line, and the mines
 ## ahead of it.
-const BUNKERS := [Vector3(-14, 0, -100), Vector3(-10, 0, -4), Vector3(-16, 0, 108)]
-const TRENCHES := [[Vector3(22, 0, -106), Vector3(22, 0, -70)], [Vector3(24, 0, -34), Vector3(24, 0, 2)], [Vector3(26, 0, 24), Vector3(26, 0, 54)], [Vector3(30, 0, 98), Vector3(30, 0, 122)]]
+const BUNKERS := [Vector3(-23, 0, -90), Vector3(-19, 0, -33), Vector3(-21, 0, 78)]
+const TRENCHES := [[Vector3(20, 0, -106), Vector3(20, 0, -78)], [Vector3(31, 0, -36), Vector3(31, 0, -2)], [Vector3(18, 0, 22), Vector3(18, 0, 44)], [Vector3(28, 0, 90), Vector3(28, 0, 122)]]
+## Banks of sand bulldozed up across the front of the second line and round the
+## laager: [from, to, how high]. Broken where the Guard's own trucks go through.
+const BERMS := [[Vector3(88, 0, -138), Vector3(96, 0, -84), 1.7], [Vector3(99, 0, -58), Vector3(92, 0, -14), 1.5], [Vector3(96, 0, 18), Vector3(106, 0, 56), 1.8],
+	[Vector3(92, 0, 92), Vector3(104, 0, 146), 1.6], [Vector3(278, 0, -62), Vector3(312, 0, -84), 2.0], [Vector3(274, 0, 66), Vector3(300, 0, 92), 1.8], [Vector3(372, 0, -48), Vector3(384, 0, -4), 2.1],
+	[Vector3(-268, 0, 74), Vector3(-226, 0, 92), 1.5]]
+const POLE_GAP := 38.0  # between one telegraph pole and the next (m)
+const BERM_FOOT := 6.5  # half the width of one (m)
+## The holes five weeks of bombing left: [middle, how far across to the lip (m)].
+const BOMB_HOLES := [[Vector3(-150, 0, -48), 9.0], [Vector3(-112, 0, 66), 8.0], [Vector3(-96, 0, -14), 7.0], [Vector3(52, 0, -92), 10.0], [Vector3(64, 0, -18), 8.0], [Vector3(46, 0, 34), 9.0],
+	[Vector3(76, 0, 112), 8.0], [Vector3(198, 0, -46), 10.0], [Vector3(206, 0, 22), 8.0], [Vector3(222, 0, -98), 9.0], [Vector3(-338, 0, 62), 8.0], [Vector3(272, 0, -20), 7.0]]
 const HOUSES := [[Vector3(-232, 0, 4), 9.0, 7.0, 0.0], [Vector3(-216, 0, -2), 8.0, 7.0, 0.05], [Vector3(-198, 0, 2), 10.0, 7.0, -0.04], [Vector3(-181, 0, 6), 8.0, 6.0, 0.1],
 	[Vector3(-230, 0, 34), 10.0, 7.0, PI], [Vector3(-211, 0, 37), 8.0, 7.0, PI + 0.06], [Vector3(-194, 0, 38), 9.0, 6.0, PI], [Vector3(-220, 0, -20), 8.0, 6.0, PI * 0.5],
 	[Vector3(-200, 0, -18), 9.0, 7.0, 0.0], [Vector3(-206, 0, 56), 9.0, 7.0, PI * 0.5]]
@@ -59,11 +72,16 @@ static func at_easting(e: float) -> float:
 ## The reserve's tanks: [place, yaw].
 static func coil() -> Array:
 	var out := []
-	for i: int in COIL:
-		var a := TAU * (float(i) + 0.5) / COIL
+	for c: Array in COIL:
+		var a := deg_to_rad(float(c[0]))
 		var dir := Vector3(cos(a), 0, sin(a))
-		out.append([RESERVE + dir * COIL_R, Defs.yaw_of(dir)])
+		out.append([RESERVE + dir * float(c[1]), Defs.yaw_of(dir.rotated(Vector3.UP, deg_to_rad(float(c[2]))))])
 	return out
+
+
+## The way a vehicle `off` degrees round from west is facing.
+static func facing(off: float) -> Vector3:
+	return Vector3.LEFT.rotated(Vector3.UP, deg_to_rad(off))
 
 
 ## The lie of the land (metres), before it's cut into the height grid: long low
@@ -79,6 +97,16 @@ static func height(x: float, z: float, dunes: FastNoiseLite, dug: Array) -> floa
 	# higher dunes round the edge of the battlefield, so the sand closes it in
 	var out := maxf(absf(x) - 440.0, absf(z) - 250.0)
 	h += clampf(out / 160.0, 0.0, 1.0) * (4.0 + 5.0 * absf(dunes.get_noise_2d(x * 0.6 + 900.0, z * 0.6)))
+	# the wind has combed the sand into ridges that run across it
+	var comb := sin(x * 0.085 + z * 0.03 + 3.0 * dunes.get_noise_2d(x * 0.8 + 300.0, z * 0.8))
+	h += 0.42 * (1.0 - absf(comb)) * (0.55 + 0.9 * dunes.get_noise_2d(x * 1.7, z * 1.7 - 400.0))
+	for b: Array in BERMS:
+		h += _bank(x, z, b, dunes)
+	for c: Array in BOMB_HOLES:
+		var r := Vector2(x - (c[0] as Vector3).x, z - (c[0] as Vector3).z).length() / float(c[1])
+		if r < 1.8:
+			# a bowl, and the earth thrown out of it round the lip
+			h += -1.7 * maxf(0.0, 1.0 - r * r) + 0.55 * clampf(1.0 - absf(r - 1.15) / 0.55, 0.0, 1.0)
 	# level under the village
 	var v := Vector2(x - VILLAGE.x, z - VILLAGE.z).length()
 	h = lerpf(1.6, h, smoothstep(58.0, 96.0, v))
@@ -94,6 +122,20 @@ static func height(x: float, z: float, dunes: FastNoiseLite, dug: Array) -> floa
 	return maxf(h, 0.0)
 
 
+## What a bulldozed bank adds at a place: uneven along its top, tailing off at
+## its ends.
+static func _bank(x: float, z: float, b: Array, dunes: FastNoiseLite) -> float:
+	var a: Vector3 = b[0]
+	var ab := (b[1] as Vector3) - a
+	var at := Vector3(x, 0, z)
+	var t := clampf((at - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+	var off := (a + ab * t - at).length()
+	if off >= BERM_FOOT:
+		return 0.0
+	var ends := smoothstep(0.0, 0.14, t) * smoothstep(0.0, 0.14, 1.0 - t)
+	return float(b[2]) * (1.0 - off / BERM_FOOT) * lerpf(0.35, 1.0, ends) * (0.85 + 0.6 * dunes.get_noise_2d(x * 6.0, z * 6.0))
+
+
 ## A rounded swell of height 1 at 0, running out `west` metres one way and
 ## `east` the other.
 static func _swell(d: float, west: float, east: float) -> float:
@@ -104,10 +146,10 @@ static func _swell(d: float, west: float, east: float) -> float:
 ## Every vehicle that's dug in: [place, the way it faces].
 static func scrapes() -> Array:
 	var out := []
-	for z: float in LINE_Z:
-		out.append([Vector3(LINE_X, 0, z), Vector3.LEFT])
+	for t: Array in LINE:
+		out.append([t[0], facing(float(t[1]))])
 	for e: Array in SECOND:
-		out.append([e[1], Vector3.LEFT])
+		out.append([e[1], facing(float(e[2]))])
 	for g: Vector3 in GUNS:
 		out.append([g, Vector3.LEFT])
 	return out
@@ -202,12 +244,26 @@ static func _laager(mg: MapGen) -> void:
 		mg._try("crates", RESERVE + Vector3(48.0 + 3.5 * k, 0, 8.0 + (k % 2) * 2.6), 0.3 * k, -1, {"variant": k % 2})
 
 
-## What little lies about on the open sand: scattered stones and the wrecks
-## the air war left along the road.
+## What's left of five weeks of bombing, some of it still burning: [what it
+## was, place, yaw, is it alight].
+const HULKS := [["zamak", Vector3(-128, 0, 38), 0.7, false], ["t72m1", Vector3(-104, 0, -66), 2.6, true], ["bmp1", Vector3(-158, 0, 74), 1.1, false], ["zamak_ammo", Vector3(66, 0, 84), 2.3, true],
+	["t72m1", Vector3(58, 0, 128), -0.6, false], ["zamak", Vector3(226, 0, 76), 1.2, false], ["bmp1", Vector3(204, 0, -72), 0.3, true], ["zamak", Vector3(-318, 0, 34), 1.9, false]]
+
+
+## What lies about: the poles along the road, wrecks the air war left, the
+## crews' stores and nets behind the lines, and stones.
 static func _dress(mg: MapGen) -> void:
 	var w := mg.world
-	for p: Array in [[Vector3(-128, 0, 36), 0.7, 1], [Vector3(66, 0, 82), 2.3, 0], [Vector3(226, 0, 74), 1.2, 1]]:
-		mg._try("wreck", p[0], float(p[1]), -1, {"variant": int(p[2])})
+	for h: Array in HULKS:
+		var v: Dictionary = Defs.VEHICLES[h[0]]
+		var size: Vector3 = v.get("size", Vector3(3.2, 2.2, 6.6))
+		mg._try("wreck", h[1], float(h[2]), -1, {"vk": h[0], "size": size, "variant": 6 if bool(h[3]) else 1, "wreck_finish": {"team": 1, "seed": int((h[1] as Vector3).x), "since": -400.0}})
+	for n: Array in [[LINE[3][0], 0.2], [SECOND[1][1], -0.1], [SECOND[3][1], 0.3], [SECOND[7][1], 0.1], [RESERVE + Vector3(64, 0, -40), 0.2]]:
+		mg._spawn("camo_net", n[0], float(n[1]), 1, {"built": true})
+	for c: Array in [[Vector3(30, 0, -60), 0.4], [Vector3(24, 0, 66), 1.0], [Vector3(182, 0, -28), 0.2], [Vector3(160, 0, 46), 0.9], [Vector3(178, 0, 110), 0.5], [Vector3(163, 0, -84), 1.3],
+		[Vector3(-236, 0, -28), 0.3], [Vector3(-240, 0, 58), 0.8]]:
+		mg._try("crates", c[0], float(c[1]), -1, {"variant": 0})
+		mg._try("crates", (c[0] as Vector3) + Vector3(2.4, 0, 2.1), float(c[1]) + 0.7, -1, {"variant": 1})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7373
 	var decor := []
@@ -221,7 +277,26 @@ static func _dress(mg: MapGen) -> void:
 			continue
 		p.y = w.terrain.landform.height(p) - 0.06
 		decor.append(["desert_stones", p, rng.randf() * TAU, rng.randf_range(0.25, 0.7)])
+	_poles(w, decor)
 	w.set_decor(decor, Rect2())
+
+
+## The telegraph line along the road: some of its poles have gone.
+static func _poles(w: World, decor: Array) -> void:
+	var gone := [3, 4, 9, 13, 14, 15, 20]
+	var n := 0
+	for i: int in ROAD.size() - 1:
+		var a: Vector3 = ROAD[i]
+		var b: Vector3 = ROAD[i + 1]
+		var along := (b - a).normalized()
+		var at := 4.0
+		while at < (b - a).length():
+			var p := a + along * at + Vector3(along.z, 0, -along.x) * 8.0
+			if n not in gone and Defs.flat(p - VILLAGE).length() > 14.0:
+				p.y = w.terrain.landform.height(p)
+				decor.append(["pole", p, TownGen.yaw_along(along)])
+			n += 1
+			at += POLE_GAP
 
 
 static func _on_road(p: Vector3, r: float) -> bool:

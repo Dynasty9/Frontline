@@ -20,6 +20,8 @@ const SHEET_HALF := 85.0
 const GRAIN_SPEED := Vector2(13.0, 20.0)
 const SHEET_SPEED := Vector2(7.0, 12.0)
 const TINT := Color(0.8, 0.66, 0.46)
+## The sand against the air it blows through: a little brighter and yellower.
+const OVER_AIR := Color(1.12, 1.1, 1.02)
 
 var _grains: GeometryInstance3D  # (GPU or CPU particles: see Vfx.part)
 var _sheets: GeometryInstance3D
@@ -65,6 +67,13 @@ func _emitter(amount: int, life: float, box: Vector3, speed: Vector2, spread: fl
 	# particle has got to: cull on the box, a good deal over)
 	p.visibility_aabb = AABB(-box * 3.0, box * 6.0)
 	return Vfx.part(p)
+
+
+## The sand is lit by what the air is, as the day goes.
+func shade(air: Color) -> void:
+	for p: GeometryInstance3D in [_grains, _sheets]:
+		if p:
+			(p.material_override as ShaderMaterial).set_shader_parameter("tint", air * OVER_AIR)
 
 
 ## Keeps the storm round the view: the grains round the camera, the sheets on

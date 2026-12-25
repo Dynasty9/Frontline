@@ -34,21 +34,40 @@ func test_the_first_line_is_hidden_until_the_crest() -> void:
 	flat.frequency = 0.0  # (the shape alone, without the dunes)
 	var eye := 2.2
 	var target := 1.6
-	for z: float in EastingMap.LINE_Z:
-		var there := EastingMap.height(EastingMap.LINE_X, z, flat, []) + target
-		check(not _sees(-150.0, z, eye, there, flat), "the tank at %d is out of sight from the west" % int(z))
-		check(_sees(EastingMap.RIDGE_X + 14.0, z, eye, there, flat), "and in full view from the crest")
+	for t: Array in EastingMap.LINE:
+		var at: Vector3 = t[0]
+		var there := EastingMap.height(at.x, at.z, flat, []) + target
+		check(not _sees(-150.0, at, eye, there, flat), "the tank at %d is out of sight from the west" % int(at.z))
+		check(_sees(EastingMap.RIDGE_X + 14.0, at, eye, there, flat), "and in full view from the crest")
 
 
-func _sees(from_x: float, z: float, eye: float, there: float, dunes: FastNoiseLite) -> bool:
+func test_nothing_is_dug_in_to_a_ruler() -> void:
+	var line := EastingMap.LINE
+	var gaps := {}
+	for i: int in range(1, line.size()):
+		gaps[roundi((line[i][0] as Vector3).z - (line[i - 1][0] as Vector3).z)] = true
+		check(absf((line[i][0] as Vector3).x - (line[i - 1][0] as Vector3).x) > 4.0, "tank %d isn't level with the one beside it" % i)
+	eq(gaps.size(), line.size() - 1, "no two gaps in the first line are the same")
+
+
+func _sees(from_x: float, at: Vector3, eye: float, there: float, dunes: FastNoiseLite) -> bool:
+	var z := at.z
 	var here := EastingMap.height(from_x, z, dunes, []) + eye
 	for i: int in range(1, 60):
 		var t := i / 60.0
-		if EastingMap.height(lerpf(from_x, EastingMap.LINE_X, t), z, dunes, []) > lerpf(here, there, t):
+		if EastingMap.height(lerpf(from_x, at.x, t), z, dunes, []) > lerpf(here, there, t):
 			return false
 	return true
 
 
 func test_the_battle_ends_at_73() -> void:
 	check(absf(EastingMap.at_easting(73.0) - EastingMap.RESERVE.x) < 10.0, "the reserve lies at 73 Easting")
-	eq(EastingMap.coil().size(), EastingMap.COIL, "a tank for every place in the ring")
+	eq(EastingMap.coil().size(), EastingMap.COIL.size(), "a tank for every place in the ring")
+
+
+func test_the_light_goes_from_the_storm_to_the_dusk() -> void:
+	var from := TimeOfDay.between("sandstorm", "sand_dusk", 0.0)
+	var half := TimeOfDay.between("sandstorm", "sand_dusk", 0.5)
+	var to := TimeOfDay.between("sandstorm", "sand_dusk", 1.0)
+	check((from.sun as Vector2).x > (half.sun as Vector2).x and (half.sun as Vector2).x > (to.sun as Vector2).x, "the sun goes down")
+	eq(to.mood, "sand_dusk", "and it ends in the dusk's own light")

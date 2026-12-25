@@ -133,4 +133,6 @@ func command(d: MissionDirector, peer: int, cmd: Dictionary) -> void:
 
 ## What else the HUD gets of the mission, beyond its objectives.
 func info(d: MissionDirector) -> Dictionary:
+	if op:
+		return op.info(d)
 	return {"hold": holdout.info(d)} if holdout else {}
