@@ -1,0 +1,51 @@
+Twenty-second render check: finer tracers and sparks, before and after
+Cinematic, 25 Dec 2026, Mac (M4 Pro)
+
+BEFORE  966ee3f379559cd95c6c1ac47610ef84e786817b
+AFTER   b69ba8f2b (dines/project-thread-qec7wn-lines)
+1728x1080, seed 3, JPEG quality 85. Positions are x,y pixels in the full pictures. In every crop before is left and after is right; the
+name says how much it is enlarged. Same native library in both, built from 27cba402f; soldiers appear in both.
+
+COMMANDS
+All: python3 tools/machine_queue.py run render --label "<name>" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=$OUT/<name>.png <rest>
+tracer      --scenario=mgfire --mood=night --focus=5,-28 --zoom=75 --shot-at=3 --shots=8 --shot-every=0.3 --quit-after=8
+close       --scenario=mgfire --mood=night --focus=5,-28 --zoom=32 --shot-at=3 --shots=6 --shot-every=0.3 --quit-after=7
+paradrop    --scenario=paradrop --mood=golden --focus=-30,-30 --zoom=75 --shot-at=15 --shots=2 --shot-every=0.7 --quit-after=18
+rain        --scenario=town --static --mood=rain --focus=0,0 --zoom=30 --shot-at=20 --shots=1 --quit-after=22
+snow        the same as rain with --mood=snow
+Kept: tracer 2 to 5 of 0 to 7, close 2 to 5 of 0 to 5, all of the rest. The cameras match, but shots are not fired at the same instant in
+both, so tracers and sparks are compared by look, not pixel for pixel.
+
+ERRORS
+No SCRIPT ERROR and no SHADER ERROR in any render or import log. Every run ended with exit code 0.
+Engine errors that are the same in both: "!is_inside_tree() is true" 16 times before and 16 after, and leak messages at exit.
+
+WHAT IS SEEN
+- Far tracers: AFTER IS CLEARLY BETTER. A thin whole line instead of dots, and still fine (1 to 2 px), not the thick bars of review/twentieth.
+  Before, tracer_2 (1295,258) to (1175,480) and tracer_5 (1139,517) are rows of dots.
+  After, tracer_2 (1291,262) to (1175,490) and tracer_5 (1139,543), (1125,549) are unbroken.
+  The dimmer white tracers gain most: before tracer_3 (1246,361) is barely there, after tracer_3 (1279,298) is a whole line.
+- Tip: A SMALL MARK REMAINS. Far away it is a bright nub about 3 to 4 px wide, after tracer_5 (1139,543), a little more visible than before;
+  at normal size it reads as a bright head, not a crossbar. Close up there is a flat T-shaped cap in BOTH: before close_4 (1572,552), about 8 px wide,
+  after close_5 (1488,736), about 10 px wide and slightly taller. So it is slightly more than before, and much less than in twentieth.
+- Close tracers: about the same width in both, 3 to 4 px. Both have red and green colour fringes along the edges towards the side of the screen.
+- Sparks: AFTER IS SLIGHTLY BETTER. Short streaks where before many were broken into dots, gun at tracer_3 (960,890).
+  Not the thick sticks of twentieth, but not hair-fine: about 2 px wide, a touch heavier than before. On the hit truck, tracer_4 (1300,250),
+  before is loose dots, after is streaks that bunch into a small bright clump. Close up, close_3 (1640,75), they are nearly alike.
+- Too faint: nothing in after is fainter than before. The ends of tracers fade out smoothly.
+- Parachute lines: AFTER IS CLEARLY BETTER. paradrop_1 (300,50), (530,30), (590,20). Before they are dashed with long pieces missing;
+  after they run whole down to the man. The two thinnest on the left, (240,30), are pale but unbroken. The canopies are out of view.
+  paradrop_0 shows no lines in either: the men are still above the picture.
+- Rain: NO CLEAR WINNER, after perhaps a touch lighter. No grey veil: average brightness of the lower left 51.8 before, 52.0 after, same colour strength.
+  Fine bright specks and streaks: about 13 % fewer after (16773 and 14639 pixels). One picture each with drops in different places, so this can be chance.
+  Before has a few more long streaks, such as (1145,765).
+- Snow: THE SAME. Brightness 145.0 and 145.1, bright specks 28659 and 29208 pixels. No veil, flakes the same size.
+
+FPS (the counter in the picture; other work shared the Mac, so not a benchmark)
+              before                          after
+tracer 0-7    32 32 19  8  8 14  7  7         32 19 19 14  8  8 12  9
+close 0-5     32 23 23 14 14 15               31 28 28 15 15 14
+paradrop 0-1  41 34                           41 41
+rain          35                              36
+snow          36                              35
+No sign that after is slower.
