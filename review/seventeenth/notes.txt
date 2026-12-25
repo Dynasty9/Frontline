@@ -1,0 +1,63 @@
+Seventeenth render check: more soot under the nuke, and the combed lines in the thin dust
+Cinematic, Forward+ (Metal), 25 Dec 2026, Mac (M4 Pro)
+
+after/   commit 1f22dd086 (dines/project-thread-qec7wn-wakes)
+Compared with: review/sixteenth/after (54863dcfe), and 20c at d94b67e7a (review/fifteenth/before).
+Rendered at 1728x1080 with seed 3, saved at 1600x1000, JPEG quality 88. 20b shots are about 1 s apart.
+Positions are x,y pixels in the 1600x1000 JPEG. Colours are RGB, averaged over 24x24 pixels of it.
+
+VERDICTS
+
+1. Is the ground inside the dust ring charred (20c)? THE INNER PART YES, THE OUTER PART STILL GREEN.
+   Black, burnt ground now shows between the dust: (460,680), (820,830), (1080,660), (1200,550). The middle reads as burnt.
+   Sideways the soot reaches about 60 to 70 % of the way from the middle to the ring. From there to the ring it is grass:
+   left (300,650), right (1250,620), below (600,930) and (950,960). Plain grass outside is 84,97,49.
+     position      d94b67e7a    54863dcfe    now
+     (1150,640)    65,60,51     88,92,52     82,84,52
+     (1120,740)    61,56,48     89,88,57     75,72,52
+     (530,880)     64,59,48     90,92,52     80,80,47
+     (430,680)     69,65,54     83,83,53     73,68,57
+   Much better than the last pass. If the whole ring should look burnt, it needs to reach further.
+   The fade into green is soft all round. No hard or saw-toothed edge anywhere, inside or outside the ring.
+
+2. Combed, stepped lines in the thin dust (20c): GONE at (700,740), (450,850), (1000,740) and (1230,560).
+   The fine ripples on the dust ring are gone too; it is smooth now.
+
+3. Too grainy instead? A LITTLE GRAINY, ACCEPTABLE. Far better than the lines.
+   Fine speckle in the thin dust under the cap, about (600,680) to (1000,780), plain when zoomed in, slight at normal size.
+   Grain (RMS difference from a 3x3 average, brightness 0-255, at rendered size), last pass to now:
+   thin dust 3.8 to 4.6, lower dust 2.4 to 3.8, cap 1.8 to 3.3, ring 1.8 to 2.2, plain grass 2.1 to 2.1.
+   The thin dust figure of the last pass includes the lines themselves. The cap rose most, but still looks smooth at normal size.
+   These are stills: whether the grain shimmers in motion was not checked.
+
+4. Ground zero (20b): NO GREEN DISC, in all three shots. Evenly brown and grey through the dust, with no edge.
+   Close to the last pass there. Shot 2 still has soft, faint green patches in the haze, (650,640), (900,620), (1030,360), the same as in the last pass.
+   The faint, paler wedge at (760,480) to (850,590) in shot 0 is still there.
+   Shot 0 is darker and browner at the top edges, (300,20) and (1200,20), where it was green grass: the wider soot, and it looks right.
+
+5. Frame rate in the corner: NO CLEAR CHANGE.
+                 last pass          now
+   20b shot 0    20 FPS, 50.0 ms    19 FPS, 52.6 ms
+   20b shot 1     9 FPS, 111.1 ms    9 FPS, 111.1 ms
+   20b shot 2    10 FPS, 100.0 ms   13 FPS, 76.9 ms
+   20c           35 FPS, 28.6 ms    34 FPS, 29.4 ms   (37 FPS, 27.0 ms at d94b67e7a)
+   One reading each on a shared machine, while shots are being saved, so a cost of a few per cent cannot be ruled out.
+
+6. New: only the grain in 3. It also breaks up the edges of the thin dust, (1200,590), and the white patch under the cap, (850,660), into speckle when zoomed in.
+   Nothing else new was seen.
+
+7. Old faults, still there:
+   20c: the curved step in the dust under the cap, (610,650) through (800,720) to (980,650). With the lines gone it is the clearest fault left in this view.
+   20b: the faint curved step low down, (610,650) to (900,690); the dark red block at the top of shot 0, (500,0) to (1000,130); the neat rubble rings, (377,403), (1284,608).
+
+LOGS
+SCRIPT ERROR: none. SHADER ERROR: none. The import and both renders searched; all ended with exit code 0.
+The renders print the engine's leak messages as the program closes, as before.
+
+PAIRS (pairs/, 1600x900, JPEG quality 80)
+nuke: 20c, 1040x585 from (680,480) of the 1728x1080 frame, enlarged to 1600x900. Before is d94b67e7a, the same render as review/fifteenth/before. The same cut in both.
+
+EXACT COMMANDS, one at a time from the repo root, after checking out the commit and running: $GODOT --headless --path . --import
+FOLDER is the output folder; GODOT is the path of the Godot 4.8 program.
+20b-nuke-day: python3 tools/machine_queue.py run render --label "seventeenth 20b-nuke-day" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/20b-nuke-day.png --shots=3 --shot-every=1 --scenario=nuke --mood=day --focus=0,-40 --zoom=120 --shot-at=20 --quit-after=23
+20c-nuke-far: python3 tools/machine_queue.py run render --label "seventeenth 20c-nuke-far" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/20c-nuke-far.png --shots=1 --shot-every=1 --scenario=nuke --mood=day --focus=0,-40 --zoom=420 --shot-at=20 --quit-after=23
