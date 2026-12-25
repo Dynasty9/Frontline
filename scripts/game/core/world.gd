@@ -888,20 +888,14 @@ const _MEN_WEAPON := 3
 const _MEN_WRITE := 4
 
 
-func _soldiers_tick(dt: float) -> void:
-	bind_ground()
-	var men := soldiers.duplicate()
-	if _rows.size() != men.size():  # (soldiers added or dropped other than by _register)
-		_rows.resize(men.size())
-		for k in men.size():
-			_rows[k] = men[k].body.slot()
-	SoldierBody.upkeep_all(_rows, dt, time)
-	# (the men in turn, as far as their bodies can run their ticks, to the next
-	# who needs his script: SoldierBody.run_men)
+## Each man's tick, in turn (the rows of `men` are those upkeep_all was given):
+## as far as their bodies can run them, to the next who needs his script, and
+## on from him (SoldierBody.run_men).
+func _men_in_turn(men: Array[Soldier], dt: float, space: PhysicsDirectSpaceState3D) -> void:
 	var hilly := not terrain.landform.heights.is_empty()
-	var space := get_world_3d().direct_space_state
 	var k := 0
 	while true:
+		# (asked afresh each time: a man's tick may change the ground or the water)
 		var due := SoldierBody.run_men(k, dt, time, terrain.heights_rev, hilly, water.version if water else -1, space)
 		if due == 0:
 			break
@@ -918,6 +912,17 @@ func _soldiers_tick(dt: float) -> void:
 			_MEN_WRITE:
 				e.stood(due >> 32, dt)
 		k += 1
+
+
+func _soldiers_tick(dt: float) -> void:
+	bind_ground()
+	var men := soldiers.duplicate()
+	if _rows.size() != men.size():  # (soldiers added or dropped other than by _register)
+		_rows.resize(men.size())
+		for k in men.size():
+			_rows[k] = men[k].body.slot()
+	SoldierBody.upkeep_all(_rows, dt, time)
+	_men_in_turn(men, dt, get_world_3d().direct_space_state)
 	if has_view:
 		for e: Soldier in men:
 			if not e.gone:

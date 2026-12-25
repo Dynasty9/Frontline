@@ -16,8 +16,20 @@ var _rounds := 0
 ## Counts the rounds a man fires, and lets none of them fly.
 class NoRounds extends Combat:
 	var fired := 0
-	func fire_bullet(_shooter: Entity, _muzzle: Vector3, _at: Vector3, _tgt: Entity, _w: Dictionary, _accm := 1.0, _aimed := false) -> void:
+	func fire_bullet(_shooter: Entity, _muzzle: Vector3, _at: Vector3, _tgt: Entity, _w: Dictionary, _accm := 1.0, _zone := 0.0) -> void:
 		fired += 1
+
+
+## A man who counts the ticks his script runs from the top, and from his weapon.
+class Counted extends Soldier:
+	var whole := 0
+	var rest := 0
+	func sim_after_upkeep(dt: float, bits: int) -> void:
+		whole += 1
+		super(dt, bits)
+	func sim_from_weapon(dt: float) -> void:
+		rest += 1
+		super(dt)
 
 
 func _world() -> World:
@@ -60,8 +72,7 @@ func _squad(w: World, rng: RandomNumberGenerator) -> Squad:
 
 
 ## A man in some state or other, all of it drawn from `rng`.
-func _man(w: World, q: Squad, rng: RandomNumberGenerator, seen: Entity) -> Soldier:
-	var s := Soldier.new()
+func _man(w: World, q: Squad, rng: RandomNumberGenerator, seen: Entity, s := Soldier.new()) -> Soldier:
 	s.world = w
 	s.srv = true
 	s.eid = 1 + rng.randi() % 40
@@ -143,7 +154,7 @@ func _parting(a: Array, b: Array) -> String:
 	return "nowhere"
 
 
-func test_the_body_and_the_script_carry_every_man_the_same() -> void:
+func _wall() -> StaticBody3D:
 	var wall := StaticBody3D.new()
 	wall.collision_layer = Defs.L_COVER
 	var shape := CollisionShape3D.new()
@@ -153,6 +164,11 @@ func test_the_body_and_the_script_carry_every_man_the_same() -> void:
 	wall.add_child(shape)
 	wall.position = _wall_at + Vector3(0, 0.5, 0)
 	add_child(wall)
+	return wall
+
+
+func test_the_body_and_the_script_carry_every_man_the_same() -> void:
+	var wall := _wall()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var w := _world()
@@ -212,6 +228,118 @@ func test_the_body_and_the_script_carry_every_man_the_same() -> void:
 		check(int(postures.get(post, 0)) > 100, "men ended in posture %d" % post)
 	for a: int in [Soldier.Act.IDLE, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.SHOOT, Soldier.Act.RELOAD, Soldier.Act.KICK]:
 		check(int(acts.get(a, 0)) > 20, "men ended doing %d" % a)
+	seen.free()
+	wall.free()
+	w.free()
+
+
+## What may happen to a man between two of his ticks, `rng` picking it.
+func _something_happens(s: Soldier, rng: RandomNumberGenerator, seen: Entity) -> void:
+	match rng.randi() % 60:
+		0:
+			s.stance = rng.randi() % 4
+		1, 2:
+			s.body.suppression = rng.randf_range(0.0, 100.0)
+			s._supp_t = s.world.time
+		3:
+			s.vis_targets = [seen]
+		4:
+			s.vis_targets = []
+		5:
+			s.target = seen if rng.randf() < 0.5 else null
+		6:
+			s._start_reload()
+		7:
+			s.peek_t = minf(s.peek_t, 0.2)
+		8:
+			s.cover_pos = s.position + Vector3(rng.randf_range(0.0, 0.5), 0, 0)
+		9:
+			s.position.x += 0.1
+		10:
+			s.cf_until = s.world.time + 0.3
+		11:
+			s.body.hit_dirt_t = 0.3
+		12:
+			s.act = Soldier.Act.HEAL
+		13:
+			s.base_y = rng.randf_range(0.0, 0.3)
+		14:
+			if s.squad:
+				s.squad.morale = rng.randf_range(5.0, 100.0)
+		15:
+			s.at_cover = not s.at_cover
+		16:
+			s.idle_act = Soldier.Act.IDLE_CHAT
+		17:
+			s.last_shot_t = s.world.time
+
+
+func test_a_man_standing_his_ground_ticks_the_same_in_one_visit() -> void:
+	var wall := _wall()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space := wall.get_world_3d().direct_space_state
+	var w := _world()
+	var seen := Entity.new()
+	seen.gone = true
+	var ticks := 0
+	var script_ticks := 0
+	var rests := 0
+	var off := 0
+	for i in MEN / 2:
+		var ends: Array = []
+		for native: bool in [true, false]:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 70000 + i
+			w.rng.seed = i
+			(w.combat as NoRounds).fired = 0
+			w.time = 100.0 + (i % 50) * 0.1
+			var s: Counted = _man(w, _squad(w, rng), rng, seen, Counted.new())
+			s.path = PackedVector3Array()
+			s.path_i = 0
+			s.goal_kind = ""
+			s.door_wait = 0.0
+			s.stance = Soldier.Stance.AUTO
+			s._sector = Vector3.RIGHT
+			s._watching = s.peek_up and rng.randf() < 0.5
+			s._supp_t = w.time - rng.randf_range(0.0, 8.0)
+			if rng.randf() < 0.6:
+				s.body.suppression = rng.randf_range(0.0, 40.0)
+			s.stamina = rng.randf_range(0.2, 0.6)
+			s.position.y = [0.0, 0.0, 0.2, -0.1][rng.randi() % 4]
+			s.body.think_t = 50.0
+			s.body.doing_t = 50.0
+			add_child(s)
+			s.set_process(false)
+			var men: Array[Soldier] = [s]
+			w.bind_ground()
+			var states: Array = []
+			for tick in 12:
+				if not native:
+					s.body.standing = false
+				SoldierBody.upkeep_all(PackedInt32Array([s.body.slot()]), DT, w.time)
+				w._men_in_turn(men, DT, space)
+				states.append([s.motion_velocity, s.body.posture, s.body.act, s.body.fire_t, s.body.peek_t, s.body.reload_t, s.body.quiet_dt,
+						s.body.at_cover, s.body.peek_up, s.body.cover_type, s.body.prone_check_t])
+				states.append(_left_as(s, w))
+				w.time += DT
+				_something_happens(s, rng, seen)
+			ends.append(states)
+			if native:
+				ticks += 12
+				script_ticks += s.whole
+				rests += s.rest
+			w.ground_view.release()
+			SoldierBody.walk_on(null)
+			s.squad = null
+			s.free()
+		if ends[0] != ends[1]:
+			off += 1
+			if off <= 3:
+				_fail("man %d: %s" % [i, _parting(ends[0], ends[1])])
+	eq(off, 0, "men the two ways left differently")
+	check(script_ticks < ticks / 2, "most ticks ran in the body (%d of %d were the script's)" % [script_ticks, ticks])
+	check(rests > MEN / 10, "and some handed on to the script at his weapon (%d)" % rests)
 	seen.free()
 	wall.free()
 	w.free()
