@@ -3,3 +3,4 @@
 2026-12-25 10:42 onfoot_defend at 83a074e: 55 s render, 255 s queued, shot-at 14, exit 0, 0 script/shader errors
 2026-12-25 10:49 attack at 9109597: 133 s render, 261 s queued, shot-at 52, exit 0, 0 script/shader errors
 2026-12-25 10:56 hud at 6da5649: 65 s render, 323 s queued, shot-at 14, exit 0, 0 script/shader errors
+2026-12-25 11:00 trench at 51a8430: 69 s render, 149 s queued, shot-at 14, exit 0, 0 script/shader errors
