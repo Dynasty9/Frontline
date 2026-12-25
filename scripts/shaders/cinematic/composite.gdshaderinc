@@ -154,8 +154,10 @@ void main() {
 		float d0 = texelFetch(depth_tex, p, 0).r;
 		if (hz.b > 0.003 && d0 > 1e-7) {
 			float front = hz.a / hz.b;
-			// only what lies behind the hot air is bent (and never the sky)
-			vec2 off = hz.rg * smoothstep(front - 0.5, front + 1.5, length(view_at(uv, d0)));
+			// only what lies behind the hot air is bent (and never the sky), the
+			// more the farther behind: the walls and floor the fire stands on are
+			// in it, not behind it, and bent like rubber
+			vec2 off = hz.rg * smoothstep(front, front + 9.0, length(view_at(uv, d0)));
 			float len = length(off);
 			if (len > 0.03) {
 				vec2 suv = uv + off / P.size.xy;
