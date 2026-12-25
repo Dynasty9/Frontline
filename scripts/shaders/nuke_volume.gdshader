@@ -289,7 +289,9 @@ void fragment() {
 	vec3 start_m = (local_camera + ray * t_in) * box_size + vec3(0.0, box_lift, 0.0);
 	float total = (t_out - t_in) * len_scale;
 	float base_step = clamp(total / float(steps), 1.6, 3.5);
-	float travelled = base_step * ign(FRAGCOORD.xy);
+	float jitter = ign(FRAGCOORD.xy);
+	float travelled = base_step * jitter;
+	bool striding = false;
 	vec3 sun_l = normalize(sun_dir);
 	// the violet halo: how close the ray comes to the fireball, and how much air it crosses there
 	vec3 halo = vec3(0.0);
@@ -309,7 +311,16 @@ void fragment() {
 		float part;
 		vec2 s = sample_at(m, 1.0, dist, part);
 		// far outside the cloud: stride over the empty air
-		float stride = dist > 40.0 ? max(base_step, dist * 0.6) : base_step;
+		// (every stride brings neighbouring rays nearer the same depth: jittered
+		// afresh as they reach the cloud, or its thin dust shows the steps as lines)
+		bool far = dist > 40.0;
+		if (striding && !far) {
+			striding = false;
+			travelled += base_step * jitter;
+			continue;
+		}
+		striding = far;
+		float stride = far ? max(base_step, dist * 0.6) : base_step;
 		if (s.x > 0.002) {
 			// the sun through the cloud between
 			float shade = 0.0;

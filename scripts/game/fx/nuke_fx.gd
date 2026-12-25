@@ -127,6 +127,12 @@ static func scorched_at(d: float, ang: float) -> float:
 	return clampf(lerpf(1.0, 0.0, (f - 0.27) / 0.73), 0.0, 1.0)
 
 
+## How black ground burnt `v` is: charred through the middle distance, only
+## singed where the green comes back.
+static func sooted(v: float) -> float:
+	return smoothstep(0.0, 0.75, v)
+
+
 ## Burns the ground out to `to` metres from ground zero, the ring past what's
 ## burnt already (the heat flash takes everything in sight at once; painted a
 ## ring a frame so the map's few hundred thousand cells don't all land in one
@@ -164,7 +170,7 @@ func _scorch_to(to: float) -> void:
 				# (red the grass burnt off it, alpha the soot, BattleScars: the
 				# earth thrown up and the snow melted there stay as they are)
 				var cur := img.get_pixel(x, z)
-				var burnt := Color(maxf(cur.r, v), cur.g, cur.b, maxf(cur.a, v * sqrt(v)))
+				var burnt := Color(maxf(cur.r, v), cur.g, cur.b, maxf(cur.a, sooted(v)))
 				if burnt != cur:
 					img.set_pixel(x, z, burnt)
 	grass.scar_changed(Rect2i(cx - ri, cz - ri, ri * 2 + 1, ri * 2 + 1))

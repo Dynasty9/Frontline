@@ -13,6 +13,7 @@ func test_the_burnt_ground_fades_out_with_no_edge() -> void:
 			check(absf(v - last) < 0.06, "no step in the burnt ground at %d m" % int(d))
 			last = v
 			d += 1.0
+		check(NukeFx.sooted(NukeFx.scorched_at(NukeFx.SCORCH_R * 0.42, ang)) > 0.6, "still charred well out from the middle")
 		check(last < 0.02, "the green is back by the end of it (%.2f)" % last)
 
 
