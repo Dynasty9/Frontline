@@ -17,71 +17,19 @@ static func build(k: VehicleModels, team: int) -> void:
 	if team == 1:
 		mat = "camo_tank_rebel"
 		col = null
-	var dark := Color(0.06, 0.06, 0.06)
-	var h := VmHeli.Hull.new([
-		[-5.5, 1.35, 0.18, 0.18, 0.24],
-		[-5.15, 1.38, 0.62, 0.5, 0.58],
-		[-4.5, 1.48, 0.92, 0.76, 0.72],
-		[-3.6, 1.6, 1.0, 0.86, 0.85],
-		[0.4, 1.62, 1.02, 0.85, 0.85],
-		[1.3, 1.8, 0.78, 0.66, 0.6],
-		[2.4, 2.0, 0.42, 0.38, 0.32],
-		[6.0, 2.18, 0.26, 0.26, 0.22],
-		[6.6, 2.22, 0.22, 0.24, 0.2],
-	], 12, 2.6)
-	# Glazing: windscreen, chin windows, cockpit doors; the sliding doors.
-	# A Wildcat's two pilots sit side by side up under the windscreen, and
-	# from above a player sees their helmets through it: the hull's roof
-	# comes down under the windscreen and it is clear (an opaque one read as
-	# a navy box, nobody flying); the door and chin windows stay tinted.
-	# Wrecks keep the solid hull and the old glass.
-	var crew := not (k.wreck or k.burnt)
-	# (the sunk hull's panel joints at the solid hull's, less the one under
-	# the windscreen)
-	if crew:
-		VmHeli._hull(k, m, VmHeli._sunk(h, -4.7, -3.62, 0.3, true), "heli_hc_pit_body", mat, col, 0.0, [0.4, 2.4])
-	else:
-		VmHeli._hull(k, m, h, "heli_hc_body", mat, col)
-	if crew:
-		var ws: Variant = VmHeli._pane(k, m, h, "heli_hc_wind", -4.75, -3.62, 0.55, 5.45, null, 0.012, 0.05, 1.0)
-		VmHeli._pilots(k, m, "heli_hc_pit", ws, [[-4.6, 1.5, 0.2, 0.6, 0.35, 2.0, 2.0, 0.25], [-4.1, 1.5, 0.3, 0.75, 0.38, 2.0, 2.0, 0.42],
-			[-3.66, 1.55, 0.32, 0.77, 0.4, 2.0, 2.0, 0.45]], -3.8)
-	else:
-		VmHeli._patch(k, m, h, "heli_hc_wind", -4.75, -3.62, 0.55, 5.45, "glass", null, 0.012, 0.05, 1.0)
-	VmHeli._wipers(k, m, h, -4.75, -3.62, 0.55, 5.45)
-	VmHeli._patch(k, m, h, "heli_hc_post", -4.75, -3.62, 2.95, 3.05, mat, col, 0.022, 0.02, 1.0)
-	VmHeli._patch(k, m, h, "heli_hc_chin", -5.1, -4.3, -2.1, -1.2, "glass", null, 0.012, 0.05)
-	VmHeli._patch(k, m, h, "heli_hc_side", -3.5, -2.45, -0.35, 1.6, "glass", null, 0.012, 0.05)
-	for z: float in [-3.58, -2.35, -0.55]:
-		VmHeli._patch(k, m, h, "heli_hc_seam%d" % int(-z * 100), z - 0.014, z + 0.014, -2.2, 1.75, "gunmetal_w", null, 0.008)
-	VmHeli._patch(k, m, h, "heli_hc_dwin", -2.05, -0.95, 0.15, 1.35, "glass", null, 0.012)
-	VmHeli._door_rail(k, m, h, -2.4, 0.5, 1.75, 1.85, 0.016)
-	# the roof fairing, engines with side exhausts, mast
-	k._add(m, VehicleModels.loft("heli_hc_roof", [-0.72, -3.3, 0.72, -3.3, 0.9, -2.5, 0.9, 1.2, 0.5, 2.3, -0.5, 2.3, -0.9, 1.2, -0.9, -2.5],
-		[-0.42, -2.9, 0.42, -2.9, 0.6, -2.2, 0.6, 0.9, 0.3, 1.8, -0.3, 1.8, -0.6, 0.9, -0.6, -2.2], 2.3, 2.95, 0.08), mat, col, Vector3.ZERO)
-	VmHeli._skirt(k, m, h, "heli_hc_rskirt", [-0.72, -3.3, 0.72, -3.3, 0.9, -2.5, 0.9, 1.2, 0.5, 2.3, -0.5, 2.3, -0.9, 1.2, -0.9, -2.5], 2.3, 0.26, mat, col)
-	VmHeli._cowl_top(k, m, [-0.42, -2.9, 0.42, -2.9, 0.6, -2.2, 0.6, 0.9, 0.3, 1.8, -0.3, 1.8, -0.6, 0.9, -0.6, -2.2], 2.95, 0.08, [-2.1, -1.25, -0.15, 0.9], VmHeli._patchwork(k, 5, 1), mat, col)
+	VehiclePhotoBody.add(k, "hellcat", col if col is Color else Color.WHITE, {"camo": mat} if col == null else {})
+	# (the body has the pipes in it: their mouths, for the heat over them)
 	for s: float in [-1.0, 1.0]:
-		k._box(m, Vector3(0.04, 0.3, 0.5), Vector3(s * 0.8, 2.62, -1.9), "plain", dark, Vector3(0, 0, s * 0.3), false)
-		VehicleAircraft.turbine_exhaust(k, m, Vector3(s * 0.6, 2.62, 0.75), Vector3(s * 0.98, 2.62, 1.1), 0.17, 0.15)
+		k.exhaust_at(k.root, Vector3(s * 0.98, 2.62, 1.1), Vector3(s * 0.7, 0, 0.7))
+	VmHeli._aircrew(k, m, [Vector3(0.4, 2.05, -3.75), Vector3(-0.4, 2.05, -3.75)] as Array[Vector3])
 	VehicleRotors.mast(k, m, Vector3(0, 3.12, -0.7), 0.14, 0.18, 0.45, [Vector2(3.02, 0.3)])
 	# the sensor turret standing on its neck on the nose, pitots, wire cutters
 	VehicleEquipment.sensor(k, m, Vector3(0, 2.28, -4.85), Vector3.ONE * 0.21 * 2.0, "paint", Color(0.3, 0.31, 0.3), "ball", Vector3(0.12, 0.15, -0.3))
 	for s: float in [-1.0, 1.0]:
 		VehicleAircraft.pitot(k, m, Vector3(s * 0.35, 1.6, -5.1), Vector3(s * 0.35, 1.58, -5.65), 0.015, "steel", null)
 	VehicleAircraft.wire_cutter(k, m, Vector3(0.04, 0.34, 0.08), Vector3(0, 2.62, -3.7), Vector3(0.5, 0, 0))
-	# the tail: pylon, tail rotor on its left, tailplane on its right
-	k._add(m, VehicleModels.extrude_x("heli_hc_pylon", [5.55, 2.1, 6.95, 2.05, 7.32, 3.75, 6.75, 3.85], -0.12, 0.12, 0.04), mat, col, Vector3.ZERO)
-	# the national insignia on the flanks behind the doors, the serial on
-	# the pylon, the engines' soot streaking back along the boom
-	VmHeli._flank_paint(k, m, h, 0.95, 1.74, VehicleAircraft.insignia(VmHeli._insignia_style(team, true), 0.3, Color(0.17, 0.22, 0.15), Color(0.62, 0.63, 0.55)), 0.0, 0 if team != 1 else 2)
-	VmHeli._fin_paint(k, m, 0.12, 6.45, 2.75, [[VehicleAircraft.lettering(VmHeli._number(k, "502", ["5", "0123", "0123456789"], 14), 0.24, "tail"), Color(0.12, 0.13, 0.1)]])
-	VmHeli._flank_soot(k, m, h, 1.25, 2.12, 2.4, 0.36, mat, col)
-	VmHeli._weep(k, m, h, -3.0, 0.6, 2.15, 3, 0.9, mat, col)
-	VmHeli._tailplane(k, m, Vector3(0.08, 2.74, 5.95), 0.75, 0.45, 1.47, 0.08, mat, col, 0.2, false, false)
-	k._add(m, VehicleModels.extrude_x("heli_hc_tendp", [6.05, 2.5, 6.62, 2.5, 6.72, 3.0, 6.28, 3.0], -0.02, 0.02), mat, col, Vector3(1.55, 0, 0))
-	k._add(m, VehicleModels.extrude_x("heli_hc_vent", [5.9, 2.0, 6.5, 2.0, 6.75, 1.55, 6.5, 1.5], -0.04, 0.04), mat, col, Vector3.ZERO)
-	VmHeli._tail_rotor(k, m, Vector3(-0.18, 3.28, 6.95), 4, 1.1, 0.18, -1.0, 0.2)
+	# the tail rotor on the pylon's left
+	VmHeli._tail_rotor(k, m, Vector3(-0.18, 2.9, 6.65), 4, 1.1, 0.18, -1.0, 0.2)
 	VehicleFittings.dome_light(k, m, Vector3(0, 3.88, 6.8), 0.05, VmHeli._beacon(k))
 	VehicleFittings.antenna(k, m, Vector3(0, 2.36, 3.0), 0, Vector3(0, 0.3, 0.25), 0.012, "gunmetal_w", null, "whip")
 	# skids and their steps

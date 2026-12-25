@@ -471,66 +471,23 @@ static func _tigr(k: VehicleModels, team: int, rng_seed: int) -> void:
 	var fz := -1.62
 	var rz := 1.98
 	var roof := 2.38
-	var glass := VmCsat.ARMOR_GLASS
-	# --- the chassis: frame rails, the axles, the wheels
-	k._box(m, Vector3(1.1, 0.22, 5.2), Vector3(0, 0.78, 0.1), "gunmetal_w")
+	# --- the body on its chassis, modelled whole, the wheels on wishbones
+	VehiclePhotoBody.add(k, "tigr", Color.WHITE, {"camo": c})
 	for s: float in [-1.0, 1.0]:
 		for z: float in [fz, rz]:
 			k._wheel(m, Vector3(s * 0.98, wr, z), wr, 0.42)
 			VehicleRunningGear.wishbone(k, m, Vector3(s * 0.3, 0.46, z), Vector3(s * 0.8, 0.52, z), Vector3(s * 0.32, 0.84, z - 0.04), Vector3(s * 0.78, 0.8, z - 0.04), Vector2(0.15, 0.07), Vector2(0.13, 0.07), Vector3(s * 0.45, 1.1, z + 0.22), Vector3(s * 0.66, 0.6, z + 0.22), 0.07)
-	# --- the body: a square box lofted from the sills to the roof, the
-	# upper sides leaning in a little, the bonnet stepping down in front
-	var lo := [-1.18, -1.0, 1.18, -1.0, 1.2, 2.72, -1.2, 2.72]
-	var mid := [-1.2, -0.98, 1.2, -0.98, 1.22, 2.72, -1.22, 2.72]
-	var top := [-1.08, -0.72, 1.08, -0.72, 1.1, 2.64, -1.1, 2.64]
-	var body := VmCore._rings([lo, mid, top], [0.98, 1.62, roof])
-	k._add(m, VehicleModels.solid(body, "ru_tigr_body", false, 0.03), c, null, Vector3.ZERO)
-	# the bonnet: sloping down to the grille, the wings over the front wheels
-	var bon := [-2.86, 0.98, -1.0, 0.98, -1.0, 1.72, -2.3, 1.58, -2.88, 1.36]
-	k._add(m, VehicleModels.extrude_x("ru_tigr_bonnet", bon, -1.0, 1.0, 0.04), c, null, Vector3.ZERO)
 	for s: float in [-1.0, 1.0]:
-		k._add(m, VehicleModels.extrude_x("ru_tigr_wing", [-2.82, 1.1, -1.0, 1.1, -1.0, 1.66, -2.3, 1.52, -2.84, 1.32], -0.16, 0.16, 0.025), c, null, Vector3(s * 1.08, 0, 0))
-		VehicleBody.fender(k, m, Vector3(s * 1.08, 1.12, fz), Vector3(0.36, 0.05, 1.3), s, "gunmetal_w")
-		VehicleBody.fender(k, m, Vector3(s * 1.08, 1.12, rz), Vector3(0.36, 0.05, 1.3), s, "gunmetal_w")
-		VehicleFittings.mudflap(k, m, Vector3(s * 1.0, 0.9, -0.92), Vector2(0.36, 0.44))
 		VehicleFittings.mudflap(k, m, Vector3(s * 1.0, 0.9, 2.72), Vector2(0.36, 0.44))
-		# the headlights in the grille's ends, the indicators over them
-		VehicleFittings.lamp_unit(k, m, Vector3(s * 0.8, 1.3, -2.9), Vector3(0.28, 0.16, 0.08), -1.0, [Rect2(Vector2(0, 0), Vector2(0.18, 0.11))])
-		VehicleFittings.signal_lens(k, m, Vector3(s * 0.8, 1.44, -2.86), Vector2(0.12, 0.04), Color(0.55, 0.36, 0.08), -1.0)
-		VmCsat._tow(k, m, Vector3(s * 0.6, 0.9, -3.0), -1.0)
-	# the grille's vertical bars between the lights, the bumper and winch
-	for i in 9:
-		k._box(m, Vector3(0.05, 0.34, 0.06), Vector3(-0.44 + i * 0.11, 1.24, -2.91), c, null, Vector3.ZERO, false)
-	k._box(m, Vector3(1.0, 0.36, 0.03), Vector3(0, 1.24, -2.88), "plain_dark")
-	VehicleMounts.bumper(k, m, Vector3(2.2, 0.26, 0.22), Vector3(0, 0.95, -2.98), c)
-	VehicleEquipment.winch(k, m, Vector3(0, 0.95, -3.1), Vector3(0.56, 0.18, 0.12))
-	# --- the cab: the flat two-pane windscreen in its frame, the side windows
-	# with their firing ports, the doors' seams, handles and hinges
-	for s: float in [-1.0, 1.0]:
-		VehicleMaterials.glaze(k, VmNato._zy(k, m, s * 0.5, 0.82, Vector2(-0.98, 1.74), Vector2(-0.76, 2.22), 0.05, 0.0, "glass", glass, false), "armor_glass", glass)
-		VmNato._zy(k, m, s * 0.5, 0.94, Vector2(-1.0, 1.7), Vector2(-0.74, 2.27), 0.03, -0.01, c, null, false)
-		for wz: float in [-0.25, 0.85, 1.9]:
-			VmNato._xy(k, m, s, wz, 0.66, Vector2(1.22, 1.72), Vector2(1.13, 2.18), 0.06, 0.0, c)
-			VehicleMaterials.glaze(k, VmNato._xy(k, m, s, wz, 0.54, Vector2(1.22, 1.76), Vector2(1.14, 2.14), 0.03, 0.04, "glass", glass, false), "armor_glass", glass)
-			k._cyl(m, 0.035, 0.045, 0.04, Vector3(s * 1.225, 1.62, wz + 0.22), Vector3(0, 0, s * PI / 2), "gunmetal_w", null, 8, false)
-		for dz: float in [-0.88, 0.32, 1.4]:
-			VehicleBody.seam(k, m, [Vector3(s * 1.205, 1.0, dz), Vector3(s * 1.222, 1.62, dz), Vector3(s * 1.105, roof - 0.02, dz)])
-		VehicleFrames.step(k, m, Vector3(s * 1.2, 0.92, -0.25), Vector2(0.24, 0.5))
 		VehicleFittings.mirror(k, m, Vector3(s * 1.46, 2.0, -0.94), Vector2(0.2, 0.3), -s * 0.3, [Vector3(s * 1.2, 2.04, -0.76)])
-		k._team_mark(m, team, Vector3(s * 1.225, 1.3, 1.3), Vector3(0.02, 0.2, 0.5))
+		k._team_mark(m, team, Vector3(s * 1.235, 1.3, 1.3), Vector3(0.02, 0.2, 0.5))
 		if team >= 0 and not k.wreck:
-			VehicleMarkings.side_number(k, m, _number(rng_seed), 0.22, Vector3(s * 1.205, 1.1, 0.25), Vector3(s * 1.205, 1.1, -0.75), Vector3(s * 1.215, 1.5, -0.75), Vector3(s * 1.215, 1.5, 0.25), Vector2(0.5, 0.5), VehicleMarkings.STENCIL_WHITE, "tactical", false)
-	# the back: the door with its window, the spare wheel on its carrier,
-	# lights and the tow pintle
-	VehicleDoors.leaf(k, m, Vector3(0.9, 1.1, 0.05), Vector3(0.25, 1.65, 2.74), c, null, Vector3.ZERO, 2)
-	VehicleMaterials.glaze(k, VehicleGlazing.rectangle(k, m, Vector2(0.4, 0.3), Vector3(0.25, 2.0, 2.77), Vector3.ZERO, false, glass, 0.03), "armor_glass", glass)
-	VmNato._spare(k, m, Vector3(-0.72, 1.6, 2.98), 0.55, 0.38, Vector3(PI / 2, 0, 0), Vector3(-0.72, 1.6, 2.74))
-	for s: float in [-1.0, 1.0]:
-		VmCsat._taillight(k, m, Vector3(s * 1.02, 1.2, 2.74))
+			VehicleMarkings.side_number(k, m, _number(rng_seed), 0.22, Vector3(s * 1.225, 1.1, 0.25), Vector3(s * 1.225, 1.1, -0.75), Vector3(s * 1.235, 1.5, -0.75), Vector3(s * 1.235, 1.5, 0.25), Vector2(0.5, 0.5), VehicleMarkings.STENCIL_WHITE, "tactical", false)
+	# the back: the spare wheel on its carrier and the tow pintle
+	VmNato._spare(k, m, Vector3(-0.72, 1.6, 3.06), 0.55, 0.38, Vector3(PI / 2, 0, 0), Vector3(-0.72, 1.6, 2.82))
 	VehicleMounts.hitch(k, m, Vector3(0, 0.85, 2.82), Vector3(0.16, 0.14, 0.18))
-	# --- the roof: the rack and antennas, and the gunner's station: a ring
+	# --- the roof: the antennas, and the gunner's station: a ring
 	# with the Kord on its pivot behind a three-sided shield
-	VehicleCargo.roof_rack(k, m, Vector3(0, roof, 1.6), Vector3(1.8, 0.045, 1.6))
 	VmCsat._antenna(k, m, Vector3(-0.9, roof, 2.3), 1.6)
 	VmCsat._antenna(k, m, Vector3(0.9, roof, 2.3), 1.2)
 	var t := k._pivot(m, Vector3(0, roof, 0.25))

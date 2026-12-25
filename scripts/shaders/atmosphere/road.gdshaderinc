@@ -10,24 +10,6 @@ void vertex() {
 	float camber = 0.045 * (1.0 - smoothstep(0.0, 0.5, abs(UV.x - 0.5))) * unpaved;
 	VERTEX.y += h + camber; wpos.y += h + camber;
 }
-// A height `bank` metres above the road shades it as a low ridge (world normal in and out).
-vec3 bank_relief(vec3 normal, float bank) {
-	vec3 dx = dFdx(wpos); vec3 dy = dFdy(wpos);
-	// (a triangle folded shut or seen edge-on has no face: normalising nothing
-	// gives a NaN, and one of those in the terrain's reflection capture turns
-	// every surface on the map black)
-	vec3 face = cross(dx, dy);
-	float area = length(face);
-	if (!(area > 1e-16)) {
-		return normal;
-	}
-	face /= area;
-	face *= sign(dot(face, normal));
-	vec3 r1 = cross(dy, face); vec3 r2 = cross(face, dx);
-	float det = dot(dx, r1);
-	vec3 gradient = sign(det) * (dFdx(bank) * r1 + dFdy(bank) * r2);
-	return normalize(normal - gradient / max(abs(det), 0.000001));
-}
 void fragment() {
 	if (texture(trench_mask, (wpos.xz + __MAP_HALF__) / __MAP_SIZE__).r > 0.5) {
 		discard;
@@ -189,7 +171,7 @@ void fragment() {
 	}
 	if (snow_cover > 0.0) {
 		// (the plough's banks: shaded as a low ridge, lit on one side)
-		vec3 bn = bank_relief(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), bank);
+		vec3 bn = bank_relief(wpos, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), bank);
 		NORMAL = normalize((VIEW_MATRIX * vec4(bn, 0.0)).xyz);
 		ALBEDO = mix(ALBEDO, vec3(0.8, 0.82, 0.86), smoothstep(0.05, 0.12, bank) * (1.0 - paved) * 0.6);
 	}

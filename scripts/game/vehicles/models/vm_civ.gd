@@ -64,7 +64,7 @@ static func build(k: VehicleModels, key: String, team: int, rng_seed: int) -> bo
 		"kart":
 			VmKart.build(k, rng_seed)
 		"tractor":
-			VmTractor.build(k, rng_seed)
+			VmTractor.build(k)
 		"ed1":
 			VmEd1.build(k, team)
 		_:
@@ -93,7 +93,10 @@ static func look(key: String, rng_seed: int, is_burnt: bool) -> String:
 			paint = _paint(rng_seed, 23, false)
 		_:
 			return ""
-	return key + ("/burnt" if is_burnt else "/" + str(paint))
+	if is_burnt:
+		# (its paint is gone, but still tells which of the family cars it was)
+		return key + "/burnt" + ("/" + str(VmHatchback._hatch_body(paint)[0]) if key == "hatchback" else "")
+	return key + "/" + str(paint)
 
 
 ## A faded paint for this vehicle: `salt` keeps different models built with the
@@ -298,36 +301,6 @@ static func _pane(k: VehicleModels, parent: Node3D, key: String, c: Array, insid
 	return VehicleGlazing.quad(k, parent, key, c, inside, Rect2(u0, v0, u1 - u0, v1 - v0), out, thick, mat, col, clear)
 
 
-## A cab's hollow faces and their clear glass: each face is [corners, inside,
-## openings] as VehicleCab.framed_face takes them, its shell in `mat`, each
-## opening sealed in rubber as VehicleGlazing.polygon seals it. The panes are
-## gathered into one sheet of clear glass (VehicleCab.mesh_glass: a near and
-## a distant instance for the whole cab, where a pane each cost two more
-## instances per window). `extra` adds already placed glass meshes, each
-## [mesh, Transform3D], to the sheet.
-static func _clear_cab(k: VehicleModels, parent: Node3D, faces: Array, mat: String, col: Variant = null, extra: Array = []) -> void:
-	var glass := []
-	for f: Array in faces:
-		var surface := VehicleSurface.quad(f[0], f[1])
-		var holes: Array[Rect2] = []
-		holes.assign(f[2])
-		k._add(parent, surface.shell(Rect2(0, 0, 1, 1), holes, 0.065), mat, col, Vector3.ZERO)
-		for hole in holes:
-			var outline := PackedVector2Array([hole.position, Vector2(hole.end.x, hole.position.y), hole.end, Vector2(hole.position.x, hole.end.y)])
-			var shortest := INF
-			for i in outline.size():
-				shortest = minf(shortest, surface.point(outline[i]).distance_to(surface.point(outline[(i + 1) % outline.size()])))
-			var seal := minf(0.014, shortest * 0.045)
-			VehicleBody.boundary(k, parent, surface, outline, 0.012, seal, false, 0)
-			VehicleBody._seal(k, parent, surface, outline, 0.012 - seal, seal * 0.42, 0, "metal_dark", null, VehicleBody.SEAL_ALL)
-			glass.append([VehicleGlazing._crowned(surface.patch(outline, 0.012 * 0.6, 0.0, 0)), Transform3D.IDENTITY])
-	glass.append_array(extra)
-	# (joined from the arrays the panes keep: SurfaceTool.append_from read
-	# each back from the renderer, a wait on the render thread apiece)
-	if not glass.is_empty() and not k.burnt:
-		VehicleCab.mesh_glass(k, parent, MeshArrays.joined(glass))
-
-
 ## The corners of face i of a loft between two rings (bottom i, i+1, top i+1, i).
 static func _face(lo: PackedVector3Array, hi: PackedVector3Array, i: int) -> Array:
 	var j := (i + 1) % lo.size()
@@ -336,15 +309,6 @@ static func _face(lo: PackedVector3Array, hi: PackedVector3Array, i: int) -> Arr
 
 static func _ring(o: Array, y: float) -> PackedVector3Array:
 	return VehicleModels.ring_y(VehicleModels._v2(o), y)
-
-
-## A ring in the XY plane (an outline seen from the front) on a face leaning
-## back: z = z0 at height y0, moving `slope` back per metre up.
-static func _zring(p: PackedVector2Array, z0: float, slope: float, y0: float) -> PackedVector3Array:
-	var r := PackedVector3Array()
-	for q in p:
-		r.append(Vector3(q.x, q.y, z0 + (q.y - y0) * slope))
-	return r
 
 
 ## A box from a to b (w across, t thick), its width kept as level as it goes.
@@ -479,132 +443,6 @@ static func _spg9(k: VehicleModels, t: Node3D, y: float) -> Vector3:
 # --- parts shared by several vehicles' builders ----------------------------------------
 
 ## The irregulars' recognition panel on the doors.
-static func _team_side(k: VehicleModels, team: int, x := 0.895, y := 0.82, z := -0.35) -> void:
+static func _team_side(k: VehicleModels, team: int, x := 0.91, y := 0.82, z := -0.35) -> void:
 	k._team_mark(k.root, team, Vector3(x, y, z), Vector3(0.02, 0.18, 0.4))
 	k._team_mark(k.root, team, Vector3(-x, y, z), Vector3(0.02, 0.18, 0.4))
-
-
-## A glasshouse lofted from the beltline ring up to the roof ring, its roof's
-## edge rolled over into the pillars and the roof crowned (see _yloft). mat is
-## the body's finish (a fielded vehicle's worn paint instead of car paint).
-static func _glasshouse(k: VehicleModels, parent: Node3D, key: String, lo: PackedVector3Array, hi: PackedVector3Array, ch: float, col: Color, mat := "car_paint") -> void:
-	var c := VehicleModels._centroid(hi)
-	var n := hi.size()
-	# The pillars and headers stand `proud` out of the glasshouse's faces, and
-	# the roof rolls over from their outer face: its edge in plan is the roof
-	# ring's pushed out by that much along each face (further in plan on a
-	# raked face). (The roof sat on the bare faces, so the strips' tops stood
-	# round it as a thin rim of upturned ledges that caught the sun.)
-	var proud := 0.03
-	var plan := PackedVector2Array()
-	var out := []
-	for i in n:
-		var j := (i + 1) % n
-		plan.append(Vector2(hi[i].x, hi[i].z))
-		var fn := (lo[j] - lo[i]).cross(hi[i] - lo[i]).normalized()
-		out.append(-proud / maxf(Vector2(fn.x, fn.z).length(), 0.3))
-	var wide := _inset(plan, out)
-	var ts: Array[float] = []
-	var mid := PackedVector3Array()
-	var shoulder := PackedVector3Array()
-	var top := PackedVector3Array()
-	for i in n:
-		var t := ch / maxf(0.05, hi[i].y - lo[i].y)
-		ts.append(t)
-		var edge := Vector3(wide[i].x, hi[i].y, wide[i].y)
-		mid.append(edge + (lo[i] - hi[i]) * t)
-		var flat := Vector3(c.x, hi[i].y, c.z)
-		top.append(edge + (flat - edge).normalized() * ch)
-		# (45 degrees round the quarter about the roll's centre, level with
-		# the pillars' top and in under the roof's edge)
-		var centre := Vector3(top[i].x, mid[i].y, top[i].z)
-		shoulder.append(centre + (mid[i] - centre) * 0.707 + (top[i] - centre) * 0.707)
-	k._add(parent, roofed([mid, shoulder, top], key + "_open_roof"), mat, col, Vector3.ZERO)
-	var inside := VehicleModels._centroid(lo).lerp(c, 0.5)
-	for face in 4:
-		# (the strips stop where the roof's roll starts on this face)
-		var vt := 1.0 - minf(ts[face], ts[(face + 1) % n])
-		var corners := _face(lo, hi, face)
-		var openings: Array = [[0.03, 0.97]]
-		var v0 := 0.04
-		var v1 := 0.95
-		if face == 2:
-			openings = [[0.12, 0.88]] if key == "civ_off" else ([[0.1, 0.9]] if key.begins_with("civ_suv") else [[0.08, 0.92]])
-			v0 = 0.22 if key == "civ_off" else (0.16 if key.begins_with("civ_suv") else 0.12)
-			v1 = 0.86 if key == "civ_off" else (0.88 if key.begins_with("civ_suv") else 0.9)
-		elif face in [1, 3]:
-			openings = [[0.06, 0.94]] if key == "civ_off" else ([[0.03, 0.43], [0.47, 0.8]] if key.begins_with("civ_suv") else [[0.04, 0.42], [0.47, 0.75], [0.79, 0.9]])
-			v0 = 0.08 if key == "civ_off" else (0.1 if key.begins_with("civ_suv") else 0.07)
-			v1 = 0.88 if key.begins_with("civ_suv") else 0.9
-			if face == 3:
-				openings.reverse()
-				for i in openings.size():
-					openings[i] = [1.0 - openings[i][1], 1.0 - openings[i][0]]
-		# Fill the complement of the actual window apertures, including the
-		# wide C-pillars. This preserves the coupe and pickup silhouettes.
-		# Under the windscreen the strip is the scuttle: the black plastic
-		# cowl the wipers park on.
-		var sill_black := face == 0
-		_pane(k, parent, "%s_sill_%d" % [key, face], corners, inside, 0, 1, 0, v0, 0, 0.03, "plain_dark" if sill_black else mat, TRIM if sill_black else col)
-		v1 = minf(v1, vt)
-		if vt - v1 > 0.004:
-			_pane(k, parent, "%s_header_%d" % [key, face], corners, inside, 0, 1, v1, vt, 0, 0.03, mat, col)
-		var last := 0.0
-		for i in openings.size() + 1:
-			var finish: float = openings[i][0] if i < openings.size() else 1.0
-			# The pillars between two side windows (the B-pillar, the rear
-			# door's frame) are blacked out in gloss trim on a modern car, so
-			# the side glass reads as one dark band.
-			var between := face in [1, 3] and i > 0 and i < openings.size()
-			_pane(k, parent, "%s_pillar_%d_%d" % [key, face, i], corners, inside, last, finish, v0, v1, 0, 0.035, "plain" if between else mat, TRIM if between else col)
-			if i < openings.size():
-				last = openings[i][1]
-		if face in [1, 3]:
-			# the waist moulding along the foot of the side glass
-			_pane(k, parent, "%s_belt_%d" % [key, face], corners, inside, 0.0, 1.0, maxf(0.0, v0 - 0.045), v0, 0.004, 0.03, "plain_dark", TRIM)
-	# The cabin floor seen through the glass: dark carpet, door cards and the
-	# parcel shelf at the waist, not the body's painted top.
-	var tray_lo := PackedVector3Array()
-	var tray_hi := PackedVector3Array()
-	var lc := VehicleModels._centroid(lo)
-	for q in lo:
-		var p := q + Vector3(lc.x - q.x, 0, lc.z - q.z).normalized() * 0.05
-		tray_lo.append(p + Vector3(0, 0.002, 0))
-		tray_hi.append(p + Vector3(0, 0.012, 0))
-	k._add(parent, VehicleModels.solid([tray_lo, tray_hi], key + "_tray"), "plain_dark", Color(0.07, 0.07, 0.07), Vector3.ZERO)
-	var height := hi[0].y - lo[0].y
-	var sc := Vector3(absf(lo[0].x) / 1.17, height / 0.91, (hi[2].z - hi[0].z) / 1.51)
-	var origin := Vector3(0, lo[0].y - 1.95 * sc.y, hi[2].z + 2.91 * sc.z)
-	# Cloth seats, not the military cab's olive vinyl, in the trim the owner
-	# chose with the paint (charcoal, grey, a blue-grey or a beige), so a
-	# street of parked cars isn't trimmed alike. (A parked car carries no kit
-	# seed, so the pick follows its paint, which its own seed chose.)
-	# (Each a shade lighter than the cloth's own colour, as woven cloth
-	# scatters the light behind tinted glass: at 0.13 the charcoal seat backs
-	# read through the windows as black boxes. A wreck keeps the old
-	# charcoal.)
-	var trims := [Color(0.2, 0.2, 0.21), Color(0.27, 0.27, 0.28), Color(0.2, 0.22, 0.27), Color(0.42, 0.37, 0.3)]
-	var pick: int = hash(k.kit_seed * 7 + 11) if k.kit_seed >= 0 else hash(col.to_html())
-	var trim: Color = Color(0.13, 0.13, 0.14) if k.wreck else trims[absi(pick) % trims.size()]
-	var rear := false
-	if not k.wreck:
-		# A car's dash lies under the foot of its raked windscreen; a
-		# saloon's front seats sit at the B-pillars and its rear bench in the
-		# rear doors, a pickup's pair just short of its cab's back wall.
-		# (Fitted between the roof's ends, as a truck's cab is between its
-		# screen and back wall, the dash sat under the B-pillars and a
-		# saloon's front seats in the rear doors' windows, the front ones
-		# showing empty, and the pickup's dash under its roof.)
-		sc.z = 0.8 if key == "civ_off" else 0.95
-		origin.z = lo[0].z + 0.32 + 4.17 * sc.z
-		rear = key != "civ_off"
-	VehicleCab.interior(k, origin, sc, trim, "fabric", rear)
-
-
-## The bits every car has: the chassis under it, the exhaust along the floor
-## (its end open under the back), wipers.
-static func _car_details(k: VehicleModels, m: Node3D, dy: float, zr: float, ywiper: float) -> void:
-	k._cyl(m, 0.05, 0.05, 1.3, Vector3(0, 0.31 + dy, zr), Vector3(0, 0, PI / 2), "gunmetal_w", null, 8)
-	VehicleFittings.exhaust_run(k, m, [Vector3(-0.35, 0.22 + dy, 0.0), Vector3(-0.35, 0.22 + dy, 1.6)], 0.03)
-	for x: float in [-0.3, 0.2]:
-		VehicleFittings.parked_wiper(k, m, Vector3(x, ywiper + 0.02, -0.73), 0.48, Vector3(-1.0, 0, 0.1))
