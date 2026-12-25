@@ -1,0 +1,135 @@
+Visual artifact survey 3, Cinematic, 25 Dec 2026, Mac (M4 Pro)
+
+Commit d94b67e7a (origin/main). Forward+ renderer. Rendered at 1728x1080 with seed 3, saved at 1600x1000, JPEG quality 85. Sound was sent to a dummy driver.
+_0 and _1 are two shots about 1 s apart. "b" and "c" sets are the same scene with another focus, zoom or time.
+Positions are x,y pixels in the 1600x1000 JPEG. crops/ holds cuts at rendered size (1728x1080 pixels, not scaled).
+Every cause below is a GUESS from reading the code, never tested, except number 6, which the log names itself.
+Ranked by how easily it is seen at normal play distance.
+
+RANKED LIST
+
+1. Torpedo wakes are rows of white dots (25b-fleet-day). crops/01-*
+   25b_1 (630,704) and (1056,306); 25b_0 (556,907) and (1005,176).
+   Hard round white dots, evenly spaced, down the middle of every wake, with thin ruler-straight V lines from the nose.
+   GUESS: scripts/game/combat/projectile.gd about 1181-1185 (_torpedo_view): a foam stamp every 0.12 s makes the dots, and wv.wake() gives a torpedo a boat's bow wave.
+
+2. Shell plumes at dusk are flat orange-tan cut-outs (30-firemission-dusk). crops/02-*
+   30_0 (574,324), (352,278), (769,204), bases at (574,574) and (324,463); the same in 30_1.
+   Evenly lit, brighter than the ground, no shaded side; they hang over their craters, with blocky dark specks at the base.
+   GUESS: lighting in scripts/shaders/blast_flipbook.gdshader, with the sun and ambient set at blast_flipbooks.gd:355 (copy_light).
+
+3. Shell bursts by day break into square blocks (25-fleet-day, 25b). crops/03-*
+   25_0 (963,685), (1111,704), (972,463); 25_1 (861,796). Straight cut bottom and right edges, upright streaks.
+   Also 25b_0 (213,157) dark hatch streaks, (93,343) a flat plume off its crater.
+   GUESS: the dust_* atlases and motion maps in assets/vfx are imported with VRAM compression at normal quality (compress/mode=2, high_quality=false); 256 px tiles magnified show the blocks, and a compressed motion map shifts whole blocks in sample_frame.
+
+4. Nuke cloud has hard shapes (20b-nuke-day, 20-nuke-day). crops/04-*
+   a) A tan disc with a crisp rim fills mid-screen: 20b (796,519), rim from (648,667) to (861,708).
+   b) A dark red block with straight sides across the top of 20b_0, (500,0) to (1028,120), gone in 20b_1 a second later.
+      GUESS for a and b: scripts/shaders/nuke_volume.gdshader, the stem and skirt in shape() are cut by the ground and by the camera with no soft fade.
+   c) Every flattened house leaves the same neat ring of rubble tiles: 20b (1282,606), (375,403), (176,778), (634,963). Cause not found.
+   d) Bodies lie in one pose, all pointing one way: 20b (1398,528), (157,556). Cause not found.
+   e) A hard line between scorched ground and bright green grass: 20_0 (306,213) to (519,194), 20_1 (1481,269). Cause not found.
+
+5. Tanks drive through each other and through wrecks (24b-modern-armour-day). crops/05-*
+   24b_1 (981,361) three nose to tail as one long hull, (630,463) through a wreck, (1000,583); 24b_0 (1009,500).
+   GUESS: vehicle separation; the exact place was not found.
+
+6. SCRIPT ERROR: rockets lose their motor light (scenes 21 and 24). Not a guess.
+   "Invalid call. Nonexistent function 'add_motor' in base 'Node (AirLights)'."
+   scripts/game/combat/projectile_models.gd:373 calls air.add_motor(); scripts/game/fx/air_lights.gd:113 names it motor(). The slip came in with e54ca6911 (#1149).
+   The function stops there, so the light on the ground after dark, set a few lines lower, is lost too. The run also ends with exit code 1.
+   Likely fix, not tested: call air.motor().
+
+7. Reeds grow through the bridge deck (26, 26b, 26c-bridge-blow-day). crops/07-*
+   26b (574,491), (1037,463); 26_0 (500,861); 26c (638,488), (985,465). In both shots, seen from normal height.
+   GUESS: scripts/game/map/grass.gd about 1008-1029 (_shore) marks reed ground without looking at the bridge.
+   Also the asphalt ends in a straight line on the grass, with no road leading to it.
+
+8. Stone ford: loose white shards and a jagged surface (27b-stone-ford-dawn). crops/08-*
+   Shards on the grass outside the rubble: (444,556), (477,454), (1102,452), (1144,556).
+   The paving reads as torn, overlapping flat patches, and pattern and shade change a little between shots: (787,519).
+   GUESS: scripts/game/structures/models/scenery_models.gd:8 (stone_ford): blocks overlap at 0.55 m spacing, and up the bank only their tilted corners stay above the ground.
+
+9. Thin lines break into dots. crops/09-*
+   Parachute lines 21b_1 (556,56), (259,56), (861,28), (648,19); net guy wire 24_0 (1125,333), and (1056,546) where it crosses a crate; a tracer 29b_0 (722,231).
+   GUESS: the parachute lines are 0.012 m cylinders (scripts/game/combat/paradrop.gd about 371), thinner than a pixel.
+
+10. Night flash streak is a dead-level row of square blobs (29b-cram-night). crops/10-*
+   29b_0, (556,606) to (1000,606). Faint upright rainbow bands around x (694,0) to (926,926). As survey 2, scene 13.
+   GUESS: scripts/shaders/cinematic/streak.gdshaderinc: 7 taps with a stride leave the taps visible; the bands come from flare.gdshaderinc.
+
+11. River and sea glints are cold blue-white in warm dawn light (27-stone-ford-dawn). crops/11-*
+   27_0 (833,167), 27_1 (963,167); the ripple patch has a sharp left edge at 27_0 (463,213). Sea: blue specks 25b (1463,278).
+   GUESS: the glint in scripts/shaders/water/water.gdshaderinc about 700-727.
+
+12. Surf in even, repeated stripes with a hard inner edge (25b-fleet-day). crops/12-*
+   25b_0 (417,306), 25b_1 (398,324).
+   GUESS: swash_lobes in scripts/shaders/water/swash.gdshaderinc.
+
+13. Fallen crewmen are bright blue (24b-modern-armour-day). crops/13-*
+   24b_0 (731,713), (949,759), (1183,711), (593,472), (477,426); 24_1 (1329,128). As survey 2, number 3.
+   GUESS: some may be the see-behind-cover shape (unit_silhouette.gd) showing through smoke and vehicles.
+   At dusk soldiers glow orange-white: 30_0 (843,500).
+
+14. Smoke puffs with hard edges (22-wrecks-day, 24b). crops/14-*
+   22_0 (1176,648), (1463,500); 22b_0 (1343,361), (1444,292); 24b_1 (1523,556) ends in an upright edge, (565,398) hard black cloud; 25b ship smoke (926,130), (963,250).
+   Flames stand as separate upright tufts: 22_1 (778,769), 22b (1417,519).
+   Cause not found.
+
+15. MINOR. crops/15-*
+   Pixel noise in a strip at the screen edge being revealed while the camera moves: 22_0 (5,704), 22_1 (5,185), 31_0 (14,463), 24_1 (1565,83), 28_0 (1519,278).
+   A bush pokes through the front of a parked Humvee: 32b (798,458). A bush stands in the minefield frame: 23b_0 (1056,606).
+   The clock face is a 12-sided polygon: 31_0 (609,142).
+   Dust under the helicopter lies in flat level bands: 32b (444,509), (1000,593). The helicopter's windows are flat grey squares.
+   The tunnel's roof sheet has almost no shadow, and its flag is a flat pink board: 33b (796,463). Rigid one-colour flags are as survey 2.
+   Blue flicker patch on a burning Humvee: 24_1 (1167,32). Radome bright white at night: 29b (800,639).
+   White facets on the bank stones: 26_0 (880,806). Slight hatching on a tank skirt: 28_1 (741,852).
+   The hedge is seven equal pieces with a gap between each: 31b (365,230) to (1238,230).
+   Dashed marks beside a Humvee: 27_1 (639,19).
+
+NO SCENE IS WHOLLY CLEAN. Nearest, with minor faults only: 23-works-golden, 28-drone-day, 31-towers-day, 32-sling-golden, 33-tunnel-day.
+In 21c the open parachutes themselves look right.
+
+NOT COVERED
+26: the bridge was still standing at 15 s and at 40 s, so the blast itself was not seen.
+29: the default view is so dark that little can be judged; 29b is closer.
+
+LOGS
+Every log was searched for SCRIPT ERROR and SHADER ERROR. No shader errors. SCRIPT ERROR only in 21, 21b, 21c (one each) and 24, 24b (two each), all of them number 6 above.
+Those five runs ended with exit code 1, all others with 0. No run hung.
+
+REFRAMED, because the first view showed little of the subject: 20, 21, 22, 23, 24, 25, 26, 27, 29, 32, 33 ("b" sets).
+Reframed a second time, one more than planned: 21c, 26c, 31b.
+27b is taken at 60 s because the ford is only built after 30 s.
+
+EXACT COMMANDS, run one at a time from the repo root. FOLDER is the output folder; GODOT is the path of the Godot 4.8 program.
+Each Godot process also had an 8-minute time limit around it (perl -e 'alarm 480; exec @ARGV' before $GODOT).
+20-nuke-day: python3 tools/machine_queue.py run render --label "survey3 20-nuke-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/20-nuke-day.png --shots=2 --shot-every=1 --scenario=nuke --mood=day --shot-at=20 --quit-after=23
+20b-nuke-day: python3 tools/machine_queue.py run render --label "survey3 20b-nuke-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/20b-nuke-day.png --shots=2 --shot-every=1 --scenario=nuke --mood=day --focus=0,-40 --zoom=120 --shot-at=20 --quit-after=23
+21-paradrop-golden: python3 tools/machine_queue.py run render --label "survey3 21-paradrop-golden" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/21-paradrop-golden.png --shots=2 --shot-every=1 --scenario=paradrop --mood=golden --shot-at=15 --quit-after=18
+22-wrecks-day: python3 tools/machine_queue.py run render --label "survey3 22-wrecks-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/22-wrecks-day.png --shots=2 --shot-every=1 --scenario=wrecks --mood=day --shot-at=15 --quit-after=18
+23-works-golden: python3 tools/machine_queue.py run render --label "survey3 23-works-golden" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/23-works-golden.png --shots=2 --shot-every=1 --scenario=works --mood=golden --shot-at=15 --quit-after=18
+24-modern-armour-day: python3 tools/machine_queue.py run render --label "survey3 24-modern-armour-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/24-modern-armour-day.png --shots=2 --shot-every=1 --scenario=modern_armour --mood=day --shot-at=15 --quit-after=18
+25-fleet-day: python3 tools/machine_queue.py run render --label "survey3 25-fleet-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/25-fleet-day.png --shots=2 --shot-every=1 --scenario=fleet --mood=day --shot-at=20 --quit-after=23
+26-bridge-blow-day: python3 tools/machine_queue.py run render --label "survey3 26-bridge-blow-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/26-bridge-blow-day.png --shots=2 --shot-every=1 --scenario=bridge_blow --mood=day --shot-at=15 --quit-after=18
+27-stone-ford-dawn: python3 tools/machine_queue.py run render --label "survey3 27-stone-ford-dawn" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/27-stone-ford-dawn.png --shots=2 --shot-every=1 --scenario=stone_ford --mood=dawn --shot-at=15 --quit-after=18
+28-drone-day: python3 tools/machine_queue.py run render --label "survey3 28-drone-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/28-drone-day.png --shots=2 --shot-every=1 --scenario=drone --mood=day --shot-at=15 --quit-after=18
+29-cram-night: python3 tools/machine_queue.py run render --label "survey3 29-cram-night" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/29-cram-night.png --shots=2 --shot-every=1 --scenario=cram --mood=night --shot-at=15 --quit-after=18
+30-firemission-dusk: python3 tools/machine_queue.py run render --label "survey3 30-firemission-dusk" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/30-firemission-dusk.png --shots=2 --shot-every=1 --scenario=firemission --mood=dusk --shot-at=20 --quit-after=23
+31-towers-day: python3 tools/machine_queue.py run render --label "survey3 31-towers-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/31-towers-day.png --shots=2 --shot-every=1 --scenario=towers --mood=day --shot-at=15 --quit-after=18
+32-sling-golden: python3 tools/machine_queue.py run render --label "survey3 32-sling-golden" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/32-sling-golden.png --shots=2 --shot-every=1 --scenario=sling --mood=golden --shot-at=15 --quit-after=18
+33-tunnel-day: python3 tools/machine_queue.py run render --label "survey3 33-tunnel-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/33-tunnel-day.png --shots=2 --shot-every=1 --scenario=tunnel --mood=day --shot-at=15 --quit-after=18
+21b-paradrop-golden: python3 tools/machine_queue.py run render --label "survey3 21b-paradrop-golden" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/21b-paradrop-golden.png --shots=2 --shot-every=1 --scenario=paradrop --mood=golden --focus=-30,-30 --zoom=75 --shot-at=15 --quit-after=18
+22b-wrecks-day: python3 tools/machine_queue.py run render --label "survey3 22b-wrecks-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/22b-wrecks-day.png --shots=2 --shot-every=1 --scenario=wrecks --mood=day --focus=0,0 --zoom=45 --shot-at=15 --quit-after=18
+23b-works-golden: python3 tools/machine_queue.py run render --label "survey3 23b-works-golden" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/23b-works-golden.png --shots=2 --shot-every=1 --scenario=works --mood=golden --focus=0,2 --zoom=60 --shot-at=15 --quit-after=18
+24b-modern-armour-day: python3 tools/machine_queue.py run render --label "survey3 24b-modern-armour-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/24b-modern-armour-day.png --shots=2 --shot-every=1 --scenario=modern_armour --mood=day --focus=0,0 --zoom=75 --shot-at=15 --quit-after=18
+25b-fleet-day: python3 tools/machine_queue.py run render --label "survey3 25b-fleet-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/25b-fleet-day.png --shots=2 --shot-every=1 --scenario=fleet --mood=day --focus=420,20 --zoom=110 --shot-at=20 --quit-after=23
+26b-bridge-blow-day: python3 tools/machine_queue.py run render --label "survey3 26b-bridge-blow-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/26b-bridge-blow-day.png --shots=2 --shot-every=1 --scenario=bridge_blow --mood=day --focus=-40,0 --zoom=45 --shot-at=15 --quit-after=18
+27b-stone-ford-dawn: python3 tools/machine_queue.py run render --label "survey3 27b-stone-ford-dawn" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/27b-stone-ford-dawn.png --shots=2 --shot-every=1 --scenario=stone_ford --mood=dawn --focus=-40,0 --zoom=45 --shot-at=60 --quit-after=63
+29b-cram-night: python3 tools/machine_queue.py run render --label "survey3 29b-cram-night" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/29b-cram-night.png --shots=2 --shot-every=1 --scenario=cram --mood=night --focus=0,2 --zoom=55 --shot-at=15 --quit-after=18
+32b-sling-golden: python3 tools/machine_queue.py run render --label "survey3 32b-sling-golden" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/32b-sling-golden.png --shots=2 --shot-every=1 --scenario=sling --mood=golden --focus=-20,15 --zoom=45 --shot-at=15 --quit-after=18
+33b-tunnel-day: python3 tools/machine_queue.py run render --label "survey3 33b-tunnel-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/33b-tunnel-day.png --shots=2 --shot-every=1 --scenario=tunnel --mood=day --focus=30,10 --zoom=35 --shot-at=15 --quit-after=18
+21c-paradrop-golden: python3 tools/machine_queue.py run render --label "survey3 21c-paradrop-golden" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/21c-paradrop-golden.png --shots=2 --shot-every=1 --scenario=paradrop --mood=golden --focus=-20,-70 --zoom=110 --shot-at=16 --quit-after=19
+26c-bridge-blow-day: python3 tools/machine_queue.py run render --label "survey3 26c-bridge-blow-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/26c-bridge-blow-day.png --shots=2 --shot-every=1 --scenario=bridge_blow --mood=day --focus=-40,0 --zoom=60 --shot-at=40 --quit-after=43
+31b-towers-day: python3 tools/machine_queue.py run render --label "survey3 31b-towers-day" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/31b-towers-day.png --shots=2 --shot-every=1 --scenario=towers --mood=day --focus=0,20 --zoom=85 --shot-at=15 --quit-after=18
