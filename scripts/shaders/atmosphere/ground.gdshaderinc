@@ -1055,8 +1055,11 @@ void fragment() {
 				float crown_grass = smoothstep(0.25, 0.6, (0.5 - road_d) / 0.5 + (d2 - 0.5) * 1.2 + (texture(detail_tex, p / 0.9 + 0.33).r - 0.5) * 0.7) * (1.0 - gravelled);
 				// (in tufts with the earth between them, not a lawn)
 				float tufts = texture(detail_tex, p / 0.31 + 0.71).r * 0.6 + texture(detail_tex, p / 0.13 + 0.19).r * 0.4;
+				// (clumps a hand or two across on the crown: finer, they drew as a strip of
+				// dots from the command camera)
+				float crown_tufts = texture(detail_tex, p / 1.7 + 0.71).r * 0.5 + tufts * 0.5;
 				// (the scoured ground feathers out into the turf over metres, not at a line)
-				float coverage = smoothstep(mix(-0.25, -0.55, gravelled) - scoured * 1.1, 0.9 + scoured * 0.4, worn + (tufts - 0.5) * scoured * 0.8) * (1.0 - crown_grass * smoothstep(0.38, 0.62, tufts));
+				float coverage = smoothstep(mix(-0.25, -0.55, gravelled) - scoured * 1.1, 0.9 + scoured * 0.4, worn + (tufts - 0.5) * scoured * 0.8) * (1.0 - crown_grass * smoothstep(0.32, 0.66, crown_tufts));
 				float track = height_blend(moss_sample.a, trail.a, coverage);
 				// the trail's grain, in the dust of this country (its mean linear colour
 				// 0.247, 0.150, 0.086, luminance 0.166): a warm, dull earth
