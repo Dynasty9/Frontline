@@ -1334,7 +1334,7 @@ void fragment() {
 				// long after the rain, one more than its neighbour
 				if (hole_water > 0.0) {
 					float level = mix(-0.75, -0.34, smoothstep(0.35, 0.65, texture(detail_tex, p / 29.0 + 0.4).r));
-					float sunk = hd + (d3 - 0.5) * 0.05 + (d2 - 0.5) * 0.04;
+					float sunk = hd + (d3 - 0.5) * 0.12 + (d2 - 0.5) * 0.12 + (clods - 0.5) * 0.1;
 					// (a margin of soaked black mud, the shallows brown with silt,
 					// and the sky lying in what's deep enough to be still)
 					float shore = hole_water * smoothstep(level + 0.16, level + 0.01, sunk) * scar_churn;
