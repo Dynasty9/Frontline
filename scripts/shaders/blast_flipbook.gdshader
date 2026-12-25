@@ -22,6 +22,7 @@ uniform float burn = 0.0; // a charge going off: how many seconds its fire lasts
 uniform float lead = 0.0; // seconds of the simulation skipped at the start
 uniform float inner_glow = 0.0; // a shell's dust: how hot its heart glows from the burst inside it, for the first moments
 uniform float fade_start = 0.84; // how far through its life it starts to thin away
+uniform float rooted = 0.0; // a charge's smoke: how high (m) the dust it climbs out of stands round its foot
 uniform float relief = 0.0; // how much its billows are picked out by the sky's light
 uniform float relief_dark = 0.11;
 uniform float relief_gain = 1.5;
@@ -225,6 +226,18 @@ void fragment() {
 	// (only its thin rim, and only while it is still in the dust: old smoke is
 	// thin all through, and took the dust's pale colour as it rose)
 	vec3 body_tint = mix(thin_tint, tint, max(smoothstep(0.05, 0.5, alpha), smoothstep(0.5, 1.5, age - lead)));
+	// (and its foot stands in that dust: seen through it, the smoke there takes
+	// its colour and thins into it, up to a ragged line its billows make. Laid
+	// whole on top of the dust it was a dark shape cut out and stuck on a pale one)
+	float sunk = 0.0;
+	if (rooted > 0.0) {
+		float billow = clamp(p.g / max(alpha, 0.003), 0.0, 1.0);
+		sunk = 1.0 - smoothstep(0.1, 1.0, relative_pos.y / rooted + (billow - 0.4) * 0.6);
+		// (the dust settles before a big shell's smoke has gone: its foot comes
+		// back as it does, or the column would hang over its crater)
+		sunk *= mix(1.0, 0.45, smoothstep(1.8, 3.4, age - lead));
+		body_tint = mix(body_tint, thin_tint, 0.75 * sunk);
+	}
 	// (relief: seen from above, a dark cloud in its own shade is a flat stain.
 	// Its billows' tops take the sky and the folds between them go dark, so
 	// it has a shape whichever side the sun is on. Not black, though: light
@@ -360,6 +373,6 @@ void fragment() {
 	// density. Preserve a little transmission through soil, while fuel smoke
 	// keeps its denser core. Density scales extinction, not final coverage.
 	float transmission_floor = mix(0.0001, 0.008, ground_dust);
-	float dense_alpha = 1.0 - pow(max(1.0 - alpha, transmission_floor), opacity * animation.w * visible_density);
+	float dense_alpha = 1.0 - pow(max(1.0 - alpha, transmission_floor), opacity * (1.0 - 0.85 * sunk) * animation.w * visible_density);
 	ALPHA = mix(dense_alpha * smoke_k, max(dense_alpha, alpha * 0.9), fire_k) * animation.y;
 }

@@ -254,6 +254,7 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`ui/hud/hud_objectives.gd`](../scripts/ui/hud/hud_objectives.gd) | A mission's objectives panel, clock and banners |
 | [`ui/field_manual.gd`](../scripts/ui/field_manual.gd) | Unit catalogue with stats and 3D previews |
 | [`ui/menu/curtain.gd`](../scripts/ui/menu/curtain.gd) | The title and loading screens |
+| [`ui/menu/mission_art.gd`](../scripts/ui/menu/mission_art.gd) | The pictures of the missions and countries (`assets/menu_art`), on the Missions panel and the loading screen. A new mission or country needs one, named after its key |
 | [`ui/stats/stats_panel.gd`](../scripts/ui/stats/stats_panel.gd) | After-action report. `stats_page.gd` draws the selected summary, commanders, units or timeline tab |
 | [`ui/hud/hud_coop.gd`](../scripts/ui/hud/hud_coop.gd) | Co-commanders on the battlefield and the Command Net in `hud_coop_roster.gd` |
 | [`ui/console/console.gd`](../scripts/ui/console/console.gd) | Console input, history and completion. `console_cmds.gd` handles commands and `perf_graph.gd` draws frame times |
@@ -1179,7 +1180,8 @@ launcher lowers it again). On Windows the hidden window lives on a desktop of it
 (CreateDesktop): the graphics card draws it as usual, but nothing appears on screen or in the taskbar and it never
 takes the focus or sees the keyboard and mouse. An off-screen `--position` can't do that (Godot pulls the window
 back onto a screen and focuses it), nor can `--wid` (the window shows for a second before it's parented). Linux
-uses `xvfb-run` when it's installed, macOS Godot's `--embedded`; `--window minimized` is the older fallback, a
+uses `xvfb-run` when it's installed, macOS Godot's `--embedded` through
+`tools/mac_hidden.py`, which stands in for the editor it expects; `--window minimized` is the older fallback, a
 minimized, unfocusable window that `--offscreen` moves off the desktop.
 
 `web` needs a project setting (`force_vertex_shading`) that has no command-line switch, so it runs from a shadow

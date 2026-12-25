@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/no-stall-when-a-player-joins.md",
+  "summary": "When a player joins a battle in progress, the host writes up the buildings, trees and walls a few milliseconds a frame beforehand rather than all in one frame, so the host's worst frame as they join is less than half as long.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A hitch in the host's frame timing: nothing to see in a clip, and the battle the joining player gets is the same.",
+  "source_ref": "perf/stutter-join-records",
+  "sources": [],
+  "output": null
+}

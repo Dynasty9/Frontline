@@ -1,0 +1,35 @@
+{
+  "entry": "changelog/unreleased/no-straight-edges-in-snow-and-sky.md",
+  "summary": "In snow, town crossroads were a flat pale square dropped on the road. They are now ploughed like the streets that meet there, with wheel tracks running across and snow banks curving round the corners. Clouds no longer stop at a tall straight wall where one kind of cloud meets another.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+), seed 3: a snowy town crossroads in an AI battle 40 s in, and the day sky seen on foot in the shelling scenario, each from main and from this branch",
+  "rationale": "Both faults are straight edges in a still view, so the same view before and after shows them at a glance; the two fixes are in different places, so each has its own pair.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/no-straight-edges-in-snow-and-sky/crossroads-before.jpg",
+      "sha256": "1811d88824c2ae9572dc4c6e20cb010fb45772794bdbc6859e0ed98e58f05b79"
+    },
+    {
+      "file": "changelog/unreleased/no-straight-edges-in-snow-and-sky/crossroads-after.jpg",
+      "sha256": "d9b18f7f809d37c108c16b4bedb6a0350958ae2e7a578a34284e7d9a9c71e683"
+    },
+    {
+      "file": "changelog/unreleased/no-straight-edges-in-snow-and-sky/clouds-before.jpg",
+      "sha256": "54f9c2d0a20bac02093a86bd1f029740b1153881f708bf34b0d8339b612a33e8"
+    },
+    {
+      "file": "changelog/unreleased/no-straight-edges-in-snow-and-sky/clouds-after.jpg",
+      "sha256": "1ff32aeb8f28480453cae3e7193c8be1c116fce7047c66c95fad083553822587"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "crossroads: --preset=cinematic --seed=3 --nohud --aivai --mood=snow --focus-town --zoom=34 --shot-at=40; clouds: --preset=cinematic --seed=3 --nohud --scenario=shelling --play --mood=day --drop=-2,30 --drop-after=0.5 --pilot-view=Eyes --pilot-hold=aim:0.8",
+    "crop": "saved at 1600x1000, then rows 60 to 960 (1600x900), all alike; the camera stands a little differently from run to run",
+    "before": "main at 189ec8e43",
+    "after": "872614da3 (crossroads), 4fcb9f07e (clouds)"
+  }
+}
