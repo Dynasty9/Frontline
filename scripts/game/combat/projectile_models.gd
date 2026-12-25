@@ -337,6 +337,11 @@ static func atgm(pr: Projectile) -> float:
 	return mid
 
 
+## The light a motor of size `sz` throws on the smoke round it (AirLights).
+static func light_smoke(air: AirLights, flame: Node3D, fire_light: float, sz: float) -> void:
+	air.motor(flame, Projectile.MOTOR_LIGHT, 2.2 * fire_light * sz, 7.0 * sz)
+
+
 ## The motor's flame at the nozzle (`nozzle` m aft of the middle), its light on
 ## its own smoke (AirLights) and, after dark, if `ground_light`, the small
 ## harsh light it throws on the ground near it.
@@ -370,7 +375,7 @@ static func add_motor(pr: Projectile, nozzle: float, sz: float, ground_light: bo
 	var dk: float = pr.world.fx.gunfx.darkness()
 	var air: AirLights = pr.world.atmo.air.lights if pr.world.atmo and pr.world.atmo.air else null
 	if air:
-		air.add_motor(pr._flame, Projectile.MOTOR_LIGHT, 2.2 * vfx.fire_light * sz, 7.0 * sz)
+		light_smoke(air, pr._flame, vfx.fire_light, sz)
 	if ground_light and not Vfx.gl and dk > 0.15:
 		# (no lights in the browser build; by day it would only be a glint)
 		pr._motor_light = OmniLight3D.new()

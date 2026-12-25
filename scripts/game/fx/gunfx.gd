@@ -395,7 +395,7 @@ func _pick_ground(p: Vector3) -> void:
 ## Fragments are mostly dark, fast flecks, not a spray of burning stars.
 ## Shared instance rings animate the flight and delayed landing puffs entirely
 ## on the GPU, including on WebGL; a barrage creates no per-fragment nodes.
-func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail: float, cloud: BlastFlipbooks.Blast = null) -> void:
+func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail: float, cloud: BlastFlipbooks.Blast = null, filmed := false) -> void:
 	var q := Settings.fx_mult() * detail
 	var k := sqrt(maxf(size, 0.1))
 	_pick_ground(p if ground else Vector3.INF)
@@ -424,17 +424,12 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 			spark(p + Vector3(0, 0.3 * k, 0) + _jit(0.3 * k), Vector3(cos(a) * out, randf_range(2.5, 7.5) * k, sin(a) * out), randf_range(0.5, 1.2), Color(1.0, 0.38, 0.08, 0.5), 0.028 * k, 0.006, 1.8, 5.0, gy, randf_range(0.0, 0.12))
 	if not ground or detail < 0.5:
 		return
+	if filmed:
+		_round_filmed_blast(p, size, kind, q, gy, cloud)
+		return
 	if kind == "he" and size >= 0.9:
 		_smoking_debris(p, size, q, gy)
-		# The blast wave runs out along the ground ahead of the cloud, lifting
-		# the dust off it in a ring that is gone in a second.
-		var wave_n := int(16.0 * q)
-		for i in wave_n:
-			var angle := (float(i) + randf()) / float(wave_n) * TAU
-			var outward := Vector3(cos(angle), 0.0, sin(angle))
-			var at := p + outward * 0.8 * k
-			at.y = ground_y(at) + 0.12
-			puff(at, outward * randf_range(15.0, 22.0) * k, 0.3 * k, randf_range(0.8, 1.15) * k, randf_range(0.7, 1.05), Color(_soil.r, _soil.g, _soil.b, 0.2), 4.2, 0.05, 0.0, 0.3)
+		_ground_wave(p, k, int(16.0 * q))
 		# And when the cloud has gone, the charge's smoke still hangs and drifts.
 		var heavy := size >= 2.0
 		for i in int((7.0 if heavy else 5.0) * q):
@@ -445,24 +440,7 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 	# A burning vehicle throws fragments, but its fuel cloud does not drive
 	# the same dense fountain of soil as a shell detonating in the ground.
 	var earth := 0.5 if kind == "fuel" else 1.0
-	# A low, fast skirt joins the rising cloud to the ground; drag quickly
-	# spends its initial impulse. Reuse the shared smoke ring, even in a barrage.
-	for i in int(10.0 * q * earth):
-		var angle := float(i) / maxf(floor(10.0 * q * earth), 1.0) * TAU + randf_range(-0.15, 0.15)
-		var outward := Vector3(cos(angle), 0.0, sin(angle))
-		var skirt_k := k * (0.45 if kind == "frag" else (0.52 if size < 0.75 else 1.0))
-		var at := p + outward * 0.4 * skirt_k
-		at.y = ground_y(at) + 0.18 * skirt_k
-		var velocity := outward * randf_range(7.0, 11.0) * skirt_k
-		var wall_angle := 0.0
-		var clearance := 0.0
-		if cloud and cloud.face_count:
-			var travel := at - p + velocity / 3.5 + Fires.WIND * 0.35 * 1.8
-			var face := cloud.skirt_face(Vector2(travel.x, travel.z), 1.4 * skirt_k, at.y - cloud.mesh.global_position.y)
-			if face != Vector4.ZERO:
-				wall_angle = -(atan2(face.y, face.x) + TAU)
-				clearance = face.z - (at.x - p.x) * face.x - (at.z - p.z) * face.y
-		puff(at, velocity, 0.22 * skirt_k, 1.4 * skirt_k, randf_range(1.2, 1.8), Color(_soil.r, _soil.g, _soil.b, 0.26), 3.5, 0.12, clearance, 0.35, 0.0, wall_angle)
+	_dust_skirt(p, k * (0.45 if kind == "frag" else (0.52 if size < 0.75 else 1.0)), int(10.0 * q * earth), cloud)
 	# Custom MultiMesh colors have no source_color conversion. Match the
 	# authored dark soil in Forward+'s linear output and Compatibility's sRGB.
 	var earth_color := _shaded(_earth)  # (warm and solid: thin and dark over grass it read as foliage)
@@ -477,11 +455,62 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 	if kind == "he" and size >= 0.8:
 		_earth_column(p, size, q, gy, earth_color)
 		_hanging_dust(p, size, q, gy)
+	_falling_clods(p, k, gy, int((7.0 if kind == "frag" else 18.0 * k) * q * earth), sqrt(earth))
+
+
+## What a filmed blast (FilmedBlasts) can't hold, as it comes at the camera or
+## runs out past the picture: the wave of dust along the ground, clods and
+## smoking pieces thrown clear, and the veil left hanging over the crater.
+func _round_filmed_blast(p: Vector3, size: float, kind: String, q: float, gy: float, cloud: BlastFlipbooks.Blast) -> void:
+	var k := sqrt(maxf(size, 0.1))
+	_dust_skirt(p, k * (0.45 if kind == "frag" else (0.52 if size < 0.75 else 1.1)), int(14.0 * q), cloud)
+	if kind == "fuel":
+		return
+	if kind == "he" and size >= 0.9:
+		_smoking_debris(p, size, q, gy)
+		_ground_wave(p, k, int(16.0 * q))
+	_falling_clods(p, k, gy, int((9.0 if kind == "frag" else 24.0 * k) * q), 1.15)
+
+
+## The low dust driven out round a burst's foot, stopped by the walls round it.
+func _dust_skirt(p: Vector3, skirt_k: float, count: int, cloud: BlastFlipbooks.Blast) -> void:
+	# A low, fast skirt joins the rising cloud to the ground; drag quickly
+	# spends its initial impulse. Reuse the shared smoke ring, even in a barrage.
+	for i in count:
+		var angle := float(i) / maxf(float(count), 1.0) * TAU + randf_range(-0.15, 0.15)
+		var outward := Vector3(cos(angle), 0.0, sin(angle))
+		var at := p + outward * 0.4 * skirt_k
+		at.y = ground_y(at) + 0.18 * skirt_k
+		var velocity := outward * randf_range(7.0, 11.0) * skirt_k
+		var wall_angle := 0.0
+		var clearance := 0.0
+		if cloud and cloud.face_count:
+			var travel := at - p + velocity / 3.5 + Fires.WIND * 0.35 * 1.8
+			var face := cloud.skirt_face(Vector2(travel.x, travel.z), 1.4 * skirt_k, at.y - cloud.mesh.global_position.y)
+			if face != Vector4.ZERO:
+				wall_angle = -(atan2(face.y, face.x) + TAU)
+				clearance = face.z - (at.x - p.x) * face.x - (at.z - p.z) * face.y
+		puff(at, velocity, 0.22 * skirt_k, 1.4 * skirt_k, randf_range(1.2, 1.8), Color(_soil.r, _soil.g, _soil.b, 0.26), 3.5, 0.12, clearance, 0.35, 0.0, wall_angle)
+
+
+## The blast wave runs out along the ground ahead of the cloud, lifting the
+## dust off it in a ring that is gone in a second.
+func _ground_wave(p: Vector3, k: float, wave_n: int) -> void:
+	for i in wave_n:
+		var angle := (float(i) + randf()) / float(wave_n) * TAU
+		var outward := Vector3(cos(angle), 0.0, sin(angle))
+		var at := p + outward * 0.8 * k
+		at.y = ground_y(at) + 0.12
+		puff(at, outward * randf_range(15.0, 22.0) * k, 0.3 * k, randf_range(0.8, 1.15) * k, randf_range(0.7, 1.05), Color(_soil.r, _soil.g, _soil.b, 0.2), 4.2, 0.05, 0.0, 0.3)
+
+
+## Clods lobbed out of the burst, each with the puff of dust it lands in.
+func _falling_clods(p: Vector3, k: float, gy: float, count: int, force: float) -> void:
 	# Resolve slower clods' landing positions at spawn; scheduling dust on
 	# the same clock keeps it after the landing without a per-frame update.
-	for i in int((7.0 if kind == "frag" else 18.0 * k) * q * earth):
+	for i in count:
 		var a := randf() * TAU
-		var v := Vector3(cos(a) * randf_range(3.0, 7.0), randf_range(4.0, 9.0), sin(a) * randf_range(3.0, 7.0)) * k * sqrt(earth)
+		var v := Vector3(cos(a) * randf_range(3.0, 7.0), randf_range(4.0, 9.0), sin(a) * randf_range(3.0, 7.0)) * k * force
 		var s := randf_range(0.035, 0.1) * k
 		var floor_y := gy
 		var t := 0.0

@@ -174,9 +174,13 @@ static func lay(rr: RipRap, tm: TerrainMap, water: WaterMap, base: PackedByteArr
 const SHAPES := 3
 
 
+static func stone(shape: int) -> ArrayMesh:
+	return Res.alpine_stone([0, 2, 3][shape])
+
+
 ## The stones lay worked out, raised: a MultiMesh for each shape in each square.
 func _raise(chunks: Dictionary) -> void:
-	var meshes: Array[ArrayMesh] = [Res.alpine_stone(0), Res.alpine_stone(2), Res.alpine_stone(3)]
+	var meshes: Array[ArrayMesh] = [stone(0), stone(1), stone(2)]
 	for ck: Vector2i in chunks:
 		var parts: Array = chunks[ck]
 		var square: Array[GeometryInstance3D] = []
@@ -324,7 +328,9 @@ void fragment() {
 		col = mix(col * 12.92, 1.055 * pow(max(col, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), col));
 	}
 	ALBEDO = col;
-	ROUGHNESS = mix(0.92, 0.35, max(wet, rain_wet * 0.6));
+	// (wet stone is still rough: any smoother and a flat face turned to the
+	// sun mirrors it, one white scrap among grey stones)
+	ROUGHNESS = mix(0.92, 0.6, max(wet, rain_wet * 0.6));
 	AO = mix(0.55, 1.0, smoothstep(-0.2, 0.3, low));
 	AO_LIGHT_AFFECT = 0.4;
 	// CLOUD_FRAGMENT cloud_sun(wpos)
