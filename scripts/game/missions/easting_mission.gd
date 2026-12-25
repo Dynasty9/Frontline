@@ -28,7 +28,6 @@ var _roused := false  # the reserve has started its engines
 var _crested := false
 var _limit_told := false
 var _outpost_met := false
-var _pushed := false  # (autopilot) into the village itself
 var _foe_tanks := {}  # every enemy vehicle this battle has seen: eid -> its kind (for the count at the end)
 var _hold_at := Vector3.ZERO
 
@@ -305,9 +304,9 @@ func drive(d: MissionDirector) -> void:
 	var stage := "village"
 	var x := EastingMap.VILLAGE.x - 70.0
 	var lead_tanks := false
-	if _once("village", "push", 60.0) and d.world.time > 60.0:
-		_pushed = true
-	if _pushed:
+	# (what's left in the village after a minute is behind the houses)
+	if d.world.time > 60.0:
+		stage = "into the village"
 		x = EastingMap.VILLAGE.x + 14.0
 	if _active(d, "line"):
 		stage = "line"
@@ -324,14 +323,14 @@ func drive(d: MissionDirector) -> void:
 	elif _active(d, "hold"):
 		stage = "hold"
 		x = _hold_at.x + 18.0
-	_line_up(tanks, stage + str(_pushed), x, 15.0, lead_tanks)
-	_line_up(scouts, stage + str(_pushed), x - (34.0 if lead_tanks else 0.0), 19.0, not lead_tanks)
+	_line_up(tanks, stage, x, 15.0)
+	_line_up(scouts, stage, x - (34.0 if lead_tanks else 0.0), 19.0)
 	if stage == "hold":
 		_call(d, "artillery", _hold_at + EAST * 95.0)
 
 
 ## Vehicles abreast, `gap` metres apart, up to the line at x.
-func _line_up(vs: Array[Vehicle], stage: String, x: float, gap: float, _lead: bool) -> void:
+func _line_up(vs: Array[Vehicle], stage: String, x: float, gap: float) -> void:
 	for i: int in vs.size():
 		var v: Variant = vs[i]
 		if _live(v) and _once("v%d" % (v as Vehicle).eid, stage, 30.0):
