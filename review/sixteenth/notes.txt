@@ -1,0 +1,50 @@
+Sixteenth render check: the ground burnt by the nuke
+Cinematic, Forward+ (Metal), 25 Dec 2026, Mac (M4 Pro)
+
+after/   commit 54863dcfe (dines/project-thread-qec7wn-wakes)
+Compared with: 20b at a52ed9e54 (review/fifteenth/after), 20c at d94b67e7a (review/fifteenth/before).
+Rendered at 1728x1080 with seed 3, saved at 1600x1000, JPEG quality 88. 20b shots are about 1 s apart.
+Positions are x,y pixels in the 1600x1000 JPEG. Colours are RGB, averaged over 24x24 pixels of it.
+
+VERDICTS
+
+1. Green disc at ground zero (20b, (670,400) to (935,615)): GONE, in all three shots.
+   No disc, no ragged round edge, and the bushes in it are gone. The ground there now matches the ground round it.
+   At (890,575), shot 0: 149,136,121; it was 155,143,123. Just outside the old disc, (960,575): 148,135,121.
+   Left there: a small, faint, paler wedge, (760,480) to (850,590) in shot 0. It was there before, inside the disc. Soft, easy to miss.
+
+2. Near-black band with the saw-toothed edge (20c): GONE, right (1350,270) to (1515,690) and left, the loose sliver at (92,580) too.
+   No hard edge is left anywhere on the ground. At (1480,500): 87,93,55; it was 58,59,46. Plain grass at (1540,500): 85,96,50.
+   The burn fades out softly, but well inside the dust ring, so outside the ring there is only grass.
+
+3. Does it still look badly burnt near the middle? NOT IN 20c. THE BURN IS NOW TOO WEAK.
+   Most of the ground inside the dust ring reads as healthy green grass, with only the dust to colour it. Compare with plain grass, 85,96,50:
+     (1150,640)  now 88,92,52   was 65,61,51
+     (1120,740)  now 89,88,57   was 61,57,48
+     (530,880)   now 89,92,51   was 63,59,48
+     (430,680)   now 83,83,53   was 69,65,54
+   Only the ground just under the cap, about (480,560) to (1090,780), is brown, and thin dust lies over it, so how much is burn and how much is dust cannot be told.
+   The cap hides ground zero itself in 20c. In 20b the ground round ground zero is dull brown and grey through the dust, with no plain grass at the middle, but it does not read as charred either.
+   It went from far too black to hardly burnt. It wants more soot and brown through the middle distance, keeping the soft end.
+
+4. New, or easier to see now:
+   a. 20c: the green inside the ring, as in 3. The one real fault of this change.
+   b. 20b: the corners and edges of the picture are greener than before, (1560,100), (60,300), most of all in shot 2, because the grass there is no longer black. It follows from 3.
+   Nothing else new was seen.
+
+5. Old faults, still there, not touched by this change:
+   20c: stepped, combed lines in the thin dust, (450,850), (700,740), (1000,740); fine ripples on the ring; the curved step under the cap, (610,650) to (980,650).
+   20b: the faint curved step low down, (610,650) to (900,680); the dark red block at the top of shot 0, (500,0) to (1000,130); the neat rubble rings, (377,403), (1284,608).
+
+LOGS
+SCRIPT ERROR: none. SHADER ERROR: none. The import and both renders searched; all ended with exit code 0.
+The renders print the engine's leak messages as the program closes, as before and as on main.
+
+PAIRS (pairs/, 1600x900, JPEG quality 80)
+nuke: 20b shot 0, 1280x720 from (160,180), before from review/survey-3 (d94b67e7a). In that before picture the tan disc covers the green one.
+scorch: 20c, 1600x900 from (0,100), before from review/fifteenth/before.
+
+EXACT COMMANDS, one at a time from the repo root, after checking out the commit and running: $GODOT --headless --path . --import
+FOLDER is the output folder; GODOT is the path of the Godot 4.8 program.
+20b-nuke-day: python3 tools/machine_queue.py run render --label "sixteenth 20b-nuke-day" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/20b-nuke-day.png --shots=3 --shot-every=1 --scenario=nuke --mood=day --focus=0,-40 --zoom=120 --shot-at=20 --quit-after=23
+20c-nuke-far: python3 tools/machine_queue.py run render --label "sixteenth 20c-nuke-far" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/20c-nuke-far.png --shots=1 --shot-every=1 --scenario=nuke --mood=day --focus=0,-40 --zoom=420 --shot-at=20 --quit-after=23
