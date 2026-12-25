@@ -1,0 +1,69 @@
+Twentieth render check: the stone ford again, and thin effects before and after
+Cinematic, 25 Dec 2026, Mac (M4 Pro)
+
+FORD    dabf057be120839ee7119645a7cd661ff0ac07d9 (compared with review/nineteenth)
+BEFORE  8cac0b9414cf727c2851f238cc9a4f812a0a2a3b
+AFTER   5fa49f4999889947e1db041b29fe8175c0d4a584 (dines/project-thread-qec7wn-lines)
+1728x1080, seed 3, JPEG quality 85. Positions are x,y pixels in the full pictures; crops are enlarged as their names say.
+
+COMMANDS
+All: python3 tools/machine_queue.py run render --label "<name>" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=$OUT/<name>.png <rest>
+ford-day    --shots=1 --scenario=stone_ford --mood=day --focus=-40,0 --zoom=45 --shot-at=60 --quit-after=62
+ford-low    --shots=1 --scenario=stone_ford --mood=day --focus=-40,0 --zoom=20 --pitch=-22 --cam-yaw=35 --shot-at=60 --quit-after=62
+ford-cross  --scenario=stone_ford --mood=day --focus=-40,0 --zoom=24 --pitch=-30 --shots=4 --shot-every=0.6 --shot-at=106 --quit-after=109
+Each of these for before- and after-:
+paradrop    --scenario=paradrop --mood=golden --focus=-30,-30 --zoom=75 --shot-at=15 --shots=3 --shot-every=0.7 --quit-after=18
+mgfire      --scenario=mgfire --mood=night --shot-at=15 --shots=3 --shot-every=0.5 --quit-after=18
+rain        --aivai --mood=rain --focus-town --zoom=30 --shot-at=40 --shots=2 --shot-every=0.5 --quit-after=43
+snow        --aivai --mood=snow --focus-town --zoom=60 --shot-at=40 --shots=2 --shot-every=0.5 --quit-after=43
+tracer      --scenario=mgfire --mood=night --focus=5,-28 --zoom=75 --shot-at=3 --shots=16 --shot-every=0.3 --quit-after=10
+tracer is an extra pair, not asked for: the mgfire pictures at 15 s come after the shooting is over and show no tracer.
+Pictures 2 to 8 of the 16 are kept (the firing). Same camera in both.
+
+ERRORS
+SCRIPT ERROR once in each paradrop run, before and after alike, and both runs ended with exit code 1:
+  Nonexistent function 'add_motor' in base 'Node (AirLights)', scripts/game/combat/projectile_models.gd:373, when a vehicle fires a missile.
+  Not caused by the line change. That call is no longer on origin/main (966ee3f37 was the last change there). All three pictures were saved.
+No SHADER ERROR in any log. No SCRIPT ERROR in any other log.
+
+PART 1, THE FORD
+- Top dry, flatter stones, no reeds through it: YES. No water on the deck in any picture. The deck stones are clearly flatter than in nineteenth.
+  The reeds that grew through it at day (640,500), cross (450,520) and low (1450,620) are gone. Reeds stand only beside the bank stones.
+- Gaps or bare strips: no gap in the crossing. ONE BARE STRIP: wet brown earth between the deck and the outer row of stones, downstream side,
+  low (570,590) to (760,625) and (1010,690) to (1200,720). It was there in nineteenth but shows more now. From above it is hard to see.
+  Brown earth also shows between the deck stones everywhere.
+- Humvee's wheels on dry stone: NOT FULLY. It still drives along the downstream edge.
+  cross_1: near wheels on stone, front (625,635) on the outer row at the water's edge.
+  cross_2: front (945,655) and cross_3: rear (1098,645) are at the waterline, on the wet outer row. No water crosses the tyres, as it did in nineteenth.
+  The far wheels are hidden and the wheels are blurred, so the exact contact cannot be read.
+- Pure white stone faces: GONE, above and below the water.
+- Hole in the river at the edges: none seen, either bank, upstream or down.
+Still there: outer row and bank stones are sharp pyramids, low (1330,765), (1470,660); hard straight line in the water upstream, low (1330,142);
+grainy edge of the dark water, low (800,300), (1400,400); orange blobs in the glitter, low (810,708).
+FPS: day 31, low 24, cross 28, 21, 21, 17.
+
+PART 2, BEFORE AND AFTER
+- Parachute lines: AFTER IS CLEARLY BETTER. paradrop_2 (340,80), (480,80), (590,60), (1350,30).
+  Before they are dashes with long pieces missing; after they run whole from canopy to man. A few still look faintly stepped, (345,75).
+  They are not visibly fainter. No parachutes are in view in paradrop_0.
+- Tracers: unbroken now, YES, but TOO HEAVY. tracer_2 (1100,300) to (1230,560), tracer_3 (1070,680).
+  Before: a dotted hairline about 1 px wide, easy to miss. After: a solid orange bar about 3 px wide and much brighter.
+  Each has a glowing blob or short crossbar at its tip, tracer_2 (1284,280), (1242,359), (1037,756) and tracer_4 (1281,353).
+  With the crossbar and even thickness they lean towards laser bolts. Better than dots, but should be thinner and dimmer, without the crossbar.
+- Sparks: TOO FAT. BEFORE IS BETTER. tracer_3 (945,900): fine streaks before, short thick white sticks after. tracer_4 (1300,245): small
+  specks before, a clump of chunky blocks after.
+- Muzzle flash: the flash itself is about the same size, tracer_3 (950,955). It looks like a square block in both.
+  The thin horizontal light streak through it is thicker and brighter after, tracer_3 (700-1200,953).
+- Rain: about the same. Not too heavy, not too faint, no grey veil. One wide pale streak after, rain_1 (900,490), looks like a drop close to the
+  camera; none that wide in the two before pictures, but this is one drop. No clear winner.
+- Snow: about the same amount and size, no veil. No clear winner. Large round flakes near the camera in both.
+The rain, snow and mgfire cameras are not in the same place before and after, so those pairs compare by eye only, not pixel for pixel.
+
+FPS shown (before / after), in picture order
+paradrop  41 33 33 / 42 33 33
+mgfire    33 33 16 / 25 18 12   (different camera views, do not compare)
+rain      24 24 / 25 19         (different camera positions)
+snow      24 16 / 24 17
+tracer    9 9 14 7 7 14 8 / 10 10 13 8 8 14 7   (pictures 2 to 8)
+No slowdown shown by the matched pairs. The counters are single readings taken while pictures were being saved, not a benchmark.
+The frame counter is still drawn at the top right with --nohud.
