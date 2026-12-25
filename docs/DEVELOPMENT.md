@@ -426,6 +426,9 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --pilot-hold=throttle:1,steer:0.3,aim:1.2,fire        hold its controls so: throttle, steer, strafe, lift (-1..1), aim (the sight's bearing
                                                       off the hull's, radians to the left), pitch, and fire, fire2, missile, smoke, brake, hover
 --pilot-card                                          put the controls card (the help key's) up, in a vehicle or on foot
+--pilot=KIND --pilot-road=N --pilot-track=at:2,throttle:0/at:4,throttle:1,aim:0.4,pitch:-0.2
+                                                       (with --aivai --play) drive a new KIND along the map's Nth longest road,
+                                                       the hands and the look moving from mark to mark (footage from the seat)
 --drop=X,Z                                            the player's commander parachutes in over that spot (needs --play and a window: a headless
                                                       run drops him but has no view to put hands on him; --drop-after=SECONDS, default 1.5)
                                                       --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
