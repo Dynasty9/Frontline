@@ -1,0 +1,38 @@
+Twenty-first render check: thinner tracers and sparks. UNFINISHED: BEFORE pictures only, no AFTER, so no comparison yet
+Cinematic, 25 Dec 2026, Mac (M4 Pro)
+
+BEFORE  966ee3f379559cd95c6c1ac47610ef84e786817b
+AFTER   b69ba8f2b (dines/project-thread-qec7wn-lines)   NOT RENDERED
+1728x1080, seed 3, JPEG quality 85. Positions are x,y pixels in the full pictures; crops are enlarged 4 times.
+
+WHY IT STOPPED
+1. Disk. Free space fell from 9.3 GB to 5.3 GB during the run, below the 6 GB limit, so rain, snow and all of AFTER were not started.
+   This job's own pictures were 63 MB.
+2. The compiled library in the render folder is out of date. bin/native/libfrontline_sim.dylib is from 24 Dec 09:27 and has no hold_prone,
+   which soldier.gd:1384 calls since 27cba402f (25 Dec). soldier.gd does not compile, so no soldier is created in any of these runs.
+   AFTER has the same call, so it would fail the same way. The library must be rebuilt before the next run.
+
+COMMANDS
+All: python3 tools/machine_queue.py run render --label "fx21 before-<name>" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud <rest> --screenshot=$OUT/before-<name>.png
+tracer    --scenario=mgfire --mood=night --focus=5,-28 --zoom=75 --shot-at=3 --shots=12 --shot-every=0.3 --quit-after=9
+close     --scenario=mgfire --mood=night --focus=5,-28 --zoom=32 --shot-at=3 --shots=8 --shot-every=0.3 --quit-after=8
+paradrop  --scenario=paradrop --mood=golden --focus=-30,-30 --zoom=75 --shot-at=15 --shots=3 --shot-every=0.7 --quit-after=18
+Kept: tracer 2 to 4 and close 1 to 4 (the ones with firing). paradrop_2 shows no parachutes, as no soldiers were created; none of that run is kept.
+
+ERRORS
+Import: exit 0, no errors. All three renders: exit 1, with SCRIPT ERRORs from the missing hold_prone:
+  soldier.gd:1384 Static function "hold_prone()" not found; soldier.gd:1371 Cannot infer the type of "held";
+  then "Failed to compile depended scripts" and many "Nonexistent function 'new'" and "on a base object of type 'Nil'".
+No SHADER ERROR.
+
+WHAT BEFORE SHOWS (vehicles fire, so tracers and sparks are there, but the fight has no soldiers in it)
+- Far tracers are dots, about 1 px wide: tracer_3 (1178,470) to (1115,595).
+- Near tracers are a whole line about 2 to 3 px wide, WITH a small crossbar at the tip: close_1 (1498,696).
+  So the crossbar is in BEFORE too, up close. It did not come only from the last version.
+- Sparks are broken into short rows of dots: tracer_3 (980,870), (965,965), and close_3 (1650,95).
+Tracer thickness, sparks, parachute lines, rain and snow in AFTER: not answered.
+
+FPS shown, in picture order (single readings while saving pictures, without soldiers; do not use as a benchmark)
+tracer    31 20 20 12 12 1 1 11 6 6 14 7
+close     30 34 34 14 12 12 11 11
+paradrop  41 41 31
