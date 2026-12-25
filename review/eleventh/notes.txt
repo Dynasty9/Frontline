@@ -1,0 +1,56 @@
+Eleventh render check: the blue marker on vehicles
+
+AFTER   4a9b4fd343ce38591c315e2f776fb7a5b38ec5ac
+Compared by eye with review/tenth/after (build e3f71a3e2). No new BEFORE
+pictures were made. Positions are x,y in the rendered 1728x1080 picture. The
+JPEGs in after/ are 1600x1000: multiply by 0.926. _0, _1 ... is the shot's
+number.
+
+VERDICTS
+
+a) Blue marks on the truck in plain view: gone, in all eight shots of 16 (also
+   16_0, 16_1, 16_2 and 16_7, where they were painted on the canopy) and on the
+   truck at the left edge of 15b_0. Crops 16-truck and 15b-truck.
+
+b) Men behind the net: still marked, in all eight shots of 16. 16_0 about
+   933,52, 983,42 and 1030,60. The man in the open beside them has no mark.
+
+c) Vehicle behind a house: still marked, hull and turret.
+   18b  Low camera. The tank's hull shows through the roof from 785,390 to
+        943,525, the turret from 720,390 to 970,455. The bits of turret and gun
+        above the ridge are in plain view and have no mark. Crop 18b-tank.
+   18   Usual camera. The turret is in plain view and has no mark; the part of
+        the hull behind the roof is marked, 455,457 to 620,535. Crop 18-tank.
+   The men behind the second house are marked too: legs in 18, whole men in
+   18b. Crop 18-men.
+   This is the test scenario "hidden", with a standing tank. No moving vehicle
+   behind a house was checked.
+
+d) Anything new that looks wrong: nothing found on the truck, the base or the
+   men. Two things to know:
+   1. In 18b a small triangle about 770,415, between the turret's rear end and
+      the hull, has no blue. It may be a real gap in the simple shape or a part
+      that is left out. The tenth check had no such scene, so it is not known
+      whether this is new. Hardly noticed in play.
+   2. This commit does not contain the build of the tenth check. The base's
+      flag in 15b is the flat board again. That is the older code, not
+      a fault of the marker change.
+   Still there from before: the white rings round the five men in 15b.
+
+LOGS  No SCRIPT ERROR and no SHADER ERROR in any log, renders and import. The
+renders do end with Godot's messages about resources leaked at exit.
+
+COMMANDS  Each run through
+python3 tools/machine_queue.py run render --label NAME -- COMMAND
+
+$GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/NAME.png  followed by
+
+15b-fob-day-turned    --aivai --mood=day --focus=0,0 --focus-fob=0 --zoom=22 --cam-yaw=2 --shot-at=20 --shots=2 --shot-every=1 --quit-after=23
+16-track-near         --aivai --mood=day --focus=-1,486 --zoom=22 --shot-at=8 --shots=8 --shot-every=2 --quit-after=24
+18-hidden             --scenario=hidden --mood=day --focus=-22,-22 --zoom=30 --shot-at=6 --shots=2 --shot-every=1 --quit-after=9
+18b-hidden-low        --scenario=hidden --mood=day --focus=-30,-22 --zoom=26 --pitch=-25 --shot-at=6 --shots=2 --shot-every=1 --quit-after=9
+
+CUTS (x:y:width:height, in the 1728x1080 picture, all from picture 0)
+16-truck 700:0:400:640 and 15b-truck 0:60:340:340 (the same boxes as in
+review/tenth); 18b-tank 540:320:640:380; 18-tank 180:310:560:300;
+18-men 1010:390:480:320
