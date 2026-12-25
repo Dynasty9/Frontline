@@ -1,0 +1,37 @@
+Nineteenth render check: the stone ford by day
+Cinematic, 25 Dec 2026, Mac (M4 Pro)
+
+Commit 81812ae46c74f3c57725efadd194482b130d76bb (dines/project-thread-qec7wn-wakes)
+1728x1080, seed 3, JPEG quality 85. Positions are x,y pixels in the full pictures; crops are enlarged as their names say.
+No SCRIPT ERROR or SHADER ERROR in any log. Only the usual warnings about the soldier model's texture ids.
+
+COMMANDS
+All: python3 tools/machine_queue.py run render --label "<label>" -- perl -e 'alarm 480; exec @ARGV' $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=$OUT/<name>.png --scenario=stone_ford --mood=day --focus=-40,0 <rest>
+ford-day    "ford day"       --shots=2 --shot-every=1 --zoom=45 --shot-at=60 --quit-after=63
+ford-low    "ford day low"   --shots=2 --shot-every=1 --zoom=20 --pitch=-22 --cam-yaw=35 --shot-at=60 --quit-after=63
+ford-cross  "ford crossing"  --shots=8 --shot-every=0.7 --zoom=24 --pitch=-30 --shot-at=102 --quit-after=109
+The Humvee is on the bank stones in cross_6 and on the crossing in cross_7. No rerun was needed.
+
+THE QUESTIONS
+- Stones clear of the water all the way across: YES. Bank to bank in all 12 pictures, no gap.
+- Dry on top, no water over them: YES for the deck. Only the outer row on the downstream side goes under, as a sloping edge: cross, along y 640-700.
+- Floating stones: none seen.
+- The men's feet: ON THE CROSSING as far as can be seen, low_0 (855,575) and (905,545). No gap under them and no legs cut off.
+  The boots are dark and a few pixels high, and the rings cross them, so a sink of a few centimetres could not be seen.
+- The Humvee's wheels: NOT RIGHT IN CROSS_7. It keeps to the downstream edge, past the engineers standing in the middle.
+  The near front wheel, (793,660), is off the dry deck and in the water: a waterline crosses the tyre at about y 668, over stones that are under water.
+  The near rear wheel, (603,640), is on the wet edge row. The far wheels are hidden.
+  In cross_6 the near wheels are on the bank stones, but their lower parts are behind or in the stones: front (398,605), rear (238,572).
+  Moving wheels are blurred, so the exact contact cannot be read.
+
+OTHER THINGS SEEN, MOST VISIBLE FIRST
+1. The stones look like cut pyramids close up: sharp points and big flat faces, set apart in bare earth. low_0 all over; tallest (1047,513) and (615,450).
+2. Single stone faces are almost white with no grain beside grey ones: cross_4 (835,630), (1258,640), (1325,657); low_0 (485,590), (820,655).
+   Under water they show as ragged white scraps: cross_4 (1175,680), (1325,686); cross_7 (795,680).
+3. The water changes in a hard straight line far upstream, dark on the near side and pale on the far side: low_0 and low_1, (1330,142).
+4. Nearer, a dark area of water ends in a grainy, speckled edge along both banks: low_0 (800,300) and (1400,400).
+5. Reeds grow up through the laid stones: day (640,500), cross (450,520), low (1450,620).
+6. A pale stone on the left bank breaks up into dots where it meets the grass: cross_4 (100,640).
+7. Small orange blobs in the sun glitter: low_0 (810,708), low_1 (960,775) and (1127,778).
+8. low_1 has a soft grey ring at the bottom edge, (873,1058). Not identified; it is not in low_0.
+The frame counter is still drawn at the top right with --nohud.
