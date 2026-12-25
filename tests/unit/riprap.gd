@@ -202,3 +202,25 @@ func test_the_stones_are_listed_with_the_suns_reach() -> void:
 				check(reach._blocks.any(func(b: SunReach.Block) -> bool: return b.bounds.encloses(box)), "a stone at %s is in a listed box" % stone.origin)
 	world.cam.free()
 	view.free()
+
+
+## (view) A paved ford's stones: level under the water on the bed, and up the
+## bank each one bedded in the ground with its crown showing, not a corner.
+func test_a_fords_stones_lie_level_and_bedded() -> void:
+	world.water.carve()
+	var st := Structure.new()
+	st.world = world
+	st.size = Vector3(6.0, 0.6, 30.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var laid := SceneryModels.ford_stones(st, rng, true)
+	var stones := 0
+	for m in RipRapView.SHAPES:
+		for xf: Transform3D in laid[0][m]:
+			stones += 1
+			var half := xf.basis.get_scale().y
+			var ground := world.terrain.deform_at(xf.origin)
+			check(xf.origin.y + half * 0.8 > half * 0.9, "a stone at %s stands clear of the ground" % xf.origin)
+			check(xf.origin.y + ground + half * 0.8 < maxf(WaterMap.LEVEL, ground + half) + 0.1, "and no higher than the graded level, or its own crown")
+	check(stones > 400, "the ford is paved from side to side (%d)" % stones)
+	st.free()

@@ -174,9 +174,13 @@ static func lay(rr: RipRap, tm: TerrainMap, water: WaterMap, base: PackedByteArr
 const SHAPES := 3
 
 
+static func stone(shape: int) -> ArrayMesh:
+	return Res.alpine_stone([0, 2, 3][shape])
+
+
 ## The stones lay worked out, raised: a MultiMesh for each shape in each square.
 func _raise(chunks: Dictionary) -> void:
-	var meshes: Array[ArrayMesh] = [Res.alpine_stone(0), Res.alpine_stone(2), Res.alpine_stone(3)]
+	var meshes: Array[ArrayMesh] = [stone(0), stone(1), stone(2)]
 	for ck: Vector2i in chunks:
 		var parts: Array = chunks[ck]
 		var square: Array[GeometryInstance3D] = []

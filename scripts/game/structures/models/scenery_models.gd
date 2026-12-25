@@ -2,58 +2,95 @@ class_name SceneryModels
 extends RefCounted
 ## The models of the scenery that stands about a map (Structure): low garden
 ## walls and compound walls, floors, rubble heaps, parked cars, stone fords.
-## (view) The ford's stones: blocks of quarry stone packed across the bed and
-## up the aprons, their tops graded level just under the water, a ragged
-## edge of bigger ones up- and downstream holding the rest in place.
+## (view) The ford's stones: broken quarry stone packed across the bed and up
+## the aprons, their tops graded level just under the water, a ragged edge of
+## bigger ones up- and downstream holding the rest in place. The same stone as
+## the banks' rip rap, darkened where the river wets it.
 static func stone_ford(job: StructureModelJob) -> void:
 	var st := job.st
-	var rng := job.rng
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = Res.box(Vector3.ONE)
-	var xfs: Array[Transform3D] = []
-	var cols: Array[Color] = []
+	var atmo: Atmosphere = st.world.atmo if st.world != null else null
+	# (the banks' material stands each stone on the ground as it is now; where
+	# there is none the transform says how high the ground was)
+	var bank: ShaderMaterial = atmo.riprap_view.material if atmo != null and atmo.riprap_view != null else null
+	var laid := ford_stones(st, job.rng, bank != null)
+	for m in RipRapView.SHAPES:
+		var xfs: Array[Transform3D] = laid[0][m]
+		var cols: Array[Color] = laid[1][m]
+		if xfs.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = bank == null
+		mm.use_custom_data = bank != null
+		mm.mesh = RipRapView.stone(m)
+		mm.instance_count = xfs.size()
+		for i in xfs.size():
+			mm.set_instance_transform(i, xfs[i])
+			if bank != null:
+				mm.set_instance_custom_data(i, cols[i])
+			else:
+				mm.set_instance_color(i, cols[i].linear_to_srgb())
+		# (the shader moves the stones up or down with the ground)
+		var bounds := Structure.bounds_of(mm.mesh, xfs).grow(0.3)
+		bounds.position.y -= 4.0
+		bounds.size.y += 8.0
+		mm.custom_aabb = bounds
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		if bank != null:
+			mi.material_override = bank
+		else:
+			var mat := StandardMaterial3D.new()
+			mat.vertex_color_use_as_albedo = true
+			mat.vertex_color_is_srgb = true
+			mat.roughness = 0.95
+			mi.material_override = mat
+		# (stone under a few inches of water: lost in the river's own colour from
+		# a few hundred metres, and casting nothing worth a shadow)
+		mi.visibility_range_end = 300.0
+		mi.visibility_range_end_margin = 30.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		st.model.add_child(mi)
+
+
+## Where a ford's stones lie, in its own space: [their transforms, their
+## colours], each by shape of stone. With `over_ground` a transform's height is
+## above the ground (as RipRapView's shader wants it), else as the world has it.
+static func ford_stones(st: Structure, rng: RandomNumberGenerator, over_ground: bool) -> Array:
+	var xfs: Array = []
+	var cols: Array = []
+	for m in RipRapView.SHAPES:
+		var none: Array[Transform3D] = []
+		var plain: Array[Color] = []
+		xfs.append(none)
+		cols.append(plain)
 	var hx := st.size.x * 0.5
 	var hz := st.size.z * 0.5
 	var top := WaterMap.LEVEL - 0.12  # (graded just under the surface)
 	var b := Basis(Vector3.UP, st.yaw)
+	var tm: TerrainMap = st.world.terrain if st.world != null else null
 	var z := -hz
 	while z <= hz:
 		var x := -hx
 		while x <= hx:
 			var edge := absf(x) > hx - 0.9
-			var s := rng.randf_range(0.45, 0.75) * (1.35 if edge else 1.0)
-			var lp := Vector3(x + rng.randf_range(-0.12, 0.12), 0.0, z + rng.randf_range(-0.12, 0.12))
+			var s := rng.randf_range(0.42, 0.58) * (1.3 if edge else 1.0)
+			var size := Vector3(s * rng.randf_range(0.9, 1.15), s * rng.randf_range(0.45, 0.6), s * rng.randf_range(0.8, 1.1))
+			var lp := Vector3(x + rng.randf_range(-0.16, 0.16), 0.0, z + rng.randf_range(-0.16, 0.16))
 			var wp := st.position + b * lp
-			var gy: float = st.world.ground_y(wp) if st.world != null else st.position.y
-			# (on the bed a stone's top is the graded level; up the bank, it
-			# sits on the ground)
-			var cy := maxf(gy, minf(top, gy + s)) - s * 0.5 + (0.1 if edge else 0.0)
-			var orient := Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.25, 0.25))).scaled(Vector3(s, s * 0.7, s * rng.randf_range(0.8, 1.2)))
-			xfs.append(Transform3D(orient, Vector3(lp.x, cy - st.position.y, lp.z)))
-			var g := rng.randf_range(0.28, 0.5)
-			cols.append(Color(g, g * rng.randf_range(0.93, 1.0), g * rng.randf_range(0.85, 0.97)))
+			var gy: float = tm.deform_at(wp) if tm != null else st.position.y
+			# (on the bed a stone's crown is the graded level; up the bank it lies
+			# bedded in the ground, a hand's breadth of it showing)
+			var lift := maxf(size.y * 0.15, top - gy - size.y * 0.8) + (0.08 if edge else 0.0)
+			var orient := Basis.from_euler(Vector3(rng.randf_range(-0.14, 0.14), rng.randf() * TAU, rng.randf_range(-0.14, 0.14))) * Basis.from_scale(size)
+			var m := rng.randi() % RipRapView.SHAPES
+			(xfs[m] as Array[Transform3D]).append(Transform3D(orient, Vector3(lp.x, lift - st.position.y + (0.0 if over_ground else gy), lp.z)))
+			var col := RipRapView.PALETTE[rng.randi() % RipRapView.PALETTE.size()] * rng.randf_range(0.85, 1.18)
+			(cols[m] as Array[Color]).append(Color(col.r, col.g, col.b, rng.randf()))
 			x += 0.55
 		z += 0.55
-	mm.instance_count = xfs.size()
-	for i in xfs.size():
-		mm.set_instance_transform(i, xfs[i])
-		mm.set_instance_color(i, cols[i])
-	mm.custom_aabb = Structure.bounds_of(mm.mesh, xfs)
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.95
-	mi.material_override = mat
-	# (stone under a few inches of water: lost in the river's own colour from
-	# a few hundred metres, and casting nothing worth a shadow)
-	mi.visibility_range_end = 300.0
-	mi.visibility_range_end_margin = 30.0
-	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	st.model.add_child(mi)
+	return [xfs, cols]
 
 
 ## A compound wall: cast in panels, capped, wire along the top.
