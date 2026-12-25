@@ -7,7 +7,7 @@
 // with the game, and its --fix rewrites COUNTS.
 
 /** Counted from the game: Defs.VEHICLES plus the vehicle roster, Defs.SUPPORT, and the missions the menu lists. */
-export const COUNTS = { vehicles: 117, support: 22, missions: 7 }
+export const COUNTS = { vehicles: 122, support: 22, missions: 8 }
 
 /** Radio traffic, word for word, from the missions. */
 export const RADIO: [string, string][] = [
@@ -150,5 +150,13 @@ export const MISSIONS: Mission[] = [
     time: "Dusk",
     blurb: "The wave defence with no last wave: how long can Bastion stand?",
     force: "Two rifle squads, an MG team, an AT team and engineers; a Barracks, and the supply you earn",
+  },
+  {
+    key: "easting",
+    title: "73 Easting",
+    op: "Operation Desert Storm",
+    time: "Sandstorm",
+    blurb: "Lead a cavalry troop through a sandstorm into the front of a Republican Guard brigade.",
+    force: "Eagle Troop: nine M1A1 Abrams and twelve M3A2 Bradleys",
   },
 ]
