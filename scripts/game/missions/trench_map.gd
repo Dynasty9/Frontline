@@ -262,15 +262,16 @@ static func _trees(mg: MapGen, segs: Array) -> void:
 		var b: Vector3 = wb[1]
 		var along := (b - a).normalized()
 		var across := along.cross(Vector3.UP)
-		var n := int(a.distance_to(b) / 2.9)
+		var n := int(a.distance_to(b) / 3.6)
 		for i: int in n:
 			for row: int in 2:
-				if mg.rng.randf() < 0.16:
+				if mg.rng.randf() < 0.2:
 					continue
-				var p := a + along * (i * 2.9 + row * 1.4 + mg.rng.randf_range(-1.1, 1.1)) + across * (row * 3.2 + mg.rng.randf_range(-1.1, 1.1))
+				var p := a + along * (i * 3.6 + row * 1.8 + mg.rng.randf_range(-0.8, 0.8)) + across * (row * 3.4 + mg.rng.randf_range(-0.6, 0.6))
+				# (shot to pieces and out of leaf, TreeModels' 32 and 16; with 4 full grown, without it a young one)
+				var variant := 52 if mg.rng.randf() < 0.8 else 48
 				if _off_trench(p, segs) > 2.4:
-					# (shot to pieces and out of leaf: TreeModels' 32, 16 and 4)
-					mg._try("tree", p, mg.rng.randf_range(0.0, TAU), -1, {"variant": 52})
+					mg._try("tree", p, mg.rng.randf_range(0.0, TAU), -1, {"variant": variant})
 
 
 ## How far `p` is from the middle of the nearest trench.
@@ -378,7 +379,7 @@ static func _litter(w: World, segs: Array) -> Array:
 		var across := along.cross(Vector3.UP)
 		var x := 0.0
 		while x < a.distance_to(b):
-			x += rng.randf_range(0.35, 0.95)
+			x += rng.randf_range(0.3, 0.8)
 			var p := a + along * x + across * rng.randf_range(-3.2, 6.4)
 			if _off_trench(p, segs) < 2.6 or _off_track(p) < 3.5 or _in_hole(p, hollows):
 				continue
