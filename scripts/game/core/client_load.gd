@@ -14,6 +14,12 @@ extends RefCounted
 ## nothing.
 
 const LOAD_SLICE_US := 45000  # building per frame under the loading screen (it still moves, at 15 fps or so)
+## Where the rest of a frame is slow (the graphics card drawing the battle
+## behind the loading screen, shaders compiling), the building takes half as
+## long as that, up to this. Held to LOAD_SLICE_US, a load waits on how many
+## frames it's cut into: a hundred frames of a second each to do five
+## seconds' work.
+const LOAD_SLICE_MAX_US := 200000
 ## (client, waiting for the map or the ground) How long a frame stays on the
 ## line answering the host (us), and, building its entities, how often the
 ## host is answered meanwhile.
@@ -33,6 +39,8 @@ var _load_i := 0
 ## _rpc_props change it there).
 var queued := {}
 var _load_step := 0
+var slice_us := LOAD_SLICE_US  # this frame's building (see LOAD_SLICE_MAX_US)
+var _ticked_us := 0  # when the last frame's building ended
 var _load_built := 0
 var _load_cells := 0  # cover cells to work out after the building
 var _cover_batch := 512  # and how many at a time (as many as take about a third of a slice)
@@ -41,6 +49,7 @@ var _ground_water: WaterMap  # the water laid out off the main thread, then hand
 var _landform_laid := false  # the landform went in on the main thread (native), not on the ground's worker
 var ground_part := 0  # (loading) which part of _ground_done is next
 var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last
+var _held_from := {}  # (FL_DEBUG_LOAD) and when it began to
 var _lf_last := 0  # (FL_DEBUG_LOAD profiling) when the last warming frame began
 
 # (client, loading) The roads' ribbons worked out ahead of the ground, on a
@@ -175,7 +184,7 @@ func _build_ent(id: int, kind: String, props: Dictionary) -> void:
 	w._register(e)
 	w.add_child(e)
 	if e is Structure and w.structure_view != null:
-		e.defer_view = true
+		(e as Structure).defer_view = true
 	e.on_spawned()
 	if w._spawn_states.has(id):
 		var data: PackedByteArray = w._spawn_states[id]
@@ -197,8 +206,16 @@ func _build_ent(id: int, kind: String, props: Dictionary) -> void:
 ## dressing), then the entities and the cover map a slice at a time.
 func tick() -> void:
 	var t0 := Time.get_ticks_usec()
+	slice_us = slice_for(t0 - _ticked_us if _ticked_us > 0 else 0)
 	_steps()
-	w.load_spare_us = maxi(0, LOAD_SLICE_US - (Time.get_ticks_usec() - t0))
+	_ticked_us = Time.get_ticks_usec()
+	w.load_spare_us = maxi(0, slice_us - (_ticked_us - t0))
+
+
+## How long a frame's building may take, the last frame having spent `rest_us`
+## on everything else.
+static func slice_for(rest_us: int) -> int:
+	return clampi(rest_us >> 1, LOAD_SLICE_US, LOAD_SLICE_MAX_US)
 
 
 func _steps() -> void:
@@ -210,11 +227,7 @@ func _steps() -> void:
 	match _load_step:
 		0:
 			if not _join_ground:
-				if LocalServer.pid > 0 and not LocalServer.build_progress.is_empty():
-					var progress: Dictionary = LocalServer.build_progress
-					w.build_stage.emit(String(progress.get("text", "Preparing the battlefield")), 0.14 + 0.26 * clampf(float(progress.get("frac", 0.0)) / 0.7, 0.0, 1.0))
-				else:
-					_load_stage("Waiting for the host", 0.0)
+				_show_host_wait()
 				return
 			_lay_ground()
 			_load_step = 1
@@ -237,70 +250,93 @@ func _steps() -> void:
 			_load_step = 3
 			_load_stage("Moving in", 0.2)
 		3:
-			# The host is answered as the building goes, every few milliseconds,
-			# not once a frame: it sends the next lot of entities only on word
-			# that the last came, and a frame here is a long one. With the
-			# ground laid sooner than the entities come, building them waited
-			# on that word going out.
-			var answered := t0
-			while Time.get_ticks_usec() - t0 < LOAD_SLICE_US:
-				if _load_i >= _load_q.size():
-					if _join_end:
-						break
-					_take_stream(false)
-					answered = Time.get_ticks_usec()
-					if _load_i >= _load_q.size():
-						break  # (nothing more has come yet)
-				elif not _join_end and Time.get_ticks_usec() - answered > STREAM_ANSWER_US:
-					_take_stream(false)
-					answered = Time.get_ticks_usec()
-				var rec: Array = _load_q[_load_i]
-				_load_i += 1
-				if String(rec[1]) == "":
-					continue
-				queued.erase(rec[0])
-				_build_ent(int(rec[0]), String(rec[1]), rec[2])
-				_load_built += 1
-			# The camera goes to the base as soon as it has come, so the scenery
-			# in view is built while the rest comes in, not after it. (A
-			# mission's opening view is sent after its entities.)
-			if not w.focused and String(w.settings.get("mission", "")) == "":
-				w._try_focus()
-			# With the curtain up, draw the opening view as its models arrive.
-			# Waiting for the last entity compiles every first draw in one frame.
-			if w.focused and LocalServer.pid > 0:
-				w.visible = true
-			if _load_i >= _load_q.size():
-				_load_q.clear()
-				_load_i = 0
-				if _join_end:
-					if _load_cells == 0:
-						w._load_mark("entities")
-					_load_cells = maxi(1, w.terrain._queue.size() - w.terrain._qhead)
-					_load_step = 4
-					# Drawn from here on, behind the loading screen: the battle's
-					# shaders compile a few at a time as the last of the scenery
-					# goes up, not all in the one frame the world first shows
-					# (a hundred and more, half a second and more of one frame)
-					w.visible = true
-			_load_stage("Moving in", 0.2 + 0.7 * minf(1.0, float(_load_built) / maxf(1.0, _join_n)))
+			_build_arrivals(t0)
 		4:
 			if _load_i < _load_q.size():
 				_load_step = 3  # (more came in meanwhile)
 				return
-			# the cover every wall and hedge gives, worked out as the host did
-			# when it laid the map out: in batches as big as fit the frame, and
-			# at least as big as TerrainMap shares out over its worker threads
-			while w.terrain._qhead < w.terrain._queue.size() and Time.get_ticks_usec() - t0 < LOAD_SLICE_US:
-				var c0 := Time.get_ticks_usec()
-				w.terrain.tick(maxi(_cover_batch, TerrainMap.THREAD_CELLS))
-				var took := maxi(1, Time.get_ticks_usec() - c0)
-				_cover_batch = clampi(int(_cover_batch * (LOAD_SLICE_US / 3.0) / took), 128, 1 << 16)
-			var left: int = w.terrain._queue.size() - w.terrain._qhead
-			if left > 0:
-				_load_stage("Taking cover", 0.9 + 0.1 * (1.0 - float(left) / _load_cells))
-			if w.terrain._queue.is_empty():
-				_load_done()
+			_work_cover(t0)
+
+
+## (step 0) What the loading screen says while the map hasn't come: how far a
+## local server has got building it, or that the host is awaited.
+func _show_host_wait() -> void:
+	if LocalServer.pid > 0 and not LocalServer.build_progress.is_empty():
+		var progress: Dictionary = LocalServer.build_progress
+		w.build_stage.emit(String(progress.get("text", "Preparing the battlefield")), 0.14 + 0.26 * clampf(float(progress.get("frac", 0.0)) / 0.7, 0.0, 1.0))
+	else:
+		_load_stage("Waiting for the host", 0.0)
+
+
+## (step 3) Builds the entities that have come, for a slice of the frame begun
+## at `t0`; once the host has said that was all and the last is built, moves
+## on to the cover.
+func _build_arrivals(t0: int) -> void:
+	# The host is answered as the building goes, every few milliseconds,
+	# not once a frame: it sends the next lot of entities only on word
+	# that the last came, and a frame here is a long one. With the
+	# ground laid sooner than the entities come, building them waited
+	# on that word going out.
+	var answered := t0
+	while Time.get_ticks_usec() - t0 < slice_us:
+		if _load_i >= _load_q.size():
+			if _join_end:
+				break
+			_take_stream(false)
+			answered = Time.get_ticks_usec()
+			if _load_i >= _load_q.size():
+				break  # (nothing more has come yet)
+		elif not _join_end and Time.get_ticks_usec() - answered > STREAM_ANSWER_US:
+			_take_stream(false)
+			answered = Time.get_ticks_usec()
+		var rec: Array = _load_q[_load_i]
+		_load_i += 1
+		if String(rec[1]) == "":
+			continue
+		queued.erase(rec[0])
+		_build_ent(int(rec[0]), String(rec[1]), rec[2])
+		_load_built += 1
+	# The camera goes to the base as soon as it has come, so the scenery
+	# in view is built while the rest comes in, not after it. (A
+	# mission's opening view is sent after its entities.)
+	if not w.focused and String(w.settings.get("mission", "")) == "":
+		w._try_focus()
+	# With the curtain up, draw the opening view as its models arrive.
+	# Waiting for the last entity compiles every first draw in one frame.
+	if w.focused and LocalServer.pid > 0:
+		w.visible = true
+	if _load_i >= _load_q.size():
+		_load_q.clear()
+		_load_i = 0
+		if _join_end:
+			if _load_cells == 0:
+				w._load_mark("entities")
+			_load_cells = maxi(1, w.terrain._queue.size() - w.terrain._qhead)
+			_load_step = 4
+			# Drawn from here on, behind the loading screen: the battle's
+			# shaders compile a few at a time as the last of the scenery
+			# goes up, not all in the one frame the world first shows
+			# (a hundred and more, half a second and more of one frame)
+			w.visible = true
+	_load_stage("Moving in", 0.2 + 0.7 * minf(1.0, float(_load_built) / maxf(1.0, _join_n)))
+
+
+## (step 4) Works out the cover map for a slice of the frame begun at `t0`,
+## then finishes the load.
+func _work_cover(t0: int) -> void:
+	# the cover every wall and hedge gives, worked out as the host did
+	# when it laid the map out: in batches as big as fit the frame, and
+	# at least as big as TerrainMap shares out over its worker threads
+	while w.terrain._qhead < w.terrain._queue.size() and Time.get_ticks_usec() - t0 < slice_us:
+		var c0 := Time.get_ticks_usec()
+		w.terrain.tick(maxi(_cover_batch, TerrainMap.THREAD_CELLS))
+		var took := maxi(1, Time.get_ticks_usec() - c0)
+		_cover_batch = clampi(int(_cover_batch * (slice_us / 3.0) / took), 128, 1 << 16)
+	var left: int = w.terrain._queue.size() - w.terrain._qhead
+	if left > 0:
+		_load_stage("Taking cover", 0.9 + 0.1 * (1.0 - float(left) / _load_cells))
+	if w.terrain._queue.is_empty():
+		_load_done()
 
 
 ## (client) What has come of the battlefield is taken in now, not at the next
@@ -430,7 +466,9 @@ func _ground_done(part: int) -> void:
 				# standing: the ones down since, and those thrown across, as they are)
 				for st: Structure in w.structures:
 					if st.skind == StructureKind.BRIDGE and not st.gone:
-						st._sync_deck(true)
+						StructureBridges.sync_deck(st, true)
+					elif st.skind == StructureKind.STONE_FORD and not st.gone:
+						StructureBridges.raise_ford(st)
 			w.terrain.version += 1
 			w._load_mark("ground")
 			_ground_part_ms("water, bridges", t0)
@@ -455,7 +493,10 @@ func _ground_part_ms(what: String, t0: int) -> void:
 ## (loading) Whether the load waits on this, noted.
 func _held(what: String, waits: bool) -> bool:
 	if waits:
-		_load_held[what] = Time.get_ticks_msec()
+		var now := Time.get_ticks_msec()
+		_load_held[what] = now
+		if not _held_from.has(what):
+			_held_from[what] = now
 		var label := "Preparing " + what.get_slice(":", 0)
 		if what == "light probes":
 			label = "Lighting terrain · %d tiles prepared" % w.atmo.light_probes.laid
@@ -497,7 +538,7 @@ func _load_done() -> void:
 	if OS.has_environment("FL_DEBUG_LOAD"):
 		var last := []
 		for k: String in _load_held:
-			last.append("%s %.1f s" % [k, (int(_load_held[k]) - w._load_started) / 1000.0])
+			last.append("%s %.1f s (for %.1f s)" % [k, (int(_load_held[k]) - w._load_started) / 1000.0, (int(_load_held[k]) - int(_held_from[k])) / 1000.0])
 		print("LOAD view: last waited on: " + ", ".join(last))
 	w.loaded = true
 	w._load_mark("client ready")

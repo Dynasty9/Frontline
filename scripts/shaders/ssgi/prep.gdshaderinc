@@ -84,28 +84,43 @@ void main() {
 		float jit = ign(vec2(h) + vec2(31.0, 7.0), P.misc.x);
 		// (steps close enough not to step over a wall's thickness near the
 		// pixel, where the shadows that matter here are cast)
-		for (int s = 1; s <= 16; s++) {
-			float f = (float(s) - 0.5 + jit * 0.5) / 16.0;
-			float dist = 10.0 * f * sqrt(f);
-			vec3 q = from + lv * dist;
-			if (q.z > -0.05) {
-				break;
+		// (four steps' depths are fetched together, then tested in order:
+		// one at a time, each step waited on its own fetch, and a march of
+		// sixteen was sixteen waits. The answer is the same step for step)
+		bool done = false;
+		for (int g = 0; g < 16 && !done; g += 4) {
+			vec3 q4[4];
+			vec2 uv4[4];
+			float d4[4];
+			for (int k = 0; k < 4; k++) {
+				float f = (float(g + k + 1) - 0.5 + jit * 0.5) / 16.0;
+				float dist = 10.0 * f * sqrt(f);
+				q4[k] = from + lv * dist;
+				vec4 cq = C.proj * vec4(q4[k], 1.0);
+				uv4[k] = cq.xy / cq.w * 0.5 + 0.5;
+				d4[k] = texelFetch(depth_tex, clamp(ivec2(uv4[k] * P.size.xy), ivec2(0), m), 0).r;
 			}
-			vec4 cq = C.proj * vec4(q, 1.0);
-			vec2 quv = cq.xy / cq.w * 0.5 + 0.5;
-			if (quv.x < 0.0 || quv.y < 0.0 || quv.x > 1.0 || quv.y > 1.0) {
-				break;
-			}
-			float dq = texelFetch(depth_tex, clamp(ivec2(quv * P.size.xy), ivec2(0), m), 0).r;
-			if (dq <= 1e-7) {
-				continue;  // the sky
-			}
-			float behind = -q.z + view_at(quv, dq).z;
-			// (deeper than a ray of bounce light may pass: under a table the
-			// step is most of a metre behind the table top the camera sees)
-			if (behind > 0.05 && behind < max(1.5, dist * 0.7)) {
-				sunvis = 0.0;
-				break;
+			for (int k = 0; k < 4; k++) {
+				vec3 q = q4[k];
+				vec2 quv = uv4[k];
+				float f = (float(g + k + 1) - 0.5 + jit * 0.5) / 16.0;
+				float dist = 10.0 * f * sqrt(f);
+				if (q.z > -0.05 || quv.x < 0.0 || quv.y < 0.0 || quv.x > 1.0 || quv.y > 1.0) {
+					done = true;
+					break;
+				}
+				float dq = d4[k];
+				if (dq <= 1e-7) {
+					continue;  // the sky
+				}
+				float behind = -q.z + view_at(quv, dq).z;
+				// (deeper than a ray of bounce light may pass: under a table the
+				// step is most of a metre behind the table top the camera sees)
+				if (behind > 0.05 && behind < max(1.5, dist * 0.7)) {
+					sunvis = 0.0;
+					done = true;
+					break;
+				}
 			}
 		}
 	}

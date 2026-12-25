@@ -35,6 +35,7 @@ import { pathToFileURL } from "node:url";
 // "D:", so two file addresses are compared decoded.
 const sameUri = (a, b) => decodeURIComponent(a).toLowerCase() === decodeURIComponent(b).toLowerCase();
 import { ROOT } from "./lib/game.mjs";
+import { freeTcpPort } from "./lib/ports.mjs";
 
 const BASELINE = path.join(import.meta.dirname, "typing-baseline.json");
 const WARNINGS = path.join(import.meta.dirname, "warnings-baseline.json");
@@ -53,16 +54,6 @@ function scripts(dir) {
   }
   return out;
 }
-
-const freePort = () =>
-  new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.on("error", reject);
-    srv.listen(0, "127.0.0.1", () => {
-      const { port } = srv.address();
-      srv.close(() => resolve(port));
-    });
-  });
 
 async function connect(port, editor) {
   for (let i = 0; i < 240; i++) {
@@ -115,7 +106,7 @@ function client(socket) {
 }
 
 test("no script has a warning, or more untyped declarations than its baseline", { timeout: 15 * 60 * 1000 }, async () => {
-  const port = await freePort();
+  const port = await freeTcpPort();
   const editor = spawn(process.env.GODOT ?? "godot", ["--headless", "--editor", "--path", ROOT, "--lsp-port", String(port)], {
     stdio: "ignore",
   });

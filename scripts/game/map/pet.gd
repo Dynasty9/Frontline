@@ -422,15 +422,35 @@ func _view_process(dt: float) -> void:
 		return
 	if not srv:
 		net_smooth(dt)
+	_pose(dt)
+
+
+## Stride length (on the coyote's frame) and how far the legs swing, by gait.
+const STRIDE := [0.9, 1.5, 3.0]
+const SWING := [0.34, 0.45, 0.72]
+## What the shader was last given to animate it by.
+var _shown := Color(-1.0, -1.0, -1.0, -1.0)
+var _sent := 0  # (how many times it has been: for the tests)
+
+
+## Moves the legs on and the head up or down, and hands the shader the new
+## pose. Most of a battle's dogs and cats lie or stand about, and a still
+## animal's pose is the same as last frame's: it isn't sent again.
+func _pose(dt: float) -> void:
 	var v := spd
 	var gait := 0 if v < 1.8 else (1 if v < 4.5 else 2)
-	var stride: float = [0.9, 1.5, 3.0][gait] * SIZE[species]
-	_ph = fposmod(_ph + v * dt / stride, 1.0)
-	var amp: float = [0.34, 0.45, 0.72][gait] * clampf(v / 0.5, 0.0, 1.0)
+	var amp := 0.0
+	if v != 0.0:
+		_ph = fposmod(_ph + v * dt / (float(STRIDE[gait]) * float(SIZE[species])), 1.0)
+		amp = float(SWING[gait]) * clampf(v / 0.5, 0.0, 1.0)
 	# head down to eat, or to sniff about when it's standing idle
 	var down := 0.95 if st == ST_EAT or st == ST_MOURN else (0.35 if st == ST_IDLE else 0.0)
 	_head = move_toward(_head, down, dt * 1.5)
-	_mm.set_instance_custom_data(0, Color(_ph, (3.0 + species) / 8.0, amp, gait * 2.0 + minf(_head, 0.99)))
+	var c := Color(_ph, (3.0 + species) / 8.0, amp, gait * 2.0 + minf(_head, 0.99))
+	if c != _shown:
+		_shown = c
+		_sent += 1
+		_mm.set_instance_custom_data(0, c)
 
 
 func _build_model() -> void:

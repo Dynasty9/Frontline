@@ -55,46 +55,63 @@ void main() {
 		float a = spin + float(i) * 2.3999632;
 		float r = sqrt(u);
 		vec3 d = normalize(t * (r * cos(a)) + b * (r * sin(a)) + n * sqrt(max(1.0 - u, 0.0)));
-		for (int s = 1; s <= steps; s++) {
-			// steps closer together near the surface, where most light comes from
-			float f = (float(s) - 0.5 + jit * 0.5) / float(steps);
-			float dist = len * f * f;
-			vec3 q = start + d * dist;
-			if (q.z > -0.05) {
-				lost += 1.0;  // behind the camera
-				break;
+		// (four steps' surfaces are fetched together, then tested in order:
+		// see prep. The answer is the same step for step)
+		bool done = false;
+		for (int g0 = 0; g0 < steps && !done; g0 += 4) {
+			vec3 q4[4];
+			vec2 uv4[4];
+			vec4 sg4[4];
+			for (int k = 0; k < 4; k++) {
+				float f = (float(g0 + k + 1) - 0.5 + jit * 0.5) / float(steps);
+				q4[k] = start + d * (len * f * f);
+				vec4 c = C.proj * vec4(q4[k], 1.0);
+				uv4[k] = c.xy / c.w * 0.5 + 0.5;
+				sg4[k] = texelFetch(gbuf_tex, clamp(ivec2(uv4[k] * P.size.zw), ivec2(0), hs - 1), 0);
 			}
-			vec4 c = C.proj * vec4(q, 1.0);
-			vec2 quv = c.xy / c.w * 0.5 + 0.5;
-			if (quv.x < 0.0 || quv.y < 0.0 || quv.x > 1.0 || quv.y > 1.0) {
-				lost += 1.0;  // left the screen
-				break;
-			}
-			ivec2 qp = clamp(ivec2(quv * P.size.zw), ivec2(0), hs - 1);
-			vec4 sg = texelFetch(gbuf_tex, qp, 0);
-			if (sg.w <= 0.0) {
-				continue;  // the sky in front of it
-			}
-			float behind = -q.z - sg.w;
-			// the ray has gone behind a surface, and not so far that it passed
-			// behind it unseen: it hit that surface. (How deep counts grows with
-			// how far the ray has gone, for steps that lengthen and walls seen
-			// at a slant from afar. It would let a post or a man catch rays
-			// that pass behind him, but that has been looked for and doesn't
-			// show: what such a thin thing catches is little, and only its own
-			// colour, the same as it throws anyway. Holding it to each step's
-			// own depth instead lost a third of the light off real walls.)
-			if (behind > 0.02 && behind < max(0.4, dist * P.misc.w)) {
-				// a surface lights the ray's start only with its front
-				vec4 hr = texelFetch(rad_tex, qp, 0);
-				if (mover && hr.a > 1.5) {
-					break;  // (as if it went on into the open sky)
+			for (int k = 0; k < 4 && g0 + k < steps; k++) {
+				// steps closer together near the surface, where most light comes from
+				float f = (float(g0 + k + 1) - 0.5 + jit * 0.5) / float(steps);
+				float dist = len * f * f;
+				vec3 q = q4[k];
+				if (q.z > -0.05) {
+					lost += 1.0;  // behind the camera
+					done = true;
+					break;
 				}
-				vec3 sn = normalize(to_view * sg.xyz);
-				float facing = clamp(-dot(sn, d) * 4.0, 0.0, 1.0);
-				sum += hr.rgb * facing;
-				hit += facing;
-				break;
+				vec2 quv = uv4[k];
+				if (quv.x < 0.0 || quv.y < 0.0 || quv.x > 1.0 || quv.y > 1.0) {
+					lost += 1.0;  // left the screen
+					done = true;
+					break;
+				}
+				ivec2 qp = clamp(ivec2(quv * P.size.zw), ivec2(0), hs - 1);
+				vec4 sg = sg4[k];
+				if (sg.w <= 0.0) {
+					continue;  // the sky in front of it
+				}
+				float behind = -q.z - sg.w;
+				// the ray has gone behind a surface, and not so far that it passed
+				// behind it unseen: it hit that surface. (How deep counts grows with
+				// how far the ray has gone, for steps that lengthen and walls seen
+				// at a slant from afar. It would let a post or a man catch rays
+				// that pass behind him, but that has been looked for and doesn't
+				// show: what such a thin thing catches is little, and only its own
+				// colour, the same as it throws anyway. Holding it to each step's
+				// own depth instead lost a third of the light off real walls.)
+				if (behind > 0.02 && behind < max(0.4, dist * P.misc.w)) {
+					done = true;
+					// a surface lights the ray's start only with its front
+					vec4 hr = texelFetch(rad_tex, qp, 0);
+					if (mover && hr.a > 1.5) {
+						break;  // (as if it went on into the open sky)
+					}
+					vec3 sn = normalize(to_view * sg.xyz);
+					float facing = clamp(-dot(sn, d) * 4.0, 0.0, 1.0);
+					sum += hr.rgb * facing;
+					hit += facing;
+					break;
+				}
 			}
 		}
 	}

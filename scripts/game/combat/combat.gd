@@ -13,14 +13,18 @@ var _space: PhysicsDirectSpaceState3D
 var _space_frame := -1
 var _reveal := {}  # eid -> time
 var _cannon_rounds: Array[Dictionary] = []
+var standing: RefCounted  # the native copy of the world's index of structures (StructureSearch), or null
 
 
 func _init(w: World) -> void:
 	world = w
+	standing = StructureSearch.grid_for(w)
 	if _smoke_set and ClassDB.class_exists("SightLines"):
 		_sight = ClassDB.instantiate("SightLines")
 		if not _sight.hold(ground_blocks, _smoke_set, MASK):
 			_sight = null
+		else:
+			_sight.set_ready(_look_ready)
 
 
 func space() -> PhysicsDirectSpaceState3D:
@@ -121,7 +125,7 @@ var _smoke_frame := -1
 var _smoke_set: RefCounted = ClassDB.instantiate("SmokeSet") if ClassDB.class_exists("SmokeSet") else null
 ## (with the native library) can_see_from's look, the smoke, the ray and the
 ## ground asked in one call, with its own query (SightLines)
-var _sight: RefCounted = null
+var _sight: SightLines = null
 var _sight_space: PhysicsDirectSpaceState3D  # the physics world it was last handed
 
 
@@ -129,6 +133,8 @@ var _sight_space: PhysicsDirectSpaceState3D  # the physics world it was last han
 ## gone: the next line asked about copies the clouds out afresh.
 func smoke_changed() -> void:
 	_smoke_stale = true
+	if _sight:
+		_sight.stale()
 
 
 ## The clouds copied out afresh if anything changed since; whether there are
@@ -243,13 +249,12 @@ func man_on_line(from: Vector3, dir: Vector3, far: float, team: int, assist: flo
 ## at a moving man.
 func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
 	if _sight and ex.is_empty():
-		var sp := space()
-		if sp != _sight_space:
-			_sight_space = sp
-			_sight.set_space(sp)
+		_hand_space()
 		if e is Vehicle:
 			var v := e as Vehicle
 			return _sight.sees_vehicle(eye, v.position, v.rotation.y, v.body.get_rid() if v.body else RID(), _smoke_ready())
+		if e is Soldier:
+			return _sight.sees_man(eye, (e as Soldier).body, _smoke_ready())
 		return _sight.sees_points(eye, e.exposed_points(), _smoke_ready())
 	var own := e.get_exclude()
 	_aim(eye, eye, own if ex.is_empty() else (ex if own.is_empty() else ex + own))
@@ -261,6 +266,85 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array) -> bool:
 		if not sight_space.intersect_ray_into(_q, _hit) and not ground_blocks(eye, pt):
 			return true
 	return false
+
+
+## A man's look round (Soldier._scan): can_see_from(eye, e, ex) of each of the
+## first LOOKS of `found` (as Soldier.scan_candidates lists them), as a bit for
+## each, the first the lowest. The physics world and the smoke are the same for
+## all of them, so they're made ready once: some 50 men a tick look round in a
+## big fight, at half a dozen things each.
+const LOOKS := 7
+
+func look_round(eye: Vector3, found: Array, ex: Array) -> int:
+	var seen := 0
+	var n := mini(found.size(), LOOKS)
+	if _sight == null or not ex.is_empty():
+		for i in n:
+			if can_see_from(eye, found[i][1], ex):
+				seen |= 1 << i
+		return seen
+	if n == 0:
+		return 0
+	_hand_space()
+	var smoky := _smoke_ready()
+	for i in n:
+		var e: Entity = found[i][1]
+		# (a man by what shows of him as his native row has it, as can_see_from
+		# asks: no point array made here; the same points)
+		var s := e as Soldier
+		if s != null:
+			if _sight.sees_man(eye, s.body, smoky):
+				seen |= 1 << i
+			continue
+		var v := e as Vehicle
+		if v != null:
+			if _sight.sees_vehicle(eye, v.position, v.rotation.y, v.body.get_rid() if v.body else RID(), smoky):
+				seen |= 1 << i
+		elif _sight.sees_points(eye, e.exposed_points(), smoky):
+			seen |= 1 << i
+	return seen
+
+
+## (with the native library and its perception index) Soldier._scan_work for
+## a man on foot, in one native call: his contacts picked, the first LOOKS of
+## them looked at, and each one seen scored (SightLines.search). Answers the
+## nearest contact's distance squared, the id of the one he'd take (-1 none)
+## and the ids of those he sees, in order; or nothing if the script must look.
+func search(man: Soldier, eye: Vector3, sight: float, night: float, target: Entity, rockets: bool, ap: bool) -> PackedFloat64Array:
+	if world.perception != _search_index or world.rules != _search_rules:
+		_search_index = world.perception
+		_search_rules = world.rules
+		_sight.set_world(world.perception, world.entities, world.rules.seen_in_dark if world.rules else Callable())
+	return _sight.search(eye, man.position, man.team, sight, night, world.time, target.eid if target else -1, rockets, ap)
+
+
+var _search_index: RefCounted  # the perception index the native search was handed
+var _search_rules: RefCounted  # and the rules it asks about the dark
+
+
+## What a native search asks before its first look (and only if it has one
+## to make; once a tick, and again after smoke_changed): the physics world,
+## and whether there is smoke. (It answers them rather than hand them over:
+## the search is under way, and the SightLines can't be called into until
+## it's done.)
+func _look_ready() -> Array:
+	return [space(), _smoke_ready()]
+
+
+func can_search() -> bool:
+	return search_native and _sight != null and world.perception != null
+
+
+## (for the tests) false: every look round is the script's own
+var search_native := true
+
+
+## The physics world the native look asks, for this physics frame.
+func _hand_space() -> void:
+	var sp := space()
+	if sp != _sight_space:
+		_sight_space = sp
+		_sight.set_space(sp)
 
 
 func sees_structure(eye: Vector3, st: Entity) -> bool:
@@ -292,7 +376,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			p *= Ballistics.drop_k(cart, dist, _tall(tgt), Ballistics.RANGE_ERR_SIGHT if shooter is Vehicle or w.has("aim") else Ballistics.RANGE_ERR_EYE)
 		p *= tgt.hit_factor()
 		if shooter is Soldier:
-			p *= 1.0 - shooter.suppression * 0.0065
+			p *= 1.0 - (shooter as Soldier).suppression * 0.0065
 		if world.rules.has_upgrade(shooter.team, "optics"):
 			p *= 1.15
 		if tgt is Soldier:
@@ -335,7 +419,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			if world.rng.randf() < Cover.PASS[m][Cover.pen_class(w)]:
 				through = true
 				dmg_k = Cover.PASS_DMG[m]
-				ent.take_damage(float(w.dmg) * 0.05, shooter)
+				(ent as Structure).take_damage(float(w.dmg) * 0.05, shooter)
 				if world.settings.get("debug", false):
 					world.stat("t%d_pen" % shooter.team)
 				if not hit:
@@ -349,10 +433,11 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			impact = Fx.HIT_DIRT
 			hit = false
 			if ent is Vehicle:
-				impact = ent.bullet_hit(hp, dir, w, shooter, spent)
+				impact = (ent as Vehicle).bullet_hit(hp, dir, w, shooter, spent)
 			elif ent is Structure:
-				ent.take_damage(float(w.dmg) * 0.05, shooter)
-				impact = Fx.surface_of(ent, hp)
+				var st := ent as Structure
+				st.take_damage(float(w.dmg) * 0.05, shooter)
+				impact = Fx.surface_of(st, hp)
 	if end.y < 0.0:
 		var t := muzzle.y / maxf(0.001, muzzle.y - end.y)
 		end = muzzle.lerp(end, t)
@@ -363,12 +448,12 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			var dmg := float(w.dmg) * world.rng.randf_range(0.8, 1.2) * dmg_k * Ballistics.dmg_k(cart, dist)
 			if world.rng.randf() < 0.08:
 				dmg *= 2.5
-			tgt.take_damage(dmg, shooter, dir, "bullet")
+			(tgt as Soldier).take_damage(dmg, shooter, dir, "bullet")
 			impact = 2
 			if w.has("aim") and shooter is Soldier:
 				(shooter as Soldier).sniped(tgt as Soldier)
 		elif tgt is Drone:
-			tgt.shot_down()
+			(tgt as Drone).shot_down()
 			impact = 3
 		elif Paradrop.is_plane(tgt):
 			# a transport on its drop run: flak guns are made for it, anything else barely marks it
@@ -439,6 +524,15 @@ func _through_hits(shooter: Entity, hp: Vector3, end: Vector3, w: Dictionary, dm
 ## Every man a round cracks past within `r` of its line takes some of its
 ## `amount` of suppression, the more the nearer it went by.
 func _suppress(a: Vector3, b: Vector3, team: int, amount: float, hit_tgt: Entity, r := SUPP_R) -> void:
+	if world.grid:
+		# The grid gives each man followed by his distance from the shot.
+		# Apply the effects here, in order, as each can draw on the battle's dice.
+		var misses: Array = world.grid.near_misses(a, b, r, team)
+		for i: int in range(0, misses.size(), 2):
+			var man: Soldier = misses[i]
+			if man != hit_tgt and man.team != team and man.life == Soldier.Life.ALIVE:
+				man.add_suppression(amount * (1.0 - float(misses[i + 1]) / r), a)
+		return
 	# (a man within r of the line is within r of it on the ground too)
 	for s: Soldier in world.soldiers_near_line(a, b, r):
 		if s.team == team or s.life != Soldier.Life.ALIVE or s == hit_tgt:
@@ -483,7 +577,7 @@ func fire_rocket(s: Soldier, t: Entity) -> void:
 	var aim := t.center_point()
 	var dist := from.distance_to(aim)
 	if t is Vehicle:
-		aim += t.velocity * (dist / 60.0)
+		aim += (t as Vehicle).velocity * (dist / 60.0)
 	aim += Vector3(world.rng.randf_range(-1, 1), world.rng.randf_range(-0.5, 0.5), world.rng.randf_range(-1, 1)) * dist * 0.025
 	var dir := (aim - from).normalized()
 	world.spawn("projectile", {"ptype": ProjectileKind.ROCKET, "team": s.team, "pos": from, "vel": dir * 60.0, "thrower": s.eid})
@@ -553,7 +647,7 @@ func fire_at(src: Soldier, from: Vector3, t: Entity, guided: bool) -> void:
 		world.fx_event([Fx.LAUNCH, from, dir])
 	else:
 		if t is Vehicle:
-			aim += t.velocity * (dist / 90.0)
+			aim += (t as Vehicle).velocity * (dist / 90.0)
 		aim += Vector3(world.rng.randf_range(-1, 1), world.rng.randf_range(-0.3, 0.3), world.rng.randf_range(-1, 1)) * dist * 0.012
 		var dir2 := (aim - from).normalized()
 		world.spawn("projectile", {"ptype": ProjectileKind.RECOILLESS, "team": src.team, "pos": from, "vel": dir2 * 90.0, "thrower": src.eid})
@@ -698,7 +792,7 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 		radius = clampf(radius, 3.0, MG_COVER_R) if gun else minf(radius, 3.0)
 	var cands := []
 	var r2 := radius * radius
-	for st: Variant in world.structures_near(anchor, radius + 4.0):
+	for st in StructureSearch.near(world, anchor, radius + 4.0):
 		if not st.provides_cover() or st.burn > 0.0:
 			continue  # (nobody gets down behind something that's on fire)
 		for i: Variant in st.anc_p.size():

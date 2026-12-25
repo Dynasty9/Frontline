@@ -3,11 +3,16 @@ extends RefCounted
 ## Deformation is uploaded in small layers. A one-sample border preserves
 ## linear filtering across tile edges without re-uploading the entire map.
 
+signal changed(rect: Rect2i)  # the heights within it are others now
+## what was marked within a layer, once that layer is on the graphics card
+## (flush): what reads the texture sees it from now on (GroundCache bakes)
+signal uploaded(rect: Rect2i)
+
 const TILE := 512  # 144 layers at 3 km, below the baseline 256-layer limit
 var texture := Texture2DArray.new()
 var source: Image
 var count := 0
-var pending := {}
+var pending := {}  # layer -> the part of it marked (source pixels)
 
 
 func _init(image: Image) -> void:
@@ -33,14 +38,22 @@ func mark_dirty(rect: Rect2i) -> void:
 	var to := (rect.end + Vector2i.ONE).clamp(Vector2i.ZERO, source.get_size() - Vector2i.ONE) / TILE
 	for z in range(from.y, to.y + 1):
 		for x in range(from.x, to.x + 1):
-			pending[z * count + x] = true
+			var layer := z * count + x
+			# (a layer holds a sample's border round its own: TILE + 2)
+			var part := rect.intersection(Rect2i(Vector2i(x, z) * TILE - Vector2i.ONE, Vector2i.ONE * (TILE + 2)))
+			if not part.has_area():
+				continue  # (nothing of it in this layer, border and all)
+			pending[layer] = (pending[layer] as Rect2i).merge(part) if pending.has(layer) else part
+	changed.emit(rect)
 
 
 func flush(limit := 2) -> void:
 	for i in mini(limit, pending.size()):
 		var layer: int = pending.keys()[0]
+		var part: Rect2i = pending[layer]
 		pending.erase(layer)
 		texture.update_layer(patch(Vector2i(layer % count, layer / count)), layer)
+		uploaded.emit(part)
 
 
 static func shader(code: String) -> String:

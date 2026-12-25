@@ -31,12 +31,12 @@ const PRESETS := {
 		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
 		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
 	"ultra": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
-		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 4, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
+		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 3, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
 		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
 	# everything Ultra has, and all of the cinematic lighting on top: for a
 	# fast graphics card, screenshots and replays
 	"cinematic": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
-		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": true, "alpine_haze": true, "lod": 2, "aniso": 4, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
+		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": true, "alpine_haze": true, "lod": 2, "aniso": 3, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
 		"shadow_fit": true, "light_shadows": 2, "phys_sky": true, "lens": true, "shafts": true, "local_exp": true, "eye_adapt": true, "film": true, "heat_haze": true, "motion_blur": 1, "time_passes": true, "vol_clouds": true},
 }
 ## Light probes (LightProbes) by preset, kept apart from PRESETS: Off on Low,
@@ -214,7 +214,10 @@ func apply_global() -> void:
 		RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM,
 			RenderingServer.ENV_SSAO_QUALITY_HIGH, RenderingServer.ENV_SSAO_QUALITY_ULTRA][clampi(aq, 0, 3)], aq < 2, 0.5, 2, 50.0, 300.0)
 		vp.positional_shadow_atlas_size = [1024, 2048, 4096, 8192][int(v.shadows)]
-	var ds: int = [1024, 2048, 4096, 8192][int(v.shadows)]
+	# (the sun's at 4096 for Ultra and Cinematic too: 8192 cost 1.1 ms a frame at
+	# 1728x1080 on the Mac, its cascades fitted to the view, and drew the same
+	# rock and tree shadow edges)
+	var ds: int = [1024, 2048, 4096, 4096][int(v.shadows)]
 	RenderingServer.directional_shadow_atlas_set_size(ds, true)
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v.vsync else DisplayServer.VSYNC_DISABLED)
@@ -312,8 +315,8 @@ func upscaler_labels() -> Array:
 func metalfx() -> bool:
 	if RenderingServer.get_current_rendering_driver_name() != "metal" or OS.has_environment("FL_NO_METALFX"):
 		return false
-	var rd := RenderingServer.get_rendering_device()
-	return rd != null and rd.has_feature(RenderingDevice.SUPPORTS_METALFX_SPATIAL)
+	var rd := GpuPasses.device()
+	return rd != null and rd.call(&"has_feature", ClassDB.class_get_integer_constant(&"RenderingDevice", &"SUPPORTS_METALFX_SPATIAL"))
 
 
 ## Each volume slider sets its bus. The slider is squared on the way to
@@ -469,7 +472,7 @@ func save() -> void:
 		return
 	var cf := ConfigFile.new()
 	cf.set_value("main", "preset", preset)
-	cf.set_value("main", "cfg_version", 4)
+	cf.set_value("main", "cfg_version", 5)
 	for k: Variant in v:
 		cf.set_value("main", k, v[k])
 	write_whole(cf, PATH)
@@ -558,4 +561,10 @@ func _load(path := PATH) -> void:
 	if int(cf.get_value("main", "cfg_version", 1)) < 4 and preset == "high" and not OS.has_feature("web"):
 		v.aa = int(PRESETS.high.aa)
 		v.upscaler = int(PRESETS.high.upscaler)
+		save()
+	# v5: Ultra and Cinematic filter textures 8x, not 16x: the same far ground,
+	# roads and roofs at a grazing look, 0.2 ms a frame less. A setup still on
+	# one of them, and at 16x, takes it.
+	if int(cf.get_value("main", "cfg_version", 1)) < 5 and (preset == "ultra" or preset == "cinematic") and int(v.aniso) == 4:
+		v.aniso = int(PRESETS[preset].aniso)
 		save()

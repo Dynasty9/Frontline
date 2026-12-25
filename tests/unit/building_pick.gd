@@ -58,23 +58,21 @@ func test_box_covers_what_is_drawn_and_never_less_than_the_footprint() -> void:
 
 func test_cursor_on_the_roof_beyond_the_footprint_picks_it() -> void:
 	var st: Structure = await _building(Vector2(2, 2), Vector3(12, 8, 12))
-	var inp := PlayerInput.new()
 	# looking straight down at a point of the roof 5 m off the centre (in the
 	# building's own frame): outside its 2 m footprint, inside what's drawn
 	var roof := st.global_transform * Vector3(5, 8, 0)
-	var hit := inp._ray_pick_box(st, roof + Vector3(0, 30, 0), Vector3.DOWN)
+	var hit := PlayerPicking.ray_pick_box(st, roof + Vector3(0, 30, 0), Vector3.DOWN)
 	check(hit.x != INF, "the ray meets the box")
 	check(absf(hit.x - 30.0) < 0.05, "at the roof, 30 m down (%.2f)" % hit.x)
-	var miss := inp._ray_pick_box(st, st.global_transform * Vector3(9, 38, 0), Vector3.DOWN)
+	var miss := PlayerPicking.ray_pick_box(st, st.global_transform * Vector3(9, 38, 0), Vector3.DOWN)
 	check(miss.x == INF, "and misses beside the building")
-	inp.free()
 
 
 func test_ray_aabb_slabs() -> void:
 	var box := AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
-	var t := PlayerInput._ray_aabb(Vector3(-5, 0, 0), Vector3(1, 0, 0), box)
+	var t := PlayerPicking.ray_aabb(Vector3(-5, 0, 0), Vector3(1, 0, 0), box)
 	check(absf(t.x - 4.0) < 1e-4 and absf(t.y - 6.0) < 1e-4, "through the middle (%s)" % t)
-	t = PlayerInput._ray_aabb(Vector3(-5, 3, 0), Vector3(1, 0, 0), box)
+	t = PlayerPicking.ray_aabb(Vector3(-5, 3, 0), Vector3(1, 0, 0), box)
 	check(t.x == INF, "parallel and above misses")
-	t = PlayerInput._ray_aabb(Vector3(5, 0, 0), Vector3(1, 0, 0), box)
+	t = PlayerPicking.ray_aabb(Vector3(5, 0, 0), Vector3(1, 0, 0), box)
 	check(t.x == INF, "behind the ray misses")

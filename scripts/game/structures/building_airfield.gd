@@ -455,40 +455,46 @@ static func _chain_mesh() -> ArrayMesh:
 	return _meshes["chain"]
 
 
-## The pad's flag on its halyard: cloth 0.95 by 0.6 m, its hoist edge on
+## A flag on its halyard: cloth `fly` by `drop` metres, its hoist edge on
 ## the origin and its fly out along +x, hanging as a flag does in a light
 ## breeze (Fires.BREEZE): its fly drooping, folds running down it deeper
 ## toward the fly, the fly's corner curling; faced both sides. One mesh for
-## every pad (Structure turns it to the wind).
-static func flag_mesh() -> ArrayMesh:
-	if _meshes.has("flag"):
-		return _meshes["flag"]
+## every flag of a size (BaseModels.fly_flag turns it to the wind).
+static func flag_mesh(fly := 0.95, drop := 0.6) -> ArrayMesh:
+	var key := "flag%.2f,%.2f" % [fly, drop]
+	if _meshes.has(key):
+		return _meshes[key]
 	const NX := 12
 	const NY := 5
-	const FLY := 0.95
-	const DROP := 0.6
+	var big := fly / 0.95  # (a bigger flag has deeper folds)
 	var slack := 1.0 - Fires.BREEZE
 	var at := func(i: int, j: int) -> Vector3:
 		var u := float(i) / NX
 		var val := float(j) / NY
-		var x := u * FLY * (1.0 - 0.12 * slack * u)
-		var y := -val * DROP - 0.22 * slack * pow(u, 1.6) * (0.6 + 0.4 * val)
-		var z := sin(u * PI * 2.6 + 0.4 + val * 0.5) * 0.065 * (0.2 + u) + 0.06 * pow(u, 4.0) * sin(val * 4.0)
+		var x := u * fly * (1.0 - 0.12 * slack * u)
+		var y := -val * drop - 0.22 * big * slack * pow(u, 1.6) * (0.6 + 0.4 * val)
+		var z := (sin(u * PI * 2.6 + 0.4 + val * 0.5) * 0.065 * (0.2 + u) + 0.06 * pow(u, 4.0) * sin(val * 4.0)) * big
 		return Vector3(x, y, z)
+	# (lit as cloth bends, not in flat strips: each corner's own normal)
+	var facing := func(i: int, j: int) -> Vector3:
+		var across: Vector3 = at.call(mini(i + 1, NX), j) - at.call(maxi(i - 1, 0), j)
+		var down: Vector3 = at.call(i, mini(j + 1, NY)) - at.call(i, maxi(j - 1, 0))
+		return across.cross(down).normalized()
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	for j in NY:
 		for i in NX:
-			var a: Vector3 = at.call(i, j)
-			var b: Vector3 = at.call(i + 1, j)
-			var c: Vector3 = at.call(i + 1, j + 1)
-			var d: Vector3 = at.call(i, j + 1)
-			var face := (b - a).cross(d - a).normalized()
-			for side: float in [1.0, -1.0]:
-				_tri(v, n, a, b, c, face * side)
-				_tri(v, n, a, c, d, face * side)
+			var corners: Array[Vector2i] = [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]
+			for tri: Array in [[0, 1, 2], [0, 2, 3]]:
+				var pts: Array[Vector3] = []
+				var norms: Array[Vector3] = []
+				for c: int in tri:
+					pts.append(at.call(corners[c].x, corners[c].y))
+					norms.append(facing.call(corners[c].x, corners[c].y))
+				BuildingKit._smooth_tri(v, n, pts, norms)
+				BuildingKit._smooth_tri(v, n, pts, [-norms[0], -norms[1], -norms[2]])
 	var m := _commit(v, n)
-	_meshes["flag"] = m
+	_meshes[key] = m
 	return m
 
 
@@ -974,10 +980,7 @@ static func _berm_mesh(key: String, inner: Vector2, profile: PackedVector2Array,
 			v.append(flat[tri[o]])
 			nrm.append(sums[tri[o]].normalized())
 			uv.append(down[tri[o]])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = nrm
+	var arrays := MeshArrays.surface(v, nrm)
 	arrays[Mesh.ARRAY_TEX_UV] = uv
 	var m := MeshArrays.kept_mesh(arrays)
 	_meshes[full] = m

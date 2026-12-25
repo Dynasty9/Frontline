@@ -12,7 +12,7 @@ The long version: how each system works and why. For the short version, see the 
 
 ## Full controls reference
 
-These are the default keys. **Settings Ã¢â€ â€™ Controls** (`scripts/autoload/keys.gd`, `scripts/ui/controls_page.gd`)
+These are the default keys. **Settings Ã¢â€ â€™ Controls** (`scripts/autoload/keys.gd`, `scripts/ui/menu/controls_page.gd`)
 changes any of them:
 
 - **By category:** camera, saved views, orders, abilities and fire support, building, control groups,
@@ -69,7 +69,7 @@ they're doing). The observer bar at the top has pause, speed (0.25x to 4x), dire
 ## Photo mode
 
 **F9** (Settings > Controls) opens photo mode in any battle, a replay or while spectating (`scripts/game/player/photo_mode.gd`,
-its panel `scripts/ui/photo_panel.gd`):
+its panel `scripts/ui/hud/photo_panel.gd`):
 
 - **The action holds still** in a solo battle or offline, the way the pause key holds it (the director's speed,
   which a solo battle's private host follows too), and in a replay by the replay's own speed. In multiplayer it
@@ -103,7 +103,7 @@ run and save the screen or a picture (listed with the other screenshot flags in 
 ## Multiplayer in detail
 
 - The host is the authoritative server and runs the entire simulation, including the AI.
-- **The line to the host** (`scripts/ui/net_watch.gd`, drawn by the performance overlay). **Ping** (Settings >
+- **The line to the host** (`scripts/ui/debug/net_watch.gd`, drawn by the performance overlay). **Ping** (Settings >
   Display, off to begin with) shows the round trip beside the frame rate with four signal bars: LOCAL for a solo
   battle's own simulation on this computer, HOST in a battle you host in this window. Whatever the settings, a **LAG**
   warning comes up on the same line while the battle lags, saying why: the host's simulation running behind real time,
@@ -227,7 +227,7 @@ run and save the screen or a picture (listed with the other screenshot flags in 
     database's clock. Before, a "win" reported a moment after starting counted as a battle won.
   - **Moderation**: a player marked `hidden` in the database is on no board and has no page
     (`matchmaker/README.md`).
-- **Ranks and insignia** (`ui/insignia.gd`, `ui/insignia_art.gd`, `matchmaker/src/ranks.js`). Signed in, every
+- **Ranks and insignia** (`ui/kit/insignia.gd`, `ui/kit/insignia_art.gd`, `matchmaker/src/ranks.js`). Signed in, every
   battle you fight earns XP, and you climb 50 ranks from Recruit to General of the Army (Private I-V, Corporal,
   Sergeant, Staff Sergeant, Master Sergeant, Lieutenant, Captain, Major and Colonel I-V, then the five grades of
   general). Each rank takes 20 XP more than the last: 150 for the first, 32,000 in all.
@@ -276,7 +276,7 @@ run and save the screen or a picture (listed with the other screenshot flags in 
     it had. The record is dropped when the battle is decided, when nobody answers, or when the host is back in a lobby.
   - **A crash**: the host can't tell a dead link from a quiet one for 45-90 s (the long ENet timeouts), so when the
     same token connects again it lets the old link go at once and the new one takes the place.
-- **Co-commanders** (`co_command.gd`, `ui/hud_coop.gd`, `ui/hud_coop_roster.gd`): you see what the other
+- **Co-commanders** (`co_command.gd`, `ui/hud/hud_coop.gd`, `ui/hud/hud_coop_roster.gd`): you see what the other
   commanders on your side are doing, as they do it, the way officers in one command post see each other's
   map markings and hear what each is calling for.
   - **Colours.** Each player is given a colour in the lobby (the swatch by their name), kept all battle and
@@ -347,7 +347,7 @@ batched debris still run in shaders; explosions, muzzle flashes and fires don't 
 ## God mode
 
 The console's `god` command opens an editor over any battle (solo or multiplayer, not a replay) (`scripts/game/player/god_mode.gd`, its
-panel `scripts/ui/god_panel.gd`): pick a side, then a soldier, a squad, a vehicle or a building from the tables (the
+panel `scripts/ui/hud/god_panel.gd`): pick a side, then a soldier, a squad, a vehicle or a building from the tables (the
 list grouped by production page, bases before defences), and each click puts one down where the cursor points, facing the way R (or Shift + the wheel) has turned it. A right click, or
 Delete, takes the soldier or vehicle under the cursor off the field (a vehicle with whoever rides in it; never one
 a player is driving, nor a player's own body). The panel's Pause holds the battle as the pause key does (alone
@@ -455,7 +455,7 @@ Ctrl+0 resets it. Scrollback is bounded to 600 paragraphs and command history to
 - **`report`** writes all of it (and the last bench) to `perf_report.txt` in the game's user folder and copies it
   to the clipboard, to send to whoever is helping.
 
-Every frame is measured (`scripts/ui/perf_probe.gd`) for the overlay and the console: how long it took, the game
+Every frame is measured (`scripts/ui/debug/perf_probe.gd`) for the overlay and the console: how long it took, the game
 logic and view scripts run in it, the renderer's CPU and GPU time, shader compilations and engine errors, kept
 frame by frame for ten seconds. Each system's own frame-by-frame cost (its worst frame, which system a stutter was
 in) starts being kept when the console first opens, since it costs a little every frame.
@@ -522,7 +522,7 @@ fewer stragglers or men running for home; after five minutes the next comes anyw
   wave points (x0.7 to x2.1), the starting supply (900 to 450), the wave pay (x1.2 to x0.7), the bosses' hit points
   (x0.8 to x1.8) and how soon the second event a wave comes. Each human player on the side past the first adds 40%
   to the waves (and room for more groups), 25% to a boss.
-- **Perk trees** (`HoldoutPerks`, `scripts/ui/holdout_perks.gd`, kept in `user://holdout.cfg`): a run earns command
+- **Perk trees** (`HoldoutPerks`, `scripts/ui/menu/holdout_perks.gd`, kept in `user://holdout.cfg`): a run earns command
   points for its side (5 a wave held, 10 a boss, 25 a win, times the level: x0.6 to x2.4), banked by each player's
   own game at the end (not for an autopilot run) and shown in the end report. In the menu's Perk trees panel they buy
   perks in three branches of four, in order: Logistics (+150 start supply, +20% wave pay, bigger drops and kill pay, a
@@ -533,8 +533,8 @@ fewer stragglers or men running for home; after five minutes the next comes anyw
 - **End:** the report adds the waves held, the bosses destroyed, the level and the points earned (and a new best);
   an endless run ends as "Run over", not failed.
 
-The code: `scripts/game/missions/holdout.gd` (ground, waves, offers, autopilot), `scripts/ui/hud_holdout.gd`,
-`scripts/ui/holdout_perks.gd` and `scripts/ui/holdout_perk_panel.gd` (the menu's perk trees). `FL_DEBUG_HOLDOUT=1` prints the enemy still in the field every 20 s.
+The code: `scripts/game/missions/holdout.gd` (ground, waves, offers, autopilot), `scripts/ui/hud/hud_holdout.gd`,
+`scripts/ui/menu/holdout_perks.gd` and `scripts/ui/menu/holdout_perk_panel.gd` (the menu's perk trees). `FL_DEBUG_HOLDOUT=1` prints the enemy still in the field every 20 s.
 
 The mission report records optional objectives separately from required completion. Hover over the optional count to inspect each result.
 
@@ -552,7 +552,7 @@ The mission report records optional objectives separately from required completi
 - The end screen says what happened and what it cost (time, objectives, men lost, enemy killed), with **Try Again**.
 
 The code: `scripts/game/missions/mission_director.gd` (the machinery), `scripts/game/missions/*_mission.gd` (the content, one operation each),
-`scripts/game/missions/mission_list.gd` (the catalogue), `scripts/ui/hud_objectives.gd` (the panel). Adding a mission is a
+`scripts/game/missions/mission_list.gd` (the catalogue), `scripts/ui/hud/hud_objectives.gd` (the panel). Adding a mission is a
 catalogue entry in `MissionList.LIST`, a setup function and an autopilot function.
 
 Ambush Alley autoplay can call its existing mortar support against spotted, stopped convoy vehicles before extracting; player resources and mission objectives are unchanged.
@@ -1198,7 +1198,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   with its crew swimming out. The crossing is gone from the map - the deck is lifted off the water, so routes go
   round by the next bridge or ford, and boats can now pass under where it stood - until engineers of either side
   mend it, working from the banks (right-click a fallen bridge with engineers selected). A quay can't be brought
-  down. Anyone already on his way over it is told at once (`Structure._reroute`): every man and vehicle whose
+  down. Anyone already on his way over it is told at once (`StructureBridges.reroute`): every man and vehicle whose
   route on runs over the gap plans another from where he is, rather than going on to the brink to find out.
   Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
   later sees the same crossings. `--scenario=bridge_down` bombs a bridge, strands a squad and has it mended.
@@ -1214,7 +1214,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the `detonate` order), when it goes two seconds later. Only that side is told it's rigged (a bit in the bridge's
   state, sent to that side's players alone), and only it can fire it.
   The other side's engineers can save it: one standing on the deck for 4 s (`Structure.CUT_TIME`) finds the
-  charges, laid or still being laid, and cuts them away (`Structure._cut_tick`), even with the fuse lit if he's out
+  charges, laid or still being laid, and cuts them away (`StructureBridges.cut_tick`), even with the fuse lit if he's out
   there in time. Both sides are told. Other soldiers walk over without finding them.
   The AI commander holds the rivers on its side of the map the same way (`CommanderBridges.tick`): the bridges within
   500 m of its bases and nearer them than the enemy's. Once its barracks is up, and while it has engineers to spare
@@ -1581,8 +1581,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   slams into it with a hit and a glint, your rating fills its bar and its word lands, then the report rises into
   place (click to skip). Every tab comes in row by row on cut-cornered glass: numbers count up with a tick, the
   head-to-head bars open out from the middle, rating dials and bars fill, honours land one at a time as medals
-  with a sweep of light, and the timeline's lines draw themselves across. The sounds are synthesised like the
-  rest: a whoosh, the ticks, the impact, the medal chime. The menu's account card, Service Record and sign-in
+  with a sweep of light, and the timeline's lines draw themselves across. It has sounds of its
+  own: a whoosh, the ticks, the impact, the medal chime. The menu's account card, Service Record and sign-in
   share the look.
 - A selected squad shows each man's watch sector as a faint wedge on the ground, so you can see its all-round
   cover and any gap. An attack that goes firm against a stronger enemy raises an alert with its grid reference
@@ -1648,7 +1648,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   doesn't move under the mouse while it's being dragged.
 
 **Vehicles** (`vehicle.gd`, `vehicle_brain.gd`, `vehicle_roster.gd`, `drone.gd`, `projectile.gd`)
-- **The core vehicles rebuilt** (`vehicles/vm_core.gd`): the M1A2 SEP Abrams, a worn T-55A, Hilux technicals (DShK
+- **The core vehicles rebuilt** (`vehicles/models/vm_core.gd`): the M1A2 SEP Abrams, a worn T-55A, Hilux technicals (DShK
   or ZU-23-2 in the bed), the M1151 Humvee, the M2A3 Bradley, the BTR-80, the AH-64D Apache and the UH-60 Black
   Hawk - sloped armour, skirts, sights, stowage, rust and dents, each in its side's camouflage.
 - **Sling loads.** Select a lift helicopter and right-click one of your vehicles. A ring marks the load on the ground. The helicopter flies over, hovers, hooks
@@ -1660,7 +1660,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   its original sightline when the helicopter releases the vehicle. The AI uses its lift helicopters to ferry vehicles sitting idle far behind the lines up to its front.
 - **Boats and ships** (built at the **Boat Dock**, which goes on the shore of the sea or the river facing open
   water, on your own half of the map). Coalition: the RHIB (six men, fast, unarmed), the Speedboat Minigun
-  (armoured riverine craft, 40 mm GMG, a squad aboard) and the **Patrol Ship** (`vehicles/vm_ships.gd`, a Mk VI
+  (armoured riverine craft, 40 mm GMG, a squad aboard) and the **Patrol Ship** (`vehicles/models/vm_ships.gd`, a Mk VI
   with a stabilised 25 mm). Rebels: an armed motorboat (PKM, four men), the Speedboat HMG and the **Gun
   Trawler** (a converted steel fishing boat with a ZU-23-2 on the foredeck). Boats find their way on their own
   grid of open water (shallows only to nose in to a beach; the low bridge stops them), sit in the water at
@@ -1698,7 +1698,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the fire, foam boiling up along her as the air comes out, and leaves a rainbowed oil slick with wreckage
   drifting in it; whoever's aboard swims for the nearest bank. Shells landing in the water throw up a column of
   spray and leave a ring of foam spreading on the surface instead of a crater; bullets kick up white spouts.
-- **Warships and torpedoes** (`vehicles/warship.gd`, models in `vehicles/vm_warships.gd`; the sea branch's top
+- **Warships and torpedoes** (`vehicles/sea/warship.gd`, models in `vehicles/models/vm_warships.gd`; the sea branch's top
   steps). Three bigger hulls for each side, scaled down to the battle's sea (a cruiser 66 m, a battleship 92 m)
   with their fittings at full size:
   - **Torpedo Boat** (Coalition: a Norrköping-type fast attack craft with a 40 mm; CSAT: a Shershen with a 30 mm):
@@ -2235,11 +2235,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Coalition's engineers launch a Bailey panel bridge, the Rebels' float a pontoon bridge; it reaches further
   across as they work, and nothing crosses it until it touches the far bank. Anybody can cross it once it's up,
   and it can be brought down and mended like any bridge.
-- **Stone ford** (`Structure._ford_check`, the ground kind `TerrainMap.FORD`): quarry stone tipped into one of the
-  river's natural fords and graded into a firm bed, with an apron up each bank. A click within 18 m of a ford
+- **Stone ford** (`StructureBridges.ford_check`, the ground kind `TerrainMap.FORD`): quarry stone tipped into one of the
+  river's natural fords until it stands out of the water, graded into a firm bed with an apron up each bank. A click within 18 m of a ford
   lays it on that ford, square across the stream from bank to bank (the ford within reach of a working FOB).
-  Once it's down the water is still there and men still wade it (two thirds of their pace instead of half), but
-  vehicles cross at 0.8 of their pace (0.85 on tracks) instead of 0.45, and routes count it as a good way over
+  Once it's down the bed under it is raised clear of the water (`TerrainMap.raise_ford`), and nothing digs it out
+  again. Men pick their way over it at two thirds of their pace instead of wading at half of it, and vehicles cross at 0.8 of their pace (0.85 on tracks) instead of 0.45, and routes count it as a good way over
   rather than a last resort. Every peer marks the same cells under it from its replicated place and size
   (`TerrainMap.ford`), as rip rap is. Stone in a river can't be shelled or blown away, so it's indestructible
   and belongs to nobody once it's laid. `--scenario=stone_ford` shows a humvee wading the ford, then crossing
@@ -2943,7 +2943,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   They can be killed, only for the eye: every shot's path is tested against the animals round it (group first,
   then each), and a round through one, or a blast close by, kills it in a puff of blood and feathers - the round
   flies on as it would have. Birds tumble out of the air, the dead lie on their sides where they fell (up to 30,
-  cleared out of sight later), fish stunned by a shell in the water float up belly-up. Synthesised calls: birdsong, a coo, caws, a gull's cry, a
+  cleared out of sight later), fish stunned by a shell in the water float up belly-up. Calls: birdsong, a coo, caws, a gull's cry, a
   squeak, the splash of a fish or a dolphin. Only the camera's surroundings are alive: whatever falls behind is
   moved on ahead out of sight (birds fly in), so the cost doesn't grow with the map. Each kind is one MultiMesh
   written in one go a frame, with wings, tails and flukes moved in the shader; groups off the screen aren't
@@ -2997,12 +2997,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   sideways, up and a little roll, so a grenade nudges and a heavy shell close by throws the view about, and it dies
   away quickly. The ground wave arrives with the bang (`shake(amount, delay)`), a heavy shell is felt further off
   than a light one, and the jolt is scaled to the camera's height so it reads the same at any zoom.
-- Music (`music.gd`), synthesised at run time: a small orchestra (strings, low strings, horns, a wordless
-  choir, piano, timpani, a war drum, a snare) rendered into samples at start-up and played by a sequencer through a
-  hall reverb. The menu has a theme in D minor (piano, then the horn's tune over a parade snare, then the strings).
-  In battle the score is in layers that follow the fighting: a quiet bed of strings and a few piano notes while
-  it's calm, then low strings driving eighths, drums, and horns as it heats up; in a long lull it rests and
-  leaves the battlefield to the wind. Victory and defeat each get a short sting.
+- Music (`music.gd`): recorded orchestral pieces (`assets/audio/music/`), one at a time, crossfaded. The menu has a
+  theme for piano, solo horn and strings. A battle plays quiet pieces while little is happening and combat pieces once
+  the fighting is hot; it goes back to the quiet ones when the fighting dies down or a combat piece has played
+  through, and between quiet pieces it rests and leaves the battlefield to the wind. Victory and defeat each have a
+  short piece of their own.
 - Separate volumes for music, effects, ambience and the interface (Settings > Audio).
 - Art direction: minimal modern-military hard-surface. Every box is chamfered so its edges catch the light; the
   palette is muted (low-contrast camo at a realistic scale, near-solid vehicle paint, parkerized gunmetal, faded
@@ -3244,7 +3243,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   (and is heard) each time it lands. A smoke grenade pops and spins on the ground with smoke jetting from its
   vents before the cloud builds. Mortar bombs and gun shells have their own shapes, and a dark streak behind
   them as long as the eye would smear them at their speed. The host draws all of them between simulation ticks.
-  Connected smoke and dust billows come from CC0 JangaFX fluid simulations baked into animated textures.
+  On Medium effects and up, bursts on the ground and in water are footage: two heavy shells' columns of earth, a
+  narrower one, a mortar bomb's or grenade's low fan, a fuel fireball and a water column, plus a view from straight
+  above for a camera overhead. Each is lit by the battle's sun and fires, tinted to its ground (mud, dry earth, snow,
+  stone), held behind walls and casts its shade on the field. Fragments, clods, a skirt of dust and a ring over the
+  ground are added in the scene (`FilmedBlasts`, `assets/blast_films`, `tools/vfx/film_flipbooks.py`).
+  Elsewhere (Low effects, the browser, airbursts and hits on armour) smoke and dust billows come from CC0
+  JangaFX fluid simulations baked into animated textures.
   Six directional lighting channels let them respond to the battlefield's sun and sky. Two elevation views and
   motion-assisted frame blending preserve detail as the cloud rolls and expands. Depth fading softens its
   contact with scenery. Road and rubble bursts are greyer; mud and rain suppress the fine dust.
@@ -3479,7 +3484,7 @@ This is an opt-in evaluation, not a complete production animation library. Autho
 ### Taking a vehicle's controls
 
 Any vehicle on your side can be driven, flown or steered by hand, the supply haulers that otherwise run themselves
-included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_view.gd`; `scripts/ui/pilot_hud.gd`).
+included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_view.gd`; `scripts/ui/hud/pilot_hud.gd`).
 
 - **Taking and handing back.** Select one vehicle and press M. Its crew drop what they were doing, orders pass it
   by, and nothing fires unless you fire it. F, M or Esc hands it back where it stands (or flies) and the crew carry
@@ -3529,9 +3534,23 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
 - **Views.** Outside (behind the vehicle), Seat (the driver's, pilot's or coxswain's head), Sight (down the gun,
   three magnifications) and Hatch (the commander's head out of the top). From Seat, in anything that flies and in
   unarmed vehicles the view turns with the hull; otherwise the sight holds its bearing while the hull turns under it.
+- **The cab round him.** From Seat he sits in a modelled cab (`VehicleInterior`, models in
+  `assets/vehicles/cockpits`), one for each kind: a military truck's, a civilian pickup's, a tank's driver's
+  compartment, an attack helicopter's and a transport helicopter's cockpit, an open boat's console
+  (`VehicleInterior.cab_of`). Quad bikes, open buggies, drones and ships over 12 m have none and keep the plain view.
+  The dashboard's blank panels carry pictures the vehicle's own HUD draws twenty times a second
+  (`PilotHud.draw_panel`, `panel_readings`): dials for what drives, a flight page and the radar's or the engine's page
+  for what flies, so the glass keeps only her name, hull, weapons and heading. His own arms (`FirstPersonArms`, one
+  fist and its mirror image) hold the wheel, the tiller or the stick, which follow his controls. He sits on the
+  left in a road vehicle or a transport helicopter.
+- **What he feels.** The cab lies as the hull is drawn (`PilotView._hull_lie`: springs, flight or swell) and his head
+  goes 0.6 of the way with it, so she's seen to squat, dive, lean and rock; a helicopter's cockpit dips half as far as
+  she noses over and banks with her. The engine and the road shiver the view with speed (more in tracks), his own
+  main gun knocks it back (`gun_fired`), and shells bursting near slam it (`blast_near`, less in a tank). All of it goes
+  through `jolt` and is off with the camera shake setting.
 - **Instruments.** `PilotHud` shows speed, heading tape with the sight's bearing, height and climb for aircraft,
   engines and helm for boats, the hull's state, and each weapon's readiness and count. A vehicle family's own
-  instruments are a script at `scripts/ui/pilot/hud_<family>.gd` extending it (`PilotHud.family`: armour, aa,
+  instruments are a script at `scripts/ui/hud/pilot/hud_<family>.gd` extending it (`PilotHud.family`: armour, aa,
   arty, heli, uav, naval, wheeled), picked up by name.
 - **One glass for every vehicle.** The families build from shared parts in `pilot_hud.gd` (`part_dial`, `part_lamp`,
   `part_readout`, `part_scope`, `part_eyepiece`, `part_console`, `part_ident`...) and one layout, in Signal's tokens:
@@ -3571,7 +3590,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
   loading) and its rounds or tubes; a north-up plan with the piece's reach as rings and the fall of shot with
   its spread; the fall of shot marked on the ground. Sight: a panoramic telescope graduated in true mils at
   each magnification, under an azimuth scale.
-- **Afloat** (`scripts/ui/pilot/hud_naval.gd`). From the seat an open boat (under 9 m: the RHIB, the motorboat)
+- **Afloat** (`scripts/ui/hud/hud/pilot/hud_naval.gd`). From the seat an open boat (under 9 m: the RHIB, the motorboat)
   has an outboard's console: tachometer, knots, compass, running trim, helm, engine and the depth under her.
   Anything bigger has a bridge: gyro repeater (the card turns, the lubber line stays), speed log, rudder angle
   indicator (the pointer is `_rudder`, the marker the helm ordered) over a rate-of-turn bar, engines (levers, or
@@ -3627,7 +3646,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
 ### The commander
 
 Each player has one soldier who is himself: his commander (`scripts/game/player/commander_body.gd`, `commander_view.gd`,
-`scripts/ui/commander_hud.gd`; the seat and the wire are `Pilot`'s, as for a vehicle; his parachute is the
+`scripts/ui/hud/commander_hud.gd`; the seat and the wire are `Pilot`'s, as for a vehicle; his parachute is the
 paratroopers', `paradrop.gd`).
 
 - **Towers.** At the foot of a tower's stairs or ladder the use key takes him up it (the prompt says so); up
@@ -3668,8 +3687,10 @@ paratroopers', `paradrop.gd`).
 - **Views.** Through his eyes by default, as a first-person game has it (`CommanderView`): his rifle and gloved
   hands in front of the lens (`CommanderHands`, drawn a quarter size a quarter as far off so it never pokes
   through a wall), held at the hip, brought to the eye with the right button (the sight on the line of the lens,
-  the view narrowing to 0.62 of the field), swung across him to sprint, dipped to reload, kicked by each round
-  with a flash. The hands are the infantry character's own (`FirstPersonArms`): posed once in its aiming idle,
+  the view narrowing to 0.62 of the field), swung across him to sprint, rising and falling with his breath, and
+  kicked by each round with a flash, on springs that let it run forward again past where it was. To reload he brings
+  it up and rolls it over while his other hand takes the magazine out, fetches the next, drives it home and slaps the
+  bolt catch (`CommanderHands.CHANGE`). The hands are the infantry character's own (`FirstPersonArms`): posed once in its aiming idle,
   skinned on the processor and cut down to the forearms, gloves and fingers, a still mesh in his uniform's
   camouflage round the textured carbine every rifleman carries, whose holographic sight lights its ring and dot
   when aimed. The rebels' commander holds a detailed AKM (`ViewmodelAkm`: stamped receiver, laminated wood,

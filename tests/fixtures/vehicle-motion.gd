@@ -135,12 +135,12 @@ func _ready() -> void:
 	mount.skind = "mortar_pit"
 	gunner.position = mount.mount_pos()
 	gunner.rotation.y = 0.0
-	gunner._pit_aim = gunner.position + Vector3(50, 0, 0)
-	gunner._mortar_pit_tick(1.0 / 30.0, mount)
-	check(combat.mortars == 0 and gunner._pit_aim != Vector3.INF, "mortar holds its fire mission while laying")
+	gunner.pit_aim = gunner.position + Vector3(50, 0, 0)
+	SoldierCrewPosts.mortar_pit_tick(gunner, 1.0 / 30.0, mount)
+	check(combat.mortars == 0 and gunner.pit_aim != Vector3.INF, "mortar holds its fire mission while laying")
 	for i in 300:
 		mortar_field.time += 1.0 / 30.0
-		gunner._mortar_pit_tick(1.0 / 30.0, mount)
+		SoldierCrewPosts.mortar_pit_tick(gunner, 1.0 / 30.0, mount)
 	check(combat.mortars == 1, "mortar fires after its slow traverse settles")
 	gunner.free()
 	mortar_field.free()

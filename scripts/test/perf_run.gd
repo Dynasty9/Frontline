@@ -152,8 +152,14 @@ func _draw_census(path: String) -> void:
 			var key := (o.get_script() as Script).resource_path.get_file() if o else "?"
 			if o and key == "structure.gd":
 				key += ":" + String(o.get("skind"))  # (scenery by kind: trees, roofs, walls...)
-			elif o and OS.get_environment("FL_CENSUS_DETAIL") == key:
-				key += ":" + str(o.get_path_to(n)).replace("@", "").rstrip("0123456789") + ":" + n.get_class()
+			# (FL_CENSUS_DETAIL=owner splits one owner by node: structure.gd:roof
+			# for a kind of scenery)
+			if o and o != world and OS.get_environment("FL_CENSUS_DETAIL") == key:
+				var parts := PackedStringArray()
+				for part: String in str(o.get_path_to(n)).replace("@", "").split("/"):
+					parts.append(part.rstrip("0123456789"))
+				key += ":" + "/".join(parts) + ":" + n.get_class() \
+					+ (":shadow_proxy" if n.has_meta(&"shadow_proxy") else "") + (":vr%d" % int((n as GeometryInstance3D).visibility_range_end) if (n as GeometryInstance3D).visibility_range_end > 0.0 else "")
 			elif o == world:
 				# (the world's own children: merged scenery blocks, roads, craters...)
 				var top: Node = n
@@ -293,16 +299,21 @@ func _ground_profile(path: String) -> void:
 	# (no further than 220 m: past that a chunk can be in a block, GROUND_GROUP_LOD)
 	var trials := [["grids to 40/80/150 m", Vector3(40, 80, 150)], ["grids to 80/140/200 m", Vector3(80, 140, 200)],
 		["grids to 110/160/220 m", Vector3(110, 160, 220)], ["no ground shadows", Vector3(-1, 0, 0)]]
+	var casters: Variant = world.atmo.trench_net.casters
 	for _pass in GROUND_PROFILE_ROUNDS:
 		for t: Array in trials:
 			var with := await _census_frames()
 			var ranges: Vector3 = t[1]
 			if ranges.x < 0.0:
 				atmo.call(&"ground_shadow_trial", false)
+				if casters != null:
+					casters.hold(true)
 			else:
 				atmo.call(&"ground_grid_trial", ranges)
 			var without := await _census_frames()
 			atmo.call(&"ground_shadow_trial", true)
+			if casters != null:
+				casters.hold(false)
 			atmo.call(&"ground_grid_trial", Vector3.ZERO)
 			var part: String = t[0]
 			if not diffs.has(part):
@@ -415,10 +426,18 @@ func tick() -> void:
 	if _started and OS.has_environment("FL_DEBUG_HIDE"):
 		_debug_hide(OS.get_environment("FL_DEBUG_HIDE").split(","))
 	var pt := float(args["perf-at"])
-	if _ready_ms >= 0 and Time.get_ticks_msec() - _ready_ms >= pt * 1000.0 and not _started:
-		_start()
-	elif _t0 > 0 and Time.get_ticks_msec() - _t0 > maxf(1.0, float(args.get("perf-duration", 10))) * 1000.0:
-		_report()
+	# A standalone host at --fixed-fps 30 can measure the same ticks on
+	# every machine. Separate server and client processes share wall time.
+	var ticks := int(args.get("perf-ticks", 0)) if world.srv and not LocalServer.child else 0
+	if _ready_ms >= 0 and not _started:
+		var warm: bool = world.time >= pt if ticks > 0 else Time.get_ticks_msec() - _ready_ms >= pt * 1000.0
+		if warm:
+			_start()
+	elif _t0 > 0:
+		var duration := maxf(1.0, float(args.get("perf-duration", 10)))
+		var done: bool = world.measured_ticks.size() >= ticks if ticks > 0 else Time.get_ticks_msec() - _t0 > duration * 1000.0
+		if done:
+			_report()
 
 
 ## One frame of the measured stretch: its length, and every few frames the
@@ -452,7 +471,7 @@ func _start() -> void:
 	if world.has_view:
 		RenderingServer.viewport_set_measure_render_time(main.get_viewport().get_viewport_rid(), true)
 		if _anatomy == null:
-			_anatomy = preload("res://scripts/ui/frame_anatomy.gd").new()
+			_anatomy = preload("res://scripts/ui/debug/frame_anatomy.gd").new()
 			_anatomy.world = world
 			main.add_child(_anatomy)
 		_anatomy.clear()

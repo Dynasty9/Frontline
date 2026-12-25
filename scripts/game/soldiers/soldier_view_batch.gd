@@ -5,6 +5,8 @@ extends Node3D
 
 class DrawGroup:
 	var mm: MultiMesh
+	var rid: RID  # the MultiMesh as the renderer knows it
+	var shown := 0  # how many men it was last told to draw
 	var node: MultiMeshInstance3D
 	var origin: Vector3
 	var count := 0
@@ -15,9 +17,25 @@ class DrawGroup:
 	## the distant men cost a frame; and the copy kept here means growing a
 	## cell never reads its buffer back from the render thread (a stall).
 	var buf := PackedFloat32Array()
+	## Where this frame's men stand, how far a man's pose reaches from his feet,
+	## and the box the renderer was last given (_fit).
+	var feet := AABB()
+	var reach := 0.0
+	var box := AABB()
 
 var world: World
 const CELL := 64.0
+## How much room a group's box is given round its men (metres), so that men on
+## the move don't need a new one every frame, and how much larger than them it
+## may be before it's drawn in again.
+const BOX_ROOM := 1.0
+const BOX_SLACK := 6.0
+## How much sooner the distant men's shadows step down their levels of detail
+## than the men the eye sees (a group's lod_bias): the sun draws every group
+## again into each of its shadow maps. Half, not the far lighter bias hulls and
+## houses cast at (ShadowProxies.SHADOW_LOD_BIAS): a man is thin, and at a
+## a quarter his long shadow under a low sun is plainly thinner.
+const SHADOW_BIAS := 0.5
 var groups := {}
 var poses := {}
 var prototypes := {}
@@ -43,8 +61,10 @@ const LOADING_BAKING_MAX := 32
 ## own aren't yet: a few pixels tall at that range, for a few frames.
 var _stand_in := {}
 var _detail_frame := -1
-var _detail_count := 0
-const DETAIL_BUILDS := 1
+var _detail_spent := 0
+## How long a frame may spend making men's own close-up models (some 4 ms a
+## man), a step at a time (SoldierModel.step): it always makes one step.
+const DETAIL_US := 1000
 var _active: Array[DrawGroup] = []
 ## The shapes of men out of the camera's sight behind buildings and trees
 ## (UnitSilhouette), drawn from the same poses, close men's too.
@@ -54,6 +74,11 @@ var shape_groups := {}
 ## most men are. (One float a man: this is asked of every man every frame.)
 var _hideable := {}
 const HIDEABLE_EVERY := 0.4
+## Of those, the men with another close in front of them (eid -> true).
+var _crowded := {}
+## The men by COMRADE_NEAR cell, as they stood at _by_place_at.
+var _by_place := {}
+var _by_place_at := -1.0
 var _shapes_active: Array[DrawGroup] = []
 var _expires_at := 0.0
 ## How long a frame may spend posing men past arm's length (Soldier._view_process),
@@ -94,19 +119,21 @@ func warming() -> bool:
 	return not _warmup.is_empty() or not _baking.is_empty()
 
 
-## Whether a man may have his full model built this frame: one a frame (a
-## full model, the skinned character with its rifle and clips, is some 25 ms;
-## two in a frame was a stutter each time a squad walked up to the camera).
-## The rest stand in the shared distant figures a frame or two longer.
-func acquire_detail_slot() -> bool:
+## Whether a man may make the next step of his own model this frame: one
+## step at least, more while the frame's DETAIL_US last. (A whole man in one
+## frame was a stutter each time a squad walked up to the camera.) Men whose
+## models aren't whole stand in the shared distant figures meanwhile.
+func may_make_model() -> bool:
 	var frame := Engine.get_process_frames()
 	if frame != _detail_frame:
 		_detail_frame = frame
-		_detail_count = 0
-	if _detail_count >= DETAIL_BUILDS:
-		return false
-	_detail_count += 1
-	return true
+		_detail_spent = 0
+	return _detail_spent < DETAIL_US
+
+
+## The time a step of a man's model took (may_make_model).
+func made_model(usec: int) -> void:
+	_detail_spent += usec
 
 
 func _ready() -> void:
@@ -161,7 +188,11 @@ func _process(dt: float) -> void:
 		UnitSilhouette.set_ground(world.terrain.landform if world.terrain else null)
 		if world.cam:
 			eye = world.cam.cam.global_position
-	var walk_clock := int(world.time * 8.0)
+	var now := world.time
+	var walk_clock := int(now * 8.0)
+	# (a squad stands together, so most men are in the cell of the man before)
+	var last_cell := Vector2i.MAX
+	var last_seen := true
 	for s: Soldier in world.soldiers:
 		# (the man the player is looking out of: his own eyes are inside him,
 		# so the distant figure would stand round the lens)
@@ -174,18 +205,23 @@ func _process(dt: float) -> void:
 			var th := Time.get_ticks_usec()
 			shape = shapes and life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
 			hide_us += Time.get_ticks_usec() - th
-		else:
-			shape = shapes and life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
+		elif shapes and life != Soldier.Life.DEAD and s.riding == null:
+			# (the last look still holds for nearly every man: no call for those)
+			var looked: float = _hideable.get(s.eid, 0.0)
+			shape = looked > 0.0 if looked != 0.0 and now < absf(looked) - 1.0 else _may_be_hidden(s, eye)
 		if not s.view_lod and not shape:
 			continue
 		var at := s.position
 		var cell := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
 		if not planes.is_empty() and absf(at.y) < 60.0:
-			var seen: Variant = visible_cells.get(cell)
-			if seen == null:
-				seen = _cell_visible(cell, planes)
-				visible_cells[cell] = seen
-			if not seen:
+			if cell != last_cell:
+				var seen: Variant = visible_cells.get(cell)
+				if seen == null:
+					seen = _cell_visible(cell, planes)
+					visible_cells[cell] = seen
+				last_cell = cell
+				last_seen = seen
+			if not last_seen:
 				continue
 		var posture := s.posture
 		if life == Soldier.Life.DEAD or life == Soldier.Life.DOWNED:
@@ -211,13 +247,17 @@ func _process(dt: float) -> void:
 					continue
 		var xform := s.transform * s.body_offset
 		if s.view_lod:
-			var group := _group_for(key, cell)
+			var group: DrawGroup = groups.get(Vector3i(cell.x, cell.y, key))
+			if group == null:
+				group = _group_for(key, cell)
 			if group.count == 0:
+				group.last_used = now
 				_active.append(group)
 			_place(group, xform)
 		if shape:
-			var outline := _shape_for(key, cell, team)
+			var outline := _shape_for(key, cell, team, _crowded.has(s.eid))
 			if outline.count == 0:
+				outline.last_used = now
 				_shapes_active.append(outline)
 			_place(outline, xform)
 	if split:
@@ -226,12 +266,12 @@ func _process(dt: float) -> void:
 		t0 = Time.get_ticks_usec()
 	for group: DrawGroup in previous_groups:
 		if group.count == 0:
-			group.mm.visible_instance_count = 0
+			_show(group)
 	for group: DrawGroup in _active:
 		_send(group)
 	for group: DrawGroup in previous_shapes:
 		if group.count == 0:
-			group.mm.visible_instance_count = 0
+			_show(group)
 	for group: DrawGroup in _shapes_active:
 		_send(group)
 	if split:
@@ -244,6 +284,7 @@ func _process(dt: float) -> void:
 		for eid: int in _hideable.keys():
 			if world.time - (absf(float(_hideable[eid])) - 1.0) > 5.0:
 				_hideable.erase(eid)
+				_crowded.erase(eid)
 		for drawn: Dictionary in [groups, shape_groups]:
 			for key: Variant in drawn.keys():
 				var group: DrawGroup = drawn[key]
@@ -391,18 +432,30 @@ func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 	mm.visible_instance_count = 0
 	# Separate spatial batches let culling and mesh LOD consider nearby men,
 	# rather than the bounding box of every soldier of this type on the map.
+	# (a box of its own from the start, so the renderer never works one out from
+	# the men; _fit draws it in round them)
 	mm.custom_aabb = AABB(Vector3(-3, -4, -3), Vector3(CELL + 6, 16, CELL + 6))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	# (the poses are men: lifted from afar as their own models are)
 	node.material_override = DistantMeshes.distant_man_material(_pose_team.get(pose, -1))
+	# (a man far off is drawn larger than life, so his group keeps that much more detail)
+	node.lod_bias = Soldier.VIEW_GROW
 	node.position = Vector3(cell.x * CELL, 0, cell.y * CELL)
+	# (an outline casts no shadow, so only the men themselves need a twin that does;
+	# it shares their MultiMesh, so placing them and fitting their box moves both)
+	if shared:
+		ShadowProxies.cast_copies_through_proxy(node).lod_bias = node.lod_bias * SHADOW_BIAS
 	add_child(node)
 	var group := DrawGroup.new()
 	group.mm = mm
+	group.rid = mm.get_rid()
 	group.buf.resize(mm.instance_count * 12)
 	group.node = node
 	group.origin = node.position
+	group.box = mm.custom_aabb
+	var shape := mm.mesh.get_aabb()
+	group.reach = shape.position.abs().max(shape.end.abs()).length() * Soldier.VIEW_GROW
 	group.last_used = world.time
 	if shared:
 		groups[key] = group
@@ -435,24 +488,46 @@ func _place(group: DrawGroup, xform: Transform3D) -> void:
 	buf[o + 9] = b.y.z
 	buf[o + 10] = b.z.z
 	buf[o + 11] = p.z
+	group.feet = group.feet.expand(p) if slot > 0 else AABB(p, Vector3.ZERO)
 	group.count = slot + 1
-	group.last_used = world.time
 
 
 ## A group's men for this frame handed to the renderer, in one call.
 static func _send(group: DrawGroup) -> void:
-	RenderingServer.multimesh_set_buffer(group.mm.get_rid(), group.buf)
-	group.mm.visible_instance_count = group.count
+	RenderingServer.multimesh_set_buffer(group.rid, group.buf)
+	_fit(group)
+	_show(group)
+
+
+## Keeps a group's box close round its men. The renderer takes one level of
+## detail for the whole group, from the box's nearest point: with a box the size
+## of the cell, three men at its far side were drawn as finely as if they stood
+## 70 m nearer. And a box at a fixed height missed men up on a hill altogether.
+static func _fit(group: DrawGroup) -> void:
+	var men := group.feet.grow(group.reach)
+	var spare := group.box.size - men.size
+	if spare.x < BOX_SLACK and spare.y < BOX_SLACK and spare.z < BOX_SLACK and group.box.encloses(men):
+		return
+	group.box = men.grow(BOX_ROOM)
+	RenderingServer.multimesh_set_custom_aabb(group.rid, group.box)
+
+
+## How many of a group's men are drawn, told to the renderer only when it
+## changes: most groups hold as many men as they did last frame.
+static func _show(group: DrawGroup) -> void:
+	if group.shown != group.count:
+		group.shown = group.count
+		group.mm.visible_instance_count = group.count
 
 
 ## The shapes of one side's men in one pose in one cell, washed in their
 ## side's colour where something hides them (UnitSilhouette).
-func _shape_for(pose: int, cell: Vector2i, team: int) -> DrawGroup:
-	var key := Vector4i(cell.x, cell.y, pose, world.view_team)
+func _shape_for(pose: int, cell: Vector2i, team: int, crowded: bool) -> DrawGroup:
+	var key := Vector4i(cell.x, cell.y, pose, world.view_team + (10 if crowded else 0))
 	if shape_groups.has(key):
 		return shape_groups[key]
 	var group := _group_for(pose, cell, false)
-	group.node.material_override = UnitSilhouette.material(team, world.view_team, false)
+	group.node.material_override = UnitSilhouette.material(team, world.view_team, false, crowded)
 	group.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	group.node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	shape_groups[key] = group
@@ -470,4 +545,40 @@ func _may_be_hidden(s: Soldier, eye: Vector3) -> bool:
 	# (spread out over the frames: not every man at once)
 	var again := world.time + HIDEABLE_EVERY * (0.75 + 0.5 * float(s.eid % 8) / 8.0) + 1.0
 	_hideable[s.eid] = again if hideable else -again
+	if hideable and _another_in_front(s, eye):
+		_crowded[s.eid] = true
+	else:
+		_crowded.erase(s.eid)
 	return hideable
+
+
+## Whether another man stands close by between `s` and the camera at `eye`.
+## (Looked up in a list of its own, made anew a couple of times a second:
+## World.soldiers_near only knows where men are on the host.)
+func _another_in_front(s: Soldier, eye: Vector3) -> bool:
+	if not eye.is_finite():
+		return false
+	var size := UnitSilhouette.COMRADE_NEAR
+	if _by_place_at < 0.0 or absf(world.time - _by_place_at) > HIDEABLE_EVERY:
+		_by_place_at = world.time
+		_by_place.clear()
+		for man: Soldier in world.soldiers:
+			if man.visible and not man.gone and man.riding == null:
+				var place := Vector2i(floori(man.position.x / size), floori(man.position.z / size))
+				if not _by_place.has(place):
+					_by_place[place] = PackedVector3Array()
+				var there: PackedVector3Array = _by_place[place]
+				there.append(man.position)
+				_by_place[place] = there
+	var at := s.position
+	var toward := Defs.flat(eye - at)
+	var here := Vector2i(floori(at.x / size), floori(at.z / size))
+	for x in range(here.x - 1, here.x + 2):
+		for z in range(here.y - 1, here.y + 2):
+			var men: PackedVector3Array = _by_place.get(Vector2i(x, z), PackedVector3Array())
+			for pos in men:
+				var gap := Defs.flat(pos - at)
+				# (over a hand's breadth: not the man himself, moved a little since)
+				if gap.length_squared() < size * size and gap.length_squared() > 0.09 and gap.dot(toward) > 0.0:
+					return true
+	return false

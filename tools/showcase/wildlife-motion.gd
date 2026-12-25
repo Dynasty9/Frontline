@@ -306,12 +306,23 @@ func _lineup(world, wl, cam: Camera3D, out: String) -> void:
 	var small := [
 		[wl.HARE, -1.0, 0.0, Color(0.0, 1.0 / 8.0, 0.0, 0.0), 1.0, 0.0, 0.0],
 		[wl.RAT, -0.45, 0.1, Color(0.0, 0.0, 0.0, 0.0), 1.0, 0.0, 0.0],
-		[wl.SONG, -0.1, 0.0, Color(0.5, 0.0 / 8.0, 1.0, 0.0), 1.2, 0.0, 0.0],
-		[wl.SONG, 0.15, 0.05, Color(0.5, 1.0 / 8.0, 1.0, 0.0), 1.25, 0.0, 0.0],
-		[wl.SONG, 0.42, 0.0, Color(0.5, 8.0 / 8.0, 1.0, 0.0), 1.6, 0.0, 0.0],
-		[wl.BIG, 0.85, 0.05, Color(0.5, 2.0 / 8.0, 1.0, 0.0), 0.9, 0.0, 0.0],
-		[wl.DUCK, 1.45, 0.0, Color(0.5, 6.0 / 8.0, 1.0, 0.0), 1.0, 0.0, 0.0],
+		[wl.SONG, -0.1, 0.0, Color(0.5, 0.0 / 16.0, 1.0, 0.0), 1.2, 0.0, 0.0],
+		[wl.SONG, 0.15, 0.05, Color(0.5, 1.0 / 16.0, 1.0, 0.0), 1.25, 0.0, 0.0],
+		[wl.SONG, 0.42, 0.0, Color(0.5, 8.0 / 16.0, 1.0, 0.0), 1.6, 0.0, 0.0],
+		[wl.BIG, 0.85, 0.05, Color(0.5, 2.0 / 16.0, 1.0, 0.0), 0.9, 0.0, 0.0],
+		[wl.DUCK, 1.45, 0.0, Color(0.5, 6.0 / 16.0, 1.0, 0.0), 1.0, 0.0, 0.0],
 		[wl.FISH, 2.05, 0.0, Color(0.0, 2.0 / 8.0, 0.0, 0.0), 1.2, 0.0, 0.0]]
+	# the birds seen close to: a sparrow, a starling, a pigeon and a sanderling;
+	# a pair of mallards; a bald eagle
+	var garden := [
+		[wl.SONG, -0.5, 0.0, Color(0.5, 0.0, 1.0, 0.0), 1.2, 0.0, 0.0],
+		[wl.SONG, -0.2, 0.05, Color(0.5, 1.0 / 16.0, 1.0, 0.0), 1.25, 0.0, 0.0],
+		[wl.SONG, 0.15, 0.0, Color(0.5, 8.0 / 16.0, 1.0, 0.0), 1.9, 0.0, 0.0],
+		[wl.SONG, 0.5, 0.05, Color(0.5, 9.0 / 16.0, 1.0, 0.0), 1.25, 0.0, 0.0]]
+	var mallards := [
+		[wl.DUCK, -0.35, 0.0, Color(0.5, 6.0 / 16.0, 1.0, 0.0), 1.0, 0.0, 0.0],
+		[wl.DUCK, 0.35, 0.1, Color(0.5, 7.0 / 16.0, 1.0, 0.0), 1.0, 0.0, 0.0]]
+	var eagle := [[wl.PERCH_M, 0.0, 0.0, Color(0.5, 15.0 / 16.0, 1.0, 0.0), 1.0, 0.0, 0.0]]
 	# a perch and a mackerel, a little way up off the grass, mid-stroke
 	var fishes := [
 		[wl.FISH, -0.22, 0.0, Color(0.3, 2.0 / 8.0, 0.015, 0.0), 1.2, 0.0, 0.0],
@@ -325,7 +336,9 @@ func _lineup(world, wl, cam: Camera3D, out: String) -> void:
 		["deer", big, -5.2, 3.4, 1.25, -4.9, 0.9], ["coyote", big, -1.4, 2.2, 0.65, -1.4, 0.45],
 		["bear", big, 2.3, 4.6, 1.0, 2.3, 0.7], ["hare", small, -0.75, 1.3, 0.3, -0.75, 0.18],
 		["birds", small, 0.4, 1.2, 0.22, 0.4, 0.06], ["fish", fishes, 0.0, 0.75, 0.3, 0.0, 0.25],
-		["duck", small, 1.45, 1.0, 0.25, 1.4, 0.1], ["dolphin", sea, 0.0, 3.6, 0.9, 0.0, 0.6]]
+		["duck", small, 1.45, 1.0, 0.25, 1.4, 0.1], ["dolphin", sea, 0.0, 3.6, 0.9, 0.0, 0.6],
+		["garden", garden, 0.0, 1.5, 0.35, 0.0, 0.1], ["mallards", mallards, 0.0, 1.9, 0.5, 0.0, 0.1],
+		["eagle", eagle, 0.0, 2.0, 0.75, 0.0, 0.4]]
 	var only := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--wl-shots="):

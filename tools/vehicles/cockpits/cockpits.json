@@ -1,0 +1,15 @@
+{
+	"truck": {"turn": -1, "width": 2.3, "stretch": [1, 1.4, 1], "at": [0.52, -0.35, -0.72], "picture": 2048},
+	"car": {"turn": -1, "width": 1.6, "stretch": [1, 1.12, 1], "at": [0.36, -0.14, -0.72], "picture": 2048},
+	"tank": {"turn": -1, "width": 2.0, "stretch": [1, 1.2, 0.5], "at": [0, -0.25, -0.52], "picture": 2048},
+	"attack": {"turn": -1, "width": 1.12, "stretch": [1, 1.08, 1], "at": [0, -0.15, -0.6], "picture": 2048},
+	"lift": {"turn": -1, "width": 2.1, "stretch": [1, 1.1, 1], "at": [0.5, -0.25, -0.75], "picture": 2048},
+	"boat": {"turn": -1, "width": 1.5, "stretch": [1, 1, 0.9], "at": [0, -0.62, -0.95], "picture": 2048},
+	"wheel": {"turn": -1, "width": 0.4, "at": [0, 0, 0], "picture": 1024},
+	"bar": {"turn": -1, "width": 0.62, "at": [0, -0.16, 0], "picture": 1024},
+	"stick": {"turn": -1, "width": 0.11, "at": [0, -0.13, 0], "picture": 1024},
+	"truck_door": {"turn": -1, "width": 1, "at": [0, 0, 0], "picture": 1024},
+	"car_door": {"turn": -1, "width": 1, "at": [0, 0, 0], "picture": 1024},
+	"tank_side": {"turn": -1, "width": 1, "at": [0, 0, 0], "picture": 1024},
+	"heli_side": {"turn": -1, "width": 1, "at": [0, 0, 0], "picture": 1024}
+}

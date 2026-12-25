@@ -22,8 +22,8 @@ func destroyed() -> void:
 		v.world.battle.vehicle_destroyed(v)
 	# the squad whose man knocked it out learns from it
 	if v.hit_by.size() > 3 and int(v.hit_by[1]) != v.team and int(v.hit_by[3]) > 0:
-		var killer := v.world.entity(int(v.hit_by[3]))
-		if killer is Soldier and killer.squad != null:
+		var killer := v.world.entity(int(v.hit_by[3])) as Soldier
+		if killer and killer.squad != null:
 			Veterancy.gain(killer.squad, Veterancy.XP_VEHICLE)
 	if is_instance_valid(v.sling_cargo) and not v.sling_cargo.gone:
 		var load_v := v.sling_cargo
@@ -117,7 +117,7 @@ func wreck_out(hard := 0.0) -> void:
 	_bail_out(-v.hp)
 	var w := v.world
 	v.world.despawn(v)
-	var wst := w.spawn("structure", props)
+	var wst := w.spawn("structure", props) as Structure
 	if props.has("toss"):
 		w.get_tree().create_timer(3.0).timeout.connect(wst.finish_toss)
 
@@ -174,11 +174,11 @@ func toss_class() -> Array:
 func _toss_plan(p: Vector3, y: float) -> Array:
 	var v := _v
 	var rng := v.world.rng
-	if v._last_blast.is_empty() or v.world.time - float(v._last_blast[2]) > 0.6:
+	if v.last_blast.is_empty() or v.world.time - float(v.last_blast[2]) > 0.6:
 		return [p, y, Vector2(rng.randf_range(-0.03, 0.03), rng.randf_range(-0.04, 0.04)), Vector3.ZERO, Vector3.ZERO]
 	var cls := toss_class()
-	var bp: Vector3 = v._last_blast[0]
-	var bsize: float = v._last_blast[1]
+	var bp: Vector3 = v.last_blast[0]
+	var bsize: float = v.last_blast[1]
 	var away := Defs.flat(p - bp)
 	var dist := away.length()
 	away = away.normalized() if dist > 0.1 else Defs.dir_of(rng.randf() * TAU)

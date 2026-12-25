@@ -74,7 +74,7 @@ func _ready() -> void:
 	elif sample_pose == "prone":
 		load(MIXAMO_CLIPS_PATH).install(soldier)
 		var clip := "mixamo_transition__Rifle_Kneel_To_Prone"
-		soldier.native_player.play(clip)
+		soldier.play_native(clip)
 		soldier.native_player.seek(1.9, true)
 		soldier._native_clip = clip
 		soldier.pose_native(0.0, clip)
@@ -208,6 +208,9 @@ func _physics_process(dt: float) -> void:
 					wall_penetration = penetration
 					wall_part = str(rag.bodies.find_key(body))
 					wall_time = time - impact_at
+		# (the skin is posed once a frame: pose it on this step's bodies to measure it)
+		rag._moved = true
+		rag.draw()
 		for index in bone_lengths.size():
 			if index == int(soldier.bones["Hips"]): continue
 			var stretch := absf(soldier.skeleton.get_bone_pose_position(index).length() - bone_lengths[index])

@@ -6,8 +6,6 @@ func _ready() -> void:
 		await check_track_normals()
 		print("TRACK_NORMALS passed")
 		Sfx._ensure()
-		while Music._task >= 0:
-			await get_tree().process_frame
 		TestRun.quit(get_tree())
 		return
 	check_release_forest_atlas()
@@ -43,7 +41,8 @@ func _ready() -> void:
 	# (the wear map, the battle scars and the farmland's fields are Forward+ only,
 	# behind CURRENT_RENDERER: the browser's renderer has no texture unit to spare for them;
 	# the decal atlas's slot is the browser's only, and nothing reads it: ShaderBudget.DECAL_SLOT)
-	var wear := Atmosphere.GROUND_SHADER.count("uniform sampler2D ground_wear") + Atmosphere.GROUND_SHADER.count("uniform sampler2DArray battle_scars") + Atmosphere.GROUND_SHADER.count("uniform sampler2D field_map") + Atmosphere.GROUND_SHADER.count("uniform sampler2D %s" % ShaderBudget.DECAL_SLOT_NAME)
+	# (the colour cache's textures are only compiled in behind GROUND_CACHE)
+	var wear := Atmosphere.GROUND_SHADER.count("uniform sampler2DArray ground_cache_") + Atmosphere.GROUND_SHADER.count("uniform sampler2D ground_wear") + Atmosphere.GROUND_SHADER.count("uniform sampler2DArray battle_scars") + Atmosphere.GROUND_SHADER.count("uniform sampler2D field_map") + Atmosphere.GROUND_SHADER.count("uniform sampler2D %s" % ShaderBudget.DECAL_SLOT_NAME)
 	assert(Atmosphere.GROUND_SHADER.count("uniform sampler") - wear == 12, "Beach detail must reuse the existing terrain sampler budget")
 	var Asphalt: Texture2D = preload("res://assets/town/road_damaged_clean_surface.png")
 	var original := Image.new()
@@ -68,8 +67,6 @@ func _ready() -> void:
 		await check_batched_tints()
 	print("TERRAIN_MATERIALS passed")
 	Sfx._ensure()
-	while Music._task >= 0:
-		await get_tree().process_frame
 	get_tree().quit()
 
 

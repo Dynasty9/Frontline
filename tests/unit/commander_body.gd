@@ -1,4 +1,4 @@
-extends UnitTest
+extends "res://tests/lib/input_test.gd"
 ## A player's commander: which way his hands push him and where the mark
 ## says his canopy lands him (Paradrop flies him down: tests/commander.test.mjs),
 ## how his feet take him over ground that lets him and along what
@@ -174,7 +174,8 @@ func test_the_characters_arms_hold_the_rifle() -> void:
 	var real := FirstPersonArms.baked(self)
 	if real.is_empty():
 		return  # (no infantry pack in this build: the simple hands, checked above)
-	check((real["arms"] as ArrayMesh).get_surface_count() > 0, "the arms baked")
+	for arm: String in ["right_arm", "right_fist", "left_fist", "support_arm"]:
+		check((real[arm] as ArrayMesh).get_surface_count() > 0, "the %s baked" % arm)
 	var support: Vector3 = real["support"]
 	check(support.z < -0.2 and support.z > -0.4, "the other hand forward on the handguard (%s)" % support)
 	var cam := Camera3D.new()
@@ -184,21 +185,27 @@ func test_the_characters_arms_hold_the_rifle() -> void:
 	for weapon: String in ["rifle", "ak"]:
 		var h := CommanderHands.make(0, weapon, null, self)
 		cam.add_child(h)
-		check(h.gun.get_node_or_null(^"Arms") != null, "%s: the character's arms on it" % weapon)
+		check(h.gun.get_node_or_null(^"RightArm") != null and h.support != null, "%s: the character's arms on it" % weapon)
+		var right: Node3D = h.gun.get_node(^"RightArm")
 		h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 		var sight := h.rig.transform * h.gun.transform * Vector3(0.0, h.sight_y, 0.0)
 		near(sight.y, 0.0, 0.002, "%s aimed: the sight on the line of the eye" % weapon)
 		# where the sleeves were cut (at the elbows) must be off the picture,
 		# on a wide screen, in every way he holds it
-		var cut: Array[Vector3] = real["cut_ends"]
-		check(not cut.is_empty(), "%s: the sleeves' cut ends are known" % weapon)
+		var cut_right: Array[Vector3] = real["cut_ends"]["right_arm"]
+		var cut_support: Array[Vector3] = real["cut_ends"]["support_arm"]
+		check(not cut_right.is_empty() and not cut_support.is_empty(), "%s: the sleeves' cut ends are known" % weapon)
 		for pose: Array in [["at the hip", 0.0, 0.0, -1.0, 0.0], ["aimed", 1.0, 0.0, -1.0, 0.0], ["sprinting", 0.0, 1.0, -1.0, 0.0],
-				["reloading", 0.0, 0.0, 0.5, 0.0], ["with the butt", 0.0, 0.0, -1.0, 1.0]]:
+				["reloading", 0.0, 0.0, 0.1, 0.0], ["reloading", 0.0, 0.0, 0.18, 0.0], ["reloading", 0.0, 0.0, 0.26, 0.0], ["reloading", 0.0, 0.0, 0.5, 0.0],
+				["reloading", 0.0, 0.0, 0.6, 0.0], ["reloading", 0.0, 0.0, 0.7, 0.0], ["reloading", 0.0, 0.0, 0.8, 0.0], ["reloading", 0.0, 0.0, 0.86, 0.0], ["reloading", 0.0, 0.0, 0.9, 0.0], ["reloading", 0.0, 0.0, 0.95, 0.0],
+				["with the butt", 0.0, 0.0, -1.0, 1.0]]:
 			h.jab = pose[4]
 			h.pose(1.0, pose[1], pose[2], pose[3], 0.0, 0.0, Vector2.ZERO)
 			var xf := cam.global_transform.affine_inverse() * h.gun.global_transform
-			var into := _into_picture(cut, xf, 62.0 * lerpf(1.0, 0.62, pose[1]), 16.0 / 9.0)
-			check(into <= -0.03, "%s %s: the sleeves' cut ends are out of the picture (%.2f in)" % [weapon, pose[0], into])
+			for wide: float in [62.0, 78.0]:  # (the default field of view, and a wide one)
+				var fov := wide * lerpf(1.0, 0.62, pose[1])
+				var into := maxf(_into_picture(cut_right, xf * right.transform, fov, 16.0 / 9.0), _into_picture(cut_support, xf * h.support.transform, fov, 16.0 / 9.0))
+				check(into <= -0.03, "%s %s: the sleeves' cut ends are out of the picture (%.2f in at %.0f degrees, reload %.2f)" % [weapon, pose[0], into, wide, pose[3]])
 		h.jab = 0.0
 		h.free()
 	cam.free()
@@ -216,6 +223,23 @@ func _into_picture(points: Array[Vector3], xf: Transform3D, fov: float, aspect: 
 			continue  # behind the near plane
 		most = maxf(most, 1.0 - maxf(absf(c.y / -c.z) / half, absf(c.x / -c.z) / (half * aspect)))
 	return most
+
+
+## His soldier says how far through the change he is ten times a second; his
+## hands move every frame, never back, and stay with him.
+func test_the_magazine_change_runs_smoothly() -> void:
+	var now := -1.0
+	var most := 0.0
+	for frame in range(1, 110):
+		var u := frame / 120.0
+		var before := now
+		now = CommanderView.reload_after(now, floorf(u * 20.0) / 20.0, 1.0 / 120.0)
+		if before >= 0.0:
+			check(now > before, "frame %d: his hands move on" % frame)
+			most = maxf(most, now - before)
+		near(now, u, 0.06, "frame %d: with him" % frame)
+	check(most < 0.02, "no jumps (%.3f)" % most)
+	eq(CommanderView.reload_after(now, 1.0, 0.01), -1.0, "and done when he is")
 
 
 ## Shot from his right, his head is knocked to the left (turned and tilted
@@ -284,24 +308,6 @@ func test_the_keyboard_is_his_hands() -> void:
 	near(c.throttle, 0.0, 0.001, "let go: still")
 	cv.pilot.free()
 	cv.free()
-
-
-static func _key_ev(code: int, down: bool) -> void:
-	var e := InputEventKey.new()
-	e.keycode = code as Key
-	e.physical_keycode = code as Key
-	e.pressed = down
-	Input.parse_input_event(e)
-	Input.flush_buffered_events()
-
-
-static func _mouse_ev(button: MouseButton, down: bool) -> void:
-	var e := InputEventMouseButton.new()
-	e.button_index = button
-	e.pressed = down
-	e.button_mask = (1 << (button - 1)) if down else 0
-	Input.parse_input_event(e)
-	Input.flush_buffered_events()
 
 
 ## The butt of his rifle reaches the nearest enemy in arm's reach in front of

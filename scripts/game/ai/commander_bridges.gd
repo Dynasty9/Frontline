@@ -259,29 +259,48 @@ func _way_open(front: Structure, goal: Vector3) -> bool:
 ## The narrowest water near the FOB, the crossing that leads most nearly
 ## towards the goal: [position, yaw] of a field bridge there, or [] if
 ## there's nowhere to put one.
+##
+## A spot's score is its distance to the goal plus twice its span, so the
+## distance alone is the least it can score. Trying the spots nearest the goal
+## first, the search stops once none left could beat the best found, rather
+## than working out the narrowest way across at every spot round the FOB (with
+## the walk across each, 30 ms in one tick). A tie goes to the spot met first
+## ring by ring, as it always has.
 func _crossing_site(front: Structure, goal: Vector3) -> Array:
-	var best := Vector3.INF
-	var best_yaw := 0.0
-	var best_score := INF
+	var spots: Array[Vector3] = []
+	var gaps: Array[float] = []
 	var r := 24.0
 	while r < Defs.FOB_EXPAND_RADIUS + 30.0:
 		for k in 24:
 			var p := front.position + Defs.dir_of(k * TAU / 24.0) * r
 			if world.terrain.base[world.terrain.idx_of(p)] != TerrainMap.WATER:
 				continue  # (from the deep water out: a span from the shallows runs along the bank)
-			var y := BuildSites.field_bridge_yaw(world, p)
-			if y == INF or world.placement_error(team, "field_bridge", p, y) != "":
-				continue
-			var sp := BuildSites.field_bridge_span(world, p, y)
-			var score := Defs.flat(goal - p).length() + float(sp[1]) * 2.0
-			if score < best_score:
-				best_score = score
-				best = p
-				best_yaw = y
+			spots.append(p)
+			gaps.append(Defs.flat(goal - p).length())
 		r += 12.0
-	if best == Vector3.INF:
+	var order: Array[int] = []
+	for i in spots.size():
+		order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool: return gaps[a] < gaps[b] or (gaps[a] == gaps[b] and a < b))
+	var best_i := -1
+	var best_yaw := 0.0
+	var best_score := INF
+	for i: int in order:
+		if gaps[i] > best_score:
+			break  # (a span only adds to that: nothing further off can do better)
+		var p := spots[i]
+		var y := BuildSites.field_bridge_yaw(world, p)
+		if y == INF or world.placement_error(team, "field_bridge", p, y) != "":
+			continue
+		var sp := BuildSites.field_bridge_span(world, p, y)
+		var score := Defs.flat(goal - p).length() + float(sp[1]) * 2.0
+		if score < best_score or (score == best_score and i < best_i):
+			best_score = score
+			best_i = i
+			best_yaw = y
+	if best_i < 0:
 		return []
-	return [best, best_yaw]
+	return [spots[best_i], best_yaw]
 
 
 ## What a way to the enemy runs between, and the bridges as they stand:
@@ -299,9 +318,10 @@ func _nearest_free(engs: Array, p: Vector3, reach: float) -> Squad:
 	var best: Squad = null
 	var bd := reach
 	for sq: Squad in engs:
-		if is_instance_valid(sq.build_target) and not sq.build_target.gone \
-				and (sq.build_target.needs_work() or blowing(sq)):
-			continue
+		if is_instance_valid(sq.build_target) and not sq.build_target.gone:
+			var job := sq.build_target as Structure
+			if (job != null and job.needs_work()) or blowing(sq):
+				continue
 		var d := Defs.flat(sq.centroid() - p).length()
 		if d < bd:
 			bd = d

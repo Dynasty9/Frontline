@@ -274,12 +274,6 @@ static func dress(post: Structure, rk: BuildingKit, wc: Color, rng: RandomNumber
 ## galvanised side rails with rungs between, the black cables laid in it,
 ## on stands of strut every metre or so whose feet sit on pads, not through
 ## the membrane.
-
-
-## A ladder cable tray along the roof from `a` to `b` (on the deck, level):
-## galvanised side rails with rungs between, the black cables laid in it,
-## on stands of strut every metre or so whose feet sit on pads, not through
-## the membrane.
 static func tray(k: BuildingKit, a: Vector3, b: Vector3) -> void:
 	var ln := a.distance_to(b)
 	var galv := Color(0.56, 0.57, 0.55)

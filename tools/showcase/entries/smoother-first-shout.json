@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-first-shout.md",
+  "summary": "Hud._ready asks UiKit.load_faces for every typeface a battle writes in, so none is looked up among the system's fonts in the middle of a frame; UiKit._system sets a font's names last, so each face is looked up and opened once rather than two or three times.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A shorter pause with nothing else to see on screen: shown by paired battles (in the pull request) and tests/unit/battle_fonts.gd.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

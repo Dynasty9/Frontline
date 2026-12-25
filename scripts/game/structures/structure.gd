@@ -43,7 +43,15 @@ var anc_n := PackedVector3Array()
 var anc_h := PackedFloat32Array()
 var anc_k := PackedByteArray()
 var nav_cells: Array = []
-var hash_cells: Array = []
+## The cells of the world's index it's listed in (World._shash_add), x by x.
+## Whoever lists it or takes it off says so here, so the native copy of the
+## index that StructureSearch asks always holds the same.
+var hash_cells: Array = []:
+	set(cells):
+		var was := hash_cells
+		hash_cells = cells
+		if world != null and world.combat != null and world.combat.standing != null:
+			StructureSearch.refile(world.combat.standing, self, was)
 var body: StaticBody3D
 var model: Node3D
 var view_active := true
@@ -204,6 +212,7 @@ func is_player_building() -> bool:
 
 
 func apply_props(d: Dictionary) -> void:
+	var was_built := built
 	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
 	var light := d.has("burnt") or d.has("door") or d.has("pos") or d.has("yaw") or d.has("size") or d.has("variant") or d.has("toss")
 	if light:
@@ -286,15 +295,17 @@ func apply_props(d: Dictionary) -> void:
 		_toss_received_ms = Time.get_ticks_msec()
 		toss = d.toss
 		if toss != null and model:
-			_start_toss()
+			StructureRuin.start_toss(self)
 	if not srv and not parts.is_empty() and (d.has("toss") or d.has("built")):
 		_compute_cover_pts()  # thrown somewhere else, or finished: its fighting positions moved
+	if built and not was_built:
+		_construction_changed()
 	if skind == StructureKind.TRENCH and not parts.is_empty():
 		_trench_changed(old_depth)
 	if skind == StructureKind.BRIDGE and (d.has("built") or d.has("progress")):
-		_bridge_check()
+		StructureBridges.bridge_check(self)
 	if skind == StructureKind.STONE_FORD and d.has("built"):
-		_ford_check()
+		StructureBridges.ford_check(self)
 	if d.has("burnt"):
 		var was := burnt
 		burnt = d.burnt
@@ -303,8 +314,8 @@ func apply_props(d: Dictionary) -> void:
 	if d.has("dark"):
 		var was_dark := dark
 		dark = d.dark
-		if dark and not was_dark and model and _lit_glass:
-			_rebuild_model()  # the same walls with the lamps out
+		if dark and not was_dark:
+			_lamps_out()
 	if d.has("holes"):
 		holes = d.holes
 		if model:
@@ -396,9 +407,9 @@ func on_spawned() -> void:
 			supply = CACHE_STOCK
 	_compute_cover_pts()  # every peer: the move preview shows the same spots
 	if skind == StructureKind.BRIDGE:
-		_bridge_stage = _stage_of_bridge()
-		_sync_deck()
-	_ford_check()
+		_bridge_stage = StructureBridges.stage_of_bridge(self)
+		StructureBridges.sync_deck(self)
+	StructureBridges.ford_check(self)
 	if world.has_view:
 		if defer_view:
 			view_active = false
@@ -450,7 +461,7 @@ func set_view_active(value: bool) -> void:
 		_update_visual()
 		_apply_tilt()
 		if toss != null and Time.get_ticks_msec() - _toss_received_ms < 2000:
-			_start_toss()
+			StructureRuin.start_toss(self)
 		_burn_view()
 		if World.load_prof:
 			World.lacc("model: structure " + skind, stamp)
@@ -461,6 +472,8 @@ func set_view_active(value: bool) -> void:
 		_update_wreck_soot()
 	if model:
 		model.visible = value
+	if _scaffold:
+		_scaffold.visible = value
 	if not srv and body:
 		body.collision_layer = Defs.L_COVER if value else 0
 	if is_instance_valid(_fire_fx):
@@ -800,7 +813,7 @@ func queue_fire(pos: Vector3, kind: String, peer: int, fm: Dictionary = {}) -> v
 	gunner.say("Fire mission, %s! Rounds out!" % {"smoke": "smoke", "illum": "illum"}.get(kind, "HE"), true)
 	# (a mission goes ahead of whatever the crew were looking for on their own)
 	gunner.mortar_cd = minf(gunner.mortar_cd, world.time)
-	gunner._pit_aim = Vector3.INF
+	gunner.pit_aim = Vector3.INF
 
 
 func front_dir() -> Vector3:
@@ -878,7 +891,7 @@ func take_damage(amount: float, _source: Variant = null) -> void:
 		world.send_msg(team, "alert", "%s is under attack at %s!" % [display_name(), Defs.grid_ref(position)], position)
 	if hp <= 0.0:
 		hp = 0.0
-		_destroyed()
+		StructureRuin.destroyed(self)
 	elif skind == StructureKind.WRECK:
 		_batter_hit()
 	elif skind == StructureKind.CAR and burn <= 0.0 and hp < max_hp * 0.5 and world.fires and world.rng.randf() < 0.35:
@@ -890,7 +903,7 @@ func take_damage(amount: float, _source: Variant = null) -> void:
 			world.stat("building_hit_fire")
 
 
-# --- shell holes -------------------------------------------------------------------
+# --- holes, doors, roofs and wrecks (a building coming apart: StructureRuin) -------
 #
 # A rocket, a shell or a heavy grenade that bursts on a house wall without
 # bringing it down punches a hole through it, as big as the blast was heavy:
@@ -908,47 +921,7 @@ const MAX_HOLES := 4
 
 ## (server) A blast at `p` that did `amount` holes this wall or roof.
 func _hole_at(p: Vector3, amount: float) -> void:
-	var l := Basis(Vector3.UP, -yaw) * (p - position)
-	var r: float
-	var at: Vector2
-	if skind == StructureKind.ROOF:
-		# (a burst inside the house: the round came down through the roof
-		# over it; a church's slate on its great trusses takes more than that)
-		if absf(l.x) > size.x * 0.5 or absf(l.z) > size.z * 0.5 or BuildingMaterials.house(variant / 2) == "church":
-			return
-		r = clampf(0.25 + amount / 400.0, 0.4, 1.1)
-		at = Vector2(clampf(l.x, -size.x * 0.5 + r, size.x * 0.5 - r), clampf(l.z, -size.z * 0.5 + r, size.z * 0.5 - r))
-	else:
-		if absf(l.z) > 1.3 or absf(l.x) > size.x * 0.5 + 0.3:
-			return  # (it burst off its end, or against the wall at right angles to it)
-		r = clampf(0.12 + amount / 450.0, 0.22, 0.7)
-		var half := size.x * 0.5 - r - 0.1
-		if half <= 0.0:
-			return
-		at = Vector2(clampf(l.x, -half, half), clampf(l.y, r + 0.3, 3.0 - r - 0.15))
-		# (a round through the window or the door leaves no hole: it went in)
-		for g: Rect2 in _openings():
-			if g.grow(r * 0.5).has_point(at):
-				return
-	# torn wider where it's holed already
-	var near := -1
-	for i in holes.size():
-		var h := holes[i]
-		if Vector2(h.x, h.y).distance_to(at) < (h.z + r) * 0.8:
-			near = i
-			break
-	if near < 0 and holes.size() >= MAX_HOLES:
-		return
-	if near >= 0:
-		var h := holes[near]
-		holes[near] = Vector3(h.x, h.y, minf(h.z + r * 0.5, 1.4 if skind == StructureKind.ROOF else 0.95))
-	else:
-		holes.append(Vector3(at.x, at.y, r))
-	net_dirty = true
-	world.push_props(self, {"holes": holes})
-	world.stat("wall_holed")
-	if world.has_view and model:
-		_draw_holes()
+	StructureRuin.hole_at(self, p, amount)
 
 
 ## (view) Its shell holes, as decals (Vfx.hole_texture): through both a
@@ -1001,17 +974,7 @@ static func _mark_layer(n: Node) -> void:
 
 
 func smash(_by: Variant) -> void:
-	if indestructible or not smashable or gone:
-		return
-	world.fx_event([Fx.DEBRIS, position + Vector3(0, 0.8, 0), _main_color(), 8])
-	world.fx_event([Fx.SOUND, "thud", position])
-	if skind == StructureKind.HOUSE_WALL:
-		house_dark()
-		_bring_down_floors(true)
-		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": Vector3(size.x * 0.8, _rubble_of(), 1.2)})
-	if skind == StructureKind.TREE:
-		world.fx_event([Fx.TREE_FALL, position, Defs.yaw_of(Defs.flat(position - _by.position)), eid, variant])
-	world.despawn(self)
+	StructureRuin.smash(self, _by)
 
 
 ## What a heap of rubble this leaves keeps of what it was built of, in its
@@ -1325,24 +1288,7 @@ func _level_debris() -> void:
 
 
 func _batter_hit() -> void:
-	var stage := 2 if hp < max_hp * 0.35 else (1 if hp < max_hp * 0.7 else 0)
-	if stage <= batter:
-		return
-	var d := {"batter": stage, "batter_t": world.time}
-	apply_props(d)
-	world.push_props(self, d)
-	world.fx_event([Fx.DEBRIS, position + Vector3(0, maxf(size.y, 1.2) * 0.6, 0), Color(0.13, 0.12, 0.11), 12 if stage == 1 else 18])
-	world.stat("wreck_battered")
-
-
-## (server) Hit once too often: what's left of the hull is blown apart and
-## scattered, and nothing stands there now.
-func _obliterate() -> void:
-	var half := Vector3(size.x, maxf(size.y, 1.2), size.z) * 0.5
-	world.fx_event([Fx.DEBRIS, position + Vector3(0, half.y, 0), Color(0.14, 0.13, 0.12), 30])
-	world.fx_event([Fx.COLLAPSE, position + Vector3(0, half.y * 0.6, 0), half, yaw, Color(0.3, 0.28, 0.25)])
-	world.stat("wreck_obliterated")
-	world.despawn(self)
+	StructureRuin.batter_hit(self)
 
 
 ## (view) Breaks the model up as far as `batter` says (see _batter_hit): each
@@ -1419,180 +1365,36 @@ func _update_turret_pose() -> void:
 	_loose_turret.transform = pose
 
 
-## The clients fly the model from where it was to where it is now.
-func _start_toss() -> void:
-	if toss == null or model == null or world.phys == null:
-		return
-	var tz: Array = toss
-	var from_xf := Transform3D(Basis(Vector3.UP, float(tz[1])), tz[0])
-	var mass: float = (float(Defs.VEHICLES[vk].get("mass", [2500.0, 16000.0, 42000.0][int(Defs.VEHICLES[vk].get("weight", 1))])) if Defs.VEHICLES.has(vk) else 2500.0) if skind != StructureKind.CRATES else 300.0
-	world.phys.toss(self, model, from_xf, tz[2], tz[3], Vector3(size.x, maxf(size.y, 0.8), size.z), mass)
-
-
 ## A big blast close by throws a car or a stack of crates across the ground:
 ## it lands somewhere else, maybe on its side or its roof, and the cover it gave
 ## goes with it.
 func toss_from(bp: Vector3, bsize: float) -> void:
-	if gone or not srv or not skind in [StructureKind.CAR, StructureKind.CRATES]:
-		return
-	var rng := world.rng
-	var away := Defs.flat(position - bp)
-	var dist := away.length()
-	away = away.normalized() if dist > 0.1 else Defs.dir_of(rng.randf() * TAU)
-	var pw := clampf(bsize * (1.0 - dist / (4.0 + bsize * 3.0)) / 2.6, 0.0, 1.0)
-	if pw < 0.15:
-		return
-	var light := skind == StructureKind.CRATES
-	var up := lerpf(3.0, 9.0 if light else 7.0, pw)
-	var out := lerpf(2.0, 7.0 if light else 5.0, pw)
-	var t_air := 2.0 * up / 19.6
-	var dest := position + away * out * t_air
-	if not Defs.in_map(dest, 4.0) or not world.nav.walkable(dest):
-		return
-	var old_p := position
-	var old_y := yaw
-	var pitch := rng.randf_range(-0.08, 0.08)
-	var roll := rng.randf_range(-0.08, 0.08)
-	var r := rng.randf()
-	if r < 0.35 * pw:
-		roll = PI
-	elif r < 0.7 * pw:
-		roll = PI * 0.5 * (1.0 if rng.randf() < 0.5 else -1.0)
-	var dyaw := rng.randf_range(-1.3, 1.3) * pw
-	world.nav.remove_structure(self)
-	world.terrain.structure_changed(self, false)
-	world._shash_remove(self)
-	position = Vector3(dest.x, 0.0, dest.z)
-	yaw = old_y + dyaw
-	rotation.y = yaw
-	tilt = Vector2(pitch, roll)
-	world._shash_add(self)
-	world.nav.add_structure(self)
-	world.terrain.structure_changed(self, true)
-	_compute_cover_pts()
-	var axis := away.cross(Vector3.UP).normalized()
-	var spin := -axis * (absf(roll) + 1.0) / maxf(t_air, 0.35) + Vector3.UP * dyaw / maxf(t_air, 0.35)
-	toss = [old_p, old_y, away * out + Vector3.UP * up, spin]
-	world.push_props(self, {"pos": position, "yaw": yaw, "tilt": tilt, "toss": toss})
-	if world.has_view:
-		_apply_tilt()
-		_start_toss()
-	world.get_tree().create_timer(3.0).timeout.connect(finish_toss)
+	StructureRuin.toss_from(self, bp, bsize)
 
 
 func finish_toss() -> void:
-	# A bound callback disconnects if its wreck or the preview is freed early.
-	if not gone:
-		toss = null
-		world.push_props(self, {"toss": null})
-
-
-## Destroyed. quiet: it burnt away (the fire's own collapse is the effect, no
-## blast debris or rubble).
-func _destroyed(quiet := false) -> void:
-	if world.battle and team >= 0 and is_player_building():
-		world.battle.building_destroyed(self)
-	match skind:
-		StructureKind.FOB:
-			wrecked = true
-			net_dirty = true
-			world.send_msg(team, "alert", "FOB %s has been wrecked! Repair it with engineers." % sname, position)
-			world.rules.on_fob_changed(team)
-			return
-		StructureKind.TUNNEL:
-			for s: Variant in inside:
-				if is_instance_valid(s) and not s.gone:
-					s.unhide(position + Vector3(world.rng.randf_range(-2, 2), 0, world.rng.randf_range(-2, 2)))
-			inside.clear()
-		StructureKind.MG_NEST, StructureKind.WATCHTOWER:
-			if gunner and not gunner.gone:
-				gunner.release_mount()
-		StructureKind.CHURCH, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR:
-			Vantage.fall_all(self)
-		StructureKind.AMMO_CACHE:
-			_cook_off()
-		StructureKind.BRIDGE:
-			_bridge_down()
-			return
-		StructureKind.WRECK:
-			_obliterate()
-			return
-	if skind == StructureKind.TREE:
-		# blown over, away from the blast
-		var away := Defs.flat(position - hit_from) if hit_from != Vector3.INF else Vector3.ZERO
-		var fy := Defs.yaw_of(away) if away.length() > 0.2 else world.rng.randf() * TAU
-		world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 8])
-		world.fx_event([Fx.TREE_FALL, position, fy, eid, variant])
-		world.despawn(self)
-		return
-	if skind in [StructureKind.HOUSE_WALL, StructureKind.ROOF]:
-		house_dark()  # a wall down or the roof gone: the rest of the house goes dark
-	if not quiet:
-		world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 14])
-	# (a house's walls are built in lengths of under 3 m, each one a wall that
-	# comes down in its own heap; anything else that small isn't worth one)
-	if not quiet and (size.x > 3.0 or (skind == StructureKind.HOUSE_WALL and size.x > 1.5)) and skind in [StructureKind.HOUSE_WALL, StructureKind.TALL_WALL, StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.CONCRETE_WALL, StructureKind.MEDIC_TENT, StructureKind.CHURCH]:
-		if skind != StructureKind.MEDIC_TENT:
-			# (masonry doesn't go up in a flash when it falls: it comes down in
-			# a cloud of its own dust)
-			# (a house wall's size.y names its colours: it's a storey high)
-			_collapse_dust(Vector3(size.x, 3.0 if skind == StructureKind.HOUSE_WALL else _vis_height(), size.z) * 0.5)
-		var rub := Vector3(size.x * 0.8, _rubble_of(), 1.6 if size.z < 2.0 else size.z * 0.6)
-		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": rub})
-	if team >= 0 and is_player_building():
-		world.send_msg(team, "alert", "%s destroyed at %s." % [display_name(), Defs.grid_ref(position)], position)
-	if skind == StructureKind.HOUSE_WALL:
-		_bring_down_floors()
-	world.despawn(self)
+	StructureRuin.finish_toss(self)
 
 
 ## A house wall knocked out brings down the storey drawn over it, and the
 ## roof that carries it, rather than leave them standing on air.
 func _bring_down_floors(rammed := false) -> void:
-	for st: Structure in world.structures_near(position, 16.0):
-		if st.gone or st.skind != StructureKind.ROOF:
-			continue
-		var half := Vector2(st.size.x * 0.5 + 0.3, st.size.z * 0.5 + 0.3)
-		if not Defs.point_in_obb(Vector2(position.x, position.z), Vector2(st.position.x, st.position.z), half, st.yaw):
-			continue
-		if rammed or st.size.y > BuildingStoreys.GROUND + 0.5 or st._walls_gone(half):
-			st.call_deferred("_fall_in", rammed)
+	StructureRuin.bring_down_floors(self, rammed)
 
 
 ## (server, a single storey's roof) Another of the walls under it is down:
 ## with a third of them gone it has too little left to stand on, and falls in.
-var _walls_lost := 0
-var _walls_had := 0
+var walls_lost := 0
+var walls_had := 0
 
 
 func _walls_gone(half: Vector2) -> bool:
-	if _walls_had == 0:
-		for w: Structure in world.structures_near(position, maxf(size.x, size.z)):
-			if w.skind == StructureKind.HOUSE_WALL and not w.gone and Defs.point_in_obb(Vector2(w.position.x, w.position.z), Vector2(position.x, position.z), half, yaw):
-				_walls_had += 1
-	_walls_lost += 1
-	return _walls_lost >= maxi(3, ceili(_walls_had * 0.34))
+	return StructureRuin.walls_gone(self, half)
 
 
 ## A roof (and the storey under it) falling in: the debris, and it's gone.
 func _fall_in(rammed := false) -> void:
-	if gone:
-		return
-	world.stat("storey_fell")
-	world.fx_event([Fx.DEBRIS, position + Vector3(0, size.y * 0.5, 0), _main_color(), 18])
-	if rammed:
-		world.fx_event([Fx.SOUND, "thud", position])
-	# the floors and the roof crash down inside the walls, and the dust of it
-	# all boils up out of the shell
-	_collapse_dust(Vector3(size.x * 0.5, size.y * 0.5, size.z * 0.5))
-	world.despawn(self)
-
-
-## The dust of it coming down (Fx.COLLAPSE), from the middle of the box
-## `half` (half extents) it filled.
-func _collapse_dust(half: Vector3) -> void:
-	world.stat("collapse_dust")
-	world.fx_event([Fx.COLLAPSE, position + Vector3(0, half.y, 0), half, yaw, _main_color()])
+	StructureRuin.fall_in(self, rammed)
 
 
 ## The storeys under the roof of a house that has them (its eaves above the
@@ -1638,7 +1440,7 @@ func add_work(amount: float) -> bool:
 			_complete()
 		_trench_changed(old_depth)
 		if skind == StructureKind.BRIDGE:
-			_bridge_check()
+			StructureBridges.bridge_check(self)
 		return true
 	if burn > 0.0:
 		fuel -= amount * 4.0  # engineers beat the flames out before they patch anything up
@@ -1651,7 +1453,7 @@ func add_work(amount: float) -> bool:
 		_trench_changed(old_depth)
 		if skind == StructureKind.BRIDGE:
 			if wrecked and hp >= max_hp:
-				_bridge_up()
+				StructureBridges.bridge_up(self)
 			return true
 		if skind == StructureKind.FOB and wrecked and raze > 0.0:
 			# (the rubble is cleared back as fast as the walls go up again)
@@ -1685,175 +1487,38 @@ func _complete() -> void:
 	world.push_props(self, {"built": true, "progress": 1.0})
 	world.rules.on_built(self)
 	if skind == StructureKind.BRIDGE:
-		_bridge_check()
+		StructureBridges.bridge_check(self)
 	if skind == StructureKind.STONE_FORD:
 		# (anybody's to use once it's down: nothing of it to hold or knock down)
 		team = -1
 		net_dirty = true
 		world.send_msg(-1, "info", "A stone ford is laid at %s." % Defs.grid_ref(position), position)
-		_ford_check()
+		StructureBridges.ford_check(self)
 	if world.has_view:
 		_update_visual()
 
 
-# --- stone fords ---------------------------------------------------------------------
-#
-# Engineers pave a natural ford (Defs "stone_ford"): quarry stone tipped into
-# the river where it's shallow enough to wade and graded into a firm bed, an
-# apron of it up each bank where the wheels churn. The water stays (men
-# still wade it), but nothing bogs down on the bottom any more, so vehicles
-# cross at nearly their pace on the road: the Irish bridge of a farm track,
-# or an assault force's own hard crossing. Stone tipped in the river can't be
-# blown away, so it's anybody's once it's down.
+# --- bridges and stone fords (their state: the rules are StructureBridges) ---------
 
 ## Whether this ford's bed is marked on the ground (TerrainMap.ford).
-var _ford_laid := false
-
-
-## (every peer) A finished stone ford marks the cells under it as paved, the
-## same everywhere, from its replicated place and size: the routes and the
-## going there change with them.
-func _ford_check() -> void:
-	if skind != StructureKind.STONE_FORD or _ford_laid or not built or world == null or world.terrain == null:
-		return
-	_ford_laid = true
-	var tm: TerrainMap = world.terrain
-	var cells := PackedInt32Array()
-	var ax := Vector2(cos(yaw), -sin(yaw))
-	var az := Vector2(sin(yaw), cos(yaw))
-	var hx := size.x * 0.5
-	var hz := size.z * 0.5
-	var r := Vector2(hx, hz).length() + 1.0
-	var map_h := TerrainMap.H
-	var n := TerrainMap.N
-	for z in range(maxi(0, floori(position.z - r + map_h)), mini(n - 1, floori(position.z + r + map_h)) + 1):
-		for x in range(maxi(0, floori(position.x - r + map_h)), mini(n - 1, floori(position.x + r + map_h)) + 1):
-			var d := Vector2(x - map_h + 0.5 - position.x, z - map_h + 0.5 - position.z)
-			if absf(d.dot(ax)) > hx or absf(d.dot(az)) > hz:
-				continue
-			var i := z * n + x
-			if tm.base[i] == TerrainMap.WATER:
-				continue  # (past the ford's edge: deep water stays deep)
-			tm.ford[i] = 1
-			cells.append(i)
-	tm.refresh_cells(cells)
-	tm.version += 1
-	world.stat("ford_paved")
+var ford_laid := false
 
 
 const BRIDGE_SCRATCH := 25.0
 ## The bridge's stage as its deck and model show it: 0 standing, 1 down (its
 ## middle in the river), 2 not across yet; -1 before it's spawned.
 var _bridge_stage := -1
-## The stage the water map's deck shows (_sync_deck).
-var _deck_stage := 0
-## (view) What the model shows (_bridge_look), so it's built again only when
+## The stage the water map's deck shows (StructureBridges.sync_deck).
+var deck_stage := 0
+## (view) What the model shows (StructureBridges.bridge_look), so it's built again only when
 ## that changes: down, mended, or a tenth further across.
-var _bridge_shown := -1
-
-
-func _bridge_look() -> int:
-	return _stage_of_bridge() * 100 + (10 if built else clampi(int(progress * 10.0), 0, 9))
-
-
-func _stage_of_bridge() -> int:
-	if variant == BridgeModels.QUAY:
-		return 0
-	return 2 if not built else (1 if wrecked else 0)
-
-
-## The deck on the water map made to match the bridge (on every peer). With
-## `force`, laid or lifted afresh whatever it was: once a peer has laid out its
-## water, which paints every one of the map's own bridges as standing.
-func _sync_deck(force := false) -> void:
-	if skind != StructureKind.BRIDGE or variant == BridgeModels.QUAY or world == null or world.water == null:
-		return
-	var want := _stage_of_bridge()
-	if want == _deck_stage and not force:
-		return
-	var w: WaterMap = world.water
-	if w.deck.is_empty():
-		return  # (a peer still to lay out its water: it comes back here when it has)
-	_deck_stage = want
-	var half := Vector2(size.x * 0.5, size.z * 0.5)
-	if want == 2:
-		w.set_deck(position, half, yaw, false)
-	else:
-		w.set_deck(position, half, yaw, true)
-		if want == 1:
-			w.set_deck(position, Vector2(half.x, size.z * BridgeModels.GAP), yaw, false)
-	if OS.has_environment("FL_DEBUG_BRIDGE"):
-		print("BRIDGE %s eid=%d stage=%d deck=%s t=%.1f" % ["host" if srv else "client", eid, want, deck_line(), world.time])
+var bridge_shown := -1
 
 
 ## (diagnostics, tests) The deck along the bridge's middle line, a metre at a
 ## time from its -z end: "#" where the water map has a deck, "." where not.
 func deck_line() -> String:
-	var out := ""
-	var b := Basis(Vector3.UP, yaw)
-	for i in int(size.z):
-		out += "#" if world.water.on_deck(position + b * Vector3(0, 0, i + 0.5 - size.z * 0.5)) else "."
-	return out
-
-
-## (every peer) Whatever about the bridge has changed since it was last looked
-## at: its parts (what's solid, what's cover), its deck, its model.
-func _bridge_check() -> void:
-	if _bridge_stage < 0:
-		return
-	var stage := _stage_of_bridge()
-	if stage != _bridge_stage:
-		_bridge_stage = stage
-		if world.nav:
-			world.nav.remove_structure(self)
-		_define_parts()
-		if world.nav:
-			world.nav.add_structure(self)
-		if body:
-			remove_child(body)
-			body.queue_free()
-			body = null
-		if built and (srv or (world.has_view and view_active)):
-			_make_body()
-		_sync_deck()
-		world.terrain.structure_changed(self, true)
-		_compute_cover_pts()
-		if srv and stage != 0:
-			_reroute()
-	if world.has_view and model != null and _bridge_look() != _bridge_shown:
-		_rebuild_model()
-
-
-## (server) Brought down: the middle spans drop into the river, and whatever
-## was on them goes in too.
-func _bridge_down() -> void:
-	wrecked = true
-	charge = 0.0
-	armed = false
-	net_dirty = true
-	hp = 0.0
-	world.stat("bridge_down")
-	var b := Basis(Vector3.UP, yaw)
-	var gap := size.z * BridgeModels.GAP
-	var col := BridgeModels.color_of(variant)
-	for k: float in [-0.6, 0.0, 0.6]:
-		world.fx_event([Fx.DEBRIS, position + b * Vector3(0, 0.6, k * gap), col, 14])
-	world.fx_event([Fx.COLLAPSE, position, Vector3(size.x * 0.5, 1.5, gap), yaw, col])
-	# who was on the spans that fell: the men go into the water with them (and
-	# swim for the bank: Soldier._alive), a vehicle goes to the bottom
-	var inv := b.inverse()
-	var fell := func(p: Vector3) -> bool:
-		var l := inv * (p - position)
-		return absf(l.x) < size.x * 0.5 + 0.3 and absf(l.z) < gap + 0.5
-	for s: Soldier in world.soldiers_near(position, gap + size.x):
-		if s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.DOWNED:
-			if fell.call(s.position):
-				s.take_damage(world.rng.randf_range(25.0, 60.0), null, Vector3.DOWN, "explosion")
-	for v: Vehicle in world.vehicles_near(position, gap + size.x):
-		if not v.gone and not v.is_air() and not v.is_boat() and fell.call(v.position):
-			v.into_river()
-	world.send_msg(-1, "alert", "The %s at %s is down." % [display_name().to_lower(), Defs.grid_ref(position)], position)
-	_bridge_check()
+	return StructureBridges.deck_line(self)
 
 
 ## (server) Engineers blowing the bridge: how far their charges are laid (0 to
@@ -1865,33 +1530,23 @@ var fuse_t := -1.0
 ## The charges are all set but held, wired to fire when the enemy comes (a
 ## reserved demolition: fire_charges).
 var armed := false
-## The fuse: long enough for the men who lit it to get off the spans.
-const FUSE := 10.0
-## Held charges fired from the bank: no one's out there to get clear.
-const FIRE_DELAY := 2.0
 ## (client) The bridge is rigged by our side: only the side that rigged it is
 ## told (write_state).
 var _armed_seen := false
 ## (server) How long another side's engineers have been out on the spans
 ## cutting the charges away, and when they were last looked for.
-var _cut_t := 0.0
-var _cut_look := 0.0
-## Seconds an engineer on the deck takes to find the charges and cut their
-## leads: wire and fuse cord cut with pliers, the packs levered off the
-## girders into the river.
-const CUT_TIME := 4.0
+var cut_t := 0.0
+var cut_look := 0.0
 
 
 ## Is this bridge rigged to blow by side `t`, waiting for the word?
 func armed_for(t: int) -> bool:
-	if srv:
-		return armed and charge_team == t and fuse_t < 0.0
-	return _armed_seen and t == world.local_team
+	return StructureBridges.armed_for(self, t)
 
 
 ## Can engineers blow this bridge? A standing one (a quay is the harbour wall).
 func can_demolish() -> bool:
-	return skind == StructureKind.BRIDGE and built and not wrecked and not gone and variant != BridgeModels.QUAY
+	return StructureBridges.can_demolish(self)
 
 
 ## (server) An engineer's work laying charges on the bridge. Another side's
@@ -1900,193 +1555,37 @@ func can_demolish() -> bool:
 ## enemy (`hold`): then they're armed, to fire on the word (fire_charges).
 ## True while there's more to lay.
 func add_charge(amount: float, by_team: int, hold := false) -> bool:
-	if not can_demolish() or fuse_t >= 0.0 or (armed and charge_team == by_team):
-		return false
-	if by_team != charge_team:
-		charge = 0.0
-		armed = false
-		charge_team = by_team
-	charge = minf(1.0, charge + amount / BridgeModels.charge_time(variant))
-	if charge < 1.0:
-		return true
-	if hold:
-		armed = true
-		world.stat("bridge_rigged")
-		world.send_msg(by_team, "info", "The %s at %s is rigged to blow." % [display_name().to_lower(), Defs.grid_ref(position)], position)
-		return false
-	fuse_t = FUSE
-	world.stat("bridge_charged")
-	world.send_msg(by_team, "info", "Charges set on the %s at %s. Firing in %d seconds." % [display_name().to_lower(), Defs.grid_ref(position), int(FUSE)], position)
-	return false
+	return StructureBridges.add_charge(self, amount, by_team, hold)
 
 
 ## (server) The held charges fired: the bridge goes in a moment.
 func fire_charges(by_team: int) -> bool:
-	if not armed or charge_team != by_team or fuse_t >= 0.0 or not can_demolish():
-		return false
-	armed = false
-	fuse_t = FIRE_DELAY
-	world.stat("bridge_fired")
-	return true
-
-
-## (server) The fuse burning down, and the charges going off.
-func _fuse_tick(dt: float) -> void:
-	if charge > 0.0 and charge_team >= 0:
-		_cut_tick(dt)
-	if fuse_t < 0.0:
-		return
-	if not can_demolish():
-		fuse_t = -1.0  # (brought down some other way first)
-		charge = 0.0
-		armed = false
-		return
-	fuse_t -= dt
-	if fuse_t > 0.0:
-		return
-	fuse_t = -1.0
-	charge = 0.0
-	world.stat("bridge_demolished")
-	_bridge_down()
-	# the charges on the piers under the middle spans: their blast and their
-	# splinters, for whoever was still out there
-	var b := Basis(Vector3.UP, yaw)
-	var gap := size.z * BridgeModels.GAP
-	for k: float in [-0.5, 0.5]:
-		world.combat.explode(position + b * Vector3(0, 0.3, k * gap), {"dmg": 140.0, "radius": 5.0, "size": 1.6, "team": -1})
-
-
-## (server) The other side's engineers out on a bridge with charges on it,
-## laid or being laid: they find them and cut them away, the way the men who
-## rushed the Remagen bridge went under the deck with pliers for the firing
-## leads. Anyone can see charges strapped under a deck from on it; it takes an
-## engineer to know which wire to cut. A lit fuse can be beaten the same way
-## if he's out there in time.
-func _cut_tick(dt: float) -> void:
-	_cut_look -= dt
-	if _cut_look > 0.0:
-		return
-	var step := 0.5 - _cut_look
-	_cut_look = 0.5
-	var cutter: Soldier = null
-	var inv := Basis(Vector3.UP, yaw).inverse()
-	for s: Soldier in world.soldiers_near(position, size.z * 0.5 + 2.0):
-		if s.life != Soldier.Life.ALIVE or s.team < 0 or s.team == charge_team or s.riding != null \
-				or not s.udef.get("engineer", false):
-			continue
-		var l := inv * (s.position - position)
-		if absf(l.x) < size.x * 0.5 + 0.5 and absf(l.z) < size.z * 0.5:
-			cutter = s
-			break
-	if cutter == null:
-		_cut_t = 0.0
-		return
-	_cut_t += step
-	if _cut_t < CUT_TIME:
-		return
-	var what := display_name().to_lower()
-	var at := Defs.grid_ref(position)
-	world.stat("bridge_charges_cut")
-	world.send_msg(cutter.team, "info", "Our engineers cut the charges off the %s at %s." % [what, at], position)
-	world.send_msg(charge_team, "alert", "The enemy have cut our charges on the %s at %s." % [what, at], position)
-	cutter.say("Leads cut! Bridge is safe!", true)
-	charge = 0.0
-	charge_team = -1
-	armed = false
-	fuse_t = -1.0
-	_cut_t = 0.0
+	return StructureBridges.fire_charges(self, by_team)
 
 
 ## Where an engineer lays his charges: on the deck over the middle spans, on
 ## the side he comes from.
 func charge_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
-	var b := Basis(Vector3.UP, yaw)
-	var end := 1.0 if (b * Vector3(0, 0, 1)).dot(from - position) > 0.0 else -1.0
-	var gap := size.z * BridgeModels.GAP
-	return position + b * Vector3(rng.randf_range(-0.3, 0.3) * size.x, 0, end * rng.randf_range(0.3, 0.8) * gap)
+	return StructureBridges.charge_spot(self, from, rng)
 
 
 ## Where the men who set the charges wait for them to go: up the road from the
 ## end they came from, well clear of the spans.
 func charge_cover(from: Vector3) -> Vector3:
-	var b := Basis(Vector3.UP, yaw)
-	var end := 1.0 if (b * Vector3(0, 0, 1)).dot(from - position) > 0.0 else -1.0
-	return world.nav.nearest_walkable(position + b * Vector3(0, 0, end * (size.z * 0.5 + 14.0)))
-
-
-## (server) The bridge is shut (a span down, or not up yet): everyone whose
-## route on still runs over its middle plans another now, the way a driver
-## told the bridge is out turns off for the next one, rather than driving on
-## to the brink and sitting there till he finds out for himself. (Their
-## watchdogs would get them there in the end, a few seconds stuck later.)
-func _reroute() -> void:
-	var inv := Basis(Vector3.UP, yaw).inverse()
-	var hx := size.x * 0.5 + 1.0
-	var hz := size.z * BridgeModels.GAP + 1.0
-	var over := func(pts: PackedVector3Array, from: int) -> bool:
-		for i in range(maxi(from - 1, 0), pts.size() - 1):
-			var a := inv * (pts[i] - position)
-			var d := inv * (pts[i + 1] - position) - a
-			# (the leg against the gap's box, in the bridge's own frame)
-			var t0 := 0.0
-			var t1 := 1.0
-			for ax: int in [0, 2]:
-				var lo: float = -hx if ax == 0 else -hz
-				var hi: float = -lo
-				var o: float = a[ax]
-				var dd: float = d[ax]
-				if absf(dd) < 0.0001:
-					if o < lo or o > hi:
-						t0 = 2.0
-					continue
-				var u := (lo - o) / dd
-				var v := (hi - o) / dd
-				t0 = maxf(t0, minf(u, v))
-				t1 = minf(t1, maxf(u, v))
-			if t0 <= t1:
-				return true
-		return false
-	for s: Soldier in world.soldiers:
-		if s.life != Soldier.Life.ALIVE or s.path_i >= s.path.size() or not over.call(s.path, s.path_i):
-			continue
-		world.stat("bridge_reroute")
-		var g := s.path[s.path.size() - 1]
-		s.path = PackedVector3Array()
-		s.go_to(g, s.goal_kind, s.move_mode)
-	for v: Vehicle in world.vehicles:
-		if v.gone or v.is_air() or v.is_boat() or v.path_i >= v.path.size() or not over.call(v.path, v.path_i):
-			continue
-		world.stat("bridge_reroute")
-		v.reroute()
-
-
-## (server) Mended: the spans are back across.
-func _bridge_up() -> void:
-	wrecked = false
-	hp = max_hp
-	net_dirty = true
-	world.stat("bridge_repaired")
-	world.send_msg(-1, "info", "The %s at %s is open again." % [display_name().to_lower(), Defs.grid_ref(position)], position)
-	_bridge_check()
+	return StructureBridges.charge_cover(self, from)
 
 
 ## Where an engineer works on a bridge: on the bank at the end nearest him,
 ## beside the deck (a fallen span is mended, and a new one launched, from the
 ## bank).
 func bridge_work_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
-	var b := Basis(Vector3.UP, yaw)
-	var along := b * Vector3(0, 0, 1)
-	var end := 1.0 if along.dot(from - position) > 0.0 else -1.0
-	if not built:
-		end = -1.0  # (a new bridge goes out from the bank it's launched from)
-	var p := position + b * Vector3(rng.randf_range(-0.5, 0.5) * size.x, 0, end * (size.z * 0.5 + 1.5))
-	return world.nav.nearest_walkable(p)
+	return StructureBridges.bridge_work_spot(self, from, rng)
 
 # --- simulation --------------------------------------------------------------------
 
 func sim(dt: float) -> void:
 	if skind == StructureKind.BRIDGE:
-		_fuse_tick(dt)
+		StructureBridges.fuse_tick(self, dt)
 		return
 	if (team < 0 and skind != StructureKind.TOWN) or not built:
 		return
@@ -2099,7 +1598,7 @@ func sim(dt: float) -> void:
 		StructureKind.TOWN:
 			_town_tick(dt)
 		StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.HELIPAD, StructureKind.DOCK:
-			_prod_tick(dt)
+			StructureProduction.tick(self, dt)
 		StructureKind.MEDIC_TENT:
 			_tent_tick()
 		StructureKind.MG_NEST, StructureKind.WATCHTOWER, StructureKind.HMG_NEST, StructureKind.MORTAR_PIT, StructureKind.AT_POST:
@@ -2217,7 +1716,7 @@ func _razed() -> void:
 	var old := team
 	world.stat("fob_razed")
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 18])
-	_collapse_dust(Vector3(size.x, _vis_height(), size.z) * 0.5)
+	StructureRuin.collapse_dust(self, Vector3(size.x, _vis_height(), size.z) * 0.5)
 	world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": Vector3(size.x * 0.8, 0.0, size.z * 0.6)})
 	world.despawn(self)
 	world.rules.fob_razed(self, old)
@@ -2304,122 +1803,15 @@ func _count_houses() -> void:
 
 
 func queue_item(peer: int, item: String) -> void:
-	if not built or skind == StructureKind.RESEARCH:
-		return
-	var prods: Array = Defs.BUILDINGS[skind].produces[team]
-	if not item in prods or queue.size() >= 6:
-		return
-	var def: Dictionary = Defs.SQUADS[item] if Defs.SQUADS.has(item) else Defs.VEHICLES[item]
-	var need := world.rules.tier_needed(team, item)
-	if need != "":
-		world.rules.notify(peer, team, "%s needs research first: %s." % [def.name, need])
-		return
-	if not world.rules.spend(team, position, def.cost):
-		world.rules.notify(peer, team, "Not enough supply at a nearby FOB for %s (%d)." % [def.name, def.cost])
-		return
-	world.battle.spent(peer, team, def.cost)
-	queue.append({"item": item, "t": float(def.time), "total": float(def.time), "owner": peer, "cost": def.cost})
-	_queue_changed()
+	StructureProduction.queue_item(self, peer, item)
 
 
 func queue_research(peer: int, item: String) -> void:
-	if not built or skind != StructureKind.RESEARCH or not Defs.UPGRADES.has(item):
-		return
-	var def: Dictionary = Defs.UPGRADES[item]
-	if not team in def.teams or world.rules.has_upgrade(team, item) or queue.size() >= 4:
-		return
-	for rq: Variant in Defs.requires_of(item):
-		if not world.rules.has_upgrade(team, String(rq)):
-			world.rules.notify(peer, team, "%s needs %s first." % [def.name, Defs.item_name(String(rq))])
-			return
-	for q: Variant in queue:
-		if q.item == item:
-			return
-	if not world.rules.spend(team, position, def.cost):
-		world.rules.notify(peer, team, "Not enough supply for %s (%d)." % [def.name, def.cost])
-		return
-	world.battle.spent(peer, team, def.cost)
-	queue.append({"item": item, "t": float(def.time), "total": float(def.time), "owner": peer, "cost": def.cost})
-	_queue_changed()
+	StructureProduction.queue_research(self, peer, item)
 
 
 func cancel_last(_peer: int) -> void:
-	if queue.is_empty():
-		return
-	var q: Dictionary = queue.pop_back()
-	world.rules.refund(team, position, int(q.cost))
-	world.battle.spent(int(q.owner), team, -int(q.cost))
-	_queue_changed()
-
-
-func _queue_changed() -> void:
-	queue_items = []
-	for q: Variant in queue:
-		queue_items.append(q.item)
-	net_dirty = true
-	world.push_props(self, {"queue": queue_items})
-
-
-func _prod_tick(dt: float) -> void:
-	if queue.is_empty():
-		if queue_frac != 0.0:
-			queue_frac = 0.0
-			net_dirty = true
-		return
-	var q: Dictionary = queue[0]
-	if skind != StructureKind.RESEARCH:
-		var capn := 0
-		if Defs.SQUADS.has(q.item):
-			capn = (Defs.SQUADS[q.item].members as Array).size()
-		else:
-			capn = int(Defs.VEHICLES[q.item].cap)
-		if not world.rules.has_cap(team, capn):
-			if prod_status != "cap":
-				prod_status = "cap"
-				world.rules.notify(int(q.owner), team, "Unit cap reached. Build another FOB to raise it.")
-			return
-	prod_status = ""
-	q.t -= dt
-	var f: float = 1.0 - q.t / q.total
-	if absf(f - queue_frac) > 0.02:
-		queue_frac = f
-		net_dirty = true
-	if q.t > 0.0:
-		return
-	queue.pop_front()
-	_queue_changed()
-	# (ordered by someone who has since left: whoever took over their forces
-	# gets it, and it goes back to them if they rejoin)
-	var by := int(q.owner)
-	var owner_id := world.players.acting_owner(by, team)
-	world.battle.fielded(owner_id, team, String(q.item))
-	if skind == StructureKind.RESEARCH:
-		world.rules.apply_upgrade(team, String(q.item))
-		return
-	var dest := rally if rally != Vector3.INF else exit_pos() + front_dir() * 8.0
-	if Defs.SQUADS.has(q.item):
-		world.players.hold_for(by, world.rules.spawn_squad(String(q.item), team, owner_id, exit_pos(), dest))
-	else:
-		var heli: bool = Defs.VEHICLES.has(q.item) and Defs.VEHICLES[q.item].get("air", false)
-		var spawn_at: Vector3 = position if heli else world.nav.nearest_walkable(exit_pos() + front_dir() * 2.0, true)
-		if String(Defs.VEHICLES.get(q.item, {}).get("base", "")) == "boat":
-			# off the end of the jetty
-			spawn_at = world.nav.nearest_boat(position + front_dir() * (size.z * 0.5 + 16.0), 50.0)
-			if spawn_at == Vector3.INF:
-				spawn_at = position + front_dir() * (size.z * 0.5 + 16.0)
-			dest = rally if rally != Vector3.INF else spawn_at + front_dir() * 14.0
-		var v := world.spawn("vehicle", {"vkind": q.item, "team": team, "owner": owner_id, "pos": spawn_at, "yaw": yaw})
-		if heli:
-			v.heli_home = self
-			if not v.vdef.get("supply", false):
-				v.embark_new_squad()  # a troop helicopter comes with its section aboard
-			if v.base() == "uav":
-				v.order_move(dest)
-		else:
-			v.embark_new_squad()
-			v.order_move(dest)
-		world.players.hold_for(by, v)
-	world.send_msg(team, "info", "%s ready." % Defs.item_name(String(q.item)), null)
+	StructureProduction.cancel_last(self, _peer)
 
 
 func _tent_tick() -> void:
@@ -2561,26 +1953,39 @@ func write_state(b: StreamPeerBuffer) -> void:
 
 
 func read_state(b: StreamPeerBuffer) -> void:
-	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
-	hp = b.get_u16() / 65535.0 * max_hp
-	progress = b.get_u8() / 255.0
+	var health := b.get_u16()
+	var construction := b.get_u8()
 	var t := b.get_8()
-	cap_prog = b.get_u8()
-	cap_team = b.get_8()
-	supply = b.get_u16()
+	var capture := b.get_u8()
+	var capturing_team := b.get_8()
+	var stock := b.get_u16()
 	var f := b.get_u8()
-	vis_mask = b.get_u8()
-	seen_mask = b.get_u8()
-	queue_frac = b.get_u8() / 255.0
-	inside_n = b.get_u8()
+	var visibility := b.get_u8()
+	var seen := b.get_u8()
+	var production := b.get_u8()
+	var occupants := b.get_u8()
 	var nb := b.get_u8() / 255.0
+	var town_intact := b.get_u8() / 255.0 if skind == StructureKind.TOWN else intact
+	# Completion arrives reliably on a separate channel. An unfinished
+	# snapshot for the same building can only be older, even during loading.
+	if built and (f & 1) == 0:
+		return
+	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
+	hp = health / 65535.0 * max_hp
+	progress = construction / 255.0
+	cap_prog = capture
+	cap_team = capturing_team
+	supply = stock
+	vis_mask = visibility
+	seen_mask = seen
+	queue_frac = production / 255.0
+	inside_n = occupants
 	if nb != burn:
 		if OS.has_environment("FL_DEBUG_FIRE") and (nb <= 0.0) != (burn <= 0.0):
 			print("FIRE client %s %d %s" % [skind, eid, "alight" if nb > 0.0 else "out"])
 		burn = nb
 		_burn_view()
-	if skind == StructureKind.TOWN:
-		intact = b.get_u8() / 255.0
+	intact = town_intact
 	var was_built := built
 	built = (f & 1) != 0
 	wrecked = (f & 2) != 0
@@ -2592,16 +1997,24 @@ func read_state(b: StreamPeerBuffer) -> void:
 	if t != team:
 		team = t
 		_recolor()
-	if was_built != built or not built:
+	if built != was_built:
+		_construction_changed()
+	elif not built:
 		_update_visual()
-	if built and not was_built and not srv and world.has_view and view_active:
-		_make_body()
 	_trench_changed(old_depth)
-	if built != was_built and world.terrain:
-		world.terrain.structure_changed(self, true)
 	if skind == StructureKind.BRIDGE:
-		_bridge_check()
-	_ford_check()
+		StructureBridges.bridge_check(self)
+	StructureBridges.ford_check(self)
+
+
+## Either the reliable properties or a snapshot can announce completion first.
+## The second update will already see a finished building.
+func _construction_changed() -> void:
+	_update_visual()
+	if built and not srv and world.has_view and view_active:
+		_make_body()
+	if world.terrain:
+		world.terrain.structure_changed(self, true)
 
 
 # --- visuals -----------------------------------------------------------------------
@@ -2728,7 +2141,7 @@ func burned_down() -> void:
 	var box := _fire_box()
 	world.fx_event([Fx.BURNT_OUT, to_global(box[0]), box[1], yaw])
 	world.stat("burnt_down")
-	_destroyed(true)
+	StructureRuin.destroyed(self, true)
 
 
 ## (server) Burnt out, and what's left still stands: a tree's bare black snag,
@@ -2797,9 +2210,21 @@ func go_dark() -> bool:
 	dark = true
 	net_dirty = true
 	world.push_props(self, {"dark": true})
-	if world.has_view and model and _lit_glass:
-		_rebuild_model()
+	if world.has_view:
+		_lamps_out()
 	return true
+
+
+## (view) The same walls with the lamps out, if any of them showed. A house goes
+## dark all at once and each wall of it takes a few milliseconds to build again,
+## so in a battle they wait their turn (StructureView.lamps_out).
+func _lamps_out() -> void:
+	if model == null or not _lit_glass:
+		return
+	if world and world.loaded and world.structure_view:
+		world.structure_view.lamps_out(self)
+	else:
+		_rebuild_model()
 
 
 ## Whether `p` is on this floor (or within `margin` of its edge, where its
@@ -3079,61 +2504,13 @@ var _glow_set := -1.0
 ## and arrives in _vehicle_ready. Burning out, or while the world loads, it's
 ## built at once.
 func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> void:
-	var started := Time.get_ticks_usec()
-	var look_v := VehicleModels.look(kind, vteam, vseed, is_burnt)
-	var k := VehicleModels.stocked(look_v) if look_v != "" else null
-	_made("vehicle copied", started)
-	var how := "copied"
-	if k == null:
-		if _streamed and world != null and world.loaded and world.structure_view != null:
-			# (one that can't be shared, a tractor or a van whose seed shapes more
-			# than its paint, is built over the frames too, under a key of its own
-			# that never goes into the stock: built in the frame, it was 40-95 ms.
-			# A battle's wreck too: built in the frame, each vehicle knocked out
-			# was a frame of 75-160 ms; meanwhile the vehicle she was stands in.)
-			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look_v if look_v != "" else "#%d" % eid, skind == StructureKind.WRECK)
-			how = "queued"
-			if skind == StructureKind.WRECK:
-				_borrow_hulk(int(wreck_finish.get("seed", -1)))
-		else:
-			k = VehicleModels.build(kind, vteam, vseed, is_burnt, skind == StructureKind.WRECK)
-			VehicleModels.stock(look_v, k)
-			how = "built"
-	if k != null:
-		var dressed := Time.get_ticks_usec()
-		_dress_vehicle(k)
-		_made("dressed", dressed)
-	if OS.has_environment("FL_DEBUG_MODELS"):
-		print("MODELBUILD %s %s eid=%d at %.0f,%.0f %s %.1f ms" % [skind, look_v if look_v != "" else kind, eid, position.x, position.z, how, (Time.get_ticks_usec() - started) / 1000.0])
+	StructureHulk.vehicle_model(self, kind, vteam, vseed, is_burnt)
 
 
 ## (view) The model of the vehicle a wreck was, standing in for the wreck's
 ## own while that is built over the next frames (Vehicle.model, taken from the
 ## vehicle cleared away: World.gone_entity). Freed when the wreck's arrives.
 var _stand_in: Node3D
-
-
-func _borrow_hulk(vehicle_eid: int) -> void:
-	var v := world.gone_entity(vehicle_eid) as Vehicle if vehicle_eid >= 0 else null
-	if v == null or not is_instance_valid(v.model):
-		return
-	var hulk := v.model
-	var at := v.transform * hulk.transform  # (the vehicle is out of the tree, under the world as before)
-	v.model = null
-	hulk.get_parent().remove_child(hulk)
-	world.add_child(hulk)
-	hulk.transform = at
-	hulk.visible = true
-	_stand_in = hulk
-	# (it went up a moment ago: blackened already, never her clean paint)
-	if world.fx and world.fx.vfx:
-		var burnt_v := world.fx.vfx.char_material()
-		burnt_v.set_shader_parameter("amount", 0.85)
-		burnt_v.set_shader_parameter("glow", 0.6)
-		for mi: MeshInstance3D in hulk.find_children("*", "MeshInstance3D", true, false):
-			mi.material_overlay = burnt_v
-	# (should the build be given up, the stand-in still goes)
-	world.get_tree().create_timer(4.0).timeout.connect(_drop_stand_in)
 
 
 func _drop_stand_in() -> void:
@@ -3144,56 +2521,14 @@ func _drop_stand_in() -> void:
 
 ## (view) The vehicle model built for it over the last frames (see _vehicle_model).
 func _vehicle_ready(k: VehicleModels) -> void:
-	_drop_stand_in()
-	_dress_vehicle(k)
-	# (charred while it waited: the char goes on what has arrived)
-	_char_mats.clear()
-	if _char > 0.0 or burn > 0.0:
-		_apply_char(maxf(burn, 0.0))
+	StructureHulk.vehicle_ready(self, k)
 
 
 ## The model under `model`, and a wreck laid as it fell: the turret where it
 ## stopped or knocked askew, a helicopter broken up (see WreckModel.break_up), burnt out
 ## where it lay (WreckModel.ruin).
 func _dress_vehicle(wk: VehicleModels) -> void:
-	model.add_child(wk.root)
-	if skind != StructureKind.WRECK:
-		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = eid * 7919 + variant  # (as _build_model's)
-	var blown := false
-	if wk.turret and is_finite(wreck_turret_yaw):
-		wk.pose_skirts(bent_skirts)
-		wk.turret.rotation.y = wreck_turret_yaw
-		if wk.gun_mount:
-			wk.gun_mount.rotation.x = -0.095
-		blown = turret_off
-	elif wk.turret:
-		wk.turret.rotation = Vector3(rng.randf_range(-0.12, 0.08), rng.randf_range(-1.4, 1.4), rng.randf_range(-0.08, 0.08))
-		# (an old hulk on the map: some had theirs blown off)
-		blown = turret_off or (vk == "" and rng.randf() < 0.3)
-	if not is_finite(wreck_turret_yaw):
-		wk.root.rotation.z = rng.randf_range(-0.04, 0.04)
-	if wk.engine_deck.is_finite():
-		_wreck_engine_deck = wk.root.transform * wk.engine_deck
-	if blown:
-		_burn_source = wk.root.transform * (WreckModel.in_root(wk, wk.turret).origin + Vector3(0, 0.3, 0))  # (the ammunition went up under it)
-	var lost := 0
-	var at := Time.get_ticks_usec()
-	if wk.rotor and _heli_wreck():
-		lost = WreckModel.break_up(self, wk, rng)
-	WreckModel.ruin(self, wk, rng, lost)
-	_made("ruin", at)
-	if blown:
-		at = Time.get_ticks_usec()
-		WreckModel.blow_turret(self, wk, rng)
-		_made("turret blown", at)
-	_wk = wk
-	_battered = 0
-	if batter > 0:
-		at = Time.get_ticks_usec()
-		_batter_view(false)
-		_made("battered", at)
+	StructureHulk.dress(self, wk)
 
 
 ## (view) Lays the char (and the glow of the embers in it) over the model:
@@ -3382,6 +2717,7 @@ func _vis_height() -> float:
 
 func _build_scaffold(h: float) -> void:
 	_scaffold = Node3D.new()
+	_scaffold.visible = view_active
 	add_child(_scaffold)
 	var hx := foot.x + 0.45
 	var hz := foot.y + 0.45
@@ -3595,186 +2931,6 @@ func _skinned(mesh: Mesh, sm: StandardMaterial3D, p: Vector3, rot: Vector3, scl:
 const FORT_LOD := 120.0
 
 
-## Walls of the same shape share one model. A town has some thousand house
-## and garden walls but only four or five hundred shapes of them (a length, a
-## colour, its openings, which ends it turns), and each took 5 ms to build.
-## A wall that can share is built from a key of everything its model is made
-## of (its props bar where it stands and who sees it, and its parts), its
-## weathering seeded from that key too, so two walls of a shape are the same
-## wall, stains and all; the second is a copy of the first. Walls that are
-## burnt, holed or a side's own are built as before. FL_NO_SHARE=1 (env)
-## turns it off.
-const SHARED_KINDS: Array[String] = ["house_wall", "low_wall"]
-const SHARED_MAX := 4096
-const _SHARE_LOOSE: Array[String] = ["pos", "yaw", "seen", "owner", "sname"]
-## (what isn't the model's, of what _build_model may leave changed)
-const _SHARE_OWN: Array[StringName] = [&"model", &"_bake", &"_build_started", &"_build_stages", &"_vis_cache", &"_streamed"]
-static var share_on := not OS.has_environment("FL_NO_SHARE")
-static var _shared := {}  # share key -> [the model, out of the tree, {var: what it was left}], or null: it can't be shared
-static var _share_fail := false
-
-
-## A node of the model, by the way down to it from the model, a child's place
-## among its parent's 3D children at each step (in what a shared model's build
-## left its structure holding: a copy's nodes don't keep the names, the engine
-## names an unnamed node for itself).
-class _ModelNode:
-	var steps: PackedInt32Array
-
-	func _init(s: PackedInt32Array) -> void:
-		steps = s
-
-	static func of(top: Node, n: Node) -> _ModelNode:
-		var s := PackedInt32Array()
-		while n != top:
-			var parent := n.get_parent()
-			var i := 0
-			for c in parent.get_children():
-				if c == n:
-					break
-				if c is Node3D:
-					i += 1
-			s.append(i)
-			n = parent
-		s.reverse()
-		return _ModelNode.new(s)
-
-	func find(top: Node) -> Node:
-		var n := top
-		for i in steps:
-			var k := 0
-			for c in n.get_children():
-				if c is Node3D:
-					if k == i:
-						n = c
-						break
-					k += 1
-		return n
-
-
-## The key a wall's model is shared by, or 0: built for itself.
-func _share_key() -> int:
-	if not share_on or not skind in SHARED_KINDS or team >= 0 or burnt or not holes.is_empty() or world == null or not world.has_view:
-		return 0
-	if ModelBench.old_way:
-		return _share_seed_only()
-	var d := get_props()
-	for k: String in _SHARE_LOOSE:
-		d.erase(k)
-	var key := hash([d, parts, _ruin_wall()])
-	return key if key != 0 else 1
-
-
-## (ModelBench: the key, to seed with, but the model built in full)
-func _share_seed_only() -> int:
-	var d := get_props()
-	for k: String in _SHARE_LOOSE:
-		d.erase(k)
-	var key := hash([d, parts, _ruin_wall()])
-	return -(key if key != 0 else 1)
-
-
-## The structure's own variables, as _build_model may change them.
-func _share_vars() -> Dictionary:
-	var out := {}
-	for prop: Dictionary in get_property_list():
-		if int(prop.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE and not StringName(prop.name) in _SHARE_OWN:
-			var v: Variant = get(prop.name)
-			out[prop.name] = (v as Array).duplicate() if v is Array else (v as Dictionary).duplicate() if v is Dictionary else v
-	return out
-
-
-## What the build left in a variable, its nodes as their paths in the model
-## (_share_fail if it holds a node that isn't the model's).
-func _share_out(v: Variant) -> Variant:
-	if v is Node:
-		var n := v as Node
-		if n == model or model.is_ancestor_of(n):
-			var up := n
-			while up != model and up is Node3D:
-				up = up.get_parent()
-			if up == model:
-				return _ModelNode.of(model, n)
-		_share_fail = true  # (copy_tree copies 3D nodes only)
-		return null
-	if v is Array:
-		var a := []
-		for e: Variant in v:
-			a.append(_share_out(e))
-		return a
-	if v is Dictionary:
-		var d := {}
-		for k: Variant in v:
-			if k is Object:
-				_share_fail = true
-			d[k] = _share_out((v as Dictionary)[k])
-		return d
-	return v
-
-
-## ...and back, onto this structure's copy of the model.
-func _share_in(v: Variant) -> Variant:
-	if v is _ModelNode:
-		return (v as _ModelNode).find(model)
-	if v is Array:
-		var a := []
-		for e: Variant in v:
-			a.append(_share_in(e))
-		return a
-	if v is Dictionary:
-		var d := {}
-		for k: Variant in v:
-			d[k] = _share_in((v as Dictionary)[k])
-		return d
-	return v
-
-
-func _share_set(prop: StringName, v: Variant) -> void:
-	var cur: Variant = get(prop)
-	if cur is Array and (cur as Array).is_typed():
-		var t: Array = (cur as Array).duplicate()
-		t.assign(v)
-		set(prop, t)
-	elif cur is Dictionary and (cur as Dictionary).is_typed():
-		var t: Dictionary = (cur as Dictionary).duplicate()
-		t.assign(v)
-		set(prop, t)
-	else:
-		set(prop, v)
-
-
-## This wall's model as a copy of its shape's, if one's been built. True if so.
-func _shared_model(key: int) -> bool:
-	var got: Variant = _shared.get(key)
-	if got == null:
-		return false
-	model = Mats.copy_tree((got as Array)[0])
-	add_child(model)
-	var left: Dictionary = (got as Array)[1]
-	for prop: StringName in left:
-		_share_set(prop, _share_in(left[prop]))
-	return true
-
-
-## The model just built, kept for the walls of its shape (unless the build
-## left this structure holding something that isn't the model's).
-func _share_keep(key: int, before: Dictionary, children: int) -> void:
-	if _shared.has(key) or _shared.size() >= SHARED_MAX:
-		return
-	_share_fail = get_child_count() != children + (1 if model.get_parent() == self else 0)  # (the model)
-	var left := {}
-	var after := _share_vars()
-	for prop: StringName in after:
-		if not before.has(prop) or typeof(before[prop]) != typeof(after[prop]) or before[prop] != after[prop]:
-			left[prop] = _share_out(after[prop])
-	if _share_fail:
-		if OS.has_environment("FL_DEBUG_SHARE"):
-			print("SHARE fail %s children %d->%d left=%s" % [skind, children, get_child_count(), left.keys()])
-		_shared[key] = null
-		return
-	_shared[key] = [Mats.copy_tree(model), left]
-
-
 # --- building a model a slice at a time ----------------------------------------------------
 
 ## A model being built a slice of time a frame (SlicedBuild), by StructureView
@@ -3788,7 +2944,13 @@ func _share_keep(key: int, before: Dictionary, children: int) -> void:
 ## slices as scenery is (can_slice_model): a barricade going up was a 40-65 ms
 ## frame on the MacBook, most of it packing its merged meshes for the renderer.
 const STILL_WORKS: Array[String] = [StructureKind.BARRICADE, StructureKind.SANDBAGS, StructureKind.HESCO, StructureKind.TANK_TRAP, StructureKind.CONCRETE_WALL, StructureKind.WIRE]
+## A side's base buildings, built in slices too: nothing on them moves by
+## itself (a site rises as a whole, scaffolding and all, once its model is
+## whole: _update_visual), and each was a frame of 15 to 100 ms as the
+## commander's men broke ground.
+const BASE_WORKS: Array[String] = [StructureKind.FOB, StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.MEDIC_TENT, StructureKind.HELIPAD, StructureKind.TUNNEL]
 var _job: SlicedBuild = null
+var _job_team := -1  # whose colours the build under way began in
 var _job_model: Node3D = null
 var _job_mats := []  # Mats' and the builders' settings of the build under way, kept aside between its slices
 var _main_mats := []  # (the main thread's, while the build runs)
@@ -3798,15 +2960,16 @@ var _sliced_model := false  # built in slices, not yet shown (set_view_active)
 ## Whether this piece's model is worth building in slices: the scenery's,
 ## not the cars and wrecks (StructureView builds them a step at a time
 ## already), nor one that copies a model already made. Of a side's own works
-## only the plain ones (STILL_WORKS): a gun pit's or a post's view works its
-## parts every frame, and must have them all there at once.
+## only the plain ones (STILL_WORKS) and its base (BASE_WORKS): a gun pit's
+## or a post's view works its parts every frame, and must have them all there
+## at once.
 func can_slice_model() -> bool:
 	if not SlicedBuild.allowed() or model != null or srv or skind in [StructureKind.CAR, StructureKind.WRECK]:
 		return false
-	if team >= 0 and not skind in STILL_WORKS:
+	if team >= 0 and not skind in STILL_WORKS and not skind in BASE_WORKS:
 		return false
-	var share := _share_key()
-	return not (share > 0 and _shared.get(share) != null)
+	var share := StructureModelShare.key_of(self)
+	return not (share > 0 and StructureModelShare.shared.get(share) != null)
 
 
 ## (StructureView) The model built for about `budget_us` more: true once it's
@@ -3815,6 +2978,7 @@ func build_model_step(budget_us: int) -> bool:
 	if _sliced_model or model != null:
 		return true
 	if _job == null:
+		_job_team = team
 		_job = SlicedBuild.new(_build_model, _job_pause, _job_resume, _job_end)
 	if not _job.slice(budget_us):
 		return false
@@ -3828,6 +2992,8 @@ func _job_done() -> void:
 	_sliced_model = model != null
 	if model != null and model.get_parent() == null:
 		add_child(model)
+	if model != null and team != _job_team:
+		_recolor()  # (captured between two slices)
 
 
 ## Finished here and now, if one's under way (anything that needs the model).
@@ -3840,7 +3006,7 @@ func _finish_job() -> void:
 
 
 static func _build_settings() -> Array:
-	return [Mats.keep_flat, Mats.for_team, Mats.for_man, TreeModels._snag, _share_fail, _build_started, _build_stages, Mats.lift_flat]
+	return [Mats.keep_flat, Mats.for_team, Mats.for_man, TreeModels._snag, StructureModelShare.failed, _build_started, _build_stages, Mats.lift_flat]
 
 
 static func _set_build_settings(a: Array) -> void:
@@ -3849,7 +3015,7 @@ static func _set_build_settings(a: Array) -> void:
 	Mats.for_team = a[1]
 	Mats.for_man = a[2]
 	TreeModels._snag = a[3]
-	_share_fail = a[4]
+	StructureModelShare.failed = a[4]
 	_build_started = a[5]
 	_build_stages = a[6]
 
@@ -3894,14 +3060,14 @@ func _build_model() -> void:
 		_build_stages = ""
 		_made_parts = ""
 	lamps.clear()
-	var share := _share_key()
-	if share > 0 and _shared.get(share) != null:
+	var share := StructureModelShare.key_of(self)
+	if share > 0 and StructureModelShare.shared.get(share) != null:
 		_body = []
 		_crown_parts = []
 		_ruined = false
-		if _shared_model(share):
+		if StructureModelShare.copy_into(self, share):
 			return
-	var share_before := _share_vars() if share > 0 and not _shared.has(share) else {}
+	var share_before := StructureModelShare.vars_of(self) if share > 0 and not StructureModelShare.shared.has(share) else {}
 	var share_children := get_child_count()
 	model = Node3D.new()
 	if _job == null or not _job.on_thread():
@@ -3931,7 +3097,7 @@ func _build_model() -> void:
 		SandbagWalls.lay(self, bags, rng)
 	_merge_model(job.keep, own_lod)
 	if share > 0 and not share_before.is_empty():
-		_share_keep(share, share_before, share_children)
+		StructureModelShare.keep(self, share, share_before, share_children)
 	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
 
 

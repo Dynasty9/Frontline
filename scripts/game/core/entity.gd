@@ -16,7 +16,16 @@ var owner_peer := 0
 var hp := 100.0
 var max_hp := 100.0
 var srv := false
-var gone := false
+## Ever reported to a squad as a contact (Squad.report): its going is counted
+## (World.contacts_gone), so squads know to look for it.
+var reported := false
+var gone := false:
+	set(value):
+		gone = value
+		if self is Soldier:
+			(self as Soldier).body.gone = value  # (his row: his squad's middle leaves him out)
+		if value and reported and world != null:
+			world.contacts_gone += 1  # (the squads that know of it look again)
 var vis_mask := 0
 var seen_mask := 0
 var net_dirty := true:

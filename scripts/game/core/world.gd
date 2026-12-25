@@ -15,6 +15,10 @@ var recording: BattleRecording
 ## Battle ticks completed on the host since the battle began: the clock a battle's
 ## orders are logged against (--record-orders) and given again by (OrderFeed).
 var battle_ticks := 0
+## How many times a contact squads were told of (Entity.reported) has left the
+## field: a squad looks for gone contacts only when this has moved
+## (Squad._forget_stale_contacts).
+var contacts_gone := 0
 ## Called at the start of every battle tick on the host, before anything moves
 ## (OrderFeed: a battle played again from its orders).
 var tick_hook := Callable()
@@ -166,6 +170,7 @@ var vehicles: Array[Vehicle] = []
 var structures: Array[Structure] = []
 var projectiles: Array[Projectile] = []
 var smoke_projectiles: Array[Projectile] = []
+var grenades := GrenadeWatch.new(self)  # the hand grenades among them, by where they lie
 var drones: Array = []
 var pets: Array = []  # village dogs and cats (Pet)
 
@@ -182,7 +187,6 @@ var perception: RefCounted
 # are now and hands them back. A unit taken off the field during the tick
 # (despawn) is forgotten.
 var grid: RefCounted
-var _grid_ents: Array[Entity] = []
 var _grid_xz := PackedFloat64Array()
 var _grid_team := PackedInt32Array()
 var _grid_soldier := PackedByteArray()
@@ -199,6 +203,12 @@ func client_loading() -> bool:
 
 const SCELL := 16.0
 var _shash := {}
+## How many times a structure has been listed in the index (_shash_add), and
+## for each cell the count when something was last listed there: a lorry's
+## road cleared once needs looking over again only where something has come
+## since (Rules._bulldoze).
+var _shash_filed := 0
+var _shash_filed_at := {}
 var _house_hash := {}
 var _trench_hash := {}
 ## The ground as the soldiers' native walking step reads it (bind_ground).
@@ -880,7 +890,7 @@ func _soldiers_tick(dt: float) -> void:
 			_rows[k] = men[k].body.slot()
 	var due := SoldierBody.upkeep_all(_rows, dt, time)
 	for k in men.size():
-		var e: Variant = men[k]
+		var e: Soldier = men[k]
 		if e.gone:
 			continue
 		var bits := due[k]
@@ -974,6 +984,7 @@ func _register(e: Entity) -> void:
 
 
 func refresh_smoke_projectile(e: Projectile) -> void:
+	grenades.changed()
 	if combat:
 		combat.smoke_changed()
 	if e.ptype == ProjectileKind.SMOKE and not e.gone:
@@ -1054,6 +1065,7 @@ func _forget_structure(e: Structure) -> void:
 ## (despawn) A projectile out of the lists (smoke clears the sight lines).
 func _forget_projectile(e: Projectile) -> void:
 	projectiles.erase(e)
+	grenades.changed()
 	if e.ptype == ProjectileKind.SMOKE and combat:
 		combat.smoke_changed()
 	smoke_projectiles.erase(e)
@@ -1147,6 +1159,8 @@ func ground_y(p: Vector3) -> float:
 
 
 func trench_depth(p: Vector3, margin := 0.05) -> float:
+	if _trench_hash.is_empty():
+		return 0.0
 	var depth := 0.0
 	for st: Structure in _trenches_at(p):
 		if is_instance_valid(st) and not st.gone:
@@ -1155,7 +1169,7 @@ func trench_depth(p: Vector3, margin := 0.05) -> float:
 
 
 func in_trench(p: Vector3) -> bool:
-	return trench_depth(p) >= 0.6
+	return not _trench_hash.is_empty() and trench_depth(p) >= 0.6
 
 
 ## Why `team` can't put up a `kind` at `pos` facing `yaw`, or "" if it can
@@ -1173,6 +1187,8 @@ func push_props(e: Entity, d: Dictionary) -> void:
 			structure_view.add(e)
 	if recording:
 		recording.changed(e.eid, d)
+	if not _join_touched.is_empty():
+		_join_touch(e)
 	if not srv or ready_peers.is_empty():
 		return
 	var cur: Dictionary = replication.pend_props.get(e.eid, {})
@@ -1289,7 +1305,7 @@ func _simulate(dt: float) -> void:
 		pilot.local_tick(dt)
 	_soldiers_tick(dt)
 	tp = _p("soldiers", tp)
-	for e: Variant in sim_structures.duplicate():
+	for e: Structure in sim_structures.duplicate():
 		if not e.gone:
 			e.sim(dt)
 	tp = _p("structures", tp)
@@ -1309,7 +1325,7 @@ func _simulate(dt: float) -> void:
 					e.ip_capture()
 	defence.tick()
 	tp = _p("vehicles+projectiles", tp)
-	for sq: Variant in squads.values():
+	for sq: Squad in squads.values():
 		sq.tick(dt)
 	tp = _p("squads", tp)
 	rules.tick(dt)
@@ -1438,6 +1454,8 @@ func _p(key: String, since: int) -> int:
 
 
 func mark_static_dirty(e: Entity) -> void:
+	if not _join_touched.is_empty():
+		_join_touch(e)
 	if recording and not recording.stopped:
 		recording.dirty_static(e.eid)
 	if srv and not e.gone and not ready_peers.is_empty():
@@ -1470,8 +1488,30 @@ func _client_ready() -> void:
 	# only players the lobby let in (not a peer that never said who it was)
 	if not Net.players.has(p):
 		return
+	if _joining.has(p):
+		return
 	var t0 := Time.get_ticks_usec()
 	var view := replication.view_of(p)
+	# A battle's buildings, trees and walls are thousands of records, 15 us
+	# each: made all in one frame they held the host's picture, and every
+	# player's battle, a tenth of a second and more whenever someone joined.
+	# So they're written up a few milliseconds a frame beforehand, and in the
+	# frame the battlefield is sent only what changed meanwhile is written
+	# again (a local server's one player is still loading: done at once).
+	var pre := {}
+	if not LocalServer.child:
+		_joining[p] = true
+		_join_touched[p] = {}
+		pre = await _join_prepare(view)
+		var touched: Dictionary = _join_touched.get(p, {})
+		_joining.erase(p)
+		_join_touched.erase(p)
+		if not is_inside_tree() or not srv or not Net.players.has(p) or not multiplayer.has_multiplayer_peer() \
+				or not p in multiplayer.get_peers() or p in ready_peers:
+			return
+		for eid: Variant in touched:
+			pre.erase(eid)
+	var t_send := Time.get_ticks_usec()
 	var kn := {}
 	replication.known[p] = kn
 	replication.unrevealed[p] = {}
@@ -1480,7 +1520,8 @@ func _client_ready() -> void:
 		if not Replication.can_know(e, view):
 			(replication.unrevealed[p] as Dictionary)[e.eid] = e
 			continue
-		recs.append(_join_rec(e, view))
+		var rec: Variant = pre.get(e.eid)
+		recs.append(rec if rec != null else _join_rec(e, view))
 		kn[e.eid] = true
 	# the battlefield as it stands, packed small (see Joining): the ground first,
 	# so the client lays its water out while the rest comes in, then everything
@@ -1494,7 +1535,8 @@ func _client_ready() -> void:
 		rpc_id(p, "_rpc_join_ents", pk)
 		sent += (pk[1] as PackedByteArray).size()
 	if OS.has_environment("FL_DEBUG_NET"):
-		print("JOIN sent peer %d %d entities in %d kB (%.1f ms)" % [p, recs.size(), sent / 1024, (Time.get_ticks_usec() - t0) / 1000.0])
+		print("JOIN sent peer %d %d entities in %d kB (%.1f ms, %.1f ms of it in the frame it went)" % [p, recs.size(), sent / 1024,
+				(Time.get_ticks_usec() - t0) / 1000.0, (Time.get_ticks_usec() - t_send) / 1000.0])
 	ready_peers.append(p)
 	if LocalServer.child and not _pump.is_valid():
 		_stay_on_the_line(true)
@@ -1505,6 +1547,38 @@ func _client_ready() -> void:
 		_join_held.append(p)
 	else:
 		_join_finish(p)
+
+
+var _joining := {}  # (host) peers whose battlefield is being written up (_join_prepare)
+var _join_touched := {}  # (host) for each of them, the entities changed meanwhile (push_props, mark_static_dirty)
+const JOIN_PREP_US := 3000  # (us) of a frame spent writing up a joining peer's battlefield
+
+
+## (host) The records of the battle's structures for a peer about to be sent
+## the battlefield, a few milliseconds of them a frame. Records of anything
+## that changes meanwhile are thrown away and written again at the end.
+func _join_prepare(view: int) -> Dictionary:
+	var out := {}
+	var todo: Array = structures.duplicate()
+	var t := Time.get_ticks_usec()
+	for it: Variant in todo:
+		if not is_instance_valid(it):
+			continue
+		var e: Structure = it
+		if not e.gone and Replication.can_know(e, view):
+			out[e.eid] = _join_rec(e, view)
+		if Time.get_ticks_usec() - t > JOIN_PREP_US:
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return {}
+			t = Time.get_ticks_usec()
+	return out
+
+
+## (host) Something a joining peer's records already hold has changed.
+func _join_touch(e: Entity) -> void:
+	for p: Variant in _join_touched:
+		(_join_touched[p] as Dictionary)[e.eid] = true
 
 
 ## (a local server) While its player is being sent the battlefield it comes
@@ -1863,7 +1937,7 @@ func _view_warm_up() -> void:
 			stand_in.visible = false
 			add_child(stand_in)
 			var rigged := stand_in.build(MocapCharacter.CLIPS, null)
-			while rigged and not SoldierModel.MixamoClips.prepare(stand_in, true, WARM_SLICE_US):
+			while rigged and not SoldierModel.MixamoClips.prepare(stand_in, true, maxi(WARM_SLICE_US, load_spare_us)):
 				if not await _warm_frame():
 					break
 			if is_instance_valid(stand_in):
@@ -2184,11 +2258,13 @@ func _rebuild_grid() -> void:
 		contact_values.append(pos.x)
 		contact_values.append(pos.z)
 		contact_values.append(factor)
-	_grid_ents.assign(ents)
+	# (the native grid takes any list and keeps its own copy of who is in
+	# it: copying ~500 men into a typed list first checked each one's class
+	# every tick, for nothing)
 	_grid_xz = xz
 	_grid_team = team
 	_grid_soldier = soldier
-	grid.rebuild(HCELL, _grid_ents, _grid_xz, _grid_team, _grid_soldier)
+	grid.rebuild(HCELL, ents, _grid_xz, _grid_team, _grid_soldier)
 	contact_values = terrain.conceal_contacts(contact_meta, contact_values)
 	perception.rebuild(contact_meta, contact_values)
 
@@ -2402,9 +2478,14 @@ func remove_door(st: Structure) -> void:
 			door_cells.erase(k)
 
 
+## The square of door_cells that p is in.
+static func door_cell(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / 1.5), floori(p.z / 1.5))
+
+
 ## The shut door a man at p heading dir is about to walk into, or null.
 func door_in_way(p: Vector3, dir: Vector3) -> Structure:
-	var l: Variant = door_cells.get(Vector2i(floori(p.x / 1.5), floori(p.z / 1.5)))
+	var l: Variant = door_cells.get(door_cell(p))
 	if l == null:
 		return null
 	for st: Variant in l:
@@ -2416,13 +2497,68 @@ func door_in_way(p: Vector3, dir: Vector3) -> Structure:
 func vehicles_near(p: Vector3, r: float) -> Array[Vehicle]:
 	var out: Array[Vehicle] = []
 	var r2 := r * r
-	for v: Vehicle in vehicles:
+	var lo_x := floori((p.x - r - VGRID_PAD) / VGRID_CELL)
+	var hi_x := floori((p.x + r + VGRID_PAD) / VGRID_CELL)
+	var lo_z := floori((p.z - r - VGRID_PAD) / VGRID_CELL)
+	var hi_z := floori((p.z + r + VGRID_PAD) / VGRID_CELL)
+	if vehicles.size() < VGRID_MIN or (hi_x - lo_x + 1) * (hi_z - lo_z + 1) > VGRID_MOST_CELLS:
+		for v: Vehicle in vehicles:
+			var vp_v := v.position
+			var dx := vp_v.x - p.x
+			var dz := vp_v.z - p.z
+			if dx * dx + dz * dz <= r2:
+				out.append(v)
+		return out
+	_vgrid_fresh()
+	var picked := PackedInt32Array()
+	for cx in range(lo_x, hi_x + 1):
+		for cz in range(lo_z, hi_z + 1):
+			var cell: Variant = _vgrid.get(cx * 65536 + cz)
+			if cell != null:
+				picked.append_array(cell)
+	picked.sort()  # (in the order of `vehicles`, as a scan of it gives them)
+	var n := vehicles.size()
+	for i in picked:
+		if i >= n:
+			continue
+		var v: Vehicle = vehicles[i]
 		var vp_v := v.position
 		var dx := vp_v.x - p.x
 		var dz := vp_v.z - p.z
 		if dx * dx + dz * dz <= r2:
 			out.append(v)
 	return out
+
+
+## vehicles_near's buckets: the vehicles' indices by 32 m square, made afresh
+## each tick and frame (and when the list changes). Asked twice a tick by every
+## vehicle on the move (following, steering round), a scan of every vehicle was
+## N squared: ~2.5 ms a tick with 50 of them. A vehicle moves a little within
+## a tick after it's bucketed: the squares looked in reach VGRID_PAD further.
+const VGRID_CELL := 32.0
+const VGRID_PAD := 6.0
+const VGRID_MIN := 12  # fewer vehicles than this: the plain scan is quicker
+const VGRID_MOST_CELLS := 16  # a wider look: the plain scan
+var _vgrid := {}
+var _vgrid_key := Vector3i(-1, -1, -1)
+
+
+func _vgrid_fresh() -> void:
+	var key := Vector3i(sim_ticks, Engine.get_process_frames(), vehicles.size())
+	if key == _vgrid_key:
+		return
+	_vgrid_key = key
+	_vgrid.clear()
+	for i in vehicles.size():
+		var v: Vehicle = vehicles[i]
+		var k := floori(v.position.x / VGRID_CELL) * 65536 + floori(v.position.z / VGRID_CELL)
+		var cell: Variant = _vgrid.get(k)
+		if cell == null:
+			_vgrid[k] = PackedInt32Array([i])
+		else:
+			var ids: PackedInt32Array = cell
+			ids.append(i)
+			_vgrid[k] = ids
 
 
 func _shash_cells(e: Structure) -> Array:
@@ -2436,7 +2572,9 @@ func _shash_cells(e: Structure) -> Array:
 
 func _shash_add(e: Structure) -> void:
 	e.hash_cells = _shash_cells(e)
+	_shash_filed += 1
 	for k: Variant in e.hash_cells:
+		_shash_filed_at[k] = _shash_filed
 		var a: Variant = _shash.get(k)
 		if a == null:
 			a = []
@@ -2473,7 +2611,25 @@ func _trenches_at(p: Vector3) -> Array:
 	return _trench_hash.get(Vector2i(floori(p.x / SCELL), floori(p.z / SCELL)), [])
 
 
+## Every structure whose own radius comes within r of p on the ground, in the
+## order the index lists them (floors_only: the houses' floors). The host's
+## battle asks the native copy of the index (StructureSearch), which names
+## only those within reach rather than handing every wall and tree of the
+## cells round p to the script to measure; the answer is the same.
 func structures_near(p: Vector3, r: float, floors_only := false) -> Array:
+	if not floors_only and combat != null and combat.standing != null:
+		var out := []
+		for st: Structure in combat.standing.near(p.x, p.z, r, SCELL):
+			# (its sums keep more figures than a Vector3 does: the last word is ours)
+			if not st.gone and Defs.flat(st.position - p).length() <= r + st.radius:
+				out.append(st)
+		return out
+	return _structures_near_script(p, r, floors_only)
+
+
+## structures_near by the script's own index: on a client, in a world whose
+## structures were listed before its Combat was made, and for floors.
+func _structures_near_script(p: Vector3, r: float, floors_only: bool) -> Array:
 	var index := _house_hash if floors_only else _shash
 	var out := []
 	var seen := {}

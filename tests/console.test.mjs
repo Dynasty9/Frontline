@@ -61,6 +61,11 @@ test("hitches records each stutter with what it was", async () => {
   // (every frame counts as one at a 1 ms threshold)
   assert.ok(has(await game.console("hitches 1"), /any frame over 1 ms/));
   await game.step(1);
+  // (and a frame held a moment, as a real stutter holds it: a small battle's
+  // frames mostly come in under 1 ms now, and on a fast machine all of a
+  // second's could, leaving nothing to record)
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  await game.step(1);
   const out = await game.console("hitches");
   assert.ok(has(out, /^The latest stutters/), out.join("\n"));
   assert.ok(has(out, /^ +\d+:\d\d +\d+ ms \(usually \d+\): /), "each with its time and cause");

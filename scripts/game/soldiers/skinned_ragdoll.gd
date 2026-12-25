@@ -20,6 +20,10 @@ const PARTS := [
 ]
 var actor: SkinnedRifleman
 var bodies := {}
+## The joints between the parts, made on the physics server itself: a joint
+## node would hook itself up twice over (once for each body it is given),
+## remaking the joint and every limit each time, before ours replaced it.
+var joints: Array[RID] = []
 var anchors := {}
 var bone_positions := {}
 var bone_directions := {}
@@ -28,12 +32,25 @@ var weapon_body: RigidBody3D
 var magazine_body: RigidBody3D
 var tool_body: RigidBody3D
 var handoff_error := 0.0
-var contact_count := 0
 var done := false
 var elapsed := 0.0
 var collision_layer := 2
 var collision_mask := 1
 var prop_query := PhysicsShapeQueryParameters3D.new()
+var _moved := true  # the physics has stepped since the skin was last posed
+var _posed_at := Transform3D()  # where the skeleton stood then: the pose is worked out against it
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		# (before the bodies they join go)
+		for rid: RID in joints: PhysicsServer3D.free_rid(rid)
+		joints.clear()
+
+
+func _ready() -> void:
+	# (posed before anything else this frame looks at the body)
+	process_priority = -200
 
 
 func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind := 1) -> void:
@@ -86,9 +103,6 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		if part[1] == "":
 			continue
 		var nm: String = part[0]
-		var joint := Generic6DOFJoint3D.new()
-		add_child(joint)
-		joint.global_transform = Transform3D(actor.global_basis.orthonormalized(), (rests[nm] as Transform3D).origin)
 		var limits := Vector3(0.35, 0.25, 0.25)
 		var low := -limits
 		var high := limits
@@ -111,8 +125,6 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		elif nm == "Head":
 			low = Vector3(-0.65,-0.8,-0.5)
 			high = -low
-		joint.node_a = joint.get_path_to(bodies[part[1]])
-		joint.node_b = joint.get_path_to(bodies[nm])
 		# Shoulder/spine bones between simulated parts move the attachment point.
 		# Match their captured positions without redefining anatomical angle limits.
 		var parent_pose: Transform3D = poses[part[1]]
@@ -138,7 +150,8 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 				var lateral := 0.08 if nm.ends_with("ForeArm") else 0.04
 				low = Vector3(-2.4, -lateral, -lateral)
 				high = Vector3(0.03, lateral, lateral)
-		var rid := joint.get_rid()
+		var rid := PhysicsServer3D.joint_create()
+		joints.append(rid)
 		PhysicsServer3D.joint_make_generic_6dof(rid, bodies[part[1]].get_rid(), frame_a, bodies[nm].get_rid(), frame_b)
 		PhysicsServer3D.joint_disable_collisions_between_bodies(rid, true)
 		for axis in 3:
@@ -244,24 +257,47 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		print("SKIN_RAGDOLL handoff_error=", handoff_error)
 
 
+## Poses the skin on its bodies, if either has moved since it last was. The
+## physics takes two steps or more to a frame (120 a second), and several places
+## ask for the pose each frame, but only the one that is drawn is ever seen.
 func draw() -> void:
 	if done or not is_instance_valid(actor): return
+	var skeleton := actor.skeleton
+	var at := skeleton.global_transform
+	if not _moved and at == _posed_at: return
+	_moved = false
+	_posed_at = at
+	var inverse := at.affine_inverse()
 	for part: Variant in PARTS:
 		var body: RigidBody3D = bodies[part[0]]
 		var index: int = actor.bones[part[0]]
 		var pose := body.global_transform
 		if part[1] != "":
 			# Solver drift must not change limb lengths in the rendered skin.
-			actor.skeleton.set_bone_pose_position(index, bone_positions[part[0]])
-			pose.origin = actor.world_pose(index).origin
+			skeleton.set_bone_pose_position(index, bone_positions[part[0]])
+			pose.origin = at * skeleton.get_bone_global_pose(index).origin
 		var follow: String = follow_bones[part[0]]
 		if bodies.has(follow):
 			var direction: Vector3 = pose.basis * (bone_directions[part[0]] as Vector3)
 			var target: Vector3 = bodies[follow].global_position - pose.origin
 			if direction.length_squared() > 0.000001 and target.length_squared() > 0.000001:
 				pose.basis = Basis(Quaternion(direction.normalized(), target.normalized())) * pose.basis
-		actor.set_world(index, pose)
-		contact_count += body.get_contact_count()
+		# (SkinnedRifleman.set_world, with the skeleton's place worked out once)
+		var local := inverse * pose
+		local.basis = local.basis.orthonormalized()
+		skeleton.set_bone_global_pose(index, local)
+
+
+## How many contacts the body's parts have now.
+func contacts() -> int:
+	var n := 0
+	for body: RigidBody3D in bodies.values():
+		n += body.get_contact_count()
+	return n
+
+
+func _process(_dt: float) -> void:
+	draw()
 
 
 func _physics_process(dt: float) -> void:
@@ -272,7 +308,7 @@ func _physics_process(dt: float) -> void:
 	_release_contacts(weapon_body)
 	if is_instance_valid(tool_body): _release_contacts(tool_body)
 	if is_instance_valid(magazine_body): _release_contacts(magazine_body)
-	draw()
+	_moved = true  # (drawn once the frame's steps are done)
 	if elapsed > 9.0: finish()
 
 
@@ -307,6 +343,7 @@ func update(_dt: float, _alpha: float) -> void:
 
 func finish() -> void:
 	if done: return
+	_moved = true  # (the last pose is the one he keeps)
 	draw()
 	done = true
 	if is_instance_valid(actor) and is_instance_valid(actor.weapon):

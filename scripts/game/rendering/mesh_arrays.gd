@@ -27,6 +27,17 @@ static func kept_mesh(arrays: Array, stored := false) -> ArrayMesh:
 	return mesh
 
 
+## A surface's arrays (Mesh.ARRAY_MAX slots) holding `vs` and `ns` as its
+## vertices and normals, every other channel left empty for the caller to
+## fill: how each builder starts a mesh's arrays.
+static func surface(vs: PackedVector3Array, ns: PackedVector3Array) -> Array:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vs
+	arrays[Mesh.ARRAY_NORMAL] = ns
+	return arrays
+
+
 ## The meshes of `pieces` ([mesh, Transform3D] each: one-surface triangle
 ## lists, unindexed, made in script) joined into one, as SurfaceTool's
 ## append_from and commit() join them, but from the arrays they keep
@@ -80,10 +91,7 @@ static func joined(pieces: Array) -> ArrayMesh:
 			uvs.resize(vs.size())
 	if vs.is_empty():
 		return ArrayMesh.new()
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vs
-	arrays[Mesh.ARRAY_NORMAL] = ns
+	var arrays := surface(vs, ns)
 	if with_uv:
 		uvs.resize(vs.size())
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
@@ -279,10 +287,7 @@ static func _packed(vs: PackedVector3Array, ns: PackedVector3Array, ts: PackedFl
 		ts[k + 1] = d.y
 		ts[k + 2] = d.z
 		ts[k + 3] = 1.0 if oy >= 0.0 else -1.0
-	var out := []
-	out.resize(Mesh.ARRAY_MAX)
-	out[Mesh.ARRAY_VERTEX] = vs
-	out[Mesh.ARRAY_NORMAL] = ns
+	var out := surface(vs, ns)
 	out[Mesh.ARRAY_TANGENT] = ts
 	out[Mesh.ARRAY_TEX_UV] = uvs
 	out[Mesh.ARRAY_INDEX] = ids

@@ -146,9 +146,12 @@ const VEHICLE_BUDGET_US := 4000
 const PRIME_KINDS: Array[String] = ["depot", "church", "fob", "barracks", "factory", "research"]
 var _prime: Array[Structure] = []
 const SPARE_BUDGET_US := 2000
+var _images_due := true  # the vehicles' images (VehicleMaterials.read_ahead) not all in yet
 
 func _ready() -> void:
 	process_priority = 20
+	if world != null and not world.loaded:
+		VehicleMaterials.read_ahead()
 
 
 func _exit_tree() -> void:
@@ -190,7 +193,8 @@ func _build_vehicles() -> void:
 	var finished := build.step(VEHICLE_BUDGET_US)
 	if OS.has_environment("FL_DEBUG_MODELS"):
 		print("MODELSTEP %s %.1f ms%s" % [job[0], (Time.get_ticks_usec() - started) / 1000.0, " done" if finished else ""])
-	if not finished:
+	# (a turret to be laid beside its hull is measured first, a mesh a frame)
+	if not finished or (_loses_turret(job) and build.k.measure_turret()):
 		world.vp("vehicle models", started)
 		return
 	_vehicle_jobs.pop_front()
@@ -211,6 +215,18 @@ func _build_vehicles() -> void:
 	if OS.has_environment("FL_DEBUG_MODELS"):
 		print("MODELDONE %s handed to %d in %.1f ms" % [job[0], (job[2] as Array).size(), (Time.get_ticks_usec() - handing) / 1000.0])
 	world.vp("vehicle models", started)
+
+
+## Whether a model being built (_vehicle_jobs) is for a hulk with its turret
+## blown off, or may be copied for one (a look the stock keeps).
+static func _loses_turret(job: Array) -> bool:
+	if not (job[0] as String).begins_with("#"):
+		return true
+	for waiting: Array in job[2]:
+		var st: Variant = waiting[0]
+		if is_instance_valid(st) and (st as Structure).turret_off:
+			return true
+	return false
 
 
 func add(st: Structure) -> void:
@@ -699,8 +715,36 @@ func _part(what: String, since: int) -> void:
 		_parts += "; %s %.1f" % [what, (Time.get_ticks_usec() - since) / 1000.0]
 
 
+## Walls and roofs whose house has lost its lights, still drawn with their lamps
+## lit: each is built again without them, in the order they went out, as many a
+## frame as fit in DARK_BUDGET_US (one at least). A strike on a village puts out
+## every house in it at once: done in the frame they went out, that held it up
+## for 50 to 70 ms, and a single house for 20 to 50. Under a heavy strike
+## most have fallen before their turn comes, and are never built again at all.
+var _going_dark: Array[Structure] = []
+const DARK_BUDGET_US := 3000
+
+
+func lamps_out(st: Structure) -> void:
+	_going_dark.append(st)
+
+
+func _put_lamps_out() -> void:
+	var until := Time.get_ticks_usec() + DARK_BUDGET_US
+	while not _going_dark.is_empty() and Time.get_ticks_usec() < until:
+		var st: Structure = _going_dark.pop_front()
+		# (fallen since, put away, or built again already for something else)
+		if not st.gone and st.model != null and st._lit_glass:
+			st._rebuild_model()
+
+
 func _process(_dt: float) -> void:
 	var started := Time.get_ticks_usec()
+	if not _going_dark.is_empty():
+		_put_lamps_out()
+		_part("lamps out", started)
+	if _images_due:
+		_images_due = not VehicleMaterials.take_read()
 	if world.cam:
 		var camera := world.cam.get_viewport().get_camera_3d()
 		focus_at(world.cam.focus_pos, camera)
@@ -926,9 +970,9 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		job.making = _begin_meshes(job, started < 0)
 	var making := job.making
 	if making.task >= 0:
-		if started >= 0 and not WorkerThreadPool.is_task_completed(making.task):
+		if started >= 0 and not ViewJobs.is_done(making.task):
 			return
-		WorkerThreadPool.wait_for_task_completion(making.task)
+		ViewJobs.finish(making.task)
 		making.task = -1
 	_hang_meshes(job)
 	_batch_jobs.erase(job.cell)
@@ -968,10 +1012,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 	var making := BatchMeshes.new()
 	for key: Variant in job.keys:
 		var group: Dictionary = job.groups[key]
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = group.v
-		arrays[Mesh.ARRAY_NORMAL] = group.n
+		var arrays := MeshArrays.surface(group.v, group.n)
 		arrays[Mesh.ARRAY_COLOR] = group.c
 		if not group.uv.is_empty():
 			arrays[Mesh.ARRAY_TEX_UV] = group.uv
@@ -995,10 +1036,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		making.lods.append(lod.get("lod", []))
 		MergeLods.grow_iota(v.size())
 		job.shadow_starts.append(starts)
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = v
-		arrays[Mesh.ARRAY_NORMAL] = n
+		var arrays := MeshArrays.surface(v, n)
 		making.arrays.append(arrays)
 	making.made.resize(making.arrays.size())
 	# (the meshes made here and only filled on the worker: a new mesh takes a
@@ -1010,7 +1048,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 	if now or OS.has_feature("nothreads"):
 		making.run()
 	else:
-		making.task = WorkerThreadPool.add_task(making.run, false, "Scenery: a block's meshes")
+		making.task = ViewJobs.add(making.run, "Scenery: a block's meshes")
 	return making
 
 
@@ -1041,8 +1079,8 @@ func _hang_meshes(job: BatchJob) -> void:
 func _see_out_meshes(wait := false) -> void:
 	for i in range(_stale_meshes.size() - 1, -1, -1):
 		var task := _stale_meshes[i].task
-		if wait or WorkerThreadPool.is_task_completed(task):
-			WorkerThreadPool.wait_for_task_completion(task)
+		if wait or ViewJobs.is_done(task):
+			ViewJobs.finish(task)
 			_stale_meshes.remove_at(i)
 
 

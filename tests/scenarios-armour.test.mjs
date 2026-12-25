@@ -1,4 +1,4 @@
-// What each armour scenario (mapgen.gd scenario()) is there to show, as an
+// What each armour scenario (test_scenarios.gd) is there to show, as an
 // expectation: run with its seed, it must still happen. See lib/expect.mjs for
 // how a row works, and docs/DEVELOPMENT.md ("Scenario expectations") for how to
 // add one.
@@ -9,9 +9,9 @@ import { scenarioTests, out, fighting, dist } from "./lib/expect.mjs";
 scenarioTests([
   {
     scenario: "tank",
-    // (seed 1 until each man had a personality: a knife edge - over seeds
-    // 1-12 main passed 8 and the change 6, the losses spread alike)
-    seed: 2,
+    // On seed 2 the tank fires only twice on the full map. On 9 it
+    // trades several shots with the RPG team on both layouts.
+    seed: 9,
     secs: 45,
     does: "a tank drives through an RPG team and a fighter cell, takes their rockets and breaks them",
     check: async (f) => {

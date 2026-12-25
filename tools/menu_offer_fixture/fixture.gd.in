@@ -31,7 +31,7 @@ func _ready()->void:
  get_window().size=Vector2i(1600,900)
  set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  get_viewport().notify_mouse_entered()
- menu=load('res://scripts/ui/menu.gd').new()
+ menu=load('res://scripts/ui/menu/menu.gd').new()
  add_child(menu)
  await get_tree().create_timer(0.7).timeout
  print('INITIAL state=',Settings.v.tutorial,' offer=',is_instance_valid(menu.offer_panel) and menu.offer_panel.visible,' ms_null=',menu.ms_panel==null,' user=',OS.get_user_data_dir())

@@ -93,6 +93,7 @@ const BOUNCE_STRENGTH := 0.8
 ## Time budget for laying tiles each frame, and how many tiles of probes are
 ## traced a frame (each is 32x32 columns at 8 heights, visibility and bounce).
 const LAY_BUDGET_US := 3000
+const LAY_LOADING_US := 12000  # behind the loading screen (see loading_budget)
 const BAKES_PER_FRAME := 2
 const LOADING_BAKES := 4
 const BAKES_PER_FRAME_WEB := 1
@@ -450,11 +451,21 @@ func _process(dt: float) -> void:
 		_local_t = LOCAL_EVERY
 		_gather_lights()
 	var t0 := Time.get_ticks_usec()
-	# Once the entities are in, use the unused part of their loading slice.
-	var budget := LAY_BUDGET_US if world.loaded else clampi(world.load_spare_us, LAY_BUDGET_US, 12000)
+	var budget := LAY_BUDGET_US
+	if not world.loaded:
+		budget = loading_budget(world.load_spare_us, world.structure_view == null or world.structure_view.near_built)
 	while not _tile_queue.is_empty() and Time.get_ticks_usec() - t0 < budget:
 		_lay(_tile_queue.pop_front())
 	_bake_some()
+
+
+## A loading frame's laying: a share of what the entities left of their slice
+## (`spare_us`) while the scenery is building in it too, and all of it once the
+## scenery the loading screen waits for is up (`scenery_up`). Held to the share
+## to the end, a big map's 256 tiles kept the loading screen up for fifty
+## frames more, with next to nothing done in each.
+static func loading_budget(spare_us: int, scenery_up: bool) -> int:
+	return maxi(spare_us, LAY_LOADING_US) if scenery_up else clampi(spare_us, LAY_BUDGET_US, LAY_LOADING_US)
 
 
 ## FL_DEBUG_PROBES_FREEZE: once the world reaches FL_DEBUG_PROBES_FREEZE_AT, time
@@ -1448,7 +1459,11 @@ const VERTEX_USE := """
 	probe_v_k = 1.0;
 	probe_v_e = vec3(0.0);
 	probe_v_t = vec3(1.0);
+#ifdef PROBE_V_SKIP
+	if (probe_grid.z > 0.5 && !(PROBE_V_SKIP)) {
+#else
 	if (probe_grid.z > 0.5) {
+#endif
 		float probe_vm0;
 		vec4 probe_vsh;
 		vec3 probe_vlb;

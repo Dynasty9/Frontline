@@ -28,8 +28,9 @@ const SHOP_DEPTH := 5.0
 ## (offset by 8, so a window up to 16 m across), the window's size and the
 ## room's depth in the whole multiples of 16 above it.
 const SPAN := 16.0
-## The rooms as painted (tools/rooms/bake_rooms.gd): 16 rooms, 4 across and 4
-## down by day, the same again below by night. 0-13 a house's, 14-15 shops.
+## The rooms as photographed (tools/rooms/photo_atlas.py, painted over the
+## layout of tools/rooms/bake_rooms.gd): 16 rooms, 4 across and 4 down by day,
+## the same again below by night. 0-13 a house's, 14-15 shops.
 ## The browser's renderer has no texture to spare for it and draws the rooms
 ## from a few flat colours instead.
 const ATLAS := "res://assets/rooms/rooms.jpg"
@@ -139,10 +140,7 @@ static func _tri(v: Array[Vector3], n: Array[Vector3], uv: Array[Vector2], t: Ar
 
 
 static func _commit(key: String, v: Array[Vector3], n: Array[Vector3], uv: Array[Vector2]) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(v)
-	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(n)
+	var arrays := MeshArrays.surface(PackedVector3Array(v), PackedVector3Array(n))
 	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(uv)
 	var m := MeshArrays.kept_mesh(arrays)
 	_panes[key] = m

@@ -37,6 +37,9 @@ uniform sampler2D decal_atlas_slot;  // never read: the decals' atlas lands here
 #endif
 """
 
+## Hints for textures the engine binds itself, once however many samplers name them.
+const ENGINE_HINTS: Array[String] = ["hint_screen_texture", "hint_depth_texture", "hint_normal_roughness_texture"]
+
 const _COMPAT := 0
 const _MOBILE := 1
 const _FORWARD := 2
@@ -57,12 +60,8 @@ static func samplers(code: String) -> Dictionary:
 		if m == null:
 			continue
 		var name := m.get_string(3)
-		var units := int(m.get_string(4)) if m.get_string(4) != "" else 1
-		var shown := name
-		for hint: String in ["hint_screen_texture", "hint_depth_texture", "hint_normal_roughness_texture"]:
-			if m.get_string(5).contains(hint):
-				shown = "<%s>" % hint
-		found[name] = [shown, units]
+		var hint := _engine_hint(m)
+		found[name] = [name if hint == "" else "<%s>" % hint, _array_units(m)]
 	var out := {}
 	for name: String in found:
 		var e: Array = found[name]
@@ -93,13 +92,25 @@ static func unit_order(code: String) -> PackedStringArray:
 		var m := _decl.search(line)
 		if m == null or m.get_string(1).strip_edges() == "instance":
 			continue
-		var hint := m.get_string(5)
-		if hint.contains("hint_screen_texture") or hint.contains("hint_depth_texture") or hint.contains("hint_normal_roughness_texture"):
+		if _engine_hint(m) != "":
 			continue
-		var units := int(m.get_string(4)) if m.get_string(4) != "" else 1
-		for _i: int in units:
+		for _i: int in _array_units(m):
 			out.append(m.get_string(3))
 	return out
+
+
+## The engine-bound texture a sampler declaration's hints name (screen, depth or
+## normal-roughness), or "" for a texture of the material's own.
+static func _engine_hint(m: RegExMatch) -> String:
+	for hint: String in ENGINE_HINTS:
+		if m.get_string(5).contains(hint):
+			return hint
+	return ""
+
+
+## How many units a sampler declaration takes: an array's size, else one.
+static func _array_units(m: RegExMatch) -> int:
+	return int(m.get_string(4)) if m.get_string(4) != "" else 1
 
 
 ## The texture units a samplers() result takes in all.
@@ -129,13 +140,7 @@ static func preprocess(code: String, renderer := _COMPAT) -> String:
 			var arg := d.substr(word.length()).strip_edges()
 			match word:
 				"ifdef", "ifndef", "if":
-					var t := false
-					if word == "ifdef":
-						t = defs.has(arg)
-					elif word == "ifndef":
-						t = not defs.has(arg)
-					else:
-						t = _eval(arg, defs)
+					var t := _opens_live(word, arg, defs)
 					stack.append([live and t, t, live])
 					live = live and t
 					continue
@@ -168,6 +173,16 @@ static func preprocess(code: String, renderer := _COMPAT) -> String:
 		if live:
 			out.append(raw)
 	return "\n".join(out)
+
+
+## Whether an #ifdef, #ifndef or #if line's condition holds.
+static func _opens_live(word: String, arg: String, defs: Dictionary) -> bool:
+	match word:
+		"ifdef":
+			return defs.has(arg)
+		"ifndef":
+			return not defs.has(arg)
+	return _eval(arg, defs)
 
 
 static func _eval(expr: String, defs: Dictionary) -> bool:

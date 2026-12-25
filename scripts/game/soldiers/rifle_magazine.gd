@@ -1,6 +1,7 @@
 extends RefCounted
 ## Separate the vendor M4's disconnected magazine geometry without changing
 ## its UVs or material. The rifle and magazine then have independent transforms.
+const JoinedLods := preload("res://scripts/game/rendering/joined_lods.gd")
 static var body_mesh: ArrayMesh
 static var magazine_mesh: ArrayMesh
 ## The magazine's own corners (the split mesh keeps the rifle's unused ones
@@ -14,6 +15,9 @@ var hand_socket := Transform3D.IDENTITY
 var actor: SkinnedRifleman
 var detached_weight := 0.0
 const GRIP := Vector3(0, -0.035, 0.145)
+## The most (m) a lighter version of the rifle may be off by: past this they
+## lose the barrel, and nobody is drawn with his own rifle from that far.
+const LEVEL_MOST := 0.1
 
 func setup(character: SkinnedRifleman) -> void:
 	actor = character
@@ -65,7 +69,7 @@ static func _split(original: Mesh) -> void:
 		return
 	body_mesh = ArrayMesh.new()
 	arrays[Mesh.ARRAY_INDEX] = body_indices
-	body_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, original.surface_get_format(0))
+	body_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _levels(arrays), original.surface_get_format(0))
 	var used := {}
 	magazine_points = PackedVector3Array()
 	for index in mag_indices:
@@ -75,6 +79,15 @@ static func _split(original: Mesh) -> void:
 	magazine_mesh = ArrayMesh.new()
 	arrays[Mesh.ARRAY_INDEX] = mag_indices
 	magazine_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, original.surface_get_format(0))
+
+
+## Lighter versions of the rifle. Without them a rifle forty metres off, a few
+## dozen pixels long, was more triangles than the man carrying it. The vendor's
+## hard edges split nearly every corner into several, and the versions the rifle
+## was imported with drop whole parts, so JoinedLods thins it.
+static func _levels(arrays: Array) -> Dictionary:
+	return JoinedLods.levels(arrays, LEVEL_MOST)
+
 
 ## The magazine's corners, in its mesh's space.
 func points() -> PackedVector3Array:

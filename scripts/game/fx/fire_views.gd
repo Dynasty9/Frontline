@@ -350,8 +350,9 @@ func set_fire(h: Node3D, f: float) -> void:
 ## Unless `embers` is false, the ground under it smoulders as long (a patch the
 ## fire's size, as a grass fire leaves: see EMBER_LIFE).
 func smoulder(h: Node3D, secs: float, embers := true) -> void:
-	if h == null or not is_instance_valid(h):
+	if not is_instance_valid(h):
 		return
+	h.set_meta(&"left", 1.0)  # (how much it has left to smoulder: _burn_smoke)
 	set_burning(h, 0.0, 0.5)
 	if embers and h.has_meta("ext") and Settings.get_v("decals"):
 		var ext: Vector3 = h.get_meta("ext")
@@ -444,7 +445,9 @@ func _smoke_glow(h: Node3D, fire: float) -> void:
 		return
 	# (a fuel fire's smoke is lit from its vent alone; a burning house or wood
 	# puts a whole roof of flame under its darker smoke)
-	var k := 1.0 if s.has_meta(&"fuel_smoke") else 1.3 * clampf(fire * 1.2, 0.0, 1.0)
+	# (and once there's no flame there's no glow: burnt-out ground went on
+	# lighting its smoke orange)
+	var k := clampf(fire * 5.0, 0.0, 1.0) if s.has_meta(&"fuel_smoke") else 1.3 * clampf(fire * 1.2, 0.0, 1.0)
 	Mats.set_inst(s, &"local_light", Vfx.FIRE_SMOKE_GLOW * k * fire_glow_k)
 
 
@@ -457,7 +460,7 @@ func set_fire_glow(k: float) -> void:
 
 
 func set_burning(h: Node3D, fire: float, smoke: float) -> void:
-	if h == null or not is_instance_valid(h):
+	if not is_instance_valid(h):
 		return
 	var f := h.get_node("Fire") as GeometryInstance3D
 	var e := h.get_node("Embers") as GeometryInstance3D
@@ -510,6 +513,10 @@ func _burn_smoke(h: Node3D, s: GeometryInstance3D, fire: float, smoke: float, fx
 		# (only once the flames are all but out: while anything still burns
 		# a wreck pours black)
 		var pale := snappedf(clampf(1.0 - fire / 0.15, 0.0, 1.0) * 0.8, 0.125)
+		if s.has_meta(&"fuel_smoke") and h.has_meta(&"left"):
+			# (burnt-out fuel pales as it thins, not all at once: the thick black
+			# puffs already in the air turned to balls of wool round the wreck)
+			pale = snappedf(pale * (1.0 - float(h.get_meta(&"left"))), 0.125)
 		var sc: Variant = Mats.get_inst(s, &"smoulder_col")
 		if sc is Vector4 and not is_equal_approx((sc as Vector4).w, pale):
 			var v: Vector4 = sc
@@ -522,7 +529,7 @@ func _burn_smoke(h: Node3D, s: GeometryInstance3D, fire: float, smoke: float, fx
 			Vfx.set_ratio(s, fx)
 			# (a wreck burning low still pours thick black smoke: it thins
 			# only once there's little left alight)
-			Mats.set_inst(s, &"smoke_density", clampf(smoke * 1.8, 0.0, 1.0))
+			Mats.set_inst(s, &"smoke_density", clampf(smoke * 1.8, 0.0, 1.0) * float(h.get_meta(&"left", 1.0)))
 		else:
 			Vfx.set_ratio(s, clampf(smoke * fx, 0.05, 1.0))
 
@@ -604,6 +611,7 @@ func _tick_smoulders(dt: float) -> void:
 		var left := 1.0 - float(sm[1]) / float(sm[2])
 		if left > 0.0:
 			if int(sm[1] * 2.0) != int((float(sm[1]) - dt) * 2.0):
+				hs.set_meta(&"left", left)
 				set_burning(hs, 0.0, 0.5 * left)
 		elif float(sm[1]) > float(sm[2]) + 10.0:
 			hs.queue_free()

@@ -29,7 +29,9 @@ void fragment() {
 	float a = atan(q.y, q.x);
 	float s = v_c.z * 61.0;
 	// a ragged edge: a few lobes, a few notches, turned by the seed
-	float edge = 0.78 + 0.13 * sin(a * 3.0 + s) + 0.09 * sin(a * 7.0 + s * 1.7);
+	// (and each its own way: how many, how deep, how lopsided)
+	float own = fract(s * 0.731);
+	float edge = 0.72 + (0.06 + 0.12 * own) * sin(a * 2.0 + s) + 0.09 * sin(a * (3.0 + floor(own * 4.0)) + s * 2.3) + 0.07 * sin(a * 7.0 + s * 1.7);
 	float rr = r / edge;
 	if (rr > 1.0) {
 		discard;

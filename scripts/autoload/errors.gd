@@ -22,7 +22,7 @@ extends Node
 ## error reports).
 ##
 ## A crash also comes with what the game was doing before it: the frame times,
-## game logic and GPU of its last minutes (RunRecord, scripts/ui/run_record.gd,
+## game logic and GPU of its last minutes (RunRecord, scripts/ui/debug/run_record.gd,
 ## keeps them on disk as it goes) and the last lines it logged. That works even
 ## when the engine's own log of the crash is gone (another copy of the game
 ## started since, say). After each battle the game sends its performance
@@ -328,14 +328,7 @@ func _last_crash() -> Dictionary:
 		return {}
 	var log_path := String(ProjectSettings.get_setting_with_override("debug/file_logging/log_path"))
 	var dir := log_path.get_base_dir()
-	var base := log_path.get_file().get_basename()
-	var ext := "." + log_path.get_extension()
-	# each launch renames the one before's log to base + its date, so the
-	# latest of those is the last run's
-	var last := ""
-	for f in DirAccess.get_files_at(dir):
-		if f.begins_with(base) and f.ends_with(ext) and f != base + ext and f > last:
-			last = f
+	var last := _last_run_log(dir, log_path.get_file())
 	if last == "":
 		return {}
 	var mark := ConfigFile.new()
@@ -347,6 +340,26 @@ func _last_crash() -> Dictionary:
 		return {}
 	fa.seek(maxi(0, fa.get_length() - CRASH_TAIL))
 	var lines := fa.get_buffer(CRASH_TAIL).get_string_from_utf8().split("\n")
+	var crash := _crash_in(lines)
+	if not crash.is_empty():
+		crash["log_file"] = last
+	return crash
+
+
+## Each launch renames the one before's log to its name plus a date, so the
+## latest of those is the last run's ("" if there is none).
+func _last_run_log(dir: String, current: String) -> String:
+	var base := current.get_basename()
+	var ext := "." + current.get_extension()
+	var last := ""
+	for f in DirAccess.get_files_at(dir):
+		if f.begins_with(base) and f.ends_with(ext) and f != current and f > last:
+			last = f
+	return last
+
+
+## The crash report in a log's tail ({} if the run didn't crash).
+func _crash_in(lines: PackedStringArray) -> Dictionary:
 	var at := -1
 	for i in range(lines.size() - 1, -1, -1):
 		if lines[i].contains("Program crashed"):
@@ -354,7 +367,6 @@ func _last_crash() -> Dictionary:
 			break
 	if at < 0:
 		return {}
-	var message := lines[at].substr(lines[at].find("Program crashed")).strip_edges()
 	var frames := PackedStringArray()
 	var native := PackedStringArray()
 	var block := ""
@@ -371,27 +383,36 @@ func _last_crash() -> Dictionary:
 			if block == "gd" and frames.size() < Catcher.MAX_FRAMES:
 				frames.append(frame)
 			elif block == "c++" and native.size() < 12:
-				# "7ff6072b4d03 (main+40d4d03) - no debug info": the offset is what's worth keeping
-				var o := frame.find("(")
-				native.append(frame.substr(o + 1, frame.find(")") - o - 1) if o >= 0 else frame)
-	# what the log said just before (the errors that led up to it)
-	var before := PackedStringArray()
-	var i0 := at - 1
-	while i0 >= 0 and (lines[i0].strip_edges() == "" or lines[i0].begins_with("=")):
-		i0 -= 1
-	for i in range(maxi(0, i0 - 23), i0 + 1):
-		before.append(lines[i].rstrip("\r"))
+				native.append(_native_offset(frame))
+	var before := _lead_up(lines, at)
 	if not native.is_empty():
 		before.append("Engine frames: " + ", ".join(native))
 	return {
 		"kind": "crash",
-		"message": message,
+		"message": lines[at].substr(lines[at].find("Program crashed")).strip_edges(),
 		"where": frames[0] if not frames.is_empty() else "",
 		"backtrace": frames,
 		"log": before,
 		"count": 1,
-		"log_file": last,
 	}
+
+
+## "7ff6072b4d03 (main+40d4d03) - no debug info": the offset is what's worth keeping.
+static func _native_offset(frame: String) -> String:
+	var o := frame.find("(")
+	return frame.substr(o + 1, frame.find(")") - o - 1) if o >= 0 else frame
+
+
+## What the log said just before line `at` (the errors that led up to the
+## crash): up to 24 lines, skipping the blank and "=" banner lines between.
+static func _lead_up(lines: PackedStringArray, at: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	var end := at - 1
+	while end >= 0 and (lines[end].strip_edges() == "" or lines[end].begins_with("=")):
+		end -= 1
+	for i in range(maxi(0, end - 23), end + 1):
+		out.append(lines[i].rstrip("\r"))
+	return out
 
 
 ## That crash's log has been dealt with: never send it again.

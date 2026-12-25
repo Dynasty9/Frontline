@@ -3,7 +3,7 @@ extends "res://tests/mocap/gameplay_stances.gd"
 func _ready() -> void:
 	super._ready()
 	var driver: RefCounted = proxy.rifle_driver
-	assert(soldier.native_player.has_animation(driver.JUMP_CLIP), "Install the lower rifle hop before validating it")
+	assert(soldier.native_clips.has_animation(driver.JUMP_CLIP), "Install the lower rifle hop before validating it")
 	for flight_frames in [18, 42, 90]:
 		driver.reset()
 		for frame in 60: driver.advance(1.0 / 60.0, Vector3.ZERO, false, true)

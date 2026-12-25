@@ -14,7 +14,28 @@ const F_BURNING := 128  # on fire, not yet burnt out (on_fire)
 const PACK_RISE := 2.2  # (s) how long before it is ready a missile truck starts raising its pack
 
 var vkind := "tank"
-var vdef: Dictionary = {}
+## What Defs.VEHICLES says of its kind. What every tick asks of that, many times
+## over, is read out of it once, when it's given.
+var vdef: Dictionary = {}:
+	set(d):
+		vdef = d
+		_base = String(d.get("base", "tank"))
+		_heli = d.get("air", false)
+		_boat = d.get("base", "") == "boat"
+		_tracked = d.get("tracked", false)
+		_weight = int(d.get("weight", 1))
+		_size = d.get("size", SIZE)
+		_art = d.has("art")
+		_sam_setup = d.has("sam_setup")
+const SIZE := Vector3(2.3, 2.6, 6.0)  # a hull whose size nobody gives
+var _base := "tank"
+var _heli := false
+var _boat := false
+var _tracked := false
+var _weight := 1
+var _size := SIZE
+var _art := false
+var _sam_setup := false
 var turret_yaw := 0.0
 var _traverse := 0.0
 var _motion_profile := {}
@@ -39,12 +60,13 @@ var cannon_t := 2.0
 var mg_t := 0.0
 var mg_burst := 0
 var scan_t := 0.0
+var _first_look := -1.0  # (when its crew had their first look round: see look_due)
 var smash_t := 0.0
 var body: StaticBody3D
 var flags := 0
 var hp_frac := 1.0
 var last_fire_t := -9.0
-var _alert_t := 0.0
+var alert_t := 0.0
 var smoke_cd := 0.0
 var smoke_left := 2  # salvoes in the dischargers
 var smoke_t := -99.0  # the last salvo
@@ -139,7 +161,7 @@ var _elev_v := 0.0  # (view) barrel / launcher elevation
 var model: Node3D
 var impact_response := ImpactResponse.new()
 var knock_v := Vector3.ZERO  # shoved by a blast: slides it across the ground (server)
-var _last_blast: Array = []  # [pos, size, time] of the last explosion that hit it
+var last_blast: Array = []  # [pos, size, time] of the last explosion that hit it
 # sling loads (see SlingLoad): a lift helicopter carrying a vehicle on a cable
 var sling_cargo: Vehicle = null  # (heli) what's hanging under it
 var sling_target: Vehicle = null  # (heli) what it's going to pick up
@@ -408,28 +430,30 @@ func has_tank_model() -> bool:
 
 
 func _hull_size() -> Vector3:
-	return vdef.get("size", Vector3(2.3, 2.6, 6.0))
+	return _size
 
 
 ## What it is (see Defs.VEHICLES): "tank", "afv", "car", "spaa", "attack_heli",
 ## "lift_heli", "supply", ...
 func base() -> String:
-	return String(vdef.get("base", "tank"))
+	return _base
 
 
 ## 0 light (a pickup, a jeep), 1 medium (an APC, a truck), 2 heavy (a tank).
 func weight() -> int:
-	return int(vdef.get("weight", 1))
+	return _weight
 
+
+const LIGHT_KINDS := ["car", "spaa", "ugv"]
 
 ## A light vehicle with a roof gun: it can't push through a house wall.
 func is_light() -> bool:
-	return base() in ["car", "spaa", "ugv"] and weight() == 0
+	return _weight == 0 and _base in LIGHT_KINDS
 
 
 ## A helicopter (flying or not).
 func is_heli() -> bool:
-	return vdef.get("air", false)
+	return _heli
 
 
 ## Runs itself (the supply convoy and supply helicopters): not yours to command.
@@ -438,11 +462,11 @@ func is_auto() -> bool:
 
 
 func is_air() -> bool:
-	return is_heli() and (position.y - world.ground_y(position)) > 3.0
+	return _heli and (position.y - world.ground_y(position)) > 3.0
 
 
 func is_boat() -> bool:
-	return vdef.get("base", "") == "boat"
+	return _boat
 
 
 func is_moving() -> bool:
@@ -521,7 +545,7 @@ func repair(amount: float) -> void:
 			track_fix = 0.0
 			world.send_msg(team, "info", "%s track repaired." % display_name(), position)
 	if bent_skirts and not needs_repair():
-		_set_bent_skirts(0)
+		VehicleHits.set_bent_skirts(self, 0)
 
 
 func turret_pos() -> Vector3:
@@ -640,7 +664,7 @@ func order_assault(p: Vector3) -> void:
 
 
 func is_tracked() -> bool:
-	return vdef.get("tracked", false)
+	return _tracked
 
 
 ## How many men it can carry besides its crew (its own section's size unless
@@ -708,7 +732,7 @@ func order_sling(v: Vehicle) -> void:
 
 
 ## (server) Plans the way to where it's going afresh, from here: the road it
-## was on has been cut (Structure._reroute).
+## was on has been cut (StructureBridges.reroute).
 func reroute() -> void:
 	if path.is_empty():
 		return
@@ -803,9 +827,16 @@ func order_stop() -> void:
 
 # --- simulation ----------------------------------------------------------------------
 
+## (host) Where it was last set down on the ground: standing there still, or
+## driven there (HullContact.move_by, which has asked how high it is), it needn't
+## be set down again.
+var grounded_at := Vector3.INF
+
+
 func sim(dt: float) -> void:
-	if slung_by == null and not is_boat() and not is_heli() and base() != "uav":
+	if slung_by == null and not _boat and not _heli and _base != "uav" and position != grounded_at:
 		position.y = world.terrain.landform.height(position)
+		grounded_at = position
 	if slung_by != null:
 		if not is_instance_valid(slung_by) or slung_by.gone or slung_by.sling_cargo != self:
 			SlingLoad.drop(self)
@@ -820,12 +851,12 @@ func sim(dt: float) -> void:
 		fire.tick(dt)
 		if gone:
 			return
-	if vdef.has("sam_setup") and (absf(speed) > 0.3 or path_pending or path_i < path.size()):
+	if _sam_setup and (absf(speed) > 0.3 or path_pending or path_i < path.size()):
 		halted_t = world.time  # (a launcher on the move: it sets up again when it stops)
 	if knock_v.length_squared() > 0.0025:
 		_drift(dt)
 	_stabilization_rate = 0.0
-	var b := base()
+	var b := _base
 	if piloted:
 		pilot_controls.tick(dt)
 	elif b == "supply":
@@ -869,12 +900,31 @@ func _supply_tick(dt: float) -> void:
 		hull.smash()
 
 
+## Whether its crew look round this tick, as they do every `every` seconds. The
+## first look comes at once. Crews that have theirs on the same tick (a column
+## that arrives together) then take turns: each after the first has its second
+## look early, by a part of the time that's its own. All on one tick, twenty of
+## them made it a third longer than its neighbours, twice a second, for as long
+## as they lived. One that arrives alone looks when it always did.
+func look_due(dt: float, every := 0.5) -> bool:
+	scan_t -= dt
+	if scan_t > 0.0:
+		return false
+	scan_t = every
+	if _first_look < 0.0 and world != null:
+		_first_look = world.time
+		var before := 0
+		for v: Vehicle in world.vehicles:
+			if v != self and v._first_look == _first_look:
+				before += 1
+		scan_t = every * (1.0 - fmod(float(before) * 0.309016994, 1.0))
+	return true
+
+
 ## A boat or a warship: looking, steering down her route, landing her men,
 ## laying and firing her guns (and a warship's torpedoes and main battery).
 func _boat_tick(dt: float) -> void:
-	scan_t -= dt
-	if scan_t <= 0.0:
-		scan_t = 0.5
+	if look_due(dt):
 		_scan()
 	coxswain.drive(dt)
 	_dismount_check(dt)
@@ -892,16 +942,14 @@ func _boat_tick(dt: float) -> void:
 ## settling and the turret held on target through the turn (a `tank`),
 ## landing its men, laying and firing its guns, serving those nearby.
 func _ground_tick(dt: float, tank: bool) -> void:
-	scan_t -= dt
-	if scan_t <= 0.0:
-		scan_t = 0.5
+	if look_due(dt):
 		_scan()
 		if VehicleBrain.applies(self):
 			VehicleBrain.think(self)
 	var hull_yaw := rotation.y
 	var before_drive := position
 	driver.drive(dt)
-	var crushes := is_tracked() and not is_light()
+	var crushes := _tracked and not is_light()
 	if before_drive != position or hull_yaw != rotation.y:
 		hull.settle(before_drive, hull_yaw, crushes)
 	if tank and _target_ok():
@@ -909,12 +957,14 @@ func _ground_tick(dt: float, tank: bool) -> void:
 		var correction := clampf(wrapf(rotation.y - hull_yaw, -PI, PI), -available, available)
 		turret_yaw = wrapf(turret_yaw - correction, -PI, PI)
 		_stabilization_rate = absf(correction) / maxf(dt, 0.00001)
-	_dismount_check(dt)
-	if vdef.has("art"):
+	if not passengers.is_empty():
+		_dismount_check(dt)
+	if _art:
 		artillery.tick(dt)
-	if _lay_yaw == INF or not vdef.has("art"):
+	if _lay_yaw == INF or not _art:
 		_turret_tick(dt)
-	_fire_tick()
+	if target != null:
+		_fire_tick()
 	if vdef.has("service"):
 		_service_tick(dt)
 	smash_t -= dt
@@ -926,16 +976,22 @@ func _ground_tick(dt: float, tank: bool) -> void:
 ## The view flags sent to every peer: tracks, firing, blocked, laid up,
 ## grounded, rotor spooled, burning.
 func _set_flags() -> void:
-	var laid := artillery.salvo > 0 or (vdef.has("art") and world.time - last_fire_t < 4.0)
-	if vdef.has("sam_setup"):
+	var since_shot := world.time - last_fire_t
+	var laid := artillery.salvo > 0 or (_art and since_shot < 4.0)
+	if _sam_setup:
 		# a missile battery raises its canisters as the last thing in setting up
 		# (the pack takes a couple of seconds to come up), so it stands raised
 		# by the time it may fire and the missile leaves the way it points
 		laid = sam_left > 0 and world.time - halted_t >= float(vdef.sam_setup) - PACK_RISE
-	var grounded := is_heli() and (position.y - world.ground_y(position)) < 0.6
-	var spooled := is_heli() and (heli_pilot.rotor_want or not grounded)
-	flags = (F_TRACK if track_broken else 0) | (F_FIRE if world.time - last_fire_t < 0.3 else 0) | (F_BLOCKED if blocked_t > 2.0 else 0) \
-		| (F_ELEV if laid else 0) | (F_GROUND if grounded else 0) | (F_SPOOL if spooled else 0) | (F_BURNING if on_fire else 0)
+	var f := (F_TRACK if track_broken else 0) | (F_FIRE if since_shot < 0.3 else 0) | (F_BLOCKED if blocked_t > 2.0 else 0) \
+		| (F_ELEV if laid else 0) | (F_BURNING if on_fire else 0)
+	if _heli:
+		var grounded := (position.y - world.ground_y(position)) < 0.6
+		if grounded:
+			f |= F_GROUND
+		if heli_pilot.rotor_want or not grounded:
+			f |= F_SPOOL
+	flags = f
 
 
 # --- driving ----------------------------------------------------------------------------
@@ -960,12 +1016,12 @@ func _handling() -> Array:
 
 
 func _wheelbase() -> float:
-	return maxf(2.2, _hull_size().z * 0.58)
+	return maxf(2.2, _size.z * 0.58)
 
 
 ## The front wheels' full lock (wheeled vehicles).
 func _max_steer() -> float:
-	return 0.62 if weight() == 0 else 0.5
+	return 0.62 if _weight == 0 else 0.5
 
 
 var avoid_cap := INF
@@ -990,9 +1046,9 @@ func _target_ok() -> bool:
 func _slew_turret(wanted: float, dt: float, returning_v := false) -> void:
 	var p := motion_profile()
 	var next := VehicleMotion.slew(turret_yaw, _traverse, wanted,
-		maxf(0.0, float(p.traverse) * (0.5 if returning_v else 1.0) - _stabilization_rate), float(p.traverse_accel), dt, base() != "attack_heli")
+		maxf(0.0, float(p.traverse) * (0.5 if returning_v else 1.0) - _stabilization_rate), float(p.traverse_accel), dt, _base != "attack_heli")
 	# A chin gun must traverse through the nose, never through the rear stop.
-	if base() == "attack_heli":
+	if _base == "attack_heli":
 		var limit := deg_to_rad(110.0)
 		if absf(next.x) > limit:
 			next.x = clampf(next.x, -limit, limit)
@@ -1002,18 +1058,25 @@ func _slew_turret(wanted: float, dt: float, returning_v := false) -> void:
 
 
 func _turret_tick(dt: float) -> void:
+	if target == null and _aim_target == 0 and turret_yaw == 0.0 and _traverse == 0.0 and order_face == INF:
+		_aim_time = 0.0
+		return  # nothing to lay on, and the guns are at rest dead ahead
 	var has_target := _target_ok()
-	var want := Defs.yaw_of(Defs.flat(target.position - position)) - rotation.y if has_target else 0.0
-	if not has_target and order_face != INF and base() != "attack_heli":
+	var bearing := 0.0
+	if has_target:
+		var to: Vector3 = target.position - position
+		bearing = atan2(-to.x, -to.z)
+	var want := bearing - rotation.y if has_target else 0.0
+	if not has_target and order_face != INF and _base != "attack_heli":
 		want = wrapf(order_face - rotation.y, -PI, PI)  # watching the way it was told to face
-	if base() == "attack_heli":
+	if _base == "attack_heli":
 		want = clampf(wrapf(want, -PI, PI), -deg_to_rad(110.0), deg_to_rad(110.0))
 	_slew_turret(want, dt, not has_target)
 	var target_id := target.eid if has_target else 0
 	if target_id != _aim_target:
 		_aim_time = 0.0
 		_aim_target = target_id
-	if has_target and _aim_err() < 0.025 and absf(_traverse) < 0.12:
+	if has_target and absf(_traverse) < 0.12 and absf(wrapf(bearing - (rotation.y + turret_yaw), -PI, PI)) < 0.025:  # (_aim_err)
 		_aim_time += dt
 	else:
 		_aim_time = 0.0
@@ -1175,176 +1238,36 @@ func _cannon_round(from: Vector3, aim: Vector3) -> void:
 		world.combat.explode(hit_pos, blast)
 
 
-# --- damage --------------------------------------------------------------------------
+# --- damage (rounds and blasts striking her: VehicleHits) --------------------------
 
 ## `spent`: the share of its punch the round still has (Ballistics.dmg_k).
 func bullet_hit(p: Vector3, dir: Vector3, w: Dictionary, _shooter: Variant, spent := 1.0) -> int:
-	if _shooter is Entity and is_instance_valid(_shooter) and _shooter.team != team:
-		fired_on_t = world.time
-	var armor := int(vdef.armor)
-	var ap: bool = w.get("ap", false)
-	if armor >= 2:
-		if ap:
-			take_damage(3.0, null)
-		if world.rng.randf() < 0.3:
-			var n := Defs.flat(p - position).normalized()
-			world.fx_event([Fx.RICOCHET, p, dir.bounce(n) if n.length() > 0.1 else -dir])
-			world.stat("ricochet")
-		return 3
-	# armor 0: soft skin (pickups, trucks); 1: light armour, rifles barely scratch it
-	var mult := 1.0
-	if armor == 0:
-		mult = 1.0 if ap else 0.35
-	else:
-		mult = 0.45 if ap else 0.05
-	if w.get("aa", false) and is_air():
-		mult = 1.6
-	take_damage(float(w.dmg) * mult * spent, _shooter)
-	return 3
+	return VehicleHits.bullet_hit(self, p, dir, w, _shooter, spent)
 
 
 func explosion_hit(pos: Vector3, d: Dictionary) -> void:
-	var dist := Warship.blast_dist(self, pos)
-	var bsize := float(d.get("size", 1.0))
-	_last_blast = [pos, bsize, world.time]
-	# a big blast close by shoves it bodily - a pickup a lot, a tank hardly at all
-	if not is_air() and bsize >= 1.2:
-		_blast_shove(pos, dist, bsize)
-	var at: float = d.get("at", 0.0)
-	var armor := int(vdef.armor)
-	var dmg := 0.0
-	if at > 0.0 and dist < 4.5:
-		dmg = _at_hit(pos, d, at)
-		if dmg < 0.0:
-			return  # (it bounced)
-	else:
-		var r: float = float(d.get("radius", 5.0)) + 2.0
-		dmg = float(d.get("dmg", 100.0)) * maxf(0.0, 1.0 - dist / r) * (0.12 if armor >= 2 else 0.8) * float(d.get("veh_mult", 1.0))
-	if dmg > 0.0:
-		# The damage has already been resolved. A hard hit folds the outer
-		# skirt on the side it struck, and engineers straighten it on repair.
-		if has_tank_model() and dmg >= max_hp * 0.25:
-			var side := 2 if to_local(pos).x > 0.0 else 1
-			_set_bent_skirts(bent_skirts | side)
-		take_damage(dmg, d.get("src"))
-
-
-## A big blast `dist` m off shoves it bodily away.
-func _blast_shove(pos: Vector3, dist: float, bsize: float) -> void:
-	var pw := bsize * clampf(1.0 - dist / (4.0 + bsize * 3.0), 0.0, 1.0)
-	if pw > 0.0:
-		var away := Defs.flat(position - pos)
-		away = away.normalized() if away.length() > 0.1 else Defs.dir_of(world.rng.randf() * TAU)
-		knock_v += away * pw * float(knockout.toss_class()[0])
-
-
-## An anti-tank round (`at` damage) striking it: thick frontal armour may
-## turn it (and a lucky glancing hit bounces off: -1), the sides and the
-## rear are weaker, light armour weaker still; and it may break a track.
-## Returns the damage done.
-func _at_hit(pos: Vector3, d: Dictionary, at: float) -> float:
-	var armor := int(vdef.armor)
-	var dir: Vector3 = d.get("dir", Defs.flat(position - pos).normalized())
-	var fwd := Defs.dir_of(rotation.y)
-	var facing := -Defs.flat(dir).normalized().dot(fwd)
-	var mult := 1.0
-	var top: bool = d.get("top", false)
-	world.stat("at_hit")
-	if armor >= 2 and not top:
-		if facing > 0.7:
-			mult = 0.6
-			if world.rng.randf() < 0.25:
-				world.stat("at_bounce")
-				world.fx_event([Fx.RICOCHET, pos, Vector3.UP])
-				world.send_msg(team, "info", "Round bounced off the %s's armour!" % display_name().to_lower())
-				return -1.0
-		elif facing < -0.6:
-			mult = 1.35
-	elif armor < 2:
-		mult = 1.5
-	var side_hit := absf(facing) < 0.6
-	if base() != "supply" and not is_heli() and not is_boat() and not track_broken and world.rng.randf() < float(d.get("track", 0.3)) * (1.5 if side_hit else 1.0):
-		track_broken = true
-		world.stat("track_broken")
-		world.fx_event([Fx.DEBRIS, position + Vector3(0, 0.5, 0), Color(0.1, 0.1, 0.1), 8])
-		world.send_msg(team, "alert", "Our %s %s at %s! It's stuck until engineers repair it." % [display_name().to_lower(), "threw a track" if is_tracked() else "lost a wheel", Defs.grid_ref(position)], position)
-	return at * mult
-
-
-func _set_bent_skirts(mask: int) -> void:
-	if mask != bent_skirts:
-		var change := {"bent_skirts": mask}
-		apply_props(change)
-		world.push_props(self, change)
+	VehicleHits.explosion_hit(self, pos, d)
 
 
 ## A missile or rocket coming at it: armour fires its smoke dischargers - a
 ## wall of smoke between it and the shooter - and the crew calls it.
 func threatened(from: Vector3) -> void:
-	fired_on_t = world.time
-	if not srv or gone or not has_smoke() or world.time < smoke_cd:
-		return
-	smoke_cd = world.time + 25.0
-	_discharge(Defs.flat(from - position).normalized())
-	world.stat("veh_smoke")
-	if not is_auto():
-		world.send_msg(team, "info", "%s popped smoke - missile inbound!" % display_name(), position)
-	VehicleBrain.on_threat(self, from)
+	VehicleHits.threatened(self, from)
 
 
 ## It has smoke dischargers with a salvo left in them.
 func has_smoke() -> bool:
-	return int(vdef.get("armor", 0)) >= 1 and not is_air() and smoke_left > 0
+	return VehicleHits.has_smoke(self)
 
 
 ## The player's call: smoke now, between it and the nearest threat it can see
 ## (or the way the turret points). A few seconds after the last salvo at least.
 func pop_smoke() -> bool:
-	if not srv or gone or not has_smoke() or world.time - smoke_t < 4.0:
-		return false
-	var th: Entity = VehicleBrain._threat_near(self, 150.0)
-	if th == null and _target_ok():
-		th = target
-	var to := Defs.flat(th.position - position).normalized() if th else Defs.dir_of(rotation.y + turret_yaw)
-	smoke_cd = maxf(smoke_cd, world.time + 6.0)
-	_discharge(to)
-	world.stat("veh_smoke_ordered")
-	return true
-
-
-## Fire a salvo from the dischargers: a wall of smoke 11-16 m out that way.
-func _discharge(to: Vector3) -> void:
-	smoke_left -= 1
-	smoke_t = world.time
-	world.push_props(self, {"smoke": smoke_left})
-	var top := position + Vector3(0, float(vdef.get("gun_h", 2.0)) + 0.3, 0)
-	for i in 4:
-		var dir := to.rotated(Vector3.UP, (i - 1.5) * 0.32)
-		var land := position + dir * world.rng.randf_range(11.0, 16.0)
-		world.spawn("projectile", {"ptype": ProjectileKind.SMOKE, "team": team, "pos": top, "vel": world.combat.ballistic_vel(top, land), "thrower": eid, "fuse": 0.0})
-	world.fx_event([Fx.SOUND, "launch", position])
+	return VehicleHits.pop_smoke(self)
 
 
 func take_damage(amount: float, _src: Variant) -> void:
-	if gone or not srv or hp <= 0.0:
-		return
-	if _src == null or (_src is Entity and is_instance_valid(_src) and _src.team != team):
-		fired_on_t = world.time
-	if world.battle:
-		world.battle.vehicle_hit(self, amount, _src)
-	if amount > 0.0 and _src is Node3D and is_instance_valid(_src):
-		world.fx_event([Fx.UNIT_HIT, eid, (position - _src.global_position).normalized(), clampf(amount / 250.0, 0.01, 1.0)])
-		world.stat("vehicle_hit_reaction")
-	if OS.has_environment("FL_DEBUG_DMG"):
-		print("DMG %s hp=%.0f -%.1f from %s t=%.1f" % [vkind, hp, amount, _src.display_name() if _src else "?", world.time])
-	hp -= amount
-	if hp > 0.0 and not on_fire and amount > 0.0:
-		fire.maybe_catch(amount)
-	if world.time > _alert_t and not is_auto() and amount > 50.0:
-		_alert_t = world.time + 20.0
-		world.send_msg(team, "alert", "%s under fire at %s!" % [display_name(), Defs.grid_ref(position)], position)
-	if hp <= 0.0:
-		knockout.destroyed()
+	VehicleHits.take_damage(self, amount, _src)
 
 
 # --- on fire --------------------------------------------------------------------------

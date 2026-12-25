@@ -312,10 +312,7 @@ class Geo:
 				tri(c3, at.call(end, section[e]), at.call(end, section[(e + 1) % section.size()]), out, out, out)
 
 	func mesh() -> ArrayMesh:
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = v
-		arrays[Mesh.ARRAY_NORMAL] = n
+		var arrays := MeshArrays.surface(v, n)
 		if cols.size() == v.size():
 			arrays[Mesh.ARRAY_COLOR] = cols
 		return MeshArrays.kept_mesh(arrays, stored)

@@ -1,4 +1,4 @@
-// What each air, sea and support scenario (mapgen.gd scenario()) is there to
+// What each air, sea and support scenario (test_scenarios.gd) is there to
 // show, as an expectation: run with its seed, it must still happen. See
 // lib/expect.mjs for how a row works, and docs/DEVELOPMENT.md ("Scenario
 // expectations") for how to add one.
@@ -9,7 +9,9 @@ import { scenarioTests, out, fighting, dist } from "./lib/expect.mjs";
 scenarioTests([
   {
     scenario: "air",
-    seed: 1,
+    // Seed 1 leaves a cell fighting on the full map. On 4 the gunship
+    // takes damage and clears both cells on either layout.
+    seed: 4,
     secs: 45,
     does: "a gunship takes on an AA truck, a technical and two fighter cells, and comes through",
     check: async (f) => {

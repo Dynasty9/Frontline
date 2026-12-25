@@ -20,6 +20,11 @@ var bone_map := {}
 var rest_global := {}
 var _clip := ""
 var weapon_socket := Transform3D.IDENTITY
+## Whether its own character is ever drawn. The animated soldiers only read
+## its skeleton (SkinnedRifleman wears a character of his own), so theirs
+## comes without its meshes: each one was skinned to the skeleton, and every
+## pose then moved its skin as well, unseen.
+var drawn := true
 
 
 func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline_user_args() or "--swat" in OS.get_cmdline_user_args()) -> bool:
@@ -32,9 +37,13 @@ func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline
 	character = Assets.scene(asset).instantiate()
 	for camera in character.find_children("*", "Camera3D", true, false):
 		camera.free()
+	if not drawn:
+		for mesh in character.find_children("*", "MeshInstance3D", true, false):
+			mesh.free()
 	add_child(character)
 	character.rotation.y = PI  # the vendor faces +Z; Frontline faces -Z
 	skeleton = character.find_children("*", "Skeleton3D", true, false)[0]
+	still_unless_posed(skeleton)
 	for i in skeleton.get_bone_count():
 		if mixamo:
 			skeleton.set_bone_name(i, String(skeleton.get_bone_name(i)).replace("mixamorig_", "").replace("mixamorig:", ""))
@@ -142,6 +151,16 @@ func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline
 	if OS.has_environment("FL_DEBUG_MOCAP"):
 		print("MOCAP loaded bones=%d clips=%d hand=%d" % [skeleton.get_bone_count(), library.get_animation_list().size(), hand])
 	return true
+
+
+## Leaves a skeleton alone until somebody moves one of its bones. Godot gives
+## every skeleton a helper for physics bones, and a skeleton with any such helper
+## works its whole body out again each frame, posed or not, seen or not. The
+## game's ragdolls move the bones themselves (SkinnedRagdoll), so nothing here
+## needs it, and a battle has hundreds of skeletons, most of them standing idle
+## or hidden behind the distant figures.
+static func still_unless_posed(skel: Skeleton3D) -> void:
+	skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 
 
 func advance(dt: float, speed: float, clip := "") -> void:

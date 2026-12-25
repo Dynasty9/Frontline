@@ -98,9 +98,6 @@ func _ready() -> void:
 	else:
 		await _firing_line()
 	print("MOUNTED_GUNS complete")
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	get_tree().quit(0)
 
 

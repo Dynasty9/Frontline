@@ -35,6 +35,12 @@ var _mat: ShaderMaterial
 var _light: OmniLight3D
 var _flash: ColorRect
 var _flash_layer: CanvasLayer
+## The bursts of earth thrown up in a ring round the foot of the fireball, still
+## to come: one a frame, for seven bursts begun at once took 45 ms in the very
+## frame of the flash. They're all up inside a tenth of a second, while the
+## flash still fills the screen and before the fireball has swollen out to them.
+const SPOUTS := 6
+var _spouts := 0
 var _shook := false
 var _scorched := 0.0  # how far out the heat has burnt the ground so far (m)
 var _shake_at := 0.0
@@ -89,9 +95,7 @@ func _ready() -> void:
 		vfx.craters.add(gz, 6.0)
 		# earth and wreckage thrown up at its foot, under the fireball
 		vfx.explode(gz + Vector3(0, 0.5, 0), 3.0, "he")
-		for i in 6:
-			var a := TAU * i / 6.0 + 0.4
-			vfx.explode(gz + Vector3(cos(a), 0.0, sin(a)) * 34.0 + Vector3(0, 0.4, 0), 2.2, "he")
+		_spouts = SPOUTS  # (and round it, over the next frames)
 	if world.atmo and world.atmo.grass:
 		world.atmo.grass.scar(gz, 70.0, 1.0)  # the grass burnt off round ground zero
 		_scorch_to(SCORCH_R * 0.2)
@@ -105,6 +109,28 @@ func _ready() -> void:
 	_shake_at = late
 	world.stat("nuke_fx")
 	_step()
+
+
+func _next_spout() -> void:
+	var a := TAU * (SPOUTS - _spouts) / float(SPOUTS) + 0.4
+	_spouts -= 1
+	(world.fx.vfx as Vfx).explode(gz + Vector3(cos(a), 0.0, sin(a)) * 34.0 + Vector3(0, 0.4, 0), 2.2, "he")
+
+
+## How badly the heat burns the ground `d` metres from ground zero, `ang` round
+## it: 1 near the middle, falling away to nothing by SCORCH_R whichever way.
+static func scorched_at(d: float, ang: float) -> float:
+	var rag := 1.0 + 0.14 * sin(ang * 5.0 + 1.3) + 0.08 * sin(ang * 13.0 - 0.4) + 0.05 * sin(d * 0.21 + ang * 3.0)
+	var f := d / (SCORCH_R * rag / 1.27)
+	if f < 0.27:
+		return 1.0
+	return clampf(lerpf(1.0, 0.0, (f - 0.27) / 0.73), 0.0, 1.0)
+
+
+## How black ground burnt `v` is: charred through the middle distance, only
+## singed where the green comes back.
+static func sooted(v: float) -> float:
+	return smoothstep(0.0, 0.75, v)
 
 
 ## Burns the ground out to `to` metres from ground zero, the ring past what's
@@ -138,15 +164,15 @@ func _scorch_to(to: float) -> void:
 				var d := sqrt(dx * dx + dz * dz)
 				if d < from or d > to:
 					continue
-				var ang := atan2(dz, dx)
-				var rag := 1.0 + 0.14 * sin(ang * 5.0 + 1.3) + 0.08 * sin(ang * 13.0 - 0.4) + 0.05 * sin(d * 0.21 + ang * 3.0)
-				var f := d / (SCORCH_R * rag)
-				var v := 1.0 if f < 0.27 else clampf(0.78 - (f - 0.27) * 1.07, 0.0, 0.78)
+				var v := scorched_at(d, atan2(dz, dx))
 				if v <= 0.0:
 					continue
+				# (red the grass burnt off it, alpha the soot, BattleScars: the
+				# earth thrown up and the snow melted there stay as they are)
 				var cur := img.get_pixel(x, z)
-				if v > cur.r:
-					img.set_pixel(x, z, Color(v, cur.g, 0.0))
+				var burnt := Color(maxf(cur.r, v), cur.g, cur.b, maxf(cur.a, sooted(v)))
+				if burnt != cur:
+					img.set_pixel(x, z, burnt)
 	grass.scar_changed(Rect2i(cx - ri, cz - ri, ri * 2 + 1, ri * 2 + 1))
 	_scorched = to
 
@@ -259,6 +285,8 @@ func _play_later(snd: String, after: float, vol: float) -> void:
 
 func _process(dt: float) -> void:
 	tt += dt
+	if _spouts > 0:
+		_next_spout()
 	# the ground burnt outwards with the heat, behind the shock front
 	if _scorched < SCORCH_R:
 		_scorch_to(minf(SCORCH_R, SCORCH_R * (0.2 + tt * 0.32)))

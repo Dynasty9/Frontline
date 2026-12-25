@@ -43,7 +43,7 @@ func _process(dt: float) -> void:
 	elapsed += dt
 	world.time += dt
 	subject._ip_moving = false
-	if subject.task_phase < 2: subject._man_tick(dt)
+	if subject.task_phase < 2: SoldierCrewPosts.man_tick(subject, dt)
 	maximum_step = maxf(maximum_step, subject.position.distance_to(previous_position))
 	previous_position = subject.position
 	if subject.act == subject.Act.CLIMB and subject.position.y <= tower.position.y + 3.3:
@@ -79,7 +79,7 @@ func capture() -> void:
 			joints[bone] = point
 	if subject != null and subject.model != null and subject.model.skinned != null and elapsed > 0.5 and elapsed < 3.5:
 		var skin = subject.model.skinned
-		var phase: float = fmod(skin._activity_clock / skin.native_player.get_animation(skin._activity_clip).length, 1.0)
+		var phase: float = fmod(skin._activity_clock / skin.native_clips.get_animation(skin._activity_clip).length, 1.0)
 		for nm in skin.ladder_contacts:
 			var hand: bool = nm.ends_with("Hand")
 			var left: bool = nm.begins_with("Left")

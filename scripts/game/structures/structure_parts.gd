@@ -266,9 +266,6 @@ static func at_post(st: Structure) -> void:
 
 
 ## A church tower's parts (cover, collision, pathing): see BUILDERS.
-
-
-## A church tower's parts (cover, collision, pathing): see BUILDERS.
 static func church(st: Structure) -> void:
 	var length := st.size.x
 	# a parish church's west tower (its nave and chancel are house walls,
@@ -296,9 +293,6 @@ static func church(st: Structure) -> void:
 
 
 ## A clock tower's parts: see BUILDERS.
-
-
-## A clock tower's parts: see BUILDERS.
 static func clocktower(st: Structure) -> void:
 	# the shaft, solid to the gallery floor; the gallery's parapet; the
 	# roof on its corner piers (Vantage, BuildingLandmarks.clock_tower)
@@ -318,9 +312,6 @@ static func clocktower(st: Structure) -> void:
 
 
 ## A house wall's parts, by its opening (variant): see BUILDERS.
-
-
-## A house wall's parts, by its opening (variant): see BUILDERS.
 static func house_wall(st: Structure) -> void:
 	var length := st.size.x
 	var c: Color = st.HOUSE_COLORS[int(st.size.y) % st.HOUSE_COLORS.size()]
@@ -328,19 +319,13 @@ static func house_wall(st: Structure) -> void:
 	match st.variant:
 		1:
 			var w := 1.3
-			var pier := (length - w) * 0.5
-			st.parts = [
-				part(Vector3(-length * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-				part(Vector3(length * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+			st.parts = _wall_piers(length, w, th, c) + [
 				part(Vector3(0, 0.5, 0), Vector3(w, 1.0, th), Nav.LOW, Nav.LOW, true, true, c),
 				part(Vector3(0, 2.5, 0), Vector3(w, 1.0, th), Nav.FREE, Nav.FREE, false, true, c),
 			]
 		2:
 			var w := 1.9
-			var pier := (length - w) * 0.5
-			st.parts = [
-				part(Vector3(-length * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-				part(Vector3(length * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+			st.parts = _wall_piers(length, w, th, c) + [
 				part(Vector3(0, 2.6, 0), Vector3(w, 0.8, th), Nav.FREE, Nav.FREE, false, true, c),
 			]
 			if st.door_shut:
@@ -353,10 +338,7 @@ static func house_wall(st: Structure) -> void:
 			# a shop's display window: nearly the whole bay glazed over a low
 			# stall riser (cover for a man kneeling), the fascia over it
 			var w := Structure.shop_window_w(length)
-			var pier := (length - w) * 0.5
-			st.parts = [
-				part(Vector3(-length * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-				part(Vector3(length * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+			st.parts = _wall_piers(length, w, th, c) + [
 				part(Vector3(0, st.SHOP_SILL * 0.5, 0), Vector3(w, st.SHOP_SILL, th), Nav.LOW, Nav.LOW, true, true, c),
 				part(Vector3(0, (3.0 + st.SHOP_HEAD) * 0.5, 0), Vector3(w, 3.0 - st.SHOP_HEAD, th), Nav.FREE, Nav.FREE, false, true, c),
 			]
@@ -364,7 +346,14 @@ static func house_wall(st: Structure) -> void:
 			st.parts = [part(Vector3(0, 1.5, 0), Vector3(length, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c)]
 
 
-## A bridge's or quay's parts, and a blown bridge's stubs: see BUILDERS.
+## The two full-height piers either side of a house wall's opening (w wide),
+## the same for a window, a doorway and a shop window.
+static func _wall_piers(length: float, w: float, th: float, c: Color) -> Array:
+	var pier := (length - w) * 0.5
+	return [
+		part(Vector3(-length * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+		part(Vector3(length * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+	]
 
 
 ## A bridge's or quay's parts, and a blown bridge's stubs: see BUILDERS.
@@ -406,9 +395,6 @@ static func bridge(st: Structure) -> void:
 
 
 ## A trench's parts: see BUILDERS.
-
-
-## A trench's parts: see BUILDERS.
 static func trench(st: Structure) -> void:
 	var length := st.size.x
 	# the earth either side of the hole and the spoil heaped on its lips:
@@ -429,9 +415,6 @@ static func trench(st: Structure) -> void:
 
 
 ## A watchtower's parts: see BUILDERS.
-
-
-## A watchtower's parts: see BUILDERS.
 static func watchtower(st: Structure) -> void:
 	for x: float in [-1.2, 1.2]:
 		for z: float in [-1.2, 1.2]:
@@ -443,9 +426,6 @@ static func watchtower(st: Structure) -> void:
 		st.parts.append(part(Vector3(x, 4.7, 1.45), Vector3(1.1, 0.95, 0.15), Nav.FREE, Nav.FREE, false, true, Structure.C_WOOD))
 	st.parts.append(part(Vector3(-1.45, 4.7, 0), Vector3(0.15, 0.95, 3.0), Nav.FREE, Nav.FREE, false, true, Structure.C_WOOD))
 	st.parts.append(part(Vector3(1.45, 4.7, 0), Vector3(0.15, 0.95, 3.0), Nav.FREE, Nav.FREE, false, true, Structure.C_WOOD))
-
-
-## A concrete bunker's parts: see BUILDERS.
 
 
 ## A concrete bunker's parts: see BUILDERS.
@@ -482,6 +462,3 @@ static func trench_bay() -> Array:
 		part(Vector3(-0.95, 0.15, z + 0.55), Vector3(0.5, 0.3, 0.6), Nav.LOW, Nav.LOW, true, true, Structure.C_SAND),
 		part(Vector3(0.95, 0.15, z + 0.55), Vector3(0.5, 0.3, 0.6), Nav.LOW, Nav.LOW, true, true, Structure.C_SAND),
 	]
-
-
-# --- crew-served machine guns -------------------------------------------------------

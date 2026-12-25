@@ -42,6 +42,7 @@ var wave_mat: ShaderMaterial
 var fragment_light := Color(1.0, 0.95, 0.9)
 var quad: QuadMesh
 var blasts: BlastFlipbooks
+var films: FilmedBlasts  # (the same blasts from footage, where the settings allow)
 var _rigs := {"s": [], "m": [], "l": []}
 var _small := {}  # kind -> [array, index]
 var _waves: Array = []  # [mi, t, size]
@@ -63,6 +64,9 @@ func _ready() -> void:
 	blasts = BlastFlipbooks.new()
 	blasts.vfx = self
 	add_child(blasts)
+	films = FilmedBlasts.new()
+	films.vfx = self
+	add_child(films)
 	var col := GPUParticlesCollisionBox3D.new()
 	col.size = Vector3((MapDims.HALF + 132.0) * 2.0, 20, (MapDims.HALF + 132.0) * 2.0)
 	col.position = Vector3(0, -10.0, 0)
@@ -84,6 +88,7 @@ func _ready() -> void:
 func prewarm(at: Vector3) -> void:
 	var p := at + Vector3(0, -30.0, 0)
 	blasts.prewarm(p)
+	films.prewarm(p)
 	for cls: String in ["s", "m", "l"]:
 		var rig := _get_rig(cls)
 		rig.global_position = p
@@ -169,7 +174,7 @@ static var _images_slot: Array[Dictionary] = [{}]
 static func texture_images() -> Dictionary:
 	if _images.is_empty():
 		if _images_task >= 0:
-			WorkerThreadPool.wait_for_task_completion(_images_task)
+			ViewJobs.finish(_images_task)
 			_images_task = -1
 			_images = _images_slot[0]
 		else:
@@ -186,9 +191,9 @@ static func warm_textures() -> bool:
 		return true
 	if _images_task < 0:
 		var slot := _images_slot
-		_images_task = WorkerThreadPool.add_task(func() -> void: slot[0] = Vfx._paint_images(), false, "Effects textures")
+		_images_task = ViewJobs.add(func() -> void: slot[0] = Vfx._paint_images(), "Effects textures")
 		return false
-	if not WorkerThreadPool.is_task_completed(_images_task):
+	if not ViewJobs.is_done(_images_task):
 		return false
 	texture_images()
 	return true
@@ -358,6 +363,7 @@ func apply_lighting() -> void:
 	fire_light = at.by_mood(FIRE_LIGHT, 0.8)
 	if blasts:
 		blasts.apply_lighting()
+		films.apply_lighting()
 	if world.fx and world.fx.gunfx:
 		world.fx.gunfx.copy_lighting()
 
@@ -679,18 +685,22 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 	var gy := world.ground_y(p) if world else 0.0
 	var ground := not on_hull and p.y - gy < 1.6
 	var sv := randf() * 100.0
-	_blast_flash(p, size, kind, cls, layers, sv)
-	var cloud := blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, kind, detail, ground)
-	if on_hull:
+	var foot := Vector3(p.x, gy + 0.04, p.z) if ground else p
+	var filmed := ground and FilmedBlasts.wanted()
+	_blast_flash(p, size, kind, cls, layers, sv, filmed)
+	var cloud := films.blast(foot, size, kind) if filmed else blasts.burst(foot, size, kind, detail, ground)
+	if filmed:
+		pass  # (the footage has its own fire and smoke)
+	elif on_hull:
 		# A short flare leaves the vehicle’s own burner visible through the smoke.
 		cloud.life = 1.8
 		cloud.material.set_shader_parameter("duration", cloud.life)
 	elif kind != "fuel" and detail > 0.3:
 		# the charge itself: fire for an instant, then its dark smoke
-		blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, "core_frag" if kind == "frag" else "core", detail, ground, cloud)
+		blasts.burst(foot, size, "core_frag" if kind == "frag" else "core", detail, ground, cloud)
 	_fire_layer(layers.sparks, fx * (1.0 if kind == "fuel" else 0.08), sv)
 	if world and world.fx and world.fx.gunfx:
-		world.fx.gunfx.blast_fragments(p, size, kind, ground, detail, cloud)
+		world.fx.gunfx.blast_fragments(p, size, kind, ground, detail, cloud, filmed)
 	if layers.has("flaming") and kind == "fuel" and size >= 1.15:
 		_fire_layer(layers.flaming, fx * clampf((size - 0.9) / 2.4, 0.12, 0.4), sv + 6.0)
 	if ground:
@@ -701,7 +711,7 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 
 ## A blast's flash: the gun effects' analytic flash and glare where there
 ## are gun effects, else the rig's own.
-func _blast_flash(p: Vector3, size: float, kind: String, cls: String, layers: Dictionary, sv: float) -> void:
+func _blast_flash(p: Vector3, size: float, kind: String, cls: String, layers: Dictionary, sv: float, filmed: bool) -> void:
 	(layers.flash as Node3D).position = Vector3(0, 0.9 * float(CLASSES[cls].k), 0)
 	var flash_scale := float(CLASSES[cls].k) * (0.22 if kind == "frag" else (0.55 if kind == "he" else 1.0))
 	pm_set(layers.flash, &"scale_min", 6.5 * flash_scale)
@@ -714,8 +724,10 @@ func _blast_flash(p: Vector3, size: float, kind: String, cls: String, layers: Di
 		var k := sqrt(maxf(size, 0.1))
 		var radius := (0.6 if kind == "frag" else (1.4 if kind == "he" else 0.92)) * k
 		var at := p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.8)) * k
-		world.fx.gunfx.flash(at, radius, flash_life + 0.03, GunFx.HOT)
-		if kind != "fuel":
+		# (a film was shot with its own flash and fire)
+		if not filmed:
+			world.fx.gunfx.flash(at, radius, flash_life + 0.03, GunFx.HOT)
+		if kind != "fuel" and not filmed:
 			# the glare round it: for a couple of frames the burst is too bright
 			# to look at, and washes out what is near it
 			world.fx.gunfx.flash(at, radius * 2.1, flash_life * 2.0, Color(1.0, 0.72, 0.42, 0.22))
@@ -758,27 +770,47 @@ func ground_scorch(p: Vector3, d: float, strength := 1.0) -> void:
 		scorch(p, d, strength)
 
 
-## Scorch marks kept at once, and in the browser. The Compatibility renderer
+## Scorch marks kept at once, and in the browser: the Compatibility renderer
 ## draws at most 64 decals in a view (craters, wreck and grass-fire marks
-## among them) and 8 on any one ground chunk, dropping the rest.
+## among them), and 8 on any one ground chunk or road tile (WebDecals).
 const SCORCHES := 70
 const WEB_SCORCHES := 40
-const WEB_SCORCHES_PER_CHUNK := 6
-## The side of the ground's chunks (atmosphere.gd builds them on a 64 m grid).
-const GROUND_CHUNK := 64.0
+
+
+## Whether a mark over `r` (WebDecals.footprint, decal_rect) can go on the
+## ground: always, but in the browser only where every chunk and road tile
+## under it has room, the oldest scorch marks there moved off to make it
+## (WebDecals).
+func room_for_ground_mark(r: Rect2) -> bool:
+	return not WebDecals.compat or WebDecals.off or WebDecals.make_room(get_tree(), r, _decals)
+
+
+## FL_DEBUG_WEB_DECALS: every 5 s, how many ground marks the browser would
+## drop (WebDecals.report).
+var _web_decals_log := OS.has_environment("FL_DEBUG_WEB_DECALS")
+var _web_decals_t := 0.0
+
+
+func _log_web_decals(dt: float) -> void:
+	_web_decals_t += dt
+	if _web_decals_t < 5.0:
+		return
+	_web_decals_t = 0.0
+	var roads: Array[MeshInstance3D] = []
+	if world:
+		for mi: Variant in world._road_meshes:
+			if mi is MeshInstance3D and (mi as MeshInstance3D).mesh != null:
+				roads.append(mi)
+	print("WEBDECALS t=%.0f %s" % [world.time if world else 0.0, WebDecals.report(get_tree(), roads)])
 
 
 func scorch(p: Vector3, d: float, strength := 1.0) -> void:
+	var turn := randf() * TAU
+	if not room_for_ground_mark(WebDecals.footprint(p, d, turn)):
+		return  # (what fills the ground there has to stay: this mark is left out)
 	var dc: Decal
-	var web := RenderingServer.get_current_rendering_method() == "gl_compatibility"
-	var cells: Array[Vector2i] = []
-	if web:
-		for e: Array in _decals:
-			cells.append(ground_cell((e[0] as Decal).global_position))
-	var reuse := scorch_to_reuse(cells, _decals.size(), ground_cell(p), WEB_SCORCHES if web else SCORCHES, WEB_SCORCHES_PER_CHUNK if web else 0)
-	if reuse >= 0:
-		var old: Array = _decals[reuse]
-		_decals.remove_at(reuse)
+	if _decals.size() >= (WEB_SCORCHES if WebDecals.compat else SCORCHES):
+		var old: Array = _decals.pop_front()
 		dc = old[0]
 	else:
 		dc = Decal.new()
@@ -789,10 +821,11 @@ func scorch(p: Vector3, d: float, strength := 1.0) -> void:
 		dc.distance_fade_enabled = true
 		dc.distance_fade_begin = 170.0
 		dc.distance_fade_length = 40.0
+		dc.add_to_group(WebDecals.GROUP)
 		add_child(dc)
 	dc.size = Vector3(d, 1.0, d)
 	dc.global_position = p
-	dc.rotation.y = randf() * TAU
+	dc.rotation.y = turn
 	dc.modulate = Color(1, 1, 1, clampf(strength, 0.0, 1.0))
 	_decals.append([dc, 0.0, 150.0, dc.modulate.a])
 
@@ -1038,6 +1071,7 @@ func char_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _char_shader
 	m.set_shader_parameter("noise_tex", noise_tex)
+	m.render_priority = GroundFires.GROUND_LAYER  # (under the smoke pouring off it)
 	return m
 
 
@@ -1056,6 +1090,7 @@ func roof_char_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _roof_char_shader
 	m.set_shader_parameter("noise_tex", noise_tex)
+	m.render_priority = GroundFires.GROUND_LAYER  # (under the smoke pouring off it)
 	return m
 
 
@@ -1071,6 +1106,7 @@ func tread_print(at: Vector3, forward: Vector3, width: float, pitch: float) -> v
 		plane.size = Vector2.ONE
 		var mud := ShaderMaterial.new()
 		mud.shader = preload("res://scripts/shaders/tread_print.gdshader")
+		mud.render_priority = GroundFires.GROUND_LAYER  # (under the dust the tracks throw up)
 		plane.material = mud
 		_tread_prints = MultiMesh.new()
 		_tread_prints.transform_format = MultiMesh.TRANSFORM_3D
@@ -1161,6 +1197,13 @@ const FIRE_SMOKE_GLOW := Vector3(0.95, 0.28, 0.06)
 ## from a boil where the column came down.
 func splash(p: Vector3, size: float) -> void:
 	var k := clampf(size, 0.4, 2.6)
+	var wv := water_view()
+	if wv:
+		wv.foam(p, 2.2 + 3.2 * k, 7.0 + 3.0 * k, WaterView.RING)
+		wv.foam(p, 1.2 + 1.4 * k, 5.0 + 2.0 * k, WaterView.BOIL)
+	if FilmedBlasts.wanted():
+		films.play(FilmedBlasts.WATER, p, 7.5 * pow(k, 0.8), false)
+		return
 	var lift := sqrt(k)
 	# Slow spray fills the base while faster sheets rise, narrow and fall into the foam.
 	var col := _pm(Vector3.UP, 12.0, 2.0 * lift, 17.0 * lift, Vector3(0, -25, 0), 0.5 * k, 1.1 * k)
@@ -1186,10 +1229,6 @@ func splash(p: Vector3, size: float) -> void:
 		ps.global_position = p + Vector3(0, 0.1, 0)
 		set_emitting(ps, true)
 		get_tree().create_timer(4.5).timeout.connect(ps.queue_free)
-	var wv := water_view()
-	if wv:
-		wv.foam(p, 2.2 + 3.2 * k, 7.0 + 3.0 * k, WaterView.RING)
-		wv.foam(p, 1.2 + 1.4 * k, 5.0 + 2.0 * k, WaterView.BOIL)
 
 
 func water_view() -> WaterView:
@@ -1214,6 +1253,8 @@ func _view_process(dt: float) -> void:
 	craters.tick(dt)
 	_tick_waves(dt)
 	_tick_decals(dt)
+	if _web_decals_log:
+		_log_web_decals(dt)
 	ground_fires.tick_embers(dt, _rig_clock)
 	fire_views.tick_burns(dt)
 	ground_fires.tick(dt, _rig_clock)
@@ -1237,31 +1278,6 @@ func _tick_waves(dt: float) -> void:
 
 
 ## Scorch decals fade over their last half minute.
-## Which kept scorch mark (oldest first) a new one at `cell` moves instead of
-## adding one, or -1 to add one: the oldest once `cap` are kept, and, where
-## `per_chunk` > 0, the oldest on the same ground chunk once that holds
-## `per_chunk`. `cells` are the kept marks' chunks, oldest first.
-static func scorch_to_reuse(cells: Array[Vector2i], kept: int, cell: Vector2i, cap: int, per_chunk: int) -> int:
-	if kept >= cap:
-		return 0
-	if per_chunk <= 0:
-		return -1
-	var first := -1
-	var n := 0
-	for i in cells.size():
-		if cells[i] == cell:
-			if first < 0:
-				first = i
-			n += 1
-	return first if n >= per_chunk else -1
-
-
-## The ground chunk a point is over.
-static func ground_cell(p: Vector3) -> Vector2i:
-	var half := MapDims.HALF + 8.0
-	return Vector2i(floori((p.x + half) / GROUND_CHUNK), floori((p.z + half) / GROUND_CHUNK))
-
-
 func _tick_decals(dt: float) -> void:
 	for i in range(_decals.size() - 1, -1, -1):
 		var d: Array = _decals[i]
