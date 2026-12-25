@@ -58,7 +58,7 @@ vec3 tent(ivec2 p) {
 // has just come in at the picture's edge has none, and thin grass there was
 // left as raw specks, near black, down the side the camera moves to.
 const float FRESH_FRAMES = 6.0;
-const float FRESH_WIDTH = 60.0;  // pixels
+const float FRESH_WIDTH = 240.0;  // pixels
 
 float newly_seen(ivec2 p, vec2 uv) {
 	float d = max(texelFetch(depth_tex, p, 0).r, 1e-6);
@@ -68,11 +68,11 @@ float newly_seen(ivec2 p, vec2 uv) {
 	// (how many frames ago it crossed the edge it came in by)
 	vec2 from = mix(vec2(1.0) - uv, uv, step(vec2(0.0), moved));
 	vec2 frames = from / max(abs(moved), vec2(1e-6));
-	// (a fast pan brings in a wide strip at once: only its outer edge is
-	// softened, not a fifth of the picture)
+	// (a fast pan brings in a wide strip at once: it sharpens slowly inwards.
+	// Cut short at 60 pixels, the specks only began again inside it)
 	vec2 px = mix(vec2(1e6), from * P.size.xy, step(vec2(1e-6), abs(moved)));
 	return (1.0 - smoothstep(1.0, FRESH_FRAMES, min(frames.x, frames.y)))
-		* (1.0 - smoothstep(FRESH_WIDTH * 0.5, FRESH_WIDTH, min(px.x, px.y)));
+		* (1.0 - smoothstep(FRESH_WIDTH * 0.15, FRESH_WIDTH, min(px.x, px.y)));
 }
 
 // the blurred base brought up to full resolution, weighted towards the
