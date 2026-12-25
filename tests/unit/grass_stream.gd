@@ -6,10 +6,10 @@ class ProbeGrass extends Grass:
 class CaptureGrass extends Grass:
 	var captured := []
 	var captured_materials := []
-	func _mm(mesh: Mesh, material: Material, transforms: Array, colors: Array, distance: float) -> MultiMeshInstance3D:
+	func _mm(mesh: Mesh, material: Material, transforms: Array, colors: Array, distance: float, label := &"") -> MultiMeshInstance3D:
 		captured.append_array(transforms)
 		captured_materials.append(material)
-		return super._mm(mesh, material, transforms, colors, distance)
+		return super._mm(mesh, material, transforms, colors, distance, label)
 
 
 func test_grass_keeps_its_triangle_budget_its_roots_on_the_ground_and_its() -> void:

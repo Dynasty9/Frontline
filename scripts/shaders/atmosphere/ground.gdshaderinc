@@ -63,6 +63,17 @@ uniform float ground_cache_sharp = 1.25;
 uniform float ground_cache_floor = 0.5;
 // (measuring: what's read from the cache tinted red)
 uniform bool ground_cache_tint = false;
+// (measuring, FL_GC_MAX_TAPS: the most taps along a slanted footprint)
+uniform float ground_cache_max_taps = 4.0;
+// (measuring, FL_GROUND_CACHE_WHY: every pixel the cache doesn't hold painted
+// by why: white nearer than ground_cache_near, green no ring fine enough
+// (or the finer ones' tiles not baked: yellow), blue outside every ring,
+// magenta a texel the bake didn't keep; what it holds red over its colour)
+#ifdef GROUND_CACHE_WHY
+#define GROUND_CACHE_NOT(r, g, b) { col = vec3(r, g, b); return true; }
+#else
+#define GROUND_CACHE_NOT(r, g, b) { return false; }
+#endif
 
 // The colour read through a Catmull-Rom cubic (in five bilinear reads), not
 // plain bilinear: the bake has already filtered to its texel, and bilinear
@@ -93,8 +104,9 @@ vec3 ground_cache_sharp_read(sampler2DArray tex, vec3 uv) {
 bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out float ao, out vec3 n, out float rough, out float spec, out float pud, out float damp, out float wet_k, out float ring_on, out float grey) {
 	col = vec3(0.0); ao = 1.0; n = vec3(0.0, 1.0, 0.0); rough = 1.0; spec = 0.5; pud = 0.0; damp = 0.0; wet_k = 0.0; ring_on = 0.0; grey = 0.0;
 	if (dist < ground_cache_near) {
-		return false;
+		GROUND_CACHE_NOT(1.0, 1.0, 1.0)
 	}
+	bool unready = false;
 	// A pixel's footprint on the ground is long and thin where the ground is
 	// seen at a slant: the ring is picked by its width (the finest detail the
 	// pixel can still show), and up to four taps along its length average what
@@ -119,7 +131,10 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		// pixels can still show, the grain of the soil and the shapes of the
 		// stones, so it's worked out as before)
 		if (ring.z > footprint * ground_cache_sharp) {
-			return false;
+			if (unready) {
+				GROUND_CACHE_NOT(1.0, 1.0, 0.0)
+			}
+			GROUND_CACHE_NOT(0.0, 1.0, 0.0)
 		}
 		float span = ring.z * ground_cache_size;
 		vec3 uv = vec3(p / span, float(i));
@@ -135,9 +150,10 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + tap_uv, uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy - tap_uv, uv.z), 0.0).r);
 		if (ready < 0.5) {
+			unready = true;
 			continue;
 		}
-		int taps = int(clamp(ceil(2.0 * reach_out / max(ring.z, footprint)), 1.0, 4.0));
+		int taps = int(clamp(ceil(2.0 * reach_out / max(ring.z, footprint)), 1.0, ground_cache_max_taps));
 		vec3 b = vec3(0.0);
 		vec3 c = vec3(0.0);
 		vec3 a = vec3(0.0);
@@ -145,7 +161,11 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		for (int k = 0; k < taps; k++) {
 			vec3 tuv = vec3(uv.xy + tap_uv * ((float(k) + 0.5) / float(taps) * 2.0 - 1.0), uv.z);
 			b += textureLod(ground_cache_b, tuv, 0.0).rgb;
+#ifdef GROUND_CACHE_BILINEAR
+			a += textureLod(ground_cache_a, tuv, 0.0).rgb;
+#else
 			a += ground_cache_sharp_read(ground_cache_a, tuv);
+#endif
 			c += textureLod(ground_cache_c, tuv, 0.0).rgb;
 			dxy += textureLod(ground_cache_d, tuv, 0.0).rg;
 		}
@@ -153,7 +173,7 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		b *= inv;
 		// (any texel the filtering blends in not kept pulls this under 2)
 		if (b.z < 1.999) {
-			return false;
+			GROUND_CACHE_NOT(1.0, 0.0, 1.0)
 		}
 		col = a * inv;
 		c *= inv;
@@ -169,9 +189,15 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		wet_k = d.y;
 		grey = floor(d.z) / 15.0;
 		ring_on = fract(d.z) * 2.0;
+#ifdef GROUND_CACHE_WHY
+		col = mix(col, vec3(0.6, 0.0, 0.0), 0.6);
+#endif
 		return true;
 	}
-	return false;
+	if (unready) {
+		GROUND_CACHE_NOT(1.0, 1.0, 0.0)
+	}
+	GROUND_CACHE_NOT(0.0, 0.0, 1.0)
 }
 #endif
 
