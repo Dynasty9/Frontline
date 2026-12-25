@@ -1,0 +1,78 @@
+Tenth render check: folded flags, the grass strip on dirt tracks, the mast's wires
+
+AFTER   e3f71a3e2aba7d2a058c6e7e35cb22324a8408a6
+BEFORE  aad691392973bc571a93ccf9c38c431b286db151
+Positions are x,y in the rendered 1728x1080 picture. The JPEGs in after/ and
+before/ are 1600x1000: multiply by 0.926. _0, _1 ... is the shot's number.
+
+VERDICTS
+
+a) Flags: fixed, on the base and in the town.
+   Base    Was a flat board. Now cloth with a drooping fly and a curled corner,
+           hoist against the mast. 15_1 at 690,318 to 812,428; 15b_1 at 497,10
+           to 572,84; 12_1 at 803,484 to 845,519. Team blue: pale where the sun
+           strikes it (15, 12), deeper on the shaded side (15b).
+           The bend is one broad wave, so it reads as light cloth in a breeze,
+           not as deep folds.
+   Town    17_1 at 825,330 to 885,387. Plain cream, no team holds the town.
+           BEFORE the board was edge-on to this view and could hardly be seen
+           (a sliver above the pole's top); now it reads as a flag. A gap of a
+           pixel or two shows between pole and cloth. Not visible at play size.
+   Steady  No speckle and no change between the two shots, in all four scenes.
+   Wires   One mast wire passes in front of the base's flag in 15_1, from
+           690,318 to 722,395, and draws a thin dashed line over it. Worked out
+           from the model's measurements, no wire goes through the cloth of
+           this base's flag.
+
+b) Grass strip on the dirt track: better, not finished.
+   The fine dotted print is gone. In its place are larger, joined scraps with
+   gaps between them. 16_4 from 776,355 to 918,810; 12_1 from 720,940 to 782,1078.
+   Close (zoom 22) they pass as patches of moss or low weed. From zoom 45 they
+   are still dark flecks with hard edges, more like fallen leaves than grass.
+   They are flat, with no blades standing in them, and their edges are sharper
+   than the soft edge where the track meets the turf.
+   Crops 16-track and 12-track.
+
+c) Mast wires: good. They run to pickets in the ground at 461,870 in 15_1 and
+   759,473 in 15b_1. No floating blocks and no square shadows in any base scene.
+
+d) Anything new that looks wrong: nothing found.
+   In both builds, seen this time:
+   1. Blue see-through marks are painted over a truck that is in plain view:
+      parts of its own frame show through its canopy. 16_0 about 778,337 to
+      880,450, also 16_1, 16_2 and 16_7. Crop 16-truck. The same marks show
+      men behind the net (16_0 about 933,52 and 1010,35), which looks meant.
+   2. Truck dust is separate round puffs. 16_0 and 15b_0.
+   3. White rings round the five men in 15b, although --nohud is set.
+   4. Thin wires break up into dashes. 12_1 right of the mast.
+
+LOGS  No SCRIPT ERROR and no SHADER ERROR in any log, renders and imports,
+both builds.
+
+COMMANDS  The same in both builds, each run through
+python3 tools/machine_queue.py run render --label NAME -- COMMAND
+
+$GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=FOLDER/NAME.png  followed by
+
+12-fob-hazy           --aivai --mood=hazy --focus=0,0 --focus-fob=0 --zoom=45 --shot-at=20 --shots=2 --shot-every=1 --quit-after=23
+15-fob-day            --aivai --mood=day --focus=0,0 --focus-fob=0 --zoom=22 --shot-at=20 --shots=2 --shot-every=1 --quit-after=23
+15b-fob-day-turned    --aivai --mood=day --focus=0,0 --focus-fob=0 --zoom=22 --cam-yaw=2 --shot-at=20 --shots=2 --shot-every=1 --quit-after=23
+16-track-near         --aivai --mood=day --focus=-1,486 --zoom=22 --shot-at=8 --shots=8 --shot-every=2 --quit-after=24
+17-town-flag          --aivai --mood=day --focus=1.6,13 --zoom=30 --shot-at=8 --shots=2 --shot-every=1 --quit-after=11
+
+16 takes eight shots because a truck stands on the track at 8 seconds; the
+track is clear in 16_3 to 16_5. 17 aims straight at the flagpole, which is at
+1.6,14.6: with --focus-town it is out of the picture.
+
+BEFORE pictures of 12, 15 and 15b are the ones in review/ninth/before. Their
+crops are cut from those JPEGs enlarged to 1728x1080, so they are a little
+softer than the AFTER crops.
+
+CUTS (x:y:width:height, in the 1728x1080 picture)
+pairs/base-after   15-fob-day_1  120:300:1200:675, enlarged to 1600x900. Checked
+against review/ninth/pairs/base-before.jpg: the same box. It holds the whole
+flag, so there are no wide versions.
+crops: 15-flag 600:280:260:180; 15-mast 370:460:520:440; 15b-flag 440:0:220:150;
+15b-mast 480:160:400:420; 12-mast 620:360:500:420; 12-track 640:910:260:170;
+17-flag 760:290:200:320 (all from picture 1); 16-track 680:350:360:460
+(picture 4); 16-truck 700:0:400:640 and 15b-truck 0:60:340:340 (picture 0)
