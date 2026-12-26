@@ -98,7 +98,7 @@ def main():
         pin = prepare(project, engine)
         for name in ("raw.txt", "tails.txt"):
             if name == "tails.txt":
-                shutil.copy(HERE / "tail.gd", project / "main.gd")
+                shutil.copy(project / "tail.gd", project / "main.gd")
             with Path(name).open("x") as log:
                 print(pin, file=log)
                 measure(project, engine, log)

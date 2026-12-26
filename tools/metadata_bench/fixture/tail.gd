@@ -1,5 +1,5 @@
 extends Node
-const Storage = preload("res://storage.gd")
+const Storage = preload("storage.gd")
 const TEMP := 1 << 50
 var width: int
 var packed: bool
@@ -32,12 +32,18 @@ func erase_batch(first: int) -> int:
 	return Time.get_ticks_usec() - start
 
 
+func new_table() -> Variant:
+	if packed:
+		return Storage.new()
+	return {}
+
+
 func _ready() -> void:
 	assert(ClassDB.class_exists("LandformRowsNative"))
 	var args := OS.get_cmdline_user_args()
 	width = int(args[0])
 	packed = args[1] == "packed"
-	t = Storage.new() if packed else {}
+	t = new_table()
 	var writes := PackedInt64Array()
 	var erases := PackedInt64Array()
 	for first in range(1, width + 1, 64):
@@ -73,7 +79,7 @@ func _ready() -> void:
 			erases.append(erase_batch(first))
 	report("drain", "erase", erases)
 	assert(t.keys().is_empty())
-	t = Storage.new() if packed else {}
+	t = new_table()
 	var before := OS.get_static_memory_usage()
 	for i in 4096:
 		var key := 1 + i * 4099

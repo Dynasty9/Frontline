@@ -1,5 +1,5 @@
 extends Node
-const Storage = preload("res://storage.gd")
+const Storage = preload("storage.gd")
 const TEMP := 1 << 50
 var compact: bool
 var width: int
