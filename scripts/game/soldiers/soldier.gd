@@ -420,6 +420,8 @@ var peek_t: float:
 # combat
 var target: Entity = null:
 	set(v):
+		if is_same(v, target):
+			return  # (as after most looks round)
 		target = v
 		body.has_target = v != null
 		body.set_mark((v as Soldier).body if v is Soldier else null, v if v is Vehicle or v is Structure else null)
@@ -1799,17 +1801,8 @@ func _sector_dir() -> Vector3:
 
 func _sector_dir_work() -> Vector3:
 	var threats: Array = squad.sector_threats(position)
-	var f := _threat_dir(threats)
-	if threats.is_empty():
-		var watch := Defs.flat(hold_pos + hold_face * 40.0 - position)
-		if watch.length() >= 0.01:
-			f = watch.normalized()
-	var right := Vector3(-f.z, 0, f.x)
 	var mems: Array = squad.members
-	if mems.size() >= 6 and mems.back() == self and not vis_targets.size():
-		return -f
-	var side := clampf((position - squad.centroid()).dot(right) / 5.0, -1.0, 1.0)
-	return (f + right * side * 0.85).normalized()
+	return body.sector(threats, hold_pos, hold_face, mems.size() >= 6 and mems.back() == self and vis_targets.is_empty(), world.time, squad.order_pos)
 
 
 # --- perception --------------------------------------------------------------------
@@ -1831,13 +1824,13 @@ func _scan_work() -> void:
 	if is_bearer():
 		target = null
 		return
-	var marksman := cur_weapon().has("aim")
+	var w := cur_weapon()
+	var marksman := w.has("aim")
 	var eye := scan_eye()
 	var best: Entity = null
 	# (a man on foot who is no marksman and on no machine-gun nest: his search
 	# in one native call; it answers nothing when only the script can look)
 	var found := PackedFloat64Array()
-	var w := cur_weapon()
 	if not marksman and not (task == SoldierTask.MAN and task_phase == 2 and mounted and mounted.skind in _MG_NESTS) and world.combat.can_search():
 		found = world.combat.search(self, eye, sight_range(), Vision.night_share(world, team), target, rockets > 0, w.get("ap", false))
 	if not found.is_empty():

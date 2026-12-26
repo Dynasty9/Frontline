@@ -152,6 +152,16 @@ fn flat_len(v: Vector3) -> f32 {
     (v.x * v.x + v.z * v.z).sqrt()
 }
 
+/// Vector3.normalized(), as the engine does it.
+fn unit(v: Vector3) -> Vector3 {
+    let l2 = v.x * v.x + v.y * v.y + v.z * v.z;
+    if l2 == 0.0 {
+        return Vector3::ZERO;
+    }
+    let l = l2.sqrt();
+    Vector3::new(v.x / l, v.y / l, v.z / l)
+}
+
 /// Defs.flat(v)
 #[inline(always)]
 fn flat(v: Vector3) -> Vector3 {
@@ -2905,6 +2915,53 @@ row_api!(SoldierBody, men, [
     #[func]
     fn set_path(&self, path: PackedVector3Array) {
         self.on_his_way(|m| m.path = Some(path));
+    }
+
+    /// Where he keeps watch at a halt (Soldier._sector_dir), of a squad:
+    /// `threats` are those his squad knows of, `rear` whether he covers its
+    /// rear, `alone` as for SquadBody.middle.
+    #[func]
+    fn sector(
+        &self,
+        threats: VarArray,
+        hold_pos: Vector3,
+        hold_face: Vector3,
+        rear: bool,
+        time: f64,
+        alone: Vector3,
+    ) -> Vector3 {
+        TABLE.with_borrow_mut(|t| {
+            let m = &t.men[self.row.slot];
+            let (Some(me), Some(squad)) = (m.me.as_ref(), m.squad) else {
+                return hold_face;
+            };
+            let here = me.get_position();
+            let squad = squad.slot;
+            // (Soldier._threat_dir)
+            let mut d = Vector3::ZERO;
+            for threat in threats.iter_shared() {
+                d += unit(flat(threat.to::<Vector3>() - here));
+            }
+            let mut f = if f64::from((d.x * d.x + d.y * d.y + d.z * d.z).sqrt()) < 0.01 {
+                hold_face
+            } else {
+                unit(d)
+            };
+            if threats.is_empty() {
+                let watch = flat(hold_pos + hold_face * 40.0 - here);
+                if f64::from(flat_len(watch)) >= 0.01 {
+                    f = unit(watch);
+                }
+            }
+            if rear {
+                return -f;
+            }
+            let right = Vector3::new(-f.z, 0.0, f.x);
+            let off = here - t.middle(squad, time, alone);
+            let along = f64::from(off.x * right.x + off.y * right.y + off.z * right.z);
+            let side = (along / 5.0).clamp(-1.0, 1.0);
+            unit(f + right * side as f32 * 0.85)
+        })
     }
 
     /// His target (Soldier.target): `man` if it's a man, `thing` if a vehicle
