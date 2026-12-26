@@ -59,7 +59,7 @@ func test_navigation_connects_clusters_shares_corridors_and_keeps_routes() -> vo
 	delivered.clear()
 	var fire_cell := nav.cell_of(from + Vector3(1, 0, 0))
 	nav.heat[fire_cell.y * Nav.N + fire_cell.x] = 1
-	nav.sync_cell(fire_cell.y * Nav.N + fire_cell.x)  # (as Nav.stamp_heat does, through _recompute)
+	nav.sync_cell(fire_cell.y * Nav.N + fire_cell.x)  # (as Nav.heat_cell does, through _recompute)
 	nav.request_path(unit, short_goal, false, -1, 0.0, func(_p: PackedVector3Array) -> void: delivered.append("fire shortcut"))
 	check(delivered.is_empty(), "A short move must not bypass routing around fire")
 	nav.cancel_path(unit.eid)
@@ -101,9 +101,7 @@ func test_navigation_connects_clusters_shares_corridors_and_keeps_routes() -> vo
 	world.free()
 	MapDims.N = 512
 	HNav.NC = 32
-	var grid := AStarGrid2D.new()
-	grid.region = Rect2i(0, 0, 512, 512)
-	grid.update()
+	var grid := NavRaster.new(512)
 	var cached := HNav.new(grid, false)
 	var changed := Vector2i(2, 2)
 	grid.set_point_solid(changed, true)
