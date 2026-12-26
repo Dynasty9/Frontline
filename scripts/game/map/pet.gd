@@ -14,7 +14,7 @@ const EID0 := 1 << 28  # (pets' eids: well clear of everything else's)
 enum {DOG, CAT}
 enum {ST_IDLE, ST_WANDER, ST_FLEE, ST_FOLLOW, ST_BEG, ST_EAT, ST_MOURN}
 const NAMES := ["dog", "cat"]
-const SIZE := [0.82, 0.48]  # on the coyote's frame
+const SIZE := [0.82, 0.48]  # (its model stands as high as a coyote)
 const WALK := [1.3, 0.9]
 const TROT := [3.2, 2.4]
 const RUN := [7.0, 6.0]
@@ -44,8 +44,7 @@ var _flee_from := Vector3.ZERO
 var _mm: MultiMesh
 var _ph := 0.0
 var _head := 0.0
-static var _mesh: Mesh
-static var _mat: ShaderMaterial
+static var _looks := {}  # species -> [mesh, material]
 
 
 func ekind() -> String:
@@ -455,7 +454,7 @@ func _head_down() -> float:
 	return 0.95 if st == ST_EAT or st == ST_MOURN else (0.35 if st == ST_IDLE else 0.0)
 
 
-## Stride length (on the coyote's frame) and how far the legs swing, by gait.
+## Stride length (at the model's size) and how far the legs swing, by gait.
 const STRIDE := [0.9, 1.5, 3.0]
 const SWING := [0.34, 0.45, 0.72]
 ## What the shader was last given to animate it by.
@@ -482,18 +481,12 @@ func _pose(dt: float) -> void:
 
 
 func _build_model() -> void:
-	if _mesh == null:
-		WildlifeModels.lod = 0
-		_mesh = WildlifeModels.coyote_mesh()
-		var sh := Shader.new()
-		sh.code = Wildlife.BEAST_SHADER
-		_mat = ShaderMaterial.new()
-		_mat.shader = sh
-		_mat.set_shader_parameter("detail", 2)
+	if not _looks.has(species):
+		_looks[species] = PaintedBeasts.named(NAMES[species], 0)
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_custom_data = true
-	_mm.mesh = _mesh
+	_mm.mesh = _looks[species][0]
 	_mm.instance_count = 1
 	var s: float = SIZE[species]
 	_mm.set_instance_transform(0, Transform3D(Basis().scaled(Vector3.ONE * s), Vector3.ZERO))
@@ -501,7 +494,7 @@ func _build_model() -> void:
 	_mm.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 2, 3))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = _mm
-	mi.material_override = _mat
+	mi.material_override = _looks[species][1]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(mi)
 

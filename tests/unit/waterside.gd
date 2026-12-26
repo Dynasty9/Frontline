@@ -200,7 +200,7 @@ func test_crabs_have_their_place_among_the_wildlife() -> void:
 	var box := mesh.get_aabb()
 	check(box.size.x > box.size.z * 1.5, "A crab is wider than it's long (legs out to the sides): %s" % box.size)
 	check(box.position.y > -0.001 and box.size.y < 0.06, "It stands on the sand, low to it")
-	check(Wildlife.CRITTER_SHADER.contains("PAL[36]") and Wildlife.CRITTER_SHADER.contains("WAVE[6]"), "The critter shader has a crab's colours and gait")
+	check(Wildlife.CRAB_SHADER.contains("PAL[6]") and Wildlife.CRAB_SHADER.contains("WAVE"), "The crab shader has its colours and gait")
 
 
 func test_sanderlings_have_their_feathers() -> void:
