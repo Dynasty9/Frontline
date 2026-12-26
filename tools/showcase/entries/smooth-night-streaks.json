@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smooth-night-streaks.md",
+  "summary": "The streak across the lens from a bright flash now forms a continuous line. The little squares along it are gone.",
+  "medium": "text",
+  "stage": "Text draft. In-game WebM and poster still required before release.",
+  "rationale": "No verified footage is attached. Planned Cinematic capture on the reference PC with Forward+ and an RTX 3090. Show a bright light against the night sky as its streak fades.",
+  "source_ref": "9414c2d69185639a3bb2ef7104612a0d055ead33",
+  "sources": [],
+  "output": null
+}
