@@ -769,16 +769,8 @@ func c_draw(a: PackedStringArray) -> void:
 		con.warn("(This renderer can't show that one.)")
 
 
-## What `set KEY` can take: its choices, on and off, or nothing to list.
 func _values_of(key: String) -> Array:
-	if SettingOptions.LABELS.has(key):
-		var out := []
-		for l: Variant in SettingOptions.LABELS[key]:
-			out.append(String(l).to_lower().replace(" ", "_"))
-		return out
-	if Settings.v.get(key) is bool:
-		return ["on", "off"]
-	return []
+	return ConsoleSettingValue.choices(Settings.get_v(key), SettingOptions.LABELS.get(key, []))
 
 
 func c_set(a: PackedStringArray) -> void:
@@ -802,45 +794,12 @@ func c_set(a: PackedStringArray) -> void:
 	con.out("%s: %s (was %s)." % [key, _show(key, val), _show(key, cur)])
 
 
-## A typed value as the setting's own kind (null: it isn't one).
 static func _parse(key: String, s: String, cur: Variant) -> Variant:
-	var t := s.strip_edges().to_lower()
-	if cur is bool:
-		if t in ["on", "true", "yes", "1"]:
-			return true
-		if t in ["off", "false", "no", "0"]:
-			return false
-		return null
-	if cur is int:
-		if SettingOptions.LABELS.has(key):
-			var labels: Array = SettingOptions.LABELS[key]
-			var flat := t.replace("_", "").replace(" ", "")
-			var hits := []
-			for i in labels.size():
-				var l := String(labels[i]).to_lower().replace(" ", "")
-				if l == flat:
-					return i
-				if l.begins_with(flat):
-					hits.append(i)
-			if hits.size() == 1:
-				return hits[0]
-			if t.is_valid_int() and t.to_int() >= 0 and t.to_int() < labels.size():
-				return t.to_int()
-			return null
-		return t.to_int() if t.is_valid_int() else (null as Variant)
-	if cur is float:
-		if t.ends_with("%") and t.trim_suffix("%").is_valid_float():
-			return t.trim_suffix("%").to_float() / 100.0
-		return t.to_float() if t.is_valid_float() else (null as Variant)
-	return s.strip_edges()
+	return ConsoleSettingValue.parse(s, cur, SettingOptions.LABELS.get(key, []))
 
 
 static func _show(key: String, v: Variant) -> String:
-	if v is int and SettingOptions.LABELS.has(key) and v >= 0 and v < SettingOptions.LABELS[key].size():
-		return "%s (%d)" % [SettingOptions.LABELS[key][v], v]
-	if v is bool:
-		return "on" if v else "off"
-	return str(v)
+	return ConsoleSettingValue.show(v, SettingOptions.LABELS.get(key, []))
 
 
 func c_settings(a: PackedStringArray) -> void:
