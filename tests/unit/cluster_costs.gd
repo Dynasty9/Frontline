@@ -14,10 +14,7 @@ func _graph(native: bool, vehicle: bool) -> HNav:
 	MapDims.N = 256
 	HNav.C = 16
 	HNav.NC = 16
-	var grid := AStarGrid2D.new()
-	grid.region = Rect2i(0, 0, MapDims.N, MapDims.N)
-	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	grid.update()
+	var grid := NavRaster.new(MapDims.N)
 	var h := HNav.new(grid, vehicle)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5120 + int(vehicle)
@@ -189,7 +186,7 @@ func test_repairs_in_play_cost_the_same_natively_as_by_script() -> void:
 		HNav._native_costs = saved if native else null
 		HNav._native_tried = true
 		var h := _graph(true, false)
-		var grid: AStarGrid2D = h.grid
+		var grid: NavRaster = h.grid
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 77
 		for change in 60:
@@ -233,7 +230,7 @@ func test_repairs_spread_over_ticks_and_interrupted_end_fitting_the_ground() -> 
 	HNav.SEARCHES_PER_STEP = 5  # (so that a cluster's costs and links take several steps too)
 	HNav.LINKS_PER_STEP = 4
 	var h := _graph(true, false)
-	var grid: AStarGrid2D = h.grid
+	var grid: NavRaster = h.grid
 	var interrupted := 0
 	for change in 50:
 		var at := Vector2i(rng.randi_range(0, 252), rng.randi_range(0, 252))

@@ -26,11 +26,12 @@ const AIM_ZOOM := 0.62  # the field of view looking down the sights, of the usua
 const SCOPE_ZOOM := 0.27  # and through a 4x optic: about a quarter (the picture the scope makes)
 const SCOPE_AT := 0.92  # how far up the rifle is when the view goes through the scope
 const SPRINT_WIDEN := 1.07
-const EYE := {Soldier.Post.STAND: 1.62, Soldier.Post.CROUCH: 1.05, Soldier.Post.PRONE: 0.36}
-## How far a round throws the muzzle up (rad), from the hip and aimed. The
-## player pulls it down again, as he would.
-const KICK_HIP := 0.010
-const KICK_AIMED := 0.006
+const EYE := CommanderBody.EYE
+## A round's climb goes into his aim over a few hundredths of a second (1/s),
+## not in one jump: the eye follows a push and loses a jump.
+const CLIMB_IN := 34.0
+const CLIMB_HOLD := 0.07  # past his rifle's next round, before it starts to settle back (s)
+const FOV_KICK := 0.9  # and each round nudges the view in by this much (degrees)
 const SHELL_SHOCK := preload("res://scripts/shaders/shell_shock.gdshader")
 
 var pilot: Pilot
@@ -50,8 +51,18 @@ var card := false
 ## toggle it, the sprint key stands him up.
 var stance := Soldier.Post.STAND
 var ads := 0.0  # 0 rifle at the hip .. 1 at his eye, as it's drawn
+var _ads_t := 0.0  # the same, at an even pace: how much of the time it takes has gone
 var sprint := 0.0  # 0 .. 1, as it's drawn
-var spread := 0.0  # how far off the middle his rounds may go, for the cross (0 steady .. 1 wild)
+var spread := 0.0  # how far off the middle his rounds may go (rad), as the host reckons it (Gunplay.cone), for the cross
+var _bloom := 0.0  # how a burst has opened it (0 to 1)
+var _climb_due := Vector2.ZERO  # climb not yet in his aim (left, up; rad)
+var _climbed := Vector2.ZERO  # and what is in it that he hasn't pulled back himself
+var _since_shot := 9.0  # (s)
+var _fov_kick := 0.0
+var _taps := 0  # triggers pressed since his hands were last sent (PilotInput's), let go again or not
+var _laid: Vector2 = Vector2.INF  # where the sight was (yaw, pitch) as a round went that the host hasn't been sent yet
+var _mag := 0  # rounds in the magazine as this computer counts them (the host's word is a moment old)
+var _mag_told := -1
 var eye_h := 1.62  # how high his eyes are, as it's drawn (eases to `EYE` for his stance)
 var step := 0.0  # his stride's phase (rad)
 var stride := 0.0  # how much of one he's taking
@@ -98,7 +109,11 @@ func enter(soldier: Soldier) -> void:
 	card = false
 	stance = Soldier.Post.STAND
 	ads = 0.0
+	_ads_t = 0.0
 	sprint = 0.0
+	_climb_due = Vector2.ZERO
+	_climbed = Vector2.ZERO
+	_mag_told = -1
 	eye_h = EYE[Soldier.Post.STAND]
 	_last_at = Vector3.INF
 	_was_chute = false  # (_process looks down the descent once he's known to be under his canopy)
@@ -193,8 +208,9 @@ func _read() -> void:
 		c.strafe = float(test_hold.get("strafe", 0.0))
 		c.lift = float(test_hold.get("lift", 0.0))
 		if test_hold.has("aim"):
-			c.aim_yaw = float(test_hold.aim)
-		c.aim_pitch = float(test_hold.get("pitch", c.aim_pitch))
+			c.aim_yaw = float(test_hold.aim) + _climbed.x
+		if test_hold.has("pitch"):
+			c.aim_pitch = float(test_hold.pitch) + _climbed.y
 		for pair: Array in [["fire", PilotInput.FIRE], ["missile", PilotInput.MISSILE], ["smoke", PilotInput.SMOKE],
 				["ads", PilotInput.AIM], ["jump", PilotInput.JUMP], ["melee", PilotInput.MELEE]]:
 			if test_hold.has(String(pair[0])):
@@ -220,9 +236,29 @@ func _read() -> void:
 	c.lift = _lift(want_sprint and not c.has(PilotInput.AIM) and not c.has(PilotInput.FIRE))
 
 
+## His hands for the tick about to be sent: as they are now, with any trigger
+## pressed since the last one however short the press, and, if a round has gone
+## since, the sight where it was as the trigger broke (the climb of that very
+## round isn't in it).
+func hands_now() -> PilotInput:
+	var c := pilot.controls.copy()
+	c.buttons |= _taps
+	_taps = 0
+	if _laid != Vector2.INF:
+		c.aim_yaw = _laid.x
+		c.aim_pitch = _laid.y
+		_laid = Vector2.INF
+	return c
+
+
 func _unhandled_input(ev: InputEvent) -> void:
 	if s == null:
 		return
+	if ev.is_pressed() and not ev.is_echo() and not _typing():
+		# (a click can be over before the next frame reads the keys)
+		for pair: Array in [["foot_fire", PilotInput.FIRE], ["foot_reload", PilotInput.MISSILE], ["foot_jump", PilotInput.JUMP], ["foot_melee", PilotInput.MELEE]]:
+			if Keys.is_event(ev, String(pair[0])):
+				_taps |= int(pair[1])
 	if ev is InputEventMouseMotion:
 		var rel := (ev as InputEventMouseMotion).relative * PilotView.look_per_pixel(world.cam.cam.fov)
 		look(-rel.x, -rel.y)
@@ -277,6 +313,11 @@ func look(left: float, up: float) -> void:
 	c.aim_yaw = wrapf(c.aim_yaw + left, -PI, PI)
 	c.aim_pitch = clampf(c.aim_pitch + up, -PITCH_MOST, PITCH_MOST)
 	_turned += Vector2(left, up)
+	# (what he pulls back of the climb himself isn't given back to him again)
+	if up < 0.0 and _climbed.y > 0.0:
+		_climbed.y = maxf(0.0, _climbed.y + up)
+	if left * _climbed.x < 0.0:
+		_climbed.x = signf(_climbed.x) * maxf(0.0, absf(_climbed.x) - absf(left))
 
 
 func next_view(to := &"") -> void:
@@ -344,7 +385,9 @@ func kit() -> Dictionary:
 	if float(t.hp) < 0.0:
 		var w := s.cur_weapon()
 		t = {"hp": s.health_frac(), "mag": float(w.get("mag", 0)), "reserve": 0.0, "frags": 0.0, "reload": 1.0,
-			"hits": 0.0, "kills": 0.0, "hurt_x": 0.0, "hurt_z": 0.0}
+			"hits": 0.0, "kills": 0.0, "hurt_x": 0.0, "hurt_z": 0.0, "heads": 0.0}
+	elif _mag_told >= 0:
+		t.mag = float(_mag)
 	return t
 
 
@@ -382,9 +425,13 @@ func _feel(dt: float) -> void:
 	var c := pilot.controls
 	var t := kit()
 	var aiming := c.has(PilotInput.AIM) and can_aim()
-	ads = move_toward(ads, 1.0 if aiming else 0.0, dt * 6.0)
+	var w := s.cur_weapon()
+	var up_time := Gunplay.aim_time(w)
+	_ads_t = move_toward(_ads_t, 1.0 if aiming else 0.0, dt / up_time)
+	# (up fast and settling in: most of the way there in half the time)
+	ads = 1.0 - pow(1.0 - _ads_t, 2.4)
 	var sprinting := CommanderBody.sprinting(c) and not CommanderBody.in_air(s)
-	sprint = move_toward(sprint, 1.0 if sprinting and stride > 0.3 else 0.0, dt * 5.0)
+	sprint = move_toward(sprint, 1.0 if sprinting and stride > 0.3 else 0.0, dt / Gunplay.SPRINT_OUT)
 	var post: int = s.posture if s.life == Soldier.Life.ALIVE else Soldier.Post.PRONE
 	eye_h = lerpf(eye_h, float(EYE.get(post, EYE[Soldier.Post.STAND])), 1.0 - exp(-dt * 9.0))
 	# the stride, from how far he's gone since the last frame
@@ -400,34 +447,33 @@ func _feel(dt: float) -> void:
 	step = fmod(step + moved * 3.6, TAU * 2.0)
 	_hear(dt, post, dropped)
 	_punch = _punch.lerp(Vector3.ZERO, 1.0 - exp(-dt * 11.0))
+	_fov_kick *= exp(-dt * 16.0)
 	_turn = _turned / maxf(dt, 0.0001)
 	_turned = Vector2.ZERO
+	_count_rounds(int(pilot.body_telemetry().mag), c.has(PilotInput.FIRE))
 	# his rifle, as this computer reckons it fires with the trigger held (the
-	# host fires the very rounds: these are the kick and the flash of them)
-	var w := s.cur_weapon()
-	var loaded := float(t.mag) > 0.0 and float(t.reload) >= 1.0
-	if c.has(PilotInput.FIRE) and loaded and not w.is_empty() and not CommanderBody.in_air(s):
-		_shot_t -= dt
-		while _shot_t <= 0.0:
-			_shot_t += float(w.interval)
-			_fired(aiming)
-	else:
-		_shot_t = 0.0
+	# host fires the very rounds: these are the kick, the flash and the crack of
+	# them, at the instant he pulls it rather than when the host's word is back)
+	var loaded := _mag > 0 and float(t.reload) >= 1.0
+	_shot_t = maxf(_shot_t - dt, -dt)
+	if sprint > 0.0 and sprinting:
+		_shot_t = maxf(_shot_t, Gunplay.SPRINT_OUT)
+	_since_shot += dt
+	_bloom = maxf(0.0, _bloom - dt * Gunplay.BLOOM_SETTLE)
+	if (c.has(PilotInput.FIRE) or _taps & PilotInput.FIRE != 0) and loaded and not w.is_empty() and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE:
+		while _shot_t <= 0.0 and _mag > 0:
+			_shot_t += Gunplay.interval(w)
+			_fired(w, aiming)
+	elif _since_shot > Gunplay.interval(w) * 1.6:
 		_burst = 0
+	_climb(dt, w)
 	# the trigger pulled on an empty chamber: the hammer falls on nothing
-	var dry := c.has(PilotInput.FIRE) and float(t.mag) <= 0.0 and not CommanderBody.in_air(s)
+	var dry := c.has(PilotInput.FIRE) and _mag <= 0 and not CommanderBody.in_air(s)
 	if dry and not _dry:
 		Sfx.play("click", s.global_position + Vector3.UP * 1.3, -4.0, 0.8)
 	_dry = dry
-	# how wide the rounds may go: wide moving, from the hip and in a burst,
-	# close aimed and still and low
-	var want := 0.35 + stride * 0.45 + sprint * 0.6
-	want *= lerpf(1.0, 0.25, ads)
-	if post == Soldier.Post.CROUCH:
-		want *= 0.8
-	elif post == Soldier.Post.PRONE:
-		want *= 0.65
-	spread = lerpf(spread, want + minf(_burst, 8) * 0.06, 1.0 - exp(-dt * 10.0))
+	# how wide his rounds may go, as the host reckons it
+	spread = lerpf(spread, Gunplay.cone(post, _ads_t, stride + sprint, s.act == Soldier.Act.VAULT, _bloom), 1.0 - exp(-dt * 22.0))
 	if hands:
 		_reload = reload_after(_reload, float(t.reload), dt / maxf(float(w.get("reload", 2.0)), 0.1))
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
@@ -441,11 +487,10 @@ func _feel(dt: float) -> void:
 			_jab_t = 0.0
 		var u := clampf(_jab_t / 0.45, 0.0, 1.0)
 		hands.jab = sin(minf(u * 2.2, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u)) if _jab_t > 0.0 else 0.0
+		hands.lean = lerpf(hands.lean, c.strafe * clampf(stride, 0.0, 1.0), 1.0 - exp(-dt * 9.0))
 		hands.pose(dt, ads, sprint, _reload, step, stride, _turn)
 
 
-## A round goes (as this computer reckons it): the rifle kicks, the muzzle
-## climbs, and a little to one side and the other as a burst goes on.
 ## What he hears of himself: a footfall each time a foot comes down (soft
 ## crouched, louder at a run, a slosh in the water, a rustle crawling), the
 ## thump of landing from a jump or a drop, and his hands on the magazine as he
@@ -497,21 +542,58 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 	_was_reload = reloading
 
 
-func _fired(aiming: bool) -> void:
+## A round goes (as this computer reckons it): the rifle kicks, the muzzle
+## climbs, and a little to one side and the other as a burst goes on.
+func _fired(w: Dictionary, aiming: bool) -> void:
 	shots += 1
 	_burst += 1
+	_mag -= 1
+	_since_shot = 0.0
+	_bloom = minf(1.0, _bloom + Gunplay.BLOOM_ROUND)
 	var c := pilot.controls
-	var kick := KICK_AIMED if aiming else KICK_HIP
-	if s.posture == Soldier.Post.PRONE:
-		kick *= 0.55
-	elif s.posture == Soldier.Post.CROUCH:
-		kick *= 0.8
-	c.aim_pitch = clampf(c.aim_pitch + kick, -PITCH_MOST, PITCH_MOST)
-	c.aim_yaw = wrapf(c.aim_yaw + sin(float(_burst) * 2.3) * kick * 0.35, -PI, PI)
+	if _laid == Vector2.INF:
+		_laid = Vector2(c.aim_yaw, c.aim_pitch)
+	var jump: float = Gunplay.handling(w)[5]
+	_climb_due += Gunplay.climb(w, _burst, aiming, s.posture)
 	if hands:
-		hands.fired()
-	# the jolt of the butt in his shoulder, on top of the climb: gone in a moment
-	_punch += Vector3(kick * 0.6, 0.0, sin(float(_burst) * 1.7) * 0.004)
+		hands.fired(jump, ads)
+	# the jolt of the butt in his shoulder, on top of the climb: gone in a
+	# moment. A tilt and a nudge, never the line of sight: that's his to hold
+	var jolt := 1.0 if Settings.get_v("shake") else 0.0
+	_punch.z += (0.0045 if _burst & 1 == 0 else -0.0045) * jump * jolt * lerpf(1.0, 0.6, ads)
+	_fov_kick = minf(_fov_kick + FOV_KICK * jump * jolt, FOV_KICK * 2.0)
+	var full := maxi(int(w.get("mag", 30)), 1)
+	if _burst & 1 == 1:
+		var side := aim_dir().cross(Vector3.UP).normalized()
+		Sfx.play("brass", s.global_position + side * 1.2, -15.0, 1.0, &"Effects", false, randf_range(0.4, 0.6))
+	Sfx.own_shot(String(w.get("cart", "")), clampf(1.0 - _mag / (full * 0.34), 0.0, 1.0))
+
+
+## The rounds in his magazine as this computer counts them: the host's word
+## when it changes, less what he's fired since that it hasn't heard of.
+func _count_rounds(told: int, firing: bool) -> void:
+	if told < 0:
+		return
+	if told != _mag_told or not firing and _since_shot > 0.4:
+		# (while he's firing the host is a round or two behind: only a new
+		# magazine, or a count well off his own, is believed over his)
+		if told > _mag_told or _mag_told < 0 or absi(told - _mag) > 3 or _since_shot > 0.4:
+			_mag = told
+		_mag_told = told
+
+
+## The muzzle's climb: each round's goes into his aim quickly but smoothly, and
+## once he lets up what he hasn't pulled down himself settles back to where
+## he was aiming, so the next burst starts on the same man.
+func _climb(dt: float, w: Dictionary) -> void:
+	var into := _climb_due * (1.0 - exp(-dt * CLIMB_IN))
+	_climb_due -= into
+	if _since_shot > Gunplay.interval(w) + CLIMB_HOLD:
+		into -= _climbed * (1.0 - exp(-dt * float(Gunplay.handling(w)[4])))
+	_climbed += into
+	var c := pilot.controls
+	c.aim_yaw = wrapf(c.aim_yaw + into.x, -PI, PI)
+	c.aim_pitch = clampf(c.aim_pitch + into.y, -PITCH_MOST, PITCH_MOST)
 
 
 ## He's been hit, from `from` (a direction on the ground, toward whoever
@@ -586,6 +668,7 @@ func _place(_dt: float) -> void:
 	var fov := wide * lerpf(1.0, AIM_ZOOM, ads) * lerpf(1.0, SPRINT_WIDEN, sprint)
 	if scoped():
 		fov = wide * SCOPE_ZOOM
+	fov -= _fov_kick * fov / FOV
 	if CommanderBody.in_air(s) and not inside:
 		# behind and above him, far enough back to have the whole canopy over
 		# him on the glass (Paradrop.Canopy), looking down the descent

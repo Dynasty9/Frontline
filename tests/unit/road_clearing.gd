@@ -132,7 +132,10 @@ func test_a_road_laid_again_clears_what_came_since_and_only_that() -> void:
 			if turn % 2 == 1:
 				var k := rng.randi_range(1, again.size() - 2)
 				again[k] += Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-5, 5))
-			rules._bulldoze(again)
+			# (now and then a few stretches at a time, as the battle does it)
+			var from := 0
+			while from < again.size() - 1:
+				from = rules._bulldoze(again, from, 1 << 30 if turn % 3 == 0 else 4)
 			_old_way(before, again)
 			eq(now.cleared, before.cleared, "what was cleared, in order (town %d, round %d)" % [s, turn])
 		var fallen := 0
