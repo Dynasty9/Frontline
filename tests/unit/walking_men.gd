@@ -65,6 +65,12 @@ func _man(w: World, kind := MoveGoal.SLOT) -> Walker:
 	return s
 
 
+## His fight tick and the end of his tick, where his body works out what he's doing.
+func _tick(man: Walker) -> void:
+	man._fight_tick_work(STEP)
+	man._posture_sanity(STEP)
+
+
 func test_a_man_walking_gets_up_and_shows_his_pace() -> void:
 	var w := _world()
 	var man := _man(w)
@@ -73,14 +79,14 @@ func test_a_man_walking_gets_up_and_shows_his_pace() -> void:
 	man.blind = true
 	man.fire_t = 1.0
 	man._prone_back_speed = 0.5
-	man._fight_tick_work(STEP)
+	_tick(man)
 	eq(man.posture, Soldier.Post.STAND, "he's up on his feet")
 	check(not man.peek_up and not man.blind, "and done looking over his wall")
 	eq(man._prone_back_speed, 0.0, "and done edging back to lie down")
 	check(is_equal_approx(man.fire_t, 1.0 - STEP), "his next round comes due meanwhile")
 	eq(man.act, Soldier.Act.RUN, "at a jog")
 	man.set_pace(0.7)
-	man._fight_tick_work(STEP)
+	_tick(man)
 	eq(man.act, Soldier.Act.WALK, "held back by the squad he walks")
 	w.free()
 
@@ -89,7 +95,7 @@ func test_a_man_crouched_at_the_top_of_his_tick_is_shown_at_his_new_pace() -> vo
 	var w := _world()
 	var man := _man(w)
 	man.posture = Soldier.Post.CROUCH  # (2.7 m/s bent double: a walk)
-	man._fight_tick_work(STEP)
+	_tick(man)
 	eq(man.posture, Soldier.Post.STAND, "he straightens up")
 	eq(man.act, Soldier.Act.RUN, "and is shown at the pace of a man upright")
 	w.free()
@@ -99,12 +105,12 @@ func test_he_crawls_or_ducks_where_he_should() -> void:
 	var w := _world()
 	var man := _man(w)
 	man.suppression = 30.0
-	man._fight_tick_work(STEP)
+	_tick(man)
 	eq(man.posture, Soldier.Post.CROUCH, "rounds about: bent double")
 	man.suppression = 0.0
 	man.stance = Soldier.Stance.PRONE
 	eq(man._speed(), 0.95, "told to stay down: he crawls")
-	man._fight_tick_work(STEP)
+	_tick(man)
 	eq(man.act, Soldier.Act.CRAWL, "and shows it")
 	man.stance = Soldier.Stance.AUTO
 	man.goal_kind = MoveGoal.COVER
@@ -112,7 +118,7 @@ func test_he_crawls_or_ducks_where_he_should() -> void:
 	man.path = PackedVector3Array([man.goal])
 	man.suppression = 80.0
 	eq(man._speed(), 0.95, "the last metres to cover under heavy fire: on his belly")
-	man._fight_tick_work(STEP)
+	_tick(man)
 	eq(man.act, Soldier.Act.CRAWL, "and shows that")
 	w.free()
 
