@@ -77,8 +77,8 @@ The routes are the scripts' to the point: of the 1,398 random ones with a way in
 - The `defense` scenario goes against the defenders in about one battle in 16,
   before and after (38 and 40 men lost over 16 seeds). Men setting off sooner
   made its old seed one of those, so its test plays another.
-- The planner's copy of the ground takes 59 MB at 2 km. The graphs' own copy
-  (`HNav._solid`, `_weight`, 63 MB) could go in return.
+- The planner's copy of the ground takes 59 MB at 2 km. The graphs' own
+  copies, 63 MB, went the same day (navigation-memory.md).
 
 ### From an earlier look at the AI battle (24 December 2026)
 
