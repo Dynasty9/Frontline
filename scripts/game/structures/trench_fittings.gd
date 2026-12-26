@@ -263,7 +263,7 @@ static func _funk_hole(st: Variant, done: Node3D, rng: RandomNumberGenerator, re
 	for x: float in [-0.66, 0.66]:
 		Res.mi(done, Res.box(Vector3(0.09, 1.35, 0.09)), wood, Vector3(x, g - 0.42, rear * 1.7), Vector3.ZERO, false)
 	for board in 8:
-		Res.mi(done, Res.box(Vector3(0.18, 0.1, 1.1)), Mats.get_mat("wood"), Vector3(-0.66 + board * 0.19, g + 0.3 + rng.randf_range(-0.018, 0.018), rear * 1.4), Vector3(0, rng.randf_range(-0.025, 0.025), 0.04), false)
+		WorksModels._mk(done, Res.box(Vector3(0.18, 0.1, 1.1)), "wood", Vector3(-0.66 + board * 0.19, g + 0.3 + rng.randf_range(-0.018, 0.018), rear * 1.4), Vector3(0, rng.randf_range(-0.025, 0.025), 0.04), Res.vary(Color(0.36, 0.31, 0.25), 0.05, rng), false)
 	for x: float in [-0.55, 0.55]:
 		Res.mi(done, Res.box(Vector3(0.12, 0.13, 1.18)), wood, Vector3(x, g + 0.18, rear * 1.4), Vector3.ZERO, false)
 	Res.mi(done, Res.box(Vector3(0.9, 0.12, 0.4)), Res.mat(Color(0.29, 0.31, 0.23)), Vector3(0, g - 0.59, rear * 1.55), Vector3.ZERO, false)

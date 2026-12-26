@@ -1,0 +1,13 @@
+# round 11, the final set (replaces round 10: the twigs changed; stop round 10 if it has begun, and re-import). Main was merged: rebuild the native extension if the game asks for it, and re-import first. Drop anything left of round 9.
+# Run every --nohud line with FL_DEBUG_SILHOUETTE=0 in the environment (no see-through shapes).
+# A name starting clip is a film, not a still: no --screenshot; record with launch.py film --res 1600x900
+#   --engine=--fixed-fps --engine=60 --engine=--write-movie --engine=ABSOLUTE.avi, quit at the time after "until", keep only
+#   the seconds "from".."until" of battle time (the loading screen is recorded too: find the first frame of the battle), and
+#   encode through machine_queue: libvpx-vp9 two-pass -crf 34 -b:v 7M -maxrate 9M -bufsize 14M -an (the clip MUST stay under 14 MB: raise crf if not), as review/NAME.webm, plus 4 evenly spaced frames as
+#   review/NAME_1.jpg to _4.jpg. Delete the .avi afterwards (disk is short).
+treelow2 | --mission=trench_assault --seed=21 --nohud --set=edge_pan:false --focus=-34,92 --zoom=13 --pitch=-5 --cam-yaw=1.3 --shot-at=8
+clip_final | --mission=trench_assault --seed=21 --set=edge_pan:false --nohud --cam-path=57,7,74,25,-19,2.7;64,2,91,20,-20,2.95;71,-4,103,17,-22,3.25 --from=57 --until=71
+trench | --mission=trench_assault --seed=21 --set=edge_pan:false --nohud --focus=4,27 --zoom=26 --pitch=-24 --cam-yaw=0.7 --shot-at=14
+onfoot_defend | --mission=trench_defend --seed=22 --play --drop=0,98 --drop-after=3 --pilot-view=Eyes --shot-at=14
+jumpoff | --mission=trench_assault --seed=21 --set=edge_pan:false --nohud --focus=0,160 --zoom=30 --pitch=-20 --cam-yaw=0 --shot-at=14
+hud | --mission=trench_assault --seed=21 --play --shot-at=14

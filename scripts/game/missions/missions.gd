@@ -58,6 +58,16 @@ static func ground(key: String, mg: MapGen) -> void:
 			TutorialMission.ground(mg)
 		"holdout", "holdout_endless", "holdout_r", "holdout_r_endless":
 			Holdout.ground(mg, int(MissionList.find(key).side))
+		"trench_assault", "trench_defend":
+			TrenchMap.lay(mg)
+
+
+## (a client, its ground laid) What a mission's own ground has that the host
+## doesn't send: the shell holes of the trench assault.
+static func shell(w: World) -> void:
+	if String(w.settings.get("mission", "")) in ["trench_assault", "trench_defend"]:
+		TrenchMap.dig(w)
+		TrenchMap.scar(w)
 
 
 ## The operations, each a MissionScript of its own.
@@ -72,6 +82,7 @@ static var OPS := {
 var op: MissionScript  # the operation being played (null for the tutorial and the wave defence)
 var tutorial: TutorialMission  # the tutorial keeps its own (a file of its own)
 var holdout: Holdout  # and so does the wave defence
+var trench: TrenchAssault  # and the assault on the trench line
 ## The mission's own state: its places and units.
 var ctx: Dictionary:
 	get:
@@ -90,6 +101,9 @@ func setup(d: MissionDirector) -> void:
 		"holdout", "holdout_endless", "holdout_r", "holdout_r_endless":
 			holdout = Holdout.new()
 			holdout.setup(d)
+		"trench_assault", "trench_defend":
+			trench = TrenchAssault.new()
+			trench.setup(d)
 		_ when OPS.has(d.key):
 			op = (OPS[d.key] as GDScript).new()
 			op.setup(d)
@@ -107,6 +121,8 @@ func drive(d: MissionDirector) -> void:
 			tutorial.drive(d)
 		"holdout", "holdout_endless", "holdout_r", "holdout_r_endless":
 			holdout.drive(d)
+		"trench_assault", "trench_defend":
+			trench.drive(d)
 		_:
 			if op:
 				op._now = d.world.time
@@ -118,14 +134,21 @@ func drive(d: MissionDirector) -> void:
 func tick(d: MissionDirector, dt: float) -> void:
 	if holdout:
 		holdout.tick(d, dt)
+	elif trench:
+		trench.tick(d, dt)
 
 
-## A player's word to the mission itself (the wave defence's picks).
+## A player's word to the mission itself (the wave defence's picks, the trench
+## assault's purchases and drops).
 func command(d: MissionDirector, peer: int, cmd: Dictionary) -> void:
 	if holdout:
 		holdout.command(d, peer, cmd)
+	elif trench:
+		trench.command(d, peer, cmd)
 
 
 ## What else the HUD gets of the mission, beyond its objectives.
 func info(d: MissionDirector) -> Dictionary:
+	if trench:
+		return {"trench": trench.info(d)}
 	return {"hold": holdout.info(d)} if holdout else {}

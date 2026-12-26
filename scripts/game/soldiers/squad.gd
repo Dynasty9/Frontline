@@ -97,6 +97,9 @@ var halt_dest := Vector3.ZERO  # where a move was going when contact stopped it
 var halt_face := Vector3.FORWARD
 var halt_mode := 0
 var move_mode_ord := 0  # the pace of the last move order
+## Told to press an attack home (a mission's assault troops): shells falling
+## round them and a thinned squad don't turn them back, only their nerve going.
+var press := false
 var known_at_order := {}  # enemies already known when the move began
 var impacts: Array = []  # [pos, time]: shells and bombs landing near us
 var last_cas_t := -99.0

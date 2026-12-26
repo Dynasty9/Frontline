@@ -1,0 +1,25 @@
+{
+  "entry": "changelog/unreleased/trench-assault.md",
+  "summary": "A new mission, playable from either side: five dug-in trench positions on shelled steppe fought over one at a time, with garrisons and guns in place from the start, supply that comes in over time for special units, and a soldier of your own to drop in as.",
+  "medium": "motion",
+  "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
+  "stage": "The mission itself with the AI on both sides, seed 21, 57-71 s into the battle: python tools/launch.py film --res 1600x900 -- --mission=trench_assault --seed=21 --nohud --cam-path=57,7,74,25,-19,2.7;64,2,91,20,-20,2.95;71,-4,103,17,-22,3.25",
+  "rationale": "One continuous move from the ground behind the first position down to its trench, at the moment the attackers get into it: the trenches, the shelled ground and the fight for one position in a single shot.",
+  "source_ref": "dines/project-thread-f03olv at c0899f6",
+  "sources": [
+    {
+      "file": "changelog/unreleased/trench-assault/trench-assault.webm",
+      "sha256": "a6ac352a6fc96f23be382eb88f61a8274d42eb863a965732feb2a0cb9e854aa7",
+      "caption": "Attackers fight their way into the first trench as shells land along the shattered windbreak."
+    },
+    {
+      "file": "changelog/unreleased/trench-assault/trench-assault.jpg",
+      "sha256": "105887a27c1c4432888783200d3bc3a13192323241a59c07e31dd3c5eedf85ee",
+      "caption": "The first trench, taken and under fire."
+    }
+  ],
+  "output": null,
+  "limitations": [
+    "The interface is hidden, so the front bar, the drop-in button and the supply row are not shown."
+  ]
+}
