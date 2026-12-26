@@ -77,6 +77,26 @@ class Do extends Branch:
 		return r
 
 
+## A question and what to do if the answer's yes, in one: as a Seq of a Cond
+## and a Do, for a tree that asks many questions and mostly hears no.
+class When extends Branch:
+	var asks: Callable
+	var f: Callable
+
+	func _init(l: String, question: Callable, fn: Callable) -> void:
+		label = l
+		asks = question
+		f = fn
+
+	func tick(a: Object) -> int:
+		if not asks.call(a):
+			return FAIL
+		var r: int = f.call(a)
+		if r != FAIL:
+			a.bt_path = label
+		return r
+
+
 ## The child, whatever it returns, counts as done.
 class Always extends Branch:
 	var kid: Branch
@@ -126,6 +146,10 @@ static func cond(l: String, fn: Callable) -> Branch:
 
 static func act(l: String, fn: Callable) -> Branch:
 	return Do.new(l, fn)
+
+
+static func when(l: String, question: Callable, fn: Callable) -> Branch:
+	return When.new(l, question, fn)
 
 
 static func always(k: Branch) -> Branch:

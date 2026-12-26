@@ -213,6 +213,7 @@ var _house_hash := {}
 var _trench_hash := {}
 ## The ground as the soldiers' native walking step reads it (bind_ground).
 var ground_view := GroundView.new()
+var ground_writes := 0  # how often the cells have been written (ground_written)
 
 
 func _ready() -> void:
@@ -294,7 +295,7 @@ func _ready() -> void:
 ## it the battle's own, so the menu has them read in the background while
 ## it's up (GameScripts.warm_view), and the battle finds them in memory.
 static func view_assets() -> PackedStringArray:
-	var paths := PackedStringArray()
+	var paths := PackedStringArray(Pictures.FILES)
 	for suffix: String in Atmosphere.MATERIAL_SETS:
 		paths.append_array(Atmosphere.material_paths(suffix))
 	if not InfantryAssets.gameplay_model.is_empty():
@@ -315,6 +316,8 @@ static func view_assets() -> PackedStringArray:
 ## headquarters (BuildingDepot.warm_bags) and the shapes men and vehicles
 ## show through cover (UnitSilhouette.warm). True once they're all there.
 static func warm_models(budget_us: int) -> bool:
+	if not Pictures.ready():
+		return false
 	for side in 2:
 		VehicleModels.want_spare("truck", side)
 	VehicleModels.step_spares(budget_us)
@@ -772,6 +775,7 @@ func _breathe(text: String, frac: float) -> void:
 ## The sky, the ground and the batch the men are drawn by. (A client's, a
 ## piece a frame: _view_staged.)
 func _build_view_base() -> void:
+	Pictures.hold()
 	atmo = Atmosphere.new()
 	atmo.name = "Atmosphere"
 	add_child(atmo)
@@ -866,6 +870,7 @@ func bind_ground() -> void:
 
 ## The map's cells changed: the soldiers' step lets its copies go.
 func ground_written() -> void:
+	ground_writes += 1
 	if ground_view.is_held():
 		ground_view.release()
 
@@ -877,6 +882,38 @@ func _check_ground() -> void:
 		push_error("the map's cells changed in the soldier loop without TerrainMap.ground_written")
 
 
+const _MEN_TICK := 1  # (as in soldier_body.rs, MEN_*)
+const _MEN_DOING := 2
+const _MEN_WEAPON := 3
+const _MEN_WRITE := 4
+
+
+## Each man's tick, in turn (the rows of `men` are those upkeep_all was given):
+## as far as their bodies can run them, to the next who needs his script, and
+## on from him (SoldierBody.run_men).
+func _men_in_turn(men: Array[Soldier], dt: float, space: PhysicsDirectSpaceState3D) -> void:
+	var hilly := not terrain.landform.heights.is_empty()
+	var k := 0
+	while true:
+		# (asked afresh each time: a man's tick may change the ground or the water)
+		var due := SoldierBody.run_men(k, dt, time, terrain.heights_rev, hilly, water.version if water else -1, space)
+		if due == 0:
+			break
+		k = due & 0xffffff
+		var e: Soldier = men[k]
+		match due >> 24 & 0xff:
+			_MEN_DOING:
+				e._update_doing()
+				continue  # (and on with the same man)
+			_MEN_TICK:
+				e.sim_after_upkeep(dt, 1)
+			_MEN_WEAPON:
+				e.sim_from_weapon(dt)
+			_MEN_WRITE:
+				e.stood(due >> 32, dt)
+		k += 1
+
+
 func _soldiers_tick(dt: float) -> void:
 	bind_ground()
 	var men := soldiers.duplicate()
@@ -884,16 +921,12 @@ func _soldiers_tick(dt: float) -> void:
 		_rows.resize(men.size())
 		for k in men.size():
 			_rows[k] = men[k].body.slot()
-	var due := SoldierBody.upkeep_all(_rows, dt, time)
-	for k in men.size():
-		var e: Soldier = men[k]
-		if e.gone:
-			continue
-		var bits := due[k]
-		if bits != 0 or e.motion_velocity != Vector3.ZERO:
-			e.sim_after_upkeep(dt, bits)
-		if has_view:
-			e.ip_capture()
+	SoldierBody.upkeep_all(_rows, dt, time)
+	_men_in_turn(men, dt, get_world_3d().direct_space_state)
+	if has_view:
+		for e: Soldier in men:
+			if not e.gone:
+				e.ip_capture()
 	SoldierBody.finish_all(_rows, time)  # (what shows of each man: his flags)
 	if OS.is_debug_build():
 		_check_ground()
@@ -952,6 +985,7 @@ func _register(e: Entity) -> void:
 			soldier_view.prepare(e.utype, e.team)
 	elif e is Vehicle:
 		vehicles.append(e)
+		_traffic_tick = -1
 	elif e is Structure:
 		structures.append(e)
 		if MINIMAP_KINDS.has(e.skind):
@@ -1003,6 +1037,7 @@ func despawn(e: Entity) -> void:
 		_forget_soldier(e as Soldier)
 	elif e is Vehicle:
 		vehicles.erase(e)
+		_traffic_tick = -1
 	elif e is Structure:
 		_forget_structure(e as Structure)
 	elif e is Projectile:
@@ -2554,6 +2589,25 @@ func _vgrid_fresh() -> void:
 			var ids: PackedInt32Array = cell
 			ids.append(i)
 			_vgrid[k] = ids
+
+
+## Where the vehicles are, for a driver looking ahead of him (VehicleDriver),
+## noted afresh for each tick's driving and whenever one comes or goes.
+var vehicle_traffic := VehicleTraffic.new()
+var _traffic_tick := -1
+
+
+## Notes it for this tick, unless it has been.
+func note_traffic() -> void:
+	if _traffic_tick == sim_ticks:
+		return
+	_traffic_tick = sim_ticks
+	var sizes := PackedVector2Array()
+	sizes.resize(vehicles.size())
+	for i in vehicles.size():
+		var size := vehicles[i]._size
+		sizes[i] = Vector2(size.x, size.z)
+	vehicle_traffic.note(vehicles, sizes)
 
 
 func _shash_cells(e: Structure) -> Array:

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/battles-take-less-memory-again.md",
+  "summary": "The route graphs read the navigation grids' arrays instead of copies, and what stands in a cell is kept as a number.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A saving in memory: battles look and play the same, so there is nothing to see.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

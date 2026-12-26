@@ -508,7 +508,7 @@ static func leaf_cards(conifer: bool) -> ShaderMaterial:
 		# distance, a far crown came down to a few dark specks)
 		if conifer:
 			material.set_shader_parameter("leaf_far_cut", 0.14)
-		material.set_shader_parameter("leaf_texture", preload("res://assets/foliage/fir.png") if conifer else preload("res://assets/foliage/broadleaf.png"))
+		material.set_shader_parameter("leaf_texture", Pictures.of("res://assets/foliage/fir.png") if conifer else Pictures.of("res://assets/foliage/broadleaf.png"))
 		_leaf_cards[conifer] = material
 	return _leaf_cards[conifer]
 
