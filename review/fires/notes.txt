@@ -1,5 +1,7 @@
 Filmed armour hits, airbursts, jets, wall dust and fires, for pull request 1279
-Commit 518472317ef21d98f32f2080bdec91520a8ad3f1. MacBook Pro (Apple M4 Pro), Metal, Forward+, film profile (Cinematic), 1600x900, no HUD.
+Clip, poster and the jet, wrecks and armour "after" stills: commit 783fa3671d51a18843f69eb064136eee752ac133.
+All "before" stills, and the air and wall "after" stills: commit 518472317ef21d98f32f2080bdec91520a8ad3f1, before the last fixes. There are no air or wall "before" stills.
+MacBook Pro (Apple M4 Pro), Metal, Forward+, film profile (Cinematic), 1600x900, no HUD.
 
 Clip, one continuous take, 30 fps, game sound:
 python3 tools/launch.py film --engine=--write-movie --engine=OUT.avi --engine=--fixed-fps --engine=30 -- --scenario=burn --play --seed=3 --nohud --set=edge_pan:false "--cam-path=0,-3,-13,31,-9,-0.2;7,2,-15,24,-8,0.0;14,6,-18,28,-10,0.25" --quit-after=14.5
