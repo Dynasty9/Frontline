@@ -4,7 +4,8 @@ extends SceneTree
 ## browser build that goes beside them carries the same textures shrunk to
 ## thumbnails (.github/scripts/viewer_build.py), so it starts on its own, and a
 ## page that needs the real ones fetches the pack first (InfantryAssets mounts
-## whatever arrived over the thumbnails).
+## whatever arrived over the thumbnails). A folder of sounds goes the same way,
+## with the .json that says where its lines are; those the game goes without.
 ##
 ##   godot --headless --path . -s tools/web_packs.gd -- OUT_DIR name=folder ...
 
@@ -20,10 +21,16 @@ func _init() -> void:
 		var packer := PCKPacker.new()
 		var failed := packer.pck_start(out.path_join(pair[0] + ".pck")) != OK
 		var count := 0
+		var sounds := 0
 		var trimmed := PackedStringArray()
 		for source in _imports("res://" + pair[1]):
 			var config := ConfigFile.new()
-			if config.load(source) != OK or String(config.get_value("remap", "importer", "")) != "texture":
+			if config.load(source) != OK:
+				continue
+			var importer := String(config.get_value("remap", "importer", ""))
+			if importer == "oggvorbisstr":
+				sounds += 1
+			elif importer != "texture":
 				continue
 			# The .import says where the imported texture is; both go in, as an
 			# export stores them: of a texture kept compressed on the graphics
@@ -42,6 +49,11 @@ func _init() -> void:
 				if not dest.contains(".etc2.") and not dest.contains(".astc."):
 					failed = failed or packer.add_file(dest, dest) != OK
 			count += 1
+		if sounds > 0:
+			for file in DirAccess.get_files_at("res://" + pair[1]):
+				if file.ends_with(".json"):
+					var index := "res://" + pair[1].path_join(file)
+					failed = failed or packer.add_file(index, index) != OK
 		failed = failed or count == 0 or packer.flush() != OK
 		for remap_v in trimmed:
 			DirAccess.remove_absolute(remap_v)
@@ -49,7 +61,7 @@ func _init() -> void:
 			push_error("Could not write the %s pack" % pair[0])
 			quit(1)
 			return
-		print("PACK %s textures=%d" % [pair[0], count])
+		print("PACK %s textures=%d sounds=%d" % [pair[0], count - sounds, sounds])
 	quit()
 
 

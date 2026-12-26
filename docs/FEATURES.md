@@ -2972,6 +2972,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   than the usual view or through someone's eyes, cracks overhead before its shot is heard (`Fx._near_miss`,
   `snap_*`: a supersonic N-wave and a tearing hiss). The film's buses keep their own microphone timing.
   `FL_DEBUG_SOUND=1` prints each battle sound, how far off it's heard and how long it takes to arrive.
+- Voices (`scripts/autoload/speech.gd`, recordings in `assets/audio/voice/`): the lines men shout are heard as well as
+  read, from where the man is and up to 130 m from the camera, at most five at once. Each army has four voices, English
+  spoken with an American accent for the Coalition and a Russian or Arabic one for the Rebels, and a man keeps his own
+  for the battle, pitched slightly apart from the next man who shares it. Squads answer orders over the radio with the
+  grid square they were sent to, the traffic of a mission is spoken by whoever sends it (Overlord, Watchman, Kilo and
+  the rest each have their own voice, through a headset's narrow sound), and a mission's briefing is read out when its
+  card is opened and on the loading screen. The words on screen stay up as long as they're being said. Settings > Audio
+  has a slider for voices. A line that names somebody, or has no recording, is text only.
 - Camera shake (`RtsCamera.shake`) is trauma: blasts add to it and the view moves by its square on smooth noise,
   sideways, up and a little roll, so a grenade nudges and a heavy shell close by throws the view about, and it dies
   away quickly. The ground wave arrives with the bang (`shake(amount, delay)`), a heavy shell is felt further off

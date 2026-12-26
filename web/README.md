@@ -209,7 +209,8 @@ foliage, explosion clouds, the sky, the waves, the skinned soldiers. `viewer_bui
 textures as 64-pixel thumbnails, so every script still loads, and writes the real ones beside it as packs
 (`terrain.pck`, `town.pck`, `foliage.pck`, `vfx.pck`, `sky.pck`, `water.pck`, and `infantry.zip`). The vehicles' own body textures
 and the rooms behind windows are on the stage, so the game keeps those at up to 512 and 1,024 pixels, with the full
-ones in `vehicles.pck` and `rooms.pck`. The exported page fetches the
+ones in `vehicles.pck` and `rooms.pck`. The recorded voices are left out of
+it and go in `voice.pck`. The exported page fetches the
 packs its address names (`?packs=vfx`; all of them when it names none, as `/watch` and a battle need) with the game's
 own pack, and the game mounts them over the thumbnails before its first script runs (`InfantryAssets`). The model
 stage asks for the explosions alone, for its sorties: about 67 MB on a first visit (`viewer.json`'s `bytes` and

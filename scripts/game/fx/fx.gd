@@ -799,8 +799,6 @@ func _emote(id: int, kind: int) -> void:
 
 
 func _say(id: int, text: String) -> void:
-	if not Settings.get_v("bubbles"):
-		return
 	var e: Entity = world.entity(id)
 	if e == null or not e.seen_by_local():
 		return
@@ -809,6 +807,9 @@ func _say(id: int, text: String) -> void:
 	if not prev.is_empty() and now - int(prev[1]) < 2500 and (prev[0] as Vector3).distance_to(e.position) < 18.0:
 		return
 	_said[text] = [e.position, now]
+	Speech.shout(e.eid, e.team, e.global_position, text)
+	if not Settings.get_v("bubbles"):
+		return
 	if world.cam and world.cam.cam.global_position.distance_to(e.position) > 160.0:
 		return
 	# long lines stay up long enough to read

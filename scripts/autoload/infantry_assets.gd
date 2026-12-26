@@ -24,8 +24,8 @@ const SWAT := MIXAMO_BASE + "Swat.fbx"
 const SOLDIER := "res://assets/local_mocap/character/Soldier.glb"
 const MANNEQUIN := BASE + "MotusMan/MotusMan_v55.fbx"
 const Rifle := preload("res://scripts/game/soldiers/rifle_asset.gd")
-## The texture packs the website serves beside its browser build (tools/web_packs.gd)
-const WEB_PACKS: Array[String] = ["terrain", "town", "foliage", "vfx", "sky", "vehicles", "rooms", "water"]
+## The packs of textures and voices the website serves beside its browser build (tools/web_packs.gd)
+const WEB_PACKS: Array[String] = ["terrain", "town", "foliage", "vfx", "sky", "vehicles", "rooms", "water", "voice"]
 var gameplay_model := ""
 ## The character and rifle scenes, held once loaded. A loaded resource stays in
 ## Godot's cache only while something holds it, and an instance doesn't: every
