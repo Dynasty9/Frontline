@@ -1393,6 +1393,9 @@ func sim_after_upkeep(dt: float, bits: int) -> void:
 				SoldierCaptivity.captive_tick(self, dt)
 			Life.HIDDEN:
 				SoldierShelter.hidden_tick(self, dt)
+	if _ended:
+		_ended = false
+		return
 	motion_velocity = ((position - motion_start) / maxf(dt, 0.001)).limit_length(15.0)
 	_posture_sanity(dt)  # (and his body works out his flags once every man has had his tick)
 
@@ -1642,11 +1645,39 @@ func _alive(dt: float) -> void:
 	var fight_dt := body.ready_fight(dt)
 	if fight_dt < 0.0:
 		fight_dt = _before_fight(dt)
-	if fight_dt > 0.0:
+	if fight_dt > 0.0 and not _fight_in_body(fight_dt, dt):
 		if world.measure_details:
 			_fight_tick(fight_dt)
 		else:
 			_fight_tick_work(fight_dt)  # (see _fight_tick_work)
+
+
+## At a halt on a war footing, his body can run the rest of this tick as it does
+## a whole one (SoldierBody.fight_here): whether it did, or did it as far as his
+## weapon and left that to be done here.
+func _fight_in_body(fight_dt: float, dt: float) -> bool:
+	if not native_carry or _sector == Vector3.ZERO or calm_t != 0.0 or idle_act != 0 or body.get_moving() or body.get_hesit_t() > 0.0 \
+			or (_sep != Vector3.ZERO and posture != Post.PRONE) or world.men_space == null or world.measure_details:
+		return false
+	if not _stand_on(false):
+		return false
+	_push_own()
+	var due := body.fight_here(fight_dt, dt, world.time, world.terrain.heights_rev, not world.terrain.landform.heights.is_empty(),
+			world.water.version if world.water != null else -1, world.door_cells, world.men_space)
+	match due & 0xff:
+		World.MEN_TICK:
+			return false
+		World.MEN_WEAPON:
+			_shuffle = false
+			_arms_tick_work(fight_dt, false)
+			return true
+		World.MEN_WRITE:
+			stood(due >> 8)
+	_ended = true
+	return true
+
+
+var _ended := false  # his body has run this tick to its end (see sim_after_upkeep)
 
 
 ## Think, act or carry out a task first. Return the time left for fighting.
@@ -2762,21 +2793,22 @@ func _march_on() -> void:
 
 ## A man halted where he watches his sector goes on doing the same, tick after
 ## tick, till something happens: his body can run those ticks (SoldierBody.stand),
-## told here what it hasn't of him. Not for a man with anything on his hands,
+## told here what it hasn't of him; whether it can. Not for a man with anything on his hands,
 ## or in water.
-func _stand_on(stepping: bool) -> void:
+func _stand_on(stepping: bool) -> bool:
 	if stepping or stance != Stance.AUTO or mounted != null or door_wait > 0.0 or task != "" or _debug_prone \
 			or _prone_back_goal != Vector3.INF or _prone_back_speed != 0.0 or _prone_settle != 0.0:
-		return
+		return false
 	var at := position
 	var water := world.water
 	if water != null and (at.x != _dry_at.x or at.z != _dry_at.z or water.version != _dry_v):
-		return
+		return false
 	if _gy_rev >= 0 and (at.x != _gy_x or at.z != _gy_z):
-		return
+		return false
 	var off := Defs.flat(cover_pos - at).length()
 	body.may_stand(at, base_y + _gy, _sector, 8.0 * drive, _gy_rev, _gy_t, water.version if water != null else -1,
 			int(off > 0.02 and off < 0.9) | int(_sep != Vector3.ZERO) << 1 | int(_prone_retry > 0.0) << 2 | int(_watching) << 3 | int(roe == Roe.FREE) << 4, _peek_from, _up_supp)
+	return true
 
 
 # (his quiet moments: SoldierDowntime; how a fight changes him: SoldierTemperament)

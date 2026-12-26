@@ -381,6 +381,7 @@ func _in_one_visit(marching: bool) -> void:
 			w.bind_ground()
 			var states: Array = []
 			for tick in 12:
+				Soldier.native_carry = native
 				if not native:
 					s.body.standing = false
 				SoldierBody.upkeep_all(PackedInt32Array([s.body.slot()]), DT, w.time)
@@ -399,6 +400,7 @@ func _in_one_visit(marching: bool) -> void:
 			SoldierBody.walk_on(null)
 			s.squad = null
 			s.free()
+		Soldier.native_carry = true
 		if ends[0] != ends[1]:
 			off += 1
 			if off <= 3:
@@ -436,6 +438,7 @@ func test_the_dead_lie_the_same_without_their_script() -> void:
 			w.bind_ground()
 			var states: Array = []
 			for tick in 160:
+				Soldier.native_carry = native
 				if not native:
 					s.body.standing = false
 				SoldierBody.upkeep_all(PackedInt32Array([s.body.slot()]), DT, w.time)
@@ -456,6 +459,7 @@ func test_the_dead_lie_the_same_without_their_script() -> void:
 			w.ground_view.release()
 			SoldierBody.walk_on(null)
 			s.free()
+		Soldier.native_carry = true
 		if ends[0] != ends[1]:
 			_fail("dead man %d: %s" % [i, _parting(ends[0], ends[1])])
 			break

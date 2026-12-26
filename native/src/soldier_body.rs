@@ -1489,7 +1489,9 @@ impl Stand {
 /// here at all; MEN_WEAPON when his script has to carry on from his weapon
 /// (Soldier.sim_from_weapon); MEN_WRITE with what's to be written back; or
 /// MEN_DONE.
-fn stand(slot: usize, now: &Now) -> i64 {
+/// `begun`: his script has run the start of this tick, down to how long his
+/// fight tick covers.
+fn stand(slot: usize, now: &Now, begun: Option<f64>) -> i64 {
     let (dt, time) = (now.dt, now.time);
     struct Plan {
         me: Gd<Node3D>,
@@ -1503,7 +1505,7 @@ fn stand(slot: usize, now: &Now) -> i64 {
         let m = &t.men[slot];
         let s = m.stand;
         if s.marches
-            || m.every_now == 0
+            || (m.every_now == 0 && begun.is_none())
             || m.needs_script(dt)
             || m.moving
             || m.mounted
@@ -1539,8 +1541,10 @@ fn stand(slot: usize, now: &Now) -> i64 {
         let pinned = t.pinned(m)?;
         let m = &mut t.men[slot];
         m.stood_from = from;
-        m.think_t -= dt;
-        let fight_dt = m.take_fight_dt(dt, m.every_now);
+        let fight_dt = begun.unwrap_or_else(|| {
+            m.think_t -= dt;
+            m.take_fight_dt(dt, m.every_now)
+        });
         Some(Plan {
             me,
             way,
@@ -3354,7 +3358,7 @@ row_api!(SoldierBody, men, [
             });
             let what = match what {
                 MEN_TICK if marches => march(slot, &now),
-                MEN_TICK if stands => stand(slot, &now),
+                MEN_TICK if stands => stand(slot, &now, None),
                 _ => what,
             };
             if what != MEN_DONE {
@@ -3378,6 +3382,41 @@ row_api!(SoldierBody, men, [
                 ..Stand::default()
             };
         });
+    }
+
+    /// The rest of the tick his script has begun, from his fight tick (of
+    /// `fight_dt`) on, on the card it has just written him (may_stand): stand's
+    /// answer, as run_men gives it but for his place. MEN_TICK: nothing done.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn fight_here(
+        &self,
+        fight_dt: f64,
+        dt: f64,
+        time: f64,
+        ground_rev: i64,
+        hilly: bool,
+        water: i64,
+        doors: VarDictionary,
+        space: Gd<Object>,
+    ) -> i64 {
+        let slot = self.row.slot;
+        let now = Now {
+            dt,
+            time,
+            ground_rev,
+            hilly,
+            water,
+            doors: &doors,
+            space: &space,
+        };
+        let what = stand(slot, &now, Some(fight_dt));
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[slot];
+            m.may_stand = false;
+            m.standing = what != MEN_TICK && what != MEN_WEAPON;
+        });
+        what
     }
 
     /// He's dead and has settled where `at` says: his ticks need no script till
