@@ -20,7 +20,10 @@ var tracked := NavRaster.new(N)
 var ikind := PackedByteArray()
 var vkind := PackedByteArray()
 var tkind := PackedByteArray()
-var cell_objs := {}  # idx -> Array of [eid, ikind, vkind]
+## What stands in each cell: a number (see _packed) where it's one thing, a
+## PackedInt64Array of them where it's several. (A list of lists a cell came to
+## 89 MB on a two-kilometre map.)
+var cell_objs := {}
 var heat := PackedByteArray()  # per cell: how many fires burn close enough to hurt (see Fires); routes go round
 ## What can_step looks up of each cell (blocked for men, wheels or tracks; wet
 ## or dry), kept natively beside ikind, vkind and tkind: set wherever they
@@ -522,16 +525,63 @@ func remove_structure(st: Structure) -> void:
 		touched[idx] = true
 	st.nav_cells.clear()
 	for idx: Variant in touched:
-		var a: Array = cell_objs.get(idx, [])
-		for i in range(a.size() - 1, -1, -1):
-			if a[i][0] == st.eid:
-				a.remove_at(i)
-		if a.is_empty():
-			cell_objs.erase(idx)
+		_take_out(idx, st.eid)
 		if terrain != null and terrain._nav_hold:
 			terrain._nav_refresh(idx)  # (see _raster)
 		else:
 			_recompute(idx)
+
+
+## One thing standing in a cell, as cell_objs keeps it.
+static func _packed(eid: int, ik: int, vk: int) -> int:
+	return (eid << 4) | (ik << 2) | vk
+
+
+func _put_in(idx: int, eid: int, ik: int, vk: int) -> void:
+	var one := _packed(eid, ik, vk)
+	var had: Variant = cell_objs.get(idx)
+	if had == null:
+		cell_objs[idx] = one
+	elif had is int:
+		cell_objs[idx] = PackedInt64Array([had, one])
+	else:
+		var several: PackedInt64Array = had
+		several.append(one)
+		cell_objs[idx] = several
+
+
+func _take_out(idx: int, eid: int) -> void:
+	var left := PackedInt64Array()
+	for one in _standing_in(idx):
+		if one >> 4 != eid:
+			left.append(one)
+	if left.is_empty():
+		cell_objs.erase(idx)
+	elif left.size() == 1:
+		cell_objs[idx] = left[0]
+	else:
+		cell_objs[idx] = left
+
+
+## Everything standing in a cell, each as _packed has it.
+func _standing_in(idx: int) -> PackedInt64Array:
+	var had: Variant = cell_objs.get(idx)
+	if had == null:
+		return PackedInt64Array()
+	return PackedInt64Array([had]) if had is int else had
+
+
+## The highest kind for men, and for vehicles, of what stands in a cell
+## holding `had` (cell_objs' value), as _packed has them: men's << 2, vehicles'.
+static func _worst(had: Variant) -> int:
+	if had is int:
+		return (had as int) & 15
+	var ik := 0
+	var vk := 0
+	for one in had as PackedInt64Array:
+		ik = maxi(ik, one & 12)
+		vk = maxi(vk, one & 3)
+	return ik | vk
 
 
 func _raster(st: Structure, part: Dictionary) -> void:
@@ -575,11 +625,7 @@ func _raster(st: Structure, part: Dictionary) -> void:
 			if not in_i and not in_v:
 				continue
 			var idx := z * N + x
-			var a: Variant = cell_objs.get(idx)
-			if a == null:
-				a = []
-				cell_objs[idx] = a
-			a.append([st.eid, ik if in_i else FREE, vk if in_v else FREE])
+			_put_in(idx, st.eid, ik if in_i else FREE, vk if in_v else FREE)
 			st.nav_cells.append(idx)
 			if held:
 				terrain._nav_refresh(idx)
@@ -597,10 +643,12 @@ func _recompute(idx: int) -> void:
 		var footprint: float = terrain.vehicle_slopes[idx] if not terrain.vehicle_slopes.is_empty() else slope
 		vk = SOLID if footprint > WHEEL_SLOPE else FREE
 		tk = SOLID if footprint > TRACK_SLOPE else FREE
-	for o: Variant in cell_objs.get(idx, []):
-		ik = maxi(ik, o[1])
-		vk = maxi(vk, o[2])
-		tk = maxi(tk, o[2])
+	var had: Variant = cell_objs.get(idx)
+	if had != null:
+		var worst := _worst(had)
+		ik = maxi(ik, worst >> 2)
+		vk = maxi(vk, worst & 3)
+		tk = maxi(tk, worst & 3)
 	var b := -1
 	if terrain and not terrain.base.is_empty():
 		b = terrain.base[idx]
@@ -653,16 +701,11 @@ const _INF_COST: Array[float] = [1.0, 4.0, 7.0, 1.0]
 ## (TerrainMap.release_nav). A million calls of _recompute, and of the five
 ## helpers each one calls, were fifteen seconds of a host's loading; here the
 ## same sums run once over the grid, written straight into the rasters (whose
-## regions and hierarchy aren't worked out yet, the hierarchy given the grids'
-## cells, as each mark_dirty would have mirrored them; if they are, cell by
+## regions and hierarchy aren't worked out yet; if they are, cell by
 ## cell as before).
 func recompute_all() -> void:
 	var n := N * N
-	var mirrors: Array = []
-	for h: Variant in [hnav_i, hnav_v, hnav_t]:
-		if h != null:
-			mirrors.append(h)
-	var settled := mirrors.any(func(h: Variant) -> bool: return h.built or not h._local.is_empty())
+	var settled := [hnav_i, hnav_v, hnav_t].any(func(h: HNav) -> bool: return h != null and (h.built or not h._local.is_empty()))
 	if not inf.regions.is_empty() or not veh.regions.is_empty() or not tracked.regions.is_empty() or settled:
 		for idx in n:
 			_recompute(idx)
@@ -672,13 +715,9 @@ func recompute_all() -> void:
 	# cells are too deep, worked out here first.
 	var job := NavRows.new(self)
 	for idx: Variant in cell_objs:
-		var ik := 0
-		var vk := 0
-		for o: Variant in cell_objs[idx]:
-			ik = maxi(ik, o[1])
-			vk = maxi(vk, o[2])
-		job.obj_i[idx] = ik
-		job.obj_v[idx] = vk
+		var worst := _worst(cell_objs[idx])
+		job.obj_i[idx] = worst >> 2
+		job.obj_v[idx] = worst & 3
 		job.has_obj[idx] = 1
 	# (only the wet cells are looked at, found by the array's own search: a
 	# million cells asked one by one was most of a second of a host's loading.
@@ -711,13 +750,8 @@ func recompute_all() -> void:
 	veh.weight = job.v_weight
 	tracked.solid = job.t_solid
 	tracked.weight = job.t_weight
-	# (a hierarchy not built yet only mirrors its grid's cells: see HNav.mark_dirty.
-	# Its own copy: a packed array held by two objects is one array, and
-	# sharing the grid's, every later change of a cell was already in the
-	# mirror when mark_dirty looked, so it never saw one)
-	for h: Variant in mirrors:
-		h._solid = (h.grid as NavRaster).solid.duplicate()
-		h._weight = (h.grid as NavRaster).weight.duplicate()
+	for g: NavRaster in [inf, veh, tracked]:
+		g.changed.clear()  # (the graphs are built from the grids as they are now)
 
 
 ## The cells within r of p.
@@ -1289,13 +1323,13 @@ func _foot_clear(p: Vector3) -> bool:
 	if terrain.world.water and terrain.world.water.too_deep(p):
 		return false
 	var c := cell_of(p)
-	var objects: Array = cell_objs.get(c.y * N + c.x, [])
+	var objects := _standing_in(c.y * N + c.x)
 	if objects.is_empty():
 		return false
-	for object: Variant in objects:
-		if object[1] != SOLID:
+	for object in objects:
+		if (object >> 2) & 3 != SOLID:
 			continue
-		var st: Structure = terrain.world.entities.get(object[0])
+		var st: Structure = terrain.world.entities.get(object >> 4)
 		if not is_instance_valid(st):
 			return false
 		for part: Dictionary in st.nav_parts():
