@@ -485,7 +485,7 @@ static func _bough(k: BuildingKit, from: Vector3, dir: Vector3, long: float, r: 
 	var tip := knee + on * long * 0.5
 	_limb(k, from, knee, r, r * 0.7, rng)
 	_limb(k, knee, tip, r * 0.7, r * 0.32, rng)
-	_spray(k, knee.lerp(tip, 0.75), on, clampf(long * 0.5, 0.45, 1.1), rng)
+	_spray(k, knee.lerp(tip, 0.35), on, clampf(long * 0.75, 0.6, 1.7), rng)
 	var across := dir.cross(Vector3.UP).normalized()
 	var turn := 1.0 if rng.randf() < 0.5 else -1.0
 	var shoots := clampi(int(long * 2.2), 2, 5)
@@ -499,8 +499,8 @@ static func _bough(k: BuildingKit, from: Vector3, dir: Vector3, long: float, r: 
 		var thick := maxf(0.011, r * (1.0 - 0.6 * u) * 0.5)
 		_limb(k, foot, bend, thick, thick * 0.75, rng)
 		_limb(k, bend, end, thick * 0.75, thick * 0.4, rng)
-		if i % 2 == 0:
-			_spray(k, bend, (end - bend).normalized(), clampf(reach * 0.8, 0.35, 0.9), rng)
+		if rng.randf() < 0.65:
+			_spray(k, foot.lerp(bend, 0.6), (end - foot).normalized(), clampf(reach, 0.45, 1.2), rng)
 		turn = -turn
 
 

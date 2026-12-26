@@ -1,5 +1,6 @@
 """Draws assets/foliage/twigs.png: one spray of bare twigs, as a locust or an
-ash carries in November, growing up from the middle of the card's foot. The
+ash carries in November, a few long shoots wide enough to stay lines a little way
+off (hairlines turn to specks), growing up from the middle of the card's foot. The
 trees and scrub of a shelled windbreak wear it (BuildingFront.trunk, scrub).
 
     python3 tools/generated/twig_card.py
@@ -25,20 +26,20 @@ def twig(marks, rng, x, y, heading, length, width, depth):
         heading += rng.gauss(0, 0.075) - 0.02 * math.sin(heading)
         nx = x + math.sin(heading) * length / steps
         ny = y - math.cos(heading) * length / steps
-        marks.append((depth, x, y, nx, ny, max(2.4, width * (1 - 0.75 * t))))
+        marks.append((depth, x, y, nx, ny, max(5.0, width * (1 - 0.7 * t))))
         x, y = nx, ny
-        if depth < 3 and i > 0 and rng.random() < (0.75, 0.5, 0.25)[depth]:
-            shoot = heading + side * rng.uniform(0.45, 0.95)
-            twig(marks, rng, x, y, shoot, length * rng.uniform(0.26, 0.46) * (1.1 - 0.5 * t), width * 0.58, depth + 1)
+        if depth < 2 and i > 1 and rng.random() < (0.38, 0.2)[depth]:
+            shoot = heading + side * rng.uniform(0.3, 0.75)
+            twig(marks, rng, x, y, shoot, length * rng.uniform(0.34, 0.62) * (1.1 - 0.5 * t), width * 0.58, depth + 1)
             side = -side
 
 
 def main():
     rng = random.Random(41)
     marks = []
-    twig(marks, rng, 384, 1020, -0.04, 800, 17, 0)
-    twig(marks, rng, 380, 990, -0.36, 560, 12, 1)
-    twig(marks, rng, 388, 980, 0.36, 540, 12, 1)
+    twig(marks, rng, 384, 1020, -0.05, 840, 18, 0)
+    twig(marks, rng, 380, 990, -0.26, 660, 13, 1)
+    twig(marks, rng, 388, 980, 0.22, 600, 13, 1)
     alpha = Image.new("L", (SIZE[0] * FINE, SIZE[1] * FINE), 0)
     tone = Image.new("RGB", alpha.size, (88, 79, 68))
     ink, paint = ImageDraw.Draw(alpha), ImageDraw.Draw(tone)

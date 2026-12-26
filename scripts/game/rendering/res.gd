@@ -195,8 +195,8 @@ static func twig_spray() -> ArrayMesh:
 		return _meshes[KEY]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 4:
-		var turn := i * 2.399963
+	for i in 2:
+		var turn := i * 1.45
 		var side := Vector3(cos(turn), 0, sin(turn)) * 0.375
 		var out := side.cross(Vector3.UP) * (0.35 + 0.25 * (i % 3))
 		var tall := 1.0 - 0.12 * (i % 3)
