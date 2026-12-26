@@ -404,7 +404,8 @@ static func brush(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 			_spray(k, at, dir, rng.randf_range(0.8, 1.5), rng)
 
 
-const TWIG := [Color(0.12, 0.1, 0.085), Color(0.1, 0.09, 0.08), Color(0.135, 0.105, 0.085)]
+const TWIG := [Color(0.145, 0.108, 0.074), Color(0.12, 0.095, 0.07), Color(0.16, 0.115, 0.076)]
+const THORN := [Color(0.2, 0.13, 0.07), Color(0.17, 0.115, 0.066), Color(0.215, 0.15, 0.085)]  # (low scrub sees mostly sky, which greys it)
 
 
 ## A tree of a shelterbelt out of leaf, `tall` metres of it and `r` thick at the
@@ -503,9 +504,9 @@ static func _bough(k: BuildingKit, from: Vector3, dir: Vector3, long: float, r: 
 		turn = -turn
 
 
-static func _spray(k: BuildingKit, at: Vector3, dir: Vector3, size: float, rng: RandomNumberGenerator) -> void:
+static func _spray(k: BuildingKit, at: Vector3, dir: Vector3, size: float, rng: RandomNumberGenerator, tones := TWIG) -> void:
 	var pose := BuildingKit.aim(dir) * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(size * rng.randf_range(0.8, 1.15), size, size))
-	k.part_with(Res.twig_spray(), Mats.twigs(), Transform3D(pose, at), _pick(TWIG, rng))
+	k.part_with(Res.twig_spray(), Mats.twigs(), Transform3D(pose, at), _pick(tones, rng))
 
 
 ## A trunk torn through by a shell: long shards left standing on the side that
@@ -534,7 +535,7 @@ static func scrub(k: BuildingKit, tall: float, rng: RandomNumberGenerator) -> vo
 		var a := rng.randf() * TAU
 		var foot := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.0, 1.0) + Vector3(0, -0.08, 0)
 		var dir := Vector3(cos(a) * rng.randf_range(0.0, 0.5), 1.0, sin(a) * rng.randf_range(0.0, 0.5)).normalized()
-		_spray(k, foot, dir, tall * rng.randf_range(0.55, 1.1), rng)
+		_spray(k, foot, dir, tall * rng.randf_range(0.55, 1.1), rng, THORN)
 	if rng.randf() < 0.5:
 		var stem := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
 		var top := stem + Vector3(rng.randf_range(-0.4, 0.4), tall * rng.randf_range(1.2, 1.9), rng.randf_range(-0.4, 0.4))

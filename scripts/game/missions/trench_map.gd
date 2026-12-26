@@ -379,7 +379,7 @@ static func _litter(w: World, segs: Array) -> Array:
 		var across := along.cross(Vector3.UP)
 		var x := 0.0
 		while x < a.distance_to(b):
-			x += rng.randf_range(0.3, 0.8)
+			x += rng.randf_range(0.22, 0.6)
 			var p := a + along * x + across * rng.randf_range(-3.2, 6.4)
 			if _off_trench(p, segs) < 2.6 or _off_track(p) < 3.5 or _in_hole(p, hollows):
 				continue
@@ -389,7 +389,7 @@ static func _litter(w: World, segs: Array) -> Array:
 			var u := rng.randf()
 			if u < 0.55:
 				if not thin:
-					drop.call("front_scrub", p, rng.randf() * TAU, rng.randf_range(0.9, 2.1))
+					drop.call("front_scrub", p, rng.randf() * TAU, rng.randf_range(1.1, 2.4))
 			elif u < 0.8:
 				drop.call("front_pole", p, rng.randf() * TAU, rng.randf_range(4.0, 8.5))
 			elif u < 0.86:
