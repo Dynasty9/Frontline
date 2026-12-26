@@ -63,11 +63,13 @@ void vertex() {
 	if (age >= 0.0 && run > ignition && tail < total - 0.01 && total > 0.05) {
 		vec3 dir = span / total;
 		vec3 ph = from + dir * head;
-		// never thinner than a few pixels, however far off: it dims instead
+		// never so thin that its line falls between pixels and breaks into dots,
+		// however far off: it dims instead (any wider and it's a bolt of light
+		// with a bar across its tip, not a round seen for an instant)
 		float depth = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(VIEW_MATRIX * vec4(ph, 1.0)).z, 0.1);
-		float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-		float w = max(prm.y, px * 4.2);
-		v_k = clamp(prm.y / w, 0.4, 1.0);
+		float px = depth * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+		float w = max(prm.y, px * 1.7);
+		v_k = clamp(prm.y / w, 0.5, 1.0);
 		// a round that has flown on past the fight toward the camera fades out
 		// before the foreground: drawn there it's a long bright line across the
 		// bottom of the view that ends nowhere near any strike the eye can see

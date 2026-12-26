@@ -12,7 +12,7 @@ void vertex() {
 	// never narrower than a pixel and a half: a thinner streak falls between
 	// pixels and sparkles on and off, so a far one widens and fades instead
 	float d = length((MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
-	float pixel = 2.0 * d / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float pixel = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float w = max(1.0, 1.5 * pixel / 0.025);
 	VERTEX.x *= w;
 	thin = 1.0 / w;

@@ -14,7 +14,7 @@ func _init(w: World) -> void:
 static var _flare_canopy_mesh: ArrayMesh
 static var _flare_cloth_shader: Shader
 var _flare_glow_mat: ShaderMaterial
-var _flare_line_mat: StandardMaterial3D
+var _flare_line_mat: ShaderMaterial
 var views := {}  # flare id -> [root, hang, light, glow, trail, charge, chute, smoke]
 ## Magnesium burns a hard, cold, bluish white, far whiter than fire; the light
 ## is the brightest thing on a night battlefield.
@@ -169,11 +169,8 @@ func _flare_chute(hang: Node3D) -> MeshInstance3D:
 ## Eight shroud lines from the canopy's rim down to the charge at `end`.
 func _flare_lines(hang: Node3D, end: Vector3) -> void:
 	if _flare_line_mat == null:
-		# (a lit grey, a little thicker than real cord: one a pixel thin
-		# flickers to dashes as it swings)
-		_flare_line_mat = StandardMaterial3D.new()
-		_flare_line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_flare_line_mat.albedo_color = Color(0.42, 0.42, 0.4)
+		# (a grey lit by the charge, whatever the night is)
+		_flare_line_mat = ThinLine.material(Color(0.42, 0.42, 0.4), 1.0)
 	for i in 8:
 		var a := i * TAU / 8.0
 		var seam := pow(absf(sin(a * 6.0)), 2.0)

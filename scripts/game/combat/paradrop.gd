@@ -375,6 +375,16 @@ static func cloth(team: int) -> StandardMaterial3D:
 	return _cloth[t]
 
 
+static var _cord: ShaderMaterial
+
+
+## The suspension lines' cord: off-white nylon.
+static func cord() -> ShaderMaterial:
+	if _cord == null:
+		_cord = ThinLine.material(Color(0.8, 0.79, 0.74))
+	return _cord
+
+
 ## A man's parachute, drawn on every player's machine from what is replicated
 ## of him (his place, and that he is under it): it streams out of the pack and
 ## fills in his first second and a half, rides over him swaying as he comes
@@ -413,7 +423,7 @@ class Canopy extends Node3D:
 			var rim := Vector3(cos(a) * Paradrop.CANOPY_R, Paradrop.LINE, sin(a) * Paradrop.CANOPY_R)
 			var riser := Vector3(cos(a) * 0.22, 0.15, sin(a) * 0.1)
 			var seg := rim - riser
-			var line := Res.mi(c._hang, Res.cyl(0.012, 0.012, 1.0, 4), Mats.get_mat("canvas_white"), riser + seg * 0.5, Vector3.ZERO, false)
+			var line := Res.mi(c._hang, Res.cyl(0.012, 0.012, 1.0, 4), Paradrop.cord(), riser + seg * 0.5, Vector3.ZERO, false)
 			line.quaternion = Quaternion(Vector3.UP, seg.normalized())
 			line.scale = Vector3(1.0, seg.length(), 1.0)
 			c._lines.append(line)
