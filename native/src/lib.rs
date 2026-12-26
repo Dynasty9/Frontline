@@ -15,6 +15,7 @@ mod side_intel;
 mod side_sight;
 mod sight_lines;
 mod smoke_set;
+mod snapshot;
 mod soldier_body;
 mod structure_grid;
 mod track_pose;

@@ -965,6 +965,11 @@ func spawn(kind: String, props: Dictionary) -> Entity:
 	return e
 
 
+## (host) The men's rows in their bodies' table, in the order of `soldiers`.
+func soldier_rows() -> PackedInt32Array:
+	return _rows
+
+
 func refresh_owned_structure(e: Structure) -> void:
 	if not entities.has(e.eid) or e.gone:
 		return
@@ -1489,7 +1494,7 @@ func mark_static_dirty(e: Entity) -> void:
 		_join_touch(e)
 	if recording and not recording.stopped:
 		recording.dirty_static(e.eid)
-	if srv and not e.gone and not ready_peers.is_empty():
+	if srv and not e.gone and (not ready_peers.is_empty() or replication.measuring):
 		replication.dirty_static[e.eid] = e
 
 
@@ -1662,6 +1667,7 @@ func _rpc_spawn(arr: Array) -> void:
 func _rpc_despawn(ids: Array) -> void:
 	for id: Variant in ids:
 		_spawn_states.erase(id)
+		snap_reader.forget(id)
 		var e: Entity = entities.get(id)
 		if e:
 			despawn(e)
@@ -1688,38 +1694,79 @@ func _rpc_props(d: Dictionary) -> void:
 			((client_load.queued[id] as Array)[2] as Dictionary).merge(d[id], true)
 
 
+var snap_reader := SnapshotReader.new()  # (client) every entity's record, as the snapshots have it
+
+
+## What changed since the last snapshots (Replication.changes).
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
 func _rpc_snap(data: PackedByteArray) -> void:
 	var started := Time.get_ticks_usec()
-	var n := data.size()
-	_net_in += n
-	if n < 4:
+	if not _take_clock(data):
+		return
+	var news := snap_reader.take(data)
+	var b := StreamPeerBuffer.new()
+	b.data_array = snap_reader.records()
+	for i in range(0, news.size(), 3):
+		_take_record(news[i], b, news[i + 1], news[i + 2])
+	# most of what changes is men walking and looking about: no need to read
+	# the rest of such a man again
+	var stirred := snap_reader.stirred()
+	var places := snap_reader.places()
+	var bearings := snap_reader.bearings()
+	var fire := snap_reader.fire()
+	for i in stirred.size():
+		var s: Soldier = entities.get(stirred[i])
+		if s:
+			s.net_pos = places[i]
+			s.net_yaw = bearings[i]
+			s.supp_net = fire[i]
+		elif client_load.queued.has(stirred[i]):
+			_spawn_states[stirred[i]] = snap_reader.state(stirred[i])
+	vp("snapshot decode", started)
+
+
+## A snapshot of whole records (Replication.build_snapshot): a recorded
+## battle's.
+func take_whole_snapshot(data: PackedByteArray) -> void:
+	if not _take_clock(data):
 		return
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
+	var at := 4
+	while at + 5 <= data.size():
+		var ln := data[at + 4]
+		if at + 5 + ln > data.size():
+			return
+		_take_record(data.decode_u32(at), b, at + 5, ln)
+		at += 5 + ln
+
+
+## The host's clock, at the head of every snapshot. False if there's none.
+func _take_clock(data: PackedByteArray) -> bool:
+	_net_in += data.size()
+	if data.size() < 4:
+		return false
 	# Loading time and a slow host must not advance the client's battle clock.
-	var snapshot_time := b.get_float()
+	var snapshot_time := data.decode_float(0)
 	if not is_finite(snapshot_time) or snapshot_time < 0.0:
-		return
+		return false
 	_snapshot_time = snapshot_time
 	time = _snapshot_time
 	snaps_in += 1
-	while b.get_position() + 5 <= n:
-		var id := b.get_u32()
-		var ln := b.get_u8()
-		var st := b.get_position()
-		if st + ln > n:
-			return
-		var e: Entity = entities.get(id)
-		if e:
-			if ln > 0:
-				e.read_state(b)
-			elif local_team >= 0:
-				e.vis_mask &= ~(1 << local_team)
-		elif client_load.queued.has(id):
-			_spawn_states[id] = data.slice(st, st + ln)
-		b.seek(st + ln)
-	vp("snapshot decode", started)
+	return true
+
+
+## One entity's whole record, `ln` bytes at `at` (none: out of our sight).
+func _take_record(id: int, b: StreamPeerBuffer, at: int, ln: int) -> void:
+	var e: Entity = entities.get(id)
+	if e:
+		if ln > 0:
+			b.seek(at)
+			e.read_state(b)
+		elif local_team >= 0:
+			e.vis_mask &= ~(1 << local_team)
+	elif client_load.queued.has(id):
+		_spawn_states[id] = b.data_array.slice(at, at + ln)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)

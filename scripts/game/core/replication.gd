@@ -2,8 +2,8 @@ class_name Replication
 extends RefCounted
 ## (host) What each client is told of the battle: entities that came and went,
 ## changed properties and one-off effects, gathered over a tick and sent at its
-## end (flush); snapshots of what moves fifteen times a second; and, for a
-## player, only what his side has seen: the rest is held back until it is
+## end (flush); snapshots of what changed fifteen times a second (each part of
+## a record on its own, see SnapshotWriter); and, for a player, only what his side has seen: the rest is held back until it is
 ## spotted (reveal_pass). Spectators and players in god mode see everything.
 ## The RPCs themselves stay on the world, whose node path every peer shares.
 
@@ -14,7 +14,23 @@ var pend_despawn: Array = []
 var pend_props: Dictionary = {}
 var pend_fx: Array = []
 var dirty_static := {}
-var _static_cursor := 0
+## How many snapshots it takes to look over the buildings with something going
+## on in them (held by a side, or simulated), and all the others: a change
+## nobody marked (net_dirty) is noticed no later than that. Everything marked
+## goes at once, and what was sent comes again by itself.
+const BUSY_SWEEP := 45  # 3 s
+const QUIET_SWEEP := 300  # 20 s
+var _marked := {}  # the buildings in this snapshot because they were marked as changed
+var _sim_cursor := 0
+var _owned_cursor := 0
+var _quiet_cursor := 0
+var writer := SnapshotWriter.new()
+## (--perf-snapshots) A battle with nobody watching writes the first side's
+## snapshots all the same, to see what they cost; and how many, and how big.
+var measuring := false
+var measured_snapshots := 0
+var measured_bytes := 0
+var _views := {}  # peer -> the view its last snapshot was written for
 var unrevealed := {}  # peer -> entities not yet known to that peer
 ## The team whose snapshot is being written (-1 = full view). Entities use it
 ## to hide private details such as an enemy FOB's supply.
@@ -33,6 +49,8 @@ func flush() -> void:
 		pend_despawn.clear()
 		pend_props.clear()
 		pend_fx.clear()
+		if not _views.is_empty():
+			_watch_views()
 		return
 	if not pend_spawn.is_empty():
 		for p: Variant in world.ready_peers:
@@ -45,12 +63,15 @@ func flush() -> void:
 					if can_know(e, view):
 						arr.append(initial_spawn(e, view))
 						kn[e.eid] = true
+						writer.renew(e.eid)
 					else:
 						(unrevealed[p] as Dictionary)[e.eid] = e
 			if not arr.is_empty():
 				world.rpc_id(p, "_rpc_spawn", arr)
 		pend_spawn.clear()
 	if not pend_despawn.is_empty():
+		for id: int in pend_despawn:
+			writer.forget(id)
 		for p: Variant in world.ready_peers:
 			var kn: Dictionary = known.get(p, {})
 			var ids := []
@@ -146,6 +167,7 @@ func take_reveals(peer: int, view: int) -> Array:
 		elif can_know(e, view):
 			pending.erase(e.eid)
 			kn[e.eid] = true
+			writer.renew(e.eid)
 			out.append(e)
 	return out
 
@@ -162,49 +184,113 @@ func initial_spawn(e: Entity, view: int) -> Array:
 	return [e.eid, e.ekind(), props, state.data_array]
 
 
-func snapshot_entities() -> Array:
-	var list := []
-	for e: Variant in world.soldiers + world.vehicles + world.projectiles + world.drones + world.pets:
-		if e.gone:
-			continue
-		if e.is_static():
-			if not e.net_dirty and world.time < e.resend_t:
-				continue
-			e.net_dirty = false
-			e.resend_t = world.time + 2.5 + randf() * 1.5
-		list.append(e)
-	# Changed buildings go immediately; unchanged scenery is refreshed over
-	# three seconds, rather than scanning the whole map fifteen times a second.
-	var selected := dirty_static.duplicate()
+## What a snapshot looks at besides the men (their rows are read natively):
+## everything else that moves, and the buildings marked as changed or due a
+## look (_sweep).
+func snapshot_entities() -> Array[Entity]:
+	var list: Array[Entity] = []
+	for kind: Variant in [world.vehicles, world.projectiles, world.drones, world.pets]:
+		for e: Entity in kind:
+			if not e.gone:
+				list.append(e)
+	var due := dirty_static.duplicate()
+	_marked = dirty_static.duplicate()
 	dirty_static.clear()
-	for i in ceili(world.structures.size() / 45.0):
-		if world.structures.is_empty():
-			break
-		_static_cursor %= world.structures.size()
-		var e: Entity = world.structures[_static_cursor]
-		_static_cursor += 1
-		selected[e.eid] = e
-	for e: Entity in selected.values():
+	_sim_cursor = _sweep(world.sim_structures, _sim_cursor, BUSY_SWEEP, due)
+	_owned_cursor = _sweep(world.owned_structures, _owned_cursor, BUSY_SWEEP, due)
+	_quiet_cursor = _sweep(world.structures, _quiet_cursor, QUIET_SWEEP, due)
+	for e: Entity in due.values():
 		if not e.gone:
 			e.net_dirty = false
 			list.append(e)
 	return list
 
 
+## Adds to `due` the buildings of `all` whose turn it is, a `every`th of them
+## from `cursor` on. Returns where the next turn starts.
+func _sweep(all: Array[Structure], cursor: int, every: int, due: Dictionary) -> int:
+	var n := all.size()
+	for i in ceili(float(n) / every):
+		cursor = (cursor + 1) % n
+		due[all[cursor].eid] = all[cursor]
+	return cursor
+
+
+## The kind a record goes out as (SnapshotWriter's layouts; -1: none).
+static func wire_kind(e: Entity) -> int:
+	return SnapshotWriter.TOWN if e is Structure and (e as Structure).skind == StructureKind.TOWN else int(WIRE_KINDS.get(e.ekind(), -1))
+
+
+## The same, for one a player's copy is told of by name and properties.
+static func wire_kind_of(ekind: String, props: Dictionary) -> int:
+	return SnapshotWriter.TOWN if props.get("skind") == StructureKind.TOWN else int(WIRE_KINDS.get(ekind, -1))
+
+
+const WIRE_KINDS := {
+	"soldier": SnapshotWriter.SOLDIER, "vehicle": SnapshotWriter.VEHICLE, "structure": SnapshotWriter.STRUCTURE,
+	"projectile": SnapshotWriter.PROJECTILE, "pet": SnapshotWriter.PET, "drone": SnapshotWriter.DRONE}
+
+
 func send_snapshots() -> void:
 	if world.ready_peers.is_empty():
+		if measuring:
+			measured_snapshots += 1
+			for pk: PackedByteArray in changes(snapshot_entities(), 0):
+				measured_bytes += pk.size()
 		return
+	_watch_views()
 	var list := snapshot_entities()
 	var by_view := {}
-	for p: Variant in world.ready_peers:
-		var v := view_of(p)
+	for p: int in world.ready_peers:
+		var v: int = _views[p]
 		if not by_view.has(v):
-			by_view[v] = build_snapshot(list, v)
-		for pk: Variant in by_view[v]:
+			by_view[v] = changes(list, v)
+		for pk: PackedByteArray in by_view[v]:
 			world.rpc_id(p, "_rpc_snap", pk)
 			bytes_out += pk.size()
 
 
+## A player new to a view (joined, or in or out of god mode) hasn't had what
+## the others there were sent: that view starts again with everything. One
+## nobody looks through any more is dropped.
+func _watch_views() -> void:
+	var now := {}
+	for p: int in world.ready_peers:
+		now[p] = view_of(p)
+		if _views.get(p) != now[p]:
+			writer.forget_side(now[p])
+	for v: int in _views.values():
+		if not v in now.values():
+			writer.forget_side(v)
+	_views = now
+
+
+## The next snapshot for one view: what changed of the men and of `list`.
+func changes(list: Array[Entity], view: int) -> Array[PackedByteArray]:
+	writing_view = view
+	writer.begin(view, world.time)
+	writer.men(world.soldier_rows())
+	var b := StreamPeerBuffer.new()
+	for e: Entity in list:
+		var kind := wire_kind(e)
+		var hidden := not can_know(e, view)
+		if e is Structure:
+			if hidden:
+				continue  # (a building he hasn't seen isn't mentioned at all)
+			if not _marked.has(e.eid):
+				kind |= SnapshotWriter.SWEPT
+		b.put_u32(e.eid)
+		b.put_u8(kind | (SnapshotWriter.HIDDEN if hidden else 0))
+		if not hidden:
+			e.write_state(b)
+	writer.others(b.data_array)
+	writing_view = -1
+	return writer.finish()
+
+
+## Whole records of all of `list`, for a recorded battle (BattleRecording) and
+## the battle's fingerprints: a recording is looked into anywhere, so it can't
+## lean on what went before. World.take_whole_snapshot reads them.
 func build_snapshot(list: Array, view: int) -> Array:
 	writing_view = view
 	var packets := []
