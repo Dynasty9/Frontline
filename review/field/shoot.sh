@@ -13,6 +13,6 @@ one() {  # one WHEN COMMIT
 	for p in "$OUT"/*-$1.png; do [ -f "$p" ] && sips -s format jpeg -s formatOptions 92 "$p" --out "${p%.png}.jpg" >/dev/null && rm "$p"; done
 }
 one before 571b315ceee42c2276a7f593cacae2bcc2bd1f6d
-one after 5d21405b849f07402bcbed466bc96e00fbac9540
+one after 4628106c4daad13903e7d3b3776eb0f253ed59da
 for l in "$OUT"/*.log; do tail -40 "$l" > "$l.t"; mv "$l.t" "$l"; done
 cd "$HERE" && git add -A . && git commit -qm "Add field shots" && git pull -q --rebase && git push -q

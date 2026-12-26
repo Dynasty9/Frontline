@@ -62,7 +62,12 @@ func _frame(shot: Dictionary) -> void:
 	var game_cam := get_viewport().get_camera_3d()
 	if _own == null:
 		_own = Camera3D.new()
-		_own.attributes = game_cam.attributes
+		# (everything sharp: no depth of field)
+		var lens := game_cam.attributes.duplicate() as CameraAttributes if game_cam.attributes else null
+		if lens is CameraAttributesPractical:
+			(lens as CameraAttributesPractical).dof_blur_far_enabled = false
+			(lens as CameraAttributesPractical).dof_blur_near_enabled = false
+		_own.attributes = lens
 		_own.environment = game_cam.environment
 		_own.compositor = game_cam.compositor
 		_own.cull_mask = game_cam.cull_mask
