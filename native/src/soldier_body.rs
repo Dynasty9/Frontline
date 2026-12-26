@@ -77,8 +77,6 @@ const OWN_ROOM_ASKED: i32 = 128;
 const OWN_ACT: i32 = 256;
 const OWN_ACT_MOVING: i32 = 512;
 const OWN_ACT_KICK: i32 = 1024;
-/// (with OWN_END) he has moved this tick (Soldier.motion_velocity)
-const OWN_DRIFTING: i32 = 2048;
 /// carry()'s answer: his posture (POST_*) in the low three bits; he could
 /// fire from it; he comes down off the barrier (Soldier.peek_up); he stops
 /// firing blind (Soldier.blind); he asked for room to lie down as
@@ -90,7 +88,7 @@ const CARRY_PRONE_ASKED: i32 = 64;
 /// run_men()'s answer: the man's place in the list in the low bits, what his
 /// script must do for him from MEN_WHAT up, and for MEN_WRITE what from
 /// MEN_HOLDS up (his posture in three bits, his act in eight, then whether he
-/// comes down off his barrier: Soldier.peek_up; and he has moved)
+/// comes down off his barrier and stops firing blind: Soldier.peek_up, blind)
 const MEN_WHAT: i64 = 24;
 const MEN_HOLDS: i64 = 32;
 /// no man left; his whole tick; his "doing" label, then ask again; the rest
@@ -100,6 +98,10 @@ const MEN_TICK: i64 = 1;
 const MEN_DOING: i64 = 2;
 const MEN_WEAPON: i64 = 3;
 const MEN_WRITE: i64 = 4;
+/// the rest of his tick from the step he has just taken on (march)
+const MEN_WALKED: i64 = 5;
+/// the rest of his tick from his weapon on, on the move
+const MEN_WEAPON_MOVING: i64 = 6;
 /// may_stand()'s `bits`: he's a step off his spot by the barrier, others
 /// stand too close to him, he's waiting to look for room to lie down again
 const STAND_CREEPS: i32 = 1;
@@ -107,6 +109,11 @@ const STAND_CROWDED: i32 = 2;
 const STAND_PRONE_WAIT: i32 = 4;
 /// up over the top of his barrier keeping watch (Soldier._watching)
 const STAND_WATCHING: i32 = 8;
+/// he fires at will (Soldier.roe)
+const STAND_FREE: i32 = 16;
+/// as Soldier.DOOR_LOOK, and the side of World.door_cells' squares
+const DOOR_LOOK: f64 = 0.12;
+const DOOR_CELL: f64 = 1.5;
 /// as Soldier.PINS_NOBODY
 const PINS_NOBODY: f64 = 20.0;
 /// as Soldier.SPEEDS
@@ -145,6 +152,16 @@ fn flat_len(v: Vector3) -> f32 {
     (v.x * v.x + v.z * v.z).sqrt()
 }
 
+/// Vector3.normalized(), as the engine does it.
+fn unit(v: Vector3) -> Vector3 {
+    let l2 = v.x * v.x + v.y * v.y + v.z * v.z;
+    if l2 == 0.0 {
+        return Vector3::ZERO;
+    }
+    let l = l2.sqrt();
+    Vector3::new(v.x / l, v.y / l, v.z / l)
+}
+
 /// Defs.flat(v)
 #[inline(always)]
 fn flat(v: Vector3) -> Vector3 {
@@ -166,9 +183,9 @@ const ACTS_LOW_WHILE_MOVING: [i32; 8] = [11, 15, 17, 16, 12, 13, 14, 34];
 /// FLINCH
 const ACTS_STANDING_STILL: [i32; 5] = [0, 26, 32, 31, 19];
 
-/// A man at a halt on a war footing, as his script left him at the end of a
-/// full tick (Soldier._fight_tick_work): what it takes, beside the rest of his
-/// row, to run his next ticks here (stand).
+/// A man at a halt on a war footing, or on the move, as his script left him at
+/// the end of a full tick (Soldier._stand_on, _march_on): what it takes, beside
+/// the rest of his row, to run his next ticks here (stand, march).
 #[derive(Clone, Copy, Default)]
 struct Stand {
     /// where he stands, on dry ground, and how high the ground is there
@@ -186,6 +203,13 @@ struct Stand {
     water: i64,
     /// STAND_*
     bits: i32,
+    /// when he came up over his barrier, and the fire about him then
+    /// (Soldier._peek_from, _up_supp)
+    up_from: f64,
+    up_supp: f64,
+    /// he's on the move (march): of the rest only `caution` and `base_y` hold
+    marches: bool,
+    base_y: f64,
 }
 
 /// The part of a soldier's state his every-tick upkeep needs: the timers
@@ -316,13 +340,33 @@ struct Man {
     deploys: bool,
     /// what upkeep_all found for him this tick (RUN, DOING_DUE)
     due: u8,
-    /// Soldier.motion_velocity isn't zero
-    drifting: bool,
+    /// how fast he went last tick, up to 15 m/s (Soldier.motion_velocity)
+    motion: Vector3,
     /// his ticks can run here till something changes (Stand holds what for);
     /// `may_stand`: they will from the end of the tick he's in
     standing: bool,
     may_stand: bool,
     stand: Stand,
+    /// his target (Soldier.target), if it's a man (his row), or a vehicle or a
+    /// structure; and till when he's known to have no line of sight to it
+    /// (Soldier._has_los_now; -1: he has, or isn't known to)
+    mark: Option<Row>,
+    mark_node: Option<Gd<Node3D>>,
+    no_los_till: f64,
+    /// where he is on his route (Soldier.path_i), whether another is on its
+    /// way, whether he walks backwards, and when he next looks for a door
+    path_i: i64,
+    pending: bool,
+    backwards: bool,
+    door_t: f64,
+    /// the ground's height as he last found it, till when it holds on level
+    /// country and the TerrainMap.heights_rev it holds for (-1: none)
+    /// (Soldier._ground)
+    gy: f64,
+    gy_t: f64,
+    gy_rev: i64,
+    /// what march's step answered (WALKED_*), for Soldier.sim_from_walk
+    walked: i64,
     /// where he stood as his tick here began
     stood_from: Vector3,
     /// the time his fight tick covers, when only the start of it ran here
@@ -432,10 +476,21 @@ impl Default for Man {
             act_now: 0,
             deploys: false,
             due: 0,
-            drifting: false,
+            motion: Vector3::ZERO,
             standing: false,
             may_stand: false,
             stand: Stand::default(),
+            mark: None,
+            mark_node: None,
+            no_los_till: -1.0,
+            path_i: 0,
+            pending: false,
+            backwards: false,
+            door_t: 0.0,
+            gy: 0.0,
+            gy_t: -1.0,
+            gy_rev: -1,
+            walked: 0,
             stood_from: Vector3::ZERO,
             rest_dt: 0.0,
             gone: false,
@@ -672,6 +727,45 @@ impl Table {
         }
     }
 
+    /// The fire about him pins him (Soldier._weapon_tick_work). None when his
+    /// squad has to work out what it takes first.
+    fn pinned(&self, m: &Man) -> Option<bool> {
+        if m.suppression <= PINS_NOBODY {
+            return Some(false);
+        }
+        let pin_at = self.squad_of(m).map_or(60.0, |q| q.pin_at);
+        (pin_at >= 0.0).then_some(m.suppression >= pin_at + m.stand.caution)
+    }
+
+    /// His gun's ready and there may be something to fire at, `after` this much
+    /// time: only his script knows (Soldier._weapon_tick_work, when he's in a
+    /// posture to fire from).
+    fn may_shoot(&self, m: &Man, after: f64, time: f64) -> bool {
+        m.reload_now <= 0.0
+            && m.reach >= 0.0
+            && m.fire_now - after <= 0.0
+            && m.suppression < 88.0
+            && (m.gunner
+                || m.deploys
+                || self.covers(m, time)
+                // (with only a target he can't see just now, he holds his fire)
+                || (m.has_target && (m.show_blind || time > m.no_los_till)))
+    }
+
+    /// As Soldier._target_valid of his target; None if only his script can say.
+    fn marked(&self, m: &Man) -> Option<bool> {
+        if !m.has_target {
+            return Some(false);
+        }
+        if let Some(r) = m.mark {
+            let o = &self.men[r.slot];
+            return (self.men_gen[r.slot] == r.gen)
+                .then_some(!o.gone && (o.life == LIFE_ALIVE || o.life == LIFE_DOWNED));
+        }
+        let e = m.mark_node.as_ref().filter(|e| e.is_instance_valid())?;
+        e.get("gone").try_to::<bool>().ok().map(|gone| !gone)
+    }
+
     /// Covering fire is asked for, of him or his squad, that he may give.
     fn covers(&self, m: &Man, time: f64) -> bool {
         m.cf_until > time || (self.squad_of(m)).is_some_and(|s| s.cover_fire_until > time)
@@ -809,9 +903,17 @@ impl Man {
     /// Whether, at a halt over or round a barrier, his spell of the cover
     /// cycle goes on as it is through this fight tick, whatever he'd fire at
     /// (Soldier._cover_cycle): down till his next look over it or his gun is
-    /// loaded, or up over the top keeping watch. `covers`: there's covering
-    /// fire he might give (Table::covers).
-    fn keeps_cover(&self, dt: f64, time: f64, pinned: bool, covers: bool) -> bool {
+    /// loaded, up over the top keeping watch, or up with something to fire at.
+    /// `covers`: there's covering fire he might give (Table::covers); `marked`:
+    /// Table::marked.
+    fn keeps_cover(
+        &self,
+        dt: f64,
+        time: f64,
+        pinned: bool,
+        covers: bool,
+        marked: Option<bool>,
+    ) -> bool {
         let low = self.show_cover_type == COV_LOW && self.show_cover_h > 0.0;
         if !self.at_cover_now || !(low || self.show_cover_type == COV_LEAN) || self.show_blind {
             return false;
@@ -825,7 +927,19 @@ impl Man {
         if self.stand.bits & STAND_WATCHING != 0 {
             return calm && low && self.show_peek && !self.has_target && !covers;
         }
-        !calm && !self.show_peek && (self.peek_now - dt > 0.0 || self.reload_now > 0.0)
+        if self.show_peek {
+            let wants = self.stand.bits & STAND_FREE != 0 && (covers || marked == Some(true));
+            let drew =
+                self.suppression - self.stand.up_supp > 28.0 && time - self.stand.up_from > 1.1;
+            return low
+                && wants
+                && !drew
+                && !self.deploys
+                && self.peek_now - dt > 0.0
+                && self.reload_now <= 0.0
+                && self.suppression < 88.0;
+        }
+        !calm && (self.peek_now - dt > 0.0 || self.reload_now > 0.0)
     }
 
     /// As Soldier._holding_fire.
@@ -1136,7 +1250,7 @@ macro_rules! row_api {
                     TABLE.with_borrow(|t| t.$table[slot].$field)
                 }
                 #[func]
-                fn $set(&mut self, v: $ty) {
+                fn $set(&self, v: $ty) {
                     let slot = self.row.slot;
                     TABLE.with_borrow_mut(|t| t.$table[slot].$field = v);
                 }
@@ -1340,6 +1454,8 @@ struct Now<'a> {
     ground_rev: i64,
     hilly: bool,
     water: i64,
+    /// the squares doors are in (World.door_cells)
+    doors: &'a VarDictionary,
     /// PhysicsDirectSpaceState3D
     space: &'a Gd<Object>,
 }
@@ -1363,7 +1479,7 @@ fn stand(slot: usize, now: &Now) -> i64 {
     let plan = TABLE.with_borrow_mut(|t| {
         let m = &t.men[slot];
         let s = m.stand;
-        if !m.standing
+        if m.stand.marches
             || m.every_now == 0
             || m.needs_script(dt)
             || m.moving
@@ -1388,26 +1504,16 @@ fn stand(slot: usize, now: &Now) -> i64 {
             if s.bits & STAND_CREEPS != 0 {
                 return None;
             }
-            if since > 1.0 && m.show_cover_type != COV_LEAN {
-                if m.show_peek && m.has_target {
-                    return None; // (whether he's still a target)
-                }
+            if since > 1.0 && m.show_cover_type != COV_LEAN && !(m.show_peek && t.marked(m)?) {
                 (way, rate) = (m.show_cover_n, 5.0);
             }
-        } else if since > 1.2 && !(m.at_cover_now && m.show_cover_type != COV_NONE) {
-            if m.has_target {
-                return None;
-            }
+        } else if since > 1.2
+            && !(m.at_cover_now && m.show_cover_type != COV_NONE)
+            && !t.marked(m)?
+        {
             (way, rate) = (s.sector, 3.0);
         }
-        let mut pinned = false;
-        if m.suppression > PINS_NOBODY {
-            let pin_at = t.squad_of(m).map_or(60.0, |q| q.pin_at);
-            if pin_at < 0.0 {
-                return None;
-            }
-            pinned = m.suppression >= pin_at + s.caution;
-        }
+        let pinned = t.pinned(m)?;
         let m = &mut t.men[slot];
         m.stood_from = from;
         m.think_t -= dt;
@@ -1425,7 +1531,6 @@ fn stand(slot: usize, now: &Now) -> i64 {
     };
     let fights = plan.fight_dt > 0.0;
     let mut down = false;
-    let mut fell = false;
     if fights {
         // (_settle_y_work)
         let (mut at, floor) = TABLE.with_borrow(|t| {
@@ -1435,8 +1540,7 @@ fn stand(slot: usize, now: &Now) -> i64 {
         let from = f64::from(at.y);
         if from != floor {
             at.y = (from + (floor - from) * (1.0 - (-plan.fight_dt * 8.0).exp())) as f32;
-            fell = f64::from(at.y) != from;
-            if fell {
+            if f64::from(at.y) != from {
                 plan.me.set_position(at);
                 TABLE.with_borrow_mut(|t| t.men[slot].stand.at = at);
             }
@@ -1452,7 +1556,13 @@ fn stand(slot: usize, now: &Now) -> i64 {
         }
         let over = TABLE.with_borrow(|t| {
             let m = &t.men[slot];
-            m.keeps_cover(plan.fight_dt, time, plan.pinned, t.covers(m, time))
+            m.keeps_cover(
+                plan.fight_dt,
+                time,
+                plan.pinned,
+                t.covers(m, time),
+                t.marked(m),
+            )
         });
         let carried = carry(
             slot,
@@ -1468,7 +1578,6 @@ fn stand(slot: usize, now: &Now) -> i64 {
         );
         let done = TABLE.with_borrow_mut(|t| {
             let m = &t.men[slot];
-            let fire = m.fire_now - plan.fight_dt;
             let post = carried & 7;
             if carried < 0
                 || (carried & CARRY_PRONE_ASKED != 0 && m.stand.bits & STAND_PRONE_WAIT != 0)
@@ -1477,17 +1586,11 @@ fn stand(slot: usize, now: &Now) -> i64 {
             {
                 return false;
             }
-            if carried & CARRY_SHOOT != 0
-                && m.reload_now <= 0.0
-                && m.reach >= 0.0
-                && fire <= 0.0
-                && m.suppression < 88.0
-                && (m.has_target || m.gunner || m.deploys || t.covers(m, time))
-            {
-                return false; // (his gun's ready: only his script knows what he'd fire at)
+            if carried & CARRY_SHOOT != 0 && t.may_shoot(m, plan.fight_dt, time) {
+                return false;
             }
             let m = &mut t.men[slot];
-            m.fire_now = fire;
+            m.fire_now -= plan.fight_dt;
             if m.reload_now > 0.0 {
                 m.reload_now -= plan.fight_dt;
             }
@@ -1503,7 +1606,14 @@ fn stand(slot: usize, now: &Now) -> i64 {
         }
         down = carried & CARRY_DOWN != 0;
     }
-    // the end of his tick (Soldier._posture_sanity, _push_own)
+    close(slot, now, plan.me.get_position(), fights, down, false)
+}
+
+/// The end of a man's tick that ran here (Soldier._posture_sanity, _push_own):
+/// `at` is where he stands now, `fights` whether his fight tick ran, `down` and
+/// `sighted` as CARRY_*. Answers MEN_DONE, or MEN_WRITE and what changed.
+fn close(slot: usize, now: &Now, at: Vector3, fights: bool, down: bool, sighted: bool) -> i64 {
+    let (dt, time) = (now.dt, now.time);
     let prone = TABLE.with_borrow_mut(|t| {
         let m = &mut t.men[slot];
         if !fights {
@@ -1518,6 +1628,7 @@ fn stand(slot: usize, now: &Now) -> i64 {
     let no_room = prone && room_to_lie(slot, now.space) == 0;
     TABLE.with_borrow_mut(|t| {
         let m = &mut t.men[slot];
+        let moving = m.stand.marches;
         if no_room {
             m.posture = POST_CROUCH;
         }
@@ -1528,24 +1639,354 @@ fn stand(slot: usize, now: &Now) -> i64 {
         m.last_shot_t = m.last_shot_now;
         m.at_cover = m.at_cover_now;
         m.peek_up = m.show_peek && !down;
-        m.blind = m.show_blind;
+        m.blind = m.show_blind && !sighted;
         m.cover_up = m.show_cover_h > 0.0;
         m.act = if fights {
-            m.choose_act(0, time)
+            m.choose_act(if moving { OWN_ACT_MOVING } else { 0 }, time)
         } else {
             m.act_now
         };
-        let at = m.stand.at;
         m.x = f64::from(at.x);
         m.z = f64::from(at.z);
         m.check_posture(dt, at, if prone { OWN_ROOM_ASKED } else { 0 });
-        if m.posture == m.posture_now && m.act == m.act_now && !down && !m.drifting && !fell {
+        m.motion = pace_of(at - m.stood_from, dt);
+        if m.posture == m.posture_now && m.act == m.act_now && !down && !sighted {
             return MEN_DONE;
         }
-        m.drifting = fell;
-        let holds = m.posture | m.act << 3 | i32::from(down) << 11 | i32::from(fell) << 12;
+        let holds = m.posture | m.act << 3 | i32::from(down) << 11 | i32::from(sighted) << 12;
         MEN_WRITE | i64::from(holds) << (MEN_HOLDS - MEN_WHAT)
     })
+}
+
+/// `gone` in a tick of `dt` as a speed, up to 15 m/s (Soldier.motion_velocity),
+/// in a Vector3's floats.
+fn pace_of(gone: Vector3, dt: f64) -> Vector3 {
+    let mut v = gone / dt.max(0.001) as f32;
+    let l = (v.x * v.x + v.y * v.y + v.z * v.z).sqrt();
+    if l > 15.0 {
+        v /= l;
+        v *= 15.0;
+    }
+    v
+}
+
+/// World.door_cell
+fn door_cell(p: Vector3) -> Vector2i {
+    let cell = |v: f32| (f64::from(v) / DOOR_CELL).floor() as i32;
+    Vector2i::new(cell(p.x), cell(p.z))
+}
+
+/// Whether he's on a cell of water or shallows at `p` (Soldier._on_water_cell);
+/// None with no ground held.
+fn wet(p: Vector3) -> Option<bool> {
+    GROUND.with_borrow(|g| g.as_ref().and_then(|v| v.bind().wet(p)))
+}
+
+/// One tick of a man on the move, on no way to cover (Man::standing,
+/// Stand::marches), as `stand` is for one at a halt. Answers what stand does,
+/// or MEN_WALKED when it's for his script to act on what his step came to, or
+/// MEN_WEAPON_MOVING.
+fn march(slot: usize, now: &Now) -> i64 {
+    let (dt, time) = (now.dt, now.time);
+    let plan = TABLE.with_borrow_mut(|t| {
+        let m = &t.men[slot];
+        if m.every_now == 0 || m.needs_script(dt) || !m.moving || m.mounted || m.hesit_t > 0.0 {
+            return None;
+        }
+        let pinned = t.pinned(m)?;
+        let me = m.me.clone()?;
+        let from = me.get_position();
+        if now.water >= 0 && wet(from) != Some(false) {
+            return None;
+        }
+        // (a door in his way is one listed under the square he stands on; with
+        // none there his look for one is over: Soldier._move_tick_work)
+        let looks = time > m.door_t && !now.doors.is_empty();
+        if looks && now.doors.contains_key(&door_cell(from).to_variant()) {
+            return None;
+        }
+        let m = &mut t.men[slot];
+        m.stood_from = from;
+        m.think_t -= dt;
+        m.rest_dt = m.take_fight_dt(dt, m.every_now);
+        m.posture = m.posture_now;
+        let flags =
+            if m.pending { WALK_PENDING } else { 0 } | if m.backwards { WALK_BACKWARDS } else { 0 };
+        let step = (m.path_i, flags, m.speed(time), m.stand.base_y, m.gy, m.gy_t);
+        Some((me, pinned, m.rest_dt, m.vaulting, looks, step))
+    });
+    let Some((me, pinned, fight_dt, vaulting, looks, (path_i, flags, speed, base_y, gy, gy_t))) =
+        plan
+    else {
+        return MEN_TICK;
+    };
+    if fight_dt <= 0.0 {
+        return close(slot, now, me.get_position(), false, false, false);
+    }
+    let walked = walk(slot, path_i, flags, fight_dt, speed, time, base_y, gy, gy_t);
+    if looks && walked & WALKED_VAULT_SET != 0 {
+        // (he got as far as the step: he has looked)
+        TABLE.with_borrow_mut(|t| t.men[slot].door_t = time + DOOR_LOOK);
+    }
+    let vaults = walked & WALKED_VAULT_SET != 0 && (walked & WALKED_VAULTING != 0) != vaulting;
+    if walked & 7 != WALKED_TRUE || vaults || walked & WALKED_SLIDE != 0 {
+        TABLE.with_borrow_mut(|t| t.men[slot].walked = walked);
+        return MEN_WALKED;
+    }
+    TABLE.with_borrow_mut(|t| {
+        let m = &mut t.men[slot];
+        if walked & WALKED_PATH_I != 0 {
+            m.path_i = walked >> 8; // (short of the end: he's still moving)
+        }
+        if walked & WALKED_FLOOR != 0 {
+            m.gy = m.floor_y;
+            m.gy_rev = -1;
+        }
+    });
+    let at = me.get_position();
+    let dry = now.water < 0 || wet(at) == Some(false);
+    let room = || prone_room(slot); // (never asked: he's on his feet)
+    let carried = carry(
+        slot, true, pinned, false, true, dry, false, false, time, room,
+    );
+    let done = TABLE.with_borrow_mut(|t| {
+        let m = &t.men[slot];
+        if carried < 0
+            || (m.reload_now > 0.0 && m.reload_now - fight_dt <= 0.0)
+            || (carried & CARRY_SHOOT != 0 && t.may_shoot(m, fight_dt, time))
+        {
+            return false;
+        }
+        let m = &mut t.men[slot];
+        m.fire_now -= fight_dt;
+        if m.reload_now > 0.0 {
+            m.reload_now -= fight_dt;
+        }
+        m.posture = carried & 7;
+        true
+    });
+    if !done {
+        return MEN_WEAPON_MOVING;
+    }
+    close(
+        slot,
+        now,
+        at,
+        true,
+        carried & CARRY_DOWN != 0,
+        carried & CARRY_SIGHTED != 0,
+    )
+}
+
+/// SoldierBody.walk.
+#[allow(clippy::too_many_arguments)]
+fn walk(
+    slot: usize,
+    path_i: i64,
+    flags: i32,
+    dt: f64,
+    speed: f64,
+    time: f64,
+    base_y: f64,
+    gy: f64,
+    gy_t: f64,
+) -> i64 {
+    let mut pi = path_i;
+    // the route's bookkeeping
+    let start = TABLE.with_borrow_mut(|t| {
+        let m = &mut t.men[slot];
+        if m.hesit_t > 0.0 {
+            m.hesit_t -= dt;
+            return Err(WALKED_TRUE);
+        }
+        let pts = m.path.as_ref().map_or(&[][..], |p| p.as_slice());
+        let n = pts.len() as i64;
+        if flags & WALK_PENDING != 0 && pi >= n {
+            return Err(WALKED_PATH_WAIT);
+        }
+        if pi >= n {
+            return Err(WALKED_FALSE);
+        }
+        let Some(me) = m.me.clone() else {
+            return Err(WALKED_SCRIPTS);
+        };
+        let pos = me.get_position();
+        m.stuck_t += dt;
+        if m.stuck_t > 3.0 {
+            if f64::from(flat_len(pos - m.stuck_p)) < 0.8 && m.slide_t <= 0.0 {
+                return Err(WALKED_STUCK);
+            }
+            m.stuck_t = 0.0;
+            m.stuck_p = pos;
+        }
+        let at = |i: i64| pts.get(i as usize).copied();
+        Ok((
+            me,
+            pos,
+            n,
+            at(pi),
+            at(pi + 1),
+            pts[(n - 1) as usize],
+            m.life,
+            m.mounted,
+        ))
+    });
+    let (mut me, pos, n, here, after, last, life, mounted) = match start {
+        Ok(v) => v,
+        Err(code) => return code,
+    };
+    let mut to = flat(here.unwrap_or(last) - pos);
+    let mut d = f64::from(flat_len(to));
+    let mut moved_on = 0;
+    if d < 0.3 {
+        pi += 1;
+        moved_on = WALKED_PATH_I | pi << 8;
+        if pi >= n {
+            return moved_on
+                | if flags & WALK_PENDING != 0 {
+                    WALKED_TRUE
+                } else {
+                    WALKED_ARRIVED
+                };
+        }
+        to = flat(after.unwrap_or(last) - pos);
+        d = f64::from(flat_len(to));
+        if d < 0.001 {
+            return moved_on | WALKED_TRUE;
+        }
+    }
+    let df = d as f32;
+    let dir = Vector3::new(to.x / df, to.y / df, to.z / df);
+    // what the scripts must walk: a door, trench works or trench ground
+    // (The held ground and its cells are read through the thread's own
+    // handle, borrowed, rather than a new one taken and dropped each
+    // step. No script is asked anything while it's borrowed, and none a
+    // step asks changes which ground is held: World._soldiers_tick sets
+    // it before the men's ticks and clears it after.)
+    let first = GROUND.with_borrow(|g| {
+        let ground = g.as_ref()?.bind();
+        let cells = ground.nav()?;
+        let k = {
+            let c = cells.bind();
+            if !c.ready() {
+                return None;
+            }
+            c.kind_at(pos)
+        };
+        if flags & WALK_DOORS != 0 || ground.trench_works(pos) {
+            return None;
+        }
+        match ground.look(pos, pos + dir * 0.4) {
+            Some(l) if !l.trench_near => Some((l, k, ground.hilly())),
+            _ => None,
+        }
+    });
+    let Some((look, kind, hilly)) = first else {
+        return moved_on | WALKED_SCRIPTS;
+    };
+    let vaulting = kind == NAV_LOW
+        && life == LIFE_ALIVE
+        && me
+            .call("_barrier_ahead", &[dir.to_variant()])
+            .try_to::<bool>()
+            .unwrap_or(false);
+    let mut out = moved_on | WALKED_VAULT_SET | if vaulting { WALKED_VAULTING } else { 0 };
+    let mut mul = 1.0;
+    if kind == NAV_SLOW {
+        mul = 0.3;
+    } else if vaulting {
+        mul = 0.7;
+    }
+    TABLE.with_borrow_mut(|t| {
+        let m = &mut t.men[slot];
+        if m.slide_t > 0.0 {
+            m.slide_t -= dt;
+            mul = 1.3;
+        }
+        m.last_dir = dir;
+    });
+    mul *= look.foot_mul;
+    let step = d.min(speed * mul * dt);
+    let mut next = pos + dir * step as f32;
+    // (-1: no cells held, which can't be after the look above)
+    let stepped = GROUND.with_borrow(|g| {
+        g.as_ref()
+            .and_then(|v| {
+                v.bind()
+                    .nav()
+                    .map(|c| c.bind().step(pos, next, false, false))
+            })
+            .unwrap_or(-1)
+    });
+    let ok = match stepped {
+        -1 => return out | WALKED_SCRIPTS,
+        0 => false,
+        1 => true,
+        _ => me
+            .call("_step_ok", &[next.to_variant()])
+            .try_to::<bool>()
+            .unwrap_or(false),
+    };
+    if !ok {
+        return out | WALKED_BLOCKED;
+    }
+    let floor_y = if hilly || time > gy_t {
+        let found = if hilly {
+            let lent = GROUND.with_borrow(|g| g.as_ref().is_some_and(|v| v.bind().lent()));
+            if !lent {
+                me.call("_lend_heights", &[]);
+            }
+            GROUND.with_borrow(|g| g.as_ref().and_then(|v| v.bind().height(next)))
+        } else {
+            None
+        };
+        if let Some(y) = found {
+            out |= WALKED_FLOOR;
+            y
+        } else {
+            me.set_position(next);
+            me.call("_ground", &[]).try_to::<f64>().unwrap_or(gy)
+        }
+    } else {
+        gy
+    };
+    let ty = base_y + (if vaulting { 0.5 } else { 0.0 }) + floor_y;
+    let y = f64::from(next.y);
+    next.y = (y + (ty - y) * (1.0 - (-dt * 12.0).exp())) as f32;
+    me.set_position(next);
+    if flags & WALK_BACKWARDS == 0 {
+        if mounted {
+            me.call(
+                "_face",
+                &[dir.to_variant(), dt.to_variant(), 10.0.to_variant()],
+            );
+        } else {
+            // (_face; a step's way is never too short to face)
+            let mut r = me.get_rotation();
+            let yaw = (-f64::from(dir.x)).atan2(-f64::from(dir.z));
+            r.y = lerp_angle(f64::from(r.y), yaw, 1.0 - (-dt * 10.0).exp()) as f32;
+            me.set_rotation(r);
+        }
+    }
+    // slide into cover when dashing under fire
+    TABLE.with_borrow_mut(|t| {
+        let m = &mut t.men[slot];
+        m.floor_y = floor_y;
+        if flags & WALK_COVER != 0
+            && m.move_mode >= 1
+            && pi == n - 1
+            && m.slide_t <= 0.0
+            && time > m.slide_cd
+        {
+            let rem = f64::from(flat_len(last - next));
+            if rem < 2.4 && rem > 1.2 && m.suppression > 10.0 {
+                m.slide_t = 0.45;
+                out |= WALKED_SLIDE;
+                m.slide_cd = time + 4.0;
+            }
+        }
+    });
+    out | WALKED_TRUE
 }
 
 /// Frees a handle's row when the handle goes (unless the table is busy just
@@ -1574,6 +2015,7 @@ fn free_row(row: Row, men: bool) {
                 let m = &mut t.men[row.slot];
                 m.me = None;
                 m.path = None;
+                m.mark_node = None;
             }
         }
     });
@@ -1598,6 +2040,7 @@ pub(crate) fn let_go_of_the_engine() {
             for m in t.men.iter_mut() {
                 m.me = None;
                 m.path = None;
+                m.mark_node = None;
             }
         }
     });
@@ -2045,6 +2488,26 @@ pub struct SoldierBody {
     reload_now: PhantomVar<f64>,
     #[var(get = get_peek_now, set = set_peek_now)]
     peek_now: PhantomVar<f64>,
+    #[var(get = get_motion, set = set_motion)]
+    motion: PhantomVar<Vector3>,
+    #[var(get = get_path_i, set = set_path_i)]
+    path_i: PhantomVar<i64>,
+    #[var(get = get_pending, set = set_pending)]
+    pending: PhantomVar<bool>,
+    #[var(get = get_backwards, set = set_backwards)]
+    backwards: PhantomVar<bool>,
+    #[var(get = get_door_t, set = set_door_t)]
+    door_t: PhantomVar<f64>,
+    #[var(get = get_gy, set = set_gy)]
+    gy: PhantomVar<f64>,
+    #[var(get = get_gy_t, set = set_gy_t)]
+    gy_t: PhantomVar<f64>,
+    #[var(get = get_gy_rev, set = set_gy_rev)]
+    gy_rev: PhantomVar<i64>,
+    #[var(get = get_no_los_till, set = set_no_los_till)]
+    no_los_till: PhantomVar<f64>,
+    #[var(get = get_walked, set = set_walked)]
+    walked: PhantomVar<i64>,
     #[var(get = get_stood_from, set = set_stood_from)]
     stood_from: PhantomVar<Vector3>,
     #[var(get = get_act_now, set = set_act_now)]
@@ -2141,6 +2604,16 @@ impl IRefCounted for SoldierBody {
             fire_now: PhantomVar::default(),
             reload_now: PhantomVar::default(),
             peek_now: PhantomVar::default(),
+            motion: PhantomVar::default(),
+            path_i: PhantomVar::default(),
+            pending: PhantomVar::default(),
+            backwards: PhantomVar::default(),
+            door_t: PhantomVar::default(),
+            gy: PhantomVar::default(),
+            gy_t: PhantomVar::default(),
+            gy_rev: PhantomVar::default(),
+            no_los_till: PhantomVar::default(),
+            walked: PhantomVar::default(),
             stood_from: PhantomVar::default(),
             act_now: PhantomVar::default(),
             deploys: PhantomVar::default(),
@@ -2234,6 +2707,14 @@ row_api!(SoldierBody, men, [
     fire_now, get_fire_now, set_fire_now: f64;
     reload_now, get_reload_now, set_reload_now: f64;
     peek_now, get_peek_now, set_peek_now: f64;
+    motion, get_motion, set_motion: Vector3;
+    backwards, get_backwards, set_backwards: bool;
+    door_t, get_door_t, set_door_t: f64;
+    gy, get_gy, set_gy: f64;
+    gy_t, get_gy_t, set_gy_t: f64;
+    gy_rev, get_gy_rev, set_gy_rev: i64;
+    walked, get_walked, set_walked: i64;
+    no_los_till, get_no_los_till, set_no_los_till: f64;
     stood_from, get_stood_from, set_stood_from: Vector3;
     act_now, get_act_now, set_act_now: i32;
     deploys, get_deploys, set_deploys: bool;
@@ -2257,7 +2738,7 @@ row_api!(SoldierBody, men, [
         TABLE.with_borrow(|t| t.men[slot].eid)
     }
     #[func]
-    fn set_eid(&mut self, v: i32) {
+    fn set_eid(&self, v: i32) {
         let slot = self.row.slot;
         TABLE.with_borrow_mut(|t| {
             let old = t.men[slot].eid;
@@ -2275,7 +2756,7 @@ row_api!(SoldierBody, men, [
     /// found room, 0 if it holds and found none, -1 if he must look again
     /// (prone_room_at).
     #[func]
-    fn prone_room(&mut self) -> i32 {
+    fn prone_room(&self) -> i32 {
         prone_room(self.row.slot)
     }
 
@@ -2284,14 +2765,14 @@ row_api!(SoldierBody, men, [
     /// knees to his outstretched arms, set 0.88 up and 0.1 forward of where
     /// he stands; true if it touches no cover (false if no query is held).
     #[func]
-    fn prone_room_at(&mut self, space: Gd<Object>) -> bool {
+    fn prone_room_at(&self, space: Gd<Object>) -> bool {
         prone_room_at(self.row.slot, &space).unwrap_or(false)
     }
 
     /// Keeps the look prone_room asked for (whether there was `room`) for
     /// 0.2 s, from where he stood; answers `room`.
     #[func]
-    fn prone_room_held(&mut self, room: bool) -> bool {
+    fn prone_room_held(&self, room: bool) -> bool {
         prone_room_held(self.row.slot, room)
     }
 
@@ -2341,7 +2822,7 @@ row_api!(SoldierBody, men, [
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn own(
-        &mut self,
+        &self,
         posture: i32,
         cover_type: i32,
         cover_mat: i32,
@@ -2379,7 +2860,6 @@ row_api!(SoldierBody, men, [
             if bits & OWN_ACT != 0 {
                 m.act = m.choose_act(bits, time);
             }
-            m.drifting = bits & OWN_DRIFTING != 0;
             m.standing = m.may_stand;
             m.may_stand = false;
             m.check_posture(dt, pos, bits);
@@ -2403,7 +2883,7 @@ row_api!(SoldierBody, men, [
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn carry(
-        &mut self,
+        &self,
         moving: bool,
         pinned: bool,
         shifting: bool,
@@ -2418,7 +2898,7 @@ row_api!(SoldierBody, men, [
 
     /// The pace his squad asks of him, until `until` (Soldier.set_pace).
     #[func]
-    fn set_pace(&mut self, pace: f64, until: f64) {
+    fn set_pace(&self, pace: f64, until: f64) {
         TABLE.with_borrow_mut(|t| {
             let m = &mut t.men[self.row.slot];
             m.pace = pace;
@@ -2434,16 +2914,105 @@ row_api!(SoldierBody, men, [
 
     /// The Soldier this body is (for walk()).
     #[func]
-    fn set_me(&mut self, me: Option<Gd<Node3D>>) {
+    fn set_me(&self, me: Option<Gd<Node3D>>) {
         let slot = self.row.slot;
         TABLE.with_borrow_mut(|t| t.men[slot].me = me);
     }
 
     /// His route, as Soldier.path is set.
     #[func]
-    fn set_path(&mut self, path: PackedVector3Array) {
-        let slot = self.row.slot;
-        TABLE.with_borrow_mut(|t| t.men[slot].path = Some(path));
+    fn set_path(&self, path: PackedVector3Array) {
+        self.on_his_way(|m| m.path = Some(path));
+    }
+
+    /// Where he keeps watch at a halt (Soldier._sector_dir), of a squad:
+    /// `threats` are those his squad knows of, `rear` whether he covers its
+    /// rear, `alone` as for SquadBody.middle.
+    #[func]
+    fn sector(
+        &self,
+        threats: VarArray,
+        hold_pos: Vector3,
+        hold_face: Vector3,
+        rear: bool,
+        time: f64,
+        alone: Vector3,
+    ) -> Vector3 {
+        TABLE.with_borrow_mut(|t| {
+            let m = &t.men[self.row.slot];
+            let (Some(me), Some(squad)) = (m.me.as_ref(), m.squad) else {
+                return hold_face;
+            };
+            let here = me.get_position();
+            let squad = squad.slot;
+            // (Soldier._threat_dir)
+            let mut d = Vector3::ZERO;
+            for threat in threats.iter_shared() {
+                d += unit(flat(threat.to::<Vector3>() - here));
+            }
+            let mut f = if f64::from((d.x * d.x + d.y * d.y + d.z * d.z).sqrt()) < 0.01 {
+                hold_face
+            } else {
+                unit(d)
+            };
+            if threats.is_empty() {
+                let watch = flat(hold_pos + hold_face * 40.0 - here);
+                if f64::from(flat_len(watch)) >= 0.01 {
+                    f = unit(watch);
+                }
+            }
+            if rear {
+                return -f;
+            }
+            let right = Vector3::new(-f.z, 0.0, f.x);
+            let off = here - t.middle(squad, time, alone);
+            let along = f64::from(off.x * right.x + off.y * right.y + off.z * right.z);
+            let side = (along / 5.0).clamp(-1.0, 1.0);
+            unit(f + right * side as f32 * 0.85)
+        })
+    }
+
+    /// His target (Soldier.target): `man` if it's a man, `thing` if a vehicle
+    /// or a structure, neither for anything else (his script looks at it).
+    #[func]
+    fn set_mark(&self, man: Option<Gd<SoldierBody>>, thing: Option<Gd<Node3D>>) {
+        let row = man.map(|m| m.bind().row);
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[self.row.slot];
+            m.mark = row;
+            m.mark_node = thing;
+        });
+    }
+
+    #[func]
+    fn get_path_i(&self) -> i64 {
+        TABLE.with_borrow(|t| t.men[self.row.slot].path_i)
+    }
+
+    #[func]
+    fn set_path_i(&self, v: i64) {
+        self.on_his_way(|m| m.path_i = v);
+    }
+
+    #[func]
+    fn get_pending(&self) -> bool {
+        TABLE.with_borrow(|t| t.men[self.row.slot].pending)
+    }
+
+    #[func]
+    fn set_pending(&self, v: bool) {
+        self.on_his_way(|m| m.pending = v);
+    }
+
+    /// Changes his route or where he is on it, and with that whether he's
+    /// moving (Soldier.is_moving).
+    fn on_his_way(&self, change: impl FnOnce(&mut Man)) {
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[self.row.slot];
+            change(m);
+            let n = m.path.as_ref().map_or(0, |p| p.len());
+            m.moving = m.pending || m.path_i < n as i64;
+        });
     }
 
     /// Soldier._move_tick_work: one tick of his walk along his route from
@@ -2463,7 +3032,7 @@ row_api!(SoldierBody, men, [
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn walk(
-        &mut self,
+        &self,
         path_i: i64,
         flags: i32,
         dt: f64,
@@ -2473,189 +3042,7 @@ row_api!(SoldierBody, men, [
         gy: f64,
         gy_t: f64,
     ) -> i64 {
-        let slot = self.row.slot;
-        let mut pi = path_i;
-        // the route's bookkeeping
-        let start = TABLE.with_borrow_mut(|t| {
-            let m = &mut t.men[slot];
-            if m.hesit_t > 0.0 {
-                m.hesit_t -= dt;
-                return Err(WALKED_TRUE);
-            }
-            let pts = m.path.as_ref().map_or(&[][..], |p| p.as_slice());
-            let n = pts.len() as i64;
-            if flags & WALK_PENDING != 0 && pi >= n {
-                return Err(WALKED_PATH_WAIT);
-            }
-            if pi >= n {
-                return Err(WALKED_FALSE);
-            }
-            let Some(me) = m.me.clone() else {
-                return Err(WALKED_SCRIPTS);
-            };
-            let pos = me.get_position();
-            m.stuck_t += dt;
-            if m.stuck_t > 3.0 {
-                if f64::from(flat_len(pos - m.stuck_p)) < 0.8 && m.slide_t <= 0.0 {
-                    return Err(WALKED_STUCK);
-                }
-                m.stuck_t = 0.0;
-                m.stuck_p = pos;
-            }
-            let at = |i: i64| pts.get(i as usize).copied();
-            Ok((me, pos, n, at(pi), at(pi + 1), pts[(n - 1) as usize], m.life, m.mounted))
-        });
-        let (mut me, pos, n, here, after, last, life, mounted) = match start {
-            Ok(v) => v,
-            Err(code) => return code,
-        };
-        let mut to = flat(here.unwrap_or(last) - pos);
-        let mut d = f64::from(flat_len(to));
-        let mut moved_on = 0;
-        if d < 0.3 {
-            pi += 1;
-            moved_on = WALKED_PATH_I | pi << 8;
-            if pi >= n {
-                return moved_on
-                    | if flags & WALK_PENDING != 0 {
-                        WALKED_TRUE
-                    } else {
-                        WALKED_ARRIVED
-                    };
-            }
-            to = flat(after.unwrap_or(last) - pos);
-            d = f64::from(flat_len(to));
-            if d < 0.001 {
-                return moved_on | WALKED_TRUE;
-            }
-        }
-        let df = d as f32;
-        let dir = Vector3::new(to.x / df, to.y / df, to.z / df);
-        // what the scripts must walk: a door, trench works or trench ground
-        // (The held ground and its cells are read through the thread's own
-        // handle, borrowed, rather than a new one taken and dropped each
-        // step. No script is asked anything while it's borrowed, and none a
-        // step asks changes which ground is held: World._soldiers_tick sets
-        // it before the men's ticks and clears it after.)
-        let first = GROUND.with_borrow(|g| {
-            let ground = g.as_ref()?.bind();
-            let cells = ground.nav()?;
-            let k = {
-                let c = cells.bind();
-                if !c.ready() {
-                    return None;
-                }
-                c.kind_at(pos)
-            };
-            if flags & WALK_DOORS != 0 || ground.trench_works(pos) {
-                return None;
-            }
-            match ground.look(pos, pos + dir * 0.4) {
-                Some(l) if !l.trench_near => Some((l, k, ground.hilly())),
-                _ => None,
-            }
-        });
-        let Some((look, kind, hilly)) = first else {
-            return moved_on | WALKED_SCRIPTS;
-        };
-        let vaulting = kind == NAV_LOW
-            && life == LIFE_ALIVE
-            && me
-                .call("_barrier_ahead", &[dir.to_variant()])
-                .try_to::<bool>()
-                .unwrap_or(false);
-        let mut out = moved_on
-            | WALKED_VAULT_SET
-            | if vaulting { WALKED_VAULTING } else { 0 };
-        let mut mul = 1.0;
-        if kind == NAV_SLOW {
-            mul = 0.3;
-        } else if vaulting {
-            mul = 0.7;
-        }
-        TABLE.with_borrow_mut(|t| {
-            let m = &mut t.men[slot];
-            if m.slide_t > 0.0 {
-                m.slide_t -= dt;
-                mul = 1.3;
-            }
-            m.last_dir = dir;
-        });
-        mul *= look.foot_mul;
-        let step = d.min(speed * mul * dt);
-        let mut next = pos + dir * step as f32;
-        // (-1: no cells held, which can't be after the look above)
-        let stepped = GROUND.with_borrow(|g| {
-            g.as_ref()
-                .and_then(|v| v.bind().nav().map(|c| c.bind().step(pos, next, false, false)))
-                .unwrap_or(-1)
-        });
-        let ok = match stepped {
-            -1 => return out | WALKED_SCRIPTS,
-            0 => false,
-            1 => true,
-            _ => me
-                .call("_step_ok", &[next.to_variant()])
-                .try_to::<bool>()
-                .unwrap_or(false),
-        };
-        if !ok {
-            return out | WALKED_BLOCKED;
-        }
-        let floor_y = if hilly || time > gy_t {
-            let found = if hilly {
-                let lent = GROUND.with_borrow(|g| g.as_ref().is_some_and(|v| v.bind().lent()));
-                if !lent {
-                    me.call("_lend_heights", &[]);
-                }
-                GROUND.with_borrow(|g| g.as_ref().and_then(|v| v.bind().height(next)))
-            } else {
-                None
-            };
-            if let Some(y) = found {
-                out |= WALKED_FLOOR;
-                y
-            } else {
-                me.set_position(next);
-                me.call("_ground", &[]).try_to::<f64>().unwrap_or(gy)
-            }
-        } else {
-            gy
-        };
-        let ty = base_y + (if vaulting { 0.5 } else { 0.0 }) + floor_y;
-        let y = f64::from(next.y);
-        next.y = (y + (ty - y) * (1.0 - (-dt * 12.0).exp())) as f32;
-        me.set_position(next);
-        if flags & WALK_BACKWARDS == 0 {
-            if mounted {
-                me.call("_face", &[dir.to_variant(), dt.to_variant(), 10.0.to_variant()]);
-            } else {
-                // (_face; a step's way is never too short to face)
-                let mut r = me.get_rotation();
-                let yaw = (-f64::from(dir.x)).atan2(-f64::from(dir.z));
-                r.y = lerp_angle(f64::from(r.y), yaw, 1.0 - (-dt * 10.0).exp()) as f32;
-                me.set_rotation(r);
-            }
-        }
-        // slide into cover when dashing under fire
-        TABLE.with_borrow_mut(|t| {
-            let m = &mut t.men[slot];
-            m.floor_y = floor_y;
-            if flags & WALK_COVER != 0
-                && m.move_mode >= 1
-                && pi == n - 1
-                && m.slide_t <= 0.0
-                && time > m.slide_cd
-            {
-                let rem = f64::from(flat_len(last - next));
-                if rem < 2.4 && rem > 1.2 && m.suppression > 10.0 {
-                    m.slide_t = 0.45;
-                    out |= WALKED_SLIDE;
-                    m.slide_cd = time + 4.0;
-                }
-            }
-        });
-        out | WALKED_TRUE
+        walk(self.row.slot, path_i, flags, dt, speed, time, base_y, gy, gy_t)
     }
 
     /// The height of the ground his last step (walk) took him to: with
@@ -2667,7 +3054,7 @@ row_api!(SoldierBody, men, [
     }
 
     #[func]
-    fn set_squad(&mut self, squad: Option<Gd<SquadBody>>) {
+    fn set_squad(&self, squad: Option<Gd<SquadBody>>) {
         let slot = self.row.slot;
         let row = squad.map(|s| s.bind().row);
         TABLE.with_borrow_mut(|t| t.join(slot, row));
@@ -2685,7 +3072,7 @@ row_api!(SoldierBody, men, [
     /// again at their turn: an earlier shot may have made one flinch. On
     /// -1 leave both clocks untouched for Soldier._alive's full path.
     #[func]
-    fn ready_fight(&mut self, dt: f64) -> f64 {
+    fn ready_fight(&self, dt: f64) -> f64 {
         TABLE.with_borrow_mut(|t| {
             let m = &mut t.men[self.row.slot];
             if m.every_now == 0 || m.needs_script(dt) {
@@ -2698,7 +3085,7 @@ row_api!(SoldierBody, men, [
 
     /// The time this tick's fight tick should cover: 0 to skip it.
     #[func]
-    fn fight_dt(&mut self, dt: f64, time: f64) -> f64 {
+    fn fight_dt(&self, dt: f64, time: f64) -> f64 {
         let slot = self.row.slot;
         with_squads(time, |t| {
             let m = &t.men[slot];
@@ -2715,7 +3102,7 @@ row_api!(SoldierBody, men, [
     /// One man's upkeep, as upkeep_all does it (bits: 1 his GDScript tick
     /// runs, 2 his "doing" label is due).
     #[func]
-    fn upkeep_one(&mut self, dt: f64, time: f64) -> i32 {
+    fn upkeep_one(&self, dt: f64, time: f64) -> i32 {
         let slot = self.row.slot;
         let doing = TABLE.with_borrow_mut(|t| {
             let m = &mut t.men[slot];
@@ -2735,14 +3122,14 @@ row_api!(SoldierBody, men, [
     }
 
     #[func]
-    fn settled_tick(&mut self, dt: f64, time: f64) -> bool {
+    fn settled_tick(&self, dt: f64, time: f64) -> bool {
         let slot = self.row.slot;
         with_squads(time, |t| t.settle(slot, dt, time))
     }
 
     /// What shows of him at the end of his tick (Soldier.flags).
     #[func]
-    fn finish_one(&mut self, time: f64) {
+    fn finish_one(&self, time: f64) {
         let slot = self.row.slot;
         TABLE.with_borrow_mut(|t| t.finish(slot, time));
     }
@@ -2884,7 +3271,8 @@ row_api!(SoldierBody, men, [
     /// to be done for him (MEN_*), or MEN_DONE past the last. The caller does
     /// it and asks again from the man after him (after MEN_DOING, from the
     /// same man). `ground_rev` is TerrainMap.heights_rev, `hilly` whether it
-    /// has any hills, `water` Water.version (-1: none), `space` the world's
+    /// has any hills, `water` Water.version (-1: none), `doors`
+    /// World.door_cells, `space` the world's
     /// PhysicsDirectSpaceState3D.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -2895,6 +3283,7 @@ row_api!(SoldierBody, men, [
         ground_rev: i64,
         hilly: bool,
         water: i64,
+        doors: VarDictionary,
         space: Gd<Object>,
     ) -> i64 {
         let now = Now {
@@ -2903,6 +3292,7 @@ row_api!(SoldierBody, men, [
             ground_rev,
             hilly,
             water,
+            doors: &doors,
             space: &space,
         };
         let mut k = from as usize;
@@ -2910,30 +3300,47 @@ row_api!(SoldierBody, men, [
             let Some(slot) = PASS.with_borrow(|p| p.get(k).copied()) else {
                 return MEN_DONE << MEN_WHAT;
             };
-            let what = TABLE.with_borrow_mut(|t| {
+            let (what, stands, marches) = TABLE.with_borrow_mut(|t| {
                 let m = &mut t.men[slot];
-                if m.gone {
+                let what = if m.gone {
                     MEN_DONE
                 } else if m.due & DOING_DUE != 0 {
                     m.due &= !DOING_DUE;
                     MEN_DOING
                 } else if m.due & RUN != 0 {
                     MEN_TICK
-                } else if m.drifting {
-                    // (settled: he stands where he stood)
-                    m.drifting = false;
-                    let holds = m.posture_now | m.act_now << 3;
-                    MEN_WRITE | i64::from(holds) << (MEN_HOLDS - MEN_WHAT)
                 } else {
+                    m.motion = Vector3::ZERO; // (settled: he stands where he stood)
                     MEN_DONE
-                }
+                };
+                (what, m.standing, m.standing && m.stand.marches)
             });
-            let what = if what == MEN_TICK { stand(slot, &now) } else { what };
+            let what = match what {
+                MEN_TICK if marches => march(slot, &now),
+                MEN_TICK if stands => stand(slot, &now),
+                _ => what,
+            };
             if what != MEN_DONE {
                 return k as i64 | what << MEN_WHAT;
             }
             k += 1;
         }
+    }
+
+    /// He's on the move, on no way to cover: from the end of this tick his
+    /// ticks can run here (march).
+    #[func]
+    fn may_march(&self, caution: f64, base_y: f64) {
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[self.row.slot];
+            m.may_stand = true;
+            m.stand = Stand {
+                caution,
+                marches: true,
+                base_y,
+                ..Stand::default()
+            };
+        });
     }
 
     /// He's at a halt on a war footing, standing where `at` says on dry
@@ -2942,7 +3349,7 @@ row_api!(SoldierBody, men, [
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn may_stand(
-        &mut self,
+        &self,
         at: Vector3,
         floor: f64,
         sector: Vector3,
@@ -2951,6 +3358,8 @@ row_api!(SoldierBody, men, [
         ground_t: f64,
         water: i64,
         bits: i32,
+        up_from: f64,
+        up_supp: f64,
     ) {
         TABLE.with_borrow_mut(|t| {
             let m = &mut t.men[self.row.slot];
@@ -2964,6 +3373,9 @@ row_api!(SoldierBody, men, [
                 ground_t,
                 water,
                 bits,
+                up_from,
+                up_supp,
+                ..Stand::default()
             };
         });
     }

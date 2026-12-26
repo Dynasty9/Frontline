@@ -84,3 +84,37 @@ men on the move 1.4, halted men the script still runs 1.2, the dead 0.2, labels 
 
 All nine battles are identical to main. Test: `native_carry.gd` runs 1,500 men twelve ticks each way,
 with orders, fire, reloads and shoves coming between the ticks.
+
+## Stage 3: men on the move, and men with a target (25 December 2026)
+
+`march` runs the ticks of a man on his way somewhere, on the card `Soldier._march_on`
+leaves: his clocks, his step (`walk`, now called from there), settling, his posture and
+what he's doing. He goes back to the script for a door in his square, a vault, a slide,
+the end of his route, water, or when his weapon is up at a walk with something to fire at.
+Men on their way to cover stay with the script. Where he is on his route, whether another
+is coming, his ground height and his speed now live in his row.
+
+A man with a target used to go back to the script for one question: is it still one? His
+row now holds his target's row (`set_mark`), so `stand` answers that itself. It
+holds how long he's known to have no line of sight to it too (`no_los_till`), so a loaded man
+who can't see his target isn't asked again until his next look, and it follows a man up over
+his barrier until his spell there ends.
+
+A look round used to cost a man his card until his next fight tick, up to six ticks
+later. When that tick doesn't fight, `_before_fight` now writes him a new card at once.
+
+Four paired runs against main, soldiers' ms a tick, median: 8.38 to 6.43; the whole
+tick 11.2 to 9.2. Halted men still in script went from about 45 a tick to 20. What is left: a look
+round and a decision 3.6 to 4.4, halted men 0.6, the men firing 0.5, moving men 0.35, the native pass
+0.5, the dead 0.3, labels 0.27.
+
+All nine battles are identical to main. Test: `native_carry.gd` runs 1,500 halted men and 1,500 on the
+move twelve ticks each way, with a target that comes in and out of view or falls, looks round, changed orders
+and paces, and halts between the ticks.
+
+## Where he keeps watch (26 December 2026)
+
+A man at a halt picks the way he watches at every look round (`_sector_dir`: towards the
+threats his squad knows of, spread by where he stands in it). `SoldierBody.sector` works it out
+in one call. The script still asks the squad for the threats. Four paired runs against main
+before stage 3: 8.24 to 6.40, so 0.03 or so more than stage 3 alone, within what the runs can tell apart.

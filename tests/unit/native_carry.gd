@@ -13,9 +13,12 @@ var _wall_at := Vector3(6, 0, 6)
 var _rounds := 0
 
 
-## Counts the rounds a man fires, and lets none of them fly.
+## Counts the rounds a man fires, and lets none of them fly. Whatever anyone
+## looks at is in sight every other second.
 class NoRounds extends Combat:
 	var fired := 0
+	func can_see_from(_eye: Vector3, _e: Entity, _ex: Array) -> bool:
+		return fmod(world.time, 2.0) < 1.0
 	func fire_bullet(_shooter: Entity, _muzzle: Vector3, _at: Vector3, _tgt: Entity, _w: Dictionary, _accm := 1.0, _zone := 0.0) -> void:
 		fired += 1
 
@@ -27,9 +30,15 @@ class Counted extends Soldier:
 	func sim_after_upkeep(dt: float, bits: int) -> void:
 		whole += 1
 		super(dt, bits)
-	func sim_from_weapon(dt: float) -> void:
+	func sim_from_weapon(dt: float, moving: bool) -> void:
+		rest += 1
+		super(dt, moving)
+	func sim_from_walk(dt: float) -> void:
 		rest += 1
 		super(dt)
+	## (all a look round changes here is whether others stand too close)
+	func _think() -> void:
+		_sep = Vector3(world.rng.randf_range(-0.6, 0.6), 0, 0.2) if world.rng.randf() < 0.4 else Vector3.ZERO
 
 
 func _world() -> World:
@@ -143,14 +152,14 @@ func _man(w: World, q: Squad, rng: RandomNumberGenerator, seen: Entity, s := Sol
 
 func _left_as(s: Soldier, w: World) -> Array:
 	return [(w.combat as NoRounds).fired, s.posture, s.act, s.peek_up, s.blind, s.peek_t, s.fire_t, s.reload_t, s.position, s.rotation, s._prone_retry,
-			s._prone_settle, s._prone_back_goal, s._watching, s._stayed, s._shuffle, s.mag, s.calm_t, s.stamina, w.rng.state]
+			s._prone_settle, s._prone_back_goal, s._watching, s._stayed, s.mag, s.calm_t, s.stamina, w.rng.state]
 
 
-## Where two men's ticks first part: the tick, and each one's state after it.
+## Where two men's ticks first part, and each one's state there.
 func _parting(a: Array, b: Array) -> String:
 	for k in a.size():
 		if a[k] != b[k]:
-			return "tick %d, native %s, script %s" % [k / 2, a[k], b[k]]
+			return "state %d, native %s, script %s" % [k, a[k], b[k]]
 	return "nowhere"
 
 
@@ -201,6 +210,7 @@ func test_the_body_and_the_script_carry_every_man_the_same() -> void:
 					left_to_body += 1
 				s._posture_sanity(DT)
 				states.append(_left_as(s, w))
+				states.append(s._shuffle)
 				w.time += DT
 			if native:
 				var sup := s.body.suppression
@@ -234,8 +244,8 @@ func test_the_body_and_the_script_carry_every_man_the_same() -> void:
 
 
 ## What may happen to a man between two of his ticks, `rng` picking it.
-func _something_happens(s: Soldier, rng: RandomNumberGenerator, seen: Entity) -> void:
-	match rng.randi() % 60:
+func _something_happens(s: Soldier, rng: RandomNumberGenerator, seen: Entity, foe: Soldier) -> void:
+	match rng.randi() % 75:
 		0:
 			s.stance = rng.randi() % 4
 		1, 2:
@@ -272,9 +282,36 @@ func _something_happens(s: Soldier, rng: RandomNumberGenerator, seen: Entity) ->
 			s.idle_act = Soldier.Act.IDLE_CHAT
 		17:
 			s.last_shot_t = s.world.time
+		18, 19:
+			s.target = foe
+		20:
+			foe.life = Soldier.Life.DEAD
+		21:
+			s.roe = rng.randi() % 3 as Soldier.Roe
+		22, 23, 24, 25:
+			s.body.think_t = 0.001  # (a look round: Counted, and he had just stepped aside)
+			s._shuffle = true
+		26:
+			s.set_pace(rng.randf_range(0.7, 1.3))
+		27:
+			s.move_mode = rng.randi() % 3
+		28:
+			if s.is_moving():
+				s.path = PackedVector3Array()
+				s.path_i = 0
+		29:
+			s.body.hesit_t = 0.2
 
 
 func test_a_man_standing_his_ground_ticks_the_same_in_one_visit() -> void:
+	await _in_one_visit(false)
+
+
+func test_a_man_on_the_move_ticks_the_same_in_one_visit() -> void:
+	await _in_one_visit(true)
+
+
+func _in_one_visit(marching: bool) -> void:
 	var wall := _wall()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -282,6 +319,9 @@ func test_a_man_standing_his_ground_ticks_the_same_in_one_visit() -> void:
 	var w := _world()
 	var seen := Entity.new()
 	seen.gone = true
+	var foe := Soldier.new()
+	foe.world = w
+	foe.position = Vector3(0, 0, 25)
 	var ticks := 0
 	var script_ticks := 0
 	var rests := 0
@@ -295,13 +335,39 @@ func test_a_man_standing_his_ground_ticks_the_same_in_one_visit() -> void:
 			(w.combat as NoRounds).fired = 0
 			w.time = 100.0 + (i % 50) * 0.1
 			var s: Counted = _man(w, _squad(w, rng), rng, seen, Counted.new())
-			s.path = PackedVector3Array()
-			s.path_i = 0
-			s.goal_kind = ""
+			foe.life = Soldier.Life.ALIVE
+			if rng.randf() < 0.4:
+				s.target = foe
+			if marching:
+				# (a corner or two, then the end of it within the ticks for some)
+				var way := PackedVector3Array([s.position])
+				for leg in 3:
+					way.append(way[-1] + Vector3(rng.randf_range(-1.5, 1.5), 0, rng.randf_range(0.2, 1.5)))
+				s.path = way
+				s.path_i = 1
+				s.goal = way[-1]
+				s.goal_kind = MoveGoal.COVER if rng.randf() < 0.1 else MoveGoal.SLOT
+			else:
+				s.path = PackedVector3Array()
+				s.path_i = 0
+				s.goal_kind = ""
+				if rng.randf() < 0.4:
+					# up over his barrier for a while, with someone to fire at
+					s.at_cover = true
+					s.cover_type = Soldier.Cov.LOW
+					s.cover_h = 0.9
+					s.peek_up = true
+					s.blind = false
+					s.reload_t = 0.0
+					s.fire_t = rng.randf_range(0.1, 0.6)
+					s._peek_from = w.time - rng.randf_range(0.0, 2.0)
+					s._up_supp = rng.randf_range(0.0, 20.0)
+					s.target = foe
+					s.roe = [Soldier.Roe.FREE, Soldier.Roe.FREE, Soldier.Roe.RETURN, Soldier.Roe.HOLD][rng.randi() % 4]
 			s.door_wait = 0.0
 			s.stance = Soldier.Stance.AUTO
 			s._sector = Vector3.RIGHT
-			s._watching = s.peek_up and rng.randf() < 0.5
+			s._watching = s.peek_up and s.target == null and rng.randf() < 0.5
 			s._supp_t = w.time - rng.randf_range(0.0, 8.0)
 			if rng.randf() < 0.6:
 				s.body.suppression = rng.randf_range(0.0, 40.0)
@@ -323,7 +389,7 @@ func test_a_man_standing_his_ground_ticks_the_same_in_one_visit() -> void:
 						s.body.at_cover, s.body.peek_up, s.body.cover_type, s.body.prone_check_t])
 				states.append(_left_as(s, w))
 				w.time += DT
-				_something_happens(s, rng, seen)
+				_something_happens(s, rng, seen, foe)
 			ends.append(states)
 			if native:
 				ticks += 12
@@ -338,8 +404,9 @@ func test_a_man_standing_his_ground_ticks_the_same_in_one_visit() -> void:
 			if off <= 3:
 				_fail("man %d: %s" % [i, _parting(ends[0], ends[1])])
 	eq(off, 0, "men the two ways left differently")
-	check(script_ticks < ticks / 2, "most ticks ran in the body (%d of %d were the script's)" % [script_ticks, ticks])
+	check(script_ticks < ticks * 2 / 3, "most ticks ran in the body (%d of %d were the script's)" % [script_ticks, ticks])
 	check(rests > MEN / 10, "and some handed on to the script at his weapon (%d)" % rests)
 	seen.free()
+	foe.free()
 	wall.free()
 	w.free()
