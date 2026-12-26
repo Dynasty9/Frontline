@@ -145,7 +145,7 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	fm.albedo_color = Color(2.4, 2.2, 2.0)  # (brighter than white: it's fire, seen against daylight)
+	fm.albedo_color = Color(1.5, 1.35, 1.15)  # (brighter than white: it's fire, seen against daylight)
 	fm.albedo_texture = _flames[0]
 	flash.material_override = fm
 	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -379,12 +379,12 @@ func fired(jump := 1.0, aim := 0.0) -> void:
 	_flash_t = 0.035
 	_heat = minf(1.0, _heat + 0.09)
 	flash.rotation.z = fmod(flash.rotation.z + 1.3, TAU)
-	flash.scale = Vector3.ONE * (0.85 + 0.3 * absf(off)) * lerpf(1.0, 0.62, aim)
+	flash.scale = Vector3.ONE * (0.85 + 0.3 * absf(off)) * lerpf(1.0, 0.42, aim)
 	(flash.material_override as StandardMaterial3D).albedo_texture = _flames[_rounds % _flames.size()]
 	_brass_i = (_brass_i + 1) % BRASS
 	var out := _brass[_brass_i]
 	out.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), EJECT)
-	_brass_v[_brass_i] = gun.transform.basis * Vector3(1.15 + 0.3 * off, 2.0 + 0.25 * cos(float(_rounds) * 1.9), -0.7)
+	_brass_v[_brass_i] = gun.transform.basis * Vector3(2.3 + 0.3 * off, 1.3 + 0.25 * cos(float(_rounds) * 1.9), -3.0)
 	_brass_t[_brass_i] = 0.55
 
 
@@ -444,7 +444,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	_flash_t -= dt
 	flash.visible = lit
 	_loose(dt)
-	light.light_energy = lerpf(2.2, 1.4, aim) if lit else 0.0
+	light.light_energy = lerpf(2.2, 0.25, aim) if lit else 0.0
 
 
 ## The corners of the reflex sight's glass where the rifle is this frame, in the
