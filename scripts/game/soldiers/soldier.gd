@@ -504,6 +504,7 @@ var drone_cd := 4.0
 var reveal_t := 0.0
 var melee_cd := 0.0
 var scav_t := 0.0
+var _scrounges_at := 0  # with fewer rounds than this he looks for more (SoldierSupply.scavenge)
 var resupply_t := 0.0
 var think_t: float:
 	get:
@@ -631,7 +632,10 @@ var dragged_by: Soldier = null
 var doing := 0  # activity code shown to players (see DOING)
 var doing_ent := 0  # entity the activity refers to (patient, casualty, weapon)
 var rescue_claimed: Soldier = null
-var carried_by: Array = []
+var carried_by: Array = []:
+	set(v):
+		carried_by = v
+		body.standing = false
 var stretcher_claimed := false
 var downed_t := 0.0
 var captor: Soldier = null
@@ -941,6 +945,8 @@ func _sync_weapon() -> void:
 	body.ammo_low = int(ammo * 0.3) if not w.is_empty() and int(ammo) < 9000 else -1
 	body.reach = -1.0 if w.is_empty() else float(w.range) * 1.1
 	body.deploys = w.has("deploy")
+	var own := int(wdef.get("ammo", 9999))
+	_scrounges_at = int(own * 0.65) if own < 9000 else 0
 
 
 func _sync_special() -> void:
@@ -1788,6 +1794,24 @@ func _think_work() -> void:
 	SoldierBrain.think(self)
 
 
+## None of what a man looks to before his place and his sector (SoldierBrain.think)
+## could come to anything at this look round: no task, no grenade near him,
+## no shell or drone about, no enemy at arm's reach, ammunition enough, and no special weapon or
+## grenade of his ready. Most men, most times; false when in any doubt.
+func nothing_on() -> bool:
+	var now := world.time
+	if task != "" or not world.drones.is_empty() or now >= bt_next_breach \
+			or (mortar_rounds > 0 and now >= mortar_cd) or (manpads > 0 and now >= manpads_cd) or (rockets > 0 and now >= rocket_cd) \
+			or (drones_left > 0 and now >= drone_cd) or (frags > 0 and now >= grenade_cd) or mag + reserve < _scrounges_at \
+			or dive_t > 0.0 or is_bearer():
+		return false
+	if not world.projectiles.is_empty() and (world.grenades.shells_up() or not world.grenades.about(position).is_empty()):
+		return false
+	if now < melee_cd or wdef.is_empty():
+		return true
+	return world.grid != null and world.grid.melee_candidate(position, team, 1.9) == null
+
+
 ## Where a man at a halt keeps watch: towards the threat, spread across the
 ## squad's frontage by where he stands in it (the flanks look out to the
 ## flanks); in a big squad the last man covers the rear.
@@ -1800,9 +1824,14 @@ func _sector_dir() -> Vector3:
 
 
 func _sector_dir_work() -> Vector3:
-	var threats: Array = squad.sector_threats(position)
 	var mems: Array = squad.members
-	return body.sector(threats, hold_pos, hold_face, mems.size() >= 6 and mems.back() == self and vis_targets.is_empty(), world.time, squad.order_pos)
+	var rear: bool = vis_targets.is_empty() and mems.size() >= 6 and mems.back() == self
+	var briefed: Array = squad.briefed()
+	if not briefed.is_empty():
+		var way := body.sector(briefed, hold_pos, hold_face, rear, world.time, squad.order_pos, Squad.BRIEFING_REACH)
+		if way != Vector3.INF:
+			return way  # (near enough to his squad's middle to watch for what it watches for)
+	return body.sector(squad.sector_threats(position), hold_pos, hold_face, rear, world.time, squad.order_pos, INF)
 
 
 # --- perception --------------------------------------------------------------------
@@ -3617,6 +3646,7 @@ func flinch_from(_c: Vector3, dist: float, max_r: float) -> void:
 # --- downed / dead / captive / hidden -------------------------------------------------------
 
 func _dead(_dt: float) -> void:
+	var lay := position
 	position.y = lerpf(position.y, _ground(), 0.2) if carried_by.is_empty() else position.y
 	if not carried_by.is_empty():
 		act = Act.CARRIED
@@ -3631,6 +3661,8 @@ func _dead(_dt: float) -> void:
 	act = Act.IDLE
 	if world.time - dead_t > DEAD_LIFE and not stretcher_claimed:
 		world.despawn(self)
+	elif position == lay and (_gy_rev < 0 or (_gy_x == lay.x and _gy_z == lay.z)):
+		body.may_lie(lay, _gy_rev, _gy_t, dead_t + DEAD_LIFE)
 
 
 # --- fast-roping (see FastRope.work) ------------------------------------------------
