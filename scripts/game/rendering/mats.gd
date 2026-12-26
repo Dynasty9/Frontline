@@ -525,7 +525,7 @@ static func twigs() -> ShaderMaterial:
 		_twigs.set_shader_parameter("leaf_warmth", 0.16)
 		_twigs.set_shader_parameter("leaf_through", 0.12)
 		_twigs.set_shader_parameter("leaf_hairs", true)
-		_twigs.set_shader_parameter("leaf_texture", preload("res://assets/foliage/twigs.png"))
+		_twigs.set_shader_parameter("leaf_texture", Pictures.of("res://assets/foliage/twigs.png"))
 	return _twigs
 
 
