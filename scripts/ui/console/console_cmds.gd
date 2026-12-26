@@ -189,7 +189,7 @@ func c_close(_a: PackedStringArray) -> void:
 func c_perf(a: PackedStringArray) -> void:
 	var lvl := (int(Settings.get_v("perf")) + 1) % 4 if a.is_empty() else clampi(a[0].to_int(), 0, 3)
 	Settings.set_v("perf", lvl)
-	con.out("Performance overlay: %s." % Settings.LABELS.perf[lvl])
+	con.out("Performance overlay: %s." % SettingOptions.LABELS.perf[lvl])
 
 
 func c_fps(_a: PackedStringArray) -> void:
@@ -470,7 +470,7 @@ func c_render(_a: PackedStringArray) -> void:
 	var vs := _win_px()
 	var sc := float(Settings.get_v("scale"))
 	con.out("Drawn at %d x %d (render scale %d%%), %s. Renderer %.2f ms on the CPU, %.2f ms on the GPU." % [vs.x * sc, vs.y * sc, roundi(sc * 100.0),
-		Settings.LABELS.aa[clampi(int(Settings.get_v("aa")), 0, 7)], con.probe.cpu_ms, con.probe.gpu_ms])
+		SettingOptions.LABELS.aa[clampi(int(Settings.get_v("aa")), 0, 7)], con.probe.cpu_ms, con.probe.gpu_ms])
 	con.out("Video memory %.0f MB (textures %.0f MB, buffers %.0f MB). Nodes %d, physics bodies awake %d." % [Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0,
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)])
@@ -525,17 +525,15 @@ func c_sys(_a: PackedStringArray) -> void:
 		var scr := DisplayServer.screen_get_size()
 		var vs := _win_px()
 		con.out("  Screen        %d x %d at %.0f Hz; window %d x %d, %s" % [scr.x, scr.y, DisplayServer.screen_get_refresh_rate(), vs.x, vs.y,
-			Settings.LABELS.window[clampi(int(Settings.get_v("window")), 0, 2)].to_lower()])
+			SettingOptions.LABELS.window[clampi(int(Settings.get_v("window")), 0, 2)].to_lower()])
 	con.out("  Frame rate    vsync %s, limit %s, render scale %d%% (%s)" % ["on" if Settings.get_v("vsync") else "off",
-		("%d FPS" % Engine.max_fps) if Engine.max_fps > 0 else "none", roundi(float(Settings.get_v("scale")) * 100.0), Settings.upscaler_labels()[clampi(int(Settings.get_v("upscaler")), 0, 2)]])
+		("%d FPS" % Engine.max_fps) if Engine.max_fps > 0 else "none", roundi(float(Settings.get_v("scale")) * 100.0), SettingOptions.upscaler_labels(Settings.metalfx())[clampi(int(Settings.get_v("upscaler")), 0, 2)]])
 	con.out("  Simulation    %d battle ticks a second (physics %d steps a second, up to %d a frame), battle speed %.2fx" % [roundi(Engine.time_scale * 30.0), Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame, Engine.time_scale])
 	con.out("  Graphics      preset %s; shadows %s, grass %s, effects %s, water %s, anti-aliasing %s" % [Settings.preset, _lab("shadows"), _lab("grass"), _lab("effects"), _lab("water"), _lab("aa")])
 
 
 func _lab(key: String) -> String:
-	var l: Array = Settings.LABELS.get(key, [])
-	var v := int(Settings.get_v(key))
-	return String(l[v]) if v >= 0 and v < l.size() else str(Settings.get_v(key))
+	return SettingOptions.label(key, int(Settings.get_v(key)))
 
 
 func c_net(_a: PackedStringArray) -> void:
@@ -773,9 +771,9 @@ func c_draw(a: PackedStringArray) -> void:
 
 ## What `set KEY` can take: its choices, on and off, or nothing to list.
 func _values_of(key: String) -> Array:
-	if Settings.LABELS.has(key):
+	if SettingOptions.LABELS.has(key):
 		var out := []
-		for l: Variant in Settings.LABELS[key]:
+		for l: Variant in SettingOptions.LABELS[key]:
 			out.append(String(l).to_lower().replace(" ", "_"))
 		return out
 	if Settings.v.get(key) is bool:
@@ -814,8 +812,8 @@ static func _parse(key: String, s: String, cur: Variant) -> Variant:
 			return false
 		return null
 	if cur is int:
-		if Settings.LABELS.has(key):
-			var labels: Array = Settings.LABELS[key]
+		if SettingOptions.LABELS.has(key):
+			var labels: Array = SettingOptions.LABELS[key]
 			var flat := t.replace("_", "").replace(" ", "")
 			var hits := []
 			for i in labels.size():
@@ -838,8 +836,8 @@ static func _parse(key: String, s: String, cur: Variant) -> Variant:
 
 
 static func _show(key: String, v: Variant) -> String:
-	if v is int and Settings.LABELS.has(key) and v >= 0 and v < Settings.LABELS[key].size():
-		return "%s (%d)" % [Settings.LABELS[key][v], v]
+	if v is int and SettingOptions.LABELS.has(key) and v >= 0 and v < SettingOptions.LABELS[key].size():
+		return "%s (%d)" % [SettingOptions.LABELS[key][v], v]
 	if v is bool:
 		return "on" if v else "off"
 	return str(v)

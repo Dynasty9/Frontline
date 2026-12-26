@@ -107,7 +107,7 @@ func _build_settings(vb: VBoxContainer) -> void:
 	_option(vb, "mood", "Time of day", names)
 	_slider(vb, "exposure", "Exposure", -PhotoMode.EXPOSURE_EV, PhotoMode.EXPOSURE_EV, 0.1)
 	_section(vb, "Film")
-	_option(vb, "look", "Grade", Settings.LABELS.look)
+	_option(vb, "look", "Grade", SettingOptions.LABELS.look)
 	_slider(vb, "contrast", "Contrast", 0.5, 1.5, 0.05)
 	_slider(vb, "saturation", "Saturation", 0.0, 2.0, 0.05)
 	_slider(vb, "vignette", "Vignette", 0.0, 1.0, 0.05)
