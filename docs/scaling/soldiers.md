@@ -133,5 +133,10 @@ watches 8.
 - A dead man who has settled where he lies runs no script (`Man::lies`) till something moves him, the
   ground changes, or his body is due to go. 27 calls a tick become 7.
 
-Three paired runs against main after stage 2, soldiers' ms a tick, median, stage 3 included: 6.94 to 6.21;
-the whole tick 10.4 to 9.7. All nine battles are identical. Tests: the last two in `native_carry.gd`.
+- A halted man whose script had to start his tick (a look round, or no card) has the rest of it, from his
+  fight tick on, run by his body (`Soldier._fight_in_body`, `SoldierBody.fight_here`). Half of them end there.
+  A man backing off to lie down is left out: he doesn't settle, so asking his ground height early
+  would move the clock it is refreshed by.
+
+The first three, three paired runs against main after stage 2, soldiers' ms a tick, median, stage 3 included: 6.94 to
+6.21. With the last, three single pairs: 6.92 to 5.86; the whole tick 10.3 to 9.2. All nine battles are identical. Tests: the last two in `native_carry.gd`.

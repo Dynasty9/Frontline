@@ -1657,8 +1657,12 @@ func _alive(dt: float) -> void:
 ## weapon and left that to be done here.
 func _fight_in_body(fight_dt: float, dt: float) -> bool:
 	if not native_carry or _sector == Vector3.ZERO or calm_t != 0.0 or idle_act != 0 or body.get_moving() or body.get_hesit_t() > 0.0 \
-			or (_sep != Vector3.ZERO and posture != Post.PRONE) or world.men_space == null or world.measure_details:
+			or (_sep != Vector3.ZERO and posture != Post.PRONE) or world.men_space == null or world.measure_details \
+			or _prone_back_goal != Vector3.INF or _prone_settle > 0.0:
 		return false
+	_ground()  # (as he'd ask it now himself, settling onto it)
+	if squad != null and body.get_suppression() > PINS_NOBODY:
+		squad.pin_at()  # (and this, for his weapon)
 	if not _stand_on(false):
 		return false
 	_push_own()
