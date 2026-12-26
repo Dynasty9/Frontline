@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/title-map.md",
+  "summary": "While the title covers the menu, only the title draws the moving map. The menu draws its copy again before the fade.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The title, fade and menu produced identical image hashes in an isolated 800x500 Godot 4.8 Linux software render. Across four processes per version, the median time per title frame fell from 63 to 32 ms on first showing and 89 to 46 ms on repeat. Opening Settings took about the same time. The interruption and skip paths are checked by tests/unit/title_backdrop.gd.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
