@@ -301,10 +301,10 @@ float rr_noise(vec3 p) {
 }
 
 void fragment() {
-	// the stone's own skin, brought to its colour (the pictures' middling one
-	// is the vec3 it is divided by); a blotch or two of lichen on the dry tops
+	// the stone's own skin, brought to its colour (the pictures' middling one,
+	// paler by the light their tops catch, is the vec3 it is divided by); a blotch or two of lichen on the dry tops
 	float blot = rr_noise(wpos * 3.1 + grit * 7.0);
-	vec3 col = tint * texture(stone_color, UV).rgb / vec3(0.244, 0.225, 0.194);
+	vec3 col = tint * texture(stone_color, UV).rgb / vec3(0.339, 0.313, 0.269);
 	vec4 skin = texture(stone_surface, UV);
 	vec3 dx = dFdx(VERTEX); vec3 dy = dFdy(VERTEX);
 	vec2 tx = dFdx(vec2(UV.x, -UV.y)); vec2 ty = dFdy(vec2(UV.x, -UV.y));

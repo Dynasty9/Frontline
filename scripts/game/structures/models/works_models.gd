@@ -781,13 +781,22 @@ static func _bar_tyres(model: Node3D, x: float, room: float, rng: RandomNumberGe
 	return x + n * 0.76 + 0.06
 
 
-## A sheet of rusty roofing propped against a heap of rubble.
+## A sheet of rusty roofing propped against pieces of a fallen wall.
 static func _bar_sheet(model: Node3D, x: float, room: float, rng: RandomNumberGenerator) -> float:
 	var w := minf(1.5, room - 0.1)
 	if w < 0.7:
 		return x + 0.4
-	var heap := _mk(model, Res.dome(1.0, 10), "rubble", Vector3(x + w * 0.5, 0, 0.05), Vector3.ZERO, null)
-	heap.scale = Vector3(w * 0.5, 1.0, 0.45)
+	var kit := BuildingKit.nodes(model)
+	var mid := Vector3(x + w * 0.5, 0, -0.02)
+	# (one on another, each smaller than the one it lies on, bricks round them)
+	var y := 0.0
+	for i in 3:
+		var wide := lerpf(1.05, 0.62, i / 2.0)
+		var turn := Vector3(rng.randf_range(-0.1, 0.1), rng.randf() * TAU, rng.randf_range(-0.1, 0.1))
+		kit.scan(["concrete", "brickwork", "slab"][i], Transform3D(Basis.from_euler(turn) * Basis.from_scale(Vector3(wide, 1.15, wide)), mid + Vector3(rng.randf_range(-0.12, 0.12) * w, y, 0)))
+		y += [0.32, 0.27, 0.2][i]
+	for i in 8:
+		kit.scan("brick", Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0)), mid + Vector3(rng.randf_range(-0.48, 0.48) * w, rng.randf_range(0.0, 0.1), rng.randf_range(-0.4, -0.2))), null, false)
 	_mk(model, Res.box(Vector3(w, 1.2, 0.025)), "corrugated", Vector3(x + w * 0.5, 0.58, -0.3), Vector3(0.2, rng.randf_range(-0.05, 0.05), rng.randf_range(-0.04, 0.04)), RUST.lightened(0.15))
 	return x + w + 0.05
 

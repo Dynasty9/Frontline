@@ -778,7 +778,8 @@ static func drum(k: BuildingKit, base: Vector3, col: Color, lying := false, yaw 
 	var at := Transform3D(Basis(Vector3.UP, yaw), base)
 	if lying:
 		at = Transform3D(Basis.from_euler(Vector3(0, yaw, PI * 0.5)), base + Vector3(0, 0.27, 0)) * Transform3D(Basis.IDENTITY, Vector3(0, -0.44, 0))
-	k.scan("drum", at, col)
+	# (paint that has stood out in the weather)
+	k.scan("drum", at, col.lerp(Color(0.34, 0.32, 0.29), 0.35).darkened(0.12))
 
 
 ## A crate `size` standing at `base` turned by `yaw`: battened ends, clasps and

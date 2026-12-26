@@ -322,7 +322,7 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 		var ex := absf(x) / (length * 0.5)
 		var ez := absf(z) / (depth * 0.5)
 		var body := 0.62 * (1.0 - pow(ex, 3.0)) * (1.0 - pow(ez, 2.5))
-		var crown := 0.85 * exp(-(pow((x - cx) / (length * 0.32), 2.0) + pow((z - 0.1) / 0.6, 2.0))) * (1.0 - pow(ez, 2.5))
+		var crown := 0.8 * exp(-(pow((x - cx) / (length * 0.32), 4.0) + pow((z - 0.1) / maxf(0.6, depth * 0.36), 4.0))) * (1.0 - pow(ez, 2.5))
 		for hp: Vector4 in humps:
 			body = maxf(body, hp.w * exp(-(pow(x - hp.x, 2.0) + pow(z - hp.y, 2.0)) / (hp.z * hp.z)) * (1.0 - pow(ez, 2.5)) * (1.0 - pow(ex, 3.0)))
 		var rough := 0.0 if i == 0 or j == 0 or i == nx or j == nz else lumps[j * (nx + 1) + i] + 0.04 * sin(x * 6.0 + ph)
@@ -361,19 +361,23 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 				else:
 					v.append_array([a, b, c])
 					n.append_array([nrm[tri[0]], nrm[tri[1]], nrm[tri[2]]])
-	k.part(BuildingKit._commit(v, n), "debris", Transform3D.IDENTITY, Color(0.24, 0.23, 0.22) if burned else (brick.lerp(MORTAR, 0.6) if bricky or stony else Color(0.5, 0.46, 0.41)))
+	k.part(BuildingKit._commit(v, n), "debris", Transform3D.IDENTITY, Color(0.24, 0.23, 0.22) if burned else (brick.lerp(MORTAR, 0.6).darkened(0.25) if bricky or stony else Color(0.38, 0.35, 0.31)))
 	var top := func(x: float, z: float) -> float:
 		var p: Vector3 = at.call(clampi(roundi((x / length + 0.5) * nx), 0, nx), clampi(roundi((z / depth + 0.5) * nz), 0, nz))
 		return p.y
 	# lumps of brick (some still mortared together) and of concrete and stone
 	# (a brick wall's in bricks: half as many again, as they're smaller than
 	# lumps, for as much brick on the heap)
-	var lumps_n := rng.randi_range(22, 32) if burned else rng.randi_range(20, 26) * maxi(2, roundi(length))
+	var lumps_n := rng.randi_range(22, 32) if burned else rng.randi_range(36, 44) * maxi(2, roundi(length))
 	for i in lumps_n + (lumps_n >> 1) if bricky else lumps_n:
 		var x := rng.randf_range(-length * 0.5, length * 0.5)
 		var z := rng.randf_range(-depth * 0.47, depth * 0.47)
+		if i % 3 == 0 and not burned:
+			# (thickest over the crown, where the wall came down on itself)
+			x = clampf(rng.randfn(cx, length * 0.2), -length * 0.45, length * 0.45)
+			z = clampf(rng.randfn(0.1, depth * 0.2), -depth * 0.4, depth * 0.4)
 		# (a few big ones, most of them small)
-		var s := rng.randf_range(0.8, 2.0) if burned else lerpf(0.8, 2.8, pow(rng.randf(), 1.6))
+		var s := rng.randf_range(0.8, 2.0) if burned else lerpf(0.6, 2.8, pow(rng.randf(), 2.0))
 		var roll := rng.randf()
 		if burned:
 			var turn := Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
@@ -412,7 +416,7 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 			Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)), col.darkened(rng.randf_range(0.0, 0.3)).lerp(Color(0.5, 0.48, 0.44), 0.25))
 	# great pieces of the wall that came down whole, bedded in the rest: of
 	# its brickwork, or cast concrete with its bars torn out of it
-	for i in rng.randi_range(2, 3) + roundi(length) if not burned and not stony else 0:
+	for i in rng.randi_range(2, 3) + roundi(length * 1.5) if not burned and not stony else 0:
 		var x := rng.randf_range(-length * 0.38, length * 0.38)
 		var z := rng.randf_range(-depth * 0.3, depth * 0.3)
 		var thing: String = "brickwork" if bricky or rng.randf() < 0.45 else (["concrete", "slab"][rng.randi() % 2])

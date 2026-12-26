@@ -29,8 +29,8 @@ static func stone_ford(job: StructureModelJob) -> void:
 			if bank != null:
 				mm.set_instance_custom_data(i, cols[i])
 			else:
-				# (against the picture's own middling colour)
-				mm.set_instance_color(i, Color(cols[i].r / 0.244, cols[i].g / 0.225, cols[i].b / 0.194).linear_to_srgb())
+				# (against the picture's own middling colour: RipRapView's shader)
+				mm.set_instance_color(i, Color(cols[i].r / 0.339, cols[i].g / 0.313, cols[i].b / 0.269).linear_to_srgb())
 		# (the shader moves the stones up or down with the ground)
 		var bounds := Structure.bounds_of(mm.mesh, xfs).grow(0.3)
 		bounds.position.y -= 4.0
