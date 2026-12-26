@@ -97,16 +97,6 @@ func _ready() -> void:
 
 func _prewarm() -> void:
 	await get_tree().process_frame
-	# (once the view is built and the loading screen draws its first frames
-	# behind it: lit while the battle was still being built, the effects were
-	# hidden again before a frame drew them, and their pipelines compiled as
-	# the battle began, on a Mac's first start one frame of six to eight
-	# seconds)
-	var t0 := Time.get_ticks_msec()
-	while is_instance_valid(world) and not world.loaded and Time.get_ticks_msec() - t0 < 120000:
-		await get_tree().process_frame
-	if not is_instance_valid(world):
-		return
 	vfx.apply_lighting()
 	var at := world.cam.focus_pos if world.cam else Vector3.ZERO
 	vfx.prewarm(at)
