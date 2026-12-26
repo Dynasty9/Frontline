@@ -111,3 +111,10 @@ round and a decision 3.6 to 4.4, halted men 0.6, the men firing 0.5, moving men 
 All nine battles are identical to main. Test: `native_carry.gd` runs 1,500 halted men and 1,500 on the
 move twelve ticks each way, with a target that comes in and out of view or falls, looks round, changed orders
 and paces, and halts between the ticks.
+
+## Where he keeps watch (26 December 2026)
+
+A man at a halt picks the way he watches at every look round (`_sector_dir`: towards the
+threats his squad knows of, spread by where he stands in it). `SoldierBody.sector` works it out
+in one call. The script still asks the squad for the threats. Four paired runs against main
+before stage 3: 8.24 to 6.40, so 0.03 or so more than stage 3 alone, within what the runs can tell apart.
