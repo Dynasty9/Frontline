@@ -1,10 +1,25 @@
 {
   "entry": "changelog/unreleased/your-rifle-goes-where-you-aim.md",
   "summary": "Aimed rounds go where the red dot is, head shots drop a man, and each shot answers at once with a layered bang, a kick that settles back, flying brass and an audible hit marker.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "The clip is being recorded on the MacBook's GPU; the entry ships as text until it is in.",
-  "source_ref": "dines/project-thread-yzs94n",
-  "sources": [],
-  "output": null
+  "medium": "motion",
+  "stage": "Off-screen game render on the MacBook Pro: --scenario=attack --seed=3 --play, the player dropped behind his own side and seen through his eyes",
+  "rationale": "Aim, recoil, flash, brass and hit markers only show in motion: one continuous take goes from the hip to the sight and through four bursts.",
+  "source_ref": "dines/project-thread-yzs94n at 07b6a9d39",
+  "sources": [
+    {
+      "file": "changelog/unreleased/your-rifle-goes-where-you-aim/firefight.webm",
+      "sha256": "8138be9a5c218a741dd06f6feaa11e22bd6c358ae73184e8bdf1ef101eff3310"
+    },
+    {
+      "file": "changelog/unreleased/your-rifle-goes-where-you-aim/firefight.jpg",
+      "sha256": "32d1f43442d5d2e65037e37c0cf79387859305d87801d6f96396be8ded80dc6c"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --engine=--write-movie --engine=take.avi --engine=--fixed-fps --engine=60 -- --scenario=attack --play --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=-2,20 \"--pilot-track=at:1,aim:0/at:16,aim:0,throttle:0.8/at:17.4,aim:0,throttle:0.6,fire:1/at:17.9,aim:0,throttle:0.6/at:18.8,aim:0,ads:1/at:19.4,aim:0,ads:1,fire:1/at:20.1,aim:0,ads:1/at:20.7,aim:0,ads:1,fire:1/at:21.3,aim:0,ads:1/at:21.9,aim:0,ads:1,fire:1/at:22.6,aim:0,ads:1/at:23.2,aim:0,ads:1,fire:1/at:23.6,aim:0,ads:1/at:24.6,aim:0\" --pilot-aim=17.0-24.2 --quit-after=26.5",
+    "clip": "16.6 to 26.2 s, VP9, silent; poster is the frame at 21.983 s"
+  }
 }

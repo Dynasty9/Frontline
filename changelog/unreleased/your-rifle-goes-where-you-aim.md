@@ -3,6 +3,11 @@ title = "Your rifle snaps up, kicks and hits where you aim"
 summary = "On foot, your rounds go exactly where the red dot is, head shots drop a man, and every shot answers at once: a layered bang, a kick that settles back, flying brass and a hit marker you can hear."
 kind = "improved"
 headline = true
+
+[[videos]]
+file = "firefight.webm"
+poster = "firefight.jpg"
+caption = "A burst from the hip, then the sight comes up and four short bursts put men down through the red dot"
 +++
 
 - **Aimed rounds hit what they're pointed at.** Before, each of your shots was a roll of the dice even with the dot on
