@@ -5521,3 +5521,33 @@ reference PC, or a CI run whose log is read), to see which part of
 scenery construction (merging, slicing, in view, in turn, hiding) the late
 frames are. No code change. Rendered spikes were not measured: no reference
 PC was reachable from this run.
+
+### Scenery blocks merged mid-battle, split by step (main at 8723e54, 26 Dec)
+
+CI's hitch guard on main still names scenery construction as its worst view
+system: 47 ms at 100 s, 67 ms at 198 s and 21 ms at 28 s in the last three
+runs. Here (2-core cloud VM, 7 GB, Godot 4.8, dummy renderer under xvfb, the
+hitch guard's battle: `--local-server --map-size=2048 --team=-1 --seed=3`,
+`FL_DEBUG_SLOW_BUILD=1`, 150 s) a temporary timer inside
+`StructureView._step_batch` (not committed) split a block's merge, the part
+done on the main thread:
+
+- taking one piece's triangles (`_take_triangles`, i.e. `Mats.collect` of its
+  model) is never cut short: one piece was 9 to 16 ms (a tree, a house wall,
+  a floor, a low wall). House walls (56) and trees (35) are most of those over 3 ms.
+- hanging the finished meshes (`_hang_meshes`: a MeshInstance3D a material,
+  then the shadow proxies) 3 to 9 ms for a block of 4 to 52 materials, and
+  `_finish_batch` another 1.5 to 3.9 ms, both in the same frame.
+- listing the meshes' arrays before the worker (`_begin_meshes`) up to 7.6 ms
+  for a block of 117 pieces.
+
+So a block can put 10 to 13 ms in one frame from hanging and finishing alone.
+Candidates for the next run: hang a few of the block's meshes a frame (the
+holder stays hidden till the last), and cut a big piece's collect short.
+Neither was tried: the numbers can't be trusted here. The battle runs a host
+and a client, which together fill the VM's memory (6.5 of 7 GB from 90 s; the
+first try was killed for memory at 185 s), and from then frames of 100 to 165
+ms land on whichever part of the scenery's frame is running (in view, in turn,
+slicing, hiding), so no before and after could be told apart. This needs a
+machine with more memory, or the reference PC. Rendered spikes were not
+measured: no reference PC was reachable from this run.
