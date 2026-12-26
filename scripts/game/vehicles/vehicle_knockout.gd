@@ -168,6 +168,20 @@ func toss_class() -> Array:
 	return [2.2, Vector2(3.0, 9.0), Vector2(2.0, 6.0), 0.45]
 
 
+## Whether her hull, come to rest at `at`, would lie in another vehicle's.
+func _lands_on_a_vehicle(at: Vector3, yaw: float) -> bool:
+	var v := _v
+	var size := v._hull_size()
+	var half := Vector2(size.x, size.z) * 0.5
+	for o: Vehicle in v.world.vehicles_near(at, half.length() + 8.0):
+		if o == v or o.gone or not o.in_the_way():
+			continue
+		var other := o._hull_size()
+		if Defs.obb_depth(Vector2(at.x, at.z), half, yaw, Vector2(o.position.x, o.position.z), Vector2(other.x, other.z) * 0.5, o.rotation.y) > HullContact.GRAZE:
+			return true
+	return false
+
+
 ## Where the wreck ends up and how it gets there: [pos, yaw, tilt (pitch, roll),
 ## launch velocity, spin]. Killed by a blast it's thrown away from it - a pickup
 ## can land on its side or its roof; killed otherwise it just stops.
@@ -198,6 +212,14 @@ func _toss_plan(p: Vector3, y: float) -> Array:
 	elif r < flip * 2.0:
 		roll = PI * 0.5 * (1.0 if rng.randf() < 0.5 else -1.0)
 	var dyaw := rng.randf_range(-1.0, 1.0) * pw
+	# (it comes down short of a vehicle standing there, not in the middle of it)
+	for part: float in [1.0, 0.5, 0.0]:
+		var at := p.lerp(dest, part)
+		if part == 0.0 or not _lands_on_a_vehicle(at, y + dyaw * part):
+			dest = at
+			dyaw *= part
+			out *= part
+			break
 	var axis := away.cross(Vector3.UP).normalized()
 	var spin := -axis * (absf(roll) + 0.6) / maxf(t_air, 0.35) + Vector3.UP * dyaw / maxf(t_air, 0.35)
 	return [dest, y + dyaw, Vector2(pitch, roll), away * out + Vector3.UP * up, spin]
