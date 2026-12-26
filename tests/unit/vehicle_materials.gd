@@ -29,12 +29,6 @@ func test_all_vehicle_models_use_shared_local_space_surface_maps() -> void:
 		var car := VehicleModels.build_car(variant, Color(0.36, 0.16, 0.12))
 		_audit(car.root, false)
 		car.root.free()
-	# A non-finite hood vertex destroys texture projection and its normal.
-	var hood: ArrayMesh = VehicleModels._cache["boat_pwc_hood"]
-	var hood_arrays := MeshArrays.of(hood, 0)
-	for attribute in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL]:
-		for vector: Vector3 in hood_arrays[attribute]:
-			assert(vector.is_finite(), "Water scooter hood must have finite vertices and normals")
 	# The environment still owns its original presets, and opaque glass must
 	# reflect as a dielectric rather than turning into dark chrome.
 	assert(Mats.get_mat("paint").get_shader_parameter("vehicle_surface") != true)

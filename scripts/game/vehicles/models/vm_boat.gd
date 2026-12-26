@@ -37,8 +37,6 @@ const RHIB := {"z0": 3.75, "len": 7.85, "b": 1.08, "bc": 0.98, "kh": 0.04, "ys0"
 	"fore": 0.42, "kb": 0.88, "kp": 2.0, "ent": 0.35, "entc": 0.3, "pb": 1.8, "pc": 1.5, "cl": 0.1}
 const SURC := {"z0": 5.7, "len": 11.8, "b": 1.55, "bc": 1.38, "kh": 0.05, "ys0": 1.3, "ys1": 1.75, "dr0": 0.36, "dr1": 0.95,
 	"fore": 0.4, "kb": 1.38, "kp": 2.0, "ent": 0.5, "entc": 0.4, "pb": 1.8, "pc": 1.4, "cl": 0.12, "kn": 0.55, "th": 0.9}
-const SCOOTER := {"z0": 1.48, "len": 3.18, "b": 0.6, "bc": 0.5, "kh": 0.02, "ys0": 0.4, "ys1": 0.55, "dr0": 0.38, "dr1": 0.85,
-	"fore": 0.4, "kb": 0.42, "kp": 2.0, "ent": 0.45, "entc": 0.35, "pb": 2.8, "pc": 2.0, "cl": 0.05, "marks": [0.12, 0.075]}
 
 const STAINLESS := Color(0.62, 0.63, 0.63)
 
@@ -267,18 +265,6 @@ static func _foil(w: float, c: float, z0: float) -> Array:
 	var h := w * 0.5
 	return [0.0, z0, h * 0.7, z0 + c * 0.06, h, z0 + c * 0.28, h * 0.8, z0 + c * 0.62, h * 0.12, z0 + c,
 		-h * 0.12, z0 + c, -h * 0.8, z0 + c * 0.62, -h, z0 + c * 0.28, -h * 0.7, z0 + c * 0.06]
-
-
-## A rounded-rectangle (superellipse) ring across z: half-width a, half-height
-## b about height yc; e = 2 is an ellipse, higher is squarer.
-static func _sring(a: float, b: float, yc: float, z: float, e: float, n := 20) -> PackedVector3Array:
-	var r := PackedVector3Array()
-	for i in n:
-		var t := TAU * i / n
-		var c := cos(t)
-		var s := sin(t)
-		r.append(Vector3(a * signf(c) * pow(absf(c), 2.0 / e), yc + b * signf(s) * pow(absf(s), 2.0 / e), z))
-	return r
 
 
 # --- part helpers ------------------------------------------------------------------
@@ -530,9 +516,6 @@ static func _bake(k: VehicleModels, pv: Node3D) -> void:
 # --- RHIB ------------------------------------------------------------------------------
 # --- SDV --------------------------------------------------------------------------------
 # --- SURC speedboat ------------------------------------------------------------------
-# --- water scooter -------------------------------------------------------------------
-
-
 # --- parts shared by several vehicles' builders ----------------------------------------
 
 ## A flat outline [x, z, ...] scaled about (0, zc).

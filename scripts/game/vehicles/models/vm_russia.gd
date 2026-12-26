@@ -335,57 +335,21 @@ static func _bmp3(k: VehicleModels, team: int, rng_seed: int) -> void:
 	var m := k.root
 	var c := CAM
 	var roof := 1.68
-	var hull := [
-		VmCsat._sec(-3.58, 1.02, 0.8, 1.1, 0.86, 1.5, 0.88, 1.42, 0.92),
-		VmCsat._sec(-3.12, 1.06, 0.42, 1.12, 0.86, 1.56, 0.98, 1.48, 1.24),
-		VmCsat._sec(-1.9, 1.06, 0.42, 1.12, 0.86, 1.56, 0.98, 1.5, roof),
-		VmCsat._sec(3.4, 1.06, 0.42, 1.12, 0.86, 1.56, 0.98, 1.5, roof),
-		VmCsat._sec(3.56, 1.02, 0.55, 1.1, 0.86, 1.54, 0.98, 1.46, roof - 0.04)]
-	k._add(m, VmCsat._hull(hull, "ru_bmp3_hull", 0.04), c, null, Vector3.ZERO)
+	# the hull whole, with its skirts, hatches, trim vane and doors
+	VehiclePhotoBody.add(k, "bmp3", Color.WHITE, {"camo": c})
 	# six small road wheels with the idler forward and the sprocket aft,
 	# four return rollers
 	VmCsat._running_gear(k, m, 1.3, 0.38, Vector3(-3.12, 0.5, 0.24), Vector3(3.15, 0.55, 0.27),
 		[-2.35, -1.45, -0.55, 0.35, 1.25, 2.15], 0.3, false, [-2.0, -0.6, 0.8, 2.0])
-	# the glacis: the trim vane folded flat on it, the bow guns' ball mounts
-	# in its corners, the driver's hatch and periscopes on the centreline
-	var gu := Vector3(0, roof - 1.24, 3.12 - 1.9).normalized()
-	var gn := Vector3(0, gu.z, -gu.y)
-	var g0 := Vector3(0, 1.24, -3.12)
-	VehicleMounts.trim_vane(k, m, g0 + gu * 0.12 + gn * 0.02, g0 + gu * 0.72 + gn * 0.02, 2.2, 0.05, gn, c)
+	# the bow guns out of the glacis' corners
 	for s: float in [-1.0, 1.0]:
-		var ball := g0 + gu * 0.95 + Vector3(s * 1.15, 0, 0)
-		k._add(m, Res.sphere(0.12, 10), c, null, ball)
-		k._cyl(m, 0.022, 0.022, 0.32, ball + gn * 0.05 + Vector3(0, 0, -0.14), X90, "gunmetal_w", null, 8, false)
-		VmCsat._headlight(k, m, Vector3(s * 1.3, 1.08, -3.4))
-		VmCsat._tow(k, m, Vector3(s * 0.7, 0.72, -3.5), -1.0)
-		VehicleBody.track_guard(k, m, Vector3(s * 1.52, 0.99, 0.0), Vector3(0.12, 0.04, 6.9), s, c)
-	VmCsat._hatch(k, m, Vector3(0, roof - 0.05, -1.62), 0.26, c)
-	for i in 3:
-		VmCsat._periscope(k, m, Vector3(-0.28 + i * 0.28, roof + 0.01, -1.92), (i - 1) * 0.35)
-	# the rubber side skirts painted with the hull, a seam between sections
-	for s: float in [-1.0, 1.0]:
-		for i in 5:
-			var z := -2.45 + i * 1.2
-			VehicleEquipment.skirt(k, m, Vector3(s * 1.57, 0.72, z), Vector3(0.04, 0.48, 1.18), s, "rubber" if k.wreck else c)
-		# firing ports along the hull side, the stowage box over the exhaust
-		for z: float in [0.2, 1.0, 1.8]:
-			k._cyl(m, 0.04, 0.06, 0.05, Vector3(s * 1.5, 1.32, z), Vector3(0, 0, s * PI / 2), "gunmetal_w", null, 8, false)
-		VehicleEquipment.storage(k, m, Vector3(s * 1.44, 1.12, 2.6), Vector3(0.18, 0.26, 0.9), c)
+		k._cyl(m, 0.022, 0.022, 0.32, Vector3(s * 1.15, 1.52, -2.42), X90, "gunmetal_w", null, 8, false)
 		k._team_mark(m, team, Vector3(s * 1.52, 1.2, -1.6), Vector3(0.02, 0.2, 0.6))
 		if team >= 0 and not k.wreck:
-			VehicleMarkings.side_number(k, m, _number(rng_seed), 0.26, Vector3(s * 1.49, 1.04, -0.2), Vector3(s * 1.49, 1.04, -1.2), Vector3(s * 1.5, 1.5, -1.2), Vector3(s * 1.5, 1.5, -0.2), Vector2(0.5, 0.45), VehicleMarkings.STENCIL_WHITE, "tactical", false)
-	# the roof aft: the engine's access covers between the troops' long roof
-	# hatches, the air intakes on each side, the troops' rear doors
-	for s: float in [-1.0, 1.0]:
-		VehicleFittings.panel_hatch(k, m, Vector3(s * 0.62, roof + 0.025, 2.35), Vector3(0.62, 0.05, 1.3), c, null, s)
-		VehicleFittings.grille(k, m, Vector3(s * 1.2, roof + 0.03, 1.2), Vector2(0.36, 0.9), Vector3(-PI / 2, 0, 0), c, null, 5)
-		VehicleDoors.leaf(k, m, Vector3(0.62, 0.86, 0.06), Vector3(s * 0.4, 1.12, 3.58), c, null, Vector3.ZERO, 2)
-		VmCsat._taillight(k, m, Vector3(s * 1.3, 1.38, 3.58))
-		VmCsat._tow(k, m, Vector3(s * 0.95, 0.72, 3.58), 1.0)
-	k._box(m, Vector3(0.24, 0.03, 1.3), Vector3(0, roof + 0.015, 2.35), c)
+			VehicleMarkings.side_number(k, m, _number(rng_seed), 0.26, Vector3(s * 1.52, 1.04, -0.2), Vector3(s * 1.52, 1.04, -1.2), Vector3(s * 1.52, 1.5, -1.2), Vector3(s * 1.52, 1.5, -0.2), Vector2(0.5, 0.45), VehicleMarkings.STENCIL_WHITE, "tactical", false)
 	k.engine_deck = Vector3(0, roof + 0.05, 2.3)
-	VmCore._soot(k, m, Vector3(1.5, 1.0, 3.3), Vector3.BACK, Vector3.UP, Vector3.RIGHT, 0.5, 0.25)
-	k.exhaust_at(m, Vector3(1.53, 1.0, 3.3), Vector3(1, 0, 0.3))
+	VmCore._soot(k, m, Vector3(1.51, 1.1, 3.1), Vector3.BACK, Vector3.UP, Vector3.RIGHT, 0.4, 0.25)
+	k.exhaust_at(m, Vector3(1.53, 1.08, 2.6), Vector3(1, 0, 0.3))
 	VmCore.roof_kit(k, m, Vector3(0, roof, 0.95), PI / 2, Vector2(0.4, 1.0), 0, BAG)
 	VmCsat._antenna(k, m, Vector3(-1.1, roof, 0.3), 2.0)
 	# --- the turret: low and compact, the front plates folded into a wedge
