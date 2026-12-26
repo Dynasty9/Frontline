@@ -81,13 +81,16 @@ try:
     # the characters and the soundtrack go beside the game, not in it
     presets = root / "export_presets.cfg"
     text = presets.read_text()
-    web = re.search(r'name="Web".*?include_filter="assets/infantry/\*\.zip"', text, re.S)
-    assert web and "[preset." not in web[0], "The Web preset no longer includes the characters by name"
+    web = re.search(r'name="Web".*?include_filter="([^"]*)"', text, re.S)
+    assert web and "[preset." not in web[0], "The Web preset has no include filter"
+    kept = [f.strip() for f in web[1].split(",")]
+    assert "assets/infantry/*.zip" in kept, "The Web preset no longer includes the characters by name"
+    kept.remove("assets/infantry/*.zip")
     changed[presets] = text
     after = text[web.end() :]
     assert re.match(r'\s*exclude_filter="', after), "The Web preset no longer lists what it leaves out after what it adds"
     after = after.replace('exclude_filter="', f'exclude_filter="{LEFT_OUT}, {MUSIC}/*, ', 1)
-    presets.write_text(text[: web.end() - len('assets/infantry/*.zip"')] + '"' + after)
+    presets.write_text(text[: web.start(1)] + ", ".join(kept) + '"' + after)
     godot("--import")
     godot("--export-release", "Web", str(out / "index.html"))
 finally:

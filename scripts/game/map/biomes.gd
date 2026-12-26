@@ -97,7 +97,8 @@ const SHRUBS := {MARSH: 0.5, STEPPE: 0.06, FOREST: 0.5, DESERT: 0.05}
 ## or one drawn from the seed for "random" (the same on every peer). Missions
 ## and scenarios keep the ground they were written for.
 static func of(settings: Dictionary) -> String:
-	if String(settings.get("mission", "")) != "" or String(settings.get("scenario", "")) != "":
+	# (a premade battlefield is the country its maker drew)
+	if String(settings.get("mission", "")) != "" or String(settings.get("scenario", "")) != "" or String(settings.get("map", "")) != "":
 		return VALLEY
 	var want := String(settings.get("biome", VALLEY))
 	if want == RANDOM:

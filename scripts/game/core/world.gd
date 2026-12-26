@@ -222,6 +222,10 @@ func _ready() -> void:
 	# a mission with a small map of its own (the tutorial) is that size whatever
 	# the lobby says: every peer reads it from the mission it's sent
 	var arena := MissionList.arena(String(settings.get("mission", "")))
+	# a premade battlefield is the size it was made (PremadeMap)
+	var premade := PremadeMap.size_of(String(settings.get("map", "")))
+	if premade > 0:
+		settings["map_size"] = premade
 	MapDims.configure(arena if arena > 0 else int(settings.get("map_size", 1024)), arena > 0 or String(settings.get("scenario", "")) != "")
 	# Cache dimensions once per match; terrain queries must not dispatch a
 	# chain of property getters for every cell lookup.
@@ -1840,6 +1844,7 @@ func set_decor(d: Array, r: Rect2) -> void:
 		_rebuild_roads()
 	if atmo:
 		atmo.set_town(town_rect)
+		atmo.set_fields(FieldMap.build(decor))
 		if atmo.grass:
 			atmo.grass.request_rebuild(1.0)
 

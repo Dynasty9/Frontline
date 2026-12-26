@@ -208,8 +208,14 @@ float dfm(vec2 p) {
 
 // GROUND_LOD_BAND: the share of a grid's reach over which its vertices slide onto the next grid
 const float LOD_BAND = 0.3;
+// How far the chunks' edge curtains hang below the ground (Atmosphere._grid_mesh):
+// more than the most a distant block's coarse edge strays from a chunk's beside it.
+const float SKIRT_DEPTH = 6.0;
 
 void vertex() {
+	// (the curtain's lower edge comes marked with a height of -1)
+	float skirt = VERTEX.y < -0.5 ? SKIRT_DEPTH : 0.0;
+	VERTEX.y = -skirt;
 	// A battlefield chunk's grid (UV2: its level and spacing; UV: the vertex's
 	// index on it). Over the last part of each grid's reach every other vertex
 	// slides onto its neighbour (odd columns back, odd rows on), which folds
@@ -559,6 +565,7 @@ void fragment() {
 		// (the edge of bare ground frays: the turf creeps out over it in tongues
 		// and tussocks and gives up in scabs and hoof-sized holes, not a clean line)
 		float dirt_m = smoothstep(0.62, 0.74, b + (d1 - 0.5) * 0.18 + (d2 - 0.5) * 0.09 + (d3 - 0.5) * 0.05) * (1.0 - land_dry);
+		dirt_m *= bare_ground;
 		float dry_m = smoothstep(0.42, 0.66, d1 * 0.55 + b * 0.55);
 		vec3 grass = mix(grass_a, grass_b, smoothstep(0.25, 0.75, d2));
 		vec3 col = mix(grass, dry, dry_m * 0.7);
@@ -566,6 +573,80 @@ void fragment() {
 		soil *= 0.9 + 0.2 * d2;
 		col = mix(col, soil, dirt_m);
 		col *= 0.9 + 0.2 * d3;
+		int field_crop = 0;
+		vec3 field_col = vec3(0.0);
+		float field_in = 0.0;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		// The farmland: each field its crop's ground, in from its headland
+		// (the grass strip inside the hedge where the tractor turns), drilled
+		// in rows along its length, and every one of them a little unlike its
+		// neighbours of the same crop: sown a week apart, a different seed, a
+		// wetter corner. The crop doesn't hide the ground under it, the scan's
+		// grain and the soil's light and dark still come through.
+		vec2 field_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
+		ivec2 field_n = textureSize(field_map, 0);
+		vec4 field = texelFetch(field_map, clamp(ivec2(field_uv * vec2(field_n)), ivec2(0), field_n - 1), 0);
+		int crop = int(field.r * 255.0 + 0.5);
+		if (crop > 0 && field_n.x > 1) {
+			float inside = smoothstep(0.2, 0.9, texture(field_map, field_uv).a);
+			field_crop = crop;
+			float heading = field.g * PI;
+			vec2 along_v = vec2(cos(heading), sin(heading));
+			float across = dot(p, vec2(-along_v.y, along_v.x));
+			float along = dot(p, along_v);
+			float own = field.b;
+			// (the soil itself, light where it's dried, dark where it's damp)
+			float grain = (d1 - 0.5) * 0.5 + (d2 - 0.5) * 0.35 + (d3 - 0.5) * 0.2;
+			vec3 earth = mix(dirt, mud, 0.45 + (own - 0.5) * 0.4) * (0.95 + grain * 0.6);
+			vec3 crop_col = col;
+			float cover = 1.0;
+			if (crop == 1) {
+				// ploughed: furrows every 0.4 m, their shadowed sides and
+				// the turned slices catching the light
+				float furrow = 0.5 + 0.5 * sin(across * TAU / 0.42);
+				crop_col = earth * mix(0.72, 1.06, furrow) * mix(0.88, 1.0, own);
+			} else if (crop == 2) {
+				// ripe wheat: straw gold, grey-green where it ripened late,
+				// combed by the wind in long soft streaks
+				vec3 straw = mix(dry * vec3(1.18, 1.08, 0.78), dry * vec3(1.02, 1.0, 0.82), own);
+				float streak = texture(detail_tex, vec2(along / 60.0, across / 9.0) + own).r;
+				crop_col = straw * (0.86 + 0.24 * streak + grain * 0.35);
+				crop_col = mix(crop_col, grass_a * 1.05, smoothstep(0.66, 0.9, d1) * 0.25);
+				// the sprayer's tramlines, a wheel's width of earth every 18 m
+				float tram = abs(mod(across, 18.0) - 9.0);
+				crop_col = mix(crop_col, earth * 0.9, (smoothstep(0.25, 0.35, tram) - smoothstep(0.75, 0.85, tram)) * 0.8);
+			} else if (crop == 3) {
+				// a green crop (beet, potatoes, young maize) in drills 0.75 m
+				// apart, the earth showing between the rows
+				float drill = smoothstep(0.15, 0.4, abs(fract(across / 0.75) - 0.5) * 2.0);
+				vec3 leaf = mix(grass_a * vec3(0.8, 0.98, 0.8), grass_b * vec3(0.85, 1.0, 0.78), own) * (0.85 + grain * 0.5);
+				crop_col = mix(leaf, earth, drill * 0.55);
+			} else if (crop == 4) {
+				// stubble: the cut straw pale, the combine's swaths a little
+				// lighter and darker in turn, the bales gone
+				vec3 cut = mix(dry, dirt, 0.25 + own * 0.2) * vec3(1.1, 1.05, 0.92);
+				float swath = step(0.5, fract(across / 9.0));
+				crop_col = cut * mix(0.92, 1.05, swath) * (0.95 + grain * 0.5);
+			} else if (crop == 5) {
+				// rapeseed in flower: a muted mustard over its green, thinner
+				// where it was drilled late
+				vec3 bloom = vec3(0.16, 0.13, 0.014) * mix(0.85, 1.05, own);
+				crop_col = mix(grass_a * 0.9, bloom, smoothstep(0.25, 0.6, d2 * 0.6 + d1 * 0.4 + own * 0.2)) * (0.92 + grain * 0.4);
+			} else if (crop == 6) {
+				// a hay meadow mown in strips: the mower's passes light and
+				// dark along the field
+				float pass = step(0.5, fract(across / 4.0));
+				crop_col = mix(grass_b, dry, 0.18 + own * 0.15) * mix(0.9, 1.08, pass) * (0.95 + grain * 0.3);
+			} else {
+				// grazed pasture: its own green, a shade off the next field's
+				crop_col = mix(grass_a, grass_b, own) * mix(0.92, 1.04, own) * (0.95 + grain * 0.3);
+			}
+			col = mix(col, crop_col, inside * cover);
+			dirt_m *= 1.0 - inside;
+			field_col = crop_col;
+			field_in = inside * cover;
+		}
+#endif
 		puddle = wet * smoothstep(0.6, 0.66, d1 * 0.7 + d2 * 0.3 + dirt_m * 0.12);
 		col *= 1.0 - wet * 0.3;
 		col = mix(col, col * 0.35 + vec3(0.01, 0.012, 0.015), puddle);
@@ -789,6 +870,17 @@ void fragment() {
 			float moisture = clamp(meadow_moisture(p, vec4(habitat_bake, flow), geometric, slope, warp, geology) + land_damp, 0.0, 1.0);
 			float turn = smoothstep(0.3, 0.7, texture(detail_tex, p / 23.0 + 0.11).r);
 			moss = mix(moss, meadow_color(p, moisture, turn), meadow_turf * 0.9);
+		}
+		// a field's crop over the turf (worked out above), the scans' grain
+		// through it: the grass photograph's under a crop, the mud
+		// photograph's turned up by the plough and under the stubble
+		if (field_in > 0.001) {
+			float grain_l = clamp(0.7 + (grass_detail - 0.12) * 2.2, 0.55, 1.35);
+			if (field_crop == 1 || field_crop == 4) {
+				vec4 clod = texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 9.0, 8.0));
+				grain_l = clamp(pow(dot(scan_linear(clod.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329, 0.6), 0.5, 1.5);
+			}
+			moss = mix(moss, field_col * grain_l, field_in * turf);
 		}
 		// Mud lies where the biome map slows the men down (TerrainMap's MUD): rutted, puddled soil.
 		float mud_cover = smoothstep(0.35, 1.0, dirt_m) * turf * (1.0 - land_sand);
