@@ -504,6 +504,7 @@ var drone_cd := 4.0
 var reveal_t := 0.0
 var melee_cd := 0.0
 var scav_t := 0.0
+var _scrounges_at := 0  # with fewer rounds than this he looks for more (SoldierSupply.scavenge)
 var resupply_t := 0.0
 var think_t: float:
 	get:
@@ -631,7 +632,10 @@ var dragged_by: Soldier = null
 var doing := 0  # activity code shown to players (see DOING)
 var doing_ent := 0  # entity the activity refers to (patient, casualty, weapon)
 var rescue_claimed: Soldier = null
-var carried_by: Array = []
+var carried_by: Array = []:
+	set(v):
+		carried_by = v
+		body.standing = false
 var stretcher_claimed := false
 var downed_t := 0.0
 var captor: Soldier = null
@@ -941,6 +945,8 @@ func _sync_weapon() -> void:
 	body.ammo_low = int(ammo * 0.3) if not w.is_empty() and int(ammo) < 9000 else -1
 	body.reach = -1.0 if w.is_empty() else float(w.range) * 1.1
 	body.deploys = w.has("deploy")
+	var own := int(wdef.get("ammo", 9999))
+	_scrounges_at = int(own * 0.65) if own < 9000 else 0
 
 
 func _sync_special() -> void:
@@ -1387,6 +1393,9 @@ func sim_after_upkeep(dt: float, bits: int) -> void:
 				SoldierCaptivity.captive_tick(self, dt)
 			Life.HIDDEN:
 				SoldierShelter.hidden_tick(self, dt)
+	if _ended:
+		_ended = false
+		return
 	motion_velocity = ((position - motion_start) / maxf(dt, 0.001)).limit_length(15.0)
 	_posture_sanity(dt)  # (and his body works out his flags once every man has had his tick)
 
@@ -1636,11 +1645,43 @@ func _alive(dt: float) -> void:
 	var fight_dt := body.ready_fight(dt)
 	if fight_dt < 0.0:
 		fight_dt = _before_fight(dt)
-	if fight_dt > 0.0:
+	if fight_dt > 0.0 and not _fight_in_body(fight_dt, dt):
 		if world.measure_details:
 			_fight_tick(fight_dt)
 		else:
 			_fight_tick_work(fight_dt)  # (see _fight_tick_work)
+
+
+## At a halt on a war footing, his body can run the rest of this tick as it does
+## a whole one (SoldierBody.fight_here): whether it did, or did it as far as his
+## weapon and left that to be done here.
+func _fight_in_body(fight_dt: float, dt: float) -> bool:
+	if not native_carry or _sector == Vector3.ZERO or calm_t != 0.0 or idle_act != 0 or body.get_moving() or body.get_hesit_t() > 0.0 \
+			or (_sep != Vector3.ZERO and posture != Post.PRONE) or world.men_space == null or world.measure_details \
+			or _prone_back_goal != Vector3.INF or _prone_settle > 0.0:
+		return false
+	_ground()  # (as he'd ask it now himself, settling onto it)
+	if squad != null and body.get_suppression() > PINS_NOBODY:
+		squad.pin_at()  # (and this, for his weapon)
+	if not _stand_on(false):
+		return false
+	_push_own()
+	var due := body.fight_here(fight_dt, dt, world.time, world.terrain.heights_rev, not world.terrain.landform.heights.is_empty(),
+			world.water.version if world.water != null else -1, world.door_cells, world.men_space)
+	match due & 0xff:
+		World.MEN_TICK:
+			return false
+		World.MEN_WEAPON:
+			_shuffle = false
+			_arms_tick_work(fight_dt, false)
+			return true
+		World.MEN_WRITE:
+			stood(due >> 8)
+	_ended = true
+	return true
+
+
+var _ended := false  # his body has run this tick to its end (see sim_after_upkeep)
 
 
 ## Think, act or carry out a task first. Return the time left for fighting.
@@ -1788,6 +1829,24 @@ func _think_work() -> void:
 	SoldierBrain.think(self)
 
 
+## None of what a man looks to before his place and his sector (SoldierBrain.think)
+## could come to anything at this look round: no task, no grenade near him,
+## no shell or drone about, no enemy at arm's reach, ammunition enough, and no special weapon or
+## grenade of his ready. Most men, most times; false when in any doubt.
+func nothing_on() -> bool:
+	var now := world.time
+	if task != "" or not world.drones.is_empty() or now >= bt_next_breach \
+			or (mortar_rounds > 0 and now >= mortar_cd) or (manpads > 0 and now >= manpads_cd) or (rockets > 0 and now >= rocket_cd) \
+			or (drones_left > 0 and now >= drone_cd) or (frags > 0 and now >= grenade_cd) or mag + reserve < _scrounges_at \
+			or dive_t > 0.0 or is_bearer():
+		return false
+	if not world.projectiles.is_empty() and (world.grenades.shells_up() or not world.grenades.about(position).is_empty()):
+		return false
+	if now < melee_cd or wdef.is_empty():
+		return true
+	return world.grid != null and world.grid.melee_candidate(position, team, 1.9) == null
+
+
 ## Where a man at a halt keeps watch: towards the threat, spread across the
 ## squad's frontage by where he stands in it (the flanks look out to the
 ## flanks); in a big squad the last man covers the rear.
@@ -1800,9 +1859,14 @@ func _sector_dir() -> Vector3:
 
 
 func _sector_dir_work() -> Vector3:
-	var threats: Array = squad.sector_threats(position)
 	var mems: Array = squad.members
-	return body.sector(threats, hold_pos, hold_face, mems.size() >= 6 and mems.back() == self and vis_targets.is_empty(), world.time, squad.order_pos)
+	var rear: bool = vis_targets.is_empty() and mems.size() >= 6 and mems.back() == self
+	var briefed: Array = squad.briefed()
+	if not briefed.is_empty():
+		var way := body.sector(briefed, hold_pos, hold_face, rear, world.time, squad.order_pos, Squad.BRIEFING_REACH)
+		if way != Vector3.INF:
+			return way  # (near enough to his squad's middle to watch for what it watches for)
+	return body.sector(squad.sector_threats(position), hold_pos, hold_face, rear, world.time, squad.order_pos, INF)
 
 
 # --- perception --------------------------------------------------------------------
@@ -2733,21 +2797,22 @@ func _march_on() -> void:
 
 ## A man halted where he watches his sector goes on doing the same, tick after
 ## tick, till something happens: his body can run those ticks (SoldierBody.stand),
-## told here what it hasn't of him. Not for a man with anything on his hands,
+## told here what it hasn't of him; whether it can. Not for a man with anything on his hands,
 ## or in water.
-func _stand_on(stepping: bool) -> void:
+func _stand_on(stepping: bool) -> bool:
 	if stepping or stance != Stance.AUTO or mounted != null or door_wait > 0.0 or task != "" or _debug_prone \
 			or _prone_back_goal != Vector3.INF or _prone_back_speed != 0.0 or _prone_settle != 0.0:
-		return
+		return false
 	var at := position
 	var water := world.water
 	if water != null and (at.x != _dry_at.x or at.z != _dry_at.z or water.version != _dry_v):
-		return
+		return false
 	if _gy_rev >= 0 and (at.x != _gy_x or at.z != _gy_z):
-		return
+		return false
 	var off := Defs.flat(cover_pos - at).length()
 	body.may_stand(at, base_y + _gy, _sector, 8.0 * drive, _gy_rev, _gy_t, water.version if water != null else -1,
 			int(off > 0.02 and off < 0.9) | int(_sep != Vector3.ZERO) << 1 | int(_prone_retry > 0.0) << 2 | int(_watching) << 3 | int(roe == Roe.FREE) << 4, _peek_from, _up_supp)
+	return true
 
 
 # (his quiet moments: SoldierDowntime; how a fight changes him: SoldierTemperament)
@@ -3617,6 +3682,7 @@ func flinch_from(_c: Vector3, dist: float, max_r: float) -> void:
 # --- downed / dead / captive / hidden -------------------------------------------------------
 
 func _dead(_dt: float) -> void:
+	var lay := position
 	position.y = lerpf(position.y, _ground(), 0.2) if carried_by.is_empty() else position.y
 	if not carried_by.is_empty():
 		act = Act.CARRIED
@@ -3631,6 +3697,8 @@ func _dead(_dt: float) -> void:
 	act = Act.IDLE
 	if world.time - dead_t > DEAD_LIFE and not stretcher_claimed:
 		world.despawn(self)
+	elif position == lay and (_gy_rev < 0 or (_gy_x == lay.x and _gy_z == lay.z)):
+		body.may_lie(lay, _gy_rev, _gy_t, dead_t + DEAD_LIFE)
 
 
 # --- fast-roping (see FastRope.work) ------------------------------------------------

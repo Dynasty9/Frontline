@@ -322,11 +322,23 @@ func tactical() -> bool:
 	return plan != null or order in _ORDERS_ALERT or world.time - alert_t < 60.0
 
 
+## A man this near the squad's middle goes by its briefing (sector_threats).
+const BRIEFING_REACH := 25.0
+
+
+## The threats of the squad's briefing, if it has some and is still going by them.
+func briefed() -> Array:
+	return _NO_THREATS if _briefing_t < 0.0 or world.time - _briefing_t >= 0.25 else _briefing
+
+
+const _NO_THREATS: Array = []
+
+
 ## Nearby men watch the same avenues of approach. A separated man assesses
 ## his own position; individual sight and weapon checks remain independent.
 func sector_threats(origin: Vector3) -> Array:
 	var center := centroid()
-	if origin.distance_squared_to(center) > 25.0 * 25.0:
+	if origin.distance_squared_to(center) > BRIEFING_REACH * BRIEFING_REACH:
 		return threat_points(origin, 3)
 	if _briefing_t < 0.0 or world.time - _briefing_t >= 0.25:
 		_briefing = threat_points(center, 3)

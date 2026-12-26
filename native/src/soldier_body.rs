@@ -210,6 +210,9 @@ struct Stand {
     /// he's on the move (march): of the rest only `caution` and `base_y` hold
     marches: bool,
     base_y: f64,
+    /// he's dead and has settled where he lies (lie), till this time: of the
+    /// rest only `at`, `ground_rev` and `ground_t` hold (0: he isn't)
+    lies_till: f64,
 }
 
 /// The part of a soldier's state his every-tick upkeep needs: the timers
@@ -854,6 +857,19 @@ impl Man {
             || self.ctl
     }
 
+    /// He's dead, and another tick of his script (Soldier._dead) would find him
+    /// lying as he did after his last.
+    fn lies(&self, now: &Now) -> bool {
+        let s = &self.stand;
+        self.life == LIFE_DEAD
+            && !self.special
+            && now.time <= s.lies_till
+            && self.act_now == ACT_IDLE
+            && self.posture_now == self.posture
+            && !s.ground_moved(now)
+            && (self.me.as_ref()).is_some_and(|me| me.get_position() == s.at)
+    }
+
     fn take_fight_dt(&mut self, dt: f64, every: i32) -> f64 {
         self.every_now = 0;
         if every == 1 {
@@ -1460,13 +1476,22 @@ struct Now<'a> {
     space: &'a Gd<Object>,
 }
 
+impl Stand {
+    /// The ground may have changed under him since he had its height.
+    fn ground_moved(&self, now: &Now) -> bool {
+        self.ground_rev != now.ground_rev && (now.hilly || now.time > self.ground_t)
+    }
+}
+
 /// One tick of a man standing his ground (Man::standing): what
 /// Soldier.sim_after_upkeep does for him, sum for sum, short of what only his
 /// script can do. Answers MEN_TICK with nothing changed when it's not for
 /// here at all; MEN_WEAPON when his script has to carry on from his weapon
 /// (Soldier.sim_from_weapon); MEN_WRITE with what's to be written back; or
 /// MEN_DONE.
-fn stand(slot: usize, now: &Now) -> i64 {
+/// `begun`: his script has run the start of this tick, down to how long his
+/// fight tick covers.
+fn stand(slot: usize, now: &Now, begun: Option<f64>) -> i64 {
     let (dt, time) = (now.dt, now.time);
     struct Plan {
         me: Gd<Node3D>,
@@ -1479,8 +1504,8 @@ fn stand(slot: usize, now: &Now) -> i64 {
     let plan = TABLE.with_borrow_mut(|t| {
         let m = &t.men[slot];
         let s = m.stand;
-        if m.stand.marches
-            || m.every_now == 0
+        if s.marches
+            || (m.every_now == 0 && begun.is_none())
             || m.needs_script(dt)
             || m.moving
             || m.mounted
@@ -1488,7 +1513,7 @@ fn stand(slot: usize, now: &Now) -> i64 {
             || m.vaulting
             || (s.bits & STAND_CROWDED != 0 && m.posture_now != POST_PRONE)
             || s.water != now.water
-            || (s.ground_rev != now.ground_rev && (now.hilly || time > s.ground_t))
+            || s.ground_moved(now)
         {
             return None;
         }
@@ -1516,8 +1541,10 @@ fn stand(slot: usize, now: &Now) -> i64 {
         let pinned = t.pinned(m)?;
         let m = &mut t.men[slot];
         m.stood_from = from;
-        m.think_t -= dt;
-        let fight_dt = m.take_fight_dt(dt, m.every_now);
+        let fight_dt = begun.unwrap_or_else(|| {
+            m.think_t -= dt;
+            m.take_fight_dt(dt, m.every_now)
+        });
         Some(Plan {
             me,
             way,
@@ -2927,7 +2954,8 @@ row_api!(SoldierBody, men, [
 
     /// Where he keeps watch at a halt (Soldier._sector_dir), of a squad:
     /// `threats` are those his squad knows of, `rear` whether he covers its
-    /// rear, `alone` as for SquadBody.middle.
+    /// rear, `alone` as for SquadBody.middle. Vector3.INF with nothing worked
+    /// out if he's further than `reach` from its middle.
     #[func]
     fn sector(
         &self,
@@ -2937,6 +2965,7 @@ row_api!(SoldierBody, men, [
         rear: bool,
         time: f64,
         alone: Vector3,
+        reach: f64,
     ) -> Vector3 {
         TABLE.with_borrow_mut(|t| {
             let m = &t.men[self.row.slot];
@@ -2945,6 +2974,12 @@ row_api!(SoldierBody, men, [
             };
             let here = me.get_position();
             let squad = squad.slot;
+            if reach.is_finite() {
+                let d = here - t.middle(squad, time, alone);
+                if f64::from(d.x * d.x + d.y * d.y + d.z * d.z) > reach * reach {
+                    return Vector3::INF;
+                }
+            }
             // (Soldier._threat_dir)
             let mut d = Vector3::ZERO;
             for threat in threats.iter_shared() {
@@ -3313,11 +3348,17 @@ row_api!(SoldierBody, men, [
                     m.motion = Vector3::ZERO; // (settled: he stands where he stood)
                     MEN_DONE
                 };
+                let what = if what == MEN_TICK && m.standing && m.lies(&now) {
+                    m.motion = Vector3::ZERO;
+                    return (MEN_DONE, false, false);
+                } else {
+                    what
+                };
                 (what, m.standing, m.standing && m.stand.marches)
             });
             let what = match what {
                 MEN_TICK if marches => march(slot, &now),
-                MEN_TICK if stands => stand(slot, &now),
+                MEN_TICK if stands => stand(slot, &now, None),
                 _ => what,
             };
             if what != MEN_DONE {
@@ -3338,6 +3379,58 @@ row_api!(SoldierBody, men, [
                 caution,
                 marches: true,
                 base_y,
+                ..Stand::default()
+            };
+        });
+    }
+
+    /// The rest of the tick his script has begun, from his fight tick (of
+    /// `fight_dt`) on, on the card it has just written him (may_stand): stand's
+    /// answer, as run_men gives it but for his place. MEN_TICK: nothing done.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn fight_here(
+        &self,
+        fight_dt: f64,
+        dt: f64,
+        time: f64,
+        ground_rev: i64,
+        hilly: bool,
+        water: i64,
+        doors: VarDictionary,
+        space: Gd<Object>,
+    ) -> i64 {
+        let slot = self.row.slot;
+        let now = Now {
+            dt,
+            time,
+            ground_rev,
+            hilly,
+            water,
+            doors: &doors,
+            space: &space,
+        };
+        let what = stand(slot, &now, Some(fight_dt));
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[slot];
+            m.may_stand = false;
+            m.standing = what != MEN_TICK && what != MEN_WEAPON;
+        });
+        what
+    }
+
+    /// He's dead and has settled where `at` says: his ticks need no script till
+    /// `until` (his body's taken away) or something touches him (Man::lies).
+    #[func]
+    fn may_lie(&self, at: Vector3, ground_rev: i64, ground_t: f64, until: f64) {
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[self.row.slot];
+            m.may_stand = true;
+            m.stand = Stand {
+                at,
+                ground_rev,
+                ground_t,
+                lies_till: until,
                 ..Stand::default()
             };
         });
