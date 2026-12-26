@@ -35,7 +35,7 @@ const UNKNOWN := -2.0  # a cost not worked out yet (-1 is "no way through")
 ## place up here rather than work it out with / and % (see build_all).
 static var _corner: Array[Vector2i] = _corners()
 
-var grid: Object
+var grid: NavRaster
 var vehicle := false
 var graphs: Array = []  # [plain, team 0 view, team 1 view]
 var g_team: Array = []  # (the last two again)
@@ -46,14 +46,15 @@ var g_team: Array = []  # (the last two again)
 ## fought over.
 const CACHE_CELLS := 131072
 var _local := {}  # cluster -> grid, least recently used first
-## The full grid's cells as plain arrays (solid 1/0; weight), kept in step by
-## mark_dirty: a cluster's grid is made from these far quicker than by asking
-## the full grid cell by cell, and the build's worker threads can all read
-## them (many threads reading one AStarGrid2D ran slower than one alone).
-## They start as a new grid does (open, weight 1) and follow every cell Nav
-## sets, from the first, so a new map never has to be read back cell by cell.
-var _solid := PackedByteArray()
-var _weight := PackedFloat32Array()
+## The full grid's cells as plain arrays (solid 1/0; weight): a cluster's grid
+## is made from these far quicker than by asking the full grid cell by cell,
+## and the build's worker threads can all read them. The grid's own, not a
+## copy (63 MB for the three graphs of a two-kilometre map): the grid notes
+## which cells really changed, for mark_cell.
+var _solid: PackedByteArray:
+	get: return grid.solid
+var _weight: PackedFloat32Array:
+	get: return grid.weight
 var cl_nodes: Array = []  # per cluster: Array of entrance node ids
 var border_nodes := {}  # _bkey(a, b) (cluster ids, a < b) -> Array of node ids, a's and b's in turn
 var border_picks := {}  # _bkey -> PackedInt32Array: where along the border its entrances are
@@ -111,7 +112,7 @@ var _b_pairs := PackedInt64Array()  # links: two ids each
 var _picks: Array = []  # while building: per cluster, where the entrances go on its right and lower borders
 
 
-func _init(g: Object, is_vehicle: bool) -> void:
+func _init(g: NavRaster, is_vehicle: bool) -> void:
 	NCC = NC * NC
 	_corner = _corners()
 	grid = g
@@ -132,9 +133,6 @@ func _init(g: Object, is_vehicle: bool) -> void:
 	for ci in NCC:
 		cl_nodes.append([])
 		cl_mids.append({})
-	_solid.resize(MapDims.N * MapDims.N)
-	_weight.resize(MapDims.N * MapDims.N)
-	_weight.fill(1.0)
 
 
 ## The way from p to q inside cluster ci, by its own grid, as local_grid's
@@ -225,8 +223,7 @@ static func _key(a: int, b: int) -> int:
 	return mini(a, b) * 2147483648 + maxi(a, b)  # (ids stay well under 2^31)
 
 
-## Nav changed a cell's solidity / weight: mirror it and queue the cluster.
-## (Nav reports every cell it sets, from the start: see _solid.)
+## Nav changed a cell's solidity / weight: queue the cluster.
 func mark_dirty(c: Vector2i) -> void:
 	mark_cell(c, c.y * MapDims.N + c.x, cluster_of(c), grid.is_point_solid(c), grid.get_point_weight_scale(c))
 
@@ -237,7 +234,7 @@ func mark_dirty(c: Vector2i) -> void:
 ## a time, and asking each grid back what it had just been told, cell by
 ## cell, was a third of what putting up a building cost the routes.
 func mark_cell(c: Vector2i, i: int, ci: int, solid: bool, w: float) -> void:
-	if (_solid[i] != 0) == solid and _weight[i] == w:
+	if not grid.changed.erase(i):
 		return
 	if built:
 		# (most calls change nothing: a wall raised where the ground was already blocked)
@@ -253,8 +250,6 @@ func mark_cell(c: Vector2i, i: int, ci: int, solid: bool, w: float) -> void:
 			edge_ver[ci * 4 + 2] += 1
 		elif z == C - 1:
 			edge_ver[ci * 4 + 3] += 1
-	_solid[i] = 1 if solid else 0
-	_weight[i] = w
 	var lg: AStarGrid2D = _local.get(ci)
 	if lg != null:
 		lg.set_point_solid(c, solid)
@@ -447,9 +442,11 @@ func _cluster_key(ci: int) -> void:
 	var z0 := _corner[ci].y
 	var key := PackedByteArray()
 	var wts := PackedFloat32Array()
+	var solid := _solid
+	var weight := _weight
 	for z in range(z0, z0 + C):
-		key.append_array(_solid.slice(z * n + x0, z * n + x0 + C))
-		wts.append_array(_weight.slice(z * n + x0, z * n + x0 + C))
+		key.append_array(solid.slice(z * n + x0, z * n + x0 + C))
+		wts.append_array(weight.slice(z * n + x0, z * n + x0 + C))
 	key.append_array(wts.to_byte_array())
 	for id: int in nodes:
 		var c: Vector2i = node_cell[id]
@@ -980,16 +977,17 @@ func _border_picks(a: int, b: int) -> PackedInt32Array:
 	var side_by_side := b == a + 1
 	var ax := _corner[a].x
 	var az := _corner[a].y
-	# (the cells along it, a's side and b's, read from the mirror of the full
-	# grid: as indices, the first pair and the step from one pair to the next)
+	# (the cells along it, a's side and b's, read from the full
+	# grid's arrays: as indices, the first pair and the step from one pair to the next)
 	var n := MapDims.N
 	var ia := az * n + ax + C - 1 if side_by_side else (az + C - 1) * n + ax
 	var ib := ia + 1 if side_by_side else ia + n
 	var step := n if side_by_side else 1
 	var out := PackedInt32Array()
+	var solid := _solid
 	var run_start := -1
 	for i in C + 1:
-		var open := i < C and _solid[ia + i * step] == 0 and _solid[ib + i * step] == 0
+		var open := i < C and solid[ia + i * step] == 0 and solid[ib + i * step] == 0
 		if open:
 			if run_start < 0:
 				run_start = i
@@ -1011,9 +1009,10 @@ func _pick_run(out: PackedInt32Array, ib: int, step: int, from: int, to: int) ->
 	else:
 		out.append(from + 2)
 		out.append(to - 2)
+	var weight := _weight
 	var cheap_start := -1
 	for j in range(from, to + 2):
-		var cheap := j <= to and _weight[ib + j * step] < 0.95
+		var cheap := j <= to and weight[ib + j * step] < 0.95
 		if cheap:
 			if cheap_start < 0:
 				cheap_start = j
@@ -1120,15 +1119,17 @@ func _pair_costs(ci: int, lg: AStarGrid2D) -> PackedFloat64Array:
 	return out
 
 
-## (A cluster's grid holds what the mirrors hold of its cells, mark_dirty
-## keeping both in step: the cells are read from the mirrors, an array's
+## (A cluster's grid holds what the full grid's arrays hold of its cells,
+## mark_dirty keeping it in step: the cells are read from the arrays, an
 ## element each, not asked of the grid a call at a time. A map's build asks
 ## for a few hundred thousand of these.)
 func _local_cost(lg: AStarGrid2D, a: Vector2i, b: Vector2i) -> float:
 	if a == b:
 		return 0.0
 	var n := MapDims.N
-	if _solid[a.y * n + a.x] != 0 or _solid[b.y * n + b.x] != 0:
+	var solid := _solid
+	var weight := _weight
+	if solid[a.y * n + a.x] != 0 or solid[b.y * n + b.x] != 0:
 		return -1.0
 	var p: Array[Vector2i] = lg.get_id_path(a, b)
 	if p.is_empty():
@@ -1137,7 +1138,7 @@ func _local_cost(lg: AStarGrid2D, a: Vector2i, b: Vector2i) -> float:
 	var prev := p[0]
 	for k in range(1, p.size()):
 		var q := p[k]
-		c += (1.4142 if (q.x != prev.x and q.y != prev.y) else 1.0) * _weight[q.y * n + q.x]
+		c += (1.4142 if (q.x != prev.x and q.y != prev.y) else 1.0) * weight[q.y * n + q.x]
 		prev = q
 	return c
 
