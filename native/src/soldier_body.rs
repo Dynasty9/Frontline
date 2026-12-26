@@ -19,12 +19,18 @@ const POST_PRONE: i32 = 2;
 const ACT_IDLE: i32 = 0;
 const ACT_WALK: i32 = 1;
 const ACT_RUN: i32 = 2;
+const ACT_SHOOT: i32 = 3;
+const ACT_RELOAD: i32 = 4;
 const ACT_DRAG: i32 = 9;
 const ACT_CARRY: i32 = 10;
 const ACT_CRAWL: i32 = 11;
+const ACT_VAULT: i32 = 14;
+const ACT_SLIDE: i32 = 16;
+const ACT_KICK: i32 = 33;
 const COV_NONE: i32 = 0;
 const COV_LOW: i32 = 1;
 const COV_LEAN: i32 = 2;
+const COV_HIDE: i32 = 3;
 const ALERT_EVERY: i32 = 2;
 const QUIET_EVERY: i32 = 6;
 const ALERT_NEAR: f64 = 30.0;
@@ -65,6 +71,46 @@ const OWN_END: i32 = 64;
 /// (with OWN_END) a man lying down has had his room to lie down looked at
 /// (a physics query, left to his script), his prone_check_t counted down first
 const OWN_ROOM_ASKED: i32 = 128;
+/// (with OWN_END) what he's doing is worked out here, before his posture is
+/// checked (Man::choose_act): on the move or stepping aside, and kicking in
+/// the door he's stopped at
+const OWN_ACT: i32 = 256;
+const OWN_ACT_MOVING: i32 = 512;
+const OWN_ACT_KICK: i32 = 1024;
+/// (with OWN_END) he has moved this tick (Soldier.motion_velocity)
+const OWN_DRIFTING: i32 = 2048;
+/// carry()'s answer: his posture (POST_*) in the low three bits; he could
+/// fire from it; he comes down off the barrier (Soldier.peek_up); he stops
+/// firing blind (Soldier.blind); he asked for room to lie down as
+/// Soldier._prepare_prone does (its wait between tries runs down)
+const CARRY_SHOOT: i32 = 8;
+const CARRY_DOWN: i32 = 16;
+const CARRY_SIGHTED: i32 = 32;
+const CARRY_PRONE_ASKED: i32 = 64;
+/// run_men()'s answer: the man's place in the list in the low bits, what his
+/// script must do for him from MEN_WHAT up, and for MEN_WRITE what from
+/// MEN_HOLDS up (his posture in three bits, his act in eight, then whether he
+/// comes down off his barrier: Soldier.peek_up; and he has moved)
+const MEN_WHAT: i64 = 24;
+const MEN_HOLDS: i64 = 32;
+/// no man left; his whole tick; his "doing" label, then ask again; the rest
+/// of his tick from his weapon on; only the fields that changed
+const MEN_DONE: i64 = 0;
+const MEN_TICK: i64 = 1;
+const MEN_DOING: i64 = 2;
+const MEN_WEAPON: i64 = 3;
+const MEN_WRITE: i64 = 4;
+/// may_stand()'s `bits`: he's a step off his spot by the barrier, others
+/// stand too close to him, he's waiting to look for room to lie down again
+const STAND_CREEPS: i32 = 1;
+const STAND_CROWDED: i32 = 2;
+const STAND_PRONE_WAIT: i32 = 4;
+/// up over the top of his barrier keeping watch (Soldier._watching)
+const STAND_WATCHING: i32 = 8;
+/// as Soldier.PINS_NOBODY
+const PINS_NOBODY: f64 = 20.0;
+/// as Soldier.SPEEDS
+const SPEEDS: [f64; 3] = [3.4, 4.6, 5.3];
 /// walk()'s `flags`: a route is on its way, he's heading for cover, he's
 /// walking backwards, a door may be in his way (Soldier._door_tick to ask)
 const WALK_PENDING: i32 = 1;
@@ -119,6 +165,28 @@ const ACTS_LOW_WHILE_MOVING: [i32; 8] = [11, 15, 17, 16, 12, 13, 14, 34];
 /// as Soldier._ACTS_STANDING_STILL: IDLE, IDLE_CHAT, IDLE_LOOK, IDLE_CHECK,
 /// FLINCH
 const ACTS_STANDING_STILL: [i32; 5] = [0, 26, 32, 31, 19];
+
+/// A man at a halt on a war footing, as his script left him at the end of a
+/// full tick (Soldier._fight_tick_work): what it takes, beside the rest of his
+/// row, to run his next ticks here (stand).
+#[derive(Clone, Copy, Default)]
+struct Stand {
+    /// where he stands, on dry ground, and how high the ground is there
+    /// (he may still be settling down onto it)
+    at: Vector3,
+    floor: f64,
+    /// which way he watches (Soldier._sector)
+    sector: Vector3,
+    /// how much more fire than his squad it takes to pin him
+    caution: f64,
+    /// TerrainMap.heights_rev and Water.version his ground was looked at
+    /// under, and on level country until when it holds
+    ground_rev: i64,
+    ground_t: f64,
+    water: i64,
+    /// STAND_*
+    bits: i32,
+}
 
 /// The part of a soldier's state his every-tick upkeep needs: the timers
 /// that count down every tick (owned here; Soldier reads them through his
@@ -232,6 +300,33 @@ struct Man {
     /// the ground's height where his last step took him (walk)
     floor_y: f64,
     last_dir: Vector3,
+    /// the pace his squad asks of him to keep his place, and until when
+    /// (Soldier.set_pace)
+    pace: f64,
+    pace_until: f64,
+    /// his gun's next round, how long his reload and his spell up or down
+    /// behind his barrier have left, and what he's doing, as they stand this
+    /// moment (fire_t, reload_t, peek_t and act above are as his last tick
+    /// left them)
+    fire_now: f64,
+    reload_now: f64,
+    peek_now: f64,
+    act_now: i32,
+    /// his gun has to be set up before it fires (Soldier._gun_ready)
+    deploys: bool,
+    /// what upkeep_all found for him this tick (RUN, DOING_DUE)
+    due: u8,
+    /// Soldier.motion_velocity isn't zero
+    drifting: bool,
+    /// his ticks can run here till something changes (Stand holds what for);
+    /// `may_stand`: they will from the end of the tick he's in
+    standing: bool,
+    may_stand: bool,
+    stand: Stand,
+    /// where he stood as his tick here began
+    stood_from: Vector3,
+    /// the time his fight tick covers, when only the start of it ran here
+    rest_dt: f64,
     /// out of the battle (Entity.gone)
     gone: bool,
     /// the Soldier himself, and his route (Soldier.path, as his setter
@@ -245,11 +340,9 @@ struct Man {
     prone_clear: bool,
     prone_ask: Transform3D,
     /// what else his snapshot record says of him (wire_state), copied as the
-    /// script writes it: his act this moment (`act` above is as his own()
-    /// last left it), his health, his bleeding, his squad's number, who sees
+    /// script writes it: his health, his bleeding, his squad's number, who sees
     /// him, what he's busy with and with whom, and a full load of rounds for
     /// his weapon (-1: it never runs dry, or he has none)
-    act_now: i32,
     hp: f64,
     max_hp: f64,
     bleed: f64,
@@ -344,13 +437,26 @@ impl Default for Man {
             slide_cd: 0.0,
             floor_y: 0.0,
             last_dir: Vector3::FORWARD,
+            pace: 1.0,
+            pace_until: -1.0,
+            fire_now: 0.0,
+            reload_now: 0.0,
+            peek_now: 0.0,
+            act_now: 0,
+            deploys: false,
+            due: 0,
+            drifting: false,
+            standing: false,
+            may_stand: false,
+            stand: Stand::default(),
+            stood_from: Vector3::ZERO,
+            rest_dt: 0.0,
             gone: false,
             me: None,
             path: None,
             prone_pose: None,
             prone_clear: false,
             prone_ask: Transform3D::IDENTITY,
-            act_now: 0,
             hp: 100.0,
             max_hp: 100.0,
             bleed: 0.0,
@@ -370,6 +476,8 @@ impl Default for Man {
 /// from an earlier tick asks the squad, as Soldier did.
 struct SquadRow {
     cover_fire_until: f64,
+    /// how much fire pins its men (Squad._pin_at; under 0: not worked out)
+    pin_at: f64,
     /// where its covering fire goes, flat (x, z)
     cover_fire_x: f64,
     cover_fire_z: f64,
@@ -393,6 +501,7 @@ impl Default for SquadRow {
     fn default() -> Self {
         Self {
             cover_fire_until: 0.0,
+            pin_at: -1.0,
             cover_fire_x: 0.0,
             cover_fire_z: 0.0,
             combat_t: -1.0,
@@ -440,6 +549,8 @@ thread_local! {
     static PRONE: RefCell<Option<ProneQuery>> = const { RefCell::new(None) };
     /// the ground walk() reads (World.bind_ground)
     static GROUND: RefCell<Option<Gd<GroundView>>> = const { RefCell::new(None) };
+    /// the rows of the men whose ticks run_men is running (upkeep_all)
+    static PASS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
 }
 
 impl Table {
@@ -573,6 +684,21 @@ impl Table {
         m.flags = m.shows(time, leads);
     }
 
+    /// His squad is in contact (Squad.in_combat; false with none);
+    /// Err(squad slot) when it has not worked that out this tick.
+    fn squad_fights(&self, m: &Man, time: f64) -> Result<bool, usize> {
+        match self.squad_of(m) {
+            None => Ok(false),
+            Some(s) if s.combat_t == time => Ok(s.combat),
+            Some(_) => Err(m.squad.map_or(0, |r| r.slot)),
+        }
+    }
+
+    /// Covering fire is asked for, of him or his squad, that he may give.
+    fn covers(&self, m: &Man, time: f64) -> bool {
+        m.cf_until > time || (self.squad_of(m)).is_some_and(|s| s.cover_fire_until > time)
+    }
+
     /// As Soldier._fight_every; Err(squad slot) when it hangs on his
     /// squad's contact and the squad has not worked that out this tick.
     fn every(&self, m: &Man, time: f64) -> Result<i32, usize> {
@@ -594,15 +720,8 @@ impl Table {
                 1
             });
         }
-        if m.suppression <= 0.0 {
-            let in_combat = match sq {
-                None => false,
-                Some(s) if s.combat_t == time => s.combat,
-                Some(_) => return Err(m.squad.map_or(0, |r| r.slot)),
-            };
-            if !in_combat {
-                return Ok(QUIET_EVERY);
-            }
+        if m.suppression <= 0.0 && !self.squad_fights(m, time)? {
+            return Ok(QUIET_EVERY);
         }
         // (close to, round a corner or through a wall from them, every moment counts)
         Ok(
@@ -709,6 +828,28 @@ impl Man {
             && squad_cf <= time
     }
 
+    /// Whether, at a halt over or round a barrier, his spell of the cover
+    /// cycle goes on as it is through this fight tick, whatever he'd fire at
+    /// (Soldier._cover_cycle): down till his next look over it or his gun is
+    /// loaded, or up over the top keeping watch. `covers`: there's covering
+    /// fire he might give (Table::covers).
+    fn keeps_cover(&self, dt: f64, time: f64, pinned: bool, covers: bool) -> bool {
+        let low = self.show_cover_type == COV_LOW && self.show_cover_h > 0.0;
+        if !self.at_cover_now || !(low || self.show_cover_type == COV_LEAN) || self.show_blind {
+            return false;
+        }
+        // (once his reload is run down: a tick that ends it is his script's)
+        let calm = !pinned
+            && self.suppression < 12.0
+            && time - self.supp_t > 4.0
+            && self.reload_now <= 0.0
+            && self.hit_dirt_t <= 0.0;
+        if self.stand.bits & STAND_WATCHING != 0 {
+            return calm && low && self.show_peek && !self.has_target && !covers;
+        }
+        !calm && !self.show_peek && (self.peek_now - dt > 0.0 || self.reload_now > 0.0)
+    }
+
     /// As Soldier._holding_fire.
     fn holding(&self, time: f64, squad_cf: f64) -> bool {
         if self.mounted
@@ -778,6 +919,57 @@ impl Man {
         if ACTS_STANDING_STILL.contains(&self.act) {
             self.act = if sp > 3.2 { ACT_RUN } else { ACT_WALK };
         }
+    }
+
+    /// What he's doing at the end of his fight tick, as
+    /// Soldier._choose_act_work has it for a man who isn't crawling, nor
+    /// blown at a halt (his script asks those itself).
+    fn choose_act(&self, bits: i32, time: f64) -> i32 {
+        if self.door_wait > 0.0 {
+            return if bits & OWN_ACT_KICK != 0 {
+                ACT_KICK
+            } else {
+                ACT_IDLE
+            };
+        }
+        if self.reload_t > 0.0 {
+            return ACT_RELOAD;
+        }
+        if time - self.last_shot_t < 0.35 {
+            return ACT_SHOOT;
+        }
+        if bits & OWN_ACT_MOVING == 0 {
+            return ACT_IDLE;
+        }
+        if self.slide_t > 0.0 {
+            return ACT_SLIDE;
+        }
+        if self.vaulting {
+            return ACT_VAULT;
+        }
+        if self.speed(time) > 3.2 {
+            ACT_RUN
+        } else {
+            ACT_WALK
+        }
+    }
+
+    /// How fast he walks, as Soldier._speed (upright).
+    fn speed(&self, time: f64) -> f64 {
+        let mut s = SPEEDS[self.move_mode.clamp(0, 2) as usize];
+        if self.show_mg {
+            s *= 0.9;
+        }
+        if self.move_mode == 0 && self.posture == POST_CROUCH {
+            s *= 0.8;
+        }
+        if self.stamina < 0.35 {
+            s *= 0.65 + self.stamina;
+        }
+        if time < self.pace_until {
+            s *= self.pace;
+        }
+        s
     }
 
     /// As Soldier._fatigue_tick: rushes, sprints and dragging a man wear
@@ -976,6 +1168,408 @@ macro_rules! row_api {
     };
 }
 
+/// See SoldierBody.prone_room.
+fn prone_room(slot: usize) -> i32 {
+    let Some(me) = TABLE.with_borrow(|t| t.men[slot].me.clone()) else {
+        return -1;
+    };
+    let pose = me.get_global_transform();
+    TABLE.with_borrow_mut(|t| {
+        let m = &mut t.men[slot];
+        if let Some(p) = &m.prone_pose {
+            if m.prone_check_t > 0.0 && near_pose(&pose, p) {
+                return i32::from(m.prone_clear);
+            }
+        }
+        m.prone_ask = pose;
+        -1
+    })
+}
+
+/// See SoldierBody.prone_room_at (None: no query is held).
+fn prone_room_at(slot: usize, space: &Gd<Object>) -> Option<bool> {
+    let pose = TABLE.with_borrow(|t| t.men[slot].prone_ask);
+    let shape = pose_at(&pose, Vector3::new(0.0, 0.88, -0.1));
+    PRONE.with_borrow(|p| {
+        let p = p.as_ref()?;
+        let (space_p, q_p, o_p) = (space.obj_sys(), p.query.obj_sys(), p.overlap.obj_sys());
+        let one: i64 = 1;
+        let objs = [q_p, o_p];
+        let mut hit: sys::GDExtensionBool = 0;
+        // SAFETY: query is a PhysicsShapeQueryParameters3D and overlap a
+        // PhysicsIntersectShapeResult3D (hold_prone checked them), space
+        // the caller's PhysicsDirectSpaceState3D; each call gets its
+        // arguments in the engine's layout.
+        unsafe {
+            p.set_transform.call(
+                q_p,
+                &[&shape as *const Transform3D as sys::GDExtensionConstTypePtr],
+                std::ptr::null_mut(),
+            );
+            p.set_max.call(
+                o_p,
+                &[&one as *const i64 as sys::GDExtensionConstTypePtr],
+                std::ptr::null_mut(),
+            );
+            p.shape_into.call(
+                space_p,
+                &[
+                    &objs[0] as *const sys::GDExtensionObjectPtr as sys::GDExtensionConstTypePtr,
+                    &objs[1] as *const sys::GDExtensionObjectPtr as sys::GDExtensionConstTypePtr,
+                ],
+                &mut hit as *mut sys::GDExtensionBool as sys::GDExtensionTypePtr,
+            );
+        }
+        Some(hit == 0)
+    })
+}
+
+/// See SoldierBody.prone_room_held.
+fn prone_room_held(slot: usize, room: bool) -> bool {
+    TABLE.with_borrow_mut(|t| {
+        let m = &mut t.men[slot];
+        m.prone_pose = Some(m.prone_ask);
+        m.prone_clear = room;
+        m.prone_check_t = 0.2;
+    });
+    room
+}
+
+/// See SoldierBody.carry (`room`: prone_room; `over`: over or round a barrier
+/// he goes on as he is, up or down, see Man::keeps_cover).
+#[allow(clippy::too_many_arguments)]
+fn carry(
+    slot: usize,
+    moving: bool,
+    pinned: bool,
+    shifting: bool,
+    sector: bool,
+    dry: bool,
+    settling: bool,
+    over: bool,
+    time: f64,
+    room: impl Fn() -> i32,
+) -> i32 {
+    if settling {
+        return -1;
+    }
+    let chosen = with_squads(time, |t| {
+        let m = &t.men[slot];
+        if moving {
+            let post = if m.move_mode == 0 && m.suppression > PINS_NOBODY || pinned {
+                POST_CROUCH
+            } else {
+                POST_STAND
+            };
+            let shoot = m.move_mode == 0 && !shifting;
+            return Ok(Some((post, shoot, m.at_cover_now)));
+        }
+        let (post, shoot) = match m.show_cover_type {
+            COV_LOW if m.at_cover_now && m.show_cover_h <= 0.0 && !m.mounted => {
+                // (in the trees or a fold of ground: nothing to get behind)
+                (if pinned { POST_PRONE } else { POST_CROUCH }, true)
+            }
+            COV_LOW | COV_LEAN if m.at_cover_now => {
+                if !over {
+                    return Ok(None);
+                }
+                let post = if m.show_cover_type == COV_LEAN {
+                    POST_STAND
+                } else {
+                    over_post(m.show_cover_h, m.show_peek)
+                };
+                let low = pinned && post == POST_STAND;
+                (if low { POST_CROUCH } else { post }, m.show_peek)
+            }
+            COV_HIDE if m.at_cover_now => (POST_CROUCH, true),
+            _ => {
+                let post = if pinned {
+                    POST_PRONE
+                } else if m.suppression > 5.0 || m.sees_any || t.squad_fights(m, time)? {
+                    if m.suppression > 35.0 {
+                        POST_PRONE
+                    } else {
+                        POST_CROUCH
+                    }
+                } else if sector {
+                    if m.show_mg {
+                        POST_PRONE
+                    } else {
+                        POST_CROUCH
+                    }
+                } else {
+                    POST_STAND
+                };
+                // (pinned flat in the open, now and then he lifts his head)
+                let beat = (time + f64::from(m.eid % 13) * 0.37) % 4.0;
+                (post, !pinned || beat < 1.3)
+            }
+        };
+        Ok(Some(if m.hit_dirt_t > 0.0 {
+            (POST_PRONE, false, m.at_cover_now)
+        } else {
+            (post, shoot, m.at_cover_now)
+        }))
+    });
+    let Some((mut post, shoot, at_cover)) = chosen else {
+        return -1;
+    };
+    if post != POST_STAND && !dry {
+        return -1;
+    }
+    let mut out = if shoot { CARRY_SHOOT } else { 0 };
+    if post == POST_PRONE {
+        let backs_off = !at_cover || pinned; // (Soldier._prepare_prone)
+        match room() {
+            1 => {
+                if backs_off {
+                    out |= CARRY_PRONE_ASKED;
+                }
+            }
+            0 if !backs_off => post = POST_CROUCH,
+            _ => return -1,
+        }
+    }
+    TABLE.with_borrow(|t| {
+        let m = &t.men[slot];
+        let ground = m.at_cover_now && m.show_cover_type == COV_LOW && m.show_cover_h <= 0.0;
+        if m.show_peek && (moving || ground) {
+            out |= CARRY_DOWN;
+        }
+        if m.show_blind && moving {
+            out |= CARRY_SIGHTED;
+        }
+    });
+    out | post
+}
+
+/// Whether a man has room to lie down where he stands (Soldier._room_for_prone):
+/// as his last look had it while it holds (prone_room), else a new look. -1 if
+/// there's no query to look with yet.
+fn room_to_lie(slot: usize, space: &Gd<Object>) -> i32 {
+    match prone_room(slot) {
+        -1 => prone_room_at(slot, space).map_or(-1, |r| i32::from(prone_room_held(slot, r))),
+        held => held,
+    }
+}
+
+/// The battle as run_men's caller has it this tick.
+struct Now<'a> {
+    dt: f64,
+    time: f64,
+    /// TerrainMap.heights_rev, whether there are hills, and Water.version
+    /// (-1: no water)
+    ground_rev: i64,
+    hilly: bool,
+    water: i64,
+    /// PhysicsDirectSpaceState3D
+    space: &'a Gd<Object>,
+}
+
+/// One tick of a man standing his ground (Man::standing): what
+/// Soldier.sim_after_upkeep does for him, sum for sum, short of what only his
+/// script can do. Answers MEN_TICK with nothing changed when it's not for
+/// here at all; MEN_WEAPON when his script has to carry on from his weapon
+/// (Soldier.sim_from_weapon); MEN_WRITE with what's to be written back; or
+/// MEN_DONE.
+fn stand(slot: usize, now: &Now) -> i64 {
+    let (dt, time) = (now.dt, now.time);
+    struct Plan {
+        me: Gd<Node3D>,
+        /// which way he turns, and how fast (0: he doesn't)
+        way: Vector3,
+        rate: f64,
+        pinned: bool,
+        fight_dt: f64,
+    }
+    let plan = TABLE.with_borrow_mut(|t| {
+        let m = &t.men[slot];
+        let s = m.stand;
+        if !m.standing
+            || m.every_now == 0
+            || m.needs_script(dt)
+            || m.moving
+            || m.mounted
+            || m.hesit_t > 0.0
+            || m.vaulting
+            || (s.bits & STAND_CROWDED != 0 && m.posture_now != POST_PRONE)
+            || s.water != now.water
+            || (s.ground_rev != now.ground_rev && (now.hilly || time > s.ground_t))
+        {
+            return None;
+        }
+        let me = m.me.clone()?;
+        let from = me.get_position();
+        if from != s.at {
+            return None;
+        }
+        // which way he turns (Soldier._fight_tick_work)
+        let (mut way, mut rate) = (Vector3::ZERO, 0.0);
+        let since = time - m.last_shot_now;
+        if m.at_cover_now && m.show_cover_n != Vector3::ZERO {
+            if s.bits & STAND_CREEPS != 0 {
+                return None;
+            }
+            if since > 1.0 && m.show_cover_type != COV_LEAN {
+                if m.show_peek && m.has_target {
+                    return None; // (whether he's still a target)
+                }
+                (way, rate) = (m.show_cover_n, 5.0);
+            }
+        } else if since > 1.2 && !(m.at_cover_now && m.show_cover_type != COV_NONE) {
+            if m.has_target {
+                return None;
+            }
+            (way, rate) = (s.sector, 3.0);
+        }
+        let mut pinned = false;
+        if m.suppression > PINS_NOBODY {
+            let pin_at = t.squad_of(m).map_or(60.0, |q| q.pin_at);
+            if pin_at < 0.0 {
+                return None;
+            }
+            pinned = m.suppression >= pin_at + s.caution;
+        }
+        let m = &mut t.men[slot];
+        m.stood_from = from;
+        m.think_t -= dt;
+        let fight_dt = m.take_fight_dt(dt, m.every_now);
+        Some(Plan {
+            me,
+            way,
+            rate,
+            pinned,
+            fight_dt,
+        })
+    });
+    let Some(mut plan) = plan else {
+        return MEN_TICK;
+    };
+    let fights = plan.fight_dt > 0.0;
+    let mut down = false;
+    let mut fell = false;
+    if fights {
+        // (_settle_y_work)
+        let (mut at, floor) = TABLE.with_borrow(|t| {
+            let s = &t.men[slot].stand;
+            (s.at, s.floor)
+        });
+        let from = f64::from(at.y);
+        if from != floor {
+            at.y = (from + (floor - from) * (1.0 - (-plan.fight_dt * 8.0).exp())) as f32;
+            fell = f64::from(at.y) != from;
+            if fell {
+                plan.me.set_position(at);
+                TABLE.with_borrow_mut(|t| t.men[slot].stand.at = at);
+            }
+        }
+        // (_face)
+        let w = plan.way;
+        if plan.rate > 0.0 && w.x * w.x + w.y * w.y + w.z * w.z >= 0.0001 {
+            let mut r = plan.me.get_rotation();
+            let yaw = (-f64::from(w.x)).atan2(-f64::from(w.z));
+            let k = 1.0 - (-plan.fight_dt * plan.rate).exp();
+            r.y = lerp_angle(f64::from(r.y), yaw, k) as f32;
+            plan.me.set_rotation(r);
+        }
+        let over = TABLE.with_borrow(|t| {
+            let m = &t.men[slot];
+            m.keeps_cover(plan.fight_dt, time, plan.pinned, t.covers(m, time))
+        });
+        let carried = carry(
+            slot,
+            false,
+            plan.pinned,
+            false,
+            true,
+            true,
+            false,
+            over,
+            time,
+            || room_to_lie(slot, now.space),
+        );
+        let done = TABLE.with_borrow_mut(|t| {
+            let m = &t.men[slot];
+            let fire = m.fire_now - plan.fight_dt;
+            let post = carried & 7;
+            if carried < 0
+                || (carried & CARRY_PRONE_ASKED != 0 && m.stand.bits & STAND_PRONE_WAIT != 0)
+                || (post == POST_STAND && m.stamina < 0.3)
+                || (m.reload_now > 0.0 && m.reload_now - plan.fight_dt <= 0.0)
+            {
+                return false;
+            }
+            if carried & CARRY_SHOOT != 0
+                && m.reload_now <= 0.0
+                && m.reach >= 0.0
+                && fire <= 0.0
+                && m.suppression < 88.0
+                && (m.has_target || m.gunner || m.deploys || t.covers(m, time))
+            {
+                return false; // (his gun's ready: only his script knows what he'd fire at)
+            }
+            let m = &mut t.men[slot];
+            m.fire_now = fire;
+            if m.reload_now > 0.0 {
+                m.reload_now -= plan.fight_dt;
+            }
+            if over {
+                m.peek_now -= plan.fight_dt;
+            }
+            m.posture = post;
+            true
+        });
+        if !done {
+            TABLE.with_borrow_mut(|t| t.men[slot].rest_dt = plan.fight_dt);
+            return MEN_WEAPON;
+        }
+        down = carried & CARRY_DOWN != 0;
+    }
+    // the end of his tick (Soldier._posture_sanity, _push_own)
+    let prone = TABLE.with_borrow_mut(|t| {
+        let m = &mut t.men[slot];
+        if !fights {
+            m.posture = m.posture_now;
+        }
+        if m.posture == POST_PRONE {
+            m.prone_check_t -= dt;
+        }
+        m.posture == POST_PRONE
+    });
+    // (-1, no query held: his posture can't have been let through to here)
+    let no_room = prone && room_to_lie(slot, now.space) == 0;
+    TABLE.with_borrow_mut(|t| {
+        let m = &mut t.men[slot];
+        if no_room {
+            m.posture = POST_CROUCH;
+        }
+        m.cover_type = m.show_cover_type;
+        m.fire_t = m.fire_now;
+        m.reload_t = m.reload_now;
+        m.peek_t = m.peek_now;
+        m.last_shot_t = m.last_shot_now;
+        m.at_cover = m.at_cover_now;
+        m.peek_up = m.show_peek && !down;
+        m.blind = m.show_blind;
+        m.cover_up = m.show_cover_h > 0.0;
+        m.act = if fights {
+            m.choose_act(0, time)
+        } else {
+            m.act_now
+        };
+        let at = m.stand.at;
+        m.x = f64::from(at.x);
+        m.z = f64::from(at.z);
+        m.check_posture(dt, at, if prone { OWN_ROOM_ASKED } else { 0 });
+        if m.posture == m.posture_now && m.act == m.act_now && !down && !m.drifting && !fell {
+            return MEN_DONE;
+        }
+        m.drifting = fell;
+        let holds = m.posture | m.act << 3 | i32::from(down) << 11 | i32::from(fell) << 12;
+        MEN_WRITE | i64::from(holds) << (MEN_HOLDS - MEN_WHAT)
+    })
+}
+
 /// Frees a handle's row when the handle goes (unless the table is busy just
 /// then: the row is left unused).
 fn free_row(row: Row, men: bool) {
@@ -1035,6 +1629,18 @@ const POST_LEAN_L: i32 = 3;
 const POST_LEAN_R: i32 = 4;
 const COVER_PRONE_MAX: f64 = 0.62; // Cover.PRONE_MAX
 const COVER_KNEEL_MAX: f64 = 1.12; // Cover.KNEEL_MAX
+
+/// The posture for fighting over a barrier `h` high, up or down behind it
+/// (Soldier._over_post).
+fn over_post(h: f64, up: bool) -> i32 {
+    if h < COVER_PRONE_MAX || (h < COVER_KNEEL_MAX && !up && h < 0.8) {
+        POST_PRONE
+    } else if h < COVER_KNEEL_MAX || !up {
+        POST_CROUCH
+    } else {
+        POST_STAND
+    }
+}
 
 /// What shows of the man in this row to a man looking at him
 /// (Soldier.exposed_points, sum for sum in a Vector3's floats, its heights
@@ -1202,6 +1808,8 @@ pub struct SquadBody {
     row: Row,
     #[var(get = get_cover_fire_until, set = set_cover_fire_until)]
     cover_fire_until: PhantomVar<f64>,
+    #[var(get = get_pin_at, set = set_pin_at)]
+    pin_at: PhantomVar<f64>,
     #[var(get = get_combat_t, set = set_combat_t)]
     combat_t: PhantomVar<f64>,
     #[var(get = get_combat, set = set_combat)]
@@ -1219,6 +1827,7 @@ impl IRefCounted for SquadBody {
             base,
             row: TABLE.with_borrow_mut(|t| t.add_squad()),
             cover_fire_until: PhantomVar::default(),
+            pin_at: PhantomVar::default(),
             combat_t: PhantomVar::default(),
             combat: PhantomVar::default(),
             routed: PhantomVar::default(),
@@ -1235,6 +1844,7 @@ impl Drop for SquadBody {
 
 row_api!(SquadBody, squads, [
     cover_fire_until, get_cover_fire_until, set_cover_fire_until: f64;
+    pin_at, get_pin_at, set_pin_at: f64;
     combat_t, get_combat_t, set_combat_t: f64;
     combat, get_combat, set_combat: bool;
     routed, get_routed, set_routed: bool;
@@ -1539,6 +2149,20 @@ pub struct SoldierBody {
     doing_ent: PhantomVar<i64>,
     #[var(get = get_ammo_full, set = set_ammo_full)]
     ammo_full: PhantomVar<f64>,
+    #[var(get = get_fire_now, set = set_fire_now)]
+    fire_now: PhantomVar<f64>,
+    #[var(get = get_reload_now, set = set_reload_now)]
+    reload_now: PhantomVar<f64>,
+    #[var(get = get_peek_now, set = set_peek_now)]
+    peek_now: PhantomVar<f64>,
+    #[var(get = get_stood_from, set = set_stood_from)]
+    stood_from: PhantomVar<Vector3>,
+    #[var(get = get_deploys, set = set_deploys)]
+    deploys: PhantomVar<bool>,
+    #[var(get = get_standing, set = set_standing)]
+    standing: PhantomVar<bool>,
+    #[var(get = get_rest_dt, set = set_rest_dt)]
+    rest_dt: PhantomVar<f64>,
 }
 
 #[godot_api]
@@ -1632,6 +2256,13 @@ impl IRefCounted for SoldierBody {
             doing: PhantomVar::default(),
             doing_ent: PhantomVar::default(),
             ammo_full: PhantomVar::default(),
+            fire_now: PhantomVar::default(),
+            reload_now: PhantomVar::default(),
+            peek_now: PhantomVar::default(),
+            stood_from: PhantomVar::default(),
+            deploys: PhantomVar::default(),
+            standing: PhantomVar::default(),
+            rest_dt: PhantomVar::default(),
         }
     }
 }
@@ -1727,6 +2358,13 @@ row_api!(SoldierBody, men, [
     doing, get_doing, set_doing: i32;
     doing_ent, get_doing_ent, set_doing_ent: i64;
     ammo_full, get_ammo_full, set_ammo_full: f64;
+    fire_now, get_fire_now, set_fire_now: f64;
+    reload_now, get_reload_now, set_reload_now: f64;
+    peek_now, get_peek_now, set_peek_now: f64;
+    stood_from, get_stood_from, set_stood_from: Vector3;
+    deploys, get_deploys, set_deploys: bool;
+    standing, get_standing, set_standing: bool;
+    rest_dt, get_rest_dt, set_rest_dt: f64;
 ]
     /// His snapshot record as the host sends it from his row (what
     /// Soldier.write_state writes), for checking one against the other.
@@ -1775,21 +2413,7 @@ row_api!(SoldierBody, men, [
     /// (prone_room_at).
     #[func]
     fn prone_room(&mut self) -> i32 {
-        let slot = self.row.slot;
-        let Some(me) = TABLE.with_borrow(|t| t.men[slot].me.clone()) else {
-            return -1;
-        };
-        let pose = me.get_global_transform();
-        TABLE.with_borrow_mut(|t| {
-            let m = &mut t.men[slot];
-            if let Some(p) = &m.prone_pose {
-                if m.prone_check_t > 0.0 && near_pose(&pose, p) {
-                    return i32::from(m.prone_clear);
-                }
-            }
-            m.prone_ask = pose;
-            -1
-        })
+        prone_room(self.row.slot)
     }
 
     /// The look prone_room asked for, in `space` (his world's
@@ -1798,57 +2422,14 @@ row_api!(SoldierBody, men, [
     /// he stands; true if it touches no cover (false if no query is held).
     #[func]
     fn prone_room_at(&mut self, space: Gd<Object>) -> bool {
-        let slot = self.row.slot;
-        let pose = TABLE.with_borrow(|t| t.men[slot].prone_ask);
-        let shape = pose_at(&pose, Vector3::new(0.0, 0.88, -0.1));
-        PRONE.with_borrow(|p| {
-            let Some(p) = p.as_ref() else {
-                return false;
-            };
-            let (space_p, q_p, o_p) = (space.obj_sys(), p.query.obj_sys(), p.overlap.obj_sys());
-            let one: i64 = 1;
-            let objs = [q_p, o_p];
-            let mut hit: sys::GDExtensionBool = 0;
-            // SAFETY: query is a PhysicsShapeQueryParameters3D and overlap a
-            // PhysicsIntersectShapeResult3D (hold_prone checked them), space
-            // the caller's PhysicsDirectSpaceState3D; each call gets its
-            // arguments in the engine's layout.
-            unsafe {
-                p.set_transform.call(
-                    q_p,
-                    &[&shape as *const Transform3D as sys::GDExtensionConstTypePtr],
-                    std::ptr::null_mut(),
-                );
-                p.set_max.call(
-                    o_p,
-                    &[&one as *const i64 as sys::GDExtensionConstTypePtr],
-                    std::ptr::null_mut(),
-                );
-                p.shape_into.call(
-                    space_p,
-                    &[
-                        &objs[0] as *const sys::GDExtensionObjectPtr as sys::GDExtensionConstTypePtr,
-                        &objs[1] as *const sys::GDExtensionObjectPtr as sys::GDExtensionConstTypePtr,
-                    ],
-                    &mut hit as *mut sys::GDExtensionBool as sys::GDExtensionTypePtr,
-                );
-            }
-            hit == 0
-        })
+        prone_room_at(self.row.slot, &space).unwrap_or(false)
     }
 
     /// Keeps the look prone_room asked for (whether there was `room`) for
     /// 0.2 s, from where he stood; answers `room`.
     #[func]
     fn prone_room_held(&mut self, room: bool) -> bool {
-        let slot = self.row.slot;
-        TABLE.with_borrow_mut(|t| {
-            let m = &mut t.men[slot];
-            m.prone_pose = Some(m.prone_ask);
-            m.prone_clear = room;
-            m.prone_check_t = 0.2;
-        });
-        room
+        prone_room_held(self.row.slot, room)
     }
 
     /// The query every man's look for room to lie down asks (its box and
@@ -1891,7 +2472,8 @@ row_api!(SoldierBody, men, [
     /// `bits` packs at_cover, peek_up, vaulting, proning, blind and cover_up
     /// (OWN_*), and `pos` is where he stands. With OWN_END (at the end of his
     /// tick, `dt` its time) his posture is checked against how fast he went
-    /// (Man::check_posture): the result is his posture and act as they must
+    /// (Man::check_posture), after what he's doing is worked out if OWN_ACT
+    /// asks for it (Man::choose_act, `time` the battle's clock): the result is his posture and act as they must
     /// be (posture | act << 8), or -1 when they stand.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -1900,15 +2482,13 @@ row_api!(SoldierBody, men, [
         posture: i32,
         cover_type: i32,
         cover_mat: i32,
-        peek_t: f64,
-        fire_t: f64,
-        reload_t: f64,
         door_wait: f64,
         last_shot_t: f64,
         pos: Vector3,
         act: i32,
         bits: i32,
         dt: f64,
+        time: f64,
     ) -> i32 {
         let slot = self.row.slot;
         TABLE.with_borrow_mut(|t| {
@@ -1916,9 +2496,9 @@ row_api!(SoldierBody, men, [
             m.posture = posture;
             m.cover_type = cover_type;
             m.cover_mat = cover_mat;
-            m.peek_t = peek_t;
-            m.fire_t = fire_t;
-            m.reload_t = reload_t;
+            m.peek_t = m.peek_now;
+            m.fire_t = m.fire_now;
+            m.reload_t = m.reload_now;
             m.door_wait = door_wait;
             m.last_shot_t = last_shot_t;
             m.act = act;
@@ -1933,6 +2513,12 @@ row_api!(SoldierBody, men, [
             if bits & OWN_END == 0 {
                 return -1;
             }
+            if bits & OWN_ACT != 0 {
+                m.act = m.choose_act(bits, time);
+            }
+            m.drifting = bits & OWN_DRIFTING != 0;
+            m.standing = m.may_stand;
+            m.may_stand = false;
             m.check_posture(dt, pos, bits);
             if m.posture == posture && m.act == act {
                 -1
@@ -1940,6 +2526,41 @@ row_api!(SoldierBody, men, [
                 m.posture | m.act << 8
             }
         })
+    }
+
+    /// How he carries himself this fight tick, and whether he could fire
+    /// from it: the choices Soldier._weapon_tick_work makes for a man on no
+    /// stance order, no gun post and not heading for cover, sum for sum.
+    /// `moving` he's on the move, `pinned` the fire about him pins him,
+    /// `shifting` along a wall, `sector` he has one to watch, `dry` there is
+    /// no water underfoot, `settling` he's backing off or settling into
+    /// prone. Answers his posture and CARRY_* bits, or -1 when only the
+    /// script can tell (over or round a barrier, water, a new look for room
+    /// to lie down), with nothing changed.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn carry(
+        &mut self,
+        moving: bool,
+        pinned: bool,
+        shifting: bool,
+        sector: bool,
+        dry: bool,
+        settling: bool,
+        time: f64,
+    ) -> i32 {
+        let slot = self.row.slot;
+        carry(slot, moving, pinned, shifting, sector, dry, settling, false, time, || prone_room(slot))
+    }
+
+    /// The pace his squad asks of him, until `until` (Soldier.set_pace).
+    #[func]
+    fn set_pace(&mut self, pace: f64, until: f64) {
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[self.row.slot];
+            m.pace = pace;
+            m.pace_until = until;
+        });
     }
 
     /// The ground every man's walk() reads from now on (World.bind_ground).
@@ -2350,36 +2971,33 @@ row_api!(SoldierBody, men, [
     }
 
     /// Every man's upkeep for this tick, in order, before any man's
-    /// GDScript tick (slots: the men's rows, from slot()): for each, bit 1
-    /// his GDScript tick runs, bit 2 his "doing" label is due.
+    /// GDScript tick (slots: the men's rows, from slot()). What each has due
+    /// is kept in his row for run_men.
     #[func]
-    fn upkeep_all(slots: PackedInt32Array, dt: f64, time: f64) -> PackedByteArray {
-        let slots = slots.as_slice();
-        let mut out = PackedByteArray::new();
-        out.resize(slots.len());
-        let o = out.as_mut_slice();
+    fn upkeep_all(slots: PackedInt32Array, dt: f64, time: f64) {
+        let slots: Vec<usize> = slots.as_slice().iter().map(|&s| s as usize).collect();
         let mut k = 0;
         let mut kept = false; // man k's upkeep is done, his settling is not
         while k < slots.len() {
             // the men in turn, till one needs his squad to ask itself
             let ask = TABLE.with_borrow_mut(|t| {
                 while k < slots.len() {
-                    let slot = slots[k] as usize;
+                    let slot = slots[k];
                     if !kept {
                         let m = &mut t.men[slot];
                         if m.frozen {
-                            o[k] = RUN;
+                            m.due = RUN;
                             k += 1;
                             continue;
                         }
-                        o[k] = m.upkeep(dt, time);
+                        m.due = m.upkeep(dt, time);
                         kept = true;
                     }
                     match t.settle(slot, dt, time) {
                         Err(sq) => return Some(sq),
                         Ok(settled) => {
                             if !settled {
-                                o[k] |= RUN;
+                                t.men[slot].due |= RUN;
                                 t.run(slot, dt);
                             }
                             kept = false;
@@ -2394,7 +3012,97 @@ row_api!(SoldierBody, men, [
                 None => break,
             }
         }
-        out
+        PASS.set(slots);
+    }
+
+    /// Runs the ticks of the men upkeep_all was given, in their order from
+    /// the one at `from`, as far as they can run here (stand), to the first
+    /// who needs his script: the answer is his place in the list and what's
+    /// to be done for him (MEN_*), or MEN_DONE past the last. The caller does
+    /// it and asks again from the man after him (after MEN_DOING, from the
+    /// same man). `ground_rev` is TerrainMap.heights_rev, `hilly` whether it
+    /// has any hills, `water` Water.version (-1: none), `space` the world's
+    /// PhysicsDirectSpaceState3D.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn run_men(
+        from: i64,
+        dt: f64,
+        time: f64,
+        ground_rev: i64,
+        hilly: bool,
+        water: i64,
+        space: Gd<Object>,
+    ) -> i64 {
+        let now = Now {
+            dt,
+            time,
+            ground_rev,
+            hilly,
+            water,
+            space: &space,
+        };
+        let mut k = from as usize;
+        loop {
+            let Some(slot) = PASS.with_borrow(|p| p.get(k).copied()) else {
+                return MEN_DONE << MEN_WHAT;
+            };
+            let what = TABLE.with_borrow_mut(|t| {
+                let m = &mut t.men[slot];
+                if m.gone {
+                    MEN_DONE
+                } else if m.due & DOING_DUE != 0 {
+                    m.due &= !DOING_DUE;
+                    MEN_DOING
+                } else if m.due & RUN != 0 {
+                    MEN_TICK
+                } else if m.drifting {
+                    // (settled: he stands where he stood)
+                    m.drifting = false;
+                    let holds = m.posture_now | m.act_now << 3;
+                    MEN_WRITE | i64::from(holds) << (MEN_HOLDS - MEN_WHAT)
+                } else {
+                    MEN_DONE
+                }
+            });
+            let what = if what == MEN_TICK { stand(slot, &now) } else { what };
+            if what != MEN_DONE {
+                return k as i64 | what << MEN_WHAT;
+            }
+            k += 1;
+        }
+    }
+
+    /// He's at a halt on a war footing, standing where `at` says on dry
+    /// ground: from the end of this tick his ticks can run here, till
+    /// something changes (see Stand, whose fields these are, and stand).
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn may_stand(
+        &mut self,
+        at: Vector3,
+        floor: f64,
+        sector: Vector3,
+        caution: f64,
+        ground_rev: i64,
+        ground_t: f64,
+        water: i64,
+        bits: i32,
+    ) {
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[self.row.slot];
+            m.may_stand = true;
+            m.stand = Stand {
+                at,
+                floor,
+                sector,
+                caution,
+                ground_rev,
+                ground_t,
+                water,
+                bits,
+            };
+        });
     }
 );
 

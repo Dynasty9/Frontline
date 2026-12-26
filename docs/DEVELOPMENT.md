@@ -238,6 +238,7 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`game/bots/bot_api.gd`](../scripts/game/bots/bot_api.gd) | Commands from external programs during a live battle |
 | [`game/bots/bot_view.gd`](../scripts/game/bots/bot_view.gd) | The battle information and orders available to a bot |
 | [`game/player/commander_body.gd`](../scripts/game/player/commander_body.gd) | Commander movement and rifle controls. See `commander_view.gd` for the camera, `pilot.gd` for leaving an aircraft and `game/combat/paradrop.gd` for the descent |
+| [`game/player/gunplay.gd`](../scripts/game/player/gunplay.gd) | How the rifle handles in the player's hands: rate of fire, aim time, recoil, hip-fire spread and what a round hits |
 | [`game/player/director.gd`](../scripts/game/player/director.gd) | Observer camera and time controls |
 | [`game/player/co_command.gd`](../scripts/game/player/co_command.gd) | Team-only sharing of views, cursors, selections, pings, sketches and planned orders |
 | [`game/rendering/bevel_mesh.gd`](../scripts/game/rendering/bevel_mesh.gd) | Chamfered boxes for models built from parts |

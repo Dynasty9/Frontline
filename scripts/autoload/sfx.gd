@@ -268,6 +268,20 @@ func _recipes() -> Array:
 		["land", SynthBattle.step.bind(1.0)],
 		["mag_out", SynthBattle.mag.bind(false)],
 		["mag_in", SynthBattle.mag.bind(true)],
+		# his own rifle as he hears it, his cheek on the stock (own_shot)
+		["own_m4_0", SynthBattle.gun.bind(0.3, 1.0, 1500.0, 0.9)],
+		["own_m4_1", SynthBattle.gun.bind(0.3, 1.0, 1400.0, 0.9)],
+		["own_m4_2", SynthBattle.gun.bind(0.3, 1.0, 1600.0, 0.9)],
+		["own_ak_0", SynthBattle.gun.bind(0.34, 1.0, 1000.0, 1.1)],
+		["own_ak_1", SynthBattle.gun.bind(0.34, 1.0, 950.0, 1.1)],
+		["own_ak_2", SynthBattle.gun.bind(0.34, 1.0, 1050.0, 1.1)],
+		["own_action", SynthBattle.mag.bind(true)],
+		["own_tail", SynthBattle.far_gun],
+		["brass", SynthBattle.grenade_bounce],
+		# and the marks on his glass: a round that found a man, his head, and the one that put him down
+		["hit_mark", SynthUi.hit_mark.bind(1.0, 0.0)],
+		["hit_mark_head", SynthUi.hit_mark.bind(1.45, 0.0)],
+		["hit_mark_kill", SynthUi.hit_mark.bind(0.8, 1.0)],
 	]
 
 
@@ -547,6 +561,52 @@ func _far_now(sound: AudioStream, vol_db: float, pitch: float, dist: float, bus:
 	p.stream = sound
 	p.volume_db = vol_db - clampf(dist / 25.0, 0.0, 14.0)
 	p.pitch_scale = pitch * randf_range(0.95, 1.05)
+	p.play()
+
+
+var _own_pool: Array[AudioStreamPlayer] = []
+var _own_i := 0
+var _own_tail: AudioStreamPlayer
+var _own_take := 0
+
+
+## A round from the rifle in the player's own hands (CommanderView): not a
+## sound somewhere on the map but the crack and the thump of it right at his
+## ear, the action slamming under it, and the report rolling away once he lets
+## up. No two rounds running are the same take. `cart`: the cartridge it fires;
+## `low` 0 to 1: how near the magazine is to empty, which he hears coming: the
+## action rings out more as the last rounds go.
+func own_shot(cart: String, low: float) -> void:
+	if not enabled:
+		return
+	if _own_pool.is_empty():
+		for i in 10:
+			_own_pool.append(_own_player())
+		_own_tail = _own_player()
+	_own_take = (_own_take + 1 + randi() % 2) % 3
+	var gun := ("own_ak_%d" if cart == "7.62x39" else "own_m4_%d") % _own_take
+	_own_play(gun, -5.0, randf_range(0.97, 1.03))
+	_own_play("own_action", lerpf(-22.0, -9.0, low), lerpf(1.0, 1.12, low) * randf_range(0.97, 1.03))
+	_own_tail.stream = stream("own_tail")
+	_own_tail.volume_db = -13.0
+	_own_tail.pitch_scale = randf_range(0.94, 1.06)
+	_own_tail.play()
+	duck(4.0)
+
+
+func _own_player() -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.bus = &"Effects"
+	add_child(p)
+	return p
+
+
+func _own_play(sname: String, vol_db: float, pitch: float) -> void:
+	var p := _own_pool[_own_i]
+	_own_i = (_own_i + 1) % _own_pool.size()
+	p.stream = stream(sname)
+	p.volume_db = vol_db
+	p.pitch_scale = pitch
 	p.play()
 
 

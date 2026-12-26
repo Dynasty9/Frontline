@@ -359,19 +359,22 @@ func sees_structure(eye: Vector3, st: Entity) -> bool:
 
 # --- shooting ------------------------------------------------------------------------
 
-## `aimed`: a player's own shot, his sights on what he means to hit and the
-## round's fall already in where he held (CommanderBody.sight traces it), so
-## the range tells against him only as it would a man at a rifle range, not
-## as it does a soldier snapping off rounds in a firefight.
-func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w: Dictionary, accm := 1.0, aimed := false) -> void:
+## `zone`: above nothing it's a player's own shot, its way and what it meets
+## already traced (CommanderBody.fire_sight): it goes to `aim`, no dice, and
+## strikes `zone` times as hard (more in the head, Gunplay.HEAD).
+func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w: Dictionary, accm := 1.0, zone := 0.0) -> void:
 	var dist := muzzle.distance_to(aim)
 	var hit := false
 	var cart := Ballistics.of(w)
-	if tgt:
+	var aimed := zone > 0.0
+	if aimed:
+		# laid by a player's own hand, its way already traced (CommanderBody.fire_sight):
+		# no dice, it goes exactly there
+		hit = tgt != null
+	elif tgt:
 		var p: float = float(w.acc) * accm
-		var reach: float = maxf(float(w.range), float(cart[4])) if aimed and not cart.is_empty() else float(w.range)
-		p *= clampf(1.25 - dist / reach, 0.1, 1.0)
-		if not aimed and not w.get("aa", false):
+		p *= clampf(1.25 - dist / float(w.range), 0.1, 1.0)
+		if not w.get("aa", false):
 			# set his sights or held over for a range he guessed: far enough
 			# out, the round falls short of a man or sails over him (a flak
 			# gun's radar ranges its mark for it)
@@ -396,7 +399,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			hit = false
 	var dir := (aim - muzzle).normalized()
 	var end := aim
-	if not hit:
+	if not hit and not aimed:
 		var side := dir.cross(Vector3.UP).normalized()
 		var mr := world.rng.randf_range(0.5, 2.0) * (0.6 + dist / 60.0)
 		end = aim + side * world.rng.randf_range(-1.0, 1.0) * mr + Vector3.UP * world.rng.randf_range(-0.5, 0.9) * mr * 0.6
@@ -448,7 +451,9 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 	if hit:
 		if tgt is Soldier:
 			var dmg := float(w.dmg) * world.rng.randf_range(0.8, 1.2) * dmg_k * Ballistics.dmg_k(cart, dist)
-			if world.rng.randf() < 0.08:
+			if aimed:
+				dmg = float(w.dmg) * zone * dmg_k * Ballistics.dmg_k(cart, dist)
+			elif world.rng.randf() < 0.08:
 				dmg *= 2.5
 			(tgt as Soldier).take_damage(dmg, shooter, dir, "bullet")
 			impact = 2

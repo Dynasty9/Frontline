@@ -88,9 +88,7 @@ func add_structure(w: World, kind: String, side: int) -> Structure:
 
 
 func check_nav_dirty() -> void:
-	var grid := AStarGrid2D.new()
-	grid.region = Rect2i(0, 0, MapDims.N, MapDims.N)
-	grid.update()
+	var grid := NavRaster.new(MapDims.N)
 	var nav := HNav.new(grid, false)
 	# Only exercise invalidation; graph construction is covered by game runs.
 	nav.built = true
