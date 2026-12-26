@@ -1088,6 +1088,7 @@ func _single_player(side := 0) -> void:
 		return
 	Net.set_setting("ai_fill", true)
 	Net.set_setting("ai_difficulty", _ai_level())
+	Net.set_setting("map", _map_key)
 	Net.start_game()
 
 
@@ -1107,6 +1108,7 @@ func _observe() -> void:
 		return
 	Net.set_setting("ai_fill", true)
 	Net.set_setting("ai_difficulty", _ai_level())
+	Net.set_setting("map", _map_key)
 	Net.start_game()
 
 
