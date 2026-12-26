@@ -1,5 +1,3 @@
-WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #2, invalid UID: 'uid://ds5m7tii0oh4' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_1.png'.
-     at: open (core/io/resource_format_binary.cpp:1014)
      GDScript backtrace (most recent call first):
          [0] scene (res://scripts/autoload/infantry_assets.gd:40)
          [1] build (res://scripts/game/soldiers/mocap_character.gd:37)
@@ -36,5 +34,7 @@ FINAL t=62 ents=10 | Coalition { "ALIVE": 3 } own={ "ai": 3 } veh=1 sup=1910 inc
 REPORT AI Commander(Coalition) kills=0 downs=0 veh=0/0 lost=0 shots=0 hits=0 val=0/0 spent=90 fielded=0 built=1 caps=0 towns=0 pris=0 rating=50
    Coalition kills=0 lost=0 veh=0/0 bld=0/0 val=0/0 delivered=0
    Rebels kills=0 lost=0 veh=0/0 bld=0/0 val=0/0 delivered=0
-WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).
+WARNING: 3 ObjectDB instances were leaked at exit (run with `--verbose` for details).
    at: cleanup (core/object/object.cpp:2609)
+ERROR: 1 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

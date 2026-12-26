@@ -1,9 +1,7 @@
-         [0] scene (res://scripts/autoload/infantry_assets.gd:40)
-         [1] build (res://scripts/game/soldiers/mocap_character.gd:37)
          [2] build_source (res://scripts/game/soldiers/skinned_rifleman.gd:145)
          [3] build (res://scripts/game/soldiers/skinned_rifleman.gd:136)
-         [4] _view_warm_up (res://scripts/game/core/world.gd:1937)
-         [5] _warm_frame (res://scripts/game/core/world.gd:1965)
+         [4] _view_warm_up (res://scripts/game/core/world.gd:1941)
+         [5] _warm_frame (res://scripts/game/core/world.gd:1969)
 WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #4, invalid UID: 'uid://judl7cy4vhw7' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_8.png'.
      at: open (core/io/resource_format_binary.cpp:1014)
      GDScript backtrace (most recent call first):
@@ -11,8 +9,8 @@ WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #4, in
          [1] build (res://scripts/game/soldiers/mocap_character.gd:37)
          [2] build_source (res://scripts/game/soldiers/skinned_rifleman.gd:145)
          [3] build (res://scripts/game/soldiers/skinned_rifleman.gd:136)
-         [4] _view_warm_up (res://scripts/game/core/world.gd:1937)
-         [5] _warm_frame (res://scripts/game/core/world.gd:1965)
+         [4] _view_warm_up (res://scripts/game/core/world.gd:1941)
+         [5] _warm_frame (res://scripts/game/core/world.gd:1969)
 screenshot saved /Users/alex/fl-scans/guides/review/field/out/bank-after.png
 FINAL t=10 ents=24 | Coalition { "ALIVE": 11 } own={ "ai": 11 } veh=0 sup=2000 inc=0/min fobs=2 towns=0 bld={ "fob": 2, "barracks": 1 } mor=78,78,78 | Rebels { "ALIVE": 6 } own={ "ai": 6 } veh=0 sup=2000 inc=0/min fobs=1 towns=0 bld={ "fob": 1 } mor=72
    events={ "native_riflemen": 3, "march_wedge": 16, "ai_bridge_rig": 1, "bridge_charging": 1, "path_wait": 1 }
@@ -36,5 +34,7 @@ FINAL t=10 ents=24 | Coalition { "ALIVE": 11 } own={ "ai": 11 } veh=0 sup=2000 i
  AIR mist=0.00 rain=0.00 dust=0.035 smoke=0.000 plumes=0 trails=0 lights=0/0
 REPORT Coalition kills=0 lost=0 veh=0/0 bld=0/0 val=0/0 delivered=0
    Rebels kills=0 lost=0 veh=0/0 bld=0/0 val=0/0 delivered=0
-WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
    at: cleanup (core/object/object.cpp:2609)
+ERROR: 3 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

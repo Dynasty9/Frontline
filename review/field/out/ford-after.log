@@ -5,8 +5,8 @@ WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #2, in
          [1] build (res://scripts/game/soldiers/mocap_character.gd:37)
          [2] build_source (res://scripts/game/soldiers/skinned_rifleman.gd:145)
          [3] build (res://scripts/game/soldiers/skinned_rifleman.gd:136)
-         [4] _view_warm_up (res://scripts/game/core/world.gd:1937)
-         [5] _warm_frame (res://scripts/game/core/world.gd:1965)
+         [4] _view_warm_up (res://scripts/game/core/world.gd:1941)
+         [5] _warm_frame (res://scripts/game/core/world.gd:1969)
 WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #3, invalid UID: 'uid://j541devql4sh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_2.png'.
      at: open (core/io/resource_format_binary.cpp:1014)
      GDScript backtrace (most recent call first):
@@ -14,8 +14,8 @@ WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #3, in
          [1] build (res://scripts/game/soldiers/mocap_character.gd:37)
          [2] build_source (res://scripts/game/soldiers/skinned_rifleman.gd:145)
          [3] build (res://scripts/game/soldiers/skinned_rifleman.gd:136)
-         [4] _view_warm_up (res://scripts/game/core/world.gd:1937)
-         [5] _warm_frame (res://scripts/game/core/world.gd:1965)
+         [4] _view_warm_up (res://scripts/game/core/world.gd:1941)
+         [5] _warm_frame (res://scripts/game/core/world.gd:1969)
 WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #4, invalid UID: 'uid://judl7cy4vhw7' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_8.png'.
      at: open (core/io/resource_format_binary.cpp:1014)
      GDScript backtrace (most recent call first):
@@ -23,8 +23,8 @@ WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #4, in
          [1] build (res://scripts/game/soldiers/mocap_character.gd:37)
          [2] build_source (res://scripts/game/soldiers/skinned_rifleman.gd:145)
          [3] build (res://scripts/game/soldiers/skinned_rifleman.gd:136)
-         [4] _view_warm_up (res://scripts/game/core/world.gd:1937)
-         [5] _warm_frame (res://scripts/game/core/world.gd:1965)
+         [4] _view_warm_up (res://scripts/game/core/world.gd:1941)
+         [5] _warm_frame (res://scripts/game/core/world.gd:1969)
 screenshot saved /Users/alex/fl-scans/guides/review/field/out/ford-after.png
 FINAL t=62 ents=10 | Coalition { "ALIVE": 3 } own={ "ai": 3 } veh=1 sup=1910 inc=0/min fobs=2 towns=0 bld={ "fob": 2 } mor=78 | Rebels {  } own={  } veh=0 sup=2000 inc=0/min fobs=1 towns=0 bld={ "fob": 1 } mor=
    events={ "native_riflemen": 2, "banter": 1, "built": 1, "built_stone_ford": 1, "ford_paved": 1, "path_wait": 3 }

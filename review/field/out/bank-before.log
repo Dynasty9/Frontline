@@ -34,7 +34,7 @@ FINAL t=10 ents=24 | Coalition { "ALIVE": 11 } own={ "ai": 11 } veh=0 sup=2000 i
  AIR mist=0.00 rain=0.00 dust=0.035 smoke=0.000 plumes=0 trails=0 lights=0/0
 REPORT Coalition kills=0 lost=0 veh=0/0 bld=0/0 val=0/0 delivered=0
    Rebels kills=0 lost=0 veh=0/0 bld=0/0 val=0/0 delivered=0
-WARNING: 13 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
    at: cleanup (core/object/object.cpp:2609)
-ERROR: 5 resources still in use at exit (run with --verbose for details).
+ERROR: 3 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:822)
