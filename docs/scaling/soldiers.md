@@ -118,3 +118,20 @@ A man at a halt picks the way he watches at every look round (`_sector_dir`: tow
 threats his squad knows of, spread by where he stands in it). `SoldierBody.sector` works it out
 in one call. The script still asks the squad for the threats. Four paired runs against main
 before stage 3: 8.24 to 6.40, so 0.03 or so more than stage 3 alone, within what the runs can tell apart.
+
+## Stage 4: the look round, and the dead (26 December 2026)
+
+What a look round and a decision cost, us each, about 50 men a tick: the search for enemies 22 (physics
+rays, already native), getting ready for it 5, what follows it 4.5, room to the next man 2.4,
+a dozen checks for things to react to or use (grenades, shells, drones, a man at arm's reach, ammunition,
+a house to clear, his special weapons) 17, his cover 3 (110 for the two a tick who look for new cover), where he
+watches 8.
+
+- `Soldier.nothing_on` answers that dozen in one go, for two looks in three, by their clocks and counts.
+  A shot is nearly always in flight somewhere, so it asks for grenades near him, not for any round at all.
+- `_sector_dir_work` hands his body the squad's briefing while it holds, without asking the squad.
+- A dead man who has settled where he lies runs no script (`Man::lies`) till something moves him, the
+  ground changes, or his body is due to go. 27 calls a tick become 7.
+
+Three paired runs against main after stage 2, soldiers' ms a tick, median, stage 3 included: 6.94 to 6.21;
+the whole tick 10.4 to 9.7. All nine battles are identical. Tests: the last two in `native_carry.gd`.
