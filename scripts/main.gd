@@ -649,6 +649,11 @@ func _curtain(mode: String) -> Curtain:
 ## gives way to the menu.
 func _intro() -> void:
 	var cur := _curtain("intro")
+	# The opaque title already draws the same moving map. Bring the menu's
+	# copy back for the fade, or if the title was dismissed another way.
+	var backdrop: Control = menu.backdrop if menu else null
+	if backdrop:
+		backdrop.hide()
 	# --intro-at=SECONDS (with --curtain): hold the title at that moment (screenshots;
 	# 0 is the boot splash, which is rendered this way)
 	if args.has("intro-at"):
@@ -656,6 +661,8 @@ func _intro() -> void:
 		TopoBackdrop.hold(cur.hold_at)
 	while is_instance_valid(cur) and not cur.title_done():
 		await get_tree().process_frame
+	if is_instance_valid(backdrop):
+		backdrop.show()
 	if is_instance_valid(cur):
 		if menu:
 			menu.arrive()
