@@ -285,6 +285,19 @@ func two_finger(delta: Vector2, at: Vector2, turn := false) -> void:
 	_apply()
 
 
+## Turns and tilts the view as a middle-mouse drag of `px` pixels does (the
+## trackpad tools' view dial, for a Mac with no middle button or Option key).
+func turn_tilt(px: Vector2) -> void:
+	leave_mount()
+	_gliding = false
+	_zoom_anchor = Vector3.INF
+	user_moved = true
+	stop_shadow()
+	yaw -= px.x * 0.006
+	tilt = clampf(tilt - px.y * 0.15, TILT_MIN, TILT_MAX)
+	_apply()
+
+
 ## Zooms by a factor (below 1 in), toward a point on the screen when there is one.
 func zoom_by(mult: float, at := Vector2(-1, -1)) -> void:
 	leave_mount()
@@ -781,8 +794,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif ev is InputEventMagnifyGesture:
 		var mg := ev as InputEventMagnifyGesture
 		pinch(mg.factor, mg.position)
-	elif ev is InputEventPanGesture and not (ev as InputEventPanGesture).shift_pressed:
-		# (Shift and two fingers turn what's being placed, as Shift and the wheel do)
+	elif ev is InputEventPanGesture and not (ev as InputEventPanGesture).shift_pressed \
+			and not (world != null and world.input != null and world.input.pan_is_mine(ev as InputEventPanGesture)):
+		# (Shift and two fingers turn what's being placed, as Shift and the wheel
+		# do; so does the trackpad tools' Shift, latched on)
 		var pg := ev as InputEventPanGesture
 		two_finger(pg.delta, pg.position, pg.alt_pressed)
 

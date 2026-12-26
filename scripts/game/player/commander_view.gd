@@ -47,6 +47,7 @@ var hands: CommanderHands
 var test_hold := {}
 ## The controls card (the help key).
 var card := false
+var pad := TrackpadStick.new()  # two fingers walk him, a hard pinch in goes back to the map
 ## How he means to hold himself (`Soldier.Post`): the crouch and prone keys
 ## toggle it, the sprint key stands him up.
 var stance := Soldier.Post.STAND
@@ -107,6 +108,7 @@ func enter(soldier: Soldier) -> void:
 	view_i = 0
 	test_hold = {}
 	card = false
+	pad.reset()
 	stance = Soldier.Post.STAND
 	ads = 0.0
 	_ads_t = 0.0
@@ -218,8 +220,9 @@ func _read() -> void:
 		return
 	if _typing():
 		return
-	c.throttle = _axis("foot_fwd", "foot_back")
-	c.strafe = _axis("foot_right", "foot_left")
+	pad.tick(get_process_delta_time())
+	c.throttle = clampf(_axis("foot_fwd", "foot_back") + pad.throttle, -1.0, 1.0)
+	c.strafe = clampf(_axis("foot_right", "foot_left") + pad.steer, -1.0, 1.0)
 	_crouch_held = Keys.held("foot_crouch_hold")
 	var shift := Keys.held("foot_sprint")
 	if not shift:
@@ -262,6 +265,17 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion:
 		var rel := (ev as InputEventMouseMotion).relative * PilotView.look_per_pixel(world.cam.cam.fov)
 		look(-rel.x, -rel.y)
+		return
+	if ev is InputEventMagnifyGesture:
+		# the fingers drawn hard together: back to the map, as Esc does
+		if pad.pinch((ev as InputEventMagnifyGesture).factor) == TrackpadStick.LEAVE:
+			pilot.release()
+		get_viewport().set_input_as_handled()
+		return
+	if ev is InputEventPanGesture:
+		if TrackpadStick.on():
+			pad.slide((ev as InputEventPanGesture).delta)
+		get_viewport().set_input_as_handled()
 		return
 	if not ev.is_pressed() or ev.is_echo() or _typing():
 		return

@@ -14,6 +14,12 @@ var lmb := false
 var place_kind := ""
 var place_yaw := 0.0
 var _place_turn := 0.0  # Shift + two fingers on a trackpad, gathered into whole steps
+var _rounds_turn := 0.0  # the same while aiming a fire mission, for the rounds
+## The trackpad tools' stand-ins for Shift and Option (Alt), for a Mac played
+## with no keyboard (HudTrackpad): while one is on, every click is read as if
+## that key were held with it. They stay on until clicked off again.
+var shift_latch := false
+var alt_latch := false
 var ghost: MeshInstance3D
 var build_grid: MeshInstance3D  # the 1 m build grid shown round the cursor while placing
 const GRID_SHADER := """
@@ -162,6 +168,33 @@ func _mouse() -> Vector2:
 	return get_viewport().get_mouse_position()
 
 
+## Whether a click (or a scroll) comes with Shift: held, or latched on by the trackpad tools.
+func with_shift(ev: InputEventWithModifiers) -> bool:
+	return ev.shift_pressed or shift_latch
+
+
+## Whether a click comes with Option (Alt): held, or latched on.
+func with_alt(ev: InputEventWithModifiers) -> bool:
+	return ev.alt_pressed or alt_latch
+
+
+## Whether Shift is down now, or latched on.
+func shift_held() -> bool:
+	return shift_latch or Input.is_key_pressed(KEY_SHIFT)
+
+
+## Whether Option (Alt) is down now, or latched on.
+func alt_held() -> bool:
+	return alt_latch or Input.is_key_pressed(KEY_ALT)
+
+
+## Whether two fingers on a trackpad are turning what's being placed or
+## setting a fire mission's rounds (Shift, held or latched), so the camera
+## should leave them alone.
+func pan_is_mine(ev: InputEventPanGesture) -> bool:
+	return with_shift(ev) and (place_kind != "" or aiming_fire_mission())
+
+
 # --- input -------------------------------------------------------------------------
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -185,7 +218,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 						var gp := world.cam.ground_point(mb.position)
 						place_a = TrenchNet.snap_pos(gp)
 						return
-					_confirm_place(mb.shift_pressed)
+					_confirm_place(with_shift(mb))
 					return
 				if ability.begins_with("support:") or ability.begins_with("demo:") or FM_ABILITIES.has(ability):
 					ab_drag = true
@@ -199,7 +232,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 					_begin_order(mb, true)
 					return
 				# Alt+click pings (Alt+click on one of your allied men still picks him out)
-				if mb.alt_pressed and not _alt_picks(mb.position):
+				if with_alt(mb) and not _alt_picks(mb.position):
 					pinging = true
 					ping_at = mb.position
 					_ping_by_key = false
@@ -223,22 +256,22 @@ func _unhandled_input(ev: InputEvent) -> void:
 			elif place_drag:
 				place_drag = false
 				if line_items.size() >= 2:
-					PlayerPlacing.confirm_line(self, mb.shift_pressed)
+					PlayerPlacing.confirm_line(self, with_shift(mb))
 				else:
-					_confirm_place(mb.shift_pressed)
+					_confirm_place(with_shift(mb))
 				PlayerPlacing.clear_line(self)
 			elif lmb:
 				lmb = false
 				if dragging:
-					_box_select(drag_start, mb.position, mb.shift_pressed)
+					_box_select(drag_start, mb.position, with_shift(mb))
 				else:
-					_click_select(mb.position, mb.shift_pressed, mb.double_click)
+					_click_select(mb.position, with_shift(mb), mb.double_click)
 				dragging = false
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			if pinging:
 				pinging = false
 				return
-			if mb.alt_pressed and place_kind == "" and ability == "" and order_mode == "":
+			if with_alt(mb) and place_kind == "" and ability == "" and order_mode == "":
 				sketching = true
 				sketch_pts = PackedVector3Array([world.cam.ground_point(mb.position)])
 				_sk_last = mb.position
@@ -258,7 +291,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			# (a Mac turns Shift + the wheel into a sideways scroll: up comes as left)
 			var up := mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_LEFT
 			place_yaw = TrenchNet.snap_yaw(place_yaw + (TrenchNet.BUILD_ANGLE if up else -TrenchNet.BUILD_ANGLE))
-	elif ev is InputEventPanGesture and place_kind != "" and (ev as InputEventPanGesture).shift_pressed:
+	elif ev is InputEventPanGesture and place_kind != "" and with_shift(ev as InputEventWithModifiers):
 		# Shift + two fingers on a trackpad, like Shift + the wheel: a step for
 		# every couple of units scrolled, whichever way the scroll comes
 		var pd := (ev as InputEventPanGesture).delta
@@ -266,6 +299,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 		while absf(_place_turn) >= 2.0:
 			place_yaw = TrenchNet.snap_yaw(place_yaw + signf(_place_turn) * TrenchNet.BUILD_ANGLE)
 			_place_turn -= signf(_place_turn) * 2.0
+	elif ev is InputEventPanGesture and aiming_fire_mission() and with_shift(ev as InputEventWithModifiers):
+		# Shift + two fingers while aiming a fire mission, like Shift + the
+		# wheel: a round more or fewer for every few units scrolled
+		var rd := (ev as InputEventPanGesture).delta
+		_rounds_turn -= rd.y if absf(rd.y) >= absf(rd.x) else rd.x
+		while absf(_rounds_turn) >= 3.0:
+			fm_step_rounds(int(signf(_rounds_turn)))
+			_rounds_turn -= signf(_rounds_turn) * 3.0
 	elif ev is InputEventMouseMotion:
 		var mpos := (ev as InputEventMouseMotion).position
 		if lmb and mpos.distance_to(drag_start) > 8.0:
@@ -304,7 +345,7 @@ func _key(ev: InputEvent) -> void:
 	if (world.hud and world.hud.typing) or Keys.capturing or Keys.console_open:
 		return
 	if ev is InputEventKey and (ev as InputEventKey).keycode == KEY_ESCAPE:
-		_escape()
+		escape()
 		return
 	var act := Keys.action_for(ev, (PLACE_ACTIONS + KEY_ACTIONS) if place_kind != "" else KEY_ACTIONS)
 	if act == "":
@@ -315,7 +356,7 @@ func _key(ev: InputEvent) -> void:
 
 ## Esc backs out of one thing at a time: a ping or sketch, then a mode, then a
 ## mounted camera, then the selection; with nothing left, it opens the menu.
-func _escape() -> void:
+func escape() -> void:
 	if pinging or sketching:
 		pinging = false
 		sketching = false
@@ -334,28 +375,50 @@ func _escape() -> void:
 ## to it), and the saved views: true if ACT was one of those.
 func _group_key(act: String) -> bool:
 	if act.begins_with("group_set_"):
-		var n := int(act.right(1))
-		groups[n] = {"s": sel_squads.duplicate(), "v": sel_vehicles.duplicate()}
-		if world.hud:
-			world.hud.flash("Group %d set." % n)
+		set_group(int(act.right(1)))
 		return true
 	if act.begins_with("group_"):
-		var g := int(act.right(1))
-		if groups.has(g):
-			sel_squads = groups[g].s.duplicate()
-			sel_vehicles = groups[g].v.duplicate()
-			sel_structure = 0
-			var now := Time.get_ticks_msec() / 1000.0
-			if _last_group == g and now - _last_group_t < 0.4:
-				_focus_selection()
-			_last_group = g
-			_last_group_t = now
+		pick_group(int(act.right(1)))
 		return true
 	if act.begins_with("view_save_") or act.begins_with("view_go_"):
 		# saved views 1-4 are the camera's slots 5-8 (they were F5-F8 to begin with)
 		world.cam.bookmark(int(act.right(1)) + 4, act.begins_with("view_save_"))
 		return true
 	return false
+
+
+## Makes the selection group N (an empty selection forgets the group).
+func set_group(n: int) -> void:
+	if sel_squads.is_empty() and sel_vehicles.is_empty():
+		groups.erase(n)
+		if world.hud:
+			world.hud.flash("Group %d cleared." % n)
+		return
+	groups[n] = {"s": sel_squads.duplicate(), "v": sel_vehicles.duplicate()}
+	if world.hud:
+		world.hud.flash("Group %d set." % n)
+
+
+## Selects group N; twice quickly, the camera goes to it too.
+func pick_group(n: int) -> void:
+	if not groups.has(n):
+		return
+	sel_squads = groups[n].s.duplicate()
+	sel_vehicles = groups[n].v.duplicate()
+	sel_structure = 0
+	var now := Time.get_ticks_msec() / 1000.0
+	if _last_group == n and now - _last_group_t < 0.4:
+		_focus_selection()
+	_last_group = n
+	_last_group_t = now
+
+
+## The lowest group number not in use (1 to 9, then 0), or -1 when all ten are.
+func free_group() -> int:
+	for n: int in [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]:
+		if not groups.has(n):
+			return n
+	return -1
 
 
 ## A key for the units picked out, or for an order, ability or build: true if ACT was one.
@@ -732,7 +795,7 @@ func _call_support() -> void:
 		world.send_cmd(cmd)
 	_marker(ab_gp, Color(1.0, 0.45, 0.3))
 	Sfx.ui("click")
-	if not Input.is_key_pressed(KEY_SHIFT):
+	if not shift_held():
 		ability = ""
 
 
@@ -913,7 +976,7 @@ func _begin_order(mb: InputEventMouseButton, left: bool) -> void:
 	rmb_left = left
 	rmb_start = mb.position
 	rmb_gp = world.cam.ground_point(mb.position)
-	rmb_shift = mb.shift_pressed
+	rmb_shift = with_shift(mb)
 	rmb_ctrl = mb.ctrl_pressed
 	_prev_t = 0.0
 

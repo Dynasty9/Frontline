@@ -117,6 +117,8 @@ Prefer the middle mouse to pan rather than turn? Swap them in **Settings → Int
 
 On a Mac's trackpad, scroll with two fingers to drag the map and pinch to zoom; hold Option to turn and tilt instead, and Shift to turn what you're placing. **Settings → Interface → Two-finger scroll** makes two fingers zoom instead (handy on a Magic Mouse).
 
+No keyboard? The whole battle plays on a Mac's trackpad alone. **Settings → Interface → Trackpad tools** (on from the start on a Mac) puts a column of buttons beside the map for what the keys do: back out and open the menu, a dial you drag to turn and tilt the view, Shift and Option held down for you until you click them off, and the order of battle, research and controls. Your control groups show as chips: click one to select it, click again to go there, two-finger click to set it, and **+** makes the selection a new group. At a vehicle's controls or on foot, slide two fingers up to drive or walk (the throttle stays open until you slide back down), sideways to steer, pinch to zoom the sight, and pinch in hard to go back to the map.
+
 **Selecting**
 
 | Action | Keys |

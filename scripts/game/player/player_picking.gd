@@ -161,7 +161,7 @@ static func ray_box(rel: Vector3, d: Vector3, yaw: float, half: Vector2, h: floa
 static func click_select(pi: PlayerInput, screen: Vector2, add: bool, dbl: bool) -> void:
 	var e := pick(pi, screen)
 	var es := e as Soldier
-	if es and pi.is_mine(es) and Input.is_key_pressed(KEY_ALT) and es.life == Soldier.Life.ALIVE:
+	if es and pi.is_mine(es) and pi.alt_held() and es.life == Soldier.Life.ALIVE:
 		pi.select_unit(es)
 		return
 	if not add:

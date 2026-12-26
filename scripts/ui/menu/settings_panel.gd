@@ -234,6 +234,7 @@ func _tab_rows(key: String) -> Array:
 				["check", "zoom_cursor", "Zoom toward the cursor", null, "The mouse wheel zooms in on whatever is under the cursor. Off: on the middle of the screen."],
 				["option", "scroll_mode", "Two-finger scroll", SettingOptions.LABELS.scroll_mode, "What scrolling with two fingers on a trackpad or a Magic Mouse does. Pinching zooms either way, and holding Option turns and tilts the view instead."],
 				["check", "edge_pan", "Edge scrolling", null, "Pan the camera with the mouse at the screen edge."],
+				["check", "trackpad_tools", "Trackpad tools", null, "For playing on a trackpad with no keyboard: a column of buttons beside the map for what the keys do (back out and the menu, turning the view, Shift and Option held for you, the order of battle, research), and the control groups as chips you click. At a vehicle's controls or on foot, pinch to zoom the sight, pinch in hard to come back to the map, and slide two fingers to drive or walk."],
 				["slider", "cam_speed", "Camera speed", [0.5, 2.0, 0.05], "Hold the pan-faster key (Shift to begin with, see Controls) to go two and a half times as fast."],
 				["check", "shake", "Camera shake", null, "Explosions shake the camera."],
 				["head", "", "At the controls and on foot"],

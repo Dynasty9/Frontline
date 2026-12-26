@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/play-on-a-mac-trackpad-with-no-keyboard.md",
+  "summary": "Trackpad tools: a column of buttons for what the keys did, control groups as chips, two fingers to drive or walk and a pinch back to the map.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "No graphics card was reachable when this was written (the Mac and the PC were both offline), so it ships as text, as AGENTS.md asks; a Cinematic clip of a battle played on the trackpad alone is still to be recorded on the Mac. tests/unit/trackpad_controls.gd checks the latches, the group chips, Back and the two-finger throttle and pinch.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

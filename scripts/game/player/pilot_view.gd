@@ -71,6 +71,7 @@ var _jolt_v := Vector3.ZERO
 var _shiver := 0.0  # the engine's clock
 ## The controls card (the help key): every key this vehicle answers to.
 var card := false
+var pad := TrackpadStick.new()  # two fingers drive her, a pinch zooms or hands her back
 ## The sight's line as he sees it down this view (where his eye is, which way
 ## it looks), and how far along it the sight is on something (`ranged`).
 var sight_from := Vector3.ZERO
@@ -148,6 +149,7 @@ func enter(vehicle: Vehicle) -> void:
 	chase = 1.0
 	hover = true
 	card = false
+	pad.reset()
 	_still_t = 0.0
 	test_hold = {}
 	_ride_y = NAN
@@ -249,6 +251,7 @@ func _read() -> void:
 		return
 	var dt := get_process_delta_time()
 	_still_t += dt
+	pad.tick(dt)
 	for pair: Array in [["pilot_fire", PilotInput.FIRE], ["pilot_fire2", PilotInput.FIRE2], ["pilot_missile", PilotInput.MISSILE],
 			["pilot_smoke", PilotInput.SMOKE]]:
 		if Keys.held(String(pair[0])):
@@ -256,8 +259,8 @@ func _read() -> void:
 	if v.is_heli():
 		# the keys fly her relative to her nose, and the nose follows the
 		# sight unless he's holding it to look about
-		c.throttle = _axis("fly_fwd", "fly_back")
-		c.strafe = _axis("fly_right", "fly_left")
+		c.throttle = clampf(_axis("fly_fwd", "fly_back") + pad.throttle, -1.0, 1.0)
+		c.strafe = clampf(_axis("fly_right", "fly_left") + pad.steer, -1.0, 1.0)
 		c.lift = _axis("fly_up", "fly_down")
 		var turn := _axis("fly_turn_left", "fly_turn_right")
 		if turn != 0.0:
@@ -265,8 +268,8 @@ func _read() -> void:
 		if not Keys.held("fly_free_look"):
 			c.buttons |= PilotInput.FOLLOW
 	else:
-		c.throttle = _axis("drive_fwd", "drive_back")
-		c.steer = _axis("drive_right", "drive_left")
+		c.throttle = clampf(_axis("drive_fwd", "drive_back") + pad.throttle, -1.0, 1.0)
+		c.steer = clampf(_axis("drive_right", "drive_left") + pad.steer, -1.0, 1.0)
 		if Keys.held("drive_brake"):
 			c.buttons |= PilotInput.BRAKE
 		if _centring() and not c.has(PilotInput.FIRE):
@@ -291,6 +294,22 @@ func _unhandled_input(ev: InputEvent) -> void:
 			zoom(1 if b == MOUSE_BUTTON_WHEEL_UP else -1)
 			get_viewport().set_input_as_handled()
 			return
+	if ev is InputEventMagnifyGesture:
+		# a pinch: the sight's magnification (or the chase camera's reach);
+		# the fingers drawn hard together hand her back, as Esc does
+		var steps := pad.pinch((ev as InputEventMagnifyGesture).factor)
+		if steps == TrackpadStick.LEAVE:
+			pilot.release()
+		elif steps != 0:
+			for i in absi(steps):
+				zoom(signi(steps))
+		get_viewport().set_input_as_handled()
+		return
+	if ev is InputEventPanGesture:
+		if TrackpadStick.on():
+			pad.slide((ev as InputEventPanGesture).delta)
+		get_viewport().set_input_as_handled()
+		return
 	if not ev.is_pressed() or ev.is_echo() or _typing():
 		return
 	if ev is InputEventKey and (ev as InputEventKey).keycode == KEY_ESCAPE:
