@@ -27,6 +27,7 @@ const HOLD := 165.0  # (s) the counterattack is held off for
 const CLOSE_IN := 120.0  # (m) this near the reserve, its crews hear engines
 const DUSK := 170.0  # (s) the light takes to go, once the first line is dead
 const CONFORM := 3.0  # (s) between the troop's looks at where its lead tank has got to
+const IN_SIGHT := 66.0  # (m) a tank this near the first line is over the crest and has it in its sights
 const LEAD := 4  # which of the tanks is at the point of the wedge
 
 ## How each vehicle's place in a line on the ground strays from the drill
@@ -54,6 +55,7 @@ var _hold_at := Vector3.ZERO
 var _cargo := {}  # lorries whose load goes up with them: eid -> where it was last
 var _conform_t := 0.0
 var _told_lead := false
+var _volleyed := false  # the first rounds over the crest have been fired
 
 
 func setup(d: MissionDirector) -> void:
@@ -422,6 +424,8 @@ func tick(d: MissionDirector) -> void:
 		_crested = true
 		if _active(d, "line"):
 			_over_the_top(d)
+	if _crested and not _volleyed and _active(d, "line"):
+		_first_volley(d)
 	if not _roused and _done(d, "line") and lead > EastingMap.RESERVE.x - CLOSE_IN:
 		_rouse(d, false)
 	_cook_off(d)
@@ -435,12 +439,30 @@ func _over_the_top(d: MissionDirector) -> void:
 		var t := d.world.entity(id) as Vehicle
 		if t != null:
 			t.brew_up_next = 1  # (racked with loose shells, as they were: these ones lose their turrets)
-	var first: Vehicle = null
-	for v: Vehicle in tanks:
-		if _live(v) and (first == null or v.position.x > first.position.x):
-			first = v
-	if first != null and _driven(d) == null:
-		scene(d, [{"on": first.eid, "secs": 6.4, "up": 2.2, "fov": 40.0, "path": "0,4,1,13,-4,-1.2;6.4,16,0,20,-7,-1.6"}])
+
+
+## The first Abrams to have a T-72 in its sights over the top. The film sees it
+## from behind the T-72, whose crew are looking at an empty skyline until there
+## are tanks on it, then goes over the crest with the tank that fired. Each of
+## the first three to be hit goes to the first round, as they did.
+func _first_volley(d: MissionDirector) -> void:
+	for v: Variant in tanks:
+		if not _live(v):
+			continue
+		var at := (v as Vehicle).position
+		var near := _line.filter(func(id: int) -> bool: return d.alive(id) and Defs.flat(d.world.entity(id).position - at).length() < IN_SIGHT)
+		if near.is_empty():
+			continue
+		_volleyed = true
+		near.sort_custom(func(a: int, b: int) -> bool: return Defs.flat(d.world.entity(a).position - at).length() < Defs.flat(d.world.entity(b).position - at).length())
+		for id: int in near.slice(0, 3):
+			(d.world.entity(id) as Vehicle).hp = 1.0
+		if _driven(d) == null:
+			scene(d, [
+				{"on": near[0], "secs": 3.4, "up": 1.9, "fov": 42.0, "path": "0,-3,0,14,-4,1.1;3.4,-3,0,11.5,-5,1.32"},
+				{"on": (v as Vehicle).eid, "secs": 4.4, "up": 2.6, "fov": 46.0, "path": "0,8,0,20,-8,-1.15;4.4,15,0,18,-9,-1.55"},
+			])
+		return
 
 
 ## Lorries that had fuel or shells aboard and have just been hit.

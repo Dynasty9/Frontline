@@ -23,6 +23,9 @@ const LINE_X := 4.0  # the tanks dug in behind it
 const SECOND_X := 142.0  # the carriers and tanks behind those
 const RISE_X := 246.0  # the second rise's crest
 const RISE_HIGH := 4.0
+## The level of the open desert (m): high enough that no hollow or bomb hole
+## gets down to the water table, where the ground turns to damp silt.
+const FLAT := 4.6
 const RESERVE := Vector3(326, 0, 6)  # the reserve's laager and the command post
 
 ## The road through the village, and the track the Guard's trucks have worn to
@@ -91,7 +94,7 @@ static func height(x: float, z: float, dunes: FastNoiseLite, dug: Array) -> floa
 	# (the rises bend a little and sag to the flanks, as real ones do)
 	var bend := 14.0 * sin(z * 0.011 + 0.6)
 	var fade := 1.0 - smoothstep(230.0, 470.0, absf(z)) * 0.55
-	var h := 1.6 + 1.5 * dunes.get_noise_2d(x, z * 0.7) + 0.35 * dunes.get_noise_2d(x * 5.0, z * 5.0)
+	var h := FLAT + 1.5 * dunes.get_noise_2d(x, z * 0.7) + 0.35 * dunes.get_noise_2d(x * 5.0, z * 5.0)
 	h += RIDGE_HIGH * fade * _swell(x - RIDGE_X - bend, 125.0, 66.0)
 	h += RISE_HIGH * fade * _swell(x - RISE_X + bend * 0.7, 80.0, 62.0)
 	# higher dunes round the edge of the battlefield, so the sand closes it in
@@ -109,7 +112,7 @@ static func height(x: float, z: float, dunes: FastNoiseLite, dug: Array) -> floa
 			h += -1.7 * maxf(0.0, 1.0 - r * r) + 0.55 * clampf(1.0 - absf(r - 1.15) / 0.55, 0.0, 1.0)
 	# level under the village
 	var v := Vector2(x - VILLAGE.x, z - VILLAGE.z).length()
-	h = lerpf(1.6, h, smoothstep(58.0, 96.0, v))
+	h = lerpf(FLAT, h, smoothstep(58.0, 96.0, v))
 	for s: Array in dug:
 		var at: Vector3 = s[0]
 		var off := Vector3(x - at.x, 0, z - at.z)
@@ -257,7 +260,7 @@ static func _dress(mg: MapGen) -> void:
 	for h: Array in HULKS:
 		var v: Dictionary = Defs.VEHICLES[h[0]]
 		var size: Vector3 = v.get("size", Vector3(3.2, 2.2, 6.6))
-		mg._try("wreck", h[1], float(h[2]), -1, {"vk": h[0], "size": size, "variant": 6 if bool(h[3]) else 1, "wreck_finish": {"team": 1, "seed": int((h[1] as Vector3).x), "since": -400.0}})
+		mg._try("wreck", h[1], float(h[2]), -1, {"vk": h[0], "size": size, "variant": 6 if bool(h[3]) else 1, "wreck_finish": {"team": 1, "seed": int((h[1] as Vector3).x), "since": 0.0}})
 	for n: Array in [[LINE[3][0], 0.2], [SECOND[1][1], -0.1], [SECOND[3][1], 0.3], [SECOND[7][1], 0.1], [RESERVE + Vector3(64, 0, -40), 0.2]]:
 		mg._spawn("camo_net", n[0], float(n[1]), 1, {"built": true})
 	for c: Array in [[Vector3(30, 0, -60), 0.4], [Vector3(24, 0, 66), 1.0], [Vector3(182, 0, -28), 0.2], [Vector3(160, 0, 46), 0.9], [Vector3(178, 0, 110), 0.5], [Vector3(163, 0, -84), 1.3],

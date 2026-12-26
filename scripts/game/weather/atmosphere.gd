@@ -47,8 +47,8 @@ const MOODS := {
 	# the same storm as the sun goes down in it: the light the red of a dying
 	# fire and nearly level, the sky over it going dark, and what's burning on
 	# the field soon brighter than the day
-	"sand_dusk": {"elev": 6.0, "azim": -52.0, "sun": Color(1.0, 0.45, 0.17), "energy": 1.15, "zenith": Color(0.1, 0.075, 0.075),
-		"horizon": Color(0.38, 0.2, 0.1), "fog": Color(0.27, 0.15, 0.085), "fog_d": 0.0052, "ambient": 0.42, "soft": 3.5, "clouds": 0.0, "exposure": 1.3},
+	"sand_dusk": {"elev": 9.0, "azim": -52.0, "sun": Color(1.0, 0.58, 0.31), "energy": 1.6, "zenith": Color(0.19, 0.155, 0.15),
+		"horizon": Color(0.46, 0.29, 0.18), "fog": Color(0.34, 0.225, 0.155), "fog_d": 0.0052, "ambient": 0.6, "soft": 3.5, "clouds": 0.0, "exposure": 1.35},
 }
 
 # Atmospheric haze is scenery, not concealment. Keep its optical depth low at
