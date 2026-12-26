@@ -36,6 +36,8 @@ var menu: Control
 ## The battle (World). This file names none of the game's classes, so loading
 ## it doesn't compile them: they compile behind the title (GameScripts).
 var world: Node3D
+var sea: Node3D
+var _sea_download: SeaDownload  # while a browser fetches its ships
 var probe: PerfProbe
 ## --perf-at: the measured stretch of a battle and its report (PerfRun).
 var perf := PerfRun.new(self)
@@ -290,7 +292,7 @@ func _add_menu() -> void:
 	# isn't built: the menu and the screens it opens are a second or more of
 	# compiling and building at every start, and a test run starts many games
 	# (loaded, not preloaded, so this file doesn't compile them either)
-	if not args.has("test-port"):
+	if not args.has("test-port") or args.has("join"):
 		menu = load("res://scripts/ui/menu/menu.gd").new()
 		var layer := CanvasLayer.new()
 		layer.layer = 10
@@ -397,6 +399,8 @@ func _start_from_args(port: int) -> void:
 		var why := watch_orders(String(args.watch))
 		if not why.is_empty():
 			push_error(why)
+	elif args.has("sea-port") or args.has("sea-replay"):
+		open_sea_port()
 	elif args.has("local-server"):
 		await _launch_local_server()
 	elif args.has("scenario") or args.has("aivai") or (args.has("mission") and not args.has("host")):
@@ -515,6 +519,15 @@ const SCENARIO_MOODS := {"flares": "night", "fire": "dusk", "burn": "dusk"}
 ## opens --port as before, for a client to join). --seed fixes the map and the
 ## fight, for a scenario as for the rest.
 func start_local(a: Dictionary) -> void:
+	var naval := String(a.get("scenario", "")) == "sea"
+	if (naval and world) or (not naval and sea):
+		return_to_menu("")
+	if naval:
+		var status: int = _sea_mode().start_local(a)
+		if status != OK:
+			push_error("Unable to start Sea Battles. " + error_string(status))
+			TestRun.quit(get_tree())
+		return
 	var team := -1
 	if a.has("play"):
 		team = int(MissionList.find(String(a.mission)).get("side", 0)) if a.has("mission") else 0
@@ -696,6 +709,30 @@ func _mission_text(s: Dictionary) -> Array:
 	return [what, rows]
 
 
+func _sea_mode() -> Node3D:
+	if menu:
+		menu.visible = false
+	if sea == null:
+		sea = GameScripts.load_script("res://scripts/game/sea/sea_mode.gd").new()
+		sea.name = "Sea"
+		add_child(sea)
+	return sea
+
+
+func open_sea_port() -> void:
+	if SeaDownload.needed():
+		if _sea_download:
+			return
+		_sea_download = SeaDownload.new()
+		add_child(_sea_download)
+		var here := await _sea_download.fetch()
+		_sea_download.queue_free()
+		_sea_download = null
+		if not here:
+			return
+	_sea_mode().open_port(args)
+
+
 func _cancel_deploy(cur: Curtain) -> void:
 	# A partial view owns multiplayer polling and workers reading its map.
 	# Let those finish before releasing the child and freeing the world.
@@ -707,6 +744,9 @@ func _cancel_deploy(cur: Curtain) -> void:
 
 
 func _on_game_start(s: Dictionary) -> void:
+	if String(s.get("scenario", "")) == "sea":
+		_sea_mode().start(s, args)
+		return
 	var cur: Curtain = null
 	if _curtains:
 		cur = await _loading_curtain(s)
@@ -1055,6 +1095,10 @@ func _client_summary(extra: String) -> void:
 
 
 func return_to_menu(msg: String) -> void:
+	if sea:
+		sea.name = "OldSea"
+		sea.queue_free()
+		sea = null
 	if is_instance_valid(replay_viewer):
 		replay_viewer.queue_free()
 		replay_viewer = null
@@ -1096,6 +1140,8 @@ func _exit_tree() -> void:
 
 
 func _process(_dt: float) -> void:
+	if sea:
+		return
 	if args.has("startup-trace") and Time.get_ticks_msec() < 9000:
 		print("FRAME t=%d ms frames=%d dt=%.0f ms" % [Time.get_ticks_msec(), Engine.get_frames_drawn(), _dt * 1000.0])
 	if world == null:

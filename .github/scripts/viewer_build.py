@@ -11,6 +11,8 @@ fetches the ones its address asks for before the game starts
 (viewer_manifest.py), and the game mounts them over the thumbnails
 (InfantryAssets). The soundtrack is left out too, and served beside the game
 as it is: the game fetches a piece when it first wants to play it (music.gd).
+Sea Battles' ships are tables, not pictures: they're left out as well, and the
+game fetches their pack when the player first opens it (SeaDownload).
 
     python3 .github/scripts/viewer_build.py OUT [--godot PATH] [--keep]
 
@@ -30,10 +32,15 @@ import sys
 root = pathlib.Path(__file__).resolve().parents[2]
 # the packs, and the folder each one's textures come from (InfantryAssets.WEB_PACKS)
 PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/foliage", "vfx": "assets/vfx", "sky": "assets/sky", "vehicles": "assets/vehicles", "rooms": "assets/rooms", "water": "assets/water"}
+# the tables the game fetches itself, once it needs them (SeaDownload), and leaves out
+LATER = {"sea": ("assets/sea/sections", "assets/sea/plans")}
 # the recordings the game fetches one at a time from music/ (music.gd)
 MUSIC = "assets/audio/music"
 # how wide a thumbnail is: enough to give a surface its colour
 THUMBNAIL = 64
+# Each blast atlas contains 16 columns of frames. Four pixels per frame leave
+# rectangular smoke behind a ship's guns.
+THUMBNAILS = {"vfx": 512}
 # What the stage does show stays legible: the vehicles' own pictures (the rest
 # of their folder, shared by them all, stays whole), the rooms behind windows
 WIDTHS = {
@@ -60,7 +67,7 @@ def godot(*arguments):
     subprocess.run([options.godot, "--headless", "--path", str(root), *arguments], check=True, stdout=subprocess.DEVNULL)
 
 
-godot("-s", "tools/web_packs.gd", "--", str(out), *(f"{name}={folder}" for name, folder in PACKS.items()))
+godot("-s", "tools/web_packs.gd", "--", str(out), *(f"{name}={folder}" for name, folder in PACKS.items()), *(f"{name}=data:{'+'.join(folders)}" for name, folders in LATER.items()))
 shutil.copyfile(root / "assets/infantry/infantry.zip", out / "infantry.zip")
 
 (out / "music").mkdir(exist_ok=True)
@@ -72,7 +79,7 @@ try:
     for name, folder in PACKS.items():
         for settings in (root / folder).rglob("*.import"):
             text = settings.read_text()
-            width = WIDTHS[name].get(settings.stem) if name in WIDTHS else THUMBNAIL
+            width = WIDTHS[name].get(settings.stem) if name in WIDTHS else THUMBNAILS.get(name, THUMBNAIL)
             # (a small one is left alone: some are tables a shader reads, not pictures)
             if width and 'importer="texture"' in text and settings.with_suffix("").stat().st_size > SMALL:
                 assert "process/size_limit=0" in text, f"{settings} already limits its size"
@@ -86,7 +93,8 @@ try:
     changed[presets] = text
     after = text[web.end() :]
     assert re.match(r'\s*exclude_filter="', after), "The Web preset no longer lists what it leaves out after what it adds"
-    after = after.replace('exclude_filter="', f'exclude_filter="{LEFT_OUT}, {MUSIC}/*, ', 1)
+    left_out = "".join(f"{path}, " for path in (LEFT_OUT, f"{MUSIC}/*", *(f"{folder}/*" for folders in LATER.values() for folder in folders)))
+    after = after.replace('exclude_filter="', f'exclude_filter="{left_out}', 1)
     presets.write_text(text[: web.end() - len('assets/infantry/*.zip"')] + '"' + after)
     godot("--import")
     godot("--export-release", "Web", str(out / "index.html"))

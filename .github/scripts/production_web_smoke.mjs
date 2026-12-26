@@ -79,6 +79,9 @@ if ((await (await get("/game/index.html")).text()).includes("frontline_sim.wasm"
 // A split viewer names its packs: the one a model's page fetches is there.
 if (manifest.packs)
   await starts("/game/vfx.pck", "47445043", "explosion pack");
+// Sea Battles fetches its ships when a player opens it.
+if (manifest.packs?.sea)
+  await starts("/game/sea.pck", "47445043", "ship pack");
 console.log(
   "Production website, its pages, viewer manifest, and WASM are available.",
 );

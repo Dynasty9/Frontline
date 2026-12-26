@@ -218,6 +218,7 @@ stage asks for the explosions alone, for its sorties: about 67 MB on a first vis
 The soundtrack is left out of the game as well and served as it is in `music/`: a piece is downloaded when it's first
 played (`music.gd`), so the model stage fetches none and the menu one.
 A texture folder added to the game that the stage never shows belongs in `viewer_build.py`'s `PACKS` and
-`InfantryAssets.WEB_PACKS`.
+`InfantryAssets.WEB_PACKS`. Tables the menu and land battles never read can go in `LATER` instead, as Sea Battles' ships
+do (`sea.pck`): the build leaves them out, the page only says their size, and the game fetches them when it needs them.
 
 The model viewer stays mounted across selection, empty search results and moving between catalogues. Once ready, it receives the latest selection through the same-origin message bridge and acknowledges the rendered vehicle key. The export packaging script precompresses WASM, PCK and JavaScript (and each pack that shrinks); nginx serves these gzip files when supported, retaining cache revalidation across deployments.
