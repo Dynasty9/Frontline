@@ -720,10 +720,14 @@ void light() {
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	// the sun on the water: a hard glitter off every ripple facing it, a broad sheen round it
 	float nh = clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0);
-	float sp = pow(nh, 1600.0) * 9.0 + pow(nh, 220.0) * 0.25 + pow(nh, 30.0) * 0.025;
+	// (not off the cool fill opposite the sun, which stands for the light of the
+	// whole sky and has no disc to mirror: at dawn it lit the river with a
+	// blue-white second sun)
+	float disc = LIGHT_IS_DIRECTIONAL ? step(0.95, dot(LIGHT, normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz))) : 1.0;
+	float sp = (pow(nh, 1600.0) * 9.0 + pow(nh, 220.0) * 0.25 + pow(nh, 30.0) * 0.025) * disc;
 	SPECULAR_LIGHT += sp * glint * ATTENUATION * LIGHT_COLOR;
 	// the sun through a wave's thin crest, glowing green, the more as it's behind it
 	float back = pow(clamp(dot(VIEW, -LIGHT) * 0.5 + 0.5, 0.0, 1.0), 3.0);
-	SPECULAR_LIGHT += shoal_tint * crest_k * (back * 0.5 + 0.06) * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += shoal_tint * crest_k * disc * (back * 0.5 + 0.06) * ATTENUATION * LIGHT_COLOR;
 #endif
 }
