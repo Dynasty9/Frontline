@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/wildlife-coats.md",
+  "summary": "Look closely as a deer grazes or a dog runs through a village and you can see the markings on its coat. Fish and dolphins have more detailed shapes as they swim.",
+  "medium": "text",
+  "stage": "Text draft. In-game WebM and poster still required before release.",
+  "rationale": "No verified footage is attached. Planned Cinematic capture on the reference PC with Forward+ and an RTX 3090. Follow a grazing deer as it starts to walk, keeping its coat in view.",
+  "source_ref": "508b6bccece0b3de280cecc6be3de612677faad9",
+  "sources": [],
+  "output": null
+}

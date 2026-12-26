@@ -338,7 +338,7 @@ func _lineup(world, wl, cam: Camera3D, out: String) -> void:
 		["birds", small, 0.4, 1.2, 0.22, 0.4, 0.06], ["fish", fishes, 0.0, 0.75, 0.3, 0.0, 0.25],
 		["duck", small, 1.45, 1.0, 0.25, 1.4, 0.1], ["dolphin", sea, 0.0, 3.6, 0.9, 0.0, 0.6],
 		["garden", garden, 0.0, 1.5, 0.35, 0.0, 0.1], ["mallards", mallards, 0.0, 1.9, 0.5, 0.0, 0.1],
-		["eagle", eagle, 0.0, 2.0, 0.75, 0.0, 0.4]]
+		["eagle", eagle, 0.0, 2.0, 0.75, 0.0, 0.4], ["pets", [], 0.0, 2.1, 0.6, 0.0, 0.25]]
 	var only := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--wl-shots="):
@@ -354,6 +354,18 @@ func _lineup(world, wl, cam: Camera3D, out: String) -> void:
 		eye.y = world.ground_y(eye) + float(sh[4])
 		var at: Vector3 = p + along * float(sh[5])
 		at.y = world.ground_y(at) + float(sh[6])
+		if sh[0] == "pets":
+			# a village's dog and cat, stood still
+			for one in 2:
+				# (by its path: this stage is read before the game's own names are)
+				var pet = load("res://scripts/game/map/pet.gd").new()
+				pet.species = one
+				root.add_child(pet)
+				pet.set_process(false)
+				pet._build_model()
+				var stood: Vector3 = p + along * (-0.4 + 0.95 * one)
+				stood.y = world.ground_y(stood)
+				pet.global_transform = Transform3D(side, stood)
 		for n in 24:
 			for e in row:
 				var q: Vector3 = p + along * float(e[1]) + back * float(e[2])
@@ -361,7 +373,7 @@ func _lineup(world, wl, cam: Camera3D, out: String) -> void:
 				var stand := 0.2 if e[0] == wl.SONG or e[0] == wl.BIG else 0.0
 				var bas: Basis = side * Basis(Vector3.RIGHT, float(e[5]) + stand + float(e[6]) * wl.RISE)
 				if float(e[6]) > 0.0:
-					var piv := Vector3(0.0, 0.58, 0.36) * float(e[4])
+					var piv := Vector3(0.0, 0.6, 0.46) * float(e[4])
 					q += side * (piv - Basis(Vector3.RIGHT, wl.RISE) * piv)
 				(wl._b[int(e[0])]).put(q, bas, float(e[4]), e[3])
 			world.cam.focus_pos = at

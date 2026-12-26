@@ -33,7 +33,8 @@ enum {SPARROW, STARLING, CROW, GULL, BUZZARD, BAT, DRAKE, HEN, PIGEON, SANDERLIN
 ## How the bird shader is told the palette row: row / this, in the green of
 ## each bird's custom data.
 const BIRD_ROWS := 16.0
-## The critter shader's palette rows.
+## What a rat, a hare, a fish... is told the shader as (over 8, the green of
+## its custom data).
 enum {C_RAT, C_HARE, C_FISH, C_DOLPHIN, C_SEAFISH, C_CRAB}
 
 ## How much life the camera's surroundings hold, at Some and at Plenty.
@@ -178,7 +179,7 @@ func _ready() -> void:
 	_country = Biomes.of(world.settings)
 	# every kind built three times over, finest first (see Batch), each level
 	# with materials of its own that skip the detail it can't show
-	var shaders := [_shader(BIRD_SHADER), _shader(CRITTER_SHADER), _shader(BEAST_SHADER)]
+	var shaders := [_shader(BIRD_SHADER), _shader(CRAB_SHADER)]
 	var by_level: Array = []
 	var mats: Array = []
 	for lv in LEVELS:
@@ -187,7 +188,7 @@ func _ready() -> void:
 			WildlifeModels.bird_mesh(0.15, 0.03, 0.24, 0.06, 0.021, 0.014, Vector2(0.0, 0.012), 0.05, 0.0, 0.02),
 			WildlifeModels.bird_mesh(0.46, 0.075, 1.0, 0.22, 0.055, 0.06, Vector2(0.0, 0.025), 0.13, 0.0, 0.045),
 			WildlifeModels.bird_mesh(0.52, 0.1, 0.86, 0.16, 0.05, 0.055, Vector2(0.03, 0.12), 0.06, 0.085),
-			WildlifeModels.rat_mesh(), WildlifeModels.hare_mesh(), WildlifeModels.fish_mesh(), WildlifeModels.dolphin_mesh(), WildlifeModels.crab_mesh(), WildlifeModels.deer_mesh(), WildlifeModels.coyote_mesh(), WildlifeModels.bear_mesh(),
+			null, null, null, null, WildlifeModels.crab_mesh(), null, null, null,  # (PaintedBeasts)
 			WildlifeModels.wader_mesh(false), WildlifeModels.wader_mesh(true),
 			WildlifeModels.bird_mesh(0.85, 0.11, 2.1, 0.5, 0.055, 0.075, Vector2(0.03, 0.05), 0.3, 0.0, 0.1, 7),
 			WildlifeModels.perched_raptor_mesh()])
@@ -204,7 +205,11 @@ func _ready() -> void:
 		var mt: Array = []
 		for lv in LEVELS:
 			ms.append(by_level[lv][k])
-			mt.append(mats[lv][0 if k <= DUCK or k >= HERON_M else (1 if k <= CRAB else 2)])
+			mt.append(mats[lv][1 if k == CRAB else 0])
+			var beast := PaintedBeasts.of(k, lv)
+			if not beast.is_empty():
+				ms[lv] = beast[0]
+				mt[lv] = beast[1]
 			var painted := PaintedBirds.of(k, lv, shaders[0])
 			if not painted.is_empty():
 				ms[lv] = painted[0]
@@ -2309,7 +2314,7 @@ func _beast_draw(h: Herd, i: int, sp: int) -> void:
 	var bas := Basis.from_euler(Vector3(pitch + h.rise * RISE, h.yaw[i], 0.0))
 	if h.rise > 0.0:
 		# reared up, it turns about its hips, the hind legs straight under them
-		var piv := Vector3(0.0, 0.58 * s, 0.36 * s)
+		var piv := Vector3(0.0, 0.6 * s, 0.46 * s)
 		q += Basis(Vector3.UP, h.yaw[i]) * (piv - Basis(Vector3.RIGHT, h.rise * RISE) * piv)
 	(_b[h.kind] as Batch).put(q, bas, s, Color(cyc, sp / 8.0 + (h.rise if sp == 2 else float(h.buck[i])) * 0.1, amp, gait * 2.0 + minf(h.head[i], 0.99)))
 
@@ -3086,4 +3091,7 @@ static var BIRD_SHADER: String = preload("res://scripts/shaders/wildlife/bird.gd
 ## Rats, hares, fish and dolphins. INSTANCE_CUSTOM: r how far through a beat
 ## of the tail (or flukes), g the species, b how hard it beats (m), a 1 when
 ## it beats up and down (a dolphin) rather than side to side.
-static var CRITTER_SHADER: String = preload("res://scripts/shaders/wildlife/critter.gdshaderinc").code
+static var SWIMMER_SHADER: String = preload("res://scripts/shaders/wildlife/swimmer.gdshaderinc").code
+
+## Crabs. INSTANCE_CUSTOM: as the rats' and the rest, for its legs.
+static var CRAB_SHADER: String = preload("res://scripts/shaders/wildlife/crab.gdshaderinc").code
