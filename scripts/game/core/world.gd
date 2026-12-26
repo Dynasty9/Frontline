@@ -664,6 +664,11 @@ func _build_view() -> void:
 	photo.name = "Photo"
 	photo.world = self
 	add_child(photo)
+	if String(settings.get("mission", "")) != "" and not settings.get("replay", false):
+		var film := MissionScene.new()
+		film.name = "MissionScene"
+		film.world = self
+		add_child(film)
 	god = GodMode.new()
 	god.name = "God"
 	god.world = self

@@ -430,7 +430,7 @@ func _build_camera_mounts() -> void:
 
 
 func has_tank_model() -> bool:
-	return vdef.get("model", vkind) in ["tank", "old_tank"]
+	return vdef.get("model", vkind) in ["tank", "old_tank", "m1a1"]
 
 
 func _hull_size() -> Vector3:
@@ -1241,7 +1241,7 @@ func _cannon_round(from: Vector3, aim: Vector3) -> void:
 	last_fire_t = world.time
 	var g: Dictionary = vdef.get("gun", {})
 	var blast := {"dmg": float(g.get("dmg", 160.0)), "radius": float(g.get("radius", 5.5)), "fling": 10.0, "at": float(g.get("at", 320.0)), "team": team,
-		"size": float(g.get("size", 1.4)), "track": 0.3, "dir": dir, "struct_mult": 2.5}
+		"size": float(g.get("size", 1.4)), "track": 0.3, "dir": dir, "struct_mult": 2.5, "pierce": g.get("pierce", false)}
 	if has_tank_model():
 		var surface := world.combat.ent_of(r.get("collider"))
 		var normal: Vector3 = r.normal if surface is Vehicle and surface.is_tracked() and surface.weight() >= 2 else Vector3.ZERO
@@ -1997,7 +1997,7 @@ func _track_audio(dt: float, audible: bool, belt_speed: float, grade: float) -> 
 	if belt_speed > 0.09:
 		var reference_speed: float = _vm.belts[0].pitch * 12.0
 		var cadence := belt_speed / reference_speed
-		if vdef.get("model", vkind) == "tank":
+		if vdef.get("model", vkind) in ["tank", "m1a1"]:
 			# The recorded pass includes steel ringing. Keep that pitch
 			# recognisable as the shoes slow down.
 			_track_sound.pitch_scale = clampf(0.79 + 0.21 * cadence, 0.79, 1.32)
@@ -2075,7 +2075,7 @@ func _take_rotors(k: VehicleModels) -> void:
 
 ## (view) A tracked hull's engine and the clatter of its tracks.
 func _make_track_sounds() -> void:
-	var abrams: bool = vdef.get("model", vkind) in ["tank", "m1a2_sepv3"]
+	var abrams: bool = vdef.get("model", vkind) in ["tank", "m1a2_sepv3", "m1a1"]
 	_engine_sound = Sfx.make_loop_player("turbine_engine" if abrams else "tracked_engine", 13.0, -7.0)
 	_track_sound = Sfx.make_loop_player("abrams_tracks" if abrams else "track_links", 10.0 if abrams else 9.0, -12.0)
 	for player: AudioStreamPlayer3D in [_engine_sound, _track_sound]:

@@ -361,7 +361,7 @@ only: a battle with others in it never stops for one player).
 - **Whose units:** the player's own side's go to him; the other side's to that side's AI commander. A man put down
   on his own gets a squad of his own to think with; a vehicle that carries troops comes with them aboard; a boat
   only goes on water.
-- **The weather is the battle's.** The time of day and weather (`World.mood`, one of the eleven moods) is picked on
+- **The weather is the battle's.** The time of day and weather (`World.mood`, one of the twelve moods) is picked on
   the host as the battle starts (the host's or the mission's choice, or random from the seed) and is the same for
   everyone; there is no per-player setting. God mode's Weather list, or the console's `weather NAME`, sends a
   `god_weather` order: the host changes it (`World.set_mood`), night's short sight and rain's damp fires follow from
@@ -475,6 +475,40 @@ sets one up as a listed battle, and friends join it from the server browser). Ea
 | **Kingpin** | Coalition | Clear the checkpoint, raid Kassem's house, and pursue him using sighted last-known-position updates. Searching his reported position prompts a street search if he has left, without revealing hidden targets. Extract three quarters of survivors, with ninety- and thirty-second warnings. Keep a Hunter intact as an optional objective. |
 
 | **Holdout** | Either | The wave defence, about forty minutes (and **Holdout: Endless**, with no last wave), played as the Coalition or the Rebels at one of five levels. See below. |
+
+### Famous battles
+
+A campaign of real battles of the last decades, one mission each, under their own heading on the Missions panel in the
+order they were fought (`MissionList.battles()`: any entry with a `battle` date). Each has its own hand-laid ground,
+follows what happened in the order it happened, fields the vehicles of its day, and ends by saying how the real one
+went. The voices on the radio are posts ("Troop command", "Gunner"), never the people who were there.
+
+| Battle | Where and when | How it plays |
+|---|---|---|
+| **73 Easting** | Southern Iraq, 26 February 1991 | A cavalry troop, nine M1A1s and twelve M3A2 Bradleys, in a sandstorm. The outpost's crew gives up when the scouts reach it; the village opens up with 23 mm guns; then the tanks take the lead over a rise that hides eight dug-in T-72s until its crest. The Abrams sees and hits about twice as far as a T-72 does. From the moment the first line falls the reserve's laager is waking up: reach it within about two minutes and its eight tanks are caught cold (an optional objective), stop to tidy up and they come over the next rise line abreast. Then hold 73 Easting against the counterattack, with artillery on call. Optional: lose no vehicle. |
+
+A battle's entry can also set the country it lies in (`biome`; other missions stay in the valley) and `armour` (a force
+of vehicles with nobody on foot: it's beaten when the last of them is gone, and the enemy's damaged tanks fight on
+where they are dug in instead of driving back for repairs). Vehicles marked `campaign` in the roster (M1A1, M3A2,
+T-72M1, BMP-1, towed ZU-23) appear only here: no factory builds them and no AI asks for them.
+
+A battle is directed as well as fought. **Scenes** (`MissionScript.scene`, shown by `player/mission_scene.gd`): 73
+Easting opens on a short film of the troop coming out of the storm, catches the first volley over the crest, and ends
+looking back over the burning field, each under black bars with the place typed on and the radio as subtitles. The
+battle carries on under them, Space, Enter, Escape or a click skips one, and a player already in a vehicle isn't shown
+them. The opening puts the player **at the controls of the lead tank**, with the objective and the radio on the
+screen; the rest of the troop keeps its places round whatever he drives, and climbing out (M) gives the usual view from
+above. **Its own light** (`MissionScript.turn_light`): the sun goes down while the second line burns, so the last stand
+is fought by firelight and star shells. Lorries carrying shells blow up with their load, the reserve's
+ammunition dump goes up in a chain, the Guard's mortars and rockets fall round the troop, and the army's guns and
+rockets close the battle.
+
+The code: `scripts/game/missions/easting_map.gd` (the ground), `easting_mission.gd` (the battle and its autopilot),
+`scripts/game/vehicles/models/vm_gulf.gd` (the vehicles).
+
+**Sandstorm** is a weather of its own, for any battle: a low sun burning through blown sand, the distance closing in a
+few hundred metres past the camera, grains and low sheets of dust streaming downwind (`weather/blowing_sand.gd`). It
+changes only the look.
 
 ### Holdout, the wave defence
 

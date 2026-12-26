@@ -1,7 +1,7 @@
 class_name Missions
 extends RefCounted
 ## The missions: short operations with objectives, each built around something
-## the game does well, played alone or in co-op. Every one is set on the
+## the game does well, played alone or in co-op. Most are set on the
 ## ordinary generated battlefield (a fixed seed, so the ground is always the
 ## same) and placed by its features - the river's bridges, the villages, the
 ## harbour - rather than by coordinates, so it still works if the map changes.
@@ -58,6 +58,8 @@ static func ground(key: String, mg: MapGen) -> void:
 			TutorialMission.ground(mg)
 		"holdout", "holdout_endless", "holdout_r", "holdout_r_endless":
 			Holdout.ground(mg, int(MissionList.find(key).side))
+		"easting":
+			EastingMap.ground(mg)
 
 
 ## The operations, each a MissionScript of its own.
@@ -67,6 +69,7 @@ static var OPS := {
 	"skyhook": SkyhookMission,
 	"ambush": AmbushMission,
 	"kingpin": KingpinMission,
+	"easting": EastingMission,
 }
 
 var op: MissionScript  # the operation being played (null for the tutorial and the wave defence)
@@ -118,6 +121,8 @@ func drive(d: MissionDirector) -> void:
 func tick(d: MissionDirector, dt: float) -> void:
 	if holdout:
 		holdout.tick(d, dt)
+	elif op:
+		op.tick(d)
 
 
 ## A player's word to the mission itself (the wave defence's picks).
@@ -128,4 +133,6 @@ func command(d: MissionDirector, peer: int, cmd: Dictionary) -> void:
 
 ## What else the HUD gets of the mission, beyond its objectives.
 func info(d: MissionDirector) -> Dictionary:
+	if op:
+		return op.info(d)
 	return {"hold": holdout.info(d)} if holdout else {}

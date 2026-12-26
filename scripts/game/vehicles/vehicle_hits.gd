@@ -83,7 +83,7 @@ static func at_hit(veh: Vehicle, pos: Vector3, d: Dictionary, at: float) -> floa
 	if armor >= 2 and not top:
 		if facing > 0.7:
 			mult = 0.6
-			if veh.world.rng.randf() < 0.25:
+			if not d.get("pierce", false) and veh.world.rng.randf() < 0.25:
 				veh.world.stat("at_bounce")
 				veh.world.fx_event([Fx.RICOCHET, pos, Vector3.UP])
 				veh.world.send_msg(veh.team, "info", "Round bounced off the %s's armour!" % veh.display_name().to_lower())

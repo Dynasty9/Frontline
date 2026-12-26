@@ -145,7 +145,6 @@ static func _hilux_dshk(k: VehicleModels) -> void:
 ## the gunner's seat and the ZAP-23 sight on the left, the second seat right.
 static func _zu23(k: VehicleModels, _team: int) -> void:
 	var m := k.root
-	var g := Color(0.33, 0.35, 0.27)
 	var px := Vector3(0, 0.88, 1.62)
 	VmCore._bx(k, m, Vector3(1.0, 0.3, 0.9), px + Vector3(0, 0.15, 0), "steel", Color(0.32, 0.31, 0.27))
 	VmCore._bx(k, m, Vector3(1.06, 0.04, 0.96), px + Vector3(0, 0.31, 0), "gunmetal_w")
@@ -153,32 +152,48 @@ static func _zu23(k: VehicleModels, _team: int) -> void:
 	for i in 2:
 		VehicleCargo.crate_stack(k, m, Vector3(-0.72, 0.88, 1.95), Vector3(0.22, 0.2, 0.5), Vector3i.ONE, "wood_dark", null, 0.0, [], 0.12, Color(0.28, 0.26, 0.2), 0.1 * i)
 	VmCore._jerry(k, m, Vector3(0.7, 1.12, 2.2), Color(0.32, 0.34, 0.24), 0.2)
-	var t := k._pivot(m, px + Vector3(0, 0.33, 0))
+	zu23_guns(k, px + Vector3(0, 0.33, 0))
+
+
+## The twin guns themselves on their turntable, at `at` in the model (a pickup's
+## bed, or the carriage on the ground: VmGulf). `mat` paints them in an army's
+## coat; plain, they're the irregulars' olive.
+static func zu23_guns(k: VehicleModels, at: Vector3, mat := "paint") -> void:
+	var plain := mat == "paint"
+	var olive := Color(0.33, 0.35, 0.27)
+	var g: Variant = null  # (an army's paint keeps its own colours)
+	var shade: Variant = null
+	var dark: Variant = null
+	if plain:
+		g = olive
+		shade = olive.darkened(0.08)
+		dark = olive.darkened(0.2)
+	var t := k._pivot(k.root, at)
 	k.turret = t
-	VehicleMounts.turret_ring(k, t, Vector3(0, 0.04, 0), 0.46, 0.5, 0.08, "paint", g, 18)
-	VmCore._bx(k, t, Vector3(0.95, 0.06, 1.0), Vector3(0, 0.1, 0.1), "paint", g)
+	VehicleMounts.turret_ring(k, t, Vector3(0, 0.04, 0), 0.46, 0.5, 0.08, mat, g, 18)
+	VmCore._bx(k, t, Vector3(0.95, 0.06, 1.0), Vector3(0, 0.1, 0.1), mat, g)
 	# the side frames carrying the trunnions
 	for s: float in [-1.0, 1.0]:
-		k._add(t, VehicleModels.extrude_x("core_zu_frame", [-0.3, 0.12, 0.42, 0.12, 0.3, 0.42, -0.12, 0.62, -0.3, 0.5], -0.025, 0.025), "paint", g, Vector3(s * 0.4, 0, 0))
+		k._add(t, VehicleModels.extrude_x("core_zu_frame", [-0.3, 0.12, 0.42, 0.12, 0.3, 0.42, -0.12, 0.62, -0.3, 0.5], -0.025, 0.025), mat, g, Vector3(s * 0.4, 0, 0))
 	# the cradle, raised a little, with both guns
 	var el := k._pivot(t, Vector3(0, 0.58, -0.02))
 	el.rotation.x = 0.2
 	for s: float in [-1.0, 1.0]:
 		var gx: float = s * 0.17
-		VmCore._bx(k, el, Vector3(0.15, 0.22, 0.82), Vector3(gx, 0.0, 0.05), "paint", g)
+		VmCore._bx(k, el, Vector3(0.15, 0.22, 0.82), Vector3(gx, 0.0, 0.05), mat, g)
 		VmCore._bx(k, el, Vector3(0.12, 0.06, 0.5), Vector3(gx, 0.13, 0.0), "gunmetal_w")
 		VehicleWeapons.autocannon(k, el, Vector3(gx, 0.02, -0.325), Vector3(gx, 0.02, -2.62), Vector2(0.048, 0.55), Vector2(0.03, 0.026), Vector2(0.026, 0.001), "gunmetal_w", null, 1)
 		VehicleWeapons.cone_hider(k, el, Vector3(gx, 0.02, -2.62), 0.026, 0.048, 0.26)
 		# the ammunition box outboard of each gun, the spent-case chute under it
-		VmCore._bx(k, el, Vector3(0.17, 0.3, 0.56), Vector3(s * 0.38, 0.02, 0.1), "paint", g.darkened(0.08))
-		VmCore._bx(k, el, Vector3(0.18, 0.03, 0.58), Vector3(s * 0.38, 0.18, 0.1), "paint", g.darkened(0.2))
+		VmCore._bx(k, el, Vector3(0.17, 0.3, 0.56), Vector3(s * 0.38, 0.02, 0.1), mat, shade)
+		VmCore._bx(k, el, Vector3(0.18, 0.03, 0.58), Vector3(s * 0.38, 0.18, 0.1), mat, dark)
 		VmCore._bx(k, el, Vector3(0.1, 0.16, 0.2), Vector3(gx, -0.18, 0.15), "gunmetal_w")
-	VmCore._bx(k, el, Vector3(0.22, 0.1, 0.4), Vector3(0, -0.05, -0.2), "paint", g)
+	VmCore._bx(k, el, Vector3(0.22, 0.1, 0.4), Vector3(0, -0.05, -0.2), mat, g)
 	k.mg_tip = k._tip(el, Vector3(0, 0.02, -2.63))
 	# the gunner's seat and his sight on the left, the hand wheels, the second
 	# seat on the right
 	VmCore._bx(k, t, Vector3(0.05, 0.4, 0.06), Vector3(-0.3, 0.75, -0.3), "gunmetal_w")
-	VehicleMounts.sight(k, t, Vector3(-0.3, 0.98, -0.32), Vector3(0.14, 0.16, 0.22), [Rect2(Vector2(0, 0.02), Vector2(0.1, 0.08))], "paint", g)
+	VehicleMounts.sight(k, t, Vector3(-0.3, 0.98, -0.32), Vector3(0.14, 0.16, 0.22), [Rect2(Vector2(0, 0.02), Vector2(0.1, 0.08))], mat, g)
 	for s: float in [-1.0, 1.0]:
 		VehicleCab.seat(k, t, Vector3(s * 0.38, 0.42, 0.55), Vector3(0.32, 0.2, 0.3), Vector3.ZERO, Color(0.2, 0.2, 0.17))
 		VmCore._tube(k, t, Vector3(s * 0.38, 0.12, 0.55), Vector3(s * 0.38, 0.4, 0.55), 0.025, "gunmetal_w", null, 6)

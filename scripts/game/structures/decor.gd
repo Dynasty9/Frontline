@@ -1118,6 +1118,8 @@ func _make(h: Node3D, kind: String, ex: Variant) -> void:
 				_m(Res.box(Vector3(0.01, 0.1, 0.07)), "paint", Vector3(side * 0.067, 0.73, 0), Color(0.82, 0.25, 0.06) if side > 0 else Color(0.85, 0.86, 0.78), Vector3.ZERO, false)
 		"alpine_stones":
 			_make_alpine_stones(ex)
+		"desert_stones":
+			_make_alpine_stones(ex, Color(0.6, 0.54, 0.44))
 		"alpine_scrub":
 			var factor := float(ex)
 			for i in rng.randi_range(3, 6):
@@ -1334,7 +1336,7 @@ func _make_road_gravel() -> void:
 	_bake = coarse
 
 
-func _make_alpine_stones(ex: Variant) -> void:
+func _make_alpine_stones(ex: Variant, tone := Color(0.32, 0.335, 0.35)) -> void:
 	var factor := float(ex)
 	var coarse := _bake
 	for i in 16:
@@ -1345,7 +1347,7 @@ func _make_alpine_stones(ex: Variant) -> void:
 		r *= factor
 		var shape := Vector3(1.7, 0.35, 1.1) if i % 3 == 0 else Vector3(1.0, 0.8, 0.9)
 		p.y = world.ground_y(_at * p) - _at.origin.y + r * shape.y * 0.25
-		_m(Res.alpine_stone(i), "alpine_stone", Vector3.ZERO, Res.vary(Color(0.32, 0.335, 0.35), 0.12, rng), Vector3.ZERO, false, false,
+		_m(Res.alpine_stone(i), "alpine_stone", Vector3.ZERO, Res.vary(tone, 0.12, rng), Vector3.ZERO, false, false,
 			Mats.place(p, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0.15), shape * r))
 	_bake = coarse
 

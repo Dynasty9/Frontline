@@ -360,6 +360,10 @@ static func of(kind: String) -> Dictionary:
 			return {"pattern": CAMO, "col_a": Color("a29471") if sand else Color("707447"), "col_b": Color("918060") if sand else Color("514a35"), "col_c": Color("ae9d7c") if sand else Color("393e30"), "col_d": Color("978665") if sand else Color("939068"), "scale": 0.60, "rough": 0.82, "metal": 0.12, "bump": 0.52, "grime": 0.72, "local_space": true}
 		"camo_tank":
 			return {"pattern": CAMO, "col_a": Color(0.3, 0.32, 0.23), "col_b": Color(0.27, 0.29, 0.21), "col_c": Color(0.31, 0.29, 0.22), "col_d": Color(0.21, 0.21, 0.17), "scale": 0.7, "rough": 0.68, "metal": 0.25, "bump": 0.6, "grime": 0.9, "local_space": true}
+		"camo_gulf":
+			# the Iraqi army's desert sand (the Battles campaign): a flat pale
+			# coat sprayed over the factory green, faded and sand-scoured
+			return {"pattern": CAMO, "col_a": Color(0.56, 0.485, 0.345), "col_b": Color(0.53, 0.455, 0.32), "col_c": Color(0.585, 0.51, 0.37), "col_d": Color(0.47, 0.42, 0.3), "scale": 0.7, "rough": 0.82, "metal": 0.12, "bump": 0.6, "grime": 0.9, "local_space": true}
 		"camo_ru":
 			# the Russian Army's protective green (4BO): one flat colour from
 			# the factory, the mottling only fading and touch-up paint

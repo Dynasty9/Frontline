@@ -67,10 +67,12 @@ static func _number(rng_seed: int) -> String:
 ## the front half, the engine deck's grilles, the unditching log and the two
 ## 200-litre drums on the back. relikt: the T-90M's newer bricks and skirts,
 ## and a slat cage round the engine compartment. Returns the turret ring's
-## centre.
-static func _t72_hull(k: VehicleModels, team: int, relikt: bool) -> Vector3:
+## centre. `paint`: another army's coat on the first T-72s (VmGulf's T-72M1), which
+## had bare glacis and plain skirts: no reactive armour anywhere.
+static func _t72_hull(k: VehicleModels, team: int, relikt: bool, paint := "") -> Vector3:
 	var m := k.root
-	var c := CAM
+	var early := paint != ""
+	var c := paint if early else CAM
 	var roof := 1.46
 	var hull := [
 		VmCsat._sec(-3.48, 1.0, 0.86, 1.06, 0.9, 1.55, 0.95, 1.5, 0.98),
@@ -90,7 +92,9 @@ static func _t72_hull(k: VehicleModels, team: int, relikt: bool) -> Vector3:
 	var gn := Vector3(0, gu.z, -gu.y)
 	var g0 := Vector3(0, 1.12, -3.05)
 	for s: float in [-1.0, 1.0]:
-		if k.wreck:
+		if early:
+			pass  # (the glacis is bare plate)
+		elif k.wreck:
 			for i in 2:
 				VmCsat._era(k, m, g0 + gu * (0.32 + i * 0.42) + Vector3(s * 0.58, 0, 0), gn, gu, 1, 1, Vector3(0.9, 0.38, 0.1), s * 0.24, c)
 		elif relikt:
@@ -122,7 +126,7 @@ static func _t72_hull(k: VehicleModels, team: int, relikt: bool) -> Vector3:
 	for s: float in [-1.0, 1.0]:
 		for i in 6:
 			var z := -2.75 + i * 1.08
-			if i < (5 if relikt else 3):
+			if i < (5 if relikt else 3) and not early:
 				VehicleEquipment.skirt(k, m, Vector3(s * 1.78, 0.82, z), Vector3(0.06, 0.48, 1.04), s, c)
 				if not k.wreck:
 					VmCsat._era(k, m, Vector3(s * 1.81, 0.8, z), Vector3(s, 0, 0), Vector3.UP, 1, 3 if relikt else 2, Vector3(0.32 if relikt else 0.46, 0.42, 0.08), 0.0, c)
@@ -164,9 +168,9 @@ static func _t72_hull(k: VehicleModels, team: int, relikt: bool) -> Vector3:
 		# (a crew in five has already lost one: shot through or dumped)
 		var rng := VehicleCargo.kit(k, m, drum, 0x200 + int(s))
 		if k.wreck or rng == null or rng.randf() > 0.2:
-			k._cyl(m, 0.29, 0.29, 0.86, drum, Z90, "paint", OLIVE.darkened(0.08), 16)
+			k._cyl(m, 0.29, 0.29, 0.86, drum, Z90, c if early else "paint", (null as Variant) if early else OLIVE.darkened(0.08), 16)
 			for dx: float in [-0.3, 0.0, 0.3]:
-				k._cyl(m, 0.3, 0.3, 0.025, drum + Vector3(dx, 0, 0), Z90, "paint", OLIVE.darkened(0.15), 16, false)
+				k._cyl(m, 0.3, 0.3, 0.025, drum + Vector3(dx, 0, 0), Z90, c if early else "paint", (null as Variant) if early else OLIVE.darkened(0.15), 16, false)
 		for dx: float in [-0.32, 0.32]:
 			k._box(m, Vector3(0.05, 0.36, 0.42), Vector3(drum.x + dx, 0.98, 3.62), "gunmetal_w")
 		VmCsat._taillight(k, m, Vector3(s * 1.38, 1.12, 3.48))
@@ -183,9 +187,9 @@ static func _t72_hull(k: VehicleModels, team: int, relikt: bool) -> Vector3:
 ## The 2A46M-5 125 mm along -z from z0 at height y on the gun cradle p: the
 ## barrel in its thermal sleeve, the fume extractor two-thirds out, the
 ## muzzle reference sensor. Returns the muzzle marker.
-static func _gun(k: VehicleModels, p: Node3D, y: float, z0: float, length: float) -> Node3D:
-	VehicleFittings.barrel(k, p, Vector3(0, y, z0), Vector3(0, y, z0 - length), 0.1, "paint", GUN)
-	VehicleFittings.evacuator(k, p, Vector3(0, y, z0 - length * 0.6), 0.15, 0.6, "paint", GUN)
+static func _gun(k: VehicleModels, p: Node3D, y: float, z0: float, length: float, paint := "paint", col: Variant = GUN) -> Node3D:
+	VehicleFittings.barrel(k, p, Vector3(0, y, z0), Vector3(0, y, z0 - length), 0.1, paint, col)
+	VehicleFittings.evacuator(k, p, Vector3(0, y, z0 - length * 0.6), 0.15, 0.6, paint, col)
 	var mrs := z0 - length + 0.2
 	VehicleWeapons.muzzle_sensor(k, p, Vector3(0, y + 0.12, mrs), Vector3(0.06, 0.05, 0.1), Vector3(0, y, mrs), 0.1, "gunmetal_w")
 	return k._tip(p, Vector3(0, y, z0 - length - 0.05))
@@ -193,12 +197,12 @@ static func _gun(k: VehicleModels, p: Node3D, y: float, z0: float, length: float
 
 ## The gun on its trunnion in the turret t: the mantlet with its canvas
 ## boot, the cradle that elevates with the barrel, the coax PKT to its right.
-static func _main_gun(k: VehicleModels, t: Node3D, y: float, face: float, length: float, mantlet: Vector3) -> void:
-	VehicleMounts.mantlet(k, t, mantlet, Vector3(0, y, face + mantlet.z * 0.5), CAM, null, Vector3.ZERO, Vector2(0.1, 0.26))
+static func _main_gun(k: VehicleModels, t: Node3D, y: float, face: float, length: float, mantlet: Vector3, cam := CAM) -> void:
+	VehicleMounts.mantlet(k, t, mantlet, Vector3(0, y, face + mantlet.z * 0.5), cam, null, Vector3.ZERO, Vector2(0.1, 0.26))
 	var trunnion := Vector3(0, y, face)
 	k.gun_mount = k._pivot(t, trunnion)
 	var slide := k._pivot(k.gun_mount, -trunnion)
-	k.gun_tip = _gun(k, slide, y, face - 0.1, length)
+	k.gun_tip = _gun(k, slide, y, face - 0.1, length) if cam == CAM else _gun(k, slide, y, face - 0.1, length, cam, null)
 	VehicleWeapons.coax(k, t, Vector3(0.3, y - 0.08, face - 0.05), 0.3, 0.022)
 	k.mg_tip = k._tip(t, Vector3(0.3, y - 0.08, face - 0.2))
 
