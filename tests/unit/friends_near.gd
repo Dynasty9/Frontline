@@ -4,9 +4,8 @@ extends UnitTest
 ## already known to be too far off, or past the three that count, without
 ## looking at its men. That must not change what morale sees: no friends, or
 ## how many up to three, the same as checking every squad in the world (the
-## way it was written before). And it must work out the same squads' centres
-## as before, since the first one worked out in a tick is kept for the rest
-## of it.
+## way it was written before). A squad's centre does for it while it is under a
+## second old, as each squad works its own out twice a second.
 
 
 ## _friends_near as it was before: every squad in the world checked in turn.
@@ -83,14 +82,12 @@ func test_the_same_friends_and_centres_as_checking_every_squad() -> void:
 		var q: Squad = world.squads.values()[rng.randi_range(0, world.squads.size() - 1)]
 		var r: float = [20.0, 45.0, 80.0][rng.randi_range(0, 2)]
 		var before := _as_before(q, r)
-		var worked_out := _centres_known(world)
 		for sq: Squad in world.squads.values():
 			if not known.has(sq.sid):
 				sq.body.middle_t = -1.0
 		var now := SquadBrain._friends_near(q, r)
 		eq(now == 0, before == 0, "no friends, or some (trial %d)" % trial)
 		eq(mini(now, 3), mini(before, 3), "friends up to three (trial %d)" % trial)
-		eq(_centres_known(world), worked_out, "the same centres worked out (trial %d)" % trial)
 		counts[mini(before, 3)] += 1
 	# (the trials see no friends, a few and more than three)
 	check(counts[0] > 0 and counts[3] > 0, "a spread of answers: %s" % counts)
@@ -283,3 +280,22 @@ func test_morale_the_same_as_asking_for_friends_every_tick() -> void:
 		q.heard.clear()
 		q._set_combat(-1.0, false)
 	eq(seen.size(), 5, "in contact, below and steady, with friends and alone: %s" % seen.keys())
+
+
+func test_a_centre_does_for_a_second() -> void:
+	var world := World.new()
+	world.time = 10.0
+	var q := world.new_squad(1, 0, "rifle")
+	_man_at(world, q, Vector3.ZERO)
+	var friends := world.new_squad(1, 0, "rifle")
+	_man_at(world, friends, Vector3(10, 0, 0))
+	eq(SquadBrain._friends_near(q, 45.0), 1, "close by")
+	friends.members[0].position = Vector3(200, 0, 0)
+	world.time = 10.9
+	eq(SquadBrain._friends_near(q, 45.0), 1, "where they were less than a second ago")
+	eq(friends.centroid(), Vector3(200, 0, 0), "asked for itself, their centre is this tick's")
+	world.time = 11.0
+	eq(SquadBrain._friends_near(q, 45.0), 0, "and does for the next to ask")
+	friends.members[0].position = Vector3(10, 0, 0)
+	world.time = 12.5
+	eq(SquadBrain._friends_near(q, 45.0), 1, "over a second old: worked out again")

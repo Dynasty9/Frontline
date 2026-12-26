@@ -42,19 +42,32 @@ static func think(q: Squad) -> void:
 
 static func _build() -> BT.Branch:
 	return BT.sel("squad", [
-		BT.seq("nuclear strike", [BT.cond("a nuke coming down on us, or its fallout", func(q: Squad) -> bool: return nuke_on_us(q)), BT.act("get clear of it", func(q: Squad) -> int: return clear_nuke(q))]),
-		BT.seq("clearing out", [BT.cond("getting clear", func(q: Squad) -> bool: return q.drill == SquadDrill.NUKE), BT.act("get there, then hold", func(q: Squad) -> int: return nuke_tick(q))]),
-		BT.seq("in the dugouts", [BT.cond("sheltering", func(q: Variant) -> bool: return q.drill == SquadDrill.DUGOUT), BT.act("wait it out, then stand to", func(q: Variant) -> Variant: return dugout_tick(q))]),
-		BT.seq("routed", [BT.cond("running", func(q: Variant) -> bool: return q.drill == SquadDrill.ROUT), BT.act("run, or rally", func(q: Variant) -> Variant: return rout_tick(q))]),
-		BT.seq("rout", [BT.cond("nerve gone", func(q: Variant) -> Variant: return should_rout(q)), BT.act("run for it", func(q: Variant) -> Variant: return start_rout(q))]),
-		BT.seq("take shelter", [BT.cond("shelled, a dugout at hand", func(q: Variant) -> Variant: return can_shelter(q)), BT.act("down the dugouts", func(q: Variant) -> Variant: return shelter(q))]),
-		BT.seq("indirect fire", [BT.cond("shells landing on us", func(q: Variant) -> Variant: return shells_on_us(q)), BT.act("out of the impact area", func(q: Variant) -> Variant: return displace(q))]),
-		BT.seq("displacing", [BT.cond("displacing", func(q: Variant) -> bool: return q.drill == SquadDrill.DISPLACE), BT.act("get there, then hold", func(q: Variant) -> Variant: return displace_tick(q))]),
-		BT.seq("break contact", [BT.cond("outmatched", func(q: Variant) -> Variant: return should_break(q)), BT.act("smoke, fall back by bounds", func(q: Variant) -> Variant: return start_withdraw(q))]),
-		BT.seq("withdrawing", [BT.cond("withdrawing", func(q: Variant) -> bool: return q.drill == SquadDrill.WITHDRAW), BT.act("back by bounds", func(q: Variant) -> Variant: return withdraw_tick(q))]),
-		BT.seq("react to contact", [BT.cond("contact on the move", func(q: Variant) -> Variant: return contact_on_the_move(q)), BT.act("down, return fire, call it", func(q: Variant) -> Variant: return react_to_contact(q))]),
-		BT.seq("carry on", [BT.cond("the upper hand", func(q: Variant) -> Variant: return can_resume(q)), BT.act("move on", func(q: Variant) -> Variant: return resume(q))]),
-		BT.seq("clear the houses", [BT.cond("houses on our ground", func(q: Variant) -> Variant: return Tactics.can_clear(q)), BT.act("stack, kick, clear", func(q: Variant) -> Variant: return Tactics.start_clear(q))]),
+		# nuclear strike: a nuke coming down on us, or its fallout?
+		BT.when("get clear of it", nuke_on_us, clear_nuke),
+		# clearing out: getting clear?
+		BT.when("get there, then hold", func(q: Squad) -> bool: return q.drill == SquadDrill.NUKE, nuke_tick),
+		# in the dugouts: sheltering?
+		BT.when("wait it out, then stand to", func(q: Squad) -> bool: return q.drill == SquadDrill.DUGOUT, dugout_tick),
+		# routed: running?
+		BT.when("run, or rally", func(q: Squad) -> bool: return q.drill == SquadDrill.ROUT, rout_tick),
+		# rout: nerve gone?
+		BT.when("run for it", should_rout, start_rout),
+		# take shelter: shelled, a dugout at hand?
+		BT.when("down the dugouts", can_shelter, shelter),
+		# indirect fire: shells landing on us?
+		BT.when("out of the impact area", shells_on_us, displace),
+		# displacing: displacing?
+		BT.when("get there, then hold", func(q: Squad) -> bool: return q.drill == SquadDrill.DISPLACE, displace_tick),
+		# break contact: outmatched?
+		BT.when("smoke, fall back by bounds", should_break, start_withdraw),
+		# withdrawing: withdrawing?
+		BT.when("back by bounds", func(q: Squad) -> bool: return q.drill == SquadDrill.WITHDRAW, withdraw_tick),
+		# react to contact: contact on the move?
+		BT.when("down, return fire, call it", contact_on_the_move, react_to_contact),
+		# carry on: the upper hand?
+		BT.when("move on", can_resume, resume),
+		# clear the houses: houses on our ground?
+		BT.when("stack, kick, clear", Tactics.can_clear, Tactics.start_clear),
 	])
 
 
@@ -88,7 +101,7 @@ static func avg_supp(alive: Array[Soldier]) -> float:
 		return 0.0
 	var t := 0.0
 	for m in alive:
-		t += m.suppression
+		t += m.body.suppression
 	return t / alive.size()
 
 
@@ -110,10 +123,17 @@ static func _near_fob(q: Squad, r: float) -> bool:
 
 static func _enemies_near(q: Squad, r: float) -> int:
 	var c := q.centroid()
+	if q._tp_stale:
+		q._copy_contacts()
 	var n := 0
-	for k: Variant in q.known.values():
-		var e: Variant = k.e
-		if e is Soldier and not e.gone and e.life == Soldier.Life.ALIVE and q.world.time - float(k.t) < 12.0 and Defs.flat(k.pos - c).length() < r:
+	var now := q.world.time
+	var seen := q._tp_t
+	var where := q._tp_pos
+	for i in seen.size():
+		if now - seen[i] >= 12.0 or Defs.flat(where[i] - c).length() >= r:
+			continue
+		var e := q._tp_e[i] as Soldier
+		if e != null and not e.gone and e.life == Soldier.Life.ALIVE:
 			n += 1
 	return n
 
@@ -138,14 +158,52 @@ const STATE_NAMES := ["Steady", "Shaken", "Breaking", "Routed"]
 
 
 static func _armour_threat(q: Squad, alive: Array[Soldier]) -> bool:
+	var seen := false
+	for v in _armour_near(q.world, q.centroid(), 70.0):
+		if v.team != q.team and v.team >= 0 and not v.gone and v.visible_to_team(q.team):
+			seen = true
+			break
+	if not seen:
+		return false
 	for m in alive:
 		if m.rockets > 0 or m.utype in _AT_TYPES:
 			return false  # something to fight it with
-	var c := q.centroid()
-	for v in q.world.vehicles_near(c, 70.0):
-		if v.team != q.team and v.team >= 0 and not v.gone and int(v.vdef.get("armor", 0)) >= 1 and v.visible_to_team(q.team):
-			return true
-	return false
+	return true
+
+
+# Where the battle's armour stood when it was last asked about, and when that
+# was: some ten squads ask in a tick, and none of it moves between them.
+static var _armour: Array[Vehicle] = []
+static var _armour_at := PackedVector2Array()
+static var _armour_world := 0
+static var _armour_tick := -1
+static var _armour_t := 0.0
+static var _armour_of := 0
+
+
+## The tanks and carriers within r of p, in the order of World.vehicles.
+static func _armour_near(w: World, p: Vector3, r: float) -> Array[Vehicle]:
+	if _armour_tick != w.sim_ticks or _armour_t != w.time or _armour_of != w.vehicles.size() \
+			or _armour_world != w.get_instance_id():
+		_armour_tick = w.sim_ticks
+		_armour_t = w.time
+		_armour_of = w.vehicles.size()
+		_armour_world = w.get_instance_id()
+		_armour.clear()
+		_armour_at.clear()
+		for v in w.vehicles:
+			if int(v.vdef.get("armor", 0)) >= 1:
+				_armour.append(v)
+				_armour_at.append(Vector2(v.position.x, v.position.z))
+	var out: Array[Vehicle] = []
+	var at := Vector2(p.x, p.z)
+	var r2 := r * r
+	var i := 0
+	for there in _armour_at:
+		if there.distance_squared_to(at) <= r2:
+			out.append(_armour[i])
+		i += 1
+	return out
 
 
 ## Friends about it: its own team's squads (not routed, someone still
@@ -156,8 +214,8 @@ static func _friends_near(q: Squad, r: float) -> int:
 	var n := q.body.friends_near(q.world.team_squads(q.team), c, r, q.world.time)
 	if n >= 3:
 		return n
-	for v in q.world.vehicles_near(c, r):
-		if v.team == q.team and not v.gone and int(v.vdef.get("armor", 0)) >= 1:
+	for v in _armour_near(q.world, c, r):
+		if v.team == q.team and not v.gone:
 			n += 1  # a tank alongside steadies anyone
 	return n
 
@@ -170,15 +228,17 @@ static func morale_tick(q: Squad, dt: float) -> void:
 	var alive := q.alive_members()
 	if alive.is_empty():
 		return
-	var supp := avg_supp(alive)
+	var supp := 0.0
 	var dug := 0
 	var nerve := 0.0
 	var disc := 0.0
 	for m in alive:
+		supp += m.body.suppression
 		if m._gy < -0.6 or (m.at_cover and m.cover_mat >= Cover.HARD):
 			dug += 1
-		nerve += m.nerve_now()
+		nerve += m.nerve - m.strain * 0.8  # (Soldier.nerve_now)
 		disc += m.disc
+	supp /= alive.size()
 	nerve /= alive.size()
 	disc /= alive.size()
 	var contact := q.in_combat()
@@ -736,13 +796,19 @@ static func can_resume(q: Squad) -> bool:
 	var alive := q.alive_members()
 	if alive.is_empty() or avg_supp(alive) > 18.0:
 		return false
-	var seen := false
-	for k: Variant in q.known.values():
-		var e: Variant = k.e
-		if q.world.time - float(k.t) < 6.0 and not e.gone and not (e is Soldier and e.life != Soldier.Life.ALIVE):
-			seen = true
-			break
-	return not seen or q.world.time - q.drill_t > 25.0
+	var now := q.world.time
+	if now - q.drill_t > 25.0:
+		return true
+	if q._tp_stale:
+		q._copy_contacts()
+	var seen := q._tp_t
+	for i in seen.size():
+		if now - seen[i] >= 6.0:
+			continue
+		var e := q._tp_e[i]
+		if not e.gone and not (e is Soldier and (e as Soldier).life != Soldier.Life.ALIVE):
+			return false
+	return true
 
 
 static func resume(q: Squad) -> int:

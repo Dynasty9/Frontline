@@ -493,8 +493,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		_reveal[shooter.eid] = now + 1.5
 		# (a sniper's single crack echoes off everything: only men near him can
 		# tell where it came from; telling a squad twice changes nothing, so each is told once)
-		for sq: Squad in world.enemy_squads_near(shooter.position, float(w.get("reveal", 75.0)), shooter.team):
-			sq.report(shooter)
+		Squad.report_to(world.enemy_squads_near(shooter.position, float(w.get("reveal", 75.0)), shooter.team), shooter)
 	world.fx_event([Fx.SHOT, muzzle, end, impact, String(w.snd), shooter.eid])
 
 
