@@ -101,9 +101,7 @@ func test_navigation_connects_clusters_shares_corridors_and_keeps_routes() -> vo
 	world.free()
 	MapDims.N = 512
 	HNav.NC = 32
-	var grid := AStarGrid2D.new()
-	grid.region = Rect2i(0, 0, 512, 512)
-	grid.update()
+	var grid := NavRaster.new(512)
 	var cached := HNav.new(grid, false)
 	var changed := Vector2i(2, 2)
 	grid.set_point_solid(changed, true)
