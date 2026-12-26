@@ -664,6 +664,10 @@ func _fire_layer(p: GeometryInstance3D, ratio: float, seed_v: float) -> void:
 	set_emitting(p, true)
 
 
+## How far up (m) a burst of fuel can be and still be a vehicle's on the ground.
+const FUEL_REACH := 5.0
+
+
 ## Full explosion at `p`. A size of 1.4 represents the visual scale of a
 ## roughly 110 mm HE shell; calibre alone doesn't determine blast appearance.
 func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
@@ -686,9 +690,9 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 	var ground := not on_hull and p.y - gy < 1.6
 	var sv := randf() * 100.0
 	var foot := Vector3(p.x, gy + 0.04, p.z) if ground else p
-	var filmed := ground and FilmedBlasts.wanted()
+	var filmed := FilmedBlasts.wanted() and (kind != "fuel" or p.y - gy < FUEL_REACH)
 	_blast_flash(p, size, kind, cls, layers, sv, filmed)
-	var cloud := films.blast(foot, size, kind) if filmed else blasts.burst(foot, size, kind, detail, ground)
+	var cloud := _filmed_burst(p, foot, size, kind, ground, on_hull) if filmed else blasts.burst(foot, size, kind, detail, ground)
 	if filmed:
 		pass  # (the footage has its own fire and smoke)
 	elif on_hull:
@@ -707,6 +711,18 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 		_blast_on_ground(p, size, kind, gy, layers, fx, detail, sv)
 	if not on_hull and fx >= 0.6 and kind != "frag":
 		_shockwave(p + Vector3(0, 0.3, 0), size)
+
+
+## The film of a burst: on the ground, against a hull, or in the air. A fuel
+## fire going up inside a hull a few metres off the ground stands on the hull.
+func _filmed_burst(p: Vector3, foot: Vector3, size: float, kind: String, ground: bool, on_hull: bool) -> BlastFlipbooks.Blast:
+	if ground:
+		return films.blast(foot, size, kind)
+	if kind == "fuel":
+		return films.play(FilmedBlasts.FUEL, p - Vector3(0, 0.8, 0), 7.0 * pow(size, 0.8), false)
+	if on_hull and world and world.fx and world.fx.armour_at(p):
+		return films.strike(p, size)
+	return films.burst_aloft(p, size)
 
 
 ## A blast's flash: the gun effects' analytic flash and glare where there

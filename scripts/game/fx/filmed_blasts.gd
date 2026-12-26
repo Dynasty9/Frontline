@@ -16,10 +16,24 @@ const FAN := "fan"
 const FUEL := "fuel"
 const WATER := "water"
 const OVER := "over"
+const AIR := "air"
+const PLATE := "plate"
+const JET := "jet"
+const DUST := "dust"
+const BURN := "burn"  # (a steady fire: FilmedFire)
 const CAPACITY := 36
 ## Each film: how much of its picture's height the blast fills at its tallest,
 ## and how long (s) it is in the air before the wind has the last of it.
-const FILMS := {SHELL: [0.72, 7.5], HEAVY: [0.92, 7.5], SPIKE: [0.58, 6.0], FAN: [0.5, 5.0], FUEL: [0.85, 8.0], WATER: [0.92, 4.8]}
+const FILMS := {
+	SHELL: [0.72, 7.5], HEAVY: [0.92, 7.5], SPIKE: [0.58, 6.0], FAN: [0.5, 5.0], FUEL: [0.85, 8.0], WATER: [0.92, 4.8],
+	AIR: [0.72, 6.0], PLATE: [0.45, 3.4], JET: [0.75, 4.3], DUST: [0.55, 8.0],
+}
+## Those filmed standing on the ground, their colour the ground's.
+const EARTHY: Array[String] = [SHELL, HEAVY, SPIKE, FAN]
+## Those that burst round their middle, not up from a foot.
+const ALOFT: Array[String] = [AIR, PLATE]
+## How high the dust's picture is against its width: the others are square.
+const DUST_ASPECT := 0.4
 ## The thrown earth's colour on each kind of ground, against the film's dark
 ## loam (linear): GunFx.ground_kind.
 const GROUND := {
@@ -70,22 +84,55 @@ func blast(foot: Vector3, size: float, kind: String) -> BlastFlipbooks.Blast:
 	return play(film, foot, 8.5 * pow(size, 0.8) * randf_range(0.85, 1.15))
 
 
+## A shell bursting over the ground: flak's ragged black star.
+func burst_aloft(p: Vector3, size: float) -> BlastFlipbooks.Blast:
+	return play(AIR, p, 6.5 * pow(size, 0.7))
+
+
+## A shell or a rocket going off against armour: its white flash, burning
+## metal flung out of it and a dirty knot of smoke.
+func strike(p: Vector3, size: float) -> BlastFlipbooks.Blast:
+	return play(PLATE, p, 2.4 * sqrt(size))
+
+
+## The dust of masonry coming down, at least `wide` metres across and `tall`
+## high, `col` the colour (sRGB) of what fell.
+func dust(foot: Vector3, wide: float, tall: float, col: Color) -> BlastFlipbooks.Blast:
+	# (it can be drawn half as high again as it was filmed before it shows)
+	var steep := DUST_ASPECT * 1.5
+	wide = maxf(wide, tall / float(FILMS[DUST][0]) / steep)
+	var b := play(DUST, foot, wide * DUST_ASPECT * float(FILMS[DUST][0]))
+	var filmed := Color(0.72, 0.65, 0.57).srgb_to_linear()
+	var own := col.srgb_to_linear()
+	# (mortar and plaster, the same pale powder in every building, with only a
+	# cast of its brick or its paint)
+	var cast := Color(own.r / filmed.r, own.g / filmed.g, own.b / filmed.b)
+	b.material.set_shader_parameter("tint", Color(0.78, 0.76, 0.73).lerp(cast, 0.3))
+	b.material.set_shader_parameter("aspect", clampf(tall / float(FILMS[DUST][0]) / wide, DUST_ASPECT * 0.8, steep))
+	return b
+
+
 ## Plays `film` at `p`, the blast standing `tall` metres high.
 func play(film: String, p: Vector3, tall: float, on_ground := true) -> BlastFlipbooks.Blast:
 	if _maps.is_empty():
 		_load()  # (the player has just raised the effects setting)
 	var b := _take()
-	var span: float = tall / float(FILMS[film][0])
+	var span: float = tall / float(FILMS[film][0]) / (DUST_ASPECT if film == DUST else 1.0)
 	b.start = _clock
 	b.generation += 1
 	# (a big blast's earth has further to climb and fall: it looks slower)
 	var pace := clampf(pow(9.0 / tall, 0.35), 0.75, 1.7) * randf_range(0.93, 1.07)
 	b.life = float(FILMS[film][1]) / pace
-	b.heading = randf_range(-PI, PI)
+	b.heading = randf_range(-PI, PI) if film != PLATE else randf_range(-0.45, 0.45)  # (its sparks fall)
 	b.tint = Color.WHITE
 	b.opacity = 0.75
-	b.fuel = film == FUEL
-	var broad := randf_range(0.88, 1.14)
+	b.fuel = film in [FUEL, JET]
+	var aloft := film in ALOFT
+	var earthy := on_ground and film in EARTHY
+	if film == JET:
+		b.life = float(FILMS[film][1])  # (as long as its roar, however high it stands)
+		pace = 1.0
+	var broad := randf_range(0.88, 1.14) if film != JET else 0.8
 	var m := b.material
 	var maps: Array[Texture2D] = _maps[film]
 	m.set_shader_parameter("color_map", maps[0])
@@ -99,15 +146,23 @@ func play(film: String, p: Vector3, tall: float, on_ground := true) -> BlastFlip
 	m.set_shader_parameter("heading", b.heading)
 	m.set_shader_parameter("mirror", -1.0 if randf() < 0.5 else 1.0)
 	m.set_shader_parameter("stretch", Vector2(broad, 1.0 / sqrt(broad) * randf_range(0.92, 1.08)))
-	m.set_shader_parameter("fire", 1.0 if film == FUEL else 0.0)
-	m.set_shader_parameter("flash", 0.0 if film == WATER else 1.0)
+	m.set_shader_parameter("fire", 1.0 if film in [FUEL, JET, PLATE] else 0.0)
+	m.set_shader_parameter("flash", 0.0 if film in [WATER, DUST] else 1.0)
+	m.set_shader_parameter("fade_start", 0.75 if film == JET else 0.45)
+	m.set_shader_parameter("aspect", 1.0)
+	m.set_shader_parameter("aloft", 1.0 if aloft else 0.0)
+	m.set_shader_parameter("grounded", 0.0 if aloft or film == JET else 1.0)
+	m.set_shader_parameter("licked", (1.0 if film == JET else 0.85) if film in [JET, FUEL] else 0.0)
+	m.set_shader_parameter("sparks", 1.0 if film == PLATE else 0.0)
+	m.set_shader_parameter("lift", 0.9 if film == PLATE else 0.0)  # (out in front of the armour it went off against)
+	m.set_shader_parameter("drift", 0.35 if film == JET else 1.0)
 	m.set_shader_parameter("inner_glow", 1.0 if film == SHELL else 0.0)  # (the others were filmed with their fire)
 	m.set_shader_parameter("opacity", 1.0)
 	# (only the earth of a shell or a bomb was filmed from above; the others
 	# keep standing, tipped right back under a camera overhead)
-	m.set_shader_parameter("top_view", Vector2(0.93, 0.995) if film not in [WATER, FUEL] else Vector2(2.0, 3.0))
-	m.set_shader_parameter("tint", _ground_tint(p) if on_ground and film not in [WATER, FUEL] else Color.WHITE)
-	b.set_cover(vfx.world.structures_near(p, span * 0.6 + 2.0) if on_ground and vfx.world else [], p, span * 0.6 + 2.0)
+	m.set_shader_parameter("top_view", Vector2(0.93, 0.995) if film in EARTHY else Vector2(2.0, 3.0))
+	m.set_shader_parameter("tint", _ground_tint(p) if earthy else Color.WHITE)
+	b.set_cover(vfx.world.structures_near(p, span * 0.6 + 2.0) if on_ground and film in EARTHY + [FUEL, WATER] and vfx.world else [], p, span * 0.6 + 2.0)
 	b.mesh.scale = Vector3.ONE * (span / 14.0)  # (what clouds() tells the shade it throws)
 	b.mesh.custom_aabb = AABB(Vector3(-7.5, -2.0, -7.5), Vector3(15.0, 17.0, 15.0))
 	b.mesh.global_position = p

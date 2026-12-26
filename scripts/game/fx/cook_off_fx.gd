@@ -41,7 +41,10 @@ func start(p: Vector3, k: float, jet: float) -> void:
 	var parts: Array[GeometryInstance3D] = [Vfx.part(_sparks(k, q, sq)), Vfx.part(_smoke(k))]
 	var life := 4.0
 	if jet > 0.0:
-		parts.append_array(_jet(q, sq))
+		var filmed := FilmedBlasts.wanted()
+		if filmed:
+			vfx.films.play(FilmedBlasts.JET, p - Vector3(0, 0.3, 0), 7.5, false)
+		parts.append_array(_jet(q, sq, filmed))
 		life = jet + 3.0
 	for ps in parts:
 		ps.visibility_aabb = AABB(Vector3(-12, -4, -12), Vector3(24, 30, 24))
@@ -91,8 +94,13 @@ func _smoke(k: float) -> GPUParticles3D:
 ## (narrow and fast, a torch's flame rather than a bonfire's: tongues
 ## no wider than the hatch, thrown up hard and swelling only near the
 ## top, where the column slows and rolls over into its smoke)
-func _jet(q: float, sq: QuadMesh) -> Array[GeometryInstance3D]:
-	var parts: Array[GeometryInstance3D] = []
+## `filmed`: its flame is footage (FilmedBlasts.JET), smoke and all, and only
+## its sparks are added here.
+func _jet(q: float, sq: QuadMesh, filmed: bool) -> Array[GeometryInstance3D]:
+	var parts: Array[GeometryInstance3D] = [_jet_sparks(q, sq)]
+	if filmed:
+		return parts
+	parts.append(_jet_smoke(q))
 	var pm := vfx._pm(Vector3.UP, 5.0, 12.0, 17.0, Vector3(0, -1.0, 0) + Vfx.WIND * 1.2, 0.7, 1.1)
 	pm.angle_min = 0.0
 	pm.angle_max = 0.0
@@ -107,9 +115,26 @@ func _jet(q: float, sq: QuadMesh) -> Array[GeometryInstance3D]:
 	var jf := Vfx.part(fl)
 	jf.name = "Jet"
 	parts.append(jf)
+	# and the moment it goes: a blinding fireball bursting out of the
+	# hatch, the first thing anyone sees of a cook-off, from any angle
+	pm = vfx._pm(Vector3.UP, 70.0, 2.0, 5.0, Vector3(0, 2.0, 0), 1.8, 2.8)
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.damping_min = 3.0
+	pm.damping_max = 5.0
+	pm.scale_curve = vfx._curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 1.2)])
+	var ball := vfx._sys(int(10 * q) + 6, 0.45, pm, vfx.jet_flame_mat)
+	ball.explosiveness = 0.9
+	Mats.set_inst(ball, &"seed", randf() * 100.0)
+	parts.append(Vfx.part(ball))
+	return parts
+
+
+## A jet's black smoke, off the top of it.
+func _jet_smoke(q: float) -> GeometryInstance3D:
 	# its cap: black smoke thrown up with the flame, rolling out at the
 	# top of the column several metres over the hull
-	pm = vfx._pm(Vector3.UP, 6.0, 8.0, 11.0, Vector3(Vfx.WIND.x, 0.8, Vfx.WIND.z), 1.2, 2.0)
+	var pm := vfx._pm(Vector3.UP, 6.0, 8.0, 11.0, Vector3(Vfx.WIND.x, 0.8, Vfx.WIND.z), 1.2, 2.0)
 	pm.damping_min = 2.0
 	pm.damping_max = 3.0
 	pm.scale_curve = vfx._curve([Vector2(0, 0.3), Vector2(0.35, 1.0), Vector2(1, 2.2)])
@@ -123,20 +148,12 @@ func _jet(q: float, sq: QuadMesh) -> Array[GeometryInstance3D]:
 	_sooty(cap)
 	var jc := Vfx.part(cap)
 	jc.name = "Jet"
-	parts.append(jc)
-	# and the moment it goes: a blinding fireball bursting out of the
-	# hatch, the first thing anyone sees of a cook-off, from any angle
-	pm = vfx._pm(Vector3.UP, 70.0, 2.0, 5.0, Vector3(0, 2.0, 0), 1.8, 2.8)
-	pm.angle_min = 0.0
-	pm.angle_max = 0.0
-	pm.damping_min = 3.0
-	pm.damping_max = 5.0
-	pm.scale_curve = vfx._curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 1.2)])
-	var ball := vfx._sys(int(10 * q) + 6, 0.45, pm, vfx.jet_flame_mat)
-	ball.explosiveness = 0.9
-	Mats.set_inst(ball, &"seed", randf() * 100.0)
-	parts.append(Vfx.part(ball))
-	pm = vfx._pm(Vector3.UP, 12.0, 10.0, 18.0, Vector3(0, -6.0, 0) + Vfx.WIND, 0.6, 1.1)
+	return jc
+
+
+## The sparks thrown up a jet's core.
+func _jet_sparks(q: float, sq: QuadMesh) -> GeometryInstance3D:
+	var pm := vfx._pm(Vector3.UP, 12.0, 10.0, 18.0, Vector3(0, -6.0, 0) + Vfx.WIND, 0.6, 1.1)
 	pm.angle_min = 0.0
 	pm.angle_max = 0.0
 	pm.scale_curve = vfx._curve([Vector2(0, 1.0), Vector2(1, 0.0)])
@@ -148,5 +165,4 @@ func _jet(q: float, sq: QuadMesh) -> Array[GeometryInstance3D]:
 	js.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
 	var jsp := Vfx.part(js)
 	jsp.name = "Jet"
-	parts.append(jsp)
-	return parts
+	return jsp

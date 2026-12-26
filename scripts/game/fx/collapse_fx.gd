@@ -80,8 +80,12 @@ func raise_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	var box := Vector3(ext.x, maxf(ext.y * 0.5, 0.4), maxf(ext.z, 0.5))
 	var rot := Basis(Vector3.UP, yaw)
 	var out: Array = []  # [emitter, its offset up from the middle]
-	out.append([Vfx.part(_curtain(box, k, q, dust, thin, rot)), -box.y * 0.3, 1.2])
-	out.append([Vfx.part(_front(ext, k, q, dust, thin, rot)), -box.y + 0.5, 1.0])
+	if FilmedBlasts.wanted():
+		# (footage of it: the bank of dust bursting up and rolling out)
+		vfx.films.dust(p - Vector3(0, ext.y, 0), span * 2.4 + 5.0, 1.8 + ext.y * 1.5, dust)
+	else:
+		out.append([Vfx.part(_curtain(box, k, q, dust, thin, rot)), -box.y * 0.3, 1.2])
+		out.append([Vfx.part(_front(ext, k, q, dust, thin, rot)), -box.y + 0.5, 1.0])
 	out.append([Vfx.part(_grit(box, k, q, dust, rot)), 0.0, 0.0])
 	for o: Variant in out:
 		var ps: GeometryInstance3D = o[0]

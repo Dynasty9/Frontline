@@ -598,7 +598,7 @@ func _on_boat(p: Vector3) -> bool:
 ## (view) Is there a vehicle where a gun's round ends: then it was fired with
 ## armour-piercing shot, a dart in a sabot (against anything else, high
 ## explosive, which has none).
-func _armour_at(p: Vector3) -> bool:
+func armour_at(p: Vector3) -> bool:
 	for x in world.vehicles:
 		if is_instance_valid(x) and x.position.distance_squared_to(p) < 36.0:
 			return true
@@ -643,7 +643,7 @@ func _cannon(from: Vector3, to: Vector3, src: Variant, report_bus := &"Effects")
 		Sfx.play(sound, from, 3.0, 1.0, report_bus)
 	if cd < 260.0:
 		gunfx.cannon_blast(from, dir, cd)
-	if cd < 160.0 and _armour_at(to):
+	if cd < 160.0 and armour_at(to):
 		_sabot(from, dir)
 	if world.atmo:
 		# the muzzle blast's hot gas, for a moment out in front of the barrel

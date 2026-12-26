@@ -247,7 +247,7 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`game/fx/physics_fx.gd`](../scripts/game/fx/physics_fx.gd) | Client physics for trenches, ragdolls, debris and thrown props |
 | [`game/fx/fx.gd`](../scripts/game/fx/fx.gd) | Dispatches effect events from the server to `vfx.gd` and `gunfx.gd` |
 | [`game/fx/vfx.gd`](../scripts/game/fx/vfx.gd) | GPU particle explosions, smoke, flames, char, grass fires, decals, shockwaves and their shaders |
-| [`game/fx/filmed_blasts.gd`](../scripts/game/fx/filmed_blasts.gd) | Explosions on the ground and in water drawn from footage (`assets/blast_films`, cut by `tools/vfx/film_flipbooks.py`). Low effects, the browser and airbursts use `blast_flipbooks.gd` instead. `FL_NO_FILMS=1` turns the footage off, to compare |
+| [`game/fx/filmed_blasts.gd`](../scripts/game/fx/filmed_blasts.gd) | Explosions, hits on armour, ammunition jets and falling masonry's dust drawn from footage (`assets/blast_films`, cut by `tools/vfx/film_flipbooks.py`); `filmed_fire.gd` draws steady flames from it. Low effects and the browser use `blast_flipbooks.gd` and particles instead. `FL_NO_FILMS=1` turns the footage off, to compare |
 | [`game/fx/gunfx.gd`](../scripts/game/fx/gunfx.gd) | GPU rendering of tracers, muzzle flashes, impacts, sparks, grit and brass |
 | [`game/fx/smoke_shadow.gd`](../scripts/game/fx/smoke_shadow.gd) | Smoke and dust shadows projected along the sunlight direction |
 | [`game/weather/fog_view.gd`](../scripts/game/weather/fog_view.gd) | The fog of war drawn on the battlefield and the minimap (a sight map and a full-screen pass) |
@@ -542,6 +542,8 @@ FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view sho
                                                       fuel_spill_fire, collapse_dust)
 --scenario=shelling                                   a minute's barrage (220 shells and a napalm drop) on a meadow, to see the
                                                       ground it leaves: earth turned over, holes running together, soot (shell_landed)
+--scenario=strikes                                    a tank hit again and again, shells bursting overhead, a hulk brewing up and a
+                                                      house losing its walls, on cue, to look at (shot_impact, collapse_dust)
 --scenario=smoke                                      every kind of smoke and dust side by side, on cue, to look at: a grenade's, a
                                                       mortar bomb's and a heavy shell's bursts, a burning roof, a house's end wall
                                                       coming down, a technical brewing up and a smoke grenade's screen
