@@ -470,7 +470,7 @@ static func _panels(k: BuildingKit, length: float, height: float, v: int, posts:
 		k.box(Vector3(0.55, 0.14, 0.2), Vector3(fx, 0.07, 1.15), "concrete", Color(0.5, 0.49, 0.46), Vector3(0, PI * 0.5, 0))
 	for x in posts:
 		if k.rng.randf() < 0.35:
-			k.box(Vector3(0.5, 0.14, 0.3), Vector3(x + k.rng.randf_range(-0.1, 0.1), 0.2, k.rng.randf_range(-0.15, 0.15)), "sandbag", null, Vector3(0, k.rng.randf_range(-0.4, 0.4), 0))
+			k.sack(Vector3(0.5, 0.14, 0.3), Vector3(x + k.rng.randf_range(-0.1, 0.1), 0.2, k.rng.randf_range(-0.15, 0.15)), null, Vector3(0, k.rng.randf_range(-0.4, 0.4), 0))
 	if k.rng.randf() < 0.15:
 		_warning_sign(k, 0.0, 1.4, -0.04)
 

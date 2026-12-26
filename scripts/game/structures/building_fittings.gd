@@ -774,20 +774,27 @@ static func lamp(k: BuildingKit, base: Vector3, out: Vector3, h := 4.6, col := C
 
 ## A 200-litre drum at `base` (standing, or lying with its axis along `yaw`):
 ## the shell, its two rolling hoops and rims, the bungs in the lid.
-static func drum(k: BuildingKit, base: Vector3, col: Color, lying := false, yaw := 0.0, kind := "car_paint") -> void:
-	var rot := Vector3(0, yaw, PI * 0.5) if lying else Vector3(0, yaw, 0)
-	var d := k.at_point(base + (Vector3(0, 0.29, 0) if lying else Vector3(0, 0.44, 0)), rot)
-	d.cyl(0.29, 0.29, 0.88, Vector3.ZERO, kind, col, Vector3.ZERO, 14)
-	for y: float in [-0.43, -0.15, 0.15, 0.43]:
-		d.cyl(0.3, 0.3, 0.025 if absf(y) < 0.3 else 0.03, Vector3(0, y, 0), kind, col.darkened(0.15), Vector3.ZERO, 14, false)
-	d.cyl(0.035, 0.035, 0.02, Vector3(0.17, 0.445, 0.05), "steel", Color(0.4, 0.4, 0.38), Vector3.ZERO, 6, false)
-	d.cyl(0.022, 0.022, 0.02, Vector3(-0.16, 0.445, -0.08), "steel", Color(0.4, 0.4, 0.38), Vector3.ZERO, 6, false)
+static func drum(k: BuildingKit, base: Vector3, col: Color, lying := false, yaw := 0.0) -> void:
+	var at := Transform3D(Basis(Vector3.UP, yaw), base)
+	if lying:
+		at = Transform3D(Basis.from_euler(Vector3(0, yaw, PI * 0.5)), base + Vector3(0, 0.27, 0)) * Transform3D(Basis.IDENTITY, Vector3(0, -0.44, 0))
+	# (paint that has stood out in the weather)
+	k.scan("drum", at, col.lerp(Color(0.34, 0.32, 0.29), 0.35).darkened(0.12))
 
 
-## A crate `size` standing at `base` turned by `yaw`: the box, battens round
-## each end, rope handles; with `lid` the lid boards' line round the top.
+## A crate `size` standing at `base` turned by `yaw`: battened ends, clasps and
+## rope handles, painted `col`; one too big or too square to be the scanned
+## crate is boarded up from boxes.
 static func crate(k: BuildingKit, base: Vector3, size: Vector3, col: Color, yaw := 0.0, kind := "wood", handles := true, lid := true) -> void:
 	var c := k.at_point(base, Vector3(0, yaw, 0))
+	var long := maxf(size.x, size.z)
+	var short := minf(size.x, size.z)
+	if long < 1.5 and long > short * 1.3 and long < short * 3.5:
+		# (the scan lies along z, 1.1 m by 0.58 by 0.35; its paint is
+		# faded a little, as it is wood under it)
+		var turned := Basis.IDENTITY if size.z > size.x else Basis(Vector3.UP, PI * 0.5)
+		c.scan("crate", Transform3D(turned * Basis.from_scale(Vector3(short / 0.579, size.y / 0.35, long / 1.115)), Vector3.ZERO), col.lerp(Color(0.45, 0.42, 0.34), 0.3))
+		return
 	c.box(size, Vector3(0, size.y * 0.5, 0), kind, col)
 	for sx: float in [-1.0, 1.0]:
 		c.plate(Vector3(0.05, size.y + 0.01, size.z + 0.01), Vector3(sx * (size.x * 0.5 - 0.06), size.y * 0.5, 0), kind, col.darkened(0.15), Vector3.ZERO, true)

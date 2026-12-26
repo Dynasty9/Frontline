@@ -98,13 +98,6 @@ static func _rod(root: Node3D, a: Vector3, b: Vector3, r: float, kind: String, c
 	return _xf(root, Res.cyl(r, r, 1.0, segs), kind, Transform3D(Basis(x, y * ln, z), (a + b) * 0.5), col, shadow)
 
 
-## A length of rolled steel along `ax`, centred on `c`, cut to `section`
-## ((z, y) pairs, z running against `side`, y along ax x side).
-static func _section_beam(root: Node3D, c: Vector3, ax: Vector3, side: Vector3, section: PackedVector2Array, length: float, kind: String, col: Variant = null) -> MeshInstance3D:
-	var up := ax.cross(side).normalized()
-	return _xf(root, BevelMesh.profile(section, length, 0.003), kind, Transform3D(Basis(ax, up, ax.cross(up)), c), col)
-
-
 ## A box along `ax` (its length), turned so its local x lies along `side`.
 static func _beam(root: Node3D, c: Vector3, ax: Vector3, side: Vector3, s: Vector3, kind: String, col: Variant = null) -> MeshInstance3D:
 	var up := ax.cross(side).normalized()
@@ -125,14 +118,8 @@ static var T_WALL_SECTION := PackedVector2Array([Vector2(-0.43, 0.0), Vector2(0.
 	Vector2(0.15, 0.5), Vector2(0.11, 2.6), Vector2(0.085, 2.65), Vector2(-0.085, 2.65), Vector2(-0.11, 2.6),
 	Vector2(-0.15, 0.5), Vector2(-0.33, 0.3), Vector2(-0.43, 0.3)])
 
-## A hedgehog's beams in section, as (z, y) round the beam's axis: a 120 mm
-## steel angle, and the Rebels' old flat-bottomed rail.
-static var ANGLE_SECTION := PackedVector2Array([Vector2(0.007, -0.007), Vector2(0.007, 0.12), Vector2(-0.007, 0.12),
-	Vector2(-0.007, 0.007), Vector2(-0.12, 0.007), Vector2(-0.12, -0.007)])
-static var RAIL_SECTION := PackedVector2Array([Vector2(-0.07, -0.072), Vector2(0.07, -0.072), Vector2(0.07, -0.062),
-	Vector2(0.012, -0.048), Vector2(0.009, 0.035), Vector2(0.035, 0.046), Vector2(0.035, 0.082), Vector2(0.028, 0.088),
-	Vector2(-0.028, 0.088), Vector2(-0.035, 0.082), Vector2(-0.035, 0.046), Vector2(-0.009, 0.035), Vector2(-0.012, -0.048),
-	Vector2(-0.07, -0.062)])
+## Where the scanned hedgehog's three beams meet the ground.
+const HEDGEHOG_FEET := [Vector3(0.6, 0, 0), Vector3(-0.3, 0, 0.5), Vector3(-0.3, 0, -0.5)]
 
 static var _meshes := {}
 
@@ -455,42 +442,15 @@ static func _wire(model: Node3D, length: float, rebel: bool, rng: RandomNumberGe
 ## gusseted and bolted at the crossing for the Coalition; lengths of old rail
 ## welded together, rusted brown, for the Rebels.
 static func _hedgehog(model: Node3D, rebel: bool, rng: RandomNumberGenerator) -> void:
-	var length := 2.2
-	var th := acos(1.0 / sqrt(3.0))
-	var c := Vector3(0, length * 0.5 * cos(th) - 0.04, 0)
-	var phi0 := rng.randf() * TAU
-	var col: Color = Color(0.36, 0.23, 0.14) if rebel else Color(0.3, 0.29, 0.26)
-	var kind := "rust_steel" if rebel else "steel"
-	var axes: Array[Vector3] = []
-	for k in 3:
-		var phi := phi0 + k * TAU / 3.0
-		axes.append(Vector3(sin(th) * cos(phi), cos(th), sin(th) * sin(phi)))
-	for k in 3:
-		var ax: Vector3 = axes[k]
-		# the beam's own frame: one flange (or the rail's foot) square to the
-		# next beam round, so the three nest together at the crossing
-		var side: Vector3 = axes[(k + 1) % 3]
-		# rolled steel cut to length: a rail's head, web and flared foot, or an
-		# angle's two flanges with the corner on the axis, its edges eased
-		_section_beam(model, c, ax, side, RAIL_SECTION if rebel else ANGLE_SECTION, length, kind, col)
-		# the end that bears on the ground has bitten into it
-		var foot := c - ax * length * 0.5
-		var mound := _mk(model, Res.dome(0.2, 8), "earth", Vector3(foot.x, -0.02, foot.z), Vector3.ZERO, Color(0.24, 0.19, 0.13), false)
-		mound.scale = Vector3(1.0, 0.35, 1.0)
-	# gussets where the beams cross, bolted through
-	for k in 3:
-		var nrm: Vector3 = axes[k]
-		var a: Vector3 = axes[(k + 1) % 3]
-		var pc := c - nrm * 0.075 + (a + axes[(k + 2) % 3]) * 0.07
-		if rebel:
-			# (welded: a fat bead of weld and spatter, no plates)
-			_xf(model, Res.box(Vector3(0.09, 0.09, 0.03)), kind, Transform3D(Basis(a, nrm.cross(a), nrm), pc), col.darkened(0.2))
-			continue
-		_xf(model, Res.box(Vector3(0.26, 0.26, 0.012)), kind, Transform3D(Basis(a, nrm.cross(a), nrm), pc), col)
-		for bx: float in [-0.08, 0.08]:
-			for by: float in [-0.08, 0.08]:
-				var bp: Vector3 = pc + a * bx + nrm.cross(a) * by - nrm * 0.012
-				_xf(model, Res.cyl(0.017, 0.017, 0.025, 6), kind, Transform3D(Basis(a, nrm, a.cross(nrm)), bp), col.darkened(0.25))
+	# three rolled angles bolted through their gussets, scanned whole (a rebel
+	# one older and browner), each foot bitten into a little thrown-up earth
+	var yaw := rng.randf() * TAU
+	var turn := Basis(Vector3.UP, yaw)
+	BuildingKit.nodes(model).scan("hedgehog", Transform3D(turn, Vector3(0, -0.05, 0)), Color(0.66, 0.54, 0.46) if rebel else MaterialPresets.SCAN_PLAIN)
+	for foot: Vector3 in HEDGEHOG_FEET:
+		var at := turn * foot
+		var mound := _mk(model, Res.dome(0.2, 8), "earth", Vector3(at.x, -0.03, at.z), Vector3.ZERO, Color(0.24, 0.19, 0.13), false)
+		mound.scale = Vector3(1.0, 0.3, 1.0)
 
 
 # --- minefields ------------------------------------------------------------------------
@@ -772,10 +732,10 @@ static func _barricade(model: Node3D, length: float, rng: RandomNumberGenerator,
 	# sacks along the back, holding it all up
 	bags.append({"p": Vector3(0, 0.3, 0.3), "s": Vector3(length - 0.2, 0.6, 0.4), "r": 0.0})
 	# rubble kicked about at its foot
+	var kit := BuildingKit.nodes(model)
 	for i in 7:
-		var p := Vector3(rng.randf_range(-length * 0.5, length * 0.5), 0.05, rng.randf_range(-0.75, -0.45))
-		_mk(model, Res.box(Vector3(rng.randf_range(0.12, 0.3), rng.randf_range(0.06, 0.14), rng.randf_range(0.1, 0.25))), "rubble" if i % 2 == 0 else "brick", p,
-			Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)), null, false)
+		var p := Vector3(rng.randf_range(-length * 0.5, length * 0.5), 0, rng.randf_range(-0.75, -0.45))
+		kit.scan("block" if i % 2 == 0 else "brick", Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.5, 0.8) * (1.0 if i % 2 == 0 else 1.5)), p), null, false)
 	var apron_v := _mk(model, Res.dome(1.0, 12), "earth", Vector3(0, -0.02, 0), Vector3.ZERO, Color(0.3, 0.25, 0.18), false)
 	apron_v.scale = Vector3(length * 0.5 + 0.2, 0.1, 0.75)
 
@@ -806,12 +766,14 @@ static func _drum(model: Node3D, p: Vector3, col: Color, rng: RandomNumberGenera
 
 static func _bar_tyres(model: Node3D, x: float, room: float, rng: RandomNumberGenerator, bags: Array) -> float:
 	var n := 2 if room > 1.6 else 1
+	var kit := BuildingKit.nodes(model)
 	for i in n:
 		var p := Vector3(x + 0.4 + i * 0.76, 0, rng.randf_range(-0.2, 0.0))
 		var k := rng.randi_range(3, 5)
 		for j in k:
-			var q := p + Vector3(rng.randf_range(-0.06, 0.06), 0.105 + j * 0.205, rng.randf_range(-0.06, 0.06))
-			_mk(model, Res.torus(0.18, 0.39), "rubber", q, Vector3(rng.randf_range(-0.06, 0.06), 0, rng.randf_range(-0.06, 0.06)), null)
+			var q := p + Vector3(rng.randf_range(-0.06, 0.06), j * 0.205, rng.randf_range(-0.06, 0.06))
+			var lie := Basis.from_euler(Vector3(rng.randf_range(-0.06, 0.06), rng.randf() * TAU, rng.randf_range(-0.06, 0.06)))
+			kit.scan("tyre", Transform3D(lie * Basis.from_scale(Vector3(0.92, 0.8, 0.92)), q))
 		# filled with earth, a sack or two on the short stacks
 		_mk(model, Res.cyl(0.2, 0.2, k * 0.2, 8), "earth", p + Vector3(0, k * 0.1, 0), Vector3.ZERO, Color(0.28, 0.22, 0.15), false)
 		if k < 5:
@@ -819,30 +781,36 @@ static func _bar_tyres(model: Node3D, x: float, room: float, rng: RandomNumberGe
 	return x + n * 0.76 + 0.06
 
 
-## A sheet of rusty roofing propped against a heap of rubble.
+## A sheet of rusty roofing propped against pieces of a fallen wall.
 static func _bar_sheet(model: Node3D, x: float, room: float, rng: RandomNumberGenerator) -> float:
 	var w := minf(1.5, room - 0.1)
 	if w < 0.7:
 		return x + 0.4
-	var heap := _mk(model, Res.dome(1.0, 10), "rubble", Vector3(x + w * 0.5, 0, 0.05), Vector3.ZERO, null)
-	heap.scale = Vector3(w * 0.5, 1.0, 0.45)
+	var kit := BuildingKit.nodes(model)
+	var mid := Vector3(x + w * 0.5, 0, -0.02)
+	# (one on another, each smaller than the one it lies on, bricks round them)
+	var y := 0.0
+	for i in 3:
+		var wide := lerpf(1.05, 0.62, i / 2.0)
+		var turn := Vector3(rng.randf_range(-0.1, 0.1), rng.randf() * TAU, rng.randf_range(-0.1, 0.1))
+		kit.scan(["concrete", "brickwork", "slab"][i], Transform3D(Basis.from_euler(turn) * Basis.from_scale(Vector3(wide, 1.15, wide)), mid + Vector3(rng.randf_range(-0.12, 0.12) * w, y, 0)))
+		y += [0.32, 0.27, 0.2][i]
+	for i in 8:
+		kit.scan("brick", Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0)), mid + Vector3(rng.randf_range(-0.48, 0.48) * w, rng.randf_range(0.0, 0.1), rng.randf_range(-0.4, -0.2))), null, false)
 	_mk(model, Res.box(Vector3(w, 1.2, 0.025)), "corrugated", Vector3(x + w * 0.5, 0.58, -0.3), Vector3(0.2, rng.randf_range(-0.05, 0.05), rng.randf_range(-0.04, 0.04)), RUST.lightened(0.15))
 	return x + w + 0.05
 
 
-## A lump of broken concrete (a slab off a building), bricks on it.
+## A lump of broken concrete off a building, its bars torn, a piece of wall and
+## loose bricks on it.
 static func _bar_block(model: Node3D, x: float, room: float, rng: RandomNumberGenerator) -> float:
 	var w := minf(1.0, room - 0.05)
-	var rot := Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(-0.2, 0.2), rng.randf_range(-0.1, 0.1))
-	var c := Vector3(x + w * 0.5, 0.36, -0.05)
-	_mk(model, Res.box(Vector3(w, 0.75, 0.75)), "precast", c, rot, Color(0.46, 0.45, 0.42))
-	# the reinforcing bars it was torn off, bent and rusted
-	var b := Basis.from_euler(rot)
+	var kit := BuildingKit.nodes(model)
+	var mid := Vector3(x + w * 0.5, 0, -0.05)
+	kit.scan("concrete", Transform3D(Basis.from_euler(Vector3(0, rng.randf_range(-0.4, 0.4), 0)) * Basis.from_scale(Vector3(w * 1.25, 1.6, 1.0)), mid))
+	kit.scan("brickwork", Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, 0.1)), mid + Vector3(0, 0.42, 0)))
 	for i in 3:
-		var a := c + b * Vector3(-w * 0.5 + 0.15 + i * 0.22, 0.3, rng.randf_range(-0.25, 0.25))
-		_rod(model, a, a + b * Vector3(rng.randf_range(-0.15, 0.15), 0.35, rng.randf_range(-0.2, 0.2)), 0.01, "rust_steel", null, 4, false)
-	for i in 3:
-		_mk(model, Res.box(Vector3(0.24, 0.07, 0.12)), "brick", Vector3(x + w * 0.5 + rng.randf_range(-0.3, 0.3), 0.78 + i * 0.07, rng.randf_range(-0.2, 0.15)), Vector3(0, rng.randf() * TAU, 0))
+		kit.scan("brick", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), mid + Vector3(rng.randf_range(-0.2, 0.2), 0.66 + i * 0.03, rng.randf_range(-0.15, 0.15))))
 	return x + w + 0.05
 
 
@@ -866,6 +834,7 @@ static func _bar_pallets(model: Node3D, x: float, room: float, rng: RandomNumber
 ## handles, zinc cases, an open crate of RPG rounds, a blue plastic sheet. Low
 ## sandbags in front and a red flag on a stake (an ammunition point).
 static func _ammo_cache(model: Node3D, rebel: bool, rng: RandomNumberGenerator, bags: Array) -> void:
+	var kit := BuildingKit.nodes(model)
 	for px: float in [-0.68, 0.68]:
 		_pallet(model, Vector3(px, 0, 0.15), rng)
 	if rebel:
@@ -876,31 +845,31 @@ static func _ammo_cache(model: Node3D, rebel: bool, rng: RandomNumberGenerator, 
 				_crate(model, cp, Vector3(1.0, 0.32, 0.45), crate, rng)
 		for i in 2:
 			_crate(model, Vector3(0.68, 0.13 + 0.17 + i * 0.34, -0.1), Vector3(1.05, 0.32, 0.45), crate.darkened(0.08), rng)
-		# zinc cases of rounds, and an open crate of RPG rounds
-		for i in 4:
-			_mk(model, Res.box(Vector3(0.36, 0.14, 0.22)), "steel", Vector3(0.45 + (i % 2) * 0.4, 0.2, 0.42 + (i / 2) * 0.25), Vector3(0, rng.randf_range(-0.1, 0.1), 0), Color(0.6, 0.6, 0.58))
-		_mk(model, Res.box(Vector3(1.0, 0.04, 0.45)), "wood_dark", Vector3(0.68, 0.8, -0.1), Vector3(0, 0.05, 0), crate.darkened(0.2))
+		# ammunition tins, and an open crate of RPG rounds
+		for i in 6:
+			kit.scan("ammo_can", Transform3D(Basis(Vector3.UP, rng.randf_range(-0.1, 0.1)), Vector3(0.35 + (i % 3) * 0.24, 0.13 + (i / 3) * 0.21, 0.42)))
+		kit.scan("crate_open", Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.05), Vector3(0.68, 0.79, -0.1)))
 		for i in 3:
-			_rpg_round(model, Vector3(0.38 + i * 0.25, 0.86, -0.1), rng)
+			_rpg_round(model, Vector3(0.5 + i * 0.15, 0.95, -0.02), rng)
 		# a blue tarp over the back of it
 		_tarp(model, Vector3(-0.4, 0, 0.15), Color(0.18, 0.3, 0.5))
 	else:
-		# cans of 5.56 and 7.62, strapped in a block on the pallet
-		for ix in 3:
-			for iz in 5:
-				for iy in 4:
-					var cp := Vector3(-0.68 + (ix - 1) * 0.33, 0.13 + 0.095 + iy * 0.19, 0.15 + (iz - 2) * 0.165)
-					_mk(model, Res.box(Vector3(0.3, 0.18, 0.15)), "paint", cp, Vector3.ZERO, OD.darkened(rng.randf_range(0.0, 0.14)))
+		# cans of 5.56 and 7.62, strapped in a block on the pallet (none in the
+		# middle of it, where nobody sees one)
+		for ix in 5:
+			for iz in 3:
+				for iy in 3:
+					if iz == 1 and ix > 0 and ix < 4 and iy < 2:
+						continue
+					kit.scan("ammo_can", Transform3D(Basis(Vector3.UP, rng.randf_range(-0.03, 0.03) + (PI if rng.randf() < 0.5 else 0.0)), Vector3(-0.68 + (ix - 2) * 0.195, 0.13 + iy * 0.21, 0.15 + (iz - 1) * 0.29)), null)
 		for sx: float in [-0.3, 0.3]:
-			_mk(model, Res.box(Vector3(0.035, 0.012, 0.86)), "canvas", Vector3(-0.68 + sx, 0.9, 0.15), Vector3.ZERO, Color(0.66, 0.6, 0.42), false)
-			for sz: float in [-0.43, 0.43]:
-				_mk(model, Res.box(Vector3(0.035, 0.77, 0.012)), "canvas", Vector3(-0.68 + sx, 0.51, 0.15 + sz), Vector3.ZERO, Color(0.66, 0.6, 0.42), false)
-		# long crates: rockets and mortar bombs, stencilled
+			_mk(model, Res.box(Vector3(0.035, 0.012, 0.9)), "canvas", Vector3(-0.68 + sx, 0.765, 0.15), Vector3.ZERO, Color(0.45, 0.42, 0.3), false)
+			for sz: float in [-0.45, 0.45]:
+				_mk(model, Res.box(Vector3(0.035, 0.63, 0.012)), "canvas", Vector3(-0.68 + sx, 0.45, 0.15 + sz), Vector3.ZERO, Color(0.45, 0.42, 0.3), false)
+		# long crates of rockets and mortar bombs, and one open for the next man
 		for i in 3:
 			for j in 2:
-				var cp := Vector3(0.68, 0.13 + 0.12 + i * 0.25, -0.12 + j * 0.42)
-				_mk(model, Res.box(Vector3(1.1, 0.23, 0.38)), "paint", cp, Vector3(0, rng.randf_range(-0.04, 0.04), 0), OD_DARK.lightened(rng.randf_range(0.0, 0.1)))
-				_mk(model, Res.box(Vector3(0.12, 0.234, 0.384)), "paint", cp + Vector3(0.3, 0, 0), Vector3.ZERO, ROUND_BAND.darkened(0.25), false)
+				_crate(model, Vector3(0.68, 0.13 + 0.12 + i * 0.25, -0.12 + j * 0.42), Vector3(1.1, 0.24, 0.4), OD.lightened(rng.randf_range(0.0, 0.1)), rng)
 		_tarp(model, Vector3(0.5, 0, 0.15), Color(0.35, 0.37, 0.25))
 	# low sacks along the front, and the red flag
 	bags.append({"p": Vector3(0, 0.2, -0.95), "s": Vector3(2.6, 0.4, 0.42), "r": 0.0})
@@ -1159,7 +1128,7 @@ static func tunnel_mouth(root: Node3D, rng: RandomNumberGenerator) -> Vector3:
 			continue
 		var p := Vector3(cos(a), 0, sin(a)) * 1.45
 		for c in 2:
-			k.part(Res.sphere(0.5, 8), "sandbag", Transform3D(Basis(Vector3.UP, -a + PI * 0.5) * Basis.from_scale(Vector3(0.62, 0.16, 0.34)), p + Vector3(0, 0.08 + c * 0.15, 0)), Color(0.5, 0.45, 0.32).darkened(rng.randf_range(0.0, 0.15)), c == 1)
+			k.part(SandbagWalls.pillow(), "scan_sack", Transform3D(Basis(Vector3.UP, -a + PI * 0.5) * Basis.from_scale(Vector3(0.62, 0.17, 0.36)), p + Vector3(0, 0.08 + c * 0.15, 0)), Color(0.5, 0.45, 0.32).darkened(rng.randf_range(0.0, 0.15)), c == 1)
 	# the sheet propped over its back half on two poles, its far edge down on
 	# the spoil: the mouth open under it at the front
 	var sheet := Basis(Vector3.RIGHT, 0.36)
