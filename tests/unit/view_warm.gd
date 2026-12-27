@@ -21,6 +21,29 @@ func test_the_files_a_view_reads_are_all_there() -> void:
 			check(path in paths, "A rifleman's clip must be read ahead: %s" % path)
 
 
+## A picture a script preloads is held by every process that compiles it, a
+## battle's host too, which draws nothing (Pictures).
+func test_pictures_are_read_only_for_a_view() -> void:
+	var asked := RegEx.create_from_string("(preload|Pictures\\.of)\\(\"(res://assets/[^\"]+\\.(png|jpg|hdr))\"")
+	var seen := 0
+	var folders: Array[String] = ["res://scripts/game"]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for sub in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(sub))
+		for file in DirAccess.get_files_at(folder):
+			if not file.ends_with(".gd"):
+				continue
+			for m in asked.search_all(FileAccess.get_file_as_string(folder.path_join(file))):
+				seen += 1
+				check(m.get_string(1) != "preload", "%s preloads %s: ask Pictures.of for it" % [file, m.get_string(2)])
+				check(m.get_string(2) in Pictures.FILES, "Pictures.FILES must list %s (%s)" % [m.get_string(2), file])
+	check(seen > 30, "Only %d pictures asked for: the search is broken" % seen)
+	var paths := World.view_assets()
+	for path in Pictures.FILES:
+		check(path in paths, "A picture must be read ahead: %s" % path)
+
+
 func test_the_menu_gets_a_battles_view_ready() -> void:
 	VehicleModels.clear_spares()
 	GameScripts._assets = PackedStringArray()

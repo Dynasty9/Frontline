@@ -47,7 +47,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # not the game's assets or the changelog's clips, which the site's checks don't read
       - uses: actions/checkout@v7
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/assets/
+            !/changelog/
+            !/docs/
+            !/tests/
+            !/matchmaker/
+            !/design/
+            !/installer/
       - uses: actions/setup-node@v7
         with:
           node-version: 24

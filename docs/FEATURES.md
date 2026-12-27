@@ -476,6 +476,34 @@ sets one up as a listed battle, and friends join it from the server browser). Ea
 | **Kingpin** | Coalition | Clear the checkpoint, raid Kassem's house, and pursue him using sighted last-known-position updates. Searching his reported position prompts a street search if he has left, without revealing hidden targets. Extract three quarters of survivors, with ninety- and thirty-second warnings. Keep a Hunter intact as an optional objective. |
 
 | **Holdout** | Either | The wave defence, about forty minutes (and **Holdout: Endless**, with no last wave), played as the Coalition or the Rebels at one of five levels. See below. |
+| **Trench Assault** | Either | The drop-in battle, about twelve minutes: five dug-in positions taken one at a time, one side attacking and the other defending. See below. |
+
+### Trench Assault, the drop-in battle
+
+A belt of steppe dug in five positions deep, after the lines in eastern Ukraine: zigzag trenches with firing bays and
+communication trenches, log dugouts, gun nests, wire, dragon's teeth, a shattered windbreak, a ruined farm and some six
+hundred old shell holes. The trenches, guns and garrisons are there from the first second and both sides fight by
+themselves; the player joins in.
+
+- **One position at a time** (`TrenchAssault`): Windbreak, First Trench, Ruined Farm, Main Line, Command Post, A to E on
+  the plate at the top of the screen. More attackers than defenders on the position takes it (faster with more of them,
+  slower while it's contested); left alone it slips back to the defenders. When it falls its trenches and guns change
+  hands, the defenders drop back to the next, and nothing behind the front can be retaken.
+- **Winning:** the attackers win by taking the command post. Every man they lose comes off their reinforcements, each
+  position taken gives some back, and the defenders win when they're gone.
+- **Attacks come in pushes:** artillery on the position, a smoke screen across the open ground, then every squad near
+  the front goes over the top at a run.
+- **Drop in** (the button over the map, or on foot): a soldier of the player's own in the friendly trench nearest the
+  fight. Killed, he can drop in again after eight seconds, as often as he likes.
+- **Supply over time:** each side earns supply steadily, plus a little for each enemy and more for each position. It
+  buys special units: machine-gun, anti-tank and sniper teams, mortars, smoke, attack drones, armoured cars, carriers
+  and a tank, from the tiles along the bottom of the map, or on foot with X and a number. Each has a wait before it can
+  be called again. The enemy spends its own the same way.
+- **Either side**, picked in the Missions panel (`trench_assault`, `trench_defend`), alone or with friends on the same
+  side in co-op.
+
+The code: `scripts/game/missions/trench_map.gd` (the ground), `scripts/game/missions/trench_assault.gd` (the rules and
+both sides' orders), `scripts/ui/hud/hud_trench.gd`. `FL_DEBUG_TRENCH=1` prints the state of the fight every 20 s.
 
 ### Holdout, the wave defence
 
@@ -3650,10 +3678,16 @@ paratroopers', `paradrop.gd`).
   and in front of him, `CommanderBody.melee_mark`, as a soldier's own melee lands), R to reload (he reloads by himself when the magazine is empty), G
   to throw a fragmentation grenade at the ground he looks at (no nearer than 8 m, no farther than 26). He walks at a soldier's pace
   over a soldier's ground: slowed by what slows them, stopped by walls and deep water, over low walls, through
-  doors. His rifle is a soldier's rifle (`Soldier._shoot`: its spread, its rate of fire, its magazine), laid on the
-  line he looks along, with a little help toward an enemy within half a metre of that line. How steady he holds it
-  scales his spread (`CommanderBody.steady`): aimed 1.3, from the hip 0.8, kneeling 1.1, prone 1.25. He has 130
-  health against a rifleman's 100 and two grenades.
+  doors. He has 130 health against a rifleman's 100 and two grenades.
+- **Shooting** (`Gunplay`). A soldier under his own head rolls for each shot; a player's rounds go where he puts them.
+  Aimed, a round goes exactly where the sight is, moving or not. From the hip it goes somewhere inside a cone (1.5
+  degrees standing, tighter crouched or prone, wider on the move, in the air and through a burst), and the cross on his
+  glass is drawn to that cone. What a round meets is the man's own shape, a body and a head: four body shots or one
+  in the head put down an unhurt rifleman close in. A running man is also hit where the player's screen still showed
+  him, 0.12 s back. The M4 fires 800 a minute and the AKM 600; the rifle is at his eye in 0.2 s (0.23), and ready
+  0.18 s out of a sprint. A burst climbs along the same path each time, hardest in its first rounds, so it can be
+  learnt and pulled down; let go of the trigger and the sight settles back to where he was aiming, less whatever he
+  pulled down himself. A click shorter than the host's tick still fires, with the sight as it was at the click.
 - **Into a vehicle.** Within 4 m of a vehicle of his side that nobody else is driving, F (or M) climbs in and takes its
   controls (the same piloting as above; he takes no passenger's seat). M hands the vehicle back and puts him on
   the ground beside it, still in the player's hands; from a boat he steps onto the bank within reach, and with no
@@ -3677,14 +3711,18 @@ paratroopers', `paradrop.gd`).
   gas tube, slant brake, curved ribbed magazine) and aims over its iron sights. Without the infantry pack (the
   browser build) the simple rifle and hands stand in, the M4's ACOG aiming as the scope's eyepiece at 0.27 of
   the field. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
-  bobs and rolls a little with his stride, and his own shots are shown at once on his computer (recoil, the
-  crosshair opening) ahead of the host's word on what they hit. Over his right shoulder is the other view (V);
+  bobs and rolls a little with his stride, and his own shots are shown and heard at once on his computer ahead of the
+  host's word on what they hit: a flash of burning gas (`assets/vfx/gun`), a different one each round and smaller when aimed, the empty case
+  thrown out of the side, a thread of smoke after a burst, and the shot in layers (`Sfx.own_shot`: one of three
+  takes, the action working, the echo rolling off once he stops, the rest of the battle ducked under it). The red dot
+  stays on the line of his eye while the rifle jumps round it (`CommanderHud._draw_reflex`). Over his right shoulder is the other view (V);
   aiming brings it in close. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the
   glass, looking down the descent.
 - **Instruments.** `CommanderHud` is a `PilotHud`, built from the same parts: the heading tape, his name, stance
   and health as steps bottom left, the magazine large bottom right with his reserve, a reload bar and grenade
-  pips, a crosshair that opens with his spread and fades as he aims, a hit marker (bigger for a kill, from
-  `hits` and `kills` in his telemetry), the edge reddening when he is hurt with an arc toward where it came
+  pips, a crosshair that opens with his spread and fades as he aims, a hit marker with a tick of sound
+  (heavier for the head, red with its own sound for a kill, from `hits`, `heads` and `kills` in his telemetry, sent
+  the tick it happens), the edge reddening when he is hurt with an arc toward where it came
   from, the prompt to climb into a vehicle in reach, and the keys along the foot. Under
   the canopy the console reads height, rate of descent, seconds to the ground and drift (how he is going
   across the ground, wind and slip together, read off how he moves).

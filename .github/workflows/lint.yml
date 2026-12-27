@@ -37,7 +37,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # only the code: the rest is a gigabyte and more of pictures, clips and sounds
       - uses: actions/checkout@v7
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/assets/
+            !/changelog/
+            !/docs/
+            !/web/
+            !/matchmaker/
+            !/design/
+            !/installer/
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"

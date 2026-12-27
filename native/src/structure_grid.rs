@@ -289,6 +289,36 @@ impl StructureGrid {
         on.map_or_else(Variant::nil, |floor| floor.node.to_variant())
     }
 
+    /// Whether a hull at `at`, heading `yaw`, surely touches no footprint
+    /// while no part of it goes further than `swept` from where it is. (`half`
+    /// is half its width and length; `side` is how far across a cell is.)
+    pub(crate) fn clear_of(
+        &self,
+        at: Vector3,
+        yaw: f64,
+        half: Vector2,
+        swept: f64,
+        side: f64,
+    ) -> bool {
+        let (x, z) = (f64::from(at.x), f64::from(at.z));
+        let hull = (f64::from(half.x) + swept, f64::from(half.y) + swept);
+        let turned = Turned::by(yaw);
+        let r = hull.0.hypot(hull.1) + HAIR;
+        let cell_of = |v: f64| (v / side).floor() as i32;
+        (cell_of(x - r)..=cell_of(x + r)).all(|cx| {
+            (cell_of(z - r)..=cell_of(z + r)).all(|cz| {
+                self.cells.get(&key(cx, cz)).is_none_or(|cell| {
+                    cell.things.iter().all(|thing| {
+                        let (dx, dz) = (thing.x - x, thing.z - z);
+                        let reach = r + thing.radius;
+                        dx * dx + dz * dz > reach * reach
+                            || apart(dx, dz, hull, turned, thing.foot, thing.turned)
+                    })
+                })
+            })
+        })
+    }
+
     /// What `near` finds, of which `wanted` is true.
     fn pick(&self, x: f64, z: f64, r: f64, side: f64, wanted: impl Fn(&Filed) -> bool) -> VarArray {
         let mut out = VarArray::new();

@@ -272,7 +272,7 @@ static func build(k: VehicleModels, team: int, rng_seed: int) -> void:
 			var stencil := QuadMesh.new()
 			stencil.size = Vector2(0.44, 0.18)
 			var ink := StandardMaterial3D.new()
-			ink.albedo_texture = preload("res://assets/vehicles/abrams-numbers.png")
+			ink.albedo_texture = Pictures.of("res://assets/vehicles/abrams-numbers.png")
 			ink.uv1_scale.x = 0.5
 			ink.uv1_offset.x = 0.5 * posmod(rng_seed, 2)
 			ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
