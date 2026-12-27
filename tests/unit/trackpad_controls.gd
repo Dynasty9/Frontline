@@ -104,4 +104,43 @@ func test_two_fingers_drive_and_a_hard_pinch_hands_back() -> void:
 	for i in 10:
 		pad.tick(0.05)
 	check(pad.pinch(0.9) <= 0, "A gentle pinch in doesn't hand back")
-	check(pad.pinch(0.6) == TrackpadStick.LEAVE, "Fingers drawn hard together hand back the controls")
+	check(pad.pinch(0.6) == TrackpadStick.TOGETHER, "Fingers drawn hard together hand back the controls")
+
+
+class Glass extends PilotHud:
+	func controls() -> Array:
+		return [["flying", [["@mouse", "look"], ["fly_fwd", "forward"], ["fly_up", "climb"], ["fly_down", "descend"]]],
+			["weapons", [["pilot_fire", "fire"], ["pilot_missile", "missile"]]], ["view", [["pilot_view", "next view"], ["pilot_exit", "out"]]]]
+
+
+func test_the_actions_stand_in_for_the_keys() -> void:
+	var world := _world()
+	var glass := Glass.new()
+	var done: Array[String] = []
+	var mouse := Input.mouse_mode
+	var open := func() -> HudHandActions:
+		return HudHandActions.open(self, world, glass, func(id: String) -> void: done.append(id), func() -> void: done.append("leave"))
+	var m: HudHandActions = open.call()
+	check(m.buttons.keys() == ["leave", "close", "fly_up", "fly_down", "pilot_missile", "pilot_view"], "A button for each key the trackpad can't stand in for")
+	(m.buttons["fly_up"] as Button).pressed.emit()
+	check(m.is_queued_for_deletion() and Keys.held("fly_up"), "Climb stays on, and the buttons go")
+	m = open.call()
+	(m.buttons["fly_down"] as Button).pressed.emit()
+	check(Keys.held("fly_down") and not Keys.held("fly_up"), "Descend takes over from climb")
+	m = open.call()
+	(m.buttons["fly_down"] as Button).pressed.emit()
+	check(not Keys.held("fly_down"), "A second click lets go")
+	m = open.call()
+	(m.buttons["pilot_missile"] as Button).pressed.emit()
+	check(Keys.held("pilot_missile"), "A missile's key is tapped")
+	OS.delay_msec(200)
+	check(not Keys.held("pilot_missile"), "and let go by itself")
+	m = open.call()
+	(m.buttons["pilot_view"] as Button).pressed.emit()
+	m = open.call()
+	(m.buttons["leave"] as Button).pressed.emit()
+	check(done == ["pilot_view", "leave"], "The rest go to the view, and the first goes back to the map")
+	Keys.untouch_all()
+	Input.mouse_mode = mouse
+	glass.free()
+	world.free()

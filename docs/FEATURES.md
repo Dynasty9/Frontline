@@ -1632,9 +1632,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   groups get a strip of chips (`hud_groups.gd`): click selects, twice goes there, a two-finger click sets it, +
   makes the selection the next free group. At a vehicle's controls or on foot (`TrackpadStick`), two fingers slid
   up open a throttle that stays open (a telegraph, not a held key) until slid back through the stop, slid sideways
-  steer and spring back when the fingers rest; a pinch steps the sight's magnification and a hard pinch in hands
-  the controls back, as Esc does. The rest of the hands-on keys (reload, jump, crouch, grenades, boarding,
-  missiles, smoke, a helicopter's climb, Trench Assault's supply) have no trackpad stand-in yet.
+  steer and spring back when the fingers rest; a pinch steps the sight's magnification and a hard pinch in
+  frees the pointer and brings up the other keys' actions as buttons (`HudHandActions`, built from the controls
+  card): back to the map, reload, jump, stance, grenades, boarding, missiles, smoke, views, a helicopter's climb and
+  descent (on until clicked again, as are sprint and the handbrake) and Trench Assault's supply.
   Jumps (the last alert, a base, a group, a unit in the order of battle, a saved view) glide rather than cut.
   Backspace turns back to the heading the battle started on, Ctrl+F follows the selection until you pan away,
   and Ctrl+F5..F8 save views that F5..F8 glide back to. Select one vehicle, building or individual soldier and press F10 to cycle its views. Each has behind and aerial views. Vehicle models can also offer tracks or wheels, barrel, roof gun and engine deck. Rotorcraft offer a cabin-side view. Sling-capable helicopters offer a wide view of the lift and a cargo-door view looking down at the load. The stern-quarter view looks past a boat's cabin with the horizon level as the hull rolls. On the patrol ship, Bridge roof looks down past the port rail as boats come alongside. Boats also offer bow and waterline views. On a RHIB the starboard camera looks forward past the console. The Helm view rides behind the driverâ€™s right shoulder as he sits at the controls. Escape returns to command with the object still selected.

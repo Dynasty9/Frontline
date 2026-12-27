@@ -1,6 +1,6 @@
 +++
-title = "Command a battle on a Mac's trackpad, no keyboard needed"
-summary = "Trackpad tools put a column of buttons beside the map for what the keys did: back out and the menu, a dial that turns the view, Shift and Option held for you, and your control groups as chips you click. Two fingers drive a vehicle or walk your commander, and a pinch takes you back to the map."
+title = "Play a whole battle on a Mac's trackpad, no keyboard needed"
+summary = "Trackpad tools put a column of buttons beside the map for what the keys did: back out and the menu, a dial that turns the view, Shift and Option held for you, and your control groups as chips you click. Two fingers drive a vehicle or walk your commander, and a pinch brings up everything else as buttons."
 kind = "new"
 +++
 
@@ -21,8 +21,8 @@ kind = "new"
   selection the next free group. The number keys still work as before.
 - **At a vehicle's controls or on foot**, slide two fingers up the trackpad to open the throttle. It stays open
   until you slide back down through the stop (further down reverses), so you needn't keep sliding. Slide sideways
-  to steer or sidestep. Pinch to zoom the sight, and draw your fingers hard together to hand the vehicle back
-  and return to the map. Reloading, jumping, crouching, grenades, missiles and climbing in a helicopter still
-  need their keys.
+  to steer or sidestep. Pinch to zoom the sight, and draw your fingers hard together for the other actions
+  as buttons: back to the map, reload, jump, crouch, grenades, boarding, missiles, smoke, the next view, and
+  what supply buys in Trench Assault. Climbing, sprinting and the handbrake stay on until you click them again.
 - Shift with two fingers now also sets a fire mission's rounds on a trackpad, as Shift with the mouse wheel does.
 - The keyboard and mouse work as before, and the Controls page (F1) lists the trackpad's gestures.

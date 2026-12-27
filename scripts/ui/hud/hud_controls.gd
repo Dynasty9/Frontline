@@ -43,7 +43,7 @@ func build() -> void:
 		["Trackpad", [[["CLICK"], "Select · drag a box"], [["2 FINGERS"], "Click: move, attack, build, enter. Slide: grab the map"],
 			[["PINCH"], "Zoom"], [["OPTION+2 FINGERS"], "Turn and tilt"],
 			[["TOOLS"], "No keyboard: Settings › Interface › Trackpad tools. A column of buttons by the map: back out and the menu, a dial that turns the view, Shift and Option held for you, panels; the control groups as chips"],
-			[["AT THE CONTROLS"], "Slide two fingers up to open the throttle (it stays open), down to stop or reverse, sideways to steer. Pinch to zoom the sight; pinch in hard to go back to the map"]]]],
+			[["AT THE CONTROLS"], "Slide two fingers up to open the throttle (it stays open), down to stop or reverse, sideways to steer. Pinch to zoom the sight; pinch in hard for the other actions (reload, jump, missiles, boarding...) and the way back to the map"]]]],
 	]
 	for col: Array in groups:
 		var cv := VBoxContainer.new()

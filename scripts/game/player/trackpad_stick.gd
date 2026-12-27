@@ -6,8 +6,8 @@ extends RefCounted
 ## control, until they slide back down through the stop; slid sideways they
 ## steer (or sidestep), and that comes back to the middle as soon as the
 ## fingers rest, as a wheel does when it's let go. A pinch magnifies the
-## sight; a hard pinch in, the fingers drawn together, hands the controls
-## back and returns to the map, as Esc does.
+## sight; a hard pinch in, the fingers drawn together, brings up what the
+## other keys do as buttons, the way back to the map first (HudHandActions).
 
 ## Throttle and steering for a unit of scroll (macOS gives a few units for a
 ## short flick, a few dozen for a long slide).
@@ -17,12 +17,12 @@ const DEAD := 0.12
 ## How long the fingers may rest before the steering comes back.
 const REST := 0.12
 ## A pinch this far in (the fingers' spread shrunk to this share) in one go
-## means "back to the map".
-const LEAVE_AT := 0.55
+## brings up the actions.
+const TOGETHER_AT := 0.55
 ## How much pinch makes one step of the sight's magnification.
 const ZOOM_STEP := 0.18
-## What `pinch` returns for "back to the map".
-const LEAVE := 1000
+## What `pinch` returns for that.
+const TOGETHER := 1000
 
 var throttle := 0.0  # -1 (full astern) to 1 (full ahead): held
 var steer := 0.0  # -1 (left) to 1 (right): springs back
@@ -41,16 +41,16 @@ func slide(delta: Vector2) -> void:
 
 
 ## A pinch, as the engine's factor (above 1 spread, below 1 drawn in). Returns
-## the steps of magnification it makes (positive: in), or `LEAVE` when the
-## fingers have come together hard enough to hand back the controls.
+## the steps of magnification it makes (positive: in), or `TOGETHER` when the
+## fingers have come together hard enough for the actions.
 func pinch(factor: float) -> int:
 	if factor <= 0.0:
 		return 0
 	_pinch += log(factor)
 	_pinch_rest = 0.0
-	if _pinch <= log(LEAVE_AT):
+	if _pinch <= log(TOGETHER_AT):
 		reset()
-		return LEAVE
+		return TOGETHER
 	var steps := int((_pinch - _zoomed) / ZOOM_STEP)
 	_zoomed += steps * ZOOM_STEP
 	return steps

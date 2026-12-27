@@ -71,7 +71,8 @@ var _jolt_v := Vector3.ZERO
 var _shiver := 0.0  # the engine's clock
 ## The controls card (the help key): every key this vehicle answers to.
 var card := false
-var pad := TrackpadStick.new()  # two fingers drive her, a pinch zooms or hands her back
+var pad := TrackpadStick.new()  # two fingers drive her, a pinch zooms or brings up the actions
+var actions: HudHandActions  # the keys' actions as buttons, while they're up
 ## The sight's line as he sees it down this view (where his eye is, which way
 ## it looks), and how far along it the sight is on something (`ranged`).
 var sight_from := Vector3.ZERO
@@ -170,6 +171,10 @@ func leave() -> void:
 		return
 	set_process(false)
 	set_process_unhandled_input(false)
+	Keys.untouch_all()
+	if is_instance_valid(actions):
+		actions.queue_free()
+		actions = null
 	if hud:
 		hud.queue_free()
 		hud = null
@@ -256,6 +261,8 @@ func _read() -> void:
 			["pilot_smoke", PilotInput.SMOKE]]:
 		if Keys.held(String(pair[0])):
 			c.buttons |= int(pair[1])
+	if _at_buttons():
+		c.buttons &= ~(PilotInput.FIRE | PilotInput.FIRE2)
 	if v.is_heli():
 		# the keys fly her relative to her nose, and the nose follows the
 		# sight unless he's holding it to look about
@@ -296,10 +303,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			return
 	if ev is InputEventMagnifyGesture:
 		# a pinch: the sight's magnification (or the chase camera's reach);
-		# the fingers drawn hard together hand her back, as Esc does
+		# the fingers drawn hard together bring up the actions
 		var steps := pad.pinch((ev as InputEventMagnifyGesture).factor)
-		if steps == TrackpadStick.LEAVE:
-			pilot.release()
+		if steps == TrackpadStick.TOGETHER:
+			_pinched_in()
 		elif steps != 0:
 			for i in absi(steps):
 				zoom(signi(steps))
@@ -316,7 +323,28 @@ func _unhandled_input(ev: InputEvent) -> void:
 		pilot.release()
 		get_viewport().set_input_as_handled()
 		return
-	match Keys.action_for(ev, ["pilot_exit", "pilot_view", "pilot_zoom", "fly_hover", "pilot_mark", "help"]):
+	if act(Keys.action_for(ev, ["pilot_exit", "pilot_view", "pilot_zoom", "fly_hover", "pilot_mark", "help"])):
+		get_viewport().set_input_as_handled()
+
+
+
+## The keys' actions as buttons (HudHandActions), or with the trackpad tools
+## off just the way back to the map.
+func _pinched_in() -> void:
+	if not TrackpadStick.on():
+		pilot.release()
+	elif not is_instance_valid(actions):
+		actions = HudHandActions.open(self, world, hud, act, pilot.release)
+
+
+## Whether the pointer is on those buttons, so a click isn't a trigger.
+func _at_buttons() -> bool:
+	return is_instance_valid(actions)
+
+
+## Does one of the actions a key press means here: true if ID was one.
+func act(id: String) -> bool:
+	match id:
 		"pilot_exit":
 			pilot.release()
 		"pilot_mark":
@@ -331,8 +359,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if v.is_heli():
 				hover = not hover
 		_:
-			return
-	get_viewport().set_input_as_handled()
+			return false
+	return true
 
 
 ## The player marks what the view's middle is on, for his side

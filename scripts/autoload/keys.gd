@@ -371,8 +371,36 @@ func is_event(ev: InputEvent, id: String) -> bool:
 	return action_for(ev, [id]) == id
 
 
+var _touch := {}  # id -> when it's let go (ms; -1: when `untouch` says)
+
+
+## Holds an action's key down from a button on the screen, for a trackpad with
+## no keyboard: for `secs`, or until `untouch`.
+func touch(id: String, secs := -1.0) -> void:
+	_touch[id] = -1 if secs < 0.0 else Time.get_ticks_msec() + int(secs * 1000.0)
+
+
+func untouch(id: String) -> void:
+	_touch.erase(id)
+
+
+## Lets go of everything held that way (the player's hands leave the controls).
+func untouch_all() -> void:
+	_touch.clear()
+
+
+## Whether a button on the screen holds an action's key down now.
+func touched(id: String) -> bool:
+	if not _touch.has(id):
+		return false
+	var until: int = _touch[id]
+	return until < 0 or Time.get_ticks_msec() < until
+
+
 ## Whether an action's key (or button) is held down now, with its modifiers.
 func held(id: String) -> bool:
+	if not _touch.is_empty() and touched(id):
+		return true
 	for code: Variant in binds.get(id, []):
 		var c := int(code)
 		if c == NONE:
