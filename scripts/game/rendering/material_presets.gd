@@ -23,7 +23,6 @@ const TRACK := 13
 const SKIN := 14
 const TILES := 15
 const HESCO := 16
-const NATURAL_ROCK := 17
 const ASPHALT := 18
 const PAVEMENT := 19
 const TURF := 20
@@ -37,11 +36,20 @@ const SHEETING := 27
 const MILL := 28
 const LANDING_MAT := 29
 const PAD_CONCRETE := 30
+const SCANNED := 31
 const PHOTO_MEAN := preload("res://assets/town/material_means.tres")
 ## The common brick a wall is built of behind its render, its plaster or its
 ## face: what shows where the plaster has come off, and a ruin's room-side
 ## leaf (Structure._ruin_crown).
 const COMMON_BRICK := Color(0.45, 0.29, 0.235)
+
+
+## The light grey a scan's own paint is brought to where the game colours it
+## (bake_scans.py's `plain`), and the middling colours of the
+## scanned sandbag and stones.
+const SCAN_PLAIN := Color(0.62, 0.62, 0.62)
+const SCAN_SACK := Color(0.47, 0.393, 0.304)
+const SCAN_STONE := Color(0.531, 0.512, 0.478)
 
 
 ## The preset for a kind of surface. Unknown kinds get plain grey.
@@ -142,8 +150,9 @@ static func of(kind: String) -> Dictionary:
 		"earth":
 			return {"pattern": EARTH, "col_a": Color(0.33, 0.26, 0.17), "col_b": Color(0.22, 0.17, 0.11), "rough": 0.97, "bump": 1.6, "grime": 0.0}
 		"alpine_stone":
-			# Broken natural stone has grain, without the mortar joints used by masonry.
-			return {"pattern": NATURAL_ROCK, "col_a": Color(0.44, 0.43, 0.39), "rough": 0.95, "bump": 2.5, "grime": 0.0, "scale": 0.75, "stone_texture": Pictures.of("res://assets/terrain/rock_face_03_color_height.png")}
+			# (Res.alpine_stone's own skin, brought to whatever colour of stone)
+			return {"pattern": SCANNED, "col_a": Color(0.44, 0.43, 0.39), "photo_mean": SCAN_STONE, "rough": 0.95, "metal": 0.0, "bump": 0.0, "grime": 0.0,
+				"photo_color": Pictures.of("res://assets/scans/stones_color.jpg"), "photo_surface": Pictures.of("res://assets/scans/stones_surface.png")}
 		"fieldstone":
 			# a dry-laid or pointed field-stone wall (a garden's, a field's):
 			# random rubble, grey and brown stones, the mortar darker
@@ -298,6 +307,10 @@ static func of(kind: String) -> Dictionary:
 		"gravel":
 			# crushed stone graded and rolled for a pad's bed, gone dusty
 			return {"pattern": EARTH, "col_a": Color(0.5, 0.46, 0.4), "col_b": Color(0.36, 0.33, 0.28), "rough": 0.96, "bump": 1.2, "grime": 0.0, "scale": 2.2}
+		"debris":
+			# what a wall comes down as between its bricks: mortar, dust and
+			# chips, loose as gravel
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("gravel_floor_02"), "col_a": Color(0.5, 0.46, 0.41), "col_b": Color(0.36, 0.33, 0.28), "rough": 0.96, "bump": 0.0, "grime": 0.0, "scale": 0.8, "weathering": 0.6, "photo_color": Pictures.of("res://assets/town/gravel_floor_02_color_height.png"), "photo_surface": Pictures.of("res://assets/town/gravel_floor_02_surface.png")}
 		"beacon":
 			# the lens of a lamp that is simply on by night (a helipad's edge
 			# lights): amber glass by day, a steady glow as the light goes
@@ -398,8 +411,17 @@ static func of(kind: String) -> Dictionary:
 		"wire_military":
 			# the armies' issue wire: dull, dark and olive-grey, no shine to give it away
 			return {"pattern": PAINT, "col_a": Color(0.31, 0.32, 0.27), "col_b": Color(0.38, 0.38, 0.32), "rough": 0.72, "metal": 0.3, "bump": 0.0, "grime": 0.3, "rust": 0.18, "scale": 4.0}
-		"bag":
-			return {"pattern": CANVAS, "col_a": Color(0.5, 0.45, 0.33), "col_b": Color(0.4, 0.36, 0.26), "scale": 1.6, "rough": 0.97, "bump": 0.8, "grime": 0.7, "local_space": true, "use_vcolor": true}
+		"scan":
+			# things scanned with their own skin (assets/scans, baked by
+			# tools/generated/bake_scans.py): the picture as it is, or, where a
+			# scan's paint was taken out to a light grey, in the part's colour
+			return {"pattern": SCANNED, "col_a": SCAN_PLAIN, "photo_mean": SCAN_PLAIN, "rough": 0.9, "metal": 0.0, "bump": 0.0, "grime": 0.35,
+				"photo_color": Pictures.of("res://assets/scans/field_color.jpg"), "photo_surface": Pictures.of("res://assets/scans/field_surface.png")}
+		"scan_bag", "scan_sack":
+			# a scanned sandbag, its hessian brought to the cloth's own colour
+			# (scan_bag: drawn as instances, each its own shade: SandbagWalls)
+			return {"pattern": SCANNED, "col_a": Color(0.5, 0.45, 0.33), "photo_mean": SCAN_SACK, "rough": 0.97, "metal": 0.0, "bump": 0.0, "grime": 0.45,
+				"photo_color": Pictures.of("res://assets/scans/field_color.jpg"), "photo_surface": Pictures.of("res://assets/scans/field_surface.png"), "use_vcolor": kind == "scan_bag"}
 		"canvas_l":
 			return {"pattern": CANVAS, "col_a": Color(0.42, 0.4, 0.29), "col_b": Color(0.33, 0.31, 0.22), "scale": 4.0, "rough": 0.95, "bump": 0.6, "grime": 0.2, "local_space": true}
 		"suit":

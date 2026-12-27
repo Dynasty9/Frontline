@@ -50,3 +50,24 @@ func test_a_flare_canopy_is_lit_but_not_burnt_white() -> void:
 	var crown := 0.78 * FlareViews.FLARE_CLOTH_GLOW
 	check(crown > 0.6 and crown < 1.4, "the crown of the canopy draws at %.2f" % crown)
 	check(FlareViews.FLARE_CLOTH_SHADER.contains("unshaded"), "the charge's 3000 never lights the canopy itself")
+
+
+## What GunFx is asked to draw, without drawing it.
+class Rounds extends GunFx:
+	var lit: Array[bool] = []
+
+	func tracer(_from: Vector3, _to: Vector3, _col: Color, _length := 6.0, _width := 0.04, _speed := 520.0, _delay := 0.0, _ignition := 0.0, lights := true) -> void:
+		lit.append(lights)
+
+
+## He looks straight down the path of his own rounds: their glow in the mist
+## would pile up in his sight. Everyone else's still light the air.
+func test_his_own_tracers_leave_no_glow_in_his_sight() -> void:
+	for own: bool in [true, false]:
+		var fx := Rounds.new()
+		for far: float in [60.0, 400.0]:  # (a straight flight, and an arc in pieces)
+			for i in 40:
+				fx.round_flight(Vector3.ZERO, Vector3(0.0, 0.0, -far), "rifle", 0, 4.0, own)
+		check(fx.lit.size() >= 80, "every round is seen (%d)" % fx.lit.size())
+		check(not fx.lit.has(own), "own %s: %s the air" % [own, "none lights" if own else "all light"])
+		fx.free()
