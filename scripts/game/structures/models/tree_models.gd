@@ -8,7 +8,9 @@ class_name TreeModels
 ## the tree that falls when it is felled is the one that stood: broadleaf
 ## (a third are conifers); variant 1 is an orchard tree, 2 an alpine conifer,
 ## 3 a tall forest spruce (the pine forest's), 4 a street tree (always a broadleaf: a town plants limes and planes). With 16 set the
-## fire has been through it: the same tree as a bare black snag. Every part
+## fire has been through it: the same tree as a bare black snag; with 32 set as
+## well it's a slim tree of a shelled windbreak instead (BuildingFront.trunk),
+## out of leaf, two in five snapped off part way up. Every part
 ## of it is merged, so the parts go straight into the merged meshes (a
 ## battlefield has over a thousand trees, of twenty-odd parts each); `root`
 ## starts out empty.
@@ -25,7 +27,7 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var kind := v & 15
 	var conifer := kind == 2 or kind == 3 or (kind == 0 and (id * 2654435761) % 100 < 34)
 	var shape := posmod(hash(id * 92821 + 5), TREE_SHAPES)
-	var template := _tree_shape(kind, conifer, snag, shape)
+	var template := _tree_shape(kind, conifer, snag, shape, (v & 32) != 0)
 	# its own turn about the trunk, up to a sixth bigger or smaller, and its
 	# crown a little wider one way than the other (so the same shape twice in
 	# a row doesn't show)
@@ -84,8 +86,8 @@ static var _tree_shapes := {}  # kind/conifer/snag/shape -> the shape's parts, o
 
 ## One of the shapes the trees of a kind come in, made the first time it's
 ## wanted: every tree of that shape is a copy of it, turned and sized.
-static func _tree_shape(kind: int, conifer: bool, snag: bool, shape: int) -> Node3D:
-	var key := "%d/%s/%s/%d" % [kind, conifer, snag, shape]
+static func _tree_shape(kind: int, conifer: bool, snag: bool, shape: int, shelled := false) -> Node3D:
+	var key := "%d/%s/%s/%d/%s" % [kind, conifer, snag, shape, shelled]
 	var template: Node3D = _tree_shapes.get(key)
 	if template == null:
 		template = Node3D.new()
@@ -93,7 +95,11 @@ static func _tree_shape(kind: int, conifer: bool, snag: bool, shape: int) -> Nod
 		var rng := RandomNumberGenerator.new()
 		rng.seed = (shape + 1) * 7919 + kind + (100 if conifer else 0)
 		var bake := Mats.Bake.new()
-		if kind == 3:
+		if shelled:
+			# (a windbreak's own trees, two in five with the top shot off)
+			var whole := 1.0 if shape % 5 > 1 else rng.randf_range(0.2, 0.7)
+			BuildingFront.trunk(BuildingKit.baked(bake, rng), rng.randf_range(7.5, 11.5) if kind == 4 else rng.randf_range(5.5, 8.0), rng.randf_range(0.11, 0.19) if kind == 4 else rng.randf_range(0.08, 0.12), whole, rng)
+		elif kind == 3:
 			_forest_spruce(bake, rng)
 		elif conifer:
 			_conifer(bake, rng)

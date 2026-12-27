@@ -69,6 +69,23 @@ const LIST := [
 		"force": "Two fighter cells, a PKM team, an RPG team and diggers; a Barracks, and the supply you earn",
 		"area": "A valley: three lanes, an outpost on each, the Redoubt at the end of them",
 		"brief": "Holdout without an end, from the Rebel side. The Coalition keeps coming, bigger each time, and its named vehicles come round again tougher than before. The run ends when the Redoubt falls."},
+	# Trench Assault: a line of dug-in positions fought over one at a time, the
+	# battle already under way and the player dropping into it on foot
+	# (TrenchAssault, on ground of its own: TrenchMap); "biome": the country
+	# it's fought over
+	{"key": "trench_assault", "title": "Trench Assault", "op": "Operation Black Earth", "side": 0, "seed": 21, "mood": "overcast", "mins": 12,
+		"arena": 512, "lasts": true, "biome": "steppe",
+		"blurb": "Drop into the trenches and take five dug-in positions, one at a time.",
+		"force": "An assault company already in the line, and the supply to call up guns, armour and artillery",
+		"area": "Shelled steppe: a windbreak, two trench lines, a ruined farm and a command post",
+		"brief": "The line is dug in five positions deep, and only one of them can be taken at a time. The trenches, the guns and the men are already there, and the battle goes on by itself: drop into it on foot, in the trench nearest the fight, as often as you like. Outnumber them on the position to take it, then push on to the next. Supply comes in all the while. Spend it on machine guns, snipers, armour, smoke and artillery. Every man lost comes off your reinforcements: run out and the attack is over."},
+	# the same line held as the Rebels (picked by side in the menu)
+	{"key": "trench_defend", "title": "Trench Assault", "op": "Operation Black Earth", "side": 1, "seed": 22, "mood": "overcast", "mins": 12,
+		"arena": 512, "lasts": true, "hidden": true, "biome": "steppe",
+		"blurb": "Drop into the trenches and hold five dug-in positions against a Coalition assault.",
+		"force": "The garrison of the line, its guns, and the supply to call up more",
+		"area": "Shelled steppe: a windbreak, two trench lines, a ruined farm and a command post",
+		"brief": "The Coalition is coming for the line, and it can only take one position at a time. The trenches, the guns and the men are already there, and the battle goes on by itself: drop into it on foot, wherever the line is thin, as often as you like. Keep more men on the position than they do and it can't fall; lose it, and fall back to the next. Supply comes in all the while. Spend it on machine guns, drones, armour and mortars. They have only so many men: bleed them out before they reach the command post."},
 	{"key": "survey", "title": "Survey", "op": "Survey", "side": 0, "seed": 1, "mood": "day", "mins": 1, "hidden": true,
 		"blurb": "", "force": "", "area": "", "brief": ""},
 ]
@@ -86,6 +103,14 @@ static func find(key: String) -> Dictionary:
 ## ordinary generated battlefield).
 static func arena(key: String) -> int:
 	return int(find(key).get("arena", 0)) if key != "" else 0
+
+
+## The mission as played from side `s`, for one the menu lists once and offers
+## from either (Trench Assault); any other is itself.
+static func as_side(key: String, s: int) -> String:
+	if key in ["trench_assault", "trench_defend"]:
+		return "trench_defend" if s == 1 else "trench_assault"
+	return key
 
 
 static func playable() -> Array:

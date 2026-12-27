@@ -516,6 +516,7 @@ func _report() -> void:
 		"path_queue_peak": world.nav.path_queue_peak if world.nav else 0,
 		"path_cache_hits": world.nav.path_cache_hits if world.nav else 0,
 		"path_wait_max_ms": world.nav.path_wait_max_ms if world.nav else 0,
+		"path_wait_max_ticks": world.nav.path_wait_max_ticks if world.nav else 0,
 		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		"render_objects": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		"render_primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
