@@ -52,6 +52,7 @@ func _ready() -> void:
 	board_mat.set_shader_parameter("wood_surface", load("res://assets/town/weathered_planks_surface.png"))
 	for material: ShaderMaterial in [wall_mat, berm_mat, floor_mat]:
 		_bind_earth(material)
+	set_fresh(0.0)
 	# (this net is made as soon as the ground's chunks are; a browser has no
 	# worker to make the casters on)
 	var atmo := get_parent() as Atmosphere
@@ -91,6 +92,16 @@ static func bank_material(cut_trenches := false) -> ShaderMaterial:
 	return _bank_material
 
 
+## The earth of every bank as it was thrown up this season, bare and dark (1),
+## or grassed over since (0, as a battle begins: the banks' own material
+## outlives one).
+func set_fresh(amount: float) -> void:
+	for m: ShaderMaterial in [berm_mat, bank_material(false), bank_material(true)]:
+		m.set_shader_parameter("fresh", amount)
+	for m: ShaderMaterial in [berm_mat, wall_mat, floor_mat, bank_material(false), bank_material(true)]:
+		m.set_shader_parameter("black_earth", amount)
+
+
 func _mi(m: Material, mesh: Mesh) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.material_override = m
@@ -105,7 +116,7 @@ func mark_dirty() -> void:
 
 
 func _process(dt: float) -> void:
-	if _raster == null and _to_make.is_empty() and not _dirty:
+	if _raster == null and _making == null and _to_make.is_empty() and not _dirty:
 		return
 	var t0 := Time.get_ticks_usec()
 	_step(dt)
@@ -965,9 +976,9 @@ func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
 				reach = maxf(0.0, k - 0.45)
 				break
 		var depth: float = _draw_depth(p, -0.3)
-		var variation := 0.76 + 0.24 * sin(p.x * 1.3 + sin(p.z * 0.9))
+		var variation := _spoil_variation(p)
 		reach *= (0.4 + 0.6 * depth / 1.2) * variation
-		var h := (0.31 + 0.16 * sin(p.x * 1.7 + p.z * 0.71) + 0.07 * sin(p.z * 5.3)) * clampf(reach / 1.2, 0.0, 1.0) * depth / 1.2
+		var h := _spoil_crest(p, reach) * depth / 1.2
 		lip.append(p + Vector3.UP * rim_height(p, depth))
 		crest.append(p + o * minf(0.65, reach * (0.36 + 0.12 * variation)) + Vector3(0, maxf(0.1 * depth / 1.2, h), 0))
 		var outer := p + o * reach
@@ -992,6 +1003,29 @@ func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
 			bst.set_normal(v[1])
 			bst.set_uv(Vector2(v[2], 0))
 			bst.add_vertex(v[0])
+
+
+## How wide the spoil lies at a point of the cut's edge, against its full reach.
+static func _spoil_variation(edge: Vector3) -> float:
+	return 0.76 + 0.24 * sin(edge.x * 1.3 + sin(edge.z * 0.9))
+
+
+## How high its crest stands there, beside a trench dug to its full depth.
+static func _spoil_crest(edge: Vector3, reach: float) -> float:
+	return (0.31 + 0.16 * sin(edge.x * 1.7 + edge.z * 0.71) + 0.07 * sin(edge.z * 5.3)) * clampf(reach / 1.2, 0.0, 1.0)
+
+
+## The height of the spoil over the ground `out` metres back from the cut's
+## edge at `edge`, along a finished trench with nothing dug beside it: what
+## lies on the bank lies on this.
+static func spoil_height(edge: Vector3, out: float) -> float:
+	var variation := _spoil_variation(edge)
+	var reach := 1.55 * variation
+	var crest := minf(0.65, reach * (0.36 + 0.12 * variation))
+	var top := maxf(0.1, _spoil_crest(edge, reach))
+	if out < crest:
+		return lerpf(rim_height(edge, 1.2), top, clampf(out / crest, 0.0, 1.0))
+	return top * clampf(1.0 - (out - crest) / (reach - crest), 0.0, 1.0)
 
 
 ## Light follows the actual mound and hillside, with one smooth crest at each join.
@@ -1036,9 +1070,24 @@ void fragment() {
 	float root_path = sin(cut_uv.x * 42.0 + sin(depth * 14.0 + patches * 6.0) * 1.7);
 	float roots = smoothstep(0.985, 0.998, root_path) * smoothstep(0.48, 0.7, patches) * (1.0 - smoothstep(0.05, 0.25 + patches * 0.15, depth));
 	soil = mix(soil, soil * 0.3, roots * 0.65);
+	vec3 face = NORMAL;
+	if (black_earth > 0.0) {
+		// Loose spoil has run over the lip and down the face in tongues, so no line
+		// parts the bank from the cut; below it the spade's strokes show.
+		float run = earth_noise(vec2(cut_uv.x * 2.3, depth * 0.8)) * 0.6 + earth_noise(vec2(cut_uv.x * 8.0, depth * 2.5)) * 0.4;
+		float spill = black_earth * (1.0 - smoothstep(0.02, 0.2, depth - (run - 0.3) * 0.9));
+		float crumb = earth_noise(cut_uv * 13.0) * 0.5 + earth_noise(cut_uv * 5.5) * 0.5;
+		float light = max(dot(soil, vec3(0.2126, 0.7152, 0.0722)), 0.001);
+		soil = mix(soil, vec3(0.07, 0.046, 0.026) * clamp(light / 0.05, 0.6, 1.5) * (0.55 + 0.9 * crumb), spill * 0.85);
+		float stroke = earth_noise(vec2(cut_uv.x * 6.5, depth * 1.1 + 3.7));
+		soil *= mix(1.0, 0.68 + 0.64 * stroke, black_earth * (1.0 - spill * 0.6));
+		// (the lip itself worn round: it takes the sky's light as the bank does)
+		float lip = black_earth * (1.0 - smoothstep(0.0, 0.16 + 0.12 * run, depth));
+		face = normalize(mix(face, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, lip * 0.75));
+	}
 	ALBEDO = earth_output(soil);
 	ROUGHNESS = mix(clamp(grain.a, 0.72, 0.98), 0.59, wet);
-	NORMAL = earth_detail_normal(NORMAL, VERTEX, cut_uv / 1.3, grain.xy, 0.7);
+	NORMAL = earth_detail_normal(face, VERTEX, cut_uv / 1.3, grain.xy, mix(0.7, 1.1, black_earth));
 	AO = mix(0.7, 1.0, grain.b) * mix(1.0, 0.76, depth);
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }
