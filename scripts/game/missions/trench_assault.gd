@@ -87,6 +87,7 @@ const ARMOUR := [[1, 0, "humvee"], [2, 0, "ifv"], [3, 1, "btr"], [3, 0, "tank"],
 const STORM_EVERY := 70.0  # s between one rush and the next
 const STORM_SMOKE := 13.0  # s from the call for smoke to it being thick enough to go
 const LABELS := ["A", "B", "C", "D", "E"]
+const DRIVE_LANES := 4  # the units are driven in this many turns, each its own (_drive_units)
 
 var rng := RandomNumberGenerator.new()
 var active := 0  # the position being fought over
@@ -110,6 +111,7 @@ var _bleed := 0.0
 var _count_t := 0.0
 var _sec_t := 0.0
 var _drive_t := 0.0
+var _drive_lane := 0  # which quarter of the units is looked at next (_drive_units)
 var _fires_t := 45.0
 var _slot := [0, 0]
 var _storm_t := 1e9  # when the attackers next go over the top together
@@ -283,11 +285,17 @@ func tick(d: MissionDirector, dt: float) -> void:
 		if OS.has_environment("FL_DEBUG_TRENCH") and int(w.time) % 20 == 0:
 			print("TRENCH t=%d point=%s %s %.0f%% on it %d/%d fighting %d/%d men %d/%d tickets=%d purse=%d/%d" % [int(w.time), LABELS[active], state, prog * 100.0,
 				attackers, defenders, _fighting(ATTACK), _fighting(DEFEND), _men(ATTACK), _men(DEFEND), tickets, w.rules.supply_total(d.side), int(_purse[d.foe])])
+	# Every unit is looked at every two seconds as before, but a quarter of
+	# them each half second: when a position falls every squad is sent on at
+	# once, and twenty orders in one tick (each laying out the men's spots and
+	# routes) made a stall of 10 to 15 ms.
 	_drive_t -= dt
 	if _drive_t <= 0.0:
-		_drive_t = 2.0
-		_drive_units(d)
-		_spend(d, d.foe)
+		_drive_t = 2.0 / DRIVE_LANES
+		_drive_units(d, _drive_lane)
+		if _drive_lane == 0:
+			_spend(d, d.foe)
+		_drive_lane = (_drive_lane + 1) % DRIVE_LANES
 	_fires_t -= dt
 	if _fires_t <= 0.0:
 		_fires_t = rng.randf_range(35.0, 70.0)
@@ -557,11 +565,14 @@ func _reinforce(d: MissionDirector) -> void:
 
 
 ## Orders for everyone nobody is commanding: the attackers on to the active
-## position, the defenders to their places in it.
-func _drive_units(d: MissionDirector) -> void:
+## position, the defenders to their places in it. Only the units of `lane`
+## (one quarter, by their slot), so their orders don't all fall in one tick.
+func _drive_units(d: MissionDirector, lane: int) -> void:
 	var w := d.world
 	for i: int in range(_units.size() - 1, -1, -1):
 		var u: Dictionary = _units[i]
+		if int(u.slot) % DRIVE_LANES != lane:
+			continue  # (its turn is another of the four)
 		if u.has("v"):
 			var v: Vehicle = u.v if is_instance_valid(u.v) else null
 			if v == null or v.gone or v.hp <= 0.0:
