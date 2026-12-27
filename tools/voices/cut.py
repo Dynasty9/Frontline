@@ -340,7 +340,7 @@ def spoken_here(src, banks):
             aligner = Aligner()
         got = cut(aligner, path, [[key, take["words"], take["how"]]])
         for k in got:
-            if not k.startswith("#set:"):
+            if not k.startswith(("#set:", "#-")):
                 banks.setdefault(voice, {})[k] = got[k][0]
 
 

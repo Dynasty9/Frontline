@@ -29,7 +29,7 @@ from chatterbox.tts import ChatterboxTTS
 from faster_whisper import WhisperModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lines import ALL_VOICES, ARMIES, OFTEN, leaves, plain  # noqa: E402
+from lines import ALL_VOICES, ARMIES, DIRECTIONS, OFTEN, leaves, plain  # noqa: E402
 
 REFS = Path(__file__).resolve().parent / "refs"
 TRIES = 4
@@ -100,9 +100,16 @@ def wanted(src, voices, often):
             # (the Coalition's talk is fine as it was read, but for the man whose first voice was a film trailer's)
             if how not in FEELING and voice.startswith(ARMIES[0]) and voice != "coalition_4":
                 continue
+            if key.startswith("#D"):
+                continue
             rank = 0 if key in usual or key[0] == "#" or "@" in key else 1 if key in common else 2
             if rank < 2 or not often:
                 out.append([rank, voice, key, words, how])
+    # (a direction alone is too short to come out right: they're called one after another, and cut apart)
+    for voice in voices:
+        for some in (DIRECTIONS[:4], DIRECTIONS[4:]):
+            keys = ",".join(["#-"] + ["#D" + d for d in some])
+            out.append([-1, voice, "#set:" + keys, "|".join(["Contact!"] + [d + "!" for d in some]), "[shouting]"])
     return [line[1:] for line in sorted(out)]
 
 
