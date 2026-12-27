@@ -763,7 +763,7 @@ func _pick_mission(key: String) -> void:
 		_set_row(_ms_cards[k], k == key)
 	for c in _ms_detail.get_children():
 		c.queue_free()
-	var m := MissionList.find(key)
+	var m := MissionList.find(MissionList.as_side(key, int(Settings.get_v("trench_side"))))
 	_ms_art.show_picture(MissionArt.path_of(_mission_options()))
 	_ms_title.text = String(m.title)
 	_ms_op.text = String(m.op).to_upper()
@@ -791,6 +791,26 @@ func _pick_mission(key: String) -> void:
 		_ms_detail.add_child(r)
 	if HoldoutPerks.is_holdout(key):
 		_holdout_choices()
+	elif MissionList.as_side(key, 1) != key:
+		_side_choice()
+
+
+## Which side to play a mission as that can be played from both.
+func _side_choice() -> void:
+	_ms_detail.add_child(UiKit.spacer(6))
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 12)
+	var k := UiKit.caps("Play as", 11, UiKit.FAINT)
+	k.custom_minimum_size = Vector2(96, 0)
+	k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(k)
+	var seg := UiSeg.make(["Attackers", "Defenders"], int(Settings.get_v("trench_side")))
+	seg.changed.connect(func(i: int) -> void:
+		Sfx.ui("click")
+		Settings.set_v("trench_side", i)
+		_pick_mission(_ms_key))
+	r.add_child(seg)
+	_ms_detail.add_child(r)
 
 
 ## Holdout's own choices under its briefing: which side to play it as, the
@@ -1021,7 +1041,7 @@ func _mission_options() -> Dictionary:
 		# (Holdout: the run for the side chosen, at the level chosen, with that side's perks)
 		var s := HoldoutPerks.side()
 		return {"mission": HoldoutPerks.key_for(_ms_key, s), "ai_fill": true}.merged(HoldoutPerks.settings(s))
-	return {"mission": _ms_key, "ai_fill": true}
+	return {"mission": MissionList.as_side(_ms_key, int(Settings.get_v("trench_side"))), "ai_fill": true}
 
 
 func _single_player(side := 0) -> void:
@@ -1164,6 +1184,7 @@ func _host_with(opts: Dictionary) -> void:
 	var mk := String(opts.get("mission", "")) if mode == "mission" else ""
 	if HoldoutPerks.is_holdout(mk):
 		mk = HoldoutPerks.key_for(mk, HoldoutPerks.side())
+	mk = MissionList.as_side(mk, int(Settings.get_v("trench_side")))
 	var side := 0
 	if mk != "":
 		side = int(MissionList.find(mk).side)

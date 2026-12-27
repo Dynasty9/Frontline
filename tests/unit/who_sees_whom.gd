@@ -113,6 +113,10 @@ func _compare(w: DugWorld, rng: RandomNumberGenerator, dark: bool) -> PackedInt3
 		w.rules._look_at(men)
 		for t in 2:
 			var seen := w.rules._seen_by(t, eyes, nights)
+			var part := round_n * 23  # (looked for in two goes, as the rules do)
+			var goes := w.rules._seen_by(t, eyes, nights, 0, part)
+			goes.append_array(w.rules._seen_by(t, eyes, nights, part))
+			eq(goes, seen, "the same in two goes, parted at %d" % part)
 			for i in men.size():
 				var before := _as_before(w.rules, men[i], t, eyes, nights)
 				tally[before] += 1

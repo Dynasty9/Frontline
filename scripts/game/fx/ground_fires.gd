@@ -29,6 +29,9 @@ var vfx: Vfx
 ## The draw order of what lies on the ground or a wall, among the see-through
 ## things: before the smoke, dust and flames (0), which always stand in front of it.
 const GROUND_LAYER := -1
+## The field is sodden (Trench Assault's November mud): grass fires on it
+## scorch and smoke, and leave no bed of glowing embers. Looks only.
+var sodden := false
 var embers: Array = []  # [decal, age, flicker seed, life]: fires that have gone out, cooling
 var _ground_fires: Array = []  # [holder, t, life, radius, scars done, embers (Decal or null)]
 var _burn_shader: Shader
@@ -108,7 +111,7 @@ func start(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	# (not in the browser, where a patch of ground draws only 8 marks
 	# (WebDecals): there the fire's burnt ground is its one mark, and the
 	# glowing line of its bed shows it burning)
-	if Settings.get_v("decals") and not WebDecals.compat:
+	if Settings.get_v("decals") and not WebDecals.compat and (oily or not sodden):
 		ember = ember_decal(Vector3(p.x, 0.0, p.z), r)
 	_ground_fires.append([h, 0.0, life, r, 0, ember])
 
@@ -126,6 +129,7 @@ func _ground_fire_bed(h: Node3D, p: Vector3, r: float, fuel: float, flames: bool
 	bm.set_shader_parameter(&"bed", 0.0 if flames else 1.0)
 	bm.set_shader_parameter(&"pool", 1.0 if fuel >= SPILL_FUEL else 0.0)
 	bm.set_shader_parameter(&"drive", drive)
+	bm.set_shader_parameter(&"sodden", 1.0 if sodden else 0.0)
 	h.set_meta(&"drive", drive)
 	# (and each at its own pace: some take hold at once and run, some smoulder
 	# a while before they get going; scrub and brush slower than dry grass)

@@ -223,17 +223,36 @@ func _support_tick() -> void:
 			world.fx_event([Fx.FAR_SOUND, "mortar" if pt != "arty" else "cannon", -14.0, pos])
 
 
+## How many steps of a job spread over the ticks one tick does: one as the
+## game is played, more when a tick covers more time (--timescale), so a job
+## takes as long in the battle either way. Never by the time it takes: a seed
+## must replay the same battle on any computer.
+static func steps_in(dt: float) -> int:
+	return maxi(1, roundi(dt / World.SIMULATION_STEP))
+
+
 func tick(dt: float) -> void:
-	if not _network_due.is_empty():
-		_rebuild_due()
+	var steps := steps_in(dt)
+	if not _laying.is_empty() or not _network_due.is_empty():
+		for i in steps:
+			_rebuild_due()
 	if not _support_q.is_empty():
 		_support_tick()
 	nuke.tick(dt)
 	_t_vis -= dt
-	if _t_vis <= 0.0:
+	if _t_vis <= 0.0 and _vis_step == 0:
 		_t_vis = 0.4
+		_vis_step = 1
+	var looking := _vis_step > 0
+	if looking:
 		var stamp := Time.get_ticks_usec() if world.measure_details else 0
-		_visibility()
+		if _looked_once:
+			for i in steps:
+				if _vis_step > 0:
+					_look()
+		else:
+			_looked_once = true
+			_visibility()  # (the battle opens with everyone knowing what's in sight)
 		if stamp:
 			world.detail("rules visibility", stamp)
 	_t_sec -= dt
@@ -243,8 +262,15 @@ func tick(dt: float) -> void:
 		_hq_priority()
 		Prisoners.tick(self)
 		_check_victory()
+		if _danger_step == 0:
+			_danger_step = 1
+	# (never on a tick that's looking who sees whom, unless a tick does the
+	# work of several)
+	if _danger_step > 0 and (not looking or steps > 1):
 		var stamp := Time.get_ticks_usec() if world.measure_details else 0
-		_danger_maps()
+		for i in steps:
+			if _danger_step > 0:
+				_danger_maps()
 		if stamp:
 			world.detail("rules danger", stamp)
 	if world.mission == null:
@@ -574,7 +600,7 @@ func on_built(st: Structure) -> void:
 			fob_order += 1
 			world.stat("fob_built")
 			st.completed_order = fob_order
-			rebuild_network(st.team)
+			_relay(st.team)
 			world.send_msg(st.team, "info", "FOB %s completed! Unit cap +%d and a supply road is being laid." % [st.sname, Defs.CAP_PER_FOB], st.position)
 		StructureKind.MEDIC_TENT:
 			st.bearer_t = 0.0
@@ -586,7 +612,7 @@ func on_built(st: Structure) -> void:
 
 
 func on_fob_changed(team: int) -> void:
-	rebuild_network(team)
+	_relay(team)
 
 
 func register_start_fob(f: Structure) -> void:
@@ -600,52 +626,134 @@ var _network_due := {}
 
 
 func _rebuild_in(team: int, ticks: int) -> void:
+	if not _laying.is_empty() and _laying[0].team == team:
+		_laying.clear()  # (begun before this change: it's laid afresh)
 	if not _network_due.has(team):
 		_network_due[team] = world.sim_ticks + ticks
 
 
-## (each tick) the networks put off till now, in team order.
+## A side's bases have changed: its network is laid again, a road a tick once
+## the battle is under way. (A whole network in one tick took up to 9 ms.)
+func _relay(team: int) -> void:
+	if world.sim_ticks == 0:
+		rebuild_network(team)
+	else:
+		_rebuild_in(team, 1)
+
+
+## A side's network being laid (_lay): whose, what's still to be joined up
+## (its FOBs, then its towns), and what's done so far.
+class _Laying:
+	var team := 0
+	var todo: Array[Structure] = []
+	var nodes: Array[Structure] = []
+	var polys := []  # its roads, as World.roads keeps them
+	var uncleared := PackedVector3Array()  # the last road found, the scenery still in its way from `clear_to` on
+	var clear_to := 0
+
+
+var _laying: Array[_Laying] = []  # the networks put off (_rebuild_in) being laid: one at a time
+
+
+## (each tick) a step of the networks put off till now, in team order: a road
+## is a search across the map and then a hundred stretches to clear, and a
+## side has a dozen.
 func _rebuild_due() -> void:
-	for team: int in [0, 1]:
-		if _network_due.has(team) and int(_network_due[team]) <= world.sim_ticks:
-			rebuild_network(team)
+	if _laying.is_empty():
+		for team: int in [0, 1]:
+			if _network_due.has(team) and int(_network_due[team]) <= world.sim_ticks:
+				_network_due.erase(team)
+				var l := _start_laying(team)
+				if l != null:
+					_laying.append(l)
+					break
+	if not _laying.is_empty() and not _lay(_laying[0]):
+		_laying.clear()
 
 
+## Lays a side's whole network at once.
 func rebuild_network(team: int) -> void:
 	_network_due.erase(team)  # (laid now: whatever was put off is done with it)
+	if not _laying.is_empty() and _laying[0].team == team:
+		_laying.clear()
+	var l := _start_laying(team)
+	if l == null:
+		return
+	while _lay(l):
+		pass
+
+
+func _start_laying(team: int) -> _Laying:
 	var depot: Structure = depots[team]
 	if depot == null:
-		return
+		return null
+	var l := _Laying.new()
+	l.team = team
+	l.nodes.append(depot)
 	var list := fobs(team)
 	list.sort_custom(func(a: Variant, b: Variant) -> bool: return a.completed_order < b.completed_order)
-	var nodes := [depot]
-	var polys := []
-	for f: Variant in list:
-		var best: Structure = depot
-		var bd := 1e9
-		for n: Variant in nodes:
-			var d: float = Defs.flat(n.position - f.position).length()
-			if d < bd:
-				bd = d
-				best = n
-		f.supply_parent = best
-		var start := best.position + Defs.flat(f.position - best.position).normalized() * (best.radius * 0.6)
-		var path := world.nav.find_path(start, f.position, true)
-		var poly := PackedVector3Array()
-		poly.append(world.nav.nearest_walkable(start, true))
-		poly.append_array(path)
-		f.road = poly
-		_bulldoze(poly)
-		polys.append(poly)
-		nodes.append(f)
-	for tn: Variant in town_list:
+	l.todo.append_array(list)
+	for tn: Structure in town_list:
 		if tn.team == team:
-			_town_road(tn, polys)
-	world.set_roads(team, polys)
+			l.todo.append(tn)
+	return l
 
 
-## The road a town's lorry takes to its holder's nearest working FOB.
-func _town_road(tn: Structure, polys: Array) -> void:
+const CLEARED_A_TICK := 30  # stretches of a road looked over in a tick, and pieces of scenery taken out of its way
+
+
+## A step of laying a network: finds the next road, or clears the last one
+## found. False once it's laid. (Whatever fell or changed hands since it was
+## begun is passed over: that lays the network again.)
+func _lay(l: _Laying) -> bool:
+	if not l.uncleared.is_empty():
+		l.clear_to = _bulldoze(l.uncleared, l.clear_to, CLEARED_A_TICK)
+		if l.clear_to >= l.uncleared.size() - 1:
+			l.uncleared = PackedVector3Array()
+			l.clear_to = 0
+		return true
+	while not l.todo.is_empty():
+		var next: Variant = l.todo.pop_front()
+		if not is_instance_valid(next):
+			continue
+		var st: Structure = next
+		if st.gone or st.team != l.team:
+			continue
+		l.uncleared = _town_road(st) if st.skind == StructureKind.TOWN else _fob_road(st, l.nodes)
+		if not l.uncleared.is_empty():
+			l.polys.append(l.uncleared)
+		return true
+	world.set_roads(l.team, l.polys)
+	return false
+
+
+## A FOB's road from the nearest of its side's HQ and the FOBs before it (`nodes`,
+## which it joins).
+func _fob_road(f: Structure, nodes: Array[Structure]) -> PackedVector3Array:
+	var best: Structure = null
+	var bd := 1e9
+	for n: Variant in nodes:
+		if not is_instance_valid(n):
+			continue
+		var d: float = Defs.flat(n.position - f.position).length()
+		if d < bd:
+			bd = d
+			best = n
+	f.supply_parent = best
+	if best == null:
+		return PackedVector3Array()
+	var start := best.position + Defs.flat(f.position - best.position).normalized() * (best.radius * 0.6)
+	var path := world.nav.find_path(start, f.position, true)
+	var poly := PackedVector3Array()
+	poly.append(world.nav.nearest_walkable(start, true))
+	poly.append_array(path)
+	f.road = poly
+	nodes.append(f)
+	return poly
+
+
+## The holder's nearest working FOB, which a town's lorry drives to.
+func _town_parent(tn: Structure) -> void:
 	var best: Structure = null
 	var bd := 1e9
 	for f: Variant in fobs(tn.team, false):
@@ -657,20 +765,25 @@ func _town_road(tn: Structure, polys: Array) -> void:
 	tn.road = PackedVector3Array()
 	if best == null:
 		tn.supply_status = "No FOB"
-		return
+
+
+## The road a town's lorry takes to its holder's nearest working FOB (empty: none).
+func _town_road(tn: Structure) -> PackedVector3Array:
+	_town_parent(tn)
+	var poly := PackedVector3Array()
+	if tn.supply_parent == null:
+		return poly
 	var start := world.nav.nearest_walkable(tn.exit_pos(), true)
-	var path := world.nav.find_path(start, best.position, true)
+	var path := world.nav.find_path(start, tn.supply_parent.position, true)
 	if path.is_empty():
 		tn.supply_status = "No road"
-		return
-	var poly := PackedVector3Array()
+		return poly
 	poly.append(start)
 	poly.append_array(path)
 	tn.road = poly
-	_bulldoze(poly)
-	polys.append(poly)
 	if tn.supply_status in ["No FOB", "No road"]:
 		tn.supply_status = "OK"
+	return poly
 
 
 ## Clears a lorry's road of the scenery in its way. A long road has a hundred
@@ -687,7 +800,10 @@ func _town_road(tn: Structure, polys: Array) -> void:
 ## index again. So a stretch is looked over again only if something has been
 ## listed since in a cell it looked in (World._shash_filed_at); looking over
 ## them all was half of the frame in which a town changed hands.
-func _bulldoze(poly: PackedVector3Array) -> void:
+##
+## Goes from the stretch `from` on until it has looked over stretches and taken
+## out pieces that come to `most`. Returns the stretch to go on from.
+func _bulldoze(poly: PackedVector3Array, from := 0, most := 1 << 30) -> int:
 	var cell := World.SCELL
 	var hash_cells := world._shash
 	var filed_at := world._shash_filed_at
@@ -695,7 +811,10 @@ func _bulldoze(poly: PackedVector3Array) -> void:
 	var standing: RefCounted = world.combat.standing if world.combat != null else null
 	if _cleared.size() > 8192:
 		_cleared.clear()
-	for i in range(poly.size() - 1):
+	var done := 0
+	for i in range(from, poly.size() - 1):
+		if done >= most:
+			return i
 		var a := Defs.flat(poly[i])
 		var b := Defs.flat(poly[i + 1])
 		var mid := (a + b) * 0.5
@@ -730,6 +849,7 @@ func _bulldoze(poly: PackedVector3Array) -> void:
 					hit.append(st)
 			for st: Structure in hit:
 				world.despawn(st)
+			done += 1 + hit.size()
 			continue
 		for x in range(x0, x1 + 1):
 			for z in range(z0, z1 + 1):
@@ -744,6 +864,8 @@ func _bulldoze(poly: PackedVector3Array) -> void:
 						hit.append(st)
 		for st in hit:
 			world.despawn(st)  # (one found in two cells goes once)
+		done += 1 + hit.size()
+	return poly.size() - 1
 
 
 ## Stretches of road cleared (_bulldoze), by their two ends: World._shash_filed
@@ -807,9 +929,10 @@ func _trucks(dt: float) -> void:
 			# test scenario: it's a set piece, and lorries driving into it from
 			# the first seconds would change the fight it was built to show
 			_resurvey_t[st.team] = 20.0
-			rebuild_network(st.team)
+			_relay(st.team)
 			world.stat("road_resurveyed")
-			route = route_to(st)
+			st.truck_t = 1.5  # (laid by then)
+			continue
 		if route.size() < 2:
 			st.truck_t = 8.0
 			if OS.has_environment("FL_DEBUG_ECON"):
@@ -950,8 +1073,8 @@ func capture_fob(f: Structure, new_team: int) -> void:
 	var burn_note := (" The garrison burnt %d supply as it fell back; %d is ours." % [burnt, int(f.supply)]) if burnt > 0 else ""
 	world.send_msg(new_team, "info", "We captured %s!%s" % [f.display_name(), burn_note], f.position)
 	world.send_msg(old, "alert", "We lost %s!%s" % [f.display_name(), (" The garrison burnt %d supply before it fell." % burnt) if burnt > 0 else ""], f.position)
-	rebuild_network(old)
-	rebuild_network(new_team)
+	_relay(old)
+	_relay(new_team)
 	_check_victory()
 
 
@@ -961,7 +1084,11 @@ func fob_razed(f: Structure, old: int) -> void:
 	world.battle.fob_razed(f, old)
 	world.send_msg(old, "alert", "FOB %s has been razed to the ground! Everything in its dump is lost." % f.sname, f.position)
 	world.send_msg(1 - old, "info", "The enemy's FOB %s has been razed." % f.sname, f.position)
-	rebuild_network(old)
+	# (no road starts from it any more, whatever hasn't been laid again yet)
+	for st: Variant in world.fob_structures + town_list:
+		if is_instance_valid(st) and st.supply_parent == f:
+			st.supply_parent = null
+	_relay(old)
 	_check_victory()
 
 
@@ -992,14 +1119,14 @@ func capture_town(tn: Structure, new_team: int) -> void:
 	tn.supply_status = "OK"
 	tn.net_dirty = true
 	world.push_props(tn, {"team": new_team, "owner": tn.owner_peer})
-	# Only the town's own road is laid now: its lorry's (the radio names the
-	# FOB it will run to). Neither side's FOB roads change with a town, so
-	# the rest of each network is laid again over the next two ticks, the
-	# loser's then the taker's. Both laid in the capture's tick were the
-	# battle's worst tick, 20 to 30 ms. (The lorry waits its six seconds.)
+	# Neither side's FOB roads change with a town, and its lorry waits its six
+	# seconds: so only the FOB it will run to is settled now, for the radio to
+	# name, and the networks are laid again over the next second or so, a road
+	# at a time (_rebuild_due). Laid in the capture's tick they were the
+	# battle's worst, 20 to 30 ms, and the town's road alone was 4 to 8.
 	if old >= 0:
 		_rebuild_in(old, 1)
-	_town_road(tn, [])
+	_town_parent(tn)
 	_rebuild_in(new_team, 2)
 	var what := "town" if tn.variant == 1 else "village"
 	var txt := "We hold %s." % tn.sname
@@ -1249,54 +1376,79 @@ func prisoner_done(p: Soldier) -> void:
 
 # --- danger maps (tactical pathing) -------------------------------------------------------
 
+## Where the danger maps have got to: 0 when they're done, else the step
+## that's next (_danger_maps).
+var _danger_step := 0
+var _danger_map := PackedFloat32Array()  # the side's being handed out, and the clusters above nought in it
+var _danger_hot := PackedInt32Array()
+
+
 ## For each side, how hard every 16 m cluster is covered by enemies it can see.
-## Careful moves (and every retreat) route around the hot clusters.
+## Careful moves (and every retreat) route around the hot clusters. Begun once
+## a second, a step a tick: a side's map, then each of the three route graphs
+## takes it, then the other side's the same way. (All eight in one tick were
+## 3 to 5 ms of it in a big battle.)
 func _danger_maps() -> void:
 	var nav: Nav = world.nav
 	if nav == null or nav.hnav_i == null:
+		_danger_step = 0
 		return
+	var step := _danger_step - 1
+	var t := step >> 2
+	match step & 3:
+		0:
+			_weigh_danger(t)
+		1:
+			nav.hnav_i.set_danger(t, _danger_map, _danger_hot)
+		2:
+			nav.hnav_v.set_danger(t, _danger_map, _danger_hot)
+		3:
+			nav.hnav_t.set_danger(t, _danger_map, _danger_hot)
+	_danger_step = _danger_step + 1 if step < 7 else 0
+
+
+## Side `t`'s danger map as things stand, for the graphs to take.
+func _weigh_danger(t: int) -> void:
 	var costs := HNav.native_costs()
-	for t in 2:
-		# A soldier, vehicle or building has a fixed, integral reach and
-		# weight. Keep the order of addition when passing them all at once.
-		var threats := PackedVector4Array()
-		for s in world.soldiers:
-			if s.team == t or s.team < 0 or s.life != Soldier.Life.ALIVE or not s.visible_to_team(t):
-				continue
-			var w := 2.0 if s.utype in Soldier.MG_TYPES else 1.0
-			var at := s.position
-			threats.append(Vector4(at.x, at.z, 42.0, w))
-		for v in world.vehicles:
-			if v.team == t or v.team < 0 or v.is_auto() or not v.visible_to_team(t):
-				continue
-			var at := v.position
-			threats.append(Vector4(at.x, at.z, 60.0, 3.0 if v.vdef.get("cannon", false) else 2.0))
-		for st in world.owned_structures:
-			if st.team == t or st.team < 0 or not st.built or not ((st.seen_mask >> t) & 1):
-				continue
-			if st.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.BUNKER, StructureKind.AT_POST]:
-				var at := st.position
-				threats.append(Vector4(at.x, at.z, 55.0, 3.0))
-		var dm := PackedFloat32Array()
-		var hot := PackedInt32Array()
-		if costs:
-			var field: Array = costs.threat_map(threats, HNav.NC, HNav.C, MapDims.HALF)
-			dm = field[0]
-			hot = field[1]
-		else:
-			dm.resize(HNav.NC * HNav.NC)
-			for p in threats:
-				_threat(dm, hot, Vector3(p.x, 0, p.y), p.z, p.w)
-		# a nuclear strike coming down, or the ground it has poisoned: as bad as it gets
-		for z: Array in nuke.zones:
-			_threat(dm, hot, z[0], float(z[1]) + 15.0, 8.0)
-		# (the rest of the map is nought, which needs no cap; the graphs
-		# look only at the clusters hot now or last time)
-		for i in hot:
-			dm[i] = minf(dm[i], 4.0)
-		nav.hnav_i.set_danger(t, dm, hot)
-		nav.hnav_v.set_danger(t, dm, hot)
-		nav.hnav_t.set_danger(t, dm, hot)
+	# A soldier, vehicle or building has a fixed, integral reach and
+	# weight. Keep the order of addition when passing them all at once.
+	var threats := PackedVector4Array()
+	for s in world.soldiers:
+		if s.team == t or s.team < 0 or s.life != Soldier.Life.ALIVE or not s.visible_to_team(t):
+			continue
+		var w := 2.0 if s.utype in Soldier.MG_TYPES else 1.0
+		var at := s.position
+		threats.append(Vector4(at.x, at.z, 42.0, w))
+	for v in world.vehicles:
+		if v.team == t or v.team < 0 or v.is_auto() or not v.visible_to_team(t):
+			continue
+		var at := v.position
+		threats.append(Vector4(at.x, at.z, 60.0, 3.0 if v.vdef.get("cannon", false) else 2.0))
+	for st in world.owned_structures:
+		if st.team == t or st.team < 0 or not st.built or not ((st.seen_mask >> t) & 1):
+			continue
+		if st.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.BUNKER, StructureKind.AT_POST]:
+			var at := st.position
+			threats.append(Vector4(at.x, at.z, 55.0, 3.0))
+	var dm := PackedFloat32Array()
+	var hot := PackedInt32Array()
+	if costs:
+		var field: Array = costs.threat_map(threats, HNav.NC, HNav.C, MapDims.HALF)
+		dm = field[0]
+		hot = field[1]
+	else:
+		dm.resize(HNav.NC * HNav.NC)
+		for p in threats:
+			_threat(dm, hot, Vector3(p.x, 0, p.y), p.z, p.w)
+	# a nuclear strike coming down, or the ground it has poisoned: as bad as it gets
+	for z: Array in nuke.zones:
+		_threat(dm, hot, z[0], float(z[1]) + 15.0, 8.0)
+	# (the rest of the map is nought, which needs no cap; the graphs
+	# look only at the clusters hot now or last time)
+	for i in hot:
+		dm[i] = minf(dm[i], 4.0)
+	_danger_map = dm
+	_danger_hot = hot
 
 
 ## Adds a threat's weight to the clusters within r of p (more nearer it), and
@@ -1343,43 +1495,101 @@ func add_mark(team: int, p: Vector3, r: float, linger: float) -> void:
 const VIS_LIT := 1  # lit, or it has just fired: seen in the dark as far as by day
 const VIS_FLIES := 2  # no net hides it
 const VIS_OWN := 4  # side 0's own (side 1's: twice that)
+const VIS_OWNED := VIS_OWN * 3  # either side's own
 
 
-## Who sees whom. Every unit is put to every eye of the other side at once,
-## in one native call a side (SideSight.seen), as there are some hundred
-## thousand pairs in a big battle; then each unit takes what it was given.
+## Where the look at who sees whom has got to: 0 when it's done, else the step
+## that's next (_look). The battle's first is made whole.
+var _vis_step := 0
+const VIS_LAST := 6
+var _looked_once := false
+var _vis_units: Array[Entity] = []  # who's being looked for: the men first
+var _vis_men := 0
+var _vis_own: Array[Array] = [[], []]  # each side's buildings (the map's own - houses, trees, walls - see nothing)
+var _vis_eyes := PackedVector4Array()  # the side's that is looking
+var _vis_seen: Array[PackedByteArray] = [PackedByteArray(), PackedByteArray()]
+
+
+## Who sees whom, all of it now (_look, every step of it).
 func _visibility() -> void:
-	var own := [[], []]  # each side's buildings (the map's own - houses, trees, walls - see nothing)
-	var units: Array[Entity] = []
-	units.append_array(world.soldiers)
-	units.append_array(world.vehicles)
-	units.append_array(world.drones)
+	_vis_step = 1
+	while _vis_step > 0:
+		_look()
+
+
+## A step of working out who sees whom. Every unit is put to every eye of the
+## other side at once, in one native call a side (SideSight.seen), as there are
+## some hundred thousand pairs in a big battle; then each unit takes what it
+## was given. A tick each: where everyone is, what each side sees of the first
+## half of them and of the rest, and the handing out, so what a side is told is
+## a sixth of a second old at most.
+## (In one tick it was 2.5 ms of an AI battle's, and 4 with 900 men.)
+func _look() -> void:
+	match _vis_step:
+		1:
+			_note_units()
+		2, 4:
+			_side_looks((_vis_step - 2) / 2)
+		3, 5:
+			_side_looks_on((_vis_step - 2) / 2)
+		VIS_LAST:
+			_hand_out_sightings()
+	_vis_step = _vis_step + 1 if _vis_step < VIS_LAST else 0
+
+
+## Everyone there is to look for, and where they are.
+func _note_units() -> void:
+	_vis_own = [[], []]
+	_vis_units.clear()
+	_vis_units.append_array(world.soldiers)
+	_vis_men = _vis_units.size()
+	_vis_units.append_array(world.vehicles)
+	_vis_units.append_array(world.drones)
 	for st in world.owned_structures:
 		if st.team == 0 or st.team == 1:
-			own[st.team].append(st)
+			_vis_own[st.team].append(st)
 		if st.team >= 0:
-			units.append(st)
-	_look_at(units)
-	var seen: Array[PackedByteArray] = []
-	for t in 2:
-		var mk: Array = marks[t]
-		for i in range(mk.size() - 1, -1, -1):
-			if (mk[i] as Vector4).w < world.time:
-				mk.remove_at(i)
-		_dims.clear()
-		var obs := Vision.observers(world, t, mk, own[t], _dims if world.dark else (null as Variant))
-		seen.append(_seen_by(t, obs, PackedFloat64Array(_dims)))
-	var by_0 := seen[0]
-	var by_1 := seen[1]
-	# Soldiers are first in units. Each belongs to at most one enemy's
-	# intel picture in a two-sided battle. Keep unusual teams on _vis_ent.
-	var count := world.soldiers.size()
-	for i in count:
-		var s := world.soldiers[i]
-		var side := s.team
-		if side != 0 and side != 1:
-			_vis_ent(s, by_0[i], by_1[i])
+			_vis_units.append(st)
+	_look_at(_vis_units)
+
+
+## What side `t`'s eyes make of the first half of the units noted.
+func _side_looks(t: int) -> void:
+	var mk: Array = marks[t]
+	for i in range(mk.size() - 1, -1, -1):
+		if (mk[i] as Vector4).w < world.time:
+			mk.remove_at(i)
+	var own: Array = _vis_own[t].filter(is_instance_valid)  # (noted a tick or two ago)
+	_dims.clear()
+	_vis_eyes = Vision.observers(world, t, mk, own, _dims if world.dark else (null as Variant))
+	_vis_seen[t] = _seen_by(t, _vis_eyes, PackedFloat64Array(_dims), 0, _vis_at.size() / 2)
+
+
+## And of the rest of them, with the same eyes.
+func _side_looks_on(t: int) -> void:
+	_vis_seen[t].append_array(_seen_by(t, _vis_eyes, PackedFloat64Array(_dims), _vis_at.size() / 2))
+
+
+## Each unit noted takes what the two sides saw of it. One that has gone since,
+## or changed sides, is left as it is until the next look.
+func _hand_out_sightings() -> void:
+	var by_0 := _vis_seen[0]
+	var by_1 := _vis_seen[1]
+	# Soldiers are first. Each belongs to at most one enemy's intel picture in
+	# a two-sided battle. Keep unusual teams on _vis_ent.
+	for i in _vis_units.size():
+		var unit: Variant = _vis_units[i]
+		if not is_instance_valid(unit):
 			continue
+		var e: Entity = unit
+		var side := e.team
+		var own := VIS_OWN << side if side == 0 or side == 1 else 0
+		if e.gone or _vis_marks[i] & VIS_OWNED != own:
+			continue
+		if i >= _vis_men or own == 0:
+			_vis_ent(e, by_0[i], by_1[i])
+			continue
+		var s: Soldier = e
 		var other := 1 - side
 		var seen_by := by_1[i] if side == 0 else by_0[i]
 		var mask := 1 << side
@@ -1392,8 +1602,7 @@ func _visibility() -> void:
 			s.net_dirty = true
 		if mask == 3 and s.life == Soldier.Life.ALIVE:
 			_note_sighting(s, other)
-	for i in range(count, units.size()):
-		_vis_ent(units[i], by_0[i], by_1[i])
+	_vis_units.clear()
 	if OS.has_environment("FL_DEBUG_VISION"):
 		_debug_vision()
 
@@ -1473,11 +1682,13 @@ func _look_at(units: Array[Entity]) -> void:
 
 ## What side `t` sees of the units noted (_look_at) with these eyes: 0 not
 ## seen, 1 seen, 2 seen only for being lit in the dark. Under a camouflage net
-## it takes a closer look (half the range) to make a unit out.
-func _seen_by(t: int, eyes: PackedVector4Array, nights: PackedFloat64Array) -> PackedByteArray:
+## it takes a closer look (half the range) to make a unit out. Only units
+## `from` up to `to` are looked for.
+func _seen_by(t: int, eyes: PackedVector4Array, nights: PackedFloat64Array, from := 0, to := 1 << 30) -> PackedByteArray:
 	var g := world.terrain
 	var hills := PackedFloat32Array() if g.landform.heights.is_empty() else g.dh  # (as TerrainMap.ray_ground)
-	return SideSight.seen(t, eyes, nights, _vis_at, _vis_mid, _vis_hide, _vis_marks, VC, g.netted,
+	return SideSight.seen(t, eyes, nights, _vis_at.slice(from, to), _vis_mid.slice(from, to),
+			_vis_hide.slice(from, to), _vis_marks.slice(from, to), VC, g.netted,
 			hills, g.trench, g.landform.peak + 0.6, world, g.high_ground())
 
 
