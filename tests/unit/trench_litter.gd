@@ -16,3 +16,18 @@ func test_a_shell_hole_is_known_by_its_width() -> void:
 	check(TrenchMap._in_hole(Vector3(5.5, 0, 4.0), hollows), "inside a big hole")
 	check(TrenchMap._in_hole(Vector3(4.0, 0, 2.0), hollows), "and across it")
 	check(not TrenchMap._in_hole(Vector3(8.0, 0, 4.0), hollows), "but not beside it")
+
+
+func test_a_clod_lies_on_the_bank_and_not_over_the_cut() -> void:
+	check(TrenchMap._lies_on_bank(0.8, 0.8, 0.2), "a big clod well back on the bank")
+	check(not TrenchMap._lies_on_bank(0.1, 0.1, 0.2), "a big one at the edge would hang over it")
+	check(TrenchMap._lies_on_bank(0.2, 0.2, 0.06), "a crumb may lie close to it")
+	check(not TrenchMap._lies_on_bank(0.5, 1.4, 0.1), "round a corner the bank has been dug away")
+
+
+func test_the_cut_is_measured_from_its_edge() -> void:
+	var segs := [[0, Vector3(4, 0, 0), 0.0, 6.0], [0, Vector3(4, 0, -1.0), PI * 0.5, 0.9]]
+	check(TrenchMap._to_cut(Vector3(4, 0, 0.3), segs) < 0.0, "in the trench")
+	near(TrenchMap._to_cut(Vector3(2, 0, 1.72), segs), 1.0, 0.01, "a metre in front of it")
+	check(TrenchMap._to_cut(Vector3(4, 0, -1.6), segs) < 0.0, "in the recess dug into its back wall")
+	check(TrenchMap._to_cut(Vector3(2, 0, -1.6), segs) > 0.8, "and beside the recess, on the bank")
