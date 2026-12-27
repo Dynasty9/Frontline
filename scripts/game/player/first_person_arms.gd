@@ -27,7 +27,7 @@ const SLEEVE_ON := 0.3
 ## On the carbine (its own frame: forward +z): the middle of the reflex
 ## sight's window, and the muzzle.
 const SIGHT := Vector3(0.0, 0.155, 0.14)
-const MUZZLE := Vector3(0.0, 0.03, 0.6)
+const MUZZLE := Vector3(0.0, 0.102, 0.625)
 ## The reflex sight's window (in the gun's frame: x across, y up, z along),
 ## painted on the carbine's housing as if solid: its faces are taken out so
 ## the eye looks through it; and whatever stands inside the window's frame

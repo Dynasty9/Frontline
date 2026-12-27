@@ -98,3 +98,15 @@ func test_fire_runs_uphill() -> void:
 	check(Fires.slope_factor(-2.0, 10.0) < 0.7, "a fire runs down a slope as readily as along the flat")
 	eq(Fires.slope_factor(0.0, 5.0), 1.0, "the flat")
 	check(Fires.slope_factor(30.0, 1.0) <= 2.5 and Fires.slope_factor(-30.0, 1.0) >= 0.4, "a cliff is out of bounds")
+
+
+func test_a_burnt_snag_does_not_catch_again() -> void:
+	var world := _world()
+	var fires := Fires.new(world)
+	var tree := _thing(world, "tree", Vector3.ZERO, Vector3(1, 6, 1))
+	tree.built = true
+	var snag := _thing(world, "tree", Vector3(12, 0, 0), Vector3(1, 6, 1), 20)
+	snag.built = true
+	check(tree.fire_kind() == "tree", "a standing tree burns")
+	check(not fires.ignite(snag), "one that's only a charred trunk doesn't")
+	world.free()

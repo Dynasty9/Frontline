@@ -55,6 +55,7 @@ var _tele := PackedFloat32Array()
 var _clock := 0.0  # (pilot's computer) battle time not yet made into ticks
 var _clock_at := 0.0
 var _lost_at := {}  # (host) peer -> when his last commander was lost
+var wait_s := CommanderBody.COOLDOWN  # (host) how long he waits for another (a mission may say)
 var _aloft := {}  # (host) peer -> his commander is in the air or still in his harness
 var _body_tele := PackedFloat32Array()
 var _tele_tick := 0
@@ -196,7 +197,7 @@ func in_hand(peer: int) -> Soldier:
 
 ## How long before `peer` can drop another commander (s; 0: now).
 func cooldown(peer: int) -> float:
-	return maxf(0.0, float(_lost_at.get(peer, -INF)) + CommanderBody.COOLDOWN - world.time)
+	return maxf(0.0, float(_lost_at.get(peer, -INF)) + wait_s - world.time)
 
 
 ## The "drop" order: `peer`'s commander comes down by parachute over `pos`.
@@ -247,6 +248,32 @@ func drop(peer: int, pos: Vector3) -> bool:
 	bodies[peer] = s
 	_take_body(peer, s)
 	world.stat("commander_drop")
+	return true
+
+
+## Puts `peer`'s commander straight on the ground at `pos`, looking along `yaw`,
+## in the player's hands (a mission's drop into its own trench). One already on
+## the field is taken up again where he stands.
+func deploy(peer: int, pos: Vector3, yaw: float) -> bool:
+	if not world.srv:
+		return false
+	var have := commander_of(peer)
+	if have != null:
+		if have.ctl_peer != peer and have.life == Soldier.Life.ALIVE:
+			_take_body(peer, have)
+		return false
+	var team := world.team_of_peer(peer)
+	if not team in [0, 1] or cooldown(peer) > 0.0:
+		return false
+	var pl: Variant = Net.players.get(peer)
+	var who := String(pl.get("name", "")) if pl is Dictionary else ""
+	var s: Soldier = world.spawn("soldier", {"utype": "commander" if team == 0 else "r_commander", "team": team, "owner": peer,
+		"pos": pos, "yaw": yaw, "name": who if not who in ["", "Commander"] else world.rules.random_name(team)})
+	s.hold_pos = s.position
+	s.hold_face = Defs.dir_of(yaw)
+	bodies[peer] = s
+	_take_body(peer, s)
+	world.stat("commander_deploy")
 	return true
 
 
@@ -308,7 +335,7 @@ func _bodies_tick() -> void:
 				s.ctl_peer = 0
 				world.push_props(s, {"ctl": 0})
 				body_changed(s)
-			world.send_msg_to(peer, "alert", "Your commander is down. Another can drop in %d s." % int(CommanderBody.COOLDOWN))
+			world.send_msg_to(peer, "alert", "Your commander is down. Another can drop in %d s." % int(wait_s))
 			continue
 		if s.chute >= 0.0 or s.chute_cut > 0.0:
 			# out of his harness he stays where he came down (a paratrooper
@@ -324,7 +351,10 @@ func _bodies_tick() -> void:
 		if _held.has(peer) and not seats.has(peer):
 			s.ctl_in = (_held[peer] as PilotInput).copy()
 			s.ctl_starve = 0.0
-		if _tele_tick % 3 == 0:
+		if _tele_tick % 3 == 0 or s.ctl_news:
+			# (a hit is told the tick it lands: a mark on the glass a tenth of a
+			# second late is a mark for some other round)
+			s.ctl_news = false
 			if peer == world.local_peer:
 				_body_tele = _kit(s)
 			elif peer > 0 and peer in world.ready_peers:
@@ -333,7 +363,7 @@ func _bodies_tick() -> void:
 
 ## What a commander's player can't see from where he sits: his rounds, his
 ## grenades, how far through a reload he is, how whole he is.
-const BODY_TELE := ["hp", "mag", "reserve", "frags", "reload", "hits", "kills", "hurt_x", "hurt_z"]
+const BODY_TELE := ["hp", "mag", "reserve", "frags", "reload", "hits", "kills", "hurt_x", "hurt_z", "heads"]
 
 func _kit(s: Soldier) -> PackedFloat32Array:
 	var w := s.cur_weapon()
@@ -350,6 +380,7 @@ func _kit(s: Soldier) -> PackedFloat32Array:
 	t[6] = s.ctl_kills
 	t[7] = s._hit_dir.x
 	t[8] = s._hit_dir.z
+	t[9] = s.ctl_heads
 	return t
 
 
@@ -445,8 +476,7 @@ func take_input(from: int, eid: int, data: PackedByteArray) -> void:
 			if _last.has(from) and not PilotInput.newer(hands.seq, int(_last[from])):
 				continue
 			_last[from] = hands.seq
-			s.ctl_in = hands
-			s.ctl_starve = 0.0
+			CommanderBody.take_hands(s, hands)
 		return
 	if v.eid != eid:
 		return
@@ -557,15 +587,14 @@ func _body_tick(dt: float) -> void:
 			return
 		_clock -= dt
 	_seq = (_seq + 1) & 0xFFFF
-	var inp := controls.copy()
+	var inp := cview.hands_now() if cview != null and cview.s == body else controls.copy()
 	inp.seq = _seq
 	inp.snap()
 	if OS.has_environment("FL_DEBUG_PILOT") and _seq % 60 == 0:
 		print("PILOT commander at=%s height=%.1f canopy=%s life=%d hands=(%.1f, %.1f)" % [body.position.snapped(Vector3.ONE * 0.1), body.position.y - world.ground_y(body.position), CommanderBody.in_air(body), body.life, inp.throttle, inp.strafe])
 	if world.srv:
 		_log_own(body.eid, inp)
-		body.ctl_in = inp
-		body.ctl_starve = 0.0
+		CommanderBody.take_hands(body, inp)
 		return
 	var b := StreamPeerBuffer.new()
 	inp.write(b)

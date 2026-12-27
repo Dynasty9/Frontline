@@ -513,6 +513,22 @@ static func leaf_cards(conifer: bool) -> ShaderMaterial:
 	return _leaf_cards[conifer]
 
 
+static var _twigs: ShaderMaterial
+
+
+## A spray of bare twigs on a card (Res.twig_spray): a tree or a bush out of leaf.
+static func twigs() -> ShaderMaterial:
+	if _twigs == null:
+		_twigs = foliage().duplicate() as ShaderMaterial
+		_twigs.set_shader_parameter("leaf_cards", true)
+		_twigs.set_shader_parameter("leaf_tone", 1.0)
+		_twigs.set_shader_parameter("leaf_warmth", 0.16)
+		_twigs.set_shader_parameter("leaf_through", 0.12)
+		_twigs.set_shader_parameter("leaf_hairs", true)
+		_twigs.set_shader_parameter("leaf_texture", Pictures.of("res://assets/foliage/twigs.png"))
+	return _twigs
+
+
 static var _vc_cache := {}
 ## Merged parts carry their tint as vertex colour, which is stored 8 bits per
 ## channel and clamps at 1: a tint brighter than the material's base (a sand

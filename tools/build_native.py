@@ -60,7 +60,10 @@ else:
     windows = "windows" in args.target if args.target else sys.platform == "win32"
     library = "frontline_sim.dll" if windows else ("libfrontline_sim.dylib" if mac else "libfrontline_sim.so")
     shutil.copy2(target_dir / "release" / library, destination / library)
-(ROOT / "frontline_sim.gdextension").write_text('''[configuration]
+# (The same bytes from every machine: the release unpacks each platform's build
+# into one folder at once, and with Windows line endings in one copy, two written
+# over each other could leave a scrap of the longer one at the end.)
+(ROOT / "frontline_sim.gdextension").write_bytes('''[configuration]
 entry_symbol = "gdext_rust_init"
 compatibility_minimum = "4.6"
 reloadable = false
@@ -70,5 +73,5 @@ windows.x86_64 = "res://bin/native/frontline_sim.dll"
 linux.x86_64 = "res://bin/native/libfrontline_sim.so"
 macos = "res://bin/native/libfrontline_sim.dylib"
 web.wasm32 = "res://bin/native/frontline_sim.wasm"
-''', encoding="utf-8")
+'''.encode())
 print(f"Staged {destination / library}")
