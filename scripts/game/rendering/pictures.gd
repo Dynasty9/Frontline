@@ -11,6 +11,7 @@ extends RefCounted
 const FILES: Array[String] = [
 	"res://assets/foliage/broadleaf.png",
 	"res://assets/foliage/fir.png",
+	"res://assets/foliage/twigs.png",
 	"res://assets/foliage/woodland/rock_moss_set_01-color.png",
 	"res://assets/foliage/woodland/rock_moss_set_01-surface.png",
 	"res://assets/scans/field_color.jpg",
@@ -54,6 +55,11 @@ const FILES: Array[String] = [
 	"res://assets/town/weathered_planks_color.jpg",
 	"res://assets/town/weathered_planks_surface.png",
 	"res://assets/vehicles/abrams-numbers.png",
+	"res://assets/vfx/gun/flash_0.png",
+	"res://assets/vfx/gun/flash_1.png",
+	"res://assets/vfx/gun/flash_2.png",
+	"res://assets/vfx/gun/smoke_0.png",
+	"res://assets/vfx/gun/smoke_1.png",
 ]
 
 static var _held: Dictionary[String, Texture2D] = {}
