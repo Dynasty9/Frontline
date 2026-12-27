@@ -1,37 +1,37 @@
+[  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
+[92m[ DONE ][39m [1mfirst_scan_filesystem[22m
+[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (6 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | VehiclePhotoBody[39m[0m
+[  14% ] [90m[1mupdate_scripts_classes[22m | VmBoat[39m[0m
+[  28% ] [90m[1mupdate_scripts_classes[22m | VmNyx[39m[0m
+[  42% ] [90m[1mupdate_scripts_classes[22m | VmRussia[39m[0m
+[  57% ] [90m[1mupdate_scripts_classes[22m | VmScooter[39m[0m
+[  71% ] [90m[1mupdate_scripts_classes[22m | VmSdv[39m[0m
+[92m[ DONE ][39m [1mupdate_scripts_classes[22m
+[0m
+[   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (20 steps)[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | twigs.png[39m[0m
+[   4% ] [90m[1m_update_scan_actions[22m | trench_assault.jpg[39m[0m
+[   9% ] [90m[1m_update_scan_actions[22m | trench_defend.jpg[39m[0m
+[  14% ] [90m[1m_update_scan_actions[22m | body_color.jpg[39m[0m
+[  19% ] [90m[1m_update_scan_actions[22m | body_normal.png[39m[0m
+[  23% ] [90m[1m_update_scan_actions[22m | body_surface.jpg[39m[0m
+[  28% ] [90m[1m_update_scan_actions[22m | body_color.jpg[39m[0m
+[  33% ] [90m[1m_update_scan_actions[22m | body_normal.png[39m[0m
+[  38% ] [90m[1m_update_scan_actions[22m | body_surface.jpg[39m[0m
+[  42% ] [90m[1m_update_scan_actions[22m | body_color.jpg[39m[0m
+[  47% ] [90m[1m_update_scan_actions[22m | body_normal.png[39m[0m
+[  52% ] [90m[1m_update_scan_actions[22m | body_surface.jpg[39m[0m
+[  57% ] [90m[1m_update_scan_actions[22m | body_color.jpg[39m[0m
+[  61% ] [90m[1m_update_scan_actions[22m | body_normal.png[39m[0m
+[  66% ] [90m[1m_update_scan_actions[22m | body_surface.jpg[39m[0m
+[  71% ] [90m[1m_update_scan_actions[22m | flash_0.png[39m[0m
+[  76% ] [90m[1m_update_scan_actions[22m | flash_1.png[39m[0m
+[  80% ] [90m[1m_update_scan_actions[22m | flash_2.png[39m[0m
+[  85% ] [90m[1m_update_scan_actions[22m | smoke_0.png[39m[0m
+[  90% ] [90m[1m_update_scan_actions[22m | smoke_1.png[39m[0m
 [92m[ DONE ][39m [1m_update_scan_actions[22m
-[0m
-[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (12 steps)[39m[0m
-[   0% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[   7% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  15% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  23% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  30% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  38% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  46% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  53% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  61% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  69% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  76% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  84% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[   0% ] [90m[1mreimport[22m | Executing pre-reimport operations...[39m[0m
-[   0% ] [90m[1mreimport[22m | body_color.jpg[39m[0m
-[   7% ] [90m[1mreimport[22m | body_normal.png[39m[0m
-[  15% ] [90m[1mreimport[22m | body_surface.jpg[39m[0m
-[  23% ] [90m[1mreimport[22m | body_color.jpg[39m[0m
-[  30% ] [90m[1mreimport[22m | body_normal.png[39m[0m
-[  38% ] [90m[1mreimport[22m | body_surface.jpg[39m[0m
-[  46% ] [90m[1mreimport[22m | body_color.jpg[39m[0m
-[  53% ] [90m[1mreimport[22m | body_normal.png[39m[0m
-[  61% ] [90m[1mreimport[22m | body_surface.jpg[39m[0m
-[  69% ] [90m[1mreimport[22m | body_color.jpg[39m[0m
-[  76% ] [90m[1mreimport[22m | body_normal.png[39m[0m
-[  84% ] [90m[1mreimport[22m | body_surface.jpg[39m[0m
-[  92% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
-[92m[ DONE ][39m [1mreimport[22m
-[0m
-[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (12 steps)[39m[0m
-[   0% ] [90m[1mreimport[22m | Executing post-reimport operations...[39m[0m
-[92m[ DONE ][39m [1mreimport[22m
 [0m
 [   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
 [   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
