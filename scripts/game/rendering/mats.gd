@@ -762,7 +762,7 @@ static func _emit_steps(root: Node3D, groups: Dictionary, spread := false) -> Ar
 			from = to
 	for cuts: Array in shadows:
 		if async_meshes:
-			steps.append(MeshJob.new(_proxy_arrays.bind(cuts), _attach_proxy.bind(root)).as_step())
+			steps.append(MeshJob.new(_proxy_arrays.bind(cuts), _attach_proxy.bind(root), true).as_step())
 		else:
 			steps.append(_emit_proxy.bind(root, cuts))
 	return steps
@@ -866,10 +866,12 @@ class MeshJob extends RefCounted:
 	var _flags := 0
 	var _am: ArrayMesh = null
 	var _task := -1
+	var _shadow := false  # a shadow proxy: its shape (ShadowShapes) is all it needs
 
-	func _init(with_arrays: Callable, then_attach: Callable) -> void:
+	func _init(with_arrays: Callable, then_attach: Callable, shadow := false) -> void:
 		make = with_arrays
 		attach = then_attach
+		_shadow = shadow
 
 	## The job as a step (a Callable that keeps it: one made of `step` alone
 	## wouldn't, and the job would be gone before its turn).
@@ -899,6 +901,11 @@ class MeshJob extends RefCounted:
 		return true
 
 	func _build() -> void:
+		if _shadow:
+			var pieces: Array[PackedVector3Array] = [_arrays[Mesh.ARRAY_VERTEX]]
+			var shape := ShadowShapes.of(pieces)
+			_am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, shape.arrays, [], shape.lods, _flags)
+			return
 		_am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays, [], _lods, _flags)
 
 

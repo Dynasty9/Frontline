@@ -74,8 +74,7 @@ class BatchJob:
 	var proxied := false
 	var spill := {}  # a material's key -> how many meshes it has spilled into
 	var shadows: Array = []  # the shadow proxies to make, each a list of caster keys
-	var shadow_starts: Array = []  # for each of those: caster key -> where its triangles start in it
-	var shadow_at := {}  # caster key -> [its proxy's mesh, where its triangles start]
+	var shadow_members: Array[Array] = []  # for each of those: the pieces in it, in order (eids)
 	var making: BatchMeshes
 
 
@@ -91,6 +90,8 @@ class BatchMeshes:
 	var lods: Array[Array] = []  # each one's lod list (MergeLods.LOD_LADDER), [] for none
 	var iota := PackedInt32Array()  # (MergeLods.iota_table as it was: the main thread may grow it meanwhile)
 	var made: Array[ArrayMesh] = []
+	var shadows: Array[Array] = []  # each shadow proxy's triangles: a list for each piece in it
+	var shapes: Array[ShadowShapes.Shape] = []  # a slot for each of those
 	var task := -1
 
 	func run() -> void:
@@ -98,6 +99,11 @@ class BatchMeshes:
 			var surface := arrays[i]
 			var levels := MergeLods.lod_surface(surface, lods[i], (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), iota)
 			made[i].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface, [], levels, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+		for i in shadows.size():
+			var pieces: Array[PackedVector3Array] = shadows[i]
+			var shape := ShadowShapes.of(pieces)
+			shapes[i] = shape
+			made[arrays.size() + i].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, shape.arrays, [], shape.lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
 
 
 ## Meshes begun for blocks since given up: their workers are still seen out.
@@ -1020,25 +1026,24 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		# (a copy of the list: a piece joining the block adds to the group's own)
 		making.lods.append((group.get("lod", []) as Array).duplicate())
 		MergeLods.grow_iota((group.v as PackedVector3Array).size())
-	# (a shadow proxy: its casters' triangles one after another, with their
-	# normals; where each caster's start noted, so a member leaving the block
-	# can be blanked out of it as out of the meshes it draws with)
+	# (a shadow proxy: each piece's triangles in every caster of it, one after
+	# another, so a piece leaving the block can be blanked out of it)
 	for keys: Array in job.shadows:
-		var v := PackedVector3Array()
-		var n := PackedVector3Array()
-		var starts := {}
-		var lod := {}
-		for key: Variant in keys:
-			starts[key] = v.size()
-			MergeLods.add_lod(lod, job.groups[key].get("lod", []), v.size(), 1.0)
-			v.append_array(job.groups[key].v)
-			n.append_array(job.groups[key].n)
-		making.lods.append(lod.get("lod", []))
-		MergeLods.grow_iota(v.size())
-		job.shadow_starts.append(starts)
-		var arrays := MeshArrays.surface(v, n)
-		making.arrays.append(arrays)
-	making.made.resize(making.arrays.size())
+		var pieces: Array[PackedVector3Array] = []
+		var ids := []
+		for id: Variant in job.members:
+			var piece := PackedVector3Array()
+			for span: Array in job.members[id].ranges:
+				if span[0] in keys:
+					var from := int(span[1])
+					piece.append_array((job.groups[span[0]].v as PackedVector3Array).slice(from, from + int(span[2])))
+			if not piece.is_empty():
+				pieces.append(piece)
+				ids.append(id)
+		making.shadows.append(pieces)
+		job.shadow_members.append(ids)
+	making.shapes.resize(making.shadows.size())
+	making.made.resize(making.arrays.size() + making.shadows.size())
 	# (the meshes made here and only filled on the worker: a new mesh takes a
 	# slot in the renderer's list of meshes, which on the dummy renderer the
 	# tests use isn't safe from two threads at once)
@@ -1069,9 +1074,10 @@ func _hang_meshes(job: BatchJob) -> void:
 	for k in job.shadows.size():
 		var mesh := made[job.keys.size() + k]
 		job.holder.add_child(ShadowProxies.shadow_proxy_of(mesh))
-		var starts: Dictionary = job.shadow_starts[k]
-		for key: Variant in starts:
-			job.shadow_at[key] = [mesh, starts[key]]
+		var spans := job.making.shapes[k].spans
+		for i in spans.size():
+			var member: Dictionary = job.members[job.shadow_members[k][i]]
+			(member.get_or_add("proxy_ranges", []) as Array).append([mesh, spans[i].x, spans[i].y])
 	job.making = null
 
 
@@ -1154,14 +1160,6 @@ func _finish_batch(job: BatchJob) -> void:
 	var cell: Variant = job.cell
 	var members := job.members
 	var holder := job.holder
-	if job.proxied:
-		for id: Variant in members:
-			var extra := []
-			for span: Array in members[id].ranges:
-				if job.shadow_at.has(span[0]):
-					var at: Array = job.shadow_at[span[0]]
-					extra.append([at[0], int(at[1]) + int(span[1]), span[2]])
-			members[id]["proxy_ranges"] = extra
 	for mesh: MeshInstance3D in job.meshes:
 		mesh.visible = false
 	holder.visible = true

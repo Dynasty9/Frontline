@@ -135,10 +135,17 @@ func test_big_merged_meshes_are_cut_small() -> void:
 			var mi := child as MeshInstance3D
 			var arrays := mi.mesh.surface_get_arrays(0)
 			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			assert(v.size() <= Mats.STEP_CAP and v.size() % 3 == 0, "a mesh of %d corners" % v.size())
+			assert(v.size() <= Mats.STEP_CAP, "a mesh of %d corners" % v.size())
 			if mi.has_meta(&"shadow_proxy"):
-				shadow.append_array(v)
+				# (its corners joined, where a worker made its shape: ShadowShapes)
+				var joined: Variant = arrays[Mesh.ARRAY_INDEX]
+				if joined == null:
+					shadow.append_array(v)
+				else:
+					for corner: int in joined:
+						shadow.append(v[corner])
 				continue
+			assert(v.size() % 3 == 0, "whole triangles, not %d corners" % v.size())
 			seen.append_array(v)
 			colours.append_array(arrays[Mesh.ARRAY_COLOR])
 			for part: Array in (mi.mesh.get_meta(&"lod_parts", {}) as Dictionary).get(0, []):
@@ -148,7 +155,7 @@ func test_big_merged_meshes_are_cut_small() -> void:
 		for g: Dictionary in want:
 			all.append_array(g.v)
 		assert(seen.size() == corners and seen == all, "the same corners in the same order")
-		assert(shadow == all, "the shadow has them all too")
+		assert(_sorted_triangles(shadow) == _sorted_triangles(all), "the shadow has them all too")
 		assert(colours.size() == corners, "each with its colour")
 		assert(lighter == _lod_parts(want), "%d parts with lighter versions, not %d" % [lighter, _lod_parts(want)])
 		root.free()
@@ -164,6 +171,17 @@ func test_cuts_keep_parts_whole() -> void:
 	assert(Mats._cut_ends({"v": v}, 100) == PackedInt32Array([99, 198, 297, 300]), "whole triangles")
 	var g := {"v": v, "lod": [[30, 30, chain, 1.0], [90, 60, chain, 1.0], [150, 120, chain, 1.0]]}
 	assert(Mats._cut_ends(g, 100) == PackedInt32Array([90, 150, 270, 300]), "between the parts: %s" % Mats._cut_ends(g, 100))
+
+
+## A plain list's triangles, in an order of their own.
+static func _sorted_triangles(corners: PackedVector3Array) -> Array:
+	var out := []
+	for t in range(0, corners.size(), 3):
+		var three := [corners[t], corners[t + 1], corners[t + 2]]
+		three.sort()
+		out.append(three)
+	out.sort()
+	return out
 
 
 static func _dense_box(size: Vector3) -> BoxMesh:

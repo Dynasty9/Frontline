@@ -10,6 +10,7 @@ extends RefCounted
 ## surface shader moves no vertex, and writes depth for every pixel but the
 ## ground cut away under a crater, so the shape is exactly the one they cast;
 ## foliage (cut-out leaves, swaying) and anything else casts its own.
+## ShadowShapes then joins the shape's corners and thins it with distance.
 ##
 ## Mats.merge_static and StructureView give merged models their proxies.
 
@@ -61,15 +62,14 @@ static func add_proxy(root: Node3D, groups: Dictionary, keys: Array) -> MeshInst
 		MergeLods.add_lod(lod, groups[key].get("lod", []), v.size(), 1.0)
 		v.append_array(groups[key].v)
 		n.append_array(groups[key].n)
-	var mi := shadow_proxy_node(v, n, false, lod.get("lod", []))
+	var mi := shadow_proxy_node(v, n, lod.get("lod", []))
 	root.add_child(mi)
 	return mi
 
 
-## A shadows-only mesh of these triangles (a plain list, with their normals,
-## which the shadow's normal bias reads). `dynamic` lets parts be blanked out
-## of it later (StructureView's batches).
-static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dynamic := false, lod: Array = []) -> MeshInstance3D:
+## A shadows-only mesh of these triangles (a plain list, with their normals):
+## cast from as they are till ShadowShapes has their shape ready.
+static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, lod: Array = []) -> MeshInstance3D:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = v
@@ -79,9 +79,11 @@ static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dyna
 		MergeLods.grow_iota(v.size())
 		lods = MergeLods.lod_surface(arrays, lod, v.size(), MergeLods.iota_table)
 	var am := ArrayMesh.new()
-	Mats.pack(am, arrays, lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
+	Mats.pack(am, arrays, lods)
 	if Mats.bench:
 		Mats.bench_note(am, arrays, lods)
+	else:
+		ShadowShapes.put_later(am, v)
 	return shadow_proxy_of(am)
 
 
