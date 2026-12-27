@@ -253,10 +253,12 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 			medical_band = _joint(arm_l, Vector3.ZERO)
 			sleeve = medical_band
 		var band := Color(0.8, 0.79, 0.74) if medic else Color(0.62, 0.1, 0.08)
-		_p(sleeve, BodyMesh.loft([_at(UPPER_ARM, -0.11, 0.006), _at(UPPER_ARM, -0.18, 0.006)], 10), "suit", band)
+		# (the character's jacket stands further off his arm)
+		var off := 0.02 if _kit_only else 0.006
+		_p(sleeve, BodyMesh.loft([_at(UPPER_ARM, -0.11, off), _at(UPPER_ARM, -0.18, off)], 10), "suit", band)
 		if medic:
-			_p(sleeve, Res.box(Vector3(0.012, 0.045, 0.016)), "plain", Color(0.62, 0.1, 0.08), Vector3(-0.068, -0.145, 0))
-			_p(sleeve, Res.box(Vector3(0.012, 0.016, 0.045)), "plain", Color(0.62, 0.1, 0.08), Vector3(-0.068, -0.145, 0))
+			_p(sleeve, Res.box(Vector3(0.012, 0.045, 0.016)), "plain", Color(0.62, 0.1, 0.08), Vector3(-0.062 - off, -0.145, 0))
+			_p(sleeve, Res.box(Vector3(0.012, 0.016, 0.045)), "plain", Color(0.62, 0.1, 0.08), Vector3(-0.062 - off, -0.145, 0))
 
 	var dark := Color(0.1, 0.1, 0.1)
 	var steel := Color(0.15, 0.15, 0.15)
@@ -301,8 +303,11 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 				m2010(gun, dark, fde)
 		"pistol":
 			look = "op"
-			Res.mi(gun, Res.box(Vector3(0.22, 0.05, 0.14)), Res.mat(steel), Vector3(-0.1, 0, 0.05), Vector3.ZERO, false)
-			Res.mi(gun, Res.box(Vector3(0.18, 0.11, 0.02)), Res.mat(Color(0.3, 0.5, 0.6), 0.3, 1.0), Vector3(-0.1, 0.07, 0.11), Vector3(-0.5, 0, 0), false)
+			# (a tablet in a thick case, tipped up to his face)
+			var tipped := Vector3(-0.7, 0, 0)
+			var tablet := Vector3(-0.1, 0.04, 0.0)
+			Res.mi(gun, Res.box(Vector3(0.25, 0.17, 0.022)), Res.mat(steel), tablet, tipped, false)
+			Res.mi(gun, Res.box(Vector3(0.2, 0.125, 0.004)), Res.mat(Color(0.3, 0.5, 0.6), 0.3, 1.0), tablet + Basis.from_euler(tipped).z * 0.012, tipped, false)
 		_:
 			has_gun = false
 			gun.visible = false
