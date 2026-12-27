@@ -341,7 +341,7 @@ func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 		var xf: Array = job.clutter_xf[i]
 		if xf.is_empty():
 			continue
-		var node := grass._mm(meshes[i], material, xf, job.clutter_cd[i], 90.0)
+		var node := grass._mm(meshes[i], material, xf, job.clutter_cd[i], 90.0, &"Clutter")
 		node.extra_cull_margin = 0.5
 		nodes.append(node)
 

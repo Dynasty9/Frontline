@@ -115,7 +115,10 @@ func draw_hud(ci: CanvasItem, size: Vector2) -> void:
 	match view.view_name():
 		PilotView.SEAT:
 			part_heading(ci, size)
-			_cluster(ci, part_console(ci, size))
+			if in_cab():
+				part_corner(ci, size)
+			else:
+				_cluster(ci, part_console(ci, size))
 			part_ident(ci, size, "driver's seat")
 		PilotView.SIGHT:
 			match sight_kind():
@@ -200,6 +203,16 @@ func _cluster(ci: CanvasItem, room: Rect2) -> void:
 	var at := Vector2(lamps_x, room.position.y + 112.0 * k)
 	for l: Array in lamps:
 		at.x += part_lamp(ci, at, String(l[0]), bool(l[2]), l[1])
+
+
+## The same on the dashboard of a modelled cab.
+func panel_readings() -> Dictionary:
+	var out := super()
+	var g := gear()
+	out["big"] = [[kmh(), _speed_top(), 10.0, "km/h", 2, 1.0, -1.0], [_rpm, 4000.0, 250.0, "rpm x1000", 4, 1000.0, 3200.0]]
+	out["small"][1][0] = _temp()
+	out["figures"][0][1] = "R" if g < 0 else ("N" if g == 0 else "D%d" % g)
+	return out
 
 
 ## Her main weapon's readiness (0..1), or -1 unarmed.

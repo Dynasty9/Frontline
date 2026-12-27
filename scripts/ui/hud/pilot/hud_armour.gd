@@ -434,6 +434,10 @@ func _fields(ci: CanvasItem, at: Vector2) -> void:
 func draw_driver(ci: CanvasItem, size: Vector2) -> void:
 	_engine(_dt)
 	part_heading(ci, size)
+	if in_cab():
+		part_corner(ci, size)
+		part_ident(ci, size, "DRIVER'S SEAT")
+		return
 	var room := part_console(ci, size, scoped())
 	part_ident(ci, size, "DRIVER'S SEAT")
 	var mid := room.position.x + room.size.x * 0.5
@@ -460,6 +464,15 @@ func draw_driver(ci: CanvasItem, size: Vector2) -> void:
 	var x := mid - w * 0.5
 	for l: Array in lamps:
 		x += part_lamp(ci, Vector2(x, room.end.y - 10.0 * k), String(l[0]), bool(l[1]), l[2])
+
+
+## The same on the dashboard of a modelled cab.
+func panel_readings() -> Dictionary:
+	var out := super()
+	var most := ceilf(float(v.vdef.get("speed", 8.0)) * 3.6 * 1.25 / 10.0) * 10.0
+	out["big"] = [[kmh(), most, 5.0, "km/h", 2, 1.0, -1.0], [rpm, 3000.0, 250.0, "rpm x100", 2, 100.0, REDLINE]]
+	out["figures"][0][1] = gear
+	return out
 
 
 # --- head out, and from outside -----------------------------------------------------------

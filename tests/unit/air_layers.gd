@@ -430,7 +430,7 @@ func _check_shaders() -> void:
 	assert(not air.contains("__MAP_"), "the map's size is filled in")
 	assert(SmokePlumes.SHADER.contains("shader_type fog;") and SmokePlumes.SHADER.contains("UVW") and SmokePlumes.SHADER.contains("EMISSION"), "the plumes' fog shader, glowing")
 	var flipbooks: Array[String] = []
-	for f: String in ["blast_flipbook", "flare_smoke"]:
+	for f: String in ["blast_flipbook", "blast_film", "flare_smoke"]:
 		flipbooks.append((load("res://scripts/shaders/%s.gdshader" % f) as Shader).code)
 	for code: String in [AirLayers.AIR_SHADER, SmokePlumes.SHADER, Vfx.SMOKE_SHADER, GunFx.PUFF_SHADER] + flipbooks:
 		assert(code.contains('#include "%s"' % AirLights.INCLUDE) and code.contains("air_light(") and code.contains("air_light_info"), "every smoke and fog shader takes the battle's lights")

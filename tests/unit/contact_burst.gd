@@ -48,5 +48,3 @@ func test_contact_markers_reuse_geometry_without_changing_their_shape() -> void:
 			var expected := c + Vector2(cos(angle), sin(angle)) * (r if j % 2 == 0 else r * 0.45)
 			var point := Vector2(shape[j].x, shape[j].y)
 			assert(expected.distance_to(transform * point) < 0.00004)
-	while Music._task >= 0:
-		await get_tree().process_frame

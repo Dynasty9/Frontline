@@ -1,6 +1,9 @@
 extends Node3D
 ## Bakes the rooms seen through house windows (WindowRooms, the glass shader's
-## interior mapping) into one picture, assets/rooms/rooms.jpg. Each room is
+## interior mapping) into one picture. Since the rooms were repainted as
+## photographs (tools/rooms/photo_atlas.py packs those into
+## assets/rooms/rooms.jpg), this bake is their layout guide: the camera, walls
+## and furniture each photograph was painted over. Each room is
 ## built here as a real room, its walls papered, its floor boarded, its
 ## furniture standing in it, and photographed once by day (the light coming in
 ## at the window) and once by night (its lamp lit), from just outside the
@@ -23,7 +26,7 @@ const D := 3.8
 const TILE := Vector2i(448, 324)
 const COLS := 4
 const ROWS := 4
-const OUT := "res://assets/rooms/rooms.jpg"
+const OUT := "res://build/rooms/layout.jpg"  # (the guide; the game reads the photographs, assets/rooms/rooms.jpg)
 
 var _room: Node3D
 var _sun: DirectionalLight3D

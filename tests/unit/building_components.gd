@@ -909,7 +909,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	var kerbs := [[func(k: BuildingKit) -> void: BuildingKerbside.column(k), Vector3(2.0, 6.45, 0.45)],
 		[func(k: BuildingKit) -> void: BuildingKerbside.pole_lamp(k), Vector3(1.45, 6.05, 0.65)],
 		[func(k: BuildingKit) -> void: BuildingKerbside.lantern_post(k), Vector3(0.75, 4.95, 0.75)],
-		[func(k: BuildingKit) -> void: BuildingKerbside.hydrant(k), Vector3(0.55, 0.8, 0.36)],
+		[func(k: BuildingKit) -> void: BuildingKerbside.hydrant(k), Vector3(0.55, 0.8, 0.46)],
 		[func(k: BuildingKit) -> void: BuildingKerbside.stop_sign(k, k.rng), Vector3(0.85, 2.6, 0.17)],
 		[func(k: BuildingKit) -> void: BuildingKerbside.mailbox(k, Color.BLUE, true), Vector3(0.3, 1.42, 0.5)],
 		[func(k: BuildingKit) -> void: BuildingKerbside.cabinet(k), Vector3(1.25, 1.5, 0.75)]]

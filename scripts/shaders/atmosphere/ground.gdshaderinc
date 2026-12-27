@@ -63,6 +63,17 @@ uniform float ground_cache_sharp = 1.25;
 uniform float ground_cache_floor = 0.5;
 // (measuring: what's read from the cache tinted red)
 uniform bool ground_cache_tint = false;
+// (measuring, FL_GC_MAX_TAPS: the most taps along a slanted footprint)
+uniform float ground_cache_max_taps = 4.0;
+// (measuring, FL_GROUND_CACHE_WHY: every pixel the cache doesn't hold painted
+// by why: white nearer than ground_cache_near, green no ring fine enough
+// (or the finer ones' tiles not baked: yellow), blue outside every ring,
+// magenta a texel the bake didn't keep; what it holds red over its colour)
+#ifdef GROUND_CACHE_WHY
+#define GROUND_CACHE_NOT(r, g, b) { col = vec3(r, g, b); return true; }
+#else
+#define GROUND_CACHE_NOT(r, g, b) { return false; }
+#endif
 
 // The colour read through a Catmull-Rom cubic (in five bilinear reads), not
 // plain bilinear: the bake has already filtered to its texel, and bilinear
@@ -93,8 +104,9 @@ vec3 ground_cache_sharp_read(sampler2DArray tex, vec3 uv) {
 bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out float ao, out vec3 n, out float rough, out float spec, out float pud, out float damp, out float wet_k, out float ring_on, out float grey) {
 	col = vec3(0.0); ao = 1.0; n = vec3(0.0, 1.0, 0.0); rough = 1.0; spec = 0.5; pud = 0.0; damp = 0.0; wet_k = 0.0; ring_on = 0.0; grey = 0.0;
 	if (dist < ground_cache_near) {
-		return false;
+		GROUND_CACHE_NOT(1.0, 1.0, 1.0)
 	}
+	bool unready = false;
 	// A pixel's footprint on the ground is long and thin where the ground is
 	// seen at a slant: the ring is picked by its width (the finest detail the
 	// pixel can still show), and up to four taps along its length average what
@@ -119,7 +131,10 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		// pixels can still show, the grain of the soil and the shapes of the
 		// stones, so it's worked out as before)
 		if (ring.z > footprint * ground_cache_sharp) {
-			return false;
+			if (unready) {
+				GROUND_CACHE_NOT(1.0, 1.0, 0.0)
+			}
+			GROUND_CACHE_NOT(0.0, 1.0, 0.0)
 		}
 		float span = ring.z * ground_cache_size;
 		vec3 uv = vec3(p / span, float(i));
@@ -135,9 +150,10 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + tap_uv, uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy - tap_uv, uv.z), 0.0).r);
 		if (ready < 0.5) {
+			unready = true;
 			continue;
 		}
-		int taps = int(clamp(ceil(2.0 * reach_out / max(ring.z, footprint)), 1.0, 4.0));
+		int taps = int(clamp(ceil(2.0 * reach_out / max(ring.z, footprint)), 1.0, ground_cache_max_taps));
 		vec3 b = vec3(0.0);
 		vec3 c = vec3(0.0);
 		vec3 a = vec3(0.0);
@@ -145,7 +161,11 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		for (int k = 0; k < taps; k++) {
 			vec3 tuv = vec3(uv.xy + tap_uv * ((float(k) + 0.5) / float(taps) * 2.0 - 1.0), uv.z);
 			b += textureLod(ground_cache_b, tuv, 0.0).rgb;
+#ifdef GROUND_CACHE_BILINEAR
+			a += textureLod(ground_cache_a, tuv, 0.0).rgb;
+#else
 			a += ground_cache_sharp_read(ground_cache_a, tuv);
+#endif
 			c += textureLod(ground_cache_c, tuv, 0.0).rgb;
 			dxy += textureLod(ground_cache_d, tuv, 0.0).rg;
 		}
@@ -153,7 +173,7 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		b *= inv;
 		// (any texel the filtering blends in not kept pulls this under 2)
 		if (b.z < 1.999) {
-			return false;
+			GROUND_CACHE_NOT(1.0, 0.0, 1.0)
 		}
 		col = a * inv;
 		c *= inv;
@@ -169,9 +189,15 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		wet_k = d.y;
 		grey = floor(d.z) / 15.0;
 		ring_on = fract(d.z) * 2.0;
+#ifdef GROUND_CACHE_WHY
+		col = mix(col, vec3(0.6, 0.0, 0.0), 0.6);
+#endif
 		return true;
 	}
-	return false;
+	if (unready) {
+		GROUND_CACHE_NOT(1.0, 1.0, 0.0)
+	}
+	GROUND_CACHE_NOT(0.0, 0.0, 1.0)
 }
 #endif
 
@@ -336,7 +362,15 @@ vec2 surface_data_grad(float layer, vec3 p, vec3 weights, vec3 geometric, vec3 d
 
 vec3 surface_relief(vec3 normal, float height, float strength) {
 	vec3 dx = dFdx(wpos); vec3 dy = dFdy(wpos);
-	vec3 face = normalize(cross(dx, dy));
+	// (a triangle folded shut or seen edge-on has no face: normalising nothing
+	// gives a NaN, and one of those in the terrain's reflection capture turns
+	// every surface on the map black)
+	vec3 face = cross(dx, dy);
+	float area = length(face);
+	if (!(area > 1e-16)) {
+		return normal;
+	}
+	face /= area;
 	face *= sign(dot(face, normal));
 	vec3 r1 = cross(dy, face); vec3 r2 = cross(face, dx);
 	float det = dot(dx, r1);
@@ -1027,8 +1061,11 @@ void fragment() {
 				float crown_grass = smoothstep(0.25, 0.6, (0.5 - road_d) / 0.5 + (d2 - 0.5) * 1.2 + (texture(detail_tex, p / 0.9 + 0.33).r - 0.5) * 0.7) * (1.0 - gravelled);
 				// (in tufts with the earth between them, not a lawn)
 				float tufts = texture(detail_tex, p / 0.31 + 0.71).r * 0.6 + texture(detail_tex, p / 0.13 + 0.19).r * 0.4;
+				// (clumps a hand or two across on the crown: finer, they drew as a strip of
+				// dots from the command camera)
+				float crown_tufts = texture(detail_tex, p / 1.7 + 0.71).r * 0.5 + tufts * 0.5;
 				// (the scoured ground feathers out into the turf over metres, not at a line)
-				float coverage = smoothstep(mix(-0.25, -0.55, gravelled) - scoured * 1.1, 0.9 + scoured * 0.4, worn + (tufts - 0.5) * scoured * 0.8) * (1.0 - crown_grass * smoothstep(0.38, 0.62, tufts));
+				float coverage = smoothstep(mix(-0.25, -0.55, gravelled) - scoured * 1.1, 0.9 + scoured * 0.4, worn + (tufts - 0.5) * scoured * 0.8) * (1.0 - crown_grass * smoothstep(0.32, 0.66, crown_tufts));
 				float track = height_blend(moss_sample.a, trail.a, coverage);
 				// the trail's grain, in the dust of this country (its mean linear colour
 				// 0.247, 0.150, 0.086, luminance 0.166): a warm, dull earth
@@ -1128,6 +1165,8 @@ void fragment() {
 			}
 		}
 		float scar_churn = 0.0;
+		float lane_rut = 0.0;  // (how deep a wheel has gone in here, for the shelled ground to draw over itself)
+		float lane_ridge = 0.0;  // (and the mud it squeezed up either side)
 	#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 		// Round the fields the farm's tractor has driven its headland, a few metres
 		// in from the wall or hedge (Grass.field_tracks): two wheel lines 1.8 m
@@ -1161,6 +1200,8 @@ void fragment() {
 				float lane_ground = turf * max(meadow_turf, dirt_m);
 				soft = max(soft, dirt_m);
 				float wheel = rut * soft * worn * lane_ground * (1.0 - road_track);
+				lane_rut = exp(-lk * lk) * (0.7 + 0.5 * lane_fine) * (1.0 - road_track);
+				lane_ridge = exp(-pow(abs(lk) - 1.7, 2.0) * 2.2) * (0.6 + 0.6 * lane_grain) * (1.0 - road_track);
 				// (the soil a deep wheel squeezed up either side of its rut)
 				float lane_lip = exp(-pow(abs(lk) - 1.45, 2.0) * 3.0) * max(churn, dirt_m * 0.6) * lane_ground * (1.0 - road_track);
 				moss = mix(moss, moss * vec3(0.7, 0.66, 0.52), lane_lip * 0.4);
@@ -1271,6 +1312,8 @@ void fragment() {
 				scar_col = mix(scar_col, vec3(0.13, 0.124, 0.11) * (0.75 + 0.5 * d3), stone * 0.5);
 				scar_col *= 1.0 - 0.3 * hole;
 				scar_col *= 1.0 - wet * 0.35;
+				// (the steppe's loam under a grey sky: brown, where the sky alone would turn it slate)
+				scar_col *= mix(vec3(1.0), vec3(1.42, 1.17, 0.88), hole_water);
 				float scar_cover = height_blend(moss_sample.a, earth.a, scar_churn);
 				moss = mix(moss, scar_col, scar_cover);
 				// (wet earth and the holes' bottoms have a sheen; dry thrown soil none)
@@ -1293,6 +1336,36 @@ void fragment() {
 				exposed *= 1.0 - max(soot, smudge * 0.5);
 				// rain: the churned earth goes to mud and the holes fill
 				puddle = max(puddle, wet * smoothstep(-0.18, -0.5, hd + (d3 - 0.5) * 0.12) * scar_churn);
+				// ground shelled for months: the bigger holes stand in brown water
+				// long after the rain, one more than its neighbour
+				if (hole_water > 0.0) {
+					float level = mix(-0.75, -0.34, smoothstep(0.35, 0.65, texture(detail_tex, p / 29.0 + 0.4).r));
+					float sunk = hd + (d3 - 0.5) * 0.12 + (d2 - 0.5) * 0.12 + (clods - 0.5) * 0.1;
+					// (a margin of soaked black mud, the shallows brown with silt,
+					// and the sky lying in what's deep enough to be still)
+					float shore = hole_water * smoothstep(level + 0.16, level + 0.01, sunk) * scar_churn;
+					float pond = hole_water * smoothstep(level + 0.02, level - 0.1, sunk) * scar_churn;
+					moss *= 1.0 - 0.6 * shore;
+					moss_data.y = mix(moss_data.y, 0.42, shore);
+					moss = mix(moss, vec3(0.066, 0.05, 0.032) + air_color * 0.012 * pond, pond * 0.9);
+					puddle = max(puddle, pond * pond);
+					// and it stands on the flat too, where boots, tracks and wheels have
+					// puddled the soil till it holds water: long wheel ruts brim full, and
+					// shallow sheets of it a stride or two across in the low spots
+					float rutted = clamp(hole_water * lane_rut * scar_churn, 0.0, 1.0);
+					moss *= 1.0 + 0.7 * hole_water * lane_ridge * scar_churn * (1.0 - rutted);
+					moss = mix(moss, vec3(0.017, 0.013, 0.009) * (0.6 + 0.8 * clods), rutted * 0.9);
+					moss_data.y = mix(moss_data.y, 0.42, rutted * 0.8);
+					float lie = textureLod(detail_tex, p / 13.0 + 0.27, 3.0).r * 0.6 + textureLod(detail_tex, p / 4.7 + 0.71, 3.0).r * 0.4;
+					float flat_ground = smoothstep(0.985, 0.998, geometric.y) * smoothstep(0.45, 0.8, scar_churn);
+					float brim = lie + rutted * 0.13 - clod * 0.015 + (d2 - 0.5) * 0.02;
+					float soaked = hole_water * flat_ground * smoothstep(0.56, 0.65, brim);
+					float standing = hole_water * flat_ground * smoothstep(0.66, 0.7, brim);
+					moss *= 1.0 - 0.4 * soaked;
+					moss_data.y = mix(moss_data.y, 0.46, soaked * 0.8);
+					moss = mix(moss, vec3(0.062, 0.047, 0.031), standing * 0.9);
+					puddle = max(puddle, standing * 0.92);
+				}
 			}
 		}
 	#endif
@@ -1321,10 +1394,12 @@ void fragment() {
 		if (strand > 0.0) {
 			float wander = wrack_wander(p.y);
 			float lies = smoothstep(0.3, 0.62, texture(detail_tex, p / 23.0 + 0.5).r);
-			float fleck = smoothstep(0.42, 0.7, texture(detail_tex, p / 0.8 + 0.13).r);
+			// (in clots a hand or two across with soft edges: hard specks a finger
+			// wide drew as a dotted pattern from the command camera)
+			float fleck = smoothstep(0.32, 0.72, texture(detail_tex, p / 2.6 + 0.13).r * 0.65 + texture(detail_tex, p / 0.8 + 0.13).r * 0.35);
 			float tide = (1.0 - smoothstep(0.004, 0.024, abs(over - WRACK_TIDE - wander))) * mix(0.45, 1.0, lies);
 			float storm = (1.0 - smoothstep(0.002, 0.012, abs(over - WRACK_STORM - wander * 0.6))) * 0.55 * lies;
-			col = mix(col, vec3(0.04, 0.034, 0.021) * (0.7 + 0.6 * d3), max(tide, storm) * mix(0.3, 0.9, fleck) * strand);
+			col = mix(col, vec3(0.04, 0.034, 0.021) * (0.7 + 0.6 * d3), max(tide, storm) * mix(0.35, 0.85, fleck) * strand);
 		}
 		// Connected snowfields collect in sheltered bowls, leaving dark ribs and cliff faces.
 		float snow_field = (geology - local_snow_line) / 35.0 + cavity * 0.8 - geometric.x * 0.25 + (d1 - 0.5) * 0.3;

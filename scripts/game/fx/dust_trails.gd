@@ -201,14 +201,15 @@ void fog() {
 	float body = exp(-c * c * 2.6);
 	// up: densest low down; a lumpy top, each billow standing up on its own,
 	// lower once it's settling
-	float top = mix(0.9, 0.5, settle) * (0.5 + 0.85 * n1);
+	float top = mix(0.9, 0.5, settle) * (0.68 + 0.45 * n1);
 	body *= smoothstep(top, top * 0.25, u.y) * smoothstep(0.0, 0.06, u.y) * mix(1.4, 0.7, u.y);
 	// the ends soft (a volume's bounds must never show), the sides too
 	body *= smoothstep(0.0, 0.14, u.x) * smoothstep(1.0, 0.86, u.x);
 	body *= smoothstep(0.0, 0.12, u.z) * smoothstep(1.0, 0.88, u.z);
-	// eroded into puffs, the more so as it ages
-	float puffs = smoothstep(0.48 + 0.1 * settle, 0.7, n1 * 0.75 + n2 * 0.4);
-	DENSITY = density * body * (0.04 + puffs * 1.8);
+	// eroded into puffs, the more so as it ages (never into clumps with clear
+	// air between: against a low sun those were a row of glowing balls)
+	float puffs = smoothstep(0.38 + 0.1 * settle, 0.8, n1 * 0.75 + n2 * 0.4);
+	DENSITY = density * body * (0.28 + puffs * 1.1);
 	ALBEDO = mix(shade_col, lit_col, smoothstep(0.1, 0.7, u.y));
 }
 """

@@ -208,3 +208,20 @@ func test_sanderlings_have_their_feathers() -> void:
 	check(Wildlife.FEATHER.size() == kinds, "Every bird sheds feathers of its own colour when it's hit")
 	check(Wildlife.BIRD_SHADER.contains("PAL[%d]" % (kinds * 6)) and Wildlife.BIRD_SHADER.contains("0, %d);" % Wildlife.BALD_EAGLE), "And has its row in the bird shader's palette")
 
+
+
+## Reeds stand along a river's bank, but none come up through the deck of a
+## bridge that lands there.
+func test_no_reeds_under_a_bridge() -> void:
+	var marked := Grass.BlockedJob.new()
+	marked.water = _job(Vector2i(0, 0), _river).water
+	marked.boxes = [[Vector2(10.0, 16.0), Vector2(17.0, 3.0), 0.0]]
+	marked.run()
+	var beside := 0
+	for x in range(-5, 25):
+		if Grass.reedy_in(marked.blocked, Vector3(x + 0.5, 0, 26.5)):
+			beside += 1
+		for z in range(13, 19):
+			var p := Vector3(x + 0.5, 0, z + 0.5)
+			check(Grass.blocked_in(marked.blocked, p) and not Grass.reedy_in(marked.blocked, p), "a reed may grow through the deck at %s" % p)
+	check(beside > 0, "and the open bank keeps its reeds")

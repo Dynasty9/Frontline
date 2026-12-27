@@ -1,0 +1,35 @@
+{
+  "entry": "changelog/unreleased/base-masts-stand-on-the-ground.md",
+  "summary": "The white blocks that hung in the air beside a base's radio mast are gone, flags are folded cloth instead of flat boards, and the weed along a beach lies in clumps instead of a pattern of dots.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+) of a base by day and the beach of the navy scenario, seed 3, the same cameras before and after",
+  "rationale": "Both faults are how one still thing looks, so the same view before and after shows each at a glance.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/base-masts-stand-on-the-ground/base-before.jpg",
+      "sha256": "ed28998e68cf52260da1dfc096fccfa07884ac276a037d26faa050823ed4f427"
+    },
+    {
+      "file": "changelog/unreleased/base-masts-stand-on-the-ground/base-after.jpg",
+      "sha256": "1da69e702287c9875f36549b50b672584b33c9150216c695775b51dc09511e6a"
+    },
+    {
+      "file": "changelog/unreleased/base-masts-stand-on-the-ground/beach-before.jpg",
+      "sha256": "dd61cfa447ee63d15197453f10f28d5540e82ebd520127d5c4fb190a3f9533f0"
+    },
+    {
+      "file": "changelog/unreleased/base-masts-stand-on-the-ground/beach-after.jpg",
+      "sha256": "819db5331da81fc494c307bc1f9cfc5795f0d005f5f2d2f1308a28faf266285f"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "base: --preset=cinematic --seed=3 --nohud --aivai --mood=day --focus=0,0 --focus-fob=0 --zoom=22 --shot-at=20 --shots=2 --shot-every=1 (the second shot); beach: --preset=cinematic --seed=3 --nohud --scenario=navy --mood=day --focus=325,171 --zoom=25 --shot-at=30 --shots=3 --shot-every=0.5 (the second shot)",
+    "crop": "1200x675 for each, enlarged to 1600x900, before and after alike",
+    "before": "aad691392",
+    "after": "05bae8162 for the beach, e3f71a3e2 for the base"
+  }
+}

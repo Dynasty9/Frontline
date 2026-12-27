@@ -73,3 +73,17 @@ func test_a_man_let_go_at_the_release_point_comes_down_on_the_spot() -> void:
 		p += v * dt
 	var miss := Vector2(p.x - spot.x, p.z - spot.z).length()
 	check(miss < 6.0, "within a few metres of the spot without steering (%.1f m off after %.1f s)" % [miss, t])
+
+
+## A canopy on the ground is a low crumpled heap, not the dome pressed flat
+## into a smooth sheet.
+func test_a_landed_canopy_lies_in_folds() -> void:
+	var box := Paradrop.heaped().get_aabb()
+	check(box.size.y > 0.15 and box.size.y < 0.6, "It has some height to it, and not much: %s" % box.size)
+	check(box.position.y < -0.05, "and its rim is down on the ground")
+	var normals: PackedVector3Array = Paradrop.heaped().surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+	var tilted := 0
+	for n: Vector3 in normals:
+		if n.y < 0.9:
+			tilted += 1
+	check(tilted > normals.size() / 4, "Its folds catch the light: %d of %d" % [tilted, normals.size()])

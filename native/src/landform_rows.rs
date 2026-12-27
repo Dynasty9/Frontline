@@ -47,10 +47,10 @@ fn by_rows<T: Send, F: Fn(usize, &mut [T]) + Sync>(out: &mut [T], width: usize, 
         return;
     }
     let rows = out.len() / width;
-    let threads = thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
-        .clamp(1, 32);
+    let threads = crate::threads().clamp(1, 32);
+    if threads == 1 {
+        return fill(0, out);
+    }
     let per = rows.div_ceil(threads).max(1);
     thread::scope(|s| {
         for (k, chunk) in out.chunks_mut(per * width).enumerate() {

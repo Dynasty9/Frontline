@@ -8,6 +8,9 @@ extends SceneTree
 ##
 ##   godot --headless --path . -s tools/web_packs.gd -- OUT_DIR name=folder ...
 
+## The cabs a player sits in: nobody does on the site (see viewer_build.py).
+const LEFT_OUT := "res://assets/vehicles/cockpits"
+
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -56,5 +59,7 @@ func _imports(dir: String) -> PackedStringArray:
 		if file.ends_with(".import"):
 			found.append(dir.path_join(file))
 	for sub in DirAccess.get_directories_at(dir):
+		if dir.path_join(sub) == LEFT_OUT:
+			continue
 		found.append_array(_imports(dir.path_join(sub)))
 	return found

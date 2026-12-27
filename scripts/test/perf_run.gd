@@ -152,8 +152,14 @@ func _draw_census(path: String) -> void:
 			var key := (o.get_script() as Script).resource_path.get_file() if o else "?"
 			if o and key == "structure.gd":
 				key += ":" + String(o.get("skind"))  # (scenery by kind: trees, roofs, walls...)
-			elif o and OS.get_environment("FL_CENSUS_DETAIL") == key:
-				key += ":" + str(o.get_path_to(n)).replace("@", "").rstrip("0123456789") + ":" + n.get_class()
+			# (FL_CENSUS_DETAIL=owner splits one owner by node: structure.gd:roof
+			# for a kind of scenery)
+			if o and o != world and OS.get_environment("FL_CENSUS_DETAIL") == key:
+				var parts := PackedStringArray()
+				for part: String in str(o.get_path_to(n)).replace("@", "").split("/"):
+					parts.append(part.rstrip("0123456789"))
+				key += ":" + "/".join(parts) + ":" + n.get_class() \
+					+ (":shadow_proxy" if n.has_meta(&"shadow_proxy") else "") + (":vr%d" % int((n as GeometryInstance3D).visibility_range_end) if (n as GeometryInstance3D).visibility_range_end > 0.0 else "")
 			elif o == world:
 				# (the world's own children: merged scenery blocks, roads, craters...)
 				var top: Node = n
@@ -510,6 +516,7 @@ func _report() -> void:
 		"path_queue_peak": world.nav.path_queue_peak if world.nav else 0,
 		"path_cache_hits": world.nav.path_cache_hits if world.nav else 0,
 		"path_wait_max_ms": world.nav.path_wait_max_ms if world.nav else 0,
+		"path_wait_max_ticks": world.nav.path_wait_max_ticks if world.nav else 0,
 		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		"render_objects": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		"render_primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
@@ -519,6 +526,8 @@ func _report() -> void:
 		"nested_total_ms": world.measured_details.duplicate(), "nested_max_ms": world.measured_detail_max.duplicate(), "views_total_ms": world.measured_views.duplicate(),
 		"events_since_start": world.stats.duplicate()}
 	print("BENCHMARK ", JSON.stringify(report))
+	if args.has("memory-census"):
+		MemoryCensus.take(main.get_tree().root).print_out()
 	if args.has("perf-json"):
 		var report_file := FileAccess.open(String(args["perf-json"]), FileAccess.WRITE)
 		if report_file:

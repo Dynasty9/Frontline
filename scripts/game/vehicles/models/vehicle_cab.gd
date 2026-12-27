@@ -131,35 +131,6 @@ static func _cab_wheel(k: VehicleModels, parent: Node3D, center: Vector3, rotati
 	k._fold(mount)
 
 
-## A hollow glasshouse on a separately modelled lower cab. Frame members follow
-## the windshield rake and inward lean; no solid panel sits behind a window.
-static func upper(k: VehicleModels, widths: Vector2, heights: Vector2, front: Vector2, rear: float, mat: String, col: Variant = null) -> void:
-	var m := k.root
-	var h := heights.y - heights.x
-	var y := (heights.x + heights.y) * 0.5
-	var z := (front.x + front.y) * 0.5
-	var width := (widths.x + widths.y) * 0.5
-	# The roof is one pressing: its edge rolls over into the cab's sides and
-	# its top is crowned, so the sun slides across it rather than flashing
-	# off a flat lid, and a drip rail runs along each side over the doors,
-	# where rain is led off clear of the door gap.
-	var roof := [-widths.y, front.y, widths.y, front.y, widths.y, rear, -widths.y, rear]
-	VmCiv._yloft(k, m, "cab_roof_%.2f_%.2f_%.2f" % [widths.y, front.y, rear], [roof, roof], [heights.y - 0.045, heights.y + 0.045], 0.035, mat, col, Vector3.ZERO, 0.18)
-	for side: float in [-1.0, 1.0]:
-		VehicleBody.bead(k, m, [Vector3(side * (widths.y + 0.008), heights.y - 0.05, front.y + 0.06), Vector3(side * (widths.y + 0.008), heights.y - 0.05, rear - 0.04)], 0.011, mat, col, 5, false)
-	k._box(m, Vector3(width * 2.0, h, 0.10), Vector3(0, y, rear), mat, col)
-	# The same surface defines the shell and its glass: the raked panes cannot
-	# drift away from a separately positioned frame as cab proportions change.
-	var front_corners := [Vector3(-widths.x, heights.x, front.x), Vector3(widths.x, heights.x, front.x), Vector3(widths.y, heights.y, front.y), Vector3(-widths.y, heights.y, front.y)]
-	framed_face(k, m, front_corners, Vector3(0, y, rear), [Rect2(0.055, 0.10, 0.415, 0.79), Rect2(0.53, 0.10, 0.415, 0.79)], mat, col)
-	for side: float in [-1.0, 1.0]:
-		var corners := [Vector3(side * widths.x, heights.x, front.x), Vector3(side * widths.x, heights.x, rear), Vector3(side * widths.y, heights.y, rear), Vector3(side * widths.y, heights.y, front.y)]
-		framed_face(k, m, corners, Vector3(0, y, z), [Rect2(0.055, 0.12, 0.53, 0.75), Rect2(0.65, 0.12, 0.29, 0.75)], mat, col)
-	# Furniture is fitted into each cab's available space, then baked with it.
-	var sc := Vector3(width / 1.17, h / 0.91, (rear - z) / 1.51)
-	interior(k, Vector3(0, heights.x - 1.95 * sc.y, rear + 2.91 * sc.z), sc)
-
-
 static func window(k: VehicleModels, size: Vector2, pos: Vector3, rot: Vector3) -> void:
 	VehicleGlazing.rectangle(k, k.root, size, pos, rot, true)
 
@@ -189,15 +160,6 @@ static func _materials() -> void:
 		glass_far.albedo_color = Color(0.065, 0.082, 0.074)
 		glass_far.roughness = 0.06
 		glass_far.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-
-## Reusable hollow cabin face; openings are normalized rectangles on the quad.
-static func framed_face(k: VehicleModels, parent: Node3D, corners: Array, inside: Vector3, openings: Array[Rect2], mat: String, col: Variant = null, depth := 0.065) -> void:
-	var surface := VehicleSurface.quad(corners, inside)
-	k._add(parent, surface.shell(Rect2(0, 0, 1, 1), openings, depth), mat, col, Vector3.ZERO)
-	for hole in openings:
-		var outline := PackedVector2Array([hole.position, Vector2(hole.end.x, hole.position.y), hole.end, Vector2(hole.position.x, hole.end.y)])
-		VehicleGlazing.polygon(k, parent, surface, outline, true, null, 0.012)
 
 
 ## Seat origin is the cushion centre; dimensions are width, back height, depth.

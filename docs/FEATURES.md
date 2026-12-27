@@ -475,6 +475,34 @@ sets one up as a listed battle, and friends join it from the server browser). Ea
 | **Kingpin** | Coalition | Clear the checkpoint, raid Kassem's house, and pursue him using sighted last-known-position updates. Searching his reported position prompts a street search if he has left, without revealing hidden targets. Extract three quarters of survivors, with ninety- and thirty-second warnings. Keep a Hunter intact as an optional objective. |
 
 | **Holdout** | Either | The wave defence, about forty minutes (and **Holdout: Endless**, with no last wave), played as the Coalition or the Rebels at one of five levels. See below. |
+| **Trench Assault** | Either | The drop-in battle, about twelve minutes: five dug-in positions taken one at a time, one side attacking and the other defending. See below. |
+
+### Trench Assault, the drop-in battle
+
+A belt of steppe dug in five positions deep, after the lines in eastern Ukraine: zigzag trenches with firing bays and
+communication trenches, log dugouts, gun nests, wire, dragon's teeth, a shattered windbreak, a ruined farm and some six
+hundred old shell holes. The trenches, guns and garrisons are there from the first second and both sides fight by
+themselves; the player joins in.
+
+- **One position at a time** (`TrenchAssault`): Windbreak, First Trench, Ruined Farm, Main Line, Command Post, A to E on
+  the plate at the top of the screen. More attackers than defenders on the position takes it (faster with more of them,
+  slower while it's contested); left alone it slips back to the defenders. When it falls its trenches and guns change
+  hands, the defenders drop back to the next, and nothing behind the front can be retaken.
+- **Winning:** the attackers win by taking the command post. Every man they lose comes off their reinforcements, each
+  position taken gives some back, and the defenders win when they're gone.
+- **Attacks come in pushes:** artillery on the position, a smoke screen across the open ground, then every squad near
+  the front goes over the top at a run.
+- **Drop in** (the button over the map, or on foot): a soldier of the player's own in the friendly trench nearest the
+  fight. Killed, he can drop in again after eight seconds, as often as he likes.
+- **Supply over time:** each side earns supply steadily, plus a little for each enemy and more for each position. It
+  buys special units: machine-gun, anti-tank and sniper teams, mortars, smoke, attack drones, armoured cars, carriers
+  and a tank, from the tiles along the bottom of the map, or on foot with X and a number. Each has a wait before it can
+  be called again. The enemy spends its own the same way.
+- **Either side**, picked in the Missions panel (`trench_assault`, `trench_defend`), alone or with friends on the same
+  side in co-op.
+
+The code: `scripts/game/missions/trench_map.gd` (the ground), `scripts/game/missions/trench_assault.gd` (the rules and
+both sides' orders), `scripts/ui/hud/hud_trench.gd`. `FL_DEBUG_TRENCH=1` prints the state of the fight every 20 s.
 
 ### Holdout, the wave defence
 
@@ -1560,8 +1588,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   slams into it with a hit and a glint, your rating fills its bar and its word lands, then the report rises into
   place (click to skip). Every tab comes in row by row on cut-cornered glass: numbers count up with a tick, the
   head-to-head bars open out from the middle, rating dials and bars fill, honours land one at a time as medals
-  with a sweep of light, and the timeline's lines draw themselves across. The sounds are synthesised like the
-  rest: a whoosh, the ticks, the impact, the medal chime. The menu's account card, Service Record and sign-in
+  with a sweep of light, and the timeline's lines draw themselves across. It has sounds of its
+  own: a whoosh, the ticks, the impact, the medal chime. The menu's account card, Service Record and sign-in
   share the look.
 - A selected squad shows each man's watch sector as a faint wedge on the ground, so you can see its all-round
   cover and any gap. An attack that goes firm against a stronger enemy raises an alert with its grid reference
@@ -1599,13 +1627,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   **Played with the trackpad alone** (no keyboard), Settings > Interface > Trackpad tools (on by default on a Mac)
   adds a column beside the map layers (`hud_trackpad.gd`) for what only keys did: Back (Esc: cancel, deselect, then
   the menu), a view dial (drag to turn and tilt, click to square up), Shift and Option latched on until clicked
-  off (every click reads as if they were held: add to the selection, run, queue, pick out one man, ping, draw),
+  off (every click reads as if they were held: add to the selection, run, pick out one man, ping, draw),
   Follow (Turn the building while placing), the order of battle, the doctrine tree and the controls. The control
   groups get a strip of chips (`hud_groups.gd`): click selects, twice goes there, a two-finger click sets it, +
   makes the selection the next free group. At a vehicle's controls or on foot (`TrackpadStick`), two fingers slid
   up open a throttle that stays open (a telegraph, not a held key) until slid back through the stop, slid sideways
   steer and spring back when the fingers rest; a pinch steps the sight's magnification and a hard pinch in hands
-  the controls back, as Esc does.
+  the controls back, as Esc does. The rest of the hands-on keys (reload, jump, crouch, grenades, boarding,
+  missiles, smoke, a helicopter's climb, Trench Assault's supply) have no trackpad stand-in yet.
   Jumps (the last alert, a base, a group, a unit in the order of battle, a saved view) glide rather than cut.
   Backspace turns back to the heading the battle started on, Ctrl+F follows the selection until you pan away,
   and Ctrl+F5..F8 save views that F5..F8 glide back to. Select one vehicle, building or individual soldier and press F10 to cycle its views. Each has behind and aerial views. Vehicle models can also offer tracks or wheels, barrel, roof gun and engine deck. Rotorcraft offer a cabin-side view. Sling-capable helicopters offer a wide view of the lift and a cargo-door view looking down at the load. The stern-quarter view looks past a boat's cabin with the horizon level as the hull rolls. On the patrol ship, Bridge roof looks down past the port rail as boats come alongside. Boats also offer bow and waterline views. On a RHIB the starboard camera looks forward past the console. The Helm view rides behind the driverâ€™s right shoulder as he sits at the controls. Escape returns to command with the object still selected.
@@ -2225,10 +2254,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   across as they work, and nothing crosses it until it touches the far bank. Anybody can cross it once it's up,
   and it can be brought down and mended like any bridge.
 - **Stone ford** (`StructureBridges.ford_check`, the ground kind `TerrainMap.FORD`): quarry stone tipped into one of the
-  river's natural fords and graded into a firm bed, with an apron up each bank. A click within 18 m of a ford
+  river's natural fords until it stands out of the water, graded into a firm bed with an apron up each bank. A click within 18 m of a ford
   lays it on that ford, square across the stream from bank to bank (the ford within reach of a working FOB).
-  Once it's down the water is still there and men still wade it (two thirds of their pace instead of half), but
-  vehicles cross at 0.8 of their pace (0.85 on tracks) instead of 0.45, and routes count it as a good way over
+  Once it's down the bed under it is raised clear of the water (`TerrainMap.raise_ford`), and nothing digs it out
+  again. Men pick their way over it at two thirds of their pace instead of wading at half of it, and vehicles cross at 0.8 of their pace (0.85 on tracks) instead of 0.45, and routes count it as a good way over
   rather than a last resort. Every peer marks the same cells under it from its replicated place and size
   (`TerrainMap.ford`), as rip rap is. Stone in a river can't be shelled or blown away, so it's indestructible
   and belongs to nobody once it's laid. `--scenario=stone_ford` shows a humvee wading the ford, then crossing
@@ -2932,7 +2961,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   They can be killed, only for the eye: every shot's path is tested against the animals round it (group first,
   then each), and a round through one, or a blast close by, kills it in a puff of blood and feathers - the round
   flies on as it would have. Birds tumble out of the air, the dead lie on their sides where they fell (up to 30,
-  cleared out of sight later), fish stunned by a shell in the water float up belly-up. Synthesised calls: birdsong, a coo, caws, a gull's cry, a
+  cleared out of sight later), fish stunned by a shell in the water float up belly-up. Calls: birdsong, a coo, caws, a gull's cry, a
   squeak, the splash of a fish or a dolphin. Only the camera's surroundings are alive: whatever falls behind is
   moved on ahead out of sight (birds fly in), so the cost doesn't grow with the map. Each kind is one MultiMesh
   written in one go a frame, with wings, tails and flukes moved in the shader; groups off the screen aren't
@@ -2986,12 +3015,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   sideways, up and a little roll, so a grenade nudges and a heavy shell close by throws the view about, and it dies
   away quickly. The ground wave arrives with the bang (`shake(amount, delay)`), a heavy shell is felt further off
   than a light one, and the jolt is scaled to the camera's height so it reads the same at any zoom.
-- Music (`music.gd`), synthesised at run time: a small orchestra (strings, low strings, horns, a wordless
-  choir, piano, timpani, a war drum, a snare) rendered into samples at start-up and played by a sequencer through a
-  hall reverb. The menu has a theme in D minor (piano, then the horn's tune over a parade snare, then the strings).
-  In battle the score is in layers that follow the fighting: a quiet bed of strings and a few piano notes while
-  it's calm, then low strings driving eighths, drums, and horns as it heats up; in a long lull it rests and
-  leaves the battlefield to the wind. Victory and defeat each get a short sting.
+- Music (`music.gd`): recorded orchestral pieces (`assets/audio/music/`), one at a time, crossfaded. The menu has a
+  theme for piano, solo horn and strings. A battle plays quiet pieces while little is happening and combat pieces once
+  the fighting is hot; it goes back to the quiet ones when the fighting dies down or a combat piece has played
+  through, and between quiet pieces it rests and leaves the battlefield to the wind. Victory and defeat each have a
+  short piece of their own. On the website each piece is downloaded when it's first played.
 - Separate volumes for music, effects, ambience and the interface (Settings > Audio).
 - Art direction: minimal modern-military hard-surface. Every box is chamfered so its edges catch the light; the
   palette is muted (low-contrast camo at a realistic scale, near-solid vehicle paint, parkerized gunmetal, faded
@@ -3233,7 +3261,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   (and is heard) each time it lands. A smoke grenade pops and spins on the ground with smoke jetting from its
   vents before the cloud builds. Mortar bombs and gun shells have their own shapes, and a dark streak behind
   them as long as the eye would smear them at their speed. The host draws all of them between simulation ticks.
-  Connected smoke and dust billows come from CC0 JangaFX fluid simulations baked into animated textures.
+  On Medium effects and up, bursts on the ground and in water are footage: two heavy shells' columns of earth, a
+  narrower one, a mortar bomb's or grenade's low fan, a fuel fireball and a water column, plus a view from straight
+  above for a camera overhead. Each is lit by the battle's sun and fires, tinted to its ground (mud, dry earth, snow,
+  stone), held behind walls and casts its shade on the field. Fragments, clods, a skirt of dust and a ring over the
+  ground are added in the scene (`FilmedBlasts`, `assets/blast_films`, `tools/vfx/film_flipbooks.py`).
+  Elsewhere (Low effects, the browser, airbursts and hits on armour) smoke and dust billows come from CC0
+  JangaFX fluid simulations baked into animated textures.
   Six directional lighting channels let them respond to the battlefield's sun and sky. Two elevation views and
   motion-assisted frame blending preserve detail as the cloud rolls and expands. Depth fading softens its
   contact with scenery. Road and rubble bursts are greyer; mud and rain suppress the fine dust.
@@ -3518,6 +3552,20 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
 - **Views.** Outside (behind the vehicle), Seat (the driver's, pilot's or coxswain's head), Sight (down the gun,
   three magnifications) and Hatch (the commander's head out of the top). From Seat, in anything that flies and in
   unarmed vehicles the view turns with the hull; otherwise the sight holds its bearing while the hull turns under it.
+- **The cab round him.** From Seat he sits in a modelled cab (`VehicleInterior`, models in
+  `assets/vehicles/cockpits`), one for each kind: a military truck's, a civilian pickup's, a tank's driver's
+  compartment, an attack helicopter's and a transport helicopter's cockpit, an open boat's console
+  (`VehicleInterior.cab_of`). Quad bikes, open buggies, drones and ships over 12 m have none and keep the plain view.
+  The dashboard's blank panels carry pictures the vehicle's own HUD draws twenty times a second
+  (`PilotHud.draw_panel`, `panel_readings`): dials for what drives, a flight page and the radar's or the engine's page
+  for what flies, so the glass keeps only her name, hull, weapons and heading. His own arms (`FirstPersonArms`, one
+  fist and its mirror image) hold the wheel, the tiller or the stick, which follow his controls. He sits on the
+  left in a road vehicle or a transport helicopter.
+- **What he feels.** The cab lies as the hull is drawn (`PilotView._hull_lie`: springs, flight or swell) and his head
+  goes 0.6 of the way with it, so she's seen to squat, dive, lean and rock; a helicopter's cockpit dips half as far as
+  she noses over and banks with her. The engine and the road shiver the view with speed (more in tracks), his own
+  main gun knocks it back (`gun_fired`), and shells bursting near slam it (`blast_near`, less in a tank). All of it goes
+  through `jolt` and is off with the camera shake setting.
 - **Instruments.** `PilotHud` shows speed, heading tape with the sight's bearing, height and climb for aircraft,
   engines and helm for boats, the hull's state, and each weapon's readiness and count. A vehicle family's own
   instruments are a script at `scripts/ui/hud/pilot/hud_<family>.gd` extending it (`PilotHud.family`: armour, aa,
@@ -3640,10 +3688,16 @@ paratroopers', `paradrop.gd`).
   and in front of him, `CommanderBody.melee_mark`, as a soldier's own melee lands), R to reload (he reloads by himself when the magazine is empty), G
   to throw a fragmentation grenade at the ground he looks at (no nearer than 8 m, no farther than 26). He walks at a soldier's pace
   over a soldier's ground: slowed by what slows them, stopped by walls and deep water, over low walls, through
-  doors. His rifle is a soldier's rifle (`Soldier._shoot`: its spread, its rate of fire, its magazine), laid on the
-  line he looks along, with a little help toward an enemy within half a metre of that line. How steady he holds it
-  scales his spread (`CommanderBody.steady`): aimed 1.3, from the hip 0.8, kneeling 1.1, prone 1.25. He has 130
-  health against a rifleman's 100 and two grenades.
+  doors. He has 130 health against a rifleman's 100 and two grenades.
+- **Shooting** (`Gunplay`). A soldier under his own head rolls for each shot; a player's rounds go where he puts them.
+  Aimed, a round goes exactly where the sight is, moving or not. From the hip it goes somewhere inside a cone (1.5
+  degrees standing, tighter crouched or prone, wider on the move, in the air and through a burst), and the cross on his
+  glass is drawn to that cone. What a round meets is the man's own shape, a body and a head: four body shots or one
+  in the head put down an unhurt rifleman close in. A running man is also hit where the player's screen still showed
+  him, 0.12 s back. The M4 fires 800 a minute and the AKM 600; the rifle is at his eye in 0.2 s (0.23), and ready
+  0.18 s out of a sprint. A burst climbs along the same path each time, hardest in its first rounds, so it can be
+  learnt and pulled down; let go of the trigger and the sight settles back to where he was aiming, less whatever he
+  pulled down himself. A click shorter than the host's tick still fires, with the sight as it was at the click.
 - **Into a vehicle.** Within 4 m of a vehicle of his side that nobody else is driving, F (or M) climbs in and takes its
   controls (the same piloting as above; he takes no passenger's seat). M hands the vehicle back and puts him on
   the ground beside it, still in the player's hands; from a boat he steps onto the bank within reach, and with no
@@ -3657,22 +3711,28 @@ paratroopers', `paradrop.gd`).
 - **Views.** Through his eyes by default, as a first-person game has it (`CommanderView`): his rifle and gloved
   hands in front of the lens (`CommanderHands`, drawn a quarter size a quarter as far off so it never pokes
   through a wall), held at the hip, brought to the eye with the right button (the sight on the line of the lens,
-  the view narrowing to 0.62 of the field), swung across him to sprint, dipped to reload, kicked by each round
-  with a flash. The hands are the infantry character's own (`FirstPersonArms`): posed once in its aiming idle,
+  the view narrowing to 0.62 of the field), swung across him to sprint, rising and falling with his breath, and
+  kicked by each round with a flash, on springs that let it run forward again past where it was. To reload he brings
+  it up and rolls it over while his other hand takes the magazine out, fetches the next, drives it home and slaps the
+  bolt catch (`CommanderHands.CHANGE`). The hands are the infantry character's own (`FirstPersonArms`): posed once in its aiming idle,
   skinned on the processor and cut down to the forearms, gloves and fingers, a still mesh in his uniform's
   camouflage round the textured carbine every rifleman carries, whose holographic sight lights its ring and dot
   when aimed. The rebels' commander holds a detailed AKM (`ViewmodelAkm`: stamped receiver, laminated wood,
   gas tube, slant brake, curved ribbed magazine) and aims over its iron sights. Without the infantry pack (the
   browser build) the simple rifle and hands stand in, the M4's ACOG aiming as the scope's eyepiece at 0.27 of
   the field. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
-  bobs and rolls a little with his stride, and his own shots are shown at once on his computer (recoil, the
-  crosshair opening) ahead of the host's word on what they hit. Over his right shoulder is the other view (V);
+  bobs and rolls a little with his stride, and his own shots are shown and heard at once on his computer ahead of the
+  host's word on what they hit: a flash of burning gas (`assets/vfx/gun`), a different one each round and smaller when aimed, the empty case
+  thrown out of the side, a thread of smoke after a burst, and the shot in layers (`Sfx.own_shot`: one of three
+  takes, the action working, the echo rolling off once he stops, the rest of the battle ducked under it). The red dot
+  stays on the line of his eye while the rifle jumps round it (`CommanderHud._draw_reflex`). Over his right shoulder is the other view (V);
   aiming brings it in close. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the
   glass, looking down the descent.
 - **Instruments.** `CommanderHud` is a `PilotHud`, built from the same parts: the heading tape, his name, stance
   and health as steps bottom left, the magazine large bottom right with his reserve, a reload bar and grenade
-  pips, a crosshair that opens with his spread and fades as he aims, a hit marker (bigger for a kill, from
-  `hits` and `kills` in his telemetry), the edge reddening when he is hurt with an arc toward where it came
+  pips, a crosshair that opens with his spread and fades as he aims, a hit marker with a tick of sound
+  (heavier for the head, red with its own sound for a kill, from `hits`, `heads` and `kills` in his telemetry, sent
+  the tick it happens), the edge reddening when he is hurt with an arc toward where it came
   from, the prompt to climb into a vehicle in reach, and the keys along the foot. Under
   the canopy the console reads height, rate of descent, seconds to the ground and drift (how he is going
   across the ground, wind and slip together, read off how he moves).

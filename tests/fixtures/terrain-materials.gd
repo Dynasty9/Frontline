@@ -6,8 +6,6 @@ func _ready() -> void:
 		await check_track_normals()
 		print("TRACK_NORMALS passed")
 		Sfx._ensure()
-		while Music._task >= 0:
-			await get_tree().process_frame
 		TestRun.quit(get_tree())
 		return
 	check_release_forest_atlas()
@@ -69,8 +67,6 @@ func _ready() -> void:
 		await check_batched_tints()
 	print("TERRAIN_MATERIALS passed")
 	Sfx._ensure()
-	while Music._task >= 0:
-		await get_tree().process_frame
 	get_tree().quit()
 
 

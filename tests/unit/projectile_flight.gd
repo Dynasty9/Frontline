@@ -168,3 +168,12 @@ func test_a_decoy_flare_is_stopped_by_the_air_and_sinks_as_it_burns() -> void:
 	check(GunFx.drag_at(o, v0, GunFx.DECOY_DRAG, 0.0).is_equal_approx(o), "the smoke starts where the pellet leaves")
 	v = GunFx.drag_vel(v0, GunFx.DECOY_DRAG, 3.5)
 	check(absf(v.y + 9.8 / GunFx.DECOY_DRAG) < 0.5 and Vector2(v.x, v.z).length() < 0.2, "falling at its own slow pace by the time it burns out")
+
+
+func test_a_motor_lights_its_own_smoke() -> void:
+	var air := AirLights.new()
+	var flame := Node3D.new()
+	ProjectileModels.light_smoke(air, flame, 1.0, 1.6)
+	check(air._motors.size() == 1 and air._motors[0][0] == flame, "the missile's flame is among the lights in the air")
+	flame.free()
+	air.free()

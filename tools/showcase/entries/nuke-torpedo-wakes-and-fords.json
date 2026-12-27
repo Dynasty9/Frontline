@@ -1,0 +1,35 @@
+{
+  "entry": "changelog/unreleased/nuke-torpedo-wakes-and-fords.md",
+  "summary": "A nuclear strike burns the ground black in the middle and fades out into the grass, a torpedo leaves a streak of white water instead of a row of dots, and stone fords are laid with broken rock like the river banks.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+) of the nuke and fleet scenarios by day, seed 3, the same cameras before and after",
+  "rationale": "Each fault is how one still view looks, so the same view before and after shows it at a glance.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/nuke-torpedo-wakes-and-fords/nuke-before.jpg",
+      "sha256": "042e639c22432607f97470c8a875c668b9f7ccc4b1c2d0b7b6ce11cf6d2273fe"
+    },
+    {
+      "file": "changelog/unreleased/nuke-torpedo-wakes-and-fords/nuke-after.jpg",
+      "sha256": "ba23a71095d8638fa9ab465d60f7411c537c861619b17800fd0fbd8e52475eef"
+    },
+    {
+      "file": "changelog/unreleased/nuke-torpedo-wakes-and-fords/wake-before.jpg",
+      "sha256": "8dde264267038cb4907c4093bf74a71bf82a0455e6f9a244aec25f09b987d434"
+    },
+    {
+      "file": "changelog/unreleased/nuke-torpedo-wakes-and-fords/wake-after.jpg",
+      "sha256": "5217b88796304d9f0d9bbe71a28400cd038f2bc70efc62e4ad79ab15afc88928"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "nuke: --preset=cinematic --seed=3 --nohud --scenario=nuke --mood=day --focus=0,-40 --zoom=420 --shot-at=20; wakes: --preset=cinematic --seed=3 --nohud --scenario=fleet --mood=day --focus=420,20 --zoom=110 --shot-at=20 --shots=2 --shot-every=1",
+    "crop": "16:9 cuts enlarged to 1600x900, before and after alike",
+    "before": "d94b67e7a",
+    "after": "1f22dd086 for the nuke, 32297ad84 for the wakes"
+  }
+}

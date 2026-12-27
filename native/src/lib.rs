@@ -4,12 +4,14 @@ mod cell_pockets;
 mod cluster_costs;
 mod formation_ground;
 mod ground_view;
+mod hull_step;
 mod landform_erosion;
 mod landform_reserve;
 mod landform_rows;
 mod nav_cells;
 mod probe_voxels;
 mod route_graph;
+mod route_planner;
 mod side_intel;
 mod side_sight;
 mod sight_lines;
@@ -28,6 +30,14 @@ unsafe impl ExtensionLibrary for FrontlineSimulation {
             soldier_body::let_go_of_the_engine();
         }
     }
+}
+
+/// How many threads to share a job over. The browser build has only the one.
+fn threads() -> usize {
+    if cfg!(target_family = "wasm") {
+        return 1;
+    }
+    std::thread::available_parallelism().map_or(1, |n| n.get())
 }
 
 #[derive(Clone, Copy)]

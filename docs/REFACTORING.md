@@ -76,8 +76,10 @@ plays exactly as before, and determinism holds.
   research queue; `SoldierCrewPosts`: a man on an emplacement's gun or up a
   tower; `SoldierShelter`: a man garrisoning, boarding, in a tunnel, dugout or
   tent; `SoldierWounds`: a man hit, going down, dying, thrown or dazed, and
-  lying wounded; `StructureModelShare`: walls of one shape sharing one built model;
+  lying wounded; `SoldierOrders`: a man given an order or let go of one;
+  `StructureModelShare`: walls of one shape sharing one built model;
   `StructureRuin`: shell holes, a building smashed, destroyed or falling in;
+  `StructureHulk`: a parked car's or a wreck's vehicle model;
   `VehicleHits`: rounds and blasts striking a vehicle, her smoke dischargers);
   their per-frame and per-tick code stays on them. A projectile's model
   building is `ProjectileModels`, the A-10's gun run and the gunship's orbit
@@ -87,14 +89,29 @@ plays exactly as before, and determinism holds.
   each side's map summary (orders, supply, the enemies it knows of).
 - **Sound synthesis** left the `Sfx` autoload for `scripts/audio/` (`Synth`,
   `SynthBattle`, `SynthUi`, `SynthWildlife`); `Sfx` keeps the players.
+- **The player's input and the HUD**: `PlayerInput` keeps reading the mouse
+  and keys and the selection itself; picking and selecting with the mouse is
+  `PlayerPicking`, laying out lines and buildings to place `PlayerPlacing`, and
+  the orders a click gives the selection `PlayerOrders`. The HUD's orders card
+  is filled by `HudOrdersCard`; `Hud` still decides, every frame, whether the
+  selection changed.
 - **Per-frame code stays where it is.** Reading another object's member costs
   about twice reading one's own in GDScript, so a function that runs for every
   animal, man or vehicle every frame stays a method of its owner, split into
   named steps if it must be. That is why `Wildlife`'s animals are not split
-  into a class per kind.
+  into a class per kind. What happens when one is shot or blown up (rare, not per
+  frame) is `WildlifeKills`, and where each kind turns up
+  `WildlifeSpawns`.
 - **Long builder functions** in the model scripts (a vehicle's `_abrams`, a
   building's `dress`) read top to bottom as the model is put together; they are
-  split only alongside work on the models themselves.
+  split only alongside work on the models themselves. A file holding several
+  vehicles' builders is split into one file per vehicle, the parts several of
+  them use staying behind: `VmCore` keeps the core roster's key table and
+  shared parts, and `VmAbrams`, `VmT55`, `VmHilux`, `VmHumvee`, `VmBtr80`,
+  `VmBradley`, `VmCoreHelis` and `VmM35` build one vehicle each. The
+  helicopters (`VmHeli`), civilian vehicles (`VmCiv`), NATO and CSAT
+  ground vehicles (`VmNato`, `VmCsat`), the independents' vehicles (`VmIndep`),
+  boats (`VmBoat`) and planes (`VmPlane`) are split the same way.
 
 ## How a step is checked
 

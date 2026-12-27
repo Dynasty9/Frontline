@@ -4954,6 +4954,34 @@ full-map AI battle s3 120 s).
 What's left of the step: the trench-works square looked up in a Godot
 Dictionary (about 0.15 us), and placing and turning the man's node (0.47).
 
+## A man's look for room to lie down kept by his native row (24 December 2026)
+
+The first piece of the weapon step in Rust. In the 480 + 20 combat stress
+battle (seed 3, main at ae40ea1) the weapon step (`_weapon_tick_work`) is
+about 3.3 ms a tick over 260 men: choosing a posture 0.95, the checks before
+it 0.65, and firing 1.2 (about 9 shots a tick). A man lying down, or about
+to, asks whether there's room for him (`Soldier._room_for_prone`) about 144
+times a tick, each from the weapon step or the end of his tick; 38 of those
+ask the physics (a box query), and the rest reuse his last look, which holds
+for 0.2 s while he stands where he stood to within
+`Transform3D.is_equal_approx`.
+
+That look is now his row's: `SoldierBody.prone_room` reads where he stands
+and answers from the held look, or asks for a new one; the new one is a
+query every man shares, made from Rust (`prone_room_at`, the engine's
+`intersect_shape_into` called directly, as the sight rays are) and kept by
+`prone_room_held`. The box is set on him sum for sum as the script set it
+(his basis, his basis applied to (0, 0.88, -0.1) plus his place), and the
+comparison is the engine's, in single precision. A script hook,
+`_prone_look_here`, stays for tests that stand in for the physics.
+
+The check, timed inside it in both builds, three runs each, ms a tick: 0.29
+on main, 0.22 here. Five fingerprinted battles (attack s3, breach s2, tank s1,
+tactics s5, stress 160) are identical to main. Test: `prone_room.gd` stands
+400 men among 40 walls (some on another layer) and compares each answer with
+the old look made in the script; then checks that a look holds for 0.2 s, for
+a hair's turn, and not for a step. It fails if the box is set 0.5 m off.
+
 ## Meadow stones told about their shadow only when it changes (23 December 2026)
 
 Stones in the grass cast a shadow only within 60 m of the camera
@@ -4992,3 +5020,113 @@ Looked at in the same run and left:
 - **`--lod-audit` of an AI battle on software Vulkan** no longer fits this
   machine's 8 GB, even at 1280x720 with the ground cache off: killed for memory
   while loading.
+
+## The minimap's camera layer drawn again only when the camera moves (25 December 2026)
+
+The minimap's top layer (the camera's view on the map, the compass and the
+grid square under the pointer) was drawn again every frame, while its other
+layers take turns. It is now drawn again only when something it shows has
+moved: the camera's place, turn or lens, the point it looks at, the screen's
+size or the pointer (`HudMinimap._view_moved`). A player looking at one part
+of the battle no longer pays for it. Test: `minimap_progressive.gd`.
+
+Main and this alternated in one build (a temporary switch), three rounds each,
+one AI battle with the camera held as a commander's is rather than turned by
+the observers' auto-camera (2-core cloud VM, 8 GB, Godot 4.8, dummy renderer
+under a virtual display, 1920x1080, Low, `--aivai --seed=3 --focus=0,0
+--zoom=120 --perf-at=20 --perf-ticks=900`), the minimap's drawing
+(`minimap drawing`), ms over the 900 frames:
+
+| round | main | this |
+| --- | --- | --- |
+| 1 | 193.6 | 153.2 |
+| 2 | 208.1 | 153.8 |
+| 3 | 234.8 | 150.5 |
+
+About 0.07 ms off a frame while the camera rests, nothing while it moves
+(the auto-camera's AI battle: 152 to 182 against 171 to 211, no difference).
+Under 1% of a frame. Main-thread script time only: no GPU time or frame rate
+measured, and the whole frame varies far more between runs than this saves.
+
+Looked at in the same runs and left (us a frame on main, AI battle, Low):
+
+- **Air layers** (about 320): no single large part. The smoke's shadow and
+  wet lights 97, the vehicles' dust 70, the weather grid 69, the battle's
+  lights 24, the volume's settings 22, rain curtains 15, plumes 8. The smoke
+  shadow is in an open pull request.
+- **Distant soldiers** (`FL_DEBUG_DISTANT`, about 375): placing the men 131,
+  new poses baked 118, the hidden-man test 61, sending the groups 58.
+- **Vehicle models** (about 230) is the spare models built in slices while
+  nothing else waits, which ends on its own.
+- **The minimap's other layers**: the structures 262 each time they're drawn
+  (every fourth frame), the units about 260 likewise.
+
+## The host's screen read for fellow commanders only when one is there (25 December 2026)
+
+Ten times a second the host read his own screen for the commanders on his
+side (`CoCommand._capture`: five rays from the camera walked over the ground,
+the selection, what is being lined up) and packed it, then had nobody to send
+it to in a battle played alone or against the AI. It is now read only when a
+connected commander on his side, or an observer, could see it
+(`CoCommand._anyone_sees`); one joining is sent it at the next send. Clients'
+presence, relayed by the host, is untouched. Test: `presence_listeners.gd`.
+
+Main and this alternated, three rounds each, one AI battle (2-core cloud VM,
+8 GB, Godot 4.8, dummy renderer under a virtual display, 1920x1080, Low,
+`--aivai --seed=3 --perf-at=20 --perf-ticks=900`), the co-commander layer's
+own time (`co-command`), us a frame:
+
+| round | main | this |
+| --- | --- | --- |
+| 1 | 38.6 | 4.5 |
+| 2 | 59.5 | 5.8 |
+| 3 | 41.4 | 5.3 |
+
+About 0.04 ms off an average frame, under 1% of it. Main-thread script time
+only: no GPU time or frame rate measured, and the whole frame (p50 9.4 to 11.9
+ms) varies far more between runs than this saves.
+
+Looked at in the same runs and left: a full AI battle drawn by software Vulkan
+no longer fits the VM's memory even at Low and 1280x720 (killed while the
+soldiers' models warm up), and a small scenario drawn by it ran at under one
+frame a second, too few to time. The largest view costs free of open pull
+requests, us a frame on main: vehicle models 200, minimap 180, battlefield
+overlay symbols 150, air layers 136, cosmetic terrain collision 133.
+
+## Structures' name plates kept as drawn while the camera moves (25 December 2026)
+
+The battlefield overlay is drawn again on every frame the camera moves, and each
+time it laid out and drew the name plates over HQs, FOBs, towns and villages
+afresh: the team's square, the name in capitals with its outline, and the code
+(TOWN, VILLAGE, WRECKED) in mono. Each plate is now a node of its own
+(`HudOverlay.NamePlate`), as squads' names are (`MapLabel`): drawn again only
+when its name, code, size or colour changes, and otherwise only moved. It lies
+under the overlay's own drawing, as squads' names do, and still keeps the
+squads' symbols off it. Test: `map_labels.gd`.
+
+Main and this in turn, three rounds each, one AI battle with the observers'
+auto-camera moving it (2-core cloud VM, 8 GB, Godot 4.8, dummy renderer under a
+virtual display, 1920x1080, Low, `--aivai --seed=3 --preset=low --perf-at=20
+--perf-ticks=900`), the plates' part of the overlay (`ovl structure labels`),
+us a frame, about 20 plates in the battle:
+
+| round | main | this |
+| --- | --- | --- |
+| 1 | 139.4 | 96.4 |
+| 2 | 135.7 | 111.5 |
+| 3 | 231.7 | 124.5 |
+
+Lower in all three, about 0.04 ms a frame (median of the pairs), under 1% of
+it. Main-thread script time only: no GPU time or frame rate measured. What is
+left is reading each structure (some 7 us a plate), not drawing it.
+
+Looked at in the same runs and left, us a frame on main:
+
+- **The HUD's own frame** (`hud`, about 560): 180 of it is `_update_calm`, which
+  asks where the pointer is (a trip to the X server; see "Asking where the
+  pointer is once a frame" in PERFORMANCE_STRATEGY.md); `_update_focus` 56,
+  `_update_obs_bar` 49, nothing else over 25.
+- **The overlay's symbols** (about 340) and the rest of the overlay: drawn at 15
+  a second while the camera rests, on every frame while it moves.
+- **Cosmetic terrain collision** (65 to 95): rebuilding collision tiles as the
+  camera pans, the heights already summed natively.

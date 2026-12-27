@@ -60,14 +60,16 @@ func make_bow_sheets(size: float) -> Array:
 ## Dust kicked up behind a moving vehicle (continuous; emitting follows speed):
 ## a low skirt of it thrown off the wheels or the tracks, on every setting.
 func make_dust(size: float, track := false) -> GeometryInstance3D:
-	var pm := vfx._pm(Vector3.UP, 50.0, 0.6, 1.4, Vector3(0, 0.1, 0) + Vfx.WIND * 0.4, 1.4 * size, 2.4 * size)
+	var pm := vfx._pm(Vector3.UP, 50.0, 0.6, 1.4, Vector3(0, 0.1, 0) + Vfx.WIND * 0.4, 2.4 * size, 3.8 * size)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(0.20, 0.07, 0.28) if track else Vector3(1.1 * size, 0.1, 0.4)
 	pm.damping_min = 0.4
 	pm.damping_max = 0.7
-	pm.scale_curve = vfx._curve([Vector2(0, 0.45), Vector2(1, 1.4)])
-	var a0 := 0.3 if track else 0.42
-	pm.color_ramp = vfx._ramp([0.0, 0.12, 1.0], [Color(0.7, 0.6, 0.46, 0.0), Color(0.7, 0.6, 0.46, a0), Color(0.74, 0.65, 0.52, 0.0)])
+	pm.scale_curve = vfx._curve([Vector2(0, 0.65), Vector2(1, 1.4)])
+	var a0 := 0.15 if track else 0.2
+	# (wide, faint and slow to show, so the puffs run together: small and
+	# thick, each was a pale disc of its own on the road, seen from above)
+	pm.color_ramp = vfx._ramp([0.0, 0.35, 1.0], [Color(0.7, 0.6, 0.46, 0.0), Color(0.7, 0.6, 0.46, a0), Color(0.74, 0.65, 0.52, 0.0)])
 	var d := vfx._sys(int(16 * size) if track else int(22 * size), 1.8 if track else 2.4, pm, vfx.dust_haze_mat)
 	d.one_shot = false
 	d.explosiveness = 0.0

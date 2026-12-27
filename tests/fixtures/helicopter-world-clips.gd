@@ -161,9 +161,6 @@ func _ready() -> void:
 			shot += 1
 	var where := "down" if not is_instance_valid(tracks[0].heli) or tracks[0].heli.gone else str(tracks[0].heli.position.snapped(Vector3.ONE * 0.1))
 	print("HELICOPTER_WORLD_CLIP %s complete: %d frames, first helicopter %s" % [mode, frames, where])
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	get_tree().quit(0)
 
 

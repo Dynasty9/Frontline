@@ -187,6 +187,32 @@ static func foliage_cards(conifer: bool) -> ArrayMesh:
 	return mesh
 
 
+## Bare twigs (Mats.twigs): four cards turned about the foot they share, growing
+## up from the origin, a metre tall.
+static func twig_spray() -> ArrayMesh:
+	const KEY := "twig_spray"
+	if _meshes.has(KEY):
+		return _meshes[KEY]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 2:
+		var turn := i * 1.45
+		var side := Vector3(cos(turn), 0, sin(turn)) * 0.375
+		var out := side.cross(Vector3.UP) * (0.35 + 0.25 * (i % 3))
+		var tall := 1.0 - 0.12 * (i % 3)
+		var foot := out * 0.02
+		var quad_v: Array[Vector3] = [foot - side, foot + side, foot + side + out + Vector3.UP * tall, foot - side + out + Vector3.UP * tall]
+		var coords: Array[Vector2] = [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
+		var normal := (quad_v[2] - quad_v[0]).cross(side).normalized()
+		for j: int in [0, 2, 1, 0, 3, 2]:
+			st.set_normal(normal)
+			st.set_uv(coords[j])
+			st.add_vertex(quad_v[j])
+	var mesh := MeshArrays.kept_mesh(st.commit_to_arrays())
+	_meshes[KEY] = mesh
+	return mesh
+
+
 ## A handful of fractured blocks share meshes across the decorative scree batches.
 static func alpine_stone(variant: int) -> ArrayMesh:
 	var key := "alpine_stone_%d" % posmod(variant, 4)

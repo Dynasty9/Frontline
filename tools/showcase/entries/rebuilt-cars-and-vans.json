@@ -1,0 +1,29 @@
+{
+  "entry": "changelog/unreleased/rebuilt-cars-and-vans.md",
+  "summary": "Cars, vans and lorries have rounded bodies with real grilles, lamps, glass and seats in place of flat pieces.",
+  "medium": "still",
+  "stage": "the parked civilian vehicles in a row, on a street and in a field",
+  "rationale": "The same places, camera, light and settings before and after; each picture is cropped from a 2560x1440 frame to what changed.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 2560x1440",
+  "source_ref": "7f586b0c6",
+  "before_ref": "6d3260a",
+  "sources": [
+    {
+      "file": "changelog/unreleased/rebuilt-cars-and-vans/field-after.jpg",
+      "sha256": "8a228a84428c276a0fe0123fd0954d775fb87c285f273341f5f42db78abb4829"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-cars-and-vans/field-before.jpg",
+      "sha256": "f7bff04be6d2157a72a154458c86754db439479131af34a37c67fb4117ec00dc"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-cars-and-vans/street-after.jpg",
+      "sha256": "aec398f2a7348884437fcbf67f999274c3a6b614b3a716446d3c7b0cdd7dad56"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-cars-and-vans/street-before.jpg",
+      "sha256": "76801121d3c5f6d9c921c514eae0270088947fd9cd161ec1492c15e8f3a0c57f"
+    }
+  ],
+  "output": null
+}

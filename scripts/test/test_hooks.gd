@@ -614,6 +614,110 @@ func _focus_hooks() -> void:
 				break
 
 
+## His hands at `time` along --pilot-track.
+func _tracked_hold(time: float) -> Dictionary:
+	var before := {}
+	var after := {}
+	for mark in String(args["pilot-track"]).split("/", false):
+		var held := {}
+		for part in mark.split(",", false):
+			var kv := part.split(":")
+			held[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
+		if float(held["at"]) <= time or before.is_empty():
+			before = held
+			after = held
+		else:
+			after = held
+			break
+	var u := smoothstep(float(before["at"]), maxf(float(after["at"]), float(before["at"]) + 0.01), time)
+	var out := {}
+	for key: String in before:
+		# (a button is down from its mark until one without it)
+		out[key] = lerpf(float(before[key]), float(after.get(key, 0.0)), u) if key in ["throttle", "steer", "strafe", "lift", "aim", "pitch"] else before[key]
+	return out
+
+
+## The dropped man's sight brought onto the nearest enemy (--pilot-aim), and
+## his trigger held only while it's on him.
+func _lay_on_enemy(cv: Variant) -> void:
+	var on := false
+	for span: String in String(args["pilot-aim"]).split("/", false):
+		var ends := span.split("-")
+		on = on or (world.time >= float(ends[0]) and world.time < float(ends[1]))
+	if not on:
+		return
+	var from: Vector3 = cv.s.position + Vector3.UP * float(cv.eye_h)
+	var best: Variant = null
+	var nearest := 1e9
+	for o: Variant in world.soldiers:
+		if o.team == cv.s.team or o.life != 0 or not o.visible:
+			continue
+		var ahead: float = absf(wrapf(Defs.yaw_of(o.position - from) - float(cv.test_hold.get("aim", cv.s.rotation.y)), -PI, PI))
+		var far: float = o.position.distance_to(from) * (1.0 + ahead * 2.0)
+		if far < nearest and ahead < 1.2:
+			nearest = far
+			best = o
+	if best == null:
+		return
+	var to: Vector3 = best.eye_pos() + Vector3.DOWN * 0.3 - from
+	var yaw: float = Defs.yaw_of(to)
+	var pitch := atan2(to.y, Vector2(to.x, to.z).length())
+	var hold: Dictionary = cv.test_hold
+	var k: float = 1.0 - exp(-float(args.get("pilot-swing", 7.0)) * main.get_process_delta_time())
+	hold["aim"] = float(hold.get("aim", yaw)) + wrapf(yaw - float(hold.get("aim", yaw)), -PI, PI) * k
+	hold["pitch"] = lerpf(float(hold.get("pitch", 0.0)), pitch, k)
+	hold["laid"] = 1.0
+	var off := Vector2(wrapf(yaw - float(hold.aim), -PI, PI), pitch - float(hold.pitch)).length()
+	if off * to.length() > 0.35:
+		hold.erase("fire")
+
+
+## A new vehicle of --pilot's kind at the start of the road --pilot-road picks.
+func _start_on_road() -> void:
+	var tracks: Array[PackedVector3Array] = []
+	for track: PackedVector3Array in world.roads[2]:
+		if track.size() > 1:
+			tracks.append(track)
+	if tracks.is_empty():
+		return
+	tracks.sort_custom(func(p: PackedVector3Array, q: PackedVector3Array) -> bool: return _track_length(p) > _track_length(q))
+	var road := tracks[clampi(int(args["pilot-road"]), 0, tracks.size() - 1)]
+	# (roads start on the map's edge, where nothing flies)
+	while road.size() > 2 and not Defs.in_map(road[0], 20.0):
+		road.remove_at(0)
+	world.set_meta("pilot_road", road)
+	var kind := String(args.get("pilot", "humvee")).split(",")[0]
+	world.spawn("vehicle", {"vkind": kind, "team": world.local_team, "owner": 0, "pos": road[0], "yaw": Defs.yaw_of(road[1] - road[0])})
+
+
+func _track_length(track: PackedVector3Array) -> float:
+	var sum := 0.0
+	for i in range(1, track.size()):
+		sum += track[i].distance_to(track[i - 1])
+	return sum
+
+
+## Turns the held wheel toward the road a little way ahead of `v`.
+func _steer_on_road(v: Variant) -> void:
+	var road: PackedVector3Array = world.get_meta("pilot_road")
+	var from := 1
+	var nearest := INF
+	for i in range(1, road.size()):
+		var d: float = Geometry3D.get_closest_point_to_segment(v.position, road[i - 1], road[i]).distance_squared_to(v.position)
+		if d < nearest:
+			nearest = d
+			from = i
+	var at := Geometry3D.get_closest_point_to_segment(v.position, road[from - 1], road[from])
+	var left: float = 10.0 + absf(v.speed) * 0.7
+	while from < road.size() - 1 and at.distance_to(road[from]) < left:
+		left -= at.distance_to(road[from])
+		at = road[from]
+		from += 1
+	at = at.move_toward(road[from], left)
+	var off: float = wrapf(Defs.yaw_of(at - v.position) - v.rotation.y, -PI, PI)
+	world.pilot.view.test_hold["steer"] = clampf(-off * 2.2, -1.0, 1.0)
+
+
 ## A vehicle or a man taken over by hand for a test (--pilot, --drop and
 ## what the dropped-in man does next).
 func _pilot_hooks() -> void:
@@ -622,6 +726,13 @@ func _pilot_hooks() -> void:
 	# --pilot-hold=throttle:1,steer:0.3,aim:1.2,pitch:0.1,fire,hover holds the
 	# controls so (aim: the sight's bearing off the hull's, radians to the left).
 	# --pilot-card puts the controls card up (the help key's).
+	# --pilot-track=at:4,throttle:1,aim:0/at:6,throttle:1,steer:0.6,aim:-0.4
+	# moves his hands as a take goes on: each part is where they are at that
+	# time (s into the battle), eased from one to the next.
+	# --pilot-road=N puts him in a new vehicle of that kind at the start of the
+	# map's Nth longest road, and steers it along the road.
+	if args.has("pilot-road") and not world.has_meta("pilot_road"):
+		_start_on_road()
 	if args.has("pilot") and world.pilot and world.time > float(args.get("pilot-at", 1.5)) and not world.has_meta("pilot_asked"):
 		var seat := String(args["pilot"]).split(",")
 		var skip := maxi(0, int(seat[1])) if seat.size() > 1 else 0
@@ -643,6 +754,10 @@ func _pilot_hooks() -> void:
 			held[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
 		world.pilot.view.test_hold = held
 		world.pilot.view.card = args.has("pilot-card")
+	if args.has("pilot-track") and world.has_meta("pilot_set") and world.pilot.view.v != null:
+		world.pilot.view.test_hold = _tracked_hold(world.time)
+		if world.has_meta("pilot_road"):
+			_steer_on_road(world.pilot.vehicle)
 	# --drop=X,Z: the player's commander comes down by parachute over that spot
 	# (--drop-after=S, default 1.5: --drop-at is a client leaving the battle).
 	# --pilot-hold holds his hands as it holds a
@@ -650,7 +765,10 @@ func _pilot_hooks() -> void:
 	# goes prone; aim: the bearing he looks along, radians to the left of up the
 	# map; pitch; fire; ads: the rifle up to his eye; jump; missile: reload;
 	# smoke: a grenade), --pilot-view=Shoulder|Eyes picks the view and
-	# --pilot-card puts the controls card up.
+	# --pilot-card puts the controls card up. --pilot-track moves his hands as a
+	# take goes on, as it does a vehicle's; --pilot-aim=S1-S2/S3-S4 lays his
+	# sight on the nearest enemy he can see between those times, as a hand on a
+	# mouse would, and --pilot-swing=D is how briskly (default 7 a second).
 	if args.has("drop") and world.pilot and world.time > float(args.get("drop-after", 1.5)) and not world.has_meta("drop_asked"):
 		world.set_meta("drop_asked", true)
 		var spot := String(args["drop"]).split(",")
@@ -665,6 +783,17 @@ func _pilot_hooks() -> void:
 			hands[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
 		world.pilot.cview.test_hold = hands
 		world.pilot.cview.card = args.has("pilot-card")
+	if world.has_meta("drop_set") and world.pilot.cview != null and world.pilot.cview.s != null:
+		var laid: Dictionary = world.pilot.cview.test_hold
+		if args.has("pilot-track"):
+			var now := _tracked_hold(world.time)
+			if laid.has("laid"):  # (its own aim only till the first man's been picked)
+				for key: String in ["aim", "pitch", "laid"]:
+					if laid.has(key):
+						now[key] = laid[key]
+			world.pilot.cview.test_hold = now
+		if args.has("pilot-aim"):
+			_lay_on_enemy(world.pilot.cview)
 	# --pilot-mark=S: at that time the player marks what he's looking at, as
 	# the mark key does (on foot or at a vehicle's controls)
 	if args.has("pilot-mark") and world.pilot and not world.has_meta("pilot_marked") and world.time > float(args["pilot-mark"]):
@@ -965,7 +1094,7 @@ func _hud_hooks() -> void:
 		world.send_cmd({"t": "delegate", "intent": dp[0], "squads": dsq, "vehicles": dvs, "pos": dpos, "face": dface})
 	if args.has("card-page") and world.hud and world.time > float(args.get("shot-at", 8.0)) - 1.0 and not main.has_meta("card_page"):
 		main.set_meta("card_page", true)
-		world.hud._card_page = String(args["card-page"])
+		world.hud.card_page = String(args["card-page"])
 	# --report-at=SECONDS: ask the host for the battle statistics then (a client's view of them)
 	if args.has("report-at") and not main.has_meta("report_asked") and world.time >= float(args["report-at"]):
 		main.set_meta("report_asked", true)

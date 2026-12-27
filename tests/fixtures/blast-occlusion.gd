@@ -110,8 +110,5 @@ func _ready() -> void:
 	if not output.is_empty():
 		var file := FileAccess.open(output, FileAccess.WRITE)
 		file.store_string(JSON.stringify({"renderer": RenderingServer.get_current_rendering_method(), "msaa": get_viewport().msaa_3d, "samples": results, "failures": failures}, "\t"))
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	print("BLAST_OCCLUSION failures=%d" % failures)
 	get_tree().quit(1 if failures else 0)

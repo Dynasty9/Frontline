@@ -158,7 +158,7 @@ func test_aircraft_stores_engine_faces_pylons_and_hub_caps_fold_keep_their() -> 
 		k = kit(burnt)
 		VehicleAircraft.pod(k, k.root, Vector3.ZERO, st, "aircraft", GREY, [-0.05 * length, 0.15 * length], VehicleAircraft.POD_TANK, 3)
 		check_part(k, env(Vector3(-0.4411, -0.5075, -2.3), Vector3(0.4411, 0.35, 2.3), 0.006, 0.04), "drop tank")
-		# VmCore._fuel_tank (the Black Hawk's 230-gallon tank on its adapter)
+		# VmCoreHelis._fuel_tank (the Black Hawk's 230-gallon tank on its adapter)
 		k = kit(burnt)
 		VehicleAircraft.pod(k, k.root, Vector3.ZERO, VehicleAircraft.tank_stations(-1.05, 1.05, 0.34, 0.57, 0.5), "aircraft", DRAB, [-1.05, 1.05], VehicleAircraft.POD_TANK, 0, [], Vector3(0.06, 0.13, 1.2))
 		check_part(k, env(Vector3(-0.34, -0.34, -1.6192), Vector3(0.34, 0.46, 1.5523)), "uh60 tank")

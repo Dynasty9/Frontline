@@ -59,17 +59,19 @@ func test_all_vehicle_models_use_shared_local_space_surface_maps() -> void:
 				var model := VehicleModels.build(kind, 0, 3, wreck)
 				var near_panes := 0
 				var far_panes := 0
+				var faces := 0  # (a whole cab's panes may come as one sheet)
 				for child in model.root.get_children():
 					if child is MeshInstance3D and child.material_override in [VehicleCab.glass_near, VehicleCab.glass_far]:
 						var mat := child.material_override as StandardMaterial3D
 						if mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
 							assert(child.visibility_range_end == 100.0)
 							near_panes += 1
+							faces += (child as MeshInstance3D).mesh.get_faces().size() / 3
 						else:
 							assert(child.visibility_range_begin == 100.0)
 							far_panes += 1
 				assert(near_panes == far_panes, kind + " has mismatched glass LODs")
-				assert(near_panes == 0 if wreck else near_panes >= 4, kind + " has missing glazing or intact wreck windows")
+				assert(near_panes == 0 if wreck else faces >= 8, kind + " has missing glazing or intact wreck windows")
 				assert(model.wheels.size() >= 4)
 				model.root.free()
 	assert(canopies == 2, "Both Black Wasp paints keep their glass through the mesh bake")

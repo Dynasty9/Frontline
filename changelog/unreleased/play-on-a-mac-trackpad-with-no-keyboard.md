@@ -1,5 +1,5 @@
 +++
-title = "Play a whole battle on a Mac's trackpad, no keyboard needed"
+title = "Command a battle on a Mac's trackpad, no keyboard needed"
 summary = "Trackpad tools put a column of buttons beside the map for what the keys did: back out and the menu, a dial that turns the view, Shift and Option held for you, and your control groups as chips you click. Two fingers drive a vehicle or walk your commander, and a pinch takes you back to the map."
 kind = "new"
 +++
@@ -11,7 +11,7 @@ kind = "new"
   - **The view dial**: drag it sideways to turn the camera and up and down to tilt it; click it to square the
     view up again.
   - **Shift** and **Option** stay held down for you until you click them off. With Shift lit, clicks add to the
-    selection, right-clicks send men running and orders queue; two fingers turn a building you're placing or set
+    selection, right-clicks send men running; two fingers turn a building you're placing or set
     a fire mission's rounds. With Option lit, a click on one of your men picks him out alone, a click on the
     ground pings it for your side, and a right-drag draws on the map.
   - **Follow** keeps the selection in view (while you place a building it turns it 90° instead), and the last
@@ -22,6 +22,7 @@ kind = "new"
 - **At a vehicle's controls or on foot**, slide two fingers up the trackpad to open the throttle. It stays open
   until you slide back down through the stop (further down reverses), so you needn't keep sliding. Slide sideways
   to steer or sidestep. Pinch to zoom the sight, and draw your fingers hard together to hand the vehicle back
-  and return to the map.
+  and return to the map. Reloading, jumping, crouching, grenades, missiles and climbing in a helicopter still
+  need their keys.
 - Shift with two fingers now also sets a fire mission's rounds on a trackpad, as Shift with the mouse wheel does.
 - The keyboard and mouse work as before, and the Controls page (F1) lists the trackpad's gestures.

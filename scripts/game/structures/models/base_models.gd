@@ -31,9 +31,10 @@ static func fob(job: StructureModelJob) -> void:
 	for x: float in [-2.2, 2.2]:
 		for z: float in [-2.2, 2.2]:
 			BuildingWire.guy(fk, Vector3(x * 1.6, 3.4, z * 1.6), Vector3(x * 2.1, 0.0, z * 2.1), true, "peg")
-	# the radio mast up through the net, guyed short to the roof of the block
-	BuildingFittings.mast(fk, Vector3(-1.8, 0, -1.8), 9.0, 3, PI * 0.25, Color(0.25, 0.26, 0.27), 0.42, 2.4)
-	base._flag = base._box(Vector3(-1.1, 7.6, -1.8), Vector3(1.4, 0.8, 0.04), tc)
+	# the radio mast up through the net, guyed to the roof of the block on one
+	# side and past it to the ground on the others
+	BuildingFittings.mast(fk, Vector3(-1.8, 0, -1.8), 9.0, 3, PI * 0.25, Color(0.25, 0.26, 0.27), 0.42, 2.4, [0.5, 0.9], 1.7)
+	fly_flag(base, Vector3(-1.8, 8.0, -1.8), 0.07, Vector2(1.4, 0.8), tc)
 	BuildingFittings.whip(fk, Vector3(1.8, 2.4, 1.6), 3.6)
 	BuildingCargo.ammo_row(fk, Vector3(-4.6, 0, 3.8), 4, 3, rng)
 	for i in 3:
@@ -66,7 +67,7 @@ static func town(job: StructureModelJob) -> void:
 			var dp := Vector3(-1.45 + ix * 0.6 + rng.randf_range(-0.04, 0.04), 0.0, -0.4 + iz * 0.6)
 			BuildingFittings.drum(tk, dp, drum_cols[rng.randi() % drum_cols.size()], false, (ix + iz) * 1.3, "paint")
 	BuildingFittings.flagpole(tk, Vector3(-0.2, 0, -0.85), 7.2)
-	base._flag = base._box(Vector3(0.52, 6.62, -0.85), Vector3(1.4, 0.86, 0.04), tc)
+	fly_flag(base, Vector3(-0.2, 7.05, -0.85), 0.08, Vector2(1.4, 0.86), tc)
 	base._add_label(base.display_name(), 8.4)
 
 
@@ -127,7 +128,7 @@ static func barracks(job: StructureModelJob) -> void:
 	BuildingFittings.flue(rk, Vector3(-length * 0.3, 3.0 + rise * (1.0 - 0.6 / (width * 0.5)) - 0.08, 0.6), 0.11, 1.1)
 	BuildingFittings.ac_unit(bk, Vector3(base.size.x * 0.5 + 0.55, 0, -0.8), PI * 0.5, Color(0.55, 0.56, 0.52))
 	var hoist := BuildingFittings.flagpole(bk, Vector3(base.size.x * 0.4 - 0.55, 3.0 + rise - 0.1, 0), 1.3, Color(0.6, 0.6, 0.58), false)
-	base._flag = base._box(hoist + Vector3(0.52, -0.25, 0), Vector3(1.0, 0.6, 0.04), tc)
+	fly_flag(base, hoist - Vector3(0.06, 0, 0), 0.08, Vector2(1.0, 0.6), tc)
 
 
 ## A vehicle factory's model (_build_model).
@@ -163,7 +164,7 @@ static func factory(job: StructureModelJob) -> void:
 		base.model.add_child(stack)
 		base.world.fx.vfx.fire_views.set_burning(stack, 0.0, 0.35)
 	BuildingFittings.flagpole(fk, Vector3(-base.size.x * 0.4 - 0.66, 5.3, 0), 1.5, Color(0.6, 0.6, 0.58), false)
-	base._flag = base._box(Vector3(-base.size.x * 0.4, 6.4, 0), Vector3(1.2, 0.7, 0.04), tc)
+	fly_flag(base, Vector3(-base.size.x * 0.4 - 0.66, 6.72, 0), 0.08, Vector2(1.2, 0.7), tc)
 
 
 ## A research post's model (_build_model).
@@ -281,7 +282,7 @@ static func depot(job: StructureModelJob) -> void:
 	# (BuildingDepot; they stand where its parts are)
 	var hoist := BuildingDepot.compound(st._kit(rng), st.size if st.size.z > 5.0 else Vector3(17, 3, 11), st.team, tc, rng)
 	BuildingDepot.net(st.model, st.team)
-	st._flag = st._box(hoist + Vector3(0.72, -0.42, 0), Vector3(1.4, 0.84, 0.04), tc)
+	fly_flag(st, hoist - Vector3(0.06, 0, 0), 0.08, Vector2(1.4, 0.84), tc)
 	st._add_label(st.display_name(), 10.0)
 
 
@@ -303,8 +304,16 @@ static func helipad(job: StructureModelJob) -> void:
 	var hoist := BuildingAirfield.helipad(st._kit(rng), st.size, st.team, rng, wind, ground)
 	# its flag hangs from the halyard as cloth, out with the wind as the
 	# windsock flies (the halyard runs 6 cm off the pole)
+	fly_flag(st, hoist - Vector3(0.06, 0, 0), 0.05, Vector2(0.95, 0.6), tc)
+
+
+## The flag of `st`, cloth `size` (its fly, its drop), its top at `at` on the
+## middle of its pole and its hoist `off` clear of that, out with the wind as
+## every flag on the map is (they were flat boards, each facing its building's way).
+static func fly_flag(st: Structure, at: Vector3, off: float, size: Vector2, col: Color) -> void:
+	var wind := Basis(Vector3.UP, -st.yaw) * Fires.WIND
 	var downwind := Vector3(wind.x, 0, wind.z).normalized()
-	st._flag = Res.mi(st.model, BuildingAirfield.flag_mesh(), Res.mat(tc), hoist - Vector3(0.06, 0, 0) + downwind * 0.05, Vector3(0, atan2(-wind.z, wind.x), 0), true)
+	st._flag = Res.mi(st.model, BuildingAirfield.flag_mesh(size.x, size.y), Res.mat(col), at + downwind * off, Vector3(0, atan2(-wind.z, wind.x), 0), true)
 
 
 ## A field hospital: a frame tent with the red cross, stretchers and stores

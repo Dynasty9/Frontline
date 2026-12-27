@@ -242,8 +242,6 @@ func test_static_structure_batches_preserve_placement_and_restore_originals() ->
 	atmosphere.free()
 	w.free()
 	Sfx._ensure()
-	while Music._task >= 0:
-		await get_tree().process_frame
 
 
 ## A block's meshes are made on a worker. If a piece changes meanwhile the

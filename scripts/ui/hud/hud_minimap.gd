@@ -48,6 +48,10 @@ var _grid_layer: DrawLayer
 var _phase := 0
 var _layer_xf := Transform2D.IDENTITY
 var _layer_size := Vector2.ZERO
+## What the top layer (the camera's view, the compass and the grid square
+## under the pointer) was last drawn from: it is drawn again only when one of
+## these moves, not every frame while the player looks at one place.
+var _view_key: Array = []
 var _ink: CanvasItem = self
 var hud: Hud
 var _drag := false
@@ -119,14 +123,28 @@ func refresh_layers() -> void:
 		_grid_layer.queue_redraw()
 		for layer in _layers:
 			layer.queue_redraw()
+		_view_key = []
 		return
 	if _phase == 0:
 		queue_redraw()
 		_base_layer.queue_redraw()
 	else:
 		_layers[_phase - 1].queue_redraw()
-	_layers[3].queue_redraw()
+	if _view_moved():
+		_layers[3].queue_redraw()
 	_phase = (_phase + 1) % 4
+
+
+## Whether anything the top layer draws from has changed since it was drawn.
+func _view_moved() -> bool:
+	var cam: RtsCamera = hud.world.cam if hud and hud.world else null
+	var key: Array = [_hover, get_viewport().get_visible_rect().size]
+	if cam != null and cam.cam != null:
+		key.append_array([cam.cam.global_transform, cam.cam.fov, cam.focus_pos, cam.yaw])
+	if key == _view_key:
+		return false
+	_view_key = key
+	return true
 
 
 ## Bakes the map again: the buildings and roads, or (all) the ground and water too.

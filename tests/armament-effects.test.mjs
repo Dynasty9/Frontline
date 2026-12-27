@@ -4,14 +4,15 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { ROOT } from "./lib/game.mjs";
 
-// The native Mac embedded driver needs a debugger even with no editor attached.
-const displayArgs = process.platform === "darwin" && process.env.FL_SHOW_WINDOW !== "1"
-  ? ["--embedded", "--debug", "--ignore-error-breaks"]
-  : [];
+// On a Mac the game runs through tools/mac_hidden.py, which renders with no window.
+const GODOT = process.env.GODOT || "godot";
+const [command, ...hidden] = process.platform === "darwin" && process.env.FL_SHOW_WINDOW !== "1"
+  ? ["python3", `${ROOT}/tools/mac_hidden.py`, GODOT]
+  : [GODOT];
 
 function render(scene, renderer, resolution, { engine = [], sceneArgs = [], timeout = 120_000 } = {}) {
-  return promisify(execFile)(process.env.GODOT || "godot", [
-    ...displayArgs, "--path", ROOT, "--rendering-method", renderer, ...(renderer === "gl_compatibility" ? ["--render-thread", "safe"] : []), "--audio-driver", "Dummy",
+  return promisify(execFile)(command, [
+    ...hidden, "--path", ROOT, "--rendering-method", renderer, ...(renderer === "gl_compatibility" ? ["--render-thread", "safe"] : []), "--audio-driver", "Dummy",
     "--resolution", resolution, ...engine, `res://tests/fixtures/${scene}.tscn`, "--", ...sceneArgs,
   ], { timeout, env: { ...process.env, FL_CAPTURE_SIZE: resolution } });
 }

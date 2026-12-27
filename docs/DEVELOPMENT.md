@@ -184,8 +184,8 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`autoload/net.gd`](../scripts/autoload/net.gd) | ENet host/join, lobby, teams, start |
 | [`autoload/online.gd`](../scripts/autoload/online.gd) | Match listings, Find Match, STUN, hole punching and account access |
 | [`autoload/sfx.gd`](../scripts/autoload/sfx.gd) | Sound players, travel time, the mixer's buses; which sound each recipe makes |
-| [`audio/`](../scripts/audio/) | How each sound is synthesised: battle, interface and wildlife sounds |
-| [`autoload/music.gd`](../scripts/autoload/music.gd) | Synthesised instruments, sequencer, menu and battle scores and stings |
+| [`audio/`](../scripts/audio/) | How a sound with no recording in `assets/audio/sfx/` is synthesised: battle, interface and wildlife sounds |
+| [`autoload/music.gd`](../scripts/autoload/music.gd) | Plays the soundtrack: the menu theme, quiet and combat pieces that follow the fighting, victory and defeat |
 | [`test/test_run.gd`](../scripts/test/test_run.gd) | Sets exit code 1 on a script error or a failed check |
 | [`test/test_port.gd`](../scripts/test/test_port.gd) | Accepts commands from tests over a local socket (see [The test port](#the-test-port)) |
 | [`test/cam_test.gd`](../scripts/test/cam_test.gd), [`test/keys_test.gd`](../scripts/test/keys_test.gd) | The camera and key bindings driven end to end (--cam-test, --keys-test) |
@@ -237,6 +237,7 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`game/bots/bot_api.gd`](../scripts/game/bots/bot_api.gd) | Commands from external programs during a live battle |
 | [`game/bots/bot_view.gd`](../scripts/game/bots/bot_view.gd) | The battle information and orders available to a bot |
 | [`game/player/commander_body.gd`](../scripts/game/player/commander_body.gd) | Commander movement and rifle controls. See `commander_view.gd` for the camera, `pilot.gd` for leaving an aircraft and `game/combat/paradrop.gd` for the descent |
+| [`game/player/gunplay.gd`](../scripts/game/player/gunplay.gd) | How the rifle handles in the player's hands: rate of fire, aim time, recoil, hip-fire spread and what a round hits |
 | [`game/player/director.gd`](../scripts/game/player/director.gd) | Observer camera and time controls |
 | [`game/player/co_command.gd`](../scripts/game/player/co_command.gd) | Team-only sharing of views, cursors, selections, pings, sketches and planned orders |
 | [`game/rendering/bevel_mesh.gd`](../scripts/game/rendering/bevel_mesh.gd) | Chamfered boxes for models built from parts |
@@ -246,6 +247,7 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`game/fx/physics_fx.gd`](../scripts/game/fx/physics_fx.gd) | Client physics for trenches, ragdolls, debris and thrown props |
 | [`game/fx/fx.gd`](../scripts/game/fx/fx.gd) | Dispatches effect events from the server to `vfx.gd` and `gunfx.gd` |
 | [`game/fx/vfx.gd`](../scripts/game/fx/vfx.gd) | GPU particle explosions, smoke, flames, char, grass fires, decals, shockwaves and their shaders |
+| [`game/fx/filmed_blasts.gd`](../scripts/game/fx/filmed_blasts.gd) | Explosions on the ground and in water drawn from footage (`assets/blast_films`, cut by `tools/vfx/film_flipbooks.py`). Low effects, the browser and airbursts use `blast_flipbooks.gd` instead. `FL_NO_FILMS=1` turns the footage off, to compare |
 | [`game/fx/gunfx.gd`](../scripts/game/fx/gunfx.gd) | GPU rendering of tracers, muzzle flashes, impacts, sparks, grit and brass |
 | [`game/fx/smoke_shadow.gd`](../scripts/game/fx/smoke_shadow.gd) | Smoke and dust shadows projected along the sunlight direction |
 | [`game/weather/fog_view.gd`](../scripts/game/weather/fog_view.gd) | The fog of war drawn on the battlefield and the minimap (a sight map and a full-screen pass) |
@@ -254,6 +256,7 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`ui/hud/hud_objectives.gd`](../scripts/ui/hud/hud_objectives.gd) | A mission's objectives panel, clock and banners |
 | [`ui/field_manual.gd`](../scripts/ui/field_manual.gd) | Unit catalogue with stats and 3D previews |
 | [`ui/menu/curtain.gd`](../scripts/ui/menu/curtain.gd) | The title and loading screens |
+| [`ui/menu/mission_art.gd`](../scripts/ui/menu/mission_art.gd) | The pictures of the missions and countries (`assets/menu_art`), on the Missions panel and the loading screen. A new mission or country needs one, named after its key |
 | [`ui/stats/stats_panel.gd`](../scripts/ui/stats/stats_panel.gd) | After-action report. `stats_page.gd` draws the selected summary, commanders, units or timeline tab |
 | [`ui/hud/hud_coop.gd`](../scripts/ui/hud/hud_coop.gd) | Co-commanders on the battlefield and the Command Net in `hud_coop_roster.gd` |
 | [`ui/console/console.gd`](../scripts/ui/console/console.gd) | Console input, history and completion. `console_cmds.gd` handles commands and `perf_graph.gd` draws frame times |
@@ -425,6 +428,9 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --pilot-hold=throttle:1,steer:0.3,aim:1.2,fire        hold its controls so: throttle, steer, strafe, lift (-1..1), aim (the sight's bearing
                                                       off the hull's, radians to the left), pitch, and fire, fire2, missile, smoke, brake, hover
 --pilot-card                                          put the controls card (the help key's) up, in a vehicle or on foot
+--pilot=KIND --pilot-road=N --pilot-track=at:2,throttle:0/at:4,throttle:1,aim:0.4,pitch:-0.2
+                                                       (with --aivai --play) drive a new KIND along the map's Nth longest road,
+                                                       the hands and the look moving from mark to mark (footage from the seat)
 --drop=X,Z                                            the player's commander parachutes in over that spot (needs --play and a window: a headless
                                                       run drops him but has no view to put hands on him; --drop-after=SECONDS, default 1.5)
                                                       --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
@@ -615,12 +621,14 @@ FL_NEST_FLUSH=SECONDS (env)                           every bald eagle sitting o
 --menu-shot=menu.png --shot-at=6                      screenshot of the main menu (with --curtain --intro-at=0 at
                                                       1920x1080 it is the boot splash: save it as assets/splash.png
                                                       whenever the title or the map changes)
---sound-dump=DIR                                      every synthesised sound and music sample as a WAV in DIR, then quit
+--sound-dump=DIR                                      every sound as a WAV in DIR, then quit
                                                       (works --headless)
+FL_SYNTH_SOUNDS=1 (env)                               every effect synthesised instead of its recording (assets/audio/sfx),
+                                                      to compare the two
 --insignia-dump=web                                   every insignia as web/public/insignia/<id>.svg, and the catalog the
                                                       website reads as web/src/lib/insignia.json, then quit (--headless)
 --insignia-sheet=PATH [--px=96] [--only=r01,u07]      the whole collection of insignia (or those) on one image, then quit
-FL_DEBUG_MUSIC=1 (env)                                print the music's cue, battle heat and layer levels every 5 s
+FL_DEBUG_MUSIC=1 (env)                                print the music's cue, battle heat, mood and piece every 5 s
 ```
 
 To hear (or measure) the mix as a player does, record it: Godot's movie writer saves the game's audio with
@@ -643,21 +651,22 @@ cheapest that can show what you're checking:
 
 | kind | where | what it costs | for |
 | --- | --- | --- | --- |
-| unit test | `tests/unit/*.gd` | milliseconds: all of them run in one Godot | logic on its own classes: a `World` with no map, an `HNav` on a small grid, a flight model, a builder |
+| unit test | `tests/unit/*.gd` | milliseconds: hundreds of them run in one Godot | logic on its own classes: a `World` with no map, an `HNav` on a small grid, a flight model, a builder |
 | scene | a row in `tests/scenes-*.test.mjs` | a Godot of its own | what needs a loaded scenario, rendering, a server process or the real `main.gd` |
 | test-port test | `tests/*.test.mjs` | a game per file, a load per test | orders given as a commander would, and what the battle does with them |
 
 Run them all with `npm test` in `tests/`, with `GODOT` set to your Godot executable (`FL_TEST_VERBOSE=1` echoes
 the games' output). On Windows or Linux, build the native extension first, as CI does (`python tools/build_native.py`,
-then `--import`): without it the game runs its GDScript fallbacks (as on macOS and in a browser), which keep the rules
+then `--import`): without it the game runs its GDScript fallbacks where it still has them, which keep the rules
 but can tip a close fight the other way, so a scenario's counters can fall short of what CI saw. The first game each
 file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways by
 `tests/run.mjs`: shards of about equal length, by how long each file took last time (`tests/timings.json`), each
 starting its longest file first (`node run.mjs --shard=1/4` runs one quarter, `node run.mjs --plan=4` shows the split). A file
 that runs past four times its usual time (or five minutes) is taken to have hung: it's stopped, games and all, and
 its output so far printed under `TIMED OUT`, so the log names it; every two minutes a line says what's still running.
-When a file grows by a lot, or a new one arrives (counted as a middling one until then), refresh the times on a quiet
-machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a time, as on CI's four cores).
+When a file grows by a lot, or new ones arrive (each counted as a middling one until then), refresh the times from CI's
+own runs: `python3 .github/scripts/test_times.py` writes each file's median over the last passing runs on `main` (it needs
+`gh`, signed in). The times decide how long CI takes: with stale ones, one shard runs long after the others are done.
 
 Programs command sides of an ordinary battle through the game's bot API ([AI_BENCHMARK.md](AI_BENCHMARK.md)):
 `--aivai --bot-api=0 --bot-sides=0,1` opens a local socket (`BOTAPI listening 127.0.0.1:PORT`) on a battle that
@@ -688,21 +697,21 @@ func test_despawn_leaves_the_index() -> void:
 	w.free()
 ```
 
-`scripts/test/unit_runner.tscn` runs every one in a single Godot, each on a fresh instance of its file added to the
+`scripts/test/unit_runner.tscn` runs them many to a Godot, each on a fresh instance of its file added to the
 tree, so a test may add children and await frames. A test fails on any error while it runs: a failed `check`, `eq` or
 `near` (which name the test's own line, and carry on, so one run reports every check that failed), a failed `assert`,
 a `push_error`, or a script error. After each test the runner frees what it left at the root, resets
 `Engine.time_scale`, and puts back every global class's small static settings it changed (`MapDims`, `Nav.N`,
-`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own. The
-slow few files (`SLOW` in `tests/lib/unit.mjs`: every vehicle's materials, every gun's crew...) run in a second Godot,
-`tests/unit-slow.test.mjs`, beside the rest; a file that grows slow joins them (`--skip=` keeps it out of the first).
-Both run with the renderer on the main thread (`--render-thread safe`): headless, Godot's stand-in renderer keeps its
+`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own. It runs
+half the files, and `tests/unit-half.test.mjs` the other half in a Godot beside it (`HALVES` in `tests/lib/unit.mjs` deals
+them out by name). The slow few (`SLOW`: every vehicle's materials, every gun's crew...) run in a third,
+`tests/unit-slow.test.mjs`; a file that grows slow joins them. All three run with the renderer on the main thread (`--render-thread safe`): headless, Godot's stand-in renderer keeps its
 meshes in lists that two threads can't share, and with a render thread a test now and then lost a mesh or crashed.
-That turns building in slices off, so the files that check it (`SLICED`) run in a third Godot with the render thread
+That turns building in slices off, so the files that check it (`SLICED`) run in a fourth Godot with the render thread
 on, `tests/unit-sliced.test.mjs`:
 
 ```
-cd tests && node --test unit.test.mjs unit-slow.test.mjs unit-sliced.test.mjs   # all of them
+cd tests && node --test unit.test.mjs unit-half.test.mjs unit-slow.test.mjs unit-sliced.test.mjs   # all of them
 FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named (slow or not; SLICED: unit-sliced.test.mjs)
 FL_UNIT_GREP=corridor node --test unit.test.mjs         # the tests whose names have that in them
 godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=landform --grep=crater   # (straight)
@@ -1028,16 +1037,19 @@ with a higher `tag_name`). `--menu-update=0.1.2,ready` shows the notice for scre
 
 ### The browser build
 
-The Web preset exports the game to WebAssembly: `index.html` with the engine (`index.wasm`, about 40 MB) and the
-game (`index.pck`) beside it. It's the build without threads, so any static host serves it as it is, with no
+The Web preset exports the game to WebAssembly: `index.html` with the engine (`index.side.wasm`, about 36 MB, which
+the small `index.wasm` loads), the battle's sums (`frontline_sim.wasm`) and the game (`index.pck`) beside it. It's the build without threads, so any static host serves it as it is, with no
 cross-origin isolation headers. To try it, export it and serve the folder:
 
 ```
+python tools/build_native.py --web
 godot --headless --path . --export-release "Web" build/web/index.html
 python -m http.server 8000 --directory build/web
 ```
 
-then open `http://localhost:8000`. Exporting needs Godot's `web_nothreads_release.zip` template. Every release
+then open `http://localhost:8000`. Exporting needs Godot's `web_dlink_nothreads_release.zip` template, and
+the native extension built for the browser, as above: battles don't run without it. That needs Emscripten's `emcc`
+and `rustup` (`tools/build_native.py` says which versions, and `Dockerfile.web` shows a whole build). Every release
 attaches the export as `Frontline-web.zip`; the website on Railway is where it's to be played.
 
 The website's copy is split so that its Field Manual can show one model without downloading the battlefield:
@@ -1048,13 +1060,16 @@ See "Battle viewer" in [web/README.md](../web/README.md).
 
 What's different in a browser (`OS.has_feature("web")`):
 
+- **No `RenderingDevice`.** Godot leaves it and its `RD*` classes out of the web engine, and a script that names a
+  missing class doesn't compile, nor does any script that names *that* script. The compute passes and the ground cache
+  need them, so the game reaches those by path, through `GpuPasses`. `tests/browser-scripts.test.mjs` fails a script
+  that names one, and the Browser viewer check opens the built game in Chrome (`.github/scripts/browser_boot.mjs`).
 - **Alone only.** A browser can't open a port or send the UDP that ENet and the hole punching need, so a solo battle
   runs on an `OfflineMultiplayerPeer` (still as its own host), and the menu's multiplayer entries become a link to the
   desktop downloads. Accounts and the service record work: they're plain HTTPS to the matchmaker, which allows any
   origin.
 - **No updater and no `frontline://` links** (the page always serves the latest release).
-- **No worker threads:** the music renders a sample a frame instead of on a thread, and map generation blocks the
-  page while it runs (about 20 s, as long as on the desktop).
+- **No worker threads:** map generation blocks the page while it runs (about 20 s, as long as on the desktop).
 - **Settings** a browser can't use (the screen-space effects, the upscalers, window size, VSync) are hidden.
 - **Water quality starts at Medium** (High's extras cost little, but the browser is often a weaker machine); the
   water works the sun's glitter out per pixel itself, since the lighting there is per vertex.
@@ -1177,7 +1192,8 @@ launcher lowers it again). On Windows the hidden window lives on a desktop of it
 (CreateDesktop): the graphics card draws it as usual, but nothing appears on screen or in the taskbar and it never
 takes the focus or sees the keyboard and mouse. An off-screen `--position` can't do that (Godot pulls the window
 back onto a screen and focuses it), nor can `--wid` (the window shows for a second before it's parented). Linux
-uses `xvfb-run` when it's installed, macOS Godot's `--embedded`; `--window minimized` is the older fallback, a
+uses `xvfb-run` when it's installed, macOS Godot's `--embedded` through
+`tools/mac_hidden.py`, which stands in for the editor it expects; `--window minimized` is the older fallback, a
 minimized, unfocusable window that `--offscreen` moves off the desktop.
 
 `web` needs a project setting (`force_vertex_shading`) that has no command-line switch, so it runs from a shadow

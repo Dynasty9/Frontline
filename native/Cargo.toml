@@ -10,6 +10,11 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 godot = { version = "=0.5.5", default-features = false }
 
+[features]
+# the browser build's (tools/build_native.py --web): one thread, and Godot's
+# functions looked up as they're first called
+web = ["godot/experimental-wasm", "godot/experimental-wasm-nothreads", "godot/lazy-function-tables"]
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

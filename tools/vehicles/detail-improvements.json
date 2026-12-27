@@ -48,22 +48,6 @@
     ]
   },
   {
-    "assembly": "winch",
-    "apis": [
-      "VehicleEquipment.winch"
-    ],
-    "improvements": [
-      {
-        "id": 7,
-        "name": "Cable-retaining drum flanges"
-      },
-      {
-        "id": 8,
-        "name": "Motor and gearbox housings within the mount envelope"
-      }
-    ]
-  },
-  {
     "assembly": "sensor",
     "apis": [
       "VehicleEquipment.sensor"

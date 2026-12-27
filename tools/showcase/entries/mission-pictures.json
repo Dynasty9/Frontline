@@ -1,0 +1,34 @@
+{
+  "entry": "changelog/unreleased/mission-pictures.md",
+  "summary": "Ten mission pictures and five country pictures (assets/menu_art), shown at the head of the Missions panel and behind the loading screen's readout. They load on a worker, fade in when they arrive and are never waited for.",
+  "medium": "still",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1600x900",
+  "stage": "Off-screen game renders (tools/launch.py film) of the Missions panel on Kingpin and of Kingpin's loading screen (tests/fixtures/loading-screen.tscn), matched before/after",
+  "rationale": "The change is how two views look: the Missions panel and a loading screen. Each pair was recorded with the same command on main before the change and on this branch, at 1600x900, and saved as JPEG at quality 90. The map behind them is drawn afresh each launch, so its contours and tint differ between the two.",
+  "source_ref": "60f7c29724fac6f57ac067553a7b498a95861256",
+  "before_ref": "3ae7bc73b3e63f303784dc5c37a15827ea8b5317",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900, Apple M4 Pro",
+    "missions": "python3 tools/launch.py film --window minimized -- --menu-missions=kingpin --menu-shot=OUT.png --shot-at=6 --set=perf:0",
+    "loading": "python3 tools/launch.py film --window minimized --scene res://tests/fixtures/loading-screen.tscn -- PREFIX kingpin; the fixture was changed locally to skip the launcher's own switches, and on main the line that sets the picture was left out"
+  },
+  "sources": [
+    {
+      "file": "changelog/unreleased/mission-pictures/missions-before.jpg",
+      "sha256": "587bb197ea9e33d1fbe60774494b9948a2dca6cb922ea92148364ef04bcaa092"
+    },
+    {
+      "file": "changelog/unreleased/mission-pictures/missions-after.jpg",
+      "sha256": "5c08d436f79781efd7aa689bfd8156a29e5b87756a9e550bf263a7bc3c39f8fe"
+    },
+    {
+      "file": "changelog/unreleased/mission-pictures/loading-before.jpg",
+      "sha256": "06093744bdb6e946692453890555e64bf8516e806fb6a58f688dcf5e672b09cb"
+    },
+    {
+      "file": "changelog/unreleased/mission-pictures/loading-after.jpg",
+      "sha256": "adab4a129a4803840d6274d99affe1a6abf66417bab509aab521081121cf8ccd"
+    }
+  ],
+  "output": null
+}

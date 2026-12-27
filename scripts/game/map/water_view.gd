@@ -896,6 +896,7 @@ class Wake:
 	var last := Vector3.INF  # where the last sample was laid
 	var seen := 0.0
 	var hidden := false
+	var under := false  # no bow wave (see wake())
 
 	func _init() -> void:
 		var n := CAP * PER
@@ -932,13 +933,14 @@ class Wake:
 			c0[j * 4 + 3] = hb
 			c1[j * 2] = v
 			c1[j * 2 + 1] = k
+		var thrown := 1e7 if under else born
 		uvs[a] = Vector2(-1, born)
 		uvs[a + 1] = Vector2(0, born)
 		uvs[a + 2] = Vector2(1, born)
-		uvs[a + 3] = Vector2(-1, born)
-		uvs[a + 4] = Vector2(1, born)
-		uvs[a + 5] = Vector2(-1, born)
-		uvs[a + 6] = Vector2(1, born)
+		uvs[a + 3] = Vector2(-1, thrown)
+		uvs[a + 4] = Vector2(1, thrown)
+		uvs[a + 5] = Vector2(-1, thrown)
+		uvs[a + 6] = Vector2(1, thrown)
 
 	func commit() -> void:
 		var arr := []
@@ -955,12 +957,15 @@ class Wake:
 ## A boat under way, each frame: `key` her entity, her stern and bow on the
 ## water, her half-beam, speed (m/s) and how hard she's going (0-1).
 ## `shown`: false while she's hidden from us (her wake hides with her).
-func wake(key: int, stern: Vector3, bow: Vector3, half_beam: float, speed: float, k: float, shown: bool) -> void:
+## `under`: running below the surface, as a torpedo does: only the wash, no
+## waves thrown off a bow.
+func wake(key: int, stern: Vector3, bow: Vector3, half_beam: float, speed: float, k: float, shown: bool, under := false) -> void:
 	var wk: Wake = _wakes.get(key)
 	if wk == null:
 		if speed < 0.8 or not shown or deform_vp == null:
 			return
 		wk = Wake.new()
+		wk.under = under
 		wk.mi = MeshInstance2D.new()
 		wk.mi.mesh = wk.mesh
 		wk.mi.material = wake_mat

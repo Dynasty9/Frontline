@@ -166,6 +166,8 @@ func sim(dt: float) -> void:
 			var to2 := Defs.flat(who.position - position)
 			if to2.length() > 0.2:
 				rotation.y = lerp_angle(rotation.y, Defs.yaw_of(to2), 1.0 - exp(-dt * 4.0))
+	if not is_processing() and not _settled():
+		set_process(true)
 
 
 func _with() -> Soldier:
@@ -406,6 +408,8 @@ func read_state(b: StreamPeerBuffer) -> void:
 	net_yaw = get_ang(b)
 	st = b.get_u8()
 	spd = float(b.get_u8()) / 20.0
+	if not is_processing():
+		set_process(true)
 
 
 # --- view ---------------------------------------------------------------------------------
@@ -423,6 +427,32 @@ func _view_process(dt: float) -> void:
 	if not srv:
 		net_smooth(dt)
 	_pose(dt)
+	if _settled():
+		set_process(false)
+
+
+## Whether its pose has come to rest: standing or lying still with its head
+## where it wants it, and (on a client) arrived where the host last put it.
+## Then a frame would change nothing, so it stops being drawn anew each frame
+## until it moves again (the host wakes it in sim, a client in read_state).
+## Most of a battle's dogs and cats spend most of it like this.
+func _settled() -> bool:
+	if spd != 0.0 or _head != _head_down():
+		return false
+	if srv:
+		return true
+	if not position.is_equal_approx(net_pos) or absf(angle_difference(rotation.y, net_yaw)) > 0.0001:
+		return false
+	# (the last fraction of a millimetre the smoothing would creep over)
+	position = net_pos
+	rotation.y = net_yaw
+	return true
+
+
+## How far down it wants its head: down to eat, or to sniff about when it's
+## standing idle.
+func _head_down() -> float:
+	return 0.95 if st == ST_EAT or st == ST_MOURN else (0.35 if st == ST_IDLE else 0.0)
 
 
 ## Stride length (on the coyote's frame) and how far the legs swing, by gait.
@@ -443,9 +473,7 @@ func _pose(dt: float) -> void:
 	if v != 0.0:
 		_ph = fposmod(_ph + v * dt / (float(STRIDE[gait]) * float(SIZE[species])), 1.0)
 		amp = float(SWING[gait]) * clampf(v / 0.5, 0.0, 1.0)
-	# head down to eat, or to sniff about when it's standing idle
-	var down := 0.95 if st == ST_EAT or st == ST_MOURN else (0.35 if st == ST_IDLE else 0.0)
-	_head = move_toward(_head, down, dt * 1.5)
+	_head = move_toward(_head, _head_down(), dt * 1.5)
 	var c := Color(_ph, (3.0 + species) / 8.0, amp, gait * 2.0 + minf(_head, 0.99))
 	if c != _shown:
 		_shown = c

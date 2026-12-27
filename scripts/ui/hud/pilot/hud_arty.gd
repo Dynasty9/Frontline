@@ -154,7 +154,10 @@ func draw_hud(ci: CanvasItem, size: Vector2) -> void:
 		_fall_mark(ci)
 		draw_sight(ci, size)
 		part_heading(ci, size)
-	_laying(ci, part_console(ci, size, true))
+	if in_cab():
+		part_corner(ci, size)
+	else:
+		_laying(ci, part_console(ci, size, true))
 	_plan(ci, scope_at(size), scope_r(size))
 	var place := String(view.view_name())
 	match view.view_name():

@@ -1,0 +1,27 @@
+{
+  "entry": "changelog/unreleased/shell-bursts-throw-soil.md",
+  "summary": "Earth thrown up by a shell used to look like combed hair, and its dark smoke like a sticker on bright sand. Now lumps of soil fly up and break apart, and the smoke climbs out of dust the colour of the ground.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+) of the shelling scenario by day, seed 3, the same camera and moment before and after",
+  "rationale": "The fault is how the earth and smoke look in one view, so the same moment of the same barrage before and after shows it at a glance.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/shell-bursts-throw-soil/before.jpg",
+      "sha256": "6ba434eb1a514fcc2c4256f060f45192072737bf4c24cfd6db08819b1c5762a0"
+    },
+    {
+      "file": "changelog/unreleased/shell-bursts-throw-soil/after.jpg",
+      "sha256": "7e186c1f08abab4d5630a9f7f4736b48a07014439b4f92eaefa55faa52c491b0"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "--preset=cinematic --seed=3 --nohud --scenario=shelling --play --mood=day --focus=-2,-8 --zoom=46 --pitch=-38 --shot-at=25 --shots=3 --shot-every=0.5 (the third shot)",
+    "crop": "saved at 1600x1000, then rows 50 to 950 (1600x900), both alike",
+    "before": "6fca74aa1",
+    "after": "373bb1ed3 with this change"
+  }
+}

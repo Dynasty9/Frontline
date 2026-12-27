@@ -74,8 +74,8 @@ const RGBA16F := RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 ## The heat haze's sources: at most this many, each this many floats (three
 ## vec4s: centre and width; axis and stretch; strength, rise, cell, churn),
 ## after a header of the camera's two matrices and a vec4 (see HEAT_DECL).
-const HEAT_MAX := 48
-const HEAT_STRIDE := 12
+const HEAT_MAX := HeatHaze.MAX
+const HEAT_STRIDE := HeatHaze.STRIDE
 const HEAT_HEAD := 36
 
 # --- set by Atmosphere on the main thread ------------------------------------
@@ -89,7 +89,7 @@ var reset_adaptation := true
 var heat_haze := false
 var heat := PackedFloat32Array()  # this frame's sources, HEAT_STRIDE floats each (HeatHaze.gather)
 var heat_time := 0.0  # seconds the hot air has been rising (held still with Reduce motion)
-var heat_bend := 0.22  # how far the hottest air bends what's behind it (m, at the hot air)
+var heat_bend := 0.16  # how far the hottest air bends what's behind it (m, at the hot air)
 var motion_blur := false
 var blur_shutter := 0.5  # the share of a frame the shutter is open (1/60 s at 30 fps: a 180 degree shutter)
 var blur_camera := 0.0  # how much of the camera's own movement blurs (0 for none)

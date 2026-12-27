@@ -305,7 +305,7 @@ func _crosses_sheet(sheet: ArrayMesh, at: Vector3) -> bool:
 
 
 func _check_impact_and_pivot() -> void:
-	var pieces := VmCore._breakaway_skirt()
+	var pieces := VmAbrams._breakaway_skirt()
 	var center := Vector3(0, -0.39, -0.39)
 	assert(_crosses_sheet(pieces[1], center) and not _crosses_sheet(pieces[0], center))
 	assert(_crosses_sheet(pieces[0], center + Vector3.BACK * 0.2))

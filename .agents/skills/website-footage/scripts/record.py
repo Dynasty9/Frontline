@@ -48,6 +48,7 @@ sys.path.insert(0, str(HERE))
 from avi import Avi  # noqa: E402
 
 sys.path.insert(0, str(REPO / "tools"))
+import mac_hidden  # noqa: E402  (a render with no window on macOS)
 import machine_queue  # noqa: E402  (one render at a time on the whole machine, across sessions)
 
 # what the game needs to run; everything else in the repo stays behind
@@ -145,7 +146,7 @@ def record(godot: str, proj: Path, out: Path, name: str, take: dict, common: lis
     log = out / f"{name}.log"
     frames = take.get("frames")
     embedded = sys.platform == "darwin"
-    display = ["--embedded", "--debug", "--ignore-error-breaks"] if embedded else []
+    display = mac_hidden.args() if embedded else []
     cmd = [godot, *display, "--path", str(proj), "--write-movie", str(avi), "--fixed-fps", "30"]
     if frames is not None:
         cmd.extend(["--quit-after", str(frames)])

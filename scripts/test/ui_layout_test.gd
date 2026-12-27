@@ -18,8 +18,6 @@ func _ready() -> void:
 		if arg.begins_with("--ui-layout-shots="):
 			await _screenshots(arg.trim_prefix("--ui-layout-shots="))
 			Sfx._ensure()
-			while Music._task >= 0:
-				await get_tree().process_frame
 			TestRun.quit(get_tree())
 			return
 	await _run()
@@ -329,6 +327,12 @@ func _check_title_panels() -> void:
 	_check("operation opens under the join dialog", operation.visible and operation.get_index() < menu.dialog.get_index())
 	menu._open_missions()
 	_check("missions replace the operation", menu.ms_panel.visible and not operation.visible and not menu.acct_card.visible)
+	_check("the chosen mission is named over its picture", menu._ms_title.text == String(MissionList.find(menu._ms_key).title))
+	for m: Dictionary in MissionList.LIST:
+		if String(m.key) != "survey":
+			_check("mission %s has a picture" % m.key, ResourceLoader.exists(MissionArt.path_of({"mission": m.key})))
+	for biome in Biomes.ALL:
+		_check("country %s has a picture" % biome, ResourceLoader.exists(MissionArt.path_of({"biome": biome})))
 	menu._mission_coop()
 	_check("mission carries into host setup", menu.host_panel.visible and menu.host_panel._mission == menu._ms_key)
 	menu.host_panel.closed.emit()

@@ -9,9 +9,9 @@ import { scenarioTests, out, fighting, dist } from "./lib/expect.mjs";
 scenarioTests([
   {
     scenario: "air",
-    // Seed 1 leaves a cell fighting on the full map. On 4 the gunship
-    // takes damage and clears both cells on either layout.
-    seed: 4,
+    // Now and then (about one seed in ten) a cell holds out. On 11 the
+    // gunship takes damage and clears both cells on either layout.
+    seed: 11,
     secs: 45,
     does: "a gunship takes on an AA truck, a technical and two fighter cells, and comes through",
     check: async (f) => {

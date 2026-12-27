@@ -50,10 +50,10 @@ pub struct SightLines {
 
 /// A method of an engine class, looked up once by its name and its hash (the
 /// engine's API for 4.8, where intersect_ray_into is new).
-struct Bind(sys::GDExtensionMethodBindPtr);
+pub(crate) struct Bind(sys::GDExtensionMethodBindPtr);
 
 impl Bind {
-    fn of(class: &str, method: &str, hash: i64) -> Option<Bind> {
+    pub(crate) fn of(class: &str, method: &str, hash: i64) -> Option<Bind> {
         let c = StringName::from(class);
         let m = StringName::from(method);
         // SAFETY: the engine is up (a func of a registered class is running),
@@ -70,7 +70,7 @@ impl Bind {
     /// # Safety
     /// `on` must be a live object of the method's class, and `args` and `ret`
     /// must match the method's arguments and return in number and layout.
-    unsafe fn call(
+    pub(crate) unsafe fn call(
         &self,
         on: sys::GDExtensionObjectPtr,
         args: &[sys::GDExtensionConstTypePtr],

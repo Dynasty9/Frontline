@@ -71,6 +71,11 @@ async function starts(path, hex, what) {
   }
 }
 await starts("/game/index.wasm", "0061736d", "WASM binary");
+// The battle's sums are in a file of their own, and the engine's code then too.
+if ((await (await get("/game/index.html")).text()).includes("frontline_sim.wasm")) {
+  await starts("/game/index.side.wasm", "0061736d", "engine");
+  await starts("/game/frontline_sim.wasm", "0061736d", "battle simulation");
+}
 // A split viewer names its packs: the one a model's page fetches is there.
 if (manifest.packs)
   await starts("/game/vfx.pck", "47445043", "explosion pack");

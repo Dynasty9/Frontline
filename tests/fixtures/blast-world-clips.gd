@@ -133,9 +133,6 @@ func _ready() -> void:
 
 
 func _finish() -> void:
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	print("BLAST_WORLD_CLIP %s complete" % mode)
 	get_tree().quit(1 if capture_failed else 0)
 

@@ -55,7 +55,6 @@ func _ready() -> void:
 	check(after < -0.3, "Nearby terrain must render the crater, not a flat coarse grid")
 	check(absf(after - cpu_height) < 0.07, "Rendered crater must agree with terrain data")
 	print("GROUND_DEFORMATION failures=", failures, " before=", before, " after=", after, " cpu=", cpu_height)
-	if Music._task >= 0: WorkerThreadPool.wait_for_task_completion(Music._task)
 	get_tree().quit(1 if failures else 0)
 
 func height_pixel() -> float:

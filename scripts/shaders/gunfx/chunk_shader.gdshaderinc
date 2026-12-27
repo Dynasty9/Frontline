@@ -68,6 +68,6 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = COLOR.rgb;
-	ROUGHNESS = mix(0.95, 0.3, v_metal);
-	METALLIC = v_metal * 0.9;
+	ROUGHNESS = mix(0.95, 0.45, v_metal);
+	METALLIC = v_metal * 0.6;
 }

@@ -39,3 +39,10 @@ its shoulders blend into the meadow's own rutted-soil scan (assets/terrain).
 The baker also measures each packed photograph's average linear albedo in
 `material_means.tres`. Building materials use those values to preserve their
 preset and per-object colours while retaining photographed variation.
+
+`rubble_wall`, `field_stones`, `cast_concrete`, `painted_timber`, `tent_canvas`
+and `corrugated_sheet` are not photographs. They were painted for this game with
+Higgsfield (Nano Banana 3 for the colour, Seedream 5.5 for the stones' height
+maps) and packed by `tools/bake_painted_surfaces.py`, which makes them tile and
+works out their relief, roughness and average colour. The corrugated sheet's
+ridges are drawn by that script, twelve to a tile.

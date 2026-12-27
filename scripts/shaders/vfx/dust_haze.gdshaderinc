@@ -53,7 +53,7 @@ void fragment() {
 	float r = length(p * vec2(1.0, 1.15)) + (n1 - 0.5) * 0.45;
 	float a = 1.0 - smoothstep(0.15, 1.0, r);
 	a *= a;
-	a *= 0.7 + 0.45 * n2;
+	a *= 0.4 + 0.95 * n2;
 	// thicker low down, thinning to the top
 	a *= mix(1.0, 0.45, smoothstep(-0.7, 0.9, p.y));
 	a *= COLOR.a * body;

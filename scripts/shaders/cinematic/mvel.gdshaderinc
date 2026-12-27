@@ -35,7 +35,12 @@ void main() {
 	if (all(lessThan(abs(raw + 1.0), vec2(1e-3)))) {
 		own = vec2(0.0);
 	}
-	vec2 b = (own + cam * M.info.y) * M.info.x * P.size.xy * 0.5;
+	// Nothing is smeared further than it went across the picture: what travels
+	// with the camera (the cab round a driver, the car a camera follows) has the
+	// camera's whole movement as its own, and stands still in front of the eye.
+	vec2 seen = own + cam;
+	own *= min(1.0, length(seen) / max(length(own), 1e-6));
+	vec2 b = mix(own, seen, M.info.y) * M.info.x * P.size.xy * 0.5;
 	if (P.film.w > 6.5) {
 		// debug view 7: red the engine's movement less the camera's (~0 on still ground), green plus it
 		b = vec2(length(moved - cam), length(moved + cam)) * P.size.y;

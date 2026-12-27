@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/slow-frames-load-faster.md",
+  "summary": "Slow frames behind the loading screen each build more of the battle, so the load is shorter.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A shorter load: there is nothing to picture.",
+  "source_ref": "dines/project-thread-2kprm2",
+  "sources": [],
+  "output": null
+}

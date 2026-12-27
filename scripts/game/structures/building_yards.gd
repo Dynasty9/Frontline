@@ -19,16 +19,8 @@ const PADS := [Color(0.15, 0.32, 0.6), Color(0.2, 0.5, 0.25), Color(0.75, 0.2, 0
 ## A wheelie bin or two side by side, lids shut, handles to the back.
 static func bins(k: BuildingKit, count: int, col: Color) -> void:
 	for i in count:
-		var b := k.at_point(Vector3((float(i) - (count - 1) * 0.5) * 0.66, 0, 0))
-		b.part(BuildingKit.shape("wheelie_bin", func() -> Array:
-			return [
-				BuildingKit.piece(Vector3(0.56, 0.84, 0.66), Vector3(0, 0.5, 0), Vector3.ZERO, true),
-				BuildingKit.piece(Vector3(0.52, 0.06, 0.6), Vector3(0, 0.07, 0.02)),
-				BuildingKit.piece(Vector3(0.48, 0.05, 0.08), Vector3(0, 0.88, -0.36)),
-			]), "plain", Transform3D.IDENTITY, col)
-		b.plate(Vector3(0.6, 0.04, 0.72), Vector3(0, 0.94, 0.02), "plain", col.darkened(0.15), Vector3(0.04, 0, 0), true)
-		for sx: float in [-1.0, 1.0]:
-			b.cyl(0.1, 0.1, 0.05, Vector3(sx * 0.3, 0.1, -0.32), "rubber", null, Vector3(0, 0, PI * 0.5), 8, false)
+		k.model("res://assets/clutter/wheelie_bin.res", {"body": ["plain", col], "wheels": ["rubber", Color(0.07, 0.07, 0.07)]},
+			Transform3D(Basis.IDENTITY, Vector3((float(i) - (count - 1) * 0.5) * 0.66, 0, 0)))
 
 
 ## A woodpile `length` long against a wall (its back to -z): split logs stacked

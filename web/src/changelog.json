@@ -1,6 +1,674 @@
 {
   "releases": [
     {
+      "version": "2.9.4",
+      "tag": "v2.9.4",
+      "name": "Sit inside the vehicle you drive",
+      "date": "2026-12-26",
+      "summary": "The seat view now puts you in a real cab, with working dials, your own hands on the controls and a view that rocks with the vehicle. On foot, your hands change the magazine and the rifle kicks harder.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.9.4",
+      "pull_requests": [
+        1195,
+        1197,
+        1199,
+        1200,
+        1201,
+        1219,
+        1220,
+        1222,
+        1227,
+        1228,
+        1229,
+        1232,
+        1234,
+        1242,
+        1245,
+        1249,
+        1252,
+        1254,
+        1259,
+        1261,
+        1263,
+        1264,
+        1272,
+        1276,
+        1282,
+        1285,
+        1292,
+        1296,
+        1309
+      ],
+      "entries": [
+        {
+          "slug": "sit-inside-the-vehicle",
+          "title": "Sit inside the vehicle you drive",
+          "kind": "improved",
+          "summary": "The seat view now puts you in a real cab, with working dials, your own hands on the controls and a view that rocks with the vehicle. On foot, your hands change the magazine and the rifle kicks harder.",
+          "body": "- **Six interiors:** army trucks and armoured cars, civilian pickups, the tank driver's compartment, attack and\n  transport helicopters, and small boats. Look round and there are doors, pipes and side walls.\n- **Dials that work:** speed, revs, gear, fuel and warning lamps are on the dashboard. Helicopters have a flight screen,\n  and a radar or engine screen beside it.\n- **Hands on the controls:** they turn the wheel, pull the tiller or move the stick as you steer.\n- **You feel the vehicle:** the cab squats, leans and dives, the engine shakes it, your own gun knocks you back and shells\n  landing close slam into you. Turn off camera shake in Settings if you'd rather not.\n- **On foot:** you see your hand take the old magazine out and push the new one home, the rifle jumps in your shoulder\n  with each round, and it moves with your breath.\n- **Sharper up close:** in the seat and on foot, the sun's shadows near you are much finer, and depth of field no longer\n  blurs your hands and dials.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/sit-inside-the-vehicle/drive.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/sit-inside-the-vehicle/drive.jpg",
+              "caption": "Driving an army truck through a village from the seat: the dials follow the engine, your hands turn the wheel, and you can look round the cab."
+            }
+          ],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/sit-inside-the-vehicle/tank-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/sit-inside-the-vehicle/tank-after.jpg",
+              "caption": "In a tank's driver's seat. Before, there was no tank round you; now you sit in a modelled compartment with working dials."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/sit-inside-the-vehicle/helicopter-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/sit-inside-the-vehicle/helicopter-after.jpg",
+              "caption": "In an attack helicopter's cockpit. Before, there was no cockpit round you; now its screens show your heading, speed, height and radar."
+            }
+          ]
+        },
+        {
+          "slug": "your-rifle-goes-where-you-aim",
+          "title": "Your rifle snaps up, kicks and hits where you aim",
+          "kind": "improved",
+          "summary": "On foot, your rounds go exactly where the red dot is, head shots drop a man, and every shot answers at once: a layered bang, a kick that settles back, flying brass and a hit marker you can hear.",
+          "body": "- **Aimed rounds hit what they're pointed at.** Before, each of your shots was a roll of the dice even with the dot on\n  a man's chest. Now only the hip has a spread, and the crosshair shows exactly how wide it is.\n- **Head shots.** One in the head puts down an unhurt soldier at close range; the body takes about four.\n- **Recoil you can learn.** A burst climbs the same way each time. Pull down against it, or let go and the sight\n  settles back where it was.\n- **A quicker rifle.** The M4 fires 800 rounds a minute and the AKM 600. The sight is at your eye in a fifth of a\n  second, and a quick click always fires.\n- **New gun sounds.** Your own rifle has its own close, heavy sound with the action working and an echo when you stop,\n  and it no longer waits for the server.\n- **Hits you can feel.** A tick for a hit, a sharper one for the head, and a red cross for a kill.\n- **Real-looking fire and smoke.** Each round leaves a different burst of burning gas at the muzzle, and a thread of smoke\n  curls off it after a burst.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/your-rifle-goes-where-you-aim/firefight.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/your-rifle-goes-where-you-aim/firefight.jpg",
+              "caption": "A burst from the hip, then the sight comes up and four short bursts put men down through the red dot"
+            }
+          ]
+        },
+        {
+          "slug": "mission-pictures",
+          "title": "A picture for every mission and loading screen",
+          "kind": "new",
+          "summary": "Each mission now has its own scene across the top of the Missions panel and behind its loading screen. Other battles load over a view of the country you're about to fight in.",
+          "body": "- **Missions:** all eight missions, and both sides of Holdout, have a scene of their own: the raid on Kingpin's street\n  at night, the boats running in to Beachhead, the Mohawk with the Nyx on its sling.\n- **Loading screens:** the mission's scene fills the screen beside its briefing. Any other battle shows its country:\n  mountain valley, marshland, steppe, pine forest or desert.\n- The browser version keeps its plain loading screen, so there's nothing extra to download.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/mission-pictures/missions-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/mission-pictures/missions-after.jpg",
+              "caption": "The Missions panel: the chosen mission's scene and name now sit across the top."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/mission-pictures/loading-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/mission-pictures/loading-after.jpg",
+              "caption": "Kingpin's loading screen: the raid it's about, beside its briefing."
+            }
+          ]
+        },
+        {
+          "slug": "orchestral-soundtrack",
+          "title": "A new orchestral soundtrack",
+          "kind": "new",
+          "summary": "The menu has a new theme for piano, horn and strings, battles have quiet and combat music that follows the fighting, and victory and defeat each have a piece of their own.",
+          "body": "- **In the menu:** a slow theme that builds from piano and a solo horn to the full strings.\n- **In battle:** quiet, watchful music while little is happening, and drums, low strings and brass once the shooting\n  starts in earnest. It settles again when the fighting dies down.\n- **Room to breathe:** a long fight isn't scored at full strength from end to end, and in a lull the music rests and\n  leaves the battlefield to the wind.\n- **At the end:** a longer piece for victory and another for defeat.\n- Settings > Audio still has the music's volume and the switch for music in battle.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "battles-take-less-memory-again",
+          "title": "Battles take another 130 MB less memory",
+          "kind": "improved",
+          "summary": "On a 2 km map, the part of the game that runs a battle needs about 130 MB less memory to work out where men and vehicles can go.",
+          "body": "- Everybody goes the way they went before: the same maps are kept once, instead of twice.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "big-battles-take-less-memory",
+          "title": "Big battles take less memory",
+          "kind": "improved",
+          "summary": "The part of the game that runs a battle needs about 240 MB less memory on a 2 km map, and 320 MB less on a 3 km one.",
+          "body": "- Walls, houses, trees and wrecks stop rounds and block sight exactly as before; the computer just keeps track of\n  them more cheaply.\n- It no longer loads pictures of brick, bark and asphalt that only the part drawing the battle needs.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "bins-hydrants-and-wheelbarrows-like-the-real-things",
+          "title": "Bins, hydrants, prams and wheelbarrows look like the real things",
+          "kind": "improved",
+          "summary": "The things left about streets and farmyards are properly modelled now: wheelie bins with hinged lids, fire hydrants, litter bins, prams with a folding hood, wheelbarrows with a pressed steel tray, suitcases and duffel bags.",
+          "body": "- Colours still vary from street to street as before.\n- Together they take about as many triangles as before: hydrants and litter bins fewer, prams and wheelbarrows more.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/bins-hydrants-and-wheelbarrows-like-the-real-things/street-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/bins-hydrants-and-wheelbarrows-like-the-real-things/street-after.jpg",
+              "caption": "Wheelie bins, a fire hydrant and a litter bin."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/bins-hydrants-and-wheelbarrows-like-the-real-things/yard-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/bins-hydrants-and-wheelbarrows-like-the-real-things/yard-after.jpg",
+              "caption": "A pram, a wheelbarrow and luggage left in the street."
+            }
+          ]
+        },
+        {
+          "slug": "browser-music-arrives-as-it-plays",
+          "title": "The browser game loads sooner with the new music",
+          "kind": "improved",
+          "summary": "In a browser, each piece of the new soundtrack downloads when it first plays, instead of adding 13 MB to the wait before the game starts.",
+          "body": "- The menu's theme starts a moment after the menu appears, and a battle's pieces arrive as they're wanted.\n- If a piece doesn't arrive, the game carries on without it and asks for it again later.\n- Nothing changes in the downloaded game, which has the whole soundtrack already.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "ducks-and-garden-birds-with-real-plumage",
+          "title": "Ducks, garden birds and the perched eagle have real plumage",
+          "kind": "improved",
+          "summary": "Seen up close, birds now look like the real thing: mallard drakes and hens, sparrows, starlings, pigeons and sanderlings with every feather painted, and the bald eagle at its nest with a proper hooked bill and talons.",
+          "body": "- In the air they level out, tuck up their legs and beat their wings as before.\n- Far-off birds are drawn as before, so big flocks cost no more; a duck close by has about 600 more triangles, a perched\n  eagle about 270 fewer.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/ducks-and-garden-birds-with-real-plumage/mallards-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/ducks-and-garden-birds-with-real-plumage/mallards-after.jpg",
+              "caption": "A mallard drake and hen."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/ducks-and-garden-birds-with-real-plumage/garden-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/ducks-and-garden-birds-with-real-plumage/garden-after.jpg",
+              "caption": "A sparrow, a starling, a pigeon and a sanderling."
+            }
+          ]
+        },
+        {
+          "slug": "explosions-from-real-footage",
+          "title": "Explosions look like filmed ones",
+          "kind": "improved",
+          "summary": "Shells burst in a ball of fire that is swallowed by the column of earth they tear up, fuel goes up in a rolling fireball that chokes on its own black smoke, and rounds in the river throw up tall white water.",
+          "body": "- Heavy shells, mortar bombs and grenades each throw up their own shape of burst, and no two land quite alike.\n- The earth takes the colour of the ground: dark in mud, brown in fields, pale sand in the desert, white in snow.\n- Bursts are lit by the sun, moon and fires around them, stop at walls, and hold up from overhead as well as on foot.\n- Low effects and the browser version keep the earlier explosions.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/explosions-from-real-footage/clip.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/explosions-from-real-footage/clip-poster.jpg",
+              "caption": "A barrage at sunset: fire breaks through the earth each shell tears up, and older bursts hang and rain back down"
+            }
+          ]
+        },
+        {
+          "slug": "men-set-off-sooner-in-big-battles",
+          "title": "Men set off sooner when you order a whole army",
+          "kind": "improved",
+          "summary": "Send hundreds of men off at once and the last of them is on his way in about a third of a second, down from two thirds, and working out their routes no longer makes the battle stumble.",
+          "body": "- Routes are worked out in between, on parts of the processor that had nothing to do.\n- Nobody goes a different way for it: the routes are the ones they were.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "modelled-mortar-and-missile-launchers",
+          "title": "Mortars and missile launchers look like the real weapons",
+          "kind": "improved",
+          "summary": "The mortar in its pit, the Javelin and the recoilless gun at anti-tank posts are properly modelled now, with their sights, handwheels, grips and tripods.",
+          "body": "- **Mortar:** a finned tube on a ribbed baseplate, with its bipod, elevating screw and sight. The crew's hands still meet it where they did.\n- **Javelin:** the launch tube with foam end caps and the sight unit clamped to its side, standing on a tripod behind the bags.\n- **SPG-9:** the long barrel, the flared nozzle and the optical sight on three legs.\n- They get lighter with distance by themselves and cost no draw call of their own.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/modelled-mortar-and-missile-launchers/weapons-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/modelled-mortar-and-missile-launchers/weapons-after.jpg",
+              "caption": "The mortar, the Javelin and the SPG-9 recoilless gun, before and after."
+            }
+          ]
+        },
+        {
+          "slug": "no-freeze-from-landing-boats-on-big-maps",
+          "title": "No more freezes late in battles on big maps with water",
+          "kind": "improved",
+          "summary": "Late in a battle on a big map, the game froze for up to a sixteenth of a second every half minute or so while the AI picked squads for its landing boat to take on a raid. Now it rules out squads nowhere near the boat's water at once, and the freeze is gone.",
+          "body": "- The AI picks the same squads for its raids, and the battle plays out exactly as before.\n- On a 4 km battle the worst moment from twenty minutes on went from 62 to 66 ms down to 22 ms, with none over 33 ms.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "no-stall-when-a-player-joins",
+          "title": "No stall when a player joins your battle",
+          "kind": "improved",
+          "summary": "When someone joined a battle you were hosting, your game stopped for a tenth of a second while it wrote up the battlefield to send them. Now the buildings, trees and walls are written up a few at a time over the frames before, so the hitch is less than half as long.",
+          "body": "- The joining player gets the battlefield as it stands when it's sent, exactly as before: anything changed meanwhile is written up again.\n- On a 1 km battle the host's worst frame as a player joined went from 107 to 129 ms down to 40 to 50 ms.\n- Battles you play on your own load just as before.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "photographed-rooms-behind-windows",
+          "title": "Real-looking rooms behind house and shop windows",
+          "kind": "improved",
+          "summary": "The rooms you see through windows look like real rooms now: worn wallpaper, scuffed floorboards, upholstered chairs, cluttered shop shelves and rubble in bombed-out rooms, lamp-lit at night, in place of plain blocky furniture.",
+          "body": "- **Every room was repainted:** sitting rooms, kitchens, bedrooms, dining rooms, a study, a nursery, two rooms the\n  war has been through, a grocer's and a general store, each by day and at night.\n- **Sharper up close:** the rooms are drawn at twice the detail, so they hold up when you look in from the street on\n  foot.\n- Windows still pick their room, mirror it and tint it as before, so neighbouring windows differ, and the rooms keep\n  their depth as you walk past.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/photographed-rooms-behind-windows/close-day-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/photographed-rooms-behind-windows/close-day-after.jpg",
+              "caption": "A cottage's windows by day. Before, each room was built of flat blocks; now each looks like a photograph of a lived-in room, with the same walls and furniture in the same places."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/photographed-rooms-behind-windows/close-night-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/photographed-rooms-behind-windows/close-night-after.jpg",
+              "caption": "At night: rooms lit only by their own lamps, warm pools of light and dark corners, instead of evenly lit boxes."
+            }
+          ]
+        },
+        {
+          "slug": "rebuilt-armoured-cars",
+          "title": "Armoured cars look like the real thing",
+          "kind": "improved",
+          "summary": "The Humvee, JLTV, Hunter, Ifrit, Strider and Tigr have new bodies: thick doors on heavy hinges, bolted window frames, real grilles, lamps and tow hooks, and cargo beds, all in their army's camouflage.",
+          "body": "- **New bodies** for the Humvee, JLTV, Hunter, Ifrit, Strider and Tigr, with every gun and sensor mast they carry.\n- **Seats behind the glass** in the Humvee, JLTV and Tigr, and small thick armoured panes on the others.\n- **Lighter at a distance:** each body has four simpler versions the game steps down through as it gets smaller on\n  screen.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-armoured-cars/front-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-armoured-cars/front-after.jpg",
+              "caption": "The six armoured cars side by side, before and after."
+            }
+          ]
+        },
+        {
+          "slug": "rebuilt-army-trucks",
+          "title": "Army trucks have real cabs",
+          "kind": "improved",
+          "summary": "The supply trucks of every army have new cabs: pressed doors and bonnets, proper grilles and lamps, bumpers with tow hooks, and seats and a dash behind clear windows, all in their army's camouflage.",
+          "body": "- **New cabs** for the supply truck, the FIA lorry, the HEMTT, the Tempest and the Zamak, on every version that\n  carries troops, cargo, ammunition, fuel, a workshop or a launcher.\n- **Camouflage that follows the shape:** the cabs wear the same pattern as the bed behind them.\n- **Lighter at a distance:** each cab has four simpler versions the game steps down through as it gets smaller on\n  screen.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-army-trucks/front-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-army-trucks/front-after.jpg",
+              "caption": "The HEMTT, the Tempest and the Zamak side by side. Before, boxes with flat fronts; now cabs with shaped panels, lamps, grilles and seats behind the glass."
+            }
+          ]
+        },
+        {
+          "slug": "rebuilt-cars-and-vans",
+          "title": "Cars, vans and pickups look like real ones",
+          "kind": "improved",
+          "summary": "The cars, vans and small trucks in towns and in the field have new bodies: pressed panels, proper lamps and grilles, seats and a dash behind clear windows, and dust along the sills. Streets now mix hatchbacks, saloons and estates.",
+          "body": "- **New bodies** for the hatchback and its rally version, the SUV, the pickup with its gun, recoilless and repair\n  versions, the off-roader with its hard top or an open gun mount, and the minibus, ambulance and works van.\n- **Parked cars vary more:** a small family car is now a hatchback, a saloon or an estate.\n- **Lighter at a distance:** each body has four simpler versions the game steps down through as it gets smaller on\n  screen, so close-ups gain detail without crowded towns costing more.\n- They still come in every colour, get wet in rain, gather snow, and burn out when they're wrecked.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-cars-and-vans/street-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-cars-and-vans/street-after.jpg",
+              "caption": "A hatchback, an SUV and a pickup in the same places. Before, flat sides and grey windows; now rounded panels, real lamps and seats behind clear glass."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-cars-and-vans/field-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-cars-and-vans/field-after.jpg",
+              "caption": "The ambulance, the off-roader and the pickup with a heavy machine gun, before and after."
+            }
+          ]
+        },
+        {
+          "slug": "rebuilt-gun-pickups",
+          "title": "The Rebels' gun pickups look like real trucks",
+          "kind": "improved",
+          "summary": "The gun pickup and the anti-aircraft pickup have a new body: rounded panels, a cab with seats and a dash behind clear windows, a ribbed bed, and paint that chips and rusts where a worn truck's would. It has as many triangles as the old one.",
+          "body": "- Trucks still come in different colours. Some have a rear door in grey primer and some have sand brushed over their\n  paint.\n- Dust climbs the sills and arches. Rain soaks the bodywork and snow settles on the roof and bonnet, as on other\n  vehicles.\n- The wrecks keep the new body too, burnt out over its own paint.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-gun-pickups/front-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-gun-pickups/front-after.jpg",
+              "caption": "The gun pickup from the front. Before, flat sides and grey windows; now rounded, dusty panels, a proper grille and lamps, and seats behind clear glass."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-gun-pickups/rear-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-gun-pickups/rear-after.jpg",
+              "caption": "From behind: the bed has a ribbed floor and wheel tubs, and its tailgate, tail lights and step bumper look like the real thing."
+            }
+          ]
+        },
+        {
+          "slug": "rebuilt-helicopters",
+          "title": "Helicopters look like the real thing",
+          "kind": "improved",
+          "summary": "Eight helicopters, the BTR-80, the tractor and the quad bike have new bodies: riveted panels, engine intakes and exhausts, framed windscreens with the crew behind them, and paint that follows the shape.",
+          "body": "- **New bodies** for the Black Hawk, the attack helicopter, the Ghost Hawk, the Huron, the Mohawk, the Hellcat, the\n  Orca and the Hummingbird with its armed and civilian versions.\n- **On the ground:** the BTR-80 on its eight wheels, the farm tractor with its glazed cab, and the quad bike.\n- **Lighter at a distance:** each body has three or four simpler versions the game steps down through as it gets\n  smaller on screen, and thin parts such as tail booms and fins keep their shape in all of them.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-helicopters/front-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-helicopters/front-after.jpg",
+              "caption": "The Huron, with the Hummingbird behind it, before and after."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-helicopters/ground-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rebuilt-helicopters/ground-after.jpg",
+              "caption": "The BTR-80, the tractor and the quad bike, before and after."
+            }
+          ]
+        },
+        {
+          "slug": "repainted-walls-and-roofs",
+          "title": "Stone, concrete and tin look like the real thing",
+          "kind": "improved",
+          "summary": "Stone walls, concrete, tin roofs, painted boards and tent canvas have new surfaces, with real stones, ridges and wear in place of drawn patterns.",
+          "body": "- **Stone:** field walls are built of rounded fieldstones, and churches and stone houses of coursed blocks.\n- **Concrete:** walls and barriers show the marks of the boards they were cast against instead of a speckle.\n- **Tin:** roofs have ridges that run down the slope, with rust bleeding from the laps.\n- **Timber and canvas:** painted boards and tents have grain and weave you can see up close.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/repainted-walls-and-roofs/walls-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/repainted-walls-and-roofs/walls-after.jpg",
+              "caption": "A field wall, a security wall and the church, before and after."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/repainted-walls-and-roofs/roofs-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/repainted-walls-and-roofs/roofs-after.jpg",
+              "caption": "The watchtower, the barracks and the dock shed, before and after."
+            }
+          ]
+        },
+        {
+          "slug": "rifles-and-machine-guns-modelled-on-the-real-weapons",
+          "title": "Rifles, machine guns and launchers modelled on the real weapons",
+          "kind": "improved",
+          "summary": "Soldiers carry properly modelled weapons now: carbines with their optics and curved magazines, AK rifles with wooden furniture, belt-fed machine guns, sniper rifles, and rocket launchers with a warhead at the front.",
+          "body": "- **Coalition:** the M4 carbine and its short version, the M249 and M240 machine guns, the M2010 sniper rifle and the AT4.\n- **Rebels:** the AKM, the PKM machine gun, the SVD sniper rifle and the RPG-7.\n- Your own rifle in first person is the new model too.\n- A soldier up close has 1 to 11% more triangles than before; further away the guns get lighter by themselves, and they\n  still cost no draw call of their own.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rifles-and-machine-guns-modelled-on-the-real-weapons/pkm-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rifles-and-machine-guns-modelled-on-the-real-weapons/pkm-after.jpg",
+              "caption": "A Rebel machine gunner with the PKM: belt box, bipod, carrying handle and skeleton stock."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rifles-and-machine-guns-modelled-on-the-real-weapons/rpg-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/rifles-and-machine-guns-modelled-on-the-real-weapons/rpg-after.jpg",
+              "caption": "An RPG-7 slung on a Rebel soldier, with its flared breech, sight and warhead, and an AKM in his hands."
+            }
+          ]
+        },
+        {
+          "slug": "shell-bursts-throw-soil",
+          "title": "Shells throw up lumps of soil, and their smoke rises out of the dust",
+          "kind": "improved",
+          "summary": "Earth thrown up by a shell used to look like combed hair, and its dark smoke like a sticker on bright sand. Now lumps of soil fly up and break apart, and the smoke climbs out of dust the colour of the ground.",
+          "body": "- The lumps are lit from above and thin out as the earth falls back.\n- Dust from grass and dry ground is browner and less bright. Mud, rubble, roads and snow keep their own colours.\n- When the dust settles before a big shell's smoke has gone, the smoke still reaches down to the crater.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/shell-bursts-throw-soil/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/shell-bursts-throw-soil/after.jpg",
+              "caption": "The same barrage: hanging strands and smoke stuck on pale discs before, flying soil and smoke rising from brown dust now."
+            }
+          ]
+        },
+        {
+          "slug": "slow-frames-load-faster",
+          "title": "Battles load faster when the graphics card is busy",
+          "kind": "improved",
+          "summary": "Where frames are slow to draw behind the loading screen, more of the battle is now built in each one, so the load takes fewer of them.",
+          "body": "- The last part of the load, preparing the grass and the terrain lighting, no longer goes a sliver at a time.\n- The loading screen still waits for the whole battle.\n- On a computer that draws quickly, loading takes about as long as before.\n- If some of the game's files are missing or out of date, starting a battle takes you back to the menu and says so,\n  where the loading screen used to stay up for good.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "title-map",
+          "title": "A smoother title screen",
+          "kind": "improved",
+          "summary": "The opening map draws once instead of twice while it covers the menu, leaving more time for each frame on slower graphics hardware.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "base-masts-stand-on-the-ground",
+          "title": "Base masts, flags and beach weed look real",
+          "kind": "fixed",
+          "summary": "The white blocks that hung in the air beside a base's radio mast are gone, flags are folded cloth instead of flat boards, and the weed along a beach lies in clumps instead of a pattern of dots.",
+          "body": "- The square black shadows those blocks threw on the ground are gone too.\n- Flags on bases, towns, barracks, factories and depots now all fly downwind.\n- The grass down the middle of dirt tracks grows in patches instead of a pattern of dots.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/base-masts-stand-on-the-ground/base-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/base-masts-stand-on-the-ground/base-after.jpg",
+              "caption": "The mast's wires ended at white blocks floating beside the base; now they run to pickets in the ground, and the flag is cloth."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/base-masts-stand-on-the-ground/beach-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/base-masts-stand-on-the-ground/beach-after.jpg",
+              "caption": "The weed left by the tide was a band of hard dots; now it lies in uneven clumps."
+            }
+          ]
+        },
+        {
+          "slug": "camouflage-nets-hold-together",
+          "title": "Camouflage nets hang in one piece",
+          "kind": "fixed",
+          "summary": "Scraps of a base's camouflage net no longer hang in the air beside it. The net's edge is torn and uneven all the way round, and so is the shadow under it.",
+          "body": "- Camouflage nets over dug-in positions get the same edge.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/camouflage-nets-hold-together/net-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/camouflage-nets-hold-together/net-after.jpg",
+              "caption": "Pieces of the net hung loose below its edge on bare cords; now the whole edge is ragged and joined up."
+            }
+          ]
+        },
+        {
+          "slug": "even-convoy-dust-and-landed-parachutes",
+          "title": "Convoy dust, landed parachutes and burning houses look right",
+          "kind": "fixed",
+          "summary": "Convoys trail one long bank of dust, a landed parachute lies crumpled clear of the jumper, and the walls of a burning house no longer wobble like jelly.",
+          "body": "- While you hang under a parachute, its lines no longer cross your view as thick white bars.\n- Spent cases are smaller and brass coloured instead of bright orange, and bullet marks on walls differ from one another.\n- Soldiers in blue no longer glow in evening light, and a man standing behind a squadmate no longer shows bright patches through him.\n- Trucks and tanks in plain view no longer show blue marks through their own bodywork.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/even-convoy-dust-and-landed-parachutes/convoy-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/even-convoy-dust-and-landed-parachutes/convoy-after.jpg",
+              "caption": "A convoy's dust broke up into glowing balls, with pale discs on the road; now it hangs as one bank."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/even-convoy-dust-and-landed-parachutes/canopy-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/even-convoy-dust-and-landed-parachutes/canopy-after.jpg",
+              "caption": "A landed parachute lay across the street like a lid; now it lies in a smaller crumpled heap."
+            }
+          ]
+        },
+        {
+          "slug": "no-grass-through-bridges",
+          "title": "Bridges, farm roads and the screen's edge are tidied up",
+          "kind": "fixed",
+          "summary": "Grass and reeds no longer come up through bridge decks, farm fences and power poles stay off the road, and burnt-out vehicles no longer sit among glowing balls of smoke.",
+          "body": "- When fuel spilt round a burnt-out vehicle stops burning, its smoke thins away. It used to turn at once into thick pale balls lit orange by a fire that was out.\n- At the best graphics settings, the dark specks in the grass down the side of the screen are gone as the camera moves.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/no-grass-through-bridges/bridge-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/no-grass-through-bridges/bridge-after.jpg",
+              "caption": "The last planks of the bridge were under the bank's grass, with reeds growing through the deck; now it's clear from bank to bank."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/no-grass-through-bridges/farm-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/no-grass-through-bridges/farm-after.jpg",
+              "caption": "The farm's fence and one of its poles stood on the road; now both stand beside it."
+            }
+          ]
+        },
+        {
+          "slug": "no-straight-edges-in-snow-and-sky",
+          "title": "Snowy crossroads and clouds lose their straight edges",
+          "kind": "fixed",
+          "summary": "In snow, town crossroads were a flat pale square dropped on the road. They are now ploughed like the streets that meet there, with wheel tracks running across and snow banks curving round the corners. Clouds no longer stop at a tall straight wall where one kind of cloud meets another.",
+          "body": "- Zebra crossings and parking bay lines on snowy streets are worn by the same wheel tracks as the road under them.\n- There is more open blue sky between flat cloud and heaped cloud than before. Rain skies stay closed.\n- A few clouds can still show a steep side.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/no-straight-edges-in-snow-and-sky/crossroads-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/no-straight-edges-in-snow-and-sky/crossroads-after.jpg",
+              "caption": "The pale square in the middle of the crossroads is gone, and the wheel tracks run on across it."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/no-straight-edges-in-snow-and-sky/clouds-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/no-straight-edges-in-snow-and-sky/clouds-after.jpg",
+              "caption": "The big cloud left of centre ended in a straight wall and now ends in a rounded, lumpy edge."
+            }
+          ]
+        },
+        {
+          "slug": "nuke-torpedo-wakes-and-fords",
+          "title": "Nuclear strikes, torpedoes and stone fords look right",
+          "kind": "fixed",
+          "summary": "A nuclear strike burns the ground black in the middle and fades out into the grass, a torpedo leaves a streak of white water instead of a row of dots, and stone fords stand clear of the water, laid with broken rock like the river banks.",
+          "body": "- The ground right under a nuclear burst burns too, instead of staying green.\n- The stem of the mushroom cloud no longer ends in a flat disc on the ground.\n- A finished stone ford stands clear of the river instead of lying under it, and vehicles and men cross on top of it. No loose white shards lie on the grass beside it.\n- Rockets and missiles light up their own smoke again.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/nuke-torpedo-wakes-and-fords/nuke-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/nuke-torpedo-wakes-and-fords/nuke-after.jpg",
+              "caption": "The burnt ground ended at a hard black edge and the thin dust was striped with lines; now both fade out softly."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/nuke-torpedo-wakes-and-fords/wake-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/nuke-torpedo-wakes-and-fords/wake-after.jpg",
+              "caption": "Torpedoes left evenly spaced white dots and a boat's bow wave; now they leave a streak of bubbles."
+            }
+          ]
+        },
+        {
+          "slug": "play-in-the-browser-again",
+          "title": "Frontline plays in the browser again",
+          "kind": "fixed",
+          "summary": "The browser game and the website's 3D models had stopped loading. Both are back, and battles in a browser now run on the same fast simulation as the desktop game.",
+          "body": "- **The browser game starts again.** It had been stuck on an empty screen before the menu appeared.\n- **The Field Manual's 3D models are back** on the website.\n- **Battles use the desktop game's simulation code**, built for browsers, so a browser has less work to do each moment.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "thin-lines-stay-whole",
+          "title": "Distant tracers and parachute lines are whole, not dotted",
+          "kind": "fixed",
+          "summary": "Seen from the battle camera, tracers, sparks and the lines of a parachute or a flare no longer break up into rows of dots.",
+          "body": "- Rain and snow far off keep their width too, so they no longer flicker between pixels.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/thin-lines-stay-whole/tracers-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/thin-lines-stay-whole/tracers-after.jpg",
+              "caption": "A far tracer was a row of dots; now it is one thin line."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/thin-lines-stay-whole/lines-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/thin-lines-stay-whole/lines-after.jpg",
+              "caption": "Parachute lines were dashed with gaps; now they run whole down to the man."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.9.3",
+      "tag": "v2.9.3",
+      "name": "New sound effects across the battlefield",
+      "date": "2026-12-25",
+      "summary": "Gunfire, shells, bullet strikes, aircraft, weather, footsteps and wildlife all sound new and far less like a synthesiser: 95 sounds replaced.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.9.3",
+      "pull_requests": [
+        1189,
+        1196,
+        1203
+      ],
+      "entries": [
+        {
+          "slug": "new-sound-effects",
+          "title": "New sound effects across the battlefield",
+          "kind": "improved",
+          "summary": "Gunfire, shells, bullet strikes, aircraft, weather, footsteps and wildlife all sound new and far less like a synthesiser: 95 sounds replaced.",
+          "body": "- Each weapon has its own report with an echo behind it, from pistols and rifles to tank guns and the A-10's cannon.\n- Shells rush in and are loudest just before they land.\n- The battle beyond the horizon is heard as distant guns rolling off the hills.\n- Wind, rain, fire, helicopters and drones have longer loops, so they repeat far less often.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "no-black-picture-close-up",
+          "title": "No more black screen when a battle starts zoomed in",
+          "kind": "fixed",
+          "summary": "On Cinematic, a battle that began with the camera zoomed in close could show nothing but black behind the interface for as long as it lasted. It now shows the battlefield from the first frame.",
+          "body": "- It happened with **Mountain reflections** turned on, which only Cinematic does by itself. Whether it struck depended\n  on the map and on where the camera started.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.3/no-black-picture-close-up/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.3/no-black-picture-close-up/after.jpg",
+              "caption": "The same battle started zoomed in: black before, the battlefield now."
+            }
+          ]
+        },
+        {
+          "slug": "no-crash-laying-out-rivers",
+          "title": "No more rare crash while a battle's rivers are laid out",
+          "kind": "fixed",
+          "summary": "Now and then the game could crash while a battle was loading, as it cut the rivers, ponds and coast into the ground. That can no longer happen.",
+          "body": "- The crash came while the banks were being shaped, most often when joining a battle with water on the map, and only\n  once in a long while.\n- The ground comes out exactly as before.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        }
+      ]
+    },
+    {
       "version": "2.9.2",
       "tag": "v2.9.2",
       "name": "Deer, coyotes, bears and hares stand on real jointed legs",

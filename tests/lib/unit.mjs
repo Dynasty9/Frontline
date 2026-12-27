@@ -2,18 +2,29 @@
 // tests: one Godot runs a set of the files, and each test it reports shows
 // up here as a test of its own, with the errors that failed it.
 //
-// They're split between two Godots, unit.test.mjs and unit-slow.test.mjs, so
-// the slow few (building every vehicle's materials, crewing every gun) run
-// beside the rest rather than after them. A file that grows slow joins SLOW.
+// They're split between four Godots, so that they run side by side and no one
+// of them holds CI up: every other file (HALVES) in unit.test.mjs and
+// unit-half.test.mjs, and the slow few (building every vehicle's materials,
+// crewing every gun) in unit-slow.test.mjs. A file that grows slow joins SLOW.
 // The few that check building in slices on a thread of its own (SLICED) run
-// in a third, unit-sliced.test.mjs, with the render thread left on: the
+// in the fourth, unit-sliced.test.mjs, with the render thread left on: the
 // others run with the renderer on the main thread, where slicing is off.
 
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { run } from "./scene.mjs";
 
 export const SLOW = ["vehicle_materials", "gun_crews", "model_lod"];
 export const SLICED = ["vehicle_stock", "client_loading", "decor_box_grid", "sliced_packing", "sliced_bases", "vehicles_ahead"];
+
+/** The rest, dealt out by name to two Godots: a new file lands in one or the other by itself. */
+export const HALVES = [[], []];
+readdirSync(new URL("../unit/", import.meta.url))
+  .filter((f) => f.endsWith(".gd"))
+  .map((f) => f.slice(0, -3))
+  .filter((f) => !SLOW.includes(f) && !SLICED.includes(f))
+  .sort()
+  .forEach((f, i) => HALVES[i % 2].push(f));
 
 /** FL_UNIT's files (unset: null) that `pick` keeps. */
 export function named(pick) {

@@ -115,7 +115,7 @@ var sky_mat: ShaderMaterial
 var _photo_sky: ShaderMaterial
 var ground_mat: ShaderMaterial
 ## the ground's colour baked round the camera (Forward+): null where it's worked out every frame
-var ground_cache: GroundCache
+var ground_cache: Node3D  # GroundCache, where it runs (GpuPasses)
 var post_layer: CanvasLayer
 var post_rect: ColorRect
 var cam_attr: CameraAttributesPractical
@@ -390,7 +390,7 @@ func _apply_sky() -> void:
 		var shader := Shader.new()
 		shader.code = PHOTO_SKY_SHADER
 		_photo_sky.shader = shader
-		_photo_sky.set_shader_parameter("panorama", PANORAMA)
+		_photo_sky.set_shader_parameter("panorama", Pictures.of(PANORAMA))
 	_photo_sky.set_shader_parameter("rotation", photo_rotation(float(_d.elev), float(_d.azim)))
 	env.sky.sky_material = _photo_sky
 	_apply_vclouds()  # (none in the photograph: the others' go)
@@ -884,8 +884,8 @@ func ground_shadow_trial(on: bool) -> void:
 func _build_ground(staged := false) -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground_mat = ShaderMaterial.new()
-	var cached := GroundCache.usable()
-	ground_mat.shader = CloudShadow.make(GroundCache.with_defines(ground_source(), GroundCache.defines()) if cached else ground_source(), GROUND_FLAGS)
+	var cache := GpuPasses.ground_cache()
+	ground_mat.shader = CloudShadow.make(cache.with_defines(ground_source(), cache.defines()) if cache else ground_source(), GROUND_FLAGS)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
 	ground_mat.set_shader_parameter("biome_tex", biome_tex)
 	ground_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -893,7 +893,7 @@ func _build_ground(staged := false) -> void:
 	var materials := terrain_materials()
 	ground_mat.set_shader_parameter("material_colors", materials[0])
 	ground_mat.set_shader_parameter("material_surfaces", materials[1])
-	ground_mat.set_shader_parameter("meadow_grass", preload("res://assets/town/leafy_grass_color.jpg"))
+	ground_mat.set_shader_parameter("meadow_grass", Pictures.of("res://assets/town/leafy_grass_color.jpg"))
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
@@ -916,11 +916,11 @@ func _build_ground(staged := false) -> void:
 	deform_tex = _deform_tiles.texture
 	_deform_tiles.uploaded.connect(_deform_uploaded)
 	ground_mat.set_shader_parameter("deform_tex", deform_tex)
-	if cached:
-		ground_cache = GroundCache.new()
+	if cache:
+		ground_cache = cache.new()
 		ground_cache.name = "GroundCache"
 		add_child(ground_cache)
-		ground_cache.setup(ground_mat, GroundCache.bake_source(CloudShadow.shader(ground_source(), GROUND_FLAGS, false)))
+		ground_cache.setup(ground_mat, cache.bake_source(CloudShadow.shader(ground_source(), GROUND_FLAGS, false)))
 	Mats.set_ground_maps(deform_tex, null)
 	_lod_min = 0 if int(Settings.get_v("lod")) >= 1 else 1
 	var cs := GROUND_HALF * 2.0 / GROUND_CHUNKS
@@ -989,10 +989,10 @@ func _build_ground(staged := false) -> void:
 	road_mat = ShaderMaterial.new()
 	road_mat.shader = CloudShadow.make(road_source(), CloudShadow.PROBES)
 	road_mat.set_shader_parameter("detail_tex", detail_tex)
-	road_mat.set_shader_parameter("paving_noise", preload("res://assets/town/aerial_asphalt_01_color.jpg"))
-	road_mat.set_shader_parameter("street_detail", preload("res://assets/town/road_damaged_clean_color.jpg"))
+	road_mat.set_shader_parameter("paving_noise", Pictures.of("res://assets/town/aerial_asphalt_01_color.jpg"))
+	road_mat.set_shader_parameter("street_detail", Pictures.of("res://assets/town/road_damaged_clean_color.jpg"))
 	road_mat.set_shader_parameter("street_noise", Mats.noise_tex())
-	road_mat.set_shader_parameter("paving_surface", preload("res://assets/town/road_damaged_clean_surface.png"))
+	road_mat.set_shader_parameter("paving_surface", Pictures.of("res://assets/town/road_damaged_clean_surface.png"))
 	# see-through (its edges fade into the verges), so it draws with the smoke
 	# and fire: before them, or it paints over every blast on a road (and under
 	# the paving, paint and oil laid on it: Mats.paving)
@@ -1474,7 +1474,7 @@ func _apply_clock_sky() -> void:
 			var shader := Shader.new()
 			shader.code = PHOTO_SKY_SHADER
 			_photo_sky.shader = shader
-			_photo_sky.set_shader_parameter("panorama", PANORAMA)
+			_photo_sky.set_shader_parameter("panorama", Pictures.of(PANORAMA))
 		mat = _photo_sky
 	elif phys and sun_elev > PHYS_NIGHT.x:
 		if _phys_sky == null:
@@ -1486,7 +1486,7 @@ func _apply_clock_sky() -> void:
 		_phys_sky.set_shader_parameter("night_light", TimeOfDay.toward(float(_d.elev), float(_d.azim)))
 		mat = _phys_sky
 	# (set every step, whether it shows or not, so the sky holds nothing from earlier)
-	mat.set_shader_parameter("panorama", PANORAMA)
+	mat.set_shader_parameter("panorama", Pictures.of(PANORAMA))
 	mat.set_shader_parameter("rotation", photo_rotation(float(_d.elev), float(_d.azim)))
 	if mat != _photo_sky:
 		mat.set_shader_parameter("photo_mix", photo)
@@ -1868,9 +1868,18 @@ const EXPOSURE_LIFT := {"night": 1.0, "rain_night": 1.0, "snow": 1.05, "dusk": 1
 const EXPOSURE_LIFT_ELSE := 1.25  # (the rest)
 
 
+## How much further the eye opens on this battle's own ground, whatever the
+## hour (a mission's: black, churned earth under cloud gives little light back).
+var ground_lift := 1.0:
+	set(value):
+		ground_lift = value
+		if env:
+			env.tonemap_exposure = base_exposure()
+
+
 ## The exposure the time of day and the player's brightness give.
 func base_exposure() -> float:
-	return float(_d.exposure) * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
+	return float(_d.exposure) * ground_lift * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
 ## A part of the dents and craters map is on the graphics card (TerrainTexture):
@@ -2055,7 +2064,12 @@ func _view_process(_dt: float) -> void:
 	if window_lights:
 		window_lights.tick(real_dt)
 	passes.tick(real_dt)
-	if not Settings.get_v("dof"):
+	# (that softness is for looking down on the battle: through a man's own eyes
+	# it would blur the rifle in his hands and the dials in front of him)
+	var soft: bool = Settings.get_v("dof") and not FogView.in_person(world)
+	cam_attr.dof_blur_far_enabled = soft
+	cam_attr.dof_blur_near_enabled = soft
+	if not soft:
 		return
 	# a gentle depth of field about the camera's target: the far blur begins
 	# well behind it and comes in slowly, so the middle distance stays sharp
@@ -2073,6 +2087,7 @@ func _view_process(_dt: float) -> void:
 ## The sun's shadow reach for each Shadow quality (as apply_settings sets it).
 const SHADOW_REACH := [0.0, 140.0, 800.0, 1200.0]
 var _fit_far := -1.0  # the reach the adaptive fit last set (-1: not fitted)
+var _fit_person := false  # and whether that was for someone's own eyes
 
 
 ## Adaptive shadows: the sun's cascades are fitted to the ground the camera can
@@ -2090,10 +2105,12 @@ func _fit_shadows() -> void:
 	if sh <= 0 or not bool(Settings.get_v("shadow_fit")) or world.cam == null or world.cam.cam == null:
 		return
 	var peak := world.terrain.landform.peak if world.terrain else 0.0
-	var fit := fit_cascades(world.cam.cam, world.cam.focus_pos.y, peak, SHADOW_REACH[clampi(sh, 0, 3)], 4 if sh >= 2 else 2)
-	if absf(fit[0] - _fit_far) < 0.01:
+	var person := FogView.in_person(world)
+	var fit := fit_cascades(world.cam.cam, world.cam.focus_pos.y, peak, SHADOW_REACH[clampi(sh, 0, 3)], 4 if sh >= 2 else 2, person)
+	if absf(fit[0] - _fit_far) < 0.01 and person == _fit_person:
 		return
 	_fit_far = fit[0]
+	_fit_person = person
 	sun.directional_shadow_max_distance = fit[0]
 	sun.directional_shadow_split_1 = fit[1]
 	if fit.size() > 2:
@@ -2102,8 +2119,11 @@ func _fit_shadows() -> void:
 
 
 ## [reach, split 1, (split 2, split 3)] for a camera looking at ground at
-## focus_y, on a map whose highest ground stands peak metres up.
-static func fit_cascades(c: Camera3D, focus_y: float, peak: float, reach: float, count: int) -> PackedFloat32Array:
+## focus_y, on a map whose highest ground stands peak metres up. Seen by a
+## `person` down there, his own hands and the dashboard are the nearest things
+## to him, so the first of them stays close round him: shared out over the
+## whole view, one texel of it was wider than his hand.
+static func fit_cascades(c: Camera3D, focus_y: float, peak: float, reach: float, count: int, person := false) -> PackedFloat32Array:
 	var size := c.get_viewport().get_visible_rect().size
 	var fwd := -c.global_transform.basis.z
 	# the far edge measured to below the focus (valleys beyond it are lower), the
@@ -2125,10 +2145,11 @@ static func fit_cascades(c: Camera3D, focus_y: float, peak: float, reach: float,
 	far = clampf(far * 1.25, 30.0, reach)
 	far = minf(reach, pow(1.1, ceilf(log(far) / log(1.1))))
 	var out := PackedFloat32Array([far])
-	var n := clampf(near * 0.6, 1.0, far * 0.3)
+	var n := 1.0 if person else clampf(near * 0.6, 1.0, far * 0.3)
+	var even := 0.05 if person else 0.3  # how near to equal shares, against each a multiple of the last
 	for i in range(1, count):
 		var f := float(i) / float(count)
-		out.append(lerpf(n + (far - n) * f, n * pow(far / n, f), 0.7) / far)
+		out.append(lerpf(n + (far - n) * f, n * pow(far / n, f), 1.0 - even) / far)
 	return out
 
 
@@ -2852,7 +2873,7 @@ func _road_deck_distance(p: Vector3) -> float:
 
 
 ## The photographed midday sky (Atmosphere._apply_sky turns it to the sun).
-const PANORAMA := preload("res://assets/sky/kloofendal_partly_cloudy_2k.hdr")
+const PANORAMA := "res://assets/sky/kloofendal_partly_cloudy_2k.hdr"
 const PHOTO_SKY_FN := """
 uniform sampler2D panorama : source_color, filter_linear_mipmap, repeat_enable;
 uniform mat3 rotation;

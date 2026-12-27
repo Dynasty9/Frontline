@@ -6,12 +6,6 @@
     "boundary": "Authored planar and curved surface adapters; family silhouettes remain local."
   },
   {
-    "id": 2,
-    "name": "Real body openings and reveals",
-    "api": "VehicleCab.framed_face",
-    "boundary": "Rectangular apertures in quad cabin faces; curved full-body cutouts remain specialized."
-  },
-  {
     "id": 3,
     "name": "Outline-aware glazing assemblies",
     "api": "VehicleGlazing.polygon",
@@ -40,12 +34,6 @@
     "name": "Projected markings and wear masks",
     "api": "VehicleMarkings.polygons",
     "boundary": "Projected polygons; national symbols and text layouts remain authored."
-  },
-  {
-    "id": 8,
-    "name": "Wheel arches, liners and fender lips",
-    "api": "VehicleWheelArches._flare",
-    "boundary": "Convex cut-body strips, arc flares and liners; faceted military arches retain their shape."
   },
   {
     "id": 9,
@@ -96,22 +84,10 @@
     "boundary": "Pallet supports and bound-fitting straps; covers stay in VehicleCloth."
   },
   {
-    "id": 17,
-    "name": "Windshield wiper assemblies",
-    "api": "VehicleFittings.wiper",
-    "boundary": "Static parked blades and raised arms; no new animation."
-  },
-  {
     "id": 18,
     "name": "Routed hoses, ropes and cables",
     "api": "VehicleFrames.cable",
     "boundary": "Static supported routes with optional sag and collars; no rope simulation."
-  },
-  {
-    "id": 19,
-    "name": "Winch and fairlead assemblies",
-    "api": "VehicleEquipment.winch",
-    "boundary": "Compact recovery spool and fairlead; powered crane drums remain specialized."
   },
   {
     "id": 20,

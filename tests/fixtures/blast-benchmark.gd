@@ -55,9 +55,6 @@ func _ready() -> void:
 	var total := 0.0
 	for ms in samples: total += ms
 	print("BLAST_BENCH " + JSON.stringify({"renderer": RenderingServer.get_current_rendering_method(), "device": RenderingServer.get_video_adapter_name(), "engine": Engine.get_version_info().string, "width": get_viewport().size.x, "height": get_viewport().size.y, "msaa_samples": 2, "render_scale": get_viewport().scaling_3d_scale, "frames": samples.size(), "mean_ms": total / samples.size(), "p95_ms": samples[int(samples.size() * 0.95)], "peak_draw_calls": peak_draws, "peak_objects": peak_objects, "effect_nodes": count_nodes(field.fx), "texture_mib": peak_memory / 1048576.0, "seed": 712, "burst_count": 69, "effects_quality": Settings.get_v("effects")}))
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	get_tree().quit()
 
 func count_nodes(node: Node) -> int:

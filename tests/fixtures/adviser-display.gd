@@ -177,9 +177,6 @@ func _ready() -> void:
 	for entity in world.entities.values():
 		entity.free()
 	world.free()
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	print("ADVISER_DISPLAY failures=%d" % failures)
 	# Before captures intentionally retain the original failures.
 	get_tree().quit(0 if capture != "" else (1 if failures else 0))

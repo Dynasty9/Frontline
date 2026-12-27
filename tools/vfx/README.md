@@ -1,5 +1,20 @@
 # Baking explosion effects
 
+## Filmed blasts
+
+Bursts on the ground and in water are cut from clips shot against a coloured
+screen (`assets/blast_films/LICENSE.md`):
+
+```sh
+python tools/vfx/film_flipbooks.py shell CLIP.mp4 --preview build/shell.jpg
+```
+
+`films.json` holds each clip's first frame, crop, ground line and screen
+colour. A clip must be a locked-off shot whose first frame is the empty
+screen, with the blast well inside the picture for its whole length.
+
+## Simulated clouds
+
 The game uses offline fluid simulations as relightable animated surfaces.
 The raw VDB downloads and intermediate renders are deliberately kept outside
 Git. Attribution, license and archive hashes are in `assets/vfx/LICENSE.md`.

@@ -145,8 +145,5 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		if not output.is_empty():
 			get_viewport().get_texture().get_image().save_png(output.path_join("%04d.png" % frame))
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	print("EFFECTS_CLIP %s %s frames=%d" % [label, mode, 12 * CAPTURE_FPS])
 	get_tree().quit()

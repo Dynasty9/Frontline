@@ -57,25 +57,31 @@ func _man(w: World) -> Walker:
 	return s
 
 
+## His fight tick and the end of his tick, where his body works out what he's doing.
+func _tick(man: Walker) -> void:
+	man._fight_tick_work(STEP)
+	man._posture_sanity(STEP)
+
+
 func test_only_a_man_with_a_step_to_take_is_walked() -> void:
 	var w := _world()
 	var man := _man(w)
-	man._fight_tick_work(STEP)
+	_tick(man)
 	eq(man.steps, 0, "at a halt: no step worked out")
 	eq(man.act, Soldier.Act.IDLE, "and he stands idle")
 	man._path_pending = true
-	man._fight_tick_work(STEP)
+	_tick(man)
 	eq(man.steps, 1, "waiting for his route he is still travelling")
 	check(man.act == Soldier.Act.WALK or man.act == Soldier.Act.RUN, "and shows it")
 	man._path_pending = false
 	man._hesit_t = STEP * 1.5
-	man._fight_tick_work(STEP)
+	_tick(man)
 	eq(man.steps, 2, "a man hesitating gets over it in the walking step")
 	check(is_equal_approx(man._hesit_t, STEP * 0.5), "his hesitation runs down")
 	eq(man.act, Soldier.Act.IDLE, "he stands while he does")
-	man._fight_tick_work(STEP)
+	_tick(man)
 	check(man._hesit_t <= 0.0, "and it is over")
-	man._fight_tick_work(STEP)
+	_tick(man)
 	eq(man.steps, 3, "then he is at a halt again")
 	w.free()
 
@@ -83,11 +89,11 @@ func test_only_a_man_with_a_step_to_take_is_walked() -> void:
 func test_a_man_watching_his_sector_is_not_at_his_ease() -> void:
 	var w := _world()
 	var man := _man(w)
-	man._fight_tick_work(STEP)
+	_tick(man)
 	check(man.calm_t > 0.0, "nothing to watch: a quiet moment")
 	man.idle_act = Soldier.Act.IDLE_SMOKE
 	man._sector = Vector3.FORWARD
-	man._fight_tick_work(STEP)
+	_tick(man)
 	eq(man.calm_t, 0.0, "a sector to watch: no quiet moment")
 	eq(man.idle_act, 0, "and he puts his cigarette out")
 	w.free()

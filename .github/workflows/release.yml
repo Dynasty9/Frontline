@@ -188,16 +188,30 @@ jobs:
       matrix:
         # (every platform's game has the extension: a replay plays back exactly only where the same sums are done)
         os: [ubuntu-latest, windows-latest, macos-latest]
+        web: [false]
+        include:
+          - os: ubuntu-latest
+            web: true
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - name: Build simulation extension
+        if: ${{ !matrix.web }}
         run: |
           rustup toolchain install 1.94.0 --profile minimal
           python tools/build_native.py
+      - name: Build the browser's simulation extension
+        if: ${{ matrix.web }}
+        run: |
+          version=$(sed -n 's/^EMSCRIPTEN = "\(.*\)"/\1/p' tools/build_native.py)
+          git clone -q --depth 1 https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$version"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$version"
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          python tools/build_native.py --web
       - uses: actions/upload-artifact@v7
         with:
-          name: native-${{ matrix.os }}
+          name: native-${{ matrix.web && 'web' || matrix.os }}
           path: |
             bin/native/*
             frontline_sim.gdextension
@@ -229,7 +243,7 @@ jobs:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates
-          key: godot-export-${{ env.GODOT_VERSION }}-web-macos
+          key: godot-export-${{ env.GODOT_VERSION }}-web-dlink-macos
 
       - name: Download Godot and export templates
         if: steps.cache-godot.outputs.cache-hit != 'true'
@@ -244,9 +258,10 @@ jobs:
           mkdir -p "$dest"
           # just the templates we ship: the full set is over a gigabyte (the
           # browser build is the one without threads, which needs no special
-          # headers from whatever serves it; macos.zip holds the Mac app for
+          # headers from whatever serves it, and with extensions (dlink), for
+          # the battle's sums; macos.zip holds the Mac app for
           # Apple silicon and Intel alike)
-          unzip -q -j templates.tpz templates/version.txt templates/windows_release_x86_64.exe templates/linux_release.x86_64 templates/macos.zip templates/web_nothreads_release.zip -d "$dest"
+          unzip -q -j templates.tpz templates/version.txt templates/windows_release_x86_64.exe templates/linux_release.x86_64 templates/macos.zip templates/web_dlink_nothreads_release.zip -d "$dest"
           rm godot.zip templates.tpz
           ls -la "$dest"
 
@@ -294,7 +309,7 @@ jobs:
           ~/godot/godot --headless --path . --export-release "Web" build/web/index.html 2>&1 | tee -a export.log
           ~/godot/godot --headless --path . --export-release "macOS" build/Frontline-macos.zip 2>&1 | tee -a export.log
           test -s build/windows/Frontline.exe && test -s build/linux/Frontline.x86_64
-          test -s build/web/index.html && test -s build/web/index.wasm && test -s build/web/index.pck
+          test -s build/web/index.html && test -s build/web/index.wasm && test -s build/web/index.pck && test -s build/web/frontline_sim.wasm
           unzip -l build/Frontline-macos.zip | grep -E ' Frontline\.app/Contents/MacOS/Frontline$'
           unzip -l build/Frontline-macos.zip | grep -E ' Frontline\.app/Contents/Resources/Frontline\.pck$'
           zipinfo build/Frontline-macos.zip Frontline.app/Contents/MacOS/Frontline | grep -E '^-rwx'

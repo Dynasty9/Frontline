@@ -202,3 +202,41 @@ func test_the_stones_are_listed_with_the_suns_reach() -> void:
 				check(reach._blocks.any(func(b: SunReach.Block) -> bool: return b.bounds.encloses(box)), "a stone at %s is in a listed box" % stone.origin)
 	world.cam.free()
 	view.free()
+
+
+## (view) A paved ford's stones: dry on the bed built up out of the river, each
+## bedded in the ground with its crown showing, not a corner.
+func test_a_fords_stones_lie_level_and_bedded() -> void:
+	world.water.carve()
+	var at := Vector3(-40, 0, -100)
+	check(world.water.depth_at(at) > 0.2, "men wade the ford as nature left it")
+	var st := Structure.new()
+	st.world = world
+	st.skind = StructureKind.STONE_FORD
+	st.built = true
+	st.position = at
+	st.yaw = PI * 0.5
+	st.size = Vector3(7.0, 0.6, 30.0)
+	StructureBridges.ford_check(st)
+	var across := Basis(Vector3.UP, st.yaw)
+	for k in range(-12, 13):
+		var p := at + across * Vector3(0, 0, k)
+		check(world.terrain.deform_at(p) >= StructureBridges.FORD_TOP - 0.01, "the bed is raised at %s" % p)
+		check(world.water.depth_at(p) == 0.0, "nobody wades at %s" % p)
+	check(world.water.depth_at(at + across * Vector3(6.0, 0, 0)) > 0.2, "the river beside it is as it was")
+	var laid_bed := world.terrain.dh.duplicate()
+	world.terrain._stamp_crater(at, 2.0)
+	StructureBridges.raise_ford(st)
+	check(world.terrain.deform_at(at) >= StructureBridges.FORD_TOP - 0.01, "a shell digs none of it out")
+	world.terrain.dh = laid_bed
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var laid := SceneryModels.ford_stones(st, rng, true)
+	var stones := 0
+	for m in RipRapView.SHAPES:
+		for xf: Transform3D in laid[0][m]:
+			stones += 1
+			var half := xf.basis.get_scale().y
+			check(xf.origin.y < 0.0 and xf.origin.y > -half * 0.9, "a stone at %s is bedded with its crown showing" % xf.origin)
+	check(stones > 400, "the ford is paved from side to side (%d)" % stones)
+	st.free()

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/browser-music-arrives-as-it-plays.md",
+  "summary": "The website's build leaves assets/audio/music out of index.pck and serves the recordings in music/. Music fetches a piece when it's first wanted and keeps it.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A change to when sound is downloaded: there is nothing to see.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

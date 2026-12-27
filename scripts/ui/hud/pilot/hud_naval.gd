@@ -344,6 +344,10 @@ func _log_most() -> float:
 func _draw_seat(ci: CanvasItem, size: Vector2) -> void:
 	_marks(ci, size)
 	var open := open_boat()
+	if in_cab():
+		part_corner(ci, size)
+		part_ident(ci, size, "at the wheel")
+		return
 	var room := part_console(ci, size, has_radar())
 	part_ident(ci, size, "at the wheel" if open else "on the bridge")
 	var n := 5 if open else 6
@@ -378,6 +382,15 @@ func _draw_seat(ci: CanvasItem, size: Vector2) -> void:
 		part_dial(ci, c[4], r, rpm(), rm, rm / 6.0, "rpm x 100", revs, rm * 0.9, 2, 100.0)
 		_draw_sounder(ci, col[5])
 		_draw_radar(ci, scope_at(size), scope_r(size))
+
+
+## The same on the console of a modelled boat.
+func panel_readings() -> Dictionary:
+	var out := super()
+	var rm := rpm_most()
+	out["big"] = [[knots(), _log_most(), 5.0, "knots", 2, 1.0, -1.0], [rpm(), rm, 500.0, "rpm x1000", 2, 1000.0, rm * 0.9]]
+	out["figures"] = [["heading", "%03d" % (int(round(heading())) % 360)], ["astern" if reversing() else "depth m", "%.1f" % (knots() if reversing() else _sound())]]
+	return out
 
 
 ## An open boat's helm, engine and trim: three meters, one under another.

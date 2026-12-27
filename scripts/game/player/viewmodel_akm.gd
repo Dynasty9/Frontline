@@ -37,7 +37,10 @@ static func build(gun: Node3D) -> Node3D:
 	_receiver(root)
 	_barrel(root)
 	_furniture(root)
-	_magazine(root)
+	var magazine := Node3D.new()
+	magazine.name = "Magazine"  # (CommanderHands takes it out to change it)
+	root.add_child(magazine)
+	_magazine(magazine)
 	_sights(root)
 	for m: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
@@ -122,12 +125,12 @@ static func _magazine(root: Node3D) -> void:
 	for i in 6:
 		var dir := Vector3(0.0, -cos(tilt), -sin(tilt))
 		var seg := at + dir * 0.019
-		_part(root, Res.box(Vector3(0.026, 0.04, 0.068 - i * 0.002)), METAL, STEEL, seg, Vector3(-tilt, 0.0, 0.0))
+		_part(root, Res.box(Vector3(0.026, 0.04, 0.068 - i * 0.002)), METAL, STEEL, seg, Vector3(tilt, 0.0, 0.0))
 		# a rib pressed into each side
-		_part(root, Res.box(Vector3(0.029, 0.026, 0.008)), METAL, STEEL, seg + Vector3(0.0, 0.0, 0.012), Vector3(-tilt, 0.0, 0.0))
+		_part(root, Res.box(Vector3(0.029, 0.026, 0.008)), METAL, STEEL, seg + Vector3(0.0, 0.0, 0.012), Vector3(tilt, 0.0, 0.0))
 		at += dir * 0.038
 		tilt += 0.085
-	_part(root, Res.box(Vector3(0.03, 0.01, 0.07)), METAL, BLUED, at, Vector3(-tilt, 0.0, 0.0))
+	_part(root, Res.box(Vector3(0.03, 0.01, 0.07)), METAL, BLUED, at, Vector3(tilt, 0.0, 0.0))
 
 
 ## The open sights as the eye behind them sees them: the rear leaf with its

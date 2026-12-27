@@ -1,0 +1,4 @@
+version = "2.9.3"
+name = "New sound effects across the battlefield"
+date = "2026-12-25"
+pull_requests = [1189, 1196, 1203]

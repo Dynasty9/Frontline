@@ -15,7 +15,7 @@ const GAP := 4.0
 const ITEMS := [
 	["back", "Back / menu  (Esc)\nCancels the order or building you're placing, then lets go of the selection; with nothing left, opens the menu.", "back"],
 	["view", "View dial\nDrag up, down or sideways to tilt and turn the camera; click to square the view up.", "view"],
-	["shift", "Add  (Shift)\nWhile lit, clicks add to the selection, orders queue and men run, as with Shift held. Two fingers turn a building being placed, or set a fire mission's rounds.", "shift"],
+	["shift", "Add  (Shift)\nWhile lit, clicks add to the selection and men sent somewhere run, as with Shift held. Two fingers turn a building being placed, or set a fire mission's rounds.", "shift"],
 	["alt", "One man and pings  (Option)\nWhile lit, a click on one of your men picks him out alone, a click on the ground pings it for your side, and a right-drag draws on the map.", "alt"],
 	["follow", "Follow the selection\nThe camera keeps the selected units in view until you pan away.", "follow"],
 	["orbat", "Order of battle\nEvery squad and vehicle on your side, and what each is doing.", "orbat"],

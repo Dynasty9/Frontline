@@ -392,7 +392,7 @@ func _apply_lens() -> void:
 
 
 func has_lens() -> bool:
-	return CinematicFx.supported()
+	return GpuPasses.supported()
 
 
 ## Depth of field and a round bokeh are the desktop renderer's: the browser's

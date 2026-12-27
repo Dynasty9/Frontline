@@ -111,9 +111,6 @@ func _ready() -> void:
 	manifest["cameras"] = cameras
 	FileAccess.open(output.path_join("capture.json"), FileAccess.WRITE).store_string(JSON.stringify(manifest, "  "))
 	print("BUILDING_AUDIT rendered=%d" % kinds.size())
-	if Music._task >= 0:
-		WorkerThreadPool.wait_for_task_completion(Music._task)
-		Music._task = -1
 	TestRun.quit(get_tree())
 
 
@@ -496,6 +493,24 @@ func _subject(kind: String) -> Node3D:
 				bs.call("litter_bin", pk.at_point(Vector3(5.0, 0, -1.2)))
 				bs.call("town_sign", pk.at_point(Vector3(6.8, 0, 1.0)), prng)
 			return pieces
+		"clutter":
+			# what stands about streets and yards: wheelie bins, a hydrant, a
+			# litter bin, a pram, a wheelbarrow, somebody's left luggage
+			var street := Node3D.new()
+			var line := Node3D.new()  # across the picture
+			line.rotation.y = -0.637
+			street.add_child(line)
+			var crng := RandomNumberGenerator.new()
+			crng.seed = 11
+			var ck := BuildingKit.nodes(line, crng)
+			ck.box(Vector3(8.2, 0.12, 2.4), Vector3(0, -0.06, 0), "pavement", Color(0.62, 0.6, 0.56))
+			BuildingYards.bins(ck.at_point(Vector3(3.2, 0, 0), Vector3(0, PI - 0.4, 0)), 2, BuildingYards.BIN_COLS[0])
+			BuildingKerbside.hydrant(ck.at_point(Vector3(1.95, 0, 0), Vector3(0, 0.5, 0)))
+			BuildingStreet.litter_bin(ck.at_point(Vector3(1.1, 0, 0)))
+			BuildingStreet.pram(ck.at_point(Vector3(0, 0, 0), Vector3(0, 1.2, 0)), Color(0.16, 0.22, 0.38))
+			(load(BUILDING_FARM_PATH) as GDScript).call("barrow", ck.at_point(Vector3(-1.4, 0, 0), Vector3(0, 1.2, 0)), 3)
+			BuildingStreet.belongings(ck.at_point(Vector3(-3.1, 0, 0)), crng)
+			return street
 		"bales":
 			# round bales as a farm stacks them: straw, and silage in film
 			var row := Node3D.new()

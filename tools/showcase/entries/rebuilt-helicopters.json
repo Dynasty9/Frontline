@@ -1,0 +1,29 @@
+{
+  "entry": "changelog/unreleased/rebuilt-helicopters.md",
+  "summary": "Helicopters, the BTR, the tractor and the quad bike have smooth, rounded bodies with real glass and cockpits.",
+  "medium": "still",
+  "stage": "the parked helicopters, and the BTR, tractor and quad bike beside each other",
+  "rationale": "The same places, camera, light and settings before and after; each picture is cropped from a 2560x1440 frame to what changed.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 2560x1440",
+  "source_ref": "861d9e0",
+  "before_ref": "6d3260a",
+  "sources": [
+    {
+      "file": "changelog/unreleased/rebuilt-helicopters/front-after.jpg",
+      "sha256": "d448e5a2fc95c7410c217e91975654cbe483c5d2060e118ed82ccc715f31cb6c"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-helicopters/front-before.jpg",
+      "sha256": "64e7c3597a7e86184838117fe7fca6e2d5fea6ab16e217f758f7948ac659516a"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-helicopters/ground-after.jpg",
+      "sha256": "a5db8601ea215fb4d0827629f21bb5d7a72025148cb6b73a9a75daa12bacaf2a"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-helicopters/ground-before.jpg",
+      "sha256": "1968bf98e305c5a310173c0e959994d08efa00e1f633a9a69aaea1396c4415a1"
+    }
+  ],
+  "output": null
+}

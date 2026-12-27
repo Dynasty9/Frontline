@@ -12,6 +12,8 @@ const SIGNS := [[Color(0.12, 0.2, 0.42), Color(0.92, 0.92, 0.88)], [Color(0.92, 
 ## Posters: the ground of each, and what's printed on it.
 const POSTERS := [[Color(0.85, 0.2, 0.14), Color(0.96, 0.92, 0.8)], [Color(0.95, 0.82, 0.25), Color(0.12, 0.12, 0.14)], [Color(0.18, 0.32, 0.6), Color(0.95, 0.95, 0.9)],
 	[Color(0.92, 0.9, 0.84), Color(0.7, 0.12, 0.1)], [Color(0.2, 0.45, 0.28), Color(0.95, 0.9, 0.7)], [Color(0.12, 0.12, 0.14), Color(0.95, 0.75, 0.2)]]
+## Where a pram's axles are (z).
+const PRAM_AXLES := [-0.23, 0.13]
 const LUGGAGE := [Color(0.38, 0.25, 0.16), Color(0.12, 0.12, 0.13), Color(0.16, 0.22, 0.38), Color(0.5, 0.14, 0.12), Color(0.42, 0.4, 0.34)]
 
 
@@ -178,14 +180,12 @@ static func belongings(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 		var col: Color = LUGGAGE[rng.randi() % LUGGAGE.size()]
 		var flat := rng.randf() < 0.5
 		var c := k.at_point(Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.4, 0.4)), Vector3(0, rng.randf() * TAU, 0))
-		if flat:
-			c.box(Vector3(s.x, s.z, s.y), Vector3(0, s.z * 0.5, 0), "canvas", col)
-		else:
-			c.box(s, Vector3(0, s.y * 0.5, 0), "canvas", col)
-			c.bar(Vector3(-0.08, s.y, 0), Vector3(0.08, s.y, 0), 0.03, 0.03, "plain_dark", Color(0.1, 0.1, 0.1), false)
+		suitcase(c, s, col, flat)
 	if rng.randf() < 0.6:
-		k.part(Res.cyl(0.16, 0.16, 0.6, 10), "canvas", Mats.place(Vector3(rng.randf_range(-0.6, 0.6), 0.15, rng.randf_range(-0.5, 0.5)), Vector3(0, rng.randf() * TAU, PI * 0.5)),
-			[Color(0.22, 0.3, 0.2), Color(0.3, 0.22, 0.18), Color(0.2, 0.22, 0.3)][rng.randi() % 3])
+		var at := Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.5, 0.5))
+		var turned := Vector3(0, rng.randf() * TAU, 0)
+		var col: Color = [Color(0.22, 0.3, 0.2), Color(0.3, 0.22, 0.18), Color(0.2, 0.22, 0.3)][rng.randi() % 3]
+		k.model("res://assets/clutter/duffel.res", {"canvas": ["canvas", col]}, Mats.place(at, turned))
 	if rng.randf() < 0.5:
 		k.part(Res.sphere(0.32, 8), "canvas", Transform3D(Basis.from_scale(Vector3(1.2, 0.6, 0.9)).rotated(Vector3.UP, rng.randf() * TAU), Vector3(rng.randf_range(-0.6, 0.6), 0.18, rng.randf_range(-0.5, 0.5))),
 			BuildingFurnishings.FABRICS[rng.randi() % BuildingFurnishings.FABRICS.size()])
@@ -198,15 +198,26 @@ static func belongings(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 		k.plate(Vector3(0.21, 0.003, 0.3), Vector3(rng.randf_range(-1.4, 1.4), 0.004 + i * 0.001, rng.randf_range(-1.0, 1.0)), "paint", Color(0.9, 0.88, 0.82).darkened(rng.randf_range(0.0, 0.2)), Vector3(0, rng.randf() * TAU, 0), false)
 
 
+## A strapped suitcase of `size` standing up, or laid `flat` on its side.
+static func suitcase(k: BuildingKit, size: Vector3, col: Color, flat: bool) -> void:
+	var xf := Transform3D(Basis.from_scale(size / Vector3(0.62, 0.453, 0.216)), Vector3.ZERO)
+	if flat:
+		xf = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, size.z * 0.5, -size.y * 0.5)) * xf
+	k.model("res://assets/clutter/suitcase.res", {"leather": ["canvas", col], "straps": ["plain_dark", col.darkened(0.5)]}, xf)
+
+
 ## A pram: the body on its springs, the hood up, four wheels, the handle.
 static func pram(k: BuildingKit, col: Color) -> void:
-	k.box(Vector3(0.42, 0.3, 0.8), Vector3(0, 0.55, 0), "canvas", col)
-	k.part(Res.sphere(0.24, 8), "canvas", Transform3D(Basis.from_scale(Vector3(0.9, 1.0, 0.9)), Vector3(0, 0.7, -0.26)), col.darkened(0.2), false)
+	var chrome := Color(0.6, 0.6, 0.6)
+	k.model("res://assets/clutter/pram.res", {"canvas": ["canvas", col]})
+	for z: float in PRAM_AXLES:
+		k.rod(Vector3(-0.235, 0.17, z), Vector3(0.235, 0.17, z), 0.01, "metal_dark", chrome, 4, false)
 	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			k.part(BuildingKit.ring(0.11, 0.135), "rubber", Mats.place(Vector3(sx * 0.24, 0.13, sz * 0.3), Vector3(0, 0, PI * 0.5)), Color(0.08, 0.08, 0.08), false)
-		k.rod(Vector3(sx * 0.18, 0.4, 0.38), Vector3(sx * 0.2, 0.95, 0.62), 0.012, "metal_dark", Color(0.6, 0.6, 0.6), 4, false)
-	k.rod(Vector3(-0.2, 0.95, 0.62), Vector3(0.2, 0.95, 0.62), 0.016, "metal_dark", Color(0.6, 0.6, 0.6), 4, false)
+		for z: float in PRAM_AXLES:
+			k.part(BuildingKit.ring(0.145, 0.17), "rubber", Mats.place(Vector3(sx * 0.235, 0.17, z), Vector3(0, 0, PI * 0.5)), Color(0.08, 0.08, 0.08), false)
+			k.rod(Vector3(sx * 0.17, 0.17, z), Vector3(sx * 0.17, 0.46, z * 0.6), 0.01, "metal_dark", chrome, 4, false)
+		k.rod(Vector3(sx * 0.19, 0.55, 0.3), Vector3(sx * 0.2, 0.9, 0.52), 0.011, "metal_dark", chrome, 4, false)
+	k.rod(Vector3(-0.21, 0.9, 0.52), Vector3(0.21, 0.9, 0.52), 0.016, "plain_dark", Color(0.12, 0.12, 0.12), 5, false)
 
 
 ## A bus shelter 3.2 m along x, its open front to -z (the kerb): a steel frame
@@ -257,16 +268,9 @@ static func bus_shelter(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	k.plate(Vector3(0.36, 0.18, 0.035), Vector3(-length * 0.5 - 0.6, 2.18, -depth * 0.5 + 0.2), "paint", Color(0.92, 0.92, 0.88))
 
 
-## A litter bin on its post: the open-topped drum with its rim, the bag
-## showing at the top, the post into the pavement.
+## A litter bin: a slatted steel drum with its rim, the bag showing at the top.
 static func litter_bin(k: BuildingKit, col := Color(0.14, 0.24, 0.16)) -> void:
-	k.cyl(0.05, 0.05, 0.9, Vector3(0, 0.45, 0.22), "metal_dark", col.darkened(0.25), Vector3.ZERO, 6)
-	k.cyl(0.22, 0.2, 0.62, Vector3(0, 0.55, 0), "paint", col, Vector3.ZERO, 14)
-	k.cyl(0.24, 0.24, 0.05, Vector3(0, 0.88, 0), "paint", col.darkened(0.1), Vector3.ZERO, 14)
-	k.cyl(0.2, 0.2, 0.02, Vector3(0, 0.86, 0), "plain_dark", Color(0.06, 0.06, 0.06), Vector3.ZERO, 12, false)
-	for i in 6:
-		var a := TAU * i / 6.0
-		k.box(Vector3(0.02, 0.5, 0.012), Vector3(cos(a) * 0.212, 0.55, sin(a) * 0.212), "paint", col.lightened(0.08), Vector3(0, -a, 0), false)
+	k.model("res://assets/clutter/litter_bin.res", {"slats": ["paint", col], "liner": ["plain_dark", Color(0.06, 0.06, 0.06)]})
 
 
 ## A town's name board at the roadside: the yellow board with its black

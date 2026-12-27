@@ -70,8 +70,6 @@ var _aborted := false  # (host, a sortie) hit too hard to go on: heading home
 var _visual_launch_offset := Vector3.ZERO
 var _visual_launch_bound := false
 
-var _bubble_t := 0.0  # (view) a torpedo: when its track next boils up
-
 var model: Node3D
 var smoke_fx: Node3D
 var trail: GeometryInstance3D
@@ -1177,12 +1175,9 @@ func _torpedo_view(dt: float) -> void:
 		return
 	var lv := Vector3(position.x, WaterMap.LEVEL, position.z)
 	var f := fwd.normalized() if fwd.length() > 0.1 else Vector3.FORWARD
-	# (the bubbles rise a little astern of where the torpedo is by the time they surface)
-	wv.wake(eid, lv - f * 7.0, lv - f * 1.0, 0.35, maxf(fwd.length(), 1.0), 0.55, visible)
-	_bubble_t -= dt
-	if _bubble_t <= 0.0:
-		_bubble_t = 0.12
-		wv.foam(lv - f * 4.0, 0.9, 6.0, WaterView.BOIL)
+	# (the bubbles rise a little astern of where the torpedo is by the time they
+	# surface; running under the water, she throws no bow wave)
+	wv.wake(eid, lv - f * 7.0, lv - f * 1.0, 0.35, maxf(fwd.length(), 1.0), 0.8, visible, true)
 
 
 # --- rockets in flight -----------------------------------------------------------------

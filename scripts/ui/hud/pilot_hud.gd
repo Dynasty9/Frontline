@@ -409,6 +409,124 @@ func part_fields(ci: CanvasItem, at: Vector2, names: Array) -> void:
 		x += w + 4.0 * k
 
 
+# --- the dashboard in front of him ----------------------------------------------------------
+#
+# In a seat with a modelled cab (VehicleInterior) the instruments are on the
+# dashboard, not on the glass: the cab asks for each of its panels as a picture.
+# They're drawn as the things themselves (a black face, white figures, a painted
+# needle), not in the interface's colours.
+
+const FACE := Color(0.012, 0.013, 0.014)
+const FIGURE := Color(0.86, 0.87, 0.8)
+const NEEDLE := Color(1.0, 0.38, 0.12)
+const BEZEL := Color(0.17, 0.17, 0.165)
+
+
+## Whether he sits in a modelled cab, its dials in front of him.
+func in_cab() -> bool:
+	return view != null and view.interior != null and view.view_name() == PilotView.SEAT
+
+
+## Draws panel `screen` of the cab's dashboard over all of `size`. A family
+## whose instruments read more than this overrides `panel_readings` or this.
+func draw_panel(ci: CanvasItem, size: Vector2, _screen: int) -> void:
+	var glass := k
+	var r := panel_readings()
+	part_dashboard(ci, size, r["big"], r["small"], r["figures"], r["lamps"])
+	k = glass
+
+
+## What the dashboard shows. big and small: its dials, each [value, most,
+## division, title, figured every how many divisions, what a figure is divided
+## by, red from (-1 none)]; figures: [label, text]; lamps: [legend, lit, colour].
+func panel_readings() -> Dictionary:
+	var hp := hull_frac()
+	var most := maxf(40.0, ceilf(float(v.vdef.get("speed", 10.0)) * 3.6 * 1.25 / 20.0) * 20.0)
+	return {"big": [[kmh(), most, 10.0, "km/h", 2, 1.0, -1.0], [engine_rpm(), 3000.0, 250.0, "rpm x100", 2, 100.0, 2600.0]],
+		"small": small_dials(), "figures": [["gear", "R" if reversing() else "D"], ["heading", "%03d" % (int(round(heading())) % 360)]],
+		"lamps": [["engine", hp <= 0.5, UiKit.WARN], ["fire", hp <= 0.25, UiKit.BAD],
+			["brake", view.pilot.controls.has(PilotInput.BRAKE), UiKit.BAD], ["lights", v.world.dark, UiKit.GOOD]]}
+
+
+## The revs, where a family doesn't work out its own: up with her speed and his foot.
+func engine_rpm() -> float:
+	var frac := clampf(absf(v.speed) / maxf(float(v.vdef.get("speed", 10.0)), 1.0), 0.0, 1.0)
+	return 750.0 + frac * 1300.0 + absf(view.pilot.controls.throttle) * 350.0
+
+
+## The three little gauges every engine has: fuel, how hot she is (a hurt
+## engine runs hot), and her oil or battery.
+func small_dials() -> Array:
+	var hp := hull_frac()
+	return [[0.72, 1.0, 0.25, "fuel", 9, 1.0, -1.0], [clampf(0.44 + (1.0 - hp) * 0.5, 0.0, 1.0), 1.0, 0.25, "temp", 9, 1.0, 0.84],
+		[0.6 if hp > 0.25 else 0.15, 1.0, 0.25, "oil", 9, 1.0, -1.0]]
+
+
+## A dashboard: two big dials with the figures between them and the small ones
+## and the lamps below; on a panel much wider than it's tall, all in a row.
+func part_dashboard(ci: CanvasItem, size: Vector2, big: Array, small: Array, figures: Array, lamps: Array) -> void:
+	k = size.y / 300.0
+	ci.draw_rect(Rect2(Vector2.ZERO, size), FACE)
+	var row := size.x > size.y * 2.2
+	if row:
+		k = size.y / 170.0
+	var y := size.y * (0.5 if row else 0.35)
+	var r := size.y * (0.43 if row else 0.3)
+	for i in big.size():
+		part_gauge(ci, Vector2(size.x * (0.35 + 0.3 * i if row else 0.25 + 0.5 * i), y), r, big[i])
+	for i in small.size():
+		var at := Vector2(size.x * (0.13 + 0.185 * i), size.y * 0.81)
+		if row:
+			at = Vector2(size.x * [0.12, 0.88, 0.88][i], size.y * [0.5, 0.27, 0.74][i])
+		part_gauge(ci, at, size.y * ((0.3 if i == 0 else 0.2) if row else 0.14), small[i])
+	if not row:
+		for i in figures.size():
+			var fy := size.y * (0.2 + 0.2 * i)
+			caps_c(ci, Vector2(size.x * 0.5, fy), String(figures[i][0]), fs(10), UiKit.fa(FIGURE, 0.6))
+			mono_c(ci, Vector2(size.x * 0.5, fy + 25.0 * k), String(figures[i][1]), fs(23), FIGURE)
+	for i in lamps.size():
+		var at := Vector2(size.x * 0.5, size.y * (0.2 + 0.17 * i)) if row else Vector2(size.x * (0.66 + 0.2 * (i % 2)), size.y * (0.75 + 0.12 * (i / 2)))
+		var lit := bool(lamps[i][1])
+		var col: Color = lamps[i][2]
+		ci.draw_circle(at, 5.0 * k, col if lit else UiKit.fa(col.darkened(0.8), 1.0))
+		ci.draw_arc(at, 6.5 * k, 0.0, TAU, 20, BEZEL, 2.0 * k, true)
+		if row:
+			continue
+		UiKit.caps_at(ci, at + Vector2(12.0, 4.0) * k, String(lamps[i][0]), fs(9), col if lit else UiKit.fa(FIGURE, 0.5))
+
+
+## One round instrument, `d` as `panel_readings` gives them.
+func part_gauge(ci: CanvasItem, c: Vector2, r: float, d: Array) -> void:
+	var most := float(d[1])
+	var n := int(round(most / float(d[2])))
+	var every := int(d[4])
+	ci.draw_circle(c, r, BEZEL)
+	ci.draw_circle(c, r * 0.94, FACE)
+	var red := float(d[6])
+	if red >= 0.0 and red < most:
+		ci.draw_arc(c, r * 0.86, deg_to_rad(DIAL_FROM + DIAL_SWEEP * red / most), deg_to_rad(DIAL_FROM + DIAL_SWEEP), 24, UiKit.BAD, r * 0.05, true)
+	for i in n + 1:
+		var deg := DIAL_FROM + DIAL_SWEEP * float(i) / float(n)
+		var figured := i % every == 0
+		ci.draw_line(on_ring(c, r * (0.76 if figured else 0.82), deg), on_ring(c, r * 0.9, deg), FIGURE, maxf(1.0, r * (0.03 if figured else 0.015)), true)
+		if figured and every < 9:
+			mono_c(ci, on_ring(c, r * 0.6, deg) + Vector2(0.0, r * 0.06), UiKit.fmt_num(float(i) * float(d[2]) / float(d[5])), maxi(8, int(r * 0.17)), FIGURE)
+	caps_c(ci, c + Vector2(0.0, r * (0.42 if every < 9 else 0.62)), String(d[3]), maxi(8, int(r * (0.13 if every < 9 else 0.28))), UiKit.fa(FIGURE, 0.75))
+	var at := DIAL_FROM + DIAL_SWEEP * clampf(float(d[0]) / most, 0.0, 1.0)
+	ci.draw_line(on_ring(c, r * -0.15, at), on_ring(c, r * 0.8, at), NEEDLE, maxf(2.0, r * 0.045), true)
+	ci.draw_circle(c, r * 0.1, BEZEL)
+
+
+## Behind the words in the bottom left corner, when there's no console along
+## the foot for them to stand on.
+func part_corner(ci: CanvasItem, size: Vector2) -> void:
+	var ink := UiKit.panel_shade(0.72)
+	var none := UiKit.fa(ink, 0.0)
+	var top := ident_top(size) - 40.0 * k
+	var w := SIDE_W * 1.35 * k
+	ci.draw_polygon(PackedVector2Array([Vector2(0, top), Vector2(w, size.y), Vector2(0, size.y)]), PackedColorArray([none, none, ink]))
+
+
 # --- the controls card --------------------------------------------------------------------
 
 ## Every key she answers to, for the controls card: [[group, [[action, what it

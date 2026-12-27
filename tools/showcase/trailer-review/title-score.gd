@@ -14,14 +14,9 @@ func _ready() -> void:
 	Settings.v.merge({"volume": 1.0, "vol_music": 1.0, "battle_music": true, "mute_bg": false}, true)
 	Settings.apply_global()
 	Settings.changed.emit()
-
-	# Finish the instrument render before frame zero. Otherwise a faster GPU
-	# could move the first note several beats later in the recorded movie.
-	if Music._task >= 0:
-		while not WorkerThreadPool.is_task_completed(Music._task):
-			OS.delay_msec(5)
 	Music._rng.seed = 3
 	Music.play_cue("battle")
+
 
 func _process(dt: float) -> void:
 	elapsed += dt

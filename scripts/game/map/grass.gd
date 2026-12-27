@@ -21,10 +21,14 @@ var atmo: Atmosphere
 var mat: ShaderMaterial
 var reed_mat: ShaderMaterial
 var bush_mat: ShaderMaterial
+var shrubs_grow := true  # (no green bush in a field shelled for months: TrenchMap.scar)
 var stone_mat: ShaderMaterial
 var clump: ArrayMesh
 var reed: ArrayMesh
 var scar_img: Image
+## Wheel tracks a mission lays over its own ground, beside those round the
+## fields (field_tracks): lines of points, drawn from the next rebuild on.
+var wheel_tracks: Array[PackedVector3Array] = []
 ## The scar map on the graphics card, in tiles (TerrainTexture): a blast
 ## re-sends the tile or two it lands in. Sent whole, a 3 km map's scars were
 ## 19 MB copied and uploaded on every frame a shell landed.
@@ -120,13 +124,13 @@ func _ready() -> void:
 		reed_mat.set_shader_parameter("head_col", Color(0.2, 0.15, 0.1))
 	bush_mat = ShaderMaterial.new()
 	bush_mat.shader = CloudShadow.make(MapDims.shader(BUSH_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
-	bush_mat.set_shader_parameter("leaf_texture", preload("res://assets/foliage/broadleaf.png"))
+	bush_mat.set_shader_parameter("leaf_texture", Pictures.of("res://assets/foliage/broadleaf.png"))
 	bush_mat.set_shader_parameter("scar", scar_tex)
 	# (a shader, not a StandardMaterial3D, so that the stones go into cloud shade too)
 	stone_mat = ShaderMaterial.new()
 	stone_mat.shader = CloudShadow.make(STONE_SHADER)
-	stone_mat.set_shader_parameter("stone_color", preload("res://assets/foliage/woodland/rock_moss_set_01-color.png"))
-	stone_mat.set_shader_parameter("stone_surface", preload("res://assets/foliage/woodland/rock_moss_set_01-surface.png"))
+	stone_mat.set_shader_parameter("stone_color", Pictures.of("res://assets/foliage/woodland/rock_moss_set_01-color.png"))
+	stone_mat.set_shader_parameter("stone_surface", Pictures.of("res://assets/foliage/woodland/rock_moss_set_01-surface.png"))
 	request_rebuild(1.2)
 
 
@@ -229,20 +233,33 @@ func warming() -> bool:
 ## the battle loads, so the renderer has built what it needs to draw them.
 ## The first lily pads or reeds to come into view mid-battle were otherwise
 ## a frame of 200-300 ms on the MacBook while that was built.
+## (The building takes time, not frames: where each frame is slow, WARM_MS and
+## a few frames do as well as all WARM_FRAMES, which were twenty seconds more
+## of loading screen at a second a frame.)
 const WARM_FRAMES := 20
+const WARM_FRAMES_LEAST := 5
+const WARM_MS := 1500
 var _warm_frames := -1  # (-1: not begun; 0: done)
+var _warm_from := 0  # when they were first drawn (ms)
 var _warm_nodes: Array[Node] = []
+
+
+## How many more frames they're drawn for, `left` of WARM_FRAMES to go and
+## `ms` since the first.
+static func warm_left(left: int, ms: int) -> int:
+	return 0 if ms >= WARM_MS and WARM_FRAMES - left >= WARM_FRAMES_LEAST else left
 
 
 func _warm_kinds(camera: Camera3D) -> void:
 	if _warm_frames > 0:
-		_warm_frames -= 1
+		_warm_frames = warm_left(_warm_frames - 1, Time.get_ticks_msec() - _warm_from)
 		if _warm_frames == 0:
 			for node: Node in _warm_nodes:
 				node.queue_free()
 			_warm_nodes.clear()
 		return
 	_warm_frames = WARM_FRAMES
+	_warm_from = Time.get_ticks_msec()
 	var eye := camera.global_position
 	var ahead := -camera.global_basis.z
 	var reach := 20.0
@@ -321,8 +338,10 @@ func _view_process(dt: float) -> void:
 	var started := Time.get_ticks_usec()
 	while not _placed.is_empty() and Time.get_ticks_usec() - started < (FINISH_BUDGET_US if atmo.world.loaded else LOAD_BUDGET_US):
 		_finish(_placed.pop_front())
+	var now := Time.get_ticks_msec()
 	if _chunk_task < 0 and not _queue.is_empty():
-		_dispatch(camera)
+		_dispatch(camera, now - _frame_at)
+	_frame_at = now
 
 
 func _exit_tree() -> void:
@@ -457,6 +476,12 @@ func _stream(pos: Vector3) -> void:
 ## (one worker: the placement isn't all typed, see AGENTS.md on worker
 ## threads) and the main thread spends FINISH_BUDGET_US a frame making meshes.
 const BATCH := 4  # chunks a job places
+## Behind the loading screen a job is handed what the worker can place in a
+## frame as long as the last one, up to this many: four a frame, with frames of
+## a second, kept the loading screen up for twenty-odd of them, and the worker
+## idle for most of each.
+const LOAD_BATCH_MAX := 32
+const CHUNK_MS := 12  # placing a dense chunk, about
 const PICK_BUDGET_US := 1500  # finding which queued chunks are in view
 const FINISH_BUDGET_US := 2000
 const LOAD_BUDGET_US := 25000  # (behind the loading screen)
@@ -465,11 +490,17 @@ var _chunk_task := -1
 var _running: Array[ChunkJob] = []  # on the worker
 var _placed: Array[ChunkJob] = []  # worked out, waiting for their meshes
 var _in_flight := {}  # Vector2i: taken off the queue, not built yet
+var _frame_at := 0  # when the last frame's went out (ms)
 var _generation := 0  # a rebuild leaves the jobs already out to be thrown away
 
 
-func _dispatch(camera: Camera3D) -> void:
-	for cell in _pick(camera):
+## (loading) How many chunks to hand the worker, the last frame having taken `ms`.
+static func load_batch(ms: int) -> int:
+	return clampi(ms / CHUNK_MS, BATCH, LOAD_BATCH_MAX)
+
+
+func _dispatch(camera: Camera3D, frame_ms: int) -> void:
+	for cell in _pick(camera, BATCH if atmo.world.loaded else load_batch(frame_ms)):
 		_in_flight[cell] = true
 		_running.append(_job_for(cell))
 	if OS.has_feature("nothreads"):
@@ -482,13 +513,14 @@ func _dispatch(camera: Camera3D) -> void:
 
 
 ## The next batch, taken off the queue: what's in view first, nearest first.
-func _pick(camera: Camera3D) -> Array[Vector2i]:
+func _pick(camera: Camera3D, batch: int) -> Array[Vector2i]:
 	var started := Time.get_ticks_usec()
+	var budget := PICK_BUDGET_US * batch / BATCH
 	var planes := camera.get_frustum()
 	var pos := camera.global_position
 	var picked: Array[int] = []
 	for i in _queue.size():
-		if picked.size() >= BATCH or Time.get_ticks_usec() - started > PICK_BUDGET_US:
+		if picked.size() >= batch or Time.get_ticks_usec() - started > budget:
 			break
 		var cell: Vector2i = _queue[i]
 		var center := Vector3((cell.x + 0.5) * CHUNK, 0, (cell.y + 0.5) * CHUNK)
@@ -504,7 +536,7 @@ func _pick(camera: Camera3D) -> Array[Vector2i]:
 			picked.append(i)
 	# (the rest of the batch: the nearest still to come, in view or not)
 	for i in _queue.size():
-		if picked.size() >= BATCH:
+		if picked.size() >= batch:
 			break
 		if not picked.has(i):
 			picked.append(i)
@@ -555,7 +587,7 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 	j.grow_tall = float(Biomes.GRASS_TALL.get(country, 1.0))
 	j.dry_thick = float(Biomes.GRASS_DRY.get(country, 0.55))
 	j.sparse = float(Biomes.GRASS_AMOUNT.get(country, 1.0))
-	j.shrubs = float(Biomes.SHRUBS.get(country, 1.0))
+	j.shrubs = float(Biomes.SHRUBS.get(country, 1.0)) if shrubs_grow else 0.0
 	j.noise = FastNoiseLite.new()
 	j.noise.seed = _shrub_noise.seed
 	j.noise.frequency = _shrub_noise.frequency
@@ -586,7 +618,7 @@ func _clear() -> void:
 const CLEARS_GROUND := {"floor": true, "fob": true, "barracks": true, "factory": true, "medic_tent": true, "research": true,
 	"depot": true, "helipad": true, "bunker": true, "mortar_pit": true, "hmg_nest": true, "mg_nest": true, "at_post": true,
 	"tunnel": true, "house_wall": true, "tall_wall": true, "concrete_wall": true, "hesco": true, "barricade": true,
-	"ammo_cache": true, "wreck": true, "car": true, "crates": true, "bridge": true, "town": true}
+	"ammo_cache": true, "wreck": true, "car": true, "crates": true, "bridge": true, "stone_ford": true, "town": true}
 
 var _job: BlockedJob = null  # where grass can't grow, being worked out on a worker thread
 var _task := -1
@@ -606,11 +638,14 @@ func _blocked_job() -> BlockedJob:
 			continue
 		if st.skind == StructureKind.TREE:
 			j.trees.append(Vector3(st.position.x, 4.0 if st.variant == 1 else 7.0, st.position.z))
-		if CLEARS_GROUND.has(st.skind):
+		if CLEARS_GROUND.has(st.skind) and (st.built or st.skind != StructureKind.STONE_FORD):
 			var cleared: Vector2 = st.foot + Vector2(0.4, 0.4)
 			if st.skind == StructureKind.BUNKER:
 				# The two-metre earth bank buries plants beyond the building walls.
 				cleared = cleared.max(Vector2(5.2, 5.2))
+			elif st.skind == StructureKind.BRIDGE or st.skind == StructureKind.STONE_FORD:
+				# (reeds lean a metre out from where they stand, over the deck)
+				cleared += Vector2(0.6, 0.6)
 			elif st.skind == StructureKind.HELIPAD:
 				# Round a helipad the downwash scours the ground and flattens and
 				# dries the grass (see wash_at), and the trucks that come to it
@@ -650,6 +685,7 @@ func _blocked_job() -> BlockedJob:
 		j.roads.append_array(w.roads[t])
 	j.gravel.append_array(w.roads[2])  # (the civilian roads are gravelled; the sides' supply routes are bare earth)
 	j.field_walls = field_walls(w)
+	j.wheel_tracks = wheel_tracks.duplicate()
 	j.town = _town_of(w)
 	j.aprons = GroundClutter.aprons(w)
 	return j
@@ -890,6 +926,7 @@ class BlockedJob:
 	var bog := PackedByteArray()  # a fen's bogs (TerrainMap.bog): into the wear map's alpha, for the ground and the reeds
 	var roads: Array = []  # PackedVector3Array polylines
 	var gravel: Array = []  # the ones of them that are gravel roads
+	var wheel_tracks: Array[PackedVector3Array] = []  # Grass.wheel_tracks
 	var field_walls := {}  # Grass.field_walls, laid out into field_tracks on the worker
 	var town := Rect2()
 	var field_tracks: Array = []  # PackedVector3Array: Grass.field_tracks
@@ -965,6 +1002,7 @@ class BlockedJob:
 					canopy[index] = mini(255, canopy[index] + int(weight * 215.0))
 		wear.resize(MapDims.N * MapDims.N * 4)
 		field_tracks = Grass.lay_field_tracks(field_walls, town, roads)
+		field_tracks.append_array(wheel_tracks)
 		if not field_tracks.is_empty():
 			var field := Grass.road_field(field_tracks, MapDims.N, [], true)
 			for i in MapDims.N * MapDims.N:
@@ -1006,6 +1044,8 @@ class BlockedJob:
 
 	## A cell's say from the water's mask (R depth, G shore, B sea, A water).
 	func _shore(i: int, x: int, z: int) -> void:
+		if blocked[i] != 0:
+			return  # (a bridge's deck, a building: no reeds come up through it)
 		var shore := water[i * 4 + 1]
 		if water[i * 4 + 2] > 0:
 			# (the sand runs most of the way up the beach, and nothing grows on
@@ -1483,11 +1523,11 @@ func _nodes_for(job: ChunkJob) -> Array:
 	if not job.xf.is_empty():
 		var reach := GRASS_REACH_HIGH if level == 2 else GRASS_REACH
 		mat.set_shader_parameter("grass_reach", reach)
-		nodes.append(_shrinking(_mm(clump, mat, job.xf, job.cd, reach), reach))
+		nodes.append(_shrinking(_mm(clump, mat, job.xf, job.cd, reach, &"Blades"), reach))
 	if not job.reed_xf.is_empty():
-		nodes.append(_shrinking(_mm(reed, reed_mat, job.reed_xf, job.reed_cd, REED_REACH), REED_REACH))
+		nodes.append(_shrinking(_mm(reed, reed_mat, job.reed_xf, job.reed_cd, REED_REACH, &"Reeds"), REED_REACH))
 	if not job.bush_xf.is_empty():
-		var bn := _mm(bush, bush_mat, job.bush_xf, job.bush_cd, 170.0)
+		var bn := _mm(bush, bush_mat, job.bush_xf, job.bush_cd, 170.0, &"Bushes")
 		bn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		nodes.append(bn)
 	if not job.stone_xf.is_empty():
@@ -1497,7 +1537,7 @@ func _nodes_for(job: ChunkJob) -> Array:
 			pose.origin.y += atmo.world.ground_y(Vector3(pose.origin.x, 0, pose.origin.z))
 			sx.append(pose)
 			sc.append(job.stone_cd[sx.size() - 1])
-		var sn := _mm(stone, stone_mat, sx, sc, 140.0)
+		var sn := _mm(stone, stone_mat, sx, sc, 140.0, &"Stones")
 		nodes.append(sn)
 		_stones[job.cell] = sn
 	if woodland and not job.wood_xf.is_empty():
@@ -1572,7 +1612,8 @@ static func instance_buffer(xf: Array, cd: Array) -> PackedFloat32Array:
 	return buf
 
 
-func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMeshInstance3D:
+## (`label`: the node's name, so a draw census can tell blades from bushes)
+func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float, label := &"") -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -1609,7 +1650,9 @@ func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMesh
 	mi.visibility_range_end = vis
 	mi.visibility_range_end_margin = 12.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	add_child(mi)
+	if label != &"":
+		mi.name = label
+	add_child(mi, label != &"")  # (readable names: Blades2, not @MultiMeshInstance3D@123)
 	return mi
 
 
@@ -1780,69 +1823,83 @@ varying vec3 snow_v;  // drifted ((snow) lying deep 1, thin where the wind or th
 varying float cloud_v;  // the sunlight the clouds let through at the blade
 #endif
 
+#define PROBE_V_SKIP gone
 void vertex() {
 	float h = UV.y;
 	float head = step(0.75, UV.x);
 	float rnd = INSTANCE_CUSTOM.g;
 	blade_v = vec4(h, head, INSTANCE_CUSTOM.r, rnd);
 	vec3 o = MODEL_MATRIX[3].xyz;
-#ifdef CLOUD_PATTERN
-	cloud_v = cloud_sun(o);
-#endif
-	// (a reed is broader than life to show from a commander's height: close by
-	// it would be a lath, so there it thins to a stem. Grass has no UV2.)
-	VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(8.0, 50.0, distance(o, CAMERA_POSITION_WORLD)));
-	// shell holes and blast scars flatten and scorch the grass
-	vec4 marks = terrain_texel(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
-	float burnt = marks.r;
-	float thawed = marks.g;
-	// where shelling has turned the ground over the turf is blown away and
-	// buried under the earth thrown out; at the edge of it a tussock still
-	// stands here and there, its blades caked with soil
-	VERTEX *= 1.0 - smoothstep(0.32, 0.72, marks.b + (rnd - 0.5) * 0.55);
 	// towards the edge of its reach the grass shrinks into the ground, each
-	// tuft at its own distance (30 m, Grass.REACH_BAND): no line where it stops
+	// tuft at its own distance (30 m, Grass.REACH_BAND): no line where it stops.
+	// A tuft shrunk away altogether is drawn as nothing and skips the rest
+	// (its texture reads and its light probes): the tufts between the reach
+	// and the end of their patch's range, drawn but no longer standing
 	float far = distance(o, CAMERA_POSITION_WORLD) + (fract(rnd * 13.71) - 0.5) * 12.0;
-	VERTEX *= 1.0 - smoothstep(grass_reach - 30.0, grass_reach - 6.0, far);
-	float edge = smoothstep(grass_reach - 60.0, grass_reach - 6.0, far);
-	// nothing grows in a trench
-	if (trench_disturbed(trench_mask, (o.xz + __MAP_HALF__) / __MAP_SIZE__, 0.85 / __MAP_SIZE__) > 0.1) {
-		VERTEX *= 0.0;
+	bool gone = far >= grass_reach - 6.0;
+	if (gone) {
+		VERTEX = vec3(0.0);
+		ground_v = vec4(0.0);
+		snow_v = vec3(0.0);
+#ifdef CLOUD_PATTERN
+		cloud_v = 1.0;
+#endif
+	} else {
+#ifdef CLOUD_PATTERN
+		cloud_v = cloud_sun(o);
+#endif
+		// (a reed is broader than life to show from a commander's height: close by
+		// it would be a lath, so there it thins to a stem. Grass has no UV2.)
+		VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(8.0, 50.0, distance(o, CAMERA_POSITION_WORLD)));
+		// shell holes and blast scars flatten and scorch the grass
+		vec4 marks = terrain_texel(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
+		float burnt = marks.r;
+		float thawed = marks.g;
+		// where shelling has turned the ground over the turf is blown away and
+		// buried under the earth thrown out; at the edge of it a tussock still
+		// stands here and there, its blades caked with soil
+		VERTEX *= 1.0 - smoothstep(0.32, 0.72, marks.b + (rnd - 0.5) * 0.55);
+		VERTEX *= 1.0 - smoothstep(grass_reach - 30.0, grass_reach - 6.0, far);
+		float edge = smoothstep(grass_reach - 60.0, grass_reach - 6.0, far);
+		// nothing grows in a trench
+		if (trench_disturbed(trench_mask, (o.xz + __MAP_HALF__) / __MAP_SIZE__, 0.85 / __MAP_SIZE__) > 0.1) {
+			VERTEX *= 0.0;
+		}
+		VERTEX.y *= 1.0 - burnt * 0.85;
+		VERTEX.xz *= 1.0 + burnt * 0.4;
+		vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
+		float here = terrain_height(deform_tex, at);
+		// snow buries the blades and weighs the rest down: all but buried where
+		// it lies deep, standing out of it in clumps where it's thin (by the
+		// ground's own rule, SnowLie, so they stand where the ground shows)
+		float drifted = 0.0;
+		if (snow_cover > 0.0) {
+			float sp = 10.0 / __MAP_SIZE__;
+			vec4 around = vec4(terrain_height(deform_tex, at + vec2(sp, 0.0)), terrain_height(deform_tex, at - vec2(sp, 0.0)),
+				terrain_height(deform_tex, at + vec2(0.0, sp)), terrain_height(deform_tex, at - vec2(0.0, sp)));
+			drifted = smoothstep(0.2, 1.0, snow_lie(o.xz, here, around, 10.0, snow_sun()));
+			// (and where a fire or an engine has thawed it, the grass stands up again;
+			// heaped against a wall or a hedge, SnowDrift, it's buried altogether)
+			float banked = smoothstep(0.08, 0.4, texture(drift_tex, at).r) * (1.0 - burnt);
+			// (what stands out of it is bowed by the weight it carried: lower still)
+			float bury = clamp(drifted + (rnd - 0.5) * 0.25, 0.05, 0.97) * 0.75 + 0.25;
+			VERTEX.y *= 1.0 - snow_cover * (1.0 - thawed) * mix(bury, 1.0, banked);
+		}
+		// stand on the ground as it is now (shell holes, rims)
+		VERTEX.y += here / max(0.05, length(MODEL_MATRIX[1].xyz));
+		// each tuft laid over its own way and as far as it was (trodden, rained
+		// on, grown towards the light), so the one clump never stands twice alike
+		float lay = rnd * 43.7;
+		VERTEX.xz += vec2(cos(lay), sin(lay)) * fract(rnd * 7.31) * 0.35 * h * h;
+		float t = TIME * 1.7 + o.x * 0.21 + o.z * 0.13;
+		float gust = 0.6 + 0.4 * sin(TIME * 0.35 + o.x * 0.02 + o.z * 0.015);
+		float sway = (sin(t) + 0.45 * sin(t * 2.7 + 1.3)) * wind * gust * h * h;
+		VERTEX.x += sway;
+		VERTEX.z += sway * 0.5;
+		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.6));
+		ground_v = vec4(INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.a, burnt, marks.b);
+		snow_v = vec3(drifted, thawed, edge);
 	}
-	VERTEX.y *= 1.0 - burnt * 0.85;
-	VERTEX.xz *= 1.0 + burnt * 0.4;
-	vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
-	float here = terrain_height(deform_tex, at);
-	// snow buries the blades and weighs the rest down: all but buried where
-	// it lies deep, standing out of it in clumps where it's thin (by the
-	// ground's own rule, SnowLie, so they stand where the ground shows)
-	float drifted = 0.0;
-	if (snow_cover > 0.0) {
-		float sp = 10.0 / __MAP_SIZE__;
-		vec4 around = vec4(terrain_height(deform_tex, at + vec2(sp, 0.0)), terrain_height(deform_tex, at - vec2(sp, 0.0)),
-			terrain_height(deform_tex, at + vec2(0.0, sp)), terrain_height(deform_tex, at - vec2(0.0, sp)));
-		drifted = smoothstep(0.2, 1.0, snow_lie(o.xz, here, around, 10.0, snow_sun()));
-		// (and where a fire or an engine has thawed it, the grass stands up again;
-		// heaped against a wall or a hedge, SnowDrift, it's buried altogether)
-		float banked = smoothstep(0.08, 0.4, texture(drift_tex, at).r) * (1.0 - burnt);
-		// (what stands out of it is bowed by the weight it carried: lower still)
-		float bury = clamp(drifted + (rnd - 0.5) * 0.25, 0.05, 0.97) * 0.75 + 0.25;
-		VERTEX.y *= 1.0 - snow_cover * (1.0 - thawed) * mix(bury, 1.0, banked);
-	}
-	// stand on the ground as it is now (shell holes, rims)
-	VERTEX.y += here / max(0.05, length(MODEL_MATRIX[1].xyz));
-	// each tuft laid over its own way and as far as it was (trodden, rained
-	// on, grown towards the light), so the one clump never stands twice alike
-	float lay = rnd * 43.7;
-	VERTEX.xz += vec2(cos(lay), sin(lay)) * fract(rnd * 7.31) * 0.35 * h * h;
-	float t = TIME * 1.7 + o.x * 0.21 + o.z * 0.13;
-	float gust = 0.6 + 0.4 * sin(TIME * 0.35 + o.x * 0.02 + o.z * 0.015);
-	float sway = (sin(t) + 0.45 * sin(t * 2.7 + 1.3)) * wind * gust * h * h;
-	VERTEX.x += sway;
-	VERTEX.z += sway * 0.5;
-	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.6));
-	ground_v = vec4(INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.a, burnt, marks.b);
-	snow_v = vec3(drifted, thawed, edge);
 }
 
 void fragment() {

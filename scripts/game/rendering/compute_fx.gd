@@ -8,7 +8,7 @@ extends CompositorEffect
 
 ## Whether this renderer can run the passes at all (Forward+ with a device).
 static func supported() -> bool:
-	return RenderingServer.get_rendering_device() != null and RenderingServer.get_current_rendering_method() == "forward_plus"
+	return GpuPasses.supported()
 
 
 ## Builds the passes on the render thread, which owns the GPU objects. The

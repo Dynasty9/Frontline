@@ -81,7 +81,8 @@ func test_a_road_laid_along_another_tells_the_routes_only_of_new_road() -> void:
 	# what a battle does to a road: holes, trees come down across it, a fire
 	ground.add_crater(Vector3(-12, 0, 0), 1.4)
 	ground._tree_woods(Vector3(8, 0, 1), 1)
-	nav.stamp_heat(Vector3(15, 0, 0), 3.0, 1)
+	for idx in nav.cells_within(Vector3(15, 0, 0), 3.0):
+		nav.heat_cell(idx, 1)
 	for i in range(0, ground.cov.size(), 3):
 		ground.cov[i] = TerrainMap.NONE + 1  # (as a cover recompute leaves open road)
 	ground._fresh = false

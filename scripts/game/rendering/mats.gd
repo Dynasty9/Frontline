@@ -10,6 +10,9 @@ extends RefCounted
 ## people walk on beside it.
 const STREET_WET: Array[String] = ["asphalt", "road_paint", "oil", "pavement", "square_paving", "curbstone", "tactile"]
 
+## The patterns that read where on the street they are (Decor.STREET_MARK).
+const STREET_MARKED := [MaterialPresets.ASPHALT, MaterialPresets.ROAD_PAINT]
+
 # One world-space surface keeps junction overlays continuous with street ribbons.
 ## (On Compatibility the street's aggregate photograph gives way to the aerial
 ## scan it is given, keeping the building shader to its 16 textures: ShaderBudget.)
@@ -222,7 +225,7 @@ static func snow_parts(root: Node) -> Array[MeshInstance3D]:
 			continue
 		for si in maxi(1, mi.get_surface_override_material_count()):
 			var m := base_of(mi.material_override if mi.material_override else mi.get_active_material(si)) as ShaderMaterial
-			if m and is_surface(m.shader):
+			if m and (is_surface(m.shader) or m.has_meta(&"takes_snow")):
 				out.append(mi)
 				break
 	return out
@@ -505,9 +508,25 @@ static func leaf_cards(conifer: bool) -> ShaderMaterial:
 		# distance, a far crown came down to a few dark specks)
 		if conifer:
 			material.set_shader_parameter("leaf_far_cut", 0.14)
-		material.set_shader_parameter("leaf_texture", preload("res://assets/foliage/fir.png") if conifer else preload("res://assets/foliage/broadleaf.png"))
+		material.set_shader_parameter("leaf_texture", Pictures.of("res://assets/foliage/fir.png") if conifer else Pictures.of("res://assets/foliage/broadleaf.png"))
 		_leaf_cards[conifer] = material
 	return _leaf_cards[conifer]
+
+
+static var _twigs: ShaderMaterial
+
+
+## A spray of bare twigs on a card (Res.twig_spray): a tree or a bush out of leaf.
+static func twigs() -> ShaderMaterial:
+	if _twigs == null:
+		_twigs = foliage().duplicate() as ShaderMaterial
+		_twigs.set_shader_parameter("leaf_cards", true)
+		_twigs.set_shader_parameter("leaf_tone", 1.0)
+		_twigs.set_shader_parameter("leaf_warmth", 0.16)
+		_twigs.set_shader_parameter("leaf_through", 0.12)
+		_twigs.set_shader_parameter("leaf_hairs", true)
+		_twigs.set_shader_parameter("leaf_texture", Pictures.of("res://assets/foliage/twigs.png"))
+	return _twigs
 
 
 static var _vc_cache := {}
@@ -1281,7 +1300,7 @@ static func _append_lod(g: Dictionary, fa: Array, sm: ShaderMaterial, mesh: Mesh
 
 
 ## The UVs of a flattened surface (`fa`, `count` corners) onto group `g`, for
-## the materials that read them: vehicles, photographed foliage, windows.
+## the materials that read them: vehicles, photographed foliage, windows, streets.
 static func _append_uv(g: Dictionary, fa: Array, sm: ShaderMaterial, vehicle: bool, count: int) -> void:
 	if vehicle:
 		if fa[3] != null:
@@ -1294,9 +1313,10 @@ static func _append_uv(g: Dictionary, fa: Array, sm: ShaderMaterial, vehicle: bo
 	elif sm.get_shader_parameter("leaf_cards") == true:
 		assert(fa[3] != null, "Photographed foliage keeps its card coordinates through batching")
 		g.uv.append_array(fa[3])
-	elif sm.get_shader_parameter("interior_rooms") == true:
+	elif sm.get_shader_parameter("interior_rooms") == true or sm.get_shader_parameter("pattern") in STREET_MARKED:
 		# (a window's pane carries the room behind it on its UVs: WindowRooms;
-		# any other glass has none, and shows no room)
+		# any other glass has none, and shows no room. The streets' asphalt and
+		# paint carry where on the street they are: Decor.STREET_MARK)
 		if fa[3] != null:
 			g.uv.append_array(fa[3])
 		else:

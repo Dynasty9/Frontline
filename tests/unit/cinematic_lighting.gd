@@ -356,7 +356,7 @@ func _check_snow_melt() -> void:
 ## The velocity buffer is drawn only while the blur wants it, and the camera's
 ## own movement blurs only on "Objects + camera", never with Reduce motion.
 func _check_motion_blur() -> void:
-	assert(Settings.LABELS.motion_blur.size() == 3)
+	assert(SettingOptions.LABELS.motion_blur.size() == 3)
 	check(int(Settings.PRESETS.cinematic.motion_blur) == 1, "Cinematic blurs moving things, not the commander's pans")
 	for p: String in ["low", "medium", "high", "ultra"]:
 		assert(int(Settings.PRESETS[p].motion_blur) == 0)
@@ -427,6 +427,10 @@ func _check_shadow_fit() -> void:
 	assert(far[0] > nearby[0] and far[0] <= 800.0)
 	cam.global_transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-10.0), 0.3, 0.0)), Vector3(0, 8, 0))
 	assert(is_equal_approx(Atmosphere.fit_cascades(cam, 0.0, 0.0, 800.0, 4)[0], 800.0))
+	# through a man's own eyes the first stays close round him, at the same reach
+	var eyes := Atmosphere.fit_cascades(cam, 0.0, 0.0, 1200.0, 4, true)
+	assert(eyes[0] * eyes[1] < 30.0, "his nearest shadows are spread over %.0f m" % (eyes[0] * eyes[1]))
+	assert(eyes[1] < eyes[2] and eyes[2] < eyes[3] and eyes[3] < 1.0)
 	# Low shadows keep two cascades
 	assert(Atmosphere.fit_cascades(cam, 0.0, 0.0, 140.0, 2).size() == 2)
 	# mountains look further down into the valleys
@@ -617,6 +621,11 @@ func _check_exhaust_markers() -> void:
 		assert(out.z > 0.3, "an exhaust blows %s, not back" % out)
 		assert(absf(e.origin.x) > 0.3 and e.origin.y > 1.0, "an exhaust's mouth at %s" % e.origin)
 	k.root.free()
+	# (bodies modelled whole have the pipes in them, and must still note them)
+	for kind: String in ["hummingbird", "hellcat", "orca", "mohawk", "quadbike", "tractor", "suv"]:
+		var whole := VehicleModels.build(kind, 0, 1)
+		assert(not whole.exhausts.is_empty(), "the %s notes no exhaust" % kind)
+		whole.root.free()
 
 
 ## A fire on something taken out of the tree (a destroyed vehicle, kept a

@@ -10,6 +10,24 @@ var hud: Hud
 var content_h := 80.0  # how far down the FOB and town lines reach (the order of battle goes below)
 var _towns_n := 0
 var _towns_t := -1.0
+## The bar is drawn on this sheet, which covers it exactly. The HUD asks for
+## the bar ten times a second, but it changes far less often (the clock moves
+## once a second), so each ask only gathers what the bar shows and the sheet
+## is drawn again only when that differs from what it was last drawn from.
+var _sheet: Control
+var _ci: CanvasItem  # what the drawing goes to (the sheet, while it draws)
+var _shown: Array = []  # what the sheet was last drawn from
+var _sold: Array[int] = [0, 0]  # the observer's count of each side's men and vehicles,
+var _veh: Array[int] = [0, 0]  # made while gathering and drawn from
+
+
+func _ready() -> void:
+	_sheet = Control.new()
+	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sheet.draw.connect(_draw_sheet)
+	add_child(_sheet)
+	_ci = _sheet
 
 
 ## How many towns and villages the map has (counted now and then: they
@@ -44,8 +62,8 @@ static func ai_code(w: World, lt: int) -> String:
 
 ## A little flag on its pole, for a town.
 func _flag_mark(p: Vector2, c: Color) -> void:
-	draw_line(p, p + Vector2(0, 11), UiKit.DIM, 1.0)
-	draw_rect(Rect2(p + Vector2(1, 0), Vector2(6, 4)), c)
+	_ci.draw_line(p, p + Vector2(0, 11), UiKit.DIM, 1.0)
+	_ci.draw_rect(Rect2(p + Vector2(1, 0), Vector2(6, 4)), c)
 
 
 ## A FOB's or a town's supply state, as a code.
@@ -69,26 +87,72 @@ func _code(s: String) -> String:
 # box: it sits on the top scrim.
 func _caps(x: float, y: float, t: String, font_size: int, col: Color) -> float:
 	var f := UiKit.cond(600, 1)
-	UiKit.text_f(self, f, Vector2(x, y), t.to_upper(), font_size, col)
+	UiKit.text_f(_ci, f, Vector2(x, y), t.to_upper(), font_size, col)
 	return UiFx.width(f, t.to_upper(), font_size)
 
 
 func _mono(x: float, y: float, t: String, font_size: int, col: Color) -> float:
 	var f := UiKit.mono()
-	UiKit.text_f(self, f, Vector2(x, y), t, font_size, col)
+	UiKit.text_f(_ci, f, Vector2(x, y), t, font_size, col)
 	return UiFx.width(f, t, font_size)
 
 
 func _sep(x: float) -> float:
-	draw_rect(Rect2(x, 10, 1, 12), UiKit.RULE2)
+	_ci.draw_rect(Rect2(x, 10, 1, 12), UiKit.RULE2)
 	return 1.0
 
 
 func _draw() -> void:
+	if hud == null or hud.world == null:
+		return
+	var started := Time.get_ticks_usec()
+	var now := _gather(hud.world)
+	if now != _shown:
+		_shown = now.duplicate(true)
+		_sheet.queue_redraw()
+	hud.world.vp("resource drawing", started)
+
+
+func _draw_sheet() -> void:
+	if hud == null or hud.world == null:
+		return
 	var started := Time.get_ticks_usec()
 	_draw_content()
-	if hud and hud.world:
-		hud.world.vp("resource drawing", started)
+	hud.world.vp("resource drawing", started)
+
+
+## Everything the bar's drawing reads, so that two of these are equal exactly
+## when the bar would be drawn the same.
+func _gather(w: World) -> Array:
+	var lt := w.local_team
+	var now: Array = [lt, int(w.time)]
+	if lt >= 0:
+		var ti: Dictionary = w.team_info[lt]
+		var tl: Array = ti.get("towns", [])
+		now.append_array([int(ti.get("supply", 0)), int(ti.get("inc", 0)), w.mission_info.is_empty(),
+			int(ti.get("units", 0)), int(ti.get("cap", 0)), _town_count(w), ai_code(w, lt),
+			ti.get("fobs", []), tl])
+		for tn: Variant in tl:
+			var st := w.entity(int(tn[0])) as Structure
+			now.append(int(st.cap_prog) if _being_taken(st, lt) else -1)
+		now.append_array([hud.mode_text(), get_viewport_rect().size, position, hud.toasts.offset_left,
+			hud.objectives.visible, hud.objectives.need_h])
+	else:
+		_sold[0] = 0
+		_sold[1] = 0
+		_veh[0] = 0
+		_veh[1] = 0
+		for s: Soldier in w.soldiers:
+			if s.life == Soldier.Life.ALIVE and s.team >= 0 and s.team < 2:
+				_sold[s.team] += 1
+		for v: Vehicle in w.vehicles:
+			if v.team >= 0 and v.team < 2:
+				_veh[v.team] += 1
+		now.append_array([_sold[0], _sold[1], _veh[0], _veh[1]])
+		for t: int in 2:
+			var ti2: Dictionary = w.team_info[t]
+			now.append_array([(ti2.get("fobs", []) as Array).size(), (ti2.get("towns", []) as Array).size(), int(ti2.get("supply", 0))])
+	return now
 
 
 func _draw_content() -> void:
@@ -114,7 +178,7 @@ func _status_line(w: World, lt: int, clock: String) -> float:
 	var tl: Array = ti.get("towns", [])
 	var x := 0.0
 	var y0 := 22.0
-	draw_rect(Rect2(0, 12, 7, 7), Defs.TEAM_COLORS[lt])
+	_ci.draw_rect(Rect2(0, 12, 7, 7), Defs.TEAM_COLORS[lt])
 	x = 13.0 + _caps(13.0, y0, Defs.TEAM_NAMES[lt], 13, UiKit.TEXT) + 14.0
 	var items := [["Sup", str(int(ti.get("supply", 0))), ("+%d/M" % int(ti.get("inc", 0))) if w.mission_info.is_empty() else ""],
 		["Units", "%d/%d" % [int(ti.get("units", 0)), int(ti.get("cap", 0))], ""],
@@ -144,7 +208,7 @@ func _fob_lines(ti: Dictionary) -> float:
 		var stx: String = f[3]
 		var ok := stx == "OK" or stx == "Truck en route"
 		var c := UiKit.GOOD if stx == "OK" else (UiKit.WARN if ok else UiKit.BAD)
-		draw_rect(Rect2(0, y - 8, 5, 5), c)
+		_ci.draw_rect(Rect2(0, y - 8, 5, 5), c)
 		var lw := 12.0 + _caps(12.0, y, String(f[1]), 12, UiKit.TEXT if ok else UiKit.BAD)
 		lw += 8.0 + _mono(lw + 8.0, y, str(int(f[2])), 12, UiKit.DIM)
 		if not ok or stx == "Truck en route":
@@ -231,28 +295,22 @@ func _mode_tag(wtot: float) -> void:
 			r.position.y = 42.0
 			if hud.objectives.visible and r.end.x > vs.x - HudObjectives.W - 24.0 - position.x:
 				r.position.y = hud.objectives.need_h + 22.0 - position.y
-		draw_rect(r, UiKit.fa(UiKit.INK, 0.8))
-		UiKit.ticks(self, r, UiKit.ACCENT, 6.0, 3.0)
-		UiKit.text(self, r.position + Vector2(12, 18), mt, 13, UiKit.ACCENT)
+		_ci.draw_rect(r, UiKit.fa(UiKit.INK, 0.8))
+		UiKit.ticks(_ci, r, UiKit.ACCENT, 6.0, 3.0)
+		UiKit.text(_ci, r.position + Vector2(12, 18), mt, 13, UiKit.ACCENT)
 
 
 ## The observer's balance of forces: the clock, then each side's troops,
 ## vehicles, FOBs, towns and supply, and a bar split between them.
 func _balance(w: World, clock: String) -> void:
-	var sold := [0, 0]
-	var veh := [0, 0]
-	for s in w.soldiers:
-		if s.life == Soldier.Life.ALIVE and s.team >= 0 and s.team < 2:
-			sold[s.team] += 1
-	for v in w.vehicles:
-		if v.team >= 0 and v.team < 2:
-			veh[v.team] += 1
+	var sold := _sold
+	var veh := _veh
 	var x0 := _caps(0, 22, "Battle", 11, UiKit.FAINT) + 8.0
 	_mono(x0, 23, clock, 15, UiKit.TEXT)
 	for t in 2:
 		var y2 := 46.0 + t * 19.0
 		var ti2: Dictionary = w.team_info[t]
-		draw_rect(Rect2(0, y2 - 8, 7, 7), Defs.TEAM_COLORS[t])
+		_ci.draw_rect(Rect2(0, y2 - 8, 7, 7), Defs.TEAM_COLORS[t])
 		_caps(13, y2, Defs.TEAM_NAMES[t], 12, UiKit.TEXT)
 		var nf := (ti2.get("fobs", []) as Array).size()
 		var nt := (ti2.get("towns", []) as Array).size()
@@ -262,4 +320,4 @@ func _balance(w: World, clock: String) -> void:
 	var s1 := float(sold[1] + veh[1] * 4) + 0.01
 	var n0 := roundi(40.0 * s0 / (s0 + s1))
 	for i in 40:
-		draw_rect(Rect2(110 + i * 7.0, 13, 5, 8), Defs.TEAM_COLORS[0] if i < n0 else Defs.TEAM_COLORS[1])
+		_ci.draw_rect(Rect2(110 + i * 7.0, 13, 5, 8), Defs.TEAM_COLORS[0] if i < n0 else Defs.TEAM_COLORS[1])

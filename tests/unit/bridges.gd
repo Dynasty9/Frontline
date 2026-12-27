@@ -192,3 +192,25 @@ func test_charges_take_longer_on_stronger_bridges() -> void:
 	check(rope < road and road < stone, "rope %.0f < road %.0f < stone %.0f engineer-seconds" % [rope, road, stone])
 	# (a team of three engineers, each twice as quick as a rifleman)
 	check(road / 6.0 > 20.0 and road / 6.0 < 40.0, "three engineers rig a road bridge in about half a minute (%.0f s)" % (road / 6.0))
+
+
+## Over the banks the ground comes up to the road's level: the deck lies on
+## top of it there all the way out to its ends, not under the grass.
+func test_the_deck_lies_over_the_banks() -> void:
+	for v in range(BridgeModels.ARCH, BridgeModels.KINDS.size()):
+		var span := 32.0
+		var root := _build(v, span)
+		for step in 9:
+			for side: float in [-1.0, 1.0]:
+				var z := side * (span * 0.5 - 0.7 - step * 0.6)
+				# (men and wheels are drawn at WaterMap.deck_y, 0.06)
+				var stretch := AABB(Vector3(-0.1, -0.3, z - 0.2), Vector3(0.2, 0.4, 0.4))
+				var top := -1.0
+				for child in root.get_children():
+					var mi := child as MeshInstance3D
+					if mi != null and mi.mesh != null:
+						var box: AABB = mi.transform * mi.mesh.get_aabb()
+						if box.intersects(stretch):
+							top = maxf(top, box.end.y)
+				check(top >= 0.03 and top < 0.12, "%s: the deck's top at z %.1f is %.3f" % [BridgeModels.KINDS[v], z, top])
+		root.free()

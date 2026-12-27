@@ -161,7 +161,10 @@ func _draw_flight(ci: CanvasItem, size: Vector2) -> void:
 	_draw_captions(ci, c)
 	_draw_cue_dots(ci, size, c, 30.0 * k)
 	_draw_regard(ci, Vector2(c.x, size.y - (FOOT + 74.0) * k))
-	_draw_fcr_page(ci, size)
+	if in_cab():
+		part_corner(ci, size)
+	else:
+		_draw_fcr_page(ci, size)
 	part_ident(ci, size, "pilot")
 
 
@@ -743,12 +746,16 @@ func has_fcr() -> bool:
 ## radar itself holds bright with their place in the firing order, those only
 ## the data link knows of faint, and friends in their circles.
 func _draw_fcr_page(ci: CanvasItem, size: Vector2) -> void:
-	if not has_fcr():
-		return
+	if has_fcr():
+		var box := Vector2(260.0, 196.0) * k
+		_draw_fcr(ci, Rect2(size - Vector2(MARGIN, FOOT + 54.0) * k - box, box))
+
+
+## That page over `room`.
+func _draw_fcr(ci: CanvasItem, room: Rect2) -> void:
 	var reach := HeliRadar.reach(v)
-	var w := 260.0 * k
-	var h := 196.0 * k
-	var room := Rect2(size.x - MARGIN * k - w, size.y - (FOOT + 54.0) * k - h, w, h)
+	var w := room.size.x
+	var h := room.size.y
 	ci.draw_rect(room, TUBE)
 	ci.draw_rect(room, UiKit.fa(PHOSPHOR, 0.35), false, 1.0)
 	var o := Vector2(room.position.x + w * 0.5, room.end.y - 12.0 * k)
@@ -813,6 +820,81 @@ func _draw_fcr_page(ci: CanvasItem, size: Vector2) -> void:
 	if not nts.is_empty():
 		var nt := "NTS %s %d" % [HeliPicture.CODE[nts.kind], int(round(float(nts.range)))]
 		UiKit.mono_at(ci, Vector2(rx - UiKit.mono_w(nt, f), foot), nt, f, PHOSPHOR)
+
+
+## The cockpit's own two screens: the flight page on the left one; on the
+## right the radar's ground page, or the engine's gauges if she has no radar.
+func draw_panel(ci: CanvasItem, size: Vector2, screen: int) -> void:
+	var glass := k
+	k = size.y / 260.0
+	var room := Rect2(Vector2.ZERO, size)
+	if screen == 0:
+		_draw_flight_page(ci, room)
+	elif has_fcr():
+		_draw_fcr(ci, room)
+	else:
+		_draw_engine_page(ci, room)
+	k = glass
+
+
+## The horizon behind her nose, her speed, height and heading.
+func _draw_flight_page(ci: CanvasItem, room: Rect2) -> void:
+	var c := room.size * 0.5
+	var far := room.size.length()
+	var roll := v.model.rotation.z if v.model else 0.0
+	var pitch := v.model.rotation.x if v.model else 0.0
+	ci.draw_rect(room, SKY_PAGE)
+	# (banking right, the world tips to the left past her)
+	var along := Vector2.RIGHT.rotated(roll)
+	var down := along.orthogonal() * -1.0
+	var per_deg := 2.6 * k
+	var level := c + down * rad_to_deg(pitch) * per_deg
+	ci.draw_colored_polygon(PackedVector2Array([level - along * far, level + along * far, level + along * far + down * far * 2.0, level - along * far + down * far * 2.0]), GROUND_PAGE)
+	ci.draw_line(level - along * far, level + along * far, GLASS_WHITE, 2.0 * k, true)
+	for deg: int in [-30, -20, -10, 10, 20, 30]:
+		var at := level - down * float(deg) * per_deg
+		ci.draw_line(at - along * 22.0 * k, at + along * 22.0 * k, GLASS_WHITE, 1.0 * k, true)
+	for side: float in [-1.0, 1.0]:
+		ci.draw_line(c + Vector2(side * 14.0 * k, 0.0), c + Vector2(side * 38.0 * k, 0.0), GLASS_AMBER, 3.0 * k, true)
+	ci.draw_circle(c, 2.5 * k, GLASS_AMBER)
+	var ink := Color(0.0, 0.0, 0.0, 0.8)
+	var y := c.y - 13.0 * k
+	for box: Array in [[5.0 * k, "%3d" % int(round(_knots())), "KT"], [room.size.x - 63.0 * k, "%4d" % int(round(_ralt_ft())), "FT"]]:
+		ci.draw_rect(Rect2(float(box[0]), y, 58.0 * k, 26.0 * k), ink)
+		UiKit.mono_at(ci, Vector2(float(box[0]) + 5.0 * k, y + 20.0 * k), String(box[1]), fs(19), PHOSPHOR)
+		UiKit.mono_at(ci, Vector2(float(box[0]) + 5.0 * k, y - 5.0 * k), String(box[2]), fs(11), GLASS_WHITE)
+	ci.draw_rect(Rect2(c.x - 27.0 * k, 4.0 * k, 54.0 * k, 25.0 * k), ink)
+	mono_c(ci, Vector2(c.x, 23.0 * k), "%03d" % (int(round(heading())) % 360), fs(18), PHOSPHOR)
+	ci.draw_rect(Rect2(0.0, room.size.y - 27.0 * k, room.size.x, 27.0 * k), ink)
+	UiKit.mono_at(ci, Vector2(8.0 * k, room.size.y - 8.0 * k), "TRQ %d" % int(round(_torque())), fs(15), PHOSPHOR if _torque() < 100.0 else UiKit.WARN)
+	var climbing := "%+d FPM" % int(round(_fpm() / 10.0) * 10.0)
+	UiKit.mono_at(ci, Vector2(room.size.x - 8.0 * k - UiKit.mono_w(climbing, fs(15)), room.size.y - 8.0 * k), climbing, fs(15), PHOSPHOR)
+
+
+const SKY_PAGE := Color(0.05, 0.2, 0.42)
+const GROUND_PAGE := Color(0.2, 0.12, 0.05)
+
+
+## The engine and rotor as columns, and what she's hurt by.
+func _draw_engine_page(ci: CanvasItem, room: Rect2) -> void:
+	ci.draw_rect(room, TUBE)
+	mono_c(ci, Vector2(room.size.x * 0.5, 22.0 * k), "ENGINE", fs(14), _dim())
+	var hp := hull_frac()
+	var columns := [["TRQ", _torque() / 120.0, _torque(), 0.84], ["NR", v.rotor_rpm / 1.2, v.rotor_rpm * 100.0, 0.95],
+		["TGT", 0.5 + (1.0 - hp) * 0.45, 520.0 + (1.0 - hp) * 380.0, 0.8], ["FUEL", 0.72, 72.0, 2.0]]
+	var top := 44.0 * k
+	var tall := room.size.y - 104.0 * k
+	for i in columns.size():
+		var x := room.size.x * (0.14 + 0.24 * i)
+		var frac := clampf(float(columns[i][1]), 0.0, 1.0)
+		var col := UiKit.WARN if frac > float(columns[i][3]) else PHOSPHOR
+		ci.draw_rect(Rect2(x - 9.0 * k, top, 18.0 * k, tall), _dim(), false, 1.0 * k)
+		ci.draw_rect(Rect2(x - 9.0 * k, top + tall * (1.0 - frac), 18.0 * k, tall * frac), col)
+		mono_c(ci, Vector2(x, top + tall + 20.0 * k), "%d" % int(round(float(columns[i][2]))), fs(14), col)
+		mono_c(ci, Vector2(x, top + tall + 38.0 * k), String(columns[i][0]), fs(11), _dim())
+	var warn := _warning()
+	if warn != "":
+		mono_c(ci, Vector2(room.size.x * 0.5, room.size.y - 6.0 * k), warn, fs(13), _warning_col(warn))
 
 
 ## The range scale the page is on: the shortest that still holds every enemy

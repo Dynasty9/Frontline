@@ -93,7 +93,5 @@ func _ready() -> void:
 		check(subtle_alpha < 0.2, "world counter interiors let the troops show through")
 	if DisplayServer.get_name() != "headless":
 		Sfx._ensure()
-		while Music._task >= 0:
-			await get_tree().process_frame
 	print("VISIBILITYTEST %d checks, %d failures" % [checks, TestRun.failures])
 	TestRun.quit(get_tree())

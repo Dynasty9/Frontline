@@ -4,6 +4,752 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.9.4: Sit inside the vehicle you drive
+
+*26 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.4)
+
+### New
+
+#### A picture for every mission and loading screen
+
+Each mission now has its own scene across the top of the Missions panel and behind its loading screen. Other battles load over a view of the country you're about to fight in.
+
+| Before | After |
+| --- | --- |
+| ![Before: The Missions panel: the chosen mission's scene and name now sit across the top.](changelog/v2.9.4/mission-pictures/missions-before.jpg) | ![After: The Missions panel: the chosen mission's scene and name now sit across the top.](changelog/v2.9.4/mission-pictures/missions-after.jpg) |
+
+*The Missions panel: the chosen mission's scene and name now sit across the top.*
+
+| Before | After |
+| --- | --- |
+| ![Before: Kingpin's loading screen: the raid it's about, beside its briefing.](changelog/v2.9.4/mission-pictures/loading-before.jpg) | ![After: Kingpin's loading screen: the raid it's about, beside its briefing.](changelog/v2.9.4/mission-pictures/loading-after.jpg) |
+
+*Kingpin's loading screen: the raid it's about, beside its briefing.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Missions:** all eight missions, and both sides of Holdout, have a scene of their own: the raid on Kingpin's street
+  at night, the boats running in to Beachhead, the Mohawk with the Nyx on its sling.
+- **Loading screens:** the mission's scene fills the screen beside its briefing. Any other battle shows its country:
+  mountain valley, marshland, steppe, pine forest or desert.
+- The browser version keeps its plain loading screen, so there's nothing extra to download.
+
+</details>
+
+#### A new orchestral soundtrack
+
+The menu has a new theme for piano, horn and strings, battles have quiet and combat music that follows the fighting, and victory and defeat each have a piece of their own.
+
+<details>
+<summary>Explore this change</summary>
+
+- **In the menu:** a slow theme that builds from piano and a solo horn to the full strings.
+- **In battle:** quiet, watchful music while little is happening, and drums, low strings and brass once the shooting
+  starts in earnest. It settles again when the fighting dies down.
+- **Room to breathe:** a long fight isn't scored at full strength from end to end, and in a lull the music rests and
+  leaves the battlefield to the wind.
+- **At the end:** a longer piece for victory and another for defeat.
+- Settings > Audio still has the music's volume and the switch for music in battle.
+
+</details>
+
+### Improved
+
+#### Sit inside the vehicle you drive
+
+The seat view now puts you in a real cab, with working dials, your own hands on the controls and a view that rocks with the vehicle. On foot, your hands change the magazine and the rifle kicks harder.
+
+[Watch: Driving an army truck through a village from the seat: the dials follow the engine, your hands turn the wheel, and you can look round the cab.](https://web-production-5a4c1.up.railway.app/changelog/#v2.9.4) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/sit-inside-the-vehicle/drive.webm))
+
+| Before | After |
+| --- | --- |
+| ![Before: In a tank's driver's seat. Before, there was no tank round you; now you sit in a modelled compartment with working dials.](changelog/v2.9.4/sit-inside-the-vehicle/tank-before.jpg) | ![After: In a tank's driver's seat. Before, there was no tank round you; now you sit in a modelled compartment with working dials.](changelog/v2.9.4/sit-inside-the-vehicle/tank-after.jpg) |
+
+*In a tank's driver's seat. Before, there was no tank round you; now you sit in a modelled compartment with working dials.*
+
+| Before | After |
+| --- | --- |
+| ![Before: In an attack helicopter's cockpit. Before, there was no cockpit round you; now its screens show your heading, speed, height and radar.](changelog/v2.9.4/sit-inside-the-vehicle/helicopter-before.jpg) | ![After: In an attack helicopter's cockpit. Before, there was no cockpit round you; now its screens show your heading, speed, height and radar.](changelog/v2.9.4/sit-inside-the-vehicle/helicopter-after.jpg) |
+
+*In an attack helicopter's cockpit. Before, there was no cockpit round you; now its screens show your heading, speed, height and radar.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Six interiors:** army trucks and armoured cars, civilian pickups, the tank driver's compartment, attack and
+  transport helicopters, and small boats. Look round and there are doors, pipes and side walls.
+- **Dials that work:** speed, revs, gear, fuel and warning lamps are on the dashboard. Helicopters have a flight screen,
+  and a radar or engine screen beside it.
+- **Hands on the controls:** they turn the wheel, pull the tiller or move the stick as you steer.
+- **You feel the vehicle:** the cab squats, leans and dives, the engine shakes it, your own gun knocks you back and shells
+  landing close slam into you. Turn off camera shake in Settings if you'd rather not.
+- **On foot:** you see your hand take the old magazine out and push the new one home, the rifle jumps in your shoulder
+  with each round, and it moves with your breath.
+- **Sharper up close:** in the seat and on foot, the sun's shadows near you are much finer, and depth of field no longer
+  blurs your hands and dials.
+
+</details>
+
+#### Your rifle snaps up, kicks and hits where you aim
+
+On foot, your rounds go exactly where the red dot is, head shots drop a man, and every shot answers at once: a layered bang, a kick that settles back, flying brass and a hit marker you can hear.
+
+[Watch: A burst from the hip, then the sight comes up and four short bursts put men down through the red dot](https://web-production-5a4c1.up.railway.app/changelog/#v2.9.4) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/your-rifle-goes-where-you-aim/firefight.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Aimed rounds hit what they're pointed at.** Before, each of your shots was a roll of the dice even with the dot on
+  a man's chest. Now only the hip has a spread, and the crosshair shows exactly how wide it is.
+- **Head shots.** One in the head puts down an unhurt soldier at close range; the body takes about four.
+- **Recoil you can learn.** A burst climbs the same way each time. Pull down against it, or let go and the sight
+  settles back where it was.
+- **A quicker rifle.** The M4 fires 800 rounds a minute and the AKM 600. The sight is at your eye in a fifth of a
+  second, and a quick click always fires.
+- **New gun sounds.** Your own rifle has its own close, heavy sound with the action working and an echo when you stop,
+  and it no longer waits for the server.
+- **Hits you can feel.** A tick for a hit, a sharper one for the head, and a red cross for a kill.
+- **Real-looking fire and smoke.** Each round leaves a different burst of burning gas at the muzzle, and a thread of smoke
+  curls off it after a burst.
+
+</details>
+
+#### Battles take another 130 MB less memory
+
+On a 2 km map, the part of the game that runs a battle needs about 130 MB less memory to work out where men and vehicles can go.
+
+<details>
+<summary>Explore this change</summary>
+
+- Everybody goes the way they went before: the same maps are kept once, instead of twice.
+
+</details>
+
+#### Big battles take less memory
+
+The part of the game that runs a battle needs about 240 MB less memory on a 2 km map, and 320 MB less on a 3 km one.
+
+<details>
+<summary>Explore this change</summary>
+
+- Walls, houses, trees and wrecks stop rounds and block sight exactly as before; the computer just keeps track of
+  them more cheaply.
+- It no longer loads pictures of brick, bark and asphalt that only the part drawing the battle needs.
+
+</details>
+
+#### Bins, hydrants, prams and wheelbarrows look like the real things
+
+The things left about streets and farmyards are properly modelled now: wheelie bins with hinged lids, fire hydrants, litter bins, prams with a folding hood, wheelbarrows with a pressed steel tray, suitcases and duffel bags.
+
+| Before | After |
+| --- | --- |
+| ![Before: Wheelie bins, a fire hydrant and a litter bin.](changelog/v2.9.4/bins-hydrants-and-wheelbarrows-like-the-real-things/street-before.jpg) | ![After: Wheelie bins, a fire hydrant and a litter bin.](changelog/v2.9.4/bins-hydrants-and-wheelbarrows-like-the-real-things/street-after.jpg) |
+
+*Wheelie bins, a fire hydrant and a litter bin.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A pram, a wheelbarrow and luggage left in the street.](changelog/v2.9.4/bins-hydrants-and-wheelbarrows-like-the-real-things/yard-before.jpg) | ![After: A pram, a wheelbarrow and luggage left in the street.](changelog/v2.9.4/bins-hydrants-and-wheelbarrows-like-the-real-things/yard-after.jpg) |
+
+*A pram, a wheelbarrow and luggage left in the street.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Colours still vary from street to street as before.
+- Together they take about as many triangles as before: hydrants and litter bins fewer, prams and wheelbarrows more.
+
+</details>
+
+#### The browser game loads sooner with the new music
+
+In a browser, each piece of the new soundtrack downloads when it first plays, instead of adding 13 MB to the wait before the game starts.
+
+<details>
+<summary>Explore this change</summary>
+
+- The menu's theme starts a moment after the menu appears, and a battle's pieces arrive as they're wanted.
+- If a piece doesn't arrive, the game carries on without it and asks for it again later.
+- Nothing changes in the downloaded game, which has the whole soundtrack already.
+
+</details>
+
+#### Ducks, garden birds and the perched eagle have real plumage
+
+Seen up close, birds now look like the real thing: mallard drakes and hens, sparrows, starlings, pigeons and sanderlings with every feather painted, and the bald eagle at its nest with a proper hooked bill and talons.
+
+| Before | After |
+| --- | --- |
+| ![Before: A mallard drake and hen.](changelog/v2.9.4/ducks-and-garden-birds-with-real-plumage/mallards-before.jpg) | ![After: A mallard drake and hen.](changelog/v2.9.4/ducks-and-garden-birds-with-real-plumage/mallards-after.jpg) |
+
+*A mallard drake and hen.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A sparrow, a starling, a pigeon and a sanderling.](changelog/v2.9.4/ducks-and-garden-birds-with-real-plumage/garden-before.jpg) | ![After: A sparrow, a starling, a pigeon and a sanderling.](changelog/v2.9.4/ducks-and-garden-birds-with-real-plumage/garden-after.jpg) |
+
+*A sparrow, a starling, a pigeon and a sanderling.*
+
+<details>
+<summary>Explore this change</summary>
+
+- In the air they level out, tuck up their legs and beat their wings as before.
+- Far-off birds are drawn as before, so big flocks cost no more; a duck close by has about 600 more triangles, a perched
+  eagle about 270 fewer.
+
+</details>
+
+#### Explosions look like filmed ones
+
+Shells burst in a ball of fire that is swallowed by the column of earth they tear up, fuel goes up in a rolling fireball that chokes on its own black smoke, and rounds in the river throw up tall white water.
+
+[Watch: A barrage at sunset: fire breaks through the earth each shell tears up, and older bursts hang and rain back down](https://web-production-5a4c1.up.railway.app/changelog/#v2.9.4) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.9.4/explosions-from-real-footage/clip.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- Heavy shells, mortar bombs and grenades each throw up their own shape of burst, and no two land quite alike.
+- The earth takes the colour of the ground: dark in mud, brown in fields, pale sand in the desert, white in snow.
+- Bursts are lit by the sun, moon and fires around them, stop at walls, and hold up from overhead as well as on foot.
+- Low effects and the browser version keep the earlier explosions.
+
+</details>
+
+#### Men set off sooner when you order a whole army
+
+Send hundreds of men off at once and the last of them is on his way in about a third of a second, down from two thirds, and working out their routes no longer makes the battle stumble.
+
+<details>
+<summary>Explore this change</summary>
+
+- Routes are worked out in between, on parts of the processor that had nothing to do.
+- Nobody goes a different way for it: the routes are the ones they were.
+
+</details>
+
+#### Mortars and missile launchers look like the real weapons
+
+The mortar in its pit, the Javelin and the recoilless gun at anti-tank posts are properly modelled now, with their sights, handwheels, grips and tripods.
+
+| Before | After |
+| --- | --- |
+| ![Before: The mortar, the Javelin and the SPG-9 recoilless gun, before and after.](changelog/v2.9.4/modelled-mortar-and-missile-launchers/weapons-before.jpg) | ![After: The mortar, the Javelin and the SPG-9 recoilless gun, before and after.](changelog/v2.9.4/modelled-mortar-and-missile-launchers/weapons-after.jpg) |
+
+*The mortar, the Javelin and the SPG-9 recoilless gun, before and after.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Mortar:** a finned tube on a ribbed baseplate, with its bipod, elevating screw and sight. The crew's hands still meet it where they did.
+- **Javelin:** the launch tube with foam end caps and the sight unit clamped to its side, standing on a tripod behind the bags.
+- **SPG-9:** the long barrel, the flared nozzle and the optical sight on three legs.
+- They get lighter with distance by themselves and cost no draw call of their own.
+
+</details>
+
+#### No more freezes late in battles on big maps with water
+
+Late in a battle on a big map, the game froze for up to a sixteenth of a second every half minute or so while the AI picked squads for its landing boat to take on a raid. Now it rules out squads nowhere near the boat's water at once, and the freeze is gone.
+
+<details>
+<summary>Explore this change</summary>
+
+- The AI picks the same squads for its raids, and the battle plays out exactly as before.
+- On a 4 km battle the worst moment from twenty minutes on went from 62 to 66 ms down to 22 ms, with none over 33 ms.
+
+</details>
+
+#### No stall when a player joins your battle
+
+When someone joined a battle you were hosting, your game stopped for a tenth of a second while it wrote up the battlefield to send them. Now the buildings, trees and walls are written up a few at a time over the frames before, so the hitch is less than half as long.
+
+<details>
+<summary>Explore this change</summary>
+
+- The joining player gets the battlefield as it stands when it's sent, exactly as before: anything changed meanwhile is written up again.
+- On a 1 km battle the host's worst frame as a player joined went from 107 to 129 ms down to 40 to 50 ms.
+- Battles you play on your own load just as before.
+
+</details>
+
+#### Real-looking rooms behind house and shop windows
+
+The rooms you see through windows look like real rooms now: worn wallpaper, scuffed floorboards, upholstered chairs, cluttered shop shelves and rubble in bombed-out rooms, lamp-lit at night, in place of plain blocky furniture.
+
+| Before | After |
+| --- | --- |
+| ![Before: A cottage's windows by day. Before, each room was built of flat blocks; now each looks like a photograph of a lived-in room, with the same walls and furniture in the same places.](changelog/v2.9.4/photographed-rooms-behind-windows/close-day-before.jpg) | ![After: A cottage's windows by day. Before, each room was built of flat blocks; now each looks like a photograph of a lived-in room, with the same walls and furniture in the same places.](changelog/v2.9.4/photographed-rooms-behind-windows/close-day-after.jpg) |
+
+*A cottage's windows by day. Before, each room was built of flat blocks; now each looks like a photograph of a lived-in room, with the same walls and furniture in the same places.*
+
+| Before | After |
+| --- | --- |
+| ![Before: At night: rooms lit only by their own lamps, warm pools of light and dark corners, instead of evenly lit boxes.](changelog/v2.9.4/photographed-rooms-behind-windows/close-night-before.jpg) | ![After: At night: rooms lit only by their own lamps, warm pools of light and dark corners, instead of evenly lit boxes.](changelog/v2.9.4/photographed-rooms-behind-windows/close-night-after.jpg) |
+
+*At night: rooms lit only by their own lamps, warm pools of light and dark corners, instead of evenly lit boxes.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Every room was repainted:** sitting rooms, kitchens, bedrooms, dining rooms, a study, a nursery, two rooms the
+  war has been through, a grocer's and a general store, each by day and at night.
+- **Sharper up close:** the rooms are drawn at twice the detail, so they hold up when you look in from the street on
+  foot.
+- Windows still pick their room, mirror it and tint it as before, so neighbouring windows differ, and the rooms keep
+  their depth as you walk past.
+
+</details>
+
+#### Armoured cars look like the real thing
+
+The Humvee, JLTV, Hunter, Ifrit, Strider and Tigr have new bodies: thick doors on heavy hinges, bolted window frames, real grilles, lamps and tow hooks, and cargo beds, all in their army's camouflage.
+
+| Before | After |
+| --- | --- |
+| ![Before: The six armoured cars side by side, before and after.](changelog/v2.9.4/rebuilt-armoured-cars/front-before.jpg) | ![After: The six armoured cars side by side, before and after.](changelog/v2.9.4/rebuilt-armoured-cars/front-after.jpg) |
+
+*The six armoured cars side by side, before and after.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **New bodies** for the Humvee, JLTV, Hunter, Ifrit, Strider and Tigr, with every gun and sensor mast they carry.
+- **Seats behind the glass** in the Humvee, JLTV and Tigr, and small thick armoured panes on the others.
+- **Lighter at a distance:** each body has four simpler versions the game steps down through as it gets smaller on
+  screen.
+
+</details>
+
+#### Army trucks have real cabs
+
+The supply trucks of every army have new cabs: pressed doors and bonnets, proper grilles and lamps, bumpers with tow hooks, and seats and a dash behind clear windows, all in their army's camouflage.
+
+| Before | After |
+| --- | --- |
+| ![Before: The HEMTT, the Tempest and the Zamak side by side. Before, boxes with flat fronts; now cabs with shaped panels, lamps, grilles and seats behind the glass.](changelog/v2.9.4/rebuilt-army-trucks/front-before.jpg) | ![After: The HEMTT, the Tempest and the Zamak side by side. Before, boxes with flat fronts; now cabs with shaped panels, lamps, grilles and seats behind the glass.](changelog/v2.9.4/rebuilt-army-trucks/front-after.jpg) |
+
+*The HEMTT, the Tempest and the Zamak side by side. Before, boxes with flat fronts; now cabs with shaped panels, lamps, grilles and seats behind the glass.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **New cabs** for the supply truck, the FIA lorry, the HEMTT, the Tempest and the Zamak, on every version that
+  carries troops, cargo, ammunition, fuel, a workshop or a launcher.
+- **Camouflage that follows the shape:** the cabs wear the same pattern as the bed behind them.
+- **Lighter at a distance:** each cab has four simpler versions the game steps down through as it gets smaller on
+  screen.
+
+</details>
+
+#### Cars, vans and pickups look like real ones
+
+The cars, vans and small trucks in towns and in the field have new bodies: pressed panels, proper lamps and grilles, seats and a dash behind clear windows, and dust along the sills. Streets now mix hatchbacks, saloons and estates.
+
+| Before | After |
+| --- | --- |
+| ![Before: A hatchback, an SUV and a pickup in the same places. Before, flat sides and grey windows; now rounded panels, real lamps and seats behind clear glass.](changelog/v2.9.4/rebuilt-cars-and-vans/street-before.jpg) | ![After: A hatchback, an SUV and a pickup in the same places. Before, flat sides and grey windows; now rounded panels, real lamps and seats behind clear glass.](changelog/v2.9.4/rebuilt-cars-and-vans/street-after.jpg) |
+
+*A hatchback, an SUV and a pickup in the same places. Before, flat sides and grey windows; now rounded panels, real lamps and seats behind clear glass.*
+
+| Before | After |
+| --- | --- |
+| ![Before: The ambulance, the off-roader and the pickup with a heavy machine gun, before and after.](changelog/v2.9.4/rebuilt-cars-and-vans/field-before.jpg) | ![After: The ambulance, the off-roader and the pickup with a heavy machine gun, before and after.](changelog/v2.9.4/rebuilt-cars-and-vans/field-after.jpg) |
+
+*The ambulance, the off-roader and the pickup with a heavy machine gun, before and after.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **New bodies** for the hatchback and its rally version, the SUV, the pickup with its gun, recoilless and repair
+  versions, the off-roader with its hard top or an open gun mount, and the minibus, ambulance and works van.
+- **Parked cars vary more:** a small family car is now a hatchback, a saloon or an estate.
+- **Lighter at a distance:** each body has four simpler versions the game steps down through as it gets smaller on
+  screen, so close-ups gain detail without crowded towns costing more.
+- They still come in every colour, get wet in rain, gather snow, and burn out when they're wrecked.
+
+</details>
+
+#### The Rebels' gun pickups look like real trucks
+
+The gun pickup and the anti-aircraft pickup have a new body: rounded panels, a cab with seats and a dash behind clear windows, a ribbed bed, and paint that chips and rusts where a worn truck's would. It has as many triangles as the old one.
+
+| Before | After |
+| --- | --- |
+| ![Before: The gun pickup from the front. Before, flat sides and grey windows; now rounded, dusty panels, a proper grille and lamps, and seats behind clear glass.](changelog/v2.9.4/rebuilt-gun-pickups/front-before.jpg) | ![After: The gun pickup from the front. Before, flat sides and grey windows; now rounded, dusty panels, a proper grille and lamps, and seats behind clear glass.](changelog/v2.9.4/rebuilt-gun-pickups/front-after.jpg) |
+
+*The gun pickup from the front. Before, flat sides and grey windows; now rounded, dusty panels, a proper grille and lamps, and seats behind clear glass.*
+
+| Before | After |
+| --- | --- |
+| ![Before: From behind: the bed has a ribbed floor and wheel tubs, and its tailgate, tail lights and step bumper look like the real thing.](changelog/v2.9.4/rebuilt-gun-pickups/rear-before.jpg) | ![After: From behind: the bed has a ribbed floor and wheel tubs, and its tailgate, tail lights and step bumper look like the real thing.](changelog/v2.9.4/rebuilt-gun-pickups/rear-after.jpg) |
+
+*From behind: the bed has a ribbed floor and wheel tubs, and its tailgate, tail lights and step bumper look like the real thing.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Trucks still come in different colours. Some have a rear door in grey primer and some have sand brushed over their
+  paint.
+- Dust climbs the sills and arches. Rain soaks the bodywork and snow settles on the roof and bonnet, as on other
+  vehicles.
+- The wrecks keep the new body too, burnt out over its own paint.
+
+</details>
+
+#### Helicopters look like the real thing
+
+Eight helicopters, the BTR-80, the tractor and the quad bike have new bodies: riveted panels, engine intakes and exhausts, framed windscreens with the crew behind them, and paint that follows the shape.
+
+| Before | After |
+| --- | --- |
+| ![Before: The Huron, with the Hummingbird behind it, before and after.](changelog/v2.9.4/rebuilt-helicopters/front-before.jpg) | ![After: The Huron, with the Hummingbird behind it, before and after.](changelog/v2.9.4/rebuilt-helicopters/front-after.jpg) |
+
+*The Huron, with the Hummingbird behind it, before and after.*
+
+| Before | After |
+| --- | --- |
+| ![Before: The BTR-80, the tractor and the quad bike, before and after.](changelog/v2.9.4/rebuilt-helicopters/ground-before.jpg) | ![After: The BTR-80, the tractor and the quad bike, before and after.](changelog/v2.9.4/rebuilt-helicopters/ground-after.jpg) |
+
+*The BTR-80, the tractor and the quad bike, before and after.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **New bodies** for the Black Hawk, the attack helicopter, the Ghost Hawk, the Huron, the Mohawk, the Hellcat, the
+  Orca and the Hummingbird with its armed and civilian versions.
+- **On the ground:** the BTR-80 on its eight wheels, the farm tractor with its glazed cab, and the quad bike.
+- **Lighter at a distance:** each body has three or four simpler versions the game steps down through as it gets
+  smaller on screen, and thin parts such as tail booms and fins keep their shape in all of them.
+
+</details>
+
+#### Stone, concrete and tin look like the real thing
+
+Stone walls, concrete, tin roofs, painted boards and tent canvas have new surfaces, with real stones, ridges and wear in place of drawn patterns.
+
+| Before | After |
+| --- | --- |
+| ![Before: A field wall, a security wall and the church, before and after.](changelog/v2.9.4/repainted-walls-and-roofs/walls-before.jpg) | ![After: A field wall, a security wall and the church, before and after.](changelog/v2.9.4/repainted-walls-and-roofs/walls-after.jpg) |
+
+*A field wall, a security wall and the church, before and after.*
+
+| Before | After |
+| --- | --- |
+| ![Before: The watchtower, the barracks and the dock shed, before and after.](changelog/v2.9.4/repainted-walls-and-roofs/roofs-before.jpg) | ![After: The watchtower, the barracks and the dock shed, before and after.](changelog/v2.9.4/repainted-walls-and-roofs/roofs-after.jpg) |
+
+*The watchtower, the barracks and the dock shed, before and after.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Stone:** field walls are built of rounded fieldstones, and churches and stone houses of coursed blocks.
+- **Concrete:** walls and barriers show the marks of the boards they were cast against instead of a speckle.
+- **Tin:** roofs have ridges that run down the slope, with rust bleeding from the laps.
+- **Timber and canvas:** painted boards and tents have grain and weave you can see up close.
+
+</details>
+
+#### Rifles, machine guns and launchers modelled on the real weapons
+
+Soldiers carry properly modelled weapons now: carbines with their optics and curved magazines, AK rifles with wooden furniture, belt-fed machine guns, sniper rifles, and rocket launchers with a warhead at the front.
+
+| Before | After |
+| --- | --- |
+| ![Before: A Rebel machine gunner with the PKM: belt box, bipod, carrying handle and skeleton stock.](changelog/v2.9.4/rifles-and-machine-guns-modelled-on-the-real-weapons/pkm-before.jpg) | ![After: A Rebel machine gunner with the PKM: belt box, bipod, carrying handle and skeleton stock.](changelog/v2.9.4/rifles-and-machine-guns-modelled-on-the-real-weapons/pkm-after.jpg) |
+
+*A Rebel machine gunner with the PKM: belt box, bipod, carrying handle and skeleton stock.*
+
+| Before | After |
+| --- | --- |
+| ![Before: An RPG-7 slung on a Rebel soldier, with its flared breech, sight and warhead, and an AKM in his hands.](changelog/v2.9.4/rifles-and-machine-guns-modelled-on-the-real-weapons/rpg-before.jpg) | ![After: An RPG-7 slung on a Rebel soldier, with its flared breech, sight and warhead, and an AKM in his hands.](changelog/v2.9.4/rifles-and-machine-guns-modelled-on-the-real-weapons/rpg-after.jpg) |
+
+*An RPG-7 slung on a Rebel soldier, with its flared breech, sight and warhead, and an AKM in his hands.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Coalition:** the M4 carbine and its short version, the M249 and M240 machine guns, the M2010 sniper rifle and the AT4.
+- **Rebels:** the AKM, the PKM machine gun, the SVD sniper rifle and the RPG-7.
+- Your own rifle in first person is the new model too.
+- A soldier up close has 1 to 11% more triangles than before; further away the guns get lighter by themselves, and they
+  still cost no draw call of their own.
+
+</details>
+
+#### Shells throw up lumps of soil, and their smoke rises out of the dust
+
+Earth thrown up by a shell used to look like combed hair, and its dark smoke like a sticker on bright sand. Now lumps of soil fly up and break apart, and the smoke climbs out of dust the colour of the ground.
+
+| Before | After |
+| --- | --- |
+| ![Before: The same barrage: hanging strands and smoke stuck on pale discs before, flying soil and smoke rising from brown dust now.](changelog/v2.9.4/shell-bursts-throw-soil/before.jpg) | ![After: The same barrage: hanging strands and smoke stuck on pale discs before, flying soil and smoke rising from brown dust now.](changelog/v2.9.4/shell-bursts-throw-soil/after.jpg) |
+
+*The same barrage: hanging strands and smoke stuck on pale discs before, flying soil and smoke rising from brown dust now.*
+
+<details>
+<summary>Explore this change</summary>
+
+- The lumps are lit from above and thin out as the earth falls back.
+- Dust from grass and dry ground is browner and less bright. Mud, rubble, roads and snow keep their own colours.
+- When the dust settles before a big shell's smoke has gone, the smoke still reaches down to the crater.
+
+</details>
+
+#### Battles load faster when the graphics card is busy
+
+Where frames are slow to draw behind the loading screen, more of the battle is now built in each one, so the load takes fewer of them.
+
+<details>
+<summary>Explore this change</summary>
+
+- The last part of the load, preparing the grass and the terrain lighting, no longer goes a sliver at a time.
+- The loading screen still waits for the whole battle.
+- On a computer that draws quickly, loading takes about as long as before.
+- If some of the game's files are missing or out of date, starting a battle takes you back to the menu and says so,
+  where the loading screen used to stay up for good.
+
+</details>
+
+#### A smoother title screen
+
+The opening map draws once instead of twice while it covers the menu, leaving more time for each frame on slower graphics hardware.
+
+### Fixed
+
+#### Base masts, flags and beach weed look real
+
+The white blocks that hung in the air beside a base's radio mast are gone, flags are folded cloth instead of flat boards, and the weed along a beach lies in clumps instead of a pattern of dots.
+
+| Before | After |
+| --- | --- |
+| ![Before: The mast's wires ended at white blocks floating beside the base; now they run to pickets in the ground, and the flag is cloth.](changelog/v2.9.4/base-masts-stand-on-the-ground/base-before.jpg) | ![After: The mast's wires ended at white blocks floating beside the base; now they run to pickets in the ground, and the flag is cloth.](changelog/v2.9.4/base-masts-stand-on-the-ground/base-after.jpg) |
+
+*The mast's wires ended at white blocks floating beside the base; now they run to pickets in the ground, and the flag is cloth.*
+
+| Before | After |
+| --- | --- |
+| ![Before: The weed left by the tide was a band of hard dots; now it lies in uneven clumps.](changelog/v2.9.4/base-masts-stand-on-the-ground/beach-before.jpg) | ![After: The weed left by the tide was a band of hard dots; now it lies in uneven clumps.](changelog/v2.9.4/base-masts-stand-on-the-ground/beach-after.jpg) |
+
+*The weed left by the tide was a band of hard dots; now it lies in uneven clumps.*
+
+<details>
+<summary>Explore this change</summary>
+
+- The square black shadows those blocks threw on the ground are gone too.
+- Flags on bases, towns, barracks, factories and depots now all fly downwind.
+- The grass down the middle of dirt tracks grows in patches instead of a pattern of dots.
+
+</details>
+
+#### Camouflage nets hang in one piece
+
+Scraps of a base's camouflage net no longer hang in the air beside it. The net's edge is torn and uneven all the way round, and so is the shadow under it.
+
+| Before | After |
+| --- | --- |
+| ![Before: Pieces of the net hung loose below its edge on bare cords; now the whole edge is ragged and joined up.](changelog/v2.9.4/camouflage-nets-hold-together/net-before.jpg) | ![After: Pieces of the net hung loose below its edge on bare cords; now the whole edge is ragged and joined up.](changelog/v2.9.4/camouflage-nets-hold-together/net-after.jpg) |
+
+*Pieces of the net hung loose below its edge on bare cords; now the whole edge is ragged and joined up.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Camouflage nets over dug-in positions get the same edge.
+
+</details>
+
+#### Convoy dust, landed parachutes and burning houses look right
+
+Convoys trail one long bank of dust, a landed parachute lies crumpled clear of the jumper, and the walls of a burning house no longer wobble like jelly.
+
+| Before | After |
+| --- | --- |
+| ![Before: A convoy's dust broke up into glowing balls, with pale discs on the road; now it hangs as one bank.](changelog/v2.9.4/even-convoy-dust-and-landed-parachutes/convoy-before.jpg) | ![After: A convoy's dust broke up into glowing balls, with pale discs on the road; now it hangs as one bank.](changelog/v2.9.4/even-convoy-dust-and-landed-parachutes/convoy-after.jpg) |
+
+*A convoy's dust broke up into glowing balls, with pale discs on the road; now it hangs as one bank.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A landed parachute lay across the street like a lid; now it lies in a smaller crumpled heap.](changelog/v2.9.4/even-convoy-dust-and-landed-parachutes/canopy-before.jpg) | ![After: A landed parachute lay across the street like a lid; now it lies in a smaller crumpled heap.](changelog/v2.9.4/even-convoy-dust-and-landed-parachutes/canopy-after.jpg) |
+
+*A landed parachute lay across the street like a lid; now it lies in a smaller crumpled heap.*
+
+<details>
+<summary>Explore this change</summary>
+
+- While you hang under a parachute, its lines no longer cross your view as thick white bars.
+- Spent cases are smaller and brass coloured instead of bright orange, and bullet marks on walls differ from one another.
+- Soldiers in blue no longer glow in evening light, and a man standing behind a squadmate no longer shows bright patches through him.
+- Trucks and tanks in plain view no longer show blue marks through their own bodywork.
+
+</details>
+
+#### Bridges, farm roads and the screen's edge are tidied up
+
+Grass and reeds no longer come up through bridge decks, farm fences and power poles stay off the road, and burnt-out vehicles no longer sit among glowing balls of smoke.
+
+| Before | After |
+| --- | --- |
+| ![Before: The last planks of the bridge were under the bank's grass, with reeds growing through the deck; now it's clear from bank to bank.](changelog/v2.9.4/no-grass-through-bridges/bridge-before.jpg) | ![After: The last planks of the bridge were under the bank's grass, with reeds growing through the deck; now it's clear from bank to bank.](changelog/v2.9.4/no-grass-through-bridges/bridge-after.jpg) |
+
+*The last planks of the bridge were under the bank's grass, with reeds growing through the deck; now it's clear from bank to bank.*
+
+| Before | After |
+| --- | --- |
+| ![Before: The farm's fence and one of its poles stood on the road; now both stand beside it.](changelog/v2.9.4/no-grass-through-bridges/farm-before.jpg) | ![After: The farm's fence and one of its poles stood on the road; now both stand beside it.](changelog/v2.9.4/no-grass-through-bridges/farm-after.jpg) |
+
+*The farm's fence and one of its poles stood on the road; now both stand beside it.*
+
+<details>
+<summary>Explore this change</summary>
+
+- When fuel spilt round a burnt-out vehicle stops burning, its smoke thins away. It used to turn at once into thick pale balls lit orange by a fire that was out.
+- At the best graphics settings, the dark specks in the grass down the side of the screen are gone as the camera moves.
+
+</details>
+
+#### Snowy crossroads and clouds lose their straight edges
+
+In snow, town crossroads were a flat pale square dropped on the road. They are now ploughed like the streets that meet there, with wheel tracks running across and snow banks curving round the corners. Clouds no longer stop at a tall straight wall where one kind of cloud meets another.
+
+| Before | After |
+| --- | --- |
+| ![Before: The pale square in the middle of the crossroads is gone, and the wheel tracks run on across it.](changelog/v2.9.4/no-straight-edges-in-snow-and-sky/crossroads-before.jpg) | ![After: The pale square in the middle of the crossroads is gone, and the wheel tracks run on across it.](changelog/v2.9.4/no-straight-edges-in-snow-and-sky/crossroads-after.jpg) |
+
+*The pale square in the middle of the crossroads is gone, and the wheel tracks run on across it.*
+
+| Before | After |
+| --- | --- |
+| ![Before: The big cloud left of centre ended in a straight wall and now ends in a rounded, lumpy edge.](changelog/v2.9.4/no-straight-edges-in-snow-and-sky/clouds-before.jpg) | ![After: The big cloud left of centre ended in a straight wall and now ends in a rounded, lumpy edge.](changelog/v2.9.4/no-straight-edges-in-snow-and-sky/clouds-after.jpg) |
+
+*The big cloud left of centre ended in a straight wall and now ends in a rounded, lumpy edge.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Zebra crossings and parking bay lines on snowy streets are worn by the same wheel tracks as the road under them.
+- There is more open blue sky between flat cloud and heaped cloud than before. Rain skies stay closed.
+- A few clouds can still show a steep side.
+
+</details>
+
+#### Nuclear strikes, torpedoes and stone fords look right
+
+A nuclear strike burns the ground black in the middle and fades out into the grass, a torpedo leaves a streak of white water instead of a row of dots, and stone fords stand clear of the water, laid with broken rock like the river banks.
+
+| Before | After |
+| --- | --- |
+| ![Before: The burnt ground ended at a hard black edge and the thin dust was striped with lines; now both fade out softly.](changelog/v2.9.4/nuke-torpedo-wakes-and-fords/nuke-before.jpg) | ![After: The burnt ground ended at a hard black edge and the thin dust was striped with lines; now both fade out softly.](changelog/v2.9.4/nuke-torpedo-wakes-and-fords/nuke-after.jpg) |
+
+*The burnt ground ended at a hard black edge and the thin dust was striped with lines; now both fade out softly.*
+
+| Before | After |
+| --- | --- |
+| ![Before: Torpedoes left evenly spaced white dots and a boat's bow wave; now they leave a streak of bubbles.](changelog/v2.9.4/nuke-torpedo-wakes-and-fords/wake-before.jpg) | ![After: Torpedoes left evenly spaced white dots and a boat's bow wave; now they leave a streak of bubbles.](changelog/v2.9.4/nuke-torpedo-wakes-and-fords/wake-after.jpg) |
+
+*Torpedoes left evenly spaced white dots and a boat's bow wave; now they leave a streak of bubbles.*
+
+<details>
+<summary>Explore this change</summary>
+
+- The ground right under a nuclear burst burns too, instead of staying green.
+- The stem of the mushroom cloud no longer ends in a flat disc on the ground.
+- A finished stone ford stands clear of the river instead of lying under it, and vehicles and men cross on top of it. No loose white shards lie on the grass beside it.
+- Rockets and missiles light up their own smoke again.
+
+</details>
+
+#### Frontline plays in the browser again
+
+The browser game and the website's 3D models had stopped loading. Both are back, and battles in a browser now run on the same fast simulation as the desktop game.
+
+<details>
+<summary>Explore this change</summary>
+
+- **The browser game starts again.** It had been stuck on an empty screen before the menu appeared.
+- **The Field Manual's 3D models are back** on the website.
+- **Battles use the desktop game's simulation code**, built for browsers, so a browser has less work to do each moment.
+
+</details>
+
+#### Distant tracers and parachute lines are whole, not dotted
+
+Seen from the battle camera, tracers, sparks and the lines of a parachute or a flare no longer break up into rows of dots.
+
+| Before | After |
+| --- | --- |
+| ![Before: A far tracer was a row of dots; now it is one thin line.](changelog/v2.9.4/thin-lines-stay-whole/tracers-before.jpg) | ![After: A far tracer was a row of dots; now it is one thin line.](changelog/v2.9.4/thin-lines-stay-whole/tracers-after.jpg) |
+
+*A far tracer was a row of dots; now it is one thin line.*
+
+| Before | After |
+| --- | --- |
+| ![Before: Parachute lines were dashed with gaps; now they run whole down to the man.](changelog/v2.9.4/thin-lines-stay-whole/lines-before.jpg) | ![After: Parachute lines were dashed with gaps; now they run whole down to the man.](changelog/v2.9.4/thin-lines-stay-whole/lines-after.jpg) |
+
+*Parachute lines were dashed with gaps; now they run whole down to the man.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Rain and snow far off keep their width too, so they no longer flicker between pixels.
+
+</details>
+
+## v2.9.3: New sound effects across the battlefield
+
+*25 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.3)
+
+### Improved
+
+#### New sound effects across the battlefield
+
+Gunfire, shells, bullet strikes, aircraft, weather, footsteps and wildlife all sound new and far less like a synthesiser: 95 sounds replaced.
+
+<details>
+<summary>Explore this change</summary>
+
+- Each weapon has its own report with an echo behind it, from pistols and rifles to tank guns and the A-10's cannon.
+- Shells rush in and are loudest just before they land.
+- The battle beyond the horizon is heard as distant guns rolling off the hills.
+- Wind, rain, fire, helicopters and drones have longer loops, so they repeat far less often.
+
+</details>
+
+### Fixed
+
+#### No more black screen when a battle starts zoomed in
+
+On Cinematic, a battle that began with the camera zoomed in close could show nothing but black behind the interface for as long as it lasted. It now shows the battlefield from the first frame.
+
+| Before | After |
+| --- | --- |
+| ![Before: The same battle started zoomed in: black before, the battlefield now.](changelog/v2.9.3/no-black-picture-close-up/before.jpg) | ![After: The same battle started zoomed in: black before, the battlefield now.](changelog/v2.9.3/no-black-picture-close-up/after.jpg) |
+
+*The same battle started zoomed in: black before, the battlefield now.*
+
+<details>
+<summary>Explore this change</summary>
+
+- It happened with **Mountain reflections** turned on, which only Cinematic does by itself. Whether it struck depended
+  on the map and on where the camera started.
+
+</details>
+
+#### No more rare crash while a battle's rivers are laid out
+
+Now and then the game could crash while a battle was loading, as it cut the rivers, ponds and coast into the ground. That can no longer happen.
+
+<details>
+<summary>Explore this change</summary>
+
+- The crash came while the banks were being shaped, most often when joining a battle with water on the map, and only
+  once in a long while.
+- The ground comes out exactly as before.
+
+</details>
+
 ## v2.9.2: Deer, coyotes, bears and hares stand on real jointed legs
 
 *24 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.2)
