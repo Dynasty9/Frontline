@@ -13,6 +13,6 @@ one() {  # one WHEN COMMIT
 	rm -f tools/showcase/gear-shots.*
 }
 one before b5ae1f3fc29774be1dd2e0bf7c588d18ece9cd78
-one after a864d09a23d8e1053a1b73a9ae4b0ae7f672b438
+one after c3299ce4a18a23d00d9af9e0fea16728af6960fa
 for l in "$OUT"/*.log; do tail -40 "$l" > "$l.t"; mv "$l.t" "$l"; done
 cd "$HERE" && git add -A . && git commit -qm "Add gear shots" && git pull -q --rebase && git push -q
