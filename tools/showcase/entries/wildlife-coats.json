@@ -1,10 +1,29 @@
 {
   "entry": "changelog/unreleased/wildlife-coats.md",
   "summary": "Look closely as a deer grazes or a dog runs through a village and you can see the markings on its coat. Fish and dolphins have more detailed shapes as they swim.",
-  "medium": "text",
-  "stage": "Text draft. In-game WebM and poster still required before release.",
-  "rationale": "No verified footage is attached. Planned Cinematic capture on the reference PC with Forward+ and an RTX 3090. Follow a grazing deer as it starts to walk, keeping its coat in view.",
-  "source_ref": "508b6bccece0b3de280cecc6be3de612677faad9",
-  "sources": [],
+  "medium": "still",
+  "stage": "The animals stood in a line on open grass by day, the same camera and settings before and after, depth of field off.",
+  "rationale": "A still shows each animal's shape and coat, which is what changed.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1920x1080",
+  "source_ref": "08f31329aee4b7a680610c822bd206f6308e9308",
+  "before_ref": "b5ae1f3fc29774be1dd2e0bf7c588d18ece9cd78",
+  "sources": [
+    {
+      "file": "changelog/unreleased/wildlife-coats/coyote-after.jpg",
+      "sha256": "9205a47358180af35a921cb37feaaf83a26dc195ad34998a0f56ca6851e9a857"
+    },
+    {
+      "file": "changelog/unreleased/wildlife-coats/coyote-before.jpg",
+      "sha256": "939fbae6dfe5d720c10b6faa81c1c94213384172d00e899bac32035c2a0a9920"
+    },
+    {
+      "file": "changelog/unreleased/wildlife-coats/deer-after.jpg",
+      "sha256": "bad0885e25d7a7ae29c0946ed26dbed3b447540ba862bd20d0687a1d3b6a3a58"
+    },
+    {
+      "file": "changelog/unreleased/wildlife-coats/deer-before.jpg",
+      "sha256": "a4709be10f75bdc6ade02ff9d818dc82c68b9b5e430f0476cd68fd0c871d3443"
+    }
+  ],
   "output": null
 }
