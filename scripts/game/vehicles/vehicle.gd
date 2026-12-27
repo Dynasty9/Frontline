@@ -443,6 +443,11 @@ func base() -> String:
 	return _base
 
 
+## Whether another vehicle's hull stops against it: it stands on the ground.
+func in_the_way() -> bool:
+	return not _heli and not _boat and _base != "uav" and slung_by == null and crashing == 0
+
+
 ## 0 light (a pickup, a jeep), 1 medium (an APC, a truck), 2 heavy (a tank).
 func weight() -> int:
 	return _weight
