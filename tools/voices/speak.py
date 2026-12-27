@@ -29,10 +29,12 @@ from chatterbox.tts import ChatterboxTTS
 from faster_whisper import WhisperModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lines import ALL_VOICES, ARMIES, DIRECTIONS, OFTEN, leaves, plain  # noqa: E402
+from lines import ALL_VOICES, ARMIES, OFTEN, leaves, parts_of, plain  # noqa: E402
 
 REFS = Path(__file__).resolve().parent / "refs"
 TRIES = 4
+SHORT = 28  # letters: shouts up to this long are read RUN at a time
+RUN = 4
 ## Words the listener wouldn't expect, and writes down as others.
 HINT = "Soldiers shouting: mag, frag, medic, R P G, mortars, incoming, wilco, advance, fob, B T R."
 SAME = 0.8  # how alike (0-1) the words heard and the words written must be
@@ -72,6 +74,8 @@ class Reader:
         self.be(voice)
         feeling, pace = FEELING.get(how, CALM)
         best, fit = None, -1.0
+        good = 0.9 if "|" in words else SAME  # (one word wrong in a run of them shows less)
+        words = re.sub("[<>]", "", words).replace("|", " ")
         for i in range(TRIES):
             torch.manual_seed(zlib.crc32(words.encode()) + i)
             wave = self.model.generate(words, exaggeration=feeling, cfg_weight=pace)[0].numpy()
@@ -81,7 +85,7 @@ class Reader:
                 got -= 0.3
             if got > fit:
                 best, fit = wave, got
-            if fit >= SAME:
+            if fit >= good:
                 break
         return best, fit
 
@@ -100,17 +104,39 @@ def wanted(src, voices, often):
             # (the Coalition's talk is fine as it was read, but for the man whose first voice was a film trailer's)
             if how not in FEELING and voice.startswith(ARMIES[0]) and voice != "coalition_4":
                 continue
-            if key.startswith("#D"):
-                continue
             rank = 0 if key in usual or key[0] == "#" or "@" in key else 1 if key in common else 2
             if rank < 2 or not often:
                 out.append([rank, voice, key, words, how])
-    # (a direction alone is too short to come out right: they're called one after another, and cut apart)
-    for voice in voices:
-        for some in (DIRECTIONS[:4], DIRECTIONS[4:]):
-            keys = ",".join(["#-"] + ["#D" + d for d in some])
-            out.append([-1, voice, "#set:" + keys, "|".join(["Contact!"] + [d + "!" for d in some]), "[shouting]"])
-    return [line[1:] for line in sorted(out)]
+    return [line[1:] for line in sorted(together(out, recorded(src)))]
+
+
+def recorded(src):
+    """(voice, line) of every good take there is."""
+    done = set()
+    for note in (src / "spoken").glob("*/*.take"):
+        take = json.loads(note.read_text(encoding="utf-8"))
+        if take["fit"] >= SAME:
+            done.update((note.parent.name, k) for k in parts_of(take["key"]))
+    return done
+
+
+def together(lines, done):
+    """The lines still to read, the short shouts a few in a breath: a word alone often comes out as
+    another, and in a run each is called as a man does who has more to say. cut.py takes them apart."""
+    out, runs = [], {}
+    for line in lines:
+        rank, voice, key, words, how = line
+        if all((voice, k) in done for k in parts_of(key)):
+            continue
+        if how not in FEELING or len(words) > SHORT or re.search("[,|<]", key + words):
+            out.append(line)
+        else:
+            runs.setdefault((-1 if key[0] == "#" else rank, voice, how), []).append((key, words))
+    for (rank, voice, how), short in runs.items():
+        for i in range(0, len(short), RUN):
+            keys, words = zip(*([("#-", "Contact!")] if how == "[shouting]" else []) + short[i:i + RUN])
+            out.append([rank, voice, "#set:" + ",".join(keys), "|".join(words), how])
+    return out
 
 
 def main():
@@ -136,7 +162,7 @@ def main():
         path = asked.src / "spoken" / voice / (name + ".flac")
         if path.exists():
             continue
-        wave, fit = reader.read(voice, re.sub("[<>]", "", words).replace("|", " "), how)
+        wave, fit = reader.read(voice, words, how)
         path.parent.mkdir(parents=True, exist_ok=True)
         soundfile.write(path, wave, reader.model.sr)
         path.with_suffix(".take").write_text(json.dumps({"key": key, "words": words, "how": how, "fit": round(fit, 2)}),

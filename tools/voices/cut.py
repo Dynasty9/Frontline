@@ -257,7 +257,7 @@ def cut(aligner, path, takes):
     out = {}
     n = 0
     for (key, _words, _how), line in zip(takes, lines):
-        clips, fits = [], []
+        clips, fits, each = [], [], []
         first = n
         for got, stand_in in line:
             last = n + len(got) - 1
@@ -266,11 +266,12 @@ def cut(aligner, path, takes):
             a = quietest(level, sec, before, at[n][0]) if n else 0.0
             b = quietest(level, sec, at[last][1], after) if last + 1 < len(at) else after
             fits += [f for _s, _e, f in at[n:last + 1]]
+            each.append(float(np.mean(fits[n - last - 1:])))
             mid = len(line) > 1
             clips.append(None if stand_in else trim(full[int(a * RATE):int(b * RATE)], mid))
             n = last + 1
         if key.startswith("#set:"):
-            for k, clip, fit in zip(key[5:].split(","), clips, fits):
+            for k, clip, fit in zip(key[5:].split(","), clips, each):
                 out[k] = [[clip], fit, len(clip) / RATE]
             out[key] = [clips, float(np.mean(fits)), at[n - 1][1] - at[first][0]]
             continue
@@ -340,7 +341,8 @@ def spoken_here(src, banks):
             aligner = Aligner()
         got = cut(aligner, path, [[key, take["words"], take["how"]]])
         for k in got:
-            if not k.startswith(("#set:", "#-")):
+            # (one of a run can be wrong though the run as a whole was heard right)
+            if not k.startswith(("#set:", "#-")) and (got[k][1] >= FIT or k[0] == "#"):
                 banks.setdefault(voice, {})[k] = got[k][0]
 
 
