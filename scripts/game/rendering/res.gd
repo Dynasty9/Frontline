@@ -245,8 +245,8 @@ static func alpine_stone(variant: int) -> ArrayMesh:
 	return mesh
 
 
-## A lump of dug earth about 1 in radius: knobbly and rounded off by the
-## weather, where a stone breaks to flat faces. `fine` has the corners for one
+## A lump of dug earth about 1 in radius: crumbling all over, neither a
+## stone's flat faces nor a pebble's smooth round. `fine` has the corners for one
 ## seen from a trench beside it.
 static func clod(variant: int, fine: bool) -> ArrayMesh:
 	var key := "clod_%d/%s" % [posmod(variant, 4), fine]
@@ -255,8 +255,8 @@ static func clod(variant: int, fine: bool) -> ArrayMesh:
 	var noise := FastNoiseLite.new()
 	noise.seed = 611 + posmod(variant, 4)
 	noise.frequency = 0.9
-	var rings := 7 if fine else 4
-	var around := 10 if fine else 6
+	var rings := 9 if fine else 5
+	var around := 13 if fine else 7
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0)
@@ -267,7 +267,7 @@ static func clod(variant: int, fine: bool) -> ArrayMesh:
 				var down := PI * c.x / rings
 				var turn := TAU * (c.y % around) / around
 				var way := Vector3(sin(down) * cos(turn), cos(down), sin(down) * sin(turn))
-				corners.append(way * (0.92 + 0.42 * noise.get_noise_3dv(way) + 0.2 * noise.get_noise_3dv(way * 3.1)))
+				corners.append(way * (1.02 + 0.6 * noise.get_noise_3dv(way * 1.3) - 0.75 * absf(noise.get_noise_3dv(way * 3.4))))
 			for t: int in ([0, 1, 2, 0, 2, 3] if i > 0 and i < rings - 1 else ([0, 1, 2] if i == 0 else [0, 1, 3])):
 				st.add_vertex(corners[t])
 	st.generate_normals()

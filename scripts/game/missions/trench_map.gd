@@ -374,7 +374,7 @@ static func _litter(w: World, segs: Array) -> Array:
 				var off := 0.02 + 1.9 * pow(rng.randf(), 1.6) if side != front else rng.randf_range(0.75, 1.9)
 				var local := Vector3(rng.randf_range(-half, half), 0, side * (TrenchNet.HALF_W + off))
 				var p := at + turn * local
-				var r := rng.randf_range(0.05, 0.13) if rng.randf() < 0.75 else rng.randf_range(0.13, 0.24)
+				var r := rng.randf_range(0.05, 0.13) if rng.randf() < 0.75 else rng.randf_range(0.13, 0.2)
 				if not _lies_on_bank(_to_cut(p, near), off, r):
 					continue
 				var edge := at + turn * Vector3(local.x, 0, side * TrenchNet.HALF_W)
