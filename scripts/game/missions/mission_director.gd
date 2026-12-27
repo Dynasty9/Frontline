@@ -166,10 +166,12 @@ func on_cmd(peer: int, d: Dictionary) -> void:
 		return
 	if t == "":
 		return
-	if t == "holdout":
+	if t == "holdout" or t == "trench":
 		content.command(self, peer, d)
 		return
 	note(t, d)
+	if content.trench:
+		content.trench.ordered(d)
 	# which support, and what's being trained
 	if t == "support" and d.has("kind"):
 		note("support:%s" % String(d.kind), d)

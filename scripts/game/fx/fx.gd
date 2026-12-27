@@ -329,7 +329,10 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src: Variant)
 	var cd_to := _cam_d(to)
 	if cd_from > 230.0 and cd_to > 230.0:
 		return
-	Sfx.play(snd, from, {"mg": -2.0, "sniper": 1.0}.get(snd, -4.0))
+	# (the player's own rifle is heard as he pulls the trigger, not when the
+	# host's word of the round gets back: CommanderView._fired)
+	if world.pilot == null or world.pilot.cview == null or world.pilot.cview.s == null or world.pilot.cview.s != src:
+		Sfx.play(snd, from, {"mg": -2.0, "sniper": 1.0}.get(snd, -4.0))
 	var span := to - from
 	if span.length() < 0.05:
 		return

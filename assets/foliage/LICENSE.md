@@ -37,3 +37,5 @@ The butterfly wing uses [Nymphalidae aglais urticae](https://commons.wikimedia.o
 photographed by QuodScripsiScripsi and released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The photograph is
 unmodified; the small tortoiseshell's wing geometry samples its markings.
+
+`twigs.png` (a spray of bare twigs) is drawn by `tools/generated/twig_card.py`: no source picture.

@@ -34,10 +34,10 @@ void vertex() {
 			float sl = length(side);
 			side = sl > 1e-5 ? side / sl : INV_VIEW_MATRIX[0].xyz;
 			float depth = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(VIEW_MATRIX * vec4(a, 1.0)).z, 0.1);
-			float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-			// (a spark is a point of light: it stays bright a few pixels across
+			float px = depth * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+			// (a spark is a point of light: it stays bright a pixel or two across
 			// from the battle camera, where a grain of dirt only dims)
-			float w = max(prm.y, px * (grit ? 1.2 : 2.2));
+			float w = max(prm.y, px * (grit ? 0.7 : 0.8));
 			float u = age / life;
 			v_k = clamp(prm.y / w, grit ? 0.3 : 0.75, 1.0) * (grit ? 1.0 - smoothstep(0.7, 1.0, u) : 1.0 - u * u);
 			wp = a + side * (UV.x - 0.5) * w * 2.0;

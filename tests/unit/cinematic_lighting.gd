@@ -356,7 +356,7 @@ func _check_snow_melt() -> void:
 ## The velocity buffer is drawn only while the blur wants it, and the camera's
 ## own movement blurs only on "Objects + camera", never with Reduce motion.
 func _check_motion_blur() -> void:
-	assert(Settings.LABELS.motion_blur.size() == 3)
+	assert(SettingOptions.LABELS.motion_blur.size() == 3)
 	check(int(Settings.PRESETS.cinematic.motion_blur) == 1, "Cinematic blurs moving things, not the commander's pans")
 	for p: String in ["low", "medium", "high", "ultra"]:
 		assert(int(Settings.PRESETS[p].motion_blur) == 0)

@@ -5092,3 +5092,41 @@ soldiers' models warm up), and a small scenario drawn by it ran at under one
 frame a second, too few to time. The largest view costs free of open pull
 requests, us a frame on main: vehicle models 200, minimap 180, battlefield
 overlay symbols 150, air layers 136, cosmetic terrain collision 133.
+
+## Structures' name plates kept as drawn while the camera moves (25 December 2026)
+
+The battlefield overlay is drawn again on every frame the camera moves, and each
+time it laid out and drew the name plates over HQs, FOBs, towns and villages
+afresh: the team's square, the name in capitals with its outline, and the code
+(TOWN, VILLAGE, WRECKED) in mono. Each plate is now a node of its own
+(`HudOverlay.NamePlate`), as squads' names are (`MapLabel`): drawn again only
+when its name, code, size or colour changes, and otherwise only moved. It lies
+under the overlay's own drawing, as squads' names do, and still keeps the
+squads' symbols off it. Test: `map_labels.gd`.
+
+Main and this in turn, three rounds each, one AI battle with the observers'
+auto-camera moving it (2-core cloud VM, 8 GB, Godot 4.8, dummy renderer under a
+virtual display, 1920x1080, Low, `--aivai --seed=3 --preset=low --perf-at=20
+--perf-ticks=900`), the plates' part of the overlay (`ovl structure labels`),
+us a frame, about 20 plates in the battle:
+
+| round | main | this |
+| --- | --- | --- |
+| 1 | 139.4 | 96.4 |
+| 2 | 135.7 | 111.5 |
+| 3 | 231.7 | 124.5 |
+
+Lower in all three, about 0.04 ms a frame (median of the pairs), under 1% of
+it. Main-thread script time only: no GPU time or frame rate measured. What is
+left is reading each structure (some 7 us a plate), not drawing it.
+
+Looked at in the same runs and left, us a frame on main:
+
+- **The HUD's own frame** (`hud`, about 560): 180 of it is `_update_calm`, which
+  asks where the pointer is (a trip to the X server; see "Asking where the
+  pointer is once a frame" in PERFORMANCE_STRATEGY.md); `_update_focus` 56,
+  `_update_obs_bar` 49, nothing else over 25.
+- **The overlay's symbols** (about 340) and the rest of the overlay: drawn at 15
+  a second while the camera rests, on every frame while it moves.
+- **Cosmetic terrain collision** (65 to 95): rebuilding collision tiles as the
+  camera pans, the heights already summed natively.
