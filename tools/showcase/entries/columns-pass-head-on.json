@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/columns-pass-head-on.md",
+  "summary": "Drivers now draw aside early for vehicles coming the other way, so two columns meeting head-on drive past instead of stopping nose to nose.",
+  "medium": "text",
+  "stage": "Text draft. Before and after pictures still to come.",
+  "rationale": "No verified footage is attached yet. Planned Cinematic pair of the armour battle where two columns meet.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
