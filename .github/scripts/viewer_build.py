@@ -29,7 +29,7 @@ import sys
 
 root = pathlib.Path(__file__).resolve().parents[2]
 # the packs, and the folder each one's textures come from (InfantryAssets.WEB_PACKS)
-PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/foliage", "vfx": "assets/vfx", "sky": "assets/sky", "vehicles": "assets/vehicles", "rooms": "assets/rooms", "water": "assets/water", "scans": "assets/scans"}
+PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/foliage", "vfx": "assets/vfx", "sky": "assets/sky", "vehicles": "assets/vehicles", "rooms": "assets/rooms", "water": "assets/water", "scans": "assets/scans", "animals": "assets/animals"}
 # the recordings the game fetches one at a time from music/ (music.gd)
 MUSIC = "assets/audio/music"
 # how wide a thumbnail is: enough to give a surface its colour
