@@ -72,10 +72,12 @@ const GLASS_Z := -0.12
 ## to what's there), and the smoke after it (white, as thick as its alpha).
 var _flames: Array[Texture2D] = []
 var _smokes: Array[Texture2D] = []
-const EJECT := Vector3(0.024, 0.055, -0.06)  # the port the empty cases leave by
+const CARBINE_PORT := Vector3(0.024, 0.14, -0.128)
+const AKM_PORT := Vector3(0.024, 0.055, -0.06)
 const BRASS := 8
 const WISPS := 6
 const WISP_LIFE := 0.9
+var _port := AKM_PORT  # where the empty cases leave this rifle
 var _brass: Array[MeshInstance3D] = []
 var _brass_v: Array[Vector3] = []
 var _brass_t: Array[float] = []
@@ -160,7 +162,7 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 	# (well ahead of the muzzle: right by it, it gilds the back of the sight and his cuff at every round)
 	light.position = Vector3(0.0, 0.05, -1.3)
 	add_child(light)
-	_make_brass()
+	_make_brass(ViewmodelCarbine.CASE_762 if weapon == "ak" else ViewmodelCarbine.CASE_556)
 	_make_smoke()
 
 
@@ -218,6 +220,8 @@ func _real_carbine(real: Dictionary) -> void:
 		mi.transform = part[1]
 		mi.material_override = part[2]
 		magazine.add_child(mi)
+	ViewmodelCarbine.charging_handle(gun)
+	_port = CARBINE_PORT
 	sight_y = (real["sight"] as Vector3).y
 	muzzle = real["muzzle"]
 	# a reflex sight: aimed through, the view stays the eye's own (no scope picture)
@@ -289,17 +293,9 @@ func _limb(a: Vector3, b: Vector3, r_a: float, r_b: float, m: Material) -> void:
 
 
 ## The empty cases his rifle throws out to the right, a few in the air at once.
-func _make_brass() -> void:
-	var case := CylinderMesh.new()
-	case.top_radius = 0.0036
-	case.bottom_radius = 0.0048
-	case.height = 0.042
-	case.radial_segments = 8
-	case.rings = 1
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.95, 0.68, 0.27)
-	m.metallic = 0.55
-	m.roughness = 0.32
+func _make_brass(outline: Array) -> void:
+	var case := ViewmodelCarbine.case(outline)
+	var m := ViewmodelCarbine.brass()
 	for i in BRASS:
 		var mi := MeshInstance3D.new()
 		mi.mesh = case
@@ -383,7 +379,7 @@ func fired(jump := 1.0, aim := 0.0) -> void:
 	(flash.material_override as StandardMaterial3D).albedo_texture = _flames[_rounds % _flames.size()]
 	_brass_i = (_brass_i + 1) % BRASS
 	var out := _brass[_brass_i]
-	out.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), EJECT)
+	out.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), _port)
 	_brass_v[_brass_i] = gun.transform.basis * Vector3(2.3 + 0.3 * off, 1.3 + 0.25 * cos(float(_rounds) * 1.9), -3.0)
 	_brass_t[_brass_i] = 0.55
 

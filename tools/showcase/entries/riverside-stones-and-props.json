@@ -1,10 +1,29 @@
 {
   "entry": "changelog/unreleased/riverside-stones-and-props.md",
-  "summary": "Stones vary in shape along riverbanks and at crossings. Up close, you can see individual sandbags sagging under the bags above them and twisted bars sticking out of broken concrete.",
-  "medium": "text",
-  "stage": "Text draft. In-game WebM and poster still required before release.",
-  "rationale": "No verified footage is attached. Planned Cinematic capture on the reference PC with Forward+ and an RTX 3090. Move the camera from the waterline to a nearby pile of rubble to show the shapes up close.",
-  "source_ref": "ccaaf0042f5dfe54c88303c62dad6825b49705cf",
-  "sources": [],
+  "summary": "Stores and rubble modelled on real ones, in place of boxes and lumps.",
+  "medium": "still",
+  "stage": "an ammunition cache and two rubble mounds in a field",
+  "rationale": "The same places, camera, light and settings before and after; each picture is cropped from a 1920x1080 frame.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1920x1080",
+  "source_ref": "b5ae1f3fc29774be1dd2e0bf7c588d18ece9cd78",
+  "before_ref": "22b1aff2fed4c98a057d8164c541c25a1b972c17",
+  "sources": [
+    {
+      "file": "changelog/unreleased/riverside-stones-and-props/rubble-after.jpg",
+      "sha256": "dd37746e0639bbabcef5aa5470cfe83989cbd0a7c78d7e173f3a0d90998bb72e"
+    },
+    {
+      "file": "changelog/unreleased/riverside-stones-and-props/rubble-before.jpg",
+      "sha256": "8420c45ad9da5b5bb1db240d5b9f2f03870e601a6c0ee24f114924d551ff1f1e"
+    },
+    {
+      "file": "changelog/unreleased/riverside-stones-and-props/stores-after.jpg",
+      "sha256": "85b7a441d9c348760c8f47f14414891f684e56ae1c890fd9a3b9fbc6789a4290"
+    },
+    {
+      "file": "changelog/unreleased/riverside-stones-and-props/stores-before.jpg",
+      "sha256": "0ad535da4eea4bc632b843afd68930862f133c3852588993fcdb9703cd9de486"
+    }
+  ],
   "output": null
 }

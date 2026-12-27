@@ -1456,59 +1456,17 @@ func _update_notice() -> void:
 	p.name = "UpdateNotice"
 	notices.add_child(p)
 	notices.move_child(p, 0)  # (above a battle to rejoin)
-	var h: HBoxContainer = p.get_meta("row")
 	var line: Label = p.get_meta("code")
 	var ver := "V%s" % Updater.latest
-	var website := func() -> void: OS.shell_open(Updater.WEBSITE_URL + "/#download")
-	# that version's changelog on the website: what the update brings
-	var whats_new := func() -> void: OS.shell_open(Updater.WEBSITE_URL + "/changelog/#v" + Updater.latest)
 	match Updater.state:
 		Updater.State.AVAILABLE:
-			line.text = "%s OUT" % ver
-			p.tooltip_text = "Frontline v%s is out (you have v%s)." % [Updater.latest, Updater.version]
-			h.add_child(_notice_btn("What's new", whats_new))
-			h.add_child(_notice_btn("Download", website))
+			_notice_available(p, line, ver)
 		Updater.State.DOWNLOADING:
-			# the percentage ticks along while the menu shows it
-			var t := Timer.new()
-			t.wait_time = 0.25
-			t.autostart = true
-			t.timeout.connect(func() -> void: line.text = "%s DOWNLOADING %d%%" % [ver, int(Updater.progress() * 100.0)])
-			p.add_child(t)
-			line.text = "%s DOWNLOADING" % ver
-			(p.get_meta("sep") as Control).visible = false  # (nothing to press meanwhile)
-			p.tooltip_text = "Downloading Frontline v%s." % Updater.latest
+			_notice_downloading(p, line, ver)
 		Updater.State.READY:
-			line.text = "%s READY" % ver
-			p.tooltip_text = "Frontline v%s is installed. Restart to play it." % Updater.latest
-			h.add_child(_notice_btn("What's new", whats_new))
-			if Updater.auto_restart:
-				# restarts by itself, a few seconds after the menu is free
-				h.add_child(_notice_btn("Later", func() -> void:
-					Updater.auto_restart = false
-					_update_notice()))
-				var left := [Updater.AUTO_RESTART_S]
-				var t := Timer.new()
-				t.wait_time = 0.25
-				t.autostart = true
-				t.timeout.connect(func() -> void:
-					if not Updater.should_auto_restart(_free_to_restart()):
-						left[0] = Updater.AUTO_RESTART_S
-						line.text = "%s READY" % ver
-						return
-					left[0] -= t.wait_time
-					line.text = "%s INSTALLED · RESTARTING IN %d" % [ver, ceili(maxf(left[0], 0.0))]
-					if left[0] <= 0.0:
-						t.stop()
-						Updater.restart())
-				p.add_child(t)
-			var go := UiKit.primary_button("Restart now" if Updater.auto_restart else "Restart", 0, 26, 12)
-			go.pressed.connect(func() -> void: Updater.restart())
-			h.add_child(go)
+			_notice_ready(p, line, ver)
 		Updater.State.FAILED:
-			line.text = "%s UPDATE FAILED" % ver
-			p.set_meta("why", "Couldn't update to v%s: %s" % [Updater.latest, Updater.error])
-			h.add_child(_notice_btn("Download", website))
+			_notice_failed(p, line, ver)
 	# why it failed, in words, under the line
 	if p.has_meta("why"):
 		var why := UiKit.label(String(p.get_meta("why")), 12, UiKit.DIM)
@@ -1518,6 +1476,82 @@ func _update_notice() -> void:
 		(p.get_child(0) as VBoxContainer).add_child(why)
 	if acct_card:
 		_side_panels_changed()
+
+
+## An update that can't install itself: where to get it.
+func _notice_available(p: Control, line: Label, ver: String) -> void:
+	var h: HBoxContainer = p.get_meta("row")
+	line.text = "%s OUT" % ver
+	p.tooltip_text = "Frontline v%s is out (you have v%s)." % [Updater.latest, Updater.version]
+	h.add_child(_notice_btn("What's new", _open_whats_new))
+	h.add_child(_notice_btn("Download", _open_download))
+
+
+## An update on its way down.
+func _notice_downloading(p: Control, line: Label, ver: String) -> void:
+	# the percentage ticks along while the menu shows it
+	var t := Timer.new()
+	t.wait_time = 0.25
+	t.autostart = true
+	t.timeout.connect(func() -> void: line.text = "%s DOWNLOADING %d%%" % [ver, int(Updater.progress() * 100.0)])
+	p.add_child(t)
+	line.text = "%s DOWNLOADING" % ver
+	(p.get_meta("sep") as Control).visible = false  # (nothing to press meanwhile)
+	p.tooltip_text = "Downloading Frontline v%s." % Updater.latest
+
+
+## An update that's in: restart now, later, or by itself.
+func _notice_ready(p: Control, line: Label, ver: String) -> void:
+	var h: HBoxContainer = p.get_meta("row")
+	line.text = "%s READY" % ver
+	p.tooltip_text = "Frontline v%s is installed. Restart to play it." % Updater.latest
+	h.add_child(_notice_btn("What's new", _open_whats_new))
+	if Updater.auto_restart:
+		# restarts by itself, a few seconds after the menu is free
+		h.add_child(_notice_btn("Later", func() -> void:
+			Updater.auto_restart = false
+			_update_notice()))
+		_restart_countdown(p, line, ver)
+	var go := UiKit.primary_button("Restart now" if Updater.auto_restart else "Restart", 0, 26, 12)
+	go.pressed.connect(func() -> void: Updater.restart())
+	h.add_child(go)
+
+
+## Counts down to the restart on the notice's line, a few seconds after the
+## menu is free.
+func _restart_countdown(p: Control, line: Label, ver: String) -> void:
+	var left := [Updater.AUTO_RESTART_S]
+	var t := Timer.new()
+	t.wait_time = 0.25
+	t.autostart = true
+	t.timeout.connect(func() -> void:
+		if not Updater.should_auto_restart(_free_to_restart()):
+			left[0] = Updater.AUTO_RESTART_S
+			line.text = "%s READY" % ver
+			return
+		left[0] -= t.wait_time
+		line.text = "%s INSTALLED · RESTARTING IN %d" % [ver, ceili(maxf(left[0], 0.0))]
+		if left[0] <= 0.0:
+			t.stop()
+			Updater.restart())
+	p.add_child(t)
+
+
+## An update that didn't take: why, and where to get it by hand.
+func _notice_failed(p: Control, line: Label, ver: String) -> void:
+	var h: HBoxContainer = p.get_meta("row")
+	line.text = "%s UPDATE FAILED" % ver
+	p.set_meta("why", "Couldn't update to v%s: %s" % [Updater.latest, Updater.error])
+	h.add_child(_notice_btn("Download", _open_download))
+
+
+func _open_download() -> void:
+	OS.shell_open(Updater.WEBSITE_URL + "/#download")
+
+
+## That version's changelog on the website: what the update brings.
+func _open_whats_new() -> void:
+	OS.shell_open(Updater.WEBSITE_URL + "/changelog/#v" + Updater.latest)
 
 
 ## Whether the game can restart into an update without taking anything from
