@@ -9,6 +9,7 @@ layout(set = 0, binding = 6) uniform sampler2D rad_tex;
 layout(set = 0, binding = 7) uniform sampler2D raw_tex;
 layout(set = 0, binding = 8) uniform sampler2D hist_tex;
 layout(set = 0, binding = 9) uniform sampler2D opaque_tex;
+layout(set = 0, binding = 13) uniform sampler2D seen_tex;
 
 void main() {
 	ivec2 p = ivec2(gl_GlobalInvocationID.xy);
@@ -183,7 +184,10 @@ void main() {
 		// (the roads drawn among them are asphalt, darker than the ground
 		// under them: level ground made brighter is under dust or smoke)
 		float level = smoothstep(0.6, 0.85, wn.y) * (lc <= lo * 1.05 ? 1.0 : 0.0);
-		through = mix(min(lc, lo) / max(max(lc, lo), 1e-5), 1.0, level);
+		// (and brightness alone misses a cloud as bright as what it hides: how
+		// much of the world's own detail still shows is told beside it, in prep)
+		float seen = min(min(lc, lo) / max(max(lc, lo), 1e-5), texture(seen_tex, uv).r);
+		through = mix(seen, 1.0, level);
 	}
 	float sunny;
 	vec3 alb = receiver_albedo(c, wn, sunvis, dull_floor(wn, nr.a > 0.5, nr.a), sunny);

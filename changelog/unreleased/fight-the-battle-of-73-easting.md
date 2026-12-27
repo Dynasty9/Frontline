@@ -16,3 +16,4 @@ caption = "Over the rise: your Abrams fire along the crest and the dug-in T-72s 
 - Command nine M1A1 Abrams and twelve M3A2 Bradleys against T-72M1 tanks, BMP-1 carriers and 23 mm guns, all newly modelled for the campaign.
 - Pick the new Sandstorm weather in any battle.
 - Tracks across a desert are sandy, no longer dark grey gravel.
+- Rocks, posts and wire no longer show as thin bright outlines through thick smoke and dust.
