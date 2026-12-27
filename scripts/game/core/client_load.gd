@@ -166,6 +166,7 @@ func queue_ent(id: int, kind: String, props: Dictionary, state := PackedByteArra
 	if w.entities.has(id) or queued.has(id):
 		return
 	w._spawn_states[id] = state
+	w.snap_reader.know(id, Replication.wire_kind_of(kind, props), state)
 	if w.loaded:
 		_build_ent(id, kind, props)
 		return
@@ -469,6 +470,7 @@ func _ground_done(part: int) -> void:
 						StructureBridges.sync_deck(st, true)
 					elif st.skind == StructureKind.STONE_FORD and not st.gone:
 						StructureBridges.raise_ford(st)
+			Missions.shell(w)
 			w.terrain.version += 1
 			w._load_mark("ground")
 			_ground_part_ms("water, bridges", t0)

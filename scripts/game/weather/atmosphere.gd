@@ -104,6 +104,7 @@ static func pick_mood(settings: Dictionary) -> String:
 			pick = MOODS.keys()[0]
 	return pick
 var env: Environment
+var _fog_plan := FogPlan.new()  # the haze worked out each frame, set on env where it changed (_apply_haze)
 ## 0..1: the dust a nuclear burst has left hanging over the field (NukeFx)
 var fallout_haze := 0.0
 var _pall_on := false
@@ -1868,9 +1869,18 @@ const EXPOSURE_LIFT := {"night": 1.0, "rain_night": 1.0, "snow": 1.05, "dusk": 1
 const EXPOSURE_LIFT_ELSE := 1.25  # (the rest)
 
 
+## How much further the eye opens on this battle's own ground, whatever the
+## hour (a mission's: black, churned earth under cloud gives little light back).
+var ground_lift := 1.0:
+	set(value):
+		ground_lift = value
+		if env:
+			env.tonemap_exposure = base_exposure()
+
+
 ## The exposure the time of day and the player's brightness give.
 func base_exposure() -> float:
-	return float(_d.exposure) * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
+	return float(_d.exposure) * ground_lift * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
 ## A part of the dents and craters map is on the graphics card (TerrainTexture):
@@ -2370,8 +2380,10 @@ const FOG_SCATTER_K := 0.12
 
 func _apply_haze(distance: float) -> void:
 	var volume_k := haze_distance_factor(distance)
-	env.fog_aerial_perspective = 0.0
-	env.fog_height_density = 0.0
+	var fog := _fog_plan
+	fog.load_from(env)
+	fog.fog_aerial_perspective = 0.0
+	fog.fog_height_density = 0.0
 	var k := 1.0
 	var terrain_air := 0.0
 	# (round a mountain battlefield or a lowland one alike: both have scenery to fade)
@@ -2379,77 +2391,86 @@ func _apply_haze(distance: float) -> void:
 		var downward := absf(sin(world.cam.rotation.x)) if world.cam else 0.0
 		k += 1.5 * pow(1.0 - downward, 2.0)
 		terrain_air = float(_d.fog_d) * 0.3 * pow(1.0 - downward, 2.0) * by_mood(RAIN_VEIL, 1.0)
-		_alpine_fog(downward)
+		_alpine_fog(fog, downward)
 	_set_ground_air(terrain_air)
-	_set_depth_fog(distance, k, volume_k)
-	_fallout_pall()
+	_set_depth_fog(fog, distance, k, volume_k)
+	_fallout_pall(fog)
+	fog.commit(env)
 
 
 ## The sky's tint over distant ranges, more the flatter the camera looks
 ## (`downward`: 0 level, 1 straight down).
-func _alpine_fog(downward: float) -> void:
+func _alpine_fog(fog: FogPlan, downward: float) -> void:
 	# Sky tint separates distant ranges; keep the low valley veil out of the overhead view.
 	# (light enough that the far crags, snow and woods keep their detail)
-	env.fog_aerial_perspective = 0.26 * (1.0 - downward)
-	env.fog_height = 18.0
-	env.fog_height_density = 0.0008 * pow(1.0 - downward, 2.0)
+	fog.fog_aerial_perspective = 0.26 * (1.0 - downward)
+	fog.fog_height = 18.0
+	fog.fog_height_density = 0.0008 * pow(1.0 - downward, 2.0)
 
 
 ## The air laid over the ground and the forest: the terrain's haze and the
 ## rain's veil.
 func _set_ground_air(terrain_air: float) -> void:
 	if ground_mat:
-		ground_mat.set_shader_parameter("terrain_air", terrain_air)
+		set_changed(ground_mat, &"terrain_air", terrain_air)
 		var air_max := by_mood(RAIN_VEIL_MAX, 0.48)
-		ground_mat.set_shader_parameter("air_max", air_max)
+		set_changed(ground_mat, &"air_max", air_max)
 		var inside := by_mood(RAIN_VEIL_INSIDE, 0.0)
-		ground_mat.set_shader_parameter("air_inside", inside)
-		ground_mat.set_shader_parameter("air_glow", by_mood(RAIN_VEIL_GLOW, 0.65))
+		set_changed(ground_mat, &"air_inside", inside)
+		set_changed(ground_mat, &"air_glow", by_mood(RAIN_VEIL_GLOW, 0.65))
 		if forest and forest.material:
-			forest.material.set_shader_parameter("air_max", air_max)
-			forest.material.set_shader_parameter("air_inside", inside)
+			set_changed(forest.material, &"air_max", air_max)
+			set_changed(forest.material, &"air_inside", inside)
 		if forest:
 			forest.set_air(ground_mat.get_shader_parameter("air_color"), terrain_air)
 
 
+## Sets a material's parameter only when it differs from what it holds: each
+## set marks the material for the renderer to bring up to date again before the
+## frame is drawn, changed or not, and these are set every frame.
+static func set_changed(mat: ShaderMaterial, param: StringName, value: Variant) -> void:
+	if mat.get_shader_parameter(param) != value:
+		mat.set_shader_parameter(param, value)
+
+
 ## The depth fog from `distance` out, thickened by `k`, and the volumetric
 ## fog's share at this distance.
-func _set_depth_fog(distance: float, k: float, volume_k: float) -> void:
+func _set_depth_fog(fog: FogPlan, distance: float, k: float, volume_k: float) -> void:
 	# (the mode first: switching it resets the density)
 	if env.fog_mode != Environment.FOG_MODE_DEPTH:
 		env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_curve = 1.0
-	env.fog_density = haze_amount(float(_d.fog_d) * HAZE_STRENGTH * k)
-	env.fog_depth_begin = distance + by_mood(CLEAR_REACH, CLEAR_REACH_ELSE)
-	env.fog_depth_end = env.fog_depth_begin + HAZE_SPAN
+	fog.fog_depth_curve = 1.0
+	fog.fog_density = haze_amount(float(_d.fog_d) * HAZE_STRENGTH * k)
+	fog.fog_depth_begin = distance + by_mood(CLEAR_REACH, CLEAR_REACH_ELSE)
+	fog.fog_depth_end = fog.fog_depth_begin + HAZE_SPAN
 	# (in the rain after dark the far sky is the same murk as the far hills:
 	# with the sky clear of the fog they stood out against it, lit paler)
-	env.fog_sky_affect = by_mood(FOG_SKY, 0.35)
-	env.fog_sun_scatter = by_mood(FOG_SCATTER, FOG_SCATTER_K)
-	env.volumetric_fog_sky_affect = by_mood(FOG_SKY, 0.15)
-	env.volumetric_fog_density = by_mood(VOLUME_FOG, 0.0011) * VOLUME_STRENGTH * volume_k
+	fog.fog_sky_affect = by_mood(FOG_SKY, 0.35)
+	fog.fog_sun_scatter = by_mood(FOG_SCATTER, FOG_SCATTER_K)
+	fog.volumetric_fog_sky_affect = by_mood(FOG_SKY, 0.15)
+	fog.volumetric_fog_density = by_mood(VOLUME_FOG, 0.0011) * VOLUME_STRENGTH * volume_k
 	if air:
-		air.apply_env(env)
+		air.apply_env(fog)
 
 
 ## After a nuclear burst: a brown pall of dust over everything for a minute
 ## or two, draining the colour out of the land; put back once it's gone.
-func _fallout_pall() -> void:
+func _fallout_pall(fog: FogPlan) -> void:
 	if fallout_haze > 0.001:
 		var pall := Color(0.6, 0.47, 0.34)
-		env.fog_density += 0.00045 * fallout_haze
-		env.fog_light_color = env.fog_light_color.lerp(pall, 0.45 * fallout_haze)
-		env.volumetric_fog_density += 0.0005 * fallout_haze
-		env.volumetric_fog_albedo = (_d.fog as Color).lerp(Color(0.9, 0.9, 0.9), 0.55).lerp(pall, 0.5 * fallout_haze)
+		fog.fog_density += 0.00045 * fallout_haze
+		fog.fog_light_color = fog.fog_light_color.lerp(pall, 0.45 * fallout_haze)
+		fog.volumetric_fog_density += 0.0005 * fallout_haze
+		fog.volumetric_fog_albedo = (_d.fog as Color).lerp(Color(0.9, 0.9, 0.9), 0.55).lerp(pall, 0.5 * fallout_haze)
 		# (and drains the colour out of the land: a dead, dun world)
 		if not _pall_on:
-			_pall_sat = env.adjustment_saturation
-		env.adjustment_saturation = _pall_sat * (1.0 - 0.35 * fallout_haze)
+			_pall_sat = fog.adjustment_saturation
+		fog.adjustment_saturation = _pall_sat * (1.0 - 0.35 * fallout_haze)
 		_pall_on = true
 	elif _pall_on:
 		_pall_on = false
-		env.volumetric_fog_albedo = (_d.fog as Color).lerp(Color(0.9, 0.9, 0.9), 0.55)
-		env.adjustment_saturation = _pall_sat
+		fog.volumetric_fog_albedo = (_d.fog as Color).lerp(Color(0.9, 0.9, 0.9), 0.55)
+		fog.adjustment_saturation = _pall_sat
 
 
 ## Builds the road strip mesh for a team (called by World when roads change).

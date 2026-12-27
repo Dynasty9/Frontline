@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/title-first-draw.md",
+  "summary": "The opening map and clouds still use five noise passes. Giving the graphics driver the count as a uniform avoids a long pause when it first draws them on Mesa.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "The difference is in frame timing. In four pairs of isolated 800x500 Godot 4.8 Linux software renders with empty Mesa caches, the median first title draw fell from 1126 to 832 ms and the longest subsequent frame through the start of the fade from 622 to 165 ms. With reused caches the corresponding figures were 314 to 304 ms and 84 to 78 ms. These are desktop Compatibility fixture timings, not full launches.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

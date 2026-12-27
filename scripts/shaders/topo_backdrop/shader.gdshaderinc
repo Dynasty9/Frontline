@@ -1,6 +1,10 @@
 
 shader_type canvas_item;
 
+// Keep the five passes, but give the driver a uniform loop bound. Expanding
+// the noise calculation five times can stall the first draw on Mesa.
+uniform int octaves = 5;
+
 uniform float aspect = 1.7778;
 uniform float clock = 0.0;
 // the intro's wave: where it starts (fraction of the screen) and how long ago
@@ -80,7 +84,7 @@ float fbm3(vec2 p) {
 float fbm5(vec2 p) {
 	float s = 0.0;
 	float a = 0.5;
-	for (int i = 0; i < 5; i++) {
+	for (int i = 0; i < octaves; i++) {
 		float n = gnoise(p);
 		if (i < CREASED) {
 			n = mix(n, sqrt(n * n + 0.002) - 0.22, CREASE);  // a valley cut along the fold

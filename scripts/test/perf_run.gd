@@ -484,6 +484,7 @@ func _start() -> void:
 	world.measured_views.clear()
 	world.measure_ticks = true
 	world.measure_details = args.has("perf-details")
+	world.replication.measuring = args.has("perf-snapshots") and world.srv
 	if world.nav:
 		world.nav.profile_paths = true
 
@@ -516,6 +517,7 @@ func _report() -> void:
 		"path_queue_peak": world.nav.path_queue_peak if world.nav else 0,
 		"path_cache_hits": world.nav.path_cache_hits if world.nav else 0,
 		"path_wait_max_ms": world.nav.path_wait_max_ms if world.nav else 0,
+		"path_wait_max_ticks": world.nav.path_wait_max_ticks if world.nav else 0,
 		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		"render_objects": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		"render_primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
@@ -523,6 +525,7 @@ func _report() -> void:
 		"scenery_triangles": _scenery_triangles() if OS.has_environment("FL_DEBUG_SCENERY") else {},
 		"soldiers_alive": alive, "systems_total_ms": world.measured_systems.duplicate(), "worst_tick": world.measured_worst_tick.duplicate(true),
 		"nested_total_ms": world.measured_details.duplicate(), "nested_max_ms": world.measured_detail_max.duplicate(), "views_total_ms": world.measured_views.duplicate(),
+		"snapshots": {"sent": world.replication.measured_snapshots, "mean_bytes": float(world.replication.measured_bytes) / maxi(1, world.replication.measured_snapshots)},
 		"events_since_start": world.stats.duplicate()}
 	print("BENCHMARK ", JSON.stringify(report))
 	if args.has("memory-census"):
