@@ -29,9 +29,7 @@ func check_cache(cluster: int) -> void:
 	HNav.C = cluster
 	HNav.NC = MapDims.N / cluster
 	var capacity := HNav.CACHE_CELLS / (cluster * cluster)
-	var grid := AStarGrid2D.new()
-	grid.region = Rect2i(0, 0, 1024, 1024)
-	grid.update()
+	var grid := NavRaster.new(1024)
 	var old := ReferenceNav.new(grid, false)
 	var current := HNav.new(grid, false)
 	var random := RandomNumberGenerator.new()

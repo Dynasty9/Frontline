@@ -882,6 +882,46 @@ func _check_ground() -> void:
 		push_error("the map's cells changed in the soldier loop without TerrainMap.ground_written")
 
 
+const MEN_TICK := 1  # (as in soldier_body.rs, MEN_*)
+const MEN_DOING := 2
+const MEN_WEAPON := 3
+const MEN_WRITE := 4
+const MEN_WALKED := 5
+const MEN_WEAPON_MOVING := 6
+
+
+## Each man's tick, in turn (the rows of `men` are those upkeep_all was given):
+## as far as their bodies can run them, to the next who needs his script, and
+## on from him (SoldierBody.run_men).
+var men_space: PhysicsDirectSpaceState3D  # what the men's ticks ask of the physics (while they run)
+func _men_in_turn(men: Array[Soldier], dt: float, space: PhysicsDirectSpaceState3D) -> void:
+	var hilly := not terrain.landform.heights.is_empty()
+	men_space = space
+	var k := 0
+	while true:
+		# (asked afresh each time: a man's tick may change the ground or the water)
+		var due := SoldierBody.run_men(k, dt, time, terrain.heights_rev, hilly, water.version if water else -1, door_cells, space)
+		if due == 0:
+			break
+		k = due & 0xffffff
+		var e: Soldier = men[k]
+		match due >> 24 & 0xff:
+			MEN_DOING:
+				e._update_doing()
+				continue  # (and on with the same man)
+			MEN_TICK:
+				e.sim_after_upkeep(dt, 1)
+			MEN_WEAPON:
+				e.sim_from_weapon(dt, false)
+			MEN_WEAPON_MOVING:
+				e.sim_from_weapon(dt, true)
+			MEN_WALKED:
+				e.sim_from_walk(dt)
+			MEN_WRITE:
+				e.stood(due >> 32)
+		k += 1
+
+
 func _soldiers_tick(dt: float) -> void:
 	bind_ground()
 	var men := soldiers.duplicate()
@@ -889,16 +929,12 @@ func _soldiers_tick(dt: float) -> void:
 		_rows.resize(men.size())
 		for k in men.size():
 			_rows[k] = men[k].body.slot()
-	var due := SoldierBody.upkeep_all(_rows, dt, time)
-	for k in men.size():
-		var e: Soldier = men[k]
-		if e.gone:
-			continue
-		var bits := due[k]
-		if bits != 0 or e.motion_velocity != Vector3.ZERO:
-			e.sim_after_upkeep(dt, bits)
-		if has_view:
-			e.ip_capture()
+	SoldierBody.upkeep_all(_rows, dt, time)
+	_men_in_turn(men, dt, get_world_3d().direct_space_state)
+	if has_view:
+		for e: Soldier in men:
+			if not e.gone:
+				e.ip_capture()
 	SoldierBody.finish_all(_rows, time)  # (what shows of each man: his flags)
 	if OS.is_debug_build():
 		_check_ground()
@@ -1294,10 +1330,10 @@ func _simulate(dt: float) -> void:
 		recording.before_tick()
 	replication.flush()
 	tp = _p("network", tp)
+	nav.take_paths()
+	tp = _p("pathing", tp)
 	nav.update_hier()
 	tp = _p("navigation rebuild", tp)
-	nav.process_paths()
-	tp = _p("pathing", tp)
 	_rebuild_uhash()
 	tp = _p("spatial hash", tp)
 	combat.land_cannon_rounds()
@@ -1356,6 +1392,8 @@ func _simulate(dt: float) -> void:
 		_reveal_t = 0.4
 		replication.reveal_pass()
 	tp = _p("team + reveal", tp)
+	nav.send_paths()  # (searched for while the next tick is waited for: see Nav)
+	_p("route orders", tp)
 	_note_tick_cost(t0, dt)
 
 

@@ -142,29 +142,66 @@ func _strength(side: int) -> float:
 	return n
 
 
+## Where a look at the battle has got to: the next step of it (_think_step),
+## or -1 between looks.
+var _step := -1
+const LAST_STEP := 9
+
+
+## A look at the battle every `think_every` seconds, taken a step a tick: a
+## commander's decisions come a third of a second apart rather than all in one
+## tick, which took 5 to 8 ms of it.
 func tick(dt: float) -> void:
 	think_t -= dt
-	if think_t > 0.0:
-		return
-	think_t = think_every
-	if world.winner >= 0:
-		return
-	_adapt()
-	world.stat("ai_think_t%d" % team)
-	var sqs := _my_squads()
-	_support()
-	_nuke()
-	illumination.illuminate(sqs)
-	air.recon()
-	air.paradrop()
-	bridges.tick(sqs)
-	var aim := _pick_target()
-	if aim:
-		bridges.cross_river(sqs, aim.zone_c if aim.skind == StructureKind.TOWN else aim.position)
-	economy.tick(sqs)
-	_production(sqs)
-	_military(sqs)
-	pings.release_squads()
+	if _step < 0:
+		if think_t > 0.0:
+			return
+		think_t = think_every
+		_step = 0
+	for i in Rules.steps_in(dt):
+		if world.winner >= 0:
+			_step = -1
+		if _step < 0:
+			return
+		if _think_step():
+			_step = _step + 1 if _step < LAST_STEP else -1
+
+
+## The step of a look that's due. True once that step is done (the bases take
+## several ticks: CommanderEconomy.carry_on). The squads are looked up afresh
+## in each: men fall and orders change between them.
+func _think_step() -> bool:
+	match _step:
+		0:
+			_adapt()
+			world.stat("ai_think_t%d" % team)
+			_support()
+			_nuke()
+		1:
+			illumination.illuminate(_my_squads())
+			air.recon()
+			air.paradrop()
+			bridges.tick(_my_squads())
+		2:
+			var aim := _pick_target()
+			if aim:
+				bridges.cross_river(_my_squads(), aim.zone_c if aim.skind == StructureKind.TOWN else aim.position)
+		3:
+			economy.look(_my_squads())
+		4:
+			return economy.carry_on(_my_squads())
+		5:
+			_production(_my_squads())
+		6:
+			_hold_bases(_my_squads())
+		7:
+			_hold_ground(_my_squads())
+		8:
+			_attack(_my_squads())
+		9:
+			_spring_traps(_my_squads())
+			pings.release_squads()
+	return true
 
 
 ## Calls in the side's off-map support on the densest group of spotted
@@ -711,34 +748,53 @@ func _pick_squad(counts: Dictionary, eng_n: int, enemy_armor: int) -> String:
 
 # --- military ----------------------------------------------------------------------
 
-func _military(sqs: Array) -> void:
-	var r := world.rules
-	var fobs: Array = r.fobs(team)
-	if fobs.is_empty():
-		return
+## The bases: battered squads back to them, threats to them answered, a
+## garrison in each, and the snipers out in front.
+func _hold_bases(sqs: Array) -> void:
 	for sid: Variant in roles.keys():
 		if not world.squads.has(sid):
 			roles.erase(sid)
+	var fobs: Array = world.rules.fobs(team)
+	if fobs.is_empty():
+		return
 	var fighters := _fighters(sqs)
 	_retreat_battered(fighters)
 	_defend_bases(fighters, fobs)
 	_garrison(fighters, fobs)
 	_overwatch(fighters)
+
+
+## The ground between the bases: attacks that want help, the towns, the outposts.
+func _hold_ground(sqs: Array) -> void:
+	if world.rules.fobs(team).is_empty():
+		return
+	var fighters := _fighters(sqs)
 	_reinforce(fighters)
 	_towns(fighters)
 	_outposts(fighters)
-	# pick a target
+
+
+## The attack: what to go for, the vehicles, the boats and aircraft, and the next wave.
+func _attack(sqs: Array) -> void:
+	if world.rules.fobs(team).is_empty():
+		return
 	if attack_target == null or attack_target.gone or attack_target.team == team:
 		attack_target = _pick_target()
-	var attackers := _attackers(fighters)
 	var fleet := _fleet()
 	var fbase := _front_fob()
 	NavalAI.tick(self, fleet.boats)
 	air.sling_loads(fleet.lifters, fbase)
 	_keep_guns_back(fleet.back, fbase)
 	_drones_over(fleet.drones, fbase)
-	_send_wave(attackers, fleet.vehs)
-	_lay_ambush(attackers, fighters)
+	_send_wave(_attackers(_fighters(sqs)), fleet.vehs)
+
+
+## Ambushes, and squads on their way through the tunnels.
+func _spring_traps(sqs: Array) -> void:
+	if world.rules.fobs(team).is_empty():
+		return
+	var fighters := _fighters(sqs)
+	_lay_ambush(_attackers(fighters), fighters)
 	_tunnel_progress()
 
 

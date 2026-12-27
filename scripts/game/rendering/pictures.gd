@@ -11,6 +11,7 @@ extends RefCounted
 const FILES: Array[String] = [
 	"res://assets/foliage/broadleaf.png",
 	"res://assets/foliage/fir.png",
+	"res://assets/foliage/twigs.png",
 	"res://assets/foliage/woodland/rock_moss_set_01-color.png",
 	"res://assets/foliage/woodland/rock_moss_set_01-surface.png",
 	"res://assets/sky/cloud_detail.png",
