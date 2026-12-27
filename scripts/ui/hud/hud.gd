@@ -125,6 +125,7 @@ var toasts: HudToasts
 var radio: HudRadio  # the command net, low in the middle
 var objectives: HudObjectives
 var holdout: HudHoldout
+var trench: HudTrench
 var coach: HudCoach
 var log_panel: PanelContainer
 var log_box: RichTextLabel
@@ -318,6 +319,14 @@ func _build_mission_layers() -> void:
 	holdout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holdout.visible = false
 	root.add_child(holdout)
+
+	# the trench assault's front, top centre, what supply buys and the way in on foot
+	trench = HudTrench.new()
+	trench.hud = self
+	trench.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	trench.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	trench.visible = false
+	root.add_child(trench)
 
 	# the coach: a mission step's prompt, and what it points at (over everything)
 	coach = HudCoach.new()

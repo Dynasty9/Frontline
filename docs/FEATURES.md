@@ -475,6 +475,34 @@ sets one up as a listed battle, and friends join it from the server browser). Ea
 | **Kingpin** | Coalition | Clear the checkpoint, raid Kassem's house, and pursue him using sighted last-known-position updates. Searching his reported position prompts a street search if he has left, without revealing hidden targets. Extract three quarters of survivors, with ninety- and thirty-second warnings. Keep a Hunter intact as an optional objective. |
 
 | **Holdout** | Either | The wave defence, about forty minutes (and **Holdout: Endless**, with no last wave), played as the Coalition or the Rebels at one of five levels. See below. |
+| **Trench Assault** | Either | The drop-in battle, about twelve minutes: five dug-in positions taken one at a time, one side attacking and the other defending. See below. |
+
+### Trench Assault, the drop-in battle
+
+A belt of steppe dug in five positions deep, after the lines in eastern Ukraine: zigzag trenches with firing bays and
+communication trenches, log dugouts, gun nests, wire, dragon's teeth, a shattered windbreak, a ruined farm and some six
+hundred old shell holes. The trenches, guns and garrisons are there from the first second and both sides fight by
+themselves; the player joins in.
+
+- **One position at a time** (`TrenchAssault`): Windbreak, First Trench, Ruined Farm, Main Line, Command Post, A to E on
+  the plate at the top of the screen. More attackers than defenders on the position takes it (faster with more of them,
+  slower while it's contested); left alone it slips back to the defenders. When it falls its trenches and guns change
+  hands, the defenders drop back to the next, and nothing behind the front can be retaken.
+- **Winning:** the attackers win by taking the command post. Every man they lose comes off their reinforcements, each
+  position taken gives some back, and the defenders win when they're gone.
+- **Attacks come in pushes:** artillery on the position, a smoke screen across the open ground, then every squad near
+  the front goes over the top at a run.
+- **Drop in** (the button over the map, or on foot): a soldier of the player's own in the friendly trench nearest the
+  fight. Killed, he can drop in again after eight seconds, as often as he likes.
+- **Supply over time:** each side earns supply steadily, plus a little for each enemy and more for each position. It
+  buys special units: machine-gun, anti-tank and sniper teams, mortars, smoke, attack drones, armoured cars, carriers
+  and a tank, from the tiles along the bottom of the map, or on foot with X and a number. Each has a wait before it can
+  be called again. The enemy spends its own the same way.
+- **Either side**, picked in the Missions panel (`trench_assault`, `trench_defend`), alone or with friends on the same
+  side in co-op.
+
+The code: `scripts/game/missions/trench_map.gd` (the ground), `scripts/game/missions/trench_assault.gd` (the rules and
+both sides' orders), `scripts/ui/hud/hud_trench.gd`. `FL_DEBUG_TRENCH=1` prints the state of the fight every 20 s.
 
 ### Holdout, the wave defence
 
