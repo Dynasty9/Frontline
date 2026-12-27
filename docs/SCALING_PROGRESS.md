@@ -5169,3 +5169,38 @@ Checked against the script: `native_view.gd` follows 600 men for 90 frames throu
 moves, turns, falls, jumps and going out of sight, one twin each way; and one
 made-up scene of 700 men over 80 frames, placed by both builds, gave 38,776 groups
 with the same men in the same order, every transform the same to the bit.
+
+## The haze set on the Environment only where it changed (27 December 2026)
+
+Every frame the atmosphere works the distance fog out afresh (`Atmosphere._apply_haze`,
+`AirLayers.apply_env`) and set it all on the Environment, some values two or three
+times on the way (a density, then that density thickened by the smoke). Each of an
+Environment's fog setters hands the renderer all its fog settings again, and the
+ground's and the distant forest's haze parameters were set again too, which marks
+those materials for the renderer to bring up to date before the frame. The fog is
+now worked out on a copy (`FogPlan`) and only what ends up different is set
+(`FogPlan.commit`, which allows for the Environment keeping single precision); the
+materials' parameters likewise (`Atmosphere.set_changed`). What the Environment
+holds at the end of the frame is the same. Test: `fog_plan.gd`.
+
+Main and this in turn, three rounds each, one AI battle (2-core cloud VM, 8 GB,
+Godot 4.8, dummy renderer under a virtual display, 1920x1080, Low, `--aivai
+--seed=3 --preset=low --perf-at=20 --perf-ticks=900`), the atmosphere's own time
+(`atmosphere`), ms over the about 1,800 frames:
+
+| Camera | main | this |
+| --- | --- | --- |
+| observers' auto-camera | 635, 622, 552 | 579, 571, 488 |
+| held (`--focus=0,0 --zoom=120`) | 589, 571, 587 | 492, 447, 477 |
+
+Lower in all six: about 0.03 ms a frame while the camera moves (the fog's reach
+follows its distance) and 0.06 while it rests. Main-thread script time only, on
+the stand-in renderer that makes calls into the renderer look dearer than they
+are; the render thread's material updates saved weren't measured, and neither
+was GPU time or frame rate.
+
+Looked at in the same battle and left, ms over 1,800 frames on main: the rest of
+the atmosphere's frame (the haze was about 270 of its 500 to 630; cloud shadows
+33, wetness 34, the render passes 29, ground detail 70), the HUD 742, the camera
+628 (the pointer's position, already tried), the overlay's symbols 444, distant
+soldiers 422, the minimap 322.
