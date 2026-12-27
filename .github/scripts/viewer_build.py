@@ -31,7 +31,7 @@ import sys
 
 root = pathlib.Path(__file__).resolve().parents[2]
 # the packs, and the folder each one's textures come from (InfantryAssets.WEB_PACKS)
-PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/foliage", "vfx": "assets/vfx", "sky": "assets/sky", "vehicles": "assets/vehicles", "rooms": "assets/rooms", "water": "assets/water"}
+PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/foliage", "vfx": "assets/vfx", "sky": "assets/sky", "vehicles": "assets/vehicles", "rooms": "assets/rooms", "water": "assets/water", "scans": "assets/scans"}
 # the tables the game fetches itself, once it needs them (SeaDownload), and leaves out
 LATER = {"sea": ("assets/sea/sections", "assets/sea/plans")}
 # the recordings the game fetches one at a time from music/ (music.gd)
@@ -46,6 +46,8 @@ THUMBNAILS = {"vfx": 512}
 WIDTHS = {
     "vehicles": {"body_color.jpg": 512, "body_normal.png": 256, "body_surface.jpg": 256},
     "rooms": {"rooms.jpg": 1024},
+    # (each picture holds many things side by side, and smaller they'd run together)
+    "scans": {"field_color.jpg": 512, "field_surface.png": 256, "stones_color.jpg": 256, "stones_surface.png": 128},
 }
 # what the site has no use for: nobody sits in a vehicle on the stage, and
 # VehicleInterior does without a cab it can't find (tools/web_packs.gd leaves

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/trench-assault-smoother-advance.md",
+  "summary": "Trench Assault drives its units a quarter at a time every half second rather than all at once every two seconds, so the orders sent when a position falls no longer land in one simulation tick.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A stutter fix with nothing new to see: measured headless with --mission=trench_assault --seed=3 --perf-ticks=18000, the mission script's ticks when units were sent on went from 13.0, 11.9 and 9.7 ms (just after each fall) to none over 3 ms.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

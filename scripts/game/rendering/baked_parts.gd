@@ -24,6 +24,8 @@ static func of(path: String) -> Dictionary:
 	for made_of: String in stored:
 		var part: Dictionary = stored[made_of]
 		var arrays := MeshArrays.surface(part["v"], part["n"])
+		if part.has("uv"):
+			arrays[Mesh.ARRAY_TEX_UV] = part["uv"]
 		arrays[Mesh.ARRAY_INDEX] = part["i"]
 		var mesh := MeshArrays.kept_mesh(arrays)
 		MergeLods.carry_lods(mesh, {0: part["lods"]})
