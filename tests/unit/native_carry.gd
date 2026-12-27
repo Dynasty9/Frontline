@@ -261,8 +261,9 @@ func _something_happens(s: Soldier, rng: RandomNumberGenerator, seen: Entity, fo
 			s._start_reload()
 		7:
 			s.peek_t = minf(s.peek_t, 0.2)
-		8:
+		8, 30, 31, 32:
 			s.cover_pos = s.position + Vector3(rng.randf_range(0.0, 0.5), 0, 0)
+			s.cover_type = rng.randi() % 4
 		9:
 			s.position.x += 0.1
 		10:
@@ -374,7 +375,7 @@ func _in_one_visit(marching: bool) -> void:
 			s.stamina = rng.randf_range(0.2, 0.6)
 			s.position.y = [0.0, 0.0, 0.2, -0.1][rng.randi() % 4]
 			s.body.think_t = 50.0
-			s.body.doing_t = 50.0
+			s.body.doing_t = 0.05  # (what players are shown he's doing: every eighth tick)
 			add_child(s)
 			s.set_process(false)
 			var men: Array[Soldier] = [s]
@@ -384,10 +385,11 @@ func _in_one_visit(marching: bool) -> void:
 				Soldier.native_carry = native
 				if not native:
 					s.body.standing = false
+					s.body.set_label(-1)
 				SoldierBody.upkeep_all(PackedInt32Array([s.body.slot()]), DT, w.time)
 				w._men_in_turn(men, DT, space)
 				states.append([s.motion_velocity, s.body.posture, s.body.act, s.body.fire_t, s.body.peek_t, s.body.reload_t, s.body.quiet_dt,
-						s.body.at_cover, s.body.peek_up, s.body.cover_type, s.body.prone_check_t])
+						s.body.at_cover, s.body.peek_up, s.body.cover_type, s.body.prone_check_t, s.doing, s.doing_ent])
 				states.append(_left_as(s, w))
 				w.time += DT
 				_something_happens(s, rng, seen, foe)
@@ -441,6 +443,7 @@ func test_the_dead_lie_the_same_without_their_script() -> void:
 				Soldier.native_carry = native
 				if not native:
 					s.body.standing = false
+					s.body.set_label(-1)
 				SoldierBody.upkeep_all(PackedInt32Array([s.body.slot()]), DT, w.time)
 				w._men_in_turn(men, DT, get_viewport().find_world_3d().direct_space_state)
 				states.append([s.position, s.act, s.posture, s.motion_velocity, w.rng.state])

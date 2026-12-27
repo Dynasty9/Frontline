@@ -15,17 +15,17 @@ func test_scenery_refresh_stays_bounded_and_initial_state_stays_private() -> voi
 	check(world.replication.dirty_static.is_empty(), "Map generation must not queue a redundant full-map snapshot")
 	world.ready_peers.append(2)
 	var first := world.replication.snapshot_entities()
-	check(first.size() == 112, "Scenery refresh work must be spread over 45 snapshots")
+	check(first.size() == 17, "Looking over the scenery must be spread over 300 snapshots")
 	var changed: Structure = world.entity(4000)
 	changed.net_dirty = true
 	var next := world.replication.snapshot_entities()
-	check(changed in next and next.size() == 113, "A changed distant building must update immediately")
+	check(changed in next and next.size() == 18, "A changed distant building must update immediately")
 	check(world.replication.dirty_static.is_empty() and not changed.net_dirty, "Delivered dirty entries must clear")
 	var seen := {}
-	for i in 45:
+	for i in 300:
 		for e: Entity in world.replication.snapshot_entities():
 			seen[e.eid] = true
-	check(seen.size() == 5000, "Periodic refresh must eventually cover every static entity")
+	check(seen.size() == 5000, "The look over must eventually cover every static entity")
 	changed.team = 1
 	changed.skind = "fob"
 	changed.supply = 777
