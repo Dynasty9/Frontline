@@ -38,6 +38,10 @@ var verify: Dictionary = {}
 
 const SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
 
+## The recordings this version plays. (A new protocol joins them once its
+## recordings are known to.)
+const RECORDED_PROTOCOLS: Array[int] = [13, 14, 15, 16, 17, 18, 19, 20]
+
 func _supports_replay_protocol(protocol: Variant) -> bool:
 	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 14 to 18
 	# record the same entities (15 only added the flare effect and the rules of
@@ -45,10 +49,11 @@ func _supports_replay_protocol(protocol: Variant) -> bool:
 	# 17 a burst shown late, when its grenade gets there; 18 players at
 	# vehicles' controls and a commander in a player's own hands: properties
 	# and messages of their own, entities recorded the same way; 19 village
-	# dogs and cats, a kind of entity of their own), so an older
+	# dogs and cats, a kind of entity of their own; 20 snapshots that send
+	# only what changed, which a recording doesn't use), so an older
 	# recording plays as it was. This is a replay-only adapter, not
 	# permission for old clients to join a current multiplayer game.
-	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 19 and (protocol == 13 or protocol == 14 or protocol == 15 or protocol == 16 or protocol == 17 or protocol == 18)))
+	return (protocol is int or protocol is float) and int(protocol) == protocol and int(protocol) in RECORDED_PROTOCOLS
 
 func _ready() -> void:
 	layer = 30
@@ -422,7 +427,7 @@ func _apply(state: Dictionary, full: bool, effects: bool) -> void:
 		world._rpc_props(state.props)
 		world._rpc_despawn(state.despawn)
 	for packet: Variant in state.snapshots:
-		world._rpc_snap(packet)
+		world.take_whole_snapshot(packet)
 	world.team_info = state.team
 	world.mission_info = state.mission
 	world.winner = int(state.get("winner", -1))
