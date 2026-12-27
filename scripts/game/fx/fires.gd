@@ -61,13 +61,17 @@ const BRAND_RATE := 0.16
 ## How far downwind they come down (m): a light breeze carries most a street's
 ## width or two, a few much further.
 const BRAND_REACH := Vector2(7.0, 26.0)
-const TICK := 0.25
+const TICK := 0.25  # how often a fire burns on (s)
+## Its heat and sparks, and the men caught in it, are reckoned every so many
+## of those: about once a second.
+const BEAT := 4
 const CELL := 4.0  # the heat map's cells (m)
 const MAX_PATCHES := 36
+const HEAT_CELLS := 32  # how many the routes hear of in a tick (_heat_up)
 
 var world: World
-var burning: Array = []  # what's alight: [structure, where the heat was stamped, how far]
-var patches: Array = []  # grass fires: [pos, radius, seconds left, generation]
+var burning: Array = []  # what's alight: [structure, where the heat was stamped, how far, its turn (_turn)]
+var patches: Array = []  # grass fires: [pos, radius, seconds left, generation, its turn (_turn)]
 var hot := PackedByteArray()  # per cell: how many fires are close enough to burn a man
 ## The smoke a fire lays across the ground downwind once it's well alight:
 ## [centre, radius]. Nobody sees through it (see Combat.smoke_blocks).
@@ -75,7 +79,11 @@ var smokes: Array = []
 var wet := false  # raining: fires catch less, spread less and burn lower
 var _hn := 0
 var _t := 0.0
-var _beat := 0.0
+## The routes' cells still to hear of a fire that has caught or gone out, first
+## come first: each twice its index, and one more where it has caught.
+var _heating := PackedInt32Array()
+var _heated := 0  # how many of them have been told
+var _lit := 0  # how many fires have had a turn given them
 
 
 func _init(w: World) -> void:
@@ -102,7 +110,7 @@ func ignite(st: Structure, heat := 0.15) -> bool:
 		st.house_dark()  # the house is on fire: its lamps go out
 	if k == "wreck":
 		_load_rounds(st)
-	burning.append([st, st.position, st.radius + 2.5])
+	burning.append([st, st.position, st.radius + 2.5, _turn()])
 	_stamp(st.position, st.radius + 2.5, 1)
 	world.stat("fire_" + k)
 	if st.team >= 0 and st.is_player_building():
@@ -143,7 +151,7 @@ func blast(p: Vector3, size: float, r: float) -> void:
 ## fierce the flames look, not how the fire behaves.
 func start_patch(p: Vector3, r: float, life: float, gen: int, fuel := -1.0) -> void:
 	var at := Vector3(p.x, world.ground_y(p), p.z)
-	patches.append([at, r, life, gen])
+	patches.append([at, r, life, gen, _turn()])
 	_stamp(at, r + 1.0, 1)
 	if fuel < 0.0:
 		fuel = fuel_at(at)
@@ -194,33 +202,69 @@ static func box_dist(st: Structure, p: Vector3) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
+## When a new fire burns on and when it gives off its heat: [seconds since it
+## last did the one, how many of those until it does the other]. Every fire has
+## its own, spread evenly over the second whatever number are lit, or a burning
+## street would do all its work in the one tick.
+func _turn() -> PackedFloat64Array:
+	_lit += 1
+	var part := fposmod(_lit * 0.618034, 1.0) * BEAT
+	return PackedFloat64Array([fposmod(part, 1.0) * TICK, floorf(part) + 1.0])
+
+
+## Moves a fire's turn on by dt: the seconds it has to burn on by now, or -1
+## while it isn't its turn. It gives off its heat too once the count is at 0.
+static func _wait(turn: PackedFloat64Array, dt: float) -> float:
+	turn[0] += dt
+	if turn[0] < TICK:
+		return -1.0
+	var step := turn[0]
+	turn[0] = 0.0
+	turn[1] = turn[1] - 1.0 if turn[1] > 0.0 else BEAT - 1.0
+	return step
+
+
+## Tells the routes of the next few cells: a cell's weight changes on three
+## grids and the graphs over them, and a big fire's eighty or so at once were
+## up to 2.5 ms.
+func _heat_up() -> void:
+	var upto := mini(_heated + HEAT_CELLS, _heating.size())
+	for i in range(_heated, upto):
+		world.nav.heat_cell(_heating[i] >> 1, 1 if _heating[i] & 1 else -1)
+	_heated = upto
+	if _heated == _heating.size() and _heated > 0:
+		_heating.clear()
+		_heated = 0
+
+
 func tick(dt: float) -> void:
-	_t += dt
-	if _t < TICK:
-		return
-	var step := _t
-	_t = 0.0
-	# heat and sparks are reckoned once a second
-	_beat -= step
-	var beat := _beat <= 0.0
-	if beat:
-		_beat = 1.0
+	_heat_up()
 	for i in range(burning.size() - 1, -1, -1):
 		var bt: Array = burning[i]
 		var st: Structure = bt[0]
-		if not st.gone:
-			_burn(st, step, beat)
+		var turn: PackedFloat64Array = bt[3]
+		var step := _wait(turn, dt)
+		if step >= 0.0 and not st.gone:
+			_burn(st, step, turn[1] <= 0.0)
 		if st.gone or st.burn <= 0.0:
 			burning.remove_at(i)
 			_stamp(bt[1], bt[2], -1)
 	for i in range(patches.size() - 1, -1, -1):
 		var pt: Array = patches[i]
+		var turn: PackedFloat64Array = pt[4]
+		var step := _wait(turn, dt)
+		if step < 0.0:
+			continue
 		pt[2] = float(pt[2]) - step
 		if float(pt[2]) <= 0.0:
 			patches.remove_at(i)
 			_stamp(pt[0], float(pt[1]) + 1.0, -1)
-		elif beat:
+		elif turn[1] <= 0.0:
 			_patch_beat(pt)
+	_t += dt
+	if _t < TICK:
+		return
+	_t = 0.0
 	smokes.clear()
 	for bt: Variant in burning:
 		var bs: Structure = bt[0]
@@ -472,7 +516,7 @@ func land_brand(p: Vector3, src: Structure = null) -> void:
 		world.stat("fire_spot_grass")
 
 
-## A grass fire, once a second: it sets alight what stands in it, burns the
+## A grass fire, about once a second: it sets alight what stands in it, burns the
 ## men in it and may creep on downwind.
 func _patch_beat(pt: Array) -> void:
 	var c: Vector3 = pt[0]
@@ -551,9 +595,10 @@ func fuel_at(p: Vector3) -> float:
 
 
 ## Marks (d = 1) or clears (d = -1) the ground a fire makes too hot to stand
-## on: no cover is taken there, and routes go round it (Nav.stamp_heat).
+## on: no cover is taken there, and routes go round it (_heat_up).
 func _stamp(p: Vector3, r: float, d: int) -> void:
-	world.nav.stamp_heat(p, r - 0.5, d)
+	for idx in world.nav.cells_within(p, r - 0.5):
+		_heating.append(idx * 2 + (1 if d > 0 else 0))
 	var x0 := maxi(0, int((p.x - r + MapDims.HALF) / CELL))
 	var x1 := mini(_hn - 1, int((p.x + r + MapDims.HALF) / CELL))
 	var z0 := maxi(0, int((p.z - r + MapDims.HALF) / CELL))

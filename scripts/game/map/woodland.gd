@@ -44,7 +44,7 @@ func setup() -> void:
 		elif i == 4:
 			material.set_shader_parameter("surface", load("res://assets/foliage/woodland/small-tortoiseshell.jpg"))
 		else:
-			material.set_shader_parameter("surface", preload("res://assets/foliage/broadleaf.png"))
+			material.set_shader_parameter("surface", Pictures.of("res://assets/foliage/broadleaf.png"))
 		materials.append(material)
 		aabbs.append(meshes[i].get_aabb())
 	var scan: ArrayMesh = meshes[STUMP]

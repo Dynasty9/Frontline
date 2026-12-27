@@ -459,8 +459,8 @@ static func _hedgehog(model: Node3D, rebel: bool, rng: RandomNumberGenerator) ->
 	var th := acos(1.0 / sqrt(3.0))
 	var c := Vector3(0, length * 0.5 * cos(th) - 0.04, 0)
 	var phi0 := rng.randf() * TAU
-	var col: Color = Color(0.36, 0.23, 0.14) if rebel else Color(0.3, 0.29, 0.26)
-	var kind := "rust_steel" if rebel else "steel"
+	var col: Color = Color(0.23, 0.18, 0.14) if rebel else Color(0.3, 0.29, 0.26)
+	var kind := "steel"
 	var axes: Array[Vector3] = []
 	for k in 3:
 		var phi := phi0 + k * TAU / 3.0
@@ -1207,6 +1207,31 @@ static func trench(job: StructureModelJob) -> void:
 	st._make_trench_furnishings()
 
 
+const LOG := Color(0.24, 0.215, 0.18)  # a dugout's timber, cut with the bark on and gone grey
+
+
+## The dugout's walls faced with logs laid one on another, from the earth
+## banked against them up to the roof, round the slits and the door.
+static func _log_walls(st: Structure, rng: RandomNumberGenerator) -> void:
+	const R := 0.125
+	for pt: Dictionary in st.parts:
+		var c: Vector3 = pt.p
+		var s: Vector3 = pt.s
+		if minf(s.x, s.z) > 1.0:
+			continue  # (the roof)
+		var along_x := s.x > s.z
+		var out := signf(c.z) if along_x else signf(c.x)
+		var y := maxf(c.y - s.y * 0.5, 0.45) + R
+		while y < c.y + s.y * 0.5 + R * 0.5:
+			var r := R * rng.randf_range(0.92, 1.12)
+			var long := (s.x if along_x else s.z) + rng.randf_range(0.0, 0.05)
+			var face := (s.z if along_x else s.x) * 0.5 + 0.03
+			var at := Vector3(c.x, y, c.z + out * face) if along_x else Vector3(c.x + out * face, y, c.z)
+			var log_mesh := st._mk(Res.cyl(1.0, 1.0, 1.0, 9), "bark", at, Vector3(0, 0, PI / 2) if along_x else Vector3(PI / 2, 0, 0), Res.vary(LOG, 0.07, rng))
+			log_mesh.scale = Vector3(r, long, r)
+			y += R * 1.92
+
+
 ## A bunker's model (_build_model).
 static func bunker(job: StructureModelJob) -> void:
 	var st := job.st
@@ -1217,17 +1242,17 @@ static func bunker(job: StructureModelJob) -> void:
 		# firing slits, a roof of logs under a mound of earth and bags,
 		# log posts at the corners and a lintel log over every slit
 		for i in 9:
-			var lgg := Res.mi(st.model, Res.cyl(0.15, 0.16, 6.3, 7), Res.mat(Structure.C_WOOD.darkened(0.25)), Vector3(-2.8 + i * 0.7, 2.5, 0), Vector3(PI / 2, 0, 0))
-			lgg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			st._mk(Res.cyl(0.15, 0.16, 6.3, 9), "bark", Vector3(-2.8 + i * 0.7, 2.5, 0), Vector3(PI / 2, 0, 0), Res.vary(LOG, 0.06, rng), false)
 		var soil_variant := posmod(st.eid, 4)
 		var mound := st._mk(WorksModels.roof_soil(soil_variant), "bank", Vector3(0, 2.6, 0), Vector3.ZERO, Color(0.29, 0.27, 0.17))
 		mound.material_override = TrenchNet.bank_material()
 		for x: float in [-2.85, 2.85]:
 			for z: float in [-2.85, 2.85]:
-				Res.mi(st.model, Res.cyl(0.16, 0.18, 2.5, 7), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(x, 1.25, z))
-		Res.mi(st.model, Res.cyl(0.13, 0.13, 3.0, 7), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(0, 1.72, -2.86), Vector3(0, 0, PI / 2))
+				st._mk(Res.cyl(0.16, 0.18, 2.5, 9), "bark", Vector3(x, 1.25, z), Vector3.ZERO, LOG)
+		st._mk(Res.cyl(0.13, 0.13, 3.0, 9), "bark", Vector3(0, 1.72, -2.86), Vector3(0, 0, PI / 2), LOG)
+		_log_walls(st, rng)
 		for sx: float in [-1.0, 1.0]:
-			Res.mi(st.model, Res.cyl(0.13, 0.13, 2.2, 7), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(sx * 2.86, 1.72, 0), Vector3(PI / 2, 0, 0))
+			st._mk(Res.cyl(0.13, 0.13, 2.2, 9), "bark", Vector3(sx * 2.86, 1.72, 0), Vector3(PI / 2, 0, 0), LOG)
 		WorksModels.berms(st.model, 2.8, 1.0, 2.0, true, st)
 		for i in 6:
 			var x := -2.0 + i * 0.8

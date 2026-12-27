@@ -172,8 +172,8 @@ func test_fog_shading_fades_out_through_the_commanders_eyes() -> void:
 class Reports extends Rules:
 	var observations: Array[PackedByteArray] = [PackedByteArray(), PackedByteArray()]
 
-	func _seen_by(t: int, _eyes: PackedVector4Array, _nights: PackedFloat64Array) -> PackedByteArray:
-		return observations[t]
+	func _seen_by(t: int, _eyes: PackedVector4Array, _nights: PackedFloat64Array, from := 0, to := 1 << 30) -> PackedByteArray:
+		return observations[t].slice(from, to)
 
 
 func test_soldier_masks_and_intel_follow_the_individual_reports() -> void:

@@ -1,0 +1,130 @@
+extends UnitTest
+## A rifle in a player's own hands (Gunplay): where his rounds may go, what
+## they meet, and how the muzzle climbs and settles back (CommanderView).
+
+
+func _man(at: Vector3, post := Soldier.Post.STAND) -> Soldier:
+	var o := Soldier.new()
+	o.position = at
+	o.posture = post
+	return o
+
+
+func test_aimed_his_rounds_go_where_the_sight_is() -> void:
+	near(Gunplay.cone(Soldier.Post.STAND, 1.0, 1.0, false, 1.0), 0.0, 0.0001, "at his eye, dead on, moving and firing")
+	var still := Gunplay.cone(Soldier.Post.STAND, 0.0, 0.0, false, 0.0)
+	check(still > 0.01, "from the hip they spread")
+	check(Gunplay.cone(Soldier.Post.STAND, 0.0, 1.0, false, 0.0) > still, "more on the move")
+	check(Gunplay.cone(Soldier.Post.STAND, 0.0, 0.0, false, 1.0) > still, "more in a burst")
+	check(Gunplay.cone(Soldier.Post.STAND, 0.0, 0.0, true, 0.0) > still, "more in the air")
+	check(Gunplay.cone(Soldier.Post.CROUCH, 0.0, 0.0, false, 0.0) < still, "less crouched")
+	var dir := Vector3(0.3, 0.1, -1.0).normalized()
+	for i in 40:
+		var out := Gunplay.scatter(dir, still, i / 39.0, fmod(i * 0.37, 1.0))
+		check(out.angle_to(dir) <= still + 0.0005, "never outside the cross on his glass")
+	eq(Gunplay.scatter(dir, 0.0, 0.7, 0.2), dir, "no cone, no scatter")
+
+
+func test_a_round_meets_a_mans_body() -> void:
+	var o := _man(Vector3(0.0, 0.0, -40.0))
+	var eye := Vector3(0.0, 1.62, 0.0)
+	var at := func(p: Vector3) -> Array: return Gunplay.strike(o, eye, (p - eye).normalized())
+	var chest: Array = at.call(Vector3(0.0, 1.1, -40.0))
+	eq(chest[1], 1.0, "the chest: a body shot")
+	near(chest[0], 40.0, 0.5, "as far off as he is")
+	eq(at.call(Vector3(0.0, 1.66, -40.0))[1], Gunplay.HEAD, "his head")
+	check(not at.call(Vector3(0.0, 0.5, -40.0)).is_empty(), "his legs")
+	check(at.call(Vector3(0.6, 1.1, -40.0)).is_empty(), "past his shoulder: a miss")
+	check(at.call(Vector3(0.0, 2.1, -40.0)).is_empty(), "over his head: a miss")
+	check(at.call(Vector3(0.0, 1.1, 40.0)).is_empty(), "nobody behind him")
+	# running across: he's hit where the player still saw him, a moment back
+	o.motion_velocity = Vector3(5.0, 0.0, 0.0)
+	check(not at.call(Vector3(-0.55, 1.1, -40.0)).is_empty(), "where he was on the player's screen")
+	check(not at.call(Vector3(0.0, 1.1, -40.0)).is_empty(), "and where he is")
+	check(at.call(Vector3(0.7, 1.1, -40.0)).is_empty(), "not where he hasn't got to")
+	o.free()
+	# flat on the ground he shows next to nothing
+	var flat := _man(Vector3(0.0, 0.0, -40.0), Soldier.Post.PRONE)
+	check(Gunplay.strike(flat, eye, (Vector3(0.0, 1.1, -40.0) - eye).normalized()).is_empty(), "over a man lying down")
+	check(not Gunplay.strike(flat, eye, (Vector3(0.0, 0.2, -40.0) - eye).normalized()).is_empty(), "into him")
+	flat.free()
+
+
+## A burst throws the muzzle up; let go, it comes back to where he was aiming,
+## less whatever he pulled down himself.
+func test_the_muzzle_climbs_and_settles_back() -> void:
+	var w: Dictionary = Defs.WEAPONS.rifle
+	for pulled: bool in [false, true]:
+		var cv := CommanderView.new()
+		cv.pilot = Pilot.new()
+		var c := cv.pilot.controls
+		var dt := 1.0 / 120.0
+		var most := 0.0
+		for n in range(1, 11):
+			cv._climb_due += Gunplay.climb(w, n, true, Soldier.Post.STAND)
+			cv._since_shot = 0.0
+			for i in 9:
+				var before := c.aim_pitch
+				cv._climb(dt, w)
+				cv._since_shot += dt
+				most = maxf(most, c.aim_pitch - before)
+		var top := c.aim_pitch
+		check(top > deg_to_rad(1.5) and top < deg_to_rad(5.0), "ten rounds climb a few degrees (%.2f)" % rad_to_deg(top))
+		check(most < deg_to_rad(0.2), "smoothly, no jump in one frame (%.2f)" % rad_to_deg(most))
+		if pulled:
+			cv.look(0.0, -top)
+		for i in 240:
+			cv._climb(dt, w)
+			cv._since_shot += dt
+		near(c.aim_pitch, 0.0, 0.002, "back where he aimed (pulled down by hand: %s)" % pulled)
+		near(c.aim_yaw, 0.0, 0.002, "and not off to one side")
+		cv.pilot.free()
+		cv.free()
+
+
+## A click shorter than a tick still fires, and the round goes where the sight
+## was as he pulled the trigger, not where its own climb then took it.
+func test_a_quick_click_counts_and_goes_where_he_aimed() -> void:
+	var cv := CommanderView.new()
+	cv.pilot = Pilot.new()
+	var c := cv.pilot.controls
+	c.aim_yaw = 0.4
+	c.aim_pitch = 0.02
+	cv._taps = PilotInput.FIRE
+	cv._laid = Vector2(0.4, 0.02)
+	c.aim_pitch = 0.03
+	var sent := cv.hands_now()
+	check(sent.has(PilotInput.FIRE), "the trigger is sent")
+	near(sent.aim_pitch, 0.02, 0.0001, "with the sight as it was")
+	var after := cv.hands_now()
+	check(not after.has(PilotInput.FIRE), "once")
+	near(after.aim_pitch, 0.03, 0.0001, "then as it is")
+	# and on the host, two packets in one tick don't swallow it
+	var s := Soldier.new()
+	CommanderBody.take_hands(s, sent)
+	CommanderBody.take_hands(s, after)
+	check(s.ctl_taps & PilotInput.FIRE != 0, "kept for the tick")
+	s.free()
+	cv.pilot.free()
+	cv.free()
+
+
+## However the rifle jumps in a burst, his eye still looks through the sight's
+## glass, where the lit dot is; and a case flies out of the side.
+func test_the_sight_stays_round_the_mark_as_the_rifle_kicks() -> void:
+	var h := CommanderHands.make(0, "rifle", null, self)
+	if not h.reflex:
+		h.free()
+		return  # (no infantry pack in this build: no reflex sight)
+	add_child(h)
+	h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	for i in 24:
+		if i % 5 == 0:
+			h.fired(1.0, 1.0)
+		h.pose(1.0 / 60.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		var seen := PackedVector2Array()
+		for p in h.glass():
+			seen.append(Vector2(p.x, p.y) / -p.z)
+		check(Geometry2D.is_point_in_polygon(Vector2.ZERO, seen), "frame %d: the dot is in the glass" % i)
+	check(h._brass[1].visible, "an empty case in the air")
+	h.free()

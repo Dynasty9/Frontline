@@ -209,7 +209,9 @@ func _climb() -> void:
 ## His commander, by parachute over that spot (or, with one on the
 ## Field already, back into him): see Pilot.drop
 func _drop() -> void:
-	if d.get("pos") is Vector3:
+	if w.mission and w.mission.content.trench:
+		w.mission.content.trench.deploy(w.mission, peer)  # (there he goes in by trench, not by parachute)
+	elif d.get("pos") is Vector3:
 		w.pilot.drop(peer, d.pos)
 
 
