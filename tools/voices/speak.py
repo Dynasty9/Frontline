@@ -33,9 +33,11 @@ from lines import ALL_VOICES, ARMIES, OFTEN, leaves, plain  # noqa: E402
 
 REFS = Path(__file__).resolve().parent / "refs"
 TRIES = 4
+## Words the listener wouldn't expect, and writes down as others.
+HINT = "Soldiers shouting: mag, frag, medic, R P G, mortars, incoming, wilco, advance, fob, B T R."
 SAME = 0.8  # how alike (0-1) the words heard and the words written must be
 ## Whose way of shouting a voice borrows, where its own reference is only its sound.
-MANNER = {"coalition_3": "coalition_2"}
+MANNER = {"coalition_3": "coalition_2", "rebels_2": "coalition_2", "rebels_3": "rebels_1"}
 ## how a line's said -> [how much feeling, how closely it keeps to the reference's pace]
 FEELING = {"[shouting]": [0.8, 0.3], "[in pain, shouting]": [1.1, 0.3], "[screaming in pain]": [1.3, 0.3],
            "[terrified, pleading]": [1.1, 0.3], "[laughing]": [0.9, 0.3]}
@@ -62,7 +64,7 @@ class Reader:
 
     def heard(self, wave):
         wave = librosa.resample(np.pad(wave, 6000), orig_sr=self.model.sr, target_sr=16000)
-        parts, _ = self.listener.transcribe(wave, beam_size=3, condition_on_previous_text=False)
+        parts, _ = self.listener.transcribe(wave, beam_size=3, initial_prompt=HINT, condition_on_previous_text=False)
         return " ".join(p.text for p in parts)
 
     def read(self, voice, words, how):
@@ -95,7 +97,8 @@ def wanted(src, voices, often):
         for key, (words, how) in takes.items():
             if voice not in voices or "|" in words and key[:5] != "#set:":  # (a square's parts are read together)
                 continue
-            if how not in FEELING and voice.startswith(ARMIES[0]):  # (the Coalition's talk is fine as it was read)
+            # (the Coalition's talk is fine as it was read, but for the man whose first voice was a film trailer's)
+            if how not in FEELING and voice.startswith(ARMIES[0]) and voice != "coalition_4":
                 continue
             rank = 0 if key in usual or key[0] == "#" or "@" in key else 1 if key in common else 2
             if rank < 2 or not often:
