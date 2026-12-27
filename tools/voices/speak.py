@@ -37,7 +37,7 @@ TRIES = 4
 HINT = "Soldiers shouting: mag, frag, medic, R P G, mortars, incoming, wilco, advance, fob, B T R."
 SAME = 0.8  # how alike (0-1) the words heard and the words written must be
 ## Whose way of shouting a voice borrows, where its own reference is only its sound.
-MANNER = {"coalition_3": "coalition_2", "rebels_2": "coalition_2", "rebels_3": "rebels_1"}
+MANNER = {"coalition_3": "coalition_2", "rebels_2": "coalition_2"}
 ## how a line's said -> [how much feeling, how closely it keeps to the reference's pace]
 FEELING = {"[shouting]": [0.8, 0.3], "[in pain, shouting]": [1.1, 0.3], "[screaming in pain]": [1.3, 0.3],
            "[terrified, pleading]": [1.1, 0.3], "[laughing]": [0.9, 0.3]}
