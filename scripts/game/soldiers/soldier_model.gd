@@ -253,8 +253,8 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 			medical_band = _joint(arm_l, Vector3.ZERO)
 			sleeve = medical_band
 		var band := Color(0.8, 0.79, 0.74) if medic else Color(0.62, 0.1, 0.08)
-		# (the character's jacket stands further off his arm)
-		var off := 0.02 if _kit_only else 0.006
+		# (loose enough to go round the character's jacket sleeve)
+		var off := 0.02
 		_p(sleeve, BodyMesh.loft([_at(UPPER_ARM, -0.11, off), _at(UPPER_ARM, -0.18, off)], 10), "suit", band)
 		if medic:
 			_p(sleeve, Res.box(Vector3(0.012, 0.045, 0.016)), "plain", Color(0.62, 0.1, 0.08), Vector3(-0.062 - off, -0.145, 0))
