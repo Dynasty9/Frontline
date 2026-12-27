@@ -1,6 +1,10 @@
 
 shader_type canvas_item;
 
+// Keep the five passes, but give the driver a uniform loop bound. Expanding
+// the noise calculation five times can stall the first draw on Mesa.
+uniform int octaves = 5;
+
 uniform float aspect = 1.7778;
 uniform float clock = 0.0;
 uniform vec2 lean = vec2(0.0);
@@ -29,7 +33,7 @@ float vnoise(vec2 p) {
 float fbm(vec2 p) {
 	float s = 0.0;
 	float a = 0.5;
-	for (int i = 0; i < 5; i++) {
+	for (int i = 0; i < octaves; i++) {
 		s += a * vnoise(p);
 		p = p * 2.03 + vec2(17.1, 9.3);
 		a *= 0.5;
