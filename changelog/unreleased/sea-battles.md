@@ -2,6 +2,11 @@
 title = "Take the helm in Sea Battles"
 summary = "Explore 93 detailed battleships, cruisers and destroyers in Port, all included with the game. Fight a duel or lead three ships through the islands, at the helm or from the chart."
 kind = "new"
+
+[[videos]]
+file = "broadside.webm"
+poster = "broadside.jpg"
+caption = "Bismarck fires a broadside at Hood, a dark shape under the islands on the horizon."
 +++
 
 - **Build both fleets.** Pick a flagship and two escorts per side or let Auto balance the fleets. Play solo, watch the crews or host on your LAN. The host can replay the last battle.

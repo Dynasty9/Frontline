@@ -1,10 +1,24 @@
 {
   "entry": "changelog/unreleased/sea-battles.md",
   "summary": "Take the helm of a WWII ship, inspect its fitted weapons and armor overlay and lead a fleet in Sea Battles.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "The RTX 3090 reference PC was unavailable to record the gameplay clip. The text explains how to inspect the new fleet and command a battle.",
-  "source_ref": "codex/frontline-sea-battles",
-  "sources": [],
-  "output": null
+  "medium": "motion",
+  "stage": "main.gd --scenario=sea --seed=3, Bismarck against Hood, watched from the battle camera; 1600x900, 30 fps, Cinematic, Forward+",
+  "rationale": "A sea battle is movement: one continuous 12 s take round the first broadside shows the ship under way, her guns firing and the enemy on the horizon.",
+  "source_ref": "6281ae939; Godot 4.8",
+  "sources": [
+    {
+      "file": "changelog/unreleased/sea-battles/broadside.webm",
+      "sha256": "4f348340773a5e50dde16e0f462ffa94b4ddba61ad45a74dca8cf8c5c69ea97a"
+    },
+    {
+      "file": "changelog/unreleased/sea-battles/broadside.jpg",
+      "sha256": "b4b9d11fc845b05506e20380a638020a335c43a0ecf91b9d51ef49b43b9f6816"
+    }
+  ],
+  "output": null,
+  "capture": {
+    "renderer": "Godot 4.8 Forward+, RTX 3090, Cinematic preset",
+    "video": "--scenario=sea --seed=3, 12 s round the first broadside, silent VP9"
+  },
+  "rendered_on": "RTX 3090, Forward+, Cinematic"
 }
