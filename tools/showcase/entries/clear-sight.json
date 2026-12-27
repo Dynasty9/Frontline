@@ -1,0 +1,27 @@
+{
+  "entry": "changelog/unreleased/clear-sight.md",
+  "summary": "A long burst no longer fills the sight with a red haze: the glow of the player's own tracers stays out of his line of sight.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro: --scenario=attack --seed=3 --play, seen through the player's eyes in the third aimed burst, the same frame of the same seeded take without and with the change",
+  "rationale": "The haze is how one view looks, so the same frame before and after shows it at a glance.",
+  "source_ref": "dines/project-thread-yzs94n-clear-sight at 49295fb1e",
+  "sources": [
+    {
+      "file": "changelog/unreleased/clear-sight/before.jpg",
+      "sha256": "c58e37cded9f768fcc8295bc04d9452839500e619053b07e773daed8f2c6e942"
+    },
+    {
+      "file": "changelog/unreleased/clear-sight/after.jpg",
+      "sha256": "3d2d8f2cbe5d46a0718cdb647ea81aa60c123242e7692ea15480e348d95133a2"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --engine=--write-movie --engine=take.avi --engine=--fixed-fps --engine=60 -- --scenario=attack --play --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=-2,20 \"--pilot-track=at:1,aim:0/at:16,aim:0,throttle:0.8/at:17.4,aim:0,throttle:0.6,fire:1/at:17.9,aim:0,throttle:0.6/at:18.8,aim:0,ads:1/at:19.4,aim:0,ads:1,fire:1/at:20.1,aim:0,ads:1/at:20.7,aim:0,ads:1,fire:1/at:21.3,aim:0,ads:1/at:21.9,aim:0,ads:1,fire:1/at:22.6,aim:0,ads:1/at:23.2,aim:0,ads:1,fire:1/at:23.6,aim:0,ads:1/at:24.6,aim:0\" --pilot-aim=17.0-24.2 --quit-after=26.5",
+    "frame": "1353 (22.550 s) of each take",
+    "before": "49295fb1e with gunfx.gd and fx.gd as on main",
+    "after": "49295fb1e"
+  }
+}
