@@ -52,6 +52,12 @@ static func well(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 		k.beam(knee, knee + Vector3(rng.randf_range(-1.8, 1.8), rng.randf_range(-0.9, 0.3), rng.randf_range(-1.8, 1.8)), 0.12, 0.1, "metal_dark", BURNT)
 
 
+## How a length of pipe lies whose ends are `a` (at -x) and `b` (at x) above
+## its middle's foot.
+static func lie(a: float, b: float) -> Transform3D:
+	return Transform3D(Basis(Vector3(SPAN, b - a, 0) / SPAN, Vector3.UP, Vector3.BACK), Vector3(0, (a + b) * 0.5, 0))
+
+
 ## A length of flow line on two sleepers, along x: whole (0), or cut through by
 ## a bomb (1) with its ends bent up.
 static func pipe(k: BuildingKit, broken: float, rng: RandomNumberGenerator) -> void:

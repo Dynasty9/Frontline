@@ -150,5 +150,7 @@ void fragment() {
 	// (denser through its body, but its billows' edges still feather off:
 	// fully hardened they read as cut-out discs)
 	float dense = mix(p.a, (1.0 - pow(1.0 - p.a, 2.0)) * smoothstep(0.0, 0.35, p.a), sooty * 0.6);
-	ALPHA = dense * COLOR.a * fade * smoke_density;
+	// (never past solid: more than that takes light away from what's behind, and
+	// a thick puff came out as a black or pale ball)
+	ALPHA = min(dense * COLOR.a * fade * smoke_density, 1.0);
 }

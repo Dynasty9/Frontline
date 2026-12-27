@@ -1122,7 +1122,13 @@ func _make(h: Node3D, kind: String, ex: Variant) -> void:
 			_make_alpine_stones(ex, Color(0.6, 0.54, 0.44))
 		"oil_well", "oil_pipe", "oil_tank", "oil_tower", "oil_drums", "oil_tyres":
 			var small := kind in ["oil_drums", "oil_tyres"]
-			BuildingOilfield.make(BuildingKit.baked(_fine_bake if small else _bake, rng, _at), kind, float(ex), rng)
+			var ok := BuildingKit.baked(_fine_bake if small else _bake, rng, _at)
+			if kind == "oil_pipe":
+				# (each length runs from the ground at one end to the ground at the
+				# other, so they meet)
+				var end := Vector3(BuildingOilfield.SPAN * 0.5, 0, 0)
+				ok = ok.moved(BuildingOilfield.lie(world.ground_y(_at * -end) - _at.origin.y, world.ground_y(_at * end) - _at.origin.y))
+			BuildingOilfield.make(ok, kind, float(ex), rng)
 		"desert_scrub":
 			# camel thorn: a low cushion of dry twigs
 			BuildingFront.scrub(BuildingKit.baked(_bake, rng, _at), float(ex), rng)

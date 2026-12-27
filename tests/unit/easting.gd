@@ -93,3 +93,9 @@ func test_the_wells_smoke_is_seen_through_the_dust_not_the_fog() -> void:
 	var now := OilFires.veiled(was)
 	for part: String in ["fog_disabled", "uniform vec3 veil_col", "mix(veil_col, color"]:
 		check(now.contains(part) and not was.contains(part), "the smoke shader takes \"%s\"" % part)
+
+
+func test_the_pipeline_s_lengths_meet() -> void:
+	var half := Vector3(BuildingOilfield.SPAN * 0.5, 0, 0)
+	var l := BuildingOilfield.lie(-0.4, 0.9)
+	check((l * -half).is_equal_approx(-half + Vector3(0, -0.4, 0)) and (l * half).is_equal_approx(half + Vector3(0, 0.9, 0)), "each end is on its own ground")
