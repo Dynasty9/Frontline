@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-key-selection.md",
+  "summary": "Selecting a key and cancelling changes just the selected action in Controls.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "In four alternating pairs on Godot 4.8 Linux software rendering at 1600x900, the isolated Controls panel's 160 select and cancel frames per version fell from 56.04 to 21.99 ms at p95 and from 62.46 to 29.46 ms at p99. Twelve matched images were byte-identical. The unit tests cover keeping a binding, switching rows, Escape and filtered updates.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
