@@ -280,9 +280,12 @@ func joint(nm: String) -> Transform3D:
 
 ## Analytic two-bone IK retains both lengths and the authored bend plane.
 func solve_limb(a: String, b: String, c: String, goal: Vector3, pole: Vector3) -> void:
-	var ia: int = bones[a]
-	var ib: int = bones[b]
-	var ic: int = bones[c]
+	solve_limb_at(bones[a], bones[b], bones[c], goal, pole)
+
+
+## solve_limb by the bones' indices, for a pose made every frame (a bone
+## looked up by name each time cost more than the solve).
+func solve_limb_at(ia: int, ib: int, ic: int, goal: Vector3, pole: Vector3) -> void:
 	var pa := world_pose(ia)
 	var pb := world_pose(ib)
 	var pc := world_pose(ic)

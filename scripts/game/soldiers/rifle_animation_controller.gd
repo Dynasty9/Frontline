@@ -55,6 +55,22 @@ var action_weight := 0.0
 var state := "Idle"
 var poses: Array[Transform3D] = []
 var upper: Array[bool] = []
+## The bones a frame's pose reaches for, found by name once (setup): left
+## then right where there are two. A name looked up a few dozen times a man
+## a frame added up to more than the arithmetic it fed.
+var _hips := 0
+var _spine := 0
+var _finger := 0
+var _upleg := PackedInt32Array([0, 0])
+var _leg := PackedInt32Array([0, 0])
+var _foot := PackedInt32Array([0, 0])
+var _toe := PackedInt32Array([0, 0])
+var _arm := PackedInt32Array([0, 0])
+var _forearm := PackedInt32Array([0, 0])
+var _hand := PackedInt32Array([0, 0])
+## The soles' and toes' rest heights (target_rest), left then right.
+var _sole := PackedFloat32Array([0.0, 0.0])
+var _toe_rest := PackedFloat32Array([0.0, 0.0])
 var phase_offsets := {}
 var stride_lengths := {}
 var blend_velocity := Vector3.ZERO
@@ -83,6 +99,20 @@ var plant_weights := [0.0, 0.0]
 
 func setup(character: SkinnedRifleman) -> void:
 	actor = character
+	_hips = actor.bones["Hips"]
+	_spine = actor.bones["Spine"]
+	_finger = actor.bones["LeftHandMiddle1"]
+	for side in 2:
+		var prefix := "Left" if side == 0 else "Right"
+		_upleg[side] = actor.bones[prefix + "UpLeg"]
+		_leg[side] = actor.bones[prefix + "Leg"]
+		_foot[side] = actor.bones[prefix + "Foot"]
+		_toe[side] = actor.bones[prefix + "ToeBase"]
+		_arm[side] = actor.bones[prefix + "Arm"]
+		_forearm[side] = actor.bones[prefix + "ForeArm"]
+		_hand[side] = actor.bones[prefix + "Hand"]
+		_sole[side] = actor.target_rest[_foot[side]].origin.y
+		_toe_rest[side] = actor.target_rest[_toe[side]].origin.y
 	poses.resize(actor.skeleton.get_bone_count())
 	_crouch_poses.resize(poses.size())
 	_rest_pos.resize(poses.size())
@@ -201,17 +231,15 @@ func _blend_foot_paths() -> void:
 	for i in poses.size(): actor.skeleton.set_bone_pose(i, poses[i])
 	# Blended joint rotations can collapse a diagonal swing toward the floor.
 	for side in 2:
-		var prefix := "Left" if side == 0 else "Right"
-		var ankle := actor.joint(prefix + "Foot")
-		var toe_direction := actor.joint(prefix + "ToeBase").origin - ankle.origin
-		var pole := actor.joint(prefix + "Leg").origin - actor.joint(prefix + "UpLeg").origin
-		actor.solve_limb(prefix + "UpLeg", prefix + "Leg", prefix + "Foot", ankle.origin.lerp(actor.to_global(goals[side]), weight), pole)
-		var foot := actor.joint(prefix + "Foot")
+		var ankle := actor.world_pose(_foot[side])
+		var toe_direction := actor.world_pose(_toe[side]).origin - ankle.origin
+		var pole := actor.world_pose(_leg[side]).origin - actor.world_pose(_upleg[side]).origin
+		actor.solve_limb_at(_upleg[side], _leg[side], _foot[side], ankle.origin.lerp(actor.to_global(goals[side]), weight), pole)
+		var foot := actor.world_pose(_foot[side])
 		var turn := Quaternion(toe_direction.normalized(), (actor.global_basis * (goals[side + 2] - goals[side])).normalized())
 		foot.basis = Basis(Quaternion.IDENTITY.slerp(turn, weight)) * ankle.basis
-		actor.set_world(int(actor.bones[prefix + "Foot"]), foot)
-		for suffix: String in ["UpLeg", "Leg", "Foot"]:
-			var index: int = actor.bones[prefix + suffix]
+		actor.set_world(_foot[side], foot)
+		for index: int in [_upleg[side], _leg[side], _foot[side]]:
 			poses[index] = actor.skeleton.get_bone_pose(index)
 
 func request_action(next: String) -> bool:
@@ -395,8 +423,8 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 	state = "Run" if run > 0.5 else ("Move" if speed > 0.1 else "Idle")
 	if crouch_weight > 0.0:
 		# Keep the crouch pelvis and legs while preserving directional rifle aim.
-		var hips: int = actor.bones["Hips"]
-		var spine: int = actor.bones["Spine"]
+		var hips := _hips
+		var spine := _spine
 		var aim_basis := poses[hips].basis * poses[spine].basis
 		if has_crouch_pack:
 			# Adjacent clips share a gait phase; never turn a forward step sideways.
@@ -448,8 +476,8 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 		var stance_weight := 1.0 - smoothstep(0.05, 0.35, speed)
 		if not crouching: stance_weight *= 1.0 - smoothstep(stance_length - 0.12, stance_length, stance_clock)
 		if stance_weight > 0.0:
-			var hips: int = actor.bones["Hips"]
-			var spine: int = actor.bones["Spine"]
+			var hips := _hips
+			var spine := _spine
 			var aim := poses[hips].basis * poses[spine].basis
 			var baked := _clip(stance_clip)
 			var at := baked.frame_of(minf(stance_clock, stance_length))
@@ -488,7 +516,7 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 		var a := int(at) * bones
 		var f := at - floorf(at)
 		var table := baked.poses
-		var hips_index: int = actor.bones["Hips"]
+		var hips_index := _hips
 		var action_hips := table[a + hips_index].interpolate_with(table[a + bones + hips_index], f).basis
 		action_weight = minf(smoothstep(0.0, 0.18, t), 1.0 - smoothstep(length - 0.22, length, t))
 		if action == "rifle_jump":
@@ -496,10 +524,10 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 		for i in bones:
 			if action == "reloading" and not upper[i]: continue
 			var sample := table[a + i].interpolate_with(table[a + bones + i], f)
-			if action == "reloading" and i == int(actor.bones["Spine"]):
-				sample.basis = poses[int(actor.bones["Hips"])].basis.inverse() * action_hips * sample.basis
+			if action == "reloading" and i == _spine:
+				sample.basis = poses[_hips].basis.inverse() * action_hips * sample.basis
 			# The collision body supplies jump height, avoiding double root lift.
-			if action == "rifle_jump" and i == int(actor.bones["Hips"]):
+			if action == "rifle_jump" and i == _hips:
 				var landing_height := sample.origin.y
 				sample.origin = poses[i].origin
 				if grounded and action_clip == JUMP_CLIP: sample.origin.y = landing_height
@@ -512,13 +540,13 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 	for i in poses.size(): actor.skeleton.set_bone_pose(i, poses[i])
 	actor._blend_pose(dt)
 	# Settle into cover at rest; retain the authored leg clearance while walking.
-	var cover_drop := maxf(0.12, actor.joint("Hips").origin.y - actor.global_position.y - 0.62)
+	var cover_drop := maxf(0.12, actor.world_pose(_hips).origin.y - actor.global_position.y - 0.62)
 	var settle := cover_drop * crouch_weight * (1.0 - smoothstep(0.05, 0.35, Vector2(velocity.x, velocity.z).length()))
 	crouch_drop = move_toward(crouch_drop, settle, dt * 0.4)
 	if crouch_drop > 0.0:
-		var pelvis := actor.joint("Hips")
+		var pelvis := actor.world_pose(_hips)
 		pelvis.origin.y -= crouch_drop
-		actor.set_world(int(actor.bones["Hips"]), pelvis)
+		actor.set_world(_hips, pelvis)
 	if grounded and action != "rifle_jump":
 		_contacts(speed, dt)
 	else:
@@ -533,12 +561,12 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 	actor._apply_hit(dt)
 	socket = socket.interpolate_with(target_socket, 1.0 - exp(-20.0 * dt))
 	if actor._transition_time < actor._transition_duration:
-		var right_hand := actor.joint("RightHand")
+		var right_hand := actor.world_pose(_hand[1])
 		var weight := smoothstep(0.0, actor._transition_duration, actor._transition_time)
 		right_hand.basis = actor._transition_gun.slerp((right_hand * socket).basis, weight) * socket.basis.inverse()
-		actor.set_world(int(actor.bones["RightHand"]), right_hand)
+		actor.set_world(_hand[1], right_hand)
 	actor.apply_native_recoil(dt, socket)
-	actor.weapon.global_transform = actor.joint("RightHand") * socket
+	actor.weapon.global_transform = actor.world_pose(_hand[1]) * socket
 	var grip_weight := 1.0 if action == "rifle_jump" else 1.0 - action_weight
 	# After a hands-free action the support hand meets the rifle as it leaves the sling.
 	if actor.weapon_stowed: grip_weight = 0.0
@@ -552,32 +580,40 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 
 func _hold_rifle(grip_weight: float) -> void:
 	var frame_grip := support_grip
-	var finger := actor.joint("LeftHand").affine_inverse() * actor.joint("LeftHandMiddle1").origin * 0.65
+	var finger := actor.world_pose(_hand[0]).affine_inverse() * actor.world_pose(_finger).origin * 0.65
 	frame_grip.origin = Vector3(0, 0.055, 0.26) - frame_grip.basis * finger
 	# During recovery the blended shoulders can put the rifle beyond arm reach.
 	# Move the held assembly inward before solving either hand.
 	if grip_weight == 1.0:
 		var gun := actor.weapon.global_transform
+		# (the arms stay where they are while the rifle is moved in: each
+		# shoulder and its reach measured once, not on every pass)
+		var shoulders: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+		var reaches: Array[float] = [0.0, 0.0]
+		for side in 2:
+			var shoulder := actor.world_pose(_arm[side]).origin
+			var elbow := actor.world_pose(_forearm[side]).origin
+			var wrist := actor.world_pose(_hand[side]).origin
+			shoulders[side] = shoulder
+			reaches[side] = shoulder.distance_to(elbow) + elbow.distance_to(wrist) - 0.008
 		for iteration in 3:
-			for side: String in ["Left", "Right"]:
-				var shoulder := actor.joint(side + "Arm").origin
-				var elbow := actor.joint(side + "ForeArm").origin
-				var wrist := actor.joint(side + "Hand").origin
-				var reach := shoulder.distance_to(elbow) + elbow.distance_to(wrist) - 0.008
-				var goal := (gun * frame_grip).origin if side == "Left" else (gun * socket.affine_inverse()).origin
+			for side in 2:
+				var shoulder := shoulders[side]
+				var reach := reaches[side]
+				var goal := (gun * frame_grip).origin if side == 0 else (gun * socket.affine_inverse()).origin
 				var delta := goal - shoulder
 				if delta.length() > reach: gun.origin += shoulder + delta.normalized() * reach - goal
 		var hand_goal := gun * socket.affine_inverse()
-		actor.solve_limb("RightArm", "RightForeArm", "RightHand", hand_goal.origin, actor.global_basis * Vector3(1, -0.5, 0.2))
-		actor.weapon.global_transform = actor.joint("RightHand") * socket
+		actor.solve_limb_at(_arm[1], _forearm[1], _hand[1], hand_goal.origin, actor.global_basis * Vector3(1, -0.5, 0.2))
+		actor.weapon.global_transform = actor.world_pose(_hand[1]) * socket
 	# Keep the captured grip through locomotion blends; actions release it gradually.
-	var hand := actor.joint("LeftHand")
+	var hand := actor.world_pose(_hand[0])
 	var grip := hand.interpolate_with(actor.weapon.global_transform * frame_grip, grip_weight)
-	var pole := actor.joint("LeftForeArm").origin - actor.joint("LeftArm").origin
-	actor.solve_limb("LeftArm", "LeftForeArm", "LeftHand", grip.origin, pole)
-	hand = actor.joint("LeftHand")
+	var pole := actor.world_pose(_forearm[0]).origin - actor.world_pose(_arm[0]).origin
+	actor.solve_limb_at(_arm[0], _forearm[0], _hand[0], grip.origin, pole)
+	hand = actor.world_pose(_hand[0])
 	hand.basis = grip.basis
-	actor.set_world(int(actor.bones["LeftHand"]), hand)
+	actor.set_world(_hand[0], hand)
 
 func advance_prone(dt: float, velocity := Vector3.ZERO, act := Soldier.Act.IDLE, progress := 0.0) -> void:
 	if not actor.native_clips.has_animation(PRONE_PACK + "Prone_Idle"):
@@ -726,19 +762,18 @@ func _contacts(speed: float, dt: float) -> void:
 	if speed > 0.25 or actor._transition_time < actor._transition_duration:
 		pivot_foot = -1
 	for side in 2:
-		var prefix := "Left" if side == 0 else "Right"
-		var ankle := actor.joint(prefix + "Foot")
+		var ankle := actor.world_pose(_foot[side])
 		# Running rolls over the forefoot instead of pinning the ankle in space.
 		var forefoot := clampf((speed - 1.4) / 2.0, 0.0, 1.0)
-		var toe := actor.joint(prefix + "ToeBase").origin
+		var toe := actor.world_pose(_toe[side]).origin
 		# Preserve diagonal toe contact while the ankle rolls over it.
 		var support := ankle.origin.lerp(toe, lerpf(forefoot, 1.0, diagonal_weight * (1.0 - crouch_weight)))
 		var support_speed := Vector2(support.x - previous_support[side].x, support.z - previous_support[side].z).length() / maxf(dt, 0.001) if contacts_sampled else 0.0
 		previous_support[side] = support
 		var foot: Dictionary = actor.feet[side]
-		var sole_height: float = actor.target_rest[int(actor.bones[prefix + "Foot"])].origin.y
+		var sole_height: float = _sole[side]
 		var lift := ankle.origin.y - actor.global_position.y - sole_height
-		var toe_lift: float = toe.y - actor.global_position.y - actor.target_rest[int(actor.bones[prefix + "ToeBase"])].origin.y
+		var toe_lift: float = toe.y - actor.global_position.y - _toe_rest[side]
 		var support_lift := lerpf(lift, toe_lift, forefoot)
 		var stance := 1.0 - smoothstep(0.015, 0.12, lift)
 		var idle := 1.0 - smoothstep(0.05, 0.35, speed)
@@ -781,8 +816,8 @@ func _contacts(speed: float, dt: float) -> void:
 				pivot_foot = -1
 		if idle == 0.0 and separation > lerpf(0.28, 0.40, diagonal_weight): foot.locked = false
 		if crouch_weight > 0.5 and idle == 0.0 and foot.locked:
-			var hip2 := actor.joint(prefix + "UpLeg").origin
-			var knee2 := actor.joint(prefix + "Leg").origin
+			var hip2 := actor.world_pose(_upleg[side]).origin
+			var knee2 := actor.world_pose(_leg[side]).origin
 			var reach := hip2.distance_to(knee2) + knee2.distance_to(ankle.origin)
 			var anchor: Vector3 = foot.point
 			anchor.y = ankle.origin.y
@@ -814,8 +849,8 @@ func _contacts(speed: float, dt: float) -> void:
 		goal.y = maxf(goal.y, floor_y + sole_height)
 		var normal: Vector3 = actor.ground_normal.call(goal) if actor.ground_normal.is_valid() else Vector3.UP
 		slope_normals[side] = (slope_normals[side] as Vector3).slerp(normal, follow).normalized()
-		var hip := actor.joint(prefix + "UpLeg").origin
-		var knee := actor.joint(prefix + "Leg").origin
+		var hip := actor.world_pose(_upleg[side]).origin
+		var knee := actor.world_pose(_leg[side]).origin
 		var length := hip.distance_to(knee) + knee.distance_to(ankle.origin) - 0.004
 		var horizontal := Vector2(goal.x - hip.x, goal.z - hip.z).length_squared()
 		lower_pelvis = maxf(lower_pelvis, hip.y - goal.y - sqrt(maxf(0.01, length * length - horizontal)))
@@ -825,23 +860,22 @@ func _contacts(speed: float, dt: float) -> void:
 			pole = actor.global_basis * Vector3(-0.15 if side == 0 else 0.15, 0, -1)
 		poles.append(pole)
 	pelvis_drop = move_toward(pelvis_drop, minf(lower_pelvis, 0.25), dt * 0.4) if crouch_weight > 0.5 else lerpf(pelvis_drop, minf(lower_pelvis, 0.25), follow)
-	var pelvis := actor.joint("Hips")
+	var pelvis := actor.world_pose(_hips)
 	pelvis.origin.y -= pelvis_drop
-	actor.set_world(int(actor.bones["Hips"]), pelvis)
+	actor.set_world(_hips, pelvis)
 	for side in 2:
-		var prefix := "Left" if side == 0 else "Right"
-		var before := actor.joint(prefix + "Foot")
-		actor.solve_limb(prefix + "UpLeg", prefix + "Leg", prefix + "Foot", goals[side], poles[side])
-		var ankle := actor.joint(prefix + "Foot")
+		var before := actor.world_pose(_foot[side])
+		actor.solve_limb_at(_upleg[side], _leg[side], _foot[side], goals[side], poles[side])
+		var ankle := actor.world_pose(_foot[side])
 		# Apply the slope to the authored toe-off rotation, not a replacement
 		# rest pose. Fade it through the contact phase rather than flipping it.
 		var tilt := Quaternion.IDENTITY.slerp(Quaternion(Vector3.UP, slope_normals[side]), contact_weights[side])
 		# A stopped crouch plants both soles instead of freezing a lifted swing foot.
 		var flat_weight := (1.0 - smoothstep(0.05, 0.35, speed)) * crouch_weight
-		var foot_basis := before.basis.slerp(actor.global_basis * actor.target_rest[int(actor.bones[prefix + "Foot"])].basis, flat_weight)
+		var foot_basis := before.basis.slerp(actor.global_basis * actor.target_rest[_foot[side]].basis, flat_weight)
 		ankle.basis = Basis(tilt) * foot_basis
-		actor.set_world(int(actor.bones[prefix + "Foot"]), ankle)
-		var toe_index: int = actor.bones[prefix + "ToeBase"]
+		actor.set_world(_foot[side], ankle)
+		var toe_index := _toe[side]
 		var toe_rotation := actor.skeleton.get_bone_pose_rotation(toe_index)
 		actor.skeleton.set_bone_pose_rotation(toe_index, toe_rotation.slerp(actor.skeleton.get_bone_rest(toe_index).basis.get_rotation_quaternion(), flat_weight))
 		var correction := ankle.origin - before.origin

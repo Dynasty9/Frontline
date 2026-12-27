@@ -5130,3 +5130,43 @@ Looked at in the same runs and left, us a frame on main:
   a second while the camera rests, on every frame while it moves.
 - **Cosmetic terrain collision** (65 to 95): rebuilding collision tiles as the
   camera pans, the heights already summed natively.
+
+## A rifleman's pose reaches for his bones by number (27 December 2026)
+
+Most of the soldiers' view time in an AI battle is posing the men near the
+camera, and three quarters of a pose is the rifle driver's frame
+(`RifleDriver.advance`: the clips' tables mixed, the feet planted, the rifle
+held). It looked each bone it needed up by name every time, a name put
+together from "Left" or "Right" and the joint's, a few dozen times a man a
+frame, and measured the shoulders and arms three times over while moving the
+rifle within reach, though they don't move meanwhile. The bones are now found
+by name once, when he's built (`RifleDriver.setup`: hips, spine, thighs, shins,
+feet, toes, arms, hands and the soles' rest heights), the arms measured once,
+and the limbs solved by number (`SkinnedRifleman.solve_limb_at`). The same sums
+in the same order: a man walked, ran, sidestepped and crouched all eight ways,
+turning, and reloaded, 1,152 poses, came out bit for bit the same as on main
+(every bone's global pose and the rifle, hashed). Test: `rifle_bones.gd`.
+
+Main and this in turn, three rounds each, one AI battle (2-core cloud VM, 8 GB,
+Godot 4.8, dummy renderer under a virtual display, 1920x1080, Low, `--aivai
+--seed=3 --preset=low --perf-at=20 --perf-ticks=900`), the rifle driver's frame
+timed by temporary lines round it, us a call (how many men are posed a frame
+differs between runs, since posing is held to a time budget):
+
+| round | main | this | calls a frame (main / this) |
+| --- | --- | --- | --- |
+| 1 | 230.3 | 197.0 | 7.2 / 7.3 |
+| 2 | 239.1 | 202.5 | 4.8 / 5.7 |
+| 3 | 217.2 | 199.0 | 6.0 / 5.5 |
+
+About 14% off each close man's pose, 0.1 to 0.24 ms off a frame in this battle
+(about 2% of its median frame); where the posing budget is spent, more men are
+posed in it instead. Main-thread script time only: no GPU time or frame rate
+measured.
+
+Looked at in the same runs and left, us a call of the rifle driver on main:
+the feet's contacts with the ground about 60 (of which the ground's height and
+slope about 10), mixing the clips' tables about 50, holding the rifle about 30,
+the foot paths on a diagonal about 20, the crouch about 17; and in the rest of
+a man's pose (`SoldierModel.pose`), the procedural targets and their easing
+about 30 together.
