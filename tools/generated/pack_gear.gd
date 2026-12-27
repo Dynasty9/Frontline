@@ -23,8 +23,9 @@ const BEND: Array[Array] = [
 ## comes forward and back (m).
 const JACKET: Array[Vector4] = [
 	Vector4(1.085, 0.151, 0.152, 0.082), Vector4(1.17, 0.158, 0.154, 0.096), Vector4(1.25, 0.168, 0.152, 0.106),
-	Vector4(1.33, 0.188, 0.146, 0.118), Vector4(1.41, 0.197, 0.114, 0.124), Vector4(1.46, 0.178, 0.078, 0.118),
-	Vector4(1.5, 0.135, 0.054, 0.11), Vector4(1.525, 0.095, 0.05, 0.096),
+	Vector4(1.33, 0.188, 0.146, 0.118), Vector4(1.41, 0.197, 0.126, 0.124), Vector4(1.46, 0.178, 0.095, 0.118),
+	Vector4(1.5, 0.135, 0.06, 0.11), Vector4(1.525, 0.095, 0.05, 0.096),
+	Vector4(1.545, 0.05, 0.02, 0.06),  # (closed in round the neck, or there is a dark gap under it)
 ]
 const JACKET_ROUND := 28
 ## Where on the character's own picture the jacket is cut from (a clean piece
@@ -155,14 +156,14 @@ func _jacket() -> Array:
 		var round_it := PackedVector3Array()
 		var along := PackedFloat32Array([0.0])
 		for k in JACKET_ROUND + 1:
-			var turn := TAU * k / JACKET_ROUND
+			var turn := PI / 2.0 + TAU * k / JACKET_ROUND
 			var side := signf(sin(turn)) * pow(absf(sin(turn)), 0.77)
 			var front := signf(cos(turn)) * pow(absf(cos(turn)), 0.77)
 			round_it.append(Vector3(side * ring.y, ring.x, front * (ring.z if front > 0.0 else ring.w)))
 			if k > 0:
 				along.append(along[k - 1] + round_it[k].distance_to(round_it[k - 1]))
 		for k in JACKET_ROUND + 1:
-			# (cut the same either side of the seam down his back)
+			# (cut the same before and behind, from the seam under one arm)
 			var cut := minf(along[k], along[JACKET_ROUND] - along[k])
 			tool.set_uv(CLOTH + Vector2(cut, JACKET[0].x - ring.x) * CLOTH_METRE)
 			tool.set_smooth_group(0)

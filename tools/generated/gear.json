@@ -9,7 +9,7 @@
 		"helmet": {"sheet": "helmet", "scale": [0.325, 0.29, 0.32], "to": [0.0, 1.698, 0.008], "triangles": 1900, "hang": "head"},
 		"steel_helmet": {"sheet": "hats", "at": [-0.36, 0.12], "wide": 0.25, "to": [0.0, 1.742, 0.02], "triangles": 420, "hang": "head"},
 		"netted_helmet": {"sheet": "hats", "at": [-0.03, 0.125], "wide": 0.275, "to": [0.0, 1.738, 0.02], "triangles": 700, "hang": "head"},
-		"boonie": {"sheet": "hats", "at": [0.32, 0.11], "wide": 0.315, "to": [0.0, 1.745, 0.015], "triangles": 500, "hang": "head"},
+		"boonie": {"sheet": "hats", "at": [0.32, 0.11], "wide": 0.315, "to": [0.0, 1.757, 0.018], "triangles": 500, "hang": "head"},
 		"watch_cap": {"sheet": "hats", "at": [-0.32, -0.125], "wide": 0.198, "to": [0.0, 1.735, 0.012], "triangles": 420, "hang": "head"},
 		"patrol_cap": {"sheet": "hats", "at": [0.01, -0.13], "yaw": 45, "wide": 0.236, "to": [0.0, 1.744, 0.034], "triangles": 420, "hang": "head"},
 		"beret": {"sheet": "hats", "at": [0.353, -0.16], "wide": 0.285, "to": [0.02, 1.738, 0.02], "triangles": 320, "hang": "head"},

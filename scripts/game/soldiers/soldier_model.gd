@@ -147,9 +147,6 @@ static func clip_files() -> PackedStringArray:
 	return out
 
 
-## The weapons held in both hands: the men carrying one wear the animated
-## character (the drone operator, with a pistol and a tablet, doesn't).
-const LONG_ARMS := ["rifle", "ak", "smg", "lmg", "gpmg", "sniper_rifle"]
 ## Only the joints and the kit the animated character carries are made: its
 ## own body takes the place of the one built here (see build).
 var _kit_only := false
@@ -221,8 +218,7 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 	# that is made. Making the rest only to throw it away was half of what
 	# bringing a man up close cost, a stutter of its own as each squad came
 	# near the camera.)
-	var skin_role: bool = not is_crew and not bearer and u.get("weapon", "") in LONG_ARMS
-	var use_skin: bool = utype == "rifleman" or (skin_role and InfantryAssets.gameplay_model == InfantryAssets.SWAT)
+	var use_skin: bool = utype == "rifleman" or (InfantryAssets.gameplay_model == InfantryAssets.SWAT)
 	var skin_world: World = host_world if host_world != null else (get_parent().world if get_parent() is Soldier else null)
 	var will_skin: bool = use_skin and not _as_built and is_inside_tree() and skin_world != null and not InfantryAssets.gameplay_model.is_empty()
 	_kit_only = will_skin
@@ -253,7 +249,7 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 	if medic or bearer:
 		# a white armband with a red cross (a plain red one on a bearer)
 		var sleeve := arm_l
-		if medic:
+		if medic or _kit_only:
 			medical_band = _joint(arm_l, Vector3.ZERO)
 			sleeve = medical_band
 		var band := Color(0.8, 0.79, 0.74) if medic else Color(0.62, 0.1, 0.08)
@@ -393,9 +389,9 @@ func _make_merged() -> bool:
 # squad's gunners and specialists move and look like its riflemen: each
 # holds his own weapon on the character's rifle grip (a rifleman keeps the
 # character's own carbine) and carries his launcher, mortar or spade on
-# its back. Crews (in their vehicles' hatches and seats), stretcher
-# bearers (no weapon to hold) and the drone operator (a pistol and a
-# tablet) stay as they're built here.
+# its back. Stretcher bearers (no weapon to hold) and the drone operator (a
+# tablet in his hands) walk as the joints built here do, not as the
+# character's rifle clips.
 
 ## The fourth step: the character his motion is read from.
 func _make_source() -> void:
@@ -452,8 +448,9 @@ func _make_whole() -> void:
 	for item: Node3D in [tube, back_item]:
 		if item:
 			_attach_kit(_mount(item), "Spine2")
-	if medical_band:
+	if medical_pack:
 		_attach_kit(medical_pack, "Spine2")
+	if medical_band:
 		var shoulder: Vector3 = skinned.target_rest[skinned.bones["LeftArm"]].origin
 		var elbow: Vector3 = skinned.target_rest[skinned.bones["LeftForeArm"]].origin
 		var sleeve_axis := Basis(Quaternion(Vector3.DOWN, shoulder.direction_to(elbow)))
@@ -1615,7 +1612,7 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 			if revived: skinned.revive()
 			# Firing over a wall is a pose for a man standing at it: once he moves off
 			# along it or away, he walks as anyone does.
-			var captured_walk := not (over_wall and speed < 0.25) and not (cover_h > Cover.KNEEL_MAX and speed < 0.1) and (posture == Soldier.Post.STAND or (posture == Soldier.Post.CROUCH and rifle_driver != null))
+			var captured_walk := has_gun and look != "op" and not (over_wall and speed < 0.25) and not (cover_h > Cover.KNEEL_MAX and speed < 0.1) and (posture == Soldier.Post.STAND or (posture == Soldier.Post.CROUCH and rifle_driver != null))
 			var activity := "mixamo_basic_shooter__toss_grenade" if act == Soldier.Act.THROW else "mixamo_activities__Smoking" if act == Soldier.Act.IDLE_SMOKE else ("mixamo_activities__Digging" if act == Soldier.Act.BUILD else "")
 			if posture == Soldier.Post.STAND:
 				if act == Soldier.Act.LIMP: activity = "mixamo_injured__injured_walk" if speed > 0.1 else "mixamo_injured__injured_idle"

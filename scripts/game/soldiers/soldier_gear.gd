@@ -53,7 +53,7 @@ const REBEL_HATS := ["watch_cap", "", "steel_helmet", "patrol_cap", "netted_helm
 const STEPS: Array[float] = [0.004, 0.01, 0.02, 0.05]
 const SHADER := """
 shader_type spatial;
-render_mode specular_schlick_ggx;
+render_mode specular_schlick_ggx, cull_disabled;  // (brims, straps and flaps are single sheets)
 uniform sampler2D color_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D surface_tex : hint_default_white, filter_linear_mipmap_anisotropic;  // normal, roughness
 // CLOUD_SHADOW
@@ -101,6 +101,18 @@ static func _back_free(u: Dictionary) -> bool:
 
 static func _coalition(u: Dictionary, way: int, rng: RandomNumberGenerator) -> Dictionary:
 	var on := {FACES[way % FACES.size()]: PLAIN}
+	if u.get("bearer", false):
+		on["patrol_cap"] = GREY
+		on["aid_pouch"] = GREY
+		on["canteen"] = GREY
+		return on
+	if u.get("crew", false):
+		# (no plates: they would never go through a hatch)
+		on["helmet"] = STEEL
+		on["goggles"] = PLAIN
+		on["flak_vest"] = GREY
+		on["holster"] = PLAIN
+		return on
 	var scout: bool = u.get("ghillie", false)
 	if scout:
 		on["boonie"] = GREY
@@ -129,6 +141,11 @@ static func _rebel(u: Dictionary, way: int, rng: RandomNumberGenerator) -> Dicti
 	var face: String = REBEL_FACES[way % REBEL_FACES.size()]
 	var on := {face: PLAIN}
 	var hat: String = REBEL_HATS[way % REBEL_HATS.size()]
+	if u.get("bearer", false):
+		on["patrol_cap" if way % 2 == 0 else "watch_cap"] = PLAIN
+		on["aid_pouch"] = PLAIN
+		on["canteen"] = PLAIN
+		return on
 	if u.get("commander", false):
 		face = "head_b"
 		on = {face: PLAIN}
