@@ -111,7 +111,7 @@ void vertex() {
 	fade *= smoothstep(0.0, 0.1, INSTANCE_CUSTOM.y) * (1.0 - smoothstep(0.9, 1.0, INSTANCE_CUSTOM.y));
 	fade *= smoothstep(3.0, 9.0, d) * mix(0.35, 1.0, rnd);
 	// never thinner than a pixel and a bit: it fades instead of sparkling
-	float pixel = 2.0 * d / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float pixel = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float wide = 0.014 * size;
 	float drawn = max(wide, 1.2 * pixel);
 	fade *= wide / drawn;
