@@ -390,8 +390,8 @@ func _make_merged() -> bool:
 # holds his own weapon on the character's rifle grip (a rifleman keeps the
 # character's own carbine) and carries his launcher, mortar or spade on
 # its back. Stretcher bearers (no weapon to hold) and the drone operator (a
-# tablet in his hands) walk as the joints built here do, not as the
-# character's rifle clips.
+# tablet in his hands) move as the joints built here do, not as the
+# character's rifle clips, in the same body.
 
 ## The fourth step: the character his motion is read from.
 func _make_source() -> void:
@@ -412,8 +412,26 @@ func _make_source() -> void:
 
 ## The fifth step: the character he wears.
 func _make_skin() -> void:
+	var held := _held_as()
+	if not held.is_empty():
+		skinned.prop_at = Vector3(0, 0.09, 0.03)
+		skinned.support_at = skinned.prop_at + held[0]
 	if not skinned.build_skin(gun if _job.utype != "rifleman" else null):
 		_without_skin()
+
+
+## Where the supporting palm goes on his weapon, from its grip (forward +z, up
+## from the bore): under its handguard. Nothing for the character's own carbine
+## and what isn't held in both hands.
+func _held_as() -> Array[Vector3]:
+	var theirs: bool = _job.team == 1
+	match str((Defs.UNITS[_job.utype] as Dictionary).get("weapon", "")) if _job.utype != "rifleman" else "":
+		"rifle", "smg": return [Vector3(0, -0.02, 0.23)]
+		"ak": return [Vector3(0, -0.036, 0.27)]
+		"lmg": return [Vector3(0, -0.05, 0.31) if theirs else Vector3(0, -0.085, 0.32)]
+		"gpmg": return [Vector3(0, -0.05, 0.31) if theirs else Vector3(0, -0.095, 0.29)]
+		"sniper_rifle": return [Vector3(0, -0.03, 0.29) if theirs else Vector3(0, -0.045, 0.23)]
+	return []
 
 
 ## The character can't be had: he's begun again, to be drawn as built here.
@@ -457,7 +475,7 @@ func _make_whole() -> void:
 		medical_band.global_transform = skinned.global_transform * Transform3D(sleeve_axis, shoulder)
 		_attach_kit(medical_band, "LeftArm")
 	if role_prop:
-		skinned_muzzle = Basis(Vector3.UP, PI) * muzzle_local
+		skinned_muzzle = Basis(Vector3.UP, PI) * muzzle_local + skinned.prop_at
 	root.visible = false
 	# Keep pose/attachment pivots, but discard geometry replaced by the skin.
 	for mesh in root.find_children("*", "MeshInstance3D", true, false):

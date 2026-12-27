@@ -41,9 +41,11 @@ const BODY := {
 ## How many ways each trade is dressed: men in the same outfit share its mesh.
 const WAYS := 6
 ## Slate, for olive and tan pouches on the Coalition's grey.
-const GREY := Color(0.5, 0.62, 0.95)
+const GREY := Color(0.33, 0.4, 0.6)
 ## The Coalition's helmets, as dark as their vests.
-const STEEL := Color(0.62, 0.65, 0.7)
+const STEEL := Color(0.45, 0.48, 0.53)
+## Its plate carriers and packs, grey already: no paler than the uniform.
+const SHADED := Color(0.52, 0.55, 0.53)
 const PLAIN := Color.WHITE
 const FACES := ["head_a", "head_c", "head_a", "head_c", "head_b"]
 const REBEL_FACES := ["head_b", "shemagh", "head_a", "balaclava", "head_b", "head_c"]
@@ -123,7 +125,7 @@ static func _coalition(u: Dictionary, way: int, rng: RandomNumberGenerator) -> D
 		on["helmet"] = STEEL
 		if way % 3 == 0:
 			on["goggles"] = PLAIN
-	on["carrier"] = PLAIN
+	on["carrier"] = SHADED
 	on["holster"] = PLAIN
 	on["aid_pouch"] = GREY
 	if u.get("mg", false):
@@ -133,7 +135,7 @@ static func _coalition(u: Dictionary, way: int, rng: RandomNumberGenerator) -> D
 	if rng.randf() < 0.5:
 		on["canteen"] = GREY
 	if _back_free(u) and (u.get("ag", false) or scout or rng.randf() < 0.4):
-		on["pack"] = PLAIN
+		on["pack"] = SHADED
 	return on
 
 

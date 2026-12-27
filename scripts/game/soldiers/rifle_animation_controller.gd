@@ -553,7 +553,7 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 func _hold_rifle(grip_weight: float) -> void:
 	var frame_grip := support_grip
 	var finger := actor.joint("LeftHand").affine_inverse() * actor.joint("LeftHandMiddle1").origin * 0.65
-	frame_grip.origin = Vector3(0, 0.055, 0.26) - frame_grip.basis * finger
+	frame_grip.origin = actor.support_at - frame_grip.basis * finger
 	# During recovery the blended shoulders can put the rifle beyond arm reach.
 	# Move the held assembly inward before solving either hand.
 	if grip_weight == 1.0:

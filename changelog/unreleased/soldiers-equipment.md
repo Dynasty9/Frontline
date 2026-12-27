@@ -7,3 +7,5 @@ kind = "improved"
 - Machine gunners' assistants carry packs, snipers wear bush hats and commanders a cap or a beret.
 - The robotic frame soldiers wore on their backs, arms and legs is gone.
 - What a man wears changes only how he looks, not how he fights.
+- Rebels hold their AKs, and gunners and snipers their own weapons, properly: the front hand no longer floats above them.
+- Vehicle crews, stretcher bearers and drone operators have the same new bodies, in place of the old mannequins.

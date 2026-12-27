@@ -64,6 +64,10 @@ var cover_weight := 0.0
 var ground_height: Callable
 var ground_normal: Callable
 const TRANSITION_SECONDS := 0.24
+## Where a role's own weapon sits on the character's rifle grip, and where the
+## supporting palm goes on it (the character's own carbine: under its handguard).
+var prop_at := Vector3.ZERO
+var support_at := Vector3(0, 0.055, 0.26)
 var _pose_mode := -1
 var _transition_duration := TRANSITION_SECONDS
 var _transition_time := TRANSITION_SECONDS
@@ -223,6 +227,7 @@ func build_skin(role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
 		var grip := Node3D.new()
 		weapon.add_child(grip)
 		grip.rotation.y = PI
+		grip.position = prop_at
 		for part in role_prop.get_children():
 			if part is MeshInstance3D and not part.is_queued_for_deletion():
 				part.reparent(grip, false)
@@ -470,7 +475,7 @@ func _seat_weapon(dt: float, authored_gun: Node3D = null, minimum_muzzle_y := -I
 	# never stretch a forearm or let either hand detach from its grip.
 	for iteration in 3:
 		var shifted := false
-		var support2 := gun_pose * Vector3(0, 0.055, 0.26) - finger_offset
+		var support2 := gun_pose * support_at - finger_offset
 		for side: Variant in (["Left", "Right"] if support_held else ["Right"]):
 			var shoulder := joint(side + "Arm").origin
 			var elbow := joint(side + "ForeArm").origin
@@ -487,7 +492,7 @@ func _seat_weapon(dt: float, authored_gun: Node3D = null, minimum_muzzle_y := -I
 	solve_limb("RightArm", "RightForeArm", "RightHand", right_goal, global_basis * Vector3(1,-0.5,0.2))
 	weapon.global_transform = joint("RightHand") * socket
 	if not support_held: return
-	var support := weapon.global_transform * Vector3(0, 0.055, 0.26)
+	var support := weapon.global_transform * support_at
 	solve_limb("LeftArm", "LeftForeArm", "LeftHand", support - finger_offset, global_basis * Vector3(-1, -0.5, 0.2))
 	grip_error = joint("LeftHand").origin.distance_to(support - finger_offset)
 	max_grip_error = maxf(max_grip_error, grip_error)
@@ -698,7 +703,7 @@ func pose_procedural(model: Variant, dt: float, posture := -1) -> void:
 	if weapon.visible:
 		if model.weapon_slung:
 			# A back-mounted rifle must not pull either hand out of the activity pose.
-			weapon.global_transform = model.gun.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+			weapon.global_transform = model.gun.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO).translated_local(-prop_at)
 		else:
 			_seat_weapon(dt, model.gun, global_position.y + model.cover_h + 0.05 if model.over_wall else global_position.y + 0.10, model.last_act != Soldier.Act.VAULT)
 
