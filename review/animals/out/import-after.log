@@ -1,0 +1,40 @@
+[  30% ] [90m[1m_update_scan_actions[22m | deer.jpg[39m[0m
+[  40% ] [90m[1m_update_scan_actions[22m | dog.jpg[39m[0m
+[  50% ] [90m[1m_update_scan_actions[22m | dolphin.jpg[39m[0m
+[  60% ] [90m[1m_update_scan_actions[22m | fish.jpg[39m[0m
+[  70% ] [90m[1m_update_scan_actions[22m | hare.jpg[39m[0m
+[  80% ] [90m[1m_update_scan_actions[22m | rat.jpg[39m[0m
+[92m[ DONE ][39m [1m_update_scan_actions[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (9 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  10% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  20% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  30% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  40% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  50% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  60% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  70% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  80% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing pre-reimport operations...[39m[0m
+[   0% ] [90m[1mreimport[22m | bear.jpg[39m[0m
+[  10% ] [90m[1mreimport[22m | cat.jpg[39m[0m
+[  20% ] [90m[1mreimport[22m | coyote.jpg[39m[0m
+[  30% ] [90m[1mreimport[22m | deer.jpg[39m[0m
+[  40% ] [90m[1mreimport[22m | dog.jpg[39m[0m
+[  50% ] [90m[1mreimport[22m | dolphin.jpg[39m[0m
+[  60% ] [90m[1mreimport[22m | fish.jpg[39m[0m
+[  70% ] [90m[1mreimport[22m | hare.jpg[39m[0m
+[  80% ] [90m[1mreimport[22m | rat.jpg[39m[0m
+[  90% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (9 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing post-reimport operations...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
+[  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
+[92m[ DONE ][39m [1mloading_editor_layout[22m
+[0m
