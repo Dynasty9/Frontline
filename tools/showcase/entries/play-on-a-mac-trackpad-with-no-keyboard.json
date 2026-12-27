@@ -1,10 +1,24 @@
 {
   "entry": "changelog/unreleased/play-on-a-mac-trackpad-with-no-keyboard.md",
-  "summary": "Trackpad tools: a column of buttons for what the keys did, control groups as chips, two fingers to drive or walk and a pinch back to the map.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "No graphics card was reachable when this was written (the Mac and the PC were both offline), so it ships as text, as AGENTS.md asks; a Cinematic clip of a battle played on the trackpad alone is still to be recorded on the Mac. tests/unit/trackpad_controls.gd checks the latches, the group chips, Back and the two-finger throttle and pinch.",
-  "source_ref": "HEAD",
-  "sources": [],
+  "summary": "Trackpad tools: a column of buttons for what the keys did, control groups as chips, two fingers to drive or walk, and a hard pinch in for the other actions as buttons.",
+  "medium": "motion",
+  "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
+  "stage": "python3 tools/launch.py film --scene tests/fixtures/trackpad-clip.tscn --engine=--write-movie --engine=build/trackpad.avi -- --mission=bridgehead --play --seed=3 --take-at=20, at ef895a364; movie frames 626 to 1070, 1600x900 at 30 fps, VP9 crf 37",
+  "rationale": "The controls are gestures, so they only make sense moving. The reference PC was offline, so it was filmed on the Mac, which is also the machine they are for.",
+  "source_ref": "dines/project-thread-i7d4h3",
+  "limitations": [
+    "The pointer and the finger dots are drawn by the fixture: a recording has neither. The gestures are sent as the engine's own events, not made by a hand on a trackpad.",
+    "Filmed just before two small fixes: a hard pinch no longer leaves the camera pulled back, and the selection panel opens in its place."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/play-on-a-mac-trackpad-with-no-keyboard/clip.webm",
+      "sha256": "541ed483eeea9985d5e7f16a29c2666f0570aa91005c6dee700d127950105c62"
+    },
+    {
+      "file": "changelog/unreleased/play-on-a-mac-trackpad-with-no-keyboard/poster.jpg",
+      "sha256": "b2e72fa9a81779c2cd80614e30115ee05ddd598dad25628da05d5a939e170715"
+    }
+  ],
   "output": null
 }

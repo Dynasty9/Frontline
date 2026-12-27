@@ -114,7 +114,8 @@ func test_two_fingers_drive_and_a_hard_pinch_hands_back() -> void:
 	pad.slide(Vector2(0, -40))
 	check(pad.throttle < 0.0, "Slid down through the stop, she reverses")
 	pad.reset()
-	check(pad.pinch(1.3) > 0, "Spread fingers magnify")
+	check(not pad.pinching(), "No pinch yet")
+	check(pad.pinch(1.3) > 0 and pad.pinching(), "Spread fingers magnify")
 	for i in 10:
 		pad.tick(0.05)
 	check(pad.pinch(0.9) <= 0, "A gentle pinch in doesn't hand back")

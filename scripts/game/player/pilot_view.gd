@@ -72,6 +72,7 @@ var _shiver := 0.0  # the engine's clock
 ## The controls card (the help key): every key this vehicle answers to.
 var card := false
 var pad := TrackpadStick.new()  # two fingers drive her, a pinch zooms or brings up the actions
+var _unpinched := [1.0, 0]  # the chase camera's reach and the sight's step as a pinch began
 var actions: HudHandActions  # the keys' actions as buttons, while they're up
 ## The sight's line as he sees it down this view (where his eye is, which way
 ## it looks), and how far along it the sight is on something (`ranged`).
@@ -304,8 +305,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventMagnifyGesture:
 		# a pinch: the sight's magnification (or the chase camera's reach);
 		# the fingers drawn hard together bring up the actions
+		if not pad.pinching():
+			_unpinched = [chase, zoom_i]
 		var steps := pad.pinch((ev as InputEventMagnifyGesture).factor)
 		if steps == TrackpadStick.TOGETHER:
+			# (it wasn't a zoom after all: the view goes back to where it was)
+			chase = _unpinched[0]
+			zoom_i = _unpinched[1]
 			_pinched_in()
 		elif steps != 0:
 			for i in absi(steps):

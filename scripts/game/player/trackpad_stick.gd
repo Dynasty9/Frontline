@@ -56,6 +56,11 @@ func pinch(factor: float) -> int:
 	return steps
 
 
+## Whether a pinch is under way.
+func pinching() -> bool:
+	return _pinch != 0.0
+
+
 ## Time passing: the steering comes back once the fingers rest, a throttle
 ## left near the stop settles on it, and a pinch that's ended is forgotten.
 func tick(dt: float) -> void:

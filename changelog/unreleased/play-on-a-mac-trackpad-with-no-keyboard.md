@@ -2,6 +2,11 @@
 title = "Play a whole battle on a Mac's trackpad, no keyboard needed"
 summary = "Trackpad tools put a column of buttons beside the map for what the keys did: back out and the menu, a dial that turns the view, Shift and Option held for you, and your control groups as chips you click. Two fingers drive a vehicle or walk your commander, and a pinch brings up everything else as buttons."
 kind = "new"
+
+[[videos]]
+file = "clip.webm"
+poster = "poster.jpg"
+caption = "A squad made into a group, the view turned on the dial, an armoured car driven with two fingers, and a hard pinch for everything else."
 +++
 
 - **Settings → Interface → Trackpad tools**, on from the start on a Mac, adds a second column beside the map

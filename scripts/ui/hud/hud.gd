@@ -157,6 +157,7 @@ const PROD_CATS := {
 	"air": ["Air", "Helicopters and drones."],
 }
 var sel_panel: PanelContainer
+var _sel_fits := 0  # frames left to fit it on every one: just up, its text and the card beside it are still settling
 var sel_info: HudSelInfo
 var minimap: HudMinimap
 var minimap_panel: PanelContainer
@@ -1432,14 +1433,17 @@ func _view_process(dt: float) -> void:
 	_fit_orbat()
 	_fit_card_columns()
 	var has_sel := world.input != null and (world.input.has_units() or world.input.sel_structure != 0 or (_inspect_t > 0.0 and _inspect != null and not _inspect.gone))
+	if has_sel and not sel_panel.visible:
+		_sel_fits = 4
 	sel_panel.visible = has_sel
 	_slow_t -= rdt
 	var slow := _slow_t <= 0.0
 	if slow:
 		_slow_t = 0.1
-	if has_sel and slow:
-		_fit_sel_panel()
 	card_panel.visible = card.get_child_count() > 0
+	if has_sel and (slow or _sel_fits > 0):
+		_sel_fits -= 1
+		_fit_sel_panel()
 	_card_active()
 	if menu_panel.visible:
 		menu_panel.show_context()
