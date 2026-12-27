@@ -84,3 +84,59 @@ men on the move 1.4, halted men the script still runs 1.2, the dead 0.2, labels 
 
 All nine battles are identical to main. Test: `native_carry.gd` runs 1,500 men twelve ticks each way,
 with orders, fire, reloads and shoves coming between the ticks.
+
+## Stage 3: men on the move, and men with a target (25 December 2026)
+
+`march` runs the ticks of a man on his way somewhere, on the card `Soldier._march_on`
+leaves: his clocks, his step (`walk`, now called from there), settling, his posture and
+what he's doing. He goes back to the script for a door in his square, a vault, a slide,
+the end of his route, water, or when his weapon is up at a walk with something to fire at.
+Men on their way to cover stay with the script. Where he is on his route, whether another
+is coming, his ground height and his speed now live in his row.
+
+A man with a target used to go back to the script for one question: is it still one? His
+row now holds his target's row (`set_mark`), so `stand` answers that itself. It
+holds how long he's known to have no line of sight to it too (`no_los_till`), so a loaded man
+who can't see his target isn't asked again until his next look, and it follows a man up over
+his barrier until his spell there ends.
+
+A look round used to cost a man his card until his next fight tick, up to six ticks
+later. When that tick doesn't fight, `_before_fight` now writes him a new card at once.
+
+Four paired runs against main, soldiers' ms a tick, median: 8.38 to 6.43; the whole
+tick 11.2 to 9.2. Halted men still in script went from about 45 a tick to 20. What is left: a look
+round and a decision 3.6 to 4.4, halted men 0.6, the men firing 0.5, moving men 0.35, the native pass
+0.5, the dead 0.3, labels 0.27.
+
+All nine battles are identical to main. Test: `native_carry.gd` runs 1,500 halted men and 1,500 on the
+move twelve ticks each way, with a target that comes in and out of view or falls, looks round, changed orders
+and paces, and halts between the ticks.
+
+## Where he keeps watch (26 December 2026)
+
+A man at a halt picks the way he watches at every look round (`_sector_dir`: towards the
+threats his squad knows of, spread by where he stands in it). `SoldierBody.sector` works it out
+in one call. The script still asks the squad for the threats. Four paired runs against main
+before stage 3: 8.24 to 6.40, so 0.03 or so more than stage 3 alone, within what the runs can tell apart.
+
+## Stage 4: the look round, and the dead (26 December 2026)
+
+What a look round and a decision cost, us each, about 50 men a tick: the search for enemies 22 (physics
+rays, already native), getting ready for it 5, what follows it 4.5, room to the next man 2.4,
+a dozen checks for things to react to or use (grenades, shells, drones, a man at arm's reach, ammunition,
+a house to clear, his special weapons) 17, his cover 3 (110 for the two a tick who look for new cover), where he
+watches 8.
+
+- `Soldier.nothing_on` answers that dozen in one go, for two looks in three, by their clocks and counts.
+  A shot is nearly always in flight somewhere, so it asks for grenades near him, not for any round at all.
+- `_sector_dir_work` hands his body the squad's briefing while it holds, without asking the squad.
+- A dead man who has settled where he lies runs no script (`Man::lies`) till something moves him, the
+  ground changes, or his body is due to go. 27 calls a tick become 7.
+
+- A halted man whose script had to start his tick (a look round, or no card) has the rest of it, from his
+  fight tick on, run by his body (`Soldier._fight_in_body`, `SoldierBody.fight_here`). Half of them end there.
+  A man backing off to lie down is left out: he doesn't settle, so asking his ground height early
+  would move the clock it is refreshed by.
+
+The first three, three paired runs against main after stage 2, soldiers' ms a tick, median, stage 3 included: 6.94 to
+6.21. With the last, three single pairs: 6.92 to 5.86; the whole tick 10.3 to 9.2. All nine battles are identical. Tests: the last two in `native_carry.gd`.

@@ -19,8 +19,8 @@ extends RefCounted
 ##   ground itself, its folds and its rocks, is all the cover there is.
 ##
 ## The kind is a battle setting ("biome"), like the time of day; missions and
-## the test scenarios are fought on the ground they were written for: the
-## VALLEY, unless the mission's own entry names another (MissionList "biome").
+## the test scenarios are fought on the ground they were written for (VALLEY,
+## unless the mission names another: MissionList "biome").
 ## Each peer reads it from the settings and the seed, so the ground's colours
 ## and plants, which every player's game draws for itself, agree with the
 ## shapes the host laid out and sent.
