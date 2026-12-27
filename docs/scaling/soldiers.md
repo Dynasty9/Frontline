@@ -140,3 +140,16 @@ watches 8.
 
 The first three, three paired runs against main after stage 2, soldiers' ms a tick, median, stage 3 included: 6.94 to
 6.21. With the last, three single pairs: 6.92 to 5.86; the whole tick 10.3 to 9.2. All nine battles are identical. Tests: the last two in `native_carry.gd`.
+
+## Stage 5: labels, and stepping aside (27 December 2026)
+
+- What players are shown a man is doing is worked out in his row every quarter of a second (`Man::plain_label`),
+  and his script is called only when it has changed or something out of the ordinary goes on: 60 calls a tick saved, 0.2 ms.
+- A man with others too close steps aside in script, and his body runs the rest of that tick too.
+
+Three paired runs against main with stage 4, soldiers' ms a tick, median: 5.57 to 5.48 (squads, untouched, ran 4 % slower in
+these runs than in main's, so about 5 % is nearer). All nine battles are identical.
+
+What is left, ms a tick: sight rays 1.05 (a man looks at up to seven men a look, already native), the rest of a look round
+and a decision about 2, men firing 0.5, halted men with nothing of the above 0.4, moving men 0.3, the native pass 0.4.
+Each remaining step costs little by itself, so more stages of this kind would gain a few per cent each.

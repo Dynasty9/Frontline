@@ -111,6 +111,8 @@ const STAND_PRONE_WAIT: i32 = 4;
 const STAND_WATCHING: i32 = 8;
 /// he fires at will (Soldier.roe)
 const STAND_FREE: i32 = 16;
+/// he has stepped aside for others this tick (fight_here)
+const STAND_STEPPED: i32 = 32;
 /// as Soldier.DOOR_LOOK, and the side of World.door_cells' squares
 const DOOR_LOOK: f64 = 0.12;
 const DOOR_CELL: f64 = 1.5;
@@ -356,6 +358,9 @@ struct Man {
     mark: Option<Row>,
     mark_node: Option<Gd<Node3D>>,
     no_los_till: f64,
+    /// what players are shown he's doing (Soldier.doing; -1: that has someone
+    /// or something to it)
+    label: i32,
     /// where he is on his route (Soldier.path_i), whether another is on its
     /// way, whether he walks backwards, and when he next looks for a door
     path_i: i64,
@@ -486,6 +491,7 @@ impl Default for Man {
             mark: None,
             mark_node: None,
             no_los_till: -1.0,
+            label: -1,
             path_i: 0,
             pending: false,
             backwards: false,
@@ -855,6 +861,33 @@ impl Man {
             || self.act_t > 0.0
             || self.flinch_t > 0.0
             || self.ctl
+    }
+
+    /// As Soldier._update_doing_work, for a man on no task and at nothing out of
+    /// the ordinary; None if only his script can say.
+    fn plain_label(&self) -> Option<i32> {
+        if self.life != LIFE_ALIVE || self.on_task || !(0..=ACT_RUN).contains(&self.act_now) {
+            return None;
+        }
+        if self.hit_dirt_t > 0.0 {
+            return Some(50);
+        }
+        for (flag, label) in [(F_PINNED, 5), (F_NOAMMO, 25), (F_SUPP, 4)] {
+            if self.flags & flag != 0 {
+                return Some(label);
+            }
+        }
+        // (moving along his cover, or lying in ambush)
+        if self.has_target || (self.moving && !(self.standing && self.stand.marches)) {
+            return None;
+        }
+        Some(match (self.act_now, self.show_cover_type) {
+            (ACT_RUN, _) => 2,
+            (ACT_WALK, _) => 1,
+            (_, COV_HIDE) => 32,
+            (_, COV_NONE) => 0,
+            _ => 8,
+        })
     }
 
     /// He's dead, and another tick of his script (Soldier._dead) would find him
@@ -1490,8 +1523,9 @@ impl Stand {
 /// (Soldier.sim_from_weapon); MEN_WRITE with what's to be written back; or
 /// MEN_DONE.
 /// `begun`: his script has run the start of this tick, down to how long his
-/// fight tick covers.
-fn stand(slot: usize, now: &Now, begun: Option<f64>) -> i64 {
+/// fight tick covers and his stepping aside for others; and where he stood as
+/// it began.
+fn stand(slot: usize, now: &Now, begun: Option<(f64, Vector3)>) -> i64 {
     let (dt, time) = (now.dt, now.time);
     struct Plan {
         me: Gd<Node3D>,
@@ -1511,7 +1545,7 @@ fn stand(slot: usize, now: &Now, begun: Option<f64>) -> i64 {
             || m.mounted
             || m.hesit_t > 0.0
             || m.vaulting
-            || (s.bits & STAND_CROWDED != 0 && m.posture_now != POST_PRONE)
+            || (s.bits & STAND_CROWDED != 0 && m.posture_now != POST_PRONE && begun.is_none())
             || s.water != now.water
             || s.ground_moved(now)
         {
@@ -1540,8 +1574,8 @@ fn stand(slot: usize, now: &Now, begun: Option<f64>) -> i64 {
         }
         let pinned = t.pinned(m)?;
         let m = &mut t.men[slot];
-        m.stood_from = from;
-        let fight_dt = begun.unwrap_or_else(|| {
+        m.stood_from = begun.map_or(from, |b| b.1);
+        let fight_dt = begun.map(|b| b.0).unwrap_or_else(|| {
             m.think_t -= dt;
             m.take_fight_dt(dt, m.every_now)
         });
@@ -1655,7 +1689,7 @@ fn close(slot: usize, now: &Now, at: Vector3, fights: bool, down: bool, sighted:
     let no_room = prone && room_to_lie(slot, now.space) == 0;
     TABLE.with_borrow_mut(|t| {
         let m = &mut t.men[slot];
-        let moving = m.stand.marches;
+        let moving = m.stand.marches || m.stand.bits & STAND_STEPPED != 0;
         if no_room {
             m.posture = POST_CROUCH;
         }
@@ -3341,7 +3375,15 @@ row_api!(SoldierBody, men, [
                     MEN_DONE
                 } else if m.due & DOING_DUE != 0 {
                     m.due &= !DOING_DUE;
-                    MEN_DOING
+                    if m.label < 0 || m.plain_label() != Some(m.label) {
+                        return (MEN_DOING, false, false);
+                    }
+                    MEN_DONE
+                } else {
+                    MEN_DONE
+                };
+                let what = if what != MEN_DONE || m.gone {
+                    what
                 } else if m.due & RUN != 0 {
                     MEN_TICK
                 } else {
@@ -3385,13 +3427,16 @@ row_api!(SoldierBody, men, [
     }
 
     /// The rest of the tick his script has begun, from his fight tick (of
-    /// `fight_dt`) on, on the card it has just written him (may_stand): stand's
+    /// `fight_dt`) on, he having `stood` there and `stepped` aside for others
+    /// since or not, on the card it has just written him (may_stand): stand's
     /// answer, as run_men gives it but for his place. MEN_TICK: nothing done.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn fight_here(
         &self,
         fight_dt: f64,
+        stood: Vector3,
+        stepped: bool,
         dt: f64,
         time: f64,
         ground_rev: i64,
@@ -3410,13 +3455,22 @@ row_api!(SoldierBody, men, [
             doors: &doors,
             space: &space,
         };
-        let what = stand(slot, &now, Some(fight_dt));
+        if stepped {
+            TABLE.with_borrow_mut(|t| t.men[slot].stand.bits |= STAND_STEPPED);
+        }
+        let what = stand(slot, &now, Some((fight_dt, stood)));
         TABLE.with_borrow_mut(|t| {
             let m = &mut t.men[slot];
             m.may_stand = false;
-            m.standing = what != MEN_TICK && what != MEN_WEAPON;
+            m.standing = !stepped && what != MEN_TICK && what != MEN_WEAPON;
         });
         what
+    }
+
+    /// What players are shown he's doing (Man::label).
+    #[func]
+    fn set_label(&self, label: i32) {
+        TABLE.with_borrow_mut(|t| t.men[self.row.slot].label = label);
     }
 
     /// He's dead and has settled where `at` says: his ticks need no script till
