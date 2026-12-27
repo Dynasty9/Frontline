@@ -97,10 +97,27 @@ func _ready() -> void:
 
 func _prewarm() -> void:
 	await get_tree().process_frame
+	# (once the view is built and the loading screen draws its first frames
+	# behind it: lit while the battle was still being built, the effects were
+	# hidden again before a frame drew them, and their pipelines compiled as
+	# the battle began, on a Mac's first start one frame of six to eight
+	# seconds)
+	var t0 := Time.get_ticks_msec()
+	while is_instance_valid(world) and not world.loaded and Time.get_ticks_msec() - t0 < 120000:
+		await get_tree().process_frame
+	if not is_instance_valid(world):
+		return
 	vfx.apply_lighting()
 	var at := world.cam.focus_pos if world.cam else Vector3.ZERO
-	vfx.prewarm(at)
-	gunfx.prewarm(at)
+	var ahead := at
+	if world.cam and world.cam.cam:
+		# (on the eye's own line, close in front of it, behind the loading
+		# screen: under the ground at the focus, they fell outside the view
+		# when it looks down steeply, were culled and never compiled)
+		var eye := world.cam.cam.global_transform
+		ahead = eye.origin - eye.basis.z * 10.0
+	vfx.prewarm(ahead + Vector3(0, 30.0, 0))  # (it lights them 30 m under where it's told)
+	gunfx.prewarm(ahead + Vector3(0, 40.0, 0))  # (and the gun effects 40 m under)
 
 
 func _puff(kind: String, pos: Vector3, dir := Vector3.UP) -> void:

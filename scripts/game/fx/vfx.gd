@@ -132,7 +132,7 @@ func prewarm(at: Vector3) -> void:
 	scorch(p, 1.0)
 	# hide everything again once compiled: the prewarm smoke would otherwise
 	# drift up out of the ground as stray puffs
-	get_tree().create_timer(0.6).timeout.connect(func() -> void:
+	Vfx.when_drawn(get_tree(), func() -> void:
 		for cls: String in ["s", "m", "l"]:
 			for r: Variant in _rigs[cls]:
 				if r.has_meta("shown"):
@@ -147,7 +147,19 @@ func prewarm(at: Vector3) -> void:
 		ss.queue_free()
 		cm.queue_free()
 		trail.queue_free())
-	get_tree().create_timer(0.6).timeout.connect(flare.queue_free)
+	Vfx.when_drawn(get_tree(), flare.queue_free)
+
+
+## Calls `then` once the effects lit out of sight have been drawn: some
+## frames drawn and some time gone, whichever is later (a timer alone ran out
+## in the long frames of a battle being built, before any frame drew them).
+static func when_drawn(tree: SceneTree, then: Callable, frames := 8, ms := 600) -> void:
+	var f0 := Engine.get_frames_drawn()
+	var t0 := Time.get_ticks_msec()
+	while Engine.get_frames_drawn() - f0 < frames or Time.get_ticks_msec() - t0 < ms:
+		await tree.process_frame
+	if then.is_valid():
+		then.call()
 
 
 # --- textures & materials ------------------------------------------------------
