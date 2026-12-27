@@ -89,7 +89,7 @@ impl Open {
 /// cluster's edge needs no check of its own: `wide` cells a row, the cluster's
 /// own from (1, 1) (see `at`). Each thing known of a cell has a list of its
 /// own, so the eight round a cell are read side by side.
-struct Grid {
+pub(crate) struct Grid {
     c: usize,
     wide: usize,
     weight: Vec<f32>,
@@ -130,7 +130,7 @@ fn apart(a: &[u64], b: &[u64]) -> bool {
 }
 
 impl Grid {
-    fn new(c: usize) -> Self {
+    pub(crate) fn new(c: usize) -> Self {
         let wide = c + 2;
         let n = wide * wide;
         Grid {
@@ -152,7 +152,7 @@ impl Grid {
 
     /// Where the cluster's cell (x, z) is kept.
     #[inline(always)]
-    fn at(&self, x: usize, z: usize) -> usize {
+    pub(crate) fn at(&self, x: usize, z: usize) -> usize {
         (z + 1) * self.wide + x + 1
     }
 
@@ -163,7 +163,7 @@ impl Grid {
     }
 
     /// Takes the cluster's ground from the whole map's, `side` cells across.
-    fn load(&mut self, solid: &[u8], weight: &[f32], side: usize, x0: usize, z0: usize) {
+    pub(crate) fn load(&mut self, solid: &[u8], weight: &[f32], side: usize, x0: usize, z0: usize) {
         for z in 0..self.c {
             let row = (z0 + z) * side + x0;
             let to = self.at(0, z);
@@ -260,7 +260,7 @@ impl Grid {
 
     /// The cost of the way AStarGrid2D finds from a to b (two of the
     /// cluster's cells, as `at` numbers them), or NO_WAY.
-    fn cost(&mut self, a: usize, b: usize) -> f64 {
+    pub(crate) fn cost(&mut self, a: usize, b: usize) -> f64 {
         if self.watch {
             self.read.fill(0);
         }
@@ -353,6 +353,24 @@ impl Grid {
             }
         }
         false
+    }
+
+    /// The cells of the way from a to b (a != b, both open), as places in the
+    /// cluster; none where there's no way.
+    pub(crate) fn way(&mut self, a: usize, b: usize) -> impl Iterator<Item = (i32, i32)> + '_ {
+        self.path.clear();
+        if self.solve(a, b) {
+            let mut at = b;
+            while at != a {
+                self.path.push(at as u32);
+                at = self.prev[at] as usize;
+            }
+            self.path.push(a as u32);
+        }
+        self.path.iter().rev().map(|&cell| {
+            let (x, z) = self.place(cell as usize);
+            (x - 1, z - 1)
+        })
     }
 
     /// The cost of the way solve found from a to b.
@@ -479,20 +497,7 @@ impl ClusterCosts {
         let grid = self.leg_grid.as_mut().unwrap();
         grid.load(solid.as_slice(), weight.as_slice(), side, x0, z0);
         let (a, b) = (grid.at(a.0, a.1), grid.at(b.0, b.1));
-        if !grid.solve(a, b) {
-            return out;
-        }
-        grid.path.clear();
-        let mut at = b;
-        while at != a {
-            grid.path.push(at as u32);
-            at = grid.prev[at] as usize;
-        }
-        grid.path.push(a as u32);
-        for &cell in grid.path.iter().rev() {
-            let (x, z) = grid.place(cell as usize);
-            out.push(corner + Vector2i::new(x - 1, z - 1));
-        }
+        out.extend(grid.way(a, b).map(|(x, z)| corner + Vector2i::new(x, z)));
         out
     }
 

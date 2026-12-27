@@ -129,8 +129,8 @@ static func supported() -> bool:
 ## The noise volumes, stacked from their slice atlases once.
 static func noise() -> Array[Texture3D]:
 	if _shape == null:
-		_shape = _volume(preload("res://assets/sky/cloud_shape.png"), 64, 8)
-		_detail = _volume(preload("res://assets/sky/cloud_detail.png"), 32, 8)
+		_shape = _volume(Pictures.of("res://assets/sky/cloud_shape.png"), 64, 8)
+		_detail = _volume(Pictures.of("res://assets/sky/cloud_detail.png"), 32, 8)
 	return [_shape, _detail]
 
 

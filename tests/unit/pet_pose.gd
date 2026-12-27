@@ -56,3 +56,37 @@ func test_a_still_animal_is_not_sent_its_pose_again() -> void:
 	p._pose(1.0 / 30.0)
 	eq(p._sent, sent + 1, "it is sent its pose once it moves")
 	p.free()
+
+
+## Once its pose has come to rest it stops being drawn anew every frame, and
+## starts again as soon as it would change: on the host when it moves or
+## lifts its head, on a client when the host sends it anything new.
+func test_a_still_animal_rests_until_it_moves() -> void:
+	var p := _pet(Pet.CAT)
+	p.srv = true
+	p.spd = 0.0
+	p.st = Pet.ST_IDLE
+	p.set_process(true)
+	for i in 120:
+		p._pose(1.0 / 30.0)
+	check(p._settled(), "standing still with its head down, it has settled")
+	p.st = Pet.ST_WANDER
+	check(not p._settled(), "it has not, once it means to lift its head and walk")
+	p.st = Pet.ST_IDLE
+	p.spd = 0.4
+	check(not p._settled(), "nor while it is moving")
+	# a client's copy settles only once it has arrived where the host put it
+	var c := _pet(Pet.DOG)
+	c.srv = false
+	c.st = Pet.ST_EAT
+	c._head = 0.95  # (eating: its head right down)
+	c.net_pos = Vector3(2, 0, 0)
+	c.net_yaw = 1.0
+	check(not c._settled(), "a client's copy still on its way has not settled")
+	c.position = Vector3(2, 0, 0.000001)
+	c.rotation.y = 1.00001
+	check(c._settled(), "within a hair of it, it has")
+	eq(c.position, Vector3(2, 0, 0), "and is put exactly there")
+	eq(c.rotation.y, 1.0, "facing exactly the host's way")
+	p.free()
+	c.free()

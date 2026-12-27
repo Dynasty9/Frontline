@@ -767,7 +767,7 @@ func _pick_mission(key: String) -> void:
 		_set_row(_ms_cards[k], k == key)
 	for c in _ms_detail.get_children():
 		c.queue_free()
-	var m := MissionList.find(key)
+	var m := MissionList.find(MissionList.as_side(key, int(Settings.get_v("trench_side"))))
 	_ms_art.show_picture(MissionArt.path_of(_mission_options()))
 	_ms_title.text = String(m.title)
 	_ms_op.text = String(m.op).to_upper()
@@ -795,6 +795,26 @@ func _pick_mission(key: String) -> void:
 		_ms_detail.add_child(r)
 	if HoldoutPerks.is_holdout(key):
 		_holdout_choices()
+	elif MissionList.as_side(key, 1) != key:
+		_side_choice()
+
+
+## Which side to play a mission as that can be played from both.
+func _side_choice() -> void:
+	_ms_detail.add_child(UiKit.spacer(6))
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 12)
+	var k := UiKit.caps("Play as", 11, UiKit.FAINT)
+	k.custom_minimum_size = Vector2(96, 0)
+	k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(k)
+	var seg := UiSeg.make(["Attackers", "Defenders"], int(Settings.get_v("trench_side")))
+	seg.changed.connect(func(i: int) -> void:
+		Sfx.ui("click")
+		Settings.set_v("trench_side", i)
+		_pick_mission(_ms_key))
+	r.add_child(seg)
+	_ms_detail.add_child(r)
 
 
 ## Holdout's own choices under its briefing: which side to play it as, the
@@ -1025,7 +1045,7 @@ func _mission_options() -> Dictionary:
 		# (Holdout: the run for the side chosen, at the level chosen, with that side's perks)
 		var s := HoldoutPerks.side()
 		return {"mission": HoldoutPerks.key_for(_ms_key, s), "ai_fill": true}.merged(HoldoutPerks.settings(s))
-	return {"mission": _ms_key, "ai_fill": true}
+	return {"mission": MissionList.as_side(_ms_key, int(Settings.get_v("trench_side"))), "ai_fill": true}
 
 
 func _single_player(side := 0) -> void:
@@ -1168,6 +1188,7 @@ func _host_with(opts: Dictionary) -> void:
 	var mk := String(opts.get("mission", "")) if mode == "mission" else ""
 	if HoldoutPerks.is_holdout(mk):
 		mk = HoldoutPerks.key_for(mk, HoldoutPerks.side())
+	mk = MissionList.as_side(mk, int(Settings.get_v("trench_side")))
 	var side := 0
 	if mk != "":
 		side = int(MissionList.find(mk).side)
@@ -1439,59 +1460,17 @@ func _update_notice() -> void:
 	p.name = "UpdateNotice"
 	notices.add_child(p)
 	notices.move_child(p, 0)  # (above a battle to rejoin)
-	var h: HBoxContainer = p.get_meta("row")
 	var line: Label = p.get_meta("code")
 	var ver := "V%s" % Updater.latest
-	var website := func() -> void: OS.shell_open(Updater.WEBSITE_URL + "/#download")
-	# that version's changelog on the website: what the update brings
-	var whats_new := func() -> void: OS.shell_open(Updater.WEBSITE_URL + "/changelog/#v" + Updater.latest)
 	match Updater.state:
 		Updater.State.AVAILABLE:
-			line.text = "%s OUT" % ver
-			p.tooltip_text = "Frontline v%s is out (you have v%s)." % [Updater.latest, Updater.version]
-			h.add_child(_notice_btn("What's new", whats_new))
-			h.add_child(_notice_btn("Download", website))
+			_notice_available(p, line, ver)
 		Updater.State.DOWNLOADING:
-			# the percentage ticks along while the menu shows it
-			var t := Timer.new()
-			t.wait_time = 0.25
-			t.autostart = true
-			t.timeout.connect(func() -> void: line.text = "%s DOWNLOADING %d%%" % [ver, int(Updater.progress() * 100.0)])
-			p.add_child(t)
-			line.text = "%s DOWNLOADING" % ver
-			(p.get_meta("sep") as Control).visible = false  # (nothing to press meanwhile)
-			p.tooltip_text = "Downloading Frontline v%s." % Updater.latest
+			_notice_downloading(p, line, ver)
 		Updater.State.READY:
-			line.text = "%s READY" % ver
-			p.tooltip_text = "Frontline v%s is installed. Restart to play it." % Updater.latest
-			h.add_child(_notice_btn("What's new", whats_new))
-			if Updater.auto_restart:
-				# restarts by itself, a few seconds after the menu is free
-				h.add_child(_notice_btn("Later", func() -> void:
-					Updater.auto_restart = false
-					_update_notice()))
-				var left := [Updater.AUTO_RESTART_S]
-				var t := Timer.new()
-				t.wait_time = 0.25
-				t.autostart = true
-				t.timeout.connect(func() -> void:
-					if not Updater.should_auto_restart(_free_to_restart()):
-						left[0] = Updater.AUTO_RESTART_S
-						line.text = "%s READY" % ver
-						return
-					left[0] -= t.wait_time
-					line.text = "%s INSTALLED · RESTARTING IN %d" % [ver, ceili(maxf(left[0], 0.0))]
-					if left[0] <= 0.0:
-						t.stop()
-						Updater.restart())
-				p.add_child(t)
-			var go := UiKit.primary_button("Restart now" if Updater.auto_restart else "Restart", 0, 26, 12)
-			go.pressed.connect(func() -> void: Updater.restart())
-			h.add_child(go)
+			_notice_ready(p, line, ver)
 		Updater.State.FAILED:
-			line.text = "%s UPDATE FAILED" % ver
-			p.set_meta("why", "Couldn't update to v%s: %s" % [Updater.latest, Updater.error])
-			h.add_child(_notice_btn("Download", website))
+			_notice_failed(p, line, ver)
 	# why it failed, in words, under the line
 	if p.has_meta("why"):
 		var why := UiKit.label(String(p.get_meta("why")), 12, UiKit.DIM)
@@ -1501,6 +1480,82 @@ func _update_notice() -> void:
 		(p.get_child(0) as VBoxContainer).add_child(why)
 	if acct_card:
 		_side_panels_changed()
+
+
+## An update that can't install itself: where to get it.
+func _notice_available(p: Control, line: Label, ver: String) -> void:
+	var h: HBoxContainer = p.get_meta("row")
+	line.text = "%s OUT" % ver
+	p.tooltip_text = "Frontline v%s is out (you have v%s)." % [Updater.latest, Updater.version]
+	h.add_child(_notice_btn("What's new", _open_whats_new))
+	h.add_child(_notice_btn("Download", _open_download))
+
+
+## An update on its way down.
+func _notice_downloading(p: Control, line: Label, ver: String) -> void:
+	# the percentage ticks along while the menu shows it
+	var t := Timer.new()
+	t.wait_time = 0.25
+	t.autostart = true
+	t.timeout.connect(func() -> void: line.text = "%s DOWNLOADING %d%%" % [ver, int(Updater.progress() * 100.0)])
+	p.add_child(t)
+	line.text = "%s DOWNLOADING" % ver
+	(p.get_meta("sep") as Control).visible = false  # (nothing to press meanwhile)
+	p.tooltip_text = "Downloading Frontline v%s." % Updater.latest
+
+
+## An update that's in: restart now, later, or by itself.
+func _notice_ready(p: Control, line: Label, ver: String) -> void:
+	var h: HBoxContainer = p.get_meta("row")
+	line.text = "%s READY" % ver
+	p.tooltip_text = "Frontline v%s is installed. Restart to play it." % Updater.latest
+	h.add_child(_notice_btn("What's new", _open_whats_new))
+	if Updater.auto_restart:
+		# restarts by itself, a few seconds after the menu is free
+		h.add_child(_notice_btn("Later", func() -> void:
+			Updater.auto_restart = false
+			_update_notice()))
+		_restart_countdown(p, line, ver)
+	var go := UiKit.primary_button("Restart now" if Updater.auto_restart else "Restart", 0, 26, 12)
+	go.pressed.connect(func() -> void: Updater.restart())
+	h.add_child(go)
+
+
+## Counts down to the restart on the notice's line, a few seconds after the
+## menu is free.
+func _restart_countdown(p: Control, line: Label, ver: String) -> void:
+	var left := [Updater.AUTO_RESTART_S]
+	var t := Timer.new()
+	t.wait_time = 0.25
+	t.autostart = true
+	t.timeout.connect(func() -> void:
+		if not Updater.should_auto_restart(_free_to_restart()):
+			left[0] = Updater.AUTO_RESTART_S
+			line.text = "%s READY" % ver
+			return
+		left[0] -= t.wait_time
+		line.text = "%s INSTALLED · RESTARTING IN %d" % [ver, ceili(maxf(left[0], 0.0))]
+		if left[0] <= 0.0:
+			t.stop()
+			Updater.restart())
+	p.add_child(t)
+
+
+## An update that didn't take: why, and where to get it by hand.
+func _notice_failed(p: Control, line: Label, ver: String) -> void:
+	var h: HBoxContainer = p.get_meta("row")
+	line.text = "%s UPDATE FAILED" % ver
+	p.set_meta("why", "Couldn't update to v%s: %s" % [Updater.latest, Updater.error])
+	h.add_child(_notice_btn("Download", _open_download))
+
+
+func _open_download() -> void:
+	OS.shell_open(Updater.WEBSITE_URL + "/#download")
+
+
+## That version's changelog on the website: what the update brings.
+func _open_whats_new() -> void:
+	OS.shell_open(Updater.WEBSITE_URL + "/changelog/#v" + Updater.latest)
 
 
 ## Whether the game can restart into an update without taking anything from

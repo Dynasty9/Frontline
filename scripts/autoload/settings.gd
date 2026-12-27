@@ -45,31 +45,6 @@ const PROBE_PRESETS := {"low": 0, "medium": 1, "high": 2, "ultra": 2, "cinematic
 ## The presets in the order the Settings screen lists them.
 const PRESET_KEYS := ["low", "medium", "high", "ultra", "cinematic"]
 
-const LABELS := {
-	"shadows": ["Off", "Low", "High", "Ultra"],
-	"aa": ["Off", "FXAA", "MSAA 2x", "MSAA 4x", "TAA", "SMAA", "MSAA 2x + SMAA", "MSAA 4x + SMAA"],
-	"grass": ["Off", "Sparse", "Dense"],
-	"wildlife": ["Off", "Some", "Plenty"],
-	"effects": ["Low", "Medium", "High"],
-	"mountain_clouds": ["Off", "Low", "Medium", "High", "Ultra"],
-	"water": ["Low", "Medium", "High", "Ultra"],
-	"fps_cap": ["Unlimited", "60", "120", "144", "240"],
-	"perf": ["Off", "FPS", "Compact", "Full breakdown"],
-	"ao_q": ["Low", "Medium", "High", "Ultra"],
-	"upscaler": ["Bilinear", "AMD FSR 1", "AMD FSR 2"],
-	"lod": ["Near", "Medium", "Far"],
-	"aniso": ["Off", "2x", "4x", "8x", "16x"],
-	"window": ["Windowed", "Borderless fullscreen", "Exclusive fullscreen"],
-	"look": ["Natural", "Cinematic", "Vivid", "Warm film", "Cold steel", "Bleached war film", "Black & white"],
-	"tonemap": ["AgX (filmic, default)", "ACES", "Filmic", "Reinhard"],
-	"mmb_mode": ["Turn and tilt", "Pan (grab the map)"],
-	"scroll_mode": ["Pan (grab the map)", "Zoom"],
-	"minimap_size": ["Small", "Medium", "Large"],
-	"light_shadows": ["Off", "Nearest 2", "Nearest 6"],
-	"motion_blur": ["Off", "Objects", "Objects + camera"],
-	"light_probes": ["Off", "Low", "High"],
-	"ssgi": ["Off", "Medium", "High"],
-}
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
 ## Colour grading looks: [brightness, contrast, saturation, tint]
 const LOOKS := [
@@ -98,6 +73,7 @@ var v := {
 	"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false,
 	"light_probes": 2,
 	"tutorial": TUTORIAL_NEW,
+	"trench_side": 0,  # the side Trench Assault was last played as (0 attacks)
 	# GraphicsTuner's state: whether the first battles still check the preset fits
 	"auto_graphics": 2,
 }
@@ -302,11 +278,6 @@ func _set_scale(vp: Viewport, sc: float) -> void:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_SPATIAL if metalfx() else Viewport.SCALING_3D_MODE_FSR
 	else:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-
-
-## The Upscaler setting's names, as this computer has them.
-func upscaler_labels() -> Array:
-	return ["Bilinear", "Apple MetalFX" if metalfx() else LABELS.upscaler[1], LABELS.upscaler[2]]
 
 
 ## Whether a Mac's own upscaler (Apple's MetalFX, spatial: made for its

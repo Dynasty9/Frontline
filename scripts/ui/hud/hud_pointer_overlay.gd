@@ -568,7 +568,6 @@ func _squad_card(sid: int, man: Soldier, at: Vector2) -> void:
 		elif s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.HIDDEN:
 			alive += 1
 			ammo += s.ammo_fraction()
-	var lost := mem.size() - alive - hurt
 	ammo = ammo / maxf(1.0, float(alive))
 	var st: Dictionary = hud.squad_state(sid, mem) if own else {}
 	var cs := Squad.callsign_of(team, sid) if own else "Enemy"
@@ -587,48 +586,70 @@ func _squad_card(sid: int, man: Soldier, at: Vector2) -> void:
 	if team >= 0:
 		UiKit.caps_at(self, Vector2(r.end.x - 12.0 - UiKit.caps_w(side, 10), y), side, 10, Defs.TEAM_COLORS[team].lightened(0.35))
 	y += 22.0
-	# strength: a pip per man, how many are fit to fight, and their nerve
-	x = x0 + UiKit.mono_at(self, Vector2(x0, y), "STR", 10, UiKit.FAINT) + 8.0
-	x += UiKit.pips(self, Vector2(x, y - 9.0), alive, hurt, lost) + 8.0
-	UiKit.mono_at(self, Vector2(x, y), "%d/%d" % [alive, mem.size()], 11, UiKit.TEXT if alive * 2 > mem.size() else UiKit.BAD)
+	_card_strength(r, y, mem.size(), alive, hurt, own, st)
+	y += 18.0
+	if own:
+		_card_supply(r, y, ammo, st)
+		y += 18.0
+		_card_told(r, y, st)
+		y += 18.0
+	if man != null:
+		_card_man(r, y, man, own)
+
+
+## Strength: a pip per man, how many are fit to fight, and their nerve.
+func _card_strength(r: Rect2, y: float, men: int, alive: int, hurt: int, own: bool, st: Dictionary) -> void:
+	var x0 := r.position.x + 12.0
+	var x := x0 + UiKit.mono_at(self, Vector2(x0, y), "STR", 10, UiKit.FAINT) + 8.0
+	x += UiKit.pips(self, Vector2(x, y - 9.0), alive, hurt, men - alive - hurt) + 8.0
+	UiKit.mono_at(self, Vector2(x, y), "%d/%d" % [alive, men], 11, UiKit.TEXT if alive * 2 > men else UiKit.BAD)
 	if own and int(st.get("morale", -1)) >= 0:
 		var mcol: Color = [UiKit.GOOD, UiKit.WARN, Color(1.0, 0.62, 0.35), UiKit.BAD][int(st.mstate)]
 		var mtxt: String = SquadBrain.STATE_NAMES[int(st.mstate)].to_upper()
 		UiKit.mono_at(self, Vector2(r.end.x - 12.0 - UiKit.mono_w(mtxt, 11), y), mtxt, 11, mcol)
 	elif not own:
 		UiKit.mono_at(self, Vector2(r.end.x - 12.0 - UiKit.mono_w("IN SIGHT", 10), y), "IN SIGHT", 10, UiKit.BAD)
-	y += 18.0
-	if own:
-		x = x0 + UiKit.mono_at(self, Vector2(x0, y), "AMMO", 10, UiKit.FAINT) + 8.0
-		UiKit.steps(self, Vector2(x, y - 9.0), ammo * 8.0, 8, UiKit.WARN if ammo < 0.3 else UiKit.INTEL, 5.0, 9.0)
-		var xo := String(st.get("xo", ""))
-		if xo != "":
-			var xt := "XO · " + String(Hud.INTENT_CODES.get(xo, xo.to_upper()))
-			UiKit.mono_at(self, Vector2(r.end.x - 12.0 - UiKit.mono_w(xt, 10), y), xt, 10, UiKit.ACCENT)
-		y += 18.0
-		# what it was told, and what it's doing about it
-		UiKit.rule(self, Vector2(x0, y - 11.5), Vector2(r.end.x - 12.0, y - 11.5))
-		var code := String(st.code)
-		while code.length() > 3 and UiKit.mono_w(code, 11) > r.size.x - 24.0:
-			code = code.substr(0, code.length() - 2)
-		var cc: Color = st.col
-		UiKit.mono_at(self, Vector2(x0, y + 3.0), code, 11, UiKit.ACCENT if cc == UiKit.DIM or cc == UiKit.TEXT else cc)
-		y += 18.0
-	if man != null:
-		var role := "SL" if (man.flags & Soldier.F_LEADER) != 0 else HudSelInfo._role(man)
-		var act := man.doing_text()
-		if man.life == Soldier.Life.DOWNED:
-			act = "Wounded"
-		var mx := x0 + UiKit.mono_at(self, Vector2(x0, y + 3.0), "›", 11, UiKit.FAINT) + 6.0
-		mx += UiKit.caps_at(self, Vector2(mx, y + 3.0), man.sname if own else String(man.udef.get("name", man.utype)), 12, UiKit.TEXT) + 8.0
-		mx += UiKit.mono_at(self, Vector2(mx, y + 3.0), role, 10, UiKit.FAINT) + 8.0
-		var hf := man.health_frac()
-		mx += UiKit.steps(self, Vector2(mx, y - 6.0), hf * 5.0, 5, UiKit.GOOD if hf > 0.5 else (UiKit.WARN if hf > 0.25 else UiKit.BAD), 4.0, 8.0) + 8.0
-		if act != "" and own:
-			var at2 := act.to_upper()
-			while at2.length() > 3 and UiKit.mono_w(at2, 10) > r.end.x - 12.0 - mx:
-				at2 = at2.substr(0, at2.length() - 2)
-			UiKit.mono_at(self, Vector2(mx, y + 3.0), at2, 10, Hud.CAT_COLORS.get(man.doing_cat(), UiKit.DIM))
+
+
+## How much ammunition is left, and the XO's task if it has one.
+func _card_supply(r: Rect2, y: float, ammo: float, st: Dictionary) -> void:
+	var x0 := r.position.x + 12.0
+	var x := x0 + UiKit.mono_at(self, Vector2(x0, y), "AMMO", 10, UiKit.FAINT) + 8.0
+	UiKit.steps(self, Vector2(x, y - 9.0), ammo * 8.0, 8, UiKit.WARN if ammo < 0.3 else UiKit.INTEL, 5.0, 9.0)
+	var xo := String(st.get("xo", ""))
+	if xo != "":
+		var xt := "XO · " + String(Hud.INTENT_CODES.get(xo, xo.to_upper()))
+		UiKit.mono_at(self, Vector2(r.end.x - 12.0 - UiKit.mono_w(xt, 10), y), xt, 10, UiKit.ACCENT)
+
+
+## What it was told, and what it's doing about it.
+func _card_told(r: Rect2, y: float, st: Dictionary) -> void:
+	var x0 := r.position.x + 12.0
+	UiKit.rule(self, Vector2(x0, y - 11.5), Vector2(r.end.x - 12.0, y - 11.5))
+	var code := String(st.code)
+	while code.length() > 3 and UiKit.mono_w(code, 11) > r.size.x - 24.0:
+		code = code.substr(0, code.length() - 2)
+	var cc: Color = st.col
+	UiKit.mono_at(self, Vector2(x0, y + 3.0), code, 11, UiKit.ACCENT if cc == UiKit.DIM or cc == UiKit.TEXT else cc)
+
+
+## The man under the cursor: name, role, health and what he's doing.
+func _card_man(r: Rect2, y: float, man: Soldier, own: bool) -> void:
+	var x0 := r.position.x + 12.0
+	var role := "SL" if (man.flags & Soldier.F_LEADER) != 0 else HudSelInfo._role(man)
+	var act := man.doing_text()
+	if man.life == Soldier.Life.DOWNED:
+		act = "Wounded"
+	var mx := x0 + UiKit.mono_at(self, Vector2(x0, y + 3.0), "›", 11, UiKit.FAINT) + 6.0
+	mx += UiKit.caps_at(self, Vector2(mx, y + 3.0), man.sname if own else String(man.udef.get("name", man.utype)), 12, UiKit.TEXT) + 8.0
+	mx += UiKit.mono_at(self, Vector2(mx, y + 3.0), role, 10, UiKit.FAINT) + 8.0
+	var hf := man.health_frac()
+	mx += UiKit.steps(self, Vector2(mx, y - 6.0), hf * 5.0, 5, UiKit.GOOD if hf > 0.5 else (UiKit.WARN if hf > 0.25 else UiKit.BAD), 4.0, 8.0) + 8.0
+	if act != "" and own:
+		var at2 := act.to_upper()
+		while at2.length() > 3 and UiKit.mono_w(at2, 10) > r.end.x - 12.0 - mx:
+			at2 = at2.substr(0, at2.length() - 2)
+		UiKit.mono_at(self, Vector2(mx, y + 3.0), at2, 10, Hud.CAT_COLORS.get(man.doing_cat(), UiKit.DIM))
 
 
 ## A hover card's ground: ink with corner ticks (docs/UI.md, Panels).

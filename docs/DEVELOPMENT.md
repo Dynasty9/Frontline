@@ -118,6 +118,7 @@ pause/resume, ownership after reconnect, and process cleanup.
 `tests/unit/client_loading.gd` covers updates arriving before entity construction;
 `tests/unit/map_placement.gd` compares indexed placement with exhaustive overlap checks.
 `tests/unit/snapshot_index.gd` verifies bounded scenery refresh and initial-state privacy.
+`tests/unit/snapshot_wire.gd` checks what the host sends of each kind of entity against what a player's copy reads.
 `tests/unit/terrain_cover.gd` compares bounded cover changes with exhaustive recomputation.
 `tests/unit/soldier_batch.gd` checks spatial batching and generated mesh LOD; run it rendered as well to verify GPU transform buffers.
 `tests/unit/terrain_updates.gd` checks texture/collision seams and mesh boundaries;
@@ -238,6 +239,7 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`game/bots/bot_api.gd`](../scripts/game/bots/bot_api.gd) | Commands from external programs during a live battle |
 | [`game/bots/bot_view.gd`](../scripts/game/bots/bot_view.gd) | The battle information and orders available to a bot |
 | [`game/player/commander_body.gd`](../scripts/game/player/commander_body.gd) | Commander movement and rifle controls. See `commander_view.gd` for the camera, `pilot.gd` for leaving an aircraft and `game/combat/paradrop.gd` for the descent |
+| [`game/player/gunplay.gd`](../scripts/game/player/gunplay.gd) | How the rifle handles in the player's hands: rate of fire, aim time, recoil, hip-fire spread and what a round hits |
 | [`game/player/director.gd`](../scripts/game/player/director.gd) | Observer camera and time controls |
 | [`game/player/co_command.gd`](../scripts/game/player/co_command.gd) | Team-only sharing of views, cursors, selections, pings, sketches and planned orders |
 | [`game/rendering/bevel_mesh.gd`](../scripts/game/rendering/bevel_mesh.gd) | Chamfered boxes for models built from parts |
@@ -270,13 +272,23 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`ui/menu/topo_survey.gd`](../scripts/ui/menu/topo_survey.gd) | CPU sampling of the same map for contour and summit labels |
 
 Networking is server-authoritative. Clients send command dictionaries (`World.send_cmd`). The host simulates at 30 Hz and
-sends compact per-entity snapshots at 15 Hz (length-prefixed records chunked into roughly 1.1 KB unreliable packets), reliable
+sends snapshots at 15 Hz in unreliable packets of roughly 1.1 KB, reliable
 spawn/despawn/property events, and batched effect events. Clients interpolate. Team-only messages are only sent
 to that team. Human command authority is team-based, not recruitment ownership: the host resolves the sender
 from the RPC and filters every requested squad, vehicle and individual soldier against that sender's team.
 Strategic AI commanders keep their allocation; an explicit human order hands an AI unit into the shared human
 force through the existing replicated owner properties. `tests/allied-commands.test.mjs` checks selection,
 AI handoff and rejected enemy/observer commands both locally and through an ENet host/client pair.
+
+A snapshot holds only what changed. Every entity has a whole record of a fixed layout (its `write_state`), cut into
+parts (`LAYOUTS` in `native/src/snapshot.rs`: change one and change the other). The host remembers what each side was
+last told and sends the parts that differ, twice more in the next two snapshots in case a packet is lost, and every
+record whole every 2 s (a building that has changed, every 4 s). Each part is its value, never a difference, so
+whatever arrives is right. Places go out to 1/256 m. A man's record is written natively from his row
+(`SoldierBody.wire_state`), so a field added to `Soldier.write_state` needs its copy there too;
+`tests/unit/snapshot_wire.gd` compares the two, and plays a lossy line. The player's copy puts whole records together
+again (`SnapshotReader`) for `read_state`. Recorded battles keep whole records (`Replication.build_snapshot`,
+`World.take_whole_snapshot`).
 
 Models are built in script from parts (boxes, cylinders, lofted hulls) and merged (`Mats.merge_static`) into a mesh
 per material, each part's tint carried as vertex colour. A model merged whole puts its parts straight into the
@@ -305,7 +317,9 @@ python tools/launch.py sim -- --scenario=stress --units=500 --stress-mode=combat
 The report includes per-tick median, p95, p99 and maximum, mean system costs, and land-path query
 counts, total time, maximum time and full-grid search count. Path time is nested inside
 the calling system's time; do not add it to the total. Headless FPS is zero because no
-frames are rendered. The overlay's game-logic bar is time per rendered frame, which can
+frames are rendered. With nobody connected no snapshots are written, so they cost nothing in the report: add
+`--perf-snapshots` to write one side's all the same (`snapshots` in `systems_total_ms`, and their number and mean
+size under `snapshots`). The overlay's game-logic bar is time per rendered frame, which can
 contain several simulation ticks; its system table is time per tick.
 
 `--gpu-bench[=out.json]` prices graphics settings in a stationary scene on the graphics card. Windowed (it reads the renderer's
@@ -651,7 +665,7 @@ cheapest that can show what you're checking:
 
 | kind | where | what it costs | for |
 | --- | --- | --- | --- |
-| unit test | `tests/unit/*.gd` | milliseconds: all of them run in one Godot | logic on its own classes: a `World` with no map, an `HNav` on a small grid, a flight model, a builder |
+| unit test | `tests/unit/*.gd` | milliseconds: hundreds of them run in one Godot | logic on its own classes: a `World` with no map, an `HNav` on a small grid, a flight model, a builder |
 | scene | a row in `tests/scenes-*.test.mjs` | a Godot of its own | what needs a loaded scenario, rendering, a server process or the real `main.gd` |
 | test-port test | `tests/*.test.mjs` | a game per file, a load per test | orders given as a commander would, and what the battle does with them |
 
@@ -664,8 +678,9 @@ file starts warns when it isn't loaded. CI runs everything in `tests/` and nothi
 starting its longest file first (`node run.mjs --shard=1/4` runs one quarter, `node run.mjs --plan=4` shows the split). A file
 that runs past four times its usual time (or five minutes) is taken to have hung: it's stopped, games and all, and
 its output so far printed under `TIMED OUT`, so the log names it; every two minutes a line says what's still running.
-When a file grows by a lot, or a new one arrives (counted as a middling one until then), refresh the times on a quiet
-machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a time, as on CI's four cores).
+When a file grows by a lot, or new ones arrive (each counted as a middling one until then), refresh the times from CI's
+own runs: `python3 .github/scripts/test_times.py` writes each file's median over the last passing runs on `main` (it needs
+`gh`, signed in). The times decide how long CI takes: with stale ones, one shard runs long after the others are done.
 
 Programs command sides of an ordinary battle through the game's bot API ([AI_BENCHMARK.md](AI_BENCHMARK.md)):
 `--aivai --bot-api=0 --bot-sides=0,1` opens a local socket (`BOTAPI listening 127.0.0.1:PORT`) on a battle that
@@ -696,21 +711,21 @@ func test_despawn_leaves_the_index() -> void:
 	w.free()
 ```
 
-`scripts/test/unit_runner.tscn` runs every one in a single Godot, each on a fresh instance of its file added to the
+`scripts/test/unit_runner.tscn` runs them many to a Godot, each on a fresh instance of its file added to the
 tree, so a test may add children and await frames. A test fails on any error while it runs: a failed `check`, `eq` or
 `near` (which name the test's own line, and carry on, so one run reports every check that failed), a failed `assert`,
 a `push_error`, or a script error. After each test the runner frees what it left at the root, resets
 `Engine.time_scale`, and puts back every global class's small static settings it changed (`MapDims`, `Nav.N`,
-`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own. The
-slow few files (`SLOW` in `tests/lib/unit.mjs`: every vehicle's materials, every gun's crew...) run in a second Godot,
-`tests/unit-slow.test.mjs`, beside the rest; a file that grows slow joins them (`--skip=` keeps it out of the first).
-Both run with the renderer on the main thread (`--render-thread safe`): headless, Godot's stand-in renderer keeps its
+`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own. It runs
+half the files, and `tests/unit-half.test.mjs` the other half in a Godot beside it (`HALVES` in `tests/lib/unit.mjs` deals
+them out by name). The slow few (`SLOW`: every vehicle's materials, every gun's crew...) run in a third,
+`tests/unit-slow.test.mjs`; a file that grows slow joins them. All three run with the renderer on the main thread (`--render-thread safe`): headless, Godot's stand-in renderer keeps its
 meshes in lists that two threads can't share, and with a render thread a test now and then lost a mesh or crashed.
-That turns building in slices off, so the files that check it (`SLICED`) run in a third Godot with the render thread
+That turns building in slices off, so the files that check it (`SLICED`) run in a fourth Godot with the render thread
 on, `tests/unit-sliced.test.mjs`:
 
 ```
-cd tests && node --test unit.test.mjs unit-slow.test.mjs unit-sliced.test.mjs   # all of them
+cd tests && node --test unit.test.mjs unit-half.test.mjs unit-slow.test.mjs unit-sliced.test.mjs   # all of them
 FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named (slow or not; SLICED: unit-sliced.test.mjs)
 FL_UNIT_GREP=corridor node --test unit.test.mjs         # the tests whose names have that in them
 godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=landform --grep=crater   # (straight)

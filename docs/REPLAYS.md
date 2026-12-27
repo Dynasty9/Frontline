@@ -45,11 +45,11 @@ ticks to a step diverge), each as long as when it was played, every input given
 at the start of the tick after the one it came in. Headless with `--fixed-fps 30`
 that's as fast as the computer goes: a small battle about ten times real time.
 `--check-replay=FOLDER` compares every soldier and vehicle with the battle's
-observer recording at each checkpoint; `tests/replay-orders.test.mjs` plays a
+observer recording at each checkpoint; `tests/replay-orders*.test.mjs` play a
 single-player and two hosted battles (in the host's game, and relayed from a
 process of its own as the menu hosts) as a person would (`scripts/test/orders_test.gd`:
 orders, a ping, speed changes, a commander and a tank driven by hand, a dropped
-connection) and expects them the same at every checkpoint.
+connection) and expect them the same at every checkpoint.
 
 **Fingerprints.** Every 60 ticks (2 s) the orders hold `@sum`, the battle's
 `BattleOrders.fingerprint` as played: an MD5 over every live soldier's and
