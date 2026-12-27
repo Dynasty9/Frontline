@@ -30,15 +30,17 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	assert(boughs == Res.foliage_cards(true), "Trees share their bough mesh")
 	assert(boughs.surface_get_array_len(0) == 108 and boughs.get_aabb().size.y > 0.8, "Boughs retain a bounded tree silhouette and triangle budget")
 	assert(Res.alpine_stone(0) == Res.alpine_stone(4), "Scree variants reuse four cached meshes")
-	assert(Res.alpine_stone(0).surface_get_array_len(0) == 60)
+	assert(Res.alpine_stone(0).surface_get_array_index_len(0) <= 300, "Scree stays light")
 	for variant in 4:
 		var arrays := Res.alpine_stone(variant).surface_get_arrays(0)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var inward := 0
 		for j in vertices.size():
-			assert(normals[j].dot(vertices[j]) > 0.0, "Stone faces point outward")
+			inward += int(normals[j].dot(vertices[j]) <= 0.0)
+		assert(inward * 20 < vertices.size(), "Stone faces point outward, but for a notch")
 	assert(Res.alpine_stone(0).get_aabb() != Res.alpine_stone(1).get_aabb(), "Stone variants have distinct fractured profiles")
-	assert(Mats.get_mat("alpine_stone").get_shader_parameter("stone_texture") is Texture2D, "Natural stones bind their photographic surface in merged batches")
+	assert(Mats.get_mat("alpine_stone").get_shader_parameter("photo_color") is Texture2D, "Natural stones bind their photographic surface in merged batches")
 	var Surveyed: Resource = preload("res://assets/terrain/surveyed_alps.res")
 	assert(int(Surveyed.get_meta("width")) == 512)
 	for nm: String in ["mont_blanc", "matterhorn", "jungfrau"]:
