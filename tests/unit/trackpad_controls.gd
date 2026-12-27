@@ -85,6 +85,20 @@ func test_back_backs_out_one_thing_at_a_time() -> void:
 	world.free()
 
 
+func test_the_commander_drops_where_the_next_click_lands() -> void:
+	var world := _world()
+	var inp := world.input
+	inp.aim_drop()
+	check(inp.ability == "drop", "The button waits for a click")
+	inp.aim_drop()
+	check(inp.ability == "", "Pressed again it's put away")
+	inp.ability = "drop"
+	PlayerOrders.use_ability_at(inp, Vector3(12, 0, -7), Vector3.INF)
+	check(world.commands.size() == 1 and world.commands[0] == {"t": "drop", "pos": Vector3(12, 0, -7)}, "The click sends him down there")
+	check(inp.ability == "", "and the order is spent")
+	world.free()
+
+
 func test_two_fingers_drive_and_a_hard_pinch_hands_back() -> void:
 	var pad := TrackpadStick.new()
 	pad.slide(Vector2(0, 20))

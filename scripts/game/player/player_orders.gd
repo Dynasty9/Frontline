@@ -204,6 +204,13 @@ static func use_ability_at(pi: PlayerInput, gp: Vector3, to: Vector3) -> void:
 		Sfx.ui("click")
 		pi.ability = ""
 		return
+	if pi.ability == "drop":
+		# his commander, by parachute (see Pilot.drop)
+		pi.world.send_cmd({"t": "drop", "pos": gp})
+		pi._marker(gp, Color(0.85, 0.85, 0.85))
+		Sfx.ui("click")
+		pi.ability = ""
+		return
 	var round_kind := pi.ability.get_slice("_", 1)  # he, smoke or illum
 	var fm := fm_command(pi, gp, to)
 	match pi.ability:

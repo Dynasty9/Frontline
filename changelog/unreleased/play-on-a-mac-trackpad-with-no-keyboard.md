@@ -14,8 +14,10 @@ kind = "new"
     selection, right-clicks send men running; two fingers turn a building you're placing or set
     a fire mission's rounds. With Option lit, a click on one of your men picks him out alone, a click on the
     ground pings it for your side, and a right-drag draws on the map.
-  - **Follow** keeps the selection in view (while you place a building it turns it 90° instead), and the last
-    three open the order of battle, the research tree and the controls.
+  - **Follow** keeps the selection in view (while you place a building it turns it 90° instead).
+  - **Drop your commander**, then click where he should come down.
+  - The last two open the order of battle and the research tree. The controls are in the menu.
+- **Take controls** on a vehicle's orders puts you in its seat, with or without a trackpad.
 - **Control groups** show as chips beside them: click one to select it, click it again to go there, click with
   two fingers to make it what's selected now (or, with nothing selected, to forget it), and **+** makes the
   selection the next free group. The number keys still work as before.

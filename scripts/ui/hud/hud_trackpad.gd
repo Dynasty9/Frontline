@@ -11,16 +11,17 @@ extends Control
 
 const S := 30.0
 const GAP := 4.0
+## Eight at most: a taller column runs up into the fire support above the minimap.
 ## [id, tooltip, icon]. "follow" turns into "turn" while a building is being placed.
 const ITEMS := [
-	["back", "Back / menu  (Esc)\nCancels the order or building you're placing, then lets go of the selection; with nothing left, opens the menu.", "back"],
+	["back", "Back / menu  (Esc)\nCancels the order or building you're placing, then lets go of the selection; with nothing left, opens the menu (settings, controls, field manual).", "back"],
 	["view", "View dial\nDrag up, down or sideways to tilt and turn the camera; click to square the view up.", "view"],
 	["shift", "Add  (Shift)\nWhile lit, clicks add to the selection and men sent somewhere run, as with Shift held. Two fingers turn a building being placed, or set a fire mission's rounds.", "shift"],
 	["alt", "One man and pings  (Option)\nWhile lit, a click on one of your men picks him out alone, a click on the ground pings it for your side, and a right-drag draws on the map.", "alt"],
 	["follow", "Follow the selection\nThe camera keeps the selected units in view until you pan away.", "follow"],
+	["drop", "Drop your commander\nThen click the ground where he comes down by parachute, and fight on foot. With him on the field already, the click puts you back in him.", "drop"],
 	["orbat", "Order of battle\nEvery squad and vehicle on your side, and what each is doing.", "orbat"],
 	["doctrine", "Doctrine tree\nResearch: what each step costs, needs and unlocks.", "doctrine"],
-	["help", "Controls\nEvery key and click, and the trackpad's gestures.", "help"],
 ]
 const TURN_TIP := "Turn the building 90°\nTwo fingers with Add lit turn it 45° at a time."
 
@@ -125,12 +126,13 @@ func press(id: String) -> void:
 				inp.place_yaw += PI * 0.5
 			elif hud.world.cam != null:
 				hud.world.cam.toggle_follow()
+		"drop":
+			if inp != null:
+				inp.aim_drop()
 		"orbat":
 			hud.toggle_orbat()
 		"doctrine":
 			hud.toggle_doctrine()
-		"help":
-			hud.toggle_help()
 	Sfx.ui("click")
 
 
@@ -149,12 +151,12 @@ func _lit(id: String) -> bool:
 			return inp != null and inp.alt_latch
 		"follow":
 			return hud.world.cam != null and hud.world.cam.follow and not _placing()
+		"drop":
+			return inp != null and inp.ability == "drop"
 		"orbat":
 			return hud.orbat != null and hud.orbat.visible
 		"doctrine":
 			return hud.doctrine != null and hud.doctrine.visible
-		"help":
-			return hud.help_panel != null and hud.help_panel.visible
 		"view":
 			return _dial
 	return false
@@ -207,6 +209,13 @@ func _icon(kind: String, c: Vector2, col: Color) -> void:
 			# a quarter turn
 			draw_arc(c, 7.0, -PI * 0.5, PI, 18, col, 1.5, true)
 			MapSymbols.poly(self, PackedVector2Array([c + Vector2(-7, -4), c + Vector2(-11, 2), c + Vector2(-3, 2)]), col)
+		"drop":
+			# a parachute and its lines
+			draw_arc(c + Vector2(0, -1), 8.0, PI, TAU, 16, col, 1.5, true)
+			draw_line(c + Vector2(-8, -1), c + Vector2(8, -1), col, 1.4)
+			draw_line(c + Vector2(-8, -1), c + Vector2(0, 8), col, 1.2, true)
+			draw_line(c + Vector2(8, -1), c + Vector2(0, 8), col, 1.2, true)
+			draw_circle(c + Vector2(0, 8), 2.0, col)
 		"orbat":
 			for k in 3:
 				var y := c.y - 6.0 + k * 6.0
@@ -219,6 +228,3 @@ func _icon(kind: String, c: Vector2, col: Color) -> void:
 			draw_line(c + Vector2(0, -1), c + Vector2(6, -7), col, 1.4, true)
 			for p: Vector2 in [c + Vector2(-6, -7), c + Vector2(6, -7), c + Vector2(0, 8)]:
 				draw_circle(p, 2.0, col)
-		"help":
-			draw_arc(c, 8.5, 0, TAU, 24, col, 1.3, true)
-			UiKit.text(self, c + Vector2(-3.5, 5), "?", 13, col, 700)

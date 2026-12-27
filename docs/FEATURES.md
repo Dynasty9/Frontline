@@ -1628,7 +1628,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   adds a column beside the map layers (`hud_trackpad.gd`) for what only keys did: Back (Esc: cancel, deselect, then
   the menu), a view dial (drag to turn and tilt, click to square up), Shift and Option latched on until clicked
   off (every click reads as if they were held: add to the selection, run, pick out one man, ping, draw),
-  Follow (Turn the building while placing), the order of battle, the doctrine tree and the controls. The control
+  Follow (Turn the building while placing), Drop your commander (then a click where he comes down), the order of
+  battle and the doctrine tree. One vehicle picked out has Take controls on its orders card. The control
   groups get a strip of chips (`hud_groups.gd`): click selects, twice goes there, a two-finger click sets it, +
   makes the selection the next free group. At a vehicle's controls or on foot (`TrackpadStick`), two fingers slid
   up open a throttle that stays open (a telegraph, not a held key) until slid back through the stop, slid sideways

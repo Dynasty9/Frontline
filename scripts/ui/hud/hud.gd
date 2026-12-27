@@ -1502,8 +1502,9 @@ func _fit_card_columns() -> void:
 		card.columns = cols
 
 
-## The control-group chips: with the trackpad tools, bottom left beside them,
-## lifted over the selection panel when that's up.
+## The control-group chips: with the trackpad tools, beside the head of their
+## column, clear of the selection panel, so a chip stays under the pointer when
+## its group comes up and a second click lands on it too.
 func _place_groups() -> void:
 	var want := trackpad_ui.visible and world.local_team >= 0 and world.input != null \
 			and (not world.input.groups.is_empty() or world.input.has_units())
@@ -1512,7 +1513,7 @@ func _place_groups() -> void:
 		return
 	var w := groups_ui.want_w()
 	var x := minimap_right() + 10.0
-	var bottom := root.size.y - 14.0
+	var bottom := trackpad_ui.position.y + HudGroups.H
 	if sel_panel.visible:
 		bottom = minf(bottom, sel_panel.position.y - 6.0)
 	groups_ui.position = Vector2(x, bottom - HudGroups.H)
@@ -1797,6 +1798,8 @@ func mode_text() -> String:
 				return "Left-click to throw a grenade"
 			"smoke":
 				return "Left-click to throw smoke"
+			"drop":
+				return "Your commander: click where he comes down by parachute  -  right-click cancels"
 			"mortar_he", "pit_he":
 				return "Left-click: mortar fire mission (HE)"
 			"arty_he":

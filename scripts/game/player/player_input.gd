@@ -371,6 +371,27 @@ func escape() -> void:
 		world.hud.toggle_menu()
 
 
+## Into the seat of the one vehicle picked out (see Pilot): its key, or the
+## orders card's button.
+func take_controls() -> void:
+	var seat: Variant = world.entities.get(int(sel_vehicles[0])) if sel_vehicles.size() == 1 and sel_squads.is_empty() else null
+	if seat is Vehicle and can_command() and seat.team == world.local_team:
+		world.pilot.request(seat)
+		Sfx.ui("click")
+	elif world.hud:
+		world.hud.flash("Select one of your vehicles to take its controls")
+
+
+## The trackpad tools' stand-in for the key that drops his commander at the
+## cursor: the next click on the ground is where he comes down. Again puts the
+## order away.
+func aim_drop() -> void:
+	var on := ability != "drop"
+	cancel_modes()
+	if on and can_command():
+		ability = "drop"
+
+
 ## Ctrl+number sets a group, a number picks it (twice quickly: the camera goes
 ## to it), and the saved views: true if ACT was one of those.
 func _group_key(act: String) -> bool:
@@ -458,13 +479,7 @@ func _order_key(act: String) -> bool:
 				cancel_modes()
 				order_mode = "rope"
 		"pilot_enter":
-			# into the seat of the one vehicle picked out (see Pilot)
-			var seat: Variant = world.entities.get(int(sel_vehicles[0])) if sel_vehicles.size() == 1 and sel_squads.is_empty() else null
-			if seat is Vehicle and can_command() and seat.team == world.local_team:
-				world.pilot.request(seat)
-				Sfx.ui("click")
-			elif world.hud:
-				world.hud.flash("Select one of your vehicles to take its controls")
+			take_controls()
 		"commander_drop":
 			# his commander, by parachute onto the ground under the cursor, or
 			# back into the one he has on the field (see Pilot.drop)

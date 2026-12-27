@@ -9,6 +9,7 @@ const ABILITY_LABELS := {
 	"mortar_smoke": "Mortar smoke", "pit_smoke": "Mortar smoke",
 	"mortar_illum": "Mortar illum", "pit_illum": "Mortar illum",
 	"arty_he": "Artillery salvo",
+	"drop": "Drop your commander",
 }
 ## What the cover preview's ground readout leads with for a pending order mode.
 const ORDER_MODE_LABELS := {"assault": "Attack-move · ", "defend": "Defend · ", "rope": "Fast-rope · "}
