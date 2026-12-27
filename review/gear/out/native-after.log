@@ -1,5 +1,5 @@
 info: component rust-std for target x86_64-apple-darwin is up to date
-    Finished `release` profile [optimized] target(s) in 0.01s
+    Finished `release` profile [optimized] target(s) in 0.02s
 info: component rust-std is up to date
     Finished `release` profile [optimized] target(s) in 0.01s
 Staged /Users/alex/fl-scans/game/bin/native/libfrontline_sim.dylib

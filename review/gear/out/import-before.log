@@ -1,4 +1,5 @@
-machine_queue: Frontline import before: waiting for CPU: 80 % of the CPU is taken by launch.py film --mission=easting --nohud --set=edge_pan:false --cam-path=0,60,40,60,-7,-1.9;20.05,60,40,60,-7,-1.9;20.10,60,40,60,-7,-1 (50 %), fl-voices speak 0/2 (15 %), fl-voices speak 1/2 (15 %); all jobs together get 80 % at most
+machine_queue: Frontline import before: waiting for CPU: 80 % of the CPU is taken by launch.py film --mission=bridgehead --play --seed=3 --take-at=20 --take-frames=build/trackpad-frames (50 %), fl-voices speak 1/2 (15 %), fl-voices speak 0/2 (15 %); all jobs together get 80 % at most
+machine_queue: Frontline import before: waiting for CPU: 80 % of the CPU is taken by launch.py film --mission=bridgehead --play --seed=3 --take-at=20 --take-frames=build/trackpad-frames (50 %), fl-voices speak 1/2 (15 %), fl-voices speak 0/2 (15 %); all jobs together get 80 % at most
 machine_queue: build slot free, starting Frontline import before
 Initialize godot-rust (API v4.6.stable.official, runtime v4.8.stable.official, safeguards balanced)
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
