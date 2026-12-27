@@ -37,9 +37,12 @@ func _ready() -> void:
 func _take() -> void:
 	var args: Dictionary = game.get("args")
 	_shots = String(args.get("take-frames", ""))
-	while game.get("world") == null or (game.get("world") as World).time < float(args.get("take-at", 20.0)):
+	while game.get("world") == null or (game.get("world") as World).time < 1.0:
 		await get_tree().process_frame
 	world = game.get("world")
+	_to_the_road(_vehicle())
+	while world.time < float(args.get("take-at", 20.0)):
+		await get_tree().process_frame
 	if world.director:
 		world.director.active = false
 	var layer := CanvasLayer.new()
@@ -52,18 +55,20 @@ func _take() -> void:
 	layer.add_child(glass)
 
 	var tank := _vehicle()
+	if tank:
+		print("STAGED at ", tank.position, " yaw ", tank.rotation.y, ", ", _road_ahead, " m of open road ahead")
 	if world.input == null or tank == null:
 		push_error("The take needs a commander (--play, not headless) with a vehicle of his own")
 		get_tree().quit(1)
 		return
 	var men := _squad_by(tank.position)
 	world.input.clear_selection()
-	world.cam.focus((tank.position + men) * 0.5)
+	world.cam.focus(tank.position.lerp(men, 0.3))  # (nearer her: the order cards fill the bottom of the screen)
 	world.cam.dist = 62.0
 	world.cam.target_dist = 62.0
 	await _wait(0.5)
 	print("TAKE from ", Engine.get_frames_drawn())
-	await _wait(0.3)
+	await _wait(0.2)
 	await _shot("map")
 
 	# a box round the squad, and "+" makes it group 1
@@ -107,7 +112,7 @@ func _take() -> void:
 	# two fingers up: the throttle opens and stays; sideways: she turns
 	await _slide(Vector2(0, 34.0), 0.6)
 	await _wait(0.6)
-	await _slide(Vector2(-22.0, 0), 0.9)
+	await _slide(Vector2(6.0, 0), 0.9)
 	await _shot("drive")
 	await _wait(0.4)
 
@@ -138,7 +143,7 @@ func _take() -> void:
 	await _press()
 	await _shot("picked")
 	await _to(get_viewport().get_visible_rect().size * Vector2(0.62, 0.32), 0.7)
-	await _wait(0.9)
+	await _wait(0.6)
 	await _shot("back")
 	print("TAKE to ", Engine.get_frames_drawn())
 	get_tree().quit()
@@ -155,20 +160,81 @@ func _vehicle() -> Vehicle:
 	return best
 
 
-## The middle of the squad of ours nearest `p`.
+## Before the take: `v` ordered to the nearest stretch of road with a clear
+## run ahead, facing along it, so that she has somewhere to be driven.
+func _to_the_road(v: Vehicle) -> void:
+	if v == null:
+		return
+	var best := INF
+	var spot := Vector3.ZERO
+	var along := Vector3.ZERO
+	for poly: PackedVector3Array in world.roads[2]:
+		for i in poly.size():
+			var far := Defs.flat(poly[i] - v.position).length()
+			if far > 60.0 or far >= best:
+				continue
+			for dir: int in [1, -1]:
+				# (the road bends a little everywhere: ahead is where it is RUN metres on)
+				var j := i
+				while j >= 0 and j < poly.size() and Defs.flat(poly[j] - poly[i]).length() < RUN:
+					j += dir
+				if j < 0 or j >= poly.size():
+					continue
+				var way := Defs.flat(poly[j] - poly[i]).normalized()
+				if _clear(poly[i], way, poly):
+					best = far
+					spot = poly[i]
+					along = way
+	if best == INF:
+		push_error("No clear stretch of road near the vehicle")
+		return
+	_road_ahead = RUN
+	world.send_cmd({"t": "move", "squads": [], "vehicles": [v.eid], "pos": spot, "face": along, "faced": true, "mode": 0})
+
+
+const RUN := 36.0  # metres of straight, empty road wanted ahead of the vehicle
+var _road_ahead := 0.0
+
+
+## Whether the road `poly` runs on from `p` along `way` for RUN metres with
+## nothing standing on it.
+func _clear(p: Vector3, way: Vector3, poly: PackedVector3Array) -> bool:
+	for k in range(0, int(RUN) + 1, 4):
+		var q := p + way * float(k)
+		var off := INF
+		for i in poly.size() - 1:
+			var on := Geometry3D.get_closest_point_to_segment(q, poly[i], poly[i + 1])
+			off = minf(off, Defs.flat(on - q).length())
+		if off > 3.0 or not world.structures_near(q, 3.5).is_empty():
+			return false
+		for d: Array in world.decor:
+			if not String(d[0]) in ["road_gravel", "road_marker", "wire"] and Defs.flat((d[1] as Vector3) - q).length() < 3.0:
+				return false
+	return true
+
+
+## The middle of a squad of ours near `p` that stands well clear of the others,
+## so that a box drawn round it holds it alone.
 func _squad_by(p: Vector3) -> Vector3:
-	var near: Soldier = null
+	var sum := {}
+	var men := {}
 	for s: Soldier in world.soldiers:
 		if s.team == world.local_team and s.sid != 0 and s.life == Soldier.Life.ALIVE and s.riding == null:
-			if near == null or s.position.distance_to(p) < near.position.distance_to(p):
-				near = s
-	var sum := Vector3.ZERO
-	var n := 0
-	for s: Soldier in world.soldiers:
-		if s.sid == near.sid and s.life == Soldier.Life.ALIVE:
-			sum += s.position
-			n += 1
-	return sum / float(n)
+			sum[s.sid] = (sum.get(s.sid, Vector3.ZERO) as Vector3) + s.position
+			men[s.sid] = int(men.get(s.sid, 0)) + 1
+	var best := Vector3.ZERO
+	var best_score := -INF
+	for sid: int in sum:
+		var mid: Vector3 = sum[sid] / float(men[sid])
+		var room := 14.0
+		for other: int in sum:
+			if other != sid:
+				room = minf(room, mid.distance_to(sum[other] / float(men[other])))
+		var score := room * 4.0 - mid.distance_to(p) + minf(float(men[sid]), 4.0) * 3.0
+		if score > best_score:
+			best_score = score
+			best = mid
+	return best
 
 
 func _on_screen(p: Vector3) -> Vector2:
