@@ -4,7 +4,8 @@
     python tools/voices/cut.py build/voices              # every session there
     python tools/voices/cut.py build/voices --report     # and list the poorest
 
-Reads sessions.json (lines.py) and session_NNN.mp3, finds each line by forced
+Reads sessions.json (lines.py) and session_NNN.mp3, and the takes speak.py made
+(spoken/, used over any other take of the line), finds each line by forced
 alignment against the words it should hold, and writes assets/audio/voice/:
 one Ogg Vorbis file per voice, its lines one after another with silence between,
 and voices.json, where each line is in it. A line the recording got wrong (its
