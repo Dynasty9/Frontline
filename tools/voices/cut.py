@@ -26,7 +26,7 @@ import soundfile
 import torch
 import torchaudio
 from faster_whisper import WhisperModel
-from scipy.signal import butter, sosfilt
+from scipy.signal import butter, lfilter, sosfilt
 
 from lines import ORDER_REPLIES, SPEAKERS, plain
 
@@ -215,6 +215,23 @@ def hurry(clip):
     return np.concatenate(out) if out else clip
 
 
+def whispered(clip):
+    """The same words on breath alone: the mouth's shapes kept, the voice taken out of them. (speak.py can't whisper.)"""
+    size, hop = 600, 150
+    noise = np.random.default_rng(1).normal(size=len(clip) + size)
+    window = np.hanning(size)
+    out = np.zeros(len(clip) + size)
+    clip = np.append(clip[:1], clip[1:] - 0.9 * clip[:-1])  # (a whisper has none of the voice's low end)
+    for i in range(0, len(clip) - size, hop):
+        frame = clip[i:i + size] * window
+        power = np.sqrt(np.mean(frame ** 2))
+        if power < 1e-5:
+            continue
+        breath = lfilter([1.0], librosa.lpc(frame + 1e-6 * noise[:size], order=22), noise[i:i + size]) * window
+        out[i:i + size] += breath * power / (np.sqrt(np.mean(breath ** 2)) + 1e-9)
+    return out[:len(clip)]
+
+
 def pushed(clip):
     """A shout as a microphone near it takes it: no booth's low end, the peaks flattened."""
     clip = sosfilt(butter(2, 120, "hp", fs=RATE, output="sos"), clip)
@@ -297,12 +314,33 @@ def main():
     for bank in banks.values():
         for key in [k for k in bank if k.startswith("#set:")]:
             del bank[key]
+    spoken_here(src, banks)
     script = json.loads((src / "script.json").read_text(encoding="utf-8"))
     write(banks, script, carry_over(banks, script))
     print("%d lines left out" % len({(p[2], p[3]) for p in poor}))
     if "--report" in sys.argv:
         for fit, pace, voice, key in sorted(poor):
             print("  %.2f %.3f %s %s" % (fit, pace, voice, key))
+
+
+def spoken_here(src, banks):
+    """Puts speak.py's takes in the banks, over any other of the same line. One is a session of a single line."""
+    aligner = None
+    for note in sorted((src / "spoken").glob("*/*.take")):
+        take = json.loads(note.read_text(encoding="utf-8"))
+        voice, key, path = note.parent.name, take["key"], note.with_suffix(".flac")
+        if take["fit"] < SAME:
+            continue
+        if "<" not in take["words"] and "|" not in take["words"]:
+            clip, _ = librosa.load(path, sr=RATE)
+            banks.setdefault(voice, {})[key] = [trim(whispered(clip) if "whisper" in take["how"] else clip)]
+            continue
+        if aligner is None and not path.with_suffix(".json").exists():
+            aligner = Aligner()
+        got = cut(aligner, path, [[key, take["words"], take["how"]]])
+        for k in got:
+            if not k.startswith("#set:"):
+                banks.setdefault(voice, {})[k] = got[k][0]
 
 
 def carry_over(banks, wanted):
@@ -336,7 +374,7 @@ def write(banks, script, done):
             tokens = re.findall(r"@[GDN]", key)
             entry = []
             whole = [c for c in clips if c is not None]
-            how = script.get(voice, {}).get(key, "")
+            how = script.get(voice, {}).get(key, ["", ""])[1]
             if (voice, key) in done:
                 level = np.concatenate(whole)
             else:

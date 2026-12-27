@@ -464,7 +464,7 @@ def main():
     radio(script)
     holdout(script)
     briefings(script)
-    wanted = {voice: {k: how for key, (_words, how) in sorted(takes.items()) for k in parts_of(key)}
+    wanted = {voice: {k: take for key, take in sorted(takes.items()) for k in [key, *parts_of(key)]}
               for voice, takes in script.takes.items()}
     (out / "script.json").write_text(json.dumps(wanted, ensure_ascii=False), encoding="utf-8")
     made = []

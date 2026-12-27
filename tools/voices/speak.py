@@ -29,7 +29,7 @@ from chatterbox.tts import ChatterboxTTS
 from faster_whisper import WhisperModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lines import ALL_VOICES, ARMIES, OFTEN, leaves, plain, spoken  # noqa: E402
+from lines import ALL_VOICES, ARMIES, OFTEN, leaves, plain  # noqa: E402
 
 REFS = Path(__file__).resolve().parent / "refs"
 TRIES = 4
@@ -38,7 +38,8 @@ SAME = 0.8  # how alike (0-1) the words heard and the words written must be
 MANNER = {"coalition_3": "coalition_2"}
 ## how a line's said -> [how much feeling, how closely it keeps to the reference's pace]
 FEELING = {"[shouting]": [0.8, 0.3], "[in pain, shouting]": [1.1, 0.3], "[screaming in pain]": [1.3, 0.3],
-           "[terrified, pleading]": [1.1, 0.3], "": [0.35, 0.5]}
+           "[terrified, pleading]": [1.1, 0.3], "[laughing]": [0.9, 0.3]}
+CALM = [0.35, 0.5]
 
 
 class Reader:
@@ -67,7 +68,7 @@ class Reader:
     def read(self, voice, words, how):
         """The best of a few takes, and how well its words fit (0-1)."""
         self.be(voice)
-        feeling, pace = FEELING[how]
+        feeling, pace = FEELING.get(how, CALM)
         best, fit = None, -1.0
         for i in range(TRIES):
             torch.manual_seed(zlib.crc32(words.encode()) + i)
@@ -84,21 +85,21 @@ class Reader:
 
 
 def wanted(src, voices, often):
-    """[voice, line, words, how], the ones heard most first."""
+    """[voice, line, words, how], the ones heard most first (and the parts of a sentence that go with them)."""
     script = json.loads((src / "script.json").read_text(encoding="utf-8"))
     barks = json.loads((src / "tables.json").read_text(encoding="utf-8"))["soldiers/barks"]
     usual = {t for moment in ALL_VOICES for t in leaves(barks[moment])}
     common = {t for moment in OFTEN for t in leaves(barks[moment])}
     out = []
     for voice, takes in script.items():
-        for key, how in takes.items():
-            if voice not in voices or how not in FEELING or key[0] in "#=" or "@" in key:
+        for key, (words, how) in takes.items():
+            if voice not in voices or "|" in words and key[:5] != "#set:":  # (a square's parts are read together)
                 continue
-            if how == "" and voice.startswith(ARMIES[0]):  # (the Coalition's talk is fine as it was read)
+            if how not in FEELING and voice.startswith(ARMIES[0]):  # (the Coalition's talk is fine as it was read)
                 continue
-            rank = 0 if key in usual else 1 if key in common else 2
+            rank = 0 if key in usual or key[0] == "#" or "@" in key else 1 if key in common else 2
             if rank < 2 or not often:
-                out.append([rank, voice, key, spoken(key), how])
+                out.append([rank, voice, key, words, how])
     return [line[1:] for line in sorted(out)]
 
 
@@ -125,10 +126,10 @@ def main():
         path = asked.src / "spoken" / voice / (name + ".flac")
         if path.exists():
             continue
-        wave, fit = reader.read(voice, words, how)
+        wave, fit = reader.read(voice, re.sub("[<>]", "", words).replace("|", " "), how)
         path.parent.mkdir(parents=True, exist_ok=True)
         soundfile.write(path, wave, reader.model.sr)
-        path.with_suffix(".json").write_text(json.dumps({"key": key, "how": how, "fit": round(fit, 2)}),
+        path.with_suffix(".take").write_text(json.dumps({"key": key, "words": words, "how": how, "fit": round(fit, 2)}),
                                              encoding="utf-8")
         bad += fit < SAME
         print("%d/%d %s %.2f %s (%.0f s, %d poor)" % (i + 1, len(todo), voice, fit, key, time.time() - start, bad),
