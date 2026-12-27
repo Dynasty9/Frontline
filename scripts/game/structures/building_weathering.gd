@@ -414,6 +414,23 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 		# (at the heap's foot on the ground, not into it)
 		lump(k, "brick" if roll < 0.55 else "block", Vector3(x, maxf(float(top.call(x, z)) + 0.05, 0.07 * s), z), Vector3(0.2, 0.08, 0.13) * s if roll < 0.55 else Vector3(0.22, 0.13, 0.19) * s,
 			Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)), col.darkened(rng.randf_range(0.0, 0.3)).lerp(Color(0.5, 0.48, 0.44), 0.25))
+	# down its slopes and along its foot, all the way round: what rolled down
+	# the heap and stopped against the ground, one lump by the next, so its
+	# dust never ends in a bare edge
+	var rolled := RandomNumberGenerator.new()
+	rolled.seed = rng.seed + 5
+	for i in roundi((length + depth) * 2.0 / 0.075) if not burned and not stony else 0:
+		var along := rolled.randf() * (length + depth)
+		var far := 1.0 if i % 2 == 0 else -1.0
+		var x := along - length * 0.5 if along < length else far * length * rolled.randf_range(0.36, 0.5)
+		var z := far * depth * (rolled.randf_range(0.46, 0.52) if i % 5 < 3 else rolled.randf_range(0.22, 0.46)) if along < length else along - length - depth * 0.5
+		var s := lerpf(0.9, 2.4, pow(rolled.randf(), 1.6))
+		var turn := Vector3(rolled.randf_range(-0.4, 0.4), rolled.randf() * TAU, rolled.randf_range(-0.4, 0.4))
+		var y := maxf(float(top.call(x, z)) + 0.02, 0.045 * s)
+		if rolled.randf() < (0.7 if bricky else 0.3):
+			piece(k, Vector3(x, y, z), turn, (brick if bricky else Color(0.5, 0.29, 0.22)).darkened(rolled.randf_range(0.0, 0.25)), 1 if s < 1.7 else 2)
+		else:
+			lump(k, "block", Vector3(x, y, z), Vector3(0.2, 0.12, 0.17) * s, turn, (MORTAR if bricky else Color(0.52, 0.5, 0.45)).darkened(rolled.randf_range(0.0, 0.25)))
 	# great pieces of the wall that came down whole, bedded in the rest: of
 	# its brickwork, or cast concrete with its bars torn out of it
 	for i in rng.randi_range(2, 3) + roundi(length * 1.5) if not burned and not stony else 0:
