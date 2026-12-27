@@ -5,7 +5,7 @@ extends Node3D
 ## the biggest blocks at the toe where the current works hardest, grey and
 ## ochre, darker and weed-stained where the water laps them. Twenty thousand
 ## stones on a battle's map in a few dozen draw calls: a MultiMesh for each of
-## three broken-block shapes in each 64 m square, each stone its own size,
+## three scanned shapes in each 64 m square, each stone its own size,
 ## turn and shade.
 ##
 ## Laid out once the water and the ground are (Atmosphere.build_water), the
@@ -67,6 +67,8 @@ func build(world: Variant, rr: RipRap, deform_tex: Texture2DArray, later := fals
 	if material == null:
 		material = ShaderMaterial.new()
 		material.shader = CloudShadow.make(MapDims.shader(SHADER))
+		material.set_shader_parameter("stone_color", Pictures.of("res://assets/scans/stones_color.jpg"))
+		material.set_shader_parameter("stone_surface", Pictures.of("res://assets/scans/stones_surface.png"))
 	material.set_shader_parameter("deform_tex", deform_tex)
 	material.set_shader_parameter("water_level", WaterMap.LEVEL)
 	_tm = world.terrain
@@ -253,7 +255,7 @@ func _mm(mesh: Mesh, xf: Array, cd: Array, tm: TerrainMap) -> MultiMeshInstance3
 		low = minf(low, y)
 		high = maxf(high, y)
 	# (worked out here: asked of the renderer, the frame waits for the answer.
-	# A corner lies up to 1.1 from its stone's middle, and is knocked out by 1.18)
+	# A corner lies up to 1.1 from its stone's middle)
 	bounds = bounds.grow(widest * 1.3)
 	# (the transforms hold the height above the ground, which the shader adds)
 	bounds.position.y += low - 2.0
@@ -271,6 +273,8 @@ func _mm(mesh: Mesh, xf: Array, cd: Array, tm: TerrainMap) -> MultiMeshInstance3
 const SHADER := """
 shader_type spatial;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
+uniform sampler2D stone_color : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D stone_surface : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float water_level = -0.45;
 global uniform float rain_wet;  // (Atmosphere._wet_tick)
 global uniform float snow_cover;
@@ -284,10 +288,6 @@ varying float low;
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	float here = terrain_height(deform_tex, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
-	// (no two alike: each block's corners pushed in or out by its own hash,
-	// its faces left flat: quarried, not rolled)
-	float knock = fract(sin(dot(VERTEX * 5.3 + INSTANCE_CUSTOM.a * 29.0, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-	VERTEX *= 0.82 + 0.36 * knock;
 	low = VERTEX.y;
 	// on the ground as it is now (the transform's y is its height above it)
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, here, 0.0);
@@ -301,12 +301,23 @@ float rr_noise(vec3 p) {
 }
 
 void fragment() {
-	// crystals and pits a few centimetres across, a blotch or two of lichen
-	// on the dry tops
-	float speck = rr_noise(wpos * 40.0 + grit * 13.0);
+	// the stone's own skin, brought to its colour (the pictures' middling one,
+	// paler by the light their tops catch, is the vec3 it is divided by); a blotch or two of lichen on the dry tops
 	float blot = rr_noise(wpos * 3.1 + grit * 7.0);
-	vec3 col = tint * (0.8 + 0.32 * speck);
-	NORMAL = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));  // (faceted: broken stone)
+	vec3 col = tint * texture(stone_color, UV).rgb / vec3(0.339, 0.313, 0.269);
+	vec4 skin = texture(stone_surface, UV);
+	vec3 dx = dFdx(VERTEX); vec3 dy = dFdy(VERTEX);
+	vec2 tx = dFdx(vec2(UV.x, -UV.y)); vec2 ty = dFdy(vec2(UV.x, -UV.y));
+	vec3 px = cross(dy, NORMAL); vec3 py = cross(NORMAL, dx);
+	vec3 t = px * tx.x + py * ty.x;
+	vec3 b = px * tx.y + py * ty.y;
+	float len = max(dot(t, t), dot(b, b));
+	if (len > 0.0) {
+		// (turned over where the screen's y runs down: the sign puts it right)
+		float side = sign(dot(dx, px)) / sqrt(len);
+		vec3 n = skin.rgb * 2.0 - 1.0;
+		NORMAL = normalize(mat3(t * side, b * side, NORMAL) * n);
+	}
 	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	col *= 0.82 + 0.3 * smoothstep(0.2, 0.9, up.y);
 	// the gaps between: the shade of the stones round it and the silt in them
@@ -330,7 +341,7 @@ void fragment() {
 	ALBEDO = col;
 	// (wet stone is still rough: any smoother and a flat face turned to the
 	// sun mirrors it, one white scrap among grey stones)
-	ROUGHNESS = mix(0.92, 0.6, max(wet, rain_wet * 0.6));
+	ROUGHNESS = mix(max(skin.a, 0.75), 0.6, max(wet, rain_wet * 0.6));
 	AO = mix(0.55, 1.0, smoothstep(-0.2, 0.3, low));
 	AO_LIGHT_AFFECT = 0.4;
 	// CLOUD_FRAGMENT cloud_sun(wpos)

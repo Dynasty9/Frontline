@@ -100,6 +100,89 @@ impl VehicleTraffic {
             .map(|(v, _)| v.node.to_variant())
             .collect()
     }
+
+    /// The ground vehicle a move (`from`, `from_yaw` to `to`, `to_yaw`) would
+    /// press `who`'s hull into, or further into: more than `graze` deep, and
+    /// deeper than it was. Not the one with the id `let_by`. It, and the least
+    /// shift that has the hull no deeper in than it may be; nothing if none.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn pressed(
+        &self,
+        who: Gd<Node3D>,
+        from: Vector3,
+        from_yaw: f64,
+        to: Vector3,
+        to_yaw: f64,
+        half: Vector2,
+        graze: f64,
+        let_by: i64,
+    ) -> VarArray {
+        let me = (f64::from(half.x), f64::from(half.y));
+        let (x, z) = (f64::from(to.x), f64::from(to.z));
+        for v in &self.placed {
+            let its = (v.size.0 * 0.5, v.size.1 * 0.5);
+            let far = me.0.hypot(me.1) + its.0.hypot(its.1) + MOVED;
+            let (dx, dz) = (v.x - x, v.z - z);
+            if dx * dx + dz * dz > far * far || !v.node.is_instance_valid() || v.node == who {
+                continue;
+            }
+            let at = v.node.get_position();
+            let yaw = f64::from(v.node.get_rotation().y);
+            let (deep, out) = hull_depth(to, to_yaw, me, at, yaw, its);
+            if deep <= graze {
+                continue;
+            }
+            let may = graze.max(hull_depth(from, from_yaw, me, at, yaw, its).0);
+            if deep <= may + 0.001 {
+                continue;
+            }
+            let mut node = v.node.clone();
+            if node.get("gone").booleanize()
+                || let_by != 0 && node.get("eid").try_to::<i64>().is_ok_and(|id| id == let_by)
+                || !node.call("in_the_way", &[]).booleanize()
+            {
+                continue;
+            }
+            return varray![&node, out * (deep - may) as f32];
+        }
+        VarArray::new()
+    }
+}
+
+/// How far two hulls (half as wide and as long as `ha`, `hb`) overlap on the
+/// ground (Defs.obb_depth: 0 or less, they don't touch), and the way the first
+/// is soonest clear of the second.
+fn hull_depth(
+    a: Vector3,
+    ya: f64,
+    ha: (f64, f64),
+    b: Vector3,
+    yb: f64,
+    hb: (f64, f64),
+) -> (f64, Vector3) {
+    let axes = |r: f64| [(r.cos(), -r.sin()), (r.sin(), r.cos())];
+    let over = |p: (f64, f64), q: (f64, f64)| p.0 * q.0 + p.1 * q.1;
+    let (aa, ab) = (axes(ya), axes(yb));
+    let d = (
+        f64::from(b.x) - f64::from(a.x),
+        f64::from(b.z) - f64::from(a.z),
+    );
+    let mut least = (f64::INFINITY, Vector3::ZERO);
+    for ax in aa.into_iter().chain(ab) {
+        let pa = ha.0 * over(aa[0], ax).abs() + ha.1 * over(aa[1], ax).abs();
+        let pb = hb.0 * over(ab[0], ax).abs() + hb.1 * over(ab[1], ax).abs();
+        let apart = over(d, ax);
+        let deep = pa + pb - apart.abs();
+        if deep < least.0 {
+            let away = -sign(apart);
+            least = (
+                deep,
+                Vector3::new((ax.0 * away) as f32, 0.0, (ax.1 * away) as f32),
+            );
+        }
+    }
+    least
 }
 
 /// Godot's is_equal_approx, of doubles.
@@ -374,7 +457,8 @@ impl HullStep {
                 && !aloft()
             {
                 let gap = ahead - (length + v.size.1) * 0.5;
-                limit = limit.min((its_speed * 0.9).max((gap - 2.5) * 0.9));
+                let drop_back = (gap / 2.5).clamp(0.25, 0.9);
+                limit = limit.min((its_speed * drop_back).max((gap - 2.5) * 0.9));
             }
         }
         (round, cap.min(passing).min(limit))

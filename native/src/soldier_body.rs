@@ -111,6 +111,8 @@ const STAND_PRONE_WAIT: i32 = 4;
 const STAND_WATCHING: i32 = 8;
 /// he fires at will (Soldier.roe)
 const STAND_FREE: i32 = 16;
+/// he has stepped aside for others this tick (fight_here)
+const STAND_STEPPED: i32 = 32;
 /// as Soldier.DOOR_LOOK, and the side of World.door_cells' squares
 const DOOR_LOOK: f64 = 0.12;
 const DOOR_CELL: f64 = 1.5;
@@ -356,6 +358,9 @@ struct Man {
     mark: Option<Row>,
     mark_node: Option<Gd<Node3D>>,
     no_los_till: f64,
+    /// what players are shown he's doing (Soldier.doing; -1: that has someone
+    /// or something to it)
+    label: i32,
     /// where he is on his route (Soldier.path_i), whether another is on its
     /// way, whether he walks backwards, and when he next looks for a door
     path_i: i64,
@@ -386,6 +391,19 @@ struct Man {
     prone_pose: Option<Transform3D>,
     prone_clear: bool,
     prone_ask: Transform3D,
+    /// what else his snapshot record says of him (wire_state), copied as the
+    /// script writes it: his health, his bleeding, his squad's number, who sees
+    /// him, what he's busy with and with whom, and a full load of rounds for
+    /// his weapon (-1: it never runs dry, or he has none)
+    hp: f64,
+    max_hp: f64,
+    bleed: f64,
+    bleed_max: f64,
+    sid: i32,
+    vis_mask: i32,
+    doing: i32,
+    doing_ent: i64,
+    ammo_full: f64,
 }
 
 impl Default for Man {
@@ -486,6 +504,7 @@ impl Default for Man {
             mark: None,
             mark_node: None,
             no_los_till: -1.0,
+            label: -1,
             path_i: 0,
             pending: false,
             backwards: false,
@@ -502,6 +521,15 @@ impl Default for Man {
             prone_pose: None,
             prone_clear: false,
             prone_ask: Transform3D::IDENTITY,
+            hp: 100.0,
+            max_hp: 100.0,
+            bleed: 0.0,
+            bleed_max: 45.0,
+            sid: 0,
+            vis_mask: 0,
+            doing: 0,
+            doing_ent: 0,
+            ammo_full: -1.0,
         }
     }
 }
@@ -855,6 +883,33 @@ impl Man {
             || self.act_t > 0.0
             || self.flinch_t > 0.0
             || self.ctl
+    }
+
+    /// As Soldier._update_doing_work, for a man on no task and at nothing out of
+    /// the ordinary; None if only his script can say.
+    fn plain_label(&self) -> Option<i32> {
+        if self.life != LIFE_ALIVE || self.on_task || !(0..=ACT_RUN).contains(&self.act_now) {
+            return None;
+        }
+        if self.hit_dirt_t > 0.0 {
+            return Some(50);
+        }
+        for (flag, label) in [(F_PINNED, 5), (F_NOAMMO, 25), (F_SUPP, 4)] {
+            if self.flags & flag != 0 {
+                return Some(label);
+            }
+        }
+        // (moving along his cover, or lying in ambush)
+        if self.has_target || (self.moving && !(self.standing && self.stand.marches)) {
+            return None;
+        }
+        Some(match (self.act_now, self.show_cover_type) {
+            (ACT_RUN, _) => 2,
+            (ACT_WALK, _) => 1,
+            (_, COV_HIDE) => 32,
+            (_, COV_NONE) => 0,
+            _ => 8,
+        })
     }
 
     /// He's dead, and another tick of his script (Soldier._dead) would find him
@@ -1490,8 +1545,9 @@ impl Stand {
 /// (Soldier.sim_from_weapon); MEN_WRITE with what's to be written back; or
 /// MEN_DONE.
 /// `begun`: his script has run the start of this tick, down to how long his
-/// fight tick covers.
-fn stand(slot: usize, now: &Now, begun: Option<f64>) -> i64 {
+/// fight tick covers and his stepping aside for others; and where he stood as
+/// it began.
+fn stand(slot: usize, now: &Now, begun: Option<(f64, Vector3)>) -> i64 {
     let (dt, time) = (now.dt, now.time);
     struct Plan {
         me: Gd<Node3D>,
@@ -1511,7 +1567,7 @@ fn stand(slot: usize, now: &Now, begun: Option<f64>) -> i64 {
             || m.mounted
             || m.hesit_t > 0.0
             || m.vaulting
-            || (s.bits & STAND_CROWDED != 0 && m.posture_now != POST_PRONE)
+            || (s.bits & STAND_CROWDED != 0 && m.posture_now != POST_PRONE && begun.is_none())
             || s.water != now.water
             || s.ground_moved(now)
         {
@@ -1540,8 +1596,8 @@ fn stand(slot: usize, now: &Now, begun: Option<f64>) -> i64 {
         }
         let pinned = t.pinned(m)?;
         let m = &mut t.men[slot];
-        m.stood_from = from;
-        let fight_dt = begun.unwrap_or_else(|| {
+        m.stood_from = begun.map_or(from, |b| b.1);
+        let fight_dt = begun.map(|b| b.0).unwrap_or_else(|| {
             m.think_t -= dt;
             m.take_fight_dt(dt, m.every_now)
         });
@@ -1655,7 +1711,7 @@ fn close(slot: usize, now: &Now, at: Vector3, fights: bool, down: bool, sighted:
     let no_room = prone && room_to_lie(slot, now.space) == 0;
     TABLE.with_borrow_mut(|t| {
         let m = &mut t.men[slot];
-        let moving = m.stand.marches;
+        let moving = m.stand.marches || m.stand.bits & STAND_STEPPED != 0;
         if no_room {
             m.posture = POST_CROUCH;
         }
@@ -2172,6 +2228,82 @@ pub(crate) fn man_by_eid(eid: i32) -> Option<Contact> {
     })
 }
 
+/// Who a snapshot record is of, and what decides which side gets it.
+pub(crate) struct WireMan {
+    pub(crate) eid: i32,
+    pub(crate) team: i32,
+    pub(crate) vis_mask: i32,
+}
+
+/// Entity.put_ang: a bearing in 16 bits (Godot's wrapf to one turn first).
+fn wire_angle(a: f64) -> u16 {
+    let turn = std::f64::consts::TAU;
+    let mut a = a - turn * (a / turn).floor();
+    if (a - turn).abs() < 0.00001 * turn {
+        a = 0.0;
+    }
+    (a / turn * 65535.0) as i64 as u16
+}
+
+/// A share of 0 to 1, in a byte.
+fn wire_share(v: f64) -> u8 {
+    (v.clamp(0.0, 1.0) * 255.0) as u8
+}
+
+/// Soldier.write_state for each of these men (slots as for upkeep_all),
+/// from his row: byte for byte what the script writes. He stands where his
+/// node does.
+pub(crate) fn with_wire_men(slots: &[i32], mut f: impl FnMut(WireMan, &[u8; 31])) {
+    TABLE.with_borrow(|t| {
+        for &slot in slots {
+            let m = &t.men[slot as usize];
+            let Some(me) = m.me.as_ref().filter(|e| !m.gone && e.is_instance_valid()) else {
+                continue;
+            };
+            let pos = me.get_position();
+            let mut w = [0u8; 31];
+            w[0..4].copy_from_slice(&pos.x.to_le_bytes());
+            w[4..8].copy_from_slice(&pos.y.to_le_bytes());
+            w[8..12].copy_from_slice(&pos.z.to_le_bytes());
+            let yaw = wire_angle(f64::from(me.get_rotation().y));
+            w[12..14].copy_from_slice(&yaw.to_le_bytes());
+            w[14] = m.life as u8;
+            w[15] = m.posture_now as u8;
+            w[16] = m.act_now as u8;
+            w[17] = m.flags as u8;
+            w[18] = if m.life == LIFE_ALIVE {
+                wire_share(m.hp / m.max_hp.max(1.0))
+            } else {
+                wire_share(m.bleed / m.bleed_max.max(1.0))
+            };
+            w[19..21].copy_from_slice(&(m.sid as u16).to_le_bytes());
+            w[21] = m.vis_mask as u8;
+            w[22] = m.suppression as i64 as u8;
+            w[23] = if m.ammo_full < 0.0 {
+                255
+            } else {
+                wire_share(f64::from(m.mag + m.reserve) / m.ammo_full)
+            };
+            w[24] = m.team as u8;
+            w[25] = m.doing as u8;
+            w[26..30].copy_from_slice(&(m.doing_ent as u32).to_le_bytes());
+            // (Soldier.cov_code)
+            w[30] = if !m.at_cover_now || m.show_cover_h <= 0.0 || m.mounted || m.moving {
+                0
+            } else {
+                let h = (m.show_cover_h / 0.04).round().clamp(1.0, 63.0) as u8;
+                h | if m.show_blind { 2 } else { 1 } << 6
+            };
+            let man = WireMan {
+                eid: m.eid,
+                team: m.team,
+                vis_mask: m.vis_mask,
+            };
+            f(man, &w);
+        }
+    });
+}
+
 /// One squad's row in the table; the Squad holds it for life.
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
@@ -2509,6 +2641,26 @@ pub struct SoldierBody {
     slide_cd: PhantomVar<f64>,
     #[var(get = get_last_dir, set = set_last_dir)]
     last_dir: PhantomVar<Vector3>,
+    #[var(get = get_act_now, set = set_act_now)]
+    act_now: PhantomVar<i32>,
+    #[var(get = get_hp, set = set_hp)]
+    hp: PhantomVar<f64>,
+    #[var(get = get_max_hp, set = set_max_hp)]
+    max_hp: PhantomVar<f64>,
+    #[var(get = get_bleed, set = set_bleed)]
+    bleed: PhantomVar<f64>,
+    #[var(get = get_bleed_max, set = set_bleed_max)]
+    bleed_max: PhantomVar<f64>,
+    #[var(get = get_sid, set = set_sid)]
+    sid: PhantomVar<i32>,
+    #[var(get = get_vis_mask, set = set_vis_mask)]
+    vis_mask: PhantomVar<i32>,
+    #[var(get = get_doing, set = set_doing)]
+    doing: PhantomVar<i32>,
+    #[var(get = get_doing_ent, set = set_doing_ent)]
+    doing_ent: PhantomVar<i64>,
+    #[var(get = get_ammo_full, set = set_ammo_full)]
+    ammo_full: PhantomVar<f64>,
     #[var(get = get_fire_now, set = set_fire_now)]
     fire_now: PhantomVar<f64>,
     #[var(get = get_reload_now, set = set_reload_now)]
@@ -2537,8 +2689,6 @@ pub struct SoldierBody {
     walked: PhantomVar<i64>,
     #[var(get = get_stood_from, set = set_stood_from)]
     stood_from: PhantomVar<Vector3>,
-    #[var(get = get_act_now, set = set_act_now)]
-    act_now: PhantomVar<i32>,
     #[var(get = get_deploys, set = set_deploys)]
     deploys: PhantomVar<bool>,
     #[var(get = get_standing, set = set_standing)]
@@ -2628,6 +2778,16 @@ impl IRefCounted for SoldierBody {
             stuck_p: PhantomVar::default(),
             slide_cd: PhantomVar::default(),
             last_dir: PhantomVar::default(),
+            act_now: PhantomVar::default(),
+            hp: PhantomVar::default(),
+            max_hp: PhantomVar::default(),
+            bleed: PhantomVar::default(),
+            bleed_max: PhantomVar::default(),
+            sid: PhantomVar::default(),
+            vis_mask: PhantomVar::default(),
+            doing: PhantomVar::default(),
+            doing_ent: PhantomVar::default(),
+            ammo_full: PhantomVar::default(),
             fire_now: PhantomVar::default(),
             reload_now: PhantomVar::default(),
             peek_now: PhantomVar::default(),
@@ -2642,7 +2802,6 @@ impl IRefCounted for SoldierBody {
             no_los_till: PhantomVar::default(),
             walked: PhantomVar::default(),
             stood_from: PhantomVar::default(),
-            act_now: PhantomVar::default(),
             deploys: PhantomVar::default(),
             standing: PhantomVar::default(),
             rest_dt: PhantomVar::default(),
@@ -2731,6 +2890,16 @@ row_api!(SoldierBody, men, [
     stuck_p, get_stuck_p, set_stuck_p: Vector3;
     slide_cd, get_slide_cd, set_slide_cd: f64;
     last_dir, get_last_dir, set_last_dir: Vector3;
+    act_now, get_act_now, set_act_now: i32;
+    hp, get_hp, set_hp: f64;
+    max_hp, get_max_hp, set_max_hp: f64;
+    bleed, get_bleed, set_bleed: f64;
+    bleed_max, get_bleed_max, set_bleed_max: f64;
+    sid, get_sid, set_sid: i32;
+    vis_mask, get_vis_mask, set_vis_mask: i32;
+    doing, get_doing, set_doing: i32;
+    doing_ent, get_doing_ent, set_doing_ent: i64;
+    ammo_full, get_ammo_full, set_ammo_full: f64;
     fire_now, get_fire_now, set_fire_now: f64;
     reload_now, get_reload_now, set_reload_now: f64;
     peek_now, get_peek_now, set_peek_now: f64;
@@ -2743,11 +2912,21 @@ row_api!(SoldierBody, men, [
     walked, get_walked, set_walked: i64;
     no_los_till, get_no_los_till, set_no_los_till: f64;
     stood_from, get_stood_from, set_stood_from: Vector3;
-    act_now, get_act_now, set_act_now: i32;
     deploys, get_deploys, set_deploys: bool;
     standing, get_standing, set_standing: bool;
     rest_dt, get_rest_dt, set_rest_dt: f64;
 ]
+    /// His snapshot record as the host sends it from his row (what
+    /// Soldier.write_state writes), for checking one against the other.
+    #[func]
+    fn wire_state(slot: i32) -> PackedByteArray {
+        let mut out = PackedByteArray::new();
+        with_wire_men(&[slot], |_, whole| {
+            out = PackedByteArray::from(whole.as_slice());
+        });
+        out
+    }
+
     /// What shows of him to a man looking (shown_points): what
     /// Soldier.exposed_points gives, worked out from his row.
     #[func]
@@ -3341,7 +3520,15 @@ row_api!(SoldierBody, men, [
                     MEN_DONE
                 } else if m.due & DOING_DUE != 0 {
                     m.due &= !DOING_DUE;
-                    MEN_DOING
+                    if m.label < 0 || m.plain_label() != Some(m.label) {
+                        return (MEN_DOING, false, false);
+                    }
+                    MEN_DONE
+                } else {
+                    MEN_DONE
+                };
+                let what = if what != MEN_DONE || m.gone {
+                    what
                 } else if m.due & RUN != 0 {
                     MEN_TICK
                 } else {
@@ -3385,13 +3572,16 @@ row_api!(SoldierBody, men, [
     }
 
     /// The rest of the tick his script has begun, from his fight tick (of
-    /// `fight_dt`) on, on the card it has just written him (may_stand): stand's
+    /// `fight_dt`) on, he having `stood` there and `stepped` aside for others
+    /// since or not, on the card it has just written him (may_stand): stand's
     /// answer, as run_men gives it but for his place. MEN_TICK: nothing done.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn fight_here(
         &self,
         fight_dt: f64,
+        stood: Vector3,
+        stepped: bool,
         dt: f64,
         time: f64,
         ground_rev: i64,
@@ -3410,13 +3600,22 @@ row_api!(SoldierBody, men, [
             doors: &doors,
             space: &space,
         };
-        let what = stand(slot, &now, Some(fight_dt));
+        if stepped {
+            TABLE.with_borrow_mut(|t| t.men[slot].stand.bits |= STAND_STEPPED);
+        }
+        let what = stand(slot, &now, Some((fight_dt, stood)));
         TABLE.with_borrow_mut(|t| {
             let m = &mut t.men[slot];
             m.may_stand = false;
-            m.standing = what != MEN_TICK && what != MEN_WEAPON;
+            m.standing = !stepped && what != MEN_TICK && what != MEN_WEAPON;
         });
         what
+    }
+
+    /// What players are shown he's doing (Man::label).
+    #[func]
+    fn set_label(&self, label: i32) {
+        TABLE.with_borrow_mut(|t| t.men[self.row.slot].label = label);
     }
 
     /// He's dead and has settled where `at` says: his ticks need no script till

@@ -221,8 +221,7 @@ static func _bistro(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 static func _hardware(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	BuildingFittings.pallet(k, Vector3(-0.35, 0, 0), Vector2(0.9, 0.7))
 	for i in rng.randi_range(3, 5):
-		k.box(Vector3(0.55, 0.16, 0.36), Vector3(-0.35 + (i % 2) * 0.05, 0.22 + i * 0.15, (i % 2) * 0.12 - 0.06), "sandbag",
-			Color(0.82, 0.78, 0.68).darkened(rng.randf_range(0.0, 0.15)), Vector3(0, rng.randf_range(-0.15, 0.15), 0))
+		k.sack(Vector3(0.55, 0.16, 0.36), Vector3(-0.35 + (i % 2) * 0.05, 0.22 + i * 0.15, (i % 2) * 0.12 - 0.06), Color(0.82, 0.78, 0.68).darkened(rng.randf_range(0.0, 0.15)), Vector3(0, rng.randf_range(-0.15, 0.15), 0))
 	for i in 2:
 		k.cyl(0.15, 0.15, 0.95, Vector3(0.45 + i * 0.32, 0.475, 0.15), "paint", [Color(0.7, 0.12, 0.1), Color(0.15, 0.3, 0.6)][rng.randi() % 2], Vector3.ZERO, 10)
 	for i in rng.randi_range(2, 4):

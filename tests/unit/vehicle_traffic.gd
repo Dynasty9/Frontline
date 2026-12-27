@@ -80,7 +80,8 @@ func _by_the_book(v: Vehicle, la: Vector3, fwd: Vector3, vmax: float) -> Array:
 		var oh := o._hull_size()
 		if ahead <= 0.0 or absf(rel.dot(side)) > (me.x + oh.x) * 0.5 + 0.8:
 			continue
-		lim = minf(lim, maxf(absf(o.speed) * 0.9, (ahead - (me.z + oh.z) * 0.5 - 2.5) * 0.9))
+		var gap := ahead - (me.z + oh.z) * 0.5
+		lim = minf(lim, maxf(absf(o.speed) * clampf(gap / 2.5, 0.25, 0.9), (gap - 2.5) * 0.9))
 	return [out, cap, lim]
 
 
