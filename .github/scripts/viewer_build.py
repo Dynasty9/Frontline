@@ -46,7 +46,8 @@ WIDTHS = {
 # what the site has no use for: nobody sits in a vehicle on the stage, and
 # VehicleInterior does without a cab it can't find (tools/web_packs.gd leaves
 # the same folder out of the vehicles' pack)
-LEFT_OUT = "assets/vehicles/cockpits/*"
+# and what only the character it fetches later wears goes in that pack instead
+LEFT_OUT = "assets/vehicles/cockpits/*, assets/gear/gear.res"
 # a texture file this small (bytes) stays as it is
 SMALL = 65536
 
