@@ -1,0 +1,29 @@
+{
+  "entry": "changelog/unreleased/rebuilt-bmp-3-nyx-and-swimmer-craft.md",
+  "summary": "Four vehicles that were still put together from plain boxes have whole modelled bodies.",
+  "medium": "still",
+  "stage": "The attack scenario by day, the vehicles stood on open grass, the same camera and settings before and after, depth of field off.",
+  "rationale": "A still shows the shape and the paint of each hull, which is what changed.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1920x1080",
+  "source_ref": "d09efd387692b1bfc8eb38ab3cf46976a436edd4",
+  "before_ref": "22b1aff2fed4c98a057d8164c541c25a1b972c17",
+  "sources": [
+    {
+      "file": "changelog/unreleased/rebuilt-bmp-3-nyx-and-swimmer-craft/bmp3-after.jpg",
+      "sha256": "687c04250946d52bb9c73a07c7db555ebc84203c246341fb1f4f1372799b8156"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-bmp-3-nyx-and-swimmer-craft/bmp3-before.jpg",
+      "sha256": "b6dc97cc3e381ecc613bbf0c1570ee2c0e992d160fb452c9ba6ed7034b05c8db"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-bmp-3-nyx-and-swimmer-craft/nyx-after.jpg",
+      "sha256": "6ca2a15cb2324acbe5a74aa53a45b9bd9ac25d26948aa5e318c9f384ce25bf71"
+    },
+    {
+      "file": "changelog/unreleased/rebuilt-bmp-3-nyx-and-swimmer-craft/nyx-before.jpg",
+      "sha256": "91c0872214e21b94077e0bb2eb31d42b1f3bf2ea4d0b3596b46f0506844d08d4"
+    }
+  ],
+  "output": null
+}

@@ -16,33 +16,13 @@ static func build(k: VehicleModels, team: int, kind: String, rng_seed := 0) -> v
 	var m := k.root
 	for s: float in [-1.0, 1.0]:
 		VmIndep._running_gear(k, s, 0.72, 0.26, [-0.95, -0.38, 0.19, 0.76], 0.19, Vector3(-1.42, 0.46, 0.18), Vector3(1.38, 0.38, 0.19), [-0.1], 0.53, 0.05, cam, col)
-	# hull: the belly between the tracks, the upper hull over them with the
-	# long glacis
-	k._add(m, VmIndep._block("indep_nyx_low", VmIndep._oct(-0.55, 0.55, -1.38, 1.5, 0.06), VmIndep._oct(-0.58, 0.58, -1.77, 1.76, 0.06), 0.28, 0.66, 0.03), cam, col, Vector3.ZERO)
-	k._add(m, VmIndep._armour([VmIndep._ring(VmIndep._oct(-0.91, 0.91, -1.775, 1.775, 0.04), 0.66), VmIndep._ring(VmIndep._oct(-0.91, 0.91, -1.7, 1.775, 0.04), 0.78), VmIndep._ring(VmIndep._oct(-0.88, 0.88, -0.92, 1.73, 0.04), 1.2)], "indep_nyx_up", 0.035), cam, col, Vector3.ZERO)
-	var ga := Vector2(-1.7, 0.78)
-	var gb := Vector2(-0.92, 1.2)
-	# the driver's hatch and periscopes front-left, the engine grille on the
-	# glacis front-right, the exhaust on the right flank
-	VehicleFittings.panel_hatch(k, m, Vector3(-0.42, 1.22, -0.62), Vector3(0.48, 0.05, 0.5), cam, col)
-	for i in 3:
-		VehicleFittings.periscope(k, m, Vector3(-0.56 + i * 0.14, 1.21, -0.9), Vector3(0.12, 0.07, 0.05), Vector3(-0.5, 0, 0))
-	VmIndep._glacis_grille(k, m, 0.42, 0.72, ga, gb, 0.3, 0.92, cam, col, 5)
-	# (the exhaust's heat shield in the hull's paint; a wreck keeps it bare)
-	k._box(m, Vector3(0.1, 0.16, 0.45), Vector3(0.95, 0.98, -0.75), "gunmetal_w" if k.wreck else cam, null if k.wreck else col)
-	VehicleFittings.exhaust(k, m, Vector3(0.98, 0.9, -0.94), Vector3.FORWARD, 0.12, 0.04, false)
+	# the hull whole, with its hatches, stowage and the grille on its glacis
+	VehiclePhotoBody.add(k, "nyx", Color.WHITE if col == null else col, {"camo": cam})
+	k.exhaust_at(m, Vector3(0.95, 0.76, -1.1), Vector3.FORWARD)
 	for s: float in [-1.0, 1.0]:
-		# headlights with guards on the glacis corners, tow eyes, smoke
-		# dischargers on the roof's front corners
 		VmIndep._light(k, m, Vector3(s * 0.7, 0.86, -1.72), 0.18, 0.09)
-		VehicleFittings.tow_shackle(k, m, Vector3(s * 0.32, 0.6, -1.76), -1.0, Vector3(0.08, 0.1, 0.12), 0.04)
-		VmIndep._smoke(k, m, Vector3(s * 0.74, 1.22, -0.78), 3, s * -0.5, 0.5, 0.04)
-		# a stowage box on each flank aft, tail lights, a jerrycan
-		VehicleEquipment.storage(k, m, Vector3(s * 0.95, 0.98, 1.1), Vector3(0.1, 0.24, 0.6), cam, col, Vector3.ZERO)
 		VmIndep._light(k, m, Vector3(s * 0.7, 0.98, 1.79), 0.16, 0.08, 1.0, false, true)
-	# rear: the crew door and its handle, the tow pintle, a jerrycan rack
-	VehicleDoors.leaf(k, m, Vector3(0.7, 0.42, 0.05), Vector3(-0.08, 0.95, 1.79), cam, col, Vector3.ZERO, 2)
-	VehicleDoors.lever(k, m, Vector3(0.18, 0.95, 1.815), Vector3.BACK, Vector3.DOWN, 0.1, 0.095)
+	# rear: the tow pintle, a jerrycan rack
 	VehicleMounts.hitch(k, m, Vector3(0, 0.55, 1.8), Vector3(0.12, 0.1, 0.14))
 	VmIndep._jerrycan(k, m, Vector3(0.52, 0.6, 1.9), Color(0.3, 0.33, 0.23), PI / 2)
 	VmIndep._antenna(k, m, Vector3(0.72, 1.2, 1.55), 1.7)
@@ -55,7 +35,7 @@ static func build(k: VehicleModels, team: int, kind: String, rng_seed := 0) -> v
 	VmCore.roof_kit(k, m, Vector3(0.22, 1.2, 1.35), PI / 2, Vector2(0.34, 0.6), 0, Color(0.33, 0.35, 0.24))
 	k._team_mark(m, team, Vector3(0.915, 0.95, 0.3), Vector3(0.03, 0.18, 0.5))
 	k._team_mark(m, team, Vector3(-0.915, 0.95, 0.3), Vector3(0.03, 0.18, 0.5))
-	VehicleMarkings.side_number(k, m, VehicleMarkings.tactical_number(rng_seed, VmIndep.TAC), 0.17, Vector3(0.91, 0.7, 1.7), Vector3(0.91, 0.7, -0.9), Vector3(0.88, 1.18, -0.9), Vector3(0.88, 1.18, 1.7), Vector2(0.75, 0.48), VehicleMarkings.STENCIL_AAF)
+	VehicleMarkings.side_number(k, m, VehicleMarkings.tactical_number(rng_seed, VmIndep.TAC), 0.17, Vector3(0.918, 0.7, 1.7), Vector3(0.918, 0.7, -0.9), Vector3(0.918, 1.18, -0.9), Vector3(0.918, 1.18, 1.7), Vector2(0.75, 0.48), VehicleMarkings.STENCIL_AAF)
 	if kind == "recon":
 		# the periscope mast, extended, at the back left
 		k._box(m, Vector3(0.24, 0.1, 0.24), Vector3(-0.5, 1.25, 1.25), "gunmetal_w")
