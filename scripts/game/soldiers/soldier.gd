@@ -70,7 +70,10 @@ var gun_override: Dictionary = {}:
 		_sync_gunner()
 		_sync_weapon()
 var sname := ""
-var sid := 0
+var sid := 0:
+	set(v):
+		sid = v
+		body.sid = v
 var squad: Squad = null:
 	set(v):
 		squad = v
@@ -120,8 +123,14 @@ var suppression: float:
 		return body.suppression
 	set(v):
 		body.suppression = v
-var bleed := 0.0
-var bleed_max := 45.0
+var bleed := 0.0:
+	set(v):
+		bleed = v
+		body.bleed = v
+var bleed_max := 45.0:
+	set(v):
+		bleed_max = v
+		body.bleed_max = v
 var loot := 0
 ## Who he is (Personality): one int, made once on the host and sent with his
 ## other properties, and unpacked into what his decisions read.
@@ -629,8 +638,16 @@ var task_t := 0.0
 var task_pos := Vector3.ZERO
 var is_front := false
 var dragged_by: Soldier = null
-var doing := 0  # activity code shown to players (see DOING)
-var doing_ent := 0  # entity the activity refers to (patient, casualty, weapon)
+var doing := 0:  # activity code shown to players (see DOING)
+	set(v):
+		if v != doing:  # (most writes leave it as it was: no call to the table then)
+			doing = v
+			body.doing = v
+var doing_ent := 0:  # entity the activity refers to (patient, casualty, weapon)
+	set(v):
+		if v != doing_ent:  # (most writes leave it as it was: no call to the table then)
+			doing_ent = v
+			body.doing_ent = v
 var rescue_claimed: Soldier = null
 var carried_by: Array = []:
 	set(v):
@@ -814,6 +831,7 @@ func _update_doing_work() -> void:
 				elif cover_type != Cov.NONE:
 					d = 8
 	doing = d
+	body.set_label(d if doing_ent == 0 else -1)
 
 
 ## Activity text for labels ("Bandaging Doyle"), using the replicated code.
@@ -921,6 +939,12 @@ func _sync_body() -> void:
 	body.work = _work_of(task)
 	body.mag = mag
 	body.reserve = reserve
+	body.act_now = act
+	body.hp = hp
+	body.max_hp = max_hp
+	body.vis_mask = vis_mask
+	for f: String in ["bleed", "bleed_max", "sid", "doing", "doing_ent"]:
+		body.set(f, get(f))
 	_sync_gunner()
 	_sync_weapon()
 	_sync_special()
@@ -944,6 +968,7 @@ func _sync_weapon() -> void:
 	var ammo := float(w.get("ammo", 9999))
 	body.ammo_low = int(ammo * 0.3) if not w.is_empty() and int(ammo) < 9000 else -1
 	body.reach = -1.0 if w.is_empty() else float(w.range) * 1.1
+	body.ammo_full = -1.0 if w.is_empty() or int(ammo) >= 9000 else ammo
 	body.deploys = w.has("deploy")
 	var own := int(wdef.get("ammo", 9999))
 	_scrounges_at = int(own * 0.65) if own < 9000 else 0
@@ -1657,30 +1682,40 @@ func _alive(dt: float) -> void:
 ## weapon and left that to be done here.
 func _fight_in_body(fight_dt: float, dt: float) -> bool:
 	if not native_carry or _sector == Vector3.ZERO or calm_t != 0.0 or idle_act != 0 or body.get_moving() or body.get_hesit_t() > 0.0 \
-			or (_sep != Vector3.ZERO and posture != Post.PRONE) or world.men_space == null or world.measure_details \
+			or world.men_space == null or world.measure_details \
 			or _prone_back_goal != Vector3.INF or _prone_settle > 0.0:
 		return false
+	var began := position
+	if _sep != Vector3.ZERO and posture != Post.PRONE:
+		if goal_kind == MoveGoal.COVER:
+			return false
+		_apply_sep(fight_dt)
+		_stepped = true
+	else:
+		_shuffle = false
 	_ground()  # (as he'd ask it now himself, settling onto it)
 	if squad != null and body.get_suppression() > PINS_NOBODY:
 		squad.pin_at()  # (and this, for his weapon)
 	if not _stand_on(false):
 		return false
 	_push_own()
-	var due := body.fight_here(fight_dt, dt, world.time, world.terrain.heights_rev, not world.terrain.landform.heights.is_empty(),
+	var due := body.fight_here(fight_dt, began, _shuffle, dt, world.time, world.terrain.heights_rev, not world.terrain.landform.heights.is_empty(),
 			world.water.version if world.water != null else -1, world.door_cells, world.men_space)
 	match due & 0xff:
 		World.MEN_TICK:
 			return false
 		World.MEN_WEAPON:
-			_shuffle = false
+			_stepped = false
 			_arms_tick_work(fight_dt, false)
 			return true
 		World.MEN_WRITE:
 			stood(due >> 8)
+	_stepped = false
 	_ended = true
 	return true
 
 
+var _stepped := false  # he has stepped aside for others already this tick (_fight_in_body)
 var _ended := false  # his body has run this tick to its end (see sim_after_upkeep)
 
 
@@ -2726,7 +2761,9 @@ func _fight_tick_work(dt: float) -> void:
 func _fight_from(dt: float, moving: bool) -> void:
 	var timed: bool = world.measure_details
 	if not moving and _prone_back_goal == Vector3.INF and _prone_settle <= 0.0:
-		if _sep == Vector3.ZERO or posture == Post.PRONE:
+		if _stepped:
+			_stepped = false
+		elif _sep == Vector3.ZERO or posture == Post.PRONE:
 			_shuffle = false
 		else:
 			_apply_sep(dt)
@@ -3889,6 +3926,8 @@ func _pilot_tick(dt: float) -> void:
 
 # --- replication -------------------------------------------------------------------------
 
+## His whole record. (A battle's snapshots write it natively from his row, byte
+## for byte the same: SoldierBody.wire_state.)
 func write_state(b: StreamPeerBuffer) -> void:
 	put_v3(b, position)
 	put_ang(b, rotation.y)
