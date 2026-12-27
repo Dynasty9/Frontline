@@ -87,6 +87,13 @@ var _expires_at := 0.0
 const POSE_BUDGET_US := 3000
 var _pose_spent := 0
 var _pose_from := 0
+## The camera this frame's men are drawn from, where it stands and its
+## frustum's planes: read once for the whole army while the men are walked
+## (_process), rather than by every man, since Camera3D.is_position_in_frustum
+## works the frustum out afresh on each call. Null outside that walk.
+var frame_cam: Camera3D
+var frame_cam_pos := Vector3.ZERO
+var frame_planes: Array[Plane] = []
 ## FL_DEBUG_DISTANT: the distant men's frame cost split into its steps, as
 ## extra rows beside "distant soldiers" (bake, place, hide test, send).
 static var debug_split := OS.get_environment("FL_DEBUG_DISTANT") != ""
@@ -105,6 +112,15 @@ func prepare(unit: String, team: int) -> void:
 		for frame in 5:
 			_pose_team[base + posture * 5 + frame] = team
 			_warmup.append([base + posture * 5 + frame, unit, team, posture, frame])
+
+
+## Whether a point is inside this frame's view (as the camera's own
+## is_position_in_frustum says, from the planes read once this frame).
+func in_frame(p: Vector3) -> bool:
+	for plane: Plane in frame_planes:
+		if plane.is_point_over(p):
+			return false
+	return true
 
 
 func may_pose() -> bool:
@@ -149,6 +165,10 @@ func _process(dt: float) -> void:
 		var from := _pose_from if _pose_from < men else 0
 		_pose_spent = 0
 		_pose_from = -1
+		frame_cam = get_viewport().get_camera_3d()
+		if frame_cam != null:
+			frame_cam_pos = frame_cam.global_position
+			frame_planes = frame_cam.get_frustum()
 		for k in men:
 			var i := from + k
 			if i >= men:
@@ -160,6 +180,7 @@ func _process(dt: float) -> void:
 				_pose_from = i + 1
 		if _pose_from < 0:
 			_pose_from = 0
+		frame_cam = null
 		world.vp("soldiers", started)
 		started = Time.get_ticks_usec()
 	# Bake one pose per frame while loading, rather than baking a whole new
