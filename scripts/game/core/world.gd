@@ -925,11 +925,7 @@ func _men_in_turn(men: Array[Soldier], dt: float, space: PhysicsDirectSpaceState
 func _soldiers_tick(dt: float) -> void:
 	bind_ground()
 	var men := soldiers.duplicate()
-	if _rows.size() != men.size():  # (soldiers added or dropped other than by _register)
-		_rows.resize(men.size())
-		for k in men.size():
-			_rows[k] = men[k].body.slot()
-	SoldierBody.upkeep_all(_rows, dt, time)
+	SoldierBody.upkeep_all(soldier_rows(), dt, time)
 	_men_in_turn(men, dt, get_world_3d().direct_space_state)
 	if has_view:
 		for e: Soldier in men:
@@ -973,8 +969,12 @@ func spawn(kind: String, props: Dictionary) -> Entity:
 	return e
 
 
-## (host) The men's rows in their bodies' table, in the order of `soldiers`.
+## The men's rows in their bodies' table, in the order of `soldiers`.
 func soldier_rows() -> PackedInt32Array:
+	if _rows.size() != soldiers.size():  # (soldiers added or dropped other than by _register)
+		_rows.resize(soldiers.size())
+		for k in soldiers.size():
+			_rows[k] = soldiers[k].body.slot()
 	return _rows
 
 
