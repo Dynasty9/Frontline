@@ -161,6 +161,7 @@ const ACTIONS := [
 	["foot_mark", "Mark what you're looking at", "On foot", "foot", -MOUSE_BUTTON_MIDDLE, KEY_T, "An enemy in your sights: enemy spotted, for your whole side (and the mark follows him while he's seen). Anything else: look here."],
 	["foot_use", "Get in a vehicle", "On foot", "foot", KEY_F, KEY_M, "Any vehicle of your side beside you: you take its controls."],
 	["foot_view", "First / third person", "On foot", "foot", KEY_V, NONE, ""],
+	["foot_supply", "Call up supply", "On foot", "foot", KEY_X, NONE, "In Trench Assault: what your side's supply buys. The number keys buy it; the key again puts it away."],
 	["foot_map", "Back to the map", "On foot", "foot", KEY_B, NONE, "He holds where he stands, his own man, until you come back to him. (Escape does the same.)"],
 	["tactical", "Tactical map", "Interface", "ui", KEY_TAB, NONE, ""],
 	["orbat", "Order of battle", "Interface", "ui", KEY_O, NONE, ""],
