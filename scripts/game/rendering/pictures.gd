@@ -17,6 +17,7 @@ const FILES: Array[String] = [
 	"res://assets/sky/cloud_detail.png",
 	"res://assets/sky/cloud_shape.png",
 	"res://assets/sky/kloofendal_partly_cloudy_2k.hdr",
+	"res://assets/terrain/aerial_grass_rock_color_height.png",
 	"res://assets/terrain/rock_face_03_color_height.png",
 	"res://assets/town/aerial_asphalt_01_color.jpg",
 	"res://assets/town/brick_wall_001_color.jpg",

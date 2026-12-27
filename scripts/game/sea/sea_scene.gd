@@ -65,8 +65,8 @@ func _ready() -> void:
 	headings.resize(6)
 	shapes.resize(6)
 	coast.shader = preload("res://scripts/game/sea/coast.gdshader")
-	coast.set_shader_parameter("rock", preload("res://assets/terrain/rock_face_03_color_height.png"))
-	coast.set_shader_parameter("scree", preload("res://assets/terrain/aerial_grass_rock_color_height.png"))
+	coast.set_shader_parameter("rock", Pictures.of("res://assets/terrain/rock_face_03_color_height.png"))
+	coast.set_shader_parameter("scree", Pictures.of("res://assets/terrain/aerial_grass_rock_color_height.png"))
 
 
 func dry_dock(on: bool) -> void:
