@@ -11,6 +11,7 @@ session should contain, which cut.py uses to find and cut the lines.
     python tools/voices/lines.py build/voices
     python tools/voices/lines.py build/voices --all     # every line, for a new cast
     python tools/voices/lines.py build/voices --again   # retakes of what cut.py left out
+    python tools/voices/lines.py build/voices --redo rebels_2,rebels_4   # the usual shouts afresh
 """
 import glob
 import json
@@ -23,8 +24,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # --- the cast ---------------------------------------------------------------------
 
-RUSSIAN = "[strong Russian accent]"
-ARABIC = "[strong Arabic accent]"
+## (a "strong" accent alone comes out as General American)
+RUSSIAN = "[thick Russian accent, native Russian speaker]"
+ARABIC = "[thick Arabic accent, native Arabic speaker]"
 ## voice -> [the preset's id, how it speaks throughout]
 CAST = {
     "coalition_1": ["573e5163-59b3-4926-aab1-951ef2985f81", ""],
@@ -60,12 +62,21 @@ DELIVERY = {
     "SURRENDER": "[terrified, pleading]", "AMBUSH": "[whispering]", "SNIPE": "[quietly, calm]",
     "SPOTTER_CALL": "[whispering]", "COOK": "[tense]", "STRAY": "[exhausted]", "LAUGHS": "[laughing]",
 }
+## What the reader is told for each. Plain "[shouting]" is an actor projecting in a booth, not a man under fire.
+DIRECTION = {
+    "[shouting]": "[yelling over gunfire, hoarse, out of breath, fast]",
+    "[in pain, shouting]": "[just been shot, yelling through clenched teeth]",
+    "[screaming in pain]": "[badly wounded, screaming, voice breaking]",
+    "[terrified, pleading]": "[terrified, voice shaking]",
+    "": "[flat, tired, matter-of-fact]",
+}
 MOMENTS = ["HIT", "DOWNED", "PINNED", "STACK", "KICK", "FRAG_IN", "ENTER", "FOLLOW", "CLEAR", "RELOAD", "FRAG",
            "GRENADE", "INCOMING", "MAN_DOWN", "RESCUE", "SURRENDER", "LOW_AMMO", "KILL", "FIRST_KILL", "BUDDY",
            "HEALED", "BORED", "ROUT"]
 ## Heard all the time: read by every voice of the army. The rest of the usual
 ## shouts have two voices, and one man's own lines one.
 ALL_VOICES = {"MOVE", "ENGAGE", "HOLD", "ORDER_ACK", "ADVANCE", "RELOAD", "CLEAR"}
+OFTEN = {"HIT", "DOWNED", "PINNED", "INCOMING", "GRENADE", "MAN_DOWN", "FRAG", "COVERING", "SUPPRESS"}
 
 ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
@@ -87,6 +98,13 @@ def number(n):
         return TENS[n // 10] + (" " + ONES[n % 10] if n % 10 else "")
     rest = n % 100
     return ONES[n // 100] + " hundred" + (" " + number(rest) if rest else "")
+
+
+def plain(text):
+    """Letters alone, numbers in words."""
+    text = re.sub(r"(\d),?000\b", lambda m: number(int(m.group(1))) + " thousand", text)
+    text = re.sub(r"\d+", lambda m: number(int(m.group(0))) if len(m.group(0)) < 4 else " ", text)
+    return "".join(re.findall("[a-z]", text.lower()))
 
 
 def spoken(text):
@@ -358,13 +376,17 @@ def sessions(script, most=1500):
 
 
 def request(index, voice, takes):
+    """One long turn: a direction holds until the next, so it's given (and paid for) once."""
     preset, manner = CAST[voice]
-    turns = []
+    text, told = manner, None
     for _key, words, how in takes:
-        words = words.replace("<", "").replace(">", "").replace("|", " ")
-        turns.append({"text": " ".join(x for x in [manner, how, words] if x), "voice_type": "preset",
-                      "voice_id": preset})
-    return {"index": index, "params": {"model": "elevenlabs_v4", "prompt": "session %d" % index, "dialogue": turns}}
+        if how != told:
+            text += " " + (DIRECTION.get(how, how) if voice.startswith(tuple(ARMIES)) else how)
+            told = how
+        text += "\n" + words.replace("<", "").replace(">", "").replace("|", " ")
+    turn = {"text": text.strip(), "voice_type": "preset", "voice_id": preset}
+    return {"index": index, "params": {"model": "elevenlabs_v4", "prompt": "session %d" % index, "stability": 0,
+                                       "dialogue": [turn]}}
 
 
 def write_requests(out, made, start):
@@ -391,6 +413,23 @@ def again(out):
     print("%d lines again, in sessions %d to %d" % (len(poor), start, len(made) - 1))
 
 
+def redo(out, voices):
+    """Better takes of what these voices shout (cut.py uses the newest of a line)."""
+    consts = json.loads((out / "tables.json").read_text(encoding="utf-8"))
+    made = json.loads((out / "sessions.json").read_text(encoding="utf-8"))
+    script = Script()
+    tables(script, consts)
+    often = {t for moment in ALL_VOICES | OFTEN for t in leaves(consts["soldiers/barks"][moment])}
+    for voice, takes in script.takes.items():
+        script.takes[voice] = {k: t for k, t in takes.items() if voice in voices and k in often}
+    start = len(made)
+    made += sessions(script)
+    (out / "sessions.json").write_text(json.dumps(made, ensure_ascii=False), encoding="utf-8")
+    requests = write_requests(out, made, start)
+    chars = sum(len(t["text"]) for r in requests for t in r["params"]["dialogue"])
+    print("sessions %d to %d, %d characters" % (start, len(made) - 1, chars))
+
+
 def parts_of(key):
     """The recordings a take holds: itself, or each of a "#set:"."""
     return key[5:].split(",") if key.startswith("#set:") else [key]
@@ -414,6 +453,9 @@ def main():
     if "--again" in sys.argv:
         again(out)
         return
+    if "--redo" in sys.argv:
+        redo(out, sys.argv[sys.argv.index("--redo") + 1].split(","))
+        return
     consts = json.loads((out / "tables.json").read_text(encoding="utf-8"))
     script = Script()
     orders(script, consts["soldiers/barks"]["MOVE_TO"])
@@ -422,7 +464,8 @@ def main():
     radio(script)
     holdout(script)
     briefings(script)
-    wanted = {voice: sorted(k for key in takes for k in parts_of(key)) for voice, takes in script.takes.items()}
+    wanted = {voice: {k: how for key, (_words, how) in sorted(takes.items()) for k in parts_of(key)}
+              for voice, takes in script.takes.items()}
     (out / "script.json").write_text(json.dumps(wanted, ensure_ascii=False), encoding="utf-8")
     made = []
     if "--all" not in sys.argv:

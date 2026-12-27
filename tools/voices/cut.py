@@ -26,8 +26,9 @@ import soundfile
 import torch
 import torchaudio
 from faster_whisper import WhisperModel
+from scipy.signal import butter, sosfilt
 
-from lines import SPEAKERS, number
+from lines import ORDER_REPLIES, SPEAKERS, plain
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/audio/voice"
@@ -37,7 +38,11 @@ FIT = 0.35  # how well (0-1) a line's sounds must match its words to be kept
 SAME = 0.7  # how alike (0-1) a line and what a listener writes down must be, for one that didn't fit
 GAP = 0.3  # s of silence between lines in a bank
 LOADING = 3.0  # and after a briefing, whose end can fall in a frame that loading holds up
-LOUD = 0.1  # every line's level (RMS of its loud parts)
+LOUD = 0.1  # a shout's level, and the radio's (RMS of its loud parts)
+## ...and what isn't shouted, which has to sound it: a whisper as loud as a scream is what gives a recording away.
+QUIET = {"whisper": 0.035, "quiet": 0.04, "dazed": 0.055, "exhausted": 0.05, "tense": 0.06, "": 0.06}
+BREATH = 0.16  # the longest pause left inside a shout (s): the readers leave stage pauses
+PUSH = 1.6  # how hard a shout is driven into the microphone
 PEAK = 0.9
 SOUNDS = {"a": "ay", "b": "bee", "c": "see", "d": "dee", "e": "ee", "f": "ef", "g": "gee", "h": "aitch", "i": "eye",
           "p": "pee", "q": "cue", "r": "ar", "s": "ess", "t": "tee", "v": "vee", "gs": "gees", "vs": "vees"}
@@ -132,13 +137,6 @@ class Listener:
         return difflib.SequenceMatcher(None, said, want).ratio() >= SAME
 
 
-def plain(text):
-    """Letters alone, numbers in words."""
-    text = re.sub(r"(\d),?000\b", lambda m: number(int(m.group(1))) + " thousand", text)
-    text = re.sub(r"\d+", lambda m: number(int(m.group(0))) if len(m.group(0)) < 4 else " ", text)
-    return "".join(re.findall("[a-z]", text.lower()))
-
-
 def quietest(level, sec, a, b):
     """The quietest moment between two times (where to cut)."""
     i, j = int(a / sec), max(int(a / sec) + 1, int(b / sec) + 1)
@@ -167,15 +165,61 @@ def trim(clip, tight=False):
     return clip
 
 
-def even(clip):
-    """One level for every line, whoever read it."""
+def loudness(voice, key, how):
+    """How loud a line should be, by how it's said. The radio has one level."""
+    if not voice.startswith(("coalition", "rebels")) or key[0] == "#" or "@G" in key or key in ORDER_REPLIES:
+        return LOUD
+    if re.search("shout|yell|scream|terrified|laugh|in pain", how):
+        return LOUD
+    return next(level for word, level in QUIET.items() if word in how)
+
+
+def even(clip, target=LOUD):
+    """One level for every line said the same way, whoever read it."""
     level = librosa.feature.rms(y=clip, frame_length=960, hop_length=240)[0]
     loud = np.sqrt(np.mean(np.square(level[level > level.max() * 0.3]))) if len(level) else 0
     if loud <= 0:
         return clip
-    clip = clip * (LOUD / loud)
+    clip = clip * (target / loud)
     peak = np.abs(clip).max()
     return clip * (PEAK / peak) if peak > PEAK else clip
+
+
+def hurry(clip):
+    """A shout with the pauses inside it cut to a breath."""
+    hop = 120
+    level = librosa.feature.rms(y=clip, frame_length=480, hop_length=hop)[0]
+    still = level < level.max() * 0.04
+    keep, run = [], 0
+    for i, quiet in enumerate(still):
+        run = run + 1 if quiet else 0
+        # (a pause loses its middle, so what's left of it still starts and ends as it did)
+        ahead = 0
+        while quiet and i + ahead < len(still) and still[i + ahead]:
+            ahead += 1
+        half = int(BREATH / 2 * RATE / hop)
+        keep.append(not quiet or run <= half or ahead <= half)
+    out, start = [], None
+    for i, kept in enumerate(keep + [False]):
+        if kept and start is None:
+            start = i
+        elif not kept and start is not None:
+            part = clip[start * hop:min(len(clip), i * hop)].copy()
+            n = min(len(part) // 4, 60)
+            if out and n:
+                part[:n] *= np.linspace(0, 1, n)
+            if i < len(keep) and n:
+                part[-n:] *= np.linspace(1, 0, n)
+            out.append(part)
+            start = None
+    return np.concatenate(out) if out else clip
+
+
+def pushed(clip):
+    """A shout as a microphone near it takes it: no booth's low end, the peaks flattened."""
+    clip = sosfilt(butter(2, 120, "hp", fs=RATE, output="sos"), clip)
+    peak = np.abs(clip).max()
+    return np.tanh(clip / peak * PUSH) / np.tanh(PUSH) * peak if peak > 0 else clip
 
 
 def cut(aligner, path, takes):
@@ -253,8 +297,8 @@ def main():
     for bank in banks.values():
         for key in [k for k in bank if k.startswith("#set:")]:
             del bank[key]
-    carry_over(banks, json.loads((src / "script.json").read_text(encoding="utf-8")))
-    write(banks)
+    script = json.loads((src / "script.json").read_text(encoding="utf-8"))
+    write(banks, script, carry_over(banks, script))
     print("%d lines left out" % len({(p[2], p[3]) for p in poor}))
     if "--report" in sys.argv:
         for fit, pace, voice, key in sorted(poor):
@@ -262,9 +306,10 @@ def main():
 
 
 def carry_over(banks, wanted):
-    """Adds to the banks what the game's files have and these don't."""
+    """Adds to the banks what the game's files have and these don't, and says which (they're finished sound)."""
+    done = set()
     if not (OUT / "voices.json").exists():
-        return
+        return done
     index = json.loads((OUT / "voices.json").read_text(encoding="utf-8"))["voices"]
     for voice, lines in index.items():
         bank = banks.setdefault(voice, {})
@@ -274,10 +319,12 @@ def carry_over(banks, wanted):
             for key in kept:
                 bank[key] = [sound[int(p[0] * RATE):int((p[0] + p[1]) * RATE)] if isinstance(p, list) else None
                              for p in lines[key]]
+                done.add((voice, key))
             print("%-12s %4d lines kept from before" % (voice, len(kept)))
+    return done
 
 
-def write(banks):
+def write(banks, script, done):
     """The files the game plays: <voice>.ogg, and voices.json
     {voice: {line: [[start, length] or the kind of part that goes there, ...]}}"""
     OUT.mkdir(parents=True, exist_ok=True)
@@ -289,7 +336,13 @@ def write(banks):
             tokens = re.findall(r"@[GDN]", key)
             entry = []
             whole = [c for c in clips if c is not None]
-            level = even(np.concatenate(whole))
+            how = script.get(voice, {}).get(key, "")
+            if (voice, key) in done:
+                level = np.concatenate(whole)
+            else:
+                if len(whole) == 1 and "shout" in how:
+                    whole = clips = [pushed(hurry(whole[0]))]
+                level = even(np.concatenate(whole), loudness(voice, key, how))
             for c in clips:
                 if c is None:
                     entry.append(tokens.pop(0))
@@ -302,7 +355,7 @@ def write(banks):
             index[voice][key] = entry
         wav = OUT / (voice + ".wav")
         soundfile.write(wav, np.concatenate(sound).astype(np.float32), RATE, subtype="PCM_16")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "0",
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "2",
                         str(wav.with_suffix(".ogg"))], check=True)
         wav.unlink()
         print("%-12s %4d lines %5.1f min %6d KB" % (
