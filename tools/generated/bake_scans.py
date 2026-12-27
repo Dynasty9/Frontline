@@ -20,6 +20,18 @@ object the set says:
     centred     true to put its middle at the origin, not its foot
     unit        true to fill a box one metre each way (the game stretches it)
 
+A scan with a file of its own says, instead of `at`:
+
+    file        its .gltf in SOURCES_DIR
+    meshes      which of the file's meshes make it (all of them)
+    above       what lies lower than this is left out (metres, as it was made)
+    box         true to draw it on a plain box round its sides instead of on
+                its own shape cut down: a case whose grilles are fine as paint
+    holes       true where its picture is white between a grille's wires, which
+                was cut out by a mask: they come out dark
+
+and keeps the size it was made at unless it's given one.
+
 OUT_DIR gets SET_color.jpg and SET_surface.png (normal and roughness, as the
 town's surfaces have them) for assets/scans, and SET.glb for pack_scans.gd.
 """
@@ -101,6 +113,49 @@ def taken_apart(path: Path, objects: dict) -> dict[str, bpy.types.Object]:
     return out
 
 
+def whole(path: Path, name: str, spec: dict) -> bpy.types.Object:
+    """An object from a file of its own, its meshes joined."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    new = [o for o in bpy.data.objects if o not in before]
+    wanted = spec.get("meshes")
+    mine = [o for o in new if o.type == "MESH" and (not wanted or o.name in wanted)]
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in mine:
+        o.data = o.data.copy()
+        o.data.transform(o.matrix_world)
+        o.parent = None
+        o.matrix_world = Matrix()
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = mine[0]
+    if len(mine) > 1:
+        bpy.ops.object.join()
+    part = mine[0]
+    part.name = name + "_full"
+    for o in new:
+        if o not in mine:
+            bpy.data.objects.remove(o)
+    if "above" in spec:
+        shape = bmesh.new()
+        shape.from_mesh(part.data)
+        gone = [v for v in shape.verts if v.co.z < spec["above"]]
+        bmesh.ops.delete(shape, geom=gone, context="VERTS")
+        shape.to_mesh(part.data)
+        shape.free()
+    # (bare metal has no colour of its own to a baker: it's taken as paint; what
+    # has no picture is black plastic)
+    for material in part.data.materials:
+        for node in material.node_tree.nodes:
+            if node.type == "BSDF_PRINCIPLED":
+                metal = node.inputs["Metallic"]
+                for link in list(metal.links):
+                    material.node_tree.links.remove(link)
+                metal.default_value = 0.0
+                if not node.inputs["Base Color"].links:
+                    node.inputs["Base Color"].default_value = (0.02, 0.02, 0.02, 1.0)
+    return part
+
+
 def placed(part: bpy.types.Object, spec: dict) -> None:
     """Turned, sized and stood on the ground, its middle over the origin."""
     turn = Matrix.Rotation(np.radians(spec.get("turn", 0.0)), 4, "Z")
@@ -119,7 +174,7 @@ def placed(part: bpy.types.Object, spec: dict) -> None:
         foot = (low + high) / 2
     else:
         side = span[2] if "tall" in spec else span.max()
-        scale = np.full(3, spec.get("tall", spec.get("size")) / side)
+        scale = np.full(3, spec.get("tall", spec.get("size", side)) / side)
         foot = (low + high) / 2
         if not spec.get("centred"):
             foot[2] = low[2]
@@ -127,8 +182,57 @@ def placed(part: bpy.types.Object, spec: dict) -> None:
     part.data.update()
 
 
+def _box(low: np.ndarray, high: np.ndarray) -> tuple[list, list, list]:
+    ends = (low, high)
+    corners = [(x[0], y[1], z[2]) for z in ends for y in ends for x in ends]
+    faces = [(4, 5, 7, 6), (0, 1, 5, 4), (1, 3, 7, 5), (3, 2, 6, 7), (2, 0, 4, 6)]
+    return corners, [], faces
+
+
+def shaded(name: str, dark: float) -> bpy.types.Material:
+    """A flat grey of its own."""
+    out = bpy.data.materials.new(name)
+    out.use_nodes = True
+    paint = out.node_tree.nodes["Principled BSDF"]
+    paint.inputs["Base Color"].default_value = (dark, dark, dark, 1.0)
+    paint.inputs["Roughness"].default_value = 0.9
+    return out
+
+
+def boxed(full: bpy.types.Object, name: str) -> bpy.types.Object:
+    """A plain box on the object's sides (where nearly all of its skin lies
+    between), without the side it stands on. The object gets a dark inside, so
+    its grilles aren't seen through to the back of its other side."""
+    middles = np.array([p.center for p in full.data.polygons])
+    areas = np.array([p.area for p in full.data.polygons])
+    low, high = np.zeros(3), np.zeros(3)
+    for axis in range(3):
+        order = np.argsort(middles[:, axis])
+        held = np.cumsum(areas[order]) / areas.sum()
+        low[axis] = middles[order[np.searchsorted(held, 0.02)], axis]
+        high[axis] = middles[order[np.searchsorted(held, 0.98)], axis]
+    inside = 0.03
+    dark = bpy.data.meshes.new(name + "_inside")
+    dark.from_pydata(*_box(low + inside, high - inside))
+    dark.materials.append(shaded(name + "_inside", 0.012))
+    core = bpy.data.objects.new(name + "_inside", dark)
+    bpy.context.collection.objects.link(core)
+    bpy.ops.object.select_all(action="DESELECT")
+    core.select_set(True)
+    full.select_set(True)
+    bpy.context.view_layer.objects.active = full
+    bpy.ops.object.join()
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(*_box(low, high))
+    out = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(out)
+    return out
+
+
 def lightened(full: bpy.types.Object, name: str, spec: dict) -> bpy.types.Object:
     """The object cut down to so many triangles, laid out afresh."""
+    if "box" in spec:
+        return boxed(full, name)
     triangles = spec["triangles"]
     low = full.copy()
     low.data = full.data.copy()
@@ -265,7 +369,10 @@ def main(name: str, sources: Path, out: Path) -> None:
     scene.render.bake.use_pass_color = True
     fulls, specs = {}, {}
     for sheet, objects in made["sheets"].items():
-        fulls.update(taken_apart(sources / f"{sheet}.glb", objects))
+        single = {k: v for k, v in objects.items() if "file" in v}
+        fulls.update({k: whole(sources / v["file"], k, v) for k, v in single.items()})
+        if len(single) < len(objects):
+            fulls.update(taken_apart(sources / f"{sheet}.glb", objects))
         specs.update(objects)
     lows = {}
     for key, full in fulls.items():
@@ -299,6 +406,8 @@ def main(name: str, sources: Path, out: Path) -> None:
     for key, low in lows.items():
         mine = drawn(low, size)
         skin = np.maximum(skin, mine)
+        if specs[key].get("holes"):
+            color[(color.min(axis=2) > 0.88) & (mine > 0)] = 0.1
         if "plain" in specs[key]:
             bleached(color, mine, specs[key]["plain"])
     skin *= hit
