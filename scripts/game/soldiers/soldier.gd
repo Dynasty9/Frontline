@@ -814,6 +814,7 @@ func _update_doing_work() -> void:
 				elif cover_type != Cov.NONE:
 					d = 8
 	doing = d
+	body.set_label(d if doing_ent == 0 else -1)
 
 
 ## Activity text for labels ("Bandaging Doyle"), using the replicated code.
@@ -1657,30 +1658,40 @@ func _alive(dt: float) -> void:
 ## weapon and left that to be done here.
 func _fight_in_body(fight_dt: float, dt: float) -> bool:
 	if not native_carry or _sector == Vector3.ZERO or calm_t != 0.0 or idle_act != 0 or body.get_moving() or body.get_hesit_t() > 0.0 \
-			or (_sep != Vector3.ZERO and posture != Post.PRONE) or world.men_space == null or world.measure_details \
+			or world.men_space == null or world.measure_details \
 			or _prone_back_goal != Vector3.INF or _prone_settle > 0.0:
 		return false
+	var began := position
+	if _sep != Vector3.ZERO and posture != Post.PRONE:
+		if goal_kind == MoveGoal.COVER:
+			return false
+		_apply_sep(fight_dt)
+		_stepped = true
+	else:
+		_shuffle = false
 	_ground()  # (as he'd ask it now himself, settling onto it)
 	if squad != null and body.get_suppression() > PINS_NOBODY:
 		squad.pin_at()  # (and this, for his weapon)
 	if not _stand_on(false):
 		return false
 	_push_own()
-	var due := body.fight_here(fight_dt, dt, world.time, world.terrain.heights_rev, not world.terrain.landform.heights.is_empty(),
+	var due := body.fight_here(fight_dt, began, _shuffle, dt, world.time, world.terrain.heights_rev, not world.terrain.landform.heights.is_empty(),
 			world.water.version if world.water != null else -1, world.door_cells, world.men_space)
 	match due & 0xff:
 		World.MEN_TICK:
 			return false
 		World.MEN_WEAPON:
-			_shuffle = false
+			_stepped = false
 			_arms_tick_work(fight_dt, false)
 			return true
 		World.MEN_WRITE:
 			stood(due >> 8)
+	_stepped = false
 	_ended = true
 	return true
 
 
+var _stepped := false  # he has stepped aside for others already this tick (_fight_in_body)
 var _ended := false  # his body has run this tick to its end (see sim_after_upkeep)
 
 
@@ -2726,7 +2737,9 @@ func _fight_tick_work(dt: float) -> void:
 func _fight_from(dt: float, moving: bool) -> void:
 	var timed: bool = world.measure_details
 	if not moving and _prone_back_goal == Vector3.INF and _prone_settle <= 0.0:
-		if _sep == Vector3.ZERO or posture == Post.PRONE:
+		if _stepped:
+			_stepped = false
+		elif _sep == Vector3.ZERO or posture == Post.PRONE:
 			_shuffle = false
 		else:
 			_apply_sep(dt)
