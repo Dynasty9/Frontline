@@ -1,10 +1,27 @@
 {
   "entry": "changelog/unreleased/strewn-nuclear-rubble.md",
   "summary": "Flattened houses now leave rubble strewn about. The neat rings of identical heaps where the walls stood are gone.",
-  "medium": "text",
-  "stage": "Text draft. Before and after pictures still to come.",
-  "rationale": "No verified footage is attached yet. Planned Cinematic pair looking down on the town after the strike.",
-  "source_ref": "117520b98",
-  "sources": [],
-  "output": null
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+) of the nuke scenario by day, seed 3, the same camera before and after",
+  "rationale": "The fault is how one still view looks, so the same view before and after shows it at a glance.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/strewn-nuclear-rubble/before.jpg",
+      "sha256": "1775a325de4196bd50298dc45a8b15e59ff2779af4349b2c7f3c23e60f1ec64b"
+    },
+    {
+      "file": "changelog/unreleased/strewn-nuclear-rubble/after.jpg",
+      "sha256": "a0469316f1d94ccd81c2c3038dcedb83340af85871bdd1306263373010b26280"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "--preset=cinematic --seed=3 --nohud --scenario=nuke --mood=day --focus=0,-40 --zoom=120 --shot-at=20 --shots=2 --shot-every=1",
+    "crop": "920x517 cut enlarged to 1600x900, before and after alike",
+    "before": "728441a9a",
+    "after": "bab3b1050"
+  }
 }
