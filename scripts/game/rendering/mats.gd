@@ -11,7 +11,7 @@ extends RefCounted
 const STREET_WET: Array[String] = ["asphalt", "road_paint", "oil", "pavement", "square_paving", "curbstone", "tactile"]
 
 ## The patterns that read where on the street they are (Decor.STREET_MARK).
-const STREET_MARKED := [MaterialPresets.ASPHALT, MaterialPresets.ROAD_PAINT]
+const STREET_MARKED := [MaterialPresets.ASPHALT, MaterialPresets.ROAD_PAINT, MaterialPresets.SCANNED]
 
 # One world-space surface keeps junction overlays continuous with street ribbons.
 ## (On Compatibility the street's aggregate photograph gives way to the aerial

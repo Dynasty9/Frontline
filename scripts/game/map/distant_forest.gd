@@ -287,8 +287,8 @@ static func _hedge(fields: Dictionary, p: Vector2, edge: float) -> float:
 func set_air(color: Variant, density: float) -> void:
 	if material:
 		if color != null:
-			material.set_shader_parameter("air_color", color)
-		material.set_shader_parameter("terrain_air", density)
+			Atmosphere.set_changed(material, &"air_color", color)
+		Atmosphere.set_changed(material, &"terrain_air", density)
 
 
 func apply_settings() -> void:
