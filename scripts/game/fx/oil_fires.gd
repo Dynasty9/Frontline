@@ -13,7 +13,7 @@ extends Node3D
 ## game puts them up from the mission's own list.
 
 const VEIL_FROM := 80.0  # metres of air that hide nothing
-const VEIL_SPAN := 1000.0  # and how much further until two thirds are hidden
+const VEIL_SPAN := 1300.0  # and how much further until two thirds are hidden
 const SMOKE_LIFE := 30.0  # how long a billow is followed (s)
 const LAMP_RANGE := 3.4  # how far a near one lights the ground, against its height
 const REFRESH := 0.25
@@ -80,12 +80,14 @@ func _well(i: int) -> void:
 	var lim := MapDims.HALF - 6.0
 	var foot := Vector3(p.x, world.ground_y(Vector3(clampf(p.x, -lim, lim), 0, clampf(p.z, -lim, lim))), p.z)
 	var seed_of := fposmod(i * 0.618034, 1.0)
+	if not by:
+		foot.y -= tall * 0.1  # (its foot lies behind the last rise, not on the haze over it)
 	var quad := QuadMesh.new()
 	quad.center_offset = Vector3(0, 0.5, 0)
 	# (the jet out of the pipe, and where the fallen crude burns round its foot)
 	var fires := [[Vector3(0, 1.4 if by else 0.0, 0), Vector2(tall * 0.8, tall)]]
 	if by:
-		fires.append_array([[Vector3(3.4, 0, 1.2), Vector2(tall * 0.3, tall * 0.24)], [Vector3(-2.6, 0, 2.8), Vector2(tall * 0.24, tall * 0.17)], [Vector3(-1.0, 0, -3.6), Vector2(tall * 0.26, tall * 0.2)]])
+		fires.append_array([[Vector3(0.17, 0, 0.06) * tall, Vector2(tall * 0.5, tall * 0.2)], [Vector3(-0.13, 0, 0.14) * tall, Vector2(tall * 0.38, tall * 0.13)], [Vector3(-0.05, 0, -0.18) * tall, Vector2(tall * 0.44, tall * 0.16)]])
 	for k: int in fires.size():
 		var f := _mesh(quad, _flame_mat, foot + (fires[k][0] as Vector3))
 		var size: Vector2 = fires[k][1]
@@ -94,6 +96,7 @@ func _well(i: int) -> void:
 		f.sorting_offset = 4.0
 		Mats.set_inst(f, &"seed", seed_of + k * 0.31)
 		Mats.set_inst(f, &"tall", size.y)
+		Mats.set_inst(f, &"pooled", 1.0 if k > 0 else 0.0)
 	var halo := _mesh(QuadMesh.new(), _glow_mat, foot + Vector3(0, tall * 0.5, 0))
 	halo.scale = Vector3(tall * 7.0, tall * 5.0, 1.0)
 	halo.extra_cull_margin = tall * 4.0
@@ -138,19 +141,21 @@ func _smoke(at: Vector3, tall: float, by: bool) -> void:
 	pm.angular_velocity_max = 5.0
 	pm.lifetime_randomness = 0.2
 	# (a share of the full size: a curve is held to 1)
-	pm.scale_curve = vfx._curve([Vector2(0, 0.24), Vector2(0.12, 0.42), Vector2(0.5, 0.72), Vector2(1, 1.0)])
+	pm.scale_curve = vfx._curve([Vector2(0, 0.3), Vector2(0.12, 0.52), Vector2(0.5, 0.82), Vector2(1, 1.0)])
 	var c0: Color = look.c0
 	var c1: Color = look.c1
 	pm.color_ramp = vfx._ramp([0.0, 0.03, 0.55, 1.0], [Color(c0, 0.0), Color(c0, 1.0), Color(c0.lerp(c1, 0.7), 0.8), Color(c1, 0.0)])
-	var s := vfx._sys(maxi(16, int((150 if by else 100) * clampf(Settings.fx_mult(), 0.6, 1.0))), SMOKE_LIFE, pm, _smoke_mat)
+	var s := vfx._sys(maxi(16, int((190 if by else 140) * clampf(Settings.fx_mult(), 0.6, 1.0))), SMOKE_LIFE, pm, _smoke_mat)
 	s.one_shot = false
 	s.explosiveness = 0.0
-	s.randomness = 0.25
+	s.randomness = 0.08  # (an even stream: gaps in it cut the column into beads)
 	s.preprocess = SMOKE_LIFE
 	s.visibility_aabb = AABB(Vector3(-90, -20, -90) * k, Vector3(560, 420, 360) * k)
 	s.emitting = true
-	Mats.set_inst(s, &"soot", 1.0)
-	Mats.set_inst(s, &"smoke_density", 1.15)
+	Mats.set_inst(s, &"soot", 0.75)
+	# (never over 1: past it a solid puff takes away what is behind it, and the
+	# column breaks into black and pale patches)
+	Mats.set_inst(s, &"smoke_density", 1.0)
 	Mats.set_inst(s, &"frame_end", 52.0)
 	Mats.set_inst(s, &"local_light", Vector3(1.0, 0.33, 0.07))
 	var node := Vfx.part(s)

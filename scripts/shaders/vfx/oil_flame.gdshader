@@ -11,6 +11,7 @@ uniform float veil_span = 700.0;
 uniform float heat = 1.0;
 instance uniform float seed = 0.0;
 instance uniform float tall = 30.0;  // metres
+instance uniform float pooled = 0.0;  // 1: crude burning where it lies, broad at its foot, not a jet
 varying vec3 v_view;
 
 float hash(vec2 p) {
@@ -55,17 +56,21 @@ void fragment() {
 	float x = (UV.x - 0.5) * 2.0;
 	float t = TIME * (26.0 / max(tall, 8.0)) + seed * 17.0;
 	// the fire rolls upward, faster in the jet, and drags its own edges about
-	vec2 p = vec2(x * 1.5 + seed * 5.0, y * 2.6 - t * 1.25);
+	// (a pool of it burns in many narrow tongues side by side)
+	vec2 p = vec2(x * mix(1.5, 4.2, pooled) + seed * 5.0, y * mix(2.6, 1.7, pooled) - t * mix(1.25, 0.35, pooled));
 	vec2 warp = vec2(billows(p * 1.1 + vec2(3.1, 0.0)), billows(p * 1.1 + vec2(0.0, 8.7))) - 0.5;
 	float n = billows(p * 1.8 + warp * 1.7);
 	float fine = billows(p * 4.6 + warp * 2.6 + vec2(0.0, -t * 0.5));
 	float sway = (noise(vec2(t * 0.45, y * 1.4 + seed)) - 0.5) * 0.45 * y + warp.x * 0.32 * smoothstep(0.05, 0.5, y);
 	float wide = mix(0.045, 0.52, smoothstep(0.0, 0.42, y)) * (1.0 - 0.45 * smoothstep(0.6, 1.0, y));
-	float body = 1.0 - abs(x + sway) / wide;
+	wide = mix(wide, 0.8 * sqrt(max(1.0 - y, 0.0)), pooled);
+	float body = 1.0 - abs(x + sway) / max(wide, 0.02);
 	// the higher, the more it tears
-	float tear = mix(0.12, 1.35, smoothstep(0.05, 0.95, y));
+	float tear = mix(mix(0.12, 0.6, pooled), 1.35, smoothstep(0.05, 0.95, y));
 	float d = body + (n - 0.52) * 2.1 * tear + (fine - 0.5) * 0.7 * tear - smoothstep(0.55, 1.0, y) * 0.9;
 	d *= smoothstep(0.0, 0.03, y);
+	// (and its near shore is ragged, not ruled along the ground)
+	d -= pooled * (1.0 - smoothstep(0.0, 0.3, y)) * (0.35 + 1.5 * noise(vec2(x * 7.0 + seed * 9.0, t * 0.3)));
 	float a = smoothstep(0.0, 0.3, d) * smoothstep(1.0, 0.93, abs(x)) * smoothstep(1.0, 0.94, y);
 	if (a < 0.004) {
 		discard;
@@ -73,8 +78,8 @@ void fragment() {
 	// hot in the heart and low down, deep orange at the edges, sooty red where
 	// it tears off
 	float h = clamp(d * 0.75 + (0.55 - y) * 0.45 + (fine - 0.5) * 1.1 + (n - 0.5) * 0.5, 0.0, 1.0);
-	vec3 c = mix(vec3(0.42, 0.035, 0.003), vec3(1.7, 0.36, 0.03), smoothstep(0.0, 0.4, h));
-	c = mix(c, vec3(3.6, 1.35, 0.2), smoothstep(0.45, 1.0, h));
+	vec3 c = mix(vec3(0.42, 0.035, 0.003), vec3(1.25, 0.25, 0.018), smoothstep(0.0, 0.45, h));
+	c = mix(c, vec3(2.0, 0.64, 0.06), smoothstep(0.55, 1.15, h));
 	c *= heat;
 	float through = exp(-max(length(v_view) - veil_from, 0.0) / veil_span);
 	ALBEDO = mix(veil_col, c, through) * a;

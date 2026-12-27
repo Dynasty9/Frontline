@@ -13,7 +13,8 @@ void fragment() {
 	float lake = 1.0 - smoothstep(0.42, 0.47, r);
 	float stain = 1.0 - smoothstep(0.4, 0.98, r);
 	ALBEDO = mix(vec3(0.035, 0.024, 0.015), vec3(0.006, 0.005, 0.0045), lake);
-	ROUGHNESS = mix(0.9, 0.22, lake);
-	SPECULAR = mix(0.2, 0.3, lake);
+	// (thick crude under a film of dust: a dull sheen, not the sky in a pond)
+	ROUGHNESS = mix(0.9, 0.42, lake);
+	SPECULAR = mix(0.2, 0.15, lake);
 	ALPHA = max(lake * 0.97, stain * 0.8) * (1.0 - smoothstep(0.9, 1.0, length(p)));
 }

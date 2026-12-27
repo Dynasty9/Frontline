@@ -5,7 +5,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float veil_from = 80.0;
 uniform float veil_span = 700.0;
-uniform float glow = 0.3;
+uniform float glow = 0.2;
 instance uniform float seed = 0.0;
 
 void vertex() {
