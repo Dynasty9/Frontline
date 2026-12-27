@@ -685,18 +685,9 @@ static func mailbox(k: BuildingKit, col: Color, up: bool) -> void:
 	k.part(Res.box(Vector3(0.012, 0.08, 0.1)), "paint", Transform3D(flag, Vector3(0.125, 1.1, 0.1)) * Transform3D(Basis.IDENTITY, Vector3(0, 0.19, 0.03)), Color(0.82, 0.12, 0.08), false)
 
 
-## The electricity board's cabinet: green steel on a concrete plinth, double
-## doors with their handle and lock, louvres low and high for its cooling, a
-## danger plate, its roof overhanging.
+## The electricity board's cabinet, a wide green one or a narrow blue one: its
+## steel doors, danger plates and vents, on a concrete slab.
 static func cabinet(k: BuildingKit) -> void:
-	var g := Color(0.3, 0.4, 0.3)
-	k.box(Vector3(1.2, 0.12, 0.7), Vector3(0, 0.06, 0), "concrete", Color(0.5, 0.5, 0.48))
-	k.box(Vector3(1.1, 1.3, 0.6), Vector3(0, 0.77, 0), "paint", g)
-	k.box(Vector3(1.18, 0.05, 0.68), Vector3(0, 1.445, 0), "paint", g.darkened(0.12))
-	k.plate(Vector3(0.012, 1.18, 0.008), Vector3(0, 0.77, -0.302), "paint", g.darkened(0.3))
-	for sx: float in [-1.0, 1.0]:
-		BuildingOpenings.louvre(k.at_point(Vector3(sx * 0.27, 0, -0.302), Vector3(0, PI, 0)), Vector3(0, 0.35, 0), Vector2(0.36, 0.2), g.darkened(0.2), "paint")
-		BuildingOpenings.louvre(k.at_point(Vector3(sx * 0.27, 0, -0.302), Vector3(0, PI, 0)), Vector3(0, 1.22, 0), Vector2(0.36, 0.14), g.darkened(0.2), "paint")
-		k.box(Vector3(0.03, 0.14, 0.03), Vector3(sx * 0.05, 0.85, -0.31), "metal_dark", Color(0.18, 0.18, 0.18), Vector3.ZERO, false)
-	k.plate(Vector3(0.2, 0.15, 0.006), Vector3(0.27, 0.9, -0.305), "paint", Color(0.95, 0.8, 0.1))
-	k.prism(Vector3(0.1, 0.07, 0.004), Vector3(0.27, 0.91, -0.309), "plain_dark", Color(0.05, 0.05, 0.05), Vector3(PI, 0, 0), false)
+	var wide := k.rng.randf() < 0.6
+	k.box(Vector3(1.05 if wide else 0.65, 0.1, 0.56), Vector3(0, 0.05, 0), "concrete", Color(0.5, 0.5, 0.48))
+	k.street("cabinet" if wide else "cabinet_small", Transform3D(Basis(Vector3.UP, PI).scaled_local(Vector3(1.05, 1.1, 1.05)), Vector3(0, 0.1, 0)))

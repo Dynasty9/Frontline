@@ -88,7 +88,7 @@ static func container(k: BuildingKit, col: Color, office := false) -> void:
 	side.box(Vector3(1.32, 0.08, 0.1), Vector3(0, 2.03, 0.03), "steel", frame)
 	side.box(Vector3(1.32, 0.06, 0.12), Vector3(0, 1.07, 0.04), "steel", frame)
 	side.box(Vector3(1.24, 0.34, 0.03), Vector3(0, 1.84, 0.06), "corrugated", col.darkened(0.08))
-	BuildingFittings.ac_unit(k, Vector3(1.7, 0.0, -width * 0.5 - 0.35), PI, Color(0.7, 0.7, 0.67))
+	BuildingFittings.ac_unit(k, Vector3(1.7, 0.0, -width * 0.5 - 0.35), PI)
 	k.box(Vector3(0.12, height - 0.3, 0.06), Vector3(-1.7, height * 0.5, -width * 0.5 - 0.04), "metal_dark", Color(0.18, 0.18, 0.18))
 	BuildingFittings.whip(k, Vector3(-2.2, height, -0.6), 3.2)
 	BuildingFittings.whip(k, Vector3(-1.4, height, 0.7), 2.6, Vector3(-0.04, 0, 0.05))
@@ -233,15 +233,15 @@ static func hesco(k: BuildingKit, n: int, tint: Color) -> void:
 		return out), "wire", Transform3D.IDENTITY, Color(0.34, 0.34, 0.32), false)
 
 
-## A concrete barrier (a Jersey barrier) `length` long along z: the sloped
-## foot that turns a wheel, the steep upper face, the narrow top.
-static func jersey(k: BuildingKit, length: float, col := Color(0.6, 0.59, 0.55)) -> void:
-	var profile := PackedVector2Array([Vector2(-0.305, 0.0), Vector2(0.305, 0.0), Vector2(0.305, 0.075), Vector2(0.17, 0.33),
-		Vector2(0.075, 0.81), Vector2(-0.075, 0.81), Vector2(-0.17, 0.33), Vector2(-0.305, 0.075)])
-	k.part(BuildingKit.extrusion("jersey|%.2f" % length, profile, length), "concrete", Transform3D.IDENTITY, col)
-	# the lifting slots through its foot
-	for sz: float in [-length * 0.3, length * 0.3]:
-		k.plate(Vector3(0.62, 0.08, 0.3), Vector3(0, 0.06, sz), "plain_dark", Color(0.08, 0.08, 0.08))
+## Concrete road barriers end to end for `length` along z, the black and white
+## paint half worn off them.
+static func jersey(k: BuildingKit, length: float) -> void:
+	const EACH := 1.54
+	var n := maxi(roundi(length / EACH), 1)
+	var each := length / n
+	for i in n:
+		var turn := Basis(Vector3.UP, PI * (0.5 if i % 2 == 0 else 1.5)).scaled_local(Vector3((each - 0.02) / EACH, 1.0, 1.0))
+		k.street("barrier_striped", Transform3D(turn, Vector3(0, 0, (i - (n - 1) * 0.5) * each)))
 
 
 ## A precast T-wall section (a "Texas" barrier) `length` along x and `h`

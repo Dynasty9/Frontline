@@ -42,7 +42,7 @@ WIDTHS = {
     "vehicles": {"body_color.jpg": 512, "body_normal.png": 256, "body_surface.jpg": 256, "abrams-weathering.png": 1024, **dict.fromkeys(SURFACES, 256)},
     "rooms": {"rooms.jpg": 1024},
     # (each picture holds many things side by side, and smaller they'd run together)
-    "scans": {"field_color.jpg": 512, "field_surface.png": 256, "stones_color.jpg": 256, "stones_surface.png": 128},
+    "scans": {"field_color.jpg": 512, "field_surface.png": 256, "stones_color.jpg": 256, "stones_surface.png": 128, "street_color.jpg": 512, "street_surface.png": 256},
 }
 # what the site has no use for: nobody sits in a vehicle on the stage, and
 # VehicleInterior does without a cab it can't find (tools/web_packs.gd leaves

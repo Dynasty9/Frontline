@@ -43,7 +43,6 @@
 		"picture": 2048,
 		"sheets": {
 			"polyhaven": {
-				"barrier": {"file": "concrete_road_barrier_02/concrete_road_barrier_02.gltf", "triangles": 260},
 				"barrier_striped": {"file": "concrete_road_barrier/concrete_road_barrier.gltf", "triangles": 260},
 				"cooler": {"file": "exterior_aircon_unit/exterior_aircon_unit.gltf", "meshes": ["exterior_aircon_unit"], "above": 0.105, "box": true, "holes": true, "detail": 1.4},
 				"cooler_rusty": {"file": "exterior_aircon_unit/exterior_aircon_unit.gltf", "meshes": ["exterior_aircon_unit_rusted"], "above": 0.105, "box": true, "holes": true, "detail": 1.4},
