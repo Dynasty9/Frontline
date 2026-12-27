@@ -153,3 +153,34 @@ these runs than in main's, so about 5 % is nearer). All nine battles are identic
 What is left, ms a tick: sight rays 1.05 (a man looks at up to seven men a look, already native), the rest of a look round
 and a decision about 2, men firing 0.5, halted men with nothing of the above 0.4, moving men 0.3, the native pass 0.4.
 Each remaining step costs little by itself, so more stages of this kind would gain a few per cent each.
+
+### What is left with 900 men
+
+The generated hills battle with 900 men and 40 vehicles, seed 3, one run with timers added by hand (they add a
+little themselves). ms a tick, averaged over two stretches of 300 ticks once the fight is on, 11.2 in all:
+
+| Men, by what brought them back to script | Men a tick | ms a tick |
+| --- | ---: | ---: |
+| Halted, with a look round or a decision due | 86 | 6.5 |
+| Working a weapon (firing, loading, aiming) | 73 | 1.4 |
+| Halted, anything else | 50 | 1.2 |
+| On the move, with a look round or a decision due | 11 | 0.8 |
+| Everyone's native pass | all | 0.7 |
+| On the move, anything else | 11 | 0.3 |
+| The dead, labels and the rest | 36 | 0.3 |
+
+Inside the 7.3 of the men with a look round or a decision due:
+
+| Step | ms a tick |
+| --- | ---: |
+| Searching for enemies: sight rays and the search round them, native | 2.2 |
+| Things to react to or use: grenades, shells, a man at arm's reach, ammunition, houses, special weapons | 0.95 |
+| Getting ready for the search, and what follows it | 0.75 |
+| Which way he watches | 0.65 |
+| Looking for new cover (about 4 men a tick, 80 us each) | 0.35 |
+| Whether to keep his cover | 0.25 |
+| Room to the next man | 0.25 |
+| Not split further: his fight tick after the decision, the call itself, the timers | about 1.9 |
+
+The search is the largest single piece, and it can't shrink while every man looks for himself and battles must replay
+identically. Fewer looks or shared ones would change how fights play. The other steps are worth a few per cent each.
