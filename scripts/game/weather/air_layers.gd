@@ -416,7 +416,7 @@ func strength() -> float:
 ## lays the mist in the ground below it. It stands in for the volume where
 ## there isn't one, and only lays the low mist in the far distance (beyond the
 ## volume's reach) where there is.
-func apply_env(env: Environment) -> void:
+func apply_env(env: FogPlan) -> void:
 	if world.cam == null:
 		return
 	var focus: Vector3 = world.cam.focus_pos
