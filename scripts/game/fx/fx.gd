@@ -352,7 +352,7 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src: Variant)
 	# and smoke would fill the lens), and a tracer is seen from a few metres out,
 	# going away, as a shooter sees his: lit from the muzzle it would be a bar
 	# of light across the glass.
-	var t := gunfx.round_flight(from + dir * minf(4.0, span.length() * 0.5) if own else from, to, snd, team, minf(cd_from, cd_to))
+	var t := gunfx.round_flight(from + dir * minf(4.0, span.length() * 0.5) if own else from, to, snd, team, minf(cd_from, cd_to), own)
 	if impact <= 0 or cd_to > 230.0:
 		return
 	if impact == HIT_DIRT and to.y < 0.3 and world.water and not world.water.is_empty() and world.water.wet_at(to):
