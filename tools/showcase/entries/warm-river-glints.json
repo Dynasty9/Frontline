@@ -1,10 +1,27 @@
 {
   "entry": "changelog/unreleased/warm-river-glints.md",
   "summary": "At sunrise, ripples sparkle in the colour of the sun. The extra patch of blue-white glitter on the opposite side of the river is gone.",
-  "medium": "text",
-  "stage": "Text draft. In-game WebM and poster still required before release.",
-  "rationale": "No verified footage is attached. Planned Cinematic capture on the reference PC with Forward+ and an RTX 3090. Hold a view of the ford at dawn with both sides of the river visible.",
-  "source_ref": "0a4537f93ef30f719857a8f45f4a8502fba7ac08",
-  "sources": [],
-  "output": null
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+) of the stone_ford scenario at dawn, seed 3, the same camera before and after",
+  "rationale": "The fault is how one still view looks, so the same view before and after shows it at a glance.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/warm-river-glints/before.jpg",
+      "sha256": "10e999ae7c2bd9f522dbdde64c649e581c443091560b9604ea608657560e1f32"
+    },
+    {
+      "file": "changelog/unreleased/warm-river-glints/after.jpg",
+      "sha256": "ee242f9ebcddd1d878f6b25b08dd4bb39e8d1cdfc02b0a67ec27738139a41a04"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "--preset=cinematic --seed=3 --nohud --scenario=stone_ford --mood=dawn, low camera looking away from the sun",
+    "crop": "960x540 cut enlarged to 1600x900, before and after alike",
+    "before": "728441a9a",
+    "after": "bab3b1050"
+  }
 }
