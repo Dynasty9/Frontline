@@ -77,6 +77,25 @@ static func ui_tick(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	return Synth.wav(s)
 
 
+## The mark on a shooter's glass, heard: a short dry tick, high and hard
+## enough to come through his own rifle. `pitch`: the head's is higher.
+## `down`: the one that puts a man down, with a knock under it.
+static func hit_mark(rng: RandomNumberGenerator, pitch: float, down: float) -> AudioStreamWAV:
+	var n := int((0.06 + 0.12 * down) * Synth.RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / Synth.RATE
+		var snap := (rng.randf() * 2.0 - 1.0) * exp(-t * 900.0) * 0.8
+		var tick := (sin(TAU * 2350.0 * pitch * t) + 0.55 * sin(TAU * 3920.0 * pitch * t)) * exp(-t * 95.0)
+		# (a second tick a moment after the first, and the knock)
+		var u := t - 0.045
+		var again := sin(TAU * 1750.0 * pitch * u) * exp(-u * 60.0) * down if u > 0.0 else 0.0
+		var knock := sin(TAU * (150.0 + 190.0 * exp(-t * 40.0)) * t) * exp(-t * 26.0) * down
+		s[i] = snap + tick * 0.6 + again * 0.6 + knock * 0.9
+	return Synth.wav(Synth.peak(s, 0.9))
+
+
 ## The end-of-battle banner landing: a sub drop under a hard transient, a
 ## metal ring, and a long dark tail. low: the defeat's, heavier and duller.
 static func ui_slam(rng: RandomNumberGenerator, low: bool) -> AudioStreamWAV:

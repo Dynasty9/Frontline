@@ -19,7 +19,8 @@ extends RefCounted
 ##   ground itself, its folds and its rocks, is all the cover there is.
 ##
 ## The kind is a battle setting ("biome"), like the time of day; missions and
-## the test scenarios are fought on the ground they were written for (VALLEY).
+## the test scenarios are fought on the ground they were written for (VALLEY,
+## unless the mission names another: MissionList "biome").
 ## Each peer reads it from the settings and the seed, so the ground's colours
 ## and plants, which every player's game draws for itself, agree with the
 ## shapes the host laid out and sent.
@@ -97,8 +98,11 @@ const SHRUBS := {MARSH: 0.5, STEPPE: 0.06, FOREST: 0.5, DESERT: 0.05}
 ## or one drawn from the seed for "random" (the same on every peer). Missions
 ## and scenarios keep the ground they were written for.
 static func of(settings: Dictionary) -> String:
+	var mission := String(settings.get("mission", ""))
+	if mission != "":
+		return String(MissionList.find(mission).get("biome", VALLEY))
 	# (a premade battlefield is the country its maker drew)
-	if String(settings.get("mission", "")) != "" or String(settings.get("scenario", "")) != "" or String(settings.get("map", "")) != "":
+	if String(settings.get("scenario", "")) != "" or String(settings.get("map", "")) != "":
 		return VALLEY
 	var want := String(settings.get("biome", VALLEY))
 	if want == RANDOM:

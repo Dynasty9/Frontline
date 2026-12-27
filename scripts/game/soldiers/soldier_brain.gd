@@ -25,6 +25,12 @@ extends RefCounted
 static func think(s: Soldier) -> void:
 	if s.task == SoldierTask.SMOTHER:
 		return
+	if s.nothing_on():
+		s.bt_g = null
+		hold(s)
+		sector(s)
+		s.bt_path = "watch his sector"
+		return
 	if busy(s):
 		if SoldierReflexes.react_grenade(s, true):
 			s.bt_path = "dive from a grenade"

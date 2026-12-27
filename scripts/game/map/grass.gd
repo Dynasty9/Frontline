@@ -21,10 +21,14 @@ var atmo: Atmosphere
 var mat: ShaderMaterial
 var reed_mat: ShaderMaterial
 var bush_mat: ShaderMaterial
+var shrubs_grow := true  # (no green bush in a field shelled for months: TrenchMap.scar)
 var stone_mat: ShaderMaterial
 var clump: ArrayMesh
 var reed: ArrayMesh
 var scar_img: Image
+## Wheel tracks a mission lays over its own ground, beside those round the
+## fields (field_tracks): lines of points, drawn from the next rebuild on.
+var wheel_tracks: Array[PackedVector3Array] = []
 ## The scar map on the graphics card, in tiles (TerrainTexture): a blast
 ## re-sends the tile or two it lands in. Sent whole, a 3 km map's scars were
 ## 19 MB copied and uploaded on every frame a shell landed.
@@ -120,13 +124,13 @@ func _ready() -> void:
 		reed_mat.set_shader_parameter("head_col", Color(0.2, 0.15, 0.1))
 	bush_mat = ShaderMaterial.new()
 	bush_mat.shader = CloudShadow.make(MapDims.shader(BUSH_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
-	bush_mat.set_shader_parameter("leaf_texture", preload("res://assets/foliage/broadleaf.png"))
+	bush_mat.set_shader_parameter("leaf_texture", Pictures.of("res://assets/foliage/broadleaf.png"))
 	bush_mat.set_shader_parameter("scar", scar_tex)
 	# (a shader, not a StandardMaterial3D, so that the stones go into cloud shade too)
 	stone_mat = ShaderMaterial.new()
 	stone_mat.shader = CloudShadow.make(STONE_SHADER)
-	stone_mat.set_shader_parameter("stone_color", preload("res://assets/foliage/woodland/rock_moss_set_01-color.png"))
-	stone_mat.set_shader_parameter("stone_surface", preload("res://assets/foliage/woodland/rock_moss_set_01-surface.png"))
+	stone_mat.set_shader_parameter("stone_color", Pictures.of("res://assets/foliage/woodland/rock_moss_set_01-color.png"))
+	stone_mat.set_shader_parameter("stone_surface", Pictures.of("res://assets/foliage/woodland/rock_moss_set_01-surface.png"))
 	request_rebuild(1.2)
 
 
@@ -587,7 +591,7 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 	j.grow_tall = float(Biomes.GRASS_TALL.get(country, 1.0))
 	j.dry_thick = float(Biomes.GRASS_DRY.get(country, 0.55))
 	j.sparse = float(Biomes.GRASS_AMOUNT.get(country, 1.0))
-	j.shrubs = float(Biomes.SHRUBS.get(country, 1.0))
+	j.shrubs = float(Biomes.SHRUBS.get(country, 1.0)) if shrubs_grow else 0.0
 	j.noise = FastNoiseLite.new()
 	j.noise.seed = _shrub_noise.seed
 	j.noise.frequency = _shrub_noise.frequency
@@ -688,6 +692,7 @@ func _blocked_job() -> BlockedJob:
 		j.roads.append_array(w.roads[t])
 	j.gravel.append_array(w.roads[2])  # (the civilian roads are gravelled; the sides' supply routes are bare earth)
 	j.field_walls = field_walls(w)
+	j.wheel_tracks = wheel_tracks.duplicate()
 	j.town = _town_of(w)
 	j.aprons = GroundClutter.aprons(w)
 	return j
@@ -928,6 +933,7 @@ class BlockedJob:
 	var bog := PackedByteArray()  # a fen's bogs (TerrainMap.bog): into the wear map's alpha, for the ground and the reeds
 	var roads: Array = []  # PackedVector3Array polylines
 	var gravel: Array = []  # the ones of them that are gravel roads
+	var wheel_tracks: Array[PackedVector3Array] = []  # Grass.wheel_tracks
 	var field_walls := {}  # Grass.field_walls, laid out into field_tracks on the worker
 	var town := Rect2()
 	var field_tracks: Array = []  # PackedVector3Array: Grass.field_tracks
@@ -1003,6 +1009,7 @@ class BlockedJob:
 					canopy[index] = mini(255, canopy[index] + int(weight * 215.0))
 		wear.resize(MapDims.N * MapDims.N * 4)
 		field_tracks = Grass.lay_field_tracks(field_walls, town, roads)
+		field_tracks.append_array(wheel_tracks)
 		if not field_tracks.is_empty():
 			var field := Grass.road_field(field_tracks, MapDims.N, [], true)
 			for i in MapDims.N * MapDims.N:

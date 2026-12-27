@@ -51,8 +51,9 @@ func test_a_man_standing_in_a_walls_cell_sets_off_on_his_own_side_of_the() -> vo
 	w.add_child(man)
 	man.go_to(goal, "slot", 1)
 	for i in 300:
-		w.nav.process_paths()
+		w.nav.take_paths()
 		man._move_tick(1.0 / 30.0, 3.0)
+		w.nav.send_paths()
 	assert(Defs.flat(man.position - goal).length() < 1.0, "He walks off to where he was sent (got to %s)" % man.position)
 	wall.free()
 	w.free()

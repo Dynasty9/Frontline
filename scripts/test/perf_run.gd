@@ -516,6 +516,7 @@ func _report() -> void:
 		"path_queue_peak": world.nav.path_queue_peak if world.nav else 0,
 		"path_cache_hits": world.nav.path_cache_hits if world.nav else 0,
 		"path_wait_max_ms": world.nav.path_wait_max_ms if world.nav else 0,
+		"path_wait_max_ticks": world.nav.path_wait_max_ticks if world.nav else 0,
 		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		"render_objects": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		"render_primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
@@ -525,6 +526,8 @@ func _report() -> void:
 		"nested_total_ms": world.measured_details.duplicate(), "nested_max_ms": world.measured_detail_max.duplicate(), "views_total_ms": world.measured_views.duplicate(),
 		"events_since_start": world.stats.duplicate()}
 	print("BENCHMARK ", JSON.stringify(report))
+	if args.has("memory-census"):
+		MemoryCensus.take(main.get_tree().root).print_out()
 	if args.has("perf-json"):
 		var report_file := FileAccess.open(String(args["perf-json"]), FileAccess.WRITE)
 		if report_file:

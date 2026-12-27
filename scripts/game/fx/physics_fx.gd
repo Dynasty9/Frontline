@@ -430,8 +430,8 @@ func toss(who: Node3D, model: Node3D, from_xf: Transform3D, vel: Vector3, spin: 
 	# The cover collider is already at the landing spot. It belongs to
 	# this same prop and must not shove its airborne model away.
 	var st := who as Structure
-	if st != null and st.body:
-		b.add_collision_exception_with(st.body)
+	if st != null and st.body.is_valid():
+		PhysicsServer3D.body_add_collision_exception(b.get_rid(), st.body)
 	b.global_transform = from_xf * off
 	b.linear_velocity = vel
 	b.angular_velocity = spin
