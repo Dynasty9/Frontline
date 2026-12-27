@@ -9,14 +9,14 @@ class_name ViewmodelCarbine
 const HANDLE := AABB(Vector3(-0.0305, 0.1555, -0.0175), Vector3(0.061, 0.013, 0.033))
 const HANDLE_AT := Vector3(0.0, 0.1612, 0.0)
 const ANODISED := Color(0.13, 0.133, 0.14)
-const WORN := Color(0.3, 0.3, 0.295)  # where his fingers have pulled it bright
+const WORN := Color(0.19, 0.19, 0.19)  # where his fingers have pulled it bright
 const SEGMENTS := 14
 
 ## A case's outline from the rim to the mouth and back down inside: how far
 ## along it (mm), its radius (mm), its colour and how rough it is there.
-const HEAD := Color(0.72, 0.55, 0.28)
-const BODY := Color(0.76, 0.57, 0.27)
-const NECK := Color(0.52, 0.36, 0.24)  # (annealed at the works: the shoulder and neck go brown and blue)
+const HEAD := Color(0.58, 0.36, 0.1)
+const BODY := Color(0.62, 0.38, 0.1)
+const NECK := Color(0.32, 0.16, 0.07)  # (annealed at the works: the shoulder and neck go brown and blue)
 const SOOT := Color(0.06, 0.05, 0.045)
 const CASE_556 := [[0.0, 1.2, SOOT], [0.0, 2.2, HEAD], [0.0, 4.5, HEAD], [0.3, 4.8, HEAD], [1.1, 4.8, HEAD], [1.3, 4.2, SOOT], [2.2, 4.2, SOOT],
 	[3.0, 4.78, HEAD], [20.0, 4.65, BODY], [36.0, 4.5, BODY], [39.0, 3.2, NECK], [44.6, 3.15, NECK], [44.7, 2.85, NECK], [38.0, 2.8, SOOT], [36.0, 0.0, SOOT]]
@@ -98,5 +98,5 @@ static func brass() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.metallic = 0.9
-	m.roughness = 0.34
+	m.roughness = 0.28
 	return m
