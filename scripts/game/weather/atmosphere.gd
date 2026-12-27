@@ -72,7 +72,7 @@ const CLEAR_REACH_ELSE := 300.0
 ## Moods whose air really does hide what's beyond the battlefield in view: how
 ## far past the clear reach the fog closes in (m), and how much of what's there
 ## it hides then. (Looks only, like the rest: who sees whom is Vision's.)
-const MURK_SPAN := {"sandstorm": 300.0, "sand_dusk": 300.0}
+const MURK_SPAN := {"sandstorm": 480.0, "sand_dusk": 480.0}
 const MURK := {"sandstorm": 0.99, "sand_dusk": 0.99}
 const VOLUME_STRENGTH := 0.15
 const HAZE_DISTANCE := 32.0

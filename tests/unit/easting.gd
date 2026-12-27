@@ -71,3 +71,25 @@ func test_the_light_goes_from_the_storm_to_the_dusk() -> void:
 	var to := TimeOfDay.between("sandstorm", "sand_dusk", 1.0)
 	check((from.sun as Vector2).x > (half.sun as Vector2).x and (half.sun as Vector2).x > (to.sun as Vector2).x, "the sun goes down")
 	eq(to.mood, "sand_dusk", "and it ends in the dusk's own light")
+
+
+func test_the_burning_wells_stand_clear_of_the_battle() -> void:
+	var on_the_map := 0
+	for f: Array in Missions.wells("easting"):
+		var p: Vector3 = f[0]
+		if not OilFires.near(p):
+			continue
+		on_the_map += 1
+		for t: Array in EastingMap.LINE:
+			check(Defs.flat(p - (t[0] as Vector3)).length() > 80.0, "the well at %s is clear of the first line" % p)
+		check(Defs.flat(p - EastingMap.RESERVE).length() > 80.0, "and of the reserve")
+		check(not EastingMap._on_road(p, 60.0), "and of the road")
+	check(on_the_map >= 4, "some can be driven up to")
+	eq(Missions.wells("bridgehead").size(), 0, "no other mission has any")
+
+
+func test_the_wells_smoke_is_seen_through_the_dust_not_the_fog() -> void:
+	var was: String = (load("res://scripts/shaders/flare_smoke.gdshader") as Shader).code
+	var now := OilFires.veiled(was)
+	for part: String in ["fog_disabled", "uniform vec3 veil_col", "mix(veil_col, color"]:
+		check(now.contains(part) and not was.contains(part), "the smoke shader takes \"%s\"" % part)

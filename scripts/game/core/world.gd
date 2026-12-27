@@ -664,6 +664,9 @@ func _build_view() -> void:
 	photo.name = "Photo"
 	photo.world = self
 	add_child(photo)
+	var wells := Missions.wells(String(settings.get("mission", "")))
+	if not wells.is_empty():
+		add_child(OilFires.new(self, wells))
 	if String(settings.get("mission", "")) != "" and not settings.get("replay", false):
 		var film := MissionScene.new()
 		film.name = "MissionScene"

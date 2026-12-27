@@ -65,11 +65,20 @@ static func ground(key: String, mg: MapGen) -> void:
 
 
 ## (a client, its ground laid) What a mission's own ground has that the host
-## doesn't send: the shell holes of the trench assault.
+## doesn't send: the shell holes of the trench assault, the tracks and burnt
+## ground of 73 Easting.
 static func shell(w: World) -> void:
+	if String(w.settings.get("mission", "")) == "easting":
+		EastingMap.scar(w)
 	if String(w.settings.get("mission", "")) in ["trench_assault", "trench_defend"]:
 		TrenchMap.dig(w)
 		TrenchMap.scar(w)
+
+
+## The burning oil wells round a mission's battlefield, for OilFires: [where,
+## how tall the flame stands (m)].
+static func wells(key: String) -> Array:
+	return EastingMap.WELLS if key == "easting" else []
 
 
 ## The operations, each a MissionScript of its own.

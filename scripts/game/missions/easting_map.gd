@@ -62,6 +62,34 @@ const BERM_FOOT := 6.5  # half the width of one (m)
 ## The holes five weeks of bombing left: [middle, how far across to the lip (m)].
 const BOMB_HOLES := [[Vector3(-150, 0, -48), 9.0], [Vector3(-112, 0, 66), 8.0], [Vector3(-96, 0, -14), 7.0], [Vector3(52, 0, -92), 10.0], [Vector3(64, 0, -18), 8.0], [Vector3(46, 0, 34), 9.0],
 	[Vector3(76, 0, 112), 8.0], [Vector3(198, 0, -46), 10.0], [Vector3(206, 0, 22), 8.0], [Vector3(222, 0, -98), 9.0], [Vector3(-338, 0, 62), 8.0], [Vector3(272, 0, -20), 7.0]]
+## The oil field's wells, blown by the retreating army and burning, for
+## OilFires: [where, how tall the flame stands (m)]. The first few stand on the
+## flanks of the battle, clear of anyone's way through it and downwind enough
+## that their smoke leans away from it; the rest are past the edge of the map,
+## all round the horizon.
+const WELLS := [[Vector3(96, 0, 214), 30.0], [Vector3(238, 0, -226), 34.0], [Vector3(402, 0, 172), 38.0], [Vector3(-168, 0, 262), 26.0], [Vector3(424, 0, -262), 32.0], [Vector3(-60, 0, -318), 27.0],
+	[Vector3(640, 0, -96), 44.0], [Vector3(705, 0, 120), 40.0], [Vector3(790, 0, -330), 50.0], [Vector3(860, 0, 30), 46.0], [Vector3(745, 0, 370), 44.0], [Vector3(980, 0, -170), 56.0], [Vector3(1010, 0, 250), 54.0],
+	[Vector3(520, 0, 560), 42.0], [Vector3(560, 0, -580), 46.0], [Vector3(150, 0, -690), 44.0], [Vector3(40, 0, 680), 44.0], [Vector3(-420, 0, 640), 42.0], [Vector3(-380, 0, -660), 42.0],
+	[Vector3(-640, 0, -270), 42.0], [Vector3(-610, 0, 340), 40.0], [Vector3(-900, 0, -70), 52.0], [Vector3(-840, 0, 190), 46.0]]
+## The flow lines between them, storage tanks, and the power line's towers.
+const PIPES := [[Vector3(-160, 0, 246), Vector3(96, 0, 196)], [Vector3(110, 0, 200), Vector3(392, 0, 160)], [Vector3(-52, 0, -300), Vector3(238, 0, -212)], [Vector3(250, 0, -214), Vector3(416, 0, -248)],
+	[Vector3(-470, 0, -176), Vector3(-196, 0, -170)]]
+const TANKS := [[Vector3(330, 0, 206), 13.0], [Vector3(350, 0, 222), 10.0], [Vector3(312, 0, 226), 11.0], [Vector3(150, 0, -252), 12.0], [Vector3(134, 0, -238), 9.0]]
+const TOWERS_Z := -196.0
+## Where wheels and tracks have cut the sand between one place and another.
+const RUTS := [
+	[Vector3(-470, 0, -16), Vector3(-380, 0, -30), Vector3(-322, 0, -24), Vector3(-262, 0, -52), Vector3(-160, 0, -76), Vector3(-90, 0, -60)],
+	[Vector3(-450, 0, 60), Vector3(-350, 0, 84), Vector3(-270, 0, 104), Vector3(-150, 0, 96), Vector3(-70, 0, 112)],
+	[Vector3(-196, 0, 62), Vector3(-150, 0, 120), Vector3(-160, 0, 190), Vector3(-166, 0, 246)],
+	[Vector3(18, 0, -132), Vector3(26, 0, -70), Vector3(20, 0, -20), Vector3(24, 0, 30), Vector3(22, 0, 72), Vector3(14, 0, 122)],
+	[Vector3(16, 0, -112), Vector3(60, 0, -118), Vector3(112, 0, -108), Vector3(160, 0, -84), Vector3(214, 0, -56), Vector3(286, 0, -30), Vector3(320, 0, -14)],
+	[Vector3(24, 0, 18), Vector3(58, 0, 12), Vector3(118, 0, 10), Vector3(160, 0, -10), Vector3(196, 0, 40), Vector3(210, 0, 64)],
+	[Vector3(128, 0, -96), Vector3(140, 0, -50), Vector3(150, 0, 10), Vector3(152, 0, 60), Vector3(172, 0, 118)],
+	[Vector3(80, 0, 78), Vector3(84, 0, 130), Vector3(92, 0, 190)],
+	[Vector3(326, 0, 38), Vector3(364, 0, 84), Vector3(396, 0, 152)],
+	[Vector3(352, 0, -22), Vector3(396, 0, -90), Vector3(414, 0, -170), Vector3(420, 0, -240)],
+	[Vector3(372, 0, 10), Vector3(430, 0, -4), Vector3(500, 0, 14)],
+]
 const HOUSES := [[Vector3(-232, 0, 4), 9.0, 7.0, 0.0], [Vector3(-216, 0, -2), 8.0, 7.0, 0.05], [Vector3(-198, 0, 2), 10.0, 7.0, -0.04], [Vector3(-181, 0, 6), 8.0, 6.0, 0.1],
 	[Vector3(-230, 0, 34), 10.0, 7.0, PI], [Vector3(-211, 0, 37), 8.0, 7.0, PI + 0.06], [Vector3(-194, 0, 38), 9.0, 6.0, PI], [Vector3(-220, 0, -20), 8.0, 6.0, PI * 0.5],
 	[Vector3(-200, 0, -18), 9.0, 7.0, 0.0], [Vector3(-206, 0, 56), 9.0, 7.0, PI * 0.5]]
@@ -250,7 +278,11 @@ static func _laager(mg: MapGen) -> void:
 ## What's left of five weeks of bombing, some of it still burning: [what it
 ## was, place, yaw, is it alight].
 const HULKS := [["zamak", Vector3(-128, 0, 38), 0.7, false], ["t72m1", Vector3(-104, 0, -66), 2.6, true], ["bmp1", Vector3(-158, 0, 74), 1.1, false], ["zamak_ammo", Vector3(66, 0, 84), 2.3, true],
-	["t72m1", Vector3(58, 0, 128), -0.6, false], ["zamak", Vector3(226, 0, 76), 1.2, false], ["bmp1", Vector3(204, 0, -72), 0.3, true], ["zamak", Vector3(-318, 0, 34), 1.9, false]]
+	["t72m1", Vector3(58, 0, 128), -0.6, false], ["zamak", Vector3(226, 0, 76), 1.2, false], ["bmp1", Vector3(204, 0, -72), 0.3, true], ["zamak", Vector3(-318, 0, 34), 1.9, false],
+	# a column caught on the road from the air, and what tried to get off it
+	["zamak", Vector3(118, 0, 82), 1.7, false], ["zamak", Vector3(134, 0, 63), 1.4, true], ["bmp1", Vector3(152, 0, 80), 0.9, false], ["zamak", Vector3(182, 0, 77), 1.5, false],
+	["zamak_ammo", Vector3(394, 0, 66), 1.6, false], ["zamak", Vector3(412, 0, 50), 1.2, true], ["zamak", Vector3(430, 0, 72), 1.9, false], ["bmp1", Vector3(452, 0, 54), 2.4, false], ["t72m1", Vector3(392, 0, -128), 0.4, false],
+	["bmp1", Vector3(-46, 0, 148), 2.0, false], ["zamak", Vector3(-364, 0, -92), 0.5, false], ["t72m1", Vector3(196, 0, 154), 2.2, true]]
 
 
 ## What lies about: the poles along the road, wrecks the air war left, the
@@ -281,7 +313,111 @@ static func _dress(mg: MapGen) -> void:
 		p.y = w.terrain.landform.height(p) - 0.06
 		decor.append(["desert_stones", p, rng.randf() * TAU, rng.randf_range(0.25, 0.7)])
 	_poles(w, decor)
+	_oilfield(mg, decor, rng)
+	_litter(mg, decor, rng, clumps)
 	w.set_decor(decor, Rect2())
+
+
+## The oil field the battle is fought beside.
+static func _oilfield(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void:
+	var w := mg.world
+	var put := func(kind: String, p: Vector3, yaw: float, ex: float) -> void:
+		decor.append([kind, Vector3(p.x, w.terrain.landform.height(p), p.z), yaw, ex])
+	for f: Array in WELLS:
+		var p: Vector3 = f[0]
+		if absf(p.x) < MapDims.HALF and absf(p.z) < MapDims.HALF:
+			put.call("oil_well", p, 0.0, 0.0)
+			# (its concrete cellar, which also keeps men and vehicles out of the fire)
+			mg._try("low_wall", p, 0.0, -1, {"size": Vector3(3.4, 0.5, 3.4)})
+	for line: Array in PIPES:
+		var a: Vector3 = line[0]
+		var b: Vector3 = line[1]
+		var along := (b - a).normalized()
+		var n := int((b - a).length() / BuildingOilfield.SPAN)
+		for i: int in n:
+			# (cut in places, and dug under where the road goes through)
+			var roll := rng.randf()
+			var p := a + along * (i + 0.5) * BuildingOilfield.SPAN
+			if roll < 0.08 or _on_road(p, 9.0):
+				continue
+			put.call("oil_pipe", p, Defs.yaw_of(along.rotated(Vector3.UP, PI * 0.5)), 1.0 if roll < 0.16 else 0.0)
+	for t: Array in TANKS:
+		if mg._is_free(t[0], Vector2(float(t[1]), float(t[1])), 0.0, 1.0, true, 1.0):
+			put.call("oil_tank", t[0], 0.0, float(t[1]))
+			mg._try("low_wall", t[0], 0.0, -1, {"size": Vector3(float(t[1]) * 0.7, 2.0, float(t[1]) * 0.7)})
+	var x := -470.0
+	var i := 0
+	while x < 500.0:
+		put.call("oil_tower", Vector3(x, 0, TOWERS_Z + 0.03 * x), 0.0, 1.0 if i in [3, 7, 8, 12] else 0.0)
+		x += 74.0
+		i += 1
+
+
+## Litter: what a few thousand men in the sand for six months leave about,
+## thickest behind the lines and round the village, and the thorn that grows
+## in the hollows.
+static func _litter(mg: MapGen, decor: Array, rng: RandomNumberGenerator, clumps: FastNoiseLite) -> void:
+	var w := mg.world
+	var spots: Array = [[VILLAGE, 46.0, 22], [RESERVE, 64.0, 34], [OUTPOST, 16.0, 8]]
+	for t: Array in LINE:
+		spots.append([(t[0] as Vector3) + Vector3(13, 0, 0), 13.0, 5])
+	for e: Array in SECOND:
+		spots.append([(e[1] as Vector3) + Vector3(12, 0, 0), 13.0, 5])
+	const KINDS := ["oil_drums", "oil_tyres", "front_boxes", "front_planks", "front_rubbish", "front_rubbish", "front_tubes", "front_sheet", "front_tools", "front_sacks"]
+	for s: Array in spots:
+		for i: int in int(s[2]):
+			var a := rng.randf() * TAU
+			var p := (s[0] as Vector3) + Vector3(cos(a), 0, sin(a)) * float(s[1]) * sqrt(rng.randf())
+			if _on_road(p, 5.0) or not mg._is_free(p, Vector2(1.6, 1.6), 0.0, 0.6, true, 1.0):
+				continue
+			var kind: String = KINDS[rng.randi() % KINDS.size()]
+			p.y = w.terrain.landform.height(p)
+			var ex: Variant = null
+			if kind.begins_with("oil_"):
+				ex = 0.0
+			decor.append([kind, p, rng.randf() * TAU, ex])
+	for i: int in 4600:
+		var p := Vector3(rng.randf_range(-505.0, 505.0), 0, rng.randf_range(-400.0, 400.0))
+		var patch := clumps.get_noise_2d(p.x * 0.8 + 700.0, p.z * 0.8)
+		if rng.randf() > smoothstep(-0.15, 0.5, patch) * 0.8 + 0.09 or _on_road(p, 4.0) or not mg._is_free(p, Vector2(0.5, 0.5), 0.0, 0.8, true, 1.0):
+			continue
+		p.y = w.terrain.landform.height(p)
+		decor.append(["desert_scrub", p, rng.randf() * TAU, rng.randf_range(0.4, 0.95)])
+
+
+## (each player's game) What months of traffic and bombing have done to the
+## ground: ruts from every position back to the road, burnt earth round the
+## wells and in the bomb holes.
+static func scar(w: World) -> void:
+	if w.atmo == null or w.atmo.grass == null:
+		return
+	var grass := w.atmo.grass
+	grass.wheel_tracks.clear()
+	for r: Array in RUTS:
+		grass.wheel_tracks.append(_curve(r))
+	grass.request_rebuild(0.1)
+	for c: Array in BOMB_HOLES:
+		BattleScars.blast(grass, c[0], float(c[1]) * 0.5)
+	for f: Array in WELLS:
+		var p: Vector3 = f[0]
+		if absf(p.x) < MapDims.HALF and absf(p.z) < MapDims.HALF:
+			BattleScars.scorch(grass, p, float(f[1]) * 2.6, 0.75)
+			BattleScars.scorch(grass, p + Vector3(float(f[1]), 0, float(f[1]) * 0.4), float(f[1]) * 2.2, 0.5)
+
+
+## A driver's line through a few places: smooth, a point every couple of metres.
+static func _curve(pts: Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i: int in pts.size() - 1:
+		var a: Vector3 = pts[maxi(0, i - 1)]
+		var b: Vector3 = pts[i]
+		var c: Vector3 = pts[i + 1]
+		var e: Vector3 = pts[mini(pts.size() - 1, i + 2)]
+		var n := maxi(2, int(b.distance_to(c) / 2.0))
+		for k: int in n:
+			out.append(b.cubic_interpolate(c, a, e, float(k) / n))
+	out.append(pts[-1])
+	return out
 
 
 ## The telegraph line along the road: some of its poles have gone.

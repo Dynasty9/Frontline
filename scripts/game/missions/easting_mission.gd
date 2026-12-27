@@ -47,6 +47,7 @@ var _line: Array[int] = []
 var _second: Array[int] = []
 var _reserve: Array[Vehicle] = []
 var _roused := false  # the reserve has started its engines
+var _scarred := false
 var _crested := false
 var _limit_told := false
 var _outpost_met := false
@@ -412,6 +413,9 @@ func _finish(d: MissionDirector) -> void:
 # --- as it goes ---------------------------------------------------------------------------
 
 func tick(d: MissionDirector) -> void:
+	if not _scarred:
+		_scarred = true
+		EastingMap.scar(d.world)  # (a client's own: Missions.shell)
 	var lead := -1e9
 	for v: Variant in tanks + scouts:
 		if not _live(v):

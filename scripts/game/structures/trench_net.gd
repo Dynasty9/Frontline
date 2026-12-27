@@ -53,6 +53,8 @@ func _ready() -> void:
 	for material: ShaderMaterial in [wall_mat, berm_mat, floor_mat]:
 		_bind_earth(material)
 	set_fresh(0.0)
+	for m: ShaderMaterial in [berm_mat, bank_material(false), bank_material(true)]:
+		m.set_shader_parameter("sand", float(Biomes.SAND.get(Biomes.of(world.settings), 0.0)))
 	# (this net is made as soon as the ground's chunks are; a browser has no
 	# worker to make the casters on)
 	var atmo := get_parent() as Atmosphere

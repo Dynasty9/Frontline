@@ -1120,6 +1120,12 @@ func _make(h: Node3D, kind: String, ex: Variant) -> void:
 			_make_alpine_stones(ex)
 		"desert_stones":
 			_make_alpine_stones(ex, Color(0.6, 0.54, 0.44))
+		"oil_well", "oil_pipe", "oil_tank", "oil_tower", "oil_drums", "oil_tyres":
+			var small := kind in ["oil_drums", "oil_tyres"]
+			BuildingOilfield.make(BuildingKit.baked(_fine_bake if small else _bake, rng, _at), kind, float(ex), rng)
+		"desert_scrub":
+			# camel thorn: a low cushion of dry twigs
+			BuildingFront.scrub(BuildingKit.baked(_bake, rng, _at), float(ex), rng)
 		"alpine_scrub":
 			var factor := float(ex)
 			for i in rng.randi_range(3, 6):

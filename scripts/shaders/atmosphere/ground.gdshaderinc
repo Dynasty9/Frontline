@@ -1216,6 +1216,8 @@ void fragment() {
 					vec3 pressed = vec3(0.07, 0.058, 0.041) * pow(clamp(lane_light, 0.3, 1.6), 0.5);
 					// (churned: darker, wetter mud, the tread's marks in it)
 					pressed = mix(pressed, vec3(0.045, 0.036, 0.026) * (0.75 + 0.5 * lane_grain), churn * 0.8);
+					// (in sand a wheel turns up only the damper, browner sand under it)
+					pressed = mix(pressed, moss * vec3(0.66, 0.6, 0.53) * (0.8 + 0.4 * lane_grain), land_sand);
 					// the turf at its edges is flattened and bruised, not torn away
 					float bare = height_blend(moss_sample.a, 1.0 - lane_soil.a * 0.5, min(1.0, wheel * 1.25));
 					moss = mix(moss, moss * vec3(0.8, 0.78, 0.62), smoothstep(0.05, 0.6, wheel) * 0.5);
