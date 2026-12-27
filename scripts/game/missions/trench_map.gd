@@ -274,6 +274,38 @@ static func _trees(mg: MapGen, segs: Array) -> void:
 					mg._try("tree", p, mg.rng.randf_range(0.0, TAU), -1, {"variant": variant})
 
 
+## The dugouts, funk holes and shelves cut into the back of the longer bays
+## (TrenchNet.recess_of), each as a short trench of its own, as segments()
+## gives them: they open the bank up well behind the line's own edge.
+static func _recesses(w: World) -> Array:
+	var out := []
+	for st: Structure in w.structures:
+		if st.skind != StructureKind.TRENCH or not TrenchNet.has_recess(st):
+			continue
+		var ends := TrenchNet.recess_of(st)
+		var a: Vector3 = ends[0]
+		var b: Vector3 = ends[1]
+		out.append([st.team, (a + b) * 0.5, atan2(a.z - b.z, b.x - a.x), a.distance_to(b)])
+	return out
+
+
+## How far `p` is outside the edge of the nearest cut, less than nothing in it.
+static func _to_cut(p: Vector3, segs: Array) -> float:
+	var best := 1e9
+	for sg: Array in segs:
+		var c: Vector3 = sg[1]
+		var ax := Basis(Vector3.UP, float(sg[2])) * Vector3.RIGHT * float(sg[3]) * 0.5
+		best = minf(best, TrenchNet.sd_seg(c - ax, c + ax, p))
+	return best
+
+
+## Whether a clod `r` in radius, laid `off` metres back from its own trench's
+## edge, rests on that trench's bank: not out over the cut, nor round a corner
+## where another trench (its edge `clear` metres off) has taken the bank away.
+static func _lies_on_bank(clear: float, off: float, r: float) -> bool:
+	return clear > 0.05 + r * 1.4 and clear > off - 0.1
+
+
 ## How far `p` is from the middle of the nearest trench.
 static func _off_trench(p: Vector3, segs: Array) -> float:
 	var best := 1e9
@@ -312,6 +344,7 @@ static func _litter(w: World, segs: Array) -> Array:
 		if not hollows.has(cell):
 			hollows[cell] = []
 		(hollows[cell] as Array).append(c)
+	var dug := segs + _recesses(w)
 	var covers: Array[Vector3] = []
 	var busy: Array[Vector3] = []  # works, houses and wrecks: nothing's dropped inside one
 	for p: Dictionary in POINTS + [JUMP_OFF]:
@@ -332,7 +365,7 @@ static func _litter(w: World, segs: Array) -> Array:
 		var at: Vector3 = sg[1]
 		var turn := Basis(Vector3.UP, float(sg[2]))
 		var half := float(sg[3]) * 0.5
-		var near := segs.filter(func(other: Array) -> bool: return Defs.flat((other[1] as Vector3) - at).length() < 11.0)
+		var near := dug.filter(func(other: Array) -> bool: return Defs.flat((other[1] as Vector3) - at).length() < 11.0)
 		var front := signf((turn.inverse() * (SOUTH if int(sg[0]) == 1 else NORTH)).z)
 		var spots := PackedVector3Array()
 		for side: float in [-1.0, 1.0]:
@@ -341,12 +374,13 @@ static func _litter(w: World, segs: Array) -> Array:
 				var off := 0.02 + 1.9 * pow(rng.randf(), 1.6) if side != front else rng.randf_range(0.75, 1.9)
 				var local := Vector3(rng.randf_range(-half, half), 0, side * (TrenchNet.HALF_W + off))
 				var p := at + turn * local
-				if _off_trench(p, near) < TrenchNet.HALF_W + 0.08:
+				var r := rng.randf_range(0.05, 0.13) if rng.randf() < 0.75 else rng.randf_range(0.13, 0.24)
+				if not _lies_on_bank(_to_cut(p, near), off, r):
 					continue
 				var edge := at + turn * Vector3(local.x, 0, side * TrenchNet.HALF_W)
 				local.y = TrenchNet.spoil_height(edge, off) + w.terrain.landform.height(p) - w.terrain.landform.height(at)
 				spots.append(local)
-				spots.append(Vector3(rng.randf_range(0.05, 0.13) if rng.randf() < 0.75 else rng.randf_range(0.13, 0.24), 0, 0))
+				spots.append(Vector3(r, 0, 0))
 		if not spots.is_empty():
 			drop.call("front_clods", at, float(sg[2]), spots)
 		if half < 2.0:

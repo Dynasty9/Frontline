@@ -1,0 +1,2 @@
+onfoot_clods | --mission=trench_defend --seed=22 --play --drop=0,98 --drop-after=3 --pilot-view=Eyes --shot-at=14
+bank_clods | --mission=trench_assault --seed=21 --nohud --set=edge_pan:false --focus=4,27 --zoom=9 --pitch=-28 --cam-yaw=0.7 --shot-at=8

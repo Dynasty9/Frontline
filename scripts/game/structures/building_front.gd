@@ -12,7 +12,7 @@ extends RefCounted
 ## Decor's pieces (the "front_" kinds), each in a kit at its foot. Looks only:
 ## none of it is cover, and nobody trips on it.
 
-const EARTH := [Color(0.235, 0.2, 0.165), Color(0.2, 0.172, 0.145), Color(0.27, 0.225, 0.175), Color(0.18, 0.158, 0.134)]
+const EARTH := [Color(0.325, 0.258, 0.19), Color(0.295, 0.235, 0.175), Color(0.355, 0.28, 0.205), Color(0.265, 0.214, 0.16)]
 const BARK := Color(0.27, 0.22, 0.17)
 const HEARTWOOD := Color(0.5, 0.41, 0.31)  # (fresh-split timber shows pale from a long way off)
 const BOARD := [Color(0.38, 0.32, 0.25), Color(0.46, 0.38, 0.28), Color(0.3, 0.26, 0.21)]
@@ -47,7 +47,8 @@ static func clods(k: BuildingKit, spots: PackedVector3Array, rng: RandomNumberGe
 	for i: int in spots.size() >> 1:
 		var r := spots[i * 2 + 1].x
 		var shape := Vector3(rng.randf_range(0.85, 1.4), rng.randf_range(0.5, 0.85), rng.randf_range(0.8, 1.2)) * r
-		k.part(Res.alpine_stone(rng.randi() % 4), "bank", Mats.place(spots[i * 2] + Vector3.UP * r * 0.12,
+		# (sunk by a third: it fell soft, and rain has settled it since)
+		k.part(Res.clod(rng.randi() % 4, r > 0.13), "earth", Mats.place(spots[i * 2] - Vector3.UP * r * 0.1,
 			Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4)), shape), _pick(EARTH, rng), r > 0.13)
 
 
