@@ -56,8 +56,8 @@ var state := "Idle"
 var poses: Array[Transform3D] = []
 var upper: Array[bool] = []
 ## The bones a frame's pose reaches for, found by name once (setup): left
-## then right where there are two. A name looked up a few dozen times a man
-## a frame added up to more than the arithmetic it fed.
+## then right where there are two. Looking them up a few dozen times a man
+## a frame was a needless part of his pose's cost.
 var _hips := 0
 var _spine := 0
 var _finger := 0

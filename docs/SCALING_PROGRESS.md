@@ -5164,9 +5164,13 @@ About 14% off each close man's pose, 0.1 to 0.24 ms off a frame in this battle
 posed in it instead. Main-thread script time only: no GPU time or frame rate
 measured.
 
-Looked at in the same runs and left, us a call of the rifle driver on main:
-the feet's contacts with the ground about 60 (of which the ground's height and
-slope about 10), mixing the clips' tables about 50, holding the rifle about 30,
-the foot paths on a diagonal about 20, the crouch about 17; and in the rest of
-a man's pose (`SoldierModel.pose`), the procedural targets and their easing
-about 30 together.
+Looked at and left: where the rest of the rifle driver's frame goes, as shares
+of it in one run of main with temporary timers inside (they add a little of
+their own): the feet's contacts with the ground 26%, mixing the clips' tables
+23%, holding the rifle 13%, the foot paths on a diagonal 9%, the crouch 8%.
+
+Tried the same day with no clear gain: passing over scenery that is fading in
+until its next step is due (`StructureView._fade_step`; panning over a town, one
+piece in ten is due a step in a frame). Both ways in one battle, switched every
+10 frames, us a fading frame, seeds 3, 5 and 7: 1,003 to 971, 924 to 880, 949 to
+943. Nearly all of a fade's cost is setting its parts' transparency.

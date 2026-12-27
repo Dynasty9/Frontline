@@ -283,8 +283,7 @@ func solve_limb(a: String, b: String, c: String, goal: Vector3, pole: Vector3) -
 	solve_limb_at(bones[a], bones[b], bones[c], goal, pole)
 
 
-## solve_limb by the bones' indices, for a pose made every frame (a bone
-## looked up by name each time cost more than the solve).
+## solve_limb by the bones' indices, for a pose made every frame.
 func solve_limb_at(ia: int, ib: int, ic: int, goal: Vector3, pole: Vector3) -> void:
 	var pa := world_pose(ia)
 	var pb := world_pose(ib)
