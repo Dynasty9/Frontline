@@ -1868,9 +1868,18 @@ const EXPOSURE_LIFT := {"night": 1.0, "rain_night": 1.0, "snow": 1.05, "dusk": 1
 const EXPOSURE_LIFT_ELSE := 1.25  # (the rest)
 
 
+## How much further the eye opens on this battle's own ground, whatever the
+## hour (a mission's: black, churned earth under cloud gives little light back).
+var ground_lift := 1.0:
+	set(value):
+		ground_lift = value
+		if env:
+			env.tonemap_exposure = base_exposure()
+
+
 ## The exposure the time of day and the player's brightness give.
 func base_exposure() -> float:
-	return float(_d.exposure) * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
+	return float(_d.exposure) * ground_lift * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
 ## A part of the dents and craters map is on the graphics card (TerrainTexture):

@@ -206,29 +206,35 @@ func _action_row(a: Array) -> Control:
 ## Every row's keys as they are now: the one being rebound waits, changed ones stand out.
 func _refresh() -> void:
 	for id: Variant in _rows:
-		var rw: Dictionary = _rows[id]
-		var d := Keys.defaults(id)
-		for slot in 2:
-			var b: Button = rw.btns[slot]
-			var code := Keys.get_bind(id, slot)
-			var waiting: bool = _capture.size() == 2 and _capture[0] == id and int(_capture[1]) == slot
-			if waiting:
-				b.text = "PRESS A KEY"
-				b.add_theme_color_override("font_color", UiKit.ON_ACCENT)
-				b.add_theme_stylebox_override("normal", UiKit.box(UiKit.ACCENT, 0, UiKit.ACCENT, 1, 6.0))
-				continue
-			b.remove_theme_stylebox_override("normal")
-			var nm := KeysScript.name_of(code)
-			b.text = nm.to_upper() if nm != "" else "—"
-			var changed: bool = code != d[slot]
-			b.add_theme_color_override("font_color", UiKit.DIM if nm == "" else (UiKit.ACCENT if changed else UiKit.TEXT))
-			var dn := KeysScript.name_of(d[slot])
-			b.tooltip_text = ("Default: %s" % (dn if dn != "" else "none")) + "\nClick to change, right-click to clear."
-		# Reset only where there's something to reset (kept in place, so the columns line up)
-		var dflt := Keys.is_default(id)
-		(rw.reset as Button).disabled = dflt
-		(rw.reset as Button).modulate.a = 0.0 if dflt else 1.0
+		_refresh_row(id)
 	_filter()
+
+
+## Waiting for a key changes only that action. A binding change can move
+## a key off another action too, so Keys.changed still refreshes the list.
+func _refresh_row(id: String) -> void:
+	var rw: Dictionary = _rows[id]
+	var d := Keys.defaults(id)
+	for slot in 2:
+		var b: Button = rw.btns[slot]
+		var code := Keys.get_bind(id, slot)
+		var waiting: bool = _capture.size() == 2 and _capture[0] == id and int(_capture[1]) == slot
+		if waiting:
+			b.text = "PRESS A KEY"
+			b.add_theme_color_override("font_color", UiKit.ON_ACCENT)
+			b.add_theme_stylebox_override("normal", UiKit.box(UiKit.ACCENT, 0, UiKit.ACCENT, 1, 6.0))
+			continue
+		b.remove_theme_stylebox_override("normal")
+		var nm := KeysScript.name_of(code)
+		b.text = nm.to_upper() if nm != "" else "—"
+		var changed: bool = code != d[slot]
+		b.add_theme_color_override("font_color", UiKit.DIM if nm == "" else (UiKit.ACCENT if changed else UiKit.TEXT))
+		var dn := KeysScript.name_of(d[slot])
+		b.tooltip_text = ("Default: %s" % (dn if dn != "" else "none")) + "\nClick to change, right-click to clear."
+	# Reset only where there's something to reset (kept in place, so the columns line up)
+	var dflt := Keys.is_default(id)
+	(rw.reset as Button).disabled = dflt
+	(rw.reset as Button).modulate.a = 0.0 if dflt else 1.0
 
 
 func _filter() -> void:
@@ -264,20 +270,22 @@ func _filter() -> void:
 # --- rebinding -------------------------------------------------------------------------------
 
 func _start_capture(id: String, slot: int) -> void:
+	_stop_capture()
 	_capture = [id, slot]
 	_pending_mod = KEY_NONE
 	Keys.capturing = true
 	_say("Press the new key for “%s”  (Esc cancels)." % Keys.title(id), false)
-	_refresh()
+	_refresh_row(id)
 
 
 func _stop_capture() -> void:
 	if _capture.is_empty():
 		return
+	var id: String = _capture[0]
 	_capture = []
 	_pending_mod = KEY_NONE
 	Keys.capturing = false
-	_refresh()
+	_refresh_row(id)
 
 
 func _input(ev: InputEvent) -> void:
@@ -325,7 +333,7 @@ func _assign(code: int) -> void:
 	_pending_mod = KEY_NONE
 	Keys.capturing = false
 	if code == Keys.get_bind(id, slot):
-		_refresh()
+		_refresh_row(id)
 		_say("", false)
 		return
 	_snap()

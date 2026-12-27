@@ -41,7 +41,7 @@ const SHALLOW: u8 = 8;
 /// step's answers.
 pub(crate) const BLOCKED: i32 = 0;
 pub(crate) const CLEAR: i32 = 1;
-const ASK_SCRIPTS: i32 = 2;
+pub(crate) const ASK_SCRIPTS: i32 = 2;
 
 /// The most cells across a step whose whole box is looked at first (a man's
 /// step is a cell or two). A longer one, a vehicle's look ahead say, is walked.
@@ -76,11 +76,110 @@ fn flags(ik: u8, vk: u8, tk: u8, base: u8, hot: bool) -> u8 {
     f
 }
 
+/// Nav.cell_of's column or row of x, on a map `n` cells across.
+#[inline(always)]
+fn cell(x: f64, n: usize, h: f64) -> usize {
+    ((x + h).floor() as i64).clamp(0, n as i64 - 1) as usize
+}
+
+/// A cell's flags told apart from anywhere else that keeps them (RoutePlanner).
+pub(crate) fn cell_flags(ik: u8, vk: u8, tk: u8, base: u8, hot: bool) -> u8 {
+    flags(ik, vk, tk, base, hot)
+}
+
+pub(crate) fn is_hot(f: u8) -> bool {
+    f & HOT != 0
+}
+
+/// The walk of `NavCells::line` over any table of cells' flags.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn line_on(
+    cells: &[u8],
+    n: usize,
+    h: f64,
+    a: Vector3,
+    b: Vector3,
+    vehicle: bool,
+    tracks: bool,
+    mind_fire: bool,
+) -> i32 {
+    let unfree = if tracks {
+        TRACK_UNFREE
+    } else if vehicle {
+        VEH_UNFREE
+    } else {
+        INF_UNFREE
+    };
+    let d = (b.x - a.x, b.y - a.y, b.z - a.z);
+    let length: f32 = (d.0 * d.0 + d.1 * d.1 + d.2 * d.2).sqrt();
+    let steps = (length as f64 / 0.5) as i64 + 1;
+    let (mut px, mut pz) = (cell(a.x as f64, n, h), cell(a.z as f64, n, h));
+    let (mut ppx, mut ppz) = (a.x, a.z);
+    let mut wet = false;
+    for s in 1..=steps {
+        let (x, z) = if s == steps {
+            (b.x, b.z)
+        } else {
+            let t = (s as f64 / steps as f64) as f32;
+            (a.x + d.0 * t, a.z + d.2 * t)
+        };
+        let (cx, cz) = (cell(x as f64, n, h), cell(z as f64, n, h));
+        if cx != px && cz != pz {
+            let side = corner_side(h, (ppx, ppz), (x, z), (px, pz), (cx, cz));
+            if side != 1 && cells[pz * n + cx] & unfree != 0 {
+                return BLOCKED;
+            }
+            if side != 0 && cells[cz * n + px] & unfree != 0 {
+                return BLOCKED;
+            }
+        }
+        if s == steps {
+            break;
+        }
+        px = cx;
+        pz = cz;
+        ppx = x;
+        ppz = z;
+        let f = cells[cz * n + cx];
+        if f & unfree != 0 || (mind_fire && f & HOT != 0) {
+            return BLOCKED;
+        }
+        if f & WET != 0 {
+            wet = true;
+        }
+    }
+    if wet {
+        ASK_SCRIPTS
+    } else {
+        CLEAR
+    }
+}
+
+/// Nav._corner_side: which side cell the line from p0 (in cell a) to p1
+/// (in its diagonal neighbour b) crosses the corner through.
+fn corner_side(
+    h: f64,
+    p0: (f32, f32),
+    p1: (f32, f32),
+    a: (usize, usize),
+    b: (usize, usize),
+) -> i32 {
+    let tx = (a.0.max(b.0) as f64 - h - p0.0 as f64) / (p1.0 as f64 - p0.0 as f64);
+    let tz = (a.1.max(b.1) as f64 - h - p0.1 as f64) / (p1.1 as f64 - p0.1 as f64);
+    if (tx - tz).abs() < 0.0001 {
+        2
+    } else if tx < tz {
+        0
+    } else {
+        1
+    }
+}
+
 impl NavCells {
     /// Nav.cell_of's column or row of x.
     #[inline(always)]
     fn cell(&self, x: f64) -> usize {
-        ((x + self.h).floor() as i64).clamp(0, self.n as i64 - 1) as usize
+        cell(x, self.n, self.h)
     }
 
     /// Whether the table is set (empty: everything goes to the scripts).
@@ -120,7 +219,7 @@ impl NavCells {
                         return ASK_SCRIPTS;
                     }
                 } else if (side_x | side_z) & shut != 0 {
-                    let side = self.corner_side((ppx, ppz), (x, z), (px, pz), (cx, cz));
+                    let side = corner_side(self.h, (ppx, ppz), (x, z), (px, pz), (cx, cz));
                     if (side != 1 && side_x & shut != 0) || (side != 0 && side_z & shut != 0) {
                         return BLOCKED;
                     }
@@ -129,26 +228,6 @@ impl NavCells {
             (px, pz, ppx, ppz) = (cx, cz, x, z);
         }
         CLEAR
-    }
-
-    /// Nav._corner_side: which side cell the line from p0 (in cell a) to p1
-    /// (in its diagonal neighbour b) crosses the corner through.
-    fn corner_side(
-        &self,
-        p0: (f32, f32),
-        p1: (f32, f32),
-        a: (usize, usize),
-        b: (usize, usize),
-    ) -> i32 {
-        let tx = (a.0.max(b.0) as f64 - self.h - p0.0 as f64) / (p1.0 as f64 - p0.0 as f64);
-        let tz = (a.1.max(b.1) as f64 - self.h - p0.1 as f64) / (p1.1 as f64 - p0.1 as f64);
-        if (tx - tz).abs() < 0.0001 {
-            2
-        } else if tx < tz {
-            0
-        } else {
-            1
-        }
     }
 
     /// Whether Nav.vkind_at(p, tracks) is SOLID (the table set).
@@ -277,57 +356,16 @@ impl NavCells {
         if self.n == 0 {
             return ASK_SCRIPTS;
         }
-        let unfree = if tracks {
-            TRACK_UNFREE
-        } else if vehicle {
-            VEH_UNFREE
-        } else {
-            INF_UNFREE
-        };
-        let n = self.n;
-        let d = (b.x - a.x, b.y - a.y, b.z - a.z);
-        let length: f32 = (d.0 * d.0 + d.1 * d.1 + d.2 * d.2).sqrt();
-        let steps = (length as f64 / 0.5) as i64 + 1;
-        let (mut px, mut pz) = (self.cell(a.x as f64), self.cell(a.z as f64));
-        let (mut ppx, mut ppz) = (a.x, a.z);
-        let mut wet = false;
-        for s in 1..=steps {
-            let (x, z) = if s == steps {
-                (b.x, b.z)
-            } else {
-                let t = (s as f64 / steps as f64) as f32;
-                (a.x + d.0 * t, a.z + d.2 * t)
-            };
-            let (cx, cz) = (self.cell(x as f64), self.cell(z as f64));
-            if cx != px && cz != pz {
-                let side = self.corner_side((ppx, ppz), (x, z), (px, pz), (cx, cz));
-                if side != 1 && self.cells[pz * n + cx] & unfree != 0 {
-                    return BLOCKED;
-                }
-                if side != 0 && self.cells[cz * n + px] & unfree != 0 {
-                    return BLOCKED;
-                }
-            }
-            if s == steps {
-                break;
-            }
-            px = cx;
-            pz = cz;
-            ppx = x;
-            ppz = z;
-            let f = self.cells[cz * n + cx];
-            if f & unfree != 0 || (mind_fire && f & HOT != 0) {
-                return BLOCKED;
-            }
-            if f & WET != 0 {
-                wet = true;
-            }
-        }
-        if wet {
-            ASK_SCRIPTS
-        } else {
-            CLEAR
-        }
+        line_on(
+            &self.cells,
+            self.n,
+            self.h,
+            a,
+            b,
+            vehicle,
+            tracks,
+            mind_fire,
+        )
     }
 
     /// Which cells of the square round `c` a man could be placed on in a squad
