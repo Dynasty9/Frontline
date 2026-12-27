@@ -1,0 +1,70 @@
+Twenty-third render check: vehicle contact, nuclear rubble, night lens streak, river at dawn. 25 and 27 Dec 2026, Mac (M4 Pro, 48 GB, macOS 26.2), Godot 4.8 stable, Metal.
+
+BEFORE is 728441a9a37aa3ea4191db42fc96ac08fc7612c4. AFTER is bab3b10505291452f4b462a2774e5a2a002dc383, each with its own native library.
+Pictures are 1728x1080, JPEG quality 90. NAME-before_N pairs with NAME-after_N. Positions below are pixels (x,y) in the full picture.
+streak2 (46 frames) and streak3 (40 frames) were rendered in full in both halves; only the flash frames are kept here.
+
+IN SHORT
+  Vehicles      tanks and tanks2 fixed: no hull inside another. But battle now JAMS at midfield, and one tank still noses into a wreck.
+  Convoy        better; still parks as a tight knot across the road.
+  Rubble        the rings are gone. The pieces still look like loose square tiles.
+  Night streak  fixed, a smooth line.
+  River at dawn fixed, no cold patch; warm glitter kept; water not dull.
+  Sea glitter   unchanged.
+  Errors        no SCRIPT ERROR or SHADER ERROR in any AFTER log.
+
+VEHICLES
+  tanks    BEFORE three hulls run through each other at (855,460), and again at (850,720) in picture 4. AFTER they touch at corners in 0-3, then file out in a line with gaps.
+  tanks2   BEFORE the truck sits in the IFV at (875,690). AFTER it waits close behind the IFV in 0 and 1, then follows with a gap. No sideways sliding or spinning seen in the half-second steps.
+  battle   AFTER the right-hand column meets head-on and never clears. Picture 4: a chain of touching hulls from (1050,430) to (1190,700). Picture 5: a knot at (1010-1260, 570-795) of two tanks, an IFV and a BMP against a burning wreck.
+           At 38 s the log has tank6, ifv8, bmp314 and bmp316 within 4.5 to 6.4 m of each other. BEFORE, 10 of 11 vehicles left had finished their routes or were at the last point by then, by driving through each other.
+           Battle-after_0 at (660,485): the live M1's bow and gun are in the bow of the burning T-72. In 3 a second tank noses against the M1 at (670,480), then works round it in 4 and 5.
+  convoy   BEFORE one IFV is inside a truck and another IFV (centres 2.2 m apart in the log). AFTER the closest IFV and truck are 3.6 m apart and hulls touch without a clear overlap, but all four stop crosswise in a knot at (750-1045, 405-620).
+
+RUBBLE
+  The neat rings at (195,840), (1385,660), (410,435) and (685,1040) are gone. AFTER the heaps are strewn and turned at random.
+  They do not float, but each heap still stands on a flat square slab with straight edges: (1400,650), (150,840), and a bare slab with hardly any rubble at (635,1035).
+
+NIGHT STREAK
+  streak2_8, right half of the line, 60 samples: brightness rises again 22 times BEFORE, 4 times AFTER, those 4 where leaves show through. streak3_9 at (1415,697) is smooth too.
+  Dark leaf specks still show through the line in both halves. The older streak view caught no flash and shows nothing either way.
+
+RIVER AND SEA
+  dawnfill: cold blue-white patch at (1280,397), 946 pixels BEFORE, 0 AFTER. River mean colour 79,61,48 then 77,58,43.
+  dawnsun: warm glitter kept round (1210,760), 4159 then 3578 warm pixels.
+  A soft red smudge on the river in BEFORE, dawn2 (346,760) and dawn3 (1417,640), is gone or very faint AFTER; in dawnsun at (530,800) it turned from red to olive. Cause not known.
+  seasun: glitter and colour look the same.
+  dawn, sea and sea2 do not pair up: without a fixed yaw the camera came out turned differently in the two runs. Use dawnfill, dawnsun and seasun.
+
+ALSO SEEN, NOT PART OF THIS ROUND
+  battle-after_1 at (577,449): two bright blue and purple puffs inside orange fire. Not seen in the BEFORE pictures.
+  A very bright hit prints four square glow spots round it: battle-after_2 (666,345), streak3_14 (830,750) before and after.
+  The scorch under the wreck in battle-after_3 to _5 ends in a hard straight edge at (1200,785).
+  Orange night glow in streak2_8 has vertical stripes at (860,400), before and after.
+
+FPS shown in the picture, before / after (other jobs shared the machine, and saving pictures quickly lowers it, so only large gaps mean anything)
+  tanks 35/35 first picture, 18/16 last     tanks2 34/34
+  battle 25/28 28/26 28/26 31/27 33/25 34/27 (AFTER the fight is still going on in view)
+  convoy 35/34 35/36 36/36     nuke 18/18 11/9
+  dawn2 27/27   dawn3 27/32   dawnfill 29/30   dawnsun 29/25
+  seasun 19/21   streak2 37/37
+
+COMMANDS, the same in both halves (HALF is before or after)
+  Import: python3 tools/machine_queue.py run render --label "round23 import" -- $GODOT --headless --path . --import
+  python3 tools/machine_queue.py run render --label "round23 NAME" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=HALF/NAME.png VIEW
+  tanks     --scenario=modern_armour --mood=day --focus=14,-60 --zoom=45 --shot-at=7 --shots=8 --shot-every=0.5 --quit-after=12
+  tanks2    --scenario=modern_armour --mood=day --focus=13,54 --zoom=45 --shot-at=7 --shots=8 --shot-every=0.5 --quit-after=12
+  battle    --scenario=modern_armour --mood=day --focus=0,0 --zoom=75 --shot-at=15 --shots=6 --shot-every=4 --quit-after=38
+  convoy    --scenario=convoy --mood=day --focus=0,-139 --zoom=45 --shot-at=40 --shots=3 --shot-every=5 --quit-after=53
+  nuke      --scenario=nuke --mood=day --focus=0,-40 --zoom=120 --shot-at=20 --shots=2 --shot-every=1 --quit-after=23
+  streak    --scenario=cram --mood=night --focus=0,2 --zoom=55 --shot-at=14 --shots=14 --shot-every=0.2 --quit-after=18
+  streak2   --scenario=cram --mood=night --focus=0,2 --zoom=55 --shot-at=13.5 --shots=50 --shot-every=0.05 --quit-after=18
+  streak3   --scenario=modern_armour --mood=night --focus=0,0 --zoom=75 --shot-at=9 --shots=40 --shot-every=0.1 --quit-after=16
+  dawn      --scenario=stone_ford --mood=dawn --shot-at=15 --shots=2 --shot-every=1 --quit-after=18
+  dawn2     --scenario=stone_ford --mood=dawn --focus=0,0 --zoom=90 --shot-at=15 --shots=2 --shot-every=1 --quit-after=18
+  dawn3     --scenario=stone_ford --mood=dawn --focus=0,0 --zoom=90 --cam-yaw=180 --shot-at=15 --shots=2 --shot-every=1 --quit-after=18
+  dawnfill  --scenario=stone_ford --mood=dawn --shot-at=12 --quit-after=14 --focus=0,0 --zoom=110 --pitch=-25 --cam-yaw=1.57
+  dawnsun   --scenario=stone_ford --mood=dawn --shot-at=12 --quit-after=14 --focus=0,0 --zoom=110 --pitch=-25 --cam-yaw=4.71
+  sea       --scenario=naval --mood=golden --shot-at=10 --shots=2 --shot-every=1 --quit-after=13
+  sea2      --scenario=naval --mood=golden --zoom=120 --pitch=-35 --shot-at=10 --shots=2 --shot-every=1 --quit-after=13
+  seasun    --scenario=naval --mood=golden --focus=385,0 --zoom=100 --pitch=-25 --cam-yaw=2.09 --shot-at=10 --shots=2 --shot-every=1 --quit-after=13
