@@ -74,12 +74,14 @@ var morale := -1.0:  # 0-100 (set from the side's base on the first tick)
 	set(v):
 		morale = v
 		_pin_at = -1.0
+		body.pin_at = -1.0
 var _keep_up: Structure = null  # (go_up) the tower its men stay up as the order's given
 var vantage_t := 0.0  # (AI) when it next looks for a tower to put a man up (Vantage.squad_tick)
 var vet := 0:  # its rank: 0 green .. Veterancy.TOP (Veterancy)
 	set(v):
 		vet = v
 		_pin_at = -1.0
+		body.pin_at = -1.0
 var vet_xp := 0.0  # (host) the experience it has earned
 var _in_fight := false  # (host) in a firefight since it was last quiet (Veterancy.XP_FIGHT when it comes out)
 var drill := "":  # under way: "contact", "displace", "dugout", "withdraw", "rout", "nuke" (or "")
@@ -87,6 +89,7 @@ var drill := "":  # under way: "contact", "displace", "dugout", "withdraw", "rou
 		drill = v
 		body.routed = v == SquadDrill.ROUT
 		_pin_at = -1.0
+		body.pin_at = -1.0
 var nuke_cd := 0.0  # not back out of a nuclear strike zone before this (SquadBrain.nuke_tick)
 var drill_t := 0.0
 var drill_pos := Vector3.ZERO
@@ -1230,6 +1233,7 @@ func acc_mult() -> float:
 func pin_at() -> float:
 	if _pin_at < 0.0:
 		_pin_at = PIN_BY_MORALE[morale_state()] + Veterancy.pin_bonus(vet)
+		body.pin_at = _pin_at
 	return _pin_at
 
 

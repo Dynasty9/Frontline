@@ -5,6 +5,8 @@ extends RefCounted
 var side: int
 var solid := PackedByteArray()
 var weight := PackedFloat32Array()
+## Cells that really changed since they were last asked about (HNav.mark_cell).
+var changed := {}
 var regions := PackedInt32Array()
 var region_parent := PackedInt32Array()
 ## A spot closed in by walls is looked for this far round each end of a route
@@ -35,6 +37,8 @@ func set_point_solid(c: Vector2i, value: bool) -> void:
 	assert(is_in_boundsv(c))
 	var i := c.y * side + c.x
 	var opened := solid[i] != 0 and not value
+	if (solid[i] != 0) != value:
+		changed[i] = true
 	solid[i] = 1 if value else 0
 	if opened and not regions.is_empty():
 		if regions[i] < 0:
@@ -51,9 +55,13 @@ func set_cell(c: Vector2i, i: int, value: bool, w: float) -> float:
 	assert(i == c.y * side + c.x and is_finite(w) and w >= 0.0)
 	if solid[i] != 0 and not value:
 		set_point_solid(c, false)  # (an opening joins regions: see there)
-	else:
-		solid[i] = 1 if value else 0
+	elif value and solid[i] == 0:
+		solid[i] = 1
+		changed[i] = true
+	var before := weight[i]
 	weight[i] = w
+	if weight[i] != before:
+		changed[i] = true
 	return weight[i]
 
 func get_point_weight_scale(c: Vector2i) -> float:
@@ -62,7 +70,11 @@ func get_point_weight_scale(c: Vector2i) -> float:
 
 func set_point_weight_scale(c: Vector2i, value: float) -> void:
 	assert(is_in_boundsv(c) and is_finite(value) and value >= 0.0)
-	weight[c.y * side + c.x] = value
+	var i := c.y * side + c.x
+	var before := weight[i]
+	weight[i] = value
+	if weight[i] != before:
+		changed[i] = true
 
 ## The explicit --bench-nav diagnostic still compares against a flat search.
 func reference_grid() -> AStarGrid2D:

@@ -167,9 +167,10 @@ func _draw_art() -> void:
 	var bar := roundf(sz.y * BAR * shut)
 	_art.draw_rect(Rect2(0, 0, sz.x, bar), Color.BLACK)
 	_art.draw_rect(Rect2(0, sz.y - bar, sz.x, bar), Color.BLACK)
-	# (up out of the dark at the start of it)
-	if _age < 1.2:
-		_art.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, 1.0 - _age / 1.2))
+	# (up out of the dark at the start of it: slowly at the opening, a blink in mid-battle)
+	var up := 1.2 if not _title.is_empty() else CUT
+	if _age < up:
+		_art.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, 1.0 - _age / up))
 	_draw_title(sz)
 	_draw_net(sz, sz.y * (1.0 - BAR) - 78.0)
 	var hint := "SPACE  SKIP"

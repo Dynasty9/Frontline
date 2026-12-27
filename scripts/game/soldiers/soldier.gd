@@ -84,7 +84,11 @@ var posture: int = Post.STAND:
 		if v != posture:  # (most writes leave it as it was: no call to the table then)
 			posture = v
 			body.posture_now = v
-var act: int = Act.IDLE
+var act: int = Act.IDLE:
+	set(v):
+		if v != act:  # (most writes leave it as it was: no call to the table then)
+			act = v
+			body.act_now = v
 ## What shows of him (F_*): his body works it out at the end of the tick.
 var flags: int:
 	get:
@@ -201,7 +205,10 @@ var move_mode := 0:
 	set(v):
 		move_mode = v
 		body.move_mode = v
-var base_y := 0.0
+var base_y := 0.0:
+	set(v):
+		base_y = v
+		body.standing = false
 var backwards := false
 var hold_pos := Vector3.ZERO
 var hold_face := Vector3.FORWARD
@@ -236,7 +243,10 @@ var cover_type: int = Cov.NONE:
 		if v != cover_type:  # (most writes leave it as it was: no call to the table then)
 			cover_type = v
 			body.show_cover_type = v
-var cover_pos := Vector3.ZERO
+var cover_pos := Vector3.ZERO:
+	set(v):
+		cover_pos = v
+		body.standing = false
 var at_cover := false:
 	set(v):
 		if v != at_cover:  # (most writes leave it as it was: no call to the table then)
@@ -260,7 +270,10 @@ var cover_h := 0.0:  # how high the barrier is there (0: ground cover or none)
 		if v != cover_h:  # (most writes leave it as it was: no call to the table then)
 			cover_h = v
 			body.show_cover_h = v
-var cover_mat := -1  # Cover.SOFT / MEDIUM / HARD / FORT, -1 none
+var cover_mat := -1:  # Cover.SOFT / MEDIUM / HARD / FORT, -1 none
+	set(v):
+		cover_mat = v
+		body.standing = false
 var cover_st: Structure = null
 var cover_ai := -1
 var blind := false:  # firing blind over the top, head down
@@ -361,12 +374,18 @@ enum Stance {AUTO, PRONE, CROUCH, STAND}
 enum Roe {FREE, RETURN, HOLD}
 const OVERRUN_R := 15.0
 const FIRED_ON_S := 10.0  # how long being shot at frees a "return fire" man's trigger
-var stance: int = Stance.AUTO
+var stance: int = Stance.AUTO:
+	set(v):
+		stance = v
+		body.standing = false
 var roe: int = Roe.FREE
 var fired_on_t := -99.0  # the last round that cracked past him or hit him
 # downtime
 var calm_t := 0.0
-var idle_act := 0
+var idle_act := 0:
+	set(v):
+		idle_act = v
+		body.standing = false
 var idle_until := 0.0
 var idle_next := 0.0
 var chat_with: Variant = null  # untyped: the other man may be freed
@@ -377,7 +396,12 @@ var peek_up := false:
 		if v != peek_up:  # (most writes leave it as it was: no call to the table then)
 			peek_up = v
 			body.show_peek = v
-var peek_t := 0.0
+## how long his spell up or down behind his barrier has left (his body's, as fire_t)
+var peek_t: float:
+	get:
+		return body.get_peek_now()
+	set(v):
+		body.peek_now = v
 
 # combat
 var target: Entity = null:
@@ -434,9 +458,18 @@ var vis_targets: Array = []:
 var los_ok := false
 var los_t := 0.0
 var los_ent: Entity = null
-var fire_t := 0.0
+## till his gun's next round (his body's: his ticks at a halt run it down there)
+var fire_t: float:
+	get:
+		return body.get_fire_now()
+	set(v):
+		body.fire_now = v
 var burst_left := 0
-var reload_t := 0.0
+var reload_t: float:
+	get:
+		return body.get_reload_now()
+	set(v):
+		body.reload_now = v
 var last_shot_t := -99.0:
 	set(v):
 		if v != last_shot_t:  # (most writes leave it as it was: no call to the table then)
@@ -873,6 +906,7 @@ func _sync_weapon() -> void:
 	var ammo := float(w.get("ammo", 9999))
 	body.ammo_low = int(ammo * 0.3) if not w.is_empty() and int(ammo) < 9000 else -1
 	body.reach = -1.0 if w.is_empty() else float(w.range) * 1.1
+	body.deploys = w.has("deploy")
 
 
 func _sync_moving() -> void:
@@ -885,12 +919,13 @@ func _sync_special() -> void:
 
 ## What his own tick changes on nearly every tick goes to his body once, at
 ## the end of it (a setter on each would cost more than the copy saves).
-## (`end` and `dt`: at the end of his tick, see _posture_sanity)
-func _push_own(end := 0, dt := 0.0) -> int:
-	return body.own(posture, cover_type, cover_mat, peek_t, fire_t, reload_t, door_wait, last_shot_t, position, act,
+## (`end`, `dt` and `now`, the battle's clock: at the end of his tick, see
+## _posture_sanity)
+func _push_own(end := 0, dt := 0.0, now := 0.0) -> int:
+	return body.own(posture, cover_type, cover_mat, door_wait, last_shot_t, position, act,
 			int(at_cover) | int(peek_up) << 1 | int(vaulting) << 2
 			| int(_prone_back_goal != Vector3.INF or _prone_settle > 0.0) << 3 | int(blind) << 4 | int(cover_h > 0.0) << 5
-			| end, dt)
+			| end, dt, now)
 
 
 
@@ -1277,7 +1312,7 @@ func _threat_dir(threats: Array) -> Vector3:
 
 
 func _danger() -> bool:
-	return body.suppression > 5.0 or not vis_targets.is_empty() or (squad != null and squad.in_combat())
+	return body.get_suppression() > 5.0 or not vis_targets.is_empty() or (squad != null and squad.in_combat())
 
 
 # --- main loop -------------------------------------------------------------------
@@ -1326,6 +1361,26 @@ func sim_after_upkeep(dt: float, bits: int) -> void:
 	_posture_sanity(dt)  # (and his body works out his flags once every man has had his tick)
 
 
+## The rest of a tick his body ran the start of (SoldierBody.run_men): he has
+## stood and turned where he was to, and it's his weapon that needs his script.
+func sim_from_weapon(dt: float) -> void:
+	var motion_start: Vector3 = body.get_stood_from()
+	_arms_tick_work(body.get_rest_dt(), false)
+	motion_velocity = ((position - motion_start) / maxf(dt, 0.001)).limit_length(15.0)
+	_posture_sanity(dt)
+
+
+## What his body changed of him in a tick it ran whole (SoldierBody.run_men):
+## `holds` is his posture, his act, whether he comes down off his barrier and
+## whether he settled further onto the ground, `dt` his tick's time.
+func stood(holds: int, dt: float) -> void:
+	motion_velocity = ((position - body.get_stood_from()) / maxf(dt, 0.001)).limit_length(15.0) if holds & 4096 else Vector3.ZERO
+	posture = holds & 7
+	act = holds >> 3 & 0xff
+	if holds & 2048:
+		peek_up = false
+
+
 ## A man settled where he is (at a halt, on no task, nothing on his hands)
 ## whose fight tick is skipped this tick (see _fight_dt), and who isn't due
 ## to think either, has nothing else to do this tick: he gets his breath back
@@ -1343,10 +1398,12 @@ func _settled_tick(dt: float) -> bool:
 ## Nobody glides across the ground: a man who is moving is on his feet (or
 ## crawling, deliberately) and moving his legs. At the end of his tick, with
 ## what his tick changed going to his body: a man lying down is checked for
-## room to lie there (a physics query), and his body checks the rest against
-## how far he went (SoldierBody.own, OWN_END).
+## room to lie there (a physics query), and his body works out what he's doing
+## (where _fight_tick_work left that to it) and checks the rest against how
+## far he went (SoldierBody.own, OWN_END).
 func _posture_sanity(dt: float) -> void:
-	var end := OWN_END
+	var end := OWN_END | _act_due | (OWN_DRIFTING if motion_velocity != Vector3.ZERO else 0)
+	_act_due = 0
 	if posture == Post.PRONE and life == Life.ALIVE and dt > 0.0:
 		body.prone_check_t -= dt
 		end |= OWN_ROOM_ASKED
@@ -1354,12 +1411,12 @@ func _posture_sanity(dt: float) -> void:
 			posture = Post.CROUCH
 	var was_posture := posture
 	var was_act := act
-	var fixed := _push_own(end, dt)
+	var fixed := _push_own(end, dt, world.time if world != null else 0.0)
 	if fixed < 0:
 		return
 	posture = fixed & 0xff
 	act = fixed >> 8
-	if OS.has_environment("FL_DEBUG_PRONE"):
+	if _debug_prone:
 		var what := ("prone" if posture != was_posture else "") + ("idle" if act != was_act and was_act in _ACTS_STANDING_STILL else "")
 		if what != "":
 			world.stat("posture_fix_%s_%s_%s" % [what, task, goal_kind])
@@ -1368,6 +1425,12 @@ func _posture_sanity(dt: float) -> void:
 ## SoldierBody.own's bits for the end of his tick (see _posture_sanity).
 const OWN_END := 64
 const OWN_ROOM_ASKED := 128
+const OWN_ACT := 256  # what he's doing is his body's to work out (as _choose_act_work)
+const OWN_ACT_MOVING := 512  # (he's on the move, or stepping aside)
+const OWN_ACT_KICK := 1024  # (the door he's stopped at he's kicking in)
+const OWN_DRIFTING := 2048  # he has moved this tick
+var _act_due := 0  # those of them that hold this tick (see _fight_tick_work)
+static var _debug_prone := OS.has_environment("FL_DEBUG_PRONE")
 
 
 func _room_for_prone() -> bool:
@@ -1540,7 +1603,7 @@ func _alive(dt: float) -> void:
 
 ## Think, act or carry out a task first. Return the time left for fighting.
 func _before_fight(dt: float) -> float:
-	if body.special:
+	if body.get_special():
 		_fatigue_tick(dt)
 	if dazed_t > 0.0:
 		SoldierWounds.dazed_tick(self, dt)
@@ -1565,7 +1628,7 @@ func _before_fight(dt: float) -> float:
 		# the player has him (but is knocked about and hurt as any man is, above)
 		CommanderBody.tick(self, dt)
 		return 0.0
-	var think: float = body.think_t - dt
+	var think: float = body.get_think_t() - dt
 	if think > 0.0:
 		body.think_t = think
 	else:
@@ -2129,8 +2192,8 @@ func _speed(upright := false) -> float:
 		s *= 0.9
 	if move_mode == 0 and posture == Post.CROUCH:
 		s *= 0.8
-	if body.stamina < 0.35:
-		s *= 0.65 + body.stamina  # blown: the sprint becomes a stagger
+	if body.get_stamina() < 0.35:
+		s *= 0.65 + body.get_stamina()  # blown: the sprint becomes a stagger
 	if world != null and world.time < pace_until:
 		s *= pace
 	return s
@@ -2139,6 +2202,7 @@ func _speed(upright := false) -> float:
 func set_pace(p: float) -> void:
 	pace = p
 	pace_until = world.time + 0.75
+	body.set_pace(p, pace_until)
 
 
 func _move_tick(dt: float, speed: float) -> bool:
@@ -2502,7 +2566,7 @@ var _near_d2 := INF:
 
 ## The time this tick's fight tick should cover: 0 to skip it.
 func _fight_dt(dt: float) -> float:
-	if body.every_now == 0:  # (his rate is asked afresh, on what he's doing now)
+	if body.get_every_now() == 0:  # (his rate is asked afresh, on what he's doing now)
 		_push_own()
 	return body.fight_dt(dt, world.time)
 
@@ -2545,7 +2609,7 @@ func _fight_tick_work(dt: float) -> void:
 	# (a man at a halt, with no route coming and no hesitation to get over, has
 	# no step to take: most men, so neither his pace nor the step is worked out)
 	var moving := false
-	if _path_pending or path_i < path.size() or body.hesit_t > 0.0:
+	if _path_pending or path_i < path.size() or body.get_hesit_t() > 0.0:
 		moving = _move_tick(dt, _speed()) if timed else _move_tick_work(dt, _speed())
 	if not moving and _prone_back_goal == Vector3.INF and _prone_settle <= 0.0:
 		if _sep == Vector3.ZERO or posture == Post.PRONE:
@@ -2569,22 +2633,59 @@ func _fight_tick_work(dt: float) -> void:
 			_face(_sector, dt, 3.0)
 	else:
 		_shuffle = false
+	_arms_tick_work(dt, moving)
+
+
+## The rest of his fight tick once he has moved, or stood and turned: his
+## weapon and how he carries himself, what he's doing, and his quiet moments.
+func _arms_tick_work(dt: float, moving: bool) -> void:
+	var timed: bool = world.measure_details
 	if timed:
 		_weapon_tick(dt, moving, FireMode.NORMAL)
-		_choose_act(moving or _shuffle)
 	else:
 		_weapon_tick_work(dt, moving, FireMode.NORMAL)
-		_choose_act_work(moving or _shuffle)
+	var stepping := moving or _shuffle
+	var busy := moving or _sector != Vector3.ZERO  # on the move or watching his sector: not a quiet moment
 	if _prone_back_goal != Vector3.INF or _prone_settle > 0.0:
 		act = Act.WALK if _prone_back_speed > 0.0 else Act.IDLE
-	if moving or _sector != Vector3.ZERO:
-		# on the move or watching his sector: not a quiet moment (as
-		# SoldierDowntime.tick would find, after asking more)
+	elif native_carry and busy and not _debug_prone and ((goal_kind != MoveGoal.COVER and stance != Stance.PRONE and body.get_hesit_t() <= 0.0)
+			if stepping else (posture != Post.STAND or body.get_stamina() >= 0.3)):
+		# nothing more this tick asks what he's doing, so his body works it out
+		# in the call that ends the tick (_posture_sanity). Not for a man who
+		# may be crawling or blown: only the script can tell.
+		_act_due = OWN_ACT | (OWN_ACT_MOVING if stepping else 0) | (OWN_ACT_KICK if door_kick else 0)
+	elif timed:
+		_choose_act(stepping)
+	else:
+		_choose_act_work(stepping)
+	if busy:
+		# (as SoldierDowntime.tick would find, after asking more)
 		calm_t = 0.0
 		if idle_act != 0:
 			SoldierDowntime.end_idle(self)
+		if not moving and native_carry:
+			_stand_on(stepping)
 	else:
 		SoldierDowntime.tick(self, dt, moving)
+
+
+## A man halted where he watches his sector goes on doing the same, tick after
+## tick, till something happens: his body can run those ticks (SoldierBody.stand),
+## told here what it hasn't of him. Not for a man with anything on his hands,
+## or in water.
+func _stand_on(stepping: bool) -> void:
+	if stepping or stance != Stance.AUTO or mounted != null or door_wait > 0.0 or task != "" or _debug_prone \
+			or _prone_back_goal != Vector3.INF or _prone_back_speed != 0.0 or _prone_settle != 0.0:
+		return
+	var at := position
+	var water := world.water
+	if water != null and (at.x != _dry_at.x or at.z != _dry_at.z or water.version != _dry_v):
+		return
+	if _gy_rev >= 0 and (at.x != _gy_x or at.z != _gy_z):
+		return
+	var off := Defs.flat(cover_pos - at).length()
+	body.may_stand(at, base_y + _gy, _sector, 8.0 * drive, _gy_rev, _gy_t, water.version if water != null else -1,
+			int(off > 0.02 and off < 0.9) | int(_sep != Vector3.ZERO) << 1 | int(_prone_retry > 0.0) << 2 | int(_watching) << 3)
 
 
 # (his quiet moments: SoldierDowntime; how a fight changes him: SoldierTemperament)
@@ -2725,6 +2826,21 @@ func _weapon_tick(dt: float, moving: bool, mode: FireMode) -> void:
 const PINS_NOBODY := 20.0
 
 
+## (FL_GD_CARRY set: how each man carries himself, and what he's doing, are
+## worked out in GDScript, as before SoldierBody.carry; for comparing the two)
+static var native_carry := not OS.has_environment("FL_GD_CARRY")
+## SoldierBody.carry's answer (as there): his posture in the low three bits
+const _CARRY_SHOOT := 8
+const _CARRY_DOWN := 16
+const _CARRY_SIGHTED := 32
+const _CARRY_PRONE_ASKED := 64
+
+
+## His gun and how he carries himself. For a man on no stance order, not
+## fighting over or round a barrier, his body picks his posture and says
+## whether he could fire from it (SoldierBody.carry, the same choices as the
+## script's below, which is for everyone else and whatever it can't answer:
+## water underfoot, a new look for room to lie down).
 ## (Most men who come here can't fire, and many are only walking, so each
 ## thing is asked where its answer is first needed, not for everyone at the top.)
 func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
@@ -2734,122 +2850,142 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		if reload_t <= 0.0:
 			_finish_reload()
 	# (read once: nothing in this tick changes it before he fires)
-	var supp: float = body.suppression
-	if moving and supp <= PINS_NOBODY and goal_kind != MoveGoal.COVER and stance == Stance.AUTO and mode == FireMode.NORMAL:
-		# walking, with little fire about, no cover to get to and no word on how
-		# to carry himself: he walks upright whatever else is going on
-		# (everything below comes to the same, and in water he stands anyway)
-		peek_up = false
-		blind = false
-		if _prone_back_goal != Vector3.INF or _prone_back_speed != 0.0 or _prone_settle != 0.0:
-			_cancel_prone_backstep()
-		posture = Post.STAND
-		if move_mode != 0 or _shifting or reload_t > 0.0:
-			return  # no shooting at a run, or with the magazine out
-		if target == null and not body.gunner and cf_until <= world.time \
-				and (squad == null or squad.cover_fire_until <= world.time) and not wdef.has("deploy"):
-			return  # at a walk, with nothing to fire at
+	var supp: float = body.get_suppression()
 	var w := gun_override if not gun_override.is_empty() else wdef  # (cur_weapon)
 	# a shaken squad is pinned sooner; a man who'll take a risk comes up
 	# under fire a cautious one would wait out
 	var pinned := supp > PINS_NOBODY and supp >= (squad.pin_at() if squad else 60.0) + 8.0 * drive
-	# Only a crew or a man peeking out of cover needs to pick a target
-	# before he knows whether he can shoot. Everyone else waits until
-	# the weapon is ready, his stance allows it and he has room.
-	var aiming := mode == FireMode.CREW or (not moving and at_cover and (cover_type == Cov.LOW or cover_type == Cov.LEAN))
+	var aiming := false
 	var target_ok := false
 	var own_cf := false
 	var cf := false
 	var want_fire := false
-	var have_target := false
-	if aiming:
-		have_target = target != null and _target_valid(target)
-		own_cf = cf_until > world.time
-		cf = own_cf or (squad != null and squad.cover_fire_until > world.time)
-		target_ok = have_target and may_engage(target)
-		want_fire = target_ok or (cf and may_fire())
-	var want := Post.STAND
 	var shoot_ok := false
-	if mode == FireMode.ESCORT:
-		want = Post.STAND
+	var carried := -1
+	if native_carry and mode == FireMode.NORMAL and stance == Stance.AUTO and not (moving and goal_kind == MoveGoal.COVER):
+		carried = body.carry(moving, pinned, _shifting, _sector != Vector3.ZERO,
+				position == _dry_at or world.water == null, _prone_back_goal != Vector3.INF or _prone_back_speed != 0.0 or _prone_settle != 0.0, world.time)
+	if carried >= 0:
+		if carried & _CARRY_DOWN:
+			peek_up = false
+		if carried & _CARRY_SIGHTED:
+			blind = false
+		if carried & _CARRY_PRONE_ASKED and _prone_retry > 0.0:
+			_prone_retry = maxf(0.0, _prone_retry - dt)
+		posture = (carried & 7) as Post
+		if not carried & _CARRY_SHOOT:
+			return
+		if moving and target == null and not body.get_gunner() and cf_until <= world.time \
+				and (squad == null or squad.cover_fire_until <= world.time) and not wdef.has("deploy"):
+			return  # at a walk, with nothing to fire at
 		shoot_ok = true
-	elif mode == FireMode.CREW:
-		# behind the gun: kneeling in a nest, standing on the fire step of a
-		# trench bay; under fire too heavy to work the gun he gets down
-		var bay: bool = mounted != null and mounted.variant == 1
-		var down := supp >= 88.0
-		want = (Post.CROUCH if bay else Post.PRONE) if down else (Post.STAND if bay else Post.CROUCH)
-		shoot_ok = not down
-		peek_up = false
-		if not have_target and not cf:
-			_face(cover_threat, dt, 3.0)
-	elif moving:
-		if _crawling():
-			want = Post.PRONE
-		elif goal_kind == MoveGoal.COVER and Defs.flat(goal - position).length() < 4.0 and _danger():
-			want = Post.CROUCH  # the last few metres to the wall, or along it: bent double
+	else:
+		if moving and supp <= PINS_NOBODY and goal_kind != MoveGoal.COVER and stance == Stance.AUTO and mode == FireMode.NORMAL:
+			# walking, with little fire about, no cover to get to and no word on how
+			# to carry himself: he walks upright whatever else is going on
+			# (everything below comes to the same, and in water he stands anyway)
+			peek_up = false
+			blind = false
+			if _prone_back_goal != Vector3.INF or _prone_back_speed != 0.0 or _prone_settle != 0.0:
+				_cancel_prone_backstep()
+			posture = Post.STAND
+			if move_mode != 0 or _shifting or reload_t > 0.0:
+				return  # no shooting at a run, or with the magazine out
+			if target == null and not body.get_gunner() and cf_until <= world.time \
+					and (squad == null or squad.cover_fire_until <= world.time) and not wdef.has("deploy"):
+				return  # at a walk, with nothing to fire at
+		# Only a crew or a man peeking out of cover needs to pick a target
+		# before he knows whether he can shoot. Everyone else waits until
+		# the weapon is ready, his stance allows it and he has room.
+		aiming = mode == FireMode.CREW or (not moving and at_cover and (cover_type == Cov.LOW or cover_type == Cov.LEAN))
+		var have_target := false
+		if aiming:
+			have_target = target != null and _target_valid(target)
+			own_cf = cf_until > world.time
+			cf = own_cf or (squad != null and squad.cover_fire_until > world.time)
+			target_ok = have_target and may_engage(target)
+			want_fire = target_ok or (cf and may_fire())
+		var want := Post.STAND
+		if mode == FireMode.ESCORT:
+			want = Post.STAND
+			shoot_ok = true
+		elif mode == FireMode.CREW:
+			# behind the gun: kneeling in a nest, standing on the fire step of a
+			# trench bay; under fire too heavy to work the gun he gets down
+			var bay: bool = mounted != null and mounted.variant == 1
+			var down := supp >= 88.0
+			want = (Post.CROUCH if bay else Post.PRONE) if down else (Post.STAND if bay else Post.CROUCH)
+			shoot_ok = not down
+			peek_up = false
+			if not have_target and not cf:
+				_face(cover_threat, dt, 3.0)
+		elif moving:
+			if _crawling():
+				want = Post.PRONE
+			elif goal_kind == MoveGoal.COVER and Defs.flat(goal - position).length() < 4.0 and _danger():
+				want = Post.CROUCH  # the last few metres to the wall, or along it: bent double
+			else:
+				want = Post.CROUCH if (move_mode == 0 and supp > 20.0) else Post.STAND
+			shoot_ok = move_mode == 0 and want != Post.PRONE and not _shifting
+			peek_up = false
+			blind = false
+		elif at_cover and cover_type == Cov.LOW and cover_h <= 0.0 and mounted == null:
+			# in the trees or a fold of ground with nothing to get behind: down on a knee and fight
+			want = Post.PRONE if pinned else Post.CROUCH
+			shoot_ok = true
+			peek_up = false
+		elif at_cover and (cover_type == Cov.LOW or cover_type == Cov.LEAN):
+			_cover_cycle(dt, w, want_fire, pinned)
+			if cover_type == Cov.LOW:
+				want = _over_post(peek_up) as Post if cover_h > 0.0 else (Post.STAND if peek_up else Post.CROUCH)
+			else:
+				if peek_up:
+					_face_now(cover_threat)
+					want = _lean_post() as Post
+				else:
+					want = Post.STAND
+			# coming up takes a moment: find the target, settle the weapon on the wall
+			shoot_ok = peek_up and (blind or world.time - _peek_from > 0.35)
+		elif at_cover and cover_type == Cov.HIDE:
+			want = Post.CROUCH
+			shoot_ok = true
 		else:
-			want = Post.CROUCH if (move_mode == 0 and supp > 20.0) else Post.STAND
-		shoot_ok = move_mode == 0 and want != Post.PRONE and not _shifting
-		peek_up = false
-		blind = false
-	elif at_cover and cover_type == Cov.LOW and cover_h <= 0.0 and mounted == null:
-		# in the trees or a fold of ground with nothing to get behind: down on a knee and fight
-		want = Post.PRONE if pinned else Post.CROUCH
-		shoot_ok = true
-		peek_up = false
-	elif at_cover and (cover_type == Cov.LOW or cover_type == Cov.LEAN):
-		_cover_cycle(dt, w, want_fire, pinned)
-		if cover_type == Cov.LOW:
-			want = _over_post(peek_up) as Post if cover_h > 0.0 else (Post.STAND if peek_up else Post.CROUCH)
-		else:
-			if peek_up:
-				_face_now(cover_threat)
-				want = _lean_post() as Post
+			if pinned:
+				want = Post.PRONE
+			elif supp > 5.0 or not vis_targets.is_empty() or (squad != null and squad.in_combat()):  # (_danger)
+				want = Post.PRONE if supp > 35.0 else Post.CROUCH
+			elif _sector != Vector3.ZERO:
+				# out in the open at a halt: take a knee; the gun goes down on its bipod
+				want = Post.PRONE if is_mg else Post.CROUCH
 			else:
 				want = Post.STAND
-		# coming up takes a moment: find the target, settle the weapon on the wall
-		shoot_ok = peek_up and (blind or world.time - _peek_from > 0.35)
-	elif at_cover and cover_type == Cov.HIDE:
-		want = Post.CROUCH
-		shoot_ok = true
-	else:
-		if pinned:
-			want = Post.PRONE
-		elif supp > 5.0 or not vis_targets.is_empty() or (squad != null and squad.in_combat()):  # (_danger)
-			want = Post.PRONE if supp > 35.0 else Post.CROUCH
-		elif _sector != Vector3.ZERO:
-			# out in the open at a halt: take a knee; the gun goes down on its bipod
-			want = Post.PRONE if is_mg else Post.CROUCH
-		else:
-			want = Post.STAND
-		# pinned flat in the open he mostly hugs the ground: now and then he
-		# lifts his head and fires a burst
-		shoot_ok = not pinned or fmod(world.time + float(eid % 13) * 0.37, 4.0) < 1.3
-	if pinned and want == Post.STAND and mode != FireMode.ESCORT and mode != FireMode.CREW:
-		want = Post.CROUCH
-	if stance != Stance.AUTO and mode == FireMode.NORMAL and not _crawling():
-		var r := _stance_post(want, pinned)
-		want = r[0]
-		shoot_ok = shoot_ok and r[1]
-	if body.hit_dirt_t > 0.0 and mode != FireMode.ESCORT and not moving:
-		want = Post.PRONE
-		shoot_ok = false
-	if position != _dry_at and world.water != null:
-		if not _on_water_cell():
-			_dry_at = position
-		elif world.water.depth_at(position) > 0.15:
-			want = Post.STAND
-	# A brief duck should not abandon a useful firing position.
-	if want == Post.PRONE and not moving and mode == FireMode.NORMAL and (not at_cover or pinned):
-		if not _prepare_prone(dt):
+			# pinned flat in the open he mostly hugs the ground: now and then he
+			# lifts his head and fires a burst
+			shoot_ok = not pinned or fmod(world.time + float(eid % 13) * 0.37, 4.0) < 1.3
+		if pinned and want == Post.STAND and mode != FireMode.ESCORT and mode != FireMode.CREW:
 			want = Post.CROUCH
-			if _prone_back_goal != Vector3.INF or _prone_settle > 0.0: shoot_ok = false
-	else:
-		if _prone_back_goal != Vector3.INF or _prone_back_speed != 0.0 or _prone_settle != 0.0:
-			_cancel_prone_backstep()
-		if want == Post.PRONE and not _room_for_prone(): want = Post.CROUCH
-	posture = want
+		if stance != Stance.AUTO and mode == FireMode.NORMAL and not _crawling():
+			var r := _stance_post(want, pinned)
+			want = r[0]
+			shoot_ok = shoot_ok and r[1]
+		if body.get_hit_dirt_t() > 0.0 and mode != FireMode.ESCORT and not moving:
+			want = Post.PRONE
+			shoot_ok = false
+		if position != _dry_at and world.water != null:
+			if not _on_water_cell():
+				_dry_at = position
+			elif world.water.depth_at(position) > 0.15:
+				want = Post.STAND
+		# A brief duck should not abandon a useful firing position.
+		if want == Post.PRONE and not moving and mode == FireMode.NORMAL and (not at_cover or pinned):
+			if not _prepare_prone(dt):
+				want = Post.CROUCH
+				if _prone_back_goal != Vector3.INF or _prone_settle > 0.0: shoot_ok = false
+		else:
+			if _prone_back_goal != Vector3.INF or _prone_back_speed != 0.0 or _prone_settle != 0.0:
+				_cancel_prone_backstep()
+			if want == Post.PRONE and not _room_for_prone(): want = Post.CROUCH
+		posture = want
 	if not shoot_ok or reload_t > 0.0 or w.is_empty() or (fire_t > 0.0 and ((srv and mounted == null) or crew_mount() == null)):
 		return
 	if supp >= 88.0 and mode != FireMode.ESCORT:

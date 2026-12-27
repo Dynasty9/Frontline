@@ -443,8 +443,9 @@ func _over_the_top(d: MissionDirector) -> void:
 
 ## The first Abrams to have a T-72 in its sights over the top. The film sees it
 ## from behind the T-72, whose crew are looking at an empty skyline until there
-## are tanks on it, then goes over the crest with the tank that fired. Each of
-## the first three to be hit goes to the first round, as they did.
+## are tanks on it; it blows up, and the camera climbs away over the wreck as
+## the rest of the line goes the same way. Each of the first few to be hit goes
+## to the first round, as they did.
 func _first_volley(d: MissionDirector) -> void:
 	for v: Variant in tanks:
 		if not _live(v):
@@ -455,13 +456,16 @@ func _first_volley(d: MissionDirector) -> void:
 			continue
 		_volleyed = true
 		near.sort_custom(func(a: int, b: int) -> bool: return Defs.flat(d.world.entity(a).position - at).length() < Defs.flat(d.world.entity(b).position - at).length())
-		for id: int in near.slice(0, 3):
+		for id: int in near.slice(1, 4):
 			(d.world.entity(id) as Vehicle).hp = 1.0
+		var first := d.world.entity(near[0]) as Vehicle
+		first.hp = first.max_hp
 		if _driven(d) == null:
-			scene(d, [
-				{"on": near[0], "secs": 3.4, "up": 1.9, "fov": 42.0, "path": "0,-3,0,14,-4,1.1;3.4,-3,0,11.5,-5,1.32"},
-				{"on": (v as Vehicle).eid, "secs": 4.4, "up": 2.6, "fov": 46.0, "path": "0,8,0,20,-8,-1.15;4.4,15,0,18,-9,-1.55"},
-			])
+			scene(d, [{"on": first.eid, "secs": 10.0, "up": 1.9, "fov": 44.0, "path": "0,-3,0,14,-4,1.1;2.8,-3,0,12,-5,1.3;6.0,-9,3,24,-10,1.5;10.0,-20,6,44,-17,1.72"}])
+		d.after(2.6, func() -> void:
+			if _live(first):
+				first.hp = 0.0
+				first.knockout.destroyed())
 		return
 
 
