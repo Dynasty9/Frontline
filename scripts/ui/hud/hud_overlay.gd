@@ -588,12 +588,10 @@ func _intent_graphics(lt: int, a_far: float) -> void:
 	var w := hud.world
 	if lt < 0 or lt >= w.team_info.size():
 		return
-	var cam := w.cam.cam
 	var tc: Color = Defs.TEAM_COLORS[lt].lightened(0.35)
 	for it: Variant in (w.team_info[lt] as Dictionary).get("dg", []):
 		var kind := String(it[1])
 		var pos: Vector3 = it[2]
-		var face: Vector3 = it[3]
 		var sids: Array = it[4]
 		var sel := false
 		for sid: Variant in sids:
@@ -607,55 +605,75 @@ func _intent_graphics(lt: int, a_far: float) -> void:
 		if not hud.map_layer("orders") and not sel:
 			continue
 		var a := 0.95 if sel else maxf(a_far, 0.45)
-		var lat := face.cross(Vector3.UP).normalized()
 		var n := maxi(1, sids.size())
 		var half: float = (n - 1) * 0.5 * float(XO_SPREAD.get(kind, 16.0)) + 9.0
-		match kind:
-			"hold":
-				# the sector's forward edge, a little in front of the line, open to the rear
-				var fe: Vector3 = pos + face * 9.0
-				_ground_path(fe - lat * half, fe + lat * half, tc, a, 1.0, false, 3.0, false)
-				for k: float in [-1.0, 1.0]:
-					var e: Vector3 = fe + lat * half * k
-					_ground_path(e, e - face * 8.0, tc, a, 1.0, false, 3.0, false)
-				for i in int(half / 8.0) * 2 + 1:
-					var tp: Vector3 = fe + lat * (i * 8.0 - int(half / 8.0) * 8.0)
-					_ground_path(tp, tp + face * 3.0, tc, a, 1.0, false, 2.0, false)
-			"screen":
-				_ground_path(pos - lat * half, pos + lat * half, tc, a, 1.0, true, 2.5, false)
-				for k: float in [-1.0, 1.0]:
-					var e2: Vector3 = pos + lat * half * k
-					_ground_path(e2 - face * 5.0, e2 + face * 5.0, tc, a, 1.0, false, 2.5, false)
-			"take":
-				_dashed_ring(pos, 10.0, tc, a)
-			"reserve":
-				_dashed_ring(pos, half, tc, a * 0.85)
-				if String(it[6]) == "committed":
-					_ground_path(pos, it[7], UiKit.ACCENT, a, 1.0, false, 3.0)
-			"ambush":
-				_ground_path(pos - lat * 22.0, pos + lat * 22.0, Color(1.0, 0.5, 0.35), a * 0.85, 1.0, true, 2.5, false)
-				_ground_path(pos - face * 26.0, pos - face * 4.0, tc, a * 0.7, 1.0, false, 2.0)
-		# tethers: who's carrying it out
-		for sid: Variant in sids:
-			var g: Dictionary = _groups.get(sid, {})
-			if g.is_empty() or int(g["n"]) == 0:
-				continue
-			var gc: Vector3 = g["c"]
-			if Defs.flat(gc - pos).length() > half + 6.0:
-				_ground_path(gc, pos, tc, a * 0.35, 1.0, true, 1.2, false)
-		# the tag in front of a line (clear of the squads on it), else on the spot
-		var p0 := pos + (face * 16.0 if kind in ["hold", "screen"] else Vector3.ZERO) + Vector3(0, 0.3, 0)
-		if cam.is_position_behind(p0):
+		_intent_shape(it, half, tc, a)
+		_intent_tethers(sids, pos, half + 6.0, tc, a)
+		_intent_tag(it, a)
+
+
+## One task's shape on the ground; half is how far its line runs each way.
+func _intent_shape(it: Array, half: float, tc: Color, a: float) -> void:
+	var pos: Vector3 = it[2]
+	var face: Vector3 = it[3]
+	var lat := face.cross(Vector3.UP).normalized()
+	match String(it[1]):
+		"hold":
+			# the sector's forward edge, a little in front of the line, open to the rear
+			var fe: Vector3 = pos + face * 9.0
+			_ground_path(fe - lat * half, fe + lat * half, tc, a, 1.0, false, 3.0, false)
+			for k: float in [-1.0, 1.0]:
+				var e: Vector3 = fe + lat * half * k
+				_ground_path(e, e - face * 8.0, tc, a, 1.0, false, 3.0, false)
+			for i in int(half / 8.0) * 2 + 1:
+				var tp: Vector3 = fe + lat * (i * 8.0 - int(half / 8.0) * 8.0)
+				_ground_path(tp, tp + face * 3.0, tc, a, 1.0, false, 2.0, false)
+		"screen":
+			_ground_path(pos - lat * half, pos + lat * half, tc, a, 1.0, true, 2.5, false)
+			for k: float in [-1.0, 1.0]:
+				var e2: Vector3 = pos + lat * half * k
+				_ground_path(e2 - face * 5.0, e2 + face * 5.0, tc, a, 1.0, false, 2.5, false)
+		"take":
+			_dashed_ring(pos, 10.0, tc, a)
+		"reserve":
+			_dashed_ring(pos, half, tc, a * 0.85)
+			if String(it[6]) == "committed":
+				_ground_path(pos, it[7], UiKit.ACCENT, a, 1.0, false, 3.0)
+		"ambush":
+			_ground_path(pos - lat * 22.0, pos + lat * 22.0, Color(1.0, 0.5, 0.35), a * 0.85, 1.0, true, 2.5, false)
+			_ground_path(pos - face * 26.0, pos - face * 4.0, tc, a * 0.7, 1.0, false, 2.0)
+
+
+## Who's carrying it out: a faint line in from each squad further off than reach.
+func _intent_tethers(sids: Array, pos: Vector3, reach: float, tc: Color, a: float) -> void:
+	for sid: Variant in sids:
+		var g: Dictionary = _groups.get(sid, {})
+		if g.is_empty() or int(g["n"]) == 0:
 			continue
-		var sp := cam.unproject_position(p0) + Vector2(0, -16)
-		# an attack under way draws its own objective and phase: the XO's tag sits above them
-		var planned := kind == "take" and String(it[6]) == "attack"
-		if planned:
-			sp.y -= 30.0
-		_tag(sp, "XO %s %s" % [String(Hud.INTENT_CODES.get(kind, kind.to_upper())), Defs.grid_ref(pos)], UiKit.ACCENT, a)
-		var ph := String(XO_PHASES.get(String(it[6]), ""))
-		if ph != "" and not planned:
-			UiKit.caps_at(self, sp + Vector2(-UiKit.caps_w(ph, 10) * 0.5, 18), ph, 10, UiKit.fa(UiKit.TEXT, 0.85 * a))
+		var gc: Vector3 = g["c"]
+		if Defs.flat(gc - pos).length() > reach:
+			_ground_path(gc, pos, tc, a * 0.35, 1.0, true, 1.2, false)
+
+
+## Its tag: XO, what it is and its grid, with its phase under it.
+func _intent_tag(it: Array, a: float) -> void:
+	var kind := String(it[1])
+	var pos: Vector3 = it[2]
+	var face: Vector3 = it[3]
+	var cam := hud.world.cam.cam
+	# the tag in front of a line (clear of the squads on it), else on the spot
+	var p0 := pos + (face * 16.0 if kind in ["hold", "screen"] else Vector3.ZERO) + Vector3(0, 0.3, 0)
+	if cam.is_position_behind(p0):
+		return
+	var sp := cam.unproject_position(p0) + Vector2(0, -16)
+	# an attack under way draws its own objective and phase: the XO's tag sits above them
+	var planned := kind == "take" and String(it[6]) == "attack"
+	if planned:
+		sp.y -= 30.0
+	_tag(sp, "XO %s %s" % [String(Hud.INTENT_CODES.get(kind, kind.to_upper())), Defs.grid_ref(pos)], UiKit.ACCENT, a)
+	var ph := String(XO_PHASES.get(String(it[6]), ""))
+	if ph != "" and not planned:
+		UiKit.caps_at(self, sp + Vector2(-UiKit.caps_w(ph, 10) * 0.5, 18), ph, 10, UiKit.fa(UiKit.TEXT, 0.85 * a))
 
 
 ## A delegated squad's symbol carries a small XO tab: the XO is running it.
@@ -1355,7 +1373,6 @@ func _place_vehicles(cam: Camera3D, lt: int, a: float, vsz: Vector2, subtle: boo
 ## selection, focus, co-commander and XO tabs, contact and suppression, the
 ## order glyph, veterancy, a pip per man, its callsign and order tag.
 func _mark_squads(squads: Array, lt: int, a: float, now: int, subtle: bool) -> void:
-	var w := hud.world
 	for row: Array in squads:
 		var sid: Variant = row[0]
 		var sp: Vector2 = row[1]
@@ -1363,7 +1380,6 @@ func _mark_squads(squads: Array, lt: int, a: float, now: int, subtle: bool) -> v
 		var g: Dictionary = _groups[sid]
 		var tm: int = g["team"]
 		var mine := tm == lt or lt < 0
-		var mem: Array = g["mem"]
 		var sym: Array = g.symbol
 		var sel := _sel_sids.has(sid)
 		var hw := sz * 0.5
@@ -1374,7 +1390,6 @@ func _mark_squads(squads: Array, lt: int, a: float, now: int, subtle: bool) -> v
 		if age < 1.6 and oa > 0.0:
 			var k := age / 1.6
 			draw_arc(sp, 16.0 + k * 28.0, 0.0, TAU, 32, Color(1, 1, 1, (1.0 - k) * 0.85 * a), 2.0, true)
-		var firing: int = g.firing
 		var supp: int = g.supp
 		var alive: int = g.n
 		if row[3]:
@@ -1383,43 +1398,9 @@ func _mark_squads(squads: Array, lt: int, a: float, now: int, subtle: bool) -> v
 			MapSymbols.nato(self, sp, sz, mine, tm, sym[0], sym[1], a, subtle)
 		# under the hand, in the order of battle or here on the map
 		var focused := int(sid) == hud.focus_sid
-		if sel:
-			draw_arc(sp, hw + 7.0, 0.0, TAU, 28, Color(1, 1, 1, 0.55 * a), 1.5, true)
-		if focused:
-			# the accent's ticks find it, so a name in the list finds its place
-			UiKit.ticks(self, Rect2(sp - Vector2(hw + 4.0, hw + 2.0), Vector2(sz + 8.0, sz + 4.0)), UiKit.fa(UiKit.ACCENT, a), 5.0, 3.0, 1.5)
-		# Shared troops have no exclusive controller. Only mark a teammate
-		# who is actively selecting them, not the commander who recruited them.
-		var by := int(w.coop.sel_sq.get(sid, 0)) if w.coop else 0
-		if by != 0:
-			draw_arc(sp, hw + 7.0, 0.0, TAU, 28, HudCoop._a(Net.player_color(by), 0.55 * a), 1.3, true)
-			_owner_tab(sp + Vector2(hw + 1.0, -sz * 0.34 - 12.0), by, a)
-		if mine and _xo_sq.has(int(sid)):
-			_xo_tab(sp + Vector2(-hw - 20.0, -sz * 0.34 - 12.0), a)
-		if firing > 0:
-			_contact_burst(sp + Vector2(-hw - 3.0, -hw * 0.62), a)
-		if supp * 2 >= maxi(1, alive) and alive > 0:
-			MapSymbols.glyph(self, "supp", sp + Vector2(-hw - 5.0, hw * 0.5), 6.5, UiKit.WARN, a)
-		if oa > 0.0:
-			var og: String = MapSymbols.ORDER_GLYPH.get(String(o[0]), "")
-			if og != "":
-				MapSymbols.glyph(self, og, sp + Vector2(hw + 10.0, -1.0), 7.5, MapSymbols.ORDER_COLORS.get(String(o[0]), UiKit.TEXT), a * oa)
-		# veterancy: a gold chevron a rank, over the symbol (the squads it knows
-		# the record of: its own side's)
-		if o.size() > 9 and int(o[9]) > 0:
-			MapSymbols.vet_chevrons(self, sp.x - 7.0, sp.y - hw * 0.68 - 9.0, int(o[9]), -1.0, a, true, 1.4)
-		# strength: a pip per man (white standing, red down, grey lost), all
-		# of them in one draw call (SymbolBatch)
-		var py := sp.y + hw * 0.68 + 4.0
-		var px := sp.x - mem.size() * 2.5
-		var pips: PackedColorArray = g.pips
-		# (one dark strip under them all: the same as a dark edge round each,
-		# since they sit edge to edge)
-		_symbols.add_rect(Rect2(px - 0.5, py - 0.5, 5.0 * pips.size(), 4), Color(0, 0, 0, 0.6 * a))
-		for pc: Color in pips:
-			_symbols.add_rect(Rect2(px, py, 4, 3), Color(pc.r, pc.g, pc.b, a))
-			px += 5.0
-		var ty := py + 15.0
+		_squad_held(int(sid), sp, sz, mine, a)
+		_squad_badges(g, o, sp, hw, a, oa)
+		var ty := _squad_pips(g, sp, hw, a) + 15.0
 		# its name only when it helps: picked out (selected, or under the hand
 		# here or in the list), on the tactical map, under fire, or just ordered.
 		# A field of names over every squad hides the battle they're fighting.
@@ -1433,6 +1414,62 @@ func _mark_squads(squads: Array, lt: int, a: float, now: int, subtle: bool) -> v
 			var ta := oa * a
 			var tcol := UiKit.ACCENT
 			_map_text(Vector2i(int(sid), 1), Vector2(sp.x, ty), tag, UiKit.mono(400), 10, Color(tcol.r, tcol.g, tcol.b, ta))
+
+
+## Whose hand a squad is in: selected, under the cursor, a teammate's, the XO's.
+func _squad_held(sid: int, sp: Vector2, sz: float, mine: bool, a: float) -> void:
+	var w := hud.world
+	var hw := sz * 0.5
+	if _sel_sids.has(sid):
+		draw_arc(sp, hw + 7.0, 0.0, TAU, 28, Color(1, 1, 1, 0.55 * a), 1.5, true)
+	if sid == hud.focus_sid:
+		# the accent's ticks find it, so a name in the list finds its place
+		UiKit.ticks(self, Rect2(sp - Vector2(hw + 4.0, hw + 2.0), Vector2(sz + 8.0, sz + 4.0)), UiKit.fa(UiKit.ACCENT, a), 5.0, 3.0, 1.5)
+	# Shared troops have no exclusive controller. Only mark a teammate
+	# who is actively selecting them, not the commander who recruited them.
+	var by := int(w.coop.sel_sq.get(sid, 0)) if w.coop else 0
+	if by != 0:
+		draw_arc(sp, hw + 7.0, 0.0, TAU, 28, HudCoop._a(Net.player_color(by), 0.55 * a), 1.3, true)
+		_owner_tab(sp + Vector2(hw + 1.0, -sz * 0.34 - 12.0), by, a)
+	if mine and _xo_sq.has(sid):
+		_xo_tab(sp + Vector2(-hw - 20.0, -sz * 0.34 - 12.0), a)
+
+
+## What's happening to a squad, round its symbol: in contact, suppressed, its
+## order's glyph (oa: how strongly the order shows), veterancy.
+func _squad_badges(g: Dictionary, o: Array, sp: Vector2, hw: float, a: float, oa: float) -> void:
+	var firing: int = g.firing
+	var supp: int = g.supp
+	var alive: int = g.n
+	if firing > 0:
+		_contact_burst(sp + Vector2(-hw - 3.0, -hw * 0.62), a)
+	if supp * 2 >= maxi(1, alive) and alive > 0:
+		MapSymbols.glyph(self, "supp", sp + Vector2(-hw - 5.0, hw * 0.5), 6.5, UiKit.WARN, a)
+	if oa > 0.0:
+		var og: String = MapSymbols.ORDER_GLYPH.get(String(o[0]), "")
+		if og != "":
+			MapSymbols.glyph(self, og, sp + Vector2(hw + 10.0, -1.0), 7.5, MapSymbols.ORDER_COLORS.get(String(o[0]), UiKit.TEXT), a * oa)
+	# veterancy: a gold chevron a rank, over the symbol (the squads it knows
+	# the record of: its own side's)
+	if o.size() > 9 and int(o[9]) > 0:
+		MapSymbols.vet_chevrons(self, sp.x - 7.0, sp.y - hw * 0.68 - 9.0, int(o[9]), -1.0, a, true, 1.4)
+
+
+## Strength: a pip per man (white standing, red down, grey lost), all
+## of them in one draw call (SymbolBatch).
+## Returns how far down the screen they start.
+func _squad_pips(g: Dictionary, sp: Vector2, hw: float, a: float) -> float:
+	var mem: Array = g["mem"]
+	var py := sp.y + hw * 0.68 + 4.0
+	var px := sp.x - mem.size() * 2.5
+	var pips: PackedColorArray = g.pips
+	# (one dark strip under them all: the same as a dark edge round each,
+	# since they sit edge to edge)
+	_symbols.add_rect(Rect2(px - 0.5, py - 0.5, 5.0 * pips.size(), 4), Color(0, 0, 0, 0.6 * a))
+	for pc: Color in pips:
+		_symbols.add_rect(Rect2(px, py, 4, 3), Color(pc.r, pc.g, pc.b, a))
+		px += 5.0
+	return py
 
 
 ## Each vehicle's symbol (when it wasn't batched), its focus ticks and whose
