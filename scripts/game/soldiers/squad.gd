@@ -97,6 +97,9 @@ var halt_dest := Vector3.ZERO  # where a move was going when contact stopped it
 var halt_face := Vector3.FORWARD
 var halt_mode := 0
 var move_mode_ord := 0  # the pace of the last move order
+## Told to press an attack home (a mission's assault troops): shells falling
+## round them and a thinned squad don't turn them back, only their nerve going.
+var press := false
 var known_at_order := {}  # enemies already known when the move began
 var impacts: Array = []  # [pos, time]: shells and bombs landing near us
 var last_cas_t := -99.0
@@ -322,11 +325,23 @@ func tactical() -> bool:
 	return plan != null or order in _ORDERS_ALERT or world.time - alert_t < 60.0
 
 
+## A man this near the squad's middle goes by its briefing (sector_threats).
+const BRIEFING_REACH := 25.0
+
+
+## The threats of the squad's briefing, if it has some and is still going by them.
+func briefed() -> Array:
+	return _NO_THREATS if _briefing_t < 0.0 or world.time - _briefing_t >= 0.25 else _briefing
+
+
+const _NO_THREATS: Array = []
+
+
 ## Nearby men watch the same avenues of approach. A separated man assesses
 ## his own position; individual sight and weapon checks remain independent.
 func sector_threats(origin: Vector3) -> Array:
 	var center := centroid()
-	if origin.distance_squared_to(center) > 25.0 * 25.0:
+	if origin.distance_squared_to(center) > BRIEFING_REACH * BRIEFING_REACH:
 		return threat_points(origin, 3)
 	if _briefing_t < 0.0 or world.time - _briefing_t >= 0.25:
 		_briefing = threat_points(center, 3)
