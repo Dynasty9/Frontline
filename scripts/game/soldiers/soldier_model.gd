@@ -195,6 +195,8 @@ func step() -> bool:
 			_make_source()
 		4:
 			_make_skin()
+		5:
+			skinned.put_on()
 		_:
 			_make_whole()
 			whole = true
@@ -406,6 +408,8 @@ func _make_source() -> void:
 	skinned.camo_gear = k.swat_gear
 	skinned.camo_seed = Vector2(float(rng_seed % 101) * 0.37, float(rng_seed % 89) * 0.53)
 	skinned.side_key = Mats.man_key(_job.team)
+	if SoldierGear.ready():
+		skinned.worn = SoldierGear.outfit(_job.utype, _job.team, rng_seed)
 	if not skinned.build_source(MocapCharacter.CLIPS):
 		_without_skin()
 
@@ -428,7 +432,7 @@ func _without_skin() -> void:
 	begin(_job.utype, _job.team, _job.seed)
 
 
-## The last step: the character he wears put on the joints and kit built here.
+## The last step (after what he wears is put on him): the character put on the joints and kit built here.
 func _make_whole() -> void:
 	var utype: String = _job.utype
 	var skin_world: World = _job.skin_world

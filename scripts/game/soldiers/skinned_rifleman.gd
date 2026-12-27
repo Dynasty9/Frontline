@@ -128,12 +128,19 @@ var ladder_contacts := {}
 var camo_pattern := ""
 var camo_gear: Variant = null
 var camo_seed := Vector2.ZERO
+## What he wears over his uniform, item -> tint (SoldierGear.outfit); none: the
+## character as he came, helmet, vest and all.
+var worn := {}
+var kit: MeshInstance3D
 ## His side's key colour from afar (Mats.man_key; a negative red: none).
 var side_key := Vector3(-1, -1, -1)
 
 
 func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
-	return build_source(clips) and build_skin(role_prop, uniform_tint)
+	if not (build_source(clips) and build_skin(role_prop, uniform_tint)):
+		return false
+	put_on()
+	return true
 
 
 ## The first half of build(): the character his motion is read from. (A man
@@ -159,6 +166,8 @@ func build_skin(role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
 	visual.rotation.y = PI if model_asset.ends_with(".fbx") else 0.0
 	if model_asset.ends_with("Swat.fbx"):
 		for mesh in visual.find_children("*", "MeshInstance3D", true, false):
+			if not worn.is_empty():
+				mesh.mesh = SoldierGear.body_of(mesh.mesh, mesh.skin)
 			mesh.mesh = SoldierLevels.of(mesh.mesh)
 			for surface: Variant in mesh.mesh.get_surface_count():
 				if camo_pattern != "" or camo_gear != null:
@@ -223,6 +232,16 @@ func build_skin(role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
 	if OS.has_environment("FL_DEBUG_MOCAP"):
 		print("SKINNED_RIFLEMAN bones=%d height_ratio=%.3f" % [bones.size(), ratio])
 	return true
+
+
+## Puts what he wears on him (worn), once build_skin has made him.
+func put_on() -> void:
+	if worn.is_empty() or kit != null:
+		return
+	for mesh: Node in skeleton.find_children("*", "MeshInstance3D", false, false):
+		if mesh.name != &"ShadowProxy":
+			kit = SoldierGear.dress(mesh as MeshInstance3D, worn, side_key)
+			return
 
 
 func pose(dt: float, speed: float, clip := "") -> void:

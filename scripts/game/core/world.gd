@@ -1975,6 +1975,8 @@ func _view_warm_up() -> void:
 			var stand_in := SkinnedRifleman.new()
 			stand_in.model_asset = InfantryAssets.gameplay_model
 			stand_in.visible = false
+			if SoldierGear.ready():
+				stand_in.worn = SoldierGear.outfit("rifleman", 0, 1)
 			add_child(stand_in)
 			var rigged := stand_in.build(MocapCharacter.CLIPS, null)
 			while rigged and not SoldierModel.MixamoClips.prepare(stand_in, true, maxi(WARM_SLICE_US, load_spare_us)):
