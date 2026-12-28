@@ -191,6 +191,18 @@ vec3 flame_color(vec3 film, vec2 uv, float shot) {
 	return mix(color, vec3(4.6, 2.9, 1.2), smoothstep(0.5, 0.95, heat));
 }
 
+// What is left of a cloud here as the last of it goes (`left` 1 to 0): it comes
+// apart, its edges and thin places first. Thinned all over alike it became a
+// flat cut-out of itself with the ground showing through.
+float last_of_it(vec2 uv, float left) {
+	vec2 p = uv * vec2(4.5, 3.5) + vec2(1.7 + heading, (1.0 - left) * 1.2);
+	vec2 w = vec2(grain(p * 1.1 + 9.0), grain(p * 1.1 + 23.0)) - 0.5;
+	float torn = grain(p + w * 1.6) * 0.5 + grain(p * 2.3 + w * 2.0 + 5.0) * 0.3 + grain(p * 5.1 + w * 2.0 + 13.0) * 0.2;
+	vec2 edge = vec2((uv.x - v_sides.x) / v_sides.y * 0.9, (uv.y - 0.55) / 0.55);
+	torn = torn * 0.75 + 0.35 * min(dot(edge, edge), 1.0);
+	return smoothstep(0.0, 1.0, left * 2.0 - torn) * mix(left, 1.0, 0.25);
+}
+
 void fragment() {
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(depth), 1.0);
@@ -267,11 +279,22 @@ void fragment() {
 	// what the film caught as light, not as a thing lit: flame, by its orange,
 	// and the white-hot flash of the first frames
 	float white = flash * smoothstep(0.55, 0.85, min(film.r, film.g)) * (1.0 - smoothstep(14.0, 20.0, age * rate) * (1.0 - fire));
+	// (a fireball's hottest parts were filmed near white, with no orange to
+	// know them by. Taken for flame only at their very brightest, they had a
+	// dark line round them, like a map's contours)
+	white = max(white, licked * smoothstep(0.3, 0.6, min(film.r, film.g)));
 	float burning = max(fire, flash * (1.0 - smoothstep(14.0, 22.0, age * rate)));
 	float flame = max(burning * smoothstep(mix(0.1, 0.02, fire), mix(0.35, 0.22, fire), film.r - film.b), white);
 	if (flame > 0.004) {
 		vec3 burn = fire > 0.5 ? film.rgb * vec3(1.0, 0.86, 0.6) * mix(1.6, 2.9, smoothstep(0.3, 0.95, film.g)) : flame_color(film.rgb, uv, age * rate);
-		burn = mix(burn, flame_color(film.rgb * 0.5, uv, age * rate * 3.0) * vec3(0.55, 0.38, 0.2), licked * smoothstep(0.16, 0.45, min(film.r, film.g)));
+		if (licked > 0.0) {
+			// (the licks darken and brighten the film's own fire. Laid over it
+			// in a colour of their own, they showed an edge where they began)
+			float hot = min(film.r, film.g);
+			float licks = dot(flame_color(film.rgb * 0.5, uv, age * rate * 3.0), vec3(0.165, 0.228, 0.02)) / 0.42;
+			burn *= mix(1.0, clamp(licks, 0.35, 1.25), licked * smoothstep(0.05, 0.9, hot));
+			burn *= mix(vec3(1.0), vec3(1.0, 0.72, 0.38), licked * smoothstep(0.3, 0.9, hot));
+		}
 		color = mix(color, burn, flame);
 	}
 	if (sparks > 0.0) {
@@ -293,5 +316,5 @@ void fragment() {
 	float half_depth = deepest * (0.25 + 0.75 * sqrt(alpha));
 	float shown = smoothstep(-half_depth, half_depth, separation) * past_cover(v_relative);
 	ALBEDO = color;
-	ALPHA = (1.0 - pow(1.0 - min(alpha, 0.996), opacity * max(shown, 0.0))) * v_frame.y;
+	ALPHA = (1.0 - pow(1.0 - min(alpha, 0.996), opacity * max(shown, 0.0))) * (v_frame.y < 1.0 ? last_of_it(uv, v_frame.y) : 1.0);
 }
