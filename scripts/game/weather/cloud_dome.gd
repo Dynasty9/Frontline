@@ -37,6 +37,7 @@ var _from := Vector4.ZERO
 var _wind := Vector4.ZERO
 var _tick := 0
 var _frame := -1  # the frame the last strip was asked for in
+var _drawn := -1  # how many frames had been drawn by then
 
 
 func _init() -> void:
@@ -73,7 +74,10 @@ func set_params(p: Dictionary) -> void:
 ## `seen`: whether any sky is in view.
 func step(eye: Vector3, seen: bool, dt: float) -> void:
 	# (one strip a frame: a second asked for before the first is drawn would take its place)
-	if Engine.get_process_frames() == _frame:
+	# (nor may the next while that one still waits: a minimized or covered
+	# window skips frames, and strips never drawn stayed black in a sky the map
+	# then called whole)
+	if Engine.get_process_frames() == _frame or Engine.get_frames_drawn() == _drawn:
 		return
 	_frame = Engine.get_process_frames()
 	_tick += 1
@@ -115,6 +119,7 @@ func step(eye: Vector3, seen: bool, dt: float) -> void:
 		_strip += n
 		_swap = _strip >= STRIPS
 	render_target_update_mode = SubViewport.UPDATE_ONCE
+	_drawn = Engine.get_frames_drawn()
 
 
 func _publish() -> void:

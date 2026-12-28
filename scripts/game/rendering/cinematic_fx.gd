@@ -153,8 +153,8 @@ func _setup() -> void:
 	# the first streak pass takes only the hottest cores, so streaks stay lines
 	for stride: float in [1.0, 4.0, 16.0]:
 		_push_streak.append(PackedFloat32Array([stride, 1.0 if stride == 1.0 else 0.0, 0.0, 0.0]).to_byte_array())
-	_push_gh = PackedFloat32Array([1.0, 0.0, 1.5, 0.0]).to_byte_array()
-	_push_gv = PackedFloat32Array([0.0, 1.0, 1.5, 0.0]).to_byte_array()
+	_push_gh = PackedFloat32Array([1.0, 0.0, 0.0, 0.0]).to_byte_array()
+	_push_gv = PackedFloat32Array([0.0, 1.0, 0.0, 0.0]).to_byte_array()
 	_ready_rd = true
 
 
