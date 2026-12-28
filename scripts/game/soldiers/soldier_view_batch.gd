@@ -69,6 +69,11 @@ const LOADING_BAKING_MAX := 32
 var _stand_in := {}
 var _detail_frame := -1
 var _detail_spent := 0
+var _detail_turn := 0  # the man (instance id) whose step comes before the others' this frame
+var _detail_next := 0  # the nearest to ask this frame: next frame's turn
+var _detail_far := INF
+var _detail_man := 0  # the man asking, and how far he counts as being
+var _detail_man_far := INF
 ## How long a frame may spend making men's own close-up models (some 4 ms a
 ## man), a step at a time (SoldierModel.step): it always makes one step.
 const DETAIL_US := 1000
@@ -138,21 +143,46 @@ func warming() -> bool:
 	return not _warmup.is_empty() or not _baking.is_empty()
 
 
-## Whether a man may make the next step of his own model this frame: one
-## step at least, more while the frame's DETAIL_US last. (A whole man in one
-## frame was a stutter each time a squad walked up to the camera.) Men whose
-## models aren't whole stand in the shared distant figures meanwhile.
-func may_make_model() -> bool:
+## Whether a man `far` from the camera may make the next step of his own model
+## this frame: one step at least, more while the frame's DETAIL_US last. (A
+## whole man in one frame was a stutter each time a squad walked up to the
+## camera.) Men whose models aren't whole stand in the shared distant figures
+## meanwhile, plain grey up close: so the nearest who asked last frame goes
+## first. Taken as they came in the army, the man in front of the lens waited
+## for everyone on the field behind him.
+func may_make_model(man: Soldier, far: float, begun: bool) -> bool:
 	var frame := Engine.get_process_frames()
 	if frame != _detail_frame:
 		_detail_frame = frame
 		_detail_spent = 0
-	return _detail_spent < DETAIL_US
+		_detail_turn = _detail_next
+		_detail_next = 0
+		_detail_far = INF
+	var id := man.get_instance_id()
+	# (one half made is finished before a man about as near is begun)
+	_detail_man = id
+	_detail_man_far = far * 0.7 if begun else far
+	if _detail_turn == id:
+		_detail_turn = 0
+		return true
+	if _detail_turn == 0 and _detail_spent < DETAIL_US:
+		return true
+	_ask_next()
+	return false
 
 
-## The time a step of a man's model took (may_make_model).
-func made_model(usec: int) -> void:
+## The time the step he was allowed took (may_make_model), and whether he's
+## whole now, or in line for the next.
+func made_model(usec: int, whole: bool) -> void:
 	_detail_spent += usec
+	if not whole:
+		_ask_next()
+
+
+func _ask_next() -> void:
+	if _detail_man_far < _detail_far:
+		_detail_far = _detail_man_far
+		_detail_next = _detail_man
 
 
 func _ready() -> void:
