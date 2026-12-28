@@ -21,3 +21,10 @@ Worth a look: in AFTER 24-29 that man is sprawled, feet up. A dive or a wrong po
 Saving pictures slows the game to a few FPS with LAG notes on screen, which probably makes the grey fault last longer than in play.
 A second view (--focus=0,26 --shots=24 --quit-after=30) was not a useful test: the near men are fully drawn in both.
 There, a grey man lying at the left edge is still grey in AFTER (frames 9, 13, 18). Not next to the middle of the camera.
+
+HARD-EDGED CORNER (AFTER only)
+--preset=cinematic --seed=3 --nohud --scenario=modern_armour --mood=day --focus=0,0 --zoom=75 --shot-at=15 --shots=6 --shot-every=4 --quit-after=38
+One run. No hard straight-edged corner seen beside any wreck in frames 3, 4 and 5 with contrast raised, nor in 0 to 2 at normal contrast.
+corner-hunt-contrast.jpg: top row is the corner as seen in round 23 battle-after_4 and round 24 battle-looks_5; the rows below are frames 3, 4, 5 of this run.
+Dark ground by the wrecks has soft, streaky edges here. The wreck that showed the corner before is partly under smoke this time,
+so this run does not prove the fault is gone. As agreed, the close pictures and the one-switch-at-a-time runs were skipped.
