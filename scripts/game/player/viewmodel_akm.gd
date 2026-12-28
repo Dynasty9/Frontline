@@ -26,8 +26,8 @@ const METAL := "weapon"
 const TIMBER := "wood_l"
 const STEEL := Color(0.16, 0.16, 0.155)  # the receiver's worn phosphate, lighter at the edges
 const BLUED := Color(0.1, 0.1, 0.105)
-const WOOD := Color(0.3, 0.15, 0.08)  # the red-brown of laminated birch under varnish
-const GRIP := Color(0.3, 0.12, 0.06)
+const WOOD := Color(0.25, 0.152, 0.092)  # laminated birch, its varnish dulled by dirt and hands
+const GRIP := Color(0.235, 0.125, 0.08)
 
 
 static func build(gun: Node3D) -> Node3D:

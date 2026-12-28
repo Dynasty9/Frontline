@@ -1,0 +1,2 @@
+onfoot|--mission=trench_defend --seed=22 --play --drop=0,98 --drop-after=3 --pilot-view=Eyes --shot-at=14 --quit-after=15
+puddles|--mission=trench_assault --seed=21 --nohud --focus=0,60 --zoom=14 --pitch=-35 --cam-yaw=20 --shot-at=8 --quit-after=9
