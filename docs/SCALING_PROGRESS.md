@@ -5477,3 +5477,36 @@ the renderer look dearer than they are: no GPU time or frame rate measured.
 Looked at in the same battle and left, ms a frame on main: the overlay's labels
 1.6 and speech 0.84 (`hud_overlay.gd`, changed by an open pull request), the
 order of battle 0.97, distant soldiers 0.7, the overlay's symbols 0.7.
+
+## A smoke round's screen set only when it changes (28 December 2026)
+
+Every frame each smoke round on the ground set its screen again
+(`ProjectileFx.set_smoke_screen`): on Low and Medium, and in the browser, the
+emitter's emitting, radius and share of particles, and the fog volume's size,
+place and density; on High the screen's box. A cloud holds its full size for
+most of its 27 s, so nearly all of that set what was already there, at some
+35 us a cloud a frame of script. Now a round sets it only when its radius or
+the effects settings it is drawn by have changed (`Projectile.smoke_screen_due`).
+What is drawn is the same. Test: `smoke_screen_view.gd`.
+
+Both ways in one battle, switched every 120 frames by a temporary switch, the
+screen's own time (2-core cloud VM, 8 GB, Godot 4.8, dummy renderer under a
+virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --perf-at=5 --perf-ticks=900`), ms over each build's
+450 frames: seed 3 81.5 -> 37.9, seed 5 82.7 -> 34.5, seed 7 108.5 -> 39.0.
+Then main and this in turn, one run each, the `projectiles` view row, ms over
+900 frames: seed 3 237.5 -> 144.9, seed 5 284.9 -> 148.2, seed 7 303.9 ->
+177.5.
+
+About 0.1 to 0.15 ms a frame less with five smoke rounds burning; it grows
+with the smoke on the field. Main-thread script time only, on the stand-in
+renderer: the render thread's emitter and fog updates saved, GPU time and
+frame rate weren't measured.
+
+Looked at in the same runs and left: the minimap's patches of fighting
+(`HudMinimap._draw_fighting`) walking every man every fourth frame, about
+0.6 ms a walk; asking the engine whether a man is seen only of the first man
+firing in a patch saved under 0.01 ms a frame (paired, seeds 3, 5, 7), within
+what the rounds differ by. Most of that layer's 0.2 ms a frame is drawing its
+rings. The overlay's symbols, labels and speech (`hud_overlay.gd`), distant
+soldiers and the order of battle, all larger, are changed by open pull requests.
