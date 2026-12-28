@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/near-soldiers-first.md",
+  "summary": "Soldiers close to the camera could stand in plain grey for several seconds in a big battle. The nearest now get their full uniform first.",
+  "medium": "text",
+  "stage": "Text draft. Before and after pictures still to come.",
+  "rationale": "No verified footage is attached yet. Planned Cinematic pair of a crowd close to the camera.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

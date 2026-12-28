@@ -55,7 +55,6 @@ var blend_velocity := Vector3.ZERO
 var diagonal_weight := 0.0
 var socket := Transform3D.IDENTITY
 var support_grip := Transform3D.IDENTITY
-const SUPPORT_AT := Vector3(0, 0.055, 0.26)  # his left palm, under the handguard
 var jump_count := 0
 var jump_launch_speed := 0.0
 var jump_landing_time := -1.0
@@ -381,7 +380,7 @@ func _play(clip: String, seconds: float) -> void:
 
 ## Both hands on the rifle in the pose being worked out.
 func _hold_on(grip_weight: float) -> void:
-	actor.weapon.global_transform = _pose.hold(actor.weapon.global_transform, socket, support_grip.basis, SUPPORT_AT, grip_weight)
+	actor.weapon.global_transform = _pose.hold(actor.weapon.global_transform, socket, support_grip.basis, actor.support_at, grip_weight)
 
 ## The pose is worked out: his skeleton takes it.
 func _give_pose() -> void:
