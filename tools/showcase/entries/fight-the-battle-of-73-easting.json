@@ -3,7 +3,7 @@
   "summary": "Lead a cavalry troop of Abrams tanks and Bradleys through a sandstorm into the front of a Republican Guard brigade. It's the first of a new campaign of famous battles, on the Missions panel in the order they were fought.",
   "medium": "motion",
   "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
-  "stage": "FL_DEBUG_SILHOUETTE=0 python3 tools/launch.py film --timeout 5400 --res 1600x900 --engine=--write-movie --engine=build/crest.avi --engine=--fixed-fps --engine=30 -- --mission=easting --nohud --set=edge_pan:false --quit-after=120, at 6f8c99eb8; 9.9 s of one take from 97.8 s, the mission's own crest shot, 1600x900 at 30 fps, VP9 two-pass at 7 Mbit/s",
+  "stage": "FL_DEBUG_SILHOUETTE=0 python3 tools/launch.py film --timeout 5400 --res 1600x900 --engine=--write-movie --engine=build/crest.avi --engine=--fixed-fps --engine=30 -- --mission=easting --nohud --set=edge_pan:false --quit-after=120, at 94d832630; 9.9 s of one take from 103.95 s, the mission's own crest shot, 1600x900 at 30 fps, VP9 two-pass at 7 Mbit/s",
   "rationale": "Coming over the rise is the heart of the battle and is all movement: a dug-in T-72 blowing up beside the camera, its crew bailing out, shells landing and oil wells burning along the horizon. The reference PC was offline, so it was filmed on the Mac test machine at Cinematic.",
   "source_ref": "dines/project-thread-see4u5",
   "limitations": [
@@ -13,11 +13,11 @@
   "sources": [
     {
       "file": "changelog/unreleased/fight-the-battle-of-73-easting/crest.jpg",
-      "sha256": "274c90edea9c1cb70ca563e8e9e24b0499c19ba3be554a8d4b5f37dc469c3c9f"
+      "sha256": "9471da7a9cbbdf52b6b1a28fb5a939d5a9253d10b7fad95c78427d0dcfb943da"
     },
     {
       "file": "changelog/unreleased/fight-the-battle-of-73-easting/crest.webm",
-      "sha256": "fb37ce255fd05e7513ef586d09040acd01bfd6e8df21f1b14807e5c43479341d"
+      "sha256": "ce92987dfac857aa29d6add79c5c54c1a2f7e5ff45e7e6e5e2e51ec723c0bf05"
     }
   ],
   "output": null
