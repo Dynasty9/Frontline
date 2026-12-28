@@ -1,0 +1,29 @@
+{
+  "entry": "changelog/unreleased/soldiers-equipment.md",
+  "summary": "Soldiers dressed by side and job, with faces and their own kit, in place of identical masked men.",
+  "medium": "still",
+  "stage": "line-ups of men standing in a field",
+  "rationale": "The same men, places, camera, light and settings before and after.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1920x1080",
+  "source_ref": "a864d09a23d8e1053a1b73a9ae4b0ae7f672b438",
+  "before_ref": "b5ae1f3fc29774be1dd2e0bf7c588d18ece9cd78",
+  "sources": [
+    {
+      "file": "changelog/unreleased/soldiers-equipment/coalition-after.jpg",
+      "sha256": "b886c4daa70585b579f310f6dd830494ad9191ef3d61667a24b0f075765a4cb8"
+    },
+    {
+      "file": "changelog/unreleased/soldiers-equipment/coalition-before.jpg",
+      "sha256": "1c28bba7075967ddd68deb1d0ddb6454539ef261a0ee8f2df0d49eb4ff56af14"
+    },
+    {
+      "file": "changelog/unreleased/soldiers-equipment/faces-after.jpg",
+      "sha256": "b03ef1914b0cd56c4baab258f43026e4e4cdf3a455eb83a93cba8fd55580de75"
+    },
+    {
+      "file": "changelog/unreleased/soldiers-equipment/faces-before.jpg",
+      "sha256": "2f19c295ca7929cfe0eabfff389226fe70b02d5e77a339f79c256f1bfc7d9ddc"
+    }
+  ],
+  "output": null
+}

@@ -400,6 +400,11 @@ static func of(kind: String) -> Dictionary:
 			# concrete cast in place against plank formwork (a pillbox): the
 			# boards' print on its walls, a warmer grey, weathered and dirtied
 			return {"pattern": CONCRETE, "col_a": Color(0.58, 0.56, 0.52), "col_b": Color(0.42, 0.41, 0.37), "rough": 0.9, "bump": 0.8, "grime": 0.9, "pitting": 0.06, "seams": 0.0, "boards": 1.0}
+		"trim":
+			# the trim sheet's strips (TrimSheet): chipped cast concrete and
+			# worn painted steel, each brought to one grey for the part's colour
+			return {"pattern": SCANNED, "col_a": SCAN_PLAIN, "photo_mean": SCAN_PLAIN, "rough": 0.85, "metal": 0.0, "bump": 0.0, "grime": 0.35,
+				"photo_color": Pictures.of("res://assets/town/trim_sheet_color.jpg"), "photo_surface": Pictures.of("res://assets/town/trim_sheet_surface.png")}
 		"rust_steel":
 			return {"pattern": PAINT, "col_a": Color(0.32, 0.2, 0.12), "col_b": Color(0.22, 0.2, 0.18), "rough": 0.85, "metal": 0.35, "bump": 1.0, "grime": 0.5, "rust": 1.0}
 		"wire":

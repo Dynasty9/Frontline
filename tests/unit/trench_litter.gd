@@ -31,3 +31,12 @@ func test_the_cut_is_measured_from_its_edge() -> void:
 	near(TrenchMap._to_cut(Vector3(2, 0, 1.72), segs), 1.0, 0.01, "a metre in front of it")
 	check(TrenchMap._to_cut(Vector3(4, 0, -1.6), segs) < 0.0, "in the recess dug into its back wall")
 	check(TrenchMap._to_cut(Vector3(2, 0, -1.6), segs) > 0.8, "and beside the recess, on the bank")
+
+
+func test_the_spoil_is_rounded_over_not_brought_to_an_edge() -> void:
+	near(TrenchNet._through(TrenchNet.SPOIL_INNER, 0.0), 0.0, 0.001, "from the lip")
+	near(TrenchNet._through(TrenchNet.SPOIL_INNER, 1.0), 1.0, 0.001, "up to the crest")
+	check(TrenchNet._through(TrenchNet.SPOIL_INNER, 0.5) > 0.6, "most of the way up by half way in")
+	near(TrenchNet._through(TrenchNet.SPOIL_OUTER, 0.0, 1.0, 0.0), 1.0, 0.001, "from the crest")
+	near(TrenchNet._through(TrenchNet.SPOIL_OUTER, 1.0, 1.0, 0.0), 0.0, 0.001, "down to the ground")
+	check(TrenchNet._through(TrenchNet.SPOIL_OUTER, 0.4, 1.0, 0.0) > 0.6, "still high a good way out")

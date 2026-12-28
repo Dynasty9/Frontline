@@ -5447,3 +5447,58 @@ Lower in all seven windows: about 0.02 ms a frame, the layout down to under
 half. Under 1% of a frame. Main-thread script time only: no GPU time or frame
 rate measured. What is left of the shade's frame in a battle on the move is
 placing the capsules and sending them to the materials.
+
+## The minimap's men handed to the renderer in one go (28 December 2026)
+
+Every fourth frame the minimap draws its men's layer (`HudMinimap._draw_units`):
+two `draw_rect` calls a man (the dark edge, then his colour), and each side's
+colour worked out again for every man. With 500 men that layer was about 4.6 ms
+of script, 1.2 to 1.35 ms a frame on average. The squares are now laid out in
+packed arrays and handed to the renderer as one triangle list
+(`RenderingServer.canvas_item_add_triangle_array`), in the same order, so where
+dots overlap the same one is on top; a parachutist's canopy is drawn between
+the men before him and after, as before. Each side's colour is worked out once
+a draw. Test: `minimap_dots.gd` (every square is the rectangle `draw_rect` was
+given, in order, with its colour; the canopy splits the batch).
+
+Main and this in turn (2-core cloud VM, 8 GB, Godot 4.8, dummy renderer under
+a virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --seed=3 --preset=low --perf-at=5 --perf-ticks=900`), the
+minimap's own time (`minimap drawing`), ms a frame over 900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| minimap drawing | 1.300, 1.252, 1.352 | 0.466, 0.501 |
+
+About 0.8 ms a frame less with 500 men; it grows with the men on the map.
+Main-thread script time only, on the stand-in renderer that makes calls into
+the renderer look dearer than they are: no GPU time or frame rate measured.
+
+Looked at in the same battle and left, ms a frame on main: the overlay's labels
+1.6 and speech 0.84 (`hud_overlay.gd`, changed by an open pull request), the
+order of battle 0.97, distant soldiers 0.7, the overlay's symbols 0.7.
+
+## A quiet squad's morale check reads only its men's suppression (28 December 2026)
+
+Twice a second each squad's morale check (`SquadBrain.morale_tick`) went over
+its men for five things: suppression, whether each is dug in or behind
+something solid, nerve, strain and discipline. All but the suppression only
+temper a drain or a recovery, and a squad out of the fight at its usual morale
+(most squads, most of the time) has neither. It now sums the suppression, and
+goes over the men for the rest (`_men_state`) only when its morale is draining
+or below its usual, with the same sums in the same order. Battles play the
+same: `python3 tools/same_battle.py` against main, 9 of 9 battles identical
+(attack, breach, tank, tactics, trenches, stress, march, hills, AI battle).
+
+Main and this in turn (2-core cloud VM, 8 GB, Godot 4.8 headless,
+`python3 tools/perf_ab.py --base origin/main --mode idle --rounds 6 --system
+squads`), the squads' time, ms a tick:
+
+| | main | this |
+| --- | --- | --- |
+| squads (median ± typical deviation) | 0.78 ±0.03 | 0.71 ±0.04 |
+
+0.09 ms (11 %) less, faster in 6 of 6 rounds. The profile (combat stress,
+profiler on) also showed `Squad._report_at` 0.34 ms own a tick (88 calls) and
+`Squad.threat_points` 0.19 (17 calls) in `squad.gd`, each a few microseconds a
+call; left.

@@ -811,6 +811,7 @@ func exit_pos() -> Vector3:
 
 var hit_from := Vector3.INF  # the last blast that reached it (a tree falls away from it)
 var hole_from := Vector3.INF  # the last blast that reached it that could hole masonry
+var swept_from := Vector3.INF  # (host) the nuclear burst that carries its rubble off (StructureRuin.leave_heap)
 var holes := PackedVector3Array()  # its shell holes: a house wall's along it, up it, radius; a roof's x, z, radius
 
 
@@ -2305,9 +2306,10 @@ func _burn_view() -> void:
 				# (most of the flame comes out of the vents as the fire burns
 				# through: along the ridge only a few tongues lick up, here and
 				# there, not a row of them)
-				var n := maxi(6, int(fl.get(&"amount")) / 4)
-				fl.set(&"amount", n)
-				fl.set_meta(&"amount", n)
+				if not fl is FilmedFire:
+					var n := maxi(6, int(fl.get(&"amount")) / 4)
+					fl.set(&"amount", n)
+					fl.set_meta(&"amount", n)
 				_draw_over_roof(_fire_fx)
 		world.fx.vfx.fire_views.set_fire(_fire_fx, burn)
 		if skind == StructureKind.ROOF:

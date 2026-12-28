@@ -245,10 +245,17 @@ void main() {
 		add += textureLod(flare_tex, uv, 0.0).rgb;
 	}
 	if (P.film.x > 0.0) {
-		vec2 t = 1.5 / P.size.zw;
-		vec3 h = textureLod(bright_tex, uv + vec2(t.x, t.y), 0.0).rgb + textureLod(bright_tex, uv + vec2(-t.x, t.y), 0.0).rgb
-			+ textureLod(bright_tex, uv + vec2(t.x, -t.y), 0.0).rgb + textureLod(bright_tex, uv - t, 0.0).rgb;
-		add += h * 0.25 * vec3(1.0, 0.3, 0.12) * P.film.x;
+		// (a texel apart and heaviest in the middle, so that they run together:
+		// spread wider, a spark's glow came out as four square spots round it)
+		vec2 t = 1.0 / P.size.zw;
+		vec3 h = vec3(0.0);
+		for (int y = -1; y <= 1; y++) {
+			for (int x = -1; x <= 1; x++) {
+				float w = (x == 0 ? 0.44 : 0.28) * (y == 0 ? 0.44 : 0.28);
+				h += textureLod(bright_tex, uv + vec2(x, y) * t, 0.0).rgb * w;
+			}
+		}
+		add += h * vec3(1.0, 0.3, 0.12) * P.film.x;
 	}
 	c += add * exp2(eye);
 	if (P.film.y > 0.0) {
