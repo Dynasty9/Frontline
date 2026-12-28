@@ -249,16 +249,17 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 		_kit_rebel(k, medic, rng)
 	_head_gear(k, team, is_crew, bearer, rng)
 	if medic or bearer:
-		# a white armband with a red cross on its outside
+		# a white armband with a red cross on its outside, turned to the front
 		var sleeve := arm_l
 		if medic or _kit_only:
 			medical_band = _joint(arm_l, Vector3.ZERO)
 			sleeve = medical_band
 		# (pulled in at its hems)
 		var rings := [_at(UPPER_ARM, -0.108, 0.009), _at(UPPER_ARM, -0.122, 0.014), _at(UPPER_ARM, -0.15, 0.011), _at(UPPER_ARM, -0.17, 0.015), _at(UPPER_ARM, -0.184, 0.009)]
-		_p(sleeve, BodyMesh.loft(rings, 14), "suit", Color(0.72, 0.7, 0.64))
-		for bar: Vector3 in [Vector3(0.012, 0.05, 0.016), Vector3(0.012, 0.016, 0.05)]:
-			_p(sleeve, Res.box(bar), "plain", Color(0.55, 0.09, 0.07), Vector3(-0.073, -0.146, 0))
+		_p(sleeve, BodyMesh.loft(rings, 14), "suit", Color(0.6, 0.58, 0.51))
+		var turned := Basis(Vector3.UP, -0.8)
+		for bar: Vector3 in [Vector3(0.012, 0.052, 0.018), Vector3(0.012, 0.018, 0.052)]:
+			_p(sleeve, Res.box(bar), "plain", Color(0.55, 0.09, 0.07), Vector3(0, -0.146, 0) + turned * Vector3(-0.076, 0, 0), Vector3(0, -0.8, 0))
 
 	var dark := Color(0.1, 0.1, 0.1)
 	var steel := Color(0.15, 0.15, 0.15)
