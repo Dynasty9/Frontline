@@ -52,6 +52,8 @@ const FILES: Array[String] = [
 	"res://assets/town/tent_canvas_surface.png",
 	"res://assets/town/tree_bark_03_color.jpg",
 	"res://assets/town/tree_bark_03_surface.png",
+	"res://assets/town/trim_sheet_color.jpg",
+	"res://assets/town/trim_sheet_surface.png",
 	"res://assets/town/weathered_planks_color.jpg",
 	"res://assets/town/weathered_planks_surface.png",
 	"res://assets/vehicles/abrams-numbers.png",
