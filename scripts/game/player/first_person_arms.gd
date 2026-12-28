@@ -156,7 +156,8 @@ static func _rifle(weapon: Node3D, to_gun: Transform3D, magazine: bool) -> Array
 
 
 ## The carbine's mesh with the faces of its sight's window (those facing the
-## eye or the target, inside `WINDOW`) cut out, and its magazine too; or
+## eye or the target, inside `WINDOW`) cut out, its charging handle
+## (ViewmodelCarbine has a better one) and its magazine too; or
 ## (`magazine`) the magazine and nothing else.
 static func _cut(mesh: Mesh, xf: Transform3D, magazine: bool) -> Mesh:
 	var out := ArrayMesh.new()
@@ -176,6 +177,8 @@ static func _cut(mesh: Mesh, xf: Transform3D, magazine: bool) -> Mesh:
 			var n := (b - a).cross(c - a).normalized()
 			var mid := (a + b + c) / 3.0
 			if (MAGAZINE.has_point(a) and MAGAZINE.has_point(b) and MAGAZINE.has_point(c)) != magazine:
+				continue
+			if ViewmodelCarbine.HANDLE.has_point(a) and ViewmodelCarbine.HANDLE.has_point(b) and ViewmodelCarbine.HANDLE.has_point(c):
 				continue
 			if (absf(n.z) > 0.7 and WINDOW.has_point(mid)) or WINDOW_INSIDE.has_point(mid):
 				continue

@@ -156,6 +156,19 @@ func model(path: String, looks: Dictionary, xf := Transform3D.IDENTITY, shadow :
 		part(parts[made_of], look[0], xf, look[1], shadow)
 
 
+## One of the scanned things in assets/scans/field.res (a drum, a tyre, a
+## crate, broken brickwork...), its foot at `xf`: in its own colours, or in
+## `col` where it was scanned for painting (MaterialPresets' "scan").
+func scan(thing: String, xf := Transform3D.IDENTITY, col: Variant = null, shadow := true) -> void:
+	part(BakedParts.of("res://assets/scans/field.res")[thing], "scan", xf, col, shadow)
+
+
+## A filled sandbag `size` with its middle at `p`, turned `turn`, in `col`'s
+## cloth (the cloth's own where it's null).
+func sack(size: Vector3, p: Vector3, col: Variant = null, turn := Vector3.ZERO, shadow := true) -> void:
+	part(SandbagWalls.pillow(), "scan_sack", Transform3D(Basis.from_euler(turn) * Basis.from_scale(size), p), col, shadow)
+
+
 ## A mesh under a material of its own rather than a surface preset (leaf
 ## cards: flowers in a window box), tinted to `col`.
 func part_with(mesh: Mesh, mat: ShaderMaterial, xf: Transform3D, col: Color, shadow := true) -> void:
@@ -305,6 +318,9 @@ static func shape(key: String, build: Callable) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	for piece_v: Array in build.call():
+		# (a model built in slices hands back between pieces: the memorial's
+		# bronze soldier, made the first time a town has one, was 7 ms in one go)
+		Mats.breathe()
 		var mesh: Mesh = piece_v[0]
 		var xf: Transform3D = piece_v[1]
 		var fa := Mats._flat(mesh, 0)

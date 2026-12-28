@@ -287,12 +287,13 @@ static func _jit(r: float) -> Vector3:
 # --- the primitives -------------------------------------------------------------
 
 ## A glowing streak flying from `from` to `to`: `length` of it lit at once,
-## `speed` metres a second. col.a is its brightness.
-func tracer(from: Vector3, to: Vector3, col: Color, length := 6.0, width := 0.04, speed := 520.0, delay := 0.0, ignition := 0.0) -> void:
+## `speed` metres a second. col.a is its brightness. `lights`: whether the
+## smoke and mist it flies through glow with it.
+func tracer(from: Vector3, to: Vector3, col: Color, length := 6.0, width := 0.04, speed := 520.0, delay := 0.0, ignition := 0.0, lights := true) -> void:
 	if from.distance_squared_to(to) < 0.0025 or speed <= 0.0:
 		return
 	_tr.put(Transform3D(Basis(to - from, Vector3(length, width, speed), Vector3.ZERO), from), col, Color(_t0() + delay, ignition, randf(), 0.0))
-	var air := _air()
+	var air := _air() if lights else null
 	if air:
 		air.tracer(from, to, col, length, speed, _t0() + delay, ignition)
 
@@ -803,8 +804,11 @@ func darkness() -> float:
 
 ## The round in flight: one in so many is a tracer, in its side's colour - a
 ## bright streak at night, a dimmer, shorter one by day (the others can't be
-## seen at all). Returns how long the round takes to get there.
-func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: float) -> float:
+## seen at all). Returns how long the round takes to get there. `own`: fired by
+## the man whose eyes the player sees through. He looks straight down its path,
+## so the glow it leaves in the air would pile up into a red fog on the very man
+## he's shooting at.
+func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: float, own := false) -> float:
 	var m: Array = MUZZLE.get(kind, MUZZLE.rifle)
 	var speed: float = m[9]
 	var dist := from.distance_to(to)
@@ -816,7 +820,7 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: fl
 		# shows as a faint pale flick through the air (the shock and heat
 		# shimmer of it going by), enough to see where every round went
 		var v := dist / maxf(flight_time(kind, dist), 0.001)
-		tracer(from, to, STREAK, v * 0.014, float(m[10]) * 0.6, v, 0.0, 3.0)
+		tracer(from, to, STREAK, v * 0.014, float(m[10]) * 0.6, v, 0.0, 3.0, not own)
 	elif last_tracer:
 		var col: Color = TRACER_COLS[team] if team >= 0 and team < TRACER_COLS.size() else TRACER_HOT
 		var dark := darkness()
@@ -833,9 +837,9 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: fl
 		if cart.is_empty() or dist < ARC_MIN:
 			if not cart.is_empty():
 				speed = dist / maxf(Ballistics.time(cart, dist), 0.001)  # (its mean speed over the distance)
-			tracer(from, to, col, speed * lit, float(m[10]), speed, 0.0, ign)
+			tracer(from, to, col, speed * lit, float(m[10]), speed, 0.0, ign, not own)
 		else:
-			_tracer_arc(cart, from, to, col, lit, float(m[10]), ign)
+			_tracer_arc(cart, from, to, col, lit, float(m[10]), ign, not own)
 	return flight_time(kind, dist)
 
 
@@ -851,7 +855,7 @@ const ARC_MOST := 4
 ## dark once its compound has burned out (a 5.56 mm tracer at ~800 m, a .50's
 ## at ~1.6 km: the round flies on unseen). A few straight pieces, each
 ## leaving where and when the last one gets to.
-func _tracer_arc(cart: Array, from: Vector3, to: Vector3, col: Color, lit: float, width: float, ign: float) -> void:
+func _tracer_arc(cart: Array, from: Vector3, to: Vector3, col: Color, lit: float, width: float, ign: float, lights := true) -> void:
 	var dist := from.distance_to(to)
 	var dir := (to - from) / dist
 	var burn: float = cart[3]
@@ -865,7 +869,7 @@ func _tracer_arc(cart: Array, from: Vector3, to: Vector3, col: Color, lit: float
 		var b := from + dir * x + Vector3.UP * (Ballistics.height(cart, x) - top * x / dist)
 		var tb := Ballistics.time(cart, x)
 		var v := a.distance_to(b) / maxf(tb - ta, 0.001)
-		tracer(a, b, col, v * lit, width, v, ta, ign if i == 0 else 0.0)
+		tracer(a, b, col, v * lit, width, v, ta, ign if i == 0 else 0.0, lights)
 		a = b
 		ta = tb
 

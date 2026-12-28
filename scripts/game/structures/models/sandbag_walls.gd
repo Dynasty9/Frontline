@@ -1,46 +1,17 @@
 class_name SandbagWalls
 extends RefCounted
 ## Sandbag walls (Structure): the runs of filled sacks round an FOB, a gun pit
-## or a trench, laid course on course as one MultiMesh of a single pillow
-## mesh, each sack in its side's mix of cloth, dusty on top and earthy below.
+## or a trench, laid course on course as one MultiMesh of a single scanned
+## bag, each sack in its side's mix of cloth, dusty on top and earthy below.
 
-## (one pillow mesh for every wall, made the first time one is laid)
+## (one mesh for every wall, made the first time one is laid)
 static var _bag_mesh: ArrayMesh
 
 
-## A filled sandbag in a unit box (its length along x): a pillow pressed flat
-## top and bottom by the bags above it, slumped along the middle, the tied
-## neck at +x narrower, lower and folded under (`segs` facets round it and
-## `rings` along it: fewer for a bag that's one of many in a merged model).
-static func pillow(segs := 16, rings := 9) -> ArrayMesh:
-	var k := 0.4
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var grid := []
-	for r in rings + 1:
-		var row := []
-		var th := PI * float(r) / rings
-		for sg in segs + 1:
-			var ph := TAU * float(sg) / segs
-			var n := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
-			var p := Vector3(signf(n.x) * pow(absf(n.x), k), signf(n.y) * pow(absf(n.y), k * 1.9), signf(n.z) * pow(absf(n.z), k * 1.1)) * 0.5
-			var e := smoothstep(0.2, 0.5, p.x)
-			p.y = p.y * (1.0 - 0.3 * e) - 0.07 * e
-			p.z *= 1.0 - 0.18 * e
-			if p.y > 0.0:
-				p.y -= 0.06 * (1.0 - 4.0 * p.x * p.x) * (p.y / 0.5)
-			row.append(p)
-		grid.append(row)
-	for r in rings:
-		for sg in segs:
-			var q := [grid[r][sg], grid[r][sg + 1], grid[r + 1][sg + 1], grid[r + 1][sg]]
-			for idx: int in [0, 2, 1, 0, 3, 2]:
-				st.add_vertex(q[idx])
-	st.index()
-	st.generate_normals()
-	# (lighter versions of its own: a FOB lays some eight hundred of them, each
-	# drawn in full in every shadow cascade wherever it stood)
-	return ModelLod.with_levels(st.commit())
+## A filled sandbag in a unit box (its length along x, the tied neck at +x): a
+## scanned one, for the "scan_sack" surface.
+static func pillow() -> ArrayMesh:
+	return BakedParts.of("res://assets/scans/field.res")["sandbag"]
 
 
 ## The bags each side fills, as [colour (against the bag cloth), share]: the
@@ -62,7 +33,7 @@ const BAG_COLS := [
 const BAG_DUST := Color(0.84, 0.82, 0.9)
 
 
-const BAG_CLOTH := Color(0.5, 0.45, 0.33)  # the "bag" surface's own colour
+const BAG_CLOTH := Color(0.5, 0.45, 0.33)  # the "scan_bag" surface's own colour
 
 
 ## Bags filled from a trench's own spoil and left out in it: all one hessian,
@@ -71,13 +42,15 @@ const TRENCH_BAGS := [[Color(0.86, 0.82, 0.76), 1.0]]
 
 
 ## Stacks individual sandbags to fill each part box the way they're laid in
-## the field: courses of stretchers (along the wall) and, in a thick wall,
-## headers (across it, ends to the face) between them, joints broken from one
+## the field: courses of stretchers (along the wall) and, in a thick wall, one
+## of headers in four (across it, their tied ends to the face), joints broken from one
 ## course to the next, each course set back a little from the one below so the
 ## face leans back; the odd bag a different colour, turned or askew.
 static func lay(owner: Structure, list: Array, rng: RandomNumberGenerator, parent: Node3D = null) -> void:
 	if _bag_mesh == null:
-		_bag_mesh = pillow()
+		# (lighter versions of its own: a FOB lays some eight hundred of them,
+		# each drawn in full in every shadow cascade wherever it stood)
+		_bag_mesh = ModelLod.with_levels(pillow())
 	var pal: Array = BAG_COLS[owner.team] if owner.team >= 0 and owner.team <= 1 else BAG_COLS[2]
 	if owner._trench_bags():
 		pal = TRENCH_BAGS
@@ -96,7 +69,7 @@ static func lay(owner: Structure, list: Array, rng: RandomNumberGenerator, paren
 		for row in rows:
 			var y := -s.y * 0.5 + rh * (row + 0.5)
 			var dr := depth * (1.0 - 0.16 * float(row) / float(rows - 1)) if depth > 0.5 and rows > 2 else depth
-			if headers and row % 2 == 1:
+			if headers and row % 4 == 3:
 				var hn := maxi(1, int(round(dr / 0.6)))
 				var cnt := maxi(1, int(floor(length / 0.3)))
 				var bw := length / cnt
@@ -104,12 +77,12 @@ static func lay(owner: Structure, list: Array, rng: RandomNumberGenerator, paren
 					var dz := (float(d) + 0.5) / hn * dr - dr * 0.5
 					for i in cnt:
 						var a := (float(i) + 0.5) * bw - length * 0.5
-						bag(owner, xf, cols, p, pb, along_x, Vector3(a, y, dz), PI * 0.5, Vector3(dr / hn * 1.03, rh * 1.12, bw * 1.08), row == rows - 1, rng, pal, lot)
+						bag(owner, xf, cols, p, pb, along_x, Vector3(a, y, dz), PI * 0.5, Vector3(dr / hn * 1.03, rh * 1.36, bw * 1.16), row == rows - 1, rng, pal, lot)
 				continue
 			var deep := maxi(1, int(round(dr / 0.42)))
 			var n := maxi(1, int(ceil(length / 0.5)))
 			var bl := length / n
-			var course := row / 2 if headers else row
+			var course := row - 1 if headers and row > 3 else row
 			var shifted := course % 2 == 1
 			var cnt2 := n - 1 if shifted else n
 			if cnt2 <= 0:
@@ -118,7 +91,7 @@ static func lay(owner: Structure, list: Array, rng: RandomNumberGenerator, paren
 				var dz2 := (float(d) + 0.5) / deep * dr - dr * 0.5
 				for i in cnt2:
 					var a2 := (float(i) + 0.5) * bl - length * 0.5 + (0.5 * bl if shifted else 0.0)
-					bag(owner, xf, cols, p, pb, along_x, Vector3(a2, y, dz2), 0.0, Vector3(bl * 1.04, rh * 1.12, minf(0.42, dr / deep) * 1.05), row == rows - 1, rng, pal, lot)
+					bag(owner, xf, cols, p, pb, along_x, Vector3(a2, y, dz2), 0.0, Vector3(bl * 1.08, rh * 1.36, minf(0.42, dr / deep) * 1.1), row == rows - 1, rng, pal, lot)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -130,7 +103,7 @@ static func lay(owner: Structure, list: Array, rng: RandomNumberGenerator, paren
 	mm.custom_aabb = Structure.bounds_of(mm.mesh, xf)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.material_override = Mats.get_mat("bag")
+	mmi.material_override = Mats.get_mat("scan_bag")
 	# (and its shadow's twin, which steps down sooner still)
 	var big := widest(xf)
 	mmi.lod_bias = big
