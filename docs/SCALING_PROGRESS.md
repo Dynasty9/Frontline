@@ -5572,3 +5572,46 @@ firing in a patch saved under 0.01 ms a frame (paired, seeds 3, 5, 7), within
 what the rounds differ by. Most of that layer's 0.2 ms a frame is drawing its
 rings. The overlay's symbols, labels and speech (`hud_overlay.gd`), distant
 soldiers and the order of battle, all larger, are changed by open pull requests.
+
+## The men's frame run natively in a battle this computer runs (28 December 2026)
+
+Watching a battle hosted elsewhere, each man's frame had run in his body
+(`SoldierBody.view_men`) since 27 December; in a battle this computer runs
+itself, every single-player battle among them, the script still ran every
+man's (`Soldier._view_process`). The host's men differ in one thing: they
+aren't eased after snapshots, but drawn between their last two ticks
+(`Entity.ip_capture`, `ip_offset`), their boots trailing a little behind.
+Both now live in the man's row: the tick's end takes every man's place in one
+call (`SoldierBody.ip_capture_all`, which was a script call a man), a man's
+`ip_offset` reads it there, and `view_men` draws the host's men between those
+when told it is the host. The script keeps the men drawn close up, as on a
+client.
+
+`SoldierViewBatch.frame_cam` is no longer set by the army's walk; the men it
+leaves to the script ask the camera as a client's do.
+
+Tests: `native_view.gd` follows 600 men twice for 90 frames through a host's
+ticks (moves, turns, jumps, falls, going out of sight) drawn at fractions
+between them, one twin each way, within 0.5 mm; and the place between two
+ticks matches the engine's own `interpolate_with` within 0.5 mm, with no blur
+across a jump.
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --seed=3 --preset=low --perf-at=5 --perf-ticks=900`),
+900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| The men's frame (`soldiers`), ms in all | 8,952, 8,731, 8,531 | 4,949, 5,383, 5,239 |
+| Process, p50 ms a frame | 14.2, 13.8, 13.1 | 10.0, 9.8, 9.4 |
+| Whole frame, p50 ms | 35.2, 31.2, 31.7 | 29.4, 29.0, 27.7 |
+
+About 3.8 ms a frame less of script with 500 men, lower in every round, and
+the whole frame's p50 lower in every round too (by 2 to 6 ms; it varies more
+between runs). What's left of the men's frame is the men drawn close up
+(posing, held to its 3 ms budget, and making their models). Main-thread time
+only, on the stand-in renderer: no GPU time or frame rate measured, and on a
+real card the frame may well be held back by the GPU instead (see the near
+poses' entry above, on the M4 Pro).
