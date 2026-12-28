@@ -36,3 +36,13 @@ func test_no_glow_without_flames() -> void:
 
 func test_a_damaged_engine_still_smokes_grey() -> void:
 	check(float(_smoke_after(-1.0)[1]) > 0.5, "A holed engine with no flames smokes grey as before")
+
+
+## (blended past fully opaque, the smoke takes away more of the flame behind it
+## than is there: its red and green go below nothing and the puff turns blue)
+func test_dense_smoke_is_never_more_than_opaque() -> void:
+	var alpha := ""
+	for line in FileAccess.get_file_as_string("res://scripts/shaders/flare_smoke.gdshader").split("\n"):
+		if line.strip_edges().begins_with("ALPHA ="):
+			alpha = line
+	check(alpha.contains("min(dense * COLOR.a * smoke_density, 1.0)"), "its density is capped: %s" % alpha.strip_edges())
