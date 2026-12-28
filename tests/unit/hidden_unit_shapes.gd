@@ -127,6 +127,15 @@ func test_none_when_turned_off() -> void:
 	eq(_shapes()[0], 0, "shapes drawn when turned off")
 
 
+## Whether something may hide a man from a camera at `eye` (with `by_a_man`,
+## another man), as the draw finds it for every man it places.
+func _hidden(s: Soldier, eye: Vector3, by_a_man := false) -> bool:
+	var tm := field.terrain
+	batch.draw.begin()
+	batch.draw.place(field.soldier_rows(), field.time, 0, [] as Array[Plane], eye, true, by_a_man, tm.woods, tm.solid, tm.cov, {}, {}, true)
+	return SoldierDraw.hidden(s.body.slot()) == (2 if by_a_man else 1)
+
+
 func test_only_men_a_building_or_trees_may_hide_get_shapes() -> void:
 	var tm := field.terrain
 	var eye := Vector3(0, 55, 60)  # the camera, south of them
@@ -140,14 +149,16 @@ func test_only_men_a_building_or_trees_may_hide_get_shapes() -> void:
 		for z: float in [5.5, 7.5]:
 			tm.cov[tm.idx_of(Vector3(x, 0, z))] = TerrainMap.HEAVY + 1
 	tm.woods[tm.idx_of(under.position)] = 3
-	check(not batch._may_be_hidden(open, Vector3(0, 55, 60)), "a man in the open is taken as hideable")
-	check(batch._may_be_hidden(behind, Vector3(40, 55, 60)), "a man behind a house isn't taken as hideable")
-	check(batch._may_be_hidden(under, Vector3(-40, 55, 60)), "a man under trees isn't taken as hideable")
+	check(not _hidden(open, Vector3(0, 55, 60)), "a man in the open is taken as hideable")
+	field.time += 1.0
+	check(_hidden(behind, Vector3(40, 55, 60)), "a man behind a house isn't taken as hideable")
+	field.time += 1.0
+	check(_hidden(under, Vector3(-40, 55, 60)), "a man under trees isn't taken as hideable")
 	# (looked at again a moment later, as the camera has moved round)
 	field.time += 1.0
-	check(not batch._may_be_hidden(behind, Vector3(40, 55, -60)), "the house is behind him from the north")
+	check(not _hidden(behind, Vector3(40, 55, -60)), "the house is behind him from the north")
 	field.time += 1.0
-	check(batch._may_be_hidden(behind, eye + Vector3(40, 0, 0)), "and between him and the camera from the south again")
+	check(_hidden(behind, eye + Vector3(40, 0, 0)), "and between him and the camera from the south again")
 
 
 func test_a_squadmate_in_front_hides_no_one_but_a_wall_as_high_does() -> void:
@@ -157,9 +168,9 @@ func test_a_squadmate_in_front_hides_no_one_but_a_wall_as_high_does() -> void:
 	var alone := _man(0, Vector3(30, 0, 0))
 	for s: Soldier in field.soldiers:
 		s.visible = true
-	check(batch._another_in_front(back, eye), "the man behind has another in front of him")
-	check(not batch._another_in_front(front, eye), "the man in front has none")
-	check(not batch._another_in_front(alone, eye), "nor has one on his own")
+	check(_hidden(back, eye, true), "the man behind has another in front of him")
+	check(not _hidden(front, eye, true), "the man in front has none")
+	check(not _hidden(alone, eye, true), "nor has one on his own")
 	eq(UnitSilhouette.material(0, 0, false).get_shader_parameter("comrade_near"), 0.0, "a man on his own is shaped behind anything man-high")
 	check(UnitSilhouette.material(0, 0, false, true).get_shader_parameter("comrade_near") > 0.0, "one behind a squadmate isn't shaped through him")
 

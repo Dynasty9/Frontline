@@ -97,6 +97,9 @@ var _motion_worked_out := true
 var _motion_bones := PackedInt32Array()  # SkinnedRagdoll.PARTS' bones
 var _last_position := Vector3.ZERO
 var _socket_ready := false
+## The pose being worked out for him away from his skeleton, while it is
+## (RifleDriver.advance): his joints are read from it and set in it.
+var working: ManPose
 var procedural_corrections := {}
 var recoil := ImpactResponse.new()
 var solve_contacts := true
@@ -263,12 +266,16 @@ func _retarget_source(upper_body: Array[bool] = []) -> void:
 
 
 func world_pose(index: int) -> Transform3D:
+	if working != null: return working.joint(index)
 	var p := skeleton.global_transform * skeleton.get_bone_global_pose(index)
 	p.basis = p.basis.orthonormalized()
 	return p
 
 
 func set_world(index: int, p: Transform3D) -> void:
+	if working != null:
+		working.set_joint(index, p)
+		return
 	var local := skeleton.global_transform.affine_inverse() * p
 	local.basis = local.basis.orthonormalized()
 	skeleton.set_bone_global_pose(index, local)
@@ -792,6 +799,9 @@ func _blend_pose(dt: float) -> void:
 	var weight := smoothstep(0.0, _transition_duration, _transition_time)
 	# Blend rotations and pelvis height before solving contacts. Blending the
 	# final IK result would pull planted feet and hands away from their anchors.
+	if working != null:
+		working.blend_from(_transition_pose, weight)
+		return
 	for i in skeleton.get_bone_count():
 		var target := skeleton.get_bone_pose(i)
 		skeleton.set_bone_pose(i, _transition_pose[i].interpolate_with(target, weight))
@@ -809,7 +819,8 @@ func _apply_hit(dt: float) -> void:
 		for entry: Variant in native_hit_tracks:
 			var rot: Quaternion = native_hit_clip.rotation_track_interpolate(entry[1], t)
 			var delta: Quaternion = entry[2].inverse() * rot
-			skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion.IDENTITY.slerp(delta, weight))
+			if working != null: working.turn(entry[0], delta, weight)
+			else: skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion.IDENTITY.slerp(delta, weight))
 	if hit_v.is_zero_approx(): return
 	for bone_name: String in ["Spine", "Spine1", "Spine2"]:
 		var index: int = bones[bone_name]

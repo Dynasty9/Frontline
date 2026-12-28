@@ -85,6 +85,10 @@ var _snapped := false  # whether this frame's opaque picture was taken
 ## picture is wrong, but on a GPU-bound machine with no GPU timer (Metal) the
 ## frame time it saves is what that pass costs.
 static var skip: PackedStringArray = OS.get_environment("FL_SSGI_SKIP").split(",", false)
+## Parts of the prep pass a measuring run leaves out (FL_SSGI_PREP_COST=
+## nosun,nobounce,onetap): the sun march, last frame's bounce, three of the
+## four colour reads. Wrong picture, same use as `skip`.
+static var prep_cost: PackedStringArray = OS.get_environment("FL_SSGI_PREP_COST").split(",", false)
 
 
 func _init() -> void:
@@ -143,7 +147,11 @@ func _setup() -> void:
 
 
 func _compile(pass_name: String, body: String) -> bool:
-	var sh := _compute_shader(rd, HEADER + body, "Bounce light " + pass_name, "Bounce light %s pass" % pass_name)
+	var head := HEADER
+	if pass_name == "prep":
+		for part in prep_cost:
+			head = head.replace("#version 450\n", "#version 450\n#define PREP_%s\n" % part.to_upper())
+	var sh := _compute_shader(rd, head + body, "Bounce light " + pass_name, "Bounce light %s pass" % pass_name)
 	if not sh.is_valid():
 		return false
 	_shaders[pass_name] = sh

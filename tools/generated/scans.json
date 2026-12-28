@@ -1,0 +1,42 @@
+{
+	"field": {
+		"picture": 2048,
+		"sheets": {
+			"stores": {
+				"drum": {"at": [-0.25, -0.25], "tall": 0.88, "triangles": 340, "plain": "#3c6ea8"},
+				"tyre": {"at": [-0.18, 0.07], "size": 0.86, "triangles": 460, "detail": 0.8},
+				"ammo_can": {"at": [-0.05, 0.4], "size": 0.3, "triangles": 130, "detail": 1.6},
+				"crate": {"at": [-0.07, -0.31], "size": 1.1, "triangles": 380, "plain": "#5c6040"},
+				"jerrycan": {"at": [0.12, -0.07], "tall": 0.47, "triangles": 200, "detail": 1.2},
+				"crate_open": {"at": [0.22, 0.23], "size": 1.1, "triangles": 320, "detail": 0.8}
+			},
+			"rubble": {
+				"brickwork": {"at": [-0.2, -0.32], "size": 0.75, "triangles": 260},
+				"brick": {"at": [-0.19, 0.02], "size": 0.2, "triangles": 60, "detail": 2.0},
+				"concrete": {"at": [-0.21, 0.35], "size": 0.8, "triangles": 300},
+				"slab": {"at": [0.24, -0.33], "size": 0.9, "triangles": 120},
+				"plaster": {"at": [0.24, 0.01], "size": 0.5, "triangles": 160},
+				"block": {"at": [0.24, 0.35], "size": 0.5, "triangles": 90}
+			},
+			"bags": {
+				"sandbag": {"at": [-0.19, -0.27], "turn": 90, "unit": true, "triangles": 240, "smooth": 120, "detail": 0.45}
+			},
+			"hedgehog": {
+				"hedgehog": {"at": [0.0, 0.0], "tall": 1.35, "triangles": 640, "detail": 0.6}
+			}
+		}
+	},
+	"stones": {
+		"picture": 1024,
+		"sheets": {
+			"rocks": {
+				"stone_0": {"at": [-0.19, -0.37], "size": 2.0, "centred": true, "triangles": 90},
+				"stone_1": {"at": [-0.2, -0.02], "size": 2.0, "centred": true, "triangles": 90},
+				"stone_2": {"at": [-0.2, 0.33], "size": 2.0, "centred": true, "triangles": 90},
+				"stone_3": {"at": [0.19, -0.37], "size": 2.0, "centred": true, "triangles": 90},
+				"stone_4": {"at": [0.2, -0.01], "size": 2.0, "centred": true, "triangles": 90},
+				"stone_5": {"at": [0.21, 0.35], "size": 2.0, "centred": true, "triangles": 90}
+			}
+		}
+	}
+}
