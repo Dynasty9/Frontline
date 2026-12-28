@@ -5586,3 +5586,35 @@ ms land on whichever part of the scenery's frame is running (in view, in turn,
 slicing, hiding), so no before and after could be told apart. This needs a
 machine with more memory, or the reference PC. Rendered spikes were not
 measured: no reference PC was reachable from this run.
+
+### Street furniture's frame at about 25 s: a slice that won't hand back (main at 34a99b9, 28 Dec)
+
+CI's hitch guard on main names street furniture at the same moment in both of
+the last two runs: 19.64 ms at 25.8 s (34a99b9) and 54.75 ms at 25.6 s
+(da1b55c). The hitch guard's own battle here (cloud machine, 2 cores, 8 GB,
+`--local-server --map-size=2048 --team=-1 --seed=3`, dummy renderer under xvfb,
+`--hitch-ms=30`, 40 s, `FL_DEBUG_DECOR=1`) reproduced it in the one run that
+finished: street furniture's worst frame 18.71 ms at 23.7 s, printed as
+`DECOR slow frame 18.5 ms at 23.7 s (606 chunks to go)`.
+
+Temporary timers (not committed) round each part of `_build_some` put it all in
+one place: the chunk's pieces laid out in slices (`SlicedBuild.slice`). Given
+2 ms (the idle budget) or 6 ms (in view), a slice routinely takes 5 to 16 ms,
+and 104 to 108 ms when the machine stalls (a run later killed for memory).
+Merged-mesh steps (`_emit_cut`, `_emit_proxy`) were 6 to 10 ms each, the same
+as before, but none of the slow frames after 10 s was one. Mood, commit_steps
+and laying out without slices were never over 3 to 5 ms.
+
+A slice hands back only where the work calls `Mats.breathe()` (each part a
+piece is made of, and merging), so a piece with one heavy part, or with parts
+that never breathe, runs past its slice. Next: in `_lay_out`, print the piece
+kind and time even when it's sliced (the `DECOR slow piece` print skips sliced
+pieces today), find which kinds run over, and add breathing points in their
+builders (or make their heavy part cheaper). That fixes Mac players' frames
+too where the slice is on the main thread's clock.
+
+Note for runs on this machine: the hitch guard's battle starts a host
+(`--managed-server`) that outlives a client killed by `timeout` or for memory.
+Three such hosts held 3.6 GB here and made the next battles run out of memory;
+`pkill -f managed-server` after each run. No code change. Rendered spikes were
+not measured: no reference PC was reachable from this run.
