@@ -95,7 +95,13 @@ func _ready() -> void:
 	scar_tex = scar_tiles.texture
 	mat = ShaderMaterial.new()
 	# (the clouds' shade, CloudShadow.FOLD: in the albedo with Cloud shadows off)
-	mat.shader = CloudShadow.make(MapDims.shader(_cost_defines() + GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | (0 if _cost_parts.has("noprobes") else CloudShadow.PROBES_VERTEX))
+	var probes := 0 if _cost_parts.has("noprobes") else CloudShadow.PROBES_VERTEX | (CloudShadow.PROBES_MAP if _light_map() else 0)
+	mat.shader = CloudShadow.make(MapDims.shader(_cost_defines() + GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | probes)
+	if _light_map() and atmo != null and atmo.world != null:
+		var gl := GrassLight.new()
+		gl.name = "GrassLight"
+		gl.world = atmo.world
+		add_child(gl)
 	mat.set_shader_parameter("scar", scar_tex)
 	# (the country's own grass: a fen's lush and dark, the steppe's gone to gold)
 	var country := Biomes.of(atmo.world.settings) if atmo != null else Biomes.VALLEY
@@ -1797,6 +1803,12 @@ func _make_stone() -> ArrayMesh:
 ## to price them (flat: one colour, none of the pixel work; notex: no scar,
 ## trench or ground-height reads per corner; noprobes: no light probes).
 static var _cost_parts := PackedStringArray(OS.get_environment("FL_GRASS_COST").split(",", false))
+
+
+## Whether the blades read the light probes off GrassLight's maps (not in the
+## browser, where the probes are off; FL_NO_GRASS_LIGHT: per corner, to compare).
+static func _light_map() -> bool:
+	return RenderingServer.get_current_rendering_method() != "gl_compatibility" and not OS.has_environment("FL_NO_GRASS_LIGHT")
 
 
 static func _cost_defines() -> String:
