@@ -5613,6 +5613,48 @@ every man; speech 0.3 to 0.8. The overlay is drawn again every frame in this
 battle, as the observers' camera is always moving. Each man's own frame on the
 host (`soldiers`, 9 to 10) is still the script's; on clients it is native.
 
+## The order of battle drawn from the list it was compared by (28 December 2026)
+
+Ten times a second the order of battle (`HudOrbat`) gathers every man into his
+squad, finds the squads still in the fight and lays the list out, to compare
+what it shows with what it drew last; when something differs (in a 500-man
+fight, about two checks in five) it drew the sheet again, and the sheet
+gathered every man and laid the list out a second time in the same frame. The
+sheet now takes the comparison's gathering and layout when they are of this
+frame, this side, this scroll and this size (`HudOrbat._gathered`), and
+gathers afresh only when drawn on its own (resized, shown again). Gathering
+men into squads (`_squads_by_sid`) is now a typed walk with one look-up a man.
+What is drawn is the same. Test: `orbat_rows.gd`
+(`test_the_sheet_drawn_from_the_comparisons_list_is_the_fresh_one`: the rows
+and length drawn from the comparison's list are those of a fresh gathering at
+four scrolls).
+
+Main and this in turn, four rounds (2-core cloud VM, 8 GB, Godot 4.8, native
+extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --seed=3 --preset=low --perf-at=5 --perf-ticks=900`),
+the list's own time (`roster drawing`), ms over the window:
+
+| | main | this |
+| --- | --- | --- |
+| roster drawing | 588.7, 617.1, 624.1, 647.0 | 544.7, 531.9, 545.0, 517.2 |
+
+About 14% of the list's time, lower in all four, some 0.14 ms a frame.
+Main-thread script time only, on the stand-in renderer: no GPU time or frame
+rate measured.
+
+Where the list's time went on main (temporary timers, one run, about 236
+comparisons and 99 drawings): each comparison about 1.3 ms (gathering men 0.4,
+layout 0.36, the rows on screen 0.4), each drawing 2.8 ms (gathering and
+layout again 1.1, the ten or so rows' text and symbols 1.5). The rows' drawing
+is what is left. Looked at in the same battle and left, ms a frame on main:
+each man's own frame in a battle this computer runs (`soldiers`, 11.4) and
+distant soldiers (1.0), changed by an open pull request; the overlay's rows
+(`hud_overlay.gd`: symbols 1.1, labels 0.9, groups 0.9, men on screen 0.85,
+speech 0.8), changed by an open pull request; the minimap 0.67, changed by an
+open pull request; the ground shade 0.62, the HUD 0.57, the camera 0.39 and
+input 0.36.
+
 ## Still open: men at their base asking for the same cross-map route (24 December 2026)
 
 Found, not fixed. In the AI battle at 2048 m, seed 4 (`--aivai --map-size=2048

@@ -176,6 +176,11 @@ var _seen: Array = []
 ## Each listed squad's state (Hud.squad_state) as the last comparison worked
 ## it out, by squad id: the rows are drawn from these rather than asking again.
 var _states := {}
+## What the last comparison gathered and laid out ([frame, local team, scroll,
+## size, by_sid, squads, vehicles, lines, where they end]): the sheet is drawn
+## in the same frame, from the same list, rather than gathering every man
+## into his squad and laying the list out a second time (_gathered).
+var _gather: Array = []
 
 
 ## Asked for ten times a second by the HUD, and whenever the cursor, the
@@ -224,6 +229,7 @@ func _signature() -> Array:
 	var inp: PlayerInput = w.input
 	var sig: Array = [lt, open, _scroll, size, _pointer, Keys.label("orbat"), sqs.size() + vehs.size()]
 	_states.clear()
+	_gather.clear()
 	if not open:
 		return sig
 	sig.append_array([inp.sel_squads.duplicate(), inp.sel_vehicles.duplicate(), hud.focus_sid, hud.focus_veh])
@@ -231,7 +237,9 @@ func _signature() -> Array:
 		sig.append_array([w.coop.sel_sq.duplicate(), w.coop.sel_veh.duplicate()])
 	var top := HEAD_H
 	var bottom := size.y - 2.0
-	for line: Array in _layout(teams, sqs, vehs, by_sid):
+	var lines := _layout(teams, sqs, vehs, by_sid)
+	_gather = [Engine.get_process_frames(), lt, _scroll, size, by_sid, sqs, vehs, lines, _layout_end]
+	for line: Array in lines:
 		var kind: int = line[0]
 		var shown := _visible_row(float(line[1]), ROW_H, top, bottom)
 		if kind == Line.SQUAD:
@@ -263,17 +271,30 @@ func _draw_content() -> void:
 	_sections.clear()
 	var lt: int = w.local_team
 	var teams: Array = [lt] if lt >= 0 else [0, 1]
-	# gather: squads by sid, vehicles
-	var by_sid := _squads_by_sid(w, teams)
-	var sqs := _living_squads(by_sid)
-	var vehs := _listed_vehicles(w, teams)
+	# gather: squads by sid, vehicles (as the comparison just did, if it did)
+	var by_sid: Dictionary
+	var sqs: Array
+	var vehs: Array
+	var lines: Array
+	if open and _gathered(lt):
+		by_sid = _gather[4]
+		sqs = _gather[5]
+		vehs = _gather[6]
+		lines = _gather[7]
+		_layout_end = _gather[8]
+	else:
+		by_sid = _squads_by_sid(w, teams)
+		sqs = _living_squads(by_sid)
+		vehs = _listed_vehicles(w, teams)
 	_draw_head(sqs.size() + vehs.size())
 	if not open:
 		return
+	if lines.is_empty():
+		lines = _layout(teams, sqs, vehs, by_sid)
 	# body (scrolling, clipped)
 	var top := HEAD_H
 	var bottom := size.y - 2.0
-	for line: Array in _layout(teams, sqs, vehs, by_sid):
+	for line: Array in lines:
 		var y: float = line[1]
 		match int(line[0]):
 			Line.TEAM:
@@ -288,6 +309,15 @@ func _draw_content() -> void:
 	_content_h = _layout_end + _scroll + 4.0
 	if _content_h > size.y:
 		_scroll_bar()
+
+
+## Whether the comparison gathered and laid out the list this frame, as it
+## stands now: the sheet is drawn just after it (_draw queues it), with no
+## tick in between, so it is the same list. Drawn on its own (resized,
+## shown again) the sheet gathers afresh.
+func _gathered(lt: int) -> bool:
+	return not _gather.is_empty() and int(_gather[0]) == Engine.get_process_frames() \
+		and int(_gather[1]) == lt and float(_gather[2]) == _scroll and _gather[3] == size
 
 
 ## What a line of the list is (_layout).
@@ -350,14 +380,22 @@ func _layout(teams: Array, sqs: Array, vehs: Array, by_sid: Dictionary) -> Array
 
 
 ## The sides' soldiers in squads, by squad id.
+## (Typed, one look-up a man, and the sides as a range: [lt] or [0, 1]. Done
+## for every man ten times a second, it was a fifth of the list's time.)
 func _squads_by_sid(w: World, teams: Array) -> Dictionary:
 	var by_sid := {}
-	for s in w.soldiers:
-		if s.sid == 0 or s.team < 0 or not s.team in teams:
+	var lo: int = teams[0]
+	var hi: int = teams[teams.size() - 1]
+	for s: Soldier in w.soldiers:
+		var sid: int = s.sid
+		var t: int = s.team
+		if sid == 0 or t < lo or t > hi:
 			continue
-		if not by_sid.has(s.sid):
-			by_sid[s.sid] = []
-		by_sid[s.sid].append(s)
+		var mem: Variant = by_sid.get(sid)
+		if mem == null:
+			by_sid[sid] = [s]
+		else:
+			(mem as Array).append(s)
 	return by_sid
 
 

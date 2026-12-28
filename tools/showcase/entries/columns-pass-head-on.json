@@ -1,0 +1,27 @@
+{
+  "entry": "changelog/unreleased/columns-pass-head-on.md",
+  "summary": "Drivers now draw aside early for vehicles coming the other way, so two columns meeting head-on drive past instead of stopping nose to nose.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+), seed 3, the same camera and moment before and after: the armour battle by day.",
+  "rationale": "One still each shows the columns jammed and passing at the same moment of the same battle.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/columns-pass-head-on/before.jpg",
+      "sha256": "e4b30ff3bd9420ebb9947b8ce5e0f7e89e241fdf9f84d6dc9e93edeeab66b1fc"
+    },
+    {
+      "file": "changelog/unreleased/columns-pass-head-on/after.jpg",
+      "sha256": "b6417f87465b600981bbfbfc992e23b6b598fabbb357462661f82f871fb586f8"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "--preset=cinematic --seed=3 --nohud --scenario=modern_armour --mood=day --focus=0,0 --zoom=75 --shot-at=15 --shots=6 --shot-every=4",
+    "crop": "940x529 cut enlarged to 1600x900, before and after alike",
+    "before": "34a99b9d3",
+    "after": "d3478f333"
+  }
+}
