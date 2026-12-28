@@ -19,4 +19,3 @@ caption = "Over the rise: a dug-in T-72 blows up as shells land around it, with 
 - Pick the new Sandstorm weather in any battle.
 - Tracks across a desert are sandy, no longer dark grey gravel.
 - Rocks, posts and wire no longer show as thin bright outlines through thick smoke and dust.
-- A tank that's knocked out and burning stays burnt black. It used to flash black, then go back to clean paint while it burned.
