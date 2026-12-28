@@ -4,6 +4,177 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.10.0: Trench Assault: drop into the battle for the line
+
+*28 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.10.0)
+
+### New
+
+#### Trench Assault: drop into the battle for the line
+
+A new battle for five dug-in trench positions on shelled steppe, one at a time. One side attacks, the other defends. Drop in on foot whenever you like, and spend the supply that comes in on special units.
+
+[Watch: Attackers fight their way into the first trench as shells land along the shattered windbreak.](https://web-production-5a4c1.up.railway.app/changelog/#v2.10.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/trench-assault/trench-assault.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Already going when you get there:** zigzag trenches, dugouts, gun nests, wire and both sides' soldiers are in place
+  from the first second, among a shattered windbreak, a ruined farm and hundreds of old shell holes.
+- **One position at a time:** Windbreak, First Trench, Ruined Farm, Main Line, Command Post. Have more men on the
+  position than the enemy to take it. The attackers win at the command post; the defenders win by wearing them down.
+- **Drop in:** the button on the map puts you on foot in your side's trench nearest the fight. Fall, and you can be back
+  in eight seconds.
+- **Supply over time:** spend it on machine guns, snipers, anti-tank and mortar teams, smoke, attack drones, armoured
+  cars, carriers and a tank. On foot, press X and a number.
+- Play the attackers or the defenders, alone or with friends in co-op, from the Missions panel. About twelve minutes.
+- Trenches dug in any battle always show now. A lone new trench could stay undrawn until another was dug.
+
+</details>
+
+### Improved
+
+#### The rifle in your hands looks real up close
+
+Aim down the sight and the back of the M4 has a proper charging handle, while real brass cases spin out of its port and catch the light.
+
+[Watch: The sight comes up and four short bursts throw brass past the charging handle](https://web-production-5a4c1.up.railway.app/changelog/#v2.10.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/brass-and-charging-handle/brass.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Brass that looks like brass.** Each empty case has its rim, shoulder and open, heat-browned neck, and shines with the
+  sky as it tumbles. The AKM throws out its own shorter, fatter cases.
+- **Out of the right place.** The M4's cases now leave by the port on its side; they used to appear by the trigger.
+- **A proper charging handle.** The plain grey bar under the red dot is now a grooved handle with its latch.
+
+</details>
+
+#### Online battles need far less of your connection
+
+The host now sends each player only what changed since a moment ago. In a battle of 480 men that is about a seventh of the data it was, so big battles hold up better on slow or crowded lines.
+
+<details>
+<summary>Explore this change</summary>
+
+- **The host's computer** spends about a fifth of the time it did telling each side what's going on.
+- **Your own computer** spends about half as long reading it.
+- If some of it gets lost on the way, it is sent again within moments.
+- Everyone in a battle needs this version to play together.
+
+</details>
+
+#### Big battles draw their soldiers with far less work
+
+Showing hundreds of soldiers at once now takes your computer's processor a fraction of the work it did, so large battles run better on computers held back by their processor. The soldiers look and move just as before.
+
+<details>
+<summary>Explore this change</summary>
+
+- Helps most when the camera is pulled back over a large battle.
+
+</details>
+
+#### Rebuilt BMP-3, Nyx, swimmer vehicle and water scooter
+
+The last vehicles put together from plain boxes now have whole modelled bodies with worn paint: the BMP-3, the Nyx uncrewed ground vehicle, the swimmer delivery vehicle and the water scooter.
+
+| Before | After |
+| --- | --- |
+| ![Before: The BMP-3.](changelog/v2.10.0/rebuilt-bmp-3-nyx-and-swimmer-craft/bmp3-before.jpg) | ![After: The BMP-3.](changelog/v2.10.0/rebuilt-bmp-3-nyx-and-swimmer-craft/bmp3-after.jpg) |
+
+*The BMP-3.*
+
+| Before | After |
+| --- | --- |
+| ![Before: The Nyx uncrewed ground vehicle.](changelog/v2.10.0/rebuilt-bmp-3-nyx-and-swimmer-craft/nyx-before.jpg) | ![After: The Nyx uncrewed ground vehicle.](changelog/v2.10.0/rebuilt-bmp-3-nyx-and-swimmer-craft/nyx-after.jpg) |
+
+*The Nyx uncrewed ground vehicle.*
+
+<details>
+<summary>Explore this change</summary>
+
+- All four kinds of Nyx share the new body.
+- Each has lighter versions for the distance.
+
+</details>
+
+#### More detail in river stones, rubble and supplies
+
+Stones vary in shape along riverbanks and at crossings. Up close, you can see individual sandbags sagging under the bags above them and twisted bars sticking out of broken concrete.
+
+| Before | After |
+| --- | --- |
+| ![Before: An ammunition cache.](changelog/v2.10.0/riverside-stones-and-props/stores-before.jpg) | ![After: An ammunition cache.](changelog/v2.10.0/riverside-stones-and-props/stores-after.jpg) |
+
+*An ammunition cache.*
+
+| Before | After |
+| --- | --- |
+| ![Before: What is left of a building.](changelog/v2.10.0/riverside-stones-and-props/rubble-before.jpg) | ![After: What is left of a building.](changelog/v2.10.0/riverside-stones-and-props/rubble-after.jpg) |
+
+*What is left of a building.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Fuel drums, ammunition crates, tyres, tank traps and barricades are modelled on the real things too.
+- Each has lighter versions for the distance.
+
+</details>
+
+#### Smoother key selection in Controls
+
+Clicking a key, cancelling with Escape or keeping the same key now updates just that action. The full list still updates when you change a binding.
+
+#### Soldiers near the camera move more smoothly in a crowd
+
+Animating a soldier close up now takes a fraction of the processor time it did, so when dozens are in view your computer can move more of them every frame instead of taking turns.
+
+<details>
+<summary>Explore this change</summary>
+
+- With only a few soldiers close by, it is simply less work for the processor.
+
+</details>
+
+#### Less waiting for the opening map
+
+On systems that pause to prepare the opening map, the title can appear sooner and the clouds can roll in with less of a hitch.
+
+#### Trench Assault no longer catches as a position falls
+
+When a position is taken, the squads of both sides are now sent on over a couple of seconds rather than all in one moment, so the battle doesn't hitch just as the front moves.
+
+### Fixed
+
+#### See who you're shooting at through a long burst
+
+Firing bursts on foot no longer fills your sight with a red haze: the man you're aiming at stays in clear view.
+
+| Before | After |
+| --- | --- |
+| ![Before: The same moment of the same burst: the red fog between you and the target is gone](changelog/v2.10.0/clear-sight/before.jpg) | ![After: The same moment of the same burst: the red fog between you and the target is gone](changelog/v2.10.0/clear-sight/after.jpg) |
+
+*The same moment of the same burst: the red fog between you and the target is gone*
+
+<details>
+<summary>Explore this change</summary>
+
+- **No more red haze.** The glow of your own tracers piled up in the air right along your line of sight, and hung there
+  for half a second after you let go. Everyone else's tracers still light up mist and smoke.
+- **Read both messages.** The reload prompt no longer covers the word that you've put a man down.
+
+</details>
+
+#### Bright lights cast smooth streaks at night
+
+The streak across the lens from a bright flash now forms a continuous line. The little squares along it are gone.
+
+#### Tanks and trucks no longer drive through each other
+
+Vehicles keep their distance, stop against another hull or slide along its side.
+
 ## v2.9.4: Sit inside the vehicle you drive
 
 *26 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.4)
