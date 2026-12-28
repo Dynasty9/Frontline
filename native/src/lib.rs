@@ -8,6 +8,7 @@ mod hull_step;
 mod landform_erosion;
 mod landform_reserve;
 mod landform_rows;
+mod man_pose;
 mod nav_cells;
 mod probe_voxels;
 mod route_graph;
