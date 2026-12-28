@@ -96,15 +96,17 @@ func _ready() -> void:
 	mat = ShaderMaterial.new()
 	# (the clouds' shade, CloudShadow.FOLD: in the albedo with Cloud shadows off)
 	var probes := 0 if _cost_parts.has("noprobes") else CloudShadow.PROBES_VERTEX | (CloudShadow.PROBES_MAP if _light_map() else 0)
-	mat.shader = CloudShadow.make(MapDims.shader(_cost_defines() + _thin_shader(GRASS_SHADER)), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | probes)
+	# (FL_NO_GRASS_GROUND=1: blades read the scar, trench and height maps
+	# themselves, as before GrassLight's ground map, to compare)
+	var ground_map := "#define GRASS_GROUND_MAP\n" if probes & CloudShadow.PROBES_MAP and not OS.has_environment("FL_NO_GRASS_GROUND") else ""
+	mat.shader = CloudShadow.make(MapDims.shader(_cost_defines() + ground_map + GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | probes)
 	if _light_map() and atmo != null and atmo.world != null:
 		var gl := GrassLight.new()
 		gl.name = "GrassLight"
 		gl.world = atmo.world
+		gl.source = mat
 		add_child(gl)
 	mat.set_shader_parameter("scar", scar_tex)
-	var keep_far := float(OS.get_environment("FL_GRASS_THIN")) if OS.has_environment("FL_GRASS_THIN") else THIN_KEEP
-	mat.set_shader_parameter("thin_keep", clampf(keep_far, 0.05, 1.0) if keep_far > 0.0 else 1.0)
 	# (the country's own grass: a fen's lush and dark, the steppe's gone to gold)
 	var country := Biomes.of(atmo.world.settings) if atmo != null else Biomes.VALLEY
 	if country != Biomes.VALLEY:
@@ -1693,40 +1695,14 @@ func _make_clump() -> ArrayMesh:
 		var middle := base + lean * 0.25 + Vector3(0, height * 0.5, 0)
 		var points := [base - side, base + side, middle - side * 0.65, middle + side * 0.65, base + lean + Vector3(0, height, 0)]
 		var heights := [0.0, 0.0, 0.5, 0.5, 1.0]
-		# (UV.x: the blade's place among the clump's, for thinning far off;
-		# UV2: how far each corner stands out from its middle, for widening
-		# the blades that stay. See the shader)
-		var edges := [-side, side, side * -0.65, side * 0.65, Vector3.ZERO]
 		for index: int in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
-			var off: Vector3 = edges[index]
 			st.set_normal(Vector3.UP)
-			st.set_uv(Vector2(BLADE_RANK_FROM + BLADE_RANK_SPAN * blade / 30.0, heights[index]))
-			st.set_uv2(Vector2(off.x, off.z))
+			st.set_uv(Vector2(0.5, heights[index]))
 			st.add_vertex(points[index])
 	# (each blade's corners shared by its triangles: 150 vertices for the
 	# graphics card to place, not 270, a clump a square metre for 100 m round)
 	st.index()
 	return st.commit()
-
-
-## Far off a clump is drawn with fewer blades, each wider by as much, so the
-## meadow covers the ground as thickly: a blade a centimetre or two wide is a
-## sliver of a pixel at 50 m, and a pixel's worth of slivers costs the
-## graphics card a pass apiece (Ghost of Tsushima's grass, GDC 2021, thins its
-## blades with distance the same way). Blades go one at a time, each over its
-## own stretch of distance, so nothing pops. The keep share is reached at
-## THIN_FULL m; FL_GRASS_THIN=0 keeps every blade (to compare), FL_GRASS_THIN=0.5
-## keeps that share instead.
-const THIN_FROM := 20.0
-const THIN_FULL := 70.0
-const THIN_KEEP := 0.35
-const BLADE_RANK_FROM := 0.02
-const BLADE_RANK_SPAN := 0.3
-
-
-static func _thin_shader(code: String) -> String:
-	return code.replace("__RANK_FROM__", str(BLADE_RANK_FROM)).replace("__RANK_SPAN__", str(BLADE_RANK_SPAN)) \
-		.replace("__THIN_FROM__", "%.1f" % THIN_FROM).replace("__THIN_FULL__", "%.1f" % THIN_FULL)
 
 
 ## A stand of reeds: stiff stems as tall as a man's chest, each with a leaf or
@@ -1857,7 +1833,6 @@ uniform vec3 dry_col : source_color = vec3(0.55, 0.49, 0.3);
 uniform vec3 head_col : source_color = vec3(0.3, 0.2, 0.12);  // (a reed's seed head)
 uniform float wind = 0.11;
 uniform float grass_reach = 75.0;  // where the last blades stand (Grass.GRASS_REACH)
-uniform float thin_keep = 1.0;  // the share of a clump's blades kept far off (Grass.THIN_KEEP)
 uniform sampler2DArray scar : filter_linear, repeat_disable;
 uniform sampler2D drift_tex : hint_default_black, filter_linear, repeat_disable;  // (SnowDrift)
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
@@ -1904,26 +1879,35 @@ void vertex() {
 #endif
 		// (a reed is broader than life to show from a commander's height: close by
 		// it would be a lath, so there it thins to a stem. Grass has no UV2.)
-		if (UV.x > 0.4) {
-			VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(8.0, 50.0, distance(o, CAMERA_POSITION_WORLD)));
-		} else {
-			// a grass blade: far off the clump keeps fewer blades, each wider by
-			// as much (Grass.THIN_KEEP). Each clump drops its own (rnd), each
-			// blade narrowing away over its own stretch, so none pops. (By the
-			// main camera, so the shadows thin as the blades do)
-			float r = fract((UV.x - __RANK_FROM__) / __RANK_SPAN__ + rnd * 7.13);
-			float keep = mix(1.0, thin_keep, smoothstep(__THIN_FROM__, __THIN_FULL__, distance(o, MAIN_CAM_INV_VIEW_MATRIX[3].xyz)));
-			// (t: how far up the ranks blades stand, 1.05 close by so that all
-			// do; a blade narrows away over the tenth of the ranks round it)
-			float t = keep * 1.1 - 0.05;
-			float w = clamp((t - r) / 0.1 + 0.5, 0.0, 1.0);
-			VERTEX.xz += UV2 * (w / min(t, 1.0) - 1.0);
-		}
+		VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(8.0, 50.0, distance(o, CAMERA_POSITION_WORLD)));
 		// shell holes and blast scars flatten and scorch the grass
+		vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
+		// what the ground under the clump says: its scars, whether a trench has
+		// cut it, its height as shells have dug it. The same for every corner of
+		// the clump, so read off the map GrassLight draws round the camera (one
+		// read, not seven) where it reaches
 #ifdef COST_NOTEX
 		vec4 marks = vec4(0.0);
+		float here = 0.0;
+		float trenched = 0.0;
 #else
-		vec4 marks = terrain_texel(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
+		vec4 marks;
+		float here;
+		float trenched;
+#ifdef GRASS_GROUND_MAP
+		vec2 gg = (o.xz - grass_light_rect.xy) / max(grass_light_rect.z, 1.0);
+		if (grass_light_rect.w > 0.5 && all(greaterThan(gg, vec2(0.002))) && all(lessThan(gg, vec2(0.998)))) {
+			vec4 gc = textureLod(grass_light_c, gg, 0.0);
+			marks = vec4(gc.rgb, 0.0);
+			here = gc.a;
+			trenched = textureLod(grass_light_b, gg, 0.0).b;
+		} else
+#endif
+		{
+			marks = terrain_texel(scar, at);
+			here = terrain_height(deform_tex, at);
+			trenched = trench_disturbed(trench_mask, at, 0.85 / __MAP_SIZE__);
+		}
 #endif
 		float burnt = marks.r;
 		float thawed = marks.g;
@@ -1934,19 +1918,11 @@ void vertex() {
 		VERTEX *= 1.0 - smoothstep(grass_reach - 30.0, grass_reach - 6.0, far);
 		float edge = smoothstep(grass_reach - 60.0, grass_reach - 6.0, far);
 		// nothing grows in a trench
-#ifndef COST_NOTEX
-		if (trench_disturbed(trench_mask, (o.xz + __MAP_HALF__) / __MAP_SIZE__, 0.85 / __MAP_SIZE__) > 0.1) {
+		if (trenched > 0.1) {
 			VERTEX *= 0.0;
 		}
-#endif
 		VERTEX.y *= 1.0 - burnt * 0.85;
 		VERTEX.xz *= 1.0 + burnt * 0.4;
-		vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
-#ifdef COST_NOTEX
-		float here = 0.0;
-#else
-		float here = terrain_height(deform_tex, at);
-#endif
 		// snow buries the blades and weighs the rest down: all but buried where
 		// it lies deep, standing out of it in clumps where it's thin (by the
 		// ground's own rule, SnowLie, so they stand where the ground shows)
