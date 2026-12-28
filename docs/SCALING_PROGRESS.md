@@ -5573,6 +5573,46 @@ what the rounds differ by. Most of that layer's 0.2 ms a frame is drawing its
 rings. The overlay's symbols, labels and speech (`hud_overlay.gd`), distant
 soldiers and the order of battle, all larger, are changed by open pull requests.
 
+## The map symbols' buffers written in place (28 December 2026)
+
+The overlay hands its squad and vehicle symbols and the squads' strength pips to
+`SymbolBatch`, which keeps each kind's instances in a packed buffer inside a
+list. Each symbol or pip read that buffer out of the list and wrote into it
+while the list still held it, and a packed array is copied on its first write
+while anything else holds it: every symbol and every pip copied its whole
+buffer, some 560 copies a frame with 500 men on the map. The buffer is now taken
+out of the list while it's written (`SymbolBatch._put`), and a squad's pips go
+in as one row (`SymbolBatch.add_row`) rather than a call a man. What is drawn is
+the same. Test: `symbol_batch.gd` (a row of pips is the rectangles one at a
+time, through several growths of the buffer).
+
+Both ways in one battle, switched every 30 frames by a temporary switch, the
+overlay's symbols (`_nato_markers`) timed (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --preset=low --perf-at=5 --perf-ticks=900`), ms over each
+build's 450 frames:
+
+| Seed | main | this |
+| --- | --- | --- |
+| 3 | 480.0 | 416.2 |
+| 5 | 503.6 | 454.7 |
+| 7 | 334.4 | 300.0 |
+
+Lower on every seed, 10 to 13% of the symbols' time, about 0.08 to 0.14 ms a
+frame; it grows with the squads on screen. Main-thread script time only, on the
+stand-in renderer: no GPU time or frame rate measured.
+
+Looked at in the same battle and left, ms a frame (temporary timers, one run):
+placing the squads' symbols (`_place_squads`: nudging crowded ones apart, the
+placement grid, the atlas cell's key) about 1.0 for some 34 squads on screen,
+the largest part of the symbols; the men on screen (`_men_on_screen`, a walk
+over every man, unprojecting those alive) 0.5 to 0.6; the squads' figures
+(`_build_groups`, every 100 ms) 0.4 to 0.9, half of it the first walk over
+every man; speech 0.3 to 0.8. The overlay is drawn again every frame in this
+battle, as the observers' camera is always moving. Each man's own frame on the
+host (`soldiers`, 9 to 10) is still the script's; on clients it is native.
+
 ## The men's frame run natively in a battle this computer runs (28 December 2026)
 
 Watching a battle hosted elsewhere, each man's frame had run in his body
