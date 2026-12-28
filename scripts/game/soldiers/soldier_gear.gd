@@ -105,6 +105,7 @@ static func _coalition(u: Dictionary, way: int, rng: RandomNumberGenerator) -> D
 	var on := {FACES[way % FACES.size()]: PLAIN}
 	if u.get("bearer", false):
 		on["patrol_cap"] = GREY
+		on["flak_vest"] = GREY
 		on["aid_pouch"] = GREY
 		on["canteen"] = GREY
 		return on
@@ -145,6 +146,7 @@ static func _rebel(u: Dictionary, way: int, rng: RandomNumberGenerator) -> Dicti
 	var hat: String = REBEL_HATS[way % REBEL_HATS.size()]
 	if u.get("bearer", false):
 		on["patrol_cap" if way % 2 == 0 else "watch_cap"] = PLAIN
+		on["flak_vest"] = PLAIN
 		on["aid_pouch"] = PLAIN
 		on["canteen"] = PLAIN
 		return on

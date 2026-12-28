@@ -247,18 +247,18 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 		_kit_rebel(k, medic, rng)
 	_head_gear(k, team, is_crew, bearer, rng)
 	if medic or bearer:
-		# a white armband with a red cross (a plain red one on a bearer)
+		# a white armband with a red cross on its outside
 		var sleeve := arm_l
 		if medic or _kit_only:
 			medical_band = _joint(arm_l, Vector3.ZERO)
 			sleeve = medical_band
-		var band := Color(0.8, 0.79, 0.74) if medic else Color(0.62, 0.1, 0.08)
-		# (loose enough to go round the character's jacket sleeve)
-		var off := 0.02
-		_p(sleeve, BodyMesh.loft([_at(UPPER_ARM, -0.11, off), _at(UPPER_ARM, -0.18, off)], 10), "suit", band)
-		if medic:
-			_p(sleeve, Res.box(Vector3(0.012, 0.045, 0.016)), "plain", Color(0.62, 0.1, 0.08), Vector3(-0.062 - off, -0.145, 0))
-			_p(sleeve, Res.box(Vector3(0.012, 0.016, 0.045)), "plain", Color(0.62, 0.1, 0.08), Vector3(-0.062 - off, -0.145, 0))
+		# (pulled in at its hems, and loose enough to go round the character's
+		# jacket sleeve, which hangs a little behind his bone)
+		var at := Vector3(0.006, 0, -0.012) if _kit_only else Vector3.ZERO
+		var rings := [_at(UPPER_ARM, -0.108, 0.009), _at(UPPER_ARM, -0.122, 0.014), _at(UPPER_ARM, -0.15, 0.011), _at(UPPER_ARM, -0.17, 0.015), _at(UPPER_ARM, -0.184, 0.009)]
+		_p(sleeve, BodyMesh.loft(rings, 14), "suit", Color(0.72, 0.7, 0.64), at)
+		for bar: Vector3 in [Vector3(0.012, 0.05, 0.016), Vector3(0.012, 0.016, 0.05)]:
+			_p(sleeve, Res.box(bar), "plain", Color(0.55, 0.09, 0.07), at + Vector3(-0.073, -0.146, 0))
 
 	var dark := Color(0.1, 0.1, 0.1)
 	var steel := Color(0.15, 0.15, 0.15)
@@ -421,6 +421,8 @@ func _make_skin() -> void:
 	if not held.is_empty():
 		skinned.prop_at = Vector3(0, 0.09, 0.03)
 		skinned.support_at = skinned.prop_at + held[0]
+	elif str((Defs.UNITS[_job.utype] as Dictionary).get("weapon", "")) == "pistol":
+		skinned.support_at = Vector3(0.2, 0.0, 0.0)  # (under the far edge of the drone operator's tablet)
 	if not skinned.build_skin(gun if _job.utype != "rifleman" else null):
 		_without_skin()
 

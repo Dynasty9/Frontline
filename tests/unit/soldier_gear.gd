@@ -26,8 +26,7 @@ func _worn_of(worn: Dictionary, kind: Array[String]) -> int:
 func test_everyone_has_one_head_and_one_vest() -> void:
 	for each: Array in _outfits():
 		eq(_worn_of(each[2], HEADS), 1, "%s of side %d has one head" % [each[0], each[1]])
-		var vests := 0 if (Defs.UNITS[each[0]] as Dictionary).get("bearer", false) else 1
-		eq(_worn_of(each[2], VESTS), vests, "%s of side %d has one vest or rig, a stretcher bearer none" % [each[0], each[1]])
+		eq(_worn_of(each[2], VESTS), 1, "%s of side %d has one vest or rig" % [each[0], each[1]])
 
 
 func test_nobody_wears_a_pack_where_something_else_is_carried() -> void:
