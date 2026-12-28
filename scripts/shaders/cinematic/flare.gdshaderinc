@@ -62,7 +62,11 @@ void main() {
 			float w = pow(max(1.0 - r, 0.0), 6.0);
 			// each ghost takes the colour of the coating that reflected it
 			vec3 tint = mix(vec3(1.0, 0.72, 0.42), vec3(0.42, 0.78, 1.0), fract(float(i) * 0.37 + r * 0.6));
-			ghosts += chroma(g, dir, texel.x * 3.0 * float(i + 1)) * w * tint;
+			// (glass splits the colours more the further from its middle the light
+			// goes through, and not at all there: split by as much everywhere, a
+			// flash near the middle threw a patch of plain blue on what was dark
+			// beside it)
+			ghosts += chroma(g, dir, texel.x * 3.0 * float(i + 1) * min(r * 2.0, 1.0)) * w * tint;
 		}
 		// the halo: a ring the aperture throws round the centre
 		vec2 h = f + dir * 0.46;

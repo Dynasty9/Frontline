@@ -411,7 +411,7 @@ func on_spawned() -> void:
 		StructureBridges.sync_deck(self)
 	StructureBridges.ford_check(self)
 	if world.has_view:
-		if defer_view:
+		if defer_view or _sliced_on_host():
 			view_active = false
 			set_process(false)
 		else:
@@ -2945,12 +2945,25 @@ var _sliced_model := false  # built in slices, not yet shown (set_view_active)
 ## or a post's view works its parts every frame, and must have them all there
 ## at once.
 func can_slice_model() -> bool:
-	if not SlicedBuild.allowed() or model != null or srv or skind in [StructureKind.CAR, StructureKind.WRECK]:
+	if not SlicedBuild.allowed() or model != null or skind in [StructureKind.CAR, StructureKind.WRECK]:
+		return false
+	if srv and not (world.loaded and team >= 0):
 		return false
 	if team >= 0 and not skind in STILL_WORKS and not skind in BASE_WORKS:
 		return false
 	var share := StructureModelShare.key_of(self)
 	return not (share > 0 and StructureModelShare.shared.get(share) != null)
+
+
+## Whether the host leaves this piece's model to StructureView, built in slices
+## as a client's is, rather than building it whole the tick it's placed: a
+## side's works put down once the battle is on (a barracks was a 20 to 40 ms
+## tick of the commander's when his engineers broke ground). Nothing the
+## battle does reads a model (a host without a screen never has one), so only
+## the drawing waits: the site shows a few frames later, faded in as it is for
+## everyone else.
+func _sliced_on_host() -> bool:
+	return srv and world.loaded and team >= 0 and can_slice_model()
 
 
 ## (StructureView) The model built for about `budget_us` more: true once it's
