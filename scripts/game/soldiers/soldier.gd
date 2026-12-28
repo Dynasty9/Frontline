@@ -342,6 +342,12 @@ var view_scale: float:
 		return body.get_view_scale()
 	set(v):
 		body.set_view_scale(v)
+## Whether _choose_view_lod found him near and in frame in this _view_process,
+## and how far from the camera (m): _pose_due takes both rather than asking
+## the camera again. Cleared when _view_process ends, so a man posed from his
+## body's native frame (view_drawn alone) asks for himself.
+var _view_framed := false
+var _view_dist := 0.0
 ## FL_DEBUG_UNIT_VIEW=0: men drawn at their own size and colours, for before/after pictures.
 static var view_plain := OS.get_environment("FL_DEBUG_UNIT_VIEW") == "0"
 # test gallery: [posture, act, life, view speed] frozen
@@ -4139,11 +4145,13 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	if not _update_shown():
 		return
 	_update_body(dt)
-	var view_camera := get_viewport().get_camera_3d()
+	var army := world.soldier_view
+	var view_camera := army.frame_cam if army != null and army.frame_cam != null else get_viewport().get_camera_3d()
 	_choose_view_lod(view_camera)
 	if view_scale != 1.0:
 		body_offset = body_offset.scaled_local(Vector3.ONE * view_scale)
 	view_drawn(dt, view_camera)
+	_view_framed = false
 
 
 ## The rest of his frame, from what he's drawn as on: he strides as the distant
@@ -4210,10 +4218,21 @@ func _update_shown() -> bool:
 ## How large he's drawn (VIEW_GROW), and whether he's far or out of frame
 ## enough to be the shared distant figure rather than his own model.
 func _choose_view_lod(view_camera: Camera3D) -> void:
-	if view_camera != null and world.soldier_view and debug_pose.is_empty():
-		var distance := view_camera.global_position.distance_to(position)
+	var army := world.soldier_view
+	_view_framed = false
+	if view_camera != null and army and debug_pose.is_empty():
+		# the army's walk has the camera's place and frustum read once a frame
+		var shared := view_camera == army.frame_cam
+		var distance := (army.frame_cam_pos if shared else view_camera.global_position).distance_to(position)
 		view_scale = view_grow(distance)
-		view_lod = distance > (80.0 if view_lod else 90.0) or not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0))
+		if distance > (80.0 if view_lod else 90.0):
+			view_lod = true
+		else:
+			var head := position + Vector3(0, 1.0, 0)
+			view_lod = not (army.in_frame(head) if shared else view_camera.is_position_in_frustum(head))
+			# near and in frame: _pose_due needn't ask again
+			_view_framed = not view_lod
+			_view_dist = distance
 	else:
 		view_lod = false
 		view_scale = 1.0
@@ -4281,8 +4300,9 @@ func _model_made() -> void:
 ## Skipped, the model still follows him.
 func _pose_due(view_camera: Camera3D, station: Structure) -> bool:
 	var every := 1
-	var cd := view_camera.global_position.distance_to(position)
-	if not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0)):
+	# (in frame and how far, as _choose_view_lod found them this frame)
+	var cd := _view_dist if _view_framed else view_camera.global_position.distance_to(position)
+	if not _view_framed and not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0)):
 		every = 6
 	else:
 		every = 3 if cd > 90.0 else (2 if cd > 50.0 else 1)
