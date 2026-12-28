@@ -5940,3 +5940,41 @@ Also seen again: every `--aivai` run on main prints thousands of `SCRIPT
 ERROR`s for a freed target (2,811 in `Soldier._target_valid`, 736 from
 `Soldier._scan_work` into `Combat.search`), so such a run exits `TESTRUN
 failed`.
+
+## A long route's search, made cheaper in memory but not enough (28 December 2026, midday)
+
+Main at 8080b3f. Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native
+extension built with the installed cargo. `--aivai --map-size=2048 --seed=12
+--perf-at=5 --perf-ticks=18000 --perf-details`, `--fixed-fps 30`: worst tick
+18.23 ms at 46.8 s (pathing 16.9), one tick over 16.7 ms, none over 20, p99
+2.44 ms. A shorter run of the same: 19.01 ms at 46.8 s again. A temporary
+timer in the planner (not committed) put the slowest single route at 11.4 ms,
+10.2 of it the abstract search: 12,354 steps over a graph of 181,625 points,
+about 0.8 us a step, from (948, 41) to (1274, 1972). The ends' entrance lists
+were 8 to 11 long.
+
+The hitch guard's battle at 1024 m (dummy renderer under xvfb, `--hitch-ms=30`,
+240 s) swamps this machine again (median frame 16.5 ms). Its one frame made
+of game logic was the AI commanders at 3.2 s, 30 ms; headless the same step
+(the river crossing check's way across the map, step 2) is 5 ms, so most of
+that was the machine.
+
+Tried, in the threads' search (`Graph::between`), all giving the same steps
+and the same route (step counts the same to the one, determinism test passed):
+each point's cost, parent and generation kept in one slot; the entrances
+linked to the ends marked rather than looked for in their lists at every link;
+what is left only worked out for a step that's taken; and a point's two links
+kept in the point itself. Timed on the same routes, the search repeated 15
+times (warm, least of them):
+
+| route | main | slots and marks | and links in the point |
+| --- | --- | --- | --- |
+| 1 (2,043 cells) | 5.17, 5.58 ms | 4.38, 4.63 ms | 4.37 ms |
+| 4 (2,148 cells) | 3.36, 3.37 ms | 2.73, 2.90 ms | 2.68 ms |
+
+About a fifth off, short of taking the worst tick under 16.7 ms, so no pull
+request. The change is on the branch `perf/stutter-route-search-memory` for a
+later run to build on. What's left is the search's size: 7,000 to 13,000 steps
+for a route across the map, which only a tighter estimate would cut, and that
+changes which of equal-cost ways is found. Rendered spikes were not measured:
+no reference PC was reachable from this run.
