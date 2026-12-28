@@ -1,6 +1,204 @@
 {
   "releases": [
     {
+      "version": "2.10.0",
+      "tag": "v2.10.0",
+      "name": "Trench Assault: drop into the battle for the line",
+      "date": "2026-12-28",
+      "summary": "A new battle for five dug-in trench positions on shelled steppe, one at a time. One side attacks, the other defends. Drop in on foot whenever you like, and spend the supply that comes in on special units.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.10.0",
+      "pull_requests": [
+        1266,
+        1281,
+        1290,
+        1294,
+        1299,
+        1300,
+        1310,
+        1311,
+        1315,
+        1322,
+        1323,
+        1327,
+        1337
+      ],
+      "entries": [
+        {
+          "slug": "trench-assault",
+          "title": "Trench Assault: drop into the battle for the line",
+          "kind": "new",
+          "summary": "A new battle for five dug-in trench positions on shelled steppe, one at a time. One side attacks, the other defends. Drop in on foot whenever you like, and spend the supply that comes in on special units.",
+          "body": "- **Already going when you get there:** zigzag trenches, dugouts, gun nests, wire and both sides' soldiers are in place\n  from the first second, among a shattered windbreak, a ruined farm and hundreds of old shell holes.\n- **One position at a time:** Windbreak, First Trench, Ruined Farm, Main Line, Command Post. Have more men on the\n  position than the enemy to take it. The attackers win at the command post; the defenders win by wearing them down.\n- **Drop in:** the button on the map puts you on foot in your side's trench nearest the fight. Fall, and you can be back\n  in eight seconds.\n- **Supply over time:** spend it on machine guns, snipers, anti-tank and mortar teams, smoke, attack drones, armoured\n  cars, carriers and a tank. On foot, press X and a number.\n- Play the attackers or the defenders, alone or with friends in co-op, from the Missions panel. About twelve minutes.\n- Trenches dug in any battle always show now. A lone new trench could stay undrawn until another was dug.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/trench-assault/trench-assault.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/trench-assault/trench-assault.jpg",
+              "caption": "Attackers fight their way into the first trench as shells land along the shattered windbreak."
+            }
+          ]
+        },
+        {
+          "slug": "brass-and-charging-handle",
+          "title": "The rifle in your hands looks real up close",
+          "kind": "improved",
+          "summary": "Aim down the sight and the back of the M4 has a proper charging handle, while real brass cases spin out of its port and catch the light.",
+          "body": "- **Brass that looks like brass.** Each empty case has its rim, shoulder and open, heat-browned neck, and shines with the\n  sky as it tumbles. The AKM throws out its own shorter, fatter cases.\n- **Out of the right place.** The M4's cases now leave by the port on its side; they used to appear by the trigger.\n- **A proper charging handle.** The plain grey bar under the red dot is now a grooved handle with its latch.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/brass-and-charging-handle/brass.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/brass-and-charging-handle/brass.jpg",
+              "caption": "The sight comes up and four short bursts throw brass past the charging handle"
+            }
+          ]
+        },
+        {
+          "slug": "lighter-online-battles",
+          "title": "Online battles need far less of your connection",
+          "kind": "improved",
+          "summary": "The host now sends each player only what changed since a moment ago. In a battle of 480 men that is about a seventh of the data it was, so big battles hold up better on slow or crowded lines.",
+          "body": "- **The host's computer** spends about a fifth of the time it did telling each side what's going on.\n- **Your own computer** spends about half as long reading it.\n- If some of it gets lost on the way, it is sent again within moments.\n- Everyone in a battle needs this version to play together.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "lighter-soldier-drawing",
+          "title": "Big battles draw their soldiers with far less work",
+          "kind": "improved",
+          "summary": "Showing hundreds of soldiers at once now takes your computer's processor a fraction of the work it did, so large battles run better on computers held back by their processor. The soldiers look and move just as before.",
+          "body": "- Helps most when the camera is pulled back over a large battle.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "rebuilt-bmp-3-nyx-and-swimmer-craft",
+          "title": "Rebuilt BMP-3, Nyx, swimmer vehicle and water scooter",
+          "kind": "improved",
+          "summary": "The last vehicles put together from plain boxes now have whole modelled bodies with worn paint: the BMP-3, the Nyx uncrewed ground vehicle, the swimmer delivery vehicle and the water scooter.",
+          "body": "- All four kinds of Nyx share the new body.\n- Each has lighter versions for the distance.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/rebuilt-bmp-3-nyx-and-swimmer-craft/bmp3-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/rebuilt-bmp-3-nyx-and-swimmer-craft/bmp3-after.jpg",
+              "caption": "The BMP-3."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/rebuilt-bmp-3-nyx-and-swimmer-craft/nyx-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/rebuilt-bmp-3-nyx-and-swimmer-craft/nyx-after.jpg",
+              "caption": "The Nyx uncrewed ground vehicle."
+            }
+          ]
+        },
+        {
+          "slug": "riverside-stones-and-props",
+          "title": "More detail in river stones, rubble and supplies",
+          "kind": "improved",
+          "summary": "Stones vary in shape along riverbanks and at crossings. Up close, you can see individual sandbags sagging under the bags above them and twisted bars sticking out of broken concrete.",
+          "body": "- Fuel drums, ammunition crates, tyres, tank traps and barricades are modelled on the real things too.\n- Each has lighter versions for the distance.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/riverside-stones-and-props/stores-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/riverside-stones-and-props/stores-after.jpg",
+              "caption": "An ammunition cache."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/riverside-stones-and-props/rubble-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/riverside-stones-and-props/rubble-after.jpg",
+              "caption": "What is left of a building."
+            }
+          ]
+        },
+        {
+          "slug": "smoother-key-selection",
+          "title": "Smoother key selection in Controls",
+          "kind": "improved",
+          "summary": "Clicking a key, cancelling with Escape or keeping the same key now updates just that action. The full list still updates when you change a binding.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "smoother-near-soldiers",
+          "title": "Soldiers near the camera move more smoothly in a crowd",
+          "kind": "improved",
+          "summary": "Animating a soldier close up now takes a fraction of the processor time it did, so when dozens are in view your computer can move more of them every frame instead of taking turns.",
+          "body": "- With only a few soldiers close by, it is simply less work for the processor.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "title-first-draw",
+          "title": "Less waiting for the opening map",
+          "kind": "improved",
+          "summary": "On systems that pause to prepare the opening map, the title can appear sooner and the clouds can roll in with less of a hitch.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "trench-assault-smoother-advance",
+          "title": "Trench Assault no longer catches as a position falls",
+          "kind": "improved",
+          "summary": "When a position is taken, the squads of both sides are now sent on over a couple of seconds rather than all in one moment, so the battle doesn't hitch just as the front moves.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "clear-sight",
+          "title": "See who you're shooting at through a long burst",
+          "kind": "fixed",
+          "summary": "Firing bursts on foot no longer fills your sight with a red haze: the man you're aiming at stays in clear view.",
+          "body": "- **No more red haze.** The glow of your own tracers piled up in the air right along your line of sight, and hung there\n  for half a second after you let go. Everyone else's tracers still light up mist and smoke.\n- **Read both messages.** The reload prompt no longer covers the word that you've put a man down.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/clear-sight/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/clear-sight/after.jpg",
+              "caption": "The same moment of the same burst: the red fog between you and the target is gone"
+            }
+          ]
+        },
+        {
+          "slug": "smooth-night-streaks",
+          "title": "Bright lights cast smooth streaks at night",
+          "kind": "fixed",
+          "summary": "The streak across the lens from a bright flash now forms a continuous line. The little squares along it are gone.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "vehicles-keep-apart",
+          "title": "Tanks and trucks no longer drive through each other",
+          "kind": "fixed",
+          "summary": "Vehicles keep their distance, stop against another hull or slide along its side.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        }
+      ]
+    },
+    {
       "version": "2.9.4",
       "tag": "v2.9.4",
       "name": "Sit inside the vehicle you drive",
