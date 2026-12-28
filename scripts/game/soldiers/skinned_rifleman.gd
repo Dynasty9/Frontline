@@ -64,6 +64,10 @@ var cover_weight := 0.0
 var ground_height: Callable
 var ground_normal: Callable
 const TRANSITION_SECONDS := 0.24
+## Where a role's own weapon sits on the character's rifle grip, and where the
+## supporting palm goes on it (the character's own carbine: under its handguard).
+var prop_at := Vector3.ZERO
+var support_at := Vector3(0, 0.055, 0.26)
 var _pose_mode := -1
 var _transition_duration := TRANSITION_SECONDS
 var _transition_time := TRANSITION_SECONDS
@@ -97,6 +101,9 @@ var _motion_worked_out := true
 var _motion_bones := PackedInt32Array()  # SkinnedRagdoll.PARTS' bones
 var _last_position := Vector3.ZERO
 var _socket_ready := false
+## The pose being worked out for him away from his skeleton, while it is
+## (RifleDriver.advance): his joints are read from it and set in it.
+var working: ManPose
 var procedural_corrections := {}
 var recoil := ImpactResponse.new()
 var solve_contacts := true
@@ -128,12 +135,19 @@ var ladder_contacts := {}
 var camo_pattern := ""
 var camo_gear: Variant = null
 var camo_seed := Vector2.ZERO
+## What he wears over his uniform, item -> tint (SoldierGear.outfit); none: the
+## character as he came, helmet, vest and all.
+var worn := {}
+var kit: MeshInstance3D
 ## His side's key colour from afar (Mats.man_key; a negative red: none).
 var side_key := Vector3(-1, -1, -1)
 
 
 func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
-	return build_source(clips) and build_skin(role_prop, uniform_tint)
+	if not (build_source(clips) and build_skin(role_prop, uniform_tint)):
+		return false
+	put_on()
+	return true
 
 
 ## The first half of build(): the character his motion is read from. (A man
@@ -159,6 +173,8 @@ func build_skin(role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
 	visual.rotation.y = PI if model_asset.ends_with(".fbx") else 0.0
 	if model_asset.ends_with("Swat.fbx"):
 		for mesh in visual.find_children("*", "MeshInstance3D", true, false):
+			if not worn.is_empty():
+				mesh.mesh = SoldierGear.body_of(mesh.mesh, mesh.skin)
 			mesh.mesh = SoldierLevels.of(mesh.mesh)
 			for surface: Variant in mesh.mesh.get_surface_count():
 				if camo_pattern != "" or camo_gear != null:
@@ -214,6 +230,7 @@ func build_skin(role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
 		var grip := Node3D.new()
 		weapon.add_child(grip)
 		grip.rotation.y = PI
+		grip.position = prop_at
 		for part in role_prop.get_children():
 			if part is MeshInstance3D and not part.is_queued_for_deletion():
 				part.reparent(grip, false)
@@ -223,6 +240,16 @@ func build_skin(role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
 	if OS.has_environment("FL_DEBUG_MOCAP"):
 		print("SKINNED_RIFLEMAN bones=%d height_ratio=%.3f" % [bones.size(), ratio])
 	return true
+
+
+## Puts what he wears on him (worn), once build_skin has made him.
+func put_on() -> void:
+	if worn.is_empty() or kit != null:
+		return
+	for mesh: Node in skeleton.find_children("*", "MeshInstance3D", false, false):
+		if mesh.name != &"ShadowProxy":
+			kit = SoldierGear.dress(mesh as MeshInstance3D, worn, side_key)
+			return
 
 
 func pose(dt: float, speed: float, clip := "") -> void:
@@ -263,12 +290,16 @@ func _retarget_source(upper_body: Array[bool] = []) -> void:
 
 
 func world_pose(index: int) -> Transform3D:
+	if working != null: return working.joint(index)
 	var p := skeleton.global_transform * skeleton.get_bone_global_pose(index)
 	p.basis = p.basis.orthonormalized()
 	return p
 
 
 func set_world(index: int, p: Transform3D) -> void:
+	if working != null:
+		working.set_joint(index, p)
+		return
 	var local := skeleton.global_transform.affine_inverse() * p
 	local.basis = local.basis.orthonormalized()
 	skeleton.set_bone_global_pose(index, local)
@@ -451,7 +482,7 @@ func _seat_weapon(dt: float, authored_gun: Node3D = null, minimum_muzzle_y := -I
 	# never stretch a forearm or let either hand detach from its grip.
 	for iteration in 3:
 		var shifted := false
-		var support2 := gun_pose * Vector3(0, 0.055, 0.26) - finger_offset
+		var support2 := gun_pose * support_at - finger_offset
 		for side: Variant in (["Left", "Right"] if support_held else ["Right"]):
 			var shoulder := joint(side + "Arm").origin
 			var elbow := joint(side + "ForeArm").origin
@@ -468,7 +499,7 @@ func _seat_weapon(dt: float, authored_gun: Node3D = null, minimum_muzzle_y := -I
 	solve_limb("RightArm", "RightForeArm", "RightHand", right_goal, global_basis * Vector3(1,-0.5,0.2))
 	weapon.global_transform = joint("RightHand") * socket
 	if not support_held: return
-	var support := weapon.global_transform * Vector3(0, 0.055, 0.26)
+	var support := weapon.global_transform * support_at
 	solve_limb("LeftArm", "LeftForeArm", "LeftHand", support - finger_offset, global_basis * Vector3(-1, -0.5, 0.2))
 	grip_error = joint("LeftHand").origin.distance_to(support - finger_offset)
 	max_grip_error = maxf(max_grip_error, grip_error)
@@ -679,7 +710,7 @@ func pose_procedural(model: Variant, dt: float, posture := -1) -> void:
 	if weapon.visible:
 		if model.weapon_slung:
 			# A back-mounted rifle must not pull either hand out of the activity pose.
-			weapon.global_transform = model.gun.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+			weapon.global_transform = model.gun.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO).translated_local(-prop_at)
 		else:
 			_seat_weapon(dt, model.gun, global_position.y + model.cover_h + 0.05 if model.over_wall else global_position.y + 0.10, model.last_act != Soldier.Act.VAULT)
 
@@ -792,6 +823,9 @@ func _blend_pose(dt: float) -> void:
 	var weight := smoothstep(0.0, _transition_duration, _transition_time)
 	# Blend rotations and pelvis height before solving contacts. Blending the
 	# final IK result would pull planted feet and hands away from their anchors.
+	if working != null:
+		working.blend_from(_transition_pose, weight)
+		return
 	for i in skeleton.get_bone_count():
 		var target := skeleton.get_bone_pose(i)
 		skeleton.set_bone_pose(i, _transition_pose[i].interpolate_with(target, weight))
@@ -809,7 +843,8 @@ func _apply_hit(dt: float) -> void:
 		for entry: Variant in native_hit_tracks:
 			var rot: Quaternion = native_hit_clip.rotation_track_interpolate(entry[1], t)
 			var delta: Quaternion = entry[2].inverse() * rot
-			skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion.IDENTITY.slerp(delta, weight))
+			if working != null: working.turn(entry[0], delta, weight)
+			else: skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion.IDENTITY.slerp(delta, weight))
 	if hit_v.is_zero_approx(): return
 	for bone_name: String in ["Spine", "Spine1", "Spine2"]:
 		var index: int = bones[bone_name]

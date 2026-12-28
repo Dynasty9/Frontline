@@ -341,9 +341,15 @@ func check_filmed_blasts(field: World, v: Vfx, p: Vector3) -> void:
 	check(not v.blasts._pools.dust.any(func(b: BlastFlipbooks.Blast) -> bool: return b.mesh.visible), "A filmed shell raises no simulated dust as well")
 	check(is_equal_approx((shown[0] as BlastFlipbooks.Blast).mesh.global_position.y, 40.04), "The filmed blast stands on elevated ground")
 	v.explode(p + Vector3.UP * 12.0, 1.4, "he")
-	check(v.films._pool.filter(func(b: BlastFlipbooks.Blast) -> bool: return b.mesh.visible).size() == 1, "An airburst is not a film of a field")
+	check(_films_showing(v).size() == 2, "An airburst plays one film")
+	var burst: BlastFlipbooks.Blast = _films_showing(v)[1]
+	check(is_equal_approx(burst.mesh.global_position.y, p.y + 12.0), "A filmed airburst stays at its altitude")
+	check(burst.material.get_shader_parameter("color_map") == v.films._maps[FilmedBlasts.AIR][0], "An airburst is not a film of a field")
+	check(is_zero_approx(float(burst.material.get_shader_parameter("grounded"))), "An airburst has no foot on the ground")
 	v.splash(p, 2.6)
-	check(v.films._pool.filter(func(b: BlastFlipbooks.Blast) -> bool: return b.mesh.visible).size() == 2, "A shell in the water plays its own film")
+	check(_films_showing(v).size() == 3, "A shell in the water plays its own film")
+	check_filmed_dust(v, p)
+	check_filmed_fire(v)
 	# a wall beside the burst holds the cloud, and the next one in the open is free of it
 	var wall := Structure.new()
 	wall.eid = 78
@@ -365,6 +371,39 @@ func check_filmed_blasts(field: World, v: Vfx, p: Vector3) -> void:
 	Settings.v.effects = 0
 	check(not FilmedBlasts.wanted(), "Low effects keep the simulated blasts")
 	Settings.v.effects = 2
+
+
+func _films_showing(v: Vfx) -> Array[BlastFlipbooks.Blast]:
+	return v.films._pool.filter(func(b: BlastFlipbooks.Blast) -> bool: return b.mesh.visible)
+
+
+## Falling masonry's dust keeps to the ground and to the masonry's size.
+func check_filmed_dust(v: Vfx, p: Vector3) -> void:
+	var low := v.films.dust(p, 8.0, 2.0, Color(0.7, 0.66, 0.6))
+	var low_span: float = low.material.get_shader_parameter("span")
+	check(low_span >= 8.0, "Dust is as wide as what fell")
+	var high := v.films.dust(p, 8.0, 12.0, Color(0.7, 0.66, 0.6))
+	var stands: float = float(high.material.get_shader_parameter("span")) * float(high.material.get_shader_parameter("aspect")) * float(FilmedBlasts.FILMS[FilmedBlasts.DUST][0])
+	check(stands > 11.5, "Dust is as high as what fell (%.1f m)" % stands)
+	var next := v.films.play(FilmedBlasts.FAN, p, 5.0)
+	check(is_equal_approx(float(next.material.get_shader_parameter("aspect")), 1.0), "Other films keep their own shape")
+
+
+## A burning thing's flames answer to the fire's settings.
+func check_filmed_fire(v: Vfx) -> void:
+	var burner := v.fire_views.make_burner(1.0)
+	add_child(burner)
+	var flames: FilmedFire = burner.get_node("Fire")
+	v.fire_views.set_burning(burner, 0.5, 0.0)
+	check(Vfx.is_emitting(flames) and flames.multimesh.visible_instance_count == -1, "A burning wreck's flames are filmed")
+	check(is_equal_approx(flames.strength, 0.5), "A weak fire burns low")
+	flames.pool(3.0)
+	check(flames.multimesh.instance_count > FilmedFire.MOST, "Spilt fuel burns all over its pool")
+	v.fire_views.set_burning(burner, 0.0, 0.0)
+	check(not Vfx.is_emitting(flames) and flames.multimesh.visible_instance_count == 0, "A fire that is out draws no flames")
+	flames.pool(2.0)
+	check(flames.multimesh.visible_instance_count == 0, "Laying out a pool doesn't light it")
+	burner.queue_free()
 
 
 func check_bouncing_clods(field: World, p: Vector3) -> void:

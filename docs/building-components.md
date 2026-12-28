@@ -9,6 +9,7 @@ The collision and cover a structure gives (`Structure._define_parts`) never depe
 | --- | --- | --- |
 | `scripts/game/structures/building_kit.gd` | `BuildingKit` | Where parts go and in whose frame; primitives; cached shapes |
 | `scripts/game/structures/building_materials.gd` | `BuildingMaterials` | Construction materials: surface, colour, dressings, finish |
+| `scripts/game/structures/trim_sheet.gd` | `TrimSheet` | Worn edges from one picture: chipped sills, lintels, slab edges, bolted and welded plate, steel angle |
 | `scripts/game/structures/building_walls.gd` | `BuildingWalls` | Faces (plinths, bands, boards, sheeting, joints, quoins), copings, piers |
 | `scripts/game/structures/building_openings.gd` | `BuildingOpenings` | Windows, sills, heads, shutters, doorways, door leaves, roller shutters, louvres, ribbon glazing |
 | `scripts/game/structures/building_roofs.gd` | `BuildingRoofs` | Gables, hipped roofs (and pyramids), flat roofs with parapets (and their wear), single-pitch roofs, canopies, north lights; `underside` for seating things on a slope, `sawtooth_rise` on north lights |
@@ -68,6 +69,9 @@ are made of (`trim`, `sill`, `head`, `base`, `cap`) and its `finish`, which deci
 | timber | `wood_painted` | Lapped weatherboards, corner boards | Painted timber | Timber |
 | corrugated | `corrugated` | Sheet laps, base angle, top flashing over a concrete upstand | Steel | Steel |
 
+A material with `trim_sheet` set (brick, so far) has its cast sills, lintels, bands and steps drawn from the trim
+sheet instead (below).
+
 Roof coverings: `roof_tile` (round ridge, fascia, barge boards), `roof_sheet` (lapped sheets, ridge capping,
 drip edges), `roof_concrete` (flat slabs) and `canvas`.
 
@@ -95,6 +99,22 @@ pattern with its joints left off, since each piece is a stone of its own, its sh
 the skyline is ragged rather than a lid. A wall's top is one part: one cached mesh per length, width and layout
 (six layouts, picked from the wall's generator), about 1,100 vertices for 4 m, the first and last stones flush
 with the wall's ends so walls in a line run on unbroken.
+
+## The trim sheet
+
+`TrimSheet` lays parts with strips of one picture (`assets/town/trim_sheet_color.jpg` and `trim_sheet_surface.png`,
+the `trim` surface): four of cast concrete (`edge`, `lintel`, `sill`, `arris`), a rained-on top (`cap`) and four of
+painted steel (`plate`, `weld`, `angle`, `bar`). A strip runs along the part, scaled to its width, so the rounded
+arris, the chips, the bolts and the rust are in the picture and the part is a plain box: `TrimSheet.board` for a box,
+`band_mesh` for the edge round a slab. Every strip averages one light grey, so a part takes its colour like any other,
+and a side's camouflage goes over it (`Camo.PAINTABLE`). However many strips a building shows, they are one surface.
+Two parts of a size start at one of four places along the sheet, by where they stand, so neighbours aren't chipped
+alike.
+
+The concrete bunker wears it on its roof slab's edge, the frames of its firing slits, its doorway and its steel doors
+(`BuildingPillbox.plating`); brick houses on their sills, lintels, bands and door steps. To add a strip, add it to
+`STRIPS` in `tools/bake_trim_sheet.py` (a pixel is a millimetre), run the tool and copy the table it prints into
+`TrimSheet.STRIPS`; `tests/unit/trim_sheet.gd` checks they agree.
 
 ## Lived-in houses and lamplight
 

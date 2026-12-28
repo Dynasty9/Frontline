@@ -57,7 +57,8 @@ void fragment() {
 	// rust and soot run down the plates: noise drawn out along the vertical
 	float streak = vnoise(vec3(w.x * 3.1, p.y * 0.42, w.z * 3.1) + 3.0) * 0.7 + mid * 0.3;
 	// how near the heart of the fire, where it burnt hottest (ragged too)
-	float hot = 1.0 - smoothstep(extent * 0.1, extent * 0.75, length(p - source_world) + (big - 0.5) * extent * 0.45);
+	float heart = extent * 0.7;
+	float hot = 1.0 - smoothstep(heart * 0.1, heart * 0.75, length(p - source_world) + (big - 0.5) * heart * 0.45);
 	vec3 charred = vec3(0.021, 0.019, 0.017) * (0.72 + 0.4 * fine + 0.2 * grain);
 	vec3 steel = vec3(0.046, 0.038, 0.032) * (0.8 + 0.3 * fine + 0.15 * grain);  // bare steel the heat has dulled
 	vec3 film = mix(vec3(0.075, 0.071, 0.066), vec3(0.15, 0.144, 0.134), smoothstep(0.25, 0.85, fine * 0.6 + grain * 0.4));
@@ -86,7 +87,7 @@ void fragment() {
 	// in the char burn brighter still, yellow at the heart. Steel glows from
 	// some 500 C, and a fire fed by fuel and ammunition inside a hull runs far
 	// hotter; it fades back to black as the fire dies (`glow`).
-	float heat = 1.0 - smoothstep(extent * 0.08, extent * 0.38, length(p - source_world) + (big - 0.5) * extent * 0.3);
+	float heat = 1.0 - smoothstep(heart * 0.08, heart * 0.38, length(p - source_world) + (big - 0.5) * heart * 0.3);
 	float breathe = vnoise(p * 1.3 + vec3(TIME * 0.35, -TIME * 0.5, TIME * 0.27));
 	float temp = clamp(heat * glow * (0.55 + 0.6 * breathe), 0.0, 1.0);
 	float plate = smoothstep(0.6, 0.85, big * 0.5 + fine * 0.3 + breathe * 0.4) * (0.4 + 0.6 * up) * burnt;

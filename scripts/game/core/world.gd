@@ -925,11 +925,7 @@ func _men_in_turn(men: Array[Soldier], dt: float, space: PhysicsDirectSpaceState
 func _soldiers_tick(dt: float) -> void:
 	bind_ground()
 	var men := soldiers.duplicate()
-	if _rows.size() != men.size():  # (soldiers added or dropped other than by _register)
-		_rows.resize(men.size())
-		for k in men.size():
-			_rows[k] = men[k].body.slot()
-	SoldierBody.upkeep_all(_rows, dt, time)
+	SoldierBody.upkeep_all(soldier_rows(), dt, time)
 	_men_in_turn(men, dt, get_world_3d().direct_space_state)
 	if has_view:
 		for e: Soldier in men:
@@ -957,6 +953,11 @@ func spawn(kind: String, props: Dictionary) -> Entity:
 	_register(e)
 	add_child(e)
 	e.on_spawned()
+	if has_view and loaded and e is Structure:
+		# (what a timer's deferred call puts up comes after this frame's moves
+		# have gone to the renderer: a fallen wall's rubble was drawn for a frame
+		# at the map's origin)
+		e.propagate_call(&"force_update_transform")
 	if e is Vehicle and battle:
 		battle.vehicle_fielded(e)
 	if e is Structure:
@@ -973,8 +974,12 @@ func spawn(kind: String, props: Dictionary) -> Entity:
 	return e
 
 
-## (host) The men's rows in their bodies' table, in the order of `soldiers`.
+## The men's rows in their bodies' table, in the order of `soldiers`.
 func soldier_rows() -> PackedInt32Array:
+	if _rows.size() != soldiers.size():  # (soldiers added or dropped other than by _register)
+		_rows.resize(soldiers.size())
+		for k in soldiers.size():
+			_rows[k] = soldiers[k].body.slot()
 	return _rows
 
 
@@ -2022,6 +2027,8 @@ func _view_warm_up() -> void:
 			var stand_in := SkinnedRifleman.new()
 			stand_in.model_asset = InfantryAssets.gameplay_model
 			stand_in.visible = false
+			if SoldierGear.ready():
+				stand_in.worn = SoldierGear.outfit("rifleman", 0, 1)
 			add_child(stand_in)
 			var rigged := stand_in.build(MocapCharacter.CLIPS, null)
 			while rigged and not SoldierModel.MixamoClips.prepare(stand_in, true, maxi(WARM_SLICE_US, load_spare_us)):

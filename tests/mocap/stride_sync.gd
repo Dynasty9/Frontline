@@ -67,7 +67,7 @@ func _ready() -> void:
 		soldier.feet[side].locked = true
 		soldier.feet[side].point = soldier.joint(bone_name).origin + Vector3.RIGHT
 	driver.plant_weights = [1.0, 1.0]
-	driver._contacts(2.0, 1.0 / 60.0)
+	driver._pose.plant(2.0, 1.0 / 60.0, driver.crouch_weight, driver.diagonal_weight, false, soldier.feet, soldier.ground_height, soldier.ground_normal, soldier.ground_y)
 	assert(not soldier.feet[0].locked and not soldier.feet[1].locked, "Overstretched moving plant did not release")
 	driver.advance(1.0 / 60.0, Vector3.UP, false, false)
 	assert(not soldier.feet[0].locked and not soldier.feet[1].locked)

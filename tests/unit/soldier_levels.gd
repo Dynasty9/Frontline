@@ -171,10 +171,14 @@ func test_only_the_lighter_body_casts() -> void:
 	model.host_world = world
 	add_child(model)
 	model.build("rifleman", 0, 7)
-	var parts := model.skinned.skeleton.find_children("*", "MeshInstance3D", false, false)
-	eq(parts.size(), 2, "he and the body that casts for him")
+	var skeleton := model.skinned.skeleton
+	var kit := model.skinned.kit
+	var caster := skeleton.get_node("ShadowProxy") as MeshInstance3D
+	var parts := skeleton.find_children("*", "MeshInstance3D", false, false)
+	eq(parts.size(), 3, "he, the body that casts for him and what he wears")
+	parts.erase(kit)
+	parts.erase(caster)
 	var man: MeshInstance3D = parts[0]
-	var caster: MeshInstance3D = parts[1]
 	eq(man.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "he casts nothing himself")
 	eq(caster.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "what casts for him is never seen")
 	eq(caster.mesh, SoldierLevels.shadow_mesh(man.mesh), "it is his shape")
