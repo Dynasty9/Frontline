@@ -60,7 +60,7 @@ static func smash(bd: Structure, _by: Variant) -> void:
 	if bd.skind == StructureKind.HOUSE_WALL:
 		bd.house_dark()
 		bring_down_floors(bd, true)
-		bd.world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": bd.position, "yaw": bd.yaw, "size": Vector3(bd.size.x * 0.8, bd._rubble_of(), 1.2)})
+		leave_heap(bd, 1.2)
 	if bd.skind == StructureKind.TREE:
 		bd.world.fx_event([Fx.TREE_FALL, bd.position, Defs.yaw_of(Defs.flat(bd.position - _by.position)), bd.eid, bd.variant])
 	bd.world.despawn(bd)
@@ -155,6 +155,29 @@ static func finish_toss(bd: Structure) -> void:
 		bd.world.push_props(bd, {"toss": null})
 
 
+## (server) The heap a fallen wall leaves, `deep` across: where it stood. A
+## nuclear burst (Structure.swept_from) carries the masonry off with it: some
+## lengths leave nothing, the rest lie strewn downwind, large and small and
+## every way round. Each where its wall had stood, every house was the same
+## neat ring of heaps.
+static func leave_heap(bd: Structure, deep: float) -> void:
+	var at := bd.position
+	var yaw := bd.yaw
+	var size := Vector3(bd.size.x * 0.8, bd._rubble_of(), deep)
+	if bd.swept_from.is_finite():
+		var rng := bd.world.rng
+		if rng.randf() < 0.3:
+			return
+		var away := Defs.flat(at - bd.swept_from).normalized()
+		at += away * rng.randf_range(0.0, 4.5) + Defs.dir_of(rng.randf() * TAU) * rng.randf_range(0.0, 1.6)
+		if not Defs.in_map(at, 4.0):
+			at = bd.position
+		yaw = rng.randf() * TAU
+		size.x *= rng.randf_range(0.45, 1.25)
+		size.z = deep * rng.randf_range(0.7, 1.9)
+	bd.world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": at, "yaw": yaw, "size": size})
+
+
 ## Destroyed. quiet: it burnt away (the fire's own collapse is the effect, no
 ## blast debris or rubble).
 static func destroyed(bd: Structure, quiet := false) -> void:
@@ -205,8 +228,7 @@ static func destroyed(bd: Structure, quiet := false) -> void:
 			# a cloud of its own dust)
 			# (a house wall's size.y names its colours: it's a storey high)
 			collapse_dust(bd, Vector3(bd.size.x, 3.0 if bd.skind == StructureKind.HOUSE_WALL else bd._vis_height(), bd.size.z) * 0.5)
-		var rub := Vector3(bd.size.x * 0.8, bd._rubble_of(), 1.6 if bd.size.z < 2.0 else bd.size.z * 0.6)
-		bd.world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": bd.position, "yaw": bd.yaw, "size": rub})
+		leave_heap(bd, 1.6 if bd.size.z < 2.0 else bd.size.z * 0.6)
 	if bd.team >= 0 and bd.is_player_building():
 		bd.world.send_msg(bd.team, "alert", "%s destroyed at %s." % [bd.display_name(), Defs.grid_ref(bd.position)], bd.position)
 	if bd.skind == StructureKind.HOUSE_WALL:

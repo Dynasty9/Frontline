@@ -61,8 +61,14 @@ static func band(k: BuildingKit, length: float, y: float, material: String, col:
 	var kind := BuildingMaterials.trim(material)
 	var c := BuildingMaterials.trim_color(material, col, 0.12)
 	for run: Vector2 in runs(-length * 0.5, length * 0.5, y - h * 0.5, y + h * 0.5, gaps):
-		if run.y - run.x > 0.05:
-			k.plate(Vector3(run.y - run.x, h, depth), Vector3((run.x + run.y) * 0.5, y, depth * 0.5), kind, c, Vector3.ZERO, true)
+		if run.y - run.x <= 0.05:
+			continue
+		var size := Vector3(run.y - run.x, h, depth)
+		var at := Vector3((run.x + run.y) * 0.5, y, depth * 0.5)
+		if BuildingMaterials.value(material, "trim_sheet", false):
+			TrimSheet.board(k, size, at, "edge", c)
+		else:
+			k.plate(size, at, kind, c, Vector3.ZERO, true)
 
 
 ## Weatherboarding: each board laps over the one below, so every lap is a

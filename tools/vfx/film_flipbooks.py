@@ -31,6 +31,7 @@ PLAIN = 30
 TILE = 384
 SHAPE = 192
 EARTH = 0.21  # how bright thrown earth is in the sheets (sRGB, the mean of its thick part)
+MELT = 14  # how many frames a looping fire's end takes to melt into its start
 FLOW_REACH = 0.125  # the furthest a texel moves between two frames, in tiles
 
 
@@ -165,6 +166,19 @@ def torn(colour, alpha, share):
     return np.float32(colour * (1.0 - cool)), np.float32(alpha * (1.0 - share * smooth(reach - 0.2, reach + 0.12, across)))
 
 
+def looped(clip, first):
+    """A steady fire's FRAMES frames, the last of them melting into the ones
+    just before the first, so the film runs round without a jump."""
+    out = []
+    for i in range(FRAMES):
+        frame = clip[first + i]
+        back = smooth(FRAMES - MELT, FRAMES, i)
+        if back > 0.0:
+            frame = np.uint8(frame * (1.0 - back) + clip[first + i - FRAMES] * back + 0.5)
+        out.append(frame)
+    return out
+
+
 def pack(name, clip_path, preview):
     film = json.loads((Path(__file__).parent / "films.json").read_text())[name]
     clip = read_clip(clip_path)
@@ -173,11 +187,17 @@ def pack(name, clip_path, preview):
     # the piece of the picture kept: x, y of its top left and its side, as
     # shares of the picture's own side, its bottom edge on the ground
     side = len(plate)
-    left, top, span = (round(v * side) for v in film["crop"])
+    left, top, span = (round(v * side) for v in film["crop"][:3])
+    # (a low, wide cloud's picture is less high than it is wide: a fourth share)
+    tall = round(film["crop"][3] * side) if len(film["crop"]) > 3 else span
     ground = round(film.get("ground", 2.0) * side)
     last = min(film.get("last", len(clip) - 1), len(clip) - 1)
     rest = np.linspace(first + PLAIN, last, FRAMES - PLAIN).round().astype(int)
     picks = list(range(first, first + PLAIN)) + list(rest)
+    if film.get("loop"):
+        # (a fire that was burning from the start has no empty screen to go by: a patch over it is)
+        plate[:] = np.median(plate[: side // 8].reshape(-1, 3), axis=0)
+        clip, picks, first = looped(clip, first), list(range(FRAMES)), 0
     if ground < side:
         # (the strip of ground is no part of the screen)
         plate[ground:] = plate[ground - 12]
@@ -186,7 +206,7 @@ def pack(name, clip_path, preview):
     # (soft: a cloud that leaves the picture thins away before its edge)
     soft = film.get("soft", 0.08)
     # (counted from where the clip's picture starts: a crop can reach above it)
-    sky = max(-top / span, 0.0)
+    sky = max(-top / tall, 0.0)
     edge = smooth(0.0, soft, xx) * smooth(0.0, soft, 1.0 - xx) * smooth(sky, sky + film.get("roof", soft), yy)
     edge *= smooth(0.0, 0.012, 1.0 - yy) if ground < side else smooth(0.0, 0.03, 1.0 - yy)
     if ground >= side:
@@ -197,7 +217,7 @@ def pack(name, clip_path, preview):
         colour, alpha = cut_out(clip[pick], plate, film)
         alpha[ground:] = 0.0
         shift = np.float32([[1, 0, -left], [0, 1, -top]])
-        colour, alpha = (cv2.warpAffine(v, shift, (span, span), borderValue=0) for v in (colour, alpha))
+        colour, alpha = (cv2.warpAffine(v, shift, (span, tall), borderValue=0) for v in (colour, alpha))
         premultiplied = cv2.resize(colour * alpha[..., None], (TILE, TILE), interpolation=cv2.INTER_AREA)
         alpha = cv2.resize(alpha, (TILE, TILE), interpolation=cv2.INTER_AREA)
         colour = premultiplied / np.maximum(alpha[..., None], 0.004)
@@ -209,12 +229,16 @@ def pack(name, clip_path, preview):
             # (what the screen's colour hides in thin dust is that it is dust)
             light = colour.mean(axis=2, keepdims=True)
             colour = colour + (light * np.array([1.09, 1.0, 0.9], np.float32) - colour) * np.maximum(1.0 - smooth(0.35, 0.95, alpha), film.get("even", 0.0))[..., None] * (1.0 - fire_of(colour, young))[..., None]
-            colour = level(np.clip(colour, 0.0, 1.0), alpha, near, young)
+            if film.get("level", True):
+                colour = level(np.clip(colour, 0.0, 1.0), alpha, near, young)
         if "torn" in film:
             colour, alpha = torn(colour, alpha, 1.0 - smooth(0.5, 1.0, (pick - first) / film["torn"]))
         if young and film.get("earth"):
             # (the fire's glow on the screen behind it is no part of it)
             alpha *= smooth(0.3, 0.8, alpha)
+        if "glow" in film:
+            # (nor is the haze of light round a flame too bright for the lens)
+            alpha *= smooth(film["glow"] * 0.6, film["glow"], alpha)
         alpha *= edge
         alpha[alpha < 0.012] = 0.0
         colours.append(bleed(colour, alpha))
@@ -234,8 +258,8 @@ def pack(name, clip_path, preview):
         tile = np.dstack([colours[i], alphas[i]])
         colour_atlas[row * TILE:(row + 1) * TILE, column * TILE:(column + 1) * TILE] = np.uint8(np.clip(tile, 0, 1) * 255 + 0.5)
         motion = np.zeros((SHAPE, SHAPE, 2), np.float32)
-        if i + 1 < FRAMES:
-            motion = cv2.GaussianBlur(flow.calc(marks[i], marks[i + 1], None), (0, 0), 1.6) / (SHAPE * FLOW_REACH)
+        if i + 1 < FRAMES or film.get("loop"):
+            motion = cv2.GaussianBlur(flow.calc(marks[i], marks[(i + 1) % FRAMES], None), (0, 0), 1.6) / (SHAPE * FLOW_REACH)
         x, y = faces[i]
         tile = np.dstack([x, y, motion[..., 0], motion[..., 1]]) * 0.5 + 0.5
         shape_atlas[row * SHAPE:(row + 1) * SHAPE, column * SHAPE:(column + 1) * SHAPE] = np.uint8(np.clip(tile, 0, 1) * 255 + 0.5)

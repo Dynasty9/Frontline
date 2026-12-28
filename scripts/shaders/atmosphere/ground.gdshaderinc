@@ -507,6 +507,7 @@ vec3 track_normal(vec3 base, vec2 outward, float slope, float coverage) {
 
 void fragment() {
 	vec2 p = wpos.xz;
+	float old_water = 0.0;  // rain left standing in shell holes and on trodden mud (set with the scars below)
 	float bog_still = 0.0;  // a bog's open pool: still water, glassy (set with the fen below)
 	if (texture(trench_mask, (p + __MAP_HALF__) / __MAP_SIZE__).r > 0.5) {
 		discard;
@@ -1432,15 +1433,21 @@ void fragment() {
 				// long after the rain, one more than its neighbour
 				if (hole_water > 0.0) {
 					float level = mix(-0.75, -0.34, smoothstep(0.35, 0.65, texture(detail_tex, p / 29.0 + 0.4).r));
-					float sunk = hd + (d3 - 0.5) * 0.12 + (d2 - 0.5) * 0.12 + (clods - 0.5) * 0.1;
+					// (water finds its own level: only the bigger lumps of the
+					// bank break its edge, or it looks torn out of paper)
+					float sunk = hd + (d3 - 0.5) * 0.05 + (d2 - 0.5) * 0.12 + (clods - 0.5) * 0.05;
 					// (a margin of soaked black mud, the shallows brown with silt,
 					// and the sky lying in what's deep enough to be still)
-					float shore = hole_water * smoothstep(level + 0.16, level + 0.01, sunk) * scar_churn;
+					float shore = hole_water * smoothstep(level + 0.22, level + 0.01, sunk) * scar_churn;
 					float pond = hole_water * smoothstep(level + 0.02, level - 0.1, sunk) * scar_churn;
 					moss *= 1.0 - 0.6 * shore;
 					moss_data.y = mix(moss_data.y, 0.42, shore);
-					moss = mix(moss, vec3(0.066, 0.05, 0.032) + air_color * 0.012 * pond, pond * 0.9);
+					// (milky with the clay stirred up in it, more in one place than the next)
+					vec3 silt = vec3(0.034, 0.024, 0.0135) * (0.65 + 0.7 * smoothstep(0.3, 0.7, d1 * 0.5 + d2 * 0.5));
+					float deep = smoothstep(level - 0.04, level - 0.3, sunk);
+					moss = mix(moss, mix(silt, silt * 0.45, deep), pond * 0.92);
 					puddle = max(puddle, pond * pond);
+					old_water = pond * pond;
 					// and it stands on the flat too, where boots, tracks and wheels have
 					// puddled the soil till it holds water: long wheel ruts brim full, and
 					// shallow sheets of it a stride or two across in the low spots
@@ -1453,10 +1460,11 @@ void fragment() {
 					float brim = lie + rutted * 0.13 - clod * 0.015 + (d2 - 0.5) * 0.02;
 					float soaked = hole_water * flat_ground * smoothstep(0.56, 0.65, brim);
 					float standing = hole_water * flat_ground * smoothstep(0.66, 0.7, brim);
-					moss *= 1.0 - 0.4 * soaked;
+					moss *= 1.0 - 0.55 * soaked;
 					moss_data.y = mix(moss_data.y, 0.46, soaked * 0.8);
-					moss = mix(moss, vec3(0.062, 0.047, 0.031), standing * 0.9);
+					moss = mix(moss, silt * mix(1.0, 0.5, smoothstep(0.7, 0.8, brim)), standing * 0.92);
 					puddle = max(puddle, standing * 0.92);
+					old_water = max(old_water, standing);
 				}
 			}
 		}
@@ -1645,11 +1653,13 @@ void fragment() {
 		rough = mix(rough, 0.45, max(wm.a * 0.8, wet_sand * 0.6));
 		rough = mix(rough, 0.07, film);
 		rough = mix(rough, 0.16, puddle);
+		rough = mix(rough, 0.06, old_water);  // (the clouds lie in it, not a grey blur of them)
 		rough = mix(rough, 0.04, bog_still);  // (calm enough to mirror the reeds and the sky)
 		rough = mix(rough, 0.5, slush);
 		rough = mix(rough, 0.45, road_slush);
 		g_rough = mix(rough, 0.42, thawed);
 		g_spec = mix(mix(0.25, 0.38, wet), 0.5, film);
+		g_spec = mix(g_spec, 0.33, old_water);  // (water throws back a fiftieth of what falls straight on it)
 		float e = 0.12;
 		float hc = hgt(p);
 		float hx = hgt(p + vec2(e, 0.0));

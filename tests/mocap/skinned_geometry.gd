@@ -64,7 +64,7 @@ func _process(dt: float) -> void:
 			assert(model.medical_pack.get_parent().bone_idx == model.skinned.bones["Spine2"])
 			var shoulder: Vector3 = model.skinned.joint("LeftArm").origin
 			var elbow: Vector3 = model.skinned.joint("LeftForeArm").origin
-			var centre: Vector3 = model.medical_band.to_global(Vector3.DOWN * 0.145)
+			var centre: Vector3 = model.medical_band.to_global(Vector3.DOWN * 0.145 - model.SLEEVE_MIDDLE)
 			assert(centre.distance_to(shoulder + shoulder.direction_to(elbow) * 0.145) < 0.002, "The cuff must stay centred on the posed upper arm")
 		if model.skinned == null:
 			assert(not model.root.find_children("*", "MeshInstance3D", true, false).is_empty(), "Procedural soldier lost its geometry")

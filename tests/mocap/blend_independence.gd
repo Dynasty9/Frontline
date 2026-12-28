@@ -21,7 +21,7 @@ func _ready() -> void:
 			first.advance(1.0 / 60.0, velocity, false, true)
 			var poses: Array[Transform3D] = []
 			for bone in soldier.skeleton.get_bone_count(): poses.append(soldier.skeleton.get_bone_pose(bone))
-			var weights: Array[float] = first.blend_weights.duplicate()
+			var weights: PackedFloat64Array = first.blend_weights.duplicate()
 			second_ctl.advance(1.0 / 30.0, -velocity, true, true)
 			assert(first.blend_weights == weights)
 			for bone in poses.size():

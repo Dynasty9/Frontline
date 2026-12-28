@@ -20,6 +20,11 @@ class_name TrenchFittings
 
 const PANEL := 1.8  # revetment panels run between posts this far apart
 const STEP_Y := -0.9  # the top of the fire step, against a full-depth wall
+## A sheet gone brown all over, and one with its zinc still on. (Only just
+## warm: the sheet's own surface rusts in streaks, and a rust-red tint under
+## those came out bright orange.)
+const RUSTED := Color(0.36, 0.31, 0.265)
+const ZINC := Color(0.42, 0.43, 0.41)
 const PARAPET_Y := 0.06  # where the bags bed into the spoil above the lip
 const OLIVE := Color(0.3, 0.33, 0.2)
 const CAN := Color(0.27, 0.3, 0.2)
@@ -138,7 +143,7 @@ static func _iron(st: Variant, done: Node3D, rng: RandomNumberGenerator) -> void
 		var g := grade(st, Vector3(middle, 0, side))
 		for k in 2:
 			var x := middle + (k - 0.5) * 0.86
-			var col: Color = WorksModels.RUST.lightened(rng.randf_range(0.05, 0.3)) if rng.randf() < 0.55 else Color(0.42, 0.43, 0.41).darkened(rng.randf_range(0.0, 0.25))
+			var col := (RUSTED if rng.randf() < 0.55 else ZINC).darkened(rng.randf_range(0.0, 0.25))
 			# leaning back into the cut (the wall is battered), each a little out of true
 			WorksModels._mk(done, Res.box(Vector3(0.95, 1.06, 0.018)), "corrugated", Vector3(x, g - 0.66, side * (edge + 0.05 - k * 0.012)),
 				Vector3(side * rng.randf_range(0.05, 0.1), rng.randf_range(-0.04, 0.04), rng.randf_range(-0.025, 0.025)), col, false)

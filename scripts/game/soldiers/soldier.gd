@@ -1928,14 +1928,24 @@ func nothing_on() -> bool:
 	var now := world.time
 	if task != "" or not world.drones.is_empty() or now >= bt_next_breach \
 			or (mortar_rounds > 0 and now >= mortar_cd) or (manpads > 0 and now >= manpads_cd) or (rockets > 0 and now >= rocket_cd) \
-			or (drones_left > 0 and now >= drone_cd) or (frags > 0 and now >= grenade_cd) or mag + reserve < _scrounges_at \
-			or dive_t > 0.0 or is_bearer():
+			or (drones_left > 0 and now >= drone_cd) or (frags > 0 and now >= grenade_cd and may_throw_now()) \
+			or mag + reserve < _scrounges_at or dive_t > 0.0 or is_bearer():
 		return false
 	if not world.projectiles.is_empty() and (world.grenades.shells_up() or not world.grenades.about(position).is_empty()):
 		return false
 	if now < melee_cd or wdef.is_empty():
 		return true
 	return world.grid != null and world.grid.melee_candidate(position, team, 1.9) == null
+
+
+## A grenade ready in his hand is nothing to look into unless he could throw
+## it now: a man holding his fire, on the move, pinned down, with no squad or
+## lying in ambush lets it be (SoldierSpecialWeapons.try_grenade asks this
+## before anything else, and changes nothing when the answer is no). Most men
+## with a grenade are one of these most of the time, and this spares them the
+## whole round of reflexes at every look round (nothing_on).
+func may_throw_now() -> bool:
+	return suppression <= 70.0 and squad != null and not squad.ambush and may_fire() and not is_moving()
 
 
 ## Where a man at a halt keeps watch: towards the threat, spread across the
@@ -4157,7 +4167,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 ## The rest of his frame, from what he's drawn as on: he strides as the distant
 ## figure, or his own model (made first, if he hasn't one) is posed when due.
 func view_drawn(dt: float, view_camera: Camera3D) -> void:
-	if not view_lod and model == null and view_camera != null and world.soldier_view and debug_pose.is_empty() and not _make_model_step():
+	if not view_lod and model == null and view_camera != null and world.soldier_view and debug_pose.is_empty() and not _make_model_step(view_camera):
 		view_lod = true  # keep the shared model visible while his own is made
 	if view_lod:
 		_stride_distant(dt)
@@ -4261,17 +4271,17 @@ func _ensure_model() -> void:
 		World.lacc("models: soldiers (full)", lt)
 
 
-## The next step of his own model, as the frame allows (may_make_model): true
-## once it's whole and he has it. It's made over a few frames, hidden, while
-## the shared distant figure stands in for him.
-func _make_model_step() -> bool:
-	if not world.soldier_view.may_make_model():
+## The next step of his own model, as the frame allows and nearest the camera
+## first (may_make_model): true once it's whole and he has it. It's made over a
+## few frames, hidden, while the shared distant figure stands in for him.
+func _make_model_step(view_camera: Camera3D) -> bool:
+	if not world.soldier_view.may_make_model(self, view_camera.global_position.distance_to(position), _making != null):
 		return false
 	var started := Time.get_ticks_usec()
 	if _making == null:
 		_begin_model()
 	var whole := _making.step()
-	world.soldier_view.made_model(Time.get_ticks_usec() - started)
+	world.soldier_view.made_model(Time.get_ticks_usec() - started, whole)
 	if whole:
 		_model_made()
 	return whole
