@@ -29,16 +29,20 @@ void fragment() {
 	vec2 dir = lp / max(d, 1e-3);
 	vec2 wp = lp + vec2(seed * 3.1, seed * 1.3);
 	// (ragged: a few broad bulges and bays where the grass carried it better
-	// or worse, and a frayed edge from patchy grass, not spokes from the middle)
-	float rag = texture(noise_tex, dir * 0.4 + vec2(seed, seed * 0.7)).r - 0.5;
+	// or worse, and a frayed edge from patchy grass, not spokes from the middle:
+	// a small ring of the noise, its fine grain left out, since detail read by
+	// direction alone is drawn out into rays)
+	float rag = textureLod(noise_tex, dir * 0.16 + vec2(seed, seed * 0.7), 1.0).r - 0.5;
 	// Nor does it creep out at one pace: it runs ahead downwind and uphill and
 	// backs slowly into the wind, and along the front it surges where the grass
 	// stands thick and dry and stalls where it's thin, green or trodden, a
 	// different stretch as it goes on (sampled further along with the front)
-	float surge = texture(noise_tex, dir * 0.7 + vec2(front * 0.09 + seed * 1.7, seed * 0.3)).g - 0.5;
+	float surge = textureLod(noise_tex, dir * 0.13 + vec2(front * 0.09 + seed * 1.7, seed * 0.3), 2.0).g - 0.5;
 	float pace = clamp(1.0 + dot(dir, drive) + rag * 0.45 + surge * 0.5, 0.45, 1.3);
 	float f = front * pace;
-	float fray = texture(noise_tex, wp * 0.38).r - 0.5 + (texture(noise_tex, wp * 1.1).g - 0.5) * 0.5;
+	// (the bays and frays go by the place on the ground, patches a few metres
+	// across down to a hand; GroundFires.burn_reach is how far out they take it)
+	float fray = (texture(noise_tex, wp * 0.17).r - 0.5) * 1.2 + (texture(noise_tex, wp * 0.38).r - 0.5) + (texture(noise_tex, wp * 1.1).g - 0.5) * 0.5;
 	d += fray * (0.35 + front * 0.12);
 	float n = texture(noise_tex, wp * 0.21).r;
 	float g = texture(noise_tex, wp * 0.9 + vec2(0.0, TIME * 0.05)).b;

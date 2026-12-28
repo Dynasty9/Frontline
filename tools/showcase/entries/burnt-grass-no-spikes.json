@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/burnt-grass-no-spikes.md",
+  "summary": "Grass and fuel fires left a ring of black spikes on the ground, cut off along a clean line on the downwind side. The ground now burns in ragged, uneven patches.",
+  "medium": "text",
+  "stage": "Text draft. Before and after pictures still to come.",
+  "rationale": "No verified footage is attached yet. Planned Cinematic pair of the ground round a burning wreck, seen from above.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
