@@ -72,6 +72,9 @@ var _visual_launch_bound := false
 
 var model: Node3D
 var smoke_fx: Node3D
+## What its smoke screen was last set to (radius, effects level, volumetric
+## fog on), so an unchanged cloud is left alone (smoke_screen_due).
+var _smoke_shown := Vector3(-1.0, -1.0, -1.0)
 var trail: GeometryInstance3D
 
 
@@ -1001,8 +1004,21 @@ func _view_process(dt: float) -> void:
 			_wire.pay_out(_beacon.global_position if _beacon else model.global_position)
 		if not srv:
 			net_pos += vel * dt
-	if smoke_fx:
+	if smoke_fx and smoke_screen_due():
 		world.fx.vfx.projectiles.set_smoke_screen(smoke_fx, smoke_r)
+
+
+## (view) Whether its smoke screen must be set again: only when the cloud has
+## grown or thinned, or the effects settings it's drawn by have changed. For
+## most of its burn it holds its full size, and setting the same size on the
+## emitter and the fog every frame still had them brought up to date for the
+## renderer, at some 35 us a cloud a frame on Low.
+func smoke_screen_due() -> bool:
+	var shown := Vector3(smoke_r, Settings.fx_mult(), 1.0 if Settings.get_v("vol_fog") else 0.0)
+	if shown == _smoke_shown:
+		return false
+	_smoke_shown = shown
+	return true
 
 
 func on_despawn() -> void:
