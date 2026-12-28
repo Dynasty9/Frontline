@@ -1,10 +1,27 @@
 {
   "entry": "changelog/unreleased/smooth-lens-glow.md",
   "summary": "Lens glow from a fire or flash at night no longer shows stripes, and a bright hit no longer prints four square spots round itself.",
-  "medium": "text",
-  "stage": "Text draft. Before and after pictures still to come.",
-  "rationale": "No verified footage is attached yet. Planned Cinematic pairs of a launch at night and a hit by day.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+), seed 3, the same camera and moment before and after: the C-RAM scenario by night. Both pictures are brightened 2.2 times, as the stripes are faint.",
+  "rationale": "The fault is how one still view looks, so the same view before and after shows it at a glance.",
   "source_ref": "HEAD",
-  "sources": [],
-  "output": null
+  "sources": [
+    {
+      "file": "changelog/unreleased/smooth-lens-glow/before.jpg",
+      "sha256": "74b00d858b0ecefaa3b7693992a0ab6d93e1830e948c5126022ab65c528db99a"
+    },
+    {
+      "file": "changelog/unreleased/smooth-lens-glow/after.jpg",
+      "sha256": "4de277e3621a48aeaaf83d9f2521b19577649dde4e5b90cc80078b0a38def022"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "--preset=cinematic --seed=3 --nohud --scenario=cram --mood=night --focus=0,2 --zoom=55 --shot-at=13.5 --shots=50 --shot-every=0.05",
+    "crop": "640x360 cut enlarged to 1600x900 and brightened 2.2 times, before and after alike",
+    "before": "34a99b9d3",
+    "after": "82041fc2a"
+  }
 }
