@@ -179,10 +179,10 @@ func _physics_process(dt: float) -> void:
 		_reset_controller()
 	if controller_test and time > 18.0:
 		if driver.jump_count != 1 or driver.reload_count != 1 or peak < 0.5 or not body.is_on_floor() or not checks.get("reset", false) or max_ground < 0.8 or jump_clearance < 0.4 or foot_penetration > 0.02 or driver.max_contact_change > 0.12 or not checks.get("descended", false) or not checks.get("stowed", false) or not checks.get("replacement", false):
-			push_error("Controller checks failed: height=%s feet=%s jump=%s contact_change=%s at=%s checks=%s" % [max_ground, foot_penetration, jump_clearance, driver.max_contact_change, driver.worst_contact_time, checks])
+			push_error("Controller checks failed: height=%s feet=%s jump=%s contact_change=%s checks=%s" % [max_ground, foot_penetration, jump_clearance, driver.max_contact_change, checks])
 			get_tree().quit(1)
 		else:
-			print("CONTROLLER PASS jump=", driver.jump_count, " reload=", driver.reload_count, " peak=", peak, " landed=true ragdoll=true reset=true ground=", max_ground, " foot_penetration=", foot_penetration, " contact_change=", driver.max_contact_change, " at=", driver.worst_contact_time, " stowed=true replacement=true")
+			print("CONTROLLER PASS jump=", driver.jump_count, " reload=", driver.reload_count, " peak=", peak, " landed=true ragdoll=true reset=true ground=", max_ground, " foot_penetration=", foot_penetration, " contact_change=", driver.max_contact_change, " stowed=true replacement=true")
 			get_tree().quit()
 
 func _test_input() -> Vector2:
