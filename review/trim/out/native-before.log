@@ -1,0 +1,28 @@
+info: component rust-std for target x86_64-apple-darwin is up to date
+   Compiling godot-bindings v0.5.5
+   Compiling gdextension-api v0.5.1
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling nanoserde-derive v0.2.1
+   Compiling heck v0.5.0
+   Compiling glam v0.32.1
+   Compiling godot-cell v0.5.5
+   Compiling nanoserde v0.2.1
+   Compiling godot-codegen v0.5.5
+   Compiling godot-macros v0.5.5
+   Compiling venial v0.6.1
+   Compiling godot-ffi v0.5.5
+   Compiling godot-core v0.5.5
+   Compiling godot v0.5.5
+   Compiling frontline_sim v0.1.0 (/Users/alex/fl-trim/game/native)
+    Finished `release` profile [optimized] target(s) in 40.20s
+info: component rust-std is up to date
+   Compiling godot-cell v0.5.5
+   Compiling glam v0.32.1
+   Compiling godot-ffi v0.5.5
+   Compiling godot-core v0.5.5
+   Compiling godot v0.5.5
+   Compiling frontline_sim v0.1.0 (/Users/alex/fl-trim/game/native)
+    Finished `release` profile [optimized] target(s) in 39.22s
+Staged /Users/alex/fl-trim/game/bin/native/libfrontline_sim.dylib
