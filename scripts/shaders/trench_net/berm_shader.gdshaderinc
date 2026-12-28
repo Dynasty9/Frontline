@@ -29,7 +29,9 @@ void fragment() {
 	if (fresh > 0.0) {
 		float crumbs = earth_noise(wpos.xz * 11.0);
 		float run_out = edge + (patches - 0.5) * 0.4 + (torn - 0.5) * 0.3 + (crumbs - 0.5) * 0.2;
-		if (bank_surface < 0.5 && run_out > mix(2.0, 0.88, fresh)) discard;
+		// (it breaks up only where it lies a few centimetres thick, UV.y: cut any
+		// higher, the bank ended in a ragged flap with daylight under it)
+		if (bank_surface < 0.5 && edge > 0.7 && UV.y < fresh * 0.045 * clamp(torn * 0.6 + crumbs * 0.9 - 0.25, 0.0, 1.0)) discard;
 		vec3 scan = earth_color(wpos.xz / 1.3 + vec2(0.41, 0.17), 10.0);
 		float light = max(dot(scan, vec3(0.2126, 0.7152, 0.0722)), 0.001);
 		vec3 turned = mix(scan / light * 0.042, vec3(0.046, 0.034, 0.023), 0.55) * pow(clamp(light / 0.1, 0.3, 1.7), 0.9) * vec3(1.42, 1.17, 0.88);
