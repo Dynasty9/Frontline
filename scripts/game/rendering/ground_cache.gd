@@ -10,7 +10,7 @@ extends Node3D
 ## wrapping round, so as the camera moves only the tiles it moves onto are
 ## baked again, a few a frame. The ground's shader reads the rings where they
 ## have it, and works it out as before where they don't: nearer than NEAR,
-## past the last ring, on steep faces and along the water's edge, and wherever
+## past the last ring, along the water's edge, and wherever
 ## a tile hasn't been baked yet. What changes from frame to frame (the shade
 ## of men and vehicles standing there, the haze, the rain's rings, the wet
 ## lights) is never baked.
@@ -29,8 +29,12 @@ static var RINGS := _env_int("FL_GC_RINGS", 8)
 static var SIZE := _env_int("FL_GC_SIZE", 2048)  # texels across a ring
 static var TILE := _env_int("FL_GC_TILE", 256)  # texels across a tile baked at once
 static var READY_TILES := SIZE / TILE  # tiles across a ring, as the shader's ready map has them
-static var FIRST_SPACING := _env_float("FL_GC_SPACING", 0.02)  # m a texel, the nearest ring
-static var NEAR := _env_float("FL_GC_NEAR", 20.0)  # m: nearer than this the ground is worked out every frame
+## (1 cm a texel for the nearest ring, so ground down to 10 m from the eye
+## is sharp from the cache: at 2 cm and 20 m, a third of the ground in a close
+## view was worked out live, 1.4 ms of an M4 Pro's frame at Cinematic. The
+## coarsest ring still reaches past what a commander's height sees)
+static var FIRST_SPACING := _env_float("FL_GC_SPACING", 0.01)  # m a texel, the nearest ring
+static var NEAR := _env_float("FL_GC_NEAR", 10.0)  # m: nearer than this the ground is worked out every frame
 static var ONLY := OS.has_environment("FL_GC_ONLY")
 const PASSES := 4
 ## tiles baked a frame (FL_GC_TILES): each has viewports of its own, a pass
@@ -147,7 +151,11 @@ static func with_defines(src: String, defs: String) -> String:
 static func bake_source(src: String) -> String:
 	var at := src.find("render_mode ")
 	var eol := src.find("\n", at)
-	return src.substr(0, at) + "render_mode unshaded, cull_disabled, shadows_disabled;\n#define GROUND_BAKE\n" + src.substr(eol + 1)
+	var out := src.substr(0, at) + "render_mode unshaded, cull_disabled, shadows_disabled;\n#define GROUND_BAKE\n" + src.substr(eol + 1)
+	# (measuring, FL_GC_STEEP: the steepest slope, rise over run, the cache keeps)
+	if OS.has_environment("FL_GC_STEEP"):
+		out = out.replace("const float GROUND_CACHE_STEEP = 9.0;", "const float GROUND_CACHE_STEEP = %s;" % float(OS.get_environment("FL_GC_STEEP")))
+	return out
 
 
 static func spacing(ring: int) -> float:

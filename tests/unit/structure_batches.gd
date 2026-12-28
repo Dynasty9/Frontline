@@ -271,7 +271,12 @@ func test_a_block_given_up_while_its_meshes_are_made_is_merged_again() -> void:
 		check(a.model.get_child(0).visible and b.model.get_child(0).visible, "and draw themselves meanwhile")
 		view._see_out_meshes(true)
 		check(view._stale_meshes.is_empty(), "the worker is seen out")
-	view._build_draw_batch(Vector2i.ZERO)
+	# (not given up, it's still being merged and its pieces no longer wait: a new
+	# merge would find none of them, so this one is finished)
+	if view._batch_jobs.has(Vector2i.ZERO):
+		view._step_batch(job, -1)
+	else:
+		view._build_draw_batch(Vector2i.ZERO)
 	check(view._draw_batches.has(Vector2i.ZERO) and view._draw_members.size() == 2, "the block merges")
 	check(not a.model.get_child(0).visible and not b.model.get_child(0).visible, "and its pieces draw through it")
 	# a view going while a block's meshes are being made waits for the worker
