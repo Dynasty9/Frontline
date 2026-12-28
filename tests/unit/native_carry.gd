@@ -473,6 +473,7 @@ func test_the_dead_lie_the_same_without_their_script() -> void:
 func test_a_man_with_nothing_on_would_have_found_nothing() -> void:
 	var w := _world()
 	var quiet := 0
+	var held_back := 0
 	for i in 4000:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 30000 + i
@@ -487,9 +488,18 @@ func test_a_man_with_nothing_on_would_have_found_nothing() -> void:
 		for cd: String in ["bt_next_breach", "grenade_cd", "rocket_cd", "manpads_cd", "mortar_cd", "drone_cd", "scav_t"]:
 			s.set(cd, w.time + rng.randf_range(-1.0, 4.0))
 		s.melee_cd = w.time + 1.0
+		# (a grenade ready in the hand of a man who can't throw it now - holding
+		# his fire, pinned, his squad in ambush - is nothing on either)
+		s.roe = rng.randi() % 3
+		s.suppression = rng.randf_range(0.0, 100.0)
+		var ambush := rng.randf() < 0.2
+		if s.squad != null:
+			s.squad.ambush = ambush
 		var dice: int = w.rng.state
 		if s.nothing_on():
 			quiet += 1
+			if s.frags > 0 and w.time >= s.grenade_cd:
+				held_back += 1
 			var was := [s.bt_next_breach, s.grenade_cd, s.rocket_cd, s.manpads_cd, s.mortar_cd, s.drone_cd, s.scav_t]
 			SoldierBrain.scavenge(s)
 			var found := SoldierBrain.busy(s) or SoldierBrain.grenade_close(s) or SoldierBrain.can_breach(s) or s._try_mortar() \
@@ -501,4 +511,5 @@ func test_a_man_with_nothing_on_would_have_found_nothing() -> void:
 		s.squad = null
 		s.free()
 	check(quiet > 400, "and there were enough of them (%d)" % quiet)
+	check(held_back > 50, "some of them with a grenade ready that they couldn't throw (%d)" % held_back)
 	w.free()
