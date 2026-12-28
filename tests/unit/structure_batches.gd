@@ -259,9 +259,9 @@ func test_a_block_given_up_while_its_meshes_are_made_is_merged_again() -> void:
 		view._queue_draw_batch(st)
 	var job := view._begin_batch(Vector2i.ZERO)
 	view._step_batch(job, Time.get_ticks_usec())
-	# (a worker that had finished before the step looked would have the block
-	# merged already: then there's nothing to give up)
-	if view._batch_jobs.has(Vector2i.ZERO):
+	# (a worker that had finished before the step looked would have the block's
+	# meshes hung already: then there's nothing on a worker to give up)
+	if view._batch_jobs.has(Vector2i.ZERO) and job.making != null:
 		check(job.making != null and job.making.task >= 0, "the block's meshes are on a worker, not made in the frame")
 		check(not view._draw_batches.has(Vector2i.ZERO), "the block isn't drawn before its meshes are made")
 		view.unbatch(a)  # (a piece changes: Structure tells the view so)
@@ -282,6 +282,42 @@ func test_a_block_given_up_while_its_meshes_are_made_is_merged_again() -> void:
 	view._step_batch(view._begin_batch(Vector2i(1, 0)), Time.get_ticks_usec())
 	view._exit_tree()
 	check(view._batch_jobs.is_empty() and view._stale_meshes.is_empty(), "nothing is left on a worker when the view goes")
+	w.free()
+
+
+## A frame whose time has gone takes a block no further than one step of the
+## main thread's: one piece taken, its meshes begun, one of them hung. The
+## block is shown in a frame of its own, one that has merged nothing before.
+func test_a_block_is_merged_a_step_a_frame_and_shown_in_a_frame_of_its_own() -> void:
+	var w := World.new()
+	var view := StructureView.new()
+	view.world = w
+	w.structure_view = view
+	w.add_child(view)
+	var a := wall(w, 1, Vector3(2, 0, 3))
+	var b := wall(w, 2, Vector3(5, 0, 3))
+	for st: Structure in [a, b]:
+		view._queue_draw_batch(st)
+	var job := view._begin_batch(Vector2i.ZERO)
+	var spent := Time.get_ticks_usec() - 1000000  # (the frame's time long gone)
+	var frames := 0
+	while not job.hung and view._batch_jobs.has(Vector2i.ZERO) and frames < 5000:
+		var hanging := job.hanging
+		var began := job.making != null
+		var taken := job.next
+		view._step_batch(job, spent)
+		frames += 1
+		check(job.hanging - hanging <= 1 and job.next - taken <= 1, "a piece or a mesh a frame at most")
+		if not began and job.making != null:
+			check(job.hanging == 0, "nothing is hung in the frame its meshes are begun")
+		if job.making != null and job.making.task >= 0:
+			OS.delay_msec(1)
+	check(job.hung and not view._draw_batches.has(Vector2i.ZERO), "the block isn't shown in the frame its last mesh is hung")
+	view._step_batch(job, spent)
+	check(not view._draw_batches.has(Vector2i.ZERO), "nor in a frame that has no time for it")
+	view._step_batch(job, Time.get_ticks_usec())
+	check(view._draw_batches.has(Vector2i.ZERO) and view._draw_members.size() == 2, "it's shown in a frame of its own")
+	check(not a.model.get_child(0).visible and not b.model.get_child(0).visible, "and its pieces draw through it")
 	w.free()
 
 

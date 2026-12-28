@@ -77,6 +77,8 @@ class BatchJob:
 	var shadow_starts: Array = []  # for each of those: caster key -> where its triangles start in it
 	var shadow_at := {}  # caster key -> [its proxy's mesh, where its triangles start]
 	var making: BatchMeshes
+	var hanging := 0  # how many of its finished meshes are hung under the holder
+	var hung := false  # all of them: it's shown once the frame has time
 
 
 ## A block's meshes being made: the ones it draws with, then its shadow
@@ -119,6 +121,9 @@ const VISIBLE_BUDGET_US := 6000
 ## busy test runner gets there)
 var visible_budget_us := VISIBLE_BUDGET_US
 const BATCH_BUDGET_US := 2000
+## A block is shown only in a frame that's spent no more than this on merging
+## before it (see _step_batch).
+const SHOW_FRESH_US := 500
 ## Behind the loading screen there's no frame to keep smooth: the pieces in
 ## view are built and merged several to a frame, where the battle's budgets
 ## took one a frame (most take more than 2 ms) and held the screen up seconds.
@@ -942,6 +947,7 @@ func _begin_batch(cell: Variant) -> BatchJob:
 ## of it at once); with all of them in, its meshes are made on a worker
 ## (BatchMeshes), and when they're done it is drawn.
 func _step_batch(job: BatchJob, started: int) -> void:
+	var first := job.next
 	while job.holder == null and job.next < job.candidates.size():
 		var st: Variant = job.candidates[job.next]
 		job.next += 1
@@ -966,17 +972,45 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		job.keys = job.groups.keys()
 		if job.proxied:
 			_plan_shadows(job)
-	if job.making == null:
-		job.making = _begin_meshes(job, started < 0)
-	var making := job.making
-	if making.task >= 0:
-		if started >= 0 and not ViewJobs.is_done(making.task):
+	# Each of the main thread's steps (listing the arrays, hanging the meshes,
+	# showing the block) is a few milliseconds for a town block, and all of
+	# them in the frame the last piece was taken in, or the worker finished in,
+	# made one frame of ten to fifteen: each now starts only while the frame's
+	# time lasts, and the rest wait for the next. The block stays hidden till
+	# the last, its pieces drawing themselves meanwhile, so nothing looks
+	# different for the frame or two it takes. (A step always goes ahead if
+	# it's the first this block has had this frame.)
+	var busy := job.next > first
+	if not job.hung:
+		if job.making == null:
+			if busy and _out_of_time(started):
+				return
+			job.making = _begin_meshes(job, started < 0)
+			busy = true
+		var making := job.making
+		if making.task >= 0:
+			if started >= 0 and not ViewJobs.is_done(making.task):
+				return
+			ViewJobs.finish(making.task)
+			making.task = -1
+		if busy and _out_of_time(started):
 			return
-		ViewJobs.finish(making.task)
-		making.task = -1
-	_hang_meshes(job)
+		var hanging := job.hanging
+		if not _hang_meshes(job, started):
+			return
+		busy = busy or job.hanging > hanging
+	# (showing it hides every piece's own meshes, 6 to 9 ms for a town block
+	# of a hundred pieces: a frame that's merged anything else first waits)
+	if started >= 0 and (busy or Time.get_ticks_usec() - started > SHOW_FRESH_US):
+		return
 	_batch_jobs.erase(job.cell)
 	_finish_batch(job)
+
+
+## Whether this frame's time for merging, begun at `started`, is spent (never,
+## for a block merged all at once: `started` < 0).
+func _out_of_time(started: int) -> bool:
+	return started >= 0 and Time.get_ticks_usec() - started > _batch_budget()
 
 
 ## Whether every piece whose triangles were taken is still as it was.
@@ -1052,27 +1086,37 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 	return making
 
 
-## The block's finished meshes hung under its (hidden) holder.
-func _hang_meshes(job: BatchJob) -> void:
+## The block's finished meshes hung under its (hidden) holder, while the
+## frame's time lasts (`started` < 0: all of them): whether all are.
+func _hang_meshes(job: BatchJob, started := -1) -> bool:
 	var made := job.making.made
-	for i in job.keys.size():
-		var key: Variant = job.keys[i]
-		var group: Dictionary = job.groups[key]
-		var instance := MeshInstance3D.new()
-		instance.mesh = made[i]
-		instance.material_override = group.mat if group.mat.get_shader_parameter("use_vcolor") == true else Mats.vc_variant(group.mat)
-		instance.cast_shadow = group.shadow
-		if job.proxied and key in job.casters:
-			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		job.holder.add_child(instance)
-		job.surfaces[key] = made[i]
-	for k in job.shadows.size():
-		var mesh := made[job.keys.size() + k]
-		job.holder.add_child(ShadowProxies.shadow_proxy_of(mesh))
-		var starts: Dictionary = job.shadow_starts[k]
-		for key: Variant in starts:
-			job.shadow_at[key] = [mesh, starts[key]]
+	var first := job.hanging
+	while job.hanging < made.size():
+		if job.hanging > first and _out_of_time(started):
+			return false
+		var i := job.hanging
+		job.hanging += 1
+		if i < job.keys.size():
+			var key: Variant = job.keys[i]
+			var group: Dictionary = job.groups[key]
+			var instance := MeshInstance3D.new()
+			instance.mesh = made[i]
+			instance.material_override = group.mat if group.mat.get_shader_parameter("use_vcolor") == true else Mats.vc_variant(group.mat)
+			instance.cast_shadow = group.shadow
+			if job.proxied and key in job.casters:
+				instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			job.holder.add_child(instance)
+			job.surfaces[key] = made[i]
+		else:
+			var k := i - job.keys.size()
+			var mesh := made[i]
+			job.holder.add_child(ShadowProxies.shadow_proxy_of(mesh))
+			var starts: Dictionary = job.shadow_starts[k]
+			for key: Variant in starts:
+				job.shadow_at[key] = [mesh, starts[key]]
 	job.making = null
+	job.hung = true
+	return true
 
 
 ## The workers of blocks given up, seen out once they're done (`wait`: now).
