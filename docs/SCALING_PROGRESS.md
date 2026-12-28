@@ -5373,6 +5373,45 @@ check of `attack` (seed 3), `tactics` (1), `breach` (2), `tank` (1),
 `tests/unit/squad_contacts.gd` now also asks without clearing the cache first,
 at each of its 400 steps, and checks the answer held across steps.
 
+## A man who can't throw his ready grenade keeps to his sector (28 December 2026)
+
+Each time a man thinks, `Soldier.nothing_on` tells `SoldierBrain.think` whether
+any reflex could come to anything; if none can he just keeps his place and his
+sector, and otherwise he goes through the whole round of them (grenades near
+him, shells, drones, hand to hand, scavenging, a breach, mortar, rockets,
+drone, grenade). A grenade ready in his hand counted as something on, though
+`SoldierSpecialWeapons.try_grenade` does nothing at all for a man holding his
+fire, on the move, pinned (suppression over 70), with no squad or in an
+ambush. In the 480-man idle stress battle that sent two thirds of all thinks
+(28,910 of 43,782 in 30 s) round the whole chain for nothing.
+
+Now `Soldier.may_throw_now` holds those conditions, `try_grenade` asks it
+first as before, and `nothing_on` counts a ready grenade only when it says
+yes. `native_carry.gd`'s check that a man with nothing on finds nothing now
+also varies fire discipline, suppression and ambush, and asks that some of the
+quiet men held a ready grenade.
+
+Paired on a 2-core cloud machine (Godot 4.8 headless, native extension built
+with the installed stable cargo), `python3 tools/perf_ab.py --base origin/main
+--mode idle --rounds 6`:
+
+| | base | this | change |
+| --- | --- | --- | --- |
+| soldiers | 2.96 ±0.06 | 2.82 ±0.07 | −0.18 (−6%), faster in 6 of 6 |
+| tick total | 4.25 ±0.12 | 4.17 ±0.12 | −0.14 (−3%), faster in 4 of 6 |
+| tick p50 | 4.23 ±0.14 | 4.14 ±0.14 | −0.13 (−3%), faster in 4 of 6 |
+
+The battle is unchanged: `tools/same_battle.py` finds every fingerprint the
+same as `main` in all nine of its battles (attack, breach, tank, tactics,
+trenches, stress, march, hills and the 240 s AI battle).
+
+Looked at and left (too small to measure): the squads told of a shooter as he
+gives himself away (`Squad.report_to` from `Combat.fire_bullet`), 0.11 ms a
+tick in the 480-man fight, with 0.05 ms more finding them; the native pocket
+check on route ends (`CellPockets.apart`), 8 us a call and well under one call
+a tick (the script profiler puts it far higher: its `Object.call` times are
+not to be trusted).
+
 ## The shade's cells laid out from those a man reaches (28 December 2026)
 
 Each frame the shade on the ground (`UnitShade`) laid its capsules out into

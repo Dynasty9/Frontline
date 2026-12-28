@@ -1928,14 +1928,24 @@ func nothing_on() -> bool:
 	var now := world.time
 	if task != "" or not world.drones.is_empty() or now >= bt_next_breach \
 			or (mortar_rounds > 0 and now >= mortar_cd) or (manpads > 0 and now >= manpads_cd) or (rockets > 0 and now >= rocket_cd) \
-			or (drones_left > 0 and now >= drone_cd) or (frags > 0 and now >= grenade_cd) or mag + reserve < _scrounges_at \
-			or dive_t > 0.0 or is_bearer():
+			or (drones_left > 0 and now >= drone_cd) or (frags > 0 and now >= grenade_cd and may_throw_now()) \
+			or mag + reserve < _scrounges_at or dive_t > 0.0 or is_bearer():
 		return false
 	if not world.projectiles.is_empty() and (world.grenades.shells_up() or not world.grenades.about(position).is_empty()):
 		return false
 	if now < melee_cd or wdef.is_empty():
 		return true
 	return world.grid != null and world.grid.melee_candidate(position, team, 1.9) == null
+
+
+## A grenade ready in his hand is nothing to look into unless he could throw
+## it now: a man holding his fire, on the move, pinned down, with no squad or
+## lying in ambush lets it be (SoldierSpecialWeapons.try_grenade asks this
+## before anything else, and changes nothing when the answer is no). Most men
+## with a grenade are one of these most of the time, and this spares them the
+## whole round of reflexes at every look round (nothing_on).
+func may_throw_now() -> bool:
+	return suppression <= 70.0 and squad != null and not squad.ambush and may_fire() and not is_moving()
 
 
 ## Where a man at a halt keeps watch: towards the threat, spread across the
