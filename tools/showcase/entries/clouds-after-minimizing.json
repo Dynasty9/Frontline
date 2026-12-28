@@ -2,8 +2,8 @@
   "entry": "changelog/unreleased/clouds-after-minimizing.md",
   "summary": "Coming back to a minimized game could show a flat grey sky, or a dark band along the horizon, until the clouds were drawn again. The clouds are now there at once.",
   "medium": "text",
-  "stage": "Text draft. Before and after pictures still to come.",
-  "rationale": "No verified footage is attached yet. Planned Cinematic pair of the same view of the sky.",
+  "stage": "Text only. The grey sky did not come back on the MacBook Pro (Cinematic, Forward+), in eight views before and eight after.",
+  "rationale": "The fault depends on which frames the window skips, so there is no honest before picture. A unit test covers it.",
   "source_ref": "HEAD",
   "sources": [],
   "output": null
