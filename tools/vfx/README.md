@@ -2,7 +2,7 @@
 
 ## Filmed blasts
 
-Bursts on the ground and in water are cut from clips shot against a coloured
+Explosions, hits on armour, falling masonry's dust and steady flames are cut from clips shot against a coloured
 screen (`assets/blast_films/LICENSE.md`):
 
 ```sh
@@ -11,7 +11,11 @@ python tools/vfx/film_flipbooks.py shell CLIP.mp4 --preview build/shell.jpg
 
 `films.json` holds each clip's first frame, crop, ground line and screen
 colour. A clip must be a locked-off shot whose first frame is the empty
-screen, with the blast well inside the picture for its whole length.
+screen, with the blast well inside the picture for its whole length. A steady
+fire (`"loop": true`) starts at `first`, once it is burning evenly, and its
+end is blended into its start. `"glow"` cuts away the light a bright flame
+throws on the screen behind it (raise it if a halo is left), and
+`"level": false` leaves the brightness of a film as it was shot.
 
 ## Simulated clouds
 

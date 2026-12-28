@@ -953,6 +953,11 @@ func spawn(kind: String, props: Dictionary) -> Entity:
 	_register(e)
 	add_child(e)
 	e.on_spawned()
+	if has_view and loaded and e is Structure:
+		# (what a timer's deferred call puts up comes after this frame's moves
+		# have gone to the renderer: a fallen wall's rubble was drawn for a frame
+		# at the map's origin)
+		e.propagate_call(&"force_update_transform")
 	if e is Vehicle and battle:
 		battle.vehicle_fielded(e)
 	if e is Structure:
@@ -2022,6 +2027,8 @@ func _view_warm_up() -> void:
 			var stand_in := SkinnedRifleman.new()
 			stand_in.model_asset = InfantryAssets.gameplay_model
 			stand_in.visible = false
+			if SoldierGear.ready():
+				stand_in.worn = SoldierGear.outfit("rifleman", 0, 1)
 			add_child(stand_in)
 			var rigged := stand_in.build(MocapCharacter.CLIPS, null)
 			while rigged and not SoldierModel.MixamoClips.prepare(stand_in, true, maxi(WARM_SLICE_US, load_spare_us)):

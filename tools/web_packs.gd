@@ -12,6 +12,10 @@ extends SceneTree
 ## The cabs a player sits in: nobody does on the site (see viewer_build.py).
 const LEFT_OUT := "res://assets/vehicles/cockpits"
 
+## Shapes that go in their folder's pack, not in the browser build: only the
+## character the site fetches wears them (see viewer_build.py).
+const SHAPES: Array[String] = ["res://assets/gear/gear.res"]
+
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -54,6 +58,9 @@ func _init() -> void:
 				if file.ends_with(".json"):
 					var index := "res://" + pair[1].path_join(file)
 					failed = failed or packer.add_file(index, index) != OK
+		for shape in SHAPES:
+			if shape.get_base_dir() == "res://" + pair[1]:
+				failed = failed or packer.add_file(shape, shape) != OK
 		failed = failed or count == 0 or packer.flush() != OK
 		for remap_v in trimmed:
 			DirAccess.remove_absolute(remap_v)
