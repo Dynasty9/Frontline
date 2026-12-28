@@ -5286,3 +5286,39 @@ out the cells 34, placing the capsules 23, sending them 28, gathering who is
 near 6. Laying out the cells is mostly the walk over all 256 cells to number
 them; a layout that walks only the cells a capsule reaches is what is left to
 try for a battle on the move.
+
+## The shade's cells laid out from those a man reaches (28 December 2026)
+
+Each frame the shade on the ground (`UnitShade`) laid its capsules out into
+the grid by walking all 256 cells to number them and building all 64 of the
+shaders' cell entries, though a few dozen men near the camera reach a few
+dozen cells. It now notes each cell the first time a capsule reaches it, lays
+out only those, and writes only the cell entries that changed: those cells and
+last frame's (back to nought). Each cell's capsules still take one run of the
+arrays and a pixel reads only its own cell's, so the runs may lie in any
+order; when there are more capsules than the arrays hold, the cells are taken
+in their own order as before, so the same ones go without. What every cell
+holds is what the whole grid gives it. Test: `unit_shade.gd`
+(`test_the_cells_laid_out_from_those_reached_match_the_whole_grid`, through
+spread-out men, the same moved, and a crowd past what the arrays hold).
+
+Both ways in one battle, switched every 30 frames by a temporary switch, the
+shade's own time and its layout's (2-core cloud VM, 8 GB, Godot 4.8, dummy
+renderer under a virtual display, 1920x1080, Low, observers' auto-camera,
+`--aivai --preset=low --perf-at=20 --perf-ticks=1800`), us a frame, 450 frames
+each way a window:
+
+| Seed, window | Shade, whole grid | Shade, cells reached | Layout, whole grid | Layout, cells reached |
+| --- | --- | --- | --- | --- |
+| 3 | 105.2 | 87.6 | 37.5 | 16.1 |
+| 3, second run | 100.5 | 76.2 | 35.4 | 13.6 |
+| 3, second run, next window | 107.5 | 86.2 | 38.0 | 17.9 |
+| 5 | 101.4 | 72.0 | 34.1 | 12.9 |
+| 7 | 122.3 | 95.1 | 36.7 | 17.3 |
+| 11 | 91.5 | 72.9 | 33.8 | 14.1 |
+| 11, next window | 108.3 | 91.6 | 37.8 | 18.8 |
+
+Lower in all seven windows: about 0.02 ms a frame, the layout down to under
+half. Under 1% of a frame. Main-thread script time only: no GPU time or frame
+rate measured. What is left of the shade's frame in a battle on the move is
+placing the capsules and sending them to the materials.
