@@ -4167,7 +4167,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 ## The rest of his frame, from what he's drawn as on: he strides as the distant
 ## figure, or his own model (made first, if he hasn't one) is posed when due.
 func view_drawn(dt: float, view_camera: Camera3D) -> void:
-	if not view_lod and model == null and view_camera != null and world.soldier_view and debug_pose.is_empty() and not _make_model_step():
+	if not view_lod and model == null and view_camera != null and world.soldier_view and debug_pose.is_empty() and not _make_model_step(view_camera):
 		view_lod = true  # keep the shared model visible while his own is made
 	if view_lod:
 		_stride_distant(dt)
@@ -4271,17 +4271,17 @@ func _ensure_model() -> void:
 		World.lacc("models: soldiers (full)", lt)
 
 
-## The next step of his own model, as the frame allows (may_make_model): true
-## once it's whole and he has it. It's made over a few frames, hidden, while
-## the shared distant figure stands in for him.
-func _make_model_step() -> bool:
-	if not world.soldier_view.may_make_model():
+## The next step of his own model, as the frame allows and nearest the camera
+## first (may_make_model): true once it's whole and he has it. It's made over a
+## few frames, hidden, while the shared distant figure stands in for him.
+func _make_model_step(view_camera: Camera3D) -> bool:
+	if not world.soldier_view.may_make_model(self, view_camera.global_position.distance_to(position), _making != null):
 		return false
 	var started := Time.get_ticks_usec()
 	if _making == null:
 		_begin_model()
 	var whole := _making.step()
-	world.soldier_view.made_model(Time.get_ticks_usec() - started)
+	world.soldier_view.made_model(Time.get_ticks_usec() - started, whole)
 	if whole:
 		_model_made()
 	return whole

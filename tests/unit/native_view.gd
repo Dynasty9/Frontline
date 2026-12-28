@@ -17,7 +17,7 @@ class Field extends World:
 
 ## A man whose own model is never made (its posing is the script's alone).
 class Plain extends Soldier:
-	func _make_model_step() -> bool:
+	func _make_model_step(_view_camera: Camera3D) -> bool:
 		return false
 
 
