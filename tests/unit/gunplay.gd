@@ -128,3 +128,22 @@ func test_the_sight_stays_round_the_mark_as_the_rifle_kicks() -> void:
 		check(Geometry2D.is_point_in_polygon(Vector2.ZERO, seen), "frame %d: the dot is in the glass" % i)
 	check(h._brass[1].visible, "an empty case in the air")
 	h.free()
+
+
+## The empty cases are the size of the real ones, closed at the head and open
+## at the mouth, and leave the M4 by its port: over the magazine, not the trigger.
+func test_the_cases_are_real_ones_out_of_the_port() -> void:
+	for made: Array in [[ViewmodelCarbine.CASE_556, 0.0447, 0.0096], [ViewmodelCarbine.CASE_762, 0.0387, 0.0113]]:
+		var size := ViewmodelCarbine.case(made[0]).get_aabb().size
+		near(size.y, made[1], 0.0002, "as long as the cartridge's own")
+		near(size.x, made[2], 0.0003, "and as thick")
+	var h := CommanderHands.make(0, "rifle", null, self)
+	if h.reflex:
+		add_child(h)
+		h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		h.fired(1.0, 1.0)
+		var from: Vector3 = h.gun.transform.affine_inverse() * h._brass[1].position
+		check(from.y > 0.12 and from.y < 0.155, "level with the bolt (%.3f)" % from.y)
+		check(from.z < -0.09, "ahead of the trigger (%.3f)" % from.z)
+		check(h.gun.has_node(^"ChargingHandle"), "with a charging handle across its back")
+	h.free()

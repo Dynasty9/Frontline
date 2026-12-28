@@ -233,9 +233,9 @@ func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 	if frags <= 0:
 		mono_c(ci, Vector2(right - 6.0 * k, gy), "0", fs(11), UiKit.DIM)
 	if mag == 0 and not loading and int(t.reserve) > 0:
-		# the empty click: say what to press
+		# the empty click: say what to press (under the word of a man he's just put down)
 		var key := Keys.label("foot_reload")
-		var c := size * 0.5 + Vector2(0.0, 64.0 * k)
+		var c := size * 0.5 + Vector2(0.0, 88.0 * k)
 		var tw := UiKit.mono_w(key, 10) + 14.0 + UiKit.caps_w("reload", fs(12))
 		var x := c.x - tw * 0.5 + UiKit.key(ci, Vector2(c.x - tw * 0.5, c.y - 11.0), key, true) + 6.0
 		UiKit.caps_at(ci, Vector2(x, c.y), "reload", fs(12), UiKit.WARN)
