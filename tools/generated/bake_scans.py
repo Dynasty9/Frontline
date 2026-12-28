@@ -29,6 +29,7 @@ A scan with a file of its own says, instead of `at`:
                 its own shape cut down: a case whose grilles are fine as paint
     holes       true where its picture is white between a grille's wires, which
                 was cut out by a mask: they come out dark
+    dull        how rough it is where it's smoothest (0 to 1)
 
 and keeps the size it was made at unless it's given one.
 
@@ -410,6 +411,9 @@ def main(name: str, sources: Path, out: Path) -> None:
             color[(color.min(axis=2) > 0.88) & (mine > 0)] = 0.1
         if "plain" in specs[key]:
             bleached(color, mine, specs[key]["plain"])
+        if "dull" in specs[key]:
+            rough = maps["ROUGHNESS"][mine > 0]
+            maps["ROUGHNESS"][mine > 0] = np.maximum(rough, specs[key]["dull"])
     skin *= hit
     color = filled(color, skin[:, :, None])
     surface = np.dstack([maps["NORMAL"], maps["ROUGHNESS"][:, :, 0]])
