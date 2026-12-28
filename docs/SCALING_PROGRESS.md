@@ -5170,6 +5170,50 @@ moves, turns, falls, jumps and going out of sight, one twin each way; and one
 made-up scene of 700 men over 80 frames, placed by both builds, gave 38,776 groups
 with the same men in the same order, every transform the same to the bit.
 
+## A rifleman's pose reaches for his bones by number (27 December 2026)
+
+Most of the soldiers' view time in an AI battle is posing the men near the
+camera, and three quarters of a pose is the rifle driver's frame
+(`RifleDriver.advance`: the clips' tables mixed, the feet planted, the rifle
+held). It looked each bone it needed up by name every time, a name put
+together from "Left" or "Right" and the joint's, a few dozen times a man a
+frame, and measured the shoulders and arms three times over while moving the
+rifle within reach, though they don't move meanwhile. The bones are now found
+by name once, when he's built (`RifleDriver.setup`: hips, spine, thighs, shins,
+feet, toes, arms, hands and the soles' rest heights), the arms measured once,
+and the limbs solved by number (`SkinnedRifleman.solve_limb_at`). The same sums
+in the same order: a man walked, ran, sidestepped and crouched all eight ways,
+turning, and reloaded, 1,152 poses, came out bit for bit the same as on main
+(every bone's global pose and the rifle, hashed). Test: `rifle_bones.gd`.
+
+Main and this in turn, three rounds each, one AI battle (2-core cloud VM, 8 GB,
+Godot 4.8, dummy renderer under a virtual display, 1920x1080, Low, `--aivai
+--seed=3 --preset=low --perf-at=20 --perf-ticks=900`), the rifle driver's frame
+timed by temporary lines round it, us a call (how many men are posed a frame
+differs between runs, since posing is held to a time budget):
+
+| round | main | this | calls a frame (main / this) |
+| --- | --- | --- | --- |
+| 1 | 230.3 | 197.0 | 7.2 / 7.3 |
+| 2 | 239.1 | 202.5 | 4.8 / 5.7 |
+| 3 | 217.2 | 199.0 | 6.0 / 5.5 |
+
+About 14% off each close man's pose, 0.1 to 0.24 ms off a frame in this battle
+(about 2% of its median frame); where the posing budget is spent, more men are
+posed in it instead. Main-thread script time only: no GPU time or frame rate
+measured.
+
+Looked at and left: where the rest of the rifle driver's frame goes, as shares
+of it in one run of main with temporary timers inside (they add a little of
+their own): the feet's contacts with the ground 26%, mixing the clips' tables
+23%, holding the rifle 13%, the foot paths on a diagonal 9%, the crouch 8%.
+
+Tried the same day with no clear gain: passing over scenery that is fading in
+until its next step is due (`StructureView._fade_step`; panning over a town, one
+piece in ten is due a step in a frame). Both ways in one battle, switched every
+10 frames, us a fading frame, seeds 3, 5 and 7: 1,003 to 971, 924 to 880, 949 to
+943. Nearly all of a fade's cost is setting its parts' transparency.
+
 ## The haze set on the Environment only where it changed (27 December 2026)
 
 Every frame the atmosphere works the distance fog out afresh (`Atmosphere._apply_haze`,
@@ -5252,46 +5296,37 @@ Looked at in the same runs and left, us a frame:
   text 59, gathering 22 to 32, the bubble's style box 19, measuring 15. Under
   1 bubble on screen on average.
 
-## A rifleman's pose reaches for his bones by number (27 December 2026)
+## The shade under men and vehicles sent only when it changes (28 December 2026)
 
-Most of the soldiers' view time in an AI battle is posing the men near the
-camera, and three quarters of a pose is the rifle driver's frame
-(`RifleDriver.advance`: the clips' tables mixed, the feet planted, the rifle
-held). It looked each bone it needed up by name every time, a name put
-together from "Left" or "Right" and the joint's, a few dozen times a man a
-frame, and measured the shoulders and arms three times over while moving the
-rifle within reach, though they don't move meanwhile. The bones are now found
-by name once, when he's built (`RifleDriver.setup`: hips, spine, thighs, shins,
-feet, toes, arms, hands and the soles' rest heights), the arms measured once,
-and the limbs solved by number (`SkinnedRifleman.solve_limb_at`). The same sums
-in the same order: a man walked, ran, sidestepped and crouched all eight ways,
-turning, and reloaded, 1,152 poses, came out bit for bit the same as on main
-(every bone's global pose and the rifle, hashed). Test: `rifle_bones.gd`.
+Every frame the shade on the ground round men's boots and under hulls
+(`UnitShade`) laid its capsules out into the grid's 256 cells afresh and handed
+the ground's and the roads' materials (and the town's paving, near it) the grid
+and all three arrays again, changed or not. Each set gives the renderer a copy
+and marks the material for it to bring up to date before the frame. Now a frame
+whose capsules are all as they were keeps last frame's cells (the scratch
+arrays are swapped, not copied), and only what changed is sent: the grid when
+the camera moves, the arrays when a capsule does, everything when the materials
+are gathered again. What the shaders hold each frame is the same. Test:
+`unit_shade.gd` (`test_a_frame_that_changes_nothing_keeps_its_cells`).
 
 Main and this in turn, three rounds each, one AI battle (2-core cloud VM, 8 GB,
 Godot 4.8, dummy renderer under a virtual display, 1920x1080, Low, `--aivai
---seed=3 --preset=low --perf-at=20 --perf-ticks=900`), the rifle driver's frame
-timed by temporary lines round it, us a call (how many men are posed a frame
-differs between runs, since posing is held to a time budget):
+--seed=3 --preset=low --perf-at=20 --perf-ticks=900`), the shade's own time
+(`unit_shade`), ms over the 900 frames:
 
-| round | main | this | calls a frame (main / this) |
-| --- | --- | --- | --- |
-| 1 | 230.3 | 197.0 | 7.2 / 7.3 |
-| 2 | 239.1 | 202.5 | 4.8 / 5.7 |
-| 3 | 217.2 | 199.0 | 6.0 / 5.5 |
+| Camera | main | this |
+| --- | --- | --- |
+| held (`--focus=0,0 --zoom=120`) | 36.6, 36.6, 37.2 | 14.0, 14.2, 14.6 |
+| observers' auto-camera | 109.2, 111.3, 90.8 | 96.3, 94.0, 107.6 |
 
-About 14% off each close man's pose, 0.1 to 0.24 ms off a frame in this battle
-(about 2% of its median frame); where the posing budget is spent, more men are
-posed in it instead. Main-thread script time only: no GPU time or frame rate
-measured.
+Held, lower in all three: about 0.025 ms a frame, under 1% of it. With the
+auto-camera nothing clear: the men there are nearly all on the move, so the
+capsules change every frame, and the whole frame varied 9.5 to 12.7 ms between
+runs. Main-thread script time only; the render thread's material updates saved
+weren't measured, and neither was GPU time or frame rate.
 
-Looked at and left: where the rest of the rifle driver's frame goes, as shares
-of it in one run of main with temporary timers inside (they add a little of
-their own): the feet's contacts with the ground 26%, mixing the clips' tables
-23%, holding the rifle 13%, the foot paths on a diagonal 9%, the crouch 8%.
-
-Tried the same day with no clear gain: passing over scenery that is fading in
-until its next step is due (`StructureView._fade_step`; panning over a town, one
-piece in ten is due a step in a frame). Both ways in one battle, switched every
-10 frames, us a fading frame, seeds 3, 5 and 7: 1,003 to 971, 924 to 880, 949 to
-943. Nearly all of a fade's cost is setting its parts' transparency.
+Where the shade's time went on main with the auto-camera, us a frame: laying
+out the cells 34, placing the capsules 23, sending them 28, gathering who is
+near 6. Laying out the cells is mostly the walk over all 256 cells to number
+them; a layout that walks only the cells a capsule reaches is what is left to
+try for a battle on the move.
