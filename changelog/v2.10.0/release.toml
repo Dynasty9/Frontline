@@ -1,0 +1,4 @@
+version = "2.10.0"
+name = "Trench Assault: drop into the battle for the line"
+date = "2026-12-28"
+pull_requests = [1266, 1281, 1290, 1294, 1299, 1300, 1310, 1311, 1315, 1322, 1323, 1327, 1337]

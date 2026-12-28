@@ -99,8 +99,19 @@ var _last_size := PackedVector4Array()
 var _last_box := PackedInt32Array()
 var _last_n := -1
 var _last_total := 0
+## Per cell: how many capsules it holds (nought for every cell between frames,
+## as _fill_cells leaves it), where its run starts, and what _cells holds for
+## it (first * 256 + how many; nought for a cell nobody reaches).
 var _count := PackedInt32Array()
 var _fill := PackedInt32Array()
+var _vals := PackedInt32Array()
+## The cells some capsule reaches this frame, in the order first reached, and
+## last frame's (their entries in _cells go back to nought): a battle has a few
+## dozen men near the camera, reaching a few dozen of the 256 cells, so the
+## layout walks those rather than the whole grid.
+var _touched := PackedInt32Array()
+var _was := PackedInt32Array()
+var _n_was := 0
 ## How many capsules the shaders were given last frame (tests read it).
 var shown := 0
 ## FL_DEBUG_UNIT_SHADE_COST=1: what it costs a frame, every 300 frames.
@@ -124,6 +135,9 @@ func _init() -> void:
 	_last_box.resize(MAX * 4)
 	_count.resize(GRID * GRID)
 	_fill.resize(GRID * GRID)
+	_vals.resize(GRID * GRID)
+	_touched.resize(GRID * GRID)
+	_was.resize(GRID * GRID)
 
 
 ## The materials that draw shade: the ground's, the roads', and (while the
@@ -356,23 +370,52 @@ func _place_capsules(origin: Vector2) -> int:
 ## Each cell's room in the shaders' arrays (_count, _fill, _cells) for `n`
 ## capsules. Returns how many the shaders hold.
 func _lay_out_cells(n: int) -> int:
-	# count each cell's capsules, then lay them out cell by cell
-	_count.fill(0)
+	# count each cell's capsules, noting each cell the first time one reaches it
+	var reached := 0
+	var entries := 0
 	for i in n:
 		for z in range(_u_box[i * 4 + 2], _u_box[i * 4 + 3] + 1):
 			for x in range(_u_box[i * 4], _u_box[i * 4 + 1] + 1):
-				_count[z * GRID + x] += 1
+				var c := z * GRID + x
+				if _count[c] == 0:
+					_touched[reached] = c
+					reached += 1
+				_count[c] += 1
+				entries += 1
+	# Each cell's capsules take one run of the arrays, and a pixel reads only its
+	# own cell's, so the runs can lie in any order. Only when there are more than
+	# the arrays hold does the order say which go without: then it is the cells'
+	# own order, the first cells first, as it always was.
+	var order := _touched
+	if entries > MAX:
+		order = _touched.slice(0, reached)
+		order.sort()
+	for j in _n_was:
+		_vals[_was[j]] = 0
 	var total := 0
-	for c in GRID * GRID:
-		var k := mini(_count[c], PER_CELL)
-		k = mini(k, MAX - total)
+	for j in reached:
+		var c := order[j]
+		var k := mini(mini(_count[c], PER_CELL), MAX - total)
 		_count[c] = k
 		_fill[c] = total
+		_vals[c] = total * 256 + k
 		total += k
-	for c in GRID * GRID / 4:
-		var q := c * 4
-		_cells[c] = Vector4(_fill[q] * 256 + _count[q], _fill[q + 1] * 256 + _count[q + 1], _fill[q + 2] * 256 + _count[q + 2], _fill[q + 3] * 256 + _count[q + 3])
+	# the cells' entries that changed: last frame's cells (now nought) and this frame's
+	for j in _n_was:
+		_put_cells(_was[j] >> 2)
+	for j in reached:
+		_put_cells(_touched[j] >> 2)
+	var was := _was
+	_was = _touched
+	_touched = was
+	_n_was = reached
 	return total
+
+
+## The four cells' entries starting at cell q * 4 into the shaders' array.
+func _put_cells(q: int) -> void:
+	var c := q * 4
+	_cells[q] = Vector4(_vals[c], _vals[c + 1], _vals[c + 2], _vals[c + 3])
 
 
 ## The `n` capsules into their cells' room in the shaders' arrays.

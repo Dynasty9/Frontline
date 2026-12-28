@@ -359,15 +359,7 @@ def bleached(color: np.ndarray, mine: np.ndarray, paint: str) -> None:
 
 def main(name: str, sources: Path, out: Path) -> None:
     made = SETS[name]
-    size = made["picture"]
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.samples = 1
-    scene.cycles.device = "CPU"
-    scene.render.bake.use_pass_direct = False
-    scene.render.bake.use_pass_indirect = False
-    scene.render.bake.use_pass_color = True
     fulls, specs = {}, {}
     for sheet, objects in made["sheets"].items():
         single = {k: v for k, v in objects.items() if "file" in v}
@@ -375,10 +367,21 @@ def main(name: str, sources: Path, out: Path) -> None:
         if len(single) < len(objects):
             fulls.update(taken_apart(sources / f"{sheet}.glb", objects))
         specs.update(objects)
-    lows = {}
     for key, full in fulls.items():
         placed(full, specs[key])
-        lows[key] = lightened(full, key, specs[key])
+    bake_set(name, fulls, specs, made["picture"], out)
+
+
+def bake_set(name: str, fulls: dict, specs: dict, size: int, out: Path) -> None:
+    """The objects, each already where it goes, cut down onto one picture."""
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 1
+    scene.cycles.device = "CPU"
+    scene.render.bake.use_pass_direct = False
+    scene.render.bake.use_pass_indirect = False
+    scene.render.bake.use_pass_color = True
+    lows = {key: lightened(full, key, specs[key]) for key, full in fulls.items()}
     laid_out(lows, specs)
     for low in lows.values():
         material = bpy.data.materials.new(low.name)
