@@ -307,6 +307,15 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 	var nx := maxi(10, int(length / 0.16))
 	var nz := maxi(7, int(depth / 0.15))
 	var ph := rng.randf() * TAU
+	# Seen from above it is no oblong: its corners are rounded off and its foot
+	# runs in and out, or strewn heaps look like tiles dropped on the grass.
+	var bend := func(p: Vector3) -> Vector3:
+		var u := clampf(p.x / (length * 0.5), -1.1, 1.1)
+		var w := clampf(p.z / (depth * 0.5), -1.1, 1.1)
+		var q := Vector2(u * sqrt(1.0 - w * w * 0.42), w * sqrt(1.0 - u * u * 0.42))
+		var way := q.angle()
+		q *= 1.02 + minf(q.length(), 1.0) * (0.09 * sin(way * 2.0 + ph) + 0.08 * sin(way * 3.0 + ph * 2.0) + 0.05 * sin(way * 7.0 + ph * 3.0))
+		return Vector3(q.x * length * 0.5, p.y, q.y * depth * 0.5)
 	var cx := length * 0.15
 	var lumps := PackedFloat32Array()
 	for i in (nx + 1) * (nz + 1):
@@ -331,7 +340,7 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 			x -= signf(x) * absf(lumps[j * (nx + 1) + i]) * 1.2
 		if j == 0 or j == nz:
 			z -= signf(z) * absf(lumps[j * (nx + 1) + i]) * 1.1
-		return Vector3(x, maxf(0.0, maxf(body, crown) + rough), z)
+		return bend.call(Vector3(x, maxf(0.0, maxf(body, crown) + rough), z))
 	# (its surface shaded smooth across the grid, not in facets: dust and
 	# small broken stuff, the concrete photograph's grit, which no slope
 	# draws out into streaks)
@@ -384,16 +393,16 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 			var y := float(top.call(x, z)) + 0.01
 			if roll < 0.55:
 				# (a board burned through, charcoal both faces)
-				k.block(Vector3(rng.randf_range(0.3, 0.9), 0.022, rng.randf_range(0.1, 0.16)), Vector3(x, y + 0.011, z), "charred", Color(0.12, 0.11, 0.1).lerp(Color(0.24, 0.22, 0.2), rng.randf_range(0.0, 0.5)), turn, false)
+				k.block(Vector3(rng.randf_range(0.3, 0.9), 0.022, rng.randf_range(0.1, 0.16)), bend.call(Vector3(x, y + 0.011, z)), "charred", Color(0.12, 0.11, 0.1).lerp(Color(0.24, 0.22, 0.2), rng.randf_range(0.0, 0.5)), turn, false)
 			elif roll < 0.8:
 				# (a stud's charred length)
-				k.block(Vector3(rng.randf_range(0.5, 1.3), 0.095, 0.045), Vector3(x, y + 0.04, z), "charred", Color(0.11, 0.1, 0.09), turn, false)
+				k.block(Vector3(rng.randf_range(0.5, 1.3), 0.095, 0.045), bend.call(Vector3(x, y + 0.04, z)), "charred", Color(0.11, 0.1, 0.09), turn, false)
 			elif roll < 0.92:
 				# (a tile off its roof)
-				k.block(Vector3(0.27, 0.014, 0.19), Vector3(x, y + 0.007, z), "paint", Color(0.5, 0.24, 0.16).darkened(rng.randf_range(0.1, 0.45)), turn, false)
+				k.block(Vector3(0.27, 0.014, 0.19), bend.call(Vector3(x, y + 0.007, z)), "paint", Color(0.5, 0.24, 0.16).darkened(rng.randf_range(0.1, 0.45)), turn, false)
 			else:
 				# (a lump of ash and cinder)
-				k.block(Vector3(0.12, 0.06, 0.1) * s, Vector3(x, y, z), "concrete", Color(0.26, 0.25, 0.24).darkened(rng.randf_range(0.0, 0.3)), turn, false)
+				k.block(Vector3(0.12, 0.06, 0.1) * s, bend.call(Vector3(x, y, z)), "concrete", Color(0.26, 0.25, 0.24).darkened(rng.randf_range(0.0, 0.3)), turn, false)
 			continue
 		if bricky or stony:
 			var turn := Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))
@@ -401,18 +410,18 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 			var y := maxf(float(top.call(x, z)) + rng.randf_range(0.0, 0.05), 0.05 * s)
 			if stony:
 				# (its stones, broken and whole)
-				k.block(Vector3(0.18, 0.09, 0.13) * s, Vector3(x, y, z), "fieldstone_cap", brick.darkened(rng.randf_range(-0.06, 0.2)), turn, false)
+				k.block(Vector3(0.18, 0.09, 0.13) * s, bend.call(Vector3(x, y, z)), "fieldstone_cap", brick.darkened(rng.randf_range(-0.06, 0.2)), turn, false)
 			elif roll < 0.85:
 				# (its own bricks: half ones, whole ones, two still mortared
 				# together)
-				piece(k, Vector3(x, y, z), turn, brick.darkened(rng.randf_range(-0.05, 0.25)), 0 if s < 1.1 else (1 if s < 1.7 else 2))
+				piece(k, bend.call(Vector3(x, y, z)), turn, brick.darkened(rng.randf_range(-0.05, 0.25)), 0 if s < 1.1 else (1 if s < 1.7 else 2))
 			else:
 				# (a crumbling lump of its mortar)
-				lump(k, "block", Vector3(x, y, z), Vector3(0.12, 0.06, 0.1) * s, turn, MORTAR.darkened(rng.randf_range(0.0, 0.2)))
+				lump(k, "block", bend.call(Vector3(x, y, z)), Vector3(0.12, 0.06, 0.1) * s, turn, MORTAR.darkened(rng.randf_range(0.0, 0.2)))
 			continue
 		var col := Color(0.5, 0.29, 0.22) if roll < 0.55 else (Color(0.55, 0.54, 0.5) if roll < 0.85 else Color(0.62, 0.58, 0.5))
 		# (at the heap's foot on the ground, not into it)
-		lump(k, "brick" if roll < 0.55 else "block", Vector3(x, maxf(float(top.call(x, z)) + 0.05, 0.07 * s), z), Vector3(0.2, 0.08, 0.13) * s if roll < 0.55 else Vector3(0.22, 0.13, 0.19) * s,
+		lump(k, "brick" if roll < 0.55 else "block", bend.call(Vector3(x, maxf(float(top.call(x, z)) + 0.05, 0.07 * s), z)), Vector3(0.2, 0.08, 0.13) * s if roll < 0.55 else Vector3(0.22, 0.13, 0.19) * s,
 			Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)), col.darkened(rng.randf_range(0.0, 0.3)).lerp(Color(0.5, 0.48, 0.44), 0.25))
 	# down its slopes and along its foot, all the way round: what rolled down
 	# the heap and stopped against the ground, one lump by the next, so its
@@ -428,9 +437,9 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 		var turn := Vector3(rolled.randf_range(-0.4, 0.4), rolled.randf() * TAU, rolled.randf_range(-0.4, 0.4))
 		var y := maxf(float(top.call(x, z)) + 0.02, 0.045 * s)
 		if rolled.randf() < (0.7 if bricky else 0.3):
-			piece(k, Vector3(x, y, z), turn, (brick if bricky else Color(0.5, 0.29, 0.22)).darkened(rolled.randf_range(0.0, 0.25)), 1 if s < 1.7 else 2)
+			piece(k, bend.call(Vector3(x, y, z)), turn, (brick if bricky else Color(0.5, 0.29, 0.22)).darkened(rolled.randf_range(0.0, 0.25)), 1 if s < 1.7 else 2)
 		else:
-			lump(k, "block", Vector3(x, y, z), Vector3(0.2, 0.12, 0.17) * s, turn, (MORTAR if bricky else Color(0.52, 0.5, 0.45)).darkened(rolled.randf_range(0.0, 0.25)))
+			lump(k, "block", bend.call(Vector3(x, y, z)), Vector3(0.2, 0.12, 0.17) * s, turn, (MORTAR if bricky else Color(0.52, 0.5, 0.45)).darkened(rolled.randf_range(0.0, 0.25)))
 	# great pieces of the wall that came down whole, bedded in the rest: of
 	# its brickwork, or cast concrete with its bars torn out of it
 	for i in rng.randi_range(2, 3) + roundi(length * 1.5) if not burned and not stony else 0:
@@ -438,7 +447,7 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 		var z := rng.randf_range(-depth * 0.3, depth * 0.3)
 		var thing: String = "brickwork" if bricky or rng.randf() < 0.45 else (["concrete", "slab"][rng.randi() % 2])
 		var size: Vector3 = (LUMPS[thing][1] as Vector3) * rng.randf_range(0.5, 1.0)
-		lump(k, thing, Vector3(x, float(top.call(x, z)) + size.y * 0.1, z), size, Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45)),
+		lump(k, thing, bend.call(Vector3(x, float(top.call(x, z)) + size.y * 0.1, z)), size, Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45)),
 			(brick if thing == "brickwork" else Color(0.5, 0.47, 0.42)).darkened(rng.randf_range(0.0, 0.15)), true)
 	# slabs of plaster, still painted on one side (a burned barn has none)
 	for i in rng.randi_range(3, 6) if not burned else 0:
@@ -446,7 +455,7 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 		var z := rng.randf_range(-depth * 0.35, depth * 0.35)
 		# (outside, the render, painted on its face, where the wall had it)
 		var slab: Color = face if face is Color and rng.randf() < 0.5 else Color(0.74, 0.69, 0.6)
-		lump(k, "plaster", Vector3(x, float(top.call(x, z)) + 0.03, z), Vector3(rng.randf_range(0.35, 0.7), rng.randf_range(0.06, 0.12), rng.randf_range(0.25, 0.55)),
+		lump(k, "plaster", bend.call(Vector3(x, float(top.call(x, z)) + 0.03, z)), Vector3(rng.randf_range(0.35, 0.7), rng.randf_range(0.06, 0.12), rng.randf_range(0.25, 0.55)),
 			Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45)), slab.darkened(rng.randf_range(0.0, 0.2)), true)
 	# a joist or two, charred or bare, run up out of the heap
 	# (lying on the heap, one end buried in it and the other resting on it
@@ -454,7 +463,7 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 	for i in rng.randi_range(1, 2):
 		var x := rng.randf_range(-length * 0.3, length * 0.3)
 		var z := rng.randf_range(-depth * 0.2, depth * 0.2)
-		var base := Vector3(x, float(top.call(x, z)) - 0.05, z)
+		var base: Vector3 = bend.call(Vector3(x, float(top.call(x, z)) - 0.05, z))
 		var yaw := rng.randf() * TAU
 		var rise := rng.randf_range(0.25, 0.6)
 		var ln := rng.randf_range(1.1, 1.9)
@@ -468,7 +477,7 @@ static func heap(k: BuildingKit, length: float, depth: float, rng: RandomNumberG
 	for i in rng.randi_range(0, 3) if not burned else 0:
 		var x := rng.randf_range(-length * 0.35, length * 0.35)
 		var z := rng.randf_range(-depth * 0.3, depth * 0.3)
-		var a := Vector3(x, float(top.call(x, z)), z)
+		var a: Vector3 = bend.call(Vector3(x, float(top.call(x, z)), z))
 		var b := a + Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(0.3, 0.55), rng.randf_range(-0.2, 0.2))
 		var c := b + Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(-0.1, 0.15), rng.randf_range(-0.35, 0.35))
 		var rust := Color(0.36, 0.22, 0.14)

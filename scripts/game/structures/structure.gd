@@ -811,6 +811,7 @@ func exit_pos() -> Vector3:
 
 var hit_from := Vector3.INF  # the last blast that reached it (a tree falls away from it)
 var hole_from := Vector3.INF  # the last blast that reached it that could hole masonry
+var swept_from := Vector3.INF  # (host) the nuclear burst that carries its rubble off (StructureRuin.leave_heap)
 var holes := PackedVector3Array()  # its shell holes: a house wall's along it, up it, radius; a roof's x, z, radius
 
 
