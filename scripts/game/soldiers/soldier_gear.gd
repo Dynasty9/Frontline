@@ -7,7 +7,7 @@ extends RefCounted
 ## (outfit) that hang on his bones as his uniform does. How he's dressed
 ## changes nothing about how he fights.
 ##
-## The items are made by tools/generated/bake_gear.py and pack_gear.gd (which
+## The items come from tools/generated/bake_gear.py and pack_gear.gd (which
 ## says where each sits on him). An outfit is one mesh and one draw, made once
 ## for all the men dressed alike.
 
