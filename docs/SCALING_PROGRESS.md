@@ -5204,3 +5204,39 @@ the atmosphere's frame (the haze was about 270 of its 500 to 630; cloud shadows
 33, wetness 34, the render passes 29, ground detail 70), the HUD 742, the camera
 628 (the pointer's position, already tried), the overlay's symbols 444, distant
 soldiers 422, the minimap 322.
+
+## The near men's rifle poses run natively (28 December 2026)
+
+A man drawn close up is posed from captured clips: they're mixed for his speed
+and stance, his boots planted, his hands put on his rifle. That was some 200
+calls a man between GDScript and his `Skeleton3D`. `ManPose`
+(`native/src/man_pose.rs`) now works the whole pose out away from the skeleton,
+which is given it once, bone by bone. `rifle_animation_controller.gd` still
+decides what he is doing: which clips, their weights, reloads, jumps.
+
+- `PoseClip` holds a clip's poses, 30 a second, once for every man who wears the
+  model. The prone clips are held too now (they were played by an
+  `AnimationPlayer` for each man): 1.2 MB and about 45 ms, behind the loading
+  screen, for the first man made.
+- While a pose is being worked out, `SkinnedRifleman.working` is set, and its
+  `joint`, `set_world` and hit and recoil layers act on the pose, not the skeleton.
+- The skeleton is given its bones from the script: the same calls made from the
+  extension (`Object.call`) took five times as long.
+
+One man, in a 480 + 20 battle seen from close up, 4-core cloud machine, stand-in
+renderer, microseconds a pose: standing, walking or crouched 351 -> 118, prone
+137 -> 72. The frame's posing time (`POSE_BUDGET_US`, 3 ms) was always spent and
+still is there, so what is saved goes on posing men more often: 13 a frame
+before, 21 now (two runs of each, in turn: 13.1 to 13.5 against 21.1 to 21.8).
+With few men near (24 men, no vehicles) the frame keeps it: 0.64 -> 0.36 ms a frame
+to pose the same 2.5 men, again two runs of each.
+
+Against the old script, side by side through 3,600 standing and 3,000 prone
+poses on sloping ground (turns, stance changes, reloads, jumps, throws, hits,
+recoil): joints within 0.7 mm standing; prone, within 0.2 mm but for the fingers,
+which are up to 4.7 mm off for an instant where a clip's keys fall between the
+table's.
+
+Still script: the poses made up in code (`pose_procedural`, about 110 us), the
+coded figure under every man (`SoldierModel.pose` and `_apply`, about 50 us, also
+worked out for men posed from clips), and activities.
