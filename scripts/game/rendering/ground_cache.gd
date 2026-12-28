@@ -10,7 +10,7 @@ extends Node3D
 ## wrapping round, so as the camera moves only the tiles it moves onto are
 ## baked again, a few a frame. The ground's shader reads the rings where they
 ## have it, and works it out as before where they don't: nearer than NEAR,
-## past the last ring, on steep faces and along the water's edge, and wherever
+## past the last ring, along the water's edge, and wherever
 ## a tile hasn't been baked yet. What changes from frame to frame (the shade
 ## of men and vehicles standing there, the haze, the rain's rings, the wet
 ## lights) is never baked.
@@ -150,7 +150,7 @@ static func bake_source(src: String) -> String:
 	var out := src.substr(0, at) + "render_mode unshaded, cull_disabled, shadows_disabled;\n#define GROUND_BAKE\n" + src.substr(eol + 1)
 	# (measuring, FL_GC_STEEP: the steepest slope, rise over run, the cache keeps)
 	if OS.has_environment("FL_GC_STEEP"):
-		out = out.replace("const float GROUND_CACHE_STEEP = 0.7;", "const float GROUND_CACHE_STEEP = %s;" % float(OS.get_environment("FL_GC_STEEP")))
+		out = out.replace("const float GROUND_CACHE_STEEP = 9.0;", "const float GROUND_CACHE_STEEP = %s;" % float(OS.get_environment("FL_GC_STEEP")))
 	return out
 
 
