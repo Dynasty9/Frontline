@@ -229,18 +229,9 @@ static func morale_tick(q: Squad, dt: float) -> void:
 	if alive.is_empty():
 		return
 	var supp := 0.0
-	var dug := 0
-	var nerve := 0.0
-	var disc := 0.0
-	for m in alive:
+	for m: Soldier in alive:
 		supp += m.body.suppression
-		if m._gy < -0.6 or (m.at_cover and m.cover_mat >= Cover.HARD):
-			dug += 1
-		nerve += m.nerve - m.strain * 0.8  # (Soldier.nerve_now)
-		disc += m.disc
 	supp /= alive.size()
-	nerve /= alive.size()
-	disc /= alive.size()
 	var contact := q.in_combat()
 	var drain := 0.0
 	if supp > 30.0:
@@ -251,10 +242,16 @@ static func morale_tick(q: Squad, dt: float) -> void:
 	var led: bool = is_instance_valid(ld) and not ld.gone and ld.life == Soldier.Life.ALIVE
 	if not led:
 		drain += 0.2
-	if dug * 2 >= alive.size():
-		drain *= 0.5
-	elif q.plan != null and q.plan.support_set:
-		drain *= 0.7  # going in under covering fire: the guns on their side steady them
+	# How the men are placed and what they're made of only temper a drain or
+	# a recovery: a steady squad with neither (most squads, most of the time)
+	# is spared going over them again.
+	var men: Array = []
+	if drain > 0.0:
+		men = _men_state(alive)
+		if int(men[0]) * 2 >= alive.size():
+			drain *= 0.5
+		elif q.plan != null and q.plan.support_set:
+			drain *= 0.7  # going in under covering fire: the guns on their side steady them
 	# Friends about it matter in contact (alone, it frays) and to coming back
 	# (below its usual morale). A squad out of contact and steady needs
 	# neither, and most squads most of the time are that: the look round
@@ -266,13 +263,18 @@ static func morale_tick(q: Squad, dt: float) -> void:
 			drain += 0.15
 	# what the men are made of: steady men take the strain better, drilled
 	# men pull themselves together sooner
-	drain *= clampf(1.0 - 0.3 * nerve, 0.6, 1.5)
-	drain *= Veterancy.drain_mult(q.vet)  # it's been here before
+	if drain > 0.0:
+		if men.is_empty():
+			men = _men_state(alive)
+		drain *= clampf(1.0 - 0.3 * float(men[1]), 0.6, 1.5)
+		drain *= Veterancy.drain_mult(q.vet)  # it's been here before
 	var b := base_morale(q)
 	var m2 := q.morale - drain * dt
 	if m2 < b:
 		if friends < 0:
 			friends = _friends_near(q, 45.0)
+		if men.is_empty():
+			men = _men_state(alive)
 		var rec := 0.0
 		if not contact:
 			rec = 1.4 + (0.8 if _near_fob(q, 45.0) else 0.0)
@@ -281,11 +283,25 @@ static func morale_tick(q: Squad, dt: float) -> void:
 		if led:
 			rec *= 1.25
 		rec += 0.2 * mini(friends, 3)
-		rec *= clampf(1.0 + 0.25 * disc, 0.7, 1.4)
+		rec *= clampf(1.0 + 0.25 * float(men[2]), 0.7, 1.4)
 		m2 = minf(b, m2 + rec * dt)
 	elif not contact:
 		m2 = maxf(b, m2 - 0.15 * dt)  # the elation of a won fight wears off
 	q.morale = clampf(m2, 0.0, 100.0)
+
+
+## For morale_tick: how many of the men are dug in or behind something solid,
+## and their mean nerve (Soldier.nerve_now) and discipline.
+static func _men_state(alive: Array[Soldier]) -> Array:
+	var dug := 0
+	var nerve := 0.0
+	var disc := 0.0
+	for m: Soldier in alive:
+		if m._gy < -0.6 or (m.at_cover and m.cover_mat >= Cover.HARD):
+			dug += 1
+		nerve += m.nerve - m.strain * 0.8
+		disc += m.disc
+	return [dug, nerve / alive.size(), disc / alive.size()]
 
 
 ## A man of the squad hit: wounded hurts, killed hurts more, the leader most.

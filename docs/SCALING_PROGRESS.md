@@ -5514,3 +5514,28 @@ in a battle this computer runs (`soldiers`, about 9, in `soldier.gd` and
 `soldier_view_batch.gd`, changed by an open pull request), the overlay's
 symbols 0.8 to 1.7, speech 0.65 and labels 0.6 (`hud_overlay.gd`, changed by an
 open pull request), distant soldiers 0.7.
+
+## A quiet squad's morale check reads only its men's suppression (28 December 2026)
+
+Twice a second each squad's morale check (`SquadBrain.morale_tick`) went over
+its men for five things: suppression, whether each is dug in or behind
+something solid, nerve, strain and discipline. All but the suppression only
+temper a drain or a recovery, and a squad out of the fight at its usual morale
+(most squads, most of the time) has neither. It now sums the suppression, and
+goes over the men for the rest (`_men_state`) only when its morale is draining
+or below its usual, with the same sums in the same order. Battles play the
+same: `python3 tools/same_battle.py` against main, 9 of 9 battles identical
+(attack, breach, tank, tactics, trenches, stress, march, hills, AI battle).
+
+Main and this in turn (2-core cloud VM, 8 GB, Godot 4.8 headless,
+`python3 tools/perf_ab.py --base origin/main --mode idle --rounds 6 --system
+squads`), the squads' time, ms a tick:
+
+| | main | this |
+| --- | --- | --- |
+| squads (median ± typical deviation) | 0.78 ±0.03 | 0.71 ±0.04 |
+
+0.09 ms (11 %) less, faster in 6 of 6 rounds. The profile (combat stress,
+profiler on) also showed `Squad._report_at` 0.34 ms own a tick (88 calls) and
+`Squad.threat_points` 0.19 (17 calls) in `squad.gd`, each a few microseconds a
+call; left.
