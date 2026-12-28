@@ -51,6 +51,10 @@ var _batch_jobs := {}
 ## few have come and nothing more of it waits to be built.
 var _late_blocks := {}  # draw cell -> how many later blocks it has had
 const LATE_MIN := 3
+## Pieces of blocks shown whose own meshes are still to be hidden, [eid,
+## member] each, from _unhidden_at on (see _finish_batch).
+var _unhidden: Array = []
+var _unhidden_at := 0
 
 
 class BatchJob:
@@ -869,6 +873,8 @@ func _requeue_settled() -> void:
 ## gets on): the blocks begun first, then new ones.
 func merge_ready_blocks() -> void:
 	var started := Time.get_ticks_usec()
+	if _unhidden_at < _unhidden.size():
+		_hide_merged(started)
 	for cell: Variant in _batch_jobs.keys():
 		if Time.get_ticks_usec() - started > _batch_budget():
 			return
@@ -1004,7 +1010,7 @@ func _step_batch(job: BatchJob, started: int) -> void:
 	if started >= 0 and (busy or Time.get_ticks_usec() - started > SHOW_FRESH_US):
 		return
 	_batch_jobs.erase(job.cell)
-	_finish_batch(job)
+	_finish_batch(job, started < 0)
 
 
 ## Whether this frame's time for merging, begun at `started`, is spent (never,
@@ -1193,8 +1199,15 @@ func _plan_shadows(job: BatchJob) -> void:
 		job.shadows.append(chunk)
 
 
-## The block finished: its meshes shown and its pieces' own hidden.
-func _finish_batch(job: BatchJob) -> void:
+## The block finished: its meshes shown, and its pieces' own hidden (`now`),
+## or put in line to be (_hide_merged).
+##
+## Hiding a town block's pieces is a thousand and more meshes, each told it's
+## hidden: 3 to 8 ms in the one frame, the largest single step of a merge. The
+## block shown first and its pieces hidden over the next frames draws them
+## twice meanwhile, the same triangles in the same place, so nothing looks
+## different; the other way round would leave a hole.
+func _finish_batch(job: BatchJob, now := true) -> void:
 	var cell: Variant = job.cell
 	var members := job.members
 	var holder := job.holder
@@ -1206,8 +1219,9 @@ func _finish_batch(job: BatchJob) -> void:
 					var at: Array = job.shadow_at[span[0]]
 					extra.append([at[0], int(at[1]) + int(span[1]), span[2]])
 			members[id]["proxy_ranges"] = extra
-	for mesh: MeshInstance3D in job.meshes:
-		mesh.visible = false
+	if now:
+		for mesh: MeshInstance3D in job.meshes:
+			mesh.visible = false
 	holder.visible = true
 	_draw_batches[cell] = {"node": holder, "meshes": job.meshes, "members": members}
 	for id: Variant in members:
@@ -1217,6 +1231,26 @@ func _finish_batch(job: BatchJob) -> void:
 		member.ranges.append_array(member.get("proxy_ranges", []))
 		member.erase("proxy_ranges")
 		_draw_members[id] = member
+		if not now:
+			_unhidden.append([id, member])
+
+
+## The pieces of shown blocks hidden, one after another while this frame's
+## merging time (from `started`) lasts, one piece at least. A piece taken out
+## of its block meanwhile (unbatch) is skipped: it's shown again on its own.
+func _hide_merged(started: int) -> void:
+	while _unhidden_at < _unhidden.size():
+		var entry: Array = _unhidden[_unhidden_at]
+		_unhidden_at += 1
+		if is_same(_draw_members.get(entry[0]), entry[1]):
+			for mesh: Variant in (entry[1] as Dictionary).meshes:
+				if is_instance_valid(mesh):
+					(mesh as MeshInstance3D).visible = false
+		if _out_of_time(started):
+			break
+	if _unhidden_at >= _unhidden.size():
+		_unhidden.clear()
+		_unhidden_at = 0
 
 
 ## Remove only the changed object's triangles; the rest of the block stays batched.

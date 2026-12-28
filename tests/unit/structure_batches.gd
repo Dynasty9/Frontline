@@ -317,7 +317,37 @@ func test_a_block_is_merged_a_step_a_frame_and_shown_in_a_frame_of_its_own() -> 
 	check(not view._draw_batches.has(Vector2i.ZERO), "nor in a frame that has no time for it")
 	view._step_batch(job, Time.get_ticks_usec())
 	check(view._draw_batches.has(Vector2i.ZERO) and view._draw_members.size() == 2, "it's shown in a frame of its own")
-	check(not a.model.get_child(0).visible and not b.model.get_child(0).visible, "and its pieces draw through it")
+	check(a.model.get_child(0).visible and b.model.get_child(0).visible, "its pieces' own meshes are hidden in the frames after, not that one")
+	view.merge_ready_blocks()
+	check(not a.model.get_child(0).visible and not b.model.get_child(0).visible, "and then its pieces draw through it")
+	w.free()
+
+
+## A piece taken out of its block before its own meshes were hidden keeps
+## them shown; the rest of the block's are hidden.
+func test_a_piece_leaving_before_it_is_hidden_stays_shown() -> void:
+	var w := World.new()
+	var view := StructureView.new()
+	view.world = w
+	w.structure_view = view
+	w.add_child(view)
+	var a := wall(w, 1, Vector3(2, 0, 3))
+	var b := wall(w, 2, Vector3(5, 0, 3))
+	var c := wall(w, 3, Vector3(8, 0, 3))
+	for st: Structure in [a, b, c]:
+		view._queue_draw_batch(st)
+	var job := view._begin_batch(Vector2i.ZERO)
+	for frame in 5000:
+		view._step_batch(job, Time.get_ticks_usec())
+		if view._draw_batches.has(Vector2i.ZERO):
+			break
+		OS.delay_msec(1)
+	check(view._draw_members.size() == 3 and view._unhidden.size() == 3, "the block is shown, its pieces still to hide")
+	view.unbatch(a)
+	view.merge_ready_blocks()
+	check(a.model.get_child(0).visible, "the piece that left draws itself")
+	check(not b.model.get_child(0).visible and not c.model.get_child(0).visible, "the others draw through the block")
+	check(view._unhidden.is_empty(), "nothing is left to hide")
 	w.free()
 
 
@@ -347,6 +377,7 @@ func test_late_pieces_merge_into_a_further_block() -> void:
 			break
 		await get_tree().process_frame
 	assert(view._draw_batches.has(key) and view._draw_members.size() == 5, "Latecomers merge into a further block of the cell")
+	view.merge_ready_blocks()  # (its pieces are hidden in the frame after)
 	for st in late:
 		assert(not st.model.get_child(0).visible, "A merged latecomer does not draw twice")
 	view.unbatch(late[0])
@@ -391,6 +422,7 @@ func test_changed_pieces_merge_again_once_they_settle() -> void:
 			break
 		await get_tree().process_frame
 	assert(view._draw_batches.has(key) and view._draw_members.size() == 5, "Settled pieces merge into a further block of their cell")
+	view.merge_ready_blocks()  # (its pieces are hidden in the frame after)
 	for st in walls:
 		assert(not st.model.get_child(0).visible, "A merged piece does not draw twice")
 	w.free()
