@@ -5739,3 +5739,43 @@ Note for runs on this machine: the hitch guard's battle starts a host
 Three such hosts held 3.6 GB here and made the next battles run out of memory;
 `pkill -f managed-server` after each run. No code change. Rendered spikes were
 not measured: no reference PC was reachable from this run.
+
+### The AI battle's worst routing ticks are mostly the measurement (main at 1a6c959, 28 Dec)
+
+An earlier run (main at 301d422, notes in the pull request only) put the AI
+battle's worst ticks, 32 to 40 ms at 3236.6 s, in `Nav.take_paths`: the main
+thread waiting in the planner's `finish` for routes sent at the end of the tick
+before, then waiting again in the "at once" round for one more.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built with
+the installed cargo. `--aivai --map-size=2048 --seed=3 --perf-at=5
+--perf-details`, `--fixed-fps 30`, temporary timers round the two waits (not
+committed), printed when over 4 ms:
+
+| run | battle time | worst tick | ticks over 16.7 / 20 / 33 ms | waits at the tick's start over 4 / 10 ms | "at once" waits over 4 ms |
+| --- | --- | --- | --- | --- | --- |
+| as CI and earlier runs measure | 2,000 s | 23.9 ms at 1903.5 s (pathing 21.7) | 3 / 1 / 0 | 16 / 3 (worst 14.1) | 7 (worst 7.5) |
+| a 25 ms pause after each tick that sent routes | 1,920 s | (the pause itself counts) | | 1 / 0 (4.3) | 5 (worst 7.7) |
+
+The 23.9 ms tick was 14.1 ms waiting for 5 routes sent the tick before plus
+7.5 ms in the "at once" round for one 2 km route. With `--fixed-fps` the next
+tick starts the moment the last one ends, so the planner's threads get no time
+between ticks, which a game played at 30 ticks a second gives them (about 30 ms
+less the tick and the frame). With that time given back (the temporary pause,
+which changes nothing in the battle), the wait at the start of a tick all but
+goes. What a player can still get is the "at once" round: one long route
+searched while the tick waits, 4 to 7.7 ms here, so ticks of about 12 ms at
+worst, none over 16.7 ms.
+
+So `--fixed-fps` battles overstate routing stalls; judge them by the "at once"
+round's wait. Ways to cut that one were thought through, not tried: keeping a
+route asked for by a side with no player out of the round changes when AI men
+set off (one tick later), and taking the round's answers later in the same tick
+would have the planner's threads read the hierarchy while `update_hier` repairs
+it. No code change. Rendered spikes were not measured: no reference PC was
+reachable from this run.
+
+Also seen again: every `--aivai` run on main prints thousands of `SCRIPT
+ERROR`s for a freed target (2,811 in `Soldier._target_valid`, 736 from
+`Soldier._scan_work` into `Combat.search`), so such a run exits `TESTRUN
+failed`.
