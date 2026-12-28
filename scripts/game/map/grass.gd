@@ -96,11 +96,15 @@ func _ready() -> void:
 	mat = ShaderMaterial.new()
 	# (the clouds' shade, CloudShadow.FOLD: in the albedo with Cloud shadows off)
 	var probes := 0 if _cost_parts.has("noprobes") else CloudShadow.PROBES_VERTEX | (CloudShadow.PROBES_MAP if _light_map() else 0)
-	mat.shader = CloudShadow.make(MapDims.shader(_cost_defines() + GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | probes)
+	# (FL_NO_GRASS_GROUND=1: blades read the scar, trench and height maps
+	# themselves, as before GrassLight's ground map, to compare)
+	var ground_map := "#define GRASS_GROUND_MAP\n" if probes & CloudShadow.PROBES_MAP and not OS.has_environment("FL_NO_GRASS_GROUND") else ""
+	mat.shader = CloudShadow.make(MapDims.shader(_cost_defines() + ground_map + GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | probes)
 	if _light_map() and atmo != null and atmo.world != null:
 		var gl := GrassLight.new()
 		gl.name = "GrassLight"
 		gl.world = atmo.world
+		gl.source = mat
 		add_child(gl)
 	mat.set_shader_parameter("scar", scar_tex)
 	# (the country's own grass: a fen's lush and dark, the steppe's gone to gold)
@@ -1877,10 +1881,33 @@ void vertex() {
 		// it would be a lath, so there it thins to a stem. Grass has no UV2.)
 		VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(8.0, 50.0, distance(o, CAMERA_POSITION_WORLD)));
 		// shell holes and blast scars flatten and scorch the grass
+		vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
+		// what the ground under the clump says: its scars, whether a trench has
+		// cut it, its height as shells have dug it. The same for every corner of
+		// the clump, so read off the map GrassLight draws round the camera (one
+		// read, not seven) where it reaches
 #ifdef COST_NOTEX
 		vec4 marks = vec4(0.0);
+		float here = 0.0;
+		float trenched = 0.0;
 #else
-		vec4 marks = terrain_texel(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
+		vec4 marks;
+		float here;
+		float trenched;
+#ifdef GRASS_GROUND_MAP
+		vec2 gg = (o.xz - grass_light_rect.xy) / max(grass_light_rect.z, 1.0);
+		if (grass_light_rect.w > 0.5 && all(greaterThan(gg, vec2(0.002))) && all(lessThan(gg, vec2(0.998)))) {
+			vec4 gc = textureLod(grass_light_c, gg, 0.0);
+			marks = vec4(gc.rgb, 0.0);
+			here = gc.a;
+			trenched = textureLod(grass_light_b, gg, 0.0).b;
+		} else
+#endif
+		{
+			marks = terrain_texel(scar, at);
+			here = terrain_height(deform_tex, at);
+			trenched = trench_disturbed(trench_mask, at, 0.85 / __MAP_SIZE__);
+		}
 #endif
 		float burnt = marks.r;
 		float thawed = marks.g;
@@ -1891,19 +1918,11 @@ void vertex() {
 		VERTEX *= 1.0 - smoothstep(grass_reach - 30.0, grass_reach - 6.0, far);
 		float edge = smoothstep(grass_reach - 60.0, grass_reach - 6.0, far);
 		// nothing grows in a trench
-#ifndef COST_NOTEX
-		if (trench_disturbed(trench_mask, (o.xz + __MAP_HALF__) / __MAP_SIZE__, 0.85 / __MAP_SIZE__) > 0.1) {
+		if (trenched > 0.1) {
 			VERTEX *= 0.0;
 		}
-#endif
 		VERTEX.y *= 1.0 - burnt * 0.85;
 		VERTEX.xz *= 1.0 + burnt * 0.4;
-		vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
-#ifdef COST_NOTEX
-		float here = 0.0;
-#else
-		float here = terrain_height(deform_tex, at);
-#endif
 		// snow buries the blades and weighs the rest down: all but buried where
 		// it lies deep, standing out of it in clumps where it's thin (by the
 		// ground's own rule, SnowLie, so they stand where the ground shows)
