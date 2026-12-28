@@ -1,5 +1,5 @@
 extends UnitTest
-## The box round each group of distant men (SoldierViewBatch._fit). The renderer
+## The box round each group of distant men (SoldierDraw). The renderer
 ## culls the group by it and takes its level of detail from its nearest point,
 ## so it must hold every man, on a hill too, and be no larger than it need be.
 
@@ -55,7 +55,9 @@ func _man(pos: Vector3, yaw := 0.0, posture := Soldier.Post.STAND) -> Soldier:
 func _boxes() -> Array[AABB]:
 	batch._process(0.0)
 	var out: Array[AABB] = []
-	for group: SoldierViewBatch.DrawGroup in batch._active:
+	for group: SoldierViewBatch.DrawGroup in batch.groups.values():
+		if group.count == 0:
+			continue
 		var room := group.box.grow(0.001)
 		for i in group.count:
 			var o := i * 12
@@ -98,7 +100,7 @@ func test_a_group_casts_its_shadow_through_a_lighter_twin() -> void:
 	_man(Vector3(30, 2, 30))
 	_man(Vector3(34, 2, 30))
 	_boxes()
-	var group: SoldierViewBatch.DrawGroup = batch._active[0]
+	var group: SoldierViewBatch.DrawGroup = batch.groups.values()[0]
 	var twins := group.node.get_children()
 	eq(twins.size(), 1, "one twin")
 	var twin: MultiMeshInstance3D = twins[0]

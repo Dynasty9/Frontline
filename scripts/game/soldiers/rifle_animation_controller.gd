@@ -17,87 +17,68 @@ const CROUCH_DIRECTIONS := ["forward", "forward_right", "right", "backward_right
 var has_crouch_pack := false
 var crouch_phase := 0.0
 var crouch_direction := 0.0
-var crouch_blends: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var crouch_blends := PackedFloat64Array([1, 0, 0, 0, 0, 0, 0, 0])
 var crouch_strides: Array[float] = []
 var crouch_offsets: Array[float] = []
 const LOCOMOTION := ["rifle_aiming_idle", "walking", "rifle_run", "walking_backwards", "run_backwards", "strafe_left", "strafe_right"]
 static var foot_path_cache := {}
 var foot_paths := {}
-# A clip's bone poses sampled once per character model (Baked), so a man's
+# A clip's bone poses sampled once per character model (PoseClip), so a man's
 # pose is a few table reads and blends. Seeking the AnimationPlayer (and an
 # AnimationTree for blends) for every clip he mixed cost some 2 ms a man, and
 # a battle poses a dozen men a frame.
-static var _bakes := {}  # model asset -> {clip: Baked}
+static var _bakes := {}  # model asset -> {clip: PoseClip}
 static var _setups := {}  # model asset -> what setup() measures by seeking clips
-var _clips := {}  # clip -> Baked, this man's shortcut into _bakes
-# A mix of clips is built as the AnimationTree mixed them: each clip's offset
-# from the bind pose, by its share of the weight (rotations one after another).
-var _rest_pos := PackedVector3Array()
-var _rest_rot: Array[Quaternion] = []
-var _rest_inv: Array[Quaternion] = []
-var _mix_pos := PackedVector3Array()
-var _mix_rot: Array[Quaternion] = []
-var blend_weights: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+const CLIP_FPS := 30.0  # the captures' own rate
+var _clips := {}  # clip -> PoseClip, this man's shortcut into _bakes
+# His pose is worked out here (ManPose, native) and given to his skeleton once
+# it's whole: the clips mixed, his boots planted, his hands on the rifle.
+var _pose := ManPose.new()
+var blend_weights := PackedFloat64Array([1, 0, 0, 0, 0, 0, 0])
 var actor: SkinnedRifleman
 var phase := 0.0
 var elapsed := 0.0
 var crouch_weight := 0.0
 var stance_crouched := false
 var stance_clock := 10.0
-var stance_from: Array[Transform3D] = []
 var crouch_drop := 0.0
 var _crouch_phase := INF
 var _crouch_transform := Transform3D.IDENTITY
-var _crouch_poses: Array[Transform3D] = []
 var action := ""
 var action_time := 0.0
 var action_weight := 0.0
 var state := "Idle"
-var poses: Array[Transform3D] = []
 var upper: Array[bool] = []
 var phase_offsets := {}
 var stride_lengths := {}
 var blend_velocity := Vector3.ZERO
 var diagonal_weight := 0.0
-var pelvis_drop := 0.0
-var contact_weights := [0.0, 0.0]
-var slope_normals := [Vector3.UP, Vector3.UP]
 var socket := Transform3D.IDENTITY
 var support_grip := Transform3D.IDENTITY
 var jump_count := 0
 var jump_launch_speed := 0.0
 var jump_landing_time := -1.0
 var reload_count := 0
-var max_contact_change := 0.0
-var worst_contact_time := 0.0
-var contact_offsets := [Vector3.ZERO, Vector3.ZERO]
-var contacts_sampled := false
-var previous_support: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-var previous_corrections := [Vector3.ZERO, Vector3.ZERO]
-var plant_yaw := [0.0, 0.0]
-var pivot_foot := -1
-var pivot_time := 0.0
-var pivot_from := Vector3.ZERO
-var plant_ready := [true, true]
-var plant_weights := [0.0, 0.0]
+## The most a foot's correction has changed from one pose to the next.
+var max_contact_change: float:
+	get: return _pose.most_change()
+	set(change): _pose.set_most_change(change)
+## The boot he is moving round as he turns on the spot (0 the left), or -1.
+var pivot_foot: int:
+	get: return _pose.pivot()
+## Whether each boot may be planted when it next comes down, and how firmly
+## each is held where it was.
+var plant_ready: Array[bool]:
+	get: return _pose.ready()
+var plant_weights: Array:
+	get: return Array(_pose.planted())
+	set(weights): _pose.set_planted(PackedFloat64Array(weights))
 
 func setup(character: SkinnedRifleman) -> void:
 	actor = character
-	poses.resize(actor.skeleton.get_bone_count())
-	_crouch_poses.resize(poses.size())
-	_rest_pos.resize(poses.size())
-	_rest_rot.resize(poses.size())
-	_rest_inv.resize(poses.size())
-	_mix_pos.resize(poses.size())
-	_mix_rot.resize(poses.size())
-	for i in poses.size():
-		var rest := actor.skeleton.get_bone_rest(i)
-		_rest_pos[i] = rest.origin
-		_rest_rot[i] = rest.basis.get_rotation_quaternion()
-		_rest_inv[i] = _rest_rot[i].inverse()
-
-	upper.resize(poses.size())
-	for i in poses.size():
+	_pose.setup(actor.skeleton, actor.bones, actor.target_rest)
+	upper.resize(actor.skeleton.get_bone_count())
+	for i in upper.size():
 		var parent := i
 		while parent >= 0:
 			if parent == int(actor.bones["Spine"]): upper[i] = true
@@ -155,11 +136,13 @@ func setup(character: SkinnedRifleman) -> void:
 		_setups[actor.model_asset] = {"grip": support_grip, "phases": phase_offsets, "crouch": crouch_offsets}
 		# (the first man's tables for what anyone might do next, behind the
 		# loading screen, rather than a hitch the first time someone stands,
-		# walks, runs or sidesteps up close, crouches or reloads)
+		# walks, runs or sidesteps up close, crouches, lies down or reloads)
 		var common: Array[String] = [PACK + "reloading", "mixamo_activities__Rifle_Stand_To_Kneel", "mixamo_activities__Rifle_Kneel_To_Stand"]
 		for clip: String in LOCOMOTION: common.append(PACK + clip)
 		if has_crouch_pack:
 			for direction: Variant in CROUCH_DIRECTIONS: common.append(CROUCH_PACK + direction)
+		for motion: String in PRONE_MOTIONS: common.append(PRONE_PACK + motion)
+		common.append_array([PRONE_PACK + "Crouch_To_Prone", PRONE_PACK + "Prone_To_Crouch_Transition"])
 		for clip in common:
 			if actor.native_clips.has_animation(clip): _clip(clip)
 	else:
@@ -178,41 +161,17 @@ func setup(character: SkinnedRifleman) -> void:
 			paths[clip] = points
 		foot_path_cache[actor.model_asset] = paths
 	foot_paths = foot_path_cache[actor.model_asset]
+	for clip: String in LOCOMOTION:
+		_pose.add_gait(_clip(PACK + clip), float(phase_offsets.get(clip, 0.0)), foot_paths[clip])
+	if has_crouch_pack:
+		for i in CROUCH_DIRECTIONS.size():
+			_pose.add_crouch(_clip(CROUCH_PACK + CROUCH_DIRECTIONS[i]), crouch_offsets[i])
 	_sample("rifle_aiming_idle", 0.0)
 
 func _blend_foot_paths() -> void:
 	# Fully crouched legs replace this standing pose below.
-	if crouch_weight == 1.0: return
-	var weight := diagonal_weight
-	if weight == 0.0: return
-	var goals: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
-	for i in LOCOMOTION.size():
-		if blend_weights[i] <= 0.0001: continue
-		var clip: String = LOCOMOTION[i]
-		var cycle := fposmod(phase + float(phase_offsets.get(clip, 0.0)), 1.0)
-		if i == 0: cycle = fposmod(elapsed / actor.native_clips.get_animation(PACK + clip).length, 1.0)
-		var sample := cycle * 64.0
-		var frame := int(sample)
-		var points: PackedVector3Array = foot_paths[clip]
-		for joint_index in 4:
-			var point := points[frame * 4 + joint_index].lerp(points[((frame + 1) % 64) * 4 + joint_index], sample - frame)
-			if i != 0: point = point.lerp(points[joint_index], smoothstep(0.9, 1.0, cycle))
-			goals[joint_index] += point * blend_weights[i]
-	for i in poses.size(): actor.skeleton.set_bone_pose(i, poses[i])
-	# Blended joint rotations can collapse a diagonal swing toward the floor.
-	for side in 2:
-		var prefix := "Left" if side == 0 else "Right"
-		var ankle := actor.joint(prefix + "Foot")
-		var toe_direction := actor.joint(prefix + "ToeBase").origin - ankle.origin
-		var pole := actor.joint(prefix + "Leg").origin - actor.joint(prefix + "UpLeg").origin
-		actor.solve_limb(prefix + "UpLeg", prefix + "Leg", prefix + "Foot", ankle.origin.lerp(actor.to_global(goals[side]), weight), pole)
-		var foot := actor.joint(prefix + "Foot")
-		var turn := Quaternion(toe_direction.normalized(), (actor.global_basis * (goals[side + 2] - goals[side])).normalized())
-		foot.basis = Basis(Quaternion.IDENTITY.slerp(turn, weight)) * ankle.basis
-		actor.set_world(int(actor.bones[prefix + "Foot"]), foot)
-		for suffix: String in ["UpLeg", "Leg", "Foot"]:
-			var index: int = actor.bones[prefix + suffix]
-			poses[index] = actor.skeleton.get_bone_pose(index)
+	if crouch_weight == 1.0 or diagonal_weight == 0.0: return
+	_pose.follow_paths(blend_weights, phase, elapsed, diagonal_weight)
 
 func request_action(next: String) -> bool:
 	if actor.dead or action != "": return false
@@ -245,119 +204,36 @@ func reset() -> void:
 	diagonal_weight = 0.0
 	crouch_weight = 0.0
 	crouch_drop = 0.0
-	pelvis_drop = 0.0
-	contacts_sampled = false
-	pivot_foot = -1
-	contact_offsets = [Vector3.ZERO, Vector3.ZERO]
-	contact_weights = [0.0, 0.0]
-	slope_normals = [Vector3.UP, Vector3.UP]
+	_pose.lift_feet(true)
 	for foot: Variant in actor.feet: foot.locked = false
-	plant_ready = [true, true]
-	plant_weights = [0.0, 0.0]
 
 func _sample(clip: String, seconds: float) -> void:
 	actor.play_native(PACK + clip)
 	actor.native_player.seek(seconds, true)
 
 
-## Every bone's local pose through one clip, FPS frames a second (the captures'
-## own rate) and the clip's last instant, for one character model.
-class Baked:
-	const FPS := 30.0
-	var length := 0.0
-	var frames := 1  # intervals: frames + 1 poses of every bone
-	var bones := 0
-	var poses: Array[Transform3D] = []
-	var pos := PackedVector3Array()  # the same poses as their position and rotation tracks
-	var rot: Array[Quaternion] = []
-
-	## Where a time falls in the table: whole part the frame, fraction the
-	## blend to the next (clamped to the clip).
-	func frame_of(seconds: float) -> float:
-		return minf(clampf(seconds / length, 0.0, 1.0) * frames, frames - 0.0001) if length > 0.0 else 0.0
-
-
-func _clip(clip: String) -> Baked:
-	var baked: Baked = _clips.get(clip)
+## Every bone's pose through one of the captured clips.
+func _clip(clip: String) -> PoseClip:
+	var baked: PoseClip = _clips.get(clip)
 	if baked != null:
 		return baked
 	var shared: Dictionary = _bakes.get_or_add(actor.model_asset, {})
 	baked = shared.get(clip)
 	if baked == null:
-		baked = Baked.new()
+		baked = PoseClip.new()
 		var animation := actor.native_clips.get_animation(clip)
-		var skeleton := actor.skeleton
 		baked.length = animation.length
-		baked.frames = maxi(1, ceili(animation.length * Baked.FPS))
-		baked.bones = skeleton.get_bone_count()
-		baked.poses.resize((baked.frames + 1) * baked.bones)
-		baked.pos.resize(baked.poses.size())
-		baked.rot.resize(baked.poses.size())
+		baked.frames = maxi(1, ceili(animation.length * CLIP_FPS))
+		baked.bones = actor.skeleton.get_bone_count()
 		# (the skeleton is posed again by whoever asked for the clip)
 		for frame in baked.frames + 1:
 			actor.play_native(clip)
 			actor.native_player.seek(animation.length * frame / baked.frames, true)
-			for i in baked.bones:
-				var k := frame * baked.bones + i
-				baked.poses[k] = skeleton.get_bone_pose(i)
-				baked.pos[k] = skeleton.get_bone_pose_position(i)
-				baked.rot[k] = skeleton.get_bone_pose_rotation(i)
+			baked.add_frame(actor.skeleton)
 		shared[clip] = baked
 	_clips[clip] = baked
 	return baked
 
-
-## The clips' poses mixed by blend_weights, each eased back to its first frame
-## over the last tenth of its cycle so the loop closes without a pop. One clip
-## is read straight from its table; several are mixed as the AnimationTree's
-## Blend2 chain did (deterministic: offsets from the bind pose, by weight).
-func _locomotion_pose() -> void:
-	var count := 0
-	var total := 0.0
-	for weight in blend_weights:
-		if weight > 0.0001:
-			count += 1
-			total += weight
-	if count == 0:
-		return
-	var bones := poses.size()
-	if count > 1:
-		for bone in bones:
-			_mix_pos[bone] = Vector3.ZERO
-			_mix_rot[bone] = Quaternion.IDENTITY
-	for i in LOCOMOTION.size():
-		var weight := blend_weights[i]
-		if weight <= 0.0001: continue
-		var clip: String = LOCOMOTION[i]
-		var baked := _clip(PACK + clip)
-		var cycle := fposmod(phase + float(phase_offsets.get(clip, 0.0)), 1.0)
-		var seconds := fposmod(elapsed, baked.length) if i == 0 else cycle * baked.length
-		var seam := smoothstep(0.90, 1.0, cycle) if i != 0 else 0.0
-		var at := baked.frame_of(seconds)
-		var a := int(at) * bones
-		var f := at - floorf(at)
-		if count == 1:
-			var table := baked.poses
-			for bone in bones:
-				var sample := table[a + bone].interpolate_with(table[a + bones + bone], f)
-				poses[bone] = sample.interpolate_with(table[bone], seam) if seam > 0.0 else sample
-			return
-		var share := weight / total
-		_mix(baked, a, f, share * (1.0 - seam))
-		if seam > 0.0: _mix(baked, 0, 0.0, share * seam)
-	for bone in bones:
-		poses[bone] = Transform3D(Basis((_rest_rot[bone] * _mix_rot[bone]).normalized()), _rest_pos[bone] + _mix_pos[bone])
-
-## One sampled clip's part in a mix: its offset from the bind pose, by weight.
-func _mix(baked: Baked, a: int, f: float, weight: float) -> void:
-	if weight <= 0.0: return
-	var bones := poses.size()
-	var pos := baked.pos
-	var rot := baked.rot
-	for bone in bones:
-		_mix_pos[bone] += (pos[a + bone].lerp(pos[a + bones + bone], f) - _rest_pos[bone]) * weight
-		var q := rot[a + bone].slerp(rot[a + bones + bone], f)
-		_mix_rot[bone] = (_mix_rot[bone] * Quaternion.IDENTITY.slerp(_rest_inv[bone] * q, weight)).normalized()
 
 func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, reload_progress := -1.0) -> void:
 	if actor.dead:
@@ -366,8 +242,7 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 	if crouching != stance_crouched:
 		stance_crouched = crouching
 		stance_clock = 0.0
-		stance_from.clear()
-		for i in poses.size(): stance_from.append(actor.skeleton.get_bone_pose(i))
+		_pose.hold_stance(actor.skeleton)
 	stance_clock += dt
 	elapsed += dt
 	blend_velocity = blend_velocity.lerp(velocity, 1.0 - exp(-12.0 * dt))
@@ -390,14 +265,11 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 	blend_weights[4] = backward * run
 	blend_weights[5] = left
 	blend_weights[6] = right
-	_locomotion_pose()
+	_pose.begin(actor.global_transform, actor.skeleton.global_transform)
+	_pose.walk(blend_weights, phase, elapsed)
 	_blend_foot_paths()
 	state = "Run" if run > 0.5 else ("Move" if speed > 0.1 else "Idle")
 	if crouch_weight > 0.0:
-		# Keep the crouch pelvis and legs while preserving directional rifle aim.
-		var hips: int = actor.bones["Hips"]
-		var spine: int = actor.bones["Spine"]
-		var aim_basis := poses[hips].basis * poses[spine].basis
 		if has_crouch_pack:
 			# Adjacent clips share a gait phase; never turn a forward step sideways.
 			if speed > 0.05: crouch_direction = fposmod(atan2(blend_velocity.x, -blend_velocity.z), TAU) / (PI / 4.0)
@@ -407,22 +279,10 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 			var weight := direction - floorf(direction)
 			if speed > 0.05:
 				crouch_phase += dt * speed / lerpf(crouch_strides[first], crouch_strides[second], weight)
-			var total := 0.0
 			for index in 8:
 				var target := (1.0 - weight if index == first else (weight if index == second else 0.0))
 				crouch_blends[index] = lerpf(crouch_blends[index], target, 1.0 - exp(-6.0 * dt))
-				if crouch_blends[index] < 0.0001: continue
-				total += crouch_blends[index]
-				var baked := _clip(CROUCH_PACK + CROUCH_DIRECTIONS[index])
-				var at := baked.frame_of(fposmod(crouch_phase + crouch_offsets[index], 1.0) * baked.length)
-				var bones := poses.size()
-				var a := int(at) * bones
-				var f := at - floorf(at)
-				var table := baked.poses
-				for i in bones:
-					if not upper[i]:
-						var sample := table[a + i].interpolate_with(table[a + bones + i], f)
-						_crouch_poses[i] = sample if total == crouch_blends[index] else _crouch_poses[i].interpolate_with(sample, crouch_blends[index] / total)
+			_pose.walk_crouched(crouch_blends, crouch_phase)
 		else:
 			# A stopped crouch keeps its captured phase; reuse only the pre-contact local pose.
 			if _crouch_phase != phase or _crouch_transform != actor.global_transform:
@@ -432,15 +292,11 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 				actor.source.player.seek(fmod(phase, 1.0) * length, true)
 				actor.source.advance(0.0, speed, "crouch")
 				actor._retarget_source(upper)
-				for i in poses.size():
-					if not upper[i]: _crouch_poses[i] = actor.skeleton.get_bone_pose(i)
+				_pose.take_crouch(actor.skeleton)
 				_crouch_phase = phase
 				_crouch_transform = actor.global_transform
-
-		for i in poses.size():
-			if not upper[i]: poses[i] = poses[i].interpolate_with(_crouch_poses[i], crouch_weight)
-		# Local upper-body poses would otherwise inherit the unarmed pelvis lean.
-		poses[spine].basis = poses[hips].basis.inverse() * aim_basis
+		# He keeps the crouch's pelvis and legs, and the walk's directional aim.
+		_pose.blend_crouch(crouch_weight)
 		state = "Crouch walk" if speed > 0.1 else "Crouch"
 	var stance_clip := "mixamo_activities__Rifle_Stand_To_Kneel" if crouching else "mixamo_activities__Rifle_Kneel_To_Stand"
 	if grounded and actor.native_clips.has_animation(stance_clip):
@@ -448,22 +304,7 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 		var stance_weight := 1.0 - smoothstep(0.05, 0.35, speed)
 		if not crouching: stance_weight *= 1.0 - smoothstep(stance_length - 0.12, stance_length, stance_clock)
 		if stance_weight > 0.0:
-			var hips: int = actor.bones["Hips"]
-			var spine: int = actor.bones["Spine"]
-			var aim := poses[hips].basis * poses[spine].basis
-			var baked := _clip(stance_clip)
-			var at := baked.frame_of(minf(stance_clock, stance_length))
-			var bones := poses.size()
-			var a := int(at) * bones
-			var f := at - floorf(at)
-			var table := baked.poses
-			for i in bones:
-				if upper[i]: continue
-				var sample := table[a + i].interpolate_with(table[a + bones + i], f)
-				if stance_clock < 0.12 and stance_from.size() == poses.size():
-					sample = stance_from[i].interpolate_with(sample, smoothstep(0.0, 0.12, stance_clock))
-				poses[i] = poses[i].interpolate_with(sample, stance_weight)
-			poses[spine].basis = poses[hips].basis.inverse() * aim
+			_pose.change_stance(_clip(stance_clip), stance_clock, stance_weight)
 	if reload_progress >= 0.0:
 		action = "reloading"
 		action_time = clampf(reload_progress, 0.0, 1.0) * actor.native_clips.get_animation(PACK + action).length
@@ -482,54 +323,34 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 			if grounded:
 				jump_landing_time = maxf(jump_landing_time, 0.0) + dt
 				t = lerpf(1.0, length, clampf(jump_landing_time / 0.18, 0.0, 1.0)) if action_clip == JUMP_CLIP else length
-		var baked := _clip(action_clip)
-		var bones := poses.size()
-		var at := baked.frame_of(t)
-		var a := int(at) * bones
-		var f := at - floorf(at)
-		var table := baked.poses
-		var hips_index: int = actor.bones["Hips"]
-		var action_hips := table[a + hips_index].interpolate_with(table[a + bones + hips_index], f).basis
 		action_weight = minf(smoothstep(0.0, 0.18, t), 1.0 - smoothstep(length - 0.22, length, t))
-		if action == "rifle_jump":
+		if action == "reloading":
+			_pose.reload(_clip(action_clip), t, action_weight)
+		elif action == "rifle_jump":
 			action_weight = smoothstep(0.0, 0.08, action_time) * (1.0 - smoothstep(0.0, 0.18, maxf(jump_landing_time, 0.0)))
-		for i in bones:
-			if action == "reloading" and not upper[i]: continue
-			var sample := table[a + i].interpolate_with(table[a + bones + i], f)
-			if action == "reloading" and i == int(actor.bones["Spine"]):
-				sample.basis = poses[int(actor.bones["Hips"])].basis.inverse() * action_hips * sample.basis
 			# The collision body supplies jump height, avoiding double root lift.
-			if action == "rifle_jump" and i == int(actor.bones["Hips"]):
-				var landing_height := sample.origin.y
-				sample.origin = poses[i].origin
-				if grounded and action_clip == JUMP_CLIP: sample.origin.y = landing_height
-			poses[i] = poses[i].interpolate_with(sample, action_weight)
+			_pose.act(_clip(action_clip), t, action_weight, 2 if grounded and action_clip == JUMP_CLIP else 1)
+		else:
+			_pose.act(_clip(action_clip), t, action_weight, 0)
 		target_socket = actor.native_socket.interpolate_with(actor.native_sockets.get(PACK + action, actor.native_socket), action_weight)
 		state = "Reload" if action == "reloading" else "Jump"
 		if (action == "rifle_jump" and jump_landing_time >= 0.18) or (action != "rifle_jump" and action_time >= length):
 			action = ""
 			action_weight = 0.0
-	for i in poses.size(): actor.skeleton.set_bone_pose(i, poses[i])
+	actor.working = _pose
 	actor._blend_pose(dt)
 	# Settle into cover at rest; retain the authored leg clearance while walking.
 	var cover_drop := maxf(0.12, actor.joint("Hips").origin.y - actor.global_position.y - 0.62)
 	var settle := cover_drop * crouch_weight * (1.0 - smoothstep(0.05, 0.35, Vector2(velocity.x, velocity.z).length()))
 	crouch_drop = move_toward(crouch_drop, settle, dt * 0.4)
 	if crouch_drop > 0.0:
-		var pelvis := actor.joint("Hips")
-		pelvis.origin.y -= crouch_drop
-		actor.set_world(int(actor.bones["Hips"]), pelvis)
+		_pose.sink(crouch_drop)
 	if grounded and action != "rifle_jump":
-		_contacts(speed, dt)
+		var changing := actor._transition_time < actor._transition_duration
+		_pose.plant(speed, dt, crouch_weight, diagonal_weight, changing, actor.feet, actor.ground_height, actor.ground_normal, actor.ground_y)
 	else:
-		pivot_foot = -1
+		_pose.lift_feet(false)
 		for foot: Variant in actor.feet: foot.locked = false
-		plant_ready = [true, true]
-		plant_weights = [0.0, 0.0]
-		contacts_sampled = false
-		contact_offsets = [Vector3.ZERO, Vector3.ZERO]
-		contact_weights = [0.0, 0.0]
-		pelvis_drop = 0.0
 	actor._apply_hit(dt)
 	socket = socket.interpolate_with(target_socket, 1.0 - exp(-20.0 * dt))
 	if actor._transition_time < actor._transition_duration:
@@ -545,39 +366,46 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 	elif actor.equip_fraction < 1.0: grip_weight *= smoothstep(0.0, 1.0, actor.equip_fraction)
 	# Rising from prone needs the supporting hand to leave the ground before regripping.
 	if actor._transition_from_prone: grip_weight *= smoothstep(0.0, actor._transition_duration, actor._transition_time)
-	_hold_rifle(grip_weight)
+	_hold_on(grip_weight)
+	_give_pose()
 	actor.weapon.visible = true
 	actor.magazine.update(action_time, action == "reloading")
 	actor.last_velocity = actor.global_basis * velocity
 
+## A clip's pose begun on, for the whole of him.
+func _play(clip: String, seconds: float) -> void:
+	_pose.begin(actor.global_transform, actor.skeleton.global_transform)
+	_pose.play(_clip(clip), seconds)
+	actor.working = _pose
+
+## Both hands on the rifle in the pose being worked out.
+func _hold_on(grip_weight: float) -> void:
+	actor.weapon.global_transform = _pose.hold(actor.weapon.global_transform, socket, support_grip.basis, actor.support_at, grip_weight)
+
+## The pose is worked out: his skeleton takes it.
+func _give_pose() -> void:
+	actor.working = null
+	var skeleton := actor.skeleton
+	var positions := _pose.positions()
+	var turns := _pose.turns()
+	for i in positions.size():
+		var turn := turns[i]
+		skeleton.set_bone_pose_position(i, positions[i])
+		skeleton.set_bone_pose_rotation(i, Quaternion(turn.x, turn.y, turn.z, turn.w))
+
+## Both hands on the rifle, in whatever pose he has just been put in.
 func _hold_rifle(grip_weight: float) -> void:
-	var frame_grip := support_grip
-	var finger := actor.joint("LeftHand").affine_inverse() * actor.joint("LeftHandMiddle1").origin * 0.65
-	frame_grip.origin = actor.support_at - frame_grip.basis * finger
-	# During recovery the blended shoulders can put the rifle beyond arm reach.
-	# Move the held assembly inward before solving either hand.
-	if grip_weight == 1.0:
-		var gun := actor.weapon.global_transform
-		for iteration in 3:
-			for side: String in ["Left", "Right"]:
-				var shoulder := actor.joint(side + "Arm").origin
-				var elbow := actor.joint(side + "ForeArm").origin
-				var wrist := actor.joint(side + "Hand").origin
-				var reach := shoulder.distance_to(elbow) + elbow.distance_to(wrist) - 0.008
-				var goal := (gun * frame_grip).origin if side == "Left" else (gun * socket.affine_inverse()).origin
-				var delta := goal - shoulder
-				if delta.length() > reach: gun.origin += shoulder + delta.normalized() * reach - goal
-		var hand_goal := gun * socket.affine_inverse()
-		actor.solve_limb("RightArm", "RightForeArm", "RightHand", hand_goal.origin, actor.global_basis * Vector3(1, -0.5, 0.2))
-		actor.weapon.global_transform = actor.joint("RightHand") * socket
-	# Keep the captured grip through locomotion blends; actions release it gradually.
-	var hand := actor.joint("LeftHand")
-	var grip := hand.interpolate_with(actor.weapon.global_transform * frame_grip, grip_weight)
-	var pole := actor.joint("LeftForeArm").origin - actor.joint("LeftArm").origin
-	actor.solve_limb("LeftArm", "LeftForeArm", "LeftHand", grip.origin, pole)
-	hand = actor.joint("LeftHand")
-	hand.basis = grip.basis
-	actor.set_world(int(actor.bones["LeftHand"]), hand)
+	_pose.begin(actor.global_transform, actor.skeleton.global_transform)
+	var skeleton := actor.skeleton
+	var positions := PackedVector3Array()
+	var turns := PackedVector4Array()
+	for i in upper.size():
+		var turn := skeleton.get_bone_pose_rotation(i)
+		positions.append(skeleton.get_bone_pose_position(i))
+		turns.append(Vector4(turn.x, turn.y, turn.z, turn.w))
+	_pose.take(positions, turns)
+	_hold_on(grip_weight)
+	_give_pose()
 
 func advance_prone(dt: float, velocity := Vector3.ZERO, act := Soldier.Act.IDLE, progress := 0.0) -> void:
 	if not actor.native_clips.has_animation(PRONE_PACK + "Prone_Idle"):
@@ -619,15 +447,15 @@ func advance_prone(dt: float, velocity := Vector3.ZERO, act := Soldier.Act.IDLE,
 	var sample := fmod(prone_clock, animation.length) if animation.loop_mode != Animation.LOOP_NONE else minf(prone_clock, animation.length)
 	if clip == entry: sample = minf(prone_time, entry_length)
 	elif motion == "Prone_Reloading": sample = clampf(progress, 0.0, 1.0) * animation.length
-	actor.play_native(clip)
-	actor.native_player.seek(sample, true)
+	_play(clip, sample)
 	actor._blend_pose(dt)
 	actor._apply_hit(dt)
 	actor.apply_native_recoil(dt, actor.native_socket)
 	actor.weapon.global_transform = actor.joint("RightHand") * actor.native_socket
 	if clip != entry and motion in ["Prone_Idle", "Prone_Firing_Rifle"]:
 		socket = actor.native_socket
-		_hold_rifle(smoothstep(0.0, actor._transition_duration, actor._transition_time))
+		_hold_on(smoothstep(0.0, actor._transition_duration, actor._transition_time))
+	_give_pose()
 	actor.weapon.visible = true
 	# shortcut: prone magazine events reuse standing timing until the new reload is calibrated.
 	actor.magazine.update(progress * actor.native_clips.get_animation(PACK + "reloading").length, motion == "Prone_Reloading")
@@ -652,11 +480,11 @@ func recover_prone(dt: float, speed := 0.0) -> bool:
 	# Getting up to move off, he is on his feet in a few steps: the rise hurries with
 	# his pace so it never drags along the ground behind him.
 	prone_recovery += dt * (1.0 + clampf(speed, 0.0, 3.0) * 1.2)
-	actor.play_native(clip)
-	actor.native_player.seek(minf(prone_recovery, animation.length), true)
+	_play(clip, minf(prone_recovery, animation.length))
 	actor._blend_pose(dt)
 	actor._apply_hit(dt)
 	actor.weapon.global_transform = actor.joint("RightHand") * actor.native_socket
+	_give_pose()
 	actor.weapon.visible = true
 	state = "Prone recovery"
 	return true
@@ -699,7 +527,8 @@ func reload_in_place(progress: float) -> void:
 
 func overlay_reload(progress: float) -> void:
 	# Preserve the grounded crouch; only the captured upper body handles the rifle.
-	for i in poses.size(): poses[i] = actor.skeleton.get_bone_pose(i)
+	var held: Array[Transform3D] = []
+	for i in upper.size(): held.append(actor.skeleton.get_bone_pose(i))
 	var previous_weapon := actor.weapon.global_transform
 	var clip := PACK + "reloading"
 	var length := actor.native_clips.get_animation(clip).length
@@ -708,145 +537,11 @@ func overlay_reload(progress: float) -> void:
 	var weight := minf(smoothstep(0.0, 0.18, action_time), 1.0 - smoothstep(length - 0.22, length, action_time))
 	_sample("reloading", action_time)
 	var action_hips := actor.skeleton.get_bone_pose(int(actor.bones["Hips"])).basis
-	for i in poses.size():
+	for i in upper.size():
 		var target := actor.skeleton.get_bone_pose(i)
 		if i == int(actor.bones["Spine"]):
-			target.basis = poses[int(actor.bones["Hips"])].basis.inverse() * action_hips * target.basis
-		actor.skeleton.set_bone_pose(i, poses[i].interpolate_with(target, weight) if upper[i] else poses[i])
+			target.basis = held[int(actor.bones["Hips"])].basis.inverse() * action_hips * target.basis
+		actor.skeleton.set_bone_pose(i, held[i].interpolate_with(target, weight) if upper[i] else held[i])
 	var reload_socket: Transform3D = actor.native_sockets.get(clip, actor.native_socket)
 	actor.weapon.global_transform = previous_weapon.interpolate_with(actor.joint("RightHand") * reload_socket, weight)
 	actor.magazine.update(action_time, true)
-
-func _contacts(speed: float, dt: float) -> void:
-	var goals: Array[Vector3] = []
-	var poles: Array[Vector3] = []
-	var lower_pelvis := 0.0
-	var follow := 1.0 - exp(-16.0 * dt)
-	var yaw := actor.global_rotation.y
-	if speed > 0.25 or actor._transition_time < actor._transition_duration:
-		pivot_foot = -1
-	for side in 2:
-		var prefix := "Left" if side == 0 else "Right"
-		var ankle := actor.joint(prefix + "Foot")
-		# Running rolls over the forefoot instead of pinning the ankle in space.
-		var forefoot := clampf((speed - 1.4) / 2.0, 0.0, 1.0)
-		var toe := actor.joint(prefix + "ToeBase").origin
-		# Preserve diagonal toe contact while the ankle rolls over it.
-		var support := ankle.origin.lerp(toe, lerpf(forefoot, 1.0, diagonal_weight * (1.0 - crouch_weight)))
-		var support_speed := Vector2(support.x - previous_support[side].x, support.z - previous_support[side].z).length() / maxf(dt, 0.001) if contacts_sampled else 0.0
-		previous_support[side] = support
-		var foot: Dictionary = actor.feet[side]
-		var sole_height: float = actor.target_rest[int(actor.bones[prefix + "Foot"])].origin.y
-		var lift := ankle.origin.y - actor.global_position.y - sole_height
-		var toe_lift: float = toe.y - actor.global_position.y - actor.target_rest[int(actor.bones[prefix + "ToeBase"])].origin.y
-		var support_lift := lerpf(lift, toe_lift, forefoot)
-		var stance := 1.0 - smoothstep(0.015, 0.12, lift)
-		var idle := 1.0 - smoothstep(0.05, 0.35, speed)
-		contact_weights[side] = lerpf(contact_weights[side], maxf(stance, idle * crouch_weight), follow)
-		if actor._transition_time < actor._transition_duration:
-			foot.locked = false
-			plant_ready[side] = true
-		elif idle > 0.0:
-			if not foot.locked:
-				plant_yaw[side] = yaw
-				foot.point = support + Vector3(contact_offsets[side].x, 0, contact_offsets[side].z)
-			foot.locked = true
-		elif support_lift > 0.065:
-			foot.locked = false
-			plant_ready[side] = true
-		# A low swing foot is not planted until its world motion slows near landing.
-		elif plant_ready[side] and ((support_lift < 0.025 and support_speed < maxf(0.8, speed * 0.75)) or (diagonal_weight > 0.99 and toe_lift < 0.005)):
-			# Plant the corrected foot where it is, not the raw clip underneath its release offset.
-			plant_yaw[side] = yaw
-			foot.point = support + Vector3(contact_offsets[side].x, 0, contact_offsets[side].z)
-			foot.locked = true
-			plant_ready[side] = false
-			# The retained correction already reaches this anchor.
-			plant_weights[side] = 1.0
-		# Earlier diagonal toe contact needs more travel before stretch release.
-		var separation := Vector2(support.x - foot.point.x, support.z - foot.point.z).length()
-		# On a standing turn, replant one boot before the hips pull the other
-		# across it. Keep the supporting boot on its world-space contact.
-		var pivot_lift := 0.0
-		if pivot_foot == -1 and speed <= 0.25 and foot.locked and separation > 0.14 and absf(angle_difference(plant_yaw[side], yaw)) > PI / 12.0:
-			pivot_foot = side
-			pivot_time = 0.0
-			pivot_from = foot.point
-		if pivot_foot == side:
-			pivot_time = minf(1.0, pivot_time + dt / 0.17)
-			foot.point = pivot_from.lerp(support, smoothstep(0.0, 1.0, pivot_time))
-			pivot_lift = 0.055 * sin(PI * pivot_time)
-			if pivot_time >= 1.0:
-				plant_yaw[side] = yaw
-				pivot_foot = -1
-		if idle == 0.0 and separation > lerpf(0.28, 0.40, diagonal_weight): foot.locked = false
-		if crouch_weight > 0.5 and idle == 0.0 and foot.locked:
-			var hip2 := actor.joint(prefix + "UpLeg").origin
-			var knee2 := actor.joint(prefix + "Leg").origin
-			var reach := hip2.distance_to(knee2) + knee2.distance_to(ankle.origin)
-			var anchor: Vector3 = foot.point
-			anchor.y = ankle.origin.y
-			# Lift off before the planted leg reaches full extension during a reversal.
-			if hip2.distance_to(anchor) > reach * 0.94: foot.locked = false
-
-		plant_weights[side] = move_toward(plant_weights[side], 1.0 if foot.locked else 0.0, dt * 12.0)
-		var goal := ankle.origin
-		# Keep planted support fixed until release rather than sliding toward the next pose.
-		goal.x += (foot.point.x - support.x) * plant_weights[side]
-		goal.z += (foot.point.z - support.z) * plant_weights[side]
-		var floor_y: float = actor.ground_height.call(goal) if actor.ground_height.is_valid() else actor.ground_y
-		# Keep a fast swing clear of the ground before it decelerates into contact.
-		var swing_clearance := 0.045 * smoothstep(maxf(0.8, speed * 0.75), maxf(1.4, speed * 1.5), support_speed) if not foot.locked else 0.0
-		goal.y = floor_y + sole_height + pivot_lift + maxf(lift, swing_clearance) * (1.0 - idle * crouch_weight)
-		var offset: Vector3 = (goal - ankle.origin)
-		# Follow a planted toe quickly; ease released feet back to the authored swing.
-		var correction_speed := lerpf(4.0, 6.0, diagonal_weight) if foot.locked else 3.0
-		if not foot.locked: correction_speed = lerpf(correction_speed, 1.2, crouch_weight)
-		# Bound release distance per pose update so sparse updates do not add a large jump to the swing.
-		var correction_step := dt * correction_speed if foot.locked else minf(dt * correction_speed, 0.08)
-		var horizontal_offset := Vector2(contact_offsets[side].x, contact_offsets[side].z).move_toward(Vector2(offset.x, offset.z), correction_step)
-		contact_offsets[side] = (contact_offsets[side] as Vector3).lerp(offset, follow)
-		contact_offsets[side].x = horizontal_offset.x
-		contact_offsets[side].z = horizontal_offset.y
-		goal = ankle.origin + contact_offsets[side]
-		# Ground clearance remains a hard constraint, unlike the contact weight.
-		floor_y = actor.ground_height.call(goal) if actor.ground_height.is_valid() else actor.ground_y
-		goal.y = maxf(goal.y, floor_y + sole_height)
-		var normal: Vector3 = actor.ground_normal.call(goal) if actor.ground_normal.is_valid() else Vector3.UP
-		slope_normals[side] = (slope_normals[side] as Vector3).slerp(normal, follow).normalized()
-		var hip := actor.joint(prefix + "UpLeg").origin
-		var knee := actor.joint(prefix + "Leg").origin
-		var length := hip.distance_to(knee) + knee.distance_to(ankle.origin) - 0.004
-		var horizontal := Vector2(goal.x - hip.x, goal.z - hip.z).length_squared()
-		lower_pelvis = maxf(lower_pelvis, hip.y - goal.y - sqrt(maxf(0.01, length * length - horizontal)))
-		goals.append(goal)
-		var pole := knee - hip
-		if crouch_weight > 0.0:
-			pole = actor.global_basis * Vector3(-0.15 if side == 0 else 0.15, 0, -1)
-		poles.append(pole)
-	pelvis_drop = move_toward(pelvis_drop, minf(lower_pelvis, 0.25), dt * 0.4) if crouch_weight > 0.5 else lerpf(pelvis_drop, minf(lower_pelvis, 0.25), follow)
-	var pelvis := actor.joint("Hips")
-	pelvis.origin.y -= pelvis_drop
-	actor.set_world(int(actor.bones["Hips"]), pelvis)
-	for side in 2:
-		var prefix := "Left" if side == 0 else "Right"
-		var before := actor.joint(prefix + "Foot")
-		actor.solve_limb(prefix + "UpLeg", prefix + "Leg", prefix + "Foot", goals[side], poles[side])
-		var ankle := actor.joint(prefix + "Foot")
-		# Apply the slope to the authored toe-off rotation, not a replacement
-		# rest pose. Fade it through the contact phase rather than flipping it.
-		var tilt := Quaternion.IDENTITY.slerp(Quaternion(Vector3.UP, slope_normals[side]), contact_weights[side])
-		# A stopped crouch plants both soles instead of freezing a lifted swing foot.
-		var flat_weight := (1.0 - smoothstep(0.05, 0.35, speed)) * crouch_weight
-		var foot_basis := before.basis.slerp(actor.global_basis * actor.target_rest[int(actor.bones[prefix + "Foot"])].basis, flat_weight)
-		ankle.basis = Basis(tilt) * foot_basis
-		actor.set_world(int(actor.bones[prefix + "Foot"]), ankle)
-		var toe_index: int = actor.bones[prefix + "ToeBase"]
-		var toe_rotation := actor.skeleton.get_bone_pose_rotation(toe_index)
-		actor.skeleton.set_bone_pose_rotation(toe_index, toe_rotation.slerp(actor.skeleton.get_bone_rest(toe_index).basis.get_rotation_quaternion(), flat_weight))
-		var correction := ankle.origin - before.origin
-		if contacts_sampled and correction.distance_to(previous_corrections[side]) > max_contact_change:
-			max_contact_change = correction.distance_to(previous_corrections[side])
-			worst_contact_time = elapsed
-		previous_corrections[side] = correction
-	contacts_sampled = true

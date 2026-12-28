@@ -8,6 +8,9 @@ use godot::sys;
 use crate::ground_view::GroundView;
 use crate::sight_lines::Bind;
 
+mod draw;
+mod view;
+
 // as Soldier
 pub(crate) const LIFE_ALIVE: i32 = 0;
 const LIFE_DOWNED: i32 = 1;
@@ -404,6 +407,8 @@ struct Man {
     doing: i32,
     doing_ent: i64,
     ammo_full: f64,
+    /// how he's seen (SoldierBody.view_men)
+    view: view::View,
 }
 
 impl Default for Man {
@@ -530,6 +535,7 @@ impl Default for Man {
             doing: 0,
             doing_ent: 0,
             ammo_full: -1.0,
+            view: view::View::default(),
         }
     }
 }
@@ -2099,6 +2105,7 @@ fn free_row(row: Row, men: bool) {
                 m.me = None;
                 m.path = None;
                 m.mark_node = None;
+                m.view.let_go();
             }
         }
     });
@@ -2124,6 +2131,7 @@ pub(crate) fn let_go_of_the_engine() {
                 m.me = None;
                 m.path = None;
                 m.mark_node = None;
+                m.view.let_go();
             }
         }
     });
