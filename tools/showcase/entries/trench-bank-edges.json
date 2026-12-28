@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/trench-bank-edges.md",
+  "summary": "The earth banks along the trenches thin out and run flat into the ground instead of ending in torn edges with holes in them.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Its before and after is being rendered on the MacBook Pro and replaces this record.",
+  "source_ref": "dines/trench-bank-edges",
+  "sources": [],
+  "output": null
+}
