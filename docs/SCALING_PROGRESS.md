@@ -5340,6 +5340,39 @@ near 6. Laying out the cells is mostly the walk over all 256 cells to number
 them; a layout that walks only the cells a capsule reaches is what is left to
 try for a battle on the move.
 
+## A squad out of contact stays out until something changes (28 December 2026)
+
+Every man's native upkeep needs to know whether his squad is in contact
+(`Squad.in_combat`), and the squad's row kept the answer for one tick only: so
+each squad was called back into script once a tick, about 90 calls a tick in
+the 480-man idle stress battle (`Object.call` from `ask_squad`, then
+`in_combat` and `_set_combat` with two property writes to the native row).
+
+Out of contact, the answer can't change with time alone: it turns only when
+word of an enemy comes in (`_report_at`), a shot is heard (`report_pos`) or the
+contacts change (`contacts_changed`, `_forget_now`), and each of those already
+clears the cache. So a squad out of contact now marks its answer as holding
+(`Squad.COMBAT_HOLDS`, infinity in `_combat_cache_t` and in the native row's
+`combat_t`), and neither its men's upkeep nor its own script asks again until
+one of those clears it. In contact the answer is still worked out once a tick,
+as it ages.
+
+Paired on a 2-core cloud machine (Godot 4.8 headless, native extension built
+with the installed stable cargo), `python3 tools/perf_ab.py --base origin/main
+--mode idle --rounds 6`:
+
+| | base | this | change |
+| --- | --- | --- | --- |
+| soldiers | 4.47 ±0.18 | 4.26 ±0.15 | −0.31 (−7%), faster in 5 of 6 |
+| tick total | 6.61 ±0.27 | 6.42 ±0.29 | −0.31 (−5%), faster in 5 of 6 |
+| tick p50 | 6.49 ±0.31 | 6.33 ±0.29 | −0.33 (−5%), faster in 4 of 6 |
+
+The battle is unchanged: the test port's fingerprints match `main` at every
+check of `attack` (seed 3), `tactics` (1), `breach` (2), `tank` (1),
+`bridge_ai` (1, 512 m) over 60 s and a full-map battle (seed 3) over 180 s.
+`tests/unit/squad_contacts.gd` now also asks without clearing the cache first,
+at each of its 400 steps, and checks the answer held across steps.
+
 ## Still open: men at their base asking for the same cross-map route (24 December 2026)
 
 Found, not fixed. In the AI battle at 2048 m, seed 4 (`--aivai --map-size=2048
