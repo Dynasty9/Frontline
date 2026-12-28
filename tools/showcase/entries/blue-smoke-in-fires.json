@@ -1,10 +1,27 @@
 {
   "entry": "changelog/unreleased/blue-smoke-in-fires.md",
   "summary": "Black smoke in front of the flames of a vehicle blowing up could turn bright blue. It now stays black.",
-  "medium": "text",
-  "stage": "Text draft. Before and after pictures still to come.",
-  "rationale": "No verified footage is attached yet. Planned Cinematic pair of a hull cooking off.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+), seed 3, the same camera and moment before and after: the armour battle by day.",
+  "rationale": "The fault is a colour in a single moment, so one still each shows it plainly.",
   "source_ref": "HEAD",
-  "sources": [],
-  "output": null
+  "sources": [
+    {
+      "file": "changelog/unreleased/blue-smoke-in-fires/before.jpg",
+      "sha256": "05a48a7a431c7cfe513cb2db812b93a5fc9de290a1a586eb54d44da597e9b067"
+    },
+    {
+      "file": "changelog/unreleased/blue-smoke-in-fires/after.jpg",
+      "sha256": "3333d7078a8fbbcfbdcabd2a3264a62ab63b7e2a1dd2f983c806d632dc639e07"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "--preset=cinematic --seed=3 --nohud --scenario=modern_armour --mood=day --focus=-18,-1 --zoom=30 --shot-at=16 --shots=60 --shot-every=0.15",
+    "crop": "600x338 cut enlarged to 1600x900, before and after alike",
+    "before": "34a99b9d3",
+    "after": "82041fc2a"
+  }
 }
