@@ -5278,6 +5278,23 @@ before, 21 now (two runs of each, in turn: 13.1 to 13.5 against 21.1 to 21.8).
 With few men near (24 men, no vehicles) the frame keeps it: 0.64 -> 0.36 ms a frame
 to pose the same 2.5 men, again two runs of each.
 
+On a real graphics card (MacBook Pro M4 Pro, High, 1728x1080, 480 + 20 in
+combat, separate server, two runs of each in turn, ms a frame; "before" is main
+ahead of the men's native frame, 34a99b9):
+
+| | Before | Men's frame native | And the near poses |
+| --- | --- | --- | --- |
+| Far (zoom 130): soldiers | 1.24, 1.29 | 0.20, 0.20 | 0.20, 0.20 |
+| Far: distant soldiers | 2.41, 2.43 | 0.39, 0.41 | 0.43, 0.39 |
+| Far: whole frame, p50 | 33.6, 33.7 | 34.4, 34.2 | 34.1, 33.0 |
+| Near (zoom 25): soldiers | 6.10, 6.30 | 5.12, 5.32 | 4.91, 4.80 |
+| Near: distant soldiers | 2.62, 2.76 | 0.59, 0.68 | 0.58, 0.57 |
+| Near: whole frame, p50 | 57.3, 57.8 | 57.6, 57.2 | 58.0, 57.3 |
+
+The scripts' time fell by about 3 ms a frame and the frame rate did not change:
+the graphics card takes 27 of the 34 ms far and 49 of the 57 near, so there it is
+probably what holds the frame back.
+
 Against the old script, side by side through 3,600 standing and 3,000 prone
 poses on sloping ground (turns, stance changes, reloads, jumps, throws, hits,
 recoil): joints within 0.7 mm standing; prone, within 0.2 mm but for the fingers,

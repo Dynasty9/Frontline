@@ -4,4 +4,4 @@ summary = "Animating a soldier close up now takes a fraction of the processor ti
 kind = "improved"
 +++
 
-- With only a few soldiers close by, the time saved goes to the frame rate instead.
+- With only a few soldiers close by, it is simply less work for the processor.
