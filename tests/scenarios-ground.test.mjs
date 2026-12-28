@@ -98,6 +98,16 @@ scenarioTests([
     },
   },
   {
+    scenario: "strikes",
+    seed: 1,
+    secs: 14,
+    does: "a tank is hit again and again under airbursts while a hulk brews up and a house loses its walls",
+    check: async (f) => {
+      f.atLeast("collapse_dust", 2, "the house's walls came down in their dust");
+      f.atLeast("vehicle_destroyed", 1, "the hulk brewed up");
+    },
+  },
+  {
     scenario: "smoke",
     seed: 1,
     secs: 12,

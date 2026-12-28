@@ -97,7 +97,7 @@ func test_his_hands_stay_on_his_rifle() -> void:
 				var gun := _man.weapon.global_transform
 				var hand := _man.joint("LeftHand").origin
 				var palm := hand.lerp(_man.joint("LeftHandMiddle1").origin, 0.65)
-				off[0] = maxf(off[0], palm.distance_to(gun * RifleDriver.SUPPORT_AT))
+				off[0] = maxf(off[0], palm.distance_to(gun * _man.support_at))
 				off[1] = maxf(off[1], (_man.joint("RightHand") * _driver.socket).origin.distance_to(gun.origin)))
 			check(off[0] < 0.01 and off[1] < 0.001, "at %.1f m/s, crouched %s: left palm %.4f m off, right %.4f" % [speed, crouching, off[0], off[1]])
 

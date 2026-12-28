@@ -99,12 +99,18 @@ static func roof(k: BuildingKit, col: Color, rng: RandomNumberGenerator) -> void
 	# the slab: a vertical edge over the walls, chamfered at the top, the top
 	# falling from the crown to the edge; its corners cut back with the walls'
 	var cut := CHAMFER + (SLAB_HALF - HALF) * (2.0 - sqrt(2.0))
+	var rim := octagon(SLAB_HALF, cut)
+	var shoulder := octagon(SLAB_HALF - 0.12, cut - 0.07)
 	k.part(solid("slab", [
-		[EAVE, octagon(SLAB_HALF, cut)],
-		[2.5, octagon(SLAB_HALF, cut)],
-		[2.62, octagon(SLAB_HALF - 0.12, cut - 0.07)],
+		[EAVE, rim],
+		[2.5, rim],
+		[2.62, shoulder],
 		[SLAB_TOP, octagon(CROWN, 0.2)],
-	]), SURFACE, Transform3D.IDENTITY, col)
+	], 2), SURFACE, Transform3D.IDENTITY, col)
+	# (its edge and the chamfer over it from the trim sheet: arrises knocked
+	# off, the shutter ties' holes, rust and rain run down them)
+	k.part(TrimSheet.band_mesh("pillbox-rim", EAVE, rim, 2.5, rim, "edge"), TrimSheet.KIND, Transform3D.IDENTITY, col)
+	k.part(TrimSheet.band_mesh("pillbox-shoulder", 2.5, rim, 2.62, shoulder, "arris"), TrimSheet.KIND, Transform3D.IDENTITY, col)
 	var y := SLAB_TOP
 	# what grows on a roof left out in the weather: moss and lichen in
 	# patches where the water stands, as one stain over the whole crown (so
@@ -127,8 +133,10 @@ static func roof(k: BuildingKit, col: Color, rng: RandomNumberGenerator) -> void
 	# the escape hatch: a steel lid on a kerb, a bar to lift it by, its hinges
 	# to the back
 	var hatch := Vector3(0.95, y, 0.95)
-	k.box(Vector3(0.95, 0.14, 0.95), hatch + Vector3(0, 0.07, 0), SURFACE, col.darkened(0.04))
+	TrimSheet.board(k, Vector3(0.95, 0.14, 0.95), hatch + Vector3(0, 0.07, 0), "edge", col.darkened(0.04), "cap")
 	k.box(Vector3(0.78, 0.04, 0.78), hatch + Vector3(0, 0.16, 0), ARMY_PAINT, OLIVE.darkened(0.15))
+	for s: float in [-1.0, 1.0]:
+		TrimSheet.board(k, Vector3(0.78, 0.012, 0.1), hatch + Vector3(0, 0.18, s * 0.34), "plate", OLIVE.darkened(0.15), "", Vector3.ZERO, false)
 	k.plate(Vector3(0.36, 0.03, 0.03), hatch + Vector3(0, 0.2, -0.24), "metal_dark", STEEL)
 	for sx: float in [-1.0, 1.0]:
 		k.plate(Vector3(0.03, 0.04, 0.03), hatch + Vector3(sx * 0.17, 0.18, -0.24), "metal_dark", STEEL)
@@ -173,8 +181,15 @@ static func embrasure(k: BuildingKit, length: float, col: Color, sill := 1.1, he
 		var x0 := length * 0.5
 		var cheek := PackedVector2Array([Vector2(sx * x0, -0.04), Vector2(sx * (x0 + sp + band), -0.04), Vector2(sx * (x0 + sp + band), d), Vector2(sx * (x0 + sp), d)])
 		k.part(solid("cheek|%.2f|%.2f|%.2f|%d" % [length, sill, head, int(sx)], [[sill - sp - 0.05, cheek], [head + sp + 0.05, cheek]]), SURFACE, Transform3D.IDENTITY, col)
+	# the frame round the mouth, chipped by what has struck it and by the
+	# weather: the hood's lip, the sill's, the cheeks' faces
+	var lip := 0.012
+	TrimSheet.board(k, Vector3(w, 0.1, lip), Vector3(0, head + sp + 0.05, d), "lintel", col, "", Vector3.ZERO, false)
+	TrimSheet.board(k, Vector3(w, 0.1, lip), Vector3(0, sill - sp - 0.05, d), "sill", col.darkened(0.04), "cap", Vector3.ZERO, false)
+	for sx: float in [-1.0, 1.0]:
+		TrimSheet.board(k, Vector3(band, head - sill + sp * 2.0, lip), Vector3(sx * (length * 0.5 + sp + band * 0.5), (sill + head) * 0.5, d), "arris", col, "", Vector3.ZERO, false)
 	for y: float in [sill, head]:
-		k.plate(Vector3(length + 0.04, 0.05, 0.07), Vector3(0, y, 0.0), "metal_dark", STEEL)
+		TrimSheet.board(k, Vector3(length + 0.04, 0.05, 0.07), Vector3(0, y, 0.0), "angle", STEEL, "", Vector3.ZERO, false)
 
 
 ## The doorway at the back, `k` on the wall's outer face (x along it): steel
@@ -183,16 +198,32 @@ static func embrasure(k: BuildingKit, length: float, col: Color, sill := 1.1, he
 ## in is clear: the squads that garrison it come and go through here).
 static func door(k: BuildingKit, width: float, height: float) -> void:
 	for sx: float in [-1.0, 1.0]:
-		k.plate(Vector3(0.07, height, 0.07), Vector3(sx * width * 0.5, height * 0.5, 0.0), "metal_dark", STEEL)
-		BuildingOpenings.leaf(k.at_point(Vector3(sx * (width * 0.5 + 0.04), 0, 0.05)), Vector2(width * 0.5 - 0.04, height - 0.06), "steel", OLIVE, sx)
-	k.plate(Vector3(width + 0.07, 0.07, 0.07), Vector3(0, height, 0.0), "metal_dark", STEEL)
+		TrimSheet.board(k, Vector3(0.07, height, 0.07), Vector3(sx * width * 0.5, height * 0.5, 0.0), "angle", STEEL, "", Vector3.ZERO, false)
+		var leaf := k.at_point(Vector3(sx * (width * 0.5 + 0.04), 0, 0.05))
+		var size := Vector2(width * 0.5 - 0.04, height - 0.06)
+		BuildingOpenings.leaf(leaf, size, "steel", OLIVE, sx)
+		plating(leaf.at_point(Vector3(sx * size.x * 0.5, 0.01, 0.0225)), size)
+	TrimSheet.board(k, Vector3(width + 0.07, 0.07, 0.07), Vector3(0, height, 0.0), "angle", STEEL, "", Vector3.ZERO, false)
+
+
+## The outside of a steel door leaf `size`, `k` on its face at the middle of
+## its foot: a frame of angle screwed on round it, bolted straps where its
+## hinges and lock are, and the weld its two plates meet in.
+static func plating(k: BuildingKit, size: Vector2) -> void:
+	var deep := 0.014
+	for s: float in [-1.0, 1.0]:
+		TrimSheet.board(k, Vector3(0.07, size.y, deep), Vector3(s * (size.x * 0.5 - 0.035), size.y * 0.5, deep * 0.5), "angle", OLIVE, "", Vector3.ZERO, false)
+		TrimSheet.board(k, Vector3(size.x - 0.14, 0.07, deep), Vector3(0, size.y * 0.5 + s * (size.y * 0.5 - 0.035), deep * 0.5), "angle", OLIVE, "", Vector3.ZERO, false)
+	for y: float in [0.25, 0.76]:
+		TrimSheet.board(k, Vector3(size.x - 0.14, 0.15, deep), Vector3(0, size.y * y, deep * 0.5), "plate", OLIVE, "", Vector3.ZERO, false)
+	TrimSheet.board(k, Vector3(size.x - 0.14, 0.04, 0.004), Vector3(0, size.y * 0.51, 0.002), "weld", OLIVE, "", Vector3.ZERO, false)
 
 
 ## Step irons up the back wall to the roof, `k` on its outer face, at `x`.
 static func step_irons(k: BuildingKit, x: float) -> void:
 	for i in 5:
 		var y := 0.45 + i * 0.36
-		k.plate(Vector3(0.34, 0.025, 0.025), Vector3(x, y, 0.13), "metal_dark", STEEL)
+		TrimSheet.board(k, Vector3(0.34, 0.025, 0.025), Vector3(x, y, 0.13), "bar", STEEL, "", Vector3.ZERO, false)
 		for sx: float in [-1.0, 1.0]:
 			k.plate(Vector3(0.025, 0.025, 0.13), Vector3(x + sx * 0.16, y, 0.065), "metal_dark", STEEL)
 
@@ -243,8 +274,9 @@ static func octagon(half: float, cut: float) -> PackedVector2Array:
 
 ## A solid lofted up through `rings` ([y, outline] from the bottom up: convex
 ## outlines in plan, x and z, with as many corners each), capped at both ends,
-## every face flat so each arris catches the light. Cached by `key`.
-static func solid(key: String, rings: Array) -> ArrayMesh:
+## every face flat so each arris catches the light; the sides start at ring
+## `from` (those below are drawn as something else). Cached by `key`.
+static func solid(key: String, rings: Array, from := 0) -> ArrayMesh:
 	var m: ArrayMesh = _meshes.get(key)
 	if m != null:
 		return m
@@ -253,7 +285,7 @@ static func solid(key: String, rings: Array) -> ArrayMesh:
 	var first: PackedVector2Array = rings[0][1]
 	var count := first.size()
 	var mid := Res.average(first)
-	for r in rings.size() - 1:
+	for r in range(from, rings.size() - 1):
 		var y0: float = rings[r][0]
 		var y1: float = rings[r + 1][0]
 		var a: PackedVector2Array = rings[r][1]

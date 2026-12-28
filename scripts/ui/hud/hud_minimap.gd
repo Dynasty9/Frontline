@@ -77,6 +77,13 @@ var _task_ground: Image
 var _hover := Vector2(-1, -1)
 var _xf := Transform2D.IDENTITY  # map pixels -> the control (turning with the camera when set to)
 var _fight := {}  # grid cell -> where men are firing in it, rebuilt each redraw
+## The men's dots, two squares a man (the dark edge, then his colour), laid out
+## here and handed to the renderer in one go (_flush_dots): with hundreds of men
+## on the map, two drawing calls a man were most of the minimap's time.
+var _dot_pts := PackedVector2Array()
+var _dot_cols := PackedColorArray()
+var _dot_idx := PackedInt32Array()
+var _dot_n := 0  # squares laid out since the last flush
 var sketch := PackedVector3Array()  # a line being drawn on the minimap (Alt+right-drag)
 var _sk_last := Vector2.ZERO
 
@@ -753,29 +760,43 @@ func _draw_fighting(w: World, sc: float) -> void:
 func _draw_units(w: World, sc: float) -> void:
 	var r := 1.3 * sc
 	var edge := Color(0, 0, 0, 0.65)
+	# each side's colour worked out once, not once a man
+	var team_c: Array[Color] = []
+	for t: int in Defs.TEAM_COLORS.size():
+		team_c.append(Defs.TEAM_COLORS[t].lightened(0.4 if t == w.local_team else 0.12))
+	var white := Color(1, 1, 1)
+	var neutral := Color(0.9, 0.9, 0.85)
+	var xf := _xf
+	var kx := size.x
+	var ky := size.y
+	_reserve_dots(w.soldiers.size() * 2)
 	for s in w.soldiers:
 		if not s.visible or s.life == Soldier.Life.HIDDEN or s.life == Soldier.Life.DEAD:
 			continue
 		var c: Color
 		var rr := r
 		if s.selected:
-			c = Color(1, 1, 1)
+			c = white
 			rr = r * 1.3
 		elif s.team < 0:
-			c = Color(0.9, 0.9, 0.85)
-		elif s.team == w.local_team:
-			c = Defs.TEAM_COLORS[s.team].lightened(0.4)
+			c = neutral
 		else:
-			c = Defs.TEAM_COLORS[s.team].lightened(0.12)
+			c = team_c[s.team]
 		if s.life == Soldier.Life.DOWNED:
 			c.a = 0.55
-		var p := _pt(s.position)
-		_ink.draw_rect(Rect2(p - Vector2(rr + 0.9, rr + 0.9), Vector2(rr * 2.0 + 1.8, rr * 2.0 + 1.8)), edge)
-		_ink.draw_rect(Rect2(p - Vector2(rr, rr), Vector2(rr * 2.0, rr * 2.0)), c)
+		# (_pt, written out)
+		var sp := s.position
+		var p := xf * Vector2((sp.x + MapDims.HALF) / MapDims.SIZE * kx, (sp.z + MapDims.HALF) / MapDims.SIZE * ky)
+		var e := rr + 0.9
+		_man_square(p - Vector2(e, e), rr * 2.0 + 1.8, edge)
+		_man_square(p - Vector2(rr, rr), rr * 2.0, c)
 		if s.act == Soldier.Act.CHUTE and s.life == Soldier.Life.ALIVE:
-			# coming down by parachute: a canopy over his dot
+			# coming down by parachute: a canopy over his dot (over the dots
+			# laid out so far, under the rest, as each was drawn in turn)
+			_flush_dots()
 			_ink.draw_arc(p + Vector2(0, -rr * 0.6), rr * 2.6, PI, TAU, 8, edge, 2.6, true)
 			_ink.draw_arc(p + Vector2(0, -rr * 0.6), rr * 2.6, PI, TAU, 8, c, 1.2, true)
+	_flush_dots()
 	for v in w.vehicles:
 		if not v.visible or v.team < 0:
 			continue
@@ -787,6 +808,50 @@ func _draw_units(w: World, sc: float) -> void:
 	for d: Variant in w.drones:
 		if d.visible:
 			_ink.draw_circle(_pt(d.position), 2.0, Color(1, 1, 0.3))
+
+
+## Room for n squares of men's dots, and none laid out yet.
+func _reserve_dots(n: int) -> void:
+	_dot_n = 0
+	if _dot_pts.size() >= n * 4:
+		return
+	var had := _dot_idx.size() / 6
+	_dot_pts.resize(n * 4)
+	_dot_cols.resize(n * 4)
+	_dot_idx.resize(n * 6)
+	for q: int in range(had, n):
+		var v := q * 4
+		var i := q * 6
+		_dot_idx[i] = v
+		_dot_idx[i + 1] = v + 1
+		_dot_idx[i + 2] = v + 2
+		_dot_idx[i + 3] = v
+		_dot_idx[i + 4] = v + 2
+		_dot_idx[i + 5] = v + 3
+
+
+## One square of a man's dot, as draw_rect would fill it: corner a, side w.
+func _man_square(a: Vector2, w: float, c: Color) -> void:
+	var i := _dot_n * 4
+	var b := a + Vector2(w, w)
+	_dot_pts[i] = a
+	_dot_pts[i + 1] = Vector2(b.x, a.y)
+	_dot_pts[i + 2] = b
+	_dot_pts[i + 3] = Vector2(a.x, b.y)
+	_dot_cols[i] = c
+	_dot_cols[i + 1] = c
+	_dot_cols[i + 2] = c
+	_dot_cols[i + 3] = c
+	_dot_n += 1
+
+
+## Hands the squares laid out so far to the renderer, in the order they were laid.
+func _flush_dots() -> void:
+	if _dot_n == 0:
+		return
+	RenderingServer.canvas_item_add_triangle_array(_ink.get_canvas_item(), _dot_idx.slice(0, _dot_n * 6),
+			_dot_pts.slice(0, _dot_n * 4), _dot_cols.slice(0, _dot_n * 4))
+	_dot_n = 0
 
 
 ## Where the enemy was last seen (by your men, towers, drones or a recon
