@@ -6213,3 +6213,23 @@ furniture lead (#1340's hand-back in `Mats._append`) waits on #1278's change to
 `mats.gd`. So no code change. Next, once those are in: the vehicle models'
 42.5 ms frame at 152.6 s in CI's hitch guard on a3449768. Rendered spikes were
 not measured: no reference PC was reachable from this run.
+
+### Update: main at fff518e (28 December 2026, late evening)
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built with
+the installed cargo, one run alone on the machine:
+
+| run | battle time | worst tick | made of | ticks over 16.7 / 20 / 33 / 50 ms | p95 | p99 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `--aivai --map-size=2048 --seed=12 --perf-at=5 --perf-ticks=9000 --perf-details`, `--fixed-fps 30` | 5 to 305 s | 14.91 ms at 46.8 s | pathing 13.37 | 0 / 0 / 0 / 0 | 1.68 ms | 2.19 ms |
+
+The worst tick is again one squad's first long route. CI's hitch guard on the
+last four commits of main (b4437bc, a344976, 600fa54, fff518e): frames over
+33 ms 5, 14, 20, 2; none over 100 ms. Scenery construction is the worst view
+system in all four (32.9, 47.7, 42.0, 30.9 ms, at 83, 111, 66 and 40 s), then
+vehicle models (27.9, 42.5, 23.5 ms; 6.5 ms on fff518e). The vehicle models'
+42.5 ms frame named as next above did not come back. Scenery construction's
+frames can't be reproduced here (the hitch guard's battle swamps this machine,
+as noted above), so no code change. Next: scenery construction in the hitch
+guard on a machine that can draw the battle. Rendered spikes were not
+measured: no reference PC was reachable from this run.
