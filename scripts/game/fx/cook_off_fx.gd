@@ -116,13 +116,13 @@ func _jet(q: float, sq: QuadMesh) -> Array[GeometryInstance3D]:
 	pm = vfx._pm(Vector3.UP, 6.0, 8.0, 11.0, Vector3(Vfx.WIND.x, 0.8, Vfx.WIND.z), 1.2, 2.0)
 	pm.damping_min = 2.0
 	pm.damping_max = 3.0
-	pm.scale_curve = vfx._curve([Vector2(0, 0.2), Vector2(0.35, 0.55), Vector2(1, 1.0)])
+	pm.scale_curve = vfx._curve([Vector2(0, 0.3), Vector2(0.35, 0.7), Vector2(1, 1.0)])
 	# (clear until they near the top: a black puff low in the jet is a lump
 	# riding up the flame. Close enough together to roll into one cloud)
-	pm.color_ramp = _smoke_ramp(0.2, 0.42)
+	pm.color_ramp = _smoke_ramp(0.34, 0.54)
 	pm.scale_min *= Vfx.FUEL_GROW * CAP_SWELL
 	pm.scale_max *= Vfx.FUEL_GROW * CAP_SWELL
-	var cap := vfx._sys(int(26 * q) + 8, 2.2, pm, vfx.flare_smoke_mat)
+	var cap := vfx._sys(int(40 * q) + 10, 2.2, pm, vfx.flare_smoke_mat)
 	cap.one_shot = false
 	cap.explosiveness = 0.0
 	Vfx.baked(cap, 16.0, 50.0)
