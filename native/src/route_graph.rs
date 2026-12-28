@@ -10,7 +10,88 @@ struct Point {
     id: i64,
     position: Vector3,
     weight: f64,
-    edges: Vec<(usize, f64)>,
+    edges: Edges,
+}
+
+/// A point's links: kept in the point itself while there are two or fewer, as
+/// for most points (a link's cost, halfway between two entrances), so a search
+/// stepping through one reads them with the point rather than from elsewhere
+/// in memory; more go in a list of their own.
+#[derive(Clone, Default)]
+struct Edges {
+    few: [(usize, f64); 2],
+    count: usize,
+    many: Vec<(usize, f64)>,
+}
+
+impl Edges {
+    fn push(&mut self, edge: (usize, f64)) {
+        if !self.many.is_empty() {
+            self.many.push(edge);
+        } else if self.count < 2 {
+            self.few[self.count] = edge;
+            self.count += 1;
+        } else {
+            self.many = self.few.to_vec();
+            self.many.push(edge);
+            self.count = 0;
+        }
+    }
+
+    fn retain(&mut self, keep: impl FnMut(&(usize, f64)) -> bool) {
+        let mut kept: Vec<(usize, f64)> = self.iter().copied().filter(keep).collect();
+        if kept.len() > 2 {
+            self.many = kept;
+            self.count = 0;
+        } else {
+            self.many = Vec::new();
+            self.count = kept.len();
+            for (i, edge) in kept.drain(..).enumerate() {
+                self.few[i] = edge;
+            }
+        }
+    }
+}
+
+impl std::ops::Deref for Edges {
+    type Target = [(usize, f64)];
+    fn deref(&self) -> &Self::Target {
+        if self.many.is_empty() {
+            &self.few[..self.count]
+        } else {
+            &self.many
+        }
+    }
+}
+
+impl std::ops::DerefMut for Edges {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        if self.many.is_empty() {
+            &mut self.few[..self.count]
+        } else {
+            &mut self.many
+        }
+    }
+}
+
+impl<'a> IntoIterator for &'a Edges {
+    type Item = &'a (usize, f64);
+    type IntoIter = std::slice::Iter<'a, (usize, f64)>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl IntoIterator for Edges {
+    type Item = (usize, f64);
+    type IntoIter = std::vec::IntoIter<(usize, f64)>;
+    fn into_iter(self) -> Self::IntoIter {
+        if self.many.is_empty() {
+            self.few[..self.count].to_vec().into_iter()
+        } else {
+            self.many.into_iter()
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -593,7 +674,7 @@ impl Graph {
             id,
             position,
             weight,
-            edges: Vec::new(),
+            edges: Edges::default(),
         });
         if let Some(index) = self.free.pop() {
             self.points[index] = point;
