@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smooth-lens-glow.md",
+  "summary": "Lens glow from a fire or flash at night no longer shows stripes, and a bright hit no longer prints four square spots round itself.",
+  "medium": "text",
+  "stage": "Text draft. Before and after pictures still to come.",
+  "rationale": "No verified footage is attached yet. Planned Cinematic pairs of a launch at night and a hit by day.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
