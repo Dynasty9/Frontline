@@ -46,14 +46,16 @@ func _by_the_book(v: Vehicle, la: Vector3, fwd: Vector3, vmax: float) -> Array:
 	var cap := INF
 	var best := INF
 	var look := 8.0 + absf(v.speed) * 1.5
-	for o in w.vehicles_near(v.position + fwd * look * 0.5, look):
+	var by_him := w.vehicles_near(v.position + fwd * look * 0.5, look)
+	for o in w.vehicles:
 		if o == v or o.gone or o.is_air() or (o.position.y - w.ground_y(o.position)) > 1.0:
 			continue
 		var rel := Defs.flat(o.position - v.position)
 		var ahead := rel.dot(fwd)
-		if ahead <= 0.5 or ahead > look or ahead > best:
-			continue
 		var standing: bool = absf(o.speed) < 0.8
+		var head_on := not standing and Defs.dir_of(o.rotation.y).dot(fwd) <= -0.7
+		if ahead <= 0.5 or ahead > best or (ahead > look + 24.0 if head_on else (ahead > look or not o in by_him)):
+			continue
 		if not standing and Defs.dir_of(o.rotation.y).dot(fwd) > 0.3:
 			continue
 		var lat := rel.dot(side)
@@ -66,6 +68,8 @@ func _by_the_book(v: Vehicle, la: Vector3, fwd: Vector3, vmax: float) -> Array:
 			if w.nav.vkind_at(v.position + fwd * ahead + side * go * clear, v.is_tracked()) == Nav.SOLID:
 				go = -go
 			cap = 3.0
+		elif ahead > look and w.nav.vkind_at(v.position + fwd * ahead + side * (lat + clear), v.is_tracked()) == Nav.SOLID:
+			continue
 		best = ahead
 		out = Defs.flat(v.position) + fwd * maxf(ahead, 4.0) + side * (lat + go * clear)
 	var lim := vmax
