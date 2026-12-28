@@ -1227,14 +1227,10 @@ void fragment() {
 		col = mix(fab, col_c, max(wire * 0.55, seam * 0.8));
 		h = bulge * 0.8 - wire * 0.1 - seam * 0.5;
 		m = mix(0.0, 0.6, wire * 0.6);
-	} else if (pattern == 17) {
-		vec3 weights = pow(abs(normalize(tn)), vec3(4.0));
-		weights /= weights.x + weights.y + weights.z;
-		vec4 stone = texture(stone_texture, tp.zy * scale) * weights.x
-			+ texture(stone_texture, tp.xz * scale) * weights.y
-			+ texture(stone_texture, tp.xy * scale) * weights.z;
-		col = stone.rgb * vec3(1.02, 1.06, 1.10);
-		h = stone.a;
+	} else if (pattern == 31) {
+		// a scan's own skin, where its UVs say (MaterialPresets' "scan")
+		col = texture(photo_color, UV).rgb / max(photo_mean, vec3(0.02)) * col_a;
+		h = 0.5;
 	} else if (pattern == 14) {
 		col = col_a * (0.95 + 0.08 * tnoise(uv * 30.0));
 		h = 0.5;
@@ -1715,19 +1711,20 @@ void fragment() {
 		// (oil is smoother than the stone it soaks: a dull sheen where it's thick)
 		if (pattern == 26) { ROUGHNESS = mix(ROUGHNESS, rough, smoothstep(0.3, 0.9, film)); }
 	}
-	if (pattern == 21 || pattern == 2) {
-		vec4 photo = photo_relief(pattern == 2 ? uv * 0.5 : surf_uv);
+	if (pattern == 21 || pattern == 2 || pattern == 31) {
+		vec2 puv = pattern == 31 ? UV : (pattern == 2 ? uv * 0.5 : surf_uv);
+		vec4 photo = photo_relief(puv);
 		vec3 n = photo.rgb * 2.0 - 1.0;
-		n.xy *= 0.45;
+		n.xy *= pattern == 31 ? 1.0 : 0.45;
 		vec3 dx = dFdx(VERTEX); vec3 dy = dFdy(VERTEX);
-		vec2 tx = dFdx(uv); vec2 ty = dFdy(uv);
+		vec2 tx = dFdx(pattern == 31 ? vec2(UV.x, -UV.y) : uv); vec2 ty = dFdy(pattern == 31 ? vec2(UV.x, -UV.y) : uv);
 		float handed = sign(tx.x * ty.y - tx.y * ty.x);
 		vec3 tangent = (dx * ty.y - dy * tx.y) * handed;
 		vec3 bitangent = (dy * tx.x - dx * ty.x) * handed;
 		if (dot(tangent, tangent) > 0.000001 && dot(bitangent, bitangent) > 0.000001) {
 			NORMAL = normalize(normalize(tangent) * n.x + normalize(bitangent) * n.y + NORMAL * n.z);
 		}
-		ROUGHNESS = clamp(photo.a, max(0.7, bed_rough), 1.0);
+		ROUGHNESS = clamp(photo.a, max(pattern == 31 ? 0.45 : 0.7, bed_rough), 1.0);
 	}
 	METALLIC = vehicle_surface ? m * (1.0 - dirt) : m;
 	SPECULAR = vehicle_surface ? surface_specular : 0.4;

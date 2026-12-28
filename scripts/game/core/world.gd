@@ -929,11 +929,7 @@ func _men_in_turn(men: Array[Soldier], dt: float, space: PhysicsDirectSpaceState
 func _soldiers_tick(dt: float) -> void:
 	bind_ground()
 	var men := soldiers.duplicate()
-	if _rows.size() != men.size():  # (soldiers added or dropped other than by _register)
-		_rows.resize(men.size())
-		for k in men.size():
-			_rows[k] = men[k].body.slot()
-	SoldierBody.upkeep_all(_rows, dt, time)
+	SoldierBody.upkeep_all(soldier_rows(), dt, time)
 	_men_in_turn(men, dt, get_world_3d().direct_space_state)
 	if has_view:
 		for e: Soldier in men:
@@ -977,8 +973,12 @@ func spawn(kind: String, props: Dictionary) -> Entity:
 	return e
 
 
-## (host) The men's rows in their bodies' table, in the order of `soldiers`.
+## The men's rows in their bodies' table, in the order of `soldiers`.
 func soldier_rows() -> PackedInt32Array:
+	if _rows.size() != soldiers.size():  # (soldiers added or dropped other than by _register)
+		_rows.resize(soldiers.size())
+		for k in soldiers.size():
+			_rows[k] = soldiers[k].body.slot()
 	return _rows
 
 
@@ -2040,7 +2040,21 @@ func _view_warm_up() -> void:
 		warm.host_world = self
 		add_child(warm)
 		warm.build("rifleman", 0, 1)
-		warm.queue_free()
+		# drawn, not only built, a few frames behind the loading screen, in
+		# front of the camera: the shared surface shader's pipelines for a
+		# skinned man (his camouflage, his shadow, his rifle) compile here.
+		# Built and freed in one frame, he never drew, and on a Mac's first
+		# start the first men to walk up froze the battle for three to eight
+		# seconds.
+		if cam and cam.cam:
+			var eye := cam.cam.global_transform
+			warm.global_position = eye.origin - eye.basis.z * 4.0 - Vector3(0, 1.0, 0)
+		var f0 := Engine.get_frames_drawn()
+		while is_instance_valid(warm) and Engine.get_frames_drawn() - f0 < WARM_DRAWN_FRAMES:
+			if not await _warm_frame():
+				break
+		if is_instance_valid(warm):
+			warm.queue_free()
 		if OS.has_environment("FL_DEBUG_LOAD"):
 			print("LOAD view: the first soldier warmed in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
 	view_warming = false
@@ -2052,6 +2066,8 @@ var view_warming := false
 ## over ~60 of them and held the load ~4 s longer; 40 ms keeps a frame under
 ## ~70 ms of clip fitting and done in a dozen or so)
 const WARM_SLICE_US := 40000
+## (_view_warm_up) The frames the first soldier is drawn in.
+const WARM_DRAWN_FRAMES := 4
 
 
 func _warm_frame() -> bool:

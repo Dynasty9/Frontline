@@ -1902,7 +1902,7 @@ groups out of view were drawn whenever a corner of the cell showed or could
 cast a shadow into view. The box was also fixed at -4 to 12 m up, and so left
 out men on higher ground.
 
-`SoldierViewBatch._fit` now keeps each box close round its men. It is sent to
+`SoldierViewBatch._fit` (since moved to `SoldierDraw`) now keeps each box close round its men. It is sent to
 the renderer again only when they leave it or it has grown 6 m too large. Men
 far off are drawn 1.35 times life size (`Soldier.VIEW_GROW`), so the groups'
 `lod_bias` is 1.35 too: no man is drawn coarser than the mesh detail setting
@@ -5130,3 +5130,77 @@ Looked at in the same runs and left, us a frame on main:
   a second while the camera rests, on every frame while it moves.
 - **Cosmetic terrain collision** (65 to 95): rebuilding collision tiles as the
   camera pans, the heights already summed natively.
+
+## The men's frame run natively (27 December 2026)
+
+What each man costs every frame on a client was two loops in script: his own
+frame (`Soldier._view_process`: eased towards the host's last word of him,
+shown or hidden, his own model or the shared distant figure, his stride) and
+placing the distant men and the shapes of hidden ones (`SoldierViewBatch`).
+Both now run in Rust over the men's rows, which already held most of what they
+read:
+
+- `SoldierBody.view_men` runs every man's frame and returns only the men whose
+  script has something left to do: those drawn close up, whose own models are
+  posed (`Soldier.view_drawn`), and the few it doesn't know (under a canopy, or
+  frozen by the test gallery). What a frame keeps from the last (`view_lod`, `body_offset`,
+  `_view_speed`...) lives in his row; the Soldier's fields of those names read it there.
+- `SoldierDraw` holds the groups' buffers, boxes and counts, places every man
+  and shape, looks round for what may hide a man, and hands the renderer each
+  buffer. Where it lacks a kind's poses or a group it says so, and the script
+  makes them and asks again. Poses, materials and nodes are still the script's.
+
+In a battle this computer runs itself (`world.srv`) the script still runs each
+man's own frame (he is drawn between two ticks there); placing is native in both.
+
+480 + 20 in combat on 2 km, seed 3, a separate server, 4-core cloud VM, dummy
+renderer under a virtual display, 1280x720, Low, the whole field in view
+(`--zoom=130`), main and this in turn, 15 s each, ms a frame:
+
+| | main | this | main | this |
+| --- | --- | --- | --- | --- |
+| Each man's frame (`soldiers`) | 2.56 | 0.60 | 2.76 | 0.66 |
+| Distant men and shapes (`distant soldiers`) | 4.48 | 0.78 | 4.71 | 0.87 |
+| Whole frame, p50 | 30.4 | 21.6 | 33.5 | 21.7 |
+
+The dummy renderer draws nothing, so the whole frame is the processor's share alone.
+
+Checked against the script: `native_view.gd` follows 600 men for 90 frames through
+moves, turns, falls, jumps and going out of sight, one twin each way; and one
+made-up scene of 700 men over 80 frames, placed by both builds, gave 38,776 groups
+with the same men in the same order, every transform the same to the bit.
+
+## The haze set on the Environment only where it changed (27 December 2026)
+
+Every frame the atmosphere works the distance fog out afresh (`Atmosphere._apply_haze`,
+`AirLayers.apply_env`) and set it all on the Environment, some values two or three
+times on the way (a density, then that density thickened by the smoke). Each of an
+Environment's fog setters hands the renderer all its fog settings again, and the
+ground's and the distant forest's haze parameters were set again too, which marks
+those materials for the renderer to bring up to date before the frame. The fog is
+now worked out on a copy (`FogPlan`) and only what ends up different is set
+(`FogPlan.commit`, which allows for the Environment keeping single precision); the
+materials' parameters likewise (`Atmosphere.set_changed`). What the Environment
+holds at the end of the frame is the same. Test: `fog_plan.gd`.
+
+Main and this in turn, three rounds each, one AI battle (2-core cloud VM, 8 GB,
+Godot 4.8, dummy renderer under a virtual display, 1920x1080, Low, `--aivai
+--seed=3 --preset=low --perf-at=20 --perf-ticks=900`), the atmosphere's own time
+(`atmosphere`), ms over the about 1,800 frames:
+
+| Camera | main | this |
+| --- | --- | --- |
+| observers' auto-camera | 635, 622, 552 | 579, 571, 488 |
+| held (`--focus=0,0 --zoom=120`) | 589, 571, 587 | 492, 447, 477 |
+
+Lower in all six: about 0.03 ms a frame while the camera moves (the fog's reach
+follows its distance) and 0.06 while it rests. Main-thread script time only, on
+the stand-in renderer that makes calls into the renderer look dearer than they
+are; the render thread's material updates saved weren't measured, and neither
+was GPU time or frame rate.
+
+Looked at in the same battle and left, ms over 1,800 frames on main: the rest of
+the atmosphere's frame (the haze was about 270 of its 500 to 630; cloud shadows
+33, wetness 34, the render passes 29, ground detail 70), the HUD 742, the camera
+628 (the pointer's position, already tried), the overlay's symbols 444, distant
+soldiers 422, the minimap 322.
