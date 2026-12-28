@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/blue-smoke-in-fires.md",
+  "summary": "Black smoke in front of the flames of a vehicle blowing up could turn bright blue. It now stays black.",
+  "medium": "text",
+  "stage": "Text draft. Before and after pictures still to come.",
+  "rationale": "No verified footage is attached yet. Planned Cinematic pair of a hull cooking off.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
