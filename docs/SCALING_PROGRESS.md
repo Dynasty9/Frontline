@@ -5502,3 +5502,37 @@ squads`), the squads' time, ms a tick:
 profiler on) also showed `Squad._report_at` 0.34 ms own a tick (88 calls) and
 `Squad.threat_points` 0.19 (17 calls) in `squad.gd`, each a few microseconds a
 call; left.
+
+## The minimap's fighting found from the men's rows (28 December 2026)
+
+Every fourth frame the minimap rings the patches of the fight
+(`HudMinimap._draw_fighting`), and to find them it went over every man in
+script, asking each whether he was shown, alive and firing: three trips into
+the engine a man (his node's visibility, his life, and his flags from his
+native row), some 0.6 ms with 500 men to find about nine patches. The men
+alive and firing now come from their rows in one native call
+(`SoldierBody.firing`), in the army's order, and only they are asked whether
+they are shown; each patch is still where the first of them seen in it
+stands. Test: `minimap_fighting.gd` (300 men, shown or not, firing or not, in
+every state of life, crowded into a few patches: the same patches in the same
+order, each where the script put it).
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --seed=3 --preset=low --perf-at=5 --perf-ticks=900`), the
+minimap's own time (`minimap drawing`), ms over 900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| minimap drawing | 481.7, 458.9, 506.2 | 376.3, 341.8, 393.2 |
+
+Lower in all three: about 0.12 ms a frame less with 500 men (0.47 ms each time
+the fighting layer is drawn), a quarter of the minimap's time. Main-thread
+script time only, on the stand-in renderer: no GPU time or frame rate measured.
+
+Where the minimap's time went on main in the same battle, ms over 900 frames:
+the men's dots 235, the fighting 148 (of which the walk over the men 136, the
+rings 11), the camera's box and compass 59, objectives and structures 23. The
+dots' walk over every man (visibility, life, selection, side, place, a
+parachute) is the next of it.

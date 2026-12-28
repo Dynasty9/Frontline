@@ -742,8 +742,12 @@ func _draw_town(st: Structure, sc: float) -> void:
 ## glance at the map shows where the battle is.
 func _draw_fighting(w: World, sc: float) -> void:
 	_fight.clear()
-	for s in w.soldiers:
-		if not s.visible or s.life != Soldier.Life.ALIVE or (s.flags & Soldier.F_SHOOTING) == 0:
+	# (the men alive and firing found in their rows in one call, in the
+	# army's order: only they are looked at here, not every man on the field)
+	var men := w.soldiers
+	for k: int in SoldierBody.firing(w.soldier_rows()):
+		var s: Soldier = men[k]
+		if not s.visible:
 			continue
 		var key := Vector2i(floori((s.position.x + MapDims.HALF) / 24.0), floori((s.position.z + MapDims.HALF) / 24.0))
 		if not _fight.has(key):

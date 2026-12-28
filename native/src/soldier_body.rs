@@ -3372,6 +3372,24 @@ row_api!(SoldierBody, men, [
         });
     }
 
+    /// The men alive and firing (F_SHOOTING in what shows of each), as their
+    /// places in `slots` (slots as for upkeep_all), in order: what the
+    /// minimap rings as the fighting, read from the rows in one call rather
+    /// than from every man in script.
+    #[func]
+    fn firing(slots: PackedInt32Array) -> PackedInt32Array {
+        TABLE.with_borrow(|t| {
+            let mut out = PackedInt32Array::new();
+            for (k, &slot) in slots.as_slice().iter().enumerate() {
+                let m = &t.men[slot as usize];
+                if m.life == LIFE_ALIVE && m.flags & F_SHOOTING != 0 {
+                    out.push(k as i32);
+                }
+            }
+            out
+        })
+    }
+
     /// The men's part of the spatial hash and the sight search, built as
     /// World._rebuild_grid built it in script, in the same order (slots as
     /// for upkeep_all, `men` the Soldiers they belong to, in the same order).
