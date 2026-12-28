@@ -24,8 +24,8 @@ const SWAT := MIXAMO_BASE + "Swat.fbx"
 const SOLDIER := "res://assets/local_mocap/character/Soldier.glb"
 const MANNEQUIN := BASE + "MotusMan/MotusMan_v55.fbx"
 const Rifle := preload("res://scripts/game/soldiers/rifle_asset.gd")
-## The packs of textures and voices the website serves beside its browser build (tools/web_packs.gd)
-const WEB_PACKS: Array[String] = ["terrain", "town", "foliage", "vfx", "sky", "vehicles", "rooms", "water", "scans", "gear", "voice"]
+## The texture packs the website serves beside its browser build (tools/web_packs.gd)
+const WEB_PACKS: Array[String] = ["terrain", "town", "foliage", "vfx", "sky", "vehicles", "rooms", "water", "scans", "gear", "animals"]
 var gameplay_model := ""
 ## The character and rifle scenes, held once loaded. A loaded resource stays in
 ## Godot's cache only while something holds it, and an instance doesn't: every
@@ -53,7 +53,8 @@ func _init() -> void:
 	# is mounted here, before any script has loaded a texture.
 	var packs := OS.get_environment("FL_WEB_PACKS") if OS.has_environment("FL_WEB_PACKS") else ("." if OS.has_feature("web") else "")
 	if not packs.is_empty():
-		for pack: String in WEB_PACKS:
+		# (the voices too, which are sounds rather than textures)
+		for pack: String in WEB_PACKS + ["voice"]:
 			if FileAccess.file_exists(packs.path_join(pack + ".pck")):
 				ProjectSettings.load_resource_pack(packs.path_join(pack + ".pck"))
 	var characters := "res://assets/infantry/infantry.zip"

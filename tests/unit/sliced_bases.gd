@@ -67,3 +67,24 @@ func test_a_building_captured_while_its_model_is_built_flies_the_new_flag() -> v
 	eq((st._flag.material_override as StandardMaterial3D).albedo_color, Res.mat(st._flag_color(), 0.8).albedo_color, "the flag's colour is its new owner's")
 	st.free()
 	world.free()
+
+
+func test_the_host_leaves_a_base_put_up_in_battle_to_be_built_in_slices() -> void:
+	if not SlicedBuild.allowed():
+		return
+	var world := World.new()
+	world.has_view = true
+	var st := _base("barracks")
+	st.world = world
+	st.srv = true
+	world.loaded = false
+	check(not st._sliced_on_host(), "while the map is made, the host builds it at once")
+	world.loaded = true
+	check(st._sliced_on_host(), "once the battle is on, the host builds a side's barracks in slices too")
+	st.team = -1
+	check(not st._sliced_on_host(), "not a piece of nobody's")
+	st.team = 0
+	st.skind = StructureKind.MG_NEST
+	check(not st._sliced_on_host(), "not a work whose parts move each frame")
+	st.free()
+	world.free()

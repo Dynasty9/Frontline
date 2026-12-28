@@ -259,9 +259,9 @@ func test_a_block_given_up_while_its_meshes_are_made_is_merged_again() -> void:
 		view._queue_draw_batch(st)
 	var job := view._begin_batch(Vector2i.ZERO)
 	view._step_batch(job, Time.get_ticks_usec())
-	# (a worker that had finished before the step looked would have the block
-	# merged already: then there's nothing to give up)
-	if view._batch_jobs.has(Vector2i.ZERO):
+	# (a worker that had finished before the step looked would have the block's
+	# meshes hung already: then there's nothing on a worker to give up)
+	if view._batch_jobs.has(Vector2i.ZERO) and job.making != null:
 		check(job.making != null and job.making.task >= 0, "the block's meshes are on a worker, not made in the frame")
 		check(not view._draw_batches.has(Vector2i.ZERO), "the block isn't drawn before its meshes are made")
 		view.unbatch(a)  # (a piece changes: Structure tells the view so)
@@ -271,7 +271,12 @@ func test_a_block_given_up_while_its_meshes_are_made_is_merged_again() -> void:
 		check(a.model.get_child(0).visible and b.model.get_child(0).visible, "and draw themselves meanwhile")
 		view._see_out_meshes(true)
 		check(view._stale_meshes.is_empty(), "the worker is seen out")
-	view._build_draw_batch(Vector2i.ZERO)
+	# (not given up, it's still being merged and its pieces no longer wait: a new
+	# merge would find none of them, so this one is finished)
+	if view._batch_jobs.has(Vector2i.ZERO):
+		view._step_batch(job, -1)
+	else:
+		view._build_draw_batch(Vector2i.ZERO)
 	check(view._draw_batches.has(Vector2i.ZERO) and view._draw_members.size() == 2, "the block merges")
 	check(not a.model.get_child(0).visible and not b.model.get_child(0).visible, "and its pieces draw through it")
 	# a view going while a block's meshes are being made waits for the worker
@@ -282,6 +287,72 @@ func test_a_block_given_up_while_its_meshes_are_made_is_merged_again() -> void:
 	view._step_batch(view._begin_batch(Vector2i(1, 0)), Time.get_ticks_usec())
 	view._exit_tree()
 	check(view._batch_jobs.is_empty() and view._stale_meshes.is_empty(), "nothing is left on a worker when the view goes")
+	w.free()
+
+
+## A frame whose time has gone takes a block no further than one step of the
+## main thread's: one piece taken, its meshes begun, one of them hung. The
+## block is shown in a frame of its own, one that has merged nothing before.
+func test_a_block_is_merged_a_step_a_frame_and_shown_in_a_frame_of_its_own() -> void:
+	var w := World.new()
+	var view := StructureView.new()
+	view.world = w
+	w.structure_view = view
+	w.add_child(view)
+	var a := wall(w, 1, Vector3(2, 0, 3))
+	var b := wall(w, 2, Vector3(5, 0, 3))
+	for st: Structure in [a, b]:
+		view._queue_draw_batch(st)
+	var job := view._begin_batch(Vector2i.ZERO)
+	var spent := Time.get_ticks_usec() - 1000000  # (the frame's time long gone)
+	var frames := 0
+	while not job.hung and view._batch_jobs.has(Vector2i.ZERO) and frames < 5000:
+		var hanging := job.hanging
+		var began := job.making != null
+		var taken := job.next
+		view._step_batch(job, spent)
+		frames += 1
+		check(job.hanging - hanging <= 1 and job.next - taken <= 1, "a piece or a mesh a frame at most")
+		if not began and job.making != null:
+			check(job.hanging == 0, "nothing is hung in the frame its meshes are begun")
+		if job.making != null and job.making.task >= 0:
+			OS.delay_msec(1)
+	check(job.hung and not view._draw_batches.has(Vector2i.ZERO), "the block isn't shown in the frame its last mesh is hung")
+	view._step_batch(job, spent)
+	check(not view._draw_batches.has(Vector2i.ZERO), "nor in a frame that has no time for it")
+	view._step_batch(job, Time.get_ticks_usec())
+	check(view._draw_batches.has(Vector2i.ZERO) and view._draw_members.size() == 2, "it's shown in a frame of its own")
+	check(a.model.get_child(0).visible and b.model.get_child(0).visible, "its pieces' own meshes are hidden in the frames after, not that one")
+	view.merge_ready_blocks()
+	check(not a.model.get_child(0).visible and not b.model.get_child(0).visible, "and then its pieces draw through it")
+	w.free()
+
+
+## A piece taken out of its block before its own meshes were hidden keeps
+## them shown; the rest of the block's are hidden.
+func test_a_piece_leaving_before_it_is_hidden_stays_shown() -> void:
+	var w := World.new()
+	var view := StructureView.new()
+	view.world = w
+	w.structure_view = view
+	w.add_child(view)
+	var a := wall(w, 1, Vector3(2, 0, 3))
+	var b := wall(w, 2, Vector3(5, 0, 3))
+	var c := wall(w, 3, Vector3(8, 0, 3))
+	for st: Structure in [a, b, c]:
+		view._queue_draw_batch(st)
+	var job := view._begin_batch(Vector2i.ZERO)
+	for frame in 5000:
+		view._step_batch(job, Time.get_ticks_usec())
+		if view._draw_batches.has(Vector2i.ZERO):
+			break
+		OS.delay_msec(1)
+	check(view._draw_members.size() == 3 and view._unhidden.size() == 3, "the block is shown, its pieces still to hide")
+	view.unbatch(a)
+	view.merge_ready_blocks()
+	check(a.model.get_child(0).visible, "the piece that left draws itself")
+	check(not b.model.get_child(0).visible and not c.model.get_child(0).visible, "the others draw through the block")
+	check(view._unhidden.is_empty(), "nothing is left to hide")
 	w.free()
 
 
@@ -311,6 +382,7 @@ func test_late_pieces_merge_into_a_further_block() -> void:
 			break
 		await get_tree().process_frame
 	assert(view._draw_batches.has(key) and view._draw_members.size() == 5, "Latecomers merge into a further block of the cell")
+	view.merge_ready_blocks()  # (its pieces are hidden in the frame after)
 	for st in late:
 		assert(not st.model.get_child(0).visible, "A merged latecomer does not draw twice")
 	view.unbatch(late[0])
@@ -355,6 +427,7 @@ func test_changed_pieces_merge_again_once_they_settle() -> void:
 			break
 		await get_tree().process_frame
 	assert(view._draw_batches.has(key) and view._draw_members.size() == 5, "Settled pieces merge into a further block of their cell")
+	view.merge_ready_blocks()  # (its pieces are hidden in the frame after)
 	for st in walls:
 		assert(not st.model.get_child(0).visible, "A merged piece does not draw twice")
 	w.free()
