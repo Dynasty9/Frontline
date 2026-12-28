@@ -204,6 +204,36 @@ func test_the_stones_are_listed_with_the_suns_reach() -> void:
 	view.free()
 
 
+## (view) Each square of stones steps down its levels of detail by the size its
+## biggest stone is laid at, not the two metres the scanned mesh is (as
+## SandbagWalls): the renderer knows nothing of a MultiMesh copy's scale.
+func test_the_stones_are_judged_by_the_size_they_are_laid_at() -> void:
+	world.water.carve()
+	var view := RipRapView.new()
+	add_child(view)
+	view.build(world, world.water.riprap, null)
+	# (the stones as laid, square by square and shape by shape, in the order
+	# they're raised: the renderer here keeps no copies' transforms to read)
+	var biggest: Array[float] = []
+	var laid := RipRapView.lay(world.water.riprap, world.terrain, world.water, world.terrain.base, world.terrain.solid)
+	for square: Array in laid.values():
+		for stones: Array in square[0]:
+			if stones.is_empty():
+				continue
+			var most := 0.0
+			for stone: Transform3D in stones:
+				var s := stone.basis.get_scale()
+				most = maxf(most, maxf(s.x, maxf(s.y, s.z)))
+			biggest.append(most)
+	eq(view.get_child_count(), biggest.size(), "a MultiMesh for each shape in each square")
+	check(not biggest.is_empty(), "stones were laid")
+	for i in mini(biggest.size(), view.get_child_count()):
+		var shape := view.get_child(i) as MultiMeshInstance3D
+		near(shape.lod_bias, biggest[i], 0.001, "a square is judged by its biggest stone")
+		check(shape.lod_bias > 0.1 and shape.lod_bias < 1.0, "which is smaller than the mesh")
+	view.free()
+
+
 ## (view) A paved ford's stones: dry on the bed built up out of the river, each
 ## bedded in the ground with its crown showing, not a corner.
 func test_a_fords_stones_lie_level_and_bedded() -> void:

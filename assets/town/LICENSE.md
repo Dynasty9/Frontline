@@ -46,3 +46,6 @@ Higgsfield (Nano Banana 3 for the colour, Seedream 5.5 for the stones' height
 maps) and packed by `tools/bake_painted_surfaces.py`, which makes them tile and
 works out their relief, roughness and average colour. The corrugated sheet's
 ridges are drawn by that script, twelve to a tile.
+
+`trim_sheet` is drawn by `tools/bake_trim_sheet.py`. That script draws its
+chips, bolts, welds and rust over the grain of `cast_concrete` above.

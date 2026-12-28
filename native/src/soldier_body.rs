@@ -8,6 +8,9 @@ use godot::sys;
 use crate::ground_view::GroundView;
 use crate::sight_lines::Bind;
 
+mod draw;
+mod view;
+
 // as Soldier
 pub(crate) const LIFE_ALIVE: i32 = 0;
 const LIFE_DOWNED: i32 = 1;
@@ -404,6 +407,8 @@ struct Man {
     doing: i32,
     doing_ent: i64,
     ammo_full: f64,
+    /// how he's seen (SoldierBody.view_men)
+    view: view::View,
 }
 
 impl Default for Man {
@@ -530,6 +535,7 @@ impl Default for Man {
             doing: 0,
             doing_ent: 0,
             ammo_full: -1.0,
+            view: view::View::default(),
         }
     }
 }
@@ -545,7 +551,8 @@ struct SquadRow {
     /// where its covering fire goes, flat (x, z)
     cover_fire_x: f64,
     cover_fire_z: f64,
-    /// the world time `combat` is good for (else ask the squad)
+    /// the world time `combat` is good for (else ask the squad), or
+    /// COMBAT_HOLDS: good until the squad sets it again
     combat_t: f64,
     combat: bool,
     owner: Option<InstanceId>,
@@ -753,7 +760,7 @@ impl Table {
     fn squad_fights(&self, m: &Man, time: f64) -> Result<bool, usize> {
         match self.squad_of(m) {
             None => Ok(false),
-            Some(s) if s.combat_t == time => Ok(s.combat),
+            Some(s) if s.combat_t == time || s.combat_t == COMBAT_HOLDS => Ok(s.combat),
             Some(_) => Err(m.squad.map_or(0, |r| r.slot)),
         }
     }
@@ -1275,6 +1282,10 @@ pub(crate) fn squad_row(man: Row, life: i32) -> Result<Option<Row>, ()> {
     })
 }
 
+/// In a squad row's `combat_t`: its answer stands until the squad sets it
+/// again (Squad.COMBAT_HOLDS: out of contact, nothing new about).
+const COMBAT_HOLDS: f64 = f64::INFINITY;
+
 /// Has the squad in this row work out whether it is in contact this tick
 /// (Squad.in_combat, which refreshes the row's copy). The table must not be
 /// borrowed: the squad's script sets the copy.
@@ -1286,7 +1297,7 @@ fn ask_squad(slot: usize, time: f64) {
         .unwrap_or(false);
     TABLE.with_borrow_mut(|t| {
         let s = &mut t.squads[slot];
-        if s.combat_t != time {
+        if s.combat_t != time && s.combat_t != COMBAT_HOLDS {
             // (no script to set it: take the answer as it came)
             s.combat_t = time;
             s.combat = answer;
@@ -2099,6 +2110,7 @@ fn free_row(row: Row, men: bool) {
                 m.me = None;
                 m.path = None;
                 m.mark_node = None;
+                m.view.let_go();
             }
         }
     });
@@ -2124,6 +2136,7 @@ pub(crate) fn let_go_of_the_engine() {
                 m.me = None;
                 m.path = None;
                 m.mark_node = None;
+                m.view.let_go();
             }
         }
     });

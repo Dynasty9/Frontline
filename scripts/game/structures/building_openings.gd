@@ -115,6 +115,9 @@ static func sill(k: BuildingKit, x: float, y: float, w: float, inset: float, mat
 	var col := BuildingMaterials.trim_color(material, wall, 0.25 if kind == "plaster" else 0.04)
 	var depth := inset + 0.09
 	var z := (0.09 - inset) * 0.5
+	if BuildingMaterials.value(material, "trim_sheet", false):
+		TrimSheet.board(k, Vector3(w + 0.22, 0.07, depth), Vector3(x, y - 0.035, z), "sill", col, "cap", Vector3(0.08, 0, 0))
+		return
 	k.box(Vector3(w + 0.22, 0.07, depth), Vector3(x, y - 0.035, z), kind, col, Vector3(0.08, 0, 0))
 
 
@@ -139,7 +142,7 @@ static func head(k: BuildingKit, x: float, y: float, w: float, material: String,
 					return out)
 				k.part(mesh, "brick", Transform3D(Basis.IDENTITY, Vector3(x, y, 0.0)), wall.darkened(0.12))
 			else:
-				k.box(Vector3(w + 0.3, 0.18, 0.03), Vector3(x, y + 0.09, 0.015), kind, BuildingMaterials.trim_color(material, wall, 0.02))
+				TrimSheet.board(k, Vector3(w + 0.3, 0.18, 0.03), Vector3(x, y + 0.09, 0.015), "lintel", BuildingMaterials.trim_color(material, wall, 0.02))
 		"cast", "panels":
 			k.box(Vector3(w + 0.3, 0.18, 0.03), Vector3(x, y + 0.09, 0.015), kind, BuildingMaterials.trim_color(material, wall, 0.02))
 		_:
@@ -342,7 +345,10 @@ static func doorway(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> vo
 			# (a precast building's step is cast with its panels)
 			sk = "precast"
 			scol = wall.darkened(0.1)
-		k.box(Vector3(w + 0.4, 0.14, 0.6), c + Vector3(0, 0.07, 0.3), sk, scol)
+		if BuildingMaterials.value(material, "trim_sheet", false):
+			TrimSheet.board(k, Vector3(w + 0.4, 0.14, 0.6), c + Vector3(0, 0.07, 0.3), "arris", scol, "cap")
+		else:
+			k.box(Vector3(w + 0.4, 0.14, 0.6), c + Vector3(0, 0.07, 0.3), sk, scol)
 	if opts.get("hood", false):
 		BuildingRoofs.canopy(k.at_point(c + Vector3(0, h + 0.3, 0)), w + 0.6, 0.7, opts.get("hood_covering", "roof_tile"), opts.get("hood_col", BuildingMaterials.color("roof_tile")), opts.get("frame", Color(0.86, 0.85, 0.8)))
 

@@ -1,5 +1,14 @@
 extends UnitTest
 
+## The groups with men in them this frame.
+func _drawn(view: SoldierViewBatch) -> Array[SoldierViewBatch.DrawGroup]:
+	var out: Array[SoldierViewBatch.DrawGroup] = []
+	for group: SoldierViewBatch.DrawGroup in view.groups.values():
+		if group.count > 0:
+			out.append(group)
+	return out
+
+
 func test_soldier_batches_draw_distant_poses_cheaply_with_mesh_detail() -> void:
 	var world := World.new()
 	world.has_view = false
@@ -48,24 +57,24 @@ func test_soldier_batches_draw_distant_poses_cheaply_with_mesh_detail() -> void:
 	camera.position = Vector3(0, 50, 100)
 	camera.look_at(Vector3.ZERO)
 	var planes := camera.get_frustum()
-	check(not SoldierViewBatch._cell_visible(Vector2i(0, 20), planes), "Cells behind the camera must skip render uploads")
+	check(not SoldierDraw.sees_square(Vector2i(0, 20), planes), "Cells behind the camera must skip render uploads")
 	for x in range(-300, 301, 20):
 		for z in range(-300, 301, 20):
 			for height in [-4.0, 2.0, 12.0]:
 				var point := Vector3(x, height, z)
 				if camera.is_position_in_frustum(point):
 					var cell := Vector2i(floori(x / SoldierViewBatch.CELL), floori(z / SoldierViewBatch.CELL))
-					check(SoldierViewBatch._cell_visible(cell, planes), "Visible soldiers must keep their batch through cell boundaries")
+					check(SoldierDraw.sees_square(cell, planes), "Visible soldiers must keep their batch through cell boundaries")
 	world.cam = RtsCamera.new()
 	world.cam.cam = camera
 	for s: Soldier in world.soldiers:
 		s.gone = false
 	batch._process(0.016)
-	check(batch._active.size() == 1 and batch._active[0].count == 20, "Off-screen men must not be uploaded into visible batches")
+	check(_drawn(batch).size() == 1 and _drawn(batch)[0].count == 20, "Off-screen men must not be uploaded into visible batches")
 	camera.position.z += 640.0
 	camera.look_at(Vector3(0, 0, 640))
 	batch._process(0.016)
-	check(batch._active.size() == 1 and batch._active[0].origin.z == 640.0 and batch._active[0].count == 20, "Panning must restore the other cell's complete batch")
+	check(_drawn(batch).size() == 1 and _drawn(batch)[0].origin.z == 640.0 and _drawn(batch)[0].count == 20, "Panning must restore the other cell's complete batch")
 	world.cam.free()
 	world.cam = null
 	viewport.free()

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-near-soldiers.md",
+  "summary": "The near men's rifle poses are worked out natively: 13 to 21 men posed a frame in the same 3 ms.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The poses are the same; only how often a man in a crowd gets a new one changes, and by how much depends on the computer.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
