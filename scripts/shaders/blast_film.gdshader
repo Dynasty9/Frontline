@@ -191,16 +191,19 @@ vec3 flame_color(vec3 film, vec2 uv, float shot) {
 	return mix(color, vec3(4.6, 2.9, 1.2), smoothstep(0.5, 0.95, heat));
 }
 
-// What is left of a cloud here as the last of it goes (`left` 1 to 0): it comes
-// apart, its edges and thin places first. Thinned all over alike it became a
-// flat cut-out of itself with the ground showing through.
-float last_of_it(vec2 uv, float left) {
-	vec2 p = uv * vec2(4.5, 3.5) + vec2(1.7 + heading, (1.0 - left) * 1.2);
+// What the wind has left of a cloud here, `gone` (0 to 1) of the way through
+// its going: it wears away from its own outline inwards, softer and more torn
+// all the time, and only then thins out. Thinned all over alike it became a
+// flat cut-out of itself with the ground showing through, and the sides of a
+// tall column of dust stood as straight as a wall's.
+float worn(sampler2D colors, vec2 uv, float gone) {
+	vec2 p = uv * vec2(4.5, 3.5) + vec2(1.7 + heading, gone * 1.5);
 	vec2 w = vec2(grain(p * 1.1 + 9.0), grain(p * 1.1 + 23.0)) - 0.5;
 	float torn = grain(p + w * 1.6) * 0.5 + grain(p * 2.3 + w * 2.0 + 5.0) * 0.3 + grain(p * 5.1 + w * 2.0 + 13.0) * 0.2;
-	vec2 edge = vec2((uv.x - v_sides.x) / v_sides.y * 0.9, (uv.y - 0.55) / 0.55);
-	torn = torn * 0.75 + 0.35 * min(dot(edge, edge), 1.0);
-	return smoothstep(0.0, 1.0, left * 2.0 - torn) * mix(left, 1.0, 0.25);
+	// (the picture shrunk to a few texels: how much cloud there is round here)
+	float inside = textureLod(colors, cell(clamp(uv, vec2(0.06), vec2(0.94)), floor(v_frame.x)), 5.6).a;
+	float from = mix(-0.6, 0.45, smoothstep(0.0, 0.75, gone));
+	return smoothstep(from, from + mix(0.3, 1.0, gone), inside + (0.5 - smoothstep(0.2, 0.8, torn)) * 0.55);
 }
 
 void fragment() {
@@ -248,6 +251,11 @@ void fragment() {
 		float kept = smoothstep(0.46, 0.62, sheaf + 0.25 * (0.26 - far)) * (1.0 - smoothstep(7.0, 17.0, shot + far * 12.0));
 		float streak = smoothstep(0.0, 0.04, far - mix(0.1, 0.07, smoothstep(6.0, 12.0, shot))) * smoothstep(0.2, 0.32, min(film.r, film.g)) * smoothstep(0.4, 0.2, film.r - film.b);
 		alpha *= mix(1.0, kept, streak);
+	}
+	// (well before it fades, but for a jet of flame, which roars to its end)
+	float gone = smoothstep(max(fade_start * 1.8 - 0.65, 0.0), 1.0, age / duration);
+	if (gone > 0.0) {
+		alpha *= v_over < 0.5 ? worn(color_map, uv, gone) : worn(over_color, uv, gone);
 	}
 	if (alpha < 0.004) discard;
 	vec3 facing = vec3(shape.rg * 2.0 - 1.0, 0.0);
@@ -316,5 +324,5 @@ void fragment() {
 	float half_depth = deepest * (0.25 + 0.75 * sqrt(alpha));
 	float shown = smoothstep(-half_depth, half_depth, separation) * past_cover(v_relative);
 	ALBEDO = color;
-	ALPHA = (1.0 - pow(1.0 - min(alpha, 0.996), opacity * max(shown, 0.0))) * (v_frame.y < 1.0 ? last_of_it(uv, v_frame.y) : 1.0);
+	ALPHA = (1.0 - pow(1.0 - min(alpha, 0.996), opacity * max(shown, 0.0))) * smoothstep(0.0, 0.9, v_frame.y);
 }
