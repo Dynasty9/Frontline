@@ -40,3 +40,4 @@ func test_the_spoil_is_rounded_over_not_brought_to_an_edge() -> void:
 	near(TrenchNet._through(TrenchNet.SPOIL_OUTER, 0.0, 1.0, 0.0), 1.0, 0.001, "from the crest")
 	near(TrenchNet._through(TrenchNet.SPOIL_OUTER, 1.0, 1.0, 0.0), 0.0, 0.001, "down to the ground")
 	check(TrenchNet._through(TrenchNet.SPOIL_OUTER, 0.4, 1.0, 0.0) > 0.6, "still high a good way out")
+	check(TrenchNet._through(TrenchNet.SPOIL_OUTER, 0.8, 1.0, 0.0) < 0.2, "and its foot runs out nearly flat")

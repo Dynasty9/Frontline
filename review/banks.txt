@@ -1,0 +1,1 @@
+banks|--mission=trench_assault --seed=21 --nohud --focus=0,60 --zoom=9 --pitch=-30 --cam-yaw=20 --shot-at=8 --quit-after=9
