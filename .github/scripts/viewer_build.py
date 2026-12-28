@@ -59,6 +59,7 @@ LEFT_OUT = "assets/vehicles/cockpits/*, assets/gear/gear.res"
 SMALL = 65536
 # the tables the game fetches itself, once it needs them (SeaDownload), and leaves out
 LATER = {"sea": ("assets/sea/sections", "assets/sea/plans")}
+LEFT_OUT = ", ".join([LEFT_OUT, *(f"{folder}/*" for folders in LATER.values() for folder in folders)])
 
 parser = argparse.ArgumentParser()
 parser.add_argument("out", type=pathlib.Path)
@@ -73,12 +74,14 @@ def godot(*arguments):
     subprocess.run([options.godot, "--headless", "--path", str(root), *arguments], check=True, stdout=subprocess.DEVNULL)
 
 
-godot("-s", "tools/web_packs.gd", "--", str(out), *(f"{name}={folder}" for name, folder in PACKS.items()), *(f"{name}=data:{'+'.join(folders)}" for name, folders in LATER.items()))
+godot("-s", "tools/web_packs.gd", "--", str(out), *(f"{name}={folder}" for name, folder in PACKS.items()))
 shutil.copyfile(root / "assets/infantry/infantry.zip", out / "infantry.zip")
 
 (out / "music").mkdir(exist_ok=True)
 for recording in (root / MUSIC).glob("*.mp3"):
     shutil.copyfile(recording, out / "music" / recording.name)
+
+godot("-s", "tools/data_packs.gd", "--", str(out), *(f"{name}={'+'.join(folders)}" for name, folders in LATER.items()))
 
 changed = {}
 try:
@@ -99,8 +102,7 @@ try:
     changed[presets] = text
     after = text[web.end() :]
     assert re.match(r'\s*exclude_filter="', after), "The Web preset no longer lists what it leaves out after what it adds"
-    left_out = "".join(f"{path}, " for path in (LEFT_OUT, f"{MUSIC}/*", *(f"{folder}/*" for folders in LATER.values() for folder in folders)))
-    after = after.replace('exclude_filter="', f'exclude_filter="{left_out}', 1)
+    after = after.replace('exclude_filter="', f'exclude_filter="{LEFT_OUT}, {MUSIC}/*, ', 1)
     presets.write_text(text[: web.end() - len('assets/infantry/*.zip"')] + '"' + after)
     godot("--import")
     godot("--export-release", "Web", str(out / "index.html"))
