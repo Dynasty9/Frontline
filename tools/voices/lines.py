@@ -78,6 +78,9 @@ MOMENTS = ["HIT", "DOWNED", "PINNED", "STACK", "KICK", "FRAG_IN", "ENTER", "FOLL
 ALL_VOICES = {"MOVE", "ENGAGE", "HOLD", "ORDER_ACK", "ADVANCE", "RELOAD", "CLEAR"}
 OFTEN = {"HIT", "DOWNED", "PINNED", "INCOMING", "GRENADE", "MAN_DOWN", "FRAG", "COVERING", "SUPPRESS"}
 
+# Words a listener wouldn't expect, and writes down as others.
+HINT = "Soldiers shouting: mag, frag, medic, R P G, mortars, incoming, wilco, advance, fob, B T R."
+
 ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
 TENS = {2: "twenty", 3: "thirty", 4: "forty", 5: "fifty", 6: "sixty", 7: "seventy", 8: "eighty", 9: "ninety"}

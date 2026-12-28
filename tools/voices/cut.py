@@ -33,7 +33,7 @@ from faster_whisper import WhisperModel
 from faster_whisper.tokenizer import Tokenizer
 from scipy.signal import butter, lfilter, sosfilt
 
-from lines import ORDER_REPLIES, SPEAKERS, plain
+from lines import HINT, ORDER_REPLIES, SPEAKERS, plain
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/audio/voice"
@@ -41,6 +41,8 @@ RATE = 24000  # what the banks are kept at
 ALIGN_RATE = 16000
 FIT = 0.35  # how well (0-1) a line's sounds must match its words to be kept
 SAME = 0.7  # how alike (0-1) a line and what a listener writes down must be, for one that didn't fit
+APART = 0.18  # s of silence that sets a stray sound apart from the words
+SHORT = 40  # letters: a longer line has no room for a stray sound
 EDGE = 0.2  # how loud (0-1, of what's round it) the place a take is cut at may be
 GAP = 0.3  # s of silence between lines in a bank
 LOADING = 3.0  # and after a briefing, whose end can fall in a frame that loading holds up
@@ -152,14 +154,35 @@ class Listener:
             self.notes.write_text(json.dumps(self.heard, ensure_ascii=False), encoding="utf-8")
         return self.heard[note]
 
+    def only(self, voice, key, clip, words):
+        """A take without the stray breaths and sounds before and after its words, which the voice model likes to add."""
+        parts = sounds(clip)
+        want = plain(re.sub("<.*?>|\\[.*?\\]", " ", words))
+        if len(parts) < 2 or len(want) > SHORT:
+            return clip
+        note = "only %s %s %.3f" % (voice, key, len(clip) / RATE)
+        if note not in self.heard:
+            self.load()
+            fits = []
+            for i in range(min(3, len(parts))):
+                for j in range(max(i, len(parts) - 3), len(parts)):
+                    a, b = parts[i][0], parts[j][1]
+                    fits.append([round(self.likeness([clip[a:b]], want, HINT), 2), a - b, a, b])
+            fit, _less, a, b = max(fits)
+            self.heard[note] = [a, b] if fit >= SAME else [0, len(clip)]
+            self.notes.write_text(json.dumps(self.heard, ensure_ascii=False), encoding="utf-8")
+        a, b = self.heard[note]
+        return trim(clip[max(0, a - int(0.03 * RATE)):b + int(0.08 * RATE)])
+
     def hears(self, clips, words):
+        return self.likeness(clips, plain(re.sub("<.*?>", " ", words))) >= SAME
+
+    def likeness(self, clips, want, hint=None):
         gap = np.zeros(int(0.2 * RATE), dtype=np.float32)
         wave = np.concatenate([x for c in clips if c is not None for x in (gap, c)] + [gap])
         wave = librosa.resample(wave.astype(np.float32), orig_sr=RATE, target_sr=ALIGN_RATE)
-        parts, _ = self.model.transcribe(wave, beam_size=3, condition_on_previous_text=False)
-        said = plain(" ".join(p.text for p in parts))
-        want = plain(re.sub("<.*?>", " ", words))
-        return difflib.SequenceMatcher(None, said, want).ratio() >= SAME
+        parts, _ = self.model.transcribe(wave, beam_size=3, initial_prompt=hint, condition_on_previous_text=False)
+        return difflib.SequenceMatcher(None, plain(" ".join(p.text for p in parts)), want).ratio()
 
 
 def apart(wave, line, at):
@@ -189,6 +212,18 @@ def apart(wave, line, at):
             before[1] = after[0] = (i + int(np.argmin(level[i:j]))) * sec
         after[1] = max(after[1], after[0] + 0.05)
     return at
+
+
+def sounds(clip):
+    """[[start, end], ...] of the sounds in a take that silence keeps apart."""
+    level = librosa.feature.rms(y=clip, frame_length=480, hop_length=120)[0]
+    out = []
+    for i in np.flatnonzero(level > level.max() * 0.05):
+        if out and (i - out[-1][1]) * 120 < APART * RATE:
+            out[-1][1] = i
+        else:
+            out.append([i, i])
+    return [[int(a) * 120, int(b + 1) * 120] for a, b in out if (b - a) * 120 > 0.03 * RATE]
 
 
 def quietest(level, sec, a, b):
@@ -395,6 +430,7 @@ def spoken_here(src, banks, listener):
             continue
         if "<" not in take["words"] and "|" not in take["words"]:
             clip, _ = librosa.load(path, sr=RATE)
+            clip = listener.only(voice, key, trim(clip), take["words"])
             banks.setdefault(voice, {})[key] = [trim(whispered(clip) if "whisper" in take["how"] else clip)]
             continue
         known = path.with_suffix(".json")

@@ -29,14 +29,12 @@ from chatterbox.tts import ChatterboxTTS
 from faster_whisper import WhisperModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lines import ALL_VOICES, ARMIES, OFTEN, leaves, parts_of, plain  # noqa: E402
+from lines import ALL_VOICES, ARMIES, HINT, OFTEN, leaves, parts_of, plain  # noqa: E402
 
 REFS = Path(__file__).resolve().parent / "refs"
 TRIES = 4
 SHORT = 28  # letters: shouts up to this long are read RUN at a time
 RUN = 4
-## Words the listener wouldn't expect, and writes down as others.
-HINT = "Soldiers shouting: mag, frag, medic, R P G, mortars, incoming, wilco, advance, fob, B T R."
 SAME = 0.8  # how alike (0-1) the words heard and the words written must be
 ## Whose way of shouting a voice borrows, where its own reference is only its sound.
 MANNER = {"coalition_3": "coalition_2", "rebels_2": "coalition_2"}
