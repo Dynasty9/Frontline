@@ -953,6 +953,11 @@ func spawn(kind: String, props: Dictionary) -> Entity:
 	_register(e)
 	add_child(e)
 	e.on_spawned()
+	if has_view and loaded and e is Structure:
+		# (what a timer's deferred call puts up comes after this frame's moves
+		# have gone to the renderer: a fallen wall's rubble was drawn for a frame
+		# at the map's origin)
+		e.propagate_call(&"force_update_transform")
 	if e is Vehicle and battle:
 		battle.vehicle_fielded(e)
 	if e is Structure:
