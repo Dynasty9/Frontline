@@ -4,6 +4,10 @@ extends RefCounted
 ## worst, a jet of flame out of the turret. Fx starts them (vfx.cook_offs);
 ## Vfx owns their materials.
 
+## How many times over a jet's cap grows by its end (a scale curve can't go
+## past 1, so the size it ends at is the puff's own).
+const CAP_SWELL := 2.0
+
 ## The effects these belong to: their materials and particle helpers.
 var vfx: Vfx
 
@@ -14,11 +18,11 @@ func _init(owner: Vfx) -> void:
 
 ## A cook-off's smoke: black from the start, as dark as burning fuel's
 ## (SMOKE_LOOKS FUEL), thinning to a dark grey as it spreads.
-func _smoke_ramp() -> GradientTexture1D:
+func _smoke_ramp(clear := 0.0, full := 0.08) -> GradientTexture1D:
 	var look: Dictionary = Vfx.SMOKE_LOOKS[Vfx.SMOKE_FUEL]
 	var c0: Color = look.c0
 	var c1: Color = look.c1
-	return vfx._ramp([0.0, 0.08, 0.6, 1.0], [Color(c0, 0.0), Color(c0, 1.0), Color(c0.lerp(c1, 0.6), 0.6), Color(c1, 0.0)])
+	return vfx._ramp([clear, full, 0.6, 1.0], [Color(c0, 0.0), Color(c0, 1.0), Color(c0.lerp(c1, 0.6), 0.6), Color(c1, 0.0)])
 
 
 ## Shades a smoke emitter as burning fuel's soot (flare_smoke's "soot"),
@@ -112,11 +116,13 @@ func _jet(q: float, sq: QuadMesh) -> Array[GeometryInstance3D]:
 	pm = vfx._pm(Vector3.UP, 6.0, 8.0, 11.0, Vector3(Vfx.WIND.x, 0.8, Vfx.WIND.z), 1.2, 2.0)
 	pm.damping_min = 2.0
 	pm.damping_max = 3.0
-	pm.scale_curve = vfx._curve([Vector2(0, 0.3), Vector2(0.35, 1.0), Vector2(1, 2.2)])
-	pm.color_ramp = _smoke_ramp()
-	pm.scale_min *= Vfx.FUEL_GROW
-	pm.scale_max *= Vfx.FUEL_GROW
-	var cap := vfx._sys(int(10 * q) + 4, 2.2, pm, vfx.flare_smoke_mat)
+	pm.scale_curve = vfx._curve([Vector2(0, 0.2), Vector2(0.35, 0.55), Vector2(1, 1.0)])
+	# (clear until they near the top: a black puff low in the jet is a lump
+	# riding up the flame. Close enough together to roll into one cloud)
+	pm.color_ramp = _smoke_ramp(0.2, 0.42)
+	pm.scale_min *= Vfx.FUEL_GROW * CAP_SWELL
+	pm.scale_max *= Vfx.FUEL_GROW * CAP_SWELL
+	var cap := vfx._sys(int(26 * q) + 8, 2.2, pm, vfx.flare_smoke_mat)
 	cap.one_shot = false
 	cap.explosiveness = 0.0
 	Vfx.baked(cap, 16.0, 50.0)

@@ -3,12 +3,12 @@
   "summary": "Lead a cavalry troop of Abrams tanks and Bradleys through a sandstorm into the front of a Republican Guard brigade. It's the first of a new campaign of famous battles, on the Missions panel in the order they were fought.",
   "medium": "motion",
   "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
-  "stage": "FL_DEBUG_SILHOUETTE=0 python3 tools/launch.py film --res 1600x900 --engine=--write-movie --engine=--fixed-fps --engine=30 -- --mission=easting --nohud --set=edge_pan:false \"--cam-path=124,-66,-34,24,-11,-1.75;129,-52,-14,34,-14,-1.62;134,-38,4,46,-17,-1.52;138,-28,14,54,-19,-1.45\" --quit-after=139, at 8fdddffa0; 14 s of one take from 124.17 s, 1600x900 at 30 fps, VP9 two-pass at 7 Mbit/s",
-  "rationale": "The fight over the rise is the heart of the battle and is all movement: tanks firing on the move, turrets blown off, dust on the wind. The reference PC was offline, so it was filmed on the Mac test machine at Cinematic.",
+  "stage": "FL_DEBUG_SILHOUETTE=0 python3 tools/launch.py film --timeout 5400 --res 1600x900 --engine=--write-movie --engine=build/crest.avi --engine=--fixed-fps --engine=30 -- --mission=easting --nohud --set=edge_pan:false --quit-after=120, at COMMIT; 9.9 s of one take from 97.8 s, the mission's own crest shot, 1600x900 at 30 fps, VP9 two-pass at 7 Mbit/s",
+  "rationale": "Coming over the rise is the heart of the battle and is all movement: a dug-in T-72 blowing up beside the camera, its crew bailing out, shells landing and oil wells burning along the horizon. The reference PC was offline, so it was filmed on the Mac test machine at Cinematic.",
   "source_ref": "dines/project-thread-see4u5",
   "limitations": [
     "The mission plays itself in this take; a player's battle goes its own way.",
-    "The village, the reserve and the counterattack are not in this take."
+    "The opening, the village, the reserve and the dusk counterattack are not in this take."
   ],
   "sources": [
     {

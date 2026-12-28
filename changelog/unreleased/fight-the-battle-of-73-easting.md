@@ -6,7 +6,7 @@ kind = "new"
 [[videos]]
 file = "crest.webm"
 poster = "crest.jpg"
-caption = "Over the rise: your Abrams fire along the crest and the dug-in T-72s burn, one after another"
+caption = "Over the rise: a dug-in T-72 blows up as shells land around it, with oil wells burning along the horizon"
 +++
 
 - Follow the real battle of 26 February 1991: the outpost that gives up, the village that opens fire, the tanks hidden behind a rise, and the reserve waiting beyond it.
