@@ -95,7 +95,13 @@ func _ready() -> void:
 	scar_tex = scar_tiles.texture
 	mat = ShaderMaterial.new()
 	# (the clouds' shade, CloudShadow.FOLD: in the albedo with Cloud shadows off)
-	mat.shader = CloudShadow.make(MapDims.shader(GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
+	var probes := 0 if _cost_parts.has("noprobes") else CloudShadow.PROBES_VERTEX | (CloudShadow.PROBES_MAP if _light_map() else 0)
+	mat.shader = CloudShadow.make(MapDims.shader(_cost_defines() + GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | probes)
+	if _light_map() and atmo != null and atmo.world != null:
+		var gl := GrassLight.new()
+		gl.name = "GrassLight"
+		gl.world = atmo.world
+		add_child(gl)
 	mat.set_shader_parameter("scar", scar_tex)
 	# (the country's own grass: a fen's lush and dark, the steppe's gone to gold)
 	var country := Biomes.of(atmo.world.settings) if atmo != null else Biomes.VALLEY
@@ -1793,6 +1799,25 @@ func _make_stone() -> ArrayMesh:
 	return preload("res://assets/foliage/woodland/rock_moss_set_01-2.res")
 
 
+## FL_GRASS_COST=flat,notex,noprobes: parts of the blades' shader left out,
+## to price them (flat: one colour, none of the pixel work; notex: no scar,
+## trench or ground-height reads per corner; noprobes: no light probes).
+static var _cost_parts := PackedStringArray(OS.get_environment("FL_GRASS_COST").split(",", false))
+
+
+## Whether the blades read the light probes off GrassLight's maps (not in the
+## browser, where the probes are off; FL_NO_GRASS_LIGHT: per corner, to compare).
+static func _light_map() -> bool:
+	return RenderingServer.get_current_rendering_method() != "gl_compatibility" and not OS.has_environment("FL_NO_GRASS_LIGHT")
+
+
+static func _cost_defines() -> String:
+	var out := ""
+	for part in _cost_parts:
+		out += "#define COST_%s\n" % part.to_upper()
+	return out
+
+
 const GRASS_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
@@ -1852,7 +1877,11 @@ void vertex() {
 		// it would be a lath, so there it thins to a stem. Grass has no UV2.)
 		VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(8.0, 50.0, distance(o, CAMERA_POSITION_WORLD)));
 		// shell holes and blast scars flatten and scorch the grass
+#ifdef COST_NOTEX
+		vec4 marks = vec4(0.0);
+#else
 		vec4 marks = terrain_texel(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
+#endif
 		float burnt = marks.r;
 		float thawed = marks.g;
 		// where shelling has turned the ground over the turf is blown away and
@@ -1862,13 +1891,19 @@ void vertex() {
 		VERTEX *= 1.0 - smoothstep(grass_reach - 30.0, grass_reach - 6.0, far);
 		float edge = smoothstep(grass_reach - 60.0, grass_reach - 6.0, far);
 		// nothing grows in a trench
+#ifndef COST_NOTEX
 		if (trench_disturbed(trench_mask, (o.xz + __MAP_HALF__) / __MAP_SIZE__, 0.85 / __MAP_SIZE__) > 0.1) {
 			VERTEX *= 0.0;
 		}
+#endif
 		VERTEX.y *= 1.0 - burnt * 0.85;
 		VERTEX.xz *= 1.0 + burnt * 0.4;
 		vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
+#ifdef COST_NOTEX
+		float here = 0.0;
+#else
 		float here = terrain_height(deform_tex, at);
+#endif
 		// snow buries the blades and weighs the rest down: all but buried where
 		// it lies deep, standing out of it in clumps where it's thin (by the
 		// ground's own rule, SnowLie, so they stand where the ground shows)
@@ -1903,6 +1938,9 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef COST_FLAT
+	ALBEDO = mid_col;
+#else
 	float h = blade_v.x;
 	float head = blade_v.y;
 	float g = blade_v.z;
@@ -1964,6 +2002,7 @@ void fragment() {
 	AO = mix(0.78, 1.0, h);
 	AO_LIGHT_AFFECT = 0.6;
 	// CLOUD_FRAGMENT cloud_v
+#endif
 }
 """
 

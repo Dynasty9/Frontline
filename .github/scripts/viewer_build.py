@@ -38,10 +38,12 @@ MUSIC = "assets/audio/music"
 VOICES = "assets/audio/voice"
 # how wide a thumbnail is: enough to give a surface its colour
 THUMBNAIL = 64
-# What the stage does show stays legible: the vehicles' own pictures (the rest
-# of their folder, shared by them all, stays whole), the rooms behind windows
+# the vehicles' paint, metal, rubber and canvas, which repeat every metre or so
+SURFACES = [picture.name for picture in (root / "assets/vehicles/surfaces").glob("*.png")]
+# What the stage does show stays legible: the vehicles' own pictures and the
+# ones they share (at half their width), the rooms behind windows
 WIDTHS = {
-    "vehicles": {"body_color.jpg": 512, "body_normal.png": 256, "body_surface.jpg": 256},
+    "vehicles": {"body_color.jpg": 512, "body_normal.png": 256, "body_surface.jpg": 256, "abrams-weathering.png": 1024, **dict.fromkeys(SURFACES, 256)},
     "rooms": {"rooms.jpg": 1024},
     # (each picture holds many things side by side, and smaller they'd run together)
     "scans": {"field_color.jpg": 512, "field_surface.png": 256, "stones_color.jpg": 256, "stones_surface.png": 128},

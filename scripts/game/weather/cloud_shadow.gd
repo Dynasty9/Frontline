@@ -39,6 +39,8 @@ const PROBES := 32
 ## The same, worked out once a vertex rather than a pixel (LightProbes.inject_vertex):
 ## grass, ferns and undergrowth, drawn many times over, a blade at a time.
 const PROBES_VERTEX := 64
+## PROBES_VERTEX, read off GrassLight's maps round the camera (grass only).
+const PROBES_MAP := 128
 
 ## Cumulus shadows span a few hundred metres: the biome noise's features are
 ## about 83 texels across, stretched over 4.5 texture widths to ~370 m.
@@ -78,7 +80,7 @@ static func shader(src: String, flags := 0, on := false) -> String:
 	if flags & PROBES:
 		src = LightProbes.inject(src)
 	elif flags & PROBES_VERTEX:
-		src = LightProbes.inject_vertex(src)
+		src = LightProbes.inject_vertex(src, flags & PROBES_MAP != 0)
 	var lit := vertex_lit()
 	var head := ""
 	if on:
