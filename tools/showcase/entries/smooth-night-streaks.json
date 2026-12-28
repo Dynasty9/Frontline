@@ -1,10 +1,27 @@
 {
   "entry": "changelog/unreleased/smooth-night-streaks.md",
   "summary": "The streak across the lens from a bright flash now forms a continuous line. The little squares along it are gone.",
-  "medium": "text",
-  "stage": "Text draft. In-game WebM and poster still required before release.",
-  "rationale": "No verified footage is attached. Planned Cinematic capture on the reference PC with Forward+ and an RTX 3090. Show a bright light against the night sky as its streak fades.",
-  "source_ref": "9414c2d69185639a3bb2ef7104612a0d055ead33",
-  "sources": [],
-  "output": null
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+) of the cram scenario by night, seed 3, the same camera and moment before and after",
+  "rationale": "The fault is how one still view looks, so the same view before and after shows it at a glance.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/smooth-night-streaks/before.jpg",
+      "sha256": "e3e5166056c244b10a2f5abaf33752a65ee749b9f90a4931f1f87491510ec6c0"
+    },
+    {
+      "file": "changelog/unreleased/smooth-night-streaks/after.jpg",
+      "sha256": "4c32816eb32590aeeff7191681832689ef8746ac916c3cb8bb80d9d0ea926541"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "--preset=cinematic --seed=3 --nohud --scenario=cram --mood=night --focus=0,2 --zoom=55",
+    "crop": "600x338 cut enlarged to 1600x900, before and after alike",
+    "before": "728441a9a",
+    "after": "bab3b1050"
+  }
 }
