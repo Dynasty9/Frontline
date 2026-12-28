@@ -45,9 +45,21 @@ var net_dirty := true:
 		net_dirty = value
 		if value and world != null and self is Structure:
 			world.mark_static_dirty(self)
-var net_pos := Vector3.ZERO
-var net_yaw := 0.0
-var net_init := false
+var net_pos := Vector3.ZERO:
+	set(value):
+		net_pos = value
+		if self is Soldier:
+			(self as Soldier).body.set_net_pos(value)  # (his row: his frame is run from it, SoldierBody.view_men)
+var net_yaw := 0.0:
+	set(value):
+		net_yaw = value
+		if self is Soldier:
+			(self as Soldier).body.set_net_yaw(value)
+var net_init := false:
+	set(value):
+		net_init = value
+		if self is Soldier:
+			(self as Soldier).body.set_net_known(value)
 var selected := false
 var hit_by: Array = []  # (server) the last enemy to hurt it: [owner, team, unit, soldier eid] (see BattleStats)
 
