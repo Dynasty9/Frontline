@@ -78,10 +78,27 @@ var _cells := PackedVector4Array()
 var _at := PackedVector4Array()
 var _size := PackedVector4Array()
 var _was_empty := false
+## What the materials were last sent: the grid, and whether the capsule arrays
+## have changed since (_dirty) or the materials were gathered again and must
+## have everything (_resend). Each array set hands the renderer a copy and
+## marks the ground's material for it to bring up to date before the frame, so
+## a frame that changes nothing sends nothing.
+var _sent_grid := Vector4(INF, INF, INF, INF)
+var _dirty := true
+var _resend := true
 ## Scratch (sized once): every capsule found this frame, and the cells it reaches.
 var _u_at := PackedVector4Array()
 var _u_size := PackedVector4Array()
 var _u_box := PackedInt32Array()
+## Last frame's capsules, as _place_capsules left them, and how many the
+## shaders held: a frame whose capsules are all as they were (men standing,
+## the camera at rest) lays out the very same cells, so it keeps them. Swapped
+## with the _u_ arrays rather than copied, so nothing is allocated.
+var _last_at := PackedVector4Array()
+var _last_size := PackedVector4Array()
+var _last_box := PackedInt32Array()
+var _last_n := -1
+var _last_total := 0
 var _count := PackedInt32Array()
 var _fill := PackedInt32Array()
 ## How many capsules the shaders were given last frame (tests read it).
@@ -102,6 +119,9 @@ func _init() -> void:
 	_u_at.resize(MAX)
 	_u_size.resize(MAX)
 	_u_box.resize(MAX * 4)
+	_last_at.resize(MAX)
+	_last_size.resize(MAX)
+	_last_box.resize(MAX * 4)
 	_count.resize(GRID * GRID)
 	_fill.resize(GRID * GRID)
 
@@ -112,6 +132,7 @@ func _init() -> void:
 ## are built.
 func _materials(streets: bool) -> void:
 	_mats.clear()
+	_resend = true
 	if world.atmo:
 		for m: Variant in [world.atmo.ground_mat, world.atmo.road_mat]:
 			if m:
@@ -167,12 +188,24 @@ func _view_tick(dt: float) -> void:
 		return
 	_was_empty = n == 0
 	var grid := Vector4(origin.x, origin.y, 1.0 / CELL, STRENGTH * debug_scale if n > 0 else 0.0)
+	var send_grid := _resend or grid != _sent_grid
+	var send_arrays := n > 0 and (_resend or _dirty)
+	if not send_grid and not send_arrays:
+		return
 	for m in _mats:
-		m.set_shader_parameter(&"unit_shade_grid", grid)
-		if n > 0:
+		if send_grid:
+			m.set_shader_parameter(&"unit_shade_grid", grid)
+		if send_arrays:
 			m.set_shader_parameter(&"unit_shade_cells", _cells)
 			m.set_shader_parameter(&"unit_shade_at", _at)
 			m.set_shader_parameter(&"unit_shade_size", _size)
+	_sent_grid = grid
+	if send_arrays:
+		_dirty = false
+	# (with nothing to show only the grid goes, its darkness nought: the
+	# arrays wait for the next frame that has someone in them)
+	if n > 0:
+		_resend = false
 
 
 ## Where the camera looks on the ground, and AHEAD beyond it (the far half
@@ -254,8 +287,22 @@ func _ground(p: Vector3) -> float:
 ## shaders hold (a capsule in two cells counting twice).
 func _capsules(origin: Vector2) -> int:
 	var n := _place_capsules(origin)
+	if n == _last_n and _u_at == _last_at and _u_size == _last_size and _u_box == _last_box:
+		return _last_total
 	var total := _lay_out_cells(n)
 	_fill_cells(n)
+	_dirty = true
+	_last_n = n
+	_last_total = total
+	var at := _last_at
+	_last_at = _u_at
+	_u_at = at
+	var size := _last_size
+	_last_size = _u_size
+	_u_size = size
+	var box := _last_box
+	_last_box = _u_box
+	_u_box = box
 	return total
 
 
