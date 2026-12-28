@@ -5204,3 +5204,138 @@ the atmosphere's frame (the haze was about 270 of its 500 to 630; cloud shadows
 33, wetness 34, the render passes 29, ground detail 70), the HUD 742, the camera
 628 (the pointer's position, already tried), the overlay's symbols 444, distant
 soldiers 422, the minimap 322.
+
+## The camera's frustum read once a frame for the whole army (27 December 2026)
+
+Each man's view asked the camera twice a frame whether he was in frame
+(`Camera3D.is_position_in_frustum`, once to choose between his own model and
+the shared distant figure, once to choose how often to pose him), and the
+camera works its frustum out afresh on every call; each also looked the
+camera up through the viewport. The army's walk over its men
+(`SoldierViewBatch._process`) now reads the camera, its place and its frustum's
+planes once (`frame_cam`, `frame_planes`), each man tests his head against
+those planes (`in_frame`), and his posing takes the answer and the distance
+already found (`Soldier._view_framed`). Who is drawn how, and how often each
+is posed, is exactly as before. Test: `soldier_view_frame.gd` (the planes
+agree with the camera's own answer at 5,043 points round its view).
+
+Both ways in one battle, switched every 30 frames by a temporary switch, the
+men's walk timed (`soldiers` view row) (2-core cloud VM, 8 GB, Godot 4.8,
+dummy renderer under a virtual display, 1920x1080, Low, `--scenario=stress
+--units=500 --stress-mode=combat --perf-at=5 --perf-ticks=900`), us a frame,
+450 frames each:
+
+| Seed | main | this |
+| --- | --- | --- |
+| 3 | 7,472 | 7,265 |
+| 5 | 8,503 | 8,356 |
+| 7 | 8,613 | 8,509 |
+
+Measured again once the men's frame went native on clients (above), which
+leaves the script walking them in a battle this computer runs, where this
+applies: 9,397 -> 9,265, 9,175 -> 9,019 and 9,344 -> 9,242 on seeds 3, 5, 7.
+On a client the men's body asks the camera natively and this changes nothing.
+
+Lower on every seed, 0.10 to 0.21 ms a frame with 500 men (about 0.4% of a
+35 ms frame); it grows with the men in view. Separate runs of each build
+(three each) could not show it: the whole frame and the men's walk vary
+between runs by more than this saves. Main-thread script time only: no GPU
+time or frame rate measured.
+
+Looked at in the same runs and left, us a frame:
+
+- **The men's walk, 500 men** (temporary timers): posing about 4,100 (held to
+  its 3 ms budget past arm's length; the rifle's bones are in an open pull
+  request), choosing the level of detail about 2,000 before this change (timer
+  costs included), the body's place about 1,000.
+- **Speech bubbles in an AI battle** (`ovl speech`, 100 to 150): drawing the
+  text 59, gathering 22 to 32, the bubble's style box 19, measuring 15. Under
+  1 bubble on screen on average.
+
+## The near men's rifle poses run natively (28 December 2026)
+
+A man drawn close up is posed from captured clips: they're mixed for his speed
+and stance, his boots planted, his hands put on his rifle. That was some 200
+calls a man between GDScript and his `Skeleton3D`. `ManPose`
+(`native/src/man_pose.rs`) now works the whole pose out away from the skeleton,
+which is given it once, bone by bone. `rifle_animation_controller.gd` still
+decides what he is doing: which clips, their weights, reloads, jumps.
+
+- `PoseClip` holds a clip's poses, 30 a second, once for every man who wears the
+  model. The prone clips are held too now (they were played by an
+  `AnimationPlayer` for each man): 1.2 MB and about 45 ms, behind the loading
+  screen, for the first man made.
+- While a pose is being worked out, `SkinnedRifleman.working` is set, and its
+  `joint`, `set_world` and hit and recoil layers act on the pose, not the skeleton.
+- The skeleton is given its bones from the script: the same calls made from the
+  extension (`Object.call`) took five times as long.
+
+One man, in a 480 + 20 battle seen from close up, 4-core cloud machine, stand-in
+renderer, microseconds a pose: standing, walking or crouched 351 -> 118, prone
+137 -> 72. The frame's posing time (`POSE_BUDGET_US`, 3 ms) was always spent and
+still is there, so what is saved goes on posing men more often: 13 a frame
+before, 21 now (two runs of each, in turn: 13.1 to 13.5 against 21.1 to 21.8).
+With few men near (24 men, no vehicles) the frame keeps it: 0.64 -> 0.36 ms a frame
+to pose the same 2.5 men, again two runs of each.
+
+On a real graphics card (MacBook Pro M4 Pro, High, 1728x1080, 480 + 20 in
+combat, separate server, two runs of each in turn, ms a frame; "before" is main
+ahead of the men's native frame, 34a99b9):
+
+| | Before | Men's frame native | And the near poses |
+| --- | --- | --- | --- |
+| Far (zoom 130): soldiers | 1.24, 1.29 | 0.20, 0.20 | 0.20, 0.20 |
+| Far: distant soldiers | 2.41, 2.43 | 0.39, 0.41 | 0.43, 0.39 |
+| Far: whole frame, p50 | 33.6, 33.7 | 34.4, 34.2 | 34.1, 33.0 |
+| Near (zoom 25): soldiers | 6.10, 6.30 | 5.12, 5.32 | 4.91, 4.80 |
+| Near: distant soldiers | 2.62, 2.76 | 0.59, 0.68 | 0.58, 0.57 |
+| Near: whole frame, p50 | 57.3, 57.8 | 57.6, 57.2 | 58.0, 57.3 |
+
+The scripts' time fell by about 3 ms a frame and the frame rate did not change:
+the graphics card takes 27 of the 34 ms far and 49 of the 57 near, so there it is
+probably what holds the frame back.
+
+Against the old script, side by side through 3,600 standing and 3,000 prone
+poses on sloping ground (turns, stance changes, reloads, jumps, throws, hits,
+recoil): joints within 0.7 mm standing; prone, within 0.2 mm but for the fingers,
+which are up to 4.7 mm off for an instant where a clip's keys fall between the
+table's.
+
+Still script: the poses made up in code (`pose_procedural`, about 110 us), the
+coded figure under every man (`SoldierModel.pose` and `_apply`, about 50 us, also
+worked out for men posed from clips), and activities.
+
+## The shade under men and vehicles sent only when it changes (28 December 2026)
+
+Every frame the shade on the ground round men's boots and under hulls
+(`UnitShade`) laid its capsules out into the grid's 256 cells afresh and handed
+the ground's and the roads' materials (and the town's paving, near it) the grid
+and all three arrays again, changed or not. Each set gives the renderer a copy
+and marks the material for it to bring up to date before the frame. Now a frame
+whose capsules are all as they were keeps last frame's cells (the scratch
+arrays are swapped, not copied), and only what changed is sent: the grid when
+the camera moves, the arrays when a capsule does, everything when the materials
+are gathered again. What the shaders hold each frame is the same. Test:
+`unit_shade.gd` (`test_a_frame_that_changes_nothing_keeps_its_cells`).
+
+Main and this in turn, three rounds each, one AI battle (2-core cloud VM, 8 GB,
+Godot 4.8, dummy renderer under a virtual display, 1920x1080, Low, `--aivai
+--seed=3 --preset=low --perf-at=20 --perf-ticks=900`), the shade's own time
+(`unit_shade`), ms over the 900 frames:
+
+| Camera | main | this |
+| --- | --- | --- |
+| held (`--focus=0,0 --zoom=120`) | 36.6, 36.6, 37.2 | 14.0, 14.2, 14.6 |
+| observers' auto-camera | 109.2, 111.3, 90.8 | 96.3, 94.0, 107.6 |
+
+Held, lower in all three: about 0.025 ms a frame, under 1% of it. With the
+auto-camera nothing clear: the men there are nearly all on the move, so the
+capsules change every frame, and the whole frame varied 9.5 to 12.7 ms between
+runs. Main-thread script time only; the render thread's material updates saved
+weren't measured, and neither was GPU time or frame rate.
+
+Where the shade's time went on main with the auto-camera, us a frame: laying
+out the cells 34, placing the capsules 23, sending them 28, gathering who is
+near 6. Laying out the cells is mostly the walk over all 256 cells to number
+them; a layout that walks only the cells a capsule reaches is what is left to
+try for a battle on the move.
