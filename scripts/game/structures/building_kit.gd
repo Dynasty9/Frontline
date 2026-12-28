@@ -325,6 +325,9 @@ static func shape(key: String, build: Callable) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	for piece_v: Array in build.call():
+		# (a model built in slices hands back between pieces: the memorial's
+		# bronze soldier, made the first time a town has one, was 7 ms in one go)
+		Mats.breathe()
 		var mesh: Mesh = piece_v[0]
 		var xf: Transform3D = piece_v[1]
 		var fa := Mats._flat(mesh, 0)

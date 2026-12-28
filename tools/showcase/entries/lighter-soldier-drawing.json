@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/lighter-soldier-drawing.md",
+  "summary": "Each soldier's frame and the placing of the distant men run natively: about 7.3 ms to 1.5 ms a frame at 480 men.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Less work for the processor with the same picture: the soldiers look and move as before, so there is nothing to see in a clip.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
