@@ -70,3 +70,10 @@ func test_every_mission_is_briefed_aloud() -> void:
 		for voice: String in Speech._index:
 			read = read or (Speech._index[voice] as Dictionary).has("=" + String(mission.key))
 		check(read, "No voice reads the briefing of %s" % mission.key)
+
+
+func test_the_battle_makes_way_for_the_radio() -> void:
+	Speech._make_way(1.0, true)
+	eq(Speech._guns.volume_db, Speech.GUNS_UNDER_RADIO, "The guns must drop while a squad answers")
+	Speech._make_way(1.0, false)
+	eq(Speech._guns.volume_db, 0.0, "...and come back when it's done")

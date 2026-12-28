@@ -5,7 +5,8 @@ kind = "new"
 +++
 
 - Soldiers call out contacts, grenades, reloads and wounds, and you hear them from where they stand. Zoom in to listen.
-- Tell a squad to move and it answers with the grid square you sent it to.
+- Tell a squad to move and it answers with the grid square you sent it to. The battle quietens a little while the radio
+  speaks, so you can make out the answer.
 - Coalition and Rebel soldiers have four different voices each, and a man keeps his own for the whole battle.
 - Mission radio traffic is spoken by whoever is sending it, and briefings are read out in the menu and as the mission
   loads.

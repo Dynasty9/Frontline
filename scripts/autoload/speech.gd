@@ -19,6 +19,11 @@ const VOICES_EACH := 4
 const AT_ONCE := 5
 ## Furthest from the camera a shout is heard (m).
 const EARSHOT := 130.0
+## The radio's own level (dB): the headset sound takes most of a voice's body away.
+const RADIO_DB := 6.0
+## While somebody's on the radio the shouts and the guns drop this far (dB), or an order's answer is lost in them.
+const SHOUTS_UNDER_RADIO := -6.0
+const GUNS_UNDER_RADIO := -5.0
 const COMPASS := "(?i)\\b(north|south)[- ](east|west)\\b|\\b(north|south|east|west)\\b"
 
 var enabled := false
@@ -30,6 +35,8 @@ var _shouts: Array[Line] = []
 var _radio: Line
 var _briefing: Line
 var _briefed := ""  # the briefing being read, or read last to its end
+var _under := 0.0  # how far the battle has made way for the radio (0-1)
+var _guns := AudioEffectAmplify.new()  # what turns it down
 var _debug := OS.has_environment("FL_DEBUG_VOICES")
 var _last := 0  # when _process last ran (msec)
 ## While the movie writer records, a frame is a fixed time long however long it takes to draw.
@@ -129,6 +136,8 @@ func _setup_radio() -> void:
 	AudioServer.add_bus(bus)
 	AudioServer.set_bus_name(bus, "Radio")
 	AudioServer.set_bus_send(bus, &"Voices")
+	AudioServer.set_bus_volume_db(bus, RADIO_DB)
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(&"Effects"), _guns)
 	var low := AudioEffectHighPassFilter.new()
 	low.cutoff_hz = 420.0
 	AudioServer.add_bus_effect(bus, low)
@@ -154,7 +163,16 @@ func _process(dt: float) -> void:
 		if line.on and line.left <= 0.0:
 			line.next()
 		busy = busy or line.on
-	set_process(busy)
+	_make_way(passed, _radio.on)
+	set_process(busy or _under > 0.0)
+
+
+## Turns the battle down while the radio speaks, quickly, and lets it come back more slowly.
+func _make_way(passed: float, speaking: bool) -> void:
+	_under = move_toward(_under, 1.0 if speaking else 0.0, passed * (8.0 if speaking else 2.5))
+	_guns.volume_db = GUNS_UNDER_RADIO * _under
+	for line in _shouts:
+		line.place.volume_db = SHOUTS_UNDER_RADIO * _under
 
 
 func _keep_time() -> void:
