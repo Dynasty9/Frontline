@@ -10,7 +10,7 @@ one() {  # one WHEN COMMIT
 	python3 tools/launch.py film --res 1920x1080 --window minimized --timeout 900 --engine=tools/showcase/street-shots.tscn -- --perf=0 --preset=cinematic --set=dof:false --scenario=attack --seed=3 --nohud --mood=day "--lineups=$HERE/street.json" "--pictures=$OUT" --when=$1 --settle=90 > "$OUT/street-$1.log" 2>&1
 	rm -f tools/showcase/street-shots.*
 }
-one before 34a99b9d3ffb8a9d71bf3cd1f824c825a5ee2454
-one after 77e3ced9de830d2d9eb2fa65dfcac36f7979e778
+#one before 34a99b9d3ffb8a9d71bf3cd1f824c825a5ee2454
+one after 469deab7ef4f3e85ddd97069c4b37620d1172025
 for l in "$OUT"/*.log; do tail -40 "$l" > "$l.t"; mv "$l.t" "$l"; done
 cd "$HERE" && git add -A . && git commit -qm "Add street shots" && git pull -q --rebase && git push -q
