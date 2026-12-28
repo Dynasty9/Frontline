@@ -81,7 +81,9 @@ func _ready() -> void:
 		vp.size = Vector2i(side, side)
 		vp.disable_3d = true
 		vp.use_hdr_2d = true
-		vp.transparent_bg = false
+		# (with an opaque background the viewport keeps no alpha at all (RGBA16F
+		# becomes RGB16F, alpha read as 1), and C's alpha is the ground's height)
+		vp.transparent_bg = true
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE if ONCE else SubViewport.UPDATE_ALWAYS
 		var rect := ColorRect.new()
 		rect.size = Vector2(side, side)
