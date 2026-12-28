@@ -6143,3 +6143,31 @@ later run to build on. What's left is the search's size: 7,000 to 13,000 steps
 for a route across the map, which only a tighter estimate would cut, and that
 changes which of equal-cost ways is found. Rendered spikes were not measured:
 no reference PC was reachable from this run.
+
+## Nothing to fix in the simulation, and the views are all under open pull requests (28 December 2026, evening)
+
+Main at a3449768. Cloud machine, 2 cores, 7 GB, Godot 4.8 headless, native
+extension built with the installed cargo, `--fixed-fps 30 --perf-details`, one
+run at a time, alone on the machine. A temporary print of every tick over
+12 ms and of every AI commander step over 4 ms (not committed):
+
+| run | battle time | worst tick | made of | ticks over 16.7 / 20 / 33 ms | p99 |
+| --- | --- | --- | --- | --- | --- |
+| `--aivai --map-size=1024 --seed=3` | 1 to 480 s | 10.10 ms | | 0 / 0 / 0 | 3.21 ms |
+| the same, longer | 1 to 1,110 s | 45.1 ms at 1067.7 s | pathing 38.0 | 5 / 3 / 2 | 5.84 ms |
+| `--aivai --map-size=2048 --seed=13` | 5 to 1,100 s | 16.07 ms at 467.3 s | AI commanders 14.8 | 0 / 0 / 0 | 3.39 ms |
+| the same again, timers in the commander's steps | 5 to 525 s | 7.48 ms | | 0 / 0 / 0 | 3.28 ms |
+
+The first supply truck's tick that #1368 left (20 to 25 ms on seed 3 at
+1024 m) didn't come back: nothing over 10.1 ms in the first 480 s. The 45 ms
+tick at 1067.7 s is the planner's threads finishing late under `--fixed-fps`
+(see "the routing stalls are mostly the measurement" above). Seed 13's 14.8 ms
+commander tick did not come back when run again: no commander step over 5.5 ms
+(the bases' `carry_on`, step 4) in the same stretch, so it was the machine.
+
+The view hitches CI names (scenery construction, vehicle models, the spare
+models) are all in `structure_view.gd`, which #1378 changes, and the street
+furniture lead (#1340's hand-back in `Mats._append`) waits on #1278's change to
+`mats.gd`. So no code change. Next, once those are in: the vehicle models'
+42.5 ms frame at 152.6 s in CI's hitch guard on a3449768. Rendered spikes were
+not measured: no reference PC was reachable from this run.
