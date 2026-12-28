@@ -43,3 +43,29 @@ func test_pips_batch_apart_and_a_refresh_starts_empty() -> void:
 	eq(b._kinds["inf"][1], 0, "and no symbols, but keeps its quads")
 	b.begin(_atlas(256, 64))
 	check(b._kinds.is_empty(), "a rebuilt atlas drops the old cells' quads")
+
+
+func test_a_row_of_pips_is_the_rectangles_one_at_a_time() -> void:
+	var colors := PackedColorArray([Color(0.92, 0.95, 0.9), Color(1, 0.32, 0.26), Color(0.32, 0.32, 0.3)])
+	var one := SymbolBatch.new()
+	var row := SymbolBatch.new()
+	var atlas := _atlas(64, 64)
+	one.begin(atlas)
+	row.begin(atlas)
+	# (enough squads to grow the buffer several times over)
+	for squad in 30:
+		var px := 13.25 + squad * 41.0
+		var py := 200.5 - squad
+		one.add_rect(Rect2(px - 0.5, py - 0.5, 5.0 * colors.size(), 4), Color(0, 0, 0, 0.6))
+		row.add_rect(Rect2(px - 0.5, py - 0.5, 5.0 * colors.size(), 4), Color(0, 0, 0, 0.6))
+		for pc: Color in colors:
+			one.add_rect(Rect2(px, py, 4, 3), Color(pc.r, pc.g, pc.b, 0.7))
+			px += 5.0
+		row.add_row(Vector2(13.25 + squad * 41.0 + 2.0, py + 1.5), 5.0, Vector2(4, 3), colors, 0.7)
+	eq(row._plain[1], one._plain[1], "as many rectangles")
+	var a: PackedFloat32Array = one._plain[2]
+	var b: PackedFloat32Array = row._plain[2]
+	var worst := 0.0
+	for i in int(one._plain[1]) * SymbolBatch.STRIDE:
+		worst = maxf(worst, absf(a[i] - b[i]))
+	near(worst, 0.0, 0.0001, "each where it was, its size and colour")

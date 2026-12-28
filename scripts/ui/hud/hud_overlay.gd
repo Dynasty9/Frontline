@@ -1466,9 +1466,7 @@ func _squad_pips(g: Dictionary, sp: Vector2, hw: float, a: float) -> float:
 	# (one dark strip under them all: the same as a dark edge round each,
 	# since they sit edge to edge)
 	_symbols.add_rect(Rect2(px - 0.5, py - 0.5, 5.0 * pips.size(), 4), Color(0, 0, 0, 0.6 * a))
-	for pc: Color in pips:
-		_symbols.add_rect(Rect2(px, py, 4, 3), Color(pc.r, pc.g, pc.b, a))
-		px += 5.0
+	_symbols.add_row(Vector2(px + 2.0, py + 1.5), 5.0, Vector2(4, 3), pips, a)
 	return py
 
 

@@ -123,7 +123,7 @@ func _ground_fire_bed(h: Node3D, p: Vector3, r: float, fuel: float, flames: bool
 	# (it runs out further downwind and uphill: BURN_SHADER's "drive", and
 	# the flames, flecks and the grass it clears lean that way with it)
 	var drive := _fire_drive(p)
-	var burn := _burn_disc(r * 1.4, h.global_position)
+	var burn := _burn_disc(burn_reach(r), h.global_position)
 	var bm := burn.material_override as ShaderMaterial
 	bm.set_shader_parameter(&"fuel", fuel)
 	bm.set_shader_parameter(&"bed", 0.0 if flames else 1.0)
@@ -233,6 +233,13 @@ func _fire_drive(p: Vector3) -> Vector2:
 		# (a one-in-five slope about as much again as the wind)
 		d += Vector2(gx, gz) / (2.0 * h) * 1.1
 	return d.limit_length(0.4)
+
+
+## How far from its middle the ground burnt by a fire `r` across can reach: the
+## front's fastest stretch (1.3 of it), and the singed, frayed grass past that
+## (BURN_SHADER). A mesh any smaller cuts the burn off along its own edge.
+static func burn_reach(r: float) -> float:
+	return r * 1.45 + 1.0
 
 
 ## The ground under a grass fire, out to `r` round `centre` (draped over the
