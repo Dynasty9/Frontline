@@ -1,0 +1,34 @@
+{
+  "entry": "changelog/unreleased/worn-edges-on-buildings.md",
+  "summary": "Bunkers' roof slabs and steel doors, and brick houses' lintels and sills, show chips, stains, bolts and rust up close.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro: --scenario=attack --seed=3, a bunker and a brick house stood on the battlefield and seen from a standing man's height",
+  "rationale": "The change is worn detail on fixed parts, so the same view of the same building before and after shows it best.",
+  "source_ref": "dines/project-thread-ijahbx at 8ffa560f",
+  "sources": [
+    {
+      "file": "changelog/unreleased/worn-edges-on-buildings/bunker-door-before.jpg",
+      "sha256": "af9ef032a222e054098c30e4c0943dc50317cc8b34ee76d9a8311a99dba48204"
+    },
+    {
+      "file": "changelog/unreleased/worn-edges-on-buildings/bunker-door-after.jpg",
+      "sha256": "c186eadebcab1af03e40e713d6ade52632bcfc40a8a62656a2af2cc34eed2474"
+    },
+    {
+      "file": "changelog/unreleased/worn-edges-on-buildings/house-window-before.jpg",
+      "sha256": "7d3b2362f82d5b47ad559251dea9cd486d7637ee2218ceb9adfc6c072dbb812a"
+    },
+    {
+      "file": "changelog/unreleased/worn-edges-on-buildings/house-window-after.jpg",
+      "sha256": "40e1aa6d0fee52ddebdc1d76e7ef1b61fd7124abd320b4d5827180eb46562f74"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset with depth of field off, 1600x900",
+    "command": "review/trim/shoot.sh on dines/project-thread-ijahbx-shots: python3 tools/launch.py film --res 1600x900 --engine=tools/showcase/trim-shots.tscn -- --preset=cinematic --set=dof:false --scenario=attack --seed=3 --nohud --mood=day --settle=120",
+    "before": "34a99b9d",
+    "after": "8ffa560f"
+  }
+}
