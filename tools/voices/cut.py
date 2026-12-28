@@ -10,6 +10,9 @@ alignment against the words it should hold, and writes assets/audio/voice/:
 one Ogg Vorbis file per voice, its lines one after another with silence between,
 and voices.json, where each line is in it. A line the recording got wrong (its
 words don't fit what's heard) is left out, and the game shows it as text only.
+A take that holds several lines, or a gap for a grid square, is cut at the pauses
+by the listener (Whisper), which then writes down each piece: one that starts or
+ends in the middle of a sound, or isn't the right words, is left out.
 Lines the game has already and no session holds are kept as they are, as long as
 the script (script.json, from lines.py) still has them.
 Needs torch, torchaudio, librosa, faster-whisper and ffmpeg.
@@ -27,6 +30,7 @@ import soundfile
 import torch
 import torchaudio
 from faster_whisper import WhisperModel
+from faster_whisper.tokenizer import Tokenizer
 from scipy.signal import butter, lfilter, sosfilt
 
 from lines import ORDER_REPLIES, SPEAKERS, plain
@@ -37,6 +41,7 @@ RATE = 24000  # what the banks are kept at
 ALIGN_RATE = 16000
 FIT = 0.35  # how well (0-1) a line's sounds must match its words to be kept
 SAME = 0.7  # how alike (0-1) a line and what a listener writes down must be, for one that didn't fit
+EDGE = 0.2  # how loud (0-1, of what's round it) the place a take is cut at may be
 GAP = 0.3  # s of silence between lines in a bank
 LOADING = 3.0  # and after a briefing, whose end can fall in a frame that loading holds up
 LOUD = 0.1  # a shout's level, and the radio's (RMS of its loud parts)
@@ -113,17 +118,36 @@ class Aligner:
 
 class Listener:
     """A second opinion on a line that didn't fit. The aligner is sure of where
-    a number is but never of the number, so those are heard here."""
+    a number is but never of the number, so those are heard here. It also finds
+    the words in speak.py's takes, which are short and have pauses to cut at."""
 
     def __init__(self, notes):
         self.model = None
         self.notes = notes  # what's been heard already (a file: listening is slow)
         self.heard = json.loads(notes.read_text(encoding="utf-8")) if notes.exists() else {}
 
+    def load(self):
+        self.model = self.model or WhisperModel("small.en", compute_type="int8")
+
+    def words(self, path, line):
+        """[start, end, fit] in seconds for each word of a take, the parts of its line set apart by the pauses."""
+        self.load()
+        wave, _ = librosa.load(path, sr=ALIGN_RATE)
+        words = [w for got, _ in line for w in got]
+        tokenizer = Tokenizer(self.model.hf_tokenizer, False)
+        sounds = self.model.feature_extractor(wave)[:, :3000]
+        frames = min(3000, len(wave) // 160)
+        sounds = self.model.encode(np.pad(sounds, ((0, 0), (0, 3000 - sounds.shape[1]))))
+        found = self.model.find_alignment(tokenizer, [tokenizer.encode(" " + " ".join(words))], sounds, frames)[0]
+        at = [[float(w["start"]), float(w["end"]), float(w["probability"])] for w in found if w["word"].strip()]
+        if len(at) != len(words):
+            return None
+        return apart(wave, line, at)
+
     def agrees(self, session, key, clips, words):
         note = "%s %s" % (session, key)
         if note not in self.heard:
-            self.model = self.model or WhisperModel("small.en", compute_type="int8")
+            self.load()
             self.heard[note] = self.hears(clips, words)
             self.notes.write_text(json.dumps(self.heard, ensure_ascii=False), encoding="utf-8")
         return self.heard[note]
@@ -136,6 +160,35 @@ class Listener:
         said = plain(" ".join(p.text for p in parts))
         want = plain(re.sub("<.*?>", " ", words))
         return difflib.SequenceMatcher(None, said, want).ratio() >= SAME
+
+
+def apart(wave, line, at):
+    """Moves each join between two parts of a take to the longest pause near it: the listener's times are a tenth of a
+    second out, enough to leave the end of one shout on the start of the next."""
+    hop = 80
+    level = librosa.feature.rms(y=wave, frame_length=320, hop_length=hop)[0]
+    sec = hop / ALIGN_RATE
+    n = 0
+    for got, _stand_in in line[:-1]:
+        n += len(got)
+        before, after = at[n - 1], at[n]
+        i = int((before[0] + before[1]) / 2 / sec)
+        j = min(len(level), int((after[0] + max(after[1], after[0] + 0.1)) / 2 / sec) + 1)
+        if j - i < 3:
+            continue
+        still = level[i:j] < max(level[max(0, i - 200):j + 200].max() * 0.06, 0.002)
+        a = b = run = 0
+        for k, quiet in enumerate(still):
+            run = run + 1 if quiet else 0
+            if run > b - a:
+                a, b = k + 1 - run, k + 1
+        if (b - a) * sec >= 0.04:
+            before[1], after[0] = (i + a) * sec, (i + b) * sec
+        else:  # (run together: the quietest moment, not so far back that the last word loses its end)
+            i = min(max(i, int((before[1] - 0.05) / sec)), j - 1)
+            before[1] = after[0] = (i + int(np.argmin(level[i:j]))) * sec
+        after[1] = max(after[1], after[0] + 0.05)
+    return at
 
 
 def quietest(level, sec, a, b):
@@ -241,7 +294,7 @@ def pushed(clip):
 
 
 def cut(aligner, path, takes):
-    """key -> [[clip or None for a stand-in, ...], fit, seconds]"""
+    """key -> [[clip or None for a stand-in, ...], fit, seconds, how loud the places it's cut at are (0-1)]"""
     full, _ = librosa.load(path, sr=RATE)
     wave = librosa.resample(full, orig_sr=RATE, target_sr=ALIGN_RATE)
     lines = [pieces(words) for _key, words, _how in takes]
@@ -254,10 +307,15 @@ def cut(aligner, path, takes):
         known.write_text(json.dumps(at))
     level = librosa.feature.rms(y=full, frame_length=480, hop_length=120)[0]
     sec = 120 / RATE
+
+    def loud(t):
+        i = min(int(t / sec), len(level) - 1)
+        return float(level[i] / max(level[max(0, i - 100):i + 100].max(), 1e-5))
+
     out = {}
     n = 0
     for (key, _words, _how), line in zip(takes, lines):
-        clips, fits, each = [], [], []
+        clips, fits, each, edges = [], [], [], []
         first = n
         for got, stand_in in line:
             last = n + len(got) - 1
@@ -268,14 +326,13 @@ def cut(aligner, path, takes):
             fits += [f for _s, _e, f in at[n:last + 1]]
             each.append(float(np.mean(fits[n - last - 1:])))
             mid = len(line) > 1
+            edges.append(max(loud(a) if n else 0.0, loud(b) if last + 1 < len(at) else 0.0))
             clips.append(None if stand_in else trim(full[int(a * RATE):int(b * RATE)], mid))
             n = last + 1
         if key.startswith("#set:"):
-            for k, clip, fit in zip(key[5:].split(","), clips, each):
-                out[k] = [[clip], fit, len(clip) / RATE]
-            out[key] = [clips, float(np.mean(fits)), at[n - 1][1] - at[first][0]]
-            continue
-        out[key] = [clips, float(np.mean(fits)), at[n - 1][1] - at[first][0]]
+            for k, clip, fit, edge in zip(key[5:].split(","), clips, each, edges):
+                out[k] = [[clip], fit, len(clip) / RATE, edge]
+        out[key] = [clips, float(np.mean(fits)), at[n - 1][1] - at[first][0], max(edges)]
     return out
 
 
@@ -295,7 +352,7 @@ def main():
         fits = [g[1] for g in got.values()]
         print("%s %-12s %3d lines, fit %.2f" % (path.name, voice, len(got), np.mean(fits)), flush=True)
         for (key, words, _how) in takes:
-            clips, fit, secs = got[key]
+            clips, fit, secs, _edge = got[key]
             pace = secs / max(4, len(re.sub("[^A-Za-z]", "", words)))
             odd = pace > 0.35 or pace < 0.02 or any(c is not None and len(c) < 0.05 * RATE for c in clips)
             if fit < FIT and not odd:
@@ -316,34 +373,53 @@ def main():
     for bank in banks.values():
         for key in [k for k in bank if k.startswith("#set:")]:
             del bank[key]
-    spoken_here(src, banks)
+    left = spoken_here(src, banks, listener)
     script = json.loads((src / "script.json").read_text(encoding="utf-8"))
     write(banks, script, carry_over(banks, script))
     print("%d lines left out" % len({(p[2], p[3]) for p in poor}))
     if "--report" in sys.argv:
         for fit, pace, voice, key in sorted(poor):
             print("  %.2f %.3f %s %s" % (fit, pace, voice, key))
+        for voice, key, why in left:
+            print("  spoken, %s: %s %s" % (why, voice, key))
 
 
-def spoken_here(src, banks):
-    """Puts speak.py's takes in the banks, over any other of the same line. One is a session of a single line."""
-    aligner = None
+def spoken_here(src, banks, listener):
+    """Puts speak.py's takes in the banks, over any other of the same line, and says which pieces of them it left out."""
+    left = []
     for note in sorted((src / "spoken").glob("*/*.take")):
         take = json.loads(note.read_text(encoding="utf-8"))
         voice, key, path = note.parent.name, take["key"], note.with_suffix(".flac")
         if take["fit"] < SAME:
+            left.append([voice, key, "poor take"])
             continue
         if "<" not in take["words"] and "|" not in take["words"]:
             clip, _ = librosa.load(path, sr=RATE)
             banks.setdefault(voice, {})[key] = [trim(whispered(clip) if "whisper" in take["how"] else clip)]
             continue
-        if aligner is None and not path.with_suffix(".json").exists():
-            aligner = Aligner()
-        got = cut(aligner, path, [[key, take["words"], take["how"]]])
-        for k in got:
-            # (one of a run can be wrong though the run as a whole was heard right)
-            if not k.startswith(("#set:", "#-")) and (got[k][1] >= FIT or k[0] == "#"):
-                banks.setdefault(voice, {})[k] = got[k][0]
+        known = path.with_suffix(".json")
+        if not known.exists() or known.stat().st_mtime < path.stat().st_mtime:
+            at = listener.words(path, pieces(take["words"]))
+            if at is None:
+                left.append([voice, key, "words not found"])
+                continue
+            known.write_text(json.dumps(at))
+        got = cut(None, path, [[key, take["words"], take["how"]]])
+        # (one of a run can be wrong though the run as a whole was heard right)
+        run = key.startswith("#set:")
+        for k, words in zip(key[5:].split(","), take["words"].split("|")) if run else [(key, take["words"])]:
+            if k == "#-":
+                continue
+            clips, _fit, _secs, edge = got[k]
+            if edge > EDGE:
+                left.append([voice, k, "cut in a sound"])
+            elif not listener.agrees(voice, "%s %.3f" % (k, sum(len(c) for c in clips if c is not None) / RATE), clips, words):
+                left.append([voice, k, "not the words"])
+            else:
+                banks.setdefault(voice, {})[k] = clips
+    left = [x for x in left if x[1] not in banks.get(x[0], {})]
+    print("%d of the lines spoken here left out" % len(left))
+    return left
 
 
 def carry_over(banks, wanted):

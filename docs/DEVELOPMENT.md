@@ -1287,7 +1287,8 @@ pauses out of shouts, and makes whispers.
 The requests are for ElevenLabs v4 dialogue through Higgsfield; the cast is at the top of
 [`lines.py`](../tools/voices/lines.py). `cut.py` needs `torch`, `torchaudio`, `librosa`, `soundfile`, `faster-whisper`
 and `ffmpeg`. It checks each cut against the words it should hold and leaves out those that don't fit, so a slip is never heard in the
-game. The unit test `tests/unit/speech.gd` fails if the usual shouts, order replies or a mission's briefing lose their
+game. A take of `speak.py`'s that holds several shouts is taken apart at its pauses, and any piece that Whisper hears as other
+words, or that's cut in the middle of a sound, is left out (`--report` lists them): the game's present recording of it stays. The unit test `tests/unit/speech.gd` fails if the usual shouts, order replies or a mission's briefing lose their
 voices.
 
 ## Recording and replay tests
