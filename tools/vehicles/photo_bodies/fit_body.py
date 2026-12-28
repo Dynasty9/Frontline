@@ -25,6 +25,10 @@ it says otherwise:
     pitch           how much it rises toward the nose for each unit forward, if
                     it came nose down
     vivid           from what saturation a colour is rust or a lamp, not paint
+    coloured        where the paint is the one bright colour on it, from what
+                    saturation a colour is that paint, and is surely it; it
+                    is then given one hue, so it takes any other cleanly
+    matt            how much duller its finish is than it came, 0 to 1
     keep            boxes in the game's metres (x either side) that never take
                     the vehicle's colour
     dark            boxes, likewise, whose windows came as pale solid panels, made
@@ -120,6 +124,7 @@ def paint_mask(color: np.ndarray, at: np.ndarray, body: dict) -> np.ndarray:
     low = color.min(axis=2)
     saturation = (high - low) / np.maximum(high, 1e-4)
     warm = color[:, :, 0] - color[:, :, 2]
+    coloured = body.get("coloured")
 
     def step(a: float, b: float, v: np.ndarray) -> np.ndarray:
         t = np.clip((v - a) / (b - a), 0.0, 1.0)
@@ -131,6 +136,8 @@ def paint_mask(color: np.ndarray, at: np.ndarray, body: dict) -> np.ndarray:
     # (grey is trim, unless it's too light to be anything but shining paint)
     warmth = warm / np.maximum(high, 1e-4)
     mask = mask * np.maximum(step(0.015, 0.045, warmth), step(0.66, 0.78, high))
+    if coloured:
+        mask = step(*body["paint"], high) * step(*coloured, saturation)
     for box in body.get("keep", []):
         mask[inside(at, box)] = 0.0
     return mask
@@ -628,6 +635,9 @@ def main(name: str, source: str, out: Path) -> None:
     flat = bpy.data.images.new("flat", SIZE, SIZE, float_buffer=True)
     flat.colorspace_settings.name = "Non-Color"
     normal = bake(low, high, "NORMAL", flat).copy()
+    # (where the ray met the back of something, in a vent or a scoop, there is
+    # no telling which way it faces: a face that points into the body glares)
+    normal[normal[:, :, 2] < 0.55] = (0.5, 0.5, 1.0)
 
     # colour and surface as light given off, so nothing is lit or shaded
     tree = high.data.materials[0].node_tree
@@ -657,8 +667,14 @@ def main(name: str, source: str, out: Path) -> None:
         tree.links.new(where.outputs["Normal"], half.inputs[0])
         tree.links.new(half.outputs[0], glow.inputs[0])
         even_out(maps["Color"], mask, at, bake(low, high, "EMIT", flat).copy())
+    if "coloured" in body:
+        light = maps["Color"].mean(axis=2, keepdims=True)
+        hue = np.median((maps["Color"] / np.maximum(light, 1e-3))[mask > 0.9], axis=0)
+        light = np.minimum(light, 1.0 / hue.max())
+        maps["Color"] += (light * hue - maps["Color"]) * mask[:, :, None]
     maps["Color"] *= body.get("shade", 1.0)
     surface = np.dstack([maps["ORM"][:, :, :2], mask])
+    surface[:, :, 1] += (1.0 - surface[:, :, 1]) * body.get("matt", 0.0)
     darken_panes(maps["Color"], surface, at, body)
     for name, data in (
         ("color.jpg", maps["Color"]),
