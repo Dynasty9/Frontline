@@ -1,6 +1,6 @@
 The sky no longer shows flat grey, or a dark band along the horizon, after the game's window was minimized.
 
-There are no pictures: the grey sky did not come back on the Mac, in eight views before and eight after, as it depends on which frames the window skips.
+There are no pictures: the grey sky did not come back on the Mac, in eight pictures of one view before and eight after, as it depends on which frames the window skips.
 
 ## What was wrong
 
