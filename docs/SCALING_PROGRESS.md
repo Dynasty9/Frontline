@@ -5205,6 +5205,53 @@ the atmosphere's frame (the haze was about 270 of its 500 to 630; cloud shadows
 628 (the pointer's position, already tried), the overlay's symbols 444, distant
 soldiers 422, the minimap 322.
 
+## The camera's frustum read once a frame for the whole army (27 December 2026)
+
+Each man's view asked the camera twice a frame whether he was in frame
+(`Camera3D.is_position_in_frustum`, once to choose between his own model and
+the shared distant figure, once to choose how often to pose him), and the
+camera works its frustum out afresh on every call; each also looked the
+camera up through the viewport. The army's walk over its men
+(`SoldierViewBatch._process`) now reads the camera, its place and its frustum's
+planes once (`frame_cam`, `frame_planes`), each man tests his head against
+those planes (`in_frame`), and his posing takes the answer and the distance
+already found (`Soldier._view_framed`). Who is drawn how, and how often each
+is posed, is exactly as before. Test: `soldier_view_frame.gd` (the planes
+agree with the camera's own answer at 5,043 points round its view).
+
+Both ways in one battle, switched every 30 frames by a temporary switch, the
+men's walk timed (`soldiers` view row) (2-core cloud VM, 8 GB, Godot 4.8,
+dummy renderer under a virtual display, 1920x1080, Low, `--scenario=stress
+--units=500 --stress-mode=combat --perf-at=5 --perf-ticks=900`), us a frame,
+450 frames each:
+
+| Seed | main | this |
+| --- | --- | --- |
+| 3 | 7,472 | 7,265 |
+| 5 | 8,503 | 8,356 |
+| 7 | 8,613 | 8,509 |
+
+Measured again once the men's frame went native on clients (above), which
+leaves the script walking them in a battle this computer runs, where this
+applies: 9,397 -> 9,265, 9,175 -> 9,019 and 9,344 -> 9,242 on seeds 3, 5, 7.
+On a client the men's body asks the camera natively and this changes nothing.
+
+Lower on every seed, 0.10 to 0.21 ms a frame with 500 men (about 0.4% of a
+35 ms frame); it grows with the men in view. Separate runs of each build
+(three each) could not show it: the whole frame and the men's walk vary
+between runs by more than this saves. Main-thread script time only: no GPU
+time or frame rate measured.
+
+Looked at in the same runs and left, us a frame:
+
+- **The men's walk, 500 men** (temporary timers): posing about 4,100 (held to
+  its 3 ms budget past arm's length; the rifle's bones are in an open pull
+  request), choosing the level of detail about 2,000 before this change (timer
+  costs included), the body's place about 1,000.
+- **Speech bubbles in an AI battle** (`ovl speech`, 100 to 150): drawing the
+  text 59, gathering 22 to 32, the bubble's style box 19, measuring 15. Under
+  1 bubble on screen on average.
+
 ## The near men's rifle poses run natively (28 December 2026)
 
 A man drawn close up is posed from captured clips: they're mixed for his speed
