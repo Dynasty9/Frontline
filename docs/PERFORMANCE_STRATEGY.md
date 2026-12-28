@@ -543,7 +543,7 @@ part of what is saved goes on posing men more often, not on the frame.
   soldiers are the largest row in the stress battle (4.5 to 5.9 ms) and 0.4 to
   0.5 ms in an AI battle; the order of battle is 0.9 to 1.8 against 0.3.
 - **Writing a distant man's place as three `Vector4` rows** rather than twelve
-  floats (`SoldierViewBatch._place`): 0.65 -> 0.52 us a man, under 0.1 ms a frame.
+  floats (now native: `SoldierDraw.place`): 0.65 -> 0.52 us a man, under 0.1 ms a frame.
   The loop round it is ten small costs, none over 0.8 ms in the stress battle.
 - **The minimap's grid**, redrawn every fourth frame: 0.07 ms a frame.
 - **Air layers**: eight steps, none over 0.5 ms a frame in the stress battle.

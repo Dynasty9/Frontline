@@ -52,6 +52,7 @@ var body := SoldierBody.new()
 var utype := "rifleman":
 	set(v):
 		utype = v
+		body.set_view_pose(-1, -1)  # (his kind's distant poses are looked up again)
 		is_mg = v in MG_TYPES
 		body.show_mg = is_mg
 		_sync_gunner()
@@ -321,7 +322,11 @@ var _stuck_t: float:
 		body.stuck_t = v
 var _pose_dt := 0.0
 var _pose_skip := 0
-var view_lod := false
+var view_lod: bool:
+	get:
+		return body.get_view_lod()
+	set(v):
+		body.set_view_lod(v)
 ## Seen from the command height a man is a dozen pixels tall, as dark as the
 ## shrubs round him, and a squad crossing a field reads as tufts of grass. RTS
 ## games draw their men larger the further off the camera is, and so does this
@@ -332,7 +337,11 @@ var view_lod := false
 const VIEW_GROW := 1.35
 const VIEW_GROW_NEAR := 25.0
 const VIEW_GROW_FAR := 75.0
-var view_scale := 1.0
+var view_scale: float:
+	get:
+		return body.get_view_scale()
+	set(v):
+		body.set_view_scale(v)
 ## FL_DEBUG_UNIT_VIEW=0: men drawn at their own size and colours, for before/after pictures.
 static var view_plain := OS.get_environment("FL_DEBUG_UNIT_VIEW") == "0"
 # test gallery: [posture, act, life, view speed] frozen
@@ -353,7 +362,10 @@ var ctl_peer := 0:
 		ctl_peer = v
 		body.ctl = v != 0
 var ctl_in: PilotInput = null  # (host) what those hands are doing
-var hide_model := false  # (view) the player is looking through his eyes
+var hide_model := false:  # (view) the player is looking through his eyes
+	set(v):
+		hide_model = v
+		body.set_view_inside(v)
 var view_muzzle: Node3D = null  # (view) then, the muzzle of the rifle drawn in front of his eyes (CommanderHands)
 var ctl_starve := 0.0
 var ctl_hits := 0  # (host) his player's rounds that have found a man (the hit marker on his glass)
@@ -686,11 +698,49 @@ var intel_left := 0
 var intel_t := 0.0
 var prison_dest: Structure = null
 
-# view
-var model: SoldierModel
-var _last_view_pos := Vector3.ZERO
-var _view_speed := 0.0
-var _vis := true
+# view: what a frame keeps from the last is in his row, where most men's frames
+# are run without this script (SoldierBody.view_men, as _view_process here)
+var model: SoldierModel:
+	set(v):
+		model = v
+		body.set_view_model(v)
+var _last_view_pos: Vector3:
+	get:
+		return body.get_last_view()
+	set(v):
+		body.set_last_view(v)
+var _view_speed: float:
+	get:
+		return body.get_view_speed()
+	set(v):
+		body.set_view_speed(v)
+var _vis: bool:
+	get:
+		return body.get_view_shown()
+	set(v):
+		body.set_view_shown(v)
+# where his body is drawn, the way it faces, and where that is from his node
+var _body_pos: Vector3:
+	get:
+		return body.get_body_pos()
+	set(v):
+		body.set_body_pos(v)
+var _body_yaw: float:
+	get:
+		return body.get_body_yaw()
+	set(v):
+		body.set_body_yaw(v)
+var body_offset: Transform3D:
+	get:
+		return body.get_body_offset()
+	set(v):
+		body.set_body_offset(v)
+# (a body at rest) until his next look
+var _corpse_t: float:
+	get:
+		return body.get_corpse_t()
+	set(v):
+		body.set_corpse_t(v)
 
 
 func ekind() -> String:
@@ -3966,9 +4016,6 @@ func read_state(b: StreamPeerBuffer) -> void:
 
 
 const BODY_TURN_RATE := TAU  # half a turn in half a second
-var _body_pos := Vector3.INF
-var _body_yaw := 0.0
-var body_offset := Transform3D.IDENTITY
 
 
 ## The battle can reverse a route or change facing in a tick. Give the visible
@@ -3996,8 +4043,10 @@ func _update_body(dt: float) -> void:
 			lag = Vector3.ZERO
 	_body_pos = here + lag
 	_body_yaw = rotate_toward(_body_yaw, yaw, BODY_TURN_RATE * dt)
-	body_offset.origin += transform.basis.inverse() * lag
-	body_offset.basis = body_offset.basis.rotated(Vector3.UP, angle_difference(yaw, _body_yaw))
+	var offset := body_offset
+	offset.origin += transform.basis.inverse() * lag
+	offset.basis = offset.basis.rotated(Vector3.UP, angle_difference(yaw, _body_yaw))
+	body_offset = offset
 
 
 ## Where his shots visibly leave his weapon (view): the crew-served gun's
@@ -4055,7 +4104,6 @@ func supp_value() -> float:
 
 # --- view ----------------------------------------------------------------------------------
 
-var _corpse_t := 0.0
 ## His own model while it's made, a step a frame (_make_model_step).
 var _making: SoldierModel
 
@@ -4076,6 +4124,9 @@ static func view_grow(distance: float) -> float:
 
 ## Each frame: follow the host's snapshots, show or hide him, choose between the
 ## shared distant figure and his own model, and pose the model when it's due.
+## On a client his body does the same up to view_drawn, and the whole of it for
+## a man far off or out of sight (SoldierBody.view_men): what changes here
+## changes there. tests/unit/native_view.gd holds the two together.
 func _view_process(dt: float, blend := -1.0) -> void:
 	if not world.has_view:
 		return
@@ -4092,6 +4143,14 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	_choose_view_lod(view_camera)
 	if view_scale != 1.0:
 		body_offset = body_offset.scaled_local(Vector3.ONE * view_scale)
+	view_drawn(dt, view_camera)
+
+
+## The rest of his frame, from what he's drawn as on: he strides as the distant
+## figure, or his own model (made first, if he hasn't one) is posed when due.
+func view_drawn(dt: float, view_camera: Camera3D) -> void:
+	if not view_lod and model == null and view_camera != null and world.soldier_view and debug_pose.is_empty() and not _make_model_step():
+		view_lod = true  # keep the shared model visible while his own is made
 	if view_lod:
 		_stride_distant(dt)
 		return
@@ -4155,8 +4214,6 @@ func _choose_view_lod(view_camera: Camera3D) -> void:
 		var distance := view_camera.global_position.distance_to(position)
 		view_scale = view_grow(distance)
 		view_lod = distance > (80.0 if view_lod else 90.0) or not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0))
-		if not view_lod and model == null and not _make_model_step():
-			view_lod = true  # keep the shared model visible while his own is made
 	else:
 		view_lod = false
 		view_scale = 1.0
@@ -4277,6 +4334,8 @@ func _pose_model(pdt: float, station: Structure, at_pit: bool, cm: Structure) ->
 	model.ladder = ladder_target if is_instance_valid(ladder_target) and ladder_target is Structure and ladder_target.skind == StructureKind.WATCHTOWER and view_act == Act.CLIMB else null
 	var pose_started := Time.get_ticks_usec()
 	model.pose(pdt, life, posture, view_act, _view_speed, back, (flags & F_SHOOTING) != 0)
+	if model._baked:
+		body.set_model_rests(true)
 	if view_scale != 1.0 and not model.crew:
 		model.transform = model.transform.scaled_local(Vector3.ONE * view_scale)
 	if world.soldier_view != null:

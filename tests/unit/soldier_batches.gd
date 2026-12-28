@@ -51,7 +51,7 @@ func test_soldier_batches_distinguish_poses_teams_and_cells_and_expire() -> void
 	view._process(0.0)
 	assert(view.groups[original].count == 0 and view.groups[Vector3i(0, 0, first + 5)].count == 1)
 	assert(view.groups[original].mm.visible_instance_count == 0, "Previous poses must disappear before cache expiry")
-	assert(view._active.size() == 2, "Only populated poses need per-frame updates")
+	assert(view.groups.values().filter(func(g: SoldierViewBatch.DrawGroup) -> bool: return g.count > 0).size() == 2, "Only populated poses need per-frame updates")
 	b.team = 1
 	view._process(0.0)
 	assert(view.groups[Vector3i(1, 0, enemy)].count == 1)
@@ -69,6 +69,7 @@ func test_soldier_batches_distinguish_poses_teams_and_cells_and_expire() -> void
 	view = SoldierViewBatch.new()
 	view.world = world
 	world.soldier_view = view
+	world.srv = true  # (a client's far men are run in their bodies: native_view.gd)
 	add_child(view)
 	var tracked := TrackedSoldier.new()
 	tracked.world = world
