@@ -664,9 +664,18 @@ static func material_paths(suffix: String) -> PackedStringArray:
 
 
 const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
-## Measuring (FL_GROUND_NO_PROBES=1): the ground drawn without the light
-## probes' per-pixel term (wrong light under roofs and by walls), to price it.
-static var _ground_draw_flags := GROUND_FLAGS & ~CloudShadow.PROBES if OS.has_environment("FL_GROUND_NO_PROBES") else GROUND_FLAGS
+## Measuring: FL_GROUND_NO_PROBES=1 draws the ground without the light
+## probes' term (wrong light under roofs and by walls), to price it;
+## FL_GROUND_PROBES=vertex works it out once a vertex of the ground's grid.
+static var _ground_draw_flags := _ground_flags()
+
+
+static func _ground_flags() -> int:
+	if OS.has_environment("FL_GROUND_NO_PROBES"):
+		return GROUND_FLAGS & ~CloudShadow.PROBES
+	if OS.get_environment("FL_GROUND_PROBES") == "vertex":
+		return (GROUND_FLAGS & ~CloudShadow.PROBES) | CloudShadow.PROBES_GROUND
+	return GROUND_FLAGS
 
 
 ## The ground's and the roads' shaders as CloudShadow.make is given them (and

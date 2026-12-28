@@ -1507,18 +1507,61 @@ const VERTEX_FRAGMENT := """probe_fill = probe_v_k;
 """
 
 
+## (CloudShadow.PROBES_GROUND) The pixels' term worked out once a vertex of
+## the ground's grid, with the grid's own facing, and handed on: the probes
+## are 2 m apart and the grid's nearest level half a metre, so the light is
+## the same, for a vertex in place of each of the two million pixels the
+## ground covers (1.9 ms of an M4 Pro's frame at Cinematic, per pixel). The
+## indoor share (probe_room) and the bent normal go with it.
+const VERTEX_N_USE := """
+	probe_v_k = 1.0;
+	probe_v_e = vec3(0.0);
+	probe_v_t = vec3(1.0);
+	probe_v_sh = vec4(0.0, 0.0, 0.0, 1.0);
+	probe_room = 0.0;
+	if (probe_grid.z > 0.5) {
+		float probe_vm0;
+		vec4 probe_vsh;
+		vec3 probe_vlb;
+		float probe_vleaf;
+		vec3 probe_vn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec4 probe_vk = probe_light((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, probe_vn, probe_vm0, probe_vsh, probe_vlb, probe_vleaf);
+		probe_v_k = probe_vk.x;
+		probe_v_e = probe_vk.yzw;
+		probe_v_t = probe_canopy(probe_vk.x, probe_vleaf);
+		probe_v_sh = probe_vsh;
+		probe_room = smoothstep(0.3, 0.12, probe_vm0) * probe_mix.x;
+	}
+"""
+const VERTEX_N_FRAGMENT := """probe_fill = probe_v_k;
+	ALBEDO *= probe_v_t;
+	AO *= probe_v_k;
+	EMISSION += ALBEDO * probe_v_e;
+	if (probe_grid.z > 0.5 && probe_grid.w < 0.5) {
+		// (the bent normal, as the pixels' term works it out: PIXEL_USE)
+		vec3 probe_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float probe_bl = length(probe_v_sh.xyz);
+		vec3 probe_bw = probe_bl > 1e-4 ? probe_v_sh.xyz / probe_bl : probe_n;
+		probe_bw = normalize(mix(probe_bw, probe_n, clamp(probe_v_sh.w * 1.25 - 0.25, 0.0, 1.0)));
+		probe_bw = normalize(probe_bw + probe_n * max(0.15 - dot(probe_bw, probe_n), 0.0));
+		vec3 probe_bv = (VIEW_MATRIX * vec4(probe_bw, 0.0)).xyz;
+		BENT_NORMAL_MAP = vec3(dot(probe_bv, TANGENT), dot(probe_bv, BINORMAL), dot(probe_bv, NORMAL)) * 0.5 + 0.5;
+	}
+"""
+
+
 static func _pixel() -> String:
 	return PIXEL.replace("__LOCAL__", "%.2f" % LOCAL_STRENGTH).replace("__OCC_HEIGHT__", "%.2f" % OCC_HEIGHT)
 
 
-static func inject_vertex(src: String, mapped := false) -> String:
+static func inject_vertex(src: String, mapped := false, with_normal := false) -> String:
 	_ensure_globals()
 	if mapped:
 		GrassLight._ensure_globals()
 	var out := src.replace("// CLOUD_SHADOW", _pixel() + (VERTEX_MAP_GLOBALS if mapped else "") + """varying float probe_v_k;
 varying vec3 probe_v_e;
 varying vec3 probe_v_t;
-// CLOUD_SHADOW""")
+""" + ("varying vec4 probe_v_sh;\n" if with_normal else "") + """// CLOUD_SHADOW""")
 	# at the end of vertex(), where the blade stands where it's drawn
 	var at := out.find("void vertex() {")
 	assert(at >= 0, "a shader reading the probes per vertex has a vertex()")
@@ -1533,13 +1576,13 @@ varying vec3 probe_v_t;
 			if depth == 0:
 				break
 		i += 1
-	var use := VERTEX_USE
+	var use := VERTEX_N_USE if with_normal else VERTEX_USE
 	if mapped:
 		# (the map where it reaches, else the probes as before: VERTEX_USE's
 		# own resets run again, harmlessly, ahead of its body)
 		use = VERTEX_MAP_USE + "\t{" + VERTEX_USE + "\t}\n"
 	out = out.substr(0, i) + use + out.substr(i)
-	return out.replace("// CLOUD_FRAGMENT ", VERTEX_FRAGMENT + "	// CLOUD_FRAGMENT ")
+	return out.replace("// CLOUD_FRAGMENT ", (VERTEX_N_FRAGMENT if with_normal else VERTEX_FRAGMENT) + "	// CLOUD_FRAGMENT ")
 
 
 ## What a pixel does with the probes round it. A probe keeps the share of sky
