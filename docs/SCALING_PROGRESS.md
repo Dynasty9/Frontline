@@ -5251,3 +5251,38 @@ Looked at in the same runs and left, us a frame:
 - **Speech bubbles in an AI battle** (`ovl speech`, 100 to 150): drawing the
   text 59, gathering 22 to 32, the bubble's style box 19, measuring 15. Under
   1 bubble on screen on average.
+
+## The shade under men and vehicles sent only when it changes (28 December 2026)
+
+Every frame the shade on the ground round men's boots and under hulls
+(`UnitShade`) laid its capsules out into the grid's 256 cells afresh and handed
+the ground's and the roads' materials (and the town's paving, near it) the grid
+and all three arrays again, changed or not. Each set gives the renderer a copy
+and marks the material for it to bring up to date before the frame. Now a frame
+whose capsules are all as they were keeps last frame's cells (the scratch
+arrays are swapped, not copied), and only what changed is sent: the grid when
+the camera moves, the arrays when a capsule does, everything when the materials
+are gathered again. What the shaders hold each frame is the same. Test:
+`unit_shade.gd` (`test_a_frame_that_changes_nothing_keeps_its_cells`).
+
+Main and this in turn, three rounds each, one AI battle (2-core cloud VM, 8 GB,
+Godot 4.8, dummy renderer under a virtual display, 1920x1080, Low, `--aivai
+--seed=3 --preset=low --perf-at=20 --perf-ticks=900`), the shade's own time
+(`unit_shade`), ms over the 900 frames:
+
+| Camera | main | this |
+| --- | --- | --- |
+| held (`--focus=0,0 --zoom=120`) | 36.6, 36.6, 37.2 | 14.0, 14.2, 14.6 |
+| observers' auto-camera | 109.2, 111.3, 90.8 | 96.3, 94.0, 107.6 |
+
+Held, lower in all three: about 0.025 ms a frame, under 1% of it. With the
+auto-camera nothing clear: the men there are nearly all on the move, so the
+capsules change every frame, and the whole frame varied 9.5 to 12.7 ms between
+runs. Main-thread script time only; the render thread's material updates saved
+weren't measured, and neither was GPU time or frame rate.
+
+Where the shade's time went on main with the auto-camera, us a frame: laying
+out the cells 34, placing the capsules 23, sending them 28, gathering who is
+near 6. Laying out the cells is mostly the walk over all 256 cells to number
+them; a layout that walks only the cells a capsule reaches is what is left to
+try for a battle on the move.

@@ -83,6 +83,45 @@ func test_a_shade_near_a_cell_edge_is_in_both_cells() -> void:
 	world.free()
 
 
+func test_a_frame_that_changes_nothing_keeps_its_cells() -> void:
+	# Men standing still and the camera at rest: the same capsules lay out the
+	# same cells, so they're kept (nothing new for the materials); the moment
+	# a man moves, his cell knows it.
+	var world := World.new()
+	var us := UnitShade.new()
+	us.world = world
+	var origin := Vector2(-128.0, -128.0)
+	var a := Soldier.new()
+	a.position = Vector3(10.0, 0.0, 10.0)
+	var b := Soldier.new()
+	b.position = Vector3(-30.0, 0.0, 20.0)
+	world.soldiers.append(a)
+	world.soldiers.append(b)
+	us._gather(origin, Vector3(0.0, 55.0, 60.0))
+	var n := us._capsules(origin)
+	var cells := us._cells.duplicate()
+	var at := us._at.duplicate()
+	us._dirty = false  # as _view_tick leaves it once it has sent them
+	check(us._capsules(origin) == n and not us._dirty, "nobody moved: the same %d capsules, nothing new to send" % n)
+	check(us._cells == cells and us._at == at, "the cells and capsules are kept as they were")
+	b.position = Vector3(-60.0, 0.0, 20.0)
+	var n2 := us._capsules(origin)
+	check(us._dirty and n2 == n, "a man moved: laid out again (%d capsules)" % n2)
+	var here := _in_cell(us, origin, b.position)
+	check(here.size() == 1 and (here[0][0] as Vector4) == Vector4(-60.0, 20.0, 0.0, 0.0), "the moved man is in his new cell: %s" % str(here))
+	check(_in_cell(us, origin, Vector3(-30.0, 0.0, 20.0)).is_empty(), "and gone from the old one")
+	# a fresh copy laying out the same men from nothing gives the same arrays
+	var fresh := UnitShade.new()
+	fresh.world = world
+	fresh._gather(origin, Vector3(0.0, 55.0, 60.0))
+	check(fresh._capsules(origin) == n2 and fresh._cells == us._cells and fresh._at == us._at and fresh._size == us._size, "the kept arrays are what a fresh layout makes")
+	a.free()
+	b.free()
+	fresh.free()
+	us.free()
+	world.free()
+
+
 func test_the_shaders_read_the_shade_where_the_arrays_put_it() -> void:
 	# The GLSL each ground shader is given declares the arrays at the sizes
 	# UnitShade fills, and takes no texture (the browser's renderer has none spare).
