@@ -872,36 +872,88 @@ impl Graph {
 /// What a search that only reads the graph works with, one to a thread.
 #[derive(Default)]
 pub(crate) struct Scratch {
-    costs: Vec<f64>,
-    parents: Vec<(usize, Option<usize>)>,
-    visited: Vec<u64>,
+    /// Per point, what the search knows of it, kept together: a step looks
+    /// at a point's all at once, and in a long route's search over a graph of
+    /// a couple of hundred thousand points, fetching each from memory is most
+    /// of what the search costs.
+    slots: Vec<Slot>,
     generation: u64,
     open: BinaryHeap<Step>,
+    /// Per point, whether it's an entrance linked to either end of the route
+    /// (twice the search's generation) or to its goal (one more): looked up
+    /// for every link the search follows, where going through the short lists
+    /// of them each time was a good part of a long route's search.
+    mark: Vec<u64>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Slot {
+    /// The search that reached the point (none of this counts otherwise).
+    generation: u64,
+    cost: f64,
+    parent: usize,
+    via: Option<usize>,
 }
 
 impl Scratch {
     fn ready(&mut self, points: usize) {
-        if self.visited.len() < points {
-            self.costs.resize(points, 0.0);
-            self.parents.resize(points, (0, None));
-            self.visited.resize(points, 0);
+        if self.slots.len() < points {
+            self.slots.resize(points, Slot::default());
+            self.mark.resize(points, 0);
         }
         self.generation += 1;
         self.open.clear();
     }
 
-    fn reach(&mut self, at: usize, cost: f64, parent: usize, via: Option<usize>, left: f64) {
-        if self.visited[at] == self.generation && cost >= self.costs[at] {
-            return;
-        }
-        self.visited[at] = self.generation;
-        self.costs[at] = cost;
-        self.parents[at] = (parent, via);
+    /// Whether a step to `at` costing `cost` is the cheapest found to it yet
+    /// (and so is to be taken: `take`).
+    #[inline]
+    fn better(&self, at: usize, cost: f64) -> bool {
+        let slot = &self.slots[at];
+        slot.generation != self.generation || cost < slot.cost
+    }
+
+    #[inline]
+    fn take(&mut self, at: usize, cost: f64, parent: usize, via: Option<usize>, left: f64) {
+        self.slots[at] = Slot {
+            generation: self.generation,
+            cost,
+            parent,
+            via,
+        };
         self.open.push(Step {
             index: at,
             cost,
             estimate: cost + left,
         });
+    }
+
+    fn reach(&mut self, at: usize, cost: f64, parent: usize, via: Option<usize>, left: f64) {
+        if self.better(at, cost) {
+            self.take(at, cost, parent, via, left);
+        }
+    }
+
+    fn mark_end(&mut self, at: usize, goal: bool) {
+        let m = 2 * self.generation + goal as u64;
+        self.mark[at] = self.mark[at].max(m);
+    }
+
+    /// Whether `at` is an entrance linked to either end.
+    #[inline]
+    fn at_end(&self, at: usize) -> bool {
+        self.mark[at] >> 1 == self.generation
+    }
+
+    /// Whether `at` is an entrance linked to the goal.
+    #[inline]
+    fn at_goal(&self, at: usize) -> bool {
+        self.mark[at] == 2 * self.generation + 1
+    }
+
+    fn parent(&self, at: usize) -> (usize, Option<usize>) {
+        let slot = &self.slots[at];
+        (slot.parent, slot.via)
     }
 }
 
@@ -992,13 +1044,19 @@ impl Graph {
         }
         let left = |at: Vector3| at.distance_to(to.at) as f64 * per_metre;
         s.ready(goal + 1);
+        for &(near, _) in &first {
+            s.mark_end(near, false);
+        }
+        for &(near, _) in &last {
+            s.mark_end(near, true);
+        }
         for &(near, (cost, _, _)) in &first {
             let at = self.points[near].as_ref().unwrap().position;
             s.reach(near, cost, FROM_START, None, left(at));
         }
         let mut steps = 0;
         while let Some(step) = s.open.pop() {
-            if step.cost != s.costs[step.index] {
+            if step.cost != s.slots[step.index].cost {
                 continue;
             }
             steps += 1;
@@ -1008,8 +1066,10 @@ impl Graph {
             if step.index == goal {
                 return Some(self.way_back(s, goal, cluster));
             }
-            for &(_, (_, cost, _)) in last.iter().filter(|l| l.0 == step.index) {
-                s.reach(goal, step.cost + cost, step.index, None, 0.0);
+            if s.at_goal(step.index) {
+                for &(_, (_, cost, _)) in last.iter().filter(|l| l.0 == step.index) {
+                    s.reach(goal, step.cost + cost, step.index, None, 0.0);
+                }
             }
             for &(neighbour, distance) in &self.points[step.index].as_ref().unwrap().edges {
                 let point = self.points[neighbour].as_ref().unwrap();
@@ -1017,7 +1077,7 @@ impl Graph {
                 let mut cost = step.cost + distance * point.weight;
                 let mut via = None;
                 let mut at = point.position;
-                if point.edges.len() == 2 && !first.iter().chain(&last).any(|l| l.0 == neighbour) {
+                if point.edges.len() == 2 && !s.at_end(neighbour) {
                     let &(other, length) = point.edges.iter().find(|e| e.0 != step.index).unwrap();
                     let other_point = self.points[other].as_ref().unwrap();
                     next = other;
@@ -1025,7 +1085,10 @@ impl Graph {
                     via = Some(neighbour);
                     at = other_point.position;
                 }
-                s.reach(next, cost, step.index, via, left(at));
+                // (what's left is only worked out for a step that's taken)
+                if s.better(next, cost) {
+                    s.take(next, cost, step.index, via, left(at));
+                }
             }
         }
         None
@@ -1054,11 +1117,11 @@ impl Graph {
     /// The entrances on the way `between` found, from the start's to the goal's.
     fn way_back(&self, s: &Scratch, goal: usize, cluster: f32) -> Vec<Vector3> {
         let mut out = Vec::new();
-        let mut index = s.parents[goal].0;
+        let mut index = s.parent(goal).0;
         while index != FROM_START {
             let point = self.points[index].as_ref().unwrap();
             out.push(point.position);
-            let (parent, via) = s.parents[index];
+            let (parent, via) = s.parent(index);
             if let Some(via) = via {
                 // Most points passed through only carry a link's cost
                 // (HNav._link), halfway between two entrances. An entrance
