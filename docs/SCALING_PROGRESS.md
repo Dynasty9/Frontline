@@ -5339,3 +5339,111 @@ out the cells 34, placing the capsules 23, sending them 28, gathering who is
 near 6. Laying out the cells is mostly the walk over all 256 cells to number
 them; a layout that walks only the cells a capsule reaches is what is left to
 try for a battle on the move.
+
+## A squad out of contact stays out until something changes (28 December 2026)
+
+Every man's native upkeep needs to know whether his squad is in contact
+(`Squad.in_combat`), and the squad's row kept the answer for one tick only: so
+each squad was called back into script once a tick, about 90 calls a tick in
+the 480-man idle stress battle (`Object.call` from `ask_squad`, then
+`in_combat` and `_set_combat` with two property writes to the native row).
+
+Out of contact, the answer can't change with time alone: it turns only when
+word of an enemy comes in (`_report_at`), a shot is heard (`report_pos`) or the
+contacts change (`contacts_changed`, `_forget_now`), and each of those already
+clears the cache. So a squad out of contact now marks its answer as holding
+(`Squad.COMBAT_HOLDS`, infinity in `_combat_cache_t` and in the native row's
+`combat_t`), and neither its men's upkeep nor its own script asks again until
+one of those clears it. In contact the answer is still worked out once a tick,
+as it ages.
+
+Paired on a 2-core cloud machine (Godot 4.8 headless, native extension built
+with the installed stable cargo), `python3 tools/perf_ab.py --base origin/main
+--mode idle --rounds 6`:
+
+| | base | this | change |
+| --- | --- | --- | --- |
+| soldiers | 4.47 ±0.18 | 4.26 ±0.15 | −0.31 (−7%), faster in 5 of 6 |
+| tick total | 6.61 ±0.27 | 6.42 ±0.29 | −0.31 (−5%), faster in 5 of 6 |
+| tick p50 | 6.49 ±0.31 | 6.33 ±0.29 | −0.33 (−5%), faster in 4 of 6 |
+
+The battle is unchanged: the test port's fingerprints match `main` at every
+check of `attack` (seed 3), `tactics` (1), `breach` (2), `tank` (1),
+`bridge_ai` (1, 512 m) over 60 s and a full-map battle (seed 3) over 180 s.
+`tests/unit/squad_contacts.gd` now also asks without clearing the cache first,
+at each of its 400 steps, and checks the answer held across steps.
+
+## A man who can't throw his ready grenade keeps to his sector (28 December 2026)
+
+Each time a man thinks, `Soldier.nothing_on` tells `SoldierBrain.think` whether
+any reflex could come to anything; if none can he just keeps his place and his
+sector, and otherwise he goes through the whole round of them (grenades near
+him, shells, drones, hand to hand, scavenging, a breach, mortar, rockets,
+drone, grenade). A grenade ready in his hand counted as something on, though
+`SoldierSpecialWeapons.try_grenade` does nothing at all for a man holding his
+fire, on the move, pinned (suppression over 70), with no squad or in an
+ambush. In the 480-man idle stress battle that sent two thirds of all thinks
+(28,910 of 43,782 in 30 s) round the whole chain for nothing.
+
+Now `Soldier.may_throw_now` holds those conditions, `try_grenade` asks it
+first as before, and `nothing_on` counts a ready grenade only when it says
+yes. `native_carry.gd`'s check that a man with nothing on finds nothing now
+also varies fire discipline, suppression and ambush, and asks that some of the
+quiet men held a ready grenade.
+
+Paired on a 2-core cloud machine (Godot 4.8 headless, native extension built
+with the installed stable cargo), `python3 tools/perf_ab.py --base origin/main
+--mode idle --rounds 6`:
+
+| | base | this | change |
+| --- | --- | --- | --- |
+| soldiers | 2.96 ±0.06 | 2.82 ±0.07 | −0.18 (−6%), faster in 6 of 6 |
+| tick total | 4.25 ±0.12 | 4.17 ±0.12 | −0.14 (−3%), faster in 4 of 6 |
+| tick p50 | 4.23 ±0.14 | 4.14 ±0.14 | −0.13 (−3%), faster in 4 of 6 |
+
+The battle is unchanged: `tools/same_battle.py` finds every fingerprint the
+same as `main` in all nine of its battles (attack, breach, tank, tactics,
+trenches, stress, march, hills and the 240 s AI battle).
+
+Looked at and left (too small to measure): the squads told of a shooter as he
+gives himself away (`Squad.report_to` from `Combat.fire_bullet`), 0.11 ms a
+tick in the 480-man fight, with 0.05 ms more finding them; the native pocket
+check on route ends (`CellPockets.apart`), 8 us a call and well under one call
+a tick (the script profiler puts it far higher: its `Object.call` times are
+not to be trusted).
+
+## The shade's cells laid out from those a man reaches (28 December 2026)
+
+Each frame the shade on the ground (`UnitShade`) laid its capsules out into
+the grid by walking all 256 cells to number them and building all 64 of the
+shaders' cell entries, though a few dozen men near the camera reach a few
+dozen cells. It now notes each cell the first time a capsule reaches it, lays
+out only those, and writes only the cell entries that changed: those cells and
+last frame's (back to nought). Each cell's capsules still take one run of the
+arrays and a pixel reads only its own cell's, so the runs may lie in any
+order; when there are more capsules than the arrays hold, the cells are taken
+in their own order as before, so the same ones go without. What every cell
+holds is what the whole grid gives it. Test: `unit_shade.gd`
+(`test_the_cells_laid_out_from_those_reached_match_the_whole_grid`, through
+spread-out men, the same moved, and a crowd past what the arrays hold).
+
+Both ways in one battle, switched every 30 frames by a temporary switch, the
+shade's own time and its layout's (2-core cloud VM, 8 GB, Godot 4.8, dummy
+renderer under a virtual display, 1920x1080, Low, observers' auto-camera,
+`--aivai --preset=low --perf-at=20 --perf-ticks=1800`), us a frame, 450 frames
+each way a window:
+
+| Seed, window | Shade, whole grid | Shade, cells reached | Layout, whole grid | Layout, cells reached |
+| --- | --- | --- | --- | --- |
+| 3 | 105.2 | 87.6 | 37.5 | 16.1 |
+| 3, second run | 100.5 | 76.2 | 35.4 | 13.6 |
+| 3, second run, next window | 107.5 | 86.2 | 38.0 | 17.9 |
+| 5 | 101.4 | 72.0 | 34.1 | 12.9 |
+| 7 | 122.3 | 95.1 | 36.7 | 17.3 |
+| 11 | 91.5 | 72.9 | 33.8 | 14.1 |
+| 11, next window | 108.3 | 91.6 | 37.8 | 18.8 |
+
+Lower in all seven windows: about 0.02 ms a frame, the layout down to under
+half. Under 1% of a frame. Main-thread script time only: no GPU time or frame
+rate measured. What is left of the shade's frame in a battle on the move is
+placing the capsules and sending them to the materials.
