@@ -1496,6 +1496,7 @@ const VERTEX_MAP_USE := """
 """
 const VERTEX_MAP_GLOBALS := """global uniform sampler2D grass_light_a : filter_linear, repeat_disable;
 global uniform sampler2D grass_light_b : filter_linear, repeat_disable;
+global uniform sampler2D grass_light_c : filter_linear, repeat_disable;
 global uniform vec4 grass_light_rect;
 """
 const VERTEX_FRAGMENT := """probe_fill = probe_v_k;
