@@ -29,8 +29,12 @@ static var RINGS := _env_int("FL_GC_RINGS", 8)
 static var SIZE := _env_int("FL_GC_SIZE", 2048)  # texels across a ring
 static var TILE := _env_int("FL_GC_TILE", 256)  # texels across a tile baked at once
 static var READY_TILES := SIZE / TILE  # tiles across a ring, as the shader's ready map has them
-static var FIRST_SPACING := _env_float("FL_GC_SPACING", 0.02)  # m a texel, the nearest ring
-static var NEAR := _env_float("FL_GC_NEAR", 20.0)  # m: nearer than this the ground is worked out every frame
+## (1 cm a texel for the nearest ring, so ground down to 10 m from the eye
+## is sharp from the cache: at 2 cm and 20 m, a third of the ground in a close
+## view was worked out live, 1.4 ms of an M4 Pro's frame at Cinematic. The
+## coarsest ring still reaches past what a commander's height sees)
+static var FIRST_SPACING := _env_float("FL_GC_SPACING", 0.01)  # m a texel, the nearest ring
+static var NEAR := _env_float("FL_GC_NEAR", 10.0)  # m: nearer than this the ground is worked out every frame
 static var ONLY := OS.has_environment("FL_GC_ONLY")
 const PASSES := 4
 ## tiles baked a frame (FL_GC_TILES): each has viewports of its own, a pass
