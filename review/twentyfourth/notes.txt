@@ -43,7 +43,7 @@ SKY
 BATTLE
   BEFORE and LOOKS: the right-hand column meets head-on and jams. Hulls touch in a chain from (1040,250) to (1140,830) in picture 1 and are still in a knot at (1000-1290, 500-820) in picture 5.
   ROUND: the two right-hand columns pass side by side. Picture 1 shows it best: one lane at x 1030-1100, the other at x 1080-1120, no jam. By picture 3 the middle is clear, and in 4 and 5 the three Coalition vehicles stand in a row at the top, (710-1040, 70).
-  At 38 s in the log, BEFORE has 2 of 9 vehicles at the end of their routes and six bunched within about 15 m of the middle. ROUND has all 8 survivors at the end. Times a vehicle had to work itself free: 12 BEFORE, 3 ROUND.
+  At 38 s in the log, BEFORE has 2 of 9 vehicles at the end of their routes and the other seven still within 22 m of the middle. ROUND has all 8 survivors at the end. Times a vehicle had to work itself free: 12 BEFORE, 3 ROUND.
   Still tight in ROUND: the left-hand column. In pictures 0 and 1 an IFV, a T-72 and an M1 touch at (590-720, 350-600), and in 2 the T-72 is still up against the IFV at (590-650, 300-450). Both are wrecks at that spot from picture 4 on.
   Also in picture 1 an M1 and a Tigr pass very close at (1050-1100, 300).
 
