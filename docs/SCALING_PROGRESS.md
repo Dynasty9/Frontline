@@ -5477,3 +5477,40 @@ the renderer look dearer than they are: no GPU time or frame rate measured.
 Looked at in the same battle and left, ms a frame on main: the overlay's labels
 1.6 and speech 0.84 (`hud_overlay.gd`, changed by an open pull request), the
 order of battle 0.97, distant soldiers 0.7, the overlay's symbols 0.7.
+
+## The order of battle works out only the rows on screen (28 December 2026)
+
+Ten times a second the order of battle (`HudOrbat`) compares everything its
+rows show with what it drew last, and draws again if anything differs. That
+comparison worked out every listed squad's state (`Hud.squad_state`: its
+orders, its men's flags, its code in words) though the list scrolls under a
+window of about ten rows: an observer's list of both sides' squads in a
+500-man battle ran 2,474 px under a 322 px window, nine rows of it on screen.
+The list is now laid out once (`HudOrbat._layout`), for the comparison and the
+drawing alike, and a squad's state, its men's pips and a vehicle's health and
+code are asked only for rows on screen. Every unit's place in the list is still
+compared, so a squad joining or leaving it, or one changing between infantry
+and support, still draws the list again; a squad scrolled to is drawn as it is
+then. Test: `orbat_rows.gd` (the states worked out are the rows drawn, at five
+scrolls; a change out of sight draws nothing, one on screen does).
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, observer, `--scenario=stress --units=500
+--stress-mode=combat --seed=3 --preset=low --perf-at=5 --perf-ticks=900`), the
+list's own time (`roster drawing`), ms over the 900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| roster drawing | 1,049.0, 884.9, 925.6 | 415.9, 446.1, 426.9 |
+
+About 0.55 ms a frame less, lower in all three; it grows with the squads out of
+sight. Of main's time, the comparison was about 60% and the squads' states more than half
+of that. Main-thread script time only, on the stand-in renderer: no GPU time or
+frame rate measured.
+
+Looked at in the same battle and left, ms a frame on main: each man's own frame
+in a battle this computer runs (`soldiers`, about 9, in `soldier.gd` and
+`soldier_view_batch.gd`, changed by an open pull request), the overlay's
+symbols 0.8 to 1.7, speech 0.65 and labels 0.6 (`hud_overlay.gd`, changed by an
+open pull request), distant soldiers 0.7.

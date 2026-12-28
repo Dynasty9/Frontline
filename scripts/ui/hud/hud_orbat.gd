@@ -208,7 +208,10 @@ func _paint() -> void:
 
 ## Everything the list's drawing reads, in the order it's drawn: while this
 ## stays the same, so does the picture. (Anything new shown on a row goes in
-## here too.)
+## here too.) Every unit's place in the list is in it, but what a row says
+## only for the rows on screen: the list scrolls under a window of about ten
+## rows, and an observer's list holds both sides' squads, most of them out
+## of sight, whose state was worked out ten times a second for nothing.
 func _signature() -> Array:
 	var w := hud.world if hud else null
 	if w == null or w.input == null:
@@ -226,18 +229,29 @@ func _signature() -> Array:
 	sig.append_array([inp.sel_squads.duplicate(), inp.sel_vehicles.duplicate(), hud.focus_sid, hud.focus_veh])
 	if w.coop:
 		sig.append_array([w.coop.sel_sq.duplicate(), w.coop.sel_veh.duplicate()])
-	for sid: int in sqs:
-		var mem: Array = by_sid[sid]
-		var st: Dictionary = hud.squad_state(sid, mem)
-		_states[sid] = st
-		var lives := PackedInt32Array()
-		for s: Soldier in mem:
-			lives.append(s.life)
-		sig.append_array([sid, mem[0].team, inp.is_mine(mem[0]), MapSymbols.squad_symbol(mem), lives,
-			String(st.code), int(st.vet), bool(st.low_ammo), bool(st.pinned), bool(st.contact), int(st.get("mstate", 0))])
-	for v: Vehicle in vehs:
-		sig.append_array([v.eid, v.team, inp.is_mine(v), v.vkind, String(v.display_name()), v.health_frac(), v.flags,
-			Defs.flat(v.position - v._last_pos).length() > 0.02])
+	var top := HEAD_H
+	var bottom := size.y - 2.0
+	for line: Array in _layout(teams, sqs, vehs, by_sid):
+		var kind: int = line[0]
+		var shown := _visible_row(float(line[1]), ROW_H, top, bottom)
+		if kind == Line.SQUAD:
+			var sid: int = line[2]
+			var mem: Array = by_sid[sid]
+			sig.append_array([sid, mem[0].team, inp.is_mine(mem[0]), line[3]])
+			if not shown:
+				continue
+			var st: Dictionary = hud.squad_state(sid, mem)
+			_states[sid] = st
+			var lives := PackedInt32Array()
+			for s: Soldier in mem:
+				lives.append(s.life)
+			sig.append_array([lives, String(st.code), int(st.vet), bool(st.low_ammo), bool(st.pinned), bool(st.contact), int(st.get("mstate", 0))])
+		elif kind == Line.VEHICLE:
+			var v: Vehicle = line[2]
+			sig.append_array([v.eid, v.team, inp.is_mine(v), v.vkind])
+			if shown:
+				sig.append_array([String(v.display_name()), v.health_frac(), v.flags,
+					Defs.flat(v.position - v._last_pos).length() > 0.02])
 	return sig
 
 
@@ -257,14 +271,82 @@ func _draw_content() -> void:
 	if not open:
 		return
 	# body (scrolling, clipped)
-	var y := HEAD_H + 2.0 - _scroll
 	var top := HEAD_H
 	var bottom := size.y - 2.0
-	for t: int in teams:
-		y = _team_rows(y, t, teams.size() > 1, sqs, vehs, by_sid, top, bottom)
-	_content_h = y + _scroll + 4.0
+	for line: Array in _layout(teams, sqs, vehs, by_sid):
+		var y: float = line[1]
+		match int(line[0]):
+			Line.TEAM:
+				_team_header(y, int(line[2]), top, bottom)
+			Line.SECTION:
+				_add_section(y, line[4], line[5], by_sid)
+				_section(y, String(line[2]), top, bottom, int(line[3]))
+			Line.SQUAD:
+				_squad_row(y, int(line[2]), by_sid[line[2]], top, bottom)
+			Line.VEHICLE:
+				_vehicle_row(y, line[2], top, bottom)
+	_content_h = _layout_end + _scroll + 4.0
 	if _content_h > size.y:
 		_scroll_bar()
+
+
+## What a line of the list is (_layout).
+enum Line { TEAM, SECTION, SQUAD, VEHICLE }
+
+## Where the last layout's lines end, scrolled (_layout).
+var _layout_end := 0.0
+
+
+## The list's lines in the order they're drawn, each where it goes as the list
+## is scrolled now: [Line.TEAM, y, team], [Line.SECTION, y, label, count,
+## squad ids, vehicles], [Line.SQUAD, y, sid, symbol] or [Line.VEHICLE, y,
+## vehicle]. Each side: infantry squads, support teams, then its vehicles by
+## where they fight. Both the comparison and the drawing go by it, so they
+## agree on which rows are on screen.
+func _layout(teams: Array, sqs: Array, vehs: Array, by_sid: Dictionary) -> Array:
+	var lines := []
+	var y := HEAD_H + 2.0 - _scroll
+	for t: int in teams:
+		var mine_sqs := []
+		var support := []
+		var syms := {}
+		for sid: int in sqs:
+			var mem: Array = by_sid[sid]
+			if mem[0].team != t:
+				continue
+			var sym: Array = MapSymbols.squad_symbol(mem)
+			syms[sid] = sym
+			if String(sym[1]) != "" or mem.size() <= 2:
+				support.append(sid)
+			else:
+				mine_sqs.append(sid)
+		var by_dom := {"land": [], "air": [], "sea": []}
+		for v: Vehicle in vehs:
+			if v.team == t:
+				(by_dom[domain_of(String(v.vkind))] as Array).append(v)
+		if teams.size() > 1:
+			lines.append([Line.TEAM, y, t])
+			y += SEC_H
+		for group: Array in [["Infantry", mine_sqs], ["Support", support]]:
+			var sids: Array = group[1]
+			if sids.is_empty():
+				continue
+			lines.append([Line.SECTION, y, String(group[0]), sids.size(), sids, []])
+			y += SEC_H
+			for sid: int in sids:
+				lines.append([Line.SQUAD, y, sid, syms[sid]])
+				y += ROW_H
+		for dom: Array in DOMAINS:
+			var dv: Array = by_dom[dom[0]]
+			if dv.is_empty():
+				continue
+			lines.append([Line.SECTION, y, String(dom[1]), dv.size(), [], dv])
+			y += SEC_H
+			for v: Vehicle in dv:
+				lines.append([Line.VEHICLE, y, v])
+				y += ROW_H
+	_layout_end = y
+	return lines
 
 
 ## The sides' soldiers in squads, by squad id.
@@ -318,47 +400,6 @@ func _draw_head(count: int) -> void:
 		UiKit.key(_paper, Vector2(W - ew - 6.0 - kw, 4.0), ok.to_upper(), false, 10)
 		ew += kw + 6.0
 	UiKit.rule(_paper, Vector2(x + 8.0, 11.5), Vector2(W - ew - 8.0, 11.5))
-
-
-## One side's rows: infantry squads, support teams, then its vehicles by
-## where they fight. Returns the y under them.
-func _team_rows(y: float, t: int, header: bool, sqs: Array, vehs: Array, by_sid: Dictionary, top: float, bottom: float) -> float:
-	var mine_sqs := []
-	var support := []
-	for sid: int in sqs:
-		var mem: Array = by_sid[sid]
-		if mem[0].team != t:
-			continue
-		var sym: Array = MapSymbols.squad_symbol(mem)
-		if String(sym[1]) != "" or mem.size() <= 2:
-			support.append(sid)
-		else:
-			mine_sqs.append(sid)
-	var by_dom := {"land": [], "air": [], "sea": []}
-	for v: Vehicle in vehs:
-		if v.team == t:
-			(by_dom[domain_of(String(v.vkind))] as Array).append(v)
-	if header:
-		y = _team_header(y, t, top, bottom)
-	if not mine_sqs.is_empty():
-		_add_section(y, mine_sqs, [], by_sid)
-		y = _section(y, "Infantry", top, bottom, mine_sqs.size())
-		for sid: int in mine_sqs:
-			y = _squad_row(y, int(sid), by_sid[sid], top, bottom)
-	if not support.is_empty():
-		_add_section(y, support, [], by_sid)
-		y = _section(y, "Support", top, bottom, support.size())
-		for sid: int in support:
-			y = _squad_row(y, int(sid), by_sid[sid], top, bottom)
-	for dom: Array in DOMAINS:
-		var dv: Array = by_dom[dom[0]]
-		if dv.is_empty():
-			continue
-		_add_section(y, [], dv, by_sid)
-		y = _section(y, String(dom[1]), top, bottom, dv.size())
-		for v: Vehicle in dv:
-			y = _vehicle_row(y, v, top, bottom)
-	return y
 
 
 ## The scroll bar: a hairline at the edge.
