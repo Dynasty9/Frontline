@@ -431,7 +431,8 @@ def spoken_here(src, banks, listener):
         if "<" not in take["words"] and "|" not in take["words"]:
             clip, _ = librosa.load(path, sr=RATE)
             clip = listener.only(voice, key, trim(clip), take["words"])
-            banks.setdefault(voice, {})[key] = [trim(whispered(clip) if "whisper" in take["how"] else clip)]
+            clip = trim(whispered(clip) if "whisper" in take["how"] else clip)
+            banks.setdefault(voice, {})[key.removeprefix("#set:")] = [clip]  # (a "#set:" of one is that one)
             continue
         known = path.with_suffix(".json")
         if not known.exists() or known.stat().st_mtime < path.stat().st_mtime:
