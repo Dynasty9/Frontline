@@ -1,6 +1,10 @@
-A bright hit near the middle of the view tinted the dark smoke and soot beside it navy blue, and what lay on its other side red. The lens glow there now keeps the colour of the flash.
+| Before | After |
+| --- | --- |
+| ![Before: A tank hit near the middle of the view: the soot above the flash turned navy blue; now it stays black.](https://raw.githubusercontent.com/Dynasty9/Frontline/b6ddc0c3f03d0c3175c813372dbccdfb83385d0f/changelog/unreleased/no-blue-beside-hits/before.jpg) | ![After: A tank hit near the middle of the view: the soot above the flash turned navy blue; now it stays black.](https://raw.githubusercontent.com/Dynasty9/Frontline/b6ddc0c3f03d0c3175c813372dbccdfb83385d0f/changelog/unreleased/no-blue-beside-hits/after.jpg) |
 
-Before and after pictures from the game at Cinematic are still to be taken.
+*A tank hit near the middle of the view: the soot above the flash turned navy blue; now it stays black.*
+
+A bright hit near the middle of the view tinted the dark smoke and soot beside it navy blue, and what lay on its other side red. The lens glow there now keeps the colour of the flash.
 
 ## What was wrong
 
@@ -14,3 +18,4 @@ The split grows with the distance from the middle of the lens and is nothing at 
 
 - A flash drawn through the game's own lens pass at the place and strength of the hit that showed it. Just above the flash the colour was (126, 143, 103) before, a teal wedge, and is (166, 144, 104) now, the warm colour of the flash.
 - The cinematic lighting test passes. There is no new automated test, as the tests run without a graphics card.
+- Filmed on the Mac: the soot beside the hit is navy blue before and black after, at the same moment of the same battle.
