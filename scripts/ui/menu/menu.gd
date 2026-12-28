@@ -697,13 +697,16 @@ func _build_mission_panel() -> void:
 		var card := _choice_row(String(m.title), op, Defs.TEAM_COLORS[int(m.side)], "%d MIN" % int(m.mins))
 		card.tooltip_text = "%s  \u00b7  %s" % [Defs.TEAM_NAMES[int(m.side)], String(m.blurb)]
 		var key: String = m.key
-		card.pressed.connect(func() -> void: _pick_mission(key); Speech.brief(key, true))
+		card.pressed.connect(func() -> void: _pick_mission(key))
 		v.add_child(card)
 		_ms_cards[key] = card
 	# the chosen mission's briefing: prose under a rule, then its facts
 	v.add_child(UiKit.spacer(14))
 	v.add_child(UiKit.header("Briefing"))
 	v.add_child(UiKit.spacer(10))
+	# (and read aloud, for whichever row is picked)
+	for key: String in _ms_cards:
+		(_ms_cards[key] as Button).pressed.connect(Speech.brief.bind(key, true))
 	# (in a scroll, so a long briefing, or one picked while the panel shows,
 	# scrolls rather than stretching the panel)
 	var bsc := ScrollContainer.new()
