@@ -5477,3 +5477,39 @@ the renderer look dearer than they are: no GPU time or frame rate measured.
 Looked at in the same battle and left, ms a frame on main: the overlay's labels
 1.6 and speech 0.84 (`hud_overlay.gd`, changed by an open pull request), the
 order of battle 0.97, distant soldiers 0.7, the overlay's symbols 0.7.
+
+## The host builds a base put up in battle in slices, as a client does (28 December 2026)
+
+In an AI battle drawn on the host (`--aivai`, and any battle a player hosts),
+the worst ticks of the opening were each commander's first building: 37 to
+42 ms at 3.2 s (Coalition's barracks) and 22 to 38 ms at 4.2 s (Rebels').
+Timing the steps put it all in `Structure.on_spawned`, which on a host with a
+screen built the model whole that tick (`set_view_active(true)`). A client
+already leaves a side's base works and plain field works to `StructureView`,
+which builds them a slice a frame and fades them in; the host was kept out of
+that (`can_slice_model` refused any `srv` piece). Headless runs never showed
+it: a host without a screen builds no model.
+
+Now a side's piece placed once the battle is on (`world.loaded`, `team >= 0`,
+the kinds `can_slice_model` already allows) is left view-inactive on the host
+too (`Structure._sliced_on_host`) and `StructureView` builds it in slices.
+Nothing the battle does reads a model, so play is unchanged (determinism test
+passes); only the drawing waits a few frames.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8, dummy renderer under xvfb, native
+extension built with the installed cargo, against main at 4d3bb43.
+`--rendering-driver dummy --resolution 640x360 -- --aivai --map-size=1024
+--seed=3 --hitch-log=... --hitch-ms=30 --perf-at=0 --perf-ticks=540
+--quit-after=20`, three runs each:
+
+| | tick at 3.20 s | tick at 4.20 s | worst tick (ms) |
+| --- | --- | --- | --- |
+| main | 38.6, 42.3, 37.2 | 38.3, 24.6, 22.6 | 38.6, 42.3, 37.2 |
+| this | under 12 | under 12 | 25.0, 19.8, 24.2 |
+
+The frames of those ticks were 61 to 68 ms and 48 to 77 ms on main; with the
+change no frame at either is over 30 ms. Whole-battle counts of frames over
+33 ms vary more between runs on this machine than this moves them. The worst
+tick left in the opening is `rules + fog` at 4.03 s (20 to 25 ms, likely the
+first supply truck's spawn in `Rules._trucks`, whose model the host also
+builds whole): the next one to look at.
