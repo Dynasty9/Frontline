@@ -114,3 +114,30 @@ func test_a_driver_too_close_behind_drops_back() -> void:
 	v.position = -fwd * (ahead._hull_size().z + 2.5)
 	near(v.driver.traffic_limit(fwd, 10.0, others), 5.4, 0.01, "at its gap it keeps station")
 	_clear_up(w)
+
+
+## Two that meet head-on draw aside, each to his right, while there's still
+## room: turning only once they were nose to nose, both stopped dead and the
+## columns behind them ran up.
+func test_two_meeting_head_on_pass_without_stopping() -> void:
+	var w := _world()
+	var south := Defs.dir_of(0.0)
+	var pair: Array[Vehicle] = [_tank(w, -south * 26.0), _tank(w, south * 26.0, PI)]
+	var roads: Array[PackedVector3Array] = [PackedVector3Array([south * 28.0]), PackedVector3Array([-south * 28.0])]
+	var met := 0
+	var slowest := INF
+	for tick in 330:
+		w.sim_ticks += 1
+		for k in 2:
+			var v := pair[k]
+			var from := v.position
+			var yaw := v.rotation.y
+			v.driver.follow(roads[k], 0, 1.0 / 30.0, 6.0)
+			v.hull.settle(from, yaw, true)
+			met += int(v.hull.met != null)
+		if tick > 60 and pair[0].position.dot(south) < 12.0:
+			slowest = minf(slowest, minf(pair[0].speed, pair[1].speed))
+	assert(pair[0].position.dot(south) > 12.0 and pair[1].position.dot(south) < -12.0, "both get by (%.1f, %.1f)" % [pair[0].position.dot(south), pair[1].position.dot(south)])
+	assert(met == 0, "without their hulls meeting (%d ticks)" % met)
+	assert(slowest > 2.0, "or either having to stop (%.1f m/s)" % slowest)
+	_clear_up(w)
