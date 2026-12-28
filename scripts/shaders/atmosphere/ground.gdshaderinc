@@ -10,9 +10,14 @@ varying float rock_damp;
 // out, baked once into rings round the camera, each a layer of three texture
 // arrays at twice the last one's spacing, laid out by world position and
 // wrapping round (a clipmap), so as the camera moves only the strip it moves
-// onto is baked again. Steep faces, the water's edges and anything nearer
-// than ground_cache_near are worked out every frame as before.
-const float GROUND_CACHE_STEEP = 0.7;
+// onto is baked again. The water's edges and anything nearer than
+// ground_cache_near are worked out every frame as before.
+// Steep faces are kept too (any slope under this, rise over run): a cliff's
+// texels are stretched down its face, but the ring is picked by the pixel's
+// footprint over the map, which a steep face shrinks the same way, so a
+// finer ring serves it. (Left live, at 0.7, the cliffs at a commander's height
+// were a quarter of the ground and 5 ms of an M4 Pro's frame at Cinematic.)
+const float GROUND_CACHE_STEEP = 9.0;
 #ifdef GROUND_BAKE
 // where the camera was as the tile was baked (GroundCache keeps tiles baked
 // from a camera near where it is now): the fades with distance below
@@ -1601,7 +1606,7 @@ void fragment() {
 			g_col = col;
 			// (the cache keeps only what moves with nothing but the ground itself:
 			// not where the surf runs, the banks the water's edge draws on by the
-			// centimetre, nor steep faces, which a map seen from above stretches)
+			// centimetre)
 			g_keep = wm.b <= 0.0 && wm.g <= 0.0 && wm.a <= 0.0 && slope < GROUND_CACHE_STEEP && !outside;
 		}
 #endif
