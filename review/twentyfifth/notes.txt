@@ -1,0 +1,23 @@
+Round 25. BEFORE = 4d3bb432d, AFTER = 5391b40d6. Cinematic, 1728x1080, seed 3, no HUD.
+The native library was rebuilt and the project imported after each switch.
+Runs differ slightly in dust, flame and timing, so pairs match in place and moment, not puff for puff.
+
+FIRE
+--preset=cinematic --seed=3 --nohud --scenario=modern_armour --mood=day --focus=-18,-1 --zoom=30 --shot-at=16 --shots=60 --shot-every=0.15 --quit-after=28
+Best pair: frames 3 and 4 (compare-fire-2to5.jpg, top row BEFORE, bottom row AFTER, frames 2 3 4 5).
+BEFORE: smoke above the bright hit is navy blue, with a teal wedge beside the hit.
+AFTER: the same smoke is black/brown and the wedge is dark grey. No navy or teal in frames 3 and 4.
+Frame 5 AFTER has a flat light-blue figure on the wreck. It looks like the see-through unit outline, not smoke.
+
+SOLDIERS
+benchmark_scaling.py does not accept cinematic and saves one picture, so the game was run directly with its arguments plus --shots:
+--novsync --set=fps_cap:0 --scenario=stress --units=480 --map-size=2048 --preset=cinematic --vehicles=20 --stress-mode=combat --seed=3 --team=-1 --nohud --local-server --focus=0,0 --zoom=25 --shot-at=0 --shots=40 --shot-every=0.5 --quit-after=45
+AFTER ran about five pictures behind BEFORE, judged by the tank positions. Pair by moment, not by number.
+Best pair: BEFORE 26 with AFTER 31. Also BEFORE 20-24 with AFTER 25-30.
+BEFORE: the man by the rock right of centre is a plain blue-grey figure with no uniform detail, in frames 20, 22, 24, 26.
+AFTER: the man at the same place has an olive uniform and dark gear. No plain grey man seen near the middle.
+compare-soldiers.jpg: top row BEFORE 20 22 24 26, middle AFTER 24-27, bottom AFTER 28-31.
+Worth a look: in AFTER 24-29 that man is sprawled, feet up. A dive or a wrong pose, not established. BEFORE he stands.
+Saving pictures slows the game to a few FPS with LAG notes on screen, which probably makes the grey fault last longer than in play.
+A second view (--focus=0,26 --shots=24 --quit-after=30) was not a useful test: the near men are fully drawn in both.
+There, a grey man lying at the left edge is still grey in AFTER (frames 9, 13, 18). Not next to the middle of the camera.
