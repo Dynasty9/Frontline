@@ -1,0 +1,83 @@
+extends "res://scripts/main.gd"
+## Buildings up close in a battle: every shot below, a picture of each in --pictures=FOLDER.
+const YAW := 5.59
+# name: [what, degrees it's turned, camera height, distance, aim (across, height, in front of the building's middle), lens]
+const SHOTS := {
+	"bunker-door": ["bunker", 345.0, 1.75, 4.4, Vector3(-1.0, 1.55, 2.8), 42.0],
+	"bunker-slits": ["bunker", 160.0, 1.9, 4.8, Vector3(-0.7, 1.75, -2.9), 42.0],
+	"house-window": ["house", 155.0, 1.75, 3.7, Vector3(-3.0, 1.45, -3.8), 42.0],
+	"house-door": ["house", 160.0, 1.75, 5.2, Vector3(-1.2, 1.35, -3.8), 42.0],
+}
+var _names: Array = SHOTS.keys()
+var _at := -1
+var _wait := 0
+var _stood: Node3D
+var _own: Camera3D
+
+func _process(dt: float) -> void:
+	super._process(dt)
+	if world == null or not world.is_node_ready() or world.client_loading() or world.cam == null:
+		return
+	if _at < 0:
+		_next()
+		return
+	if _at >= _names.size():
+		return
+	_frame(SHOTS[_names[_at]])
+	_wait -= 1
+	if _wait > 0:
+		return
+	var path := String(args["pictures"]).path_join(String(_names[_at]) + "-" + String(args["when"]) + ".png")
+	get_viewport().get_texture().get_image().save_png(path)
+	print("SHOT ", path)
+	_next()
+
+func _next() -> void:
+	if _stood:
+		_stood.queue_free()
+	_at += 1
+	if _at >= _names.size():
+		get_tree().quit()
+		return
+	_wait = int(args.get("settle", 90))
+	var shot: Array = SHOTS[_names[_at]]
+	var model: Node3D
+	if shot[0] == "bunker":
+		model = Structure.preview_model("bunker", 0, 0, Vector3.ZERO, false, 5)
+	else:
+		var stage: Variant = load("res://tools/showcase/building-surfaces.gd").new()
+		model = stage._house(9.0, 7.6, 16, false)
+		stage.free()
+	model.position = Vector3(-20, 0, -10)
+	model.position.y = world.ground_y(model.position)
+	model.rotation.y = deg_to_rad(float(shot[1]))
+	world.add_child(model)
+	_stood = model
+
+func _frame(shot: Array) -> void:
+	world.cam.focus(Vector3(-20, 0, -10))
+	world.focused = true
+	if world.director:
+		world.director.active = false
+	world.cam.yaw = YAW
+	var game_cam := get_viewport().get_camera_3d()
+	if _own == null:
+		_own = Camera3D.new()
+		var lens := game_cam.attributes.duplicate() as CameraAttributes if game_cam.attributes else null
+		if lens is CameraAttributesPractical:
+			(lens as CameraAttributesPractical).dof_blur_far_enabled = false
+			(lens as CameraAttributesPractical).dof_blur_near_enabled = false
+		_own.attributes = lens
+		_own.environment = game_cam.environment
+		_own.compositor = game_cam.compositor
+		_own.cull_mask = game_cam.cull_mask
+		_own.near = 0.1
+		_own.far = game_cam.far
+		world.add_child(_own)
+	var aim: Vector3 = _stood.global_transform * (shot[4] as Vector3)
+	var from := aim + Basis(Vector3.UP, YAW) * Vector3(0, 0, float(shot[3]))
+	from.y = world.ground_y(from) + float(shot[2])
+	_own.fov = float(shot[5])
+	_own.make_current()
+	_own.global_position = from
+	_own.look_at(aim)
