@@ -1,0 +1,25 @@
+{
+  "entry": "changelog/unreleased/trench-bank-edges.md",
+  "summary": "The earth banks along the trenches thin out and run flat into the ground instead of ending in torn edges with holes in them.",
+  "medium": "still",
+  "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
+  "stage": "python tools/launch.py film --res 1600x900 -- --mission=trench_assault --seed=21 --nohud --focus=0,60 --zoom=9 --pitch=-30 --cam-yaw=20 --shot-at=8",
+  "rationale": "The same stretch of trench from close above, where the banks' outer edges show best.",
+  "source_ref": "before: main at 96ba946; after: dines/trench-bank-edges at 9797a26",
+  "sources": [
+    {
+      "file": "changelog/unreleased/trench-bank-edges/banks-before.jpg",
+      "sha256": "f80ac739feb2d54a1ce98f2832f49f3e160b5361334ee8bf9abecdd242897a27",
+      "caption": "Before: the banks end in torn flaps with holes in them."
+    },
+    {
+      "file": "changelog/unreleased/trench-bank-edges/banks-after.jpg",
+      "sha256": "4b59a257def5100c86b81c98d24d655c046a95aa765886616547b8400737c4f0",
+      "caption": "After: the banks slope down into the ground."
+    }
+  ],
+  "output": null,
+  "limitations": [
+    "In a few places a faint line still shows where the bank's soil meets the mud."
+  ]
+}

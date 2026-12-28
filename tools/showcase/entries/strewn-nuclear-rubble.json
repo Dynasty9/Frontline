@@ -12,7 +12,7 @@
     },
     {
       "file": "changelog/unreleased/strewn-nuclear-rubble/after.jpg",
-      "sha256": "a0469316f1d94ccd81c2c3038dcedb83340af85871bdd1306263373010b26280"
+      "sha256": "9238383771d9a072cd141d8cadb9b82578ba43b0874842ad2a4e71fb833d4c3e"
     }
   ],
   "output": null,
@@ -22,6 +22,6 @@
     "view": "--preset=cinematic --seed=3 --nohud --scenario=nuke --mood=day --focus=0,-40 --zoom=120 --shot-at=20 --shots=2 --shot-every=1",
     "crop": "920x517 cut enlarged to 1600x900, before and after alike",
     "before": "728441a9a",
-    "after": "bab3b1050"
+    "after": "82041fc2a"
   }
 }

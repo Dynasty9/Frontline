@@ -1,0 +1,27 @@
+{
+  "entry": "changelog/unreleased/no-blue-beside-hits.md",
+  "summary": "A bright hit near the middle of the view tinted the dark smoke and soot beside it navy blue, and what lay on its other side red. The lens glow there now keeps the colour of the flash.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+), seed 3, the same camera and moment of the armour battle by day, before and after",
+  "rationale": "The fault is a colour in a single moment, so one still each shows it plainly.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/no-blue-beside-hits/before.jpg",
+      "sha256": "a0fcd62abd5a68a685cb80696f4c25e17b5b9dde1e3460be3f9b30caf0023a1e"
+    },
+    {
+      "file": "changelog/unreleased/no-blue-beside-hits/after.jpg",
+      "sha256": "ff4307dff35ec5695dec9a346ddabea5a910d6cd640d2011e2f2a9efb7758a3c"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "--preset=cinematic --seed=3 --nohud --scenario=modern_armour --mood=day --focus=-18,-1 --zoom=30 --shot-at=16 --shots=60 --shot-every=0.15",
+    "crop": "400x225 cut enlarged to 1600x900, before and after alike",
+    "before": "4d3bb432d",
+    "after": "5391b40d6"
+  }
+}
