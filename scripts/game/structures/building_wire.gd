@@ -102,6 +102,7 @@ static func barbed_wire(v: PackedVector3Array, n: PackedVector3Array, pts: Packe
 	var line := resample(pts, 0.025)
 	twisted(v, n, line, 0.0011, 0.075, 0.0017)
 	var run := every * rng.randf()
+	var made := 0
 	for i in range(1, line.size()):
 		var seg := line[i] - line[i - 1]
 		run += seg.length()
@@ -109,6 +110,9 @@ static func barbed_wire(v: PackedVector3Array, n: PackedVector3Array, pts: Packe
 			continue
 		run -= every
 		barb(v, n, line[i], seg.normalized(), 0.017, rng)
+		made += 1
+		if (made & 3) == 0:
+			Mats.breathe()  # (see strand)
 
 
 ## The same line every `step` metres along it (so a twist or a barb spacing
@@ -217,10 +221,17 @@ static func topping(k: BuildingKit, length: float, y: float, lean := 1.0, strand
 
 ## A wire along `pts`: a thin three-sided tube, its frame carried along so it
 ## doesn't twist. (The concertina in WorksModels is wound from the same.)
+##
+## A model built in slices hands back every few dozen points (Mats.breathe:
+## SlicedBuild). A new length of barbed wire, its two twisted wires and a barb
+## every few centimetres, was 4 ms between two parts, and a bay of rusty
+## fence asks for several, so a street-furniture slice given 2 ms ran to 9.
 static func strand(v: PackedVector3Array, n: PackedVector3Array, pts: PackedVector3Array, r: float) -> void:
 	var up := Vector3.UP
 	var last: Array = []
 	for i in pts.size():
+		if (i & 31) == 31:
+			Mats.breathe()
 		var t := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
 		var side := t.cross(up)
 		if side.length_squared() < 1e-6:
@@ -248,12 +259,16 @@ static func strand(v: PackedVector3Array, n: PackedVector3Array, pts: PackedVect
 ## sharpened wire (razor tape's blades read the same from any distance).
 static func barbs(v: PackedVector3Array, n: PackedVector3Array, pts: PackedVector3Array, every: float, size: float, rng: RandomNumberGenerator) -> void:
 	var run := 0.0
+	var made := 0
 	for i in range(1, pts.size()):
 		var seg := pts[i] - pts[i - 1]
 		run += seg.length()
 		if run < every:
 			continue
 		run = 0.0
+		made += 1
+		if (made & 15) == 0:
+			Mats.breathe()  # (see strand)
 		var t := seg.normalized()
 		var s := t.cross(Vector3.UP if absf(t.y) < 0.9 else Vector3.RIGHT).normalized()
 		var u := s.cross(t)
