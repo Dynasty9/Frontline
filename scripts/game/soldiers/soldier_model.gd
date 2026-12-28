@@ -119,6 +119,8 @@ const TORSO := [[-0.03, 0.152, 0.098, 0.1], [0.1, 0.156, 0.104, 0.1], [0.22, 0.1
 const THIGH := [[0.03, 0.094, 0.094, 0.1], [-0.1, 0.1, 0.106, 0.1], [-0.26, 0.086, 0.09, 0.084], [-0.4, 0.07, 0.072, 0.07], [-0.47, 0.064, 0.066, 0.064]]
 const SHIN := [[0.02, 0.067, 0.068, 0.068], [-0.1, 0.066, 0.064, 0.078], [-0.22, 0.056, 0.056, 0.06], [-0.3, 0.054, 0.054, 0.056]]
 const UPPER_ARM := [[0.0, 0.07, 0.07, 0.068], [-0.08, 0.068, 0.073, 0.066], [-0.18, 0.06, 0.063, 0.058], [-0.3, 0.05, 0.05, 0.05]]
+## How far the middle of the character's jacket sleeve is from his arm bone.
+const SLEEVE_MIDDLE := Vector3(0.006, 0, -0.012)
 const FOREARM := [[0.02, 0.05, 0.05, 0.05], [-0.05, 0.057, 0.055, 0.054], [-0.15, 0.047, 0.046, 0.046], [-0.205, 0.04, 0.04, 0.04]]
 ## the head: a squared jaw set forward, cheekbones, a high brow
 const HEAD := [[0.012, 0.03, 0.022, 0.03, -0.058], [0.035, 0.06, 0.05, 0.06, -0.035], [0.07, 0.078, 0.082, 0.078, -0.012],
@@ -252,13 +254,11 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 		if medic or _kit_only:
 			medical_band = _joint(arm_l, Vector3.ZERO)
 			sleeve = medical_band
-		# (pulled in at its hems, and loose enough to go round the character's
-		# jacket sleeve, which hangs a little behind his bone)
-		var at := Vector3(0.006, 0, -0.012) if _kit_only else Vector3.ZERO
+		# (pulled in at its hems)
 		var rings := [_at(UPPER_ARM, -0.108, 0.009), _at(UPPER_ARM, -0.122, 0.014), _at(UPPER_ARM, -0.15, 0.011), _at(UPPER_ARM, -0.17, 0.015), _at(UPPER_ARM, -0.184, 0.009)]
-		_p(sleeve, BodyMesh.loft(rings, 14), "suit", Color(0.72, 0.7, 0.64), at)
+		_p(sleeve, BodyMesh.loft(rings, 14), "suit", Color(0.72, 0.7, 0.64))
 		for bar: Vector3 in [Vector3(0.012, 0.05, 0.016), Vector3(0.012, 0.016, 0.05)]:
-			_p(sleeve, Res.box(bar), "plain", Color(0.55, 0.09, 0.07), at + Vector3(-0.073, -0.146, 0))
+			_p(sleeve, Res.box(bar), "plain", Color(0.55, 0.09, 0.07), Vector3(-0.073, -0.146, 0))
 
 	var dark := Color(0.1, 0.1, 0.1)
 	var steel := Color(0.15, 0.15, 0.15)
@@ -479,7 +479,7 @@ func _make_whole() -> void:
 		var shoulder: Vector3 = skinned.target_rest[skinned.bones["LeftArm"]].origin
 		var elbow: Vector3 = skinned.target_rest[skinned.bones["LeftForeArm"]].origin
 		var sleeve_axis := Basis(Quaternion(Vector3.DOWN, shoulder.direction_to(elbow)))
-		medical_band.global_transform = skinned.global_transform * Transform3D(sleeve_axis, shoulder)
+		medical_band.global_transform = skinned.global_transform * Transform3D(sleeve_axis, shoulder + sleeve_axis * SLEEVE_MIDDLE)
 		_attach_kit(medical_band, "LeftArm")
 	if role_prop:
 		skinned_muzzle = Basis(Vector3.UP, PI) * muzzle_local + skinned.prop_at
