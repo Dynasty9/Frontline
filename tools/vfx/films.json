@@ -5,5 +5,10 @@
 	"fuel": {"first": 7, "crop": [0.07, 0.102, 0.86], "ground": 0.962, "screen": "cyan"},
 	"water": {"first": 1, "crop": [0.06, 0.055, 0.86], "ground": 0.915, "screen": "green"},
 	"over": {"earth": true, "even": 0.88, "burns": 4, "first": 6, "crop": [0.0, 0.0, 1.0], "screen": "cyan"},
-	"fan": {"earth": true, "even": 0.8, "burns": 5, "first": 16, "crop": [0.05, 0.008, 0.9], "ground": 0.908}
+	"fan": {"earth": true, "even": 0.8, "burns": 5, "first": 16, "crop": [0.05, 0.008, 0.9], "ground": 0.908},
+	"air": {"first": 2, "crop": [0.12, 0.12, 0.76], "screen": "cyan"},
+	"plate": {"first": 3, "crop": [0.05, 0.05, 0.9], "screen": "cyan"},
+	"jet": {"first": 10, "last": 112, "crop": [0.0, 0.0, 1.0], "ground": 0.997, "screen": "cyan", "roof": 0.3, "glow": 0.75},
+	"burn": {"loop": true, "first": 52, "crop": [0.0, 0.0, 1.0], "ground": 0.997},
+	"dust": {"earth": true, "even": 0.6, "level": false, "burns": 0, "first": 2, "last": 128, "crop": [0.0, 0.205, 1.0, 0.4], "ground": 0.603, "screen": "cyan", "soft": 0.14, "roof": 0.08}
 }

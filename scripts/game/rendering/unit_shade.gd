@@ -78,12 +78,40 @@ var _cells := PackedVector4Array()
 var _at := PackedVector4Array()
 var _size := PackedVector4Array()
 var _was_empty := false
+## What the materials were last sent: the grid, and whether the capsule arrays
+## have changed since (_dirty) or the materials were gathered again and must
+## have everything (_resend). Each array set hands the renderer a copy and
+## marks the ground's material for it to bring up to date before the frame, so
+## a frame that changes nothing sends nothing.
+var _sent_grid := Vector4(INF, INF, INF, INF)
+var _dirty := true
+var _resend := true
 ## Scratch (sized once): every capsule found this frame, and the cells it reaches.
 var _u_at := PackedVector4Array()
 var _u_size := PackedVector4Array()
 var _u_box := PackedInt32Array()
+## Last frame's capsules, as _place_capsules left them, and how many the
+## shaders held: a frame whose capsules are all as they were (men standing,
+## the camera at rest) lays out the very same cells, so it keeps them. Swapped
+## with the _u_ arrays rather than copied, so nothing is allocated.
+var _last_at := PackedVector4Array()
+var _last_size := PackedVector4Array()
+var _last_box := PackedInt32Array()
+var _last_n := -1
+var _last_total := 0
+## Per cell: how many capsules it holds (nought for every cell between frames,
+## as _fill_cells leaves it), where its run starts, and what _cells holds for
+## it (first * 256 + how many; nought for a cell nobody reaches).
 var _count := PackedInt32Array()
 var _fill := PackedInt32Array()
+var _vals := PackedInt32Array()
+## The cells some capsule reaches this frame, in the order first reached, and
+## last frame's (their entries in _cells go back to nought): a battle has a few
+## dozen men near the camera, reaching a few dozen of the 256 cells, so the
+## layout walks those rather than the whole grid.
+var _touched := PackedInt32Array()
+var _was := PackedInt32Array()
+var _n_was := 0
 ## How many capsules the shaders were given last frame (tests read it).
 var shown := 0
 ## FL_DEBUG_UNIT_SHADE_COST=1: what it costs a frame, every 300 frames.
@@ -102,8 +130,14 @@ func _init() -> void:
 	_u_at.resize(MAX)
 	_u_size.resize(MAX)
 	_u_box.resize(MAX * 4)
+	_last_at.resize(MAX)
+	_last_size.resize(MAX)
+	_last_box.resize(MAX * 4)
 	_count.resize(GRID * GRID)
 	_fill.resize(GRID * GRID)
+	_vals.resize(GRID * GRID)
+	_touched.resize(GRID * GRID)
+	_was.resize(GRID * GRID)
 
 
 ## The materials that draw shade: the ground's, the roads', and (while the
@@ -112,6 +146,7 @@ func _init() -> void:
 ## are built.
 func _materials(streets: bool) -> void:
 	_mats.clear()
+	_resend = true
 	if world.atmo:
 		for m: Variant in [world.atmo.ground_mat, world.atmo.road_mat]:
 			if m:
@@ -167,12 +202,24 @@ func _view_tick(dt: float) -> void:
 		return
 	_was_empty = n == 0
 	var grid := Vector4(origin.x, origin.y, 1.0 / CELL, STRENGTH * debug_scale if n > 0 else 0.0)
+	var send_grid := _resend or grid != _sent_grid
+	var send_arrays := n > 0 and (_resend or _dirty)
+	if not send_grid and not send_arrays:
+		return
 	for m in _mats:
-		m.set_shader_parameter(&"unit_shade_grid", grid)
-		if n > 0:
+		if send_grid:
+			m.set_shader_parameter(&"unit_shade_grid", grid)
+		if send_arrays:
 			m.set_shader_parameter(&"unit_shade_cells", _cells)
 			m.set_shader_parameter(&"unit_shade_at", _at)
 			m.set_shader_parameter(&"unit_shade_size", _size)
+	_sent_grid = grid
+	if send_arrays:
+		_dirty = false
+	# (with nothing to show only the grid goes, its darkness nought: the
+	# arrays wait for the next frame that has someone in them)
+	if n > 0:
+		_resend = false
 
 
 ## Where the camera looks on the ground, and AHEAD beyond it (the far half
@@ -254,8 +301,22 @@ func _ground(p: Vector3) -> float:
 ## shaders hold (a capsule in two cells counting twice).
 func _capsules(origin: Vector2) -> int:
 	var n := _place_capsules(origin)
+	if n == _last_n and _u_at == _last_at and _u_size == _last_size and _u_box == _last_box:
+		return _last_total
 	var total := _lay_out_cells(n)
 	_fill_cells(n)
+	_dirty = true
+	_last_n = n
+	_last_total = total
+	var at := _last_at
+	_last_at = _u_at
+	_u_at = at
+	var size := _last_size
+	_last_size = _u_size
+	_u_size = size
+	var box := _last_box
+	_last_box = _u_box
+	_u_box = box
 	return total
 
 
@@ -309,23 +370,52 @@ func _place_capsules(origin: Vector2) -> int:
 ## Each cell's room in the shaders' arrays (_count, _fill, _cells) for `n`
 ## capsules. Returns how many the shaders hold.
 func _lay_out_cells(n: int) -> int:
-	# count each cell's capsules, then lay them out cell by cell
-	_count.fill(0)
+	# count each cell's capsules, noting each cell the first time one reaches it
+	var reached := 0
+	var entries := 0
 	for i in n:
 		for z in range(_u_box[i * 4 + 2], _u_box[i * 4 + 3] + 1):
 			for x in range(_u_box[i * 4], _u_box[i * 4 + 1] + 1):
-				_count[z * GRID + x] += 1
+				var c := z * GRID + x
+				if _count[c] == 0:
+					_touched[reached] = c
+					reached += 1
+				_count[c] += 1
+				entries += 1
+	# Each cell's capsules take one run of the arrays, and a pixel reads only its
+	# own cell's, so the runs can lie in any order. Only when there are more than
+	# the arrays hold does the order say which go without: then it is the cells'
+	# own order, the first cells first, as it always was.
+	var order := _touched
+	if entries > MAX:
+		order = _touched.slice(0, reached)
+		order.sort()
+	for j in _n_was:
+		_vals[_was[j]] = 0
 	var total := 0
-	for c in GRID * GRID:
-		var k := mini(_count[c], PER_CELL)
-		k = mini(k, MAX - total)
+	for j in reached:
+		var c := order[j]
+		var k := mini(mini(_count[c], PER_CELL), MAX - total)
 		_count[c] = k
 		_fill[c] = total
+		_vals[c] = total * 256 + k
 		total += k
-	for c in GRID * GRID / 4:
-		var q := c * 4
-		_cells[c] = Vector4(_fill[q] * 256 + _count[q], _fill[q + 1] * 256 + _count[q + 1], _fill[q + 2] * 256 + _count[q + 2], _fill[q + 3] * 256 + _count[q + 3])
+	# the cells' entries that changed: last frame's cells (now nought) and this frame's
+	for j in _n_was:
+		_put_cells(_was[j] >> 2)
+	for j in reached:
+		_put_cells(_touched[j] >> 2)
+	var was := _was
+	_was = _touched
+	_touched = was
+	_n_was = reached
 	return total
+
+
+## The four cells' entries starting at cell q * 4 into the shaders' array.
+func _put_cells(q: int) -> void:
+	var c := q * 4
+	_cells[q] = Vector4(_vals[c], _vals[c + 1], _vals[c + 2], _vals[c + 3])
 
 
 ## The `n` capsules into their cells' room in the shaders' arrays.

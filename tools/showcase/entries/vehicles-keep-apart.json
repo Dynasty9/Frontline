@@ -1,10 +1,27 @@
 {
   "entry": "changelog/unreleased/vehicles-keep-apart.md",
   "summary": "Vehicles keep their distance, stop against another hull or slide along its side.",
-  "medium": "text",
-  "stage": "Text draft. Before and after pictures still to come.",
-  "rationale": "No verified footage is attached yet. Planned Cinematic pair of the armour battle, with tanks meeting head to head.",
-  "source_ref": "3f057c66b",
-  "sources": [],
-  "output": null
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+) of the modern_armour scenario by day, seed 3, the same camera and moment before and after",
+  "rationale": "The fault is how one still view looks, so the same view before and after shows it at a glance.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/vehicles-keep-apart/before.jpg",
+      "sha256": "453dbebf2857d6aa7b8f4f4bba63f0e43a9c54b173e2815a4a8a814dcde15939"
+    },
+    {
+      "file": "changelog/unreleased/vehicles-keep-apart/after.jpg",
+      "sha256": "3fe4aad64739e8856bf876cc97cc4677397cff16d0e63f13b360d7c49fc6bbf9"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1728x1080, Apple M4 Pro",
+    "view": "--preset=cinematic --seed=3 --nohud --scenario=modern_armour --mood=day --focus=14,-60 --zoom=45 --shot-at=7 --shots=8 --shot-every=0.5",
+    "crop": "800x450 cut enlarged to 1600x900, before and after alike",
+    "before": "728441a9a",
+    "after": "bab3b1050"
+  }
 }

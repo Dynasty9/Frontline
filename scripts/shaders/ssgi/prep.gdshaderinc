@@ -56,8 +56,13 @@ void main() {
 		// it lit the gun barrel it hung in front of. Fires and flashes still
 		// throw their light, through the lights they bring, off the walls and
 		// ground those light)
+#ifndef PREP_ONETAP
 		sum += clean(P.opt.w > 0.5 ? texelFetch(opaque_tex, f, 0).rgb : texelFetch(color_tex, f, 0).rgb);
+#endif
 	}
+#ifdef PREP_ONETAP
+	sum = 4.0 * clean(P.opt.w > 0.5 ? texelFetch(opaque_tex, best, 0).rgb : texelFetch(color_tex, best, 0).rgb);
+#endif
 	if (bd <= 1e-7) {
 		imageStore(gbuf_img, h, vec4(0.0, 0.0, 0.0, 0.0));  // the sky: nothing to light, nothing to bounce
 		imageStore(rad_img, h, vec4(0.0));
@@ -80,6 +85,7 @@ void main() {
 	vec3 lv = normalize(transpose(mat3(C.cam)) * P.sun.xyz);
 	if (dot(n, lv) > 0.0 && P.sun.y > 0.0) {
 		sunvis = 1.0;
+#ifndef PREP_NOSUN
 		vec3 from = v + n * (0.05 - v.z * 0.002);
 		float jit = ign(vec2(h) + vec2(31.0, 7.0), P.misc.x);
 		// (steps close enough not to step over a wall's thickness near the
@@ -123,12 +129,14 @@ void main() {
 				}
 			}
 		}
+#endif
 	}
 	// light bounces more than once: a wall lit by the sunlit street lights
 	// the floor beside it in turn. Last frame's bounce light, found again
 	// through last frame's camera, is added to what each surface sends out,
 	// so every frame carries the light one bounce further (it converges in a
 	// few frames, each bounce weaker by the surface's colour)
+#ifndef PREP_NOBOUNCE
 	if (C.info.x > 0.5) {
 		vec4 world = C.cam * vec4(v, 1.0);
 		vec4 was = C.prev_vp * world;
@@ -147,6 +155,7 @@ void main() {
 			c += ra * again * P.opt.x * mix(1.0, SUNLIT, sunny);
 		}
 	}
+#endif
 	// (fires and muzzle flashes are far brighter than any wall: kept in
 	// bounds so a single hot pixel can't light the street)
 	vec3 r = min(c, vec3(8.0));
