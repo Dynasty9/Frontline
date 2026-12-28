@@ -12,6 +12,11 @@ const RES := 4  # mask texels per metre
 static var N := MapDims.SIZE * RES
 const HALF_W := 0.72  # half the trench width (m)
 const FLOOR_Y := -1.2
+## Shovelled earth slumps round, never to an edge: how far up the heap is, part
+## of the way in from the lip to its crest, and from the crest out to its toe.
+const SPOIL_INNER := Vector2(0.5, 0.76)
+const SPOIL_OUTER := Vector2(0.4, 0.68)
+const SPOIL_ACROSS: Array[float] = [0.0, 0.25, 0.5, 0.7, 1.0]  # what the shader reads of where on the heap it is
 const TILE := 16  # (16: _raster_into shifts by 4)
 
 var world: World
@@ -961,9 +966,7 @@ func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
 	if m < 2:
 		return
 	var closed := _key(pts[0]) == _key(pts[m - 1])
-	var lip := []
-	var crest := []
-	var toe := []
+	var rings: Array[Array] = [[], [], [], [], []]  # from the lip over the crest to the toe
 	for i in m:
 		var a: Vector3 = ins[clampi(i - 1, 0, ins.size() - 1)]
 		var b: Vector3 = ins[clampi(i, 0, ins.size() - 1)]
@@ -981,18 +984,23 @@ func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
 		var variation := _spoil_variation(p)
 		reach *= (0.4 + 0.6 * depth / 1.2) * variation
 		var h := _spoil_crest(p, reach) * depth / 1.2
-		lip.append(p + Vector3.UP * rim_height(p, depth))
-		crest.append(p + o * minf(0.65, reach * (0.36 + 0.12 * variation)) + Vector3(0, maxf(0.1 * depth / 1.2, h), 0))
-		var outer := p + o * reach
-		outer.y = world.terrain.landform.height(outer) - 0.025
-		toe.append(outer)
-	var lip_normals: Array[Vector3] = []
-	var crest_normals: Array[Vector3] = []
-	var toe_normals: Array[Vector3] = []
-	for i in m:
-		lip_normals.append(_berm_normal(lip, i, crest[i] - lip[i], closed))
-		crest_normals.append(_berm_normal(crest, i, toe[i] - lip[i], closed))
-		toe_normals.append(_berm_normal(toe, i, toe[i] - crest[i], closed))
+		var lip := p + Vector3.UP * rim_height(p, depth)
+		var crest := p + o * minf(0.65, reach * (0.36 + 0.12 * variation)) + Vector3(0, maxf(0.1 * depth / 1.2, h), 0)
+		var toe := p + o * reach
+		toe.y = world.terrain.landform.height(toe) - 0.025
+		var inner := lip.lerp(crest, SPOIL_INNER.x)
+		inner.y = lerpf(lip.y, crest.y, SPOIL_INNER.y)
+		var outer := crest.lerp(toe, SPOIL_OUTER.x)
+		outer.y = lerpf(toe.y, crest.y, SPOIL_OUTER.y)
+		var section := [lip, inner, crest, outer, toe]
+		for r in rings.size():
+			rings[r].append(section[r])
+	var normals: Array[Array] = [[], [], [], [], []]
+	for r in rings.size():
+		var before: Array = rings[maxi(0, r - 1)]
+		var after: Array = rings[mini(rings.size() - 1, r + 1)]
+		for i in m:
+			normals[r].append(_berm_normal(rings[r], i, after[i] - before[i], closed))
 	for i in m - 1:
 		var inward: Vector3 = ins[clampi(i, 0, ins.size() - 1)]
 		var a := i
@@ -1000,11 +1008,11 @@ func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
 		if ((pts[b] as Vector3) - (pts[a] as Vector3)).cross(Vector3.UP).dot(inward) > 0.0:
 			a = i + 1
 			b = i
-		for v: Variant in [[lip[a], lip_normals[a], 0.0], [lip[b], lip_normals[b], 0.0], [crest[b], crest_normals[b], 0.5], [lip[a], lip_normals[a], 0.0], [crest[b], crest_normals[b], 0.5], [crest[a], crest_normals[a], 0.5],
-				[crest[a], crest_normals[a], 0.5], [crest[b], crest_normals[b], 0.5], [toe[b], toe_normals[b], 1.0], [crest[a], crest_normals[a], 0.5], [toe[b], toe_normals[b], 1.0], [toe[a], toe_normals[a], 1.0]]:
-			bst.set_normal(v[1])
-			bst.set_uv(Vector2(v[2], 0))
-			bst.add_vertex(v[0])
+		for r in rings.size() - 1:
+			for corner: Vector2i in [Vector2i(r, a), Vector2i(r, b), Vector2i(r + 1, b), Vector2i(r, a), Vector2i(r + 1, b), Vector2i(r + 1, a)]:
+				bst.set_normal(normals[corner.x][corner.y])
+				bst.set_uv(Vector2(SPOIL_ACROSS[corner.x], 0))
+				bst.add_vertex(rings[corner.x][corner.y])
 
 
 ## How wide the spoil lies at a point of the cut's edge, against its full reach.
@@ -1014,7 +1022,7 @@ static func _spoil_variation(edge: Vector3) -> float:
 
 ## How high its crest stands there, beside a trench dug to its full depth.
 static func _spoil_crest(edge: Vector3, reach: float) -> float:
-	return (0.31 + 0.16 * sin(edge.x * 1.7 + edge.z * 0.71) + 0.07 * sin(edge.z * 5.3)) * clampf(reach / 1.2, 0.0, 1.0)
+	return (0.31 + 0.12 * sin(edge.x * 1.7 + edge.z * 0.71) + 0.03 * sin(edge.z * 5.3)) * clampf(reach / 1.2, 0.0, 1.0)
 
 
 ## The height of the spoil over the ground `out` metres back from the cut's
@@ -1026,8 +1034,16 @@ static func spoil_height(edge: Vector3, out: float) -> float:
 	var crest := minf(0.65, reach * (0.36 + 0.12 * variation))
 	var top := maxf(0.1, _spoil_crest(edge, reach))
 	if out < crest:
-		return lerpf(rim_height(edge, 1.2), top, clampf(out / crest, 0.0, 1.0))
-	return top * clampf(1.0 - (out - crest) / (reach - crest), 0.0, 1.0)
+		return lerpf(rim_height(edge, 1.2), top, _through(SPOIL_INNER, clampf(out / crest, 0.0, 1.0)))
+	return top * _through(SPOIL_OUTER, clampf((out - crest) / (reach - crest), 0.0, 1.0), 1.0, 0.0)
+
+
+## The height `t` of the way along a slope that runs straight from `from` to
+## `knee` and on to `to`.
+static func _through(knee: Vector2, t: float, from := 0.0, to := 1.0) -> float:
+	if t < knee.x:
+		return lerpf(from, knee.y, t / knee.x)
+	return lerpf(knee.y, to, (t - knee.x) / (1.0 - knee.x))
 
 
 ## Light follows the actual mound and hillside, with one smooth crest at each join.

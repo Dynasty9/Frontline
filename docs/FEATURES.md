@@ -783,6 +783,8 @@ two minutes, a FOB taking damage (with the key that jumps there).
   moving one way while he aims another turns his hips and legs towards where he's going and his shoulders
   back to the target. Kicking, lying on a grenade, cooking one (grenade in hand), breathing at rest, a
   knee-buckle before the fall, three ways to lie dead.
+- Equipment (`soldier_gear.gd`): every soldier near the camera is dressed by side and job from one set of modelled
+  heads, helmets, hats, vests, rigs, packs and pouches; what he wears changes only how he looks.
 - Kit: Coalition soldiers wear combat uniforms printed in a tonal slate camouflage under plate carriers,
   camouflage-covered helmets with goggles (or a field cap behind the line), radio headsets and knee pads, and
   carry carbines with optics; Rebels wear balaclavas, berets, field caps and mismatched field jackets and trousers
