@@ -5536,3 +5536,27 @@ the men's dots 235, the fighting 148 (of which the walk over the men 136, the
 rings 11), the camera's box and compass 59, objectives and structures 23. The
 dots' walk over every man (visibility, life, selection, side, place, a
 parachute) is the next of it.
+
+## The minimap's men laid out from their rows (28 December 2026)
+
+The minimap's men's layer (`HudMinimap._draw_units`) still went over every man
+in script to lay out his two squares: his node's visibility, his life, whether
+he's picked out, his side, his place and whether he's under a canopy, several
+trips into the engine a man. Every man's squares are now laid out in one native
+call (`SoldierBody.minimap_dots`) from his row, which now also keeps whether he's
+picked out (`Entity.selected`, mirrored as `life` is), in the army's order;
+only the parachutists' canopies are drawn in script, between the batches as
+before. Its sums are taken in the precision the script took them. Test:
+`minimap_dots.gd` (400 men of every kind on a turned map: every corner and
+colour the script's, to the bit).
+
+Both ways in turn, three rounds each, the same battle and machine as the
+fighting's entry above (the men's own frame native in both), the minimap's
+own time (`minimap drawing`), ms over 900 frames:
+
+| | dots in script | dots native |
+| --- | --- | --- |
+| minimap drawing | 300, 330, 381 | 181, 178, 197 |
+
+Lower in all three: about 0.15 ms a frame with 500 men. Main-thread script
+time only, on the stand-in renderer: no GPU time or frame rate measured.
