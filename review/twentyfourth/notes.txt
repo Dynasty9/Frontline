@@ -1,11 +1,12 @@
 Twenty-fourth render check: blue smoke, lens glow, nuclear rubble, sky, columns meeting head-on. 28 Dec 2026, Mac (M4 Pro, 48 GB, macOS 26.2), Godot 4.8 stable, Metal.
 
 BEFORE is 34a99b9d3ffb8a9d71bf3cd1f824c825a5ee2454. LOOKS is 82041fc2a4bd1a28d6b41ef7284d7c004232c785, with the native library of BEFORE (same native source).
-ROUND is d3478f33340ac002398d802a2392fead0199e2bb, with its own library: battle only, not filmed yet when this was first written.
+ROUND is d3478f33340ac002398d802a2392fead0199e2bb, with its own native library: battle only.
 Pictures are 1728x1080, JPEG quality 90. NAME-before_N pairs with NAME-looks_N. Positions are pixels (x,y) in the full picture.
 fire (60 frames) and night (46 frames) were rendered in full in both halves; only the useful frames are kept here.
 
 IN SHORT
+  Columns             jam head-on in BEFORE and LOOKS, pass each other in ROUND. Best pair: battle 1.
   Blue in the flame   fixed. Best pair: fire 30, then 23 and 26.
   Blue on the hull    NOT fixed: smoke in front of a hull turns navy round a bright hit, fire 3 and 4, both halves.
   Four spots at a hit clear in BEFORE battle_1. None seen in LOOKS, but no LOOKS picture caught the same flash.
@@ -41,6 +42,10 @@ SKY
 
 BATTLE
   BEFORE and LOOKS: the right-hand column meets head-on and jams. Hulls touch in a chain from (1040,250) to (1140,830) in picture 1 and are still in a knot at (1000-1290, 500-820) in picture 5.
+  ROUND: the two right-hand columns pass side by side. Picture 1 shows it best: one lane at x 1030-1100, the other at x 1080-1120, no jam. By picture 3 the middle is clear, and in 4 and 5 the three Coalition vehicles stand in a row at the top, (710-1040, 70).
+  At 38 s in the log, BEFORE has 2 of 9 vehicles at the end of their routes and six bunched within about 15 m of the middle. ROUND has all 8 survivors at the end. Times a vehicle had to work itself free: 12 BEFORE, 3 ROUND.
+  Still tight in ROUND: the left-hand column. In pictures 0 and 1 an IFV, a T-72 and an M1 touch at (590-720, 350-600), and in 2 the T-72 is still up against the IFV at (590-650, 300-450). Both are wrecks at that spot from picture 4 on.
+  Also in picture 1 an M1 and a Tigr pass very close at (1050-1100, 300).
 
 ALSO SEEN
   sky: the far road up the hill behind the base at (865,400-500) is missing in all BEFORE pictures and there in all LOOKS pictures. No commit between them touches roads. Cause not known.
@@ -49,7 +54,7 @@ ALSO SEEN
   nuke_0: the dark red haze at the top is a block with upright, fairly soft edges near x=590 and x=1080, not a round cloud.
 
 FPS shown in the picture (other jobs shared the machine, and saving pictures quickly lowers it)
-  battle  BEFORE 28 27 27 27 26 27    LOOKS 27 28 28 26 26 27
+  battle  BEFORE 28 27 27 27 26 27    LOOKS 27 28 28 26 26 27    ROUND 27 30 23 29 28 28
   night   BEFORE 38    LOOKS 37  (first frames; later ones drop to 1-3 in both from saving pictures)
   nuke    LOOKS 17
   No measurable cost from the lens blur change.
