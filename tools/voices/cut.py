@@ -347,7 +347,7 @@ def spoken_here(src, banks):
 
 
 def carry_over(banks, wanted):
-    """Adds to the banks what the game's files have and these don't, and says which (they're finished sound)."""
+    """Adds to the banks what the game's files have and these don't, and says which (they only need their level set)."""
     done = set()
     if not (OUT / "voices.json").exists():
         return done
@@ -378,12 +378,9 @@ def write(banks, script, done):
             entry = []
             whole = [c for c in clips if c is not None]
             how = script.get(voice, {}).get(key, ["", ""])[1]
-            if (voice, key) in done:
-                level = np.concatenate(whole)
-            else:
-                if len(whole) == 1 and "shout" in how:
-                    whole = clips = [pushed(hurry(whole[0]))]
-                level = even(np.concatenate(whole), loudness(voice, key, how))
+            if (voice, key) not in done and len(whole) == 1 and "shout" in how:
+                whole = clips = [pushed(hurry(whole[0]))]
+            level = even(np.concatenate(whole), loudness(voice, key, how))
             for c in clips:
                 if c is None:
                     entry.append(tokens.pop(0))
