@@ -264,6 +264,12 @@ func _mm(mesh: Mesh, xf: Array, cd: Array, tm: TerrainMap) -> MultiMeshInstance3
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = material
+	# (the scanned stone's mesh is two metres across and each is laid at a
+	# fraction of that, but the renderer reckons how far off a lighter version
+	# is in the mesh's own metres and knows nothing of a copy's scale: told the
+	# biggest stone's size, the square steps down, in the picture and in the
+	# sun's shadow, at the distance a stone that size should; SandbagWalls)
+	mi.lod_bias = widest if widest > 0.0 else 1.0
 	mi.visibility_range_end = VIS
 	mi.visibility_range_end_margin = 30.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF

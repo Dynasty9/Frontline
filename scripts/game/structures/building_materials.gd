@@ -9,6 +9,9 @@ extends RefCounted
 ## ridge and the eaves. Components ask here, so a material learned once is
 ## learned by every building that uses it.
 ##
+## A material with "trim_sheet" set has its cast sills, lintels, bands and steps
+## drawn from the trim sheet (TrimSheet): worn edges on plain boxes.
+##
 ## Batched scenery (house walls, garden walls) must keep to surfaces that are
 ## not in local space (see StructureView._build_draw_batch): every surface
 ## named below for walls, openings and trims is a world-space one.
@@ -18,7 +21,7 @@ const PROFILES := {
 	"plaster": {"surface": "plaster", "color": Color(0.72, 0.66, 0.55), "finish": "render",
 		"trim": "plaster", "sill": "plaster", "head": "plaster", "base": "plaster", "base_tone": -0.3, "cap": "plaster"},
 	"brick": {"surface": "brick", "color": Color(0.42, 0.27, 0.22), "finish": "brick",
-		"trim": "concrete", "sill": "concrete", "head": "concrete", "base": "brick", "base_tone": -0.35, "cap": "concrete",
+		"trim": "concrete", "sill": "concrete", "head": "concrete", "base": "brick", "base_tone": -0.35, "cap": "concrete", "trim_sheet": true,
 		"trim_color": Color(0.53, 0.52, 0.49)},
 	"stone": {"surface": "stone", "color": Color(0.56, 0.53, 0.48), "finish": "stone",
 		"trim": "stone", "sill": "stone", "head": "stone", "base": "stone", "base_tone": -0.18, "cap": "stone"},

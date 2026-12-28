@@ -21,9 +21,9 @@ static func rethrow_target(s: Soldier, g: Projectile) -> Vector3:
 
 
 static func try_grenade(s: Soldier) -> bool:
-	if s.frags <= 0 or s.world.time < s.grenade_cd or s.suppression > 70.0 or s.squad == null or s.squad.ambush or not s.may_fire():
-		return false
-	if s.is_moving():
+	# (nothing_on counts on these being all that stands between a ready
+	# grenade and the look for somewhere to throw it)
+	if s.frags <= 0 or s.world.time < s.grenade_cd or not s.may_throw_now():
 		return false
 	s.grenade_cd = s.world.time + 2.5
 	var best: Soldier = null

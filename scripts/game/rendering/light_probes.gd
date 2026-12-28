@@ -1474,6 +1474,31 @@ const VERTEX_USE := """
 		probe_v_t = probe_canopy(probe_vk.x, probe_vleaf);
 	}
 """
+## (CloudShadow.PROBES_MAP) The same term read off GrassLight's maps where
+## they reach, the probes themselves beyond (VERTEX_USE's body).
+const VERTEX_MAP_USE := """
+	probe_v_k = 1.0;
+	probe_v_e = vec3(0.0);
+	probe_v_t = vec3(1.0);
+	vec2 probe_guv = ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - grass_light_rect.xy) / max(grass_light_rect.z, 1.0);
+	bool probe_mapped = grass_light_rect.w > 0.5 && all(greaterThan(probe_guv, vec2(0.002))) && all(lessThan(probe_guv, vec2(0.998)));
+#ifdef PROBE_V_SKIP
+	if (probe_mapped && !(PROBE_V_SKIP)) {
+#else
+	if (probe_mapped) {
+#endif
+		vec4 probe_ga = textureLod(grass_light_a, probe_guv, 0.0);
+		vec4 probe_gb = textureLod(grass_light_b, probe_guv, 0.0);
+		probe_v_k = probe_ga.r;
+		probe_v_e = vec3(probe_ga.g, probe_ga.b, probe_gb.g);
+		probe_v_t = mix(vec3(1.0), PROBE_CANOPY, probe_gb.r);
+	} else
+"""
+const VERTEX_MAP_GLOBALS := """global uniform sampler2D grass_light_a : filter_linear, repeat_disable;
+global uniform sampler2D grass_light_b : filter_linear, repeat_disable;
+global uniform sampler2D grass_light_c : filter_linear, repeat_disable;
+global uniform vec4 grass_light_rect;
+"""
 const VERTEX_FRAGMENT := """probe_fill = probe_v_k;
 	probe_room = 0.0;
 	ALBEDO *= probe_v_t;
@@ -1486,9 +1511,11 @@ static func _pixel() -> String:
 	return PIXEL.replace("__LOCAL__", "%.2f" % LOCAL_STRENGTH).replace("__OCC_HEIGHT__", "%.2f" % OCC_HEIGHT)
 
 
-static func inject_vertex(src: String) -> String:
+static func inject_vertex(src: String, mapped := false) -> String:
 	_ensure_globals()
-	var out := src.replace("// CLOUD_SHADOW", _pixel() + """varying float probe_v_k;
+	if mapped:
+		GrassLight._ensure_globals()
+	var out := src.replace("// CLOUD_SHADOW", _pixel() + (VERTEX_MAP_GLOBALS if mapped else "") + """varying float probe_v_k;
 varying vec3 probe_v_e;
 varying vec3 probe_v_t;
 // CLOUD_SHADOW""")
@@ -1506,7 +1533,12 @@ varying vec3 probe_v_t;
 			if depth == 0:
 				break
 		i += 1
-	out = out.substr(0, i) + VERTEX_USE + out.substr(i)
+	var use := VERTEX_USE
+	if mapped:
+		# (the map where it reaches, else the probes as before: VERTEX_USE's
+		# own resets run again, harmlessly, ahead of its body)
+		use = VERTEX_MAP_USE + "\t{" + VERTEX_USE + "\t}\n"
+	out = out.substr(0, i) + use + out.substr(i)
 	return out.replace("// CLOUD_FRAGMENT ", VERTEX_FRAGMENT + "	// CLOUD_FRAGMENT ")
 
 

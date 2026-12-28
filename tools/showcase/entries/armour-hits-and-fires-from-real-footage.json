@@ -1,0 +1,23 @@
+{
+  "entry": "changelog/unreleased/armour-hits-and-fires-from-real-footage.md",
+  "summary": "Rounds flash white against armour and fling out burning metal, a tank's ammunition roars out of its hatch as a tower of flame, shells burst overhead in ragged black stars, walls come down in a rolling bank of dust, and wrecks and spilt fuel burn with real flames.",
+  "medium": "motion",
+  "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
+  "stage": "python3 tools/launch.py film --engine=--write-movie --engine=--fixed-fps --engine=30 -- --scenario=burn --play --seed=3 --nohud --set=edge_pan:false \"--cam-path=0,-3,-13,31,-9,-0.2;7,2,-15,24,-8,0.0;14,6,-18,28,-10,0.25\" --quit-after=14.5, at 28ce7d346; 0.8 to 14 s of one take, 1600x900 at 30 fps, VP9 crf 40",
+  "rationale": "Fire, a jet of burning ammunition and a vehicle charring as it burns are all movement, so a clip shows what stills can't. It was filmed on the Mac test machine at Cinematic.",
+  "source_ref": "dines/project-thread-riuhgu",
+  "limitations": [
+    "Hits on armour, airbursts and falling walls up close are not in this take; the pull request has stills of them."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/armour-hits-and-fires-from-real-footage/clip-poster.jpg",
+      "sha256": "ec5c7a1ab0475509cf055967e6647f8175ca033d8b37f45a83194ba325b0982e"
+    },
+    {
+      "file": "changelog/unreleased/armour-hits-and-fires-from-real-footage/clip.webm",
+      "sha256": "4b7b0f4c8c0cedefeebc1c298333d18ed4e172c741c44a4ebb7fb7df7b67fa82"
+    }
+  ],
+  "output": null
+}
