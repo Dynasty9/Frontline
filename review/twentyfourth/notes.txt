@@ -1,0 +1,65 @@
+Twenty-fourth render check: blue smoke, lens glow, nuclear rubble, sky, columns meeting head-on. 28 Dec 2026, Mac (M4 Pro, 48 GB, macOS 26.2), Godot 4.8 stable, Metal.
+
+BEFORE is 34a99b9d3ffb8a9d71bf3cd1f824c825a5ee2454. LOOKS is 82041fc2a4bd1a28d6b41ef7284d7c004232c785, with the native library of BEFORE (same native source).
+ROUND is d3478f33340ac002398d802a2392fead0199e2bb, with its own library: battle only, not filmed yet when this was first written.
+Pictures are 1728x1080, JPEG quality 90. NAME-before_N pairs with NAME-looks_N. Positions are pixels (x,y) in the full picture.
+fire (60 frames) and night (46 frames) were rendered in full in both halves; only the useful frames are kept here.
+
+IN SHORT
+  Blue in the flame   fixed. Best pair: fire 30, then 23 and 26.
+  Blue on the hull    NOT fixed: smoke in front of a hull turns navy round a bright hit, fire 3 and 4, both halves.
+  Four spots at a hit clear in BEFORE battle_1. None seen in LOOKS, but no LOOKS picture caught the same flash.
+  Night glow          stripes before, smooth after. Best pair: night 17.
+  Rubble              rounded, uneven outlines, no square slabs.
+  Sky                 the fault did not reproduce. Right in every picture of both halves.
+  Errors              no SCRIPT ERROR or SHADER ERROR in any log.
+
+FIRE
+  BEFORE frames 21, 22, 23, 26, 27, 30, 31 and 32 have bright blue and teal puffs in the flame at about (840-940, 100-250). Counted in the 300x260 box at (780,20): 352 to 1050 clearly blue pixels in each of those frames, most in frame 30.
+  LOOKS has 0 such pixels in all 60 frames. The puffs are plain dark grey and the flame shows through their thin parts.
+  The effects are not the same shape in both runs (dust and flames differ), so the pairs match in time and place, not puff for puff.
+  Still wrong in LOOKS: fire_3 and fire_4, dark smoke over the hull turns navy blue at (867,565) next to a bright hit, with a hard teal wedge at (884,607). The same in BEFORE. In fire_2, without the hit, the same smoke is plain dark grey. Cause not known.
+
+HIT
+  BEFORE battle_1 at (1110,780): a bright hit with four soft orange squares about 12 pixels apart round it, and the level streak.
+  LOOKS battle_1 has no flash there at that moment, so this is not a true pair. The bright hits that LOOKS did catch are single round glows: battle_2 (1093,810), fire_1 (1012,410), fire_3 (870,625).
+  In fire_1 and battle_2 BEFORE has orange lobes at the edge of the glow, LOOKS does not.
+
+NIGHT
+  BEFORE frames 9, 17 and 24 have vertical stripes, red, yellow and green by turns, about 40 to 60 pixels wide, in the glow above the launcher at (620-1100, 0-200). LOOKS is one smooth glow.
+  The launch fell a frame apart: the strongest glow is frame 9 in BEFORE and frame 8 in LOOKS. Frame 17 is the same moment in both.
+  The stripes are faint at normal brightness and plain when the picture is brightened.
+  The glow reads as brighter in LOOKS frame 8 than in any BEFORE frame; that is an earlier moment of the flash.
+
+NUKE (LOOKS only, compared with nuke-after in review/twentythird)
+  The heaps have rounded, uneven outlines with stones round the edge: (150,820), (395,410), (1375,660), (1465,670), (678,1032). The flat square slabs of the last round are gone.
+  At this height some heaps read as a pale disc with a ring of stones and a flat middle, plainest at (678,1032).
+
+SKY
+  No flat grey and no dark band at the horizon in the 8 pictures of either half.
+  BEFORE was also tried once with the setup of review/gear/shoot.sh (its camera scene, scenario attack, minimized window, four directions with much sky). The sky was right in all four. So the fault did not reproduce here and these pictures do not show the fix.
+
+BATTLE
+  BEFORE and LOOKS: the right-hand column meets head-on and jams. Hulls touch in a chain from (1040,250) to (1140,830) in picture 1 and are still in a knot at (1000-1290, 500-820) in picture 5.
+
+ALSO SEEN
+  sky: the far road up the hill behind the base at (865,400-500) is missing in all BEFORE pictures and there in all LOOKS pictures. No commit between them touches roads. Cause not known.
+  sky_7: light blue shapes on the base at (870,595), both halves, and on the red container at (1080,625), BEFORE. They look like the outlines drawn for own vehicles hidden behind it, not smoke.
+  battle: light blue figures by the wrecks at (765,765) and (688,605), both halves, look like the marking of downed crew.
+  nuke_0: the dark red haze at the top is a block with upright, fairly soft edges near x=590 and x=1080, not a round cloud.
+
+FPS shown in the picture (other jobs shared the machine, and saving pictures quickly lowers it)
+  battle  BEFORE 28 27 27 27 26 27    LOOKS 27 28 28 26 26 27
+  night   BEFORE 38    LOOKS 37  (first frames; later ones drop to 1-3 in both from saving pictures)
+  nuke    LOOKS 17
+  No measurable cost from the lens blur change.
+
+COMMANDS
+  python3 tools/build_native.py   (not for LOOKS)
+  python3 tools/machine_queue.py run render --label "round24 import" -- $GODOT --headless --path . --import
+  python3 tools/machine_queue.py run render --label "round24 NAME" -- $GODOT --path . --resolution 1728x1080 --audio-driver Dummy -- --preset=cinematic --seed=3 --nohud --screenshot=HALF/NAME.png VIEW
+  battle  --scenario=modern_armour --mood=day --focus=0,0 --zoom=75 --shot-at=15 --shots=6 --shot-every=4 --quit-after=38
+  fire    --scenario=modern_armour --mood=day --focus=-18,-1 --zoom=30 --shot-at=16 --shots=60 --shot-every=0.15 --quit-after=28
+  night   --scenario=cram --mood=night --focus=0,2 --zoom=55 --shot-at=13.5 --shots=50 --shot-every=0.05 --quit-after=18
+  nuke    --scenario=nuke --mood=day --focus=0,-40 --zoom=120 --shot-at=20 --shots=2 --shot-every=1 --quit-after=23
+  sky     python3 tools/launch.py film --res 1728x1080 --window minimized --timeout 900 -- --perf=0 --preset=cinematic --scenario=convoy --seed=3 --nohud --mood=day --focus=0,-139 --zoom=60 --pitch=-3 --screenshot=HALF/sky.png --shot-at=8 --shots=8 --shot-every=2 --quit-after=26
