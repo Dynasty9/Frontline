@@ -20,6 +20,9 @@ extends Node
 const SIZE := 256
 ## Metres the map spans: the grass's reach each way and some over.
 const SPAN := 170.0
+## Measuring only: FL_GRASS_LIGHT_ONCE=1 draws the map once and keeps it
+## (wrong light as things move; the frame time saved is the map's drawing).
+static var ONCE := OS.has_environment("FL_GRASS_LIGHT_ONCE")
 
 var world: Node
 var _views: Array[SubViewport] = []
@@ -50,7 +53,7 @@ func _ready() -> void:
 		vp.disable_3d = true
 		vp.use_hdr_2d = true
 		vp.transparent_bg = false
-		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE if ONCE else SubViewport.UPDATE_ALWAYS
 		var rect := ColorRect.new()
 		rect.size = Vector2(SIZE, SIZE)
 		var mat := ShaderMaterial.new()
