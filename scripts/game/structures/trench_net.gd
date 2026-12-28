@@ -1020,7 +1020,7 @@ static func _spoil_variation(edge: Vector3) -> float:
 
 ## How high its crest stands there, beside a trench dug to its full depth.
 static func _spoil_crest(edge: Vector3, reach: float) -> float:
-	return (0.31 + 0.16 * sin(edge.x * 1.7 + edge.z * 0.71) + 0.07 * sin(edge.z * 5.3)) * clampf(reach / 1.2, 0.0, 1.0)
+	return (0.31 + 0.12 * sin(edge.x * 1.7 + edge.z * 0.71) + 0.03 * sin(edge.z * 5.3)) * clampf(reach / 1.2, 0.0, 1.0)
 
 
 ## The height of the spoil over the ground `out` metres back from the cut's
