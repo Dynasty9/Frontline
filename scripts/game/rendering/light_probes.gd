@@ -1475,12 +1475,18 @@ const VERTEX_USE := """
 	}
 """
 ## (CloudShadow.PROBES_MAP) The same term read off GrassLight's maps where
-## they reach, the probes themselves beyond (VERTEX_USE's body).
+## they reach, the probes themselves beyond (VERTEX_USE's body). A shader
+## that defines PROBE_V_AT (a vec3 in vertex()) reads them there instead of
+## at each corner: a tuft's own place, the same for all its corners.
 const VERTEX_MAP_USE := """
 	probe_v_k = 1.0;
 	probe_v_e = vec3(0.0);
 	probe_v_t = vec3(1.0);
+#ifdef PROBE_V_AT
+	vec2 probe_guv = (PROBE_V_AT.xz - grass_light_rect.xy) / max(grass_light_rect.z, 1.0);
+#else
 	vec2 probe_guv = ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - grass_light_rect.xy) / max(grass_light_rect.z, 1.0);
+#endif
 	bool probe_mapped = grass_light_rect.w > 0.5 && all(greaterThan(probe_guv, vec2(0.002))) && all(lessThan(probe_guv, vec2(0.998)));
 #ifdef PROBE_V_SKIP
 	if (probe_mapped && !(PROBE_V_SKIP)) {
@@ -1562,10 +1568,14 @@ static func inject_vertex(src: String, mapped := false) -> String:
 	_ensure_globals()
 	if mapped:
 		GrassLight._ensure_globals()
-	var out := src.replace("// CLOUD_SHADOW", _pixel() + (VERTEX_MAP_GLOBALS if mapped else "") + """varying float probe_v_k;
+	# (a shader defining PROBE_V_LOCAL keeps them as locals of its own, in
+	# vertex() and fragment() both, and hands them on itself; it may mark where
+	# in vertex() they're worked out with `// PROBE_V_HERE`)
+	var local := src.contains("#define PROBE_V_LOCAL")
+	var out := src.replace("// CLOUD_SHADOW", _pixel() + (VERTEX_MAP_GLOBALS if mapped else "") + ("" if local else """varying float probe_v_k;
 varying vec3 probe_v_e;
 varying vec3 probe_v_t;
-// CLOUD_SHADOW""")
+""") + "// CLOUD_SHADOW")
 	# at the end of vertex(), where the blade stands where it's drawn
 	var at := out.find("void vertex() {")
 	assert(at >= 0, "a shader reading the probes per vertex has a vertex()")
@@ -1585,6 +1595,9 @@ varying vec3 probe_v_t;
 		# (the map where it reaches, else the probes as before: VERTEX_USE's
 		# own resets run again, harmlessly, ahead of its body)
 		use = VERTEX_MAP_USE + "\t{" + VERTEX_USE + "\t}\n"
+	var here := out.find("// PROBE_V_HERE", at)
+	if here >= 0 and here < i:
+		i = here
 	out = out.substr(0, i) + use + out.substr(i)
 	return out.replace("// CLOUD_FRAGMENT ", VERTEX_FRAGMENT + "	// CLOUD_FRAGMENT ")
 
