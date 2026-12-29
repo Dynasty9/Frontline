@@ -83,6 +83,41 @@ func test_a_shade_near_a_cell_edge_is_in_both_cells() -> void:
 	world.free()
 
 
+func test_a_shade_reaching_in_from_off_the_grid_is_kept() -> void:
+	# A man a step past the grid's edge still darkens the ground inside it; one
+	# further off doesn't. And a man on his feet is round whichever way he
+	# faces, so his turn isn't read (only a hull's or a man lying down's is).
+	var world := World.new()
+	var us := UnitShade.new()
+	us.world = world
+	var origin := Vector2(0.0, 0.0)
+	var reach := UnitShade.MAN.x + UnitShade.MAN.y * 1.8
+	var close := Soldier.new()  # past the edge, his shade reaching over it
+	close.position = Vector3(-reach + 0.2, 0.0, 5.0)
+	close.rotation.y = 1.3
+	var off := Soldier.new()  # past it by more than his shade reaches
+	off.position = Vector3(-reach - 0.2, 0.0, 40.0)
+	var crouched := Soldier.new()
+	crouched.position = Vector3(40.0, 0.0, 40.0)
+	crouched.posture = Soldier.Post.CROUCH
+	crouched.rotation.y = -2.0
+	for s: Soldier in [close, off, crouched]:
+		world.soldiers.append(s)
+	us._gather(origin, Vector3(0.0, 55.0, 0.0))
+	var n := us._capsules(origin)
+	check(n == 2, "the man reaching over the edge and the crouched man, not the one beyond: %d" % n)
+	var edge := _in_cell(us, origin, Vector3(0.1, 0.0, 5.0))
+	check(edge.size() == 1 and (edge[0][0] as Vector4) == Vector4(close.position.x, 5.0, 0.0, 0.0),
+		"the first cell holds the man past the edge, round though he's turned: %s" % str(edge))
+	var low := _in_cell(us, origin, crouched.position)
+	check(low.size() == 1 and (low[0][0] as Vector4) == Vector4(40.0, 40.0, 0.0, 0.0) and (low[0][1] as Vector4).x == UnitShade.MAN_LOW.x,
+		"the crouched man is a wider round shade, his turn not drawn in: %s" % str(low))
+	for s in world.soldiers:
+		s.free()
+	us.free()
+	world.free()
+
+
 func test_a_frame_that_changes_nothing_keeps_its_cells() -> void:
 	# Men standing still and the camera at rest: the same capsules lay out the
 	# same cells, so they're kept (nothing new for the materials); the moment
