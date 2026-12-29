@@ -69,7 +69,11 @@ static func is_surface(sh: Shader) -> bool:
 ## The shared surface shader as CloudShadow.make is given it (and ShaderBudget's test).
 static func surface_source() -> String:
 	var surface: String = with_man_lift(SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL), false)
-	var lean := "#define MATS_LEAN\n" if OS.has_environment("FL_MATS_LEAN") else ""
+	# (MATS_LEAN: the world position and a vehicle's normal frame worked out in
+	# the pixels, not handed on from every corner: each number a corner hands on
+	# costs a tile GPU a write per corner, 0.4 ms of an M4 Pro's frame over a
+	# town for these twelve. FL_MATS_LEAN=0: handed on, to compare.)
+	var lean := "" if OS.get_environment("FL_MATS_LEAN") == "0" else "#define MATS_LEAN\n"
 	return lean + code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER + WetLights.GLSL)))
 
 
