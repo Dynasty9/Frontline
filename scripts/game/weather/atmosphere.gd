@@ -663,7 +663,19 @@ static func material_paths(suffix: String) -> PackedStringArray:
 	return paths
 
 
-const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
+const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES_SPLIT
+## Measuring: FL_GROUND_NO_PROBES=1 draws the ground without the light
+## probes' term (wrong light under roofs and by walls), to price it;
+## FL_GROUND_PROBES=pixel works all of it out once a pixel, as before the split.
+static var _ground_draw_flags := _ground_flags()
+
+
+static func _ground_flags() -> int:
+	if OS.has_environment("FL_GROUND_NO_PROBES"):
+		return GROUND_FLAGS & ~CloudShadow.PROBES_SPLIT
+	if OS.get_environment("FL_GROUND_PROBES") == "pixel":
+		return (GROUND_FLAGS & ~CloudShadow.PROBES_SPLIT) | CloudShadow.PROBES
+	return GROUND_FLAGS
 
 
 ## The ground's and the roads' shaders as CloudShadow.make is given them (and
@@ -886,7 +898,7 @@ func _build_ground(staged := false) -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground_mat = ShaderMaterial.new()
 	var cache := GpuPasses.ground_cache()
-	ground_mat.shader = CloudShadow.make(cache.with_defines(ground_source(), cache.defines()) if cache else ground_source(), GROUND_FLAGS)
+	ground_mat.shader = CloudShadow.make(cache.with_defines(ground_source(), cache.defines()) if cache else ground_source(), _ground_draw_flags)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
 	ground_mat.set_shader_parameter("biome_tex", biome_tex)
 	ground_mat.set_shader_parameter("detail_tex", detail_tex)
