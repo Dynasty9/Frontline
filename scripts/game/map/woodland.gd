@@ -205,11 +205,12 @@ static var OPAQUE_SOLIDS := not OS.has_environment("FL_WOOD_ALL_CUT")
 ## within a few centimetres of the scan, would wait till it was 900 m off: so
 ## every stump, rock and nettle in reach drew all its triangles, two or three
 ## thousand on something a few dozen pixels across (1.7 ms of the frame close
-## to the ground on the MacBook). At 0.05 that version comes in at 45 m.
+## to the ground on the MacBook). At 0.05 it comes in at about 50 m.
 ## The saplings' needles and the ferns keep the engine's choice: their
-## lighter versions change the fronds' shapes where the eye can tell.
+## lighter versions change the fronds' shapes where the eye can tell. So does
+## the fallen trunk: its lighter versions leave out the loose twigs round it.
 const LIGHTER := 0.05
-const FULL_DETAIL: Array[int] = [0, 5, 13, 15]
+const FULL_DETAIL: Array[int] = [0, 1, 5, 13, 15]
 ## FL_WOOD_LOD_BIAS=b: every kind at that bias instead (1: the engine's own), to compare.
 static var LOD_BIAS := float(OS.get_environment("FL_WOOD_LOD_BIAS")) if OS.has_environment("FL_WOOD_LOD_BIAS") else 0.0
 
