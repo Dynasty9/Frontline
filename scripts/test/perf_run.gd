@@ -54,7 +54,7 @@ static func sample_report(values: Array[float]) -> Dictionary:
 		"p99_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.99) - 1)], "max_ms": sorted.back(), "over_ms": over}
 
 
-## FL_DEBUG_HIDE=shadows,ground,grass,scenery,forest,wildlife: what a measured
+## FL_DEBUG_HIDE=shadows,ground,grass,grass:<kind>,scenery,forest,wildlife: what a measured
 ## run leaves out of the picture (every frame, since the view keeps building),
 ## to tell what each costs the renderer by difference.
 func _debug_hide(what: PackedStringArray) -> void:
@@ -65,6 +65,15 @@ func _debug_hide(what: PackedStringArray) -> void:
 		atmo.sun.shadow_enabled = false
 	if "grass" in what and atmo.grass:
 		atmo.grass.visible = false
+	# (grass:Blades, grass:Bushes, grass:Wood...: only the grass's patches of
+	# that kind, by their names: Blades, Reeds, Bushes, Stones, Clutter, Shore,
+	# Lilies, Wood<n>_)
+	for part in what:
+		if part.begins_with("grass:") and atmo.grass:
+			var kind := part.substr(6)
+			for child: Node in atmo.grass.get_children():
+				if child is GeometryInstance3D and String(child.name).begins_with(kind):
+					(child as GeometryInstance3D).visible = false
 	if "forest" in what and atmo.forest:
 		atmo.forest.visible = false
 	if "wildlife" in what and atmo.wildlife:
