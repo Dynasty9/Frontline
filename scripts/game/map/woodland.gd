@@ -207,10 +207,11 @@ static var OPAQUE_SOLIDS := not OS.has_environment("FL_WOOD_ALL_CUT")
 ## thousand on something a few dozen pixels across (1.7 ms of the frame close
 ## to the ground on the MacBook). At 0.05 it comes in at about 50 m.
 ## The saplings' needles and the ferns keep the engine's choice: their
-## lighter versions change the fronds' shapes where the eye can tell. So does
-## the fallen trunk: its lighter versions leave out the loose twigs round it.
+## lighter versions change the fronds' shapes where the eye can tell. So do
+## the fallen trunk and the shrub: their lighter versions leave out the loose
+## twigs and the pale dry stems.
 const LIGHTER := 0.05
-const FULL_DETAIL: Array[int] = [0, 1, 5, 13, 15]
+const FULL_DETAIL: Array[int] = [0, 1, 5, 13, 15, 17]
 ## FL_WOOD_LOD_BIAS=b: every kind at that bias instead (1: the engine's own), to compare.
 static var LOD_BIAS := float(OS.get_environment("FL_WOOD_LOD_BIAS")) if OS.has_environment("FL_WOOD_LOD_BIAS") else 0.0
 
