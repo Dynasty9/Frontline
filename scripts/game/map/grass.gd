@@ -99,6 +99,14 @@ func _ready() -> void:
 	# (FL_NO_GRASS_GROUND=1: blades read the scar, trench and height maps
 	# themselves, as before GrassLight's ground map, to compare)
 	var ground_map := "#define GRASS_GROUND_MAP\n" if probes & CloudShadow.PROBES_MAP and not OS.has_environment("FL_NO_GRASS_GROUND") else ""
+	# (the light map read once at the tuft's own place, as the ground map is: its
+	# texels are two-thirds of a metre, a tuft half that, and the two reads of
+	# the one place come to one. FL_GRASS_PROBE_AT=corner: at each corner, to compare)
+	if OS.get_environment("FL_GRASS_PROBE_AT") == "corner":
+		ground_map += "#define PROBE_AT_CORNER\n"
+	# (FL_GRASS_PACK=0: every number to the pixels a float of its own, to compare)
+	if OS.get_environment("FL_GRASS_PACK") != "0":
+		ground_map += "#define GRASS_PACKED\n#define PROBE_V_LOCAL\n"
 	mat.shader = CloudShadow.make(MapDims.shader(_cost_defines() + ground_map + GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | probes)
 	if _light_map() and atmo != null and atmo.world != null:
 		var gl := GrassLight.new()
@@ -1804,7 +1812,10 @@ func _make_stone() -> ArrayMesh:
 
 
 ## FL_GRASS_COST=flat,notex,noprobes (and noback, noao, norecv: no light
-## through the blades, no AO, no shadows on them): parts of the blades' shader left out,
+## through the blades, no AO, no shadows on them; unshaded: no lighting at
+## all; novert: none of the vertex work but the fade at the reach; nocloud:
+## no cloud or smoke shade read; nowind: no sway; fat: eight more
+## numbers handed from each corner to the pixels): parts of the blades' shader left out,
 ## to price them (flat: one colour, none of the pixel work; notex: no scar,
 ## trench or ground-height reads per corner; noprobes: no light probes).
 static var _cost_parts := PackedStringArray(OS.get_environment("FL_GRASS_COST").split(",", false))
@@ -1829,6 +1840,9 @@ render_mode cull_disabled, specular_disabled;
 #ifdef COST_NORECV
 render_mode shadows_disabled;
 #endif
+#ifdef COST_UNSHADED
+render_mode unshaded;
+#endif
 
 uniform vec3 base_col : source_color = vec3(0.14, 0.19, 0.07);
 uniform vec3 mid_col : source_color = vec3(0.24, 0.32, 0.14);
@@ -1849,15 +1863,43 @@ global uniform float rain_wet;  // how soaked everything out in the weather is (
 """ + SnowLie.GLSL + WetLights.GLSL + """
 // (the blade's own numbers go to the pixels packed four to a varying: one
 // float apiece took 32 of them with the engine's own, and Metal allows 31)
+#ifdef GRASS_PACKED
+// What's the same for every corner of a tuft goes to the pixels as halves,
+// two to a word, and taken once from its first corner (flat): each number a
+// corner hands on costs the MacBook about 0.05 ms a frame close to the ground
+// (its tile GPU writes them all out), and a tuft has 150 corners. Only the
+// height up the blade, and whether it's a seed head, change along it.
+varying vec2 blade_hv;  // h, head
+varying flat uvec4 grass_a;  // rnd (whole), g wet, beaten burnt, soiled drifted
+varying flat uvec4 grass_b;  // thawed edge, cloud k, e.x e.y, e.z t.x
+varying flat uint grass_c;  // t.y t.z
+#else
 varying vec4 blade_v;  // h (up the blade), head (a reed's seed head), g, rnd
 varying vec4 ground_v;  // wet, beaten (round a helipad, how hard its downwash has dried and flattened it, Grass.wash_at), burnt, soiled (earth a shell threw over it, BattleScars)
 varying vec3 snow_v;  // drifted ((snow) lying deep 1, thin where the wind or the sun has thinned it 0, SnowLie), thawed ((snow) melted off by a fire or an engine, SnowMelt); and edge (how near the grass's reach: 1 at its last blades)
 #ifdef CLOUD_PATTERN
 varying float cloud_v;  // the sunlight the clouds let through at the blade
 #endif
+#endif
 
+#ifdef COST_FAT
+varying vec4 fat_a;  // (eight more numbers a corner, to price what each costs)
+varying vec4 fat_b;
+#endif
 #define PROBE_V_SKIP gone
+#ifndef PROBE_AT_CORNER
+#define PROBE_V_AT o
+#endif
 void vertex() {
+#ifdef GRASS_PACKED
+	vec4 blade_v;
+	vec4 ground_v;
+	vec3 snow_v;
+	float cloud_v = 1.0;
+	float probe_v_k = 1.0;
+	vec3 probe_v_e = vec3(0.0);
+	vec3 probe_v_t = vec3(1.0);
+#endif
 	float h = UV.y;
 	float head = step(0.75, UV.x);
 	float rnd = INSTANCE_CUSTOM.g;
@@ -1870,6 +1912,14 @@ void vertex() {
 	// and the end of their patch's range, drawn but no longer standing
 	float far = distance(o, CAMERA_POSITION_WORLD) + (fract(rnd * 13.71) - 0.5) * 12.0;
 	bool gone = far >= grass_reach - 6.0;
+#ifdef COST_NOVERT
+	VERTEX *= gone ? 0.0 : 1.0;
+	ground_v = vec4(0.0);
+	snow_v = vec3(0.0);
+#ifdef CLOUD_PATTERN
+	cloud_v = 1.0;
+#endif
+#else
 	if (gone) {
 		VERTEX = vec3(0.0);
 		ground_v = vec4(0.0);
@@ -1879,7 +1929,11 @@ void vertex() {
 #endif
 	} else {
 #ifdef CLOUD_PATTERN
+#ifdef COST_NOCLOUD
+		cloud_v = 1.0;
+#else
 		cloud_v = cloud_sun(o);
+#endif
 #endif
 		// (a reed is broader than life to show from a commander's height: close by
 		// it would be a lath, so there it thins to a stem. Grass has no UV2.)
@@ -1952,19 +2006,53 @@ void vertex() {
 		float t = TIME * 1.7 + o.x * 0.21 + o.z * 0.13;
 		float gust = 0.6 + 0.4 * sin(TIME * 0.35 + o.x * 0.02 + o.z * 0.015);
 		float sway = (sin(t) + 0.45 * sin(t * 2.7 + 1.3)) * wind * gust * h * h;
+#ifndef COST_NOWIND
 		VERTEX.x += sway;
 		VERTEX.z += sway * 0.5;
+#endif
 		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.6));
 		ground_v = vec4(INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.a, burnt, marks.b);
 		snow_v = vec3(drifted, thawed, edge);
 	}
+#endif
+#ifdef COST_FAT
+	fat_a = vec4(o.x, o.z, rnd, h) * 1e-7;
+	fat_b = vec4(VERTEX, INSTANCE_CUSTOM.r) * 1e-7;
+#endif
+	// PROBE_V_HERE
+#ifdef GRASS_PACKED
+	blade_hv = blade_v.xy;
+	grass_a = uvec4(floatBitsToUint(rnd), packHalf2x16(vec2(blade_v.z, ground_v.x)), packHalf2x16(ground_v.yz), packHalf2x16(vec2(ground_v.w, snow_v.x)));
+	grass_b = uvec4(packHalf2x16(snow_v.yz), packHalf2x16(vec2(cloud_v, probe_v_k)), packHalf2x16(probe_v_e.xy), packHalf2x16(vec2(probe_v_e.z, probe_v_t.x)));
+	grass_c = packHalf2x16(probe_v_t.yz);
+#endif
 }
 
 void fragment() {
+#ifdef GRASS_PACKED
+	vec2 pk_gw = unpackHalf2x16(grass_a.y);
+	vec2 pk_bb = unpackHalf2x16(grass_a.z);
+	vec2 pk_sd = unpackHalf2x16(grass_a.w);
+	vec2 pk_te = unpackHalf2x16(grass_b.x);
+	vec2 pk_ck = unpackHalf2x16(grass_b.y);
+	vec2 pk_e = unpackHalf2x16(grass_b.z);
+	vec2 pk_et = unpackHalf2x16(grass_b.w);
+	vec2 pk_t = unpackHalf2x16(grass_c);
+	vec4 blade_v = vec4(blade_hv, pk_gw.x, uintBitsToFloat(grass_a.x));
+	vec4 ground_v = vec4(pk_gw.y, pk_bb, pk_sd.x);
+	vec3 snow_v = vec3(pk_sd.y, pk_te);
+	float cloud_v = pk_ck.x;
+	float probe_v_k = pk_ck.y;
+	vec3 probe_v_e = vec3(pk_e, pk_et.x);
+	vec3 probe_v_t = vec3(pk_et.y, pk_t);
+#endif
 #ifdef COST_FLAT
 	ALBEDO = mid_col;
 #else
 	float h = blade_v.x;
+#ifdef COST_FAT
+	h += dot(fat_a + fat_b, vec4(1e-7));
+#endif
 	float head = blade_v.y;
 	float g = blade_v.z;
 	float rnd = blade_v.w;
