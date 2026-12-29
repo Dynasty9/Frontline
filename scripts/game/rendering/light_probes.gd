@@ -1475,12 +1475,18 @@ const VERTEX_USE := """
 	}
 """
 ## (CloudShadow.PROBES_MAP) The same term read off GrassLight's maps where
-## they reach, the probes themselves beyond (VERTEX_USE's body).
+## they reach, the probes themselves beyond (VERTEX_USE's body). A shader
+## that defines PROBE_V_AT (a vec3 in vertex()) reads them there instead of
+## at each corner: a tuft's own place, the same for all its corners.
 const VERTEX_MAP_USE := """
 	probe_v_k = 1.0;
 	probe_v_e = vec3(0.0);
 	probe_v_t = vec3(1.0);
+#ifdef PROBE_V_AT
+	vec2 probe_guv = (PROBE_V_AT.xz - grass_light_rect.xy) / max(grass_light_rect.z, 1.0);
+#else
 	vec2 probe_guv = ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - grass_light_rect.xy) / max(grass_light_rect.z, 1.0);
+#endif
 	bool probe_mapped = grass_light_rect.w > 0.5 && all(greaterThan(probe_guv, vec2(0.002))) && all(lessThan(probe_guv, vec2(0.998)));
 #ifdef PROBE_V_SKIP
 	if (probe_mapped && !(PROBE_V_SKIP)) {

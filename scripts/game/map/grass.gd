@@ -99,6 +99,11 @@ func _ready() -> void:
 	# (FL_NO_GRASS_GROUND=1: blades read the scar, trench and height maps
 	# themselves, as before GrassLight's ground map, to compare)
 	var ground_map := "#define GRASS_GROUND_MAP\n" if probes & CloudShadow.PROBES_MAP and not OS.has_environment("FL_NO_GRASS_GROUND") else ""
+	# (the light map read once at the tuft's own place, as the ground map is: its
+	# texels are two-thirds of a metre, a tuft half that, and the two reads of
+	# the one place come to one. FL_GRASS_PROBE_AT=corner: at each corner, to compare)
+	if OS.get_environment("FL_GRASS_PROBE_AT") == "corner":
+		ground_map += "#define PROBE_AT_CORNER\n"
 	mat.shader = CloudShadow.make(MapDims.shader(_cost_defines() + ground_map + GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | probes)
 	if _light_map() and atmo != null and atmo.world != null:
 		var gl := GrassLight.new()
@@ -1862,6 +1867,9 @@ varying float cloud_v;  // the sunlight the clouds let through at the blade
 #endif
 
 #define PROBE_V_SKIP gone
+#ifndef PROBE_AT_CORNER
+#define PROBE_V_AT o
+#endif
 void vertex() {
 	float h = UV.y;
 	float head = step(0.75, UV.x);
