@@ -1811,7 +1811,8 @@ func _make_stone() -> ArrayMesh:
 ## FL_GRASS_COST=flat,notex,noprobes (and noback, noao, norecv: no light
 ## through the blades, no AO, no shadows on them; unshaded: no lighting at
 ## all; novert: none of the vertex work but the fade at the reach; nocloud:
-## no cloud or smoke shade read; nowind: no sway): parts of the blades' shader left out,
+## no cloud or smoke shade read; nowind: no sway; fat: eight more
+## numbers handed from each corner to the pixels): parts of the blades' shader left out,
 ## to price them (flat: one colour, none of the pixel work; notex: no scar,
 ## trench or ground-height reads per corner; noprobes: no light probes).
 static var _cost_parts := PackedStringArray(OS.get_environment("FL_GRASS_COST").split(",", false))
@@ -1866,6 +1867,10 @@ varying vec3 snow_v;  // drifted ((snow) lying deep 1, thin where the wind or th
 varying float cloud_v;  // the sunlight the clouds let through at the blade
 #endif
 
+#ifdef COST_FAT
+varying vec4 fat_a;  // (eight more numbers a corner, to price what each costs)
+varying vec4 fat_b;
+#endif
 #define PROBE_V_SKIP gone
 #ifndef PROBE_AT_CORNER
 #define PROBE_V_AT o
@@ -1986,6 +1991,10 @@ void vertex() {
 		snow_v = vec3(drifted, thawed, edge);
 	}
 #endif
+#ifdef COST_FAT
+	fat_a = vec4(o.x, o.z, rnd, h) * 1e-7;
+	fat_b = vec4(VERTEX, INSTANCE_CUSTOM.r) * 1e-7;
+#endif
 }
 
 void fragment() {
@@ -1993,6 +2002,9 @@ void fragment() {
 	ALBEDO = mid_col;
 #else
 	float h = blade_v.x;
+#ifdef COST_FAT
+	h += dot(fat_a + fat_b, vec4(1e-7));
+#endif
 	float head = blade_v.y;
 	float g = blade_v.z;
 	float rnd = blade_v.w;
