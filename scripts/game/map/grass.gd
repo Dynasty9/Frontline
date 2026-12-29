@@ -1805,7 +1805,8 @@ func _make_stone() -> ArrayMesh:
 
 ## FL_GRASS_COST=flat,notex,noprobes (and noback, noao, norecv: no light
 ## through the blades, no AO, no shadows on them; unshaded: no lighting at
-## all; novert: none of the vertex work but the fade at the reach): parts of the blades' shader left out,
+## all; novert: none of the vertex work but the fade at the reach; nocloud:
+## no cloud or smoke shade read; nowind: no sway): parts of the blades' shader left out,
 ## to price them (flat: one colour, none of the pixel work; notex: no scar,
 ## trench or ground-height reads per corner; noprobes: no light probes).
 static var _cost_parts := PackedStringArray(OS.get_environment("FL_GRASS_COST").split(",", false))
@@ -1891,7 +1892,11 @@ void vertex() {
 #endif
 	} else {
 #ifdef CLOUD_PATTERN
+#ifdef COST_NOCLOUD
+		cloud_v = 1.0;
+#else
 		cloud_v = cloud_sun(o);
+#endif
 #endif
 		// (a reed is broader than life to show from a commander's height: close by
 		// it would be a lath, so there it thins to a stem. Grass has no UV2.)
@@ -1964,8 +1969,10 @@ void vertex() {
 		float t = TIME * 1.7 + o.x * 0.21 + o.z * 0.13;
 		float gust = 0.6 + 0.4 * sin(TIME * 0.35 + o.x * 0.02 + o.z * 0.015);
 		float sway = (sin(t) + 0.45 * sin(t * 2.7 + 1.3)) * wind * gust * h * h;
+#ifndef COST_NOWIND
 		VERTEX.x += sway;
 		VERTEX.z += sway * 0.5;
+#endif
 		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.6));
 		ground_v = vec4(INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.a, burnt, marks.b);
 		snow_v = vec3(drifted, thawed, edge);
