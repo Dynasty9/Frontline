@@ -1803,7 +1803,8 @@ func _make_stone() -> ArrayMesh:
 	return preload("res://assets/foliage/woodland/rock_moss_set_01-2.res")
 
 
-## FL_GRASS_COST=flat,notex,noprobes: parts of the blades' shader left out,
+## FL_GRASS_COST=flat,notex,noprobes (and noback, noao, norecv: no light
+## through the blades, no AO, no shadows on them): parts of the blades' shader left out,
 ## to price them (flat: one colour, none of the pixel work; notex: no scar,
 ## trench or ground-height reads per corner; noprobes: no light probes).
 static var _cost_parts := PackedStringArray(OS.get_environment("FL_GRASS_COST").split(",", false))
@@ -1825,6 +1826,9 @@ static func _cost_defines() -> String:
 const GRASS_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
+#ifdef COST_NORECV
+render_mode shadows_disabled;
+#endif
 
 uniform vec3 base_col : source_color = vec3(0.14, 0.19, 0.07);
 uniform vec3 mid_col : source_color = vec3(0.24, 0.32, 0.14);
@@ -2017,9 +2021,13 @@ void fragment() {
 		EMISSION += wet_light_sheen(wp, wn, CAMERA_POSITION_WORLD, rain_wet * (1.0 - snow_cover) * (1.0 - burnt)) * (0.3 + 2.4 * rnd * rnd * rnd);
 	}
 	ROUGHNESS = 0.85;
+#ifndef COST_NOBACK
 	BACKLIGHT = vec3(0.35, 0.4, 0.15) * h * (1.0 - burnt) * (1.0 - snow_cover * (1.0 - thawed) * 0.7) * (1.0 - 0.6 * edge);
+#endif
+#ifndef COST_NOAO
 	AO = mix(0.78, 1.0, h);
 	AO_LIGHT_AFFECT = 0.6;
+#endif
 	// CLOUD_FRAGMENT cloud_v
 #endif
 }
