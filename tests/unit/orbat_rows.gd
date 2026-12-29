@@ -77,6 +77,50 @@ func test_only_what_shows_draws_the_list_again() -> void:
 	_free(f)
 
 
+## The sheet is drawn from the list the comparison just gathered and laid
+## out (HudOrbat._gathered), not gathered a second time: it must come out as
+## a sheet that gathers everything afresh does, wherever the list is scrolled.
+func test_the_sheet_drawn_from_the_comparisons_list_is_the_fresh_one() -> void:
+	var f := _field()
+	var world: World = f[0]
+	var orbat: HudOrbat = f[2]
+	# some squads thinned out and a whole one gone
+	for s: Soldier in world.soldiers:
+		if s.sid == 103 or (s.sid == 207 and s.eid % 2 == 0):
+			s.life = Soldier.Life.DEAD
+	for scroll: float in [0.0, 130.0, 600.0, 1000.0]:
+		orbat._scroll = scroll
+		orbat.queue_redraw()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var reused := _rows_of(orbat)
+		var reused_h := orbat._content_h
+		assert(not reused.is_empty(), "Some rows must be drawn at scroll %d" % scroll)
+		# the same frame as a comparison, the list is the comparison's; a frame later it isn't
+		orbat._signature()
+		assert(orbat._gathered(world.local_team), "Just compared, the list must be the comparison's")
+		await get_tree().process_frame
+		assert(not orbat._gathered(world.local_team), "A frame on, the sheet must gather afresh")
+		# the sheet drawn on its own gathers afresh: the same rows, the same length
+		orbat._gather.clear()
+		orbat._paper.queue_redraw()
+		await get_tree().process_frame
+		assert(_rows_of(orbat) == reused, "The rows must be those of a fresh gathering at scroll %d" % scroll)
+		assert(orbat._content_h == reused_h, "The list must be as long as a fresh gathering's at scroll %d" % scroll)
+	# a scroll since the comparison: not its list
+	orbat._signature()
+	orbat._scroll += HudOrbat.ROW_H
+	assert(not orbat._gathered(world.local_team), "Scrolled since, the sheet must gather afresh")
+	_free(f)
+
+
+func _rows_of(orbat: HudOrbat) -> Array:
+	var rows := []
+	for row: Array in orbat._rows:
+		rows.append([row[0], String(row[1]), int(row[2])])
+	return rows
+
+
 ## Both sides, twenty squads each (every fifth a two-man team), watched by an
 ## observer, with the list in a window of about a dozen rows.
 func _field() -> Array:

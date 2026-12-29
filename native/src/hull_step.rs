@@ -13,6 +13,9 @@ const MOVED: f64 = 6.0;
 /// How near the edge of what matters another vehicle must be for the scripts'
 /// own sums, which keep fewer figures, to have the last word (m).
 const HAIR: f64 = 0.01;
+/// How much further off a driver minds one coming the other way (m;
+/// VehicleDriver.ONCOMING).
+const ONCOMING: f64 = 24.0;
 
 struct Placed {
     node: Gd<Node3D>,
@@ -401,7 +404,7 @@ impl HullStep {
         let who = Lookout {
             at: pos,
             fwd,
-            reach: look[0].max(look[1]) * 1.5,
+            reach: (look[0].max(look[1]) * 1.5).max(look[0] + ONCOMING),
             half_width: width * 0.5,
         };
         let within = |at: Vector3, k: usize| {
@@ -426,9 +429,14 @@ impl HullStep {
             let mut aloft =
                 || *aloft.get_or_insert_with(|| v.node.clone().call("aloft", &[]).booleanize());
             let clear = (width + v.size.0) * 0.5 + 1.0;
-            if within(at, 0)
+            // (one coming head-on closes twice as fast: drawn aside for sooner)
+            let near = if standing || same_way > -0.7 {
+                ahead <= look[0] && within(at, 0)
+            } else {
+                ahead <= look[0] + ONCOMING
+            };
+            if near
                 && ahead > 0.5
-                && ahead <= look[0]
                 && ahead <= best
                 && (standing || same_way <= 0.3)
                 && lat.abs() <= clear
@@ -444,6 +452,11 @@ impl HullStep {
                         go = -go;
                     }
                     passing = 3.0;
+                } else if ahead > look[0] {
+                    let past = pos + fwd * ahead as f32 + side * (lat + clear) as f32;
+                    if cells.shut_to_vehicles(past, how.tracked) {
+                        continue;
+                    }
                 }
                 best = ahead;
                 let on = fwd * ahead.max(4.0) as f32;

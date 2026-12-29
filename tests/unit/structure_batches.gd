@@ -431,3 +431,26 @@ func test_changed_pieces_merge_again_once_they_settle() -> void:
 	for st in walls:
 		assert(not st.model.get_child(0).visible, "A merged piece does not draw twice")
 	w.free()
+
+
+## A block's shadow proxy, joined on the worker, is its casters' corners one
+## after another, with each caster's lighter versions moved to where it starts.
+func test_a_shadow_proxy_joins_its_casters_in_order() -> void:
+	var making := StructureView.BatchMeshes.new()
+	var a := PackedVector3Array([Vector3(1, 0, 0), Vector3(2, 0, 0), Vector3(3, 0, 0)])
+	var b := PackedVector3Array([Vector3(4, 0, 0), Vector3(5, 0, 0), Vector3(6, 0, 0)])
+	var up := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
+	var chain := [[0.5, PackedInt32Array([0, 1, 2])]]
+	making.first_shadow = 1
+	making.arrays.append([])
+	making.arrays.append([])
+	making.lods.append([])
+	making.lods.append([])
+	making.shadow_parts.append([[a, up, []], [b, up, [[0, 3, chain, 2.0]]]])
+	making._join_shadows()
+	var v: PackedVector3Array = making.arrays[1][Mesh.ARRAY_VERTEX]
+	assert(v == a + b, "The casters' corners one after another")
+	assert((making.arrays[1][Mesh.ARRAY_NORMAL] as PackedVector3Array).size() == 6, "With their normals")
+	var lod: Array = making.lods[1]
+	assert(lod.size() == 1 and int(lod[0][0]) == 3 and int(lod[0][1]) == 3 and float(lod[0][3]) == 2.0, "The second caster's lighter versions start where it does")
+	assert(making.arrays[0].is_empty(), "The meshes it draws with are left alone")
