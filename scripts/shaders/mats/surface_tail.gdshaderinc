@@ -50,7 +50,7 @@ float street_wheel(float across, float wide, float ahead, float behind) {
 	float path = 1.0 - smoothstep(0.03, 0.12, abs(abs(lane) - 0.27));
 	return path * (lane > 0.0 ? wide : 1.0) * max(ahead, behind);
 }
-float street_plough(vec2 mark, vec3 wpos, out float wheel) {
+float street_plough(vec2 mark, vec3 wp, out float wheel) {
 	wheel = 0.0;
 	if (mark.x < -32.0) { return length(mark + 64.0) - 1.6; }
 	if (mark.y < -32.0) { return mark.y + 64.0; }
@@ -68,8 +68,8 @@ float street_plough(vec2 mark, vec3 wpos, out float wheel) {
 	wheel = max(street_wheel(p.y, float((wide >> 1) & 1), ahead.x * arm.x, behind.x * arm.y), street_wheel(p.x, float(wide & 1), ahead.y * arm.z, behind.y * arm.w));
 	// (where they cross and turn they churn one another to an even slush)
 	vec2 in_from = half_size - abs(p);
-	float churn = smoothstep(0.0, 1.8, min(in_from.x, in_from.y)) * smoothstep(0.15, 0.5, tnoise(wpos.xz * 1.1 + 9.4));
-	wheel = mix(wheel, 0.3 + 0.35 * tnoise(wpos.xz * 2.3 + 2.2), churn * 0.8);
+	float churn = smoothstep(0.0, 1.8, min(in_from.x, in_from.y)) * smoothstep(0.15, 0.5, tnoise(wp.xz * 1.1 + 9.4));
+	wheel = mix(wheel, 0.3 + 0.35 * tnoise(wp.xz * 2.3 + 2.2), churn * 0.8);
 	// a kerb along each side no street runs off, and round the corners between two
 	vec2 far = half_size - p;
 	vec2 near = half_size + p;
