@@ -200,8 +200,17 @@ const CUT_OUT: Array[int] = [0, 2, 5, 7]
 static var OPAQUE_SOLIDS := not OS.has_environment("FL_WOOD_ALL_CUT")
 
 
-## FL_WOOD_LOD_BIAS=b: the undergrowth's lighter versions taken that much
-## sooner (the engine's lod_bias; 1 as it is), to price their detail.
+## The scans' lighter versions are taken this much sooner than the engine
+## would (its lod_bias). By its own measure a stump's first lighter version,
+## within a few centimetres of the scan, would wait till it was 900 m off: so
+## every stump, rock and nettle in reach drew all its triangles, two or three
+## thousand on something a few dozen pixels across (1.7 ms of the frame close
+## to the ground on the MacBook). At 0.05 that version comes in at 45 m.
+## The saplings' needles and the ferns keep the engine's choice: their
+## lighter versions change the fronds' shapes where the eye can tell.
+const LIGHTER := 0.05
+const FULL_DETAIL: Array[int] = [0, 5, 13, 15]
+## FL_WOOD_LOD_BIAS=b: every kind at that bias instead (1: the engine's own), to compare.
 static var LOD_BIAS := float(OS.get_environment("FL_WOOD_LOD_BIAS")) if OS.has_environment("FL_WOOD_LOD_BIAS") else 0.0
 
 
@@ -237,8 +246,7 @@ func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 		materials[i].set_shader_parameter("scar", grass.scar_tex)
 		var node := grass._mm(meshes[i], materials[i], transforms[i], colors[i], 95.0 if i in [1, 6, 9, 10, 13, 14, 15, 16] else 65.0, StringName("Wood%d_" % i))
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i in CASTERS else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if LOD_BIAS > 0.0:
-			node.lod_bias = LOD_BIAS
+		node.lod_bias = LOD_BIAS if LOD_BIAS > 0.0 else (1.0 if i in FULL_DETAIL else LIGHTER)
 		# Wind and butterfly flight move beyond the imported mesh bounds.
 		node.extra_cull_margin = 1.5
 		if i == STUMP and i in CASTERS:
