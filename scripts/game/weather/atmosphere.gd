@@ -666,13 +666,16 @@ static func material_paths(suffix: String) -> PackedStringArray:
 const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
 ## Measuring: FL_GROUND_NO_PROBES=1 draws the ground without the light
 ## probes' term (wrong light under roofs and by walls), to price it;
-## FL_GROUND_PROBES=vertex works it out once a vertex of the ground's grid.
+## FL_GROUND_PROBES=vertex works it out once a vertex of the ground's grid,
+## =split the reads once a vertex and the facing's share once a pixel.
 static var _ground_draw_flags := _ground_flags()
 
 
 static func _ground_flags() -> int:
 	if OS.has_environment("FL_GROUND_NO_PROBES"):
 		return GROUND_FLAGS & ~CloudShadow.PROBES
+	if OS.get_environment("FL_GROUND_PROBES") == "split":
+		return (GROUND_FLAGS & ~CloudShadow.PROBES) | CloudShadow.PROBES_SPLIT
 	if OS.get_environment("FL_GROUND_PROBES") == "vertex":
 		return (GROUND_FLAGS & ~CloudShadow.PROBES) | CloudShadow.PROBES_GROUND
 	return GROUND_FLAGS
