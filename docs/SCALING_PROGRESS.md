@@ -6233,3 +6233,25 @@ frames can't be reproduced here (the hitch guard's battle swamps this machine,
 as noted above), so no code change. Next: scenery construction in the hitch
 guard on a machine that can draw the battle. Rendered spikes were not
 measured: no reference PC was reachable from this run.
+
+### Update: main at fff518e (29 December 2026, early)
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8, native extension built with the
+installed cargo, one run at a time, alone on the machine.
+
+| run | battle time | worst tick | ticks over 16.7 ms | p50 | p95 |
+| --- | --- | --- | --- | --- | --- |
+| `--aivai --map-size=2048 --seed=21 --perf-at=5 --perf-ticks=9000 --perf-details`, `--fixed-fps 30` | 5 to 305 s | 13.28 ms | 0 | 1.08 ms | 1.60 ms |
+
+No script errors in it. CI's hitch guard on fff518e: frames over 33 / 50 / 100
+ms 2 / 0 / 0, scenery construction worst (30.94 ms at 39.5 s), street
+furniture next (17.53 ms at 28 s), everything else under 10 ms. Most of the
+earlier lead on a block's merge is already on main (meshes hung and pieces
+hidden over several frames), so what's left of the 30.9 ms frame is unknown.
+The hitch guard's battle with `FL_DEBUG_SLOW_BUILD=1`, 75 s, swamped this
+machine again: 202 frames over 33 ms, the worst 7.3 s, and every `SLOW
+SCENERY` line came while loading (in view and in turn, 40 to 736 ms). So
+the 39.5 s frame could not be split into parts here. No code change. Next:
+the same breakdown on a machine that can play the battle (16 GB or more, or
+the reference PC). Rendered spikes were not measured: no reference PC was
+reachable from this run.
