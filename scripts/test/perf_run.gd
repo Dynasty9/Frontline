@@ -54,7 +54,7 @@ static func sample_report(values: Array[float]) -> Dictionary:
 		"p99_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.99) - 1)], "max_ms": sorted.back(), "over_ms": over}
 
 
-## FL_DEBUG_HIDE=shadows,ground,grass,scenery,forest,wildlife: what a measured
+## FL_DEBUG_HIDE=shadows,ground,grass,grass:<kind>,scenery,forest,wildlife: what a measured
 ## run leaves out of the picture (every frame, since the view keeps building),
 ## to tell what each costs the renderer by difference.
 func _debug_hide(what: PackedStringArray) -> void:
@@ -65,6 +65,15 @@ func _debug_hide(what: PackedStringArray) -> void:
 		atmo.sun.shadow_enabled = false
 	if "grass" in what and atmo.grass:
 		atmo.grass.visible = false
+	# (grass:Blades, grass:Bushes, grass:Wood...: only the grass's patches of
+	# that kind, by their names: Blades, Reeds, Bushes, Stones, Clutter, Shore,
+	# Lilies, Wood<n>_)
+	for part in what:
+		if part.begins_with("grass:") and atmo.grass:
+			var kind := part.substr(6)
+			for child: Node in atmo.grass.get_children():
+				if child is GeometryInstance3D and String(child.name).begins_with(kind):
+					(child as GeometryInstance3D).visible = false
 	if "forest" in what and atmo.forest:
 		atmo.forest.visible = false
 	if "wildlife" in what and atmo.wildlife:
@@ -80,6 +89,39 @@ func _debug_hide(what: PackedStringArray) -> void:
 		for st: Variant in world.structures:
 			if is_instance_valid(st):
 				st.visible = false
+
+
+## FL_DEBUG_GRASS_KINDS: the grass's patches by kind (their names up to the
+## number: Blades, Bushes, Wood13_...) as they stand when measuring starts:
+## nodes, instances, and of those how many in nodes the camera can see.
+func _grass_kinds() -> void:
+	var atmo: Variant = world.get("atmo")
+	if atmo == null or atmo.grass == null:
+		return
+	var cam := main.get_viewport().get_camera_3d()
+	var planes: Array[Plane] = cam.get_frustum() if cam else ([] as Array[Plane])
+	var out := {}
+	for child: Node in atmo.grass.get_children():
+		if not child is MultiMeshInstance3D:
+			continue
+		var mi := child as MultiMeshInstance3D
+		var kind := String(mi.name).rstrip("0123456789")
+		var row: Array = out.get(kind, [0, 0, 0, 0])
+		var n := mi.multimesh.instance_count if mi.multimesh else 0
+		row[0] += 1
+		row[1] += n
+		var box := mi.global_transform * mi.get_aabb()
+		var seen := cam != null and cam.global_position.distance_to(box.get_center()) < mi.visibility_range_end + box.size.length() * 0.5
+		for plane in planes:
+			if not seen:
+				break
+			var far_corner := box.get_support(-plane.normal)
+			seen = plane.distance_to(far_corner) <= 0.0
+		if seen:
+			row[2] += 1
+			row[3] += n
+		out[kind] = row
+	print("grass kinds [nodes, instances, nodes seen, instances seen]: ", JSON.stringify(out))
 
 
 ## FL_DEBUG_SCENERY: the triangles of the scenery that's built, by kind (the
@@ -459,6 +501,8 @@ func _sample_frame() -> void:
 ## frame anatomy recording.
 func _start() -> void:
 	_started = true
+	if OS.has_environment("FL_DEBUG_GRASS_KINDS"):
+		_grass_kinds()
 	Engine.time_scale = 1.0
 	_t0 = Time.get_ticks_msec()
 	_frames = Engine.get_frames_drawn()
