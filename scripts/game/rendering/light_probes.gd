@@ -1507,6 +1507,53 @@ const VERTEX_FRAGMENT := """probe_fill = probe_v_k;
 """
 
 
+## (CloudShadow.PROBES_SPLIT) The ground's probes in two halves: probe_parts
+## once a vertex of its grid, probe_finish once a pixel with the pixel's own
+## facing (see pixel.gdshaderinc). The probes are 2 m apart and the grid's
+## nearest level half a metre, so the reads come out the same, for a vertex in
+## place of each of the two million pixels the ground covers: 0.64 ms of an M4
+## Pro's frame at Cinematic. (All of it once a vertex saved twice that, but
+## the share of sky wants the pixel's own facing: crevices and the ground under
+## trees went flat.)
+const VERTEX_S_USE := """
+	probe_v0 = vec4(0.5, 0.5, 0.5, 1.0);
+	probe_v1 = vec4(0.0, 0.0, 0.0, 1.0);
+	probe_v2 = vec4(0.0);
+	probe_v3 = vec4(1.0, 0.0, 0.0, 0.0);
+	if (probe_grid.z > 0.5) {
+		probe_parts((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz), probe_v0, probe_v1, probe_v2, probe_v3);
+	}
+"""
+const VERTEX_S_GLOBALS := """varying vec4 probe_v0;
+varying vec4 probe_v1;
+varying vec4 probe_v2;
+varying vec4 probe_v3;
+"""
+
+
+static func inject_split(src: String) -> String:
+	_ensure_globals()
+	var out := src.replace("// CLOUD_SHADOW", _pixel() + VERTEX_S_GLOBALS + "// CLOUD_SHADOW")
+	var at := out.find("void vertex() {")
+	assert(at >= 0, "a shader reading the probes per vertex has a vertex()")
+	var depth := 0
+	var i := out.find("{", at)
+	while i < out.length():
+		var ch := out[i]
+		if ch == "{":
+			depth += 1
+		elif ch == "}":
+			depth -= 1
+			if depth == 0:
+				break
+		i += 1
+	out = out.substr(0, i) + VERTEX_S_USE + out.substr(i)
+	var whole := "vec4 probe_k = probe_light((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, probe_n, probe_m0, probe_sh, probe_lb, probe_leaf);"
+	assert(PIXEL_USE.contains(whole), "PIXEL_USE calls probe_light as inject_split expects")
+	var use := PIXEL_USE.replace(whole, "vec4 probe_k = probe_finish((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, probe_n, probe_v0, probe_v1, probe_v2, probe_v3, probe_m0, probe_sh, probe_leaf);")
+	return out.replace("// CLOUD_FRAGMENT ", use + "\t// CLOUD_FRAGMENT ")
+
+
 static func _pixel() -> String:
 	return PIXEL.replace("__LOCAL__", "%.2f" % LOCAL_STRENGTH).replace("__OCC_HEIGHT__", "%.2f" % OCC_HEIGHT)
 
