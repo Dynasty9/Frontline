@@ -186,6 +186,91 @@ vec4 probe_light(vec3 wp, vec3 wn, out float m0, out vec4 sh, out vec3 lb_raw, o
 	return vec4(mix(1.0, max(seen, floor_sky), k) * occ, (lb * (1.0 - seen) * probe_mix.y + ll * PROBE_LOCAL) * fade * occ);
 }
 
+// probe_light in two halves (CloudShadow.PROBES_SPLIT, the ground): what
+// depends only on where a point is (the probes' reads, the wall and hollow
+// tests, the pools of shade round vehicles) once a vertex of the ground's
+// grid, which is finer than the probes; what depends on which way the
+// surface faces (the network's share of sky) once a pixel, with the pixel's
+// own facing, so a crevice or a stone's side is shaded as before.
+// v0: the probes' sky (m1 packed, m0); v1: the bounce, the hollow's share
+// kept; v2: the local lights' glow, the fade; v3: the vehicles' shade, the
+// floor of the sky, the canopy, where between the probes' levels.
+void probe_parts(vec3 wp, vec3 wn, out vec4 v0, out vec4 v1, out vec4 v2, out vec4 v3) {
+	float ps = probe_grid.y;
+	vec3 p = wp + wn * ps * 0.6;
+	vec2 col = (p.xz + probe_grid.x) / ps;
+	vec4 bh = probe_read(col, 0.0, 2.0);
+	float base = (bh.r * 65280.0 + bh.g * 255.0) * 0.05 - 200.0;
+	float lf = (p.y - base) / ps - 0.5;
+	vec2 edge = abs(p.xz) / probe_grid.x;
+	float fade = (1.0 - smoothstep(6.5, 8.0, lf)) * (1.0 - smoothstep(0.97, 1.0, max(edge.x, edge.y)));
+	vec3 lb = vec3(0.0);
+	float leaf = 0.0;
+	float dipk = 1.0;
+	float t = 0.0;
+	vec4 a;
+	vec3 ll;
+	if (probe_grid.z > 1.5) {
+		float l0 = clamp(floor(lf), 0.0, 6.0);
+		t = clamp(lf - l0, 0.0, 1.0);
+		if (probe_mix.w > 0.5) {
+			float t_lo;
+			float t_hi;
+			col = probe_side(col, p, base, ps, t_lo, t_hi);
+			t = t_lo > t_hi ? 1.0 : (t_hi > t_lo ? 0.0 : t);
+		}
+		a = mix(probe_read(col, l0, 0.0), probe_read(col, l0 + 1.0, 0.0), t);
+		vec4 b4 = mix(probe_read(col, l0, 1.0), probe_read(col, l0 + 1.0, 1.0), t);
+		lb = b4.rgb * b4.rgb * 4.0 * probe_ref.rgb;
+		leaf = b4.a * fade * probe_mix.x;
+		float l1 = min(l0, 5.0);
+		vec3 lc = mix(probe_read(col, l1 + 1.0, 2.0).rgb, probe_read(col, l1 + 2.0, 2.0).rgb, clamp(lf - l1, 0.0, 1.0));
+		ll = lc * lc * 8.0;
+		float dr = PROBE_DIP_R / ps;
+		vec4 h4 = vec4(probe_height(col + vec2(dr, 0.0)), probe_height(col - vec2(dr, 0.0)), probe_height(col + vec2(0.0, dr)), probe_height(col - vec2(0.0, dr)));
+		float dk = clamp((dot(h4, vec4(0.25)) - base) / PROBE_DIP_R * PROBE_DIP_K, 0.0, 0.35);
+		dipk = 1.0 - dk * smoothstep(0.0, 0.25, dk);
+	} else {
+		a = probe_read(col, clamp(floor(lf + 0.5), 0.0, 7.0), 0.0);
+		vec3 lc = probe_read(col, clamp(floor(lf + 0.5), 0.0, 6.0) + 1.0, 2.0).rgb;
+		ll = lc * lc * 8.0;
+	}
+	float occ = 1.0;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	vec2 ouv = (wp.xz - probe_occ_rect.xy) * probe_occ_rect.z + 0.5;
+	if (probe_occ_rect.w > 0.5 && all(greaterThan(ouv, vec2(0.0))) && all(lessThan(ouv, vec2(1.0)))) {
+		float o = textureLod(probe_occ, ouv, 0.0).r;
+		vec2 oe = abs(ouv - 0.5) * 2.0;
+		float of = (1.0 - smoothstep(0.0, PROBE_OCC_HEIGHT, wp.y - base - 0.1)) * (1.0 - smoothstep(0.85, 1.0, max(oe.x, oe.y)));
+		occ = mix(1.0, o, of * probe_mix.x);
+	}
+#endif
+	v0 = a;
+	v1 = vec4(lb, dipk);
+	v2 = vec4(ll, fade);
+	v3 = vec4(occ, mix(PROBE_MIN_SKY_DIM, PROBE_MIN_SKY, smoothstep(0.15, 0.45, probe_ref.w)), leaf, t);
+}
+
+// the second half, a pixel: probe_light's answer from probe_parts' (interpolated)
+vec4 probe_finish(vec3 wp, vec3 wn, vec4 v0, vec4 v1, vec4 v2, vec4 v3, out float m0, out vec4 sh, out float leaf) {
+	float ps = probe_grid.y;
+	vec3 m1 = v0.rgb * 2.0 - 1.0;
+	float fade = v2.a;
+	float seen;
+	if (probe_grid.z > 1.5) {
+		vec2 col = (wp.xz + wn.xz * ps * 0.6 + probe_grid.x) / ps;
+		seen = probe_decode(v0.a, m1, wn, vec3(fract(col.x - 0.5), v3.w, fract(col.y - 0.5))) * v1.a;
+	} else {
+		seen = clamp(v0.a + 2.0 * dot(m1, wn), 0.0, 1.0);
+	}
+	m0 = mix(1.0, v0.a, fade);
+	sh = mix(vec4(0.0, 0.0, 0.0, 1.0), vec4(m1, v0.a), fade * probe_mix.x);
+	leaf = v3.z;
+	float k = fade * probe_mix.x;
+	float occ = v3.x;
+	return vec4(mix(1.0, max(seen, v3.y), k) * occ, (v1.rgb * (1.0 - seen) * probe_mix.y + v2.rgb * PROBE_LOCAL) * fade * occ);
+}
+
 // Light under a wood comes through the leaves, and a leaf passes on the green it
 // reflects (about its albedo squared) and drinks the red and blue. The skylight
 // the probes take away (1 - fill) is grey; the part of it the crowns took comes
