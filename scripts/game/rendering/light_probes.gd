@@ -1568,10 +1568,14 @@ static func inject_vertex(src: String, mapped := false) -> String:
 	_ensure_globals()
 	if mapped:
 		GrassLight._ensure_globals()
-	var out := src.replace("// CLOUD_SHADOW", _pixel() + (VERTEX_MAP_GLOBALS if mapped else "") + """varying float probe_v_k;
+	# (a shader defining PROBE_V_LOCAL keeps them as locals of its own, in
+	# vertex() and fragment() both, and hands them on itself; it may mark where
+	# in vertex() they're worked out with `// PROBE_V_HERE`)
+	var local := src.contains("#define PROBE_V_LOCAL")
+	var out := src.replace("// CLOUD_SHADOW", _pixel() + (VERTEX_MAP_GLOBALS if mapped else "") + ("" if local else """varying float probe_v_k;
 varying vec3 probe_v_e;
 varying vec3 probe_v_t;
-// CLOUD_SHADOW""")
+""") + "// CLOUD_SHADOW")
 	# at the end of vertex(), where the blade stands where it's drawn
 	var at := out.find("void vertex() {")
 	assert(at >= 0, "a shader reading the probes per vertex has a vertex()")
@@ -1591,6 +1595,9 @@ varying vec3 probe_v_t;
 		# (the map where it reaches, else the probes as before: VERTEX_USE's
 		# own resets run again, harmlessly, ahead of its body)
 		use = VERTEX_MAP_USE + "\t{" + VERTEX_USE + "\t}\n"
+	var here := out.find("// PROBE_V_HERE", at)
+	if here >= 0 and here < i:
+		i = here
 	out = out.substr(0, i) + use + out.substr(i)
 	return out.replace("// CLOUD_FRAGMENT ", VERTEX_FRAGMENT + "	// CLOUD_FRAGMENT ")
 
