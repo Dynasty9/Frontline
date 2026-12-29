@@ -1,6 +1,297 @@
 {
   "releases": [
     {
+      "version": "2.10.1",
+      "tag": "v2.10.1",
+      "name": "Burning wrecks and armour hits look filmed too",
+      "date": "2026-12-29",
+      "summary": "Rounds flash white against armour and fling out burning metal, a tank's ammunition roars out of its hatch as a tower of flame, shells burst overhead in ragged black stars, walls come down in a rolling bank of dust, and wrecks and spilt fuel burn with real flames.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.10.1",
+      "pull_requests": [
+        1279,
+        1291,
+        1298,
+        1330,
+        1331,
+        1332,
+        1333,
+        1334,
+        1335,
+        1336,
+        1341,
+        1347,
+        1360,
+        1366,
+        1367,
+        1368
+      ],
+      "entries": [
+        {
+          "slug": "armour-hits-and-fires-from-real-footage",
+          "title": "Burning wrecks and armour hits look filmed too",
+          "kind": "improved",
+          "summary": "Rounds flash white against armour and fling out burning metal, a tank's ammunition roars out of its hatch as a tower of flame, shells burst overhead in ragged black stars, walls come down in a rolling bank of dust, and wrecks and spilt fuel burn with real flames.",
+          "body": "- Fires spread as wide as what is burning, and die down as it burns out.\n- Falling walls raise dust as tall and as wide as the masonry that came down, with a cast of its brick or plaster.\n- A knocked-out vehicle stays burnt black as it burns, where it used to turn back to its clean paint a moment after the blast.\n- The rubble of a fallen wall no longer flashes up for a moment in the wrong place.\n- Low effects and the browser version keep the earlier effects.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/armour-hits-and-fires-from-real-footage/clip.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/armour-hits-and-fires-from-real-footage/clip-poster.jpg",
+              "caption": "A tank and a pickup blow up at sunset, the tank's ammunition roars out of its hatch, and the truck beside it goes up too"
+            }
+          ]
+        },
+        {
+          "slug": "soldiers-equipment",
+          "title": "Soldiers wear their own equipment",
+          "kind": "improved",
+          "summary": "Every soldier near the camera has a face and is dressed for his side and his job: helmets, headsets and plate carriers for the Coalition, and chest rigs, old flak vests, scarves and whatever hat they own for the Rebels.",
+          "body": "- Machine gunners' assistants carry packs, snipers wear bush hats and commanders a cap or a beret.\n- The robotic frame soldiers wore on their backs, arms and legs is gone.\n- What a man wears changes only how he looks, not how he fights.\n- Rebels hold their AKs, and gunners and snipers their own weapons, properly: the front hand no longer floats above them.\n- Vehicle crews, stretcher bearers and drone operators have the same new bodies, in place of the old mannequins.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/soldiers-equipment/coalition-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/soldiers-equipment/coalition-after.jpg",
+              "caption": "A Coalition rifleman, gunner, medic, assistant gunner and sniper."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/soldiers-equipment/faces-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/soldiers-equipment/faces-after.jpg",
+              "caption": "A Coalition rifleman and two Rebel fighters."
+            }
+          ]
+        },
+        {
+          "slug": "trench-close-up",
+          "title": "Trenches that look right up close",
+          "kind": "improved",
+          "summary": "On foot in a trench, the metal sheets and your rifle's wood are no longer bright orange, puddles are dark muddy water, and the dug earth lies in low, blunt mounds.",
+          "body": "- **Metal sheets** along trench walls are dull zinc or rusty brown.\n- **The AKM's wood** is a dark, worn brown.\n- **Puddles** in Trench Assault's shell holes and mud are darker and have smoother edges.\n- **Earth beside every trench** lies lower and rounder.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/trench-close-up/on-foot-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/trench-close-up/on-foot-after.jpg",
+              "caption": "The sheets are dull zinc and brown, the rifle's wood is dark, and the heap where the trenches meet is a low mound."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/trench-close-up/puddles-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/trench-close-up/puddles-after.jpg",
+              "caption": "Rain standing in the shell holes is dark, muddy water instead of pale grey patches."
+            }
+          ]
+        },
+        {
+          "slug": "wildlife-coats",
+          "title": "Deer, dogs and other animals have more distinct coats",
+          "kind": "improved",
+          "summary": "Look closely as a deer grazes or a dog runs through a village and you can see the markings on its coat. Fish and dolphins have more detailed shapes as they swim.",
+          "body": "- Bears, hares, rats and village cats have real bodies and coats too.\n- They still walk, gallop, graze, wag, swim and stand up on their hind legs.\n- Each has lighter versions for the distance.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/wildlife-coats/deer-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/wildlife-coats/deer-after.jpg",
+              "caption": "A stag, and a doe grazing."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/wildlife-coats/coyote-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/wildlife-coats/coyote-after.jpg",
+              "caption": "A coyote."
+            }
+          ]
+        },
+        {
+          "slug": "worn-edges-on-buildings",
+          "title": "Chipped concrete and bolted steel up close",
+          "kind": "improved",
+          "summary": "Concrete bunkers have chipped, rain-marked edges and bolted steel doors, and brick houses have worn sills, lintels and doorsteps.",
+          "body": "- **Bunkers:** the Coalition's concrete bunker has knocked-off corners along its roof slab, weathered frames round\n  its firing slits, and steel doors with bolted straps, a weld and a screwed-on frame.\n- **Brick houses:** window sills, concrete lintels and doorsteps are pitted, cracked and chipped along their edges.\n- You'll notice it most on foot, standing next to a building.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/worn-edges-on-buildings/bunker-door-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/worn-edges-on-buildings/bunker-door-after.jpg",
+              "caption": "The back of a Coalition bunker: a chipped, rain-marked roof slab and bolted steel doors"
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/worn-edges-on-buildings/house-window-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/worn-edges-on-buildings/house-window-after.jpg",
+              "caption": "A brick house's window: a cracked, chipped lintel over it and a stained sill under it"
+            }
+          ]
+        },
+        {
+          "slug": "blue-smoke-in-fires",
+          "title": "Smoke over burning vehicles no longer flashes blue",
+          "kind": "fixed",
+          "summary": "Black smoke in front of the flames of a vehicle blowing up could turn bright blue. It now stays black.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/blue-smoke-in-fires/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/blue-smoke-in-fires/after.jpg",
+              "caption": "A tank blowing up: the smoke in front of its flames turned bright blue; now it stays black."
+            }
+          ]
+        },
+        {
+          "slug": "clouds-after-minimizing",
+          "title": "The sky no longer turns grey after the window was minimized",
+          "kind": "fixed",
+          "summary": "Coming back to a minimized game could show a flat grey sky, or a dark band along the horizon, until the clouds were drawn again. The clouds are now there at once.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "columns-pass-head-on",
+          "title": "Columns that meet head-on pass each other",
+          "kind": "fixed",
+          "summary": "Drivers now draw aside early for vehicles coming the other way, so two columns meeting head-on drive past instead of stopping nose to nose.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/columns-pass-head-on/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/columns-pass-head-on/after.jpg",
+              "caption": "Two columns meeting head-on jammed nose to nose; now they drive past each other."
+            }
+          ]
+        },
+        {
+          "slug": "near-soldiers-first",
+          "title": "Soldiers next to the camera no longer stand in plain grey",
+          "kind": "fixed",
+          "summary": "Soldiers close to the camera could stand in plain grey for several seconds in a big battle. The nearest now get their full uniform first.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "no-blue-beside-hits",
+          "title": "Dark smoke beside a bright hit no longer turns navy blue",
+          "kind": "fixed",
+          "summary": "A bright hit near the middle of the view tinted the dark smoke and soot beside it navy blue, and what lay on its other side red. The lens glow there now keeps the colour of the flash.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/no-blue-beside-hits/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/no-blue-beside-hits/after.jpg",
+              "caption": "A tank hit near the middle of the view: the soot above the flash turned navy blue; now it stays black."
+            }
+          ]
+        },
+        {
+          "slug": "no-hitch-when-a-base-goes-up",
+          "title": "No hitch on the host when a base building goes up",
+          "kind": "fixed",
+          "summary": "When you host a battle, a barracks, factory or other base building put down by either side no longer stalls your game for a moment: it is built over a few frames and fades in, as it already did for everyone who joined.",
+          "body": "- The same goes for sandbags, barricades, Hesco walls, wire, tank traps and concrete walls.\n- In an AI battle the commanders' first buildings were the worst moments of the opening seconds (a 20 to 40 ms stall each).",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "smooth-lens-glow",
+          "title": "Lens glow is smooth, without stripes or square spots",
+          "kind": "fixed",
+          "summary": "Lens glow from a fire or flash at night no longer shows stripes, and a bright hit no longer prints four square spots round itself.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/smooth-lens-glow/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/smooth-lens-glow/after.jpg",
+              "caption": "Lens glow from a gun firing at night, both pictures brightened alike: it fell in upright stripes; now it is smooth."
+            }
+          ]
+        },
+        {
+          "slug": "strewn-nuclear-rubble",
+          "title": "A nuclear strike leaves scattered rubble",
+          "kind": "fixed",
+          "summary": "Flattened houses now leave rubble strewn about. The neat rings of identical heaps where the walls stood are gone.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/strewn-nuclear-rubble/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/strewn-nuclear-rubble/after.jpg",
+              "caption": "Each flattened house was a neat ring of heaps; now its rubble lies scattered."
+            }
+          ]
+        },
+        {
+          "slug": "towns-come-into-view-smoothly",
+          "title": "Fewer hitches as towns come into view",
+          "kind": "fixed",
+          "summary": "Panning over a town no longer jerks for a moment as its houses and walls are gathered up to draw together. The work is spread over the next few frames, and the town looks just as it did.",
+          "body": "- **What it was.** Each block of a town is drawn as one piece once all of it is built. Readying, hanging and showing that\n  piece could all fall in one frame, 14 to 16 ms on our test machine, and showed as a small hitch.\n- **Now** each of those steps waits for a frame with time to spare, and the block is shown in a frame of its own.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "trench-bank-edges",
+          "title": "Trench banks that run into the ground",
+          "kind": "fixed",
+          "summary": "The earth thrown up along the trenches in Trench Assault now thins out into the mud around it, instead of ending in torn edges with holes in them.",
+          "body": "- Banks beside every trench have a flatter foot, with a few loose crumbs at the very edge.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/trench-bank-edges/banks-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/trench-bank-edges/banks-after.jpg",
+              "caption": "The banks slope down into the mud, where their edges used to end in torn flaps and holes."
+            }
+          ]
+        },
+        {
+          "slug": "warm-river-glints",
+          "title": "Rivers catch the warm light of dawn",
+          "kind": "fixed",
+          "summary": "At sunrise, ripples sparkle in the colour of the sun. The extra patch of blue-white glitter on the opposite side of the river is gone.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/warm-river-glints/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/warm-river-glints/after.jpg",
+              "caption": "The cold blue-white patch on the river is gone."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.10.0",
       "tag": "v2.10.0",
       "name": "Trench Assault: drop into the battle for the line",
@@ -184,7 +475,14 @@
           "body": "",
           "layoutComparison": null,
           "screenshots": [],
-          "videos": []
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/smooth-night-streaks/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/smooth-night-streaks/after.jpg",
+              "caption": "The streak beside a bright flash was a row of squares; now it is one smooth line."
+            }
+          ]
         },
         {
           "slug": "vehicles-keep-apart",
@@ -194,7 +492,14 @@
           "body": "",
           "layoutComparison": null,
           "screenshots": [],
-          "videos": []
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/vehicles-keep-apart/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/vehicles-keep-apart/after.jpg",
+              "caption": "A carrier drove through the car and the carrier behind it; now each keeps clear of the next."
+            }
+          ]
         }
       ]
     },
