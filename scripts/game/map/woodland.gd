@@ -32,10 +32,12 @@ func setup() -> void:
 	var scans := ["fern_02", "dead_tree_trunk_02", "", "", "", "fern_02", "tree_stump_01", "nettle_plant", "nettle_plant", "rock_moss_set_01", "rock_moss_set_01", "grass_medium_01", "grass_medium_01", "pine_sapling_small-twig", "pine_sapling_small-bark", "pine_sapling_small-twig", "pine_sapling_small-bark"]
 	scans.append("shrub_02")
 	scans.append("")
-	var shader := CloudShadow.make(MapDims.shader(SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
+	var flags := CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX
+	var shader := CloudShadow.make(MapDims.shader(SHADER), flags)
+	var solid := CloudShadow.make(MapDims.shader("#define WOOD_SOLID\n" + SHADER), flags) if OPAQUE_SOLIDS else shader
 	for i in meshes.size():
 		var material := ShaderMaterial.new()
-		material.shader = shader
+		material.shader = shader if types[i] in CUT_OUT else solid
 		material.set_shader_parameter("kind", types[i])
 		material.set_shader_parameter("evergreen", i in [13, 15])  # (the pine saplings' needles keep their green in winter)
 		if scans[i] != "":
@@ -188,6 +190,46 @@ static func place(job: Grass.ChunkJob, aabbs_v: Array[AABB]) -> void:
 	job.wood_cd = colors
 
 
+## The kinds (the shader's `kind`) drawn through holes in their pictures (ferns,
+## nettles, grasses, needles, litter, the snow's well). The rest (deadwood,
+## stumps, stones, toadstools, butterflies) are solid, and drawn as solid: a
+## shader that can cut a hole in a pixel can't be drawn front to back with the
+## hidden pixels skipped, nor its shadow without running it (FL_WOOD_ALL_CUT=1:
+## all with holes, as before, to compare).
+const CUT_OUT: Array[int] = [0, 2, 5, 7]
+static var OPAQUE_SOLIDS := not OS.has_environment("FL_WOOD_ALL_CUT")
+
+
+## The scans' lighter versions are taken this much sooner than the engine
+## would (its lod_bias). By its own measure a stump's first lighter version,
+## within a few centimetres of the scan, would wait till it was 900 m off: so
+## every stump, rock and nettle in reach drew all its triangles, two or three
+## thousand on something a few dozen pixels across (1.7 ms of the frame close
+## to the ground on the MacBook). At 0.05 it comes in at about 50 m.
+## The saplings' needles and the ferns keep the engine's choice: their
+## lighter versions change the fronds' shapes where the eye can tell. So do
+## the fallen trunk and the shrub: their lighter versions leave out the loose
+## twigs and the pale dry stems.
+const LIGHTER := 0.05
+const FULL_DETAIL: Array[int] = [0, 1, 5, 13, 15, 17]
+## FL_WOOD_LOD_BIAS=b: every kind at that bias instead (1: the engine's own), to compare.
+static var LOD_BIAS := float(OS.get_environment("FL_WOOD_LOD_BIAS")) if OS.has_environment("FL_WOOD_LOD_BIAS") else 0.0
+
+
+## The kinds that cast shadows (FL_WOOD_CASTERS=1,6,...: only these, to price
+## each one's shadow; empty: none).
+static var CASTERS: Array[int] = _casters()
+
+
+static func _casters() -> Array[int]:
+	var out: Array[int] = [1, 6, 9, 10, 13, 14, 15, 16]
+	if OS.has_environment("FL_WOOD_CASTERS"):
+		out.clear()
+		for part in OS.get_environment("FL_WOOD_CASTERS").split(",", false):
+			out.append(int(part))
+	return out
+
+
 ## The forest floor's meshes for what place() worked out (main thread).
 func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 	var transforms := job.wood_xf
@@ -205,10 +247,11 @@ func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 		materials[i].set_shader_parameter("trench_mask", grass.mat.get_shader_parameter("trench_mask"))
 		materials[i].set_shader_parameter("scar", grass.scar_tex)
 		var node := grass._mm(meshes[i], materials[i], transforms[i], colors[i], 95.0 if i in [1, 6, 9, 10, 13, 14, 15, 16] else 65.0, StringName("Wood%d_" % i))
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i in [1, 6, 9, 10, 13, 14, 15, 16] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i in CASTERS else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.lod_bias = LOD_BIAS if LOD_BIAS > 0.0 else (1.0 if i in FULL_DETAIL else LIGHTER)
 		# Wind and butterfly flight move beyond the imported mesh bounds.
 		node.extra_cull_margin = 1.5
-		if i == STUMP:
+		if i == STUMP and i in CASTERS:
 			_cast_lighter(node, transforms[i], colors[i])
 		nodes.append(node)
 
@@ -429,11 +472,13 @@ void fragment() {
 	vec4 photograph = texture(surface, UV);
 	if (OUTPUT_IS_SRGB) photograph.rgb = mix(photograph.rgb / 12.92, pow((photograph.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), photograph.rgb));
 	vec3 col = photograph.rgb;
+#ifndef WOOD_SOLID
 	ALPHA = 1.0;
 	ALPHA_SCISSOR_THRESHOLD = 0.25;
 	if (kind == 0 || kind == 2 || kind == 5) {
 		ALPHA = photograph.a;
 	}
+#endif
 	if (kind == 0 || kind == 5) col *= mix(vec3(0.62,0.76,0.55), vec3(0.88,0.92,0.72), variation) * mix(0.6, 1.0, root_light);
 	if (kind == 1) col *= mix(vec3(0.55,0.52,0.43), vec3(0.8,0.83,0.65), variation);
 	if (kind == 6) col *= mix(vec3(0.9), vec3(0.6,0.7,0.57), damp);
@@ -451,7 +496,9 @@ void fragment() {
 		// (needles and dead leaves, darker in the damp; the rim ragged)
 		float litter = wood_noise(wpos.xz * 4.1) * 0.6 + wood_noise(wpos.xz * 13.0) * 0.4;
 		col = mix(vec3(0.035, 0.026, 0.017), vec3(0.085, 0.06, 0.035), litter) * mix(1.1, 0.75, damp);
+#ifndef WOOD_SOLID
 		ALPHA = 1.0 - smoothstep(0.55, 0.85, COLOR.r + (wood_noise(wpos.xz * 2.3 + variation * 9.0) - 0.5) * 0.45);
+#endif
 	}
 	if (kind == 4) {
 		vec3 wing = photograph.rgb * 0.8;
