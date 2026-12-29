@@ -32,10 +32,12 @@ func setup() -> void:
 	var scans := ["fern_02", "dead_tree_trunk_02", "", "", "", "fern_02", "tree_stump_01", "nettle_plant", "nettle_plant", "rock_moss_set_01", "rock_moss_set_01", "grass_medium_01", "grass_medium_01", "pine_sapling_small-twig", "pine_sapling_small-bark", "pine_sapling_small-twig", "pine_sapling_small-bark"]
 	scans.append("shrub_02")
 	scans.append("")
-	var shader := CloudShadow.make(MapDims.shader(SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
+	var flags := CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX
+	var shader := CloudShadow.make(MapDims.shader(SHADER), flags)
+	var solid := CloudShadow.make(MapDims.shader("#define WOOD_SOLID\n" + SHADER), flags) if OPAQUE_SOLIDS else shader
 	for i in meshes.size():
 		var material := ShaderMaterial.new()
-		material.shader = shader
+		material.shader = shader if types[i] in CUT_OUT else solid
 		material.set_shader_parameter("kind", types[i])
 		material.set_shader_parameter("evergreen", i in [13, 15])  # (the pine saplings' needles keep their green in winter)
 		if scans[i] != "":
@@ -186,6 +188,16 @@ static func place(job: Grass.ChunkJob, aabbs_v: Array[AABB]) -> void:
 		colors[18].append(Color(rng.randf(), rng.randf(), 0.5, 0))
 	job.wood_xf = transforms
 	job.wood_cd = colors
+
+
+## The kinds (the shader's `kind`) drawn through holes in their pictures (ferns,
+## nettles, grasses, needles, litter, the snow's well). The rest (deadwood,
+## stumps, stones, toadstools, butterflies) are solid, and drawn as solid: a
+## shader that can cut a hole in a pixel can't be drawn front to back with the
+## hidden pixels skipped, nor its shadow without running it (FL_WOOD_ALL_CUT=1:
+## all with holes, as before, to compare).
+const CUT_OUT: Array[int] = [0, 2, 5, 7]
+static var OPAQUE_SOLIDS := not OS.has_environment("FL_WOOD_ALL_CUT")
 
 
 ## The kinds that cast shadows (FL_WOOD_CASTERS=1,6,...: only these, to price
@@ -443,11 +455,13 @@ void fragment() {
 	vec4 photograph = texture(surface, UV);
 	if (OUTPUT_IS_SRGB) photograph.rgb = mix(photograph.rgb / 12.92, pow((photograph.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), photograph.rgb));
 	vec3 col = photograph.rgb;
+#ifndef WOOD_SOLID
 	ALPHA = 1.0;
 	ALPHA_SCISSOR_THRESHOLD = 0.25;
 	if (kind == 0 || kind == 2 || kind == 5) {
 		ALPHA = photograph.a;
 	}
+#endif
 	if (kind == 0 || kind == 5) col *= mix(vec3(0.62,0.76,0.55), vec3(0.88,0.92,0.72), variation) * mix(0.6, 1.0, root_light);
 	if (kind == 1) col *= mix(vec3(0.55,0.52,0.43), vec3(0.8,0.83,0.65), variation);
 	if (kind == 6) col *= mix(vec3(0.9), vec3(0.6,0.7,0.57), damp);
@@ -465,7 +479,9 @@ void fragment() {
 		// (needles and dead leaves, darker in the damp; the rim ragged)
 		float litter = wood_noise(wpos.xz * 4.1) * 0.6 + wood_noise(wpos.xz * 13.0) * 0.4;
 		col = mix(vec3(0.035, 0.026, 0.017), vec3(0.085, 0.06, 0.035), litter) * mix(1.1, 0.75, damp);
+#ifndef WOOD_SOLID
 		ALPHA = 1.0 - smoothstep(0.55, 0.85, COLOR.r + (wood_noise(wpos.xz * 2.3 + variation * 9.0) - 0.5) * 0.45);
+#endif
 	}
 	if (kind == 4) {
 		vec3 wing = photograph.rgb * 0.8;
