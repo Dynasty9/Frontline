@@ -54,12 +54,6 @@ var _wash := PackedFloat32Array()  # the helipads, for the grass round them (was
 var _bounds := {}  # local terrain heights for chunks still waiting to be built
 var _built := {}  # Vector2i -> Array of nodes
 var _stones: Dictionary[Vector2i, MultiMeshInstance3D] = {}  # each built chunk's stones, if it has any (_shade_stones)
-var _blades: Dictionary[Vector2i, MultiMeshInstance3D] = {}  # each built chunk's blades (_far_blades)
-var clump_far: ArrayMesh  # the clump with a triangle a blade, for patches all past FAR_BLADES
-## Patches whose nearest corner is further off than this draw their blades a
-## triangle each (clump_far), not three: past it a blade is a pixel or two
-## across and its bend can't be seen. FL_GRASS_FAR=m sets it; unset, off.
-static var FAR_BLADES := float(OS.get_environment("FL_GRASS_FAR")) if OS.has_environment("FL_GRASS_FAR") else INF
 var _stale := {}  # Vector2i -> Array of nodes: a changed chunk's old grass, shown till its new grass is made
 var _center := Vector2i(999999, 999999)
 const REACH := 7  # beyond the bushes' 170 m fade, including a chunk and pan margin
@@ -84,7 +78,6 @@ var _stone_shadow_t := 0.0
 func _ready() -> void:
 	process_priority = 20  # The camera and director have chosen this frame's view.
 	clump = _make_clump()
-	clump_far = _make_clump(true)
 	reed = _make_reed()
 	bush = _make_bush()
 	stone = _make_stone()
@@ -346,7 +339,6 @@ func _view_process(dt: float) -> void:
 	if _stone_shadow_t <= 0.0:
 		_stone_shadow_t = 0.25
 		_shade_all_stones(camera.global_position)
-		_far_all_blades(camera.global_position)
 	if _chunk_task >= 0 and ViewJobs.is_done(_chunk_task):
 		ViewJobs.finish(_chunk_task)
 		_chunk_task = -1
@@ -459,7 +451,6 @@ func _lay_out() -> void:
 			_stale[c] = _built[c]
 			_built.erase(c)
 			_stones.erase(c)
-			_blades.erase(c)
 	_center = Vector2i(999999, 999999)  # (queued again from where the camera is: the changed ones and any not built)
 
 
@@ -476,7 +467,6 @@ func _stream(pos: Vector3) -> void:
 				node.queue_free()
 			_built.erase(key)
 			_stones.erase(key)
-			_blades.erase(key)
 	for key: Vector2i in _stale.keys():
 		if absi(key.x - center.x) > REACH + 2 or absi(key.y - center.y) > REACH + 2:
 			_free_stale(key)
@@ -625,7 +615,6 @@ func _clear() -> void:
 			node.queue_free()
 	_built.clear()
 	_stones.clear()
-	_blades.clear()
 	_free_stale_all()
 	_queue.clear()
 	_generation += 1
@@ -1541,14 +1530,10 @@ func _build_chunk(c: Vector2i) -> void:
 func _nodes_for(job: ChunkJob) -> Array:
 	var nodes := []
 	_stones.erase(job.cell)
-	_blades.erase(job.cell)
 	if not job.xf.is_empty():
 		var reach := GRASS_REACH_HIGH if level == 2 else GRASS_REACH
 		mat.set_shader_parameter("grass_reach", reach)
-		var blades := _shrinking(_mm(clump, mat, job.xf, job.cd, reach, &"Blades"), reach)
-		nodes.append(blades)
-		if FAR_BLADES < INF:
-			_blades[job.cell] = blades
+		nodes.append(_shrinking(_mm(clump, mat, job.xf, job.cd, reach, &"Blades"), reach))
 	if not job.reed_xf.is_empty():
 		nodes.append(_shrinking(_mm(reed, reed_mat, job.reed_xf, job.reed_cd, REED_REACH, &"Reeds"), REED_REACH))
 	if not job.bush_xf.is_empty():
@@ -1574,8 +1559,6 @@ func _nodes_for(job: ChunkJob) -> Array:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera and _stones.has(job.cell):
 		_shade_stones(job.cell, _stones[job.cell], camera.global_position)
-	if camera and _blades.has(job.cell):
-		_far_blades(job.cell, _blades[job.cell], camera.global_position)
 	return nodes
 
 
@@ -1595,24 +1578,6 @@ func _shade_stones(key: Vector2i, node: GeometryInstance3D, eye: Vector3) -> voi
 func _shade_all_stones(eye: Vector3) -> void:
 	for key: Vector2i in _stones:
 		_shade_stones(key, _stones[key], eye)
-
-
-## A patch's blades a triangle each once all of it is past FAR_BLADES (by its
-## nearest corner, with 2 m to spare each way so it doesn't flick between).
-func _far_blades(key: Vector2i, node: MultiMeshInstance3D, eye: Vector3) -> void:
-	var middle := Vector3((key.x + 0.5) * CHUNK, eye.y, (key.y + 0.5) * CHUNK)
-	var away := eye.distance_to(middle) - CHUNK * 0.71
-	var mm := node.multimesh
-	var far := mm.mesh == clump_far
-	if far and away < FAR_BLADES - 2.0:
-		mm.mesh = clump
-	elif not far and away > FAR_BLADES + 2.0:
-		mm.mesh = clump_far
-
-
-func _far_all_blades(eye: Vector3) -> void:
-	for key: Vector2i in _blades:
-		_far_blades(key, _blades[key], eye)
 
 
 const WET_CELLS := 5  # moisture lattice points across a chunk (8 m apart)
@@ -1711,10 +1676,7 @@ static func _shrinking(mi: MultiMeshInstance3D, reach: float) -> MultiMeshInstan
 	return mi
 
 
-## (`far`: the same blades, a triangle each from the root to the tip, its root
-## broader by as much as the bend and the middle gave it, so a far meadow is
-## as thick; the same draws, so each blade stands where it did)
-func _make_clump(far := false) -> ArrayMesh:
+func _make_clump() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
@@ -1733,12 +1695,7 @@ func _make_clump(far := false) -> ArrayMesh:
 		var middle := base + lean * 0.25 + Vector3(0, height * 0.5, 0)
 		var points := [base - side, base + side, middle - side * 0.65, middle + side * 0.65, base + lean + Vector3(0, height, 0)]
 		var heights := [0.0, 0.0, 0.5, 0.5, 1.0]
-		var corners: Array[int] = [0, 1, 2, 1, 3, 2, 2, 3, 4]
-		if far:
-			points[0] = base - side * 1.15
-			points[1] = base + side * 1.15
-			corners = [0, 1, 4]
-		for index: int in corners:
+		for index: int in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(0.5, heights[index]))
 			st.add_vertex(points[index])

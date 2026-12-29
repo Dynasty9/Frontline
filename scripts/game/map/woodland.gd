@@ -234,7 +234,7 @@ func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i in CASTERS else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Wind and butterfly flight move beyond the imported mesh bounds.
 		node.extra_cull_margin = 1.5
-		if i == STUMP:
+		if i == STUMP and i in CASTERS:
 			_cast_lighter(node, transforms[i], colors[i])
 		nodes.append(node)
 
