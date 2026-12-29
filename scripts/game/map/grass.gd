@@ -1804,7 +1804,8 @@ func _make_stone() -> ArrayMesh:
 
 
 ## FL_GRASS_COST=flat,notex,noprobes (and noback, noao, norecv: no light
-## through the blades, no AO, no shadows on them): parts of the blades' shader left out,
+## through the blades, no AO, no shadows on them; unshaded: no lighting at
+## all; novert: none of the vertex work but the fade at the reach): parts of the blades' shader left out,
 ## to price them (flat: one colour, none of the pixel work; notex: no scar,
 ## trench or ground-height reads per corner; noprobes: no light probes).
 static var _cost_parts := PackedStringArray(OS.get_environment("FL_GRASS_COST").split(",", false))
@@ -1828,6 +1829,9 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 #ifdef COST_NORECV
 render_mode shadows_disabled;
+#endif
+#ifdef COST_UNSHADED
+render_mode unshaded;
 #endif
 
 uniform vec3 base_col : source_color = vec3(0.14, 0.19, 0.07);
@@ -1870,6 +1874,14 @@ void vertex() {
 	// and the end of their patch's range, drawn but no longer standing
 	float far = distance(o, CAMERA_POSITION_WORLD) + (fract(rnd * 13.71) - 0.5) * 12.0;
 	bool gone = far >= grass_reach - 6.0;
+#ifdef COST_NOVERT
+	VERTEX *= gone ? 0.0 : 1.0;
+	ground_v = vec4(0.0);
+	snow_v = vec3(0.0);
+#ifdef CLOUD_PATTERN
+	cloud_v = 1.0;
+#endif
+#else
 	if (gone) {
 		VERTEX = vec3(0.0);
 		ground_v = vec4(0.0);
@@ -1958,6 +1970,7 @@ void vertex() {
 		ground_v = vec4(INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.a, burnt, marks.b);
 		snow_v = vec3(drifted, thawed, edge);
 	}
+#endif
 }
 
 void fragment() {
