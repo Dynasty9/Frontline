@@ -200,6 +200,11 @@ const CUT_OUT: Array[int] = [0, 2, 5, 7]
 static var OPAQUE_SOLIDS := not OS.has_environment("FL_WOOD_ALL_CUT")
 
 
+## FL_WOOD_LOD_BIAS=b: the undergrowth's lighter versions taken that much
+## sooner (the engine's lod_bias; 1 as it is), to price their detail.
+static var LOD_BIAS := float(OS.get_environment("FL_WOOD_LOD_BIAS")) if OS.has_environment("FL_WOOD_LOD_BIAS") else 0.0
+
+
 ## The kinds that cast shadows (FL_WOOD_CASTERS=1,6,...: only these, to price
 ## each one's shadow; empty: none).
 static var CASTERS: Array[int] = _casters()
@@ -232,6 +237,8 @@ func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 		materials[i].set_shader_parameter("scar", grass.scar_tex)
 		var node := grass._mm(meshes[i], materials[i], transforms[i], colors[i], 95.0 if i in [1, 6, 9, 10, 13, 14, 15, 16] else 65.0, StringName("Wood%d_" % i))
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i in CASTERS else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if LOD_BIAS > 0.0:
+			node.lod_bias = LOD_BIAS
 		# Wind and butterfly flight move beyond the imported mesh bounds.
 		node.extra_cull_margin = 1.5
 		if i == STUMP and i in CASTERS:
