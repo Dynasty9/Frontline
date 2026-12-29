@@ -188,6 +188,20 @@ static func place(job: Grass.ChunkJob, aabbs_v: Array[AABB]) -> void:
 	job.wood_cd = colors
 
 
+## The kinds that cast shadows (FL_WOOD_CASTERS=1,6,...: only these, to price
+## each one's shadow; empty: none).
+static var CASTERS: Array[int] = _casters()
+
+
+static func _casters() -> Array[int]:
+	var out: Array[int] = [1, 6, 9, 10, 13, 14, 15, 16]
+	if OS.has_environment("FL_WOOD_CASTERS"):
+		out.clear()
+		for part in OS.get_environment("FL_WOOD_CASTERS").split(",", false):
+			out.append(int(part))
+	return out
+
+
 ## The forest floor's meshes for what place() worked out (main thread).
 func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 	var transforms := job.wood_xf
@@ -205,7 +219,7 @@ func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 		materials[i].set_shader_parameter("trench_mask", grass.mat.get_shader_parameter("trench_mask"))
 		materials[i].set_shader_parameter("scar", grass.scar_tex)
 		var node := grass._mm(meshes[i], materials[i], transforms[i], colors[i], 95.0 if i in [1, 6, 9, 10, 13, 14, 15, 16] else 65.0, StringName("Wood%d_" % i))
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i in [1, 6, 9, 10, 13, 14, 15, 16] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i in CASTERS else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Wind and butterfly flight move beyond the imported mesh bounds.
 		node.extra_cull_margin = 1.5
 		if i == STUMP:
