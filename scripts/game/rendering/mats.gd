@@ -69,7 +69,8 @@ static func is_surface(sh: Shader) -> bool:
 ## The shared surface shader as CloudShadow.make is given it (and ShaderBudget's test).
 static func surface_source() -> String:
 	var surface: String = with_man_lift(SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL), false)
-	return code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER + WetLights.GLSL)))
+	var lean := "#define MATS_LEAN\n" if OS.has_environment("FL_MATS_LEAN") else ""
+	return lean + code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER + WetLights.GLSL)))
 
 
 # --- per-object values ------------------------------------------------------------------
