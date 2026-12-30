@@ -692,14 +692,16 @@ func _goes_up(d: MissionDirector, v: Variant) -> void:
 ## nobody else fires on that one: it's this round that does it.
 func _hold_for_the_film(d: MissionDirector) -> void:
 	var now := d.world.time
-	for v: Variant in tanks + scouts if not _spared.is_empty() else []:
-		if not _live(v) or not is_instance_valid((v as Vehicle).target):
+	var quiet := _spared.values().any(func(from: float) -> bool: return now > from)
+	for v: Variant in tanks + scouts if quiet else []:
+		if not _live(v):
 			continue
 		var ours := v as Vehicle
-		if now > float(_spared.get(ours.target.eid, INF)):
-			ours.cannon_t = maxf(ours.cannon_t, 0.5)
-			ours.mg_t = maxf(ours.mg_t, 0.5)
-			ours.atgm_t = maxf(ours.atgm_t, now + 0.5)
+		# (a missile takes seconds to get there: none sets off, whatever for)
+		ours.atgm_t = maxf(ours.atgm_t, now + 2.0)
+		if is_instance_valid(ours.target) and now > float(_spared.get(ours.target.eid, INF)):
+			ours.cannon_t = maxf(ours.cannon_t, 2.0)
+			ours.mg_t = maxf(ours.mg_t, 2.0)
 
 
 ## Lorries that had fuel or shells aboard and have just been hit.
