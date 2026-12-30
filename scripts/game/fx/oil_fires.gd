@@ -87,7 +87,7 @@ func _flames(kind: Dictionary, tall: float, by: bool, dice: RandomNumberGenerato
 	for k: int in jets:
 		# (out of a split wellhead each goes its own way, one much the strongest)
 		var high := tall if k == 0 else tall * dice.randf_range(0.35, 0.7)
-		var way := Vector2.from_angle(turn + k * 2.3) * (dice.randf_range(0.0, 0.1) if k == 0 else dice.randf_range(0.35, 0.8))
+		var way := Vector2.from_angle(turn + k * 2.3) * (dice.randf_range(0.0, 0.1) if k == 0 else dice.randf_range(0.18, 0.42))
 		out.append({"at": pipe, "size": Vector2(high * 0.8 * float(kind.girth) * dice.randf_range(0.88, 1.12), high), "lean": way, "pool": false})
 	for k: int in dice.randi_range(int(kind.pools[0]), int(kind.pools[1])):
 		var off := Vector2.from_angle(dice.randf() * TAU) * tall * float(kind.lake) * sqrt(dice.randf())
@@ -136,7 +136,9 @@ func _well(i: int) -> void:
 	Mats.set_inst(halo, &"seed", seed_of)
 	Mats.set_inst(halo, &"hot", hot * hot)
 	Mats.set_inst(halo, &"way", Vector4(0, 0, surge, pace))
-	_smoke(foot + Vector3(0, tall * 0.5, 0), tall * float(kind.smoke), seed_of, kind, dice)
+	# (off the top of its strongest flame, wherever that is blown to)
+	var top: Vector2 = (fires[0].lean as Vector2) * 0.7 + Vector2(0.92, 0.38) * 0.07
+	_smoke(foot + Vector3(top.x, 0.58, top.y) * tall, tall * float(kind.smoke), seed_of, kind, dice)
 	if not by:
 		return
 	_pool(foot, tall, seed_of)
