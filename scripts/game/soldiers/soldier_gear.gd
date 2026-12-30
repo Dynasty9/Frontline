@@ -47,6 +47,7 @@ const STEEL := Color(0.45, 0.48, 0.53)
 ## Its plate carriers and packs, grey already: no paler than the uniform.
 const SHADED := Color(0.52, 0.55, 0.53)
 const PLAIN := Color.WHITE
+const EARTH := Color(1.0, 0.86, 0.60)  # (a taken Coalition carrier, dulled with mud)
 const FACES := ["head_a", "head_c", "head_a", "head_c", "head_b"]
 const REBEL_FACES := ["head_b", "shemagh", "head_a", "balaclava", "head_b", "head_c"]
 const REBEL_HATS := ["watch_cap", "", "steel_helmet", "patrol_cap", "netted_helmet", ""]
@@ -104,9 +105,11 @@ static func _armoured(on: Dictionary, team: int, heavy: bool) -> Dictionary:
 		return on
 	for off: String in ["patrol_cap", "beret", "watch_cap", "boonie"]:
 		on.erase(off)
-	on["carrier"] = SHADED if team == 0 else PLAIN
+	on["carrier"] = SHADED if team == 0 else EARTH
 	on["mag_pouch"] = GREY if team == 0 else PLAIN
-	on["helmet" if team == 0 else "steel_helmet"] = STEEL if team == 0 else PLAIN
+	# (the netted one: the bare steel helmet's strap hangs across his face, which
+	# nobody sees on the field and he does in the barracks)
+	on["helmet" if team == 0 else "netted_helmet"] = STEEL if team == 0 else PLAIN
 	if team == 0:
 		on["goggles"] = PLAIN
 	return on
