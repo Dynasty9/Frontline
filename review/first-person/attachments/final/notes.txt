@@ -1,11 +1,14 @@
-The barracks, start to finish: draft final cut
+The barracks, start to finish
 
-Commit: b47b28ec80e57d402ca6f064083a916abfa17dd8
-Cut: 0.7 s to 13.2 s of one continuous take, VP9, 1600x900, 60 fps, 750 frames, no repeated frames, silent
-Length: 12.5 s
-barracks.webm: 13860288 bytes, sha256 d413d7cf21c896f088fd50b41c3ce01de35e7376488697916eaeabcfd0ec545f
-barracks.jpg: 118792 bytes, sha256 75dbec934524bf81cee1a5bdbe1718f3cd8b00607365863bc68596a1095fdbf2
+Commit: 3ee7534d8cbc87a1e356a137ec8e0fe8ef927e6c
+Renderer: Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M4 Pro (Apple9)
+Cut: 0.7 s to 14.8 s of one continuous take, VP9, 1600x900, 60 fps, 846 frames, silent
+Repeated frames: only the held black between the barracks and the battle (6 frames)
+Length: 14.1 s
+barracks.webm: 13764386 bytes, sha256 a43365d4c83501c787b349cfc2bc97914f5ca399aa40c8ee2a2ebd1f7e3c2fd3
+barracks.jpg: 118441 bytes, sha256 78765965716ffa2bded6699a3d9cde15965b694774db729e7caf9272293c2f2d
 Poster: 6.6 s
+torch-at-night.jpg is from an earlier take
 
 Command:
-python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=$PWD/build/fp/final-1.avi --engine=--fixed-fps --engine=60 -- --scenario=bridge_ai --play --team=0 --seed=3 --barracks=40\,60 --barracks-at=1.0 --barracks-track=1.9:sight=1/2.8:muzzle=1/3.7:grip=1/4.6:rail=1/5.5:armour=2/6.9:go --pilot-view=Eyes --pilot-track=at:1\,aim:0/at:7.6\,aim:0/at:7.65\,aim:0\,throttle:1/at:9.2\,aim:-0.1\,pitch:-0.05\,throttle:1/at:9.25\,aim:-0.1\,pitch:-0.05/at:9.5\,aim:-0.1\,pitch:-0.05\,fire:1/at:9.9\,aim:-0.1\,pitch:-0.05/at:10.3\,aim:-0.12\,pitch:-0.01\,ads:1/at:11.3\,aim:-0.12\,pitch:-0.01\,ads:1\,fire:1/at:11.8\,aim:-0.12\,pitch:-0.01\,ads:1/at:14\,aim:-0.12\,pitch:-0.01\,ads:1 --quit-after=13.6 
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=$PWD/build/fp/fin2-5.avi --engine=--fixed-fps --engine=60 -- --scenario=attack --scenario-barracks --play --team=0 --seed=5 --barracks=16\,30 --barracks-at=1.0 --barracks-track=1.9:sight=2/2.8:muzzle=1/3.7:grip=1/4.6:rail=1/5.5:armour=2/6.9:go --pilot-view=Eyes --pilot-track=at:1\,aim:0/at:8\,aim:0/at:8.05\,aim:0.1\,throttle:1\,lift:1\,light:1/at:9.5\,aim:0.2\,throttle:1\,lift:1\,light:1/at:9.55\,aim:0.2\,light:1/at:10.0\,aim:0.2\,light:1/at:10.05\,aim:0.2\,light:1\,fire:1/at:10.4\,aim:0.2\,light:1/at:10.7\,aim:0.2\,light:1\,ads:1/at:11.9\,aim:0.2\,light:1\,ads:1\,fire:1/at:12.25\,aim:0.2\,light:1\,ads:1/at:12.7\,aim:0.2\,light:1\,ads:1\,fire:1/at:13.05\,aim:0.2\,light:1\,ads:1/at:13.5\,aim:0.2\,light:1\,ads:1\,fire:1/at:13.85\,aim:0.2\,light:1\,ads:1/at:15.5\,aim:0.2\,light:1\,ads:1 --pilot-aim=9.7-15 --quit-after=15.2 
