@@ -28,6 +28,12 @@ const CLOSE_IN := 120.0  # (m) this near the reserve, its crews hear engines
 const DUSK := 170.0  # (s) the light takes to go, once the first line is dead
 const CONFORM := 3.0  # (s) between the troop's looks at where its lead tank has got to
 const IN_SIGHT := 66.0  # (m) a tank this near the first line is over the crest and has it in its sights
+const OVERVIEW := 3.2  # (s) the volley's film: over the troop,
+const DART_SECS := 2.7  # with a tank's round,
+const MISSILE_SECS := 4.0  # and with a missile
+const SMOKELESS := 25.0  # (s) our own keep theirs in the dischargers for, from the crest
+const RIDE_LEAD := 0.35  # the gun fires this long into either
+const DART_FLIES := 1.05  # and the film has the dart in the air for this long
 const LEAD := 4  # which of the tanks is at the point of the wedge
 
 ## How each vehicle's place in a line on the ground strays from the drill
@@ -57,6 +63,8 @@ var _cargo := {}  # lorries whose load goes up with them: eid -> where it was la
 var _conform_t := 0.0
 var _told_lead := false
 var _volleyed := false  # the first rounds over the crest have been fired
+var _spared := {}  # those the film can't do without until it has shown them, the guns it goes with and what they're to hit: eid -> true
+var _missile: Array = []  # the missile it follows: [eid, the tank it's for]
 var _part := ""  # FL_DEBUG_EASTING: start just before the "crest" film or the one at "dusk", to look at it without playing up to it
 
 
@@ -472,6 +480,13 @@ func tick(d: MissionDirector) -> void:
 		_first_volley(d)
 	if not _roused and _done(d, "line") and lead > EastingMap.RESERVE.x - CLOSE_IN:
 		_rouse(d, false)
+	for id: int in _spared:
+		var spared := d.world.entity(id) as Vehicle
+		if _live(spared):
+			spared.hp = spared.max_hp * 5.0
+	if not _missile.is_empty() and d.world.entity(int(_missile[0])) == null:
+		_goes_up(d, _missile[1])
+		_missile.clear()
 	_cook_off(d)
 	_on_the_lead(d)
 
@@ -479,18 +494,21 @@ func tick(d: MissionDirector) -> void:
 ## The crest: eight of them, side on to nothing, looking the wrong way.
 func _over_the_top(d: MissionDirector) -> void:
 	d.radio("Gunner: Contact! Tanks, direct front! Eight of them, dug in on the back of the slope. Fire! Fire sabot!", ctx.line)
-	for id: int in _line.slice(2, 6):
-		var t := d.world.entity(id) as Vehicle
+	_no_smoke(d)
+	for i: int in _line.size():
+		var t := d.world.entity(_line[i]) as Vehicle
 		if t != null:
-			t.brew_up_next = 1  # (racked with loose shells, as they were: these ones lose their turrets)
+			if i in range(2, 6):
+				t.brew_up_next = 1  # (racked with loose shells, as they were: these ones lose their turrets)
 			t.smoke_left = 0  # (caught with the crews out of their seats: nobody fires the dischargers)
 
 
-## The first Abrams to have a T-72 in its sights over the top. The film sees it
-## from behind the T-72, whose crew are looking at an empty skyline until there
-## are tanks on it; it blows up, and the camera climbs away over the wreck as
-## the rest of the line goes the same way. Each of the first few to be hit goes
-## to the first round, as they did.
+## The first Abrams to have a T-72 in its sights over the top, and the film of
+## the volley: from above the troop as it comes over, then with the rounds. Two
+## darts and a missile are followed from the gun to a tank whose crew are
+## looking at an empty skyline, and then the camera climbs away over the wrecks
+## as the rest of the line goes the same way. Each of the first few to be hit
+## goes to the first round, as they did.
 func _first_volley(d: MissionDirector) -> void:
 	for v: Variant in tanks:
 		if not _live(v):
@@ -504,14 +522,149 @@ func _first_volley(d: MissionDirector) -> void:
 		for id: int in near.slice(1, 4):
 			(d.world.entity(id) as Vehicle).hp = 1.0
 		var first := d.world.entity(near[0]) as Vehicle
-		first.hp = first.max_hp
 		if _driven(d) == null:
-			scene(d, [{"on": first.eid, "secs": 10.0, "up": 1.9, "fov": 44.0, "path": "0,-3,0,14,-4,1.1;2.8,-3,0,12,-5,1.3;6.0,-9,3,24,-10,1.5;10.0,-20,6,44,-17,1.72"}])
-		d.after(1.7, func() -> void:
-			if _live(first):
-				first.hp = 0.0
-				first.knockout.destroyed())
+			_film_the_volley(d, v, first)
+		else:
+			first.hp = first.max_hp
+			d.after(1.7, func() -> void: _goes_up(d, first))
 		return
+
+
+func _film_the_volley(d: MissionDirector, lead: Vehicle, first: Vehicle) -> void:
+	var shots: Array = [{"on": lead.eid, "secs": OVERVIEW, "up": 2.0, "fov": 46.0, "path": "0,12,-10,58,-14,-1.15;%.1f,24,0,46,-10.5,-1.42" % OVERVIEW}]
+	var t := OVERVIEW
+	var guns := []
+	var marks := []
+	for i: int in 2:
+		var pair := _pair(tanks, guns, marks, 25.0)
+		if pair.is_empty():
+			break
+		guns.append(pair[0])
+		marks.append(pair[1])
+		shots.append(_with_a_dart(d, pair[0], pair[1], t))
+		t += DART_SECS
+	var next := _pair(scouts, guns, marks, 40.0)
+	if not next.is_empty():
+		shots.append(_with_a_missile(d, next[0], next[1], t))
+		t += MISSILE_SECS
+	shots.append({"on": first.eid, "at": first.position, "secs": 5.0, "up": 1.9, "fov": 44.0, "path": "0,-9,3,24,-10,1.5;5.0,-20,6,46,-17,1.74"})
+	scene(d, shots)
+
+
+## Nobody hides behind smoke as they come over the top: they fire. (It would
+## stand between the camera and all it's there to see.)
+func _no_smoke(d: MissionDirector) -> void:
+	for v: Variant in tanks + scouts:
+		if _live(v):
+			var ours := v as Vehicle
+			var had := ours.smoke_left
+			ours.smoke_left = 0
+			d.after(SMOKELESS, func() -> void:
+				if _live(ours):
+					ours.smoke_left = had)
+
+
+## How much room a round from `gun` to `mark` has as it goes past our own on
+## either side of it (m): on the left, on the right.
+func _room(gun: Vehicle, mark: Vehicle) -> Vector2:
+	var way := Defs.flat(mark.position - gun.position)
+	var dir := way.normalized()
+	var room := Vector2(50.0, 50.0)
+	for v: Variant in tanks + scouts:
+		if v == gun or not _live(v):
+			continue
+		var by := Defs.flat((v as Vehicle).position - gun.position)
+		var on := by.dot(dir)
+		if on < -4.0 or on > way.length():
+			continue
+		var off := by.dot(dir.cross(Vector3.UP))
+		if off < 0.0:
+			room.x = minf(room.x, -off)
+		else:
+			room.y = minf(room.y, off)
+	return room
+
+
+## The camera goes on the side with the more room.
+func _side(gun: Vehicle, mark: Vehicle) -> float:
+	var room := _room(gun, mark)
+	return -1.0 if room.x > room.y else 1.0
+
+
+## The one of `from` and the tank of the first line nearest each other, over
+## `least` metres apart, with nothing of ours in between, leaving out those
+## already spoken for: [gun, mark].
+func _pair(from: Array[Vehicle], guns: Array, marks: Array, least: float) -> Array:
+	var best := []
+	var bd := 150.0
+	for v: Variant in from:
+		if not _live(v) or v in guns:
+			continue
+		for id: int in _line:
+			var t := (v as Vehicle).world.entity(id) as Vehicle
+			if t == null or not _live(t) or t in marks:
+				continue
+			var far := Defs.flat(t.position - (v as Vehicle).position).length()
+			if far <= least or far >= bd:
+				continue
+			var room := _room(v, t)
+			if minf(room.x, room.y) > 3.5 and maxf(room.x, room.y) > 8.0:
+				bd = far
+				best = [v, t]
+	return best
+
+
+## A shot that goes with the round `gun` fires at `mark`, `t` seconds from now.
+## Nothing else gets to that tank first, and it dies as the round arrives.
+func _with_a_dart(d: MissionDirector, gun: Vehicle, mark: Vehicle, t: float) -> Dictionary:
+	_spared[mark.eid] = true
+	_spared[gun.eid] = true
+	gun.forced_target = mark
+	gun.cannon_t = t + DART_SECS  # (its own next round would beat the film's to it)
+	d.after(t + RIDE_LEAD + DART_FLIES, func() -> void:
+		_its_turn_is_over(gun)
+		if _live(mark):
+			var way := (mark.position - gun.position).normalized() if is_instance_valid(gun) else EAST
+			d.world.combat.explode(mark.position + Vector3(0, 1.75, 0) - way * 1.5, {"dmg": 200.0, "radius": 2.5, "fling": 9.0, "src": gun if _live(gun) else null, "team": d.side, "size": 1.4, "dir": way, "hull_normal": -way})
+		_goes_up(d, mark))
+	return {"round": gun.eid, "into": mark.eid, "at": mark.position, "secs": DART_SECS, "lead": RIDE_LEAD, "fly": DART_FLIES, "side": _side(gun, mark)}
+
+
+## And one that goes with a Bradley's missile, a real one: the tank goes up
+## when it gets there.
+func _with_a_missile(d: MissionDirector, gun: Vehicle, mark: Vehicle, t: float) -> Dictionary:
+	_spared[mark.eid] = true
+	_spared[gun.eid] = true
+	gun.forced_target = mark
+	gun.atgm_t = d.world.time + t + MISSILE_SECS
+	d.after(t + RIDE_LEAD, func() -> void:
+		if not _live(gun) or not _live(mark):
+			_goes_up(d, mark)
+			return
+		gun.gunnery.launch("atgm", mark)
+		_missile = [d.world.projectiles.back().eid, mark])
+	return {"missile": gun.eid, "into": mark.eid, "at": mark.position, "secs": MISSILE_SECS, "lead": RIDE_LEAD, "side": _side(gun, mark)}
+
+
+func _its_turn_is_over(v: Variant) -> void:
+	if _live(v):
+		_spared.erase((v as Vehicle).eid)
+		(v as Vehicle).hp = (v as Vehicle).max_hp
+
+
+## Hit where she keeps her shells: the turret goes, and what's left aboard
+## follows it.
+func _goes_up(d: MissionDirector, v: Variant) -> void:
+	if not is_instance_valid(v):
+		return
+	var t := v as Vehicle
+	var at := t.position
+	_spared.erase(t.eid)
+	if _live(t):
+		t.brew_up_next = 1
+		t.hp = 0.0
+		t.knockout.destroyed()
+	d.after(0.7, func() -> void: _blow(d, at, 2.4))
 
 
 ## Lorries that had fuel or shells aboard and have just been hit.

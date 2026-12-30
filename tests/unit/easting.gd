@@ -149,3 +149,24 @@ func test_a_hurt_tank_leaks_haze_and_a_burning_one_pours_smoke() -> void:
 	check(smoke.material_override == vfx.flare_smoke_mat and float(Mats.get_inst(smoke, &"smoke_density")) > 0.9, "alight: thick billows")
 	vfx.free()
 	deck.free()
+
+
+func test_a_film_s_dart_leaves_the_gun_and_arrives_on_time() -> void:
+	eq(RoundRide.gone(-0.2, 1.0), 0.0, "still in the barrel")
+	eq(RoundRide.gone(1.0, 1.0), 1.0, "there when the script lands the blow")
+	check(RoundRide.gone(0.5, 1.0) < 0.5, "slow off the gun, fast at the end")
+
+
+func test_a_film_s_dart_clears_the_ground() -> void:
+	var from := Vector3(0, 2, 0)
+	var to := Vector3(60, 2, 0)
+	eq(RoundRide.bow(from, to, func(_p: Vector3) -> float: return 0.0), 0.0, "straight across the flat")
+	var hump := func(p: Vector3) -> float: return 3.0 if absf(p.x - 20.0) < 4.0 else 0.0
+	var most := RoundRide.bow(from, to, hump)
+	var over := 2.0 + 4.0 * most * (20.0 / 60.0) * (40.0 / 60.0)
+	check(over >= 3.0 + RoundRide.CLEAR - 0.05, "and over what's in the way (%.2f)" % over)
+
+
+func test_a_shot_goes_with_a_round_or_by_a_path() -> void:
+	check(RoundRide.rides({"round": 3, "into": 4}) and RoundRide.rides({"missile": 3, "into": 4}), "these go with one")
+	check(not RoundRide.rides({"on": 3, "path": "0,0,0,10,-5,0"}), "this doesn't")

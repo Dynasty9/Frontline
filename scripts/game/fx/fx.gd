@@ -639,7 +639,8 @@ func _sabot(from: Vector3, dir: Vector3) -> void:
 		gunfx.chunk(from + dir * 3.0 + out * 0.05, v, Vector3(0.06, 0.025, 0.4), randf_range(5.0, 8.0), Color(0.58, 0.59, 0.6), gy, randf_range(25.0, 40.0), 2.4, 0.0, true)
 
 
-func _cannon(from: Vector3, to: Vector3, src: Variant, report_bus := &"Effects") -> void:
+## (`filmed`: a film is following this round and draws it itself, RoundRide.)
+func _cannon(from: Vector3, to: Vector3, src: Variant, report_bus := &"Effects", filmed := false) -> void:
 	var dir := (to - from).normalized()
 	var v: Vehicle = src if src is Vehicle else null
 	if v == null:
@@ -660,7 +661,7 @@ func _cannon(from: Vector3, to: Vector3, src: Variant, report_bus := &"Effects")
 		Sfx.play(sound, from, 3.0, 1.0, report_bus)
 	if cd < 260.0:
 		gunfx.cannon_blast(from, dir, cd)
-	if cd < 160.0 and armour_at(to):
+	if not filmed and cd < 160.0 and armour_at(to):
 		_sabot(from, dir)
 	if world.atmo:
 		# the muzzle blast's hot gas, for a moment out in front of the barrel
@@ -668,7 +669,8 @@ func _cannon(from: Vector3, to: Vector3, src: Variant, report_bus := &"Effects")
 	# (its tracer: a long streak at night; by day, against the bright ground,
 	# a short orange dash, as the small arms' are - see GunFx.round_flight)
 	var dk := gunfx.darkness()
-	gunfx.tracer(from, to, Color(1.0, 0.5, 0.18, lerpf(3.2, 7.0, dk)), lerpf(8.0, 14.0, dk), lerpf(0.09, 0.12, dk), CANNON_TRACER_SPEED)
+	if not filmed:
+		gunfx.tracer(from, to, Color(1.0, 0.5, 0.18, lerpf(3.2, 7.0, dk)), lerpf(8.0, 14.0, dk), lerpf(0.09, 0.12, dk), CANNON_TRACER_SPEED)
 	if world.cam and Settings.get_v("shake"):
 		var d := world.cam.focus_pos.distance_to(from)
 		if d < 40.0:

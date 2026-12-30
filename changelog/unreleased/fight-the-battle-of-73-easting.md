@@ -11,6 +11,7 @@ caption = "Over the rise: a dug-in T-72 blows up as shells land around it, with 
 
 - Follow the real battle of 26 February 1991: the outpost that gives up, the village that opens fire, the tanks hidden behind a rise, and the reserve waiting beyond it.
 - It opens like a film, then puts you at the controls of the lead tank with the whole troop following you. Climb out whenever you want to command from above.
+- When the troop comes over the rise the film goes with the rounds: behind a tank's dart as it sheds its sabot, and after a Bradley's missile, all the way into the tanks they hit.
 - Mortars, rockets and exploding ammunition lorries all the way in, and the sun goes down as you fight: the last stand is lit by burning tanks and star shells.
 - Burning oil wells tower over the battlefield all round the horizon. Drive up to the nearest and you'll find the blown wellhead in a lake of crude.
 - No two wells burn alike: thin roaring jets, broad rolling plumes, split wellheads, lakes of burning crude and a few nearly out.

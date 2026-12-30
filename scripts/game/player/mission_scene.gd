@@ -4,7 +4,8 @@ extends CanvasLayer
 ## The host's script names one (MissionScript.scene, in mission_info) and every
 ## player's own game shows it: the camera runs its shots close to the ground,
 ## each keeping to a vehicle as it drives or to a place, under black bars, with
-## the place and the hour typed on. The battle never stops for it, and any key
+## the place and the hour typed on. A shot can also go with a round from the gun
+## to what it hits (RoundRide). The battle never stops for it, and any key
 ## goes straight back to it.
 ##
 ## A scene can end in a seat: the player whose vehicle it names finds himself
@@ -27,6 +28,7 @@ var playing := false
 var _n := 0  # the number of the last scene seen, shown or not
 var _shots: Array = []
 var _paths: Array[CameraPath] = []
+var _ride: RoundRide  # the round this shot goes with, if it goes with one
 var _i := 0
 var _t := 0.0  # into this shot
 var _age := 0.0  # into the scene
@@ -78,12 +80,14 @@ func _spot() -> void:
 	_shots = s.shots
 	_paths.clear()
 	for shot: Dictionary in _shots:
-		_paths.append(CameraPath.parse(String(shot.path)))
+		_paths.append(null if RoundRide.rides(shot) else CameraPath.parse(String(shot.path)))
 	_title = s.get("title", [])
 	_seat = int(s.get("seat", 0))
 	_i = 0
-	_t = 0.0
-	_age = 0.0
+	# (word of it takes a moment to arrive, and what the script has timed to it goes by the battle's clock)
+	var late := world.time - float(s.t)
+	_t = late if late > 0.0 and late < 1.0 else 0.0
+	_age = _t
 	_long = secs
 	_at = _shots[0].get("at", world.cam.focus_pos)
 	_saved = PilotView.take_camera(world)
@@ -110,7 +114,7 @@ func _process(scaled: float) -> void:
 			else:
 				_cut()
 		if playing:
-			_place()
+			_place(dt)
 	_blind = maxi(_blind - 1, 0)
 	_cover.visible = _blind > 0
 	_art.visible = playing or _dark > 0.0 or _seated()
@@ -127,6 +131,13 @@ func _process(scaled: float) -> void:
 func _cut() -> void:
 	_blind = 2
 	_cover.visible = true
+	if _ride != null:
+		_ride.queue_free()
+		_ride = null
+	if playing and RoundRide.rides(_shots[_i]):
+		_ride = RoundRide.new()
+		world.add_child(_ride)
+		_ride.start(world, _shots[_i])
 	if world.atmo:
 		world.atmo.cut()
 	if world.fx and world.fx.vfx:
@@ -137,8 +148,13 @@ func _seated() -> bool:
 	return world.pilot != null and world.pilot.vehicle != null
 
 
-func _place() -> void:
+func _place(dt: float) -> void:
 	var shot := _shots[_i] as Dictionary
+	if _ride != null:
+		var seen := _ride.place(_t, dt)
+		_at = _ride.focus()
+		_film(seen, float(shot.get("fov", 52.0)), seen.origin - seen.basis.z * 20.0)
+		return
 	var pose := _paths[_i].sample(_t)
 	var on: Entity = world.entity(int(shot.get("on", 0)))
 	if is_instance_valid(on):
@@ -153,12 +169,16 @@ func _place() -> void:
 	to.y = world.ground_y(to) + float(shot.get("up", 1.6))
 	var from := to + look.z * pose[2]
 	from.y = maxf(from.y, world.ground_y(from) + EYE)
+	_film(Transform3D(look, from), float(shot.get("fov", 42.0)), to)
+
+
+func _film(from: Transform3D, fov: float, to: Vector3) -> void:
 	var cam := world.cam.cam
 	cam.h_offset = 0.0
 	cam.v_offset = 0.0
 	cam.near = 0.1
-	cam.fov = float(shot.get("fov", 42.0))
-	cam.global_transform = Transform3D(look, from)
+	cam.fov = fov
+	cam.global_transform = from
 	world.cam.focus_pos = Vector3(to.x, 0.0, to.z)  # (what follows the view, the haze and the sand among them, goes by this)
 	Sfx.ear = Vector3.INF
 
