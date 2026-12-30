@@ -22,6 +22,9 @@ uniform vec3 middle = vec3(0.0); // where it was lit
 uniform float front = 0.0;
 uniform float ground_seed = 0.0;
 uniform vec2 drive = vec2(0.0);
+// How far (m) what burns would hide a flame standing in its middle: some of
+// them stand out on the side towards the viewer, as they do on every side.
+uniform float bulk = 0.0;
 // How many pixels tall a flame is where every sheet of the fire is drawn, and
 // where only the FEW that carry its shape are left.
 const float ALL = 42.0;
@@ -62,6 +65,9 @@ void vertex() {
 		vec3 way = MODEL_MATRIX[3].xyz - middle;
 		float out_to = front_at(normalize(way.xz)) - 0.12 + (rank - 0.5) * 0.3;
 		foot = middle + way * out_to;
+	} else {
+		vec3 toward = CAMERA_POSITION_WORLD - foot;
+		foot.xz += normalize(toward.xz + vec2(0.001)) * bulk * fract(INSTANCE_CUSTOM.y * 3.13);
 	}
 	float grown = smoothstep(0.0, 0.6, caught - 0.4 * fract(INSTANCE_CUSTOM.y * 7.31));
 	float away = max(length((VIEW_MATRIX * vec4(foot, 1.0)).xyz), 0.1);

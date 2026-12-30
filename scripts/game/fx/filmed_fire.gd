@@ -85,6 +85,7 @@ func clean() -> void:
 func pool(r: float) -> void:
 	var count := clampi(roundi(r * 4.5), 6, 16)
 	multimesh.instance_count = count
+	_say(&"bulk", 0.0)
 	var turn := randf() * TAU
 	# (fuel runs and gathers: it burns high where it is deep, and between there
 	# is little but a lick. Set evenly round, the flames read as a gas ring)
@@ -147,6 +148,7 @@ func _climb(ext: Vector3) -> void:
 
 ## Sheets along the box's length, broad ones for a broad fire, none in line.
 func _lay_out(ext: Vector3) -> void:
+	_say(&"bulk", minf(minf(ext.x, ext.z) * 1.3, 1.1))
 	var along := maxf(ext.x, ext.z)
 	if ext.y > along * 0.95 and ext.y > 0.8:
 		_climb(ext)
