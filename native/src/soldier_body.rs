@@ -3380,6 +3380,94 @@ row_api!(SoldierBody, men, [
         });
     }
 
+    /// The shade on the ground under the men `slots[from..to]`, as
+    /// UnitShade._place_capsules worked it out a man at a time: from where
+    /// the capsule count `n` stands, each man still there (`ids`: his
+    /// instance, as gathered) and shown is a capsule in `at` and `size`,
+    /// round on his feet, wider crouched or down, drawn out along him lying
+    /// down or downed (by `shape.w`), with the box of cells it reaches in
+    /// `bx`, till `shape.z` are placed. One whose shade can't reach the grid
+    /// (its corner `origin`, `shape.x` cells of `shape.y` metres a side) is
+    /// passed over. The sums are
+    /// taken in the precision the script took them, so every capsule and
+    /// box is the same to the bit. Answers [at, size, bx, n].
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn shade_capsules(
+        slots: PackedInt32Array,
+        ids: PackedInt64Array,
+        from: i32,
+        to: i32,
+        origin: Vector2,
+        shape: Vector4,
+        man: Vector3,
+        man_low: Vector3,
+        mut at: PackedVector4Array,
+        mut size: PackedVector4Array,
+        mut bx: PackedInt32Array,
+        n: i32,
+    ) -> VarArray {
+        let (ox, oz) = (origin.x as f64, origin.y as f64);
+        let (grid, cell, max, half_prone) = (shape.x as i32, shape.y as f64, shape.z as i32, shape.w);
+        let mut n = n;
+        let far_x = ox + grid as f64 * cell;
+        let far_z = oz + grid as f64 * cell;
+        let last = grid - 1;
+        let cell_of = |v: f64| ((v / cell).floor() as i64).clamp(0, last as i64) as i32;
+        {
+            let slots = slots.as_slice();
+            let ids = ids.as_slice();
+            let at = at.as_mut_slice();
+            let size = size.as_mut_slice();
+            let bx = bx.as_mut_slice();
+            let to = (to.max(0) as usize).min(slots.len()).min(ids.len());
+            TABLE.with_borrow(|t| {
+                for k in (from.max(0) as usize)..to {
+                    if n >= max || n as usize >= at.len() {
+                        break;
+                    }
+                    let m = &t.men[slots[k] as usize];
+                    let Some(e) = m.me.as_ref() else {
+                        continue;
+                    };
+                    if !e.is_instance_valid() || e.instance_id().to_i64() != ids[k] || !e.is_visible() {
+                        continue;
+                    }
+                    let p = e.get_position();
+                    let mut half = Vector2::ZERO;
+                    let mut sz = man;
+                    if m.posture_now == POST_PRONE || m.life == LIFE_DOWNED {
+                        let yaw = e.get_rotation().y as f64;
+                        half = Vector2::new(yaw.sin() as f32, yaw.cos() as f32) * half_prone;
+                        sz = man_low;
+                    } else if m.posture_now == POST_CROUCH {
+                        sz = man_low;
+                    }
+                    // (Vector2.length in single precision, as the script's)
+                    let reach = (half.x * half.x + half.y * half.y).sqrt() as f64 + sz.x as f64 + sz.y as f64 * 1.8;
+                    let (px, pz) = (p.x as f64, p.z as f64);
+                    if px + reach < ox || pz + reach < oz || px - reach > far_x || pz - reach > far_z {
+                        continue;
+                    }
+                    let i = n as usize;
+                    at[i] = Vector4::new(p.x, p.z, half.x, half.y);
+                    size[i] = Vector4::new(sz.x, sz.y, sz.z, 0.0);
+                    bx[i * 4] = cell_of(px - reach - ox);
+                    bx[i * 4 + 1] = cell_of(px + reach - ox);
+                    bx[i * 4 + 2] = cell_of(pz - reach - oz);
+                    bx[i * 4 + 3] = cell_of(pz + reach - oz);
+                    n += 1;
+                }
+            });
+        }
+        let mut out = VarArray::new();
+        out.push(&at.to_variant());
+        out.push(&size.to_variant());
+        out.push(&bx.to_variant());
+        out.push(&n.to_variant());
+        out
+    }
+
     /// The men alive and firing (F_SHOOTING in what shows of each), as their
     /// places in `slots` (slots as for upkeep_all), in order: what the
     /// minimap rings as the fighting, read from the rows in one call rather

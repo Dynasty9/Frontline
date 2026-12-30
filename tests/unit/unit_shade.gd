@@ -242,3 +242,96 @@ func test_the_shaders_read_the_shade_where_the_arrays_put_it() -> void:
 	check(not glsl.contains("sampler"), "no texture")
 	for src: String in [Atmosphere.ground_source(), Atmosphere.road_source(), Mats.surface_source()]:
 		check(src.contains("float unit_shade(") and src.contains("unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD))"), "each ground surface shader draws it")
+
+
+## The men's capsules from n on as the script laid them out a man at a time
+## before the men's rows took it over: [at, size, box, n].
+func _script_capsules(us: UnitShade, origin: Vector2) -> Array:
+	var at := PackedVector4Array()
+	var size := PackedVector4Array()
+	var box := PackedInt32Array()
+	var far_x: float = origin.x + UnitShade.GRID * UnitShade.CELL
+	var far_z: float = origin.y + UnitShade.GRID * UnitShade.CELL
+	for k in us._near.size():
+		if at.size() >= UnitShade.MAX:
+			break
+		var o: Variant = us._near[k]
+		if not is_instance_valid(o):
+			continue
+		var e: Node3D = o
+		if not e.visible:
+			continue
+		var p := e.position
+		var half := Vector2.ZERO
+		var sz := UnitShade.MAN
+		var s: Soldier = e
+		if s.posture == Soldier.Post.PRONE or s.life == Soldier.Life.DOWNED:
+			var yaw := e.rotation.y
+			half = Vector2(sin(yaw), cos(yaw)) * UnitShade.HALF_PRONE
+			sz = UnitShade.MAN_LOW
+		elif s.posture == Soldier.Post.CROUCH:
+			sz = UnitShade.MAN_LOW
+		var reach := half.length() + sz.x + sz.y * 1.8
+		if p.x + reach < origin.x or p.z + reach < origin.y or p.x - reach > far_x or p.z - reach > far_z:
+			continue
+		at.append(Vector4(p.x, p.z, half.x, half.y))
+		size.append(Vector4(sz.x, sz.y, sz.z, 0.0))
+		box.append(clampi(floori((p.x - reach - origin.x) / UnitShade.CELL), 0, UnitShade.GRID - 1))
+		box.append(clampi(floori((p.x + reach - origin.x) / UnitShade.CELL), 0, UnitShade.GRID - 1))
+		box.append(clampi(floori((p.z - reach - origin.y) / UnitShade.CELL), 0, UnitShade.GRID - 1))
+		box.append(clampi(floori((p.z + reach - origin.y) / UnitShade.CELL), 0, UnitShade.GRID - 1))
+	return [at, size, box, at.size()]
+
+
+func test_the_men_capsules_from_their_rows_are_the_scripts() -> void:
+	# The men's capsules come from their rows in one native call
+	# (SoldierBody.shade_capsules): every one must be the capsule and box of
+	# cells the script worked out for the same man, to the bit, in the same
+	# order, near the camera and further off, on his feet, crouched, lying,
+	# leaning, down, hidden by his view, gone since the gathering, past the
+	# grid's edges by a little and a lot, and past what the shaders hold.
+	var world := World.new()
+	var us := UnitShade.new()
+	us.world = world
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var men: Array[Soldier] = []
+	for i in 300:
+		var s := Soldier.new()
+		men.append(s)
+		world.soldiers.append(s)
+	var postures := [Soldier.Post.STAND, Soldier.Post.CROUCH, Soldier.Post.PRONE, Soldier.Post.LEAN_L, Soldier.Post.LEAN_R]
+	var lives := [Soldier.Life.ALIVE, Soldier.Life.ALIVE, Soldier.Life.ALIVE, Soldier.Life.DOWNED, Soldier.Life.SURRENDER]
+	for scene: Array in [[40, 150.0, Vector2(-128.0, -128.0)], [300, 60.0, Vector2(-97.3, -141.9)], [120, 170.0, Vector2(-100.125, -150.5)], [300, 140.0, Vector2(-128.0, -128.0)]]:
+		var count: int = scene[0]
+		var spread: float = scene[1]
+		var origin: Vector2 = scene[2]
+		for i in men.size():
+			var s := men[i]
+			if not is_instance_valid(s):
+				continue
+			s.visible = i < count and rng.randf() < 0.9
+			s.position = Vector3(rng.randf_range(-spread, spread), 0.0, rng.randf_range(-spread, spread))
+			s.posture = postures[rng.randi() % postures.size()]
+			s.life = lives[rng.randi() % lives.size()]
+			s.rotation.y = rng.randf_range(-PI, PI)
+		us._gather(origin, Vector3(rng.randf_range(-40.0, 40.0), 55.0, 60.0))
+		# a man or two gone since the list was gathered
+		for k in [3, 77]:
+			if k < us._near.size() and is_instance_valid(us._near[k]):
+				var gone: Soldier = us._near[k]
+				world.soldiers.erase(gone)
+				gone.free()
+		var want := _script_capsules(us, origin)
+		var n := us._place_capsules(origin)
+		var same: bool = n == want[3]
+		for i in mini(n, int(want[3])):
+			same = same and us._u_at[i] == (want[0] as PackedVector4Array)[i] and us._u_size[i] == (want[1] as PackedVector4Array)[i]
+			for j in 4:
+				same = same and us._u_box[i * 4 + j] == (want[2] as PackedInt32Array)[i * 4 + j]
+		check(same, "%d men over %.0f m: the rows give the script's %d capsules (%d)" % [count, spread, int(want[3]), n])
+	for s in men:
+		if is_instance_valid(s):
+			s.free()
+	us.free()
+	world.free()
