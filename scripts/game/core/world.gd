@@ -936,9 +936,7 @@ func _soldiers_tick(dt: float) -> void:
 	SoldierBody.upkeep_all(soldier_rows(), dt, time)
 	_men_in_turn(men, dt, get_world_3d().direct_space_state)
 	if has_view:
-		for e: Soldier in men:
-			if not e.gone:
-				e.ip_capture()
+		SoldierBody.ip_capture_all(soldier_rows())  # (where each is drawn between ticks from)
 	SoldierBody.finish_all(_rows, time)  # (what shows of each man: his flags)
 	if OS.is_debug_build():
 		_check_ground()
