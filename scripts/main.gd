@@ -517,7 +517,8 @@ const SCENARIO_MOODS := {"flares": "night", "fire": "dusk", "burn": "dusk"}
 func start_local(a: Dictionary) -> void:
 	var team := -1
 	if a.has("play"):
-		team = int(MissionList.find(String(a.mission)).get("side", 0)) if a.has("mission") else 0
+		# (--team=1: the other side's, to see a battle as the rebels do)
+		team = int(MissionList.find(String(a.mission)).get("side", 0)) if a.has("mission") else int(a.get("team", 0))
 	if a.has("listen"):
 		Net.host_game(int(a.get("port", Net.DEFAULT_PORT)), team)
 	else:
