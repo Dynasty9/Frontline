@@ -54,7 +54,8 @@ void vertex() {
 	vec2 size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
 	v_girth = size.x / max(size.y * 0.8, 0.1);
 	vec3 w = at + side * VERTEX.x * size.x * mix(1.0, surge, 0.5) + vec3(0.0, VERTEX.y * size.y * surge, 0.0);
-	w += vec3(way.x, 0.0, way.y) * VERTEX.y * size.y;
+	// (thrown out sideways, then turned up by its own heat)
+	w += vec3(way.x, 0.0, way.y) * VERTEX.y * (1.6 - 0.8 * VERTEX.y) * size.y;
 	// the wind has it, more the higher it gets
 	float up = 1.0 - UV.y;
 	w += vec3(0.92, 0.0, 0.38) * up * up * tall * 0.2;
