@@ -367,7 +367,9 @@ func apply_lighting() -> void:
 	var zn: Color = mood.zenith
 	var amb := _desat(hz.lerp(zn, 0.4), 0.55 * at.by_mood(SMOKE_GREY, 1.0))
 	# (and the copies of it carrying a smoke's own density, in the browser build)
-	for material: Variant in [smoke_mat, spray_mat, flare_smoke_mat, dust_smoke_mat, dust_haze_mat, screen_volume_mat]:
+	for material: Variant in [smoke_mat, spray_mat, flare_smoke_mat, dust_smoke_mat, dust_haze_mat, screen_volume_mat, SmokeColumn.material() if SmokeColumn.wanted() else null]:
+		if material == null:
+			continue
 		Mats.set_shared(material, &"sun_dir", sd)
 		Mats.set_shared(material, &"sun_col", sc)
 		Mats.set_shared(material, &"sun_energy", at.sun.light_energy * at.by_mood(SMOKE_SUN, 0.75))

@@ -59,7 +59,7 @@ func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := fals
 	_fire_flames(h, ext, smoke_kind, area, aabb, ground)
 	if k >= 1.0 and not engine_grille and not ground:
 		_fire_brands(h, ext, area)
-	_fire_smoke(h, ext, smoke_kind, k, area, engine_grille, aabb)
+	_fire_smoke(h, ext, smoke_kind, k, area, engine_grille, aabb, ground)
 	_fire_glow(h, ext, k)
 	_fire_sound(h, smoke_kind, k)
 	h.set_meta("fire", 0.0)
@@ -149,7 +149,13 @@ func _fire_brands(h: Node3D, ext: Vector3, area: float) -> void:
 
 
 ## A fire's smoke, as what is burning makes it (SMOKE_LOOKS).
-func _fire_smoke(h: Node3D, ext: Vector3, smoke_kind: int, k: float, area: float, engine_grille: bool, aabb: AABB) -> void:
+func _fire_smoke(h: Node3D, ext: Vector3, smoke_kind: int, k: float, area: float, engine_grille: bool, aabb: AABB, ground: bool) -> void:
+	if SmokeColumn.wanted() and not engine_grille and smoke_kind != Vfx.SMOKE_GRASS and not ground:
+		var column := SmokeColumn.new(smoke_kind, clampf(maxf(ext.x, ext.z) * 0.8, 0.45, 5.0))
+		column.position.y = ext.y * 0.6
+		h.set_meta(&"smoke_kind", smoke_kind)
+		h.add_child(column)
+		return
 	var fuel := smoke_kind == Vfx.SMOKE_FUEL
 	# smoke: thick where it boils off the top of the flames, which light it from
 	# below, and moving and coloured as what's burning makes it (SMOKE_LOOKS)
@@ -466,6 +472,10 @@ func _catch_smoke() -> void:
 	for b: Variant in burners:
 		if not is_instance_valid(b):
 			continue
+		var column := (b as Node3D).get_node_or_null(^"Smoke") as SmokeColumn
+		if column and column.emitting and not _caught.has(column):
+			_caught[column] = true
+			column.run_on(CATCH_UP)
 		var s := (b as Node3D).get_node_or_null(^"Smoke") as GPUParticles3D
 		if s and s.emitting and s.is_visible_in_tree() and not _caught.has(s):
 			_caught[s] = true
@@ -572,6 +582,11 @@ func _burn_brands(h: Node3D, fire: float, fx: float) -> void:
 ## A burning thing's smoke: black while it burns, paling as it goes out.
 func _burn_smoke(h: Node3D, s: GeometryInstance3D, fire: float, smoke: float, fx: float) -> void:
 	Vfx.set_emitting(s, smoke > 0.02)
+	if s is SmokeColumn:
+		if smoke > 0.02:
+			var left := float(h.get_meta(&"left", 1.0))
+			(s as SmokeColumn).burn(smoke * left, clampf(1.0 - fire / 0.15, 0.0, 1.0) * 0.8 * (1.0 - left if h.has_meta(&"left") else 1.0))
+		return
 	if Vfx.is_emitting(s) and h.has_meta(&"smoke_kind"):
 		# a fire going out stops pouring soot: what smoulders on after it is
 		# thin pale smoke, grey-white off wood and even off a burnt-out hulk

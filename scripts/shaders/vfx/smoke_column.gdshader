@@ -1,0 +1,222 @@
+shader_type spatial;
+// The smoke off something burning (SmokeColumn): one body of smoke, marched
+// through from the eye, not a stack of puffs. It climbs off the fire on its own
+// heat, is bent over by the wind and broadens as it takes in air, and its
+// billows go up with it, so it keeps its shape from every side and shades
+// itself. Its box is laid out here, along the wind, whichever way what burns
+// is turned.
+render_mode unshaded, blend_mix, cull_front, depth_draw_never, depth_test_disabled, shadows_disabled, skip_vertex_transform;
+
+uniform sampler3D noise_tex : repeat_enable, filter_linear;
+uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
+uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);
+uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.85);
+uniform float sun_energy = 1.5;
+uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
+uniform float amb_energy = 0.6;
+uniform vec3 wind = vec3(0.92, 0.0, 0.38);
+// The way it goes: x how high it stands, y how broad it leaves the fire, z how
+// much it broadens for each metre up, w how far the wind has it over at its top
+instance uniform vec4 form = vec4(26.0, 1.0, 0.2, 18.0);
+// what is up of it (m from the fire): x its foot, once the fire is out, y its
+// head, while it is still climbing, z how far it has climbed since it was lit
+instance uniform vec4 reach = vec4(0.0, 100.0, 0.0, 0.0);
+instance uniform vec4 young = vec4(0.03, 0.03, 0.03, 1.0); // (linear) as it leaves the fire; a: how thick
+instance uniform vec4 old = vec4(0.1, 0.1, 0.1, 1.0); // as it thins; a: how much is left up there
+instance uniform vec3 local_light = vec3(0.0); // the flames under it
+instance uniform float seed = 0.0;
+varying vec3 v_world;
+varying flat vec3 v_eye; // the eye, in the column's own frame
+varying flat vec3 v_sun;
+varying flat vec4 v_lamp; // the strongest flash or lamp by it, and how far it reaches
+varying flat vec3 v_lamp_col;
+varying flat vec2 v_steps; // how fine and how many
+#include "res://scripts/game/fx/air_lights.gdshaderinc"
+
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define NDC_Z(d) ((d) * 2.0 - 1.0)
+#else
+#define NDC_Z(d) (d)
+#endif
+
+// The column's frame: x down the wind, y up, z across it, from the fire.
+vec3 inward(vec3 w) {
+	return vec3(dot(w.xz, wind.xz), w.y, dot(w.xz, vec2(-wind.z, wind.x))) / vec3(length(wind.xz), 1.0, length(wind.xz));
+}
+
+vec3 outward(vec3 p) {
+	vec2 a = normalize(wind.xz);
+	return vec3(p.x * a.x - p.z * a.y, p.y, p.x * a.y + p.z * a.x);
+}
+
+float girth(float h) {
+	return form.y * mix(0.75, 1.0, smoothstep(0.0, form.y * 1.5, h)) + form.z * h;
+}
+
+// where its middle is at a height: bent over by the wind, and snaking a little
+vec2 middle(float h) {
+	float u = h / form.x;
+	float turn = (h - reach.z) * 0.16 + seed * 40.0;
+	return vec2(form.w * u * sqrt(u) + (sin(turn) + 0.5 * sin(turn * 2.3 + 1.7)) * h * 0.035,
+		(sin(turn * 0.83 + 2.0) + 0.5 * sin(turn * 1.9)) * h * 0.045);
+}
+
+// The billows at a place `off` from its middle. They go up with the smoke, and
+// as it broadens the small ones give way to ones twice the size.
+float billows(vec3 off, float h, float r, float far, bool fine) {
+	// (its middle goes faster than its sides, which roll over and under)
+	vec3 q = vec3(off.x, h - reach.z + 0.2 * r * far * far, off.z) + seed * 57.0;
+	float size = log2(max(r, 0.2));
+	float k = fract(size);
+	float grain = exp2(-floor(size)) * 0.2;
+	// (turned against the noise's own grain, or its rows show)
+	q = vec3(0.8 * q.x + 0.6 * q.y, 0.8 * q.y - 0.6 * q.x, q.z + 0.3 * q.y);
+	float a = textureLod(noise_tex, q * grain, 0.0).r;
+	float b = textureLod(noise_tex, q * grain * 0.5, 0.0).r;
+	float n = mix(a, b, k) - 0.5;
+	n /= sqrt(k * k + (1.0 - k) * (1.0 - k));
+	if (fine) {
+		float c = textureLod(noise_tex, q * grain * 2.7 + 0.31, 0.0).r;
+		float d = textureLod(noise_tex, q * grain * 1.35 + 0.31, 0.0).r;
+		// (rounded heads with creases between them, as smoke boils off a fire)
+		n += (abs(mix(c, d, k) - 0.5) * 3.0 - 0.3) * 0.5;
+	}
+	return n;
+}
+
+// how thick it is at p, 0 to 1, and how far from its middle (y, in radii)
+float smoke(vec3 p, bool fine, out float far, out float r) {
+	float h = p.y;
+	r = girth(max(h, 0.0));
+	vec2 off = p.xz - middle(max(h, 0.0));
+	far = length(off) / r;
+	if (far > 1.5 || h < -0.3 || h > form.x) {
+		return 0.0;
+	}
+	float n = billows(vec3(off.x, 0.0, off.y), h, r, far, fine);
+	float u = h / form.x;
+	// young smoke is solid to its edge; further up the air gets into it
+	float torn = mix(2.4, 4.0, u);
+	float body = 0.74 - far * far * (0.8 + 0.4 * far * far) + n * torn - u * u * 1.15;
+	// (its head as it first climbs, and its foot when the fire is out)
+	body -= smoothstep(reach.y - r * 1.6, reach.y, h) * 1.6 + smoothstep(reach.x + r * 1.6, reach.x, h) * 1.6 * step(0.01, reach.x);
+	// (what is still flame isn't smoke yet)
+	return smoothstep(0.0, mix(0.22, 0.8, u), body) * smoothstep(form.y * 0.1, form.y * 1.3 + 0.4, h);
+}
+
+void vertex() {
+	vec3 origin = MODEL_MATRIX[3].xyz;
+	float top = min(form.x, reach.y);
+	float wide = girth(top) * 1.45;
+	vec3 low = vec3(-form.y * 1.6, -0.3, -wide - top * 0.05);
+	vec3 high = vec3(middle(top).x + wide + top * 0.05, top, wide + top * 0.05);
+	vec3 p = mix(low, high, VERTEX + 0.5);
+	v_world = origin + outward(p);
+	VERTEX = (VIEW_MATRIX * vec4(v_world, 1.0)).xyz;
+	v_eye = inward(INV_VIEW_MATRIX[3].xyz - origin);
+	v_sun = normalize(inward(sun_dir));
+	float away = length(v_eye - vec3(form.w * 0.3, form.x * 0.4, 0.0));
+	v_steps = vec2(mix(0.24, 0.5, smoothstep(30.0, 220.0, away)), mix(44.0, 18.0, smoothstep(40.0, 220.0, away)));
+	v_lamp = vec4(0.0, 0.0, 0.0, 1.0);
+	v_lamp_col = vec3(0.0);
+	int lights = int(air_light_info.x);
+	if (lights > 0) {
+		air_light_top(origin + outward(vec3(form.w * 0.1, form.x * 0.25, 0.0)), lights, v_lamp, v_lamp_col);
+		v_lamp.xyz = inward(v_lamp.xyz - origin);
+		v_lamp_col *= air_light_info.w;
+	}
+}
+
+void fragment() {
+	vec3 eye = v_eye;
+	vec3 end = inward(v_world - (INV_VIEW_MATRIX[3].xyz - outward(v_eye)));
+	vec3 ray = end - eye;
+	float leave = length(ray);
+	ray /= leave;
+	// from where the eye's line comes into the box, to the first solid thing in it
+	float top = min(form.x, reach.y);
+	float wide = girth(top) * 1.45;
+	vec3 low = vec3(-form.y * 1.6, -0.3, -wide - top * 0.05);
+	vec3 high = vec3(middle(top).x + wide + top * 0.05, top, wide + top * 0.05);
+	vec3 over = 1.0 / (ray + vec3(equal(ray, vec3(0.0))) * 1e-5);
+	vec3 near3 = min((low - eye) * over, (high - eye) * over);
+	float t = max(max(near3.x, max(near3.y, near3.z)), 0.0);
+	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(textureLod(depth_tex, SCREEN_UV, 0.0).r), 1.0);
+	float solid = length(scene.xyz / scene.w);
+	float until = min(leave, solid);
+	if (until <= t) {
+		discard;
+	}
+	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy + 5.588 * mod(floor(TIME * 60.0), 16.0), vec2(0.06711056, 0.00583715))));
+	int count = int(v_steps.y);
+	float through = 1.0;
+	vec3 color = vec3(0.0);
+	float ahead = max(dot(ray, v_sun), 0.0);
+	// (thin smoke with the sun behind it glows; it throws light on ahead)
+	float glare = 0.85 + 1.6 * pow(ahead, 6.0);
+	bool started = false;
+	for (int i = 0; i < count; i++) {
+		vec3 p = eye + ray * t;
+		float h = max(p.y, 0.0);
+		float r = girth(h);
+		vec2 off = p.xz - middle(h);
+		float gap = length(off) - r * 1.35;
+		if (gap > 0.0) {
+			// outside it: straight on to where it could begin
+			t += max(gap * 0.75, r * v_steps.x * 0.5);
+			if (t >= until) {
+				break;
+			}
+			continue;
+		}
+		float stride = r * v_steps.x;
+		if (!started) {
+			started = true;
+			t += stride * (jitter - 0.5);
+			p = eye + ray * t;
+		}
+		float far;
+		float rr;
+		float d = smoke(p, true, far, rr);
+		if (d > 0.01) {
+			float u = clamp(p.y / form.x, 0.0, 1.0);
+			// (the same soot in more and more air)
+			float thick = young.a * mix(1.0, old.a, sqrt(u)) * 5.0 / rr;
+			float gone = 1.0 - exp(-d * thick * min(stride, until - t + stride));
+			// the sun through what lies between: a near billow, then the body of it
+			float f1;
+			float r1;
+			float shade = smoke(p + v_sun * rr * 0.16, true, f1, r1) * 0.3 + smoke(p + v_sun * rr * 0.55, false, f1, r1) * 0.7;
+			// (soot soaks light up, but a billow's crest still shows it)
+			float depth = shade * min(thick * rr, 3.2);
+			float sun = max(exp(-depth), 0.3 * exp(-depth * 0.25));
+			// the sky, from above and round it, less the deeper in
+			float sky = mix(0.28, 1.0, clamp(far * far * 0.75 + (1.0 - d) * 0.35, 0.0, 1.0));
+			vec3 stuff = mix(young.rgb, old.rgb, smoothstep(0.0, 0.85, u));
+			vec3 light = stuff * (sun_col * sun_energy * sun * glare * 3.4 + amb_col * amb_energy * sky * 1.25);
+			// the fire lights the foot of it, brightest in the folds between billows
+			float lit = exp(-p.y / (form.y * 0.8 + 0.4));
+			light += local_light * lit * (0.08 + 0.5 * (1.0 - d)) * mix(0.35, 1.0, stuff.r * 3.0);
+			vec3 lamp = v_lamp.xyz - p;
+			light += (stuff + 0.02) * v_lamp_col * air_light_falloff(dot(lamp, lamp), v_lamp.w * v_lamp.w) * (0.4 + 0.6 * sky);
+			color += through * gone * light;
+			through *= 1.0 - gone;
+			if (through < 0.015) {
+				through = 0.0;
+				break;
+			}
+		} else {
+			stride *= 1.25;
+		}
+		t += stride;
+		if (t >= until) {
+			break;
+		}
+	}
+	float alpha = 1.0 - through;
+	if (alpha < 0.004) {
+		discard;
+	}
+	ALBEDO = color / alpha;
+	ALPHA = alpha;
+}
