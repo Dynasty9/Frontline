@@ -2,6 +2,11 @@
 title = "Explosions roll and smoke towers"
 summary = "Fireballs now climb, roll over and leave a column of black smoke drifting off on the wind, and everything that burns sends up one thick, continuous column instead of a string of puffs."
 kind = "improved"
+
+[[videos]]
+file = "strikes.webm"
+poster = "strikes-poster.jpg"
+caption = "A burning tank blows up: the fireball rolls into smoke, and the fire left behind sends up a black column that leans off on the wind."
 +++
 
 - Burning vehicles, houses and trees send up one body of smoke. It boils off the flames, broadens as it climbs and leans over with the wind, lit by the sun on one side and glowing over the fire.

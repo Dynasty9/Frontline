@@ -173,10 +173,10 @@ void fragment() {
 		}
 		// (short steps right in front of the eye, where a whole one covers half the
 		// picture and its ends showed as lines across the smoke)
-		float stride = min(r * v_steps.x, 0.2 + t * 0.14);
+		float stride = min(r * v_steps.x, 0.2 + t * 0.08);
 		if (!started) {
 			started = true;
-			t += stride * (jitter - 0.5) * 0.25;
+			t += stride * (jitter - 0.5) * 0.1;
 			p = eye + ray * t;
 		}
 		float far;
