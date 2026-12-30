@@ -8,3 +8,5 @@ kind = "improved"
   of a minute; F1 brings up every control.
 - **A rifle with weight.** It trails you as you set off and carries on as you stop. Landing from a jump dips your
   head and the muzzle. Aimed, it stays steady against your cheek.
+- **A steady view on the move.** Your eyes used to shudder slightly as you walked, jumped or came down under a parachute.
+  They now glide, in your own battles and in online ones.

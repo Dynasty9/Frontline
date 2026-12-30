@@ -74,11 +74,15 @@ var _shot_t := 0.0  # till his rifle fires again with the trigger held, as this 
 var _burst := 0  # rounds in this burst (a long one climbs)
 var _turn := Vector2.ZERO  # how fast his head is turning (rad/s)
 var _turned := Vector2.ZERO  # how far it turned since the last frame
+var _at := Vector3.INF  # where he is this frame (_follow)
+var _path := SnapshotPath.new()
 var _last_at := Vector3.INF
 var _crouch_held := false
 var _no_sprint := false  # crouched out of a sprint (a slide): Shift sprints again once it's let go and pressed
 var _foot := 0  # which footfall of the stride he's on (a step sounds as it changes)
 var _fall := 0.0  # how fast he's coming down (m/s), for the thump when he lands
+var _level_t := 0.0  # and how long he has stopped coming down (s)
+const LANDED_AFTER := 0.05  # level this long, he has landed (s)
 var _was_reload := false
 var _was_slide := false
 var _was_throw := false
@@ -118,6 +122,8 @@ func enter(soldier: Soldier) -> void:
 	_mag_told = -1
 	eye_h = EYE[Soldier.Post.STAND]
 	_last_at = Vector3.INF
+	_at = Vector3.INF
+	_path = SnapshotPath.new()
 	_was_chute = false  # (_process looks down the descent once he's known to be under his canopy)
 	var cam := world.cam.cam
 	_saved = PilotView.take_camera(world)
@@ -178,6 +184,7 @@ func _process(dt: float) -> void:
 		# his feet are down: eyes up from the ground to the fight
 		pilot.controls.aim_pitch = 0.0
 	_was_chute = aloft
+	_follow(dt)
 	_read()
 	_feel(dt)
 	_place(dt)
@@ -389,9 +396,20 @@ func up_on(st: Structure) -> bool:
 	return s.position.y - world.ground_y(s.position) > 2.0 and Defs.flat(s.position - st.position).length() < maxf(st.size.x, st.size.z)
 
 
-## Where he is drawn this frame.
+## Where he is this frame, as his player's eyes ride on him.
 func drawn() -> Vector3:
-	return (s.global_transform * s.body_offset).origin
+	return _at if _at != Vector3.INF else s.global_position
+
+
+## Where he is this frame. On the host, between his last two ticks, worked out
+## here: his model's own offset (Soldier.body_offset) is set later in the frame
+## than the camera, and last frame's put with this tick's place threw the view
+## half a step on and back at every other frame.
+func _follow(dt: float) -> void:
+	if s.srv:
+		_at = (s.global_transform * s.ip_offset()).origin
+	else:
+		_at = _path.follow(s.net_pos, dt)
 
 
 ## How high his eyes are as he stands now.
@@ -527,11 +545,15 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 		return
 	var feet := s.global_position
 	var aloft := CommanderBody.in_air(s)
-	# landing: he was coming down fast and has stopped
+	# landing: he was coming down fast and has stayed level since (his height
+	# may stand still for a frame in the middle of a fall)
 	var vy := dropped / dt
-	if vy > 2.2 and not aloft:
+	if aloft:
+		_fall = 0.0
+	elif vy > 2.2:
 		_fall = maxf(_fall, vy)
-	elif _fall > 0.0 and vy < 0.5:
+	_level_t = _level_t + dt if vy < 0.5 else 0.0
+	if _fall > 0.0 and _level_t > LANDED_AFTER:
 		Sfx.play("land", feet, -10.0 + minf(_fall - 2.2, 4.0) * 1.5, 0.95)
 		# his knees take it, and his head goes down with them
 		_punch.x -= 0.007 * minf(_fall, 6.0)

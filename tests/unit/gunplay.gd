@@ -226,6 +226,33 @@ func test_the_rifle_has_weight() -> void:
 	h.free()
 
 
+## On another computer than the host's, his eyes go at an even pace between the
+## host's words on where he is, however unevenly those come.
+func test_his_eyes_dont_shiver_with_the_hosts_words() -> void:
+	var path := SnapshotPath.new()
+	var told := Vector3.ZERO
+	var word := 0.0
+	var i := 0
+	var was := path.follow(told, 0.0)
+	var least := INF
+	var most := 0.0
+	for frame in range(1, 433):  # three seconds at 144 a second, walking 5 m/s
+		var now := frame / 144.0
+		if now >= word:
+			told = Vector3(word * 5.0, 0.0, 0.0)
+			i += 1
+			word += 0.05 + (0.004 if i & 1 == 0 else -0.004)
+		var at := path.follow(told, 1.0 / 144.0)
+		if now > 1.5:
+			var speed := (at.x - was.x) * 144.0
+			least = minf(least, speed)
+			most = maxf(most, speed)
+		was = at
+	check(least > 3.2 and most < 6.8, "an even pace (%.1f to %.1f m/s)" % [least, most])
+	check(told.x - was.x < 0.6, "and not far behind (%.2f m)" % (told.x - was.x))
+	eq(path.follow(told + Vector3(20.0, 0.0, 0.0), 0.01), told + Vector3(20.0, 0.0, 0.0), "put elsewhere, he's there at once")
+
+
 ## The keys along the foot of the glass are there as he comes down, and gone
 ## once he's found his feet.
 func test_the_keys_make_way_for_the_rifle() -> void:

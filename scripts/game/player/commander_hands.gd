@@ -403,6 +403,7 @@ const HEFT_MOST := 0.045  # and the furthest it gets (m)
 var _heft := Vector3.ZERO
 var _heft_v := Vector3.ZERO
 var _going := Vector3.INF
+var _rough := Vector3.ZERO
 
 
 ## Tells it how he's going this frame, `v` in the way he's looking (right, up,
@@ -412,8 +413,12 @@ func weigh(dt: float, v: Vector3) -> void:
 		return
 	if _going == Vector3.INF:
 		_going = v
-	# (his speed read off his place is rough from one frame to the next)
-	var now := _going.lerp(v, 1.0 - exp(-dt * 22.0))
+		_rough = v
+	# (his place moves on some frames and not on others, so his speed read off
+	# it flickers: smoothed twice, or the rifle would shiver with it)
+	var k := 1.0 - exp(-dt * 32.0)
+	_rough = _rough.lerp(v, k)
+	var now := _going.lerp(_rough, k)
 	_heft_v -= (now - _going).limit_length(3.0) * HEFT_SHARE
 	_going = now
 	var steps := ceili(dt / 0.008)
