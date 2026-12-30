@@ -143,7 +143,7 @@ static func usable() -> bool:
 ## The shader's defines for the ground drawn with a cache.
 static func defines() -> String:
 	return "#define GROUND_CACHE\n#define GROUND_CACHE_RINGS %d\n%s%s" % [RINGS, "#define GROUND_CACHE_ONLY\n" if ONLY else "",
-		("#define GROUND_CACHE_WHY\n" if OS.has_environment("FL_GROUND_CACHE_WHY") else "") + ("#define GROUND_CACHE_BILINEAR\n" if OS.has_environment("FL_GC_BILINEAR") else "")]
+		("#define GROUND_CACHE_WHY\n" if OS.has_environment("FL_GROUND_CACHE_WHY") else "") + ("#define GROUND_CACHE_WHY_RING\n" if OS.get_environment("FL_GROUND_CACHE_WHY") == "ring" else "") + ("#define GROUND_CACHE_BILINEAR\n" if OS.has_environment("FL_GC_BILINEAR") else "")]
 
 
 ## The ground's source with `defs` put in after its render_mode.
@@ -297,6 +297,18 @@ func step(eye: Vector3, look := Vector3.ZERO, frustum: Array[Plane] = [], ground
 			for r in RINGS:
 				held += _baked[r].size()
 			print("GROUND CACHE: %d tiles baked, %d held, invalidated all %d, rects %d, step %.3f ms a frame" % [_stats.baked, held, _stats.all, _stats.rects, _stats.usec / 120000.0])
+			var finest := FLOOR * FINEST * maxf(NEAR, _eye_height) * _pixel_angle
+			for r in RINGS:
+				var seen := 0
+				var seen_baked := 0
+				for dx in range(-READY_TILES / 2, READY_TILES / 2):
+					for dz in range(-READY_TILES / 2, READY_TILES / 2):
+						var t := _middle[r] + Vector2i(dx, dz)
+						if _seen(t, tile_size(r)):
+							seen += 1
+							if _baked[r].has(t):
+								seen_baked += 1
+				print("  ring %d: spacing %.3f m (finest %.3f, still %d) middle %s, held %d, seen %d of them baked %d" % [r, spacing(r), finest, _still, _middle[r], _baked[r].size(), seen, seen_baked])
 			_stats.baked = 0
 			_stats.usec = 0
 

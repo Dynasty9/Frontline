@@ -112,6 +112,14 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		GROUND_CACHE_NOT(1.0, 1.0, 1.0)
 	}
 	bool unready = false;
+#ifdef GROUND_CACHE_WHY_RING
+	// (measuring, FL_GROUND_CACHE_WHY=ring: an unready pixel painted by the
+	// first ring found unready, r = ring / 8, and by which reads failed: g 1
+	// the footprint's corners, g 0.5 only the tap ends; b = rings unready / 8)
+	int why_ring = -1;
+	float why_how = 0.0;
+	float why_n = 0.0;
+#endif
 	// A pixel's footprint on the ground is long and thin where the ground is
 	// seen at a slant: the ring is picked by its width (the finest detail the
 	// pixel can still show), and up to four taps along its length average what
@@ -137,6 +145,9 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		// stones, so it's worked out as before)
 		if (ring.z > footprint * ground_cache_sharp) {
 			if (unready) {
+#ifdef GROUND_CACHE_WHY_RING
+				GROUND_CACHE_NOT(float(why_ring) / 8.0, why_how, why_n / 8.0)
+#endif
 				GROUND_CACHE_NOT(1.0, 1.0, 0.0)
 			}
 			GROUND_CACHE_NOT(0.0, 1.0, 0.0)
@@ -150,11 +161,21 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(h, h), uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(h, -h), uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(-h, h), uv.z), 0.0).r);
+#ifdef GROUND_CACHE_WHY_RING
+		float corners_ready = ready;
+#endif
 		// (and the ends of the taps)
 		vec2 tap_uv = along * 0.5 / span;
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + tap_uv, uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy - tap_uv, uv.z), 0.0).r);
 		if (ready < 0.5) {
+#ifdef GROUND_CACHE_WHY_RING
+			if (why_ring < 0) {
+				why_ring = i;
+				why_how = corners_ready < 0.5 ? 1.0 : 0.5;
+			}
+			why_n += 1.0;
+#endif
 			unready = true;
 			continue;
 		}
@@ -200,6 +221,9 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		return true;
 	}
 	if (unready) {
+#ifdef GROUND_CACHE_WHY_RING
+		GROUND_CACHE_NOT(float(why_ring) / 8.0, why_how, 0.5 + why_n / 16.0)
+#endif
 		GROUND_CACHE_NOT(1.0, 1.0, 0.0)
 	}
 	GROUND_CACHE_NOT(0.0, 0.0, 1.0)
