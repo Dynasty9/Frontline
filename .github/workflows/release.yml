@@ -187,7 +187,9 @@ jobs:
     strategy:
       matrix:
         # (every platform's game has the extension: a replay plays back exactly only where the same sums are done)
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # (an Intel Mac: GitHub often has no Apple silicon ones free, and gives up on the job after 15 minutes. The
+        # library is built for both kinds of Mac either way.)
+        os: [ubuntu-latest, windows-latest, macos-26-intel]
         web: [false]
         include:
           - os: ubuntu-latest
@@ -385,7 +387,7 @@ jobs:
   macos-installer:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
-    runs-on: macos-latest
+    runs-on: macos-26-intel  # (as for the native library above)
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7

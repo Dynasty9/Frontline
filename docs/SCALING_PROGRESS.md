@@ -5612,3 +5612,102 @@ over every man, unprojecting those alive) 0.5 to 0.6; the squads' figures
 every man; speech 0.3 to 0.8. The overlay is drawn again every frame in this
 battle, as the observers' camera is always moving. Each man's own frame on the
 host (`soldiers`, 9 to 10) is still the script's; on clients it is native.
+
+## The order of battle drawn from the list it was compared by (28 December 2026)
+
+Ten times a second the order of battle (`HudOrbat`) gathers every man into his
+squad, finds the squads still in the fight and lays the list out, to compare
+what it shows with what it drew last; when something differs (in a 500-man
+fight, about two checks in five) it drew the sheet again, and the sheet
+gathered every man and laid the list out a second time in the same frame. The
+sheet now takes the comparison's gathering and layout when they are of this
+frame, this side, this scroll and this size (`HudOrbat._gathered`), and
+gathers afresh only when drawn on its own (resized, shown again). Gathering
+men into squads (`_squads_by_sid`) is now a typed walk with one look-up a man.
+What is drawn is the same. Test: `orbat_rows.gd`
+(`test_the_sheet_drawn_from_the_comparisons_list_is_the_fresh_one`: the rows
+and length drawn from the comparison's list are those of a fresh gathering at
+four scrolls).
+
+Main and this in turn, four rounds (2-core cloud VM, 8 GB, Godot 4.8, native
+extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --seed=3 --preset=low --perf-at=5 --perf-ticks=900`),
+the list's own time (`roster drawing`), ms over the window:
+
+| | main | this |
+| --- | --- | --- |
+| roster drawing | 588.7, 617.1, 624.1, 647.0 | 544.7, 531.9, 545.0, 517.2 |
+
+About 14% of the list's time, lower in all four, some 0.14 ms a frame.
+Main-thread script time only, on the stand-in renderer: no GPU time or frame
+rate measured.
+
+Where the list's time went on main (temporary timers, one run, about 236
+comparisons and 99 drawings): each comparison about 1.3 ms (gathering men 0.4,
+layout 0.36, the rows on screen 0.4), each drawing 2.8 ms (gathering and
+layout again 1.1, the ten or so rows' text and symbols 1.5). The rows' drawing
+is what is left. Looked at in the same battle and left, ms a frame on main:
+each man's own frame in a battle this computer runs (`soldiers`, 11.4) and
+distant soldiers (1.0), changed by an open pull request; the overlay's rows
+(`hud_overlay.gd`: symbols 1.1, labels 0.9, groups 0.9, men on screen 0.85,
+speech 0.8), changed by an open pull request; the minimap 0.67, changed by an
+open pull request; the ground shade 0.62, the HUD 0.57, the camera 0.39 and
+input 0.36.
+## The minimap's fighting found from the men's rows (28 December 2026)
+
+Every fourth frame the minimap rings the patches of the fight
+(`HudMinimap._draw_fighting`), and to find them it went over every man in
+script, asking each whether he was shown, alive and firing: three trips into
+the engine a man (his node's visibility, his life, and his flags from his
+native row), some 0.6 ms with 500 men to find about nine patches. The men
+alive and firing now come from their rows in one native call
+(`SoldierBody.firing`), in the army's order, and only they are asked whether
+they are shown; each patch is still where the first of them seen in it
+stands. Test: `minimap_fighting.gd` (300 men, shown or not, firing or not, in
+every state of life, crowded into a few patches: the same patches in the same
+order, each where the script put it).
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --seed=3 --preset=low --perf-at=5 --perf-ticks=900`), the
+minimap's own time (`minimap drawing`), ms over 900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| minimap drawing | 481.7, 458.9, 506.2 | 376.3, 341.8, 393.2 |
+
+Lower in all three: about 0.12 ms a frame less with 500 men (0.47 ms each time
+the fighting layer is drawn), a quarter of the minimap's time. Main-thread
+script time only, on the stand-in renderer: no GPU time or frame rate measured.
+
+Where the minimap's time went on main in the same battle, ms over 900 frames:
+the men's dots 235, the fighting 148 (of which the walk over the men 136, the
+rings 11), the camera's box and compass 59, objectives and structures 23. The
+dots' walk over every man (visibility, life, selection, side, place, a
+parachute) is the next of it.
+
+## The minimap's men laid out from their rows (28 December 2026)
+
+The minimap's men's layer (`HudMinimap._draw_units`) still went over every man
+in script to lay out his two squares: his node's visibility, his life, whether
+he's picked out, his side, his place and whether he's under a canopy, several
+trips into the engine a man. Every man's squares are now laid out in one native
+call (`SoldierBody.minimap_dots`) from his row, which now also keeps whether he's
+picked out (`Entity.selected`, mirrored as `life` is), in the army's order;
+only the parachutists' canopies are drawn in script, between the batches as
+before. Its sums are taken in the precision the script took them. Test:
+`minimap_dots.gd` (400 men of every kind on a turned map: every corner and
+colour the script's, to the bit).
+
+Both ways in turn, three rounds each, the same battle and machine as the
+fighting's entry above (the men's own frame native in both), the minimap's
+own time (`minimap drawing`), ms over 900 frames:
+
+| | dots in script | dots native |
+| --- | --- | --- |
+| minimap drawing | 300, 330, 381 | 181, 178, 197 |
+
+Lower in all three: about 0.15 ms a frame with 500 men. Main-thread script
+time only, on the stand-in renderer: no GPU time or frame rate measured.

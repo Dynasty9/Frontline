@@ -98,12 +98,41 @@ class BatchMeshes:
 	var iota := PackedInt32Array()  # (MergeLods.iota_table as it was: the main thread may grow it meanwhile)
 	var made: Array[ArrayMesh] = []
 	var task := -1
+	## Each shadow proxy's casters, [vertices, normals, lod list] each, joined
+	## into its surface (the slots from `first_shadow` on) here on the worker:
+	## copying a town block's few hundred thousand corners was 3 to 7 ms of the
+	## frame that began the block's meshes.
+	var shadow_parts: Array[Array] = []
+	var first_shadow := 0
 
 	func run() -> void:
+		_join_shadows()
 		for i in arrays.size():
 			var surface := arrays[i]
 			var levels := MergeLods.lod_surface(surface, lods[i], (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), iota)
 			made[i].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface, [], levels, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+
+	## Each shadow proxy's casters' triangles one after another, with their
+	## normals and their lighter versions moved along to where each starts (as
+	## MergeLods.add_lod would). Runs on a worker: typed values only (AGENTS.md).
+	func _join_shadows() -> void:
+		for k: int in shadow_parts.size():
+			var v := PackedVector3Array()
+			var n := PackedVector3Array()
+			var lod: Array = []
+			for part: Array in shadow_parts[k]:
+				var at: int = v.size()
+				var parts: Array = part[2]
+				for p: Array in parts:
+					var start: int = p[0]
+					var bias: float = p[3]
+					lod.append([start + at, p[1], p[2], bias])
+				var pv: PackedVector3Array = part[0]
+				var pn: PackedVector3Array = part[1]
+				v.append_array(pv)
+				n.append_array(pn)
+			arrays[first_shadow + k] = MeshArrays.surface(v, n)
+			lods[first_shadow + k] = lod
 
 
 ## Meshes begun for blocks since given up: their workers are still seen out.
@@ -1050,6 +1079,7 @@ func _drop_batch(job: BatchJob, retry: bool) -> void:
 ## worker, or made here and now (`now`, and where there are no threads).
 func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 	var making := BatchMeshes.new()
+	var lod_of := {}
 	for key: Variant in job.keys:
 		var group: Dictionary = job.groups[key]
 		var arrays := MeshArrays.surface(group.v, group.n)
@@ -1058,26 +1088,30 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 			arrays[Mesh.ARRAY_TEX_UV] = group.uv
 		making.arrays.append(arrays)
 		# (a copy of the list: a piece joining the block adds to the group's own)
-		making.lods.append((group.get("lod", []) as Array).duplicate())
+		var lod: Array = (group.get("lod", []) as Array).duplicate()
+		making.lods.append(lod)
+		lod_of[key] = lod
 		MergeLods.grow_iota((group.v as PackedVector3Array).size())
 	# (a shadow proxy: its casters' triangles one after another, with their
-	# normals; where each caster's start noted, so a member leaving the block
-	# can be blanked out of it as out of the meshes it draws with)
+	# normals, joined on the worker (BatchMeshes._join_shadows); where each
+	# caster's start noted here, so a member leaving the block can be blanked
+	# out of it as out of the meshes it draws with)
+	making.first_shadow = making.arrays.size()
 	for keys: Array in job.shadows:
-		var v := PackedVector3Array()
-		var n := PackedVector3Array()
 		var starts := {}
-		var lod := {}
+		var parts: Array = []
+		var corners := 0
 		for key: Variant in keys:
-			starts[key] = v.size()
-			MergeLods.add_lod(lod, job.groups[key].get("lod", []), v.size(), 1.0)
-			v.append_array(job.groups[key].v)
-			n.append_array(job.groups[key].n)
-		making.lods.append(lod.get("lod", []))
-		MergeLods.grow_iota(v.size())
+			starts[key] = corners
+			# (the arrays as they are now: a later write to the group's own
+			# copies them first, so the worker's stay as they were)
+			parts.append([job.groups[key].v, job.groups[key].n, lod_of.get(key, [])])
+			corners += (job.groups[key].v as PackedVector3Array).size()
+		making.shadow_parts.append(parts)
+		MergeLods.grow_iota(corners)
 		job.shadow_starts.append(starts)
-		var arrays := MeshArrays.surface(v, n)
-		making.arrays.append(arrays)
+		making.arrays.append([])
+		making.lods.append([])
 	making.made.resize(making.arrays.size())
 	# (the meshes made here and only filled on the worker: a new mesh takes a
 	# slot in the renderer's list of meshes, which on the dummy renderer the
@@ -1223,7 +1257,10 @@ func _finish_batch(job: BatchJob, now := true) -> void:
 		for mesh: MeshInstance3D in job.meshes:
 			mesh.visible = false
 	holder.visible = true
-	_draw_batches[cell] = {"node": holder, "meshes": job.meshes, "members": members}
+	# (no list of the block's meshes kept with it: each member keeps its own,
+	# and taking one member's out of a town block's list of thousands, a
+	# search for each, was most of the time a piece took to leave its block)
+	_draw_batches[cell] = {"node": holder, "members": members}
 	for id: Variant in members:
 		var member: Dictionary = members[id]
 		for span: Array in member.ranges:
@@ -1272,7 +1309,6 @@ func unbatch(st: Structure, leaving := false) -> void:
 		empty.resize(int(span[2]) * stride)
 		mesh.surface_update_vertex_region(0, int(span[1]) * stride, empty)
 	for mesh: Variant in member.meshes:
-		batch.meshes.erase(mesh)
 		if is_instance_valid(mesh):
 			mesh.visible = true
 	(batch.members as Dictionary).erase(st.eid)

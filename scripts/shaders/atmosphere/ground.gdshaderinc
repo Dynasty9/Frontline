@@ -68,6 +68,13 @@ uniform float ground_cache_sharp = 1.25;
 uniform float ground_cache_floor = 0.5;
 // (measuring: what's read from the cache tinted red)
 uniform bool ground_cache_tint = false;
+// (measuring, FL_GROUND_CACHE_WHY=ring: see ground_cache_read)
+uniform bool ground_cache_why_ring = false;
+// (measuring, FL_GC_WHY_READY=ring: that ring's ready map painted over its
+// window, white ready, black not; grey outside the window)
+uniform int ground_cache_why_ready = -1;
+// (FL_GC_WHY_READS=1 with it: the reads the ring test makes, see ground_cache_read)
+uniform bool ground_cache_why_reads = false;
 // (measuring, FL_GC_MAX_TAPS: the most taps along a slanted footprint)
 uniform float ground_cache_max_taps = 4.0;
 // (measuring, FL_GROUND_CACHE_WHY: every pixel the cache doesn't hold painted
@@ -106,12 +113,54 @@ vec3 ground_cache_sharp_read(sampler2DArray tex, vec3 uv) {
 	return max(c / w, vec3(0.0));
 }
 
+// (measuring, FL_GROUND_CACHE_WHY=ring: the first unready ring's colour,
+// 0 black, 1 blue, 2 cyan, 3 green, 4 orange, 5 magenta, 6 white, 7 pink;
+// 0.6 as bright when only the tap ends failed, and a third as bright when the
+// rings ran out rather than the next being too coarse)
+vec3 ground_cache_why_paint(int ring, float how, bool ran_out) {
+	vec3 pal[8] = vec3[8](vec3(0.0), vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 1.0), vec3(0.0, 1.0, 0.0), vec3(1.0, 0.5, 0.0), vec3(1.0, 0.0, 1.0), vec3(1.0), vec3(1.0, 0.5, 0.6));
+	vec3 c = pal[clamp(ring, 0, 7)] * how;
+	return ran_out ? c * 0.333 : c;
+}
+
 bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out float ao, out vec3 n, out float rough, out float spec, out float pud, out float damp, out float wet_k, out float ring_on, out float grey) {
 	col = vec3(0.0); ao = 1.0; n = vec3(0.0, 1.0, 0.0); rough = 1.0; spec = 0.5; pud = 0.0; damp = 0.0; wet_k = 0.0; ring_on = 0.0; grey = 0.0;
 	if (dist < ground_cache_near) {
 		GROUND_CACHE_NOT(1.0, 1.0, 1.0)
 	}
 	bool unready = false;
+#ifdef GROUND_CACHE_WHY
+	if (ground_cache_why_ready >= 0) {
+		vec4 wr = ground_cache_rings[ground_cache_why_ready];
+		vec2 wo = abs(p - wr.xy);
+		if (max(wo.x, wo.y) > wr.w) {
+			GROUND_CACHE_NOT(0.3, 0.3, 0.3)
+		}
+		float wspan = wr.z * ground_cache_size;
+		vec3 wuv = vec3(p / wspan, float(ground_cache_why_ready));
+		float rv = textureLod(ground_cache_ready, wuv, 0.0).r;
+		if (ground_cache_why_reads) {
+			// (R the footprint's corners' reads, G the tap ends', B the reach
+			// out along the footprint in parts of a tile, 1 a whole tile)
+			float wh = 2.0 * wr.z / wspan;
+			float wc = min(min(textureLod(ground_cache_ready, wuv + vec3(-wh, -wh, 0.0), 0.0).r, textureLod(ground_cache_ready, wuv + vec3(wh, wh, 0.0), 0.0).r),
+				min(textureLod(ground_cache_ready, wuv + vec3(wh, -wh, 0.0), 0.0).r, textureLod(ground_cache_ready, wuv + vec3(-wh, wh, 0.0), 0.0).r));
+			float wlx = length(fdx);
+			float wly = length(fdy);
+			vec2 walong = wlx > wly ? fdx : fdy;
+			vec3 wt = vec3(walong * 0.5 / wspan, 0.0);
+			float wtap = min(textureLod(ground_cache_ready, wuv + wt, 0.0).r, textureLod(ground_cache_ready, wuv - wt, 0.0).r);
+			GROUND_CACHE_NOT(wc, wtap, clamp(0.5 * max(wlx, wly) / (wr.z * float(ground_cache_size) / 8.0), 0.0, 1.0))
+		}
+		GROUND_CACHE_NOT(rv, rv, rv)
+	}
+	// (measuring, FL_GROUND_CACHE_WHY=ring: an unready pixel painted by the
+	// first ring found unready, r = ring / 8, and by which reads failed: g 1
+	// the footprint's corners, g 0.5 only the tap ends; b = rings unready / 8)
+	int why_ring = -1;
+	float why_how = 0.0;
+	float why_n = 0.0;
+#endif
 	// A pixel's footprint on the ground is long and thin where the ground is
 	// seen at a slant: the ring is picked by its width (the finest detail the
 	// pixel can still show), and up to four taps along its length average what
@@ -137,6 +186,11 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		// stones, so it's worked out as before)
 		if (ring.z > footprint * ground_cache_sharp) {
 			if (unready) {
+#ifdef GROUND_CACHE_WHY
+				if (ground_cache_why_ring) {
+					GROUND_CACHE_NOT(ground_cache_why_paint(why_ring, why_how, false).r, ground_cache_why_paint(why_ring, why_how, false).g, ground_cache_why_paint(why_ring, why_how, false).b)
+				}
+#endif
 				GROUND_CACHE_NOT(1.0, 1.0, 0.0)
 			}
 			GROUND_CACHE_NOT(0.0, 1.0, 0.0)
@@ -150,11 +204,34 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(h, h), uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(h, -h), uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(-h, h), uv.z), 0.0).r);
+#ifdef GROUND_CACHE_WHY
+		float corners_ready = ready;
+#endif
 		// (and the ends of the taps)
 		vec2 tap_uv = along * 0.5 / span;
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + tap_uv, uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy - tap_uv, uv.z), 0.0).r);
+#ifdef GROUND_CACHE_WHY
+		// (measuring, FL_GC_WHY_READS=1 without FL_GC_WHY_READY: the first ring
+		// a pixel tries, its reads as this loop makes them: R the corners, G
+		// all six, B = ring / 8)
+		if (ground_cache_why_reads) {
+			// (the ring by colour: 0 red, 1 orange, 2 yellow, 3 cyan, 4 magenta,
+			// 5 purple, 6 grey, 7 brown; a third as bright when a tap end
+			// failed, black when a corner did)
+			vec3 rpal[8] = vec3[8](vec3(1.0, 0.0, 0.0), vec3(1.0, 0.5, 0.0), vec3(1.0, 1.0, 0.0), vec3(0.0, 1.0, 1.0), vec3(1.0, 0.0, 1.0), vec3(0.5, 0.0, 1.0), vec3(0.5), vec3(0.5, 0.25, 0.0));
+			vec3 rc = corners_ready < 0.5 ? vec3(0.0) : rpal[i] * (ready < 0.5 ? 0.333 : 1.0);
+			GROUND_CACHE_NOT(rc.r, rc.g, rc.b)
+		}
+#endif
 		if (ready < 0.5) {
+#ifdef GROUND_CACHE_WHY
+			if (why_ring < 0) {
+				why_ring = i;
+				why_how = corners_ready < 0.5 ? 1.0 : 0.6;
+			}
+			why_n += 1.0;
+#endif
 			unready = true;
 			continue;
 		}
@@ -196,10 +273,19 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		ring_on = fract(d.z) * 2.0;
 #ifdef GROUND_CACHE_WHY
 		col = mix(col, vec3(0.6, 0.0, 0.0), 0.6);
+		// (and with the ring paint on, cyan: proof the switch reaches the ground)
+		if (ground_cache_why_ring) {
+			col = vec3(0.0, 0.8, 0.8);
+		}
 #endif
 		return true;
 	}
 	if (unready) {
+#ifdef GROUND_CACHE_WHY
+		if (ground_cache_why_ring) {
+			GROUND_CACHE_NOT(ground_cache_why_paint(why_ring, why_how, true).r, ground_cache_why_paint(why_ring, why_how, true).g, ground_cache_why_paint(why_ring, why_how, true).b)
+		}
+#endif
 		GROUND_CACHE_NOT(1.0, 1.0, 0.0)
 	}
 	GROUND_CACHE_NOT(0.0, 0.0, 1.0)
@@ -1748,6 +1834,13 @@ void fragment() {
 			ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.5, 0.2))), g_grey);
 			EMISSION = mix(EMISSION, vec3(dot(EMISSION, vec3(0.3, 0.5, 0.2))), g_grey);
 		}
+#ifdef GROUND_CACHE_WHY
+		// (measuring, with the ring paint on: what this shader draws without
+		// the cache, magenta, whatever the reason)
+		if (ground_cache_why_ring && !from_cache) {
+			ALBEDO = vec3(1.0, 0.0, 1.0);
+		}
+#endif
 #endif
 	}
 }

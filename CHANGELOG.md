@@ -4,6 +4,245 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.10.1: Burning wrecks and armour hits look filmed too
+
+*29 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.10.1)
+
+### Improved
+
+#### Burning wrecks and armour hits look filmed too
+
+Rounds flash white against armour and fling out burning metal, a tank's ammunition roars out of its hatch as a tower of flame, shells burst overhead in ragged black stars, walls come down in a rolling bank of dust, and wrecks and spilt fuel burn with real flames.
+
+[Watch: A tank and a pickup blow up at sunset, the tank's ammunition roars out of its hatch, and the truck beside it goes up too](https://web-production-5a4c1.up.railway.app/changelog/#v2.10.1) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/armour-hits-and-fires-from-real-footage/clip.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- Fires spread as wide as what is burning, and die down as it burns out.
+- Falling walls raise dust as tall and as wide as the masonry that came down, with a cast of its brick or plaster.
+- A knocked-out vehicle stays burnt black as it burns, where it used to turn back to its clean paint a moment after the blast.
+- The rubble of a fallen wall no longer flashes up for a moment in the wrong place.
+- Low effects and the browser version keep the earlier effects.
+
+</details>
+
+#### Soldiers wear their own equipment
+
+Every soldier near the camera has a face and is dressed for his side and his job: helmets, headsets and plate carriers for the Coalition, and chest rigs, old flak vests, scarves and whatever hat they own for the Rebels.
+
+| Before | After |
+| --- | --- |
+| ![Before: A Coalition rifleman, gunner, medic, assistant gunner and sniper.](changelog/v2.10.1/soldiers-equipment/coalition-before.jpg) | ![After: A Coalition rifleman, gunner, medic, assistant gunner and sniper.](changelog/v2.10.1/soldiers-equipment/coalition-after.jpg) |
+
+*A Coalition rifleman, gunner, medic, assistant gunner and sniper.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A Coalition rifleman and two Rebel fighters.](changelog/v2.10.1/soldiers-equipment/faces-before.jpg) | ![After: A Coalition rifleman and two Rebel fighters.](changelog/v2.10.1/soldiers-equipment/faces-after.jpg) |
+
+*A Coalition rifleman and two Rebel fighters.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Machine gunners' assistants carry packs, snipers wear bush hats and commanders a cap or a beret.
+- The robotic frame soldiers wore on their backs, arms and legs is gone.
+- What a man wears changes only how he looks, not how he fights.
+- Rebels hold their AKs, and gunners and snipers their own weapons, properly: the front hand no longer floats above them.
+- Vehicle crews, stretcher bearers and drone operators have the same new bodies, in place of the old mannequins.
+
+</details>
+
+#### Trenches that look right up close
+
+On foot in a trench, the metal sheets and your rifle's wood are no longer bright orange, puddles are dark muddy water, and the dug earth lies in low, blunt mounds.
+
+| Before | After |
+| --- | --- |
+| ![Before: The sheets are dull zinc and brown, the rifle's wood is dark, and the heap where the trenches meet is a low mound.](changelog/v2.10.1/trench-close-up/on-foot-before.jpg) | ![After: The sheets are dull zinc and brown, the rifle's wood is dark, and the heap where the trenches meet is a low mound.](changelog/v2.10.1/trench-close-up/on-foot-after.jpg) |
+
+*The sheets are dull zinc and brown, the rifle's wood is dark, and the heap where the trenches meet is a low mound.*
+
+| Before | After |
+| --- | --- |
+| ![Before: Rain standing in the shell holes is dark, muddy water instead of pale grey patches.](changelog/v2.10.1/trench-close-up/puddles-before.jpg) | ![After: Rain standing in the shell holes is dark, muddy water instead of pale grey patches.](changelog/v2.10.1/trench-close-up/puddles-after.jpg) |
+
+*Rain standing in the shell holes is dark, muddy water instead of pale grey patches.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Metal sheets** along trench walls are dull zinc or rusty brown.
+- **The AKM's wood** is a dark, worn brown.
+- **Puddles** in Trench Assault's shell holes and mud are darker and have smoother edges.
+- **Earth beside every trench** lies lower and rounder.
+
+</details>
+
+#### Deer, dogs and other animals have more distinct coats
+
+Look closely as a deer grazes or a dog runs through a village and you can see the markings on its coat. Fish and dolphins have more detailed shapes as they swim.
+
+| Before | After |
+| --- | --- |
+| ![Before: A stag, and a doe grazing.](changelog/v2.10.1/wildlife-coats/deer-before.jpg) | ![After: A stag, and a doe grazing.](changelog/v2.10.1/wildlife-coats/deer-after.jpg) |
+
+*A stag, and a doe grazing.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A coyote.](changelog/v2.10.1/wildlife-coats/coyote-before.jpg) | ![After: A coyote.](changelog/v2.10.1/wildlife-coats/coyote-after.jpg) |
+
+*A coyote.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Bears, hares, rats and village cats have real bodies and coats too.
+- They still walk, gallop, graze, wag, swim and stand up on their hind legs.
+- Each has lighter versions for the distance.
+
+</details>
+
+#### Chipped concrete and bolted steel up close
+
+Concrete bunkers have chipped, rain-marked edges and bolted steel doors, and brick houses have worn sills, lintels and doorsteps.
+
+| Before | After |
+| --- | --- |
+| ![Before: The back of a Coalition bunker: a chipped, rain-marked roof slab and bolted steel doors](changelog/v2.10.1/worn-edges-on-buildings/bunker-door-before.jpg) | ![After: The back of a Coalition bunker: a chipped, rain-marked roof slab and bolted steel doors](changelog/v2.10.1/worn-edges-on-buildings/bunker-door-after.jpg) |
+
+*The back of a Coalition bunker: a chipped, rain-marked roof slab and bolted steel doors*
+
+| Before | After |
+| --- | --- |
+| ![Before: A brick house's window: a cracked, chipped lintel over it and a stained sill under it](changelog/v2.10.1/worn-edges-on-buildings/house-window-before.jpg) | ![After: A brick house's window: a cracked, chipped lintel over it and a stained sill under it](changelog/v2.10.1/worn-edges-on-buildings/house-window-after.jpg) |
+
+*A brick house's window: a cracked, chipped lintel over it and a stained sill under it*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Bunkers:** the Coalition's concrete bunker has knocked-off corners along its roof slab, weathered frames round
+  its firing slits, and steel doors with bolted straps, a weld and a screwed-on frame.
+- **Brick houses:** window sills, concrete lintels and doorsteps are pitted, cracked and chipped along their edges.
+- You'll notice it most on foot, standing next to a building.
+
+</details>
+
+### Fixed
+
+#### Smoke over burning vehicles no longer flashes blue
+
+Black smoke in front of the flames of a vehicle blowing up could turn bright blue. It now stays black.
+
+| Before | After |
+| --- | --- |
+| ![Before: A tank blowing up: the smoke in front of its flames turned bright blue; now it stays black.](changelog/v2.10.1/blue-smoke-in-fires/before.jpg) | ![After: A tank blowing up: the smoke in front of its flames turned bright blue; now it stays black.](changelog/v2.10.1/blue-smoke-in-fires/after.jpg) |
+
+*A tank blowing up: the smoke in front of its flames turned bright blue; now it stays black.*
+
+#### The sky no longer turns grey after the window was minimized
+
+Coming back to a minimized game could show a flat grey sky, or a dark band along the horizon, until the clouds were drawn again. The clouds are now there at once.
+
+#### Columns that meet head-on pass each other
+
+Drivers now draw aside early for vehicles coming the other way, so two columns meeting head-on drive past instead of stopping nose to nose.
+
+| Before | After |
+| --- | --- |
+| ![Before: Two columns meeting head-on jammed nose to nose; now they drive past each other.](changelog/v2.10.1/columns-pass-head-on/before.jpg) | ![After: Two columns meeting head-on jammed nose to nose; now they drive past each other.](changelog/v2.10.1/columns-pass-head-on/after.jpg) |
+
+*Two columns meeting head-on jammed nose to nose; now they drive past each other.*
+
+#### Soldiers next to the camera no longer stand in plain grey
+
+Soldiers close to the camera could stand in plain grey for several seconds in a big battle. The nearest now get their full uniform first.
+
+#### Dark smoke beside a bright hit no longer turns navy blue
+
+A bright hit near the middle of the view tinted the dark smoke and soot beside it navy blue, and what lay on its other side red. The lens glow there now keeps the colour of the flash.
+
+| Before | After |
+| --- | --- |
+| ![Before: A tank hit near the middle of the view: the soot above the flash turned navy blue; now it stays black.](changelog/v2.10.1/no-blue-beside-hits/before.jpg) | ![After: A tank hit near the middle of the view: the soot above the flash turned navy blue; now it stays black.](changelog/v2.10.1/no-blue-beside-hits/after.jpg) |
+
+*A tank hit near the middle of the view: the soot above the flash turned navy blue; now it stays black.*
+
+#### No hitch on the host when a base building goes up
+
+When you host a battle, a barracks, factory or other base building put down by either side no longer stalls your game for a moment: it is built over a few frames and fades in, as it already did for everyone who joined.
+
+<details>
+<summary>Explore this change</summary>
+
+- The same goes for sandbags, barricades, Hesco walls, wire, tank traps and concrete walls.
+- In an AI battle the commanders' first buildings were the worst moments of the opening seconds (a 20 to 40 ms stall each).
+
+</details>
+
+#### Lens glow is smooth, without stripes or square spots
+
+Lens glow from a fire or flash at night no longer shows stripes, and a bright hit no longer prints four square spots round itself.
+
+| Before | After |
+| --- | --- |
+| ![Before: Lens glow from a gun firing at night, both pictures brightened alike: it fell in upright stripes; now it is smooth.](changelog/v2.10.1/smooth-lens-glow/before.jpg) | ![After: Lens glow from a gun firing at night, both pictures brightened alike: it fell in upright stripes; now it is smooth.](changelog/v2.10.1/smooth-lens-glow/after.jpg) |
+
+*Lens glow from a gun firing at night, both pictures brightened alike: it fell in upright stripes; now it is smooth.*
+
+#### A nuclear strike leaves scattered rubble
+
+Flattened houses now leave rubble strewn about. The neat rings of identical heaps where the walls stood are gone.
+
+| Before | After |
+| --- | --- |
+| ![Before: Each flattened house was a neat ring of heaps; now its rubble lies scattered.](changelog/v2.10.1/strewn-nuclear-rubble/before.jpg) | ![After: Each flattened house was a neat ring of heaps; now its rubble lies scattered.](changelog/v2.10.1/strewn-nuclear-rubble/after.jpg) |
+
+*Each flattened house was a neat ring of heaps; now its rubble lies scattered.*
+
+#### Fewer hitches as towns come into view
+
+Panning over a town no longer jerks for a moment as its houses and walls are gathered up to draw together. The work is spread over the next few frames, and the town looks just as it did.
+
+<details>
+<summary>Explore this change</summary>
+
+- **What it was.** Each block of a town is drawn as one piece once all of it is built. Readying, hanging and showing that
+  piece could all fall in one frame, 14 to 16 ms on our test machine, and showed as a small hitch.
+- **Now** each of those steps waits for a frame with time to spare, and the block is shown in a frame of its own.
+
+</details>
+
+#### Trench banks that run into the ground
+
+The earth thrown up along the trenches in Trench Assault now thins out into the mud around it, instead of ending in torn edges with holes in them.
+
+| Before | After |
+| --- | --- |
+| ![Before: The banks slope down into the mud, where their edges used to end in torn flaps and holes.](changelog/v2.10.1/trench-bank-edges/banks-before.jpg) | ![After: The banks slope down into the mud, where their edges used to end in torn flaps and holes.](changelog/v2.10.1/trench-bank-edges/banks-after.jpg) |
+
+*The banks slope down into the mud, where their edges used to end in torn flaps and holes.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Banks beside every trench have a flatter foot, with a few loose crumbs at the very edge.
+
+</details>
+
+#### Rivers catch the warm light of dawn
+
+At sunrise, ripples sparkle in the colour of the sun. The extra patch of blue-white glitter on the opposite side of the river is gone.
+
+| Before | After |
+| --- | --- |
+| ![Before: The cold blue-white patch on the river is gone.](changelog/v2.10.1/warm-river-glints/before.jpg) | ![After: The cold blue-white patch on the river is gone.](changelog/v2.10.1/warm-river-glints/after.jpg) |
+
+*The cold blue-white patch on the river is gone.*
+
 ## v2.10.0: Trench Assault: drop into the battle for the line
 
 *28 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.10.0)
@@ -171,9 +410,21 @@ Firing bursts on foot no longer fills your sight with a red haze: the man you're
 
 The streak across the lens from a bright flash now forms a continuous line. The little squares along it are gone.
 
+| Before | After |
+| --- | --- |
+| ![Before: The streak beside a bright flash was a row of squares; now it is one smooth line.](changelog/v2.10.0/smooth-night-streaks/before.jpg) | ![After: The streak beside a bright flash was a row of squares; now it is one smooth line.](changelog/v2.10.0/smooth-night-streaks/after.jpg) |
+
+*The streak beside a bright flash was a row of squares; now it is one smooth line.*
+
 #### Tanks and trucks no longer drive through each other
 
 Vehicles keep their distance, stop against another hull or slide along its side.
+
+| Before | After |
+| --- | --- |
+| ![Before: A carrier drove through the car and the carrier behind it; now each keeps clear of the next.](changelog/v2.10.0/vehicles-keep-apart/before.jpg) | ![After: A carrier drove through the car and the carrier behind it; now each keeps clear of the next.](changelog/v2.10.0/vehicles-keep-apart/after.jpg) |
+
+*A carrier drove through the car and the carrier behind it; now each keeps clear of the next.*
 
 ## v2.9.4: Sit inside the vehicle you drive
 

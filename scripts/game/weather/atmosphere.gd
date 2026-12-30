@@ -665,7 +665,27 @@ static func material_paths(suffix: String) -> PackedStringArray:
 	return paths
 
 
-const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
+const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES_SPLIT
+## Measuring: FL_GROUND_NO_PROBES=1 draws the ground without the light
+## probes' term (wrong light under roofs and by walls), to price it;
+## FL_GROUND_PROBES=pixel works all of it out once a pixel, as before the split.
+static var _ground_draw_flags := _ground_flags()
+
+
+static func _ground_flags() -> int:
+	if OS.has_environment("FL_GROUND_NO_PROBES"):
+		return GROUND_FLAGS & ~CloudShadow.PROBES_SPLIT
+	if OS.get_environment("FL_GROUND_PROBES") == "pixel":
+		return (GROUND_FLAGS & ~CloudShadow.PROBES_SPLIT) | CloudShadow.PROBES
+	return GROUND_FLAGS
+
+
+## How many rows of pixels the 3D view is drawn at (the window's, scaled by
+## the 3D scale): the visible rect is in the UI's own units, which with the
+## content scale on are fewer (700 for a 1080-row window).
+func _drawn_height() -> float:
+	var vp := get_viewport()
+	return float(vp.get_texture().get_size().y) * vp.scaling_3d_scale
 
 
 ## The ground's and the roads' shaders as CloudShadow.make is given them (and
@@ -888,7 +908,7 @@ func _build_ground(staged := false) -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground_mat = ShaderMaterial.new()
 	var cache := GpuPasses.ground_cache()
-	ground_mat.shader = CloudShadow.make(cache.with_defines(ground_source(), cache.defines()) if cache else ground_source(), GROUND_FLAGS)
+	ground_mat.shader = CloudShadow.make(cache.with_defines(ground_source(), cache.defines()) if cache else ground_source(), _ground_draw_flags)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
 	ground_mat.set_shader_parameter("biome_tex", biome_tex)
 	ground_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -1911,9 +1931,15 @@ func _process(_dt: float) -> void:
 			ground_cache.snow = maxf(snow_cover, 0.0)
 			var seen: Array[Plane] = []
 			seen.assign(cam.get_frustum())
+			if OS.has_environment("FL_DEBUG_GC_VIEW") and Engine.get_process_frames() % 240 == 0:
+				var fwd := -cam.global_basis.z
+				var angles := PackedStringArray()
+				for pl: Plane in seen:
+					angles.append("%.1f" % rad_to_deg(acos(clampf(-pl.normal.dot(fwd), -1.0, 1.0))))
+				print("gc view: visible %s, viewport %s, window %s, fov %.1f keep %d, planes off the view (deg) %s" % [get_viewport().get_visible_rect().size, (get_viewport() as Viewport).get_visible_rect().size, DisplayServer.window_get_size(), cam.fov, cam.keep_aspect, ", ".join(angles)])
 			var aim := cam.global_position - cam.global_basis.z * 60.0
 			ground_cache.step(cam.global_position, -cam.global_basis.z, seen, world.ground_y(aim) if world else 0.0,
-				2.0 * tan(deg_to_rad(cam.fov) * 0.5) / maxf(get_viewport().get_visible_rect().size.y, 1.0))
+				2.0 * tan(deg_to_rad(cam.fov) * 0.5) / maxf(_drawn_height(), 1.0))
 	if _vc_on:
 		_vclouds_step(_dt)
 	if world:

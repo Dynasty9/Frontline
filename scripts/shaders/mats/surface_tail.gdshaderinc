@@ -21,10 +21,14 @@ instance uniform float armour_section = -1.0;
 
 varying vec3 tp;
 varying vec3 tn;
+#ifndef MATS_LEAN
 varying vec3 wpos;
+#endif
 varying vec3 seed;
 varying float ground_y;
+#ifndef MATS_LEAN
 varying mat3 vehicle_normal_basis;
+#endif
 
 // STREET_SURFACE
 // RAIN_DROPS
@@ -46,7 +50,7 @@ float street_wheel(float across, float wide, float ahead, float behind) {
 	float path = 1.0 - smoothstep(0.03, 0.12, abs(abs(lane) - 0.27));
 	return path * (lane > 0.0 ? wide : 1.0) * max(ahead, behind);
 }
-float street_plough(vec2 mark, out float wheel) {
+float street_plough(vec2 mark, vec3 wp, out float wheel) {
 	wheel = 0.0;
 	if (mark.x < -32.0) { return length(mark + 64.0) - 1.6; }
 	if (mark.y < -32.0) { return mark.y + 64.0; }
@@ -64,8 +68,8 @@ float street_plough(vec2 mark, out float wheel) {
 	wheel = max(street_wheel(p.y, float((wide >> 1) & 1), ahead.x * arm.x, behind.x * arm.y), street_wheel(p.x, float(wide & 1), ahead.y * arm.z, behind.y * arm.w));
 	// (where they cross and turn they churn one another to an even slush)
 	vec2 in_from = half_size - abs(p);
-	float churn = smoothstep(0.0, 1.8, min(in_from.x, in_from.y)) * smoothstep(0.15, 0.5, tnoise(wpos.xz * 1.1 + 9.4));
-	wheel = mix(wheel, 0.3 + 0.35 * tnoise(wpos.xz * 2.3 + 2.2), churn * 0.8);
+	float churn = smoothstep(0.0, 1.8, min(in_from.x, in_from.y)) * smoothstep(0.15, 0.5, tnoise(wp.xz * 1.1 + 9.4));
+	wheel = mix(wheel, 0.3 + 0.35 * tnoise(wp.xz * 2.3 + 2.2), churn * 0.8);
 	// a kerb along each side no street runs off, and round the corners between two
 	vec2 far = half_size - p;
 	vec2 near = half_size + p;
@@ -210,6 +214,10 @@ vec4 photo_relief(vec2 uv) {
 }
 
 void vertex() {
+#ifdef MATS_LEAN
+	vec3 wpos;
+	mat3 vehicle_normal_basis;
+#endif
 	// (only a vehicle's own surface relief reads it: the inverse is skipped for
 	// every other wall, roof and crate that draws with this shader)
 	vehicle_normal_basis = vehicle_surface ? transpose(inverse(mat3(MODELVIEW_MATRIX))) : mat3(1.0);
@@ -237,6 +245,10 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef MATS_LEAN
+	vec3 wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	mat3 vehicle_normal_basis = vehicle_surface ? transpose(inverse(mat3(VIEW_MATRIX * MODEL_MATRIX))) : mat3(1.0);
+#endif
 	#ifdef CRATER_CUT
 	// (paving only, Mats.cut_shader: the hole a crater or trench leaves in it)
 	if (crater_cut) {
@@ -2097,7 +2109,7 @@ void fragment() {
 		float melted = snow_thaw_0.z > 0.0 ? surface_thaw(wpos.xz, (n2 - 0.5) * 0.3) : 0.0;
 		lying *= 1.0 - smoothstep(0.1, 0.6, melted);
 		float wheel;
-		float kerb = street_plough(UV, wheel);
+		float kerb = street_plough(UV, wpos, wheel);
 		float heap = lying * (1.0 - smoothstep(0.2, 0.85 + (n2 - 0.5) * 0.35, kerb));
 		float film_snow = lying * (1.0 - wheel) * 0.45 * (1.0 - heap);
 		float bank = smoothstep(0.0, 0.25, heap);

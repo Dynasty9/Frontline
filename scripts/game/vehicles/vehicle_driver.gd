@@ -69,6 +69,9 @@ func lookahead(pts: PackedVector3Array, i: int, ld: float) -> Vector3:
 	return Defs.flat(pts[pts.size() - 1])
 
 
+const ONCOMING := 24.0  # (m) how much further off it minds one coming the other way
+
+
 ## How far ahead it looks for one to give way to (avoid), and for one to
 ## keep its distance behind (traffic_limit): the radius of a circle whose
 ## middle is half as far ahead of it.
@@ -95,7 +98,7 @@ func others_ahead(fwd: Vector3) -> Array[Vehicle]:
 ## How far ahead of him anyone either look minds can be: the far side of the
 ## larger circle.
 func _minding() -> float:
-	return maxf(_avoid_look(), _traffic_look()) * 1.5
+	return maxf(maxf(_avoid_look(), _traffic_look()) * 1.5, _avoid_look() + ONCOMING)
 
 
 ## How fast it may close on a vehicle ahead going the same way (m/s): it
@@ -339,17 +342,23 @@ func avoid(la: Vector3, fwd: Vector3, others: Array[Vehicle]) -> Vector3:
 		if v.gone:
 			continue
 		var at := v.position
-		var mx := at.x - mid.x
-		var mz := at.z - mid.z
-		if mx * mx + mz * mz > look * look:
-			continue
 		var rel := at - pos
 		rel.y = 0.0
 		var ahead := rel.dot(fwd)
-		if ahead <= 0.5 or ahead > look or ahead > best:
+		if ahead <= 0.5 or ahead > best:
 			continue
 		var standing: bool = absf(v.speed) < 0.8
-		if not standing and Defs.dir_of(v.rotation.y).dot(fwd) > 0.3:
+		var same_way := Defs.dir_of(v.rotation.y).dot(fwd)
+		# (one coming head-on closes twice as fast, and two who only drew aside
+		# once they were nose to nose met before either had turned)
+		if standing or same_way > -0.7:
+			var mx := at.x - mid.x
+			var mz := at.z - mid.z
+			if ahead > look or mx * mx + mz * mz > look * look:
+				continue
+		elif ahead > look + ONCOMING:
+			continue
+		if not standing and same_way > 0.3:
 			continue  # going our way: followed instead
 		var lat := rel.dot(side)
 		var clear: float = (me.x + v._hull_size().x) * 0.5 + 1.0
@@ -363,6 +372,11 @@ func avoid(la: Vector3, fwd: Vector3, others: Array[Vehicle]) -> Vector3:
 			if (not veh.world.nav.boat_ok(past)) if veh.is_boat() else veh.world.nav.vkind_at(past, veh.is_tracked()) == Nav.SOLID:
 				go = -go
 			veh.avoid_cap = 3.0
+		elif ahead > look:
+			# (no room to draw aside that far off: he waits till he's nearer)
+			var past := pos + fwd * ahead + side * (lat + clear)
+			if (not veh.world.nav.boat_ok(past)) if veh.is_boat() else veh.world.nav.vkind_at(past, veh.is_tracked()) == Nav.SOLID:
+				continue
 		best = ahead
 		out = Defs.flat(pos) + fwd * maxf(ahead, 4.0) + side * (lat + go * clear)
 	return out

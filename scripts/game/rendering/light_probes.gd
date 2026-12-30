@@ -1475,12 +1475,18 @@ const VERTEX_USE := """
 	}
 """
 ## (CloudShadow.PROBES_MAP) The same term read off GrassLight's maps where
-## they reach, the probes themselves beyond (VERTEX_USE's body).
+## they reach, the probes themselves beyond (VERTEX_USE's body). A shader
+## that defines PROBE_V_AT (a vec3 in vertex()) reads them there instead of
+## at each corner: a tuft's own place, the same for all its corners.
 const VERTEX_MAP_USE := """
 	probe_v_k = 1.0;
 	probe_v_e = vec3(0.0);
 	probe_v_t = vec3(1.0);
+#ifdef PROBE_V_AT
+	vec2 probe_guv = (PROBE_V_AT.xz - grass_light_rect.xy) / max(grass_light_rect.z, 1.0);
+#else
 	vec2 probe_guv = ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - grass_light_rect.xy) / max(grass_light_rect.z, 1.0);
+#endif
 	bool probe_mapped = grass_light_rect.w > 0.5 && all(greaterThan(probe_guv, vec2(0.002))) && all(lessThan(probe_guv, vec2(0.998)));
 #ifdef PROBE_V_SKIP
 	if (probe_mapped && !(PROBE_V_SKIP)) {
@@ -1507,6 +1513,53 @@ const VERTEX_FRAGMENT := """probe_fill = probe_v_k;
 """
 
 
+## (CloudShadow.PROBES_SPLIT) The ground's probes in two halves: probe_parts
+## once a vertex of its grid, probe_finish once a pixel with the pixel's own
+## facing (see pixel.gdshaderinc). The probes are 2 m apart and the grid's
+## nearest level half a metre, so the reads come out the same, for a vertex in
+## place of each of the two million pixels the ground covers: 0.64 ms of an M4
+## Pro's frame at Cinematic. (All of it once a vertex saved twice that, but
+## the share of sky wants the pixel's own facing: crevices and the ground under
+## trees went flat.)
+const VERTEX_S_USE := """
+	probe_v0 = vec4(0.5, 0.5, 0.5, 1.0);
+	probe_v1 = vec4(0.0, 0.0, 0.0, 1.0);
+	probe_v2 = vec4(0.0);
+	probe_v3 = vec4(1.0, 0.0, 0.0, 0.0);
+	if (probe_grid.z > 0.5) {
+		probe_parts((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz), probe_v0, probe_v1, probe_v2, probe_v3);
+	}
+"""
+const VERTEX_S_GLOBALS := """varying vec4 probe_v0;
+varying vec4 probe_v1;
+varying vec4 probe_v2;
+varying vec4 probe_v3;
+"""
+
+
+static func inject_split(src: String) -> String:
+	_ensure_globals()
+	var out := src.replace("// CLOUD_SHADOW", _pixel() + VERTEX_S_GLOBALS + "// CLOUD_SHADOW")
+	var at := out.find("void vertex() {")
+	assert(at >= 0, "a shader reading the probes per vertex has a vertex()")
+	var depth := 0
+	var i := out.find("{", at)
+	while i < out.length():
+		var ch := out[i]
+		if ch == "{":
+			depth += 1
+		elif ch == "}":
+			depth -= 1
+			if depth == 0:
+				break
+		i += 1
+	out = out.substr(0, i) + VERTEX_S_USE + out.substr(i)
+	var whole := "vec4 probe_k = probe_light((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, probe_n, probe_m0, probe_sh, probe_lb, probe_leaf);"
+	assert(PIXEL_USE.contains(whole), "PIXEL_USE calls probe_light as inject_split expects")
+	var use := PIXEL_USE.replace(whole, "vec4 probe_k = probe_finish((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, probe_n, probe_v0, probe_v1, probe_v2, probe_v3, probe_m0, probe_sh, probe_leaf);")
+	return out.replace("// CLOUD_FRAGMENT ", use + "\t// CLOUD_FRAGMENT ")
+
+
 static func _pixel() -> String:
 	return PIXEL.replace("__LOCAL__", "%.2f" % LOCAL_STRENGTH).replace("__OCC_HEIGHT__", "%.2f" % OCC_HEIGHT)
 
@@ -1515,10 +1568,14 @@ static func inject_vertex(src: String, mapped := false) -> String:
 	_ensure_globals()
 	if mapped:
 		GrassLight._ensure_globals()
-	var out := src.replace("// CLOUD_SHADOW", _pixel() + (VERTEX_MAP_GLOBALS if mapped else "") + """varying float probe_v_k;
+	# (a shader defining PROBE_V_LOCAL keeps them as locals of its own, in
+	# vertex() and fragment() both, and hands them on itself; it may mark where
+	# in vertex() they're worked out with `// PROBE_V_HERE`)
+	var local := src.contains("#define PROBE_V_LOCAL")
+	var out := src.replace("// CLOUD_SHADOW", _pixel() + (VERTEX_MAP_GLOBALS if mapped else "") + ("" if local else """varying float probe_v_k;
 varying vec3 probe_v_e;
 varying vec3 probe_v_t;
-// CLOUD_SHADOW""")
+""") + "// CLOUD_SHADOW")
 	# at the end of vertex(), where the blade stands where it's drawn
 	var at := out.find("void vertex() {")
 	assert(at >= 0, "a shader reading the probes per vertex has a vertex()")
@@ -1538,6 +1595,9 @@ varying vec3 probe_v_t;
 		# (the map where it reaches, else the probes as before: VERTEX_USE's
 		# own resets run again, harmlessly, ahead of its body)
 		use = VERTEX_MAP_USE + "\t{" + VERTEX_USE + "\t}\n"
+	var here := out.find("// PROBE_V_HERE", at)
+	if here >= 0 and here < i:
+		i = here
 	out = out.substr(0, i) + use + out.substr(i)
 	return out.replace("// CLOUD_FRAGMENT ", VERTEX_FRAGMENT + "	// CLOUD_FRAGMENT ")
 
