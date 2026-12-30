@@ -574,7 +574,7 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 	if _fall > 0.0 and _level_t > LANDED_AFTER:
 		Sfx.play("land", feet, -10.0 + minf(_fall - 2.2, 4.0) * 1.5, 0.95)
 		# his knees take it, and his head goes down with them
-		_knees_v += 0.16 * minf(_fall, 6.0)
+		_knees_v += 0.28 * minf(_fall, 6.0)
 		_fall = 0.0
 		_foot = int(step / PI)
 	# dropping onto his hip into a slide: the scuff of it
