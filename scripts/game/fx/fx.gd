@@ -619,6 +619,10 @@ func armour_at(p: Vector3) -> bool:
 	for x in world.vehicles:
 		if is_instance_valid(x) and x.position.distance_squared_to(p) < 36.0:
 			return true
+	# (what it hit is often a wreck by the time its burst is drawn)
+	for st: Structure in world.structures_near(p, 2.0):
+		if st.skind == StructureKind.WRECK:
+			return true
 	return false
 
 

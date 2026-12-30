@@ -74,6 +74,11 @@ func _load() -> void:
 ## for anything heavier a column of it, sometimes narrow, sometimes a crown.
 func blast(foot: Vector3, size: float, kind: String) -> BlastFlipbooks.Blast:
 	if kind == "fuel":
+		# (a hull and the fuel in it go up as one: two of these on the same spot
+		# were plainly the same picture twice)
+		for b: BlastFlipbooks.Blast in _pool:
+			if b.mesh.visible and b.fuel and b.film == FUEL and _clock - b.start < 1.5 and b.mesh.global_position.distance_to(foot) < 5.0:
+				return b
 		return play(FUEL, foot, 7.0 * pow(size, 0.8))
 	if kind == "frag":
 		return play(FAN, foot, 2.6 * sqrt(size))
@@ -120,6 +125,7 @@ func play(film: String, p: Vector3, tall: float, on_ground := true) -> BlastFlip
 	var span: float = tall / float(FILMS[film][0]) / (DUST_ASPECT if film == DUST else 1.0)
 	b.start = _clock
 	b.generation += 1
+	b.film = film
 	# (a big blast's earth has further to climb and fall: it looks slower)
 	var pace := clampf(pow(9.0 / tall, 0.35), 0.75, 1.7) * randf_range(0.93, 1.07)
 	b.life = float(FILMS[film][1]) / pace
@@ -153,6 +159,8 @@ func play(film: String, p: Vector3, tall: float, on_ground := true) -> BlastFlip
 	m.set_shader_parameter("aloft", 1.0 if aloft else 0.0)
 	m.set_shader_parameter("grounded", 0.0 if aloft or film == JET else 1.0)
 	m.set_shader_parameter("licked", (1.0 if film == JET else 0.85) if film in [JET, FUEL] else 0.0)
+	m.set_shader_parameter("roar", 1.0 if film == JET else 0.0)
+	m.set_shader_parameter("vary", Vector3(randf() * 40.0, randf() * 40.0, 0.0 if film in [JET, PLATE, DUST] else 0.15))
 	m.set_shader_parameter("sparks", 1.0 if film == PLATE else 0.0)
 	m.set_shader_parameter("lift", 0.9 if film == PLATE else 0.0)  # (out in front of the armour it went off against)
 	m.set_shader_parameter("drift", 0.35 if film == JET else 1.0)
@@ -163,12 +171,19 @@ func play(film: String, p: Vector3, tall: float, on_ground := true) -> BlastFlip
 	# keep standing, tipped right back under a camera overhead)
 	m.set_shader_parameter("top_view", Vector2(0.93, 0.995) if film in EARTHY else Vector2(2.0, 3.0))
 	m.set_shader_parameter("tint", _ground_tint(p) if earthy else Color.WHITE)
-	b.set_cover(vfx.world.structures_near(p, span * 0.6 + 2.0) if on_ground and film in EARTHY + [FUEL, WATER] and vfx.world else [], p, span * 0.6 + 2.0)
+	b.set_cover(_walls(p, span * 0.6 + 2.0) if on_ground and film in EARTHY + [FUEL, WATER] and vfx.world else [], p, span * 0.6 + 2.0)
 	b.mesh.scale = Vector3.ONE * (span / 14.0)  # (what clouds() tells the shade it throws)
 	b.mesh.custom_aabb = AABB(Vector3(-7.5, -2.0, -7.5), Vector3(15.0, 17.0, 15.0))
 	b.mesh.global_position = p
 	b.mesh.visible = true
 	return b
+
+
+## The buildings and walls about a burst that keep its cloud in. Not a wreck:
+## it is no wall, and is often what blew up: its box cut its own fireball off
+## square above the hull.
+func _walls(p: Vector3, reach: float) -> Array:
+	return vfx.world.structures_near(p, reach).filter(func(st: Structure) -> bool: return st.skind != StructureKind.WRECK)
 
 
 func _ground_tint(p: Vector3) -> Color:

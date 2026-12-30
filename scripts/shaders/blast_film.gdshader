@@ -25,6 +25,8 @@ uniform float aspect = 1.0; // how high the picture is against its width
 uniform float aloft = 0.0; // bursts round the picture's middle, in the air or on armour
 uniform float grounded = 1.0; // its foot is on the ground, to be worn round
 uniform float licked = 0.0; // a flame filmed so bright that its tongues are drawn here
+uniform float roar = 0.0; // a jet of flame driven out of a hatch, filmed burnt out to white
+uniform vec3 vary = vec3(0.0); // where in the noise this one is bent out of its film's shape, and how far
 uniform float sparks = 0.0; // its bright pale streaks are burning metal
 uniform float lift = 0.0; // how far (m) it is drawn nearer the camera than it is
 uniform float buoyant = 0.0; // how far its own heat carries it up, against its height
@@ -217,6 +219,15 @@ void fragment() {
 	float deepest = span * 0.12;
 	if (separation <= -deepest) discard;
 	vec2 uv = vec2(mirror < 0.0 ? 1.0 - UV.x : UV.x, UV.y);
+	if (vary.z > 0.0) {
+		// (one film, many blasts: each has its own bulges, bent out of the picture
+		// slowly enough that its billows keep their shape. Its foot and the
+		// picture's edges stay where they are)
+		vec2 at = uv * 2.6 + vary.xy;
+		vec2 bend = vec2(grain(at), grain(at + 17.0)) - 0.5 + (vec2(grain(at * 2.1 + 5.0), grain(at * 2.1 + 29.0)) - 0.5) * 0.4;
+		vec2 room = smoothstep(vec2(0.0), vec2(0.2), min(uv, 1.0 - uv));
+		uv += bend * vary.z * room.x * room.y;
+	}
 	vec4 film;
 	vec4 shape;
 	if (v_over <= 0.0) {
@@ -264,6 +275,16 @@ void fragment() {
 	float gone = smoothstep(max(fade_start * 1.8 - 0.65, 0.0), 1.0, age / duration);
 	if (gone > 0.0) {
 		alpha *= v_over < 0.5 ? worn(color_map, uv, gone) : worn(over_color, uv, gone);
+	}
+	float core = 0.0;
+	if (roar > 0.0) {
+		// (the picture shrunk: how deep in the flame this is, one at its heart)
+		vec4 round_it = textureLod(color_map, cell(uv, floor(v_frame.x)), 4.0);
+		core = smoothstep(0.25, 0.95, round_it.a) * smoothstep(0.2, 0.8, dot(film.rgb, vec3(0.4, 0.4, 0.2)));
+		// its outline is torn by the rush of it, not cut with a knife
+		vec2 rush = vec2(uv.x * 26.0, uv.y * 9.0 + age * 14.0) + vary.xy;
+		float torn = grain(rush + (grain(rush * 0.7) - 0.5) * 1.5) * 0.6 + grain(rush * 2.3) * 0.4;
+		alpha *= smoothstep(0.0, 0.35, round_it.a * 1.25 - torn * 0.62);
 	}
 	if (alpha < 0.004) discard;
 	vec3 facing = vec3(shape.rg * 2.0 - 1.0, 0.0);
@@ -329,6 +350,18 @@ void fragment() {
 			float licks = dot(flame_color(film.rgb * 0.5, uv, age * rate * 3.0), vec3(0.165, 0.228, 0.02)) / 0.42;
 			burn *= mix(1.0, clamp(licks, 0.35, 1.25), licked * smoothstep(0.05, 0.9, hot));
 			burn *= mix(vec3(1.0), vec3(1.0, 0.72, 0.38), licked * smoothstep(0.3, 0.9, hot));
+		}
+		if (roar > 0.0) {
+			// (burnt out to white on film: the fire racing up it, deep orange at
+			// its edges and between its tongues and yellow only at its heart)
+			vec2 rush = vec2((uv.x - 0.5) * 22.0, uv.y * 7.0 + age * 12.0) + vary.yx;
+			rush.x += (grain(rush * vec2(0.4, 0.8) + 3.0) - 0.5) * 2.0;
+			float tongues = grain(rush) * 0.5 + grain(rush * vec2(2.2, 1.7) + 7.0) * 0.3 + grain(rush * vec2(4.6, 3.1) + 13.0) * 0.2;
+			float heat = clamp(core * 0.75 + (tongues - 0.5) * 1.3 + 0.12, 0.0, 1.0);
+			vec3 blaze = mix(vec3(0.45, 0.05, 0.006), vec3(1.1, 0.22, 0.02), smoothstep(0.0, 0.4, heat));
+			blaze = mix(blaze, vec3(1.7, 0.58, 0.08), smoothstep(0.35, 0.75, heat));
+			blaze = mix(blaze, vec3(2.2, 1.15, 0.3), smoothstep(0.78, 1.0, heat));
+			burn = blaze * smoothstep(0.0, 0.5, dot(film.rgb, vec3(0.5, 0.4, 0.1)));
 		}
 		color = mix(color, burn, flame);
 	}

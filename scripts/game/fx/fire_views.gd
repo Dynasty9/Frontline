@@ -41,7 +41,7 @@ var burners: Array = []  # [node, target, t, life]
 ## Continuous fire + smoke for burning vehicles and wrecks. Returns a holder whose
 ## children are the emitters; call set_burning(holder, fire, smoke) to tune.
 func make_burner(size: float, engine_grille := false) -> Node3D:
-	return make_fire(Vector3(0.55, 0.45, 0.55) * size, Vfx.SMOKE_FUEL, engine_grille)
+	return make_fire(Vector3(0.55, 0.45, 0.55) * size, Vfx.SMOKE_FUEL, engine_grille, false, engine_grille)
 
 
 var _smoulders: Array = []  # [holder, t, secs]
@@ -51,7 +51,8 @@ var _smoulders: Array = []  # [holder, t, secs]
 ## sparks, smoke, light and sound, all off until set_burning / set_fire.
 ## Add it to the tree and place it where the fire is. `ground`: a grass fire
 ## (ground_fire), which throws up flecks of burning grass, not sparks.
-func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := false, ground := false) -> Node3D:
+## `rides`: it burns on something that may drive on, and leaves its smoke behind.
+func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := false, ground := false, rides := false) -> Node3D:
 	var h := Node3D.new()
 	var area := maxf(ext.x * ext.z * 4.0, 0.4)
 	var k := clampf(sqrt(area) * 0.5, 0.45, 2.6)
@@ -59,7 +60,13 @@ func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := fals
 	_fire_flames(h, ext, smoke_kind, area, aabb, ground)
 	if k >= 1.0 and not engine_grille and not ground:
 		_fire_brands(h, ext, area)
-	_fire_smoke(h, ext, smoke_kind, k, area, engine_grille, aabb, ground)
+	if SmokeColumn.wanted() and not rides and not ground and smoke_kind != Vfx.SMOKE_GRASS:
+		var column := SmokeColumn.new(smoke_kind, clampf(maxf(ext.x, ext.z) * 0.8, 0.45, 5.0))
+		column.position.y = ext.y * 0.6
+		h.set_meta(&"smoke_kind", smoke_kind)
+		h.add_child(column)
+	else:
+		_fire_smoke(h, ext, smoke_kind, k, area, engine_grille, aabb)
 	_fire_glow(h, ext, k)
 	_fire_sound(h, smoke_kind, k)
 	h.set_meta("fire", 0.0)
@@ -149,13 +156,7 @@ func _fire_brands(h: Node3D, ext: Vector3, area: float) -> void:
 
 
 ## A fire's smoke, as what is burning makes it (SMOKE_LOOKS).
-func _fire_smoke(h: Node3D, ext: Vector3, smoke_kind: int, k: float, area: float, engine_grille: bool, aabb: AABB, ground: bool) -> void:
-	if SmokeColumn.wanted() and not engine_grille and smoke_kind != Vfx.SMOKE_GRASS and not ground:
-		var column := SmokeColumn.new(smoke_kind, clampf(maxf(ext.x, ext.z) * 0.8, 0.45, 5.0))
-		column.position.y = ext.y * 0.6
-		h.set_meta(&"smoke_kind", smoke_kind)
-		h.add_child(column)
-		return
+func _fire_smoke(h: Node3D, ext: Vector3, smoke_kind: int, k: float, area: float, engine_grille: bool, aabb: AABB) -> void:
 	var fuel := smoke_kind == Vfx.SMOKE_FUEL
 	# smoke: thick where it boils off the top of the flames, which light it from
 	# below, and moving and coloured as what's burning makes it (SMOKE_LOOKS)
