@@ -65,6 +65,10 @@ func _ready() -> void:
 	add_child(_art)
 
 
+func _exit_tree() -> void:
+	UnitSilhouette.filmed = false
+
+
 ## Is there a scene to show, and may it have the camera?
 func _spot() -> void:
 	var s: Dictionary = world.mission_info.get("scene", {})
@@ -94,6 +98,7 @@ func _spot() -> void:
 	playing = true
 	if world.fog:
 		world.fog.set_filmed(true)
+	UnitSilhouette.filmed = true
 	_cut()
 
 
@@ -188,6 +193,7 @@ func _finish() -> void:
 	_dark = CUT
 	if world.fog:
 		world.fog.set_filmed(false)
+	UnitSilhouette.filmed = false
 	_cut()
 	PilotView.give_camera_back(world, _saved)
 	var focus: Variant = world.mission_info.get("focus")

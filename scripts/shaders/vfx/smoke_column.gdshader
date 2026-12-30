@@ -173,7 +173,7 @@ void fragment() {
 		float stride = r * v_steps.x;
 		if (!started) {
 			started = true;
-			t += stride * (jitter - 0.5) * 0.6;
+			t += stride * (jitter - 0.5) * 0.3;
 			p = eye + ray * t;
 		}
 		float far;
@@ -196,6 +196,9 @@ void fragment() {
 			// the sky, from above and round it, less the deeper in
 			float sky = mix(0.28, 1.0, clamp(far * far * 0.75 + (1.0 - d) * 0.35, 0.0, 1.0));
 			vec3 stuff = mix(young.rgb, old.rgb, smoothstep(0.0, 0.85, u));
+			// (soot spread thin scatters the light it is in: drawn as black as the
+			// thick of it, it only dimmed the sky behind to a deep blue)
+			stuff += vec3(0.07, 0.061, 0.051) * (1.0 - d) * smoothstep(0.05, 0.5, u) * smoothstep(0.4, 1.0, far);
 			vec3 light = stuff * (sun_col * sun_energy * sun * glare * 3.4 + amb_col * amb_energy * sky * 1.25);
 			// the fire lights the foot of it, brightest in the folds between billows
 			float lit = exp(-p.y / (form.y * 0.8 + 0.4));
