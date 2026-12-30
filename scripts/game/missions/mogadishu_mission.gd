@@ -231,7 +231,7 @@ func _open(d: MissionDirector) -> void:
 		# beside the first Little Bird as it goes in over the roofs, its men on the benches
 		{"on": lifts[0].eid, "air": true, "secs": 4.4, "up": 0.9, "fov": 42.0, "path": "0,2,0,12.5,-4,2.5;4.4,0,0,9,-7,1.95"},
 		# and among the Black Hawks behind it, the whole city under them
-		{"on": hawks[1].eid, "air": true, "secs": 6.0, "up": 0.0, "fov": 46.0, "path": "0,0,0,54,-8,-2.45;6,0,0,70,-15,-2.15"},
+		{"on": hawks[0].eid, "air": true, "secs": 6.0, "up": 1.0, "fov": 46.0, "path": "0,0,0,27,-3,-2.45;6,0,0,21,-6,-1.95"},
 		# in the street outside the house as they come to the hover and the ropes go down
 		{"at": MogadishuMap.CORNERS[0], "secs": 7.6, "up": 8.0, "fov": 52.0, "path": "0,0,0,27.5,9,-0.02;7.6,0,0,24,10,-0.13"},
 	], ["Mogadishu", "3 October 1993  1542 hours", "Hawlwadig Road", "Task Force Ranger"])
@@ -307,7 +307,7 @@ func _strike(d: MissionDirector) -> void:
 	scene(d, [
 		{"on": v.eid, "air": true, "secs": 3.2, "up": 0.6, "fov": 44.0, "path": "0,0,0,30,5,2.3;3.2,0,0,22,1,2.6"},
 		# from down the street she falls into
-		{"at": MogadishuMap.CRASH, "secs": 5.8, "up": 9.0, "fov": 50.0, "path": "0,0,0,48,4,1.55;5.8,0,0,33,-6,1.45"},
+		{"at": MogadishuMap.CRASH, "secs": 5.8, "up": 7.0, "fov": 54.0, "path": "0,0,0,34,6,1.55;5.8,0,0,23,-3,1.42"},
 	])
 	d.after(from.distance_to(aim) / 60.0, func() -> void:
 		if not _live(v):
@@ -450,7 +450,7 @@ func _after_dark(d: MissionDirector) -> void:
 		if _live(v) and shots.is_empty():
 			shots.append({"on": (v as Vehicle).eid, "air": true, "secs": 4.2, "up": 0.4, "fov": 44.0, "path": "0,0,0,17,-9,0.5;4.2,0,0,12,-13,0.95"})
 	# down among them, along the street to the wreck
-	shots.append({"at": crash, "secs": 6.4, "up": 5.0, "fov": 48.0, "path": "0,0,0,40,-7,1.6;6.4,0,0,26,-9,1.45"})
+	shots.append({"at": crash, "secs": 6.4, "up": 3.4, "fov": 48.0, "path": "0,0,0,30,-7,1.6;6.4,0,0,17,-6,1.42"})
 	scene(d, shots, ["The crash site", "3 October 1993  2210 hours", "Ninety men, no way out"])
 
 
@@ -528,12 +528,26 @@ func _walk_out(d: MissionDirector) -> void:
 
 func _finish(d: MissionDirector) -> void:
 	stage = "over"
-	var gate := MogadishuMap.STADIUM + Vector3(-24, 0, 0)
-	scene(d, [{"at": gate, "secs": 8.6, "up": 1.6, "fov": 40.0, "path": "0,-16,0,16,2,-1.35;8.6,-6,0,34,-6,-1.7"}])
-	d.radio("Command bird: Last man is through the gate. It's half past six in the morning.", gate)
-	var lost: Array = d.info().lost
+	var gate := Vector3(MogadishuMap.GATE_X, 0, MogadishuMap.NATIONAL)
+	var lost: Array = d.info().lost.duplicate()
 	var home := int(lost[1]) - int(lost[0])
-	d.after(9.0, func() -> void:
+	# the last of them come up National Street into the sun, a carrier with them
+	var tail: Array[Squad] = []
+	for i: int in 3:
+		var sq := d.squad(["para_section", "rifle_squad", "para_section"][i], gate + Vector3(-24.0 - i * 8.0, 0, -2.5 + i * 2.5))
+		sq.order_move(_walk(d, MogadishuMap.STADIUM + Vector3(4.0 - i * 6.0, 0, -4.0 + i * 4.0)), Vector3.RIGHT)
+		tail.append(sq)
+	var walker := tail[1].members[0].eid
+	var carrier := d.vehicle("condor", _walk(d, gate + Vector3(-50, 0, 1)), Defs.yaw_of(Vector3.RIGHT), d.side, d.ai_owner(d.side))
+	carrier.order_move(_walk(d, MogadishuMap.STADIUM + Vector3(2, 0, 9)))
+	# (time for them to be on their way, and seen as they are, before the camera's on them)
+	d.after(3.5, func() -> void:
+		scene(d, [
+			{"on": walker, "secs": 5.4, "up": 1.5, "fov": 40.0, "path": "0,0,0,7,1,-1.2;5.4,1,0,10,2,-1.5"},
+			{"at": gate, "secs": 6.4, "up": 3.0, "fov": 46.0, "path": "0,-4,0,36,-7,-1.35;6.4,4,0,29,-5,-1.65"},
+		])
+		d.radio("Command bird: Last man is through the gate. It's half past six in the morning.", gate))
+	d.after(15.5, func() -> void:
 		d.win("They're out. %d of the %d men you had in the city came home. In the real battle about a hundred were cut off round the wreck all night, and nobody would leave until the last body could be carried out. 18 Americans and one Malaysian soldier were killed and 73 Americans wounded. Several hundred Somalis died, many of them people who only lived there." % [home, int(lost[1])]))
 
 

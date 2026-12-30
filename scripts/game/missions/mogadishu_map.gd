@@ -27,6 +27,8 @@ const MOSQUE := Vector3(-52, 0, 57)
 const MINARET := Vector3(-41, 0, 48)
 const CRASH := Vector3(50, 0, -40)  # where the Black Hawk comes down
 const MARKET := Vector3(-154, 0, 57)
+const GATE_X := 194.0  # its outer wall, across National Street
+const GATE_HALF := 5.5  # half the way in
 const STADIUM := Vector3(222, 0, -128)  # the way out: the Pakistani battalion's gate
 const MILITIA := Vector3(-222, 0, 222)  # where the militia's arms are handed out
 
@@ -150,6 +152,7 @@ static func ground(mg: MapGen) -> void:
 	rng.seed = 1993
 	var decor := []
 	_landmarks(mg)
+	_gate(mg)
 	_market(mg, decor, rng)
 	_traffic(mg)
 	_fronts(mg, rng)
@@ -177,6 +180,19 @@ static func _shape(w: World) -> void:
 			var x := xi * Landform.STEP - form.half
 			samples[zi * form.n + xi] = FLAT - z * 0.006 + 1.1 * lie.get_noise_2d(x, z)
 	w.terrain.install_landform(samples, false)
+
+
+## The battalion's gate across National Street: the stadium's outer wall, earth
+## bastions and a tower either side of the way in, and the aid tents behind it
+## where the night ends.
+static func _gate(mg: MapGen) -> void:
+	for side: float in [-1.0, 1.0]:
+		for i: int in 7:
+			mg._spawn("tall_wall", Vector3(GATE_X, 0, NATIONAL + side * (GATE_HALF + 2.6 + i * 5.2)), PI * 0.5, -1, {"size": Vector3(5.2, WALL + 0.6, 0.45)})
+		for i: int in 2:
+			mg._try("hesco", TrenchNet.snap_pos(Vector3(GATE_X - 3.5 - i * 4.5, 0, NATIONAL + side * (GATE_HALF + 1.6))), 0.0, 0)
+		mg._try("watchtower", Vector3(GATE_X + 5.0, 0, NATIONAL + side * (GATE_HALF + 4.0)), -PI * 0.5, 0)
+		mg._try("medic_tent", Vector3(GATE_X + 17.0, 0, NATIONAL + side * 24.0), PI * 0.5, 0)
 
 
 static func _landmarks(mg: MapGen) -> void:
@@ -271,7 +287,7 @@ static func _build(mg: MapGen, c: Vector3, size: Vector2, yaw: float, rng: Rando
 
 ## Ground kept open: the stadium's gate, the militia's yard, the market.
 static func _reserved(c: Vector3, r: float) -> bool:
-	return (c.x > 190.0 - r and absf(c.z - STADIUM.z) < 46.0 + r) or Defs.flat(c - MILITIA).length() < 26.0 + r \
+	return (c.x > 176.0 - r and absf(c.z - STADIUM.z) < 46.0 + r) or Defs.flat(c - MILITIA).length() < 26.0 + r \
 		or (absf(c.x - MARKET.x) < 19.0 + r * 0.6 and absf(c.z - MARKET.z) < 13.0 + r * 0.6)
 
 

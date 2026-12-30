@@ -8,11 +8,12 @@ extends RefCounted
 
 const NEAR := 130.0  # past this they're a few pixels, and left out (m)
 const EVERY_FRAME := 45.0  # nearer than this they're posed every frame (m)
-const HIPS := 0.93  # how high a standing man's hips are (m)
+const HIPS := 0.93  # how high a standing man's hips are, till he's been measured (m)
 const KNEE_OUT := 0.46  # where a sitting man's boots hang, out from his hips ...
 const BOOTS_DOWN := 0.47  # ... and below them (m)
 
 var men: Array[SoldierModel] = []
+var _hips := PackedFloat32Array()  # how high each one's hips are as he holds himself now
 var _v: Vehicle
 var _skip := 0
 var _waited := 0.0
@@ -25,6 +26,7 @@ func _init(vehicle: Vehicle) -> void:
 ## Her model was built afresh, and the men on the old one went with it.
 func clear() -> void:
 	men.clear()
+	_hips.clear()
 
 
 func tick(dt: float) -> void:
@@ -39,6 +41,8 @@ func tick(dt: float) -> void:
 	var shown := mini(aboard, seats.size()) if far < NEAR and _v.team >= 0 else 0
 	while men.size() < shown:
 		men.append(_sit_down(men.size()))
+		_hips.append(HIPS)
+		_pose(men.size() - 1, seats[men.size() - 1], 0.0)
 		_skip = 99  # (posed at once: never seen standing up through the bench)
 	for i: int in men.size():
 		men[i].visible = i < shown
@@ -47,7 +51,7 @@ func tick(dt: float) -> void:
 	if shown == 0 or _skip < (1 if far < EVERY_FRAME else 3):
 		return
 	for i: int in shown:
-		_pose(men[i], seats[i], _waited)
+		_pose(i, seats[i], _waited)
 	_skip = 0
 	_waited = 0.0
 
@@ -62,14 +66,18 @@ func _sit_down(i: int) -> SoldierModel:
 
 ## He holds himself as a man standing with his rifle ready does, from the hips
 ## up; his legs are bent over the edge of the bench.
-func _pose(man: SoldierModel, seat: Transform3D, dt: float) -> void:
-	man.transform = seat.translated_local(Vector3(0, -HIPS, 0))
+func _pose(i: int, seat: Transform3D, dt: float) -> void:
+	var man := men[i]
+	man.transform = seat.translated_local(Vector3(0, -_hips[i], 0))
 	man.pose(dt, Soldier.Life.ALIVE, Soldier.Post.STAND, Soldier.Act.IDLE, 0.0, false, false)
 	if man.skinned == null:
 		for leg: Array in [[man.thigh_l, man.shin_l], [man.thigh_r, man.shin_r]]:
 			(leg[0] as Node3D).rotation = Vector3(1.4, 0, 0)
 			(leg[1] as Node3D).rotation = Vector3(-1.35, 0, 0)
 		return
+	# (aiming, he stands with his knees bent, and his hips come down with them:
+	# taken for a man at attention he sank through the bench)
+	_hips[i] = (man.to_local(man.skinned.joint("LeftUpLeg").origin).y + man.to_local(man.skinned.joint("RightUpLeg").origin).y) * 0.5
 	var facing := man.global_basis.orthonormalized()
 	for side: String in ["Left", "Right"]:
 		var hip := man.skinned.joint(side + "UpLeg").origin

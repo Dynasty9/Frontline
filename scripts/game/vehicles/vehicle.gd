@@ -209,6 +209,8 @@ var _wash: Node3D  # (view) dust or spray thrown out from under a low helicopter
 var flight_view := FlightView.new(self)  # (view) a helicopter's attitude, hover and downwash
 var boat_view := BoatView.new(self)  # (view) a boat riding the swell, her wake and spray
 var burner: Node3D
+var _smoked_to := Vector3.INF  # (view) how far along her fall the smoke has been laid
+const TRAIL_STEP := 0.7  # a puff of it every so many metres
 var dust: GeometryInstance3D  # (GPU or CPU particles: see Vfx.part)
 var bent_skirts := 0
 var _burn_state := -1
@@ -1805,7 +1807,10 @@ func _burning_view() -> void:
 	var st := 0
 	# (flames only while it's on fire: a hull that's badly hurt but not
 	# burning pours smoke)
-	if (flags & F_BURNING) != 0:
+	var going_down := _heli and hp <= 0.0 and not gone and visible
+	if going_down:
+		_trail_smoke()
+	if (flags & F_BURNING) != 0 or going_down:
 		st = 3
 	elif hf < 0.4:
 		st = 2
@@ -1814,6 +1819,25 @@ func _burning_view() -> void:
 	if st != _burn_state:
 		_burn_state = st
 		world.fx.vfx.fire_views.set_burning(burner, [0.0, 0.0, 0.0, 0.8][st], [0.0, 0.25, 0.6, 1.0][st])
+
+
+## (view) A helicopter shot down pours black smoke all the way to the ground.
+## It's laid by how far she has fallen, not by the clock: her engine's own fire
+## can't keep up with her, and left a dotted line across the sky.
+func _trail_smoke() -> void:
+	var from := (global_transform * draw_offset()) * burner.position
+	if _smoked_to == Vector3.INF or _smoked_to.distance_to(from) > 30.0:
+		_smoked_to = from
+	if world.fx == null or world.fx.gunfx == null:
+		return
+	var way := from - _smoked_to
+	var n := mini(int(way.length() / TRAIL_STEP), 12)
+	for i: int in n:
+		var at := _smoked_to + way.normalized() * TRAIL_STEP * (i + 1)
+		var shade := randf_range(0.05, 0.13)
+		world.fx.gunfx.puff(at + GunFx._jit(0.35), Vector3(0, randf_range(0.3, 1.0), 0) + GunFx._jit(0.5), randf_range(0.7, 1.0), randf_range(2.4, 3.8), randf_range(3.2, 5.0),
+			Color(shade, shade, shade * 1.05, randf_range(0.5, 0.75)), 1.4, 0.5, 0.0, 1.0)
+	_smoked_to += way.normalized() * TRAIL_STEP * n
 
 
 ## (view) The sling's cables, once she's carried a load (see SlingView).

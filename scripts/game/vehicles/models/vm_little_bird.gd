@@ -41,8 +41,8 @@ static func build(k: VehicleModels, team: int, rng_seed: int, v: int) -> void:
 		VmPlane.nav_light(k, m, Vector3(s * 0.8, 2.56, 5.06), Vector3(0.03, 0.05, 0.05), s)
 	VmHeli._tail_rotor(k, m, Vector3(-0.1, 1.76, 4.88), 2, 0.7, 0.11, -1.0)
 	# beacon, antennas, pitot, the landing light
-	VehicleFittings.dome_light(k, m, Vector3(0, 1.93, 3.2), 0.04, VmHeli._beacon(k))
-	VehicleFittings.antenna(k, m, Vector3(0, 1.9, 2.3), 0, Vector3(0, 0.28, 0.18), 0.012, "gunmetal_w", null, "whip")
+	VehicleFittings.dome_light(k, m, Vector3(0, 1.83, 3.2), 0.04, VmHeli._beacon(k))
+	VehicleFittings.antenna(k, m, Vector3(0, 1.81, 2.3), 0, Vector3(0, 0.28, 0.18), 0.012, "gunmetal_w", null, "whip")
 	VehicleFittings.antenna(k, m, Vector3(0, 0.58, 0.1), 0, Vector3(0, -0.28, 0.32), 0.01, "gunmetal_w", null, "whip")
 	VehicleAircraft.pitot(k, m, Vector3(0.12, 0.9, -2.05), Vector3(0.12, 0.86, -2.42), 0.012, "steel", null)
 	VehicleFittings.searchlight(k, m, Vector3(0, 0.6, -1.55), Vector3(0, -0.955, -0.296), 0.07, 0.04)
@@ -63,7 +63,7 @@ static func build(k: VehicleModels, team: int, rng_seed: int, v: int) -> void:
 				VmHeli._tube(k, m, Vector3(s * 0.95, 0.38, z), Vector3(s * 1.1, 0.76, z), 0.025, "gunmetal_w", null, 6)
 				VmHeli._tube(k, m, Vector3(s * 0.66, 0.92, z), Vector3(s * 0.85, 0.77, z), 0.025, "gunmetal_w", null, 6)
 			for z: float in [-0.62, 0.36]:
-				k.bench_seats.append(Transform3D(Basis(Vector3.UP, -s * PI * 0.5), Vector3(s * 1.1, 0.95, z)))
+				k.bench_seats.append(Transform3D(Basis(Vector3.UP, -s * PI * 0.5), Vector3(s * 1.12, 0.98, z)))
 			# a grab rail over the doorway
 			VehicleDoors.pull(k, m, Vector3(s * 0.59, 1.87, -0.175), Vector3(s, 0, 0), Vector3.BACK, 1.25, 0.012)
 	elif v == 1:
