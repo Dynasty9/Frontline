@@ -1,7 +1,7 @@
 class_name Missions
 extends RefCounted
 ## The missions: short operations with objectives, each built around something
-## the game does well, played alone or in co-op. Every one is set on the
+## the game does well, played alone or in co-op. Most are set on the
 ## ordinary generated battlefield (a fixed seed, so the ground is always the
 ## same) and placed by its features - the river's bridges, the villages, the
 ## harbour - rather than by coordinates, so it still works if the map changes.
@@ -58,16 +58,27 @@ static func ground(key: String, mg: MapGen) -> void:
 			TutorialMission.ground(mg)
 		"holdout", "holdout_endless", "holdout_r", "holdout_r_endless":
 			Holdout.ground(mg, int(MissionList.find(key).side))
+		"easting":
+			EastingMap.ground(mg)
 		"trench_assault", "trench_defend":
 			TrenchMap.lay(mg)
 
 
 ## (a client, its ground laid) What a mission's own ground has that the host
-## doesn't send: the shell holes of the trench assault.
+## doesn't send: the shell holes of the trench assault, the tracks and burnt
+## ground of 73 Easting.
 static func shell(w: World) -> void:
+	if String(w.settings.get("mission", "")) == "easting":
+		EastingMap.scar(w)
 	if String(w.settings.get("mission", "")) in ["trench_assault", "trench_defend"]:
 		TrenchMap.dig(w)
 		TrenchMap.scar(w)
+
+
+## The burning oil wells round a mission's battlefield, for OilFires: [where,
+## how tall the flame stands (m)].
+static func wells(key: String) -> Array:
+	return EastingMap.WELLS if key == "easting" else []
 
 
 ## The operations, each a MissionScript of its own.
@@ -77,6 +88,7 @@ static var OPS := {
 	"skyhook": SkyhookMission,
 	"ambush": AmbushMission,
 	"kingpin": KingpinMission,
+	"easting": EastingMission,
 }
 
 var op: MissionScript  # the operation being played (null for the tutorial and the wave defence)
@@ -134,6 +146,8 @@ func drive(d: MissionDirector) -> void:
 func tick(d: MissionDirector, dt: float) -> void:
 	if holdout:
 		holdout.tick(d, dt)
+	elif op:
+		op.tick(d)
 	elif trench:
 		trench.tick(d, dt)
 
@@ -149,6 +163,8 @@ func command(d: MissionDirector, peer: int, cmd: Dictionary) -> void:
 
 ## What else the HUD gets of the mission, beyond its objectives.
 func info(d: MissionDirector) -> Dictionary:
+	if op:
+		return op.info(d)
 	if trench:
 		return {"trench": trench.info(d)}
 	return {"hold": holdout.info(d)} if holdout else {}

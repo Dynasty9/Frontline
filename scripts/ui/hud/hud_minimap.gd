@@ -742,8 +742,12 @@ func _draw_town(st: Structure, sc: float) -> void:
 ## glance at the map shows where the battle is.
 func _draw_fighting(w: World, sc: float) -> void:
 	_fight.clear()
-	for s in w.soldiers:
-		if not s.visible or s.life != Soldier.Life.ALIVE or (s.flags & Soldier.F_SHOOTING) == 0:
+	# (the men alive and firing found in their rows in one call, in the
+	# army's order: only they are looked at here, not every man on the field)
+	var men := w.soldiers
+	for k: int in SoldierBody.firing(w.soldier_rows()):
+		var s: Soldier = men[k]
+		if not s.visible:
 			continue
 		var key := Vector2i(floori((s.position.x + MapDims.HALF) / 24.0), floori((s.position.z + MapDims.HALF) / 24.0))
 		if not _fight.has(key):
@@ -766,37 +770,37 @@ func _draw_units(w: World, sc: float) -> void:
 		team_c.append(Defs.TEAM_COLORS[t].lightened(0.4 if t == w.local_team else 0.12))
 	var white := Color(1, 1, 1)
 	var neutral := Color(0.9, 0.9, 0.85)
-	var xf := _xf
-	var kx := size.x
-	var ky := size.y
-	_reserve_dots(w.soldiers.size() * 2)
-	for s in w.soldiers:
-		if not s.visible or s.life == Soldier.Life.HIDDEN or s.life == Soldier.Life.DEAD:
-			continue
-		var c: Color
-		var rr := r
-		if s.selected:
-			c = white
-			rr = r * 1.3
-		elif s.team < 0:
-			c = neutral
-		else:
-			c = team_c[s.team]
-		if s.life == Soldier.Life.DOWNED:
-			c.a = 0.55
-		# (_pt, written out)
-		var sp := s.position
-		var p := xf * Vector2((sp.x + MapDims.HALF) / MapDims.SIZE * kx, (sp.z + MapDims.HALF) / MapDims.SIZE * ky)
-		var e := rr + 0.9
-		_man_square(p - Vector2(e, e), rr * 2.0 + 1.8, edge)
-		_man_square(p - Vector2(rr, rr), rr * 2.0, c)
-		if s.act == Soldier.Act.CHUTE and s.life == Soldier.Life.ALIVE:
-			# coming down by parachute: a canopy over his dot (over the dots
-			# laid out so far, under the rest, as each was drawn in turn)
+	# (every man's squares laid out from his row in one native call, in the
+	# army's order: only the parachutists' canopies are drawn here between them)
+	var got: Array = SoldierBody.minimap_dots(w.soldier_rows(), _xf, size.x, size.y, MapDims.HALF, MapDims.SIZE, r,
+			PackedColorArray(team_c), white, neutral, edge)
+	var pts: PackedVector2Array = got[0]
+	var cols: PackedColorArray = got[1]
+	var cuts: PackedInt32Array = got[2]
+	var squares := pts.size() / 4
+	_reserve_dots(squares)
+	if cuts.is_empty():
+		_dot_pts = pts
+		_dot_cols = cols
+		_dot_n = squares
+		_flush_dots()
+	else:
+		var canopy_at: PackedVector2Array = got[3]
+		var canopy_r: PackedFloat64Array = got[4]
+		var canopy_c: PackedColorArray = got[5]
+		var from := 0
+		for j: int in cuts.size() + 1:
+			var to: int = cuts[j] if j < cuts.size() else squares
+			_dot_pts = pts.slice(from * 4, to * 4)
+			_dot_cols = cols.slice(from * 4, to * 4)
+			_dot_n = to - from
 			_flush_dots()
-			_ink.draw_arc(p + Vector2(0, -rr * 0.6), rr * 2.6, PI, TAU, 8, edge, 2.6, true)
-			_ink.draw_arc(p + Vector2(0, -rr * 0.6), rr * 2.6, PI, TAU, 8, c, 1.2, true)
-	_flush_dots()
+			from = to
+			if j < cuts.size():
+				# coming down by parachute: a canopy over his dot (over the dots
+				# laid out so far, under the rest, as each was drawn in turn)
+				_ink.draw_arc(canopy_at[j], canopy_r[j], PI, TAU, 8, edge, 2.6, true)
+				_ink.draw_arc(canopy_at[j], canopy_r[j], PI, TAU, 8, canopy_c[j], 1.2, true)
 	for v in w.vehicles:
 		if not v.visible or v.team < 0:
 			continue
@@ -810,14 +814,13 @@ func _draw_units(w: World, sc: float) -> void:
 			_ink.draw_circle(_pt(d.position), 2.0, Color(1, 1, 0.3))
 
 
-## Room for n squares of men's dots, and none laid out yet.
+## Room for n squares of men's dots in the triangles' corner numbers, and none
+## laid out yet.
 func _reserve_dots(n: int) -> void:
 	_dot_n = 0
-	if _dot_pts.size() >= n * 4:
-		return
 	var had := _dot_idx.size() / 6
-	_dot_pts.resize(n * 4)
-	_dot_cols.resize(n * 4)
+	if had >= n:
+		return
 	_dot_idx.resize(n * 6)
 	for q: int in range(had, n):
 		var v := q * 4
@@ -830,27 +833,13 @@ func _reserve_dots(n: int) -> void:
 		_dot_idx[i + 5] = v + 3
 
 
-## One square of a man's dot, as draw_rect would fill it: corner a, side w.
-func _man_square(a: Vector2, w: float, c: Color) -> void:
-	var i := _dot_n * 4
-	var b := a + Vector2(w, w)
-	_dot_pts[i] = a
-	_dot_pts[i + 1] = Vector2(b.x, a.y)
-	_dot_pts[i + 2] = b
-	_dot_pts[i + 3] = Vector2(a.x, b.y)
-	_dot_cols[i] = c
-	_dot_cols[i + 1] = c
-	_dot_cols[i + 2] = c
-	_dot_cols[i + 3] = c
-	_dot_n += 1
-
-
 ## Hands the squares laid out so far to the renderer, in the order they were laid.
 func _flush_dots() -> void:
 	if _dot_n == 0:
 		return
+	var whole := _dot_pts.size() == _dot_n * 4  # (no copies of what's handed over whole)
 	RenderingServer.canvas_item_add_triangle_array(_ink.get_canvas_item(), _dot_idx.slice(0, _dot_n * 6),
-			_dot_pts.slice(0, _dot_n * 4), _dot_cols.slice(0, _dot_n * 4))
+			_dot_pts if whole else _dot_pts.slice(0, _dot_n * 4), _dot_cols if whole else _dot_cols.slice(0, _dot_n * 4))
 	_dot_n = 0
 
 

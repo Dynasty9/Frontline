@@ -70,8 +70,12 @@ static func vehicle_ready(bd: Structure, k: VehicleModels) -> void:
 	dress(bd, k)
 	# (charred while it waited: the char goes on what has arrived)
 	bd._char_mats.clear()
-	if bd._wreck_soot:
-		bd._glow_set = -1.0  # (it came burnt out, WreckModel.ruin: only its embers are to be set)
+	if bd._wreck_soot != null:
+		# (a wreck has come with its own burn laid over it. The char would take
+		# that one's place and leave the hull in clean paint, on fire)
+		bd._update_wreck_soot()
+		bd._wreck_soot.set_shader_parameter("glow", maxf(bd.burn, 0.0))
+		bd._glow_set = maxf(bd.burn, 0.0)
 	elif bd._char > 0.0 or bd.burn > 0.0:
 		bd._apply_char(maxf(bd.burn, 0.0))
 
