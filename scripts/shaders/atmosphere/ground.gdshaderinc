@@ -215,8 +215,13 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		// (measuring, FL_GC_WHY_READS=1 without FL_GC_WHY_READY: the first ring
 		// a pixel tries, its reads as this loop makes them: R the corners, G
 		// all six, B = ring / 8)
-		if (ground_cache_why_reads && !(ring.z > footprint * ground_cache_sharp)) {
-			GROUND_CACHE_NOT(corners_ready, ready, float(i) / 8.0)
+		if (ground_cache_why_reads) {
+			// (the ring by colour: 0 red, 1 orange, 2 yellow, 3 cyan, 4 magenta,
+			// 5 purple, 6 grey, 7 brown; a third as bright when a tap end
+			// failed, black when a corner did)
+			vec3 rpal[8] = vec3[8](vec3(1.0, 0.0, 0.0), vec3(1.0, 0.5, 0.0), vec3(1.0, 1.0, 0.0), vec3(0.0, 1.0, 1.0), vec3(1.0, 0.0, 1.0), vec3(0.5, 0.0, 1.0), vec3(0.5), vec3(0.5, 0.25, 0.0));
+			vec3 rc = corners_ready < 0.5 ? vec3(0.0) : rpal[i] * (ready < 0.5 ? 0.333 : 1.0);
+			GROUND_CACHE_NOT(rc.r, rc.g, rc.b)
 		}
 #endif
 		if (ready < 0.5) {
