@@ -93,6 +93,12 @@ var _ahead := Vector2.ZERO  # the way the camera looks, over the ground (step)
 var _frustum: Array[Plane] = []
 var _ground_y := 0.0
 var _full_look := Vector2.INF  # (_ahead when _full_at was set)
+## (and the view's sides then: a window widened, or the field of view changed,
+## with the camera where it was, sees tiles it didn't. The window opens at
+## its full width after the first look round: a battle watched from where it
+## loaded never baked the ground towards the frame's sides, 8% of a 16:10
+## frame worked out live every frame, 1.8 ms of an M4 Pro's at Cinematic)
+var _full_view: Array[Plane] = []
 static var SEEN_SPAN := _env_float("FL_GC_SEEN_SPAN", 40.0)
 ## (measuring, FL_GC_FINEST: the finest ring baked, in parts of the footprint
 ## level ground has at the camera's height. A slope faced is seen finer than
@@ -343,12 +349,22 @@ func _step(eye: Vector3) -> void:
 		_set_rings()
 		_refresh_ready()
 	# (every tile baked and the camera where it was then: nothing to look for)
-	if _full_at.distance_to(Vector2(eye.x, eye.z)) >= 0.5 or _full_look.dot(_ahead) < 0.995 * _ahead.length_squared() or not _pending.is_empty():
+	if _full_at.distance_to(Vector2(eye.x, eye.z)) >= 0.5 or _full_look.dot(_ahead) < 0.995 * _ahead.length_squared() or not _pending.is_empty() or _view_widened():
 		_pick(eye)
 	if _ready_dirty:
 		_ready_dirty = false
 		for r in RINGS:
 			_ready_tex.update_layer(_ready_img[r], r)
+
+
+## Whether the view's sides have turned since every tile was found baked.
+func _view_widened() -> bool:
+	if _full_view.size() != _frustum.size():
+		return true
+	for i in _frustum.size():
+		if _frustum[i].normal.dot(_full_view[i].normal) < 0.9999:
+			return true
+	return false
 
 
 func _pick(eye: Vector3) -> void:
@@ -361,6 +377,7 @@ func _pick(eye: Vector3) -> void:
 			if stale_ok:
 				_full_at = Vector2(eye.x, eye.z)
 				_full_look = _ahead
+				_full_view = _frustum.duplicate()
 			break
 		# (one stale tile a frame at most, every few frames: moving, the camera
 		# keeps finding them)
