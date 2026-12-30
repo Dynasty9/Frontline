@@ -67,9 +67,11 @@ func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := fals
 ## A fire's flames, and the sparks (or, on the ground, burning grass) it throws up.
 func _fire_flames(h: Node3D, ext: Vector3, smoke_kind: int, area: float, aabb: AABB, ground: bool) -> void:
 	var fuel := smoke_kind == Vfx.SMOKE_FUEL
-	if FilmedBlasts.wanted() and (fuel or (smoke_kind == Vfx.SMOKE_WOOD and ext.y < maxf(ext.x, ext.z))):
+	if FilmedBlasts.wanted():
 		var film := FilmedFire.new()
 		film.name = "Fire"
+		if not fuel:
+			film.clean()
 		film.emission_box_extents = ext
 		h.add_child(film)
 	else:
