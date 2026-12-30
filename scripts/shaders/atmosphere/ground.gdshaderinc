@@ -211,6 +211,14 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		vec2 tap_uv = along * 0.5 / span;
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + tap_uv, uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy - tap_uv, uv.z), 0.0).r);
+#ifdef GROUND_CACHE_WHY
+		// (measuring, FL_GC_WHY_READS=1 without FL_GC_WHY_READY: the first ring
+		// a pixel tries, its reads as this loop makes them: R the corners, G
+		// all six, B = ring / 8)
+		if (ground_cache_why_reads && !(ring.z > footprint * ground_cache_sharp)) {
+			GROUND_CACHE_NOT(corners_ready, ready, float(i) / 8.0)
+		}
+#endif
 		if (ready < 0.5) {
 #ifdef GROUND_CACHE_WHY
 			if (why_ring < 0) {
