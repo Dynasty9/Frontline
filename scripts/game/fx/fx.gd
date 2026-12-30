@@ -615,13 +615,13 @@ func _on_boat(p: Vector3) -> bool:
 ## (view) Is there a vehicle where a gun's round ends: then it was fired with
 ## armour-piercing shot, a dart in a sabot (against anything else, high
 ## explosive, which has none).
-func armour_at(p: Vector3) -> bool:
+func armour_at(p: Vector3, reach := 6.0) -> bool:
 	for x in world.vehicles:
-		if is_instance_valid(x) and x.position.distance_squared_to(p) < 36.0:
+		if is_instance_valid(x) and x.position.distance_squared_to(p) < reach * reach:
 			return true
 	# (what it hit is often a wreck by the time its burst is drawn)
 	for st: Structure in world.structures_near(p, 2.0):
-		if st.skind == StructureKind.WRECK:
+		if st.skind == StructureKind.WRECK and st.position.distance_squared_to(p) < reach * reach:
 			return true
 	return false
 
