@@ -47,11 +47,18 @@ var flash: MeshInstance3D
 var light: OmniLight3D
 var support: Node3D  # the arm on the handguard, that changes the magazine (null on the simple rifle)
 var magazine: Node3D  # and the magazine it changes
+var bolt: Node3D  # the bolt behind the port and the trigger, on a rifle that has them to move
+var trigger: Node3D
+var pulled := false  # his finger on the trigger
+var empty := false  # the last round gone: the bolt stays back till a new magazine is in
+var _since := 9.0  # since the last round (s)
+var _pull := 0.0
 var holds := Transform3D.IDENTITY  # where that arm is on this rifle's handguard
 ## The hands moved onto the carbine's own grip and handguard, and the trigger
 ## hand onto the AKM's: the flat of it to the right side, not through it.
 const CARBINE_GRIP := Vector3(0.02, 0.035, -0.008)
 const CARBINE_GUARD := Vector3(0.0, 0.026, 0.0)
+const CARBINE_AIM_Z := -0.13
 const AKM_GRIP := Vector3(0.018, 0.0, 0.0)
 ## The rifle's own springs: how far it is off where he holds it (back into his
 ## shoulder in metres, climb and twist in radians), and how fast it's going.
@@ -64,15 +71,14 @@ var _flash_t := 0.0
 var lean := 0.0  # -1 .. 1, how he's stepping sideways (right is positive), as the view eases it
 ## The clear glass of the reflex sight as the eye behind it sees it, round from
 ## its top left (off the middle of the ring), and where along the rifle it stands.
-const GLASS := [Vector2(-0.0065, 0.0152), Vector2(0.0065, 0.0152), Vector2(0.0098, 0.012), Vector2(0.0086, 0.002),
-	Vector2(0.0104, -0.003), Vector2(0.0104, -0.021), Vector2(-0.0104, -0.021), Vector2(-0.0104, -0.003),
-	Vector2(-0.0086, 0.002), Vector2(-0.0098, 0.012)]
-const GLASS_Z := -0.12
+const GLASS := [Vector2(-0.0120, 0.0126), Vector2(0.0120, 0.0126), Vector2(0.0145, 0.0116), Vector2(0.0156, 0.0090),
+	Vector2(0.0156, -0.0090), Vector2(0.0145, -0.0116), Vector2(0.0120, -0.0126), Vector2(-0.0120, -0.0126),
+	Vector2(-0.0145, -0.0116), Vector2(-0.0156, -0.0090), Vector2(-0.0156, 0.0090), Vector2(-0.0145, 0.0116)]
+const GLASS_Z := -0.118
 ## The burning gas at the muzzle as it looks from behind (on black, to be added
 ## to what's there), and the smoke after it (white, as thick as its alpha).
 var _flames: Array[Texture2D] = []
 var _smokes: Array[Texture2D] = []
-const CARBINE_PORT := Vector3(0.024, 0.14, -0.128)
 const AKM_PORT := Vector3(0.024, 0.055, -0.06)
 const BRASS := 8
 const WISPS := 6
@@ -114,12 +120,14 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 	var dark := Color(0.1, 0.1, 0.1)
 	var fore := -0.3
 	var real: Dictionary = FirstPersonArms.baked(host) if host != null else {}
+	if weapon != "ak" and not ViewmodelRifle.has("m4"):
+		real = {}  # (the browser's build leaves the modelled rifle out)
 	if not real.is_empty():
 		_real_arms(real, look)
 		if weapon == "ak":
 			_real_akm()
 		else:
-			_real_carbine(real)
+			_real_carbine()
 	elif weapon == "ak":
 		SoldierModel.akm(gun, dark, Color(0.3, 0.2, 0.12))
 		sight_y = 0.064  # the notch of the rear sight and the tip of the front post
@@ -200,36 +208,25 @@ static func dress(arms: MeshInstance3D, mats: Array, look: SkinnedRifleman) -> v
 			arms.set_surface_override_material(i, m)
 
 
-## The textured carbine the character carries, with its holographic sight.
-func _real_carbine(real: Dictionary) -> void:
-	for part: Array in real["rifle"]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = part[0]
-		mi.transform = part[1]
-		mi.material_override = part[2]
-		gun.add_child(mi)
-	# (the character carries it a little high in his hands, which shows close to)
+## The M4 as its owner sees it (ViewmodelRifle), its holographic sight at the
+## height his eye comes to.
+func _real_carbine() -> void:
+	var parts := ViewmodelRifle.add(gun, "m4")
+	bolt = parts["bolt"]
+	trigger = parts["trigger"]
+	magazine = parts["magazine"]
+	ViewmodelRifle.glass(gun, ViewmodelRifle.M4_SIGHT, Vector2(0.0318, 0.0258))
 	(gun.get_node(^"RightArm") as Node3D).position = CARBINE_GRIP
 	holds = Transform3D(Basis.IDENTITY, CARBINE_GUARD)
-	magazine = Node3D.new()
-	magazine.name = "Magazine"
-	gun.add_child(magazine)
-	for part: Array in real["magazine"]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = part[0]
-		mi.transform = part[1]
-		mi.material_override = part[2]
-		magazine.add_child(mi)
-	ViewmodelCarbine.charging_handle(gun)
-	_port = CARBINE_PORT
-	sight_y = (real["sight"] as Vector3).y
-	muzzle = real["muzzle"]
+	_port = ViewmodelRifle.M4_PORT
+	sight_y = ViewmodelRifle.M4_SIGHT.y
+	muzzle = ViewmodelRifle.M4_MUZZLE
 	# a reflex sight: aimed through, the view stays the eye's own (no scope picture)
 	optic = false
 	reflex = true
 	_real_poses()
-	# aimed, his cheek on the stock with its short butt just behind the eye
-	aim_z = -0.2
+	# aimed, the sight close to his eye and the rifle's back below the picture
+	aim_z = CARBINE_AIM_Z
 
 
 ## The AKM in the character's hands: its grip under the trigger hand, its lower
@@ -370,6 +367,7 @@ const KICK_DAMP := Vector3(44.0, 34.0, 27.0)
 ## flash is smaller there: it mustn't hide what he's shooting at).
 func fired(jump := 1.0, aim := 0.0) -> void:
 	_rounds += 1
+	_since = 0.0
 	var off := sin(float(_rounds) * 2.4)
 	_kick_v += Vector3(1.5, 1.7 + 0.35 * sin(float(_rounds) * 4.1), off * 1.5) * jump
 	_flash_t = 0.035
@@ -439,8 +437,25 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	var lit := _flash_t > 0.0  # (one frame of it at least, however slow the frames)
 	_flash_t -= dt
 	flash.visible = lit
+	_work(dt, reload)
 	_loose(dt)
 	light.light_energy = lerpf(2.2, 0.25, aim) if lit else 0.0
+
+
+## The rifle's own works, this frame: the bolt thrown back by each round and
+## held there by an empty magazine till the slap at its catch lets it go
+## (`CHANGE`), and the trigger under his finger.
+func _work(dt: float, reload: float) -> void:
+	_since += dt
+	if bolt != null:
+		var back := ViewmodelRifle.bolt_at(_since, Gunplay.M4[0])
+		if empty and reload < CATCH:
+			back = maxf(back, smoothstep(0.0, 0.02, _since))
+		bolt.position.z = back * ViewmodelRifle.BOLT_BACK
+	if trigger != null:
+		_pull = move_toward(_pull, 1.0 if pulled else 0.0, dt / 0.04)
+		var turn := Basis(Vector3.RIGHT, -_pull * ViewmodelRifle.TRIGGER_PULL)
+		trigger.transform = Transform3D(turn, ViewmodelRifle.M4_TRIGGER - turn * ViewmodelRifle.M4_TRIGGER)
 
 
 ## The corners of the reflex sight's glass where the rifle is this frame, in the
@@ -476,6 +491,7 @@ const CHANGE := [
 ]
 const TAKEN := 0.17  # when he has hold of the old magazine
 const HOME := 0.67  # and when the new one is in
+const CATCH := 0.79  # and when he lets the bolt go on it
 
 
 ## His other hand and the magazine, `reload` of the way through changing it
