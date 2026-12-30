@@ -155,7 +155,6 @@ void fragment() {
 	if (until <= t) {
 		discard;
 	}
-	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy + 5.588 * mod(floor(TIME * 60.0), 16.0), vec2(0.06711056, 0.00583715))));
 	int count = int(v_steps.y);
 	float through = 1.0;
 	vec3 color = vec3(0.0);
@@ -190,7 +189,6 @@ void fragment() {
 			// (back to where the line came in: started from wherever the last leap
 			// landed, the leaps showed as rings across the smoke)
 			t -= short * -gap / max(outside - gap, 1e-4);
-			t += stride * (jitter - 0.5) * 0.1;
 			p = eye + ray * t;
 		}
 		float far;
@@ -218,7 +216,7 @@ void fragment() {
 			float f1;
 			float r1;
 			float e1;
-			float under = smoothstep(-0.7, 1.1, deep);
+			float under = smoothstep(-1.1, 1.2, deep);
 			float shade = smoke(p + v_sun * rr * 0.5, false, f1, r1, e1) * 0.65 + under * 0.35;
 			float depth = shade * min(thick * rr, 3.2);
 			float sun = max(exp(-depth), 0.3 * exp(-depth * 0.25));
@@ -227,7 +225,7 @@ void fragment() {
 			vec3 stuff = mix(young.rgb, old.rgb, smoothstep(0.0, 0.85, u));
 			// (soot spread thin scatters the light it is in: drawn as black as the
 			// thick of it, it only dimmed the sky behind to a deep blue)
-			stuff += vec3(0.065, 0.057, 0.048) * (1.0 - under) * smoothstep(0.05, 0.5, u) * smoothstep(0.4, 1.0, far);
+			stuff += vec3(0.045, 0.039, 0.033) * (1.0 - under) * smoothstep(0.05, 0.5, u) * smoothstep(0.4, 1.0, far);
 			vec3 light = stuff * (sun_col * sun_energy * sun * glare * 3.4 + amb_col * amb_energy * sky * 1.25);
 			// the fire lights the foot of it, brightest in the folds between billows
 			float lit = exp(-p.y / (form.y * 0.8 + 0.4));
