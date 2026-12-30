@@ -363,7 +363,7 @@ jobs:
           ls -la build/Frontline-windows-setup.exe
 
       # (an artifact of its own: the Mac installer's job fetches the Mac app, about
-      # a third of the whole export, and a slow line to its runner gave up on all of it)
+      # a fifth of the whole export, and a slow line to its runner gave up on all of it)
       - name: Hand the Mac app to its installer and the release
         uses: actions/upload-artifact@v7
         with:
