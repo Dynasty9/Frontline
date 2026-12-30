@@ -33,6 +33,7 @@ const DART_SECS := 2.7  # with a tank's round,
 const MISSILE_SECS := 4.0  # and with a missile
 const SMOKELESS := 25.0  # (s) our own keep theirs in the dischargers for, from the crest
 const QUIET := 3.0  # and nobody else fires on its tank from this long before the shot
+const LANE := 12.0  # (m) how far to either side of the filmed missile's way nothing of ours is to burst
 const RIDE_LEAD := 0.35  # the gun fires this long into either
 const DART_FLIES := 1.05  # and the film has the dart in the air for this long
 const LEAD := 4  # which of the tanks is at the point of the wedge
@@ -65,6 +66,7 @@ var _conform_t := 0.0
 var _told_lead := false
 var _volleyed := false  # the first rounds over the crest have been fired
 var _spared := {}  # those the film can't do without until it has shown them, the guns it goes with and what they're to hit: eid -> when nobody is to shoot at it any more
+var _lane: Array = []  # the way that missile goes, to be kept clear of bursts the camera would fly into: [from, to, since when, until when]
 var _missile: Array = []  # the missile it follows: [eid, the tank it's for]
 var _part := ""  # FL_DEBUG_EASTING: start just before the "crest" film or the one at "dusk", to look at it without playing up to it
 
@@ -658,6 +660,7 @@ func _with_a_missile(d: MissionDirector, gun: Vehicle, mark: Vehicle, t: float) 
 	_spared[gun.eid] = INF
 	gun.forced_target = mark
 	gun.atgm_t = d.world.time + t + MISSILE_SECS
+	_lane = [Defs.flat(gun.position), Defs.flat(mark.position), d.world.time + t - QUIET, d.world.time + t + MISSILE_SECS]
 	d.after(t + RIDE_LEAD, func() -> void:
 		if not _live(gun) or not _live(mark):
 			_goes_up(d, mark)
@@ -692,16 +695,25 @@ func _goes_up(d: MissionDirector, v: Variant) -> void:
 ## nobody else fires on that one: it's this round that does it.
 func _hold_for_the_film(d: MissionDirector) -> void:
 	var now := d.world.time
-	var quiet := _spared.values().any(func(from: float) -> bool: return now > from)
+	if not _lane.is_empty() and now > float(_lane[3]):
+		_lane.clear()
+	var quiet := not _lane.is_empty() or _spared.values().any(func(from: float) -> bool: return now > from)
 	for v: Variant in tanks + scouts if quiet else []:
 		if not _live(v):
 			continue
 		var ours := v as Vehicle
 		# (a missile takes seconds to get there: none sets off, whatever for)
 		ours.atgm_t = maxf(ours.atgm_t, now + 2.0)
-		if is_instance_valid(ours.target) and now > float(_spared.get(ours.target.eid, INF)):
+		if is_instance_valid(ours.target) and (now > float(_spared.get(ours.target.eid, INF)) or _in_the_lane(ours.target.position, now)):
 			ours.cannon_t = maxf(ours.cannon_t, 2.0)
 			ours.mg_t = maxf(ours.mg_t, 2.0)
+
+
+func _in_the_lane(p: Vector3, now: float) -> bool:
+	if _lane.is_empty() or now < float(_lane[2]) or now > float(_lane[3]):
+		return false
+	var at := Defs.flat(p)
+	return at.distance_to(Geometry3D.get_closest_point_to_segment(at, _lane[0], _lane[1])) < LANE
 
 
 ## Lorries that had fuel or shells aboard and have just been hit.
