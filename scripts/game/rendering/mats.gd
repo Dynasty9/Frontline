@@ -848,7 +848,8 @@ static var steps_block := false
 ## and then put in the scene on the main thread (`attach`, given the mesh).
 ## `step` is called once a frame till it says it's done. Without a worker
 ## (not async_meshes: the Mac, the browser, the dummy renderer) the mesh is
-## made on the main thread, but in the frame after its arrays were gathered:
+## made on the main thread, in the frame after its arrays were gathered when
+## that took a while (split_after_us):
 ## gathering (the lighter versions' indices) and packing each took about half
 ## of a 10-14 ms step of a town's street furniture, one frame's work.
 class MeshJob extends RefCounted:
@@ -871,6 +872,7 @@ class MeshJob extends RefCounted:
 
 	func step() -> bool:
 		if _am == null:
+			var t0 := Time.get_ticks_usec()
 			var a: Array = make.call()
 			_arrays = a[0]
 			_lods = a[1]
@@ -881,7 +883,10 @@ class MeshJob extends RefCounted:
 			_am = ArrayMesh.new()
 			if Mats.async_meshes:
 				_task = ViewJobs.add(_build, "merged mesh")
-			if not Mats.steps_block:
+			# (without a worker, a quick gathering packs straight on: a step
+			# that hands back waits for the next frame, and a town's street
+			# furniture filled in far more slowly when every one did)
+			if not Mats.steps_block and (Mats.async_meshes or Time.get_ticks_usec() - t0 >= Mats.split_after_us):
 				return false
 		if _task >= 0:
 			if not Mats.steps_block and not ViewJobs.is_done(_task):
@@ -897,6 +902,11 @@ class MeshJob extends RefCounted:
 
 	func _build() -> void:
 		_am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays, [], _lods, _flags)
+
+
+## Without a worker, a MeshJob whose arrays took this long to gather (in
+## microseconds) leaves packing its mesh to its next call.
+static var split_after_us := 3000
 
 
 static func _job_step(job: MeshJob) -> bool:

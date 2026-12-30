@@ -208,13 +208,15 @@ func test_merged_surfaces_keep_their_own_uv_layout() -> void:
 
 
 ## Without a worker thread (the Mac, the browser) a step of decor's merged
-## meshes gathers its arrays and stops there (false), and makes the mesh at its
-## next call: a frame's work split in two, the same meshes in the end.
+## meshes that took a while gathering its arrays stops there (false), and
+## makes the mesh at its next call: a frame's work split in two, the same meshes in the end.
 func test_merged_meshes_without_a_worker_take_two_calls() -> void:
 	var was_async := Mats.async_meshes
 	var was_bench := Mats.bench
 	Mats.bench = true
+	var was_split := Mats.split_after_us
 	Mats.async_meshes = false
+	Mats.split_after_us = 0  # (every one hands back, however quick)
 	var made: Array = []
 	for blocking: bool in [true, false]:
 		var bake := Mats.Bake.new()
@@ -240,6 +242,7 @@ func test_merged_meshes_without_a_worker_take_two_calls() -> void:
 		made.append(got)
 		root.free()
 	Mats.async_meshes = was_async
+	Mats.split_after_us = was_split
 	Mats.bench = was_bench
 	assert(made[0].size() == 3, "two materials and a shadow proxy, got %d" % made[0].size())
 	assert(made[0] == made[1], "meshes made over two calls differ: %s against %s" % [made[1], made[0]])
