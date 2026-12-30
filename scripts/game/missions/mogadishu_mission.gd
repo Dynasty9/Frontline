@@ -35,6 +35,7 @@ const ARMOUR := 1.35  # how much more a man in a ballistic vest takes ...
 const BARE := 0.7  # ... and one in a shirt
 const COLUMN := ["m48a5", "condor", "ranger_hmmwv", "condor", "m48a5", "condor", "condor", "m48a5", "ranger_hmmwv"]
 
+var _worn := false
 var hawks: Array[Vehicle] = []
 var birds: Array[Vehicle] = []  # the two armed Little Birds
 var lifts: Array[Vehicle] = []  # the two that bring the assault teams
@@ -115,7 +116,7 @@ func _raiders(d: MissionDirector) -> void:
 		lifts.append(v)
 	for i: int in 4:
 		var c: Vector3 = MogadishuMap.CORNERS[i]
-		var v := _flown(d, "mh60l", Vector3(108.0 + i * 24.0, 25.0 + (i % 2) * 5.0, -226.0 + i * 21.0), c)
+		var v := _flown(d, "mh60l", Vector3(30.0 + i * 26.0, 25.0 + (i % 2) * 5.0, -232.0 + i * 19.0), c)
 		_aboard(d, v, "para_section")
 		_aboard(d, v, "mg_team")
 		v.order_rope(c)
@@ -225,12 +226,12 @@ func _objectives(d: MissionDirector) -> void:
 
 func _open(d: MissionDirector) -> void:
 	scene(d, [
-		# beside the first Little Bird as it goes in over the roofs
-		{"on": lifts[0].eid, "secs": 4.6, "up": 0.4, "fov": 44.0, "path": "0,3,0,13,3,2.3;4.6,0,0,9.5,-3,1.75"},
+		# beside the first Little Bird as it goes in over the roofs, its men on the benches
+		{"on": lifts[0].eid, "air": true, "secs": 4.4, "up": 0.9, "fov": 42.0, "path": "0,2,0,12.5,-4,2.5;4.4,0,0,9,-7,1.95"},
 		# and among the Black Hawks behind it, the whole city under them
-		{"on": hawks[0].eid, "secs": 5.0, "up": 0.0, "fov": 50.0, "path": "0,8,-4,40,-10,-0.6;5,-6,2,27,-15,-1.05"},
-		# in the street outside the house as the ropes come down
-		{"at": MogadishuMap.CORNERS[0], "secs": 6.4, "up": 5.0, "fov": 56.0, "path": "0,2,3,27,-3,-2.2;6.4,2,2,20,4,-2.55"},
+		{"on": hawks[0].eid, "air": true, "secs": 6.0, "up": 0.6, "fov": 48.0, "path": "0,5,-3,38,-13,-0.5;6,-2,1,23,-19,-0.95"},
+		# in the street outside the house as she comes to the hover and the ropes go down
+		{"on": hawks[0].eid, "secs": 7.6, "up": 8.0, "fov": 52.0, "path": "0,0,0,31,9,0.1;7.6,0,0,24,11,-0.12"},
 	], ["Mogadishu", "3 October 1993  1542 hours", "Hawlwadig Road", "Task Force Ranger"])
 	d.radio("Command bird: All stations, this is the go. Assault teams on the house, Rangers on the four corners. Thirty minutes and we're home.", MogadishuMap.TARGET)
 	d.start("house", func() -> void: _found(d))
@@ -302,8 +303,9 @@ func _strike(d: MissionDirector) -> void:
 	d.world.spawn("projectile", {"ptype": ProjectileKind.ROCKET, "team": d.foe, "pos": from, "vel": dir * 60.0, "thrower": 0})
 	d.world.fx_event([Fx.LAUNCH, from, dir, 0])
 	scene(d, [
-		{"on": v.eid, "secs": 3.0, "up": 0.0, "fov": 46.0, "path": "0,0,0,31,7,2.2;3,0,0,24,4,2.45"},
-		{"at": MogadishuMap.CRASH, "secs": 5.6, "up": 6.0, "fov": 52.0, "path": "0,-4,4,58,-7,0.75;5.6,0,0,47,-11,0.5"},
+		{"on": v.eid, "air": true, "secs": 3.2, "up": 0.6, "fov": 44.0, "path": "0,0,0,30,5,2.3;3.2,0,0,22,1,2.6"},
+		# from down the street she falls into
+		{"at": MogadishuMap.CRASH, "secs": 5.8, "up": 9.0, "fov": 50.0, "path": "0,0,0,56,5,1.55;5.8,0,0,42,-6,1.47"},
 	])
 	d.after(from.distance_to(aim) / 60.0, func() -> void:
 		if not _live(v):
@@ -595,6 +597,9 @@ func _from(d: MissionDirector, kind: String, at: Vector3, on: Vector3) -> void:
 # --- as it goes ---------------------------------------------------------------------------
 
 func tick(d: MissionDirector) -> void:
+	if not _worn:
+		_worn = true
+		MogadishuMap.scar(d.world)  # (a client's own: Missions.shell)
 	_pour(d)
 	if _active(d, "reach") and _raiders_at_the_wreck() >= REACHED:
 		d.note("mogadishu:reached")

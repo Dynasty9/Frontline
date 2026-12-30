@@ -60,6 +60,8 @@ const WALL := 2.6  # how high a yard's wall is
 const CARS := [[Vector3(-136, 0, -22), 0.1, 1], [Vector3(-125, 0, 64), 3.0, 3], [Vector3(-60, 0, 3.4), 1.5, 0], [Vector3(-33, 0, 18), 0.05, 4],
 	[Vector3(-8, 0, -43.4), 1.66, 2], [Vector3(26, 0, -62), 0.2, 1], [Vector3(75, 0, -14), 3.2, 3], [Vector3(98, 0, -77.5), 1.5, 0], [Vector3(121, 0, -104), 0.0, 4],
 	[Vector3(150, 0, -133), 1.6, 2], [Vector3(-82, 0, 60), 3.1, 1], [Vector3(20, 0, 24), 0.1, 3]]
+## Knots of street stalls outside the market.
+const PITCHES := 46
 ## Lorries and cars that burnt long before today, never cleared: [what, where, heading].
 const HULKS := [["zamak", Vector3(94, 0, -133), 1.75], ["btr", Vector3(-20, 0, -123.5), 1.3], ["zamak", Vector3(-134, 0, 88), 0.3], ["technical", Vector3(27, 0, 60), 2.4]]
 
@@ -378,6 +380,13 @@ static func _dress(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void
 		elif kind.begins_with("oil_"):
 			ex = 0.0
 		_put(mg, decor, kind, p, rng.randf() * TAU, ex)
+	_pitches(mg, decor, rng)
+	# (thorn and dry weed along the foot of every wall nobody sweeps)
+	for i: int in 7000:
+		var p := Vector3(rng.randf_range(-248.0, 248.0), 0, rng.randf_range(-248.0, 248.0))
+		var off := off_street(p)
+		if off > 0.1 and off < 1.7 and mg._is_free(p, Vector2(0.2, 0.2), 0.0, 0.0, true, 1.0):
+			_put(mg, decor, "desert_scrub" if rng.randf() < 0.45 else "desert_stones", p, rng.randf() * TAU, rng.randf_range(0.16, 0.42))
 	for i: int in 2400:
 		var p := Vector3(rng.randf_range(-248.0, 248.0), 0, rng.randf_range(-248.0, 248.0))
 		if off_street(p) < 0.8 or not mg._is_free(p, Vector2(0.5, 0.5), 0.0, 0.4, true, 1.0):
@@ -393,6 +402,52 @@ static func _dress(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void
 		var p := Vector3(rng.randf_range(-250.0, 250.0), 0, rng.randf_range(-250.0, 250.0))
 		if mg._is_free(p, Vector2(0.3, 0.3), 0.0, 0.2, true, 1.0):
 			_put(mg, decor, "desert_stones", p, rng.randf() * TAU, rng.randf_range(0.12, 0.34))
+
+
+## The street trade that spills out of the market: a stall or three against a
+## wall with their boxes round them, left where they stood when the firing began.
+static func _pitches(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void:
+	var laid := 0
+	for i: int in 1400:
+		if laid >= PITCHES:
+			return
+		var ns := rng.randf() < 0.5
+		var k := rng.randi() % (STREETS_NS.size() if ns else STREETS_EW.size())
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var back := (float(STREETS_NS[k][1]) if ns else float(STREETS_EW[k][1])) + 0.1
+		var at := rng.randf_range(-200.0, 180.0)
+		var yaw := (PI * 0.5 if side > 0.0 else -PI * 0.5) if ns else (0.0 if side > 0.0 else PI)
+		var stood := 0
+		for n: int in 1 + rng.randi() % 3:
+			var along := at + n * 3.3
+			var p := Vector3(ns_x(k, along) + side * back, 0, along) if ns else Vector3(along, 0, ew_z(k, along) + side * back)
+			if _reserved(p, 2.0) or not mg._is_free(p, Vector2(1.5, 1.5), 0.0, 0.1):
+				continue
+			_put(mg, decor, "stall", p, yaw + rng.randf_range(-0.14, 0.14), rng.randi() % 4)
+			stood += 1
+			for b: int in 2 + rng.randi() % 3:
+				var q := p + Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
+				if mg._is_free(q, Vector2(0.3, 0.3), 0.0, 0.0):
+					_put(mg, decor, ["front_boxes", "front_sacks", "front_sheet", "coast_barrow"][rng.randi() % 4], q, rng.randf() * TAU)
+		laid += mini(stood, 1)
+
+
+## The streets as wheels have left them: two worn lines down each and the
+## turnings cut across the corners. (Every player's own game draws this.)
+static func scar(w: World) -> void:
+	if w.atmo == null or w.atmo.grass == null:
+		return
+	var grass := w.atmo.grass
+	grass.wheel_tracks.clear()
+	for street: PackedVector3Array in streets():
+		for lane: float in [-1.5, 1.3]:
+			var pl := PackedVector3Array()
+			for i: int in street.size():
+				var on := (street[mini(i + 1, street.size() - 1)] - street[maxi(i - 1, 0)]).normalized()
+				# (nobody steers straight round two years of holes)
+				pl.append(street[i] + on.cross(Vector3.UP) * (lane + 0.7 * sin(i * 0.9 + lane * 3.0 + street[0].x + street[0].z)))
+			grass.wheel_tracks.append(pl)
+	grass.request_rebuild(0.1)
 
 
 ## The power line down Hawlwadig Road, Marehan Road and National Street: the

@@ -42,7 +42,7 @@ func info(_d: MissionDirector) -> Dictionary:
 
 ## Shows every player a scene. Each shot is {"secs", "path" (a CameraPath, its
 ## x and z measured from the shot's subject), and "on" (a vehicle's id) or "at"
-## (a place); "up", "fov"}. `seat`: the vehicle its player is at the controls
+## (a place); "up" (from the ground, or with "air" from the aircraft), "fov"}. `seat`: the vehicle its player is at the controls
 ## of when it's over.
 func scene(d: MissionDirector, shots: Array, title := [], seat := 0) -> void:
 	_scene = {"n": int(_scene.get("n", 0)) + 1, "t": d.world.time, "shots": shots, "title": title, "seat": seat}

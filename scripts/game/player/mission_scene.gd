@@ -115,7 +115,7 @@ func _place() -> void:
 	var look := Basis.from_euler(Vector3(deg_to_rad(pose[3]) + _sway.get_noise_2d(_age * 2.0, 0.0) * SWAY * 2.0, pose[4] + _sway.get_noise_2d(0.0, _age * 2.0) * SWAY * 2.0,
 		_sway.get_noise_2d(_age * 2.0, 50.0) * SWAY))
 	var to := Vector3(_at.x + pose[0], 0.0, _at.z + pose[1])
-	to.y = world.ground_y(to) + float(shot.get("up", 1.6))
+	to.y = (_at.y if shot.get("air", false) else world.ground_y(to)) + float(shot.get("up", 1.6))  # ("air": measured from the aircraft it's on)
 	var from := to + look.z * pose[2]
 	from.y = maxf(from.y, world.ground_y(from) + EYE)
 	var cam := world.cam.cam
