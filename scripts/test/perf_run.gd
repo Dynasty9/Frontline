@@ -496,7 +496,7 @@ func _sample_frame() -> void:
 			_render_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
 			_process_ms.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 			_physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
-		if _trace_on:
+		if _trace_on and world.has_view:
 			_trace_frame((frame_now - _frame_us) / 1000.0)
 	_frame_us = frame_now
 
@@ -571,7 +571,7 @@ func _report() -> void:
 	for s: Variant in world.soldiers:
 		if s.life != s.Life.DEAD:
 			alive += 1
-	if _trace_on:
+	if _trace_on and world.has_view:
 		_write_trace()
 	print("PERF fps=%.1f server_tick_ms=%.2f entities=%d soldiers_alive=%d total_soldiers=%d vehicles=%d" % [fps, world.tick_ms, world.entities.size(), alive, world.soldiers.size(), world.vehicles.size()])
 	print("PERF systems_ms=", JSON.stringify(world.prof))

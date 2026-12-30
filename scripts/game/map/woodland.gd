@@ -38,6 +38,8 @@ func setup() -> void:
 	for i in meshes.size():
 		var material := ShaderMaterial.new()
 		material.shader = shader if types[i] in CUT_OUT else solid
+		if i in COST_KINDS:
+			material.shader = _cost_shader(flags)
 		material.set_shader_parameter("kind", types[i])
 		material.set_shader_parameter("evergreen", i in [13, 15])  # (the pine saplings' needles keep their green in winter)
 		if scans[i] != "":
@@ -216,6 +218,52 @@ const FULL_DETAIL: Array[int] = [0, 1, 5, 13, 15, 17]
 static var LOD_BIAS := float(OS.get_environment("FL_WOOD_LOD_BIAS")) if OS.has_environment("FL_WOOD_LOD_BIAS") else 0.0
 
 
+## Measuring what one kind's drawing is made of: FL_WOOD_COST=solid,unshaded,...
+## leaves those parts out of the kinds in FL_WOOD_COST_KIND (5, the big fern,
+## unless told): solid (no holes cut), unshaded (no lights), norecv (no shadows
+## read), noprobes (the engine's own ambient), nomap (no surface map), nomarks
+## (no burnt or thawed ground).
+static var COST_KINDS: Array[int] = _cost_kinds()
+
+
+static func _cost_kinds() -> Array[int]:
+	var out: Array[int] = []
+	if OS.has_environment("FL_WOOD_COST"):
+		var kinds := OS.get_environment("FL_WOOD_COST_KIND") if OS.has_environment("FL_WOOD_COST_KIND") else "5"
+		for part in kinds.split(",", false):
+			out.append(int(part))
+	return out
+
+
+static func _cost_shader(flags: int) -> Shader:
+	var parts := OS.get_environment("FL_WOOD_COST").split(",", false)
+	var src := SHADER
+	if "unshaded" in parts:
+		src = src.replace("render_mode cull_disabled,", "render_mode unshaded, cull_disabled,")
+	if "norecv" in parts:
+		src = src.replace("render_mode cull_disabled,", "render_mode shadows_disabled, cull_disabled,")
+	if "nomap" in parts:
+		src = src.replace("vec4 detail = texture(surface_map, UV);", "vec4 detail = vec4(0.5, 0.5, 1.0, 0.9);")
+	if "nomarks" in parts:
+		src = src.replace("vec2 marks = terrain_heights(scar, uv);", "vec2 marks = vec2(0.0);")
+	if "solid" in parts:
+		src = "#define WOOD_SOLID\n" + src
+	if "noprobes" in parts:
+		flags &= ~CloudShadow.PROBES_VERTEX
+	return CloudShadow.make(MapDims.shader(src), flags)
+
+
+## FL_WOOD_LOD=5:0.5,0:0.3: those kinds at those lod_bias, the rest as they are.
+static var LOD_OF: Dictionary = _lod_of()
+
+
+static func _lod_of() -> Dictionary:
+	var out := {}
+	for part in OS.get_environment("FL_WOOD_LOD").split(",", false):
+		out[int(part.get_slice(":", 0))] = float(part.get_slice(":", 1))
+	return out
+
+
 ## The kinds that cast shadows (FL_WOOD_CASTERS=1,6,...: only these, to price
 ## each one's shadow; empty: none).
 static var CASTERS: Array[int] = _casters()
@@ -248,7 +296,7 @@ func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 		materials[i].set_shader_parameter("scar", grass.scar_tex)
 		var node := grass._mm(meshes[i], materials[i], transforms[i], colors[i], 95.0 if i in [1, 6, 9, 10, 13, 14, 15, 16] else 65.0, StringName("Wood%d_" % i))
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i in CASTERS else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.lod_bias = LOD_BIAS if LOD_BIAS > 0.0 else (1.0 if i in FULL_DETAIL else LIGHTER)
+		node.lod_bias = LOD_BIAS if LOD_BIAS > 0.0 else float(LOD_OF.get(i, 1.0 if i in FULL_DETAIL else LIGHTER))
 		# Wind and butterfly flight move beyond the imported mesh bounds.
 		node.extra_cull_margin = 1.5
 		if i == STUMP and i in CASTERS:
