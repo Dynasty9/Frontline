@@ -24,7 +24,9 @@ void fragment() {
 	float m = a.r * 0.6 + b.r * 0.4;
 	float t = 1.0 - amount * 1.35;
 	float cover = smoothstep(t, t + 0.2, m + 0.08);
-	float crack = smoothstep(0.7, 0.85, 1.0 - b.g);
+	// (thin veins, and only here and there: as blotches they were flat yellow
+	// flecks stuck all over a burning hull)
+	float crack = (1.0 - smoothstep(0.0, 0.03, abs(b.g - 0.4))) * smoothstep(0.45, 0.65, a.b);
 	vec3 c = vec3(0.007, 0.006, 0.005) * (0.7 + 0.6 * a.b);
 	c = mix(c, vec3(0.045, 0.043, 0.04), smoothstep(0.62, 0.85, b.b) * 0.45 * (1.0 - glow));
 	ALBEDO = c;

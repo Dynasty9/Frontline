@@ -897,11 +897,14 @@ func _build_small(kind: String) -> GeometryInstance3D:
 			pm.damping_min = 1.5
 			pm.damping_max = 2.5
 			pm.scale_curve = _curve([Vector2(0, 0.35), Vector2(1, 1.0)])
-			pm.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.55, 0.53, 0.5, 0.0), Color(0.55, 0.53, 0.5, 0.7), Color(0.6, 0.58, 0.55, 0.0)])
-			pm.scale_min *= FUEL_GROW
-			pm.scale_max *= FUEL_GROW
-			p = _sys(9, 3.2, pm, flare_smoke_mat)
-			baked(p, 19.0, 56.0)
+			pm.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.44, 0.41, 0.37, 0.0), Color(0.44, 0.41, 0.37, 0.6), Color(0.52, 0.49, 0.45, 0.0)])
+			pm.scale_min *= DUST_GROW
+			pm.scale_max *= DUST_GROW
+			# (the dust's thin wisps. Played from the fuel fire's billows, so
+			# small a puff was a hard ball of cotton wool, and nine of them hung
+			# apart over every hit on armour)
+			p = _sys(9, 2.4, pm, dust_smoke_mat)
+			baked(p, DUST_F0 + 6.0, DUST_F1 + 6.0, 0.8)
 		"fire":
 			pm = _pm(Vector3.UP, 40.0, 1.0, 3.5, Vector3(0, 3.0, 0), 0.7, 1.3)
 			pm.damping_min = 3.0

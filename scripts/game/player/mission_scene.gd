@@ -34,6 +34,7 @@ var _long := 0.0
 var _title: Array = []
 var _seat := 0
 var _saved := {}
+var _blind := 0  # frames left to hide after a cut
 var _dark := 0.0  # the cut back to the player's own view: seconds of it left
 var _at := Vector3.ZERO  # where this shot's subject was last seen
 var _sway := FastNoiseLite.new()
@@ -98,7 +99,8 @@ func _process(scaled: float) -> void:
 				_cut()
 		if playing:
 			_place()
-	_art.visible = playing or _dark > 0.0 or _seated()
+	_blind = maxi(_blind - 1, 0)
+	_art.visible = playing or _blind > 0 or _dark > 0.0 or _seated()
 	if _art.visible:
 		_art.queue_redraw()
 
@@ -107,7 +109,10 @@ func _process(scaled: float) -> void:
 ## next belongs to the last shot: its light would hang in the air of the new one
 ## for half a second. And smoke nobody was looking at has stood still
 ## meanwhile, so a fire minutes old would begin smoking as the shot does.
+## (The very first frame is hidden: it is still smoothed and blurred from the
+## last shot's, with what stands there not drawn in yet.)
 func _cut() -> void:
+	_blind = 2
 	if world.atmo:
 		world.atmo.cut()
 	if world.fx and world.fx.vfx:
@@ -175,6 +180,8 @@ func _input(ev: InputEvent) -> void:
 
 func _draw_art() -> void:
 	var sz := _art.size
+	if _blind > 0:
+		_art.draw_rect(Rect2(Vector2.ZERO, sz), Color.BLACK)
 	if _dark > 0.0:
 		_art.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, clampf(_dark / CUT, 0.0, 1.0)))
 	if not playing:

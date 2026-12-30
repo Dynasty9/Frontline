@@ -309,6 +309,15 @@ void fragment() {
 		// a fireball is never brighter than yellow at its heart, orange outside)
 		float young = fire * (1.0 - smoothstep(7.0, 15.0, age * rate));
 		burn *= mix(vec3(1.0), mix(vec3(0.75, 0.26, 0.045), vec3(0.85, 0.5, 0.17), smoothstep(0.72, 0.98, min(film.r, film.g))), young);
+			if (young > 0.0) {
+				// (burnt out as it was, there is nothing in it: rolling folds are
+				// laid through it, deep orange between them and all round its rim)
+				vec2 roll = uv * vec2(34.0, 26.0) + vec2(heading * 3.0, age * 9.0);
+				roll += (vec2(grain(roll * 0.6 + 3.0), grain(roll * 0.6 + 19.0)) - 0.5) * 1.1;
+				float folds = grain(roll) * 0.42 + grain(roll * 2.3 + 5.0) * 0.33 + grain(roll * 5.1 + 9.0) * 0.25;
+				vec3 deep = mix(vec3(0.5, 0.13, 0.02), vec3(1.0), smoothstep(0.3, 0.62, folds));
+				burn *= mix(vec3(1.0), deep * mix(vec3(0.5, 0.2, 0.08), vec3(1.0), smoothstep(0.4, 0.95, film.a)), young);
+			}
 		if (licked > 0.0) {
 			// (the licks darken and brighten the film's own fire. Laid over it
 			// in a colour of their own, they showed an edge where they began)

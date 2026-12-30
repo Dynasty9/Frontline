@@ -64,13 +64,13 @@ void fragment() {
 	float hot = 1.0 - smoothstep(heart * 0.1, heart * 0.75, length(p - source_world) + (big - 0.5) * heart * 0.45);
 	vec3 charred = vec3(0.021, 0.019, 0.017) * (0.72 + 0.4 * fine + 0.2 * grain);
 	vec3 steel = vec3(0.046, 0.038, 0.032) * (0.8 + 0.3 * fine + 0.15 * grain);  // bare steel the heat has dulled
-	vec3 film = mix(vec3(0.075, 0.071, 0.066), vec3(0.15, 0.144, 0.134), smoothstep(0.25, 0.85, fine * 0.6 + grain * 0.4));
+	vec3 film = mix(vec3(0.075, 0.071, 0.066), vec3(0.15, 0.144, 0.134), smoothstep(0.25, 0.85, fine * 0.6 + grain * 0.4)) * 0.6;
 	vec3 rust = mix(vec3(0.055, 0.028, 0.015), vec3(0.105, 0.048, 0.022), mid) * (0.85 + 0.3 * fine);
 	vec3 ash = vec3(0.12, 0.116, 0.11) * (0.8 + 0.4 * fine);
 	vec3 c = mix(charred, steel, smoothstep(0.42, 0.66, big));
 	// where it burnt hottest the paint is a pale grey film, in sheets
 	float filmed = smoothstep(0.48, 0.64, big * 0.55 + mid * 0.45) * hot * (0.5 + 0.5 * up);
-	c = mix(c, film, filmed * 0.9);
+	c = mix(c, film, filmed * 0.6);
 	// the bare steel rusts in runs down the sides, less on the tops
 	float rusted = smoothstep(0.56, 0.76, mid * 0.5 + streak * 0.5) * (0.25 + 0.75 * side) * (1.0 - filmed);
 	c = mix(c, rust, rusted * 0.85 * smoothstep(0.35, 0.75, burnt));
@@ -94,12 +94,13 @@ void fragment() {
 	float heat = 1.0 - smoothstep(heart * 0.08, heart * 0.38, length(p - source_world) + (big - 0.5) * heart * 0.3);
 	float breathe = vnoise(p * 1.3 + vec3(TIME * 0.35, -TIME * 0.5, TIME * 0.27));
 	float temp = clamp(heat * glow * (0.55 + 0.6 * breathe), 0.0, 1.0);
-	float plate = smoothstep(0.6, 0.85, big * 0.5 + fine * 0.3 + breathe * 0.4) * (0.4 + 0.6 * up) * burnt;
+	// (a slow swell of heat across the plates: any sharper, the glow was a coat of orange spots)
+	float plate = smoothstep(0.35, 1.0, big * 0.5 + fine * 0.3 + breathe * 0.4) * (0.4 + 0.6 * up) * burnt;
 	float crack = 1.0 - smoothstep(0.0, 0.016, abs(vnoise(p * 5.3 + 5.0) - 0.5));
 	crack *= smoothstep(0.58, 0.8, mid) * (0.35 + 0.65 * up);
 	vec3 body = mix(vec3(0.45, 0.025, 0.004), vec3(1.0, 0.2, 0.02), smoothstep(0.3, 0.9, temp));
 	vec3 core = mix(vec3(1.0, 0.25, 0.03), vec3(1.0, 0.62, 0.22), smoothstep(0.5, 1.0, temp));
 	float flick = 0.65 + 0.35 * sin(TIME * 3.3 + p.x * 2.1 + p.z * 1.7 + mid * 8.0);
-	EMISSION = body * plate * temp * temp * 0.8 + core * crack * temp * 2.6 * flick;
+	EMISSION = body * plate * temp * temp * 0.4 + core * crack * temp * 2.6 * flick;
 	ALPHA = max(clamp(burnt * 1.15, 0.0, 1.0), smoked * 0.8);
 }
