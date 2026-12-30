@@ -316,3 +316,67 @@ func test_between_two_ticks_is_where_the_engine_would_put_him() -> void:
 	jumper.position = Vector3(30, 0, 0)
 	SoldierBody.ip_capture_all(his)
 	eq(jumper.body.ip_offset(jumper.transform, 0.5), Transform3D.IDENTITY, "no blur across a jump")
+
+
+## The distant men's groups (SoldierDraw.place) take each man's transform as
+## that frame's view_men left it, rather than asking his node again: every
+## man drawn far off stands in his group just where his node and his body's
+## offset put him.
+func test_the_distant_men_are_placed_where_their_frame_left_them() -> void:
+	batch.prepare("rifleman", 0)
+	for pose: Array in batch._warmup:
+		batch._make_pose(pose[0], pose[1], pose[2], pose[3], pose[4])
+	batch._warmup.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 300:
+		var s := _man(i + 1, Vector3(rng.randf_range(-200, 200), rng.randf_range(-2, 6), rng.randf_range(-250, 50)), rng.randf_range(-PI, PI))
+		s.team = 0
+		s.vis_mask = 1
+		field.soldiers.append(s)
+	camera.position = Vector3(0, 40, 80)
+	camera.look_at(Vector3(0, 0, -60))
+	var placed := 0
+	for frame in 20:
+		for s: Soldier in field.soldiers:
+			s.net_pos += Vector3(rng.randf_range(-0.5, 0.5), 0.0, rng.randf_range(-0.5, 0.5))
+			s.net_yaw += rng.randf_range(-0.3, 0.3)
+		batch._view_men(0.03)
+		batch._place_men()
+		# where each group's men should be, in the order the army has them
+		var wanted := {}
+		for s: Soldier in field.soldiers:
+			if not s.visible or not s.view_lod:
+				continue
+			var key := Vector2i(floori(s.position.x / SoldierViewBatch.CELL), floori(s.position.z / SoldierViewBatch.CELL))
+			if not wanted.has(key):
+				wanted[key] = []
+			(wanted[key] as Array).append(s.transform * s.body_offset)
+		var got := {}
+		for g: SoldierViewBatch.DrawGroup in batch.groups.values():
+			if g.count == 0:
+				continue
+			var key := Vector2i(roundi(g.origin.x / SoldierViewBatch.CELL), roundi(g.origin.z / SoldierViewBatch.CELL))
+			if not got.has(key):
+				got[key] = []
+			for i in g.count:
+				var o := i * 12
+				var b := g.buf
+				(got[key] as Array).append(Transform3D(Vector3(b[o], b[o + 4], b[o + 8]), Vector3(b[o + 1], b[o + 5], b[o + 9]),
+					Vector3(b[o + 2], b[o + 6], b[o + 10]), Vector3(b[o + 3], b[o + 7], b[o + 11]) + g.origin))
+		# (squares out of the picture aren't drawn at all: every man who is
+		# must be one of those far off in his square, where his node puts him)
+		for key: Vector2i in got:
+			var want: Array = wanted.get(key, [])
+			for h: Transform3D in got[key]:
+				var best := INF
+				for xf: Transform3D in want:
+					var d := h.origin.distance_to(xf.origin)
+					for axis in 3:
+						d = maxf(d, h.basis[axis].distance_to(xf.basis[axis]))
+					best = minf(best, d)
+				if best > NEAR:
+					check(false, "frame %d: a man drawn at %s is %f off where any node puts him" % [frame, h.origin, best])
+					return
+				placed += 1
+	check(placed > 1000, "enough men drawn far off: %d" % placed)

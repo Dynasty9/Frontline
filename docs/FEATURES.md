@@ -386,6 +386,10 @@ only: a battle with others in it never stops for one player).
   that stand (1000 unless told). They are orders too (`god_end`, `god_supply`), under the same rule.
 - **No fog of war** while it's on: the host sends that player everything (`World.god_peers`), so a squad put down
   behind the enemy's lines doesn't vanish from view, and a held battle sends what changed at once.
+- **The fog of war on its own.** The console's `fog off` lifts it without opening the editor, and `fog on` brings it
+  back (`fog` alone switches). It's an order (`god_fog`) under the same rule: the host sends that player everything
+  (`World.fogless_peers`) and his own view stops hiding and shading what his side can't see (`World.view_team` -1).
+  Nobody's men see or shoot any further for it, and other players keep their own fog of war but are told.
 
 ## The console: finding out why it's slow
 
