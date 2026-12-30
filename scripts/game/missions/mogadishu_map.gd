@@ -39,6 +39,14 @@ const TO_CRASH := [Vector3(-109, 0, 1), Vector3(-78, 0, 0), Vector3(-30, 0, 0), 
 const WAY_OUT := [CRASH, Vector3(MAREHAN, 0, -40), Vector3(MAREHAN, 0, -80), Vector3(124, 0, -80), Vector3(124, 0, NATIONAL), Vector3(176, 0, NATIONAL), Vector3(208, 0, NATIONAL)]
 ## What the militia drag across the streets once the shooting starts: [where, heading].
 const ROADBLOCKS := [[Vector3(-52, 0, 0.6), PI * 0.5], [Vector3(-30.4, 0, -21), 0.0], [Vector3(-2, 0, -40.5), PI * 0.5]]
+## Old tyres heaped at the side of a junction, for setting alight: when the
+## raid begins, across the way to the wreck, and up the street from it at night.
+## (Off the middle of the road: a truck driven through one catches fire.)
+const TYRES := {
+	"raid": [Vector3(-124.6, 0, 71), Vector3(-26.6, 0, 34), Vector3(-75, 0, -36.4)],
+	"junk": [Vector3(-48, 0, 3.6), Vector3(-26.8, 0, -25), Vector3(1, 0, -36.6)],
+	"night": [Vector3(29, 0, -43.4), Vector3(18.6, 0, -35.6)],
+}
 
 ## Buildings that stand where they do for the battle's sake: [where, size,
 ## heading, paint, what it is].
@@ -399,6 +407,9 @@ static func _dress(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void
 			ex = 0.0
 		_put(mg, decor, kind, p, rng.randf() * TAU, ex)
 	_pitches(mg, decor, rng)
+	for heaps: Array in TYRES.values():
+		for p: Vector3 in heaps:
+			_put(mg, decor, "oil_tyres", p, p.x, 0.0)
 	# (thorn and dry weed along the foot of every wall nobody sweeps)
 	for i: int in 7000:
 		var p := Vector3(rng.randf_range(-248.0, 248.0), 0, rng.randf_range(-248.0, 248.0))

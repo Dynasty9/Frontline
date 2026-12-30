@@ -29,6 +29,8 @@ const RUN_UP := 52.0  # (m) how far short of the wreck she's hit
 const PRESS := {"raid": 12, "block": 18, "move": 22, "night": 24, "relief": 22, "free": 14, "out": 16}
 ## What comes, and how often: [squad, share].
 const MOB := [["fighter_cell", 0.56], ["rpg_team", 0.2], ["pkm_team", 0.16], ["technical", 0.08]]
+const TYRE_FIRE := 1.3  # (m) how far across a heap of burning tyres is
+const NO_SPREAD := 2  # Fires.start_patch's generation that lights nothing further on
 const REACHED := 8  # (men) from the block who have to get to the wreck
 const CHARMED := 100000.0  # (hp) an aircraft that came home that day can't be lost here
 const ARMOUR := 1.35  # how much more a man in a ballistic vest takes ...
@@ -94,7 +96,6 @@ func _start_at(d: MissionDirector, part: String) -> void:
 		"night":
 			_dusk = 0.12
 			d.mg._spawn("wreck", MogadishuMap.CRASH, 0.6, -1, {"vk": "mh60l", "size": Defs.VEHICLES["mh60l"].get("size", Vector3(3, 3, 14)), "variant": 1, "wreck_finish": {"team": 0, "seed": 61, "since": 0.0}})
-			d.world.fires.fuel_spill(MogadishuMap.CRASH + Vector3(0, d.world.ground_y(MogadishuMap.CRASH), 0), 1.4)
 			_reached(d)
 		"dawn":
 			for i: int in COLUMN.size():
@@ -244,7 +245,7 @@ func _open(d: MissionDirector) -> void:
 		d.radio("Chalk Four: We're down, but we're a block north of where we should be, and one man's hurt from the rope. Medic's with him.", MogadishuMap.CORNERS[1]))
 	d.after(27.0, func() -> void:
 		d.radio("Little Bird lead: Tyres burning at three, four junctions. That's them calling everybody in.", MogadishuMap.MARKET)
-		_tyres(d, [Vector3(-130, 0, 74), Vector3(-30, 0, 34), Vector3(-78, 0, -42)]))
+		_tyres(d, MogadishuMap.TYRES["raid"]))
 
 
 ## Both of them, upstairs, with a few others who'd only come for the meeting.
@@ -399,15 +400,17 @@ func _barricades(d: MissionDirector) -> void:
 			d.mg._try("barricade", TrenchNet.snap_pos(at + across * (k * 4.4 - 2.6)), float(b[1]), d.foe)
 		if d.ours_in(at, 20.0) == 0:
 			_posted(d, "fighter_cell", at + Defs.flat(MogadishuMap.CRASH - at).normalized() * 6.0, Defs.flat(MogadishuMap.TARGET - at).normalized())
-	_tyres(d, [Vector3(-49, 0, 3), Vector3(-28, 0, -24), Vector3(1, 0, -37)])
+	_tyres(d, MogadishuMap.TYRES["junk"])
 
 
-## Tyres set alight at a junction.
+## Tyres set alight at a junction: a small, fierce fire that burns for minutes
+## under its own black smoke. (Lit outright. Fires.fuel_spill is for grass, and
+## never catches on a road.)
 func _tyres(d: MissionDirector, spots: Array) -> void:
 	if d.world.fires == null:
 		return
 	for p: Vector3 in spots:
-		d.world.fires.fuel_spill(Vector3(p.x, d.world.ground_y(p), p.z), 0.8)
+		d.world.fires.start_patch(p, TYRE_FIRE, d.world.rng.randf_range(150.0, 230.0), NO_SPREAD, 0.9)
 
 
 ## Enough of them are there to hold it. (Those who went ahead while the trucks
@@ -443,6 +446,7 @@ func _after_dark(d: MissionDirector) -> void:
 	if stage != "night":
 		return
 	var crash := MogadishuMap.CRASH
+	_tyres(d, MogadishuMap.TYRES["night"])
 	_new_birds(d)
 	d.world.rules._launch("illum", d.side, crash + Vector3(6, 0, -34), Vector3.RIGHT)
 	for x: float in [-22.0, 18.0]:
