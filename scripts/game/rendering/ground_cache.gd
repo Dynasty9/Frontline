@@ -301,6 +301,7 @@ func step(eye: Vector3, look := Vector3.ZERO, frustum: Array[Plane] = [], ground
 				held += _baked[r].size()
 			print("GROUND CACHE: %d tiles baked, %d held, invalidated all %d, rects %d, step %.3f ms a frame" % [_stats.baked, held, _stats.all, _stats.rects, _stats.usec / 120000.0])
 			var finest := FLOOR * FINEST * maxf(NEAR, _eye_height) * _pixel_angle
+			print("  eye %s look %s planes %s" % [_last_eye, _last_look, _frustum])
 			print("  why_ring param %s, shader has it %s" % [ground_mat.get_shader_parameter("ground_cache_why_ring"), ground_mat.shader.code.contains("ground_cache_why_ring")])
 			for r in RINGS:
 				var seen := 0
@@ -312,6 +313,18 @@ func step(eye: Vector3, look := Vector3.ZERO, frustum: Array[Plane] = [], ground
 							seen += 1
 							if _baked[r].has(t):
 								seen_baked += 1
+				if r == 3:
+					for dx in range(-READY_TILES / 2, READY_TILES / 2):
+						for dz in range(-READY_TILES / 2, READY_TILES / 2):
+							var t := _middle[r] + Vector2i(dx, dz)
+							if not _baked[r].has(t):
+								var ts3 := tile_size(r)
+								var why := []
+								for pl in _frustum:
+									var n := pl.normal
+									var q := Vector3(t.x * ts3 if n.x > 0.0 else t.x * ts3 + ts3, _ground_y - SEEN_SPAN if n.y > 0.0 else _ground_y + SEEN_SPAN, t.y * ts3 if n.z > 0.0 else t.y * ts3 + ts3)
+									why.append("%.1f" % pl.distance_to(q))
+								print("    ring 3 unbaked %s = x %.1f..%.1f z %.1f..%.1f, ground_y %.1f, corner past each plane %s, pending %s" % [t, t.x * ts3, t.x * ts3 + ts3, t.y * ts3, t.y * ts3 + ts3, _ground_y, ", ".join(why), _pending.has(Vector3i(r, t.x, t.y))])
 				print("  ring %d: spacing %.3f m (finest %.3f, still %d) middle %s, held %d, seen %d of them baked %d" % [r, spacing(r), finest, _still, _middle[r], _baked[r].size(), seen, seen_baked])
 			_stats.baked = 0
 			_stats.usec = 0
