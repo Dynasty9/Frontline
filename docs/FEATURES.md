@@ -534,9 +534,10 @@ rockets close the battle.
 The code: `scripts/game/missions/easting_map.gd` (the ground), `easting_mission.gd` (the battle and its autopilot),
 `scripts/game/vehicles/models/vm_gulf.gd` (the vehicles).
 
-**Sandstorm** is a weather of its own, for any battle: a low sun burning through blown sand, the distance closing in a
-few hundred metres past the camera, grains and low sheets of dust streaming downwind (`weather/blowing_sand.gd`). It
-changes only the look.
+**Sandstorm** is a weather of its own, for any battle: a low sun burning through blown sand, the storm glowing on its
+side and dull on the other, the distance closing in a few hundred metres past the camera, grains and low sheets of dust
+streaming downwind (`weather/blowing_sand.gd`), and a trailing plume behind every vehicle. It changes only the look. A
+burning well's smoke is one ribbon along the way the wind takes it, its billows drawn in its shader (`oil_smoke.gdshader`).
 
 ### Holdout, the wave defence
 
