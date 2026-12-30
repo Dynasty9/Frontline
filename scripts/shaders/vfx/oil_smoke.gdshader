@@ -107,10 +107,10 @@ void fragment() {
 	vec3 eye_w = (INV_VIEW_MATRIX * vec4(eye, 0.0)).xyz;
 	toward *= sign(dot(toward, eye_w));
 	float x = clamp(p.x, -1.0, 1.0);
-	vec3 face = normalize(v_side * (x * 0.9 - slope.x * 0.42) + v_along * (-slope.y * 0.42) + toward * (0.35 + sqrt(1.0 - x * x) * 0.6));
+	vec3 face = normalize(v_side * (x * 0.9 - slope.x * 0.26) + v_along * (-slope.y * 0.26) + toward * (0.35 + sqrt(1.0 - x * x) * 0.6));
 	float lit = clamp(dot(face, sun_dir) * 0.65 + 0.35, 0.0, 1.0);
 	float crease = smoothstep(0.3, 0.75, n);
-	vec3 soot = mix(vec3(0.03, 0.028, 0.026), vec3(0.095, 0.086, 0.075), smoothstep(0.05, 0.8, age));
+	vec3 soot = mix(vec3(0.02, 0.019, 0.018), vec3(0.05, 0.046, 0.041), smoothstep(0.05, 0.8, age));
 	vec3 col = soot * (sun_col * sun_energy * lit * lit * 2.2 + amb_col * amb_energy * (0.75 + 0.7 * face.y)) * mix(mix(0.2, 0.6, age), 1.25, crease);
 	// the fire under it shows in the creases where it leaves the flame
 	col += vec3(1.0, 0.3, 0.05) * fire * exp(-age * 38.0) * (0.25 + 1.1 * (1.0 - crease));

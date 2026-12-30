@@ -432,7 +432,7 @@ func _wave(d: MissionDirector, units: Array, call_text: String) -> void:
 func _finish(d: MissionDirector) -> void:
 	_give_up(d.world.soldiers.filter(func(s: Soldier) -> bool: return s.team == d.foe and Defs.flat(s.position - _hold_at).length() < 170.0))
 	# back west over everything that's burning, into the last of the light
-	scene(d, [{"at": _hold_at, "secs": 8.6, "up": 3.0, "fov": 44.0, "path": "0,8,-6,20,-3,1.25;8.6,-46,10,58,-10,1.62"}])
+	scene(d, [{"at": _hold_at, "secs": 8.6, "up": 3.0, "fov": 44.0, "path": "0,2,-34,24,-5,1.3;8.6,-46,-22,58,-10,1.62"}])
 	d.radio("PSYOP team: Loudspeakers are up. They're coming out of the holes with their hands in the air. There are hundreds of them.", _hold_at)
 	var mine := (tanks + scouts).filter(func(v: Variant) -> bool: return _live(v)).size()
 	var all := tanks.size() + scouts.size()
@@ -507,7 +507,7 @@ func _first_volley(d: MissionDirector) -> void:
 		first.hp = first.max_hp
 		if _driven(d) == null:
 			scene(d, [{"on": first.eid, "secs": 10.0, "up": 1.9, "fov": 44.0, "path": "0,-3,0,14,-4,1.1;2.8,-3,0,12,-5,1.3;6.0,-9,3,24,-10,1.5;10.0,-20,6,44,-17,1.72"}])
-		d.after(2.6, func() -> void:
+		d.after(1.7, func() -> void:
 			if _live(first):
 				first.hp = 0.0
 				first.knockout.destroyed())

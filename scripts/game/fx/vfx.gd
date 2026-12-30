@@ -346,7 +346,7 @@ func _shader_mat(code: String) -> ShaderMaterial:
 ## are far darker than the light the ground gets, hence more of both.)
 const SMOKE_SUN := {"night": 1.2, "rain_night": 1.2}
 const SMOKE_SKY := {"night": 1.8, "rain_night": 1.8}
-const FIRE_LIGHT := {"night": 2.6, "rain_night": 2.6, "dusk": 1.5, "rain_dusk": 1.8, "dawn": 1.5, "rain": 1.5, "overcast": 1.5, "snow": 1.5, "sandstorm": 0.45}
+const FIRE_LIGHT := {"night": 2.6, "rain_night": 2.6, "dusk": 1.5, "rain_dusk": 1.8, "dawn": 1.5, "rain": 1.5, "overcast": 1.5, "snow": 1.5, "sandstorm": 0.45, "sand_dusk": 0.7}
 ## (in blown sand everything pale takes the air's colour: left as grey as
 ## elsewhere, a hit tank's smoke looked blue and pasted on)
 const SMOKE_GREY := {"sandstorm": 0.25, "sand_dusk": 0.4}

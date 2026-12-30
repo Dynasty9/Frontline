@@ -295,6 +295,10 @@ void fragment() {
 	float flame = max(burning * smoothstep(mix(0.1, 0.02, fire), mix(0.35, 0.22, fire), film.r - film.b), white);
 	if (flame > 0.004) {
 		vec3 burn = fire > 0.5 ? film.rgb * vec3(1.0, 0.86, 0.6) * mix(1.6, 2.0, smoothstep(0.3, 0.95, film.g)) : flame_color(film.rgb, uv, age * rate);
+		// (the first moments were filmed burnt out to white, with a pale rim:
+		// a fireball is never brighter than yellow at its heart, orange outside)
+		float young = fire * (1.0 - smoothstep(7.0, 15.0, age * rate));
+		burn *= mix(vec3(1.0), mix(vec3(0.95, 0.36, 0.07), vec3(1.25, 0.82, 0.38), smoothstep(0.72, 0.98, min(film.r, film.g))), young);
 		if (licked > 0.0) {
 			// (the licks darken and brighten the film's own fire. Laid over it
 			// in a colour of their own, they showed an edge where they began)
