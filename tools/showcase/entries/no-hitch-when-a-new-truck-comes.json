@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/no-hitch-when-a-new-truck-comes.md",
+  "summary": "VehicleCloth._tilt_meshes hands back to the main thread (Mats.breathe) between rows and widths, so the first truck of each canvas lie no longer overruns its build slice by 10-20 ms.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A speed-up nobody can see: a frame's hitch doesn't show in a clip, and the trucks look exactly as before. The before and after step timings are in the pull request.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
