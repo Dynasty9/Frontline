@@ -23,12 +23,22 @@ const RESTS := [[0.545, 0.1278, 0.0649], [-0.12, 0.104, 0.079]]
 ## of the grip), how far off, and how far round to the front of it (rad).
 const LOOKS := {
 	"": [Vector3(0.0, 0.09, -0.2), 1.02, 0.0],
-	"sight": [Vector3(0.0, 0.18, -0.12), 0.72, 0.42],
-	"muzzle": [Vector3(0.0, 0.11, -0.63), 0.66, -0.42],
-	"grip": [Vector3(0.0, 0.05, -0.34), 0.74, -0.2],
-	"magazine": [Vector3(0.0, 0.03, -0.14), 0.80, 0.12],
-	"rail": [Vector3(0.0, 0.12, -0.42), 0.66, -0.5],
+	"sight": [Vector3(0.0, 0.17, -0.12), 0.84, 0.36],
+	"muzzle": [Vector3(0.0, 0.11, -0.60), 0.76, -0.42],
+	"grip": [Vector3(0.0, 0.05, -0.33), 0.84, -0.2],
+	"magazine": [Vector3(0.0, 0.03, -0.16), 0.92, 0.12],
+	"rail": [Vector3(0.0, 0.11, -0.42), 0.76, -0.5],
 }
+## What of the room each light falls on: he and his rifle are lit apart from
+## it, he so his face is seen and the rifle no brighter than it is in the field.
+const ROOM := 1
+const ARMS := 2
+const HIM := 4
+## How he stands: the end of a captured stretch, his arms down and his weight
+## on one leg. Which part of it (s), and how much of it he drifts through.
+const STANCE := "mixamo_activities__Arm_Stretching"
+const STANCE_AT := 6.0
+const STANCE_DRIFT := 0.12
 
 var world: World  # the battle he's going to (his character is lent its clips by it)
 var team := 0
@@ -41,6 +51,7 @@ var _at := Transform3D.IDENTITY
 var _focus := 1.0
 var _clock := 0.0
 var _armour := ""
+var _points: Dictionary[String, Vector3] = {}  # the middle of what's in each slot, on the rifle
 var _lamp: SpotLight3D
 static var _mats: Dictionary[String, StandardMaterial3D] = {}
 
@@ -78,11 +89,36 @@ func _process(dt: float) -> void:
 	# (a man leaning over a bench is never quite still)
 	var sway := Vector3(sin(_clock * 0.6) * 0.004, sin(_clock * 0.83) * 0.003, 0.0)
 	camera.transform = _at.translated_local(sway)
-	var far := camera.position.distance_to(MAN + Vector3.UP * 1.2 if _look == "man" else RIFLE)
+	var far := camera.position.distance_to(MAN + Vector3.UP * 1.4 if _look == "man" else RIFLE)
 	_focus = lerpf(_focus, far, k)
 	(camera.attributes as CameraAttributesPractical).dof_blur_far_distance = _focus + (0.7 if _look == "man" else 0.3)
 	if man != null:
+		_stand_easy(dt)
+
+
+## Him standing by with nothing in his hands (his rifle is on the bench), his
+## face to whoever's looking.
+func _stand_easy(dt: float) -> void:
+	var it := man.skinned
+	if it == null or it.native_clips == null or not it.native_clips.has_animation(STANCE):
 		man.pose(dt, Soldier.Life.ALIVE, Soldier.Post.STAND, Soldier.Act.IDLE_LOOK, 0.0, false, false)
+		return
+	it._activity_clock = STANCE_AT + sin(_clock * 0.5) * STANCE_DRIFT - dt
+	it.pose_activity(dt, STANCE)
+	it.weapon.hide()
+	# (his neck takes some of the turn and his head the rest, never further
+	# round than a man looks)
+	var to := camera.global_position + Vector3(sin(_clock * 0.37) * 0.10, sin(_clock * 0.29) * 0.03, 0.0)
+	for turn: Array in [["Neck", 0.4], ["Head", 1.0]]:
+		var head := it.joint("Head")
+		var face := head.basis.z.normalized()
+		var want := (to - head.origin).normalized()
+		var about := face.cross(want)
+		if about.length() < 0.001:
+			return
+		var by := minf(face.angle_to(want) * float(turn[1]), 0.6)
+		var j := it.joint(turn[0])
+		it.set_world(int(it.bones[turn[0]]), Transform3D(Basis(about.normalized(), by) * j.basis, j.origin))
 
 
 ## Turns the camera to `slot` of Loadout.SLOTS ("": the whole rifle).
@@ -94,8 +130,9 @@ func _aim_for(slot: String) -> Transform3D:
 	var to: Vector3
 	var from: Vector3
 	if slot == "man":
-		to = MAN + Vector3(-0.42, 1.12, 0.0)
-		from = to + Vector3(-0.85, 0.22, 3.05)
+		# (from past the bench, so his rifle isn't across the picture)
+		to = MAN + Vector3(0.02, 1.24, 0.0)
+		from = to + Vector3(-0.62, 0.20, 2.05)
 	else:
 		var look: Array = LOOKS.get(slot, LOOKS[""])
 		to = to_local_rifle(look[0])
@@ -119,7 +156,7 @@ static func _rifle_at() -> Transform3D:
 
 ## Where `slot` is on the picture (in the camera's pixels), for the line drawn to it.
 func point_of(slot: String) -> Vector2:
-	var p := MAN + Vector3(0.0, 1.3 if slot == "armour" else 1.02, 0.0) if Loadout.GEAR.has(slot) else to_local_rifle((LOOKS[slot] as Array)[0])
+	var p := MAN + Vector3(-0.06, 1.34 if slot == "armour" else 1.06, 0.14) if Loadout.GEAR.has(slot) else to_local_rifle(_points.get(slot, (LOOKS[slot] as Array)[0]))
 	return camera.unproject_position(p)
 
 
@@ -142,12 +179,29 @@ func show_rifle(side: int, kit: PackedInt32Array) -> void:
 		else:
 			SoldierModel.m4(rifle, steel, Color(0.40, 0.33, 0.23), false)
 		return
-	ViewmodelRifle.add(rifle, name_of, Loadout.pick_id(key, kit, "magazine"))
+	var parts := ViewmodelRifle.add(rifle, name_of, Loadout.pick_id(key, kit, "magazine"))
+	_points.clear()
+	var ak := key == "ak"
+	_points["muzzle"] = (ViewmodelRifle.AKM_MUZZLE if ak else ViewmodelRifle.M4_MUZZLE) + Vector3(0.0, 0.0, 0.022)
+	if parts.has("magazine"):
+		_points["magazine"] = (parts.magazine as MeshInstance3D).get_aabb().get_center()
 	for fitting: Array in ViewmodelRifle.fittings(key, kit):
-		ViewmodelRifle.fit(rifle, name_of, fitting[1])
+		var hung := ViewmodelRifle.fit(rifle, name_of, fitting[1])
+		if hung != null:
+			_points[fitting[0]] = hung.get_aabb().get_center()
 	var through: Dictionary = (ViewmodelRifle.AKM_SIGHTS if key == "ak" else ViewmodelRifle.M4_SIGHTS)[Loadout.pick_id(key, kit, "sight")]
+	# (where he looks through it, not the middle of it: a side mount reaches down
+	# the receiver, and iron sights are a forearm apart)
+	_points["sight"] = Vector3(0.0, float(through.eye) - 0.004, through.at)
 	if through.has("glass"):
 		ViewmodelRifle.glass(rifle, Vector3(0.0, through.eye, through.at), (through.glass as Vector2) * 2.04, through.get("round", false))
+	_lit_as(rifle, ARMS)
+
+
+## `on` and all that's in it, lit as `what` (ROOM, ARMS or HIM).
+static func _lit_as(on: Node, what: int) -> void:
+	for it: Node in on.find_children("*", "VisualInstance3D", true, false):
+		(it as VisualInstance3D).layers = what
 
 
 ## The two forked rests on the bench that hold up a rifle of `side`'s.
@@ -181,11 +235,12 @@ func show_man(side: int, kit: PackedInt32Array) -> void:
 	man.armour = armour.trim_suffix(str(side))
 	man.host_world = world
 	man.position = MAN
-	man.rotation.y = PI + 0.15  # (facing whoever's looking, a little toward the bench)
+	man.rotation.y = PI - 0.12  # (facing whoever's looking, a little toward the bench)
 	add_child(man)  # (first: he only wears the animated character in a world)
 	man.build("commander" if side == 0 else "r_commander", side, 7)
+	_lit_as(man, HIM)
 	for i in 6:
-		man.pose(0.3, Soldier.Life.ALIVE, Soldier.Post.STAND, Soldier.Act.IDLE_LOOK, 0.0, false, false)
+		_stand_easy(0.3)
 
 
 # --- the room -----------------------------------------------------------------
@@ -200,7 +255,7 @@ func _air() -> void:
 	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.62, 0.66, 0.72)
-	env.ambient_light_energy = 0.30
+	env.ambient_light_energy = 0.42
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.5
@@ -296,11 +351,22 @@ func _wall_with_window(mid: Vector3, turn: float, long: float, at: Array, m: Mat
 		_box(Vector3(x - 0.55 - from, HIGH + 0.3, 0.1), m, Vector3((from + x - 0.55) * 0.5, HIGH * 0.5, 0), Vector3.ZERO, wall, 0.0)
 		_box(Vector3(1.1, 1.05, 0.1), m, Vector3(x, 0.375, 0), Vector3.ZERO, wall, 0.0)
 		_box(Vector3(1.1, 0.7, 0.1), m, Vector3(x, 2.4, 0), Vector3.ZERO, wall, 0.0)
-		# (the day outside, too bright to see anything of)
+		# (the day outside: a strip of the sky's own photograph, trees and all,
+		# a different one behind each window)
 		var day := StandardMaterial3D.new()
 		day.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		day.albedo_color = Color(0.80, 0.92, 1.06)
-		_box(Vector3(1.1, 1.15, 0.02), day, Vector3(x, 1.475, -0.05), Vector3.ZERO, wall, 0.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		day.albedo_texture = load("res://assets/sky/kloofendal_partly_cloudy_2k.hdr")
+		day.albedo_color = Color(0.62, 0.66, 0.70)
+		day.uv1_scale = Vector3(0.13, 0.24, 1.0)
+		day.uv1_offset = Vector3(0.36 + x * 0.11, 0.31, 0.0)
+		var pane := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1.1, 1.15)
+		pane.mesh = quad
+		pane.material_override = day
+		pane.position = Vector3(x, 1.475, -0.04)
+		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wall.add_child(pane)
 		for bar: Array in [[Vector3(1.18, 0.07, 0.13), Vector3(x, 0.9, 0.01)], [Vector3(1.18, 0.07, 0.13), Vector3(x, 2.05, 0.01)], [Vector3(0.07, 1.2, 0.13), Vector3(x - 0.555, 1.475, 0.01)],
 				[Vector3(0.07, 1.2, 0.13), Vector3(x + 0.555, 1.475, 0.01)], [Vector3(0.035, 1.12, 0.05), Vector3(x, 1.475, 0.0)], [Vector3(1.08, 0.035, 0.05), Vector3(x, 1.5, 0.0)]]:
 			_box(bar[0], frame, bar[1], Vector3.ZERO, wall)
@@ -330,15 +396,41 @@ func _bench() -> void:
 		mi.material_override = brass
 		mi.position = BENCH + Vector3(0.50 + (i % 3) * 0.018 + (i / 3) * 0.004, 0.028, 0.16 + (i / 3) * 0.019)
 		add_child(mi)
-	var card := _made_of("", Color(0.42, 0.34, 0.22), 1.0, 0.0, 0.9)
-	_box(Vector3(0.13, 0.06, 0.085), card, BENCH + Vector3(0.72, 0.03, 0.02), Vector3(0, 0.3, 0))
-	_box(Vector3(0.13, 0.06, 0.085), card, BENCH + Vector3(0.71, 0.09, 0.015), Vector3(0, 0.14, 0))
+	_carton(BENCH + Vector3(0.72, 0.0, 0.02), 0.3)
+	_carton(BENCH + Vector3(0.71, 0.062, 0.015), 0.14)
 	_tube(BENCH + Vector3(-0.70, 0.0, -0.10), BENCH + Vector3(-0.70, 0.13, -0.10), 0.034, _made_of("", Color(0.12, 0.20, 0.13), 1.0, 0.4, 0.4))
 	_tube(BENCH + Vector3(-0.70, 0.13, -0.10), BENCH + Vector3(-0.70, 0.17, -0.10), 0.009, steel)
 	_tube(BENCH + Vector3(-0.60, 0.014, 0.19), BENCH + Vector3(-0.50, 0.014, 0.22), 0.012, _made_of("", Color(0.45, 0.08, 0.05), 1.0, 0.0, 0.4))
 	_tube(BENCH + Vector3(-0.50, 0.014, 0.22), BENCH + Vector3(-0.39, 0.014, 0.253), 0.0032, _made_of("", Color(0.6, 0.6, 0.6), 1.0, 1.0, 0.25))
 	_can(BENCH + Vector3(-0.93, 0.0, -0.14), 0.25)
 	_can(BENCH + Vector3(0.96, 0.0, -0.16), -0.2)
+
+
+## A card box of rounds: a flap a hair proud of it, taped shut, its label on
+## the side toward the bench.
+func _carton(at: Vector3, turn: float) -> void:
+	var box := Node3D.new()
+	box.position = at
+	box.rotation.y = turn
+	add_child(box)
+	var card := _made_of("tent_canvas", Color(0.50, 0.38, 0.25), 0.9, 0.0, 0.95)
+	_box(Vector3(0.13, 0.058, 0.085), card, Vector3(0, 0.029, 0), Vector3.ZERO, box, 0.0015)
+	_box(Vector3(0.131, 0.0022, 0.043), card, Vector3(0, 0.0591, 0.0215), Vector3.ZERO, box, 0.0006)
+	var tape := _made_of("", Color(0.34, 0.25, 0.13), 1.0, 0.0, 0.35)
+	_box(Vector3(0.1316, 0.0005, 0.020), tape, Vector3(0, 0.0604, 0.0), Vector3.ZERO, box, 0.0)
+	for x: float in [-0.0653, 0.0653]:
+		_box(Vector3(0.0005, 0.022, 0.020), tape, Vector3(x, 0.049, 0.0), Vector3.ZERO, box, 0.0)
+	_box(Vector3(0.088, 0.036, 0.0005), _made_of("", Color(0.66, 0.62, 0.52), 1.0, 0.0, 0.9), Vector3(-0.004, 0.030, 0.0428), Vector3.ZERO, box, 0.0)
+	var told := Label3D.new()
+	told.text = "CARTRIDGES\nBALL   30 RDS"
+	told.font = UiKit.cond(700, 1)
+	told.font_size = 48
+	told.pixel_size = 0.00021
+	told.outline_size = 0
+	told.modulate = Color(0.08, 0.08, 0.07)
+	told.shaded = true
+	told.position = Vector3(-0.004, 0.030, 0.0434)
+	box.add_child(told)
 
 
 ## A steel ammunition box.
@@ -453,29 +545,28 @@ func _lights() -> void:
 	_lamp.shadow_enabled = true
 	_lamp.shadow_bias = 0.02
 	add_child(_lamp)
-	# the day through the windows, low and cool, along the rifle's side and his face
-	for beam: Array in [[Vector3(-2.7, 1.7, 0.9), Vector3(0.0, 1.2, 0.05), 11.0, 32.0], [Vector3(-2.7, 1.8, -1.75), MAN + Vector3.UP * 1.2, 9.0, 34.0]]:
+	# the day through the windows, low and cool, along the rifle's side and
+	# round the edge of him; an open door behind whoever's looking, the near
+	# side of everything; and the bench's light thrown up on his face
+	for beam: Array in [
+			[Vector3(-2.7, 1.7, 0.9), Vector3(0.0, 1.2, 0.05), Color(0.74, 0.86, 1.0), 11.0, 32.0, ROOM | HIM],
+			[Vector3(-2.7, 1.7, 0.9), Vector3(0.0, 1.2, 0.05), Color(0.74, 0.86, 1.0), 4.2, 32.0, ARMS],
+			[Vector3(-0.4, 2.3, -3.9), MAN + Vector3.UP * 1.45, Color(0.76, 0.88, 1.0), 10.0, 24.0, HIM],
+			[Vector3(2.4, 2.2, -3.0), MAN + Vector3.UP * 1.4, Color(0.80, 0.90, 1.0), 4.5, 26.0, HIM],
+			[Vector3(1.5, 2.1, 4.2), Vector3(0.1, 1.15, -0.4), Color(0.92, 0.95, 1.0), 6.0, 40.0, ROOM],
+			[Vector3(1.5, 2.1, 4.2), Vector3(0.1, 1.15, -0.4), Color(0.92, 0.95, 1.0), 2.4, 40.0, ARMS],
+			[Vector3(0.25, 1.95, 0.7), MAN + Vector3.UP * 1.45, Color(1.0, 0.88, 0.74), 3.2, 30.0, HIM]]:
 		var day := SpotLight3D.new()
-		day.light_color = Color(0.74, 0.86, 1.0)
-		day.light_energy = beam[2]
+		day.light_color = beam[2]
+		day.light_energy = beam[3]
 		day.light_size = 0.5
-		day.spot_range = 8.0
-		day.spot_angle = beam[3]
-		day.spot_angle_attenuation = 0.7
+		day.spot_range = 9.0
+		day.spot_angle = beam[4]
+		day.spot_angle_attenuation = 0.6
+		day.light_cull_mask = beam[5]
 		day.shadow_enabled = true
 		add_child(day)
 		day.look_at_from_position(beam[0], beam[1])
-	# an open door behind whoever's looking: the near side of everything
-	var door := SpotLight3D.new()
-	door.light_color = Color(0.92, 0.95, 1.0)
-	door.light_energy = 6.0
-	door.light_size = 0.7
-	door.spot_range = 9.0
-	door.spot_angle = 40.0
-	door.spot_angle_attenuation = 0.5
-	door.shadow_enabled = true
-	add_child(door)
-	door.look_at_from_position(Vector3(1.5, 2.1, 4.2), Vector3(0.1, 1.15, -0.4))
 	# (what the walls throw back)
 	for fill: Array in [[Vector3(-1.2, 1.9, 2.4), Color(0.8, 0.88, 1.0), 0.55], [Vector3(1.6, 1.8, -3.4), Color(1.0, 0.85, 0.66), 0.5]]:
 		var o := OmniLight3D.new()

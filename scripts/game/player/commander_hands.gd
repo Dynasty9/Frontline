@@ -524,6 +524,11 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		var dip := smoothstep(0.0, 0.18, reload) * (1.0 - smoothstep(0.76, 0.93, reload))
 		at += reload_dip[0] * dip
 		rot += reload_dip[1] * dip
+		# (while his other hand is down at his pouches the rifle isn't held
+		# still for it: tipped up to see into the well, and settling back)
+		var seek := smoothstep(0.22, 0.38, reload) * (1.0 - smoothstep(0.44, 0.62, reload))
+		at += Vector3(-0.006, 0.014, 0.012) * seek
+		rot += Vector3(0.07, 0.035, 0.11) * seek
 	_change_magazine(reload)
 	at = at.lerp(LOWERED[0], lowered)
 	rot = rot.lerp(LOWERED[1], lowered)

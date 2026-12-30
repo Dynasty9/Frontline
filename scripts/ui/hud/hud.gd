@@ -931,7 +931,7 @@ func _update_calm(rdt: float) -> void:
 	var hidden := bool(Settings.get_v("hud_hide"))
 	# everything up: as the battle opens, on the tactical map, behind a dialog
 	var all_up := _reveal_t < REVEAL_HOLD or tactical or log_panel.visible or menu_panel.visible \
-		or help_panel.visible or (settings_panel != null and settings_panel.visible) or over_panel.visible or (stats_panel != null and stats_panel.visible) or (manual != null and manual.visible) or (barracks != null and barracks.visible)
+		or help_panel.visible or (settings_panel != null and settings_panel.visible) or over_panel.visible or (stats_panel != null and stats_panel.visible) or (manual != null and manual.visible) or (barracks != null and barracks.open_now())
 	var mm_top := minimap_panel.global_position.y
 	var obj_bottom := objectives.global_position.y + objectives.need_h + 8.0
 	var card_top := card_panel.global_position.y - 10.0 if card_panel.visible else vs.y * 0.62

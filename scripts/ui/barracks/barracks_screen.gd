@@ -21,6 +21,7 @@ const GAP := 10.0
 const SIDE_W := 320.0
 const LEAST_W := 1360.0  # the page is laid out at least this wide
 const FADE := 0.22  # s, in from black
+const OUT := 0.16  # s to black as he leaves, and as long again to the battle
 
 var hud: Hud
 var world: World
@@ -43,6 +44,7 @@ var _shown_bars := PackedFloat32Array()
 var _jump: Button
 var _walk: Button
 var _t := 0.0
+var _leaving := -1.0  # s since he left (under 0: he hasn't)
 var _drew_battle := true
 
 
@@ -53,6 +55,7 @@ static func create(on: Hud) -> BarracksScreen:
 	b.world = on.world
 	b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b.hide()
+	b.z_index = 20  # (over what a mission's told and pointed out by: HudCoach)
 	on.add_child(b)
 	return b
 
@@ -132,6 +135,10 @@ func open(at: Vector3) -> void:
 	kit = Loadout.saved(team)
 	over = at
 	_t = 0.0
+	_leaving = -1.0
+	modulate.a = 1.0
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_page.show()
 	if room == null:
 		room = BarracksRoom.new()
 		room.world = world
@@ -149,17 +156,38 @@ func open(at: Vector3) -> void:
 	Sfx.ui("ui_whoosh", -8.0)
 
 
+## Out of it: down to black, and the battle up out of the black. It's drawn
+## and played again from the moment he leaves.
 func close() -> void:
-	if not visible:
+	if not open_now():
 		return
-	hide()
-	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	get_viewport().disable_3d = not _drew_battle
+	_leaving = 0.0
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Sfx.ui("click")
 
 
+## Is he in it? (Not once he's left, though the black may still be lifting.)
+func open_now() -> bool:
+	return visible and _leaving < 0.0
+
+
+func _leave(dt: float) -> void:
+	var was := _leaving
+	_leaving += minf(dt, 0.05)  # (the battle's first frame back can be a long one: not all of it black)
+	_stage.modulate.a = clampf(1.0 - _leaving / OUT, 0.0, 1.0)
+	_page.modulate.a = _stage.modulate.a
+	if was < OUT and _leaving >= OUT:
+		_page.hide()
+		_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		get_viewport().disable_3d = not _drew_battle
+	elif _leaving >= OUT:
+		modulate.a = clampf(2.0 - _leaving / OUT, 0.0, 1.0)
+		if modulate.a <= 0.0:
+			hide()
+
+
 func _exit_tree() -> void:
-	if visible and get_viewport() != null:
+	if visible and get_viewport() != null and _leaving < OUT:
 		get_viewport().disable_3d = not _drew_battle
 
 
@@ -228,6 +256,8 @@ func wait() -> float:
 
 
 func go_in(walking: bool) -> void:
+	if not open_now():
+		return
 	if wait() > 0.0:
 		Sfx.ui("ui_tick")
 		return
@@ -237,10 +267,12 @@ func go_in(walking: bool) -> void:
 		order["from"] = by.eid
 	world.send_cmd(order)
 	close()
+	if by != null:
+		Sfx.ui("door", -6.0)
 
 
 func _input(ev: InputEvent) -> void:
-	if not visible or not ev is InputEventKey:
+	if not open_now() or not ev is InputEventKey:
 		return
 	# (none of them is an order to the battle behind)
 	get_viewport().set_input_as_handled()
@@ -270,8 +302,12 @@ func _input(ev: InputEvent) -> void:
 func _process(dt: float) -> void:
 	if not visible:
 		return
+	if _leaving >= 0.0:
+		_leave(dt)
+		return
 	_t += dt
 	_stage.modulate.a = clampf(_t / FADE, 0.0, 1.0)
+	_page.modulate.a = 1.0
 	var trench := not HudTrench.state(world).is_empty()
 	var way := not trench and door() != null
 	if _walk.visible != way or _t <= dt * 1.5:
@@ -301,7 +337,8 @@ func _lay_out() -> void:
 	_page.scale = Vector2.ONE * fit
 	_page.size = size / fit
 	var tall := _rows.size() * ROW.y + 12.0
-	var top := clampf((_page.size.y - tall) * 0.5 - 10.0, 110.0, 260.0)
+	# (clear of the choices at the foot and what's written over them)
+	var top := maxf(110.0, minf((_page.size.y - tall) * 0.5 - 10.0, _page.size.y - 44.0 - TILE.y - 66.0 - tall))
 	for i in _rows.size():
 		_rows[i].position = Vector2(LEFT - 12.0, top + i * ROW.y + (12.0 if i >= Loadout.RIFLE_SLOTS else 0.0))
 	var side := _page.size.x - SIDE_W - LEFT
@@ -327,8 +364,8 @@ func _draw_marks() -> void:
 	var right := _page.size.x - LEFT - SIDE_W - 24.0
 	_wash(Rect2(0, 0, left, _page.size.y), Color(ink, 0.86), Color(ink, 0.66), true)
 	_wash(Rect2(left, 0, 230.0, _page.size.y), Color(ink, 0.66), Color(ink, 0.0), true)
-	_wash(Rect2(right - 170.0, 0, 170.0, _page.size.y), Color(ink, 0.0), Color(ink, 0.76), true)
-	_wash(Rect2(right, 0, _page.size.x - right, _page.size.y), Color(ink, 0.76), Color(ink, 0.86), true)
+	_wash(Rect2(right - 170.0, 0, 170.0, _page.size.y), Color(ink, 0.0), Color(ink, 0.84), true)
+	_wash(Rect2(right, 0, _page.size.x - right, _page.size.y), Color(ink, 0.84), Color(ink, 0.90), true)
 	_wash(Rect2(0, _page.size.y * 0.70, _page.size.x, _page.size.y * 0.30), Color(ink, 0.0), Color(ink, 0.82), false)
 	_wash(Rect2(0, 0, _page.size.x, 120.0), Color(ink, 0.62), Color(ink, 0.0), false)
 	UiKit.text_f(_marks, UiKit.cond(700, 3), Vector2(LEFT, 88.0), "BARRACKS", 26, UiKit.TEXT)

@@ -192,7 +192,7 @@ func controls() -> Array:
 		["fighting", [["foot_fire", "fire"], ["foot_aim", "aim down the sights"], ["foot_reload", "reload"],
 			["foot_grenade", "grenade"], ["foot_melee", "rifle butt"]]],
 		["the rest", [["foot_mark", "mark for your side (an enemy: spotted)"], ["foot_use", "get in a vehicle"], ["foot_view", "first / third person"], ["foot_map", "back to the map"],
-			["help", "this card"], ["@W A S D", "under the canopy: steer it"]]],
+			["foot_light", "torch on or off (with one on the rifle)"], ["help", "this card"], ["@W A S D", "under the canopy: steer it"]]],
 	]
 
 
@@ -507,6 +507,8 @@ func _draw_keys(ci: CanvasItem, at: Vector2, shown: float) -> void:
 	elif shown > 0.0:
 		keys = [["foot_aim", "aim"], ["foot_crouch", "crouch"], ["foot_prone", "prone"], ["foot_grenade", "grenade"], ["foot_mark", "mark"],
 			["foot_view", "view"], ["foot_map", "map"], ["help", "controls"]]
+		if cv.hands != null and cv.hands.lamp != null:
+			keys.insert(5, ["foot_light", "torch"])
 	if not CommanderBody.in_air(cv.s) and not HudTrench.state(cv.world).is_empty():
 		keys.push_front(["foot_supply", "supply %d" % HudTrench.supply(cv.world)])
 		shown = 1.0
