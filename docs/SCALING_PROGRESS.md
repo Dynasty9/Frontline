@@ -5788,6 +5788,44 @@ over 900 frames: the overlay's symbols 1,592, groups 552, labels 522, speech
 495, men on screen 467 (`hud_overlay.gd`, changed by an open pull request), the
 HUD 511 (`hud.gd`, likewise), the order of battle 485, the ground's shade under
 the men 423, the camera 295, the atmosphere 274.
+## The shade under men laid out from their rows (30 December 2026)
+
+Every frame the shade on the ground under men and vehicles
+(`UnitShade._place_capsules`) went over the men near the camera in script to
+lay out each one's capsule: whether he's still there and shown, where he
+stands, his posture and life, his turn when he lies down, and the cells his
+shade reaches, several trips into the engine a man, till the shaders' 128
+were placed. In a 500-man fight that is every frame, as men keep moving. The
+men's capsules now come from their rows in one native call a run of men
+(`SoldierBody.shade_capsules`), each checked against the man gathered (his
+instance) and taken in the precision the script took them; the vehicles' are
+still laid out in script, between the men's runs in the same order, so the
+same ones go without when there are more than the shaders hold. Test:
+`unit_shade.gd` (`test_the_men_capsules_from_their_rows_are_the_scripts`:
+300 men of every posture and life, shown or not, some gone since the
+gathering, round and past the grid's edges and past what the shaders hold:
+every capsule and box the script's, to the bit, in order).
+
+Main and this in turn, three rounds (2-core cloud VM, 8 GB, Godot 4.8, native
+extension built with the installed stable cargo and the same library for
+both, dummy renderer under a virtual display, 1920x1080, Low,
+`--scenario=stress --units=500 --stress-mode=combat --seed=3 --preset=low
+--perf-at=5 --perf-ticks=900`), the shade's own time (`unit_shade`), ms over
+900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| unit_shade | 530.4, 484.1, 505.7 | 414.8, 436.4, 395.5 |
+
+Lower in all three: about 0.1 ms a frame less with 500 men (18% of the
+shade's time). Main-thread script time only, on the stand-in renderer: no GPU
+time or frame rate measured.
+
+Where the shade's time went on main (temporary timers, one run, ms over 900
+frames, the timers' own cost included): placing the capsules 215, laying out
+the cells 84, filling them 55, gathering the men near the camera (every
+quarter second) 122, sending the arrays 27. The layout and fill, and the
+gathering's walk over every man, are what is left.
 
 
 
