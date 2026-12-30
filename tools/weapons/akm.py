@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hard_surface as hs
 from mathutils import Matrix
-from hard_surface import box, circle, cut, front, joined, rod, rounded, side, soften, turned
+from hard_surface import box, circle, cut, front, joined, rod, rounded, side, soften, text, turned
 
 B = 0.088  # the bore
 SIGHT = B + 0.050  # the line over the notch and the post
@@ -56,6 +56,16 @@ def receiver():
             ob = turned("pin", [(0.0163, 0), (0.0163, 0.0026), (0.0170, 0.0026), (0.0173, 0.0021), (0.0173, 0.0010), (0.0168, 0)], "steel", x=f, y=y, sides=18, along="x")
             if s < 0:
                 flip(ob)
+    # the rail for a night sight on its left, dovetailed and riveted on, and what the works stamped there
+    rail = side("side_rail", [(-0.0440, B - 0.0300), (-0.0440, B - 0.0150), (0.0360, B - 0.0150), (0.0400, B - 0.0190), (0.0400, B - 0.0300)], 0.0030, "steel", x=-0.0180)
+    cut(rail, box("rail_slot", (-0.0190, -0.0020, B - 0.0225), (0.0030, 0.0500, 0.0044), "steel", bevel=0.0008))
+    soften(rail, 0.0007, 2, 35)
+    side("rail_lip", [(-0.0440, B - 0.0185), (-0.0440, B - 0.0138), (0.0350, B - 0.0138), (0.0380, B - 0.0185)], 0.0020, "steel", x=-0.0200, bevel=0.0005)
+    for f, y in ((-0.0380, B - 0.0225), (0.0310, B - 0.0225), (-0.0020, B - 0.0275)):
+        flip(turned("rail_rivet", [(0.0190, 0), (0.0190, 0.0028), (0.0200, 0.0024), (0.0204, 0.0012), (0.0205, 0)], "steel", x=f, y=y, sides=18, along="x"))
+    text("1974", (-0.01655, 0.1500, B - 0.0110), 0.0050, -1)
+    text("KP 4817", (-0.01655, 0.1500, B - 0.0185), 0.0050, -1)
+    text("7.62x39", (-0.01655, 0.0900, B - 0.0110), 0.0036, -1)
     # the dust cover: rolled sheet, ribbed across, cut away on the right for the bolt
     r = 0.0166
     arc = [(r, B + 0.0020)] + [(r * math.cos(a), B + 0.0095 + 0.0175 * math.sin(a)) for a in (math.pi * i / 16 for i in range(17))] + [(-r, B + 0.0020)]
@@ -116,7 +126,7 @@ def barrel():
     for s in (-1, 1):
         ear = side("ear", [(0.5560, B + 0.0310), (0.5740, B + 0.0310), (0.5725, B + 0.0540), (0.5690, B + 0.0610), (0.5610, B + 0.0610), (0.5575, B + 0.0540)], 0.0028, "steel", x=s * 0.0108, bevel=0.0008)
         ear.data.transform(Matrix.Translation((0, 0, B + 0.031)) @ Matrix.Rotation(math.radians(s * 6), 4, "Y") @ Matrix.Translation((0, 0, -B - 0.031)))
-    rod("post", (0, POST, B + 0.0300), (0, POST, SIGHT), 0.0014, "steel", sides=16, chamfer=0.0002)
+    rod("post", (0, POST, B + 0.0300), (0, POST, SIGHT), 0.0012, "steel", sides=16, chamfer=0.0002)
     rod("post_foot", (0, POST, B + 0.0300), (0, POST, B + 0.0385), 0.0033, "steel", sides=16, chamfer=0.0005)
     side("lug", [(0.5480, B - 0.0100), (0.5750, B - 0.0100), (0.5740, B - 0.0250), (0.5480, B - 0.0230)], 0.0115, "steel", bevel=0.0012)
     rod("cleaning_rod", (0, 0.3900, B - 0.0180), (0, 0.6060, B - 0.0180), 0.0027, "steel", sides=14, chamfer=0.0006)
@@ -130,8 +140,8 @@ def rear_sight():
         side("sight_wall", [(0.1620, B + 0.0270), (0.2120, B + 0.0310), (0.2110, B + 0.0400), (0.2040, B + 0.0410), (0.1720, B + 0.0330)], 0.0030, "steel", x=s * 0.0098, bevel=0.0007)
     # (it drops toward the target from the notch, so from behind only its near edge is seen)
     side("leaf", [(REAR - 0.0010, SIGHT - 0.0110), (REAR + 0.0010, SIGHT - 0.0085), (0.2090, B + 0.0390), (0.2090, B + 0.0358), (REAR + 0.0010, SIGHT - 0.0120)], 0.0135, "steel", bevel=0.0004)
-    plate = front("notch_plate", [(-0.0090, SIGHT - 0.0125), (0.0090, SIGHT - 0.0125), (0.0090, SIGHT - 0.0008), (0.0082, SIGHT + 0.0002), (-0.0082, SIGHT + 0.0002), (-0.0090, SIGHT - 0.0008)], REAR - 0.0030, REAR, "steel")
-    cut(plate, front("notch", [*circle(0, SIGHT - 0.0014, 0.0016, 12, math.pi, math.pi), (0.0017, SIGHT + 0.01), (-0.0017, SIGHT + 0.01)], REAR - 0.01, REAR + 0.01, "steel"))
+    plate = front("notch_plate", [(-0.0076, SIGHT - 0.0125), (0.0076, SIGHT - 0.0125), (0.0076, SIGHT - 0.0010), (0.0068, SIGHT), (-0.0068, SIGHT), (-0.0076, SIGHT - 0.0010)], REAR - 0.0030, REAR, "steel")
+    cut(plate, front("notch", [*circle(0, SIGHT - 0.0024, 0.0025, 14, math.pi, math.pi), (0.0027, SIGHT + 0.01), (-0.0027, SIGHT + 0.01)], REAR - 0.01, REAR + 0.01, "steel"))
     soften(plate, 0.0003, 2, 40)
     box("slide", (0, 0.1890, SIGHT - 0.0098), (0.0190, 0.0075, 0.0062), "steel", bevel=0.0011)
     for s in (-1, 1):
