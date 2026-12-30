@@ -3,7 +3,7 @@ extends RefCounted
 ## The commander's own arms for the first-person view, taken from the infantry
 ## character every man on foot wears: his sleeves, gloves and fingers posed
 ## round the grip and the handguard as the character holds its rifle to aim.
-## The rifle in them is ViewmodelRifle's (or ViewmodelAkm's).
+## The rifle in them is ViewmodelRifle's.
 ##
 ## The character is posed once, in the aiming idle, and its skin worked out
 ## on the processor (bone by bone, as the graphics card would each frame), and

@@ -7,7 +7,6 @@ Its measures are the real rifle's; the origin is the knuckle of the trigger hand
 grip, the bore `B` above it, as FirstPersonArms has the character hold his carbine.
 """
 
-import argparse
 import math
 import os
 import sys
@@ -334,25 +333,5 @@ def magazine():
         turned("round_ball", [(0.1460, 0.00284), (0.1490, 0.00284), (0.1530, 0.0023), (0.1570, 0.0012), (0.1588, 0)], "copper", part="magazine", x=x, y=yy, sides=20)
 
 
-def main():
-    args = argparse.ArgumentParser()
-    args.add_argument("out")
-    args.add_argument("--size", type=int, default=4096)
-    args.add_argument("--samples", type=int, default=8)
-    args.add_argument("--no-bake", action="store_true")
-    a = args.parse_args()
-    hs.reset()
-    for build in (upper, lower, handle, stock, fore_end, sights, magazine):
-        build()
-        print(build.__name__, sum(len(p.vertices) - 2 for ob in hs.made for p in ob.data.polygons), flush=True)
-    os.makedirs(a.out, exist_ok=True)
-    if a.no_bake:
-        # (kept as separate shapes, to look at in Blender)
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.abspath(a.out), "m4.blend"))
-        return
-    parts = hs.bake(hs.made, FINISHES, a.size, a.samples, 5 if a.size > 2048 else 3, a.out, "m4")
-    hs.write(parts, os.path.join(a.out, "m4.glb"))
-
-
 if __name__ == "__main__":
-    main()
+    hs.run("m4", (upper, lower, handle, stock, fore_end, sights, magazine), FINISHES)

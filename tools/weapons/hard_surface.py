@@ -5,7 +5,9 @@ bore, y up. Blender's axes are (x, f, y), which its glTF writer turns into the g
 (x, y, -f): the muzzle to -z, as CommanderHands holds a rifle.
 """
 
+import argparse
 import math
+import os
 
 import bpy  # (first: it brings the other two with it)
 import bmesh  # isort: skip
@@ -309,6 +311,16 @@ def _finish(name, spec):
     dirt = op("MULTIPLY", ramp(near.outputs["AO"], 0.85, 0.35), ramp(noise(120.0), 0.3, 0.6, 0.35, 1.0))
     base = tuple(spec["colour"])
     tone = mix(ramp(noise(28.0), 0.3, 0.7), tuple(c * 0.82 for c in base), tuple(min(c * 1.16, 1.0) for c in base))
+    if "lamina" in spec:
+        # (birch ply on edge: thin glued layers running along it, the grain finer still, all under old varnish)
+        split = n.new("ShaderNodeSeparateXYZ")
+        link(at.outputs["Object"], split.inputs[0])
+        bend = op("MULTIPLY", op("SUBTRACT", noise(9.0, 2.0, (1.0, 0.35, 1.0)), 0.5), 0.010)
+        layer = op("FRACT", op("MULTIPLY", op("ADD", split.outputs["Z"], bend), 1.0 / spec["lamina"]), 0.0)
+        dark = ramp(op("ABSOLUTE", op("SUBTRACT", layer, 0.5), 0.0), 0.12, 0.42)
+        grain_ = ramp(noise(420.0, 4.0, (1.0, 0.035, 1.0)), 0.32, 0.68)
+        tone = mix(op("MULTIPLY", dark, 0.55), tone, tuple(spec["glue"]))
+        tone = mix(op("MULTIPLY", grain_, 0.45), tone, tuple(c * 0.42 for c in base))
     colour = mix(worn, tone, tuple(spec["worn"]))
     colour = mix(op("MULTIPLY", dirt, spec.get("dirt", 0.55)), colour, (0.05, 0.042, 0.032) if spec.get("dusty", True) else (0.01, 0.01, 0.01))
     metal = op("MULTIPLY", op("ADD", spec["metal"], op("MULTIPLY", worn, spec["bare"] - spec["metal"])), op("SUBTRACT", 1.0, op("MULTIPLY", dirt, 0.8)))
@@ -343,8 +355,6 @@ def _finish(name, spec):
 def bake(objects, finishes, size, samples, margin, folder, name):
     """Unwraps the shapes together, joins them into the parts that move and bakes their colour,
     surface (AO, roughness, metal) and normals. Gives the parts."""
-    import os
-
     built = {k: _finish(k, v) for k, v in finishes.items()}
     for ob in objects:
         ob.data.materials.clear()
@@ -437,3 +447,23 @@ def write(objects, path):
     for ob in objects:
         ob.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_materials="NONE", export_tangents=True, export_yup=True)
+
+
+def run(name, builders, finishes):
+    """The command line of a rifle's own script: builds it, bakes it and writes it out as `name`."""
+    args = argparse.ArgumentParser()
+    args.add_argument("out")
+    args.add_argument("--size", type=int, default=4096)
+    args.add_argument("--samples", type=int, default=8)
+    args.add_argument("--no-bake", action="store_true", help="only the shapes, as a .blend to look at")
+    a = args.parse_args()
+    reset()
+    for build in builders:
+        build()
+        print(build.__name__, sum(len(p.vertices) - 2 for ob in made for p in ob.data.polygons), flush=True)
+    os.makedirs(a.out, exist_ok=True)
+    if a.no_bake:
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.abspath(a.out), name + ".blend"))
+        return
+    parts = bake(made, finishes, a.size, a.samples, 5 if a.size > 2048 else 3, a.out, name)
+    write(parts, os.path.join(a.out, name + ".glb"))

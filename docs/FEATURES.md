@@ -3744,14 +3744,14 @@ paratroopers', `paradrop.gd`).
   it up and rolls it over while his other hand takes the magazine out, fetches the next, drives it home and slaps the
   bolt catch (`CommanderHands.CHANGE`). The hands are the infantry character's own (`FirstPersonArms`): posed once in its aiming idle,
   skinned on the processor and cut down to the forearms, gloves and fingers, a still mesh in his uniform's
-  camouflage round the textured carbine every rifleman carries, whose holographic sight lights its ring and dot
-  when aimed. The rebels' commander holds a detailed AKM (`ViewmodelAkm`: stamped receiver, laminated wood,
-  gas tube, slant brake, curved ribbed magazine) and aims over its iron sights. Without the infantry pack (the
+  camouflage round a rifle modelled for this view alone (`ViewmodelRifle`, from `tools/weapons`): the M4, whose
+  holographic sight lights its ring and dot when aimed and whose bolt stays back on an empty magazine, or the
+  rebels' AKM, aimed over its iron sights, whose bolt he draws himself after one (`CommanderHands.RACK`). Without the infantry pack (the
   browser build) the simple rifle and hands stand in, the M4's ACOG aiming as the scope's eyepiece at 0.27 of
   the field. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
   bobs and rolls a little with his stride, and his own shots are shown and heard at once on his computer ahead of the
   host's word on what they hit: a flash of burning gas (`assets/vfx/gun`), a different one each round and smaller when aimed, the empty case
-  thrown out of the port (`ViewmodelCarbine`: turned brass in the cartridge's own shape, and the M4's charging handle), a thread of smoke after a burst, and the shot in layers (`Sfx.own_shot`: one of three
+  thrown out of the port (`ViewmodelCarbine`: turned brass in the cartridge's own shape), a thread of smoke after a burst, and the shot in layers (`Sfx.own_shot`: one of three
   takes, the action working, the echo rolling off once he stops, the rest of the battle ducked under it). The red dot
   stays on the line of his eye while the rifle jumps round it (`CommanderHud._draw_reflex`). Over his right shoulder is the other view (V);
   aiming brings it in close. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the

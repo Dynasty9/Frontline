@@ -307,6 +307,7 @@ static func view_assets() -> PackedStringArray:
 			if path not in paths:
 				paths.append(path)
 		paths.append_array(ViewmodelRifle.files("m4"))
+		paths.append_array(ViewmodelRifle.files("akm"))
 	return paths
 
 
@@ -787,6 +788,7 @@ func _build_view_base() -> void:
 	Pictures.hold()
 	if not InfantryAssets.gameplay_model.is_empty():
 		ViewmodelRifle.hold("m4")
+		ViewmodelRifle.hold("akm")
 	atmo = Atmosphere.new()
 	atmo.name = "Atmosphere"
 	add_child(atmo)

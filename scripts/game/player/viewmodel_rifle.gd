@@ -8,7 +8,7 @@ extends RefCounted
 ## In the frame the hands hold a rifle in (CommanderHands): forward -z, the
 ## origin the trigger hand's knuckle on the grip. The parts that move are
 ## nodes of their own: the bolt behind the open port, the trigger, the
-## charging handle and the magazine.
+## magazine, and the M4's charging handle (the AKM's is part of its bolt).
 
 const FOLDER := "res://assets/arms/first_person/%s/%s"
 const PARTS: Array[String] = ["body", "bolt", "trigger", "handle", "magazine"]
@@ -19,6 +19,12 @@ const M4_SIGHT := Vector3(0.0, 0.2068, -0.118)
 const M4_MUZZLE := Vector3(0.0, 0.137, -0.6185)
 const M4_PORT := Vector3(0.022, 0.138, -0.115)
 const M4_TRIGGER := Vector3(0.0, 0.093, -0.061)
+## The AKM: the line over the notch of its rear sight and the tip of its front
+## post, then the same places.
+const AKM_SIGHT := Vector3(0.0, 0.138, -0.175)
+const AKM_MUZZLE := Vector3(0.0, 0.088, -0.655)
+const AKM_PORT := Vector3(0.022, 0.096, -0.095)
+const AKM_TRIGGER := Vector3(0.0, 0.034, -0.021)
 ## How far the bolt runs back with each round, and the trigger's pull.
 const BOLT_BACK := 0.058
 const TRIGGER_PULL := 0.24
@@ -40,7 +46,8 @@ static func files(rifle: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	if has(rifle):
 		for part in PARTS:
-			out.append(FOLDER % [rifle, part + ".res"])
+			if ResourceLoader.exists(FOLDER % [rifle, part + ".res"]):
+				out.append(FOLDER % [rifle, part + ".res"])
 		for picture: String in ["colour.jpg", "normal.jpg", "surface.jpg"]:
 			out.append(FOLDER % [rifle, picture])
 	return out
@@ -57,6 +64,8 @@ static func hold(rifle: String) -> void:
 static func add(gun: Node3D, rifle: String) -> Dictionary[String, Node3D]:
 	var out: Dictionary[String, Node3D] = {}
 	for part in PARTS:
+		if not ResourceLoader.exists(FOLDER % [rifle, part + ".res"]):
+			continue
 		var mi := MeshInstance3D.new()
 		mi.name = part.to_pascal_case()
 		mi.mesh = load(FOLDER % [rifle, part + ".res"])
