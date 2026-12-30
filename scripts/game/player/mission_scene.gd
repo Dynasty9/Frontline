@@ -75,6 +75,9 @@ func _spot() -> void:
 	_at = _shots[0].get("at", world.cam.focus_pos)
 	_saved = PilotView.take_camera(world)
 	playing = true
+	if world.fog:
+		world.fog.set_filmed(true)
+	_cut()
 
 
 func _process(scaled: float) -> void:
@@ -91,11 +94,24 @@ func _process(scaled: float) -> void:
 			_i += 1
 			if _i >= _shots.size():
 				_finish()
+			else:
+				_cut()
 		if playing:
 			_place()
 	_art.visible = playing or _dark > 0.0 or _seated()
 	if _art.visible:
 		_art.queue_redraw()
+
+
+## The view jumps to somewhere else. What is carried over from one frame to the
+## next belongs to the last shot: its light would hang in the air of the new one
+## for half a second. And smoke nobody was looking at has stood still
+## meanwhile, so a fire minutes old would begin smoking as the shot does.
+func _cut() -> void:
+	if world.atmo:
+		world.atmo.cut()
+	if world.fx and world.fx.vfx:
+		world.fx.vfx.fire_views.catch_up()
 
 
 func _seated() -> bool:
@@ -131,6 +147,9 @@ func _place() -> void:
 func _finish() -> void:
 	playing = false
 	_dark = CUT
+	if world.fog:
+		world.fog.set_filmed(false)
+	_cut()
 	PilotView.give_camera_back(world, _saved)
 	var focus: Variant = world.mission_info.get("focus")
 	if focus is Vector3 and _seat != 0:

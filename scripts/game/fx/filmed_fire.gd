@@ -18,6 +18,13 @@ var strength := 1.0:
 	set(k):
 		strength = k
 		(material_override as ShaderMaterial).set_shader_parameter(&"strength", k)
+## How far it has taken hold, 0 to 1: fuel run out on the ground catches here
+## and there and grows, it doesn't stand there in full flame at once.
+var caught := 1.0:
+	set(k):
+		if k != caught:
+			caught = k
+			(material_override as ShaderMaterial).set_shader_parameter(&"caught", k)
 ## The box it fills (half extents).
 var emission_box_extents := Vector3.ONE:
 	set(ext):

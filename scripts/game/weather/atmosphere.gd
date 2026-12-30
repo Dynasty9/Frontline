@@ -42,8 +42,8 @@ const MOODS := {
 	# sand, so that everything standing on the desert throws a long soft shadow,
 	# and the desert itself gone a few hundred metres out in a wall of the same
 	# colour as the sky
-	"sandstorm": {"elev": 13.0, "azim": -43.0, "sun": Color(1.0, 0.85, 0.66), "energy": 3.0, "zenith": Color(0.33, 0.3, 0.255),
-		"horizon": Color(0.54, 0.475, 0.385), "fog": Color(0.45, 0.395, 0.32), "fog_d": 0.0052, "ambient": 0.62, "soft": 1.6, "clouds": 0.0, "exposure": 1.05},
+	"sandstorm": {"elev": 13.0, "azim": -43.0, "sun": Color(1.0, 0.85, 0.66), "energy": 3.0, "zenith": Color(0.42, 0.375, 0.31),
+		"horizon": Color(0.63, 0.55, 0.44), "fog": Color(0.53, 0.46, 0.365), "fog_d": 0.0052, "ambient": 0.62, "soft": 1.6, "clouds": 0.0, "exposure": 1.05},
 	# the same storm as the sun goes down in it: the light the red of a dying
 	# fire and nearly level, the sky over it going dark, and what's burning on
 	# the field soon brighter than the day
@@ -1191,7 +1191,7 @@ const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "rain_dusk": 0.0, "rain_night":
 ## on the other (and the wet roads, mirroring the sky, showed the split as a
 ## bright film beside black puddles). At dusk a little of the sunset's side
 ## still shows through.
-const SUN_GLOW := {"rain_night": 0.0, "rain_dusk": 0.5, "sandstorm": 0.6, "sand_dusk": 0.6}
+const SUN_GLOW := {"rain_night": 0.0, "rain_dusk": 0.5, "sandstorm": 0.4, "sand_dusk": 0.6}
 ## The sunlight's mirror highlight with no disc to mirror: none. Even a tenth of
 ## it was still a white-hot spot on wet glass (the engine hardly widens a
 ## highlight for a broad light, and a near-mirror's peak runs to thousands);
@@ -1304,6 +1304,15 @@ func apply_mood(m: String) -> void:
 		passes.cine.reset_adaptation = true  # a new light: the eye starts afresh
 	if light_probes:
 		light_probes.relight()
+
+
+## The view has jumped (a cut in a mission's film): the air's light and the
+## eye's adaptation start afresh, not from what the last shot looked at.
+func cut() -> void:
+	env.volumetric_fog_temporal_reprojection_enabled = false
+	_fresh_air = 3
+	if passes.cine:
+		passes.cine.reset_adaptation = true
 
 
 func apply_settings() -> void:
@@ -2149,6 +2158,10 @@ func _view_process(_dt: float) -> void:
 	if _sand:
 		_sand.follow(world.cam.cam, world.cam.focus_pos)
 	_apply_haze(world.cam.dist)
+	if _fresh_air > 0:
+		_fresh_air -= 1
+		if _fresh_air == 0:
+			env.volumetric_fog_temporal_reprojection_enabled = true
 	var real_dt := _dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016
 	_rain_fx_tick(real_dt)
 	_fit_shadows()
@@ -2180,6 +2193,7 @@ func _view_process(_dt: float) -> void:
 
 ## The sun's shadow reach for each Shadow quality (as apply_settings sets it).
 const SHADOW_REACH := [0.0, 140.0, 800.0, 1200.0]
+var _fresh_air := 0  # frames still to draw before the air is smoothed over time again (cut)
 var _fit_far := -1.0  # the reach the adaptive fit last set (-1: not fitted)
 var _fit_person := false  # and whether that was for someone's own eyes
 
@@ -2469,7 +2483,7 @@ const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0, "sandstorm": 0.75, "sand_
 ## lit one side of the murk a cold blue and left the other black. Blown sand
 ## throws it forward hard: the storm glows on the sun's side and is dull on the
 ## other, which is what tells where the light comes from.
-const FOG_SCATTER := {"rain_night": 0.0, "rain_dusk": 0.04, "sandstorm": 0.1, "sand_dusk": 0.09}
+const FOG_SCATTER := {"rain_night": 0.0, "rain_dusk": 0.04, "sandstorm": 0.05, "sand_dusk": 0.09}
 const FOG_SCATTER_K := 0.12
 
 

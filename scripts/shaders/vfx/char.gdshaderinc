@@ -32,5 +32,7 @@ void fragment() {
 	SPECULAR = 0.08;
 	float flick = 0.55 + 0.45 * sin(TIME * 3.7 + wp.x * 2.3 + wp.z * 1.7 + a.g * 9.0);
 	EMISSION = vec3(1.0, 0.3, 0.04) * glow * (crack * 3.0 + 0.05) * flick * cover;
-	ALPHA = cover;
+	// (soot settles over all of it long before the paint burns off: bright
+	// paint left between the blotches looked like a leopard's coat)
+	ALPHA = max(cover, smoothstep(0.0, 0.5, amount) * (0.68 + 0.24 * a.b));
 }

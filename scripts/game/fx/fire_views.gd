@@ -74,7 +74,9 @@ func _fire_flames(h: Node3D, ext: Vector3, smoke_kind: int, area: float, aabb: A
 		h.add_child(film)
 	else:
 		h.add_child(Vfx.part(_flame_puffs(ext, fuel, area, aabb)))
-	if ground:
+	# (spilt fuel has no grass to throw up: its flecks hung before a burning
+	# tank like scraps of paper)
+	if ground and not fuel:
 		h.add_child(Vfx.part(_grass_flecks(ext, aabb)))
 	else:
 		h.add_child(Vfx.part(_sparks(ext, area, aabb)))
@@ -433,6 +435,22 @@ func _tick_brands(dt: float) -> void:
 
 
 var _timed: Array = []  # [holder, t, fire_secs, smoke_secs]
+
+
+## How far (s) a fire's smoke is run on when the view cuts to it: a puff's life.
+const CATCH_UP := 9.0
+
+
+## Runs every burning thing's smoke on to where it would be by now. Particles
+## out of view are not moved, so a view that jumps to a wreck long alight found
+## flames with no smoke, and then a first few puffs climbing off on their own.
+func catch_up() -> void:
+	for b: Variant in burners:
+		if not is_instance_valid(b):
+			continue
+		var s := (b as Node3D).get_node_or_null(^"Smoke") as GPUParticles3D
+		if s and s.emitting and s.is_visible_in_tree():
+			s.request_particles_process(CATCH_UP)
 
 
 ## Burns for `fire_s` seconds, then smoulders for `smoke_s` more and frees itself.

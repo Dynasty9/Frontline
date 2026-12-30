@@ -259,6 +259,9 @@ void fragment() {
 	}
 	if (alpha < 0.004) discard;
 	vec3 facing = vec3(shape.rg * 2.0 - 1.0, 0.0);
+	// (its outline, a texel or two thin, faces neither way: taken as lit from
+	// the side it was a bright thread drawn round black smoke)
+	facing.xy *= smoothstep(0.35, 0.95, film.a);
 	facing.z = sqrt(max(1.0 - dot(facing.xy, facing.xy), 0.02));
 	// (light goes on through a cloud: its far side is dim, never black, and
 	// its thin edges glow with a sun behind them)
@@ -290,7 +293,7 @@ void fragment() {
 	// (a fireball's hottest parts were filmed near white, with no orange to
 	// know them by. Taken for flame only at their very brightest, they had a
 	// dark line round them, like a map's contours)
-	white = max(white, licked * smoothstep(0.3, 0.6, min(film.r, film.g)));
+	white = max(white, licked * smoothstep(0.3, 0.6, min(film.r, film.g)) * smoothstep(0.3, 0.8, film.a));
 	float burning = max(fire, flash * (1.0 - smoothstep(14.0, 22.0, age * rate)));
 	float flame = max(burning * smoothstep(mix(0.1, 0.02, fire), mix(0.35, 0.22, fire), film.r - film.b), white);
 	if (flame > 0.004) {
@@ -298,7 +301,7 @@ void fragment() {
 		// (the first moments were filmed burnt out to white, with a pale rim:
 		// a fireball is never brighter than yellow at its heart, orange outside)
 		float young = fire * (1.0 - smoothstep(7.0, 15.0, age * rate));
-		burn *= mix(vec3(1.0), mix(vec3(0.95, 0.36, 0.07), vec3(1.25, 0.82, 0.38), smoothstep(0.72, 0.98, min(film.r, film.g))), young);
+		burn *= mix(vec3(1.0), mix(vec3(0.75, 0.26, 0.045), vec3(0.85, 0.5, 0.17), smoothstep(0.72, 0.98, min(film.r, film.g))), young);
 		if (licked > 0.0) {
 			// (the licks darken and brighten the film's own fire. Laid over it
 			// in a colour of their own, they showed an edge where they began)

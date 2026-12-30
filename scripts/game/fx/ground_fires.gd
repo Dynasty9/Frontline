@@ -22,6 +22,7 @@ const SPILL_FUEL := 0.78
 const EMBER_LIFE := 75.0
 ## How brightly fresh embers glow (the decal's emission energy).
 const EMBER_GLOW := 1.5
+const CATCH := 2.5  # how long spilt fuel takes to be alight all over (s)
 
 ## The effects these fires are part of: their nodes are its children, and
 ## its fires, materials and particle helpers make them.
@@ -145,6 +146,7 @@ func _ground_fire_flames(h: Node3D, r: float, fuel: float, oily: bool) -> void:
 	if fl is FilmedFire:
 		h.set_meta(&"pool", true)  # (spilt fuel burns all over at once)
 		(fl as FilmedFire).pool(r * 0.8)
+		(fl as FilmedFire).caught = 0.0
 		return
 	Vfx.pm_set(fl, &"emission_shape", ParticleProcessMaterial.EMISSION_SHAPE_RING)
 	Vfx.pm_set(fl, &"emission_ring_axis", Vector3.UP)
@@ -210,6 +212,9 @@ func _ground_fire_smoke(h: Node3D, r: float, fuel: float, oily: bool) -> void:
 		# not a scatter of small black balls round it)
 		sm.set(&"amount", maxi(8, int(int(sm.get(&"amount")) * 0.45)))
 		sm.set_meta(&"amount", sm.get(&"amount"))
+		# (and gone while they still hang together: further up, so few of them
+		# drifted off one by one, a string of black balls across the sky)
+		sm.set(&"lifetime", 3.6)
 		Vfx.pm_set(sm, &"scale_curve", vfx._curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
 	else:
 		# (small where it leaves the grass, opening out into a broad drifting
@@ -325,7 +330,9 @@ func tick(dt: float, clock: float) -> void:
 			bm.set_shader_parameter(&"heat", 1.0 - smoothstep(0.75, 1.0, u) * 0.7)
 		# the same flames to the metre of front as it lengthens
 		var heat := 1.0 if int(gf[4]) == 0 else 0.4
-		if not gfl is FilmedFire:
+		if gfl is FilmedFire:
+			(gfl as FilmedFire).caught = minf(1.0, float(gf[1]) / CATCH)
+		else:
 			Vfx.set_ratio(gfl, clampf((0.25 + 0.75 * heat) * maxf(0.7, Settings.fx_mult()) * ring / r, 0.05, 1.0))
 		# (the band the ragged front wanders through, BURN_SHADER)
 		Vfx.pm_set(gfl, &"emission_ring_radius", ring * 1.15)
