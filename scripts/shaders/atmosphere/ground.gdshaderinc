@@ -108,6 +108,16 @@ vec3 ground_cache_sharp_read(sampler2DArray tex, vec3 uv) {
 	return max(c / w, vec3(0.0));
 }
 
+// (measuring, FL_GROUND_CACHE_WHY=ring: the first unready ring's colour,
+// 0 black, 1 blue, 2 cyan, 3 green, 4 orange, 5 magenta, 6 white, 7 pink;
+// 0.6 as bright when only the tap ends failed, and a third as bright when the
+// rings ran out rather than the next being too coarse)
+vec3 ground_cache_why_paint(int ring, float how, bool ran_out) {
+	vec3 pal[8] = vec3[8](vec3(0.0), vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 1.0), vec3(0.0, 1.0, 0.0), vec3(1.0, 0.5, 0.0), vec3(1.0, 0.0, 1.0), vec3(1.0), vec3(1.0, 0.5, 0.6));
+	vec3 c = pal[clamp(ring, 0, 7)] * how;
+	return ran_out ? c * 0.333 : c;
+}
+
 bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out float ao, out vec3 n, out float rough, out float spec, out float pud, out float damp, out float wet_k, out float ring_on, out float grey) {
 	col = vec3(0.0); ao = 1.0; n = vec3(0.0, 1.0, 0.0); rough = 1.0; spec = 0.5; pud = 0.0; damp = 0.0; wet_k = 0.0; ring_on = 0.0; grey = 0.0;
 	if (dist < ground_cache_near) {
@@ -149,7 +159,7 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 			if (unready) {
 #ifdef GROUND_CACHE_WHY
 				if (ground_cache_why_ring) {
-					GROUND_CACHE_NOT(float(why_ring) / 8.0, why_how, why_n / 8.0)
+					GROUND_CACHE_NOT(ground_cache_why_paint(why_ring, why_how, false).r, ground_cache_why_paint(why_ring, why_how, false).g, ground_cache_why_paint(why_ring, why_how, false).b)
 				}
 #endif
 				GROUND_CACHE_NOT(1.0, 1.0, 0.0)
@@ -176,7 +186,7 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 #ifdef GROUND_CACHE_WHY
 			if (why_ring < 0) {
 				why_ring = i;
-				why_how = corners_ready < 0.5 ? 1.0 : 0.5;
+				why_how = corners_ready < 0.5 ? 1.0 : 0.6;
 			}
 			why_n += 1.0;
 #endif
@@ -231,7 +241,7 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 	if (unready) {
 #ifdef GROUND_CACHE_WHY
 		if (ground_cache_why_ring) {
-			GROUND_CACHE_NOT(float(why_ring) / 8.0, why_how, 0.5 + why_n / 16.0)
+			GROUND_CACHE_NOT(ground_cache_why_paint(why_ring, why_how, true).r, ground_cache_why_paint(why_ring, why_how, true).g, ground_cache_why_paint(why_ring, why_how, true).b)
 		}
 #endif
 		GROUND_CACHE_NOT(1.0, 1.0, 0.0)
