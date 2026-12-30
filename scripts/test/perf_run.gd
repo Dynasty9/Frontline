@@ -30,6 +30,8 @@ var _physics: Array[float] = []
 var _render_cpu: Array[float] = []
 var _render_gpu: Array[float] = []
 var _process_ms: Array[float] = []
+var _trace_on := OS.has_environment("FL_PERF_FRAMES")
+var _trace: PackedStringArray = []
 var _anatomy: Node = null  # frame_anatomy.gd: the frame split by the engine's phases
 
 
@@ -494,7 +496,32 @@ func _sample_frame() -> void:
 			_render_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
 			_process_ms.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 			_physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+		if _trace_on:
+			_trace_frame((frame_now - _frame_us) / 1000.0)
 	_frame_us = frame_now
+
+
+## FL_PERF_FRAMES=file: every measured frame on a line of its own (CSV), to
+## find what a slow one has in common with the next: when, how long, the
+## renderer's times (those of a frame or two before: the graphics card
+## answers late), what was drawn, where from, and what was built by then.
+func _trace_frame(ms: float) -> void:
+	var viewport := main.get_viewport().get_viewport_rid()
+	var cam := main.get_viewport().get_camera_3d()
+	var at := cam.global_position if cam else Vector3.ZERO
+	# (by name: GroundCache itself isn't in the browser's build)
+	var stats: Dictionary = world.atmo.ground_cache.get(&"_stats") if world.atmo.ground_cache else {}
+	var grass: Grass = world.atmo.grass
+	_trace.append("%d,%.2f,%.2f,%.2f,%d,%d,%.1f,%.1f,%.1f,%d,%d" % [Time.get_ticks_msec() - _t0, ms,
+		RenderingServer.viewport_get_measured_render_time_gpu(viewport), RenderingServer.viewport_get_measured_render_time_cpu(viewport),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+		at.x, at.y, at.z, grass._built.size() if grass else 0, int(stats.get("baked", 0))])
+
+
+func _write_trace() -> void:
+	var f := FileAccess.open(OS.get_environment("FL_PERF_FRAMES"), FileAccess.WRITE)
+	if f:
+		f.store_string("t_ms,frame_ms,gpu_ms,render_cpu_ms,draws,prims,cam_x,cam_y,cam_z,grass_chunks,tiles_baked\n" + "\n".join(_trace) + "\n")
 
 
 ## The measured stretch begins: every counter cleared, the world and the
@@ -544,6 +571,8 @@ func _report() -> void:
 	for s: Variant in world.soldiers:
 		if s.life != s.Life.DEAD:
 			alive += 1
+	if _trace_on:
+		_write_trace()
 	print("PERF fps=%.1f server_tick_ms=%.2f entities=%d soldiers_alive=%d total_soldiers=%d vehicles=%d" % [fps, world.tick_ms, world.entities.size(), alive, world.soldiers.size(), world.vehicles.size()])
 	print("PERF systems_ms=", JSON.stringify(world.prof))
 	print("PERF nested_total_ms=", JSON.stringify(world.measured_details))
