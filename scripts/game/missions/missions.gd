@@ -91,6 +91,7 @@ static var OPS := {
 	"ambush": AmbushMission,
 	"kingpin": KingpinMission,
 	"easting": EastingMission,
+	"mogadishu": MogadishuMission,
 }
 
 var op: MissionScript  # the operation being played (null for the tutorial and the wave defence)

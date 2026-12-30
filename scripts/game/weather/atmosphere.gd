@@ -1465,7 +1465,8 @@ func _debug_gpu() -> void:
 
 
 ## A mission's own light (its info's "light": [the mood it turns to, the
-## world times it starts and ends turning]): the afternoon going while the
+## world times it starts and ends turning, and the mood it turns from if that
+## isn't the one the battle began in]): the afternoon going while the
 ## battle is fought, however long Time passes would have taken over it. Every
 ## player's game works it out from the same three figures. True if it has the
 ## light.
@@ -1479,7 +1480,7 @@ func _story_light() -> bool:
 		return true
 	_clock_on = true
 	_clock_step = step
-	_apply_light(TimeOfDay.between(_clock_start, String(fall[0]), step / STORY_STEPS))
+	_apply_light(TimeOfDay.between(String(fall[3]) if fall.size() > 3 else _clock_start, String(fall[0]), step / STORY_STEPS))
 	if _sand:
 		_sand.shade(_d.fog)
 	return true
