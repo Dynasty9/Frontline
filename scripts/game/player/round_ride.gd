@@ -16,6 +16,7 @@ const WITH_MISSILE := Vector3(-3.6, 1.0, 1.7)  # (further out: its motor's smoke
 const SHORT := 15.0  # it pulls up this far short of what's hit (m)
 const OFF := Vector2(2.9, 5.2)  # by then it has risen and swung out to this: above, to the side (m)
 const EASE := 1.45  # over 1, the dart leaves slowly and arrives fast
+const PLATE := 2.6  # what a round strikes is this far out from a tank's middle (m)
 const CLEAR := 1.1  # a dart's path is bowed to keep this far off the ground (m)
 const DART := 1.25  # its length (m): nearly twice life, or it's a splinter on the screen
 const PETALS := 0.55  # the share of the way over which the petals peel off and are left behind
@@ -88,6 +89,8 @@ func _aim() -> void:
 	var it := world.entity(_into) as Vehicle
 	if it != null and not it.gone:
 		_hit = it.position + _drawn(it) + Vector3(0, 1.75, 0)
+		# (its front plate, not its middle)
+		_hit -= Defs.flat(_hit - _from).normalized() * PLATE
 	if _from.distance_to(_hit) > 1.0:
 		_dir = (_hit - _from).normalized()
 	_p = _from
