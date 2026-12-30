@@ -32,6 +32,7 @@ const OVERVIEW := 3.2  # (s) the volley's film: over the troop,
 const DART_SECS := 2.7  # with a tank's round,
 const MISSILE_SECS := 4.0  # and with a missile
 const SMOKELESS := 25.0  # (s) our own keep theirs in the dischargers for, from the crest
+const QUIET := 3.0  # and nobody else fires on its tank from this long before the shot
 const RIDE_LEAD := 0.35  # the gun fires this long into either
 const DART_FLIES := 1.05  # and the film has the dart in the air for this long
 const LEAD := 4  # which of the tanks is at the point of the wedge
@@ -63,7 +64,7 @@ var _cargo := {}  # lorries whose load goes up with them: eid -> where it was la
 var _conform_t := 0.0
 var _told_lead := false
 var _volleyed := false  # the first rounds over the crest have been fired
-var _spared := {}  # those the film can't do without until it has shown them, the guns it goes with and what they're to hit: eid -> true
+var _spared := {}  # those the film can't do without until it has shown them, the guns it goes with and what they're to hit: eid -> when nobody is to shoot at it any more
 var _missile: Array = []  # the missile it follows: [eid, the tank it's for]
 var _part := ""  # FL_DEBUG_EASTING: start just before the "crest" film or the one at "dusk", to look at it without playing up to it
 
@@ -176,7 +177,9 @@ func _lorry(d: MissionDirector, kind: String, at: Vector3, yaw: float) -> Vehicl
 
 func _first_line(d: MissionDirector) -> void:
 	for t: Array in EastingMap.LINE:
-		_line.append(_theirs(d, "t72m1", t[0], Defs.yaw_of(EastingMap.facing(float(t[1])))).eid)
+		var v := _theirs(d, "t72m1", t[0], Defs.yaw_of(EastingMap.facing(float(t[1]))))
+		v.smoke_left = 0  # (caught with the crews out of their seats: nobody fires the dischargers)
+		_line.append(v.eid)
 	for b: Vector3 in EastingMap.BUNKERS:
 		_garrison(d, "fighter_cell", b)
 	var men := ["fighter_cell", "rpg_team", "fighter_cell", "pkm_team"]
@@ -484,6 +487,8 @@ func tick(d: MissionDirector) -> void:
 		var spared := d.world.entity(id) as Vehicle
 		if _live(spared):
 			spared.hp = spared.max_hp * 5.0
+			spared.on_fire = false
+	_hold_for_the_film(d)
 	if not _missile.is_empty() and d.world.entity(int(_missile[0])) == null:
 		_goes_up(d, _missile[1])
 		_missile.clear()
@@ -495,12 +500,10 @@ func tick(d: MissionDirector) -> void:
 func _over_the_top(d: MissionDirector) -> void:
 	d.radio("Gunner: Contact! Tanks, direct front! Eight of them, dug in on the back of the slope. Fire! Fire sabot!", ctx.line)
 	_no_smoke(d)
-	for i: int in _line.size():
-		var t := d.world.entity(_line[i]) as Vehicle
+	for id: int in _line.slice(2, 6):
+		var t := d.world.entity(id) as Vehicle
 		if t != null:
-			if i in range(2, 6):
-				t.brew_up_next = 1  # (racked with loose shells, as they were: these ones lose their turrets)
-			t.smoke_left = 0  # (caught with the crews out of their seats: nobody fires the dischargers)
+			t.brew_up_next = 1  # (racked with loose shells, as they were: these ones lose their turrets)
 
 
 ## The first Abrams to have a T-72 in its sights over the top, and the film of
@@ -585,10 +588,28 @@ func _room(gun: Vehicle, mark: Vehicle) -> Vector2:
 	return room
 
 
-## The camera goes on the side with the more room.
+## The camera goes on the side with the more room, unless a telegraph pole would
+## stand between where it pulls up and the tank.
 func _side(gun: Vehicle, mark: Vehicle) -> float:
 	var room := _room(gun, mark)
-	return -1.0 if room.x > room.y else 1.0
+	var best := -1.0 if room.x > room.y else 1.0
+	return -best if _poles_before(gun, mark, best) > _poles_before(gun, mark, -best) else best
+
+
+func _poles_before(gun: Vehicle, mark: Vehicle, side: float) -> int:
+	var way := Defs.flat(mark.position - gun.position).normalized()
+	var to := Defs.flat(mark.position)
+	var lens := to - way * (RoundRide.SHORT + RoundRide.PLATE) + way.cross(Vector3.UP) * side * RoundRide.OFF.y
+	return gun.world.decor.filter(func(e: Array) -> bool:
+		if String(e[0]) != "pole":
+			return false
+		var p := Defs.flat(e[1])
+		return p.distance_to(Geometry3D.get_closest_point_to_segment(p, lens - way * 4.0, to)) < 4.0).size()
+
+
+## Is it hurt, or beside something that burns? Its smoke would fill the lens.
+func _in_smoke(v: Vehicle) -> bool:
+	return v.on_fire or v.track_broken or v.hp < v.max_hp * 0.75 or v.world.structures.any(func(st: Structure) -> bool: return st.burn > 0.0 and Defs.flat(st.position - v.position).length() < 13.0)
 
 
 ## The one of `from` and the tank of the first line nearest each other, over
@@ -598,7 +619,7 @@ func _pair(from: Array[Vehicle], guns: Array, marks: Array, least: float) -> Arr
 	var best := []
 	var bd := 150.0
 	for v: Variant in from:
-		if not _live(v) or v in guns:
+		if not _live(v) or v in guns or _in_smoke(v):
 			continue
 		for id: int in _line:
 			var t := (v as Vehicle).world.entity(id) as Vehicle
@@ -617,8 +638,8 @@ func _pair(from: Array[Vehicle], guns: Array, marks: Array, least: float) -> Arr
 ## A shot that goes with the round `gun` fires at `mark`, `t` seconds from now.
 ## Nothing else gets to that tank first, and it dies as the round arrives.
 func _with_a_dart(d: MissionDirector, gun: Vehicle, mark: Vehicle, t: float) -> Dictionary:
-	_spared[mark.eid] = true
-	_spared[gun.eid] = true
+	_spared[mark.eid] = d.world.time + t - QUIET
+	_spared[gun.eid] = INF
 	gun.forced_target = mark
 	gun.cannon_t = t + DART_SECS  # (its own next round would beat the film's to it)
 	d.after(t + RIDE_LEAD + DART_FLIES, func() -> void:
@@ -633,8 +654,8 @@ func _with_a_dart(d: MissionDirector, gun: Vehicle, mark: Vehicle, t: float) -> 
 ## And one that goes with a Bradley's missile, a real one: the tank goes up
 ## when it gets there.
 func _with_a_missile(d: MissionDirector, gun: Vehicle, mark: Vehicle, t: float) -> Dictionary:
-	_spared[mark.eid] = true
-	_spared[gun.eid] = true
+	_spared[mark.eid] = d.world.time + t - QUIET
+	_spared[gun.eid] = INF
 	gun.forced_target = mark
 	gun.atgm_t = d.world.time + t + MISSILE_SECS
 	d.after(t + RIDE_LEAD, func() -> void:
@@ -665,6 +686,22 @@ func _goes_up(d: MissionDirector, v: Variant) -> void:
 		t.hp = 0.0
 		t.knockout.destroyed()
 	d.after(0.7, func() -> void: _blow(d, at, 2.4))
+
+
+## For the last moments before a round the film goes with gets to its tank,
+## nobody else fires on that one: it's this round that does it.
+func _hold_for_the_film(d: MissionDirector) -> void:
+	var now := d.world.time
+	var quiet := _spared.values().any(func(from: float) -> bool: return now > from)
+	for v: Variant in tanks + scouts if quiet else []:
+		if not _live(v):
+			continue
+		var ours := v as Vehicle
+		# (a missile takes seconds to get there: none sets off, whatever for)
+		ours.atgm_t = maxf(ours.atgm_t, now + 2.0)
+		if is_instance_valid(ours.target) and now > float(_spared.get(ours.target.eid, INF)):
+			ours.cannon_t = maxf(ours.cannon_t, 2.0)
+			ours.mg_t = maxf(ours.mg_t, 2.0)
 
 
 ## Lorries that had fuel or shells aboard and have just been hit.
