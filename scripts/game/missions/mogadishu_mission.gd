@@ -36,6 +36,7 @@ const BARE := 0.7  # ... and one in a shirt
 const COLUMN := ["m48a5", "condor", "ranger_hmmwv", "condor", "m48a5", "condor", "condor", "m48a5", "ranger_hmmwv"]
 
 var _worn := false
+var _dusk := 1.0  # how long nightfall takes, against the usual (FL_DEBUG_MOGADISHU)
 var hawks: Array[Vehicle] = []
 var birds: Array[Vehicle] = []  # the two armed Little Birds
 var lifts: Array[Vehicle] = []  # the two that bring the assault teams
@@ -91,6 +92,7 @@ func _skip_to(d: MissionDirector, part: String) -> void:
 func _start_at(d: MissionDirector, part: String) -> void:
 	match part:
 		"night":
+			_dusk = 0.12
 			_reached(d)
 		"dawn":
 			for i: int in COLUMN.size():
@@ -415,8 +417,9 @@ func _reached(d: MissionDirector) -> void:
 	stage = "night"
 	var crash := MogadishuMap.CRASH
 	d.radio("Rescue team: Glad to see you. The pilot's trapped in the wreck and we're not leaving him. Take the houses on both sides and get off the street.", crash)
-	_light_from(d, "golden", "dusk", 45.0)
-	d.after(46.0, func() -> void: _light_from(d, "dusk", "night", 40.0))
+	_light_from(d, "golden", "dusk", 45.0 * _dusk)
+	d.after(46.0 * _dusk, func() -> void: _light_from(d, "dusk", "night", 40.0 * _dusk))
+	d.after(104.0 * _dusk, func() -> void: _after_dark(d))
 	_support(d, ["illum"], 260.0)
 	d.start("night", func() -> void: _column_moves(d))
 	d.after(38.0, func() -> void:
@@ -430,6 +433,25 @@ func _reached(d: MissionDirector) -> void:
 		d.radio("Chalk Three: They're bunching up north of us, all along the wall. Here they come.", crash + Vector3(0, 0, -50))
 		for x: float in [-26.0, 4.0, 30.0]:
 			_from(d, "fighter_cell", crash + Vector3(x, 0, -92), crash))
+
+
+## The film of the night: the gun runs that kept the crowd off, and the men
+## under them, by the light of a flare and whatever is burning.
+func _after_dark(d: MissionDirector) -> void:
+	if stage != "night":
+		return
+	var crash := MogadishuMap.CRASH
+	_new_birds(d)
+	d.world.rules._launch("illum", d.side, crash + Vector3(6, 0, -34), Vector3.RIGHT)
+	for x: float in [-22.0, 18.0]:
+		_from(d, "fighter_cell", crash + Vector3(x, 0, -84), crash)
+	var shots := []
+	for v: Variant in birds:
+		if _live(v) and shots.is_empty():
+			shots.append({"on": (v as Vehicle).eid, "air": true, "secs": 4.2, "up": 0.4, "fov": 44.0, "path": "0,0,0,17,-9,0.5;4.2,0,0,12,-13,0.95"})
+	# down among them, along the street to the wreck
+	shots.append({"at": crash, "secs": 6.4, "up": 5.0, "fov": 48.0, "path": "0,0,0,40,-7,1.6;6.4,0,0,26,-9,1.45"})
+	scene(d, shots, ["The crash site", "3 October 1993  2210 hours", "Ninety men, no way out"])
 
 
 ## One Black Hawk goes in, in the dark, with what they've run out of.

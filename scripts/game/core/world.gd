@@ -153,6 +153,7 @@ var memories := [[], []]
 var focused := false
 var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
+var film: MissionScene  # a mission's short films, null outside a mission
 var god: GodMode  # god mode (the console's god command): put units down and take them off, alone in a battle
 ## (host) Players in god mode: they see through nobody's fog of war (GodMode).
 var god_peers := {}
@@ -675,7 +676,7 @@ func _build_view() -> void:
 	if not wells.is_empty():
 		add_child(OilFires.new(self, wells))
 	if String(settings.get("mission", "")) != "" and not settings.get("replay", false):
-		var film := MissionScene.new()
+		film = MissionScene.new()
 		film.name = "MissionScene"
 		film.world = self
 		add_child(film)
@@ -1197,6 +1198,17 @@ func _exit_tree() -> void:
 	# ground: the whole battle's maps, kept to the end otherwise)
 	if water != null and water.riprap != null:
 		water.riprap.water = null
+
+
+## A mission's film has the camera: no roofs lifted off over men indoors.
+func on_film() -> bool:
+	return film != null and film.playing
+
+
+## The picture is being looked at, not commanded from: a film, or photo mode.
+## Nothing is drawn over the battle then to help find the men in it.
+func for_show() -> bool:
+	return on_film() or (photo != null and photo.active)
 
 
 func entity(id: int) -> Entity:

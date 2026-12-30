@@ -1905,7 +1905,7 @@ func _dress_shape() -> void:
 		return
 	_shape_t = world.time + 0.4 + 0.1 * float(eid % 4)
 	var want: ShaderMaterial = null
-	if UnitSilhouette.enabled and visible and team >= 0 and not is_boat() and _hull_size().z <= UnitSilhouette.VEHICLE_MAX_LENGTH 			and not (world.photo != null and world.photo.active) and world.cam 			and UnitSilhouette.may_be_hidden(world.terrain, position, world.cam.cam.global_position):
+	if UnitSilhouette.enabled and visible and team >= 0 and not is_boat() and _hull_size().z <= UnitSilhouette.VEHICLE_MAX_LENGTH 			and not world.for_show() and world.cam 			and UnitSilhouette.may_be_hidden(world.terrain, position, world.cam.cam.global_position):
 		want = UnitSilhouette.material(team, world.view_team, true)
 	if want == _shape:
 		return

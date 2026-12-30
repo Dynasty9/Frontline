@@ -1160,7 +1160,9 @@ var _snow_cap: MeshInstance3D
 
 ## A roof is hidden while anyone is inside (so you can see your men), and
 ## comes back when they leave. While a man is up on it (a lookout gone up a
-## roof ladder, Vantage) it stays, men inside or not: he stands on it.
+## roof ladder, Vantage) it stays, men inside or not: he stands on it. It
+## stays through a mission's films too: nobody gives orders in one, and a
+## street of houses with their lids off looks like a doll's house.
 func _roof_view(dt: float) -> void:
 	_roof_t -= dt
 	if _roof_t > 0.0:
@@ -1169,7 +1171,8 @@ func _roof_view(dt: float) -> void:
 	var inside_v := false
 	var half := Vector2(size.x * 0.5 + 0.3, size.z * 0.5 + 0.3)
 	var eaves := position.y + size.y - 0.5
-	for s in world.soldiers_near(position, half.length()):
+	var filming := world.on_film()
+	for s in ([] as Array[Soldier]) if filming else world.soldiers_near(position, half.length()):
 		if not s.visible or s.life == Soldier.Life.HIDDEN or not Defs.point_in_obb(Vector2(s.position.x, s.position.z), Vector2(position.x, position.z), half, yaw):
 			continue
 		if s.position.y >= eaves:

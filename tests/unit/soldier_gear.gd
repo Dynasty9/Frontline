@@ -68,7 +68,8 @@ func test_the_frame_he_came_with_is_gone() -> void:
 	for s in imported.get_surface_count():
 		before += imported.surface_get_array_index_len(s)
 		after += body.surface_get_array_index_len(s)
-		eq(body.surface_get_format(s), imported.surface_get_format(s), "his skin as it was")
+		# (but for the vertex colours, which say what of him is trousers: PeriodDress)
+		eq(body.surface_get_format(s) & ~Mesh.ARRAY_FORMAT_COLOR, imported.surface_get_format(s) & ~Mesh.ARRAY_FORMAT_COLOR, "his skin as it was")
 		check(body.surface_get_material(s) == imported.surface_get_material(s), "in his own materials")
 	check(after * 5 < before * 2, "under two fifths of him is left (%d of %d corners)" % [after, before])
 	man.free()
