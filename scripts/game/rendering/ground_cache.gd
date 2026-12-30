@@ -143,7 +143,7 @@ static func usable() -> bool:
 ## The shader's defines for the ground drawn with a cache.
 static func defines() -> String:
 	return "#define GROUND_CACHE\n#define GROUND_CACHE_RINGS %d\n%s%s" % [RINGS, "#define GROUND_CACHE_ONLY\n" if ONLY else "",
-		("#define GROUND_CACHE_WHY\n" if OS.has_environment("FL_GROUND_CACHE_WHY") else "") + ("#define GROUND_CACHE_WHY_RING\n" if OS.get_environment("FL_GROUND_CACHE_WHY") == "ring" else "") + ("#define GROUND_CACHE_BILINEAR\n" if OS.has_environment("FL_GC_BILINEAR") else "")]
+		("#define GROUND_CACHE_WHY\n" if OS.has_environment("FL_GROUND_CACHE_WHY") else "") + ("#define GROUND_CACHE_BILINEAR\n" if OS.has_environment("FL_GC_BILINEAR") else "")]
 
 
 ## The ground's source with `defs` put in after its render_mode.
@@ -190,6 +190,9 @@ func setup(mat: ShaderMaterial, baker: String) -> void:
 	ground_mat.set_shader_parameter("ground_cache_ready", _ready_tex)
 	ground_mat.set_shader_parameter("ground_cache_size", float(SIZE))
 	ground_mat.set_shader_parameter("ground_cache_near", NEAR)
+	if OS.get_environment("FL_GROUND_CACHE_WHY") == "ring":
+		ground_mat.set_shader_parameter("ground_cache_why_ring", true)
+		print("GROUND CACHE: WHY by ring on")
 	# (measuring: FL_GROUND_CACHE_SHARP=texels, FL_GROUND_CACHE_TINT=1)
 	if OS.has_environment("FL_GROUND_CACHE_SHARP"):
 		ground_mat.set_shader_parameter("ground_cache_sharp", OS.get_environment("FL_GROUND_CACHE_SHARP").to_float())
