@@ -314,8 +314,12 @@ func _lay_out() -> void:
 ## part of the rifle it's about.
 func _draw_marks() -> void:
 	var ink := Color(0.02, 0.024, 0.024)
-	_wash(Rect2(0, 0, size.x * 0.36, size.y), Color(ink, 0.86), Color(ink, 0.0), true)
-	_wash(Rect2(size.x * 0.68, 0, size.x * 0.32, size.y), Color(ink, 0.0), Color(ink, 0.84), true)
+	var left := LEFT + ROW.x - 90.0
+	var right := size.x - LEFT - SIDE_W - 24.0
+	_wash(Rect2(0, 0, left, size.y), Color(ink, 0.86), Color(ink, 0.66), true)
+	_wash(Rect2(left, 0, 230.0, size.y), Color(ink, 0.66), Color(ink, 0.0), true)
+	_wash(Rect2(right - 170.0, 0, 170.0, size.y), Color(ink, 0.0), Color(ink, 0.76), true)
+	_wash(Rect2(right, 0, size.x - right, size.y), Color(ink, 0.76), Color(ink, 0.86), true)
 	_wash(Rect2(0, size.y * 0.70, size.x, size.y * 0.30), Color(ink, 0.0), Color(ink, 0.82), false)
 	_wash(Rect2(0, 0, size.x, 120.0), Color(ink, 0.62), Color(ink, 0.0), false)
 	UiKit.text_f(_marks, UiKit.cond(700, 3), Vector2(LEFT, 88.0), "BARRACKS", 26, UiKit.TEXT)

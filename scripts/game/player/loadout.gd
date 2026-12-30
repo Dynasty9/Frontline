@@ -214,11 +214,18 @@ static func changes(rifle: String, kit: PackedInt32Array, slot: String, n: int) 
 	for w: Array in [["zoom", "Four times closer"], ["quiet", "No flash, quiet"], ["light", "Light"], ["laser", "Aiming dot"]]:
 		if it.get(w[0], false) != issued_there.get(w[0], false):
 			out.push_front([w[1], it.has(w[0])])
+	if float(it.get("flash", 1.0)) > 1.0:
+		out.append(["Bigger flash", false])
 	if it.has("frags"):
-		out.append(["%d grenades" % int(it.frags), int(it.frags) > 2])
+		out.append([_counted(int(it.frags) - 2, "grenade"), int(it.frags) > 2])
 	if it.has("ammo"):
-		out.append(["%d rounds" % int(it.ammo), int(it.ammo) > 210])
+		var usual := int(Defs.WEAPONS[rifle].ammo)
+		out.append([_counted(int(it.ammo) - usual, "round"), int(it.ammo) > usual])
 	return out
+
+
+static func _counted(n: int, what: String) -> String:
+	return "%d %s%s" % [absi(n), what, "" if absi(n) == 1 else "s"]
 
 
 static func _figures(rifle: String, kit: PackedInt32Array) -> Array:

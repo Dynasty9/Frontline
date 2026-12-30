@@ -14,15 +14,18 @@ const LONG := 9.0  # the room, along z
 const WIDE := 5.6
 const HIGH := 2.7
 const BENCH := Vector3(0.0, 0.94, 0.0)  # the middle of the bench's top
-const RIFLE := Vector3(0.0, 1.075, 0.02)  # where the rifle rests, its middle
+const RIFLE := Vector3(0.0, 1.215, 0.02)  # where the rifle rests, its middle
 const MAN := Vector3(1.32, 0.0, -1.55)
+## Where its two rests hold it, and how low the metal is there (on the M4, on
+## the AKM): under the barrel ahead of anything hung on it, and behind the grip.
+const RESTS := [[0.545, 0.1278, 0.0649], [-0.12, 0.104, 0.079]]
 ## The part of each slot the camera comes to: where on the rifle (forward -z
 ## of the grip), how far off, and how far round to the front of it (rad).
 const LOOKS := {
 	"": [Vector3(0.0, 0.09, -0.2), 1.02, 0.0],
 	"sight": [Vector3(0.0, 0.18, -0.12), 0.72, 0.42],
-	"muzzle": [Vector3(0.0, 0.12, -0.56), 0.66, -0.42],
-	"grip": [Vector3(0.0, 0.07, -0.32), 0.74, -0.2],
+	"muzzle": [Vector3(0.0, 0.11, -0.63), 0.66, -0.42],
+	"grip": [Vector3(0.0, 0.05, -0.34), 0.74, -0.2],
 	"magazine": [Vector3(0.0, 0.03, -0.14), 0.80, 0.12],
 	"rail": [Vector3(0.0, 0.12, -0.42), 0.66, -0.5],
 }
@@ -30,6 +33,7 @@ const LOOKS := {
 var world: World  # the battle he's going to (his character is lent its clips by it)
 var team := 0
 var rifle: Node3D
+var _rests: Node3D
 var man: SoldierModel
 var camera: Camera3D
 var _look := ""
@@ -127,9 +131,16 @@ func show_rifle(side: int, kit: PackedInt32Array) -> void:
 	rifle = Node3D.new()
 	rifle.transform = _rifle_at()
 	add_child(rifle)
+	_stand(side)
 	var key := Loadout.rifle_of(side)
 	var name_of := ViewmodelRifle.of(key)
 	if not ViewmodelRifle.has(name_of):
+		# (the browser's build leaves the close-up rifles out: the one he carries on the field)
+		var steel := Color(0.12, 0.125, 0.13)
+		if key == "ak":
+			SoldierModel.akm(rifle, steel, Color(0.36, 0.17, 0.07))
+		else:
+			SoldierModel.m4(rifle, steel, Color(0.40, 0.33, 0.23), false)
 		return
 	ViewmodelRifle.add(rifle, name_of, Loadout.pick_id(key, kit, "magazine"))
 	for fitting: Array in ViewmodelRifle.fittings(key, kit):
@@ -137,6 +148,25 @@ func show_rifle(side: int, kit: PackedInt32Array) -> void:
 	var through: Dictionary = (ViewmodelRifle.AKM_SIGHTS if key == "ak" else ViewmodelRifle.M4_SIGHTS)[Loadout.pick_id(key, kit, "sight")]
 	if through.has("glass"):
 		ViewmodelRifle.glass(rifle, Vector3(0.0, through.eye, through.at), (through.glass as Vector2) * 2.04, through.get("round", false))
+
+
+## The two forked rests on the bench that hold up a rifle of `side`'s.
+func _stand(side: int) -> void:
+	if _rests != null:
+		_rests.queue_free()
+	_rests = Node3D.new()
+	add_child(_rests)
+	var steel := _made_of("", Color(0.16, 0.17, 0.17), 1.0, 0.7, 0.5)
+	var felt := _made_of("tent_canvas", Color(0.36, 0.12, 0.09), 0.2)
+	for rest: Array in RESTS:
+		var at := to_local_rifle(Vector3(0.0, rest[1 + side], -float(rest[0])))
+		var foot := Vector3(at.x, BENCH.y + 0.006, at.z)
+		_box(Vector3(0.07, 0.014, 0.15), steel, foot + Vector3.UP * 0.007, Vector3.ZERO, _rests, 0.003)
+		_tube(foot, Vector3(at.x, at.y - 0.016, at.z), 0.007, steel, _rests)
+		_box(Vector3(0.022, 0.010, 0.058), steel, at - Vector3.UP * 0.011, Vector3.ZERO, _rests, 0.002)
+		_box(Vector3(0.024, 0.006, 0.050), felt, at - Vector3.UP * 0.003, Vector3.ZERO, _rests, 0.001)
+		for z: float in [-0.027, 0.027]:
+			_box(Vector3(0.022, 0.034, 0.005), steel, at + Vector3(0.0, 0.004, z), Vector3.ZERO, _rests, 0.0015)
 
 
 ## Him, in the armour he's picked.
@@ -178,7 +208,7 @@ func _air() -> void:
 	env.ssao_radius = 0.35
 	env.ssao_intensity = 2.2
 	env.glow_enabled = true
-	env.glow_intensity = 0.5
+	env.glow_intensity = 0.3
 	env.glow_bloom = 0.04
 	env.background_energy_multiplier = 0.35
 	var we := WorldEnvironment.new()
@@ -288,13 +318,9 @@ func _bench() -> void:
 			_box(Vector3(0.08, 0.86, 0.08), plank, BENCH + Vector3(x, -0.48, z))
 		_box(Vector3(0.06, 0.1, 0.6), plank, BENCH + Vector3(x, -0.12, 0))
 	_box(Vector3(2.1, 0.12, 0.04), plank, BENCH + Vector3(0, -0.12, 0.3))
-	# the mat he works on, the two rests the rifle stands in
+	# the mat he works on
 	var mat := _made_of("tent_canvas", Color(0.42, 0.46, 0.38), 0.35)
 	_box(Vector3(1.24, 0.006, 0.42), mat, BENCH + Vector3(0.0, 0.003, 0.04), Vector3.ZERO, self, 0.002)
-	for p: float in [-0.44, 0.34]:
-		var low := 0.045 if p < 0.0 else 0.02
-		_box(Vector3(0.05, 0.02, 0.16), steel, BENCH + Vector3(p, 0.014, 0.02))
-		_box(Vector3(0.03, low, 0.05), steel, BENCH + Vector3(p, 0.02 + low * 0.5, 0.02))
 	# rounds stood on end, a box of them, a rag, a tin of oil, a driver
 	var brass := ViewmodelCarbine.brass()
 	var case := ViewmodelCarbine.case(ViewmodelCarbine.CASE_556)
@@ -400,7 +426,7 @@ func _stove(at: Vector3) -> void:
 
 func _lights() -> void:
 	# the lamp over the bench: a tin shade on a wire, a warm bulb
-	var hang := BENCH + Vector3(0.12, 1.02, 0.12)
+	var hang := BENCH + Vector3(0.12, 1.12, 0.16)
 	var tin := _made_of("", Color(0.09, 0.13, 0.10), 1.0, 0.3, 0.45)
 	tin.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_tube(hang + Vector3.UP * 0.1, Vector3(hang.x, HIGH + 0.2, hang.z), 0.004, _made_of("", Color(0.03, 0.03, 0.03)))
@@ -419,7 +445,7 @@ func _lights() -> void:
 	_lamp.position = hang
 	_lamp.rotation.x = -PI * 0.5
 	_lamp.light_color = Color(1.0, 0.80, 0.56)
-	_lamp.light_energy = 8.0
+	_lamp.light_energy = 4.6
 	_lamp.light_size = 0.06
 	_lamp.spot_range = 3.2
 	_lamp.spot_angle = 62.0
@@ -428,7 +454,7 @@ func _lights() -> void:
 	_lamp.shadow_bias = 0.02
 	add_child(_lamp)
 	# the day through the windows, low and cool, along the rifle's side and his face
-	for beam: Array in [[Vector3(-2.7, 1.7, 0.9), Vector3(0.0, 1.0, 0.05), 11.0, 32.0], [Vector3(-2.7, 1.8, -1.75), MAN + Vector3.UP * 1.2, 9.0, 34.0]]:
+	for beam: Array in [[Vector3(-2.7, 1.7, 0.9), Vector3(0.0, 1.2, 0.05), 11.0, 32.0], [Vector3(-2.7, 1.8, -1.75), MAN + Vector3.UP * 1.2, 9.0, 34.0]]:
 		var day := SpotLight3D.new()
 		day.light_color = Color(0.74, 0.86, 1.0)
 		day.light_energy = beam[2]
@@ -442,14 +468,14 @@ func _lights() -> void:
 	# an open door behind whoever's looking: the near side of everything
 	var door := SpotLight3D.new()
 	door.light_color = Color(0.92, 0.95, 1.0)
-	door.light_energy = 4.2
+	door.light_energy = 6.0
 	door.light_size = 0.7
 	door.spot_range = 9.0
 	door.spot_angle = 40.0
 	door.spot_angle_attenuation = 0.5
 	door.shadow_enabled = true
 	add_child(door)
-	door.look_at_from_position(Vector3(1.5, 2.1, 4.2), Vector3(0.1, 1.05, -0.4))
+	door.look_at_from_position(Vector3(1.5, 2.1, 4.2), Vector3(0.1, 1.15, -0.4))
 	# (what the walls throw back)
 	for fill: Array in [[Vector3(-1.2, 1.9, 2.4), Color(0.8, 0.88, 1.0), 0.55], [Vector3(1.6, 1.8, -3.4), Color(1.0, 0.85, 0.66), 0.5]]:
 		var o := OmniLight3D.new()
