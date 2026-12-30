@@ -11,8 +11,8 @@ signal closed
 ## The time of day and weather the host asks for in a new battle (the menu, the
 ## lobby, host setup), and what each is called. Mid-battle only god mode and the
 ## console's weather change it, for everyone (World.set_mood).
-const MOODS := ["random", "day", "golden", "dawn", "dusk", "overcast", "hazy", "night", "rain", "rain_dusk", "rain_night", "snow"]
-const MOOD_NAMES := ["Random each battle", "Midday", "Golden hour", "Dawn", "Dusk", "Overcast", "Hazy", "Night", "Rain & thunder", "Rain at dusk", "Rain at night", "Snow"]
+const MOODS := ["random", "day", "golden", "dawn", "dusk", "overcast", "hazy", "night", "rain", "rain_dusk", "rain_night", "snow", "sandstorm"]
+const MOOD_NAMES := ["Random each battle", "Midday", "Golden hour", "Dawn", "Dusk", "Overcast", "Hazy", "Night", "Rain & thunder", "Rain at dusk", "Rain at night", "Snow", "Sandstorm"]
 const RES_NAMES := ["1280 x 720", "1600 x 900", "1920 x 1080", "2560 x 1440", "3840 x 2160"]
 
 var _rows := {}  # key -> control

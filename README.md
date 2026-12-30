@@ -86,6 +86,10 @@ Want something shorter, with a story? **Missions** on the main menu has five-min
 - **Trench Assault**: drop into a battle that is already going on. One side attacks and the other defends five dug-in trench positions, one at a time, on shelled steppe. Fight from the trench on foot, come back as often as you fall, and spend the supply that comes in on machine guns, snipers, drones, armour and artillery. Play either side.
 - **Holdout**: a longer one, about forty minutes. Hold FOB Bastion and three outposts against twelve ever-bigger waves coming down a valley's lanes, every third led by a named vehicle. Earn supply as you hold, spend it on squads, wire, mines and gun nests, and between waves pick one of three offers: men, kit or fire support. **Holdout: Endless** has no last wave. Play it as the Coalition or the Rebels, at one of five levels from Recruit to Nightmare, and spend the command points each run earns on three perk trees per side.
 
+**Famous battles** is a campaign of real ones, in the order they were fought:
+
+- **73 Easting** (Southern Iraq, 26 February 1991): lead a cavalry troop of Abrams and Bradleys through a sandstorm into the front of a Republican Guard brigade.
+
 Objectives are marked on screen and on the map, and radio warnings announce major threats. Coalition missions also have optional goals for preserving key vehicles. Choose **Host Co-op** to play one with friends: it's listed in the server browser for them to join.
 
 | | |

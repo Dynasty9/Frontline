@@ -191,6 +191,21 @@ vec3 flame_color(vec3 film, vec2 uv, float shot) {
 	return mix(color, vec3(4.6, 2.9, 1.2), smoothstep(0.5, 0.95, heat));
 }
 
+// What the wind has left of a cloud here, `gone` (0 to 1) of the way through
+// its going: it wears away from its own outline inwards, softer and more torn
+// all the time, and only then thins out. Thinned all over alike it became a
+// flat cut-out of itself with the ground showing through, and the sides of a
+// tall column of dust stood as straight as a wall's.
+float worn(sampler2D colors, vec2 uv, float gone) {
+	vec2 p = uv * vec2(4.5, 3.5) + vec2(1.7 + heading, gone * 1.5);
+	vec2 w = vec2(grain(p * 1.1 + 9.0), grain(p * 1.1 + 23.0)) - 0.5;
+	float torn = grain(p + w * 1.6) * 0.5 + grain(p * 2.3 + w * 2.0 + 5.0) * 0.3 + grain(p * 5.1 + w * 2.0 + 13.0) * 0.2;
+	// (the picture shrunk to a few texels: how much cloud there is round here)
+	float inside = textureLod(colors, cell(clamp(uv, vec2(0.06), vec2(0.94)), floor(v_frame.x)), 5.6).a;
+	float from = mix(-0.6, 0.45, smoothstep(0.0, 0.75, gone));
+	return smoothstep(from, from + mix(0.3, 1.0, gone), inside + (0.5 - smoothstep(0.2, 0.8, torn)) * 0.55);
+}
+
 void fragment() {
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(depth), 1.0);
@@ -237,6 +252,11 @@ void fragment() {
 		float streak = smoothstep(0.0, 0.04, far - mix(0.1, 0.07, smoothstep(6.0, 12.0, shot))) * smoothstep(0.2, 0.32, min(film.r, film.g)) * smoothstep(0.4, 0.2, film.r - film.b);
 		alpha *= mix(1.0, kept, streak);
 	}
+	// (well before it fades, but for a jet of flame, which roars to its end)
+	float gone = smoothstep(max(fade_start * 1.8 - 0.65, 0.0), 1.0, age / duration);
+	if (gone > 0.0) {
+		alpha *= v_over < 0.5 ? worn(color_map, uv, gone) : worn(over_color, uv, gone);
+	}
 	if (alpha < 0.004) discard;
 	vec3 facing = vec3(shape.rg * 2.0 - 1.0, 0.0);
 	facing.z = sqrt(max(1.0 - dot(facing.xy, facing.xy), 0.02));
@@ -267,11 +287,22 @@ void fragment() {
 	// what the film caught as light, not as a thing lit: flame, by its orange,
 	// and the white-hot flash of the first frames
 	float white = flash * smoothstep(0.55, 0.85, min(film.r, film.g)) * (1.0 - smoothstep(14.0, 20.0, age * rate) * (1.0 - fire));
+	// (a fireball's hottest parts were filmed near white, with no orange to
+	// know them by. Taken for flame only at their very brightest, they had a
+	// dark line round them, like a map's contours)
+	white = max(white, licked * smoothstep(0.3, 0.6, min(film.r, film.g)));
 	float burning = max(fire, flash * (1.0 - smoothstep(14.0, 22.0, age * rate)));
 	float flame = max(burning * smoothstep(mix(0.1, 0.02, fire), mix(0.35, 0.22, fire), film.r - film.b), white);
 	if (flame > 0.004) {
 		vec3 burn = fire > 0.5 ? film.rgb * vec3(1.0, 0.86, 0.6) * mix(1.6, 2.9, smoothstep(0.3, 0.95, film.g)) : flame_color(film.rgb, uv, age * rate);
-		burn = mix(burn, flame_color(film.rgb * 0.5, uv, age * rate * 3.0) * vec3(0.55, 0.38, 0.2), licked * smoothstep(0.16, 0.45, min(film.r, film.g)));
+		if (licked > 0.0) {
+			// (the licks darken and brighten the film's own fire. Laid over it
+			// in a colour of their own, they showed an edge where they began)
+			float hot = min(film.r, film.g);
+			float licks = dot(flame_color(film.rgb * 0.5, uv, age * rate * 3.0), vec3(0.165, 0.228, 0.02)) / 0.42;
+			burn *= mix(1.0, clamp(licks, 0.35, 1.25), licked * smoothstep(0.05, 0.9, hot));
+			burn *= mix(vec3(1.0), vec3(1.0, 0.72, 0.38), licked * smoothstep(0.3, 0.9, hot));
+		}
 		color = mix(color, burn, flame);
 	}
 	if (sparks > 0.0) {
@@ -293,5 +324,5 @@ void fragment() {
 	float half_depth = deepest * (0.25 + 0.75 * sqrt(alpha));
 	float shown = smoothstep(-half_depth, half_depth, separation) * past_cover(v_relative);
 	ALBEDO = color;
-	ALPHA = (1.0 - pow(1.0 - min(alpha, 0.996), opacity * max(shown, 0.0))) * v_frame.y;
+	ALPHA = (1.0 - pow(1.0 - min(alpha, 0.996), opacity * max(shown, 0.0))) * smoothstep(0.0, 0.9, v_frame.y);
 }

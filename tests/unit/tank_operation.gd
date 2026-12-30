@@ -175,6 +175,17 @@ func _check_wreck_on_slope() -> void:
 	field.time = 9.0
 	joining._update_wreck_soot()
 	assert(joining._wreck_soot and float(joining._wreck_soot.get_shader_parameter("extent")) > 2.0, "a late join sees the progressed engine scorch")
+	# A wreck in a battle is built over the next frames and arrives burning.
+	joining.model.free()
+	joining.model = Node3D.new()
+	joining.add_child(joining.model)
+	joining._wreck_soot = null
+	joining.burn = 1.0
+	joining._vehicle_ready(VehicleModels.build("old_tank", 1, 12, false, true))
+	var in_soot := joining.model.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.material_overlay == joining._wreck_soot)
+	assert(joining._wreck_soot != null and in_soot.size() > 3, "a burning wreck keeps its burn when its model arrives")
+	assert(float(joining._wreck_soot.get_shader_parameter("extent")) > 2.0 and float(joining._wreck_soot.get_shader_parameter("glow")) > 0.5, "and it is as far along as the fire is")
+	joining.burn = 0.0
 	for pickup in ["technical", "aa_tech"]:
 		joining.model.free()
 		joining.vk = pickup

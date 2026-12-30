@@ -315,3 +315,24 @@ static func _mixf(a: float, b: float, k: float) -> float:
 	if k >= 1.0:
 		return b
 	return lerpf(a, b, k)
+
+
+## The light a share `k` of the way from one mood to another, by no clock: a
+## mission's own turn of the light (Atmosphere._story_light). The sun goes
+## straight from its place in the one to its place in the other.
+static func between(a: String, b: String, k: float) -> Dictionary:
+	if k <= 0.0 or a == b:
+		return still(a)
+	if k >= 1.0:
+		return still(b)
+	var da: Dictionary = Atmosphere.MOODS[a]
+	var db: Dictionary = Atmosphere.MOODS[b]
+	var d := {}
+	for key: String in ["zenith", "horizon", "fog", "sun"]:
+		d[key] = _mix(da[key], db[key], k)
+	for key: String in ["fog_d", "ambient", "clouds", "exposure", "energy", "soft", "elev"]:
+		d[key] = lerpf(float(da[key]), float(db[key]), k)
+	d["azim"] = rad_to_deg(lerp_angle(deg_to_rad(float(da.azim)), deg_to_rad(float(db.azim)), k))
+	d["tint"] = d.sun
+	return {"hour": -1.0, "mood": a if k < 0.5 else b, "weights": {a: 1.0 - k, b: k}, "d": d, "sun": Vector2(float(d.elev), float(d.azim)),
+		"sun_moods": [a, b, k], "up": 1.0, "lift": 0.0, "sun_energy": float(d.energy), "photo": 0.0, "rim_azim": float(d.azim) + 180.0}
