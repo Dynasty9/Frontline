@@ -26,7 +26,12 @@ extends Node3D
 ## (measuring the layout: FL_GC_RINGS, FL_GC_SIZE, FL_GC_TILE, FL_GC_SPACING,
 ## FL_GC_NEAR; FL_GC_ONLY=1 draws nothing but the cache)
 static var RINGS := _env_int("FL_GC_RINGS", 8)
-static var SIZE := _env_int("FL_GC_SIZE", 2048)  # texels across a ring
+## texels across a ring: at Cinematic 3072, a third more each way than the
+## rest. A finer ring's square was narrower than a 16:10 view at the
+## distances it serves, so the frame's sides were worked out live (8% of the
+## ground, 1.7 ms of an M4 Pro's frame), wider screens more; the cache's
+## video memory goes from 1 GB to 2.25 (set again in setup, for the preset)
+static var SIZE := _env_int("FL_GC_SIZE", 2048)
 static var TILE := _env_int("FL_GC_TILE", 256)  # texels across a tile baked at once
 static var READY_TILES := SIZE / TILE  # tiles across a ring, as the shader's ready map has them
 ## (1 cm a texel for the nearest ring, so ground down to 10 m from the eye
@@ -134,7 +139,7 @@ static func _env_float(nm: String, def: float) -> float:
 
 
 ## Low and Medium go without: their ground is cheaper, and the rings take
-## about 1 GB of video memory.
+## about 1 GB of video memory (2.25 GB at Cinematic: SIZE).
 static func usable() -> bool:
 	return enabled and GpuPasses.device() != null \
 		and String(Settings.preset) not in ["low", "medium"]
@@ -173,6 +178,8 @@ static func tile_size(ring: int) -> float:
 
 
 func setup(mat: ShaderMaterial, baker: String) -> void:
+	SIZE = _env_int("FL_GC_SIZE", 3072 if String(Settings.preset) == "cinematic" else 2048)
+	READY_TILES = SIZE / TILE
 	ground_mat = mat
 	_rd = RenderingServer.get_rendering_device()
 	# (the cache's textures made on the render thread, which owns the device;
