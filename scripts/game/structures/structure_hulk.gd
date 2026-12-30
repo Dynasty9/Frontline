@@ -58,6 +58,7 @@ static func borrow_hulk(bd: Structure, vehicle_eid: int) -> void:
 		var burnt_v := bd.world.fx.vfx.char_material()
 		burnt_v.set_shader_parameter("amount", 0.85)
 		burnt_v.set_shader_parameter("glow", 0.12)
+		burnt_v.set_shader_parameter("veins", 0.0)
 		for mi: MeshInstance3D in hulk.find_children("*", "MeshInstance3D", true, false):
 			mi.material_overlay = burnt_v
 	# (should the build be given up, the stand-in still goes)

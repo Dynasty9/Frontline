@@ -6,7 +6,7 @@
 // soot run down from the hatches and grilles; ash drifted on the tops. At the
 // edge of the fire the paint is blistered brown, and a few islands of it
 // survive in the char. While it burns, the steel round the heart of the fire
-// glows red hot and the cracks in the char brighter (`glow`).
+// glows red hot (`glow`).
 shader_type spatial;
 render_mode depth_draw_never;
 uniform vec3 source_world;
@@ -87,8 +87,8 @@ void fragment() {
 	SPECULAR = 0.12;
 	// While it burns the steel round the heart of the fire is red hot: the
 	// thin plates and the edges glow a dull blood red in broad patches that
-	// breathe as the flames shift, orange where it's hottest, and the cracks
-	// in the char burn brighter still, yellow at the heart. Steel glows from
+	// breathe as the flames shift, orange where it's hottest. (Steel has no
+	// cracks to glow: drawn on it they were bright squiggles.) It glows from
 	// some 500 C, and a fire fed by fuel and ammunition inside a hull runs far
 	// hotter; it fades back to black as the fire dies (`glow`).
 	float heat = 1.0 - smoothstep(heart * 0.08, heart * 0.38, length(p - source_world) + (big - 0.5) * heart * 0.3);
@@ -96,11 +96,7 @@ void fragment() {
 	float temp = clamp(heat * glow * (0.55 + 0.6 * breathe), 0.0, 1.0);
 	// (a slow swell of heat across the plates: any sharper, the glow was a coat of orange spots)
 	float plate = smoothstep(0.35, 1.0, big * 0.5 + fine * 0.3 + breathe * 0.4) * (0.4 + 0.6 * up) * burnt;
-	float crack = 1.0 - smoothstep(0.0, 0.016, abs(vnoise(p * 5.3 + 5.0) - 0.5));
-	crack *= smoothstep(0.58, 0.8, mid) * (0.35 + 0.65 * up);
 	vec3 body = mix(vec3(0.45, 0.025, 0.004), vec3(1.0, 0.2, 0.02), smoothstep(0.3, 0.9, temp));
-	vec3 core = mix(vec3(1.0, 0.25, 0.03), vec3(1.0, 0.62, 0.22), smoothstep(0.5, 1.0, temp));
-	float flick = 0.65 + 0.35 * sin(TIME * 3.3 + p.x * 2.1 + p.z * 1.7 + mid * 8.0);
-	EMISSION = body * plate * temp * temp * 0.4 + core * crack * temp * 2.6 * flick;
+	EMISSION = body * plate * temp * temp * 0.4;
 	ALPHA = max(clamp(burnt * 1.15, 0.0, 1.0), smoked * 0.8);
 }

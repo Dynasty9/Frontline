@@ -39,10 +39,22 @@ var _dark := 0.0  # the cut back to the player's own view: seconds of it left
 var _at := Vector3.ZERO  # where this shot's subject was last seen
 var _sway := FastNoiseLite.new()
 var _art: Control
+var _cover: ColorRect
 
 
 func _ready() -> void:
 	layer = 30
+	# (what hides the frame a cut leaves broken is on a layer of its own: a film
+	# recorded without the scenes' bars and words needs it as much)
+	var over := CanvasLayer.new()
+	over.layer = 29
+	add_child(over)
+	_cover = ColorRect.new()
+	_cover.color = Color.BLACK
+	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cover.visible = false
+	over.add_child(_cover)
 	_sway.frequency = 0.35
 	_art = Control.new()
 	_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -100,7 +112,8 @@ func _process(scaled: float) -> void:
 		if playing:
 			_place()
 	_blind = maxi(_blind - 1, 0)
-	_art.visible = playing or _blind > 0 or _dark > 0.0 or _seated()
+	_cover.visible = _blind > 0
+	_art.visible = playing or _dark > 0.0 or _seated()
 	if _art.visible:
 		_art.queue_redraw()
 
@@ -113,6 +126,7 @@ func _process(scaled: float) -> void:
 ## last shot's, with what stands there not drawn in yet.)
 func _cut() -> void:
 	_blind = 2
+	_cover.visible = true
 	if world.atmo:
 		world.atmo.cut()
 	if world.fx and world.fx.vfx:
@@ -180,8 +194,6 @@ func _input(ev: InputEvent) -> void:
 
 func _draw_art() -> void:
 	var sz := _art.size
-	if _blind > 0:
-		_art.draw_rect(Rect2(Vector2.ZERO, sz), Color.BLACK)
 	if _dark > 0.0:
 		_art.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, clampf(_dark / CUT, 0.0, 1.0)))
 	if not playing:

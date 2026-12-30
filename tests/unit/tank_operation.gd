@@ -398,7 +398,7 @@ func _check_impact_and_pivot() -> void:
 	tank.gun_kick(0.26)
 	tank.blast_jolt(tank.position + Vector3.RIGHT, 1.25)
 	tank._view_process(1.0 / 30.0)
-	assert(cradle.rotation.x > 0.003, "the visible barrel lifts as it recoils")
+	assert(absf(asin(cradle.global_basis.z.normalized().y)) < 0.002, "a stabilised gun stays on its line as it recoils")
 	assert(tank.turret.position == ring_rest and slide.position.z > gun_rest + 0.1)
 	assert(absf(tank.model.rotation.z) > 0.008, "a side impact rolls the hull")
 	for i in 100:

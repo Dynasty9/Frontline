@@ -4,6 +4,7 @@ render_mode blend_mix, depth_draw_never, cull_back;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float amount = 0.0;
 uniform float glow = 0.0;
+uniform float veins = 1.0;  // embers in the cracks of burnt timber; steel has none
 varying vec3 wp;
 varying vec3 wn;
 
@@ -33,7 +34,7 @@ void fragment() {
 	ROUGHNESS = 0.97;
 	SPECULAR = 0.08;
 	float flick = 0.55 + 0.45 * sin(TIME * 3.7 + wp.x * 2.3 + wp.z * 1.7 + a.g * 9.0);
-	EMISSION = vec3(1.0, 0.3, 0.04) * glow * (crack * 3.0 + 0.05) * flick * cover;
+	EMISSION = vec3(1.0, 0.3, 0.04) * glow * (crack * 3.0 * veins + 0.05) * flick * cover;
 	// (soot settles over all of it long before the paint burns off: bright
 	// paint left between the blotches looked like a leopard's coat)
 	ALPHA = max(cover, smoothstep(0.0, 0.5, amount) * (0.68 + 0.24 * a.b));

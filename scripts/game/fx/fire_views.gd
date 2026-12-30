@@ -518,6 +518,10 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 	if grille:
 		smoke = maxf(fire, smoke)
 		Mats.set_inst(s, &"grille_heat", fire)
+		# (a hull that is only hurt leaks a haze: a burning one's dense young
+		# billows, one at a time, were balls of grey wool sat on its deck)
+		var frames: Vector2 = Vfx.SMOKE_LOOKS[Vfx.SMOKE_FUEL].frames
+		Vfx.baked(s, frames.x if fire > 0.0 else 36.0, frames.y if fire > 0.0 else 60.0, 1.0 if fire > 0.0 else 0.45)
 	_burn_flames(h, f, e, fire, fx, grille)
 	_burn_brands(h, fire, fx)
 	_burn_smoke(h, s, fire, smoke, fx)
