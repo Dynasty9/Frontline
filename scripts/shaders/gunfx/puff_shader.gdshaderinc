@@ -119,13 +119,18 @@ void fragment() {
 	float fade = smoothstep(0.0, 0.03, v_u) * (1.0 - smoothstep(0.25, 1.0, v_u));
 	float a = smoothstep(0.0, 0.85, d) * v_col.a * fade * smoothstep(0.0, 0.18, wall_clearance);
 	if (v_heat > 0.0) {
-		// burning gas: hottest in the thick of it, going sooty as it cools
-		float h = v_heat * smoothstep(0.04, 0.5, d);
-		vec3 fire = mix(vec3(0.55, 0.1, 0.02), vec3(1.0, 0.42, 0.08), smoothstep(0.1, 0.45, h));
-		fire = mix(fire, vec3(1.0, 0.85, 0.55), smoothstep(0.5, 0.85, h));
-		col *= mix(1.0, 0.5, v_heat * (1.0 - h));
-		col = mix(col, fire * (0.8 + 7.0 * h * h), smoothstep(0.02, 0.25, h));
-		a = clamp(a + h * 0.5 * v_col.a, 0.0, 1.0);
+		// burning gas: hottest in the thick of it, going sooty as it cools. The
+		// fire in it runs in torn threads with dark gas between them: all of one
+		// heat, it was a flat orange shape seen from close by
+		vec2 run = p * 0.55 + vec2(v_seed * 7.7, v_seed * 3.1) + (texture(noise_tex, p * 0.4 + v_seed * 11.0 - v_u * 0.5).rb - 0.5) * 0.5;
+		float threads = texture(noise_tex, run).g * 0.6 + texture(noise_tex, run * 2.7 + 0.37).r * 0.4;
+		threads = smoothstep(0.3, 0.72, threads);
+		float h = v_heat * smoothstep(0.02, 0.8, d) * mix(threads, 1.0, 0.25 + 0.45 * v_heat * v_heat);
+		vec3 fire = mix(vec3(0.16, 0.022, 0.004), vec3(1.1, 0.24, 0.03), smoothstep(0.04, 0.3, h));
+		fire = mix(fire, vec3(2.6, 1.0, 0.2), smoothstep(0.25, 0.6, h));
+		fire = mix(fire, vec3(6.5, 4.6, 2.3), smoothstep(0.6, 1.0, h));
+		col = mix(col * mix(1.0, 0.45, v_heat), fire, smoothstep(0.03, 0.2, h));
+		a = clamp(a * mix(1.0, 0.4 + 0.6 * threads, v_heat) + h * 0.4 * v_col.a, 0.0, 1.0);
 	}
 	float dz = texture(depth_tex, SCREEN_UV).r;
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(dz), 1.0);
