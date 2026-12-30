@@ -91,7 +91,7 @@ func test_the_burning_wells_stand_clear_of_the_battle() -> void:
 func test_the_wells_smoke_is_seen_through_the_dust_not_the_fog() -> void:
 	var was: String = (load("res://scripts/shaders/flare_smoke.gdshader") as Shader).code
 	var now := OilFires.veiled(was)
-	for part: String in ["fog_disabled", "uniform vec3 veil_col", "mix(veil_col, color"]:
+	for part: String in ["fog_disabled", "uniform vec3 veil_col", "mix(veil_col + veil_glow * veil_sun, color"]:
 		check(now.contains(part) and not was.contains(part), "the smoke shader takes \"%s\"" % part)
 
 

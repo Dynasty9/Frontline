@@ -30,7 +30,7 @@ const RESERVE := Vector3(326, 0, 6)  # the reserve's laager and the command post
 
 ## The road through the village, and the track the Guard's trucks have worn to
 ## the reserve.
-const ROAD := [Vector3(-511, 0, 34), Vector3(-380, 0, 26), Vector3(-280, 0, 20), Vector3(-215, 0, 18), Vector3(-140, 0, 30), Vector3(-40, 0, 58), Vector3(80, 0, 74),
+const ROAD := [Vector3(-511, 0, 236), Vector3(-404, 0, 204), Vector3(-318, 0, 138), Vector3(-258, 0, 56), Vector3(-215, 0, 18), Vector3(-140, 0, 30), Vector3(-40, 0, 58), Vector3(80, 0, 74),
 	Vector3(210, 0, 66), Vector3(360, 0, 58), Vector3(511, 0, 70)]
 const TRACK := [Vector3(210, 0, 66), Vector3(262, 0, 40), Vector3(326, 0, 34)]
 

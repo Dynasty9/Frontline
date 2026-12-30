@@ -57,10 +57,12 @@ var _cargo := {}  # lorries whose load goes up with them: eid -> where it was la
 var _conform_t := 0.0
 var _told_lead := false
 var _volleyed := false  # the first rounds over the crest have been fired
+var _part := ""  # FL_DEBUG_EASTING: start just before the "crest" film or the one at "dusk", to look at it without playing up to it
 
 
 func setup(d: MissionDirector) -> void:
-	d.focus = EastingMap.START + EAST * 34.0
+	_part = OS.get_environment("FL_DEBUG_EASTING")
+	d.focus = _start() + EAST * 34.0
 	d.focus_yaw = Defs.yaw_of(EAST)
 	_hold_at = EastingMap.RESERVE + EAST * 6.0
 	ctx = {"village": EastingMap.VILLAGE, "ridge": Vector3(EastingMap.RIDGE_X, 0, 0), "line": Vector3(EastingMap.LINE_X, 0, 4), "reserve": EastingMap.RESERVE, "hold": _hold_at}
@@ -70,7 +72,13 @@ func setup(d: MissionDirector) -> void:
 	_second_line(d)
 	_laager(d)
 	_objectives(d, guns)
-	_open(d)
+	match _part:
+		"crest":
+			_from_the_crest(d)
+		"dusk":
+			_from_the_end(d)
+		_:
+			_open(d)
 
 
 # --- the two sides ---------------------------------------------------------------------
@@ -79,7 +87,7 @@ func setup(d: MissionDirector) -> void:
 ## a shallow vee, the nine tanks in a wedge behind them, the other scout
 ## platoon guarding the open southern flank.
 func _troop(d: MissionDirector) -> void:
-	var c := EastingMap.START
+	var c := _start()
 	for i: int in 6:
 		var off := (i - 2.5) * 17.0
 		scouts.append(_ours(d, "m3a2", c + _astray(i, Vector3(44.0 - absf(off) * 0.3, 0, off))))
@@ -192,6 +200,38 @@ func _laager(d: MissionDirector) -> void:
 
 
 # --- the battle --------------------------------------------------------------------------
+
+## Where the troop's tanks start.
+func _start() -> Vector3:
+	match _part:
+		"crest":
+			return Vector3(EastingMap.RIDGE_X - 30.0, 0, 0)
+		"dusk":
+			return EastingMap.RESERVE - EAST * 26.0
+	return EastingMap.START
+
+
+## (FL_DEBUG_EASTING) The troop already short of the rise, going over it.
+func _from_the_crest(d: MissionDirector) -> void:
+	d.start("whole")
+	d.start("line", func() -> void: _press_on(d))
+	for v: Vehicle in tanks:
+		v.order_assault(Vector3(EastingMap.LINE_X - 30.0, 0, v.position.z))
+
+
+## (FL_DEBUG_EASTING) The last film, with everything the battle leaves burning
+## behind it alight and the day gone.
+func _from_the_end(d: MissionDirector) -> void:
+	turn_light(d, "sand_dusk", 0.1)
+	for id: int in _foe_tanks:
+		d.after(1.0 + 0.1 * (id % 40), func() -> void:
+			var v := d.world.entity(id) as Vehicle
+			if _live(v):
+				v.hp = 0.0
+				v.knockout.destroyed())
+	d.after(12.0, func() -> void: _finish(d))
+
+
 
 func _objectives(d: MissionDirector, guns: Array) -> void:
 	d.add("village", "Silence the guns in the village", "destroy", {"pos": Vector3(-238, 0, 8), "r": 46.0, "eids": guns})
@@ -544,6 +584,13 @@ func _give_up(men: Array) -> void:
 ## The troop fights as it did: on line, tanks first once the village is quiet,
 ## never stopping between one position and the next.
 func drive(d: MissionDirector) -> void:
+	# (each keeps to its own track across the open desert at first: sent
+	# straight for the village they all close on the one road to it)
+	if _part.is_empty() and d.world.time < 13.0:
+		for v: Variant in tanks + scouts:
+			if _live(v) and _once("v%d" % (v as Vehicle).eid, "abreast", 0.0):
+				(v as Vehicle).order_move((v as Vehicle).position + EAST * 120.0, -1, Defs.yaw_of(EAST))
+		return
 	var stage := "village"
 	var x := EastingMap.VILLAGE.x - 70.0
 	var lead_tanks := false

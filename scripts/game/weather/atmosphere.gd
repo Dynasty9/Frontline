@@ -42,8 +42,8 @@ const MOODS := {
 	# sand, so that everything standing on the desert throws a long soft shadow,
 	# and the desert itself gone a few hundred metres out in a wall of the same
 	# colour as the sky
-	"sandstorm": {"elev": 13.0, "azim": -43.0, "sun": Color(1.0, 0.8, 0.54), "energy": 3.0, "zenith": Color(0.2, 0.21, 0.23),
-		"horizon": Color(0.5, 0.43, 0.34), "fog": Color(0.42, 0.36, 0.285), "fog_d": 0.0052, "ambient": 0.5, "soft": 1.6, "clouds": 0.0, "exposure": 1.05},
+	"sandstorm": {"elev": 13.0, "azim": -43.0, "sun": Color(1.0, 0.8, 0.54), "energy": 3.0, "zenith": Color(0.24, 0.225, 0.2),
+		"horizon": Color(0.5, 0.43, 0.34), "fog": Color(0.42, 0.36, 0.285), "fog_d": 0.0052, "ambient": 0.62, "soft": 1.6, "clouds": 0.0, "exposure": 1.05},
 	# the same storm as the sun goes down in it: the light the red of a dying
 	# fire and nearly level, the sky over it going dark, and what's burning on
 	# the field soon brighter than the day
@@ -1771,7 +1771,7 @@ const TONES := {
 	"rain": [Vector3(0.97, 1.0, 1.04), Vector3(1.0, 1.0, 1.0)],
 	"hazy": [Vector3(0.99, 1.0, 1.02), Vector3(1.03, 1.0, 0.95)],
 	"snow": [Vector3(0.96, 0.99, 1.06), Vector3(1.01, 1.0, 0.99)],
-	"sandstorm": [Vector3(0.95, 0.99, 1.06), Vector3(1.05, 1.0, 0.92)],
+	"sandstorm": [Vector3(0.98, 1.0, 1.02), Vector3(1.05, 1.0, 0.92)],
 	"sand_dusk": [Vector3(0.94, 0.97, 1.04), Vector3(1.08, 1.0, 0.86)],
 	"night": [Vector3(0.94, 0.99, 1.1), Vector3(0.98, 1.0, 1.03)],
 	# (wet dark: cold shade, and the sodium lamps' warmth left to the lamps)
@@ -2156,8 +2156,10 @@ func _view_process(_dt: float) -> void:
 		window_lights.tick(real_dt)
 	passes.tick(real_dt)
 	# (that softness is for looking down on the battle: through a man's own eyes
-	# it would blur the rifle in his hands and the dials in front of him)
-	var soft: bool = Settings.get_v("dof") and not FogView.in_person(world)
+	# it would blur the rifle in his hands and the dials in front of him, and
+	# in a mission's film, whose lens is metres from what it shows, that itself)
+	var film := world.get_node_or_null(^"MissionScene") as MissionScene
+	var soft: bool = Settings.get_v("dof") and not FogView.in_person(world) and not (film != null and film.playing)
 	cam_attr.dof_blur_far_enabled = soft
 	cam_attr.dof_blur_near_enabled = soft
 	if not soft:
@@ -2459,7 +2461,7 @@ const RAIN_VEIL_INSIDE := {"rain_dusk": 1.0, "rain_night": 1.0}
 const RAIN_VEIL_GLOW := {"rain_dusk": 1.0, "rain_night": 1.0}
 ## How much the fog lies over the sky too, by mood (otherwise 0.35, and the
 ## volume's 0.15).
-const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0, "sandstorm": 0.55, "sand_dusk": 0.6}
+const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0, "sandstorm": 0.75, "sand_dusk": 0.75}
 ## How much the fog brightens looking toward the sun (otherwise FOG_SCATTER_K).
 ## The engine does it for every directional light, the cool rim light as well,
 ## so under the rain's lid by night, with neither sun nor moon to see, it

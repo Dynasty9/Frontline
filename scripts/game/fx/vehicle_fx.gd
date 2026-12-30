@@ -98,13 +98,13 @@ func make_dust(size: float, track := false) -> GeometryInstance3D:
 		pm.angle_min = -180.0
 		pm.angle_max = 180.0
 		pm.angular_velocity_max = 10.0
-		pm.scale_min = 2.2 * size
-		pm.scale_max = 4.6 * size
-		pm.scale_curve = vfx._curve([Vector2(0, 0.16), Vector2(0.3, 0.5), Vector2(1, 1.0)])
-		pm.color_ramp = vfx._ramp([0.0, 0.08, 0.4, 1.0], [Color(0.74, 0.63, 0.48, 0.0), Color(0.74, 0.63, 0.48, 0.5), Color(0.76, 0.66, 0.51, 0.26), Color(0.78, 0.7, 0.57, 0.0)])
-	var b := vfx._sys(int(24 * size) if track else int(36 * size), 4.5 if storm else 7.0, pm, vfx.dust_smoke_mat if storm else vfx.dust_haze_mat)
+		pm.scale_min = 3.6 * size
+		pm.scale_max = 6.0 * size
+		pm.scale_curve = vfx._curve([Vector2(0, 0.3), Vector2(0.3, 0.62), Vector2(1, 1.0)])
+		pm.color_ramp = vfx._ramp([0.0, 0.18, 0.5, 1.0], [Color(0.74, 0.63, 0.48, 0.0), Color(0.74, 0.63, 0.48, 0.34), Color(0.76, 0.66, 0.51, 0.2), Color(0.78, 0.7, 0.57, 0.0)])
+	var b := vfx._sys(int((40 if storm else 24) * size) if track else int((56 if storm else 36) * size), 4.5 if storm else 7.0, pm, vfx.dust_smoke_mat if storm else vfx.dust_haze_mat)
 	if storm:
-		Vfx.baked(b, Vfx.DUST_F0, Vfx.DUST_F1, 0.8)
+		Vfx.baked(b, Vfx.DUST_F0 + 10.0, Vfx.DUST_F1 + 6.0, 0.8)  # (from its wisps: a full cloud so small is a ball of cotton wool)
 		near.set_meta(&"plume", true)
 	b.one_shot = false
 	b.explosiveness = 0.0
