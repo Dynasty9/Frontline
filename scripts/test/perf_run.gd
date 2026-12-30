@@ -505,7 +505,7 @@ func _sample_frame() -> void:
 ## FL_PERF_FRAMES=file: every measured frame on a line of its own (CSV), to
 ## find what a slow one has in common with the next: when, how long, the
 ## renderer's times (those of a frame or two before: the graphics card
-## answers late), what was drawn, where from, and what was built by then.
+## answers late), what was drawn, where from, and how many patches there were.
 func _trace_frame(ms: float) -> void:
 	var viewport := main.get_viewport().get_viewport_rid()
 	var cam := main.get_viewport().get_camera_3d()
