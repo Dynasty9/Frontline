@@ -1225,7 +1225,7 @@ func watch_orders(file: String) -> String:
 	if not OS.has_feature("template"):
 		argv.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	argv.append_array(["--", "--play-orders=" + ProjectSettings.globalize_path(file), "--record-replay=" + ProjectSettings.globalize_path(folder)])
-	replay_sim_pid = OS.create_process(OS.get_executable_path(), argv, false)
+	replay_sim_pid = LocalServer.launch_sim(argv)
 	if replay_sim_pid <= 0:
 		return "Couldn't start the replay's simulation."
 	open_replay(ProjectSettings.globalize_path(folder), _battle_length(file))
