@@ -5749,3 +5749,80 @@ between runs). What's left of the men's frame is the men drawn close up
 only, on the stand-in renderer: no GPU time or frame rate measured, and on a
 real card the frame may well be held back by the GPU instead (see the near
 poses' entry above, on the M4 Pro).
+
+## The distant men placed from where their frame left them (30 December 2026)
+
+Each frame the men's frame (`SoldierBody.view_men`) reads every shown man's
+transform from his node, and then the distant figures' placing
+(`SoldierDraw.place`) asked every one of them again: whether his node was still
+there, whether it was shown, and its transform, three trips into the engine a
+man. A man drawn far off by this frame's `view_men` now keeps the transform it
+read in his row, with that pass's number (`View.node_xf`, `node_pass`), and
+`place` takes it from there when that pass is this frame's last
+(`this_frames_pass`); anyone else (the men the script still runs, a frame with
+no `view_men`) is asked as before. Nothing runs between the two in the frame,
+so what is drawn is the same. Test: `native_view.gd`
+(`test_the_distant_men_are_placed_where_their_frame_left_them`: 300 men over
+20 moves, every distant figure where his node and his body's offset put him).
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, `FL_DEBUG_DISTANT=1 --scenario=stress
+--units=500 --stress-mode=combat --seed=3 --preset=low --perf-at=5
+--perf-ticks=900`), ms over 900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| placing (`distant soldiers/place`) | 673, 690, 534 | 431, 369, 374 |
+| distant soldiers in all | 821, 851, 663 | 589, 501, 516 |
+
+Lower in all three (and in three earlier rounds of a first version, 565, 566,
+580 against 402, 446, 435): about 0.2 ms a frame with 500 men, a quarter of the
+distant men's time. Main-thread script time only, on the stand-in renderer: no
+GPU time or frame rate measured.
+
+Where the placing's time went on main (temporary timers, one run): the native
+call's first pass 396 ms over 900 frames, its second (when a group was lacking)
+63, making the lacking groups in script 45. Looked at the same run and left, ms
+over 900 frames: the overlay's symbols 1,592, groups 552, labels 522, speech
+495, men on screen 467 (`hud_overlay.gd`, changed by an open pull request), the
+HUD 511 (`hud.gd`, likewise), the order of battle 485, the ground's shade under
+the men 423, the camera 295, the atmosphere 274.
+## The shade under men laid out from their rows (30 December 2026)
+
+Every frame the shade on the ground under men and vehicles
+(`UnitShade._place_capsules`) went over the men near the camera in script to
+lay out each one's capsule: whether he's still there and shown, where he
+stands, his posture and life, his turn when he lies down, and the cells his
+shade reaches, several trips into the engine a man, till the shaders' 128
+were placed. In a 500-man fight that is every frame, as men keep moving. The
+men's capsules now come from their rows in one native call a run of men
+(`SoldierBody.shade_capsules`), each checked against the man gathered (his
+instance) and taken in the precision the script took them; the vehicles' are
+still laid out in script, between the men's runs in the same order, so the
+same ones go without when there are more than the shaders hold. Test:
+`unit_shade.gd` (`test_the_men_capsules_from_their_rows_are_the_scripts`:
+300 men of every posture and life, shown or not, some gone since the
+gathering, round and past the grid's edges and past what the shaders hold:
+every capsule and box the script's, to the bit, in order).
+
+Main and this in turn, three rounds (2-core cloud VM, 8 GB, Godot 4.8, native
+extension built with the installed stable cargo and the same library for
+both, dummy renderer under a virtual display, 1920x1080, Low,
+`--scenario=stress --units=500 --stress-mode=combat --seed=3 --preset=low
+--perf-at=5 --perf-ticks=900`), the shade's own time (`unit_shade`), ms over
+900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| unit_shade | 530.4, 484.1, 505.7 | 414.8, 436.4, 395.5 |
+
+Lower in all three: about 0.1 ms a frame less with 500 men (18% of the
+shade's time). Main-thread script time only, on the stand-in renderer: no GPU
+time or frame rate measured.
+
+Where the shade's time went on main (temporary timers, one run, ms over 900
+frames, the timers' own cost included): placing the capsules 215, laying out
+the cells 84, filling them 55, gathering the men near the camera (every
+quarter second) 122, sending the arrays 27. The layout and fill, and the
+gathering's walk over every man, are what is left.

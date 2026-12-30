@@ -9,7 +9,7 @@
 use std::f64::consts::{PI, TAU};
 
 use godot::builtin::math::ApproxEq;
-use godot::classes::Node3D;
+use godot::classes::{Engine, Node3D};
 use godot::prelude::*;
 
 use super::{flat_len, lerp_angle, SoldierBody, LIFE_ALIVE, LIFE_DEAD, LIFE_HIDDEN, TABLE};
@@ -77,6 +77,11 @@ pub(super) struct View {
     ip_a: Transform3D,
     ip_b: Transform3D,
     ip_moving: bool,
+    /// (drawn as the distant figure) his node's transform as view_men left
+    /// it, and which view_men that was (0: none), so SoldierDraw.place
+    /// needn't ask the node again after this frame's
+    pub(super) node_xf: Transform3D,
+    pub(super) node_pass: u64,
 }
 
 impl Default for View {
@@ -104,6 +109,8 @@ impl Default for View {
             ip_a: Transform3D::IDENTITY,
             ip_b: Transform3D::IDENTITY,
             ip_moving: false,
+            node_xf: Transform3D::IDENTITY,
+            node_pass: 0,
         }
     }
 }
@@ -230,6 +237,19 @@ impl Picture {
     }
 }
 
+thread_local! {
+    /// The last view_men: its number, counted up each time, and the frame
+    /// (Engine's process frames) it ran in.
+    static LAST_PASS: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, u64::MAX)) };
+}
+
+/// The number of this frame's last view_men, if it has run this frame: a man
+/// whose row has it (View.node_pass) was looked at then.
+pub(super) fn this_frames_pass() -> Option<u64> {
+    let (pass, frame) = LAST_PASS.get();
+    (frame == Engine::singleton().get_process_frames()).then_some(pass)
+}
+
 /// What a frame is the same for every man in.
 struct Frame {
     dt: f64,
@@ -244,6 +264,8 @@ struct Frame {
     /// between their last two ticks, not eased after snapshots
     host: bool,
     fraction: f64,
+    /// this view_men's number (LAST_PASS)
+    pass: u64,
 }
 
 impl Frame {
@@ -340,6 +362,7 @@ impl Frame {
             v.shown = shown;
         }
         let mut left = 0;
+        let mut drawn_from = None;
         if !shown {
             v.body = Vector3::INF;
             v.lod = false;
@@ -364,6 +387,7 @@ impl Frame {
                     model.set_visible(false);
                 }
                 v.stride(self.dt, at);
+                drawn_from = Some(node);
             } else {
                 left = VIEW_DRAWN;
             }
@@ -380,6 +404,10 @@ impl Frame {
             to.shown = v.shown;
             to.body = v.body;
             to.body_yaw = v.body_yaw;
+            (to.node_xf, to.node_pass) = match drawn_from {
+                Some(node) => (node, self.pass),
+                None => (Transform3D::IDENTITY, 0),
+            };
         });
         left
     }
@@ -509,6 +537,11 @@ view_api!([
             grow,
             host,
             fraction,
+            pass: LAST_PASS.with(|last| {
+                let pass = last.get().0 + 1;
+                last.set((pass, Engine::singleton().get_process_frames()));
+                pass
+            }),
         };
         let men = slots.as_slice();
         let from = (from.max(0) as usize).min(men.len());
