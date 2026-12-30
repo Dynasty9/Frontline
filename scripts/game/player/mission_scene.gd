@@ -73,7 +73,8 @@ func _spot() -> void:
 	_age = 0.0
 	_long = secs
 	_at = _shots[0].get("at", world.cam.focus_pos)
-	_saved = PilotView.take_camera(world)
+	if not playing:  # (one film cutting into another: the view to go back to is the player's, not the last film's)
+		_saved = PilotView.take_camera(world)
 	playing = true
 
 

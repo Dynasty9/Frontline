@@ -229,9 +229,9 @@ func _open(d: MissionDirector) -> void:
 		# beside the first Little Bird as it goes in over the roofs, its men on the benches
 		{"on": lifts[0].eid, "air": true, "secs": 4.4, "up": 0.9, "fov": 42.0, "path": "0,2,0,12.5,-4,2.5;4.4,0,0,9,-7,1.95"},
 		# and among the Black Hawks behind it, the whole city under them
-		{"on": hawks[0].eid, "air": true, "secs": 6.0, "up": 0.6, "fov": 48.0, "path": "0,5,-3,38,-13,-0.5;6,-2,1,23,-19,-0.95"},
-		# in the street outside the house as she comes to the hover and the ropes go down
-		{"on": hawks[0].eid, "secs": 7.6, "up": 8.0, "fov": 52.0, "path": "0,0,0,31,9,0.1;7.6,0,0,24,11,-0.12"},
+		{"on": hawks[1].eid, "air": true, "secs": 6.0, "up": 0.0, "fov": 46.0, "path": "0,0,0,52,-5,-2.45;6,0,0,46,-8,-2.05"},
+		# in the street outside the house as they come to the hover and the ropes go down
+		{"at": MogadishuMap.CORNERS[0], "secs": 7.6, "up": 8.0, "fov": 52.0, "path": "0,0,0,27.5,9,-0.02;7.6,0,0,24,10,-0.13"},
 	], ["Mogadishu", "3 October 1993  1542 hours", "Hawlwadig Road", "Task Force Ranger"])
 	d.radio("Command bird: All stations, this is the go. Assault teams on the house, Rangers on the four corners. Thirty minutes and we're home.", MogadishuMap.TARGET)
 	d.start("house", func() -> void: _found(d))
@@ -305,7 +305,7 @@ func _strike(d: MissionDirector) -> void:
 	scene(d, [
 		{"on": v.eid, "air": true, "secs": 3.2, "up": 0.6, "fov": 44.0, "path": "0,0,0,30,5,2.3;3.2,0,0,22,1,2.6"},
 		# from down the street she falls into
-		{"at": MogadishuMap.CRASH, "secs": 5.8, "up": 9.0, "fov": 50.0, "path": "0,0,0,56,5,1.55;5.8,0,0,42,-6,1.47"},
+		{"at": MogadishuMap.CRASH, "secs": 5.8, "up": 9.0, "fov": 50.0, "path": "0,0,0,48,4,1.55;5.8,0,0,33,-6,1.45"},
 	])
 	d.after(from.distance_to(aim) / 60.0, func() -> void:
 		if not _live(v):
