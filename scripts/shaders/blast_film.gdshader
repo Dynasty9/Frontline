@@ -100,7 +100,10 @@ void vertex() {
 		vec4 above = frame_box(over_bounds, floor(v_frame.x));
 		box = vec4(min(box.xy, above.xy), max(box.zw, above.zw));
 	}
-	box = clamp(box + vec4(-0.03, -0.03, 0.03, 0.03), vec4(0.0), vec4(1.0));
+	// (and room for what vary bends out past the film's own outline: without it
+	// a fireball ended in a straight edge)
+	float spare = 0.03 + vary.z * 0.8;
+	box = clamp(box + vec4(-spare, -spare, spare, spare), vec4(0.0), vec4(1.0));
 	if (mirror < 0.0) box.xz = vec2(1.0 - box.z, 1.0 - box.x);
 	UV = mix(box.xy, box.zw, UV);
 	// The film stands on the burst, its foot on the ground, and tips back only
@@ -225,8 +228,8 @@ void fragment() {
 		// (one film, many blasts: each has its own bulges, bent out of the picture
 		// slowly enough that its billows keep their shape. Its foot and the
 		// picture's edges stay where they are)
-		vec2 at = uv * 2.6 + vary.xy;
-		vec2 bend = vec2(grain(at), grain(at + 17.0)) - 0.5 + (vec2(grain(at * 2.1 + 5.0), grain(at * 2.1 + 29.0)) - 0.5) * 0.4;
+		vec2 at = uv * 1.9 + vary.xy;
+		vec2 bend = vec2(grain(at), grain(at + 17.0)) - 0.5 + (vec2(grain(at * 2.1 + 5.0), grain(at * 2.1 + 29.0)) - 0.5) * 0.2;
 		vec2 room = smoothstep(vec2(0.0), vec2(0.2), min(uv, 1.0 - uv));
 		uv += bend * vary.z * room.x * room.y;
 	}
