@@ -176,7 +176,9 @@ func _lorry(d: MissionDirector, kind: String, at: Vector3, yaw: float) -> Vehicl
 
 func _first_line(d: MissionDirector) -> void:
 	for t: Array in EastingMap.LINE:
-		_line.append(_theirs(d, "t72m1", t[0], Defs.yaw_of(EastingMap.facing(float(t[1])))).eid)
+		var v := _theirs(d, "t72m1", t[0], Defs.yaw_of(EastingMap.facing(float(t[1]))))
+		v.smoke_left = 0  # (caught with the crews out of their seats: nobody fires the dischargers)
+		_line.append(v.eid)
 	for b: Vector3 in EastingMap.BUNKERS:
 		_garrison(d, "fighter_cell", b)
 	var men := ["fighter_cell", "rpg_team", "fighter_cell", "pkm_team"]
@@ -484,6 +486,10 @@ func tick(d: MissionDirector) -> void:
 		var spared := d.world.entity(id) as Vehicle
 		if _live(spared):
 			spared.hp = spared.max_hp * 5.0
+	for v: Variant in tanks + scouts if not _spared.is_empty() else []:
+		# (nor do the rest shoot at one that's waiting for its round)
+		if _live(v) and is_instance_valid((v as Vehicle).target) and (v as Vehicle).target != (v as Vehicle).forced_target and (v as Vehicle).target.eid in _spared:
+			(v as Vehicle).target = null
 	if not _missile.is_empty() and d.world.entity(int(_missile[0])) == null:
 		_goes_up(d, _missile[1])
 		_missile.clear()
@@ -495,12 +501,10 @@ func tick(d: MissionDirector) -> void:
 func _over_the_top(d: MissionDirector) -> void:
 	d.radio("Gunner: Contact! Tanks, direct front! Eight of them, dug in on the back of the slope. Fire! Fire sabot!", ctx.line)
 	_no_smoke(d)
-	for i: int in _line.size():
-		var t := d.world.entity(_line[i]) as Vehicle
+	for id: int in _line.slice(2, 6):
+		var t := d.world.entity(id) as Vehicle
 		if t != null:
-			if i in range(2, 6):
-				t.brew_up_next = 1  # (racked with loose shells, as they were: these ones lose their turrets)
-			t.smoke_left = 0  # (caught with the crews out of their seats: nobody fires the dischargers)
+			t.brew_up_next = 1  # (racked with loose shells, as they were: these ones lose their turrets)
 
 
 ## The first Abrams to have a T-72 in its sights over the top, and the film of

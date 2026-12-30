@@ -10,7 +10,7 @@ extends Node3D
 ## to `fly` seconds, shedding the three petals that held it in the barrel, and
 ## the mission's script lands the real blow as it arrives.
 
-const FROM := Vector3(-3.8, 0.45, 2.3)  # the lens before the gun fires: along the shot from the muzzle, above it, to its side (m)
+const FROM := Vector3(-2.7, 0.8, 1.9)  # the lens before the gun fires: along the shot from the muzzle, above it, to its side (m)
 const WITH := Vector3(-2.3, 0.42, 0.85)  # and with a dart in flight
 const WITH_MISSILE := Vector3(-3.6, 1.0, 1.7)  # (further out: its motor's smoke is right behind it)
 const SHORT := 15.0  # it pulls up this far short of what's hit (m)
@@ -38,6 +38,7 @@ var _landed := -1.0  # when a missile got there (s into the shot)
 var _p := Vector3.ZERO  # the missile, and which way it's going
 var _dir := Vector3.RIGHT
 var _dart: Node3D
+var _tail: MeshInstance3D
 var _petals: Array[Node3D] = []
 var _dusted := 0.0
 var _cam := Vector3.INF
@@ -126,14 +127,15 @@ func _with_dart(t: float) -> Transform3D:
 	_show_dart(p, dir, u, since)
 	# (off the gun and in behind the dart over the first stretch, out and up over the last)
 	var on := smoothstep(0.0, 0.22, u)
-	var off := smoothstep(0.45, 1.0, u)
+	# (it lets the dart run on ahead, and rises and swings out no faster than
+	# that, so the dart is still in the picture as it gets there)
+	var off := pow(clampf((u - 0.4) / 0.6, 0.0, 1.0), 2.0)
 	var by := FROM.lerp(WITH, on)
-	var along := u * far + by.x
-	along = minf(along, lerpf(along, far - SHORT, off))
+	var along := u * far + lerpf(by.x, -SHORT, off)
 	var after := maxf(since - _fly, 0.0)
 	along -= 2.2 * (1.0 - exp(-1.6 * after))  # (knocked back by what goes up in front of it, and drifting)
 	return _lens(_at(clampf(along / far, 0.0, 1.0)) + dir * minf(along, 0.0), dir, Vector2(lerpf(by.y, OFF.x, off), lerpf(by.z, OFF.y, off)),
-		(p + dir * 9.0).lerp(_hit, smoothstep(0.35, 0.95, u)), after)
+		(p + dir * minf(9.0, (1.0 - u) * far)).lerp(_hit, smoothstep(0.6, 1.0, u) * 0.6), after)
 
 
 ## After a missile: it steers and it weaves, and the camera is always a little
@@ -188,13 +190,17 @@ func _show_dart(p: Vector3, dir: Vector3, u: float, since: float) -> void:
 	_dart.visible = since >= 0.0 and u < 1.0
 	if not _dart.visible:
 		return
-	_dart.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP) * Basis(Vector3.BACK, since * 9.0), p)
+	_dart.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP) * Basis(Vector3.BACK, since * 0.6), p)
+	# (its tracer is what shows of it further off)
+	var glow := 1.0 + 6.0 * smoothstep(0.55, 1.0, u)
+	_tail.scale = Vector3(glow, 1.0, glow)
 	# the petals open like a flower and the air takes them back past the lens
 	var k := u / PETALS
 	for i: int in _petals.size():
 		var petal := _petals[i]
 		petal.visible = k < 1.0
-		var a := TAU * i / _petals.size()
+		# (between two of them is where the camera is)
+		var a := atan2(WITH.y, WITH.z * side) + TAU * (i + 0.5) / _petals.size()
 		var out := Vector3(cos(a), sin(a), 0.0)
 		petal.position = out * (0.045 + 1.5 * k * k) + Vector3(0, 0, -0.1 + 3.6 * k * k)
 		petal.basis = Basis(out.cross(Vector3.FORWARD).normalized(), -minf(k * 2.4, 2.0) - 5.0 * k * k) * Basis(Vector3.BACK, a)
@@ -224,8 +230,9 @@ func _make_dart() -> void:
 	glow.albedo_color = Color(1.0, 0.55, 0.2)
 	glow.emission_enabled = true
 	glow.emission = Color(1.0, 0.45, 0.14)
-	glow.emission_energy_multiplier = 7.0
+	glow.emission_energy_multiplier = 14.0
 	var tail := MeshInstance3D.new()
+	_tail = tail
 	tail.mesh = _tube(0.001, 0.017, 0.42)
 	tail.material_override = glow
 	tail.rotation.x = -PI * 0.5
@@ -234,18 +241,49 @@ func _make_dart() -> void:
 	_dart.add_child(tail)
 	for i: int in 3:
 		var petal := Node3D.new()
-		var half := BoxMesh.new()
-		half.size = Vector3(0.05, 0.085, 0.46)
 		var body := MeshInstance3D.new()
-		body.mesh = half
+		body.mesh = _petal_mesh()
 		petal.add_child(Mats.apply(body, "aluminium"))
-		var saddle := MeshInstance3D.new()
-		var lump := BoxMesh.new()
-		lump.size = Vector3(0.085, 0.11, 0.1)
-		saddle.mesh = lump
-		petal.add_child(Mats.apply(saddle, "aluminium"))
 		_dart.add_child(petal)
 		_petals.append(petal)
+
+
+## A third of a sabot: a shell of light alloy round the dart, a scoop at its
+## front for the air to get under and a thick saddle where it filled the bore.
+## Made about its own middle, facing +X.
+func _petal_mesh() -> ArrayMesh:
+	# [along it, how far out its skin is] (m), front to back
+	var skin := [Vector2(-0.27, 0.062), Vector2(-0.255, 0.07), Vector2(-0.2, 0.047), Vector2(-0.09, 0.041), Vector2(-0.055, 0.074), Vector2(0.03, 0.076), Vector2(0.05, 0.046), Vector2(0.17, 0.034), Vector2(0.28, 0.026)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ring := func(k: int, a: float, inner: bool) -> Vector3:
+		var p: Vector2 = skin[k]
+		var out := (p.y - 0.012 if k == 0 else 0.022) if inner else p.y
+		return Vector3(cos(a) * out - 0.045, sin(a) * out, p.x)
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+		for v: Vector3 in [a, b, c, a, c, d]:
+			st.set_uv(Vector2(v.z * 4.0, v.y * 4.0))
+			st.add_vertex(v)
+	const WAYS := 7
+	const HALF := PI / 3.0 - 0.03
+	for k: int in skin.size() - 1:
+		for w: int in WAYS:
+			var a := lerpf(-HALF, HALF, float(w) / WAYS)
+			var b := lerpf(-HALF, HALF, float(w + 1) / WAYS)
+			quad.call(ring.call(k, a, false), ring.call(k + 1, a, false), ring.call(k + 1, b, false), ring.call(k, b, false))
+			quad.call(ring.call(k, b, true), ring.call(k + 1, b, true), ring.call(k + 1, a, true), ring.call(k, a, true))
+			if k == 0:
+				quad.call(ring.call(0, a, false), ring.call(0, b, false), ring.call(0, b, true), ring.call(0, a, true))
+			if k == skin.size() - 2:
+				quad.call(ring.call(k + 1, b, false), ring.call(k + 1, a, false), ring.call(k + 1, a, true), ring.call(k + 1, b, true))
+		for e: float in [-HALF, HALF]:
+			var f: Array = [ring.call(k, e, false), ring.call(k, e, true), ring.call(k + 1, e, true), ring.call(k + 1, e, false)]
+			if e > 0.0:
+				f.reverse()
+			quad.callv(f)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
 
 
 func _tube(bottom: float, top: float, long: float) -> CylinderMesh:
