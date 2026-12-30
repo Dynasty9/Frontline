@@ -181,6 +181,7 @@ var _sus := Vector3.ZERO
 var _sus_v := Vector3.ZERO
 var _gun_kick := 0.0  # (view) how far the turret is jolted back by its own gun
 var aim_offset := Vector3.INF  # (replicated) where the crew lay their guns, from the vehicle (INF: nowhere), so a client's view lays them too
+var bench_riders := BenchRiders.new(self)  # (view) the men sitting outside a Little Bird
 var mounted_guns := MountedGuns.new(self)  # (view) the machine guns laid, kicking and smoking, and the men on them
 var _turret_rest := Vector3.INF
 var _vel_s := Vector3.ZERO
@@ -1615,6 +1616,8 @@ func _view_process(dt: float) -> void:
 		_lay_gun_view(dt)
 	if _vm and not _vm.mg_mounts.is_empty() and shown:
 		mounted_guns.tick(dt)
+	if _vm and not _vm.bench_seats.is_empty() and shown:
+		bench_riders.tick(dt)
 	if _vm and _vm.elev:
 		_elevate_view(dt)
 	if _vm and not _vm.turrets.is_empty() and shown:
@@ -2027,6 +2030,7 @@ func _build_model() -> void:
 	turret = k.turret
 	_vm = k
 	mounted_guns.build_gunners()
+	bench_riders.clear()
 	if bent_skirts:
 		k.pose_skirts(bent_skirts)
 	_belt_yaw = rotation.y

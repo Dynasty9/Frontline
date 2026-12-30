@@ -62,6 +62,8 @@ static func build(k: VehicleModels, team: int, rng_seed: int, v: int) -> void:
 			for z: float in [-0.85, 0.5]:
 				VmHeli._tube(k, m, Vector3(s * 0.95, 0.38, z), Vector3(s * 1.1, 0.76, z), 0.025, "gunmetal_w", null, 6)
 				VmHeli._tube(k, m, Vector3(s * 0.66, 0.92, z), Vector3(s * 0.85, 0.77, z), 0.025, "gunmetal_w", null, 6)
+			for z: float in [-0.62, 0.36]:
+				k.bench_seats.append(Transform3D(Basis(Vector3.UP, -s * PI * 0.5), Vector3(s * 1.1, 0.95, z)))
 			# a grab rail over the doorway
 			VehicleDoors.pull(k, m, Vector3(s * 0.59, 1.87, -0.175), Vector3(s, 0, 0), Vector3.BACK, 1.25, 0.012)
 	elif v == 1:

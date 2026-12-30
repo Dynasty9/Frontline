@@ -2160,8 +2160,13 @@ func _view_process(_dt: float) -> void:
 	# it would blur the rifle in his hands and the dials in front of him)
 	var soft: bool = Settings.get_v("dof") and not FogView.in_person(world)
 	cam_attr.dof_blur_far_enabled = soft
-	cam_attr.dof_blur_near_enabled = soft
+	# (a mission's film is shot close to what it's about, which must be sharp)
+	cam_attr.dof_blur_near_enabled = soft and not world.on_film()
 	if not soft:
+		return
+	if world.on_film():
+		cam_attr.dof_blur_far_distance = FILM_SHARP
+		cam_attr.dof_blur_far_transition = FILM_SHARP * 2.5
 		return
 	# a gentle depth of field about the camera's target: the far blur begins
 	# well behind it and comes in slowly, so the middle distance stays sharp
@@ -2176,6 +2181,8 @@ func _view_process(_dt: float) -> void:
 
 # --- cinematic lighting -------------------------------------------------------
 
+## In a mission's film everything as near as this is sharp (m).
+const FILM_SHARP := 170.0
 ## The sun's shadow reach for each Shadow quality (as apply_settings sets it).
 const SHADOW_REACH := [0.0, 140.0, 800.0, 1200.0]
 var _fit_far := -1.0  # the reach the adaptive fit last set (-1: not fitted)

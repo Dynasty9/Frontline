@@ -60,3 +60,14 @@ func test_men_are_dressed_for_1993_only_there() -> void:
 func test_a_light_can_turn_twice() -> void:
 	var night := TimeOfDay.between("dusk", "night", 0.0)
 	eq(night.mood, "dusk", "night falls out of the dusk, not the afternoon the battle began in")
+
+
+func test_two_men_sit_on_each_side_of_a_little_bird_looking_out() -> void:
+	var bird := VehicleModels.build("mh6j", 0, 0)
+	eq(bird.bench_seats.size(), 4, "two a side")
+	for seat: Transform3D in bird.bench_seats:
+		check((-seat.basis.z).x * seat.origin.x > 0.9, "he faces out from his own side")
+	bird.root.free()
+	var armed := VehicleModels.build("ah6j", 0, 0)
+	check(armed.bench_seats.is_empty(), "the armed one has guns where the benches go")
+	armed.root.free()

@@ -81,6 +81,9 @@ var mg_stow: Array[float] = []
 ## grips as the gun turns but never steps off it. An area of no size is one
 ## spot he stands on, turning with "on" (a gunner in a hatch).
 var gunner_floor: Dictionary = {}
+## Where men sit on benches outside, facing the way they look: their hips
+## (BenchRiders).
+var bench_seats: Array[Transform3D] = []
 ## The gun is worked from a seat (a passenger's swing-arm gun): no gunner is
 ## drawn on it, as there's no seated pose for him.
 var gunner_seated := false

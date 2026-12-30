@@ -231,7 +231,7 @@ func _open(d: MissionDirector) -> void:
 		# beside the first Little Bird as it goes in over the roofs, its men on the benches
 		{"on": lifts[0].eid, "air": true, "secs": 4.4, "up": 0.9, "fov": 42.0, "path": "0,2,0,12.5,-4,2.5;4.4,0,0,9,-7,1.95"},
 		# and among the Black Hawks behind it, the whole city under them
-		{"on": hawks[1].eid, "air": true, "secs": 6.0, "up": 0.0, "fov": 46.0, "path": "0,0,0,52,-5,-2.45;6,0,0,46,-8,-2.05"},
+		{"on": hawks[1].eid, "air": true, "secs": 6.0, "up": 0.0, "fov": 46.0, "path": "0,0,0,54,-8,-2.45;6,0,0,70,-15,-2.15"},
 		# in the street outside the house as they come to the hover and the ropes go down
 		{"at": MogadishuMap.CORNERS[0], "secs": 7.6, "up": 8.0, "fov": 52.0, "path": "0,0,0,27.5,9,-0.02;7.6,0,0,24,10,-0.13"},
 	], ["Mogadishu", "3 October 1993  1542 hours", "Hawlwadig Road", "Task Force Ranger"])
