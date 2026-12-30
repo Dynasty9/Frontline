@@ -2,11 +2,13 @@
 //! the host last said he was, shows or hides him, and chooses between his own
 //! model and the distant figure he shares with others. Most men are far off or
 //! out of the picture and need nothing else, so their frame never reaches the
-//! script (as Soldier._view_process, which still does the men close up, and
-//! every man of a battle this computer runs itself).
+//! script (as Soldier._view_process, which still does the men close up). In a
+//! battle this computer runs itself the same is done for the host, whose men
+//! are drawn between their last two ticks rather than eased after snapshots.
 
 use std::f64::consts::{PI, TAU};
 
+use godot::builtin::math::ApproxEq;
 use godot::classes::Node3D;
 use godot::prelude::*;
 
@@ -70,6 +72,11 @@ pub(super) struct View {
     /// nothing does), and whether another man stands in front of him
     pub(super) hide_look: f64,
     pub(super) crowded: bool,
+    /// (host) where his node stood at his last two ticks, and whether those
+    /// differ: he's drawn between them (Entity.ip_capture, ip_offset)
+    ip_a: Transform3D,
+    ip_b: Transform3D,
+    ip_moving: bool,
 }
 
 impl Default for View {
@@ -94,6 +101,9 @@ impl Default for View {
             pose_team: -1,
             hide_look: 0.0,
             crowded: false,
+            ip_a: Transform3D::IDENTITY,
+            ip_b: Transform3D::IDENTITY,
+            ip_moving: false,
         }
     }
 }
@@ -103,26 +113,69 @@ impl View {
         self.model = None;
     }
 
-    /// As Soldier._update_body for a client's man: his drawn body turns no
-    /// faster than a man can.
-    fn settle_body(&mut self, dt: f64, alive: bool, act: i32, here: Vector3, yaw: f64) {
-        self.offset = Transform3D::IDENTITY;
+    /// The tick just ended: his node's place now, after the one before
+    /// (as Entity.ip_capture).
+    fn capture(&mut self, now: Transform3D) {
+        self.ip_a = self.ip_b;
+        self.ip_b = now;
+        if self.ip_a.origin.distance_squared_to(self.ip_b.origin) > 16.0 {
+            self.ip_a = self.ip_b; // a jump (spawn, teleport): no blur across it
+        }
+        self.ip_moving = !self.ip_a.approx_eq(&self.ip_b);
+    }
+
+    /// (host) What puts his model where he is this far (`fraction`) between
+    /// his last two ticks, from his node at `now` (as Entity.ip_offset).
+    fn between(&self, now: Transform3D, fraction: f64) -> Transform3D {
+        if !self.ip_moving {
+            return Transform3D::IDENTITY;
+        }
+        now.affine_inverse() * self.ip_a.interpolate_with(&self.ip_b, fraction as f32)
+    }
+
+    /// As Soldier._update_body: his drawn body turns no faster than a man
+    /// can. `start` is where his model is put from his node before that (the
+    /// host's place between ticks, a client's none), `node` his node; on the
+    /// host the boots also trail a little across the ground (`lag`).
+    fn settle_body(
+        &mut self,
+        dt: f64,
+        alive: bool,
+        act: i32,
+        node: Transform3D,
+        start: Transform3D,
+        lag: bool,
+    ) {
+        self.offset = start;
         if !alive || ACTS_NO_GROUND_SETTLE.contains(&act) {
             self.body = Vector3::INF;
             return;
         }
+        let sample = node * start;
+        let here = sample.origin;
+        let yaw = sample.basis.get_euler().y as f64;
         if here == self.body && near(self.body_yaw, yaw) {
             return;
         }
-        let was = self.body;
-        self.body = here;
-        if !was.is_finite() || was.distance_squared_to(here) > 2.25 {
+        if !self.body.is_finite() || self.body.distance_squared_to(here) > 2.25 {
+            self.body = here;
             self.body_yaw = yaw;
             return;
         }
+        let mut trail = Vector3::ZERO;
+        if lag {
+            let mut apart = self.body - here;
+            apart.y = 0.0;
+            trail = (apart * (-dt * 13.0).exp() as f32).limit_length(Some(0.32));
+            if trail.length_squared() < 0.000001 {
+                trail = Vector3::ZERO;
+            }
+        }
+        self.body = here + trail;
         self.body_yaw = rotate_toward(self.body_yaw, yaw, BODY_TURN_RATE * dt);
         let turn = angle_difference(yaw, self.body_yaw) as f32;
-        self.offset.basis = Basis::from_axis_angle(Vector3::UP, turn);
+        self.offset.origin += node.basis.inverse() * trail;
+        self.offset.basis = self.offset.basis.rotated(Vector3::UP, turn);
     }
 
     /// As Soldier._stride_distant.
@@ -187,6 +240,10 @@ struct Frame {
     plain: bool,
     /// (grow, near, far) as Soldier.VIEW_GROW, VIEW_GROW_NEAR, VIEW_GROW_FAR
     grow: Vector3,
+    /// this computer runs the battle: men are drawn `fraction` of the way
+    /// between their last two ticks, not eased after snapshots
+    host: bool,
+    fraction: f64,
 }
 
 impl Frame {
@@ -273,7 +330,11 @@ impl Frame {
         if !me.is_instance_valid() {
             return 0;
         }
-        let at = self.follow(&mut me, &v);
+        let at = if self.host {
+            me.get_position()
+        } else {
+            self.follow(&mut me, &v)
+        };
         if shown != v.shown {
             me.set_visible(shown);
             v.shown = shown;
@@ -284,8 +345,13 @@ impl Frame {
             v.lod = false;
             v.last = at;
         } else {
-            let yaw = me.get_transform().basis.get_euler().y as f64;
-            v.settle_body(self.dt, life == LIFE_ALIVE, act, at, yaw);
+            let node = me.get_transform();
+            let start = if self.host {
+                v.between(node, self.fraction)
+            } else {
+                Transform3D::IDENTITY
+            };
+            v.settle_body(self.dt, life == LIFE_ALIVE, act, node, start, self.host);
             let distance = self.eye.distance_to(at) as f64;
             v.scale = self.grown(distance);
             v.lod = distance > if v.lod { LOD_NEAR } else { LOD_FAR }
@@ -376,11 +442,46 @@ view_api!([
         });
     }
 
-    /// The frame of every man in these rows, on a client: `from` on, then
+    /// (host) Where each man's node stands at the end of the tick, after where
+    /// it stood at the one before (slots as for upkeep_all; Entity.ip_capture).
+    #[func]
+    fn ip_capture_all(slots: PackedInt32Array) {
+        for &slot in slots.as_slice() {
+            let slot = slot as usize;
+            let Some(me) = TABLE.with_borrow(|t| (!t.men[slot].gone).then(|| t.men[slot].me.clone()).flatten()) else {
+                continue;
+            };
+            if !me.is_instance_valid() {
+                continue;
+            }
+            let now = me.get_transform();
+            TABLE.with_borrow_mut(|t| t.men[slot].view.capture(now));
+        }
+    }
+
+    /// (host) Whether his node moved between his last two ticks: he's drawn
+    /// between them only then.
+    #[func]
+    fn ip_moving(&self) -> bool {
+        let slot = self.row.slot;
+        TABLE.with_borrow(|t| t.men[slot].view.ip_moving)
+    }
+
+    /// (host) What puts his model where he is `fraction` of the way between
+    /// his last two ticks, from his node at `now` (Entity.ip_offset).
+    #[func]
+    fn ip_offset(&self, now: Transform3D, fraction: f64) -> Transform3D {
+        let slot = self.row.slot;
+        TABLE.with_borrow(|t| t.men[slot].view.between(now, fraction))
+    }
+
+    /// The frame of every man in these rows: `from` on, then
     /// round to the ones before (SoldierViewBatch gives those left waiting for
     /// a pose the first turn). `eye` is where the view's camera is and
     /// `planes` its frustum; `plain` leaves men their own size and `grow` is
     /// how much larger they're drawn far off, from how near to how far.
+    /// `host` when this computer runs the battle, his men drawn `fraction` of
+    /// the way between their last two ticks.
     /// Returns the men whose scripts have something left to do (VIEW_*), in
     /// that order.
     #[func]
@@ -395,6 +496,8 @@ view_api!([
         planes: Array<Plane>,
         plain: bool,
         grow: Vector3,
+        host: bool,
+        fraction: f64,
     ) -> PackedInt32Array {
         let frame = Frame {
             dt,
@@ -404,6 +507,8 @@ view_api!([
             picture: Picture::of(&planes),
             plain,
             grow,
+            host,
+            fraction,
         };
         let men = slots.as_slice();
         let from = (from.max(0) as usize).min(men.len());
