@@ -848,7 +848,7 @@ func _kit_out() -> void:
 		world.set_meta("drop_asked", true)  # (and --pilot-track and the rest have him from there)
 		world.hud.barracks.go_in(world.hud.barracks.door() != null)
 		return
-	world.hud.barracks.choose_slot(Loadout.SLOTS.find(said[0]))
+	world.hud.barracks.choose_named(said[0])
 	if said.size() > 1:
 		world.hud.barracks.choose(int(said[1]))
 

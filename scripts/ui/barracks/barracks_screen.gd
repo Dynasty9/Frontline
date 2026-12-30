@@ -281,6 +281,12 @@ func choose_slot(i: int, quiet := false) -> void:
 		Sfx.ui("ui_tick")
 
 
+## The same by the slot's name in Loadout.SLOTS (test_hooks.gd, which can't
+## name Loadout: it's compiled before the menu, and would bring the game with it).
+func choose_named(what: String) -> void:
+	choose_slot(Loadout.SLOTS.find(what))
+
+
 ## Puts choice `n` in the slot he's on.
 func choose(n: int) -> void:
 	var from := Loadout.choices(rifle, Loadout.SLOTS[slot])
