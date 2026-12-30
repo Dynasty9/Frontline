@@ -2,6 +2,11 @@
 title = "Kit out your soldier in the barracks"
 summary = "Pick the sight, muzzle, grip, magazine and light on your rifle, your armour and what's in your pouches, then walk out of your Barracks or parachute in with it."
 kind = "new"
+
+[[videos]]
+file = "barracks.webm"
+poster = "barracks.jpg"
+caption = "A 4x scope, suppressor, grip, laser and heavy plates chosen in the barracks, then out of the door and into the fight."
 +++
 
 - **The barracks.** Press **Shift+M** and your rifle lies on the bench in front of you, your soldier beside it. Pick with

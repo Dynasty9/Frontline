@@ -427,7 +427,9 @@ func _draw_scope(ci: CanvasItem, size: Vector2) -> void:
 func _draw_hit(ci: CanvasItem, size: Vector2) -> void:
 	var c := size * 0.5
 	if _down_t > 0.0 and _down_words != "":
-		UiKit.caps_at(ci, c + Vector2(-UiKit.caps_w(_down_words, fs(12)) * 0.5, 62.0 * k), _down_words, fs(12), UiKit.fa(UiKit.TEXT, clampf(_down_t / 0.4, 0.0, 1.0)))
+		# (through a scope, below its marks for the drop)
+		var under := size.y * 0.3 if cv.hands != null and cv.hands.optic and cv.ads > 0.5 else 62.0 * k
+		UiKit.caps_at(ci, c + Vector2(-UiKit.caps_w(_down_words, fs(12)) * 0.5, under), _down_words, fs(12), UiKit.fa(UiKit.TEXT, clampf(_down_t / 0.4, 0.0, 1.0)))
 	var down := _kill_t > 0.0
 	var left := _kill_t / KILL_MARK if down else _hit_t / HIT_MARK
 	if left <= 0.0:
