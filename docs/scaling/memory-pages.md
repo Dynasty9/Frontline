@@ -18,7 +18,7 @@ Mean tick, ms, three runs of each:
 A dedicated server started by hand can set the same variable. Windows gives large pages only to accounts granted
 the right to lock memory, and Apple's processors use larger pages already, so neither gets this.
 
-**The tuned engine isn't used.** It was Godot 4.8 built with clang from profiles of three other battles
+**The tuned engine isn't used.** It was Godot 4.8 compiled by clang from profiles of three other battles
 (`-fprofile-use`, thin LTO). It plays the same battles, but 5 % isn't worth building and testing an engine of our own for
 every platform.
 
