@@ -199,6 +199,41 @@ func test_the_akms_bolt_is_drawn_by_hand() -> void:
 	h.free()
 
 
+## The rifle has weight: it's left behind as he sets off, sinks as he lands,
+## hardly stirs at his eye, and comes back to rest where he holds it.
+func test_the_rifle_has_weight() -> void:
+	var h := CommanderHands.make(0, "rifle", null, self)
+	add_child(h)
+	var off := func(v: Vector3, aim: float) -> Vector3:
+		h._going = Vector3.INF
+		h._heft = Vector3.ZERO
+		h._heft_v = Vector3.ZERO
+		h._breath = 0.0
+		h.pose(0.0, aim, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		var rest := h.gun.position
+		h.weigh(0.016, Vector3.ZERO)
+		for i in 6:
+			h.weigh(0.016, v)
+		h.pose(0.0, aim, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		return h.gun.position - rest
+	check(off.call(Vector3(0.0, 0.0, -4.0), 0.0).z > 0.005, "left behind as he sets off")
+	check(off.call(Vector3(3.0, 0.0, 0.0), 0.0).x < -0.005, "and as he steps to the right")
+	check(off.call(Vector3(0.0, 4.0, 0.0), 0.0).y < -0.005, "sinking as the ground stops him")
+	check(off.call(Vector3(0.0, 4.0, 0.0), 1.0).length() < 0.007, "hardly stirring at his eye")
+	for i in 90:
+		h.weigh(0.016, Vector3(0.0, 4.0, 0.0))
+	near(h._heft.length(), 0.0, 0.001, "and back where he holds it")
+	h.free()
+
+
+## The keys along the foot of the glass are there as he comes down, and gone
+## once he's found his feet.
+func test_the_keys_make_way_for_the_rifle() -> void:
+	eq(CommanderHud.keys_shown(0.0), 1.0, "there as he lands")
+	eq(CommanderHud.keys_shown(CommanderHud.KEYS_FOR), 1.0, "for a while")
+	eq(CommanderHud.keys_shown(CommanderHud.KEYS_FOR + CommanderHud.KEYS_GO), 0.0, "then gone")
+
+
 ## The empty cases are the size of the real ones, closed at the head and open
 ## at the mouth, and leave the M4 by its port: over the magazine, not the trigger.
 func test_the_cases_are_real_ones_out_of_the_port() -> void:

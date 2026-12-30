@@ -1,0 +1,10 @@
++++
+title = "A clear view of your rifle, and some weight to it"
+summary = "The dark band across the bottom of the screen is gone on foot, and the key hints step aside once you've found your feet. Your rifle now lags as you set off, swings as you sidestep, floats in a jump and sinks as you land."
+kind = "improved"
++++
+
+- **Nothing over your rifle.** Health and ammunition sit in soft corners of their own. The key hints leave after a quarter
+  of a minute; F1 brings up every control.
+- **A rifle with weight.** It trails you as you set off and carries on as you stop. Landing from a jump dips your
+  head and the muzzle. Aimed, it stays steady against your cheek.

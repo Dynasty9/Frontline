@@ -459,9 +459,11 @@ func _feel(dt: float) -> void:
 	var at := drawn()
 	var moved := 0.0
 	var dropped := 0.0
+	var going := Vector3.ZERO
 	if _last_at != Vector3.INF and dt > 0.0:
 		moved = Defs.flat(at - _last_at).length()
 		dropped = _last_at.y - at.y
+		going = (at - _last_at) / dt
 	_last_at = at
 	var speed := moved / maxf(dt, 0.0001)
 	stride = lerpf(stride, clampf(speed / Soldier.SPEEDS[0], 0.0, 1.6) if not CommanderBody.in_air(s) else 0.0, 1.0 - exp(-dt * 8.0))
@@ -511,6 +513,7 @@ func _feel(dt: float) -> void:
 		hands.lean = lerpf(hands.lean, c.strafe * clampf(stride, 0.0, 1.0), 1.0 - exp(-dt * 9.0))
 		hands.pulled = c.has(PilotInput.FIRE)
 		hands.empty = _mag == 0 if float(t.reload) >= 1.0 else hands.empty
+		hands.weigh(dt, Basis(Vector3.UP, c.aim_yaw).inverse() * going)
 		hands.pose(dt, ads, sprint, _reload, step, stride, _turn)
 
 
@@ -530,6 +533,8 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 		_fall = maxf(_fall, vy)
 	elif _fall > 0.0 and vy < 0.5:
 		Sfx.play("land", feet, -10.0 + minf(_fall - 2.2, 4.0) * 1.5, 0.95)
+		# his knees take it, and his head goes down with them
+		_punch.x -= 0.007 * minf(_fall, 6.0)
 		_fall = 0.0
 		_foot = int(step / PI)
 	# dropping onto his hip into a slide: the scuff of it

@@ -19,6 +19,8 @@ extends PilotHud
 
 const HIT_MARK := 0.24  # how long the mark of a hit stays (s)
 const KILL_MARK := 0.55  # and of a man put down
+const KEYS_FOR := 14.0  # how long the keys along the foot stay once he's down (s), and how long they take to go
+const KEYS_GO := 1.5
 const RING := 0.019  # the reflex sight's ring, the angle from its dot (rad)
 const SIGHT_RED := Color(1.0, 0.2, 0.12)
 
@@ -35,6 +37,7 @@ var _heads_seen := -1.0
 var _down_words := ""  # what's said under it for a man put down
 var _down_t := 0.0
 var _kill_t := 0.0
+var _afoot := 0.0  # how long he's been on his feet (s)
 var _hurt_t := 0.0  # the arc the last round that hit him came from, fading
 var _hurt_from := Vector3.ZERO  # (on the map: toward whoever fired it)
 
@@ -49,6 +52,7 @@ func _process(dt: float) -> void:
 			_drift = _drift.lerp(Defs.flat(at - _last) / dt, e)
 		_last = at
 		_news(dt)
+	_afoot += dt
 	super(dt)
 
 
@@ -140,18 +144,43 @@ func draw_hud(ci: CanvasItem, size: Vector2) -> void:
 		_draw_descent(ci, part_console(ci, size))
 		_draw_vitals(ci, size)
 	else:
-		part_scrim(ci, size, CONSOLE_H * k * 0.9)
+		_draw_corners(ci, size)
 		_draw_cross(ci, size)
 		_draw_hit(ci, size)
 		_draw_board(ci, size)
 		_draw_vitals(ci, size)
 		_draw_ammo(ci, size)
-	_draw_keys(ci, Vector2(size.x * 0.5, size.y - 9.0 * k))
+	if aloft:
+		_afoot = 0.0
+	_draw_keys(ci, Vector2(size.x * 0.5, size.y - 9.0 * k), 1.0 if aloft else keys_shown(_afoot))
 	var front := HudTrench.state(cv.world)
 	if not front.is_empty():
 		HudTrench.front(ci, Vector2(roundf(size.x * 0.5), 62.0 * k), front, cv.world.local_team)
 		if cv.buying:
 			HudTrench.strip(ci, Vector2(size.x * 0.5, size.y - 128.0 * k), cv.world, front)
+
+
+## How much of the keys along the foot is seen `afoot` seconds after he came
+## down: all of it while he finds his feet, then none. The controls card has
+## them whenever he asks, and the bottom of the view is his rifle's.
+static func keys_shown(afoot: float) -> float:
+	return clampf((KEYS_FOR + KEYS_GO - afoot) / KEYS_GO, 0.0, 1.0)
+
+
+## A soft shade in the two bottom corners, under what's written there, and
+## nothing between them: a band right across would lie over his rifle.
+func _draw_corners(ci: CanvasItem, size: Vector2) -> void:
+	var ink := UiKit.panel_shade(0.62)
+	var none := UiKit.fa(ink, 0.0)
+	var reach := Vector2(430.0, 215.0) * k
+	for side: float in [0.0, 1.0]:
+		var corner := Vector2(size.x * side, size.y)
+		var was := corner + Vector2(0.0, -reach.y)
+		for i in range(1, 13):
+			var turn := PI * 0.5 * i / 12.0
+			var now := corner + Vector2(sin(turn) * reach.x * (1.0 - side * 2.0), -cos(turn) * reach.y)
+			ci.draw_primitive(PackedVector2Array([corner, was, now]), PackedColorArray([ink, none, none]), PackedVector2Array())
+			was = now
 
 
 ## Every key he answers to, for the controls card.
@@ -446,19 +475,24 @@ func _draw_board(ci: CanvasItem, size: Vector2) -> void:
 	UiKit.caps_at(ci, Vector2(x, at.y), text, fs(12), UiKit.TEXT)
 
 
-## The keys he's most likely to want, across the foot of the glass.
-func _draw_keys(ci: CanvasItem, at: Vector2) -> void:
-	var keys := [["foot_view", "view"], ["foot_map", "map"], ["help", "controls"]]
+## The keys he's most likely to want, across the foot of the glass, `shown`
+## of the way in. (In a trench battle, what he can call up stays.)
+func _draw_keys(ci: CanvasItem, at: Vector2, shown: float) -> void:
+	var keys := []
 	if CommanderBody.in_air(cv.s):
-		keys.push_front(["foot_fwd", "steer (with the movement keys)"])
-	else:
-		keys = [["foot_aim", "aim"], ["foot_crouch", "crouch"], ["foot_prone", "prone"], ["foot_grenade", "grenade"], ["foot_mark", "mark"]] + keys
-		if not HudTrench.state(cv.world).is_empty():
-			keys.push_front(["foot_supply", "supply %d" % HudTrench.supply(cv.world)])
+		keys = [["foot_fwd", "steer (with the movement keys)"], ["foot_view", "view"], ["foot_map", "map"], ["help", "controls"]]
+	elif shown > 0.0:
+		keys = [["foot_aim", "aim"], ["foot_crouch", "crouch"], ["foot_prone", "prone"], ["foot_grenade", "grenade"], ["foot_mark", "mark"],
+			["foot_view", "view"], ["foot_map", "map"], ["help", "controls"]]
+	if not CommanderBody.in_air(cv.s) and not HudTrench.state(cv.world).is_empty():
+		keys.push_front(["foot_supply", "supply %d" % HudTrench.supply(cv.world)])
+		shown = 1.0
 	var total := 0.0
 	for key: Array in keys:
 		total += UiKit.mono_w(Keys.label(String(key[0])), 10) + 8.0 + 6.0 + UiKit.caps_w(String(key[1]), 10) + 18.0
 	var x := at.x - total * 0.5
+	ci.draw_set_transform(Vector2(0.0, (1.0 - shown) * 26.0 * k))  # (they go down off the edge)
 	for key: Array in keys:
 		x += UiKit.key(ci, Vector2(x, at.y - 11.0), Keys.label(String(key[0]))) + 6.0
 		x += UiKit.caps_at(ci, Vector2(x, at.y), String(key[1]), 10, UiKit.DIM) + 18.0
+	ci.draw_set_transform(Vector2.ZERO)
