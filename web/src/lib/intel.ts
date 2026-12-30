@@ -171,7 +171,7 @@ export const MISSIONS: Mission[] = [
     key: "mogadishu",
     title: "Mogadishu",
     op: "Operation Gothic Serpent",
-    time: "Afternoon to dawn",
+    time: "Midday",
     blurb: "Rope into the middle of a hostile city to seize two men, then fight to a helicopter that never made it home.",
     force: "Four Ranger chalks, two assault teams, a convoy of seven vehicles, and the Little Birds overhead",
   },

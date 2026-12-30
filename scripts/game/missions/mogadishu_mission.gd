@@ -93,6 +93,8 @@ func _start_at(d: MissionDirector, part: String) -> void:
 	match part:
 		"night":
 			_dusk = 0.12
+			d.mg._spawn("wreck", MogadishuMap.CRASH, 0.6, -1, {"vk": "mh60l", "size": Defs.VEHICLES["mh60l"].get("size", Vector3(3, 3, 14)), "variant": 1, "wreck_finish": {"team": 0, "seed": 61, "since": 0.0}})
+			d.world.fires.fuel_spill(MogadishuMap.CRASH + Vector3(0, d.world.ground_y(MogadishuMap.CRASH), 0), 1.4)
 			_reached(d)
 		"dawn":
 			for i: int in COLUMN.size():
@@ -531,15 +533,15 @@ func _finish(d: MissionDirector) -> void:
 	var gate := Vector3(MogadishuMap.GATE_X, 0, MogadishuMap.NATIONAL)
 	var lost: Array = d.info().lost.duplicate()
 	var home := int(lost[1]) - int(lost[0])
-	# the last of them come up National Street into the sun, a carrier with them
+	# the last of them come up National Street into the sun, a carrier drawn up inside
+	# (standing: the dust of one rolling in with them hid them all)
 	var tail: Array[Squad] = []
 	for i: int in 3:
 		var sq := d.squad(["para_section", "rifle_squad", "para_section"][i], gate + Vector3(-24.0 - i * 8.0, 0, -2.5 + i * 2.5))
 		sq.order_move(_walk(d, MogadishuMap.STADIUM + Vector3(4.0 - i * 6.0, 0, -4.0 + i * 4.0)), Vector3.RIGHT)
 		tail.append(sq)
 	var walker := tail[1].members[0].eid
-	var carrier := d.vehicle("condor", _walk(d, gate + Vector3(-50, 0, 1)), Defs.yaw_of(Vector3.RIGHT), d.side, d.ai_owner(d.side))
-	carrier.order_move(_walk(d, MogadishuMap.STADIUM + Vector3(2, 0, 9)))
+	d.vehicle("condor", _walk(d, gate + Vector3(10, 0, 8)), Defs.yaw_of(Vector3.LEFT), d.side, d.ai_owner(d.side))
 	# (time for them to be on their way, and seen as they are, before the camera's on them)
 	d.after(3.5, func() -> void:
 		scene(d, [

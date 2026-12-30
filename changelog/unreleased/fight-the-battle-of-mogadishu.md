@@ -6,7 +6,7 @@ kind = "new"
 [[videos]]
 file = "raid.webm"
 poster = "raid.jpg"
-caption = "Little Birds and Black Hawks cross the rooftops of Mogadishu and drop the assault teams at the house"
+caption = "Assault teams ride in on the Little Birds' benches, with the Black Hawks behind them over the rooftops of Mogadishu"
 +++
 
 - Follow the real battle of 3 and 4 October 1993: the ropes, the prisoners, the Black Hawk shot down, a night cut off round the wreck, and the walk out behind the armour at dawn.

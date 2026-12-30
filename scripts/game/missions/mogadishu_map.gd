@@ -161,6 +161,8 @@ static func ground(mg: MapGen) -> void:
 	_dress(mg, decor, rng)
 	_power(mg, decor)
 	_horizon(decor, rng)
+	# (nobody trades where the helicopter comes down: the street there is fought over)
+	decor.assign(decor.filter(func(it: Array) -> bool: return it[0] != "stall" or Defs.flat((it[1] as Vector3) - CRASH).length() > 22.0))
 	w.set_decor(decor, Rect2())
 	r.rebuild_network(0)
 	r.rebuild_network(1)

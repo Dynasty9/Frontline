@@ -1,0 +1,24 @@
+{
+  "entry": "changelog/unreleased/fight-the-battle-of-mogadishu.md",
+  "summary": "Rope into a hostile city from Black Hawks and Little Birds, then fight street by street to a helicopter that never made it home. It's the second of the famous battles on the Missions panel.",
+  "medium": "motion",
+  "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
+  "stage": "python3 tools/launch.py film --timeout 5400 --res 1920x1080 --setting display/window/size/viewport_width=1920 --setting display/window/size/viewport_height=1080 --setting editor/movie_writer/video_quality=0.95 --engine=--write-movie --engine=build/opening.avi --engine=--fixed-fps --engine=30 -- --mission=mogadishu --nohud --set=edge_pan:false --quit-after=19, at 88d774064; 13.5 s of one take from 0.55 s, the mission's own opening film, scaled to 1600x900 at 30 fps, VP9 two-pass at 7 Mbit/s",
+  "rationale": "The raid going in over the rooftops is the picture everyone has of this battle, and it's all movement: men on the Little Birds' benches, Black Hawks in line behind them, and the new city underneath. The reference PC was offline, so it was filmed on the Mac test machine at Cinematic.",
+  "source_ref": "dines/project-thread-gorir3",
+  "limitations": [
+    "The opening film only: the crash, the night and the walk out are not in this take.",
+    "The helicopters fly themselves here, as they do for the player until the ropes go down."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/fight-the-battle-of-mogadishu/raid.jpg",
+      "sha256": "6f3c525ed856c86efd8c5c59ea39f66a490bbbc27271e2c477e161d6f73f240c"
+    },
+    {
+      "file": "changelog/unreleased/fight-the-battle-of-mogadishu/raid.webm",
+      "sha256": "cd0422d251469136e7474528541b28443e21b5f1feac580b6b44c943114155b0"
+    }
+  ],
+  "output": null
+}
