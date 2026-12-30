@@ -145,7 +145,7 @@ func launch(options: Dictionary, team: int) -> int:
 			argv.append("--perf-details")
 		argv.append("--perf-duration=" + str(options.get("perf_duration", 10)))
 		argv.append("--perf-json=" + session + ".perf.json")
-	pid = OS.create_process(OS.get_executable_path(), argv, false)
+	pid = launch_sim(argv)
 	_debug("launched pid=%d executable=%s" % [pid, OS.get_executable_path()])
 	if pid <= 0:
 		stop()
@@ -332,6 +332,25 @@ func _as_started(s: Dictionary) -> Dictionary:
 	return out
 
 
+const _LARGE_PAGES := "GLIBC_TUNABLES"
+
+
+## Starts another copy of the game to run a battle's simulation, by its command
+## line; answers its process id (nought or less: it couldn't). A battle reads
+## its men and vehicles from all over a gigabyte of memory, and much of its time
+## goes on finding them there: on Linux the copy asks for its memory in large
+## pages, which costs 2% more memory and takes about 8% off a big battle's
+## tick (docs/scaling/memory-pages.md). Players' own setting of it is left be.
+func launch_sim(argv: PackedStringArray) -> int:
+	var ask := OS.get_name() == "Linux" and not OS.has_environment(_LARGE_PAGES)
+	if ask:
+		OS.set_environment(_LARGE_PAGES, "glibc.malloc.hugetlb=1")
+	var started := OS.create_process(OS.get_executable_path(), argv, false)
+	if ask:
+		OS.unset_environment(_LARGE_PAGES)
+	return started
+
+
 func _start_standby() -> void:
 	_recycles = 0
 	_standby_token = Crypto.new().generate_random_bytes(24).hex_encode()
@@ -342,7 +361,7 @@ func _start_standby() -> void:
 	if not OS.has_feature("template"):
 		argv.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	argv.append_array(["--", "--managed-server=" + _standby_session, "--standby"])
-	_standby_pid = OS.create_process(OS.get_executable_path(), argv, false)
+	_standby_pid = launch_sim(argv)
 	_debug("standby launched pid=%d" % _standby_pid)
 	if _standby_pid <= 0:
 		_standby_failures += 1
