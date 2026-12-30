@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/street-furniture-builds-without-hitches.md",
+  "summary": "Without a worker thread for merged meshes, a street furniture mesh step whose arrays took 3 ms or more to gather packs its mesh in the next frame (Mats.MeshJob), so a town's lamp posts, benches and fences no longer cost one frame 15-20 ms.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A speed-up nobody can see: a frame's hitch doesn't show in a clip, and the town looks exactly as before. The before and after frame timings are in the pull request.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
