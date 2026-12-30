@@ -161,7 +161,7 @@ func play(film: String, p: Vector3, tall: float, on_ground := true) -> BlastFlip
 	m.set_shader_parameter("grounded", 0.0 if aloft or film == JET else 1.0)
 	m.set_shader_parameter("licked", (1.0 if film == JET else 0.85) if film in [JET, FUEL] else 0.0)
 	m.set_shader_parameter("roar", 1.0 if film == JET else 0.0)
-	m.set_shader_parameter("vary", Vector3(randf() * 40.0, randf() * 40.0, 0.0 if film in [JET, PLATE, DUST] else 0.15))
+	m.set_shader_parameter("vary", Vector3(randf() * 40.0, randf() * 40.0, 0.0 if film in [JET, PLATE, DUST] else 0.09))
 	m.set_shader_parameter("sparks", 1.0 if film == PLATE else 0.0)
 	m.set_shader_parameter("lift", 0.9 if film == PLATE else 0.0)  # (out in front of the armour it went off against)
 	m.set_shader_parameter("drift", 0.35 if film == JET else 1.0)
