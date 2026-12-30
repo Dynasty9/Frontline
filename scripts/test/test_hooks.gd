@@ -770,7 +770,7 @@ func _pilot_hooks() -> void:
 	# vehicle's controls (throttle, strafe, lift: 1 sprints, -0.5 crouches, -1
 	# goes prone; aim: the bearing he looks along, radians to the left of up the
 	# map; pitch; fire; ads: the rifle up to his eye; jump; missile: reload;
-	# smoke: a grenade), --pilot-view=Shoulder|Eyes picks the view and
+	# smoke: a grenade; light: the torch or the laser on), --pilot-view=Shoulder|Eyes picks the view and
 	# --pilot-card puts the controls card up. --pilot-track moves his hands as a
 	# take goes on, as it does a vehicle's; --pilot-aim=S1-S2/S3-S4 lays his
 	# sight on the nearest enemy he can see between those times, as a hand on a

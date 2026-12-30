@@ -133,6 +133,9 @@ func enter(soldier: Soldier) -> void:
 	var worn: SkinnedRifleman = s.model.skinned if s.model != null else null
 	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")), worn, cam, s.loadout)
 	cam.add_child(hands)
+	# (held somewhere from the first frame: he brings it up as he steps out)
+	hands.lowered = 1.0
+	hands.pose(0.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 	s.view_muzzle = hands.flash
 	hud = CommanderHud.new()
 	hud.cv = self
@@ -233,6 +236,8 @@ func _read() -> void:
 				["ads", PilotInput.AIM], ["jump", PilotInput.JUMP], ["melee", PilotInput.MELEE]]:
 			if test_hold.has(String(pair[0])):
 				c.buttons |= int(pair[1])
+		if test_hold.has("light") and hands != null and hands.lamp != null:
+			hands.lamp.visible = float(test_hold.light) > 0.5
 		return
 	if _typing():
 		return

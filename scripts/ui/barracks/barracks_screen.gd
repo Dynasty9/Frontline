@@ -19,6 +19,7 @@ const ROW := Vector2(300.0, 58.0)
 const TILE := Vector2(212.0, 92.0)
 const GAP := 10.0
 const SIDE_W := 320.0
+const LEAST_W := 1360.0  # the page is laid out at least this wide
 const FADE := 0.22  # s, in from black
 
 var hud: Hud
@@ -33,6 +34,7 @@ var _stage: SubViewportContainer
 var _view: SubViewport
 var _rows: Array[Button] = []
 var _tiles: Array[Button] = []
+var _page: Control
 var _marks: Control
 var _name: Label
 var _text: Label
@@ -76,11 +78,14 @@ func _ready() -> void:
 	_view.positional_shadow_atlas_size = 4096
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_stage.add_child(_view)
+	_page = Control.new()
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_page)
 	_marks = Control.new()
 	_marks.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_marks.draw.connect(_draw_marks)
-	add_child(_marks)
+	_page.add_child(_marks)
 	for i in Loadout.SLOTS.size():
 		var b := _bare_button(ROW)
 		b.pressed.connect(func() -> void: choose_slot(i))
@@ -88,24 +93,24 @@ func _ready() -> void:
 		_rows.append(b)
 	_name = UiKit.label("", 24, UiKit.TEXT, 600)
 	_name.add_theme_font_override("font", UiKit.cond(700, 1))
-	add_child(_name)
+	_page.add_child(_name)
 	_text = UiKit.label("", 14, UiKit.DIM)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(_text)
+	_page.add_child(_text)
 	_bars = Control.new()
 	_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bars.draw.connect(_draw_bars)
-	add_child(_bars)
+	_page.add_child(_bars)
 	_walk = UiKit.primary_button("Walk out", SIDE_W, 46.0, 16)
 	_walk.pressed.connect(go_in.bind(true))
-	add_child(_walk)
+	_page.add_child(_walk)
 	_jump = UiKit.primary_button("Parachute in", SIDE_W, 46.0, 16)
 	_jump.pressed.connect(go_in.bind(false))
-	add_child(_jump)
+	_page.add_child(_jump)
 	var back := UiKit.button("Back", "quiet", 70.0, 30.0)
 	back.name = "Back"
 	back.pressed.connect(close)
-	add_child(back)
+	_page.add_child(back)
 	back.position = Vector2(LEFT - 4.0, 28.0)
 	resized.connect(_lay_out)
 
@@ -116,7 +121,7 @@ func _bare_button(s: Vector2) -> Button:
 	b.size = s
 	for st: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-	add_child(b)
+	_page.add_child(b)
 	return b
 
 
@@ -291,21 +296,25 @@ func _process(dt: float) -> void:
 func _lay_out() -> void:
 	if _rows.is_empty():
 		return
+	# (never narrower than its columns and four choices need: drawn smaller instead)
+	var fit := minf(1.0, size.x / LEAST_W)
+	_page.scale = Vector2.ONE * fit
+	_page.size = size / fit
 	var tall := _rows.size() * ROW.y + 12.0
-	var top := clampf((size.y - tall) * 0.5 - 10.0, 110.0, 260.0)
+	var top := clampf((_page.size.y - tall) * 0.5 - 10.0, 110.0, 260.0)
 	for i in _rows.size():
 		_rows[i].position = Vector2(LEFT - 12.0, top + i * ROW.y + (12.0 if i >= Loadout.RIFLE_SLOTS else 0.0))
-	var side := size.x - SIDE_W - LEFT
+	var side := _page.size.x - SIDE_W - LEFT
 	_name.position = Vector2(side, top - 4.0)
 	_text.position = Vector2(side, top + 32.0)
 	_text.size = Vector2(SIDE_W, 60.0)
 	_bars.position = Vector2(side, top + 116.0)
 	_bars.size = Vector2(SIDE_W, 7.0 * 32.0)
-	var foot := size.y - 44.0 - TILE.y
+	var foot := _page.size.y - 44.0 - TILE.y
 	for n in _tiles.size():
 		_tiles[n].position = Vector2(LEFT + n * (TILE.x + GAP), foot)
-	_jump.position = Vector2(side, size.y - 44.0 - 46.0)
-	_walk.position = Vector2(side, size.y - 44.0 - 46.0 * 2.0 - GAP)
+	_jump.position = Vector2(side, _page.size.y - 44.0 - 46.0)
+	_walk.position = Vector2(side, _page.size.y - 44.0 - 46.0 * 2.0 - GAP)
 	# one main thing to do on a screen: with a door to go by, jumping is the other way
 	_jump.modulate.a = 0.72 if _walk.visible else 1.0
 
@@ -315,22 +324,22 @@ func _lay_out() -> void:
 func _draw_marks() -> void:
 	var ink := Color(0.02, 0.024, 0.024)
 	var left := LEFT + ROW.x - 90.0
-	var right := size.x - LEFT - SIDE_W - 24.0
-	_wash(Rect2(0, 0, left, size.y), Color(ink, 0.86), Color(ink, 0.66), true)
-	_wash(Rect2(left, 0, 230.0, size.y), Color(ink, 0.66), Color(ink, 0.0), true)
-	_wash(Rect2(right - 170.0, 0, 170.0, size.y), Color(ink, 0.0), Color(ink, 0.76), true)
-	_wash(Rect2(right, 0, size.x - right, size.y), Color(ink, 0.76), Color(ink, 0.86), true)
-	_wash(Rect2(0, size.y * 0.70, size.x, size.y * 0.30), Color(ink, 0.0), Color(ink, 0.82), false)
-	_wash(Rect2(0, 0, size.x, 120.0), Color(ink, 0.62), Color(ink, 0.0), false)
+	var right := _page.size.x - LEFT - SIDE_W - 24.0
+	_wash(Rect2(0, 0, left, _page.size.y), Color(ink, 0.86), Color(ink, 0.66), true)
+	_wash(Rect2(left, 0, 230.0, _page.size.y), Color(ink, 0.66), Color(ink, 0.0), true)
+	_wash(Rect2(right - 170.0, 0, 170.0, _page.size.y), Color(ink, 0.0), Color(ink, 0.76), true)
+	_wash(Rect2(right, 0, _page.size.x - right, _page.size.y), Color(ink, 0.76), Color(ink, 0.86), true)
+	_wash(Rect2(0, _page.size.y * 0.70, _page.size.x, _page.size.y * 0.30), Color(ink, 0.0), Color(ink, 0.82), false)
+	_wash(Rect2(0, 0, _page.size.x, 120.0), Color(ink, 0.62), Color(ink, 0.0), false)
 	UiKit.text_f(_marks, UiKit.cond(700, 3), Vector2(LEFT, 88.0), "BARRACKS", 26, UiKit.TEXT)
 	UiKit.rule(_marks, Vector2(LEFT, 100.0), Vector2(LEFT + ROW.x - 24.0, 100.0))
-	var foot := size.y - 44.0 - TILE.y
+	var foot := _page.size.y - 44.0 - TILE.y
 	UiKit.caps_at(_marks, Vector2(LEFT, foot - 12.0), String(Loadout.SLOT_NAMES[Loadout.SLOTS[slot]]), 12, UiKit.ACCENT)
 	if _t < 0.15:
 		return
 	var row := _rows[slot]
 	var a := row.position + Vector2(ROW.x - 6.0, ROW.y * 0.5)
-	var b := room.point_of(Loadout.SLOTS[slot]) * (size / Vector2(_view.size))
+	var b := room.point_of(Loadout.SLOTS[slot]) * (_page.size / Vector2(_view.size))
 	var elbow := Vector2(maxf(a.x + 26.0, b.x - absf(b.y - a.y)), a.y)
 	var line := UiKit.fa(UiKit.ACCENT, 0.75 * clampf((_t - 0.15) * 4.0, 0.0, 1.0))
 	_marks.draw_polyline(PackedVector2Array([a, elbow, b]), line, 1.0, true)
