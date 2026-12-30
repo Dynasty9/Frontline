@@ -1915,6 +1915,12 @@ func _process(_dt: float) -> void:
 			ground_cache.snow = maxf(snow_cover, 0.0)
 			var seen: Array[Plane] = []
 			seen.assign(cam.get_frustum())
+			if OS.has_environment("FL_DEBUG_GC_VIEW") and Engine.get_process_frames() % 240 == 0:
+				var fwd := -cam.global_basis.z
+				var angles := PackedStringArray()
+				for pl: Plane in seen:
+					angles.append("%.1f" % rad_to_deg(acos(clampf(-pl.normal.dot(fwd), -1.0, 1.0))))
+				print("gc view: visible %s, viewport %s, window %s, fov %.1f keep %d, planes off the view (deg) %s" % [get_viewport().get_visible_rect().size, (get_viewport() as Viewport).get_visible_rect().size, DisplayServer.window_get_size(), cam.fov, cam.keep_aspect, ", ".join(angles)])
 			var aim := cam.global_position - cam.global_basis.z * 60.0
 			ground_cache.step(cam.global_position, -cam.global_basis.z, seen, world.ground_y(aim) if world else 0.0,
 				2.0 * tan(deg_to_rad(cam.fov) * 0.5) / maxf(get_viewport().get_visible_rect().size.y, 1.0))
