@@ -87,9 +87,9 @@ def irons_up():
     leaf = front("leaf", [(-0.0110, TOP + 0.0020), (0.0110, TOP + 0.0020), (0.0110, SIGHT - 0.0150), (0.0060, SIGHT - 0.0100), (-0.0060, SIGHT - 0.0100), (-0.0110, SIGHT - 0.0150)], f, f + 0.0055, "sight", part=p)
     cut(leaf, box("leaf_hole", (0, f, TOP + 0.0110), (0.0100, 0.03, 0.0080), "sight", part=p, bevel=0.0015))
     soften(leaf, 0.0007, 2, 35)
-    ring = turned("ring", [(f + 0.0008, 0.0034), (f + 0.0002, 0.0066), (f + 0.0010, 0.0076), (f + 0.0038, 0.0076), (f + 0.0046, 0.0066), (f + 0.0036, 0.0034)], "sight", part=p, y=SIGHT, sides=40)
-    cut(ring, turned("ring_hole", [(f - 0.02, 0.0036), (f + 0.02, 0.0036)], "sight", part=p, y=SIGHT, sides=40))
-    front("ring_foot", [(-0.0030, SIGHT - 0.0125), (0.0030, SIGHT - 0.0125), (0.0022, SIGHT - 0.0062), (-0.0022, SIGHT - 0.0062)], f + 0.0008, f + 0.0040, "sight", part=p)
+    ring = turned("ring", [(f + 0.0008, 0.0050), (f + 0.0002, 0.0078), (f + 0.0010, 0.0086), (f + 0.0038, 0.0086), (f + 0.0046, 0.0078), (f + 0.0036, 0.0050)], "sight", part=p, y=SIGHT, sides=40)
+    cut(ring, turned("ring_hole", [(f - 0.02, 0.0052), (f + 0.02, 0.0052)], "sight", part=p, y=SIGHT, sides=40))
+    front("ring_foot", [(-0.0030, SIGHT - 0.0125), (0.0030, SIGHT - 0.0125), (0.0022, SIGHT - 0.0070), (-0.0022, SIGHT - 0.0070)], f + 0.0008, f + 0.0040, "sight", part=p)
     for s in (-1, 1):
         side("horn", [(f - 0.0010, TOP + 0.0030), (f + 0.0085, TOP + 0.0030), (f + 0.0068, SIGHT + 0.0020), (f + 0.0040, SIGHT + 0.0055), (f + 0.0010, SIGHT + 0.0055), (f - 0.0010, SIGHT + 0.0020)], 0.0026, "sight", part=p, x=s * 0.0122, bevel=0.0007)
     fittings.knob(0.0132, 0.0190, f + 0.0030, SIGHT - 0.0140, 0.0052, "sight", p, 12)

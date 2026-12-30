@@ -349,7 +349,7 @@ func _draw_cross(ci: CanvasItem, size: Vector2) -> void:
 		_draw_scope(ci, size)
 
 
-## A reflex sight's ring and dot are a light a long way off: however the window
+## A lit sight's mark (a ring and dot, a dot, a chevron) is a light a long way off: however the window
 ## jumps about as the rifle kicks, they stay on what he's aiming at, and are
 ## seen only through the glass. Drawn here and not on the rifle, where the
 ## smoothing between frames drags them across the view.
@@ -362,6 +362,23 @@ func _draw_reflex(ci: CanvasItem, size: Vector2) -> void:
 		glass.append(p)
 	var c := size * 0.5
 	var px := size.y * 0.5 / tan(deg_to_rad(cv.world.cam.cam.fov) * 0.5)  # pixels a radian, near the middle
+	var on := Geometry2D.is_point_in_polygon(c, glass)
+	match cv.hands.mark:
+		"dot":
+			if on:
+				ci.draw_circle(c, 5.0 * k, UiKit.fa(SIGHT_RED, 0.28))
+				ci.draw_circle(c, 2.6 * k, SIGHT_RED, true, -1.0, true)
+			return
+		"chevron":
+			# (its point is where the round goes; the ticks either side are for a man running)
+			if on:
+				var h := 0.0052 * px
+				for wide: Array in [[5.0, 0.26], [2.0, 1.0]]:
+					var red := UiKit.fa(SIGHT_RED, float(wide[1]))
+					ci.draw_polyline(PackedVector2Array([c + Vector2(-h, h * 1.1), c, c + Vector2(h, h * 1.1)]), red, float(wide[0]) * k, true)
+					for side: float in [-1.0, 1.0]:
+						ci.draw_line(c + Vector2(side * h * 2.0, h * 1.1), c + Vector2(side * h * 3.6, h * 1.1), red, float(wide[0]) * k, true)
+			return
 	var r := RING * px
 	var was := c + Vector2(r, 0.0)
 	var lit := Geometry2D.is_point_in_polygon(was, glass)
@@ -373,7 +390,7 @@ func _draw_reflex(ci: CanvasItem, size: Vector2) -> void:
 			ci.draw_line(was, now, SIGHT_RED, 1.6 * k, true)
 		was = now
 		lit = now_lit
-	if Geometry2D.is_point_in_polygon(c, glass):
+	if on:
 		ci.draw_circle(c, 3.6 * k, UiKit.fa(SIGHT_RED, 0.3))
 		ci.draw_circle(c, 1.7 * k, SIGHT_RED)
 

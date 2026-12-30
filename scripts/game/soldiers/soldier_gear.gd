@@ -84,12 +84,32 @@ static func ready() -> bool:
 
 
 ## What a man of this trade wears: item -> the tint it's dyed.
-static func outfit(utype: String, team: int, rng_seed: int) -> Dictionary:
+## `armour`: what a player chose for his own man (Loadout.GEAR).
+static func outfit(utype: String, team: int, rng_seed: int, armour := "standard") -> Dictionary:
 	var way := posmod(rng_seed, WAYS)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s/%d/%d" % [utype, team, way])
 	var u: Dictionary = Defs.UNITS.get(utype, {})
-	return _coalition(u, way, rng) if team == 0 else _rebel(u, way, rng)
+	var on := _coalition(u, way, rng) if team == 0 else _rebel(u, way, rng)
+	return on if armour == "standard" else _armoured(on, team, armour == "heavy")
+
+
+## An outfit with its armour changed: a rig of pouches and nothing under it, or
+## plates and a helmet.
+static func _armoured(on: Dictionary, team: int, heavy: bool) -> Dictionary:
+	for off: String in ["carrier", "flak_vest", "chest_rig", "mag_pouch"]:
+		on.erase(off)
+	if not heavy:
+		on["chest_rig"] = GREY if team == 0 else PLAIN
+		return on
+	for off: String in ["patrol_cap", "beret", "watch_cap", "boonie"]:
+		on.erase(off)
+	on["carrier"] = SHADED if team == 0 else PLAIN
+	on["mag_pouch"] = GREY if team == 0 else PLAIN
+	on["helmet" if team == 0 else "steel_helmet"] = STEEL if team == 0 else PLAIN
+	if team == 0:
+		on["goggles"] = PLAIN
+	return on
 
 
 ## Whether his back is free for a pack: launchers, mortars, spades and the

@@ -109,6 +109,8 @@ static func structure(hud: Hud, inp: PlayerInput, st: Structure, lt: int) -> voi
 static func production(hud: Hud, st: Structure, lt: int) -> void:
 	var def: Dictionary = Defs.BUILDINGS.get(st.skind, {})
 	var items: Array = def.produces[lt]
+	if st.skind == StructureKind.BARRACKS and not hud.card_page.begins_with("prod:"):
+		button(hud, "Your soldier", Keys.label("commander_drop"), "Kit out your own soldier here, and walk him out of the door or drop him by parachute.", func() -> void: hud.open_barracks(st.global_position))
 	var have: Array = hud.world.team_info[lt].get("up", [])
 	var cats := []
 	for item: Variant in items:

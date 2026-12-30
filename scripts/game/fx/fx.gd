@@ -303,7 +303,7 @@ const MOUNT_KICK := {"mg": 0.012, "minigun": 0.004, "hmg": 0.026, "gmg": 0.032, 
 
 
 ## How heavy a round each gun fires, for what it does where it lands.
-const CAL := {"pistol": 0.6, "smg": 0.75, "rifle": 1.0, "minigun": 0.9, "mg": 1.1, "sniper": 1.4, "hmg": 1.8, "gmg": 1.3, "ac": 2.4}
+const CAL := {"pistol": 0.6, "quiet": 1.0, "smg": 0.75, "rifle": 1.0, "minigun": 0.9, "mg": 1.1, "sniper": 1.4, "hmg": 1.8, "gmg": 1.3, "ac": 2.4}
 
 
 ## What a round that stopped in `st` at hp looks like going in.
@@ -349,7 +349,7 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src: Variant)
 	# (the player's own rifle is heard as he pulls the trigger, not when the
 	# host's word of the round gets back: CommanderView._fired)
 	if world.pilot == null or world.pilot.cview == null or world.pilot.cview.s == null or world.pilot.cview.s != src:
-		Sfx.play(snd, from, {"mg": -2.0, "sniper": 1.0}.get(snd, -4.0))
+		Sfx.play(snd, from, {"mg": -2.0, "sniper": 1.0, "quiet": -14.0}.get(snd, -4.0))
 	var span := to - from
 	if span.length() < 0.05:
 		return
@@ -734,7 +734,7 @@ func _play_tank_sound(sound: String, at: Vector3, distance: float, bus: StringNa
 
 ## Rounds fast enough to crack as they go past (pistols and sub-machine guns
 ## fire slower than sound, and only hiss).
-const SNAPS := {"rifle": true, "mg": true, "hmg": true, "minigun": true, "ac": true, "sniper": true}
+const SNAPS := {"rifle": true, "quiet": true, "mg": true, "hmg": true, "minigun": true, "ac": true, "sniper": true}
 
 
 ## (view) A round passing close to where the player stands cracks overhead
