@@ -6352,3 +6352,37 @@ the 39.5 s frame could not be split into parts here. No code change. Next:
 the same breakdown on a machine that can play the battle (16 GB or more, or
 the reference PC). Rendered spikes were not measured: no reference PC was
 reachable from this run.
+
+### Update: scenery's slices overrun in the battle (main at 52921ba, 30 December 2026)
+
+Cloud machine, 2 cores, 7 GB, Godot 4.8, native extension built with the
+installed cargo. The hitch guard's battle at 1024 m (2048 m runs out of memory
+here): `--rendering-driver dummy --audio-driver Dummy --resolution 640x360 --
+--local-server --map-size=1024 --team=-1 --seed=3 --hitch-ms=30
+--quit-after=95`, under xvfb, `FL_DEBUG_SLOW_BUILD=1`, one run at a time.
+
+CI's hitch guard on main's last two runs: scenery construction 22.4 and 58.35
+ms (at 209.6 and 35.7 s), street furniture 29.4 and 44.2 ms (22.6 and 32.4 s).
+Here, after loading, scenery construction's worst frames were 35.8 ms at 6 s
+(in view 15.8, slicing 11.7, merging 7.1) and then 15 to 24 ms, the slow part
+"in view" (a piece built as it comes into view) or "slicing" (a piece built a
+slice a frame).
+
+A temporary timer (not committed) round each slice of a piece's build: once
+the battle is on, slices of 6 to 14 ms come every few seconds against a budget
+of 1.5 to 5 ms, nearly all house walls and rubble, some roofs, floors and
+trees (house wall 14.1 ms at 74.6 s, rubble 12.3 ms at 65.4 s, tree 12.0 ms at
+50.9 s). With `SlicedBuild`'s gap report lowered to 4 ms (temporary), the
+stretches with no hand-back in them, after loading, end in two places:
+
+- `Mats` `Bake.commit` writing out the merged meshes (`_emit`): 9 stretches,
+  up to 7.7 ms
+- `BuildingKit.part_with` / `part` adding a part (`Mats` `part`): 8 stretches,
+  up to 8.0 ms
+
+Each is a few ms over budget, not a big spike, and none reached 10 ms, so the
+slices' remaining overrun is spread across a frame's other work. No code
+change: there wasn't time in this run to split `_emit` and measure it. Next:
+let `Bake.commit` hand back between the meshes it writes (`Mats.breathe`, as
+the truck tilt does) and time each slice before and after, as #1381 did.
+Rendered spikes were not measured: no reference PC was reachable from this run.
