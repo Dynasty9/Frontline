@@ -1,6 +1,8 @@
 use godot::prelude::*;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
+use std::thread::JoinHandle;
 
 /// HNav._pair_costs for every cluster of a map at once: what walking between
 /// each pair of a cluster's entrances costs, searched over the cluster's own
@@ -19,13 +21,15 @@ struct ClusterCosts {
     base: Base<RefCounted>,
     known: HashMap<Vec<u8>, usize>, // a cluster's cells and entrances -> its table, in `tables`
     tables: Vec<Vec<f64>>,
-    grid: Option<Grid>, // (costs_between's, kept from one call to the next)
-    repairs: HashMap<(i64, usize, usize), Repaired>, // (costs_between's: each graph's clusters, by their first cells)
-    remembered: usize,                               // pairs kept in `repairs`, all told
-    leg_grid: Option<Grid>,                          // (leg's)
+    grid: Option<Grid>, // (fill_costs', kept from one call to the next)
+    repairs: HashMap<Place, Repaired>, // (fill_costs': each graph's clusters, by their first cells)
+    remembered: usize,  // pairs kept in `repairs`, all told
+    leg_grid: Option<Grid>, // (leg's)
+    ahead: Option<Ahead>, // (fill_costs': the pairs its next steps will ask for)
+    waiting: HashMap<Place, Repaired>, // (what came back from there, not looked at yet)
 }
 
-/// What costs_between last saw of a cluster, and the pairs it searched there
+/// What fill_costs last saw of a cluster, and the pairs it searched there
 /// that its ground hasn't changed under since: each pair's cost and the cells
 /// its search read. A search reads nothing but those cells' ground, so while
 /// none of them has changed it would go the same way again, to the bit.
@@ -37,9 +41,75 @@ struct Repaired {
 /// A pair's cost, and the cells (a bit each) its search read.
 type Searched = (f64, Box<[u64]>);
 
-/// The most pairs costs_between keeps, all clusters told, before it forgets
+/// A cluster of one graph: which graph, and its first cell.
+type Place = (i64, usize, usize);
+
+/// A cluster's pairs to search: where it is, its ground and each pair's cells.
+type Asked = (Place, Grid, Vec<(u32, u32)>);
+
+/// Pairs searched on a thread of their own before they're asked for.
+///
+/// A repair costs a few pairs a tick, so what the next steps will want is
+/// known a while before they want it. The searches are made on a copy of the
+/// cluster's ground and only added to what is remembered (`Repaired`): an
+/// answer is used only if none of the ground it read has changed since, and a
+/// pair whose answer isn't back yet is searched there and then. So a repair
+/// comes to the same costs on the same tick whether this is quick, slow or
+/// not there at all.
+struct Ahead {
+    ask: Option<mpsc::Sender<Asked>>,
+    answers: mpsc::Receiver<(Place, Repaired)>,
+    hand: Option<JoinHandle<()>>,
+}
+
+impl Ahead {
+    fn new() -> Option<Self> {
+        if crate::threads() < 2 {
+            return None;
+        }
+        let (ask, asked) = mpsc::channel::<Asked>();
+        let (answer, answers) = mpsc::channel();
+        let hand = std::thread::Builder::new()
+            .name("repairs".into())
+            .spawn(move || {
+                for (place, mut grid, pairs) in asked {
+                    grid.watch = true;
+                    let pairs = pairs.into_iter().map(|p| {
+                        let cost = grid.cost(p.0 as usize, p.1 as usize);
+                        (p, (cost, grid.read.clone().into_boxed_slice()))
+                    });
+                    let pairs = pairs.collect();
+                    let ground = grid.ground().collect();
+                    if answer.send((place, Repaired { ground, pairs })).is_err() {
+                        return;
+                    }
+                }
+            })
+            .ok()?;
+        Some(Ahead {
+            ask: Some(ask),
+            answers,
+            hand: Some(hand),
+        })
+    }
+}
+
+impl Drop for Ahead {
+    fn drop(&mut self) {
+        self.ask = None; // (no more to come: the thread ends)
+        if let Some(hand) = self.hand.take() {
+            let _ = hand.join();
+        }
+    }
+}
+
+/// The most pairs fill_costs keeps, all clusters told, before it forgets
 /// them all and starts again (a few megabytes on the biggest maps).
 const REMEMBER: usize = 60_000;
+
+/// The most clusters whose answers wait to be looked at (most of them are asked
+/// for within a few ticks) before they're all forgotten.
+const MOST_WAITING: usize = 1024;
 
 const UNKNOWN: f64 = -2.0; // (HNav.UNKNOWN: a cost not worked out)
 const NO_WAY: f64 = -1.0;
@@ -89,6 +159,7 @@ impl Open {
 /// cluster's edge needs no check of its own: `wide` cells a row, the cluster's
 /// own from (1, 1) (see `at`). Each thing known of a cell has a list of its
 /// own, so the eight round a cell are read side by side.
+#[derive(Clone)]
 pub(crate) struct Grid {
     c: usize,
     wide: usize,
@@ -713,14 +784,19 @@ impl ClusterCosts {
         PackedFloat64Array::from(all.as_slice())
     }
 
-    /// HNav._local_cost for a list of pairs in one cluster, as play repairs a
-    /// cluster whose ground changed (HNav._relink): the same search as
-    /// pair_costs, so the same costs to the bit, without a grid object for
-    /// the cluster nor a trip into Godot for each pair. `solid` and `weight`
-    /// are the whole map's cells, `side` across; the cluster is `c` cells
-    /// across from (x0, z0); `pairs` is each pair's two cells (x, z, x, z) in
-    /// map cells, the way searched from the first. Returns each pair's cost,
-    /// or an empty array if the inputs don't fit together.
+    /// HNav._relink's costs, as play repairs a cluster whose ground changed:
+    /// the same search as pair_costs, so the same costs to the bit, without a
+    /// grid object for the cluster nor a trip into Godot for each pair.
+    /// `solid` and `weight` are the whole map's cells, `side` across; the
+    /// cluster is `c` cells across from `corner`. Of its entrances (`cells`, x
+    /// then z each, in map cells), the pairs that need a cost and have none in
+    /// the table `cm` (`nbas` across, entrance i its row and column bp[i]) are
+    /// costed, the first `limit` of them. `was` is each entrance's place in
+    /// the old listing (-1: none): a pair still costed the way round it was
+    /// needs nothing. Returns 1 if there were more than `limit` (0 if not),
+    /// then each cost's place in `cm` and the cost; or an empty array if the
+    /// inputs don't fit together. The pairs past `limit` are searched
+    /// meanwhile, where there's a thread to do it (`Ahead`).
     ///
     /// A cluster is repaired again and again as fighting changes its ground,
     /// mostly a few cells at a time, and each time every pair of its
@@ -735,60 +811,234 @@ impl ClusterCosts {
     /// has searched answers the other too, wherever the cells that search read
     /// are the same on both.
     #[func]
-    fn costs_between(
+    #[allow(clippy::too_many_arguments)]
+    fn fill_costs(
         &mut self,
         solid: PackedByteArray,
         weight: PackedFloat32Array,
         side: i64,
         c: i64,
-        x0: i64,
-        z0: i64,
-        pairs: PackedInt32Array,
+        corner: Vector2i,
+        cells: PackedInt32Array,
+        was: PackedInt32Array,
+        bp: PackedInt32Array,
+        cm: PackedFloat64Array,
+        nbas: i64,
+        limit: i64,
         graph: i64,
     ) -> PackedFloat64Array {
+        let none = PackedFloat64Array::new();
+        let (x0, z0) = (i64::from(corner.x), i64::from(corner.y));
+        let n = was.len();
         if side < 1
             || !(1..=255).contains(&c)
             || x0 < 0
             || z0 < 0
             || x0 + c > side
             || z0 + c > side
-            || !pairs.len().is_multiple_of(4)
+            || solid.len() != (side * side) as usize
+            || weight.len() != (side * side) as usize
+            || cells.len() != n * 2
+            || bp.len() != n
+            || nbas < 0
+            || cm.len() != (nbas * nbas) as usize
+            || limit < 1
             || !(0..=1).contains(&graph)
+            || bp.as_slice().iter().any(|&b| b < 0 || i64::from(b) >= nbas)
         {
-            return PackedFloat64Array::new();
+            return none;
         }
-        let (side, c, x0, z0) = (side as usize, c as usize, x0 as usize, z0 as usize);
-        if solid.len() != side * side || weight.len() != side * side {
-            return PackedFloat64Array::new();
-        }
+        let (side, c, nbas) = (side as usize, c as usize, nbas as usize);
+        let place = (graph, x0 as usize, z0 as usize);
         if self.grid.as_ref().is_none_or(|g| g.c != c) {
+            self.ahead = None; // (what it has yet to answer is of another map)
+            self.waiting.clear();
             self.grid = Some(Grid::new(c));
             self.repairs.clear();
             self.remembered = 0;
         }
-        let grid = self.grid.as_mut().unwrap();
-        let mut at = Vec::with_capacity(pairs.len() / 2);
-        for q in pairs.as_slice().chunks_exact(2) {
-            let (x, z) = (q[0] as i64 - x0 as i64, q[1] as i64 - z0 as i64);
+        let grid = self.grid.as_ref().unwrap();
+        let mut at = Vec::with_capacity(n);
+        for q in cells.as_slice().chunks_exact(2) {
+            let (x, z) = (i64::from(q[0]) - x0, i64::from(q[1]) - z0);
             if x < 0 || z < 0 || x as usize >= c || z as usize >= c {
-                return PackedFloat64Array::new();
+                return none;
             }
             at.push(grid.at(x as usize, z as usize));
         }
-        grid.load(solid.as_slice(), weight.as_slice(), side, x0, z0);
+        let (was, bp, cm) = (was.as_slice(), bp.as_slice(), cm.as_slice());
+        let mut to = Vec::new(); // each unknown pair's place in the table
+        let mut pairs = Vec::new(); // and its two cells
+        for i in 0..n {
+            let row = bp[i] as usize * nbas;
+            for j in i + 1..n {
+                if was[i] >= 0 && was[j] > was[i] {
+                    continue;
+                }
+                let k = row + bp[j] as usize;
+                if cm[k] == UNKNOWN {
+                    to.push(k);
+                    pairs.extend([at[i], at[j]]);
+                }
+            }
+        }
+        let now = to.len().min(limit as usize);
+        let mut out = vec![f64::from(u8::from(to.len() > now))];
+        if now == 0 {
+            return PackedFloat64Array::from(out.as_slice());
+        }
+        self.take_ahead();
+        let ground = (solid.as_slice(), weight.as_slice());
+        let costs = self.search_pairs(ground, side, place, &pairs[..now * 2]);
+        for (&k, cost) in to.iter().zip(costs) {
+            out.extend([k as f64, cost]);
+        }
+        self.search_ahead(place, &pairs[now * 2..]);
+        PackedFloat64Array::from(out.as_slice())
+    }
+
+    /// A cluster's links will be costed again some ticks from now
+    /// (HNav._look_ahead): every pair of its entrances (`cells`, x then z
+    /// each) whose cost isn't still known is searched meanwhile, for
+    /// fill_costs to find, both ways round, as a repair may list them in
+    /// another order.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn look_ahead(
+        &mut self,
+        solid: PackedByteArray,
+        weight: PackedFloat32Array,
+        side: i64,
+        c: i64,
+        corner: Vector2i,
+        cells: PackedInt32Array,
+        graph: i64,
+    ) {
+        let (x0, z0) = (i64::from(corner.x), i64::from(corner.y));
+        if side < 1
+            || crate::threads() < 2
+            || self.grid.as_ref().is_none_or(|g| g.c as i64 != c)
+            || x0 < 0
+            || z0 < 0
+            || x0 + c > side
+            || z0 + c > side
+            || solid.len() != (side * side) as usize
+            || weight.len() != (side * side) as usize
+            || !(0..=1).contains(&graph)
+        {
+            return; // (or there's no thread for it, or nothing was ever repaired here)
+        }
+        let grid = self.grid.as_mut().unwrap();
+        let mut at = Vec::with_capacity(cells.len() / 2);
+        for q in cells.as_slice().chunks_exact(2) {
+            let (x, z) = (i64::from(q[0]) - x0, i64::from(q[1]) - z0);
+            if x < 0 || z < 0 || x >= c || z >= c {
+                return;
+            }
+            at.push(grid.at(x as usize, z as usize));
+        }
+        let place = (graph, x0 as usize, z0 as usize);
+        grid.load(
+            solid.as_slice(),
+            weight.as_slice(),
+            side as usize,
+            place.1,
+            place.2,
+        );
+        let mut pairs = Vec::with_capacity(at.len() * at.len());
+        for (i, &a) in at.iter().enumerate() {
+            for &b in &at[i + 1..] {
+                pairs.extend([a, b, b, a]);
+            }
+        }
+        self.search_ahead(place, &pairs);
+    }
+
+    /// The pairs HNav._relink's loop links, from its (from_i, from_j) on:
+    /// those not linked already at the cost the table `cm` has for them (as in
+    /// fill_costs), `limit` at most. Returns where it stopped (the i and j
+    /// of the next to link, or -1 and -1 at the end), then each pair's i, j
+    /// and cost; or an empty array if a cost is missing or the inputs don't
+    /// fit together.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn links_to_make(
+        &self,
+        was: PackedInt32Array,
+        bp: PackedInt32Array,
+        cm: PackedFloat64Array,
+        nbas: i64,
+        from_i: i64,
+        from_j: i64,
+        limit: i64,
+    ) -> PackedFloat64Array {
+        let n = was.len();
+        if bp.len() != n
+            || nbas < 0
+            || cm.len() != (nbas * nbas) as usize
+            || from_i < 0
+            || bp.as_slice().iter().any(|&b| b < 0 || i64::from(b) >= nbas)
+        {
+            return PackedFloat64Array::new();
+        }
+        let (was, bp, cm) = (was.as_slice(), bp.as_slice(), cm.as_slice());
+        let (nbas, from_i) = (nbas as usize, from_i as usize);
+        let mut out = vec![-1.0, -1.0];
+        let mut made = 0;
+        for i in from_i..n {
+            let row = bp[i] as usize;
+            let mut first = i + 1;
+            if i == from_i && from_j > i as i64 {
+                first = from_j as usize;
+            }
+            for j in first..n {
+                let (wi, wj, col) = (was[i], was[j], bp[j] as usize);
+                if wi >= 0 && wj > wi {
+                    continue; // (linked at this cost already)
+                }
+                let cost = cm[row * nbas + col];
+                if cost == UNKNOWN {
+                    return PackedFloat64Array::new();
+                }
+                if wi >= 0 && wj >= 0 && cost == cm[col * nbas + row] {
+                    continue; // (turned round, but linked at this cost the other way)
+                }
+                if made >= limit {
+                    out[0] = i as f64;
+                    out[1] = j as f64;
+                    return PackedFloat64Array::from(out.as_slice());
+                }
+                out.extend([i as f64, j as f64, cost]);
+                made += 1;
+            }
+        }
+        PackedFloat64Array::from(out.as_slice())
+    }
+}
+
+impl ClusterCosts {
+    /// The cost of each pair of cells (`at`, as the grid numbers them, two by
+    /// two) of the cluster at `place`, on the map's `ground` (solid, weight).
+    fn search_pairs(
+        &mut self,
+        ground: (&[u8], &[f32]),
+        side: usize,
+        place: Place,
+        at: &[usize],
+    ) -> Vec<f64> {
+        let (graph, x0, z0) = place;
+        let grid = self.grid.as_mut().unwrap();
+        grid.load(ground.0, ground.1, side, x0, z0);
         // What's known of this cluster from before, less the pairs whose
         // searches read ground that has changed since
         if self.remembered + at.len() / 2 > REMEMBER {
             self.repairs.clear();
             self.remembered = 0;
         }
-        let mut known = self
-            .repairs
-            .remove(&(graph, x0, z0))
-            .unwrap_or_else(|| Repaired {
-                ground: grid.ground().collect(),
-                pairs: HashMap::new(),
-            });
+        let mut known = self.repairs.remove(&place).unwrap_or_else(|| Repaired {
+            ground: grid.ground().collect(),
+            pairs: HashMap::new(),
+        });
         let changed = grid.unlike(&known.ground);
         if changed.iter().any(|&bits| bits != 0) {
             let before = known.pairs.len();
@@ -796,6 +1046,16 @@ impl ClusterCosts {
             self.remembered -= before - known.pairs.len();
             known.ground.clear();
             known.ground.extend(grid.ground());
+        }
+        // and with what was searched ahead, but for those that read ground
+        // that isn't as it was then
+        if let Some(found) = self.waiting.remove(&place) {
+            let unlike = grid.unlike(&found.ground);
+            for (pair, searched) in found.pairs {
+                if apart(&searched.1, &unlike) && known.pairs.insert(pair, searched).is_none() {
+                    self.remembered += 1;
+                }
+            }
         }
         // and what's known of it on the other graph, whose ground may differ
         let other = self
@@ -823,7 +1083,59 @@ impl ClusterCosts {
             self.remembered += 1;
         }
         grid.watch = false;
-        self.repairs.insert((graph, x0, z0), known);
-        PackedFloat64Array::from(out.as_slice())
+        self.repairs.insert(place, known);
+        out
+    }
+
+    /// Takes in what has been searched ahead, for search_pairs to look at when
+    /// its cluster's turn comes.
+    fn take_ahead(&mut self) {
+        let Some(ahead) = &self.ahead else {
+            return;
+        };
+        if self.waiting.len() > MOST_WAITING {
+            self.waiting.clear();
+        }
+        while let Ok((place, found)) = ahead.answers.try_recv() {
+            match self.waiting.get_mut(&place) {
+                Some(w) if w.ground == found.ground => w.pairs.extend(found.pairs),
+                _ => {
+                    self.waiting.insert(place, found); // (the later ground's)
+                }
+            }
+        }
+    }
+
+    /// Has these pairs of the cluster whose ground is in the grid searched on
+    /// the other thread, but for those whose cost is still known.
+    fn search_ahead(&mut self, place: Place, at: &[usize]) {
+        let Some(grid) = &self.grid else {
+            return;
+        };
+        let known = self
+            .repairs
+            .get(&place)
+            .map(|r| (r, grid.unlike(&r.ground)));
+        let still = |p: &(u32, u32)| {
+            let found = known.as_ref().and_then(|(r, unlike)| {
+                let found = r.pairs.get(p)?;
+                Some(apart(&found.1, unlike))
+            });
+            found == Some(true)
+        };
+        let pairs: Vec<(u32, u32)> = at
+            .chunks_exact(2)
+            .map(|p| (p[0] as u32, p[1] as u32))
+            .filter(|p| !still(p))
+            .collect();
+        if pairs.is_empty() {
+            return;
+        }
+        if self.ahead.is_none() {
+            self.ahead = Ahead::new();
+        }
+        if let Some(ask) = self.ahead.as_ref().and_then(|a| a.ask.as_ref()) {
+            let _ = ask.send((place, grid.clone(), pairs));
+        }
     }
 }
