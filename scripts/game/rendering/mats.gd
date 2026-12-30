@@ -733,9 +733,10 @@ const STEP_CAP := 65536
 ## material's mesh and then the shadow proxy, so that whoever has a frame's
 ## budget to keep (decor built during a battle) can spread them over frames.
 ## With `spread` a material of more than STEP_CAP corners goes into several
-## meshes, a step each, and so does the proxy; and (where async_meshes) each
-## step hands its mesh's making to a worker thread (see MeshJob) and says it
-## isn't done (false) till it's made.
+## meshes, a step each, and so does the proxy; and each step is a MeshJob,
+## which says it isn't done (false) till its mesh is made: on a worker thread
+## where async_meshes, else on the main thread in a frame after the one that
+## gathered its arrays.
 static func _emit_steps(root: Node3D, groups: Dictionary, spread := false) -> Array[Callable]:
 	var casters := ShadowProxies.casters_of(groups)
 	var proxied := casters.size() >= 2
@@ -753,11 +754,8 @@ static func _emit_steps(root: Node3D, groups: Dictionary, spread := false) -> Ar
 		var p: bool = proxied and key in casters
 		var from := 0
 		for to: int in _cut_ends(g, STEP_CAP):
-			if async_meshes:
-				var cut := {}  # (filled as its turn comes: copying them all at once is a frame's work too)
-				steps.append(MeshJob.new(_cut_arrays.bind(cut, g, from, to), _attach_group.bind(root, cut, p)).as_step())
-			else:
-				steps.append(_emit_cut.bind(root, g, from, to, p))
+			var cut := {}  # (filled as its turn comes: copying them all at once is a frame's work too)
+			steps.append(MeshJob.new(_cut_arrays.bind(cut, g, from, to), _attach_group.bind(root, cut, p)).as_step())
 			if p:
 				if shadows.is_empty() or corners + to - from > STEP_CAP:
 					shadows.append([])
@@ -766,10 +764,7 @@ static func _emit_steps(root: Node3D, groups: Dictionary, spread := false) -> Ar
 				corners += to - from
 			from = to
 	for cuts: Array in shadows:
-		if async_meshes:
-			steps.append(MeshJob.new(_proxy_arrays.bind(cuts), _attach_proxy.bind(root)).as_step())
-		else:
-			steps.append(_emit_proxy.bind(root, cuts))
+		steps.append(MeshJob.new(_proxy_arrays.bind(cuts), _attach_proxy.bind(root)).as_step())
 	return steps
 
 
@@ -815,12 +810,7 @@ static func _cut_of(g: Dictionary, from: int, to: int, shape_only := false) -> D
 	return out
 
 
-## One piece of a material's merged mesh (_cut_ends), under `root`.
-static func _emit_cut(root: Node3D, g: Dictionary, from: int, to: int, proxied: bool) -> void:
-	_emit_group(root, _cut_of(g, from, to), proxied)
-
-
-## _emit_cut's arrays, for a MeshJob; `cut` is filled with the piece, for
+## One piece of a material's merged mesh (_cut_ends): its arrays, for a MeshJob; `cut` is filled with the piece, for
 ## _attach_group.
 static func _cut_arrays(cut: Dictionary, g: Dictionary, from: int, to: int) -> Array:
 	cut.merge(_cut_of(g, from, to))
@@ -834,12 +824,6 @@ static func _proxy_groups(cuts: Array) -> Dictionary:
 	for cut: Array in cuts:
 		out[out.size()] = _cut_of(cut[0], cut[1], cut[2], true)
 	return out
-
-
-## One shadow proxy made of those cuts, under `root`.
-static func _emit_proxy(root: Node3D, cuts: Array) -> void:
-	var groups := _proxy_groups(cuts)
-	ShadowProxies.add_proxy(root, groups, groups.keys())
 
 
 ## Whether merged meshes made a step at a time (scenery's decor during a
@@ -862,7 +846,11 @@ static var steps_block := false
 ## A merged mesh made on a worker thread: its arrays gathered on the main
 ## thread (`make`: [arrays, lods, flags]), the ArrayMesh made on the worker,
 ## and then put in the scene on the main thread (`attach`, given the mesh).
-## `step` is called once a frame till it says it's done.
+## `step` is called once a frame till it says it's done. Without a worker
+## (not async_meshes: the Mac, the browser, the dummy renderer) the mesh is
+## made on the main thread, but in the frame after its arrays were gathered:
+## gathering (the lighter versions' indices) and packing each took about half
+## of a 10-14 ms step of a town's street furniture, one frame's work.
 class MeshJob extends RefCounted:
 	var make: Callable
 	var attach: Callable
@@ -882,7 +870,7 @@ class MeshJob extends RefCounted:
 		return Mats._job_step.bind(self)
 
 	func step() -> bool:
-		if _task < 0:
+		if _am == null:
 			var a: Array = make.call()
 			_arrays = a[0]
 			_lods = a[1]
@@ -891,12 +879,16 @@ class MeshJob extends RefCounted:
 			# slot in the renderer's list of meshes, which on the dummy
 			# renderer the tests use isn't safe from two threads at once)
 			_am = ArrayMesh.new()
-			_task = ViewJobs.add(_build, "merged mesh")
+			if Mats.async_meshes:
+				_task = ViewJobs.add(_build, "merged mesh")
 			if not Mats.steps_block:
 				return false
-		if not Mats.steps_block and not ViewJobs.is_done(_task):
-			return false
-		ViewJobs.finish(_task)
+		if _task >= 0:
+			if not Mats.steps_block and not ViewJobs.is_done(_task):
+				return false
+			ViewJobs.finish(_task)
+		else:
+			_build()
 		if Mats.bench:
 			Mats.bench_note(_am, _arrays, _lods)
 		attach.call(_am)
@@ -938,7 +930,8 @@ static func _attach_group(am: ArrayMesh, root: Node3D, g: Dictionary, proxied: b
 	root.add_child(mi)
 
 
-## _emit_proxy's arrays, for a MeshJob.
+## One shadow proxy made of those cuts (as ShadowProxies.add_proxy makes it):
+## its arrays, for a MeshJob.
 static func _proxy_arrays(cuts: Array) -> Array:
 	var groups := _proxy_groups(cuts)
 	var v := PackedVector3Array()

@@ -222,7 +222,9 @@ func _chunk_run(until: int) -> bool:
 		if _debug and Time.get_ticks_usec() - st > 8000:
 			print("DECOR slow step %.1f ms %s" % [(Time.get_ticks_usec() - st) / 1000.0, (_cur_steps.front() as Callable).get_method()])
 		if done is bool and not done:
-			return false  # (its mesh is being made on a worker: Mats.MeshJob)
+			if Mats.async_meshes:
+				return false  # (its mesh is being made on a worker: Mats.MeshJob)
+			continue  # (its arrays gathered: the mesh is made at its next call, in this frame if there's time)
 		_cur_steps.pop_front()
 		if _cur_steps.is_empty():
 			_cur_open = false

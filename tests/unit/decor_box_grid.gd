@@ -205,3 +205,41 @@ func test_merged_surfaces_keep_their_own_uv_layout() -> void:
 			separate = surfaces
 			check(surfaces[0][Mesh.ARRAY_TEX_UV] != null, "paint carries UVs")
 			check(surfaces[1][Mesh.ARRAY_TEX_UV] == null, "concrete has none")
+
+
+## Without a worker thread (the Mac, the browser) a step of decor's merged
+## meshes gathers its arrays and stops there (false), and makes the mesh at its
+## next call: a frame's work split in two, the same meshes in the end.
+func test_merged_meshes_without_a_worker_take_two_calls() -> void:
+	var was_async := Mats.async_meshes
+	var was_bench := Mats.bench
+	Mats.bench = true
+	Mats.async_meshes = false
+	var made: Array = []
+	for blocking: bool in [true, false]:
+		var bake := Mats.Bake.new()
+		var box: Mesh = Res.box(Vector3(2, 1, 3))
+		bake.part(box, Mats.get_mat("concrete"), Transform3D(Basis(), Vector3(1, 0, 0)), Color(0.5, 0.4, 0.3))
+		bake.part(box, Mats.get_mat("brick"), Transform3D(Basis(), Vector3(0, 2, 0)), Color(0.7, 0.2, 0.2))
+		var root := Node3D.new()
+		var steps: Array[Callable] = bake.commit_steps(root)
+		Mats.steps_block = blocking
+		for step: Callable in steps:
+			var before := root.get_child_count()
+			var done: Variant = step.call()
+			if not blocking:
+				assert(done is bool and not done, "a step made its mesh in the call that gathered it")
+				assert(root.get_child_count() == before, "a mesh went in before its second call")
+				done = step.call()
+			assert(done is bool and done, "a step wasn't done at its last call")
+		Mats.steps_block = false
+		var got: Array = []
+		for child in root.get_children():
+			var mi := child as MeshInstance3D
+			got.append([mi.name if mi.has_meta(&"shadow_proxy") else &"", mi.cast_shadow, mi.material_override, int(mi.mesh.get_meta(&"bench_h", 0)), mi.mesh.get_surface_count()])
+		made.append(got)
+		root.free()
+	Mats.async_meshes = was_async
+	Mats.bench = was_bench
+	assert(made[0].size() == 3, "two materials and a shadow proxy, got %d" % made[0].size())
+	assert(made[0] == made[1], "meshes made over two calls differ: %s against %s" % [made[1], made[0]])
