@@ -428,7 +428,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --scenario=marks --static --play                      the stage for the selection and hover marks (UnitMarks): three rifle squads
                                                       (one behind a house), an MG team, an IFV and a tank, a Rebel cell in sight
   --place=trench [--place-from=X,Z]                   with --cursor: show the placement ghost (or a dragged line)
---scenario=... --play                                 command the Coalition side of a scenario instead of watching
+--scenario=... --play                                 command the Coalition side of a scenario instead of watching (--team=1: the rebels')
 --delegate=KIND,X,Z[,FX,FZ] | KIND,here               hand all your units to the XO with an intent (at --delegate-at=S, 2 by default)
 --card-page=intent                                    open that page of the command card (Delegate shots)
 --aivai --play --ai-allies                           an AI commander fights beside you on your side
@@ -533,7 +533,7 @@ FL_DEBUG_PILOT=1 (env)                                every 2 s on a pilot's own
 FL_DEBUG_SIGHT=east|west[,FIELD] (env)                 an armoured or anti-aircraft vehicle's instruments in that side's pattern whatever its own
                                                       side, through the sight's field 0, 1 or 2 (renders of both graticules from one scenario)
 FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view shows that sight whatever she carries (to look at the
-                                                      rebels' sights from a Coalition vehicle: --play is always the Coalition)
+                                                      rebels' sights from a Coalition vehicle: --play is the Coalition unless --team=1)
 --scenario=tactics                                    a rifle squad and an MG team sent 120 m up to hold a hamlet with the
                                                       enemy about: they bound there by teams and clear the houses
 --scenario=breach                                     a fighter cell holed up in a house; two rifle squads and a gun team clear it
