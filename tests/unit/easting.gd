@@ -110,3 +110,28 @@ func test_the_pipeline_s_lengths_meet() -> void:
 	var half := Vector3(BuildingOilfield.SPAN * 0.5, 0, 0)
 	var l := BuildingOilfield.lie(-0.4, 0.9)
 	check((l * -half).is_equal_approx(-half + Vector3(0, -0.4, 0)) and (l * half).is_equal_approx(half + Vector3(0, 0.9, 0)), "each end is on its own ground")
+
+
+func test_no_two_wells_beside_each_other_burn_alike() -> void:
+	var wells := Missions.wells("easting")
+	var kinds := {}
+	for i: int in wells.size():
+		check(OilFires.KINDS.has(wells[i][2]), "well %d burns in a way there is" % i)
+		kinds[wells[i][2]] = true
+		var nearest := -1
+		for j: int in wells.size():
+			if j != i and (nearest < 0 or (wells[i][0] as Vector3).distance_to(wells[j][0]) < (wells[i][0] as Vector3).distance_to(wells[nearest][0])):
+				nearest = j
+		var a := float(wells[i][1])
+		var b := float(wells[nearest][1])
+		check(wells[i][2] != wells[nearest][2] and maxf(a, b) / minf(a, b) > 1.2, "well %d (%s, %d m) and its neighbour (%s, %d m)" % [i, wells[i][2], a, wells[nearest][2], b])
+	eq(kinds.size(), OilFires.KINDS.size(), "and every way is seen")
+
+
+func test_an_abrams_gun_holds_its_line_as_the_hull_rocks() -> void:
+	for tilt: Vector3 in [Vector3(0.06, 0, 0), Vector3(-0.05, 1.1, 0.04), Vector3(0.03, -2.4, -0.06)]:
+		for yaw: float in [0.0, 0.8, 2.9]:
+			for level: float in [0.0, 0.04]:
+				var ring := Basis.from_euler(tilt) * Basis(Vector3.UP, yaw)
+				var gun := -(ring * Basis(Vector3.RIGHT, Vehicle.held_pitch(ring, level))).z
+				near(asin(gun.y), level, 0.001, "hull at %s, turret at %.1f" % [tilt, yaw])

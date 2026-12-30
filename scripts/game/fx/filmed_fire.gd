@@ -52,13 +52,19 @@ func pool(r: float) -> void:
 	var count := clampi(roundi(r * 3.5), 5, 12)
 	multimesh.instance_count = count
 	var turn := randf() * TAU
+	# (fuel runs and gathers: it burns high where it is deep, and between there
+	# is little but a lick. Set evenly round, the flames read as a gas ring)
+	var deep := [randf() * TAU, randf() * TAU]
 	for i: int in count:
-		var a := turn + TAU * (float(i) + randf_range(-0.3, 0.3)) / float(count)
-		var out := r * (randf_range(0.7, 1.0) if i % 3 > 0 else randf_range(0.2, 0.6))
+		var a := turn + TAU * randf()
+		if i % 3 > 0:
+			a = float(deep[i % 2]) + randf_range(-0.55, 0.55)
+		var out := r * sqrt(randf_range(0.08, 1.0))
 		multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(cos(a) * out, -0.2, sin(a) * out)))
-		multimesh.set_instance_custom_data(i, Color(randf_range(1.3, 2.4), randf() * 64.0, 1.0 if randf() < 0.5 else -1.0, randf_range(0.85, 1.2)))
+		var size := randf_range(1.7, 3.2) if i % 3 > 0 else randf_range(0.6, 1.3)
+		multimesh.set_instance_custom_data(i, Color(size, randf() * 64.0, 1.0 if randf() < 0.5 else -1.0, randf_range(0.7, 1.35)))
 	multimesh.visible_instance_count = -1 if emitting else 0
-	custom_aabb = AABB(Vector3(-r - 2.5, -1.0, -r - 2.5), Vector3(r * 2.0 + 5.0, 5.0, r * 2.0 + 5.0))
+	custom_aabb = AABB(Vector3(-r - 3.5, -1.0, -r - 3.5), Vector3(r * 2.0 + 7.0, 6.0, r * 2.0 + 7.0))
 
 
 ## Sheets along the box's length, broad ones for a broad fire, none in line.

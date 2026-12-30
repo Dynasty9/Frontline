@@ -18,6 +18,19 @@ const SMOKE_LONG := 15.0  # how far its smoke is followed, against its flame's h
 const SMOKE_STEPS := 48
 const LAMP_RANGE := 3.4  # how far a near one lights the ground, against its height
 const REFRESH := 0.25
+## How a blown well burns. No two in a field are alike: the pressure under
+## each, and what the charge left of its wellhead, are its own.
+## jets: out of the pipe (none: only its lake burns). girth: how broad they are.
+## pools, lake: how many fires lie round the foot, and how far out, against its
+## height. hot: how fiercely. surge: how far it swells and slackens. smoke: how
+## tall a fire its smoke is worth, broad: how thick a column of it, pale: how grey.
+const KINDS := {
+	"gusher": {"jets": 1, "girth": 0.55, "pools": [1, 2], "lake": 0.14, "hot": 1.15, "surge": 0.07, "smoke": 0.75, "broad": 0.6, "pale": 0.0},
+	"plume": {"jets": 1, "girth": 1.15, "pools": [2, 4], "lake": 0.3, "hot": 1.0, "surge": 0.16, "smoke": 1.05, "broad": 1.25, "pale": 0.0},
+	"split": {"jets": 3, "girth": 0.8, "pools": [2, 4], "lake": 0.35, "hot": 1.0, "surge": 0.2, "smoke": 0.95, "broad": 0.9, "pale": 0.0},
+	"lake": {"jets": 0, "girth": 1.0, "pools": [4, 7], "lake": 1.5, "hot": 0.82, "surge": 0.24, "smoke": 1.9, "broad": 1.5, "pale": 0.1},
+	"dying": {"jets": 1, "girth": 0.9, "pools": [0, 1], "lake": 0.5, "hot": 0.7, "surge": 0.42, "smoke": 2.3, "broad": 0.7, "pale": 0.55},
+}
 
 const FLAME := preload("res://scripts/shaders/vfx/oil_flame.gdshader")
 const GLOW := preload("res://scripts/shaders/vfx/oil_glow.gdshader")
@@ -25,7 +38,7 @@ const SMOKE := preload("res://scripts/shaders/vfx/oil_smoke.gdshader")
 const POOL := preload("res://scripts/shaders/vfx/oil_pool.gdshader")
 
 var world: World
-var _wells: Array = []  # [where, how tall its flame stands (m)]
+var _wells: Array = []  # [where, how tall its flame stands (m), how it burns (KINDS)]
 var _flame_mat: ShaderMaterial
 var _glow_mat: ShaderMaterial
 var _smoke_mat: ShaderMaterial
@@ -64,6 +77,28 @@ static func near(p: Vector3) -> bool:
 	return absf(p.x) < MapDims.HALF - 4.0 and absf(p.z) < MapDims.HALF - 4.0
 
 
+## What burns at a well, as sheets of flame: [the jets out of its pipe, and the
+## crude that has fallen back and burns round its foot, in no pattern].
+func _flames(kind: Dictionary, tall: float, by: bool, dice: RandomNumberGenerator) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var pipe := Vector3(0, 1.4 if by else 0.0, 0)
+	var jets := int(kind.jets)
+	var turn := dice.randf() * TAU
+	for k: int in jets:
+		# (out of a split wellhead each goes its own way, one much the strongest)
+		var high := tall if k == 0 else tall * dice.randf_range(0.35, 0.7)
+		var way := Vector2.from_angle(turn + k * 2.3) * (dice.randf_range(0.0, 0.1) if k == 0 else dice.randf_range(0.35, 0.8))
+		out.append({"at": pipe, "size": Vector2(high * 0.8 * float(kind.girth) * dice.randf_range(0.88, 1.12), high), "lean": way, "pool": false})
+	for k: int in dice.randi_range(int(kind.pools[0]), int(kind.pools[1])):
+		var off := Vector2.from_angle(dice.randf() * TAU) * tall * float(kind.lake) * sqrt(dice.randf())
+		var high := tall * dice.randf_range(0.07, 0.24) * (3.2 if jets == 0 else 1.0)
+		if jets == 0 and k == 0:
+			off = Vector2.ZERO
+			high = tall
+		out.append({"at": Vector3(off.x, 0, off.y), "size": Vector2(high * dice.randf_range(1.5, 4.2), high), "lean": Vector2.ZERO, "pool": true})
+	return out
+
+
 func _well(i: int) -> void:
 	var p: Vector3 = _wells[i][0]
 	var tall: float = _wells[i][1]
@@ -73,30 +108,35 @@ func _well(i: int) -> void:
 	var seed_of := fposmod(i * 0.618034, 1.0)
 	if not by:
 		foot.y -= tall * 0.1  # (its foot lies behind the last rise, not on the haze over it)
+	var kind: Dictionary = KINDS[_wells[i][2]]
+	# (its own dice, so every player sees the same field)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 7919 * (i + 1)
+	var hot := float(kind.hot) * dice.randf_range(0.92, 1.08)
+	var surge := float(kind.surge) * dice.randf_range(0.8, 1.2)
+	var pace := dice.randf_range(0.5, 1.5) * sqrt(30.0 / maxf(tall, 8.0))
 	var quad := QuadMesh.new()
 	quad.center_offset = Vector3(0, 0.5, 0)
-	# (the jet out of the pipe, and where the fallen crude burns round its foot)
-	var fires := [[Vector3(0, 1.4 if by else 0.0, 0), Vector2(tall * 0.8, tall)]]
-	if by:
-		fires.append_array([[Vector3(0.17, 0, 0.06) * tall, Vector2(tall * 0.5, tall * 0.2)], [Vector3(-0.13, 0, 0.14) * tall, Vector2(tall * 0.38, tall * 0.13)], [Vector3(-0.05, 0, -0.18) * tall, Vector2(tall * 0.44, tall * 0.16)]])
-	else:
-		# (the burning ground round a far one is all that sets it down on the
-		# plain: seen from the air, a bare jet hung in the haze on its point)
-		fires.append_array([[Vector3.ZERO, Vector2(tall * 1.1, tall * 0.2)], [Vector3(0.1, 0, 0.3) * tall, Vector2(tall * 0.7, tall * 0.13)]])
+	var fires := _flames(kind, tall, by, dice)
 	for k: int in fires.size():
-		var f := _mesh(quad, _flame_mat, foot + (fires[k][0] as Vector3))
-		var size: Vector2 = fires[k][1]
+		var f := _mesh(quad, _flame_mat, foot + (fires[k].at as Vector3))
+		var size: Vector2 = fires[k].size
 		f.scale = Vector3(size.x, size.y, 1.0)
 		f.extra_cull_margin = tall
 		f.sorting_offset = 4.0
+		var lean: Vector2 = fires[k].lean
 		Mats.set_inst(f, &"seed", seed_of + k * 0.31)
 		Mats.set_inst(f, &"tall", size.y)
-		Mats.set_inst(f, &"pooled", 1.0 if k > 0 else 0.0)
+		Mats.set_inst(f, &"hot", hot)
+		Mats.set_inst(f, &"way", Vector4(lean.x, lean.y, surge, pace))
+		Mats.set_inst(f, &"pooled", 1.0 if fires[k].pool else 0.0)
 	var halo := _mesh(QuadMesh.new(), _glow_mat, foot + Vector3(0, tall * 0.5, 0))
-	halo.scale = Vector3(tall * 7.0, tall * 5.0, 1.0)
+	halo.scale = Vector3(tall * dice.randf_range(5.5, 8.5), tall * dice.randf_range(4.2, 5.8), 1.0)
 	halo.extra_cull_margin = tall * 4.0
 	Mats.set_inst(halo, &"seed", seed_of)
-	_smoke(foot + Vector3(0, tall * 0.5, 0), tall, seed_of)
+	Mats.set_inst(halo, &"hot", hot * hot)
+	Mats.set_inst(halo, &"way", Vector4(0, 0, surge, pace))
+	_smoke(foot + Vector3(0, tall * 0.5, 0), tall * float(kind.smoke), seed_of, kind, dice)
 	if not by:
 		return
 	_pool(foot, tall, seed_of)
@@ -106,6 +146,7 @@ func _well(i: int) -> void:
 	lamp.omni_attenuation = 1.1
 	lamp.light_specular = 0.6
 	lamp.set_meta(&"seed", seed_of)
+	lamp.set_meta(&"hot", hot)
 	add_child(lamp)
 	lamp.global_position = foot + Vector3(0, tall * 0.4, 0)
 	_lamps.append(lamp)
@@ -123,18 +164,19 @@ func _mesh(mesh: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:
 
 ## The smoke: black and solid off the flame, thrown up by the heat, then taken
 ## by the wind and drawn out as it thins.
-func _smoke(at: Vector3, tall: float, seed_of: float) -> void:
-	var m := _mesh(smoke_ribbon(tall, seed_of), _smoke_mat, at)
+func _smoke(at: Vector3, tall: float, seed_of: float, kind: Dictionary, dice: RandomNumberGenerator) -> void:
+	var m := _mesh(smoke_ribbon(tall, seed_of, float(kind.broad) * dice.randf_range(0.85, 1.15)), _smoke_mat, at)
 	m.extra_cull_margin = tall * 6.0
 	Mats.set_inst(m, &"seed", seed_of)
-	Mats.set_inst(m, &"speed", tall * 0.42)
+	Mats.set_inst(m, &"pale", float(kind.pale))
+	Mats.set_inst(m, &"speed", tall * dice.randf_range(0.3, 0.5))
 
 
 ## The way a fire's smoke goes, as a ribbon for oil_smoke.gdshader to draw it
 ## on. No two wells burn alike: one roars straight up, the next is laid over by
 ## the wind and drags its smoke along the desert.
-static func smoke_ribbon(tall: float, seed_of: float) -> ArrayMesh:
-	var bend := lerpf(0.55, 1.5, seed_of)
+static func smoke_ribbon(tall: float, seed_of: float, broad := 1.0) -> ArrayMesh:
+	var bend := lerpf(0.4, 2.0, seed_of)
 	var wind := Fires.WIND.normalized()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -146,7 +188,7 @@ static func smoke_ribbon(tall: float, seed_of: float) -> ArrayMesh:
 		# (up off the fire, then over with the wind, never quite level)
 		var lean := lerpf(0.12, 1.32, 1.0 - exp(-age * 4.5 * bend))
 		var go := Vector3.UP * cos(lean) + wind * sin(lean)
-		var half := tall * (0.13 + 2.3 * pow(age, 0.85))
+		var half := tall * broad * (0.13 + 2.3 * pow(age, 0.85))
 		for side: int in 2:
 			st.set_uv(Vector2(side, widths))
 			st.set_uv2(Vector2(half, age))
@@ -214,4 +256,4 @@ func _process(dt: float) -> void:
 	var now := world.time
 	for l: OmniLight3D in _lamps:
 		var ph := float(l.get_meta(&"seed")) * 40.0
-		l.light_energy = 16.0 * world.fx.vfx.fire_light * (0.84 + 0.09 * sin(now * 6.1 + ph) + 0.05 * sin(now * 13.7 + ph * 2.0) + 0.04 * sin(now * 23.0))
+		l.light_energy = 16.0 * float(l.get_meta(&"hot")) * world.fx.vfx.fire_light * (0.84 + 0.09 * sin(now * 6.1 + ph) + 0.05 * sin(now * 13.7 + ph * 2.0) + 0.04 * sin(now * 23.0))

@@ -346,6 +346,7 @@ func _check_impact_and_pivot() -> void:
 	tank._view_process(1.0 / 30.0)
 	assert(left.rotation.x * right.rotation.x < 0, "opposing belts turn the hull in place")
 	var cradle := tank._vm.gun_mount
+	tank._gun_level = -0.13
 	cradle.rotation.x = -0.13
 	tank._view_process(1.0 / 60.0)
 	var first_step := cradle.rotation.x + 0.13

@@ -20,6 +20,7 @@ uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
 uniform float amb_energy = 0.6;
 uniform float fire = 1.0;
 instance uniform float seed = 0.0;
+instance uniform float pale = 0.0;  // 0: a fierce fire's black, 1: the grey of one nearly out
 instance uniform float speed = 9.0;  // how fast it goes (m/s)
 
 const float WIDE = 1.7;  // the ribbon's half width, against the column's own: room for its billows
@@ -111,14 +112,15 @@ void fragment() {
 	float lit = clamp(dot(face, sun_dir) * 0.65 + 0.35, 0.0, 1.0);
 	float crease = smoothstep(0.3, 0.75, n);
 	vec3 soot = mix(vec3(0.02, 0.019, 0.018), vec3(0.05, 0.046, 0.041), smoothstep(0.05, 0.8, age));
+	soot *= mix(1.0, 5.0, pale);
 	vec3 col = soot * (sun_col * sun_energy * lit * lit * 2.2 + amb_col * amb_energy * (0.75 + 0.7 * face.y)) * mix(mix(0.2, 0.6, age), 1.25, crease);
 	// the fire under it shows in the creases where it leaves the flame
-	col += vec3(1.0, 0.3, 0.05) * fire * exp(-age * 38.0) * (0.25 + 1.1 * (1.0 - crease));
+	col += vec3(1.0, 0.3, 0.05) * fire * (1.0 - pale) * exp(-age * 38.0) * (0.25 + 1.1 * (1.0 - crease));
 	// thin smoke with the sun behind it glows
 	float back = pow(max(dot(-eye_w, sun_dir), 0.0), 6.0);
 	col += sun_col * sun_energy * soot * back * (1.0 - a) * 2.0;
 	float through = exp(-max(length(v_view) - veil_from, 0.0) / veil_span);
 	float veil_sun = pow(max(dot(-eye_w, sun_dir), 0.0), 8.0);
 	ALBEDO = mix(veil_col + veil_glow * veil_sun, col, through);
-	ALPHA = min(a, 0.985);
+	ALPHA = min(a, 0.985) * mix(1.0, 0.72, pale);
 }
