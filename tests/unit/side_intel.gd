@@ -155,6 +155,9 @@ func test_a_side_nobody_watches_is_not_summed_up() -> void:
 	world.god_peers[7] = true
 	eq(rules.sides_read(), 3, "a player seeing everything gets both")
 	world.god_peers.clear()
+	world.fogless_peers[7] = true
+	eq(rules.sides_read(), 3, "so does one with the fog of war off")
+	world.fogless_peers.clear()
 	world.ready_peers = []
 	world.local_team = 1
 	eq(rules.sides_read(), 2, "the host's own player")
