@@ -314,7 +314,7 @@ static func rules(team: int) -> Dictionary:
 	var vehicles := {}
 	for k: Variant in Defs.VEHICLES:
 		var d: Dictionary = Defs.VEHICLES[k]
-		if int(d.team) == team and int(d.cost) > 0:
+		if int(d.team) == team and int(d.cost) > 0 and not d.get("campaign", false):
 			vehicles[k] = {"name": d.name, "cost": d.cost, "time": d.time, "hp": d.hp, "speed": d.speed, "desc": d.desc,
 				"needs": Defs.unlocked_by(team, k)}
 	var buildings := {}

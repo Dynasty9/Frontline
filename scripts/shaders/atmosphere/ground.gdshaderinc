@@ -1215,6 +1215,10 @@ void fragment() {
 					gravel_col = mix(gravel_col, fines * 0.55, pothole);
 					stony *= 1.0 - pothole;
 					puddle = max(puddle, wet * pothole * gravelled * track);
+					// (a desert's roads lie under the sand that blows across them: tan
+					// like the ground beside them, only packed darker by the wheels)
+					float pale = dot(gravel_col, vec3(0.2126, 0.7152, 0.0722));
+					gravel_col = mix(gravel_col, vec3(0.34, 0.262, 0.16) * clamp(0.55 + pale * 2.2, 0.7, 1.15), land_sand * 0.8);
 					dust = mix(dust, gravel_col, gravelled);
 					road_data = mix(road_data, mix(vec2(trail_data.x, 0.7), stones_data, stony), gravelled);
 					road_n = normalize(mix(road_n, mix(normalize(mix(geometric, trail_n, 0.4)), stones_n, stony), gravelled));
@@ -1304,6 +1308,8 @@ void fragment() {
 					vec3 pressed = vec3(0.07, 0.058, 0.041) * pow(clamp(lane_light, 0.3, 1.6), 0.5);
 					// (churned: darker, wetter mud, the tread's marks in it)
 					pressed = mix(pressed, vec3(0.045, 0.036, 0.026) * (0.75 + 0.5 * lane_grain), churn * 0.8);
+					// (in sand a wheel turns up only the damper, browner sand under it)
+					pressed = mix(pressed, moss * vec3(0.66, 0.6, 0.53) * (0.8 + 0.4 * lane_grain), land_sand);
 					// the turf at its edges is flattened and bruised, not torn away
 					float bare = height_blend(moss_sample.a, 1.0 - lane_soil.a * 0.5, min(1.0, wheel * 1.25));
 					moss = mix(moss, moss * vec3(0.8, 0.78, 0.62), smoothstep(0.05, 0.6, wheel) * 0.5);

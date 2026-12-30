@@ -1257,7 +1257,10 @@ func _finish_batch(job: BatchJob, now := true) -> void:
 		for mesh: MeshInstance3D in job.meshes:
 			mesh.visible = false
 	holder.visible = true
-	_draw_batches[cell] = {"node": holder, "meshes": job.meshes, "members": members}
+	# (no list of the block's meshes kept with it: each member keeps its own,
+	# and taking one member's out of a town block's list of thousands, a
+	# search for each, was most of the time a piece took to leave its block)
+	_draw_batches[cell] = {"node": holder, "members": members}
 	for id: Variant in members:
 		var member: Dictionary = members[id]
 		for span: Array in member.ranges:
@@ -1306,7 +1309,6 @@ func unbatch(st: Structure, leaving := false) -> void:
 		empty.resize(int(span[2]) * stride)
 		mesh.surface_update_vertex_region(0, int(span[1]) * stride, empty)
 	for mesh: Variant in member.meshes:
-		batch.meshes.erase(mesh)
 		if is_instance_valid(mesh):
 			mesh.visible = true
 	(batch.members as Dictionary).erase(st.eid)

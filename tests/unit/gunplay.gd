@@ -25,6 +25,21 @@ func test_aimed_his_rounds_go_where_the_sight_is() -> void:
 	eq(Gunplay.scatter(dir, 0.0, 0.7, 0.2), dir, "no cone, no scatter")
 
 
+## A magazine changed early is topped up to full, never past it.
+func test_a_full_magazine_holds_a_magazine() -> void:
+	var o := _man(Vector3.ZERO)
+	o.gun_override = {"mag": 30, "range": 100.0}
+	o.mag = 24
+	o.reserve = 150
+	o._finish_reload()
+	eq([o.mag, o.reserve], [30, 144], "only the missing rounds taken")
+	o.mag = 0
+	o.reserve = 12
+	o._finish_reload()
+	eq([o.mag, o.reserve], [12, 0], "and no more than he has")
+	o.free()
+
+
 func test_a_round_meets_a_mans_body() -> void:
 	var o := _man(Vector3(0.0, 0.0, -40.0))
 	var eye := Vector3(0.0, 1.62, 0.0)
@@ -130,6 +145,60 @@ func test_the_sight_stays_round_the_mark_as_the_rifle_kicks() -> void:
 	h.free()
 
 
+## The bolt behind the M4's open port runs back and home with each round, stays
+## back on an empty magazine, and goes home on a new one; the trigger moves
+## under his finger.
+func test_the_rifles_works_move() -> void:
+	near(ViewmodelRifle.bolt_at(0.0, 0.075), 0.0, 0.001, "home as the round goes")
+	near(ViewmodelRifle.bolt_at(0.0225, 0.075), 1.0, 0.001, "all the way back")
+	near(ViewmodelRifle.bolt_at(0.07, 0.075), 0.0, 0.001, "and home before the next")
+	var h := CommanderHands.make(0, "rifle", null, self)
+	if h.bolt == null:
+		h.free()
+		return  # (no infantry pack in this build)
+	add_child(h)
+	h.fired(1.0, 0.0)
+	h.pose(0.02, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	check(h.bolt.position.z > 0.04, "the bolt thrown back (%.3f)" % h.bolt.position.z)
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	near(h.bolt.position.z, 0.0, 0.001, "and home")
+	h.pulled = true
+	h.empty = true
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	near(h.bolt.position.z, ViewmodelRifle.BOLT_BACK, 0.001, "held back on an empty magazine")
+	check((h.trigger.transform * (ViewmodelRifle.M4_TRIGGER + Vector3.DOWN * 0.02)).z > ViewmodelRifle.M4_TRIGGER.z + 0.003, "the trigger pulled back")
+	h.pose(0.1, 0.0, 0.0, 0.5, 0.0, 0.0, Vector2.ZERO)
+	near(h.bolt.position.z, ViewmodelRifle.BOLT_BACK, 0.001, "still back as he changes it")
+	h.pose(0.1, 0.0, 0.0, 0.85, 0.0, 0.0, Vector2.ZERO)
+	near(h.bolt.position.z, 0.0, 0.001, "let go on the new one")
+	h.free()
+
+
+## The AKM's bolt goes home on an empty magazine; with the new one in, his
+## trigger hand draws it back and lets it fly. A magazine changed early needs
+## none of that, and his hand is on the grip again at the end either way.
+func test_the_akms_bolt_is_drawn_by_hand() -> void:
+	var h := CommanderHands.make(1, "ak", null, self)
+	if h.bolt == null:
+		h.free()
+		return  # (no infantry pack in this build)
+	add_child(h)
+	var arm: Node3D = h.gun.get_node(^"RightArm")
+	for emptied: bool in [true, false]:
+		h.empty = emptied
+		h.pose(0.2, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		var grip := arm.position
+		near(h.bolt.position.z, 0.0, 0.001, "home, empty or not")
+		h.pose(0.1, 0.0, 0.0, 0.5, 0.0, 0.0, Vector2.ZERO)
+		h.empty = false  # (the new one is in)
+		h.pose(0.1, 0.0, 0.0, 0.86, 0.0, 0.0, Vector2.ZERO)
+		near(h.bolt.position.z, CommanderHands.RACK_BACK if emptied else 0.0, 0.001, "drawn back by hand: %s" % emptied)
+		h.pose(0.1, 0.0, 0.0, 0.99, 0.0, 0.0, Vector2.ZERO)
+		near(h.bolt.position.z, 0.0, 0.001, "and let go")
+		near(arm.position.distance_to(grip), 0.0, 0.001, "his hand on the grip again")
+	h.free()
+
+
 ## The empty cases are the size of the real ones, closed at the head and open
 ## at the mouth, and leave the M4 by its port: over the magazine, not the trigger.
 func test_the_cases_are_real_ones_out_of_the_port() -> void:
@@ -145,5 +214,5 @@ func test_the_cases_are_real_ones_out_of_the_port() -> void:
 		var from: Vector3 = h.gun.transform.affine_inverse() * h._brass[1].position
 		check(from.y > 0.12 and from.y < 0.155, "level with the bolt (%.3f)" % from.y)
 		check(from.z < -0.09, "ahead of the trigger (%.3f)" % from.z)
-		check(h.gun.has_node(^"ChargingHandle"), "with a charging handle across its back")
+		check(h.gun.has_node(^"Handle"), "with a charging handle across its back")
 	h.free()

@@ -79,6 +79,7 @@ var _relink_q := {}  # cluster -> its entrances as listed when its links were la
 var _searched := 0  # pairs the last _relink costed afresh (update's work points)
 var _unfinished := false  # the last _cost_unknown left pairs for another step
 var _linked := 0  # pairs the last _relink linked (update's work points)
+var _ahead_at := Vector2i(-1, -1)  # the cluster (and its ver) _look_ahead last had searched
 var _link_at := {}  # cluster -> [i, j, ver, entrances]: where its unfinished linking stopped
 var terrain_revision := 0
 var danger_revision := [0, 0]
@@ -534,6 +535,33 @@ func update(budget := 3) -> void:
 	if not built:
 		build()
 		return
+	_repair(budget)
+	if not dirty.is_empty():
+		_look_ahead()
+
+
+## Has the native search start on the cluster to be rebuilt next, and on its
+## neighbours, on a thread of its own: the rebuild asks for their costs in the
+## same step, a few ticks from now. (Entrances may have moved by then, or the
+## ground changed again: what doesn't fit is searched when it's asked for.)
+func _look_ahead() -> void:
+	var ci := 0
+	for k: int in dirty:
+		ci = k
+		break
+	if _ahead_at == Vector2i(ci, ver[ci]):
+		return
+	_ahead_at = Vector2i(ci, ver[ci])
+	var search := _repair_costs()
+	if search == null:
+		return
+	var around := _neighbours(ci)
+	around.append(ci)
+	for k in around:
+		search.call("look_ahead", _solid, _weight, MapDims.N, C, _corner[k], _entrance_cells(cl_nodes[k]), int(_repairs_with != null))
+
+
+func _repair(budget: int) -> void:
 	var left := budget
 	while left > 0:
 		if not _relink_q.is_empty():
@@ -560,12 +588,8 @@ func update(budget := 3) -> void:
 			return
 
 
-## The cluster's borders with its four neighbours are laid out again and the
-## five clusters' links brought up to date. The result is exactly the graph
-## that clearing the borders and remaking every link would give (that is how
-## it used to be done, at several milliseconds a cluster): the same entrances,
-## listed in the same order, linked at the same costs.
-func _rebuild_cluster(ci: int) -> void:
+## The clusters left, right, above and below this one, those there are.
+static func _neighbours(ci: int) -> PackedInt32Array:
 	var cx := ci % NC
 	var cz := ci / NC
 	var nbs := PackedInt32Array()
@@ -577,6 +601,16 @@ func _rebuild_cluster(ci: int) -> void:
 		nbs.append(ci - NC)
 	if cz < NC - 1:
 		nbs.append(ci + NC)
+	return nbs
+
+
+## The cluster's borders with its four neighbours are laid out again and the
+## five clusters' links brought up to date. The result is exactly the graph
+## that clearing the borders and remaking every link would give (that is how
+## it used to be done, at several milliseconds a cluster): the same entrances,
+## listed in the same order, linked at the same costs.
+func _rebuild_cluster(ci: int) -> void:
+	var nbs := _neighbours(ci)
 	# each cluster's entrances as listed before (its costs are kept in that order)
 	var before: Array = [(cl_nodes[ci] as Array).duplicate()]
 	for nb in nbs:
@@ -701,6 +735,20 @@ func _relink(k: int, before: Array) -> bool:
 		from_i = cursor[0]
 		from_j = cursor[1]
 	var made := 0
+	if search != null:
+		var links: PackedFloat64Array = search.call("links_to_make", at, bp, cm, nbas, from_i, from_j, LINKS_PER_STEP)
+		if not links.is_empty():
+			for q in range(2, links.size(), 3):
+				var a: int = nodes[int(links[q])]
+				var b: int = nodes[int(links[q + 1])]
+				_set_link(a, b, node_cell[a], node_cell[b], links[q + 2], k)
+			_linked += links.size() / 3
+			costs[k] = cm
+			if links[0] >= 0.0:
+				_link_at[k] = [int(links[0]), int(links[1]), ver[k], nodes.duplicate()]
+				return false
+			link_ver[k] = ver[k]
+			return true
 	for i in range(from_i, n):
 		var oi := at[i]
 		var row := bp[i] * nbas
@@ -774,46 +822,30 @@ func _repair_costs() -> RefCounted:
 	return _repairs
 
 
+## These entrances' cells, x then z each, as the native search takes them.
+func _entrance_cells(nodes: Array) -> PackedInt32Array:
+	var cells := PackedInt32Array()
+	for id: int in nodes:
+		var c: Vector2i = node_cell[id]
+		cells.append(c.x)
+		cells.append(c.y)
+	return cells
+
+
 ## Fills in the costs the loop in _relink is about to search for, all in one
 ## call to the native search, in the order the loop would search them. (A
 ## cluster whose ground changed has every pair of its entrances to cost again:
 ## a few hundred searches, each a trip into Godot from the scripts, was most of
 ## a repair and the worst ticks' spikes.)
 func _cost_unknown(search: RefCounted, k: int, nodes: Array, at: PackedInt32Array, bp: PackedInt32Array, cm: PackedFloat64Array, nbas: int) -> PackedFloat64Array:
-	var n := nodes.size()
-	var cells := PackedInt32Array()
-	var where := PackedInt32Array()
 	_unfinished = false
-	for i in n:
-		var oi := at[i]
-		var row := bp[i] * nbas
-		var ca: Vector2i = node_cell[nodes[i]]
-		for j in range(i + 1, n):
-			if oi >= 0 and at[j] > oi:
-				continue
-			if cm[row + bp[j]] != UNKNOWN:
-				continue
-			if where.size() >= SEARCHES_PER_STEP:
-				_unfinished = true
-				break
-			var cb: Vector2i = node_cell[nodes[j]]
-			cells.append(ca.x)
-			cells.append(ca.y)
-			cells.append(cb.x)
-			cells.append(cb.y)
-			where.append(row + bp[j])
-		if _unfinished:
-			break
-	if where.is_empty():
-		return cm
-	_searched += where.size()
-	var o := _corner[k]
-	var got: PackedFloat64Array = search.call("costs_between", _solid, _weight, MapDims.N, C, o.x, o.y, cells, int(_repairs_with != null))
-	if got.size() != where.size():
-		_unfinished = false
+	var got: PackedFloat64Array = search.call("fill_costs", _solid, _weight, MapDims.N, C, _corner[k], _entrance_cells(nodes), at, bp, cm, nbas, SEARCHES_PER_STEP, int(_repairs_with != null))
+	if got.is_empty():
 		return cm  # (the scripts search them themselves)
-	for q in where.size():
-		cm[where[q]] = got[q]
+	_unfinished = got[0] > 0.0
+	for q in range(1, got.size(), 2):
+		cm[int(got[q])] = got[q + 1]
+	_searched += got.size() / 2
 	return cm
 
 

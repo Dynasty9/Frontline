@@ -76,7 +76,7 @@ const SIDES := [
 ]
 ## The times of day and the weathers, a row of each (MOOD_ROW to a row).
 const MOODS := [["random", "Random"], ["dawn", "Dawn"], ["day", "Midday"], ["golden", "Golden"], ["dusk", "Dusk"], ["night", "Night"],
-	["overcast", "Overcast"], ["hazy", "Hazy"], ["rain", "Rain"], ["rain_dusk", "Dusk rain"], ["rain_night", "Night rain"], ["snow", "Snow"]]
+	["overcast", "Overcast"], ["hazy", "Hazy"], ["rain", "Rain"], ["rain_dusk", "Dusk rain"], ["rain_night", "Night rain"], ["snow", "Snow"], ["sandstorm", "Sandstorm"]]
 const MOOD_ROW := 6
 const MISSION_MARGIN := 26.0  # the Missions panel's (_side_panel's), which its picture reaches across
 const MISSION_ART_H := 310.0  # how far down the panel the picture goes, faded out by its end
@@ -692,14 +692,15 @@ func _build_mission_panel() -> void:
 	v.add_child(_ms_op)
 	v.add_child(UiKit.spacer(8))
 	for m: Variant in MissionList.playable():
-		# the side it's fought from by its marker, the operation as a code
-		var op := String(m.op).to_upper().replace("OPERATION ", "OP ")
-		var card := _choice_row(String(m.title), op, Defs.TEAM_COLORS[int(m.side)], "%d MIN" % int(m.mins))
-		card.tooltip_text = "%s  \u00b7  %s" % [Defs.TEAM_NAMES[int(m.side)], String(m.blurb)]
-		var key: String = m.key
-		card.pressed.connect(func() -> void: _pick_mission(key))
-		v.add_child(card)
-		_ms_cards[key] = card
+		if not m.has("battle"):
+			# the operation as a code
+			v.add_child(_mission_row(m, String(m.op).to_upper().replace("OPERATION ", "OP ")))
+	# the Battles campaign, by the day each was fought
+	v.add_child(UiKit.spacer(12))
+	v.add_child(UiKit.header("Famous battles"))
+	v.add_child(UiKit.spacer(4))
+	for m: Variant in MissionList.battles():
+		v.add_child(_mission_row(m, String(m.date).to_upper()))
 	# the chosen mission's briefing: prose under a rule, then its facts
 	v.add_child(UiKit.spacer(14))
 	v.add_child(UiKit.header("Briefing"))
@@ -727,6 +728,16 @@ func _build_mission_panel() -> void:
 	go.pressed.connect(func() -> void: Sfx.ui("click"); _mission_solo())
 	rest.append(go)
 	v.add_child(UiKit.actions(back, rest))
+
+
+## A mission's row, with the side it's fought from by its marker.
+func _mission_row(m: Dictionary, sub: String) -> Button:
+	var card := _choice_row(String(m.title), sub, Defs.TEAM_COLORS[int(m.side)], "%d MIN" % int(m.mins))
+	card.tooltip_text = "%s  \u00b7  %s" % [Defs.TEAM_NAMES[int(m.side)], String(m.blurb)]
+	var key: String = m.key
+	card.pressed.connect(func() -> void: _pick_mission(key))
+	_ms_cards[key] = card
+	return card
 
 
 ## The picture across the panel's head, out to its edges, sinking into the ink
@@ -777,8 +788,11 @@ func _pick_mission(key: String) -> void:
 	_ms_detail.add_child(br)
 	_ms_detail.add_child(UiKit.spacer(4))
 	# the facts: a label in faint capitals, its value in mono
-	for kv: Variant in [["Side", Defs.TEAM_NAMES[int(m.side)].to_upper()], ["Force", m.force], ["Area", m.area],
-			["Conditions", Curtain.MOOD_TEXT.get(String(m.mood), "")]]:
+	var facts := [["Side", Defs.TEAM_NAMES[int(m.side)].to_upper()], ["Force", m.force], ["Area", m.area],
+		["Conditions", Curtain.MOOD_TEXT.get(String(m.mood), "")]]
+	if m.has("battle"):
+		facts.push_front(["Fought", "%s, %s" % [m.date, m.place]])
+	for kv: Variant in facts:
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 12)
 		var k := UiKit.caps(String(kv[0]), 11, UiKit.FAINT)

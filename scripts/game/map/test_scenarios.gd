@@ -32,8 +32,10 @@ func lay_out(sname: String) -> void:
 	f1 = gen._spawn("fob", Vector3(60, 0, -95), PI, 1, {"sname": r.next_fob_name(1), "supply": 2000.0})
 	r.register_start_fob(f0)
 	r.register_start_fob(f1)
-	a = 1 if world.settings.get("scenario_player", false) else -1
-	b = -2
+	var played: bool = world.settings.get("scenario_player", false)
+	var rebel: bool = played and int((Net.players.get(1, {}) as Dictionary).get("team", 0)) == 1  # (--team=1)
+	a = 1 if played and not rebel else -1
+	b = 1 if rebel else -2
 	match sname:
 		"motion":
 			_motion()
@@ -829,7 +831,7 @@ func _roster() -> void:
 	for k: Variant in Defs.VEHICLES:
 		var d: Dictionary = Defs.VEHICLES[k]
 		var tm := int(d.team)
-		if tm < 0 or tm > 1 or d.get("auto", false):
+		if tm < 0 or tm > 1 or d.get("auto", false) or d.get("campaign", false):
 			continue
 		if String(d.base) == "boat" and (d.size as Vector3).z > 25.0:
 			continue  # (a warship won't fit a 12 m slot, nor sit on dry land: see the fleet scenario)
