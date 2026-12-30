@@ -70,6 +70,9 @@ uniform float ground_cache_floor = 0.5;
 uniform bool ground_cache_tint = false;
 // (measuring, FL_GROUND_CACHE_WHY=ring: see ground_cache_read)
 uniform bool ground_cache_why_ring = false;
+// (measuring, FL_GC_WHY_READY=ring: that ring's ready map painted over its
+// window, white ready, black not; grey outside the window)
+uniform int ground_cache_why_ready = -1;
 // (measuring, FL_GC_MAX_TAPS: the most taps along a slanted footprint)
 uniform float ground_cache_max_taps = 4.0;
 // (measuring, FL_GROUND_CACHE_WHY: every pixel the cache doesn't hold painted
@@ -125,6 +128,15 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 	}
 	bool unready = false;
 #ifdef GROUND_CACHE_WHY
+	if (ground_cache_why_ready >= 0) {
+		vec4 wr = ground_cache_rings[ground_cache_why_ready];
+		vec2 wo = abs(p - wr.xy);
+		if (max(wo.x, wo.y) > wr.w) {
+			GROUND_CACHE_NOT(0.3, 0.3, 0.3)
+		}
+		float rv = textureLod(ground_cache_ready, vec3(p / (wr.z * ground_cache_size), float(ground_cache_why_ready)), 0.0).r;
+		GROUND_CACHE_NOT(rv, rv, rv)
+	}
 	// (measuring, FL_GROUND_CACHE_WHY=ring: an unready pixel painted by the
 	// first ring found unready, r = ring / 8, and by which reads failed: g 1
 	// the footprint's corners, g 0.5 only the tap ends; b = rings unready / 8)

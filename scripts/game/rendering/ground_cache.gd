@@ -193,6 +193,8 @@ func setup(mat: ShaderMaterial, baker: String) -> void:
 	if OS.get_environment("FL_GROUND_CACHE_WHY") == "ring":
 		ground_mat.set_shader_parameter("ground_cache_why_ring", true)
 		print("GROUND CACHE: WHY by ring on")
+	if OS.has_environment("FL_GC_WHY_READY"):
+		ground_mat.set_shader_parameter("ground_cache_why_ready", OS.get_environment("FL_GC_WHY_READY").to_int())
 	# (measuring: FL_GROUND_CACHE_SHARP=texels, FL_GROUND_CACHE_TINT=1)
 	if OS.has_environment("FL_GROUND_CACHE_SHARP"):
 		ground_mat.set_shader_parameter("ground_cache_sharp", OS.get_environment("FL_GROUND_CACHE_SHARP").to_float())
@@ -314,6 +316,13 @@ func step(eye: Vector3, look := Vector3.ZERO, frustum: Array[Plane] = [], ground
 							if _baked[r].has(t):
 								seen_baked += 1
 				if r == 3:
+					var rows: Array[String] = []
+					for y in READY_TILES:
+						var row := ""
+						for x in READY_TILES:
+							row += "#" if _ready_img[r].get_pixel(x, y).r > 0.5 else "."
+						rows.append(row)
+					print("    ring 3 ready image (slot x across, slot z down): " + " / ".join(rows))
 					for dx in range(-READY_TILES / 2, READY_TILES / 2):
 						for dz in range(-READY_TILES / 2, READY_TILES / 2):
 							var t := _middle[r] + Vector2i(dx, dz)
