@@ -80,6 +80,8 @@ var _last_at := Vector3.INF
 var _crouch_held := false
 var _no_sprint := false  # crouched out of a sprint (a slide): Shift sprints again once it's let go and pressed
 var _foot := 0  # which footfall of the stride he's on (a step sounds as it changes)
+var _knees := 0.0  # how far his knees have given as he landed (m), and how fast
+var _knees_v := 0.0
 var _fall := 0.0  # how fast he's coming down (m/s), for the thump when he lands
 var _level_t := 0.0  # and how long he has stopped coming down (s)
 const LANDED_AFTER := 0.05  # level this long, he has landed (s)
@@ -488,6 +490,12 @@ func _feel(dt: float) -> void:
 	step = fmod(step + moved * 3.6, TAU * 2.0)
 	_hear(dt, post, dropped)
 	_punch = _punch.lerp(Vector3.ZERO, 1.0 - exp(-dt * 11.0))
+	# (down in a tenth of a second and up again in three, however slow the frames)
+	var steps := ceili(dt / 0.008)
+	for i in steps:
+		var h := minf(dt, 0.1) / steps
+		_knees_v += (-_knees * 170.0 - _knees_v * 24.0) * h
+		_knees += _knees_v * h
 	_fov_kick *= exp(-dt * 16.0)
 	_turn = _turned / maxf(dt, 0.0001)
 	_turned = Vector2.ZERO
@@ -556,7 +564,7 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 	if _fall > 0.0 and _level_t > LANDED_AFTER:
 		Sfx.play("land", feet, -10.0 + minf(_fall - 2.2, 4.0) * 1.5, 0.95)
 		# his knees take it, and his head goes down with them
-		_punch.x -= 0.007 * minf(_fall, 6.0)
+		_knees_v += 0.16 * minf(_fall, 6.0)
 		_fall = 0.0
 		_foot = int(step / PI)
 	# dropping onto his hip into a slide: the scuff of it
@@ -737,12 +745,12 @@ func _place(_dt: float) -> void:
 		# his head rising and falling with his stride (barely, aimed)
 		var right := Defs.flat(aim).normalized().cross(Vector3.UP)
 		var bob := stride * (1.0 - ads * 0.8)
-		eye += Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
+		eye += Vector3.DOWN * _knees + Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
 	if not inside:
 		eye.y = maxf(eye.y, world.ground_y(eye) + 0.25)
 	var basis := Basis.looking_at(aim, Vector3.UP)
 	if inside:
-		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch)
+		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch + Vector3(-_knees * 0.45, 0.0, 0.0))
 	cam.global_transform = Transform3D(basis, eye)
 	cam.fov = fov
 	cam.near = CommanderHands.NEAR if inside else 0.1

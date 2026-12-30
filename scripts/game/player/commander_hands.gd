@@ -259,7 +259,7 @@ func _real_akm() -> void:
 ## the magazine toward his other hand, to change it; thrust out for a stroke with the butt.
 func _real_poses() -> void:
 	hip_pose = [Vector3(0.15, -0.31, -0.38), Vector3(0.05, 0.2, -0.06)]
-	sprint_pose = [Vector3(0.16, -0.34, -0.44), Vector3(-0.3, 0.45, 0.25)]
+	sprint_pose = [Vector3(0.21, -0.37, -0.40), Vector3(-0.3, 0.45, 0.25)]
 	reload_dip = [Vector3(-0.07, 0.1, -0.05), Vector3(0.3, 0.12, -0.5)]
 	jab_pose = [Vector3(0.03, -0.06, -0.12), Vector3(-0.05, 0.05, 0.15)]
 
@@ -419,7 +419,7 @@ func weigh(dt: float, v: Vector3) -> void:
 	var k := 1.0 - exp(-dt * 32.0)
 	_rough = _rough.lerp(v, k)
 	var now := _going.lerp(_rough, k)
-	_heft_v -= (now - _going).limit_length(3.0) * HEFT_SHARE
+	_heft_v -= (now - _going).limit_length(3.0) * Vector3(HEFT_SHARE, HEFT_SHARE * 1.7, HEFT_SHARE)  # (a jump throws it about most)
 	_going = now
 	var steps := ceili(dt / 0.008)
 	for i in steps:

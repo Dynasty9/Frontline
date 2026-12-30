@@ -211,6 +211,12 @@ func _stance_word() -> String:
 	return "aiming" if cv.ads > 0.5 else "standing"
 
 
+## The small print in the corners: there's no ink behind it on foot, so it's
+## lighter than a panel's or bright grass swallows it.
+static func _small() -> Color:
+	return UiKit.TEXT.lerp(UiKit.DIM, 0.3)
+
+
 ## Bottom left: his name, how he's standing, and how whole he is as a bar of
 ## steps and a figure.
 func _draw_vitals(ci: CanvasItem, size: Vector2) -> void:
@@ -218,11 +224,11 @@ func _draw_vitals(ci: CanvasItem, size: Vector2) -> void:
 	var x := MARGIN * k
 	var y := size.y - FOOT * k - 86.0 * k
 	UiKit.caps_at(ci, Vector2(x, y), cv.s.sname, fs(15), UiKit.TEXT)
-	UiKit.caps_at(ci, Vector2(x, y + 17.0 * k), "commander · " + _stance_word(), fs(11), UiKit.FAINT)
+	UiKit.caps_at(ci, Vector2(x, y + 17.0 * k), "commander · " + _stance_word(), fs(11), _small())
 	var hp := clampf(float(t.hp), 0.0, 1.0)
 	var col := hull_col(hp)
 	var w := UiKit.mono_at(ci, Vector2(x, y + 58.0 * k), "%3d" % int(round(hp * 100.0)), fs(30), col)
-	UiKit.caps_at(ci, Vector2(x + w + 8.0 * k, y + 58.0 * k), "health", fs(10), UiKit.FAINT)
+	UiKit.caps_at(ci, Vector2(x + w + 8.0 * k, y + 58.0 * k), "health", fs(10), _small())
 	UiKit.steps(ci, Vector2(x, y + 66.0 * k), hp * 16.0, 16, col, 9.0 * k, 6.0 * k)
 
 
@@ -241,12 +247,12 @@ func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 	var col := UiKit.BAD if mag == 0 else (UiKit.WARN if float(mag) <= full * 0.3 else UiKit.TEXT)
 	var reserve := "/ %d" % int(t.reserve)
 	var rw := UiKit.mono_w(reserve, fs(16))
-	UiKit.mono_at(ci, Vector2(right - rw, y), reserve, fs(16), UiKit.DIM)
+	UiKit.mono_at(ci, Vector2(right - rw, y), reserve, fs(16), _small())
 	var count := "%d" % mag
 	var cw := UiKit.mono_w(count, fs(40))
 	UiKit.mono_at(ci, Vector2(right - rw - 10.0 * k - cw, y), count, fs(40), col)
 	var nm := String(w.get("name", "rifle"))
-	UiKit.caps_at(ci, Vector2(right - UiKit.caps_w(nm, fs(11)), y - 44.0 * k), nm, fs(11), UiKit.FAINT)
+	UiKit.caps_at(ci, Vector2(right - UiKit.caps_w(nm, fs(11)), y - 44.0 * k), nm, fs(11), _small())
 	if loading:
 		var bar := Rect2(right - 160.0 * k, y + 10.0 * k, 160.0 * k, 3.0 * k)
 		ci.draw_rect(bar, UiKit.RULE2)
@@ -256,11 +262,11 @@ func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 	var frags := int(t.frags)
 	var gx := right - 160.0 * k
 	var gy := y - 66.0 * k
-	UiKit.caps_at(ci, Vector2(gx, gy), "grenades", fs(10), UiKit.FAINT)
+	UiKit.caps_at(ci, Vector2(gx, gy), "grenades", fs(10), _small())
 	for i in maxi(frags, 0):
 		ci.draw_circle(Vector2(right - 6.0 * k - i * 14.0 * k, gy - 4.0 * k), 4.0 * k, UiKit.TEXT)
 	if frags <= 0:
-		mono_c(ci, Vector2(right - 6.0 * k, gy), "0", fs(11), UiKit.DIM)
+		mono_c(ci, Vector2(right - 6.0 * k, gy), "0", fs(11), _small())
 	if mag == 0 and not loading and int(t.reserve) > 0:
 		# the empty click: say what to press (under the word of a man he's just put down)
 		var key := Keys.label("foot_reload")
