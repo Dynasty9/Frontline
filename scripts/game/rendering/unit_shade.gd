@@ -252,16 +252,20 @@ func _gather(origin: Vector2, eye: Vector3) -> void:
 	var later: Array = []
 	var later_hull := PackedVector3Array()
 	var near2 := NEAR * NEAR
-	for e in world.soldiers:
+	var terrain := world.terrain
+	for e: Variant in world.soldiers:
 		if not is_instance_valid(e):
 			continue
 		var s: Soldier = e
-		if s.gone or s.life == Soldier.Life.DEAD or s.life == Soldier.Life.HIDDEN or s.riding != null:
-			continue
+		# where he stands first: most of an army is off the grid, and the rest
+		# of the test is the same whichever part of it turns him away
 		var p := s.position
 		if p.x < lo.x or p.z < lo.y or p.x > hi.x or p.z > hi.y:
 			continue
-		if p.y - _ground(p) > ABOVE:
+		if s.gone or s.life == Soldier.Life.DEAD or s.life == Soldier.Life.HIDDEN or s.riding != null:
+			continue
+		# (_ground, without the call: this is the walk over every man)
+		if p.y - (terrain.deform_at(p) if terrain else 0.0) > ABOVE:
 			continue
 		if eye.distance_squared_to(p) < near2:
 			_near.append(s)
@@ -324,6 +328,9 @@ func _capsules(origin: Vector2) -> int:
 ## (_u_at, _u_size, _u_box), up to MAX. Returns how many.
 func _place_capsules(origin: Vector2) -> int:
 	var n := 0
+	# (as floats, not a Vector2: the same sums as before, not rounded to single)
+	var far_x: float = origin.x + GRID * CELL
+	var far_z: float = origin.y + GRID * CELL
 	for k in _near.size():
 		if n >= MAX:
 			break
@@ -334,29 +341,34 @@ func _place_capsules(origin: Vector2) -> int:
 		if not e.visible:
 			continue
 		var p := e.position
-		var yaw := e.rotation.y
 		var half := Vector2.ZERO
 		var size := MAN
 		var hull := _hull[k]
+		# Which way he faces matters only to a long capsule (a hull, a man lying
+		# down): a man on his feet is round, and reading it works the turn out
+		# of his basis, so it's read only then.
 		if hull.x > 0.0:
+			var yaw := e.rotation.y
 			var r := hull.x * 0.5
 			half = Vector2(sin(yaw), cos(yaw)) * maxf(0.0, hull.z * 0.5 - r)
 			size = Vector3(r, HULL_REACH, HULL_DARK)
 		else:
 			var s: Soldier = e
 			if s.posture == Soldier.Post.PRONE or s.life == Soldier.Life.DOWNED:
+				var yaw := e.rotation.y
 				half = Vector2(sin(yaw), cos(yaw)) * HALF_PRONE
 				size = MAN_LOW
 			elif s.posture == Soldier.Post.CROUCH:
 				size = MAN_LOW
-		# the cells its shade can reach, grown as far off as the shaders grow it
+		# the cells its shade can reach, grown as far off as the shaders grow
+		# it; one wholly off the grid is passed over before they're worked out
 		var reach := half.length() + size.x + size.y * 1.8
+		if p.x + reach < origin.x or p.z + reach < origin.y or p.x - reach > far_x or p.z - reach > far_z:
+			continue
 		var x0 := clampi(floori((p.x - reach - origin.x) / CELL), 0, GRID - 1)
 		var x1 := clampi(floori((p.x + reach - origin.x) / CELL), 0, GRID - 1)
 		var z0 := clampi(floori((p.z - reach - origin.y) / CELL), 0, GRID - 1)
 		var z1 := clampi(floori((p.z + reach - origin.y) / CELL), 0, GRID - 1)
-		if p.x + reach < origin.x or p.z + reach < origin.y or p.x - reach > origin.x + GRID * CELL or p.z - reach > origin.y + GRID * CELL:
-			continue
 		_u_at[n] = Vector4(p.x, p.z, half.x, half.y)
 		_u_size[n] = Vector4(size.x, size.y, size.z, 0.0)
 		_u_box[n * 4] = x0
