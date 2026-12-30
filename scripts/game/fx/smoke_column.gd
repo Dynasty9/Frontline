@@ -16,7 +16,11 @@ const WAYS: Array[Dictionary] = [
 	{"tall": 34.0, "broaden": 0.17, "lean": 0.62, "climb": 5.2, "thick": 1.5, "last": 0.5, "soot": Color(0.042, 0.039, 0.036), "aged": Color(0.1, 0.095, 0.09)},
 	{"tall": 22.0, "broaden": 0.24, "lean": 0.95, "climb": 3.0, "thick": 0.36, "last": 0.3},
 	{"tall": 14.0, "broaden": 0.26, "lean": 1.6, "climb": 1.6, "thick": 0.16, "last": 0.3},
+	{"tall": 25.0, "broaden": 0.27, "lean": 0.7, "climb": 4.6, "thick": 1.1, "last": 0.3, "soot": Color(0.05, 0.045, 0.04), "aged": Color(0.17, 0.16, 0.15)},
 ]
+## The last of them: what a strike leaves (StrikePlumes), a burst of smoke that
+## leaves the ground once its fire is spent and goes up whole.
+const STRIKE := 4
 ## How long (s) after its fire is out the last of it is followed: FireViews
 ## hides a fire's parts then.
 var lifetime := 9.0
@@ -62,8 +66,14 @@ func _init(kind := 0, broad := 1.0) -> void:
 	material_override = material()
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sorting_use_aabb_center = false
+	visibility_range_end = 900.0
+	cast(kind, broad)
+
+
+## Makes it a new column: of `kind`, `broad` metres in radius as it leaves its fire.
+func cast(kind: int, broad: float) -> void:
 	_way = WAYS[kind]
-	_look = Vfx.SMOKE_LOOKS[kind]
+	_look = Vfx.SMOKE_LOOKS[mini(kind, Vfx.SMOKE_FUEL) if kind == STRIKE else kind]
 	# (no two fires send up the same column)
 	_tall = float(_way.tall) * pow(broad, 0.45) * randf_range(0.85, 1.15)
 	_climb = float(_way.climb) * pow(broad, 0.25) * randf_range(0.9, 1.1)
@@ -75,7 +85,10 @@ func _init(kind := 0, broad := 1.0) -> void:
 	Mats.set_inst(self, &"seed", randf())
 	var wide := lean + (broad + spread * _tall) * 1.5 + 2.0
 	custom_aabb = AABB(Vector3(-wide, -1.0, -wide), Vector3(wide * 2.0, _tall + 2.0, wide * 2.0))
-	visibility_range_end = 900.0
+	_head = 0.0
+	_foot = 0.0
+	_gone = 0.0
+	emitting = false
 	_dress(0.0, 1.0)
 	_climbed()
 

@@ -726,6 +726,9 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 		_fire_layer(layers.flaming, fx * clampf((size - 0.9) / 2.4, 0.12, 0.4), sv + 6.0)
 	if ground:
 		_blast_on_ground(p, size, kind, gy, layers, fx, detail, sv)
+	elif kind == "fuel" and size >= 0.9 and detail > 0.35 and SmokeColumn.wanted():
+		# (a hull's fuel going up leaves its smoke climbing off it too)
+		strike_plumes.start(p, size)
 	if not on_hull and fx >= 0.6 and kind != "frag":
 		_shockwave(p + Vector3(0, 0.3, 0), size)
 

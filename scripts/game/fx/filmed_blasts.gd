@@ -156,6 +156,7 @@ func play(film: String, p: Vector3, tall: float, on_ground := true) -> BlastFlip
 	m.set_shader_parameter("sparks", 1.0 if film == PLATE else 0.0)
 	m.set_shader_parameter("lift", 0.9 if film == PLATE else 0.0)  # (out in front of the armour it went off against)
 	m.set_shader_parameter("drift", 0.35 if film == JET else 1.0)
+	m.set_shader_parameter("buoyant", 0.75 if film == FUEL else 0.0)
 	m.set_shader_parameter("inner_glow", 1.0 if film == SHELL else 0.0)  # (the others were filmed with their fire)
 	m.set_shader_parameter("opacity", 1.0)
 	# (only the earth of a shell or a bomb was filmed from above; the others

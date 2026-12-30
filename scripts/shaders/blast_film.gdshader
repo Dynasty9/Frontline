@@ -27,6 +27,7 @@ uniform float grounded = 1.0; // its foot is on the ground, to be worn round
 uniform float licked = 0.0; // a flame filmed so bright that its tongues are drawn here
 uniform float sparks = 0.0; // its bright pale streaks are burning metal
 uniform float lift = 0.0; // how far (m) it is drawn nearer the camera than it is
+uniform float buoyant = 0.0; // how far its own heat carries it up, against its height
 uniform float drift = 1.0; // how much of the wind takes it
 uniform vec2 stretch = vec2(1.0); // no two alike: broader or taller
 uniform float opacity = 1.0;
@@ -116,6 +117,9 @@ void vertex() {
 	flat_at = mat2(vec2(c, s), vec2(-s, c)) * flat_at;
 	// (it swells from nothing over its first frames, not switched on full size)
 	flat_at *= mix(0.3, 1.0, sqrt(clamp(shot / 4.0, 0.0, 1.0)));
+	// (burning fuel is far lighter than air: the ball of it goes on up and
+	// spreads for as long as it is seen, drawing its smoke up after it)
+	flat_at *= vec2(1.0) + vec2(0.3, 1.0) * buoyant * (1.0 - exp(-max(age - 0.4, 0.0) * 0.55));
 	vec3 at = right * flat_at.x + up * flat_at.y + vec3(0.0, 1.2 * v_over, 0.0);
 	// (sunk a little, so what is worn off its foot is under the ground, not over the crater)
 	at.y -= span * aspect * 0.045 * (1.0 - v_over) * grounded;

@@ -99,7 +99,7 @@ float smoke(vec3 p, bool fine, out float far, out float r) {
 	float torn = mix(2.4, 4.0, u);
 	float body = 0.74 - far * far * (0.8 + 0.4 * far * far) + n * torn - u * u * 1.15;
 	// (its head as it first climbs, and its foot when the fire is out)
-	body -= smoothstep(reach.y - r * 1.6, reach.y, h) * 1.6 + smoothstep(reach.x + r * 1.6, reach.x, h) * 1.6 * step(0.01, reach.x);
+	body -= smoothstep(reach.y - r * 1.6, reach.y, h) * 3.5 + (1.0 - smoothstep(reach.x, reach.x + r * 1.6, h)) * 3.5 * step(0.01, reach.x);
 	// (what is still flame isn't smoke yet)
 	return smoothstep(0.0, mix(0.22, 0.8, u), body) * smoothstep(form.y * 0.1, form.y * 1.3 + 0.4, h);
 }
