@@ -101,15 +101,16 @@ float smoke(vec3 p, bool fine, out float far, out float r) {
 	// (its head as it first climbs, and its foot when the fire is out)
 	body -= smoothstep(reach.y - r * 1.6, reach.y, h) * 3.5 + (1.0 - smoothstep(reach.x, reach.x + r * 1.6, h)) * 3.5 * step(0.01, reach.x);
 	// (what is still flame isn't smoke yet)
-	return smoothstep(0.0, mix(0.22, 0.8, u), body) * smoothstep(form.y * 0.1, form.y * 1.3 + 0.4, h);
+	// (nothing of it reaches the end of what is searched, which would cut it off)
+	return smoothstep(0.0, mix(0.3, 0.95, u), body) * smoothstep(1.35, 1.05, far) * smoothstep(form.y * 0.1, form.y * 1.3 + 0.4, h);
 }
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float top = min(form.x, reach.y);
-	float wide = girth(top) * 1.45;
-	vec3 low = vec3(-form.y * 1.6, -0.3, -wide - top * 0.05);
-	vec3 high = vec3(middle(top).x + wide + top * 0.05, top, wide + top * 0.05);
+	float wide = girth(top) * 1.4;
+	vec3 low = vec3(-form.y * 1.6 - top * 0.09, -0.3, -wide - top * 0.09);
+	vec3 high = vec3(middle(top).x + wide + top * 0.09, top, wide + top * 0.09);
 	vec3 p = mix(low, high, VERTEX + 0.5);
 	v_world = origin + outward(p);
 	VERTEX = (VIEW_MATRIX * vec4(v_world, 1.0)).xyz;
@@ -135,9 +136,9 @@ void fragment() {
 	ray /= leave;
 	// from where the eye's line comes into the box, to the first solid thing in it
 	float top = min(form.x, reach.y);
-	float wide = girth(top) * 1.45;
-	vec3 low = vec3(-form.y * 1.6, -0.3, -wide - top * 0.05);
-	vec3 high = vec3(middle(top).x + wide + top * 0.05, top, wide + top * 0.05);
+	float wide = girth(top) * 1.4;
+	vec3 low = vec3(-form.y * 1.6 - top * 0.09, -0.3, -wide - top * 0.09);
+	vec3 high = vec3(middle(top).x + wide + top * 0.09, top, wide + top * 0.09);
 	vec3 over = 1.0 / (ray + vec3(equal(ray, vec3(0.0))) * 1e-5);
 	vec3 near3 = min((low - eye) * over, (high - eye) * over);
 	float t = max(max(near3.x, max(near3.y, near3.z)), 0.0);
@@ -164,22 +165,31 @@ void fragment() {
 		float gap = length(off) - r * 1.35;
 		if (gap > 0.0) {
 			// outside it: straight on to where it could begin
-			t += max(gap * 0.75, r * v_steps.x * 0.5);
+			t += max(gap * 0.75, r * v_steps.x);
 			if (t >= until) {
 				break;
 			}
 			continue;
 		}
-		float stride = r * v_steps.x;
+		// (short steps right in front of the eye, where a whole one covers half the
+		// picture and its ends showed as lines across the smoke)
+		float stride = min(r * v_steps.x, 0.2 + t * 0.14);
 		if (!started) {
 			started = true;
-			t += stride * (jitter - 0.5) * 0.3;
+			t += stride * (jitter - 0.5) * 0.25;
 			p = eye + ray * t;
 		}
 		float far;
 		float rr;
 		float d = smoke(p, true, far, rr);
 		if (d > 0.01) {
+			if (before < 0.01) {
+				// (the smoke began somewhere in the step just taken: one look
+				// halfway back finds its edge, which came out as dots without)
+				float f0;
+				float r0;
+				before = smoke(p - ray * stride * 0.5, true, f0, r0);
+			}
 			float u = clamp(p.y / form.x, 0.0, 1.0);
 			// (the same soot in more and more air)
 			float thick = young.a * mix(1.0, old.a, sqrt(u)) * 5.0 / rr;
