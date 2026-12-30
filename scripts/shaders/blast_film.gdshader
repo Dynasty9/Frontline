@@ -294,7 +294,7 @@ void fragment() {
 	float burning = max(fire, flash * (1.0 - smoothstep(14.0, 22.0, age * rate)));
 	float flame = max(burning * smoothstep(mix(0.1, 0.02, fire), mix(0.35, 0.22, fire), film.r - film.b), white);
 	if (flame > 0.004) {
-		vec3 burn = fire > 0.5 ? film.rgb * vec3(1.0, 0.86, 0.6) * mix(1.6, 2.9, smoothstep(0.3, 0.95, film.g)) : flame_color(film.rgb, uv, age * rate);
+		vec3 burn = fire > 0.5 ? film.rgb * vec3(1.0, 0.86, 0.6) * mix(1.6, 2.0, smoothstep(0.3, 0.95, film.g)) : flame_color(film.rgb, uv, age * rate);
 		if (licked > 0.0) {
 			// (the licks darken and brighten the film's own fire. Laid over it
 			// in a colour of their own, they showed an edge where they began)

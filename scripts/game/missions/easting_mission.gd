@@ -483,6 +483,7 @@ func _over_the_top(d: MissionDirector) -> void:
 		var t := d.world.entity(id) as Vehicle
 		if t != null:
 			t.brew_up_next = 1  # (racked with loose shells, as they were: these ones lose their turrets)
+			t.smoke_left = 0  # (caught with the crews out of their seats: nobody fires the dischargers)
 
 
 ## The first Abrams to have a T-72 in its sights over the top. The film sees it

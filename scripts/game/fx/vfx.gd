@@ -346,7 +346,10 @@ func _shader_mat(code: String) -> ShaderMaterial:
 ## are far darker than the light the ground gets, hence more of both.)
 const SMOKE_SUN := {"night": 1.2, "rain_night": 1.2}
 const SMOKE_SKY := {"night": 1.8, "rain_night": 1.8}
-const FIRE_LIGHT := {"night": 2.6, "rain_night": 2.6, "dusk": 1.5, "rain_dusk": 1.8, "dawn": 1.5, "rain": 1.5, "overcast": 1.5, "snow": 1.5}
+const FIRE_LIGHT := {"night": 2.6, "rain_night": 2.6, "dusk": 1.5, "rain_dusk": 1.8, "dawn": 1.5, "rain": 1.5, "overcast": 1.5, "snow": 1.5, "sandstorm": 0.45}
+## (in blown sand everything pale takes the air's colour: left as grey as
+## elsewhere, a hit tank's smoke looked blue and pasted on)
+const SMOKE_GREY := {"sandstorm": 0.25, "sand_dusk": 0.4}
 
 
 ## Copies the scene's sun / sky light into the smoke shader.
@@ -357,12 +360,12 @@ func apply_lighting() -> void:
 	var sd := at.sun.global_transform.basis.z.normalized()
 	# smoke takes the light's colour only partly: fully tinted it goes navy at
 	# night and brick red at sunset
-	var sc := _desat(at.sun.light_color, 0.45)
+	var sc := _desat(at.sun.light_color, 0.45 * at.by_mood(SMOKE_GREY, 1.0))
 	# (the light as it is now: a mood's own, or one blending into the next while time passes)
 	var mood: Dictionary = at._d if not at._d.is_empty() else at.MOODS[at.mood]
 	var hz: Color = mood.horizon
 	var zn: Color = mood.zenith
-	var amb := _desat(hz.lerp(zn, 0.4), 0.55)
+	var amb := _desat(hz.lerp(zn, 0.4), 0.55 * at.by_mood(SMOKE_GREY, 1.0))
 	# (and the copies of it carrying a smoke's own density, in the browser build)
 	for material: Variant in [smoke_mat, spray_mat, flare_smoke_mat, dust_smoke_mat, dust_haze_mat, screen_volume_mat]:
 		Mats.set_shared(material, &"sun_dir", sd)

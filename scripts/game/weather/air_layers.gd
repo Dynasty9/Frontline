@@ -43,7 +43,7 @@ const MOOD := {
 	# lights it: a flat grey-white murk, the same all round)
 	"snow": [4.0, 0.0008, 0.35, 0.3, 0.0],
 	"sandstorm": [4.0, 0.0008, 0.7, 0.7, 0.0008],
-	"sand_dusk": [4.0, 0.0012, 1.4, 0.7, 0.0012],
+	"sand_dusk": [4.0, 0.0008, 0.7, 0.7, 0.0008],
 }
 ## How thick the bank of dust along a vehicle's route is, by mood. In a
 ## sandstorm the air is full already, and a bank as thick as on a clear day

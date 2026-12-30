@@ -14,12 +14,14 @@ extends Node3D
 
 const VEIL_FROM := 80.0  # metres of air that hide nothing
 const VEIL_SPAN := 1300.0  # and how much further until two thirds are hidden
-const SMOKE_LIFE := 30.0  # how long a billow is followed (s)
+const SMOKE_LONG := 15.0  # how far its smoke is followed, against its flame's height
+const SMOKE_STEPS := 48
 const LAMP_RANGE := 3.4  # how far a near one lights the ground, against its height
 const REFRESH := 0.25
 
 const FLAME := preload("res://scripts/shaders/vfx/oil_flame.gdshader")
 const GLOW := preload("res://scripts/shaders/vfx/oil_glow.gdshader")
+const SMOKE := preload("res://scripts/shaders/vfx/oil_smoke.gdshader")
 const POOL := preload("res://scripts/shaders/vfx/oil_pool.gdshader")
 
 var world: World
@@ -45,21 +47,10 @@ func _ready() -> void:
 	_glow_mat.render_priority = -1
 	_pool_mat = _material(POOL)
 	_pool_mat.set_shader_parameter("noise_tex", vfx.noise_tex)
-	_smoke_mat = vfx.flare_smoke_mat.duplicate()
-	var sh := Shader.new()
-	sh.code = veiled(vfx.flare_smoke_mat.shader.code)
-	_smoke_mat.shader = sh
+	_smoke_mat = _material(SMOKE)
 	_light_up()
 	for i: int in _wells.size():
 		_well(i)
-
-
-## The battle's smoke shader, but out of the scene's fog and seen through the
-## dust like the flames.
-static func veiled(code: String) -> String:
-	code = code.replace("render_mode unshaded,", "render_mode unshaded, fog_disabled,")
-	code = code.replace("instance uniform vec3 local_light", "uniform vec3 veil_col = vec3(0.4, 0.3, 0.2);\nuniform float veil_from = 80.0;\nuniform float veil_span = 700.0;\nuniform vec3 veil_glow = vec3(0.0);\ninstance uniform vec3 local_light")
-	return code.replace("	ALBEDO = color;", "	float veil_sun = pow(max(dot(normalize(VERTEX), normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz)), 0.0), 8.0);\n	ALBEDO = mix(veil_col + veil_glow * veil_sun, color, exp(-max(length(VERTEX) - veil_from, 0.0) / veil_span));")
 
 
 func _material(sh: Shader) -> ShaderMaterial:
@@ -88,6 +79,10 @@ func _well(i: int) -> void:
 	var fires := [[Vector3(0, 1.4 if by else 0.0, 0), Vector2(tall * 0.8, tall)]]
 	if by:
 		fires.append_array([[Vector3(0.17, 0, 0.06) * tall, Vector2(tall * 0.5, tall * 0.2)], [Vector3(-0.13, 0, 0.14) * tall, Vector2(tall * 0.38, tall * 0.13)], [Vector3(-0.05, 0, -0.18) * tall, Vector2(tall * 0.44, tall * 0.16)]])
+	else:
+		# (the burning ground round a far one is all that sets it down on the
+		# plain: seen from the air, a bare jet hung in the haze on its point)
+		fires.append_array([[Vector3.ZERO, Vector2(tall * 1.1, tall * 0.2)], [Vector3(0.1, 0, 0.3) * tall, Vector2(tall * 0.7, tall * 0.13)]])
 	for k: int in fires.size():
 		var f := _mesh(quad, _flame_mat, foot + (fires[k][0] as Vector3))
 		var size: Vector2 = fires[k][1]
@@ -101,7 +96,7 @@ func _well(i: int) -> void:
 	halo.scale = Vector3(tall * 7.0, tall * 5.0, 1.0)
 	halo.extra_cull_margin = tall * 4.0
 	Mats.set_inst(halo, &"seed", seed_of)
-	_smoke(foot + Vector3(0, tall * 0.52, 0), tall, by)
+	_smoke(foot + Vector3(0, tall * 0.5, 0), tall, seed_of)
 	if not by:
 		return
 	_pool(foot, tall, seed_of)
@@ -128,42 +123,41 @@ func _mesh(mesh: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:
 
 ## The smoke: black and solid off the flame, thrown up by the heat, then taken
 ## by the wind and drawn out as it thins.
-func _smoke(at: Vector3, tall: float, by: bool) -> void:
-	var vfx: Vfx = world.fx.vfx
-	var look: Dictionary = Vfx.SMOKE_LOOKS[Vfx.SMOKE_FUEL]
-	var k := tall / 30.0
-	# (no two wells burn alike: one roars straight up, the next is laid over by
-	# the wind and drags its smoke along the desert)
-	var bend := lerpf(0.75, 1.9, fposmod(absf(at.x) * 0.37 + absf(at.z) * 0.61, 1.0))
-	var pm := vfx._pm(Vector3(0.12 * bend, 1.0, 0.05 * bend), 9.0, 9.0 * k, 14.0 * k, Vector3(Fires.WIND.x * bend, 0.05, Fires.WIND.z * bend) * 0.62 * k, 58.0 * k, 80.0 * k)
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pm.emission_sphere_radius = 2.2 * k
-	pm.damping_min = 0.24 * k
-	pm.damping_max = 0.34 * k
-	pm.angular_velocity_min = -5.0
-	pm.angular_velocity_max = 5.0
-	pm.lifetime_randomness = 0.2
-	# (a share of the full size: a curve is held to 1)
-	pm.scale_curve = vfx._curve([Vector2(0, 0.3), Vector2(0.12, 0.52), Vector2(0.5, 0.82), Vector2(1, 1.0)])
-	var c0: Color = look.c0
-	var c1: Color = look.c1
-	pm.color_ramp = vfx._ramp([0.0, 0.03, 0.55, 1.0], [Color(c0, 0.0), Color(c0, 1.0), Color(c0.lerp(c1, 0.7), 0.8), Color(c1, 0.0)])
-	var s := vfx._sys(maxi(16, int((190 if by else 140) * clampf(Settings.fx_mult(), 0.6, 1.0))), SMOKE_LIFE, pm, _smoke_mat)
-	s.one_shot = false
-	s.explosiveness = 0.0
-	s.randomness = 0.08  # (an even stream: gaps in it cut the column into beads)
-	s.preprocess = SMOKE_LIFE
-	s.visibility_aabb = AABB(Vector3(-90, -20, -90) * k, Vector3(560, 420, 360) * k)
-	s.emitting = true
-	Mats.set_inst(s, &"soot", 0.75)
-	# (never over 1: past it a solid puff takes away what is behind it, and the
-	# column breaks into black and pale patches)
-	Mats.set_inst(s, &"smoke_density", 1.0)
-	Mats.set_inst(s, &"frame_end", 52.0)
-	Mats.set_inst(s, &"local_light", Vector3(1.0, 0.33, 0.07))
-	var node := Vfx.part(s)
-	add_child(node)
-	node.global_position = at
+func _smoke(at: Vector3, tall: float, seed_of: float) -> void:
+	var m := _mesh(smoke_ribbon(tall, seed_of), _smoke_mat, at)
+	m.extra_cull_margin = tall * 6.0
+	Mats.set_inst(m, &"seed", seed_of)
+	Mats.set_inst(m, &"speed", tall * 0.42)
+
+
+## The way a fire's smoke goes, as a ribbon for oil_smoke.gdshader to draw it
+## on. No two wells burn alike: one roars straight up, the next is laid over by
+## the wind and drags its smoke along the desert.
+static func smoke_ribbon(tall: float, seed_of: float) -> ArrayMesh:
+	var bend := lerpf(0.55, 1.5, seed_of)
+	var wind := Fires.WIND.normalized()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var p := Vector3.ZERO
+	var step := tall * SMOKE_LONG / SMOKE_STEPS
+	var widths := 0.0
+	for i: int in SMOKE_STEPS + 1:
+		var age := float(i) / SMOKE_STEPS
+		# (up off the fire, then over with the wind, never quite level)
+		var lean := lerpf(0.12, 1.32, 1.0 - exp(-age * 4.5 * bend))
+		var go := Vector3.UP * cos(lean) + wind * sin(lean)
+		var half := tall * (0.13 + 2.3 * pow(age, 0.85))
+		for side: int in 2:
+			st.set_uv(Vector2(side, widths))
+			st.set_uv2(Vector2(half, age))
+			st.set_normal(go)
+			st.add_vertex(p)
+		p += go * step
+		widths += step / half
+	for i: int in SMOKE_STEPS:
+		for v: int in [0, 1, 2, 1, 3, 2]:
+			st.add_index(i * 2 + v)
+	return st.commit()
 
 
 ## The lake of crude round a near one, laid over the ground's own shape.

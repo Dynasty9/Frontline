@@ -89,10 +89,21 @@ func test_the_burning_wells_stand_clear_of_the_battle() -> void:
 
 
 func test_the_wells_smoke_is_seen_through_the_dust_not_the_fog() -> void:
-	var was: String = (load("res://scripts/shaders/flare_smoke.gdshader") as Shader).code
-	var now := OilFires.veiled(was)
-	for part: String in ["fog_disabled", "uniform vec3 veil_col", "mix(veil_col + veil_glow * veil_sun, color"]:
-		check(now.contains(part) and not was.contains(part), "the smoke shader takes \"%s\"" % part)
+	for sh: Shader in [OilFires.SMOKE, OilFires.FLAME]:
+		for part: String in ["fog_disabled", "uniform vec3 veil_col", "veil_glow * veil_sun"]:
+			check(sh.code.contains(part), "%s takes \"%s\"" % [sh.resource_path.get_file(), part])
+
+
+func test_the_wells_smoke_spreads_as_the_wind_takes_it() -> void:
+	var ribbon := OilFires.smoke_ribbon(30.0, 0.4)
+	var a := ribbon.surface_get_arrays(0)
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var wide: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+	for i: int in range(2, at.size(), 2):
+		check(at[i].y > at[i - 2].y, "it is still rising at step %d" % (i / 2))
+		check(wide[i].x > wide[i - 2].x, "and wider than it was")
+	var off := Defs.flat(at[-1])
+	check(off.length() > 200.0 and off.normalized().dot(Defs.flat(Fires.WIND).normalized()) > 0.99, "and goes off downwind")
 
 
 func test_the_pipeline_s_lengths_meet() -> void:

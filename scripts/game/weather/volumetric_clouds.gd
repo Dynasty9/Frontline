@@ -60,8 +60,8 @@ const LAYERS := {
 	"snow": [900.0, 1400.0, 0.56, 0.25, 0.03, 0.3, 0.0, 0.0],
 	# (sand lifted that high is one even pall: no gaps, or the light above it
 	# shows through as bright blots)
-	"sandstorm": [900.0, 1400.0, 1.0, 0.0, 0.03, 0.0, 0.0, 0.0],
-	"sand_dusk": [900.0, 1400.0, 1.0, 0.0, 0.03, 0.0, 0.0, 0.0],
+	"sandstorm": [900.0, 1400.0, 1.0, 0.0, 0.07, 0.0, 0.0, 0.0],
+	"sand_dusk": [900.0, 1400.0, 1.0, 0.0, 0.07, 0.0, 0.0, 0.0],
 }
 ## The flat layers far above them by mood: [cirrus (how much of the sky its
 ## streaks of ice take, at 9 km, once well into the coming weather), middle
@@ -82,8 +82,8 @@ const HIGH := {
 	"rain_dusk": [0.0, 0.95, 1.0, 0.0, 2.0],
 	"rain_night": [0.0, 0.95, 1.0, 0.0, 2.0],
 	"snow": [0.0, 0.9, 1.0, 0.0, 2.0],
-	"sandstorm": [0.0, 0.9, 1.0, 0.0, 2.0],
-	"sand_dusk": [0.0, 0.9, 1.0, 0.0, 2.0],
+	"sandstorm": [0.0, 0.0, 1.0, 0.0, 2.0],
+	"sand_dusk": [0.0, 0.0, 1.0, 0.0, 2.0],
 }
 ## Over how many metres upwind the coming weather runs its whole order, from
 ## clear air to the grey sheet (vc_system).
