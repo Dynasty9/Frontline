@@ -48,6 +48,8 @@ instance uniform vec3 own_to = vec3(0.0);
 uniform float comrade_height = 2.1;  // no taller than a man (m) ...
 uniform float comrade_near = 0.0;  // ... and as near as the man in front of him (0: no one is)
 
+const float OWN_HANDS = 0.6;  // as far as his rifle reaches from the lens (m)
+
 void fragment() {
 	float depth = texture(depth_tex, SCREEN_UV).r;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -59,6 +61,11 @@ void fragment() {
 	seen.xyz /= seen.w;
 	// In plain sight, or behind no more than its own body.
 	if (seen.z - VERTEX.z < self_depth) {
+		discard;
+	}
+	// Behind the rifle in the player's own hands (drawn small, a hand's breadth
+	// from the lens): it hides nobody, and men shone blue through its sights.
+	if (seen.z > -OWN_HANDS) {
 		discard;
 	}
 	vec3 occluder = (INV_VIEW_MATRIX * vec4(seen.xyz, 1.0)).xyz;

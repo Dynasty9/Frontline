@@ -3421,7 +3421,8 @@ func _start_reload() -> void:
 
 
 func _finish_reload() -> void:
-	var take := mini(int(cur_weapon().get("mag", 30)), reserve)
+	# (the rounds left in the old magazine stay his: only what's missing is taken)
+	var take := mini(maxi(int(cur_weapon().get("mag", 30)) - mag, 0), reserve)
 	mag += take
 	reserve -= take
 
