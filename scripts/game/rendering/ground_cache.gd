@@ -301,6 +301,7 @@ func step(eye: Vector3, look := Vector3.ZERO, frustum: Array[Plane] = [], ground
 				held += _baked[r].size()
 			print("GROUND CACHE: %d tiles baked, %d held, invalidated all %d, rects %d, step %.3f ms a frame" % [_stats.baked, held, _stats.all, _stats.rects, _stats.usec / 120000.0])
 			var finest := FLOOR * FINEST * maxf(NEAR, _eye_height) * _pixel_angle
+			print("  why_ring param %s, shader has it %s" % [ground_mat.get_shader_parameter("ground_cache_why_ring"), ground_mat.shader.code.contains("ground_cache_why_ring")])
 			for r in RINGS:
 				var seen := 0
 				var seen_baked := 0

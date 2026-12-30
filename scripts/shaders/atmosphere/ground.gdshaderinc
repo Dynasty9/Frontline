@@ -221,6 +221,10 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		ring_on = fract(d.z) * 2.0;
 #ifdef GROUND_CACHE_WHY
 		col = mix(col, vec3(0.6, 0.0, 0.0), 0.6);
+		// (and with the ring paint on, cyan: proof the switch reaches the ground)
+		if (ground_cache_why_ring) {
+			col = vec3(0.0, 0.8, 0.8);
+		}
 #endif
 		return true;
 	}
