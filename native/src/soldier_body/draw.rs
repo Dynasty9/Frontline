@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use godot::classes::{RenderingServer, Resource};
 use godot::prelude::*;
 
-use super::view::Picture;
+use super::view::{this_frames_pass, Picture};
 use super::{LIFE_ALIVE, LIFE_DEAD, LIFE_DOWNED, POST_PRONE, POST_STAND, TABLE};
 
 /// as SoldierViewBatch.CELL: the side of the squares men are drawn by
@@ -413,9 +413,10 @@ impl SoldierDraw {
             }
         };
         let walk_clock = (time * STRIDE_RATE) as i64;
+        let pass = this_frames_pass();
         for (i, &slot) in men.iter().enumerate() {
             let slot = slot as usize;
-            let Some((me, lod, shape, look)) = TABLE.with_borrow(|t| {
+            let Some((me, lod, shape, look, known)) = TABLE.with_borrow(|t| {
                 let m = &t.men[slot];
                 // (the man the player looks out of: the distant figure would
                 // stand round the lens)
@@ -431,15 +432,24 @@ impl SoldierDraw {
                 if !(m.view.lod || look || shape) {
                     return None;
                 }
+                // (a distant figure this frame's view_men has just looked
+                // at: shown, and where it left him)
+                let known =
+                    (m.view.lod && pass == Some(m.view.node_pass)).then_some(m.view.node_xf);
                 let me = m.me.clone()?;
-                Some((me, m.view.lod, shape, look))
+                Some((me, m.view.lod, shape, look, known))
             }) else {
                 continue;
             };
-            if !me.is_instance_valid() || !me.is_visible() {
-                continue;
-            }
-            let xf = me.get_transform();
+            let xf = match known {
+                Some(xf) => xf,
+                None => {
+                    if !me.is_instance_valid() || !me.is_visible() {
+                        continue;
+                    }
+                    me.get_transform()
+                }
+            };
             let at = xf.origin;
             let mut shape = shape;
             if look {
