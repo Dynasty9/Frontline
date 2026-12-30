@@ -90,7 +90,22 @@ func make_dust(size: float, track := false) -> GeometryInstance3D:
 	pm.scale_curve = vfx._curve([Vector2(0, 0.35), Vector2(0.3, 1.0), Vector2(1, 2.3)])
 	pm.color_ramp = vfx._ramp([0.0, 0.1, 0.5, 1.0], [Color(0.72, 0.61, 0.46, 0.0), Color(0.72, 0.61, 0.46, 0.36), Color(0.75, 0.65, 0.51, 0.2), Color(0.78, 0.7, 0.57, 0.0)])
 	# (many faint sprites overlapping into one band, not a few lumps)
-	var b := vfx._sys(int(24 * size) if track else int(36 * size), 7.0, pm, vfx.dust_haze_mat)
+	# (in a sandstorm the air is too full for a haze to show: the plume is
+	# billows with a sunlit side and a dark one, low and rolling, or the column
+	# drives through a flat brown sheet)
+	var storm := in_sandstorm()
+	if storm:
+		pm.angle_min = -180.0
+		pm.angle_max = 180.0
+		pm.angular_velocity_max = 10.0
+		pm.scale_min = 2.2 * size
+		pm.scale_max = 4.6 * size
+		pm.scale_curve = vfx._curve([Vector2(0, 0.16), Vector2(0.3, 0.5), Vector2(1, 1.0)])
+		pm.color_ramp = vfx._ramp([0.0, 0.08, 0.4, 1.0], [Color(0.74, 0.63, 0.48, 0.0), Color(0.74, 0.63, 0.48, 0.5), Color(0.76, 0.66, 0.51, 0.26), Color(0.78, 0.7, 0.57, 0.0)])
+	var b := vfx._sys(int(24 * size) if track else int(36 * size), 4.5 if storm else 7.0, pm, vfx.dust_smoke_mat if storm else vfx.dust_haze_mat)
+	if storm:
+		Vfx.baked(b, Vfx.DUST_F0, Vfx.DUST_F1, 0.8)
+		near.set_meta(&"plume", true)
 	b.one_shot = false
 	b.explosiveness = 0.0
 	b.randomness = 0.4
@@ -104,6 +119,12 @@ func make_dust(size: float, track := false) -> GeometryInstance3D:
 	return near
 
 
+## Whether the battle is fought in blown sand (Atmosphere's sand moods).
+func in_sandstorm() -> bool:
+	var at: Atmosphere = vfx.world.atmo if vfx.world else null
+	return at != null and at.mood in ["sandstorm", "sand_dusk"]
+
+
 ## Starts or stops a vehicle's dust (make_dust): the puffs at its wheels, and
 ## the billow behind it where the air doesn't carry the dust itself.
 static func set_dust(d: GeometryInstance3D, on: bool) -> void:
@@ -111,7 +132,7 @@ static func set_dust(d: GeometryInstance3D, on: bool) -> void:
 	# (get_meta with a null default still complains about a missing key)
 	var b: GeometryInstance3D = d.get_meta(&"billow") if d.has_meta(&"billow") else null
 	if b:
-		Vfx.set_emitting(b, on and not (Settings.get_v("vol_fog") and not Vfx.gl))
+		Vfx.set_emitting(b, on and (d.has_meta(&"plume") or not (Settings.get_v("vol_fog") and not Vfx.gl)))
 
 
 ## The downwash of a helicopter low over the ground: dust blown out from

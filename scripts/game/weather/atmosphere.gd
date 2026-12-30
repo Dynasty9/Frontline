@@ -42,8 +42,8 @@ const MOODS := {
 	# sand, so that everything standing on the desert throws a long soft shadow,
 	# and the desert itself gone a few hundred metres out in a wall of the same
 	# colour as the sky
-	"sandstorm": {"elev": 21.0, "azim": -28.0, "sun": Color(1.0, 0.83, 0.58), "energy": 2.3, "zenith": Color(0.5, 0.43, 0.34),
-		"horizon": Color(0.76, 0.62, 0.43), "fog": Color(0.7, 0.57, 0.4), "fog_d": 0.0052, "ambient": 0.62, "soft": 2.5, "clouds": 0.0, "exposure": 1.12},
+	"sandstorm": {"elev": 13.0, "azim": -43.0, "sun": Color(1.0, 0.8, 0.54), "energy": 3.0, "zenith": Color(0.2, 0.21, 0.23),
+		"horizon": Color(0.5, 0.43, 0.34), "fog": Color(0.42, 0.36, 0.285), "fog_d": 0.0052, "ambient": 0.5, "soft": 1.6, "clouds": 0.0, "exposure": 1.05},
 	# the same storm as the sun goes down in it: the light the red of a dying
 	# fire and nearly level, the sky over it going dark, and what's burning on
 	# the field soon brighter than the day
@@ -1183,14 +1183,14 @@ func _flares_tick() -> void:
 ## sky draws no disc there and the sunlight's mirror highlight goes too: a wet
 ## windscreen or a chrome bumper used to catch the disc as a white-hot spot that
 ## flared the lens across the frame. (The sunlight itself still lights.)
-const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.0, "hazy": 0.5, "sandstorm": 0.0, "sand_dusk": 0.25}
+const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.0, "hazy": 0.5, "sandstorm": 0.3, "sand_dusk": 0.25}
 ## How much of the glow round the sun (or the moon) shows in the sky. Under
 ## the rain's lid by night none: the moon is lost behind it, and the cloud is
 ## one even dark grey-blue all round, not bright on the moon's side and black
 ## on the other (and the wet roads, mirroring the sky, showed the split as a
 ## bright film beside black puddles). At dusk a little of the sunset's side
 ## still shows through.
-const SUN_GLOW := {"rain_night": 0.0, "rain_dusk": 0.5}
+const SUN_GLOW := {"rain_night": 0.0, "rain_dusk": 0.5, "sandstorm": 0.6}
 ## The sunlight's mirror highlight with no disc to mirror: none. Even a tenth of
 ## it was still a white-hot spot on wet glass (the engine hardly widens a
 ## highlight for a broad light, and a near-mirror's peak runs to thousands);
@@ -1204,7 +1204,7 @@ const LAMPLIGHT := {"night": 1.0, "rain_night": 1.0, "dusk": 0.55, "rain_dusk": 
 ## isn't listed takes the default given where it's used).
 const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "rain_dusk": 1.0, "rain_night": 1.0, "snow": 1.0, "sandstorm": 1.0, "sand_dusk": 1.0, "day": 0.3}
 const VOLUME_FOG := {"hazy": 0.003, "snow": 0.0022, "sandstorm": 0.004, "sand_dusk": 0.004}
-const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05, "rain_dusk": 0.9, "rain_night": 0.92, "sandstorm": 0.84, "sand_dusk": 1.0}
+const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05, "rain_dusk": 0.9, "rain_night": 0.92, "sandstorm": 0.92, "sand_dusk": 1.0}
 ## How far the painted sky's horizon away from the sun cools into the earth's
 ## shadow: the warm glow all round used to light dusk's shade the same brown
 ## as its sunlight, and the whole field went one muddy colour.
@@ -1771,7 +1771,7 @@ const TONES := {
 	"rain": [Vector3(0.97, 1.0, 1.04), Vector3(1.0, 1.0, 1.0)],
 	"hazy": [Vector3(0.99, 1.0, 1.02), Vector3(1.03, 1.0, 0.95)],
 	"snow": [Vector3(0.96, 0.99, 1.06), Vector3(1.01, 1.0, 0.99)],
-	"sandstorm": [Vector3(1.02, 1.0, 0.95), Vector3(1.04, 1.0, 0.92)],
+	"sandstorm": [Vector3(0.95, 0.99, 1.06), Vector3(1.05, 1.0, 0.92)],
 	"sand_dusk": [Vector3(0.94, 0.97, 1.04), Vector3(1.08, 1.0, 0.86)],
 	"night": [Vector3(0.94, 0.99, 1.1), Vector3(0.98, 1.0, 1.03)],
 	# (wet dark: cold shade, and the sodium lamps' warmth left to the lamps)
@@ -2459,12 +2459,14 @@ const RAIN_VEIL_INSIDE := {"rain_dusk": 1.0, "rain_night": 1.0}
 const RAIN_VEIL_GLOW := {"rain_dusk": 1.0, "rain_night": 1.0}
 ## How much the fog lies over the sky too, by mood (otherwise 0.35, and the
 ## volume's 0.15).
-const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0, "sandstorm": 0.9, "sand_dusk": 0.9}
+const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0, "sandstorm": 0.55, "sand_dusk": 0.6}
 ## How much the fog brightens looking toward the sun (otherwise FOG_SCATTER_K).
 ## The engine does it for every directional light, the cool rim light as well,
 ## so under the rain's lid by night, with neither sun nor moon to see, it
-## lit one side of the murk a cold blue and left the other black.
-const FOG_SCATTER := {"rain_night": 0.0, "rain_dusk": 0.04}
+## lit one side of the murk a cold blue and left the other black. Blown sand
+## throws it forward hard: the storm glows on the sun's side and is dull on the
+## other, which is what tells where the light comes from.
+const FOG_SCATTER := {"rain_night": 0.0, "rain_dusk": 0.04, "sandstorm": 0.1, "sand_dusk": 0.2}
 const FOG_SCATTER_K := 0.12
 
 

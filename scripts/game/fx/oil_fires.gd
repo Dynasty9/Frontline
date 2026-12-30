@@ -58,8 +58,8 @@ func _ready() -> void:
 ## dust like the flames.
 static func veiled(code: String) -> String:
 	code = code.replace("render_mode unshaded,", "render_mode unshaded, fog_disabled,")
-	code = code.replace("instance uniform vec3 local_light", "uniform vec3 veil_col = vec3(0.4, 0.3, 0.2);\nuniform float veil_from = 80.0;\nuniform float veil_span = 700.0;\ninstance uniform vec3 local_light")
-	return code.replace("	ALBEDO = color;", "	ALBEDO = mix(veil_col, color, exp(-max(length(VERTEX) - veil_from, 0.0) / veil_span));")
+	code = code.replace("instance uniform vec3 local_light", "uniform vec3 veil_col = vec3(0.4, 0.3, 0.2);\nuniform float veil_from = 80.0;\nuniform float veil_span = 700.0;\nuniform vec3 veil_glow = vec3(0.0);\ninstance uniform vec3 local_light")
+	return code.replace("	ALBEDO = color;", "	float veil_sun = pow(max(dot(normalize(VERTEX), normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz)), 0.0), 8.0);\n	ALBEDO = mix(veil_col + veil_glow * veil_sun, color, exp(-max(length(VERTEX) - veil_from, 0.0) / veil_span));")
 
 
 func _material(sh: Shader) -> ShaderMaterial:
@@ -132,7 +132,10 @@ func _smoke(at: Vector3, tall: float, by: bool) -> void:
 	var vfx: Vfx = world.fx.vfx
 	var look: Dictionary = Vfx.SMOKE_LOOKS[Vfx.SMOKE_FUEL]
 	var k := tall / 30.0
-	var pm := vfx._pm(Vector3(0.12, 1.0, 0.05), 7.0, 10.0 * k, 14.0 * k, Vector3(Fires.WIND.x, 0.05, Fires.WIND.z) * 0.62 * k, 58.0 * k, 80.0 * k)
+	# (no two wells burn alike: one roars straight up, the next is laid over by
+	# the wind and drags its smoke along the desert)
+	var bend := lerpf(0.75, 1.9, fposmod(absf(at.x) * 0.37 + absf(at.z) * 0.61, 1.0))
+	var pm := vfx._pm(Vector3(0.12 * bend, 1.0, 0.05 * bend), 9.0, 9.0 * k, 14.0 * k, Vector3(Fires.WIND.x * bend, 0.05, Fires.WIND.z * bend) * 0.62 * k, 58.0 * k, 80.0 * k)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	pm.emission_sphere_radius = 2.2 * k
 	pm.damping_min = 0.24 * k
@@ -194,8 +197,14 @@ func _light_up() -> void:
 		return
 	var f := at.env.fog_light_color.srgb_to_linear() * at.env.fog_light_energy
 	var veil := Vector3(f.r, f.g, f.b)
+	# (the storm glows toward the sun, and so must the dust in front of a fire
+	# that side, or its smoke stands out as a brown cut-out)
+	var s := at.sun.light_color.srgb_to_linear() * at.sun.light_energy * at.env.fog_sun_scatter
+	var glow := Vector3(s.r, s.g, s.b)
 	for m: ShaderMaterial in [_flame_mat, _smoke_mat]:
 		Mats.set_shared(m, &"veil_col", veil)
+		Mats.set_shared(m, &"veil_glow", glow)
+		Mats.set_shared(m, &"sun_dir", world.fx.vfx.flare_smoke_mat.get_shader_parameter("sun_dir"))
 	for m: ShaderMaterial in [_flame_mat, _smoke_mat, _glow_mat]:
 		Mats.set_shared(m, &"veil_from", VEIL_FROM)
 		Mats.set_shared(m, &"veil_span", VEIL_SPAN)

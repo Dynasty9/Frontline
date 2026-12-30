@@ -67,10 +67,9 @@ const BOMB_HOLES := [[Vector3(-150, 0, -48), 9.0], [Vector3(-112, 0, 66), 8.0], 
 ## flanks of the battle, clear of anyone's way through it and downwind enough
 ## that their smoke leans away from it; the rest are past the edge of the map,
 ## all round the horizon.
-const WELLS := [[Vector3(96, 0, 214), 30.0], [Vector3(238, 0, -226), 34.0], [Vector3(402, 0, 172), 38.0], [Vector3(-168, 0, 262), 26.0], [Vector3(424, 0, -262), 32.0], [Vector3(-60, 0, -318), 27.0],
-	[Vector3(640, 0, -96), 44.0], [Vector3(705, 0, 120), 40.0], [Vector3(790, 0, -330), 50.0], [Vector3(860, 0, 30), 46.0], [Vector3(745, 0, 370), 44.0], [Vector3(980, 0, -170), 56.0], [Vector3(1010, 0, 250), 54.0],
-	[Vector3(520, 0, 560), 42.0], [Vector3(560, 0, -580), 46.0], [Vector3(150, 0, -690), 44.0], [Vector3(40, 0, 680), 44.0], [Vector3(-420, 0, 640), 42.0], [Vector3(-380, 0, -660), 42.0],
-	[Vector3(-640, 0, -270), 42.0], [Vector3(-610, 0, 340), 40.0], [Vector3(-900, 0, -70), 52.0], [Vector3(-840, 0, 190), 46.0]]
+const WELLS := [[Vector3(96, 0, 214), 30.0], [Vector3(238, 0, -226), 34.0], [Vector3(402, 0, 172), 40.0], [Vector3(-168, 0, 262), 22.0], [Vector3(424, 0, -262), 28.0], [Vector3(-60, 0, -318), 24.0],
+	[Vector3(690, 0, 96), 58.0], [Vector3(760, 0, 160), 36.0], [Vector3(980, 0, 60), 50.0], [Vector3(900, 0, -390), 62.0],
+	[Vector3(60, 0, 760), 40.0], [Vector3(-560, 0, 420), 34.0], [Vector3(-700, 0, 540), 58.0], [Vector3(-880, 0, -210), 48.0]]
 ## The flow lines between them, storage tanks, and the power line's towers.
 const PIPES := [[Vector3(-160, 0, 246), Vector3(96, 0, 196)], [Vector3(110, 0, 200), Vector3(392, 0, 160)], [Vector3(-52, 0, -300), Vector3(238, 0, -212)], [Vector3(250, 0, -214), Vector3(416, 0, -248)],
 	[Vector3(-470, 0, -176), Vector3(-196, 0, -170)]]

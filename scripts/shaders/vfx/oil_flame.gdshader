@@ -6,6 +6,8 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform vec3 veil_col = vec3(0.4, 0.3, 0.2);  // (linear) the dust in the air between
+uniform vec3 veil_glow = vec3(0.0);  // and how much brighter toward the sun
+uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);
 uniform float veil_from = 80.0;
 uniform float veil_span = 700.0;
 uniform float heat = 1.0;
@@ -78,10 +80,11 @@ void fragment() {
 	// hot in the heart and low down, deep orange at the edges, sooty red where
 	// it tears off
 	float h = clamp(d * 0.75 + (0.55 - y) * 0.45 + (fine - 0.5) * 1.1 + (n - 0.5) * 0.5, 0.0, 1.0);
-	vec3 c = mix(vec3(0.42, 0.035, 0.003), vec3(1.25, 0.25, 0.018), smoothstep(0.0, 0.45, h));
-	c = mix(c, vec3(2.0, 0.64, 0.06), smoothstep(0.55, 1.15, h));
+	vec3 c = mix(vec3(0.42, 0.035, 0.003), vec3(2.2, 0.42, 0.03), smoothstep(0.0, 0.45, h));
+	c = mix(c, vec3(5.5, 2.0, 0.28), smoothstep(0.55, 1.15, h));
 	c *= heat;
 	float through = exp(-max(length(v_view) - veil_from, 0.0) / veil_span);
-	ALBEDO = mix(veil_col, c, through) * a;
+	float veil_sun = pow(max(dot(normalize(v_view), normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz)), 0.0), 8.0);
+	ALBEDO = mix(veil_col + veil_glow * veil_sun, c, through) * a;
 	ALPHA = a * mix(1.0, 0.9, y);
 }
