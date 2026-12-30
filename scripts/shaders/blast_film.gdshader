@@ -30,6 +30,7 @@ uniform vec3 vary = vec3(0.0); // where in the noise this one is bent out of its
 uniform float sparks = 0.0; // its bright pale streaks are burning metal
 uniform float lift = 0.0; // how far (m) it is drawn nearer the camera than it is
 uniform float buoyant = 0.0; // how far its own heat carries it up, against its height
+uniform float swell = 0.0; // how much it goes on opening out after its film has slowed
 uniform float drift = 1.0; // how much of the wind takes it
 uniform vec2 stretch = vec2(1.0); // no two alike: broader or taller
 uniform float opacity = 1.0;
@@ -122,6 +123,7 @@ void vertex() {
 	// (burning fuel is far lighter than air: the ball of it goes on up and
 	// spreads for as long as it is seen, drawing its smoke up after it)
 	flat_at *= vec2(1.0) + vec2(0.3, 1.0) * buoyant * (1.0 - exp(-max(age - 0.4, 0.0) * 0.55));
+	flat_at *= 1.0 + swell * (1.0 - exp(-age * 0.7));
 	vec3 at = right * flat_at.x + up * flat_at.y + vec3(0.0, 1.2 * v_over, 0.0);
 	// (sunk a little, so what is worn off its foot is under the ground, not over the crater)
 	at.y -= span * aspect * 0.045 * (1.0 - v_over) * grounded;
