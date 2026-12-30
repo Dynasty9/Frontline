@@ -230,6 +230,8 @@ void fragment() {
 		}
 	}
 	float alpha = film.a;
+	// (dust that ran out of the film's own frame ended there, square)
+	alpha *= mix(smoothstep(0.0, 0.08, min(uv.x, 1.0 - uv.x)), 1.0, v_over);
 	// The film ends in a straight line where its ground began. The foot of a
 	// column is round: its near side curves up to the left and the right as
 	// steeply as it is looked down on, and it frays into the dust round it.
@@ -251,6 +253,8 @@ void fragment() {
 		float kept = smoothstep(0.46, 0.62, sheaf + 0.25 * (0.26 - far)) * (1.0 - smoothstep(7.0, 17.0, shot + far * 12.0));
 		float streak = smoothstep(0.0, 0.04, far - mix(0.1, 0.07, smoothstep(6.0, 12.0, shot))) * smoothstep(0.2, 0.32, min(film.r, film.g)) * smoothstep(0.4, 0.2, film.r - film.b);
 		alpha *= mix(1.0, kept, streak);
+		// (its smoke is a wisp off the plate, not a grey ball sat on it)
+		alpha *= mix(0.3, 1.0, max(streak, smoothstep(0.08, 0.25, film.r - film.b)));
 	}
 	// (well before it fades, but for a jet of flame, which roars to its end)
 	float gone = smoothstep(max(fade_start * 1.8 - 0.65, 0.0), 1.0, age / duration);
@@ -269,6 +273,9 @@ void fragment() {
 	float through = max(-v_sun.z, 0.0) * (1.0 - alpha) * 0.7;
 	// (the clips' deepest folds are pure black, darker than any earth is)
 	vec3 stuff = (film.rgb + vec3(0.01, 0.008, 0.006) * (1.0 - fire * 0.6)) * mix(tint, vec3(1.0), fire);
+	// (a black cloud's outline was keyed a little of its pale screen, and drew
+	// a thread of light over the black smoke of the next)
+	stuff *= mix(1.0, mix(0.3, 1.0, smoothstep(0.4, 0.98, film.a)), fire);
 	vec3 color = stuff * (sun_col * sun_energy * (0.25 + 1.3 * wrap * wrap + through) + amb_col * amb_energy * (1.5 + 0.5 * facing.y));
 	vec3 lights = v_air * 0.7;
 	if (v_top_col.r + v_top_col.g + v_top_col.b > 1e-3) {

@@ -1309,7 +1309,9 @@ func apply_mood(m: String) -> void:
 ## The view has jumped (a cut in a mission's film): the air's light and the
 ## eye's adaptation start afresh, not from what the last shot looked at.
 func cut() -> void:
-	env.volumetric_fog_temporal_reprojection_enabled = false
+	# (blended with none of the last frame's, not switched off: off, the fog
+	# keeps the old shot's light, and shows it the moment it is on again)
+	env.volumetric_fog_temporal_reprojection_amount = 0.0
 	_fresh_air = 3
 	if passes.cine:
 		passes.cine.reset_adaptation = true
@@ -2161,7 +2163,7 @@ func _view_process(_dt: float) -> void:
 	if _fresh_air > 0:
 		_fresh_air -= 1
 		if _fresh_air == 0:
-			env.volumetric_fog_temporal_reprojection_enabled = true
+			env.volumetric_fog_temporal_reprojection_amount = AIR_CARRY
 	var real_dt := _dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016
 	_rain_fx_tick(real_dt)
 	_fit_shadows()
@@ -2193,6 +2195,8 @@ func _view_process(_dt: float) -> void:
 
 ## The sun's shadow reach for each Shadow quality (as apply_settings sets it).
 const SHADOW_REACH := [0.0, 140.0, 800.0, 1200.0]
+## How much of the last frame's air each frame keeps (the engine's own share).
+const AIR_CARRY := 0.9
 var _fresh_air := 0  # frames still to draw before the air is smoothed over time again (cut)
 var _fit_far := -1.0  # the reach the adaptive fit last set (-1: not fitted)
 var _fit_person := false  # and whether that was for someone's own eyes

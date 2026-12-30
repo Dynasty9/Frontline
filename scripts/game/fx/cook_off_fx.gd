@@ -81,15 +81,18 @@ func _sparks(k: float, q: float, sq: QuadMesh) -> GPUParticles3D:
 ## A cook-off's smoke: burning propellant and stowage, as black as fuel smoke.
 func _smoke(k: float) -> GPUParticles3D:
 	# (thrown nearly straight up, into the fire's own column: thrown wide, the
-	# few puffs of it hung beside the hull as separate black lumps)
-	var pm := vfx._pm(Vector3.UP, 14.0, 1.6, 3.2, Vector3(Vfx.WIND.x * 0.8, 0.6, Vfx.WIND.z * 0.8), 0.7 + k, 1.2 + 1.5 * k)
+	# few puffs of it hung beside the hull as separate black lumps. And one
+	# after another, not all at once: those opened out into a ring of black
+	# balls in the sky)
+	var pm := vfx._pm(Vector3.UP, 7.0, 0.8, 2.4, Vector3(Vfx.WIND.x * 0.8, 0.6, Vfx.WIND.z * 0.8), 0.7 + k, 1.2 + 1.5 * k)
 	pm.scale_curve = vfx._curve([Vector2(0, 0.4), Vector2(1, 1.6)])
 	# (burning propellant and the stowage round it: smoke as black as burning
 	# fuel's, lit orange from inside only at its root, never a pale cloud)
 	pm.color_ramp = _smoke_ramp()
 	pm.scale_min *= Vfx.FUEL_GROW
 	pm.scale_max *= Vfx.FUEL_GROW
-	var sm := vfx._sys(int(6 + 8 * k), 2.6, pm, vfx.flare_smoke_mat)
+	var sm := vfx._sys(int(10 + 12 * k), 1.9, pm, vfx.flare_smoke_mat)
+	sm.explosiveness = 0.35
 	Vfx.baked(sm, 16.0, 50.0)
 	_sooty(sm)
 	return sm

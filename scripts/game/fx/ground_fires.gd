@@ -332,6 +332,8 @@ func tick(dt: float, clock: float) -> void:
 		var heat := 1.0 if int(gf[4]) == 0 else 0.4
 		if gfl is FilmedFire:
 			(gfl as FilmedFire).caught = minf(1.0, float(gf[1]) / CATCH)
+			# (no smoke before there is fire: the first puffs lay on the sand like rocks)
+			(hg.get_node("Smoke") as GeometryInstance3D).visible = float(gf[1]) > CATCH * 0.6
 		else:
 			Vfx.set_ratio(gfl, clampf((0.25 + 0.75 * heat) * maxf(0.7, Settings.fx_mult()) * ring / r, 0.05, 1.0))
 		# (the band the ragged front wanders through, BURN_SHADER)

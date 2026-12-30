@@ -28,6 +28,11 @@ func tick_burns(dt: float) -> void:
 	_tick_timed_burns(dt)
 	_tick_burners()
 	_tick_smoulders(dt)
+	if _catching > 0:
+		_catching -= 1
+		_catch_smoke()
+		if _catching == 0:
+			_caught.clear()
 
 
 var burners: Array = []  # [node, target, t, life]
@@ -444,12 +449,26 @@ const CATCH_UP := 9.0
 ## Runs every burning thing's smoke on to where it would be by now. Particles
 ## out of view are not moved, so a view that jumps to a wreck long alight found
 ## flames with no smoke, and then a first few puffs climbing off on their own.
+## (Those too far off to be lit until the view came are lit over the next few
+## frames, so it goes on looking for a moment.)
 func catch_up() -> void:
+	_catching = CATCH_FRAMES
+	_caught.clear()
+	_catch_smoke()
+
+
+const CATCH_FRAMES := 20
+var _catching := 0  # frames left of a catch-up
+var _caught := {}  # the smoke already run on in it
+
+
+func _catch_smoke() -> void:
 	for b: Variant in burners:
 		if not is_instance_valid(b):
 			continue
 		var s := (b as Node3D).get_node_or_null(^"Smoke") as GPUParticles3D
-		if s and s.emitting and s.is_visible_in_tree():
+		if s and s.emitting and s.is_visible_in_tree() and not _caught.has(s):
+			_caught[s] = true
 			s.request_particles_process(CATCH_UP)
 
 

@@ -51,7 +51,10 @@ void fragment() {
 	float burnt = 1.0 - smoothstep(extent * 0.8, extent * 1.05, border);
 	// a few islands of paint survive in the char
 	burnt *= 1.0 - smoothstep(0.78, 0.86, mid) * 0.85;
-	if (burnt < 0.02) { discard; }
+	// and smoke has blackened what paint is left, well past the fire's edge:
+	// clean sand paint between the char looked like a leopard's spots
+	float smoked = 1.0 - smoothstep(extent * 0.95, extent * 1.7, border);
+	if (max(burnt, smoked) < 0.02) { discard; }
 	float up = clamp(n.y, 0.0, 1.0);
 	float side = 1.0 - abs(n.y);
 	// rust and soot run down the plates: noise drawn out along the vertical
@@ -78,6 +81,7 @@ void fragment() {
 	// blistered, browned paint at the edge of the fire
 	float edge = smoothstep(0.02, 0.3, burnt) * (1.0 - smoothstep(0.3, 0.75, burnt));
 	c = mix(c, vec3(0.085, 0.055, 0.034) * (0.8 + 0.4 * fine), edge * 0.7);
+	c = mix(vec3(0.04, 0.034, 0.028) * (0.7 + 0.6 * fine), c, smoothstep(0.05, 0.6, burnt));
 	ALBEDO = c;
 	ROUGHNESS = mix(0.86, 1.0, max(filmed, up * 0.5)) - rusted * 0.06;
 	SPECULAR = 0.12;
@@ -97,5 +101,5 @@ void fragment() {
 	vec3 core = mix(vec3(1.0, 0.25, 0.03), vec3(1.0, 0.62, 0.22), smoothstep(0.5, 1.0, temp));
 	float flick = 0.65 + 0.35 * sin(TIME * 3.3 + p.x * 2.1 + p.z * 1.7 + mid * 8.0);
 	EMISSION = body * plate * temp * temp * 0.8 + core * crack * temp * 2.6 * flick;
-	ALPHA = clamp(burnt * 1.15, 0.0, 1.0);
+	ALPHA = max(clamp(burnt * 1.15, 0.0, 1.0), smoked * 0.8);
 }
