@@ -10,6 +10,7 @@ extends Node3D
 ## everything on it that he's picked; `show_rifle` and `show_man` put them out
 ## again when he picks something else.
 
+const OUTSIDE := "res://assets/sky/kloofendal_partly_cloudy_2k.hdr"
 const LONG := 9.0  # the room, along z
 const WIDE := 5.6
 const HIGH := 2.7
@@ -250,7 +251,7 @@ func _air() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.01, 0.011, 0.012)
 	var sky := PanoramaSkyMaterial.new()
-	sky.panorama = load("res://assets/sky/kloofendal_partly_cloudy_2k.hdr")
+	sky.panorama = load(OUTSIDE)
 	env.sky = Sky.new()
 	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -355,7 +356,7 @@ func _wall_with_window(mid: Vector3, turn: float, long: float, at: Array, m: Mat
 		# a different one behind each window)
 		var day := StandardMaterial3D.new()
 		day.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		day.albedo_texture = load("res://assets/sky/kloofendal_partly_cloudy_2k.hdr")
+		day.albedo_texture = load(OUTSIDE)
 		day.albedo_color = Color(0.62, 0.66, 0.70)
 		day.uv1_scale = Vector3(0.13, 0.24, 1.0)
 		day.uv1_offset = Vector3(0.36 + x * 0.11, 0.31, 0.0)
