@@ -518,11 +518,12 @@ went. The voices on the radio are posts ("Troop command", "Gunner"), never the p
 | Battle | Where and when | How it plays |
 |---|---|---|
 | **73 Easting** | Southern Iraq, 26 February 1991 | A cavalry troop, nine M1A1s and twelve M3A2 Bradleys, in a sandstorm, beside an oil field whose blown wells burn all round the horizon (OilFires). The outpost's crew gives up when the scouts reach it; the village opens up with 23 mm guns; then the tanks take the lead over a rise that hides eight dug-in T-72s until its crest. The Abrams sees and hits about twice as far as a T-72 does. From the moment the first line falls the reserve's laager is waking up: reach it within about two minutes and its eight tanks are caught cold (an optional objective), stop to tidy up and they come over the next rise line abreast. Then hold 73 Easting against the counterattack, with artillery on call. Optional: lose no vehicle. |
+| **Mogadishu** | Mogadishu, Somalia, 3 October 1993 | Little Birds and Black Hawks put four chalks of Rangers and two assault teams down ropes round a house on Hawlwadig Road, in the middle of a dense, walled city. Take the house, hold the block while the convoy loads the prisoners, and then one Black Hawk is shot down five streets away. Fight to it on foot through roadblocks while the light goes, hold the houses round the wreck through the night with two armed Little Birds, a drop of ammunition and star shells, until Pakistani tanks and Malaysian carriers break through; then walk out behind them to the stadium at dawn. The helicopter can't be saved: what the player decides is how many get home. Militia keep coming from streets nobody is watching. Optional: the prisoners' truck reaches the stadium, both Little Birds keep flying. |
 
 A battle's entry can also set the country it lies in (`biome`; other missions stay in the valley) and `armour` (a force
 of vehicles with nobody on foot: it's beaten when the last of them is gone, and the enemy's damaged tanks fight on
 where they are dug in instead of driving back for repairs). Vehicles marked `campaign` in the roster (M1A1, M3A2,
-T-72M1, BMP-1, towed ZU-23) appear only here: no factory builds them and no AI asks for them.
+T-72M1, BMP-1, towed ZU-23, and Mogadishu's MH-60L, MH-6J, AH-6J, Ranger Humvee, five-ton truck, Condor and M48A5) appear only here: no factory builds them and no AI asks for them.
 
 A battle is directed as well as fought. **Scenes** (`MissionScript.scene`, shown by `player/mission_scene.gd`): 73
 Easting opens on a short film of the troop coming out of the storm, catches the first volley over the crest, and ends
@@ -536,7 +537,11 @@ ammunition dump goes up in a chain, the Guard's mortars and rockets fall round t
 rockets close the battle.
 
 The code: `scripts/game/missions/easting_map.gd` (the ground), `easting_mission.gd` (the battle and its autopilot),
-`scripts/game/vehicles/models/vm_gulf.gd` (the vehicles).
+`scripts/game/vehicles/models/vm_gulf.gd` (the vehicles); `mogadishu_map.gd`, `mogadishu_mission.gd` and
+`vm_mogadishu.gd` for Mogadishu, with its houses in `structures/building_coast_town.gd`. **Period dress** (`dress` in a
+battle's entry, `soldiers/period_dress.gd`) puts both sides in the clothes of that war: Rangers in desert uniform, militia
+in shirts and light trousers. A battle's light can change more than once: Mogadishu runs from the afternoon through the
+night to the next dawn.
 
 **Sandstorm** is a weather of its own, for any battle: a low sun burning through blown sand, the distance closing in a
 few hundred metres past the camera, grains and low sheets of dust streaming downwind (`weather/blowing_sand.gd`). It

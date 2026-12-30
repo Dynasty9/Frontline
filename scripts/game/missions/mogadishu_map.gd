@@ -410,7 +410,8 @@ static func _power(mg: MapGen, decor: Array) -> void:
 			var p := Vector3(ns_x(i, at) + float(line[2]) * (hw + 0.5), 0, at) if ns else Vector3(at, 0, ew_z(i, at) + float(line[2]) * (hw + 0.5))
 			if mg._is_free(p, Vector2(0.3, 0.3), 0.0, 0.1) and _clear_of_crossing(p, ns):
 				p.y = mg.world.terrain.landform.height(p)
-				decor.append(["pole", p, yaw, 1 if n % 5 == 2 else null])
+				var lamp: Variant = 1 if n % 5 == 2 else (null as Variant)
+				decor.append(["pole", p, yaw, lamp])
 				mg._place([Vector2(p.x, p.z), Vector2(0.3, 0.3), 0.0])
 				if last != Vector3.INF and last.distance_to(p) < 60.0 and n % 4 != 3:
 					decor.append(["wire", last, yaw, [p, yaw]])

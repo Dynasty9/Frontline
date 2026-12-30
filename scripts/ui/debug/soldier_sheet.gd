@@ -10,6 +10,7 @@ extends Node3D
 ##                        (front, three-quarter, side, back), close up
 ##   --sheet-seeds=N      with --sheet-unit: N different men of that type, front on
 ##   --sheet-motion=DIR  matched 8-second distance/light sweep at --fixed-fps 12
+##   --sheet-dress=NAME  as a mission dresses them (PeriodDress)
 ##   --sheet-stats        print each man's triangles, render instances and build time
 
 var args := {}
@@ -18,6 +19,7 @@ var _saved := false
 
 
 func _ready() -> void:
+	PeriodDress.on = String(args.get("sheet-dress", ""))
 	var view := String(args.get("sheet-view", "front"))
 	var pose := String(args.get("sheet-pose", "mix"))
 	var team := String(args.get("sheet-team", "all"))

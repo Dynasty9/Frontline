@@ -215,6 +215,7 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 	var is_crew: bool = u.get("crew", false)
 	var medic: bool = u.get("medic", false)
 	var k := _palette(team, is_crew, rng)
+	PeriodDress.palette(k, team, utype, rng_seed)
 	# (a man who'll wear the animated character keeps none of the body built
 	# here but its joints, and the kit carried over onto the character: only
 	# that is made. Making the rest only to throw it away was half of what
@@ -408,6 +409,7 @@ func _make_source() -> void:
 	add_child(skinned)
 	skinned.camo_pattern = k.swat_pattern
 	skinned.camo_gear = k.swat_gear
+	skinned.camo_legs = k.get("swat_legs")
 	skinned.camo_seed = Vector2(float(rng_seed % 101) * 0.37, float(rng_seed % 89) * 0.53)
 	skinned.side_key = Mats.man_key(_job.team)
 	if SoldierGear.ready():

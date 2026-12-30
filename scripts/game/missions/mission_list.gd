@@ -97,7 +97,7 @@ const LIST := [
 		"area": "Open desert west of the Wadi al-Batin: a village on a track, and two low rises",
 		"brief": "The ground war is two days old and nobody knows where the Republican Guard's Tawakalna Division has dug in. You are the troop sent to find it. The sandstorm has grounded the air cavalry, but your thermal sights see twice as far through it as anything the Guard has. Silence the village, put the tanks in front, and go over the rise. Then don't stop: their reserve is asleep a little way beyond, and every minute you give it is a minute it will use."},
 	{"key": "mogadishu", "title": "Mogadishu", "op": "Operation Gothic Serpent", "side": 0, "seed": 93, "mood": "day", "mins": 15,
-		"battle": "1993-10-03", "date": "3 October 1993", "place": "Mogadishu, Somalia", "biome": "desert", "arena": 512,
+		"battle": "1993-10-03", "date": "3 October 1993", "place": "Mogadishu, Somalia", "dress": "mogadishu", "biome": "desert", "arena": 512,
 		"blurb": "Rope into the middle of a hostile city to seize two men, then fight to a helicopter that never made it home.",
 		"force": "Four Ranger chalks, two assault teams, a convoy of seven vehicles, and the Little Birds overhead",
 		"area": "Hawlwadig Road, the market behind it, and the streets to the north-east",

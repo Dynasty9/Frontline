@@ -26,7 +26,7 @@ const HOVER := 27.0  # (m) how high the Black Hawks circle over the block
 const CIRCLE := 46.0  # (m) and how far out from the middle of it
 const RUN_UP := 52.0  # (m) how far short of the wreck she's hit
 ## How many of the militia there are to fight at once, stage by stage.
-const PRESS := {"raid": 12, "block": 18, "move": 22, "night": 28, "relief": 22, "free": 14, "out": 16}
+const PRESS := {"raid": 12, "block": 18, "move": 22, "night": 24, "relief": 22, "free": 14, "out": 16}
 ## What comes, and how often: [squad, share].
 const MOB := [["fighter_cell", 0.56], ["rpg_team", 0.2], ["pkm_team", 0.16], ["technical", 0.08]]
 const REACHED := 8  # (men) from the block who have to get to the wreck
@@ -64,6 +64,42 @@ func setup(d: MissionDirector) -> void:
 	_militia(d)
 	_objectives(d)
 	_open(d)
+	_skip_to(d, OS.get_environment("FL_DEBUG_MOGADISHU"))
+
+
+## (FL_DEBUG_MOGADISHU=crash|night|dawn|gate) Straight to that part of it, for
+## looking at one scene without fighting through what comes before.
+func _skip_to(d: MissionDirector, part: String) -> void:
+	if part == "":
+		return
+	var at: Vector3 = {"crash": MogadishuMap.TARGET, "gate": MogadishuMap.STADIUM + Vector3(-58, 0, 0)}.get(part, MogadishuMap.CRASH)
+	for v: Vehicle in lifts + hawks:
+		for s: Soldier in v.passengers.duplicate():
+			s.riding = null
+			s.unhide(_walk(d, at + Vector3(d.world.rng.randf_range(-18, 18), 0, d.world.rng.randf_range(-9, 9))))
+		v.passengers.clear()
+		v.fast_rope.wave_off()
+	if part == "crash":
+		d.after(3.0, func() -> void: _over_the_streets(d))
+		return
+	d.obj("house").state = MissionDirector.DONE
+	stage = "move"
+	d.after(1.0, func() -> void: _start_at(d, part))
+
+
+func _start_at(d: MissionDirector, part: String) -> void:
+	match part:
+		"night":
+			_reached(d)
+		"dawn":
+			for i: int in COLUMN.size():
+				_next_in_column(d, i)
+				column[i].position = _walk(d, Vector3(MogadishuMap.MAREHAN, 0, -48.0 - i * 10.0))
+			_joined(d)
+		"gate":
+			_light_from(d, "night", "dawn", 0.1)
+			_walk_out(d)
+			d.after(6.0, func() -> void: _finish(d))
 
 
 # --- the two sides ---------------------------------------------------------------------
@@ -300,7 +336,7 @@ func _falling(d: MissionDirector) -> void:
 ## On the ground. Two of the crew are alive; the rescue team is overhead in minutes.
 func _wrecked(d: MissionDirector) -> void:
 	var crash := MogadishuMap.CRASH
-	var sq := d.squad("crew", crash + Vector3(3, 0, 5))
+	var sq := d.squad("mg_team", crash + Vector3(3, 0, 5))  # (not a "crew": those walk home for another aircraft)
 	sq.order_defend(crash + Vector3(2, 0, 4), Vector3.RIGHT)
 	_rescue = _flown(d, "mh60l", Vector3(236, 27, -60), crash)
 	_aboard(d, _rescue, "para_section")
@@ -560,7 +596,7 @@ func _from(d: MissionDirector, kind: String, at: Vector3, on: Vector3) -> void:
 
 func tick(d: MissionDirector) -> void:
 	_pour(d)
-	if _active(d, "reach") and _raiders_at_the_wreck(d) >= REACHED:
+	if _active(d, "reach") and _raiders_at_the_wreck() >= REACHED:
 		d.note("mogadishu:reached")
 	_fly(d)
 	if _hit and _fell_from != Vector3.INF and _down_at == Vector3.INF:
@@ -575,7 +611,7 @@ func tick(d: MissionDirector) -> void:
 
 ## Men who came on the first ropes and have fought their way to the wreck (the
 ## rescue team, who came down on top of it, don't count).
-func _raiders_at_the_wreck(d: MissionDirector) -> int:
+func _raiders_at_the_wreck() -> int:
 	var n := 0
 	for s: Variant in _first_in:
 		if is_instance_valid(s) and (s as Soldier).life == Soldier.Life.ALIVE and Defs.flat((s as Soldier).position - MogadishuMap.CRASH).length() < 24.0:

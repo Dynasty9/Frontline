@@ -53,6 +53,13 @@ const PATTERNS := {
 	# the Coalition's tonal slate: their combat uniforms' grey, broken up in
 	# shades of itself
 	"slate": {"style": MULTI, "cols": ["4e524d", "414540", "343833", "232622", "5d615a"], "cover": [0.36, 0.3, 0.2, 0.08, 0.06], "scale": 3.6, "stretch": Vector3(1.0, 1.0, 1.0)},
+	# shirts off a market stall: one colour, washed until it isn't, or a stripe
+	"shirt_white": {"style": MULTI, "cols": ["b9b3a2", "b3ac9a", "aba390", "a49c89", "beb8a8"], "cover": [0.4, 0.25, 0.2, 0.05, 0.1], "scale": 2.0, "stretch": Vector3(1.0, 1.0, 1.0)},
+	"shirt_blue": {"style": MULTI, "cols": ["73818e", "6d7a87", "66727e", "5f6a75", "7d8a96"], "cover": [0.4, 0.25, 0.2, 0.05, 0.1], "scale": 2.0, "stretch": Vector3(1.0, 1.0, 1.0)},
+	"shirt_ochre": {"style": MULTI, "cols": ["97805a", "8f7853", "866f4b", "7c6744", "9f8963"], "cover": [0.4, 0.25, 0.2, 0.05, 0.1], "scale": 2.0, "stretch": Vector3(1.0, 1.0, 1.0)},
+	"shirt_red": {"style": MULTI, "cols": ["73493f", "6c443a", "643f36", "5c3931", "7c5247"], "cover": [0.4, 0.25, 0.2, 0.05, 0.1], "scale": 2.0, "stretch": Vector3(1.0, 1.0, 1.0)},
+	"shirt_green": {"style": MULTI, "cols": ["66755a", "606f55", "59684f", "52604a", "6e7d62"], "cover": [0.4, 0.25, 0.2, 0.05, 0.1], "scale": 2.0, "stretch": Vector3(1.0, 1.0, 1.0)},
+	"shirt_stripe": {"style": RAIN, "cols": ["b4ad9c", "8c97a0", "5f6f80", "5f6f80", "5f6f80"], "cover": [0.55, 0.3, 0.15, 0.0, 0.0], "scale": 6.0, "stretch": Vector3(1.0, 0.25, 1.0)},
 	"slate_digital": {"style": DIGITAL, "cols": ["474a45", "3c3f3a", "30332f", "252724", "252724"], "cover": [0.36, 0.3, 0.22, 0.12, 0.0], "scale": 5.5, "stretch": Vector3(1.0, 1.0, 1.0)},
 }
 
@@ -342,6 +349,8 @@ uniform bool recolour_gear = false;
 uniform bool body = true;  // the body surface (cloth and vest), or the kit
 uniform bool print_digital = false;  // reuse the texture's own pixels
 uniform bool reprint = true;  // or leave the cloth's own print
+uniform vec3 legs : source_color = vec3(0.3);  // trousers that don't match the jacket
+uniform bool odd_legs = false;
 instance uniform vec2 camo_seed : instance_index(7) = vec2(0.0);
 // CLOUD_SHADOW
 
@@ -376,6 +385,9 @@ void fragment() {
 			vec2 fw = fwidth(UV * scale);
 			print = camo_print(vec3((UV + camo_seed) * scale, 0.0), vec3(0.0, 0.0, 1.0), max(fw.x, fw.y));
 		}
+		if (odd_legs && COLOR.r < 0.5) {
+			print = legs;
+		}
 		if (reprint) {
 			col = mix(col, print * shade, cloth);
 		}
@@ -401,9 +413,10 @@ static var _swat_mats := {}
 
 ## The material for one surface of the imported character (0 the body, 1
 ## its kit), printed in `pattern` ("" for its own grey print) with the black
-## kit in `gear` (or left black).
-static func swat_material(original: StandardMaterial3D, surface: int, pattern: String, gear: Variant, side_key := Vector3(-1, -1, -1)) -> ShaderMaterial:
-	var key := "%d|%s|%s|%s|%s" % [original.get_instance_id(), surface, pattern, str(gear), str(side_key)]
+## kit in `gear` (or left black), and his trousers in `legs` if they're a
+## colour of their own.
+static func swat_material(original: StandardMaterial3D, surface: int, pattern: String, gear: Variant, side_key := Vector3(-1, -1, -1), legs: Variant = null) -> ShaderMaterial:
+	var key := "%d|%s|%s|%s|%s|%s" % [original.get_instance_id(), surface, pattern, str(gear), str(side_key), str(legs)]
 	if _swat_mats.has(key):
 		return _swat_mats[key]
 	if _swat_shader == null:
@@ -419,6 +432,9 @@ static func swat_material(original: StandardMaterial3D, surface: int, pattern: S
 	if gear is Color:
 		m.set_shader_parameter("recolour_gear", true)
 		m.set_shader_parameter("gear", gear)
+	if legs is Color:
+		m.set_shader_parameter("odd_legs", true)
+		m.set_shader_parameter("legs", legs)
 	if pattern != "" and surface == 0:
 		var p := cloth_preset(pattern)
 		for k: String in ["camo_style", "col_a", "col_b", "col_c", "col_d", "camo_e", "camo_mean", "camo_stretch"]:

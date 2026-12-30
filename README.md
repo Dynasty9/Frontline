@@ -89,6 +89,7 @@ Want something shorter, with a story? **Missions** on the main menu has five-min
 **Famous battles** is a campaign of real ones, in the order they were fought:
 
 - **73 Easting** (Southern Iraq, 26 February 1991): lead a cavalry troop of Abrams and Bradleys through a sandstorm into the front of a Republican Guard brigade.
+- **Mogadishu** (Somalia, 3 October 1993): rope into a hostile city with a company of Rangers, then fight through the streets to a Black Hawk that was shot down, hold it all night and walk out at dawn.
 
 Objectives are marked on screen and on the map, and radio warnings announce major threats. Coalition missions also have optional goals for preserving key vehicles. Choose **Host Co-op** to play one with friends: it's listed in the server browser for them to join.
 
