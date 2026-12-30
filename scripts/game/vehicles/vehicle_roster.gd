@@ -392,6 +392,31 @@ static func table() -> Dictionary:
 	t["zu23_gun"] = _v("ZU-23-2", 1, 1, "support", "Republican Guard, 1991", "Towed anti-aircraft gun", "ZU-23-2 twin 23 mm on its ground carriage", 90, 12.0, 260.0, 0, 0.0, 0.0, "spaa",
 		Vector3(2.4, 1.6, 3.0), 0, {"mg": "zu23", "aa": true, "cap": 2, "gun_h": 1.0, "sight": 62.0, "campaign": true,
 		"desc": "Two 23 mm cannon on a carriage dug in on the sand. Meant for aircraft, and just as deadly to anything thin-skinned on the ground."})
+	# ---------------------------------------------------------------- 1993 (the Battles campaign)
+	# Mogadishu (MogadishuMission): the task force's helicopters and unarmoured
+	# lorries, and the white tanks and carriers two UN contingents lent for the
+	# column that went in to get it out.
+	t["mh60l"] = _v("MH-60L Black Hawk", 0, 2, "air", "Task Force Ranger, 1993", "Assault helicopter", "MH-60L of the 160th Special Operations Aviation Regiment", 300, 30.0, 620.0, 1, 21.0, 2.3, "lift_heli",
+		Vector3(2.4, 2.6, 9.9), 0, {"mg": "minigun", "cap": 4, "air": true, "carry": "rifle_squad", "campaign": true,
+		"desc": "Carries a chalk of Rangers to a rooftop's height and puts them down two ropes, its door gunners covering the street. An RPG was never meant to reach it."})
+	t["mh6j"] = _v("MH-6J Little Bird", 0, 1, "air", "Task Force Ranger, 1993", "Light assault helicopter", "MH-6J of the 160th Special Operations Aviation Regiment", 200, 22.0, 380.0, 0, 24.0, 2.8, "lift_heli",
+		Vector3(1.9, 2.4, 7.0), 0, {"hit": 1.3, "mg": "", "cap": 2, "air": true, "carry": "mech_team", "model": "hummingbird", "campaign": true,
+		"desc": "Four men on the benches outside, down in a street barely wider than its rotor."})
+	t["ah6j"] = _v("AH-6J Little Bird", 0, 2, "air", "Task Force Ranger, 1993", "Light attack helicopter", "AH-6J of the 160th Special Operations Aviation Regiment", 260, 26.0, 420.0, 0, 24.0, 2.8, "attack_heli",
+		Vector3(1.9, 2.4, 7.0), 0, {"hit": 1.3, "mg": "minigun", "cap": 3, "air": true, "rockets": 2, "gun_h": 0.9, "model": "pawnee", "campaign": true,
+		"desc": "Two miniguns and two rocket pods, flown at night between the rooftops. The men in the alley called its runs in all night."})
+	t["ranger_hmmwv"] = _v("Ranger Humvee", 0, 1, "light", "Task Force Ranger, 1993", "Gun truck", "HMMWV with a ring-mounted .50 calibre M2", 120, 15.0, 440.0, 0, 12.0, 1.9, "car",
+		Vector3(2.2, 2.0, 4.8), 0, {"mg": "m2", "gun_h": 2.2, "campaign": true,
+		"desc": "Fibreglass and aluminium, a .50 calibre on the roof and nothing round the man behind it. Drive it fast and don't stop."})
+	t["m923"] = _v("Five-ton Truck", 0, 1, "logistics", "Task Force Ranger, 1993", "Cargo truck", "M923 five-ton 6x6 cargo truck", 110, 14.0, 420.0, 0, 9.0, 1.7, "util",
+		Vector3(2.4, 2.6, 6.9), 1, {"mg": "", "carry": "rifle_squad", "cap": 2, "campaign": true,
+		"desc": "The way home for the prisoners and everyone guarding them: a bed full of sandbags, open to every rooftop."})
+	t["condor"] = _v("Condor", 0, 2, "armour", "UNOSOM II, 1993", "Armoured personnel carrier", "Thyssen Henschel Condor of the Malaysian battalion", 170, 20.0, 640.0, 1, 10.5, 1.6, "afv",
+		Vector3(2.5, 2.7, 6.1), 1, {"mg": "mmg", "carry": "rifle_squad", "cap": 3, "gun_h": 2.4, "campaign": true,
+		"desc": "A white armoured box on four big wheels, lent by the Malaysian battalion. Stops rifle fire, not an RPG."})
+	t["m48a5"] = _v("M48A5 Patton", 0, 2, "armour", "UNOSOM II, 1993", "Main battle tank", "M48A5 Patton of the Pakistani battalion", 260, 28.0, 1100.0, 2, 6.5, 1.0, "tank",
+		Vector3(3.6, 2.6, 6.8), 2, {"cannon": true, "mg": "coax", "cap": 4, "tracked": true, "gun_h": 2.2, "campaign": true,
+		"desc": "Forty years old and painted white, and the only tanks in the city that night. They led the column in and lit the way through the roadblocks."})
 	# aps {n, cd, arc, elev, p}: a hard-kill active protection system. n charges,
 	# each destroying (with chance p) a rocket or guided missile about to hit, a
 	# few metres off the hull; cd seconds to bring the next to bear; arc: how far

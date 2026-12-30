@@ -293,6 +293,29 @@ static func _backs(mg: MapGen, rng: RandomNumberGenerator) -> void:
 ## Yard walls: where the front of a street has a gap in it, and across the
 ## middles of the blocks.
 static func _walls(mg: MapGen, rng: RandomNumberGenerator) -> void:
+	var h := MapDims.HALF - 8.0
+	for k: int in (STREETS_NS.size() + STREETS_EW.size()) * 2:
+		var ns := k < STREETS_NS.size() * 2
+		var i := k / 2 if ns else k / 2 - STREETS_NS.size()
+		var side := 1.0 if k % 2 == 1 else -1.0
+		var back := (float(STREETS_NS[i][1]) if ns else float(STREETS_EW[i][1])) + 1.7
+		var at := -h
+		while at < h:
+			var length: float = [5.2, 3.6, 2.2][rng.randi() % 3]
+			var mid := at + length * 0.5
+			var p := Vector3(ns_x(i, mid) + side * back, 0, mid) if ns else Vector3(mid, 0, ew_z(i, mid) + side * back)
+			var turn := PI * 0.5 if ns else 0.0
+			at += 1.0
+			if _clears(p, Vector2(length * 0.5, 0.3), turn) < 0.9 or _reserved(p, 2.0) or not mg._is_free(p, Vector2(length * 0.5, 0.25), turn, 0.05):
+				continue
+			at += length - 0.7
+			if rng.randf() < 0.2:
+				at += 2.6  # (an alley, or a yard's gate that has gone for scrap)
+				continue
+			if rng.randf() < 0.82:
+				mg._spawn("tall_wall", p, turn, -1, {"size": Vector3(length, WALL, 0.45)})
+			else:
+				mg._spawn("low_wall", p, turn, -1, {"size": Vector3(length, 1.0, 0.5), "variant": 0})
 	for i: int in 900:
 		var p := Vector3(rng.randf_range(-244.0, 244.0), 0, rng.randf_range(-244.0, 244.0))
 		var off := off_street(p)
@@ -309,16 +332,16 @@ static func _walls(mg: MapGen, rng: RandomNumberGenerator) -> void:
 
 
 static func _market(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void:
-	for row: int in 4:
-		for i: int in 7:
-			if rng.randf() < 0.18:
+	for row: int in 7:
+		for i: int in 10:
+			if rng.randf() < 0.14:
 				continue
-			var p := MARKET + Vector3(-15.0 + i * 5.0 + rng.randf_range(-0.9, 0.9), 0, -9.0 + row * 6.0 + rng.randf_range(-0.7, 0.7))
+			var p := MARKET + Vector3(-16.0 + i * 3.6 + rng.randf_range(-0.5, 0.5), 0, -12.0 + row * 4.0 + (0.5 if row % 2 == 0 else -0.5) + rng.randf_range(-0.25, 0.25))
 			if rng.randf() < 0.3:
 				_block(mg, p, Vector2(3.0, 2.4), PI if row % 2 == 0 else 0.0, 0, rng)
 			elif mg._is_free(p, Vector2(1.4, 1.0), 0.0, 0.2):
 				_put(mg, decor, "stall", p, (PI if row % 2 == 0 else 0.0) + rng.randf_range(-0.1, 0.1), rng.randi() % 4)
-	for i: int in 9:
+	for i: int in 14:
 		var p := MARKET + Vector3(rng.randf_range(-16, 16), 0, rng.randf_range(-11, 11))
 		mg._try("crates", p, rng.randf() * TAU, -1, {"variant": i % 2})
 
@@ -340,13 +363,13 @@ static func _put(mg: MapGen, decor: Array, kind: String, p: Vector3, yaw: float,
 ## years: rubbish, carts, tyres, stones; palms and thorn behind the walls.
 static func _dress(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void:
 	const LITTER := ["coast_heap", "coast_heap", "front_rubbish", "front_rubbish", "front_planks", "front_sheet", "front_sacks", "front_boxes", "oil_tyres", "oil_drums", "coast_barrow"]
-	for i: int in 2600:
+	for i: int in 9000:
 		var p := Vector3(rng.randf_range(-248.0, 248.0), 0, rng.randf_range(-248.0, 248.0))
 		var off := off_street(p)
 		# (thickest along the foot of the walls, thin in the way of the traffic)
-		if off < -1.8 or off > 7.0 or rng.randf() > (0.75 if off > -0.6 and off < 1.6 else 0.35):
+		if off < -1.8 or off > 7.0 or rng.randf() > (0.95 if off > -0.8 and off < 1.6 else 0.3):
 			continue
-		if not mg._is_free(p, Vector2(0.7, 0.7), 0.0, 0.25, true, 1.0):
+		if not mg._is_free(p, Vector2(0.4, 0.4), 0.0, 0.05, true, 1.0):
 			continue
 		var kind: String = LITTER[rng.randi() % LITTER.size()]
 		var ex: Variant = null
@@ -355,7 +378,7 @@ static func _dress(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void
 		elif kind.begins_with("oil_"):
 			ex = 0.0
 		_put(mg, decor, kind, p, rng.randf() * TAU, ex)
-	for i: int in 520:
+	for i: int in 2400:
 		var p := Vector3(rng.randf_range(-248.0, 248.0), 0, rng.randf_range(-248.0, 248.0))
 		if off_street(p) < 0.8 or not mg._is_free(p, Vector2(0.5, 0.5), 0.0, 0.4, true, 1.0):
 			continue
