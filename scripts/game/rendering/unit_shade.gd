@@ -50,6 +50,9 @@ const ABOVE := 1.2
 const MAN := Vector3(0.25, 0.8, 0.9)
 const MAN_LOW := Vector3(0.32, 0.8, 0.9)
 const HALF_PRONE := 0.6
+## The grid, the most capsules and HALF_PRONE, as SoldierBody.shade_capsules
+## takes them.
+const SHAPE := Vector4(GRID, CELL, MAX, HALF_PRONE)
 ## A vehicle: past its hull, and how dark at the hull's edge.
 const HULL_REACH := 1.1
 const HULL_DARK := 0.9
@@ -64,6 +67,13 @@ var on := true
 ## and each one's hull (a vehicle's width, height, length; zero for a man).
 var _near: Array = []
 var _hull := PackedVector3Array()
+## Each one's row (SoldierBody.slot) and instance as gathered (-1 and 0 for a
+## vehicle), and where each run of men or of vehicles in _near ends (near
+## men, near vehicles, the others' men, the others' vehicles): the men's
+## capsules are worked out natively, a run at a time.
+var _slots := PackedInt32Array()
+var _ids := PackedInt64Array()
+var _runs := PackedInt32Array([0, 0, 0, 0])
 var _gather_t := 0.0
 var _mats: Array[ShaderMaterial] = []
 var _mats_t := 0.0
@@ -247,10 +257,14 @@ const NEAR := 110.0
 func _gather(origin: Vector2, eye: Vector3) -> void:
 	_near.clear()
 	_hull.clear()
+	_slots.clear()
+	_ids.clear()
 	var lo := origin - Vector2(8.0, 8.0)
 	var hi := origin + Vector2(GRID * CELL + 8.0, GRID * CELL + 8.0)
 	var later: Array = []
 	var later_hull := PackedVector3Array()
+	var later_slots := PackedInt32Array()
+	var later_ids := PackedInt64Array()
 	var near2 := NEAR * NEAR
 	var terrain := world.terrain
 	for e: Variant in world.soldiers:
@@ -270,9 +284,15 @@ func _gather(origin: Vector2, eye: Vector3) -> void:
 		if eye.distance_squared_to(p) < near2:
 			_near.append(s)
 			_hull.append(Vector3.ZERO)
+			_slots.append(s.body.slot())
+			_ids.append(s.get_instance_id())
 		else:
 			later.append(s)
 			later_hull.append(Vector3.ZERO)
+			later_slots.append(s.body.slot())
+			later_ids.append(s.get_instance_id())
+	_runs[0] = _near.size()
+	var later_men := later.size()
 	for e in world.vehicles:
 		if not is_instance_valid(e):
 			continue
@@ -287,11 +307,20 @@ func _gather(origin: Vector2, eye: Vector3) -> void:
 		if eye.distance_squared_to(p) < near2:
 			_near.append(v)
 			_hull.append(v._hull_size())
+			_slots.append(-1)
+			_ids.append(0)
 		else:
 			later.append(v)
 			later_hull.append(v._hull_size())
+			later_slots.append(-1)
+			later_ids.append(0)
+	_runs[1] = _near.size()
+	_runs[2] = _runs[1] + later_men
 	_near.append_array(later)
 	_hull.append_array(later_hull)
+	_slots.append_array(later_slots)
+	_ids.append_array(later_ids)
+	_runs[3] = _near.size()
 
 
 ## The ground under p as the terrain has it, dug and cratered (World.ground_y
@@ -328,10 +357,37 @@ func _capsules(origin: Vector2) -> int:
 ## (_u_at, _u_size, _u_box), up to MAX. Returns how many.
 func _place_capsules(origin: Vector2) -> int:
 	var n := 0
+	var from := 0
+	for r in 4:
+		var to := _runs[r]
+		if r % 2 == 0:
+			n = _place_men(from, to, origin, n)
+		else:
+			n = _place_vehicles(from, to, origin, n)
+		from = to
+	return n
+
+
+## The men _near[from..to]'s capsules, from the n-th: their rows hold all the
+## script asked of each (SoldierBody.shade_capsules), in one call rather than
+## a few trips into the engine a man. Returns how many there are now.
+func _place_men(from: int, to: int, origin: Vector2, n: int) -> int:
+	if from >= to or n >= MAX:
+		return n
+	var got: Array = SoldierBody.shade_capsules(_slots, _ids, from, to, origin, SHAPE, MAN, MAN_LOW, _u_at, _u_size, _u_box, n)
+	_u_at = got[0]
+	_u_size = got[1]
+	_u_box = got[2]
+	return got[3]
+
+
+## The vehicles _near[from..to]'s capsules, from the n-th, each a long one
+## along its hull. Returns how many there are now.
+func _place_vehicles(from: int, to: int, origin: Vector2, n: int) -> int:
 	# (as floats, not a Vector2: the same sums as before, not rounded to single)
 	var far_x: float = origin.x + GRID * CELL
 	var far_z: float = origin.y + GRID * CELL
-	for k in _near.size():
+	for k in range(from, to):
 		if n >= MAX:
 			break
 		var o: Variant = _near[k]
@@ -341,25 +397,11 @@ func _place_capsules(origin: Vector2) -> int:
 		if not e.visible:
 			continue
 		var p := e.position
-		var half := Vector2.ZERO
-		var size := MAN
 		var hull := _hull[k]
-		# Which way he faces matters only to a long capsule (a hull, a man lying
-		# down): a man on his feet is round, and reading it works the turn out
-		# of his basis, so it's read only then.
-		if hull.x > 0.0:
-			var yaw := e.rotation.y
-			var r := hull.x * 0.5
-			half = Vector2(sin(yaw), cos(yaw)) * maxf(0.0, hull.z * 0.5 - r)
-			size = Vector3(r, HULL_REACH, HULL_DARK)
-		else:
-			var s: Soldier = e
-			if s.posture == Soldier.Post.PRONE or s.life == Soldier.Life.DOWNED:
-				var yaw := e.rotation.y
-				half = Vector2(sin(yaw), cos(yaw)) * HALF_PRONE
-				size = MAN_LOW
-			elif s.posture == Soldier.Post.CROUCH:
-				size = MAN_LOW
+		var yaw := e.rotation.y
+		var r := hull.x * 0.5
+		var half := Vector2(sin(yaw), cos(yaw)) * maxf(0.0, hull.z * 0.5 - r)
+		var size := Vector3(r, HULL_REACH, HULL_DARK)
 		# the cells its shade can reach, grown as far off as the shaders grow
 		# it; one wholly off the grid is passed over before they're worked out
 		var reach := half.length() + size.x + size.y * 1.8
