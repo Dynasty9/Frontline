@@ -34,10 +34,12 @@ func setup() -> void:
 	scans.append("")
 	var flags := CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX
 	var shader := CloudShadow.make(MapDims.shader(SHADER), flags)
+	# (the light off GrassLight's maps, where there are any: the grass's)
+	var packed := CloudShadow.make(MapDims.shader("#define WOOD_PACKED\n#define PROBE_V_LOCAL\n" + SHADER), flags | CloudShadow.PROBES_MAP) if Grass._light_map() and PACK else shader
 	var solid := CloudShadow.make(MapDims.shader("#define WOOD_SOLID\n" + SHADER), flags) if OPAQUE_SOLIDS else shader
 	for i in meshes.size():
 		var material := ShaderMaterial.new()
-		material.shader = shader if types[i] in CUT_OUT else solid
+		material.shader = (packed if types[i] in PACKED else shader) if types[i] in CUT_OUT else solid
 		if i in COST_KINDS:
 			material.shader = _cost_shader(flags)
 		material.set_shader_parameter("kind", types[i])
@@ -199,6 +201,11 @@ static func place(job: Grass.ChunkJob, aabbs_v: Array[AABB]) -> void:
 ## hidden pixels skipped, nor its shadow without running it (FL_WOOD_ALL_CUT=1:
 ## all with holes, as before, to compare).
 const CUT_OUT: Array[int] = [0, 2, 5, 7]
+## The kinds (likewise) small enough to take their light as a whole plant:
+## ferns, nettles, grasses, saplings' needles, the shrub (FL_WOOD_PACK=0: at
+## every corner, as the rest do, to compare).
+const PACKED: Array[int] = [0, 5]
+static var PACK := OS.get_environment("FL_WOOD_PACK") != "0"
 static var OPAQUE_SOLIDS := not OS.has_environment("FL_WOOD_ALL_CUT")
 
 
@@ -457,6 +464,17 @@ uniform bool evergreen = false;
 global uniform float snow_cover;  // how deep the snow weather lies (Atmosphere._snow_tick)
 // TERRAIN_TEXTURE_HELPER
 // CLOUD_SHADOW
+#ifdef WOOD_PACKED
+// What a whole plant shares, handed to its pixels once a triangle and packed
+// two to a word, not blended across it: a Mac's graphics card writes every
+// number of every corner to memory, and a fern has 1,200 corners (GRASS_PACKED
+// in Grass does the same). The light, the burnt ground and the thawed snow are
+// read where the plant stands.
+varying flat uvec4 wood_a;  // variation damp, burnt thawed, probe k e.x, e.y e.z
+varying flat uvec2 wood_b;  // probe t.x t.y, t.z
+varying vec2 wood_h;  // root_light, rise
+#define PROBE_V_AT origin
+#else
 varying vec3 wpos;
 varying float variation;
 varying float damp;
@@ -464,6 +482,7 @@ varying float burnt;
 varying float thawed;  // (snow) melted off by a fire or an engine (SnowMelt)
 varying float rise;  // metres above its root
 varying float root_light;
+#endif
 // (a hash without sin, so it holds steady at the map's far corners)
 float wood_hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -477,6 +496,18 @@ float wood_noise(vec2 p) {
 	return mix(mix(wood_hash(i), wood_hash(i + vec2(1.0, 0.0)), f.x), mix(wood_hash(i + vec2(0.0, 1.0)), wood_hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 void vertex() {
+#ifdef WOOD_PACKED
+	vec3 wpos;
+	float variation;
+	float damp;
+	float burnt;
+	float thawed;
+	float rise;
+	float root_light;
+	float probe_v_k;
+	vec3 probe_v_e;
+	vec3 probe_v_t;
+#endif
 	root_light = smoothstep(0.0, 0.35, VERTEX.y);
 	variation = INSTANCE_CUSTOM.r;
 	damp = INSTANCE_CUSTOM.b;
@@ -501,7 +532,11 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 uv = (wpos.xz + __MAP_HALF__) / __MAP_SIZE__;
 	float height = terrain_height(deform_tex, uv);
+#ifdef WOOD_PACKED
+	vec2 marks = terrain_heights(scar, (origin.xz + __MAP_HALF__) / __MAP_SIZE__);
+#else
 	vec2 marks = terrain_heights(scar, uv);
+#endif
 	burnt = marks.r;
 	thawed = marks.g;
 	rise = VERTEX.y * scale;
@@ -515,8 +550,29 @@ void vertex() {
 	if (textureLod(trench_mask, uv, 0.0).r > 0.3 || height - terrain_geology(deform_tex, uv) < -0.12 || (kind == 4 && burnt > 0.1)) VERTEX *= 0.0;
 	VERTEX.y += height / scale;
 	wpos.y += height;
+	// PROBE_V_HERE
+#ifdef WOOD_PACKED
+	wood_h = vec2(root_light, rise);
+	wood_a = uvec4(packHalf2x16(vec2(variation, damp)), packHalf2x16(vec2(burnt, thawed)), packHalf2x16(vec2(probe_v_k, probe_v_e.x)), packHalf2x16(probe_v_e.yz));
+	wood_b = uvec2(packHalf2x16(probe_v_t.xy), packHalf2x16(vec2(probe_v_t.z, 0.0)));
+#endif
 }
 void fragment() {
+#ifdef WOOD_PACKED
+	vec3 wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float root_light = wood_h.x;
+	float rise = wood_h.y;
+	vec2 pk_vd = unpackHalf2x16(wood_a.x);
+	vec2 pk_bt = unpackHalf2x16(wood_a.y);
+	vec2 pk_ke = unpackHalf2x16(wood_a.z);
+	float variation = pk_vd.x;
+	float damp = pk_vd.y;
+	float burnt = pk_bt.x;
+	float thawed = pk_bt.y;
+	float probe_v_k = pk_ke.x;
+	vec3 probe_v_e = vec3(pk_ke.y, unpackHalf2x16(wood_a.w));
+	vec3 probe_v_t = vec3(unpackHalf2x16(wood_b.x), unpackHalf2x16(wood_b.y).x);
+#endif
 	vec4 photograph = texture(surface, UV);
 	if (OUTPUT_IS_SRGB) photograph.rgb = mix(photograph.rgb / 12.92, pow((photograph.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), photograph.rgb));
 	vec3 col = photograph.rgb;
