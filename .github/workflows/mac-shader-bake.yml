@@ -1,0 +1,99 @@
+# A trial, run by hand or by a pull request that changes this file: the Mac app
+# exported on a Mac, with its shaders compiled (Godot's shader baker). The
+# release exports it on Linux, where Metal's compiler doesn't run, so a Mac
+# player's first start after an update compiles every shader itself. Makes the
+# app both ways to compare. Publishes nothing.
+name: Mac shader bake trial
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/mac-shader-bake.yml
+
+concurrency:
+  group: mac-shader-bake-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  bake:
+    runs-on: macos-26  # (Apple silicon: Godot draws with Metal only there)
+    timeout-minutes: 75
+    env:
+      GODOT_VERSION: "4.8"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Metal's compiler
+        run: |
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+          xcrun -sdk macosx metal --version
+
+      - name: Build simulation extension
+        run: |
+          rustup toolchain install 1.94.0 --profile minimal
+          python3 tools/build_native.py
+
+      - name: Download Godot and the Mac export template
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          unzip -q godot.zip
+          curl -sSfL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          dest="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          unzip -q -j templates.tpz templates/version.txt templates/macos.zip -d "$dest"
+          rm godot.zip templates.tpz
+          echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+
+      - name: Import and compile every script
+        run: |
+          "$GODOT" --headless --path . --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
+          if grep -E "SCRIPT ERROR|Parse Error" import.log; then exit 1; fi
+
+      - name: Export as the release does
+        run: |
+          mkdir -p build/plain build/baked
+          time "$GODOT" --headless --path . --export-release "macOS" build/plain/Frontline-macos-plain.zip > plain.log 2>&1 || { tail -50 plain.log; exit 1; }
+          ls -la build/plain
+
+      # (not --headless: the baker needs a graphics device, and does nothing,
+      # without a word, when there is none. macOS 14: shaders that need its
+      # Metal are left out of an app that says it runs on less, and the app
+      # stops at its start, godotengine/godot#123266)
+      - name: Export with the shaders compiled
+        run: |
+          python3 - <<'PY'
+          import re
+          path = "export_presets.cfg"
+          text = open(path).read()
+          start = text.index('name="macOS"')
+          mac = text[start:]
+          mac = mac.replace("shader_baker/enabled=false", 'shader_baker/enabled=true', 1)
+          mac = re.sub(r"application/min_macos_version_arm64=.*\n", "", mac)
+          mac = mac.replace("shader_baker/enabled=true\n", 'shader_baker/enabled=true\napplication/min_macos_version_arm64="14.00"\n', 1)
+          assert "shader_baker/enabled=true" in mac
+          open(path, "w").write(text[:start] + mac)
+          PY
+          git diff export_presets.cfg
+          rm -rf .godot/exported
+          time "$GODOT" --path . --rendering-driver metal --audio-driver Dummy --export-release "macOS" build/baked/Frontline-macos-baked.zip > baked.log 2>&1 || { tail -80 baked.log; exit 1; }
+          ls -la build/baked
+          grep -iE "metal|shader|error|warn" baked.log | cut -c1-200 | sort | uniq -c | sort -rn | head -60
+          grep -qi "baking shaders" baked.log
+          if grep -i "limited to SPIR-V" baked.log; then exit 1; fi
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: mac-shader-bake
+          path: |
+            build/plain/*.zip
+            build/baked/*.zip
+            *.log
+          retention-days: 7
+          compression-level: 0
