@@ -210,22 +210,25 @@ void fragment() {
 			// (the mean of this step and the last: where black smoke begins between
 			// two of them, whole steps came out as grain along its outline)
 			float gone = 1.0 - exp(-0.5 * (d + before) * thick * min(stride, until - t + stride));
-			// the sun through what lies between: the body of it, and for the small
-			// billows how deep this is under them. A crease is deep and dark, a
-			// head stands out in the light.
+			// the sun through what lies between: the body of it, then the billow
+			// this is in, which gives each a lit side and a dark one. Only what the
+			// eye still sees well is worth that second look; for the rest, how deep
+			// it is does (a crease is deep and dark, a head stands out).
 			float f1;
 			float r1;
 			float e1;
 			float under = smoothstep(-1.1, 1.2, deep);
-			float shade = smoke(p + v_sun * rr * 0.5, false, f1, r1, e1) * 0.65 + under * 0.35;
+			float beside = under;
+			float seen = smoothstep(0.2, 0.5, through);
+			if (seen > 0.0) {
+				beside = mix(under, smoke(p + v_sun * rr * 0.15, true, f1, r1, e1), seen);
+			}
+			float shade = smoke(p + v_sun * rr * 0.5, false, f1, r1, e1) * 0.68 + beside * 0.32;
 			float depth = shade * min(thick * rr, 3.2);
 			float sun = max(exp(-depth), 0.3 * exp(-depth * 0.25));
 			// the sky, from above and round it, less the deeper in
-			float sky = mix(0.28, 1.0, clamp(far * far * 0.6 + (1.0 - under) * 0.5, 0.0, 1.0));
+			float sky = mix(0.28, 1.0, clamp(far * far * 0.55 + (1.0 - under) * 0.2 + (1.0 - beside) * 0.22, 0.0, 1.0));
 			vec3 stuff = mix(young.rgb, old.rgb, smoothstep(0.0, 0.85, u));
-			// (soot spread thin scatters the light it is in: drawn as black as the
-			// thick of it, it only dimmed the sky behind to a deep blue)
-			stuff += vec3(0.045, 0.039, 0.033) * (1.0 - under) * smoothstep(0.05, 0.5, u) * smoothstep(0.4, 1.0, far);
 			vec3 light = stuff * (sun_col * sun_energy * sun * glare * 3.4 + amb_col * amb_energy * sky * 1.25);
 			// the fire lights the foot of it, brightest in the folds between billows
 			float lit = exp(-p.y / (form.y * 0.8 + 0.4));
@@ -249,6 +252,10 @@ void fragment() {
 	if (alpha < 0.004) {
 		discard;
 	}
-	ALBEDO = color / alpha;
+	// (soot spread thin scatters the light it is in: drawn as black as the thick
+	// of it, it only dimmed the sky behind to a deep blue. Told by all the eye
+	// looks through, or the thin billows in front of it stood out as pale spots.)
+	float thin = 1.0 - alpha;
+	ALBEDO = color / alpha + vec3(0.13, 0.115, 0.1) * thin * (sun_col * sun_energy * glare * 1.6 + amb_col * amb_energy);
 	ALPHA = alpha;
 }
