@@ -1690,6 +1690,13 @@ void fragment() {
 			ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.5, 0.2))), g_grey);
 			EMISSION = mix(EMISSION, vec3(dot(EMISSION, vec3(0.3, 0.5, 0.2))), g_grey);
 		}
+#ifdef GROUND_CACHE_WHY
+		// (measuring, with the ring paint on: what this shader draws without
+		// the cache, magenta, whatever the reason)
+		if (ground_cache_why_ring && !from_cache) {
+			ALBEDO = vec3(1.0, 0.0, 1.0);
+		}
+#endif
 #endif
 	}
 }
