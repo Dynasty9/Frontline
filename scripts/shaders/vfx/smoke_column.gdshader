@@ -97,7 +97,7 @@ float smoke(vec3 p, bool fine, out float far, out float r) {
 	float u = h / form.x;
 	// young smoke is solid to its edge; further up the air gets into it
 	float torn = mix(2.4, 4.0, u);
-	float body = 0.74 - far * far * (0.8 + 0.4 * far * far) + n * torn - u * u * 1.15;
+	float body = 0.74 - far * far * (0.8 + 0.4 * far * far) + n * torn - u * u * 1.15 - smoothstep(0.7, 1.0, u) * 2.6;
 	// (its head as it first climbs, and its foot when the fire is out)
 	body -= smoothstep(reach.y - r * 1.6, reach.y, h) * 3.5 + (1.0 - smoothstep(reach.x, reach.x + r * 1.6, h)) * 3.5 * step(0.01, reach.x);
 	// (what is still flame isn't smoke yet)
@@ -116,7 +116,7 @@ void vertex() {
 	v_eye = inward(INV_VIEW_MATRIX[3].xyz - origin);
 	v_sun = normalize(inward(sun_dir));
 	float away = length(v_eye - vec3(form.w * 0.3, form.x * 0.4, 0.0));
-	v_steps = vec2(mix(0.24, 0.5, smoothstep(30.0, 220.0, away)), mix(44.0, 18.0, smoothstep(40.0, 220.0, away)));
+	v_steps = vec2(mix(0.24, 0.38, smoothstep(40.0, 260.0, away)), mix(44.0, 26.0, smoothstep(60.0, 260.0, away)));
 	v_lamp = vec4(0.0, 0.0, 0.0, 1.0);
 	v_lamp_col = vec3(0.0);
 	int lights = int(air_light_info.x);
@@ -155,6 +155,7 @@ void fragment() {
 	// (thin smoke with the sun behind it glows; it throws light on ahead)
 	float glare = 0.85 + 1.6 * pow(ahead, 6.0);
 	bool started = false;
+	float before = 0.0; // how thick it was a step nearer the eye
 	for (int i = 0; i < count; i++) {
 		vec3 p = eye + ray * t;
 		float h = max(p.y, 0.0);
@@ -172,7 +173,7 @@ void fragment() {
 		float stride = r * v_steps.x;
 		if (!started) {
 			started = true;
-			t += stride * (jitter - 0.5);
+			t += stride * (jitter - 0.5) * 0.6;
 			p = eye + ray * t;
 		}
 		float far;
@@ -182,7 +183,9 @@ void fragment() {
 			float u = clamp(p.y / form.x, 0.0, 1.0);
 			// (the same soot in more and more air)
 			float thick = young.a * mix(1.0, old.a, sqrt(u)) * 5.0 / rr;
-			float gone = 1.0 - exp(-d * thick * min(stride, until - t + stride));
+			// (the mean of this step and the last: where black smoke begins between
+			// two of them, whole steps came out as grain along its outline)
+			float gone = 1.0 - exp(-0.5 * (d + before) * thick * min(stride, until - t + stride));
 			// the sun through what lies between: a near billow, then the body of it
 			float f1;
 			float r1;
@@ -208,6 +211,7 @@ void fragment() {
 		} else {
 			stride *= 1.25;
 		}
+		before = d;
 		t += stride;
 		if (t >= until) {
 			break;

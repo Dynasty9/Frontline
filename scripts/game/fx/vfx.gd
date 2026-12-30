@@ -740,7 +740,9 @@ func _filmed_burst(p: Vector3, foot: Vector3, size: float, kind: String, ground:
 		return films.blast(foot, size, kind)
 	if kind == "fuel":
 		return films.play(FilmedBlasts.FUEL, p - Vector3(0, 0.8, 0), 7.0 * pow(size, 0.8), false)
-	if on_hull and world and world.fx and world.fx.armour_at(p):
+	# (a missile bursts a little short of what it hits: right by a tank it is
+	# the tank it went off against, not the air)
+	if world and world.fx and world.fx.armour_at(p, 6.0 if on_hull else 4.5):
 		return films.strike(p, size)
 	return films.burst_aloft(p, size)
 

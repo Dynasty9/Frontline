@@ -286,6 +286,9 @@ void fragment() {
 		float torn = grain(rush + (grain(rush * 0.7) - 0.5) * 1.5) * 0.6 + grain(rush * 2.3) * 0.4;
 		alpha *= smoothstep(0.0, 0.35, round_it.a * 1.25 - torn * 0.62);
 	}
+	// (once its ball has climbed, the stem under it, which was filmed standing
+	// still, gives way to the column of smoke drawn behind it)
+	alpha *= 1.0 - step(0.01, buoyant) * (1.0 - v_over) * 0.9 * smoothstep(33.0, 50.0, v_frame.x) * smoothstep(0.6, 0.85, uv.y);
 	if (alpha < 0.004) discard;
 	vec3 facing = vec3(shape.rg * 2.0 - 1.0, 0.0);
 	// (its outline, a texel or two thin, faces neither way: taken as lit from
