@@ -60,6 +60,8 @@ static func ground(key: String, mg: MapGen) -> void:
 			Holdout.ground(mg, int(MissionList.find(key).side))
 		"easting":
 			EastingMap.ground(mg)
+		"mogadishu":
+			MogadishuMap.ground(mg)
 		"trench_assault", "trench_defend":
 			TrenchMap.lay(mg)
 

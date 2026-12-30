@@ -194,6 +194,8 @@ func display_name() -> String:
 			return "Church tower"
 		StructureKind.CLOCKTOWER:
 			return "Clock tower"
+		StructureKind.BLOCK_HOUSE:
+			return "Building"
 		StructureKind.RADAR:
 			return "Radar mast"
 		StructureKind.ROOF_LADDER:
@@ -515,6 +517,8 @@ func _default_hp() -> float:
 			return 12000.0
 		StructureKind.CLOCKTOWER:
 			return 9000.0
+		StructureKind.BLOCK_HOUSE:
+			return 60.0 * size.x * size.y  # (a few tank shells make holes in it; it takes a bomb to bring one down)
 		StructureKind.WATER_TOWER:
 			return 2500.0
 		StructureKind.RADAR:
@@ -2685,6 +2689,8 @@ func _enemy_side() -> float:
 
 func _vis_height() -> float:
 	match skind:
+		StructureKind.BLOCK_HOUSE:
+			return size.y
 		StructureKind.STONE_FORD:
 			return 0.7
 		StructureKind.FACTORY:
@@ -2871,7 +2877,7 @@ func _mk(mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col: Variant
 ## their models that end up merged straight into the merged meshes (see
 ## Mats.Bake), with the surfaces _skin would have given them. The rest are made
 ## as nodes as ever: the door leaves (they swing), anything glassy or glowing.
-const BAKED := ["house_wall", "low_wall", "floor", "rubble", "crates", "roof", "depot", "medic_tent", "church"]
+const BAKED := ["house_wall", "low_wall", "floor", "rubble", "crates", "roof", "depot", "medic_tent", "church", "block_house"]
 var _bake: Mats.Bake = null
 
 
@@ -3121,7 +3127,7 @@ func _build_model() -> void:
 ## wall's masonry noted for its stains and crown.
 func _draw_parts(rng: RandomNumberGenerator, bags: Array) -> void:
 	for p: Variant in parts:
-		if skind in [StructureKind.WATCHTOWER, StructureKind.TREE, StructureKind.TRENCH, StructureKind.CAR, StructureKind.WRECK, StructureKind.LOW_WALL, StructureKind.ROOF, StructureKind.BRIDGE, StructureKind.DOCK, StructureKind.TOWN, StructureKind.CHURCH, StructureKind.CRATES, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER] or skind in WorksModels.OWN_KINDS:
+		if skind in [StructureKind.WATCHTOWER, StructureKind.TREE, StructureKind.TRENCH, StructureKind.CAR, StructureKind.WRECK, StructureKind.LOW_WALL, StructureKind.ROOF, StructureKind.BRIDGE, StructureKind.DOCK, StructureKind.TOWN, StructureKind.CHURCH, StructureKind.CRATES, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER, StructureKind.BLOCK_HOUSE] or skind in WorksModels.OWN_KINDS:
 			break
 		if skind == StructureKind.BUNKER and not log_built():
 			break  # (the pillbox draws its walls from its parts itself, as one pour)

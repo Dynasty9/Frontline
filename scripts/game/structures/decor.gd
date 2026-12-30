@@ -1129,6 +1129,8 @@ func _make(h: Node3D, kind: String, ex: Variant) -> void:
 				var end := Vector3(BuildingOilfield.SPAN * 0.5, 0, 0)
 				ok = ok.moved(BuildingOilfield.lie(world.ground_y(_at * -end) - _at.origin.y, world.ground_y(_at * end) - _at.origin.y))
 			BuildingOilfield.make(ok, kind, float(ex), rng)
+		"coast_far", "coast_palm", "coast_barrow", "coast_heap":
+			BuildingCoastTown.dress(BuildingKit.baked(_bake, rng, _at), kind, ex, rng)
 		"desert_scrub":
 			# camel thorn: a low cushion of dry twigs
 			BuildingFront.scrub(BuildingKit.baked(_bake, rng, _at), float(ex), rng)

@@ -16,6 +16,7 @@ static var BUILDERS := {
 	StructureKind.ROOF_LADDER: StructureParts.roof_ladder,
 	StructureKind.RADAR: StructureParts.radar,
 	StructureKind.HOUSE_WALL: StructureParts.house_wall,
+	StructureKind.BLOCK_HOUSE: StructureParts.block_house,
 	StructureKind.FLOOR: StructureParts.floor_slab,
 	StructureKind.DOCK: StructureParts.dock,
 	StructureKind.BRIDGE: StructureParts.bridge,
@@ -79,6 +80,11 @@ static func water_tower(st: Structure) -> void:
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			st.parts.append(part(Vector3(sx * BuildingLandmarks.WATER_FOOT, 0.35, sz * BuildingLandmarks.WATER_FOOT), Vector3(0.8, 0.7, 0.8), Nav.SOLID, Nav.SOLID, true, true, Structure.C_CONCRETE))
+
+
+## A building nobody goes into: one block (BuildingCoastTown).
+static func block_house(st: Structure) -> void:
+	st.parts = [part(Vector3(0, st.size.y * 0.5, 0), st.size, Nav.SOLID, Nav.SOLID, true, true, BuildingCoastTown.PAINTS[st.variant % BuildingCoastTown.STYLE % BuildingCoastTown.PAINTS.size()])]
 
 
 static func roof_ladder(st: Structure) -> void:
