@@ -55,7 +55,7 @@ const STALE_PART := 0.2
 ## the ground's settings that only its lighting and haze read, which change
 ## as the day goes by: never a reason to bake again (nor the unit_shade_*
 ## arrays, which UnitShade fills in place as the men move)
-const LIVE := ["lod_eye", "lod_ranges", "sun_direction", "air_color", "terrain_air", "air_max", "air_inside", "air_glow", "sun_tint", "vertex_lit", "unit_shade_grid"]
+const LIVE := ["ground_skip", "lod_eye", "lod_ranges", "sun_direction", "air_color", "terrain_air", "air_max", "air_inside", "air_glow", "sun_tint", "vertex_lit", "unit_shade_grid"]
 const FORMAT := RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 
 static var enabled := not OS.has_environment("FL_NO_GROUND_CACHE")
