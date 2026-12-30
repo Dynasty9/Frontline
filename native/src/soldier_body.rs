@@ -30,6 +30,7 @@ const ACT_CRAWL: i32 = 11;
 const ACT_VAULT: i32 = 14;
 const ACT_SLIDE: i32 = 16;
 const ACT_KICK: i32 = 33;
+const ACT_CHUTE: i32 = 37;
 const COV_NONE: i32 = 0;
 const COV_LOW: i32 = 1;
 const COV_LEAN: i32 = 2;
@@ -238,6 +239,8 @@ struct Man {
     every_now: i32,
     eid: i32,
     frozen: bool,
+    /// picked out by his commander (Entity.selected): white on the minimap
+    selected: bool,
     life: i32,
     posture: i32,
     on_task: bool,
@@ -426,6 +429,7 @@ impl Default for Man {
             every_now: 0,
             eid: 0,
             frozen: false,
+            selected: false,
             life: LIFE_ALIVE,
             posture: POST_STAND,
             on_task: false,
@@ -2528,6 +2532,8 @@ pub struct SoldierBody {
     eid: PhantomVar<i32>,
     #[var(get = get_frozen, set = set_frozen)]
     frozen: PhantomVar<bool>,
+    #[var(get = get_selected, set = set_selected)]
+    selected: PhantomVar<bool>,
     #[var(get = get_life, set = set_life)]
     life: PhantomVar<i32>,
     #[var(get = get_gone, set = set_gone)]
@@ -2728,6 +2734,7 @@ impl IRefCounted for SoldierBody {
             every_now: PhantomVar::default(),
             eid: PhantomVar::default(),
             frozen: PhantomVar::default(),
+            selected: PhantomVar::default(),
             life: PhantomVar::default(),
             gone: PhantomVar::default(),
             posture: PhantomVar::default(),
@@ -2840,6 +2847,7 @@ row_api!(SoldierBody, men, [
     quiet_n, get_quiet_n, set_quiet_n: i32;
     every_now, get_every_now, set_every_now: i32;
     frozen, get_frozen, set_frozen: bool;
+    selected, get_selected, set_selected: bool;
     life, get_life, set_life: i32;
     gone, get_gone, set_gone: bool;
     posture, get_posture, set_posture: i32;
@@ -3370,6 +3378,116 @@ row_api!(SoldierBody, men, [
                 t.finish(slot as usize, time);
             }
         });
+    }
+
+    /// The men alive and firing (F_SHOOTING in what shows of each), as their
+    /// places in `slots` (slots as for upkeep_all), in order: what the
+    /// minimap rings as the fighting, read from the rows in one call rather
+    /// than from every man in script.
+    #[func]
+    fn firing(slots: PackedInt32Array) -> PackedInt32Array {
+        TABLE.with_borrow(|t| {
+            let mut out = PackedInt32Array::new();
+            for (k, &slot) in slots.as_slice().iter().enumerate() {
+                let m = &t.men[slot as usize];
+                if m.life == LIFE_ALIVE && m.flags & F_SHOOTING != 0 {
+                    out.push(k as i32);
+                }
+            }
+            out
+        })
+    }
+
+    /// The minimap's men, laid out as HudMinimap._draw_units laid them out a
+    /// man at a time: for each man shown (his node visible, neither hidden
+    /// nor dead), in the army's order, a dark square and his own over it,
+    /// four corners each, with his colour (`team_c` by side, `white` picked
+    /// out and a third larger, `neutral` with no side, faded when he's down).
+    /// `xf` places the map, `kx` and `ky` its size, `half` and `metres` the
+    /// battlefield's; `r` is a man's half width. The sums are taken in the
+    /// precision the script took them, so every corner is the same to the
+    /// bit. Answers [corners, colours, then for each man coming down by
+    /// parachute: how many squares come before his canopy, where it is, its
+    /// radius and his colour].
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn minimap_dots(
+        slots: PackedInt32Array,
+        xf: Transform2D,
+        kx: f64,
+        ky: f64,
+        half: f64,
+        metres: f64,
+        r: f64,
+        team_c: PackedColorArray,
+        white: Color,
+        neutral: Color,
+        edge: Color,
+    ) -> VarArray {
+        let team_c = team_c.as_slice();
+        let slots = slots.as_slice();
+        let mut pts: Vec<Vector2> = Vec::with_capacity(slots.len() * 8);
+        let mut cols: Vec<Color> = Vec::with_capacity(slots.len() * 8);
+        let mut cuts: Vec<i32> = Vec::new();
+        let mut canopy_at: Vec<Vector2> = Vec::new();
+        let mut canopy_r: Vec<f64> = Vec::new();
+        let mut canopy_c: Vec<Color> = Vec::new();
+        // (Godot's Transform2D * Vector2, in single precision, in its order)
+        let (a, b, o) = (xf.a, xf.b, xf.origin);
+        fn square(pts: &mut Vec<Vector2>, cols: &mut Vec<Color>, at: Vector2, w: f64, c: Color) {
+            let far = at + Vector2::new(w as f32, w as f32);
+            pts.extend_from_slice(&[at, Vector2::new(far.x, at.y), far, Vector2::new(at.x, far.y)]);
+            cols.extend_from_slice(&[c, c, c, c]);
+        }
+        TABLE.with_borrow(|t| {
+            for &slot in slots {
+                let m = &t.men[slot as usize];
+                if m.life == LIFE_HIDDEN || m.life == LIFE_DEAD {
+                    continue;
+                }
+                let Some(me) = m.me.as_ref() else {
+                    continue;
+                };
+                if !me.is_visible() {
+                    continue;
+                }
+                let mut rr = r;
+                let mut c = if m.selected {
+                    rr = r * 1.3;
+                    white
+                } else if m.team < 0 {
+                    neutral
+                } else {
+                    team_c.get(m.team as usize).copied().unwrap_or(neutral)
+                };
+                if m.life == LIFE_DOWNED {
+                    c.a = 0.55;
+                }
+                let sp = me.get_position();
+                let v = Vector2::new(
+                    ((sp.x as f64 + half) / metres * kx) as f32,
+                    ((sp.z as f64 + half) / metres * ky) as f32,
+                );
+                let p = Vector2::new(a.x * v.x + b.x * v.y, a.y * v.x + b.y * v.y) + o;
+                let e = rr + 0.9;
+                square(&mut pts, &mut cols, p - Vector2::new(e as f32, e as f32), rr * 2.0 + 1.8, edge);
+                square(&mut pts, &mut cols, p - Vector2::new(rr as f32, rr as f32), rr * 2.0, c);
+                if m.act_now == ACT_CHUTE && m.life == LIFE_ALIVE {
+                    cuts.push((pts.len() / 4) as i32);
+                    canopy_at.push(p + Vector2::new(0.0, (-rr * 0.6) as f32));
+                    canopy_r.push(rr * 2.6);
+                    canopy_c.push(c);
+                }
+            }
+        });
+        let mut out = VarArray::new();
+        out.push(&PackedVector2Array::from(pts.as_slice()).to_variant());
+        out.push(&PackedColorArray::from(cols.as_slice()).to_variant());
+        out.push(&PackedInt32Array::from(cuts.as_slice()).to_variant());
+        out.push(&PackedVector2Array::from(canopy_at.as_slice()).to_variant());
+        out.push(&PackedFloat64Array::from(canopy_r.as_slice()).to_variant());
+        out.push(&PackedColorArray::from(canopy_c.as_slice()).to_variant());
+        out
     }
 
     /// The men's part of the spatial hash and the sight search, built as
