@@ -10,7 +10,7 @@ extends MultiMeshInstance3D
 ## Sheets are ranked: from far off only the lowest ranks are drawn, wider
 ## (film_fire.gdshader works that out from how big the flame is on the screen).
 
-const MOST := 7
+const MOST := 10
 ## A fire's sheets by how much of the film's width each shows (`narrow` to
 ## `wide`), how far a tongue draws in to a point (`torn`, 0 to 1) and how tall
 ## it stands for its width (`tall`).
@@ -133,6 +133,8 @@ func creep(r: float, low: float, high: float, burn: ShaderMaterial, rises: Calla
 ## climbing one over another from its foot to its top.
 func _climb(ext: Vector3) -> void:
 	var across := maxf(minf(ext.x, ext.z), 0.3)
+	# (standing out as far as the leaves do, or they'd hide it)
+	_say(&"bulk", minf(across * 1.6, 2.2))
 	var span := clampf(1.2 + ext.y * 0.9 + across * 0.5, 1.4, 5.5)
 	var count := clampi(roundi(5.0 + ext.y * across * 2.0), 6, 14)
 	multimesh.instance_count = count
@@ -157,15 +159,18 @@ func _lay_out(ext: Vector3) -> void:
 	# (half as much fuel again behind the same front stands it higher, a lick
 	# out of a window only a little way up the wall)
 	var span := clampf(1.1 + 1.9 * sqrt(along * across), 1.3, 6.5)
-	var count := clampi(roundi(along * 2.0 / (span * 0.36)), 3, MOST)
+	var count := clampi(roundi(along * 2.0 / (span * 0.2)), 3, MOST)
 	multimesh.instance_count = count
 	for i: int in count:
 		var u := (float(i) + randf_range(0.2, 0.8)) / float(count) * 2.0 - 1.0
-		var at := Vector3(u * along * 0.85, -ext.y * 0.6, randf_range(-0.7, 0.7) * across)
+		# (out of the top of a hull, a car or a stack of crates: lit from its
+		# middle, most of the flame was hidden inside it)
+		var foot := -ext.y * 0.6 if ext.y < 0.4 else ext.y * randf_range(-0.1, 0.75)
+		var at := Vector3(u * along * 0.85, foot, randf_range(-0.7, 0.7) * across)
 		if ext.z > ext.x:
 			at = Vector3(at.z, at.y, at.x)
-		# (the middle of a fire burns highest)
-		var size := span * lerpf(1.0, 0.62, absf(u)) * randf_range(0.72, 1.15)
+		# (the middle of a fire burns highest, with low flames all about its foot)
+		var size := span * lerpf(1.0, 0.62, absf(u)) * (randf_range(0.8, 1.2) if i % 3 != 1 else randf_range(0.35, 0.6))
 		_sheet(i, at, size, BLAZE if i % 2 == 0 else TONGUE, _rank(i, count))
 	_filled(AABB(-ext - Vector3.ONE * span, ext * 2.0 + Vector3.ONE * span * 2.0))
 

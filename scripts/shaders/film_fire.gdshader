@@ -82,11 +82,12 @@ void vertex() {
 	v_window = COLOR.rg;
 	v_torn = COLOR.b;
 	vec3 right = INV_VIEW_MATRIX[0].xyz;
-	// (looked down on, it tips back a little, as a blast does)
-	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[1].xyz, 0.45));
+	// (looked down on, it tips back, more the steeper the view: flat on, all
+	// that showed of a hull's flames was a strip)
+	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[1].xyz, 0.45 + 0.25 * smoothstep(0.5, 0.95, INV_VIEW_MATRIX[2].y)));
 	vec2 at = vec2((UV.x - 0.5) * sign(INSTANCE_CUSTOM.z) * WIDE * COLOR.g, 1.0 - UV.y) * span;
 	at.y *= mix(0.55, 1.15, strength) * COLOR.a;
-	vec3 p = foot + right * at.x + up * (at.y - span * 0.05);
+	vec3 p = foot + right * at.x + up * (at.y - span * (line ? 0.05 : 0.13));
 	p += wind * 0.27 * at.y * at.y / max(span, 0.1);
 	// (the whole fire surges and sways together, slowly, as the air is drawn into it)
 	float sway = sin(TIME * 1.7 + foot.x * 0.6) + 0.6 * sin(TIME * 2.9 + foot.z * 0.8);
@@ -135,7 +136,8 @@ void fragment() {
 	reach -= v_torn * 0.75 * smoothstep(0.3, 1.0, height);
 	alpha *= 1.0 - smoothstep(reach - 0.35, reach, side);
 	alpha *= 1.0 - smoothstep(0.86, 0.98, side);
-	alpha *= smoothstep(0.02, 0.16, height + cool * 0.14);
+	// (its foot in tatters: a clean one looked cut out and stood on the steel)
+	alpha *= smoothstep(0.02, 0.24, height + cool * 0.34);
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(depth), 1.0);
 	alpha *= smoothstep(0.0, v_span * 0.1, VERTEX.z - scene.z / scene.w);
