@@ -22,6 +22,8 @@ const SIDE_W := 320.0
 const LEAST_W := 1360.0  # the page is laid out at least this wide
 const FADE := 0.22  # s, in from black
 const OUT := 0.16  # s to black as he leaves, and as long again to the battle
+const HELD := 1.5  # s, the longest the black waits for the battle to be ready
+const LAYER := 7  # over all that's on the glass on foot too (PilotHud)
 
 var hud: Hud
 var world: World
@@ -45,6 +47,8 @@ var _jump: Button
 var _walk: Button
 var _t := 0.0
 var _leaving := -1.0  # s since he left (under 0: he hasn't)
+var _held := 0.0  # s the black has waited
+var _going := false  # into a body of his own, not back to the map
 var _drew_battle := true
 
 
@@ -55,8 +59,11 @@ static func create(on: Hud) -> BarracksScreen:
 	b.world = on.world
 	b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b.hide()
-	b.z_index = 20  # (over what a mission's told and pointed out by: HudCoach)
-	on.add_child(b)
+	# (on a sheet of its own: nothing of the battle's shows over it or its black)
+	var sheet := CanvasLayer.new()
+	sheet.layer = LAYER
+	on.add_child(sheet)
+	sheet.add_child(b)
 	return b
 
 
@@ -136,6 +143,8 @@ func open(at: Vector3) -> void:
 	over = at
 	_t = 0.0
 	_leaving = -1.0
+	_held = 0.0
+	_going = false
 	modulate.a = 1.0
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_page.show()
@@ -173,6 +182,13 @@ func open_now() -> bool:
 
 func _leave(dt: float) -> void:
 	var was := _leaving
+	if was >= OUT and _held < HELD and not _ready_out_there():
+		_held += dt
+		world.soldier_view.hurry = true  # (under the black a long frame isn't seen)
+		return
+	world.soldier_view.hurry = false
+	if was >= OUT and was < OUT + 0.05 and OS.has_environment("FL_DEBUG_PILOT"):
+		print("BARRACKS black held %.2f s" % _held)
 	_leaving += minf(dt, 0.05)  # (the battle's first frame back can be a long one: not all of it black)
 	_stage.modulate.a = clampf(1.0 - _leaving / OUT, 0.0, 1.0)
 	_page.modulate.a = _stage.modulate.a
@@ -184,6 +200,23 @@ func _leave(dt: float) -> void:
 		modulate.a = clampf(2.0 - _leaving / OUT, 0.0, 1.0)
 		if modulate.a <= 0.0:
 			hide()
+
+
+## Is what he'll see as the black lifts all there: he in his own boots, and
+## each man near him the soldier he is, not the plain figure that stands in for
+## him from afar till his own is made (a few frames a man, and only in sight)?
+func _ready_out_there() -> bool:
+	if _going and world.pilot.cview.s == null:
+		return false
+	if _held < 0.05:
+		return false  # (they've not been looked at from there yet)
+	var eye := get_viewport().get_camera_3d()
+	if eye == null:
+		return true
+	for man: Soldier in world.soldiers:
+		if is_instance_valid(man) and man.model == null and man.visible and man.position.distance_squared_to(eye.global_position) < 3600.0 and eye.is_position_in_frustum(man.position + Vector3.UP):
+			return false
+	return true
 
 
 func _exit_tree() -> void:
@@ -267,6 +300,7 @@ func go_in(walking: bool) -> void:
 		order["from"] = by.eid
 	world.send_cmd(order)
 	close()
+	_going = true
 	if by != null:
 		Sfx.ui("door", -6.0)
 
