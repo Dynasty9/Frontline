@@ -93,6 +93,7 @@ func prewarm(at: Vector3) -> void:
 	var p := at + Vector3(0, -30.0, 0)
 	blasts.prewarm(p)
 	films.prewarm(p)
+	ash_fall.prewarm()
 	for cls: String in ["s", "m", "l"]:
 		var rig := _get_rig(cls)
 		rig.global_position = p

@@ -80,7 +80,9 @@ func _fire_flames(h: Node3D, ext: Vector3, smoke_kind: int, area: float, aabb: A
 		h.add_child(film)
 	else:
 		h.add_child(Vfx.part(_flame_puffs(ext, fuel, area, aabb)))
-	if ground:
+	# (spilt fuel has no grass to throw up: its flecks hung before a burning
+	# tank like scraps of paper)
+	if ground and not fuel:
 		h.add_child(Vfx.part(_grass_flecks(ext, aabb)))
 	else:
 		h.add_child(Vfx.part(_sparks(ext, area, aabb)))

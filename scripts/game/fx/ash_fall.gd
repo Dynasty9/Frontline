@@ -19,8 +19,8 @@ var vfx: Vfx
 var _wait := 0.0
 
 
-func _init(owner_: Vfx) -> void:
-	vfx = owner_
+func _init(effects: Vfx) -> void:
+	vfx = effects
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	var flake := QuadMesh.new()
@@ -61,6 +61,14 @@ func tick(dt: float) -> void:
 	if visible:
 		# (ahead of the eye rather than round it: what's behind isn't seen)
 		m.set_shader_parameter(&"middle", cam.global_position - cam.global_basis.z * 7.0)
+
+
+## Draws it for a moment with no ash in it, so that its shader is ready before
+## the first fire needs it.
+func prewarm() -> void:
+	if wanted():
+		_wait = 2.0
+		visible = true
 
 
 func _tell(m: ShaderMaterial, near: Array) -> void:
