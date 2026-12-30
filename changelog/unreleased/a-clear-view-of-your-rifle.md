@@ -2,6 +2,11 @@
 title = "A clear view of your rifle, and some weight to it"
 summary = "The dark band across the bottom of the screen is gone on foot, and the key hints step aside once you've found your feet. Your rifle now lags as you set off, swings as you sidestep, floats in a jump and sinks as you land."
 kind = "improved"
+
+[[videos]]
+file = "clear-view.webm"
+poster = "clear-view.jpg"
+caption = "A walk into a sprint, a jump, side-steps and aimed bursts, with nothing over the rifle."
 +++
 
 - **Nothing over your rifle.** Health and ammunition sit in soft corners of their own. The key hints leave after a quarter
