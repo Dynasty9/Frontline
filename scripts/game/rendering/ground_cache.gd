@@ -195,6 +195,7 @@ func setup(mat: ShaderMaterial, baker: String) -> void:
 		print("GROUND CACHE: WHY by ring on")
 	if OS.has_environment("FL_GC_WHY_READY"):
 		ground_mat.set_shader_parameter("ground_cache_why_ready", OS.get_environment("FL_GC_WHY_READY").to_int())
+		ground_mat.set_shader_parameter("ground_cache_why_reads", OS.has_environment("FL_GC_WHY_READS"))
 	# (measuring: FL_GROUND_CACHE_SHARP=texels, FL_GROUND_CACHE_TINT=1)
 	if OS.has_environment("FL_GROUND_CACHE_SHARP"):
 		ground_mat.set_shader_parameter("ground_cache_sharp", OS.get_environment("FL_GROUND_CACHE_SHARP").to_float())

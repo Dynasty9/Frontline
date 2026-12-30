@@ -73,6 +73,8 @@ uniform bool ground_cache_why_ring = false;
 // (measuring, FL_GC_WHY_READY=ring: that ring's ready map painted over its
 // window, white ready, black not; grey outside the window)
 uniform int ground_cache_why_ready = -1;
+// (FL_GC_WHY_READS=1 with it: the reads the ring test makes, see ground_cache_read)
+uniform bool ground_cache_why_reads = false;
 // (measuring, FL_GC_MAX_TAPS: the most taps along a slanted footprint)
 uniform float ground_cache_max_taps = 4.0;
 // (measuring, FL_GROUND_CACHE_WHY: every pixel the cache doesn't hold painted
@@ -134,7 +136,22 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		if (max(wo.x, wo.y) > wr.w) {
 			GROUND_CACHE_NOT(0.3, 0.3, 0.3)
 		}
-		float rv = textureLod(ground_cache_ready, vec3(p / (wr.z * ground_cache_size), float(ground_cache_why_ready)), 0.0).r;
+		float wspan = wr.z * ground_cache_size;
+		vec3 wuv = vec3(p / wspan, float(ground_cache_why_ready));
+		float rv = textureLod(ground_cache_ready, wuv, 0.0).r;
+		if (ground_cache_why_reads) {
+			// (R the footprint's corners' reads, G the tap ends', B the reach
+			// out along the footprint in parts of a tile, 1 a whole tile)
+			float wh = 2.0 * wr.z / wspan;
+			float wc = min(min(textureLod(ground_cache_ready, wuv + vec3(-wh, -wh, 0.0), 0.0).r, textureLod(ground_cache_ready, wuv + vec3(wh, wh, 0.0), 0.0).r),
+				min(textureLod(ground_cache_ready, wuv + vec3(wh, -wh, 0.0), 0.0).r, textureLod(ground_cache_ready, wuv + vec3(-wh, wh, 0.0), 0.0).r));
+			float wlx = length(fdx);
+			float wly = length(fdy);
+			vec2 walong = wlx > wly ? fdx : fdy;
+			vec3 wt = vec3(walong * 0.5 / wspan, 0.0);
+			float wtap = min(textureLod(ground_cache_ready, wuv + wt, 0.0).r, textureLod(ground_cache_ready, wuv - wt, 0.0).r);
+			GROUND_CACHE_NOT(wc, wtap, clamp(0.5 * max(wlx, wly) / (wr.z * float(ground_cache_size) / 8.0), 0.0, 1.0))
+		}
 		GROUND_CACHE_NOT(rv, rv, rv)
 	}
 	// (measuring, FL_GROUND_CACHE_WHY=ring: an unready pixel painted by the
