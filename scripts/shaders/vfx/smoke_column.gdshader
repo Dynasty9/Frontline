@@ -173,7 +173,7 @@ void fragment() {
 		float stride = r * v_steps.x;
 		if (!started) {
 			started = true;
-			t += stride * (jitter - 0.5) * 0.6;
+			t += stride * (jitter - 0.5) * 0.3;
 			p = eye + ray * t;
 		}
 		float far;
