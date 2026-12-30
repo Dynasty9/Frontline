@@ -60,7 +60,11 @@ var net_init := false:
 		net_init = value
 		if self is Soldier:
 			(self as Soldier).body.set_net_known(value)
-var selected := false
+var selected := false:
+	set(value):
+		selected = value
+		if self is Soldier:  # (the minimap reads a man's from his row)
+			(self as Soldier).body.selected = value
 var hit_by: Array = []  # (server) the last enemy to hurt it: [owner, team, unit, soldier eid] (see BattleStats)
 
 
