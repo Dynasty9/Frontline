@@ -36,6 +36,8 @@ var jet_flame_mat: ShaderMaterial  # (a cook-off's jet of burning propellant)
 var fuel_flame_mat: ShaderMaterial  # (a burning vehicle's or spilt fuel's: tips burning off into soot)
 var flash_mat: ShaderMaterial
 var spark_mat: ShaderMaterial
+var ember_mat: ShaderMaterial  # (burning flecks carried up out of a fire: FireViews)
+var ash_fall: AshFall
 var fleck_mat: ShaderMaterial  # (burning grass lifted off a grass fire: _grass_flecks)
 var tracer_mat: ShaderMaterial
 var wave_mat: ShaderMaterial
@@ -67,6 +69,8 @@ func _ready() -> void:
 	films = FilmedBlasts.new()
 	films.vfx = self
 	add_child(films)
+	ash_fall = AshFall.new(self)
+	add_child(ash_fall)
 	var col := GPUParticlesCollisionBox3D.new()
 	col.size = Vector3((MapDims.HALF + 132.0) * 2.0, 20, (MapDims.HALF + 132.0) * 2.0)
 	col.position = Vector3(0, -10.0, 0)
@@ -295,9 +299,10 @@ func _make_materials() -> void:
 	spray_mat.set_shader_parameter("noise_tex", noise_tex)
 	flash_mat = _shader_mat(FLASH_SHADER)
 	spark_mat = _shader_mat(SPARK_SHADER)
-	# (a dull orange glow, not a white-hot spark)
-	fleck_mat = spark_mat.duplicate()
-	fleck_mat.set_shader_parameter("hot", Color(1.0, 0.36, 0.08))
+	ember_mat = ShaderMaterial.new()
+	ember_mat.shader = load("res://scripts/shaders/vfx/ember.gdshader")
+	# (a stem of grass glows duller than a splinter of timber)
+	fleck_mat = ember_mat.duplicate()
 	fleck_mat.set_shader_parameter("intensity", 3.2)
 	tracer_mat = _shader_mat(TRACER_SHADER)
 	wave_mat = _shader_mat(WAVE_SHADER)
@@ -1276,6 +1281,7 @@ func _view_process(dt: float) -> void:
 	_rig_clock += dt
 	strike_plumes.tick(dt)
 	fire_views.tick(dt)
+	ash_fall.tick(dt)
 	if sinking.busy():
 		sinking.tick(dt)
 	craters.tick(dt)

@@ -30,6 +30,10 @@ func tick_burns(dt: float) -> void:
 	_tick_smoulders(dt)
 
 
+## How far off (m) the small embers over a fire are drawn: further, all of
+## them together don't fill a pixel. (Its brands, bigger and higher, carry on.)
+const EMBERS_SEEN := 140.0
+const BRANDS_SEEN := 320.0
 var burners: Array = []  # [node, target, t, life]
 
 
@@ -128,10 +132,10 @@ func _fire_brands(h: Node3D, ext: Vector3, area: float) -> void:
 	pm.turbulence_influence_min = 0.08
 	pm.turbulence_influence_max = 0.2
 	pm.scale_curve = vfx._curve([Vector2(0, 1.0), Vector2(0.6, 0.85), Vector2(1, 0.0)])
-	pm.color_ramp = vfx._ramp([0.0, 0.35, 0.75, 1.0], [Color(1, 1, 1, 1), Color(1, 0.65, 0.35, 0.9), Color(1, 0.35, 0.12, 0.6), Color(0.8, 0.2, 0.05, 0)])
+	pm.color_ramp = vfx._ramp([0.0, 0.35, 0.75, 1.0], [Color(1, 1, 1, 1), Color(1, 0.65, 0.35, 0.95), Color(1, 0.35, 0.12, 0.75), Color(0.8, 0.12, 0.05, 0)])
 	var bq := QuadMesh.new()
 	bq.size = Vector2(0.05, 0.09)
-	var br := vfx._sys(clampi(int(4 + area * 0.6), 4, 18), 6.5, pm, vfx.spark_mat, bq)
+	var br := vfx._sys(clampi(int(4 + area * 0.6), 4, 18), 6.5, pm, vfx.ember_mat, bq)
 	br.one_shot = false
 	br.explosiveness = 0.0
 	br.randomness = 0.8
@@ -139,6 +143,7 @@ func _fire_brands(h: Node3D, ext: Vector3, area: float) -> void:
 	br.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
 	br.position.y = ext.y
 	br.visibility_aabb = AABB(Vector3(-ext.x - 10.0, -ext.y - 4.0, -ext.z - 10.0), Vector3(ext.x * 2.0 + 70.0, ext.y + 30.0, ext.z * 2.0 + 70.0))
+	br.visibility_range_end = BRANDS_SEEN
 	br.name = "Brands"
 	h.add_child(Vfx.part(br))
 
@@ -265,16 +270,17 @@ func _sparks(ext: Vector3, area: float, aabb: AABB) -> GPUParticles3D:
 	pm.turbulence_influence_min = 0.06
 	pm.turbulence_influence_max = 0.16
 	pm.scale_curve = vfx._curve([Vector2(0, 1.0), Vector2(0.7, 0.8), Vector2(1, 0.0)])
-	pm.color_ramp = vfx._ramp([0.0, 0.5, 1.0], [Color(1, 1, 1, 1), Color(1, 0.7, 0.4, 0.9), Color(1, 0.5, 0.2, 0)])
+	pm.color_ramp = vfx._ramp([0.0, 0.35, 0.75, 1.0], [Color(1, 1, 1, 1), Color(1, 0.7, 0.4, 1), Color(1, 0.3, 0.2, 0.8), Color(1, 0.08, 0.1, 0)])
 	var emq := QuadMesh.new()
-	emq.size = Vector2(0.035, 0.13)
-	var em := vfx._sys(clampi(int(6 + area * 1.4), 6, 32), 2.4, pm, vfx.spark_mat, emq)
+	emq.size = Vector2(0.03, 0.06)
+	var em := vfx._sys(clampi(int(10 + area * 2.6), 10, 56), 2.8, pm, vfx.ember_mat, emq)
 	em.one_shot = false
 	em.explosiveness = 0.0
 	em.randomness = 0.7
 	em.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	em.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
 	em.visibility_aabb = aabb
+	em.visibility_range_end = EMBERS_SEEN
 	em.name = "Embers"
 	return em
 
@@ -313,6 +319,7 @@ func _grass_flecks(ext: Vector3, aabb: AABB) -> GPUParticles3D:
 	fl.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY  # (facing the camera: SPARK_SHADER has no billboard of its own)
 	fl.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
 	fl.visibility_aabb = aabb
+	fl.visibility_range_end = EMBERS_SEEN
 	fl.name = "Embers"
 	return fl
 
@@ -398,7 +405,7 @@ func firebrand(from: Vector3, to: Vector3) -> void:
 	pm.color_ramp = vfx._ramp([0.0, 0.4, 1.0], [Color(1, 1, 1, 1), Color(1, 0.6, 0.3, 0.8), Color(1, 0.4, 0.15, 0)])
 	var q := QuadMesh.new()
 	q.size = Vector2(0.05, 0.12)
-	var trail := vfx._sys(14, 0.55, pm, vfx.spark_mat, q)
+	var trail := vfx._sys(14, 0.55, pm, vfx.ember_mat, q)
 	trail.one_shot = false
 	trail.explosiveness = 0.0
 	trail.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
