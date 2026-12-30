@@ -193,7 +193,8 @@ func show_rifle(side: int, kit: PackedInt32Array) -> void:
 	var through: Dictionary = (ViewmodelRifle.AKM_SIGHTS if key == "ak" else ViewmodelRifle.M4_SIGHTS)[Loadout.pick_id(key, kit, "sight")]
 	# (where he looks through it, not the middle of it: a side mount reaches down
 	# the receiver, and iron sights are a forearm apart)
-	_points["sight"] = Vector3(0.0, float(through.eye) - 0.004, through.at)
+	var along: float = (_points.sight as Vector3).z if through.has("optic") and _points.has("sight") else float(through.at)
+	_points["sight"] = Vector3(0.0, float(through.eye) - 0.004, along)
 	if through.has("glass"):
 		ViewmodelRifle.glass(rifle, Vector3(0.0, through.eye, through.at), (through.glass as Vector2) * 2.04, through.get("round", false))
 	_lit_as(rifle, ARMS)
@@ -422,16 +423,10 @@ func _carton(at: Vector3, turn: float) -> void:
 	for x: float in [-0.0653, 0.0653]:
 		_box(Vector3(0.0005, 0.022, 0.020), tape, Vector3(x, 0.049, 0.0), Vector3.ZERO, box, 0.0)
 	_box(Vector3(0.088, 0.036, 0.0005), _made_of("", Color(0.66, 0.62, 0.52), 1.0, 0.0, 0.9), Vector3(-0.004, 0.030, 0.0428), Vector3.ZERO, box, 0.0)
-	var told := Label3D.new()
-	told.text = "CARTRIDGES\nBALL   30 RDS"
-	told.font = UiKit.cond(700, 1)
-	told.font_size = 48
-	told.pixel_size = 0.00021
-	told.outline_size = 0
-	told.modulate = Color(0.08, 0.08, 0.07)
-	told.shaded = true
-	told.position = Vector3(-0.004, 0.030, 0.0434)
-	box.add_child(told)
+	# (its print, too small to read: a heading and two lines)
+	var ink := _made_of("", Color(0.10, 0.10, 0.09), 1.0, 0.0, 0.9)
+	for line: Array in [[0.040, 0.0060, 0.060], [0.029, 0.0032, 0.072], [0.021, 0.0032, 0.046]]:
+		_box(Vector3(line[2], line[1], 0.0003), ink, Vector3(-0.004 + (float(line[2]) - 0.076) * 0.5, line[0], 0.0432), Vector3.ZERO, box, 0.0)
 
 
 ## A steel ammunition box.

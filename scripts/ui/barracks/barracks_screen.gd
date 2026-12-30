@@ -23,6 +23,7 @@ const LEAST_W := 1360.0  # the page is laid out at least this wide
 const FADE := 0.22  # s, in from black
 const OUT := 0.16  # s to black as he leaves, and as long again to the battle
 const HELD := 1.5  # s, the longest the black waits for the battle to be ready
+const WARM_FRAMES := 4  # drawn ahead, behind the loading screen
 const LAYER := 7  # over all that's on the glass on foot too (PilotHud)
 
 var hud: Hud
@@ -83,7 +84,6 @@ func _ready() -> void:
 	_view = SubViewport.new()
 	_view.own_world_3d = true
 	_view.gui_disable_input = true
-	_view.msaa_3d = Viewport.MSAA_4X
 	_view.mesh_lod_threshold = 0.5
 	_view.positional_shadow_atlas_size = 4096
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -135,11 +135,54 @@ func _bare_button(s: Vector2) -> Button:
 	return b
 
 
-## Into the barracks: he'll come down over `at` if he jumps.
-func open(at: Vector3) -> void:
-	team = maxi(world.local_team, 0)
+## The room built and drawn a few frames where nobody sees it, behind a
+## battle's loading screen (World._view_warm_up): drawn first as he opened it,
+## a Mac stopped for twenty seconds to compile what it's drawn with.
+func prepare() -> void:
+	_furnish(maxi(world.local_team, 0))
+	_stage.stretch = false  # (it sizes the picture to the screen: this one's nobody's to see)
+	_view.size = Vector2i(480, 270)
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var from := Engine.get_frames_drawn()
+	while Engine.get_frames_drawn() - from < WARM_FRAMES:
+		await get_tree().process_frame
+		if not is_inside_tree() or visible:
+			return
+	_rest()
+
+
+## The room, with his rifle and himself in it as he last left them.
+func _furnish(side: int) -> void:
+	team = side
 	rifle = Loadout.rifle_of(team)
 	kit = Loadout.saved(team)
+	if room == null:
+		room = BarracksRoom.new()
+		room.world = world
+		_view.add_child(room)
+	_stage.stretch = true
+	room.process_mode = Node.PROCESS_MODE_INHERIT
+	room.camera.make_current()
+	room.show_rifle(team, kit)
+	room.show_man(team, kit)
+	# (smoothed as the battle is: another way would be every shader over again.
+	# It's drawn larger than it's shown instead, small as the room is)
+	var battle := get_viewport()
+	_view.msaa_3d = battle.msaa_3d
+	_view.use_taa = battle.use_taa
+	_view.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
+	_view.scaling_3d_scale = clampf(1800.0 / maxf(battle.get_visible_rect().size.y, 1.0), 1.0, 1.5) if battle.msaa_3d == Viewport.MSAA_DISABLED else 1.0
+
+
+## Neither drawn nor moving, till he's next in it.
+func _rest() -> void:
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	room.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## Into the barracks: he'll come down over `at` if he jumps.
+func open(at: Vector3) -> void:
+	_furnish(maxi(world.local_team, 0))
 	over = at
 	_t = 0.0
 	_leaving = -1.0
@@ -148,13 +191,6 @@ func open(at: Vector3) -> void:
 	modulate.a = 1.0
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_page.show()
-	if room == null:
-		room = BarracksRoom.new()
-		room.world = world
-		_view.add_child(room)
-	room.camera.make_current()
-	room.show_rifle(team, kit)
-	room.show_man(team, kit)
 	_shown_bars.clear()
 	show()
 	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
@@ -194,7 +230,7 @@ func _leave(dt: float) -> void:
 	_page.modulate.a = _stage.modulate.a
 	if was < OUT and _leaving >= OUT:
 		_page.hide()
-		_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_rest()
 		get_viewport().disable_3d = not _drew_battle
 	elif _leaving >= OUT:
 		modulate.a = clampf(2.0 - _leaving / OUT, 0.0, 1.0)

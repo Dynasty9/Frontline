@@ -812,6 +812,13 @@ func open_barracks(at: Vector3) -> void:
 	barracks.open(at)
 
 
+## The barracks made ready while the battle loads (World._view_warm_up).
+func warm_barracks() -> void:
+	if barracks == null and world.local_team >= 0:
+		barracks = BarracksScreen.create(self)
+		await barracks.prepare()
+
+
 ## The doctrine tree, open or shut (observers have none of their own).
 func toggle_doctrine() -> void:
 	if doctrine.visible:
