@@ -518,17 +518,29 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 	if grille:
 		smoke = maxf(fire, smoke)
 		Mats.set_inst(s, &"grille_heat", fire)
-		# (a hull that is only hurt leaks a haze: a burning one's dense young
-		# billows, one at a time, were balls of grey wool sat on its deck)
-		var frames: Vector2 = Vfx.SMOKE_LOOKS[Vfx.SMOKE_FUEL].frames
-		Vfx.baked(s, frames.x if fire > 0.0 else 36.0, frames.y if fire > 0.0 else 60.0, 1.0 if fire > 0.0 else 0.45)
 	_burn_flames(h, f, e, fire, fx, grille)
 	_burn_brands(h, fire, fx)
 	_burn_smoke(h, s, fire, smoke, fx)
+	if grille and not Vfx.gl:
+		_leak(s, fire > 0.0, smoke)
 	_burn_sound(h, fire)
 	h.set_meta("fire", fire)
 	_smoke_glow(h, fire)
 	_show_while_burning(h, f, e, s)
+
+
+## An engine deck's smoke. A hull that is only hurt leaks a thin haze, drawn from
+## the dust's soft wisps: a burning one's dense billows, few and far between
+## behind a tank on the move, were a string of grey balls.
+func _leak(s: GeometryInstance3D, alight: bool, smoke: float) -> void:
+	if alight:
+		var frames: Vector2 = Vfx.SMOKE_LOOKS[Vfx.SMOKE_FUEL].frames
+		s.material_override = vfx.flare_smoke_mat
+		Mats.set_inst(s, &"frame_start", frames.x)
+		Mats.set_inst(s, &"frame_end", frames.y)
+	else:
+		s.material_override = vfx.dust_smoke_mat
+		Vfx.baked(s, Vfx.DUST_F0 + 12.0, Vfx.DUST_F1 + 8.0, 0.2 + 0.35 * smoke)
 
 
 ## A burning thing's flames and embers, as strong as its fire.

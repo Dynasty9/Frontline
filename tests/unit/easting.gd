@@ -135,3 +135,17 @@ func test_an_abrams_gun_holds_its_line_as_the_hull_rocks() -> void:
 				var ring := Basis.from_euler(tilt) * Basis(Vector3.UP, yaw)
 				var gun := -(ring * Basis(Vector3.RIGHT, Vehicle.held_pitch(ring, level))).z
 				near(asin(gun.y), level, 0.001, "hull at %s, turret at %.1f" % [tilt, yaw])
+
+
+func test_a_hurt_tank_leaks_haze_and_a_burning_one_pours_smoke() -> void:
+	var vfx := Vfx.new()
+	add_child(vfx)
+	var deck := vfx.fire_views.make_burner(0.7, true)
+	add_child(deck)
+	var smoke := deck.get_node("Smoke") as GeometryInstance3D
+	vfx.fire_views.set_burning(deck, 0.0, 0.6)
+	check(smoke.material_override == vfx.dust_smoke_mat and float(Mats.get_inst(smoke, &"smoke_density")) < 0.5, "hurt: thin, soft wisps")
+	vfx.fire_views.set_burning(deck, 0.8, 1.0)
+	check(smoke.material_override == vfx.flare_smoke_mat and float(Mats.get_inst(smoke, &"smoke_density")) > 0.9, "alight: thick billows")
+	vfx.free()
+	deck.free()
