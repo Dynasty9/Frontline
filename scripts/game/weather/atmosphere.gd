@@ -1329,6 +1329,15 @@ func apply_settings() -> void:
 		world.cam.cam.fov = clampf(float(s.get_v("fov")), 35.0, 75.0)
 		world.cam.edge_pan = bool(s.get_v("edge_pan"))
 	env.ssil_enabled = s.get_v("ssil")
+	if OS.has_environment("FL_SSAO"):
+		# (measuring: intensity, radius, power and share on direct light, to
+		# match a look with fewer passes)
+		var o := OS.get_environment("FL_SSAO").split_floats(",")
+		if o.size() == 4:
+			env.ssao_intensity = o[0]
+			env.ssao_radius = o[1]
+			env.ssao_power = o[2]
+			env.ssao_light_affect = o[3]
 	env.sdfgi_enabled = s.get_v("gi")
 	env.volumetric_fog_enabled = s.get_v("vol_fog")
 	env.glow_enabled = s.get_v("glow")
