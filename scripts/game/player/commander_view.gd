@@ -540,6 +540,8 @@ func _feel(dt: float) -> void:
 	spread = lerpf(spread, Gunplay.cone(post, _ads_t, stride + sprint, s.act == Soldier.Act.VAULT, _bloom, float(w.get("hip", 1.0))), 1.0 - exp(-dt * 22.0))
 	if hands:
 		_reload = reload_after(_reload, float(t.reload), dt / maxf(float(w.get("reload", 2.0)), 0.1))
+		if not hands.dressed and s.model != null and s.model.skinned != null:
+			hands.dress(s.model.skinned)
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
 		# a grenade in his hand: the rifle dropped out of the way till it's gone
 		var throwing := s.act == Soldier.Act.THROW

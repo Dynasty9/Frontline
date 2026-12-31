@@ -224,6 +224,27 @@ func _into_picture(points: Array[Vector3], xf: Transform3D, fov: float, aspect: 
 	return most
 
 
+## His character is built over some frames as he drops in: his sleeves take its
+## camouflage once it's there.
+func test_his_sleeves_are_his_uniforms() -> void:
+	var h := CommanderHands.make(1, "ak")
+	if h.support == null:
+		h.free()
+		return  # (no gloves in this build)
+	# (his hands are up before his character is built, and take its print after)
+	check(not h.dressed, "no uniform to go by yet")
+	var before := h.support.sleeve.material_override
+	check(before is ShaderMaterial, "his side's print till then")
+	var worn := SkinnedRifleman.new()
+	worn.camo_pattern = "tiger"
+	h.dress(worn)
+	check(h.dressed, "his own uniform's now")
+	eq((h.support.sleeve.material_override as ShaderMaterial).get_shader_parameter("camo_style"), Camo.TIGER, "in the same print")
+	eq(h.trigger_arm.sleeve.material_override, h.support.sleeve.material_override, "on both arms")
+	worn.free()
+	h.free()
+
+
 ## His soldier says how far through the change he is ten times a second; his
 ## hands move every frame, never back, and stay with him.
 func test_the_magazine_change_runs_smoothly() -> void:

@@ -54,6 +54,7 @@ var flash: MeshInstance3D
 var light: OmniLight3D
 var trigger_arm: FirstPersonArms  # the arm on the grip (null on the simple rifle)
 var support: FirstPersonArms  # the arm on the handguard, that changes the magazine (null on the simple rifle)
+var dressed := false  # his sleeves are his own uniform's, not just his side's
 var magazine: Node3D  # and the magazine it changes
 var bolt: Node3D  # the bolt behind the port and the trigger, on a rifle that has them to move
 var trigger: Node3D
@@ -187,6 +188,7 @@ func _build(team: int, look: SkinnedRifleman, modelled: bool) -> void:
 
 ## His own arms, their hands closed on the grip and the handguard.
 func _real_arms(team: int, look: SkinnedRifleman) -> void:
+	dressed = look != null
 	var gloves := "tactical" if team == 0 else "work"
 	trigger_arm = FirstPersonArms.make(gloves, false, look)
 	support = FirstPersonArms.make(gloves, true, look)
@@ -199,6 +201,15 @@ func _real_arms(team: int, look: SkinnedRifleman) -> void:
 	_on_magazine = FirstPersonArms.hold(rifle + " magazine")
 	trigger_arm.take(_ready_grip)
 	support.take(holds)
+
+
+## Prints his sleeves like his own uniform. His character is built over some
+## frames as he drops in, and may only be there after his hands are.
+func dress(look: SkinnedRifleman) -> void:
+	dressed = true
+	for arm: FirstPersonArms in [trigger_arm, support]:
+		if arm != null:
+			arm.dress(look)
 
 
 ## What he hung on it in the barracks, on the modelled rifle `rifle`: the sight

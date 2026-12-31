@@ -61,6 +61,7 @@ static var _leather: Dictionary[String, StandardMaterial3D] = {}
 var left := false
 var skeleton: Skeleton3D
 var sleeve: MeshInstance3D
+var _kind := ""  # of glove
 var _bends: Array[Vector3] = []  # the line each joint of the first finger closes about
 
 
@@ -133,15 +134,21 @@ static func make(kind: String, is_left: bool, look: SkinnedRifleman = null) -> F
 	arm.sleeve = MeshInstance3D.new()
 	arm.sleeve.name = "Sleeve"
 	arm.sleeve.mesh = _keep(FOLDER % ("sleeve_%s.res" % side))
-	arm.sleeve.material_override = _cloth(kind, look)
-	if look != null and not Mats.per_material:
-		arm.sleeve.set_instance_shader_parameter(&"camo_seed", look.camo_seed)
+	arm._kind = kind
+	arm.dress(look)
 	arm.add_child(arm.sleeve)
 	for mi: MeshInstance3D in [glove, arm.sleeve]:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# (bent fingers reach out of the box the open hand was measured in)
 		mi.extra_cull_margin = 0.2
 	return arm
+
+
+## Prints his sleeve like the uniform `look` wears (his side's own, if null).
+func dress(look: SkinnedRifleman) -> void:
+	sleeve.material_override = _cloth(_kind, look)
+	if look != null and not Mats.per_material:
+		sleeve.set_instance_shader_parameter(&"camo_seed", look.camo_seed)
 
 
 ## How a hand holds `what`: "m4 grip", "akm magazine", "bar", ...
