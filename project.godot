@@ -77,6 +77,10 @@ textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
+map_dims={
+"type": "vec4",
+"value": Vector4(512, 1024, 512, 1024)
+}
 probe_atlas={
 "type": "sampler2D",
 "value": ""

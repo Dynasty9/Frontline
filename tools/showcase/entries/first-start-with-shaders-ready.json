@@ -1,6 +1,6 @@
 {
   "entry": "changelog/unreleased/first-start-with-shaders-ready.md",
-  "summary": "Before a release is exported, five short battles are played undrawn and one material is saved for each different shader they use (tools/shader_book.py, scripts/test/shader_book.gd), so Godot's shader baker compiles the shaders the game makes in code as well as the engine's own. The light probes' and grass light's shader globals are declared in project.godot, as the baker needs.",
+  "summary": "Before a release is exported, five short battles are played undrawn and one material is saved for each different shader they use (tools/shader_book.py, scripts/test/shader_book.gd), so Godot's shader baker compiles the shaders the game makes in code as well as the engine's own. The light probes' and grass light's shader globals are declared in project.godot, as the baker needs. Shaders read the map's size from a shader global (MapDims, map_dims) instead of having it in their text, so one compiled copy serves every map.",
   "medium": "text",
   "stage": "text",
   "rationale": "A loading change with nothing new to see. Counted with --verbose on the software Vulkan renderer with an empty shader cache, on a 1024 m map with seed 3, at about the same point of the load (both runs then ran out of memory): 188 shader cache misses with today's export, 29 with the battles' shaders baked in. Time saved on a real graphics card isn't measured yet.",

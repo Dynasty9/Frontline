@@ -3,8 +3,8 @@
 
 Godot's shader baker compiles the shaders of materials saved as files, and the
 game makes most of its own in code. So before an export this plays a few short
-battles without drawing them, which between them cover the map sizes, the
-countries and the weather, and saves one material for each different shader
+battles without drawing them, which between them cover the
+countries, the weather and the map sizes, and saves one material for each different shader
 (scripts/test/shader_book.gd). Import the project again afterwards.
 
     python3 tools/shader_book.py [--godot PATH] [--jobs N]
@@ -20,7 +20,6 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BOOK = ROOT / "assets" / "shader_book"
-# (map size and country are part of some shaders' text)
 BATTLES = [
     ["--map-size=1024", "--seed=3", "--biome=valley", "--mood=day"],
     ["--map-size=2048", "--seed=3", "--biome=marsh", "--mood=rain"],
