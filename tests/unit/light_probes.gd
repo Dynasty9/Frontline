@@ -68,6 +68,10 @@ func _check_shaders() -> void:
 		assert(vgrass.find("probe_v_k = probe_vk.x;") < vgrass.find("void fragment()"), "in vertex()")
 		var fern := CloudShadow.shader(Woodland.SHADER, CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX, on)
 		assert(fern.contains("AO *= probe_v_k;"), "the wood's undergrowth reads them too")
+		# (packed: a whole plant's light, read where it stands, never blended corner by corner)
+		var packed := CloudShadow.shader("#define WOOD_PACKED\n#define PROBE_V_LOCAL\n" + Woodland.SHADER, CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX | CloudShadow.PROBES_MAP, on)
+		assert(not packed.contains("varying float probe_v_k;"), "the packed undergrowth hands the light on itself")
+		assert(packed.find("textureLod(grass_light_a") < packed.find("wood_a = uvec4("), "worked out before it's packed")
 		assert(not vgrass.contains("__LOCAL__") and not s.contains("__LOCAL__"), "every placeholder filled in")
 	var px := LightProbes.PIXEL
 	# reflections shut in with the sky: the probes' bent normal handed to Godot's own
