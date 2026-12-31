@@ -91,6 +91,7 @@ static func shadow_proxy_of(am: ArrayMesh) -> MeshInstance3D:
 	mi.name = &"ShadowProxy"
 	mi.mesh = am
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED  # (what it stands in for is there already)
 	mi.lod_bias = SHADOW_LOD_BIAS
 	mi.set_meta(&"shadow_proxy", true)
 	return mi
@@ -122,6 +123,7 @@ static func cast_copies_through_proxy(mmi: MultiMeshInstance3D) -> MultiMeshInst
 	proxy.name = &"ShadowProxy"
 	proxy.multimesh = mmi.multimesh
 	proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	proxy.gi_mode = GeometryInstance3D.GI_MODE_DISABLED  # (what it stands in for is there already)
 	proxy.lod_bias = SHADOW_LOD_BIAS
 	proxy.set_meta(&"shadow_proxy", true)
 	mmi.set_meta(&"shadow", mmi.cast_shadow)
