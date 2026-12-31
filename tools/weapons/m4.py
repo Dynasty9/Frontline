@@ -4,7 +4,7 @@ holographic sight, a polymer magazine and the short stock run in.
     python tools/weapons/m4.py OUT_DIR [--size 4096] [--samples 8] [--no-bake]
 
 Its measures are the real rifle's; the origin is the knuckle of the trigger hand on the
-grip, the bore `B` above it, as FirstPersonArms has the character hold his carbine.
+grip, the bore `B` above it, where FirstPersonArms closes his hand on it.
 """
 
 import math

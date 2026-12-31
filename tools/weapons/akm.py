@@ -95,7 +95,8 @@ def receiver():
             f, y = -0.0170 - 0.0016 * i, low - 0.0260 - 0.0037 * i
             box("check", (s * 0.0143, f, y), (0.0010, 0.0215, 0.0019), "bakelite", bevel=0.0004, turn=(18, 0, 0))
     # the bolt carrier under the cover, its handle out through the slot, sent back by each round
-    turned("carrier", [(-0.0100, 0), (-0.0100, 0.0128), (-0.0080, 0.0138), (0.1430, 0.0138), (0.1450, 0.0126), (0.1450, 0)], "bolt", part="bolt", y=B + 0.0060, sides=32)
+    # (short enough to stay under it, drawn right back)
+    turned("carrier", [(0.0120, 0), (0.0120, 0.0128), (0.0140, 0.0138), (0.1430, 0.0138), (0.1450, 0.0126), (0.1450, 0)], "bolt", part="bolt", y=B + 0.0060, sides=32)
     side("handle_root", [(0.1180, B - 0.0010), (0.1360, B - 0.0010), (0.1360, B + 0.0110), (0.1180, B + 0.0110)], 0.0110, "bolt", part="bolt", x=0.0165, bevel=0.0018, steps=3)
     h = turned("handle", [(0.0200, 0.0040), (0.0240, 0.0044), (0.0330, 0.0058), (0.0385, 0.0060), (0.0405, 0.0048), (0.0410, 0)], "bolt", part="bolt", x=0.1270, y=B + 0.0050, sides=24, along="x")
     h.data.transform(Matrix.Translation((0.0165, 0.127, B + 0.005)) @ Matrix.Rotation(math.radians(-14), 4, "Z") @ Matrix.Rotation(math.radians(-10), 4, "Y") @ Matrix.Translation((-0.0165, -0.127, -B - 0.005)))
