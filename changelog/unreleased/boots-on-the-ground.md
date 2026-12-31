@@ -1,0 +1,15 @@
++++
+title = "Boots on the ground"
+summary = "Drop in with your own hands on the parachute's toggles, then bring your weapon up and charge it as you land."
+kind = "new"
+
+[[videos]]
+file = "landing.webm"
+poster = "landing.jpg"
+caption = "The canopy cracks open, a steered descent, and the M4's charging handle hauled back on the ground."
++++
+
+- **Steer with your hands.** Push left and your left fist hauls its toggle down. Both come down as the ground comes up.
+- **It opens with a crack.** The canopy fills over you and pulls you up by the shoulders.
+- **Every weapon its own way.** The M4 by its charging handle, the AKM by its bolt, the shotgun by its pump.
+- **It never costs you a shot.** You do it while you get out of your harness. Fire, aim or run and it stops at once.

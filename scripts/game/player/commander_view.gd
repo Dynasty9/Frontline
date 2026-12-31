@@ -97,6 +97,7 @@ var _was_slide := false
 var _was_throw := false
 var frag := HandGrenade.new()  # the grenade in his hand, as this computer reckons it
 var grenade_hands: GrenadeHands  # his hands on it (null in the browser's build)
+var chute_hands: ChuteHands  # and on his canopy's toggles, on the way down (null once he's landed)
 var _was_over := false
 var _raised := 0  # whose weapon has come up for the first time (his eid): once for each man
 var _frag_doubt := 0.0  # how long the host has said there's none (s)
@@ -162,6 +163,13 @@ func enter(soldier: Soldier) -> void:
 		grenade_hands = GrenadeHands.make(s.team, worn)
 		grenade_hands.sounded.connect(Sfx.own_works)
 		cam.add_child(grenade_hands)
+	if FirstPersonArms.has() and (CommanderBody.in_air(s) or not s.srv):
+		# (another computer hears that he's in the air a moment after it hears of him)
+		chute_hands = ChuteHands.make(s.team, worn)
+		chute_hands.opened.connect(_canopy_fills)
+		if world.ground_y(s.position) + JUST_OUT > s.position.y:
+			chute_hands.age = 9.0  # (taken over on the way down: it's open already)
+		cam.add_child(chute_hands)
 	hands = _side_hands if pistol_out else _long_hands
 	# (held somewhere from the first frame: he brings it up as he steps out)
 	hands.lowered = 1.0
@@ -193,6 +201,9 @@ func leave() -> void:
 	if grenade_hands:
 		grenade_hands.queue_free()
 		grenade_hands = null
+	if chute_hands:
+		chute_hands.queue_free()
+		chute_hands = null
 	if hands:
 		_long_hands.queue_free()
 		_side_hands.queue_free()
@@ -692,11 +703,39 @@ func _feel(dt: float) -> void:
 		hands.empty = _mag == 0 if float(t.reload) >= 1.0 and same and _mag_told >= 0 else hands.empty
 		hands.weigh(dt, Basis(Vector3.UP, c.aim_yaw).inverse() * going)
 		hands.pose(dt, ads, sprint, _reload, step, stride, _turn)
+	_come_down(dt)
 	if grenade_hands != null:
 		if not grenade_hands.dressed and s.model != null and s.model.skinned != null:
 			grenade_hands.dress(s.model.skinned)
 		grenade_hands.pose(dt, frag, step, stride, _turn)
 		grenade_hands.visible = grenade_hands.visible and view_name() == EYES
+
+
+const JUST_OUT := 66.0  # higher than this he's just left the aircraft (m)
+
+
+## His hands on the toggles, as long as he's under his canopy.
+func _come_down(dt: float) -> void:
+	if chute_hands == null:
+		return
+	if not CommanderBody.in_air(s):
+		if chute_hands.age > 1.0:
+			chute_hands.queue_free()
+			chute_hands = null
+		else:
+			chute_hands.visible = false
+		return
+	if not chute_hands.dressed and s.model != null and s.model.skinned != null:
+		chute_hands.dress(s.model.skinned)
+	chute_hands.pose(dt, pilot.controls.strafe, -pilot.controls.throttle, drawn().y - world.ground_y(drawn()))
+	chute_hands.visible = chute_hands.visible and view_name() == EYES
+
+
+## It has filled over him: a crack of cloth, and he's hauled up by his shoulders.
+func _canopy_fills() -> void:
+	Sfx.own_works("own_canopy")
+	if Settings.get_v("shake") and view_name() == EYES:
+		_punch += Vector3(-0.11, 0.02, 0.045)
 
 
 ## The grenade in his hand this frame, begun here as the key goes down and not a

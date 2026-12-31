@@ -2067,15 +2067,25 @@ func _view_warm_up() -> void:
 		# Built and freed in one frame, he never drew, and on a Mac's first
 		# start the first men to walk up froze the battle for three to eight
 		# seconds.
+		var under: ChuteHands = null
 		if cam and cam.cam:
 			var eye := cam.cam.global_transform
 			warm.global_position = eye.origin - eye.basis.z * 4.0 - Vector3(0, 1.0, 0)
+			if FirstPersonArms.has():
+				# (and the straps and lines a player's own hands hold on the way down)
+				under = ChuteHands.make(0)
+				cam.cam.add_child(under)
+				under.scale = Vector3.ONE
+				under.age = ChuteHands.OPENS + ChuteHands.REACH
+				under.pose(0.0, 0.0, 0.0, 50.0)
 		var f0 := Engine.get_frames_drawn()
 		while is_instance_valid(warm) and Engine.get_frames_drawn() - f0 < WARM_DRAWN_FRAMES:
 			if not await _warm_frame():
 				break
 		if is_instance_valid(warm):
 			warm.queue_free()
+		if is_instance_valid(under):
+			under.queue_free()
 		if hud != null and not settings.get("replay", false) and ViewmodelRifle.has("m4"):
 			var room_started := Time.get_ticks_usec()
 			await hud.warm_barracks()

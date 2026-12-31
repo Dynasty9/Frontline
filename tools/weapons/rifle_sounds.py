@@ -59,6 +59,9 @@ def main() -> None:
     blow = np.sin(2 * np.pi * (62 * t + 70 * 0.016 * (1 - np.exp(-t / 0.016)))) * np.exp(-t / 0.035)
     write("own_butt", lay(0.34, (blow, 0, 1.0), (low(land, 1100), 0, 0.8), (slowed(clack, 0.7), 0, 0.3), (rush(0.16, 300, 2200), 0.01, 0.25)), 0.9)
     write("own_plant", lay(0.4, (rush(0.14, 300, 2400), 0, 0.35), (low(land, 2200), 0.11, 1.0), (scrape(0.12, 0.8), 0.16, 0.12)), 0.55)
+    # his canopy filling: the silk running out of the pack, the crack as it snaps full, and it shivering after
+    shiver = rush(0.5, 200, 1400) * (0.6 + 0.4 * np.sin(2 * np.pi * 17 * np.arange(int(0.5 * RATE)) / RATE))
+    write("own_canopy", lay(1.0, (rush(0.3, 500, 4500), 0, 0.5), (low(slowed(read("land"), 0.55), 1600), 0.2, 1.0), (blow, 0.2, 0.7), (rush(0.12, 400, 5000), 0.19, 0.8), (shiver, 0.32, 0.35)), 0.85)
 
 
 def rush(seconds: float, lowest: float, highest: float) -> np.ndarray:

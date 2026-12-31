@@ -240,6 +240,40 @@ func _into_picture(points: Array[Vector3], xf: Transform3D, fov: float, aspect: 
 	return most
 
 
+## On his canopy's toggles: his hands go up as it opens, the one he pushes to
+## comes down, both do as the ground comes up, and no sleeve ends in the picture.
+func test_his_hands_on_the_toggles() -> void:
+	if not FirstPersonArms.has():
+		return
+	var h := ChuteHands.make(0)
+	add_child(h)
+	var opened: Array[bool] = []
+	h.opened.connect(func() -> void: opened.append(true))
+	for i in 30:
+		h.pose(1.0 / 60.0, 0.0, 0.0, 70.0)
+	check(not h.visible, "falling free: nothing to hold yet")
+	var hand := func(i: int) -> Vector3: return h._grips[i].position
+	for turn: Array in [["hands up", 0.0, 60.0], ["to his right", 1.0, 50.0], ["to his left", -1.0, 40.0], ["the ground", 0.0, 1.0]]:
+		var most := 0.0
+		for f in 90:
+			var last: Array[Vector3] = [hand.call(0), hand.call(1)]
+			var up := h.visible
+			h.pose(1.0 / 60.0, turn[1], 0.0, turn[2])
+			if up:
+				most = maxf(most, maxf(last[0].distance_to(hand.call(0)), last[1].distance_to(hand.call(1))))
+		check(most < 0.04, "%s: neither hand jumps (%.3f m in a frame)" % [turn[0], most])
+		var right_down: bool = (hand.call(0) as Vector3).y < 0.0
+		var left_down: bool = (hand.call(1) as Vector3).y < 0.0
+		eq([right_down, left_down], [float(turn[1]) > 0.0 or float(turn[2]) < 2.0, float(turn[1]) < 0.0 or float(turn[2]) < 2.0], "%s: the right hands are down" % turn[0])
+		for i in 2:
+			var arm: FirstPersonArms = h._arms[i]
+			for wide: float in [62.0, 78.0]:
+				var into := _into_picture(_far_end(arm), h._grips[i].transform * arm.transform * arm.sleeve.transform, wide, 16.0 / 9.0)
+				check(into <= -0.03, "%s: the sleeve's end is out of the picture (%.2f in at %.0f degrees)" % [turn[0], into, wide])
+	eq(opened.size(), 1, "it opened once")
+	h.queue_free()
+
+
 ## His character is built over some frames as he drops in: his sleeves take its
 ## camouflage once it's there.
 func test_his_sleeves_are_his_uniforms() -> void:

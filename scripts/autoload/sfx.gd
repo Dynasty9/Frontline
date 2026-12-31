@@ -310,6 +310,7 @@ func _recipes() -> Array:
 		["own_swing", SynthBattle.step.bind(0.3)],
 		["own_butt", SynthBattle.step.bind(0.2)],
 		["own_plant", SynthBattle.step.bind(0.2)],
+		["own_canopy", SynthBattle.step.bind(0.3)],
 		["own_action", SynthBattle.mag.bind(true)],
 		["own_tail", SynthBattle.far_gun],
 		["brass", SynthBattle.grenade_bounce],
