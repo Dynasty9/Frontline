@@ -510,6 +510,7 @@ func _start() -> void:
 		_grass_kinds()
 	if OS.has_environment("FL_PERF_FRAMES") and world.has_view:
 		_trace = (load("res://scripts/test/frame_trace.gd") as GDScript).new()
+		_trace.call("watch", main.get_tree().root)
 	Engine.time_scale = 1.0
 	_t0 = Time.get_ticks_msec()
 	_frames = Engine.get_frames_drawn()
