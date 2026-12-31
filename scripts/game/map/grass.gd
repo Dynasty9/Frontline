@@ -1930,8 +1930,9 @@ varying vec4 fat_b;
 // over how many metres it shrinks away at its reach, how far apart one tuft
 // does it from the next, and how far a tuft is laid over (Turf's is a hand high)
 #ifdef TURF
-#define BAND 7.0
-#define JITTER 4.0
+#define BAND 5.0
+#define JITTER 3.0
+#define NEARER 5.0
 #define LAID 0.05
 #else
 #define BAND 30.0
@@ -1963,7 +1964,13 @@ void vertex() {
 	// (its texture reads and its light probes): the tufts between the reach
 	// and the end of their patch's range, drawn but no longer standing
 	float far = distance(o, CAMERA_POSITION_WORLD) + (fract(rnd * 13.71) - 0.5) * JITTER;
-	bool gone = far >= grass_reach - JITTER * 0.5;
+	float reach = grass_reach;
+#ifdef TURF
+	// (half of the tufts grow only close round him, Turf.NEAR)
+	float near_only = step(1.5, INSTANCE_CUSTOM.a);
+	reach -= near_only * NEARER;
+#endif
+	bool gone = far >= reach - JITTER * 0.5;
 #ifdef COST_NOVERT
 	VERTEX *= gone ? 0.0 : 1.0;
 	ground_v = vec4(0.0);
@@ -1989,7 +1996,21 @@ void vertex() {
 #endif
 		// (a blade is broader than life to show from a commander's height, and a
 		// reed more so: close by it would be a lath, so there it's drawn in)
-		VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(thin_from, thin_to, distance(o, CAMERA_POSITION_WORLD)));
+		// (never much thinner than a pixel, though: it broke into dots)
+		float eye_far = distance(o, CAMERA_POSITION_WORLD);
+		float pixels = min(1.3 * eye_far / max(abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y, 1.0), 0.01);
+#ifdef TURF
+		// (turf is as fine as life: further off each blade is turned and
+		// broadened to be as wide as that on the screen, and there are fewer)
+		vec2 way = normalize(o.xz - CAMERA_POSITION_WORLD.xz + vec2(1e-4));
+		vec3 across = vec3(-way.y, 0.0, way.x);
+		float shown = dot(mat3(MODEL_MATRIX) * vec3(UV2.x, 0.0, UV2.y), across);
+		vec3 broader = across * sign(shown) * max(pixels - abs(shown), 0.0);
+		VERTEX.x += dot(MODEL_MATRIX[0].xyz, broader) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
+		VERTEX.z += dot(MODEL_MATRIX[2].xyz, broader) / dot(MODEL_MATRIX[2].xyz, MODEL_MATRIX[2].xyz);
+#else
+		VERTEX.xz -= UV2 * clamp(1.0 - pixels / max(length(UV2), 1e-4), 0.0, 0.5) * (1.0 - smoothstep(thin_from, thin_to, eye_far));
+#endif
 		// shell holes and blast scars flatten and scorch the grass
 		vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
 		// what the ground under the clump says: its scars, whether a trench has
@@ -2025,7 +2046,7 @@ void vertex() {
 		// buried under the earth thrown out; at the edge of it a tussock still
 		// stands here and there, its blades caked with soil
 		VERTEX *= 1.0 - smoothstep(0.32, 0.72, marks.b + (rnd - 0.5) * 0.55);
-		VERTEX *= 1.0 - smoothstep(grass_reach - BAND, grass_reach - JITTER * 0.5, far);
+		VERTEX *= 1.0 - smoothstep(reach - BAND, reach - JITTER * 0.5, far);
 #ifdef TURF
 		float edge = 0.0;
 #else
@@ -2068,6 +2089,9 @@ void vertex() {
 #endif
 		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.6));
 		ground_v = vec4(INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.a, burnt, marks.b);
+#ifdef TURF
+		ground_v.y -= near_only * 2.0;
+#endif
 		snow_v = vec3(drifted, thawed, edge);
 	}
 #endif

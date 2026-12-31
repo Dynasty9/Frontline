@@ -14,9 +14,10 @@ extends Node3D
 
 const CELL := 4.0
 const REACH := 12.0  # the last of it (m): each tuft shrinks away over the last few metres before
+const NEAR := 7.0  # and of half the tufts (the shader's NEARER short of it)
 const EYE_MOST := 5.0  # and none for an eye higher over the ground than this (m)
 const EYE_GONE := 8.0  # (let go again only well above it, or a hover would flicker it)
-const THICK := 34.0  # tufts a square metre, in a good meadow
+const THICK := 28.0  # tufts a square metre, in a good meadow
 const BATCH := 6  # cells a job places
 const FINISH := 3  # and cells made into meshes a frame
 
@@ -114,6 +115,9 @@ func _stream(eye: Vector3) -> void:
 			_free(_built[key])
 			_built.erase(key)
 			_again.erase(key)
+		else:
+			for node: MultiMeshInstance3D in _built[key]:
+				_thin(node, key)
 	_queue.clear()
 	var r := ceili(REACH / CELL)
 	for x in range(center.x - r, center.x + r + 1):
@@ -135,10 +139,10 @@ func _out(key: Vector2i) -> bool:
 
 
 ## Whether any of `cell` can be in reach of an eye somewhere in `center`, or
-## within `spare` cells of that.
-static func wanted(cell: Vector2i, center: Vector2i, spare: int) -> bool:
+## within `spare` cells of that. (`reach`: metres.)
+static func wanted(cell: Vector2i, center: Vector2i, spare: int, reach := REACH) -> bool:
 	var gap := Vector2(maxi(absi(cell.x - center.x) - 1 - spare, 0), maxi(absi(cell.y - center.y) - 1 - spare, 0)) * CELL
-	return gap.length() < REACH
+	return gap.length() < reach
 
 
 func _dispatch() -> void:
@@ -199,18 +203,27 @@ func _patch(mesh: Mesh, job: TurfJob, kind: int) -> MultiMeshInstance3D:
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	node.set_meta(&"far_ones", job.far_ones[kind])
+	_thin(node, job.cell)
 	return node
+
+
+## Leaves out the tufts that only show NEAR, in a cell with none of it that close.
+func _thin(node: MultiMeshInstance3D, cell: Vector2i) -> void:
+	node.multimesh.visible_instance_count = -1 if wanted(cell, _center, 0, NEAR) else int(node.get_meta(&"far_ones"))
 
 
 ## One cell's turf, placed on the worker.
 class TurfJob extends Grass.ChunkJob:
 	var turf: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]  # (each kind's, as a MultiMesh takes it)
+	var far_ones: Array[int] = [0, 0]  # how many of them, the first, show further than NEAR
 
 	func run() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(cell) + seed + 5501
-		var tufts: Array[Array] = [[], []]
-		var tones: Array[Array] = [[], []]
+		# (each kind's: those that show to REACH, then those only NEAR)
+		var tufts: Array[Array] = [[], [], [], []]
+		var tones: Array[Array] = [[], [], [], []]
 		var origin := Vector3(cell.x * CELL, 0.0, cell.y * CELL)
 		var middle := origin + Vector3(CELL * 0.5, 0.0, CELL * 0.5)
 		var m := moisture(middle)
@@ -239,10 +252,12 @@ class TurfJob extends Grass.ChunkJob:
 			var patch := noise.get_noise_2d(p.x * 6.0 + 90.0, p.z * 6.0 - 40.0)
 			var which := 1 if kind < 0.08 + 0.55 * smoothstep(0.05, 0.4, patch) * m else 0
 			var up := size * tall * lerpf(0.75, 1.15, m) * (0.7 if short else 1.0) * (1.0 - scoured * 0.5)
-			tufts[which].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(size, up, size)), p))
-			tones[which].append(Color(g, tone, m, scoured))
+			var close := i % 2
+			tufts[which * 2 + close].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(size, up, size)), p))
+			tones[which * 2 + close].append(Color(g, tone, m, scoured + close * 2.0))
 		for kind in 2:
-			turf[kind] = Grass.instance_buffer(tufts[kind], tones[kind])
+			far_ones[kind] = tufts[kind * 2].size()
+			turf[kind] = Grass.instance_buffer(tufts[kind * 2] + tufts[kind * 2 + 1], tones[kind * 2] + tones[kind * 2 + 1])
 
 
 ## A tuft of turf: fine blades a finger to a hand tall, of all heights, and a
@@ -252,30 +267,24 @@ static func blades() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6151
-	for i in 26:
+	for i in 22:
 		var a := rng.randf() * TAU
-		var foot := Vector3(cos(a), 0.0, sin(a)) * sqrt(rng.randf()) * 0.18
+		var foot := Vector3(cos(a), 0.0, sin(a)) * sqrt(rng.randf()) * 0.19
 		var way := a + rng.randf_range(-0.9, 0.9)
 		var yaw := rng.randf() * TAU
-		var side := Vector3(cos(yaw), 0.0, sin(yaw)) * rng.randf_range(0.0024, 0.0042)
-		if i < 6:
+		var side := Vector3(cos(yaw), 0.0, sin(yaw)) * rng.randf_range(0.0026, 0.0044)
+		if i < 5:
 			# (the tall few bend over; the rest are too short to show it)
 			var high := rng.randf_range(0.09, 0.17)
 			var lean := Vector3(cos(way), 0.0, sin(way)) * high * rng.randf_range(0.2, 0.75)
-			var bend := foot + lean * 0.35 + Vector3.UP * high * 0.62
-			_leaf(st, [foot - side, foot + side, bend - side * 0.8, bend + side * 0.8, foot + lean + Vector3.UP * high], 0.5)
+			_leaf(st, side, [foot, foot + lean * 0.35 + Vector3.UP * high * 0.62, foot + lean + Vector3.UP * high], 0.5)
 		else:
 			var high := rng.randf_range(0.035, 0.1)
-			var tip := foot + Vector3(cos(way) * rng.randf_range(0.2, 0.9), 1.0, sin(way) * rng.randf_range(0.2, 0.9)) * high
-			_corner(st, foot - side * 1.2, 0.5, 0.0)
-			_corner(st, foot + side * 1.2, 0.5, 0.0)
-			_corner(st, tip, 0.5, 0.9)
+			_leaf(st, side, [foot, foot + Vector3(cos(way) * rng.randf_range(0.2, 0.9), 1.0, sin(way) * rng.randf_range(0.2, 0.9)) * high], 0.5)
 	for i in 2:
 		var a := rng.randf() * TAU
 		var foot := Vector3(rng.randf_range(-0.1, 0.1), 0.006, rng.randf_range(-0.1, 0.1))
-		var along := Vector3(cos(a), 0.05, sin(a)) * rng.randf_range(0.07, 0.15)
-		var side := Vector3(-sin(a), 0.0, cos(a)) * 0.002
-		_leaf(st, [foot - side, foot + side, foot + along * 0.55 - side, foot + along * 0.55 + side, foot + along], 1.0)
+		_leaf(st, Vector3(-sin(a), 0.0, cos(a)) * 0.002, [foot, foot + Vector3(cos(a), 0.05, sin(a)) * rng.randf_range(0.07, 0.15)], 1.0)
 	st.index()
 	return st.commit()
 
@@ -303,13 +312,22 @@ static func herbs() -> ArrayMesh:
 	return st.commit()
 
 
-static func _leaf(st: SurfaceTool, points: Array, kind: float) -> void:
-	var heights := [0.0, 0.0, 0.6, 0.6, 1.0]
-	for index: int in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
-		_corner(st, points[index], kind, heights[index])
+## A blade along `spine`, `side` to either side of it at its foot. (Blunt at the
+## tip, a quarter as broad: a point is always finer than a pixel somewhere, and
+## showed as a row of dots.)
+static func _leaf(st: SurfaceTool, side: Vector3, spine: Array[Vector3], kind: float) -> void:
+	for i in spine.size() - 1:
+		var up := float(i) / (spine.size() - 1)
+		var next := float(i + 1) / (spine.size() - 1)
+		var low := side * lerpf(1.0, 0.25, up * up)
+		var high := side * lerpf(1.0, 0.25, next * next)
+		for corner: Array in [[spine[i], -low, up], [spine[i], low, up], [spine[i + 1], -high, next],
+			[spine[i], low, up], [spine[i + 1], high, next], [spine[i + 1], -high, next]]:
+			_corner(st, corner[0], kind, corner[2], corner[1])
 
 
-static func _corner(st: SurfaceTool, at: Vector3, kind: float, up: float) -> void:
+static func _corner(st: SurfaceTool, at: Vector3, kind: float, up: float, out := Vector3.ZERO) -> void:
 	st.set_normal(Vector3.UP)
 	st.set_uv(Vector2(kind, up))
-	st.add_vertex(at)
+	st.set_uv2(Vector2(out.x, out.z))  # (how far it stands out from the blade's middle: the shader broadens it further off)
+	st.add_vertex(at + out)

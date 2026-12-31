@@ -66,6 +66,8 @@ func test_turf_grows_only_round_an_eye_near_the_ground() -> void:
 		check(Turf.wanted(key, Vector2i.ZERO, 0), "It stops where single blades can't be told apart")
 		for node: MultiMeshInstance3D in turf._built[key]:
 			tufts += node.multimesh.instance_count
+	for node: MultiMeshInstance3D in turf._built[Vector2i(-3, 0)]:
+		check(node.multimesh.visible_instance_count >= 0 and node.multimesh.visible_instance_count < node.multimesh.instance_count, "Fewer tufts are drawn further off")
 	check(turf._built.size() > 30 and tufts > 2000, "It covers the ground round him (%d cells, %d tufts)" % [turf._built.size(), tufts])
 	await _settle(turf, Vector3(102.0, 1.7, 2.0))
 	check(turf._built.has(Vector2i(25, 0)) and not turf._built.has(Vector2i.ZERO), "It goes with him")
