@@ -29,6 +29,8 @@ MUZZLE = 0.6350
 FINISHES = {
     # parkerised steel: grey, matt, polished where hands and bars rub it
     "steel": {"colour": (0.060, 0.060, 0.060), "metal": 0.55, "bare": 1.0, "rough": 0.52, "worn": (0.35, 0.34, 0.33), "wear": 0.9, "grain": 0.10},
+    # the sights, an inch from his eye: near black, and rubbed to bare bright metal on every edge
+    "sight": {"colour": (0.030, 0.030, 0.032), "metal": 0.7, "bare": 1.0, "rough": 0.40, "worn": (0.52, 0.51, 0.49), "wear": 1.9, "grain": 0.16},
     "alloy": {"colour": (0.047, 0.047, 0.049), "metal": 0.45, "bare": 1.0, "rough": 0.48, "worn": (0.42, 0.42, 0.43), "wear": 0.85, "grain": 0.12},
     "bolt": {"colour": (0.36, 0.35, 0.34), "metal": 1.0, "bare": 1.0, "rough": 0.26, "worn": (0.55, 0.54, 0.52), "wear": 0.6, "grain": 0.03},
     "polymer": {"colour": (0.030, 0.030, 0.031), "metal": 0.0, "bare": 0.0, "rough": 0.62, "worn": (0.085, 0.085, 0.088), "wear": 0.6, "worn_rough": 0.45, "grain": 0.35, "grain_size": 1300.0},
@@ -142,16 +144,16 @@ def barrel():
 def sights():
     top = B + 0.0191
     # behind, a ring on a leaf between two wings; ahead, a post with an orange face between two more
-    side("ring_base", [(0.0060, top - 0.0004), (0.0060, top + 0.0060), (0.0100, top + 0.0082), (0.0360, top + 0.0082), (0.0420, top + 0.0040), (0.0420, top - 0.0004)], 0.0215, "steel", bevel=0.0010)
-    ring = turned("ring", [(0.0190, 0.0050), (0.0190, 0.0062), (0.0198, 0.0070), (0.0222, 0.0070), (0.0230, 0.0062), (0.0230, 0.0050)], "steel", y=SIGHT, sides=48)
-    cut(ring, turned("ring_hole", [(0.01, 0.0052), (0.03, 0.0052)], "steel", y=SIGHT, sides=48))
-    side("ring_stem", [(0.0192, top + 0.0070), (0.0192, SIGHT - 0.0050), (0.0228, SIGHT - 0.0050), (0.0228, top + 0.0070)], 0.0080, "steel", bevel=0.0005)
+    side("ring_base", [(0.0060, top - 0.0004), (0.0060, top + 0.0060), (0.0100, top + 0.0082), (0.0360, top + 0.0082), (0.0420, top + 0.0040), (0.0420, top - 0.0004)], 0.0180, "sight", bevel=0.0010)
+    ring = turned("ring", [(0.0190, 0.0050), (0.0190, 0.0062), (0.0198, 0.0070), (0.0222, 0.0070), (0.0230, 0.0062), (0.0230, 0.0050)], "sight", y=SIGHT, sides=48)
+    cut(ring, turned("ring_hole", [(0.01, 0.0052), (0.03, 0.0052)], "sight", y=SIGHT, sides=48))
+    side("ring_stem", [(0.0192, top + 0.0070), (0.0192, SIGHT - 0.0050), (0.0228, SIGHT - 0.0050), (0.0228, top + 0.0070)], 0.0060, "sight", bevel=0.0005)
     for s in (-1, 1):
-        side("wing", [(0.0090, top + 0.0060), (0.0130, SIGHT + 0.0040), (0.0170, SIGHT + 0.0090), (0.0270, SIGHT + 0.0090), (0.0330, SIGHT + 0.0010), (0.0380, top + 0.0060)], 0.0022, "steel", x=s * 0.0108, bevel=0.0007)
-    knob = turned("windage", [(0.0118, 0), (0.0118, 0.0044), (0.0168, 0.0044), (0.0174, 0.0036), (0.0174, 0)], "steel", x=0.0230, y=top + 0.0098, sides=24, along="x")
+        side("wing", [(0.0090, top + 0.0060), (0.0130, SIGHT + 0.0040), (0.0170, SIGHT + 0.0062), (0.0270, SIGHT + 0.0062), (0.0330, SIGHT + 0.0010), (0.0380, top + 0.0060)], 0.0015, "sight", x=s * 0.0092, bevel=0.0004)
+    knob = turned("windage", [(0.0100, 0), (0.0100, 0.0044), (0.0168, 0.0044), (0.0174, 0.0036), (0.0174, 0)], "sight", x=0.0230, y=top + 0.0098, sides=24, along="x")
     for i in range(8):
         a = math.tau * i / 8
-        cut(knob, rod("nick", (0.0110, 0.0230 + 0.0046 * math.cos(a), top + 0.0098 + 0.0046 * math.sin(a)), (0.02, 0.0230 + 0.0046 * math.cos(a), top + 0.0098 + 0.0046 * math.sin(a)), 0.0007, "steel", sides=8))
+        cut(knob, rod("nick", (0.0110, 0.0230 + 0.0046 * math.cos(a), top + 0.0098 + 0.0046 * math.sin(a)), (0.02, 0.0230 + 0.0046 * math.cos(a), top + 0.0098 + 0.0046 * math.sin(a)), 0.0007, "sight", sides=8))
     f = 0.6120
     front("post_band", [(x, y) for x, y in circle(0, B, 0.0128, 32)], f - 0.0130, f + 0.0100, "steel", bevel=0.0010)
     side("post_base", [(f - 0.0140, B + 0.0100), (f - 0.0120, B + 0.0190), (f + 0.0080, B + 0.0190), (f + 0.0110, B + 0.0100)], 0.0150, "steel", bevel=0.0012)

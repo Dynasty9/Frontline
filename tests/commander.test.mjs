@@ -438,7 +438,7 @@ test("a shotgun strikes with nine pellets and is loaded a shell at a time", asyn
   await game.step(0.1);
   await game.order(0, "pilot_input", { aim_yaw: Math.PI });
   const seen = [];
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 14; i++) {
     await game.step(0.25);
     seen.push((await us()).mag);
   }

@@ -269,9 +269,12 @@ func throw_case(eye: Transform3D, rifle: Transform3D, port: Vector3, hard := 1.0
 	_case_i = (_case_i + 1) % CASES
 	_case_at[_case_i] = world * port
 	_case_v[_case_i] = going + (side * (3.7 + 0.5 * off) + up * (1.7 + 0.4 * cos(float(_rounds) * 1.9))) * hard - ahead * (0.35 + 0.35 * off)
+	if hard < 1.0:
+		# (a fat shell this close to his eye is a red blur: at the sights it's thrown on ahead, where he can see it)
+		_case_v[_case_i] += (ahead * 2.6 + side * 0.5) * _aim
 	_case_spin[_case_i] = (34.0 + _case_i * 2.3) * hard * hard
 	_case_t[_case_i] = CASE_LIFE
-	(cases[_case_i].material_override as ShaderMaterial).set_shader_parameter(&"focus", lerpf(1.0, 0.42, _aim))
+	(cases[_case_i].material_override as ShaderMaterial).set_shader_parameter(&"focus", lerpf(1.0, 0.42 if hard >= 1.0 else 0.85, _aim))
 	cases[_case_i].position = rifle * port
 	cases[_case_i].basis = rifle.basis.orthonormalized() * Basis(Vector3.RIGHT, PI * 0.5)
 

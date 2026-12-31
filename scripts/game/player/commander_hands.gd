@@ -300,7 +300,7 @@ func _real_shotgun() -> void:
 	muzzle = ViewmodelRifle.SHOTGUN_MUZZLE
 	_real_poses()
 	_fit("shotgun", ViewmodelRifle.SHOTGUN_SIGHTS, {}, Vector3.ZERO)
-	flare = 1.7
+	flare = 1.25
 	# (a longer gun with nothing hung under it: held in closer, or it's all barrel)
 	hip_pose = [Vector3(0.145, -0.285, -0.32), Vector3(0.05, 0.17, -0.08)]
 	sprint_pose = [Vector3(0.2, -0.31, -0.36), Vector3(-0.22, 0.5, 0.3)]
@@ -444,7 +444,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		at += reload_dip[0] * dip
 		rot += reload_dip[1] * dip
 	if pump != null:
-		var turned := pump.turn(dt)
+		var turned := pump.turn(dt, aim)
 		at += turned[0] * (1.0 - aim * 0.7)
 		rot += turned[1] * (1.0 - aim * 0.7)
 	elif change != null:
