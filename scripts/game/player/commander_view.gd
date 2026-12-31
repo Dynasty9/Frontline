@@ -97,8 +97,10 @@ var _was_slide := false
 var _was_throw := false
 var frag := HandGrenade.new()  # the grenade in his hand, as this computer reckons it
 var grenade_hands: GrenadeHands  # his hands on it (null in the browser's build)
+var _was_over := false
 var _frag_doubt := 0.0  # how long the host has said there's none (s)
-var _jab_t := 0.0  # into a stroke with the rifle's butt (s), as it's drawn
+var strike := ButtStroke.new()  # a blow with what he's carrying, as this computer reckons it
+var _over := -1.0  # how long he's been going over a wall with a hand on it (s; -1: he isn't)
 var _dry := false  # the trigger held on an empty magazine
 var _punch := Vector3.ZERO  # the camera knocked off his line (pitch, yaw, roll, rad), by a shot or a hit, springing back
 var shock := 0.0  # how stunned he is by a shell close by (1 just hit, back to 0 over a few seconds)
@@ -154,6 +156,7 @@ func enter(soldier: Soldier) -> void:
 		elif h.change != null:
 			h.change.sounded.connect(Sfx.own_works)
 	frag = HandGrenade.new()
+	strike = ButtStroke.new()
 	if GrenadeHands.has():
 		grenade_hands = GrenadeHands.make(s.team, worn)
 		grenade_hands.sounded.connect(Sfx.own_works)
@@ -554,7 +557,7 @@ func scoped() -> bool:
 func can_aim() -> bool:
 	var t := kit()
 	return not CommanderBody.in_air(s) and float(t.reload) >= 1.0 and not _changing and not CommanderBody.sprinting(pilot.controls) \
-			and not frag.busy()
+			and not frag.busy() and not strike.busy()
 
 
 ## How far through changing his magazine his hands are drawn, 0 to 1 (-1: they
@@ -621,7 +624,9 @@ func _feel(dt: float) -> void:
 	# host fires the very rounds: these are the kick, the flash and the crack of
 	# them, at the instant he pulls it rather than when the host's word is back)
 	_grenade(dt, heard)
-	var loaded := _mag > 0 and float(t.reload) >= 1.0 and same and not frag.busy()
+	_strike(dt)
+	_climb_over(dt)
+	var loaded := _mag > 0 and float(t.reload) >= 1.0 and same and not frag.busy() and not strike.busy()
 	_shot_t = maxf(_shot_t - dt, -dt)
 	if sprint > 0.0 and sprinting:
 		_shot_t = maxf(_shot_t, Gunplay.SPRINT_OUT)
@@ -643,14 +648,14 @@ func _feel(dt: float) -> void:
 		_burst = 0
 	_climb(dt, w)
 	# the trigger pulled on an empty chamber: the hammer falls on nothing
-	var dry := c.has(PilotInput.FIRE) and _mag <= 0 and same and not CommanderBody.in_air(s) and not frag.busy()
+	var dry := c.has(PilotInput.FIRE) and _mag <= 0 and same and not CommanderBody.in_air(s) and not frag.busy() and not strike.busy()
 	if dry and not _dry:
 		Sfx.play("click", s.global_position + Vector3.UP * 1.3, -4.0, 0.8)
 	_dry = dry
 	# how wide his rounds may go, as the host reckons it
 	spread = lerpf(spread, Gunplay.cone(post, _ads_t, stride + sprint, s.act == Soldier.Act.VAULT, _bloom, float(w.get("hip", 1.0))), 1.0 - exp(-dt * 22.0))
 	if hands:
-		if frag.busy():
+		if frag.busy() or strike.busy():
 			_reload = -1.0  # (the magazine he was changing he'll begin on again)
 		elif hands.pump != null and not same:
 			_reload = -1.0
@@ -673,13 +678,8 @@ func _feel(dt: float) -> void:
 			hands.lowered = move_toward(hands.lowered, 1.0 if throwing else 0.0, dt * (8.0 if throwing else 4.0))
 			if throwing and hands.lowered >= 1.0 and grenade_hands != null:
 				hands.visible = false
-		# a stroke with the butt: out hard, back slower
-		if s.act == Soldier.Act.MELEE:
-			_jab_t += dt
-		else:
-			_jab_t = 0.0
-		var u := clampf(_jab_t / 0.45, 0.0, 1.0)
-		hands.jab = sin(minf(u * 2.2, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u)) if _jab_t > 0.0 else 0.0
+		hands.strike = strike.t
+		hands.over = _over
 		hands.lean = lerpf(hands.lean, c.strafe * clampf(stride, 0.0, 1.0), 1.0 - exp(-dt * 9.0))
 		hands.pulled = c.has(PilotInput.FIRE)
 		hands.empty = _mag == 0 if float(t.reload) >= 1.0 and same and _mag_told >= 0 else hands.empty
@@ -697,13 +697,48 @@ func _feel(dt: float) -> void:
 ## at it, it's put away again.
 func _grenade(dt: float, heard: Dictionary) -> void:
 	var down := pilot.controls.has(PilotInput.SMOKE) or _taps & PilotInput.SMOKE != 0
-	var may := float(heard.frags) >= 1.0 and not CommanderBody.in_air(s) and not _changing and s.life == Soldier.Life.ALIVE and s.gun_override.is_empty()
+	var may := float(heard.frags) >= 1.0 and not CommanderBody.in_air(s) and not _changing and s.life == Soldier.Life.ALIVE and s.gun_override.is_empty() and not strike.busy()
 	if frag.asked(down, may):
 		_frag_doubt = 0.0
 	frag.run(dt, down)
 	_frag_doubt = _frag_doubt + dt if frag.busy() and float(heard.frag) == 0.0 else 0.0
 	if s.life != Soldier.Life.ALIVE or (_frag_doubt > FRAG_DOUBT and frag.step != HandGrenade.Step.AFTER):
 		frag.drop()
+
+
+## A blow with the butt of his rifle, begun here as the key goes down. As it
+## lands on a man his arms and his head feel it.
+func _strike(dt: float) -> void:
+	var may := not CommanderBody.in_air(s) and not _changing and not frag.busy() and s.life == Soldier.Life.ALIVE and not gun().is_empty()
+	if strike.asked(pilot.controls.has(PilotInput.MELEE) or _taps & PilotInput.MELEE != 0, may):
+		Sfx.own_works("own_swing")
+	if strike.run(dt):
+		var steady := 1.0 if Settings.get_v("shake") else 0.0
+		_punch += Vector3(-0.012, 0.018, 0.022) * steady
+		if CommanderBody.melee_mark(s.position, pilot.controls.aim_yaw, s.team, world.soldiers_near(s.position, CommanderBody.MELEE_REACH + 0.5)) != null:
+			Sfx.own_works("own_butt")
+			_punch += Vector3(0.03, -0.012, -0.03) * steady
+			if hands:
+				hands.jolt(Vector3(1.4, 1.2, -1.6))
+	if s.life != Soldier.Life.ALIVE:
+		strike.drop()
+
+
+## Going over a wall or a fence, by his own feet or with a jump: a hand on the
+## top of it, if he has one free.
+func _climb_over(dt: float) -> void:
+	if _over >= 0.0:
+		_over += dt
+		if _over >= WallHand.LASTS:
+			_over = -1.0
+		return
+	var going := s.act == Soldier.Act.VAULT and world.nav != null and world.nav.kind_at(s.position) == Nav.LOW
+	var begins := going and not _was_over
+	_was_over = going
+	if begins and not frag.busy() and not strike.busy() and not _changing and ads < 0.3 and _reload < 0.0 \
+			and (hands == null or hands.pump == null or not hands.pump.busy()):
+		_over = 0.0
+		Sfx.own_works("own_plant")
 
 
 ## What he hears of himself: a footfall each time a foot comes down (soft
@@ -970,7 +1005,7 @@ func _place(_dt: float) -> void:
 		eye.y = maxf(eye.y, world.ground_y(eye) + 0.25)
 	var basis := Basis.looking_at(aim, Vector3.UP)
 	if inside:
-		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch + Vector3(-_knees * 0.45, 0.0, 0.0))
+		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch + Vector3(-_knees * 0.45, 0.0, WallHand.tip(_over)))
 	cam.global_transform = Transform3D(basis, eye)
 	cam.fov = fov
 	cam.near = CommanderHands.NEAR if inside else 0.1

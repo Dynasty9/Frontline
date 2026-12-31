@@ -306,6 +306,10 @@ func _recipes() -> Array:
 		["own_pin", SynthBattle.mag.bind(false)],
 		["own_spoon", SynthBattle.spoon],
 		["own_throw", SynthBattle.step.bind(0.3)],
+		# a blow with the butt of it, and whom it lands on; and his glove slapped down on a wall as he goes over
+		["own_swing", SynthBattle.step.bind(0.3)],
+		["own_butt", SynthBattle.step.bind(0.2)],
+		["own_plant", SynthBattle.step.bind(0.2)],
 		["own_action", SynthBattle.mag.bind(true)],
 		["own_tail", SynthBattle.far_gun],
 		["brass", SynthBattle.grenade_bounce],

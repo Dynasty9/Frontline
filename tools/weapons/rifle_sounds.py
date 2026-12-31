@@ -53,6 +53,13 @@ def main() -> None:
     write("own_spoon", lay(0.4, (slowed(click, 1.05), 0, 0.8), (fade(slowed(read("brass"), 0.95), 0.08, 0.16), 0.004, 0.75), (slowed(clack, 1.6), 0.002, 0.35)), 0.65)
     write("own_throw", lay(0.36, (rush(0.3, 250, 1500), 0, 1.0), (rush(0.12, 900, 4200), 0.11, 0.3)), 0.5)
 
+    # his rifle swung round butt first, quicker than an arm, its sling and swivels rattling; the butt landing on a man in his
+    # kit: dull and heavy, no ring to it; and a glove slapped down on stone with his weight coming on after it
+    write("own_swing", lay(0.34, (rush(0.24, 350, 2600), 0, 1.0), (slowed(click, 0.8), 0.03, 0.12), (slowed(click, 0.65), 0.21, 0.1)), 0.5)
+    blow = np.sin(2 * np.pi * (62 * t + 70 * 0.016 * (1 - np.exp(-t / 0.016)))) * np.exp(-t / 0.035)
+    write("own_butt", lay(0.34, (blow, 0, 1.0), (low(land, 1100), 0, 0.8), (slowed(clack, 0.7), 0, 0.3), (rush(0.16, 300, 2200), 0.01, 0.25)), 0.9)
+    write("own_plant", lay(0.4, (rush(0.14, 300, 2400), 0, 0.35), (low(land, 2200), 0.11, 1.0), (scrape(0.12, 0.8), 0.16, 0.12)), 0.55)
+
 
 def rush(seconds: float, lowest: float, highest: float) -> np.ndarray:
     """Cloth and air: a soft rush of noise that swells and is gone."""

@@ -116,7 +116,7 @@ static func tick(s: Soldier, inp: PilotInput, dt: float) -> bool:
 			return false
 		s.ctl_frag = HandGrenade.new()
 	var it := s.ctl_frag
-	if it.asked(down, s.frags > 0 and s.gun_override.is_empty()):
+	if it.asked(down, s.frags > 0 and s.gun_override.is_empty() and (s.ctl_strike == null or not s.ctl_strike.busy())):
 		# (whatever he was doing to his weapon he'll begin again)
 		s.reload_t = 0.0
 		s.load_step = ShellLoad.Step.NONE

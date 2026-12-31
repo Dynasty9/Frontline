@@ -31,7 +31,6 @@ const SLIDE_START := 1.15  # of a sprint
 const EYE := {Soldier.Post.STAND: 1.62, Soldier.Post.CROUCH: 1.05, Soldier.Post.PRONE: 0.36}
 const MELEE_REACH := 2.0  # how near a man must be for the butt of his rifle to reach him (m)
 const MELEE_CONE := 0.5  # and how square in front of him (the cosine off his look)
-const MELEE_CD := 0.8  # between strokes (s)
 const SIGHT_ASSIST := 0.55  # a man this near the sight line is what the sight is on (m)
 const TAPS := PilotInput.FIRE | PilotInput.MISSILE | PilotInput.SMOKE | PilotInput.JUMP | PilotInput.MELEE  # presses that count however short
 
@@ -161,8 +160,9 @@ static func tick(s: Soldier, dt: float) -> void:
 		s.reload_t -= dt
 		if s.reload_t <= 0.0:
 			s._finish_reload()
-	var full := HandGrenade.tick(s, inp, dt)  # (his hands: a grenade in them)
-	if not full and s.act != Soldier.Act.MELEE:
+	var full := HandGrenade.tick(s, inp, dt)  # (his hands: a grenade in them, or a blow being struck)
+	full = ButtStroke.tick(s, inp, dt, not full) or full
+	if not full:
 		Sidearm.wanted(s, inp.has(PilotInput.SIDEARM) and s.life == Soldier.Life.ALIVE)
 	s.ctl_pull_t = Sidearm.PULL_KEPT if inp.has(PilotInput.FIRE) and not s.ctl_held else s.ctl_pull_t - dt
 	s.ctl_held = s.ctl_in != null and s.ctl_in.has(PilotInput.FIRE)
@@ -203,6 +203,8 @@ static func _act(s: Soldier, inp: PilotInput, moved: bool) -> Soldier.Act:
 		return Soldier.Act.CRAWL
 	if s.ctl_frag != null and s.ctl_frag.step >= HandGrenade.Step.ARM:
 		return Soldier.Act.THROW
+	if s.ctl_strike != null and s.ctl_strike.busy():
+		return Soldier.Act.MELEE
 	if moved:
 		return Soldier.Act.RUN if sprinting(inp) else Soldier.Act.WALK
 	if s.ctl_frag != null and s.ctl_frag.busy():
@@ -212,7 +214,7 @@ static func _act(s: Soldier, inp: PilotInput, moved: bool) -> Soldier.Act:
 	return Soldier.Act.IDLE
 
 
-## His weapon: reload, a rifle-butt, or the trigger.
+## His weapon: reload, or the trigger.
 static func _use_weapon(s: Soldier, inp: PilotInput, moved: bool) -> void:
 	var world := s.world
 	var w := s.cur_weapon()
@@ -224,14 +226,6 @@ static func _use_weapon(s: Soldier, inp: PilotInput, moved: bool) -> void:
 		s._start_reload()
 		if s.reload_t > 0.0 and s.load_step == ShellLoad.Step.NONE:
 			s.reload_t = RifleReload.time(w, s.mag <= 0)  # (quicker with one still up the spout: no bolt to work)
-	if inp.has(PilotInput.MELEE) and world.time >= s.melee_cd and s.reload_t <= 0.0:
-		# the butt of his rifle at the man in front of him (a swing at the air
-		# if there's no one): Combat.melee_hit lands it as the stroke ends
-		var mark := melee_mark(s.position, inp.aim_yaw, s.team, world.soldiers_near(s.position, MELEE_REACH + 0.5))
-		s.melee_cd = world.time + MELEE_CD
-		s._begin_action("melee", 0.45, {"target": mark})
-		world.stat("commander_melee")
-		return
 	var pulled := s.ctl_pull_t > 0.0 if w.has("semi") else inp.has(PilotInput.FIRE)
 	if pulled and s.fire_t <= 0.0 and s.reload_t <= 0.0:
 		s.ctl_pull_t = 0.0

@@ -519,3 +519,39 @@ test("he pulls the pin and throws a grenade the way he looks, or keeps it back w
   await hands({ smoke: true }, 1.5);
   assert.equal(await thrown(), 2, "and that was the last");
 });
+
+test("the butt of his rifle lands on the man in front of him, one blow a press, without stopping him", async () => {
+  await game.load({ scenario: "lineup", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(...DROP) });
+  await game.order(1, "drop", { pos: v3(DROP[0], DROP[1] - 1.5) });
+  await game.step(DESCENT);
+  const ours = async () => (await commanders(0)).find((s) => s.ctl !== 0);
+  const theirs = async () => (await commanders(1)).find((s) => s.ctl !== 0);
+  const he = await ours();
+  const foe = await theirs();
+  assert.ok(far(he.pos, foe.pos) < 2, `within arm's reach (${he.pos}, ${foe.pos})`);
+  const yaw = Math.atan2(-(foe.pos[0] - he.pos[0]), -(foe.pos[1] - he.pos[1]));
+  const strikes = async () => (await game.stats()).counters.commander_melee ?? 0;
+  await game.order(0, "pilot_input", { aim_yaw: yaw, melee: true });
+  await game.step(0.1);
+  assert.equal((await theirs()).hp, foe.hp, "not before it lands");
+  await game.step(0.2);
+  const hurt = (await theirs()).hp;
+  assert.ok(hurt < foe.hp - 30, `a heavy blow (${foe.hp} to ${hurt})`);
+  await game.step(1.5);
+  assert.equal(await strikes(), 1, "the key held down is one blow");
+  assert.equal((await theirs()).hp, hurt);
+
+  // walking away as he swings at the air: he keeps going, and has no hand for the trigger
+  const from = await ours();
+  await game.order(0, "pilot_input", { aim_yaw: yaw + Math.PI, throttle: 1 });
+  await game.step(0.3);
+  await game.order(0, "pilot_input", { aim_yaw: yaw + Math.PI, throttle: 1, melee: true, fire: true });
+  await game.step(0.4);
+  const now = await ours();
+  assert.equal(await strikes(), 2);
+  assert.ok(far(now.pos, from.pos) > 1.5, `still walking (${far(now.pos, from.pos).toFixed(2)} m)`);
+  assert.equal(now.mag, from.mag, "not a round fired");
+  await game.step(0.5);
+  assert.ok((await ours()).mag < from.mag, "till it's done");
+});

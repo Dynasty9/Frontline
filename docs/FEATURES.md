@@ -3768,9 +3768,11 @@ paratroopers', `paradrop.gd`).
   sprint (not while aiming or firing), C or Ctrl to crouch (out of a sprint, a slide: off at 1.15 times his running
   speed, slowing to a crouched walk over 0.9 s, the way he was running), Z prone (a crawl at 0.28 of a walk; a man who would
   walk while prone is stood back up, so he crawls), Space to jump (3.6 m/s up, over low walls), the left button
-  to fire, the right to aim (0.6 of the pace), Q to strike with the rifle's butt (the nearest enemy within 2 m
-  and in front of him, `CommanderBody.melee_mark`, as a soldier's own melee lands), R to reload (he reloads by himself when the magazine is empty), G
-  to throw a fragmentation grenade at the ground he looks at (no nearer than 8 m, no farther than 26). He walks at a soldier's pace
+  to fire, the right to aim (0.6 of the pace), Q to strike with the rifle's butt or the pistol (`ButtStroke`: one
+  blow a press, on the move, landing 0.2 s after it on the nearest enemy within 2 m and in front of him,
+  `CommanderBody.melee_mark`; his weapon is ready again at 0.62 s, and a reload he was at is begun again). Going
+  over a low wall he plants his free hand on it (`WallHand`, seen by him alone), R to reload (he reloads by himself when the magazine is empty), G
+  to throw a fragmentation grenade the way he looks (`HandGrenade`, above). He walks at a soldier's pace
   over a soldier's ground: slowed by what slows them, stopped by walls and deep water, over low walls, through
   doors. He has 130 health against a rifleman's 100 and two grenades.
 - **Shooting** (`Gunplay`). A soldier under his own head rolls for each shot; a player's rounds go where he puts them.

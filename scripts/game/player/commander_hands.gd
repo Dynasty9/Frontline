@@ -22,8 +22,6 @@ const HIP := [Vector3(0.2, -0.235, -0.56), Vector3(0.0, 0.06, 0.0)]
 const SPRINT := [Vector3(0.08, -0.25, -0.34), Vector3(-0.42, 0.8, 0.3)]
 const AIM_Z := -0.13  # the grip this far ahead of the eye when aimed: the stock in his shoulder
 const RELOAD_DIP := [Vector3(-0.02, -0.08, 0.04), Vector3(0.45, -0.25, 0.55)]
-## The butt driven forward and round at a man in front of him.
-const JAB := [Vector3(-0.1, 0.06, -0.2), Vector3(0.25, 0.9, -0.5)]
 ## Out of the way, dropped to his side, while his hand is busy with a grenade.
 const LOWERED := [Vector3(0.12, -0.3, 0.12), Vector3(-0.7, 0.5, 0.4)]
 
@@ -35,7 +33,6 @@ var hip_pose: Array = HIP
 var sprint_pose: Array = SPRINT
 var aim_z := AIM_Z
 var reload_dip: Array = RELOAD_DIP
-var jab_pose: Array = JAB
 var lowered_pose: Array = LOWERED
 ## A magnified optic (the M4's ACOG): looking through it the view is the
 ## scope's picture (`CommanderView.scoped`), not the back of its body.
@@ -95,7 +92,8 @@ var _mag_up := 0.0
 var _port := ViewmodelRifle.AKM_PORT  # where the empty cases leave this rifle
 var _sway := Vector2.ZERO  # the rifle lagging the turn of his head (rad)
 var lowered := 0.0  # 0 .. 1, the rifle dropped out of the way (`LOWERED`), as the view eases it
-var jab := 0.0  # 0 .. 1, how far into a stroke with the butt (`JAB`)
+var strike := -1.0  # how long into a blow with it he is (s; -1: he isn't): ButtStroke
+var over := -1.0  # and into going over a wall with a hand on it (WallHand)
 
 
 ## The hands for a commander of `team` carrying `weapon` (a unit's weapon key:
@@ -348,7 +346,6 @@ func _pistol_poses() -> void:
 	aim_z = -0.36
 	hip_pose = [Vector3(0.082, -0.182, -0.4), Vector3(0.03, 0.07, -0.04)]
 	sprint_pose = [Vector3(0.12, -0.23, -0.3), Vector3(0.75, 0.3, 0.12)]
-	jab_pose = [Vector3(-0.03, 0.0, -0.14), Vector3(0.1, 0.2, 0.25)]
 	lowered_pose = [Vector3(0.12, -0.33, -0.18), Vector3(-1.0, 0.1, 0.25)]
 
 
@@ -370,11 +367,10 @@ func _plain_pistol(dark: Color) -> void:
 ## How the character's arms carry a rifle, kept so the cut ends of his sleeves
 ## (at the elbows) stay below the edge of the view: low at his right hip, turned
 ## in so the receiver shows its side and the muzzle is on the middle of the
-## view; across him and low to run; thrust out for a stroke with the butt.
+## view; across him and low to run.
 func _real_poses() -> void:
 	hip_pose = [Vector3(0.15, -0.31, -0.38), Vector3(0.05, 0.2, -0.06)]
 	sprint_pose = [Vector3(0.21, -0.37, -0.40), Vector3(-0.3, 0.45, 0.25)]
-	jab_pose = [Vector3(0.03, -0.06, -0.12), Vector3(-0.05, 0.05, 0.15)]
 
 
 ## An AK's open sights as the eye behind them sees them: the rear leaf with
@@ -494,6 +490,10 @@ func weigh(dt: float, v: Vector3) -> void:
 func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stride: float, turn: Vector2) -> void:
 	var at: Vector3 = hip_pose[0]
 	var rot: Vector3 = hip_pose[1]
+	# (a blow is struck from the hip, wherever he had it)
+	var blow := ButtStroke.much(strike)
+	aim *= 1.0 - blow
+	sprint *= 1.0 - blow
 	var aimed := Vector3(0.0, -sight_y, aim_z)
 	at = at.lerp(aimed, aim)
 	rot = rot.lerp(Vector3.ZERO, aim)
@@ -512,15 +512,19 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		at += turned[0]
 		rot += turned[1]
 	if look_over != null:
-		if reload >= 0.0 or aim > 0.05 or sprint > 0.1 or lowered > 0.05 or jab > 0.0 or pulled or (pump != null and pump.busy()):
+		if reload >= 0.0 or aim > 0.05 or sprint > 0.1 or lowered > 0.05 or strike >= 0.0 or over >= 0.0 or pulled or (pump != null and pump.busy()):
 			look_over.stop()
 		var seen := look_over.turn(dt)
 		at += seen[0]
 		rot += seen[1]
 	at = at.lerp(lowered_pose[0], lowered)
 	rot = rot.lerp(lowered_pose[1], lowered)
-	at += jab_pose[0] * jab
-	rot += jab_pose[1] * jab
+	var struck := ButtStroke.turn(strike, carried == "pistol")
+	at += struck[0]
+	rot += struck[1]
+	var clear := WallHand.turn(over)
+	at += clear[0]
+	rot += clear[1]
 	# the stride: a figure of eight at the hip, almost nothing at the eye
 	var bob := stride * (1.0 - aim * 0.85)
 	at += Vector3(sin(step) * 0.011, -absf(cos(step)) * 0.013, 0.0) * bob
@@ -559,8 +563,9 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	if look_over != null and reload < 0.0:
 		look_over.work()
 	if pistol != null and reload < 0.0 and look_over.much <= 0.0:
-		pistol.join(lowered)
+		pistol.join(maxf(lowered, blow))  # (a blow with it is struck one-handed)
 	_work(dt, reload, aim)
+	WallHand.work(self, over)
 	flash.going = eye().basis * _going if _going != Vector3.INF else Vector3.ZERO
 	flash.step(dt, eye(), gun.transform)
 	light.light_energy = 0.0 if quiet else flash.brightness * lerpf(2.0, 0.4, aim)

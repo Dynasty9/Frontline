@@ -188,12 +188,17 @@ func test_his_arms_hold_the_rifle() -> void:
 		var end_right := _far_end(h.trigger_arm)
 		var end_support := _far_end(h.support)
 		check(not end_right.is_empty() and not end_support.is_empty(), "%s: the sleeves' far ends are known" % weapon)
-		var poses: Array = [["at the hip", 0.0, 0.0, -1.0, 0.0], ["aimed", 1.0, 0.0, -1.0, 0.0], ["sprinting", 0.0, 1.0, -1.0, 0.0], ["with the butt", 0.0, 0.0, -1.0, 1.0]]
+		var poses: Array = [["at the hip", 0.0, 0.0, -1.0, 0.0], ["aimed", 1.0, 0.0, -1.0, 0.0], ["sprinting", 0.0, 1.0, -1.0, 0.0]]
+		for blow: float in [0.1, 0.16, ButtStroke.LANDS, 0.25, 0.32, 0.4, 0.5]:
+			poses.append(["with the butt", 0.0, 0.0, -1.0, blow])
+		for over: float in [0.07, 0.13, 0.25, 0.36, 0.46, 0.54]:
+			poses.append(["over a wall", 0.0, 0.0, -1.0, over])
 		for i in 40:
 			poses.append(["reloading" if i < 20 else "reloading empty", 0.0, 0.0, (i % 20) * 0.05 + 0.03, 0.0])
 			poses.append(["looking it over", 0.0, 0.0, -1.0, 0.0, (i + 0.5) / 40.0])
 		for pose: Array in poses:
-			h.jab = pose[4]
+			h.strike = pose[4] if pose[0] == "with the butt" else -1.0
+			h.over = pose[4] if pose[0] == "over a wall" else -1.0
 			if h.change != null:
 				h.change.at = -1.0  # (each one from its beginning)
 			h.empty = pose[0] == "reloading empty"
@@ -206,8 +211,7 @@ func test_his_arms_hold_the_rifle() -> void:
 			for wide: float in [62.0, 78.0]:  # (the default field of view, and a wide one)
 				var fov := wide * lerpf(1.0, 0.62, pose[1])
 				var into := maxf(_into_picture(end_right, xf * h.trigger_arm.transform * h.trigger_arm.sleeve.transform, fov, 16.0 / 9.0), _into_picture(end_support, xf * h.support.transform * h.support.sleeve.transform, fov, 16.0 / 9.0))
-				check(into <= -0.03, "%s %s: the sleeves' ends are out of the picture (%.2f in at %.0f degrees, %.2f through)" % [weapon, pose[0], into, wide, pose[-1] if pose.size() > 5 else pose[3]])
-		h.jab = 0.0
+				check(into <= -0.03, "%s %s: the sleeves' ends are out of the picture (%.2f in at %.0f degrees, %.2f through)" % [weapon, pose[0], into, wide, pose[-1] if pose.size() > 5 or float(pose[4]) > 0.0 else pose[3]])
 		h.free()
 	cam.free()
 
