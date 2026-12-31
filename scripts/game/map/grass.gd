@@ -1889,8 +1889,8 @@ uniform vec3 tip_col : source_color = vec3(0.38, 0.45, 0.23);
 uniform vec3 dry_col : source_color = vec3(0.55, 0.49, 0.3);
 uniform vec3 head_col : source_color = vec3(0.3, 0.2, 0.12);  // (a reed's seed head)
 uniform float wind = 0.11;
-uniform float thin_from = 2.5;  // a blade is drawn at its real width nearer than this (m)
-uniform float thin_to = 9.0;  // and as broad as it's modelled, to show from a height, past this
+uniform float thin_from = 1.2;  // a blade is drawn at its real width nearer than this (m)
+uniform float thin_to = 4.0;  // and as broad as it's modelled, to show from a height, past this
 uniform float grass_reach = 75.0;  // where the last blades stand (Grass.GRASS_REACH)
 uniform sampler2DArray scar : filter_linear, repeat_disable;
 uniform sampler2D drift_tex : hint_default_black, filter_linear, repeat_disable;  // (SnowDrift)
@@ -2050,7 +2050,7 @@ void vertex() {
 		VERTEX *= 1.0 - smoothstep(0.32, 0.72, marks.b + (rnd - 0.5) * 0.55);
 		VERTEX *= 1.0 - smoothstep(reach - BAND, reach - JITTER * 0.5, far);
 #ifdef TURF
-		float edge = 0.55 * smoothstep(2.5, grass_reach - 1.0, eye_far);
+		float edge = 0.55 * smoothstep(1.2, grass_reach - 2.0, eye_far);
 #else
 		float edge = smoothstep(grass_reach - 60.0, grass_reach - 6.0, far);
 #endif
