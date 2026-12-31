@@ -470,6 +470,22 @@ func mark() -> Dictionary:
 	return FieldMarks.mark(world, world.cam.cam, [s])
 
 
+const NOSE := 0.42  # a wall this near his eyes leaves no room for his weapon at all (m)
+
+
+## How much of the room his weapon wants in front of him a wall (or a vehicle)
+## takes up, 0 to 1. The ground doesn't count: he lies on that.
+func _cramped() -> float:
+	if view_name() != EYES or not hands.visible:
+		return 0.0
+	var from := drawn() + Vector3.UP * eye_height()
+	var most := hands.reach() + 0.15
+	var hit: Dictionary = world.combat.ray(from, from + aim_dir() * most)
+	if hit.is_empty() or not hit.has("collider"):
+		return 0.0
+	return clampf((most - from.distance_to(hit.position)) / (most - NOSE), 0.0, 1.0)
+
+
 ## Shows him telling the others something with his free hand (HandSignal), if it is free.
 func tell(what: String) -> void:
 	if hands != null and hands.visible and hands.can_signal(ads, sprint, _reload):
@@ -722,6 +738,7 @@ func _feel(dt: float) -> void:
 		var busy := _reload >= 0.0 or aiming or hands.pulled or frag.busy() or strike.busy() or (hands.pump != null and hands.pump.busy())
 		hands.crawling = move_toward(hands.crawling, 1.0 if post == Soldier.Post.PRONE and stride > 0.12 and not busy else 0.0, dt * 4.0)
 		hands.sliding = move_toward(hands.sliding, 1.0 if s.act == Soldier.Act.SLIDE and not busy else 0.0, dt * 6.0)
+		hands.cramped = lerpf(hands.cramped, _cramped(), 1.0 - exp(-dt * 13.0))
 		# (crouching and getting up again throw its weight about as a step does)
 		var sinks := (eye_h - stood) / maxf(dt, 0.001) * 0.4
 		hands.weigh(dt, Basis(Vector3.UP, c.aim_yaw).inverse() * going + Vector3.UP * sinks)

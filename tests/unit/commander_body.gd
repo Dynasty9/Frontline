@@ -199,6 +199,8 @@ func test_his_arms_hold_the_rifle() -> void:
 		for i in 12:
 			poses.append(["pointing", 0.0, 0.0, -1.0, (i + 0.5) * 0.8 / 12.0])
 			poses.append(["calling", 0.0, 0.0, -1.0, (i + 0.5) * 1.3 / 12.0])
+		for close: float in [0.3, 0.6, 1.0]:
+			poses.append(["at a wall", 0.0, 0.0, -1.0, close])
 		poses.append(["sliding", 0.0, 0.0, -1.0, 0.0])
 		for up: float in [0.25, 0.5, 0.75]:
 			poses.append(["on its way up", up, 0.0, -1.0, 0.0])
@@ -211,6 +213,7 @@ func test_his_arms_hold_the_rifle() -> void:
 			h.crawling = 1.0 if pose[0] == "crawling" else 0.0
 			h.sliding = 1.0 if pose[0] == "sliding" else 0.0
 			h.signals.stop()
+			h.cramped = pose[4] if pose[0] == "at a wall" else 0.0
 			var telling: bool = pose[0] in ["pointing", "calling"]
 			if telling:
 				h.signals.give("point" if pose[0] == "pointing" else "call")
@@ -225,6 +228,9 @@ func test_his_arms_hold_the_rifle() -> void:
 				h.look_over.at = pose[5]
 			h.pose(0.0001 if pose.size() > 5 or telling else 1.0, pose[1], pose[2], pose[3], float(pose[4]) if going else 0.0, 1.0 if going else 0.0, Vector2.ZERO)
 			var xf := cam.global_transform.affine_inverse() * h.gun.global_transform
+			if h.cramped == 1.0:
+				var nose := xf * h.muzzle
+				check(-nose.z < 0.47, "%s: drawn in from a wall right in front of him (its muzzle %.2f m out)" % [weapon, -nose.z])
 			for wide: float in [62.0, 78.0]:  # (the default field of view, and a wide one)
 				var fov := wide * lerpf(1.0, 0.62, pose[1])
 				var into := maxf(_into_picture(end_right, xf * h.trigger_arm.transform * h.trigger_arm.sleeve.transform, fov, 16.0 / 9.0), _into_picture(end_support, xf * h.support.transform * h.support.sleeve.transform, fov, 16.0 / 9.0))

@@ -98,6 +98,8 @@ var lowered := 0.0  # 0 .. 1, the rifle dropped out of the way (`LOWERED`), as t
 var strike := -1.0  # how long into a blow with it he is (s; -1: he isn't): ButtStroke
 var crawling := 0.0  # 0 .. 1, hauling himself along on his elbows with it (WeaponSwing), as the view eases it
 var sliding := 0.0  # and down on his hip in a slide
+var cramped := 0.0  # 0 .. 1, how much too close he is to a wall to hold it out in front of him
+var _levelled := 0.0  # 0 .. 1, pointing it all the same: he's firing or aiming
 var _seated := false  # up at his eye and in his shoulder
 var over := -1.0  # and into going over a wall with a hand on it (WallHand)
 
@@ -474,6 +476,20 @@ var _going := Vector3.INF
 var _rough := Vector3.ZERO
 
 
+## Too close to a wall to hold it out: [moved, turned].
+const CRAMPED := [Vector3(0.015, -0.055, 0.15), Vector3(0.95, 0.12, 0.2)]
+
+
+## How far out in front of his eyes the muzzle reaches when he holds it level (m).
+func reach() -> float:
+	return -hip_pose[0].z - muzzle.z
+
+
+## How much a magazine change has the weapon to itself, 0 to 1.
+static func _dip(reload: float) -> float:
+	return 0.0 if reload < 0.0 else smoothstep(0.0, 0.12, reload) * (1.0 - smoothstep(0.88, 1.0, reload))
+
+
 ## Is his free hand free, to tell the others something with (HandSignal)?
 func can_signal(aim: float, sprint: float, reload: float) -> bool:
 	return support != null and reload < 0.0 and aim < 0.3 and sprint < 0.3 and lowered < 0.05 and strike < 0.0 and over < 0.0 and not pulled \
@@ -516,6 +532,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	var rot: Vector3 = hip_pose[1]
 	# (a blow is struck from the hip, wherever he had it)
 	var blow := ButtStroke.much(strike)
+	var free := 1.0 - blow
 	aim *= 1.0 - blow
 	sprint *= 1.0 - blow
 	var aimed := Vector3(0.0, -sight_y, aim_z)
@@ -547,6 +564,13 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		var seen := look_over.turn(dt)
 		at += seen[0]
 		rot += seen[1]
+	if cramped > 0.0:
+		# (up against a wall: muzzle up and the lot drawn in to his chest, or,
+		# if he means to fire, straight back)
+		_levelled = move_toward(_levelled, 1.0 if pulled or aim > 0.1 or _since < 0.7 else 0.0, dt * 9.0)
+		var in_close := cramped * free * (1.0 - sprint) * (1.0 - _levelled) * (1.0 - _dip(reload))
+		at += CRAMPED[0] * in_close + Vector3(0.0, 0.0, cramped * _levelled * lerpf(0.16, 0.05, aim))
+		rot += CRAMPED[1] * in_close
 	if not can_signal(aim, sprint, reload):
 		signals.stop()
 	var told := signals.turn(dt)
@@ -561,7 +585,6 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	at += clear[0]
 	rot += clear[1]
 	# what the rest of him is doing: running, bringing it up, crawling, sliding
-	var free := 1.0 - blow
 	for moved: Array[Vector3] in [WeaponSwing.run(step, sprint * minf(stride, 1.0)), WeaponSwing.shouldered(aim),
 			WeaponSwing.crawl(step, crawling * free * (1.0 - aim)), WeaponSwing.slide(_breath, sliding * free * (1.0 - aim))]:
 		at += moved[0]
