@@ -44,7 +44,7 @@ var hands: CommanderHands
 ## A test's hands instead of the keys (--pilot-hold): {"throttle", "strafe",
 ## "lift", "aim" (where he looks, a bearing on the map, radians to the left of
 ## up it), "pitch", "fire", "missile" (reload), "smoke" (a grenade), "ads"
-## (aiming), "jump"}.
+## (aiming), "jump", "look" (over his weapon)}.
 var test_hold := {}
 var buying := false  # (Trench Assault) what supply buys is up
 ## The controls card (the help key).
@@ -242,6 +242,8 @@ func _read() -> void:
 				c.buttons |= int(pair[1])
 		if test_hold.has("light") and hands != null and hands.lamp != null:
 			hands.lamp.visible = float(test_hold.light) > 0.5
+		if test_hold.has("look") and hands != null and hands.look_over != null and hands.look_over.at < 0.0 and hands.look_over.much <= 0.0:
+			look_over()
 		return
 	if _typing():
 		return
@@ -261,6 +263,12 @@ func _read() -> void:
 		if Keys.held(String(pair[0])):
 			c.buttons |= int(pair[1])
 	c.lift = _lift(want_sprint and not c.has(PilotInput.AIM) and not c.has(PilotInput.FIRE))
+
+
+## Has him look over what he's carrying.
+func look_over() -> void:
+	if hands != null and hands.look_over != null and _reload < 0.0 and not CommanderBody.in_air(s):
+		hands.look_over.ask()
 
 
 ## His hands for the tick about to be sent: as they are now, with any trigger
@@ -300,7 +308,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if buying and _buy(ev):
 		get_viewport().set_input_as_handled()
 		return
-	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "foot_light", "help"]):
+	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "foot_light", "foot_inspect", "help"]):
 		"foot_map":
 			pilot.release()
 		"foot_supply":
@@ -310,6 +318,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		"foot_light":
 			if hands != null and hands.switch_lamp():
 				Sfx.ui("click", -6.0, 1.5)
+		"foot_inspect":
+			look_over()
 		"foot_use":
 			var seat := boardable()
 			if seat != null:

@@ -183,9 +183,9 @@ const AKM_DRY_BEATS := [
 ## When the old magazine is his hand's, when the new one is home, and (dry)
 ## when the old one goes of itself and how (m/s, in the rifle's frame), for each.
 const M4_KEPT_MAG := [0.17, 0.65, -1.0, Vector3.ZERO]
-const M4_DRY_MAG := [0.17, 0.505, 0.145, Vector3(0.0, -1.1, 0.0)]
+const M4_DRY_MAG := [0.23, 0.505, 0.145, Vector3(0.0, -1.1, 0.0)]
 const AKM_KEPT_MAG := [0.16, 0.67, -1.0, Vector3.ZERO]
-const AKM_DRY_MAG := [0.12, 0.525, 0.315, Vector3(0.0, -0.7, -1.5)]
+const AKM_DRY_MAG := [0.15, 0.525, 0.315, Vector3(0.0, -0.7, -1.5)]
 const FALLS := 9.8
 const LANDS := 0.5  # how long after it leaves the rifle the old one is heard on the ground (s)
 
@@ -235,8 +235,8 @@ func turn(reload: float) -> Array:
 	if reload < 0.0:
 		return [Vector3.ZERO, Vector3.ZERO]
 	var way: Array = (AKM_DRY_RIFLE if dry else AKM_KEPT_RIFLE) if akm else (M4_DRY_RIFLE if dry else M4_KEPT_RIFLE)
-	var i := _step(way, reload)
-	var u := _along(way, i, reload)
+	var i := step_of(way, reload)
+	var u := along(way, i, reload)
 	return [(way[i - 1][1] as Vector3).lerp(way[i][1], u), (way[i - 1][2] as Vector3).lerp(way[i][2], u)]
 
 
@@ -255,7 +255,11 @@ func work(reload: float, length: float) -> void:
 		hands.support.take(hands.holds)
 		return
 	_beats(was)
-	_other_hand(reload)
+	var when := _magazine_when()
+	var his := reload > float(when[0]) and reload < float(when[1])
+	other_hand((AKM_DRY_HAND if dry else AKM_KEPT_HAND) if akm else (M4_DRY_HAND if dry else M4_KEPT_HAND), reload, 1.0, his)
+	# (while his hand is still down at the pouch the well stands open)
+	hands.magazine.visible = not dry or his or reload < float(when[2]) or reload >= float(when[1])
 	_falling(was, length)
 	if akm and dry:
 		_rack(reload)
@@ -269,24 +273,25 @@ func _beats(was: float) -> void:
 			hands.jolt(beat[2])
 
 
-func _other_hand(reload: float) -> void:
-	var way: Array = (AKM_DRY_HAND if dry else AKM_KEPT_HAND) if akm else (M4_DRY_HAND if dry else M4_KEPT_HAND)
-	var i := _step(way, reload)
-	var u := _along(way, i, reload)
+## His other hand `reload` of the way along `way`, `much` of him at it, and the
+## magazine with it while it's `his`.
+func other_hand(way: Array, reload: float, eased: float, his: bool) -> void:
+	var i := step_of(way, reload)
+	var u := along(way, i, reload)
 	var a: Array = way[i - 1]
 	var b: Array = way[i]
 	var there := hands.magazine_hand()
-	var much := lerpf(a[2], b[2], u)
+	var much := lerpf(a[2], b[2], u) * eased
 	var lip := AKM_LIP if akm else M4_LIP
-	var tip := Transform3D(Basis.IDENTITY, lip) * Transform3D(Basis(Vector3.RIGHT, lerpf(a[4], b[4], u)), -(Basis(Vector3.RIGHT, lerpf(a[4], b[4], u)) * lip))
+	var tilt := Basis(Vector3.RIGHT, lerpf(a[4], b[4], u) * eased)
+	var tip := Transform3D(tilt, lip - tilt * lip)
 	var arm := hands.support
-	arm.transform = CommanderHands.between(hands.holds.at, tip * there, much, (a[1] as Vector3).lerp(b[1], u))
-	arm.bend(hands.holds.toward(hands.on_magazine, much).toward(FirstPersonArms.hold("open"), lerpf(a[3], b[3], u)))
-	var when := _magazine_when()
-	if reload > float(when[0]) and reload < float(when[1]) and much > 0.99:
-		hands.magazine.transform = arm.transform * there.affine_inverse()
-	# (his hand is still down at the pouch, and the well stands open)
-	hands.magazine.visible = not dry or reload < float(when[2]) or reload >= float(when[1]) or (much > 0.99 and reload > float(when[0]))
+	var off := (a[1] as Vector3).lerp(b[1], u) * eased
+	arm.transform = CommanderHands.between(hands.holds.at, tip * there, much, off)
+	arm.bend(hands.holds.toward(hands.on_magazine, much).toward(FirstPersonArms.hold("open"), lerpf(a[3], b[3], u) * eased))
+	if his:
+		# (put down in a hurry, it slides home by itself as his hand leaves it)
+		hands.magazine.transform = arm.transform * there.affine_inverse() if much > 0.99 else Transform3D(Basis.IDENTITY, off)
 
 
 func _magazine_when() -> Array:
@@ -325,8 +330,8 @@ func _falling(was: float, length: float) -> void:
 func _rack(reload: float) -> void:
 	if reload <= float(AKM_RACK[0][0]) or reload >= float(AKM_RACK[-1][0]):
 		return
-	var i := _step(AKM_RACK, reload)
-	var u := _along(AKM_RACK, i, reload)
+	var i := step_of(AKM_RACK, reload)
+	var u := along(AKM_RACK, i, reload)
 	var a: Array = AKM_RACK[i - 1]
 	var b: Array = AKM_RACK[i]
 	drawn = lerpf(a[4], b[4], u)
@@ -336,7 +341,7 @@ func _rack(reload: float) -> void:
 
 
 ## The step of `way` he's on the way to at `u`.
-static func _step(way: Array, u: float) -> int:
+static func step_of(way: Array, u: float) -> int:
 	var i := 1
 	while i < way.size() - 1 and u > float(way[i][0]):
 		i += 1
@@ -344,7 +349,7 @@ static func _step(way: Array, u: float) -> int:
 
 
 ## And how far he is on the way there from the one before.
-static func _along(way: Array, i: int, u: float) -> float:
+static func along(way: Array, i: int, u: float) -> float:
 	var k := clampf((u - float(way[i - 1][0])) / maxf(float(way[i][0]) - float(way[i - 1][0]), 0.0001), 0.0, 1.0)
 	match int((way[i] as Array)[-1]):
 		BLOW:

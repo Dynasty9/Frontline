@@ -75,3 +75,28 @@ func test_quicker_with_rounds_left() -> void:
 		var w: Dictionary = Defs.WEAPONS[weapon]
 		check(RifleReload.time(w, false) < RifleReload.time(w, true) - 0.3, "%s: quicker with one up the spout" % weapon)
 		check(RifleReload.time(w, true) <= float(w.reload), "%s: and empty, no longer than any rifleman's" % weapon)
+
+
+## A look at his weapon ends by itself, or the moment he's asked for anything
+## else, and leaves everything where it was.
+func test_a_look_at_it_ends_at_once() -> void:
+	if not FirstPersonArms.has():
+		return
+	for cut: bool in [false, true]:
+		var h := _hands("rifle", false)
+		var rest := h.gun.transform.basis
+		h.look_over.ask()
+		for i in (120 if cut else ceili(WeaponLook.LASTS * 60.0) + 20):
+			h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+			if i == 40:
+				check(h.gun.transform.basis.get_rotation_quaternion().angle_to(rest.get_rotation_quaternion()) > 0.7, "turned over to see its side")
+		if cut:
+			h.pulled = true
+			for i in 60:
+				h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+				if i == 12:
+					check(h.look_over.much == 0.0, "a fifth of a second after the trigger he's done with it")
+		check(h.look_over.at < 0.0 and h.look_over.much == 0.0, "it's over")
+		check(h.gun.transform.basis.get_rotation_quaternion().angle_to(rest.get_rotation_quaternion()) < 0.05, "back as he holds it")
+		check(h.support.transform.is_equal_approx(h.holds.at) and h.magazine.transform.is_equal_approx(Transform3D.IDENTITY), "his hand and the magazine too")
+		h.free()

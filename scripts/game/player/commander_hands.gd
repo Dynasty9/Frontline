@@ -47,6 +47,7 @@ var weapon := "rifle"  # his side's rifle, by which his kit is read
 var carried := "rifle"  # and what he has in his hands
 var pump: PumpGun  # the shotgun's works, if that's what it is
 var change: RifleReload  # and how he changes a rifle's magazine (null on the simple rifle)
+var look_over: WeaponLook  # and a look at what he's carrying
 var reload_time := 2.0  # how long the change he's at takes him (s)
 var quiet := false  # a suppressor: no flame at the muzzle to speak of, more smoke
 var flare := 1.0  # how big its flash is (a brake's is bigger)
@@ -180,6 +181,7 @@ func _real_arms(team: int, look: SkinnedRifleman) -> void:
 	on_magazine = FirstPersonArms.hold("shell" if carried == "shotgun" else rifle + " magazine")
 	trigger_arm.take(_ready_grip)
 	support.take(holds)
+	look_over = WeaponLook.new(self)
 
 
 ## Prints his sleeves like his own uniform. His character is built over some
@@ -449,6 +451,12 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		var turned := change.turn(reload)
 		at += turned[0]
 		rot += turned[1]
+	if look_over != null:
+		if reload >= 0.0 or aim > 0.05 or sprint > 0.1 or lowered > 0.05 or jab > 0.0 or pulled or (pump != null and pump.busy()):
+			look_over.stop()
+		var seen := look_over.turn(dt)
+		at += seen[0]
+		rot += seen[1]
 	at = at.lerp(LOWERED[0], lowered)
 	rot = rot.lerp(LOWERED[1], lowered)
 	at += jab_pose[0] * jab
@@ -488,6 +496,8 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	gun.transform = Transform3D(Basis.from_euler(rot), at)
 	if change != null:
 		change.work(reload, reload_time)
+	if look_over != null and reload < 0.0:
+		look_over.work()
 	_work(dt, reload, aim)
 	flash.going = eye().basis * _going if _going != Vector3.INF else Vector3.ZERO
 	flash.step(dt, eye(), gun.transform)

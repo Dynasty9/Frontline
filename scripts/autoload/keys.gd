@@ -160,6 +160,7 @@ const ACTIONS := [
 	["foot_grenade", "Throw a grenade", "On foot", "foot", KEY_G, NONE, "Where you're looking, as far as an arm can put it."],
 	["foot_mark", "Mark what you're looking at", "On foot", "foot", -MOUSE_BUTTON_MIDDLE, KEY_T, "An enemy in your sights: enemy spotted, for your whole side (and the mark follows him while he's seen). Anything else: look here."],
 	["foot_light", "Torch on or off", "On foot", "foot", KEY_L, NONE, "With a torch on the rifle (the barracks)."],
+	["foot_inspect", "Look over your weapon", "On foot", "foot", KEY_I, NONE, "Both sides of it, and the rounds in a rifle's magazine. Anything else you do ends it."],
 	["foot_use", "Get in a vehicle", "On foot", "foot", KEY_F, KEY_M, "Any vehicle of your side beside you: you take its controls."],
 	["foot_view", "First / third person", "On foot", "foot", KEY_V, NONE, ""],
 	["foot_supply", "Call up supply", "On foot", "foot", KEY_X, NONE, "In Trench Assault: what your side's supply buys. The number keys buy it; the key again puts it away."],
