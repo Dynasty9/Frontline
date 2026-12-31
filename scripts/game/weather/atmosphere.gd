@@ -1363,6 +1363,15 @@ func apply_settings() -> void:
 		world.cam.cam.fov = clampf(float(s.get_v("fov")), 35.0, 75.0)
 		world.cam.edge_pan = bool(s.get_v("edge_pan"))
 	env.ssil_enabled = s.get_v("ssil")
+	if OS.has_environment("FL_SSAO"):
+		# (measuring: intensity, radius, power and share on direct light, to
+		# match a look with fewer passes)
+		var o := OS.get_environment("FL_SSAO").split_floats(",")
+		if o.size() == 4:
+			env.ssao_intensity = o[0]
+			env.ssao_radius = o[1]
+			env.ssao_power = o[2]
+			env.ssao_light_affect = o[3]
 	env.sdfgi_enabled = s.get_v("gi")
 	env.volumetric_fog_enabled = s.get_v("vol_fog")
 	env.glow_enabled = s.get_v("glow")
@@ -1391,8 +1400,10 @@ func apply_settings() -> void:
 	# filter's extra taps cost 0.9 ms a frame at 1728x1080 on the Mac, and its
 	# penumbrae, enlarged three times round trees, bushes, trenches and rocks,
 	# came out the same)
-	RenderingServer.directional_soft_shadow_filter_set_quality(
-		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sh])
+	var sun_filter: RenderingServer.ShadowQuality = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sh]
+	if OS.has_environment("FL_SUN_FILTER"):  # (measuring: 0 hard to 5 ultra)
+		sun_filter = int(OS.get_environment("FL_SUN_FILTER")) as RenderingServer.ShadowQuality
+	RenderingServer.directional_soft_shadow_filter_set_quality(sun_filter)
 	# the cascades' own splits; the adaptive fit (_fit_shadows) moves them next frame
 	sun.directional_shadow_split_1 = 0.1
 	sun.directional_shadow_split_2 = 0.2

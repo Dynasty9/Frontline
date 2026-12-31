@@ -30,12 +30,12 @@ const PRESETS := {
 	"high": {"shadows": 2, "ssao": true, "ao_q": 2, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
 		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
 		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
-	"ultra": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
+	"ultra": {"shadows": 3, "ssao": true, "ao_q": 2, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
 		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 3, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
 		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
 	# everything Ultra has, and all of the cinematic lighting on top: for a
 	# fast graphics card, screenshots and replays
-	"cinematic": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
+	"cinematic": {"shadows": 3, "ssao": true, "ao_q": 2, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
 		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": true, "alpine_haze": true, "lod": 2, "aniso": 3, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
 		"shadow_fit": true, "light_shadows": 2, "phys_sky": true, "lens": true, "shafts": true, "local_exp": true, "eye_adapt": true, "film": true, "heat_haze": true, "motion_blur": 1, "time_passes": true, "vol_clouds": true},
 }
@@ -444,7 +444,7 @@ func save() -> void:
 		return
 	var cf := ConfigFile.new()
 	cf.set_value("main", "preset", preset)
-	cf.set_value("main", "cfg_version", 5)
+	cf.set_value("main", "cfg_version", 6)
 	for k: Variant in v:
 		cf.set_value("main", k, v[k])
 	write_whole(cf, PATH)
@@ -539,4 +539,9 @@ func _load(path := PATH) -> void:
 	# one of them, and at 16x, takes it.
 	if int(cf.get_value("main", "cfg_version", 1)) < 5 and (preset == "ultra" or preset == "cinematic") and int(v.aniso) == 4:
 		v.aniso = int(PRESETS[preset].aniso)
+		save()
+	# v6: and their ambient occlusion takes high's samples, not ultra's: the
+	# same corners, eaves and feet of walls, 0.2-0.5 ms a frame less.
+	if int(cf.get_value("main", "cfg_version", 1)) < 6 and (preset == "ultra" or preset == "cinematic") and int(v.ao_q) == 3:
+		v.ao_q = int(PRESETS[preset].ao_q)
 		save()
