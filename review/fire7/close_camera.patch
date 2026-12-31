@@ -1,0 +1,22 @@
+diff --git a/scripts/game/player/rts_camera.gd b/scripts/game/player/rts_camera.gd
+index c8bf74ef..033c5cd5 100644
+--- a/scripts/game/player/rts_camera.gd
++++ b/scripts/game/player/rts_camera.gd
+@@ -727,8 +727,15 @@ func _apply() -> void:
+ 	rotation = Vector3(deg_to_rad(pitch()), yaw, 0)
+ 	cam.position = Vector3(0, 0, dist)
+ 	if world != null:
+-		position.y += maxf(0.0, world.ground_y(cam.global_position) + MIN_HEIGHT - cam.global_position.y)
+-		position.y += _roof_lift(cam.global_position)
++		if OS.has_environment("FL_CAM_LIFT"):
++			# (close-ups only: "t,height;..." holds the aim that high from t on, with no floor but the ground)
++			for part: String in OS.get_environment("FL_CAM_LIFT").split(";", false):
++				if _path_t >= float(part.get_slice(",", 0)):
++					position.y = world.ground_y(focus_pos) + float(part.get_slice(",", 1))
++			position.y += maxf(0.0, world.ground_y(cam.global_position) + 0.5 - cam.global_position.y)
++		else:
++			position.y += maxf(0.0, world.ground_y(cam.global_position) + MIN_HEIGHT - cam.global_position.y)
++			position.y += _roof_lift(cam.global_position)
+ 	# the commander hears the battle from the ground he's looking at
+ 	Sfx.ear = Vector3(focus_pos.x, world.ground_y(focus_pos) + 1.7 if world != null else focus_pos.y, focus_pos.z)
+ 	Sfx.ear_cam = cam
