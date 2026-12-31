@@ -6515,3 +6515,33 @@ is in `mats.gd`, which #1401 changes, so it waits for #1401. Street furniture
 is #1401's. This machine (cloud, 2 cores, 8 GB) can't play the hitch guard's
 battle without swamping, as noted above, so nothing new was measured here.
 Rendered spikes were not measured: no reference PC was reachable from this run.
+
+### Update: 73 Easting, the new mission (main at b4a2ee9, 31 December 2026, morning)
+
+No code change. The mission released in v2.11.0 had not been measured. Cloud
+machine, 2 cores, 7 GB, Godot 4.8 headless, native extension built with the
+installed cargo. `--mission=easting --perf-at=2 --perf-ticks=9000
+--perf-details`, `--fixed-fps 30` (300 s of battle), one run at a time:
+
+| seed | worst tick | made of | ticks over 16.7 / 20 / 33 ms | p95 | p99 |
+| --- | --- | --- | --- | --- | --- |
+| 3 | 18.9 ms at 248.1 s | pathing 15.0 | 1 / 0 / 0 | 5.81 ms | 7.75 ms |
+| 4 | 22.5 ms at 223.9 s | pathing 18.1 | 10 / 6 / 0 | 6.58 ms | 9.52 ms |
+| 4 again, with timers | 22.1 ms at 260.2 s | pathing 19.5 | 4 / 1 / 0 | | |
+
+Temporary timers round the planner's `finish` in `Nav._hand_out` (not
+committed): every pathing tick over 4 ms is the main thread waiting for 10 to
+20 tracked vehicles' routes (60 to 380 m each) sent together the tick before.
+They come every 32 s (seed 4: 127, 159, 191, 224, 256, 292 s), and some
+vehicles ask for the same distance twice running without having moved. The
+cause is the mission's own driver (`EastingMission.drive`, used only with
+nobody in command: tests and an abandoned game): `_line_up` re-orders every
+tank and scout through `_once(..., 30.0)`, so the whole troop is sent again
+every 30 s. A player gives such orders when they choose to, and a burst of
+14 to 20 routes sent at once is already counted as overstated under
+`--fixed-fps` (28 December: the threads get none of the time between ticks).
+So this isn't a player's stutter, and changing the driver would change how
+the mission's tests play. Left alone. The mission's p99 (7.8 to 9.5 ms) is
+higher than the other missions' (1 to 3 ms) but spread over vehicles,
+projectiles and soldiers every tick: the `cpu` lane's, not this one's.
+Rendered spikes were not measured: no reference PC was reachable from this run.
