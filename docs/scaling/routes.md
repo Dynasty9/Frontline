@@ -4,6 +4,21 @@ Measured on a 4-core cloud machine, headless, one run at a time, with
 `--scenario=stress --stress-mode=combat --map-size=2048 --stress-generated
 --scenery=0 --perf-at=0.1 --perf-ticks=600`. Newest first.
 
+## 30 December 2026: repairs searched ahead
+
+Fire, craters and fallen walls change the ground all through a battle, and each change has a few clusters' links costed
+again (`Nav.update_hier`): 1.2 ms a tick with 160 men and 65 vehicles, a seventh of the tick. Over half of it was
+the search for what crossing a cluster costs, which `ClusterCosts` now does on a thread of its own for the next
+cluster in the queue and its neighbours. An answer is used only while none of the ground it read has changed, and
+one that isn't back in time is searched for there and then, so a repair comes to the same costs on the same tick
+on any machine. The loops that pick which pairs to search and link are native too.
+
+Paired runs, the median, ms a tick: 1.22 to 0.91 with 160 men and 65 vehicles, 1.06 to 0.81 with 900 and 40, 0.32 to
+0.28 with 480 and 20 (about 4, 1.5 and 1 % of the whole tick).
+
+Handing the changed weights to the graphs in one call instead of one by one gained nothing that could be measured.
+All nine of `tools/same_battle.py`'s battles are identical.
+
 ## 25 December 2026: routes searched for between ticks
 
 Every order in a battle used to queue for a route, and a tick searched for only
