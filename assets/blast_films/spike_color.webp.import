@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1d3rdwm3f21k"
-path.s3tc="res://.godot/imported/spike_color.webp-a6ced3ba8d8c0207faf7385578090039.s3tc.ctex"
-path.etc2="res://.godot/imported/spike_color.webp-a6ced3ba8d8c0207faf7385578090039.etc2.ctex"
+path.bptc="res://.godot/imported/spike_color.webp-a6ced3ba8d8c0207faf7385578090039.bptc.ctex"
+path.astc="res://.godot/imported/spike_color.webp-a6ced3ba8d8c0207faf7385578090039.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://assets/blast_films/spike_color.webp"
-dest_files=["res://.godot/imported/spike_color.webp-a6ced3ba8d8c0207faf7385578090039.s3tc.ctex", "res://.godot/imported/spike_color.webp-a6ced3ba8d8c0207faf7385578090039.etc2.ctex"]
+dest_files=["res://.godot/imported/spike_color.webp-a6ced3ba8d8c0207faf7385578090039.bptc.ctex", "res://.godot/imported/spike_color.webp-a6ced3ba8d8c0207faf7385578090039.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
