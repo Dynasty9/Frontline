@@ -70,9 +70,16 @@ var gun_override: Dictionary = {}:
 		gun_override = v
 		_sync_gunner()
 		_sync_weapon()
+## Bumped whenever a man joins or leaves the battle's list, or a squad or a
+## side: while it holds, the army's men stand in the same squads in the same
+## order, so the order of battle can keep the squads it gathered from them
+## (HudOrbat._squads_by_sid) rather than walk every man ten times a second.
+static var lineup_rev := 0
 var sname := ""
 var sid := 0:
 	set(v):
+		if v != sid:
+			lineup_rev += 1
 		sid = v
 		body.sid = v
 var squad: Squad = null:

@@ -5826,3 +5826,38 @@ frames, the timers' own cost included): placing the capsules 215, laying out
 the cells 84, filling them 55, gathering the men near the camera (every
 quarter second) 122, sending the arrays 27. The layout and fill, and the
 gathering's walk over every man, are what is left.
+
+## The order of battle keeps its squads while nobody changes squad (31 December 2026)
+
+Ten times a second the order of battle (`HudOrbat._squads_by_sid`) walked
+every man in the battle to put him in his squad, though in a fight men join,
+leave or change squad or side only now and then. A count bumped whenever one
+does (`Soldier.lineup_rev`: a man's squad or side set to something new, a man
+added to or taken off the battle's list) now says whether the last gathering
+still holds, and while it does the list keeps it: the same squads of the same
+men in the same order. Whether each squad is still in the fight, and what its
+row says, are worked out every time as before. Test: `orbat_rows.gd`
+(`test_the_kept_squads_are_a_fresh_gathering`: men moved between squads, out
+of any, over to the other side, killed, joining and leaving, for either side
+and both: every gathering a fresh walk's, in order).
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, the same library for
+both, dummy renderer under a virtual display, 1920x1080, Low,
+`--scenario=stress --units=500 --stress-mode=combat --seed=3 --preset=low
+--perf-at=5 --perf-ticks=900`), the list's own time (`roster drawing`), ms
+over 900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| roster drawing | 501.1, 562.7, 587.0 | 437.6, 404.8, 497.7 |
+
+Lower in every pair: about 0.11 ms a frame less with 500 men (a fifth of the
+list's time). Main-thread script time only, on the stand-in renderer: no GPU
+time or frame rate measured.
+
+Where the list's time went on main (temporary timers, one run, ms over 900
+frames): the comparison 355 (gathering the men 102, laying out the lines 87,
+the rows on screen 100, which squads are alive 27), drawing the sheet when it
+changed about 190. The layout's squad symbols and the rows' states are what
+is left.
