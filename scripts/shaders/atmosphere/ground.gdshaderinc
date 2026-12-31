@@ -1428,7 +1428,10 @@ void fragment() {
 				moss = mix(moss, moss * vec3(0.42, 0.39, 0.36), smudge * 0.75);
 				float soot = smoothstep(0.25, 0.85, scars.a + (fleck - 0.5) * 0.35 + (lumps - 0.5) * 0.3);
 				vec3 soot_col = mix(vec3(0.03, 0.027, 0.024), vec3(0.014, 0.013, 0.012), smoothstep(0.6, 1.0, scars.a)) * (0.8 + 0.4 * fleck);
-				soot_col = mix(soot_col, vec3(0.075, 0.073, 0.07), smoothstep(0.8, 0.9, fleck) * smoothstep(0.6, 1.0, scars.a) * (1.0 - wet));
+				// (where a fire burnt right out its ash lies grey, in drifts with
+				// char between, as burn.gdshaderinc leaves it)
+				float ash_drift = max(smoothstep(0.42, 0.68, lumps * 0.6 + fleck * 0.4) * smoothstep(0.72, 0.98, scars.a), smoothstep(0.8, 0.9, fleck) * smoothstep(0.6, 1.0, scars.a) * 0.4);
+				soot_col = mix(soot_col, mix(vec3(0.07, 0.067, 0.063), vec3(0.2, 0.192, 0.18), fleck), ash_drift * (1.0 - wet));
 				moss = mix(moss, soot_col, soot * 0.85);
 				moss_data.y = mix(moss_data.y, 0.97, soot * (1.0 - wet));
 				exposed *= 1.0 - max(soot, smudge * 0.5);
