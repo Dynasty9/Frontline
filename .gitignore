@@ -22,3 +22,6 @@ __pycache__/
 
 # the AI benchmark: bots saved while trying things out (tools/arena/mcp.mjs)
 tools/arena/entries/local/
+
+# the shaders battles use, collected for an export (tools/shader_book.py)
+assets/shader_book/

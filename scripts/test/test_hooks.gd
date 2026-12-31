@@ -37,6 +37,7 @@ var _ms_t := 0.0
 var _trace_t := 0.0
 var _tf_t := 0.0
 var _trace_f: FileAccess = null
+var _book_done := false  # (--shader-book written)
 
 
 func _init(root: Node) -> void:
@@ -47,6 +48,9 @@ func _init(root: Node) -> void:
 ## measured run (PerfRun): the demos, then the camera, the controls, the view
 ## and the interface as the command line asks.
 func battle_frame(view_time: float) -> void:
+	if args.has("shader-book") and not _book_done and world.time >= float(args.get("shader-book-at", 5.0)):
+		_book_done = true
+		print("SHADER BOOK saved ", ShaderBook.take(main.get_tree().root).save(String(args["shader-book"])))
 	_demo_hooks()
 	_focus_hooks()
 	_pilot_hooks()

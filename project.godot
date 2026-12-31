@@ -77,6 +77,50 @@ textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
+probe_atlas={
+"type": "sampler2D",
+"value": ""
+}
+probe_grid={
+"type": "vec4",
+"value": Vector4(512, 2, 0, 0)
+}
+probe_mix={
+"type": "vec4",
+"value": Vector4(1, 1, 0, 1)
+}
+probe_voxels={
+"type": "sampler2DArray",
+"value": ""
+}
+probe_ref={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+probe_occ={
+"type": "sampler2D",
+"value": ""
+}
+probe_occ_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+grass_light_a={
+"type": "sampler2D",
+"value": ""
+}
+grass_light_b={
+"type": "sampler2D",
+"value": ""
+}
+grass_light_c={
+"type": "sampler2D",
+"value": ""
+}
+grass_light_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 rain_wet={
 "type": "float",
 "value": 0.0

@@ -62,14 +62,14 @@ static func _ensure_globals() -> void:
 	var img := Image.create(1, 1, false, Image.FORMAT_RGBAH)
 	img.set_pixel(0, 0, Color(1, 0, 0, 0))
 	var tex := ImageTexture.create_from_image(img)
-	RenderingServer.global_shader_parameter_add(&"grass_light_a", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, tex)
+	RenderingServer.global_shader_parameter_set(&"grass_light_a", tex)
 	var b := Image.create(1, 1, false, Image.FORMAT_RGBAH)
 	b.set_pixel(0, 0, Color(0, 0, 0, 0))
-	RenderingServer.global_shader_parameter_add(&"grass_light_b", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, ImageTexture.create_from_image(b))
+	RenderingServer.global_shader_parameter_set(&"grass_light_b", ImageTexture.create_from_image(b))
 	var c := Image.create(1, 1, false, Image.FORMAT_RGBAH)
 	c.set_pixel(0, 0, Color(0, 0, 0, 0))
-	RenderingServer.global_shader_parameter_add(&"grass_light_c", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, ImageTexture.create_from_image(c))
-	RenderingServer.global_shader_parameter_add(&"grass_light_rect", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0, 0, 0, 0))
+	RenderingServer.global_shader_parameter_set(&"grass_light_c", ImageTexture.create_from_image(c))
+	RenderingServer.global_shader_parameter_set(&"grass_light_rect", Vector4(0, 0, 0, 0))
 
 
 func _ready() -> void:

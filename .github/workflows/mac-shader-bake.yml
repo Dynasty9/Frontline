@@ -10,6 +10,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/mac-shader-bake.yml
+      - tools/shader_book.py
+      - scripts/test/shader_book.gd
 
 concurrency:
   group: mac-shader-bake-${{ github.ref }}
@@ -52,6 +54,19 @@ jobs:
           test -x "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot"
           echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
 
+      # A release's first start moves the player's replays and screenshots from
+      # Godot's shared folder into its own (scripts/autoload/data_folder.gd). A
+      # trial must not: under a name of its own it has its own data folder, its
+      # own shader caches, and no older folder to bring anything over from.
+      - name: Give the trial apps a name and data folder of their own
+        run: |
+          sed -i '' -e 's/^config\/name="Frontline"$/config\/name="Frontline Trial"/' \
+            -e 's/^config\/custom_user_dir_name="Frontline"$/config\/custom_user_dir_name="Frontline Trial"/' project.godot
+          sed -i '' 's/^application\/bundle_identifier="io.github.dynasty9.frontline"$/application\/bundle_identifier="io.github.dynasty9.frontline.trial"/' export_presets.cfg
+          grep -qx 'config/name="Frontline Trial"' project.godot
+          grep -qx 'config/custom_user_dir_name="Frontline Trial"' project.godot
+          grep -qx 'application/bundle_identifier="io.github.dynasty9.frontline.trial"' export_presets.cfg
+
       - name: Import and compile every script
         run: |
           "$GODOT" --headless --path . --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
@@ -62,6 +77,13 @@ jobs:
           mkdir -p build/plain build/baked
           time "$GODOT" --headless --path . --export-release "macOS" build/plain/Frontline-macos-plain.zip > plain.log 2>&1 || { tail -50 plain.log; exit 1; }
           ls -la build/plain
+
+      # (the baker sees only materials saved as files, and the game makes most
+      # of its shaders in code: tools/shader_book.py)
+      - name: Collect the battles' shaders for the baker
+        run: |
+          time python3 tools/shader_book.py --godot "$GODOT" --jobs 2
+          "$GODOT" --headless --path . --import > import-book.log 2>&1 || { tail -50 import-book.log; exit 1; }
 
       # (not --headless: the baker needs a graphics device, and does nothing,
       # without a word, when there is none. macOS 14: shaders that need its
@@ -87,6 +109,7 @@ jobs:
           ls -la build/baked
           grep -iE "metal|shader|error|warn" baked.log | cut -c1-200 | sort | uniq -c | sort -rn | head -60
           grep -qi "baking shaders" baked.log
+          if grep -E "SHADER ERROR|Shader compilation failed" baked.log; then exit 1; fi
           if grep -i "limited to SPIR-V" baked.log; then exit 1; fi
 
       - uses: actions/upload-artifact@v7
