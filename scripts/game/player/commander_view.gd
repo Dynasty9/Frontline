@@ -481,7 +481,8 @@ func _cramped() -> float:
 	var from := drawn() + Vector3.UP * eye_height()
 	var most := hands.reach() + 0.15
 	var hit: Dictionary = world.combat.ray(from, from + aim_dir() * most)
-	if hit.is_empty() or not hit.has("collider"):
+	# (none at all out from inside a thing: he's under a roof that's one block)
+	if not hit.has("collider") or (hit.normal as Vector3).length_squared() < 0.5:
 		return 0.0
 	return clampf((most - from.distance_to(hit.position)) / (most - NOSE), 0.0, 1.0)
 

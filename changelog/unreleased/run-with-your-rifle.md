@@ -14,3 +14,4 @@ caption = "A sprint with the M4 up across the chest, down into a slide, and up t
 - **Up to your eye.** It swings up canted, rolls level and settles into your shoulder.
 - **Crawl and slide.** You drag it along on your elbows, and lean it over as you go down onto your hip.
 - **Your free hand talks.** Mark a spot and you point at it. Call for supplies and your hand goes to your headset.
+- **Walls are solid.** You can't push your face through a wall any more, and up against one your weapon comes in, muzzle up.

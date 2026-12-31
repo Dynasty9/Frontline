@@ -96,9 +96,11 @@ static func foot_speed(inp: PilotInput) -> float:
 
 ## Where one tick on foot takes him at `speed`. `can_step(from, to)` says
 ## whether the ground lets him: where it doesn't, he slides along whatever is
-## in his way rather than stopping dead against it.
-static func foot_step(pos: Vector3, inp: PilotInput, speed: float, dt: float, can_step: Callable) -> Vector3:
-	return step_along(pos, wish(inp) * speed * dt, can_step)
+## in his way rather than stopping dead against it. `walls(from, step)` gives
+## the step the walls leave him (`beside_walls`), if there are any to ask.
+static func foot_step(pos: Vector3, inp: PilotInput, speed: float, dt: float, can_step: Callable, walls := Callable()) -> Vector3:
+	var step := wish(inp) * speed * dt
+	return step_along(pos, walls.call(pos, step) if walls.is_valid() else step, can_step)
 
 
 ## `pos` moved by `step` where the ground allows, sliding along what's in the way.
@@ -111,6 +113,34 @@ static func step_along(pos: Vector3, step: Vector3, can_step: Callable) -> Vecto
 		if part.length_squared() > 0.0000001 and can_step.call(pos, pos + part):
 			return pos + part
 	return pos
+
+
+const ROOM := 0.32  # how near a wall the middle of him gets (m)
+const CHEST := 1.35  # how high he meets it: what's lower he sees over, and the map says whether he climbs it
+
+
+## `step` as the walls about him let him take it. The ground's squares, which
+## the map says are open or not, are too coarse for a man seen from inside his
+## own head: he'd put his face through a wall that stops short in the next one.
+## So the wall itself stops him, and he slides along it. One he's already
+## inside (he came down on it, it was put up round him) lets him out.
+static func beside_walls(pos: Vector3, step: Vector3, world: World) -> Vector3:
+	var at := pos + Vector3.UP * CHEST
+	# (twice: along one wall into the corner of the next)
+	for i in 2:
+		var far := step.length()
+		if far < 0.0001:
+			return Vector3.ZERO
+		var hit: Dictionary = world.combat.ray(at, at + step * ((ROOM * 2.0 + far) / far))
+		if not hit.get("collider") is Structure:
+			return step
+		var out := Defs.flat(hit.normal).normalized()
+		var into := -step.dot(out)
+		var room := (at - (hit.position as Vector3)).dot(out) - ROOM
+		if into <= 0.0 or room >= into:
+			return step
+		step += out * (into - maxf(room, 0.0))
+	return Vector3.ZERO if world.combat.line_blocked(at, at + step.normalized() * ROOM) else step
 
 
 ## What his hands are doing this tick: nothing, if the player has him no
@@ -342,7 +372,8 @@ static func _walk(s: Soldier, inp: PilotInput, dt: float) -> bool:
 		var speed := lerpf(Soldier.SPEEDS[0] * CROUCH_SPEED, Soldier.SPEEDS[2] * SLIDE_START, k)
 		var can := func(a: Vector3, b: Vector3) -> bool:
 			return world.nav.can_step(a, b) and (world.water == null or not world.water.too_deep(b))
-		s.position = step_along(s.position, s.ctl_slide_dir * speed * dt * world.terrain.speed_mul(s.position, false), can)
+		var along := beside_walls(s.position, s.ctl_slide_dir * speed * dt * world.terrain.speed_mul(s.position, false), world)
+		s.position = step_along(s.position, along, can)
 	elif dir.length_squared() > 0.0001:
 		var kind: int = world.nav.kind_at(s.position)
 		var mul: float = world.terrain.speed_mul(s.position, false)
@@ -359,7 +390,7 @@ static func _walk(s: Soldier, inp: PilotInput, dt: float) -> bool:
 				door.open_door(s, false)
 		var ok := func(a: Vector3, b: Vector3) -> bool:
 			return world.nav.can_step(a, b) and (world.water == null or not world.water.too_deep(b))
-		s.position = foot_step(s.position, inp, foot_speed(inp) * mul * s.kit_pace, dt, ok)
+		s.position = foot_step(s.position, inp, foot_speed(inp) * mul * s.kit_pace, dt, ok, beside_walls.bind(world))
 		s._last_dir = dir.normalized()
 	# a jump: up off his feet, over what's low in front of him, and down again
 	if inp.has(PilotInput.JUMP) and s.hop_h <= 0.0 and s.posture == Soldier.Post.STAND and s.life == Soldier.Life.ALIVE:

@@ -3759,6 +3759,9 @@ paratroopers', `paradrop.gd`).
   on its way to his eye, with a small jolt as the stock comes home; laid over and hauled along a reach at a time when he
   crawls; leaned over in a slide. Crouching and getting up throw its weight about as a step does. Only this computer's
   picture: where his rounds go is the host's and doesn't change.
+- **Walls.** The map's squares are too coarse for a man seen from inside his own head, so the walls themselves stop him
+  0.32 m off and he slides along them (`CommanderBody.beside_walls`, his player's man only). With no room to hold his
+  weapon out he draws it in, muzzle up; firing or aiming he levels it and draws it straight back (`CommanderHands.cramped`).
 - **His free hand talks.** Marking a spot throws a finger out at it, and opening the supplies puts two fingers to his
   headset (`HandSignal`), when that hand isn't needed: not aiming, sprinting, firing or reloading, any of which ends it.
 - **The drop.** He walks out of the door of his own nearest finished Barracks (`Pilot.walk_out`), or drops by parachute over the ground that was under the cursor: anywhere on land,

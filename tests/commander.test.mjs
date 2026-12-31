@@ -555,3 +555,28 @@ test("the butt of his rifle lands on the man in front of him, one blow a press, 
   await game.step(0.5);
   assert.ok((await ours()).mag < from.mag, "till it's done");
 });
+
+test("a wall stops him an arm's breadth from it, he slides along it, and a doorway lets him by", async () => {
+  const walk = async (aim, seconds) => {
+    for (let t = 0; t < seconds; t += 0.6) {
+      await game.order(0, "pilot_input", { throttle: 1, aim_yaw: aim });
+      await game.step(0.6);
+    }
+    return (await commander()).pos;
+  };
+  // (north into the back of the Barracks, whose wall stands at z = 49)
+  await game.load({ scenario: "attack", scenario_barracks: true, seed: 5, static: true });
+  await game.order(0, "drop", { pos: v3(16, 55) });
+  await game.step(DESCENT + 1);
+  const there = await walk(0, 4.2);
+  assert.ok(there[1] > 49.28 && there[1] < 49.45, `his face stays out of the wall (${there})`);
+  const along = await walk(0.6, 0.6);
+  assert.ok(along[0] < there[0] - 0.5 && Math.abs(along[1] - there[1]) < 0.05, `and he slides along it (${along})`);
+
+  // (west through the church's south door, at x = 4)
+  await game.load({ scenario: "church", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(8, -34.5) });
+  await game.step(DESCENT + 1);
+  const inside = await walk(Math.PI / 2, 9.6);
+  assert.ok(inside[0] < 3, `through the doorway (${inside})`);
+});
