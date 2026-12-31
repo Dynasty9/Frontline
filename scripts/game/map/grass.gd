@@ -1674,6 +1674,10 @@ func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float, label := &""
 	mi.multimesh = mm
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# (blades and ferns are far finer than the cubes of the distance-field
+	# light, and it drew every one of them again, in full, in the one frame it
+	# moved on with the camera: 10-15 ms on the MacBook, with the same light)
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	mi.visibility_range_end = vis
 	mi.visibility_range_end_margin = 12.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF if RANGE_FADE else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
