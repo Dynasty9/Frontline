@@ -1255,7 +1255,7 @@ func _lay_model() -> void:
 			for cz: float in [-0.5, 0.5]:
 				lo = minf(lo, (b * Vector3(cx * size.x, cy * size.y, cz * size.z)).y)
 	# (a crashed helicopter has dug herself into the ground a little)
-	model.transform = Transform3D(b, Vector3(0, -lo - (0.25 if _heli_wreck() else 0.0), 0))
+	model.transform = Transform3D(b, Vector3(0, -lo - (float(wreck_finish.get("dug", 0.25)) if _heli_wreck() else 0.0), 0))
 	_level_debris()
 
 

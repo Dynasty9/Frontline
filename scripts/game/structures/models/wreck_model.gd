@@ -101,7 +101,8 @@ static func ruin(wreck: Structure, wk: VehicleModels, rng: RandomNumberGenerator
 		var far := 0.0
 		for e in ends_v:
 			far = maxf(far, ((e - from) * Vector3(1.0, 0.74, 1.0)).length())
-		wreck._wreck_reach = clampf(far * 1.12 / 2.56, 1.0, 4.5)
+		# ("spread": less than 1 for one whose fire went out before it had her all)
+		wreck._wreck_reach = clampf(far * 1.12 / 2.56, 1.0, 4.5) * float(wreck.wreck_finish.get("spread", 1.0))
 		wreck._wreck_soot = wk.scorch_finish()
 	var debris := Node3D.new()
 	debris.name = "Debris"

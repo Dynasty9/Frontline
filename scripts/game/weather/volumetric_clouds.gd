@@ -91,11 +91,11 @@ const HIGH := {
 	"snow": [0.0, 0.9, 1.0, 0.0, 2.0],
 	"sandstorm": [0.0, 0.0, 1.0, 0.0, 2.0],
 	"sand_dusk": [0.0, 0.0, 1.0, 0.0, 2.0],
-	"coast_day": [0.25, 0.0, 0.0, 0.12, 0.25],
-	"coast_gold": [0.35, 0.0, 0.0, 0.12, 0.3],
-	"coast_dusk": [0.35, 0.0, 0.0, 0.1, 0.3],
+	"coast_day": [0.08, 0.0, 0.0, 0.15, 0.25],
+	"coast_gold": [0.12, 0.0, 0.0, 0.12, 0.3],
+	"coast_dusk": [0.12, 0.0, 0.0, 0.1, 0.3],
 	"coast_night": [0.0, 0.0, 0.0, 0.1, 0.2],
-	"coast_dawn": [0.35, 0.0, 0.0, 0.15, 0.3],
+	"coast_dawn": [0.0, 0.0, 0.0, 0.25, 0.3],
 }
 ## Over how many metres upwind the coming weather runs its whole order, from
 ## clear air to the grey sheet (vc_system).

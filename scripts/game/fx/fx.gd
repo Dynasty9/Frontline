@@ -465,7 +465,7 @@ func _light(p: Vector3, energy: float, rng_m: float, up := 1.5) -> void:
 	l.omni_range = rng_m
 	# (its bloom in the air: by day a burst's flash is a blink the daylight
 	# swamps, not a glowing ball of haze; after dark a soft glow round it)
-	l.light_volumetric_fog_energy = lerpf(BURST_FOG.x, BURST_FOG.y, gunfx.darkness() if gunfx else 1.0)
+	l.light_volumetric_fog_energy = lerpf(BURST_FOG.x, BURST_FOG.y if not Mats.coral else GunFx.COAST_FOG, gunfx.darkness() if gunfx else 1.0)
 
 
 func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on_hull := false) -> void:

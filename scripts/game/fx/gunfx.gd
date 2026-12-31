@@ -36,6 +36,7 @@ const STREAK := Color(1.0, 0.92, 0.78, 0.55)  # a round without a tracer, close 
 const HOT := Color(1.0, 0.58, 0.24, 1.0)
 ## A muzzle flash's light in the volumetric fog, by day and by night (see Fx.BURST_FOG).
 const MUZZLE_FOG := Vector2(0.5, 6.0)
+const COAST_FLASH := 0.28  # (how bright its flashes are drawn: the eye there is wide open to a city without lamps, and the bloom of a minigun hid the aircraft firing it)
 const COAST_AIR := 0.3  # (of a flash, in the haze and smoke round a gun there)
 const COAST_FOG := 1.0  # (its night over a dusty city: thicker air, which a minigun turned to a yellow wall)
 const BRASS := Color(0.6, 0.51, 0.33, 1.0)  # (metal takes on the sky and sun: a purer yellow came out orange)
@@ -302,14 +303,20 @@ func tracer(from: Vector3, to: Vector3, col: Color, length := 6.0, width := 0.04
 		air.tracer(from, to, col, length, speed, _t0() + delay, ignition)
 
 
+func _dimmed(col: Color) -> Color:
+	if Mats.coral and darkness() > 0.5:
+		col.a *= COAST_FLASH
+	return col
+
+
 ## A burst of light facing the camera (a muzzle seen end-on, a glint).
 func flash(p: Vector3, radius: float, life: float, col: Color, delay := 0.0) -> void:
-	_fl.put(Transform3D(Basis(Vector3.ZERO, Vector3(radius, 0.0, 0.0), Vector3.ZERO), p), col, Color(_t0() + delay, maxf(life, _dt * 1.6), randf(), 0.0))
+	_fl.put(Transform3D(Basis(Vector3.ZERO, Vector3(radius, 0.0, 0.0), Vector3.ZERO), p), _dimmed(col), Color(_t0() + delay, maxf(life, _dt * 1.6), randf(), 0.0))
 
 
 ## A tongue of flame thrown out along `axis` (its length), `width` across.
 func flame(p: Vector3, axis: Vector3, width: float, life: float, col: Color, delay := 0.0) -> void:
-	_fl.put(Transform3D(Basis(axis, Vector3(width, 0.0, 1.0), Vector3.ZERO), p), col, Color(_t0() + delay, maxf(life, _dt * 1.6), randf(), 0.0))
+	_fl.put(Transform3D(Basis(axis, Vector3(width, 0.0, 1.0), Vector3.ZERO), p), _dimmed(col), Color(_t0() + delay, maxf(life, _dt * 1.6), randf(), 0.0))
 
 
 ## A puff of smoke, dust, spray or mist. v: its speed at birth, which drag

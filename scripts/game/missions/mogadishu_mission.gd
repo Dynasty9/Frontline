@@ -30,6 +30,7 @@ const PRESS := {"raid": 12, "block": 21, "move": 23, "night": 26, "relief": 21, 
 ## What comes, and how often: [squad, share].
 const MOB := [["fighter_cell", 0.56], ["rpg_team", 0.2], ["pkm_team", 0.16], ["technical", 0.08]]
 const TYRE_FIRE := 1.3  # (m) how far across a heap of burning tyres is
+const WRECK_YAW := 1.35 - PI  # her tail toward Marehan Road
 const NO_SPREAD := 2  # Fires.start_patch's generation that lights nothing further on
 const REACHED := 8  # (men) from the block who have to get to the wreck
 const CHARMED := 100000.0  # (hp) an aircraft that came home that day can't be lost here
@@ -100,7 +101,7 @@ func _start_at(d: MissionDirector, part: String) -> void:
 	match part:
 		"night":
 			_dusk = 0.12
-			d.mg._spawn("wreck", MogadishuMap.CRASH, 0.6, -1, {"vk": "mh60l", "size": Defs.VEHICLES["mh60l"].get("size", Vector3(3, 3, 14)), "variant": 1, "wreck_finish": {"team": 0, "seed": 61, "since": 0.0}})
+			d.mg._spawn("wreck", MogadishuMap.CRASH, WRECK_YAW, -1, _her_wreck(d))
 			_reached(d)
 		"dawn":
 			for i: int in COLUMN.size():
@@ -330,13 +331,14 @@ func _strike(d: MissionDirector) -> void:
 		# from down the street she falls into
 		{"at": MogadishuMap.CRASH, "secs": 5.8, "up": 7.0, "fov": 54.0, "path": "0,0,0,26.5,8,1.5;5.8,0,0,20.5,-3,1.42"},
 		# and what's left of her, from the other end of it
-		{"at": MogadishuMap.CRASH, "secs": 4.6, "up": 1.6, "fov": 44.0, "path": "0,0,0,14.5,-9,-1.4;4.6,0,0,11.5,-7,-1.48"},
+		{"at": MogadishuMap.CRASH, "secs": 4.6, "up": 2.3, "fov": 44.0, "path": "0,0,0,14.5,-9,-1.4;4.6,0,0,11.5,-7,-1.48"},
 	])
 	d.after(from.distance_to(aim) / 60.0, func() -> void:
 		if not _live(v):
 			return
 		_fell_from = v.position
 		v.crash_mode_next = HeliCrash.SPIN
+		v.wreck_as = _her_wreck(d)
 		v.hp = 0.0
 		d.world.fx_event([Fx.EXPLODE, v.position + Vector3(0, 1.8, 0) - Defs.dir_of(v.rotation.y) * 6.0, 1.3, "fuel"])
 		v.knockout.destroyed())
@@ -360,9 +362,19 @@ func _falling(d: MissionDirector) -> void:
 	v.position.z = at.z
 
 
+## She lies as the real one did: on her side along the alley, broken but whole
+## enough to know, her paint burnt only round the engines. (Any other shot down
+## burns out where it falls.)
+func _her_wreck(d: MissionDirector) -> Dictionary:
+	return {"vk": "mh60l", "size": Defs.VEHICLES["mh60l"].get("size", Vector3(3, 3, 14)), "variant": 1, "yaw": WRECK_YAW, "tilt": Vector2(-0.02, 1.2),
+		"wreck_finish": {"team": 0, "seed": 61, "since": d.world.time, "spread": 0.45, "dug": 0.85}}
+
+
 ## On the ground. Two of the crew are alive; the rescue team is overhead in minutes.
 func _wrecked(d: MissionDirector) -> void:
 	var crash := MogadishuMap.CRASH
+	if d.world.fires:
+		d.world.fires.start_patch(crash + Vector3(3.2, 0, 2.0), 0.7, 220.0, NO_SPREAD, 0.9)
 	var sq := d.squad("mg_team", crash + Vector3(9, 0, 0))  # (not a "crew": those walk home for another aircraft)
 	sq.order_defend(crash + Vector3(9, 0, 0), Vector3.RIGHT)
 	_rescue = _flown(d, "mh60l", Vector3(246, 27, -120), crash)
@@ -676,7 +688,7 @@ func _finish(d: MissionDirector) -> void:
 	var tail: Array[Squad] = []
 	for i: int in 3:
 		var sq := d.squad(["para_section", "rifle_squad", "para_section"][i], _walk(d, _on_hawlwadig(end.z - 34.0 - i * 8.0, i)))
-		sq.order_move(_walk(d, end + Vector3(6.0 - i * 3.0, 0, -i * 5.0)), Vector3.BACK)
+		sq.order_move(_walk(d, end + (Vector3(16, 0, -2) if i == 0 else Vector3(6.0 - i * 3.0, 0, -i * 5.0))), Vector3.BACK)
 		tail.append(sq)
 	var carrier := d.vehicle("condor", _walk(d, end + Vector3(9, 0, 3)), Defs.yaw_of(Vector3.LEFT), d.side, d.ai_owner(d.side))
 	# (time for them to be on their way, and seen as they are, before the camera's on them)
@@ -689,7 +701,7 @@ func _finish(d: MissionDirector) -> void:
 		])
 		d.radio("Command bird: Last man is on National Street. Mount up. They'll have you at the stadium by half past six.", end))
 	# (the first of them climb in, once it's them and the carrier on the screen)
-	d.after(9.6, func() -> void:
+	d.after(11.0, func() -> void:
 		if _live(carrier):
 			tail[0].order_board(carrier))
 	d.after(15.5, func() -> void:

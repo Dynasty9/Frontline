@@ -1328,6 +1328,7 @@ var knockout := VehicleKnockout.new(self)  # (server) the wreck, the crew bailin
 # bridge) founders and sinks.
 
 var crashing := 0  # (host) 0 flying, or how she's coming down (HeliCrash.SPIN or AUTOROTATE)
+var wreck_as := {}  # (a mission) how her wreck lies, over what the crash would make of it (VehicleKnockout.wreck_out)
 var crash_mode_next := 0  # (tests and showcase stages) how the next shoot-down goes; 0 at random
 var brew_up_next := 0  # (tests and showcase stages) 1: her ammunition goes up when she's knocked out, -1: it doesn't; 0 by chance
 var crash := HeliCrash.new(self)  # (host) a helicopter shot down, on her way to the ground
