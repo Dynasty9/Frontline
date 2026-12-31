@@ -290,6 +290,9 @@ func _read() -> void:
 			hands.lamp.visible = float(test_hold.light) > 0.5
 		if test_hold.has("look") and hands != null and hands.look_over != null and hands.look_over.at < 0.0 and hands.look_over.much <= 0.0:
 			look_over()
+		for what: String in HandSignal.SIGNALS:
+			if float(test_hold.get(what, 0.0)) > 0.5 and hands != null and hands.signals.what == "":
+				tell(what)
 		return
 	if pistol_out:
 		c.buttons |= PilotInput.SIDEARM
