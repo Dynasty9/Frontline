@@ -17,6 +17,15 @@ RUNS = {
         ("grass_low", 0.5, -24, 0.5, 7, -10, -1.9), ("grass_above", 1.5, -24, 0.0, 10, -48, -1.9)]),
     "roof": ("burn", "day", 9.0, [
         ("roof_low", -6, -40, 4.6, 12, 4, -0.4), ("roof_above", -6, -40, 4.6, 12, -38, -0.4)]),
+    # (later, with the windows fully alight)
+    "window": ("burn", "day", 20.0, [
+        ("roof_later", -6, -40, 4.6, 12, 4, -0.4), ("roof_later_above", -6, -40, 4.6, 12, -38, -0.4),
+        ("front", -4.7, -37, 1.7, 5, -2, 0.0), ("side", -4.7, -37, 1.7, 5, -4, 1.0)]),
+    "wreck": ("burn", "day", 9.0, [
+        ("tank_low", -10, -10, 1.6, 11, -5, -0.5), ("tank_above", -10, -10, 1.2, 12, -42, -0.5),
+        ("pool_low", 12, -12, 0.8, 9, -7, -0.6), ("pool_above", 12, -12, 0.3, 12, -48, -0.6)]),
+    "wood": ("fire", "day", 9.0, [
+        ("tree_low", -28, -34, 2.8, 12, -4, -0.7), ("tree_above", -28, -34, 2.5, 14, -42, -0.7)]),
 }
 bad = 0
 for run, (scene, mood, start, views) in RUNS.items():
