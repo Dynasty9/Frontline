@@ -1,0 +1,478 @@
+{
+	"anatomy_ms": {
+		"between": {
+			"count": 264,
+			"mean": 0.0783712121212121,
+			"p50": 0.069,
+			"p95": 0.151
+		},
+		"draw": {
+			"count": 264,
+			"mean": 34.5211477272727,
+			"p50": 34.611,
+			"p95": 38.178
+		},
+		"flush": {
+			"count": 264,
+			"mean": 0.29505303030303,
+			"p50": 0.171,
+			"p95": 0.838
+		},
+		"physics": {
+			"count": 264,
+			"mean": 0.601666666666667,
+			"p50": 0.552,
+			"p95": 1.03
+		},
+		"physics_steps": {
+			"count": 264,
+			"mean": 4.0,
+			"p50": 4.0,
+			"p95": 4.0
+		},
+		"process": {
+			"count": 264,
+			"mean": 2.28435606060606,
+			"p50": 2.236,
+			"p95": 3.049
+		}
+	},
+	"detailed_timing": false,
+	"draw_calls": 1538.0,
+	"events_since_start": {
+		"ambush": 1,
+		"crawl_to_cover": 1,
+		"downed": 1,
+		"drag": 1,
+		"escort": 1,
+		"fire_crates": 2,
+		"fire_hedge": 2,
+		"fire_roof": 1,
+		"fire_spot_grass": 1,
+		"fire_tree": 2,
+		"firebrand": 5,
+		"grass_fire": 3,
+		"grass_fire_spread": 1,
+		"house_dark": 1,
+		"march_wedge": 2,
+		"memory": 1,
+		"native_riflemen": 1,
+		"patched_up": 1,
+		"react_to_contact": 1,
+		"rescue": 1,
+		"revived": 1,
+		"slide": 5,
+		"smoke": 1,
+		"soldier_hit_reaction": 7,
+		"t0_aimed": 30,
+		"t0_blocked": 2,
+		"t0_hits": 6,
+		"t0_hitwhile_open_PRONE": 1,
+		"t0_shots": 63,
+		"t1_aimed": 9,
+		"t1_hit_by_rifleman_bullet": 1,
+		"t1_hits": 1,
+		"t1_hitwhile_moving_CROUCH": 4,
+		"t1_hitwhile_open_STAND": 2,
+		"t1_pen": 1,
+		"t1_shots": 47
+	},
+	"fps": 26.4523857057297,
+	"frame_changes": {
+		"count": 264,
+		"max_ms": 7.364,
+		"over_ms": {
+			"16.7": 0,
+			"20": 0,
+			"33.3": 0,
+			"50": 0
+		},
+		"p50_ms": 0.716000000000001,
+		"p95_ms": 2.762,
+		"p99_ms": 5.407
+	},
+	"frames": {
+		"count": 265,
+		"max_ms": 43.056,
+		"over_ms": {
+			"16.7": 265,
+			"20": 265,
+			"33.3": 265,
+			"50": 0
+		},
+		"p50_ms": 38.139,
+		"p95_ms": 41.574,
+		"p99_ms": 42.867
+	},
+	"loading_ms": {
+		"allocating terrain": 0,
+		"map generated": 2472,
+		"navigation grids ready": 1961,
+		"navigation ready": 3037,
+		"terrain ready": 127
+	},
+	"map_m": 1024,
+	"nested_max_ms": {},
+	"nested_total_ms": {},
+	"nodes": 4818.0,
+	"path_cache_hits": 0,
+	"path_queue_peak": 1,
+	"path_wait_max_ms": 2368.0,
+	"path_wait_max_ticks": 1,
+	"physics_cpu": {
+		"count": 265,
+		"max_ms": 3.192,
+		"over_ms": {
+			"16.7": 0,
+			"20": 0,
+			"33.3": 0,
+			"50": 0
+		},
+		"p50_ms": 1.098,
+		"p95_ms": 3.192,
+		"p99_ms": 3.192
+	},
+	"process_cpu": {
+		"count": 265,
+		"max_ms": 42.271,
+		"over_ms": {
+			"16.7": 265,
+			"20": 265,
+			"33.3": 265,
+			"50": 0
+		},
+		"p50_ms": 39.422,
+		"p95_ms": 42.271,
+		"p99_ms": 42.271
+	},
+	"render_cpu": {
+		"count": 265,
+		"max_ms": 2.72199995040894,
+		"over_ms": {
+			"16.7": 0,
+			"20": 0,
+			"33.3": 0,
+			"50": 0
+		},
+		"p50_ms": 2.11699999427795,
+		"p95_ms": 2.36400006866455,
+		"p99_ms": 2.49599991035461
+	},
+	"render_gpu": {
+		"count": 265,
+		"max_ms": 37.8170013427734,
+		"over_ms": {
+			"16.7": 265,
+			"20": 265,
+			"33.3": 116,
+			"50": 0
+		},
+		"p50_ms": 33.1629981994629,
+		"p95_ms": 35.9850006103516,
+		"p99_ms": 37.3940010070801
+	},
+	"render_objects": 2032.0,
+	"render_passes": {
+		"canvas": {
+			"draw_calls": 148,
+			"objects": 616,
+			"primitives": 2230
+		},
+		"scene": {
+			"draw_calls": 281,
+			"objects": 284,
+			"primitives": 1043158
+		},
+		"shadows": {
+			"draw_calls": 1103,
+			"objects": 1121,
+			"primitives": 1306920
+		}
+	},
+	"render_primitives": 2352378.0,
+	"render_thread_mode": 2,
+	"rendered": true,
+	"scenery_triangles": {},
+	"snapshots": {
+		"mean_bytes": 0.0,
+		"sent": 0
+	},
+	"soldiers_alive": 11,
+	"static_memory_bytes": 1288294144.0,
+	"systems_total_ms": {
+		"AI commanders": 0.794000000000001,
+		"fire": 18.151,
+		"navigation rebuild": 2.90999999999998,
+		"network": 1.466,
+		"pathing": 1.493,
+		"replay recording": 0.324,
+		"route orders": 0.693000000000001,
+		"rules + fog": 10.747,
+		"snapshots": 0.559,
+		"soldiers": 68.657,
+		"spatial hash": 7.995,
+		"squads": 5.54799999999998,
+		"structures": 3.85899999999999,
+		"team + reveal": 2.50399999999999,
+		"terrain + cleanup": 1.092,
+		"vehicles+projectiles": 3.041
+	},
+	"ticks": {
+		"count": 265,
+		"max_ms": 3.123,
+		"over_ms": {
+			"16.7": 0,
+			"20": 0,
+			"33.3": 0,
+			"50": 0
+		},
+		"p50_ms": 0.442,
+		"p95_ms": 0.92,
+		"p99_ms": 1.1
+	},
+	"views_total_ms": {
+		"air layers": 98.392,
+		"atmosphere": 172.638,
+		"camera": 14.818,
+		"co-command": 1.664,
+		"co-commanders": 3.42799999999999,
+		"cosmetic bodies": 1.421,
+		"cosmetic terrain collision": 0.726000000000001,
+		"director": 0.571,
+		"distant soldiers": 10.057,
+		"fx": 1.496,
+		"grass": 10.931,
+		"gunfx": 6.40099999999999,
+		"hud": 28.188,
+		"input": 7.86500000000001,
+		"minimap drawing": 8.34099999999999,
+		"ovl command links": 0.181,
+		"ovl groups": 3.162,
+		"ovl interactions": 0.585,
+		"ovl labels": 0.279,
+		"ovl men on screen": 2.324,
+		"ovl orders": 2.145,
+		"ovl speech": 2.15,
+		"ovl structure labels": 1.67,
+		"ovl symbols": 0.335,
+		"projectiles": 4.217,
+		"resource drawing": 2.539,
+		"roster drawing": 10.947,
+		"scenery construction": 2.92399999999999,
+		"soldiers": 4.36099999999999,
+		"structures": 19.2090000000001,
+		"unit_shade": 12.892,
+		"vehicle models": 0.391,
+		"vfx": 28.559,
+		"wildlife": 84.243
+	},
+	"worker_threads": -1,
+	"worst_frames": [
+		{
+			"between_before_ms": 0.057,
+			"draw_ms": 39.188,
+			"flush_ms": 0.673,
+			"frame": 372,
+			"physics_ms": 0.626,
+			"physics_steps": 4,
+			"process_ms": 2.312,
+			"total_ms": 42.88,
+			"views_ms": {
+				"air layers": 0.38,
+				"atmosphere": 0.51,
+				"camera": 0.05,
+				"distant soldiers": 0.14,
+				"hud": 0.1,
+				"input": 0.1,
+				"roster drawing": 0.14,
+				"structures": 0.06,
+				"vfx": 0.1,
+				"wildlife": 0.36
+			},
+			"world_time": 12.4
+		},
+		{
+			"between_before_ms": 0.128,
+			"draw_ms": 39.29,
+			"flush_ms": 0.571,
+			"frame": 278,
+			"physics_ms": 0.961,
+			"physics_steps": 4,
+			"process_ms": 1.748,
+			"total_ms": 42.72,
+			"views_ms": {
+				"air layers": 0.29,
+				"atmosphere": 0.41,
+				"camera": 0.05,
+				"distant soldiers": 0.1,
+				"hud": 0.11,
+				"ovl speech": 0.03,
+				"structures": 0.06,
+				"unit_shade": 0.04,
+				"vfx": 0.1,
+				"wildlife": 0.2
+			},
+			"world_time": 9.27
+		},
+		{
+			"between_before_ms": 0.128,
+			"draw_ms": 38.903,
+			"flush_ms": 0.896,
+			"frame": 280,
+			"physics_ms": 0.412,
+			"physics_steps": 4,
+			"process_ms": 2.342,
+			"total_ms": 42.7,
+			"views_ms": {
+				"air layers": 0.38,
+				"atmosphere": 0.54,
+				"camera": 0.06,
+				"hud": 0.11,
+				"input": 0.1,
+				"roster drawing": 0.37,
+				"structures": 0.07,
+				"unit_shade": 0.08,
+				"vfx": 0.11,
+				"wildlife": 0.29
+			},
+			"world_time": 9.33
+		},
+		{
+			"between_before_ms": 0.065,
+			"draw_ms": 39.154,
+			"flush_ms": 0.637,
+			"frame": 456,
+			"physics_ms": 0.437,
+			"physics_steps": 4,
+			"process_ms": 2.275,
+			"total_ms": 42.58,
+			"views_ms": {
+				"air layers": 0.38,
+				"atmosphere": 0.5,
+				"camera": 0.06,
+				"hud": 0.1,
+				"input": 0.1,
+				"roster drawing": 0.14,
+				"structures": 0.07,
+				"unit_shade": 0.08,
+				"vfx": 0.11,
+				"wildlife": 0.29
+			},
+			"world_time": 15.2
+		},
+		{
+			"between_before_ms": 0.194,
+			"draw_ms": 38.524,
+			"flush_ms": 0.912,
+			"frame": 284,
+			"physics_ms": 0.536,
+			"physics_steps": 4,
+			"process_ms": 2.391,
+			"total_ms": 42.58,
+			"views_ms": {
+				"air layers": 0.4,
+				"atmosphere": 0.57,
+				"camera": 0.07,
+				"gunfx": 0.07,
+				"hud": 0.12,
+				"input": 0.12,
+				"roster drawing": 0.38,
+				"structures": 0.08,
+				"vfx": 0.14,
+				"wildlife": 0.27
+			},
+			"world_time": 9.47
+		},
+		{
+			"between_before_ms": 0.142,
+			"draw_ms": 39.663,
+			"flush_ms": 0.105,
+			"frame": 279,
+			"physics_ms": 0.515,
+			"physics_steps": 4,
+			"process_ms": 1.81,
+			"total_ms": 42.25,
+			"views_ms": {
+				"air layers": 0.36,
+				"atmosphere": 0.44,
+				"camera": 0.05,
+				"distant soldiers": 0.03,
+				"hud": 0.1,
+				"minimap drawing": 0.05,
+				"structures": 0.05,
+				"unit_shade": 0.04,
+				"vfx": 0.1,
+				"wildlife": 0.22
+			},
+			"world_time": 9.3
+		},
+		{
+			"between_before_ms": 0.179,
+			"draw_ms": 39.324,
+			"flush_ms": 0.105,
+			"frame": 281,
+			"physics_ms": 0.512,
+			"physics_steps": 4,
+			"process_ms": 2.069,
+			"total_ms": 42.21,
+			"views_ms": {
+				"air layers": 0.34,
+				"atmosphere": 0.45,
+				"camera": 0.06,
+				"grass": 0.17,
+				"hud": 0.11,
+				"minimap drawing": 0.04,
+				"structures": 0.06,
+				"unit_shade": 0.05,
+				"vfx": 0.11,
+				"wildlife": 0.23
+			},
+			"world_time": 9.37
+		},
+		{
+			"between_before_ms": 0.166,
+			"draw_ms": 39.357,
+			"flush_ms": 0.088,
+			"frame": 277,
+			"physics_ms": 0.846,
+			"physics_steps": 4,
+			"process_ms": 1.622,
+			"total_ms": 42.1,
+			"views_ms": {
+				"air layers": 0.29,
+				"atmosphere": 0.38,
+				"camera": 0.05,
+				"distant soldiers": 0.03,
+				"hud": 0.11,
+				"minimap drawing": 0.03,
+				"structures": 0.06,
+				"unit_shade": 0.04,
+				"vfx": 0.1,
+				"wildlife": 0.19
+			},
+			"world_time": 9.23
+		}
+	],
+	"worst_tick": {
+		"systems_ms": {
+			"AI commanders": 0.003,
+			"fire": 2.858,
+			"navigation rebuild": 0.006,
+			"network": 0.005,
+			"pathing": 0.005,
+			"replay recording": 0.001,
+			"route orders": 0.003,
+			"rules + fog": 0.045,
+			"snapshots": 0.001,
+			"soldiers": 0.129,
+			"spatial hash": 0.029,
+			"squads": 0.004,
+			"structures": 0.012,
+			"team + reveal": 0.003,
+			"terrain + cleanup": 0.004,
+			"vehicles+projectiles": 0.013
+		},
+		"time": 9.13333333333331,
+		"total_ms": 3.123
+	}
+}

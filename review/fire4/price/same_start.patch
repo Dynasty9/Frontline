@@ -1,0 +1,15 @@
+diff --git a/scripts/test/perf_run.gd b/scripts/test/perf_run.gd
+index c8cbfb1f..caf30884 100644
+--- a/scripts/test/perf_run.gd
++++ b/scripts/test/perf_run.gd
+@@ -477,7 +477,10 @@ func tick() -> void:
+ 	var ticks := int(args.get("perf-ticks", 0)) if world.srv and not LocalServer.child else 0
+ 	if _ready_ms >= 0 and not _started:
+ 		var warm: bool = world.time >= pt if ticks > 0 else Time.get_ticks_msec() - _ready_ms >= pt * 1000.0
++		if OS.has_environment("FL_PERF_BATTLE_AT"):
++			warm = world.time >= float(OS.get_environment("FL_PERF_BATTLE_AT"))
+ 		if warm:
++			print("PERF_START t=%.2f" % world.time)
+ 			_start()
+ 	elif _t0 > 0:
+ 		var duration := maxf(1.0, float(args.get("perf-duration", 10)))
