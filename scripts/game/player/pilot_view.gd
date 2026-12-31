@@ -569,7 +569,7 @@ func _hull_lie() -> Basis:
 func _seat_cab(eye: Vector3, lie: Basis, dt: float) -> void:
 	if interior == null:
 		var worn: SkinnedRifleman = pilot.body.model.skinned if is_instance_valid(pilot.body) and pilot.body.model != null else null
-		interior = VehicleInterior.make(v, hud, worn, world.cam.cam)
+		interior = VehicleInterior.make(v, hud, worn)
 		if interior == null:
 			return
 		add_child(interior)

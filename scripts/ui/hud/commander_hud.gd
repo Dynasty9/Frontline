@@ -421,15 +421,29 @@ func _draw_scope(ci: CanvasItem, size: Vector2) -> void:
 		UiKit.mono_at(ci, Vector2(c.x + half + 6.0 * k, yy + 4.0 * k), "%d" % (4 + i * 2), fs(9), UiKit.fa(EYEPIECE, 0.7), false)
 
 
+## How far below the middle of the view the word of a man put down is: under
+## the cross from the hip; through a scope, below its marks for the drop; and
+## with any other sight at his eye, clear above it, where it hides neither the
+## glass nor the next man.
+static func down_at(high: float, ads: float, optic: bool, scaled: float) -> float:
+	if ads <= 0.5:
+		return 62.0 * scaled
+	return high * (0.3 if optic else -0.17)
+
+
 ## A round of his found a man: four short strokes round the middle, snapping
 ## in from wide and gone in a blink; longer for his head; red, larger and
 ## slower to go for the one that puts him down, with a word under it.
 func _draw_hit(ci: CanvasItem, size: Vector2) -> void:
 	var c := size * 0.5
 	if _down_t > 0.0 and _down_words != "":
-		# (through a scope, below its marks for the drop)
-		var under := size.y * 0.3 if cv.hands != null and cv.hands.optic and cv.ads > 0.5 else 62.0 * k
-		UiKit.caps_at(ci, c + Vector2(-UiKit.caps_w(_down_words, fs(12)) * 0.5, under), _down_words, fs(12), UiKit.fa(UiKit.TEXT, clampf(_down_t / 0.4, 0.0, 1.0)))
+		var under := down_at(size.y, cv.ads, cv.hands != null and cv.hands.optic, k)
+		var at := c + Vector2(-UiKit.caps_w(_down_words, fs(12)) * 0.5, under)
+		var fade := clampf(_down_t / 0.4, 0.0, 1.0)
+		# (a shade under the letters: it may lie on a bright cloud)
+		for off: Vector2 in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(0.0, 2.0)]:
+			UiKit.caps_at(ci, at + off * k, _down_words, fs(12), UiKit.fa(SHADE, 0.6 * fade))
+		UiKit.caps_at(ci, at, _down_words, fs(12), UiKit.fa(UiKit.TEXT, fade))
 	var down := _kill_t > 0.0
 	var left := _kill_t / KILL_MARK if down else _hit_t / HIT_MARK
 	if left <= 0.0:

@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://duqenvts5ymw7"
-path.bptc="res://.godot/imported/flash_2.png-a6fc7402def5c8d63ef156e936b59939.bptc.ctex"
-path.astc="res://.godot/imported/flash_2.png-a6fc7402def5c8d63ef156e936b59939.astc.ctex"
+uid="uid://cvjuyb0d3ich3"
+path.bptc="res://.godot/imported/sleeve_surface.jpg-bce621f470f2b937a5ddfc9c127afc2e.bptc.ctex"
+path.astc="res://.godot/imported/sleeve_surface.jpg-bce621f470f2b937a5ddfc9c127afc2e.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/vfx/gun/flash_2.png"
-dest_files=["res://.godot/imported/flash_2.png-a6fc7402def5c8d63ef156e936b59939.bptc.ctex", "res://.godot/imported/flash_2.png-a6fc7402def5c8d63ef156e936b59939.astc.ctex"]
+source_file="res://assets/arms/first_person/gloves/sleeve_surface.jpg"
+dest_files=["res://.godot/imported/sleeve_surface.jpg-bce621f470f2b937a5ddfc9c127afc2e.bptc.ctex", "res://.godot/imported/sleeve_surface.jpg-bce621f470f2b937a5ddfc9c127afc2e.astc.ctex"]
 
 [params]
 

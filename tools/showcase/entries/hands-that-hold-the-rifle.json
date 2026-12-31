@@ -1,0 +1,25 @@
+{
+  "entry": "changelog/unreleased/hands-that-hold-the-rifle.md",
+  "summary": "The player's own hands in new gloves and camouflaged sleeves, their fingers closing on the grip, the trigger and the magazine.",
+  "medium": "motion",
+  "stage": "Off-screen game render on the MacBook Pro: --scenario=attack --seed=3 --play, the player dropped behind his own side and seen through his eyes",
+  "rationale": "Hands have to be seen working: one continuous take goes from the hip to the sight, empties the magazine, changes it and fires again, the same moments as the rifle's own clip.",
+  "source_ref": "dines/project-thread-0w0h3t-gloves at 322a91fe3",
+  "sources": [
+    {
+      "file": "changelog/unreleased/hands-that-hold-the-rifle/hands.webm",
+      "sha256": "b96af9499f8e7619e792e2b3fa61cba9b80f12dcfbf9d01fc26d08dba7541b79"
+    },
+    {
+      "file": "changelog/unreleased/hands-that-hold-the-rifle/hands.jpg",
+      "sha256": "1a5c947b9b0bbbcf170cc8fe7d82667d38bf58ef2ac9b519cdd8f5c1eae133e3"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --engine=--write-movie --engine=take.avi --engine=--fixed-fps --engine=60 -- --scenario=attack --play --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=-2,20 \"--pilot-track=at:1,aim:0/at:16,aim:0,throttle:0.8/at:17.2,aim:0,throttle:0.6,fire:1/at:17.6,aim:0,throttle:0.4/at:18.0,aim:0,ads:1/at:18.7,aim:0,ads:1,fire:1/at:19.1,aim:0,ads:1/at:19.5,aim:0,ads:1,fire:1/at:19.9,aim:0,ads:1/at:20.3,aim:0,ads:1,fire:1/at:20.7,aim:0,ads:1/at:21.1,aim:0,ads:1,fire:1/at:21.5,aim:0,ads:1/at:21.8,aim:0,ads:1,fire:1/at:23.0,aim:0/at:25.0,aim:0,ads:1/at:25.6,aim:0,ads:1,fire:1/at:26.0,aim:0,ads:1/at:26.4,aim:0,ads:1,fire:1/at:26.8,aim:0,ads:1/at:27.2,aim:0,ads:1,fire:1/at:27.6,aim:0,ads:1\" --pilot-aim=17.0-30 --quit-after=30",
+    "clip": "15.9 to 27.7 s, VP9, silent; poster is the frame at 23.45 s"
+  }
+}

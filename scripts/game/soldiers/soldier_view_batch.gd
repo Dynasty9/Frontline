@@ -124,10 +124,17 @@ func prepare(unit: String, team: int) -> void:
 
 
 ## Whether a point is inside this frame's view (as the camera's own
-## is_position_in_frustum says, from the planes read once this frame).
-func in_frame(p: Vector3) -> bool:
-	for plane: Plane in frame_planes:
-		if plane.is_point_over(p):
+## is_position_in_frustum says, from the planes read once this frame), or no
+## further than `reach` out of it.
+func in_frame(p: Vector3, reach := 0.0) -> bool:
+	return within(frame_planes, p, reach)
+
+
+## Whether `p` is inside a camera's planes (Camera3D.get_frustum), or no
+## further than `reach` outside any of them.
+static func within(planes: Array[Plane], p: Vector3, reach: float) -> bool:
+	for plane: Plane in planes:
+		if plane.distance_to(p) > reach:
 			return false
 	return true
 

@@ -158,6 +158,61 @@ func test_the_kept_squads_are_a_fresh_gathering() -> void:
 	_free(f)
 
 
+func test_the_kept_symbols_are_the_squads_own() -> void:
+	var f := _field()
+	var world: World = f[0]
+	var orbat: HudOrbat = f[2]
+	# men of every kind the symbols go by, through both sides' squads
+	var kinds: Array[String] = ["mortar_gunner", "engineer", "at_soldier", "aa_soldier", "mg_gunner", "fpv_op",
+		"gpmg_gunner", "sniper", "rpg", "pk_gunner"]
+	for i: int in kinds.size():
+		world.soldiers[i * 13].utype = kinds[i]
+	var both := [0, 1]
+	# a mortarman moved into a rifle squad, the sniper out of any, a
+	# machine gunner over to the other side, a man killed, an anti-tank man
+	# joining a team and the first man leaving: every symbol laid out each time
+	# must be the one his squad's men make now
+	var steps: Array[Callable] = [
+		func() -> void: pass,
+		func() -> void: world.soldiers[0].sid = 105,
+		func() -> void: world.soldiers[91].sid = 0,
+		func() -> void: world.soldiers[52].team = 0,
+		func() -> void: world.soldiers[26].life = Soldier.Life.DEAD,
+	]
+	for step: Callable in steps:
+		step.call()
+		_check_symbols(world, orbat, both)
+	var s := Soldier.new()
+	s.eid = 9999
+	s.utype = "at_soldier"
+	s.sid = 104
+	s.team = 0
+	world._register(s)
+	_check_symbols(world, orbat, both)
+	world._forget_soldier(world.soldiers[0])
+	_check_symbols(world, orbat, both)
+	world._forget_soldier(s)
+	s.free()
+	_free(f)
+
+
+## Every squad's symbol in the list's layout is the one a fresh look at its men gives.
+func _check_symbols(world: World, orbat: HudOrbat, teams: Array) -> void:
+	var lo: int = teams[0]
+	var hi: int = teams[teams.size() - 1]
+	var by_sid := orbat._squads_by_sid(world, teams)
+	var fresh := _fresh(world, lo, hi)
+	var lines := orbat._layout(teams, orbat._living_squads(by_sid), [], by_sid)
+	var squads := 0
+	for line: Array in lines:
+		if int(line[0]) != HudOrbat.Line.SQUAD:
+			continue
+		squads += 1
+		var sid: int = line[2]
+		assert(line[3] == MapSymbols.squad_symbol(fresh[sid]), "Squad %d's symbol must be its men's" % sid)
+	assert(squads > 0, "The list must lay out squads")
+
+
 ## Whether two gatherings hold the same squads of the same men, in the same order.
 func _same_squads(a: Dictionary, b: Dictionary) -> bool:
 	return a.keys() == b.keys() and a.values() == b.values()

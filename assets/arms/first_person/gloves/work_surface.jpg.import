@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cap3boh7dfso2"
-path.bptc="res://.godot/imported/flash_0.png-3c2e243bfae29443c7e04e12de4388b1.bptc.ctex"
-path.astc="res://.godot/imported/flash_0.png-3c2e243bfae29443c7e04e12de4388b1.astc.ctex"
+uid="uid://bfveo0hvb4uuo"
+path.bptc="res://.godot/imported/work_surface.jpg-21c0c2d9c388b2252df761a13323dd20.bptc.ctex"
+path.astc="res://.godot/imported/work_surface.jpg-21c0c2d9c388b2252df761a13323dd20.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/vfx/gun/flash_0.png"
-dest_files=["res://.godot/imported/flash_0.png-3c2e243bfae29443c7e04e12de4388b1.bptc.ctex", "res://.godot/imported/flash_0.png-3c2e243bfae29443c7e04e12de4388b1.astc.ctex"]
+source_file="res://assets/arms/first_person/gloves/work_surface.jpg"
+dest_files=["res://.godot/imported/work_surface.jpg-21c0c2d9c388b2252df761a13323dd20.bptc.ctex", "res://.godot/imported/work_surface.jpg-21c0c2d9c388b2252df761a13323dd20.astc.ctex"]
 
 [params]
 
