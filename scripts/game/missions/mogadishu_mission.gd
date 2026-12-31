@@ -155,9 +155,8 @@ func _flown(d: MissionDirector, kind: String, at: Vector3, to: Vector3) -> Vehic
 	v.rotor_rpm = 1.0
 	v.lift_phase = TroopLift.Phase.HOLD
 	v.flight_hold = v.position
-	if kind != "ah6j":
-		v.max_hp = CHARMED
-		v.hp = CHARMED
+	v.max_hp = CHARMED
+	v.hp = CHARMED
 	return v
 
 
@@ -256,7 +255,7 @@ func _open(d: MissionDirector) -> void:
 		# and among the Black Hawks behind it, the whole city under them
 		{"on": hawks[0].eid, "air": true, "secs": 6.0, "up": 1.0, "fov": 46.0, "path": "0,0,0,27,-3,-2.45;6,0,0,21,-6,-1.95"},
 		# in the street outside the house as they come to the hover and the ropes go down
-		{"at": MogadishuMap.CORNERS[0], "secs": 7.6, "up": 8.0, "fov": 52.0, "path": "0,0,0,27.5,9,-0.02;7.6,0,0,24,10,-0.13"},
+		{"at": MogadishuMap.CORNERS[0], "secs": 7.6, "up": 8.0, "fov": 52.0, "path": "0,0,0,24.5,9,-0.04;7.6,0,0,20.5,11,-0.14"},
 	], ["Mogadishu", "3 October 1993  1542 hours", "Hawlwadig Road", "Task Force Ranger"])
 	d.radio("Command bird: All stations, this is the go. Assault teams on the house, Rangers on the four corners. Thirty minutes and we're home.", MogadishuMap.TARGET)
 	d.start("house", func() -> void: _found(d))
@@ -677,13 +676,14 @@ func _finish(d: MissionDirector) -> void:
 		var sq := d.squad(["para_section", "rifle_squad", "para_section"][i], _walk(d, _on_hawlwadig(end.z - 34.0 - i * 8.0, i)))
 		sq.order_move(_walk(d, end + Vector3(6.0 - i * 3.0, 0, -i * 5.0)), Vector3.BACK)
 		tail.append(sq)
-	var runner := tail[1].members[0].eid
 	d.vehicle("condor", _walk(d, end + Vector3(9, 0, 3)), Defs.yaw_of(Vector3.LEFT), d.side, d.ai_owner(d.side))
 	# (time for them to be on their way, and seen as they are, before the camera's on them)
 	d.after(3.5, func() -> void:
 		scene(d, [
-			{"on": runner, "secs": 5.4, "up": 1.5, "fov": 40.0, "path": "0,0,0,7,1,-2.77;5.4,0,1,10,2,-3.07"},
-			{"at": end + Vector3(0, 0, -8), "secs": 6.4, "up": 3.0, "fov": 46.0, "path": "0,0,-4,30,-7,-2.92;6.4,0,4,24,-5,-3.22"},
+			# from the crossing, looking back up the road as they come down it
+			{"at": Vector3(end.x + 1.6, 0, end.z - 25.0), "secs": 5.4, "up": 1.5, "fov": 27.0, "path": "-1,0,0,28,-1,0;5.4,-0.6,0,26,-1,0.03"},
+			# and from National Street, where the carrier's waiting
+			{"at": end, "secs": 6.4, "up": 2.2, "fov": 46.0, "path": "0,0,-2,25,-4,1.45;6.4,0,-1,20,-4,1.3"},
 		])
 		d.radio("Command bird: Last man is on National Street. Mount up. They'll have you at the stadium by half past six.", end))
 	d.after(15.5, func() -> void:

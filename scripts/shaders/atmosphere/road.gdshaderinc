@@ -64,7 +64,7 @@ void fragment() {
 		float rim = in_from_edge - 0.55 + broken_edge * 0.75;
 		// sand lies in long tongues down the road, thickest toward its sides
 		float blown = texture(street_noise, vec2(UV.y * 0.018, x * 0.35) + 0.17).r * 0.6 + texture(street_noise, wpos.xz * 0.11 + 0.7).r * 0.4;
-		drift = clamp(smoothstep(0.32, 0.6, blown + 0.22 * (1.0 - smoothstep(0.3, 2.2, in_from_edge)) + (n3 - 0.5) * 0.12), 0.0, 1.0);
+		drift = clamp(smoothstep(0.38, 0.52, blown + 0.22 * (1.0 - smoothstep(0.3, 2.2, in_from_edge)) + (n3 - 0.5) * 0.3), 0.0, 1.0);
 		paved *= smoothstep(-0.05, 0.07, rim) * (1.0 - drift * 0.82);
 	}
 	float pud2 = 0.0;

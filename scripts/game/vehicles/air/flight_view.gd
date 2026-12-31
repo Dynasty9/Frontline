@@ -38,7 +38,7 @@ func tick(dt: float) -> void:
 	v.model.rotation.x = lerp_angle(v.model.rotation.x, pitch, 1.0 - exp(-dt * 10.0))
 	v.model.rotation.z = lerp_angle(v.model.rotation.z, roll, 1.0 - exp(-dt * 10.0))
 	if v._wash:
-		var reach := v._hull_size().z * 0.5 * 2.2
+		var reach := v._hull_size().z * 0.5 * (2.2 if not Mats.coral else 3.6)  # (the city's loose sand lifts from much higher)
 		var rpm := clampf((v._rotor_spd - 9.0) / 21.0, 0.0, 1.0)
 		var vmax := maxf(1.0, float(v.vdef.speed))
 		var strength := clampf(1.15 - agl / reach, 0.0, 1.0) * rpm * (1.0 - 0.6 * clampf(spd / vmax, 0.0, 1.0))

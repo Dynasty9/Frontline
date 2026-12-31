@@ -62,12 +62,13 @@ const LAYERS := {
 	# shows through as bright blots)
 	"sandstorm": [900.0, 1400.0, 1.0, 0.0, 0.07, 0.0, 0.0, 0.0],
 	"sand_dusk": [900.0, 1400.0, 1.0, 0.0, 0.07, 0.0, 0.0, 0.0],
-	# (a dry sky with nothing low in it)
-	"coast_day": [1700.0, 500.0, 0.0, 0.02, 0.02, 0.2, 0.0, 0.0],
-	"coast_gold": [1700.0, 500.0, 0.0, 0.02, 0.02, 0.2, 0.0, 0.0],
-	"coast_dusk": [1700.0, 500.0, 0.0, 0.02, 0.02, 0.2, 0.0, 0.0],
-	"coast_night": [1700.0, 500.0, 0.0, 0.0, 0.02, 0.2, 0.0, 0.0],
-	"coast_dawn": [1700.0, 500.0, 0.0, 0.02, 0.02, 0.2, 0.0, 0.0],
+	# (a dry sky with next to nothing low in it: less than no fill takes the
+	# pattern's own cloud away)
+	"coast_day": [1700.0, 500.0, -0.8, 0.02, 0.02, 0.2, 0.0, 0.0],
+	"coast_gold": [1700.0, 500.0, -0.7, 0.02, 0.02, 0.2, 0.0, 0.0],
+	"coast_dusk": [1700.0, 500.0, -0.6, 0.02, 0.02, 0.2, 0.0, 0.0],
+	"coast_night": [1700.0, 500.0, -0.9, 0.0, 0.02, 0.2, 0.0, 0.0],
+	"coast_dawn": [1700.0, 500.0, -0.6, 0.02, 0.02, 0.2, 0.0, 0.0],
 }
 ## The flat layers far above them by mood: [cirrus (how much of the sky its
 ## streaks of ice take, at 9 km, once well into the coming weather), middle

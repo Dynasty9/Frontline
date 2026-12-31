@@ -53,8 +53,8 @@ const MOODS := {
 	# hard white-gold sun half way down the west, a sky bleached by salt haze and
 	# the dust of a city with no paved streets left, and the far end of every
 	# street gone pale in it
-	"coast_day": {"elev": 38.0, "azim": -58.0, "sun": Color(1.0, 0.93, 0.8), "energy": 3.2, "zenith": Color(0.31, 0.42, 0.55),
-		"horizon": Color(0.79, 0.77, 0.71), "fog": Color(0.69, 0.66, 0.59), "fog_d": 0.0046, "ambient": 0.42, "soft": 0.7, "clouds": 0.0, "exposure": 0.94},
+	"coast_day": {"elev": 38.0, "azim": -58.0, "sun": Color(1.0, 0.95, 0.85), "energy": 3.5, "zenith": Color(0.24, 0.41, 0.62),
+		"horizon": Color(0.74, 0.77, 0.77), "fog": Color(0.66, 0.67, 0.64), "fog_d": 0.0042, "ambient": 0.36, "soft": 0.7, "clouds": 0.0, "exposure": 0.94},
 	# the last hour of it: the sun low down the streets through the smoke of the day
 	"coast_gold": {"elev": 17.0, "azim": -72.0, "sun": Color(1.0, 0.72, 0.43), "energy": 3.3, "zenith": Color(0.27, 0.32, 0.42),
 		"horizon": Color(0.86, 0.64, 0.42), "fog": Color(0.68, 0.51, 0.35), "fog_d": 0.0052, "ambient": 0.38, "soft": 1.0, "clouds": 0.0, "exposure": 1.0},
@@ -64,8 +64,8 @@ const MOODS := {
 	# the streets, and all the rest of it what's on fire, tracer and flares
 	"coast_night": {"elev": 28.0, "azim": 150.0, "sun": Color(0.5, 0.78, 0.86), "energy": 0.3, "zenith": Color(0.004, 0.009, 0.014),
 		"horizon": Color(0.022, 0.04, 0.046), "fog": Color(0.024, 0.04, 0.045), "fog_d": 0.0034, "ambient": 0.1, "soft": 0.6, "clouds": 0.0, "exposure": 1.45},
-	"coast_dawn": {"elev": 9.0, "azim": 82.0, "sun": Color(1.0, 0.68, 0.42), "energy": 2.6, "zenith": Color(0.22, 0.3, 0.42),
-		"horizon": Color(0.88, 0.66, 0.46), "fog": Color(0.62, 0.52, 0.42), "fog_d": 0.0056, "ambient": 0.4, "soft": 1.0, "clouds": 0.0, "exposure": 1.05},
+	"coast_dawn": {"elev": 9.0, "azim": 82.0, "sun": Color(1.0, 0.74, 0.5), "energy": 2.9, "zenith": Color(0.2, 0.32, 0.5),
+		"horizon": Color(0.84, 0.7, 0.56), "fog": Color(0.56, 0.53, 0.49), "fog_d": 0.0056, "ambient": 0.4, "soft": 1.0, "clouds": 0.0, "exposure": 1.05},
 }
 
 # Atmospheric haze is scenery, not concealment. Keep its optical depth low at
@@ -1811,11 +1811,11 @@ const TONES := {
 	"night": [Vector3(0.94, 0.99, 1.1), Vector3(0.98, 1.0, 1.03)],
 	# (bleach bypass, as the films of this war were printed: green in the
 	# shade, straw in the light, a teal night with the fires left orange)
-	"coast_day": [Vector3(0.95, 1.0, 1.04), Vector3(1.04, 1.0, 0.93)],
+	"coast_day": [Vector3(0.95, 1.0, 1.04), Vector3(1.025, 1.0, 0.96)],
 	"coast_gold": [Vector3(0.93, 1.0, 1.04), Vector3(1.1, 0.99, 0.82)],
 	"coast_dusk": [Vector3(0.88, 0.99, 1.12), Vector3(1.12, 0.98, 0.8)],
 	"coast_night": [Vector3(0.86, 1.02, 1.08), Vector3(1.04, 1.0, 0.94)],
-	"coast_dawn": [Vector3(0.93, 1.0, 1.05), Vector3(1.09, 0.99, 0.84)],
+	"coast_dawn": [Vector3(0.92, 1.0, 1.08), Vector3(1.05, 1.0, 0.92)],
 	# (wet dark: cold shade, and the sodium lamps' warmth left to the lamps)
 	"rain_dusk": [Vector3(0.96, 0.99, 1.07), Vector3(1.02, 1.0, 0.97)],
 	"rain_night": [Vector3(0.94, 0.99, 1.1), Vector3(0.99, 1.0, 1.02)],
@@ -2517,7 +2517,7 @@ const RAIN_VEIL_INSIDE := {"rain_dusk": 1.0, "rain_night": 1.0}
 const RAIN_VEIL_GLOW := {"rain_dusk": 1.0, "rain_night": 1.0}
 ## How much the fog lies over the sky too, by mood (otherwise 0.35, and the
 ## volume's 0.15).
-const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0, "sandstorm": 0.75, "sand_dusk": 0.75, "coast_day": 0.5, "coast_gold": 0.5, "coast_dusk": 0.5, "coast_night": 0.6, "coast_dawn": 0.5}
+const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0, "sandstorm": 0.75, "sand_dusk": 0.75, "coast_day": 0.3, "coast_gold": 0.5, "coast_dusk": 0.5, "coast_night": 0.6, "coast_dawn": 0.5}
 ## How much the fog brightens looking toward the sun (otherwise FOG_SCATTER_K).
 ## The engine does it for every directional light, the cool rim light as well,
 ## so under the rain's lid by night, with neither sun nor moon to see, it

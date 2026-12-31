@@ -229,9 +229,9 @@ static func _dust(k: BuildingKit, length: float, top: float, col: Color, rng: Ra
 		var deep := rng.randf_range(0.35, 0.8)
 		BuildingWeathering.stain(k, Rect2(x - w * 0.5, top - down, w, down), "plaster", tone, Color(0.44, 0.41, 0.37), func(u: float, v: float) -> float:
 			return deep * (1.0 - absf(u * 2.0 - 1.0)) * pow(v, 0.8), 2, 3, 7, 0.016)
-	if rng.randf() < 0.35 and length > 3.0:
-		var s := Vector2(rng.randf_range(0.6, 1.6), rng.randf_range(0.5, 1.3))
-		k.plate(Vector3(s.x, s.y, 0.012), Vector3(rng.randf_range(-half + s.x, half - s.x), rng.randf_range(0.9, top - 0.8), 0.012), "plaster", Res.vary(CEMENT, 0.08, rng), Vector3(0, 0, rng.randf_range(-0.05, 0.05)), true)
+	if rng.randf() < 0.15 and length > 3.0:
+		var s := Vector2(rng.randf_range(0.4, 1.0), rng.randf_range(0.3, 0.8))
+		k.plate(Vector3(s.x, s.y, 0.012), Vector3(rng.randf_range(-half + s.x, half - s.x), rng.randf_range(0.9, top - 0.8), 0.012), "plaster", Res.vary(col.lerp(CEMENT, 0.45), 0.05, rng), Vector3(0, 0, rng.randf_range(-0.05, 0.05)), true)
 
 
 ## A yard's wall: block and plaster in the colour of whoever's house it goes
@@ -608,7 +608,7 @@ static func _tyre_heap(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 		if leans:
 			up = thick + sin(tip) * size.y * 0.75
 		var lie := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, tip) * Basis.from_scale(Vector3(1.0, 1.3, 1.0))
-		k.part(BuildingKit.ring(size.x, size.y, 8), "rubber", Transform3D(lie, Vector3(cos(a) * out, up, sin(a) * out)), Color(0.02, 0.02, 0.021).lightened(rng.randf_range(0.0, 0.02)))
+		k.part(BuildingKit.ring(size.x, size.y, 14), "rubber", Transform3D(lie, Vector3(cos(a) * out, up, sin(a) * out)), Color(0.02, 0.02, 0.021).lightened(rng.randf_range(0.0, 0.02)))
 
 
 ## A house too far off to be more than its shape, its paint and its windows.
@@ -616,7 +616,13 @@ static func _far(k: BuildingKit, size: Vector3, rng: RandomNumberGenerator) -> v
 	var col: Color = Res.vary(PAINTS[rng.randi() % PAINTS.size()], 0.07, rng)
 	k.box(size, Vector3(0, size.y * 0.5 - 0.5, 0), "plaster", col)
 	var top := size.y - 0.5
-	k.plate(Vector3(size.x - 0.5, 0.05, size.z - 0.5), Vector3(0, top + 0.01, 0), "roof_concrete", Color(0.42, 0.38, 0.32))
+	# (the roofs are what's seen of them from the air: some of them tin, as in the city itself)
+	if size.y < 5.0 and rng.randf() < 0.4:
+		var strips := maxi(2, int(size.x / 2.4))
+		for i: int in strips:
+			k.plate(Vector3(size.x / strips, 0.05, size.z), Vector3((i + 0.5) * size.x / strips - size.x * 0.5, top + 0.02, 0), "corrugated", Res.vary(TIN[rng.randi() % TIN.size()], 0.08, rng))
+	else:
+		k.plate(Vector3(size.x - 0.5, 0.05, size.z - 0.5), Vector3(0, top + 0.01, 0), "roof_concrete", Res.vary(Color(0.6, 0.55, 0.47), 0.12, rng))
 	if rng.randf() < 0.5:
 		var hut := Vector3(size.x * 0.3, 2.2, size.z * 0.35)
 		k.box(hut, Vector3(size.x * rng.randf_range(-0.3, 0.3), top + 1.1, size.z * rng.randf_range(-0.25, 0.25)), "plaster", Res.vary(col, 0.06, rng))

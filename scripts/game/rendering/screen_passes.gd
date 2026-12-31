@@ -317,7 +317,7 @@ func _cine_tick(dt: float) -> void:
 	p[11] = shafts
 	# lens: ghosts and halo, streaks, dirt; what counts as bright (white is about 1)
 	p[12] = 0.9
-	p[13] = 0.3
+	p[13] = 0.3 if not Mats.coral else 0.1  # (a whole night of gun flashes drew bars across the picture)
 	p[14] = 1.2
 	p[15] = 2.2
 	# local exposure and eye adaptation strengths; the scene's exposure; the frame time

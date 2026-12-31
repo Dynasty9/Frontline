@@ -43,7 +43,7 @@ const ROADBLOCKS := [[Vector3(-30, 0, -94), PI * 0.5], [Vector3(39.1, 0, -112), 
 const TYRES := {
 	"raid": [Vector3(-113, 0, -67), Vector3(-53.4, 0, -62.8), Vector3(-19, 0, -91.4)],
 	"junk": [Vector3(-26, 0, -91.6), Vector3(41.4, 0, -108), Vector3(52, 0, -150.4)],
-	"night": [Vector3(107.4, 0, -150), Vector3(75, 0, -172)],
+	"night": [Vector3(107.4, 0, -150), Vector3(75, 0, -172), Vector3(78.6, 0, -150.1)],  # (the last throws its light on the wreck from behind)
 }
 
 ## Buildings that stand where they do for the battle's sake: [where, size,

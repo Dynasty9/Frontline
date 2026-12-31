@@ -227,6 +227,7 @@ func _ready() -> void:
 	# a mission with a small map of its own (the tutorial) is that size whatever
 	# the lobby says: every peer reads it from the mission it's sent
 	PeriodDress.on = String(MissionList.find(String(settings.get("mission", ""))).get("dress", ""))
+	Mats.coral = PeriodDress.on == "mogadishu"
 	var arena := MissionList.arena(String(settings.get("mission", "")))
 	MapDims.configure(arena if arena > 0 else int(settings.get("map_size", 1024)), arena > 0 or String(settings.get("scenario", "")) != "")
 	# Cache dimensions once per match; terrain queries must not dispatch a

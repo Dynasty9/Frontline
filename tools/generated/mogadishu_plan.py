@@ -390,10 +390,10 @@ def beyond(source):
             continue
         poly = pts[:-1] if pts[0] == pts[-1] else pts
         far = max(abs(sum(p[k] for p in poly) / len(poly)) for k in (0, 1))
-        if not HALF + 6.0 < far < OUTSIDE or area(poly) < (22.0 if far < 350.0 else 55.0):
+        if not HALF - 4.0 < far < OUTSIDE or area(poly) < (22.0 if far < 350.0 else 55.0):
             continue
         for r in rectangles(poly):
-            yield from (h for h in plots(r, 22.0) if min(h[2], h[3]) > 3.4 and max(map(abs, h[:2])) > HALF + max(h[2], h[3]) * 0.7)
+            yield from (h for h in plots(r, 22.0) if min(h[2], h[3]) > 3.4 and max(map(abs, h[:2])) > HALF + max(h[2], h[3]) * 0.5 + 0.5)
 
 
 def main():

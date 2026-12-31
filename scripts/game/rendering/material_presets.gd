@@ -94,6 +94,12 @@ static func of(kind: String) -> Dictionary:
 			ps["col_b"] = Color(0.4, 0.38, 0.34)
 			ps["scale"] = 0.45
 			return ps
+		"coral_plaster":
+			# (Mats.coral: the East African coast builds in blocks of coral stone)
+			var coral := of("plaster")
+			coral["col_c"] = Color(0.5, 0.455, 0.38)
+			coral["patches"] = 0.4
+			return coral
 		"plaster", "ruin_plaster":
 			# (the brick under it, where it's come off, is the brick wall's own
 			# photograph in a common brick's colour)

@@ -2175,7 +2175,7 @@ func _make_rotor_noise() -> void:
 	_rotor_snd = Sfx.make_loop_player("rotor", 18.0, _rotor_vol)
 	add_child(_rotor_snd)
 	if flight and world.fx and world.fx.vfx:
-		_wash = world.fx.vfx.vehicles.make_rotor_wash(_hull_size().z * 0.5)
+		_wash = world.fx.vfx.vehicles.make_rotor_wash(_hull_size().z * 0.5, Mats.coral)
 		_wash.top_level = true
 		add_child(_wash)
 
