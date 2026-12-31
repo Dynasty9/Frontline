@@ -55,6 +55,10 @@ var _tele := PackedFloat32Array()
 var _clock := 0.0  # (pilot's computer) battle time not yet made into ticks
 var _clock_at := 0.0
 var _lost_at := {}  # (host) peer -> when his last commander was lost
+## (host) What each player picked in the barracks (Loadout), by peer.
+var kits := {}
+const DOORSTEP := 1.7  # how far out from the wall of a Barracks a player's man starts (m)
+var lost_here := -INF  # (this computer) when the player here lost his last one
 var wait_s := CommanderBody.COOLDOWN  # (host) how long he waits for another (a mission may say)
 var _aloft := {}  # (host) peer -> his commander is in the air or still in his harness
 var _body_tele := PackedFloat32Array()
@@ -200,6 +204,35 @@ func cooldown(peer: int) -> float:
 	return maxf(0.0, float(_lost_at.get(peer, -INF)) + wait_s - world.time)
 
 
+## What `peer`'s soldier takes with him: what he picked in the barracks, or
+## what he's issued.
+func kit_of(peer: int) -> PackedInt32Array:
+	return kits.get(peer, Loadout.issued())
+
+
+## Can `team`'s player walk out of `st`: his own Barracks, built and standing.
+static func can_leave_by(st: Structure, team: int) -> bool:
+	return st != null and not st.gone and st.skind == StructureKind.BARRACKS and st.team == team and st.built
+
+
+## The step outside the door of the Barracks `st`, and the way it faces.
+static func doorstep(st: Structure) -> Vector3:
+	return st.global_transform * Vector3(-maxf(st.size.x, st.size.z) * 0.15, 0.0, -st.size.z * 0.5 - DOORSTEP)
+
+
+## `peer`'s commander comes out of the door of the Barracks `st`, on foot.
+func walk_out(peer: int, st: Structure) -> bool:
+	if not world.srv or not can_leave_by(st, world.team_of_peer(peer)):
+		return false
+	var wait := cooldown(peer)
+	if wait > 0.0 and commander_of(peer) == null:
+		world.send_msg_to(peer, "alert", "Your commander can drop again in %d s." % ceili(wait))
+		return false
+	var at := world.nav.nearest_walkable(doorstep(st))
+	at.y = world.ground_y(at)
+	return deploy(peer, at, Defs.yaw_of(-st.global_transform.basis.z))
+
+
 ## The "drop" order: `peer`'s commander comes down by parachute over `pos`.
 ## With one on the field already the player goes back into him instead. False
 ## if nobody dropped: he has one, the last was lost too lately, or `pos` is
@@ -241,7 +274,7 @@ func drop(peer: int, pos: Vector3) -> bool:
 	out.z = clampf(out.z, -edge, edge)
 	out.y = maxf(world.ground_y(out), world.ground_y(land)) + alt
 	var s: Soldier = world.spawn("soldier", {"utype": "commander" if team == 0 else "r_commander", "team": team, "owner": peer,
-		"pos": out, "yaw": 0.0 if team == 0 else PI,
+		"pos": out, "yaw": 0.0 if team == 0 else PI, "kit": kit_of(peer),
 		"name": who if not who in ["", "Commander"] else world.rules.random_name(team), "chute": true})
 	s.chute_v = Vector3.ZERO
 	s.chute_land = land
@@ -268,7 +301,7 @@ func deploy(peer: int, pos: Vector3, yaw: float) -> bool:
 	var pl: Variant = Net.players.get(peer)
 	var who := String(pl.get("name", "")) if pl is Dictionary else ""
 	var s: Soldier = world.spawn("soldier", {"utype": "commander" if team == 0 else "r_commander", "team": team, "owner": peer,
-		"pos": pos, "yaw": yaw, "name": who if not who in ["", "Commander"] else world.rules.random_name(team)})
+		"pos": pos, "yaw": yaw, "kit": kit_of(peer), "name": who if not who in ["", "Commander"] else world.rules.random_name(team)})
 	s.hold_pos = s.position
 	s.hold_face = Defs.dir_of(yaw)
 	bodies[peer] = s
