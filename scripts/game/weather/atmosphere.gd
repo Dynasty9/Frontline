@@ -53,8 +53,8 @@ const MOODS := {
 	# hard white-gold sun half way down the west, a sky bleached by salt haze and
 	# the dust of a city with no paved streets left, and the far end of every
 	# street gone pale in it
-	"coast_day": {"elev": 38.0, "azim": -58.0, "sun": Color(1.0, 0.95, 0.85), "energy": 3.5, "zenith": Color(0.24, 0.41, 0.62),
-		"horizon": Color(0.74, 0.77, 0.77), "fog": Color(0.66, 0.67, 0.64), "fog_d": 0.0042, "ambient": 0.36, "soft": 0.7, "clouds": 0.0, "exposure": 0.94},
+	"coast_day": {"elev": 38.0, "azim": -58.0, "sun": Color(1.0, 0.95, 0.85), "energy": 3.5, "zenith": Color(0.17, 0.38, 0.68),
+		"horizon": Color(0.7, 0.77, 0.81), "fog": Color(0.62, 0.66, 0.67), "fog_d": 0.0042, "ambient": 0.36, "soft": 0.7, "clouds": 0.0, "exposure": 0.94},
 	# the last hour of it: the sun low down the streets through the smoke of the day
 	"coast_gold": {"elev": 17.0, "azim": -72.0, "sun": Color(1.0, 0.72, 0.43), "energy": 3.3, "zenith": Color(0.27, 0.32, 0.42),
 		"horizon": Color(0.86, 0.64, 0.42), "fog": Color(0.68, 0.51, 0.35), "fog_d": 0.0052, "ambient": 0.38, "soft": 1.0, "clouds": 0.0, "exposure": 1.0},
@@ -2517,7 +2517,7 @@ const RAIN_VEIL_INSIDE := {"rain_dusk": 1.0, "rain_night": 1.0}
 const RAIN_VEIL_GLOW := {"rain_dusk": 1.0, "rain_night": 1.0}
 ## How much the fog lies over the sky too, by mood (otherwise 0.35, and the
 ## volume's 0.15).
-const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0, "sandstorm": 0.75, "sand_dusk": 0.75, "coast_day": 0.3, "coast_gold": 0.5, "coast_dusk": 0.5, "coast_night": 0.6, "coast_dawn": 0.5}
+const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0, "sandstorm": 0.75, "sand_dusk": 0.75, "coast_day": 0.15, "coast_gold": 0.5, "coast_dusk": 0.5, "coast_night": 0.6, "coast_dawn": 0.5}
 ## How much the fog brightens looking toward the sun (otherwise FOG_SCATTER_K).
 ## The engine does it for every directional light, the cool rim light as well,
 ## so under the rain's lid by night, with neither sun nor moon to see, it

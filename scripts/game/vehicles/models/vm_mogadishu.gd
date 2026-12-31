@@ -109,9 +109,9 @@ static func _condor(k: VehicleModels, rng_seed: int) -> void:
 		VehicleFittings.mudflap(k, m, Vector3(s * 1.02, 0.6, 2.3), Vector2(0.38, 0.4))
 		VmCore._jerry(k, m, Vector3(s * 0.62, 1.5, 3.08), UN_WHITE.darkened(0.2))
 		if not k.wreck:
-			VehicleMarkings.side_number(k, m, "UN", 0.5, Vector3(s * 1.225, 1.32, 1.5), Vector3(s * 1.225, 1.32, 0.45), Vector3(s * 1.075, 2.1, 0.45), Vector3(s * 1.075, 2.1, 1.5), Vector2(0.5, 0.36), UN_BLACK, "tactical", false)
+			VehicleMarkings.side_number(k, m, "UN", 0.5, Vector3(s * 1.225, 1.32, 1.5), Vector3(s * 1.225, 1.32, 0.45), Vector3(s * 1.075, 2.1, 0.45), Vector3(s * 1.075, 2.1, 1.5), Vector2(0.5, 0.36), UN_BLACK, "hull", false)
 	if not k.wreck:
-		VehicleMarkings.face_text(k, m, "UN", 0.34, Vector3(0.55, 1.72, 3.05), Vector3.RIGHT, Vector3.BACK, UN_BLACK)
+		VehicleMarkings.face_text(k, m, "UN", 0.4, Vector3(0, 1.62, 3.05), Vector3.RIGHT, Vector3.BACK, UN_BLACK, "hull", INF, 0.03)
 	# the driver's step: a glazed box standing up out of the nose, left of the middle
 	k._add(m, BevelMesh.make(Vector3(1.0, 0.56, 0.72), 0.05), PAINT, UN_WHITE, Vector3(-0.38, 1.86, -1.62))
 	var glass := "armor_glass" if not k.wreck else "plain_dark"
@@ -222,5 +222,5 @@ static func _m48a5(k: VehicleModels, rng_seed: int) -> void:
 	VmCsat._antenna(k, t, Vector3(-0.7, 0.72, 1.3), 2.4)
 	if not k.wreck:
 		for s: float in [-1.0, 1.0]:
-			VehicleMarkings.side_number(k, t, "UN", 0.42, Vector3(s * 1.315, 0.2, 0.9), Vector3(s * 1.33, 0.2, -0.1), Vector3(s * 1.16, 0.66, -0.1), Vector3(s * 1.14, 0.66, 0.9), Vector2(0.5, 0.5), UN_BLACK, "tactical", false)
+			VehicleMarkings.side_number(k, t, "UN", 0.42, Vector3(s * 1.315, 0.2, 0.9), Vector3(s * 1.33, 0.2, -0.1), Vector3(s * 1.16, 0.66, -0.1), Vector3(s * 1.14, 0.66, 0.9), Vector2(0.5, 0.5), UN_BLACK, "hull", false)
 		VehicleMarkings.face_text(k, m, VmRussia._number(rng_seed), 0.2, Vector3(0.7, 1.28, -3.05), Vector3.LEFT, Vector3(0, 0.6, -0.8).normalized(), UN_BLACK)

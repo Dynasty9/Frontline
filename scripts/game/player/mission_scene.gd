@@ -18,6 +18,7 @@ extends CanvasLayer
 
 const BAR := 0.115  # each black bar's share of the screen's height
 const BAR_IN := 0.45  # seconds they take to close in
+const SETTLE := 0.4  # (s) the dark a film opens on: men who were far off a moment ago are dressed close up in it
 const CUT := 0.3  # the dark between the last shot and the player's own view
 const EYE := 0.55  # the lens never comes nearer the ground than this (m)
 const SWAY := 0.0045  # how far a hand-held camera wanders (rad)
@@ -122,7 +123,7 @@ func _process(scaled: float) -> void:
 		if playing:
 			_place(dt)
 	_blind = maxi(_blind - 1, 0)
-	_cover.visible = _blind > 0
+	_cover.visible = _blind > 0 or (playing and _i == 0 and _age < SETTLE)
 	_art.visible = playing or _dark > 0.0 or _seated()
 	if _art.visible:
 		_art.queue_redraw()
@@ -234,8 +235,8 @@ func _draw_art() -> void:
 	_art.draw_rect(Rect2(0, sz.y - bar, sz.x, bar), Color.BLACK)
 	# (up out of the dark at the start of it: slowly at the opening, a blink in mid-battle)
 	var up := 1.2 if not _title.is_empty() else CUT
-	if _age < up:
-		_art.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, 1.0 - _age / up))
+	if _age < SETTLE + up:
+		_art.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, clampf(1.0 - (_age - SETTLE) / up, 0.0, 1.0)))
 	_draw_title(sz)
 	_draw_net(sz, sz.y * (1.0 - BAR) - 78.0)
 	var hint := "SPACE  SKIP"

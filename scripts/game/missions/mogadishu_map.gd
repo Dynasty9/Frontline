@@ -61,6 +61,7 @@ const SHANTIES := 232.0  # (z) south of National Street the houses give way to s
 
 ## Cars left at the side of the street that day, and knots of stalls outside the market.
 const CARS := 44
+const MORE_CARS := 34  # (put in last, where there is still room at a kerb)
 const PITCHES := 80
 ## Lorries and cars that burnt long before today, never cleared: [what, where, heading].
 const HULKS := [["zamak", Vector3(120, 0, -122.6), 1.75], ["btr", Vector3(12, 0, -36), 1.3], ["zamak", Vector3(-20, 0, 224), 1.3], ["technical", Vector3(94, 0, 40), 2.4], ["technical", Vector3(-54, 0, -20), 0.4]]
@@ -196,12 +197,16 @@ static func ground(mg: MapGen) -> void:
 	_landmarks(mg)
 	_houses(mg, rng)
 	_market(mg, decor, rng)
-	_traffic(mg, rng)
+	_traffic(mg, rng, CARS, 5.0)
+	for h: Array in HULKS:
+		var v: Dictionary = Defs.VEHICLES[h[0]]
+		mg._try("wreck", h[1], float(h[2]), -1, {"vk": h[0], "size": v.get("size", Vector3(3.2, 2.2, 6.6)), "variant": 1, "wreck_finish": {"team": 1, "seed": int((h[1] as Vector3).x), "since": 0.0}})
 	_backs(mg, rng)
 	_walls(mg, rng)
 	_dress(mg, decor, rng)
 	_power(mg, decor)
 	_horizon(decor, rng)
+	_traffic(mg, rng, MORE_CARS, 3.9)
 	# (nobody trades where the helicopter comes down: the street there is fought over)
 	decor.assign(decor.filter(func(it: Array) -> bool: return it[0] != "stall" or Defs.flat((it[1] as Vector3) - CRASH).length() > 22.0))
 	w.set_decor(decor, Rect2())
@@ -396,10 +401,11 @@ static func _market(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> voi
 		mg._try("crates", p, rng.randf() * TAU, -1, {"variant": i % 2})
 
 
-static func _traffic(mg: MapGen, rng: RandomNumberGenerator) -> void:
+## Cars left at the kerbs, `clear` metres or more from the way the armour comes.
+static func _traffic(mg: MapGen, rng: RandomNumberGenerator, cars: int, clear: float) -> void:
 	var parked := 0
 	for tries: int in 900:
-		if parked >= CARS:
+		if parked >= cars:
 			break
 		var i := rng.randi() % MogadishuPlan.STREETS.size()
 		var pl := street(i)
@@ -408,13 +414,10 @@ static func _traffic(mg: MapGen, rng: RandomNumberGenerator) -> void:
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var p := pl[k].lerp(pl[k + 1], rng.randf()) + way.cross(Vector3.UP) * side * (half_of(i) - 1.2)
 		# (nothing's left where the armour has to get by)
-		if minf(off_way(p, RELIEF), off_way(p, WAY_OUT)) < 5.0 or Defs.flat(p - CRASH).length() < 26.0:
+		if minf(off_way(p, RELIEF), off_way(p, WAY_OUT)) < clear or Defs.flat(p - CRASH).length() < 26.0:
 			continue
 		if mg._try("car", p, Defs.yaw_of(way * side) + rng.randf_range(-0.12, 0.12), -1, {"variant": rng.randi() % 5}) != null:
 			parked += 1
-	for h: Array in HULKS:
-		var v: Dictionary = Defs.VEHICLES[h[0]]
-		mg._try("wreck", h[1], float(h[2]), -1, {"vk": h[0], "size": v.get("size", Vector3(3.2, 2.2, 6.6)), "variant": 1, "wreck_finish": {"team": 1, "seed": int((h[1] as Vector3).x), "since": 0.0}})
 
 
 static func _put(mg: MapGen, decor: Array, kind: String, p: Vector3, yaw: float, ex: Variant = null) -> void:

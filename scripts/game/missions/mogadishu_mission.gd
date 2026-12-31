@@ -26,7 +26,7 @@ const HOVER := 27.0  # (m) how high the Black Hawks circle over the block
 const CIRCLE := 46.0  # (m) and how far out from the middle of it
 const RUN_UP := 52.0  # (m) how far short of the wreck she's hit
 ## How many of the militia there are to fight at once, stage by stage.
-const PRESS := {"raid": 12, "block": 18, "move": 17, "night": 17, "relief": 15, "free": 11, "out": 13}
+const PRESS := {"raid": 12, "block": 21, "move": 23, "night": 26, "relief": 21, "free": 13, "out": 17}
 ## What comes, and how often: [squad, share].
 const MOB := [["fighter_cell", 0.56], ["rpg_team", 0.2], ["pkm_team", 0.16], ["technical", 0.08]]
 const TYRE_FIRE := 1.3  # (m) how far across a heap of burning tyres is
@@ -329,6 +329,8 @@ func _strike(d: MissionDirector) -> void:
 		{"on": v.eid, "air": true, "secs": 3.2, "up": 0.6, "fov": 44.0, "path": "0,0,0,30,5,2.3;3.2,0,0,22,1,2.6"},
 		# from down the street she falls into
 		{"at": MogadishuMap.CRASH, "secs": 5.8, "up": 7.0, "fov": 54.0, "path": "0,0,0,26.5,8,1.5;5.8,0,0,20.5,-3,1.42"},
+		# and what's left of her, from the other end of it
+		{"at": MogadishuMap.CRASH, "secs": 4.6, "up": 1.6, "fov": 44.0, "path": "0,0,0,14.5,-9,-1.4;4.6,0,0,11.5,-7,-1.48"},
 	])
 	d.after(from.distance_to(aim) / 60.0, func() -> void:
 		if not _live(v):
@@ -676,7 +678,7 @@ func _finish(d: MissionDirector) -> void:
 		var sq := d.squad(["para_section", "rifle_squad", "para_section"][i], _walk(d, _on_hawlwadig(end.z - 34.0 - i * 8.0, i)))
 		sq.order_move(_walk(d, end + Vector3(6.0 - i * 3.0, 0, -i * 5.0)), Vector3.BACK)
 		tail.append(sq)
-	d.vehicle("condor", _walk(d, end + Vector3(9, 0, 3)), Defs.yaw_of(Vector3.LEFT), d.side, d.ai_owner(d.side))
+	var carrier := d.vehicle("condor", _walk(d, end + Vector3(9, 0, 3)), Defs.yaw_of(Vector3.LEFT), d.side, d.ai_owner(d.side))
 	# (time for them to be on their way, and seen as they are, before the camera's on them)
 	d.after(3.5, func() -> void:
 		scene(d, [
@@ -686,6 +688,10 @@ func _finish(d: MissionDirector) -> void:
 			{"at": end, "secs": 6.4, "up": 2.2, "fov": 46.0, "path": "0,0,-2,25,-4,1.45;6.4,0,-1,20,-4,1.3"},
 		])
 		d.radio("Command bird: Last man is on National Street. Mount up. They'll have you at the stadium by half past six.", end))
+	# (the first of them climb in, once it's them and the carrier on the screen)
+	d.after(9.6, func() -> void:
+		if _live(carrier):
+			tail[0].order_board(carrier))
 	d.after(15.5, func() -> void:
 		d.win("They're out. %d of the %d men you had in the city came home. In the real battle about a hundred were cut off round the wreck all night, and nobody would leave until the last body could be carried out. 18 Americans and one Malaysian soldier were killed and 73 Americans wounded. Several hundred Somalis died, many of them people who only lived there." % [home, int(lost[1])]))
 

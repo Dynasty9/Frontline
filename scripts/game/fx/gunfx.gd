@@ -36,6 +36,7 @@ const STREAK := Color(1.0, 0.92, 0.78, 0.55)  # a round without a tracer, close 
 const HOT := Color(1.0, 0.58, 0.24, 1.0)
 ## A muzzle flash's light in the volumetric fog, by day and by night (see Fx.BURST_FOG).
 const MUZZLE_FOG := Vector2(0.5, 6.0)
+const COAST_AIR := 0.3  # (of a flash, in the haze and smoke round a gun there)
 const COAST_FOG := 1.0  # (its night over a dusty city: thicker air, which a minigun turned to a yellow wall)
 const BRASS := Color(0.6, 0.51, 0.33, 1.0)  # (metal takes on the sky and sun: a purer yellow came out orange)
 const LINK := Color(0.2, 0.2, 0.19, 1.0)  # a belt's steel links, blackened
@@ -685,7 +686,7 @@ func light(p: Vector3, energy: float, rng_m: float) -> void:
 	# (the gun's own smoke and the air round it catch the flash, in the browser too)
 	var air := _air()
 	if air:
-		air.flash(p, HOT, energy * (vfx.fire_light if vfx else 1.0), rng_m * 1.5, 38.0)
+		air.flash(p, HOT, energy * (vfx.fire_light if vfx else 1.0) * (COAST_AIR if Mats.coral and darkness() > 0.5 else 1.0), rng_m * 1.5, 38.0)
 	if _lights.is_empty():
 		return  # (the browser build: no lights)
 	var e: Array = []
