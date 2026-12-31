@@ -481,6 +481,42 @@ static func _stencil_glyph(ch: String) -> Array:
 				PackedVector2Array([Vector2(0.27, 0.58), Vector2(0.54, 0.07)])]]
 		"W":
 			return [0.74, [PackedVector2Array([Vector2(0.03, 0.93), Vector2(0.2, 0.07), Vector2(0.37, 0.62), Vector2(0.54, 0.07), Vector2(0.71, 0.93)])]]
+		"A":
+			return [0.64, [PackedVector2Array([Vector2(0.05, 0.07), Vector2(0.32, 0.93), Vector2(0.59, 0.07)]), PackedVector2Array([Vector2(0.22, 0.32), Vector2(0.42, 0.32)])]]
+		"B":
+			var upper := PackedVector2Array([Vector2(0.16, 0.93)])
+			upper.append_array(_arc(0.28, 0.73, 0.21, 0.2, 90.0, -90.0))
+			upper.append(Vector2(0.16, 0.53))
+			var lower := PackedVector2Array([Vector2(0.28, 0.53)])
+			lower.append_array(_arc(0.29, 0.3, 0.24, 0.23, 90.0, -90.0))
+			lower.append(Vector2(0.16, 0.07))
+			return [0.6, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), upper, lower]]
+		"F":
+			return [0.56, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), PackedVector2Array([Vector2(0.16, 0.93), Vector2(0.52, 0.93)]), PackedVector2Array([Vector2(0.16, 0.5), Vector2(0.42, 0.5)])]]
+		"G":
+			return [0.64, [_arc(0.33, 0.5, 0.26, 0.43, 50.0, 325.0), PackedVector2Array([Vector2(0.38, 0.46), Vector2(0.57, 0.46), Vector2(0.57, 0.2)])]]
+		"H":
+			return [0.6, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), PackedVector2Array([Vector2(0.53, 0.07), Vector2(0.53, 0.93)]), PackedVector2Array([Vector2(0.16, 0.5), Vector2(0.44, 0.5)])]]
+		"J":
+			var hook := _arc(0.26, 0.28, 0.19, 0.21, 190.0, 360.0)
+			hook.append(Vector2(0.45, 0.93))
+			return [0.52, [hook]]
+		"L":
+			return [0.54, [PackedVector2Array([Vector2(0.07, 0.93), Vector2(0.07, 0.07), Vector2(0.5, 0.07)])]]
+		"M":
+			return [0.74, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), PackedVector2Array([Vector2(0.14, 0.86), Vector2(0.37, 0.36), Vector2(0.6, 0.86)]), PackedVector2Array([Vector2(0.67, 0.07), Vector2(0.67, 0.93)])]]
+		"P":
+			var loop := PackedVector2Array([Vector2(0.16, 0.93)])
+			loop.append_array(_arc(0.29, 0.7, 0.24, 0.23, 90.0, -90.0))
+			loop.append(Vector2(0.16, 0.47))
+			return [0.6, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), loop]]
+		"Q":
+			return [0.7, [_arc(0.35, 0.5, 0.28, 0.43, 104.0, 256.0), _arc(0.35, 0.5, 0.28, 0.43, -76.0, 76.0), PackedVector2Array([Vector2(0.42, 0.26), Vector2(0.62, 0.05)])]]
+		"U":
+			var cup := PackedVector2Array([Vector2(0.07, 0.93)])
+			cup.append_array(_arc(0.3, 0.32, 0.23, 0.25, 180.0, 360.0))
+			cup.append(Vector2(0.53, 0.93))
+			return [0.6, [cup]]
 		"-":
 			return [0.46, [PackedVector2Array([Vector2(0.07, 0.48), Vector2(0.39, 0.48)])]]
 	return [0.18, []]

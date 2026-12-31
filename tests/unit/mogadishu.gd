@@ -87,3 +87,9 @@ func test_two_men_sit_on_each_side_of_a_little_bird_looking_out() -> void:
 	var armed := VehicleModels.build("ah6j", 0, 0)
 	check(armed.bench_seats.is_empty(), "the armed one has guns where the benches go")
 	armed.root.free()
+
+
+func test_every_letter_on_its_signs_can_be_drawn() -> void:
+	for text: String in BuildingCoastTown.SIGNS + ["HOTEL"]:
+		for ch: String in text.replace(" ", ""):
+			check(not (BuildingFittings._stencil_glyph(ch)[1] as Array).is_empty(), "%s in %s has a shape" % [ch, text])
