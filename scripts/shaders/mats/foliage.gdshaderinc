@@ -125,8 +125,11 @@ void fragment() {
 		// round a glowing rim: burnt leaves thin out to twigs, not to blots)
 		float ash = 1.0 - smoothstep(0.0, 0.16, burnt);
 		c = mix(c, vec3(0.17, 0.15, 0.125), ash * 0.75);
+		// (caught here and there, a few leaves at a time and cooling red: every
+		// clump outlined in orange read as a tree of paper lanterns)
 		float edge = 1.0 - smoothstep(0.0, 0.07, burnt);
-		EMISSION = vec3(1.0, 0.32, 0.05) * embers * edge * (0.9 + 0.6 * sin(TIME * 7.0 + lpos.x * 3.0 + lpos.y * 5.0));
+		edge *= smoothstep(0.45, 0.7, n3(lpos * 3.1 + vec3(0.0, -TIME * 0.25, 2.0)) * 0.6 + leaves * 0.4);
+		EMISSION = mix(vec3(0.7, 0.09, 0.01), vec3(1.0, 0.32, 0.05), edge) * embers * edge * (0.9 + 0.4 * sin(TIME * 7.0 + lpos.x * 3.0 + lpos.y * 5.0));
 	}
 	// Snow lies on the tops of the boughs and the upper leaves, in clumps the
 	// branches hold, while the undersides stay dark (melting off a tree that's

@@ -446,3 +446,78 @@ static func swat_material(original: StandardMaterial3D, surface: int, pattern: S
 		m.set_shader_parameter("reprint", false)
 	_swat_mats[key] = m
 	return m
+
+
+## The commander's own sleeves (FirstPersonArms), a hand's breadth from the
+## lens: the uniform's print over the light and dirt of their folds.
+const SLEEVE_SHADER := """
+shader_type spatial;
+render_mode specular_schlick_ggx;
+uniform sampler2D shade_tex : filter_linear_mipmap_anisotropic, repeat_enable;  // 0.5: the cloth as printed
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D surface_tex : filter_linear_mipmap_anisotropic, repeat_enable;  // how open, how rough, thread
+uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 col_a : source_color = vec3(0.6);
+uniform vec3 col_b : source_color = vec3(0.4);
+uniform vec3 col_c : source_color = vec3(0.5);
+uniform vec3 col_d : source_color = vec3(0.2);
+uniform float scale = 9.0;  // motifs to the metre
+const float FINER = 2.1;  // than on a man seen across a field, whose shapes are too broad for one arm
+instance uniform vec2 camo_seed : instance_index(7) = vec2(0.0);
+// CLOUD_SHADOW
+
+float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float tnoise(vec2 p) { return (texture(noise_tex, p * 0.0625).r - 0.467) * 1.103 + 0.5; }
+float keep(float period, float px) { return smoothstep(1.5, 5.0, period / max(px, 1e-5)); }
+// CAMO
+
+void fragment() {
+	// (the sleeve is 0.295 m round and 0.46 m long)
+	vec2 at = (UV * vec2(0.295, 0.46) + camo_seed) * scale * FINER;
+	// (ink on a weave: the shapes' edges are a little ragged, but for square pixels)
+	at += camo_style == 3 ? vec2(0.0) : (vec2(tnoise(at * 5.0), tnoise(at * 5.0 + 31.7)) - 0.5) * 0.16 + (vec2(tnoise(at * 17.0 + 9.1), tnoise(at * 17.0 + 53.3)) - 0.5) * 0.05;
+	vec2 fw = fwidth(at);
+	vec3 col = camo_style > 0 ? camo_print(vec3(at, 0.0), vec3(0.0, 0.0, 1.0), max(fw.x, fw.y)) : col_a;
+	vec3 surface = texture(surface_tex, UV).rgb;
+	// (it throws no shadow on itself, this near: its folds are dark in the sun too)
+	ALBEDO = col * texture(shade_tex, UV).rgb * 2.3 * mix(0.55, 1.0, surface.r);
+	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	AO = surface.r;
+	ROUGHNESS = surface.g;
+	SPECULAR = 0.2;
+	// CLOUD_FRAGMENT (the probes' terms)
+}
+"""
+
+## The print as it is on cloth in one's hand: the soft shapes of the
+## multi-terrain pattern (which read as smudges there) with edges to them.
+static func _printed_near() -> String:
+	return GLSL.replace("smoothstep(0.4, 0.6, camo_f(q * 0.45 + 3.0, w))", "smoothstep(0.47, 0.53, camo_f(q * 0.6 + 3.0, w))").replace("smoothstep(0.53, 0.58, f2)", "camo_cut(f2, 0.55)")
+
+
+static var _sleeve_shader: Shader
+static var _sleeves: Dictionary[String, ShaderMaterial] = {}
+
+
+## The material of the commander's own sleeves, in `pattern` ("" for the one
+## colour `plain`), with the pictures of their folds.
+static func sleeve_material(pattern: String, plain: Color, shade: Texture2D, normal: Texture2D, surface: Texture2D) -> ShaderMaterial:
+	var key := "%s|%s" % [pattern, plain]
+	if _sleeves.has(key):
+		return _sleeves[key]
+	if _sleeve_shader == null:
+		_sleeve_shader = Shader.new()
+		_sleeve_shader.code = Mats.code(LightProbes.inject(SLEEVE_SHADER.replace("// CAMO", _printed_near())))
+	var m := ShaderMaterial.new()
+	m.shader = _sleeve_shader
+	m.set_shader_parameter("shade_tex", shade)
+	m.set_shader_parameter("normal_tex", normal)
+	m.set_shader_parameter("surface_tex", surface)
+	m.set_shader_parameter("noise_tex", Mats.noise_tex())
+	m.set_shader_parameter("col_a", plain)
+	if pattern != "":
+		var p := cloth_preset(pattern)
+		for k: String in ["camo_style", "col_a", "col_b", "col_c", "col_d", "camo_e", "camo_mean", "camo_stretch", "scale"]:
+			m.set_shader_parameter(k, p[k])
+	_sleeves[key] = m
+	return m

@@ -131,7 +131,7 @@ func enter(soldier: Soldier) -> void:
 	var cam := world.cam.cam
 	_saved = PilotView.take_camera(world)
 	var worn: SkinnedRifleman = s.model.skinned if s.model != null else null
-	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")), worn, cam, s.loadout)
+	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")), worn, s.loadout)
 	cam.add_child(hands)
 	# (held somewhere from the first frame: he brings it up as he steps out)
 	hands.lowered = 1.0
@@ -540,6 +540,8 @@ func _feel(dt: float) -> void:
 	spread = lerpf(spread, Gunplay.cone(post, _ads_t, stride + sprint, s.act == Soldier.Act.VAULT, _bloom, float(w.get("hip", 1.0))), 1.0 - exp(-dt * 22.0))
 	if hands:
 		_reload = reload_after(_reload, float(t.reload), dt / maxf(float(w.get("reload", 2.0)), 0.1))
+		if not hands.dressed and s.model != null and s.model.skinned != null:
+			hands.dress(s.model.skinned)
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
 		# a grenade in his hand: the rifle dropped out of the way till it's gone
 		var throwing := s.act == Soldier.Act.THROW

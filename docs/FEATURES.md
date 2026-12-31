@@ -1019,6 +1019,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   and greener on the same damp ground. Hill shoulders pass through stony grass before bare rock, pale talus
   collects where the ground eases off below a crag, rock within ~150 m of the camera gains a finer pass of
   the same scan, and the mud that slows men down shows as dark rutted soil.
+- With grass on High, an eye near the ground (on foot, in a seat) has short turf, clover patches and dead stems
+  growing round it out to 12 m (`scripts/game/map/turf.gd`), placed in 4 m cells from the same maps as the meadow. Close
+  by, the meadow's own blades are drawn slimmer: from a commander's height they're broader than life so they show.
 - Cloud shadows are a few hundred metres across and drift with the wind over the ground, grass and bushes.
 - Steep rock faces carry rain-cut gullies from an offline erosion bake (an original texture layer). Its channels run
   down the texture's v axis, which the ground shader's side projections map to world up, so they run downhill and
@@ -3604,7 +3607,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
   The dashboard's blank panels carry pictures the vehicle's own HUD draws twenty times a second
   (`PilotHud.draw_panel`, `panel_readings`): dials for what drives, a flight page and the radar's or the engine's page
   for what flies, so the glass keeps only her name, hull, weapons and heading. His own arms (`FirstPersonArms`, one
-  fist and its mirror image) hold the wheel, the tiller or the stick, which follow his controls. He sits on the
+  fist and its mirror image, closed on a bar) hold the wheel, the tiller or the stick, which follow his controls. He sits on the
   left in a road vehicle or a transport helicopter.
 - **What he feels.** The cab lies as the hull is drawn (`PilotView._hull_lie`: springs, flight or swell) and his head
   goes 0.6 of the way with it, so she's seen to squat, dive, lean and rock; a helicopter's cockpit dips half as far as
@@ -3774,16 +3777,20 @@ paratroopers', `paradrop.gd`).
   the view narrowing to 0.62 of the field), swung across him to sprint, rising and falling with his breath, and
   kicked by each round with a flash, on springs that let it run forward again past where it was. To reload he brings
   it up and rolls it over while his other hand takes the magazine out, fetches the next, drives it home and slaps the
-  bolt catch (`CommanderHands.CHANGE`). The hands are the infantry character's own (`FirstPersonArms`): posed once in its aiming idle,
-  skinned on the processor and cut down to the forearms, gloves and fingers, a still mesh in his uniform's
-  camouflage round a rifle modelled for this view alone (`ViewmodelRifle`, from `tools/weapons`): the M4, whose
+  bolt catch (`CommanderHands.CHANGE`). The hands are modelled for this view alone (`FirstPersonArms`, from
+  `tools/weapons`: `gloves.py`, `sleeves.py`): the Coalition's tactical gloves or the Rebels' leather ones, with bones in
+  every finger, and sleeves in his uniform's camouflage. How they close on each grip, handguard, foregrip and magazine
+  is worked out beforehand, finger by finger, against the rifle itself (`hold_rifle.py`, read from `holds.json`); his
+  first finger lies along the receiver till he aims or fires, then pulls the trigger, and the other hand opens to let go of one thing and closes on the next. They hold
+  a rifle modelled for it too (`ViewmodelRifle`, from `tools/weapons`): the M4, whose
   holographic sight lights its ring and dot when aimed and whose bolt stays back on an empty magazine, or the
   rebels' AKM, aimed over its iron sights, whose bolt he draws himself after one (`CommanderHands.RACK`). Without the infantry pack (the
   browser build) the simple rifle and hands stand in, the M4's ACOG aiming as the scope's eyepiece at 0.27 of
   the field. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
   bobs and rolls a little with his stride, and his own shots are shown and heard at once on his computer ahead of the
-  host's word on what they hit: a flash of burning gas (`assets/vfx/gun`), a different one each round and smaller when aimed, the empty case
-  thrown out of the port (`ViewmodelCarbine`: turned brass in the cartridge's own shape), a thread of smoke after a burst, and the shot in layers (`Sfx.own_shot`: one of three
+  host's word on what they hit: a flash of burning gas for two or three frames (`MuzzleBlast`, drawn in a shader), a different one each round, smaller when aimed
+  and never so bright that a burst strobes; the puff of smoke it turns into, which stays behind in the air as he turns; the empty case
+  thrown out of the port (`ViewmodelCarbine`: turned brass in the cartridge's own shape, smeared along its way as a camera would see it), a thread of smoke after a burst, and the shot in layers (`Sfx.own_shot`: one of three
   takes, the action working, the echo rolling off once he stops, the rest of the battle ducked under it). The red dot
   stays on the line of his eye while the rifle jumps round it (`CommanderHud._draw_reflex`). Over his right shoulder is the other view (V);
   aiming brings it in close. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the

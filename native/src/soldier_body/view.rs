@@ -25,6 +25,8 @@ const BODY_TURN_RATE: f64 = TAU;
 /// past the other (between them he keeps the one he has)
 const LOD_NEAR: f64 = 80.0;
 const LOD_FAR: f64 = 90.0;
+/// As Soldier.VIEW_REACH.
+const VIEW_REACH: f32 = 2.0;
 /// as Soldier._corpse_resting
 const CORPSE_LOOK: f64 = 0.4;
 
@@ -226,8 +228,9 @@ impl Picture {
         Self(planes.iter_shared().collect())
     }
 
-    fn holds(&self, p: Vector3) -> bool {
-        !self.0.iter().any(|plane| plane.is_point_over(p))
+    /// Or no further than `reach` out of it (as SoldierViewBatch.within).
+    fn holds(&self, p: Vector3, reach: f32) -> bool {
+        !self.0.iter().any(|plane| plane.distance_to(p) > reach)
     }
 
     /// Whether a flat square of the map, with room round it, may be in it (as
@@ -378,7 +381,7 @@ impl Frame {
             let distance = self.eye.distance_to(at) as f64;
             v.scale = self.grown(distance);
             v.lod = distance > if v.lod { LOD_NEAR } else { LOD_FAR }
-                || !self.picture.holds(at + Vector3::UP);
+                || !self.picture.holds(at + Vector3::UP, VIEW_REACH);
             if v.scale != 1.0 {
                 v.offset.basis = v.offset.basis.scaled(Vector3::splat(v.scale as f32));
             }
