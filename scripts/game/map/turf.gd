@@ -209,8 +209,8 @@ class TurfJob extends Grass.ChunkJob:
 	func run() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(cell) + seed + 5501
-		var xf: Array[Array] = [[], []]
-		var cd: Array[Array] = [[], []]
+		var tufts: Array[Array] = [[], []]
+		var tones: Array[Array] = [[], []]
 		var origin := Vector3(cell.x * CELL, 0.0, cell.y * CELL)
 		var middle := origin + Vector3(CELL * 0.5, 0.0, CELL * 0.5)
 		var m := moisture(middle)
@@ -239,10 +239,10 @@ class TurfJob extends Grass.ChunkJob:
 			var patch := noise.get_noise_2d(p.x * 6.0 + 90.0, p.z * 6.0 - 40.0)
 			var which := 1 if kind < 0.08 + 0.55 * smoothstep(0.05, 0.4, patch) * m else 0
 			var up := size * tall * lerpf(0.75, 1.15, m) * (0.7 if short else 1.0) * (1.0 - scoured * 0.5)
-			xf[which].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(size, up, size)), p))
-			cd[which].append(Color(g, tone, m, scoured))
+			tufts[which].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(size, up, size)), p))
+			tones[which].append(Color(g, tone, m, scoured))
 		for kind in 2:
-			turf[kind] = Grass.instance_buffer(xf[kind], cd[kind])
+			turf[kind] = Grass.instance_buffer(tufts[kind], tones[kind])
 
 
 ## A tuft of turf: fine blades a finger to a hand tall, of all heights, and a
