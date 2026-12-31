@@ -17,6 +17,9 @@ const MOST := 12
 ## it stands for its width (`tall`).
 const BLAZE := {"narrow": 0.45, "wide": 0.85, "torn": 0.5, "tall": 1.05}
 const TONGUE := {"narrow": 0.28, "wide": 0.55, "torn": 0.8, "tall": 1.25}
+## The low fire that joins the tall licks along a line of burning grass (the shader
+## knows it by how low it stands: `tall` under 0.75).
+const RUNNER := {"narrow": 0.7, "wide": 0.95, "torn": 0.3, "tall": 0.6}
 
 ## The film's two maps, held from the first fire on: let go with the last of one
 ## lot of fires, they'd be read off the disk again as the next one was lit.
@@ -122,7 +125,9 @@ func creep(r: float, low: float, high: float, burn: ShaderMaterial, rises: Calla
 	_say(&"noise_tex", burn.get_shader_parameter(&"noise_tex"))
 	_say(&"ground_seed", burn.get_shader_parameter(&"seed"))
 	_say(&"drive", burn.get_shader_parameter(&"drive"))
-	var count := clampi(roundi(TAU * r / (0.18 * (low + high) * 0.5)), 20, 96)
+	# (every other one is a low lick: the flame that runs along between the tall
+	# ones and joins them. Without it the front burnt in separate clumps)
+	var count := clampi(roundi(TAU * r / 0.2) * 2, 32, 160)
 	multimesh.instance_count = count
 	# (it stands high where the grass is thick and is all but out between: in
 	# gusts along the front, not a crown of even points)
@@ -136,6 +141,9 @@ func creep(r: float, low: float, high: float, burn: ShaderMaterial, rises: Calla
 		var steep: float = rises.call(way)
 		# (one with no flame to speak of is left out, not drawn as a speck)
 		var tall := lerpf(low, high, pow(rich, 1.2))
+		if i % 2 == 1:
+			_flame(i, Vector3(way.x, steep, way.y), low * 0.6 + randf_range(0.35, 0.65), RUNNER, _rank(i, count))
+			continue
 		_flame(i, Vector3(way.x, steep, way.y), tall if tall > 0.12 else 0.0001, BLAZE if rich > 0.5 else TONGUE, _rank(i, count))
 	var reach := r * 1.6 + high
 	_filled(AABB(Vector3(-reach, -r - 1.0, -reach), Vector3(reach * 2.0, r * 2.0 + high + 2.0, reach * 2.0)))

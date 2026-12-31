@@ -79,6 +79,7 @@ void vertex() {
 	// another piece of the film. A big one burns on, but never for long the same:
 	// it swells and sinks, shifts about and breaks up as its air reaches it.
 	bool lick = height < 1.1;
+	bool runs = lick && COLOR.a < 0.75; // the low fire along a line of burning grass
 	float beat = TIME / (0.55 + 0.75 * sqrt(height)) * mix(0.8, 1.25, hash(own)) + own;
 	float turn = floor(beat);
 	float age = fract(beat);
@@ -86,7 +87,7 @@ void vertex() {
 	float a = mix(hash(own + turn * 1.37), hash(own + (turn + 1.0) * 1.37), next);
 	float b = mix(hash(own + turn * 2.71 + 5.0), hash(own + (turn + 1.0) * 2.71 + 5.0), next);
 	float c = mix(hash(own + turn * 3.17 + 9.0), hash(own + (turn + 1.0) * 3.17 + 9.0), next);
-	float life = lick ? smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(0.65, 1.0, age)) : 1.0;
+	float life = lick ? smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(runs ? 0.8 : 0.65, 1.0, age)) : 1.0;
 	float self = lick ? own + turn : own;
 	vec3 foot = MODEL_MATRIX[3].xyz;
 	vec2 axis = vec2(cos(own * 5.0 + a), sin(own * 5.0 + a));
@@ -112,7 +113,8 @@ void vertex() {
 	float grown = smoothstep(0.0, 0.6, caught - 0.4 * fract(own * 7.31));
 	float away = max(length(foot - CAMERA_POSITION_WORLD), 0.1);
 	float pixels = height * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 / away;
-	float kept = mix(FEWEST, 1.0, smoothstep(FEW, ALL, pixels));
+	// (the low fire is seen as the line it makes, so it is kept up from twice as far)
+	float kept = mix(FEWEST, 1.0, smoothstep(FEW, ALL, runs ? pixels * 2.0 : pixels));
 	v_near = smoothstep(60.0, 260.0, pixels);
 	// (those left out sink away as the view draws off, and the rest fill out into their room)
 	float drawn = smoothstep(rank - 0.02, rank + 0.12, kept);
@@ -121,7 +123,8 @@ void vertex() {
 	span *= life * mix(0.55, 1.35, c) * (1.0 + 0.6 * smoothstep(0.86, 1.0, b)) * COLOR.a;
 	float share = COLOR.g;
 	// (a lick is a tongue or two out of the film, not a whole blaze shrunk down)
-	float piece = lick ? mix(0.45, 0.85, hash(self + 7.0)) : 1.0;
+	// (and the low fire that runs along between them is a wide piece of it)
+	float piece = runs ? 1.0 : (lick ? mix(0.45, 0.85, hash(self + 7.0)) : 1.0);
 	float broad = piece * height * grown * WIDE * share * mix(1.3, 1.0, kept) * mix(0.75, 1.15, a) * 0.44;
 	// (it comes up out of one spot and dies back to it: as broad from the first,
 	// a young flame was a flat disc)
@@ -130,7 +133,7 @@ void vertex() {
 	broad = min(broad, max(span * 0.45, 0.03));
 	// (a flame no thicker than a pole can't stand as tall as a tree. A lick is
 	// as tall as it is and filled out to it: held to its width, grass fires all but went out)
-	broad = lick ? max(broad, span * 0.24) : broad;
+	broad = lick ? max(broad, span * (runs ? 0.65 : 0.24)) : broad;
 	span = min(span, broad * 5.0);
 	v_size = vec4(broad, line ? broad * 0.45 : (bed.y > 0.0 ? min(broad * 0.75, bed.y) : broad * 0.75), max(span, 0.001), self);
 	v_axis = axis;
@@ -257,6 +260,7 @@ void fragment() {
 		vec4 flame = slice_at(at, n, narrow, log2(max(texel * t, 1.0)), curl);
 		// (its foot is in tatters too: cut off level, it hung before a window like a cloth)
 		float hem = 0.01 + 0.13 * textureLod(noise_tex, vec2(over / max(broad, 0.05) * 0.21 + own, TIME * 0.23), 1.0).r;
+		hem *= 1.0 - 0.7 * v_film.y; // (but a lick in the grass stands on the ground)
 		flame.a *= smoothstep(hem - 0.02, hem + 0.05, high);
 		flame.a *= smoothstep(0.0, span * 0.1, solid - t);
 		color += flame.rgb * flame.a * through;
