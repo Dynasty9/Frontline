@@ -1205,12 +1205,6 @@ func on_film() -> bool:
 	return film != null and film.playing
 
 
-## The picture is being looked at, not commanded from: a film, or photo mode.
-## Nothing is drawn over the battle then to help find the men in it.
-func for_show() -> bool:
-	return on_film() or (photo != null and photo.active)
-
-
 func entity(id: int) -> Entity:
 	return entities.get(id)
 

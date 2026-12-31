@@ -517,7 +517,7 @@ went. The voices on the radio are posts ("Troop command", "Gunner"), never the p
 
 | Battle | Where and when | How it plays |
 |---|---|---|
-| **73 Easting** | Southern Iraq, 26 February 1991 | A cavalry troop, nine M1A1s and twelve M3A2 Bradleys, in a sandstorm, beside an oil field whose blown wells burn all round the horizon (OilFires). The outpost's crew gives up when the scouts reach it; the village opens up with 23 mm guns; then the tanks take the lead over a rise that hides eight dug-in T-72s until its crest. The Abrams sees and hits about twice as far as a T-72 does. From the moment the first line falls the reserve's laager is waking up: reach it within about two minutes and its eight tanks are caught cold (an optional objective), stop to tidy up and they come over the next rise line abreast. Then hold 73 Easting against the counterattack, with artillery on call. Optional: lose no vehicle. |
+| **73 Easting** | Southern Iraq, 26 February 1991 | A cavalry troop, nine M1A1s and twelve M3A2 Bradleys, in a sandstorm, beside an oil field whose blown wells burn all round the horizon, each its own way: roaring jets, rolling plumes, split wellheads, burning lakes and dying ones (`OilFires.KINDS`). The outpost's crew gives up when the scouts reach it; the village opens up with 23 mm guns; then the tanks take the lead over a rise that hides eight dug-in T-72s until its crest. The Abrams sees and hits about twice as far as a T-72 does. The first volley is a film: from above the troop, then behind two tank rounds and a missile from the gun to what they hit (`RoundRide`), then back over the burning line. From the moment the first line falls the reserve's laager is waking up: reach it within about two minutes and its eight tanks are caught cold (an optional objective), stop to tidy up and they come over the next rise line abreast. Then hold 73 Easting against the counterattack, with artillery on call. Optional: lose no vehicle. |
 | **Mogadishu** | Mogadishu, Somalia, 3 October 1993 | Little Birds and Black Hawks put four chalks of Rangers and two assault teams down ropes round a house on Hawlwadig Road, in the middle of a dense, walled city. Take the house, hold the block while the convoy loads the prisoners, and then one Black Hawk is shot down five streets away. Fight to it on foot through roadblocks while the light goes, hold the houses round the wreck through the night with two armed Little Birds, a drop of ammunition and star shells, until Pakistani tanks and Malaysian carriers break through; then walk out behind them to the stadium at dawn. The helicopter can't be saved: what the player decides is how many get home. Militia keep coming from streets nobody is watching. Optional: the prisoners' truck reaches the stadium, both Little Birds keep flying. |
 
 A battle's entry can also set the country it lies in (`biome`; other missions stay in the valley) and `armour` (a force
@@ -543,9 +543,16 @@ battle's entry, `soldiers/period_dress.gd`) puts both sides in the clothes of th
 in shirts and light trousers. A battle's light can change more than once: Mogadishu runs from the afternoon through the
 night to the next dawn.
 
-**Sandstorm** is a weather of its own, for any battle: a low sun burning through blown sand, the distance closing in a
-few hundred metres past the camera, grains and low sheets of dust streaming downwind (`weather/blowing_sand.gd`). It
-changes only the look.
+**Sandstorm** is a weather of its own, for any battle: a low sun burning through blown sand, the storm glowing on its
+side and dull on the other, the distance closing in a few hundred metres past the camera, grains and low sheets of dust
+streaming downwind (`weather/blowing_sand.gd`), and a trailing plume behind every vehicle. It changes only the look. A
+burning well's smoke is one ribbon along the way the wind takes it, its billows drawn in its shader (`oil_smoke.gdshader`).
+
+**Smoke off fires**, in every battle, with effects on High and up: whatever burns where it stands (a wreck, a house, a
+tree) and the ground a fuel blast went up on send up one body of smoke (`fx/smoke_column.gd`), marched through from the
+eye in `shaders/vfx/smoke_column.gdshader`: it climbs, broadens, leans over with the wind, shades itself and glows over
+its flames, and leaves the ground whole once its fire is out. Moving vehicles, grass fires, Low and the browser keep the
+particles. `FL_NO_SMOKE_COLUMNS=1` shows the particles everywhere, for comparing the two.
 
 ### Holdout, the wave defence
 
@@ -3098,7 +3105,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Moving Abrams and T-55 tanks leave a faint exhaust trail at the outlet. Damage vents fire and soot through the engine grille, including on the wreck. Each eddy uses the heat and opacity baked from the same volume, so its bright base rolls into darker smoke.
   The ridge camera cuts from the eyepiece to the firing muzzle on discharge, then looks down over the tracks. Nearby shots and impacts jolt the lens when camera shake is enabled.
   The Abrams has a turbine note and the T-55 and Bradley use a diesel recording. Both tanks have a recorded gun report
-  and elevate and recoil their main barrels independently of the turret. The visible cradle eases into elevation changes and brakes as it settles. The Abrams has recessed wheel pressings,
+  and elevate and recoil their main barrels independently of the turret. The visible cradle eases into elevation changes and brakes as it settles. A modern tank's or carrier's gun is stabilised (`Vehicle.gun_stabilised`): it stays on its line while the hull pitches, rolls and brakes under it. The Abrams has recessed wheel pressings,
   a second row of rim fasteners, stencilled turret bins and strapped canvas rolls. Its rolling loop comes from
   a moving Abrams and blends with the turbine as the hull accelerates. The ridge film uses fictional breakaway
   plates to show a dent and a tear, with the damaged skirt moving at its upper attachment.

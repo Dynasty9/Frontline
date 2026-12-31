@@ -1,0 +1,24 @@
+{
+  "entry": "changelog/unreleased/explosions-and-smoke.md",
+  "summary": "Fireballs now climb, roll over and leave a column of black smoke drifting off on the wind, and everything that burns sends up one thick, continuous column instead of a string of puffs.",
+  "medium": "motion",
+  "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
+  "stage": "python3 tools/launch.py film --timeout 3600 --res 1600x900 --engine=--write-movie --engine=build/x/strikes2.avi --engine=--fixed-fps --engine=30 -- --scenario=strikes --seed=3 --nohud --set=edge_pan:false \"--cam-path=0,1,-16,30,1,-0.1;15,1,-16,27,3,0.14\" --quit-after=15, at d4d62edda; 10.0 s of one take from 1.2 s, 1280x720 at 30 fps, VP9 two-pass at 4.2 Mbit/s",
+  "rationale": "A fireball rolling into smoke, and the column that follows it, are all movement. One steady take holds the whole of it: the tank blowing up, its fireball darkening, and the fire's own smoke climbing after it. The reference PC was offline, so it was filmed on the Mac test machine at Cinematic.",
+  "source_ref": "dines/project-thread-3163ql",
+  "limitations": [
+    "A staged scenario that strikes the same targets again and again, not a battle.",
+    "The missile hit, the gun's fireball and the sparks up close are not in this take."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/explosions-and-smoke/strikes-poster.jpg",
+      "sha256": "8b4d77eb0af291c6d981e0dbb1aca7b90cb949fe5d7a50ed3d89435a1d0c601d"
+    },
+    {
+      "file": "changelog/unreleased/explosions-and-smoke/strikes.webm",
+      "sha256": "a630037420a2b4022530917424200e643299638433be03fe60ceff724a73a676"
+    }
+  ],
+  "output": null
+}
