@@ -92,7 +92,7 @@ float heads(vec3 q, float k) {
 
 // how solid it is by how far from its middle, in radii, squared
 float girdle(float far2) {
-	return 0.74 - far2 * (0.8 + 0.4 * far2);
+	return 0.98 - far2 * (1.12 + 0.4 * far2);
 }
 
 void vertex() {
@@ -274,8 +274,10 @@ void fragment() {
 	// looks through, or the thin billows in front of it stood out as pale spots.)
 	float thin = 1.0 - alpha;
 	// (And it holds back blue light more than red: what sky shows through it is
-	// brown, not navy.)
-	ALBEDO = max(found.rgb, vec3(0.0)) / alpha + thin * (vec3(0.075, 0.066, 0.056) * sun_col * sun_energy * 0.6
-		+ vec3(0.42, 0.24, 0.04) * amb_col * amb_energy);
+	// brown, not navy. The ground behind it has no blue to hold back.)
+	float sky_behind = smoothstep(-0.12, 0.12, ray.y);
+	ALBEDO = max(found.rgb, vec3(0.0)) / alpha + thin * (
+		mix(vec3(0.045, 0.04, 0.034), vec3(0.066, 0.045, 0.024), sky_behind) * sun_col * sun_energy
+		+ mix(vec3(0.075, 0.066, 0.056), vec3(0.62, 0.34, 0.04), sky_behind) * amb_col * amb_energy);
 	ALPHA = alpha;
 }
