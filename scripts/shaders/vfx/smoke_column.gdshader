@@ -273,6 +273,9 @@ void fragment() {
 	// of it, it only dimmed the sky behind to a deep blue. Told by all the eye
 	// looks through, or the thin billows in front of it stood out as pale spots.)
 	float thin = 1.0 - alpha;
-	ALBEDO = max(found.rgb, vec3(0.0)) / alpha + vec3(0.075, 0.066, 0.056) * thin * (sun_col * sun_energy * 0.6 + amb_col * amb_energy);
+	// (And it holds back blue light more than red: what sky shows through it is
+	// brown, not navy.)
+	ALBEDO = max(found.rgb, vec3(0.0)) / alpha + thin * (vec3(0.075, 0.066, 0.056) * sun_col * sun_energy * 0.6
+		+ vec3(0.42, 0.24, 0.04) * amb_col * amb_energy);
 	ALPHA = alpha;
 }
