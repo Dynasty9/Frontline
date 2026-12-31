@@ -446,6 +446,7 @@ uniform vec3 col_b : source_color = vec3(0.4);
 uniform vec3 col_c : source_color = vec3(0.5);
 uniform vec3 col_d : source_color = vec3(0.2);
 uniform float scale = 9.0;  // motifs to the metre
+const float FINER = 2.1;  // than on a man seen across a field, whose shapes are too broad for one arm
 instance uniform vec2 camo_seed : instance_index(7) = vec2(0.0);
 // CLOUD_SHADOW
 
@@ -456,7 +457,9 @@ float keep(float period, float px) { return smoothstep(1.5, 5.0, period / max(px
 
 void fragment() {
 	// (the sleeve is 0.295 m round and 0.46 m long)
-	vec2 at = (UV * vec2(0.295, 0.46) + camo_seed) * scale;
+	vec2 at = (UV * vec2(0.295, 0.46) + camo_seed) * scale * FINER;
+	// (ink on a weave: the shapes' edges are a little ragged, but for square pixels)
+	at += camo_style == 3 ? vec2(0.0) : (vec2(tnoise(at * 5.0), tnoise(at * 5.0 + 31.7)) - 0.5) * 0.16 + (vec2(tnoise(at * 17.0 + 9.1), tnoise(at * 17.0 + 53.3)) - 0.5) * 0.05;
 	vec2 fw = fwidth(at);
 	vec3 col = camo_style > 0 ? camo_print(vec3(at, 0.0), vec3(0.0, 0.0, 1.0), max(fw.x, fw.y)) : col_a;
 	vec3 surface = texture(surface_tex, UV).rgb;
@@ -470,6 +473,12 @@ void fragment() {
 }
 """
 
+## The print as it is on cloth in one's hand: the soft shapes of the
+## multi-terrain pattern (which read as smudges there) with edges to them.
+static func _printed_near() -> String:
+	return GLSL.replace("smoothstep(0.4, 0.6, camo_f(q * 0.45 + 3.0, w))", "smoothstep(0.47, 0.53, camo_f(q * 0.6 + 3.0, w))").replace("smoothstep(0.53, 0.58, f2)", "camo_cut(f2, 0.55)")
+
+
 static var _sleeve_shader: Shader
 static var _sleeves: Dictionary[String, ShaderMaterial] = {}
 
@@ -482,7 +491,7 @@ static func sleeve_material(pattern: String, plain: Color, shade: Texture2D, nor
 		return _sleeves[key]
 	if _sleeve_shader == null:
 		_sleeve_shader = Shader.new()
-		_sleeve_shader.code = Mats.code(LightProbes.inject(SLEEVE_SHADER.replace("// CAMO", GLSL)))
+		_sleeve_shader.code = Mats.code(LightProbes.inject(SLEEVE_SHADER.replace("// CAMO", _printed_near())))
 	var m := ShaderMaterial.new()
 	m.shader = _sleeve_shader
 	m.set_shader_parameter("shade_tex", shade)

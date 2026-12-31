@@ -249,6 +249,9 @@ HOLDS = {
         palm=((0.02, 0.09), (-0.03, 0.045)), elbow=(0.200, -0.255, 0.070)),
     "akm magazine": dict(side=LEFT, on=["akm/magazine"], along=(-0.25, 0.10, -0.96), back=(0.96, 0.0, -0.25), at=(0.060, -0.075, -0.075), free=(1, 0, 1), swing=0.08,
         palm=((0.02, 0.09), (-0.03, 0.045)), elbow=(0.200, -0.310, 0.075)),
+    # the grip again, his first finger straight along the receiver, off the trigger
+    "m4 ready": dict(like="m4 grip", tips={"Index": (0.026, 0.112, -0.118), "Thumb": (-0.031, 0.086, -0.012)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
+    "akm ready": dict(like="akm grip", tips={"Index": (0.028, 0.056, -0.080), "Thumb": (-0.032, 0.016, 0.006)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
     # hooked over the AKM's bolt handle to draw it
     "akm bolt": dict(side=RIGHT, on=["akm/bolt"], along=(-0.92, 0.12, 0.36), back=(-0.30, 0.45, -0.84), at=(0.118, 0.070, -0.166), settle=False, keep=("Middle", "Ring", "Pinky", "Thumb", "Index"),
         bend={"Index": (0.0, 0.35, 0.95, 0.5), "Middle": (0.0, 0.45, 1.05, 0.6), "Ring": (0.0, 0.7, 1.3, 0.75), "Pinky": (0.0, 0.85, 1.35, 0.8), "Thumb": (0.0, 0.2, 0.2, 0.2)}, elbow=(0.24, -0.120, 0.130)),
@@ -259,6 +262,7 @@ HOLDS = {
     "open": dict(side=LEFT, on=["bar"], along=(0.0, 0.0, -1.0), back=(0.0, 1.0, 0.0), at=(0.0, 0.0, 0.0), settle=False, keep=NAMES,
         bend={"Index": (0.04, 0.18, 0.30, 0.18), "Middle": (0.0, 0.24, 0.34, 0.20), "Ring": (-0.03, 0.30, 0.38, 0.22), "Pinky": (-0.08, 0.34, 0.40, 0.24), "Thumb": (0.0, 0.05, 0.10, 0.10)}, elbow=(0.0, 0.0, 0.3)),
 }
+HOLDS = {k: {**HOLDS[v["like"]], **v} if "like" in v else v for k, v in HOLDS.items()}
 
 
 def bar(radius, half=0.12, sides=20):

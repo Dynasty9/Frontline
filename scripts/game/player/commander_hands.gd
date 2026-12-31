@@ -66,6 +66,9 @@ var _since := 9.0  # since the last round (s)
 var _pull := 0.0
 var _racks := false  # (this change of magazine) the old one was empty, on a rifle whose bolt he has to draw himself
 var _grips: FirstPersonArms.Hold  # how his trigger hand is on this one's grip
+var _ready_grip: FirstPersonArms.Hold  # and with his first finger along the receiver, off the trigger
+var _on_trigger := 0.0  # how far that finger is from the one to the other
+var _hooked := 0.0  # and how far his hand is hooked over the bolt's handle instead
 var _on_magazine: FirstPersonArms.Hold  # and his other on its magazine
 var _drawn := 0.0  # how far back his hand holds it (0 to 1)
 var holds: FirstPersonArms.Hold  # how that hand is on this rifle's handguard, or the grip under it
@@ -191,9 +194,10 @@ func _real_arms(team: int, look: SkinnedRifleman) -> void:
 	gun.add_child(support)
 	var rifle := ViewmodelRifle.of(weapon)
 	_grips = FirstPersonArms.hold(rifle + " grip")
+	_ready_grip = FirstPersonArms.hold(rifle + " ready")
 	holds = FirstPersonArms.hold(rifle + " guard")
 	_on_magazine = FirstPersonArms.hold(rifle + " magazine")
-	trigger_arm.take(_grips)
+	trigger_arm.take(_ready_grip)
 	support.take(holds)
 
 
@@ -533,15 +537,18 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	var lit := _flash_t > 0.0  # (one frame of it at least, however slow the frames)
 	_flash_t -= dt
 	flash.visible = lit
-	_work(dt, reload)
+	_work(dt, reload, aim)
 	_loose(dt)
 	light.light_energy = lerpf(2.2, 0.25, aim) * (0.0 if quiet else flare) if lit else 0.0
+
+
+const ON_TRIGGER := 0.7  # how long after a round his finger stays there (s)
 
 
 ## The rifle's own works, this frame: the bolt thrown back by each round and
 ## held there by an empty magazine till the slap at its catch lets it go
 ## (`CHANGE`), and the trigger under his finger.
-func _work(dt: float, reload: float) -> void:
+func _work(dt: float, reload: float, aim: float) -> void:
 	_since += dt
 	if bolt != null:
 		var back := ViewmodelRifle.bolt_at(_since, interval)
@@ -553,7 +560,11 @@ func _work(dt: float, reload: float) -> void:
 		var turn := Basis(Vector3.RIGHT, -_pull * ViewmodelRifle.TRIGGER_PULL)
 		trigger.transform = Transform3D(turn, trigger_at - turn * trigger_at)
 		if trigger_arm != null:
-			trigger_arm.bend(_grips, _pull)
+			# (it stays on the trigger while he aims, and a moment after a burst)
+			var wanted := reload < 0.0 and (pulled or aim > 0.4 or _since < ON_TRIGGER)
+			_on_trigger = move_toward(_on_trigger, 1.0 if wanted else 0.0, dt / (0.05 if pulled else 0.16))
+			var one := _ready_grip.toward(_grips, smoothstep(0.0, 1.0, _on_trigger))
+			trigger_arm.bend(one.toward(FirstPersonArms.hold("akm bolt"), _hooked) if _hooked > 0.0 else one, _pull * _on_trigger)
 
 
 ## The edge of the sight's glass where the rifle is this frame, in the world.
@@ -633,6 +644,7 @@ func _rack(reload: float) -> void:
 	elif empty:
 		_racks = true
 	_drawn = 0.0
+	_hooked = 0.0
 	trigger_arm.transform = _grips.at
 	if not _racks or reload <= float(RACK[0][0]) or reload >= float(RACK[-1][0]):
 		return
@@ -644,7 +656,7 @@ func _rack(reload: float) -> void:
 	var hook := FirstPersonArms.hold("akm bolt")
 	var there := lerpf(RACK[i - 1][2], RACK[i][2], u)
 	trigger_arm.transform = _between(_grips.at, hook.at, there, (RACK[i - 1][1] as Vector3).lerp(RACK[i][1], u))
-	trigger_arm.bend(_grips.toward(hook, lerpf(RACK[i - 1][3], RACK[i][3], u)))
+	_hooked = lerpf(RACK[i - 1][3], RACK[i][3], u)
 
 
 ## A hand `much` of the way from one place to another, `off` it: the hollow of

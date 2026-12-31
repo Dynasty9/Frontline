@@ -20,6 +20,9 @@ const PALM := Vector3(0.0, -0.045, -0.062)
 ## How far the joints of his first finger close as he pulls the trigger (rad).
 const PULL: Array[float] = [0.02, 0.16, 0.12]
 
+## What each side's sleeves are printed in if nothing says otherwise (Camo.PATTERNS).
+const SIDE_PRINT: Dictionary[String, String] = {"tactical": "slate_digital", "work": "woodland"}
+
 ## One way of holding something: the hand's place in the frame of what it
 ## holds, and the turn of each bone against the one before it.
 class Hold:
@@ -220,6 +223,7 @@ static func _glove(kind: String) -> StandardMaterial3D:
 
 
 static func _cloth(kind: String, look: SkinnedRifleman) -> ShaderMaterial:
-	var pattern := look.camo_pattern if look != null else ""
-	var plain := Color(0.4, 0.38, 0.28) if kind == "tactical" else Color(0.33, 0.35, 0.26)
+	# (his character may still be on its way as he drops in: his side's own print till then)
+	var pattern: String = look.camo_pattern if look != null and look.camo_pattern != "" else SIDE_PRINT[kind]
+	var plain := Color(0.4, 0.38, 0.28)
 	return Camo.sleeve_material(pattern, plain, _keep(FOLDER % "sleeve_colour.jpg"), _keep(FOLDER % "sleeve_normal.jpg"), _keep(FOLDER % "sleeve_surface.jpg"))

@@ -3765,7 +3765,7 @@ paratroopers', `paradrop.gd`).
   `tools/weapons`: `gloves.py`, `sleeves.py`): the Coalition's tactical gloves or the Rebels' leather ones, with bones in
   every finger, and sleeves in his uniform's camouflage. How they close on each grip, handguard, foregrip and magazine
   is worked out beforehand, finger by finger, against the rifle itself (`hold_rifle.py`, read from `holds.json`); his
-  first finger pulls the trigger and the other hand opens to let go of one thing and closes on the next. They hold
+  first finger lies along the receiver till he aims or fires, then pulls the trigger, and the other hand opens to let go of one thing and closes on the next. They hold
   a rifle modelled for it too (`ViewmodelRifle`, from `tools/weapons`): the M4, whose
   holographic sight lights its ring and dot when aimed and whose bolt stays back on an empty magazine, or the
   rebels' AKM, aimed over its iron sights, whose bolt he draws himself after one (`CommanderHands.RACK`). Without the infantry pack (the

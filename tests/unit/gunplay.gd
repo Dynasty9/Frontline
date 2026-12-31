@@ -166,18 +166,22 @@ func test_the_rifles_works_move() -> void:
 	check(h.bolt.position.z > 0.04, "the bolt thrown back (%.3f)" % h.bolt.position.z)
 	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 	near(h.bolt.position.z, 0.0, 0.001, "and home")
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	var set_to_fire := h.trigger_arm.skeleton.get_bone_pose_rotation(finger)
+	check(set_to_fire.angle_to(waiting) > 0.5, "his finger comes off the receiver and onto the trigger to fire")
 	h.pulled = true
 	h.empty = true
 	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 	near(h.bolt.position.z, ViewmodelRifle.BOLT_BACK, 0.001, "held back on an empty magazine")
 	check((h.trigger.transform * (ViewmodelRifle.M4_TRIGGER + Vector3.DOWN * 0.02)).z > ViewmodelRifle.M4_TRIGGER.z + 0.003, "the trigger pulled back")
-	near(h.trigger_arm.skeleton.get_bone_pose_rotation(finger).angle_to(waiting), FirstPersonArms.PULL[1], 0.01, "by his finger")
+	near(h.trigger_arm.skeleton.get_bone_pose_rotation(finger).angle_to(set_to_fire), FirstPersonArms.PULL[1], 0.01, "by his finger")
 	h.pose(0.1, 0.0, 0.0, 0.09, 0.0, 0.0, Vector2.ZERO)
 	check(h.support.skeleton.get_bone_pose_rotation(finger).angle_to(around) > 0.2, "his other hand opens to let go of the handguard")
 	h.pose(0.1, 0.0, 0.0, 0.5, 0.0, 0.0, Vector2.ZERO)
 	near(h.bolt.position.z, ViewmodelRifle.BOLT_BACK, 0.001, "still back as he changes it")
 	h.pose(0.1, 0.0, 0.0, 0.85, 0.0, 0.0, Vector2.ZERO)
 	near(h.bolt.position.z, 0.0, 0.001, "let go on the new one")
+	near(h.trigger_arm.skeleton.get_bone_pose_rotation(finger).angle_to(waiting), 0.0, 0.01, "his finger along the receiver again")
 	h.free()
 
 

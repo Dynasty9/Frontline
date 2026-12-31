@@ -178,7 +178,7 @@ def drawn(size_u, size_v, folds):
     # out across the pull of the folds
     turn = u * math.tau
     p = np.stack([np.cos(turn) * 0.047, np.sin(turn) * 0.047, z], -1).reshape(-1, 3)
-    loose = 1.0 - 0.75 * np.maximum(on, step(CUFF, CUFF - 0.002, z))
+    loose = 1.0 - np.maximum(0.8 * on, 0.35 * step(CUFF, CUFF - 0.002, z))
     crumple = fbm(p * np.array((55.0, 55.0, 105.0)) + 3.0, 3).reshape(u.shape)
     crease = np.exp(-(noise(p * np.array((38.0, 38.0, 70.0)) + 9.0) / 0.05) ** 2).reshape(u.shape)
     mask = np.clip(0.2 + 2.0 * noise(p * 26.0 + 50.0), 0, 1).reshape(u.shape)
@@ -213,6 +213,11 @@ def main():
     folds = lie + (folds - lie) * 1.5
     # (the held cuff is flat: give it the slight lie of cloth that's been worn)
     big = np.clip(ndimage.zoom(folds, high / 512.0, order=1, mode="nearest"), 0.0, 0.2)[:high, :wide]
+    # and drawn in a little at the wrist, dented where it's been handled
+    around, back = np.meshgrid((np.arange(wide) + 0.5) / wide * math.tau, (np.arange(high) + 0.5) / high * LONG)
+    end = step(CUFF + 0.012, CUFF - 0.006, back)
+    dents = noise(np.stack([np.cos(around) * 1.7, np.sin(around) * 1.7, back * 22.0], -1).reshape(-1, 3) + 4.0).reshape(back.shape)
+    big = big * (1.0 - 0.045 * end) + 0.0022 * dents * end
     h, fine, thread, grid, p, tab = drawn(wide, high, big)
     r = big + h + fine
     dz = LONG / high
@@ -296,7 +301,7 @@ def main():
     wear = np.clip(0.5 + 1.4 * fbm(p * 70.0, 3).reshape(r.shape), 0, 1)
     value = 0.50 * (1.0 + 0.16 * dust + 0.025 * (grid - 0.2) + 0.30 * proud * wear) * (0.62 + 0.38 * ao)
     value = value * (1.0 + 0.10 * (fine / 0.00014 - 0.4))
-    value = np.where(thread > 0.25, value * 1.16, value)
+    value = np.where(thread > 0.25, value * 1.35, value * (1.0 - 0.10 * tab))
     warm = step(0.05, 0.5, dust) * 0.35
     colour = np.stack([value * (1.0 + 0.10 * warm), value * (1.0 + 0.02 * warm), value * (1.0 - 0.14 * warm)], -1)
     rough = np.clip(0.90 - 0.06 * proud, 0, 1)
