@@ -138,13 +138,13 @@ func _gather(w: World) -> Array:
 		now.append_array([hud.mode_text(), get_viewport_rect().size, position, hud.toasts.offset_left,
 			hud.objectives.visible, hud.objectives.need_h])
 	else:
-		_sold[0] = 0
-		_sold[1] = 0
+		# (each side's living men counted from their rows in one native call:
+		# going over five hundred men in script was nearly all of the bar's time)
+		var alive: PackedInt32Array = SoldierBody.alive_by_side(w.soldier_rows())
+		_sold[0] = alive[0]
+		_sold[1] = alive[1]
 		_veh[0] = 0
 		_veh[1] = 0
-		for s: Soldier in w.soldiers:
-			if s.life == Soldier.Life.ALIVE and s.team >= 0 and s.team < 2:
-				_sold[s.team] += 1
 		for v: Vehicle in w.vehicles:
 			if v.team >= 0 and v.team < 2:
 				_veh[v.team] += 1
