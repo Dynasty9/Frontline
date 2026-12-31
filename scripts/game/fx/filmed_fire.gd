@@ -171,7 +171,7 @@ func _lay_out(ext: Vector3) -> void:
 	# (half as much fuel again behind the same front stands it higher, a lick
 	# out of a window only a little way up the wall)
 	var span := clampf(1.2 + 2.3 * sqrt(along * across), 1.3, 6.5)
-	var count := clampi(roundi(along * 2.0 / (span * 0.16)), 4, MOST)
+	var count := clampi(roundi(along * 2.0 / (span * 0.12)), 5, MOST)
 	multimesh.instance_count = count
 	for i: int in count:
 		var u := (float(i) + randf_range(0.2, 0.8)) / float(count) * 2.0 - 1.0
