@@ -23,7 +23,7 @@ static func _announce(w: World, peer: int, text: String) -> void:
 
 
 ## God mode's orders and the console's cheats (see allowed).
-const ORDERS := ["god", "god_place", "god_line", "god_remove", "god_end", "god_supply", "god_research", "god_weather", "god_vet"]
+const ORDERS := ["god", "god_place", "god_line", "god_remove", "god_end", "god_supply", "god_research", "god_weather", "god_vet", "god_fog"]
 ## The most supply one order hands out, and what it hands out if not told.
 const SUPPLY_MOST := 100000
 const SUPPLY_DEFAULT := 1000
@@ -34,8 +34,9 @@ const SUPPLY_DEFAULT := 1000
 ## key, pos, yaw; side, for a building), "god_line" (key, side, items: a line
 ## of walls, wire or trench, [[pos, yaw, length], ...]), "god_remove" (ids), "god_end" (win:
 ## the battle won or lost there and then), "god_supply" (amount, to the
-## player's own FOBs), "god_research" (key, or "all"; side, or the player's)
-## or "god_weather" (mood: the battle's time of day and weather, for everyone).
+## player's own FOBs), "god_research" (key, or "all"; side, or the player's),
+## "god_weather" (mood: the battle's time of day and weather, for everyone)
+## or "god_fog" (off: the fog of war lifted for this player, or back).
 static func execute(w: World, peer: int, d: Dictionary) -> void:
 	if not allowed(w, peer):
 		if peer > 0:
@@ -71,6 +72,8 @@ static func execute(w: World, peer: int, d: Dictionary) -> void:
 			weather(w, peer, String(d.get("mood", "")))
 		"god_vet":
 			set_vet(w, peer, int(d.get("rank", 0)), int(d.get("side", -1)))
+		"god_fog":
+			set_fog(w, peer, bool(d.get("off", false)))
 	# A held battle sends nothing until it runs on (World._simulate flushes
 	# each tick): send what changed now, so the editor sees it at once.
 	if Engine.time_scale <= 0.0:
@@ -89,6 +92,19 @@ static func weather(w: World, peer: int, m: String) -> bool:
 	_announce(w, peer, "turned the weather to %s" % SettingsPanel.weather_name(m).to_lower())
 	w.stat("god_weather")
 	return true
+
+
+## (host) Lifts the fog of war for one player, or brings it back. Only what he's
+## sent changes: what the men on either side see, and shoot at, stays as it was.
+static func set_fog(w: World, peer: int, off: bool) -> void:
+	if off == w.fogless_peers.has(peer):
+		return
+	if off:
+		w.fogless_peers[peer] = true
+		_announce(w, peer, "turned the fog of war off for themselves")
+	else:
+		w.fogless_peers.erase(peer)
+	w.stat("fog_off" if off else "fog_on")
 
 
 ## (host) Puts a soldier, a squad or a vehicle down at `pos` facing `heading`.

@@ -87,6 +87,7 @@ import argparse
 import contextlib
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -434,9 +435,10 @@ def _kill_tree(proc, s: machine_queue.Slot | None = None) -> None:
 # -- the command ---------------------------------------------------------------
 
 def absolutize(arg: str, cwd: Path) -> str:
-	"""A relative output path, bare or as `--key=path`, made absolute against cwd."""
+	"""A relative output path, bare or as `--key=path`, made absolute against cwd.
+	(A list of spans of time, `--pilot-aim=17.0-23.5/26.8-28.6`, has a slash and isn't one.)"""
 	key, value = arg.split("=", 1) if arg.startswith("--") and "=" in arg else ("", arg)
-	if not value or value.startswith("-") or "://" in value or Path(value).is_absolute() or "," in value or ":" in value:
+	if not value or value.startswith("-") or re.fullmatch(r"[\d./-]+-[\d./-]+", value) or "://" in value or Path(value).is_absolute() or "," in value or ":" in value:
 		return arg
 	if (key and ("/" in value or "\\" in value)) or Path(value).suffix.lower() in OUTPUT_EXTS:
 		path = str((cwd / value).resolve())

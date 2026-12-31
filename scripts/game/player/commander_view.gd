@@ -509,6 +509,8 @@ func _feel(dt: float) -> void:
 		var u := clampf(_jab_t / 0.45, 0.0, 1.0)
 		hands.jab = sin(minf(u * 2.2, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u)) if _jab_t > 0.0 else 0.0
 		hands.lean = lerpf(hands.lean, c.strafe * clampf(stride, 0.0, 1.0), 1.0 - exp(-dt * 9.0))
+		hands.pulled = c.has(PilotInput.FIRE)
+		hands.empty = _mag == 0 if float(t.reload) >= 1.0 else hands.empty
 		hands.pose(dt, ads, sprint, _reload, step, stride, _turn)
 
 
