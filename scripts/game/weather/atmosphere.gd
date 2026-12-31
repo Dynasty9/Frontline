@@ -1366,8 +1366,10 @@ func apply_settings() -> void:
 	# filter's extra taps cost 0.9 ms a frame at 1728x1080 on the Mac, and its
 	# penumbrae, enlarged three times round trees, bushes, trenches and rocks,
 	# came out the same)
-	RenderingServer.directional_soft_shadow_filter_set_quality(
-		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sh])
+	var sun_filter: RenderingServer.ShadowQuality = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sh]
+	if OS.has_environment("FL_SUN_FILTER"):  # (measuring: 0 hard to 5 ultra)
+		sun_filter = int(OS.get_environment("FL_SUN_FILTER")) as RenderingServer.ShadowQuality
+	RenderingServer.directional_soft_shadow_filter_set_quality(sun_filter)
 	# the cascades' own splits; the adaptive fit (_fit_shadows) moves them next frame
 	sun.directional_shadow_split_1 = 0.1
 	sun.directional_shadow_split_2 = 0.2
