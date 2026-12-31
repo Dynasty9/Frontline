@@ -248,6 +248,8 @@ func _cam_header(render_data: RenderData, view: Array, fresh: bool, frame: int) 
 func _run(pass_name: String, groups: Vector2i) -> void:
 	if not skip.is_empty() and skip.has(pass_name.get_slice("_", 0)):
 		return
+	if TIMES:
+		rd.capture_timestamp("ssgi " + pass_name)
 	var cl := rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(cl, _pipes[pass_name.get_slice("_", 0)])
 	rd.compute_list_bind_uniform_set(cl, _sets[pass_name], 0)
