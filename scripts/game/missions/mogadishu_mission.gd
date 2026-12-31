@@ -26,7 +26,7 @@ const HOVER := 27.0  # (m) how high the Black Hawks circle over the block
 const CIRCLE := 46.0  # (m) and how far out from the middle of it
 const RUN_UP := 52.0  # (m) how far short of the wreck she's hit
 ## How many of the militia there are to fight at once, stage by stage.
-const PRESS := {"raid": 12, "block": 18, "move": 22, "night": 24, "relief": 22, "free": 14, "out": 16}
+const PRESS := {"raid": 12, "block": 18, "move": 17, "night": 17, "relief": 15, "free": 11, "out": 13}
 ## What comes, and how often: [squad, share].
 const MOB := [["fighter_cell", 0.56], ["rpg_team", 0.2], ["pkm_team", 0.16], ["technical", 0.08]]
 const TYRE_FIRE := 1.3  # (m) how far across a heap of burning tyres is
@@ -35,6 +35,7 @@ const REACHED := 8  # (men) from the block who have to get to the wreck
 const CHARMED := 100000.0  # (hp) an aircraft that came home that day can't be lost here
 const ARMOUR := 1.35  # how much more a man in a ballistic vest takes ...
 const BARE := 0.7  # ... and one in a shirt
+const HELD_UP := 9.0  # (s) a vehicle being led stops to fight before it drives on
 const COLUMN := ["m48a5", "condor", "ranger_hmmwv", "condor", "m48a5", "condor", "condor", "m48a5", "ranger_hmmwv"]
 
 var _worn := false
@@ -58,6 +59,7 @@ var _pour_t := 0.0
 var _met := false
 var _drives := {}  # vehicles being led through the streets by hand: eid -> [the places still to pass, whether to fight on the way]
 var _drive_t := 0.0
+var _held_up := {}  # and where each was last seen to move, and when
 var _homeward: Array[int] = []  # the convoy, on its way out to the airfield
 var _way := 0  # (autopilot) how far along the road the men have got
 
@@ -450,7 +452,7 @@ func _reached(d: MissionDirector) -> void:
 	d.after(130.0, func() -> void:
 		d.world.rules._launch("illum", d.side, crash + Vector3(-16, 0, -50), Vector3.RIGHT)
 		d.radio("Chalk Three: They're bunching up north of us, all down Marehan Road. Here they come.", crash + Vector3(-16, 0, -50))
-		for x: float in [-50.0, -17.5, 15.0]:
+		for x: float in [-50.0, -17.5]:
 			_from(d, "fighter_cell", crash + Vector3(x, 0, -65), crash))
 
 
@@ -463,8 +465,7 @@ func _after_dark(d: MissionDirector) -> void:
 	_tyres(d, MogadishuMap.TYRES["night"])
 	_new_birds(d)
 	d.world.rules._launch("illum", d.side, crash + Vector3(6, 0, -34), Vector3.RIGHT)
-	for x: float in [-17.5, 47.0]:
-		_from(d, "fighter_cell", crash + Vector3(x, 0, -66), crash)
+	_from(d, "fighter_cell", crash + Vector3(-17.5, 0, -66), crash)
 	var shots := []
 	for v: Variant in birds:
 		if _live(v) and shots.is_empty():
@@ -570,8 +571,9 @@ func _onward(way: Array[Vector3], from: Vector3) -> Array[Vector3]:
 	return way.slice(on + 1)
 
 
+## Off the map and on to the airfield: parked here they'd block the column's way in.
 func _off_to_base(d: MissionDirector, v: Variant) -> void:
-	if _live(v) and Defs.flat((v as Vehicle).position - MogadishuMap.BASE).length() < 60.0:
+	if _live(v):
 		d.world.despawn(v)
 
 
@@ -589,13 +591,22 @@ func _lead(d: MissionDirector) -> void:
 		var told := "led%d" % id
 		if ctx.get(told, Vector3.INF) != next:
 			ctx[told] = next
-			if way.size() == 1 and id in _homeward:
-				# (off the map and on to the airfield: parked here they'd block the column's way in)
-				d.after(14.0, _off_to_base.bind(d, v))
+			_held_up[id] = [v.position, d.world.time]
 			if bool(_drives[id][1]):
 				v.order_assault(_walk(d, next))
 			else:
 				v.order_move(_walk(d, next))
+		# (a crew that stops to fight every rifle on the street never gets there:
+		# after a while they button up and push on)
+		var held: Array = _held_up[id]
+		if Defs.flat(v.position - (held[0] as Vector3)).length() > 5.0:
+			_held_up[id] = [v.position, d.world.time]
+		elif d.world.time - float(held[1]) > HELD_UP:
+			_held_up[id] = [v.position, d.world.time]
+			v.order_move(_walk(d, next))
+		if way.size() == 1 and id in _homeward and Defs.flat(v.position - next).length() < 16.0:
+			_homeward.erase(id)
+			d.after(4.0, _off_to_base.bind(d, v))
 		if way.size() > 1 and Defs.flat(v.position - next).length() < 13.0:
 			way.remove_at(0)
 			_drive_t = 0.0
@@ -630,6 +641,8 @@ func _joined(d: MissionDirector) -> void:
 func _walk_out(d: MissionDirector) -> void:
 	stage = "out"
 	_way = 0
+	# (nobody's left there to guard: the militia have the wreck to themselves)
+	d.obj("crew").state = MissionDirector.DONE
 	d.radio("Rescue team: We have him. Everyone's accounted for. The hurt ride in the carriers. There's no room left for the rest of you.", MogadishuMap.CRASH)
 	d.start("out", func() -> void: _finish(d))
 	d.after(7.0, func() -> void:
