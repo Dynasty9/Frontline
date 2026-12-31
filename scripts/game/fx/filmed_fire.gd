@@ -134,17 +134,17 @@ func creep(r: float, low: float, high: float, burn: ShaderMaterial, rises: Calla
 func _climb(ext: Vector3) -> void:
 	var across := maxf(minf(ext.x, ext.z), 0.3)
 	# (standing out as far as the leaves do, or they'd hide it)
-	_say(&"bulk", minf(across * 1.6, 2.2))
-	var span := clampf(1.2 + ext.y * 0.9 + across * 0.5, 1.4, 5.5)
-	var count := clampi(roundi(5.0 + ext.y * across * 2.0), 6, 14)
+	_say(&"bulk", minf(across * 2.4, 3.4))
+	var span := clampf(1.6 + ext.y * 1.1 + across * 0.6, 1.4, 6.0)
+	var count := clampi(roundi(6.0 + ext.y * across * 3.2), 8, 18)
 	multimesh.instance_count = count
 	for i: int in count:
 		var up := (float(i) + randf()) / float(count)
 		var a := randf() * TAU
 		# (it draws in towards the top)
-		var out := sqrt(randf()) * lerpf(0.9, 0.35, up)
-		_sheet(i, Vector3(cos(a) * ext.x * out, lerpf(-ext.y, ext.y * 0.7, up), sin(a) * ext.z * out), \
-				span * lerpf(1.05, 0.6, up) * randf_range(0.7, 1.15), TONGUE if i % 3 > 0 else BLAZE, _rank(i, count))
+		var out := sqrt(randf()) * lerpf(1.25, 0.8, up)
+		_sheet(i, Vector3(cos(a) * ext.x * out, lerpf(-ext.y * 0.8, ext.y * 1.1, up), sin(a) * ext.z * out), \
+				span * lerpf(1.05, 0.75, up) * randf_range(0.7, 1.15), TONGUE if i % 3 > 0 else BLAZE, _rank(i, count))
 	_filled(AABB(-ext - Vector3.ONE * span, ext * 2.0 + Vector3.ONE * span * 2.0))
 
 
@@ -152,14 +152,14 @@ func _climb(ext: Vector3) -> void:
 func _lay_out(ext: Vector3) -> void:
 	_say(&"bulk", minf(minf(ext.x, ext.z) * 1.3, 1.1))
 	var along := maxf(ext.x, ext.z)
-	if ext.y > along * 0.95 and ext.y > 0.8:
+	if ext.y > along * 0.95 and ext.y > 1.2:
 		_climb(ext)
 		return
 	var across := minf(ext.x, ext.z)
 	# (half as much fuel again behind the same front stands it higher, a lick
 	# out of a window only a little way up the wall)
-	var span := clampf(1.1 + 1.9 * sqrt(along * across), 1.3, 6.5)
-	var count := clampi(roundi(along * 2.0 / (span * 0.2)), 3, MOST)
+	var span := clampf(1.2 + 2.3 * sqrt(along * across), 1.3, 6.5)
+	var count := clampi(roundi(along * 2.0 / (span * 0.17)), 4, MOST)
 	multimesh.instance_count = count
 	for i: int in count:
 		var u := (float(i) + randf_range(0.2, 0.8)) / float(count) * 2.0 - 1.0

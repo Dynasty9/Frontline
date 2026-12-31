@@ -67,7 +67,7 @@ void vertex() {
 		foot = middle + way * out_to;
 	} else {
 		vec3 toward = CAMERA_POSITION_WORLD - foot;
-		foot.xz += normalize(toward.xz + vec2(0.001)) * bulk * fract(INSTANCE_CUSTOM.y * 3.13);
+		foot.xz += normalize(toward.xz + vec2(0.001)) * bulk * sqrt(fract(INSTANCE_CUSTOM.y * 3.13));
 	}
 	float grown = smoothstep(0.0, 0.6, caught - 0.4 * fract(INSTANCE_CUSTOM.y * 7.31));
 	float away = max(length((VIEW_MATRIX * vec4(foot, 1.0)).xyz), 0.1);
@@ -76,7 +76,7 @@ void vertex() {
 	v_near = smoothstep(260.0, 700.0, pixels);
 	// (those left out sink away as the view draws off, and the rest fill out into their room)
 	float drawn = smoothstep(rank - 0.02, rank + 0.12, kept);
-	float span = height * mix(0.45, 1.0, strength) * grown * drawn * mix(1.3, 1.0, kept);
+	float span = height * mix(0.62, 1.0, strength) * grown * drawn * mix(1.3, 1.0, kept);
 	v_span = max(span, 0.001);
 	v_moment = INSTANCE_CUSTOM.y + TIME * 24.0 * abs(INSTANCE_CUSTOM.z);
 	v_window = COLOR.rg;
@@ -86,7 +86,7 @@ void vertex() {
 	// that showed of a hull's flames was a strip)
 	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[1].xyz, 0.45 + 0.25 * smoothstep(0.5, 0.95, INV_VIEW_MATRIX[2].y)));
 	vec2 at = vec2((UV.x - 0.5) * sign(INSTANCE_CUSTOM.z) * WIDE * COLOR.g, 1.0 - UV.y) * span;
-	at.y *= mix(0.55, 1.15, strength) * COLOR.a;
+	at.y *= mix(0.7, 1.2, strength) * COLOR.a;
 	vec3 p = foot + right * at.x + up * (at.y - span * (line ? 0.05 : 0.13));
 	p += wind * 0.27 * at.y * at.y / max(span, 0.1);
 	// (the whole fire surges and sways together, slowly, as the air is drawn into it)
