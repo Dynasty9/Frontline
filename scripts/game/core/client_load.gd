@@ -537,6 +537,9 @@ func _load_done() -> void:
 		return
 	if _held("grass", w.atmo != null and w.atmo.grass != null and w.atmo.grass.warming()):
 		return
+	# (last, with everything else drawn: World._client_loaded starts the clock)
+	if _held("effects", w.fx != null and w.fx.warming()):
+		return
 	if OS.has_environment("FL_DEBUG_LOAD"):
 		var last := []
 		for k: String in _load_held:

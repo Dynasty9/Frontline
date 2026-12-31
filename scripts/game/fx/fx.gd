@@ -61,6 +61,12 @@ var _movers: Array = []  # [node, vel, spin, t, life, rest]
 var _lights: Array = []
 var _light_i := 0
 var vfx: Vfx
+## Frames drawn with every effect lit before the loading screen may go, and
+## frames gone at most.
+const WARM_DRAWN := 3
+const WARM_FRAMES := 240
+var _warm_drawn := -1  # frames drawn, and gone, when the effects were lit (-1: not yet)
+var _warm_frame := 0
 
 
 func _ready() -> void:
@@ -95,18 +101,39 @@ func _ready() -> void:
 		_lights.append(l)
 
 
+## (loading) Whether the loading screen still waits for the effects to be drawn
+## their first time, which it sets going: their pipelines compile in the frame
+## that draws them (five seconds of it on a Mac's first start). Drawn once the
+## battle was under way, its clock ran on meanwhile, and the player came to it
+## six seconds late.
+func warming() -> bool:
+	if vfx == null or Vfx.gl:
+		return false  # (the browser shows its battle only once it's loaded: _prewarm)
+	if _warm_drawn < 0:
+		_warm_drawn = Engine.get_frames_drawn()
+		_warm_frame = Engine.get_process_frames()
+		_light_all()
+		return true
+	# (a covered window draws nothing: it isn't waited for long)
+	return Engine.get_frames_drawn() - _warm_drawn < WARM_DRAWN and Engine.get_process_frames() - _warm_frame < WARM_FRAMES
+
+
 func _prewarm() -> void:
 	await get_tree().process_frame
-	# (once the view is built and the loading screen draws its first frames
-	# behind it: lit while the battle was still being built, the effects were
-	# hidden again before a frame drew them, and their pipelines compiled as
-	# the battle began, on a Mac's first start one frame of six to eight
-	# seconds)
+	# (once the view is built: lit while the battle was still being built, the
+	# effects were hidden again before a frame drew them, and their pipelines
+	# compiled as the battle began, on a Mac's first start one frame of six to
+	# eight seconds. A battle still loading does it itself: warming)
 	var t0 := Time.get_ticks_msec()
-	while is_instance_valid(world) and not world.loaded and Time.get_ticks_msec() - t0 < 120000:
+	while is_instance_valid(world) and not world.loaded and _warm_drawn < 0 and Time.get_ticks_msec() - t0 < 120000:
 		await get_tree().process_frame
-	if not is_instance_valid(world):
-		return
+	if is_instance_valid(world) and _warm_drawn < 0:
+		_warm_drawn = Engine.get_frames_drawn()
+		_light_all()
+
+
+## Every effect lit once, close in front of the eye behind the loading screen.
+func _light_all() -> void:
 	vfx.apply_lighting()
 	var at := world.cam.focus_pos if world.cam else Vector3.ZERO
 	var ahead := at
