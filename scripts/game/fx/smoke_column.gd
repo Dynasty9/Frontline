@@ -13,10 +13,10 @@ extends MeshInstance3D
 ## climbs (m/s), how thick it is, and how much of that is left at its top.
 const WAYS: Array[Dictionary] = [
 	{"tall": 24.0, "broaden": 0.2, "lean": 0.95, "climb": 3.4, "thick": 0.62, "last": 0.3},
-	{"tall": 34.0, "broaden": 0.17, "lean": 0.62, "climb": 5.2, "thick": 1.5, "last": 0.5, "soot": Color(0.042, 0.039, 0.036), "aged": Color(0.16, 0.148, 0.135)},
+	{"tall": 34.0, "broaden": 0.17, "lean": 0.62, "climb": 5.2, "thick": 1.5, "last": 0.5, "soot": Color(0.042, 0.039, 0.036), "aged": Color(0.125, 0.117, 0.108)},
 	{"tall": 22.0, "broaden": 0.24, "lean": 0.95, "climb": 3.0, "thick": 0.36, "last": 0.3},
 	{"tall": 14.0, "broaden": 0.26, "lean": 1.6, "climb": 1.6, "thick": 0.16, "last": 0.3},
-	{"tall": 25.0, "broaden": 0.27, "lean": 0.7, "climb": 4.6, "thick": 1.4, "last": 0.45, "soot": Color(0.042, 0.039, 0.036), "aged": Color(0.18, 0.166, 0.15)},
+	{"tall": 25.0, "broaden": 0.27, "lean": 0.7, "climb": 4.6, "thick": 1.4, "last": 0.45, "soot": Color(0.042, 0.039, 0.036), "aged": Color(0.12, 0.112, 0.104)},
 ]
 ## The last of them: what a strike leaves (StrikePlumes), a burst of smoke that
 ## leaves the ground once its fire is spent and goes up whole.

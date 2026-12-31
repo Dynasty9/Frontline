@@ -277,7 +277,7 @@ void fragment() {
 	// brown, not navy. The ground behind it has no blue to hold back.)
 	float sky_behind = smoothstep(-0.12, 0.12, ray.y);
 	ALBEDO = max(found.rgb, vec3(0.0)) / alpha + thin * (
-		mix(vec3(0.045, 0.04, 0.034), vec3(0.066, 0.045, 0.024), sky_behind) * sun_col * sun_energy
-		+ mix(vec3(0.075, 0.066, 0.056), vec3(0.62, 0.34, 0.04), sky_behind) * amb_col * amb_energy);
+		mix(vec3(0.045, 0.04, 0.034), vec3(0.055, 0.043, 0.03), sky_behind) * sun_col * sun_energy
+		+ mix(vec3(0.075, 0.066, 0.056), vec3(0.48, 0.3, 0.1), sky_behind) * amb_col * amb_energy);
 	ALPHA = alpha;
 }
