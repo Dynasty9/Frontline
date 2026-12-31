@@ -344,7 +344,7 @@ func _layout(teams: Array, sqs: Array, vehs: Array, by_sid: Dictionary) -> Array
 			var mem: Array = by_sid[sid]
 			if mem[0].team != t:
 				continue
-			var sym: Array = MapSymbols.squad_symbol(mem)
+			var sym := _symbol_of(sid, mem)
 			syms[sid] = sym
 			if String(sym[1]) != "" or mem.size() <= 2:
 				support.append(sid)
@@ -404,13 +404,30 @@ func _squads_by_sid(w: World, teams: Array) -> Dictionary:
 			(mem as Array).append(s)
 	_by_sid = by_sid
 	_by_sid_key = [w.get_instance_id(), Soldier.lineup_rev, lo, hi]
+	_symbols.clear()
 	return by_sid
+
+
+## A squad's map symbol (MapSymbols.squad_symbol), worked out once for the
+## squads as gathered (_squads_by_sid): it goes by the kinds of men in it, and
+## a man's kind is set before he joins the battle's list, so while nobody
+## joins, leaves or changes squad (Soldier.lineup_rev) every squad's symbol
+## stands. Looked up for every squad ten times a second to lay the list out,
+## it was most of the layout's time in a big battle.
+func _symbol_of(sid: int, mem: Array) -> Array:
+	var sym: Variant = _symbols.get(sid)
+	if sym == null:
+		sym = MapSymbols.squad_symbol(mem)
+		_symbols[sid] = sym
+	return sym
 
 
 ## The squads last gathered (_squads_by_sid), and what they were gathered for:
 ## [the world's id, Soldier.lineup_rev, first side, last side].
 var _by_sid: Dictionary = {}
 var _by_sid_key: Array = []
+## Each squad's symbol, for the squads last gathered (_symbol_of).
+var _symbols: Dictionary = {}
 
 
 ## The squads with someone still in the fight.
@@ -560,7 +577,7 @@ func _squad_row(y: float, sid: int, mem: Array, top: float, bottom: float) -> fl
 	_row_bg(r, sel)
 	var st: Dictionary = _states[sid] if _states.has(sid) else hud.squad_state(sid, mem)
 	var look: bool = sel or _is_hovered(r) or sid == hud.focus_sid
-	var sym: Array = MapSymbols.squad_symbol(mem)
+	var sym := _symbol_of(sid, mem)
 	MapSymbols.nato(_paper, Vector2(11, y + ROW_H * 0.5), 17.0, team == w.local_team or w.local_team < 0, team, sym[0], "", 1.0)
 	var by := int(w.coop.sel_sq.get(sid, 0)) if w.coop else 0
 	if by != 0:

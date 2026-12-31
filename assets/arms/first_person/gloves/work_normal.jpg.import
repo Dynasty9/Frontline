@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b6i40s0oqm6fj"
-path.bptc="res://.godot/imported/flash_1.png-d93925091ded80fa2c2426786042fcde.bptc.ctex"
-path.astc="res://.godot/imported/flash_1.png-d93925091ded80fa2c2426786042fcde.astc.ctex"
+uid="uid://cb2c0sgj54ycv"
+path.bptc="res://.godot/imported/work_normal.jpg-3b3959737b7e3084a95a5f0f1c5fcff0.bptc.ctex"
+path.astc="res://.godot/imported/work_normal.jpg-3b3959737b7e3084a95a5f0f1c5fcff0.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/vfx/gun/flash_1.png"
-dest_files=["res://.godot/imported/flash_1.png-d93925091ded80fa2c2426786042fcde.bptc.ctex", "res://.godot/imported/flash_1.png-d93925091ded80fa2c2426786042fcde.astc.ctex"]
+source_file="res://assets/arms/first_person/gloves/work_normal.jpg"
+dest_files=["res://.godot/imported/work_normal.jpg-3b3959737b7e3084a95a5f0f1c5fcff0.bptc.ctex", "res://.godot/imported/work_normal.jpg-3b3959737b7e3084a95a5f0f1c5fcff0.astc.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

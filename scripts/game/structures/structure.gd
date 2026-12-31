@@ -2401,7 +2401,7 @@ func _vent_holes() -> Array:
 ## the eye, would paint over the flames leaping out in front of it.
 static func _draw_over_roof(n: Node) -> void:
 	if n is GeometryInstance3D:
-		(n as GeometryInstance3D).sorting_offset = 12.0
+		(n as GeometryInstance3D).sorting_offset += 12.0  # (its flames still go over its smoke)
 	for ch in n.get_children():
 		_draw_over_roof(ch)
 
