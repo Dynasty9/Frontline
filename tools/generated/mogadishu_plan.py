@@ -412,7 +412,7 @@ def main():
                     half, off = 5.2, 0.0  # (one of its two carriageways)
                 roads.append((name, min(8.0, max(LANE, half - 0.4)), shifted(line, off), line, off))
     ways = {}
-    for name, (what, stops) in WAYS.items():
+    for name, (_what, stops) in WAYS.items():
         way = [turned(p) for p in stops]
         path = []
         for a, b in zip(way, way[1:]):
@@ -448,7 +448,7 @@ def main():
     for name, wide, line, _, _ in roads:
         text.append('\t["%s", %.1f, %s],' % (name, wide, ", ".join("%.1f, %.1f" % p for p in line)))
     text.append("]")
-    for name, (what, stops) in WAYS.items():
+    for name, (what, _stops) in WAYS.items():
         path = middled(ways[name], roads)
         text += ["", "## " + what, "const %s: Array[Vector3] = [%s]" % (name, ", ".join("Vector3(%.1f, 0, %.1f)" % p for p in path))]
     text += ["", "## Every house, six numbers each: x, z, how wide, how deep, how far it's turned (its front is\n## -z), and which of its walls stand against a neighbour's (1 front, 2 back, 4 the -x end, 8 the +x).", "const HOUSES: Array[float] = ["]

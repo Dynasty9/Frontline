@@ -505,13 +505,13 @@ static func scar(w: World) -> void:
 		return
 	var grass := w.atmo.grass
 	grass.wheel_tracks.clear()
-	for street: PackedVector3Array in streets():
+	for line: PackedVector3Array in streets():
 		for lane: float in [-1.5, 1.3]:
 			var pl := PackedVector3Array()
-			for i: int in street.size():
-				var on := (street[mini(i + 1, street.size() - 1)] - street[maxi(i - 1, 0)]).normalized()
+			for i: int in line.size():
+				var on := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized()
 				# (nobody steers straight round two years of holes)
-				pl.append(street[i] + on.cross(Vector3.UP) * (lane + 0.7 * sin(i * 0.9 + lane * 3.0 + street[0].x + street[0].z)))
+				pl.append(line[i] + on.cross(Vector3.UP) * (lane + 0.7 * sin(i * 0.9 + lane * 3.0 + line[0].x + line[0].z)))
 			grass.wheel_tracks.append(pl)
 	grass.request_rebuild(0.1)
 

@@ -3134,6 +3134,8 @@ func _draw_parts(rng: RandomNumberGenerator, bags: Array) -> void:
 			break
 		if skind == StructureKind.BUNKER and not log_built():
 			break  # (the pillbox draws its walls from its parts itself, as one pour)
+		if skind == StructureKind.TALL_WALL and PeriodDress.on != "":
+			break  # (a coast town's yard wall: BuildingCoastTown.yard_wall)
 		if skind == StructureKind.FOB and p.s.y > 2.0:
 			continue  # (the command post: HESCO, drawn below)
 		if p.color == C_SAND and p.s.y <= 1.3 and minf(p.s.x, p.s.z) <= 1.0:

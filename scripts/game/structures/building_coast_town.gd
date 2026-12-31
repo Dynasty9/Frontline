@@ -232,6 +232,39 @@ static func _dust(k: BuildingKit, length: float, top: float, col: Color, rng: Ra
 		k.plate(Vector3(s.x, s.y, 0.012), Vector3(rng.randf_range(-half + s.x, half - s.x), rng.randf_range(0.9, top - 0.8), 0.012), "plaster", Res.vary(CEMENT, 0.08, rng), Vector3(0, 0, rng.randf_range(-0.05, 0.05)), true)
 
 
+## A yard's wall: block and plaster in the colour of whoever's house it goes
+## with, its top course knocked about or never finished, and broken bottles
+## set along some of them. (Barbed wire is what the modern compound's wall
+## wears, and with 1,600 of these in the city its barbs alone took more
+## graphics memory than every house together.)
+static func yard_wall(k: BuildingKit, size: Vector3, rng: RandomNumberGenerator) -> void:
+	var raw := rng.randf() < 0.3  # (never plastered)
+	var col := Res.vary(CEMENT if raw else PAINTS[rng.randi() % PAINTS.size()], 0.06, rng)
+	var body := size.y - 0.24
+	k.box(Vector3(size.x, body, size.z * 0.8), Vector3(0, body * 0.5, 0), "plaster", col)
+	var x := -size.x * 0.5
+	var tops: Array[Vector2] = []
+	while x < size.x * 0.5 - 0.05:
+		var run := minf(rng.randf_range(0.8, 2.4), size.x * 0.5 - x)
+		if rng.randf() < 0.86:
+			var h := 0.24 if rng.randf() < 0.75 else rng.randf_range(0.1, 0.2)
+			k.box(Vector3(run - 0.01, h, size.z * 0.8), Vector3(x + run * 0.5, body + h * 0.5, 0), "plaster", col)
+			tops.append(Vector2(x + run * 0.5, body + h))
+		x += run
+	if not raw and rng.randf() < 0.3:
+		for t: Vector2 in tops:
+			for i: int in 5:
+				var tall := rng.randf_range(0.05, 0.12)
+				var glass := Color(0.2, 0.34, 0.2) if rng.randf() < 0.6 else Color(0.36, 0.24, 0.12)
+				k.plate(Vector3(0.05, tall, 0.012), Vector3(t.x + (i - 2) * 0.14, t.y + tall * 0.4, rng.randf_range(-0.1, 0.1)), "steel", glass, Vector3(0, rng.randf() * PI, rng.randf_range(-0.4, 0.4)))
+	for turn: float in [0.0, PI]:
+		var fk := k.at_point(Vector3(0, 0, size.z * (0.4 if turn == 0.0 else -0.4)), Vector3(0, turn, 0))
+		if size.x > 2.0:
+			_dust(fk, size.x, body, col, rng)
+			if rng.randf() < 0.3:
+				BuildingWeathering.pocks(fk, Vector2(rng.randf_range(-0.3, 0.3) * size.x, rng.randf_range(0.8, body - 0.5)), rng.randf_range(0.6, 1.4), rng.randi_range(5, 12), Color(0.5, 0.44, 0.36), rng, [], size.x * 0.5)
+
+
 ## A roof of tin, one low slope from front to back, every sheet of it a
 ## different age and none of them quite straight, held down with whatever's heavy.
 static func _tin_roof(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGenerator) -> void:
