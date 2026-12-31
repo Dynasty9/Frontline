@@ -16,15 +16,16 @@ const TUBE := ViewmodelRifle.SHOTGUN_TUBE
 ## how it's turned]. Then the same tipped the other way, its port up.
 const ROLLED := [Vector3(-0.11, 0.17, 0.02), Vector3(0.38, 0.0, -1.8)]
 const PORT_UP := [Vector3(-0.09, 0.11, -0.05), Vector3(0.2, 0.26, 0.95)]
-const POUCH := Vector3(-0.16, -0.46, -0.24)  # (in front of his eyes)
+const POUCH := Vector3(-0.2, -0.4, -0.3)  # (in front of his eyes)
 ## How far round a shell his hand is as it goes in at the gate, to come at it
 ## from below and his left with the gun on its back.
 const GATE_ABOUT := 0.75
-const OUT := 0.026  # how far its nose sticks out of his fingers, more than he'd hold it at rest (m)
+const OVER_ABOUT := -1.8  # and as he drops one in over the top
+const OUT := 0.036  # how far its nose sticks out of his fingers, more than he'd hold it at rest (m)
 const TIPPED := 0.55  # and how its nose is tipped up into it (rad)
 ## When in its step a shell has gone in, and lets go of his hand on the way.
-const PUSHED := 0.62
-const LET_GO := 0.5
+const PUSHED := 0.68
+const LET_GO := 0.57
 const DROPPED := 0.52
 ## And when the pump is slammed home on the one dropped in at the port.
 const SLAM_FROM := 0.80
@@ -39,6 +40,10 @@ var back := 0.0  # how far back the pump is (0 to 1)
 var held_open := false  # it stays back: that was the last one
 var rolled := 0.0  # how far over the gun is, to its gate
 var port_up := 0.0  # and to its port
+var _haul := 0.0  # how far he's turned the gun to work the pump
+var _count := 0  # shells since he began: no two go in alike
+var _last_u := 0.0
+var _clock := 0.0
 var _out := true  # the empty of the last shot has been thrown out
 var _home := true  # and the pump has gone home on the next
 var _gone_in := false  # (this step) the shell is in
@@ -72,7 +77,7 @@ func fired() -> void:
 
 
 ## How the gun is turned and moved for what he's doing with it, this frame.
-func turn(dt: float) -> Array:
+func turn(dt: float, aim: float) -> Array:
 	var step := load_now.step
 	var u := load_now.u
 	var over := 0.0
@@ -93,13 +98,27 @@ func turn(dt: float) -> Array:
 	var rot: Vector3 = ROLLED[1] * rolled + PORT_UP[1] * port_up
 	if step == ShellLoad.Step.SHELL:
 		# (the gun gives a little to each one, and comes back to meet the next)
-		var push := sin(clampf((u - 0.3) / 0.45, 0.0, 1.0) * PI)
-		at += Vector3(0.004, 0.012, -0.012) * push
-		rot += Vector3(0.05, 0.0, 0.05) * push
-	# the pump: his whole left side goes into it
-	at += Vector3(-0.012, 0.006, 0.042) * back
-	rot += Vector3(0.085, 0.05, 0.2) * back
+		var push := sin(clampf((u - 0.36) / 0.45, 0.0, 1.0) * PI)
+		at += Vector3(0.006, 0.016, -0.016) * push
+		rot += Vector3(0.07, 0.0, 0.07 + 0.03 * _differs(1)) * push
+	# (it's a weight held up in one hand: never still)
+	_clock += dt
+	at += Vector3(sin(_clock * 2.9), sin(_clock * 4.3) - 0.6, 0.0) * 0.0045 * rolled
+	rot += Vector3(sin(_clock * 3.7) * 0.016, sin(_clock * 2.3) * 0.02, sin(_clock * 3.1) * 0.03) * rolled
+	# the pump: he tips the gun over across him, so the stroke is seen from the
+	# side of it and not end on, and his whole left side goes into it
+	var hauling := back > 0.0 or not _home
+	_haul += ((1.0 if hauling and not busy() else 0.0) - _haul) * (1.0 - exp(-dt * (17.0 if hauling else 10.0)))
+	# (at the sights only a little: he keeps his eye on the man)
+	var across := _haul * (1.0 - aim * 0.7)
+	at += Vector3(-0.05, 0.05, 0.02) * across + Vector3(0.004, -0.024, 0.01) * back
+	rot += Vector3(-0.02, 0.3, 0.42) * across + Vector3(-0.05, 0.05, 0.1) * back
 	return [at, rot]
+
+
+## A number between -1 and 1 for this shell, another for each `way` it differs.
+func _differs(way: int) -> float:
+	return sin(float(_count) * 2.4 + float(way) * 1.7)
 
 
 ## Its works, and his other hand on them.
@@ -139,7 +158,7 @@ func _pump(since: float, empty: bool) -> void:
 
 func _slam() -> void:
 	sounded.emit("pump_home")
-	hands.jolt(Vector3(-0.95, 0.5, -0.8))
+	hands.jolt(Vector3(-1.5, 0.35, -1.4))
 
 
 ## Where the hand on the pump is.
@@ -188,15 +207,19 @@ func _at_gate(arm: FirstPersonArms, on: Transform3D, step: ShellLoad.Step, u: fl
 	if step == ShellLoad.Step.LOWER:
 		_go(arm, [[0.0, pouch, _hold, 0.3], [0.7, on.translated(Vector3(-0.03, -0.05, 0.02)), hands.holds, 0.7], [1.0, on, hands.holds, 0.0]], u)
 		return
-	var mouth := Vector3(0.0, -0.005, -0.06)
+	if u < _last_u:
+		_count += 1
+	_last_u = u
+	var mouth := Vector3(0.004 * _differs(2), -0.022 + 0.006 * _differs(3), -0.045)
 	var gate := Vector3(0.0, 0.03, -0.092)
-	var there := _round_shell(gate, TIPPED, GATE_ABOUT)
+	var about := GATE_ABOUT + 0.14 * _differs(4)
+	var there := _round_shell(gate, TIPPED, about)
 	_go(arm, [
 		[0.0, pouch, _hold, 0.0],
-		[0.34, _round_shell(mouth, TIPPED + 0.2, GATE_ABOUT), _hold, 0.0],
+		[0.40, _round_shell(mouth, TIPPED + 0.25 + 0.1 * _differs(5), about), _hold, 0.0],
 		[LET_GO, there, _hold, 0.0],
 		[PUSHED, there.translated(Vector3(0.0, -0.004, -0.045)), _hold, 0.12],
-		[0.74, there.translated(Vector3(-0.02, -0.05, -0.01)), _hold, 0.35],
+		[0.79, there.translated(Vector3(-0.02, -0.05, -0.01)), _hold, 0.35],
 		[1.0, pouch, _hold, 0.0],
 	], u)
 	if u < LET_GO:
@@ -217,19 +240,20 @@ func _at_gate(arm: FirstPersonArms, on: Transform3D, step: ShellLoad.Step, u: fl
 		_lift = 1.0
 
 
-## Over an open action: under the gun and in at the port, and back to the pump.
+## Over an open action: across the top of the gun and in at the port, and back to the pump.
 func _at_port(arm: FirstPersonArms, on: Transform3D, u: float) -> void:
 	var pouch := _pouch(0.4, 0.0)
 	var port := ViewmodelRifle.SHOTGUN_PORT
-	var under := _round_shell(port + Vector3(0.05, -0.12, 0.0), 0.0, 0.0, -PI * 0.5)
-	var over := _round_shell(port + Vector3(0.035, -0.01, 0.0), 0.0, 0.5, -PI * 0.5)
+	# (the gun tipped to his left, its port is uppermost: he comes over the top of it)
+	var above := _round_shell(port + Vector3(-0.03, 0.09, 0.05), -0.2, OVER_ABOUT * 0.8)
+	var over := _round_shell(port + Vector3(0.026, 0.018, 0.0), 0.0, OVER_ABOUT)
 	_go(arm, [
 		[0.0, on, hands.holds, 0.0],
 		[0.07, on.translated(Vector3(-0.03, -0.05, 0.02)), hands.holds, 0.7],
 		[0.24, pouch, _hold, 0.0],
-		[0.40, under, _hold, 0.0],
+		[0.40, above, _hold, 0.0],
 		[DROPPED, over, _hold, 0.0],
-		[0.58, over.translated(Vector3(0.02, -0.02, 0.0)), _hold, 0.6],
+		[0.58, over.translated(Vector3(-0.03, 0.05, 0.03)), _hold, 0.6],
 		[0.72, on.translated(Vector3(-0.01, -0.03, 0.0)), hands.holds, 0.6],
 		[SLAM_FROM - 0.02, on, hands.holds, 0.0],
 		[1.0, on, hands.holds, 0.0],
@@ -242,7 +266,7 @@ func _at_port(arm: FirstPersonArms, on: Transform3D, u: float) -> void:
 		var fall := smoothstep(DROPPED, 0.6, u)
 		shell.visible = true
 		var lies := Vector3(0.004, port.y - 0.004, port.z)
-		shell.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5 * (1.0 - fall)), (port + Vector3(0.035, -0.01, 0.0)).lerp(lies, fall))
+		shell.transform = Transform3D(Basis(Vector3.BACK, OVER_ABOUT * (1.0 - fall)), (port + Vector3(0.026, 0.018, 0.0)).lerp(lies, fall))
 	elif u >= 0.66 and back > 0.05:
 		shell.visible = true
 		shell.transform = Transform3D(Basis.IDENTITY, Vector3(0.004, port.y - 0.004, port.z))

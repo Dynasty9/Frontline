@@ -12,7 +12,7 @@ extends RefCounted
 
 enum Step { NONE, PORT, RAISE, SHELL, LOWER }
 
-const TIME := {Step.NONE: 0.0, Step.PORT: 1.3, Step.RAISE: 0.34, Step.SHELL: 0.56, Step.LOWER: 0.34}
+const TIME := {Step.NONE: 0.0, Step.PORT: 1.3, Step.RAISE: 0.34, Step.SHELL: 0.64, Step.LOWER: 0.34}
 ## The last shot's empty has to be out before there's a port to drop one in (s).
 const AFTER_SHOT := 0.42
 ## His own computer goes on by itself between the host's words; if the two

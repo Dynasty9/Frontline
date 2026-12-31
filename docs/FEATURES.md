@@ -3733,7 +3733,7 @@ paratroopers', `paradrop.gd`).
   down to one shot, and past 30 m little of it finds him. A choke draws the pattern in to 0.62; slugs are one ball that
   carries to 80 m. After every shot he hauls the pump back, the empty flies, and he slams it home (`PumpGun`, 0.5 s of the
   0.82 s between shots). It's loaded a shell at a time (`ShellLoad`): empty, the first is dropped in at the open port and the
-  pump slammed on it (1.3 s); then the gun is rolled over and shells are thumbed up the tube, 0.56 s each, till it holds eight.
+  pump slammed on it (1.3 s); then the gun is rolled over and shells are thumbed up the tube, 0.64 s each, till it holds eight.
   Fire or sprint while he's at it and he stops after that shell. The host works the steps and the player's own hands go through
   the same ones, so the count on his glass goes up as each shell goes in. The model is `tools/weapons/shotgun.py`; everybody else sees a lighter one
   (`pack_carried.gd`: 1,200 triangles, then 198 and 94 further off). Its sounds are laid together from the game's own
