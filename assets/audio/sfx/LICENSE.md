@@ -5,7 +5,8 @@ Higgsfield with its Mirelo SFX 2.0 text-to-sound model, then trimmed, levelled t
 replaced and, for the loops, joined so the end runs into the start. None is taken from a sound library.
 
 The player's own rifle (`own_m4_*`, `own_ak_*`, `own_action`, `own_tail`, `brass`) is made the same way; its shots are
-layered with the crack of `rifle` and a synthesised thump.
+layered with the crack of `rifle` and a synthesised thump. `own_quiet_*` and `quiet` are `own_m4_*` and `rifle` again, cut short
+with the top taken off, as a suppressor does.
 
 Godot compresses them on import (QOA). Loops (`drone`, `rotor`, `prop`, `jet_engine`, `falling_air`, `wind`, `rain`,
 `fire`) have their loop set in the `.import` file. `whistle` and `arty_whistle` last exactly 1.4 s and 2 s and are

@@ -15,6 +15,8 @@ extends Node3D
 const MUZZLE := {
 	"pistol": [0.07, 0.15, 0.07, 0.03, 0.4, 0.12, 0.75, 0.55, 0.0, 380.0, 0.025],
 	"rifle": [0.1, 0.3, 0.11, 0.035, 0.8, 0.22, 1.0, 1.0, 0.3, 800.0, 0.045],
+	# a suppressed rifle: a lick of flame nobody sees by day, its smoke, no tracer
+	"quiet": [0.03, 0.05, 0.03, 0.025, 0.02, 0.3, 1.0, 0.8, 0.0, 800.0, 0.03],
 	"smg": [0.09, 0.22, 0.09, 0.03, 0.6, 0.18, 0.85, 0.65, 0.15, 420.0, 0.04],
 	"mg": [0.14, 0.42, 0.15, 0.04, 1.0, 0.35, 1.0, 0.85, 0.65, 780.0, 0.055],
 	# a sniper's magnum: a big flash and a puff of dust off the muzzle brake, no tracer (match rounds)

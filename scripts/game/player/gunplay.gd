@@ -48,7 +48,11 @@ const SEEN_LATE := 0.12
 const HEAD := 4.0  # a round in the head does this much more
 
 
+## (A soldier's own rifle, with what he hung on it in the barracks, says for
+## itself: Loadout.weapon.)
 static func handling(w: Dictionary) -> Array:
+	if w.has("handling"):
+		return w.handling
 	var h: Variant = HANDLING.get(String(w.get("cart", "")))
 	if h is Array:
 		return h
@@ -65,13 +69,14 @@ static func aim_time(w: Dictionary) -> float:
 
 ## How wide his rounds may go (rad, off the middle): nothing at all with the
 ## rifle at his eye (`ads` 1), and from the hip wider moving (`moving` 0 to 1),
-## in the air and as a burst goes on (`bloom` 0 to 1).
-static func cone(posture: int, ads: float, moving: float, aloft: bool, bloom: float) -> float:
+## in the air and as a burst goes on (`bloom` 0 to 1). `hip`: his rifle's own
+## share of it (a laser's is smaller).
+static func cone(posture: int, ads: float, moving: float, aloft: bool, bloom: float, hip := 1.0) -> float:
 	var c: float = HIP.get(posture, HIP[Soldier.Post.STAND])
 	c += HIP_MOVING * clampf(moving, 0.0, 1.0) + HIP_BLOOM * clampf(bloom, 0.0, 1.0)
 	if aloft:
 		c += HIP_AIRBORNE
-	return c * (1.0 - smoothstep(0.35, 0.95, ads))
+	return c * hip * (1.0 - smoothstep(0.35, 0.95, ads))
 
 
 ## `dir` turned off somewhere inside a cone `c` wide: `u` and `v` are two dice
