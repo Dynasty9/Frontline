@@ -12,6 +12,9 @@ import os
 import bpy  # (first: it brings the other two with it)
 import bmesh  # isort: skip
 from mathutils import Matrix, Vector
+import numpy as np
+from PIL import Image
+from scipy.ndimage import distance_transform_edt
 
 made = []  # every part so far, in the order it was made
 
@@ -105,8 +108,8 @@ def rod(name, a, b, r, material, part="body", sides=20, chamfer=0.0):
     return ob
 
 
-def text(words, middle, size, facing, material="paint", part="body", deep=0.00012):
-    """Lettering on the rifle's side, `facing` -1 left or 1 right."""
+def text(words, middle, size, facing, material="paint", part="body", deep=0.00012, bold=0.0):
+    """Lettering on the rifle's side, `facing` -1 left or 1 right, its strokes `bold` (of its size) thicker all round."""
     curve = bpy.data.curves.new("letters", "FONT")
     curve.body = words
     curve.size = size
@@ -114,6 +117,7 @@ def text(words, middle, size, facing, material="paint", part="body", deep=0.0001
     curve.align_y = "CENTER"
     curve.resolution_u = 2
     curve.extrude = deep
+    curve.offset = bold * size
     ob = bpy.data.objects.new("letters", curve)
     bpy.context.collection.objects.link(ob)
     bpy.context.view_layer.update()
@@ -413,9 +417,21 @@ def bake(objects, finishes, size, samples, margin, folder, name):
         img.file_format = "PNG"
         img.save()
         print("baked", kind, flush=True)
+    fill(folder, name)
     for ob in objects:
         ob.location.x = 0.0
     return objects
+
+
+def fill(folder, name):
+    """Carries the edge of each shape on over the bare picture round it. Seen small, a picture's
+    neighbouring dots run together, and lettering came out blotched with the black between its letters."""
+    paths = [os.path.join(folder, f"{name}_{kind}.png") for kind in ("colour", "surface", "normal")]
+    pictures = [np.asarray(Image.open(p).convert("RGB")) for p in paths]
+    bare = ~np.any([p.any(axis=2) for p in pictures], axis=0)
+    at = distance_transform_edt(bare, return_distances=False, return_indices=True)
+    for path, picture in zip(paths, pictures, strict=True):
+        Image.fromarray(picture[at[0], at[1]]).save(path)
 
 
 def unwrap(objects, size, margin):

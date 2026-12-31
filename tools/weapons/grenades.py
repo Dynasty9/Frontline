@@ -89,14 +89,21 @@ def _about(at, lean):
 
 def lettered(words, size, about, up, radius, material):
     """A line of lettering stencilled round the body, `about` degrees round from his left toward him."""
-    ob = text(words, (-radius, 0, up), size, -1, material=material)
+    ob = text(words, (-radius, 0, up), size, -1, material=material, bold=0.02)
     for v in ob.data.vertices:
         # (wrapped: how far along the line becomes how far round the body)
         lift = -v.co.x - radius
         ring = math.sqrt(max(radius**2 - v.co.z**2, 1e-6))
         a = v.co.y / ring + math.radians(about)
-        out = (radius + max(lift, 0.0) + 0.00020) / radius
+        out = (radius + max(lift, 0.0) + 0.00004) / radius
         v.co = Vector((-ring * math.cos(a) * out, -ring * math.sin(a) * -1 * out, v.co.z * out))
+    # (only its face: the edges of letters this small smear dark into it from an arm's length)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.normal_update()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.dot(f.calc_center_median().normalized()) < 0.7], context="FACES")
+    bm.to_mesh(ob.data)
+    bm.free()
     return ob
 
 
@@ -111,8 +118,8 @@ def m67_body():
     seam = [(-0.0011, r - 0.0004), (-0.0007, r + 0.00045), (0.0007, r + 0.00045), (0.0011, r - 0.0004)]
     turned("ball", ball, "olive", sides=96, along="y")
     turned("seam", [(seam[0][0], 0.028), *seam, (seam[-1][0], 0.028)], "olive", sides=96, along="y")
-    for i, line in enumerate(("GRENADE, HAND", "FRAG  DELAY", "M67", "COMP B")):
-        lettered(line, 0.0046, -38, (0.0165, 0.0108, 0.0051, -0.0050)[i], r, "yellow")
+    for i, line in enumerate(("GRENADE, HAND", "FRAG DELAY", "M67", "COMP B")):
+        lettered(line, 0.0052, -38, (0.0172, 0.0111, 0.0050, -0.0052)[i], r, "yellow")
     lettered("LOT  MB-93F014-012", 0.0026, -38, -0.0110, r, "yellow")
 
 
