@@ -1,0 +1,24 @@
+{
+  "entry": "changelog/unreleased/ride-along-with-the-rounds.md",
+  "summary": "When your troop comes over the rise, the film now goes with the shots: behind two tank rounds and a missile, all the way into the tanks they hit. The battle's fires, smoke and light are reworked too, and tank guns hold steady.",
+  "medium": "motion",
+  "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
+  "stage": "FL_DEBUG_EASTING=crest FL_DEBUG_SILHOUETTE=0 python3 tools/launch.py film --timeout 5400 --res 1600x900 --engine=--write-movie --engine=build/rounds3.avi --engine=--fixed-fps --engine=30 -- --mission=easting --nohud --set=edge_pan:false --quit-after=27, at 4d5668fbe; 14.8 s of one take from 6.667 s, the mission's own film of the first volley, 1600x900 at 30 fps, VP9 two-pass at 7 Mbit/s",
+  "rationale": "Coming over the rise is the heart of the battle and is all movement: the troop from above, then the camera behind two tank rounds and a missile from the gun to the T-72s they blow up, and back over the burning line. The cuts are the mission's own. The reference PC was offline, so it was filmed on the Mac test machine at Cinematic.",
+  "source_ref": "dines/project-thread-see4u5",
+  "limitations": [
+    "The mission plays itself in this take; a player's battle goes its own way.",
+    "The opening, the village, the reserve and the dusk counterattack are not in this take."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/ride-along-with-the-rounds/crest.jpg",
+      "sha256": "80817ef76b30c32ab16aca6a23b826ddbdd93981b7c7e930a2d59ed405c2cd75"
+    },
+    {
+      "file": "changelog/unreleased/ride-along-with-the-rounds/crest.webm",
+      "sha256": "29492327bf037db513281181c51e9939cac0434d45196cc5980ec580c2003a97"
+    }
+  ],
+  "output": null
+}
