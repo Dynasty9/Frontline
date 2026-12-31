@@ -29,6 +29,14 @@ func start(world: Node, camera: Camera3D) -> void:
 	world.get_tree().node_added.connect(func(n: Node) -> void:
 		if n is GeometryInstance3D:
 			_leave_out.call_deferred(n))
+	# (what is already laid down still holds the kinds left out: lay it afresh)
+	var env: Environment = atmo.env if atmo != null else null
+	if env == null or not env.sdfgi_enabled:
+		return
+	env.sdfgi_enabled = false
+	for i in 3:
+		await world.get_tree().process_frame
+	env.sdfgi_enabled = true
 
 
 func _leave_out(n: Variant) -> void:
