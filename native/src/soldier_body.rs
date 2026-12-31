@@ -3468,6 +3468,37 @@ row_api!(SoldierBody, men, [
         out
     }
 
+    /// The men who could stand in the ground's shade grid (UnitShade._gather),
+    /// as their places in `slots` (slots as for upkeep_all), in order: each
+    /// still there and standing inside `lo`..`hi` (the grid and a margin, as
+    /// the script compares them), not gone, dead or hidden, and not riding.
+    /// Most of an army is off the grid, so the script looks only at these
+    /// rather than at every man four times a second.
+    #[func]
+    fn shade_near(slots: PackedInt32Array, lo: Vector2, hi: Vector2) -> PackedInt32Array {
+        TABLE.with_borrow(|t| {
+            let mut out = PackedInt32Array::new();
+            for (k, &slot) in slots.as_slice().iter().enumerate() {
+                let m = &t.men[slot as usize];
+                if m.gone || m.riding || m.life == LIFE_DEAD || m.life == LIFE_HIDDEN {
+                    continue;
+                }
+                let Some(e) = m.me.as_ref() else {
+                    continue;
+                };
+                if !e.is_instance_valid() {
+                    continue;
+                }
+                let p = e.get_position();
+                if p.x < lo.x || p.z < lo.y || p.x > hi.x || p.z > hi.y {
+                    continue;
+                }
+                out.push(k as i32);
+            }
+            out
+        })
+    }
+
     /// The men alive and firing (F_SHOOTING in what shows of each), as their
     /// places in `slots` (slots as for upkeep_all), in order: what the
     /// minimap rings as the fighting, read from the rows in one call rather
