@@ -357,7 +357,7 @@ func route_height(v: Vehicle, goal: Vector3, d: float, along: Vector3, spd: floa
 		for f: float in [0.34, 0.67, 1.0]:
 			top = maxf(top, maxf(0.0, v.world.ground_y(v.position + along * (reach * f))))
 	# (with a load on the cable, high enough that it hangs well clear too)
-	var cruise := top + maxf(CRUISE_AGL, hang + 10.0)
+	var cruise := top + maxf(CRUISE_AGL, hang + 10.0) + v.flight_above
 	var ahead := maxf(0.0, d - spd * LEAD)
 	var glide := goal.y + maxf(0.0, ahead - 3.0) * GLIDE
 	var height := maxf(goal.y, minf(cruise, glide))

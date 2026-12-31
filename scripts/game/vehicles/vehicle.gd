@@ -125,6 +125,7 @@ var _pred_off := Vector3.ZERO  # (pilot's computer) a correction from the host, 
 var flight_pitch := 0.0
 var flight_roll := 0.0
 var flight_hold := Vector3.INF  # (heli) the spot she hovers over or settles onto
+var flight_above := 0.0  # (heli) how much higher than usual a mission has her fly, clear of its other aircraft (m)
 
 # view
 # missiles: ATGMs at armour, SAMs at aircraft (counts refilled by ammo trucks)

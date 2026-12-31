@@ -56,6 +56,7 @@ const LANDMARKS := [
 ## The target: [where, wide, deep, heading, storeys]. Two houses in an L about a yard.
 const HOUSES := [[TARGET, 10.0, 8.4, PI, 2], [Vector3(-88.4, 0, -77.6), 7.6, 5.0, PI * 0.5, 1]]
 const WALL := 2.6  # how high a yard's wall is
+const PLAIN_FROM := 40.0  # a house this far off the ways the battle goes is spared its finest wear
 const SHANTIES := 232.0  # (z) south of National Street the houses give way to shacks
 
 ## Cars left at the side of the street that day, and knots of stalls outside the market.
@@ -250,6 +251,8 @@ static func _block(mg: MapGen, c: Vector3, size: Vector2, yaw: float, floors: in
 	if floors < 1:
 		kind = BuildingCoastTown.SHACK
 		tall = rng.randf_range(2.5, 2.9)
+	if kind == BuildingCoastTown.HOUSE and minf(off_route(c), off_way(c, WAY_OUT)) > PLAIN_FROM:
+		blind += BuildingCoastTown.AWAY
 	# (they stand wall to wall: only a real overlap counts)
 	if not mg._is_free(c, size * 0.5 - Vector2(0.1, 0.1), yaw, 0.0):
 		return false
@@ -514,6 +517,23 @@ static func scar(w: World) -> void:
 				pl.append(line[i] + on.cross(Vector3.UP) * (lane + 0.7 * sin(i * 0.9 + lane * 3.0 + line[0].x + line[0].z)))
 			grass.wheel_tracks.append(pl)
 	grass.request_rebuild(0.1)
+	_tarmac(w)
+
+
+## The two roads through the quarter that were ever paved, Hawlwadig Road and
+## National Street: a strip of old tarmac down the middle of each, breaking up
+## at the edges, with the sand over it.
+static func _tarmac(w: World) -> void:
+	if w.has_node("OldTarmac"):
+		return
+	var holder := Node3D.new()
+	holder.name = "OldTarmac"
+	w.add_child(holder)
+	for i: int in MogadishuPlan.STREETS.size():
+		if MogadishuPlan.STREETS[i][0] in ["HAWLWADIG", "NATIONAL"]:
+			var mi := w.atmo.make_road_mesh([street(i)], 2)
+			Mats.set_inst(mi, &"country", 2.0)
+			holder.add_child(mi)
 
 
 ## Wires slung from roof to roof across the narrower streets.
@@ -563,17 +583,11 @@ static func _power(mg: MapGen, decor: Array) -> void:
 ## The city going on past the edge of the map in every direction, thinning
 ## out: rows of plain houses (BuildingCoastTown "coast_far"), palms above them.
 static func _horizon(decor: Array, rng: RandomNumberGenerator) -> void:
-	const OUT := 470.0
-	var z := -OUT
-	while z < OUT:
-		var x := -OUT + rng.randf_range(0.0, 9.0)
-		while x < OUT:
-			var edge := maxf(absf(x), absf(z)) - MapDims.HALF
-			var wide := rng.randf_range(8.0, 15.0)
-			if edge > 7.0 and rng.randf() < 0.86 - edge * 0.0019 and posmod(int(x + 1000.0), 52) > 9:
-				var tall := 3.6 if rng.randf() < 0.55 else (6.6 if rng.randf() < 0.8 else 9.6)
-				decor.append(["coast_far", Vector3(x, FLAT - z * 0.006 - 0.2, z + rng.randf_range(-2.0, 2.0)), rng.randf_range(-0.06, 0.06), Vector3(wide, tall, rng.randf_range(7.0, 11.0))])
-				if rng.randf() < 0.1:
-					decor.append(["coast_palm", Vector3(x + wide * 0.5 + 1.5, FLAT, z - 6.0), rng.randf() * TAU, rng.randf_range(6.0, 10.0)])
-			x += wide + rng.randf_range(1.0, 6.0)
-		z += rng.randf_range(12.0, 17.0)
+	var plan := MogadishuPlan.OUTSIDE
+	for i: int in range(0, plan.size(), 5):
+		var at := Vector3(plan[i], FLAT - plan[i + 1] * 0.006 - 0.2, plan[i + 1])
+		var roll := rng.randf()
+		var tall := 3.6 if roll < 0.6 else (6.6 if roll < 0.93 else 9.6)
+		decor.append(["coast_far", at, plan[i + 4], Vector3(plan[i + 2], tall, plan[i + 3])])
+		if rng.randf() < 0.035:
+			decor.append(["coast_palm", at + Vector3(plan[i + 2] * 0.5 + 1.5, 0.2, 0), rng.randf() * TAU, rng.randf_range(6.0, 10.0)])

@@ -115,6 +115,12 @@ func _start_at(d: MissionDirector, part: String) -> void:
 
 # --- the two sides ---------------------------------------------------------------------
 
+## Where the four Black Hawks come from, each on a line of its own to its corner:
+## Chalks One and Four are in from the west, clear of the Little Birds over the house.
+const HAWKS_FROM: Array[Vector3] = [Vector3(-206, 30, -206), Vector3(-196, 30, -246), Vector3(28, 25, -220), Vector3(52, 30, -208)]
+const HOME_LINES: Array[float] = [-172.0, -196.0, -124.0, -148.0, -100.0, -76.0]  # (z) the way out west of each: two Little Birds, four Black Hawks
+
+
 ## Two assault teams on the Little Birds' benches, four chalks of Rangers in
 ## the Black Hawks behind them, and two armed Little Birds to cover them all.
 func _raiders(d: MissionDirector) -> void:
@@ -126,13 +132,13 @@ func _raiders(d: MissionDirector) -> void:
 		lifts.append(v)
 	for i: int in 4:
 		var c: Vector3 = MogadishuMap.CORNERS[i]
-		var v := _flown(d, "mh60l", Vector3(-20.0 + i * 24.0, 25.0 + (i % 2) * 5.0, -244.0 + i * 12.0), c)
+		var v := _flown(d, "mh60l", HAWKS_FROM[i], c)
 		_aboard(d, v, "para_section")
 		_aboard(d, v, "mg_team")
 		v.order_rope(c)
 		hawks.append(v)
 	for i: int in 2:
-		birds.append(_bird(d, Vector3(-226.0, 20.0 + i * 4.0, -120.0 + i * 22.0)))
+		birds.append(_bird(d, Vector3(-226.0, 40.0 + i * 8.0, 10.0 + i * 34.0), Vector3(-44.0 + i * 88.0, 0, 50.0), 24.0 + i * 9.0))
 	_doomed = hawks[1]
 	for v: Vehicle in lifts + hawks:
 		_first_in.append_array(v.passengers)
@@ -155,11 +161,12 @@ func _flown(d: MissionDirector, kind: String, at: Vector3, to: Vector3) -> Vehic
 	return v
 
 
-func _bird(d: MissionDirector, at: Vector3) -> Vehicle:
+func _bird(d: MissionDirector, at: Vector3, over: Vector3, above: float) -> Vehicle:
 	var v := _flown(d, "ah6j", at, MogadishuMap.TARGET)
+	v.flight_above = above  # (over the Black Hawks, which fly the plan and look out for nobody)
 	v.owner_peer = d.next_owner()
 	d.world.push_props(v, {"owner": v.owner_peer})
-	v.order_move(MogadishuMap.TARGET + Vector3(0, 0, -30))
+	v.order_move(MogadishuMap.TARGET + over)
 	return v
 
 
@@ -519,6 +526,7 @@ func _new_birds(d: MissionDirector) -> void:
 			up += 1
 	for i: int in 2 - up:
 		var v := _flown(d, "ah6j", Vector3(-230, 22, -80.0 + i * 24.0), MogadishuMap.CRASH)
+		v.flight_above = 24.0 + i * 9.0
 		v.owner_peer = d.next_owner()
 		d.world.push_props(v, {"owner": v.owner_peer})
 		v.order_move(MogadishuMap.CRASH)
@@ -847,7 +855,9 @@ func _low_pass(d: MissionDirector, v: Vehicle) -> void:
 
 func _go_home(_d: MissionDirector, v: Vehicle) -> void:
 	if not _leaving.has(v.eid):
-		_leaving[v.eid] = Vector3(-240.0, 30.0, -170.0) if v in lifts or v in hawks else Vector3(240.0, 32.0, -200.0)
+		# (each home by a line of her own, or they'd fly the whole way inside one another)
+		var k := (lifts + hawks).find(v)
+		_leaving[v.eid] = Vector3(-240.0, 24.0 + (k % 3) * 6.0, HOME_LINES[k]) if k >= 0 else Vector3(240.0, 32.0, -200.0)
 
 
 func _any(vs: Array[Vehicle]) -> bool:

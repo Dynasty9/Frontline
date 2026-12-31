@@ -15,6 +15,7 @@ extends RefCounted
 
 const STYLE := 16
 const BLIND := 256
+const AWAY := 16  # added to its blind walls: a house well off the way the battle goes, spared the finest wear
 const HOUSE := 0
 const MINARET := 1
 const MOSQUE := 2
@@ -98,13 +99,14 @@ static func house(k: BuildingKit, size: Vector3, col: Color, rng: RandomNumberGe
 					xs.append((i + 0.5) * length / bays - length * 0.5)
 			var dirt := RandomNumberGenerator.new()
 			dirt.seed = rng.randi()
-			BuildingStoreys.wall(sk, length, STOREY, xs, "plaster", col, dirt)
+			BuildingStoreys.wall(sk, length, STOREY, xs, "plaster", col, dirt if (blind & AWAY) == 0 else null)
 			for x: float in xs:
 				_window(sk, x, col, wood, rng)
 		if band is Color:
 			_dado(fk, length, band, si == 0, rng)
 		_dust(fk, length, top, col, rng)
-		_wear(fk, length, top, col, rng)
+		if (blind & AWAY) == 0:
+			_wear(fk, length, top, col, rng)
 		if balcony and si == 0:
 			for s: int in range(1, n):
 				_balcony(fk.at_point(Vector3(0, s * STOREY, 0)), length * rng.randf_range(0.5, 0.9), col, rng)

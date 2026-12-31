@@ -53,8 +53,8 @@ const MOODS := {
 	# hard white-gold sun half way down the west, a sky bleached by salt haze and
 	# the dust of a city with no paved streets left, and the far end of every
 	# street gone pale in it
-	"coast_day": {"elev": 38.0, "azim": -58.0, "sun": Color(1.0, 0.89, 0.7), "energy": 3.1, "zenith": Color(0.31, 0.42, 0.55),
-		"horizon": Color(0.8, 0.74, 0.62), "fog": Color(0.72, 0.64, 0.51), "fog_d": 0.0046, "ambient": 0.42, "soft": 0.7, "clouds": 0.0, "exposure": 0.94},
+	"coast_day": {"elev": 38.0, "azim": -58.0, "sun": Color(1.0, 0.93, 0.8), "energy": 3.2, "zenith": Color(0.31, 0.42, 0.55),
+		"horizon": Color(0.79, 0.77, 0.71), "fog": Color(0.69, 0.66, 0.59), "fog_d": 0.0046, "ambient": 0.42, "soft": 0.7, "clouds": 0.0, "exposure": 0.94},
 	# the last hour of it: the sun low down the streets through the smoke of the day
 	"coast_gold": {"elev": 17.0, "azim": -72.0, "sun": Color(1.0, 0.72, 0.43), "energy": 3.3, "zenith": Color(0.27, 0.32, 0.42),
 		"horizon": Color(0.86, 0.64, 0.42), "fog": Color(0.68, 0.51, 0.35), "fog_d": 0.0052, "ambient": 0.38, "soft": 1.0, "clouds": 0.0, "exposure": 1.0},
@@ -1811,7 +1811,7 @@ const TONES := {
 	"night": [Vector3(0.94, 0.99, 1.1), Vector3(0.98, 1.0, 1.03)],
 	# (bleach bypass, as the films of this war were printed: green in the
 	# shade, straw in the light, a teal night with the fires left orange)
-	"coast_day": [Vector3(0.96, 1.01, 0.99), Vector3(1.07, 1.0, 0.86)],
+	"coast_day": [Vector3(0.95, 1.0, 1.04), Vector3(1.04, 1.0, 0.93)],
 	"coast_gold": [Vector3(0.93, 1.0, 1.04), Vector3(1.1, 0.99, 0.82)],
 	"coast_dusk": [Vector3(0.88, 0.99, 1.12), Vector3(1.12, 0.98, 0.8)],
 	"coast_night": [Vector3(0.86, 1.02, 1.08), Vector3(1.04, 1.0, 0.94)],

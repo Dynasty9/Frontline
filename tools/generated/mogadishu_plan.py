@@ -6,7 +6,7 @@ streets there are the ones of 1993; many of the houses have been rebuilt on
 the same plots since) and writes scripts/game/missions/mogadishu_plan.gd.
 
     curl -o quarter.osm \\
-      'https://api.openstreetmap.org/api/0.6/map?bbox=45.3205,2.0455,45.3315,2.0565'
+      'https://api.openstreetmap.org/api/0.6/map?bbox=45.3188,2.0438,45.3332,2.0582'
     python3 tools/generated/mogadishu_plan.py quarter.osm
 
 The plan is turned 19.2 degrees so that the street grid runs square with the
@@ -28,6 +28,7 @@ TURN = math.radians(19.2)
 SCALE = 0.8
 MIDDLE = (-15.0, 160.0)  # what of the turned plan is the middle of the map
 HALF = 256.0
+OUTSIDE = 500.0  # how far the city is still seen past that
 OUT = Path(__file__).resolve().parents[2] / "scripts/game/missions/mogadishu_plan.gd"
 NAMES = {
     "Wadada Howlwadaag": "HAWLWADIG",
@@ -382,6 +383,19 @@ def middled(way, roads):
     return out
 
 
+def beyond(source):
+    """The houses past the edge of the map, only ever seen from a way off: one block a plot."""
+    for tags, _, pts in source:
+        if "building" not in tags or len(pts) < 4:
+            continue
+        poly = pts[:-1] if pts[0] == pts[-1] else pts
+        far = max(abs(sum(p[k] for p in poly) / len(poly)) for k in (0, 1))
+        if not HALF + 6.0 < far < OUTSIDE or area(poly) < (22.0 if far < 350.0 else 55.0):
+            continue
+        for r in rectangles(poly):
+            yield from (h for h in plots(r, 22.0) if min(h[2], h[3]) > 3.4 and max(map(abs, h[:2])) > HALF + max(h[2], h[3]) * 0.7)
+
+
 def main():
     source = list(read(sys.argv[1]))
     footprints = []
@@ -452,9 +466,12 @@ def main():
         path = middled(ways[name], roads)
         text += ["", "## " + what, "const %s: Array[Vector3] = [%s]" % (name, ", ".join("Vector3(%.1f, 0, %.1f)" % p for p in path))]
     text += ["", "## Every house, six numbers each: x, z, how wide, how deep, how far it's turned (its front is\n## -z), and which of its walls stand against a neighbour's (1 front, 2 back, 4 the -x end, 8 the +x).", "const HOUSES: Array[float] = ["]
-    text += lines + ["]", ""]
+    text += lines + ["]"]
+    far = list(beyond(source))
+    text += ["", "## The houses past the edge of the map, five numbers each: x, z, how wide, how deep, how far turned.", "const OUTSIDE: Array[float] = ["]
+    text += ["\t%.0f, %.0f, %.1f, %.1f, %.2f," % h for h in far] + ["]", ""]
     OUT.write_text("\n".join(text))
-    print(len(roads), "streets", len(houses), "houses")
+    print(len(roads), "streets", len(houses), "houses", len(far), "outside")
     return roads, houses, graph
 
 
