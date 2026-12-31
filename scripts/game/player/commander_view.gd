@@ -131,7 +131,7 @@ func enter(soldier: Soldier) -> void:
 	var cam := world.cam.cam
 	_saved = PilotView.take_camera(world)
 	var worn: SkinnedRifleman = s.model.skinned if s.model != null else null
-	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")), worn, cam, s.loadout)
+	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")), worn, s.loadout)
 	cam.add_child(hands)
 	# (held somewhere from the first frame: he brings it up as he steps out)
 	hands.lowered = 1.0

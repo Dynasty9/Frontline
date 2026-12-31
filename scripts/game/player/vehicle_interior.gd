@@ -100,10 +100,6 @@ const CABS := {
 		"walls": []},
 }
 
-## Where the hand lies on a grip in the arm's own frame (see FirstPersonArms):
-## the middle of the fist, and the way the grip runs through it, upward.
-const FIST := Vector3(0.0, -0.012, 0.014)
-const GRIP_RUN := Vector3(0.0, 0.95, -0.31)
 const WHEEL_TURN := 1.7  # how far round the wheel goes at full lock (rad)
 const HAND_TURN := 0.75  # how far his hands go with it before they slide on the rim (rad)
 const HOLD_AT := 0.65  # how far up the rim from its sides his hands hold it (rad): at ten and two, in sight as he looks ahead
@@ -114,14 +110,15 @@ static var _materials := {}
 var cab := ""
 var hud: PilotHud
 var hold: Node3D  # the control he has hold of, on its pivot
-var hands: Array[Node3D] = []  # right, left (empty in the browser, which has no character to take arms from)
+var hands: Array[Node3D] = []  # right, left (empty in the browser, whose build has no gloves)
 var screens: Array[SubViewport] = []
 var _faces: Array[Control] = []
 var _panel_wait := 0.0
 var _steer := 0.0
 var _push := 0.0
 var _side := 0.0
-var _elbows: Array[Vector3] = []  # each arm's sleeve end in its own frame
+var _elbows: Array[Vector3] = []  # where each forearm goes from the bar its fist is on
+var _fists: Array[Transform3D] = []  # and where that hand is on it
 
 
 ## Which cab a vehicle's driver sits in: a key of CABS, or "" where he sits in
@@ -154,8 +151,8 @@ const OPEN: Array[String] = ["quadbike", "prowler", "qilin", "stomper"]
 
 ## The cab `v`'s driver sits in with his hands on the controls, its dials
 ## drawn by `hud`; null if he hasn't one. `look`: the character he wears on
-## the field, for his sleeves. `host` is a node in the tree to pose his arms under.
-static func make(v: Vehicle, instruments: PilotHud, look: SkinnedRifleman, host: Node) -> VehicleInterior:
+## the field, for his sleeves.
+static func make(v: Vehicle, instruments: PilotHud, look: SkinnedRifleman) -> VehicleInterior:
 	var key := cab_of(v)
 	if key == "" or not ResourceLoader.exists(PIECE % [key, "body.res"]):
 		return null
@@ -163,7 +160,7 @@ static func make(v: Vehicle, instruments: PilotHud, look: SkinnedRifleman, host:
 	it.name = "VehicleInterior"
 	it.cab = key
 	it.hud = instruments
-	it._build(look, host)
+	it._build(v.team, look)
 	return it
 
 
@@ -179,7 +176,7 @@ static func prepare(v: Vehicle) -> void:
 				ResourceLoader.load_threaded_request(PIECE % [piece, file])
 
 
-func _build(look: SkinnedRifleman, host: Node) -> void:
+func _build(team: int, look: SkinnedRifleman) -> void:
 	var spec: Dictionary = CABS[cab]
 	var shell := Node3D.new()
 	shell.position.y = float(spec["lift"])
@@ -200,7 +197,7 @@ func _build(look: SkinnedRifleman, host: Node) -> void:
 		# the lever at his left side that lifts her
 		var lever := Res.mi(shell, Res.cyl(0.016, 0.02, 0.34, 12), sheet[1], COLLECTIVE + Vector3(0.0, -0.06, 0.13), Vector3(-1.15, 0.0, 0.0))
 		lever.name = "Collective"
-	_arms(look, host)
+	_arms(team, look)
 	pose(0.0, 0.0, 0.0, 0.0)
 
 
@@ -312,24 +309,18 @@ func _draw_face(i: int) -> void:
 		hud.draw_panel(_faces[i], _faces[i].size, i)
 
 
-func _arms(look: SkinnedRifleman, host: Node) -> void:
-	var real: Dictionary = FirstPersonArms.baked(host)
-	if real.is_empty():
+func _arms(team: int, look: SkinnedRifleman) -> void:
+	if not FirstPersonArms.has():
 		return
-	for side: String in ["right_fist", "left_fist"]:
-		var arm := MeshInstance3D.new()
-		arm.name = side.to_pascal_case()
-		arm.mesh = real[side]
-		CommanderHands.dress(arm, real["arm_mats"], look)
-		arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fist := FirstPersonArms.hold("bar")
+	for one: FirstPersonArms.Hold in [fist, fist.mirrored()]:
+		var arm := FirstPersonArms.make("tactical" if team == 0 else "work", one != fist, look)
+		arm.take(one)
 		add_child(arm)
 		hands.append(arm)
-		# the end of his sleeve furthest from his fist
-		var end := FIST
-		for p in (real[side] as ArrayMesh).get_faces():
-			if p.distance_squared_to(FIST) > end.distance_squared_to(FIST):
-				end = p
-		_elbows.append(end)
+		_fists.append(one.at)
+		# the way his forearm leaves the grip
+		_elbows.append(one.at * (Basis(one.bones[0]) * Vector3(0.0, 0.0, 0.3)))
 
 
 ## The controls and his hands where these put them (each -1 to 1): the wheel
@@ -359,17 +350,16 @@ func pose(steer: float, push: float, slide: float, lift: float) -> void:
 			grips.append(Transform3D(Basis(Vector3.RIGHT, -1.15), head + up))
 	for i in hands.size():
 		var side := 1.0 if i == 0 else -1.0
-		hands[i].transform = _arm_at(grips[i], Vector3(side * 0.42, -0.62, 0.12), _elbows[i])
+		hands[i].transform = _arm_at(grips[i], Vector3(side * 0.42, -0.62, 0.12), _elbows[i]) * _fists[i]
 
 
-## Where an arm goes to close its fist on a grip, turned round it so that the
-## forearm runs back toward `elbow`; `sleeve` is the end of the forearm in the
-## arm's own frame.
+## Where the bar a fist is closed on goes to lie along a grip, turned round it so
+## that the forearm runs back toward `elbow`; `sleeve` is the end of the forearm
+## from the middle of the bar.
 static func _arm_at(grip: Transform3D, elbow: Vector3, sleeve: Vector3) -> Transform3D:
-	var from := _frame(GRIP_RUN, sleeve - FIST)
+	var from := _frame(Vector3.UP, sleeve)
 	var to := _frame(grip.basis.y, elbow - grip.origin)
-	var turn := to * from.transposed()
-	return Transform3D(turn, grip.origin - turn * FIST)
+	return Transform3D(to * from.transposed(), grip.origin)
 
 
 ## Axes with y along `run` and z leaning as near `lean` as that allows.

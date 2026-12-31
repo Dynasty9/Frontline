@@ -3591,7 +3591,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
   The dashboard's blank panels carry pictures the vehicle's own HUD draws twenty times a second
   (`PilotHud.draw_panel`, `panel_readings`): dials for what drives, a flight page and the radar's or the engine's page
   for what flies, so the glass keeps only her name, hull, weapons and heading. His own arms (`FirstPersonArms`, one
-  fist and its mirror image) hold the wheel, the tiller or the stick, which follow his controls. He sits on the
+  fist and its mirror image, closed on a bar) hold the wheel, the tiller or the stick, which follow his controls. He sits on the
   left in a road vehicle or a transport helicopter.
 - **What he feels.** The cab lies as the hull is drawn (`PilotView._hull_lie`: springs, flight or swell) and his head
   goes 0.6 of the way with it, so she's seen to squat, dive, lean and rock; a helicopter's cockpit dips half as far as
@@ -3761,9 +3761,12 @@ paratroopers', `paradrop.gd`).
   the view narrowing to 0.62 of the field), swung across him to sprint, rising and falling with his breath, and
   kicked by each round with a flash, on springs that let it run forward again past where it was. To reload he brings
   it up and rolls it over while his other hand takes the magazine out, fetches the next, drives it home and slaps the
-  bolt catch (`CommanderHands.CHANGE`). The hands are the infantry character's own (`FirstPersonArms`): posed once in its aiming idle,
-  skinned on the processor and cut down to the forearms, gloves and fingers, a still mesh in his uniform's
-  camouflage round a rifle modelled for this view alone (`ViewmodelRifle`, from `tools/weapons`): the M4, whose
+  bolt catch (`CommanderHands.CHANGE`). The hands are modelled for this view alone (`FirstPersonArms`, from
+  `tools/weapons`: `gloves.py`, `sleeves.py`): the Coalition's tactical gloves or the Rebels' leather ones, with bones in
+  every finger, and sleeves in his uniform's camouflage. How they close on each grip, handguard, foregrip and magazine
+  is worked out beforehand, finger by finger, against the rifle itself (`hold_rifle.py`, read from `holds.json`); his
+  first finger pulls the trigger and the other hand opens to let go of one thing and closes on the next. They hold
+  a rifle modelled for it too (`ViewmodelRifle`, from `tools/weapons`): the M4, whose
   holographic sight lights its ring and dot when aimed and whose bolt stays back on an empty magazine, or the
   rebels' AKM, aimed over its iron sights, whose bolt he draws himself after one (`CommanderHands.RACK`). Without the infantry pack (the
   browser build) the simple rifle and hands stand in, the M4's ACOG aiming as the scope's eyepiece at 0.27 of

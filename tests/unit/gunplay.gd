@@ -127,7 +127,7 @@ func test_a_quick_click_counts_and_goes_where_he_aimed() -> void:
 ## However the rifle jumps in a burst, his eye still looks through the sight's
 ## glass, where the lit dot is; and a case flies out of the side.
 func test_the_sight_stays_round_the_mark_as_the_rifle_kicks() -> void:
-	var h := CommanderHands.make(0, "rifle", null, self)
+	var h := CommanderHands.make(0, "rifle")
 	if not h.reflex:
 		h.free()
 		return  # (no infantry pack in this build: no reflex sight)
@@ -152,11 +152,15 @@ func test_the_rifles_works_move() -> void:
 	near(ViewmodelRifle.bolt_at(0.0, 0.075), 0.0, 0.001, "home as the round goes")
 	near(ViewmodelRifle.bolt_at(0.0225, 0.075), 1.0, 0.001, "all the way back")
 	near(ViewmodelRifle.bolt_at(0.07, 0.075), 0.0, 0.001, "and home before the next")
-	var h := CommanderHands.make(0, "rifle", null, self)
+	var h := CommanderHands.make(0, "rifle")
 	if h.bolt == null:
 		h.free()
 		return  # (no infantry pack in this build)
 	add_child(h)
+	var finger := h.trigger_arm.skeleton.find_bone("Index2")
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	var waiting := h.trigger_arm.skeleton.get_bone_pose_rotation(finger)
+	var around := h.support.skeleton.get_bone_pose_rotation(finger)
 	h.fired(1.0, 0.0)
 	h.pose(0.02, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 	check(h.bolt.position.z > 0.04, "the bolt thrown back (%.3f)" % h.bolt.position.z)
@@ -167,6 +171,9 @@ func test_the_rifles_works_move() -> void:
 	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 	near(h.bolt.position.z, ViewmodelRifle.BOLT_BACK, 0.001, "held back on an empty magazine")
 	check((h.trigger.transform * (ViewmodelRifle.M4_TRIGGER + Vector3.DOWN * 0.02)).z > ViewmodelRifle.M4_TRIGGER.z + 0.003, "the trigger pulled back")
+	near(h.trigger_arm.skeleton.get_bone_pose_rotation(finger).angle_to(waiting), FirstPersonArms.PULL[1], 0.01, "by his finger")
+	h.pose(0.1, 0.0, 0.0, 0.09, 0.0, 0.0, Vector2.ZERO)
+	check(h.support.skeleton.get_bone_pose_rotation(finger).angle_to(around) > 0.2, "his other hand opens to let go of the handguard")
 	h.pose(0.1, 0.0, 0.0, 0.5, 0.0, 0.0, Vector2.ZERO)
 	near(h.bolt.position.z, ViewmodelRifle.BOLT_BACK, 0.001, "still back as he changes it")
 	h.pose(0.1, 0.0, 0.0, 0.85, 0.0, 0.0, Vector2.ZERO)
@@ -178,7 +185,7 @@ func test_the_rifles_works_move() -> void:
 ## trigger hand draws it back and lets it fly. A magazine changed early needs
 ## none of that, and his hand is on the grip again at the end either way.
 func test_the_akms_bolt_is_drawn_by_hand() -> void:
-	var h := CommanderHands.make(1, "ak", null, self)
+	var h := CommanderHands.make(1, "ak")
 	if h.bolt == null:
 		h.free()
 		return  # (no infantry pack in this build)
@@ -202,7 +209,7 @@ func test_the_akms_bolt_is_drawn_by_hand() -> void:
 ## The rifle has weight: it's left behind as he sets off, sinks as he lands,
 ## hardly stirs at his eye, and comes back to rest where he holds it.
 func test_the_rifle_has_weight() -> void:
-	var h := CommanderHands.make(0, "rifle", null, self)
+	var h := CommanderHands.make(0, "rifle")
 	add_child(h)
 	var off := func(v: Vector3, aim: float) -> Vector3:
 		h._going = Vector3.INF
@@ -268,7 +275,7 @@ func test_the_cases_are_real_ones_out_of_the_port() -> void:
 		var size := ViewmodelCarbine.case(made[0]).get_aabb().size
 		near(size.y, made[1], 0.0002, "as long as the cartridge's own")
 		near(size.x, made[2], 0.0003, "and as thick")
-	var h := CommanderHands.make(0, "rifle", null, self)
+	var h := CommanderHands.make(0, "rifle")
 	if h.reflex:
 		add_child(h)
 		h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
