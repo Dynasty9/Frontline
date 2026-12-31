@@ -50,7 +50,7 @@ var lamp: SpotLight3D  # the torch on the rifle, if he has one
 var laser := false
 var rig: Node3D
 var gun: Node3D
-var flash: MeshInstance3D
+var flash: MuzzleBlast  # what comes out of it at each round, at the muzzle
 var light: OmniLight3D
 var trigger_arm: FirstPersonArms  # the arm on the grip (null on the simple rifle)
 var support: FirstPersonArms  # the arm on the handguard, that changes the magazine (null on the simple rifle)
@@ -84,30 +84,13 @@ var _kick_v := Vector3.ZERO
 var _rounds := 0
 var _breath := 0.0
 var _seated := false  # (this change of magazine) the new one has gone home
-var _flash_t := 0.0
 var lean := 0.0  # -1 .. 1, how he's stepping sideways (right is positive), as the view eases it
 ## The clear glass of his sight: where its middle is on the rifle, and its edge
 ## about that (`_outline`).
 var _glass_at := Vector3.ZERO
 var _glass_edge := PackedVector2Array()
 var _mag_up := 0.0
-## The burning gas at the muzzle as it looks from behind (on black, to be added
-## to what's there), and the smoke after it (white, as thick as its alpha).
-var _flames: Array[Texture2D] = []
-var _smokes: Array[Texture2D] = []
-const BRASS := 8
-const WISPS := 6
-const WISP_LIFE := 0.9
 var _port := ViewmodelRifle.AKM_PORT  # where the empty cases leave this rifle
-var _brass: Array[MeshInstance3D] = []
-var _brass_v: Array[Vector3] = []
-var _brass_t: Array[float] = []
-var _brass_i := 0
-var _wisps: Array[MeshInstance3D] = []
-var _wisp_t: Array[float] = []
-var _wisp_i := 0
-var _wisp_in := 0.0
-var _heat := 0.0  # how hot the barrel is from firing (0 to 1)
 var _sway := Vector2.ZERO  # the rifle lagging the turn of his head (rad)
 var lowered := 0.0  # 0 .. 1, the rifle dropped out of the way (`LOWERED`), as the view eases it
 var jab := 0.0  # 0 .. 1, how far into a stroke with the butt (`JAB`)
@@ -129,8 +112,6 @@ static func make(team: int, held: String, look: SkinnedRifleman = null, taken :=
 func _build(team: int, look: SkinnedRifleman, modelled: bool) -> void:
 	rig = Node3D.new()
 	rig.scale = Vector3.ONE * SCALE
-	_flames = [Pictures.of("res://assets/vfx/gun/flash_0.png"), Pictures.of("res://assets/vfx/gun/flash_1.png"), Pictures.of("res://assets/vfx/gun/flash_2.png")]
-	_smokes = [Pictures.of("res://assets/vfx/gun/smoke_0.png"), Pictures.of("res://assets/vfx/gun/smoke_1.png")]
 	add_child(rig)
 	gun = Node3D.new()
 	rig.add_child(gun)
@@ -160,22 +141,14 @@ func _build(team: int, look: SkinnedRifleman, modelled: bool) -> void:
 		_hand(Vector3(-0.012, -0.035, fore), Vector3(-0.2, -0.22, 0.02), sleeve, glove)
 	for m in rig.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# the muzzle flash: burning gas at the muzzle for a frame or two
-	flash = MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.3, 0.3)
-	flash.mesh = q
-	var fm := StandardMaterial3D.new()
-	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	fm.albedo_color = Color(1.5, 1.35, 1.15)  # (brighter than white: it's fire, seen against daylight)
-	fm.albedo_texture = _flames[0]
-	flash.material_override = fm
-	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flash.position = muzzle + Vector3(0.0, 0.0, -0.05)
-	flash.visible = false
+	# what comes out of it at each round: flame, smoke and the empty case
+	flash = MuzzleBlast.new()
+	flash.position = muzzle
+	flash.quiet = quiet
+	flash.flare = flare
+	flash.slots = 3.0 if weapon == "ak" else 5.0
 	gun.add_child(flash)
+	flash.build(rig, ViewmodelCarbine.CASE_762 if weapon == "ak" else ViewmodelCarbine.CASE_556)
 	light = OmniLight3D.new()
 	light.light_color = Color(1.0, 0.75, 0.45)
 	light.omni_range = 5.0
@@ -184,8 +157,6 @@ func _build(team: int, look: SkinnedRifleman, modelled: bool) -> void:
 	# (well ahead of the muzzle: right by it, it gilds the back of the sight and his cuff at every round)
 	light.position = Vector3(0.0, 0.05, -1.3)
 	add_child(light)
-	_make_brass(ViewmodelCarbine.CASE_762 if weapon == "ak" else ViewmodelCarbine.CASE_556)
-	_make_smoke()
 
 
 ## His own arms, their hands closed on the grip and the handguard.
@@ -357,97 +328,27 @@ func _limb(a: Vector3, b: Vector3, r_a: float, r_b: float, m: Material) -> void:
 	mi.basis = Basis(x, y, x.cross(y))
 
 
-## The empty cases his rifle throws out to the right, a few in the air at once.
-func _make_brass(outline: Array) -> void:
-	var case := ViewmodelCarbine.case(outline)
-	var m := ViewmodelCarbine.brass()
-	for i in BRASS:
-		var mi := MeshInstance3D.new()
-		mi.mesh = case
-		mi.material_override = m
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visible = false
-		rig.add_child(mi)
-		_brass.append(mi)
-		_brass_v.append(Vector3.ZERO)
-		_brass_t.append(0.0)
-
-
-## A thread of smoke off the muzzle after a burst: thin, and gone in a second,
-## so it never stands between him and what he's shooting at.
-func _make_smoke() -> void:
-	for i in WISPS:
-		var mi := MeshInstance3D.new()
-		var quad := QuadMesh.new()
-		quad.size = Vector2(0.12, 0.12)
-		mi.mesh = quad
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_texture = _smokes[i % _smokes.size()]
-		mi.material_override = m
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visible = false
-		rig.add_child(mi)
-		_wisps.append(mi)
-		_wisp_t.append(9.0)
-
-
-## The cases tumbling away and the smoke rising, this frame.
-func _loose(dt: float) -> void:
-	for i in BRASS:
-		if _brass_t[i] <= 0.0:
-			continue
-		_brass_t[i] -= dt
-		_brass[i].visible = _brass_t[i] > 0.0
-		_brass_v[i].y -= 9.8 * dt
-		_brass[i].position += _brass_v[i] * dt
-		_brass[i].rotate(Vector3(0.6, 0.3, 0.74).normalized(), (16.0 + i * 1.7) * dt)
-	_heat = maxf(0.0, _heat - dt * 0.7)
-	_wisp_in -= dt
-	if _heat > 0.35 and _flash_t < -0.05 and _wisp_in <= 0.0:
-		_wisp_in = 0.09
-		_wisp_i = (_wisp_i + 1) % WISPS
-		_wisp_t[_wisp_i] = 0.0
-		_wisps[_wisp_i].position = gun.transform * muzzle
-		_wisps[_wisp_i].rotation.z = _rounds * 2.1 + _wisp_i * 1.3
-	for i in WISPS:
-		if _wisp_t[i] > WISP_LIFE:
-			_wisps[i].visible = false
-			continue
-		_wisp_t[i] += dt
-		var u := _wisp_t[i] / WISP_LIFE
-		_wisps[i].visible = u < 1.0
-		_wisps[i].position += Vector3(sin(_breath * 3.0 + i) * 0.03, 0.16, -0.02) * dt
-		_wisps[i].scale = Vector3.ONE * (0.35 + u * 1.3)
-		(_wisps[i].material_override as StandardMaterial3D).albedo_color = Color(0.72, 0.72, 0.72, 0.2 * minf(u * 6.0, 1.0) * (1.0 - u))
-
-
 ## Stiff and nearly dead: the rifle snaps back and is home again before the
 ## next round, so a burst is a string of blows and not one long wobble.
 const KICK_SPRING := Vector3(1150.0, 820.0, 560.0)
 const KICK_DAMP := Vector3(44.0, 34.0, 27.0)
+const HIP_KICK := 1.7  # held only by his hands it jumps this much more than with his cheek and shoulder to it
 
 
 ## A round has gone: the kick, the flash, the empty case out of the side. Each
 ## goes a little differently, or a burst would look like a machine shaking.
-## `jump`: how hard this rifle kicks; `aim`: how far up to his eye it is (the
-## flash is smaller there: it mustn't hide what he's shooting at).
+## `jump`: how hard this rifle kicks; `aim`: how far up to his eye it is.
 func fired(jump := 1.0, aim := 0.0) -> void:
 	_rounds += 1
 	_since = 0.0
 	var off := sin(float(_rounds) * 2.4)
-	_kick_v += Vector3(1.5, 1.7 + 0.35 * sin(float(_rounds) * 4.1), off * 1.5) * jump
-	_flash_t = 0.035
-	_heat = minf(1.0, _heat + (0.16 if quiet else 0.09))
-	flash.rotation.z = fmod(flash.rotation.z + 1.3, TAU)
-	flash.scale = Vector3.ONE * (0.85 + 0.3 * absf(off)) * lerpf(1.0, 0.42, aim) * flare
-	(flash.material_override as StandardMaterial3D).albedo_texture = _flames[_rounds % _flames.size()]
-	_brass_i = (_brass_i + 1) % BRASS
-	var out := _brass[_brass_i]
-	out.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), _port)
-	_brass_v[_brass_i] = gun.transform.basis * Vector3(2.3 + 0.3 * off, 1.3 + 0.25 * cos(float(_rounds) * 1.9), -3.0)
-	_brass_t[_brass_i] = 0.55
+	_kick_v += Vector3(1.5, 1.7 + 0.35 * sin(float(_rounds) * 4.1), off * 1.5) * jump * lerpf(HIP_KICK, 1.0, aim)
+	flash.fired(aim, _eye(), gun.transform, _port)
+
+
+## His eye in the world: the rifle's frame at full size, for what leaves the rifle.
+func _eye() -> Transform3D:
+	return global_transform.orthonormalized() if is_inside_tree() else Transform3D.IDENTITY
 
 
 ## The rifle's weight in his arms: it lags as he sets off, carries on as he
@@ -553,12 +454,10 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	rot.z -= lean * 0.045 * (1.0 - aim * 0.75)
 	at.x -= lean * 0.008 * (1.0 - aim)
 	gun.transform = Transform3D(Basis.from_euler(rot), at)
-	var lit := _flash_t > 0.0  # (one frame of it at least, however slow the frames)
-	_flash_t -= dt
-	flash.visible = lit
 	_work(dt, reload, aim)
-	_loose(dt)
-	light.light_energy = lerpf(2.2, 0.25, aim) * (0.0 if quiet else flare) if lit else 0.0
+	flash.going = _eye().basis * _going if _going != Vector3.INF else Vector3.ZERO
+	flash.step(dt, _eye(), gun.transform)
+	light.light_energy = 0.0 if quiet else flash.brightness * lerpf(2.0, 0.4, aim)
 
 
 const ON_TRIGGER := 0.7  # how long after a round his finger stays there (s)

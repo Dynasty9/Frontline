@@ -141,7 +141,7 @@ func test_the_sight_stays_round_the_mark_as_the_rifle_kicks() -> void:
 		for p in h.glass():
 			seen.append(Vector2(p.x, p.y) / -p.z)
 		check(Geometry2D.is_point_in_polygon(Vector2.ZERO, seen), "frame %d: the dot is in the glass" % i)
-	check(h._brass[1].visible, "an empty case in the air")
+	check(h.flash.cases[1].visible, "an empty case in the air")
 	h.free()
 
 
@@ -284,11 +284,43 @@ func test_the_cases_are_real_ones_out_of_the_port() -> void:
 		add_child(h)
 		h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 		h.fired(1.0, 1.0)
-		var from: Vector3 = h.gun.transform.affine_inverse() * h._brass[1].position
+		var from: Vector3 = h.gun.transform.affine_inverse() * h.flash.cases[1].position
 		check(from.y > 0.12 and from.y < 0.155, "level with the bolt (%.3f)" % from.y)
 		check(from.z < -0.09, "ahead of the trigger (%.3f)" % from.z)
 		check(h.gun.has_node(^"Handle"), "with a charging handle across its back")
 	h.free()
+
+
+## Each round's flame is out again in a few frames; its smoke and its case stay
+## in the air where they were as he turns, and the case is soon out of his way.
+func test_what_comes_out_of_the_rifle_is_left_behind() -> void:
+	var h := CommanderHands.make(0, "rifle")
+	add_child(h)
+	h.pose(1.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	h.fired(1.0, 0.0)
+	h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	check(h.flash.star.visible and h.light.light_energy > 0.0, "the flame, and its light")
+	var case := h.flash.cases[1]
+	var before := case.position
+	h.rotation.y = 0.5
+	h.pose(0.0001, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	near(case.position.distance_to(before.rotated(Vector3.UP, -0.5)), 0.0, 0.01, "the case doesn't turn with his head")
+	h.rotation.y = 0.0
+	for i in 4:
+		h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	check(not h.flash.star.visible and h.light.light_energy == 0.0, "out again")
+	check(case.position.x > before.x + 0.15, "the case thrown clear to the right (%.2f)" % (case.position.x - before.x))
+	h.pose(1.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	check(not case.visible, "and gone")
+	h.free()
+
+
+## The word of a man put down is under the cross from the hip, and out of the
+## way of the sight with the rifle at his eye.
+func test_a_man_down_isnt_written_over_the_sight() -> void:
+	check(CommanderHud.down_at(900.0, 0.0, false, 1.0) > 0.0, "under the cross")
+	check(CommanderHud.down_at(900.0, 1.0, false, 1.0) < -130.0, "above an open sight")
+	check(CommanderHud.down_at(900.0, 1.0, true, 1.0) > 200.0, "below a scope's marks")
 
 
 ## What he picks in the barracks (Loadout): only what's in the lists counts,
