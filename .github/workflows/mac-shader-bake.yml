@@ -67,6 +67,15 @@ jobs:
           grep -qx 'config/custom_user_dir_name="Frontline Trial"' project.godot
           grep -qx 'application/bundle_identifier="io.github.dynasty9.frontline.trial"' export_presets.cfg
 
+      # (the textures are compressed again on every import, over an hour of it:
+      # kept from one run to the next, and only the changed ones done)
+      - name: Keep the imported textures
+        uses: actions/cache@v5
+        with:
+          path: .godot/imported
+          key: mac-imported-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**/*.import') }}
+          restore-keys: mac-imported-${{ env.GODOT_VERSION }}-
+
       - name: Import and compile every script
         run: |
           "$GODOT" --headless --path . --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
