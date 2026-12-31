@@ -464,7 +464,7 @@ void fragment() {
 	vec3 col = camo_style > 0 ? camo_print(vec3(at, 0.0), vec3(0.0, 0.0, 1.0), max(fw.x, fw.y)) : col_a;
 	vec3 surface = texture(surface_tex, UV).rgb;
 	// (it throws no shadow on itself, this near: its folds are dark in the sun too)
-	ALBEDO = col * texture(shade_tex, UV).rgb * 2.0 * mix(0.55, 1.0, surface.r);
+	ALBEDO = col * texture(shade_tex, UV).rgb * 2.3 * mix(0.55, 1.0, surface.r);
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	AO = surface.r;
 	ROUGHNESS = surface.g;
