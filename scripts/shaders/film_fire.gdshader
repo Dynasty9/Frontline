@@ -7,6 +7,7 @@ uniform sampler2D color_map : source_color, filter_linear_mipmap, repeat_disable
 uniform sampler2D shape_map : filter_linear_mipmap, repeat_disable; // (blue, alpha: movement to the next frame)
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float strength = 1.0;
+uniform float caught = 1.0; // how far it has taken hold: each sheet at its own moment
 uniform vec3 wind = vec3(0.6, 0.0, 0.25);
 varying flat float v_moment;
 varying flat float v_span;
@@ -18,7 +19,8 @@ varying flat float v_span;
 #endif
 
 void vertex() {
-	float span = INSTANCE_CUSTOM.x * mix(0.45, 1.0, strength);
+	float grown = smoothstep(0.0, 0.6, caught - 0.4 * fract(INSTANCE_CUSTOM.y * 7.31));
+	float span = INSTANCE_CUSTOM.x * mix(0.45, 1.0, strength) * max(grown, 0.001);
 	v_span = span;
 	v_moment = INSTANCE_CUSTOM.y + TIME * 24.0 * INSTANCE_CUSTOM.w;
 	vec3 right = INV_VIEW_MATRIX[0].xyz;
@@ -61,6 +63,10 @@ void fragment() {
 	// (its dark red tips are flame going out in its own soot)
 	vec3 color = film * vec3(1.05, 0.86, 0.55) * mix(0.9, 3.0, smoothstep(0.15, 0.85, film.g));
 	color.g *= mix(0.5, 1.0, smoothstep(0.15, 0.75, film.g));
+	// (never a pure red, which no burning fuel is: it showed as a row of
+	// paper flames. The tips go thin and orange instead)
+	color.g = max(color.g, color.r * 0.27);
+	alpha *= mix(0.35, 1.0, smoothstep(0.05, 0.4, film.g));
 	ALBEDO = color;
 	ALPHA = alpha * smoothstep(0.0, 0.08, strength);
 }

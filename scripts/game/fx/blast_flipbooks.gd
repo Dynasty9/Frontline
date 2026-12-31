@@ -22,6 +22,7 @@ class Blast:
 	var opacity := 1.0  # (for its shadow: SmokeShadow)
 	var heading := 0.0  # which way its top opens out and leans
 	var tint := Color.WHITE
+	var film := ""  # (FilmedBlasts: which of its films this plays)
 	var fuel := false
 	# Source-facing cover faces in metres relative to this burst. Each finite
 	# face clips only its own span and height, leaving gaps and wall ends open.
