@@ -98,6 +98,7 @@ var _was_throw := false
 var frag := HandGrenade.new()  # the grenade in his hand, as this computer reckons it
 var grenade_hands: GrenadeHands  # his hands on it (null in the browser's build)
 var _was_over := false
+var _raised := 0  # whose weapon has come up for the first time (his eid): once for each man
 var _frag_doubt := 0.0  # how long the host has said there's none (s)
 var strike := ButtStroke.new()  # a blow with what he's carrying, as this computer reckons it
 var _over := -1.0  # how long he's been going over a wall with a hand on it (s; -1: he isn't)
@@ -678,6 +679,12 @@ func _feel(dt: float) -> void:
 			hands.lowered = move_toward(hands.lowered, 1.0 if throwing else 0.0, dt * (8.0 if throwing else 4.0))
 			if throwing and hands.lowered >= 1.0 and grenade_hands != null:
 				hands.visible = false
+		if hands.visible and _raised != s.eid:
+			# his boots are on the ground: up it comes, and he makes it ready
+			_raised = s.eid
+			hands.lowered = 1.0
+			if hands.first != null:
+				hands.first.begin()
 		hands.strike = strike.t
 		hands.over = _over
 		hands.lean = lerpf(hands.lean, c.strafe * clampf(stride, 0.0, 1.0), 1.0 - exp(-dt * 9.0))

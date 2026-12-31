@@ -3771,7 +3771,9 @@ paratroopers', `paradrop.gd`).
   to fire, the right to aim (0.6 of the pace), Q to strike with the rifle's butt or the pistol (`ButtStroke`: one
   blow a press, on the move, landing 0.2 s after it on the nearest enemy within 2 m and in front of him,
   `CommanderBody.melee_mark`; his weapon is ready again at 0.62 s, and a reload he was at is begun again). Going
-  over a low wall he plants his free hand on it (`WallHand`, seen by him alone), R to reload (he reloads by himself when the magazine is empty), G
+  over a low wall he plants his free hand on it (`WallHand`, seen by him alone).
+  As he lands or steps out of the barracks his weapon comes up and he makes it ready, by the M4's charging
+  handle, the AKM's bolt or the shotgun's pump (`FirstRaise`, 1.25 s, dropped for anything else he's asked to do), R to reload (he reloads by himself when the magazine is empty), G
   to throw a fragmentation grenade the way he looks (`HandGrenade`, above). He walks at a soldier's pace
   over a soldier's ground: slowed by what slows them, stopped by walls and deep water, over low walls, through
   doors. He has 130 health against a rifleman's 100 and two grenades.

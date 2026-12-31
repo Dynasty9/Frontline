@@ -252,6 +252,9 @@ HOLDS = {
     # the grip again, his first finger straight along the receiver, off the trigger
     "m4 ready": dict(like="m4 grip", tips={"Index": (0.026, 0.112, -0.118), "Thumb": (-0.031, 0.086, -0.012)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
     "akm ready": dict(like="akm grip", tips={"Index": (0.028, 0.056, -0.080), "Thumb": (-0.032, 0.016, 0.006)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
+    # two fingers over the M4's charging handle from its left, hooked in front of its wing, his thumb behind it
+    "m4 charge": dict(side=LEFT, on=["m4/handle"], along=(-0.88, 0.42, -0.10), back=(0.26, 0.32, -0.91), at=(0.115, 0.180, 0.020), settle=False, keep=NAMES, through=(0.0235, 0.1590, -0.0165),
+        bend={"Index": (0.0, 0.45, 0.85, 0.45), "Middle": (0.0, 0.55, 0.95, 0.5), "Ring": (0.0, 0.9, 1.2, 0.7), "Pinky": (0.0, 1.0, 1.3, 0.7), "Thumb": (0.0, 0.15, 0.35, 0.3)}, elbow=(0.26, -0.110, 0.130)),
     # his first finger hooked round the front of the AKM's bolt handle, to draw it
     "akm bolt": dict(side=RIGHT, on=["akm/bolt", "akm/body"], along=(-0.95, 0.05, -0.05), back=(-0.05, 0.35, -0.93), at=(0.165, 0.062, -0.150), settle=False, keep=("Thumb", "Middle", "Ring", "Pinky"),
         tips={"Index": (0.024, 0.094, -0.142)},

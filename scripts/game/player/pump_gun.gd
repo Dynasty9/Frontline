@@ -45,6 +45,7 @@ var _count := 0  # shells since he began: no two go in alike
 var _last_u := 0.0
 var _clock := 0.0
 var _out := true  # the empty of the last shot has been thrown out
+var _racked := false  # (this stroke) it's only to make it ready
 var _home := true  # and the pump has gone home on the next
 var _gone_in := false  # (this step) the shell is in
 var _slammed := false
@@ -74,6 +75,14 @@ func busy() -> bool:
 func fired() -> void:
 	_out = false
 	_home = false
+
+
+## He works it with a shell in it already: back and home, and nothing thrown out.
+func rack() -> void:
+	_out = true
+	_home = false
+	_racked = true
+	hands.worked()
 
 
 ## How the gun is turned and moved for what he's doing with it, this frame.
@@ -130,6 +139,10 @@ func work(dt: float, since: float, empty: bool) -> void:
 
 func _pump(since: float, empty: bool) -> void:
 	var at := ViewmodelRifle.pump_at(since)
+	if _racked and at > 0.0:
+		_racked = false
+		sounded.emit("pump_back")
+		hands.jolt(Vector3(0.75, -0.55, 0.7))
 	if not _out and at > 0.0:
 		if back <= 0.0:
 			sounded.emit("pump_back")

@@ -47,6 +47,7 @@ var pump: PumpGun  # the shotgun's works, if that's what it is
 var change: RifleReload  # and how he changes a rifle's magazine (null on the simple rifle)
 var pistol: PistolWorks  # the same, if it's his pistol: its slide too
 var look_over: WeaponLook  # and a look at what he's carrying
+var first: FirstRaise  # and how it first comes up (null on the pistol)
 var reload_time := 2.0  # how long the change he's at takes him (s)
 var quiet := false  # a suppressor: no flame at the muzzle to speak of, more smoke
 var flare := 1.0  # how big its flash is (a brake's is bigger)
@@ -60,6 +61,7 @@ var trigger_arm: FirstPersonArms  # the arm on the grip (null on the simple rifl
 var support: FirstPersonArms  # the arm on the handguard, that changes the magazine (null on the simple rifle)
 var dressed := false  # his sleeves are his own uniform's, not just his side's
 var magazine: Node3D  # and the magazine it changes
+var handle: Node3D  # the M4's charging handle
 var bolt: Node3D  # the bolt behind the port and the trigger, on a rifle that has them to move
 var trigger: Node3D
 var trigger_at := ViewmodelRifle.M4_TRIGGER  # where it turns
@@ -284,11 +286,13 @@ func _real_carbine() -> void:
 	bolt = parts["bolt"]
 	trigger = parts["trigger"]
 	magazine = parts["magazine"]
+	handle = parts["handle"]
 	_port = ViewmodelRifle.M4_PORT
 	muzzle = ViewmodelRifle.M4_MUZZLE
 	_real_poses()
 	_fit("m4", ViewmodelRifle.M4_SIGHTS, ViewmodelRifle.M4_MUZZLES, ViewmodelRifle.M4_LAMP)
 	change = RifleReload.new(self, false)
+	first = FirstRaise.new(self)
 
 
 ## The AKM in the character's hands: its grip under the trigger hand, its lower
@@ -305,6 +309,7 @@ func _real_akm() -> void:
 	_real_poses()
 	_fit("akm", ViewmodelRifle.AKM_SIGHTS, ViewmodelRifle.AKM_MUZZLES, ViewmodelRifle.AKM_LAMP)
 	change = RifleReload.new(self, true)
+	first = FirstRaise.new(self)
 
 
 ## The pump shotgun: his other hand on the pump, a ring to look through.
@@ -323,6 +328,7 @@ func _real_shotgun() -> void:
 	hip_pose = [Vector3(0.145, -0.285, -0.32), Vector3(0.05, 0.17, -0.08)]
 	sprint_pose = [Vector3(0.2, -0.31, -0.36), Vector3(-0.22, 0.5, 0.3)]
 	pump = PumpGun.new(self, parts, Loadout.pick_id(weapon, kit, "magazine") == "slug")
+	first = FirstRaise.new(self)
 
 
 ## The pistol in both fists, out in front of him.
@@ -436,6 +442,11 @@ func throw_case() -> void:
 	flash.throw_case(eye(), gun.transform, _port, 0.62 if pump != null else 1.0)
 
 
+## Its works begin a turn with no round gone (PumpGun.rack).
+func worked() -> void:
+	_since = 0.0
+
+
 ## A knock to the rifle from his own hands: back, up and round (m/s, rad/s).
 func jolt(by: Vector3) -> void:
 	_kick_v += by
@@ -511,6 +522,12 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		var turned := change.turn(reload)
 		at += turned[0]
 		rot += turned[1]
+	if first != null:
+		if reload >= 0.0 or aim > 0.05 or sprint > 0.1 or strike >= 0.0 or over >= 0.0 or pulled:
+			first.stop()
+		var up := first.turn(dt)
+		at += up[0]
+		rot += up[1]
 	if look_over != null:
 		if reload >= 0.0 or aim > 0.05 or sprint > 0.1 or lowered > 0.05 or strike >= 0.0 or over >= 0.0 or pulled or (pump != null and pump.busy()):
 			look_over.stop()
@@ -562,6 +579,8 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		change.work(reload, reload_time)
 	if look_over != null and reload < 0.0:
 		look_over.work()
+	if first != null and reload < 0.0:
+		first.work()
 	if pistol != null and reload < 0.0 and look_over.much <= 0.0:
 		pistol.join(maxf(lowered, blow))  # (a blow with it is struck one-handed)
 	_work(dt, reload, aim)
@@ -589,6 +608,9 @@ func _work(dt: float, reload: float, aim: float) -> void:
 		if empty and stays_open and (change == null or change.bolt_waits()):
 			back = maxf(back, smoothstep(0.0, 0.02, _since))
 		bolt.position.z = maxf(back * ViewmodelRifle.BOLT_BACK, change.drawn * RifleReload.BOLT_DRAWN if change != null else 0.0)
+	if handle != null:
+		# (the bolt's own runs leave it where it is)
+		handle.position.z = change.drawn * RifleReload.BOLT_DRAWN
 	if trigger != null:
 		_pull = move_toward(_pull, 1.0 if pulled else 0.0, dt / 0.04)
 		var turn := Basis(Vector3.RIGHT, -_pull * ViewmodelRifle.TRIGGER_PULL)
