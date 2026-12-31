@@ -70,6 +70,7 @@ func _init(kind := 0, broad := 1.0) -> void:
 	name = "Smoke"
 	mesh = Res.box(Vector3.ONE)
 	material_override = material()
+	layers = Res.FIRE_LAYER
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sorting_use_aabb_center = false
 	visibility_range_end = 900.0

@@ -66,6 +66,7 @@ func _init(noise: Texture2D) -> void:
 		_say(StringName(map + "_map"), _film_map(map))
 	_say(&"noise_tex", noise)
 	_say(&"wind", Fires.WIND)
+	layers = Res.FIRE_LAYER
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visibility_range_end = 1400.0
 

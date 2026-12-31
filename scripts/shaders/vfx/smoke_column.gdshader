@@ -265,6 +265,16 @@ void fragment() {
 		before = d;
 		t += stride;
 	}
+	// (the misty air before it is as deep as the smoke's middle is far. Left to its
+	// box, whose far side it is drawn on, the fire's glow in that air broke off in
+	// a level line where one side of the box met the next)
+	float mist = length(eye.xz);
+	for (int i = 0; i < 3; i++) {
+		float h = clamp(eye.y + ray.y * mist, 0.0, top);
+		vec2 m = middle(h);
+		mist = max(dot(vec3(m.x, h, m.y) - eye, ray), 0.5);
+	}
+	LIGHT_VERTEX = normalize(VERTEX) * min(mist, solid);
 	vec4 found = vec4(color, 1.0 - through);
 	found += (0.5 - float(corner.x)) * DDX(found);
 	found += (0.5 - float(corner.y)) * DDY(found);

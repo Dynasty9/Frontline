@@ -223,6 +223,7 @@ void fragment() {
 	float texel = abs(v_film.z) * 512.0 / max(broad * 2.0, 0.01) / (VIEWPORT_SIZE.y * 0.5 * abs(PROJECTION_MATRIX[1][1]));
 	vec3 color = vec3(0.0);
 	float through = 1.0;
+	float where = 0.0; // how far off what is seen of it is
 	for (int i = 0; i < v_slices; i++) {
 		// (nearest first; the middle one alone where only one is drawn)
 		float n = float(i);
@@ -264,12 +265,15 @@ void fragment() {
 		flame.a *= smoothstep(hem - 0.02, hem + 0.05, high);
 		flame.a *= smoothstep(0.0, span * 0.1, solid - t);
 		color += flame.rgb * flame.a * through;
+		where += flame.a * through * t;
 		through *= 1.0 - flame.a;
 	}
 	float alpha = 1.0 - through;
 	if (alpha < 0.004) {
 		discard;
 	}
+	// (the misty air before it reaches to the flame, not to the far side of its box)
+	LIGHT_VERTEX = normalize(VERTEX) * where / alpha;
 	ALBEDO = color / alpha;
 	ALPHA = alpha * smoothstep(0.0, 0.08, strength);
 }

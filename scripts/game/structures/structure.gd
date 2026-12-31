@@ -2452,7 +2452,12 @@ func _window_fires_view() -> void:
 			var smoke: Node3D = wf.get_node(^"Smoke")
 			if smoke is SmokeColumn:
 				smoke.position = Vector3(0, gap.end.y - sill - 0.45, -0.06)
-				(smoke as SmokeColumn).out_of = Basis(Vector3.UP, st.yaw).z
+				var out := Basis(Vector3.UP, st.yaw).z
+				(smoke as SmokeColumn).out_of = out
+				# (where the wind blows in, it takes the smoke in with it: drawn
+				# outside, it went through the end of the roof and out of the tiles)
+				if out.dot(Fires.WIND) < -0.25:
+					(smoke as SmokeColumn).mesh = null
 			else:
 				smoke.position += Vector3(0, gap.end.y - sill - 0.35, 0.7)
 			_window_fires.append(wf)

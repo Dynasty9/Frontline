@@ -51,6 +51,7 @@ func _add_soot(gap: Rect2) -> void:
 	var foot := gap.end.y - 0.12
 	_soot.size = Vector3(gap.size.x * 2.1, 0.5, EAVES - foot)
 	_soot.position = Vector3(gap.get_center().x, (foot + EAVES) * 0.5, FACE + 0.1)
+	_soot.cull_mask &= ~Res.FIRE_LAYER
 	_soot.upper_fade = 0.0
 	_soot.lower_fade = 0.0
 	_soot.modulate.a = 0.0
