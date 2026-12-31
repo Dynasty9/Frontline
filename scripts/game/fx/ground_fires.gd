@@ -272,22 +272,30 @@ func prewarm(p: Vector3) -> Array[Node3D]:
 func _burn_disc(r: float, centre: Vector3) -> MeshInstance3D:
 	const RINGS := 7
 	const SEGS := 28
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# (each corner's height looked up once: up to six triangles share it)
+	var at := PackedVector3Array()
+	for ri in RINGS + 1:
+		for si in SEGS:
+			var a := float(si) * TAU / float(SEGS)
+			var d := r * float(ri) / float(RINGS)
+			var q := Vector3(cos(a) * d, 0.06, sin(a) * d)
+			if vfx.world:
+				q.y += vfx.world.ground_y(centre + Vector3(q.x, 0.0, q.z)) - centre.y
+			at.append(q)
+	var corners := PackedInt32Array()
 	for ri in RINGS:
 		for si in SEGS:
-			var quad_v: Array[Vector2] = []
-			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-				var a := float(si + c.x) * TAU / float(SEGS)
-				var d := r * float(ri + c.y) / float(RINGS)
-				quad_v.append(Vector2(cos(a), sin(a)) * d)
-			for q: Vector2 in quad_v:
-				var y := 0.0
-				if vfx.world:
-					y = vfx.world.ground_y(centre + Vector3(q.x, 0.0, q.y)) - centre.y
-				st.add_vertex(Vector3(q.x, y + 0.06, q.y))
+			var here := ri * SEGS + si
+			var next := ri * SEGS + (si + 1) % SEGS
+			corners.append_array([here, next, next + SEGS, here, next + SEGS, here + SEGS])
+	var shape: Array = []
+	shape.resize(Mesh.ARRAY_MAX)
+	shape[Mesh.ARRAY_VERTEX] = at
+	shape[Mesh.ARRAY_INDEX] = corners
+	var ground := ArrayMesh.new()
+	ground.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, shape)
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = ground
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _burn_shader == null:
 		_burn_shader = Shader.new()
