@@ -6545,3 +6545,28 @@ the mission's tests play. Left alone. The mission's p99 (7.8 to 9.5 ms) is
 higher than the other missions' (1 to 3 ms) but spread over vehicles,
 projectiles and soldiers every tick: the `cpu` lane's, not this one's.
 Rendered spikes were not measured: no reference PC was reachable from this run.
+
+### Update: the hitch guard's battle played long (main at b4a2ee9, 31 December 2026, midday)
+
+No code change. The `structures` tick named as the next one on 23 December
+("The nearest water, found without searching dry land") was looked for again.
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built with
+the installed cargo. `--aivai --map-size=2048 --seed=3 --perf-at=5
+--perf-duration=235 --perf-details`, `--fixed-fps 30` (about 2,400 s of
+battle, 71,600 ticks), alone on the machine, with temporary timers (not
+committed) round each structure's `sim` and round `Nav.take_paths`:
+
+| | worst tick | made of | ticks over 16.7 / 20 / 33 ms | p95 | p99 |
+| --- | --- | --- | --- | --- | --- |
+| run 1 | 29.4 ms at 2418.6 s | pathing 19.7 | 12 / 3 / 0 | 5.40 ms | 7.75 ms |
+| run 2 | (timers only) | pathing in every tick over 17 ms | | | |
+
+No structure's `sim` took over 4.7 ms in either run (a medic tent, an ammo
+cache and gun nests at 3 to 4.6 ms, once each), so the 27 to 32 ms structures
+tick of 23 December is gone. Every tick over 18 ms is pathing; the timers put
+4 to 13 ms of it in the wait for routes sent at the end of the tick before,
+which `--fixed-fps` overstates (28 December, above), and 2 to 8.6 ms in the
+"at once" round. The worst ticks without pathing are soldiers, 11 to 12 ms at
+2373 to 2418 s, in a fight. Nothing here is a stutter a player would see, so
+nothing was changed. Rendered spikes were not measured: no reference PC was
+reachable from this run.
