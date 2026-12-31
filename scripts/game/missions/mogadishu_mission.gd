@@ -328,7 +328,7 @@ func _strike(d: MissionDirector) -> void:
 	scene(d, [
 		{"on": v.eid, "air": true, "secs": 3.2, "up": 0.6, "fov": 44.0, "path": "0,0,0,30,5,2.3;3.2,0,0,22,1,2.6"},
 		# from down the street she falls into
-		{"at": MogadishuMap.CRASH, "secs": 5.8, "up": 7.0, "fov": 54.0, "path": "0,0,0,34,6,1.55;5.8,0,0,23,-3,1.42"},
+		{"at": MogadishuMap.CRASH, "secs": 5.8, "up": 7.0, "fov": 54.0, "path": "0,0,0,26.5,8,1.5;5.8,0,0,20.5,-3,1.42"},
 	])
 	d.after(from.distance_to(aim) / 60.0, func() -> void:
 		if not _live(v):
