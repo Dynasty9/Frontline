@@ -4,6 +4,7 @@ extends SceneTree
 ##
 ##   godot --headless --path . --script tools/weapons/pack_rifle.gd -- SOURCE_DIR NAME
 
+const LooseRounds := preload("res://tools/weapons/loose_rounds.gd")
 const TO := "res://assets/arms/first_person/%s/"
 
 
@@ -27,6 +28,8 @@ func _initialize() -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		mesh.resource_name = "%s %s" % [rifle, node.original_name]
 		var saved := ResourceSaver.save(mesh, folder + node.original_name + ".res", ResourceSaver.FLAG_COMPRESS)
+		if String(node.original_name).begins_with("mag") and rifle != "pistol":
+			LooseRounds.apart(mesh, folder + node.original_name)
 		var triangles := (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 		total += triangles
 		print("%s: %d triangles, %s, saved %d" % [node.original_name, triangles, mesh.get_aabb(), saved])

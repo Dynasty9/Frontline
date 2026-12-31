@@ -252,6 +252,7 @@ func work(reload: float, length: float) -> void:
 	let_go = 0.0
 	hands.trigger_arm.transform = hands.grip_at()
 	hands.magazine.transform = Transform3D.IDENTITY
+	_rounds_in(hands.magazine, not hands.empty)
 	if reload < 0.0:
 		old.visible = false
 		hands.support.take(hands.holds)
@@ -260,11 +261,20 @@ func work(reload: float, length: float) -> void:
 	var when := _magazine_when()
 	var his := reload > float(when[0]) and reload < float(when[1])
 	_both(reload, his)
+	_rounds_in(hands.magazine, not dry or his or reload >= float(when[1]))
+	_rounds_in(old, not dry)
 	# (while his hand is still down at the pouch the well stands open)
 	hands.magazine.visible = float(when[2]) < 0.0 or his or reload < float(when[2]) or reload >= float(when[1])
 	_falling(was, length)
 	if akm and dry:
 		_rack(reload)
+
+
+## Whether there are rounds to be seen at the lips of the magazine `box`.
+static func _rounds_in(box: Node3D, any: bool) -> void:
+	var rounds := box.get_node_or_null(^"Rounds") as Node3D
+	if rounds != null:
+		rounds.visible = any
 
 
 ## Which of the tables this change goes by.
