@@ -1013,6 +1013,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   and greener on the same damp ground. Hill shoulders pass through stony grass before bare rock, pale talus
   collects where the ground eases off below a crag, rock within ~150 m of the camera gains a finer pass of
   the same scan, and the mud that slows men down shows as dark rutted soil.
+- With grass on High, an eye near the ground (on foot, in a seat) has short turf, clover patches and dead stems
+  growing round it out to 12 m (`scripts/game/map/turf.gd`), placed in 4 m cells from the same maps as the meadow. Close
+  by, the meadow's own blades are drawn slimmer: from a commander's height they're broader than life so they show.
 - Cloud shadows are a few hundred metres across and drift with the wind over the ground, grass and bushes.
 - Steep rock faces carry rain-cut gullies from an offline erosion bake (an original texture layer). Its channels run
   down the texture's v axis, which the ground shader's side projections map to world up, so they run downhill and
