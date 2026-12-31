@@ -13,6 +13,7 @@ func _check_twin(mmi: MultiMeshInstance3D, what: String) -> void:
 	eq(mmi.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s casts nothing itself" % what)
 	eq(ShadowProxies.shadow_of(mmi), GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "%s remembers that it casts" % what)
 	eq(twin.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "%s: its twin is never seen" % what)
+	eq(twin.gi_mode, GeometryInstance3D.GI_MODE_DISABLED, "%s: the bounced light holds it once, not its twin too" % what)
 	eq(twin.multimesh, mmi.multimesh, "%s: its twin lies where it does" % what)
 	eq(twin.transform, Transform3D.IDENTITY, "%s: its twin stands where it does" % what)
 	check(twin.lod_bias < mmi.lod_bias, "%s: its shadow is drawn lighter" % what)
