@@ -4,6 +4,69 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.11.0: Fight the Battle of 73 Easting
+
+*31 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.11.0)
+
+### New
+
+#### Fight the Battle of 73 Easting
+
+Lead a cavalry troop of Abrams tanks and Bradleys through a sandstorm into the front of a Republican Guard brigade. It's the first of a new campaign of famous battles, on the Missions panel in the order they were fought.
+
+[Watch: Over the rise: a dug-in T-72 blows up as shells land around it, with oil wells burning along the horizon](https://web-production-5a4c1.up.railway.app/changelog/#v2.11.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.11.0/fight-the-battle-of-73-easting/crest.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- Follow the real battle of 26 February 1991: the outpost that gives up, the village that opens fire, the tanks hidden behind a rise, and the reserve waiting beyond it.
+- It opens like a film, then puts you at the controls of the lead tank with the whole troop following you. Climb out whenever you want to command from above.
+- Mortars, rockets and exploding ammunition lorries all the way in, and the sun goes down as you fight: the last stand is lit by burning tanks and star shells.
+- Burning oil wells tower over the battlefield all round the horizon. Drive up to the nearest and you'll find the blown wellhead in a lake of crude.
+- The desert has been fought over for weeks: a bombed convoy on the road, a cut pipeline, burst storage tanks, fallen power towers and tank tracks running back from every position.
+- Every minute counts. Reach the reserve quickly and its tanks are caught parked; stop to tidy up and they come at you in a line.
+- Command nine M1A1 Abrams and twelve M3A2 Bradleys against T-72M1 tanks, BMP-1 carriers and 23 mm guns, all newly modelled for the campaign.
+- Pick the new Sandstorm weather in any battle.
+- Tracks across a desert are sandy, no longer dark grey gravel.
+- Rocks, posts and wire no longer show as thin bright outlines through thick smoke and dust.
+
+</details>
+
+#### Turn the fog of war off from the console
+
+Type fog off in the console to see the whole map and every enemy on it, and fog on to bring the fog of war back. It changes only what you see: your men still spot and shoot at what they did before. In multiplayer the other players are told.
+
+### Improved
+
+#### Real rifles in your hands
+
+On foot, the M4 and the Rebels' AKM are now modelled part by part, with sights you can see the fight past. Bolts snap back with every shot, and an empty magazine changes how you reload.
+
+[Watch: Hip fire, aimed bursts to an empty magazine, a fresh one in, and back to the sight.](https://web-production-5a4c1.up.railway.app/changelog/#v2.11.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.11.0/a-real-m4-in-your-hands/firefight.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Every part is there.** The M4 has a railed fore-end in brown, open port with the bolt behind it, torch, folded iron sights,
+  selector and markings. The AKM has a riveted receiver, varnished birch and a ribbed steel magazine. Both are rubbed
+  bright where hands and slings wear them.
+- **A cleaner view when you aim.** Your eye sits closer to the sights, so the back of the rifle no longer fills the bottom of
+  the screen, and the AKM's front post stands clear in its notch.
+- **They work as you fire.** The bolt runs back and home with each round and the trigger moves under your finger. Run the
+  M4 dry and its bolt stays open until the next magazine is in. Run the AKM dry and you rack it by hand.
+- **Fixed on the way.** Reloading with rounds left no longer gives you more than a full magazine, and hidden men no longer
+  shine blue through the rifle in your own hands.
+
+</details>
+
+#### No hitch when a truck with a new canvas cover rolls in
+
+The first supply or troop truck to wear each way of lying its canvas cover could hold up a frame by 10 to 20 ms while the cover was shaped. The cover is now shaped a little a frame, like the rest of the truck.
+
+#### Smoother camera at Ultra and Cinematic
+
+Moving the camera over fields and woods at Ultra or Cinematic showed a slow frame every second or two, as the bounced light caught up with every blade of grass. The light now leaves the grass out, looks the same, and most of those slow frames are gone.
+
 ## v2.10.1: Burning wrecks and armour hits look filmed too
 
 *29 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.10.1)
