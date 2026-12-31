@@ -1641,7 +1641,7 @@ var _dims: Array = []  # (each eye's night share, filled by Vision.observers)
 func seen_in_dark(e: Entity) -> bool:
 	if e is Structure:
 		return true  # (a building doesn't creep about: its bulk shows against the sky)
-	if e is Soldier and world.time - (e as Soldier).last_shot_t < Defs.NIGHT_FLASH:
+	if e is Soldier and world.time - (e as Soldier).last_shot_t < Defs.NIGHT_FLASH and not (e as Soldier).wdef.has("quiet"):
 		return true
 	if e is Vehicle and ((e as Vehicle).is_air() or world.time - (e as Vehicle).last_fire_t < Defs.NIGHT_FLASH):
 		return true  # (and an aircraft is heard long before it's seen, and its sensors, not eyes, are what count)

@@ -154,6 +154,7 @@ static func clip_files() -> PackedStringArray:
 var _kit_only := false
 ## The steps of the model being made (begin, step), and what each leaves the next.
 var _job := {}
+var armour := "standard"  # what a player chose for his own man (Loadout.GEAR): set before he's built
 var _as_built := false  # drawn as built here, whatever he is (the character couldn't be had)
 
 
@@ -413,7 +414,7 @@ func _make_source() -> void:
 	skinned.camo_seed = Vector2(float(rng_seed % 101) * 0.37, float(rng_seed % 89) * 0.53)
 	skinned.side_key = Mats.man_key(_job.team)
 	if SoldierGear.ready():
-		skinned.worn = SoldierGear.outfit(_job.utype, _job.team, rng_seed)
+		skinned.worn = SoldierGear.outfit(_job.utype, _job.team, rng_seed, armour)
 	if not skinned.build_source(MocapCharacter.CLIPS):
 		_without_skin()
 

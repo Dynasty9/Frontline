@@ -509,6 +509,7 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		# (a vehicle with a player at its controls; a player's commander, in his hands)
 		prop_types.vehicle["pilot"] = 0
 		prop_types.soldier["ctl"] = 0
+		prop_types.soldier["kit"] = PackedInt32Array()
 		prop_types.structure["zc"] = Vector3.ZERO
 		prop_types.structure["zr"] = 0.0
 		# Empty prototypes omit these properties; destroyed vehicles emit them.
