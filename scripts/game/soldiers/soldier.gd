@@ -348,6 +348,10 @@ var view_lod: bool:
 const VIEW_GROW := 1.35
 const VIEW_GROW_NEAR := 25.0
 const VIEW_GROW_FAR := 75.0
+## How far a man reaches from his chest, drawn at his largest (m): out of the
+## picture by less, his legs or his rifle may still be in it. Counted out of
+## frame there, he lay at the picture's edge as the plain grey distant figure.
+const VIEW_REACH := 2.0
 var view_scale: float:
 	get:
 		return body.get_view_scale()
@@ -4267,8 +4271,8 @@ func _choose_view_lod(view_camera: Camera3D) -> void:
 		if distance > (80.0 if view_lod else 90.0):
 			view_lod = true
 		else:
-			var head := position + Vector3(0, 1.0, 0)
-			view_lod = not (army.in_frame(head) if shared else view_camera.is_position_in_frustum(head))
+			var chest := position + Vector3(0, 1.0, 0)
+			view_lod = not (army.in_frame(chest, VIEW_REACH) if shared else SoldierViewBatch.within(view_camera.get_frustum(), chest, VIEW_REACH))
 			# near and in frame: _pose_due needn't ask again
 			_view_framed = not view_lod
 			_view_dist = distance
@@ -4343,7 +4347,7 @@ func _pose_due(view_camera: Camera3D, station: Structure) -> bool:
 	var every := 1
 	# (in frame and how far, as _choose_view_lod found them this frame)
 	var cd := _view_dist if _view_framed else view_camera.global_position.distance_to(position)
-	if not _view_framed and not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0)):
+	if not _view_framed and not SoldierViewBatch.within(view_camera.get_frustum(), position + Vector3(0, 1.0, 0), VIEW_REACH):
 		every = 6
 	else:
 		every = 3 if cd > 90.0 else (2 if cd > 50.0 else 1)
