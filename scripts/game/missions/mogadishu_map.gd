@@ -1,105 +1,137 @@
 class_name MogadishuMap
 extends RefCounted
-## The middle of Mogadishu as it was on 3 October 1993 (MogadishuMission), laid
-## by hand on half a kilometre: Hawlwadig Road running north and south past the
-## hotel, the house the raid came for across the road from it, the market
-## behind that, and the streets a helicopter fell among to the north-east.
+## The middle of Mogadishu as it was on 3 October 1993 (MogadishuMission).
 ##
-## +x is east and -z is north. The real distances are about halved. The streets
-## are STREETS_NS and STREETS_EW, each with its own drift; everything else is
-## built along them, tightly, with alleys where two houses don't quite meet. The
-## houses near the way the raid went can be gone into and fought through
-## (MapGen._house); those further off are one solid block each (BuildingCoastTown).
-## Everything the mission needs to know the place of is a constant here.
+## The streets and the houses are where they really are (MogadishuPlan, made
+## from the map of the city), at four fifths of the size and turned a little so
+## that the grid runs square: Hawlwadig Road north and south past the Olympic
+## Hotel, the house the raid came for a block up from it, the Bakara market to
+## the west, the alley off Marehan Road where the first helicopter fell, and
+## National Street along the south, where the men were met at dawn.
+##
+## +x is east and -z is north, near enough. The houses near the way the raid
+## went can be gone into and fought through (MapGen._house); those further off
+## are one solid block each (BuildingCoastTown). Yard walls close the gaps
+## between them, so many an alley leads nowhere. Everything the mission needs to
+## know the place of is a constant here.
 
 const FLAT := 4.6  # the level of the ground (m): above the water table, where it would turn to silt
-const HAWLWADIG := -130.0
-const MAREHAN := 72.0
-const NATIONAL := -128.0
-## The streets that run north and south: [x, half its width], and those that
-## run east and west: [z, half its width].
-const STREETS_NS := [[-178.0, 4.0], [HAWLWADIG, 7.0], [-78.0, 4.2], [-30.0, 4.6], [22.0, 4.0], [MAREHAN, 5.4], [124.0, 4.4], [176.0, 4.0]]
-const STREETS_EW := [[-176.0, 3.8], [NATIONAL, 8.0], [-80.0, 4.4], [-40.0, 5.0], [0.0, 5.0], [38.0, 4.2], [76.0, 4.4], [114.0, 4.0], [150.0, 4.2], [196.0, 3.8]]
+const TO_CRASH := MogadishuPlan.TO_CRASH
+const RELIEF := MogadishuPlan.RELIEF
+const WAY_OUT := MogadishuPlan.WAY_OUT
 
-const TARGET := Vector3(-109, 0, 19)  # the house the men are meeting in
-const HOTEL := Vector3(-152.5, 0, 17)
-const MOSQUE := Vector3(-52, 0, 57)
-const MINARET := Vector3(-41, 0, 48)
-const CRASH := Vector3(50, 0, -40)  # where the Black Hawk comes down
-const MARKET := Vector3(-154, 0, 57)
-const GATE_X := 194.0  # its outer wall, across National Street
-const GATE_HALF := 5.5  # half the way in
-const STADIUM := Vector3(222, 0, -128)  # the way out: the Pakistani battalion's gate
-const MILITIA := Vector3(-222, 0, 222)  # where the militia's arms are handed out
+const TARGET := Vector3(-91, 0, -88.4)  # the house the men are meeting in
+const YARD := Vector3(-92.6, 0, -78)  # and its yard, behind a high wall
+const HOTEL := Vector3(-116.7, 0, -23.2)
+const MOSQUE := Vector3(-138.6, 0, 212)
+const MINARET := Vector3(-129.4, 0, 205.5)
+const CRASH := Vector3(90, 0, -152.2)  # where the Black Hawk comes down, in the alley off Marehan Road
+const SECOND := Vector3(-60, 0, 250)  # the other one, south of National Street
+const MARKET := Vector3(-209, 0, -51.5)
+const BASE := Vector3(236, 0, 226)  # where National Street leaves the map for the airfield
+const RENDEZVOUS := Vector3(-104, 0, 228)  # the foot of Hawlwadig Road, where the armour waits at dawn
+const MILITIA := Vector3(-216, 0, 207)  # where the militia's arms are handed out
 
-## The four corners of the target's block, where the ropes go down.
-const CORNERS := [Vector3(-126, 0, -2), Vector3(-80, 0, 0), Vector3(-80, 0, 38), Vector3(-127, 0, 40)]
-## The way from the target to the crash, on foot, and from there out.
-const TO_CRASH := [Vector3(-109, 0, 1), Vector3(-78, 0, 0), Vector3(-30, 0, 0), Vector3(-30, 0, -40), Vector3(22, 0, -40), CRASH]
-const WAY_OUT := [CRASH, Vector3(MAREHAN, 0, -40), Vector3(MAREHAN, 0, -80), Vector3(124, 0, -80), Vector3(124, 0, NATIONAL), Vector3(176, 0, NATIONAL), Vector3(208, 0, NATIONAL)]
+## Where the ropes go down: the corners of the target's block, but for Chalk
+## Four, put down a block too far north, on Hawlwadig Road.
+const CORNERS := [Vector3(-101.5, 0, -65), Vector3(-101, 0, -122.4), Vector3(-55.5, 0, -94.6), Vector3(-55.5, 0, -65)]
 ## What the militia drag across the streets once the shooting starts: [where, heading].
-const ROADBLOCKS := [[Vector3(-52, 0, 0.6), PI * 0.5], [Vector3(-30.4, 0, -21), 0.0], [Vector3(-2, 0, -40.5), PI * 0.5]]
+const ROADBLOCKS := [[Vector3(-30, 0, -94), PI * 0.5], [Vector3(39.1, 0, -112), 0.0], [Vector3(56, 0, -152.8), PI * 0.5]]
 ## Old tyres heaped at the side of a junction, for setting alight: when the
 ## raid begins, across the way to the wreck, and up the street from it at night.
 ## (Off the middle of the road: a truck driven through one catches fire.)
 const TYRES := {
-	"raid": [Vector3(-124.6, 0, 71), Vector3(-26.6, 0, 34), Vector3(-75, 0, -36.4)],
-	"junk": [Vector3(-48, 0, 3.6), Vector3(-26.8, 0, -25), Vector3(1, 0, -36.6)],
-	"night": [Vector3(29, 0, -43.4), Vector3(18.6, 0, -35.6)],
+	"raid": [Vector3(-113, 0, -67), Vector3(-53.4, 0, -62.8), Vector3(-19, 0, -91.4)],
+	"junk": [Vector3(-26, 0, -91.6), Vector3(41.4, 0, -108), Vector3(52, 0, -150.4)],
+	"night": [Vector3(107.4, 0, -150), Vector3(75, 0, -172)],
 }
 
 ## Buildings that stand where they do for the battle's sake: [where, size,
-## heading, paint, what it is].
+## heading, paint, what it is, storeys].
 const LANDMARKS := [
-	[HOTEL, Vector3(17.0, 0, 14.0), -PI * 0.5, 0, BuildingCoastTown.HOTEL, 5],
-	[MOSQUE, Vector3(15.0, 6.6, 13.0), 0.0, 8, BuildingCoastTown.MOSQUE, 0],
-	[MINARET, Vector3(3.2, 21.0, 3.2), 0.0, 8, BuildingCoastTown.MINARET, 0],
+	[HOTEL, Vector3(24.6, 0, 11.8), -PI * 0.5, 0, BuildingCoastTown.HOTEL, 5],
+	[MOSQUE, Vector3(11.0, 6.6, 12.0), 0.0, 8, BuildingCoastTown.MOSQUE, 0],
+	[MINARET, Vector3(3.0, 21.0, 3.0), 0.0, 8, BuildingCoastTown.MINARET, 0],
 ]
-## The houses round the target and the crash: [where, wide, deep, heading, storeys].
-const HOUSES := [
-	[TARGET, 12.0, 9.0, 0.0, 2],
-	[Vector3(-94, 0, 11), 8.5, 7.0, 0.03, 1], [Vector3(-117, 0, 31), 8.0, 6.5, PI * 0.5, 1],
-	[Vector3(-90, 0, 28), 9.0, 7.0, -PI * 0.5, 2],
-	# where the men who reached the wreck held out the night
-	[Vector3(38, 0, -51), 10.0, 7.5, PI, 1], [Vector3(51, 0, -52), 9.0, 7.5, PI + 0.03, 1], [Vector3(61.4, 0, -53), 7.5, 6.5, PI, 1],
-	[Vector3(44, 0, -28.5), 9.0, 7.0, 0.0, 1], [Vector3(57, 0, -28), 10.0, 7.5, -0.03, 2],
-]
+## The target: [where, wide, deep, heading, storeys]. Two houses in an L about a yard.
+const HOUSES := [[TARGET, 10.0, 8.4, PI, 2], [Vector3(-88.4, 0, -77.6), 7.6, 5.0, PI * 0.5, 1]]
 const WALL := 2.6  # how high a yard's wall is
+const SHANTIES := 232.0  # (z) south of National Street the houses give way to shacks
 
-## Cars on the streets that day: [where, heading, which].
-const CARS := [[Vector3(-136, 0, -22), 0.1, 1], [Vector3(-125, 0, 64), 3.0, 3], [Vector3(-60, 0, 3.4), 1.5, 0], [Vector3(-33, 0, 18), 0.05, 4],
-	[Vector3(-8, 0, -43.4), 1.66, 2], [Vector3(26, 0, -62), 0.2, 1], [Vector3(75, 0, -14), 3.2, 3], [Vector3(98, 0, -77.5), 1.5, 0], [Vector3(121, 0, -104), 0.0, 4],
-	[Vector3(150, 0, -133), 1.6, 2], [Vector3(-82, 0, 60), 3.1, 1], [Vector3(20, 0, 24), 0.1, 3]]
-## Knots of street stalls outside the market.
-const PITCHES := 46
+## Cars left at the side of the street that day, and knots of stalls outside the market.
+const CARS := 44
+const PITCHES := 80
 ## Lorries and cars that burnt long before today, never cleared: [what, where, heading].
-const HULKS := [["zamak", Vector3(94, 0, -133), 1.75], ["btr", Vector3(-20, 0, -123.5), 1.3], ["zamak", Vector3(-134, 0, 88), 0.3], ["technical", Vector3(27, 0, 60), 2.4]]
+const HULKS := [["zamak", Vector3(120, 0, -122.6), 1.75], ["btr", Vector3(12, 0, -36), 1.3], ["zamak", Vector3(-20, 0, 224), 1.3], ["technical", Vector3(94, 0, 40), 2.4], ["technical", Vector3(-54, 0, -20), 0.4]]
 
 
 # --- the streets ------------------------------------------------------------------------
 
-## Where a north-south street's middle is at `z`: no street here was ever
-## laid with a line.
-static func ns_x(i: int, z: float) -> float:
-	var straight: float = STREETS_NS[i][0]
-	var sway := 0.8 if i == 1 or i == 5 else 1.9
-	return straight + sway * sin(z * 0.021 + i * 1.7) * smoothstep(8.0, 40.0, absf(z + 40.0))
+const _CELL := 1.0  # (m) the grid the distance to a street is kept on
+const _REACH := 9.0  # (m) as far off as it's worked out
+static var _off := PackedFloat32Array()
 
 
-static func ew_z(i: int, x: float) -> float:
-	var straight: float = STREETS_EW[i][0]
-	var sway := 0.0 if i == 3 or i == 4 else 1.7
-	return straight + sway * sin(x * 0.019 + i * 2.3)
-
-
-## How far a place is from the edge of the nearest street (less than nothing: on it).
-static func off_street(p: Vector3) -> float:
-	var out := 1e9
-	for i: int in STREETS_NS.size():
-		out = minf(out, absf(p.x - ns_x(i, p.z)) - float(STREETS_NS[i][1]))
-	for i: int in STREETS_EW.size():
-		out = minf(out, absf(p.z - ew_z(i, p.x)) - float(STREETS_EW[i][1]))
+## Every street as a line of points, one at least every dozen metres.
+static func streets() -> Array:
+	var out := []
+	for i: int in MogadishuPlan.STREETS.size():
+		out.append(street(i))
 	return out
+
+
+static func street(i: int) -> PackedVector3Array:
+	var s: Array = MogadishuPlan.STREETS[i]
+	var pl := PackedVector3Array()
+	var last := Vector3.INF
+	for k: int in range(2, s.size(), 2):
+		var p := Vector3(s[k], 0, s[k + 1])
+		if last != Vector3.INF:
+			var n := maxi(1, ceili(last.distance_to(p) / 12.0))
+			for j: int in range(1, n):
+				pl.append(last.lerp(p, float(j) / n))
+		pl.append(p)
+		last = p
+	return pl
+
+
+static func half_of(i: int) -> float:
+	return MogadishuPlan.STREETS[i][1]
+
+
+## How far a place is from the edge of the nearest street (less than nothing: on
+## it). Worked out once, for every metre of the city, because it's asked for
+## tens of thousands of times while the place is laid.
+static func off_street(p: Vector3) -> float:
+	var n := int(MapDims.HALF * 2.0 / _CELL)
+	if _off.size() != n * n:
+		_survey(n)
+	var x := int((p.x + MapDims.HALF) / _CELL)
+	var z := int((p.z + MapDims.HALF) / _CELL)
+	if x < 0 or z < 0 or x >= n or z >= n:
+		return _REACH
+	return _off[z * n + x]
+
+
+static func _survey(n: int) -> void:
+	_off.resize(n * n)
+	_off.fill(_REACH)
+	for s: Array in MogadishuPlan.STREETS:
+		var half: float = s[1]
+		for k: int in range(2, s.size() - 2, 2):
+			var a := Vector2(s[k], s[k + 1])
+			var b := Vector2(s[k + 2], s[k + 3])
+			var ab := b - a
+			var len2 := maxf(ab.length_squared(), 0.0001)
+			var lo := (Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * (half + _REACH) + Vector2.ONE * MapDims.HALF) / _CELL
+			var hi := (Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * (half + _REACH) + Vector2.ONE * MapDims.HALF) / _CELL
+			for z: int in range(maxi(0, int(lo.y)), mini(n, int(hi.y) + 1)):
+				for x: int in range(maxi(0, int(lo.x)), mini(n, int(hi.x) + 1)):
+					var p := Vector2((x + 0.5) * _CELL, (z + 0.5) * _CELL) - Vector2.ONE * MapDims.HALF
+					var t := clampf((p - a).dot(ab) / len2, 0.0, 1.0)
+					var off := p.distance_to(a + ab * t) - half
+					if off < _off[z * n + x]:
+						_off[z * n + x] = off
 
 
 ## A building's nearest corner to a street.
@@ -111,33 +143,34 @@ static func _clears(c: Vector3, half: Vector2, yaw: float) -> float:
 	return out
 
 
-## Every street as a line of points across the map.
-static func streets() -> Array:
-	var out := []
-	var h := MapDims.HALF - 2.0
-	for i: int in STREETS_NS.size():
-		var pl := PackedVector3Array()
-		var z := -h
-		while z < h + 1.0:
-			pl.append(Vector3(ns_x(i, z), 0, z))
-			z += 12.0
-		out.append(pl)
-	for i: int in STREETS_EW.size():
-		var pl := PackedVector3Array()
-		var x := -h
-		while x < h + 1.0:
-			pl.append(Vector3(x, 0, ew_z(i, x)))
-			x += 12.0
-		out.append(pl)
+## How far a place is from a way through the city.
+static func off_way(p: Vector3, way: Array[Vector3]) -> float:
+	var out := 1e9
+	for i: int in way.size() - 1:
+		out = minf(out, Defs.flat(Geometry3D.get_closest_point_to_segment(p, way[i], way[i + 1]) - p).length())
 	return out
 
 
 ## How far a place is from the ground the battle is fought over on foot.
 static func off_route(p: Vector3) -> float:
-	var out := Defs.flat(p - TARGET).length() - 14.0
-	for way: Array in [TO_CRASH, WAY_OUT]:
-		for i: int in way.size() - 1:
-			out = minf(out, Defs.flat(Geometry3D.get_closest_point_to_segment(p, way[i], way[i + 1]) - p).length())
+	return minf(minf(Defs.flat(p - TARGET).length() - 14.0, Defs.flat(p - CRASH).length() - 22.0), off_way(p, TO_CRASH))
+
+
+## Places `gap` metres back from the edge of a street, one every `step` metres
+## down one side and then the other: [where, which way the street runs there,
+## which way is back from it, which side (-1 or 1)].
+static func _kerb(i: int, gap: float, step: float) -> Array:
+	var out := []
+	var pl := street(i)
+	for side: float in [-1.0, 1.0]:
+		for k: int in pl.size() - 1:
+			var way := (pl[k + 1] - pl[k]).normalized()
+			var across := way.cross(Vector3.UP) * side
+			var length := pl[k].distance_to(pl[k + 1])
+			var at := 0.0
+			while at < length:
+				out.append([pl[k] + way * at + across * (half_of(i) + gap), way, across, side])
+				at += step
 	return out
 
 
@@ -147,9 +180,9 @@ static func ground(mg: MapGen) -> void:
 	var w := mg.world
 	var r := w.rules
 	_shape(w)
-	r.depots = [mg._spawn("depot", STADIUM + Vector3(18, 0, 26), -PI * 0.5, 0), mg._spawn("depot", MILITIA + Vector3(-12, 0, 14), PI * 0.5, 1)]
-	var f0 := mg._spawn("fob", STADIUM + Vector3(12, 0, -14), -PI * 0.5, 0, {"sname": "The Stadium", "supply": 0.0})
-	var f1 := mg._spawn("fob", MILITIA + Vector3(12, 0, 6), PI * 0.5, 1, {"sname": "Arms Market", "supply": 0.0})
+	r.depots = [mg._spawn("depot", Vector3(243, 0, 240), 0.0, 0), mg._spawn("depot", MILITIA + Vector3(-14, 0, 1), 0.0, 1)]
+	var f0 := mg._spawn("fob", Vector3(221, 0, 240), 0.0, 0, {"sname": "Airfield Road", "supply": 0.0})
+	var f1 := mg._spawn("fob", MILITIA + Vector3(12, 0, 1), 0.0, 1, {"sname": "Arms Market", "supply": 0.0})
 	for f: Structure in [f0, f1]:
 		r.register_start_fob(f)
 	for st: Structure in [r.depots[0], r.depots[1], f0, f1]:
@@ -160,10 +193,9 @@ static func ground(mg: MapGen) -> void:
 	rng.seed = 1993
 	var decor := []
 	_landmarks(mg)
-	_gate(mg)
+	_houses(mg, rng)
 	_market(mg, decor, rng)
-	_traffic(mg)
-	_fronts(mg, rng)
+	_traffic(mg, rng)
 	_backs(mg, rng)
 	_walls(mg, rng)
 	_dress(mg, decor, rng)
@@ -192,19 +224,6 @@ static func _shape(w: World) -> void:
 	w.terrain.install_landform(samples, false)
 
 
-## The battalion's gate across National Street: the stadium's outer wall, earth
-## bastions and a tower either side of the way in, and the aid tents behind it
-## where the night ends.
-static func _gate(mg: MapGen) -> void:
-	for side: float in [-1.0, 1.0]:
-		for i: int in 7:
-			mg._spawn("tall_wall", Vector3(GATE_X, 0, NATIONAL + side * (GATE_HALF + 2.6 + i * 5.2)), PI * 0.5, -1, {"size": Vector3(5.2, WALL + 0.6, 0.45)})
-		for i: int in 2:
-			mg._try("hesco", TrenchNet.snap_pos(Vector3(GATE_X - 3.5 - i * 4.5, 0, NATIONAL + side * (GATE_HALF + 1.6))), 0.0, 0)
-		mg._try("watchtower", Vector3(GATE_X + 5.0, 0, NATIONAL + side * (GATE_HALF + 4.0)), -PI * 0.5, 0)
-		mg._try("medic_tent", Vector3(GATE_X + 17.0, 0, NATIONAL + side * 24.0), PI * 0.5, 0)
-
-
 static func _landmarks(mg: MapGen) -> void:
 	for l: Array in LANDMARKS:
 		var size: Vector3 = l[1]
@@ -213,170 +232,183 @@ static func _landmarks(mg: MapGen) -> void:
 		mg._spawn("block_house", l[0], float(l[2]), -1, {"size": size, "variant": int(l[3]) + BuildingCoastTown.STYLE * int(l[4])})
 	for h: Array in HOUSES:
 		_home(mg, h[0], float(h[1]), float(h[2]), float(h[3]), int(h[4]), 0.0)
+	# (the yard's wall, with its gate onto Hawlwadig Road)
+	for w: Array in [[Vector3(-96.2, 0, -82.4), PI * 0.5, 3.6], [Vector3(-96.2, 0, -75.4), PI * 0.5, 4.4], [Vector3(-93.8, 0, -73.4), 0.0, 5.0]]:
+		mg._spawn("tall_wall", w[0], float(w[1]), -1, {"size": Vector3(float(w[2]), WALL + 0.4, 0.45)})
 	mg.world.key_points.append({"pos": TARGET, "kind": "town"})
 
 
 ## A house that can be gone into.
 static func _home(mg: MapGen, c: Vector3, w: float, d: float, yaw: float, floors: int, ruin: float) -> bool:
-	return mg._house(c, w, d, yaw, 1.0, false, ruin, [], false, {"flat": true, "rendered": true, "storeys": floors})
+	return mg._house(c, w, d, yaw, 1.0, false, ruin, [], false, {"flat": true, "rendered": true, "terrace": true, "storeys": floors})
 
 
-## A solid one.
-static func _block(mg: MapGen, c: Vector3, size: Vector2, yaw: float, floors: int, rng: RandomNumberGenerator) -> bool:
+## A solid one (`blind`: which of its walls stand against a neighbour's).
+static func _block(mg: MapGen, c: Vector3, size: Vector2, yaw: float, floors: int, rng: RandomNumberGenerator, blind := 0) -> bool:
 	var kind := BuildingCoastTown.HOUSE
 	var tall := BuildingCoastTown.height(floors)
 	if floors < 1:
 		kind = BuildingCoastTown.SHACK
 		tall = rng.randf_range(2.5, 2.9)
-	return mg._try("block_house", c, yaw, -1, {"size": Vector3(size.x, tall, size.y), "variant": rng.randi() % BuildingCoastTown.PAINTS.size() + BuildingCoastTown.STYLE * kind}) != null
-
-
-## The houses along both sides of every street, shoulder to shoulder, with now
-## and then an alley between two of them. The streets the raid used first, so
-## they get the best of the ground.
-static func _fronts(mg: MapGen, rng: RandomNumberGenerator) -> void:
-	var rows := []
-	for i: int in STREETS_NS.size():
-		for side: float in [-1.0, 1.0]:
-			rows.append([true, i, side])
-	for i: int in STREETS_EW.size():
-		for side: float in [-1.0, 1.0]:
-			rows.append([false, i, side])
-	const FIRST := [[false, 4], [false, 3], [true, 3], [true, 5], [false, 1], [true, 1], [false, 2]]
-	rows.sort_custom(func(a: Array, b: Array) -> bool:
-		var ra := FIRST.find([a[0], a[1]])
-		var rb := FIRST.find([b[0], b[1]])
-		ra = 99 if ra < 0 else ra
-		rb = 99 if rb < 0 else rb
-		return ra < rb if ra != rb else rows_key(a) < rows_key(b))
-	var h := MapDims.HALF - 9.0
-	for row: Array in rows:
-		var ns: bool = row[0]
-		var i: int = row[1]
-		var side: float = row[2]
-		var at := -h
-		while at < h:
-			var wide := rng.randf_range(7.5, 12.0)
-			var deep := rng.randf_range(6.5, 8.6)
-			var hw: float = STREETS_NS[i][1] if ns else STREETS_EW[i][1]
-			var back := hw + 1.3 + deep * 0.5 + (rng.randf_range(0.3, 2.4) if rng.randf() < 0.35 else rng.randf() * 0.3)
-			var mid := at + wide * 0.5
-			var c: Vector3
-			var yaw: float
-			if ns:
-				c = Vector3(ns_x(i, mid) + side * back, 0, mid)
-				yaw = PI * 0.5 if side > 0.0 else -PI * 0.5
-			else:
-				c = Vector3(mid, 0, ew_z(i, mid) + side * back)
-				yaw = 0.0 if side > 0.0 else PI
-			yaw += rng.randf_range(-0.025, 0.025)
-			if _build(mg, c, Vector2(wide, deep), yaw, rng):
-				at += wide + (rng.randf_range(2.6, 5.0) if rng.randf() < 0.24 else rng.randf_range(1.3, 1.7))
-			else:
-				at += 1.7
-
-
-static func rows_key(row: Array) -> int:
-	return (0 if bool(row[0]) else 100) + int(row[1]) * 2 + (1 if float(row[2]) > 0.0 else 0)
-
-
-## A building of one sort or another, if there's room: one that can be entered
-## near the fighting, a solid one elsewhere.
-static func _build(mg: MapGen, c: Vector3, size: Vector2, yaw: float, rng: RandomNumberGenerator) -> bool:
-	if _clears(c, size * 0.5, yaw) < 0.7 or _reserved(c, size.length() * 0.5):
+	# (they stand wall to wall: only a real overlap counts)
+	if not mg._is_free(c, size * 0.5 - Vector2(0.1, 0.1), yaw, 0.0):
 		return false
-	var roll := rng.randf()
-	var floors := 1 if roll < 0.5 else (2 if roll < 0.9 else 3)
-	var off := off_route(c)
-	if off < 15.0 and rng.randf() < 0.72:
-		return _home(mg, c, size.x, size.y, yaw, mini(floors, 2), 0.1)
-	if rng.randf() < 0.07 and off > 12.0:
-		return false  # (a gap where one stood)
-	return _block(mg, c, size, yaw, floors, rng)
+	mg._spawn("block_house", c, yaw, -1, {"size": Vector3(size.x, tall, size.y), "variant": rng.randi() % BuildingCoastTown.PAINTS.size() + BuildingCoastTown.STYLE * kind + BuildingCoastTown.BLIND * blind})
+	return true
 
 
-## Ground kept open: the stadium's gate, the militia's yard, the market.
-static func _reserved(c: Vector3, r: float) -> bool:
-	return (c.x > 176.0 - r and absf(c.z - STADIUM.z) < 46.0 + r) or Defs.flat(c - MILITIA).length() < 26.0 + r \
-		or (absf(c.x - MARKET.x) < 19.0 + r * 0.6 and absf(c.z - MARKET.z) < 13.0 + r * 0.6)
-
-
-## What fills the middle of the blocks: more houses, shacks, sheds.
-static func _backs(mg: MapGen, rng: RandomNumberGenerator) -> void:
-	for i: int in 1500:
-		var p := Vector3(rng.randf_range(-246.0, 246.0), 0, rng.randf_range(-246.0, 246.0))
-		if off_street(p) < 6.0:
+## The houses of the plan, each on its own plot: one that can be gone into near
+## the fighting, a solid one elsewhere. Low, most of them: the tall blocks there
+## now came after the war.
+static func _houses(mg: MapGen, rng: RandomNumberGenerator) -> void:
+	var plan := MogadishuPlan.HOUSES
+	for i: int in range(0, plan.size(), 6):
+		var c := Vector3(plan[i], 0, plan[i + 1])
+		var size := Vector2(plan[i + 2], plan[i + 3])
+		var yaw := plan[i + 4]
+		var roll := rng.randf()
+		var floors := 1 if roll < 0.6 else (2 if roll < 0.93 else 3)
+		var off := off_route(c)
+		var small := minf(size.x, size.y) < 4.4
+		if small and rng.randf() < 0.55:
+			floors = 0
+		elif small:
+			floors = 1
+		if minf(size.x, size.y) > 8.8 and off > 3.0 and rng.randf() < 0.55:
+			_round_a_yard(mg, c, size, yaw, rng, int(plan[i + 5]))
 			continue
-		var yaw: float = (rng.randi() % 4) * PI * 0.5 + rng.randf_range(-0.05, 0.05)
-		if rng.randf() < 0.4:
-			var small := Vector2(rng.randf_range(2.6, 4.6), rng.randf_range(2.4, 3.8))
-			if _clears(p, small * 0.5, yaw) > 1.0 and not _reserved(p, 3.0):
-				_block(mg, p, small, yaw, 0, rng)
-		else:
-			var size := Vector2(rng.randf_range(6.0, 9.5), rng.randf_range(5.5, 7.5))
-			if _clears(p, size * 0.5, yaw) > 1.5 and not _reserved(p, 5.0):
-				_block(mg, p, size, yaw, 1 if rng.randf() < 0.75 else 2, rng)
+		if c.z > SHANTIES and rng.randf() < 0.75:
+			# a plot of shacks where one good house stands today
+			_yard_of_shacks(mg, c, size, yaw, rng)
+			continue
+		var enter := 0.8 if off < 12.0 else (0.22 if off_way(c, WAY_OUT) < 12.0 else 0.0)
+		if minf(size.x, size.y) >= 5.0 and rng.randf() < enter and _home(mg, c, size.x, size.y, yaw, clampi(floors, 1, 2), 0.08):
+			continue
+		_block(mg, c, size, yaw, floors, rng, int(plan[i + 5]))
 
 
-## Yard walls: where the front of a street has a gap in it, and across the
-## middles of the blocks.
+## One of today's big blocks as the plot was then: a low house along the street,
+## a wing down one side of the yard behind it, a wall round the rest, and
+## somebody's tree.
+static func _round_a_yard(mg: MapGen, c: Vector3, size: Vector2, yaw: float, rng: RandomNumberGenerator, blind: int) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var deep := rng.randf_range(4.8, 5.8)
+	var wing := rng.randf_range(3.6, 4.6)
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	var rest := size.y - deep
+	_block(mg, c + b * Vector3(0, 0, -size.y * 0.5 + deep * 0.5), Vector2(size.x, deep), yaw, 1 if rng.randf() < 0.75 else 2, rng, blind & 13)
+	_block(mg, c + b * Vector3(side * (size.x - wing) * 0.5, 0, deep * 0.5), Vector2(rest - 0.1, wing), yaw + side * PI * 0.5, 1, rng, 0)
+	var wall := func(at: Vector3, length: float, turn: float) -> void:
+		if length > 1.0:
+			mg._spawn("tall_wall", c + b * at, yaw + turn, -1, {"size": Vector3(length, WALL, 0.45)})
+	wall.call(Vector3(-side * wing * 0.5, 0, size.y * 0.5 - 0.25), size.x - wing - 0.4, 0.0)
+	# (a back gate, or a gap in the side wall, now and then: a way through for those who know it)
+	wall.call(Vector3(-side * (size.x * 0.5 - 0.25), 0, deep * 0.5 + 0.6), rest - (2.6 if rng.randf() < 0.4 else 1.3), PI * 0.5)
+
+
+static func _yard_of_shacks(mg: MapGen, c: Vector3, size: Vector2, yaw: float, rng: RandomNumberGenerator) -> void:
+	var nx := maxi(1, int(size.x / 4.6))
+	var nz := maxi(1, int(size.y / 4.2))
+	var b := Basis(Vector3.UP, yaw)
+	for i: int in nx:
+		for j: int in nz:
+			if rng.randf() < 0.18:
+				continue
+			var at := c + b * Vector3((i + 0.5) * size.x / nx - size.x * 0.5, 0, (j + 0.5) * size.y / nz - size.y * 0.5)
+			_block(mg, at, Vector2(rng.randf_range(2.8, 3.8), rng.randf_range(2.6, 3.4)), yaw + rng.randf_range(-0.15, 0.15), 0, rng)
+
+
+## Ground kept open: both sides' yards, the market, the house's own yard, and
+## the waste ground north of National Street where boys played football.
+static func _reserved(c: Vector3, r: float) -> bool:
+	for k: Array in [[Vector3(228, 0, 239), 24.0, 10.0], [MILITIA, 24.0, 11.0], [MARKET, 27.0, 11.0], [YARD, 5.0, 6.0], [Vector3(36, 0, 184), 20.0, 26.0]]:
+		if absf(c.x - (k[0] as Vector3).x) < float(k[1]) + r and absf(c.z - (k[0] as Vector3).z) < float(k[2]) + r:
+			return true
+	return false
+
+
+## What has grown up in the yards behind the houses: lean-tos, sheds, shacks.
+static func _backs(mg: MapGen, rng: RandomNumberGenerator) -> void:
+	for i: int in 1600:
+		var p := Vector3(rng.randf_range(-246.0, 246.0), 0, rng.randf_range(-246.0, 246.0))
+		if off_street(p) < 3.0 or rng.randf() > (1.0 if p.z > SHANTIES else 0.55):
+			continue
+		var yaw: float = (rng.randi() % 4) * PI * 0.5 + rng.randf_range(-0.06, 0.06)
+		var small := Vector2(rng.randf_range(2.6, 4.6), rng.randf_range(2.4, 3.8))
+		if _clears(p, small * 0.5, yaw) > 1.0 and not _reserved(p, 3.0) and mg._is_free(p, small * 0.5, yaw, 0.5):
+			_block(mg, p, small, yaw, 0, rng)
+
+
+## Yard walls: across the gaps between the houses all down both sides of every
+## street, but for an alley here and there; and across the yards behind, so that
+## most of those alleys come to a blind end.
 static func _walls(mg: MapGen, rng: RandomNumberGenerator) -> void:
-	var h := MapDims.HALF - 8.0
-	for k: int in (STREETS_NS.size() + STREETS_EW.size()) * 2:
-		var ns := k < STREETS_NS.size() * 2
-		var i := k / 2 if ns else k / 2 - STREETS_NS.size()
-		var side := 1.0 if k % 2 == 1 else -1.0
-		var back := (float(STREETS_NS[i][1]) if ns else float(STREETS_EW[i][1])) + 1.7
-		var at := -h
-		while at < h:
-			var length: float = [5.2, 3.6, 2.2][rng.randi() % 3]
-			var mid := at + length * 0.5
-			var p := Vector3(ns_x(i, mid) + side * back, 0, mid) if ns else Vector3(mid, 0, ew_z(i, mid) + side * back)
-			var turn := PI * 0.5 if ns else 0.0
-			at += 1.0
-			if _clears(p, Vector2(length * 0.5, 0.3), turn) < 0.9 or _reserved(p, 2.0) or not mg._is_free(p, Vector2(length * 0.5, 0.25), turn, 0.05):
+	for i: int in MogadishuPlan.STREETS.size():
+		var skip := 0
+		for spot: Array in _kerb(i, 0.9, 1.0):
+			if skip > 0:
+				skip -= 1
 				continue
-			at += length - 0.7
-			if rng.randf() < 0.2:
-				at += 2.6  # (an alley, or a yard's gate that has gone for scrap)
-				continue
-			if rng.randf() < 0.82:
-				mg._spawn("tall_wall", p, turn, -1, {"size": Vector3(length, WALL, 0.45)})
-			else:
-				mg._spawn("low_wall", p, turn, -1, {"size": Vector3(length, 1.0, 0.5), "variant": 0})
-	for i: int in 900:
+			var way: Vector3 = spot[1]
+			var turn := atan2(-way.z, way.x)
+			for length: float in [5.2, 3.6, 2.2, 1.4]:
+				var p: Vector3 = (spot[0] as Vector3) + way * length * 0.5
+				if _clears(p, Vector2(length * 0.5, 0.2), turn) < 0.1 or _reserved(p, 1.0) or not mg._is_free(p, Vector2(length * 0.5, 0.25), turn, 0.02):
+					continue
+				skip = int(length - 0.3)
+				if rng.randf() < 0.2:
+					skip += 1  # (an alley, or a yard's gate that has gone for scrap)
+				elif rng.randf() < 0.85:
+					mg._spawn("tall_wall", p, turn, -1, {"size": Vector3(length, WALL, 0.45)})
+				else:
+					mg._spawn("low_wall", p, turn, -1, {"size": Vector3(length, 1.0, 0.5), "variant": 0})
+				break
+	for i: int in 1500:
 		var p := Vector3(rng.randf_range(-244.0, 244.0), 0, rng.randf_range(-244.0, 244.0))
 		var off := off_street(p)
-		if off < 1.4 or off > 9.0 or _reserved(p, 2.0):
+		if off < 2.6 or _reserved(p, 2.0):
 			continue
 		var turn := PI * 0.5 if rng.randf() < 0.5 else 0.0
-		var length := rng.randf_range(3.0, 6.0)
-		if _clears(p, Vector2(length * 0.5, 0.3), turn) < 1.0:
+		var length := rng.randf_range(2.4, 5.6)
+		if _clears(p, Vector2(length * 0.5, 0.3), turn) < 1.2 or not mg._is_free(p, Vector2(length * 0.5, 0.25), turn, 0.05):
 			continue
-		if rng.randf() < 0.6:
-			mg._try("tall_wall", p, turn, -1, {"size": Vector3(length, WALL, 0.45)})
+		if rng.randf() < 0.75:
+			mg._spawn("tall_wall", p, turn, -1, {"size": Vector3(length, WALL, 0.45)})
 		else:
-			mg._try("low_wall", p, turn, -1, {"size": Vector3(length, 1.0, 0.5), "variant": 0 if rng.randf() < 0.6 else 2})
+			mg._spawn("low_wall", p, turn, -1, {"size": Vector3(length, 1.0, 0.5), "variant": 0 if rng.randf() < 0.6 else 2})
 
 
 static func _market(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void:
-	for row: int in 7:
-		for i: int in 10:
+	for row: int in 5:
+		for i: int in 14:
 			if rng.randf() < 0.14:
 				continue
-			var p := MARKET + Vector3(-16.0 + i * 3.6 + rng.randf_range(-0.5, 0.5), 0, -12.0 + row * 4.0 + (0.5 if row % 2 == 0 else -0.5) + rng.randf_range(-0.25, 0.25))
+			var p := MARKET + Vector3(-24.0 + i * 3.6 + rng.randf_range(-0.5, 0.5), 0, -8.0 + row * 4.0 + (0.5 if row % 2 == 0 else -0.5) + rng.randf_range(-0.25, 0.25))
 			if rng.randf() < 0.3:
 				_block(mg, p, Vector2(3.0, 2.4), PI if row % 2 == 0 else 0.0, 0, rng)
 			elif mg._is_free(p, Vector2(1.4, 1.0), 0.0, 0.2):
 				_put(mg, decor, "stall", p, (PI if row % 2 == 0 else 0.0) + rng.randf_range(-0.1, 0.1), rng.randi() % 4)
-	for i: int in 14:
-		var p := MARKET + Vector3(rng.randf_range(-16, 16), 0, rng.randf_range(-11, 11))
+	for i: int in 18:
+		var p := MARKET + Vector3(rng.randf_range(-25, 25), 0, rng.randf_range(-9, 9))
 		mg._try("crates", p, rng.randf() * TAU, -1, {"variant": i % 2})
 
 
-static func _traffic(mg: MapGen) -> void:
-	for c: Array in CARS:
-		mg._try("car", c[0], float(c[1]), -1, {"variant": int(c[2])})
+static func _traffic(mg: MapGen, rng: RandomNumberGenerator) -> void:
+	var parked := 0
+	for tries: int in 900:
+		if parked >= CARS:
+			break
+		var i := rng.randi() % MogadishuPlan.STREETS.size()
+		var pl := street(i)
+		var k := rng.randi() % (pl.size() - 1)
+		var way := (pl[k + 1] - pl[k]).normalized()
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var p := pl[k].lerp(pl[k + 1], rng.randf()) + way.cross(Vector3.UP) * side * (half_of(i) - 1.2)
+		# (nothing's left where the armour has to get by)
+		if minf(off_way(p, RELIEF), off_way(p, WAY_OUT)) < 5.0 or Defs.flat(p - CRASH).length() < 26.0:
+			continue
+		if mg._try("car", p, Defs.yaw_of(way * side) + rng.randf_range(-0.12, 0.12), -1, {"variant": rng.randi() % 5}) != null:
+			parked += 1
 	for h: Array in HULKS:
 		var v: Dictionary = Defs.VEHICLES[h[0]]
 		mg._try("wreck", h[1], float(h[2]), -1, {"vk": h[0], "size": v.get("size", Vector3(3.2, 2.2, 6.6)), "variant": 1, "wreck_finish": {"team": 1, "seed": int((h[1] as Vector3).x), "since": 0.0}})
@@ -390,7 +422,7 @@ static func _put(mg: MapGen, decor: Array, kind: String, p: Vector3, yaw: float,
 ## What lies about in the streets of a city that has had no government for two
 ## years: rubbish, carts, tyres, stones; palms and thorn behind the walls.
 static func _dress(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void:
-	const LITTER := ["coast_heap", "coast_heap", "front_rubbish", "front_rubbish", "front_planks", "front_sheet", "front_sacks", "front_boxes", "oil_tyres", "oil_drums", "coast_barrow"]
+	const LITTER := ["coast_heap", "coast_heap", "coast_rubble", "coast_rubble", "front_rubbish", "front_rubbish", "front_planks", "front_sheet", "front_sacks", "front_boxes", "oil_tyres", "oil_drums", "coast_barrow"]
 	for i: int in 9000:
 		var p := Vector3(rng.randf_range(-248.0, 248.0), 0, rng.randf_range(-248.0, 248.0))
 		var off := off_street(p)
@@ -403,10 +435,13 @@ static func _dress(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void
 		var ex: Variant = null
 		if kind == "coast_heap":
 			ex = rng.randf_range(0.6, 1.7)
+		elif kind == "coast_rubble":
+			ex = rng.randf_range(0.7, 1.5)
 		elif kind.begins_with("oil_"):
 			ex = 0.0
 		_put(mg, decor, kind, p, rng.randf() * TAU, ex)
 	_pitches(mg, decor, rng)
+	_overhead(mg, decor, rng)
 	for heaps: Array in TYRES.values():
 		for p: Vector3 in heaps:
 			_put(mg, decor, "coast_tyres", p, p.x)
@@ -434,25 +469,27 @@ static func _dress(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void
 
 
 ## The street trade that spills out of the market: a stall or three against a
-## wall with their boxes round them, left where they stood when the firing began.
+## wall with their boxes round them, left where they stood when the firing
+## began. Thickest in the west, where the market is.
 static func _pitches(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void:
 	var laid := 0
-	for i: int in 1400:
+	for tries: int in 2600:
 		if laid >= PITCHES:
 			return
-		var ns := rng.randf() < 0.5
-		var k := rng.randi() % (STREETS_NS.size() if ns else STREETS_EW.size())
-		var side := 1.0 if rng.randf() < 0.5 else -1.0
-		var back := (float(STREETS_NS[k][1]) if ns else float(STREETS_EW[k][1])) + 0.1
-		var at := rng.randf_range(-200.0, 180.0)
-		var yaw := (PI * 0.5 if side > 0.0 else -PI * 0.5) if ns else (0.0 if side > 0.0 else PI)
+		var i := rng.randi() % MogadishuPlan.STREETS.size()
+		var pl := street(i)
+		var k := rng.randi() % (pl.size() - 1)
+		var way := (pl[k + 1] - pl[k]).normalized()
+		var across := way.cross(Vector3.UP) * (1.0 if rng.randf() < 0.5 else -1.0)
+		var at := pl[k].lerp(pl[k + 1], rng.randf()) + across * (half_of(i) + 0.1)
+		if rng.randf() > (1.0 if at.x < -150.0 else (0.45 if at.x < 0.0 else 0.16)) or half_of(i) < 2.9 and off_way(at, RELIEF) < 6.0:
+			continue
 		var stood := 0
 		for n: int in 1 + rng.randi() % 3:
-			var along := at + n * 3.3
-			var p := Vector3(ns_x(k, along) + side * back, 0, along) if ns else Vector3(along, 0, ew_z(k, along) + side * back)
-			if _reserved(p, 2.0) or not mg._is_free(p, Vector2(1.5, 1.5), 0.0, 0.1):
+			var p := at + way * n * 3.3
+			if _reserved(p, 2.0) or absf(off_street(p) - 0.1) > 1.2 or not mg._is_free(p, Vector2(1.4, 1.1), Defs.yaw_of(across), 0.05):
 				continue
-			_put(mg, decor, "stall", p, yaw + rng.randf_range(-0.14, 0.14), rng.randi() % 4)
+			_put(mg, decor, "stall", p, Defs.yaw_of(-across) + rng.randf_range(-0.14, 0.14), rng.randi() % 4)
 			stood += 1
 			for b: int in 2 + rng.randi() % 3:
 				var q := p + Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
@@ -479,39 +516,48 @@ static func scar(w: World) -> void:
 	grass.request_rebuild(0.1)
 
 
-## The power line down Hawlwadig Road, Marehan Road and National Street: the
-## poles are still there, and about half the wire.
+## Wires slung from roof to roof across the narrower streets.
+static func _overhead(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void:
+	for i: int in MogadishuPlan.STREETS.size():
+		var half := half_of(i)
+		if half > 4.2:
+			continue
+		for spot: Array in _kerb(i, -half, 19.0):
+			var p: Vector3 = (spot[0] as Vector3) + (spot[1] as Vector3) * rng.randf_range(-6.0, 6.0)
+			# (never over the corners the men rope down to, nor across the wreck)
+			if float(spot[3]) > 0.0 or rng.randf() < 0.35 or Defs.flat(p - CRASH).length() < 24.0 or CORNERS.any(func(c: Vector3) -> bool: return Defs.flat(p - c).length() < 14.0):
+				continue
+			_put(mg, decor, "coast_wires", p, Defs.yaw_of(spot[1]), half * 2.0 + 1.4)
+
+
+## The power lines down the main roads and the streets the battle goes along:
+## the poles are still there, and about half the wire.
 static func _power(mg: MapGen, decor: Array) -> void:
-	for line: Array in [[true, 1, 1.0], [true, 5, -1.0], [false, 1, -1.0], [false, 4, 1.0]]:
-		var ns: bool = line[0]
-		var i: int = line[1]
-		var hw: float = STREETS_NS[i][1] if ns else STREETS_EW[i][1]
-		var yaw := 0.0 if ns else PI * 0.5
+	for i: int in MogadishuPlan.STREETS.size():
+		var main := String(MogadishuPlan.STREETS[i][0]) != ""
+		if not main and i % 4 != 1:
+			continue
 		var last := Vector3.INF
-		var at := -236.0
 		var n := 0
-		while at < 240.0:
-			var p := Vector3(ns_x(i, at) + float(line[2]) * (hw + 0.5), 0, at) if ns else Vector3(at, 0, ew_z(i, at) + float(line[2]) * (hw + 0.5))
-			if mg._is_free(p, Vector2(0.3, 0.3), 0.0, 0.1) and _clear_of_crossing(p, ns):
-				p.y = mg.world.terrain.landform.height(p)
-				var lamp: Variant = 1 if n % 5 == 2 else (null as Variant)
-				decor.append(["pole", p, yaw, lamp])
-				mg._place([Vector2(p.x, p.z), Vector2(0.3, 0.3), 0.0])
-				if last != Vector3.INF and last.distance_to(p) < 60.0 and n % 4 != 3:
-					decor.append(["wire", last, yaw, [p, yaw]])
-				last = p
-				n += 1
-			at += 27.0
-
-
-## A pole stands beside its own street, not in the middle of one it crosses.
-static func _clear_of_crossing(p: Vector3, ns: bool) -> bool:
-	var rows: Array = STREETS_EW if ns else STREETS_NS
-	for i: int in rows.size():
-		var d := absf(p.z - ew_z(i, p.x)) if ns else absf(p.x - ns_x(i, p.z))
-		if d < float(rows[i][1]) + 0.6:
-			return false
-	return true
+		var since := 99.0
+		for spot: Array in _kerb(i, 0.45, 3.0):
+			var p: Vector3 = spot[0]
+			if float(spot[3]) > 0.0:
+				break  # (one side of the street only)
+			since += 3.0
+			# (a pole stands beside its own street, not in the middle of one it crosses)
+			if since < 27.0 or off_street(p) < 0.0 or not mg._is_free(p, Vector2(0.2, 0.2), 0.0, 0.05):
+				continue
+			var yaw := Defs.yaw_of(spot[1])
+			p.y = mg.world.terrain.landform.height(p)
+			var lamp: Variant = 1 if main and n % 5 == 2 else (null as Variant)
+			decor.append(["pole", p, yaw, lamp])
+			mg._place([Vector2(p.x, p.z), Vector2(0.3, 0.3), 0.0])
+			if last != Vector3.INF and last.distance_to(p) < 60.0 and n % 4 != 3:
+				decor.append(["wire", last, yaw, [p, yaw]])
+			last = p
+			n += 1
+			since = 0.0
 
 
 ## The city going on past the edge of the map in every direction, thinning

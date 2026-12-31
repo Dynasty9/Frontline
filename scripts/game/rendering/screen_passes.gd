@@ -36,7 +36,8 @@ const NIGHT_VISION := {"night": 0.8, "rain_night": 0.85, "dusk": 0.18, "rain_dus
 
 
 ## How strongly the sun streams through what stands against it, by mood.
-const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.05, "sandstorm": 0.4, "sand_dusk": 0.7, "night": 0.3}
+const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.05, "sandstorm": 0.4, "sand_dusk": 0.7, "night": 0.3,
+	"coast_day": 1.0, "coast_gold": 1.4, "coast_dusk": 1.3, "coast_night": 0.35, "coast_dawn": 1.4}
 
 
 ## The lens and eye passes as photo mode or the player's settings have them.

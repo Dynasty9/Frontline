@@ -44,6 +44,12 @@ const MOOD := {
 	"snow": [4.0, 0.0008, 0.35, 0.3, 0.0],
 	"sandstorm": [4.0, 0.0008, 0.7, 0.7, 0.0008],
 	"sand_dusk": [4.0, 0.0008, 0.7, 0.7, 0.0008],
+	# (dust hanging as high as the roofs over streets nobody has swept or watered)
+	"coast_day": [6.0, 0.0012, 1.2, 0.6, 0.0010],
+	"coast_gold": [6.0, 0.0015, 2.4, 0.74, 0.0014],
+	"coast_dusk": [6.0, 0.0014, 2.4, 0.74, 0.0020],
+	"coast_night": [6.0, 0.0012, 0.5, 0.6, 0.0055],
+	"coast_dawn": [7.0, 0.0016, 2.4, 0.72, 0.0016],
 }
 ## How thick the bank of dust along a vehicle's route is, by mood. In a
 ## sandstorm the air is full already, and a bank as thick as on a clear day

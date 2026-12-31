@@ -3,15 +3,15 @@ extends MissionScript
 ## The Battle of Mogadishu, 3 and 4 October 1993: a raid that was meant to take
 ## half an hour. It follows what happened, in order: the ropes going down on
 ## four corners, the two men found in the house, the convoy that came to drive
-## everyone home, the Black Hawk hit by a rocket and lost in the streets to the
-## north-east, the fight through the roadblocks to reach it, the night spent in
+## everyone home, the Black Hawk hit by a rocket and lost in an alley five blocks
+## to the north-east, the fight through the roadblocks to reach it, the night spent in
 ## the houses round the wreck with the Little Birds firing over the roofs, the
-## column that fought its way in after midnight, and the way out on foot at
-## first light. About fifteen hours, told in about fifteen minutes.
+## column that fought its way in after midnight, and the run at first light back
+## down Hawlwadig Road to the armour waiting on National Street. About fifteen hours, told in about fifteen minutes.
 ##
 ## Nothing the player does saves the helicopter, as nothing did. What's left to
 ## them is everything after it: how the men get there, who holds which corner
-## through the night, and how many walk into the stadium.
+## through the night, and how many come out.
 ##
 ## The voices on the radio are posts, not people: nobody's words are put in
 ## the mouths of the men who were there. Nobody on these streets is there to be
@@ -56,13 +56,16 @@ var _drop: Vehicle  # and the one that brings water and ammunition after dark
 var _leaving := {}  # aircraft on their way off the map: eid -> where to
 var _pour_t := 0.0
 var _met := false
+var _drives := {}  # vehicles being led through the streets by hand: eid -> [the places still to pass, whether to fight on the way]
+var _drive_t := 0.0
+var _homeward: Array[int] = []  # the convoy, on its way out to the airfield
 var _way := 0  # (autopilot) how far along the road the men have got
 
 
 func setup(d: MissionDirector) -> void:
 	d.focus = MogadishuMap.TARGET + Vector3(0, 0, 14)
 	d.focus_yaw = Defs.yaw_of(NORTH)
-	ctx = {"target": MogadishuMap.TARGET, "crash": MogadishuMap.CRASH, "stadium": MogadishuMap.STADIUM}
+	ctx = {"target": MogadishuMap.TARGET, "crash": MogadishuMap.CRASH, "rendezvous": MogadishuMap.RENDEZVOUS}
 	_raiders(d)
 	_convoy(d)
 	_militia(d)
@@ -76,7 +79,7 @@ func setup(d: MissionDirector) -> void:
 func _skip_to(d: MissionDirector, part: String) -> void:
 	if part == "":
 		return
-	var at: Vector3 = {"crash": MogadishuMap.TARGET, "gate": MogadishuMap.STADIUM + Vector3(-58, 0, 0)}.get(part, MogadishuMap.CRASH)
+	var at: Vector3 = {"crash": MogadishuMap.TARGET, "gate": MogadishuMap.RENDEZVOUS + Vector3(0, 0, -70)}.get(part, MogadishuMap.CRASH)
 	for v: Vehicle in lifts + hawks:
 		for s: Soldier in v.passengers.duplicate():
 			s.riding = null
@@ -100,10 +103,10 @@ func _start_at(d: MissionDirector, part: String) -> void:
 		"dawn":
 			for i: int in COLUMN.size():
 				_next_in_column(d, i)
-				column[i].position = _walk(d, Vector3(MogadishuMap.MAREHAN, 0, -48.0 - i * 10.0))
+				column[i].position = _walk(d, _parked(i))
 			_joined(d)
 		"gate":
-			_light_from(d, "night", "dawn", 0.1)
+			_light_from(d, "coast_night", "coast_dawn", 0.1)
 			_walk_out(d)
 			d.after(6.0, func() -> void: _finish(d))
 
@@ -115,13 +118,13 @@ func _start_at(d: MissionDirector, part: String) -> void:
 func _raiders(d: MissionDirector) -> void:
 	var t := MogadishuMap.TARGET
 	for i: int in 2:
-		var v := _flown(d, "mh6j", Vector3(-44.0 + i * 15.0, 17.0 + i * 3.0, -226.0 + i * 13.0), t)
+		var v := _flown(d, "mh6j", Vector3(-60.0 + i * 15.0, 17.0 + i * 3.0, -242.0 + i * 13.0), t)
 		_aboard(d, v, "mech_team")
-		v.order_rope(t + Vector3(-5.0 + i * 13.0, 0, -18.0 + i * 1.5), t)
+		v.order_rope(Vector3(-98.0 + i * 16.0, 0, -94.4), t)
 		lifts.append(v)
 	for i: int in 4:
 		var c: Vector3 = MogadishuMap.CORNERS[i]
-		var v := _flown(d, "mh60l", Vector3(30.0 + i * 26.0, 25.0 + (i % 2) * 5.0, -232.0 + i * 19.0), c)
+		var v := _flown(d, "mh60l", Vector3(-20.0 + i * 24.0, 25.0 + (i % 2) * 5.0, -244.0 + i * 12.0), c)
 		_aboard(d, v, "para_section")
 		_aboard(d, v, "mg_team")
 		v.order_rope(c)
@@ -173,12 +176,11 @@ func _aboard(d: MissionDirector, v: Vehicle, kind: String) -> Squad:
 
 
 ## The drive home: gun trucks front and back, five-tonners in the middle,
-## waiting down Hawlwadig Road for the word.
+## waiting on Hawlwadig Road, just south of the hotel, for the word.
 func _convoy(d: MissionDirector) -> void:
 	var kinds := ["ranger_hmmwv", "ranger_hmmwv", "m923", "m923", "m923", "ranger_hmmwv", "ranger_hmmwv"]
 	for i: int in kinds.size():
-		var z := 150.0 + i * 11.5
-		var at := Vector3(MogadishuMap.ns_x(1, z) + (1.2 if i % 2 == 0 else -1.0), 0, z)
+		var at := _on_hawlwadig(20.0 + i * 11.5, i)
 		var v := d.vehicle(String(kinds[i]), _walk(d, at), Defs.yaw_of(NORTH), d.side, d.next_owner())
 		v.order_stop()
 		if kinds[i] == "m923":
@@ -187,15 +189,24 @@ func _convoy(d: MissionDirector) -> void:
 			humvees.append(v)
 
 
+## A place in a line of vehicles on Hawlwadig Road, `z` metres down it.
+func _on_hawlwadig(z: float, i: int) -> Vector3:
+	var way := MogadishuMap.WAY_OUT
+	for k: int in way.size() - 1:
+		if absf(way[k].x - way[k + 1].x) < 10.0 and z >= way[k].z and z <= way[k + 1].z:
+			return Vector3(lerpf(way[k].x, way[k + 1].x, (z - way[k].z) / (way[k + 1].z - way[k].z)) + (0.8 if i % 2 == 0 else -0.8), 0, z)
+	return Vector3(MogadishuMap.RENDEZVOUS.x, 0, z)
+
+
 ## The meeting's own guards, and the men who were already on the street with a
 ## rifle when the helicopters were heard.
 func _militia(d: MissionDirector) -> void:
 	var t := MogadishuMap.TARGET
 	_posted(d, "fighter_cell", t + Vector3(0, 0, 1), NORTH)
-	_posted(d, "rpg_team", t + Vector3(18, 0, 9), Vector3.RIGHT)
-	_posted(d, "fighter_cell", MogadishuMap.MARKET + Vector3(10, 0, 4), Vector3.RIGHT)
-	_posted(d, "pkm_team", Vector3(-78, 0, 62), NORTH)
-	_posted(d, "fighter_cell", Vector3(-30, 0, 8), Vector3.LEFT)
+	_posted(d, "rpg_team", Vector3(-55.0, 0, -80.0), Vector3.RIGHT)
+	_posted(d, "fighter_cell", Vector3(-148.0, 0, -65.0), Vector3.RIGHT)
+	_posted(d, "pkm_team", Vector3(-49.0, 0, -8.0), NORTH)
+	_posted(d, "fighter_cell", Vector3(8.0, 0, -94.0), Vector3.LEFT)
 
 
 ## Men off the street: no vests, and nobody's ever taught them to shoot.
@@ -224,8 +235,8 @@ func _objectives(d: MissionDirector) -> void:
 	d.add("night", "Hold the crash site through the night", "hold", {"pos": crash, "r": 38.0, "secs": NIGHT, "grace": 45.0, "mark": false, "fail_text": "The crash site has been overrun."})
 	d.add("relief", "Hold on until the relief column breaks through", "do", {"pos": crash, "mark": false, "want": "mogadishu:relief"})
 	d.add("free", "Cover the men cutting the pilot free", "hold", {"pos": crash, "r": 38.0, "secs": FREEING, "grace": 45.0, "mark": false, "fail_text": "The crash site has been overrun."})
-	d.add("out", "Walk out to the stadium, everyone together", "extract", {"pos": MogadishuMap.STADIUM + Vector3(-14, 0, 0), "r": 34.0, "frac": 0.7})
-	d.add("prisoners", "Get the prisoners' truck out to the stadium", "deliver", {"eids": [trucks[1].eid], "pos": MogadishuMap.STADIUM + Vector3(-14, 0, 0), "r": 36.0, "optional": true, "mark": false})
+	d.add("out", "Run for National Street, everyone together", "extract", {"pos": MogadishuMap.RENDEZVOUS, "r": 34.0, "frac": 0.7})
+	d.add("prisoners", "Get the prisoners' truck out to the airfield road", "deliver", {"eids": [trucks[1].eid], "pos": MogadishuMap.BASE, "r": 36.0, "optional": true, "mark": false})
 	d.add("birds", "Keep both Little Birds flying", "protect", {"eids": birds.map(func(v: Vehicle) -> int: return v.eid), "optional": true, "mark": false})
 
 
@@ -242,7 +253,7 @@ func _open(d: MissionDirector) -> void:
 	d.start("house", func() -> void: _found(d))
 	d.start("birds")
 	d.after(20.0, func() -> void:
-		d.radio("Chalk Four: We're down, but we're a block north of where we should be, and one man's hurt from the rope. Medic's with him.", MogadishuMap.CORNERS[1]))
+		d.radio("Chalk Four: We're down, but we're a block north of where we should be, and one man fell from the rope. He's hurt badly. He has to go out now.", MogadishuMap.CORNERS[1]))
 	d.after(27.0, func() -> void:
 		d.radio("Little Bird lead: Tyres burning at three, four junctions. That's them calling everybody in.", MogadishuMap.MARKET)
 		_tyres(d, MogadishuMap.TYRES["raid"]))
@@ -261,7 +272,7 @@ func _found(d: MissionDirector) -> void:
 	d.start("block", func() -> void: _loaded(d))
 	_roll_up(d)
 	d.after(9.0, func() -> void:
-		d.radio("Convoy: Coming up Hawlwadig now. We're taking fire from every side street we cross.", trucks[0].position if _live(trucks[0]) else MogadishuMap.TARGET))
+		d.radio("Convoy: Coming up past the hotel now. We're taking fire from every side street we cross.", trucks[0].position if _live(trucks[0]) else MogadishuMap.TARGET))
 	d.after(26.0, func() -> void:
 		for s: Variant in held:
 			if is_instance_valid(s) and not (s as Soldier).gone:
@@ -277,8 +288,7 @@ func _roll_up(d: MissionDirector) -> void:
 		var v: Variant = all[i]
 		if not _live(v):
 			continue
-		var z := -26.0 + i * 11.0
-		var to := _walk(d, Vector3(MogadishuMap.ns_x(1, z) + (0.8 if i % 2 == 0 else -0.8), 0, z))
+		var to := _walk(d, _on_hawlwadig(-88.0 + i * 11.0, i))
 		d.after(i * 1.3, func() -> void:
 			if _live(v):
 				(v as Vehicle).order_move(to, -1, Defs.yaw_of(NORTH)))
@@ -288,12 +298,12 @@ func _in_order() -> Array:
 	return humvees.slice(0, 2) + trucks + humvees.slice(2)
 
 
-## She comes off the circle for a look at the streets to the north-east: a
+## She comes off the circle for a look at the blocks to the north-east: a
 ## crowd's gathering there, and someone in it has been told to aim for the tail.
 func _over_the_streets(d: MissionDirector) -> void:
 	if not _live(_doomed):
 		return
-	d.radio("Black Hawk: Crowd building east of you, three, four blocks. Going round low for a look.", MogadishuMap.CRASH)
+	d.radio("Black Hawk: Crowd building north-east of you, four, five blocks. Going round low for a look.", MogadishuMap.CRASH)
 	ctx["low"] = true
 
 
@@ -343,14 +353,14 @@ func _falling(d: MissionDirector) -> void:
 ## On the ground. Two of the crew are alive; the rescue team is overhead in minutes.
 func _wrecked(d: MissionDirector) -> void:
 	var crash := MogadishuMap.CRASH
-	var sq := d.squad("mg_team", crash + Vector3(3, 0, 5))  # (not a "crew": those walk home for another aircraft)
-	sq.order_defend(crash + Vector3(2, 0, 4), Vector3.RIGHT)
-	_rescue = _flown(d, "mh60l", Vector3(236, 27, -60), crash)
+	var sq := d.squad("mg_team", crash + Vector3(9, 0, 0))  # (not a "crew": those walk home for another aircraft)
+	sq.order_defend(crash + Vector3(9, 0, 0), Vector3.RIGHT)
+	_rescue = _flown(d, "mh60l", Vector3(246, 27, -120), crash)
 	_aboard(d, _rescue, "para_section")
 	_aboard(d, _rescue, "mech_team")
-	_rescue.order_rope(crash + Vector3(-13, 0, -2))
+	_rescue.order_rope(crash + Vector3(-17, 0, 0))
 	d.after(6.0, func() -> void:
-		d.radio("Command bird: Rescue bird is inbound, but they'll be fifteen men in the middle of all that. Every chalk that can move: on foot, north-east, five blocks. Nobody gets left out there.", crash)
+		d.radio("Command bird: Rescue bird is inbound, but they'll be fifteen men in the middle of all that. Every chalk that can move: on foot, three blocks east and two north. Nobody gets left out there.", crash)
 		d.start("crew")
 		d.start("reach", func() -> void: _reached(d)))
 
@@ -359,16 +369,19 @@ func _loaded(d: MissionDirector) -> void:
 	stage = "move"
 	d.start("reach", func() -> void: _reached(d))
 	d.start("prisoners")
-	d.radio("Convoy: We're loaded and we're full. Taking the prisoners out by National Street. Two Humvees stay with you.", MogadishuMap.STADIUM)
+	d.radio("Convoy: We're loaded and we're full. Taking the prisoners out by National Street. Two Humvees stay with you.", MogadishuMap.RENDEZVOUS)
 	_barricades(d)
-	_light_from(d, "day", "golden", 90.0)
-	# up Hawlwadig, right on National and straight out to the stadium
+	_light_from(d, "coast_day", "coast_gold", 90.0)
+	# back down Hawlwadig, left on National and out to the airfield
 	var going := _in_order().slice(0, 5)
 	for i: int in going.size():
 		var v: Variant = going[i]
 		d.after(i * 2.0, func() -> void:
 			if _live(v):
-				(v as Vehicle).order_move(_walk(d, MogadishuMap.STADIUM + Vector3(-10.0 - i * 8.0, 0, -3.0 + (i % 2) * 7.0))))
+				var way := _onward(MogadishuMap.WAY_OUT, (v as Vehicle).position)
+				way.append(MogadishuMap.BASE + Vector3(4.0, 0, 4.0))
+				_by_way_of(v as Vehicle, way, false)
+				_homeward.append((v as Vehicle).eid))
 	d.after(24.0, func() -> void:
 		d.radio("Chalk Two: They've dragged everything they own across the road. Junk, cars, burning tyres. Go round or go over.", MogadishuMap.ROADBLOCKS[0][0]))
 	d.after(52.0, func() -> void: _second_down(d))
@@ -377,10 +390,11 @@ func _loaded(d: MissionDirector) -> void:
 			d.radio("Convoy: Every alley's got a rifle in it. We're losing tyres and we're losing men. Still rolling."))
 
 
-## The other one, a mile to the south, where nobody could reach it.
+## The other one, away to the south beyond National Street, where nobody could
+## reach it.
 func _second_down(d: MissionDirector) -> void:
-	var v := _flown(d, "mh60l", Vector3(24, 29, 214), Vector3(-40, 0, 150))
-	_leaving[v.eid] = Vector3(-90, 34, 236)
+	var v := _flown(d, "mh60l", Vector3(30, 29, 176), MogadishuMap.SECOND)
+	_leaving[v.eid] = MogadishuMap.SECOND + Vector3(-20, 34, 0)
 	d.after(3.2, func() -> void:
 		if _live(v):
 			_leaving.erase(v.eid)
@@ -388,7 +402,7 @@ func _second_down(d: MissionDirector) -> void:
 			v.hp = 0.0
 			v.knockout.destroyed())
 	d.after(4.5, func() -> void:
-		d.radio("Command bird: Second Black Hawk is down, a mile south of the first. We have nobody left to send. Get to the one you can reach.", Vector3(-20, 0, 190)))
+		d.radio("Command bird: Second Black Hawk is down, most of a mile south of the first. We have nobody left to send. Get to the one you can reach.", MogadishuMap.SECOND))
 
 
 ## The junk they pull across the way to the wreck, and the rifles behind it.
@@ -422,22 +436,22 @@ func _reached(d: MissionDirector) -> void:
 	stage = "night"
 	var crash := MogadishuMap.CRASH
 	d.radio("Rescue team: Glad to see you. The pilot's trapped in the wreck and we're not leaving him. Take the houses on both sides and get off the street.", crash)
-	_light_from(d, "golden", "dusk", 45.0 * _dusk)
-	d.after(46.0 * _dusk, func() -> void: _light_from(d, "dusk", "night", 40.0 * _dusk))
+	_light_from(d, "coast_gold", "coast_dusk", 45.0 * _dusk)
+	d.after(46.0 * _dusk, func() -> void: _light_from(d, "coast_dusk", "coast_night", 40.0 * _dusk))
 	d.after(104.0 * _dusk, func() -> void: _after_dark(d))
 	_support(d, ["illum"], 260.0)
 	d.start("night", func() -> void: _column_moves(d))
 	d.after(38.0, func() -> void:
-		d.radio("Command bird: Relief is putting a column together: Americans, Pakistani tanks, Malaysian carriers. It'll take hours. You're there for the night.", MogadishuMap.STADIUM))
+		d.radio("Command bird: Relief is putting a column together: Americans, Pakistani tanks, Malaysian carriers. It'll take hours. You're there for the night.", MogadishuMap.BASE))
 	d.after(64.0, func() -> void: _resupply_run(d))
 	d.after(96.0, func() -> void:
 		_new_birds(d)
 		d.radio("Little Bird lead: Back on station with full racks. Mark your own positions, then tell us which side of the street to clean.", crash))
 	d.after(130.0, func() -> void:
-		d.world.rules._launch("illum", d.side, crash + Vector3(0, 0, -50), Vector3.RIGHT)
-		d.radio("Chalk Three: They're bunching up north of us, all along the wall. Here they come.", crash + Vector3(0, 0, -50))
-		for x: float in [-26.0, 4.0, 30.0]:
-			_from(d, "fighter_cell", crash + Vector3(x, 0, -92), crash))
+		d.world.rules._launch("illum", d.side, crash + Vector3(-16, 0, -50), Vector3.RIGHT)
+		d.radio("Chalk Three: They're bunching up north of us, all down Marehan Road. Here they come.", crash + Vector3(-16, 0, -50))
+		for x: float in [-50.0, -17.5, 15.0]:
+			_from(d, "fighter_cell", crash + Vector3(x, 0, -65), crash))
 
 
 ## The film of the night: the gun runs that kept the crowd off, and the men
@@ -449,8 +463,8 @@ func _after_dark(d: MissionDirector) -> void:
 	_tyres(d, MogadishuMap.TYRES["night"])
 	_new_birds(d)
 	d.world.rules._launch("illum", d.side, crash + Vector3(6, 0, -34), Vector3.RIGHT)
-	for x: float in [-22.0, 18.0]:
-		_from(d, "fighter_cell", crash + Vector3(x, 0, -84), crash)
+	for x: float in [-17.5, 47.0]:
+		_from(d, "fighter_cell", crash + Vector3(x, 0, -66), crash)
 	var shots := []
 	for v: Variant in birds:
 		if _live(v) and shots.is_empty():
@@ -483,7 +497,7 @@ func _unharmed(d: MissionDirector, flying: Array[Vehicle], shots: Array) -> void
 
 ## One Black Hawk goes in, in the dark, with what they've run out of.
 func _resupply_run(d: MissionDirector) -> void:
-	_drop = _flown(d, "mh60l", Vector3(236, 30, -90), MogadishuMap.CRASH)
+	_drop = _flown(d, "mh60l", Vector3(246, 30, -120), MogadishuMap.CRASH)
 	_drop.flight_hold = _over(d, MogadishuMap.CRASH + Vector3(-14, 0, 4), 13.0)
 	d.radio("Black Hawk: One pass, right over you. Water, ammunition, plasma. Heads up.", MogadishuMap.CRASH)
 
@@ -512,28 +526,103 @@ func _new_birds(d: MissionDirector) -> void:
 
 func _column_moves(d: MissionDirector) -> void:
 	stage = "relief"
-	d.radio("Relief column: Rolling, rolling. Tanks in front, carriers behind, a hundred vehicles nose to tail. Put a light up when you hear us.", MogadishuMap.STADIUM)
+	d.radio("Relief column: Rolling, rolling. Tanks in front, carriers behind, a hundred vehicles nose to tail. Coming along National Street. Put a light up when you hear us.", MogadishuMap.BASE)
 	d.start("relief", func() -> void: _joined(d))
 	for i: int in COLUMN.size():
 		d.after(i * 4.2, func() -> void: _next_in_column(d, i))
 
 
 func _next_in_column(d: MissionDirector, i: int) -> void:
-	var v := d.vehicle(String(COLUMN[i]), _walk(d, MogadishuMap.STADIUM + Vector3(-14, 0, 2)), Defs.yaw_of(Vector3.LEFT), d.side, d.next_owner())
+	var v := d.vehicle(String(COLUMN[i]), _walk(d, MogadishuMap.BASE), Defs.yaw_of(Vector3.LEFT), d.side, d.next_owner())
 	if COLUMN[i] == "condor":
 		_aboard(d, v, "rifle_squad")
 	column.append(v)
-	# (down Marehan Road, the first of them to the corner by the wreck, the rest nose to tail behind)
-	var z := -45.0 - i * 10.0
-	v.order_assault(_walk(d, Vector3(MogadishuMap.ns_x(5, z) + (1.4 if i % 2 == 0 else -1.4), 0, z)))
+	_by_way_of(v, _up_to(MogadishuMap.RELIEF, _parked(i)), true)
+
+
+## Sends a vehicle through the streets by the way it really went. (Left to find
+## its own, every driver takes a different short cut.)
+func _by_way_of(v: Vehicle, way: Array[Vector3], fighting: bool) -> void:
+	_drives[v.eid] = [way, fighting]
+	_drive_t = 0.0
+
+
+## A way as far as a place on it, ending there.
+func _up_to(way: Array[Vector3], stop: Vector3) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for k: int in way.size() - 1:
+		out.append(way[k])
+		if Geometry3D.get_closest_point_to_segment(stop, way[k], way[k + 1]).distance_to(stop) < 1.0:
+			break
+	out.append(stop)
+	return out
+
+
+## The rest of a way for somebody already part of the way along it.
+func _onward(way: Array[Vector3], from: Vector3) -> Array[Vector3]:
+	var near := 1e9
+	var on := 0
+	for k: int in way.size() - 1:
+		var far := Defs.flat(Geometry3D.get_closest_point_to_segment(from, way[k], way[k + 1]) - from).length()
+		if far < near:
+			near = far
+			on = k
+	return way.slice(on + 1)
+
+
+func _off_to_base(d: MissionDirector, v: Variant) -> void:
+	if _live(v) and Defs.flat((v as Vehicle).position - MogadishuMap.BASE).length() < 60.0:
+		d.world.despawn(v)
+
+
+func _lead(d: MissionDirector) -> void:
+	if d.world.time < _drive_t:
+		return
+	_drive_t = d.world.time + 0.6
+	for id: int in _drives.keys():
+		var v := d.world.entity(id) as Vehicle
+		var way: Array[Vector3] = _drives[id][0]
+		if not _live(v) or way.is_empty():
+			_drives.erase(id)
+			continue
+		var next := way[0]
+		var told := "led%d" % id
+		if ctx.get(told, Vector3.INF) != next:
+			ctx[told] = next
+			if way.size() == 1 and id in _homeward:
+				# (off the map and on to the airfield: parked here they'd block the column's way in)
+				d.after(14.0, _off_to_base.bind(d, v))
+			if bool(_drives[id][1]):
+				v.order_assault(_walk(d, next))
+			else:
+				v.order_move(_walk(d, next))
+		if way.size() > 1 and Defs.flat(v.position - next).length() < 13.0:
+			way.remove_at(0)
+			_drive_t = 0.0
+		elif way.size() == 1 and Defs.flat(v.position - next).length() < 5.0:
+			_drives.erase(id)
+
+
+## Where the `i`th vehicle of the column pulls up: the first of them at the corner
+## of the alley, the rest nose to tail behind it down Marehan Road and back
+## along the way they came.
+func _parked(i: int) -> Vector3:
+	var way := MogadishuMap.RELIEF
+	var back := 6.0 + i * 10.5
+	for k: int in range(way.size() - 1, 0, -1):
+		var length := way[k].distance_to(way[k - 1])
+		if back <= length:
+			return way[k].move_toward(way[k - 1], back)
+		back -= length
+	return way[0]
 
 
 func _joined(d: MissionDirector) -> void:
 	stage = "free"
 	var crash := MogadishuMap.CRASH
-	d.radio("Relief column: Friendlies! Friendlies coming in from the east. Hold your fire. Which one of you needs a ride?", crash)
+	d.radio("Relief column: Friendlies! Friendlies coming up from the south. Hold your fire. Which one of you needs a ride?", crash)
 	d.start("free", func() -> void: _walk_out(d))
-	_light_from(d, "night", "dawn", 100.0)
+	_light_from(d, "coast_night", "coast_dawn", 100.0)
 	d.after(9.0, func() -> void:
 		d.radio("Rescue team: We're hitching a Humvee to the frame to pull it off him. We go when he goes, not before.", crash))
 
@@ -544,36 +633,38 @@ func _walk_out(d: MissionDirector) -> void:
 	d.radio("Rescue team: We have him. Everyone's accounted for. The hurt ride in the carriers. There's no room left for the rest of you.", MogadishuMap.CRASH)
 	d.start("out", func() -> void: _finish(d))
 	d.after(7.0, func() -> void:
-		d.radio("Chalk Two: Then we walk. Stay behind the armour, shoot down the side streets, and don't stop moving.", MogadishuMap.STADIUM))
+		d.radio("Chalk Two: Then we run. Back to Hawlwadig, then straight down it to National Street. Stay by the armour, shoot down the side streets, and don't stop moving.", MogadishuMap.RENDEZVOUS))
 	# the armour goes ahead at a walk
 	for i: int in column.size():
 		var v: Variant = column[i]
 		d.after(8.0 + i * 3.0, func() -> void:
 			if _live(v):
-				(v as Vehicle).order_move(_walk(d, MogadishuMap.STADIUM + Vector3(-6.0 - (i / 2) * 9.0, 0, -6.0 + (i % 2) * 11.0))))
+				var way := _onward(MogadishuMap.WAY_OUT, (v as Vehicle).position)
+				way[way.size() - 1] = MogadishuMap.RENDEZVOUS + Vector3(12.0 + (i / 2) * 10.0, 0, -4.0 + (i % 2) * 7.0)
+				_by_way_of(v as Vehicle, way, false))
 
 
 func _finish(d: MissionDirector) -> void:
 	stage = "over"
-	var gate := Vector3(MogadishuMap.GATE_X, 0, MogadishuMap.NATIONAL)
+	var end := MogadishuMap.RENDEZVOUS
 	var lost: Array = d.info().lost.duplicate()
 	var home := int(lost[1]) - int(lost[0])
-	# the last of them come up National Street into the sun, a carrier drawn up inside
-	# (standing: the dust of one rolling in with them hid them all)
+	# the last of them come down Hawlwadig Road out of the city, the sun just up on
+	# their left, a carrier drawn up on National Street with its doors open
 	var tail: Array[Squad] = []
 	for i: int in 3:
-		var sq := d.squad(["para_section", "rifle_squad", "para_section"][i], gate + Vector3(-24.0 - i * 8.0, 0, -2.5 + i * 2.5))
-		sq.order_move(_walk(d, MogadishuMap.STADIUM + Vector3(4.0 - i * 6.0, 0, -4.0 + i * 4.0)), Vector3.RIGHT)
+		var sq := d.squad(["para_section", "rifle_squad", "para_section"][i], _walk(d, _on_hawlwadig(end.z - 34.0 - i * 8.0, i)))
+		sq.order_move(_walk(d, end + Vector3(6.0 - i * 3.0, 0, -i * 5.0)), Vector3.BACK)
 		tail.append(sq)
-	var walker := tail[1].members[0].eid
-	d.vehicle("condor", _walk(d, gate + Vector3(10, 0, 8)), Defs.yaw_of(Vector3.LEFT), d.side, d.ai_owner(d.side))
+	var runner := tail[1].members[0].eid
+	d.vehicle("condor", _walk(d, end + Vector3(9, 0, 3)), Defs.yaw_of(Vector3.LEFT), d.side, d.ai_owner(d.side))
 	# (time for them to be on their way, and seen as they are, before the camera's on them)
 	d.after(3.5, func() -> void:
 		scene(d, [
-			{"on": walker, "secs": 5.4, "up": 1.5, "fov": 40.0, "path": "0,0,0,7,1,-1.2;5.4,1,0,10,2,-1.5"},
-			{"at": gate, "secs": 6.4, "up": 3.0, "fov": 46.0, "path": "0,-4,0,36,-7,-1.35;6.4,4,0,29,-5,-1.65"},
+			{"on": runner, "secs": 5.4, "up": 1.5, "fov": 40.0, "path": "0,0,0,7,1,-2.77;5.4,0,1,10,2,-3.07"},
+			{"at": end + Vector3(0, 0, -8), "secs": 6.4, "up": 3.0, "fov": 46.0, "path": "0,0,-4,30,-7,-2.92;6.4,0,4,24,-5,-3.22"},
 		])
-		d.radio("Command bird: Last man is through the gate. It's half past six in the morning.", gate))
+		d.radio("Command bird: Last man is on National Street. Mount up. They'll have you at the stadium by half past six.", end))
 	d.after(15.5, func() -> void:
 		d.win("They're out. %d of the %d men you had in the city came home. In the real battle about a hundred were cut off round the wreck all night, and nobody would leave until the last body could be carried out. 18 Americans and one Malaysian soldier were killed and 73 Americans wounded. Several hundred Somalis died, many of them people who only lived there." % [home, int(lost[1])]))
 
@@ -636,15 +727,13 @@ func _pressed(d: MissionDirector) -> Vector3:
 	return (men[d.world.rng.randi() % men.size()] as Soldier).position
 
 
-## A street corner 60 to 115 m from there with none of ours near enough to see it.
+## A place on a street 60 to 115 m from there with none of ours near enough to see it.
 func _side_street(d: MissionDirector, on: Vector3) -> Vector3:
 	var ok: Array[Vector3] = []
-	for i: int in MogadishuMap.STREETS_NS.size():
-		for k: int in MogadishuMap.STREETS_EW.size():
-			var z: float = MogadishuMap.STREETS_EW[k][0]
-			var p := Vector3(MogadishuMap.ns_x(i, z), 0, z)
+	for i: int in MogadishuPlan.STREETS.size():
+		for p: Vector3 in MogadishuMap.street(i):
 			var far := Defs.flat(p - on).length()
-			if far > 60.0 and far < 115.0 and Defs.flat(p - MogadishuMap.STADIUM).length() > 60.0 and d.ours_in(p, 46.0) == 0:
+			if far > 60.0 and far < 115.0 and Defs.flat(p - MogadishuMap.RENDEZVOUS).length() > 45.0 and Defs.flat(p - MogadishuMap.BASE).length() > 60.0 and d.ours_in(p, 46.0) == 0:
 				ok.append(p)
 	return ok[d.world.rng.randi() % ok.size()] if not ok.is_empty() else Vector3.INF
 
@@ -667,6 +756,7 @@ func tick(d: MissionDirector) -> void:
 	if _active(d, "reach") and _raiders_at_the_wreck() >= REACHED:
 		d.note("mogadishu:reached")
 	_fly(d)
+	_lead(d)
 	if _hit and _fell_from != Vector3.INF and _down_at == Vector3.INF:
 		_falling(d)
 	if stage == "relief" and not _met:
@@ -754,7 +844,7 @@ func _any(vs: Array[Vehicle]) -> bool:
 # --- nobody in command ---------------------------------------------------------------------
 
 ## The men go as they went: hold the corners, then house to house to the wreck,
-## the houses round it all night, and out along Marehan Road.
+## the houses round it all night, and back down Hawlwadig Road.
 func drive(d: MissionDirector) -> void:
 	if OS.has_environment("FL_DEBUG_MISSION"):
 		_trace(d)
@@ -781,7 +871,7 @@ func drive(d: MissionDirector) -> void:
 			(v as Vehicle).order_move(on)
 	for v: Variant in humvees.slice(2):
 		if _live(v) and stage in ["move", "out"] and _once("hv%d" % (v as Vehicle).eid, stage, 40.0):
-			(v as Vehicle).order_assault(_walk(d, MogadishuMap.CRASH + Vector3(-14, 0, 0) if stage == "move" else MogadishuMap.STADIUM + Vector3(-30, 0, 0)))
+			(v as Vehicle).order_assault(_walk(d, MogadishuMap.CRASH + Vector3(-22, 0, 0) if stage == "move" else MogadishuMap.RENDEZVOUS + Vector3(-8, 0, -4)))
 
 
 ## Squads all round a place, each looking outward.

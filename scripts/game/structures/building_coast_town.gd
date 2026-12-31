@@ -9,9 +9,12 @@ extends RefCounted
 ## A "block_house" is one solid building: nobody goes in, it stops shot and
 ## sight, and it costs a street one structure instead of the fifteen of a house
 ## that can be fought through (MapGen._house). `st.variant` is its paint
-## (0 to PAINTS.size() - 1) and, times STYLE, what it is (HOUSE ... SHACK).
+## (0 to PAINTS.size() - 1) and, times STYLE, what it is (HOUSE ... SHACK) and,
+## times BLIND, which of a house's walls stand against its neighbours' (1 the
+## front, 2 the back, 4 the -x end, 8 the +x end).
 
 const STYLE := 16
+const BLIND := 256
 const HOUSE := 0
 const MINARET := 1
 const MOSQUE := 2
@@ -22,8 +25,9 @@ const STOREY := BuildingStoreys.STOREY
 const PARAPET := 0.75
 ## Limewash, cream, sand, ochre; faded pink, sea green, pale blue; bare
 ## cement render; whitewash again, which is what most of the city is.
-const PAINTS := [Color(0.8, 0.77, 0.7), Color(0.76, 0.7, 0.58), Color(0.68, 0.6, 0.48), Color(0.7, 0.55, 0.36), Color(0.74, 0.58, 0.52), Color(0.55, 0.65, 0.58),
-	Color(0.55, 0.65, 0.7), Color(0.56, 0.54, 0.5), Color(0.82, 0.8, 0.74), Color(0.78, 0.74, 0.66)]
+## All of it bleached by the sun: a colour is what's left of one.
+const PAINTS := [Color(0.76, 0.71, 0.62), Color(0.72, 0.65, 0.53), Color(0.66, 0.58, 0.46), Color(0.67, 0.55, 0.4), Color(0.69, 0.57, 0.5), Color(0.58, 0.62, 0.54),
+	Color(0.58, 0.63, 0.63), Color(0.54, 0.51, 0.46), Color(0.78, 0.74, 0.66), Color(0.74, 0.69, 0.59)]
 ## The band along the foot of a wall, and the woodwork.
 const BANDS := [Color(0.27, 0.42, 0.5), Color(0.3, 0.44, 0.36), Color(0.5, 0.26, 0.2), Color(0.44, 0.4, 0.34), Color(0.36, 0.5, 0.52)]
 const WOODWORK := [Color(0.2, 0.42, 0.46), Color(0.22, 0.38, 0.28), Color(0.3, 0.42, 0.55), Color(0.42, 0.3, 0.2), Color(0.5, 0.48, 0.42)]
@@ -41,7 +45,7 @@ static func build(job: StructureModelJob) -> void:
 	var st := job.st
 	var k := st._kit(job.rng)
 	var paint: Color = Res.vary(PAINTS[st.variant % STYLE % PAINTS.size()], 0.05, job.rng)
-	match st.variant / STYLE:
+	match st.variant % BLIND / STYLE:
 		MINARET:
 			minaret(k, st.size, paint)
 		MOSQUE:
@@ -51,7 +55,7 @@ static func build(job: StructureModelJob) -> void:
 		SHACK:
 			shack(k, st.size, job.rng)
 		_:
-			house(k, st.size, paint, job.rng)
+			house(k, st.size, paint, job.rng, st.variant / BLIND)
 
 
 ## How many storeys a building `h` tall to its parapet's top has.
@@ -66,7 +70,7 @@ static func height(n: int) -> float:
 
 # --- houses -----------------------------------------------------------------------------
 
-static func house(k: BuildingKit, size: Vector3, col: Color, rng: RandomNumberGenerator) -> void:
+static func house(k: BuildingKit, size: Vector3, col: Color, rng: RandomNumberGenerator, blind := 0) -> void:
 	var n := storeys(size.y)
 	var top := n * STOREY
 	var wood: Color = WOODWORK[rng.randi() % WOODWORK.size()]
@@ -77,6 +81,10 @@ static func house(k: BuildingKit, size: Vector3, col: Color, rng: RandomNumberGe
 	for si: int in 4:
 		var length := size.x if si < 2 else size.z - 0.8
 		var fk := _face(k, size, si)
+		if (blind & (1 << si)) != 0:
+			# (hard up against next door, or as good as: nobody has ever painted it)
+			fk.plate(Vector3(length, top, 0.2), Vector3(0, top * 0.5, -0.1), "plaster", CEMENT)
+			continue
 		var bays := maxi(1, roundi(length / 3.0))
 		for s: int in n:
 			var ground := s == 0
@@ -95,11 +103,15 @@ static func house(k: BuildingKit, size: Vector3, col: Color, rng: RandomNumberGe
 				_window(sk, x, col, wood, rng)
 		if band is Color:
 			_dado(fk, length, band, si == 0, rng)
+		_dust(fk, length, top, col, rng)
 		_wear(fk, length, top, col, rng)
 		if balcony and si == 0:
 			for s: int in range(1, n):
 				_balcony(fk.at_point(Vector3(0, s * STOREY, 0)), length * rng.randf_range(0.5, 0.9), col, rng)
-	_roof(k, size, top, col, rng)
+	if n == 1 and rng.randf() < 0.45:
+		_tin_roof(k, size, top, rng)
+	else:
+		_roof(k, size, top, col, rng)
 
 
 ## The black inside of it, seen through a window with nothing in it.
@@ -197,6 +209,43 @@ static func _dado(k: BuildingKit, length: float, col: Color, street: bool, rng: 
 	k.plate(Vector3(length, 0.95, 0.012), Vector3(0, 0.48, 0.006), "plaster", Res.vary(col, 0.05, rng))
 
 
+## Red dust splashed and rubbed up a wall from an unmade street, black runs
+## down from the roof's edge after every rain, and a square of raw cement where
+## somebody has made something good.
+static func _dust(k: BuildingKit, length: float, top: float, col: Color, rng: RandomNumberGenerator) -> void:
+	var tint := Mats.tint_for("plaster", col)
+	var tone := func(_p: Vector2) -> Color: return tint
+	var half := length * 0.5 - 0.05
+	var high := rng.randf_range(0.7, 1.5)
+	var ph := rng.randf() * TAU
+	BuildingWeathering.stain(k, Rect2(-half, 0.02, half * 2.0, high), "plaster", tone, Color(0.74, 0.55, 0.38), func(u: float, v: float) -> float:
+		return (0.85 + 0.25 * sin(u * length * 1.3 + ph)) * pow(1.0 - v, 1.3), maxi(3, ceili(length / 1.1)), 3, 8, 0.013)
+	for i: int in rng.randi_range(1, 1 + int(length / 2.5)):
+		var w := rng.randf_range(0.2, 0.75)
+		var x := rng.randf_range(-half + w, half - w)
+		var down := rng.randf_range(0.5, minf(2.4, top - 0.3))
+		var deep := rng.randf_range(0.35, 0.8)
+		BuildingWeathering.stain(k, Rect2(x - w * 0.5, top - down, w, down), "plaster", tone, Color(0.44, 0.41, 0.37), func(u: float, v: float) -> float:
+			return deep * (1.0 - absf(u * 2.0 - 1.0)) * pow(v, 0.8), 2, 3, 7, 0.016)
+	if rng.randf() < 0.35 and length > 3.0:
+		var s := Vector2(rng.randf_range(0.6, 1.6), rng.randf_range(0.5, 1.3))
+		k.plate(Vector3(s.x, s.y, 0.012), Vector3(rng.randf_range(-half + s.x, half - s.x), rng.randf_range(0.9, top - 0.8), 0.012), "plaster", Res.vary(CEMENT, 0.08, rng), Vector3(0, 0, rng.randf_range(-0.05, 0.05)), true)
+
+
+## A roof of tin, one low slope from front to back, every sheet of it a
+## different age and none of them quite straight, held down with whatever's heavy.
+static func _tin_roof(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGenerator) -> void:
+	var tip := rng.randf_range(0.05, 0.09) * (1.0 if rng.randf() < 0.5 else -1.0)
+	var rows := maxi(1, ceili((size.z + 0.7) / 3.2))
+	var deep := (size.z + 0.7) / rows
+	var base: Color = TIN[rng.randi() % TIN.size()]
+	for r: int in rows:
+		var z := (r + 0.5) * deep - (size.z + 0.7) * 0.5
+		_tin(k, Vector3(0, top + 0.12 + absf(tip) * size.z * 0.5 - tip * z + (r % 2) * 0.03, z), Vector2(size.x + 0.5, deep + 0.15), Vector3(tip, 0, rng.randf_range(-0.012, 0.012)), rng, base)
+	# (the wall's head under the high side of it)
+	k.box(Vector3(size.x - 0.05, absf(tip) * size.z, 0.3), Vector3(0, top + absf(tip) * size.z * 0.5, -signf(tip) * (size.z * 0.5 - 0.2)), "plaster", CEMENT)
+
+
 ## Two years of war on a wall: bursts across it, render fallen off the brick.
 static func _wear(k: BuildingKit, length: float, top: float, col: Color, rng: RandomNumberGenerator) -> void:
 	var tint := Mats.tint_for("plaster", col)
@@ -281,12 +330,12 @@ static func _roof(k: BuildingKit, size: Vector3, top: float, col: Color, rng: Ra
 
 
 ## A sheet of tin, rusted, `size` across, and the stones that hold it down.
-static func _tin(k: BuildingKit, at: Vector3, size: Vector2, tilt: Vector3, rng: RandomNumberGenerator) -> void:
+static func _tin(k: BuildingKit, at: Vector3, size: Vector2, tilt: Vector3, rng: RandomNumberGenerator, like: Variant = null) -> void:
 	var n := maxi(1, roundi(size.x / 0.9))
 	var tk := k.at_point(at, tilt)
 	for i: int in n:
 		var w := size.x / n
-		tk.plate(Vector3(w + 0.08, 0.025, size.y + rng.randf_range(-0.15, 0.25)), Vector3((i + 0.5) * w - size.x * 0.5, (i % 2) * 0.02, rng.randf_range(-0.08, 0.08)), "corrugated", Res.vary(TIN[rng.randi() % TIN.size()], 0.06, rng), Vector3(0, rng.randf_range(-0.03, 0.03), 0), true)
+		tk.plate(Vector3(w + 0.08, 0.025, size.y + rng.randf_range(-0.15, 0.25)), Vector3((i + 0.5) * w - size.x * 0.5, (i % 2) * 0.02, rng.randf_range(-0.08, 0.08)), "corrugated", Res.vary(like if like is Color and rng.randf() < 0.7 else TIN[rng.randi() % TIN.size()], 0.06, rng), Vector3(0, rng.randf_range(-0.03, 0.03), 0), true)
 	for i: int in rng.randi_range(1, 4):
 		var p := Vector3(rng.randf_range(-0.45, 0.45) * size.x, 0.09, rng.randf_range(-0.45, 0.45) * size.y)
 		if rng.randf() < 0.3:
@@ -451,7 +500,9 @@ static func minaret(k: BuildingKit, size: Vector3, col: Color) -> void:
 ## The kinds of Decor made here: "coast_far" (a house of the city past the
 ## edge of the map, `ex` its size), "coast_palm" (`ex` its height),
 ## "coast_barrow", "coast_heap" (rubbish nobody collects, `ex` its size),
-## "coast_tyres" (a waist-high heap of tyres, dragged there to be set alight).
+## "coast_tyres" (a waist-high heap of tyres, dragged there to be set alight),
+## "coast_rubble" (what's left where a wall came down, `ex` its size),
+## "coast_wires" (wires slung over a street, `ex` how wide it is, across x).
 static func dress(k: BuildingKit, kind: String, ex: Variant, rng: RandomNumberGenerator) -> void:
 	match kind:
 		"coast_far":
@@ -464,6 +515,45 @@ static func dress(k: BuildingKit, kind: String, ex: Variant, rng: RandomNumberGe
 			_heap(k, float(ex), rng)
 		"coast_tyres":
 			_tyre_heap(k, rng)
+		"coast_rubble":
+			_rubble(k, float(ex), rng)
+		"coast_wires":
+			_wires(k, float(ex), rng)
+
+
+## Broken block and render in a spill against a wall, reinforcing rods out of it.
+static func _rubble(k: BuildingKit, r: float, rng: RandomNumberGenerator) -> void:
+	k.part(Res.dome(0.5, 12), "earth", Mats.place(Vector3(0, -0.08, 0), Vector3(0, rng.randf() * TAU, 0), Vector3(r * 2.1, r * 0.6, r * 1.5)), Color(0.5, 0.44, 0.35))
+	for i: int in int(14 + r * 16.0):
+		var a := rng.randf() * TAU
+		var u := pow(rng.randf(), 0.6) * 1.15
+		var s := rng.randf_range(0.12, 0.5) * (1.25 - u * 0.6)
+		var p := Vector3(cos(a) * u * r, 0.3 * r * sqrt(maxf(0.0, 1.0 - u * u)) + s * 0.15, sin(a) * u * r * 0.72)
+		var turn := Vector3(rng.randf_range(-0.6, 0.6), rng.randf() * TAU, rng.randf_range(-0.6, 0.6))
+		if rng.randf() < 0.7:
+			k.box(Vector3(s, s * rng.randf_range(0.35, 0.7), s * rng.randf_range(0.5, 1.0)), p, "concrete", Res.vary(CEMENT, 0.08, rng), turn)
+		else:
+			k.box(Vector3(s * 1.3, 0.05, s), p, "plaster", Res.vary(PAINTS[rng.randi() % PAINTS.size()], 0.05, rng), turn)
+	for i: int in rng.randi_range(0, 4):
+		var foot := Vector3(rng.randf_range(-0.5, 0.5) * r, 0.1, rng.randf_range(-0.4, 0.4) * r)
+		k.rod(foot, foot + Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(0.4, 0.9), rng.randf_range(-0.5, 0.5)), 0.009, "metal_dark", Color(0.33, 0.18, 0.11), 4, false)
+
+
+## A tangle of wires over a street from one roof to the other, each hung as
+## slack as whoever stole the current liked, and a rag or two caught in them.
+static func _wires(k: BuildingKit, span: float, rng: RandomNumberGenerator) -> void:
+	for i: int in rng.randi_range(2, 5):
+		var a := Vector3(-span * 0.5, rng.randf_range(3.3, 4.5), rng.randf_range(-0.7, 0.7))
+		var b := Vector3(span * 0.5, rng.randf_range(3.3, 4.5), rng.randf_range(-0.7, 0.7))
+		var sag := rng.randf_range(0.2, 0.9)
+		var last := a
+		for j: int in range(1, 9):
+			var u := j / 8.0
+			var p := a.lerp(b, u) - Vector3(0, sag * 4.0 * u * (1.0 - u), 0)
+			k.rod(last, p, 0.012, "metal_dark", Color(0.06, 0.06, 0.06), 4, false)
+			if rng.randf() < 0.05:
+				k.plate(Vector3(0.3, 0.5, 0.01), p - Vector3(0, 0.25, 0), "canvas", Res.vary(LINEN[rng.randi() % LINEN.size()].darkened(0.2), 0.06, rng), Vector3(0.1, rng.randf(), 0.1), true)
+			last = p
 
 
 ## Tyres thrown on a heap: laid two and three deep in the middle, the rest
