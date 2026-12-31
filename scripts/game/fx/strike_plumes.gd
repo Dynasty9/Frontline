@@ -29,6 +29,11 @@ func _build_plume(cls: String) -> Node3D:
 	var k: float = spec[0]
 	var h := Node3D.new()
 	vfx.add_child(h)
+	if SmokeColumn.wanted():
+		var column := SmokeColumn.new(SmokeColumn.STRIKE)
+		h.add_child(column)
+		h.set_meta("col", column)
+		return h
 	var pm := vfx._pm(Vector3.UP, 24.0, 0.9 * k, 2.6 * k, Vector3(0.2, 0.22, 0.08), 2.0 * k, 3.4 * k)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	pm.emission_sphere_radius = 1.1 * k
@@ -114,6 +119,13 @@ func start(p: Vector3, size: float) -> void:
 	node.set_meta("strength", strength)
 	pick[2] = emit * lerpf(0.65, 1.1, strength)
 	pick[3] = life
+	var column := node.get_meta("col") as SmokeColumn
+	if column:
+		column.cast(SmokeColumn.STRIKE, 1.5 * float(spec[0]) * lerpf(0.8, 1.15, strength))
+		column.visible = true
+		column.emitting = true
+		pick[3] = column.lifetime
+		return
 	var fx := Settings.fx_mult()
 	for key: String in ["col", "haze"]:
 		var ps: GeometryInstance3D = node.get_meta(key)
@@ -159,6 +171,9 @@ func tick(dt: float) -> void:
 			var emit: float = e[2]
 			var node: Node3D = e[0]
 			var col: GeometryInstance3D = node.get_meta("col")
+			if col is SmokeColumn:
+				_tick_column(col as SmokeColumn, t, emit, float(e[3]))
+				continue
 			var hz: GeometryInstance3D = node.get_meta("haze")
 			if t < emit:
 				# thick at first, thinning to a wisp before it stops
@@ -172,12 +187,25 @@ func tick(dt: float) -> void:
 				hz.visible = false
 
 
+## A plume drawn as one column (SmokeColumn): it pours while its fire lasts,
+## thinning, then what is up goes on up.
+func _tick_column(column: SmokeColumn, t: float, emit: float, life: float) -> void:
+	if t < emit:
+		column.burn(maxf(0.3, exp(-t / (emit * 0.8))), 0.0)
+	elif column.emitting:
+		column.emitting = false
+	elif t > emit + life + 1.0:
+		column.visible = false
+
+
 ## Stops every plume at once and hides it (Vfx.prewarm, done with its warm-up).
 func stop_all() -> void:
 	for cls: Variant in _plumes:
 		for e: Variant in _plumes[cls]:
 			e[1] = 9999.0
 			for key: String in ["col", "haze"]:
+				if not (e[0] as Node3D).has_meta(key):
+					continue
 				var ps: GeometryInstance3D = (e[0] as Node3D).get_meta(key)
 				Vfx.set_emitting(ps, false)
 				ps.visible = false

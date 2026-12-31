@@ -74,11 +74,17 @@ var _shot_t := 0.0  # till his rifle fires again with the trigger held, as this 
 var _burst := 0  # rounds in this burst (a long one climbs)
 var _turn := Vector2.ZERO  # how fast his head is turning (rad/s)
 var _turned := Vector2.ZERO  # how far it turned since the last frame
+var _at := Vector3.INF  # where he is this frame (_follow)
+var _path := SnapshotPath.new()
 var _last_at := Vector3.INF
 var _crouch_held := false
 var _no_sprint := false  # crouched out of a sprint (a slide): Shift sprints again once it's let go and pressed
 var _foot := 0  # which footfall of the stride he's on (a step sounds as it changes)
+var _knees := 0.0  # how far his knees have given as he landed (m), and how fast
+var _knees_v := 0.0
 var _fall := 0.0  # how fast he's coming down (m/s), for the thump when he lands
+var _level_t := 0.0  # and how long he has stopped coming down (s)
+const LANDED_AFTER := 0.05  # level this long, he has landed (s)
 var _was_reload := false
 var _was_slide := false
 var _was_throw := false
@@ -118,6 +124,8 @@ func enter(soldier: Soldier) -> void:
 	_mag_told = -1
 	eye_h = EYE[Soldier.Post.STAND]
 	_last_at = Vector3.INF
+	_at = Vector3.INF
+	_path = SnapshotPath.new()
 	_was_chute = false  # (_process looks down the descent once he's known to be under his canopy)
 	var cam := world.cam.cam
 	_saved = PilotView.take_camera(world)
@@ -178,6 +186,7 @@ func _process(dt: float) -> void:
 		# his feet are down: eyes up from the ground to the fight
 		pilot.controls.aim_pitch = 0.0
 	_was_chute = aloft
+	_follow(dt)
 	_read()
 	_feel(dt)
 	_place(dt)
@@ -389,9 +398,20 @@ func up_on(st: Structure) -> bool:
 	return s.position.y - world.ground_y(s.position) > 2.0 and Defs.flat(s.position - st.position).length() < maxf(st.size.x, st.size.z)
 
 
-## Where he is drawn this frame.
+## Where he is this frame, as his player's eyes ride on him.
 func drawn() -> Vector3:
-	return (s.global_transform * s.body_offset).origin
+	return _at if _at != Vector3.INF else s.global_position
+
+
+## Where he is this frame. On the host, between his last two ticks, worked out
+## here: his model's own offset (Soldier.body_offset) is set later in the frame
+## than the camera, and last frame's put with this tick's place threw the view
+## half a step on and back at every other frame.
+func _follow(dt: float) -> void:
+	if s.srv:
+		_at = (s.global_transform * s.ip_offset()).origin
+	else:
+		_at = _path.follow(s.net_pos, dt)
 
 
 ## How high his eyes are as he stands now.
@@ -459,15 +479,23 @@ func _feel(dt: float) -> void:
 	var at := drawn()
 	var moved := 0.0
 	var dropped := 0.0
+	var going := Vector3.ZERO
 	if _last_at != Vector3.INF and dt > 0.0:
 		moved = Defs.flat(at - _last_at).length()
 		dropped = _last_at.y - at.y
+		going = (at - _last_at) / dt
 	_last_at = at
 	var speed := moved / maxf(dt, 0.0001)
 	stride = lerpf(stride, clampf(speed / Soldier.SPEEDS[0], 0.0, 1.6) if not CommanderBody.in_air(s) else 0.0, 1.0 - exp(-dt * 8.0))
 	step = fmod(step + moved * 3.6, TAU * 2.0)
 	_hear(dt, post, dropped)
 	_punch = _punch.lerp(Vector3.ZERO, 1.0 - exp(-dt * 11.0))
+	# (down in a tenth of a second and up again in three, however slow the frames)
+	var steps := ceili(dt / 0.008)
+	for i in steps:
+		var h := minf(dt, 0.1) / steps
+		_knees_v += (-_knees * 170.0 - _knees_v * 24.0) * h
+		_knees += _knees_v * h
 	_fov_kick *= exp(-dt * 16.0)
 	_turn = _turned / maxf(dt, 0.0001)
 	_turned = Vector2.ZERO
@@ -511,6 +539,7 @@ func _feel(dt: float) -> void:
 		hands.lean = lerpf(hands.lean, c.strafe * clampf(stride, 0.0, 1.0), 1.0 - exp(-dt * 9.0))
 		hands.pulled = c.has(PilotInput.FIRE)
 		hands.empty = _mag == 0 if float(t.reload) >= 1.0 else hands.empty
+		hands.weigh(dt, Basis(Vector3.UP, c.aim_yaw).inverse() * going)
 		hands.pose(dt, ads, sprint, _reload, step, stride, _turn)
 
 
@@ -524,12 +553,18 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 		return
 	var feet := s.global_position
 	var aloft := CommanderBody.in_air(s)
-	# landing: he was coming down fast and has stopped
+	# landing: he was coming down fast and has stayed level since (his height
+	# may stand still for a frame in the middle of a fall)
 	var vy := dropped / dt
-	if vy > 2.2 and not aloft:
+	if aloft:
+		_fall = 0.0
+	elif vy > 2.2:
 		_fall = maxf(_fall, vy)
-	elif _fall > 0.0 and vy < 0.5:
+	_level_t = _level_t + dt if vy < 0.5 else 0.0
+	if _fall > 0.0 and _level_t > LANDED_AFTER:
 		Sfx.play("land", feet, -10.0 + minf(_fall - 2.2, 4.0) * 1.5, 0.95)
+		# his knees take it, and his head goes down with them
+		_knees_v += 0.16 * minf(_fall, 6.0)
 		_fall = 0.0
 		_foot = int(step / PI)
 	# dropping onto his hip into a slide: the scuff of it
@@ -710,12 +745,12 @@ func _place(_dt: float) -> void:
 		# his head rising and falling with his stride (barely, aimed)
 		var right := Defs.flat(aim).normalized().cross(Vector3.UP)
 		var bob := stride * (1.0 - ads * 0.8)
-		eye += Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
+		eye += Vector3.DOWN * _knees + Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
 	if not inside:
 		eye.y = maxf(eye.y, world.ground_y(eye) + 0.25)
 	var basis := Basis.looking_at(aim, Vector3.UP)
 	if inside:
-		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch)
+		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch + Vector3(-_knees * 0.45, 0.0, 0.0))
 	cam.global_transform = Transform3D(basis, eye)
 	cam.fov = fov
 	cam.near = CommanderHands.NEAR if inside else 0.1

@@ -90,7 +90,7 @@ const LIST := [
 	# ground, in the order they were fought ("battle": the real day, for the
 	# menu's date and the order; "place"; "biome": the country it lies in;
 	# "armour": a force of vehicles, beaten only when the last of them is gone)
-	{"key": "easting", "title": "73 Easting", "op": "Operation Desert Storm", "side": 0, "seed": 73, "mood": "sandstorm", "mins": 15,
+	{"key": "easting", "title": "73 Easting", "op": "Operation Desert Storm", "side": 0, "seed": 73, "mood": "sandstorm", "horizon": 0.1, "mins": 15,
 		"battle": "1991-02-26", "date": "26 February 1991", "place": "Southern Iraq", "biome": "desert", "arena": 1024, "armour": true,
 		"blurb": "Lead a cavalry troop through a sandstorm into the front of a Republican Guard brigade.",
 		"force": "Eagle Troop: nine M1A1 Abrams and twelve M3A2 Bradleys",

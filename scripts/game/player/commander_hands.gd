@@ -259,7 +259,7 @@ func _real_akm() -> void:
 ## the magazine toward his other hand, to change it; thrust out for a stroke with the butt.
 func _real_poses() -> void:
 	hip_pose = [Vector3(0.15, -0.31, -0.38), Vector3(0.05, 0.2, -0.06)]
-	sprint_pose = [Vector3(0.16, -0.34, -0.44), Vector3(-0.3, 0.45, 0.25)]
+	sprint_pose = [Vector3(0.21, -0.37, -0.40), Vector3(-0.3, 0.45, 0.25)]
 	reload_dip = [Vector3(-0.07, 0.1, -0.05), Vector3(0.3, 0.12, -0.5)]
 	jab_pose = [Vector3(0.03, -0.06, -0.12), Vector3(-0.05, 0.05, 0.15)]
 
@@ -393,6 +393,42 @@ func fired(jump := 1.0, aim := 0.0) -> void:
 	_brass_t[_brass_i] = 0.55
 
 
+## The rifle's weight in his arms: it lags as he sets off, carries on as he
+## stops or steps the other way, floats at the top of a jump and sinks as he
+## lands. A spring pulls it back to where he holds it.
+const HEFT_SPRING := 150.0
+const HEFT_DAMP := 15.0
+const HEFT_SHARE := 0.14  # how much of a change of his speed it's left behind by
+const HEFT_MOST := 0.045  # and the furthest it gets (m)
+var _heft := Vector3.ZERO
+var _heft_v := Vector3.ZERO
+var _going := Vector3.INF
+var _rough := Vector3.ZERO
+
+
+## Tells it how he's going this frame, `v` in the way he's looking (right, up,
+## back, m/s). Called before pose().
+func weigh(dt: float, v: Vector3) -> void:
+	if dt <= 0.0:
+		return
+	if _going == Vector3.INF:
+		_going = v
+		_rough = v
+	# (his place moves on some frames and not on others, so his speed read off
+	# it flickers: smoothed twice, or the rifle would shiver with it)
+	var k := 1.0 - exp(-dt * 32.0)
+	_rough = _rough.lerp(v, k)
+	var now := _going.lerp(_rough, k)
+	_heft_v -= (now - _going).limit_length(3.0) * Vector3(HEFT_SHARE, HEFT_SHARE * 1.7, HEFT_SHARE)  # (a jump throws it about most)
+	_going = now
+	var steps := ceili(dt / 0.008)
+	for i in steps:
+		var h := minf(dt, 0.1) / steps
+		_heft_v += (-_heft * HEFT_SPRING - _heft_v * HEFT_DAMP) * h
+		_heft += _heft_v * h
+	_heft = _heft.limit_length(HEFT_MOST)
+
+
 ## Where the rifle is this frame. `aim`: 0 at the hip to 1 at the eye; `sprint`
 ## 0 to 1; `reload` how far through changing the magazine (-1 not); `step` the
 ## stride's phase (rad) and `stride` how much of one he's taking (0 standing,
@@ -441,6 +477,11 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	at.z += _kick.x * (1.0 - aim * 0.35)
 	rot.x += _kick.y * (1.0 - aim * 0.4)
 	rot.z += _kick.z * (1.0 - aim * 0.5)
+	# its weight, as he sets off, stops, jumps and lands: hardly any of it at
+	# his eye, where his cheek and shoulder hold it to him
+	var loose := 1.0 - aim * 0.88
+	at += _heft * loose
+	rot += Vector3(_heft.y * 1.8, -_heft.x * 0.8, -_heft.x * 1.6) * loose
 	# leaning into a side-step, his rifle with him
 	rot.z -= lean * 0.045 * (1.0 - aim * 0.75)
 	at.x -= lean * 0.008 * (1.0 - aim)
