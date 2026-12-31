@@ -335,3 +335,73 @@ func test_the_men_capsules_from_their_rows_are_the_scripts() -> void:
 			s.free()
 	us.free()
 	world.free()
+
+
+## The men gathered as the script walked every man: [men, their rows].
+func _script_gather(world: World, origin: Vector2, eye: Vector3) -> Array:
+	var lo := origin - Vector2(8.0, 8.0)
+	var hi := origin + Vector2(UnitShade.GRID * UnitShade.CELL + 8.0, UnitShade.GRID * UnitShade.CELL + 8.0)
+	var close: Array = []
+	var later: Array = []
+	for e: Variant in world.soldiers:
+		if not is_instance_valid(e):
+			continue
+		var s: Soldier = e
+		var p := s.position
+		if p.x < lo.x or p.z < lo.y or p.x > hi.x or p.z > hi.y:
+			continue
+		if s.gone or s.life == Soldier.Life.DEAD or s.life == Soldier.Life.HIDDEN or s.riding != null:
+			continue
+		if p.y > UnitShade.ABOVE:
+			continue
+		(close if eye.distance_squared_to(p) < UnitShade.NEAR * UnitShade.NEAR else later).append(s)
+	close.append_array(later)
+	var rows := PackedInt32Array()
+	for s: Soldier in close:
+		rows.append(s.body.slot())
+	return [close, rows]
+
+
+func test_the_men_gathered_from_their_rows_are_the_scripts() -> void:
+	# The men who could stand in the grid are found from their rows in one
+	# native call (SoldierBody.shade_near): the very men the script's walk
+	# over every man found, in the same order, near the camera and further
+	# off, on the grid's edges and past them, alive, down, dead, indoors,
+	# gone, riding and up on a roof.
+	var world := World.new()
+	var us := UnitShade.new()
+	us.world = world
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var lives := [Soldier.Life.ALIVE, Soldier.Life.ALIVE, Soldier.Life.DOWNED, Soldier.Life.DEAD, Soldier.Life.HIDDEN, Soldier.Life.SURRENDER]
+	var ride := Node3D.new()
+	var men: Array[Soldier] = []
+	for i in 400:
+		var s := Soldier.new()
+		men.append(s)
+		world.soldiers.append(s)
+	for scene: Array in [[150.0, Vector2(-128.0, -128.0)], [400.0, Vector2(-97.3, -141.9)], [140.0, Vector2(-136.0, -136.0)]]:
+		var spread: float = scene[0]
+		var origin: Vector2 = scene[1]
+		for i in men.size():
+			var s := men[i]
+			s.life = lives[rng.randi() % lives.size()]
+			s.gone = rng.randf() < 0.05
+			s.riding = ride if rng.randf() < 0.05 else null
+			# (some exactly on the grid's margin, some up on a roof)
+			var x := rng.randf_range(-spread, spread)
+			if rng.randf() < 0.05:
+				x = origin.x - 8.0
+			s.position = Vector3(x, 3.0 if rng.randf() < 0.05 else 0.0, rng.randf_range(-spread, spread))
+		var eye := Vector3(rng.randf_range(-40.0, 40.0), 55.0, 60.0)
+		var want := _script_gather(world, origin, eye)
+		us._gather(origin, eye)
+		var got: Array = us._near.slice(0, us._runs[0]) + us._near.slice(us._runs[1], us._runs[2])
+		var got_rows := us._slots.slice(0, us._runs[0]) + us._slots.slice(us._runs[1], us._runs[2])
+		check(got == want[0] and got_rows == want[1] and not got.is_empty(),
+			"over %.0f m the rows find the script's %d men (%d)" % [spread, (want[0] as Array).size(), got.size()])
+	for s in men:
+		s.free()
+	ride.free()
+	us.free()
+	world.free()

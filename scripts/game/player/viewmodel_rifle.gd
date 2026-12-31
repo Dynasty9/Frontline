@@ -12,6 +12,8 @@ extends RefCounted
 
 const FOLDER := "res://assets/arms/first_person/%s/%s"
 const PARTS: Array[String] = ["body", "bolt", "trigger", "handle", "magazine"]
+## And everything that can be hung on them.
+const FITTED: Array[String] = ["holo", "irons_down", "irons_up", "dot", "acog", "kobra", "scope", "suppressor", "brake", "upright", "angled", "mag_short", "mag_long", "torch", "laser"]
 
 ## The M4: the middle of its holographic sight's window, the muzzle, the middle
 ## of the port its cases leave by, and where the trigger turns.
@@ -29,6 +31,31 @@ const AKM_TRIGGER := Vector3(0.0, 0.034, -0.021)
 const BOLT_BACK := 0.058
 const TRIGGER_PULL := 0.24
 
+
+## What can be hung on them in the barracks (Loadout) that changes how they're
+## held or looked through, by rifle and by the fitting's id.
+## A sight: "eye" the line of his eye through it (above the grip) and "at" how
+## far along the rifle its glass is; "mark" what's lit in the glass (HUD);
+## "glass" the clear part of it, half its width and height ("round": a tube);
+## "aim_z" how far ahead of his eye the grip is held.
+const M4_SIGHTS := {
+	"holo": {"eye": M4_SIGHT.y, "at": M4_SIGHT.z, "mark": "ring", "glass": Vector2(0.0156, 0.0126), "aim_z": -0.13},
+	"dot": {"eye": M4_SIGHT.y, "at": -0.143, "mark": "dot", "glass": Vector2(0.0128, 0.0128), "round": true, "aim_z": -0.13},
+	"acog": {"eye": M4_SIGHT.y, "at": -0.05, "optic": true, "aim_z": -0.115},
+	"irons": {"eye": M4_SIGHT.y, "at": -0.02, "aim_z": -0.092},
+}
+const AKM_SIGHTS := {
+	"irons": {"eye": AKM_SIGHT.y, "at": AKM_SIGHT.z, "aim_z": -0.135},
+	"kobra": {"eye": 0.154, "at": -0.067, "mark": "chevron", "glass": Vector2(0.0164, 0.0135), "aim_z": -0.15},
+	"scope": {"eye": 0.164, "at": 0.042, "optic": true, "aim_z": -0.19},
+}
+## Where the muzzle ends with something on it.
+const M4_MUZZLES := {"suppressor": -0.7285, "brake": -0.6390}
+const AKM_MUZZLES := {"suppressor": -0.7855, "brake": -0.6890}
+## Where the torch's lens is, and where the laser leaves its box.
+const M4_LAMP := Vector3(0.0445, 0.1435, -0.497)
+const AKM_LAMP := Vector3(0.032, 0.088, -0.532)
+
 const GLASS := preload("res://scripts/shaders/sight_glass.gdshader")
 
 static var _held: Dictionary[String, Array] = {}
@@ -40,16 +67,66 @@ static func has(rifle: String) -> bool:
 	return ResourceLoader.exists(FOLDER % [rifle, "body.res"])
 
 
+## The rifle's name here (`FOLDER`), from a unit's weapon key.
+static func of(weapon: String) -> String:
+	return "akm" if weapon == "ak" else "m4"
+
+
+## Is there a kit of fittings for it in this build?
+static func has_kit(rifle: String) -> bool:
+	return ResourceLoader.exists(FOLDER % [rifle + "_kit", "suppressor.res"])
+
+
+## Which folder a fitting's mesh is in: some came with the rifle. "" for one
+## there's nothing to see of.
+static func _folder_of(rifle: String, part: String) -> String:
+	for folder: String in [rifle, rifle + "_kit"]:
+		if ResourceLoader.exists(FOLDER % [folder, part + ".res"]):
+			return folder
+	return ""
+
+
+## One fitting hung on `gun`, by its id (Loadout.FITTINGS); null for one that
+## is only the rifle as it is.
+static func fit(gun: Node3D, rifle: String, part: String) -> MeshInstance3D:
+	var folder := _folder_of(rifle, part)
+	if folder == "":
+		return null
+	var mi := MeshInstance3D.new()
+	mi.name = part.to_pascal_case()
+	mi.mesh = load(FOLDER % [folder, part + ".res"])
+	mi.material_override = finish(folder)
+	gun.add_child(mi)
+	return mi
+
+
+## The meshes of everything `kit` (Loadout) hangs on `weapon`, by slot, in the
+## order they go on. The magazine is `add`'s.
+static func fittings(weapon: String, kit: PackedInt32Array) -> Array:
+	var out := []
+	for slot: String in ["sight", "muzzle", "grip", "rail"]:
+		var id := Loadout.pick_id(weapon, kit, slot)
+		if weapon != "ak" and slot == "sight":
+			out.append([slot, "irons_up" if id == "irons" else "irons_down"])
+			if id == "irons":
+				continue
+		if id != "none" and id != "irons":
+			out.append([slot, id])
+	return out
+
+
 ## Its files, for the menu to have read before a battle (World.view_assets):
 ## a player who drops in mustn't wait for them on the way down.
 static func files(rifle: String) -> PackedStringArray:
 	var out := PackedStringArray()
-	if has(rifle):
-		for part in PARTS:
-			if ResourceLoader.exists(FOLDER % [rifle, part + ".res"]):
-				out.append(FOLDER % [rifle, part + ".res"])
+	for folder: String in [rifle, rifle + "_kit"]:
+		if not ResourceLoader.exists(FOLDER % [folder, "colour.jpg"]):
+			continue
+		for part in PARTS + FITTED:
+			if ResourceLoader.exists(FOLDER % [folder, part + ".res"]):
+				out.append(FOLDER % [folder, part + ".res"])
 		for picture: String in ["colour.jpg", "normal.jpg", "surface.jpg"]:
-			out.append(FOLDER % [rifle, picture])
+			out.append(FOLDER % [folder, picture])
 	return out
 
 
@@ -58,12 +135,20 @@ static func hold(rifle: String) -> void:
 	if has(rifle) and not _held.has(rifle):
 		_held[rifle] = Array(files(rifle)).map(func(path: String) -> Resource: return load(path))
 		finish(rifle)
+		if has_kit(rifle):
+			finish(rifle + "_kit")
 
 
-## The rifle's parts hung on `gun`, by name (`PARTS`).
-static func add(gun: Node3D, rifle: String) -> Dictionary[String, Node3D]:
+## The rifle's parts hung on `gun`, by name (`PARTS`), the magazine `magazine`
+## of its kit in it.
+static func add(gun: Node3D, rifle: String, magazine := "magazine") -> Dictionary[String, Node3D]:
 	var out: Dictionary[String, Node3D] = {}
 	for part in PARTS:
+		if part == "magazine" and magazine != part:
+			var other := fit(gun, rifle, magazine)
+			if other != null:
+				out[part] = other
+				continue
 		if not ResourceLoader.exists(FOLDER % [rifle, part + ".res"]):
 			continue
 		var mi := MeshInstance3D.new()
@@ -103,17 +188,26 @@ static func finish(rifle: String) -> StandardMaterial3D:
 
 ## The pane in the holographic sight: all but clear, coated so that it throws
 ## back a little of the sky, more of it seen aslant.
-static func glass(gun: Node3D, at: Vector3, size: Vector2) -> void:
+static func glass(gun: Node3D, at: Vector3, size: Vector2, tube := false) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "SightGlass"
-	var pane := QuadMesh.new()
-	pane.size = size
-	mi.mesh = pane
+	if tube:
+		var disc := CylinderMesh.new()
+		disc.top_radius = size.x * 0.5
+		disc.bottom_radius = disc.top_radius
+		disc.height = 0.0004
+		disc.radial_segments = 40
+		disc.rings = 0
+		mi.mesh = disc
+	else:
+		var pane := QuadMesh.new()
+		pane.size = size
+		mi.mesh = pane
 	var m := ShaderMaterial.new()
 	m.shader = GLASS
 	mi.material_override = m
 	mi.position = at
-	mi.rotation.x = -0.12  # (leant, as they're made, so it doesn't show him his own face)
+	mi.rotation.x = -0.12 + (PI * 0.5 if tube else 0.0)  # (leant, as they're made, so it doesn't show him his own face)
 	gun.add_child(mi)
 
 

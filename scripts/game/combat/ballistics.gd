@@ -54,7 +54,7 @@ const CARTRIDGES := {
 ## A gun's table row names its cartridge (`cart`); one that doesn't, or a
 ## screen that only knows how a shot sounded, goes by its sound.
 const SOUND_CART := {
-	"pistol": "pistol", "rifle": "5.56", "smg": "9mm", "mg": "7.62", "minigun": "7.62", "hmg": "12.7", "ac": "cannon", "sniper": ".300",
+	"pistol": "pistol", "rifle": "5.56", "quiet": "5.56", "smg": "9mm", "mg": "7.62", "minigun": "7.62", "hmg": "12.7", "ac": "cannon", "sniper": ".300",
 }
 ## A round keeps this share of its punch however spent it is (a hit still
 ## wounds), the rest going with the energy it has left.
