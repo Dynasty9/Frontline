@@ -269,7 +269,7 @@ func _mark_waiting(i: int) -> void:
 func _place_men() -> void:
 	var planes: Array[Plane] = []
 	var eye := Vector3.INF
-	var shapes := UnitSilhouette.enabled and not (world.photo != null and world.photo.active)
+	var shapes := UnitSilhouette.shown(world)
 	if world.cam:
 		planes = world.cam.cam.get_frustum()
 	if shapes:

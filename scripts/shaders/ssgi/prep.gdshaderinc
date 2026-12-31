@@ -16,15 +16,18 @@ layout(rgba16f, set = 0, binding = 9) uniform restrict writeonly image2D seen_im
 // thin lit outline. But a cloud is smooth where the world behind has an edge, so
 // the share of the world's own contrast round this pixel that is left in the
 // picture is the share the cloud lets through (the slope of one against the
-// other). It speaks only where there is contrast to go by.
-float still_seen(ivec2 at, ivec2 lim) {
+// other). It speaks only where there is contrast to go by, so it is asked twice:
+// `apart` pixels from one sample to the next, close by for an edge, and wider
+// for the flat side of a hull, which has none of its own: through a tank's
+// black smoke another tank behind it showed as a pale ghost of its skirts.
+float still_seen(ivec2 at, ivec2 lim, int apart) {
 	const vec3 lumw = vec3(0.2126, 0.7152, 0.0722);
 	float mo = 0.0;
 	float mc = 0.0;
 	float oo = 0.0;
 	float oc = 0.0;
 	for (int i = 0; i < 9; i++) {
-		ivec2 q = clamp(at + (ivec2(i % 3, i / 3) - 1) * 2, ivec2(0), lim);
+		ivec2 q = clamp(at + (ivec2(i % 3, i / 3) - 1) * apart, ivec2(0), lim);
 		// (held to a range, so a spark can't outweigh the rest)
 		float o = min(dot(clean(texelFetch(opaque_tex, q, 0).rgb), lumw), 16.0);
 		float c = min(dot(clean(texelFetch(color_tex, q, 0).rgb), lumw), 16.0);
@@ -91,7 +94,7 @@ void main() {
 		sum += clean(P.opt.w > 0.5 ? texelFetch(opaque_tex, f, 0).rgb : texelFetch(color_tex, f, 0).rgb);
 #endif
 	}
-	imageStore(seen_img, h, vec4(P.opt.w > 0.5 ? still_seen(best, m) : 1.0));
+	imageStore(seen_img, h, vec4(P.opt.w > 0.5 ? min(still_seen(best, m, 2), still_seen(best, m, 18)) : 1.0));
 #ifdef PREP_ONETAP
 	sum = 4.0 * clean(P.opt.w > 0.5 ? texelFetch(opaque_tex, best, 0).rgb : texelFetch(color_tex, best, 0).rgb);
 #endif
