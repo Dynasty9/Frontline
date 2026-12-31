@@ -611,6 +611,8 @@ FL_DEBUG_TOWNS=1 (env)                                print each town and villag
 FL_DEBUG_NO_LOD=1 (env)                               merged meshes without their levels of detail (Mats.LOD_LADDER), to compare
 FL_DEBUG_ECON=1 (env)                                 print every supply truck HQ sends (its road's length, its load) and every load delivered
 FL_DEBUG_HPA=1 (env)                                  benchmark hierarchical vs flat paths at start-up
+FL_DEBUG_EASTING=crest|dusk (env)                     73 Easting (`--mission=easting`) from just short of its crest, or from its last
+                                                      film with the field burning, to look at either without playing up to it
 FL_DEBUG_LOAD=1 (env)                                 print how long each stage of laying out a battle took (`LOAD <stage> <ms>`,
                                                       the loading screen's stages): where a slow load spends its time. In a
                                                       player's own game (`LOAD view:`), what each step of building the battle

@@ -40,6 +40,8 @@ func test_only_nearby_scenery_delays_loading_and_scenery_follows_the_camera() ->
 	view.remove(far)
 	check(view.cells.is_empty() and view.memberships.is_empty(), "Removing a moved structure must clear its original spatial membership")
 	far.free()
+	# (the limit is on new models, not on time: a slow machine ran out of that)
+	view.visible_budget_us = 10_000_000
 	var cached: Array[ViewStub] = []
 	for i in 6:
 		var st := ViewStub.new()

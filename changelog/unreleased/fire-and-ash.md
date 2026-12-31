@@ -12,6 +12,8 @@ caption = "A hedge and dry grass burning at dusk, with ash lying where the fire 
 - **No two fires alike.** Every flame is its own piece of filmed fire, in grass, hedges, trees, crates, wrecks and buildings.
 - **Grass fires creep.** They burn tall where the grass is thick and are small licks where it is thin, along the ragged edge
   of the burnt ground.
+- **Burnt ground.** It burns in ragged, uneven patches. Grass and fuel fires used to leave a black star of spikes, cut off
+  along a clean line on the downwind side.
 - **Ash.** It falls in flakes round big fires near you, and lies in grey drifts where a fire has burnt out.
 - **Embers and char.** Embers go from yellow to dark red as they rise, and charred timber glows only in its cracks.
 - Far-off fires are drawn with fewer, broader flames, so a burning battlefield stays quick to draw. Low effects and the
