@@ -31,6 +31,8 @@ varying flat vec3 v_sun;
 varying flat vec4 v_lamp; // the strongest flash or lamp by it, and how far it reaches
 varying flat vec3 v_lamp_col;
 varying flat vec2 v_steps; // how fine and how many
+varying flat float v_soft; // how much softer its outline is for being small in the picture
+varying flat float v_near; // 1 near enough to see each billow's shading, 0 far off
 #include "res://scripts/game/fx/air_lights.gdshaderinc"
 
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -96,16 +98,27 @@ float girdle(float far2) {
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float top = min(form.x, reach.y);
-	float wide = girth(top) * 1.4;
-	vec3 low = vec3(-form.y * 1.6 - top * 0.09, -0.3, -wide - top * 0.09);
-	vec3 high = vec3(middle(top).x + wide + top * 0.09, top, wide + top * 0.09);
-	vec3 p = mix(low, high, VERTEX + 0.5);
+	// A box pulled over the way the smoke leans, narrow at its foot: upright, more
+	// than half of what it covered was clear sky, searched for nothing. (The
+	// smoke hangs a little under the straight line from foot to head.)
+	float spare = top * 0.09;
+	float foot = girth(0.0) * 1.4 + spare * 0.5 + 0.3;
+	float head = girth(top) * 1.4 + spare;
+	float over = form.w * (top / form.x) * sqrt(top / form.x);
+	float up = VERTEX.y + 0.5;
+	float side = VERTEX.x * 2.0;
+	vec3 p = vec3(over * up + side * mix(foot, head, up), mix(-0.3, top, up), VERTEX.z * 2.0 * mix(foot, head, up));
+	p.x -= side < 0.0 ? over * 0.16 : 0.0;
 	v_world = origin + outward(p);
 	VERTEX = (VIEW_MATRIX * vec4(v_world, 1.0)).xyz;
 	v_eye = inward(INV_VIEW_MATRIX[3].xyz - origin);
 	v_sun = normalize(inward(sun_dir));
 	float away = length(v_eye - vec3(form.w * 0.3, form.x * 0.4, 0.0));
-	v_steps = vec2(mix(0.44, 0.6, smoothstep(40.0, 260.0, away)), mix(34.0, 24.0, smoothstep(60.0, 260.0, away)));
+	// how many pixels it is from its middle to its side
+	float pixels = girth(top * 0.4) * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 / max(away, 1.0);
+	v_soft = min(25.0 / pixels, 0.6);
+	v_steps = vec2(mix(0.6, 0.44, smoothstep(20.0, 90.0, pixels)), mix(24.0, 34.0, smoothstep(20.0, 90.0, pixels)));
+	v_near = smoothstep(150.0, 90.0, away);
 	v_lamp = vec4(0.0, 0.0, 0.0, 1.0);
 	v_lamp_col = vec3(0.0);
 	int lights = int(air_light_info.x);
@@ -133,10 +146,10 @@ void fragment() {
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(textureLod(depth_tex, SCREEN_UV, 0.0).r), 1.0);
 	float solid = length(scene.xyz / scene.w);
 	float until = min(leave, solid);
-	// Four neighbours share the work: each takes long steps, a quarter of one on
-	// from the last, and what they find is averaged below. That is as smooth as
-	// steps a quarter as long, for the price of the long ones. (So none of them
-	// may be dropped before then.)
+	// Four neighbours share the work: each starts a quarter of a step on from the
+	// last, and what they find is averaged below. That is as smooth as steps a
+	// quarter as long, for the price of the long ones. (So none of them may be
+	// dropped before then.)
 	ivec2 corner = ivec2(FRAGCOORD.xy) & ivec2(1);
 	float turn = corner.y == 0 ? float(corner.x) * 0.5 : 0.75 - float(corner.x) * 0.5;
 	int count = int(v_steps.y);
@@ -165,6 +178,8 @@ void fragment() {
 		// (short steps right in front of the eye, where a whole one covers half the
 		// picture and its ends showed as lines across the smoke)
 		float stride = min(r * v_steps.x, 0.35 + t * 0.14);
+		// (what is left to see behind so much smoke needs less care)
+		stride *= mix(1.6, 1.0, through);
 		if (!started) {
 			started = true;
 			// (back to where the line came in: started from wherever the last leap
@@ -185,7 +200,9 @@ void fragment() {
 		// (its head as it first climbs, and its foot when the fire is out)
 		float cut = u * u * 1.15 + smoothstep(0.7, 1.0, u) * 2.6 + smoothstep(reach.y - r * 1.6, reach.y, h) * 3.5
 			+ (1.0 - smoothstep(reach.x, reach.x + r * 1.6, h)) * 3.5 * step(0.01, reach.x);
-		float edge = mix(0.3, 0.95, u);
+		// (soft on a small column: each four pixels come out alike, and a hard
+		// outline showed them as a comb once the picture is sharpened)
+		float edge = mix(0.3, 0.95, u) + v_soft;
 		vec3 q = inside(off, h, r, far2) * grain;
 		// how deep this is under the skin of its great billows (below 0: out in
 		// the small ones)
@@ -212,7 +229,7 @@ void fragment() {
 			vec3 on = vec3(v_sun.x - v_sun.y * 1.5 * form.w / form.x * sqrt(u), v_sun.y, v_sun.z) * r;
 			float under = smoothstep(-1.1, 1.2, deep);
 			float beside = under;
-			float seen = smoothstep(0.2, 0.5, through);
+			float seen = smoothstep(0.25, 0.6, through) * v_near;
 			if (seen > 0.0) {
 				vec2 o = off + on.xz * 0.15;
 				float f = dot(o, o) / (r * r);
