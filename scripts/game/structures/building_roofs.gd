@@ -243,7 +243,7 @@ static func ceiling(k: BuildingKit, length: float, width: float, y: float, board
 	var span := length - 0.4
 	var deep := width - 0.4
 	if board:
-		k.plate(Vector3(span, 0.05, deep), Vector3(0, y + 0.025, 0), "curbstone", Color(0.8, 0.78, 0.74))
+		k.plate(Vector3(span, 0.05, deep), Vector3(0, y + 0.025, 0), "plain", Color(0.8, 0.78, 0.74))
 	var wood := Color(0.27, 0.2, 0.14)
 	var n := maxi(2, ceili(span / BEAMS))
 	for i in range(1, n):

@@ -1975,10 +1975,12 @@ var ground_lift := 1.0:
 ## How far a man's eyes open in a room, seen through them: with its roof on
 ## (Structure._roof_view) and the windows' light alone, it was near black by
 ## day. By night they're open already, and a dark house stays dark. They take
-## ROOM_EASE seconds to it, in or out.
+## ROOM_EASE seconds to it, and ROOM_LEAVE back in the daylight, which was
+## glaring white till they had.
 const ROOM_LIFT := {"night": 1.15, "rain_night": 1.15, "dusk": 1.7, "rain_dusk": 1.7, "sand_dusk": 1.7}
 const ROOM_LIFT_ELSE := 2.3  # (by day)
 const ROOM_EASE := 0.9
+const ROOM_LEAVE := 0.3
 var _in_room := 0.0  # 0 outside, 1 used to the room
 var _room_t := 0.0  # the next look at what's over him
 var _roofed := false
@@ -2000,20 +2002,24 @@ func _ease_room(dt: float) -> void:
 		return
 	_room_t -= dt
 	if _room_t <= 0.0:
-		_room_t = 0.15
+		_room_t = 0.05 if _in_room > 0.0 else 0.15
 		var cam := get_viewport().get_camera_3d()
 		_roofed = cam != null and FogView.in_person(world) and in_room(world, cam.global_position)
-	var to := move_toward(_in_room, 1.0 if _roofed else 0.0, dt / ROOM_EASE)
+	var to := move_toward(_in_room, 1.0 if _roofed else 0.0, dt / (ROOM_EASE if _roofed else ROOM_LEAVE))
 	if to != _in_room:
 		_in_room = to
 		env.tonemap_exposure = base_exposure()
 
 
+## How much further his eyes are open for the room he's in.
+func room_lift() -> float:
+	return lerpf(1.0, by_mood(ROOM_LIFT, ROOM_LIFT_ELSE), smoothstep(0.0, 1.0, _in_room)) if _in_room > 0.0 else 1.0
+
+
 ## The exposure the time of day, the player's brightness and the room he's in
 ## give.
 func base_exposure() -> float:
-	var room := lerpf(1.0, by_mood(ROOM_LIFT, ROOM_LIFT_ELSE), smoothstep(0.0, 1.0, _in_room)) if _in_room > 0.0 else 1.0
-	return room * float(_d.exposure) * ground_lift * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
+	return room_lift() * float(_d.exposure) * ground_lift * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
 ## A part of the dents and craters map is on the graphics card (TerrainTexture):

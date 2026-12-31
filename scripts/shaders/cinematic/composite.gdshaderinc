@@ -235,6 +235,8 @@ void main() {
 	if (P.flags.w > 0.5) {
 		// against the scene's own long-term level: a flash dims the frame, then it recovers
 		eye = clamp((A.state.y - A.state.x) * 0.5 * P.tone.y, -1.0, 0.8);
+		// (in a room they've opened already, and stay so while he's in it)
+		eye = eye > 0.0 ? eye * (1.0 - P.rain.w) : eye;
 	}
 	c *= exp2(stops + eye);
 	vec3 add = vec3(0.0);

@@ -35,7 +35,9 @@ void main() {
 	}
 	if (t == 0u) {
 		vec4 st = A.state;
-		float avg = s_sum[0] / max(s_w[0], 1e-6);
+		// (as the scene was before his eyes opened to the room he's in: metered
+		// with it, that lift would count as a flash and be dimmed away again)
+		float avg = s_sum[0] / max(s_w[0], 1e-6) - P.rain.z;
 		bool bad = !(abs(st.x) < 64.0) || !(abs(st.y) < 64.0);
 		if (!(abs(avg) < 64.0)) {
 			avg = bad ? 0.0 : st.x;
