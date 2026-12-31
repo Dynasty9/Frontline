@@ -18,7 +18,8 @@ extends Node3D
 ## ground there is simply where his sight ends, and darkening it drew a dark
 ## stripe along the horizon (the ground and treeline past his reach, between
 ## the bright field before him and the sky). So the shading fades out as he
-## goes into a body or a seat, and back as he comes out to the map.
+## goes into a body or a seat, and back as he comes out to the map. A mission's
+## film (MissionScene) has no map to read either: it is shown without.
 
 const N := 256  # the sight map's pixels across
 const MARGIN := 128.0  # how far past the map's edge it reaches (m)
@@ -43,6 +44,8 @@ var active := false
 ## Photo mode can take the shading off the ground for its picture (only the
 ## drawing: who sees what is the host's, and stays as it was).
 var hidden := false
+## A mission's film is showing.
+var filmed := false
 ## How far the view is through someone's eyes (0 the map's camera .. 1 a
 ## commander's eyes or a vehicle's seat), as it's drawn.
 var person := 0.0
@@ -145,6 +148,11 @@ func _make_disc() -> Texture2D:
 	return gt
 
 
+func set_filmed(on: bool) -> void:
+	filmed = on
+	_sync_shown()
+
+
 func set_hidden(h: bool) -> void:
 	hidden = h
 	_sync_shown()
@@ -154,7 +162,7 @@ func set_hidden(h: bool) -> void:
 ## pass even where it changes nothing).
 func _sync_shown() -> void:
 	if _mi:
-		_mi.visible = active and not hidden and person < 1.0
+		_mi.visible = active and not hidden and not filmed and person < 1.0
 
 
 ## Tells `m` how the shading lies, for something tall that has to answer for
