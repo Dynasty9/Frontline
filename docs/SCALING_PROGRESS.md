@@ -6494,3 +6494,24 @@ guard fails) or a machine with the memory for the 2048 m battle, run with
 `FL_DEBUG_SLOW_BUILD=1`, to see which kind of piece or step each 60 ms frame
 is. Rendered spikes were not measured: no reference PC was reachable from
 this run.
+
+### Update: main at b4a2ee9 (31 December 2026, early)
+
+No code change. CI's hitch guard on main's last four battles:
+
+| commit | frames over 33 / 50 / 100 ms | scenery construction | street furniture | vehicle models |
+| --- | --- | --- | --- | --- |
+| abadec3 | 3 / 0 / 0 | 24.1 ms at 38.8 s | 11.3 ms at 29.4 s | 11.2 ms at 224 s |
+| 82a5d89 | 14 / 6 / 0 | 63.9 ms at 231.9 s | 45.0 ms at 29.7 s | 8.3 ms at 3.1 s |
+| b7bc1ad | 11 / 7 / 0 | 65.5 ms at 35 s | 43.4 ms at 10.7 s | 44.6 ms at 5.2 s |
+| 1e706ab | 13 / 11 / 1 | 92.3 ms at 236.2 s | 65.3 ms at 15.2 s | 6.6 ms at 214.9 s |
+
+The only change between the last two is the camera's smoothing (#1410), so
+abadec3's quiet battle is most likely the runner's luck, not a fix: one clean
+run settles nothing. Scenery construction is still the worst view system
+and still comes at a different moment each battle. The lead named on 30
+December (let `Bake.commit`'s `_emit` hand back between the meshes it writes)
+is in `mats.gd`, which #1401 changes, so it waits for #1401. Street furniture
+is #1401's. This machine (cloud, 2 cores, 8 GB) can't play the hitch guard's
+battle without swamping, as noted above, so nothing new was measured here.
+Rendered spikes were not measured: no reference PC was reachable from this run.
