@@ -100,3 +100,24 @@ func test_a_look_at_it_ends_at_once() -> void:
 		check(h.gun.transform.basis.get_rotation_quaternion().angle_to(rest.get_rotation_quaternion()) < 0.05, "back as he holds it")
 		check(h.support.transform.is_equal_approx(h.holds.at) and h.magazine.transform.is_equal_approx(Transform3D.IDENTITY), "his hand and the magazine too")
 		h.free()
+
+
+## An empty magazine shows no rounds at its lips; the one that takes its place does.
+func test_an_empty_magazine_looks_empty() -> void:
+	for weapon: String in ["rifle", "ak"]:
+		var h := CommanderHands.make(0, weapon)
+		add_child(h)
+		if h.change == null:
+			h.queue_free()
+			return  # (not in this build)
+		var rounds := h.magazine.get_node("Rounds") as Node3D
+		var old_rounds := h.change.old.get_node("Rounds") as Node3D
+		h.pose(0.016, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		check(rounds.visible, "%s: loaded" % weapon)
+		h.empty = true
+		h.pose(0.016, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		check(not rounds.visible, "%s: shot dry" % weapon)
+		for i in 20:
+			h.pose(0.016, 0.0, 0.0, i * 0.02, 0.0, 0.0, Vector2.ZERO)
+		check(rounds.visible and not old_rounds.visible, "%s: a full one in his hand, the old one empty" % weapon)
+		h.queue_free()

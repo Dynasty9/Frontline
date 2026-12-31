@@ -106,16 +106,25 @@ const M4_DRY_HAND := [
 	[0.9, Vector3.ZERO, 0.0, 0.0, 0.0, EASE],
 	[1.0, Vector3.ZERO, 0.0, 0.0, 0.0, EASE],
 ]
+## And the flat of it on the M4's bolt catch: [when, how far off its place on
+## it, how much of the way there, how it gets there].
+const M4_SLAP_HAND := [
+	[0.545, Vector3.ZERO, 0.0, EASE],
+	[0.625, Vector3(-0.085, -0.012, 0.03), 1.0, EASE],
+	[0.665, Vector3.ZERO, 1.0, BLOW],
+	[0.695, Vector3(-0.006, -0.002, 0.0), 1.0, EASE],
+	[0.79, Vector3(-0.03, -0.01, -0.02), 0.0, EASE],
+]
 const AKM_KEPT_HAND := [
 	[0.0, Vector3.ZERO, 0.0, 0.0, 0.0, EASE],
 	[0.08, Vector3(-0.035, -0.015, 0.0), 0.55, 0.85, 0.0, EASE],
 	[0.14, Vector3.ZERO, 1.0, 0.0, 0.0, EASE],
 	[0.17, Vector3.ZERO, 1.0, 0.0, 0.0, EASE],
-	[0.23, Vector3(0.0, -0.025, -0.01), 1.0, 0.0, -0.5, BLOW],
-	[0.33, Vector3(-0.1, -0.42, 0.05), 1.0, 0.0, -0.3, AWAY],
-	[0.37, Vector3(-0.1, -0.44, 0.05), 1.0, 0.0, -0.3, EASE],
-	[0.55, Vector3(-0.002, -0.03, -0.012), 1.0, 0.0, -0.52, EASE],
-	[0.61, Vector3(0.0, 0.0, 0.0), 1.0, 0.0, -0.46, EASE],
+	[0.23, Vector3(0.0, -0.025, -0.01), 1.0, 0.0, 0.5, BLOW],
+	[0.33, Vector3(-0.1, -0.42, 0.05), 1.0, 0.0, 0.3, AWAY],
+	[0.37, Vector3(-0.1, -0.44, 0.05), 1.0, 0.0, 0.3, EASE],
+	[0.55, Vector3(-0.002, -0.03, -0.012), 1.0, 0.0, 0.52, EASE],
+	[0.61, Vector3(0.0, 0.0, 0.0), 1.0, 0.0, 0.46, EASE],
 	[0.67, Vector3.ZERO, 1.0, 0.0, 0.0, BLOW],
 	[0.72, Vector3.ZERO, 1.0, 0.1, 0.0, EASE],
 	[0.81, Vector3(-0.035, -0.02, 0.0), 0.6, 0.8, 0.0, EASE],
@@ -125,13 +134,13 @@ const AKM_KEPT_HAND := [
 const AKM_DRY_HAND := [
 	[0.0, Vector3.ZERO, 0.0, 0.0, 0.0, EASE],
 	[0.05, Vector3(-0.04, -0.04, 0.0), 0.3, 0.8, 0.0, EASE],
-	[0.15, Vector3(-0.1, -0.45, 0.05), 1.0, 0.0, -0.2, EASE],
-	[0.18, Vector3(-0.1, -0.45, 0.05), 1.0, 0.0, -0.2, EASE],
-	[0.27, Vector3(-0.012, -0.075, 0.095), 1.0, 0.0, -0.25, EASE],
-	[0.315, Vector3(-0.008, -0.07, 0.03), 1.0, 0.0, -0.3, BLOW],
-	[0.36, Vector3(-0.006, -0.085, -0.035), 1.0, 0.0, -0.55, AWAY],
-	[0.44, Vector3(-0.002, -0.028, -0.012), 1.0, 0.0, -0.52, EASE],
-	[0.47, Vector3.ZERO, 1.0, 0.0, -0.46, EASE],
+	[0.15, Vector3(-0.1, -0.45, 0.05), 1.0, 0.0, 0.2, EASE],
+	[0.18, Vector3(-0.1, -0.45, 0.05), 1.0, 0.0, 0.2, EASE],
+	[0.27, Vector3(-0.012, -0.075, 0.095), 1.0, 0.0, 0.25, EASE],
+	[0.315, Vector3(-0.008, -0.07, 0.03), 1.0, 0.0, 0.3, BLOW],
+	[0.36, Vector3(-0.006, -0.085, -0.035), 1.0, 0.0, 0.42, AWAY],
+	[0.44, Vector3(-0.002, -0.028, -0.012), 1.0, 0.0, 0.47, EASE],
+	[0.47, Vector3.ZERO, 1.0, 0.0, 0.46, EASE],
 	[0.525, Vector3.ZERO, 1.0, 0.0, 0.0, BLOW],
 	[0.56, Vector3.ZERO, 1.0, 0.15, 0.0, EASE],
 	[0.6, Vector3(-0.03, -0.02, 0.0), 0.75, 0.85, 0.0, EASE],
@@ -188,6 +197,7 @@ const AKM_KEPT_MAG := [0.16, 0.67, -1.0, Vector3.ZERO]
 const AKM_DRY_MAG := [0.15, 0.525, 0.315, Vector3(0.0, -0.7, -1.5)]
 const FALLS := 9.8
 const LANDS := 0.5  # how long after it leaves the rifle the old one is heard on the ground (s)
+const AKM_LANDS := 0.72  # (knocked up and away, and clear of the new one going home)
 
 ## About where the front lip of each magazine is (the rifle's frame): it tips
 ## about that.
@@ -207,6 +217,8 @@ var old: Node3D  # the magazine on its way to the ground
 var _from := Transform3D.IDENTITY
 var _spin := Vector3.ZERO
 var _heard := false
+var _well := 0.0  # how far it slides down inside the grip before it can turn over (m)
+var _middle := Vector3(0.0, 0.02, -0.12)  # what a falling magazine turns over about
 
 
 func _init(of: CommanderHands, is_akm: bool) -> void:
@@ -234,7 +246,7 @@ func turn(reload: float) -> Array:
 		dry = hands.empty
 	if reload < 0.0:
 		return [Vector3.ZERO, Vector3.ZERO]
-	var way: Array = (AKM_DRY_RIFLE if dry else AKM_KEPT_RIFLE) if akm else (M4_DRY_RIFLE if dry else M4_KEPT_RIFLE)
+	var way := _rifle_way()
 	var i := step_of(way, reload)
 	var u := along(way, i, reload)
 	return [(way[i - 1][1] as Vector3).lerp(way[i][1], u), (way[i - 1][2] as Vector3).lerp(way[i][2], u)]
@@ -250,6 +262,7 @@ func work(reload: float, length: float) -> void:
 	let_go = 0.0
 	hands.trigger_arm.transform = hands.grip_at()
 	hands.magazine.transform = Transform3D.IDENTITY
+	_rounds_in(hands.magazine, not hands.empty)
 	if reload < 0.0:
 		old.visible = false
 		hands.support.take(hands.holds)
@@ -257,17 +270,43 @@ func work(reload: float, length: float) -> void:
 	_beats(was)
 	var when := _magazine_when()
 	var his := reload > float(when[0]) and reload < float(when[1])
-	other_hand((AKM_DRY_HAND if dry else AKM_KEPT_HAND) if akm else (M4_DRY_HAND if dry else M4_KEPT_HAND), reload, 1.0, his)
+	_both(reload, his)
+	_rounds_in(hands.magazine, not dry or his or reload >= float(when[1]))
+	_rounds_in(old, not dry)
 	# (while his hand is still down at the pouch the well stands open)
-	hands.magazine.visible = not dry or his or reload < float(when[2]) or reload >= float(when[1])
+	hands.magazine.visible = float(when[2]) < 0.0 or his or reload < float(when[2]) or reload >= float(when[1])
 	_falling(was, length)
-	if akm and dry:
+	if not dry:
+		return
+	if akm:
 		_rack(reload)
+	else:
+		_slap(reload)
+
+
+## Whether there are rounds to be seen at the lips of the magazine `box`.
+static func _rounds_in(box: Node3D, any: bool) -> void:
+	var rounds := box.get_node_or_null(^"Rounds") as Node3D
+	if rounds != null:
+		rounds.visible = any
+
+
+## Which of the tables this change goes by.
+func _rifle_way() -> Array:
+	return (AKM_DRY_RIFLE if dry else AKM_KEPT_RIFLE) if akm else (M4_DRY_RIFLE if dry else M4_KEPT_RIFLE)
+
+
+func _heard_when() -> Array:
+	return (AKM_DRY_BEATS if dry else AKM_KEPT_BEATS) if akm else (M4_DRY_BEATS if dry else M4_KEPT_BEATS)
+
+
+## His other hand, and the magazine that's `his` till it's home.
+func _both(reload: float, his: bool) -> void:
+	other_hand((AKM_DRY_HAND if dry else AKM_KEPT_HAND) if akm else (M4_DRY_HAND if dry else M4_KEPT_HAND), reload, 1.0, his)
 
 
 func _beats(was: float) -> void:
-	var beats: Array = (AKM_DRY_BEATS if dry else AKM_KEPT_BEATS) if akm else (M4_DRY_BEATS if dry else M4_KEPT_BEATS)
-	for beat: Array in beats:
+	for beat: Array in _heard_when():
 		if was < float(beat[0]) and at >= float(beat[0]):
 			sounded.emit(beat[1])
 			hands.jolt(beat[2])
@@ -312,14 +351,22 @@ func _falling(was: float, length: float) -> void:
 	if was < goes:
 		_from = hands.gun.transform
 		_heard = false
-		_spin = Vector3(-7.0 if akm else 2.6, 0.8, 1.5)
+		_spin = Vector3(5.0 if akm else 2.6, 0.8, 1.5)
 	var t := (at - goes) * length
+	if _well > 0.0:
+		var out := _well / (when[3] as Vector3).length()
+		if t < out:
+			_from = hands.gun.transform.translated_local((when[3] as Vector3) * t)
+			old.visible = true
+			old.transform = _from
+			return
+		t -= out
 	var down := hands.eye().basis.inverse() * Vector3.DOWN
-	var middle := Vector3(0.0, 0.02, -0.12)
+	var middle := _middle
 	var off := _from.basis * (when[3] as Vector3) * t + down * 0.5 * FALLS * t * t
 	old.visible = t < 0.6
 	old.transform = Transform3D(Basis.IDENTITY, off) * _from * Transform3D(Basis.from_euler(_spin * t), middle) * Transform3D(Basis.IDENTITY, -middle)
-	if t > LANDS and not _heard:
+	if t > (AKM_LANDS if akm else LANDS) and not _heard:
 		_heard = true
 		sounded.emit("own_mag_drop")
 
@@ -338,6 +385,21 @@ func _rack(reload: float) -> void:
 	hooked = lerpf(a[3], b[3], u)
 	let_go = lerpf(a[5], b[5], u)
 	hands.trigger_arm.transform = CommanderHands.between(hands.grip_at(), FirstPersonArms.hold("akm bolt").at, lerpf(a[2], b[2], u), (a[1] as Vector3).lerp(b[1], u))
+
+
+## The M4's bolt goes home at a slap of his palm on its catch.
+func _slap(reload: float) -> void:
+	if reload <= float(M4_SLAP_HAND[0][0]) or reload >= float(M4_SLAP_HAND[-1][0]):
+		return
+	var i := step_of(M4_SLAP_HAND, reload)
+	var u := along(M4_SLAP_HAND, i, reload)
+	var a: Array = M4_SLAP_HAND[i - 1]
+	var b: Array = M4_SLAP_HAND[i]
+	var much := lerpf(a[2], b[2], u)
+	var arm := hands.support
+	var flat := FirstPersonArms.hold("m4 slap")
+	arm.transform = CommanderHands.between(arm.transform, flat.at, much, (a[1] as Vector3).lerp(b[1], u))
+	arm.bend(hands.holds.toward(hands.on_magazine, 1.0).toward(flat, much))
 
 
 ## The step of `way` he's on the way to at `u`.
