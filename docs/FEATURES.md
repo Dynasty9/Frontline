@@ -2441,8 +2441,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   surfaces for a tank where its model is 150). Placing 500 men's shapes is about 1 ms of view time a frame (all of
   them shaped, the worst case); while any is on screen the renderer copies the depth buffer once a frame. Not on the
   dead, men riding, boats or ships, nor in photo mode. Both renderers (the browser's copies the depth texture too);
-  Through someone's own eyes there are none. `FL_DEBUG_SILHOUETTE=0` turns it off and `=all` shapes everyone, for comparisons, and `--scenario=hidden` is its
-  stage.
+  through someone's own eyes there are none. `FL_DEBUG_SILHOUETTE=0` turns it off and `=all` shapes everyone, for
+  comparisons, and `--scenario=hidden` is its stage.
 - **Light from lit windows** (`window_lights.gd`): a house with a lamp on behind a window (Mats `window_lit`) lights
   the street outside it by dusk and night, as the lamplight curve (`Atmosphere.LAMPLIGHT`) has the glass glow. The
   builders record each lit window as they put it in (`BuildingKit.lamp`, kept as `Structure.lamps` in the model's
