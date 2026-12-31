@@ -539,7 +539,7 @@ rockets close the battle.
 The code: `scripts/game/missions/easting_map.gd` (the ground), `easting_mission.gd` (the battle and its autopilot),
 `scripts/game/vehicles/models/vm_gulf.gd` (the vehicles); `mogadishu_map.gd`, `mogadishu_mission.gd` and
 `vm_mogadishu.gd` for Mogadishu, with its houses in `structures/building_coast_town.gd` and its real street plan (four fifths of its size) in
-`mogadishu_plan.gd`, written by `tools/generated/mogadishu_plan.py` from OpenStreetMap (© OpenStreetMap contributors, ODbL). **Period dress** (`dress` in a
+`mogadishu_plan.gd`, laid out by `tools/generated/mogadishu_plan.py` from OpenStreetMap (© OpenStreetMap contributors, ODbL). **Period dress** (`dress` in a
 battle's entry, `soldiers/period_dress.gd`) puts both sides in the clothes of that war: Rangers in desert uniform, militia
 in shirts and light trousers. A battle's light can change more than once: Mogadishu runs from the afternoon through the
 night to the next dawn.

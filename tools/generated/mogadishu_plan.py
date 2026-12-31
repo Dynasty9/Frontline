@@ -437,7 +437,7 @@ def main():
         "class_name MogadishuPlan",
         "extends RefCounted",
         "## Where the streets and the houses round the Olympic Hotel in Mogadishu are.",
-        "## Written by tools/generated/mogadishu_plan.py: change that, not this.",
+        "## Laid out by tools/generated/mogadishu_plan.py: change that, not this.",
         "##",
         "## Derived from OpenStreetMap, (c) OpenStreetMap contributors, and available under",
         "## the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).",
