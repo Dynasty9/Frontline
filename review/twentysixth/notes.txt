@@ -27,3 +27,9 @@ ALSO LOOKED AT
 --focus=0,26 before has a grey man at the right edge in frames 16 and 20. That run differed between versions, so it makes no pair.
 
 The frame rate and LAG notes at the top right are in both versions. Saving pictures slows the game, so they say nothing about its speed.
+
+SHARP PAIR, on foot: before-footsharp.jpg and after-footsharp.jpg
+Frame 10 of the same on-foot run (--drop=-16,109) in both versions; the camera points within about 25 pixels of the same way.
+BEFORE: two smooth blocky men, about x 360 to 950, one in a plain cap. AFTER: one kneeling man in helmet, camouflage and kit, about x 350 to 800. Nobody is smeared in either.
+The men are not in the same places, and here they are close to the camera and partly behind the player's arm, not cut by the left edge.
+The smearing in after-foot_4 and after-foot_5 comes while the man goes down on one knee. He is sharp once he is down.
