@@ -122,6 +122,7 @@ const HIDDEN_REACH := 24.0
 ## man drawn as a shape, in the open too (the worst case, for measuring).
 static var enabled := OS.get_environment("FL_DEBUG_SILHOUETTE") != "0"
 static var everyone := OS.get_environment("FL_DEBUG_SILHOUETTE") == "all"
+static var filmed := false  # a mission's film has the picture (MissionScene): the shapes are for whoever is giving orders
 static var _shader: Shader
 static var _mats := {}
 static var _ground_tex: Texture2D
@@ -129,6 +130,11 @@ static var _ground_grid := Vector3.ZERO
 static var _ground_of := 0  # (the landform's instance id: holding the landform itself kept a battle's ground alive after it)
 static var _ground_points := -1
 const SHAPE_NODE := "UnitShape"
+
+
+## Are the shapes drawn at the moment? Not in a photograph, nor in a film.
+static func shown(world: World) -> bool:
+	return enabled and not filmed and not (world.photo != null and world.photo.active)
 
 
 ## The material for a side's men (`vehicle` false) or vehicles, as seen by

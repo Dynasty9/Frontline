@@ -30,7 +30,7 @@ const RESERVE := Vector3(326, 0, 6)  # the reserve's laager and the command post
 
 ## The road through the village, and the track the Guard's trucks have worn to
 ## the reserve.
-const ROAD := [Vector3(-511, 0, 34), Vector3(-380, 0, 26), Vector3(-280, 0, 20), Vector3(-215, 0, 18), Vector3(-140, 0, 30), Vector3(-40, 0, 58), Vector3(80, 0, 74),
+const ROAD := [Vector3(-511, 0, 236), Vector3(-404, 0, 204), Vector3(-318, 0, 138), Vector3(-258, 0, 56), Vector3(-215, 0, 18), Vector3(-140, 0, 30), Vector3(-40, 0, 58), Vector3(80, 0, 74),
 	Vector3(210, 0, 66), Vector3(360, 0, 58), Vector3(511, 0, 70)]
 const TRACK := [Vector3(210, 0, 66), Vector3(262, 0, 40), Vector3(326, 0, 34)]
 
@@ -63,14 +63,14 @@ const BERM_FOOT := 6.5  # half the width of one (m)
 const BOMB_HOLES := [[Vector3(-150, 0, -48), 9.0], [Vector3(-112, 0, 66), 8.0], [Vector3(-96, 0, -14), 7.0], [Vector3(52, 0, -92), 10.0], [Vector3(64, 0, -18), 8.0], [Vector3(46, 0, 34), 9.0],
 	[Vector3(76, 0, 112), 8.0], [Vector3(198, 0, -46), 10.0], [Vector3(206, 0, 22), 8.0], [Vector3(222, 0, -98), 9.0], [Vector3(-338, 0, 62), 8.0], [Vector3(272, 0, -20), 7.0]]
 ## The oil field's wells, blown by the retreating army and burning, for
-## OilFires: [where, how tall the flame stands (m)]. The first few stand on the
+## OilFires: [where, how tall the flame stands (m), how it burns]. The first few stand on the
 ## flanks of the battle, clear of anyone's way through it and downwind enough
 ## that their smoke leans away from it; the rest are past the edge of the map,
-## all round the horizon.
-const WELLS := [[Vector3(96, 0, 214), 30.0], [Vector3(238, 0, -226), 34.0], [Vector3(402, 0, 172), 38.0], [Vector3(-168, 0, 262), 26.0], [Vector3(424, 0, -262), 32.0], [Vector3(-60, 0, -318), 27.0],
-	[Vector3(640, 0, -96), 44.0], [Vector3(705, 0, 120), 40.0], [Vector3(790, 0, -330), 50.0], [Vector3(860, 0, 30), 46.0], [Vector3(745, 0, 370), 44.0], [Vector3(980, 0, -170), 56.0], [Vector3(1010, 0, 250), 54.0],
-	[Vector3(520, 0, 560), 42.0], [Vector3(560, 0, -580), 46.0], [Vector3(150, 0, -690), 44.0], [Vector3(40, 0, 680), 44.0], [Vector3(-420, 0, 640), 42.0], [Vector3(-380, 0, -660), 42.0],
-	[Vector3(-640, 0, -270), 42.0], [Vector3(-610, 0, 340), 40.0], [Vector3(-900, 0, -70), 52.0], [Vector3(-840, 0, 190), 46.0]]
+## all round the horizon, some close together and some alone.
+const WELLS := [[Vector3(96, 0, 214), 32.0, "plume"], [Vector3(238, 0, -226), 47.0, "gusher"], [Vector3(402, 0, 172), 21.0, "split"], [Vector3(-168, 0, 262), 9.0, "lake"], [Vector3(424, 0, -262), 36.0, "split"], [Vector3(-60, 0, -318), 10.0, "dying"],
+	[Vector3(690, 0, 96), 68.0, "gusher"], [Vector3(728, 0, 146), 15.0, "lake"], [Vector3(980, 0, 60), 46.0, "plume"], [Vector3(1030, 0, -40), 16.0, "dying"], [Vector3(900, 0, -390), 76.0, "split"], [Vector3(812, 0, -322), 14.0, "lake"],
+	[Vector3(60, 0, 760), 27.0, "plume"], [Vector3(410, 0, 700), 52.0, "split"], [Vector3(-560, 0, 420), 13.0, "lake"], [Vector3(-655, 0, 505), 70.0, "gusher"], [Vector3(-730, 0, 470), 29.0, "split"],
+	[Vector3(-880, 0, -210), 54.0, "plume"], [Vector3(-835, 0, -335), 14.0, "dying"], [Vector3(-1010, 0, -40), 25.0, "split"]]
 ## The flow lines between them, storage tanks, and the power line's towers.
 const PIPES := [[Vector3(-160, 0, 246), Vector3(96, 0, 196)], [Vector3(110, 0, 200), Vector3(392, 0, 160)], [Vector3(-52, 0, -300), Vector3(238, 0, -212)], [Vector3(250, 0, -214), Vector3(416, 0, -248)],
 	[Vector3(-470, 0, -176), Vector3(-196, 0, -170)]]

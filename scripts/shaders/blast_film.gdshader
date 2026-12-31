@@ -25,8 +25,12 @@ uniform float aspect = 1.0; // how high the picture is against its width
 uniform float aloft = 0.0; // bursts round the picture's middle, in the air or on armour
 uniform float grounded = 1.0; // its foot is on the ground, to be worn round
 uniform float licked = 0.0; // a flame filmed so bright that its tongues are drawn here
+uniform float roar = 0.0; // a jet of flame driven out of a hatch, filmed burnt out to white
+uniform vec3 vary = vec3(0.0); // where in the noise this one is bent out of its film's shape, and how far
 uniform float sparks = 0.0; // its bright pale streaks are burning metal
 uniform float lift = 0.0; // how far (m) it is drawn nearer the camera than it is
+uniform float buoyant = 0.0; // how far its own heat carries it up, against its height
+uniform float swell = 0.0; // how much it goes on opening out after its film has slowed
 uniform float drift = 1.0; // how much of the wind takes it
 uniform vec2 stretch = vec2(1.0); // no two alike: broader or taller
 uniform float opacity = 1.0;
@@ -96,7 +100,10 @@ void vertex() {
 		vec4 above = frame_box(over_bounds, floor(v_frame.x));
 		box = vec4(min(box.xy, above.xy), max(box.zw, above.zw));
 	}
-	box = clamp(box + vec4(-0.03, -0.03, 0.03, 0.03), vec4(0.0), vec4(1.0));
+	// (and room for what vary bends out past the film's own outline: without it
+	// a fireball ended in a straight edge)
+	float spare = 0.03 + vary.z * 0.8;
+	box = clamp(box + vec4(-spare, -spare, spare, spare), vec4(0.0), vec4(1.0));
 	if (mirror < 0.0) box.xz = vec2(1.0 - box.z, 1.0 - box.x);
 	UV = mix(box.xy, box.zw, UV);
 	// The film stands on the burst, its foot on the ground, and tips back only
@@ -116,6 +123,10 @@ void vertex() {
 	flat_at = mat2(vec2(c, s), vec2(-s, c)) * flat_at;
 	// (it swells from nothing over its first frames, not switched on full size)
 	flat_at *= mix(0.3, 1.0, sqrt(clamp(shot / 4.0, 0.0, 1.0)));
+	// (burning fuel is far lighter than air: the ball of it goes on up and
+	// spreads for as long as it is seen, drawing its smoke up after it)
+	flat_at *= vec2(1.0) + vec2(0.3, 1.0) * buoyant * (1.0 - exp(-max(age - 0.4, 0.0) * 0.55));
+	flat_at *= 1.0 + swell * (1.0 - exp(-age * 0.7));
 	vec3 at = right * flat_at.x + up * flat_at.y + vec3(0.0, 1.2 * v_over, 0.0);
 	// (sunk a little, so what is worn off its foot is under the ground, not over the crater)
 	at.y -= span * aspect * 0.045 * (1.0 - v_over) * grounded;
@@ -213,6 +224,15 @@ void fragment() {
 	float deepest = span * 0.12;
 	if (separation <= -deepest) discard;
 	vec2 uv = vec2(mirror < 0.0 ? 1.0 - UV.x : UV.x, UV.y);
+	if (vary.z > 0.0) {
+		// (one film, many blasts: each has its own bulges, bent out of the picture
+		// slowly enough that its billows keep their shape. Its foot and the
+		// picture's edges stay where they are)
+		vec2 at = uv * 1.9 + vary.xy;
+		vec2 bend = vec2(grain(at), grain(at + 17.0)) - 0.5 + (vec2(grain(at * 2.1 + 5.0), grain(at * 2.1 + 29.0)) - 0.5) * 0.2;
+		vec2 room = smoothstep(vec2(0.0), vec2(0.2), min(uv, 1.0 - uv));
+		uv += bend * vary.z * room.x * room.y;
+	}
 	vec4 film;
 	vec4 shape;
 	if (v_over <= 0.0) {
@@ -230,6 +250,8 @@ void fragment() {
 		}
 	}
 	float alpha = film.a;
+	// (dust that ran out of the film's own frame ended there, square)
+	alpha *= mix(smoothstep(0.0, 0.08, min(uv.x, 1.0 - uv.x)), 1.0, v_over);
 	// The film ends in a straight line where its ground began. The foot of a
 	// column is round: its near side curves up to the left and the right as
 	// steeply as it is looked down on, and it frays into the dust round it.
@@ -251,14 +273,32 @@ void fragment() {
 		float kept = smoothstep(0.46, 0.62, sheaf + 0.25 * (0.26 - far)) * (1.0 - smoothstep(7.0, 17.0, shot + far * 12.0));
 		float streak = smoothstep(0.0, 0.04, far - mix(0.1, 0.07, smoothstep(6.0, 12.0, shot))) * smoothstep(0.2, 0.32, min(film.r, film.g)) * smoothstep(0.4, 0.2, film.r - film.b);
 		alpha *= mix(1.0, kept, streak);
+		// (its smoke is a wisp off the plate, not a grey ball sat on it)
+		alpha *= mix(0.3, 1.0, max(streak, smoothstep(0.08, 0.25, film.r - film.b)));
 	}
 	// (well before it fades, but for a jet of flame, which roars to its end)
 	float gone = smoothstep(max(fade_start * 1.8 - 0.65, 0.0), 1.0, age / duration);
 	if (gone > 0.0) {
 		alpha *= v_over < 0.5 ? worn(color_map, uv, gone) : worn(over_color, uv, gone);
 	}
+	float core = 0.0;
+	if (roar > 0.0) {
+		// (the picture shrunk: how deep in the flame this is, one at its heart)
+		vec4 round_it = textureLod(color_map, cell(uv, floor(v_frame.x)), 4.0);
+		core = smoothstep(0.25, 0.95, round_it.a) * smoothstep(0.2, 0.8, dot(film.rgb, vec3(0.4, 0.4, 0.2)));
+		// its outline is torn by the rush of it, not cut with a knife
+		vec2 rush = vec2(uv.x * 26.0, uv.y * 9.0 + age * 14.0) + vary.xy;
+		float torn = grain(rush + (grain(rush * 0.7) - 0.5) * 1.5) * 0.6 + grain(rush * 2.3) * 0.4;
+		alpha *= smoothstep(0.0, 0.35, round_it.a * 1.25 - torn * 0.62);
+	}
+	// (once its ball has climbed, the stem under it, which was filmed standing
+	// still, gives way to the column of smoke drawn behind it)
+	alpha *= 1.0 - step(0.01, buoyant) * (1.0 - v_over) * 0.9 * smoothstep(33.0, 50.0, v_frame.x) * smoothstep(0.6, 0.85, uv.y);
 	if (alpha < 0.004) discard;
 	vec3 facing = vec3(shape.rg * 2.0 - 1.0, 0.0);
+	// (its outline, a texel or two thin, faces neither way: taken as lit from
+	// the side it was a bright thread drawn round black smoke)
+	facing.xy *= smoothstep(0.35, 0.95, film.a);
 	facing.z = sqrt(max(1.0 - dot(facing.xy, facing.xy), 0.02));
 	// (light goes on through a cloud: its far side is dim, never black, and
 	// its thin edges glow with a sun behind them)
@@ -266,6 +306,9 @@ void fragment() {
 	float through = max(-v_sun.z, 0.0) * (1.0 - alpha) * 0.7;
 	// (the clips' deepest folds are pure black, darker than any earth is)
 	vec3 stuff = (film.rgb + vec3(0.01, 0.008, 0.006) * (1.0 - fire * 0.6)) * mix(tint, vec3(1.0), fire);
+	// (a black cloud's outline was keyed a little of its pale screen, and drew
+	// a thread of light over the black smoke of the next)
+	stuff *= mix(1.0, mix(0.3, 1.0, smoothstep(0.4, 0.98, film.a)), fire);
 	vec3 color = stuff * (sun_col * sun_energy * (0.25 + 1.3 * wrap * wrap + through) + amb_col * amb_energy * (1.5 + 0.5 * facing.y));
 	vec3 lights = v_air * 0.7;
 	if (v_top_col.r + v_top_col.g + v_top_col.b > 1e-3) {
@@ -290,11 +333,24 @@ void fragment() {
 	// (a fireball's hottest parts were filmed near white, with no orange to
 	// know them by. Taken for flame only at their very brightest, they had a
 	// dark line round them, like a map's contours)
-	white = max(white, licked * smoothstep(0.3, 0.6, min(film.r, film.g)));
+	white = max(white, licked * smoothstep(0.3, 0.6, min(film.r, film.g)) * smoothstep(0.3, 0.8, film.a));
 	float burning = max(fire, flash * (1.0 - smoothstep(14.0, 22.0, age * rate)));
 	float flame = max(burning * smoothstep(mix(0.1, 0.02, fire), mix(0.35, 0.22, fire), film.r - film.b), white);
 	if (flame > 0.004) {
-		vec3 burn = fire > 0.5 ? film.rgb * vec3(1.0, 0.86, 0.6) * mix(1.6, 2.9, smoothstep(0.3, 0.95, film.g)) : flame_color(film.rgb, uv, age * rate);
+		vec3 burn = fire > 0.5 ? film.rgb * vec3(1.0, 0.86, 0.6) * mix(1.6, 2.0, smoothstep(0.3, 0.95, film.g)) : flame_color(film.rgb, uv, age * rate);
+		// (the first moments were filmed burnt out to white, with a pale rim:
+		// a fireball is never brighter than yellow at its heart, orange outside)
+		float young = fire * (1.0 - smoothstep(7.0, 15.0, age * rate));
+		burn *= mix(vec3(1.0), mix(vec3(0.75, 0.26, 0.045), vec3(0.85, 0.5, 0.17), smoothstep(0.72, 0.98, min(film.r, film.g))), young);
+			if (young > 0.0) {
+				// (burnt out as it was, there is nothing in it: rolling folds are
+				// laid through it, deep orange between them and all round its rim)
+				vec2 roll = uv * vec2(34.0, 26.0) + vec2(heading * 3.0, age * 9.0);
+				roll += (vec2(grain(roll * 0.6 + 3.0), grain(roll * 0.6 + 19.0)) - 0.5) * 1.1;
+				float folds = grain(roll) * 0.42 + grain(roll * 2.3 + 5.0) * 0.33 + grain(roll * 5.1 + 9.0) * 0.25;
+				vec3 deep = mix(vec3(0.5, 0.13, 0.02), vec3(1.0), smoothstep(0.3, 0.62, folds));
+				burn *= mix(vec3(1.0), deep * mix(vec3(0.5, 0.2, 0.08), vec3(1.0), smoothstep(0.4, 0.95, film.a)), young);
+			}
 		if (licked > 0.0) {
 			// (the licks darken and brighten the film's own fire. Laid over it
 			// in a colour of their own, they showed an edge where they began)
@@ -302,6 +358,18 @@ void fragment() {
 			float licks = dot(flame_color(film.rgb * 0.5, uv, age * rate * 3.0), vec3(0.165, 0.228, 0.02)) / 0.42;
 			burn *= mix(1.0, clamp(licks, 0.35, 1.25), licked * smoothstep(0.05, 0.9, hot));
 			burn *= mix(vec3(1.0), vec3(1.0, 0.72, 0.38), licked * smoothstep(0.3, 0.9, hot));
+		}
+		if (roar > 0.0) {
+			// (burnt out to white on film: the fire racing up it, deep orange at
+			// its edges and between its tongues and yellow only at its heart)
+			vec2 rush = vec2((uv.x - 0.5) * 22.0, uv.y * 7.0 + age * 12.0) + vary.yx;
+			rush.x += (grain(rush * vec2(0.4, 0.8) + 3.0) - 0.5) * 2.0;
+			float tongues = grain(rush) * 0.5 + grain(rush * vec2(2.2, 1.7) + 7.0) * 0.3 + grain(rush * vec2(4.6, 3.1) + 13.0) * 0.2;
+			float heat = clamp(core * 0.75 + (tongues - 0.5) * 1.3 + 0.12, 0.0, 1.0);
+			vec3 blaze = mix(vec3(0.45, 0.05, 0.006), vec3(1.1, 0.22, 0.02), smoothstep(0.0, 0.4, heat));
+			blaze = mix(blaze, vec3(1.7, 0.58, 0.08), smoothstep(0.35, 0.75, heat));
+			blaze = mix(blaze, vec3(2.2, 1.15, 0.3), smoothstep(0.78, 1.0, heat));
+			burn = blaze * smoothstep(0.0, 0.5, dot(film.rgb, vec3(0.5, 0.4, 0.1)));
 		}
 		color = mix(color, burn, flame);
 	}
